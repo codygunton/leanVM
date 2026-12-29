@@ -6,16 +6,14 @@ public import ProverAsm.Commit.X64.Absorb.ASink
 /-!
 # `split_stack` (S2): the data that no code of the build writes
 
-`Quiet q`: a byte of data memory at the start that neither the fragment's code, nor the runtime, nor a dispatch writes.
-So it has its value at each
-later point (`Quiet.same`), a cut's read-only region of such bytes is `Fresh2` (`fresh2_quiet`), and no block handed
-out holds it.
+`Quiet q`: a byte of data memory at the start that neither the fragment's code, nor the runtime, nor a dispatch
+writes. So it has its value at each later point (`Quiet.same`), a cut's read-only region of such bytes is `Fresh2`
+(`fresh2_quiet`), and no block handed out holds it.
 
 `split_stack` reads two such ranges: the layout's placements (the buffer of its `Vec` at `72`) from `c839` on, long
-after the fragment has written
-its frame (`BuildPre` makes that buffer inputs off the frame, `PlByte`), and the constants of `buildRod` (`quiet_rod`).
-The outer memory of the cuts of
-the placements is without the first (`OutP`): `AtP.toQ` and `AtQ.toP` go to it and back.
+after the fragment has written its frame (`BuildPre` makes that buffer inputs off the frame, `PlByte`), and the
+constants of `buildRod` (`quiet_rod`). The outer memory of the cuts of the placements is without the first (`OutP`):
+`AtP.toQ` and `AtQ.toP` go to it and back.
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -202,8 +200,7 @@ theorem PlAt.keep {b : BitVec 64} {pl : List (Option LeanVM.Protocol.Verifier.Pl
       exact ProverAsm.Runtime.usizeAt_congr h3 (hw 16 (by omega))
 
 /-- **A cut's last region of such bytes**, read-only and not born, is `Fresh2`: the cut's regions that are not
-read-only are the frame, `IN_TASK` and
-blocks handed out along the fragment. -/
+read-only are the frame, `IN_TASK` and blocks handed out along the fragment. -/
 theorem fresh2_quiet {it : BitVec 64} {Out : BitVec 64 → Prop} {B : Cut2} {g g' : Nat → BitVec 64} {p : Nat}
     (hlen : B.rs.length = p + 1)
     (hborn : p ∉ B.born) (hro : p ∈ B.ro) {x : BitVec 64 × Nat} (hb : (B.regions g')[p]? = some x)
@@ -234,8 +231,7 @@ theorem fresh2_quiet {it : BitVec 64} {Out : BitVec 64 → Prop} {B : Cut2} {g g
     exact (hq _ (inR _ hi)).notWr (hw _ (by rw [hj']; exact inR _ hj))
 
 /-- **The regions of a cut of the placements up to the allocations' that are not read-only** are the frame, `IN_TASK`
-and the allocated `Vec`
-buffers. -/
+and the allocated `Vec` buffers. -/
 theorem regB_wr {B : Cut2} {g' : Nat → BitVec 64} {xs : List (Nat × Nat)}
     (hBr : B.rs = rsB xs) (hro : ∀ r ∈ roD, r ∈ B.ro) (h17 : g' 17 = Fragment.fragBase m0)
         (h56 : g' 56 = tb + addrOf inTaskDtpoffLabel)

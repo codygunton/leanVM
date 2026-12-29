@@ -33,13 +33,17 @@ sym_walk wGr3 := run code jt cuts (cGr 3).i (cGr 3).S
 sym_walk wM1_3 := run code jt cuts (cM1 3).i (cM1 3).S
 sym_walk wA3 := run code jt cuts (cA 3).i (cA 3).S
 
-theorem edge_cM1_0_cP0_0 : edgeOk2 (kσ (cM1 0) (cP 0) wM1_0.S0) (cM1 0) (cP 0) (pOf edgeCap (cM1 0) (cP 0)) wM1_0.S0 dirtyAll = true :=
+theorem edge_cM1_0_cP0_0 : edgeOk2 (kσ (cM1 0) (cP 0) wM1_0.S0) (cM1 0) (cP 0) (pOf edgeCap (cM1 0)
+    (cP 0)) wM1_0.S0 dirtyAll = true :=
   edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_cM1_1_cP1_0 : edgeOk2 (kσ (cM1 1) (cP 1) wM1_1.S0) (cM1 1) (cP 1) (pOf edgeCap (cM1 1) (cP 1)) wM1_1.S0 dirtyAll = true :=
+theorem edge_cM1_1_cP1_0 : edgeOk2 (kσ (cM1 1) (cP 1) wM1_1.S0) (cM1 1) (cP 1) (pOf edgeCap (cM1 1)
+    (cP 1)) wM1_1.S0 dirtyAll = true :=
   edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_cM1_2_cP2_0 : edgeOk2 (kσ (cM1 2) (cP 2) wM1_2.S0) (cM1 2) (cP 2) (pOf edgeCap (cM1 2) (cP 2)) wM1_2.S0 dirtyAll = true :=
+theorem edge_cM1_2_cP2_0 : edgeOk2 (kσ (cM1 2) (cP 2) wM1_2.S0) (cM1 2) (cP 2) (pOf edgeCap (cM1 2)
+    (cP 2)) wM1_2.S0 dirtyAll = true :=
   edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_cM1_3_cP3_0 : edgeOk2 (kσ (cM1 3) (cP 3) wM1_3.S0) (cM1 3) (cP 3) (pOf edgeCap (cM1 3) (cP 3)) wM1_3.S0 dirtyAll = true :=
+theorem edge_cM1_3_cP3_0 : edgeOk2 (kσ (cM1 3) (cP 3) wM1_3.S0) (cM1 3) (cP 3) (pOf edgeCap (cM1 3)
+    (cP 3)) wM1_3.S0 dirtyAll = true :=
   edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 theorem chk_cGr0 : ∀ lv, run code jt cuts (cGr 0).i (cGr 0).S = some lv → GrOk 0 lv = true := by

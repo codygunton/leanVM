@@ -11,9 +11,9 @@ import ProverAsm.Model.Witness.Columns.Equiv
 /-!
 # The build's panics are refuted for a run
 
-`stopFacts_of_run`: the facts of the arguments that refute the build's panics (`Layout.X64.Build.StopFacts`), for a run
-(`RunRows`) at the layout of its sizes, whose stack `layout_of` accepted (`mu ≤ MAX_STACKED_LOG`) and whose `span` is
-below `2^60`.
+`stopFacts_of_run`: the facts of the arguments that refute the build's panics (`Layout.X64.Build.StopFacts`), for a
+run (`RunRows`) at the layout of its sizes, whose stack `layout_of` accepted (`mu ≤ MAX_STACKED_LOG`) and whose `span`
+is below `2^60`.
 -/
 
 namespace ProverAsm.Contract.Prove

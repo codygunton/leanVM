@@ -7,7 +7,8 @@ public import ProverAsm.Layout.FillJob.Tramp.PiecePre
 
 `c67_step`: from the block's piece's start (`c67`), the table's `FillBlockIn` (its piece from `hd` to `tl`) takes
 the machine to `c730` with block `t` in the buffer, or to a stop. Its precondition from the cut; its
-postcondition back into the cut's terms: the frame's live words (`keep`, `frameOffs`), the memory facts and the windows
+postcondition back into the cut's terms: the frame's live words (`keep`, `frameOffs`), the memory facts and the
+windows
 (the piece writes only the claim's stack).
 -/
 

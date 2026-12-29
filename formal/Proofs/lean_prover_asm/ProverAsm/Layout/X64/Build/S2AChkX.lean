@@ -6,8 +6,8 @@ public import Elf.X64.Sym.Cfg.CallFast
 /-!
 # `split_stack`'s allocations (S2): `walkOkS`'s form for the kernel
 
-`walkOkSX` is `walkOkSF` with `malloc`'s calls checked by `callOkX 93`, one search a word, in place of `callOk2`, one a
-byte. `walkOkS_of_X` gives `walkOkS` back.
+`walkOkSX` is `walkOkSF` with `malloc`'s calls checked by `callOkX 93`, one search a word, in place of `callOk2`, one
+a byte. `walkOkS_of_X` gives `walkOkS` back.
 -/
 
 namespace ProverAsm.Layout.X64.Build

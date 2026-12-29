@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.ExtraPlaced
 public import ProverX64V3Clmul.Execute.SegRun.Top.OnceRuns
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.CallLibOf
 public import ProverX64V3Clmul.Execute.WalkMem.General
+public import ProverX64V3Clmul.Execute.WalkMem.ContractIn
 import ProverAsm.Runtime.Mono
 import ProverAsm.Runtime.X64.Budget
 import ProverAsm.Runtime.X64.RustAlloc
@@ -33,7 +34,7 @@ namespace ProverX64V3Clmul.Execute.SegRun.Top
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.X64
 open ProverX64V3Clmul.Execute.SegRun.Top.Serial
 open ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2 (A2Lib)
-open ProverX64V3Clmul.Execute.WalkMem (walkFrame WalkMemSpec walkMemCode walkHintsCode walkFmtCode)
+open ProverX64V3Clmul.Execute.WalkMem (walkFrame WalkMemSpecIn walkMemCode walkHintsCode walkFmtCode)
 open ProverX64V3Clmul.Hints (ClosurePlaced gpowNewFrame)
 
 @[expose] public section
@@ -181,7 +182,7 @@ theorem onceLibs_of_contracts {σs : RtState} {ms : MachineData} {KE : (BitVec 6
     align := hal
     malloc := U.2.2.2.2.1
     free := U.2.2.2.2.2.2.2.2.1 } hRC h hx hdf hS
-  have W : WalkMemSpec e.K e.rt e.S := WalkMem.walkMem_placed (fns := walkMemCode.map fun b ↦ ("", b)) hRC hal' (by
+  have W : WalkMemSpecIn e.K e.rt e.S := WalkMem.walkMem_placed (fns := walkMemCode.map fun b ↦ ("", b)) hRC hal' (by
       rw [List.map_map]
       exact fun b hb ↦ List.mem_map.2 ⟨b, hb, rfl⟩) (fun f hf ↦ by
       obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hf

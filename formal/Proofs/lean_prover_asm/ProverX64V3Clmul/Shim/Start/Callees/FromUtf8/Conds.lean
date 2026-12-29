@@ -10,8 +10,8 @@ The conditions of the walks' leaves (`Sym.SBool` as the executor forms them from
 `test` and `jcc`), each its meaning on the value `n` of the byte it reads (`w` the first byte at
 offset `0`, `x` the second at `1`, the byte at offset `o` for the continuation checks, the width
 `widthN w` the table gives through `loadx`), proved for all 256 values by `decide +kernel`; the
-bound checks `i + k < len` (`availN`), `i < len` (`belowN`), the word loop's bound (`blkN`), the
-word test (`wordTest`) and the ASCII loop's tests (`ascHigh`, `ascEnd`).
+bound checks `i + k < len` (`availN`), `i < len` (`belowN`), the word loop's bound (`blkN`), and
+the tests of the bytes' values.
 -/
 
 namespace ProverX64V3Clmul.Shim.Start.FromUtf8

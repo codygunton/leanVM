@@ -5,8 +5,8 @@ public import ProverAsm.Layout.X64.Build.S2BScanR
 /-!
 # `split_stack` (S2), its placements' scan: to a push
 
-The edge to the push of placement `n - 1` (`cPush n`, `XP`) from a scan's head after the first stacked placement or from
-`do_reserve_and_handle`'s return: the next pair's slot, right past the pairs in their block, a born region
+The edge to the push of placement `n - 1` (`cPush n`, `XP`) from a scan's head after the first stacked placement or
+from `do_reserve_and_handle`'s return: the next pair's slot, right past the pairs in their block, a born region
 (`push_edge`).
 
 - `cPush_rs`, `cPush_bounds`, `cPush_aliases`;

@@ -28,7 +28,8 @@ read. -/
 def OpIn (B : Blk) (j : Nat) (a : BitVec 64) : Prop :=
   ∃ h : (row B j).pc < B.a.prog.size, OpAt (restrictTo B.m0.dmem B.a.reads) a B.a.prog[(row B j).pc]
 
-/-- **The facts at the `Op`'s tag check** (`opC`): the row (region 6), its address (ghost 90), its `pc` (ghost 38), the `Op`
+/-- **The facts at the `Op`'s tag check** (`opC`): the row (region 6), its address (ghost 90), its `pc` (ghost 38),
+the `Op`
 (region 7, ghost 25 = 54). -/
 def AtOp [Kraken.Labels] (B : Blk) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Gh shape B g ∧ Com shape B d ∧ ∃ j, RowF shape B j g d ∧ RowAt B j (g 23) d ∧
@@ -71,7 +72,8 @@ theorem row_step (hst : B.Stops) (hp : Placed code k) (hpre : B.Pre shape) (hS8 
         (AtOp B) g' st' ∧ g' 26 = g 26) st := by
   obtain ⟨hgh, hcom, j, hrow, hra⟩ := hA.p
   have hc : shape.IsCut rowC = true := by decide
-  refine At2.walkR (B.lift shape) hp hA (cut_in hpre hS8 hc hA) (cuts := cuts) (jt := jumpTable code) wRow ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkR (B.lift shape) hp hA (cut_in hpre hS8 hc hA) (cuts := cuts) (jt := jumpTable code) wRow ⟨trivial,
+      trivial, trivial⟩ ?_
   have r0 := wRow_stops
   obtain ⟨g18, g19, g20, g21, g22⟩ := hgh
   obtain ⟨hsr, hnwR, hrR⟩ := hra

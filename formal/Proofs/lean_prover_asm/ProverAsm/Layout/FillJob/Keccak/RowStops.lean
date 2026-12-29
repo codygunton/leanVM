@@ -28,7 +28,8 @@ sym_walk wS2704 := run code jt [] 2704 stopS
 sym_walk wS2711 := run code jt [] 2711 stopS
 
 /-- **What a run may stop at** (`Stp`) for the rows' two panics: one is refuted by each row's `pc` below the program's
-length, the other by its instruction a `KECCAK` (its flags are valid by their type). The rows' other checks never fail.
+length, the other by its instruction a `KECCAK` (its flags are valid by their type). The rows' other checks never
+fail.
 -/
 structure StopsTo [Host] (J : Job) (Stp : MachineState → Prop) : Prop where
   pc : ∀ j < J.n, J.a.prog.size ≤ (J.kr j).pc → ∀ st, AtStop st → Stp st

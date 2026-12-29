@@ -99,7 +99,8 @@ def todoRegs (j : Nat) : List (Reg64 × Sym) :=
     fun (i, r, s) => if j ≤ i then some (r, s) else none
 
 /-- The words every cut of the windows' checks keeps: the saved registers and the return address, the read-only
-data's, the address slots, the height, the context's address, the rows' count, the closure's two words (`432(%rsp)`). -/
+data's, the address slots, the height, the context's address, the rows' count, the closure's two words (`432(%rsp)`).
+-/
 def wordsW : List Write :=
   savedWords O ++ labWords ++ slotWords ++
     [⟨0, 88, 8, .var 60⟩, ⟨0, 176, 8, .ptr 1 0⟩, ⟨0, 184, 8, .var 61⟩, ⟨0, 432, 8, .ptr 0 176⟩, ⟨0, 440, 8, .var 62⟩]

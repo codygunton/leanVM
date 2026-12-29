@@ -529,9 +529,11 @@ theorem word_spec {k : Nat} (hp : Placed code k) (hcpy : rt.budget ≤ c.S') (h 
       ⟨d, Host.addrOf (k + gatherAt)⟩ := by
   have hF := h.F_facts; have hS := h.rsp0_ge; have hSd : c.S = c.S' + 1328 := rfl; have ht := h.rsp0_top
   have hl := hi.hl; have hw := hi.hw
-  refine (toRun (transpose_spec hp (h.gatherOk hi) ⟨by rw [hi.base.rsp]; exact h.stack_in (by omega) (by show _ + 1248 ≤ _; omega),
+  refine (toRun (transpose_spec hp (h.gatherOk hi) ⟨by
+      rw [hi.base.rsp]; exact h.stack_in (by omega) (by show _ + 1248 ≤ _; omega),
     fun q hq ↦ .inr (.inr (.inr (.inl hq)))⟩ fun i hi' ↦ .inl (by
-      rw [Call.Ok.rowsOf_eq hi]; exact inRange_sub (by simp only [rowsSize]; omega) (by decide) hi'))).bindR fun st2 hst2 ↦ ?_
+      rw [Call.Ok.rowsOf_eq hi]; exact inRange_sub (by simp only [rowsSize]; omega)
+          (by decide) hi'))).bindR fun st2 hst2 ↦ ?_
   obtain ⟨d2, pc2⟩ := st2
   obtain ⟨hpc2, hrsp2, hbits, hregs, hrcx, h88, hso, hk, hdf⟩ := hst2
   simp only at hpc2 hrsp2 hbits hregs hrcx h88 hso hk hdf
@@ -539,7 +541,8 @@ theorem word_spec {k : Nat} (hp : Placed code k) (hcpy : rt.budget ≤ c.S') (h 
   rw [hi.base.rsp] at hrsp2 hbits hrcx h88 hso
   have hco := h.commitOk hi hrsp2 (hregs .rax (by simp)) (hregs .r13 (by simp)) hrcx hso hk hdf
   have hFS : (c.F - BitVec.ofNat 64 (c.S' + 8)).toNat = c.F.toNat - (c.S' + 8) := toNat_FS h.F_ge
-  refine (commit_spec hp hcpy hco ⟨by omega, fun q hq ↦ ?_, fun q hq ↦ ?_, fun i hi ↦ .inr (.inl (inRange_ofNat hi (by decide))),
+  refine (commit_spec hp hcpy hco ⟨by omega, fun q hq ↦ ?_, fun q hq ↦ ?_, fun i hi ↦ .inr (.inl (inRange_ofNat hi
+      (by decide))),
     fun i hi ↦ .inr (.inr (.inl (inRange_ofNat hi (by decide)))),
     fun i hi ↦ .inr (.inr (.inr (.inr (.inl (inRange_ofNat hi (by decide))))))⟩).monoR fun st ⟨hpc, hcd⟩ ↦
     ⟨hpc, h.mid hi hbits hregs h88 hso hk hcd⟩

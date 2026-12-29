@@ -89,7 +89,8 @@ theorem cA_regs (q : Nat) : (cA q).regs = [(.rsp, .ptr 0 8), (.rax, .var 100), (
     (.r10, .var 110), (.r11, .var 111), (.r12, .ptr 0 (10000 + 800 * q)), (.r13, .var 113), (.r14, .var 114),
     (.r15, .var 115)] := rfl
 
-theorem cA_vregs (q : Nat) : (cA q).vregs = [RegMm.mm12, .mm6, .mm5, .mm7, .mm8].map fun r => (r, mkLanes 8 (.vreg r)) :=
+theorem cA_vregs (q : Nat) : (cA q).vregs = [RegMm.mm12, .mm6, .mm5, .mm7, .mm8].map fun r => (r, mkLanes 8
+    (.vreg r)) :=
   rfl
 
 section
@@ -112,7 +113,8 @@ theorem InPW.off_keep (hJ : Start J) : ∀ o ∈ keep, ∀ i < o.2, ¬ InPW J (r
   rw [frame_off_toNat hJ (by have := hb o ho; omega)] at h2
   unfold OkW at h2
   simp only [keep, List.mem_cons, List.not_mem_nil, or_false] at ho
-  rcases ho with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp only at hi h2 <;> omega
+  rcases ho with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+      simp only at hi h2 <;> omega
 
 /-- **What the 4-way loop accesses**: the frame and its tables. -/
 theorem lEnv_in {m : MachineData} (hr : rspOf m = rspOf J.m0) :
@@ -310,7 +312,8 @@ theorem step_cM1_of (hJ : Start J) (hp : Placed code k) {q : Nat} {lv : List Lea
   have hwfL : (lEnv st1.data).WFRo := by
     refine lEnv_wf (by rw [hrsp1]; exact fun i hi => hk1 _ (hmap i hi)) (by rw [hrsp1]; exact hnw) fun t ht =>
       ⟨fun i hi => hk1 _ ((hTab t ht).2.1 i hi), (hTab t ht).2.2.1, ?_⟩
-    have hap : Apart (Fragment.fragBase J.m0) (frameSize + 8) _ _ := frame_apart_bytes hpre hJ.s8 (List.length_pos_iff.mpr (loopTables_ne t ht)) (hTab t ht).2.2.1
+    have hap : Apart (Fragment.fragBase J.m0) (frameSize + 8) _ _ := frame_apart_bytes hpre hJ.s8
+        (List.length_pos_iff.mpr (loopTables_ne t ht)) (hTab t ht).2.2.1
       fun i hi => .inl (fillJ_of_reads (table_reads (loopTables_mem t ht) hi))
     rw [hrsp1]
     unfold Apart at hap ⊢
@@ -431,8 +434,10 @@ theorem step_cM1_of (hJ : Start J) (hp : Placed code k) {q : Nat} {lv : List Lea
       · exact hg'e x (postW_regFree x hx)
       · exact (regG_reg st2.data g .rbp).trans ((hkeep .rbp (by simp [keepRegs])).trans
           (hm.regs .rbp _ (beq_iff_eq.mp hrbp))))) hs2, hq4, ?_, ?_, fun i j hj => ?_⟩
-    · exact (regG_reg st2.data g .rbx).trans ((hkeep .rbx (by simp [keepRegs])).trans ((hm.regs .rbx _ hrbx).trans h101))
-    · exact (regG_reg st2.data g .r14).trans ((hkeep .r14 (by simp [keepRegs])).trans ((hm.regs .r14 _ hr14).trans h114))
+    · exact (regG_reg st2.data g .rbx).trans ((hkeep .rbx (by simp [keepRegs])).trans
+          ((hm.regs .rbx _ hrbx).trans h101))
+    · exact (regG_reg st2.data g .r14).trans ((hkeep .r14 (by simp [keepRegs])).trans
+          ((hm.regs .r14 _ hr14).trans h114))
     · have e : ProverAsm.Model.Keccak.proj ⟨j, hj⟩
           (ProverAsm.Keccak.X64.lanesV (ProverAsm.Keccak.X64.envOf (lEnv st1.data) st2.data) inLoc) =
           LeanVM.Semantics.keccakF1600 (J.inp (4 * q + j)) :=
@@ -442,7 +447,8 @@ theorem step_cM1_of (hJ : Start J) (hp : Placed code k) {q : Nat} {lv : List Lea
         rw [← e, Fin.getElem_fin, ProverAsm.Model.Keccak.proj_getElem]
         simp [ProverAsm.Keccak.X64.lanesV]
       rw [hv]
-      exact locIs_envOf ((show (ProverAsm.Keccak.X64.envOf (lEnv st1.data) st2.data).base 0 = rspOf st1.data from rfl).trans
+      exact locIs_envOf ((show (ProverAsm.Keccak.X64.envOf
+          (lEnv st1.data) st2.data).base 0 = rspOf st1.data from rfl).trans
         hrsp1) rfl (fun _ => rfl) _ j
 
 /-- **`cM1 q`'s step**, from its walk. -/

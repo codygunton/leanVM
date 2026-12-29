@@ -412,18 +412,18 @@ def WalkMemPost [Kraken.Labels] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : 
   WalkMemRet K rt S σ plan prog x es stop bl m m' ∧ HoleKept m m'
 
 /-- **The contract of `walk::<Mem>` without the hole**, at its entry: what the loop's proof gives at
-one runtime `rt`; its stops are failed allocations, or any stop where the model's walk fails. `HolePost.lean` has `WalkMemSpec` from it at the runtimes `rt.holed H`. -/
+one runtime `rt`. `HolePost.lean` has `WalkMemSpec` from it at the runtimes `rt.holed H`. -/
 def WalkMemRetSpec [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ plan prog x es stop bl tb, WalkIn stop x →
-    ProverX64V3Clmul.Runtime.SpecOrFail (Kraken.label! ExecuteMem.entryLabel)
-      (WalkMemPre K rt S σ plan prog x es stop bl tb) (fun _ ↦ ∃ e, walk plan stop x.2.2 x.1 x.2.1 = .error e)
+  ∀ σ plan prog x es stop bl tb,
+    SpecOrStop (Kraken.label! ExecuteMem.entryLabel)
+      (WalkMemPre K rt S σ plan prog x es stop bl tb)
       (WalkMemRet K rt S σ plan prog x es stop bl)
 
 /-- **The contract of `walk::<Mem>`**, at its entry. -/
 def WalkMemSpec [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ plan prog x es stop bl tb, WalkIn stop x →
-    ProverX64V3Clmul.Runtime.SpecOrFail (Kraken.label! ExecuteMem.entryLabel)
-      (WalkMemPre K rt S σ plan prog x es stop bl tb) (fun _ ↦ ∃ e, walk plan stop x.2.2 x.1 x.2.1 = .error e)
+  ∀ σ plan prog x es stop bl tb,
+    SpecOrStop (Kraken.label! ExecuteMem.entryLabel)
+      (WalkMemPre K rt S σ plan prog x es stop bl tb)
       (WalkMemPost K rt S σ plan prog x es stop bl)
 
 end

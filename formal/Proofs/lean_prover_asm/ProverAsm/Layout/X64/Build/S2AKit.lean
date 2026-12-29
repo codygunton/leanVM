@@ -6,8 +6,7 @@ public import ProverAsm.Layout.X64.Build.S2Call
 # `split_stack` (S2), its allocations: the steps' kit (x86-64)
 
 The allocations' cuts have the regions `rsS2`: the dispatch's, the output words' `Vec` buffer (region `rD`, ghost 98)
-and the input words'
-(region `rD + 1`, ghost 99) once allocated (`VecBlks`).
+and the input words' (region `rD + 1`, ghost 99) once allocated (`VecBlks`).
 
 - `σOfX_ge`: an edge's ghosts are from 93 on;
 - `leafOkS_cases`: a leaf of `walkOkS` is a stop, an edge to its target or `malloc`'s call;
@@ -270,8 +269,8 @@ theorem rsD_start (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBui
 
 omit [Host] in
 /-- **A block handed out along the fragment, born at a cut** as its last region `p`: data memory, not wrapping, outer
-memory or unmapped at the
-start, and apart from the cut's other regions, each of start's bytes or another live block. -/
+memory or unmapped at the start, and apart from the cut's other regions, each of start's bytes or another live block.
+-/
 theorem fresh2_freshB {Out : BitVec 64 → Prop} (hO : OutOk S σs m0 Out) {B : Cut2} {g' : Nat → BitVec 64}
     {p : Nat} (hlen : B.rs.length = p + 1) (hborn : p ∈ B.born) {x : BitVec 64 × Nat}
         (hb : (B.regions g')[p]? = some x) {σ : RtState} {d : MachineData}
@@ -317,8 +316,7 @@ theorem edgeS2 (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildL
     (fun _ hq => absurd hq List.not_mem_nil) hX
 
 /-- **`malloc`'s call from a cut of the allocations**, of `n > 0` bytes, returning at `B` (`A.ret`) with the result
-ghost `res`: null, or a block
-of `n` bytes handed out along the fragment, and not live before. -/
+ghost `res`: null, or a block of `n` bytes handed out along the fragment, and not live before. -/
 theorem mallocS2 (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) {Sr : Nat} (hSr : Sr + 8 ≤ S)
     (hmal : MallocSpec rt Sr)
     {B : Cut2} {o i o' i' : Bool} (hAr : A.rs = rsS2 o i) (hAd : A.dirty = dirtyS2 o i) (hAl : A.labels = labs1)

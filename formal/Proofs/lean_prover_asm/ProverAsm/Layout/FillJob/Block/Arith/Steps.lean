@@ -61,7 +61,8 @@ section
 variable [Host] {k : Nat} {B : Blk} {isXor : Bool} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **From past the `Once` word, at each site.** -/
-theorem cC_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B.S) {Sc : Nat} (hcl : B.Clmul (shape isXor) Sc)
+theorem cC_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B.S) {Sc : Nat} (hcl : B.Clmul
+    (shape isXor) Sc)
     (hSc : Sc + 8 ≤ B.S) {s : Nat} (h1 : 1 ≤ s) (h9 : s ≤ 9)
     (hA : At2 k B.m0 8 (B.Out (shape isXor)) (fun _ _ => False) (cC s)
       (AtSite (shape isXor) (sites isXor) B s 1) g st) :

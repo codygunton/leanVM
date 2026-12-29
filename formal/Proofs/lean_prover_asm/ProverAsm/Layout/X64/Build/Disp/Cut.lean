@@ -7,7 +7,8 @@ public import ProverAsm.Layout.X64.Build.Front
 /-!
 # A dispatch between two cuts of the build (x86-64)
 
-- `kept_same`: two states along the build agree on the start's regions, but for the frame, the slot below it, `IN_TASK`
+- `kept_same`: two states along the build agree on the start's regions, but for the frame, the slot below it,
+  `IN_TASK`
 and what the build gave back.
 - `site_keep`: a dispatch keeps the bytes of the start's regions, but for the slot below the frame and the site's own
 frame writes (`FrW`).

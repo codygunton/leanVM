@@ -96,7 +96,8 @@ theorem invTablesPost_of {S : Nat} {m m' : MachineData} (hs : StackOk m S) (hle 
 
 variable [Host]
 
-/-- **`F64::inv`'s contract under a step relation `tr`** (`SpecR`), with `S` bytes of stack: its stack and return address
+/-- **`F64::inv`'s contract under a step relation `tr`** (`SpecR`), with `S` bytes of stack: its stack and return
+address
 within `Rd` and `Wr`, its tables within `Rd`. -/
 @[expose] def InvTablesSpecR (tr : MachineState → (MachineState → Prop) → Prop) (Rd Wr : BitVec 64 → Prop) (S : Nat) :
     Prop :=
@@ -104,7 +105,8 @@ within `Rd` and `Wr`, its tables within `Rd`. -/
     (∀ q, ProverAsm.Runtime.scratchRet m S q → Rd q ∧ Wr q) ∧
     ∀ t ∈ invTables, ∀ i < t.2.length, Rd (addrOf t.1 + BitVec.ofNat 64 i)) (InvTablesPost S)
 
-/-- **`F64::inv` meets its contract on the statement's tables under any step relation** that takes the steps within `Rd`
+/-- **`F64::inv` meets its contract on the statement's tables under any step relation** that takes the steps within
+`Rd`
 and `Wr`, placed with `frobenius`. -/
 theorem inv_tables_specR {Rd Wr : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
     (hlift : ∀ s P, NativeRustcX64.Sym.step1Acc Rd Wr Host.exe s P → tr s P) {k kf S : Nat}

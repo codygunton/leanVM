@@ -182,7 +182,8 @@ theorem c_step (hp : Placed code k) (hpre : Pre m0) {n : Nat} (hn : n < 320) {d 
     eval_cmp_eq (eval_lit_add hv33 64) (by omega) (by decide)
   have hc32 : (SBool.cmp .eq .W64 (.var 32) (.lit 5)).eval (cEnv m0 n d) = decide (n / 64 + 1 = 5) :=
     eval_cmp_eq hv32 (by omega) (by decide)
-  refine ProverAsm.Runtime.walk_thenIn hp wC hwf (.of ⟨ProverAsm.Runtime.roIn (show 0 ∈ [0] by decide) (a_in (by omega)),
+  refine ProverAsm.Runtime.walk_thenIn hp wC hwf (.of ⟨ProverAsm.Runtime.roIn (show 0 ∈ [0] by decide) (a_in
+      (by omega)),
     ProverAsm.Runtime.rwIn (stack_in (by omega)), trivial⟩) ⟨trivial, trivial, trivial, trivial⟩ rfl (c_match h)
     ⟨fun s ⟨hm, hcs, hpc⟩ ↦ .done _ ?_, fun s ⟨hm, hcs, hpc⟩ ↦ .done _ ?_,
       fun s ⟨hm, hcs, hpc⟩ ↦ .done _ ?_, trivial⟩

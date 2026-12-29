@@ -61,7 +61,8 @@ def FrameAt (y : FillEnv) (a : FillArgs) (t : Nat) (m : MachineData) : Prop :=
     slotAt m 312 ((2 ^ 64 - runRows * t) % 2 ^ 64) ∧ slotAt m 328 (8 * runRows * t % 2 ^ 64) ∧
     slotAt m 664 (runRows * t) ∧ slotAt m 944 y.clo.toNat ∧ ∀ j < 4, slotAt m (2912 + 8 * j) mask3
 
-/-- **The GOT slots the piece calls `memset` and `memcpy` through**, at its start: each holds its function, and no byte
+/-- **The GOT slots the piece calls `memset` and `memcpy` through**, at its start: each holds its function, and no
+byte
 of the piece's stack (`S` bytes below RSP, the return address, the frame) is a slot's. The trampoline has it from
 `GotSeen`. -/
 def GotAt [Kraken.Labels] (S : Nat) (m : MachineData) : Prop :=

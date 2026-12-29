@@ -14,7 +14,8 @@ ends the run, else `calloc` for
 `u` (`c94`). `c94_step`: a failed allocation ends the run, else `block`'s first loop's start
 (`c98`), the claim holding the state and `u`, `u` zeros.
 
-A call of the allocator ends a segment of the claim (`AllocCall`): what the step gives is the cut after the call, in every state that
+A call of the allocator ends a segment of the claim (`AllocCall`): what the step gives is the cut after the call, in
+every state that
 its return allows.
 -/
 
@@ -119,9 +120,11 @@ theorem eval_σ33 (hx : Ok x) {A : Cut2} (hrs : A.rs = rs9) {g : Nat → BitVec 
   simp only [BitVec.toNat_sub, BitVec.toNat_ofNat, Width.bits]
   omega
 
-/-- **A walk that ends at a call of the allocator with the claim holding `bs`**: what it left, and `Next` in every state that the
+/-- **A walk that ends at a call of the allocator with the claim holding `bs`**: what it left, and `Next` in every
+state that the
 call's return allows, with the blocks that the claim then holds. -/
-def AtCall (x : Ctx) (tb : BitVec 64) (bs : List (BitVec 64 × Nat)) (Next : List (BitVec 64 × Nat) → MachineState → Prop)
+def AtCall (x : Ctx) (tb : BitVec 64) (bs : List (BitVec 64 × Nat)) (Next : List (BitVec 64 × Nat) → MachineState →
+    Prop)
     (st st1 : MachineState) : Prop :=
   x.Ran bs st st1 ∧ AllocCall x.rt x.S tb x.R x.W x.m0 bs st1 Next
 
@@ -184,7 +187,8 @@ theorem head_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64}
     .calloc (hx.heapCall hr hk1 (hm.df.trans hdf)) hpc.1 (by rw [hn]; decide) fun st2 bs' hq ↦
       ⟨gC σ88 [(.rax, 32)] [] env st2.data, ?_, rfl⟩⟩)
   refine At2.call_result (B := c88) (σ := σ88) (res := [(.rax, 32)]) (resM := []) (p := 9) (lim := [(4, 0, 1320)])
-    (clim := []) (cp := []) (Qc := fun _ d ↦ d = st2.data) (Rc := fun q ↦ scratch st1.data x.S' q ∨ ¬ AllocRd x.S x.R x.W x.m0 [] q)
+    (clim := []) (cp := []) (Qc := fun _ d ↦ d = st2.data) (Rc := fun q ↦ scratch st1.data x.S' q ∨
+        ¬ AllocRd x.S x.R x.W x.m0 [] q)
     hA hm rfl chk_hcall.2.2.2.2 (hq.1.pc.trans hpc.2) hq.1.rsp rfl fun st3 h3 ↦ ?_
   rw [h3]
   refine ⟨hx.backEff hA rfl hr hq.1, (fun c hc ↦ by cases hc), fresh2_none (by decide),
@@ -214,7 +218,8 @@ theorem c88_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)}
       ∃ g', At2 k x.m0 48 x.Out (Hh x) c94 (P94 x bs') g' st2 (rtRel x.Oth) ∧ g' 25 = g 25) st st') st := by
   obtain ⟨⟨hB, ht, hbg, hcol, hdf⟩, hrt⟩ := hA.p
   obtain ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ := hB
-  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 bs) (cuts := cuts) (jt := jumpTable code) w88 ⟨trivial, rfl, trivial⟩ ?_
+  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 bs) (cuts := cuts) (jt := jumpTable code) w88
+      ⟨trivial, rfl, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hx hA rfl f20 hm chk_88.1 (by decide) hpc).monoR
       fun _ h ↦ .inl h, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   let env := c88.envAt k g st.data
@@ -249,7 +254,8 @@ theorem c88_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)}
     fun a h ↦ (covered_cov (gC_gok [] [(.rax, 38)] [] env st2.data) (by decide +kernel)
       (H' := Hh x (gC [] [(.rax, 38)] [] env st2.data)) (fun a h ↦ h) a h).elim .inl
         fun h ↦ .inr (.inl h), ?_⟩
-  refine ⟨⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, ht, hbg, ColDone.back hx (Nat.le_of_lt ht.2.1) hcol1 hr hq.1, hq.1.df⟩, h32, ?_⟩
+  refine ⟨⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, ht, hbg, ColDone.back hx (Nat.le_of_lt ht.2.1) hcol1 hr hq.1,
+      hq.1.df⟩, h32, ?_⟩
   rw [show gC [] [(.rax, 38)] [] env st2.data 38 = reg st2.data .rax from rfl]
   have hres := hq.2
   simp only [hn] at hres
@@ -264,7 +270,8 @@ theorem c94_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)}
       ∃ g', At2 k x.m0 48 x.Out (Hh x) c98 (P98 x) g' st' (rtRel x.Oth) ∧ g' 25 = g 25 ∧ bs = blks g') st := by
   obtain ⟨⟨hB, ht, hbg, hcol, hdf⟩, h32, hrt⟩ := hA.p
   obtain ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ := hB
-  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 bs) (cuts := cuts) (jt := jumpTable code) w94 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 bs) (cuts := cuts) (jt := jumpTable code) w94
+      ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hx hA rfl f20 hm chk_94.1 (by decide) hpc).monoR
       fun _ h ↦ .inl h, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   have h38 : g 38 ≠ 0 := by
@@ -273,7 +280,8 @@ theorem c94_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)}
       BitVec.setWidth_eq, BitVec.and_self] at h
     change (g 38 == 0#64) = false at h
     intro h0; rw [h0] at h; exact absurd h (by decide)
-  obtain ⟨rfl, hheld, hz⟩ : bs = blks g ∧ Held x bs st.data.dmem ∧ BytesAt st.data.dmem (g 38) (List.replicate blockBytes 0) := by
+  obtain ⟨rfl, hheld, hz⟩ : bs = blks g ∧ Held x bs st.data.dmem ∧ BytesAt st.data.dmem (g 38)
+      (List.replicate blockBytes 0) := by
     rcases hrt with h0 | ⟨-, h⟩
     · exact absurd h0 h38
     · exact h
@@ -285,7 +293,8 @@ theorem c94_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)}
     rw [hW _ fun h ↦ ?_]
     · exact hz i hi
     · exact (hx.stackOff (hWs _ h)).1 ((hheld.1 _ List.mem_cons_self).2.2.2 i (by simpa using hi))
-  refine .done _ (.inr ⟨⟨hW.mono fun a h ↦ .inr (.inl (hWs a h)), hm.kept_ro hA.wf⟩, _, hA.next hm hpc (B := c98) (σ := []) (p := 9) (lim := [(4, 0, 1320)])
+  refine .done _ (.inr ⟨⟨hW.mono fun a h ↦ .inr (.inl (hWs a h)), hm.kept_ro hA.wf⟩, _, hA.next hm hpc (B := c98)
+      (σ := []) (p := 9) (lim := [(4, 0, 1320)])
     chk_94.2.2 (fresh2_none (by decide)) (baseAliases_ok rfl rfl (by
       show g 26 = g 21; rw [f26, f21])) (frameAlign_ok hx rfl rfl f20)
     (covered_cov (ex := []) (fun _ _ ↦ rfl) (by decide +kernel) (H' := Hh x g) fun _ h ↦ h)

@@ -10,7 +10,8 @@ public import ProverAsm.Bus.X64.Coarsen.Exit
 
 Each of a row's nine `g_at`s ends at the next one's cut: the load of `gpow[i]` (`cG`, `i` below `gpow`'s length), of
 `TABLES.0[i]` (`cZ`, `i < 2^16`) or of both tables' words (`cT`); `TABLES` is built, so no leaf calls
-`OnceLock::initialize` (`once_cond`); a leaf at a panic block stops. This module gives what such an edge asks beyond its
+`OnceLock::initialize` (`once_cond`); a leaf at a panic block stops. This module gives what such an edge asks beyond
+its
 walk and its checks:
 
 - `ren`, `gOf_ren`, `keep_ren`, `done_ren`, `cells_ren`, `pend_ren`: the ghosts a leaf keeps or renames, as one
@@ -49,7 +50,8 @@ theorem gOf_ren {σ : List (Nat × Sym)} {R : List (Nat × Nat)} (h : svIs σ (r
   gOf_svIs h (List.mem_map.mpr ⟨(x, y), hq, rfl⟩)
 
 /-- **A renamed ghost** at a cut's environment. -/
-theorem gOf_ren_at [Host] {σ : List (Nat × Sym)} {R : List (Nat × Nat)} (h : svIs σ (ren R) = true) {c : Cut2} {kk : Nat}
+theorem gOf_ren_at [Host] {σ : List (Nat × Sym)} {R : List (Nat × Nat)} (h : svIs σ (ren R) = true) {c : Cut2}
+    {kk : Nat}
     {g : Nat → BitVec 64} {d : MachineData} {x y : Nat} (hq : (x, y) ∈ R) : gOf σ (c.envAt kk g d) x = g y :=
   gOf_ren h hq
 
@@ -231,7 +233,8 @@ theorem eval_hi16 {ix : Sym} {n : Nat} (hx : ix.eval env = BitVec.ofNat 64 n) (h
   simp only [hi16, Sym.eval, hx, BinOp.apply, UnOp.apply, ext, low, shiftCount, shiftMask, Width.bits,
     BitVec.toNat_setWidth, BitVec.toNat_ofNat]
   rw [show BitVec.ushiftRight (BitVec.setWidth 32 (BitVec.setWidth 64 (BitVec.setWidth 32 (BitVec.ofNat 64 n))))
-      (16 % 2 ^ 64 % 2 ^ 8 &&& 31) = BitVec.setWidth 32 (BitVec.setWidth 64 (BitVec.setWidth 32 (BitVec.ofNat 64 n))) >>> 16
+      (16 % 2 ^ 64 % 2 ^ 8 &&& 31) = BitVec.setWidth 32 (BitVec.setWidth 64 (BitVec.setWidth 32
+          (BitVec.ofNat 64 n))) >>> 16
     from rfl, BitVec.toNat_ushiftRight]
   simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow]
   rw [Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega), Nat.mod_eq_of_lt hn, Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega),
@@ -296,7 +299,8 @@ end
 section
 variable [Host] {k : Nat} {J : Job}
 
-/-- **A word of `TABLES`' table `kk`**, at a cut and after its leaf: the buffer as region 5's word `24 kk + 8` loads it at the
+/-- **A word of `TABLES`' table `kk`**, at a cut and after its leaf: the buffer as region 5's word `24 kk + 8` loads
+it at the
 cut; word `n`'s 8 bytes at the leaf's state, mapped, not wrapping, bytes of `TABLES`' buffers, `g^(2^(16 kk) n)`. -/
 theorem tword_leaf (hJ : Start J) {c : Cut2} (hc : RowCut c) {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState} (hA : At2 k J.m0 8 J.Out H0 c P g st) (hC : Common J g st.data)
@@ -361,7 +365,8 @@ theorem to_Z (hJ : Start J) {A : Cut2} (hcA : LoopCut A) {i : Nat} (hcB : ZCut (
     (hD : Done J j i (gOf (mkσ edgeCap [] A (lkCut i .Z) S) (A.envAt k g st.data)))
     (hCl : Cells J j (if i < 5 then 1 else 3) (gOf (mkσ edgeCap [] A (lkCut i .Z) S) (A.envAt k g st.data)))
     (hPd : Pend J j (pendOf i .Z) (gOf (mkσ edgeCap [] A (lkCut i .Z) S) (A.envAt k g st.data))) :
-    At2 k J.m0 8 J.Out H0 (lkCut i .Z) (LkAt J i .Z) (gOf (mkσ edgeCap [] A (lkCut i .Z) S) (A.envAt k g st.data)) st' := by
+    At2 k J.m0 8 J.Out H0 (lkCut i .Z) (LkAt J i .Z) (gOf (mkσ edgeCap [] A (lkCut i .Z) S)
+        (A.envAt k g st.data)) st' := by
   have ek : ∀ x ∈ lkKeep, gOf (mkσ edgeCap [] A (lkCut i .Z) S) (A.envAt k g st.data) x = g x := fun x hx =>
     gOf_ren_at hR (of_decide_eq_true (List.all_eq_true.mp hkR x hx))
   have hkp := keepOk_ren hR hkR
@@ -402,7 +407,8 @@ theorem to_T (hJ : Start J) {A : Cut2} (hcA : LoopCut A) {i : Nat} (hcB : TCut (
     (hD : Done J j i (gOf (mkσ edgeCap [] A (lkCut i .T) S) (A.envAt k g st.data)))
     (hCl : Cells J j (if i < 5 then 1 else 3) (gOf (mkσ edgeCap [] A (lkCut i .T) S) (A.envAt k g st.data)))
     (hPd : Pend J j (pendOf i .T) (gOf (mkσ edgeCap [] A (lkCut i .T) S) (A.envAt k g st.data))) :
-    At2 k J.m0 8 J.Out H0 (lkCut i .T) (LkAt J i .T) (gOf (mkσ edgeCap [] A (lkCut i .T) S) (A.envAt k g st.data)) st' := by
+    At2 k J.m0 8 J.Out H0 (lkCut i .T) (LkAt J i .T) (gOf (mkσ edgeCap [] A (lkCut i .T) S)
+        (A.envAt k g st.data)) st' := by
   have ek : ∀ x ∈ lkKeep, gOf (mkσ edgeCap [] A (lkCut i .T) S) (A.envAt k g st.data) x = g x := fun x hx =>
     gOf_ren_at hR (of_decide_eq_true (List.all_eq_true.mp hkR x hx))
   have hkp := keepOk_ren hR hkR
@@ -413,9 +419,11 @@ theorem to_T (hJ : Start J) {A : Cut2} (hcA : LoopCut A) {i : Nat} (hcB : TCut (
   have hhi' : J.idx j i / 2 ^ 16 < 2 ^ 16 := by omega
   obtain ⟨b0, hl0, hmp0, hnw0, hin0, hbytes0⟩ := tword_leaf hJ hcA.cut hA hC hm hwb (kk := 0) (by decide) hlo
   obtain ⟨b1, hl1, hmp1, hnw1, hin1, hbytes1⟩ := tword_leaf hJ hcA.cut hA hC hm hwb (kk := 1) (by decide) hhi'
-  have e35 : gOf (mkσ edgeCap [] A (lkCut i .T) S) (A.envAt k g st.data) 35 = b0 + BitVec.ofNat 64 (8 * (J.idx j i % 2 ^ 16)) :=
+  have e35 : gOf (mkσ edgeCap [] A (lkCut i .T) S) (A.envAt k g st.data) 35 = b0 + BitVec.ofNat 64 (8 *
+      (J.idx j i % 2 ^ 16)) :=
     (gOf_svIs hX h35).trans (eval_key hl0 (eval_lo16 hix))
-  have e36 : gOf (mkσ edgeCap [] A (lkCut i .T) S) (A.envAt k g st.data) 36 = b1 + BitVec.ofNat 64 (8 * (J.idx j i / 2 ^ 16)) :=
+  have e36 : gOf (mkσ edgeCap [] A (lkCut i .T) S) (A.envAt k g st.data) 36 = b1 + BitVec.ofNat 64 (8 *
+      (J.idx j i / 2 ^ 16)) :=
     (gOf_svIs hX h36).trans (eval_key hl1 hhi)
   refine row_next hcA.cut hcB.cut hA hm hpc hok hkp ?_ (aliases_lk hcA hcB.toLoopCut hA hal
     (ek 33 (by decide)) (ek 200 (by decide))) (bounds_row hA hcA.bounds hcB.bounds hcA.cut.r0 hcB.cut.r0 hcA.r9 hcB.r9
@@ -455,8 +463,10 @@ theorem to_G (hJ : Start J) {A : Cut2} (hcA : LoopCut A) {i : Nat} (hcB : ZCut (
     (hD : Done J j i (gOf (mkσ edgeCap [] A (lkCut i .G) S) (A.envAt k g st.data)))
     (hCl : Cells J j (if i < 5 then 1 else 3) (gOf (mkσ edgeCap [] A (lkCut i .G) S) (A.envAt k g st.data)))
     (hPd : Pend J j (pendOf i .G) (gOf (mkσ edgeCap [] A (lkCut i .G) S) (A.envAt k g st.data)))
-    (h100 : i ≠ 4 ∧ i < 8 → gOf (mkσ edgeCap [] A (lkCut i .G) S) (A.envAt k g st.data) 100 = BitVec.ofNat 64 J.a.gpow.size) :
-    At2 k J.m0 8 J.Out H0 (lkCut i .G) (LkAt J i .G) (gOf (mkσ edgeCap [] A (lkCut i .G) S) (A.envAt k g st.data)) st' := by
+    (h100 : i ≠ 4 ∧ i < 8 → gOf (mkσ edgeCap [] A (lkCut i .G) S)
+        (A.envAt k g st.data) 100 = BitVec.ofNat 64 J.a.gpow.size) :
+    At2 k J.m0 8 J.Out H0 (lkCut i .G) (LkAt J i .G) (gOf (mkσ edgeCap [] A (lkCut i .G) S)
+        (A.envAt k g st.data)) st' := by
   have ek : ∀ x ∈ lkKeep, gOf (mkσ edgeCap [] A (lkCut i .G) S) (A.envAt k g st.data) x = g x := fun x hx =>
     gOf_ren_at hR (of_decide_eq_true (List.all_eq_true.mp hkR x hx))
   have hkp := keepOk_ren hR hkR
@@ -473,7 +483,8 @@ theorem to_G (hJ : Start J) {A : Cut2} (hcA : LoopCut A) {i : Nat} (hcB : ZCut (
     .inr (by rw [e]; exact hksR _ (by omega))
   have hk' : Kept J.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   refine row_next hcA.cut hcB.cut hA hm hpc hok hkp
-    (fresh13 hJ hcB.cut hcB.len hcB.r13 hk' ((ek 17 (by decide)).trans h17) (by rw [e35]; exact hnw) (by rw [e35]; exact hrd))
+    (fresh13 hJ hcB.cut hcB.len hcB.r13 hk' ((ek 17 (by decide)).trans h17) (by rw [e35]; exact hnw)
+        (by rw [e35]; exact hrd))
     (aliases_lk hcA hcB.toLoopCut hA hal (ek 33 (by decide)) (ek 200 (by decide)))
     (bounds_row hA hcA.bounds hcB.bounds hcA.cut.r0 hcB.cut.r0 hcA.r9 hcB.r9 (ek 27 (by decide)) (ek 17 (by decide))
       (ek 26 (by decide))) ?_
@@ -531,7 +542,8 @@ theorem gpow_loads (hJ : Start J) {c : Cut2} (hc : RowCut c) (h7 : c.rs[7]? = so
   have hr7 : (c.envAt k g st.data).regions[7]? = some (g 24, 56) := by
     show (c.regions g)[7]? = _
     rw [Cut.regions_get, h7, Option.map_some]
-  have hmv : ∀ {o v : Nat}, UsizeAt J.m0.dmem (off J.y.ctx o) v → (∀ u < 8, J.a.reads (off J.y.ctx o + BitVec.ofNat 64 u)) →
+  have hmv : ∀ {o v : Nat}, UsizeAt J.m0.dmem (off J.y.ctx o) v → (∀ u < 8, J.a.reads
+      (off J.y.ctx o + BitVec.ofNat 64 u)) →
       (c.envAt k g st.data).load 7 o 8 = BitVec.ofNat 64 v := fun hu hr =>
     ProverAsm.Bus.X64.Coarsen.load_usize hr7 (by
       rw [h24]

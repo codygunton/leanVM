@@ -7,7 +7,7 @@ public import ProverAsm.Layout.X64.Build.Kit
 
 At the fragment's start `m` (`proveBuildLoc`, directive 118), the machine is at `c0` (`start_at`), as a function
 entered from `m` with `fsz = 8`, the ghosts `startG (tb + addrOf inTaskDtpoffLabel) m` (`Build.Kit`). The regions
-    (`buildRegions`)
+(`buildRegions`)
 are what `BuildPre` states of them: the frame (`FragmentFrame`, its return slot from the stack), the execution's
 296 bytes and the steps' `Blocks` (`buildReads`: mapped by `ExecAt`'s and `BlocksAt`'s words, off the stack and
 apart from the frame), `malloc`'s GOT slot (`GotSlots`, `GotApart`), `IN_TASK`'s byte (`Regions`). The outer memory

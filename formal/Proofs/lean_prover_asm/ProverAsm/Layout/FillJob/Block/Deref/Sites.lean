@@ -141,7 +141,8 @@ section
 variable [Host] {k : Nat} {B : Blk} {g : Nat → BitVec 64} {st : MachineState} {s : Nat}
 
 /-- **Site `t`'s index**, `2 ≤ t ≤ 9`, at a site's cut, from the row's facts. -/
-theorem nxS_eval {c : Cut2} {l : List (Nat × Nat)} (hrs : c.rs = Block.baseRs shape.fs shape.sz ++ (23, shape.rowSz) :: l)
+theorem nxS_eval {c : Cut2} {l : List (Nat × Nat)} (hrs : c.rs = Block.baseRs shape.fs shape.sz ++ (23,
+    shape.rowSz) :: l)
     {g : Nat → BitVec 64} {d : MachineData} {j s t : Nat} (h2 : 2 ≤ t) (h9 : t ≤ 9) (hT : TF B j s g d) :
     (nxS t).eval (c.envAt k g d) = BitVec.ofNat 64 (xOf B j t) := by
   obtain ⟨-, ⟨hdr, -, -⟩, -, g55, g56, g57, g58, -⟩ := hT
@@ -184,7 +185,8 @@ theorem loC_v (hpre : B.Pre shape) (hS8 : 8 ≤ B.S)
 
 /-- **From a cut with site `s`'s value `v` (`1 ≤ s ≤ 7`, `gpow[x]`'s load), the length tested `≤`**: site `s + 1`'s
 start. -/
-theorem gA_next (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {s : Nat} (h1 : 1 ≤ s) (h7 : s ≤ 7) {il : Label} {ri : Nat}
+theorem gA_next (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {s : Nat} (h1 : 1 ≤ s) (h7 : s ≤ 7)
+    {il : Label} {ri : Nat}
     (hret : (gC s).ret = ri) {S0 S1 S2 : SState}
     {σ1 σ2 : List (Nat × Sym)}
     (hw : run code (jumpTable code) cuts (gC s).i (gC s).S = some
@@ -204,7 +206,8 @@ theorem gA_next (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {s :
   have h9 : (s == 9) = false := by simp; omega
   obtain ⟨gb, -, -, hlen, -⟩ := gpow_cut (k := k) hpre hS8 rfl hA hgh.2.2.1
   exact gA_step ix hp hpre hS8 (A := gC s) rfl hret (gCut (s + 1)) (cCut (s + 1)) hw he
-    (by have hf := hf; simp only [Bool.and_eq_true] at hf; rw [Bool.and_eq_true]; exact ⟨hf.1.2, hf.2⟩) hk his (R := fun j => TF B j s g st.data ∧ PhaseF B (xOf B j s) (s == 9) 0 g st.data) hA
+    (by have hf := hf; simp only [Bool.and_eq_true] at hf; rw [Bool.and_eq_true]; exact ⟨hf.1.2, hf.2⟩) hk his
+        (R := fun j => TF B j s g st.data ∧ PhaseF B (xOf B j s) (s == 9) 0 g st.data) hA
     ⟨hgh, hcom, j0, hrow0, hT0, hph0⟩
     (fun j hR => len43 (h9 ▸ hR.2) hlen)
     (fun j hR => ⟨nxS_eval (gCut s).2.1 (by omega) (by omega) hR.1, ofNat_lt64 (ix.x_lt hpre hR.1 _)⟩)
@@ -212,7 +215,8 @@ theorem gA_next (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {s :
       fun _ => nxS_eval (gCut s).2.1 (by omega) (by omega) hR.1⟩)
 
 /-- **From a cut `A` with site `s`'s value `v` (`1 ≤ s ≤ 8`), the length `L` tested `>`**: site `s + 1`'s start. -/
-theorem nB_next (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {A : Cut2} (hc : shape.IsCut A = true) {l : List (Nat × Nat)}
+theorem nB_next (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {A : Cut2} (hc : shape.IsCut A = true)
+    {l : List (Nat × Nat)}
     (hrs : A.rs = Block.baseRs shape.fs shape.sz ++ (23, shape.rowSz) :: l) {s ph : Nat} (h1 : 1 ≤ s) (h8 : s ≤ 8)
     {il : Label} {ri : Nat} (hret : A.ret = ri) {v L : Sym}
     (hA : At2 k B.m0 8 (B.Out shape) (fun _ _ => False) A
@@ -229,14 +233,16 @@ theorem nB_next (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {A :
       edgeOk2 σ2 A (cC (s + 1)) p2 S2 dirtyAll) = true) (hp2 : 7 ≤ p2)
     (hf : (frameOk1 true S0 && frameOk1 true S1 && frameOk1 true S2) = true)
     (hk : (svKeep σ0 (rowKeep ++ kpOf s) && svKeep σ2 (rowKeep ++ kpOf s)) = true)
-    (his : (svIs σ0 (nlOf s v (nxS (s + 1)) ++ gIs (nxS (s + 1)) L (s + 1 == 9)) && svIs σ2 (nlOf s v (nxS (s + 1)))) = true)
+    (his : (svIs σ0 (nlOf s v (nxS (s + 1)) ++ gIs (nxS (s + 1)) L (s + 1 == 9)) && svIs σ2 (nlOf s v (nxS
+        (s + 1)))) = true)
     (hT2 : gOf σ2 (A.envAt k g st.data) 40 = (A.envAt k g st.data).load 5 8 8 ∧
       gOf σ2 (A.envAt k g st.data) 41 = (A.envAt k g st.data).load 5 32 8) :
     Eventually (B.tr shape) (fun st' => B.Stp st' ∨
       SiteIn shape sites B k (s + 1) (gC (s + 1)) (cC (s + 1)) g st') st := by
   obtain ⟨hgh, hcom, j0, hrow0, hT0, hph0⟩ := hA.p
   exact nB_step ix hp hpre hS8 hc hret (gCut (s + 1)) (cCut (s + 1))
-    (R := fun j => TF B j s g st.data ∧ PhaseF B (xOf B j s) (s == 9) ph g st.data) hw he hp2 (by have hf := hf; simp only [Bool.and_eq_true] at hf; rw [Bool.and_eq_true]; exact ⟨hf.1.1, hf.2⟩) hk his hA
+    (R := fun j => TF B j s g st.data ∧ PhaseF B (xOf B j s) (s == 9) ph g st.data) hw he hp2
+        (by have hf := hf; simp only [Bool.and_eq_true] at hf; rw [Bool.and_eq_true]; exact ⟨hf.1.1, hf.2⟩) hk his hA
     ⟨hgh, hcom, j0, hrow0, hT0, hph0⟩ hT2 (fun j hR => (hv j hR.1 hR.2).2)
     (fun j hR => ⟨nxS_eval hrs (by omega) (by omega) hR.1, ofNat_lt64 (ix.x_lt hpre hR.1 _)⟩)
     (next_tf h1 h8 fun j hR => ⟨hR.1, (hv j hR.1 hR.2).1, fun _ => nxS_eval hrs (by omega) (by omega) hR.1⟩)
@@ -305,7 +311,8 @@ theorem gC_next (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {s :
   · obtain ⟨hgh, -⟩ := hA.p
     obtain ⟨gb, -, -, hlen, -⟩ := gpow_cut (k := k) hpre hS8 rfl hA hgh.2.2.1
     exact nB_next hp hpre hS8 rfl rfl (by decide) le_rfl rfl hA wG8
-      (fun j hT hph => ⟨gC_v hA (by decide) hT hph, len43 hph hlen⟩) wG8_edges le_rfl wG8_frame (by decide +kernel) (by decide +kernel)
+      (fun j hT hph => ⟨gC_v hA (by decide) hT hph, len43 hph hlen⟩) wG8_edges le_rfl wG8_frame (by decide +kernel)
+          (by decide +kernel)
       (tIs_of (by decide +kernel))
 
 /-- **From after `clmul` at sites 1 to 8**: site `s + 1`'s start. -/

@@ -60,7 +60,8 @@ theorem stop_site (hp : Placed code k) {d : Nat} (hd : d ∈ stopSites) : StopAt
 abbrev σHd : List (Nat × Sym) := σHd_2
 
 /-- **From the start**: the end with the padding block, or the first row's head. -/
-theorem hd_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B.S) {g : Nat → BitVec 64} {st : MachineState}
+theorem hd_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B.S) {g : Nat → BitVec 64}
+    {st : MachineState}
     (hA : At2 k B.m0 8 (B.Out (shape isXor)) (fun _ _ => False) hd (AtHd isXor B) g st) :
     Eventually (B.tr (shape isXor)) (fun st' => Done (shape isXor) B k FillJobArith.arithTl st' ∨
       ∃ g', At2 k B.m0 8 (B.Out (shape isXor)) (fun _ _ => False) loopC
@@ -69,7 +70,8 @@ theorem hd_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B
   have hc : (shape isXor).IsCut hd = true := by cases isXor <;> decide
   have hcom : Com (shape isXor) B st.data := by rw [hd0]; exact com_start hpre
   have hbuf0 : BufAt st.data.dmem (B.bufA (shape isXor)) (padBuf (.arith isXor)) := by rw [hd0]; exact hpre.2.2.1
-  have hcs : B.cnt (shape isXor) = min (min runRows (B.a.height - B.start)) (fillRows (.arith isXor) B.a.trace - B.start) := rfl
+  have hcs : B.cnt (shape isXor) = min (min runRows (B.a.height - B.start)) (fillRows
+      (.arith isXor) B.a.trace - B.start) := rfl
   have hst : B.start < B.a.height := hpre.2.2.2.1
   have hh : B.a.height < 2 ^ 64 := h46 ▸ (g 46).isLt
   have hn : fillRows (.arith isXor) B.a.trace < 2 ^ 64 := h49 ▸ (g 49).isLt
@@ -78,7 +80,8 @@ theorem hd_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B
   obtain ⟨⟨f0, -⟩, f2⟩ := by simpa only [Bool.and_eq_true] using wHd_frame
   replace f0 := fo (isXor := isXor) f0
   replace f2 := fo (isXor := isXor) f2
-  refine At2.walkR (B.lift (shape isXor)) hp hA (cut_in hpre hS8 hc hA) (cuts := [127, 730]) (jt := jumpTable code) wHd ⟨trivial, trivial, trivial, trivial⟩ ?_
+  refine At2.walkR (B.lift (shape isXor)) hp hA (cut_in hpre hS8 hc hA) (cuts := [127, 730])
+      (jt := jumpTable code) wHd ⟨trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc0, hpc⟩ => ?_, fun st' ⟨hm, hc1, hpc⟩ => ?_, fun st' ⟨hm, hc2, hpc⟩ => ?_, trivial⟩
   · -- `32 t ≥ nRows`: the padding block
     have hle : fillRows (.arith isXor) B.a.trace ≤ B.start := by
@@ -88,11 +91,13 @@ theorem hd_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B
       · omega
       · have := congrArg BitVec.toNat h
         omega
-    refine .done _ (.inl (.inl ⟨hpc, post_leaf hpre hS8 hc hA hcom hm f0 wHd_rsp ?_ (fun _ h => absurd h List.not_mem_nil)⟩))
+    refine .done _ (.inl (.inl ⟨hpc, post_leaf hpre hS8 hc hA hcom hm f0 wHd_rsp ?_
+        (fun _ h => absurd h List.not_mem_nil)⟩))
     have hout : blockOut (shape isXor).kind B.a B.t = padBuf (.arith isXor) := by
       show blockOut (.arith isXor) B.a B.t = _
       unfold blockOut
-      simp only [show ¬ B.t * runRows < fillRows (.arith isXor) B.a.trace by simp only [Blk.start] at hle; omega, ite_false]
+      simp only [show ¬ B.t * runRows < fillRows (.arith isXor) B.a.trace by simp only [Blk.start] at hle; omega,
+          ite_false]
     rw [hout]
     exact buf_leaf hpre hc hA hbuf0 hm f0
   · -- an empty block: none, the block holds a row
@@ -149,7 +154,8 @@ theorem hd_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B
       omega
     have hs27 : (BitVec.ofNat 64 0 + g 27).toNat = B.start := by
       rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.zero_add, h27n]
-    refine .done _ (.inr ⟨_, enter_loop hpre hS8 (rowsAt_reads hpre.2.1) (by cases isXor <;> exact le_rfl) hc (loop_cut isXor) hA hcom hgh hm hpc wHd_edges f2 hcnt
+    refine .done _ (.inr ⟨_, enter_loop hpre hS8 (rowsAt_reads hpre.2.1) (by cases isXor <;> exact le_rfl) hc
+        (loop_cut isXor) hA hcom hgh hm hpc wHd_edges f2 hcnt
       (fun x hx => by simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
                       rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl)
       rfl (by show g 27 = _; exact h27) e36 ?_ ?_⟩)

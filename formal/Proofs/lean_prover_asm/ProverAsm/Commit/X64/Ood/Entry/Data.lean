@@ -120,7 +120,7 @@ theorem ood_stop (hS : 8 ≤ S) (h : CommitPre rt S σ0 T pool wp cell sc proveC
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
     (hpre : OodPre rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc
       (rootObserved sponge (commitRoot m0 msg)) (proof ++ digestBytes (commitRoot m0 msg)) buf cap msg m)
-    (ha : After rt S σ0 T pool wp cell sc pv m0 σ' lines (buf, cap) m)
+    (ha : After rt S σ0 T pool wp cell sc pv m0 σ' lines (buf, cap) m) (hho : HoleKept m0 m)
     (hw : frameWord m 120 = proveCommitLoc.logN m0 ∧ frameWord m 136 = proveCommitLoc.rate m0)
     (hdat : DataAt σ0 σ' T sc lines m0 msg [(buf, cap)] (frameAt m0 2720) m.dmem)
     (hq : OodEnd rt S σ' T pool wp cell { sc with lines := lines } (rootObserved sponge (commitRoot m0 msg))
@@ -217,7 +217,7 @@ theorem ood_stop (hS : 8 ≤ S) (h : CommitPre rt S σ0 T pool wp cell sc proveC
     rw [proofHdr_eq e]
     exact ⟨ha.rt, ha.kept, ha.same, ha.live, ha.fresh⟩
   refine ⟨σ', lines, buf, cap, m, hpre, ⟨ha.rsp, hway⟩, hw, σe, lines', hpost', hmore, hD, hdat',
-    ha.hole.trans hmore.hole, b, hd, ?_, hD.1, hD.2.2.1,
+    hho.trans hmore.hole, b, hd, ?_, hD.1, hD.2.2.1,
     fun q hq => shared_back ha.rt (shared_back hD hq), fun r hr h0 => ?_, fun q hq => ?_⟩
   · -- the claim's point is none of the `ProverData`'s blocks, and all are live
     refine List.pairwise_append.mpr ⟨hap, List.pairwise_singleton _ _, fun r hr c hc h1 h2 => ?_⟩

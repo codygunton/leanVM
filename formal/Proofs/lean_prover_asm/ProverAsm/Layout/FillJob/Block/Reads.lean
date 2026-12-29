@@ -82,7 +82,8 @@ end
 /-! ## The job's bytes -/
 
 section
-variable [Kraken.Labels] {kind : TableKind} {y : FillEnv} {a : FillArgs} {tb : List (BitVec 64 × Nat)} {d : DataMem} {p : BitVec 64}
+variable [Kraken.Labels] {kind : TableKind} {y : FillEnv} {a : FillArgs} {tb : List (BitVec 64 × Nat)} {d : DataMem}
+    {p : BitVec 64}
 
 /-- **The context holds of the memory restricted to the bytes `a.reads`.** -/
 theorem FillInv.ctxAt_reads (h : FillInv kind y a tb d) : FillCtxAt (restrictTo d a.reads) y.ctx kind a :=

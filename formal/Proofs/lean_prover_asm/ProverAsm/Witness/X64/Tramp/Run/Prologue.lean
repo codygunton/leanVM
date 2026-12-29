@@ -213,7 +213,8 @@ theorem entry_out (hx : Ok x) {r : Nat} {b : BitVec 64} {n : Nat}
 theorem entry_at (hx : Ok x) :
     At2 k x.m0 48 x.Out NoH entry (fun _ _ ↦ True) (g0 x) ⟨x.m0, Host.addrOf k⟩ (rtRel x.Oth) :=
   At2.toRel <| At2.entry2 (entry_wf hx) (fun w hw i hi ↦ by
-      have h := entryGot_words (fsz := 48) (rest := [(5, 8)]) (syms := ["calloc", "free"]) (ret := 0) (k := k) (m0 := x.m0)
+      have h := entryGot_words (fsz := 48) (rest := [(5, 8)]) (syms := ["calloc", "free"]) (ret := 0) (k := k)
+          (m0 := x.m0)
         (fun l hl i hi ↦ by
           have hl' : l ∈ runtimeSyms := by
             simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
@@ -225,7 +226,8 @@ theorem entry_at (hx : Ok x) :
     (fun _ _ _ h _ hi ↦ entry_out (k := k) hx h hi) trivial
 
 /-- The entry's regions are within the claim's bytes: only the pushes are written. -/
-theorem entry_in (hx : Ok x) : entry.In (AllocRd x.S x.R x.W x.m0 []) (AllocWr x.S x.W x.m0 []) (g0 x) := fun r b n h i hi ↦ by
+theorem entry_in (hx : Ok x) : entry.In (AllocRd x.S x.R x.W x.m0 []) (AllocWr x.S x.W x.m0 []) (g0 x) :=
+    fun r b n h i hi ↦ by
   have ro : ∀ r ∈ [1, 2, 3], r ∈ entry.ro := fun r hr ↦ by rw [entry_ro]; exact hr
   rcases entry_regions (k := 0) (d := x.m0) h with ⟨-, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
   · rw [g0_17]; exact ⟨.inr (.inr (.inl (hx.pushByte hi).2)), fun _ ↦ .inr (.inl (hx.pushByte hi).2)⟩
@@ -271,7 +273,8 @@ theorem Ok.pushIn (hx : Ok x) {a : BitVec 64} {lo hi : Nat} (hhi : hi ≤ 56)
 
 /-- **The prologue**: from the entry, the machine reaches `c10`, the frame aligned. -/
 theorem to_c10 (hp : Placed code k) (hx : Ok x) :
-    Eventually (x.tr []) (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out NoH c10 (P10 x) g' st' (rtRel x.Oth) ∧ x.Ran [] ⟨x.m0, Host.addrOf k⟩ st')
+    Eventually (x.tr []) (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out NoH c10 (P10 x) g' st' (rtRel x.Oth) ∧ x.Ran [] ⟨x.m0,
+        Host.addrOf k⟩ st')
       ⟨x.m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) hx
   refine At2.walkR allocRun hp hA (entry_in hx) (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, trivial⟩ ?_
@@ -397,14 +400,16 @@ theorem load_word {env : Env} {r off : Nat} {a : BitVec 64} {v : Nat}
     env.load r off 8 = BitVec.ofNat 64 v :=
   ProverAsm.Runtime.LibcWitness.load_of_wordAt (hb ▸ h)
 
-/-- **The regions of a cut are within the claim's bytes**, whatever blocks it holds: none is outer memory, and only the pushes and the
+/-- **The regions of a cut are within the claim's bytes**, whatever blocks it holds: none is outer memory, and only
+the pushes and the
 frame are written. -/
 theorem cut_in {k : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hx : Ok x) (hA : At2 k x.m0 48 x.Out H c P g st (rtRel x.Oth)) (hc : c.rs.take 6 = rs6) (hborn : c.born = [])
     (hro : ∀ r < c.rs.length, r ≠ 0 → r ≠ 4 → r ∈ c.ro) (h20 : g 20 = x.fr - 8#64) (bs : List (BitVec 64 × Nat)) :
     c.In (AllocRd x.S x.R x.W x.m0 bs) (AllocWr x.S x.W x.m0 bs) g := fun r b n hr i hi ↦ by
-  refine ⟨(Classical.not_not.1 fun ho ↦ hA.outer r b n hr (by rw [hborn]; exact List.not_mem_nil) i hi (.inr (.inl ho))).nil,
+  refine ⟨(Classical.not_not.1 fun ho ↦ hA.outer r b n hr (by rw [hborn]; exact List.not_mem_nil) i hi (.inr
+      (.inl ho))).nil,
     fun hw ↦ .inr (.inl ?_)⟩
   have hget := hr
   rw [Cut.regions_get] at hget
@@ -426,14 +431,16 @@ theorem cut_in {k : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData →
       simp only [Ctx.rsp0] at *
       rw [← this]; exact (BitVec.add_sub_cancel _ _).symm
     rw [h17]; exact (hx.pushByte hi).2
-  · simp only [rs6, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hget
+  · simp only [rs6, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some, Option.some.injEq,
+        Prod.mk.injEq] at hget
     obtain ⟨rfl, rfl⟩ := hget
     rw [h20]; exact (hx.frameByte hi).2.1
 
 /-- **To the task loop's head**, the claim not empty. -/
 theorem c10_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out NoH c10 (P10 x) g st (rtRel x.Oth)) :
-    Eventually (x.tr []) (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hh x) head (Ph x) g' st' (rtRel x.Oth) ∧ (g' 25).toNat = x.start ∧ x.Ran [] st st') st := by
+    Eventually (x.tr []) (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hh x) head (Ph x) g' st' (rtRel x.Oth) ∧
+        (g' 25).toNat = x.start ∧ x.Ran [] st st') st := by
   obtain ⟨⟨f20, f21⟩, hdf⟩ := hA.p
   have g17 : g 17 = x.rsp0 - 48#64 := by
     have := hA.fixed.base
@@ -456,7 +463,8 @@ theorem c10_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
       · exact h.elim
       · exact .inr (.inl h)
       · exact .inr (.inr h)
-  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 []) (cuts := cuts) (jt := jumpTable code) w10 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 []) (cuts := cuts) (jt := jumpTable code) w10
+      ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨?_, ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
     simp only [CondsOk, AllOf, SBool.eval, Sym.eval, CmpOp.apply] at hc
@@ -568,7 +576,8 @@ theorem c10_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
       chk_c10.2 hfr ?_ ?_
       (covered_cov (ex := []) (fun _ _ ↦ rfl) (by decide +kernel) (H' := Hh x (gOf σH env))
         (fun _ h ↦ h.elim)) (P' := fun _ _ ↦ True) trivial
-    · refine .done _ ⟨_, hnext.reshape (ws := head.words) (al := head.aliases) ?_ ?_ ?_, by rw [e25, g4]; exact hx.rsi, hW.mono fun a h ↦ .inr (.inl (hWs a h)),
+    · refine .done _ ⟨_, hnext.reshape (ws := head.words) (al := head.aliases) ?_ ?_ ?_,
+          by rw [e25, g4]; exact hx.rsi, hW.mono fun a h ↦ .inr (.inl (hWs a h)),
         hm.kept_ro hA.wf⟩
       · intro w hw i hi
         simp only [head, base, List.append_nil, List.mem_append] at hw

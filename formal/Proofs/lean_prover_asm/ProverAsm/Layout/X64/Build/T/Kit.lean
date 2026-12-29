@@ -9,16 +9,21 @@ public import ProverAsm.Heavy
 /-!
 # Cuts of the build whose frame is in their facts (x86-64)
 
-After the first parts of the build each cut's facts say themselves what memory has changed (`PastL.same`), so the cut's
+After the first parts of the build each cut's facts say themselves what memory has changed (`PastL.same`), so the
+cut's
 own frame is of no use.
-`AtT … A P g st` is `At2` with all memory outer memory: all regions are born (`allBorn`) and the dirty ranges are empty.
+`AtT … A P g st` is `At2` with all memory outer memory: all regions are born (`allBorn`) and the dirty ranges are
+empty.
 
 - `At2.toT`: a cut with a frame gives one without.
-- `AtT.edge`, `AtT.call`: an edge and a call. What the target takes from the source (`carried`: aliases, bounds) is by a
+- `AtT.edge`, `AtT.call`: an edge and a call. What the target takes from the source (`carried`: aliases, bounds) is by
+  a
 check; the caller gives the
-  new regions (`Fresh2`), the new aliases and bounds, and the target's facts from the memory that the walk or the callee
+  new regions (`Fresh2`), the new aliases and bounds, and the target's facts from the memory that the walk or the
+  callee
   leaves.
-- `walkT`: a walk whose every leaf passes `leafT`: an edge or a call to its target, with a check of its own, or a stop,
+- `walkT`: a walk whose every leaf passes `leafT`: an edge or a call to its target, with a check of its own, or a
+  stop,
 or a `div`.
 -/
 
@@ -86,7 +91,8 @@ def callT (A : Cut2) (lim : List (Nat × Nat × Nat)) (t : Tgt) (S : SState) : B
       p S lim t.e.clim []) &&
     carries σ ex A t.e.B t.na t.nb
 
-/-- **A leaf of a walk from `A`**: an edge or a call to the target at its directive, or a stop when `stp`; `chk` is what
+/-- **A leaf of a walk from `A`**: an edge or a call to the target at its directive, or a stop when `stp`; `chk` is
+what
 else the leaf has to pass. -/
 def leafT (A : Cut2) (lim : List (Nat × Nat × Nat)) (stp : Bool) (tgt : Nat → Option Tgt) (chk : Leaf → Bool)
     (lf : Leaf) : Bool :=
@@ -395,7 +401,8 @@ theorem AtT.callS {Stp : MachineState → Prop} {P' : (Nat → BitVec 64) → Ma
       .done _ (.inl ⟨_, ⟨st2.data, rfl⟩, hA.ret hm hok (hi ▸ h1) h2 (hQ st2 hq)⟩))
     fun _ h ↦ .done _ (.inr h)
 
-/-- **A call**, whose contract gives that memory is as it was but for `W`, which holds no byte of the cut's regions but
+/-- **A call**, whose contract gives that memory is as it was but for `W`, which holds no byte of the cut's regions
+but
 in `clim`. -/
 theorem AtT.call {P' : (Nat → BitVec 64) → MachineData → Prop} (hA : AtT k m0 A P g st) {t : Tgt} {S : SState}
     {lim : List (Nat × Nat × Nat)}

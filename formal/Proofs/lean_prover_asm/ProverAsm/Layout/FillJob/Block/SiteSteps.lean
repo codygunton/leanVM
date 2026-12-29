@@ -10,7 +10,8 @@ public import ProverAsm.Layout.FillJob.Block.Op
 For a table whose sites' cuts have the shared layout (`Block.SiteNext`), the walks from a site's cuts:
 
 - `gA_step`: from a cut with site `s`'s value, `gpow`'s length `L` tested `≤` the next index `nx`, to site `s + 1`'s
-  start (`SiteIn`: past the `Once` word, or `gpow[x]`'s load). The leaf at `OnceLock::initialize`'s call is not reached:
+  start (`SiteIn`: past the `Once` word, or `gpow[x]`'s load). The leaf at `OnceLock::initialize`'s call is not
+  reached:
   the `Once` word is `0`;
 - `nB_step`: the same, the length tested `>`;
 - `c_step`: from past the `Once` word, a panic for an index out of bounds, `TABLES[0][x]`'s load (`x < 2^16`) or past
@@ -49,7 +50,8 @@ theorem len43 [Kraken.Labels] {B : Blk} {xv : Nat} {g : Nat → BitVec 64} {d : 
 section
 variable [Host]
 
-/-- **At site `s`'s start**: its `gpow[x]` load `Bg`, or past the `Once` word `Bc`, the row the one at `g` (ghost 26). -/
+/-- **At site `s`'s start**: its `gpow[x]` load `Bg`, or past the `Once` word `Bc`, the row the one at `g` (ghost 26).
+-/
 def SiteIn (sh : Shape) (K : Sites) (B : Blk) (k s : Nat) (Bg Bc : Cut2) (g : Nat → BitVec 64)
     (st : MachineState) : Prop :=
   ∃ g', (At2 k B.m0 8 (B.Out sh) (fun _ _ => False) Bg (AtSite sh K B s 0) g' st ∨
@@ -58,7 +60,8 @@ def SiteIn (sh : Shape) (K : Sites) (B : Blk) (k s : Nat) (Bg Bc : Cut2) (g : Na
 
 end
 
-/-- **Site `s + 1`'s row facts** from row `j`'s facts `R j` at the leaf's start `E`: the edge keeping `kp`, setting `nl`,
+/-- **Site `s + 1`'s row facts** from row `j`'s facts `R j` at the leaf's start `E`: the edge keeping `kp`, setting
+`nl`,
 the bytes the claims read kept. -/
 def NextTF [Kraken.Labels] (K : Sites) (B : Blk) (s : Nat) (R : Nat → Prop) (kp : List Nat) (nl : List (Nat × Sym))
     (E : Env) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -82,7 +85,8 @@ theorem tIs_lo (hL : LoCut sh A) {H : (Nat → BitVec 64) → BitVec 64 → Prop
   rfl
 
 /-- **From a cut with site `s`'s value, `gpow`'s length tested `≤` the next index**: site `s + 1`'s start. -/
-theorem gA_step (X : SiteIx sh K) (hp : Placed code k) (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {A Bg Bc : Cut2} (hc : sh.IsCut A = true)
+theorem gA_step (X : SiteIx sh K) (hp : Placed code k) (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {A Bg Bc : Cut2}
+    (hc : sh.IsCut A = true)
     {il : Label} {ri : Nat} (hret : A.ret = ri) {s : Nat} (hBg : GCut sh Bg (X.idx (s + 1)))
     (hBc : CCut sh Bc (X.idx (s + 1))) {jt : List (Nat × Nat)} {cs : List Nat} {L nx : Sym}
     {S0 S1 S2 : SState} {σ1 σ2 : List (Nat × Sym)}
@@ -116,7 +120,8 @@ theorem gA_step (X : SiteIx sh K) (hp : Placed code k) (hpre : B.Pre sh) (hS8 : 
   have tf : ∀ {σ : List (Nat × Sym)}, svKeep σ kp = true → svIs σ nl = true → ∀ d' : MachineData,
       (∀ q, B.a.reads q → d'.dmem.get? q = st.data.dmem.get? q) → K.TF B j (s + 1) (gOf σ E) d' :=
     fun hq hi d' hrd => hT j hR _ d' (fun x hx => gOf_svKeep hq hx) (fun q hq => gOf_svIs hi hq) hrd
-  refine At2.walkR (B.lift sh) hp hA (cut_in hpre hS8 hc hA) hw ⟨by show (Host.addrOf (k + A.ret)).toBitVec = _; rw [hret], trivial, trivial, trivial⟩
+  refine At2.walkR (B.lift sh) hp hA (cut_in hpre hS8 hc hA) hw
+      ⟨by show (Host.addrOf (k + A.ret)).toBitVec = _; rw [hret], trivial, trivial, trivial⟩
     ⟨fun _ ⟨_, ⟨c0, _⟩, _⟩ => absurd (c0.symm.trans hon) (by decide), fun st' ⟨hm, ⟨_, c1, _⟩, hpc⟩ => ?_,
       fun st' ⟨hm, ⟨c1, _⟩, hpc⟩ => ?_, trivial⟩
   · have hT2 := tIs_of (E := E) t1
@@ -127,8 +132,10 @@ theorem gA_step (X : SiteIx sh K) (hp : Placed code k) (hpre : B.Pre sh) (hS8 : 
       gOf_svKeep r2 (by decide)⟩)
 
 /-- **From a cut with site `s`'s value, `gpow`'s length tested `>` the next index**: site `s + 1`'s start. -/
-theorem nB_step (X : SiteIx sh K) (hp : Placed code k) (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {A Bg Bc : Cut2} (hc : sh.IsCut A = true)
-    {il : Label} {ri : Nat} (hret : A.ret = ri) {s : Nat} (hBg : GCut sh Bg (X.idx (s + 1))) (hBc : CCut sh Bc (X.idx (s + 1))) {jt : List (Nat × Nat)} {cs : List Nat} {L nx : Sym} {S0 S1 S2 : SState}
+theorem nB_step (X : SiteIx sh K) (hp : Placed code k) (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {A Bg Bc : Cut2}
+    (hc : sh.IsCut A = true)
+    {il : Label} {ri : Nat} (hret : A.ret = ri) {s : Nat} (hBg : GCut sh Bg (X.idx (s + 1))) (hBc : CCut sh Bc (X.idx
+        (s + 1))) {jt : List (Nat × Nat)} {cs : List Nat} {L nx : Sym} {S0 S1 S2 : SState}
     {σ0 σ2 : List (Nat × Sym)} {R : Nat → Prop}
     (hw : run code jt cs A.i A.S = some
       [⟨[(gtS L nx, true)], S0, .at Bg.i⟩,
@@ -163,7 +170,8 @@ theorem nB_step (X : SiteIx sh K) (hp : Placed code k) (hpre : B.Pre sh) (hS8 : 
   have tf : ∀ {σ : List (Nat × Sym)}, svKeep σ kp = true → svIs σ nl = true → ∀ d' : MachineData,
       (∀ q, B.a.reads q → d'.dmem.get? q = st.data.dmem.get? q) → K.TF B j (s + 1) (gOf σ E) d' :=
     fun hq hi d' hrd => hT j hR _ d' (fun x hx => gOf_svKeep hq hx) (fun q hq => gOf_svIs hi hq) hrd
-  refine At2.walkR (B.lift sh) hp hA (cut_in hpre hS8 hc hA) hw ⟨trivial, by show (Host.addrOf (k + A.ret)).toBitVec = _; rw [hret], trivial, trivial⟩
+  refine At2.walkR (B.lift sh) hp hA (cut_in hpre hS8 hc hA) hw ⟨trivial,
+      by show (Host.addrOf (k + A.ret)).toBitVec = _; rw [hret], trivial, trivial⟩
     ⟨fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => ?_,
       fun _ ⟨_, ⟨c0, _⟩, _⟩ => absurd (c0.symm.trans hon) (by decide), fun st' ⟨hm, ⟨_, c1, _⟩, hpc⟩ => ?_, trivial⟩
   · exact .done _ (.inr ⟨_, .inl (next_g X hpre hS8 hc (by omega) hBg hA hgh hcom hrow hm hpc e0 f0 r0 n0
@@ -281,8 +289,10 @@ theorem c_step (X : SiteIx sh K) (hp : Placed code k) (hpre : B.Pre sh) (hS8 : 8
         (by rw [hiIx_eval hx hx32, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]) (by omega)
       simpa using this
     refine (clmul_call hcl hSc hpre hS8 hc hBr.1 hA hcom hm hpc f4
-      hrsp rfl e4 (by rw [hBr.2.1]; simp [baseRs]) (fun d => hal d 17 (List.mem_append_left _ (by decide))) (fun st2 q hq => ?_) (fun st2 q hq => ?_)
-      fun st2 hq hcom2 hbuf2 hrd2 => ?_).monoR fun _ h => .inr ⟨_, .inr h, hal _ 26 (List.mem_append_left _ (by decide))⟩
+      hrsp rfl e4 (by rw [hBr.2.1]; simp [baseRs]) (fun d => hal d 17 (List.mem_append_left _ (by decide)))
+          (fun st2 q hq => ?_) (fun st2 q hq => ?_)
+      fun st2 hq hcom2 hbuf2 hrd2 => ?_).monoR fun _ h => .inr ⟨_, .inr h, hal _ 26 (List.mem_append_left _
+          (by decide))⟩
     · rw [hBr.2.2.1] at hq
       simp only [siteAl, List.mem_singleton] at hq
       subst hq

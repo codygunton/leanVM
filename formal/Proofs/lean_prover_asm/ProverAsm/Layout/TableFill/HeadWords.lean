@@ -6,8 +6,10 @@ public import ProverAsm.Layout.TableFill.Run
 /-!
 # `Table::fill`: from the cut at `__tls_get_addr`'s return to `AtHead`
 
-At a cut `B` with the head's regions (`rsH`): a word that `B` states in its frame (`b_usize`), as a frame address (`b_ptr`) or a ghost (`b_var`).
-`now_of_tls`: the runtime and the pool since the entry, after the call. `topSaved_of`: the frame's top. `env_frame`: a byte range of the frame above the
+At a cut `B` with the head's regions (`rsH`): a word that `B` states in its frame (`b_usize`), as a frame address
+(`b_ptr`) or a ghost (`b_var`).
+`now_of_tls`: the runtime and the pool since the entry, after the call. `topSaved_of`: the frame's top. `env_frame`: a
+byte range of the frame above the
 site's slots is one of the job's environment (`EnvIn.frame`). `at_filled`: `filled` at the cut.
 -/
 
@@ -29,11 +31,13 @@ theorem wordAt_usize {d : DataMem} {a : BitVec 64} {v m : Nat} (h : UsizeAt d a 
 /-- The frame's bottom at the head, `8` bytes above the cuts' frame region. -/
 theorem fb_add [Kraken.Labels] (O : Offs) (c : Call) (x : Nat) :
     rspOf c.m0 - BitVec.ofNat 64 O.fsz + 8#64 + BitVec.ofNat 64 x = fb O c + BitVec.ofNat 64 (x + 8) := by
-  rw [BitVec.add_assoc, BitVec.add_comm (8#64), show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ← BitVec.ofNat_add]
+  rw [BitVec.add_assoc, BitVec.add_comm (8#64), show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl,
+      ← BitVec.ofNat_add]
 
 section
 variable [Host] {k : Nat} {O : Offs} {c : Call} {B : Cut2} (hB : B.rs = rsH O)
-  {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)}
+  {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 →
+      Prop)}
   (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) B P g st rel)
 include hB hA
 
@@ -73,7 +77,8 @@ theorem b_var {o j : Nat} (hw : (⟨0, o, 8, .var j⟩ : Write) ∈ B.words) :
 theorem topSaved_of {C : FnC} (hf : C.fsz = O.fsz) (h56 : 56 ≤ O.fsz) (hsv : ∀ w ∈ savedWords O, w ∈ B.words) :
     TopSaved C c (rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64) st.data.dmem := by
   have key : ∀ {o j : Nat}, (⟨0, o + 8, 8, .var j⟩ : Write) ∈ savedWords O →
-      BitVec.ofNat 64 (wordOf st.data.dmem (rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64 + BitVec.ofNat 64 o) 8) = g j := fun {o j} h => by
+      BitVec.ofNat 64 (wordOf st.data.dmem (rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64 + BitVec.ofNat 64 o) 8) = g j :=
+          fun {o j} h => by
     rw [hf, fb_add, wordOf_usizeAt (b_var hB hA (hsv _ h)), BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have pos : ∀ x, x ≤ 48 → C.fsz - (x + 8) + 8 = O.fsz - x := fun x hx => by omega
   refine ⟨fun p hp => ?_, ?_⟩
@@ -103,12 +108,15 @@ theorem frame_nw' {x n : Nat} (hxn : x + n ≤ O.fsz + 8) : NoWrap (fb O c + Bit
   omega
 
 /-- **A range of the frame above the site's slots.** -/
-theorem env_frame {C : SiteC} (hf : C.fsz = O.fsz) {x n : Nat} (hx : 8 ≤ x) (hsl : ∀ s ∈ C.frW, s.1 + s.2 + 8 ≤ x) (hxn : x + n ≤ O.fsz)
+theorem env_frame {C : SiteC} (hf : C.fsz = O.fsz) {x n : Nat} (hx : 8 ≤ x) (hsl : ∀ s ∈ C.frW, s.1 + s.2 + 8 ≤ x)
+    (hxn : x + n ≤ O.fsz)
     {p : BitVec 64} (hp : InRange (fb O c + BitVec.ofNat 64 x) n p) :
-    InRange (rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64) C.fsz p ∧ ¬ FrW C (rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64) p := by
+    InRange (rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64) C.fsz p ∧ ¬ FrW C
+        (rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64) p := by
   obtain ⟨i, hi, rfl⟩ := inRange_split hp
   have hnw := frame_nw he hS (O := O)
-  have e : fb O c + BitVec.ofNat 64 x + BitVec.ofNat 64 i = rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64 + BitVec.ofNat 64 (x + i - 8) := by
+  have e : fb O c + BitVec.ofNat 64 x + BitVec.ofNat 64 i =
+        rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64 + BitVec.ofNat 64 (x + i - 8) := by
     rw [hf, fb_add, addr_add, show x + i - 8 + 8 = x + i by omega]
   refine ⟨by rw [e]; exact inRange_ofLt (by omega), fun ⟨s, hs, hin⟩ => ?_⟩
   have h1 := hsl s hs
@@ -119,16 +127,21 @@ theorem env_frame {C : SiteC} (hf : C.fsz = O.fsz) {x n : Nat} (hx : 8 ≤ x) (h
   rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)] at h3
   omega
 
-/-- **Where memory differs from the entry's at a cut with the head's regions**: the stack, `filled`, the runtime's memory, what was unmapped. -/
-theorem cut_frame {B : Cut2} (hsh : HeadShape O B) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+/-- **Where memory differs from the entry's at a cut with the head's regions**: the stack, `filled`, the runtime's
+memory, what was unmapped. -/
+theorem cut_frame {B : Cut2} (hsh : HeadShape O B) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st : MachineState}
     {rel : Option (BitVec 64 → Prop)} (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) B P g st rel) :
-    SameOutside c.m0.dmem st.data.dmem fun q => scratch c.m0 c.S q ∨ InRange (off c.ctx 96) 8 q ∨ c.σ.own q ∨ (c.m0.dmem.get? q).isNone := by
+    SameOutside c.m0.dmem st.data.dmem fun q => scratch c.m0 c.S q ∨ InRange (off c.ctx 96) 8 q ∨ c.σ.own q ∨
+        (c.m0.dmem.get? q).isNone := by
   have h0 := he.rtPre.1.1
   have h1 := he.rtPre.1.2.1
   have hfb := fb_toNat he hS (O := O)
-  have scr : ∀ {q : BitVec 64}, (rspOf c.m0).toNat - c.S ≤ q.toNat → q.toNat < (rspOf c.m0).toNat → scratch c.m0 c.S q := fun a b => by
+  have scr : ∀ {q : BitVec 64}, (rspOf c.m0).toNat - c.S ≤ q.toNat → q.toNat < (rspOf c.m0).toNat →
+      scratch c.m0 c.S q := fun a b => by
     unfold scratch
-    rw [Sym.inRange_iff (by rw [ProverAsm.Bus.X64.LayoutTables.rsp_sub h0]; omega), ProverAsm.Bus.X64.LayoutTables.rsp_sub h0]
+    rw [Sym.inRange_iff (by rw [ProverAsm.Bus.X64.LayoutTables.rsp_sub h0]; omega),
+        ProverAsm.Bus.X64.LayoutTables.rsp_sub h0]
     omega
   refine fun q hn => hA.frame q ?_
   rintro (h | h | (h | h) | h)
@@ -139,23 +152,29 @@ theorem cut_frame {B : Cut2} (hsh : HeadShape O B) {P : (Nat → BitVec 64) → 
     · have hb10 : (B.envAt k g st.data).base 10 = b := Env.base_eq hb
       rw [base10 hA hsh.rs hsh.al] at hb10
       subst hb10
-      exact hn (.inr (.inl ((inRange_iff (he.wsNw (off c.ctx 96, 8) (by simp [Call.ws]) (Nat.succ_pos _))).mpr ⟨by simpa using a1, by simpa using a2⟩)))
+      exact hn (.inr (.inl ((inRange_iff (he.wsNw (off c.ctx 96, 8) (by simp [Call.ws]) (Nat.succ_pos _))).mpr
+          ⟨by simpa using a1, by simpa using a2⟩)))
   · exact h
   · exact hn (.inr (.inr (.inl h)))
-  · rw [inRange_iff (by rw [ProverAsm.Bus.X64.LayoutTables.rsp_sub h0]; omega), ProverAsm.Bus.X64.LayoutTables.rsp_sub h0] at h
+  · rw [inRange_iff (by rw [ProverAsm.Bus.X64.LayoutTables.rsp_sub h0]; omega),
+        ProverAsm.Bus.X64.LayoutTables.rsp_sub h0] at h
     exact hn (.inl (scr (by omega) (by omega)))
   · exact hn (.inr (.inr (.inr h)))
 
 /-- **The runtime and the pool after `__tls_get_addr`'s call.** -/
-theorem now_of_tls {B : Cut2} (hsh : HeadShape O B) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) B P g st (rtRel c.σ.own)) {Sr res : Nat} (hT : AfterTls c Sr res g st.data) :
+theorem now_of_tls {B : Cut2} (hsh : HeadShape O B) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat →
+    BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) B P g st (rtRel c.σ.own)) {Sr res : Nat}
+        (hT : AfterTls c Sr res g st.data) :
     ∃ σc, Now c σc c.sc.lines st.data.dmem := by
   obtain ⟨d1, σ', ⟨-, hk1, hs1⟩, hpost, hlive, -, hhole, -⟩ := hT
   exact ⟨σ', Now.start he hpost hlive hhole hk1 hs1 hA.kept.off (cut_frame he hS hsh hA)⟩
 
 /-- **`IN_TASK` is clear** at a cut with the head's regions. -/
-theorem it_of_tls {B : Cut2} (hsh : HeadShape O B) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    {rel : Option (BitVec 64 → Prop)} (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) B P g st rel) : WordAt st.data.dmem c.it 1 0 :=
+theorem it_of_tls {B : Cut2} (hsh : HeadShape O B) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st : MachineState}
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) B P g st rel) :
+        WordAt st.data.dmem c.it 1 0 :=
   he.inTask.of_agree fun i hi => cut_frame he hS hsh hA _ fun h => by
     have hin : InRange c.it 1 (c.it + BitVec.ofNat 64 i) := inRange_ofLt hi
     have hu := (he.wsUse _ ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self), hin⟩).1

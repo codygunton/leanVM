@@ -52,7 +52,8 @@ theorem to_C3 (hJ : Start J) {A : Cut2} (hcA : LoopCut A) (h6 : A.rs[6]? = some 
     (hA : At2 k J.m0 8 J.Out H0 A P g st) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + cC3.i)) (hok : edgeOk2 (mkσ edgeCap [] A cC3 S) A cC3 13 S dirtyAll = true)
     {R : List (Nat × Nat)} (hR : svIs (mkσ edgeCap [] A cC3 S) (ren R) = true) {vS : Sym}
-    (hX : svIs (mkσ edgeCap [] A cC3 S) [(35, .label unwrittenCellLabel), (205, vS), (112, odS), (101, .load 6 16 8)] = true)
+    (hX : svIs (mkσ edgeCap [] A cC3 S) [(35, .label unwrittenCellLabel), (205, vS), (112, odS), (101,
+        .load 6 16 8)] = true)
     (hal : alNew (mkσ edgeCap [] A cC3 S) cC3 = true) (hwb : shape.frameOk true S = true)
     (hkR : lkKeep.all (fun x => (x, x) ∈ R) = true) {j : Nat} (hRI : RowIn J j g st.data)
     (h115 : g 115 = BitVec.ofNat 64 (J.idx j 1)) (h112 : g 112 = BitVec.ofNat 64 (J.idx j 3))
@@ -130,7 +131,8 @@ theorem to_C2 (hJ : Start J) {A : Cut2} (hcA : LoopCut A) (h6 : A.rs[6]? = some 
     (gOf_svIs hX (x := 35) (e := .bin .add .W64 (.load 6 8 8) (.bin .mul .W64 (hi16L odS) (.lit 8)))
       (List.mem_cons_self ..)).trans (eval_key hpb hhi)
   refine row_next hcA.cut rowCut_cC2 hA hm hpc hok hkp
-    (fresh13 hJ rowCut_cC2 rfl rfl hk' ((ek 17 (by decide)).trans h17) (by rw [e35]; exact sub_noWrap hpnw (by decide) (by omega))
+    (fresh13 hJ rowCut_cC2 rfl rfl hk' ((ek 17 (by decide)).trans h17)
+        (by rw [e35]; exact sub_noWrap hpnw (by decide) (by omega))
       (by rw [e35]; exact hprd))
     (aliases_lk hcA loop_cC2 hA hal (ek 33 (by decide)) (ek 200 (by decide)))
     (bounds_row hA hcA.bounds rfl hcA.cut.r0 rfl hcA.r9 rfl (ek 27 (by decide)) (ek 17 (by decide)) (ek 26 (by decide)))

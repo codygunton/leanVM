@@ -9,12 +9,10 @@ public import NativeRustcProverX64.Transcript.Proof.Common
 
 S2 starts at `c339`, with the facts `PF` that `front_run` gives (`PA.of_front`).
 
-- `QLen.committed`: `q`'s length is the model's `committed_len` (`qLenV_committed`: ghosts 42 and 43 are the `Layout`'s
-`mu` and `n_lanes`,
-  `start_shape`, and `BuildPre`'s shape clause keeps the shift exact);
-- `c339_step`: `w339` panics (`log_n_rows ≤ 5`), stops (`handle_error`), takes the dangling `q` (no slot) to `c574`, or
-calls `malloc` of `q`'s
-  `8 · qLen` bytes, to `c534`;
+- `QLen.committed`: `q`'s length is the model's `committed_len` (`qLenV_committed`: ghosts 42 and 43 are the
+  `Layout`'s `mu` and `n_lanes`, `start_shape`, and `BuildPre`'s shape clause keeps the shift exact);
+- `c339_step`: `w339` panics (`log_n_rows ≤ 5`), stops (`handle_error`), takes the dangling `q` (no slot) to `c574`,
+  or calls `malloc` of `q`'s `8 · qLen` bytes, to `c534`;
 - `c534_step`: a null block stops, else to `c574`, `q` a block handed out along the fragment (`QAt`).
 -/
 
@@ -116,14 +114,12 @@ theorem QLen.committed (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc pro
 end
 
 /-- **After `q`'s `malloc`** (`c534`): `q`'s length positive, the result (ghost 95) null or a block of its `8 · qLen`
-bytes handed out along the
-fragment, apart from `g_powers`' buffer. -/
+bytes handed out along the fragment, apart from `g_powers`' buffer. -/
 def X534 (σs : RtState) (m0 : MachineData) (g : Nat → BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
   QLen g ∧ 0 < (g 94).toNat ∧ (g 95 = 0 ∨ Blk σs m0 (gbOf g) (g 95, 8 * (g 94).toNat) σ d)
 
 /-- **`q` allocated** (`c574` on): no slot and the dangling `8`, or a block of `8 · qLen` bytes handed out along the
-fragment, apart from
-`g_powers`' buffer. -/
+fragment, apart from `g_powers`' buffer. -/
 def QAt (σs : RtState) (m0 : MachineData) (g : Nat → BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
   QLen g ∧ ((g 94 = 0 ∧ g 95 = 8) ∨ (0 < (g 94).toNat ∧ Blk σs m0 (gbOf g) (g 95, 8 * (g 94).toNat) σ d))
 
@@ -172,8 +168,7 @@ variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T :
   {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **From `split_stack`'s start** (`c339`): `w339` stops, reaches `c574` with no slot, or calls `malloc` of `q`'s
-bytes, its contract (with
-`Sr + 8 ≤ S` bytes of stack) returning at `c534`. -/
+bytes, its contract (with `Sr + 8 ≤ S` bytes of stack) returning at `c534`. -/
 theorem c339_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S)
     (hmal : MallocSpec rt Sr) {g : Nat → BitVec 64} {st : MachineState}

@@ -100,7 +100,8 @@ theorem colIdx_lt {c' c : Nat} (hcc : c' < c) (hc : c' < x.a.windows.length) (hn
 theorem Ok.colEq (hx : Ok x) {lo hi lo' hi' k k' : Nat} {p : BitVec 64}
     (h : InWordsOf (fillAddrs .keccak x.a) lo hi k p) (h' : InWordsOf (fillAddrs .keccak x.a) lo' hi' k' p)
     (hhi : hi ≤ x.a.height) (hhi' : hi' ≤ x.a.height) : k = k' :=
-  col_unique (n := x.a.height) (p := p) hx.layout.noWrap hx.layout.apart h.1 h'.1 (by have := h.2.2; omega) (by have := h'.2.2; omega)
+  col_unique (n := x.a.height) (p := p) hx.layout.noWrap hx.layout.apart h.1 h'.1 (by have := h.2.2; omega)
+      (by have := h'.2.2; omega)
 
 omit [Kraken.Labels] in
 /-- An empty window's rows hold nothing to write. -/

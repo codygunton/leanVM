@@ -10,7 +10,8 @@ public import ProverAsm.Layout.FillJob.Block.Buf
 `toJ`: from the head, the run reaches the windows' checks' end (`cJ`) with every window tested
 (`WinSite.headStep`, then `WinSite.chain`). `toT`: from `cJ`, `__tls_get_addr`'s return (`cT`, `tls_call`), the
 thread's block in ghost `63`; the padding row's `panic_bounds_check` unreachable (the padding row `8` words long).
-Memory since the entry is the call's stack and the bytes the fill writes (`MemAt`) all the way. The ghosts: the trace's rows' count and its rows' word's
+Memory since the entry is the call's stack and the bytes the fill writes (`MemAt`) all the way. The ghosts: the
+trace's rows' count and its rows' word's
 address from the head on (`GX`), the padding row's words and the tasks' count at `cT` (`GT`); `TP`, the facts at `cT`.
 -/
 
@@ -221,7 +222,8 @@ theorem toT {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (htls : TlsGetAddrSpec c.rt Sr
   obtain ⟨hW, -, h61, ta, hta, h62⟩ := hA.p
   have hW8 : ∀ i < 8, WinDone W.G c g i := hW.2.1
   have hh : c.a.height < 2 ^ 64 := he.ctxAt.2.2.2.2.2.2.1
-  refine hA.walk hp wJ ⟨trivial, show (Host.addrOf (k + 266)).toBitVec = _ from rfl, trivial⟩ ⟨fun st1 hl => ?_, fun st1 hl => ?_, trivial⟩
+  refine hA.walk hp wJ ⟨trivial, show (Host.addrOf (k + 266)).toBitVec = _ from rfl, trivial⟩ ⟨fun st1 hl => ?_,
+      fun st1 hl => ?_, trivial⟩
   · -- the padding row's `panic_bounds_check` (571): its leaf's condition, the padding row shorter than `8`, is false
     obtain ⟨-, hcs, -⟩ := hl
     exfalso
@@ -239,7 +241,8 @@ theorem toT {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (htls : TlsGetAddrSpec c.rt Sr
     refine (tls_call he hS (offsOk hk) hSr htls hplt hA hsh hTsh rfl hA.p.2.1 hm hpc wJ_1regs.1 wJ_1regs.2
       (fun q hq => (show ∀ q ∈ σJ, 26 ≤ q.1 by decide) q hq) (by decide)
       (fun q hq => by simp only [frF, List.mem_cons, List.not_mem_nil, or_false] at hq; exact hq)
-      wJ_1 wJ_1cov fun _ σ' hpost hlive hdf hhole hmem h63 => ⟨⟨_, σ', hmem, hpost, hlive, hdf, hhole, h63⟩, ?_, ?_, ?_⟩).mono
+      wJ_1 wJ_1cov fun _ σ' hpost hlive hdf hhole hmem h63 => ⟨⟨_, σ', hmem, hpost, hlive, hdf, hhole, h63⟩, ?_, ?_,
+          ?_⟩).mono
       fun _ h => ⟨_, h⟩
     · refine ⟨by rw [gJ_keep (by decide) (by decide) (by decide)]; exact hW.1, fun i hi => ?_, fun _ h => by cases h⟩
       have ht : W.G.t + i = 30 + i := rfl

@@ -1,7 +1,13 @@
 module
 
 public import ProverAsm.Layout.X64.Build.Disp.Open
+public import ProverAsm.Layout.Jobs.WordsEff
+public import ProverAsm.Bus.X64.Kit
+public import ProverAsm.Runtime.ClaimIn
+public import ProverAsm.Heavy
 public import ProverAsm.Layout.X64.Build.Jobs.WordsEff
+public import ProverAsm.Runtime.X64.DispSite.End
+public import ProverAsm.Runtime.X64.DispSite.Site
 
 /-!
 # A dispatch of the build, whatever its job (x86-64)
@@ -112,7 +118,8 @@ theorem _root_.ProverAsm.Layout.X64.Build.PastLAt.congr_lines (h : BuildPreAt co
     · exact hx.2.2.2.2.2.2 ⟨r, P.sub r hr, hy⟩
     · exact hf.2 (P.tab q hy)
 
-/-- **No line now is a live block of the start** that is none of its lines and that the fragment has not given back. -/
+/-- **No line now is a live block of the start** that is none of its lines and that the fragment has not given back.
+-/
 theorem _root_.ProverAsm.Layout.X64.Build.PastLAt.live_ne (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc
     proveBuildLoc
     a m0)

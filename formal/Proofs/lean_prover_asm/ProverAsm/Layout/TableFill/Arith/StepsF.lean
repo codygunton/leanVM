@@ -118,7 +118,8 @@ theorem toTF {Sr : Nat} (hSr : Sr + (O false).fsz ≤ c.S) (hmc : MemcpySpec Sr)
       refine (tls_call he hS hO hSr htls hplt hA2' hMsh' hTsh rfl hA2'.p.1.1 hm3 hpc3 wMF_regs.1 wMF_regs.2
         (fun q hq => by simp only [Deref.σT, List.mem_cons, List.not_mem_nil, or_false] at hq; subst hq; decide)
         (by decide) (fun q hq => by simp only [fr, List.mem_cons, List.not_mem_nil, or_false] at hq; exact .inl hq)
-        wMF_1 wMF_cov fun _ σ' hpost hlive hdf hhole hmem h63 => ⟨⟨_, σ', hmem, hpost, hlive, hdf, hhole, h63⟩, ?_, ?_, ?_⟩).mono
+        wMF_1 wMF_cov fun _ σ' hpost hlive hdf hhole hmem h63 => ⟨⟨_, σ', hmem, hpost, hlive, hdf, hhole, h63⟩, ?_,
+            ?_, ?_⟩).mono
         fun _ h => ⟨_, h⟩
       · refine ⟨by rw [Deref.gC_T_keep (by decide) (by decide)]; exact hW2.1, fun i hi => ?_, fun _ h => by cases h⟩
         exact (hW2.2.1 i hi).congr (Deref.gC_T_keep (by simp only [W]; omega) (by simp only [W]; omega))

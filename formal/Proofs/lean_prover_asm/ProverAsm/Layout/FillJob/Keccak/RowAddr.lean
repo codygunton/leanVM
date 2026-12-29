@@ -11,7 +11,8 @@ public import ProverAsm.Layout.FillJob.Block.Row24
 `RowA J j ra ch rw`: the trace's `KECCAK` rows at `ra`, row `j`'s chunk header at `ch`, the row at `rw`: bytes the
 claims read, not wrapping, with the row's words. `row_addr`: a row of the block has them. `op_addr`: its instruction,
 once its `pc` is below the program's length, which the contract does not say and the code checks. The trace's six
-`Rows` need not lie in one range that does not wrap, so `ra`'s 32 bytes are their own; a row's last 4 bytes are padding,
+`Rows` need not lie in one range that does not wrap, so `ra`'s 32 bytes are their own; a row's last 4 bytes are
+padding,
 which the contract does not say are data memory.
 -/
 

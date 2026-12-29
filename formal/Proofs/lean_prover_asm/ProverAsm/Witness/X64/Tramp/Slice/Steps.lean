@@ -116,7 +116,8 @@ public theorem lane_spec {Rd Wr : BitVec 64 → Prop} {k : Nat} (hp : Placed run
   have hp' : Placed runT.code k := hp
   obtain ⟨hrcx, hrdx, hrsi, hr8, hr9, hk, hw⟩ := wLane_regs
   have hwf := noneT_wf m
-  refine ProverAsm.Runtime.walk_thenIn hp' wLane hwf (.of trivial) ⟨trivial, trivial⟩ rfl (noneT_match m) ⟨fun st hl ↦ ?_, trivial⟩
+  refine ProverAsm.Runtime.walk_thenIn hp' wLane hwf (.of trivial) ⟨trivial, trivial⟩ rfl (noneT_match m)
+      ⟨fun st hl ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hl
   refine .done _ ⟨hpc, ?_, ?_, ?_, ?_, ?_, fun r hr ↦ keeps_reg hm hk hr, hm.df, hm.kept_ro hwf,
     (hm.sameOutside_within hwf hw).mono fun a ⟨p, hp, _⟩ ↦ by cases hp⟩
@@ -136,7 +137,8 @@ public theorem word_spec {Rd Wr : BitVec 64 → Prop} {k : Nat} (hp : Placed run
   have hp' : Placed runT.code k := hp
   obtain ⟨hrdi, hr10, hr11, hk, hw⟩ := wWord_regs
   have hwf := noneT_wf m
-  refine ProverAsm.Runtime.walk_thenIn hp' wWord hwf (.of trivial) ⟨trivial, trivial⟩ rfl (noneT_match m) ⟨fun st hl ↦ ?_, trivial⟩
+  refine ProverAsm.Runtime.walk_thenIn hp' wWord hwf (.of trivial) ⟨trivial, trivial⟩ rfl (noneT_match m)
+      ⟨fun st hl ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hl
   refine .done _ ⟨hpc, ?_, ?_, ?_, fun r hr ↦ keeps_reg hm hk hr, hm.df, hm.kept_ro hwf,
     (hm.sameOutside_within hwf hw).mono fun a ⟨p, hp, _⟩ ↦ by cases hp⟩
@@ -271,7 +273,8 @@ public theorem pre_spec {Rd Wr : BitVec 64 → Prop} {k : Nat} (hp : Placed runC
   have hp' : Placed runT.code k := hp
   obtain ⟨hrax, hrcx, hrsp, hr14, hk, hw⟩ := wPre_regs
   have hwf := pre_wf h
-  refine ProverAsm.Runtime.walk_thenIn hp' wPre hwf (.of ⟨ProverAsm.Runtime.rwIn hf, trivial⟩) ⟨trivial, trivial⟩ rfl (pre_match h) ⟨fun st hl ↦ ?_, trivial⟩
+  refine ProverAsm.Runtime.walk_thenIn hp' wPre hwf (.of ⟨ProverAsm.Runtime.rwIn hf, trivial⟩) ⟨trivial, trivial⟩ rfl
+      (pre_match h) ⟨fun st hl ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hl
   have hload := word_of_loadInt ((pre_match h).load_mem0_ro hwf (preEnv_regions0 m) (o := 104)
     (by decide) (by decide) (fun _ _ _ ↦ rfl)).1
@@ -357,13 +360,15 @@ theorem scatter_common {m : MachineData} (h : ScatterPre m) {S : SState}
       rw [toNat_add_ofNat' (by omega)] <;> omega
 
 /-- **The scatter** (`484 → 126, 119, 507`). -/
-public theorem scatter_spec {Rd Wr : BitVec 64 → Prop} {k : Nat} (hp : Placed runCode k) {m : MachineData} (h : ScatterPre m)
+public theorem scatter_spec {Rd Wr : BitVec 64 → Prop} {k : Nat} (hp : Placed runCode k) {m : MachineData}
+    (h : ScatterPre m)
     (hf : ∀ i < frameBytes, Rd (rspOf m + BitVec.ofNat 64 i))
     (hl : ∀ i < 4040, Rd (reg m .rdx - 192#64 + BitVec.ofNat 64 i) ∧ Wr (reg m .rdx - 192#64 + BitVec.ofNat 64 i)) :
     Eventually (step1Acc Rd Wr Host.exe) (ScatterPost k m) ⟨m, Host.addrOf (k + 484)⟩ := by
   have hp' : Placed runT.code k := hp
   have hwf := scatter_wf h
-  refine ProverAsm.Runtime.walk_thenIn hp' wScatter hwf (.of ⟨ProverAsm.Runtime.roIn (show 0 ∈ [0] by decide) hf, ProverAsm.Runtime.rwIn hl, trivial⟩)
+  refine ProverAsm.Runtime.walk_thenIn hp' wScatter hwf (.of ⟨ProverAsm.Runtime.roIn (show 0 ∈ [0] by decide) hf,
+      ProverAsm.Runtime.rwIn hl, trivial⟩)
     ⟨trivial, trivial, trivial, trivial⟩ rfl (scatter_match m)
     ⟨fun st hl ↦ ?_, fun st hl ↦ ?_, fun st hl ↦ ?_, trivial⟩
   all_goals

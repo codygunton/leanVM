@@ -107,11 +107,20 @@ def Slots (σ : RtState) (d : MachineData) (box np : BitVec 64) (j : Nat) : Prop
   ∃ u : Nat → BitVec 64, (∀ i < j, SlotOk σ0 m0 nl σ d box np i (u i)) ∧
     ∀ i < j, ∀ i' < i, Apart (u i) (8 * unitsOf nl i) (u i') (8 * unitsOf nl i')
 
-/-- `calloc`'s block of level `j` (ghost `43`): zero, if an allocation can fail (`F`), or a zero block the run
+/-- The words of the levels' slots below `j` are pointers aligned to a word (`calloc`'s blocks of a word or more are). Kept beside `Slots`, whose text is the same as before: `Blk` has no alignment field. -/
+def SlotsAl (d : MachineData) (box : BitVec 64) (j : Nat) : Prop :=
+  ∀ i < j, ∃ v : Nat, UsizeAt d.dmem (box + BitVec.ofNat 64 (16 * i)) v ∧ v % 8 = 0
+
+/-- `Slots`, and that the counters' pointers are aligned. -/
+def SlotsA (σ : RtState) (d : MachineData) (box np : BitVec 64) (j : Nat) : Prop :=
+  Slots σ0 m0 nl σ d box np j ∧ SlotsAl d box j
+
+/-- `calloc`'s block of level `j` (ghost `43`): zero, if an allocation can fail (`F`) (then, if it is not zero and has a
+word or more, it is aligned to a word), or a zero block the run
 allocated, apart from the
 box, the nodes' buffer and the counters' blocks of the levels below `j` (the words of the box). -/
 def Cal (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) (j : Nat) : Prop :=
-  (g 43 = 0 → F) ∧ (g 43 = 0 ∨ (Blk σ0 m0 σ (g 43) (8 * unitsOf nl j) ∧
+  ((g 43 = 0 → F) ∧ (g 43 ≠ 0 → 8 ≤ 8 * unitsOf nl j → (g 43).toNat % 8 = 0)) ∧ (g 43 = 0 ∨ (Blk σ0 m0 σ (g 43) (8 * unitsOf nl j) ∧
     BytesAt d.dmem (g 43) (List.replicate (8 * unitsOf nl j) 0) ∧
     Apart (g 43) (8 * unitsOf nl j) (g 30) (16 * (kOf nl + 1)) ∧
     Apart (g 43) (8 * unitsOf nl j) (g 25) (32 * lenOf nl) ∧
@@ -140,12 +149,12 @@ def fact : Nat → (Nat → BitVec 64) → MachineData → Prop
   | 3 => fun g d => ∃ σ, Base rt σ0 m0 nl rw dw lw σ g d ∧ MF nl g
   | 4 => fun g d => ∃ σ, Base rt σ0 m0 nl rw dw lw σ g d ∧ MF nl g ∧ ((g 30 = 0 ∧ F) ∨ Box σ0 m0 nl σ g)
   | 5 => fun g d => ∃ σ, Base rt σ0 m0 nl rw dw lw σ g d ∧ Box σ0 m0 nl σ g ∧ (g 41).toNat = kOf nl ∧
-      (g 40).toNat < kOf nl ∧ SlotG g ∧ Slots σ0 m0 nl σ d (g 30) (g 25) (g 40).toNat ∧ MF nl g
+      (g 40).toNat < kOf nl ∧ SlotG g ∧ SlotsA σ0 m0 nl σ d (g 30) (g 25) (g 40).toNat ∧ MF nl g
   | 6 => fun g d => ∃ σ, Base rt σ0 m0 nl rw dw lw σ g d ∧ Box σ0 m0 nl σ g ∧ (g 41).toNat = kOf nl ∧
-      (g 40).toNat < kOf nl ∧ SlotG g ∧ Slots σ0 m0 nl σ d (g 30) (g 25) (g 40).toNat ∧ Un nl g (g 40).toNat ∧
+      (g 40).toNat < kOf nl ∧ SlotG g ∧ SlotsA σ0 m0 nl σ d (g 30) (g 25) (g 40).toNat ∧ Un nl g (g 40).toNat ∧
       Cal F σ0 m0 nl σ g d (g 40).toNat ∧ MF nl g
   | _ => fun g d => ∃ σ, Base rt σ0 m0 nl rw dw lw σ g d ∧ Box σ0 m0 nl σ g ∧ (g 40).toNat = kOf nl ∧
-      SlotG g ∧ Slots σ0 m0 nl σ d (g 30) (g 25) (kOf nl) ∧ Un nl g (kOf nl) ∧ Cal F σ0 m0 nl σ g d (kOf nl) ∧ MF nl g
+      SlotG g ∧ SlotsA σ0 m0 nl σ d (g 30) (g 25) (kOf nl) ∧ Un nl g (kOf nl) ∧ Cal F σ0 m0 nl σ g d (kOf nl) ∧ MF nl g
 
 end
 

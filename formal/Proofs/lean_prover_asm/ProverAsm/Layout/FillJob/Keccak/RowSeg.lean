@@ -149,7 +149,8 @@ theorem CpChk.win {A B : Cut2} {T T' : List (Nat × Val)} {r : List (Sym × Val)
   simp only [Bool.and_eq_true] at h
   exact ⟨l, hw, winWs_ok, h.1, h.2⟩
 
-/-- The rows' words `memcpy` copies past `bytecode_read`: `25` zero words and the output words, at ghosts `1242 + i`. -/
+/-- The rows' words `memcpy` copies past `bytecode_read`: `25` zero words and the output words, at ghosts `1242 + i`.
+-/
 def tailT : List (Nat × Val) := (List.range 61).map fun i => (1242 + i, if i < 25 then .zero else .out (i - 25))
 
 /-- The table past that copy. -/

@@ -10,7 +10,8 @@ import ProverAsm.Heavy
 
 `Arith`'s trampoline (`Closure0Closure24`) placed, and `verifier::field::clmul`, which its block closure calls:
 
-- `arith_claim`: every claim of the job runs confined (`ClaimRunIn`): the trampoline (`FillTramp.Arith.arith_run`) with its
+- `arith_claim`: every claim of the job runs confined (`ClaimRunIn`): the trampoline (`FillTramp.Arith.arith_run`)
+  with its
   block closure (`Block.Arith.arithBlockIn`);
 - `arith_dispatch`: the job's dispatch from the pool's one contract (`DrainSpecMachine`).
 
@@ -48,12 +49,14 @@ theorem arith_dispatch {Stp : MachineState → Prop} (hst : FillStop a.trace a.p
     (hA : DispatchAt rt S T tbs off (fillJob (.arith isXor) y.data vt a.height) cell σ lines wp o m slot priv out J₀ I
     Stp)
     (hinv : FillInv (.arith isXor) y a tb m.dmem)
-    (hcell : ∀ i < 8, ¬ FillBytes (.arith isXor) y a tb (cell + BitVec.ofNat 64 i) ∧ ¬ CallGot (cell + BitVec.ofNat 64 i))
+    (hcell : ∀ i < 8, ¬ FillBytes (.arith isXor) y a tb (cell + BitVec.ofNat 64 i) ∧ ¬ CallGot
+        (cell + BitVec.ofNat 64 i))
     (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off (fillJob (.arith isXor) y.data vt a.height) cell σ lines 0 m slot priv
     Stp
       stk mem) (FillBytes (.arith isXor) y a tb) (fun _ ↦ FillRd (.arith isXor) y a tb) (fillW (.arith isXor) a)) :
     Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
-      (∃ σ' lines', DrainEnd S T (fillJob (.arith isXor) y.data vt a.height) 0 (fillEff (.arith isXor) a) (LateFree σ wp T tbs) rt σ tbs off
+      (∃ σ' lines', DrainEnd S T (fillJob (.arith isXor) y.data vt a.height) 0 (fillEff (.arith isXor) a)
+          (LateFree σ wp T tbs) rt σ tbs off
         lines m { m with dmem := st.data.dmem } σ' lines') ∧ Woken T wp σ.thr m.dmem st.data.dmem) o :=
   fill_dispatch (arith_claim isXor hst hp hc hmc hS) hd hA hinv hcell hJ
 

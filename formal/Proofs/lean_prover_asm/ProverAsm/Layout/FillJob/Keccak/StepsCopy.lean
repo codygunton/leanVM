@@ -171,7 +171,8 @@ theorem cG_rs_le_pOf (j j' : Nat) : (cG j').rs.length ≤ pOf edgeCap (cL j) (cG
 theorem step_cL_of (hJ : Start J) (hp : Placed code k) {Sm : Nat} (hmc : J.rt.budget ≤ Sm) (hSm : Sm + 8 ≤ J.S)
     {j : Nat} {lv : List Leaf} (hw : run code jt cuts (cL j).i (cL j).S = some lv) (hck : LOk j lv = true)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k J.m0 8 J.Out H0 (cL j) (LAt J j) g st) :
-    Eventually (J.tr shape) (fun st' => (j + 1 < J.n ∧ ∃ g', At2 k J.m0 8 J.Out H0 (cG (j + 1)) (GAt J (j + 1)) g' st') ∨
+    Eventually (J.tr shape) (fun st' => (j + 1 < J.n ∧ ∃ g', At2 k J.m0 8 J.Out H0 (cG (j + 1)) (GAt J
+        (j + 1)) g' st') ∨
       ∃ g', At2 k J.m0 8 J.Out H0 cC1 (OAt J 0) g' st') st := by
   obtain ⟨⟨⟨hC, hlt, ⟨h1006, h1007, h1040, h1043, h1117, h107⟩, hbuf⟩, hGW, hjn, hL⟩, hlanes⟩ := hA.p
   have hpre := hJ.pre
@@ -277,8 +278,10 @@ theorem step_cL_of (hJ : Start J) (hp : Placed code k) {Sm : Nat} (hmc : J.rt.bu
         exact hm.sameOutside_within hA.wf hwb _ hn
     have hC1 : Common J g st'.data := common_leaf hJ (by kc) hA hC hm (Shape.frameOk_of_F hwb') fun _ _ => rfl
     have hL1 : J.Lanes J.n st'.data := hlast ▸ lanes_succ hJ hjn hA hm hrw hs1
-    refine (memcpy_call hmc hSm hJ (by kc) hA rfl ((hkg 23 (by decide)).trans rfl) hC.2.1 hm hpc (o := 9992) (os := 3592) (n := 6400)
-      (P' := OAt J 0) (A := cL j) (B := cC1) (σ := σ) (res := cRes) (p := pOf edgeCap (cL j) cC1) (by rw [hrdi]; rfl) (by rw [hrsi]; rfl) hrdx hrsp (by decide) (by decide) (by decide)
+    refine (memcpy_call hmc hSm hJ (by kc) hA rfl ((hkg 23 (by decide)).trans rfl) hC.2.1 hm hpc (o := 9992)
+        (os := 3592) (n := 6400)
+      (P' := OAt J 0) (A := cL j) (B := cC1) (σ := σ) (res := cRes) (p := pOf edgeCap (cL j) cC1) (by rw [hrdi]; rfl)
+          (by rw [hrsi]; rfl) hrdx hrsp (by decide) (by decide) (by decide)
       (.inl (by decide)) hok hpo ?_ (fun d q hq => absurd hq List.not_mem_nil) ?_ ?_).monoR fun st2 h => .inr ⟨_, h⟩
     · intro d a h
       rcases inLim_append.mp h with h | h
@@ -314,7 +317,8 @@ theorem step_cL_of (hJ : Start J) (hp : Placed code k) {Sm : Nat} (hmc : J.rt.bu
           st2.data.dmem.get? (rspOf J.m0 + BitVec.ofNat 64 o) = st'.data.dmem.get? (rspOf J.m0 + BitVec.ofNat 64 o) :=
         fun o ho h => hso2 _ (hnot o ho h)
       refine ⟨⟨common_call hJ hSm ?_ hC1 (W := fun q => InRange (rspOf J.m0 + BitVec.ofNat 64 9992) 6400 q)
-          (fun q hq => ?_) (keep_off hJ (by decide) (by decide)) hso2 (hdf2.trans hC1.2.1.symm) fun x hx => ek _ x (List.mem_append_left _
+          (fun q hq => ?_) (keep_off hJ (by decide) (by decide)) hso2 (hdf2.trans hC1.2.1.symm) fun x hx => ek _ x
+              (List.mem_append_left _
             (List.mem_cons_of_mem 17 hx)), hlt,
         ⟨(ek _ 1006 (by decide)).trans h1006, (ek _ 1007 (by decide)).trans h1007,
           (ek _ 1040 (by decide)).trans h1040, (ek _ 1043 (by decide)).trans h1043,

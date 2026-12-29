@@ -7,7 +7,7 @@ public import ProverAsm.Commit.X64.Merkle.Slots
 
 The levels' counters: `calloc(n, 1)` from a cut, RSP at the frame's base, reaches the cut `B` with RAX in
 ghost `43`: the runtime after the call, the leaf hasher and the counters' slots kept, and the block zero or a zero block the run
-allocated apart from the counters' outer box (`calloc_call`), given what `B`'s facts need of it.
+allocated apart from the counters' outer box (`calloc_call`, `calloc_callTo`), given what `B`'s facts need of it.
 -/
 
 namespace ProverAsm.Commit.X64.Merkle
@@ -21,14 +21,23 @@ public section
 variable [Host] {k : Nat} {rt rt1 : Runtime} {F : Prop} {S Srt : Nat} {σ0 : RtState} {m0 : MachineData}
   {nl rw dw lw : Nat}
 
-/-- What `calloc`'s block is after the call: zero, if an allocation can fail (`F`), or a zero block the run allocated,
+/-- What `calloc`'s block is after the call, with the line's two facts beside `CalAt`: a zero block comes only if an allocation can
+fail (`F`), and a block of a word or more is aligned to a word. It is zero or a zero block the run allocated,
 apart from the outer box, the nodes' buffer and the counters' blocks of the levels below `j` (the words of the box). -/
-@[expose] def CalAt (F : Prop) (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) (j n : Nat) : Prop :=
-  (reg d .rax = 0 → F) ∧ (reg d .rax = 0 ∨ (Blk σ0 m0 σ (reg d .rax) n ∧ BytesAt d.dmem (reg d .rax)
+@[expose] def CalAtTo (F : Prop) (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) (j n : Nat) : Prop :=
+  ((reg d .rax = 0 → F) ∧ (reg d .rax ≠ 0 → 8 ≤ n → (reg d .rax).toNat % 8 = 0)) ∧ (reg d .rax = 0 ∨ (Blk σ0 m0 σ (reg d .rax) n ∧ BytesAt d.dmem (reg d .rax)
       (List.replicate n 0) ∧
     Apart (reg d .rax) n (g 30) (16 * (kOf nl + 1)) ∧ Apart (reg d .rax) n (g 25) (32 * lenOf nl) ∧
     ∀ i < j, Apart (reg d .rax) n (NativeRustcX64.word d.dmem (g 30 + BitVec.ofNat 64 (16 * i)))
       (8 * unitsOf nl i)))
+
+/-- What `calloc`'s block is after the call: zero, or a zero block the run allocated, apart from the
+outer box, the nodes' buffer and the counters' blocks of the levels below `j` (the words of the box). -/
+@[expose] def CalAt (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) (j n : Nat) : Prop :=
+  reg d .rax = 0 ∨ (Blk σ0 m0 σ (reg d .rax) n ∧ BytesAt d.dmem (reg d .rax) (List.replicate n 0) ∧
+    Apart (reg d .rax) n (g 30) (16 * (kOf nl + 1)) ∧ Apart (reg d .rax) n (g 25) (32 * lenOf nl) ∧
+    ∀ i < j, Apart (reg d .rax) n (NativeRustcX64.word d.dmem (g 30 + BitVec.ofNat 64 (16 * i)))
+      (8 * unitsOf nl i))
 
 omit [Host] in
 /-- A level's counters, the level at most the top: at least one unit. -/
@@ -45,8 +54,9 @@ theorem cover_of {c B : Cut2} {σ : List (Nat × Sym)} {lim : List (Nat × Nat �
       Hp Srt σ0 m0 (gC σ [(.rax, 43)] [] (c.envAt k g d) d2) a :=
   .inl (covered_all (gC_gok _ _ _ _ _) h ha)
 
-/-- **A call of `calloc(n, 1)`** from a cut reaches `B`, from the runtime `rt1` to `rt`. -/
-theorem calloc_call (hpre : NewPre rt1 S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S)
+/-- **A call of `calloc(n, 1)`** from a cut reaches `B`, from the runtime `rt1` to `rt`. The aligned slots (`SlotsAl`, up to `ja ≤ j`)
+are kept across the call, and the block is aligned (`CalAtTo`). -/
+theorem calloc_callTo (hpre : NewPre rt1 S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S)
     (hw : Weaker rt1 rt) {n : Nat} (hcal : CallocTo rt1 rt F Srt n) {c B : Cut2} {P : (Nat → BitVec 64) →
       MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
@@ -62,7 +72,8 @@ theorem calloc_call (hpre : NewPre rt1 S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt 
     (hrsi : S1.reg .rsi = some (.lit 1)) (hv : (v.eval (c.envAt k g st.data)).toNat = n)
     (hn : 0 < n) (hf1 : RtF rt1 σ0 m0 σr st1.data.dmem) (hdf1 : st1.data.df = false)
     (hlh1 : LH rw dw lw g st1.data) {j : Nat} (hj : j ≤ kOf nl + 1)
-    (hsl : Slots σ0 m0 nl σr st1.data (g 30) (g 25) j) {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
+    (hsl : Slots σ0 m0 nl σr st1.data (g 30) (g 25) j) {ja : Nat} (hja : ja ≤ j) (hal1 : SlotsAl st1.data (g 30) ja)
+    {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
     (hok : callOk2 σ [(.rax, 43)] [] c B p S1 lim [] [] = true)
     (hcov : ∀ st2 : MachineState, ∀ a, InLim (c.envAt k g st.data) (c.dirty ++ lim ++ []) a →
       InLim (B.envAt k (gC σ [(.rax, 43)] [] (c.envAt k g st.data) st2.data) st2.data) B.dirty a ∨
@@ -70,7 +81,7 @@ theorem calloc_call (hpre : NewPre rt1 S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt 
     {P' : (Nat → BitVec 64) → MachineData → Prop}
     (hP' : ∀ (st2 : MachineState) (σ' : RtState), RtF rt σ0 m0 σ' st2.data.dmem → KeepsLive σr σ' →
       st2.data.df = false → LH rw dw lw g st2.data → Slots σ0 m0 nl σ' st2.data (g 30) (g 25) j →
-      CalAt (σ0 := σ0) (m0 := m0) (nl := nl) F σ' g st2.data j n →
+      SlotsAl st2.data (g 30) ja → CalAtTo (σ0 := σ0) (m0 := m0) (nl := nl) F σ' g st2.data j n →
       Fresh2 m0 st2.data (Out Srt σ0 m0) B (gC σ [(.rax, 43)] [] (c.envAt k g st.data) st2.data) p ∧
       (∀ q ∈ B.aliases,
         q.1.eval (B.envAt k (gC σ [(.rax, 43)] [] (c.envAt k g st.data) st2.data) st2.data) =
@@ -103,9 +114,13 @@ theorem calloc_call (hpre : NewPre rt1 S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt 
   replace hpre := hpre.weak hw
   obtain ⟨hrtf2, hkeep, hcal1⟩ := cal_of hf1 hk hal hz hn
   -- the block apart from the box, the nodes' buffer and the levels' counters, all live before the call
-  have hcal2 : CalAt (σ0 := σ0) (m0 := m0) (nl := nl) F σ' g st2.data j n := by
+  have hrax8 : reg st2.data .rax ≠ 0 → 8 ≤ n → (reg st2.data .rax).toNat % 8 = 0 := fun hne h8 => by
+    rcases hal.2 with ⟨h0, -⟩ | ⟨-, -, halign, -⟩
+    · exact absurd h0 hne
+    · exact halign 3 (by decide) h8
+  have hcal2 : CalAtTo (σ0 := σ0) (m0 := m0) (nl := nl) F σ' g st2.data j n := by
     have hnp : 0 < 32 * lenOf nl := lenOf_pos32 hpow
-    refine ⟨hfull, hcal1.imp_right fun ⟨hblk, hz2, hap⟩ => ⟨hblk, hz2, hap _ _ hbox.blk.live (by omega) hbox.blk.noWrap,
+    refine ⟨⟨hfull, hrax8⟩, hcal1.imp_right fun ⟨hblk, hz2, hap⟩ => ⟨hblk, hz2, hap _ _ hbox.blk.live (by omega) hbox.blk.noWrap,
       hap _ _ hnodes.live hnp hnodes.noWrap, fun i hi => ?_⟩⟩
     obtain ⟨u, hu, -⟩ := hsl
     have hw := hbox.blk.noWrap
@@ -117,7 +132,8 @@ theorem calloc_call (hpre : NewPre rt1 S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt 
     rw [ProverAsm.Bus.X64.word_of_usizeAt hp2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     exact hap _ _ (hu i hi).blk.live (by have := units_pos_of hpow (i := i) (by omega); omega) (hu i hi).blk.noWrap
   obtain ⟨hfr, hali, hbd, hP⟩ := hP' st2 σ' hrtf2 hkeep hdf2 (lh_call hpre hS hf1 hk hrsp1 hal.1 hb hlh1)
-    (Slots.call hpre hS hf1 hrsp1 hal.1 hkeep hbox.blk hj hsl) hcal2
+    (Slots.call hpre hS hf1 hrsp1 hal.1 hkeep hbox.blk hj hsl)
+    (SlotsAl.call hpre hS hf1 hrsp1 hal.1 hbox.blk (by omega) hal1) hcal2
   refine And.intro (callEff_rt hpre hS hal.1 hk hf1 hrsp1
       (fun r b n hr i hi => (hm.kept_ro hA.wf) _ (hA.wf.mapped r b n hr i hi)) hreg)
     (And.intro (fun c hc => by cases hc) (And.intro hfr (And.intro hali (And.intro hbd
@@ -125,6 +141,46 @@ theorem calloc_call (hpre : NewPre rt1 S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt 
   rcases h with h | h
   · exact (hcov st2 a h).imp_right .inl
   · exact .inr (.inl h)
+
+/-- **A call of `calloc(n, 1)`** from a cut reaches `B`. -/
+theorem calloc_call (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S)
+    (hcal : CallocSpec rt Srt) {c B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) c P g st (rtRel σ0.own))
+    (h0 : (c.envAt k g st.data).regions[0]? = some (g 17, 616)) {σr : RtState}
+    (hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (c.envAt k g st.data).regions[r]? = some (b, n) →
+      ∀ i < n, ROk Srt σ0 m0 σr (b + BitVec.ofNat 64 i))
+    (hbox : Box σ0 m0 nl σr g) (hpow : Pow nl) (hnodes : Blk σ0 m0 σr (g 25) (32 * lenOf nl))
+    {S1 : SState} {st1 : MachineState}
+    (hm : Match (c.envAt k g st.data) S1 st1.data)
+    (hpc : Stop.Ok (c.envAt k g st.data) k st1 (.call "calloc" B.i))
+    (hrsp : S1.reg .rsp = some (.ptr 0 0)) {v : Sym} (hrdi : S1.reg .rdi = some v)
+    (hrsi : S1.reg .rsi = some (.lit 1)) {n : Nat} (hv : (v.eval (c.envAt k g st.data)).toNat = n)
+    (hn : 0 < n) (hf1 : RtF rt σ0 m0 σr st1.data.dmem) (hdf1 : st1.data.df = false)
+    (hlh1 : LH rw dw lw g st1.data) {j : Nat} (hj : j ≤ kOf nl + 1)
+    (hsl : Slots σ0 m0 nl σr st1.data (g 30) (g 25) j) {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
+    (hok : callOk2 σ [(.rax, 43)] [] c B p S1 lim [] [] = true)
+    (hcov : ∀ st2 : MachineState, ∀ a, InLim (c.envAt k g st.data) (c.dirty ++ lim ++ []) a →
+      InLim (B.envAt k (gC σ [(.rax, 43)] [] (c.envAt k g st.data) st2.data) st2.data) B.dirty a ∨
+        Hp Srt σ0 m0 (gC σ [(.rax, 43)] [] (c.envAt k g st.data) st2.data) a)
+    {P' : (Nat → BitVec 64) → MachineData → Prop}
+    (hP' : ∀ (st2 : MachineState) (σ' : RtState), RtF rt σ0 m0 σ' st2.data.dmem → KeepsLive σr σ' →
+      st2.data.df = false → LH rw dw lw g st2.data → Slots σ0 m0 nl σ' st2.data (g 30) (g 25) j →
+      CalAt (σ0 := σ0) (m0 := m0) (nl := nl) σ' g st2.data j n →
+      Fresh2 m0 st2.data (Out Srt σ0 m0) B (gC σ [(.rax, 43)] [] (c.envAt k g st.data) st2.data) p ∧
+      (∀ q ∈ B.aliases,
+        q.1.eval (B.envAt k (gC σ [(.rax, 43)] [] (c.envAt k g st.data) st2.data) st2.data) =
+        (B.envAt k (gC σ [(.rax, 43)] [] (c.envAt k g st.data) st2.data) st2.data).base q.2.1 +
+          BitVec.ofInt 64 q.2.2) ∧
+      (∀ q ∈ B.bounds,
+        (q.1.eval (B.envAt k (gC σ [(.rax, 43)] [] (c.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
+      P' (gC σ [(.rax, 43)] [] (c.envAt k g st.data) st2.data) st2.data) :
+    Eventually (step1 Host.exe)
+      (fun st2 => At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) B P'
+        (gC σ [(.rax, 43)] [] (c.envAt k g st.data) st2.data) st2 (rtRel σ0.own)) st1 :=
+  calloc_callTo (rt1 := rt) (F := True) hpre hS Weaker.rfl (callocTo_of hcal hn) hA h0 hreg hbox hpow hnodes hm hpc
+    hrsp hrdi hrsi hv hn hf1 hdf1 hlh1 hj hsl (ja := 0) (Nat.zero_le _) (fun _ hi => absurd hi (Nat.not_lt_zero _)) hok hcov
+    fun st2 σ' h1 h2 h3 h4 h5 _ h6 => hP' st2 σ' h1 h2 h3 h4 h5 h6.2
 
 end
 

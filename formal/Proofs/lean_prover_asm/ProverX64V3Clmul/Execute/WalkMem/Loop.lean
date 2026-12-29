@@ -4,6 +4,7 @@ public import ProverAsm.Model.Segments.SizesBy
 public import ProverX64V3Clmul.Runtime.FailStop
 public import ProverX64V3Clmul.Execute.WalkMem.Acc
 public import ProverX64V3Clmul.Execute.WalkMem.Model
+public import ProverX64V3Clmul.Execute.WalkMem.ContractIn
 
 /-!
 # `walk::<Mem>`'s loop (x86-64): its invariant, its states, its pieces
@@ -29,7 +30,7 @@ the result an error and the model's walk failing; `Ret`, returned with `WalkMemR
 
 The loop's own code is the obligations `Pieces` (the prologue, the head, the hint loop's body and
 next hint, the dispatch, the back edge, the write-back, the error exit); the handlers' are `HandlerOk`. `walk_spec` chains
-them into `WalkMemRetSpec`.
+them into `WalkMemRetSpecIn`.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem

@@ -8,7 +8,8 @@ import ProverAsm.Heavy
 /-!
 # `POOL`'s setup, as its callers use it
 
-The first dispatch sets the thread pool up. `PoolInitSpec` states the setup's contract. This module names its parts, once
+The first dispatch sets the thread pool up. `PoolInitSpec` states the setup's contract. This module names its parts,
+once
 for all callers (the inline dispatches' kit, `execute_once`, the segment's run and the build):
 
 - `PoolInitPre`, `PoolInitPost`: the contract's two sides (`poolInitSpec_iff`);
@@ -23,13 +24,15 @@ open NativeRustcX64
 
 variable [Kraken.Labels]
 
-/-- **The statics that `POOL`'s setup writes**, on the thread with thread-local storage at `tb`: `POOL`'s 16 bytes and, with two
+/-- **The statics that `POOL`'s setup writes**, on the thread with thread-local storage at `tb`: `POOL`'s 16 bytes
+and, with two
 threads or more, `spawnStatics`. -/
 def PoolWrites (tb : BitVec 64) (T : Nat) (q : BitVec 64) : Prop :=
   InRange (addrOf poolLabel) 16 q ∨ (2 ≤ T ∧ InStatics (spawnStatics tb) q)
 
 /-- `PoolInitSpec`'s precondition, with `T` threads and the runtime at `σ`. -/
-def PoolInitPre (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (tb : BitVec 64) (off : Nat) (m : MachineData) : Prop :=
+def PoolInitPre (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (tb : BitVec 64) (off : Nat) (m : MachineData) :
+    Prop :=
   RtPre rt S σ m ∧ σ.tls 0 = tb ∧ (∀ i, 0 < i → σ.tls i = 0) ∧
     (∀ q, InRange (tb + addrOf workerIdDtpoffLabel) 8 q →
       (m.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ∀ l ∈ startStatics, ¬ InRange (addrOf l.1) l.2 q) ∧
@@ -80,7 +83,8 @@ theorem PoolInitPre.df {rt : Runtime} {S T off : Nat} {σ : RtState} {tb : BitVe
 section
 variable {rt : Runtime} {S T off : Nat} {σ σ' : RtState} {tb p wp : BitVec 64} {m m' : MachineData}
 
-/-- **The memory that a call into the runtime keeps mapped**: all that was mapped and is not the runtime's own, which the
+/-- **The memory that a call into the runtime keeps mapped**: all that was mapped and is not the runtime's own, which
+the
 library may give back to the system. -/
 theorem RtPost.keptOff {G : BitVec 64 → Prop} (h : RtPost rt S σ σ' G m m') : KeptOff σ.own m.dmem m'.dmem :=
   fun _ ho hq ↦ h.call.mapped hq ho id
@@ -90,10 +94,12 @@ theorem PoolInitPost.call (h : PoolInitPost rt S off σ T m m' σ' p wp) :
     CallPost rt S σ σ' (PoolWrites (σ.tls 0) T) (fun _ ↦ False) m m' := h.1.call
 
 /-- The dispatcher keeps its block, and there was no pool. -/
-theorem PoolInitPost.threads (h : PoolInitPost rt S off σ T m m' σ' p wp) (hu : PoolUninit m.dmem) : ThreadsStep σ σ' m m' :=
+theorem PoolInitPost.threads (h : PoolInitPost rt S off σ T m m' σ' p wp) (hu : PoolUninit m.dmem) :
+    ThreadsStep σ σ' m m' :=
   ⟨h.2.1, fun h' ↦ absurd hu h'⟩
 
-/-- **A byte outside the runtime's memory before the setup is in none of the blocks live after it**, if it was in none before. -/
+/-- **A byte outside the runtime's memory before the setup is in none of the blocks live after it**, if it was in none
+before. -/
 theorem PoolInitPost.off_live (h : PoolInitPost rt S off σ T m m' σ' p wp) {q : BitVec 64} (hm : (m.dmem.get? q).isSome)
     (ho : ¬ σ.own q) (hl : ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q) : ∀ b ∈ σ'.live, ¬ InRange b.1 b.2 q := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, hnew⟩ := h

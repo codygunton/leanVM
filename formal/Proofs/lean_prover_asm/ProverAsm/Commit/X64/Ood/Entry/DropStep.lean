@@ -20,7 +20,8 @@ namespace ProverAsm.Commit.X64.Ood.Entry
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Contract.Layout (TraceAt traceBlocks DropTraceSpecNoStop DropTracePre DropTracePost dropTraceLabel)
+open ProverAsm.Contract.Layout (TraceAt traceBlocks DropTraceSpecNoStop DropTracePre DropTracePost DropTracePostHole
+  dropTraceLabel)
 open ProverAsm.Statement.TranscriptTier (VecHdr)
 open ProverAsm.Transcript.X64Tier (inRange_add)
 open ProverX64V3Clmul.Prove.CpuProveExecution
@@ -208,10 +209,10 @@ theorem drop_quiet_live (hp : Placed code k) (hdrop : DropTraceSpecNoStop rt Sd)
   refine call_leafS (l := dropTraceLabel) (Stp := fun _ => False) hpc
     (fun d hd => (hdrop σ d hd).mono fun _ hs => .inl hs)
     hPre (fun st2 hpc2 hsp2 hq => ?_) fun _ hs => hs.elim
-  unfold DropTracePost at hq
+  unfold DropTracePostHole DropTracePost at hq
   dsimp only at hq
   rw [hrdi1, hcong.2] at hq
-  obtain ⟨σ', ⟨p1, p2, p3, p4, p5, p6, p7⟩, hlv, hdf2, hhole⟩ := hq
+  obtain ⟨⟨σ', ⟨p1, p2, p3, p4, p5, p6, p7⟩, hlv, hdf2⟩, hhole⟩ := hq
   have hnd := live_nodup hRt.2.2.1
   have hnone : ∀ q, (st1.data.dmem.get? q).isNone → (m.dmem.get? q).isNone := fun q hq => by
     cases hg : m.dmem.get? q with

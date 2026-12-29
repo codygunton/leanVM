@@ -138,7 +138,8 @@ It runs the scanners, `formal/Bridge/rustc/build-transcript.sh --check`, the bui
 From `formal/Proofs/lean_prover_asm`:
 
 ```sh
-scripts/place-gen.py                     # writes ProverAsm/Witness/Place/, which the build reads; first formal/Bridge/rustc_prover/pin.sh
+python3 -I scripts/image-gen.py          # writes Contract/Prove/ImageObjectsAll.lean, which the build reads; first formal/Bridge/rustc_prover/pin.sh
+scripts/place-gen.py                     # writes ProverAsm/Witness/Place/, which the build reads; first scripts/image-gen.py
 lake build                               # every library, the witnesses among them, with warnings as errors
 run/prover-check.sh                      # the known answers, then the axioms of the end theorems and the witnesses
 run/axioms.sh                            # the axiom footprint of every checked declaration (--kernel: of the kernel-mode build)
@@ -175,6 +176,7 @@ A run goes to its end with the trusted postcondition, or to a stop entry (a pani
 
 ```sh
 formal/Bridge/rustc_prover/pin.sh
+python3 -I formal/Proofs/lean_prover_asm/scripts/image-gen.py  # writes the image's lists, which git ignores
 formal/Proofs/lean_prover_asm/scripts/place-gen.py          # writes ProverAsm/Witness/Place/, which git ignores
 formal/Proofs/lean_prover_asm/scripts/place-gen.py --check  # fails when a module there is stale
 ```

@@ -9,8 +9,10 @@ import ProverAsm.Heavy
 /-!
 # `ArithTable::fill`'s dispatch: its code (x86-64)
 
-`site`: the dispatch that `FillCtx::runs` inlines, from the test of `POOL` (389) to `IN_TASK`'s clear (504), with its checks (`site_ok`). R14
-holds the pool, R15 the task count, RBP `IN_TASK`'s address, which the site keeps; the frame's word at `16` holds the dispatch lock's address, and R12 the
+`site`: the dispatch that `FillCtx::runs` inlines, from the test of `POOL` (389) to `IN_TASK`'s clear (504), with its
+checks (`site_ok`). R14
+holds the pool, R15 the task count, RBP `IN_TASK`'s address, which the site keeps; the frame's word at `16` holds the
+dispatch lock's address, and R12 the
 closing bit of `Pool::entry` from the opening to the wait.
 -/
 
@@ -40,7 +42,8 @@ open ProverAsm.Statement.Build.X64 ProverAsm.Contract.Layout
   frW := [(8, 4), (16, 8)]
   vt := arithFillVtableLabel
   env := 4280
-  cert := ⟨428, 525, [.rbx], [], [], [(".LTableFill5_86", 514), (".LTableFill5_87", 524), (".LTableFill5_88", 520), (".LTableFill5_89", 426), (".LTableFill5_120", 603)]⟩
+  cert := ⟨428, 525, [.rbx], [], [], [(".LTableFill5_86", 514), (".LTableFill5_87", 524), (".LTableFill5_88", 520),
+      (".LTableFill5_89", 426), (".LTableFill5_120", 603)]⟩
   pubX := [574, 577, 584, 591]
   relX := [492, 610, 617, 623, 634, 644, 653, 659]
 

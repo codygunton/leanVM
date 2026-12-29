@@ -13,7 +13,8 @@ neither empty nor of the height, which `Entry.winsH` refutes), or the next turn'
 written (its tag, and for a nonempty window its address), nothing else of the array. A turn of the padding block from
 `cP i` (`pLeafOk`): the padding row's `panic_bounds_check` (399) under its test (the row's length, ghost `62`, is `i`,
 which its length `137` refutes), or the next turn's cut, column `i` written with the padding row's word `i`, nothing
-else of the block. `Keccak.TurnsK*` and `Keccak.TurnsP*` check every turn but the last, whose walk goes on to `memcpy`.
+else of the block. `Keccak.TurnsK*` and `Keccak.TurnsP*` check every turn but the last, whose walk goes on to
+`memcpy`.
 -/
 
 namespace ProverAsm.Layout.TableFill.Keccak

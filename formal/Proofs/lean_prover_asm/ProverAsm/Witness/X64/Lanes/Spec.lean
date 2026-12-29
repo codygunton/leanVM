@@ -5,7 +5,8 @@ public import ProverAsm.Witness.X64.Lanes.Back
 /-!
 # `run`'s `lanes` closure meets its contract
 
-`lanes_spec`: with `S'` bytes of stack for `memcpy`, the closure meets `LanesSpec` with `S' + 1328`. The prologue (`prologue_spec`) reaches the lane loop's head for lane `0`; each lane's head
+`lanes_spec`: with `S'` bytes of stack for `memcpy`, the closure meets `LanesSpec` with `S' + 1328`. The prologue
+(`prologue_spec`) reaches the lane loop's head for lane `0`; each lane's head
 (`lane_spec`) the word loop's head for word `0`; each word's body (`word_spec`) the second
 `memcpy`'s return with its run written, from where the back edge (`back_spec`) goes to the next word,
 the next lane or the return. Induction on the words left (`word_loop`) and on the lanes left
@@ -56,11 +57,16 @@ theorem back_spec (hp : Placed code k) (h : c.Ok) {l w : Nat} {d : MachineData} 
     have := h.bEnv_load (w := w) (o := 40) hm.f40
     rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq] at this
   have hl := hm.hl; have hw := hm.hw
-  have hF := h.F_facts; have hS := h.rsp0_ge; have hSd : c.S = c.S' + 1328 := rfl; have hP := h.toNat_push; have ht := h.rsp0_top
-  refine walk_thenRun hp wC4 (h.bEnv_wf hm) (.of ⟨ProverAsm.Runtime.rwIn (h.stack_in (a := c.F - 8#64) (n := fSize) (by rw [toNat_F8 h.h8F]; omega)
+  have hF := h.F_facts; have hS := h.rsp0_ge; have hSd : c.S = c.S' + 1328 := rfl; have hP := h.toNat_push; have ht :=
+      h.rsp0_top
+  refine walk_thenRun hp wC4 (h.bEnv_wf hm) (.of ⟨ProverAsm.Runtime.rwIn (h.stack_in (a := c.F - 8#64) (n := fSize)
+      (by rw [toNat_F8 h.h8F]; omega)
       (by rw [toNat_F8 h.h8F]; simp only [fSize]; omega)),
-    ProverAsm.Runtime.roIn (show 1 ∈ [1, 2] by decide) fun i hi ↦ (h.stack_in (a := c.rsp0 - 48#64) (n := 56) (by omega) (by omega) i hi).1,
-    ProverAsm.Runtime.roIn (show 2 ∈ [1, 2] by decide) fun i hi ↦ .inr (.inr (.inr (.inl ⟨(".LCPI214_5", [255, 0], 1), by simp [lanesTables], inRange_ofNat hi (by decide)⟩))), trivial⟩) ⟨trivial, trivial, trivial, trivial⟩ rfl (h.bEnv_match hm)
+    ProverAsm.Runtime.roIn (show 1 ∈ [1, 2] by decide) fun i hi ↦ (h.stack_in (a := c.rsp0 - 48#64) (n := 56)
+        (by omega) (by omega) i hi).1,
+    ProverAsm.Runtime.roIn (show 2 ∈ [1, 2] by decide) fun i hi ↦ .inr (.inr (.inr (.inl ⟨(".LCPI214_5", [255, 0], 1),
+        by simp [lanesTables], inRange_ofNat hi (by decide)⟩))), trivial⟩) ⟨trivial, trivial, trivial, trivial⟩ rfl
+        (h.bEnv_match hm)
     ⟨fun st hst ↦ ?_, fun st hst ↦ ?_, fun st hst ↦ ?_, trivial⟩
   · obtain ⟨hm', hc, hpc⟩ := hst
     have hc1 := hc.1

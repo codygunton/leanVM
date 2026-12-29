@@ -55,7 +55,6 @@ structure Left (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell 
   kept : KeptOff (RtMem σ0 T sc.lines m0.dmem) m0.dmem m1.dmem
   same : SameOutside m0.dmem m1.dmem (fun q ↦ DispatchMem S σ0 pool wp T sc m0 q ∨
     InRegions (commitSlots.map fun s => (frameAt m0 s.1, s.2)) q)
-  hole : HoleKept m0 m1
 
 /-- **A byte outside `RtMem` that was data memory is so at 3673**, none of the runtime's and in no scratch line. -/
 theorem Left.byte (c : Left rt S σ0 T pool wp cell sc m0 σ1 lines m1) {q : BitVec 64}
@@ -201,7 +200,29 @@ theorem Left.get_slot (c : Left rt S σ0 T pool wp cell sc m0 σ1 lines m1) (hRt
     have := hap s hs
     omega
 
-/-- **`CommitEnd`'s parts on all memory**, and the `ProverData` at `2720(%rsp)`. -/
+/-- **`CommitPost`'s parts on all memory.** -/
+theorem left_of_post (hq : CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 m1) : ∃ σ1 lines,
+    Left rt S σ0 T pool wp cell sc m0 σ1 lines m1 ∧
+      (reg m1 .rbp = BitVec.ofNat 64 (frameWord m0 1696) ∧ reg m1 .r13 = BitVec.ofNat 64 (frameWord m0 136) ∧
+        reg m1 .r14 = BitVec.ofNat 64 (frameWord m0 1840)) ∧
+      (WordAt m1.dmem (frameAt m0 120) 8 (frameWord m0 1992) ∧
+        WordAt m1.dmem (frameAt m0 160) 8 (frameWord m0 1832)) ∧
+      DigestsAt m1.dmem (frameAt m0 2688) [treeRoot (proveCommitLoc.logN m0 - 6 + proveCommitLoc.rate m0)
+        (committedWord (proveCommitLoc.logN m0) (proveCommitLoc.rate m0) msg)] := by
+  obtain ⟨σ1, _, _, _, hrsp, hregs, hslots, ⟨lines, hD⟩, hk, hs, hroot, -⟩ := hq
+  refine ⟨σ1, lines, ⟨hrsp, hD, hk, hs.mono fun q hq => hq.imp_right fun hq => ?_⟩, ⟨?_, ?_, ?_⟩, ⟨?_, ?_⟩, hroot⟩
+  · rw [← commitSlots_eq]
+    rcases hq with ⟨r, hr, hin⟩ | ⟨r, hr, hin⟩
+    · exact ⟨r, List.mem_append_left _ hr, hin⟩
+    · exact ⟨r, List.mem_append_right _ hr, hin⟩
+  · exact hregs (.rbp, fun m ↦ BitVec.ofNat 64 (frameWord m 1696)) List.mem_cons_self
+  · exact hregs (.r13, fun m ↦ BitVec.ofNat 64 (frameWord m 136)) (List.mem_cons_of_mem _ List.mem_cons_self)
+  · exact hregs (.r14, fun m ↦ BitVec.ofNat 64 (frameWord m 1840))
+      (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+  · exact hslots (frameAt m0 120, 8, frameWord m0 1992) List.mem_cons_self
+  · exact hslots (frameAt m0 160, 8, frameWord m0 1832) (List.mem_cons_of_mem _ List.mem_cons_self)
+
+/-- **`CommitEnd`'s parts on all memory**, the `ProverData` at `2720(%rsp)`, and the hole left alone. -/
 theorem left_of_end (hq : Keep.CommitEnd rt S σ0 T pool wp cell sc msg m0 m1) : ∃ σ1 lines,
     Left rt S σ0 T pool wp cell sc m0 σ1 lines m1 ∧
       (reg m1 .rbp = BitVec.ofNat 64 (frameWord m0 1696) ∧ reg m1 .r13 = BitVec.ofNat 64 (frameWord m0 136) ∧
@@ -210,10 +231,10 @@ theorem left_of_end (hq : Keep.CommitEnd rt S σ0 T pool wp cell sc msg m0 m1) :
         WordAt m1.dmem (frameAt m0 160) 8 (frameWord m0 1832)) ∧
       DigestsAt m1.dmem (frameAt m0 2688) [treeRoot (proveCommitLoc.logN m0 - 6 + proveCommitLoc.rate m0)
         (committedWord (proveCommitLoc.logN m0) (proveCommitLoc.rate m0) msg)] ∧
-      Keep.DataAt σ0 σ1 T sc lines m0 msg [] (frameAt m0 2720) m1.dmem := by
+      Keep.DataAt σ0 σ1 T sc lines m0 msg [] (frameAt m0 2720) m1.dmem ∧ HoleKept m0 m1 := by
   obtain ⟨σ1, lines, _, _, _, ⟨hrsp, hregs, hslots, -, hk, hs, hroot, -⟩, hD, hdat, hhole⟩ := hq.parts
-  refine ⟨σ1, lines, ⟨hrsp, hD, hk, hs.mono fun q hq => hq.imp_right fun hq => ?_, hhole⟩, ⟨?_, ?_, ?_⟩,
-    ⟨?_, ?_⟩, hroot, hdat⟩
+  refine ⟨σ1, lines, ⟨hrsp, hD, hk, hs.mono fun q hq => hq.imp_right fun hq => ?_⟩, ⟨?_, ?_, ?_⟩, ⟨?_, ?_⟩, hroot,
+    hdat, hhole⟩
   · rw [← commitSlots_eq]
     rcases hq with ⟨r, hr, hin⟩ | ⟨r, hr, hin⟩
     · exact ⟨r, List.mem_append_left _ hr, hin⟩

@@ -5,10 +5,10 @@ public import ProverAsm.Bus.X64.Sort.QsL.Start
 /-!
 # A Lomuto `quicksort`: the pivot's swap back
 
-`bk_mem`: the pivot at the front of the partitioned `M` swapped to the count `k` (`swapL (p :: M) 0 k`, by
-`pivot_split` the left part `L`, the pivot, the right part `R`). `bk_loop`: the loop's state after it, `L` and the pivot
-joining the done prefix (`done_join`; `L` sorted by the call on it, or in the equal partition all equal to the pivot).
-The right part's start and length as the code computes them (`ev_nextV`, `ev_restN`).
+`bk_mem`: the pivot at the front of the partitioned `M` swapped to the count `k` (`swapL (p :: M) 0 k`, by `pivot_split`
+the left part `L`, the pivot, the right part `R`). `bk_loop`: the loop's state after it, `L` and the pivot joining the
+done prefix (`done_join`; `L` sorted by the call on it, or in the equal partition all equal to the pivot). The right
+part's start and length as the code computes them (`ev_nextV`, `ev_restN`).
 -/
 
 namespace ProverAsm.Bus.X64.Sort.QsL

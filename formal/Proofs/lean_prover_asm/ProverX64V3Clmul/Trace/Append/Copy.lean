@@ -1261,7 +1261,7 @@ theorem rem_done {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} 
 /-- **The chunks' pointers collected into `dst`** (the `SET` dispatch's, from `.LBB507_230`): `dst`
 a live block of `8 C` bytes holding chunk `c`'s pointer at `8 c`, at the job (`CDone`); or a stop
 (`dst`'s allocation failing). -/
-theorem copy_spec {Stp : MachineState → Prop} [AllocEnds Stp] {k k3 : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) (hp3 : Placed T.fail2 k3) {rt : Runtime} {S : Nat}
+theorem copy_spec_in {Stp : MachineState → Prop} [AllocEnds Stp] {k k3 : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) (hp3 : Placed T.fail2 k3) {rt : Runtime} {S : Nat}
     (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) {st : MachineState} (h : ADone k rt S m0 K X st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ p, CDone k rt S m0 K X p st') ∨ Stp st') st := by
@@ -1279,6 +1279,13 @@ theorem copy_spec {Stp : MachineState → Prop} [AllocEnds Stp] {k k3 : Nat} (hC
   · exact Eventually.bind (rem_done hC hp hy h1) lift
   · exact .done _ (.inr h1)
 
+
+/-- **`copy_spec_in` with the callees' own stops** (`AtStop`). -/
+theorem copy_spec {k k3 : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) (hp3 : Placed T.fail2 k3) {rt : Runtime} {S : Nat}
+    (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
+    (hy : RHyp S X.F K X.hb) {st : MachineState} (h : ADone k rt S m0 K X st) :
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ p, CDone k rt S m0 K X p st') ∨ AtStop st') st :=
+  copy_spec_in (Stp := AtStop) hC hp hp3 hmal hy h
 end
 
 end

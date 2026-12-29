@@ -8,12 +8,14 @@ public import ProverAsm.Bus.X64.LayoutTables.Clmul.Exit
 # The fills' block closures: a leaf at `clmul`'s call
 
 A block closure's `FillCtx::g_at` past `TABLES[0]` multiplies `TABLES[0][x mod 2^16]` by `TABLES[1][x / 2^16]` with
-`verifier::field::clmul`, entered at the frame's base (the callees' return slot, `fsz = 8`), under its contract for the
+`verifier::field::clmul`, entered at the frame's base (the callees' return slot, `fsz = 8`), under its contract for
+the
 block's steps (`Blk.Clmul`, `ClmulSpecR`).
 
 - `stackOk_below`, `stack_in`: a callee's stack at the frame's base is among the block's;
 - `stack_call`: a call within its stack from a cut of a trampoline's shape;
-- `clmul_call`: a leaf at `clmul`'s call from a cut of a trampoline's shape: the facts after it get every cut's (`Com`),
+- `clmul_call`: a leaf at `clmul`'s call from a cut of a trampoline's shape: the facts after it get every cut's
+  (`Com`),
   the buffer and the bytes the claims read as at the cut;
 - `keep_after`, `buf_after`: what a call that leaves the frame alone keeps.
 -/
@@ -47,7 +49,8 @@ section
 variable [Kraken.Labels] {kind : ProverAsm.Model.Witness.Tables.TableKind} {y : FillEnv}
 
 /-- A byte of `clmul`'s tables is one of the fills' read-only data. -/
-theorem clmul_rodata {p : BitVec 64} (h : InRegions (ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.clmulRodata) p) :
+theorem clmul_rodata {p : BitVec 64} (h : InRegions
+    (ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.clmulRodata) p) :
     InRegions (fillEnvRegions kind y ++ fillRodata) p := by
   obtain ⟨r, hr, hin⟩ := h
   obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr

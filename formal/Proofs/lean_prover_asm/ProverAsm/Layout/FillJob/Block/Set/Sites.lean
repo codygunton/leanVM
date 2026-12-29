@@ -7,14 +7,16 @@ public import ProverAsm.Layout.FillJob.Block.Run
 # `SET`'s block closure: the five sites
 
 `SET`'s sites (`sites`) through the generic kit (`Block.SiteSteps`): their cuts have the shared layout (`gC_cut`,
-`cC_cut`, `rC_cut`, `loC_cut`), site `s`'s index at its cuts is `(idxOf s).2` (`setIx`). The edge from site `s`'s value
+`cC_cut`, `rC_cut`, `loC_cut`), site `s`'s index at its cuts is `(idxOf s).2` (`setIx`). The edge from site `s`'s
+value
 sets it and, but before site 3, the next site's index, a field of the row (`nlOf`); site `s + 1`'s row facts follow
 (`next_tf`).
 
 - `op_step`: from the `Op`'s tag check, a stop for a tag not `SET`'s, or site 1's start;
 - `gC_next`, `rC_next`, `loC_next`: from site `s ≤ 4`'s value to site `s + 1`'s start;
 - `cC_step`: past the `Once` word, at each site;
-- `gC5_step`, `rC5_step`, `loC5_step`: from site 5's value, the row's eight values stored, to the end or the next row's
+- `gC5_step`, `rC5_step`, `loC5_step`: from site 5's value, the row's eight values stored, to the end or the next
+  row's
   head (`Block.row_end`).
 -/
 
@@ -115,7 +117,8 @@ section
 variable [Host] {k : Nat} {B : Blk} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **Site `n`'s index as the walks test it**, `1 ≤ n`, at a cut whose region 6 is the row. -/
-theorem idxL_eval {c : Cut2} {l : List (Nat × Nat)} (hrs : c.rs = Block.baseRs shape.fs shape.sz ++ (23, shape.rowSz) :: l)
+theorem idxL_eval {c : Cut2} {l : List (Nat × Nat)} (hrs : c.rs = Block.baseRs shape.fs shape.sz ++ (23,
+    shape.rowSz) :: l)
     {j s : Nat} {d : MachineData} (hT : TF B j s g d) {n : Nat} (h1 : 1 ≤ n) :
     (idxL n).eval (c.envAt k g d) = BitVec.ofNat 64 (xOf B j n) := by
   obtain ⟨-, hra, -, g28, -⟩ := hT
@@ -203,7 +206,8 @@ theorem op_step (hst : B.Stops) (hp : Placed code k) (hpre : B.Pre shape) (hS8 :
 /-- **From a cut with site `s`'s value `v`, `gpow`'s length `L` tested `≤`** (`1 ≤ s ≤ 4`): site `s + 1`'s start. -/
 theorem vA_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {s : Nat} (h1 : 1 ≤ s) (h4 : s ≤ 4)
     {A : Cut2} (hc : shape.IsCut A = true) {il : Label} {ri : Nat} (hret : A.ret = ri)
-    {l : List (Nat × Nat)} (hrs : A.rs = Block.baseRs shape.fs shape.sz ++ (23, shape.rowSz) :: l) {ph : Nat} {v L : Sym}
+    {l : List (Nat × Nat)} (hrs : A.rs = Block.baseRs shape.fs shape.sz ++ (23, shape.rowSz) :: l) {ph : Nat}
+        {v L : Sym}
     {jt : List (Nat × Nat)} {cs : List Nat} {S0 S1 S2 : SState} {σ1 σ2 : List (Nat × Sym)}
     (hw : run code jt cs A.i A.S = some
       [⟨[(onceS, true), (leS L (idxL (s + 1)), true)], S0, .call il ri⟩,
@@ -235,7 +239,8 @@ theorem vA_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {s :
 /-- **From a cut with site `s`'s value `v`, `gpow`'s length `L` tested `>`** (`1 ≤ s ≤ 4`): site `s + 1`'s start. -/
 theorem vB_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {s : Nat} (h1 : 1 ≤ s) (h4 : s ≤ 4)
     {A : Cut2} (hc : shape.IsCut A = true) {il : Label} {ri : Nat} (hret : A.ret = ri)
-    {l : List (Nat × Nat)} (hrs : A.rs = Block.baseRs shape.fs shape.sz ++ (23, shape.rowSz) :: l) {ph : Nat} {v L : Sym}
+    {l : List (Nat × Nat)} (hrs : A.rs = Block.baseRs shape.fs shape.sz ++ (23, shape.rowSz) :: l) {ph : Nat}
+        {v L : Sym}
     {jt : List (Nat × Nat)} {cs : List Nat} {S0 S1 S2 : SState} {σ0 σ2 : List (Nat × Sym)}
     (hw : run code jt cs A.i A.S = some
       [⟨[(gtS L (idxL (s + 1)), true)], S0, .at (gC (s + 1)).i⟩,

@@ -27,7 +27,7 @@ public section
 section
 variable [Kraken.Labels] {E : Env} {lf : Leaf} {x : Sym} {b : Bool} {l n : Nat}
 
-/-- `steps ≤ x` as the branch leaves it. -/
+/-- `steps ≤ x` as the conditional jump leaves it. -/
 theorem leCond_eval (hc : AllOf (fun p : SBool × Bool ↦ p.1.eval E = p.2) lf.conds) (h : leCond lf x b = true) :
     (E.vars 96).toNat ≤ (x.eval E).toNat ↔ b = true := by
   unfold leCond at h

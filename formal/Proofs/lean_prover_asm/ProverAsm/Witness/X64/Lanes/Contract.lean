@@ -136,12 +136,15 @@ end
 def LanesWr (S : Nat) (col : BitVec 64) (n g mm : Nat) (m : MachineData) (p : BitVec 64) : Prop :=
   LanesDsts col n g mm p ∨ scratchRet m S p
 
-/-- **What it reads**: the state, the column's two words, the block index, the constants, `memcpy`'s GOT slot, and what it writes. -/
-def LanesRd [Kraken.Labels] (S : Nat) (cp gp col st : BitVec 64) (n g mm : Nat) (m : MachineData) (p : BitVec 64) : Prop :=
+/-- **What it reads**: the state, the column's two words, the block index, the constants, `memcpy`'s GOT slot, and
+what it writes. -/
+def LanesRd [Kraken.Labels] (S : Nat) (cp gp col st : BitVec 64) (n g mm : Nat) (m : MachineData) (p : BitVec 64) :
+    Prop :=
   InRange st 102400 p ∨ InRange cp 16 p ∨ InRange gp 8 p ∨ InTables lanesTables p ∨ InRange (gotAddr "memcpy") 8 p ∨
     LanesWr S col n g mm m p
 
-/-- **`run`'s closure's contract**, its accesses confined: a run inside a segment, whose calls of `memcpy` are steps, that reads only
+/-- **`run`'s closure's contract**, its accesses confined: a run inside a segment, whose calls of `memcpy` are steps,
+that reads only
 `LanesRd` and writes only `LanesWr`. -/
 def LanesSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ cp gp col st n g mm m, LanesPre S cp gp col st n g mm m →

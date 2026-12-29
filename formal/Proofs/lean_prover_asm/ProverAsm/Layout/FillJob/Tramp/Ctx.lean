@@ -8,8 +8,10 @@ public import Elf.X64.Sym.WalkIn
 /-!
 # The fills' trampolines: a claim and what each cut carries
 
-A claim of one of the four trampolines (`Ctx`): the machine at its entry `m0`, the claim's tasks, the job (`kind`, `y`,
-`a`, `TABLES`' buffers `tb`), and the stacks: the claim's `S`, the block piece's `Sb` (its `FillBlockIn`'s), `memcpy`'s
+A claim of one of the four trampolines (`Ctx`): the machine at its entry `m0`, the claim's tasks, the job (`kind`,
+`y`,
+`a`, `TABLES`' buffers `tb`), and the stacks: the claim's `S`, the block piece's `Sb` (its `FillBlockIn`'s),
+`memcpy`'s
 `Sm`. `Ok` is what the trampoline's precondition and the job's invariant give at the entry. A step of the claim
 (`Ctx.tr`) reads what the claims read, the claim's rows and its stack, and writes only the last two.
 

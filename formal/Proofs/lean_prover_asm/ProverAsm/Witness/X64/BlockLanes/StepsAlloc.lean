@@ -28,7 +28,8 @@ set_option Elab.async false
 /-- The frame's region. -/
 abbrev L6' : List (Nat × Nat × Nat) := [(6, 0, 1256)]
 
-theorem code_19 : ProverX64V3Clmul.KeccakGkr.WitnessBlockLanesInto.code[19]? = some (divDir .W32 .r12) := by decide +kernel
+theorem code_19 : ProverX64V3Clmul.KeccakGkr.WitnessBlockLanesInto.code[19]? = some (divDir .W32 .r12) :=
+    by decide +kernel
 
 section
 variable [Host] {k : Nat} {x : Ctx}
@@ -155,7 +156,8 @@ theorem mul_q :
 
 /-- **From `c19`**: `24 / depth`, then `malloc` of the buffer. -/
 theorem c19_step (hp : Placed code k) (hx : Ok x) (hms : MallocSpec x.rt x.S')
-    {g : Nat → BitVec 64} {st : MachineState} (hA0 : At2 k x.m0 48 x.Out (Hs x) (c19 x.tag) (P10 x) g st (rtRel x.σ0.own)) :
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA0 : At2 k x.m0 48 x.Out (Hs x) (c19 x.tag) (P10 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe)
       (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hs x) (c36 x.tag) (P36 x) g' st' (rtRel x.σ0.own)) st := by
   have hA := c19_reghost hA0

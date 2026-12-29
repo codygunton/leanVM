@@ -12,9 +12,8 @@ import ProverAsm.Heavy
 # From 118 to the KECCAK states' window at 1856, for a pool that is set up
 
 `build_cut` and `WarmStart.cut`: from a warm start (`WarmStart`), the machine reaches directive 1856 with the cut's
-facts, or the stop
-of a failed allocation (`FailStop`). `WarmStart.window`: these facts as the window that is ready (`StateWindow`). The
-library's contracts are taken at one stack size `Sr`; the code of the build's callees is placed.
+facts, or the stop of a failed allocation (`FailStop`). `WarmStart.window`: these facts as the window that is ready
+(`StateWindow`). The library's contracts are taken at one stack size `Sr`; the code of the build's callees is placed.
 
 **Open.** A `WarmStart` at 118, the library's contracts and the pool's drain; a pool that is not set up yet.
 -/
@@ -34,9 +33,8 @@ variable [Host] {rt : Runtime} {S Sr Sd : Nat} {σ : RtState} {tb : BitVec 64} {
   {sc : Scratches} {m : MachineData} {cd kt kj ka kr kf kb kl kn : Nat}
 
 /-- **118 to 1856 from the start** and the facts that refute the panics (`StopFacts`), to the cut's facts or to a
-failed
-allocation. `hpad`: the stack of the padding block's functions, the largest of this part. `hbud`: the stack of a claim
-of the pool, for the dispatches that zero the stack's tail and fill `g_powers`. -/
+failed allocation. `hpad`: the stack of the padding block's functions, the largest of this part. `hbud`: the stack of
+a claim of the pool, for the dispatches that zero the stack's tail and fill `g_powers`. -/
 theorem build_cut {cell : BitVec 64} (h : BuildPreAt none rt S σ T pool wp cell tb sc proveBuildLoc a m)
     (hf : StopFacts a)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)

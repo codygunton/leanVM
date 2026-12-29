@@ -61,13 +61,15 @@ theorem set_pin : (jccTo ProverX64V3Clmul.Witness.Closure0Closure22.code (setHd 
     labelAt ProverX64V3Clmul.Witness.Closure0Closure22.code setTl ".LClosure0Closure22_58") = true := by decide +kernel
 
 theorem deref_pin : (jccTo ProverX64V3Clmul.Witness.Closure0Closure23.code (derefHd + 1) ".LClosure0Closure23_104" &&
-    labelAt ProverX64V3Clmul.Witness.Closure0Closure23.code derefTl ".LClosure0Closure23_104") = true := by decide +kernel
+    labelAt ProverX64V3Clmul.Witness.Closure0Closure23.code derefTl ".LClosure0Closure23_104") = true :=
+        by decide +kernel
 
 theorem jump_pin : (jccTo ProverX64V3Clmul.Witness.Closure2Closure2.code (jumpHd + 1) ".LClosure2Closure2_115" &&
     labelAt ProverX64V3Clmul.Witness.Closure2Closure2.code jumpTl ".LClosure2Closure2_115") = true := by decide +kernel
 
 theorem keccak_pin : (jccTo ProverX64V3Clmul.Witness.Closure0Closure2.code (keccakHd + 1) ".LClosure0Closure2_229" &&
-    labelAt ProverX64V3Clmul.Witness.Closure0Closure2.code keccakTl ".LClosure0Closure2_229") = true := by decide +kernel
+    labelAt ProverX64V3Clmul.Witness.Closure0Closure2.code keccakTl ".LClosure0Closure2_229") = true :=
+        by decide +kernel
 
 end
 

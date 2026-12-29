@@ -8,8 +8,8 @@ import ProverAsm.Heavy
 /-!
 # A run's trace rows are at their tables' instructions
 
-`opsFit_of_run`: in a run (`RunRows`) every trace row's `pc` is in the program, and the instruction there is one of the
-row's table (`OpsFit`), so no fill panics (`FillStop`). Each recorded row has the step's `pc` and instruction
+`opsFit_of_run`: in a run (`RunRows`) every trace row's `pc` is in the program, and the instruction there is one of
+the row's table (`OpsFit`), so no fill panics (`FillStop`). Each recorded row has the step's `pc` and instruction
 (`RecordsEntry`), and a table's entries are the steps with its opcode (`entriesOf_opcode`).
 -/
 

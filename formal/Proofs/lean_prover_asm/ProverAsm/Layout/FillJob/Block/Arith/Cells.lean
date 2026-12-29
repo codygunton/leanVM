@@ -58,7 +58,8 @@ theorem pgA_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ 
         (AtCelA isXor B) g' st') ∧ g' 26 = g 26) st := by
   obtain ⟨hgh, hcom, j, ⟨hrow, hra, g90, hok, e38, e55, e56⟩, hin, e54, hma, e83, hpA, e84, e77⟩ := hA.p
   have hc : (shape isXor).IsCut pgA = true := by cases isXor <;> decide
-  refine At2.walkR (B.lift (shape isXor)) hp hA (cut_in hpre hS8 hc hA) (cuts := cuts) (jt := jumpTable code) wPgA ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkR (B.lift (shape isXor)) hp hA (cut_in hpre hS8 hc hA) (cuts := cuts) (jt := jumpTable code) wPgA
+      ⟨trivial, trivial, trivial⟩ ?_
   obtain ⟨e0, e1⟩ := by simpa only [Bool.and_eq_true] using wPgA_edges
   obtain ⟨f0, f1⟩ := by simpa only [Bool.and_eq_true] using wPgA_frame
   replace f0 := fo (isXor := isXor) f0
@@ -76,7 +77,8 @@ theorem pgA_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ 
   obtain ⟨-, -, ⟨cap, -, hbufR, hcntR, -⟩, hnwbuf, hpages⟩ := hcells'
   have g59 : g 59 = ma := usize_unique (UsizeAt.of_restrictTo hma).1 (UsizeAt.of_restrictTo hmaR).1
   have hsz : B.a.mem.pages.size < 2 ^ 64 := hcntR.1
-  have lbuf : E.load 8 8 8 = B.a.pagesBuf := load8_cut hpre hS8 hc hA (r := 8) (n := 32) (by show some (g 59, 32) = _; rw [g59]) hbufR
+  have lbuf : E.load 8 8 8 = B.a.pagesBuf := load8_cut hpre hS8 hc hA (r := 8) (n := 32)
+      (by show some (g 59, 32) = _; rw [g59]) hbufR
   have hpw := hpages _ hpA
   have lpg : E.load 9 0 8 = B.a.pages (cellA isXor B j / 2 ^ 16) :=
     load8_cut hpre hS8 hc hA (r := 9) (n := 8) (by show some (g 84, 8) = _; rw [e84]) (by
@@ -190,7 +192,8 @@ theorem pgB_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ 
         (AtCelA isXor B) g' st' ∧ g' 26 = g 26) st := by
   obtain ⟨hgh, hcom, j, ⟨hrow, hra, g90, hok, e38, e55, e56⟩, hin, e54, e57, hcA, e88, hpB, e85⟩ := hA.p
   have hc : (shape isXor).IsCut pgB = true := by cases isXor <;> decide
-  refine At2.walkR (B.lift (shape isXor)) hp hA (cut_in hpre hS8 hc hA) (cuts := cuts) (jt := jumpTable code) wPgB ⟨trivial, trivial⟩ ?_
+  refine At2.walkR (B.lift (shape isXor)) hp hA (cut_in hpre hS8 hc hA) (cuts := cuts) (jt := jumpTable code) wPgB
+      ⟨trivial, trivial⟩ ?_
   have e0 := wPgB_edges
   have f0 := fo (isXor := isXor) wPgB_frame
   obtain ⟨g18, g19, g20, g21, g22⟩ := hgh
@@ -247,7 +250,8 @@ theorem celA_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤
         (AtCelB isXor B) g' st' ∧ g' 26 = g 26) st := by
   obtain ⟨hgh, hcom, j, ⟨hrow, hra, g90, hok, e38, e55, e56⟩, e57, e58, hcA, e88, e89⟩ := hA.p
   have hc : (shape isXor).IsCut celA = true := by cases isXor <;> decide
-  refine At2.walkR (B.lift (shape isXor)) hp hA (cut_in hpre hS8 hc hA) (cuts := cuts) (jt := jumpTable code) wCelA ⟨trivial, trivial⟩ ?_
+  refine At2.walkR (B.lift (shape isXor)) hp hA (cut_in hpre hS8 hc hA) (cuts := cuts) (jt := jumpTable code) wCelA
+      ⟨trivial, trivial⟩ ?_
   have e0 := wCelA_edges
   have f0 := fo (isXor := isXor) wCelA_frame
   obtain ⟨g18, g19, g20, g21, g22⟩ := hgh

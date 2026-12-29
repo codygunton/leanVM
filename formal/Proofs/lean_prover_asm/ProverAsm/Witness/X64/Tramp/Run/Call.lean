@@ -10,7 +10,8 @@ At every call of the trampoline (`calloc`, `free`, the `lanes` closure) RSP is t
 the callee's stack is the claim's stack below the frame's region, part of the outer memory.
 
 - `Ok.regionMapped`: the bytes of a cut's regions were data memory at the entry;
-- `Ok.callEff`: what the `lanes` closure does, from its frame (its footprint its stack and the claim's blocks), as `At2.call` asks for it
+- `Ok.callEff`: what the `lanes` closure does, from its frame (its footprint its stack and the claim's blocks), as
+  `At2.call` asks for it
   (`CallEff`); `Ok.backEff`: what an allocator's call and the other claims did until its return;
 - `Ok.heapCall`: the claim at a call into the allocator; `ColDone.back`: the finished blocks after it.
 -/
@@ -78,7 +79,8 @@ theorem Ok.calleeStack (hx : Ok x) {m1 : MachineData} (hr : rspOf m1 = x.fr - 8#
   simp only [Ctx.rsp0] at *
   omega
 
-/-- **What the `lanes` closure does, from the trampoline's call**: memory changed in its footprint `Rc`, the claim's blocks or the
+/-- **What the `lanes` closure does, from the trampoline's call**: memory changed in its footprint `Rc`, the claim's
+blocks or the
 callee's stack; the mapped memory and the callee-saved registers kept. -/
 theorem Ok.callEff (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
@@ -92,13 +94,15 @@ theorem Ok.callEff (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop} 
     fun r b n hb i hi hrc ↦ hA.outer r b n hb (by rw [hborn]; exact List.not_mem_nil) i hi (rc _ hrc),
     hsv.2.map_rt fun a h ↦ (hK a h).elim, hsv.1⟩
 
-/-- **What a call of the allocator did**, the other claims' steps until its return included, as `At2.call_result` asks for it. -/
+/-- **What a call of the allocator did**, the other claims' steps until its return included, as `At2.call_result` asks
+for it. -/
 theorem Ok.backEff (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out H A P g st (rtRel x.Oth)) (hborn : A.born = []) {st1 st2 : MachineState}
     (hr : rspOf st1.data = x.fr - 8#64) {bs : List (BitVec 64 × Nat)}
     (hq : CallBack x.S x.S' x.R x.W x.m0 bs (fun _ ↦ False) st1 st2) {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
-    CallEff (A.envAt k g st.data) x.Out x.m0 B g' p [] (fun q ↦ scratch st1.data x.S' q ∨ ¬ AllocRd x.S x.R x.W x.m0 bs q)
+    CallEff (A.envAt k g st.data) x.Out x.m0 B g' p [] (fun q ↦ scratch st1.data x.S' q ∨
+        ¬ AllocRd x.S x.R x.W x.m0 bs q)
       st1.data st2.data (rtRel x.Oth) := by
   have out : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
       ¬ x.Out (b + BitVec.ofNat 64 i) := fun r b n hb ↦ hA.outer r b n hb (by rw [hborn]; exact List.not_mem_nil)
@@ -108,7 +112,8 @@ theorem Ok.backEff (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop} 
       fun h ↦ h.elim (fun h ↦ h.elim .inl fun h ↦ .inr (.inr h)) fun h ↦ .inr (.inl h)⟩
   rw [e]
   exact hq.callEff (fun q h ↦ .inl (hx.calleeStack hr h)) (fun _ h ↦ h.elim) fun r b n hb i hi ↦
-    ⟨(Classical.not_not.1 fun ho ↦ out r b n hb i hi (.inr (.inl ho))).nil, fun hs ↦ out r b n hb i hi (.inl (hx.calleeStack hr hs))⟩
+    ⟨(Classical.not_not.1 fun ho ↦ out r b n hb i hi (.inr (.inl ho))).nil, fun hs ↦ out r b n hb i hi (.inl
+        (hx.calleeStack hr hs))⟩
 
 /-- A byte of the callee's stack, or its return address, is on the claim's stack. -/
 theorem Ok.calleeRet (hx : Ok x) {m1 : MachineData} (hr : rspOf m1 = x.fr - 8#64) {a : BitVec 64}
@@ -125,7 +130,8 @@ theorem Ok.calleeRet (hx : Ok x) {m1 : MachineData} (hr : rspOf m1 = x.fr - 8#64
   refine hx.stackOf ?_ ?_ <;> simp only [Ctx.rsp0] at * <;> omega
 
 /-- The callee's stack at a call: data memory that does not wrap. -/
-theorem Ok.calleeOk (hx : Ok x) {m1 : MachineData} (hr : rspOf m1 = x.fr - 8#64) (hk : KeptOff x.Oth x.m0.dmem m1.dmem) :
+theorem Ok.calleeOk (hx : Ok x) {m1 : MachineData} (hr : rspOf m1 = x.fr - 8#64)
+    (hk : KeptOff x.Oth x.m0.dmem m1.dmem) :
     StackOk m1 x.S' := by
   have hfr := hx.fr_toNat
   have hlo := hx.lo_toNat

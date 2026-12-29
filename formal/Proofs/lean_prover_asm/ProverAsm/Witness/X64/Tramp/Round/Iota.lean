@@ -335,8 +335,10 @@ theorem iota_step (hp : Placed code k) {m : MachineData} {st f : BitVec 64} {r a
     by_cases e2 : q = .r13
     · subst e2; exact Match.reg_eq hm0 hm (rfl : rlT.S.reg .r13 = _) h13
     exact hm.regs q _ (hk q (mem_iotaKept hq) e1 e2)
-  refine ProverAsm.Runtime.walk_thenIn hp wRL hwf (.of ⟨ProverAsm.Runtime.rwIn fun i hi ↦ hin.state _ (inRange_sub (by omega) (by decide) hi),
-    ProverAsm.Runtime.roIn (show 1 ∈ [1, 2] by decide) hin.rc, ProverAsm.Runtime.roIn (show 2 ∈ [1, 2] by decide) hin.frame, trivial⟩)
+  refine ProverAsm.Runtime.walk_thenIn hp wRL hwf (.of ⟨ProverAsm.Runtime.rwIn fun i hi ↦ hin.state _ (inRange_sub
+      (by omega) (by decide) hi),
+    ProverAsm.Runtime.roIn (show 1 ∈ [1, 2] by decide) hin.rc, ProverAsm.Runtime.roIn (show 2 ∈ [1,
+        2] by decide) hin.frame, trivial⟩)
     ⟨trivial, trivial, trivial, trivial, trivial⟩ rfl hm0
     ⟨fun s ⟨hm, hcs, hpc⟩ ↦ .done _ ?_, fun s ⟨hm, hcs, hpc⟩ ↦ .done _ ?_,
       fun s ⟨_, hcs, _⟩ ↦ ?_, fun s ⟨hm, hcs, hpc⟩ ↦ .done _ ?_, trivial⟩

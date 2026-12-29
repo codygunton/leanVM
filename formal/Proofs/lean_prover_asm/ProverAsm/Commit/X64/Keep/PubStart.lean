@@ -14,7 +14,8 @@ import ProverAsm.Heavy
 
 `keep_job` has the facts of the sink's job at the builder's blocks. `transform_premises_at_commit` is the run to the
 first
-call of `transform`, where all its premises hold. `keep_start` runs `commit_keeping` from one start. `keep_spec` runs it
+call of `transform`, where all its premises hold. `keep_start` runs `commit_keeping` from one start. `keep_spec_image`
+runs it
 from each start that has `CommitPre`, `KeepTls` and the loaded image (`ImageSource`). `transform`'s contract is
 `TransformSpecOnce InHole`, and the sink's job is `readJobP`: its bytes are `readJ` with the read-only memory, its heap
 is `readHeap`, and its claims' steps are `runLab`, with the flags' allocation as a step of its own and the claim that
@@ -263,7 +264,7 @@ starts only (`KeepSink`).
 
 The premises are the placed `code`, the contracts of the callees with their stacks, and `KeepSink` (`hopen`).
 `keep_spec_placed` (`Keep/KeepPlaced.lean`) has no `hopen`, and lists what is left. -/
-theorem keep_spec (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {off : Nat} {E : Bool → Prop}
+theorem keep_spec_image (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {off : Nat} {E : Bool → Prop}
     {lanes Sn Sd Sa Sf Sm Sx Sr Ss : Nat}
     (hSn : Sn + 8 ≤ S) (hnew : ∀ nl, NewSpecAt rt rt True Sn lanes nl) (hSd : Sd + 8 ≤ S)
     (hstd : ∀ dim, StandardSpecAt rt rt True Sd dim)
@@ -283,7 +284,7 @@ theorem keep_spec (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {off
 
 #guard_axioms keep_start
 #guard_axioms transform_premises_at_commit
-#guard_axioms keep_spec
+#guard_axioms keep_spec_image
 
 end
 

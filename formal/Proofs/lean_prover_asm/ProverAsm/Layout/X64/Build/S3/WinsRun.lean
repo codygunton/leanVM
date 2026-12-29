@@ -1,5 +1,10 @@
 module
 
+public import ProverAsm.Layout.X64.Build.S3.Wins
+public import ProverAsm.Layout.X64.Build.T.Past
+public import ProverAsm.Layout.X64.Build.S3.Cuts
+public import ProverAsm.Layout.X64.Build.Stops
+public import ProverAsm.Layout.X64.Build.D1Pub
 public import ProverAsm.Layout.X64.Build.S3.Loop
 public import ProverAsm.Layout.X64.Build.D1Pub
 

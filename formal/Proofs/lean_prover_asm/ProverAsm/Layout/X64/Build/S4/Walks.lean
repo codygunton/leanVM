@@ -16,7 +16,8 @@ namespace ProverAsm.Layout.X64.Build.S4
 
 public section
 
-/-- **Table `t`'s walks**: from its head, after `n_committed_columns`, after `padding`, after `fill` and after the row's
+/-- **Table `t`'s walks**: from its head, after `n_committed_columns`, after `padding`, after `fill` and after the
+row's
 `free`. -/
 theorem walks {t : Nat} (ht : t < 6) : walkS t (cH t) ∧ walkS t (cN t) ∧ walkS t (cPd t) ∧ walkS t (cFl t) ∧
     walkS t (cRf t) := by

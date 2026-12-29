@@ -7,9 +7,8 @@ public import ProverAsm.Layout.X64.Build.Stops
 # `split_stack` (S2), its allocations: the leaves' checks
 
 A walk's leaves, besides `walkOkS`'s check, pass `leafA`: a failed allocation, a panic, or the one way on, its ghosts
-kept (`σId`) or
-the expected ones, the failed null check of the last block and `malloc`'s size (RDI). The single cuts' checks
-(`gx574` to `gx625`) and the families' (`fL`, `fR`, `fU`, checked in `S2AWalksLA`, `S2AWalksUA`).
+kept (`σId`) or the expected ones, the failed null check of the last block and `malloc`'s size (RDI). The single cuts'
+checks (`gx574` to `gx625`) and the families' (`fL`, `fR`, `fU`, checked in `S2AWalksLA`, `S2AWalksUA`).
 -/
 
 namespace ProverAsm.Layout.X64.Build

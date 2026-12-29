@@ -58,7 +58,8 @@ def TF (j s : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     (∀ s' < min s 5, 1 ≤ s' → g (valG s') = kWord ((B.a.ctx .set).gAt (xOf B j s'))) ∧
     (s ≠ 3 → g 38 = BitVec.ofNat 64 (xOf B j s))
 
-/-- **The row's `Op`** at `a`: the row's `pc` below the program's length, the `Op` there, its 48 bytes bytes the claims
+/-- **The row's `Op`** at `a`: the row's `pc` below the program's length, the `Op` there, its 48 bytes bytes the
+claims
 read. -/
 def OpRowAt (j : Nat) (a : BitVec 64) (d : MachineData) : Prop :=
   ∃ h : (row B j).pc < B.a.prog.size, OpAt d.dmem a B.a.prog[(row B j).pc] ∧

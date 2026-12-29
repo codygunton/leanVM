@@ -358,7 +358,8 @@ theorem fillTable_same {b0 : Bufs} (h : SameLen b0 b) (W : Array Win) (fill : Na
   unfold fillColumn
   exact hb.writeRun _ _ _
 
-/-- **A table's fill in memory**: each window's slots its column's words, every other byte of the buffers as before. -/
+/-- **A table's fill in memory**: each window's slots its column's words, every other byte of the buffers as before.
+-/
 theorem _root_.ProverAsm.Layout.X64.Build.BufMem.table {fill : Nat → Nat → Array K} (hb : BufMem σ0 m0 a g ba b W σ d)
     (hf : ∀ c, (W.getD c Win.empty).off + (W.getD c Win.empty).len ≤ b.len (W.getD c Win.empty).buf)
     (hcol : ∀ i < tableWidths.getD t 0, ∀ j < (tableWin W t i).len,

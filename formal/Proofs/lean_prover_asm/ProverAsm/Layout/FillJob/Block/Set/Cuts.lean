@@ -37,7 +37,8 @@ head carries neither the row nor its `Op`.
 The cuts (code indices):
 - `hd` (65), the piece's start; `loopC` (112, `.LBB448_9`), a row's head; `rowC` (131) the row's load; `opC` (140)
   the `Op`'s tag check; `tl` is the piece's end (434);
-- per site `s`: `gC s` the load of `gpow[x]` (after `x < len`); `cC s` after the `Once` word read `0`; `rC s` after `clmul`'s return; `loC s` the load of `TABLES[0][x]` (`x < 2^16`).
+- per site `s`: `gC s` the load of `gpow[x]` (after `x < len`); `cC s` after the `Once` word read `0`; `rC s` after
+  `clmul`'s return; `loC s` the load of `TABLES[0][x]` (`x < 2^16`).
 -/
 
 namespace ProverAsm.Layout.FillJob.Block.Set
@@ -52,7 +53,8 @@ abbrev code : List Directive := ProverX64V3Clmul.Witness.Closure0Closure22.code
 /-- The trampoline's shape. -/
 def shape : Shape :=
   ⟨.set, ProverAsm.Contract.Layout.FillJobSet.frameSize, ProverAsm.Contract.Layout.FillJobSet.bufOff,
-    ProverAsm.Contract.Layout.FillJobSet.keep, ProverAsm.Contract.Layout.FillJobSet.FrameAt, 16, Block.ctxSz, Block.tabLab, [], by decide, by decide⟩
+    ProverAsm.Contract.Layout.FillJobSet.keep, ProverAsm.Contract.Layout.FillJobSet.FrameAt, 16, Block.ctxSz,
+        Block.tabLab, [], by decide, by decide⟩
 
 /-! ## Shared parts -/
 
@@ -127,7 +129,8 @@ abbrev rowIdx : Sym := .bin .add .W64 (.var 26) (.var 27)
 /-- The row's chunk's `Vec`. -/
 def chunkA : Sym :=
   .bin .add .W64 (.load 4 8 8)
-    (.bin .mul .W64 (.bin .add .W64 (.bin .shr .W64 rowIdx (.lit 14)) (.bin .mul .W64 (.bin .shr .W64 rowIdx (.lit 14)) (.lit 2)))
+    (.bin .mul .W64 (.bin .add .W64 (.bin .shr .W64 rowIdx (.lit 14)) (.bin .mul .W64 (.bin .shr .W64 rowIdx
+        (.lit 14)) (.lit 2)))
       (.lit 8))
 
 /-- **A row's head** (112): RDI the rows, R13 `j`; the row's chunk's `Vec` as region 6. -/

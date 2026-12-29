@@ -50,7 +50,8 @@ def labs : List (Label × Nat) :=
   [(topologyLabel, 20), (poolLabel, 12), (globalPanicCountLabel, 8), (gotLabel "syscall", 8),
     (gotLabel "memcpy", 8)]
 
-/-- The words the entry knows of them: `TOPOLOGY`'s `Once` state complete (`0`; `POOL` may not be set up with one thread), no thread
+/-- The words the entry knows of them: `TOPOLOGY`'s `Once` state complete (`0`; `POOL` may not be set up with one
+thread), no thread
 panicking, the GOT slots. -/
 def labWords : List Write :=
   [⟨3, 16, 4, .lit 0⟩, ⟨5, 0, 8, .lit 0⟩, ⟨6, 0, 8, .label "syscall"⟩,

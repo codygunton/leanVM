@@ -101,7 +101,8 @@ theorem calloc_eff (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineDa
 
 /-- **The state's `calloc`.** -/
 theorem c39_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S')
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hs x) (c39 x.tag) (P39 x) g st (rtRel x.σ0.own)) :
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 48 x.Out (Hs x) (c39 x.tag) (P39 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe)
       (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hs x) (c49 x.tag) (P49 x) g' st' (rtRel x.σ0.own)) st := by
   obtain ⟨⟨⟨hB, h25, hdf⟩, h22, h8⟩, hrt⟩ := hA.p
@@ -121,7 +122,8 @@ theorem c39_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S')
       show reg st1.data .rsi = 1#64 from hm.regs .rsi _ chk_39.2.2.2.1]; decide, hm.df.trans hdf⟩
     rfl (σ := []) (res := [(.rax, 23)]) (resM := []) (p := 7) (lim := L6') (clim := [])
     (cp := []) (Rc := fun a ↦ σ.own a ∨ scratch st1.data x.S' a ∨
-      (fun _ : BitVec 64 ↦ False) a ∨ (st1.data.dmem.get? a).isNone) chk_39.2.2.2.2 fun st2 ⟨hpost, hdf2⟩ ↦ ?_).mono fun st2 h ↦ ⟨_, h⟩
+      (fun _ : BitVec 64 ↦ False) a ∨ (st1.data.dmem.get? a).isNone) chk_39.2.2.2.2 fun st2 ⟨hpost,
+          hdf2⟩ ↦ ?_).mono fun st2 h ↦ ⟨_, h⟩
   obtain ⟨heff, -, hres⟩ := calloc_eff hx hA rfl rfl hB hm hr hlive hown hborn hh1 hthr
     (hm.regs .rdi _ chk_39.2.2.1) (hm.regs .rsi _ chk_39.2.2.2.1) hpost
   have hB' : BaseG x (gC [] [(.rax, 23)] [] env st2.data) :=
@@ -134,7 +136,8 @@ theorem c39_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S')
 
 /-- **`u`'s `calloc`**: a failed state's allocation ends in a stop entry. -/
 theorem c49_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S')
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hs x) (c49 x.tag) (P49 x) g st (rtRel x.σ0.own)) :
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 48 x.Out (Hs x) (c49 x.tag) (P49 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦ FailStop st' ∨
       ∃ g', At2 k x.m0 48 x.Out (Hs x) (c56 x.tag) (P56 x) g' st' (rtRel x.σ0.own)) st := by
   obtain ⟨⟨⟨hB, h25, hdf⟩, h22, h8⟩, hrt⟩ := hA.p
@@ -163,7 +166,8 @@ theorem c49_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S')
       show reg st1.data .rsi = 1#64 from hm.regs .rsi _ chk_49.2.2.2.2.1]; decide, hm.df.trans hdf⟩
     rfl (σ := []) (res := [(.rax, 24)]) (resM := []) (p := 7) (lim := L6') (clim := [])
     (cp := []) (Rc := fun a ↦ σ.own a ∨ scratch st1.data x.S' a ∨
-      (fun _ : BitVec 64 ↦ False) a ∨ (st1.data.dmem.get? a).isNone) chk_49.2.2.2.2.2 fun st2 ⟨hpost, hdf2⟩ ↦ ?_).mono fun st2 h ↦ .inr ⟨_, h⟩
+      (fun _ : BitVec 64 ↦ False) a ∨ (st1.data.dmem.get? a).isNone) chk_49.2.2.2.2.2 fun st2 ⟨hpost,
+          hdf2⟩ ↦ ?_).mono fun st2 h ↦ .inr ⟨_, h⟩
   obtain ⟨heff, hframe, hres⟩ := calloc_eff hx hA rfl rfl hB hm hr hlive hown hborn hh1 hthr
     (hm.regs .rdi _ chk_49.2.2.2.1) (hm.regs .rsi _ chk_49.2.2.2.2.1) hpost
   have hz2 := bytesAt_keep hz1 hframe fun i hi ↦ hx.blockNotCall hrtσ hlive hborn hr

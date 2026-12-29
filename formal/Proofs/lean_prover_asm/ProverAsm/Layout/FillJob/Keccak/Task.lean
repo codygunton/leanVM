@@ -101,7 +101,8 @@ theorem c52_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
     rw [show g 3 = g Reg64.rdx.idx from rfl, hA.fixed.regs .rdx, ← hx.rdx, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have hcond := condStop (E := env) hstop g3 t2
   obtain ⟨-, b4, -, -, r4, -⟩ := base_rsH (k := k) (g := g) (d := st.data) (c := c52) rfl
-  refine At2.walkR x.lift hp hA (hx.inH hA rfl rfl rfl f20 f21 f23) (cuts := cuts) (jt := jt) w52 ⟨trivial, trivial, trivial⟩
+  refine At2.walkR x.lift hp hA (hx.inH hA rfl rfl rfl f20 f21 f23) (cuts := cuts) (jt := jt) w52 ⟨trivial, trivial,
+      trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   all_goals
     have hW := hm.sameOutside_within hA.wf (lim := limF) chk_52.1

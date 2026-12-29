@@ -7,8 +7,9 @@ import ProverAsm.Heavy
 /-!
 # From `commit_keeping`'s stop to `ood_sample`'s, `add_root` from its placed code
 
-`entry_ood` takes `add_root`'s contract as a premise. `entry_ood_placed` proves it from the pinned code of `add_root`,
-placed in the program, and what `entry_ood` already takes for `ood_sample`: the placements of `duplex`,
+`entry_ood_held` takes `add_root`'s contract as a premise. `entry_ood_placed` proves it from the pinned code of
+`add_root`,
+placed in the program, and what `entry_ood_held` already takes for `ood_sample`: the placements of `duplex`,
 `do_reserve_and_handle` and `finish_grow`, and the contracts of `malloc` and `realloc`. The stack that `ood_sample`'s
 callees have is enough for `add_root`'s call, so no bound is added.
 -/
@@ -29,7 +30,8 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell
   {sc : Scratches} {msg : List K} {sponge : Sponge} {proof : List UInt8} {pv : VecHdr} {p : BitVec 64}
   {m0 m1 : MachineData} {k : Nat}
 
-/-- **`entry_ood` with `add_root` placed** (at `ka`) in place of its contract: `add_root` gets `S0 + 80` bytes for its
+/-- **`entry_ood_held` with `add_root` placed** (at `ka`) in place of its contract: `add_root` gets `S0 + 80` bytes for
+its
 reserve (48 and `finish_grow`'s 32 above the allocator's `S0`), and its call, 80 bytes of its own and the return
 address above that or `duplex`'s stack, fits in the `closedStack S0 + 8` bytes that `ood_sample`'s callees have. -/
 theorem entry_ood_placed {ka kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}
@@ -60,8 +62,8 @@ theorem entry_ood_placed {ka kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}
       OodStop rt S σ0 T pool wp cell sc msg sponge proof m0 s.data) ∨ AllocStopIf (ShortRun T proof m0) s)
       ⟨m1, Host.addrOf (k + 3673)⟩ := by
   have hb : closedStack S0 = max S0 24 + 2024 := (closed_budget S0).2.2.2.2.2.2.2
-  exact entry_ood (Sx := S0 + 80) hp hpv hpx hpg hph hpm hpt hpr hpe hpp hpl hpf hpd hpj hfit hmal hrea hpma hfree htls
-    hplt hdr hS0 hSd hSr htb hoff
+  exact entry_ood_held (Sx := S0 + 80) hp hpv hpx hpg hph hpm hpt hpr hpe hpp hpl hpf hpd hpj hfit hmal hrea hpma hfree
+    htls hplt hdr hS0 hSd hSr htb hoff
     (addRootSpecH_of fun _ σ sp pr op hp r => ProverAsm.Transcript.X64Tier.AddRoot.add_root_stop_placed hpa hpx hpg hph
       hmal.hold hrea.hold le_rfl σ sp pr op hp r)
     (by simp only [ProverAsm.Statement.TranscriptTier.addRootStack, duplexStack]; omega) h e hq hdf

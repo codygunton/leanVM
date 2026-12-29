@@ -156,7 +156,8 @@ theorem c2539_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st 
         (B.envAt k (gOf σ env) d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
     intro B σ hrs hal e25 e40 e44 d
     exact colAliases hrs hal (by rw [e25, e40, e44, c44, f25])
-  refine At2.walkR x.lift hp hA (hx.inC hA rfl rfl rfl f20 f21 f23 c40 c44) (cuts := cuts) (jt := jt) w2539 ⟨trivial, trivial, trivial⟩
+  refine At2.walkR x.lift hp hA (hx.inC hA rfl rfl rfl f20 f21 f23 c40 c44) (cuts := cuts) (jt := jt) w2539 ⟨trivial,
+      trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   all_goals
     have hW := hm.sameOutside_within hA.wf (lim := [])

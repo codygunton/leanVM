@@ -9,9 +9,11 @@ public import ProverAsm.Layout.FillJob.Block.Words
 
 From `FillBlockPre` (with `KECCAK`'s frame, `FillJobKeccak.FrameAt`) the piece's start (82) is at the cut `c0`
 (`Keccak.BlockCuts`), as a fragment entered with `fsz = 8` (`Block.Ends.start_of_preG`: past the frame, regions of
-bytes the claims read and the GOT slots of `memset` and `memcpy`, which `GotAt` puts off the block's stack). The ghosts (`startG`): below 18 the fixed ones; the
+bytes the claims read and the GOT slots of `memset` and `memcpy`, which `GotAt` puts off the block's stack). The
+ghosts (`startG`): below 18 the fixed ones; the
 regions' bases: the closure, `ctx`, the height's word (the closure's second), `memset`'s GOT slot, `TABLES`,
-`memcpy`'s GOT slot, the windows and the product's constants; `ctx`'s words at `72`, `80`, `24`, `40`, `48`, `56`, `64` (ghosts 40 to 46) and
+`memcpy`'s GOT slot, the windows and the product's constants; `ctx`'s words at `72`, `80`, `24`, `40`, `48`, `56`,
+`64` (ghosts 40 to 46) and
 the height (47); RCX, RBX, RBP, R12 to R15 (ghosts `100 + r.idx`); the frame word at `o(%rsp)` ghost `1000 + o / 8`.
 -/
 
@@ -75,7 +77,8 @@ theorem c0_words : ∀ w ∈ c0.words, w ∈ startXs.map fwv ∨ w = ⟨0, 952, 
 
 /-- The product's constants' tables (`keccakRunsTables`' `2` to `12` and `14`) and the windows': each region's label
 and size is a table's of `tableFillTables`. -/
-theorem c0_tables : ∀ r, 7 ≤ r → r < 21 → ∃ t ∈ tableFillTables, ∃ v n, c0.rs[r]? = some (v, n) ∧ 0 < n ∧ n ≤ t.2.length ∧
+theorem c0_tables : ∀ r, 7 ≤ r → r < 21 → ∃ t ∈ tableFillTables, ∃ v n, c0.rs[r]? = some (v, n) ∧ 0 < n ∧
+    n ≤ t.2.length ∧
     (v = 30 ∧ t.1 = inputWindowsLabel ∨ v = 31 ∧ t.1 = outputWindowsLabel ∨
       200 ≤ v ∧ v < 212 ∧ t = keccakRunsTables.getD (if v = 211 then 14 else v - 198) default) := by
   intro r h7 h21
@@ -85,7 +88,8 @@ theorem c0_tables : ∀ r, 7 ≤ r → r < 21 → ∃ t ∈ tableFillTables, ∃
   match r, h7, h21 with
   | 7, _, _ => exact ⟨_, hw (List.mem_cons_of_mem _ (List.mem_singleton_self _)), 30, 1944, rfl,
       by decide, by decide +kernel, .inl ⟨rfl, rfl⟩⟩
-  | 8, _, _ => exact ⟨_, hw (List.mem_cons_self ..), 31, 2592, rfl, by decide, by decide +kernel, .inr (.inl ⟨rfl, rfl⟩)⟩
+  | 8, _, _ => exact ⟨_, hw (List.mem_cons_self ..), 31, 2592, rfl, by decide, by decide +kernel, .inr (.inl ⟨rfl,
+      rfl⟩)⟩
   | 9, _, _ => exact ⟨_, hk (List.getElem_mem (n := 2) (by decide)), 200, 16, rfl, by decide, by decide +kernel,
       .inr (.inr ⟨by decide, by decide, rfl⟩)⟩
   | 10, _, _ => exact ⟨_, hk (List.getElem_mem (n := 3) (by decide)), 201, 16, rfl, by decide, by decide +kernel,
@@ -143,7 +147,8 @@ theorem align_ok (h32 : (rspOf m0).toNat % 32 = 0) (h8 : 8 ≤ (rspOf m0).toNat)
   · exact key _ 16 (.inl rfl) (by omega) (by simp only [frameSize]; omega) (by omega)
 
 /-- **The piece's start is at `c0`**, ghosts `startG y m0`, for any heap part and facts that hold at the start. -/
-theorem c0_at (h : FillBlockPre S frameSize bufOff .keccak FrameAt y a tb t m0) (hg : GotAt S m0) (hS8 : 8 ≤ S) {k : Nat}
+theorem c0_at (h : FillBlockPre S frameSize bufOff .keccak FrameAt y a tb t m0) (hg : GotAt S m0) (hS8 : 8 ≤ S)
+    {k : Nat}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P (startG y m0) m0) :
     At2 k m0 8 (OutB S frameSize .keccak y a tb m0) H c0 P (startG y m0) ⟨m0, Host.addrOf (k + c0.i)⟩ := by
   have hinv : FillInv .keccak y a tb m0.dmem := h.2.1

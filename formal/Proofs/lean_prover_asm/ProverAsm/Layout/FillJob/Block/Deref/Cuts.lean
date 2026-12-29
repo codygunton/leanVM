@@ -38,7 +38,8 @@ The cuts (code indices):
 - `hd` (67), the piece's start; `loopC` (132, `.LBB442_9`), a row's head; `rowC` (151) the row's load; `opC` (160)
   the `Op`'s tag check; `pgA` (173), `pgB` (193) the cells' pages' loads; `celA` (202), `celB` (210) the cells'
   loads; `tl` is the piece's end (732);
-- per site `s`: `gC s` the load of `gpow[x]` (after `x < len`); `cC s` after the `Once` word read `0`; `rC s` after `clmul`'s return; `loC s` the load of `TABLES[0][x]` (`x < 2^16`).
+- per site `s`: `gC s` the load of `gpow[x]` (after `x < len`); `cC s` after the `Once` word read `0`; `rC s` after
+  `clmul`'s return; `loC s` the load of `TABLES[0][x]` (`x < 2^16`).
 -/
 
 namespace ProverAsm.Layout.FillJob.Block.Deref
@@ -53,7 +54,8 @@ abbrev code : List Directive := ProverX64V3Clmul.Witness.Closure0Closure23.code
 
 /-- The trampoline's shape. -/
 def shape : Shape :=
-  ⟨.deref, FillJobDeref.frameSize, FillJobDeref.bufOff, FillJobDeref.keep, FillJobDeref.FrameAt, 24, Block.ctxSz, Block.tabLab, [], by decide,
+  ⟨.deref, FillJobDeref.frameSize, FillJobDeref.bufOff, FillJobDeref.keep, FillJobDeref.FrameAt, 24, Block.ctxSz,
+      Block.tabLab, [], by decide,
     by decide⟩
 
 /-! ## Shared parts -/

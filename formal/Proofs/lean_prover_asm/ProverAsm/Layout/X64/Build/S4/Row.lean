@@ -44,7 +44,8 @@ abbrev CountS (m0 : MachineData) (t : Nat) : (Nat → BitVec 64 × Nat) → BufA
     MachineData → Prop :=
   fun _ _ _ _ g _ ↦ g 221 = progB m0 ∧ (g 222).toNat = (kindOf t).nCommittedColumns
 
-/-- **Table `t`'s column count and padding row**: ghost 222 the count, 223 to 225 the row's `Vec`, its buffer a block of
+/-- **Table `t`'s column count and padding row**: ghost 222 the count, 223 to 225 the row's `Vec`, its buffer a block
+of
 S4's own. -/
 structure RowS [Kraken.Labels] (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (t : Nat)
     (fr : List (BitVec 64 × Nat))

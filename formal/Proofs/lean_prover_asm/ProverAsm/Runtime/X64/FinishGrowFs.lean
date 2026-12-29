@@ -135,20 +135,20 @@ variable [Host] {k : Nat} {rt rt' : Runtime} {Full : Prop} {S Sr size : Nat} {σ
 
 /-- The function's outer memory: the runtime's at the entry, the stack below the frame, the old
 block. -/
-def Out (σ0 : RtState) (S size : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
+@[expose] def Out (σ0 : RtState) (S size : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
   σ0.own a ∨ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 32) a ∨ InRegions (old size m0) a
 
 /-- What the function's calls may release: the runtime's memory at the entry, the old block. -/
-def Rls (σ0 : RtState) (size : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
+@[expose] def Rls (σ0 : RtState) (size : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
   σ0.own a ∨ InRegions (old size m0) a
 
 /-- A byte the function owns at the entry: data memory, not outer memory. -/
-def Ent (σ0 : RtState) (S size : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
+@[expose] def Ent (σ0 : RtState) (S size : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
   (m0.dmem.get? a).isSome ∧ ¬Out σ0 S size m0 a
 
 
 /-- The regions of every cut: the frame, `out`, the GOT slots of `malloc` and `realloc`. -/
-def frameRs (m0 : MachineData) : List Region :=
+@[expose] def frameRs (m0 : MachineData) : List Region :=
   [(rspOf m0 - BitVec.ofNat 64 32, 40), (reg m0 .rdi, 24), (gotAddr "malloc", 8),
     (gotAddr "realloc", 8)]
 
@@ -319,21 +319,21 @@ theorem entry_at (hpre : FgPreFs rt S size σ0 m0) (hS : 32 ≤ S) :
 
 /-- The runtime at `σ1` in `d`: its invariant, its live blocks apart from its memory, which is
 what it owned at the entry, was not data memory then or is the old block. -/
-def RtAt (rt : Runtime) (σ0 : RtState) (size : Nat) (m0 : MachineData) (σ1 : RtState)
+@[expose] def RtAt (rt : Runtime) (σ0 : RtState) (size : Nat) (m0 : MachineData) (σ1 : RtState)
     (d : MachineData) : Prop :=
   rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ RtTail σ0 σ1 m0.dmem d.dmem ∧
     ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a ∨ InRegions (old size m0) a
 
 /-- Before `malloc`: the capacity is `0`, the size below `2^63`, the runtime's memory and the hole
 as at the entry. -/
-def MalP (rt : Runtime) (σ0 : RtState) (size : Nat) (m0 : MachineData)
+@[expose] def MalP (rt : Runtime) (σ0 : RtState) (size : Nat) (m0 : MachineData)
     (_g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ reg m0 .rsi = 0 ∧ nbOf size m0 < 2 ^ 63 ∧ rt.Inv σ0 d.dmem ∧ GotSlots σ0 d.dmem ∧
     HoleKept m0 d
 
 /-- After the allocator: the hole as at the entry; RAX (ghost 20) null, which only `Full` allows, and the
 live blocks unchanged, or the new block. -/
-def PostP (rt : Runtime) (Full : Prop) (σ0 : RtState) (S size : Nat) (m0 : MachineData) (g : Nat → BitVec 64)
+@[expose] def PostP (rt : Runtime) (Full : Prop) (σ0 : RtState) (S size : Nat) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   d.df = false ∧ nbOf size m0 < 2 ^ 63 ∧ HoleKept m0 d ∧ ∃ σ1, RtAt rt σ0 size m0 σ1 d ∧
     ((g 20 = 0 ∧ Full ∧ σ1.live = σ0.live) ∨
@@ -450,7 +450,7 @@ theorem handed_up (hpre : FgPreFs rt S size σ0 m0) {G : BitVec 64 → Prop}
   exact not_stack hpre h1' (by omega) (by omega)
 
 /-- The ranges a cut's walk may write: in the frame's first 40 bytes, or in `out`. -/
-def okq (q : Nat × Nat × Nat) : Bool := (q.1 == 0 && decide (q.2.2 ≤ 40)) || (q.1 == 1 && decide (q.2.2 ≤ 24))
+@[expose] def okq (q : Nat × Nat × Nat) : Bool := (q.1 == 0 && decide (q.2.2 ≤ 40)) || (q.1 == 1 && decide (q.2.2 ≤ 24))
 
 /-- A byte a walk wrote is the function's. -/
 theorem inLim_ent (hpre : FgPreFs rt S size σ0 m0) (hS : 32 ≤ S) {env : Env}
@@ -544,7 +544,7 @@ theorem RtAt.frame {σ1 : RtState} {d d' : MachineData} (hrt : RtAt rt σ0 size 
     RtTail.frame hrt.2.2.1 hso hgot, hrt.2.2.2⟩
 
 /-- The function's return, its contract's. -/
-def Done (rt : Runtime) (Full : Prop) (S size : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) :
+@[expose] def Done (rt : Runtime) (Full : Prop) (S size : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) :
     Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ FgPostFs rt Full S size σ0 m0 st.data
 

@@ -36,21 +36,30 @@ theorem wLo9 : type_of% (of_jt Lit.wLo9) := of_jt Lit.wLo9
 export Lit (wG9.S0 wR9.S0 wLo9.S0)
 
 /-- `wG9`'s leaf 1 to `loopC`. -/
-def σG9_1 : List (Nat × Sym) := [(26, (.bin .add .W64 (.var 26) (.lit 1))), (27, (.var 27)), (36, (.var 36)), (24, (.bin .add .W64 (.load 4 8 8) (.bin .mul .W64 (.bin .add .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64 (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.bin .mul .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64 (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.lit 2))) (.lit 8))))]
+def σG9_1 : List (Nat × Sym) := [(26, (.bin .add .W64 (.var 26) (.lit 1))), (27, (.var 27)), (36, (.var 36)), (24,
+    (.bin .add .W64 (.load 4 8 8) (.bin .mul .W64 (.bin .add .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64
+    (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.bin .mul .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64
+    (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.lit 2))) (.lit 8))))]
 
 theorem wG9_edges :
     (edgeOk2 σG9_1 (gC 9) loopC 6 wG9.S0 dirtyAll) = true :=
   edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- `wR9`'s leaf 1 to `loopC`. -/
-def σR9_1 : List (Nat × Sym) := [(26, (.bin .add .W64 (.var 26) (.lit 1))), (27, (.var 27)), (36, (.var 36)), (24, (.bin .add .W64 (.load 4 8 8) (.bin .mul .W64 (.bin .add .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64 (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.bin .mul .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64 (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.lit 2))) (.lit 8))))]
+def σR9_1 : List (Nat × Sym) := [(26, (.bin .add .W64 (.var 26) (.lit 1))), (27, (.var 27)), (36, (.var 36)), (24,
+    (.bin .add .W64 (.load 4 8 8) (.bin .mul .W64 (.bin .add .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64
+    (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.bin .mul .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64
+    (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.lit 2))) (.lit 8))))]
 
 theorem wR9_edges :
     (edgeOk2 σR9_1 (rC 9) loopC 6 wR9.S0 dirtyAll) = true :=
   edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 /-- `wLo9`'s leaf 1 to `loopC`. -/
-def σLo9_1 : List (Nat × Sym) := [(26, (.bin .add .W64 (.var 26) (.lit 1))), (27, (.var 27)), (36, (.var 36)), (24, (.bin .add .W64 (.load 4 8 8) (.bin .mul .W64 (.bin .add .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64 (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.bin .mul .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64 (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.lit 2))) (.lit 8))))]
+def σLo9_1 : List (Nat × Sym) := [(26, (.bin .add .W64 (.var 26) (.lit 1))), (27, (.var 27)), (36, (.var 36)), (24,
+    (.bin .add .W64 (.load 4 8 8) (.bin .mul .W64 (.bin .add .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64
+    (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.bin .mul .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .add .W64
+    (.var 26) (.lit 1)) (.var 27)) (.lit 14)) (.lit 2))) (.lit 8))))]
 
 theorem wLo9_edges :
     (edgeOk2 σLo9_1 (loC 9) loopC 6 wLo9.S0 dirtyAll) = true :=
@@ -151,63 +160,78 @@ theorem wG9_stores : Block.storesOk wG9.S0.mem 0 336 (.var 26) (rowS (.load 7 0 
 /-! ### `wR9`'s stores, site 9's value the product's reduction: one kernel check per column -/
 
 theorem wR9_stores_0 : ((List.range 32).all fun k =>
-    Block.slotOk wR9.S0.mem 0 (336 + 256 * 0) (.var 26) ((rowS (Block.redS (.var 44) (.var 45))).getD 0 (.lit 0)) k) = true :=
+    Block.slotOk wR9.S0.mem 0 (336 + 256 * 0) (.var 26) ((rowS (Block.redS (.var 44) (.var 45))).getD 0
+        (.lit 0)) k) = true :=
   Block.slots_of_F (by decide +kernel)
 
 theorem wR9_stores_1 : ((List.range 32).all fun k =>
-    Block.slotOk wR9.S0.mem 0 (336 + 256 * 1) (.var 26) ((rowS (Block.redS (.var 44) (.var 45))).getD 1 (.lit 0)) k) = true :=
+    Block.slotOk wR9.S0.mem 0 (336 + 256 * 1) (.var 26) ((rowS (Block.redS (.var 44) (.var 45))).getD 1
+        (.lit 0)) k) = true :=
   Block.slots_of_F (by decide +kernel)
 
 theorem wR9_stores_2 : ((List.range 32).all fun k =>
-    Block.slotOk wR9.S0.mem 0 (336 + 256 * 2) (.var 26) ((rowS (Block.redS (.var 44) (.var 45))).getD 2 (.lit 0)) k) = true :=
+    Block.slotOk wR9.S0.mem 0 (336 + 256 * 2) (.var 26) ((rowS (Block.redS (.var 44) (.var 45))).getD 2
+        (.lit 0)) k) = true :=
   Block.slots_of_F (by decide +kernel)
 
 theorem wR9_stores_3 : ((List.range 32).all fun k =>
-    Block.slotOk wR9.S0.mem 0 (336 + 256 * 3) (.var 26) ((rowS (Block.redS (.var 44) (.var 45))).getD 3 (.lit 0)) k) = true :=
+    Block.slotOk wR9.S0.mem 0 (336 + 256 * 3) (.var 26) ((rowS (Block.redS (.var 44) (.var 45))).getD 3
+        (.lit 0)) k) = true :=
   Block.slots_of_F (by decide +kernel)
 
 theorem wR9_stores_4 : ((List.range 32).all fun k =>
-    Block.slotOk wR9.S0.mem 0 (336 + 256 * 4) (.var 26) ((rowS (Block.redS (.var 44) (.var 45))).getD 4 (.lit 0)) k) = true :=
+    Block.slotOk wR9.S0.mem 0 (336 + 256 * 4) (.var 26) ((rowS (Block.redS (.var 44) (.var 45))).getD 4
+        (.lit 0)) k) = true :=
   Block.slots_of_F (by decide +kernel)
 
 theorem wR9_stores_5 : ((List.range 32).all fun k =>
-    Block.slotOk wR9.S0.mem 0 (336 + 256 * 5) (.var 26) ((rowS (Block.redS (.var 44) (.var 45))).getD 5 (.lit 0)) k) = true :=
+    Block.slotOk wR9.S0.mem 0 (336 + 256 * 5) (.var 26) ((rowS (Block.redS (.var 44) (.var 45))).getD 5
+        (.lit 0)) k) = true :=
   Block.slots_of_F (by decide +kernel)
 
 theorem wR9_stores_6 : ((List.range 32).all fun k =>
-    Block.slotOk wR9.S0.mem 0 (336 + 256 * 6) (.var 26) ((rowS (Block.redS (.var 44) (.var 45))).getD 6 (.lit 0)) k) = true :=
+    Block.slotOk wR9.S0.mem 0 (336 + 256 * 6) (.var 26) ((rowS (Block.redS (.var 44) (.var 45))).getD 6
+        (.lit 0)) k) = true :=
   Block.slots_of_F (by decide +kernel)
 
 theorem wR9_stores_7 : ((List.range 32).all fun k =>
-    Block.slotOk wR9.S0.mem 0 (336 + 256 * 7) (.var 26) ((rowS (Block.redS (.var 44) (.var 45))).getD 7 (.lit 0)) k) = true :=
+    Block.slotOk wR9.S0.mem 0 (336 + 256 * 7) (.var 26) ((rowS (Block.redS (.var 44) (.var 45))).getD 7
+        (.lit 0)) k) = true :=
   Block.slots_of_F (by decide +kernel)
 
 theorem wR9_stores_8 : ((List.range 32).all fun k =>
-    Block.slotOk wR9.S0.mem 0 (336 + 256 * 8) (.var 26) ((rowS (Block.redS (.var 44) (.var 45))).getD 8 (.lit 0)) k) = true :=
+    Block.slotOk wR9.S0.mem 0 (336 + 256 * 8) (.var 26) ((rowS (Block.redS (.var 44) (.var 45))).getD 8
+        (.lit 0)) k) = true :=
   Block.slots_of_F (by decide +kernel)
 
 theorem wR9_stores_9 : ((List.range 32).all fun k =>
-    Block.slotOk wR9.S0.mem 0 (336 + 256 * 9) (.var 26) ((rowS (Block.redS (.var 44) (.var 45))).getD 9 (.lit 0)) k) = true :=
+    Block.slotOk wR9.S0.mem 0 (336 + 256 * 9) (.var 26) ((rowS (Block.redS (.var 44) (.var 45))).getD 9
+        (.lit 0)) k) = true :=
   Block.slots_of_F (by decide +kernel)
 
 theorem wR9_stores_10 : ((List.range 32).all fun k =>
-    Block.slotOk wR9.S0.mem 0 (336 + 256 * 10) (.var 26) ((rowS (Block.redS (.var 44) (.var 45))).getD 10 (.lit 0)) k) = true :=
+    Block.slotOk wR9.S0.mem 0 (336 + 256 * 10) (.var 26) ((rowS (Block.redS (.var 44) (.var 45))).getD 10
+        (.lit 0)) k) = true :=
   Block.slots_of_F (by decide +kernel)
 
 theorem wR9_stores_11 : ((List.range 32).all fun k =>
-    Block.slotOk wR9.S0.mem 0 (336 + 256 * 11) (.var 26) ((rowS (Block.redS (.var 44) (.var 45))).getD 11 (.lit 0)) k) = true :=
+    Block.slotOk wR9.S0.mem 0 (336 + 256 * 11) (.var 26) ((rowS (Block.redS (.var 44) (.var 45))).getD 11
+        (.lit 0)) k) = true :=
   Block.slots_of_F (by decide +kernel)
 
 theorem wR9_stores_12 : ((List.range 32).all fun k =>
-    Block.slotOk wR9.S0.mem 0 (336 + 256 * 12) (.var 26) ((rowS (Block.redS (.var 44) (.var 45))).getD 12 (.lit 0)) k) = true :=
+    Block.slotOk wR9.S0.mem 0 (336 + 256 * 12) (.var 26) ((rowS (Block.redS (.var 44) (.var 45))).getD 12
+        (.lit 0)) k) = true :=
   Block.slots_of_F (by decide +kernel)
 
 theorem wR9_stores_13 : ((List.range 32).all fun k =>
-    Block.slotOk wR9.S0.mem 0 (336 + 256 * 13) (.var 26) ((rowS (Block.redS (.var 44) (.var 45))).getD 13 (.lit 0)) k) = true :=
+    Block.slotOk wR9.S0.mem 0 (336 + 256 * 13) (.var 26) ((rowS (Block.redS (.var 44) (.var 45))).getD 13
+        (.lit 0)) k) = true :=
   Block.slots_of_F (by decide +kernel)
 
 theorem wR9_stores_14 : ((List.range 32).all fun k =>
-    Block.slotOk wR9.S0.mem 0 (336 + 256 * 14) (.var 26) ((rowS (Block.redS (.var 44) (.var 45))).getD 14 (.lit 0)) k) = true :=
+    Block.slotOk wR9.S0.mem 0 (336 + 256 * 14) (.var 26) ((rowS (Block.redS (.var 44) (.var 45))).getD 14
+        (.lit 0)) k) = true :=
   Block.slots_of_F (by decide +kernel)
 
 theorem wR9_stores : Block.storesOk wR9.S0.mem 0 336 (.var 26) (rowS (Block.redS (.var 44) (.var 45))) = true :=
@@ -231,66 +255,82 @@ theorem wR9_stores : Block.storesOk wR9.S0.mem 0 336 (.var 26) (rowS (Block.redS
 /-! ### `wLo9`'s stores, site 9's value the `TABLES[0][x]` word: one kernel check per column -/
 
 theorem wLo9_stores_0 : ((List.range 32).all fun k =>
-    Block.slotOk wLo9.S0.mem 0 (336 + 256 * 0) (.var 26) ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)).getD 0 (.lit 0)) k) = true :=
+    Block.slotOk wLo9.S0.mem 0 (336 + 256 * 0) (.var 26) ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50)
+        (.lit 8)) 8)).getD 0 (.lit 0)) k) = true :=
   Block.slots_of_F (by decide +kernel)
 
 theorem wLo9_stores_1 : ((List.range 32).all fun k =>
-    Block.slotOk wLo9.S0.mem 0 (336 + 256 * 1) (.var 26) ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)).getD 1 (.lit 0)) k) = true :=
+    Block.slotOk wLo9.S0.mem 0 (336 + 256 * 1) (.var 26) ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50)
+        (.lit 8)) 8)).getD 1 (.lit 0)) k) = true :=
   Block.slots_of_F (by decide +kernel)
 
 theorem wLo9_stores_2 : ((List.range 32).all fun k =>
-    Block.slotOk wLo9.S0.mem 0 (336 + 256 * 2) (.var 26) ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)).getD 2 (.lit 0)) k) = true :=
+    Block.slotOk wLo9.S0.mem 0 (336 + 256 * 2) (.var 26) ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50)
+        (.lit 8)) 8)).getD 2 (.lit 0)) k) = true :=
   Block.slots_of_F (by decide +kernel)
 
 theorem wLo9_stores_3 : ((List.range 32).all fun k =>
-    Block.slotOk wLo9.S0.mem 0 (336 + 256 * 3) (.var 26) ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)).getD 3 (.lit 0)) k) = true :=
+    Block.slotOk wLo9.S0.mem 0 (336 + 256 * 3) (.var 26) ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50)
+        (.lit 8)) 8)).getD 3 (.lit 0)) k) = true :=
   Block.slots_of_F (by decide +kernel)
 
 theorem wLo9_stores_4 : ((List.range 32).all fun k =>
-    Block.slotOk wLo9.S0.mem 0 (336 + 256 * 4) (.var 26) ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)).getD 4 (.lit 0)) k) = true :=
+    Block.slotOk wLo9.S0.mem 0 (336 + 256 * 4) (.var 26) ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50)
+        (.lit 8)) 8)).getD 4 (.lit 0)) k) = true :=
   Block.slots_of_F (by decide +kernel)
 
 theorem wLo9_stores_5 : ((List.range 32).all fun k =>
-    Block.slotOk wLo9.S0.mem 0 (336 + 256 * 5) (.var 26) ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)).getD 5 (.lit 0)) k) = true :=
+    Block.slotOk wLo9.S0.mem 0 (336 + 256 * 5) (.var 26) ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50)
+        (.lit 8)) 8)).getD 5 (.lit 0)) k) = true :=
   Block.slots_of_F (by decide +kernel)
 
 theorem wLo9_stores_6 : ((List.range 32).all fun k =>
-    Block.slotOk wLo9.S0.mem 0 (336 + 256 * 6) (.var 26) ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)).getD 6 (.lit 0)) k) = true :=
+    Block.slotOk wLo9.S0.mem 0 (336 + 256 * 6) (.var 26) ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50)
+        (.lit 8)) 8)).getD 6 (.lit 0)) k) = true :=
   Block.slots_of_F (by decide +kernel)
 
 theorem wLo9_stores_7 : ((List.range 32).all fun k =>
-    Block.slotOk wLo9.S0.mem 0 (336 + 256 * 7) (.var 26) ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)).getD 7 (.lit 0)) k) = true :=
+    Block.slotOk wLo9.S0.mem 0 (336 + 256 * 7) (.var 26) ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50)
+        (.lit 8)) 8)).getD 7 (.lit 0)) k) = true :=
   Block.slots_of_F (by decide +kernel)
 
 theorem wLo9_stores_8 : ((List.range 32).all fun k =>
-    Block.slotOk wLo9.S0.mem 0 (336 + 256 * 8) (.var 26) ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)).getD 8 (.lit 0)) k) = true :=
+    Block.slotOk wLo9.S0.mem 0 (336 + 256 * 8) (.var 26) ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50)
+        (.lit 8)) 8)).getD 8 (.lit 0)) k) = true :=
   Block.slots_of_F (by decide +kernel)
 
 theorem wLo9_stores_9 : ((List.range 32).all fun k =>
-    Block.slotOk wLo9.S0.mem 0 (336 + 256 * 9) (.var 26) ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)).getD 9 (.lit 0)) k) = true :=
+    Block.slotOk wLo9.S0.mem 0 (336 + 256 * 9) (.var 26) ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50)
+        (.lit 8)) 8)).getD 9 (.lit 0)) k) = true :=
   Block.slots_of_F (by decide +kernel)
 
 theorem wLo9_stores_10 : ((List.range 32).all fun k =>
-    Block.slotOk wLo9.S0.mem 0 (336 + 256 * 10) (.var 26) ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)).getD 10 (.lit 0)) k) = true :=
+    Block.slotOk wLo9.S0.mem 0 (336 + 256 * 10) (.var 26) ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50)
+        (.lit 8)) 8)).getD 10 (.lit 0)) k) = true :=
   Block.slots_of_F (by decide +kernel)
 
 theorem wLo9_stores_11 : ((List.range 32).all fun k =>
-    Block.slotOk wLo9.S0.mem 0 (336 + 256 * 11) (.var 26) ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)).getD 11 (.lit 0)) k) = true :=
+    Block.slotOk wLo9.S0.mem 0 (336 + 256 * 11) (.var 26) ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50)
+        (.lit 8)) 8)).getD 11 (.lit 0)) k) = true :=
   Block.slots_of_F (by decide +kernel)
 
 theorem wLo9_stores_12 : ((List.range 32).all fun k =>
-    Block.slotOk wLo9.S0.mem 0 (336 + 256 * 12) (.var 26) ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)).getD 12 (.lit 0)) k) = true :=
+    Block.slotOk wLo9.S0.mem 0 (336 + 256 * 12) (.var 26) ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50)
+        (.lit 8)) 8)).getD 12 (.lit 0)) k) = true :=
   Block.slots_of_F (by decide +kernel)
 
 theorem wLo9_stores_13 : ((List.range 32).all fun k =>
-    Block.slotOk wLo9.S0.mem 0 (336 + 256 * 13) (.var 26) ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)).getD 13 (.lit 0)) k) = true :=
+    Block.slotOk wLo9.S0.mem 0 (336 + 256 * 13) (.var 26) ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50)
+        (.lit 8)) 8)).getD 13 (.lit 0)) k) = true :=
   Block.slots_of_F (by decide +kernel)
 
 theorem wLo9_stores_14 : ((List.range 32).all fun k =>
-    Block.slotOk wLo9.S0.mem 0 (336 + 256 * 14) (.var 26) ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)).getD 14 (.lit 0)) k) = true :=
+    Block.slotOk wLo9.S0.mem 0 (336 + 256 * 14) (.var 26) ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50)
+        (.lit 8)) 8)).getD 14 (.lit 0)) k) = true :=
   Block.slots_of_F (by decide +kernel)
 
-theorem wLo9_stores : Block.storesOk wLo9.S0.mem 0 336 (.var 26) (rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)) = true :=
+theorem wLo9_stores : Block.storesOk wLo9.S0.mem 0 336 (.var 26) (rowS (.loadx 7 0 (.bin .mul .W64 (.var 50)
+    (.lit 8)) 8)) = true :=
   Block.storesOk_of_cols fun c hc => match c, hc with
   | 0, _ => wLo9_stores_0
   | 1, _ => wLo9_stores_1

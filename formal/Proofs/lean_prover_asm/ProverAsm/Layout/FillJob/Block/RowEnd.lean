@@ -156,7 +156,8 @@ theorem enter_loop (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {α : Type} {sz : Nat} {R
 
 
 /-- **The row's stores**: from a cut of the shape at row `j` (ghost 26), the buffer `bufAt j`, a leaf that stores the
-values `vs` at `bufOff + 8 + 256 c + 8 j` of the frame region leaves the buffer `bufAt (j + 1)`, row `j` the values. -/
+values `vs` at `bufOff + 8 + 256 c + 8 j` of the frame region leaves the buffer `bufAt (j + 1)`, row `j` the values.
+-/
 theorem row_stores (hpre : B.Pre sh) (hc : sh.IsCut A = true)
     (hA : At2 k B.m0 8 (B.Out sh) (fun _ _ => False) A P g st)
     {Sy : SState} {d : MachineData} (hm : Match (A.envAt k g st.data) Sy d) {vs : List Sym}
@@ -253,7 +254,8 @@ theorem row_end {code : List Directive} (hp : Placed code k) (hpre : B.Pre sh) (
     ⟨fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => ?_, fun st' ⟨hm, ⟨c1, _⟩, hpc⟩ => ?_, trivial⟩
   · -- the block's end
     have hn : B.cnt sh = j + 1 := of_decide_eq_true (hce.symm.trans c0)
-    refine .done _ (.inl (.inl ⟨hpc, post_leaf hpre hS8 hc hA hcom hm hf hrsp ?_ (by rw [hreg0]; exact fun _ h => absurd h List.not_mem_nil)⟩))
+    refine .done _ (.inl (.inl ⟨hpc, post_leaf hpre hS8 hc hA hcom hm hf hrsp ?_
+        (by rw [hreg0]; exact fun _ h => absurd h List.not_mem_nil)⟩))
     rw [Blk.blockOut_eq sh B hlt, hn]
     exact hst' hm
   · -- the next row's head

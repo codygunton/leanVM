@@ -44,10 +44,12 @@ theorem frameAt : ∀ x : Ctx, x.kind = .deref → ∀ t m, StdFrame O x t m →
 section
 variable [Host] {k : Nat}
 
-/-- **`DEREF`'s fill's claims, confined**, under its block closure's contract, with `Sb` and `Sm` bytes of stack below its
+/-- **`DEREF`'s fill's claims, confined**, under its block closure's contract, with `Sb` and `Sm` bytes of stack below
+its
 frame. -/
 theorem deref_run (hp : Placed ProverX64V3Clmul.Witness.Closure0Closure23.code k) {rt : Runtime} {S Sb Sm : Nat}
-    (hspec : FillJobDeref.DerefBlockIn rt Sb) (hmc : rt.budget ≤ Sm) (hS : O.fsz + Sb + Sm + 16 ≤ S) (T : Nat) (y : FillEnv)
+    (hspec : FillJobDeref.DerefBlockIn rt Sb) (hmc : rt.budget ≤ Sm) (hS : O.fsz + Sb + Sm + 16 ≤ S) (T : Nat)
+        (y : FillEnv)
     (vt : BitVec 64) (a : FillArgs) (tb : List (BitVec 64 × Nat)) (cell : BitVec 64)
     {Stp : MachineState → Prop} (hst : FillStop a.trace a.prog Stp) :
     ClaimRunIn rt S T (fillJob .deref y.data vt a.height) cell (FillInv .deref y a tb) (FillBytes .deref y a tb)

@@ -212,7 +212,8 @@ leaf writes off them), entry `i` the tag and, for a window of the height, the ad
 theorem arr_leaf {i : Nat} (hi : i < 137) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState} (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) A P g st)
     (hAr : A.rs = rsH O) (hAa : A.aliases = aliasH O) (hAd : ∀ q ∈ A.dirty, q = (0, 0, O.fsz) ∨ q = (10, 0, 8))
-    (hAro : A.ro = roH) (hg60 : g 60 = BitVec.ofNat 64 c.a.height) {S : SState} (hm : Match (A.envAt k g st.data) S st1.data)
+    (hAro : A.ro = roH) (hg60 : g 60 = BitVec.ofNat 64 c.a.height) {S : SState} (hm : Match
+        (A.envAt k g st.data) S st1.data)
     {cs : List (SBool × Bool)} (hcs : CondsOk (A.envAt k g st.data) cs) {lim : List (Nat × Nat × Nat)}
     (hlim : writesWithin S lim = true) (hl : ∀ q ∈ lim, q.1 = 0 ∧ (q.2.2 ≤ 2272 ∨ 2272 + 16 * i ≤ q.2.1))
     (hArr : ArrAt c 2272 i st.data.dmem)
@@ -360,7 +361,8 @@ theorem toM1 {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hmc : MemcpySpec Sr) {g : Na
             (.inr (show 80 + 2192 ≤ 2272 + x by omega))), hmem⟩).mono fun _ h => ⟨_, h⟩
 
 omit hp in
-/-- **Column `i` of the padding block**, from a leaf of a turn of the padding block: the columns before and the array's
+/-- **Column `i` of the padding block**, from a leaf of a turn of the padding block: the columns before and the
+array's
 copy kept (the leaf writes off them), column `i` the padding row's word `i`. -/
 theorem pad_leaf {i : Nat} (hi : i < 137) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState} (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) A P g st)

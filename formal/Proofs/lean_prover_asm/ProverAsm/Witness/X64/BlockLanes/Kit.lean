@@ -189,7 +189,8 @@ theorem rsp_call (hrs : c.rs = rs) {d d1 : MachineData} {S : SState}
 
 /-- **A call of a stop entry, reached by a walk from a cut**: the leaf at one of `stopSites` with
 RSP the frame and the alignment `8` in RDI is at a failed allocation's stop. -/
-theorem stop_leaf {m0 : MachineData} {rel : Option (BitVec 64 → Prop)} (hp : Placed ProverX64V3Clmul.KeccakGkr.WitnessBlockLanesInto.code k)
+theorem stop_leaf {m0 : MachineData} {rel : Option (BitVec 64 → Prop)}
+    (hp : Placed ProverX64V3Clmul.KeccakGkr.WitnessBlockLanesInto.code k)
     {st' : MachineState} (hA : At2 k m0 48 Out H c P g st rel) (hrs : c.rs = rs) {S : SState}
     (hm : Match (c.envAt k g st.data) S st'.data) (hregs : S.reg .rsp = some (.ptr 6 8) ∧ S.reg .rdi = some (.lit 8))
     {i : Nat} (hi : i ∈ stopSites) (hpc : st'.pc = Host.addrOf (k + i)) :

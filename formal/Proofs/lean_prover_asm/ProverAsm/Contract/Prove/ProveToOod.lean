@@ -42,8 +42,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Layout ProverAsm.Contra
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Build.X64 (gPowInitVtableLabel)
 open ProverAsm.Commit.X64.Keep (jobStack commitStack stack_eqs)
-open ProverAsm.Contract.Prove.PlacedCode (RunCode ListPlaced runCode)
-open ProverAsm.Contract.Prove.PlacedMore (MorePlaced)
+open ProverAsm.Contract.Prove.PlacedCode (RunCode ListPlaced MorePlaced runCode)
 open ProverAsm.Model.End (HeapBlock EntryTypes)
 open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Model.Orch (Execution Blocks Callees)

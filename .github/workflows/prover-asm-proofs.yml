@@ -115,6 +115,10 @@ jobs:
       - name: Write the prover pin's assembly and alignment table (Bridge's default targets read them)
         if: inputs.targets == ''
         run: formal/Bridge/rustc_prover/pin.sh
+      - name: Write the image's lists from the pinned assembly (the proofs' default targets read them)
+        if: inputs.targets == ''
+        run: python3 -I formal/Proofs/lean_prover_asm/scripts/image-gen.py
+      # `place-gen.py` reads the image's lists. The scan reads what both scripts wrote.
       - name: Write the host of the pinned functions (`ProverAsmWitnessPlace` reads it)
         if: inputs.targets == ''
         run: |
@@ -198,8 +202,8 @@ jobs:
           Proofs/lean_prover_asm/run/test-inventory-gen.sh
           Bridge/rustc_prover/ingest/rodata.sh --check > /dev/null
       # The gates fail on a real change: a changed instruction or relocation against the ingestion, a changed shared
-      # function or alignment file, a changed module of the generated host, a flipped byte of the known answers, and a
-      # changed statement that still elaborates against its proofs. A hypothesis that no proof uses is listed there as one.
+      # function or alignment file, a changed module of the generated host or of the image's lists, a flipped byte
+      # of the known answers, and a changed statement that still elaborates against its proofs. A hypothesis that no proof uses is listed there as one.
       - name: Run the gate mutation tests
         if: inputs.targets == ''
         working-directory: formal/Proofs/lean_prover_asm

@@ -296,7 +296,8 @@ public theorem rloop_iter {Rd Wr : BitVec 64 → Prop} (hp : Placed code k) {A S
   have hc := rl_cond h
   have hcB := h.cB
   refine ProverAsm.Runtime.walk_thenIn hp hw hwf (.of ⟨ProverAsm.Runtime.rwIn fun i hi ↦ hd _ (inRange_sub hcB hB hi),
-    ProverAsm.Runtime.roIn (show 1 ∈ [1] by decide) fun i hi ↦ hs _ (inRange_sub hcB hB hi), trivial⟩) ⟨trivial, trivial, trivial⟩ rfl (rl_match h)
+    ProverAsm.Runtime.roIn (show 1 ∈ [1] by decide) fun i hi ↦ hs _ (inRange_sub hcB hB hi), trivial⟩) ⟨trivial,
+        trivial, trivial⟩ rfl (rl_match h)
     ⟨fun st hl ↦ ?_, fun st hl ↦ ?_, trivial⟩
   all_goals
     obtain ⟨hm, ⟨hcs, -⟩, hpc⟩ := hl

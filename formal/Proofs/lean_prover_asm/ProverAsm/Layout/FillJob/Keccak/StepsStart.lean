@@ -144,14 +144,16 @@ theorem step_c0 (hp : Placed code k) (hJ : Start J) {Sm : Nat} (hms : J.rt.budge
         omega⟩
     rw [hf J 1 (by decide)]
     have hns : ∀ i < 8 * runRows * 137, ¬ (InRange (rspOf J.m0 + BitVec.ofNat 64 3592) 6400
-        (rspOf J.m0 + BitVec.ofNat 64 (bufOff + i)) ∨ scratch st1.data Sm (rspOf J.m0 + BitVec.ofNat 64 (bufOff + i))) :=
+        (rspOf J.m0 + BitVec.ofNat 64 (bufOff + i)) ∨ scratch st1.data Sm (rspOf J.m0 + BitVec.ofNat 64
+            (bufOff + i))) :=
       fun i hi h => h.elim (fun h => by
         have := hin _ h
         rw [frame_off_toNat hJ (hbuf i hi)] at this
         simp only [bufOff] at this
         omega) (frame_not_scratch hJ hSm hrsp1 (hbuf i hi))
     refine ⟨⟨common_call hJ hSm hrsp1 hC1 (W := fun q => InRange (rspOf J.m0 + BitVec.ofNat 64 3592) 6400 q)
-        (fun q h => ?_) (keep_off hJ (by decide) (by decide)) hso2 (hdf2.trans hC1.2.1.symm) fun x hx => ek _ x (List.mem_cons_of_mem 17 hx), hlt,
+        (fun q h => ?_) (keep_off hJ (by decide) (by decide)) hso2 (hdf2.trans hC1.2.1.symm) fun x hx => ek _ x
+            (List.mem_cons_of_mem 17 hx), hlt,
       ⟨?_, ?_, ?_, ?_, ?_, ?_⟩, buf_same hJ fun i hi => (hso2 _ (hns i hi)).trans (hs1 i hi)⟩, fun j hj => ?_⟩
     · have hfnw := hJ.frame_noWrap
       obtain ⟨h1, h2⟩ := hin q h

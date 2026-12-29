@@ -87,7 +87,8 @@ theorem Ok.envRegs_ok (hx : Ok O x) : ∀ q ∈ envRegs O x, RegOk x q := by
   · exact hx.gotRegion
   · exact hx.envRegion m2 (Nat.zero_lt_succ _)
   · exact hx.envRegion m4 (Nat.zero_lt_succ _)
-  · have := hx.envRegion m3 (by simp only; rw [← hn, hr]; have := hx.colsPos; omega); rwa [hr, show 8 * 32 * x.kind.nCommittedColumns = 256 * O.nCols by omega] at this
+  · have := hx.envRegion m3 (by simp only; rw [← hn, hr]; have := hx.colsPos; omega); rwa [hr,
+        show 8 * 32 * x.kind.nCommittedColumns = 256 * O.nCols by omega] at this
   · have := hx.envRegion m5 (by simp only; rw [← hn]; have := hx.colsPos; omega); rwa [← hn] at this
 
 /-- **Column `c`'s entry of the windows' array.** -/
@@ -171,7 +172,8 @@ theorem wf_of_regs (hx : Ok O x) {env : Env} {E : List (BitVec 64 × Nat)}
   · rcases get r b n h with ⟨rfl, rfl, rfl⟩ | ⟨h0, hl, -⟩
     · rcases get r' b' n' h' with ⟨rfl, -⟩ | ⟨-, -, hq⟩
       · exact absurd rfl hne
-      · exact apart_of_bytes (by omega) hq.1 (fun i hi ↦ (hx.frameByte hi).1) fun j hj ↦ fun h ↦ (hq.2.2.1 j hj).2 (.inl h)
+      · exact apart_of_bytes (by omega) hq.1 (fun i hi ↦ (hx.frameByte hi).1) fun j hj ↦ fun h ↦ (hq.2.2.1 j hj).2
+            (.inl h)
     · exact absurd (hro r h0 hl) hr
 
 /-- The regions of a cut apart from the outer memory. -/
@@ -214,7 +216,8 @@ theorem fresh_of_regs (hx : Ok O x) {B : Cut2} {g' : Nat → BitVec 64} {d : Mac
   have hl := (List.getElem?_eq_some_iff.mp hb).1
   have hq := hE _ (List.mem_of_getElem? hb)
   have hfr := hx.frame_ok
-  refine ⟨fun i hi ↦ hk _ (hq.2.2.1 i hi).1, hq.2.1, fun r2 b2 n2 hne hb2 hro2 ↦ ?_, fun _ i hi ↦ hx.notOut (hq.2.2.1 i hi).2,
+  refine ⟨fun i hi ↦ hk _ (hq.2.2.1 i hi).1, hq.2.1, fun r2 b2 n2 hne hb2 hro2 ↦ ?_, fun _ i hi ↦ hx.notOut
+      (hq.2.2.1 i hi).2,
     fun h ↦ by rw [hborn] at h; cases h⟩
   have hr2 : r2 = 0 := by
     rcases hro2 with h | h
@@ -228,7 +231,8 @@ theorem fresh_of_regs (hx : Ok O x) {B : Cut2} {g' : Nat → BitVec 64} {d : Mac
   rw [hreg] at hb2
   simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb2
   obtain ⟨rfl, rfl⟩ := hb2
-  have := apart_of_bytes (P := fun p ↦ ¬ scratchRet x.m0 x.S p) hq.1 (by omega : 0 < O.fsz + 8) (fun j hj ↦ fun h ↦ (hq.2.2.1 j hj).2 (.inl h)) fun i hi ↦ not_not.mpr (hx.frameByte hi).1
+  have := apart_of_bytes (P := fun p ↦ ¬ scratchRet x.m0 x.S p) hq.1 (by omega : 0 < O.fsz + 8) (fun j hj ↦ fun h ↦
+      (hq.2.2.1 j hj).2 (.inl h)) fun i hi ↦ not_not.mpr (hx.frameByte hi).1
   unfold Apart; omega
 
 omit [Kraken.Labels] in
@@ -241,7 +245,8 @@ theorem inLim0 {env : Env} (h0 : env.regions[0]? = some (x.fr O, O.fsz + 8)) {lo
   subst hq
   rw [h0, Option.some.injEq, Prod.mk.injEq] at hb
   obtain ⟨rfl, rfl⟩ := hb
-  obtain ⟨i, hi, e⟩ := addr_of_range (n := O.fsz + 8) (Nat.le_trans (Nat.le_add_right _ _) h1) (by simp only at h2; omega)
+  obtain ⟨i, hi, e⟩ := addr_of_range (n := O.fsz + 8) (Nat.le_trans (Nat.le_add_right _ _) h1)
+      (by simp only at h2; omega)
   exact ⟨i, hi, e⟩
 
 /-- **A write in the frame is on the claim's stack.** -/

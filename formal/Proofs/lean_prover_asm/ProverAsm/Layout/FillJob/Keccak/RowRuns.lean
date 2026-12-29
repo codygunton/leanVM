@@ -9,7 +9,8 @@ public import ProverAsm.Layout.FillJob.Keccak.RowFrame
 
 Count `q`'s index is a frame word the code copied from the trace row, and its word goes to a frame word (`qL q`, the
 frame words at its cuts). Its `gpow[x]` and `TABLES.0[x]` loads are one cut, `rGq q`; from both tables' loads (`rTq q`)
-the walk reverses the operands (`rRq q`) and multiplies inline. `QChk`, `RqChk` and `TqChk` are the checks of the three
+the walk reverses the operands (`rRq q`) and multiplies inline. `QChk`, `RqChk` and `TqChk` are the checks of the
+three
 walks; `q_step` and `tq_step` their steps.
 -/
 

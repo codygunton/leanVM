@@ -3,7 +3,6 @@ module
 public import Bridge.ProverAsm.StatementX64.Functions
 public import ProverAsm.Commit.X64.Keep.CommitCode
 public import ProverAsm.Contract.Prove.LayoutPlaced
-public import ProverAsm.Contract.Prove.PlacedMore
 public import ProverAsm.Layout.X64.Build.Run
 public import ProverAsm.Layout.X64.Build.S3.Fail
 public import ProverAsm.Layout.X64.Build.S4.Fills
@@ -18,7 +17,8 @@ premise on placed code of the run from Prove's entry to the commitment holds (`R
 `prove_execution`, the build, its callees, the tables' methods, `layout_of`, the drops and the commitment.
 
 **`layout_of` also runs code that the list does not have**: the drop of a `BTreeMap<usize, u64>` and the sort of its
-pairs. Their placement is a premise of its own, `MorePlaced`, on the small list `proverFunctionsMore`.
+pairs. Their placement is a premise of its own, `MorePlaced`, on the small list `proverFunctionsMore`. The two premises
+and the code of `layout_of` from them are in `LayoutPlaced`.
 
 Each function is found by its two places in the list, so the kernel compares no names.
 -/
@@ -26,22 +26,15 @@ Each function is found by its two places in the list, so the kernel compares no 
 namespace ProverAsm.Contract.Prove.PlacedCode
 
 open NativeRustcX64 ProverAsm.Statement.X64
-open ProverAsm.Bus.X64.LayoutTables (PlacedT)
-open ProverAsm.Bus.X64.LayoutOf.Tail.End (PlacedL)
 open ProverAsm.Bus.X64.Sort.IpnP (SortPlaced)
 open ProverAsm.Commit.X64.Absorb (CodePlaced absorbCode)
 open ProverAsm.Commit.X64.Keep (commitCode commitOnlyCode)
 open ProverAsm.Contract.Prove.EntryImage (LayoutCode)
-open ProverAsm.Contract.Prove.PlacedMore (MorePlaced)
 open ProverAsm.Layout.X64.Build
-open ProverAsm.Runtime.X64.Fmt (FmtPlaced)
 
 set_option Elab.async false
 
 @[expose] public section
-
-/-- **Each ingested function of the pinned prover is in the program.** -/
-def ListPlaced [Host] : Prop := ∀ f ∈ proverFunctions, ∃ k, Placed f.2 k
 
 /-- **The premises on placed code of the run from Prove's entry to the commitment**, with `prove_execution` at `cd`.
 `build` has one place of `Keccak.WitnessXor` for the two records that name it. The first three are the functions that
@@ -123,22 +116,6 @@ private theorem whirAt (h : ListPlaced) (b : Nat) {l : String} {F : Program} (hb
 private theorem witnessAt (h : ListPlaced) (b : Nat) {l : String} {F : Program} (hb : witnessFns[b]? = some (l, F)) :
     ∃ k, Placed F k := placed_at h 15 rfl hb
 
-/-- **The code of `format!`** from the list. -/
-theorem fmtPlaced (h : ListPlaced) : FmtPlaced where
-  inner := runtimeAt h 26 rfl
-  write := runtimeAt h 24 rfl
-  writeStr := runtimeAt h 57 rfl
-  reserve := runtimeAt h 46 rfl
-  grow := isaAt h 37 rfl
-  pad := runtimeAt h 17 rfl
-  padIntegral := runtimeAt h 18 rfl
-  writePrefix := runtimeAt h 25 rfl
-  strVerifier := runtimeAt h 20 rfl
-  strCore := runtimeAt h 19 rfl
-  string := runtimeAt h 21 rfl
-  usize := runtimeAt h 23 rfl
-  u32 := runtimeAt h 22 rfl
-
 /-- **The functions of `ipnsort`** from the list. -/
 theorem sortPlaced (h : ListPlaced) : SortPlaced where
   ipn := witnessAt h 18 rfl
@@ -165,89 +142,6 @@ theorem fillsCode (h : ListPlaced) : S4.FillsCode where
   frob := fieldAt h 8 rfl
   pad := ⟨witnessAt h 42 rfl, witnessAt h 43 rfl, witnessAt h 41 rfl, witnessAt h 44 rfl, witnessAt h 40 rfl⟩
   count := ⟨witnessAt h 39 rfl, witnessAt h 35 rfl, witnessAt h 36 rfl, witnessAt h 37 rfl, witnessAt h 38 rfl⟩
-
-/-- **`layout_of`'s own callees** from the list and `MorePlaced`. -/
-theorem placedL (h : ListPlaced) (e : MorePlaced) : PlacedL where
-  grow := busAt h 44 rfl
-  reserve := runtimeAt h 47 rfl
-  finish := runtimeAt h 13 rfl
-  reserveV := runtimeAt h 51 rfl
-  finishV := isaAt h 38 rfl
-  bytecode := witnessAt h 16 rfl
-  offset := witnessAt h 17 rfl
-  coordMap := busAt h 57 rfl
-  extend := busAt h 45 rfl
-  count1 := witnessAt h 29 rfl
-  count2 := witnessAt h 25 rfl
-  count3 := witnessAt h 26 rfl
-  count4 := witnessAt h 27 rfl
-  count5 := witnessAt h 28 rfl
-  dropPairs := busAt h 60 rfl
-  dropTable := verifierAt h 48 rfl
-  dropForms := verifierAt h 43 rfl
-  dropMap := e.at 0 rfl
-  driftMain := e.at 1 rfl
-  drift := e.at 4 rfl
-  dropTables := verifierAt h 49 rfl
-  dropFlushes := verifierAt h 27 rfl
-  dropForm2 := verifierAt h 31 rfl
-  fromIter := busAt h 54 rfl
-  coordVec := busAt h 61 rfl
-  offsets := verifierAt h 55 rfl
-  insertion := verifierAt h 59 rfl
-  sortMain := verifierAt h 62 rfl
-  quick := verifierAt h 61 rfl
-  driftSort := verifierAt h 60 rfl
-  sort0 := verifierAt h 56 rfl
-  sort2 := verifierAt h 57 rfl
-  sort3 := verifierAt h 58 rfl
-
-/-- **`tables()` and its callees** from the list. -/
-theorem placedT (h : ListPlaced) : PlacedT where
-  tables := verifierAt h 52 rfl
-  keccakF := verifierAt h 16 rfl
-  arith := verifierAt h 26 rfl
-  col := verifierAt h 21 rfl
-  stateDerived := verifierAt h 14 rfl
-  named := verifierAt h 63 rfl
-  addScaled := verifierAt h 15 rfl
-  formAdd := verifierAt h 0 rfl
-  dyingNext := verifierAt h 5 rfl
-  dropForms := verifierAt h 31 rfl
-  mul := verifierAt h 54 rfl
-  clmul := verifierAt h 3 rfl
-  square := verifierAt h 2 rfl
-  prod := verifierAt h 46 rfl
-  pair := verifierAt h 13 rfl
-  clone := verifierAt h 6 rfl
-  concat := verifierAt h 28 rfl
-  extend := verifierAt h 39 rfl
-  cols9 := verifierAt h 25 rfl
-  cols5 := verifierAt h 24 rfl
-  cols4 := verifierAt h 23 rfl
-  cols3 := verifierAt h 22 rfl
-  slot := verifierAt h 9 rfl
-  limb := verifierAt h 8 rfl
-  layoutLimb := verifierAt h 45 rfl
-  iterDrop := verifierAt h 34 rfl
-  valueColumn := verifierAt h 53 rfl
-  memory := verifierAt h 10 rfl
-  memoryIfAny := verifierAt h 12 rfl
-  bytecode := verifierAt h 7 rfl
-  memoryCols := verifierAt h 11 rfl
-  hint := verifierAt h 18 rfl
-  hintInner := verifierAt h 19 rfl
-  counted := verifierAt h 1 rfl
-  reserve := runtimeAt h 51 rfl
-  finish := isaAt h 38 rfl
-  formsGrow := verifierAt h 32 rfl
-  format := fmtPlaced h
-
-/-- **The placed code of `layout_of`** (81 functions) from the list and `MorePlaced`. -/
-theorem layoutCode (h : ListPlaced) (e : MorePlaced) : LayoutCode where
-  code := witnessAt h 15 rfl
-  callees := placedL h e
-  tables := placedT h
 
 /-- The codes of the commitment's sink. -/
 private theorem absorb_placed (h : ListPlaced) : CodePlaced absorbCode :=
@@ -330,7 +224,7 @@ theorem runCode (h : ListPlaced) (e : MorePlaced) {cd : Nat}
       ⟨c1, c2, sortPlaced h, c3, c4, h5⟩⟩
     alloc := isaAt h 42 rfl
     fills := fillsCode h
-    layout := layoutCode h e
+    layout := layoutCode h e.layout
     commit := commitPlaced h
     dropTrace := executeAt h 85 rfl
     dropLayout := witnessAt h 14 rfl

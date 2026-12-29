@@ -9,13 +9,14 @@ public import ProverAsm.Runtime.Mono
 public import ProverX64V3Clmul.Execute.SegWalk.HeldAgree
 public import ProverX64V3Clmul.Execute.WalkMem.Callees
 public import ProverX64V3Clmul.Execute.WalkMem.Contract
+public import ProverX64V3Clmul.Execute.WalkMem.ContractIn
 
 /-!
 # A call on the `Mem` leaves the hole alone (x86-64)
 
 `segments::run`'s merge calls `Mem::grow` and `Mem::link` and carries the hole itself (`HoleKept`). A
 callee's contract at every runtime `rt.holed H` that also owns bytes `H` of the hole
-(`ProverAsm/Runtime/Holed.lean`) gives it, as `WalkMemSpec.of_holed` does for the walk.
+(`ProverAsm/Runtime/Holed.lean`) gives it, as `WalkMemSpecIn.of_holed` does for the walk.
 
 - `MemCallPre.holed`, `LinkPoolsOk.holed`: a call's precondition at `rt.holed H`, `H` unmapped;
 - `MemCallPost.unholed`: its return there is one at `rt`, `H` unmapped still;

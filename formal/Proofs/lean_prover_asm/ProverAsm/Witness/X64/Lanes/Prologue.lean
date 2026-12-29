@@ -319,7 +319,9 @@ theorem prologue_spec {k : Nat} (hp : Placed code k) (h : c.Ok) :
   have hF := h.F_facts; have hS := h.rsp0_ge; have hSd : c.S = c.S' + 1328 := rfl; have hP := h.toNat_push
   walk_thenRun hp wP h.pEnv_wf (.of ⟨ProverAsm.Runtime.rwIn (h.stack_in (a := c.F) (n := 1248) (by omega) (by omega)),
     ProverAsm.Runtime.rwIn (h.stack_in (a := c.rsp0 - 48#64) (n := 56) (by omega) (by omega)),
-    ProverAsm.Runtime.roIn (show 2 ∈ [2] by decide) fun i hi ↦ .inr (.inr (.inr (.inl ⟨(".LCPI214_5", [255, 0], 1), by simp [lanesTables], inRange_ofNat hi (by decide)⟩))), trivial⟩) ⟨trivial, trivial⟩ rfl h.pEnv_match ⟨fun _ hl ↦
+    ProverAsm.Runtime.roIn (show 2 ∈ [2] by decide) fun i hi ↦ .inr (.inr (.inr (.inl ⟨(".LCPI214_5", [255, 0], 1),
+        by simp [lanesTables], inRange_ofNat hi (by decide)⟩))), trivial⟩) ⟨trivial, trivial⟩ rfl h.pEnv_match
+        ⟨fun _ hl ↦
     .done _ ⟨hl.2.2, h.prologue_leaf hl.1⟩, trivial⟩
 
 end

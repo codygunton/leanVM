@@ -114,7 +114,8 @@ theorem bufIs_zero {d : DataMem} {a : BitVec 64} (h : BytesAt d a (List.replicat
       h (8 * j + i) (by simp only [List.length_replicate, blockBytes]; omega)]
     simp
 
-/-- A byte of a block that the claim holds is not its own at the entry: not its stack's, nor its tasks' blocks' of the column. -/
+/-- A byte of a block that the claim holds is not its own at the entry: not its stack's, nor its tasks' blocks' of the
+column. -/
 theorem Ok.blockByte (hx : Ok x) {bs : List (BitVec 64 × Nat)} {d : DataMem} (h : Held x bs d)
     {b : BitVec 64 × Nat} (hb : b ∈ bs) {p : BitVec 64} (hp : InRange b.1 b.2 p) :
     x.Oth p ∧ ¬ scratchRet x.m0 x.S p ∧ ¬ x.Mine p := by
@@ -314,7 +315,8 @@ theorem c98_step (hx : Ok x) (hspec : SliceSpec x.rt k) {g : Nat → BitVec 64} 
       simp only [c507, base, labs, List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl <;> rfl)
     (baseAliases_ok rfl rfl (by rw [f26, f21])) (frameAlign_ok hx rfl rfl f20) rfl ?_,
-    hso.mono fun p hp ↦ hp.elim (fun h ↦ (held_rd (b := (g 32, blockBytes)) (by simp) h).2) fun h ↦ .inr (.inl (hWs p h)), hkept⟩
+    hso.mono fun p hp ↦ hp.elim (fun h ↦ (held_rd (b := (g 32, blockBytes)) (by simp) h).2) fun h ↦ .inr (.inl
+        (hWs p h)), hkept⟩
   · rcases hWsub a ha with h | h | h
     · exact .inr (.inr (.inl h))
     · exact .inr (.inr (.inr h))

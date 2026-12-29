@@ -30,8 +30,8 @@ structure Callees1856 [Host] (kr kf kb kl kn : Nat) : Prop where
   lanes : Placed ProverX64V3Clmul.KeccakGkr.Closure0Closure1.code kl
   linear : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kn
 
-/-- **118 to 1856, or a failed allocation**: no panic and no capacity overflow. The allocator takes `Sl` bytes of stack,
-the runtime's functions that the build calls `Sr`, the sort `Ss`. -/
+/-- **118 to 1856, or a failed allocation**: no panic and no capacity overflow. The allocator takes `Sl` bytes of
+stack, the runtime's functions that the build calls `Sr`, the sort `Ss`. -/
 theorem build_1856_fail [Host] {rt : Runtime} {S Sl Sr Ss Sd : Nat} {σ0 : RtState} {T : Nat}
     {pool wp cell tb : BitVec 64}
     {sc : Scratches} {a : BuildArgs} {cd kt kj kr kf kb kl kn : Nat} {m0 : MachineData} (hp : Placed code cd)

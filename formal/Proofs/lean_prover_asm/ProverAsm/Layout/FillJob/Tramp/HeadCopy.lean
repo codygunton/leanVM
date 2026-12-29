@@ -373,7 +373,8 @@ theorem c761_copy (hb : BufOk O) (hx : Ok O x) (hspec : x.rt.budget ≤ x.Sm)
     · show (srcS O).eval E = _
       rw [hsrc, e35, srcOf]
   refine (hx.colMemcpy (t := tk g) (c := col g) hb hspec hA hreg hd rfl hm hpc rfl hok (le_refl _) rfl
-    (by rw [hreg']; rfl) rfl (fun st2 ↦ colCut_aliases rfl hreg' hR' h35' h36') hT.1 hts hcol hne (by omega) rdi rsi rdx rsp hM hW hBuf
+    (by rw [hreg']; rfl) rfl (fun st2 ↦ colCut_aliases rfl hreg' hR' h35' h36') hT.1 hts hcol hne
+        (by omega) rdi rsi rdx rsp hM hW hBuf
     fun d2 hM2 hW2 hBuf2 ↦ ?_).monoR fun st2 h ↦ ⟨_, h, htk, hcl⟩
   rw [Nat.zero_add] at hW2
   refine ⟨⟨hR', hT', hC', hM2, ?_, by rw [htk]; exact hBuf2⟩, hCp⟩

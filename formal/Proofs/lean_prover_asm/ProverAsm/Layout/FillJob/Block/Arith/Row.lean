@@ -71,12 +71,14 @@ theorem row_step (hst : B.Stops) (hp : Placed code k) (hpre : B.Pre (shape isXor
     {st : MachineState}
     (hA : At2 k B.m0 8 (B.Out (shape isXor)) (fun _ _ => False) rowC
       (AtRow isXor B) g st) :
-    Eventually (B.tr (shape isXor)) (fun st' => Done (shape isXor) B k ProverAsm.Contract.Layout.FillJobArith.arithTl st' ∨
+    Eventually (B.tr (shape isXor)) (fun st' => Done
+        (shape isXor) B k ProverAsm.Contract.Layout.FillJobArith.arithTl st' ∨
       ∃ g', At2 k B.m0 8 (B.Out (shape isXor)) (fun _ _ => False) opC
         (AtOp isXor B) g' st' ∧ g' 26 = g 26) st := by
   obtain ⟨hgh, hcom, j, hrow, hra⟩ := hA.p
   have hc : (shape isXor).IsCut rowC = true := by cases isXor <;> decide
-  refine At2.walkR (B.lift (shape isXor)) hp hA (cut_in hpre hS8 hc hA) (cuts := cuts) (jt := jumpTable code) wRow ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkR (B.lift (shape isXor)) hp hA (cut_in hpre hS8 hc hA) (cuts := cuts) (jt := jumpTable code) wRow
+      ⟨trivial, trivial, trivial⟩ ?_
   have r0 := wRow_stops
   obtain ⟨g18, g19, g20, g21, g22⟩ := hgh
   obtain ⟨hsr, hnwR, hrR⟩ := hra
@@ -140,7 +142,8 @@ theorem row_step (hst : B.Stops) (hp : Placed code k) (hpre : B.Pre (shape isXor
     have hal := hA.m.aliases rowA 7 0 (by rfl)
     rw [show E.base 7 = g 23 from rfl, show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero] at hal
     rw [← hal]
-    show g 37 + g 51 * BitVec.ofNat 64 8 = BinOp.apply .add .W64 (g 37) (BinOp.apply .mul .W64 (g 51) (BitVec.ofNat 64 8))
+    show g 37 + g 51 * BitVec.ofNat 64 8 = BinOp.apply .add .W64 (g 37) (BinOp.apply .mul .W64 (g 51)
+        (BitVec.ofNat 64 8))
     rw [add64, mul64]
   have hopReads : ∀ i < 48, B.a.reads (off pb (48 * (row isXor B j).pc) + BitVec.ofNat 64 i) := fun i hi =>
     mem_of_restrictTo (hopR.1 i hi)

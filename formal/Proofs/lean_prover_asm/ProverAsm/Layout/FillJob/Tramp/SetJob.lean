@@ -44,7 +44,8 @@ theorem frameAt : ∀ x : Ctx, x.kind = .set → ∀ t m, StdFrame O x t m → F
 section
 variable [Host] {k : Nat}
 
-/-- **`SET`'s fill's claims, confined**, under its block closure's contract, with `Sb` and `Sm` bytes of stack below its
+/-- **`SET`'s fill's claims, confined**, under its block closure's contract, with `Sb` and `Sm` bytes of stack below
+its
 frame. -/
 theorem set_run (hp : Placed ProverX64V3Clmul.Witness.Closure0Closure22.code k) {rt : Runtime} {S Sb Sm : Nat}
     (hspec : FillJobSet.SetBlockIn rt Sb) (hmc : rt.budget ≤ Sm) (hS : O.fsz + Sb + Sm + 16 ≤ S) (T : Nat) (y : FillEnv)

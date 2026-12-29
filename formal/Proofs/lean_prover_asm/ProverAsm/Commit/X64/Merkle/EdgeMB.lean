@@ -90,10 +90,10 @@ theorem stepM (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (le
         Base (R (left nl 4 g)) σ0 m0 nl rw dw lw σ'' (gC [] [(.rax, 30)] [] (cM.envAt k g st.data) st2.data) st2.data :=
       fun σ'' hf hkeep => ⟨⟨hf, hdf2, hbase.cm.pow, hbase.cm.cut, hbase.cm.len⟩,
         ⟨hbase.nodes.ne, hbase.nodes.al, hbase.nodes.blk.keep hkeep⟩, hbase.args, hlh2⟩
-    rcases hal.2 with ⟨h0', hlive⟩ | ⟨hne, hH, halign, hlive⟩
+    rcases hal.2 with ⟨h0', hlive⟩ | ⟨hne, hH, -, hlive⟩
     · exact ⟨σ', hbase2 σ' (rtF_post hrtf1 hk hal.1 hal.2.2 (fun _ h => h.elim) (keeps_eq hlive) (new_eq hlive))
         (keeps_eq hlive), hmf, .inl ⟨h0', hfull h0'⟩⟩
-    · have hblk := blk_alloc hrtf1 hk hH halign (by omega) hlive
+    · have hblk := blk_alloc hrtf1 hk hH (by omega) hlive
       exact ⟨σ', hbase2 σ' (rtF_post hrtf1 hk hal.1 hal.2.2 (fun _ h => h.elim) (keeps_cons hlive) (new_cons hlive hblk))
         (keeps_cons hlive), hmf, .inr ⟨hne, hblk, apart_new hH (fun _ h => h) (by omega) hrtf1
           hbase.nodes.blk.live (lenOf_pos32 hbase.cm.pow) hbase.nodes.blk.noWrap⟩⟩

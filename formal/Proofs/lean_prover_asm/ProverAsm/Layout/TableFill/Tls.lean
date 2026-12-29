@@ -39,7 +39,8 @@ structure HeadShape (O : Offs) (A : Cut2) : Prop where
   dirty : ∀ q ∈ A.dirty, q = (0, 0, O.fsz) ∨ q = (10, 0, 8)
 
 /-- **After `__tls_get_addr`'s return** (`Sr` bytes of stack for it): memory at the call `MemAt`, the runtime's
-return from there, the live blocks the entry's, the direction flag clear, the hole still unmapped, ghost `res` the thread's block. -/
+return from there, the live blocks the entry's, the direction flag clear, the hole still unmapped, ghost `res` the
+thread's block. -/
 def AfterTls [Kraken.Labels] (c : Call) (Sr res : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ d1 σ', MemAt c d1 ∧ RtPost c.rt Sr c.σ σ' (fun _ => False) d1 d ∧ σ'.live = c.σ.live ∧ d.df = false ∧
     HoleKept d1 d ∧ g res = c.tb
@@ -238,8 +239,10 @@ theorem tls_call (hO : OffsOk O c) {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (htls :
     have e : gC σ [(.rax, res)] [] env st2.data res = st2.data.regs.get64 .rax := by simp [gC]
     rw [e, show st2.data.regs.get64 .rax = reg st2.data .rax from rfl, hrax.1]
     exact BitVec.add_zero _
-  have heff := CallEff.of_rt_in (E := env) (Out := Out O c) (B := B) (g' := gC σ [(.rax, res)] [] env st2.data) (p := 11) (clim := []) hpost
-    (Kept.toRel (rel := rtRel c.σ.own) hk1) (fun a h => .inl h) (fun a h => .inl (.inl h)) (fun a h => .inl (hscr a h)) (fun _ h => h.elim)
+  have heff := CallEff.of_rt_in (E := env) (Out := Out O c) (B := B) (g' := gC σ [(.rax, res)] [] env st2.data)
+      (p := 11) (clim := []) hpost
+    (Kept.toRel (rel := rtRel c.σ.own) hk1) (fun a h => .inl h) (fun a h => .inl (.inl h)) (fun a h => .inl
+        (hscr a h)) (fun _ h => h.elim)
     (fun r b n hr i hi => hm.kept_ro hA.wf _ (hA.wf.mapped r b n hr i hi)) happ
   let envB := B.envAt k (gC σ [(.rax, res)] [] env st2.data) st2.data
   have hbB : ∀ r j n, (rsH O)[r]? = some (j, n) → j < 26 → envB.base r = env.base r := fun r j n h hj =>

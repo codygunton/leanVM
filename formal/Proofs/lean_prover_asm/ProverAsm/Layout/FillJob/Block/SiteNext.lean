@@ -254,7 +254,8 @@ theorem loC_val (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {c : Cut2} (hL : LoCut sh c)
   rw [h8, Nat.zero_add, load_word (x := LeanVM.Parameters.g ^ xv) (by rw [← hal]; exact hw)]
   exact congrArg kWord (gAt_of_le (B.a.ctx sh.kind) hle).symm
 
-/-- **A `TABLES` word** at a cut past the `Once` word, table `t < 2`, at index `i < 2^16` the walk computes, region `7 + t`
+/-- **A `TABLES` word** at a cut past the `Once` word, table `t < 2`, at index `i < 2^16` the walk computes,
+region `7 + t`
 its buffer. -/
 theorem tables_arg (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {c : Cut2} {e : Sym} (hC : CCut sh c e)
     (hA : At2 k B.m0 8 (B.Out sh) H c P g st)
@@ -335,7 +336,8 @@ theorem next_g (X : SiteIx sh K) (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) (hc : sh.Is
     rw [h42]
     exact ksAt_agree hks fun i hi => leaf_reads hpre hS8 hc hA hm hf
       (hksR i (by have h := hi; simp only [Array.length_toList] at h; exact h))
-  refine enter_g hpre hS8 hc hBg.1 hBg.2.1 hA hm hpc hok (hk 17 (by decide)) h39 hlt hnwG hksR (fun q hq => ?_) (fun q hq => ?_)
+  refine enter_g hpre hS8 hc hBg.1 hBg.2.1 hA hm hpc hok (hk 17 (by decide)) h39 hlt hnwG hksR (fun q hq => ?_)
+      (fun q hq => ?_)
     (site_of hgh hrow hk (com_leaf hpre hc hA hcom hm hf) (buf_leaf hpre hc hA hrow.2.2.2.2 hm hf) hTF
       ⟨hlt, h43, hks'⟩)
   · rw [hBg.2.2.1] at hq

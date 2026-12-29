@@ -49,7 +49,7 @@ sym_walk wStore13 := run code (jumpTable code) cuts 24 (store1S 3)
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {Stp : MachineState → Prop}
+variable [Host] {k : Nat} {W : (MachineState → Prop) → MachineState → Prop}
 
 omit [Host] in
 /-- The first half's limbs, from the lanes (ghosts 19 and 20). -/
@@ -66,7 +66,7 @@ abbrev σCount : List (Nat × Sym) := [(18, .bin .add .W64 (.load 1 232 8) (.lit
 
 /-- **The first half's store** at lane `4 c`, from `join1`, to `obs1`. -/
 theorem store1_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSpec)
-    (hR : Grows Stp c) {g : Nat → BitVec 64} {st : MachineState}
+    (hR : GrowsK W k c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At k c.m0 frameSize join1 (X c) (Pj c c.sponge c.h1) g st) {cc : Nat}
     (hcc : (g 18).toNat = cc) {S : SState} {st' : MachineState}
     (hm : Match (join1.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + obs1.i))
@@ -74,7 +74,7 @@ theorem store1_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexS
     (hfw : ∀ j < 240, findWrite 1 j S.mem =
       NativeRustcProverX64.Transcript.Observe.stored (.bin .add .W64 (.load 1 232 8) (.lit 1))
         (.var 19) (.var 20) (.lit 0) cc j) :
-    Eventually (step1 Host.exe) (Done Stp c) st' := by
+    Eventually (step1 Host.exe) (Done (W (RetP c)) c) st' := by
   have hlim : writesWithin S lim0 = true := by
     simp only [edgeOk, Bool.and_eq_true] at hok
     exact hok.2
@@ -97,9 +97,9 @@ theorem store1_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexS
 
 /-- **From `join1`**: the bound check passes, the first half is stored at lane `4 c`, `obs1`. -/
 theorem join1_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSpec)
-    (hR : Grows Stp c) {g : Nat → BitVec 64} {st : MachineState}
+    (hR : GrowsK W k c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At k c.m0 frameSize join1 (X c) (Pj c c.sponge c.h1) g st) :
-    Eventually (step1 Host.exe) (Done Stp c) st := by
+    Eventually (step1 Host.exe) (Done (W (RetP c)) c) st := by
   have hc4 := hA.p.2.1
   have hsh := shl_two hc4
   refine At.walk hp hA wJoin1 (by simp [AllOf, Stop.RetOk])
@@ -145,9 +145,9 @@ theorem join1_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSp
 
 /-- **After the first `duplex`**: the first half and the count, zero, reloaded, then `join1`. -/
 theorem afterDuplex1_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSpec)
-    (hR : Grows Stp c) {g : Nat → BitVec 64} {st : MachineState}
+    (hR : GrowsK W k c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At k c.m0 frameSize afterDuplex1 (X c) (Pd c c.sponge) g st) :
-    Eventually (step1 Host.exe) (Done Stp c) st := by
+    Eventually (step1 Host.exe) (Done (W (RetP c)) c) st := by
   obtain ⟨hfs, h4, hl, hfine, hdf⟩ := hA.p
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   refine At.walk hp hA wDuplex1 (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -180,7 +180,7 @@ abbrev entry0 : Cut :=
 /-- **From the entry**: the tag of `ground` is zero, then with four scalars waiting the call of
 `duplex` (`afterDuplex1`), else `join1`. -/
 theorem entry_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSpec)
-    (hR : Grows Stp c) : Eventually (step1 Host.exe) (Done Stp c) ⟨c.m0, Host.addrOf k⟩ := by
+    (hR : GrowsK W k c) : Eventually (step1 Host.exe) (Done (W (RetP c)) c) ⟨c.m0, Host.addrOf k⟩ := by
   let g := fixedG c.m0 frameSize
   have hfix : Fixed c.m0 frameSize g := ⟨fixedG_reg _ _, rfl, BitVec.sub_add_cancel _ _⟩
   have h5 : g 5 = c.ps := fixedG_reg _ _ .rdi
@@ -296,7 +296,7 @@ theorem add_root_in [Host] {k : Nat} (hp : Placed code k) {rt rt' : Runtime} {S 
   rw [hl]
   obtain ⟨⟨p1, p2, p3, p4⟩, p5⟩ := hpre
   exact entry_spec hp (c := ⟨⟨rt', S, σ, sponge, proof, openings, h, m0⟩, root, Cap⟩)
-    (Entry.of ⟨⟨p1, p2, ProverAsm.Runtime.RtPre.weak hw p3, p4⟩, p5⟩) hD ⟨hcap, rt, p3.2.1, hR⟩
+    (Entry.of ⟨⟨p1, p2, ProverAsm.Runtime.RtPre.weak hw p3, p4⟩, p5⟩) hD (W := fun _ => Stp) (Grows.toK k ⟨hcap, rt, p3.2.1, hR⟩)
 
 /-- **`add_root`, with its stops**: `add_root_spec` from `do_reserve_and_handle`'s contract for a condition `q`. When
 `q` holds the stop is a failed allocation, for a proof shorter than `2^61` bytes. -/

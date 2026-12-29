@@ -51,7 +51,8 @@ def initSlots : List (Nat × Nat) :=
 def initFrame (m : MachineData) : List Region := initSlots.map fun s ↦ (frameAt m s.1, s.2)
 
 /-- **The entry state**, with `S` bytes of stack below RSP: the direction flag clear, RSP `0` modulo `16`
-(`prove_execution`'s body: an aligned move writes `1216(%rsp)`), the enclosing frame's 2888 bytes from RSP data memory,
+(`prove_execution`'s body: an aligned move writes `1216(%rsp)`), the enclosing frame's 2888 bytes from RSP data
+memory,
 the round constants at their label, the IV at `184(%rbp)` and the public input at `(%r9)`; the bytes read apart from
 the stack and the frame (they may share bytes with each other: nobody writes them). -/
 structure InitPre [Kraken.Labels] (S : Nat) (iv pi : Digest256) (m : MachineData) : Prop where
@@ -74,10 +75,11 @@ def initWords (pi : Digest256) (m : MachineData) : List (Nat × BitVec 64) :=
   [(896, reg m .r8), (904, pi[3].toBitVec), (912, pi[0].toBitVec), (1336, pi[1].toBitVec),
     (128, pi[2].toBitVec), (112, frameAt m 1344), (144, frameAt m 480)]
 
-/-- **The state at the stop**: RSP and the callee-saved registers as at the start, all data memory kept; at
+/-- **The state at the stop**: RSP and the callee-saved registers as at the start; at
 `960(%rsp)` a `ProverState` whose sponge is the specification's initial one (`seeded`: the permutation of the IV and
-the public input, nothing waiting, no grind's challenge), its proof and openings empty; the spilled words; memory
-changed only on the stack below RSP and in the frame's slots `initSlots`. -/
+the public input, nothing waiting, no grind's challenge), its proof and openings empty; the spilled words; each byte
+off the stack below RSP and off the frame's slots `initSlots` as at the start. Of these regions it says no more, not
+that they are mapped. -/
 structure InitPost (S : Nat) (iv pi : Digest256) (m m' : MachineData) : Prop where
   df : m'.df = false
   rsp : rspOf m' = rspOf m

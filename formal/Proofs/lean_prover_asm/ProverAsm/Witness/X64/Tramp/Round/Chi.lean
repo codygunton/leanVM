@@ -250,7 +250,8 @@ theorem head_step (hp : Placed code k) {m : MachineData} {st u : BitVec 64} {U :
   obtain ⟨S, hw, hmem, hsi, hdi, h8, hr⟩ := headOk_spec (headWalk_ok L h.hL)
   have hwf := head_wf h
   have hm0 := head_match h
-  refine ProverAsm.Runtime.walk_thenIn hp hw hwf (.of ⟨ProverAsm.Runtime.roIn (show 0 ∈ [0] by decide) fun i hi ↦ hu _ (ProverAsm.Runtime.inRange_ofNat hi (by decide)), trivial⟩)
+  refine ProverAsm.Runtime.walk_thenIn hp hw hwf (.of ⟨ProverAsm.Runtime.roIn (show 0 ∈
+      [0] by decide) fun i hi ↦ hu _ (ProverAsm.Runtime.inRange_ofNat hi (by decide)), trivial⟩)
     ⟨trivial, trivial⟩ rfl hm0 ⟨fun s ⟨hm, _, hpc⟩ ↦ .done _ ⟨hpc, ?_⟩,
     trivial⟩
   -- Nothing written, the registers but RSI, RDI and R8 kept.
@@ -521,10 +522,12 @@ theorem inner_step (hp : Placed code k) {m : MachineData} {st u : BitVec 64} {U 
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
     rw [show (Sym.var j).eval (iEnv m st u L c) = (iEnv m st u L c).vars j from rfl] at hj
     rw [hj, addr_lit, show 4096 + (32 + 4096 * L) = 32 + 4096 * (L + 1) by omega]
-  refine ProverAsm.Runtime.walk_thenIn hp wI hwf (.of ⟨ProverAsm.Runtime.rwIn fun i hi ↦ hst _ (inRange_sub (by omega) (by decide) hi),
+  refine ProverAsm.Runtime.walk_thenIn hp wI hwf (.of ⟨ProverAsm.Runtime.rwIn fun i hi ↦ hst _ (inRange_sub
+      (by omega) (by decide) hi),
     ProverAsm.Runtime.roIn (show 1 ∈ [1, 2, 3] by decide) fun i hi ↦ hu _ (inRange_sub (by omega) (by decide) hi),
     ProverAsm.Runtime.roIn (show 2 ∈ [1, 2, 3] by decide) fun i hi ↦ hu _ (inRange_sub (by omega) (by decide) hi),
-    ProverAsm.Runtime.roIn (show 3 ∈ [1, 2, 3] by decide) fun i hi ↦ hu _ (inRange_sub (by omega) (by decide) hi), trivial⟩)
+    ProverAsm.Runtime.roIn (show 3 ∈ [1, 2, 3] by decide) fun i hi ↦ hu _ (inRange_sub (by omega) (by decide) hi),
+        trivial⟩)
     ⟨trivial, trivial, trivial, trivial⟩ rfl hm0
     ⟨fun s ⟨hm, hcs, hpc⟩ ↦ .done _ ?_, fun s ⟨hm, hcs, hpc⟩ ↦ .done _ ?_,
       fun s ⟨hm, hcs, hpc⟩ ↦ .done _ ?_, trivial⟩

@@ -83,7 +83,7 @@ theorem fine_facts {d : MachineData} (hk : Kept c.m0.dmem d.dmem) (hf : Fine c d
 
 end Entry
 
-variable [Host] {k : Nat} {Stp : MachineState → Prop}
+variable [Host] {k : Nat} {W : (MachineState → Prop) → MachineState → Prop}
 
 /-- The condition of the proof's room test (`jb .LBB154_5`): fewer than 32 bytes free. -/
 abbrev full : SBool :=
@@ -116,12 +116,12 @@ abbrev σRoom : List (Nat × Sym) :=
 
 /-- **With room**: from `obs2`'s leaf at `.LBB154_6`, the proof's block has 32 bytes free;
 `slot`, its region 3 in the proof's block. -/
-theorem room_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Grows Stp c) {g : Nat → BitVec 64}
+theorem room_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : GrowsK W k c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At k c.m0 frameSize obs2 (X c) (Pr c) g st) {S : SState}
     {st' : MachineState} (hm : Match (obs2.envAt k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + slot.i)) (hcond : full.eval (obs2.envAt k g st.data) = false)
     (hok : edgeOk σRoom obs2 slot 3 S [] = true) :
-    Eventually (step1 Host.exe) (Done Stp c) st' := by
+    Eventually (step1 Host.exe) (RetP c) st' := by
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   have h4 : g 4 = reg c.m0 .rsi := hA.fixed.regs .rsi
   have hwf := hA.wf
@@ -282,7 +282,7 @@ abbrev full32 : SBool := .cmp .ult .W64 (.bin .sub .W64 (.load 1 240 8) (.load 1
 /-- **Without room**: from `obs2`'s leaf at the call of `do_reserve_and_handle`, the call stops,
 or grows the proof's block (`ReserveSpec`) and returns to `grown`, region 3 the 32 bytes after the
 proof's in the new block. -/
-theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Grows Stp c)
+theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : GrowsK W k c)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize obs2 (X c) (Pr c) g st)
     {S : SState} {st1 : MachineState} (hm : Match (obs2.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (obs2.envAt k g st.data) k st1 (.call reserveSym 77))
@@ -290,7 +290,7 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Grows 
     (hrdi : S.reg .rdi = some (.ptr 1 240)) (hrsi : S.reg .rsi = some (.load 1 256 8))
     (hrdx : S.reg .rdx = some (.lit 32)) (hrsp : S.reg .rsp = some (.ptr 0 296))
     (hful : full32.eval (obs2.envAt k g st.data) = true) :
-    Eventually (step1 Host.exe) (Done Stp c) st1 := by
+    Eventually (step1 Host.exe) (Done (W (RetP c)) c) st1 := by
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   have h4 : g 4 = reg c.m0 .rsi := hA.fixed.regs .rsi
   have hwf := hA.wf
@@ -438,11 +438,9 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Grows 
     have hlenN : (BitVec.ofNat 64 c.proof.length).toNat = c.proof.length := by rw [BitVec.toNat_ofNat]; omega
     rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def, hlenN]; exact hle), hlenN] at hf
     omega
-  refine Eventually.bind (hR hfull st1.data hpre hrsi1 hrdx1) fun st2 h2 => ?_
-  rcases h2 with ⟨hpc2, hsp2, σ', pv, hrt2, hraw2, ⟨hroom, hcapB⟩, -, -, hbl2,
-    hby2, hlive2, hmoved, hvno, -, -, hdf2⟩ | hstop
-  swap
-  · exact .done _ (.inr hstop)
+  refine hR hfull st1.data hpre hrsi1 hrdx1 hpc.2 hrdi1 (RetP c) ?_
+  rintro st2 ⟨hpc2, hsp2, σ', pv, hrt2, hraw2, ⟨hroom, hcapB⟩, -, -, hbl2,
+    hby2, hlive2, hmoved, hvno, -, -, hdf2⟩
   obtain ⟨hsv, hinv, hla, hso2, hown, -⟩ := id hrt2
   have hso2' : SameOutside st1.data.dmem st2.data.dmem (Rres c st1.data) := by
     have h := hso2
@@ -709,13 +707,13 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Grows 
 
 
 /-- **From `obs2`**: the proof's room tested, then `slot` or the growth of the proof's block. -/
-theorem obs2_spec (hp : Placed code k) {c : Call} (he : Entry c) (hR : Grows Stp c)
+theorem obs2_spec (hp : Placed code k) {c : Call} (he : Entry c) (hR : GrowsK W k c)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize obs2 (X c) (Pr c) g st) :
-    Eventually (step1 Host.exe) (Done Stp c) st :=
+    Eventually (step1 Host.exe) (Done (W (RetP c)) c) st :=
   At.walk hp hA wObs2 (by simp [AllOf, Stop.RetOk]; rfl)
     ⟨fun st1 ⟨hm1, hc1, hpc1⟩ => reserve_leaf hp he hR hA hm1 hpc1 (by decide +kernel)
       (by decide +kernel) rfl rfl rfl rfl hc1.1,
-    fun st1 ⟨hm1, hc1, hpc1⟩ => room_leaf hp he hR hA hm1 hpc1 hc1.1 (by decide +kernel), trivial⟩
+    fun st1 ⟨hm1, hc1, hpc1⟩ => (room_leaf hp he hR hA hm1 hpc1 hc1.1 (by decide +kernel)).mono fun _ h => .inl h, trivial⟩
 
 end
 

@@ -44,7 +44,6 @@ structure After (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell
   live : b ∈ σ'.live
   fresh : ∀ q, InRange b.1 b.2 q → CallRel σ0 T sc (pv.block 1) m0.dmem q
   line : ∀ q, InRange b.1 b.2 q → ∀ i < T, ¬ InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q
-  hole : HoleKept m0 m'
 
 variable {rt : Runtime} {S : Nat} {σ0 σ' : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {msg : List K} {sponge : Sponge} {proof : List UInt8} {pv : VecHdr} {p : BitVec 64} {m0 m' : MachineData}

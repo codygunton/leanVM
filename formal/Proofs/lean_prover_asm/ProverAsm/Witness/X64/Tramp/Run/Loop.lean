@@ -60,7 +60,8 @@ theorem Ok.roundIn (hx : Ok x) {g : Nat → BitVec 64} {m : MachineData}
       List.mem_append_right _ (List.mem_map.mpr ⟨t, List.mem_append_left _ ht, rfl⟩), hq⟩,
     fun q hq ↦ tabIn q ⟨(ProverAsm.Statement.Keccak.rcLabel, ProverAsm.Statement.Keccak.rcBytes,
         ProverAsm.Statement.tableAlign ProverAsm.Statement.Keccak.rcLabel),
-      List.mem_append_right _ (List.mem_map.mpr ⟨(ProverAsm.Statement.Keccak.rcLabel, ProverAsm.Statement.Keccak.rcBytes),
+      List.mem_append_right _ (List.mem_map.mpr ⟨(ProverAsm.Statement.Keccak.rcLabel,
+          ProverAsm.Statement.Keccak.rcBytes),
         List.mem_append_right _ (List.mem_singleton_self _), rfl⟩), hq⟩⟩
   · rw [hst0] at hq; exact held_rd (b := (g 32, blockBytes)) (by simp) hq
   · rw [hu0] at hq; exact held_rd (b := (g 38, blockBytes)) (by simp) hq
@@ -328,7 +329,8 @@ theorem c718_step (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S') {
   have hz : ∀ {env : Env}, env.vars 35 = g 35 →
       (SBool.cmp .eq .W64 (.var 35) (.lit 0)).eval env = true → False := fun he h ↦
     depth_ne hx e35 (he.symm.trans ((cond_eq h).mpr rfl))
-  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 (blks g)) (cuts := cuts) (jt := jumpTable code) w718
+  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 (blks g)) (cuts := cuts)
+      (jt := jumpTable code) w718
     ⟨trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨_, hc, _⟩ ↦ (hz rfl hc.2.1).elim,
       fun st' ⟨_, hc, _⟩ ↦ (hz rfl hc.2.1).elim, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_,
@@ -420,7 +422,8 @@ theorem c718_step (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S') {
       rw [show rnd g - 1 = x.depth * (rnd g / x.depth) + (rnd g % x.depth - 1) by omega,
         Nat.mul_add_div hd0, Nat.div_eq_of_lt (a := rnd g % x.depth - 1) (by omega), Nat.add_zero]
     rw [hseg'] at hpl'
-    obtain ⟨g', h1, h2, h3, h4⟩ := next_round hx hA rfl hm' hpc' chk_div32.1 chk_div32.2.1 (by decide +kernel) hpl' (by omega)
+    obtain ⟨g', h1, h2, h3, h4⟩ := next_round hx hA rfl hm' hpc' chk_div32.1 chk_div32.2.1 (by decide +kernel) hpl'
+        (by omega)
     exact .done _ ⟨h4, .inl ⟨g', h1, h2, h3⟩⟩
   · -- a segment's start: the `lanes` call
     intro st1 ⟨hm1, hc, hpc1⟩
@@ -462,7 +465,8 @@ theorem c718_step (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S') {
       (σ := []) (res := []) (resM := []) (p := 9) (lim := [(4, 0, 8)]) (clim := []) (cp := [])
       (Rc := fun a ↦ LanesDsts x.col x.n (g 25).toNat (rnd g / x.depth) a ∨ scratch st1.data x.S' a)
       chk_div32.2.2.2.2.2.2.2.2 fun st2 hpost ↦ ?_)
-      fun st2 h ↦ ⟨Ran.trans hran1 h.p.2, .inr ⟨_, ⟨h.pc, h.fixed, h.wf, h.m, h.kept, h.frame, h.outer, h.born, h.p.1⟩, lowEq_gC0, rfl⟩⟩
+      fun st2 h ↦ ⟨Ran.trans hran1 h.p.2, .inr ⟨_, ⟨h.pc, h.fixed, h.wf, h.m, h.kept, h.frame, h.outer, h.born,
+          h.p.1⟩, lowEq_gC0, rfl⟩⟩
     obtain ⟨heff, hheld2, hcol2, hstu2, hseg2, hdf2, hran2⟩ :=
       hx.lanesRet hA rfl ht hr hmm hheld1 hcol1 hstu1 hseg1 hpost
     refine ⟨heff, (fun c hc ↦ by cases hc), fresh2_none (by decide),
@@ -496,7 +500,8 @@ theorem c747_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
       apply BitVec.eq_of_toNat_eq
       rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
       exact h
-  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 (blks g)) (cuts := cuts) (jt := jumpTable code) w747 ⟨trivial, trivial, trivial⟩
+  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 (blks g)) (cuts := cuts)
+      (jt := jumpTable code) w747 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- the last round: the frees
     have hl := hlast.mp ((cond_eq hc.1).mpr rfl)

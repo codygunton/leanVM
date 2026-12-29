@@ -82,14 +82,15 @@ theorem stepL (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (le
       rw [toNat_bytesU, hY]
       rfl
     have hu0 := units_pos hpos
-    have hsl1 := Slots.walk hpre hS hm hA.wf h0 hb (by decide +kernel) hbox.blk (by omega) rfl hsl
+    have hsl1 := Slots.walk hpre hS hm hA.wf h0 hb (by decide +kernel) hbox.blk (by omega) rfl hsl.1
+    have hal1 := SlotsAl.walk hpre hS hm hA.wf h0 hb (by decide +kernel) hbox.blk (by omega) rfl hsl.2
     have e5 : left nl 5 g = blockRoom (8 * unitsOf nl (g 40).toNat) + left nl 6 g := rest_step (by omega)
-    refine (calloc_call hpre hS (hR.weak (by omega)) (rt := R (left nl 6 g)) (n := 8 * unitsOf nl (g 40).toNat)
+    refine (calloc_callTo hpre hS (hR.weak (by omega)) (rt := R (left nl 6 g)) (n := 8 * unitsOf nl (g 40).toNat)
       (by rw [e5]; exact hR.calloc _ _ (by omega)) (B := cC2)
         hA h0 hreg hbox hbase.cm.pow hbase.nodes.blk hm hpc (by decide +kernel) (by decide +kernel)
       (by decide +kernel) hu (by omega) hrtf1 (hm.df.trans hbase.cm.df) (lh_walk hm h0 (by decide +kernel) hbase.lh)
-      (by omega) hsl1 (σ := σLC) (p := 7) (lim := [(0, 0, 608)]) (by decide +kernel) (fun _ => cover_of (by decide +kernel))
-      (P' := fact (R (left nl 6 g)) F σ0 m0 nl rw dw lw 6) fun st2 σ' hrtf2 hkeep hdf2 hlh2 hsl2 hcal2 => ?_).mono
+      (by omega) hsl1 (Nat.le_refl _) hal1 (σ := σLC) (p := 7) (lim := [(0, 0, 608)]) (by decide +kernel) (fun _ => cover_of (by decide +kernel))
+      (P' := fact (R (left nl 6 g)) F σ0 m0 nl rw dw lw 6) fun st2 σ' hrtf2 hkeep hdf2 hlh2 hsl2 hal2 hcal2 => ?_).mono
         fun st2 h => .inr ⟨6, gC σLC [(.rax, 43)] [] (cL.envAt k g st.data) st2.data, h, ?_⟩
     · refine ⟨fresh2_none (by decide), fun q hq => ?_, fun q hq => (by cases hq), ?_⟩
       · simp only [cC2, List.mem_singleton] at hq
@@ -109,7 +110,7 @@ theorem stepL (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (le
         exact hal
       · refine ⟨σ', ⟨⟨hrtf2, hdf2, ⟨kk, hnl, h62⟩, hbase.cm.cut, hbase.cm.len⟩,
           ⟨hbase.nodes.ne, hbase.nodes.al, hbase.nodes.blk.keep hkeep⟩, hbase.args, hlh2⟩,
-          ⟨hbox.ne, hbox.blk.keep hkeep, hbox.nodes⟩, h41, h40, h42, hsl2, ⟨?_, hu⟩, hcal2, hmf⟩
+          ⟨hbox.ne, hbox.blk.keep hkeep, hbox.nodes⟩, h41, h40, h42, ⟨hsl2, hal2⟩, ⟨?_, hu⟩, hcal2, hmf⟩
         show ((unitsS (shrN (.var 40))).eval (cL.envAt k g st.data)).toNat = unitsOf nl (g 40).toNat
         rw [toNat_unitsS, hY]
         rfl

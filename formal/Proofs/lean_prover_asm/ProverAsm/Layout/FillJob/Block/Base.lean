@@ -13,7 +13,8 @@ ghost 17 is RSP − 8 (`Fragment.fragBase`), region 0 is the trampoline's frame 
 that the frame slot `o(%rsp)` is offset `o + 8` of region 0, and the callees' return slot is offset `0`.
 
 - `OutB`: the block's outer memory: every byte that is not of the frame region, not one the claims read at a fixed
-  place (`FillReads`), not one of `TABLES`' buffers and not one of a GOT slot off the block's stack. A cut's region holds no outer byte (`At2.outer`), so each byte
+  place (`FillReads`), not one of `TABLES`' buffers and not one of a GOT slot off the block's stack. A cut's region
+  holds no outer byte (`At2.outer`), so each byte
   of a region is one a step of the block may read, with no work at the edges.
 - `start_at`: the state at the piece's start is at a cut whose ghosts below 18 are the fixed ones.
 - `scratch_below`, `scratchRet_below`: the stack of a callee entered at the frame's base.
@@ -67,7 +68,8 @@ theorem start_at {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop} {H : (N
       p.1.eval (c.envAt k g m0) = (c.envAt k g m0).base p.2.1 + BitVec.ofInt 64 p.2.2)
     (hv : ∀ p ∈ c.vregs, VecOk (c.envAt k g m0) p.2 (m0.zmms.get512 p.1))
     (hb : ∀ p ∈ c.bounds, (p.1.eval (c.envAt k g m0)).toNat < p.2)
-    (hout : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (c.regions g)[r]? = some (b, n) → ∀ i < n, ¬ Out (b + BitVec.ofNat 64 i))
+    (hout : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (c.regions g)[r]? = some (b, n) → ∀ i < n, ¬ Out
+        (b + BitVec.ofNat 64 i))
     (hborn : c.born = []) (hP : P g m0) :
     At2 k m0 8 Out H c P g ⟨m0, Host.addrOf (k + c.i)⟩ := by
   have hfix : Fixed m0 8 g :=

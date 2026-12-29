@@ -79,7 +79,8 @@ public theorem stop_at {Rd Wr : BitVec 64 → Prop} (hp : Placed code k) {i : Na
     subst hp
     show rspOf m = rspOf m - 8#64 + BitVec.ofInt 64 8
     exact (BitVec.sub_add_cancel _ _).symm
-  refine ProverAsm.Runtime.walk_thenIn hp hw hwf (.of ⟨ProverAsm.Runtime.rwIn hin, trivial⟩) ⟨rfl, trivial⟩ rfl hm ⟨fun st hl' ↦ ?_, trivial⟩
+  refine ProverAsm.Runtime.walk_thenIn hp hw hwf (.of ⟨ProverAsm.Runtime.rwIn hin, trivial⟩) ⟨rfl, trivial⟩ rfl hm
+      ⟨fun st hl' ↦ ?_, trivial⟩
   refine .done _ ⟨hl'.2.2.1, ?_⟩
   rw [show NativeRustcX64.reg st.data .rdi = _ from hl'.1.regs .rdi _ hn]
   exact h0

@@ -29,7 +29,8 @@ set_option Elab.async false
 
 @[expose] public section
 
-theorem code_735 : ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code[735]? = some (divDir .W32 .rcx) := by decide +kernel
+theorem code_735 : ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code[735]? = some (divDir .W32 .rcx) :=
+    by decide +kernel
 
 section
 variable [Host] {k : Nat} {x : Ctx}
@@ -117,7 +118,8 @@ theorem PR.leaf (hx : Ok x) {A : Cut2} {H : (Nat → BitVec 64) → BitVec 64 �
   have hW : SameOutside st.data.dmem st'.data.dmem (scratchRet x.m0 x.S) :=
     (hm.sameOutside_within hA.wf hw).mono fun a h ↦ hx.limFrame hrs hB.1.1 h
   have hk := hm.kept_ro hA.wf
-  exact ⟨⟨⟨hB, ht, hbg, hcol.frame (Nat.le_of_lt ht.2.1) hW fun a h hin ↦ (hx.mineOff hin).1 h, hm.df.trans hdf⟩, h32, h38,
+  exact ⟨⟨⟨hB, ht, hbg, hcol.frame (Nat.le_of_lt ht.2.1) hW fun a h hin ↦ (hx.mineOff hin).1 h, hm.df.trans hdf⟩, h32,
+      h38,
     hheld.frame hk, h42⟩, hW, hW.mono fun a h ↦ .inr (.inl h), hk⟩
 
 /-- **The rounds' facts across a walk** writing only the frame's region. -/
@@ -148,7 +150,8 @@ theorem next_round (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineDa
     (hok : edgeOk2 σNext A c586 9 S [(4, 0, 1320)] = true)
     (hcov : (A.dirty ++ [(4, 0, 1320)]).all (covered σNext [] A c586) = true)
     (hpl : PL x g (rnd g) (rnd g / x.depth + 1) st.data) (hlt : rnd g < 24 - x.depth) :
-    ∃ g', At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g' st' (rtRel x.Oth) ∧ LowEq g g' ∧ rnd g' = rnd g + 1 ∧ x.Ran (blks g) st st' := by
+    ∃ g', At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g' st' (rtRel x.Oth) ∧ LowEq g g' ∧ rnd g' = rnd g + 1 ∧ x.Ran
+        (blks g) st st' := by
   obtain ⟨hpl', hran⟩ := PL.leaf hx hA hrs hm hw (hx.segs_le (r := rnd g) (by omega)) hpl
   obtain ⟨⟨hb0, h32, h38, hheld, h42⟩, h43, h1, h2, hstu, hseg⟩ := hpl'
   have hB := hb0.1
@@ -180,7 +183,8 @@ theorem c507_step (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S') {
   obtain ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ := hB
   have hd0 := hx.depth_pos
   have hd24 := hx.depth_le
-  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 (blks g)) (cuts := cuts) (jt := jumpTable code) w507 ⟨rfl, trivial⟩
+  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 (blks g)) (cuts := cuts)
+      (jt := jumpTable code) w507 ⟨rfl, trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   let env := c507.envAt k g st.data
   have hrdx : (reg st1.data .rdx).toNat = 0 := by
@@ -191,11 +195,13 @@ theorem c507_step (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S') {
     chk_507.1 (by decide) (by decide) chk_507.2.1 chk_507.2.2.1 chk_507.2.2.2.1
     chk_507.2.2.2.2.2.1 hrdx hmm hheld hcol hdf hstu (fun mm h ↦ absurd h (Nat.not_lt_zero _))
   refine Eventually.monoR (At2.callR hA hm hpc (B := c557) (H' := Hh x)
-    (P' := fun g' d ↦ P557 x g' d ∧ x.Ran (blks g) st1 ⟨d, 0⟩) (hx.lanesRun hls ht hr hmm) ⟨rfl, hpre⟩ rfl (σ := σ507) (res := [])
+    (P' := fun g' d ↦ P557 x g' d ∧ x.Ran (blks g) st1 ⟨d, 0⟩) (hx.lanesRun hls ht hr hmm) ⟨rfl, hpre⟩ rfl
+        (σ := σ507) (res := [])
     (resM := []) (p := 9) (lim := limL0) (clim := []) (cp := [])
     (Rc := fun a ↦ LanesDsts x.col x.n (g 25).toNat 0 a ∨ scratch st1.data x.S' a)
     chk_507.2.2.2.2.2.2 fun st2 hpost ↦ ?_) fun st2 h ↦
-      ⟨_, ⟨h.pc, h.fixed, h.wf, h.m, h.kept, h.frame, h.outer, h.born, h.p.1⟩, lowEq_gOf (by decide) env, Ran.trans hran1 h.p.2⟩
+      ⟨_, ⟨h.pc, h.fixed, h.wf, h.m, h.kept, h.frame, h.outer, h.born, h.p.1⟩, lowEq_gOf (by decide) env,
+          Ran.trans hran1 h.p.2⟩
   have hstu0 : StU x g (x.depth * 0) st1.data.dmem := by rw [Nat.mul_zero]; exact hstu1
   obtain ⟨heff, hheld2, hcol2, hstu2, hseg2, hdf2, hran2⟩ :=
     hx.lanesRet hA rfl ht hr hmm hheld1 hcol1 hstu0 hseg1 hpost
@@ -239,7 +245,8 @@ theorem c557_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
       rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this
       simp at this; omega
     · intro h; rw [h]
-  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 (blks g)) (cuts := cuts) (jt := jumpTable code) w557 ⟨trivial, trivial, trivial⟩
+  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 (blks g)) (cuts := cuts)
+      (jt := jumpTable code) w557 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- `depth = 24`: the frees
     have h24 : x.depth = 24 := hl0.mp ((cond_eq hc.1).mpr rfl)
@@ -247,7 +254,8 @@ theorem c557_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
     have hW := hm.sameOutside_within hA.wf (lim := []) chk_557.1
     have hnone : ∀ a, ¬ InLim env [] a := fun a ⟨q, hq, _⟩ ↦ by cases hq
     have hk := hm.kept_ro hA.wf
-    refine .done _ ⟨⟨hW.mono fun a h ↦ (hnone a h).elim, hk⟩, .inr ⟨_, hA.next hm hpc (B := c26) (σ := []) (p := 9) (lim := []) chk_557.2.1
+    refine .done _ ⟨⟨hW.mono fun a h ↦ (hnone a h).elim, hk⟩, .inr ⟨_, hA.next hm hpc (B := c26) (σ := []) (p := 9)
+        (lim := []) chk_557.2.1
       (fresh2_none (by decide)) (baseAliases_ok rfl rfl (by show g 26 = g 21; rw [f26, f21]))
       (frameAlign_ok hx rfl rfl f20)
       (covered_cov (ex := []) (fun _ _ ↦ rfl) (by decide +kernel) (H' := Hh x (gOf [] env))

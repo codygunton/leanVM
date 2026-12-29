@@ -10,6 +10,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.OfContractsMem
 public import ProverX64V3Clmul.Execute.WalkMem.Placed
 public import ProverX64V3Clmul.DropGlue.RowSet.Spec
 public import ProverX64V3Clmul.Hints.OfContracts
+public import ProverX64V3Clmul.Execute.WalkMem.ContractIn
 import all ProverX64V3Clmul.Execute.WalkMem.E2.Callee.Extend
 import ProverAsm.Heavy
 
@@ -18,7 +19,7 @@ import ProverAsm.Heavy
 
 `walkMemCallees_of_calls`: every field of `WalkMemCallees` at the budget `S`, with `So + 384 ≤ S`, from the
 C library's contracts at `S0` and `Once::call`'s at `So` (`HeapCalls`), `WalkMemPlaced` and `isa::place_value`'s contract.
-**`walkMem_of_calls`**: `WalkMemSpec` from the least premises: seven functions of the C library, and `Once::call` at one depth, for the first call of
+**`walkMem_of_calls`**: `WalkMemSpecIn` from the least premises: seven functions of the C library, and `Once::call` at one depth, for the first call of
 `bounded_dlog`. The walk does not call `posix_memalign`, `log10`, `__cxa_thread_atexit_impl` or `drain`. `walkMem_of_contracts`: from `RuntimeContracts`.
 The largest budget is `heap_base::<Mem>`'s: `GPow::log_miss`'s `So + 288` and `96` for the two frames.
 -/
@@ -93,12 +94,12 @@ table), the placed code, the direction flag kept by every step (`DfKept`) and th
 `vmovdqa`. -/
 theorem walkMem_of_calls {K : MemWalkKit} (hp : WalkMemPlaced) (hpv : ∃ k, Placed ProverX64V3Clmul.Execute.KeccakPlaceValue.code k)
     (hal : (addrOf ".LCPI195_0").toNat % 32 = 0) (L : LibSpecs rt S0) (once : OnceCallSpec rt So) (hdk : DfKept) (hSo : S0 + 2960 ≤ So) (hS : So + 384 ≤ S) :
-    WalkMemSpec K rt S := by
-  -- `WalkMemSpec` does not read the budget: the proof is at the runtime whose budget is `S0`.
+    WalkMemSpecIn K rt S := by
+  -- `WalkMemSpecIn` does not read the budget: the proof is at the runtime whose budget is `S0`.
   have hc : HeapCalls (rt.withBudget S0) S0 So := ⟨rfl, L.malloc, L.calloc, L.realloc, L.free, L.memcpy, L.memmove, L.memset, hSo, once⟩
   obtain ⟨_, h⟩ := hp.walk
   obtain ⟨_, hv⟩ := hpv
-  have hw : WalkMemSpec K (rt.withBudget S0) S := walk_mem_spec' h fun H hH ↦
+  have hw : WalkMemSpecIn K (rt.withBudget S0) S := walk_mem_spec' h fun H hH ↦
     walkMemCallees_of_calls hp (hc.holed hH) hdk hS (by
       have hle : ((rt.withBudget S0).holed H).budget ≤ S - 192 := show S0 ≤ S - 192 by omega
       have := PlaceValue.placeValue_of_align hal hv (hc.holed hH).ok.toOk hle
@@ -108,7 +109,7 @@ theorem walkMem_of_calls {K : MemWalkKit} (hp : WalkMemPlaced) (hpv : ∃ k, Pla
 /-- **From the runtime's contracts.** -/
 theorem walkMem_of_contracts {K : MemWalkKit} {Sw off : Nat} {tb cell : BitVec 64} (hp : WalkMemPlaced)
     (hpv : ∃ k, Placed ProverX64V3Clmul.Execute.KeccakPlaceValue.code k) (hal : (addrOf ".LCPI195_0").toNat % 32 = 0)
-    (hc : RuntimeContracts rt S0 Sw tb cell off) (hdk : DfKept) (hS : S0 + 3344 ≤ S) : WalkMemSpec K rt S := by
+    (hc : RuntimeContracts rt S0 Sw tb cell off) (hdk : DfKept) (hS : S0 + 3344 ≤ S) : WalkMemSpecIn K rt S := by
   have h := HeapCalls.of_contracts hc.withBudget rfl
   exact walkMem_of_calls hp hpv hal ⟨h.malloc, h.calloc, h.realloc, h.free, h.memcpy, h.memmove, h.memset⟩ h.once hdk (Nat.le_refl _) (by omega)
 

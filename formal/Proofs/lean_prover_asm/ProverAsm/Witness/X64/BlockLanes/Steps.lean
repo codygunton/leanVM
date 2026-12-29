@@ -279,7 +279,8 @@ theorem slot_mem : (x.slot, 24) ∈ [(x.res, 24), (x.slot, 24)] :=
   List.mem_cons_of_mem _ List.mem_cons_self
 
 /-- The result and the slot are apart. -/
-theorem Ok.resSlot (hx : Ok x) : Apart x.res 24 x.slot 24 := (List.pairwise_pair (R := fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1 r'.2)).mp
+theorem Ok.resSlot (hx : Ok x) : Apart x.res 24 x.slot 24 := (List.pairwise_pair
+    (R := fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1 r'.2)).mp
   (List.pairwise_append.mp hx.regions.2).1
 
 /-- **A byte of the slot's extent**: data memory at the entry, off the stack, none of the runtime's, apart from

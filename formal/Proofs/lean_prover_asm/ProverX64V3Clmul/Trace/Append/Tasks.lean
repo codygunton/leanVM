@@ -1661,7 +1661,7 @@ theorem part_loop {Stp : MachineState → Prop} [AllocEnds Stp] {k : Nat} (hp : 
 /-- **A table's tasks** (the `SET` dispatch's): from the dispatch's entry, `RowSet::append` builds the
 tasks of the parts' chunks in the tasks' `Vec`, `end` past their rows (`TEnd`), or reaches a stop
 (`grow_one`'s, its allocation failing). -/
-theorem tasks_spec {Stp : MachineState → Prop} [AllocEnds Stp] {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
+theorem tasks_spec_in {Stp : MachineState → Prop} [AllocEnds Stp] {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
     (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S) {sf : BitVec 64} {st : MachineState}
     (h : TEntry k rt S m0 F K Z B Q start sf st) :
@@ -1671,6 +1671,14 @@ theorem tasks_spec {Stp : MachineState → Prop} [AllocEnds Stp] {k : Nat} (hp :
   · exact part_loop (Stp := Stp) hp hy hgrow _ 0 rfl st1 h1
   · exact .done _ (.inl h1)
 
+
+/-- **`tasks_spec_in` with the callees' own stops** (`AtStop`). -/
+theorem tasks_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
+    {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
+    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) {sf : BitVec 64} {st : MachineState}
+    (h : TEntry k rt S m0 F K Z B Q start sf st) :
+    Eventually (step1 Host.exe) (fun st' ↦ TEnd k rt S m0 F K Z B Q start st' ∨ AtStop st') st :=
+  tasks_spec_in (Stp := AtStop) hp hy hgrow h
 end
 
 end

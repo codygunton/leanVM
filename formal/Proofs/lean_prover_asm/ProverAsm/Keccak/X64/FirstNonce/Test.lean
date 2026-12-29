@@ -106,24 +106,23 @@ theorem tested_beq (a : UInt64) (b : BitVec 64) :
 section
 variable [Host] {k : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
 
-/-- **From the rounds' end the test**. -/
-theorem post_step {tr : MachineState → (MachineState → Prop) → Prop}
+/-- **From the rounds' end the test**, the batch's first nonce kept. -/
+theorem post_step_first {tr : MachineState → (MachineState → Prop) → Prop}
     (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
     (hp : Placed code k) (hst : StackOk m0 firstNonceStack)
     (hA : At2 k m0 24 Out0 H0 post (fact m0 23) g st) :
     Eventually tr (fun st' => ∃ g', At2 k m0 24 Out0 H0 (test 0) (fact m0 24) g' st' ∧
-      μ m0 24 g' st'.data < μ m0 23 g st.data) st := by
+      firstOf g' = firstOf g ∧ μ m0 24 g' st'.data < μ m0 23 g st.data) st := by
   obtain ⟨hB, hR, -⟩ := hA.p
   have hR := hR (by omega) (by omega)
   have hs : g 2 = reg m0 .rcx := hA.fixed.regs .rcx
-  refine At2.walkR hlift hp hA (main_in rfl rfl rfl hst hA hB.base) wP (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, _, hpc⟩ =>
-    .done _ ⟨gOf (σT wP.S0) (post.envAt k g st.data), ?_, ?_⟩, trivial⟩
+  refine At2.walkR hlift hp hA (main_in rfl rfl rfl hst hA hB.base) wP (by simp [AllOf, Stop.RetOk])
+    ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  have hf : firstOf (gOf (σT wP.S0) (post.envAt k g st.data)) = firstOf g := by
+    rw [firstOf, gOf_keep (lookup_σT_lt _ _ (by decide))]; rfl
+  refine .done _ ⟨gOf (σT wP.S0) (post.envAt k g st.data), ?_, hf, ?_⟩
   · replace hm : Match (post.envAt k g st.data) wP.S0 st'.data := hm
     replace hpc : st'.pc = Host.addrOf (k + (test 0).i) := hpc
-    have hfirst : gOf (σT wP.S0) (post.envAt k g st.data) firstG = g firstG :=
-      gOf_keep (lookup_σT_lt _ _ (by decide))
-    have hf : firstOf (gOf (σT wP.S0) (post.envAt k g st.data)) = firstOf g := by
-      rw [firstOf, hfirst]; rfl
     have hbase := base_step_same rfl hst hB hA.wf hm (writes_of_edge chkP.1)
       (fun a ha _ => lookup_σT_lt wP.S0 a ha) (lookup_σT_lt wP.S0 _ (by decide))
     refine mainEdge (S := wP.S0) hA hm hpc chkP.1 rfl (fun _ h => h) rfl rfl rfl (keeps_σT _) (fun q hq => by cases hq)
@@ -141,11 +140,17 @@ theorem post_step {tr : MachineState → (MachineState → Prop) → Prop}
       rw [show (post.envAt k g st.data).vars = g from rfl, hl22,
         ← afterRounds_succ _ (by decide), ← afterRounds_succ _ (by decide), afterRounds_24]
       simp [tested, stOf, Keccak.lane]
-  · have hf : firstOf (gOf (σT wP.S0) (post.envAt k g st.data)) = firstOf g := by
-      rw [firstOf, gOf_keep (lookup_σT_lt _ _ (by decide))]; rfl
-    simp only [μ, hf]
+  · simp only [μ, hf]
     omega
 
+/-- **From the rounds' end the test**. -/
+theorem post_step {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    (hp : Placed code k) (hst : StackOk m0 firstNonceStack)
+    (hA : At2 k m0 24 Out0 H0 post (fact m0 23) g st) :
+    Eventually tr (fun st' => ∃ g', At2 k m0 24 Out0 H0 (test 0) (fact m0 24) g' st' ∧
+      μ m0 24 g' st'.data < μ m0 23 g st.data) st :=
+  (post_step_first hlift hp hst hA).monoR fun _ ⟨g', hA', _, hlt⟩ => ⟨g', hA', hlt⟩
 
 /-- **A return**: from a cut after the prologue, at the return address with the contract's answer,
 memory the entry's outside the stack. -/

@@ -48,7 +48,8 @@ theorem usizeAt_agree {a : BitVec 64} {n : Nat} (h : UsizeAt d a n)
     (hag : ∀ i < 8, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) : UsizeAt d' a n :=
   ⟨h.1, bytesAt_agree h.2 fun i hi ↦ hag i (by rw [length_wordBytes8] at hi; exact hi)⟩
 
-theorem length_ksBytes : ∀ xs : List LeanVM.Parameters.K, (xs.flatMap LeanVM.Parameters.K.toBytes).length = 8 * xs.length
+theorem length_ksBytes : ∀ xs : List LeanVM.Parameters.K,
+    (xs.flatMap LeanVM.Parameters.K.toBytes).length = 8 * xs.length
   | [] => rfl
   | x :: xs => by
     rw [List.flatMap_cons, List.length_append, length_ksBytes xs, List.length_cons,
@@ -276,7 +277,8 @@ theorem rodata_agree (hag : ∀ p, InRegions fillRodata p → d'.get? p = d.get?
   refine ⟨fun t htm ↦ ⟨bytesAt_agree (ht t htm).1 fun i hi ↦ hag _ ⟨(addrOf t.1, t.2.length), ?_,
       inRange_off _ hi⟩, (ht t htm).2⟩,
     bytesAt_agree hrc fun i hi ↦ hag _ ⟨(ProverAsm.Statement.TranscriptTier.rcAddr,
-      ProverAsm.Statement.TranscriptTier.rcSize), by simp [fillRodata], inRange_off _ (by rw [length_rcBytes] at hi; exact hi)⟩,
+      ProverAsm.Statement.TranscriptTier.rcSize), by simp [fillRodata], inRange_off _
+          (by rw [length_rcBytes] at hi; exact hi)⟩,
     wordAt_agree hv.1 fun i hi ↦ hag _ ⟨(addrOf gPowInitVtableLabel, 40), by simp [fillRodata],
       off_add_inRange _ (by omega)⟩, hv.2⟩
   exact List.mem_append_left _ (List.mem_map.mpr ⟨t, htm, rfl⟩)

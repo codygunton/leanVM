@@ -3,12 +3,13 @@ module
 public import ProverX64V3Clmul.Execute.ExecOnce.OnceAll
 public import ProverX64V3Clmul.Execute.ExecOnce.ImageOnce
 public import ProverX64V3Clmul.Execute.SegRun.Top.OnceCallees
+public import ProverX64V3Clmul.Execute.WalkMem.ContractIn
 import ProverAsm.Heavy
 
 /-!
 # `execute_once` in `cpu::prove`'s run, from the runtime's contracts and the placed code (x86-64)
 
-- `seed_sizes`, `walkIn_of_spec`, `walkIn_budget`: `walk::<Mem>`'s contract as `once_in` takes it (`WalkMemIn`), from `WalkMemSpec`;
+- `seed_sizes`, `walkIn_of_spec`, `walkIn_budget`: `walk::<Mem>`'s contract as `once_in` takes it (`WalkMemIn`), from `WalkMemSpecIn`;
 - `once_closed_in`: `once_in` with the two interpreters proved (`segRun_once`, `walkMem_placed`), for each stop set (`OnceStops`). The runtime is the one whose budget is
   the contracts' own stack `S0`, because `execute_once`'s other callees take the C library at the runtime's budget. No contract reads the budget but `drain`'s;
 - `once_closed`: its stops in a set that has `ColdStop`; `OnceStops.tied`: in the run from a given state, so that a stop inside a setup is one of this run
@@ -42,7 +43,7 @@ theorem seed_sizes {c : ProverAsm.Model.Execute.Compiled} {w : List (String × L
 variable [Host] {Stp : MachineState → Prop} {K : WalkMem.MemWalkKit} {rt : Runtime} {S b : Nat} {s : WalkState GPow}
 
 /-- **A walk without a stop**, as `once_in` takes it, from `walk::<Mem>`'s contract. -/
-theorem walkIn_of_spec (W : WalkMem.WalkMemSpec K rt S) (hStp : ∀ st, AtAllocFailure st → Stp st) (hs : ProverAsm.Model.Segments.SizesBy s) : WalkMemIn Stp K rt S s :=
+theorem walkIn_of_spec (W : WalkMem.WalkMemSpecIn K rt S) (hStp : ∀ st, AtAllocFailure st → Stp st) (hs : ProverAsm.Model.Segments.SizesBy s) : WalkMemIn Stp K rt S s :=
   fun σ plan prog es bl tb m hm ↦ (W σ plan prog s es .never bl tb ⟨nofun, hs⟩ m hm).mono fun _ h ↦ h.imp_right fun h ↦ hStp _ h.atAlloc
 
 /-- The walk's contract does not read the budget. -/

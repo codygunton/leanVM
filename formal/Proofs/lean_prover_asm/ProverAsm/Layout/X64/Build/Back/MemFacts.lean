@@ -2,6 +2,22 @@ module
 
 public import ProverAsm.Layout.X64.Build.Back.BcFacts
 public import ProverAsm.Layout.X64.Build.Back.JobBytes
+public import ProverAsm.Layout.X64.Build.Back.BcCuts
+public import ProverAsm.Contract.Commit.Layout
+public import ProverAsm.Layout.X64.Build.Jobs.MemoryImage.Walks
+public import ProverAsm.Layout.Jobs.WordsEff
+public import ProverAsm.Bus.X64.Kit
+public import ProverAsm.Runtime.ClaimIn
+public import ProverAsm.Heavy
+public import ProverAsm.Runtime.RegsIn
+public import ProverX64V3Clmul.Pool.GPowers.Fill
+public import Elf.X64.Sym.Cfg.Acc
+public import Elf.X64.Sym.WalkIn
+public import ProverAsm.Contract.Layout.BuildCallees
+public import ProverX64V3Clmul.Runtime.Common
+public import ProverAsm.Witness.X64.Tramp.Stream
+public import ProverAsm.Layout.X64.Build.Jobs.MemoryImage.Arith
+public import ProverAsm.Runtime.Sites.WitnessBuild
 public import ProverAsm.Layout.X64.Build.Back.MemCuts
 public import ProverAsm.Layout.X64.Build.Jobs.MemoryImage.Local
 
@@ -11,7 +27,8 @@ public import ProverAsm.Layout.X64.Build.Jobs.MemoryImage.Local
 - `C4`: what holds at 2126 and stays, with the four windows as long as the memory. `I4 m`: a later memory, with the
 first `m` slots of each window written.
 - `C4.win_ne`, `C4.slot_ne`: the windows are pieces of `q`; their slots are different.
-- `I4.move`: across writes of the frame, of `IN_TASK`, of slots from `m` on and of the stack below. `C4.done`: with all
+- `I4.move`: across writes of the frame, of `IN_TASK`, of slots from `m` on and of the stack below. `C4.done`: with
+  all
 slots written, the facts after the memory's fill.
 - `cell_src`: the bytes of the memory's cells.
 -/

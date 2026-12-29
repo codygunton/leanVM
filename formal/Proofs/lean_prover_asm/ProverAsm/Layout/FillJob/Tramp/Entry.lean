@@ -117,8 +117,10 @@ theorem entry_wf (hx : Ok O x) {k : Nat} : ((entry O).envAt k (g0 O x) x.m0).WFR
     | 0, 1, h, h' | 0, 2, h, h' =>
       simp at h h'; obtain ⟨rfl, rfl⟩ := h; obtain ⟨rfl, rfl⟩ := h'
       first
-      | exact apart_of_bytes (by omega) hd.1 (fun i hi ↦ (hx.frameByte hi).1) fun j hj ↦ fun h ↦ (hd.2.2.1 j hj).2 (.inl h)
-      | exact apart_of_bytes (by omega) hg.1 (fun i hi ↦ (hx.frameByte hi).1) fun j hj ↦ fun h ↦ (hg.2.2.1 j hj).2 (.inl h)
+      | exact apart_of_bytes (by omega) hd.1 (fun i hi ↦ (hx.frameByte hi).1) fun j hj ↦ fun h ↦ (hd.2.2.1 j hj).2
+          (.inl h)
+      | exact apart_of_bytes (by omega) hg.1 (fun i hi ↦ (hx.frameByte hi).1) fun j hj ↦ fun h ↦ (hg.2.2.1 j hj).2
+          (.inl h)
     | 1, _, _, _ => exact absurd (by decide) hr
     | 2, _, _, _ => exact absurd (by decide) hr
 
@@ -144,7 +146,8 @@ theorem entry_at {k : Nat} (ho : OffsOk O) (hx : Ok O x) :
     hx.envRegs_ok q (by simp only [envRegs, List.mem_cons, List.not_mem_nil, or_false] at hq ⊢; tauto)
   refine At2.entry2b (fsz := O.fsz) (rest := [(5, 40)]) (labs := gotLabs ["memcpy"])
     (lw := gotWords 1 ["memcpy"]) (ret := 0) (ro := 1 :: gotRo 1 1)
-    (bd := O.entryAl.map fun o ↦ alignFactAt 0 o 16) (entry_wf hx) (fun w hw i hi ↦ ?_) (outer_of_regs hx hreg hE) (fun q hq ↦ ?_) (P := fun _ _ ↦ True) trivial
+    (bd := O.entryAl.map fun o ↦ alignFactAt 0 o 16) (entry_wf hx) (fun w hw i hi ↦ ?_) (outer_of_regs hx hreg hE)
+        (fun q hq ↦ ?_) (P := fun _ _ ↦ True) trivial
   · simp only [gotWords, List.mapIdx_cons, List.mapIdx_nil, List.mem_singleton] at hw
     subst hw
     have hb : ((entry O).envAt k (g0 O x) x.m0).base 2 = gotAddr "memcpy" := by
@@ -217,7 +220,8 @@ theorem gE_base {k : Nat} (hx : Ok O x) :
   have t25 : (gE k O x 25).toNat = x.cl.start := by rw [e25]; exact hx.rsi
   have hc := hx.claim
   have hstart : x.cl.start < 2 ^ 64 := by rw [← hx.rsi]; exact BitVec.isLt _
-  refine ⟨⟨g0_17 (O := O) (x := x), g0_18 (O := O) (x := x), g0_5 hx, load_env hx h0, load_env hx w8, load_env hx w16, load_env hx w24,
+  refine ⟨⟨g0_17 (O := O) (x := x), g0_18 (O := O) (x := x), g0_5 hx, load_env hx h0, load_env hx w8, load_env hx w16,
+      load_env hx w24,
     load_env hx w32, ?_⟩, ⟨by omega, by omega, ?_, ?_, ?_, ?_, ?_⟩, t25⟩
   · show g0 O x 3 = _
     rw [g0_3 (O := O), ← hx.rdx, BitVec.ofNat_toNat, BitVec.setWidth_eq]

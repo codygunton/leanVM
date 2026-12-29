@@ -31,6 +31,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.E2.Callee.Extend
 public import ProverX64V3Clmul.Execute.WalkMem.E2.Callee.LogMiss
 public import ProverX64V3Clmul.Execute.WalkMem.E2.Callee.Heap
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.ShuntNext.Spec
+public import ProverX64V3Clmul.Execute.WalkMem.ContractIn
 import ProverAsm.Heavy
 
 /-!
@@ -51,9 +52,9 @@ import ProverAsm.Heavy
   `Inverse` (`14`), `Print` (`15`, vacuous: the plan has no print hint);
   `XOR` and `MUL` (`0`, `1`, `opOk_xorMul_of`, with `backOk`), `SET` (`2`), `DEREF` (`3`),
   `JUMP` (`4`, `opOk_jump`, with `takenOk`), `KECCAK` (`5`, `E5.opOk_keccak`).
-- `walk_mem_retSpec`: `walk::<Mem>`'s return (`WalkMemRetSpec`) from the callees' list, at one runtime.
+- `walk_mem_retSpec`: `walk::<Mem>`'s return (`WalkMemRetSpecIn`) from the callees' list, at one runtime.
 - `walk_mem_spec'`: `walk::<Mem>` meets its contract from the same at every `rt.holed H`, `H` bytes
-  of the hole (`WalkMemSpec.of_holed`). The proofs of `WalkMemCallees`' fields take any runtime; the
+  of the hole (`WalkMemSpecIn.of_holed`). The proofs of `WalkMemCallees`' fields take any runtime; the
   runtime's contracts they start from hold at `rt.holed H` if they do at `rt`
   (`MallocSpec.holed` and the others of `ProverAsm/Runtime/Holed.lean`).
 -/
@@ -208,7 +209,7 @@ theorem handlersOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (C : WalkMemCallees
 (`WalkMemCallees`). -/
 theorem walk_mem_retSpec {K : MemWalkKit} {rt : Runtime} {S k : Nat}
     (hpl : Placed ExecuteMem.code k) (C : WalkMemCallees rt S) :
-    WalkMemRetSpec K rt S :=
+    WalkMemRetSpecIn K rt S :=
   walk_mem_spec hpl (handlersOk C) C.execErrorNew C.memExtend C.rowSetDrop C.free
     babyBlocksPos
 
@@ -216,8 +217,8 @@ theorem walk_mem_retSpec {K : MemWalkKit} {rt : Runtime} {S k : Nat}
 (`WalkMemCallees`), each at the runtimes that also own some bytes `H` of the hole. -/
 theorem walk_mem_spec' {K : MemWalkKit} {rt : Runtime} {S k : Nat}
     (hpl : Placed ExecuteMem.code k)
-    (C : ∀ H, (∀ p, H p → InHole p) → WalkMemCallees (rt.holed H) S) : WalkMemSpec K rt S :=
-  WalkMemSpec.of_holed fun H hH ↦ walk_mem_retSpec hpl (C H hH)
+    (C : ∀ H, (∀ p, H p → InHole p) → WalkMemCallees (rt.holed H) S) : WalkMemSpecIn K rt S :=
+  WalkMemSpecIn.of_holed fun H hH ↦ walk_mem_retSpec hpl (C H hH)
 
 end
 

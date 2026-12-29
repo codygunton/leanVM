@@ -58,7 +58,8 @@ theorem writesWithin_nil {S : SState} (h : S.mem = []) (l : List (Nat × Nat × 
 
 /-- **The start's guard**, `RCX ≤ R15` (unsigned). -/
 theorem c0Cond_eval [Kraken.Labels] {E : Env} {a b : Nat} (ha : (E.vars 101).toNat = a) (hb : (E.vars 115).toNat = b) :
-    (SBool.or (.cmp .ult .W64 (.var 101) (.var 115)) (.cmp .eq .W64 (.var 101) (.var 115))).eval E = decide (a ≤ b) := by
+    (SBool.or (.cmp .ult .W64 (.var 101) (.var 115)) (.cmp .eq .W64 (.var 101) (.var 115))).eval E = decide (a ≤ b) :=
+        by
   simp only [SBool.eval, CmpOp.apply, Sym.eval, low_W64, BitVec.ult, ha, hb]
   rcases Nat.lt_or_ge a b with h | h
   · simp [h, Nat.le_of_lt h]
@@ -92,12 +93,14 @@ theorem eq_ofNat_of_toNat {x : BitVec 64} {n : Nat} (h : x.toNat = n) : x = BitV
   rw [← h, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 /-- A byte in `[o, o + n)` of a range from `rsp + o` (no wrap): the address is `rsp + (o + i)`. -/
-theorem add_off (b : BitVec 64) (o i : Nat) : b + BitVec.ofNat 64 o + BitVec.ofNat 64 i = b + BitVec.ofNat 64 (o + i) := by
+theorem add_off (b : BitVec 64) (o i : Nat) : b + BitVec.ofNat 64 o + BitVec.ofNat 64 i = b + BitVec.ofNat 64 (o + i) :=
+    by
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
 /-- A byte of `[lo, hi)` of region 0, `hi` within the frame region, is a byte of `dirtyAll`. -/
 theorem inLim_dirty0 [Kraken.Labels] {E : Env} {l : List (Nat × Nat × Nat)} {lo hi : Nat} (hhi : hi ≤ frameSize + 8)
-    {a : BitVec 64} (h : InLim E (l ++ dirtyAll ++ [(0, lo, hi)]) a) (hl : ∀ q ∈ l, q ∈ dirtyAll) : InLim E dirtyAll a := by
+    {a : BitVec 64} (h : InLim E (l ++ dirtyAll ++ [(0, lo, hi)]) a) (hl : ∀ q ∈ l, q ∈ dirtyAll) :
+        InLim E dirtyAll a := by
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
   simp only [List.mem_append, List.mem_singleton] at hq
   rcases hq with (hq | hq) | rfl
@@ -170,8 +173,10 @@ theorem common_call (hJ : Start J) {Sc : Nat} (hSc : Sc + 8 ≤ J.S) {d1 d2 : Ma
     {g' : Nat → BitVec 64} (hg : ∀ x ∈ keepG, g' x = g x) : Common J g' d2 := by
   obtain ⟨⟨hmem, hkeep⟩, hdf1, hkg⟩ := hC
   have hsc := fun q h => scratch_below hrsp1 hSc hJ.pre.2.2.2.2.1.1 hJ.pre.2.2.2.2.2.2.2.2.1 (p := q) h
-  refine ⟨⟨fun p hp => (hso p fun h => hp (h.elim (fun h => .inr (hW p h)) fun h => .inl (hsc p h).1)).trans (hmem p hp),
-    fun o ho i hi => (hso _ fun h => ?_).trans (hkeep o ho i hi)⟩, hdf.trans hdf1, fun x hx => (hg x hx).trans (hkg x hx)⟩
+  refine ⟨⟨fun p hp => (hso p fun h => hp (h.elim (fun h => .inr (hW p h)) fun h => .inl (hsc p h).1)).trans
+      (hmem p hp),
+    fun o ho i hi => (hso _ fun h => ?_).trans (hkeep o ho i hi)⟩, hdf.trans hdf1, fun x hx => (hg x hx).trans
+        (hkg x hx)⟩
   refine h.elim (hWk o ho i hi) fun h => (hsc _ h).2 ?_
   have hle : o.1 + o.2 ≤ frameSize := shape.keep_le o ho
   have h8 := hJ.pre.2.2.2.2.1.1
@@ -181,7 +186,8 @@ theorem common_call (hJ : Start J) {Sc : Nat} (hSc : Sc + 8 ≤ J.S) {d1 d2 : Ma
   rw [e]
   exact inRange_off _ (show o.1 + i + 8 < frameSize + 8 by omega)
 
-/-- **A GOT slot's word** (`memset`'s or `memcpy`'s, region `r`, base ghost `v`) is the function's address at every cut
+/-- **A GOT slot's word** (`memset`'s or `memcpy`'s, region `r`, base ghost `v`) is the function's address at every
+cut
 of the shape. -/
 theorem got_load (hJ : Start J) {c : Cut2} (hc : KCut c) {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k J.m0 8 J.Out H0 c P g st) {r v : Nat} {l : Label}
@@ -310,7 +316,8 @@ theorem frame_not_scratch (hJ : Start J) {Sc : Nat} (hSc : Sc + 8 ≤ J.S) {d1 :
   omega
 
 /-- **A call of `memset` through its GOT slot** (region 4, base ghost 21) from cut `A` (region 0 the frame) to the cut
-`B` after it, with `Sm + 8 ≤ S` bytes of stack: the `n` bytes from `rsp + o` zero, the rest of memory as at the call but
+`B` after it, with `Sm + 8 ≤ S` bytes of stack: the `n` bytes from `rsp + o` zero, the rest of memory as at the call
+but
 for `memset`'s stack, given what `B` asks of that. -/
 theorem memset_call {Sm : Nat} (hms : J.rt.budget ≤ Sm) (hSm : Sm + 8 ≤ J.S) (hJ : Start J) {A B : Cut2}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
@@ -390,8 +397,10 @@ theorem memset_call {Sm : Nat} (hms : J.rt.budget ≤ Sm) (hSm : Sm + 8 ≤ J.S)
       omega
   have ht := got_load hJ hcA hA (l := "memset") (by decide) h5 h22
   refine At2.callR hA hm ⟨hpc.1.trans ht, hpc.2⟩ (memset_specR hms)
-    ⟨hPc, fun q h => stack_in hpre hrsp1 hSm q h |>.1, fun q h => h.elim (fun h => (frame_stk hon (by rwa [hdi, hdx] at h)).2)
-      fun h => (stack_in hpre hrsp1 hSm q (scratchRet_of_scratch h)).2⟩ rfl hok (Rc := scratch st1.data Sm) fun st2 hq => ?_
+    ⟨hPc, fun q h => stack_in hpre hrsp1 hSm q h |>.1, fun q h => h.elim (fun h => (frame_stk hon
+        (by rwa [hdi, hdx] at h)).2)
+      fun h => (stack_in hpre hrsp1 hSm q (scratchRet_of_scratch h)).2⟩ rfl hok
+          (Rc := scratch st1.data Sm) fun st2 hq => ?_
   obtain ⟨⟨⟨dm, ⟨-, hbytes, hso, hsaved⟩, hscr⟩, hkept⟩, hdf2⟩ := hq
   have hnsc : ∀ q, InRange (rspOf J.m0 + BitVec.ofNat 64 o) n q → ¬ scratch st1.data Sm q := fun q h hs => by
     obtain ⟨h1, h2⟩ := hin q h
@@ -530,9 +539,11 @@ theorem memcpy_call {Sm : Nat} (hmc : J.rt.budget ≤ Sm) (hSm : Sm + 8 ≤ J.S)
       omega
   have ht := got_load hJ hcA hA (l := "memcpy") (by decide) h6 h23
   refine At2.callR hA hm ⟨hpc.1.trans ht, hpc.2⟩ (memcpy_specR hmc)
-    ⟨hPc, fun q h => h.elim (fun h => (frame_stk hosn (by rwa [hsi, hdx] at h)).1) fun h => (stack_in hpre hrsp1 hSm q h).1,
+    ⟨hPc, fun q h => h.elim (fun h => (frame_stk hosn (by rwa [hsi, hdx] at h)).1) fun h =>
+        (stack_in hpre hrsp1 hSm q h).1,
       fun q h => h.elim (fun h => (frame_stk hon (by rwa [hdi, hdx] at h)).2)
-        fun h => (stack_in hpre hrsp1 hSm q (scratchRet_of_scratch h)).2⟩ rfl hok (Rc := scratch st1.data Sm) fun st2 hq => ?_
+        fun h => (stack_in hpre hrsp1 hSm q (scratchRet_of_scratch h)).2⟩ rfl hok
+            (Rc := scratch st1.data Sm) fun st2 hq => ?_
   obtain ⟨⟨⟨dm, ⟨-, hbytes, hso, hsaved⟩, hscr⟩, hkept⟩, hdf2⟩ := hq
   have hnsc : ∀ q, InRange (rspOf J.m0 + BitVec.ofNat 64 o) n q → ¬ scratch st1.data Sm q := fun q h hs => by
     obtain ⟨h1, h2⟩ := hin q h
@@ -585,7 +596,8 @@ theorem keccakF_specR (h : ProverAsm.Keccak.X64.Scalar.KeccakFSpecIn) :
   fun m ⟨hp, hR, hW⟩ => (h m hp).of_imp fun _ _ hs => runStepIn_mono hR hW (.inl hs)
 
 /-- **A call of `keccak_f`** from cut `A` (region 0 the frame) to the cut `B` after it, with `keccakFStack + 8 ≤ S`
-bytes of stack, on the 200 bytes from `rsp + o` in the frame (within the call's ranges `clim`): they permuted, the rest of memory as at the call but for
+bytes of stack, on the 200 bytes from `rsp + o` in the frame (within the call's ranges `clim`): they permuted, the
+rest of memory as at the call but for
 `keccak_f`'s stack, given what `B` asks of that. -/
 theorem keccakF_call (hkf : ProverAsm.Keccak.X64.Scalar.KeccakFSpecIn)
     (hSk : ProverAsm.Statement.Keccak.keccakFStack + 8 ≤ J.S) (hJ : Start J) {A B : Cut2} (hcA : KCut A)
@@ -666,7 +678,8 @@ theorem keccakF_call (hkf : ProverAsm.Keccak.X64.Scalar.KeccakFSpecIn)
       rw [hst, hdN, hkS]
       have := hstk.1
       omega
-    · have hap : Apart (Fragment.fragBase J.m0) (frameSize + 8) _ _ := frame_apart_bytes hpre hJ.s8 (List.length_pos_iff.mpr (by
+    · have hap : Apart (Fragment.fragBase J.m0) (frameSize + 8) _ _ := frame_apart_bytes hpre hJ.s8
+          (List.length_pos_iff.mpr (by
         simp only [ProverAsm.Statement.Keccak.keccakFTables, List.mem_singleton] at ht; subst ht; decide))
         (tablesAt_of_pre hpre hts (by decide) t ht).2.2.1 fun i hi => .inl (fillJ_of_reads (table_reads (hts t ht) hi))
       rw [hdi]
@@ -688,7 +701,8 @@ theorem keccakF_call (hkf : ProverAsm.Keccak.X64.Scalar.KeccakFSpecIn)
         ⟨_, List.mem_singleton_self _, rfl, by decide +kernel⟩
       exact .inl (.inl (.inl ⟨_, List.mem_append_right _ (List.mem_append_left _ (List.mem_map.mpr
         ⟨t, hts t ht, rfl⟩)), by rw [hl, hn]; exact h⟩))
-  refine At2.callR hA hm hpc (keccakF_specR hkf) ⟨hPc, hacc.1, hacc.2⟩ rfl hok (Rc := scratch st1.data ProverAsm.Statement.Keccak.keccakFStack)
+  refine At2.callR hA hm hpc (keccakF_specR hkf) ⟨hPc, hacc.1, hacc.2⟩ rfl hok
+      (Rc := scratch st1.data ProverAsm.Statement.Keccak.keccakFStack)
     fun st2 hq => ?_
   obtain ⟨hbytes, ⟨hso, hsaved⟩, hdf2⟩ := hq
   rw [hdi] at hbytes hso

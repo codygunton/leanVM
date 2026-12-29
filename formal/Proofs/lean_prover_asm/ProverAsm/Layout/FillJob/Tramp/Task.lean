@@ -208,7 +208,8 @@ theorem c47_step {code : List Directive} (hp : Placed code k) (hw : WalksOk O co
     fun _ h ↦ regions_rsT rfl h
   obtain ⟨h17, h18, h5, h20, h21, h22, h23, h24, h26⟩ := hR
   have hR' : RegG O x (gOf σ63 E) := ⟨h17, h18, h5, h20, h21, h22, h23, h24, h26⟩
-  refine (hx.memcpyCall hspec hA hm hpc rfl hok limF_ok (le_refl _) h0 (fun q hq ↦ by simpa [c47, base] using hq) rfl rfl
+  refine (hx.memcpyCall hspec hA hm hpc rfl hok limF_ok (le_refl _) h0
+      (fun q hq ↦ by simpa [c47, base] using hq) rfl rfl
     (by rw [hreg' _ hR']; rfl) rfl (fun q hq ↦ ?_) rsp (hm.df.trans hM.df) hpre
     (fun j hj ↦ by rw [rdx] at hj; rw [rdi, dTo j hj]; exact hx.frame_notScratch rsp (by omega))
     (fun a h ↦ .inl (hdIn a h))

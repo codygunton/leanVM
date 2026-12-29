@@ -8,7 +8,8 @@ public import ProverAsm.Layout.X64.Build.Back.BcCuts
 The four windows' lengths are checked against the memory's; a memory below a block is filled cell by cell (2339 to
 2381), a larger one by blocks: inline (2332 to 2335), or by the pool (2191 to 2336).
 
-Ghosts: 264 the first page's address (0 with no page), 265 the cell's number, 266 and 267 the places of the cell and of
+Ghosts: 264 the first page's address (0 with no page), 265 the cell's number, 266 and 267 the places of the cell and
+of
 its count's power, 268 to 271 the windows' addresses, 272 to 275 the cell's four slots, 276 the blocks' number.
 -/
 

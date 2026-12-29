@@ -10,7 +10,8 @@ D2 runs from `c1038` (`.LBB325_164`, S2's end) to `c1552` (`.LBB325_250`, S3's s
 (`parallel::chunks_mut` of
 `q`'s rest, chunks of `65536` words: the chunk view at `1344(%rsp)`, the pair of addresses at `2192(%rsp)`, their
 address at `320(%rsp)`) and sets
-`IN_TASK`. With `65537` words or more and two threads it publishes the job in the pool (`c1066`, the site `Disp.site2`);
+`IN_TASK`. With `65537` words or more and two threads it publishes the job in the pool (`c1066`, the site of the
+pad tail);
 else it zeroes the chunks
 itself, one `memset` a chunk (the loop at 1186, its task count by a 64- or 32-bit `div`, 1198 and 1207).
 

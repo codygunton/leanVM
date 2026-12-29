@@ -31,7 +31,8 @@ variable [Host]
 the frame word `z` at `96` is bit `z` of row `c` at the start; RSP, RAX, R14 and the callee-saved
 registers are the start's, RCX the frame word at `48`, the frame word at `88` is `RAX + 1`, and
 memory outside the frame's bytes `[88, 1216)` is the start's. -/
-public theorem transpose_spec {Rd Wr : BitVec 64 → Prop} {k : Nat} (hp : Placed code k) {m : MachineData} (h : GatherOk m)
+public theorem transpose_spec {Rd Wr : BitVec 64 → Prop} {k : Nat} (hp : Placed code k) {m : MachineData}
+    (h : GatherOk m)
     (hin : lanesT.In Rd Wr (rspOf m)) (hrows : ∀ i < rowsSize, Rd (rowsOf m + BitVec.ofNat 64 i)) :
     Eventually (step1Acc Rd Wr Host.exe) (fun st ↦ st.pc = Host.addrOf (k + commitAt) ∧
       rspOf st.data = rspOf m ∧

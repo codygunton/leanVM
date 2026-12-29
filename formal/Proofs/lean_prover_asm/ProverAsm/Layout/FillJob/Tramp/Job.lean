@@ -9,7 +9,8 @@ import ProverAsm.Heavy
 `tramp_run`: a trampoline of the cut proof (`ARITH`'s, `SET`'s, `DEREF`'s, `JUMP`'s) placed at `k`, whose walks
 pass their checks (`WalksOk`) and whose offsets meet their facts (`OffsOk`, `BufOk`, `CutRegs`), runs every claim of
 its table's fill (`fillJob kind`) as `ClaimRunIn` asks, under its block closure's contract (`FillBlockIn`, the piece's
-frame `fs` and buffer `bo` as the cuts have them, its live slots covering the cuts' frame words): a step reads what the
+frame `fs` and buffer `bo` as the cuts have them, its live slots covering the cuts' frame words): a step reads what
+the
 fill's claims read (`FillRd`), the claim's rows (`fillW`) and its stack, and writes only the last two.
 -/
 

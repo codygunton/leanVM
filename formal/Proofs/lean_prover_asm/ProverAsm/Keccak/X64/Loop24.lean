@@ -18,7 +18,8 @@ From `Ok`, for every such loop:
 - `specA`, `specB`, `lanesA`, `lanesB`, `parsB`: the machine runs each round, its lanes the model's round;
 - `iter_spec`, `loop_spec`: from iteration `k < 12` the machine reaches iteration `k + 1` (`LoopAt`);
 - `permute_spec`: from the loop's head, with the input lanes and their parities, the machine runs the loop, and
-  its lanes are then `keccakF1600` of each of the four states. Each step reads and writes only the environment's regions
+  its lanes are then `keccakF1600` of each of the four states. Each step reads and writes only the environment's
+  regions
   (`step1Env`).
 -/
 

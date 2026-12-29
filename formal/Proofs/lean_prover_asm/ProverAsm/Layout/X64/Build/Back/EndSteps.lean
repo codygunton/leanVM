@@ -4,12 +4,11 @@ public import ProverAsm.Layout.X64.Build.Back.EndFree
 public import ProverAsm.Layout.X64.Build.Disp.Taken
 
 /-!
-# The build's end (S6) (x86-64): the start's blocks given back, the execution moved
+# The build's end (S6) (x86-64): the start's blocks given back
 
-- `EndM rem`: the facts after the execution's move: the blocks `rem` of `a.taken` are still to give back, the others are
-back; the moved execution's words.
+- `EndM rem`: the facts after the execution's move: the blocks `rem` of `a.taken` are still to give back, the others
+  are back; the moved execution's words.
 - `rem_free`: `free` of the next of them. `end_edge`: an edge between two of these cuts.
-- `move_call`: the `memcpy` of the execution.
 -/
 
 namespace ProverAsm.Layout.X64.Build.Back
@@ -150,7 +149,8 @@ theorem ExW.congr {g' : Nat → BitVec 64} (hw : ExW a g) (he : ∀ j < 272, g' 
     by rw [he _ (by decide)]; exact h4,
     by rw [he _ (by decide)]; exact h5, by rw [he _ (by decide)]; exact h6⟩
 
-/-- **`free` of the next of the start's blocks**, from a leaf of a walk from `A` that writes the return slot, to the cut
+/-- **`free` of the next of the start's blocks**, from a leaf of a walk from `A` that writes the return slot, to the
+cut
 `B`. The regions past `rsF` lie in blocks still to give back. -/
 theorem rem_free (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     (hfree : FreeSpec rt Sr) {y : BitVec 64 × Nat}

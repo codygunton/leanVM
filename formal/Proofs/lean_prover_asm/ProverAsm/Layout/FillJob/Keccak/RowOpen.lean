@@ -9,7 +9,8 @@ public import ProverAsm.Layout.FillJob.Keccak.RowWalksHead
 
 `RowO`: what `rO` holds at row `j`: the head's facts, the row's `pc` below the program's length, its instruction at
 region
-24. `step_cW`: the head's walk panics, or its last leaf is at `rO`. The contract does not say that a row's `pc` is below
+24. `step_cW`: the head's walk panics, or its last leaf is at `rO`. The contract does not say that a row's `pc` is
+below
 the program's length: the walk's third check does.
 -/
 

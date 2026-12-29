@@ -10,13 +10,14 @@ public import ProverAsm.Contract.Sort.Hole
 /-!
 # `ipnsort<(usize, Placement)>`'s contract from the placed code, without a stop
 
-The five functions placed on the host (`SortPlaced`), and `13696` bytes of stack: `1408` for `median3_rec`, the deepest
-callee, and `96` for each of the `quicksort`'s `128` limits. Then `ipnsort` returns, with the slice sorted, from every
-state that `SortPre` admits (`ipnsort_nostop`), and it leaves the runtime's hole alone (`ipnsort_hole_nostop`).
+The five functions placed on the host (`SortPlaced`), and `13696` bytes of stack: `1408` for `median3_rec`, the
+deepest callee, and `96` for each of the `quicksort`'s `128` limits. Then `ipnsort` returns, with the slice sorted, from
+every state that `SortPre` admits (`ipnsort_nostop`), and it leaves the runtime's hole alone (`ipnsort_hole_nostop`).
 
-No stop entry is reached. The one that the code calls is `panic_on_ord_violation`, at the end of `small_sort_general`'s
-merge: the keys are compared as numbers, a total preorder, so the two merges meet (`SmallP.od_step`). The `quicksort`'s
-`ud2` is no stop entry but a fault: it is refuted by the partition's count, less than the elements'.
+No stop entry is reached. The one that the code calls is `panic_on_ord_violation`, at the end of
+`small_sort_general`'s merge: the keys are compared as numbers, a total preorder, so the two merges meet
+(`SmallP.od_step`). The `quicksort`'s `ud2` is no stop entry but a fault: it is refuted by the partition's count, less
+than the elements'.
 -/
 
 namespace ProverAsm.Bus.X64.Sort.IpnP
@@ -74,7 +75,7 @@ theorem ipnsort_hole_nostop (hp : SortPlaced) (hS : 13696 ≤ S) (σ : RtState) 
       SortPost rt S σ TripleAt 24 (List.Pairwise fun x y ↦ x.2.2 ≤ y.2.2) xs m m' ∧ HoleKept m m') :=
   (ipnsort_holeS (fun _ => ipnsort_closedS hp hS) rt σ xs).spec
 
-/-- **The contract with the hole**, from the placed code: the build's premise (`cSort_ipn`). -/
+/-- **The contract with the hole**, from the placed code. -/
 theorem ipnsort_hole_closed (hp : SortPlaced) (hS : 13696 ≤ S) : IpnsortHoleSpec rt S :=
   ipnsort_hole (fun _ => ipnsort_closed hp hS) rt
 

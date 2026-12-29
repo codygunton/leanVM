@@ -5,6 +5,7 @@ public import ProverAsm.Transcript.X64Tier.ObserveSite.PsSteps
 public import ProverAsm.Transcript.X64Tier.ObserveSite.WhirGrind
 import ProverAsm.Transcript.X64Tier.Grind.Entry
 import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.ReserveStop.Handoff
 
 /-!
 # The last polynomial and its `grind` in `whir::recursive_prover_with_prepared_basis` meet their contract
@@ -110,13 +111,47 @@ theorem cP_facts (h1 : SiteAt whirSite rt S σ sponge proof openings h ps m) (hS
     refine Eq.trans ?_ ((slot_byte h1.argPs hi).trans (congrArg (fun a => some (Sym.byteOf a i)) (hv 19).symm))
     exact congrArg (fun a => m.dmem.get? (a + BitVec.ofNat 64 (7832 + i))) hb0
 
-/-- **`add_scalar` at its call.** -/
-theorem add_step (hp : Placed code k) (hA : AddScalarSpec rt Sa) (htb : sc.tbs 0 = tb)
+/-- **A call leaf whose callee's stops depend on its entry**: as `call_leafS`, the stop `Stp m` of a callee
+entered at `m`, and `hstop` takes the continuation from the callee's returns (`RetOf`). -/
+theorem call_leafD {env : Env} {k : Nat} {l : Label} {i : Nat} {st : MachineState}
+    {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} {R R0 : MachineState → Prop}
+    {Stp : MachineData → MachineState → Prop} (hR0R_ : ∀ s, R0 s → R s)
+    (hpc : Stop.Ok env k st (.call l i))
+    (hspec : ∀ m, P m → Eventually (step1 Host.exe) (fun st ↦ RetOf Q m st ∨ Stp m st)
+      ⟨m, Kraken.Labels.label! l⟩)
+    (hP : P st.data)
+    (cont : ∀ st', st'.pc = Host.addrOf (k + i) → rspOf st'.data = rspOf st.data + 8#64 →
+      Q st.data st'.data → Eventually (step1 Host.exe) R0 st')
+    (hstop : ∀ s, Stp st.data s → (∀ r, RetOf Q st.data r → Eventually (step1 Host.exe) R0 r) →
+      Eventually (step1 Host.exe) R s) :
+    Eventually (step1 Host.exe) R st := by
+  obtain ⟨m, pc⟩ := st
+  have h1 : pc = Kraken.Labels.label! l := hpc.1
+  subst h1
+  have kont : ∀ r, RetOf Q m r → Eventually (step1 Host.exe) R0 r := fun r h =>
+    cont r (h.1.trans hpc.2) h.2.1 h.2.2
+  exact Eventually.bind (hspec m hP) fun st' h => h.elim (fun h => (kont st' h).mono hR0R_) fun hs => hstop st' hs kont
+
+/-- **`add_scalar` at its call**, the stop a parameter: `hA` is the callee's contract with its stops
+`Stp`; the run goes on from its return to `R` through `hR`, and from a stop through `hstop`. -/
+theorem add_step {R R0 : MachineState → Prop} (hR0 : ∀ s, R0 s → R s)
+    {Stp : RtState → Sponge → List UInt8 → List (List UInt8) → PsHeap → E → MachineData →
+      MachineState → Prop}
+    (hp : Placed code k)
+    (hA : ∀ σ sponge proof openings h x m', AddScalarPre rt Sa σ sponge proof openings h x m' →
+      Eventually (step1 Host.exe) (fun st ↦
+        RetOf (AddScalarPost rt Sa σ sponge proof openings h x) m' st ∨ Stp σ sponge proof openings h x m' st)
+        ⟨m', Kraken.Labels.label! addScalarSym⟩)
+    (htb : sc.tbs 0 = tb)
     (hSa : addScalarStack Sa + 8 ≤ S) (hSS : S ≤ grindStack S' + 8)
-    (hm0 : PolyPre rt S S' tb cell σ T p wp sc sponge proof openings h (x :: xs) ps m) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 7692) ∧
-      ∃ σ' pv, Added rt S S' tb cell σ T p wp sc sponge proof openings h x xs ps m σ' pv st.data) ∨ AtStop st)
-      ⟨m, Host.addrOf (k + 7687)⟩ := by
+    (hm0 : PolyPre rt S S' tb cell σ T p wp sc sponge proof openings h (x :: xs) ps m)
+    (hR : ∀ st, st.pc = Host.addrOf (k + 7692) →
+      (∃ σ' pv, Added rt S S' tb cell σ T p wp sc sponge proof openings h x xs ps m σ' pv st.data) →
+      Eventually (step1 Host.exe) R0 st)
+    (hstop : ∀ m' s, Stp σ sponge proof openings h x m' s →
+      (∀ r, RetOf (AddScalarPost rt Sa σ sponge proof openings h x) m' r → Eventually (step1 Host.exe) R0 r) →
+      Eventually (step1 Host.exe) R s) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + 7687)⟩ := by
   have h1 := hm0.site
   have hSN := h1.rtPre.1.1
   have hrcO := rc_own hm0.ready
@@ -181,8 +216,9 @@ theorem add_step (hp : Placed code k) (hA : AddScalarSpec rt Sa) (htb : sc.tbs 0
     exact BytesAt.keep hx0 hs1 fun i hi =>
       hslot hX (hSF (r := (_, _)) (hXl (r := (_, _)) b2)) _
         (inRange_add _ (by rwa [NativeProver.Transcript.length_toBytes] at hi))
-  refine call_leafS hpc1 (hA σ sponge proof openings h x) ⟨by rw [hrdi, hrsi]; exact hcall, hrc1, h1.ground,
-    by rw [hrsi]; exact hx1⟩ (fun st2 hpc2 hsp2 hq => .done _ (.inl ⟨hpc2, ?_⟩)) fun st2 hs => .done _ (.inr hs)
+  refine call_leafD (Stp := Stp σ sponge proof openings h x) hR0 hpc1 (hA σ sponge proof openings h x)
+    ⟨by rw [hrdi, hrsi]; exact hcall, hrc1, h1.ground,
+    by rw [hrsi]; exact hx1⟩ (fun st2 hpc2 hsp2 hq => hR st2 hpc2 ?_) (hstop st1.data)
   unfold AddScalarPost at hq
   rw [hrdi] at hq
   obtain ⟨σ', pv, ht, hps, hno, hdf, hregs⟩ := trStep_of_grown hSN hSa hrsp hk1 hs1 hq
@@ -329,12 +365,25 @@ theorem next_step (hp : Placed code k) (hS : 8 ≤ S)
     exact .done _ ⟨e1, e2, e3, e4, .inl ⟨hnil, hpc1⟩⟩
 
 /-- **`grind` at its call** (7697), from the loop's exit. -/
-theorem last_step (hp : Placed code k) (hG : GrindSpec rt S' tb cell off) (htb : sc.tbs 0 = tb) (hoff : sc.off = off)
+theorem last_step {R R0 : MachineState → Prop} (hR0 : ∀ s, R0 s → R s)
+    {Stp : RtState → Nat → BitVec 64 → BitVec 64 → Scratches → Sponge → List UInt8 → List (List UInt8) →
+      PsHeap → MachineData → MachineState → Prop}
+    (hp : Placed code k)
+    (hG : ∀ σ T p wp (sc : Scratches) sponge proof openings h, sc.tbs 0 = tb → sc.off = off →
+      ∀ m', GrindPre rt S' tb cell σ T p wp sc sponge proof openings h m' →
+        Eventually (step1 Host.exe) (fun st ↦
+          RetOf (GrindPost rt S' tb cell σ T p wp sc sponge proof openings h) m' st ∨
+            Stp σ T p wp sc sponge proof openings h m' st) ⟨m', Kraken.Labels.label! grindSym⟩)
+    (htb : sc.tbs 0 = tb) (hoff : sc.off = off)
     (hS : 8 ≤ S) (hSS : S ≤ grindStack S' + 8) (h1 : SiteAt whirSite rt S σ sponge proof openings h ps m)
-    (hg : GrindReady rt S' tb cell σ T p wp sc sponge proof openings h ps whirSite.frame m) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 7698) ∧
-      PolyPost rt S S' tb cell σ T p wp sc sponge proof openings h [] ps m st.data) ∨ AtStop st)
-      ⟨m, Host.addrOf (k + 7695)⟩ := by
+    (hg : GrindReady rt S' tb cell σ T p wp sc sponge proof openings h ps whirSite.frame m)
+    (hR : ∀ st, st.pc = Host.addrOf (k + 7698) →
+      PolyPost rt S S' tb cell σ T p wp sc sponge proof openings h [] ps m st.data →
+      Eventually (step1 Host.exe) R0 st)
+    (hstop : ∀ m' s, Stp σ T p wp sc sponge proof openings h m' s →
+      (∀ r, RetOf (GrindPost rt S' tb cell σ T p wp sc sponge proof openings h) m' r →
+        Eventually (step1 Host.exe) R0 r) → Eventually (step1 Host.exe) R s) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + 7695)⟩ := by
   have hSN := h1.rtPre.1.1
   obtain ⟨g, hge⟩ : ∃ g, g = ghosts m 0 ps := ⟨_, rfl⟩
   obtain ⟨hwf, hmatch, h0, hb0, hv⟩ := cP_facts h1 hS k 7695 7698 0 hge
@@ -382,10 +431,11 @@ theorem last_step (hp : Placed code k) (hG : GrindSpec rt S' tb cell off) (htb :
       (by rw [hrdic]; exact hcall.2.2.2.1) h1.ground (hm.df.trans h1.df) (hrsp.trans hrspc.symm)
       (hrdi.trans hrdic.symm)
   have hnil : scalarsBytes [] = [] := rfl
-  refine call_leafS hpc1 (hG σ T p wp sc sponge proof openings h htb hoff) hpre2
-    (fun st2 hpc2 hsp2 hq2 => .done _ (.inl ⟨hpc2, st1.data, σ, h.proof,
+  refine call_leafD (Stp := Stp σ T p wp sc sponge proof openings h) hR0 hpc1
+    (hG σ T p wp sc sponge proof openings h htb hoff) hpre2
+    (fun st2 hpc2 hsp2 hq2 => hR st2 hpc2 ⟨st1.data, σ, h.proof,
       TrStep.kept_all h1.rtPre.2.2.1 (fun b hb => blocks_live hpsk b (proof_block hb)) ht, fun r hr => ?_,
-      (hm.regs _ _ l3).trans (hv 19), hrdi, hrsp, ?_, ?_, ?_⟩)) fun st2 hs => .done _ (.inr hs)
+      (hm.regs _ _ l3).trans (hv 19), hrdi, hrsp, ?_, ?_, ?_⟩) (hstop st1.data)
   · obtain ⟨q, hq, hq1, hq2⟩ : ∃ q ∈ savedP, q.1 = r ∧ q ∈ savedG := by
       have : ∀ r ∈ [Reg64.rbp, .r12, .r13, .r14], ∃ q ∈ savedP, q.1 = r ∧ q ∈ savedG := by simp [savedP, savedG]
       exact this r hr
@@ -397,6 +447,30 @@ theorem last_step (hp : Placed code k) (hG : GrindSpec rt S' tb cell off) (htb :
     exact BitVec.sub_add_cancel _ _
   · rw [hnil, List.append_nil]
     exact hq2
+
+/-- **`add_scalar` at its call**, the stops as `AddScalarSpec` has them. -/
+theorem add_step_atStop (hp : Placed code k) (hA : AddScalarSpec rt Sa) (htb : sc.tbs 0 = tb)
+    (hSa : addScalarStack Sa + 8 ≤ S) (hSS : S ≤ grindStack S' + 8)
+    (hm0 : PolyPre rt S S' tb cell σ T p wp sc sponge proof openings h (x :: xs) ps m) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 7692) ∧
+      ∃ σ' pv, Added rt S S' tb cell σ T p wp sc sponge proof openings h x xs ps m σ' pv st.data) ∨ AtStop st)
+      ⟨m, Host.addrOf (k + 7687)⟩ :=
+  add_step (Stp := fun _ _ _ _ _ _ _ s => AtStop s) (fun _ h => h) hp
+    (fun σ sponge proof openings h x m' hP => (hA σ sponge proof openings h x m' hP).mono fun _ h => h)
+    htb hSa hSS hm0 (fun _ hpc hd => .done _ (.inl ⟨hpc, hd⟩)) fun _ _ hs _ => .done _ (.inr hs)
+
+/-- **`grind` at its call**, the stops as `GrindSpec` has them. -/
+theorem last_step_atStop (hp : Placed code k) (hG : GrindSpec rt S' tb cell off) (htb : sc.tbs 0 = tb)
+    (hoff : sc.off = off)
+    (hS : 8 ≤ S) (hSS : S ≤ grindStack S' + 8) (h1 : SiteAt whirSite rt S σ sponge proof openings h ps m)
+    (hg : GrindReady rt S' tb cell σ T p wp sc sponge proof openings h ps whirSite.frame m) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 7698) ∧
+      PolyPost rt S S' tb cell σ T p wp sc sponge proof openings h [] ps m st.data) ∨ AtStop st)
+      ⟨m, Host.addrOf (k + 7695)⟩ :=
+  last_step (Stp := fun _ _ _ _ _ _ _ _ _ _ s => AtStop s) (fun _ h => h) hp
+    (fun σ T p wp sc sponge proof openings h htb hoff m' hP =>
+      (hG σ T p wp sc sponge proof openings h htb hoff m' hP).mono fun _ h => h)
+    htb hoff hS hSS h1 hg (fun _ hpc hq => .done _ (.inl ⟨hpc, hq⟩)) fun _ _ hs _ => .done _ (.inr hs)
 
 /-- `PolyPost` of the scalars left, after a call and the jump back. -/
 theorem post_cons {σ' : RtState} {pv : VecHdr} {d d' m' : MachineData}
@@ -426,7 +500,7 @@ theorem poly_spec (hp : Placed code k) (hA : AddScalarSpec rt Sa) (hG : GrindSpe
   induction xs generalizing σ sponge proof h m with
   | nil => exact absurd rfl h1.ne
   | cons x xs ih =>
-    refine (add_step hp hA htb hSa hSS h1).bind fun st h2 => ?_
+    refine (add_step_atStop hp hA htb hSa hSS h1).bind fun st h2 => ?_
     rcases h2 with ⟨hpc, σ', pv, hd⟩ | h2
     swap
     · exact .done _ (.inr h2)
@@ -436,14 +510,15 @@ theorem poly_spec (hp : Placed code k) (hA : AddScalarSpec rt Sa) (hG : GrindSpe
     rcases h3 with ⟨rfl, rfl⟩ | ⟨rfl, h3⟩
     · have hr' : rspOf d' = rspOf st.data := e2.trans hd.2.2.2.1.symm
       obtain ⟨⟨mc, q1, q2, q3⟩, q4⟩ := hd.2.1
-      refine (last_step hp hG htb hoff (by omega) hSS (siteAt_congr hd.1 e1 hr' (e4.trans hd.1.df.symm))
+      refine (last_step_atStop hp hG htb hoff (by omega) hSS (siteAt_congr hd.1 e1 hr' (e4.trans hd.1.df.symm))
         ⟨⟨mc, by rw [e1]; exact q1, by rw [hr']; exact q2, q3⟩, by rw [e1, hr']; exact q4⟩).mono fun st2 h4 => ?_
       exact h4.imp_left fun h5 => ⟨h5.1, post_cons hd e1 e2 e3 h5.2⟩
     · exact (ih h3).mono fun st2 h4 => h4.imp_left fun h5 => ⟨h5.1, post_cons hd e1 e2 e3 h5.2⟩
 
-#guard_axioms poly_spec
 
 end
+
+#guard_axioms poly_spec
 
 end
 

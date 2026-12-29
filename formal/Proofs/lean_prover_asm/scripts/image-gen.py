@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Writes the objects of the pinned assembly that the entries read, as Lean data.
 
-Usage: image-gen.py [--check] [--report FILE]
+Usage: image-gen.py [--check | --report FILE]
 
 It writes `ProverAsm/Contract/Prove/ImageObjectsAll.lean` from the pinned assembly (`Bridge/rustc_prover/build.sh`
 writes it), `prover-names.txt`, the ingested code's label prefixes and the statement's `stopEntries`. It reads no proof. So
 the file is a function of the pinned code. With `--check` it writes nothing and fails when the file is stale.
 
-The file is committed because committed modules import it.
+Git ignores the file, and committed modules import it: run this script, after `Bridge/rustc_prover/pin.sh`, before a
+build of the package's default targets. `place-gen.py` reads the file, so run that script after this one.
 
 **What is reached.** The symbols that the code and the data name, closed from each entry point and cut at the
 statement's stop entries. It is an upper bound. The objects of `leanvm_prover_execute` go to `runAllObjects`, the
@@ -202,8 +203,9 @@ def chunks(name: str, typ: str, doc: str, rows: list[str]) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Writes the image's objects from the pinned assembly.")
-    parser.add_argument("--check", action="store_true", help="fail when the file is stale; write nothing")
-    parser.add_argument("--report", metavar="FILE", help="write what is reached, and what is not written")
+    mode = parser.add_mutually_exclusive_group()  # `--check` writes no file, a report neither
+    mode.add_argument("--check", action="store_true", help="fail when the file is stale; write nothing")
+    mode.add_argument("--report", metavar="FILE", help="write what is reached, and what is not written")
     args = parser.parse_args()
     place.need(os.path.isfile(ASM), f"{ASM}: missing (run Bridge/rustc_prover/build.sh)")
     place.need(place.fs.sha256(place.fs.ASM) == place.fs.pinned_hash(), f"{ASM}: SHA-256 is not the pinned one")

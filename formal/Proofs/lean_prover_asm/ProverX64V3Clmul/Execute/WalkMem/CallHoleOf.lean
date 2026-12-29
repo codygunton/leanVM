@@ -3,13 +3,14 @@ module
 public import ProverX64V3Clmul.Execute.WalkMem.CallHoleErr
 public import ProverX64V3Clmul.Execute.WalkMem.HolePost
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Spec
+public import ProverX64V3Clmul.Execute.WalkMem.ContractIn
 import ProverAsm.Heavy
 
 /-!
 # The calls on the `Mem` leave the hole alone, from their contracts (x86-64)
 
 A callee's contract at every runtime `rt.holed H` that also owns bytes `H` of the hole (`Execute/Holed.lean`) gives the
-contract with `HoleKept` (`WalkMem/CallHole.lean`, `WalkMem/CallHoleErr.lean`), as `WalkMemSpec.of_holed` does for the
+contract with `HoleKept` (`WalkMem/CallHole.lean`, `WalkMem/CallHoleErr.lean`), as `WalkMemSpecIn.of_holed` does for the
 walk:
 
 - `MemCallPre.holed`, `LinkPoolsOk.holed`, `ErrArgs.holed`: a call's precondition at `rt.holed H`, `H` unmapped;

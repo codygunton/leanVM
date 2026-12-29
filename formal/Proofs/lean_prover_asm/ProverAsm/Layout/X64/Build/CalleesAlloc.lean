@@ -43,8 +43,8 @@ theorem ReserveS.of_placed {k kf : Nat} (hp : NativeRustcX64.Placed ProverX64V3C
   rw [ite_eq_right_of_eq_false _ _ (eq_false (by decide : ¬ 24 = 1))]
   exact hfit
 
-/-- **`block_lanes_into` stops only at a failed allocation**, from the placed code of the function, its `lanes` closure
-and `linear`, and the runtime's `malloc`, `calloc` and `free`. -/
+/-- **`block_lanes_into` stops only at a failed allocation**, from the placed code of the function, its `lanes`
+closure and `linear`, and the runtime's `malloc`, `calloc` and `free`. -/
 theorem BlockLanesS.of_placed {k kL kLin : Nat}
     (hp : Placed ProverX64V3Clmul.KeccakGkr.WitnessBlockLanesInto.code k)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure0Closure1.code kL)

@@ -59,7 +59,8 @@ def locHas (S : SState) (L : ProverAsm.Keccak.X64.Loc) (j : Nat) (v : Sym) : Boo
   | .reg r => vlaneAt ((S.vreg r).getD []) j == v
 
 /-- **`cM1 q`'s leaf**: at the 4-way Keccak-f's head (`permOff`), RAX `8`, RCX the round constants, RSP the frame's
-`8`, RBX and R14 kept, R12 the group's states; lane `i` of state `j` at `inLoc[i]`, the column parities in `parReg`; the
+`8`, RBX and R14 kept, R12 the group's states; lane `i` of state `j` at `inLoc[i]`, the column parities in `parReg`;
+the
 gather writes the loop's slots and the 4-way lanes. -/
 def M1Ok (q : Nat) (lv : List Leaf) : Bool :=
   lv.all fun lf => lf.stop == .at 502 &&
@@ -94,7 +95,8 @@ def AOk (q : Nat) (lv : List Leaf) : Bool :=
         svKeep (kσ (cA q) (cGr (q + 1)) lf.S) grKeep &&
         svIs (kσ (cA q) (cGr (q + 1)) lf.S) [(101, .bin .add .W64 (.lit 18446744073709551612) (.var 101))])) ||
      (lf.stop == .at 1003 && lf.conds == [(aCond, false)] &&
-        edgeOk2 (kσ (cA q) cR lf.S) (cA q) cR (pOf edgeCap (cA q) cR) lf.S dirtyAll && svKeep (kσ (cA q) cR lf.S) grKeep))
+        edgeOk2 (kσ (cA q) cR lf.S) (cA q) cR (pOf edgeCap (cA q) cR) lf.S dirtyAll && svKeep (kσ
+            (cA q) cR lf.S) grKeep))
 
 /-- `AOk` with one search a lane and the edges by `edgeOkF 18`. -/
 noncomputable def AOkF (q : Nat) (lv : List Leaf) : Bool :=
@@ -106,11 +108,13 @@ noncomputable def AOkF (q : Nat) (lv : List Leaf) : Bool :=
     (writesWithin lf.S [(0, 1768, 2568), (0, 10000 + 800 * q, 10800 + 800 * q)] && shape.frameOkF true lf.S) &&
     ((lf.stop == .at 412 && lf.conds == [(aCond, true)] &&
       (decide (q = 7) ||
-        edgeOkF 18 (kσ (cA q) (cGr (q + 1)) lf.S) (cA q) (cGr (q + 1)) (pOf edgeCap (cA q) (cGr (q + 1))) lf.S dirtyAll &&
+        edgeOkF 18 (kσ (cA q) (cGr (q + 1)) lf.S) (cA q) (cGr (q + 1)) (pOf edgeCap (cA q) (cGr
+            (q + 1))) lf.S dirtyAll &&
         svKeep (kσ (cA q) (cGr (q + 1)) lf.S) grKeep &&
         svIs (kσ (cA q) (cGr (q + 1)) lf.S) [(101, .bin .add .W64 (.lit 18446744073709551612) (.var 101))])) ||
      (lf.stop == .at 1003 && lf.conds == [(aCond, false)] &&
-        edgeOkF 18 (kσ (cA q) cR lf.S) (cA q) cR (pOf edgeCap (cA q) cR) lf.S dirtyAll && svKeep (kσ (cA q) cR lf.S) grKeep))
+        edgeOkF 18 (kσ (cA q) cR lf.S) (cA q) cR (pOf edgeCap (cA q) cR) lf.S dirtyAll && svKeep (kσ
+            (cA q) cR lf.S) grKeep))
 
 theorem chkA_of_F {q : Nat} {lv : List Leaf} (h : AOkF q lv = true) : AOk q lv = true := by
   unfold AOkF at h
@@ -119,7 +123,8 @@ theorem chkA_of_F {q : Nat} {lv : List Leaf} (h : AOkF q lv = true) : AOk q lv =
   have h := List.all_eq_true.mp h lf hl
   simp only [Bool.and_eq_true, Bool.or_eq_true] at h ⊢
   obtain ⟨⟨h1, h2⟩, h3⟩ := h
-  refine ⟨⟨List.all_eq_true.mpr fun i hi => List.all_eq_true.mpr fun j hj => List.all_eq_true.mpr fun u hu => ?_, h2⟩, ?_⟩
+  refine ⟨⟨List.all_eq_true.mpr fun i hi => List.all_eq_true.mpr fun j hj => List.all_eq_true.mpr fun u hu => ?_, h2⟩,
+      ?_⟩
   · have hw := List.all_eq_true.mp (List.all_eq_true.mp h1 i hi) j hj
     rw [List.mem_range] at hu
     split at hw

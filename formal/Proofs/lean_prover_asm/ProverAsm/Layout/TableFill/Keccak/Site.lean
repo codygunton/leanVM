@@ -9,8 +9,10 @@ import ProverAsm.Heavy
 /-!
 # `KeccakTable::fill`'s dispatch: its code (x86-64)
 
-`site`: the dispatch that `FillCtx::runs` inlines, from the test of `POOL` (119) to `IN_TASK`'s clear (234), with its checks (`site_ok`). R14
-holds the pool, R15 the task count, RBP `IN_TASK`'s address, which the site keeps; the frame's word at `8` holds the dispatch lock's address, and R12 the
+`site`: the dispatch that `FillCtx::runs` inlines, from the test of `POOL` (119) to `IN_TASK`'s clear (234), with its
+checks (`site_ok`). R14
+holds the pool, R15 the task count, RBP `IN_TASK`'s address, which the site keeps; the frame's word at `8` holds the
+dispatch lock's address, and R12 the
 closing bit of `Pool::entry` from the opening to the wait.
 -/
 
@@ -40,7 +42,8 @@ open ProverAsm.Statement.Build.X64 ProverAsm.Contract.Layout
   frW := [(4, 4), (8, 8)]
   vt := keccakFillVtableLabel
   env := 2264
-  cert := ⟨158, 255, [.rbx], [], [], [(".LTableFill4_34", 244), (".LTableFill4_35", 254), (".LTableFill4_36", 250), (".LTableFill4_37", 156), (".LTableFill4_68", 333)]⟩
+  cert := ⟨158, 255, [.rbx], [], [], [(".LTableFill4_34", 244), (".LTableFill4_35", 254), (".LTableFill4_36", 250),
+      (".LTableFill4_37", 156), (".LTableFill4_68", 333)]⟩
   pubX := [304, 307, 314, 321]
   relX := [222, 340, 347, 353, 364, 374, 383, 389]
 

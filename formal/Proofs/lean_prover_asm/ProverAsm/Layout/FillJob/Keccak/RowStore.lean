@@ -8,7 +8,8 @@ public import ProverAsm.Layout.FillJob.Block.RowEnd
 # `KECCAK`'s rows: the column stores
 
 From the row's 137 words in the frame (`colL`), the code writes them to the row's slots of the buffer, column by
-column: the first from `rC3`, four at each of `rS0` to `rS33`. `RowS J j m`: the row's facts with its first `m` columns
+column: the first from `rC3`, four at each of `rS0` to `rS33`. `RowS J j m`: the row's facts with its first `m`
+columns
 written (`BufP`). `StChk`, `st_step`: a cut's stores up to the next cut. `LastChk`, `last_step`: the last four, to the
 next row's head or the end.
 -/

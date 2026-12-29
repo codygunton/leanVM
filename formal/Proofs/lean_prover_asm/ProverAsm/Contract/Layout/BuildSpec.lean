@@ -21,7 +21,8 @@ open ProverAsm.Contract.Bus.Callees ProverAsm.Layout
 
 /-- **The build's contract**, as a fragment of `cpu::prove_execution` from `start` to `stop`, the dispatcher's
 `WORKER_ID` at `cell`, its block of thread-local storage at `tb` (`IN_TASK` at `tb + addrOf inTaskDtpoffLabel`, the
-`tls_index` at `inTaskTlsIndexLabel`) and `SCRATCH` at its `@DTPOFF` `off`: under the contracts of the jobs' trampolines
+`tls_index` at `inTaskTlsIndexLabel`) and `SCRATCH` at its `@DTPOFF` `off`: under the contracts of the jobs'
+trampolines
 (`g_powers`', the pad
 tail's, the memory image's, the bytecode counters', `Sj` bytes of stack; the memory image's closure, called directly,
 taking `8` more), of `run`'s `lanes` closure and `linear` (`Sl`), of `block_lanes_into` (`Sb`), of the tables'

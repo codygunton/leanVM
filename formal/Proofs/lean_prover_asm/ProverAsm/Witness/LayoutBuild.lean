@@ -213,7 +213,7 @@ instance (priority := high) labelsB : Kraken.Labels where
     else 0
 
 /-- The read-only data `BuildPre` keeps apart: the tables, the vtables, the `tls_index`, the round constants,
-    `g_powers`'
+`g_powers`'
 constant, `GLOBAL_PANIC_COUNT` and `g_pow`'s `TABLES`. -/
 def roB : List (BitVec 64 × Nat) :=
   tableRegions allTables ++ (vtableRegions buildVtables ++ tlsIndexRegions [0x38000]) ++
@@ -469,7 +469,7 @@ theorem gotSlotsB : GotSlots σB dmB :=
       rcases hb with rfl | rfl | rfl | rfl | rfl <;> decide
 
 /-- The live blocks, the bytecode counts' buffer, the `Pool`, the workers' array and `TABLES`' buffers, are mapped,
-    pairwise apart
+pairwise apart
 and apart from the runtime's memory. -/
 theorem liveApartB : LiveApart σB dmB :=
   ⟨fun _ _ _ _ h ↦ h, by unfold LiveDisjoint Apart; decide, fun b hb ↦ by
@@ -776,7 +776,8 @@ theorem plWs_ok : ∀ i < 210, ∀ j < 3, (j = 0 → plWs[3 * i + j]! = (pls[i]!
     (j = 2 → ∀ p, pls[i]! = some p → plWs[3 * i + j]! = p.index) ∧ plWs[3 * i + j]! ≤ 8 := by
   decide +kernel
 
-/-- The layout: no block, the placements `pls`, every height and row count `0` but `KECCAK`'s height, its floor `9`. -/
+/-- The layout: no block, the placements `pls`, every height and row count `0` but `KECCAK`'s height, its floor `9`.
+-/
 def layout0 : ProverAsm.Model.Layout.LayoutRs :=
   ⟨[], [], [], pls, ⟨6, 16⟩, #v[0, 0, 0, 0, 0, 9], Vector.replicate 6 0⟩
 
@@ -1156,7 +1157,7 @@ theorem carveOkB : CarveOk argsB.layout := by
   rfl
 
 /-- The layout's placements' buffer: the block of its `Vec` at `72` is `pl`'s `5040` bytes, data memory,
-    inputs off the frame. -/
+inputs off the frame. -/
 theorem placementsB : let pb := vecBlock sB.dmem (off (proveBuildLoc.layout sB) 72) 24
     Mapped sB.dmem pb.1 pb.2 ∧ NoWrap pb.1 pb.2 ∧
       ∀ p, InRange pb.1 pb.2 p → argsB.inputs p ∧ ¬ InRange (rspOf sB) proveBuildLoc.frameBytes p := by

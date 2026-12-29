@@ -7,7 +7,8 @@ public import ProverAsm.Layout.TableFill.HeadWords
 /-!
 # `JumpTable::fill`: the facts at `__tls_get_addr`'s return
 
-At `cT` the frame holds the job's environment and `filled` is set. `yOf`: the environment, in the frame from `fb`. `fillHead`: `AtHead` from `cT`'s words and `TP`.
+At `cT` the frame holds the job's environment and `filled` is set. `yOf`: the environment, in the frame from `fb`.
+`fillHead`: `AtHead` from `cT`'s words and `TP`.
 -/
 
 namespace ProverAsm.Layout.TableFill.Jump
@@ -19,7 +20,8 @@ open ProverAsm.Model.Witness.Tables (TableKind runRows)
 @[expose] public section
 
 /-- **The job's environment in `JUMP`'s frame** from `fb`: its five words at `4032`, the height's word at `80`, the
-padding block's copy at `448`, the rows' count's word at `168`, the closure at `400`, its slice's copy at `432` and its
+padding block's copy at `448`, the rows' count's word at `168`, the closure at `400`, its slice's copy at `432` and
+its
 memory word's copy at `160`, the windows' array at `176`; the trace `ta`. -/
 def yOf [Kraken.Labels] (c : Call) (ta : BitVec 64) : FillEnv :=
   ⟨fb O c + BitVec.ofNat 64 4032, fb O c + BitVec.ofNat 64 80, fb O c + BitVec.ofNat 64 448,
@@ -92,7 +94,8 @@ theorem fillHead {Sr : Nat} {g : Nat → BitVec 64} {st : MachineState}
     it := it_of_tls he hS hsh hA
     env := ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, (fb_add O c 4024).symm, rfl, ?_, ?_⟩
     filled := ?_
-    saved := topSaved_of rfl hA rfl (by decide) fun w hw => memW (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hw))) }⟩
+    saved := topSaved_of rfl hA rfl (by decide) fun w hw => memW (List.mem_append_left _ (List.mem_append_left _
+        (List.mem_append_left _ hw))) }⟩
   · rw [rspOf, hreg .rsp (.ptr 0 8) rfl]
     show (cT.envAt k g st.data).base 0 + BitVec.ofInt 64 8 = _
     rw [b_base0 hsh.rs hA]

@@ -8,7 +8,8 @@ public import ProverAsm.Layout.FillJob.Block.Buf
 # `KeccakTable::fill`: the windows' array and the padding block in the frame
 
 The loops write more words than a cut can name: the cuts carry them as facts on the data. `ArrAt c o i d`: the
-windows' array at frame offset `o`, its first `i` entries (a window's tag, and for a window of the height its address).
+windows' array at frame offset `o`, its first `i` entries (a window's tag, and for a window of the height its
+address).
 `PadAt c o i d`: the padding block at frame offset `o`, its first `i` columns, each `RUN` copies of the padding row's
 word. `frame_keep`: a frame byte off a leaf's writes is as at the cut; `tls_keep`: a frame byte is as at a call of the
 runtime (`RtPost`).

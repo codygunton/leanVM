@@ -23,7 +23,8 @@ public section
 
 theorem neg_step {a s c : Nat} (hc : BitVec.ofNat 64 c = 0#64 - BitVec.ofNat 64 s) :
     BitVec.ofNat 64 c + (0#64 - BitVec.ofNat 64 a) = 0#64 - BitVec.ofNat 64 (a + s) := by
-  rw [hc, BitVec.zero_sub, BitVec.zero_sub, BitVec.zero_sub, BitVec.ofNat_add, BitVec.neg_add, BitVec.add_comm, BitVec.sub_eq_add_neg]
+  rw [hc, BitVec.zero_sub, BitVec.zero_sub, BitVec.zero_sub, BitVec.ofNat_add, BitVec.neg_add, BitVec.add_comm,
+      BitVec.sub_eq_add_neg]
 
 theorem ofNat_toNat64 (a : BitVec 64) : a = BitVec.ofNat 64 a.toNat := by
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]

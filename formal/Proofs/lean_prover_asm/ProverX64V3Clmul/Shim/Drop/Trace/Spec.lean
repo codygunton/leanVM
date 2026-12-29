@@ -8,7 +8,7 @@ public import ProverAsm.Runtime.LibcWitness.Bcmp
 public import ProverAsm.Heavy
 
 /-!
-# `drop_glue::<Trace>` meets `DropTraceSpecNoStop` (x86-64)
+# `drop_glue::<Trace>` meets `DropTraceSpec` and `DropTraceSpecNoStop` (x86-64)
 
 The drop frees the trace's blocks in its order (`runAll B`): each `Rows`' chunks, then their
 `Vec`'s buffer, then the bytecode counts'; the blocks' sizes are `B`'s at their addresses, so that
@@ -19,7 +19,8 @@ module adds the registers the run keeps (`Inv`), the chunks' loop (`loop_spec`),
 
 `drop_caps_spec` is the walk with `traceBlocks`' sizes (`szM`), whose blocks are `traceBlocks` in another
 order (`runAll_perm`), from the facts the walk uses (`DropCapPre`); `drop_spec` is the same from `DropTracePre`:
-`dropTrace_nostop` and `dropTrace2_spec` are its two instances.
+`dropTrace_spec` and `dropTrace2_spec` are its two instances. `drop_hole_spec` also says that the hole is left alone:
+`dropTrace_nostop` is its instance.
 `Trace.Glue` derives the glue form (`TraceDropSpec`) from the same walk.
 -/
 
@@ -989,15 +990,15 @@ theorem rowsOk_szM {S : Nat} (h : DropCapPre rt S σ m0) : RowsOk (szM m0) m0.dm
 
 /-- `DropTracePost` from the run's `Post`. -/
 theorem post_of {S : Nat} (hS : 48 ≤ S) {m' : MachineData} (hpre : DropCapPre rt S σ m0)
-    (h : Post tF rt (S - 48) σ (runAll (szM m0) m0.dmem (reg m0 .rdi)) m0 m')
-    (hh : HoleKept m0 m') : DropTracePost rt S σ m0 m' := by
+    (h : Post tF rt (S - 48) σ (runAll (szM m0) m0.dmem (reg m0 .rdi)) m0 m') :
+    DropTracePost rt S σ m0 m' := by
   rw [runAll_szM hpre] at h
   obtain ⟨σ', hpost, hl, hdf⟩ := h
   have eS : S - 48 + tF.P + 8 = S := by show S - 48 + 40 + 8 = S; omega
   have hperm := runAll_perm m0.dmem (reg m0 .rdi)
   have hG : InBlocks (runAllM m0.dmem (reg m0 .rdi)) = InRegions (traceBlocks m0.dmem (reg m0 .rdi)) :=
     funext fun p ↦ propext ⟨fun ⟨b, hb, h⟩ ↦ ⟨b, hperm.subset hb, h⟩, fun ⟨b, hb, h⟩ ↦ ⟨b, hperm.symm.subset hb, h⟩⟩
-  refine ⟨σ', ?_, ?_, hdf, hh⟩
+  refine ⟨σ', ?_, ?_, hdf⟩
   · rw [← hG, ← eS]
     exact hpost
   · rw [hl]
@@ -1018,7 +1019,7 @@ theorem drop_caps_spec (hC : Facts C) (hp : Placed C.code k) (hdk : DfKept) (hfr
   exact Eventually.bind (walk_spec hC hp hdk hfree (by omega) (pre_of (by omega) hpre) (rowsOk_szM hpre))
     fun st h ↦ by
       obtain ⟨hpc, hrsp, hpost⟩ := h.spec
-      exact .done _ ⟨hpc, hrsp, post_of (by omega) hpre hpost h.2.2.2⟩
+      exact .done _ ⟨hpc, hrsp, post_of (by omega) hpre hpost⟩
 
 /-- **`drop_glue::<Trace>` meets its contract**, for a `TCode` whose blocks run as `Facts` says,
 placed at `k`, using `free`'s contract with `Sf ≤ S - 48` bytes of stack. -/
@@ -1026,6 +1027,18 @@ theorem drop_spec (hC : Facts C) (hp : Placed C.code k) (hdk : DfKept) (hfree : 
     (hS : Sf + 48 ≤ S) (σ : RtState) :
     Spec (Kraken.label! C.entry) (DropTracePre rt S σ) (DropTracePost rt S σ) :=
   fun m0 hpre ↦ drop_caps_spec hC hp hdk hfree hS σ m0 (.of hpre)
+
+/-- **`drop_spec` with the hole left alone** (`DropTracePostHole`): the walk of the drop carries the fact. -/
+theorem drop_hole_spec (hC : Facts C) (hp : Placed C.code k) (hdk : DfKept) (hfree : FreeSpec rt Sf)
+    (hS : Sf + 48 ≤ S) (σ : RtState) :
+    Spec (Kraken.label! C.entry) (DropTracePre rt S σ) (DropTracePostHole rt S σ) := by
+  intro m0 h
+  have hpre := DropCapPre.of h
+  rw [hp.label hC.2.2.1]
+  exact Eventually.bind (walk_spec hC hp hdk hfree (by omega) (pre_of (by omega) hpre) (rowsOk_szM hpre))
+    fun st h ↦ by
+      obtain ⟨hpc, hrsp, hpost⟩ := h.spec
+      exact .done _ ⟨hpc, hrsp, post_of (by omega) hpre hpost, h.2.2.2⟩
 
 end
 
@@ -1043,12 +1056,12 @@ theorem specOrStop_of {entry : Int64} {Pr : MachineData → Prop} {Q : MachineDa
 /-- **`drop_glue::<Trace>` meets `DropTraceSpecNoStop`**, placed at `k` as `Execute.TraceTraceTrace`. -/
 theorem dropTrace_nostop (hp : Placed ProverX64V3Clmul.Execute.TraceTraceTrace.code k) (hdk : DfKept)
     (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) : DropTraceSpecNoStop rt S :=
-  fun σ ↦ drop_spec (C := code1) facts1 hp hdk hfree hS σ
+  fun σ ↦ drop_hole_spec (C := code1) facts1 hp hdk hfree hS σ
 
-/-- **`drop_glue::<Trace>` meets `DropTraceSpec`**: `dropTrace_nostop`, which reaches no stop. -/
+/-- **`drop_glue::<Trace>` meets `DropTraceSpec`**, placed at `k` as `Execute.TraceTraceTrace`. -/
 theorem dropTrace_spec (hp : Placed ProverX64V3Clmul.Execute.TraceTraceTrace.code k) (hdk : DfKept)
     (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) : DropTraceSpec rt S :=
-  fun σ ↦ specOrStop_of (dropTrace_nostop hp hdk hfree hS σ)
+  fun σ ↦ specOrStop_of (drop_spec (C := code1) facts1 hp hdk hfree hS σ)
 
 /-- **`drop_glue::<Trace>`'s second copy**, `Execute.TraceTraceTrace2`, meets the same contract at its
 entry. -/
@@ -1061,6 +1074,7 @@ theorem dropTrace2_spec (hp : Placed ProverX64V3Clmul.Execute.TraceTraceTrace2.c
 end
 
 #guard_axioms drop_caps_spec
+#guard_axioms drop_hole_spec
 #guard_axioms dropTrace_spec
 #guard_axioms dropTrace_nostop
 #guard_axioms dropTrace2_spec

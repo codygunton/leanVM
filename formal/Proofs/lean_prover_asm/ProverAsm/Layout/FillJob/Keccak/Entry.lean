@@ -170,7 +170,8 @@ theorem entry_at (hx : Ok x) :
 /-- **The walk from the entry** accesses only what a step of the claim may. -/
 theorem entry_in (hx : Ok x) : entry.In x.Rd x.Wr (g0 x) := by
   intro r b n hb i hi
-  rcases entry_regions (k := 0) (d := x.m0) hb with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
+  rcases entry_regions (k := 0) (d := x.m0) hb with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl,
+      rfl⟩
   · rw [g0_17]; exact (Ok.stkAcc (hx.pushByte hi).2.1).imp_right fun h _ ↦ h
   · rw [g0_5 hx]; exact ⟨Ok.envAcc (envRegions_of data_mem hi), fun h ↦ absurd (by decide) h⟩
   · rw [g0_18]; exact ⟨Ok.gotAcc hi, fun h ↦ absurd (by decide) h⟩
@@ -324,7 +325,8 @@ theorem c10_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
       rw [BitVec.add_assoc, ← BitVec.ofNat_add]
       have := hx.dataByte (i := o + i) (by omega)
       exact same0 hA hd0 this.1 this.2.1 this.2.2
-  refine At2.walkR x.lift hp hA (hx.in10 hA rfl rfl rfl f20) (cuts := cuts) (jt := jt) w10 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkR x.lift hp hA (hx.in10 hA rfl rfl rfl f20) (cuts := cuts) (jt := jt) w10 ⟨trivial, trivial,
+      trivial⟩ ?_
   refine ⟨?_, ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
     simp only [CondsOk, AllOf, SBool.eval, Sym.eval, CmpOp.apply] at hc

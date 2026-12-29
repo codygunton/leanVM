@@ -82,7 +82,6 @@ theorem w479_ok : ((run code jt cutsI c479.i c479.S).getD []).all (leafOkI c479)
 theorem w501_ok : ((run code jt cutsI c501.i c501.S).getD []).all (leafOkI c501) = true := by
   rw [w501]; decide +kernel
 
-
 /-! ## The tasks' loop's head -/
 
 /-- The quotient and remainder's test, `n | 4096` below `2^32`, before the `div`. -/
@@ -176,7 +175,6 @@ theorem ok444_all : ∀ c : Fin 16, ok444 c = true := by
   decide +kernel
 
 /-! ## The fill's words -/
-
 
 /-- The unrolled loop's words from the seed `v₀` (ghost 96): each `mul_by_g` of the one before, its mask taken from
 the word before that doubled (`(x + x)`'s top bit is `mul_by_g x`'s). -/

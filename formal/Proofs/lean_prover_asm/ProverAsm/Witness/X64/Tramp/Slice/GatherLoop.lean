@@ -263,7 +263,8 @@ theorem turn_frame {Rd Wr : BitVec 64 → Prop} {i : Nat} {m : MachineData} (hi 
   exact hf _ (by simp only [frameBytes]; omega)
 
 /-- A turn's rows are the inputs'. -/
-theorem turn_rows {Rd : BitVec 64 → Prop} (h : GatherOk m0 I b D o) {i : Nat} {m : MachineData} (hi : LoopInv m0 I b D o i m)
+theorem turn_rows {Rd : BitVec 64 → Prop} (h : GatherOk m0 I b D o) {i : Nat} {m : MachineData}
+    (hi : LoopInv m0 I b D o i m)
     (hr : ∀ i < 200 * b, Rd (I + BitVec.ofNat 64 i)) :
     ∀ j < (if D + 2 * i + 1 < b then 208 else if D + 2 * i < b then 8 else 0), Rd (reg m .r10 + BitVec.ofNat 64 j) :=
   fun j hj ↦ by
@@ -284,13 +285,15 @@ theorem gather_loop [Host] {Rd Wr : BitVec 64 → Prop} {k : Nat} (hp : Placed r
   induction j with
   | zero =>
     intro i m hij hi
-    refine (turn_spec hp (inv_turnOk h hi (by omega)) (turn_frame hi (by omega) hf) (turn_rows h hi hr)).bindR fun st hst ↦ ?_
+    refine (turn_spec hp (inv_turnOk h hi (by omega)) (turn_frame hi (by omega) hf)
+        (turn_rows h hi hr)).bindR fun st hst ↦ ?_
     rcases inv_next h hi (by omega) hst with ⟨-, hlt, -⟩ | ⟨-, -, hpost⟩
     · omega
     · exact .done _ hpost
   | succ j ih =>
     intro i m hij hi
-    refine (turn_spec hp (inv_turnOk h hi (by omega)) (turn_frame hi (by omega) hf) (turn_rows h hi hr)).bindR fun st hst ↦ ?_
+    refine (turn_spec hp (inv_turnOk h hi (by omega)) (turn_frame hi (by omega) hf)
+        (turn_rows h hi hr)).bindR fun st hst ↦ ?_
     rcases inv_next h hi (by omega) hst with ⟨hpc, -, hi'⟩ | ⟨-, he, -⟩
     · obtain ⟨d, pc⟩ := st
       simp only at hpc

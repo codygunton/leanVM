@@ -1,6 +1,13 @@
 module
 
 public import ProverAsm.Layout.X64.Build.S3.WinsRun
+public import ProverAsm.Layout.X64.Build.S3.Wins
+public import ProverAsm.Layout.X64.Build.T.Past
+public import ProverAsm.Layout.X64.Build.S3.Cuts
+public import ProverAsm.Layout.X64.Build.Stops
+public import ProverAsm.Layout.X64.Build.S3.PadCuts
+public import ProverAsm.Commit.X64.Keep.PlanArith
+public import ProverAsm.Layout.X64.Build.T.Tables
 public import ProverAsm.Layout.X64.Build.S3.Rows
 public import ProverAsm.Layout.X64.Build.S3.PadWalks
 public import ProverAsm.Layout.X64.Build.T.Tables
@@ -11,8 +18,8 @@ public import ProverAsm.Layout.X64.Build.T.Tables
 - `RowsAt`: the rows' numbers. `PadAt`: the padding block's lanes. `PD`: the facts at D3's start.
 - `keccak_len`: the execution's `KECCAK` rows' count.
 - `PV.keep`: the facts across a walk that writes the frame and `IN_TASK`.
-- `lanes_step`: `block_lanes_into`. `end_step`, `padr_step`: the walks. `s3_run`: **S3 from D2's end to D3's start**, or
-a stop.
+- `lanes_step`: `block_lanes_into`. `end_step`, `padr_step`: the walks. `s3_run`: **S3 from D2's end to D3's start**,
+  or a stop.
 -/
 
 namespace ProverAsm.Layout.X64.Build.S3
@@ -93,8 +100,8 @@ theorem winsAt_of_eq {d d' : DataMem} {wa : BitVec 64} {ba : BufAddrs} {wins : A
   obtain ⟨w1, w2⟩ := h.2 c hc
   exact ⟨hu (by decide) w1, fun hl ↦ hu (o := 0) (by decide) (w2 hl)⟩
 
-/-- **The facts across a walk** that writes the frame and `IN_TASK`: the bytes that the runtime could give at the start
-stay. -/
+/-- **The facts across a walk** that writes the frame and `IN_TASK`: the bytes that the runtime could give at the
+start stay. -/
 theorem PV.keep (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : AtT cd m0 A P g st)
     (hrs : A.rs = rsE)

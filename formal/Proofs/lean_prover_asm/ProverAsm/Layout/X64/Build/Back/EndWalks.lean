@@ -7,7 +7,8 @@ import ProverAsm.Heavy
 /-!
 # The build's end (S6), 2581 to 2656 (x86-64): its walks
 
-Each walk's leaves: the calls of `free` with their argument, the branches past a `free` with their condition, the pages'
+Each walk's leaves: the calls of `free` with their argument, the branches past a `free` with their condition, the
+pages'
 loop.
 -/
 

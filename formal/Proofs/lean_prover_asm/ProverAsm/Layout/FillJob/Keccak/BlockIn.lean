@@ -25,7 +25,8 @@ open ProverAsm.Model.Witness.Tables (runRows)
 
 @[expose] public section
 
-/-- **The cuts' facts**: before the rows (`preFact`), at the rows' head, at the end; no run is at another cut of a row,
+/-- **The cuts' facts**: before the rows (`preFact`), at the rows' head, at the end; no run is at another cut of a
+row,
 since `rows_run` goes from the head to the end. -/
 def factB [Kraken.Labels] (J : Job) (n : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
   if n < 102 then preFact J n else if n = 102 then fun g m => ∃ j, RowH J j g m

@@ -103,11 +103,13 @@ theorem stepC2 (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (l
   -- level `j`'s slot written: the slots up to `j + 1`
   have hstep : ∀ {S1 : SState} {d1 : MachineData}, Match (cC2.envAt k g st.data) S1 d1 →
       writesWithin S1 limL = true → wordOk S1 6 0 (.var 43) = true → wordOk S1 6 8 (.var 44) = true →
-      g 43 ≠ 0 → Slots σ0 m0 nl σr d1 (g 30) (g 25) ((g 40).toNat + 1) := by
+      g 43 ≠ 0 → SlotsA σ0 m0 nl σr d1 (g 30) (g 25) ((g 40).toNat + 1) := by
     intro S1 d1 hm hlim hw0 hw8 hne
     obtain ⟨hblk, hz, hap, hnp, hpr⟩ := hcal0.2.resolve_left hne
-    exact Slots.step hm hA.wf hlim (entL hpre hS h0 hb) h6 hbox.blk (by omega) rfl hsl hw0 hw8 hun.1 hblk hz hap
-      hnp hpr
+    have hal8 : (g 43).toNat % 8 = 0 :=
+      hcal0.1.2 hne (by have := units_pos_of (nl := nl) ⟨kk, hnl, h62⟩ (i := (g 40).toNat) (by omega); omega)
+    exact ⟨Slots.step hm hA.wf hlim (entL hpre hS h0 hb) h6 hbox.blk (by omega) rfl hsl.1 hw0 hw8 hun.1 hblk hz hap
+      hnp hpr, SlotsAl.step hm hA.wf hlim (entL hpre hS h0 hb) h6 hbox.blk (by omega) rfl hsl.2 hw0 hal8⟩
   refine At2.walk hp hA wC2 ⟨trivial, rfl, trivial, trivial, trivial⟩ ⟨?_, ?_, ?_, ?_, trivial⟩
   · -- a top level of no nodes
     rintro st' ⟨-, hc, -⟩
@@ -129,13 +131,13 @@ theorem stepC2 (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (l
     have e6 : left nl 6 g = blockRoom (8 * unitsOf nl kk) + 0 := by
       show restRoom nl ((g 40).toNat + 1) = _
       rw [← hjk, rest_step (by omega), rest_top (by omega)]
-    refine (calloc_call hpre hS (hR.weak (Nat.zero_le _)) (rt := R (left nl 7 g)) (n := 8 * unitsOf nl kk)
+    refine (calloc_callTo hpre hS (hR.weak (Nat.zero_le _)) (rt := R (left nl 7 g)) (n := 8 * unitsOf nl kk)
       (by rw [e6]; exact hR.calloc _ 0 (by omega)) (B := cC1)
         hA h0 hreg hbox hbase.cm.pow hbase.nodes.blk hm hpc (by decide +kernel) (by decide +kernel)
       (by decide +kernel) hu (by omega) hrtf1 (hm.df.trans hbase.cm.df) (lh_walk hm h0 (by decide +kernel) hbase.lh)
-      (by omega) hsl1 (σ := σCC) (p := 6) (lim := limL) (by decide +kernel)
+      (by omega) hsl1.1 (Nat.le_refl _) hsl1.2 (σ := σCC) (p := 6) (lim := limL) (by decide +kernel)
       (fun _ a h => by exact coverL h0 (by exact region0_of rfl) (by decide) h6 hbox.blk (by omega) (by decide) h)
-      (P' := fact (R (left nl 7 g)) F σ0 m0 nl rw dw lw 7) fun st2 σ' hrtf2 hkeep hdf2 hlh2 hsl2 hcal2 => ?_).mono
+      (P' := fact (R (left nl 7 g)) F σ0 m0 nl rw dw lw 7) fun st2 σ' hrtf2 hkeep hdf2 hlh2 hsl2 hal2 hcal2 => ?_).mono
         fun st2 h => .inr ⟨7, gC σCC [(.rax, 43)] [] (cC2.envAt k g st.data) st2.data, h, ?_⟩
     · have hfix' : Fixed m0 608 (gC σCC [(.rax, 43)] [] (cC2.envAt k g st.data) st2.data) :=
         hA.fixed.of_low fun j hj => by
@@ -183,7 +185,7 @@ theorem stepC2 (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (l
           rw [h40']
           exact h42'
         · rw [hkk, hjk]
-          exact hsl2
+          exact ⟨hsl2, hal2⟩
         · show ((unitsS (shrN (.var 41))).eval (cC2.envAt k g st.data)).toNat = unitsOf nl (kOf nl)
           rw [toNat_unitsS, hYk, hkk, hnl, unitsOf, pow_shr (Nat.le_refl _), Nat.sub_self, Nat.pow_zero]
         · show ((bytesU (shrN (.var 41))).eval (cC2.envAt k g st.data)).toNat = 8 * unitsOf nl (kOf nl)
@@ -258,7 +260,7 @@ theorem stepC2 (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (l
         have := hc.1
         simpa [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply] using this
       exact h
-    have hF : F := hcal0.1 h43'
+    have hF : F := hcal0.1.1 h43'
     exact (alloc_leaf_of hp wS195 wS_rdi.2.2 hA h0 (by decide) hm (by decide +kernel) (c := 8)
       (by decide +kernel) (by decide) hpc).mono fun _ h => .inl (.inr ⟨h.1, .inl ⟨hF, h.2⟩⟩)
 

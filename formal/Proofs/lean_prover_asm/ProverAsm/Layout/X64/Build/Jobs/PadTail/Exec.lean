@@ -45,7 +45,8 @@ def headS : SState :=
 def divS (S : SState) : SState :=
   ((S.setReg .rax (some (.var 0))).setReg .rdx (some (.var 1))).setFlags unknownFlags
 
-/-- At the call: region 0 the view (R8), read-only, region 1 the return address's slot, 8 bytes below RSP; R12 `memset`.
+/-- At the call: region 0 the view (R8), read-only, region 1 the return address's slot, 8 bytes below RSP; R12
+`memset`.
 -/
 def callS : SState := initRo [0] [24, 8] [(.r8, .ptr 0 0), (.rsp, .ptr 1 8), (.r12, .label "memset")]
 

@@ -7,9 +7,8 @@ public import ProverAsm.Layout.X64.Build.S2BChkX
 
 The family's members 106 to 158; its check from its members (`all_lt_succ`) is `S2BWalksB`'s.
 
-Each member's walk checked once by the kernel for both its leaves' edges (`leafOkBF`) and the family's check
-`fB` (`walkOkBG`), in
-the form `walkOkBX`, whose calls are checked by one search a word.
+Each member's walk checked once by the kernel for both its leaves' edges (`leafOkBF`) and the family's check `fB`
+(`walkOkBG`), in the form `walkOkBX`, whose calls are checked by one search a word.
 -/
 
 namespace ProverAsm.Layout.X64.Build

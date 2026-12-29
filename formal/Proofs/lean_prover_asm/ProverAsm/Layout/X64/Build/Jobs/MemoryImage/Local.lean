@@ -10,11 +10,12 @@ public import ProverAsm.Runtime.Sites.WitnessBuild
 `layout::build`'s memory image (`parallel::for_each_chunk(cells / 1024, …)`, directive `2231`): word `i` of column `c`
 is the model's value of cell `i` (`memVal`, `cellValues` through the cell's page).
 
-- `memoryImageInv_of_mapped`: `MemoryImageInv` needs only the bytes that the closure reads, and the job's bytes mapped;
+- `memoryImageInv_of_mapped`: `MemoryImageInv` needs only the bytes that the closure reads, and the job's bytes
+  mapped;
 - `memoryImage_dispatch`: the dispatch under `DrainSpecMachine`, from the closure's confined walk (`memoryImage_run`),
 from the opening of the dispatch to the end of the site's wait;
 - `memoryImage_end`: memory after it: the columns' words are the model's, every other byte as it was, but for the bytes
-that `drain` leaves unstated;
+  that `drain` leaves unstated;
 - `memoryImage_value`: on `build`'s branch, those words are the four image columns of `build`'s `Witness::columns`
   (`cellValues_eq`, `build_columns`).
 -/
@@ -89,8 +90,8 @@ theorem memoryImageInv_of_mapped [Kraken.Labels] {y : MemoryImageEnv} {mem : Mem
 /-! ## The dispatch -/
 
 /-- **The memory image's dispatch from the pool's one contract**, from the opening of the dispatch to the end of the
-site's wait: the
-claims never stop (`CountsBound`): the site is at `out`, the wait over, and memory is as `DrainEnd` says. -/
+site's wait: the claims never stop (`CountsBound`): the site is at `out`, the wait over, and memory is as `DrainEnd`
+says. -/
 theorem memoryImage_dispatch [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S T off : Nat}
     {cell wp : BitVec 64}
     (hd : DrainSpecMachine rt S cell off) (hS : rt.budget + 480 ≤ S) {σ : RtState} {tbs : Nat → BitVec 64}
@@ -119,8 +120,8 @@ theorem memoryImage_dispatch [Host] {k : Nat} (hp : NativeRustcX64.Placed code k
     fun _ hag ↦ memoryImageInv_of_mapped hinv fun q hq ↦ hag q (.inl hq)
 
 /-- **Memory after the dispatch**: word `i < 1024·⌊cells / 1024⌋` of column `c < 4` is the value `c` of cell `i`, every
-byte off the columns is as at
-`drain`'s call, but for `drain`'s stack, the pool's counts, `Free` and the runtime's memory. -/
+byte off the columns is as at `drain`'s call, but for `drain`'s stack, the pool's counts, `Free` and the runtime's
+memory. -/
 theorem memoryImage_end [Kraken.Labels] {rt : Runtime} {S T off : Nat} {y : MemoryImageEnv} {vt : BitVec 64}
     {mem : Memory} {gpow : Array K}
     {cells : Nat} {Free : BitVec 64 → Prop} {σ σ' : RtState} {tbs : Nat → BitVec 64} {lines lines' : Nat → BitVec 64 ×
@@ -146,7 +147,8 @@ theorem countsBound_of_run {r : Run} {cells : Nat} (hn : cells ≤ r.mem.len) (h
   exact h i (Nat.lt_of_lt_of_le hi hn)
 
 /-- **The memory image is the model's**: with `build`'s run `r` (`RunAgrees`) at `2 ^ κ` cells, word `i` of image
-column `c < 4` written by the dispatch (`memoryImage_end`) is word `i` of column `c` of `build`'s `Witness::columns`. -/
+column `c < 4` written by the dispatch (`memoryImage_end`) is word `i` of column `c` of `build`'s `Witness::columns`.
+-/
 theorem memoryImage_value {κ : Nat} {img : MemoryImage κ} {acc : Rows} {bytecode : List K}
     {L : Protocol.Verifier.Layout} (hL : buildLayout bytecode κ (acc.tabs.toList.map (·.size)) = some L)
     (hmem : acc.mem.size = 2 ^ κ) (hbc : acc.bc.size = 2 ^ L.logBytecode) {r : Run} (hr : RunAgrees img acc r)

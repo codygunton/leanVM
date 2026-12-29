@@ -26,7 +26,8 @@ the constant `T.tables[r]` at its label, read only, its bytes known in words of 
 - `srcOf S o c`: the source of bit `c` of the frame word at `o` in a walk's leaf `S`, a bit of a
   word of a region at the stage's start, when the leaf's form (`ProverAsm.Witness.X64.BitNF`) says
   so; `bit_of_srcOf` proves it;
-- `stage_lastIn`, `stage_stepIn` (and `stage_last`, `stage_step`, their accesses not stated): a stage run from a machine state with `StageOk`: the machine reaches
+- `stage_lastIn`, `stage_stepIn` (and `stage_last`, `stage_step`, their accesses not stated): a stage run from a
+  machine state with `StageOk`: the machine reaches
   the walk's end, the registers the leaf keeps kept, memory outside the written range of the frame
   the start's, and (`stage_stepIn`) `StageOk` again for the next stage.
 - `SrcAll`, `srcW`, `stage_bits`: every bit of 64 frame words of a leaf has a source in a window
@@ -407,7 +408,8 @@ theorem env_wf {m : MachineData} (h : FrameOk T m)
       · rw [List.getElem?_append_right (by omega)] at hb''
         exact (hx _ (List.mem_of_getElem? hb'')).2.2
 
-theorem Setting.In.of_eq {Rd Wr : BitVec 64 → Prop} {f f' : BitVec 64} (h : T.In Rd Wr f) (e : f' = f) : T.In Rd Wr f' :=
+theorem Setting.In.of_eq {Rd Wr : BitVec 64 → Prop} {f f' : BitVec 64} (h : T.In Rd Wr f) (e : f' = f) :
+    T.In Rd Wr f' :=
   e ▸ h
 
 /-- The environment's regions are within `Rd` and `Wr`, the regions `xs` within `Rd`. -/
@@ -648,7 +650,8 @@ theorem stage_lastIn {k i j : Nat} {regs : List (Reg64 × Sym)} {vregs : List (R
       (∀ r, S'.reg r = some (.reg r) → st.data.regs.get64 r = m.regs.get64 r) ∧
       SameOutside m.dmem st.data.dmem (FrameRange (rspOf m) lo hi)) ⟨m, Host.addrOf (k + i)⟩ := by
   have hwf := stage_wf h
-  refine ProverAsm.Runtime.walk_thenIn hp hw hwf (env_in hin fun _ h ↦ nomatch h) ⟨trivial, trivial⟩ rfl (stage_match h hf) ⟨fun st hl ↦ ?_, trivial⟩
+  refine ProverAsm.Runtime.walk_thenIn hp hw hwf (env_in hin fun _ h ↦ nomatch h) ⟨trivial, trivial⟩ rfl
+      (stage_match h hf) ⟨fun st hl ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hl
   obtain ⟨hs, hso⟩ := end_of_leaf hwf hm hn
   exact .done _ ⟨hpc, hm, hs, fun r hr ↦ hm.regs r _ hr, hso⟩
@@ -669,7 +672,8 @@ theorem stage_stepIn {k i j : Nat} {regs regs' : List (Reg64 × Sym)}
   refine (stage_lastIn hp hw he hf h hin).monoR fun st ⟨hpc, hm, hs, hr, hso⟩ ↦ ?_
   exact ⟨hpc, hm, stageOk_of_leaf h.toFrameOk (stage_wf h) hm hn hf', hs, hr, hso⟩
 
-theorem Setting.In.all {f : BitVec 64} : T.In (fun _ ↦ True) (fun _ ↦ True) f := ⟨fun _ _ ↦ ⟨trivial, trivial⟩, fun _ _ ↦ trivial⟩
+theorem Setting.In.all {f : BitVec 64} : T.In (fun _ ↦ True) (fun _ ↦ True) f := ⟨fun _ _ ↦ ⟨trivial, trivial⟩,
+    fun _ _ ↦ trivial⟩
 
 /-- `stage_lastIn`, its accesses not stated. -/
 theorem stage_last {k i j : Nat} {regs : List (Reg64 × Sym)} {vregs : List (RegMm × List Sym)}

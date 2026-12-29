@@ -8,7 +8,7 @@ public import ProverX64V3Clmul.Shim.DecodeHint.Alloc.Kit
 After `vec_with`, `.LBB18_10` copies the result's 24 bytes from the frame's `8` to its `32` in four
 moves (`movq`, `movl`, an unaligned `movq`, `movl`). The walk writes them as pieces of the result's
 words: the first word, the low `u32` of the second (`bytes 0 4`), the eight bytes from the second's
-byte `4` (`cpMid`, byte by byte), the high `u32` of the third (`bytes 4 4`). `byteOf_cat` and
+byte `4` (`cpMid`, byte by byte), the high `u32` of the third (`bytes 4 4`). `byteOf_cat0`, `byteOf_catS` and
 `byteOf_bytes` read a byte of such a piece; `vecAt_copy` gives the copied `Vec`'s words.
 -/
 

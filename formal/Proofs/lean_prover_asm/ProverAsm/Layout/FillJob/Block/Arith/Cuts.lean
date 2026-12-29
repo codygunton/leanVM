@@ -7,7 +7,8 @@ public import ProverAsm.Layout.FillJob.Block.Shape
 /-!
 # `Arith`'s block closure: its cuts
 
-The block closure of `Arith`'s trampoline (`Closure0Closure24.code`, `ProverAsm.Contract.Layout.FillJobArith.arithHd` = 67 to `arithTl` = 730)
+The block closure of `Arith`'s trampoline (`Closure0Closure24.code`, `ProverAsm.Contract.Layout.FillJobArith.arithHd`
+= 67 to `arithTl` = 730)
 as a function entered with `fsz = 8` (`Block.Base`): region 0 is the trampoline's frame from RSP − 8, `4184 + 8`
 bytes, so the frame slot `o(%rsp)` is offset `o + 8` of region 0.
 
@@ -28,7 +29,8 @@ Ghosts: 17 the frame's base; 18 … 23 the regions' bases (23 the row); 24, 25 t
 47, 48 the height, `-32 t` and `min 32 (height - 32 t)`; 49 the trace rows' count; 50 a `TABLES[0]` index; 51 the
 row's offset in its chunk, over 8; 52, 53, 54 the program's buffer, `48 pc` and the `Op`'s address; 55 `fp`; 56,
 57, 58 the `Op`'s `a`, `b`, `c`; 59 the memory's `Vec` of pages; 60 … 67 sites 1 … 8's values; 70, 71, 72 and 73,
-74, 75 the cells' limbs; 77, 78, 79 the pages' count, the memory's `Vec` and the pages' buffer; 80, 81 the cells' pages; 83, 88 the cells' addresses
+74, 75 the cells' limbs; 77, 78, 79 the pages' count, the memory's `Vec` and the pages' buffer; 80, 81 the cells'
+pages; 83, 88 the cells' addresses
 `fp + a`, `fp + b`; 84, 85 the pages' words; 86, 87 the cells; 89 the second cell's page (or `0`); 90 the row's
 address once stored.
 
@@ -36,7 +38,8 @@ The cuts (code indices):
 - `hd` (67), the piece's start; `loopC` (127, `.LBB454_9`), a row's head; `rowC` (146) the row's load; `opC` (155)
   the `Op`'s tag check; `pgA` (169), `pgB` (188) the cells' pages' loads; `celA` (196), `celB` (208) the cells'
   loads; `tl` is the piece's end (730);
-- per site `s`: `gC s` the load of `gpow[x]` (after `x < len`); `cC s` after the `Once` word read `0`; `rC s` after `clmul`'s return; `loC s` the load of `TABLES[0][x]` (`x < 2^16`).
+- per site `s`: `gC s` the load of `gpow[x]` (after `x < len`); `cC s` after the `Once` word read `0`; `rC s` after
+  `clmul`'s return; `loC s` the load of `TABLES[0][x]` (`x < 2^16`).
 -/
 
 namespace ProverAsm.Layout.FillJob.Block.Arith
@@ -50,7 +53,9 @@ abbrev code : List Directive := ProverX64V3Clmul.Witness.Closure0Closure24.code
 
 /-- The trampoline's shape, of table `XOR` or `MUL`. -/
 def shape (isXor : Bool) : Shape :=
-  ⟨.arith isXor, ProverAsm.Contract.Layout.FillJobArith.frameSize, ProverAsm.Contract.Layout.FillJobArith.bufOff, ProverAsm.Contract.Layout.FillJobArith.keep, ProverAsm.Contract.Layout.FillJobArith.FrameAt isXor, 24, Block.ctxSz, Block.tabLab, [],
+  ⟨.arith isXor, ProverAsm.Contract.Layout.FillJobArith.frameSize, ProverAsm.Contract.Layout.FillJobArith.bufOff,
+      ProverAsm.Contract.Layout.FillJobArith.keep, ProverAsm.Contract.Layout.FillJobArith.FrameAt isXor, 24,
+      Block.ctxSz, Block.tabLab, [],
     by decide, by cases isXor <;> decide⟩
 
 /-! ## Shared parts -/

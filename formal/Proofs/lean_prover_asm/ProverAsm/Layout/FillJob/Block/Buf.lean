@@ -10,7 +10,8 @@ public import NativeRustcX64.Hasher.Bytes
 - `load8_of_bytes`: a symbolic load of a word's 8 bytes is the word.
 - `ksAt_iff`, `bufB_iff`: `F64` words (`KsAt`) and a block's buffer (`BufAt`) byte by byte (`BufB`, column `c`'s
   word `k` at `256 c + 8 k`, `cellOf`); `cellOf_setRow`: a row set in a buffer.
-- `slotOk`, `slotStore_byte`: a store through a scaled index `o + 8 x`, one slot's bytes; `storesOk`, `store_byte`: a row's stores through a scaled index `o + 256 c + 8 x` (`x < 32`), as the executor
+- `slotOk`, `slotStore_byte`: a store through a scaled index `o + 8 x`, one slot's bytes; `storesOk`, `store_byte`: a
+  row's stores through a scaled index `o + 256 c + 8 x` (`x < 32`), as the executor
   writes them (one write a slot, the stored value where `x` is the slot's index, the word there elsewhere), and the
   bytes they leave.
 -/

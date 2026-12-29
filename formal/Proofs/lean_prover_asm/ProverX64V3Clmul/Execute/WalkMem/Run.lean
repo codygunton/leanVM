@@ -2,13 +2,14 @@ module
 
 public import ProverX64V3Clmul.Execute.WalkMem.Loop
 public import ProverX64V3Clmul.Execute.WalkMem.ErrCopy
+public import ProverX64V3Clmul.Execute.WalkMem.ContractIn
 import ProverX64V3Clmul.Execute.WalkMem.ModelStreams
 
 /-!
 # `walk::<Mem>` meets its contract, from its pieces and its handlers
 
 `walk_spec`: given the loop's own code (`Pieces`) and every handler's obligation (`HandlerOk`),
-`walk::<Mem>` meets `WalkMemRetSpec`. The chain:
+`walk::<Mem>` meets `WalkMemRetSpecIn`. The chain:
 
 - `hint_step`: a hint handler, from its entry to the next hint or the error exit (`HintOk`);
 - `hints_run`: the hint loop, by induction on the hints left, to the dispatch or the error exit;
@@ -334,7 +335,7 @@ end
 handlers. -/
 theorem walk_spec [Host] {k : Nat} {K : MemWalkKit} {rt : Runtime} {S : Nat}
     (hpl : Placed ExecuteMem.code k) (hP : Pieces K rt S k) (hok : ∀ h, HandlerOk K rt S h) :
-    WalkMemRetSpec K rt S := by
+    WalkMemRetSpecIn K rt S := by
   have hh : ∀ t : Fin 16, HintOk K rt S t := fun t ↦ hok (.hint t)
   have ho : ∀ t : Fin 6, OpOk K rt S t := fun t ↦ hok (.op t)
   intro σ plan prog x es stop bl tb hin m hpre

@@ -40,7 +40,8 @@ theorem hi0_eval [Kraken.Labels] {env : Env} {hi : Sym} {x : Nat} (hh : hi.eval 
   simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat] at this
   omega
 
-/-- A panic at a bound check of `TABLES`' buffers for the index `e`, its high half `hi`: a length read is not above the
+/-- A panic at a bound check of `TABLES`' buffers for the index `e`, its high half `hi`: a length read is not above
+the
 index in its table. -/
 def tblStop (e hi : Sym) (cs : List (SBool × Bool)) : Bool :=
   (cs.contains (.cmp .eq .W32 hi (.lit 0), true) && cs.contains (leS (.load 5 16 8) e, true)) ||

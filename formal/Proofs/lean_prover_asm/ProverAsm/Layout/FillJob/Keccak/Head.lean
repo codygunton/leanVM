@@ -342,7 +342,8 @@ theorem head_step (hp : Placed code k) (hx : Ok x) (hmc : x.rt.budget ≤ x.Sb) 
       obtain ⟨i, hi, rfl⟩ := eq_add_off h
       exact .inr (dstS i hi)
     · exact .inr (hx.outLow (hlow q h))
-  refine (At2.callR hA hm hpc (B := c78) (FillTramp.memcpy_specTr (x := x.toT) hmc) ⟨hPc, hrd, hwr⟩ rfl (σ := σ78) (res := []) (resM := []) (p := 7)
+  refine (At2.callR hA hm hpc (B := c78) (FillTramp.memcpy_specTr (x := x.toT) hmc) ⟨hPc, hrd, hwr⟩ rfl (σ := σ78)
+      (res := []) (resM := []) (p := 7)
     (lim := limR) (clim := [(4, 0, 8), (4, 16400, 51472)]) (cp := []) (Rc := scratch st1.data x.Sb)
     hok fun st2 ⟨hpost, hdf2⟩ ↦ ?_).monoR fun st2 h ↦ ⟨_, h, rfl⟩
   have hsrcM : Mapped st1.data.dmem (reg st1.data .rsi) (reg st1.data .rdx).toNat := hPc.1.2.2.1

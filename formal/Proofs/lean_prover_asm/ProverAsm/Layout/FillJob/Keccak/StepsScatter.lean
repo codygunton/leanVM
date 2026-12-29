@@ -168,7 +168,8 @@ theorem mem_grKeep {x : Nat} (h : x ∈ postKeep) : x ∈ grKeep := List.mem_app
 theorem step_cA_of (hJ : Start J) (hp : Placed code k) {q : Nat} (hq : q < 8) {lv : List Leaf}
     (hw : run code jt cuts (cA q).i (cA q).S = some lv) (hck : AOk q lv = true)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k J.m0 8 J.Out H0 (cA q) (AAt J q) g st) :
-    Eventually (J.tr shape) (fun st' => (q + 1 < 8 ∧ ∃ g', At2 k J.m0 8 J.Out H0 (cGr (q + 1)) (GrAt J (q + 1) false) g' st') ∨
+    Eventually (J.tr shape) (fun st' => (q + 1 < 8 ∧ ∃ g', At2 k J.m0 8 J.Out H0 (cGr (q + 1)) (GrAt J
+        (q + 1) false) g' st') ∨
       ∃ g', At2 k J.m0 8 J.Out H0 cR (fun g m => OAt J (4 * (J.n / 4)) g m ∧ R14At J g) g' st') st := by
   obtain ⟨hO, hq4, h101, h114, -⟩ := hA.p
   obtain ⟨⟨hC, hlt, hW, hbuf⟩, hL, -, -⟩ := hO
@@ -240,7 +241,8 @@ theorem step_cA_of (hJ : Start J) (hp : Placed code k) {q : Nat} (hq : q < 8) {l
       (fun a h => .inl (by
         rcases inLim_append.mp (h.resolve_right id) with h | h <;>
           exact inLim_keep (A := cA q) (B := cGr (q + 1)) rfl rfl (ek 17 (by decide)) h))
-      ⟨⟨⟨common_leaf hJ (by kc) hA hC hm (Shape.frameOk_of_F hfo) fun x hx => ek x (mem_grKeep (keepG_postKeep hx)), hlt,
+      ⟨⟨⟨common_leaf hJ (by kc) hA hC hm (Shape.frameOk_of_F hfo) fun x hx => ek x (mem_grKeep (keepG_postKeep hx)),
+          hlt,
           hW.keep fun x hx => ek x (mem_grKeep (mem_postKeep hx)), hbufK⟩, hLK, hO', by omega⟩,
         by omega, e101, (ek 114 (by decide)).trans h114, fun h => nomatch h⟩⟩)
   · -- to `cR`
@@ -265,7 +267,8 @@ theorem step_cA_of (hJ : Start J) (hp : Placed code k) {q : Nat} (hq : q < 8) {l
           exact inLim_keep (A := cA q) (B := cR) rfl rfl (ek 17 (by decide)) h))
       ⟨by
         rw [hnq]
-        exact ⟨⟨common_leaf hJ (by kc) hA hC hm (Shape.frameOk_of_F hfo) fun x hx => ek x (mem_grKeep (keepG_postKeep hx)), hlt,
+        exact ⟨⟨common_leaf hJ (by kc) hA hC hm (Shape.frameOk_of_F hfo) fun x hx => ek x (mem_grKeep
+            (keepG_postKeep hx)), hlt,
           hW.keep fun x hx => ek x (mem_grKeep (mem_postKeep hx)), hbufK⟩, hLK, hO', by omega⟩,
         (ek 114 (by decide)).trans h114⟩⟩)
 

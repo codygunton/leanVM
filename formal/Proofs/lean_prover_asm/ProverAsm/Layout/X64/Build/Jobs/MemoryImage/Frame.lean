@@ -10,11 +10,10 @@ public import ProverAsm.Witness.X64.Tramp.Stream
 /-!
 # The memory image's closure: a claim, its frame and its entry
 
-A claim of the memory image's closure (`Ctx`): the machine at the entry `m0`, the job's
-environment, the memory and `gpow`, the claim. `Ok` is what the claim's precondition (`ClaimPre`), the runtime's GOT
-slots (`GotSeen`)
-and the counts' bound give at the entry. `Runs` is the step relation of the run: any that takes the instructions
-confined to the claim's bytes, and the calls of `memcpy` within them.
+A claim of the memory image's closure (`Ctx`): the machine at the entry `m0`, the job's environment, the memory and
+`gpow`, the claim. `Ok` is what the claim's precondition (`ClaimPre`), the runtime's GOT slots (`GotSeen`) and the
+counts' bound give at the entry. `Runs` is the step relation of the run: any that takes the instructions confined to the
+claim's bytes, and the calls of `memcpy` within them.
 
 The cut proof (`ProverAsm.Layout.X64.Build.Jobs.MemoryImage.Cuts`) runs with the outer memory `Out`: the
 columns, which the claim writes through `memcpy` and the non-temporal stores, and the claim's stack
@@ -113,9 +112,8 @@ structure Ok (x : Ctx) : Prop where
 end
 
 /-- **The run's steps `tr`**: they take each instruction that reads only `Rd` and writes only `Wr`, and a call of
-`memcpy` whose accesses are
-within them; and the claim's stack, what the job's invariant states, `memcpy`'s GOT slot and the claim's words are
-within them. -/
+`memcpy` whose accesses are within them; and the claim's stack, what the job's invariant states, `memcpy`'s GOT slot and
+the claim's words are within them. -/
 structure Runs [Host] (x : Ctx) (tr : MachineState → (MachineState → Prop) → Prop) (Rd Wr : BitVec 64 → Prop) :
     Prop where
   lift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P

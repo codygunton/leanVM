@@ -13,11 +13,14 @@ public import ProverAsm.Witness.X64.Tramp.Run.Kit
 
 A claim of the trampoline (`Ctx`): the machine at its entry `m0`, the claim's stack `S` and the stack `Sb` the block's
 piece and `memcpy` get, the claim, the fill's environment `y`, arguments `a` and `TABLES`' buffers `tb`. `Ok` is what
-the trampoline's precondition and the job's invariant give at the entry. A step of the claim is the fills' trampolines'
+the trampoline's precondition and the job's invariant give at the entry. A step of the claim is the fills'
+trampolines'
 (`FillTramp.Ctx.tr`): it reads what the claims read, the claim's rows and its stack, and writes only the last two.
 
-The cut proof's outer memory (`Ctx.Out`): the claim's stack below the frame's region and the claim's rows of the windows
-(`fillW`). Every region of the cuts is off it: the stack's by arithmetic, the others are the job's bytes, which are off
+The cut proof's outer memory (`Ctx.Out`): the claim's stack below the frame's region and the claim's rows of the
+windows
+(`fillW`). Every region of the cuts is off it: the stack's by arithmetic, the others are the job's bytes, which are
+off
 the stack and the windows (`FillInv`), or `memcpy`'s GOT slot (`GotSeen`).
 -/
 
@@ -266,7 +269,8 @@ theorem Ok.col_J (hx : Ok x) {p : BitVec 64} (h : InRegions (fillColRegions .kec
 theorem Ok.colMapped (hx : Ok x) {p : BitVec 64} (h : InRegions (fillColRegions .keccak x.a) p) :
     (x.m0.dmem.get? p).isSome := hx.inv.windows_mapped h
 
-/-- **What the claims read is off the outer memory and the bytes the trampoline writes**, and data memory at the entry. -/
+/-- **What the claims read is off the outer memory and the bytes the trampoline writes**, and data memory at the
+entry. -/
 theorem Ok.readsOut (hx : Ok x) {p : BitVec 64} (hp : FillReads .keccak x.y x.a p) :
     ¬ x.Out p ∧ ¬ scratchRet x.m0 x.S p ∧ ¬ Unm x.m0 p := by
   have hJ : x.J p := .inl (.inr hp)

@@ -6,7 +6,8 @@ public import ProverAsm.Contract.Layout.BuildCallees
 /-!
 # A chunked word fill's effect, byte by byte
 
-`wordsEff cols w n val` (`Contract.Layout.BuildCallees`): task `t` writes, in each column `c`, the words `val c j` of its
+`wordsEff cols w n val` (`Contract.Layout.BuildCallees`): task `t` writes, in each column `c`, the words `val c j` of
+its
 chunk `[chunkLo w t, chunkHi w n t)`, little-endian at `cols[c] + 8j`. The bytes a claim leaves (`get?_wordsEff_of`,
 `get?_wordsEff_not`), and the claims confined to their chunks (`words_confined`).
 -/

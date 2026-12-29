@@ -6,13 +6,11 @@ public import ProverAsm.Layout.X64.Build.PastL
 # The runtime and the pool along the build after a dispatch
 
 `Past` says what the runtime, the pool and all other memory are from the start (`m0`), also after a dispatch. These
-lemmas carry it across the
-fragment's own code between two dispatches, for every thread count.
+lemmas carry it across the fragment's own code between two dispatches, for every thread count.
 
 - `Past.step`: from `σ` in `d` to `σ2` in `d2`, where each byte of the start's data memory that is none of the
-runtime's, of the stack, of the
-  frame and `IN_TASK`'s is the same: the pool, its threads' memory, the scratches' cells and the statics are among
-  these bytes.
+  runtime's, of the stack, of the frame and `IN_TASK`'s is the same: the pool, its threads' memory, the scratches'
+  cells and the statics are among these bytes.
 - `Past.write`: writes in the frame, in `IN_TASK` and in blocks handed out along the fragment.
 - `Past.call`: a call into the runtime that can write frame bytes and take back blocks handed out along the fragment.
 - `Past.handed`: a block that such a call hands out is `FreshK`.
@@ -138,8 +136,7 @@ theorem PastAt.inFrag (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc prov
       (BarFix.one hin ▸ hq), P.kept q hf.2 hf.1⟩
 
 /-- **Across writes** in `W`: data memory, none of the runtime's bytes and no GOT slot's, and each in the frame, in
-`IN_TASK`, the runtime's at the
-start or not data memory then. -/
+`IN_TASK`, the runtime's at the start or not data memory then. -/
 theorem PastAt.write (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (P : PastAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d) (hk : Kept d.dmem d1.dmem)
     {W : BitVec 64 → Prop}
@@ -163,8 +160,7 @@ theorem PastAt.write (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc prove
     · exact unm_none h1 hm
 
 /-- **Across a call into the runtime**, entered at the frame's base with `Sr + 8 ≤ S` bytes. The caller gives it `G`:
-frame bytes, and blocks
-handed out along the fragment (`Rel` among them), which it can unmap. -/
+frame bytes, and blocks handed out along the fragment (`Rel` among them), which it can unmap. -/
 theorem PastAt.call (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (P : PastAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d1) (hSr : Sr + 8 ≤ S)
     (hrsp : rspOf d1 = Fragment.fragBase m0)

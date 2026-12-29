@@ -1,6 +1,17 @@
 module
 
 public import ProverAsm.Heavy
+public import ProverAsm.Layout.X64.Build.Jobs.PadTail.Exec
+public import Elf.X64.Sym.Div
+public import ProverX64V3Clmul.Pool.FillEq.Head
+public import ProverAsm.Runtime.RegsIn
+public import ProverAsm.Layout.Jobs.WordsEff
+public import ProverAsm.Bus.X64.Kit
+public import ProverAsm.Runtime.ClaimIn
+public import ProverX64V3Clmul.Pool.GPowers.Fill
+public import Elf.X64.Sym.Cfg.Acc
+public import Elf.X64.Sym.WalkIn
+public import ProverX64V3Clmul.Runtime.Common
 public import ProverAsm.Layout.X64.Build.Jobs.PadTail.Head
 public import ProverAsm.Layout.X64.Build.Jobs.WordsEff
 public import ProverAsm.Layout.X64.Build.Jobs.Calls
@@ -868,10 +879,9 @@ theorem trampoline_run (hp : Placed code k) {S S' : Nat} (hb : rt.budget ≤ S')
     exact hL2.kept q (hk1 q hq)
   · rw [hdf3]; exact hL2.df
 
-/-- **The pad tail's trampoline is a confined walk**: placed at `k`, with `S ≥ rt.budget + 48` bytes of stack (its five
-pushes, the call's return
-address and `memset`'s), its code reads only `padTailReads`, `memset`'s GOT slot, the claim's chunks and its stack, and
-writes only the chunks and its stack; it returns with the claim's chunks zeroed. -/
+/-- **The pad tail's trampoline is a confined walk**: placed at `k`, with `S ≥ rt.budget + 48` bytes of stack (its
+five pushes, the call's return address and `memset`'s), its code reads only `padTailReads`, `memset`'s GOT slot, the
+claim's chunks and its stack, and writes only the chunks and its stack; it returns with the claim's chunks zeroed. -/
 theorem padTail_run (hp : Placed code k) (rt : ProverAsm.Runtime.Runtime) {S T : Nat} (hS : rt.budget + 48 ≤ S)
     (data vt e v base : BitVec 64)
     (n : Nat) (cell : BitVec 64) (stop : MachineState → Prop) :

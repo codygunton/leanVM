@@ -6,12 +6,14 @@ public import Bridge.ProverAsm.Statement.Build.X64
 /-!
 # `g_powers`' dispatch (D1) and `split_stack`'s start: the cuts (x86-64)
 
-From D1 on, the cuts have S1's regions and `.LCPI325_0`. They do not have the pool: with one thread there is none. A site that
+From D1 on, the cuts have S1's regions and `.LCPI325_0`. They do not have the pool: with one thread there is none. A
+site that
 publishes a job gets the pool's words from the facts along the fragment, for two threads or more.
 
 - `cD` (215): `IN_TASK` set.
 - `cP` (230): the publication's start, for more than `4096` words and two threads or more.
-- `c339` (`.LBB325_51`): both paths of D1 join. `IN_TASK` is still set (its address at `128(%rsp)`), `g_powers`' buffer is in R13 and R15,
+- `c339` (`.LBB325_51`): both paths of D1 join. `IN_TASK` is still set (its address at `128(%rsp)`), `g_powers`'
+  buffer is in R13 and R15,
   the execution in R14.
 -/
 
@@ -26,7 +28,8 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 /-- `.LCPI325_0`'s region from D1 on (ghost 87), past S1's. -/
 abbrev rLcpi0 : Nat := rs1.length
 
-/-- The regions of D1's dispatch and after: S1's (`TOPOLOGY`, `POOL` and `GLOBAL_PANIC_COUNT` among them, 9 to 11), `.LCPI325_0`
+/-- The regions of D1's dispatch and after: S1's (`TOPOLOGY`, `POOL` and `GLOBAL_PANIC_COUNT` among them, 9 to 11),
+`.LCPI325_0`
 (`rLcpi0`). D1's and later segments' own regions are from `rD` on. -/
 def rsD : List (Nat × Nat) := rs1 ++ [(87, 16)]
 
@@ -48,9 +51,11 @@ def boundsD : List (Sym × Nat) := frameAligned ++ [alignFactAt rLcpi0 0 16]
 /-- `num_threads()`: `TOPOLOGY`'s two counts (ghosts 84, 85). -/
 def nThreads : Sym := .bin .add .W64 (.var 84) (.var 85)
 
-/-- The statics' words: `TOPOLOGY`'s counts and its `Once` word `0`; no panic; `.LCPI325_0`'s bytes (`nibbleReduceBytes`), little-endian. -/
+/-- The statics' words: `TOPOLOGY`'s counts and its `Once` word `0`; no panic; `.LCPI325_0`'s bytes
+(`nibbleReduceBytes`), little-endian. -/
 def wStatics : List Write :=
-  [⟨9, 0, 8, .var 84⟩, ⟨9, 8, 8, .var 85⟩, ⟨9, 16, 4, .lit 0⟩, ⟨11, 0, 8, .lit 0⟩, ⟨rLcpi0, 0, 8, .lit 0x415a776c2d361b00⟩, ⟨rLcpi0, 8, 8, .lit 0x9982afb4f5eec3d8⟩]
+  [⟨9, 0, 8, .var 84⟩, ⟨9, 8, 8, .var 85⟩, ⟨9, 16, 4, .lit 0⟩, ⟨11, 0, 8, .lit 0⟩, ⟨rLcpi0, 0, 8,
+      .lit 0x415a776c2d361b00⟩, ⟨rLcpi0, 8, 8, .lit 0x9982afb4f5eec3d8⟩]
 
 /-- `IN_TASK` set, its address at `128(%rsp)` (`+ 8`). -/
 def wTask : List Write := [⟨0, 136, 8, inTaskS⟩, ⟨4, 0, 1, .lit 1⟩]

@@ -34,7 +34,8 @@ def fSort (lf : Leaf) : Bool :=
   (callI lf ProverAsm.Contract.Sort.ipnsortLabel 7873 && regIs lf .rdi (.var 166) && regIs lf .rsi (.var 168) &&
       hasC lf.conds [(c21, true)] && σIs (σAt tgtSort lf) [] && pAt cSort tgtSort lf == rD + 2) ||
     (edgeTo cSort tgtSort lf 1430
-      [(190, .bin .sub .W64 (.bin .add .W64 (.var 166) (.lit 24)) (.lit 24)), (192, sortEndS), (191, .lit 24)] (rD + 2) &&
+      [(190, .bin .sub .W64 (.bin .add .W64 (.var 166) (.lit 24)) (.lit 24)), (192, sortEndS), (191, .lit 24)]
+          (rD + 2) &&
       hasC lf.conds [(c21, false)])
 
 /-- `c7873`: on to the join, `.LCPI325_1` new. -/

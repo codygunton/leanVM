@@ -249,7 +249,8 @@ variable [Host] {k : Nat}
 /-- **The loop**: from its head with `B - c = 64·(n + 1)`, the machine reaches its exit, the bytes
 from `A + c` to `A + B` the source's from `Sv + c`, memory outside them as it was, the registers but
 RCX and RDX and the direction flag the start's. -/
-public theorem loop_spec {Rd Wr : BitVec 64 → Prop} (hp : Placed code k) : ∀ (n : Nat) {m : MachineData} {A Sv : BitVec 64}
+public theorem loop_spec {Rd Wr : BitVec 64 → Prop} (hp : Placed code k) : ∀ (n : Nat) {m : MachineData}
+    {A Sv : BitVec 64}
     {B c : Nat}, B - c = 64 * (n + 1) → LoopOk m A Sv B c →
     (∀ q, InRange A B q → Rd q ∧ Wr q) → (∀ q, InRange Sv B q → Rd q) →
     Eventually (step1Acc Rd Wr Host.exe) (fun st ↦ st.pc = Host.addrOf (k + loopOut) ∧
@@ -268,8 +269,10 @@ public theorem loop_spec {Rd Wr : BitVec 64 → Prop} (hp : Placed code k) : ∀
     subst hcd
     have hwf := loop_wf h
     have hBlt := h.Blt
-    refine ProverAsm.Runtime.walk_thenIn hp hw hwf (.of ⟨ProverAsm.Runtime.rwIn fun i hi ↦ hd _ (inRange_sub (by omega) (by omega) hi),
-      ProverAsm.Runtime.roIn (show 1 ∈ [1] by decide) fun i hi ↦ hs _ (inRange_sub (by omega) (by omega) hi), trivial⟩) ⟨trivial, trivial, trivial⟩ rfl (loop_match h)
+    refine ProverAsm.Runtime.walk_thenIn hp hw hwf (.of ⟨ProverAsm.Runtime.rwIn fun i hi ↦ hd _ (inRange_sub
+        (by omega) (by omega) hi),
+      ProverAsm.Runtime.roIn (show 1 ∈ [1] by decide) fun i hi ↦ hs _ (inRange_sub (by omega) (by omega) hi),
+          trivial⟩) ⟨trivial, trivial, trivial⟩ rfl (loop_match h)
       ⟨fun st hl ↦ ?_, fun st hl ↦ ?_, trivial⟩
   -- n = 0: the back edge is not taken.
   · obtain ⟨-, hc, -⟩ := hl

@@ -7,9 +7,12 @@ public import ProverAsm.Layout.TableFill.HeadWords
 /-!
 # `DerefTable::fill`: the facts at `__tls_get_addr`'s return
 
-At `__tls_get_addr`'s return the frame holds the job's environment (`envWords` at `4288`, `arrayWords`, `padWords 448`) and `filled` is set. `yOf`: the
-environment, in the frame from `fb`. `headCols`: `AtHead` at any cut with `cT`'s words and registers, for any function whose site is laid out as
-`DEREF`'s, from the facts `TP` states. `Arith`'s fill has `DEREF`'s frame and words and its own site, so it uses `headCols` too. `fillHead`: `DEREF`'s.
+At `__tls_get_addr`'s return the frame holds the job's environment (`envWords` at `4288`, `arrayWords`, `padWords 448`)
+and `filled` is set. `yOf`: the
+environment, in the frame from `fb`. `headCols`: `AtHead` at any cut with `cT`'s words and registers, for any function
+whose site is laid out as
+`DEREF`'s, from the facts `TP` states. `Arith`'s fill has `DEREF`'s frame and words and its own site, so it uses
+`headCols` too. `fillHead`: `DEREF`'s.
 -/
 
 namespace ProverAsm.Layout.TableFill.Deref
@@ -29,7 +32,8 @@ def yOf [Kraken.Labels] (O : Offs) (c : Call) (ta : BitVec 64) : FillEnv :=
     fb O c + BitVec.ofNat 64 184, fb O c + BitVec.ofNat 64 432, fb O c + BitVec.ofNat 64 192, c.ctx, ta,
     fb O c + BitVec.ofNat 64 176, 0⟩
 
-/-- **A function whose site is laid out as `DEREF`'s**: the frame, the environment's word and its address in R12, the count in R15, the height in R14, the
+/-- **A function whose site is laid out as `DEREF`'s**: the frame, the environment's word and its address in R12, the
+count in R15, the height in R14, the
 site's slots below the environment. -/
 structure DerefLike (C : FnC) : Prop where
   fsz : C.fsz = 8176
@@ -68,8 +72,10 @@ section
 variable [Host] {O : Offs} {c : Call} (he : Entry c) (hS : O.fsz ≤ c.S)
 include he hS
 
-/-- **`AtHead`** at a cut `B` with `cT`'s words and registers, for a function laid out as `DEREF`'s and a table whose closure is `cols`', from `TP`'s
-facts: `__tls_get_addr`'s return (`AfterTls`), the windows (ghosts `100 + i`, `120 + i`, the height `60`), the trace's rows' count (`61`) and rows' word
+/-- **`AtHead`** at a cut `B` with `cT`'s words and registers, for a function laid out as `DEREF`'s and a table whose
+closure is `cols`', from `TP`'s
+facts: `__tls_get_addr`'s return (`AfterTls`), the windows (ghosts `100 + i`, `120 + i`, the height `60`), the trace's
+rows' count (`61`) and rows' word
 (`62`), the padding row's words (`160 + j`) and the tasks' count (`64`). -/
 theorem headCols (hfs : O.fsz = 8176) (hkind : c.kind = .deref ∨ ∃ x, c.kind = .arith x)
     {C : FnC} (hK : DerefLike C) {k : Nat} {B : Cut2} (hsh : HeadShape O B) (hBw : B.words = cT.words)
@@ -77,7 +83,8 @@ theorem headCols (hfs : O.fsz = 8176) (hkind : c.kind = .deref ∨ ∃ x, c.kind
     (hBi : B.i = C.head) (hrsp : B.S.reg .rsp = some (.ptr 0 8)) (hrax : B.S.reg .rax = some (.var 63))
     (hr14 : B.S.reg .r14 = some (.var 60)) (hr15 : B.S.reg .r15 = some (.var 64))
     (hr12 : B.S.reg .r12 = some (.ptr 0 4288)) {P : (Nat → BitVec 64) → MachineData → Prop} {Sr : Nat}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) B P g st (rtRel c.σ.own))
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) B P g st
+        (rtRel c.σ.own))
     (hT : AfterTls c Sr 63 g st.data) (hW : WinsP ⟨100, 120, 140, 60⟩ c 15 none g)
     (h61 : g 61 = BitVec.ofNat 64 (fillRows c.kind c.a.trace)) {ta : BitVec 64}
     (hta : UsizeAt c.m0.dmem (off c.ctx 24) ta.toNat) (h62 : g 62 = BitVec.ofNat 64 (traceRowsOff c.kind) + ta)
@@ -199,15 +206,21 @@ theorem headCols (hfs : O.fsz = 8176) (hkind : c.kind = .deref ∨ ∃ x, c.kind
     rw [fillEnvRegions, hcl.2] at hr
     simp only [List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact env_frame he hS hf (x := 4288) (by decide) (fun s hs => (hsl s hs).trans (by decide)) (by dsimp only; omega) hin
-    · exact env_frame he hS hf (x := 88) (by decide) (fun s hs => (hsl s hs).trans (by decide)) (by dsimp only; omega) hin
+    · exact env_frame he hS hf (x := 4288) (by decide) (fun s hs => (hsl s hs).trans (by decide))
+          (by dsimp only; omega) hin
+    · exact env_frame he hS hf (x := 88) (by decide) (fun s hs => (hsl s hs).trans (by decide))
+          (by dsimp only; omega) hin
     · exact env_frame he hS hf (x := 448) (by decide) (fun s hs => (hsl s hs).trans (by decide))
         (by dsimp only; rw [hn]; simp only [runRows]; omega) hin
-    · exact env_frame he hS hf (x := 184) (by decide) (fun s hs => (hsl s hs).trans (by decide)) (by dsimp only; omega) hin
-    · exact env_frame he hS hf (x := 192) (by decide) (fun s hs => (hsl s hs).trans (by decide)) (by dsimp only; rw [hn]; omega) hin
+    · exact env_frame he hS hf (x := 184) (by decide) (fun s hs => (hsl s hs).trans (by decide))
+          (by dsimp only; omega) hin
+    · exact env_frame he hS hf (x := 192) (by decide) (fun s hs => (hsl s hs).trans (by decide))
+          (by dsimp only; rw [hn]; omega) hin
     · exact absurd hin hnc
-    · exact env_frame he hS hf (x := 432) (by decide) (fun s hs => (hsl s hs).trans (by decide)) (by dsimp only; omega) hin
-    · exact env_frame he hS hf (x := 176) (by decide) (fun s hs => (hsl s hs).trans (by decide)) (by dsimp only; omega) hin
+    · exact env_frame he hS hf (x := 432) (by decide) (fun s hs => (hsl s hs).trans (by decide))
+          (by dsimp only; omega) hin
+    · exact env_frame he hS hf (x := 176) (by decide) (fun s hs => (hsl s hs).trans (by decide))
+          (by dsimp only; omega) hin
   · intro r hr
     rw [fillEnvRegions, hcl.2] at hr
     simp only [List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hr

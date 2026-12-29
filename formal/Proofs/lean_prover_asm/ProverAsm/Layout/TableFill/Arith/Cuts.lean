@@ -11,7 +11,8 @@ RDI, `x`) and takes the trace's rows of its table at `32 * (1 - x)` in the trace
 columns, the windows' slots and registers, the padding block and the job's environment are `DEREF`'s, the directives
 from the closure on `DEREF`'s plus `3`, so the cuts reuse `DEREF`'s words.
 
-The entry (`entry x`) has the byte at RDI as a read-only region (`3`, ghost `5`), the read-only data's from `4` on; the
+The entry (`entry x`) has the byte at RDI as a read-only region (`3`, ghost `5`), the read-only data's from `4` on;
+the
 head (`head x`) is after the read (11), RAX the byte. The cuts from the head on depend on `x` only by the rows' offset
 (`O x`).
 -/

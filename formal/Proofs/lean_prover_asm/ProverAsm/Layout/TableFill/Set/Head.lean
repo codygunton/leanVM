@@ -7,7 +7,8 @@ public import ProverAsm.Layout.TableFill.HeadWords
 /-!
 # `SetTable::fill`: the facts at `__tls_get_addr`'s return
 
-At `cT` (266) the frame holds the job's environment (`envWords`, `arrayWords`, `padWords`) and `filled` is set. `yOf`: the environment, in the frame
+At `cT` (266) the frame holds the job's environment (`envWords`, `arrayWords`, `padWords`) and `filled` is set. `yOf`:
+the environment, in the frame
 from `fb`. `fillHead`: `AtHead` from `cT`'s words and `TP`.
 -/
 
@@ -74,7 +75,8 @@ theorem fillHead {Sr : Nat} {g : Nat → BitVec 64} {st : MachineState}
     it := it_of_tls he hS hsh hA
     env := ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, (fb_add O c 40).symm, rfl, ?_, ?_⟩
     filled := ?_
-    saved := topSaved_of rfl hA rfl (by decide) fun w hw => memW (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hw))) }⟩
+    saved := topSaved_of rfl hA rfl (by decide) fun w hw => memW (List.mem_append_left _ (List.mem_append_left _
+        (List.mem_append_left _ hw))) }⟩
   · rw [rspOf, hrg .rsp (.ptr 0 8) rfl]
     show (cT.envAt k g st.data).base 0 + BitVec.ofInt 64 8 = _
     rw [b_base0 (B := cT) rfl hA]

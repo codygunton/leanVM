@@ -330,7 +330,8 @@ theorem turn_in [Kraken.Labels] {Rd Wr : BitVec 64 → Prop} (n : Nat) {m : Mach
 
 /-- **A turn of the gather**: from the loop's head, the machine reaches the head or the end with
 `TurnPost`. -/
-theorem turn_spec [Host] {Rd Wr : BitVec 64 → Prop} {k n : Nat} (hp : Placed runCode k) {m : MachineData} (h : TurnOk n m)
+theorem turn_spec [Host] {Rd Wr : BitVec 64 → Prop} {k n : Nat} (hp : Placed runCode k) {m : MachineData}
+    (h : TurnOk n m)
     (hf : ∀ i < 16, Rd (gBase m + BitVec.ofNat 64 i) ∧ Wr (gBase m + BitVec.ofNat 64 i))
     (hr : ∀ i < n, Rd (reg m .r10 + BitVec.ofNat 64 i)) :
     Eventually (step1Acc Rd Wr Host.exe) (TurnPost k m) ⟨m, Host.addrOf (k + 141)⟩ := by

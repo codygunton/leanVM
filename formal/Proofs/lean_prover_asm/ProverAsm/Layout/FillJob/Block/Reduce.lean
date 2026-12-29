@@ -18,7 +18,8 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Contract.Layout
 @[expose] public section
 
 /-- `hi ^ hi >> 60 ^ hi >> 61`. -/
-def sR (hi : Sym) : Sym := .bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 hi (.lit 60)) (.bin .shr .W64 hi (.lit 61))) hi
+def sR (hi : Sym) : Sym := .bin .xor .W64 (.bin .xor .W64 (.bin .shr .W64 hi (.lit 60)) (.bin .shr .W64 hi
+    (.lit 61))) hi
 
 /-- The reduction of `lo`, `hi` as the walks compute it. -/
 def redS (lo hi : Sym) : Sym :=

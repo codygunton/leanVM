@@ -47,7 +47,8 @@ section
 variable [Host] {m0 : MachineData} {Rd Wr : BitVec 64 → Prop}
 
 /-- **A word of the loops.** -/
-public theorem word_iter {k : Nat} (hp : Placed runCode k) (hpre : Pre m0) (hin : SliceIn Rd Wr m0) {l w : Nat} (hl : l < 25)
+public theorem word_iter {k : Nat} (hp : Placed runCode k) (hpre : Pre m0) (hin : SliceIn Rd Wr m0) {l w : Nat}
+    (hl : l < 25)
     (hw : w < 8) {m : MachineData} (h : WordInv m0 l w m) :
     Eventually (step1Acc Rd Wr Host.exe) (fun st ↦
       (st.pc = Host.addrOf (k + 126) ∧ w + 1 < 8 ∧ WordInv m0 l (w + 1) st.data) ∨

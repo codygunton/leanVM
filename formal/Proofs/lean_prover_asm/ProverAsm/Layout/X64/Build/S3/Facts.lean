@@ -25,8 +25,8 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- **The facts of S3's windows**, `k` spare slots handed out; `X` says more of `q_keccak`'s window and of the number of
-its spare slots. -/
+/-- **The facts of S3's windows**, `k` spare slots handed out; `X` says more of `q_keccak`'s window and of the number
+of its spare slots. -/
 def PW [Host] (cold : Option Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches)
     (a : BuildArgs) (cd : Nat) (tb : BitVec 64)
@@ -77,8 +77,8 @@ theorem inLim3 (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildL
     simp only at h1 h2
     omega
 
-/-- **From a cut to a leaf**, the windows changed as the leaf says: column `c`'s two words are `f c`, those of `wins'`,
-or were not written and `wins'` has the window of `wins`. -/
+/-- **From a cut to a leaf**, the windows changed as the leaf says: column `c`'s two words are `f c`, those of
+`wins'`, or were not written and `wins'` has the window of `wins`. -/
 theorem wins_edge (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : AtT k m0 A P g st)
     (hrs : A.rs = rsE)

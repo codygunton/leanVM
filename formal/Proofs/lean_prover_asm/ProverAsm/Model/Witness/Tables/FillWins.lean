@@ -5,7 +5,8 @@ public import ProverAsm.Model.Witness.Tables.Equiv
 /-!
 # A column of a table's fill depends on its own window only
 
-`fill_getD_congr`: a column with a window is the same whatever the other windows, and of the height (`fill_getD_size`).
+`fill_getD_congr`: a column with a window is the same whatever the other windows, and of the height
+(`fill_getD_size`).
 -/
 
 @[expose] public section

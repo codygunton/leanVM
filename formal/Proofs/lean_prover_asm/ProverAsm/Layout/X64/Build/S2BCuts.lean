@@ -123,7 +123,8 @@ def wCap : List Write := [⟨0, 168, 8, .var 167⟩]
 /-- The regions of the allocations, then `xs`. -/
 def rsB (xs : List (Nat × Nat)) : List (Nat × Nat) := rsS2 true true ++ xs
 
-/-- A cut of the placements (R13 `2^steps` throughout): directive, regions past `rD + 1`, registers, words, the regions
+/-- A cut of the placements (R13 `2^steps` throughout): directive, regions past `rD + 1`, registers, words, the
+regions
 past `rD + 1` born, read-only, dirty, its aliases past the dispatch's, bounds, `ret`. -/
 def cutB (i : Nat) (xs : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (words : List Write)
     (born ro : List Nat := []) (dirty : List (Nat × Nat × Nat) := []) (al : List (Sym × Nat × Int) := [])
@@ -230,7 +231,8 @@ def c7873 : Cut2 := cutB 7873 [] ((.r12, .ptr rD 0) :: regsJ) wJn
 def regsI2 : List (Reg64 × Sym) :=
   [(.rax, .var 192), (.rcx, .var 191), (.r10, .var 168), (.r15, .var 166)]
 
-/-- **The outer loop's head** (`.LBB325_232`, 1430): RDX pair `i - 1`, RDI pair `i` (region `rD + 2`, ghost 190, the two
+/-- **The outer loop's head** (`.LBB325_232`, 1430): RDX pair `i - 1`, RDI pair `i` (region `rD + 2`, ghost 190, the
+two
 pairs, born). -/
 def cO : Cut2 :=
   cutB 1430 [(190, 48)] (regsI2 ++ [(.rdx, .ptr (rD + 2) 0), (.rdi, .ptr (rD + 2) 24)]) wJn (born := [rD + 2])
@@ -293,10 +295,12 @@ def c940 : Cut2 :=
 def c941 : Cut2 :=
   { c940 with i := 941, vregs := [(.mm0, [.lit 8, .lit 0, .lit 8, .lit 0])], ret := 1038 }
 
-/-- **The windows' vectorized loop's head** (`.LBB325_147`, 942) at turn `k` (`0` to `12`): RDX `192` past window `16 k`,
+/-- **The windows' vectorized loop's head** (`.LBB325_147`, 942) at turn `k` (`0` to `12`):
+RDX `192` past window `16 k`,
 RSI the `208 - 16 k` windows left, YMM0 `.LCPI325_1` twice. -/
 def cWinV (k : Nat) : Cut2 :=
-  { cutB 942 rsWin ([(.rax, .lit 2), (.rcx, .lit 208), (.rdx, .ptr (rD + 3) (192 + 256 * k)), (.rsi, .lit (208 - 16 * k)),
+  { cutB 942 rsWin ([(.rax, .lit 2), (.rcx, .lit 208), (.rdx, .ptr (rD + 3) (192 + 256 * k)), (.rsi, .lit
+      (208 - 16 * k)),
       (.r14, .lit 210), (.r12, .ptr rD 0)] ++ regsJ) wWin (born := [rD + 3]) (ro := [rD + 2])
       (dirty := [(rD + 3, 0, 3360)]) (al := alC) (ret := 1038) with
     vregs := [(.mm0, [.lit 8, .lit 0, .lit 8, .lit 0])] }

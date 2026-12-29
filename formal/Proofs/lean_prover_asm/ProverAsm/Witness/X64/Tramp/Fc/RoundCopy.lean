@@ -57,7 +57,8 @@ structure RcOk (S : Nat) (m : MachineData) (F u base D : BitVec 64) (stride r : 
   got : GotAt m (S + 8) [(F, 1408), (D, 102400)] ["memcpy"]
   df : m.df = false
 
-/-- **What a stream copy accesses**, from `u` to `D`: the frame at `F`, `memcpy`'s stack below it, the destination; it only reads the source
+/-- **What a stream copy accesses**, from `u` to `D`: the frame at `F`, `memcpy`'s stack below it, the destination; it
+only reads the source
 and `memcpy`'s GOT slot. -/
 structure CopyIn (Rd Wr : BitVec 64 → Prop) (S : Nat) (F u D : BitVec 64) : Prop where
   stk : ∀ q, InRange (F - BitVec.ofNat 64 (S + 8)) (S + 1416) q → Rd q ∧ Wr q
@@ -105,8 +106,10 @@ theorem toNat_Fo {F : BitVec 64} {o : Nat} (h : F.toNat + o < 2 ^ 64) :
   rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
 
 /-- The walks' regions: the frame from 8 bytes below RSP, `memcpy`'s GOT slot. -/
-theorem CopyIn.frame {Rd Wr : BitVec 64 → Prop} {S : Nat} {F u D : BitVec 64} (h : CopyIn Rd Wr S F u D) (hS : S + 8 ≤ F.toNat)
-    (hF : F.toNat + 1408 ≤ 2 ^ 64) : ∀ i < rfSize, Rd (F - 8#64 + BitVec.ofNat 64 i) ∧ Wr (F - 8#64 + BitVec.ofNat 64 i) := fun i hi ↦ by
+theorem CopyIn.frame {Rd Wr : BitVec 64 → Prop} {S : Nat} {F u D : BitVec 64} (h : CopyIn Rd Wr S F u D)
+    (hS : S + 8 ≤ F.toNat)
+    (hF : F.toNat + 1408 ≤ 2 ^ 64) : ∀ i < rfSize, Rd (F - 8#64 + BitVec.ofNat 64 i) ∧ Wr
+        (F - 8#64 + BitVec.ofNat 64 i) := fun i hi ↦ by
   have hi : i < 1416 := hi
   have e : F - 8#64 = F - BitVec.ofNat 64 (S + 8) + BitVec.ofNat 64 S := by
     apply BitVec.eq_of_toNat_eq
@@ -117,11 +120,13 @@ theorem CopyIn.frame {Rd Wr : BitVec 64 → Prop} {S : Nat} {F u D : BitVec 64} 
   exact h.stk _ (inRange_sub (n := 1416) (by omega) (by omega) hi)
 
 /-- `memcpy`'s stack, called with RSP 8 bytes below the frame. -/
-theorem CopyIn.callee {Rd Wr : BitVec 64 → Prop} {S : Nat} {F u D : BitVec 64} (h : CopyIn Rd Wr S F u D) {m : MachineData}
+theorem CopyIn.callee {Rd Wr : BitVec 64 → Prop} {S : Nat} {F u D : BitVec 64} (h : CopyIn Rd Wr S F u D)
+    {m : MachineData}
     (hr : rspOf m = F - 8#64) {q : BitVec 64} (hq : scratchRet m S q) : Rd q ∧ Wr q := by
   refine h.stk q ?_
   unfold scratchRet InRange at hq
-  rw [hr, BitVec.sub_sub, show 8#64 + BitVec.ofNat 64 S = BitVec.ofNat 64 (S + 8) by rw [BitVec.add_comm, BitVec.ofNat_add]] at hq
+  rw [hr, BitVec.sub_sub, show 8#64 + BitVec.ofNat 64 S = BitVec.ofNat 64
+      (S + 8) by rw [BitVec.add_comm, BitVec.ofNat_add]] at hq
   unfold InRange
   omega
 
@@ -327,10 +332,12 @@ public theorem rc_part1 (hp : Placed code k) {S : Nat} (hcpy : rt.budget ≤ S) 
       exact hk1 _ (h.frame i (by omega))
   refine (memcpy_run hcpy hpc1 hpre (fun q hq ↦ by
       simp only [NativeRustcX64.reg, e_rsi, e_rdx, BitVec.toNat_ofNat] at hq
-      exact hin.src q (inRange_part (o := 0) (n := hOf D.toNat % 2 ^ 64) (by omega) (by decide) (by rw [BitVec.add_zero]; exact hq)))
+      exact hin.src q (inRange_part (o := 0) (n := hOf D.toNat % 2 ^ 64) (by omega) (by decide)
+          (by rw [BitVec.add_zero]; exact hq)))
     (fun q hq ↦ by
       simp only [NativeRustcX64.reg, e_rdi, e_rdx, BitVec.toNat_ofNat] at hq
-      exact (hin.dst q (inRange_part (o := 0) (n := hOf D.toNat % 2 ^ 64) (by omega) (by decide) (by rw [BitVec.add_zero]; exact hq))).2)
+      exact (hin.dst q (inRange_part (o := 0) (n := hOf D.toNat % 2 ^ 64) (by omega) (by decide)
+          (by rw [BitVec.add_zero]; exact hq))).2)
     fun q hq ↦ hin.callee e_rsp hq).monoR fun st2 ⟨hpc2, hrsp2, ⟨⟨d, hpost, hsc⟩, hk2⟩, hdf2⟩ ↦ ?_
   obtain ⟨-, hby, hsd, hsv, -⟩ := hpost
   simp only [NativeRustcX64.reg, e_rdi, e_rsi, e_rdx, BitVec.toNat_ofNat] at hby hsd
@@ -578,7 +585,8 @@ public theorem rc_part2 (hp : Placed code k) {S : Nat} {m d : MachineData}
     (by unfold NoWrap; rw [hAn]; omega) (by unfold NoWrap; rw [hSn]; omega)
     (by unfold Apart; rw [hAn, hSn]; omega)
     (fun c m _ hc ↦ rloop_iter hp (by omega) (fun q hq ↦ hin.dst q (inRange_part (by omega) (by decide) hq))
-      (fun q hq ↦ hin.src q (inRange_part (by omega) (by decide) hq)) c m hc) ((rbOf (hOf D.toNat)) / 64 - 1) (c := 0) (by omega) hloop
+      (fun q hq ↦ hin.src q (inRange_part (by omega) (by decide) hq)) c m hc) ((rbOf (hOf D.toNat)) / 64 - 1)
+          (c := 0) (by omega) hloop
   refine (toRun hnt).monoR fun st4 ⟨hpc4, hby4, hso4, hk4, hr4, hdf4⟩ ↦ ?_
   simp only [Nat.sub_zero, BitVec.add_zero] at hby4 hso4
   simp only at hd3 hm3 hreg3'

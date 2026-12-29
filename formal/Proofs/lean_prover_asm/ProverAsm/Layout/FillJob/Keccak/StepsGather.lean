@@ -11,8 +11,10 @@ public import Mathlib.Tactic.Ring
 /-!
 # `KECCAK`'s block closure: the gather's steps
 
-`cM0`: past the lanes' `memset`, the block's rows `n ≥ 1` (`32 t` below the trace rows and the height), so the gather's
-loop is entered at `cG 0` with its words (`GatherW`): the lane offsets `c · h + 32 t` are ring identities in the height
+`cM0`: past the lanes' `memset`, the block's rows `n ≥ 1` (`32 t` below the trace rows and the height), so the
+gather's
+loop is entered at `cG 0` with its words (`GatherW`): the lane offsets `c · h + 32 t` are ring identities in the
+height
 `h` (ghost 47) and `32 t` (ghost `1003`), the words the start holds (`Start.vals`).
 -/
 
@@ -70,7 +72,8 @@ theorem wordOf_congr {d : DataMem} {a b : BitVec 64} {n : Nat}
 section
 variable [Host] {k : Nat} {J : Job}
 
-/-- **The start's words the gather reads**: the lanes' length (ghost 41) and buffer (40, the lanes' `F64` words there),
+/-- **The start's words the gather reads**: the lanes' length (ghost 41) and buffer (40, the lanes' `F64` words
+there),
 the height (47), `32 t` (`24(%rsp)`, 1003) and `256 t` (`328(%rsp)`, 1041); `32 t` below the height, `25` lanes of the
 height within the inputs (`FillInv`). -/
 theorem Start.vals (hJ : Start J) :
@@ -364,7 +367,8 @@ omit [Host] in
 /-- The running sum before lane `l + 3`: `ib + 8 ((l + 2) h + 32 t + j)`. -/
 theorem laneSum_eval [Kraken.Labels] {env : Env} {ib : BitVec 64} {j : Nat}
     (h1124 : env.vars 1124 = ib + BitVec.ofNat 64 (8 * J.st))
-    (h1042 : env.vars 1042 = BitVec.ofNat 64 (16 * J.a.height)) (h115 : env.vars 115 = BitVec.ofNat 64 (8 * J.a.height)) :
+    (h1042 : env.vars 1042 = BitVec.ofNat 64 (16 * J.a.height)) (h115 : env.vars 115 = BitVec.ofNat 64
+        (8 * J.a.height)) :
     ∀ l, (laneKey.laneSum j l).eval env = ib + BitVec.ofNat 64 (8 * ((l + 2) * J.a.height + J.st + j))
   | 0 => by
     simp only [laneKey.laneSum, ea, eval_mkAdd64, eval_mkBin, Sym.eval, BinOp.apply, low_W64, ext_W64, h1124,
@@ -382,7 +386,8 @@ omit [Host] in
 theorem laneKey_eval [Kraken.Labels] {env : Env} {ib : BitVec 64} {j l : Nat}
     (h1124 : env.vars 1124 = ib + BitVec.ofNat 64 (8 * J.st))
     (h1123 : env.vars 1123 = ib + BitVec.ofNat 64 (8 * (J.a.height + J.st)))
-    (h1042 : env.vars 1042 = BitVec.ofNat 64 (16 * J.a.height)) (h115 : env.vars 115 = BitVec.ofNat 64 (8 * J.a.height)) :
+    (h1042 : env.vars 1042 = BitVec.ofNat 64 (16 * J.a.height)) (h115 : env.vars 115 = BitVec.ofNat 64
+        (8 * J.a.height)) :
     (laneKey j l).eval env = ib + BitVec.ofNat 64 (8 * (l * J.a.height + J.st + j)) := by
   match l with
   | 0 | 1 | 2 =>

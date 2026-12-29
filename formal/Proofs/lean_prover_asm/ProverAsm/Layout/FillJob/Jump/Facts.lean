@@ -97,7 +97,8 @@ def slotG : Nat → Nat
 section
 variable [Kraken.Labels] (J : Job)
 
-/-- **Every cut's facts**: memory the start's but on the block's stack, the live slots, the direction flag, the start's
+/-- **Every cut's facts**: memory the start's but on the block's stack, the live slots, the direction flag, the
+start's
 ghosts. -/
 def Common (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   (BlockMem J.S frameSize J.m0 m.dmem ∧ ∀ o ∈ shape.keep, ∀ i < o.2,
@@ -237,7 +238,8 @@ def lkCut : Nat → LK → Cut2
 def lkOf : Nat → LK
   | 0 => .G | 1 => .Z | 2 => .T | _ => .M
 
-/-- The cuts: `c0`, the loop's head, the cells' six, the lookups' (`8 + 5 i + k`, `k < 4`; no cut has `k = 4`), `cV`, `cB`, `cW`, the `Op`'s
+/-- The cuts: `c0`, the loop's head, the cells' six, the lookups' (`8 + 5 i + k`, `k < 4`; no cut has `k = 4`), `cV`,
+`cB`, `cW`, the `Op`'s
 load `cO`, `cE`. -/
 def node (n : Nat) : Cut2 :=
   if n = 0 then c0 else if n = 1 then cR else if n < 8 then

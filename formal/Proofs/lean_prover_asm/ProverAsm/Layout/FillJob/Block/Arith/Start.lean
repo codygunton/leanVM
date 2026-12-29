@@ -102,16 +102,19 @@ section
 variable [Host] {S : Nat} {y : FillEnv} {a : FillArgs}
   {tb : List (BitVec 64 × Nat)} {t : Nat} {m0 : MachineData}
 
-/-- **The piece's start is at `hd`**, ghosts `startG isXor y m0`, for any heap part and facts that hold at the start. -/
+/-- **The piece's start is at `hd`**, ghosts `startG isXor y m0`, for any heap part and facts that hold at the start.
+-/
 theorem hd_at {isXor : Bool} (h : FillBlockPre S ProverAsm.Contract.Layout.FillJobArith.frameSize
       ProverAsm.Contract.Layout.FillJobArith.bufOff (.arith isXor) (FrameAt isXor) y a tb t m0)
     (hS8 : 8 ≤ S) {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P (startG isXor y m0) m0) :
-    At2 k m0 8 (OutB S ProverAsm.Contract.Layout.FillJobArith.frameSize (.arith isXor) y a tb m0) H hd P (startG isXor y m0) ⟨m0, Host.addrOf (k + hd.i)⟩ := by
+    At2 k m0 8 (OutB S ProverAsm.Contract.Layout.FillJobArith.frameSize (.arith isXor) y a tb m0) H hd P
+        (startG isXor y m0) ⟨m0, Host.addrOf (k + hd.i)⟩ := by
   have hinv : FillInv (.arith isXor) y a tb m0.dmem := h.2.1
   obtain ⟨hrbx, hrdx, -, h24, h32, h40, h96, h200, h136⟩ := h.1
   obtain ⟨hc1, hc2, hc3⟩ := hinv.1.2.2.2.2.2.2.2.2.1
-  have hmemE : ∀ r ∈ fillEnvRegions (.arith isXor) y, ∀ i < r.2, FillReads (.arith isXor) y a (r.1 + BitVec.ofNat 64 i) :=
+  have hmemE : ∀ r ∈ fillEnvRegions (.arith isXor) y, ∀ i < r.2, FillReads (.arith isXor) y a
+      (r.1 + BitVec.ofNat 64 i) :=
     fun r hr i hi => fillReads_of_env hr (inRange_off _ hi)
   have hnwE' : ∀ r ∈ fillEnvRegions (.arith isXor) y, NoWrap r.1 r.2 := fun r hr =>
     hinv.2.2.2.2.2.2.2.2.2.1 r (List.mem_append_left _ hr)

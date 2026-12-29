@@ -341,7 +341,8 @@ theorem step_cO (hp : Placed code k) (hJ : Start J) : StepOk k J 56 := by
     refine .done _ (.inr ⟨2, _, ?_, mu_lt_row (by decide) (.inr rfl) (by decide) (.inl (by decide))
       (ek 27 (by decide)) (by decide) (by decide)⟩)
     refine row_next rowCut_cO rowCut_cC0 hA hm hpc edge_cO_cC0_2 hkp
-      (fresh13 hJ rowCut_cC0 rfl rfl hk' ((ek 17 (by decide)).trans h17) (by rw [e35]; exact sub_noWrap hpnw (by decide) (by omega))
+      (fresh13 hJ rowCut_cC0 rfl rfl hk' ((ek 17 (by decide)).trans h17)
+          (by rw [e35]; exact sub_noWrap hpnw (by decide) (by omega))
         (by rw [e35]; exact hprd)) ?_
       (bounds_new hJ rfl rfl rfl ((ek 17 (by decide)).trans h17) ((ek 26 (by decide)).trans h26)
         (by rw [ek 27 (by decide)]; exact h27)) ?_
@@ -454,7 +455,8 @@ theorem step_cC3 (hp : Placed code k) (hJ : Start J) : StepOk k J 5 := by
     refine .done _ (.inr ⟨6, _, ?_, mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide))
       (ek 27 (by decide)) (by decide) (by decide)⟩)
     refine row_next rowCut_cC3 rowCut_cC4 hA hm hpc edge_cC3_cC4_1 hkp
-      (fresh13 hJ rowCut_cC4 rfl rfl hk' ((ek 17 (by decide)).trans h17) (by rw [e35]; exact sub_noWrap hpnw (by decide) (by omega))
+      (fresh13 hJ rowCut_cC4 rfl rfl hk' ((ek 17 (by decide)).trans h17)
+          (by rw [e35]; exact sub_noWrap hpnw (by decide) (by omega))
         (by rw [e35]; exact hprd)) ?_
       (bounds_row hA rfl rfl rfl rfl rfl rfl (ek 27 (by decide)) (ek 17 (by decide)) (ek 26 (by decide))) ?_
     · intro q hq
@@ -513,7 +515,8 @@ theorem step_cC1 (hp : Placed code k) (hJ : Start J) : StepOk k J 3 := by
       r2 x2 (by decide) a w (by decide) hRI hix hle h16 (fun i hi => absurd hi (Nat.not_lt_zero _))
         (hcl ((gOf_svIs x2 (by decide)).trans hv))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r2 h) (by decide)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r2 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r2 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r5, x5, a, w⟩ := lk_cC1_5
     have hle : J.a.gpow.size ≤ J.idx j 0 := of_decide_eq_true ((leCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1)
@@ -521,7 +524,8 @@ theorem step_cC1 (hp : Placed code k) (hJ : Start J) : StepOk k J 3 := by
       r5 x5 (by decide) (by decide) a w (by decide) hRI hix (eval_hi16 hix h32) hle
         (fun i hi => absurd hi (Nat.not_lt_zero _)) (hcl ((gOf_svIs x5 (by decide)).trans hv))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r5 h) (by decide)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r5 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r5 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r6, x6, a, w⟩ := lk_cC1_6
     have hlt : J.idx j 0 < J.a.gpow.size :=
@@ -531,7 +535,8 @@ theorem step_cC1 (hp : Placed code k) (hJ : Start J) : StepOk k J 3 := by
         (hcl ((gOf_svIs x6 (by decide)).trans hv))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r6 h) (by decide))
         (fun _ => (gOf_svIs x6 (by decide)).trans hsz'),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide)
+          (by decide)⟩)
 
 /-- **`cC5`'s step**: `of`'s cell loaded into `8(%rsp)`, to lookup 5 (`rc`'s): `TABLES.0`'s load, both tables'
 loads, `gpow`'s load, or a panic. -/
@@ -568,7 +573,8 @@ theorem step_cC5 (hp : Placed code k) (hJ : Start J) : StepOk k J 7 := by
       r2 x2 (by decide) a w (by decide) hRI hix hle h16 (done_ren hD (fun _ _ h => gOf_ren_at r2 h) (by decide))
         (hcl (gOf_ren_at r2 (by decide)) (gOf_ren_at r2 (by decide)) ((gOf_svIs x2 (by decide)).trans hv))
         (pend_one ((gOf_svIs x2 (by decide)).trans hix)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r2 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r2 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r5, x5, a, w⟩ := lk_cC5_5
     have hle : J.a.gpow.size ≤ J.idx j 5 := of_decide_eq_true ((leCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1)
@@ -577,17 +583,20 @@ theorem step_cC5 (hp : Placed code k) (hJ : Start J) : StepOk k J 7 := by
         (done_ren hD (fun _ _ h => gOf_ren_at r5 h) (by decide))
         (hcl (gOf_ren_at r5 (by decide)) (gOf_ren_at r5 (by decide)) ((gOf_svIs x5 (by decide)).trans hv))
         pend_nil,
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r5 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r5 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r6, x6, a, w⟩ := lk_cC5_6
     have hlt : J.idx j 5 < J.a.gpow.size :=
       Nat.lt_of_not_le (of_decide_eq_false ((leCond_eval hsz' hix hsz h32').symm.trans hc.1))
     refine .done _ (.inr ⟨33, _, to_G (i := 5) hJ loop_cC5 gc_cG5 hA hm hpc edge_cC5_cG5_6
-      r6 x6 (by decide) a w (by decide) hRI hix hlt hgb hks hksR (done_ren hD (fun _ _ h => gOf_ren_at r6 h) (by decide))
+      r6 x6 (by decide) a w (by decide) hRI hix hlt hgb hks hksR (done_ren hD (fun _ _ h => gOf_ren_at r6 h)
+          (by decide))
         (hcl (gOf_ren_at r6 (by decide)) (gOf_ren_at r6 (by decide)) ((gOf_svIs x6 (by decide)).trans hv))
         (pend_one ((gOf_svIs x6 (by decide)).trans hix))
         (fun _ => (gOf_svIs x6 (by decide)).trans hsz'),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide)
+          (by decide)⟩)
 
 end
 

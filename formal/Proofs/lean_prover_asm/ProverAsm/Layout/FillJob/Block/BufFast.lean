@@ -7,7 +7,8 @@ public import Elf.X64.Sym.Cfg.EdgeFast
 # A row's stores: `slotOk`'s form for the kernel
 
 `slotOk` searches a leaf's writes once for each byte of a slot. `slotOkF` searches them once a slot: the newest write
-overlapping the slot (`overlapK`) starts at it, covers it and has its value. `slotOk_of_F` gives `slotOk` back, `slots_of_F` a column's slots.
+overlapping the slot (`overlapK`) starts at it, covers it and has its value. `slotOk_of_F` gives `slotOk` back,
+`slots_of_F` a column's slots.
 -/
 
 namespace ProverAsm.Layout.FillJob.Block

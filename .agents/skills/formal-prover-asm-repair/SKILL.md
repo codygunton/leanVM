@@ -129,14 +129,15 @@ Before you delete or copy a lemma: the package imports `formal/Proofs/lean_sig_a
 
 `ProverAsm/Witness/{X64,Arm}.lean` place the programs on a synthetic layout (`lay`, no linked file's) and give each entry point an entry state that meets its hypotheses. They break when a hypothesis, a stack budget, a region or the list of placed programs changed: move the entry state's addresses so that the new regions are apart, and keep `theorems_apply` applying every field of `theorems_hold`. `ProverAsm/Witness/Layout.lean` (`stateBytes_exists`) follows `StateBytes`.
 
-`ProverAsm/Witness/Place/` is another witness, for the pinned build of the whole prover: git ignores it, and `scripts/place-gen.py` writes it from `formal/Bridge/rustc_prover/shim/asm/prover-x86v3clmul.s` and the ingestion. The package's default targets read it, so run both commands before a build of the whole package, and again after a change to the pin, the ingestion, `ProverAsm/Runtime/LibcWitness/Code.lean` or the image's lists (`ProverAsm/Contract/Prove/ImageLists.lean`):
+`ProverAsm/Witness/Place/` is another witness, for the pinned build of the whole prover: git ignores it, and `scripts/place-gen.py` writes it from `formal/Bridge/rustc_prover/shim/asm/prover-x86v3clmul.s` and the ingestion. The package's default targets read it, so run these commands, in this order, before a build of the whole package, and again after a change to the pin, the ingestion, `ProverAsm/Runtime/LibcWitness/Code.lean` or the image's lists (`ProverAsm/Contract/Prove/ImageLists.lean`):
 
 ```bash
 formal/Bridge/rustc_prover/pin.sh
+python3 -I formal/Proofs/lean_prover_asm/scripts/image-gen.py
 formal/Proofs/lean_prover_asm/scripts/place-gen.py
 ```
 
-`place-gen.py --check` fails when a written module is missing or stale.
+`image-gen.py` writes `ProverAsm/Contract/Prove/ImageObjectsAll.lean` from the pinned assembly and the ingestion. Git ignores it too, committed modules import it, and `place-gen.py` reads it. With `--check`, each script fails when a module that it writes is missing or stale.
 
 ## 8. The known answers
 

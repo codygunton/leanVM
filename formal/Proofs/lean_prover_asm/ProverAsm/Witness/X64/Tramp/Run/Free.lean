@@ -39,11 +39,13 @@ variable [Host] {k : Nat} {x : Ctx} {tb : BitVec 64}
 theorem c26_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hh x) c26 (P26 x) g st (rtRel x.Oth)) :
     Eventually (x.tr (blks g)) (AtCall x tb (blks g) (fun bs' st2 ↦
-      ∃ g', At2 k x.m0 48 x.Out (Hh x) c32 (P32 x) g' st2 (rtRel x.Oth) ∧ g' 25 = g 25 ∧ bs' = [(g' 32, blockBytes)]) st) st := by
+      ∃ g', At2 k x.m0 48 x.Out (Hh x) c32 (P32 x) g' st2 (rtRel x.Oth) ∧ g' 25 = g 25 ∧ bs' = [(g' 32,
+          blockBytes)]) st) st := by
   obtain ⟨⟨hB, ht, hbg, hcol, hdf, h32, h38⟩, hheld⟩ := hA.p
   have hB' := hB
   obtain ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ := hB
-  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 (blks g)) (cuts := cuts) (jt := jumpTable code) w26 ⟨rfl, trivial⟩
+  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 (blks g)) (cuts := cuts)
+      (jt := jumpTable code) w26 ⟨rfl, trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   let env := c26.envAt k g st.data
   have hW := hm.sameOutside_within hA.wf (lim := [(4, 0, 1320)]) chk_26.1
@@ -77,7 +79,8 @@ theorem c32_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64}
   obtain ⟨⟨hB, ht, hbg, hcol, hdf, h32, h38⟩, hheld⟩ := hA.p
   have hB' := hB
   obtain ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ := hB
-  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 [(g 32, blockBytes)]) (cuts := cuts) (jt := jumpTable code) w32 ⟨rfl, trivial⟩
+  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 [(g 32, blockBytes)]) (cuts := cuts)
+      (jt := jumpTable code) w32 ⟨rfl, trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   let env := c32.envAt k g st.data
   have hW := hm.sameOutside_within hA.wf (lim := [(4, 0, 1320)]) chk_32.1

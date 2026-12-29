@@ -35,7 +35,8 @@ open ProverAsm.Model.Witness.Tables (TableKind runRows)
 abbrev code : List Directive := ProverX64V3Clmul.Witness.Closure0Closure24.code
 
 /-- The block closure's piece: from the guard's `subq %rbx, %rax` after `200(%rsp)` is stored to `.LBB454_104`, the
-streaming's head. Indices into the ingested `code`, not lines of the `.s` file (`FillPieces`); `arith_pin` checks them. -/
+streaming's head. Indices into the ingested `code`, not lines of the `.s` file (`FillPieces`); `arith_pin` checks
+them. -/
 def arithHd : Nat := 67
 def arithTl : Nat := 730
 

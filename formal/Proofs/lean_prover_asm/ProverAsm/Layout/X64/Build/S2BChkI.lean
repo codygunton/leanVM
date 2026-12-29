@@ -43,7 +43,8 @@ def fO (lf : Leaf) : Bool :=
   noW lf.S (rD + 2) 0 48 &&
     ((edgeTo cO tgtO lf 1430 [(190, .bin .sub .W64 (.ptr (rD + 2) 48) (.lit 24)),
         (191, .bin .add .W64 (.lit 24) (.var 191))] (rD + 2) && hasC lf.conds [(insGeC, true), (insEndO, false)]) ||
-      (edgeTo cO tgtO lf 907 [(165, .label ".LCPI325_1")] (rD + 2) && hasC lf.conds [(insGeC, true), (insEndO, true)]) ||
+      (edgeTo cO tgtO lf 907 [(165, .label ".LCPI325_1")] (rD + 2) && hasC lf.conds [(insGeC, true), (insEndO,
+          true)]) ||
       (edgeTo cO tgtO lf 1439 [(195, .bin .sub .W64 (.bin .add .W64 (.var 166) (.var 191)) (.lit 24)),
         (194, .load (rD + 2) 40 8), (196, .ptr (rD + 2) 24), (193, .var 191), (198, .load (rD + 2) 24 8),
         (199, .load (rD + 2) 32 8)] (rD + 2) && hasC lf.conds [(insGeC, false)]))
@@ -63,7 +64,8 @@ def fI2 (lf : Leaf) : Bool :=
         (.bin .add .W64 (.var 193) (.lit 18446744073709551592))) (.lit 24)),
         (193, .bin .add .W64 (.var 193) (.lit 18446744073709551592))] (rD + 2) && hasC lf.conds [(insLtC, true)]) ||
     (noW lf.S (rD + 2) 0 24 && insWrP lf.S 24 (.var 198) (.var 199) (.var 194) &&
-      ((edgeTo cI2 tgtI2 lf 907 [(165, .label ".LCPI325_1")] (rD + 2) && hasC lf.conds [(insEndI, true), (insLtC, false)]) ||
+      ((edgeTo cI2 tgtI2 lf 907 [(165, .label ".LCPI325_1")] (rD + 2) && hasC lf.conds [(insEndI, true), (insLtC,
+          false)]) ||
         (edgeTo cI2 tgtI2 lf 1430 [(190, .bin .sub .W64 (.bin .add .W64 (.var 196) (.lit 24)) (.lit 24)),
           (191, .bin .add .W64 (.lit 24) (.var 191))] (rD + 2) && hasC lf.conds [(insEndI, false), (insLtC, false)])))
 

@@ -27,7 +27,8 @@ theorem knownWord {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
   wordAt_of_known fun i hi ↦ hA.m.known w hw i (hn ▸ hi)
 
 /-- Bytes of consecutive words of the environment are read, no GOT slot's. -/
-theorem Ok.wordsAre (hx : Ok x) {a : BitVec 64} {m : Nat} (h : ∀ o < m, ∃ v, (a + BitVec.ofNat 64 (8 * o), v) ∈ x.ws) {j : Nat}
+theorem Ok.wordsAre (hx : Ok x) {a : BitVec 64} {m : Nat} (h : ∀ o < m, ∃ v, (a + BitVec.ofNat 64 (8 * o), v) ∈ x.ws)
+    {j : Nat}
     (hj : j < 8 * m) : x.Off (a + BitVec.ofNat 64 j) := by
   obtain ⟨v, hv⟩ := h (j / 8) (by omega)
   have e : a + BitVec.ofNat 64 j = (a + BitVec.ofNat 64 (8 * (j / 8))) + BitVec.ofNat 64 (j % 8) := by
@@ -91,7 +92,8 @@ theorem Ok.byteAtBase (hx : Ok x) {c : Cut2} {H : (Nat → BitVec 64) → BitVec
     cases h4
 
 /-- **The GOT slots at a cut from the head on**, as at the entry. -/
-theorem Ok.gotAt (hx : Ok x) {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+theorem Ok.gotAt (hx : Ok x) {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hh x) c P g st (rtRel x.Oth)) (hrs : c.rs = rs9)
     (hd : c.dirty = [(0, 0, 48), (4, 0, 1320)]) (h20 : g 20 = x.fr - 8#64) (ht : (g 25).toNat ≤ x.stop) {l : Label}
     (hl : l ∈ runtimeSyms) (hne : l ≠ "__tls_get_addr") :
@@ -406,7 +408,8 @@ theorem pad_step (hx : Ok x) (hspec : PadSpec x.rt k x.S') {g : Nat → BitVec 6
     obtain rfl : slots = x.slots := hsl.2.symm.trans (hws (x.cp + 16#64, x.slots) (by simp [Ctx.ws, runWords])).2
     rw [back, back, ht112]
     refine ⟨wordIn (x.c + 40#64) 2 fun o ho ↦ ?_, wordIn x.pd 2 fun o ho ↦ ?_, wordIn x.cp 3 fun o ho ↦ ?_,
-      fun q hq ↦ own q (hP.padOff q hq).2, fun q hq ↦ ⟨.inr (.inl (hx.mineW q (mineAt q hq))), .inl (hx.mineW q (mineAt q hq))⟩⟩
+      fun q hq ↦ own q (hP.padOff q hq).2, fun q hq ↦ ⟨.inr (.inl (hx.mineW q (mineAt q hq))), .inl (hx.mineW q
+          (mineAt q hq))⟩⟩
     · match o, ho with
       | 0, _ => exact ⟨x.cp.toNat, by simp [Ctx.ws, runWords]⟩
       | 1, _ => exact ⟨x.pd.toNat, by rw [BitVec.add_assoc]; simp [Ctx.ws, runWords]⟩

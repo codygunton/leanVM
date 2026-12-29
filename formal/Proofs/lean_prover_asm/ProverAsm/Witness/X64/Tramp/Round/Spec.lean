@@ -204,7 +204,8 @@ public theorem roundSpec (hp : Placed runCode k) (hlin : LinearSpecIn) : RoundSp
     apart_symm (apart_of_not_inRange (by decide) (by decide) hBnw huNw fun i hi h ↦
       (hFB _ (hbelowFB _ (inRange_off hBnw hi))).2 h)
   -- The slot of the return address and the frame, as the walks' region.
-  have hiF : ∀ i < 1320, Rd (rspOf m - BitVec.ofNat 64 8 + BitVec.ofNat 64 i) ∧ Wr (rspOf m - BitVec.ofNat 64 8 + BitVec.ofNat 64 i) :=
+  have hiF : ∀ i < 1320, Rd (rspOf m - BitVec.ofNat 64 8 + BitVec.ofNat 64 i) ∧ Wr
+      (rspOf m - BitVec.ofNat 64 8 + BitVec.ofNat 64 i) :=
     fun i hi ↦ hin.frame _ (by
       unfold FrameAndBelow
       rw [inRange_iff (by omega), hBt, toNat_add_ofNat _ _ (by omega), hf8]
@@ -242,7 +243,8 @@ public theorem roundSpec (hp : Placed runCode k) (hlin : LinearSpecIn) : RoundSp
       · exact (hfw 0 (by decide)).trans (by rw [hst]; rfl)
       · exact (hfw 8 (by decide)).trans (by rw [hu]; rfl)
   obtain ⟨hAsp, hAdi, hAsi, hA13, hAkeep, hAw⟩ := wA_facts
-  refine walk_thenRun hp wA hwfA (.of ⟨ProverAsm.Runtime.rwIn hiF, trivial⟩) ⟨rfl, trivial⟩ rfl hmA ⟨fun s ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine walk_thenRun hp wA hwfA (.of ⟨ProverAsm.Runtime.rwIn hiF, trivial⟩) ⟨rfl, trivial⟩ rfl hmA ⟨fun s ⟨hm, _,
+      hpc⟩ ↦ ?_, trivial⟩
   have hsA : SameOutside m.dmem s.data.dmem (InRange (rspOf m - BitVec.ofNat 64 8) 8) :=
     (hm.sameOutside_within hwfA hAw).mono fun a ⟨q, hq, b, sz, hb, h1, h2⟩ ↦ by
       simp only [List.mem_singleton] at hq
@@ -313,7 +315,8 @@ public theorem roundSpec (hp : Placed runCode k) (hlin : LinearSpecIn) : RoundSp
       (fun st ↦ st.pc = retOf s.data ∧ rspOf st.data = rspOf s.data + 8#64 ∧ LinearPost s.data st.data) s := by
     obtain ⟨ds, ps⟩ := s
     obtain rfl : ps = _ := hpc.1
-    refine toRun ((hlin ds hpreL).of_imp fun _ _ hab ↦ Kraken.Effects.AllAcc.mono (fun p hp' ↦ ?_) (fun p hp' ↦ (hWr p hp').2) hab)
+    refine toRun ((hlin ds hpreL).of_imp fun _ _ hab ↦ Kraken.Effects.AllAcc.mono (fun p hp' ↦ ?_) (fun p hp' ↦
+        (hWr p hp').2) hab)
     rcases hp' with h | ⟨t, ht, h⟩ | h
     · rw [hdiA] at h
       exact (hist p h).1
@@ -371,7 +374,8 @@ public theorem roundSpec (hp : Placed runCode k) (hlin : LinearSpecIn) : RoundSp
   obtain ⟨d2, pc2⟩ := s2
   simp only at hpc2'
   subst hpc2'
-  refine walk_thenRun hp wB hwfB (.of ⟨ProverAsm.Runtime.roIn (show 0 ∈ [0] by decide) fun i hi ↦ (hiF i hi).1, trivial⟩) ⟨trivial, trivial⟩ rfl hmB ⟨fun s3 ⟨hm3, _, hpc3⟩ ↦ ?_, trivial⟩
+  refine walk_thenRun hp wB hwfB (.of ⟨ProverAsm.Runtime.roIn (show 0 ∈ [0] by decide) fun i hi ↦ (hiF i hi).1,
+      trivial⟩) ⟨trivial, trivial⟩ rfl hmB ⟨fun s3 ⟨hm3, _, hpc3⟩ ↦ ?_, trivial⟩
   have hsame3 : ∀ p, s3.data.dmem.get? p = d2.dmem.get? p := fun p ↦
     hm3.sameOutside_within hwfB (lim := []) (by simp [writesWithin, hBmem]) p (by simp)
   have hkeepB : ∀ r ∈ [Reg64.rbp, .r12, .r13, .r14], reg s3.data r = reg d2 r := fun r hr ↦

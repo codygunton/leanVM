@@ -6,7 +6,7 @@ public import ProverX64V3Clmul.Shim.Start.Callees
 # `string_of`'s and `decode_hint`'s contracts, with the hole left alone
 
 `StringOfSpec` and `DecodeHintSpec` here are those of `Shim/Start/Callees.lean` with `HoleKept` at the return; `StringOfSpec` also says that a new block is not at the
-address `0` and has fewer than `2 ^ 63` bytes. The definitions there keep their text; `StringOfSpec.start` and `DecodeHintSpec.start` give them back. `start`'s post says that the hole is left alone (`StartK.StartLeaves`), so its walk needs the clause.
+address `0` and has fewer than `2 ^ 63` bytes. The definitions there keep their text; `StringOfSpec.start` and `DecodeHintSpec.start` give them back. A caller that must leave the hole alone needs the clause.
 -/
 
 namespace ProverX64V3Clmul.Shim.StartK
@@ -20,7 +20,7 @@ open ProverX64V3Clmul.Shim.Start (DecodeHintPre StatusRHintAt recWords)
 
 /-- **`string_of(out, ptr, len)`'s contract** (RDI, RSI, RDX) on the bytes `bs` at RSI: the frame's
 precondition with `out` (24 bytes); the bytes data memory, off the stack and the runtime's memory.
-After: the hole left alone (`HoleKept`, decision 11); memory changed in `out` (`RtPost`), the
+After: the hole left alone (`HoleKept`); memory changed in `out` (`RtPost`), the
 runtime giving nothing; `out` the status
 `ALLOC_FAILED` (word `0` all ones, the `u32` `4` at `8`, the live blocks unchanged), or the `String`
 of `bs`: capacity and length `len` (below `2 ^ 63`), its bytes `bs` in a new block of `len` bytes at a

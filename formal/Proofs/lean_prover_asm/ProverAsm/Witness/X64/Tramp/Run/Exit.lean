@@ -29,7 +29,8 @@ def P846 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : P
 /-- The heap part at the epilogue: the claim's blocks. -/
 def H846 (x : Ctx) (_ : Nat → BitVec 64) : BitVec 64 → Prop := x.Cols x.start x.stop
 
-/-- What the return leaves: the callee-saved registers, the direction flag clear and the claim's blocks the model's. -/
+/-- What the return leaves: the callee-saved registers, the direction flag clear and the claim's blocks the model's.
+-/
 def RunPost (x : Ctx) (m' : MachineData) : Prop :=
   (∀ r, calleeSaved r = true → m'.regs.get64 r = x.m0.regs.get64 r) ∧ m'.df = false ∧ ColDone x x.start x.stop m'.dmem
 
@@ -78,7 +79,8 @@ theorem c34_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
   obtain ⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, ht, hcol, hdf⟩ := hA.p
   have tlt : (g 25).toNat < x.nBlocks := by have := ht.2.1; have := hx.stopLe; omega
   have hstop : x.stop < 2 ^ 64 := by rw [← hx.rdx]; exact BitVec.isLt _
-  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 []) (cuts := cuts) (jt := jumpTable code) w34 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 []) (cuts := cuts) (jt := jumpTable code) w34
+      ⟨trivial, trivial, trivial⟩ ?_
   let env := c34.envAt k g st.data
   have e1 : g 25 + 1#64 = BitVec.ofNat 64 ((g 25).toNat + 1) := by
     rw [BitVec.ofNat_add, BitVec.ofNat_toNat, BitVec.setWidth_eq]
@@ -173,7 +175,8 @@ theorem c846_exit (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
     Eventually (x.tr []) (fun st' ↦ x.Ran [] st st' ∧ st'.pc = retOf x.m0 ∧
       rspOf st'.data = rspOf x.m0 + 8#64 ∧ RunPost x st'.data) st := by
   obtain ⟨⟨⟨f20, _⟩, _⟩, hcol, hdf⟩ := hA.p
-  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 []) (cuts := cuts) (jt := jumpTable code) w846 ⟨trivial, trivial⟩
+  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 []) (cuts := cuts)
+      (jt := jumpTable code) w846 ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   obtain ⟨h1, h2, h3, -⟩ := hA.exit hm hpc (lim := []) chk_846.1
   have hso := hm.sameOutside_within hA.wf (lim := []) chk_846.2

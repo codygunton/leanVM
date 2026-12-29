@@ -47,7 +47,8 @@ def LinWr (m0 : MachineData) (q : BitVec 64) : Prop :=
 
 /-- **The bytes that it reads**: `a`, the tables, and those that it writes. -/
 def LinRd (m0 : MachineData) (q : BitVec 64) : Prop :=
-  InRange (reg m0 .rdi) positionsBytes q ∨ (∃ t ∈ linearTables, InRange (Kraken.label! t.1).toBitVec t.2.length q) ∨ LinWr m0 q
+  InRange (reg m0 .rdi) positionsBytes q ∨ (∃ t ∈ linearTables, InRange (Kraken.label! t.1).toBitVec t.2.length q) ∨
+      LinWr m0 q
 
 /-- The bytes of `F` at offsets `[lo, hi)`. -/
 def Within (F : BitVec 64) (lo hi : Nat) (p : BitVec 64) : Prop :=

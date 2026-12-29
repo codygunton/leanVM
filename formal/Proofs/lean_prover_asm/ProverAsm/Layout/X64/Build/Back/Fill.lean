@@ -2,6 +2,18 @@ module
 
 public import ProverAsm.Layout.X64.Build.Back.EndModel
 public import ProverAsm.Layout.X64.Build.S3.PadRun
+public import ProverAsm.Layout.X64.Build.Jobs.MemoryImage.Walks
+public import ProverAsm.Layout.Jobs.WordsEff
+public import ProverAsm.Bus.X64.Kit
+public import ProverAsm.Runtime.ClaimIn
+public import ProverAsm.Heavy
+public import ProverAsm.Runtime.RegsIn
+public import ProverX64V3Clmul.Pool.GPowers.Fill
+public import Elf.X64.Sym.Cfg.Acc
+public import Elf.X64.Sym.WalkIn
+public import ProverAsm.Contract.Layout.BuildCallees
+public import ProverX64V3Clmul.Runtime.Common
+public import ProverAsm.Witness.X64.Tramp.Stream
 public import ProverAsm.Layout.X64.Build.Jobs.MemoryImage.Frame
 
 /-!
@@ -10,7 +22,8 @@ public import ProverAsm.Layout.X64.Build.Jobs.MemoryImage.Frame
 - `BufMem.fill`: the model's buffers in memory across a fill of the model's, whose bytes `Wr` hold no slot written
 before.
 - `win_col`: the first five windows are pieces of the stack. `lens_of`: their lengths from the windows' words.
-- `wins_done`: a fill of windows of the stack that are not written before it, from the words that it leaves. `mem_done`:
+- `wins_done`: a fill of windows of the stack that are not written before it, from the words that it leaves.
+  `mem_done`:
 the memory's, `bc_done`: the bytecode counters'.
 -/
 
@@ -135,7 +148,8 @@ theorem win_in {c : Nat} {q : BitVec 64} (hc : (wins.getD c Win.empty).off + len
   obtain ⟨i, hi, rfl⟩ := inRange_eq hq
   exact ⟨8 * (wins.getD c Win.empty).off + i, by omega, by omega, by omega, add_ofNat_add _ _ _⟩
 
-/-- **A fill of windows of the stack** that are not written before it, from the slots' words that it leaves (`hst`). -/
+/-- **A fill of windows of the stack** that are not written before it, from the slots' words that it leaves (`hst`).
+-/
 theorem wins_done {cs : Nat → Prop} (hq : b1.q.size = n) (hcs : ∀ c, cs c → (wins.getD c Win.empty).buf = .stack ∧
     (wins.getD c Win.empty).off + lenOf wins c ≤ n)
     (hcl : ∀ c, cs c → Clear (wins.getD c Win.empty) b1) (hb : BufMem σ0 m0 a g ba b1 W σ d)
@@ -256,7 +270,8 @@ theorem bc_done (hκ : a.mem.len = 2 ^ κ) (hM : ModelAt a n wins b) (hlen : ∀
   rw [Nat.mul_add]
   exact this
 
-/-- **The memory's fill** from the words that it leaves: word `i` of the window `c < 4` is the value `c` of cell `i`. -/
+/-- **The memory's fill** from the words that it leaves: word `i` of the window `c < 4` is the value `c` of cell `i`.
+-/
 theorem mem_done (hκ : a.mem.len = 2 ^ κ) (hM : ModelAt a n wins b)
     (hb : BufMem σ0 m0 a g ba b (winsB a wins) σ d) (hla : LiveApart σ' d'.dmem)
     (hl : ∀ x ∈ blocksE g ba b, 0 < x.2 → x ∈ σ'.live) (he : ∀ j < 200, g' j = g j)

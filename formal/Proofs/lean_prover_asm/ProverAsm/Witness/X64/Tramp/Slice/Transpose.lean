@@ -175,7 +175,8 @@ variable [Host]
 `z` at `256` is bit `z` of the frame word `c` at `256` at the start; RSP, the registers `keptRegs`
 and the direction flag kept, R9 incremented; memory kept mapped, the same outside the frame's bytes
 `[160, 1280)`; the stage's start facts (the frame, the constants) hold again. -/
-theorem transpose_spec {Rd Wr : BitVec 64 → Prop} {k : Nat} (hp : Placed runCode k) {m : MachineData} (h : StageOk runT m)
+theorem transpose_spec {Rd Wr : BitVec 64 → Prop} {k : Nat} (hp : Placed runCode k) {m : MachineData}
+    (h : StageOk runT m)
     (hin : runT.In Rd Wr (rspOf m)) :
     Eventually (step1Acc Rd Wr Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 484) ∧
       rspOf st.data = rspOf m ∧
@@ -203,7 +204,8 @@ theorem transpose_spec {Rd Wr : BitVec 64 → Prop} {k : Nat} (hp : Placed runCo
   obtain ⟨d4, pc4⟩ := st4
   obtain ⟨hpc4, hm4, h4, hs4, hr4, ho4⟩ := hst4
   simp only at hpc4; subst hpc4
-  refine (stage_stepIn hp' s4 s4_next rfl rfl h4 ((((hin.of_eq hs1).of_eq hs2).of_eq hs3).of_eq hs4)).monoR fun st hst ↦ ?_
+  refine (stage_stepIn hp' s4 s4_next rfl rfl h4
+      ((((hin.of_eq hs1).of_eq hs2).of_eq hs3).of_eq hs4)).monoR fun st hst ↦ ?_
   obtain ⟨hpc5, hm5, h5, hs5, hr5, ho5⟩ := hst
   simp only at hs1 hs2 hs3 hs4 hr1 hr2 hr3 hr4 ho1 ho2 ho3 ho4
   rw [hs1] at hs2; rw [hs2] at hs3; rw [hs3] at hs4; rw [hs4] at hs5

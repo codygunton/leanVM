@@ -9,7 +9,8 @@ public import ProverAsm.Layout.FillJob.Block.Buf
 From the head on, the fill tests each window (`FillCtx::runs`, `crates/prover/lean_vm_core/src/tables.rs`): its
 length zero or not, and a nonempty one against the height (`assert_eq!`, tables.rs:165). The cuts between the tests
 have the head's regions and aliases (`rsH`, `aliasH`); the ghosts name window `j`'s tag (`30 + j`, `1` for a nonempty
-window), its address (`50 + j`) and its length (`70 + j`), the height (`60`). `WinsP` states their meaning: the windows
+window), its address (`50 + j`) and its length (`70 + j`), the height (`60`). `WinsP` states their meaning: the
+windows
 before `j` tested, window `j`'s length read and its test taken (`WinNext`).
 
 `win_edge`: a walk's leaf from window `j`'s test to window `j + 1`'s (or to the checks' end) gives the next cut with
@@ -43,7 +44,8 @@ def Gh.Ok (G : Gh) (n : Nat) : Prop :=
 
 instance (G : Gh) (n : Nat) : Decidable (G.Ok n) := by unfold Gh.Ok; infer_instance
 
-/-- **Window `j` tested**: its tag `1` for a nonempty window, which is then of the height, its address in its ghost. -/
+/-- **Window `j` tested**: its tag `1` for a nonempty window, which is then of the height, its address in its ghost.
+-/
 def WinDone (G : Gh) (c : Call) (g : Nat → BitVec 64) (j : Nat) : Prop :=
   g (G.t + j) = (if (c.win j).2 = 0 then 0#64 else 1#64) ∧
     ((c.win j).2 ≠ 0 → g (G.a + j) = (c.win j).1 ∧ (c.win j).2 = c.a.height)
@@ -206,7 +208,8 @@ theorem rsH_base {O : Offs} {B : Cut2} (hB : B.rs = rsH O) (g : Nat → BitVec 6
 omit [Host] in
 /-- A word of `d` at `a`, `env`'s region `r` at `o`, where `env`'s memory agrees with `d`. -/
 theorem load_usize [Kraken.Labels] {env : Env} {r o : Nat} {a : BitVec 64} {d : DataMem} {v : Nat}
-    (hb : env.base r + BitVec.ofNat 64 o = a) (hmem : ∀ i < 8, env.mem0.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i))
+    (hb : env.base r + BitVec.ofNat 64 o = a) (hmem : ∀ i < 8, env.mem0.get? (a + BitVec.ofNat 64 i) = d.get?
+        (a + BitVec.ofNat 64 i))
     (h : UsizeAt d a v) : env.load r o 8 = BitVec.ofNat 64 v :=
   load_of_bytes fun i hi => by rw [hb, hmem i hi]; exact bytes_of_usizeAt h i hi
 
@@ -266,7 +269,8 @@ theorem frame_of_inLim {A : Cut2} {g : Nat → BitVec 64} (hfx : Fixed c.m0 O.fs
   rw [hg] at h1 h2
   exact ⟨by omega, h2⟩
 
-/-- A byte in the first region's range `[0, fsz)` of a cut whose first region is the frame is no byte off the stack. -/
+/-- A byte in the first region's range `[0, fsz)` of a cut whose first region is the frame is no byte off the stack.
+-/
 theorem not_off_of_frame {A : Cut2} {g : Nat → BitVec 64} (hfx : Fixed c.m0 O.fsz g)
     (hA0 : A.rs[0]? = some (17, O.fsz + 8)) {d : MachineData} {q : BitVec 64}
     (h : InLim (A.envAt k g d) [(0, 0, O.fsz)] q) : ¬ Off c q := fun hq => by
@@ -453,12 +457,14 @@ theorem head_edge {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → P
   exact At2.next (B := B) (σ := σ) (p := 11) (lim := [(0, 0, O.fsz)]) (H' := fun _ _ => False) hA hm hpc hok
     (fresh2_none (by rw [hBr]; rfl)) hal (fun q hq => by rw [hBb] at hq; cases hq)
     (fun a h => covered_cov (ex := []) (H := fun _ => False) (H' := fun _ => False) (fun _ _ => rfl) hcov
-      (fun _ h => h) a h) (hP ⟨hm.df, hm.kept_ro hA.wf, hso.mono fun q h => frame_of_inLim hA.fixed (by rw [hAr]; rfl) h⟩)
+      (fun _ h => h) a h) (hP ⟨hm.df, hm.kept_ro hA.wf, hso.mono fun q h => frame_of_inLim hA.fixed
+          (by rw [hAr]; rfl) h⟩)
 
 omit hS in
 /-- Window `j`'s words in the windows' slices at the entry. -/
 theorem win_at {j : Nat} (hj : j < c.n) :
-    UsizeAt c.m0.dmem (off c.wsl (16 * j)) (c.win j).1.toNat ∧ UsizeAt c.m0.dmem (off c.wsl (16 * j + 8)) (c.win j).2 := by
+    UsizeAt c.m0.dmem (off c.wsl (16 * j)) (c.win j).1.toNat ∧ UsizeAt c.m0.dmem (off c.wsl (16 * j + 8)) (c.win j).2 :=
+        by
   have hj' : j < c.a.windows.length := by rw [he.winLen]; exact hj
   have e : c.win j = c.a.windows[j] := by simp [Call.win, List.getD_eq_getElem?_getD, hj']
   rw [e]

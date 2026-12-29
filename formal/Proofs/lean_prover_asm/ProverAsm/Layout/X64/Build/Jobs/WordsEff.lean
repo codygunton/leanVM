@@ -16,8 +16,7 @@ and bytecode counters jobs: task `t` writes, in each column `c`, the words `val 
   the footprint `wordsW` (the claim's chunks of the columns) and the reads `R`, off the columns: the machine goes from
   the opening of the dispatch to the end of the site's wait, where memory is as `DrainEnd` says;
 - `words_end`: from `DrainEnd`, the columns' first `min (N·w) n` words are `val c j` and every other byte is as it was,
-but for the bytes that `drain` leaves unstated (`WordsHole`).
--/
+  but for the bytes that `drain` leaves unstated (`WordsHole`). -/
 
 namespace ProverAsm.Contract.Layout
 
@@ -102,9 +101,8 @@ end
 /-! ## The dispatch -/
 
 /-- **The job's bytes at the call of `drain`, for a chunked fill**: `J` (the columns and what the claims read) mapped,
-off
-`drain`'s stack, the workers' numbers, the pool's bytes and the runtime's state; the columns off what the pool's code
-reads. -/
+off `drain`'s stack, the workers' numbers, the pool's bytes and the runtime's state; the columns off what the pool's
+code reads. -/
 theorem words_jobOk [Kraken.Labels] {D : Disp} {J R : BitVec 64 → Prop} (hm : ∀ q, J q → (D.m.dmem.get? q).isSome)
     (ho : ∀ q, J q → ¬ scratch D.m (D.S + drainFrame) q ∧ ¬ D.Id q ∧ ¬ D.Barred q ∧ OffRt D.σ D.T D.tbs D.off D.lines q)
     (hf : ∀ q, InColumns cols n q → ¬ D.Fixed q) (hcJ : ∀ q, InColumns cols n q → J q) (hR : ∀ q, R q → J q ∨ CallGot q)
@@ -113,9 +111,8 @@ theorem words_jobOk [Kraken.Labels] {D : Disp} {J R : BitVec 64 → Prop} (hm : 
   ⟨hm, ho, fun _ q _ hq ↦ hR q hq, fun _ q _ hq ↦ ⟨hcJ q (wordsW_col hq), hf q (wordsW_col hq)⟩⟩
 
 /-- **A chunked fill's dispatch from the pool's one contract**, from the opening of the dispatch to the end of the
-site's wait: a claim stops, or
-the site is at `out`, the wait over, and memory is as `DrainEnd` says. The claims are confined walks that read `R`:
-bytes of the job off the columns, or the GOT slot of a function of the C library. -/
+site's wait: a claim stops, or the site is at `out`, the wait over, and memory is as `DrainEnd` says. The claims are
+confined walks that read `R`: bytes of the job off the columns, or the GOT slot of a function of the C library. -/
 theorem words_dispatch [Host] {rt : Runtime} {S T off : Nat} {tbs : Nat → BitVec 64} {cell wp : BitVec 64}
     (hd : DrainSpecMachine rt S cell off) {job : Job} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {o : MachineState}
     {m : MachineData}
@@ -149,7 +146,8 @@ theorem words_dispatch [Host] {rt : Runtime} {S T off : Nat} {tbs : Nat → BitV
 
 /-! ## The end -/
 
-/-- **The bytes that a dispatch leaves unstated**: `drain`'s stack, the pool's counts, `Free` and the runtime's memory.
+/-- **The bytes that a dispatch leaves unstated**: `drain`'s stack, the pool's counts, `Free` and the runtime's
+memory.
 -/
 def WordsHole [Kraken.Labels] (S T : Nat) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (Free : BitVec 64 → Prop)
     (m : MachineData)

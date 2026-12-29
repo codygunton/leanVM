@@ -7,7 +7,8 @@ public import ProverAsm.Layout.X64.Build.Jobs.PadTail.Bufs
 # The facts that all parts from S2's end on keep (x86-64)
 
 - `BaseE.keep`: `BaseE` across code that keeps `g_powers`' words, in ghosts that agree below `200`.
-- `BufMem.keep`: the model's buffers in memory, with other windows, across code that keeps the blocks' bytes but for the
+- `BufMem.keep`: the model's buffers in memory, with other windows, across code that keeps the blocks' bytes but for
+  the
 windows' block.
 -/
 

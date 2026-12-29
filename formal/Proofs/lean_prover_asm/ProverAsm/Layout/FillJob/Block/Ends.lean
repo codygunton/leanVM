@@ -83,7 +83,8 @@ variable [Host] {S frameSize bufOff : Nat} {kind : TableKind}
   {tb : List (BitVec 64 × Nat)} {t : Nat} {m0 : MachineData}
 
 /-- **The piece's start is at its first cut** `c`, ghosts `g` (below 18 the fixed ones): region 0 the frame region,
-every other region read-only, nonempty, not wrapping, mapped, off the frame and no outer memory; the cut's registers, words, labels,
+every other region read-only, nonempty, not wrapping, mapped, off the frame and no outer memory; the cut's registers,
+words, labels,
 aliases, vector registers and bounds; no born region; the facts. -/
 theorem start_of_preG (h : FillBlockPre S frameSize bufOff kind FrameAt y a tb t m0)
     (hS8 : 8 ≤ S) {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}

@@ -165,7 +165,8 @@ omit [Kraken.Labels] in
 theorem wo_mem : (x.y.wo, 16 * TableKind.keccak.nCommittedColumns) ∈ fillEnvRegions .keccak x.y := by
   simp [fillEnvRegions]
 
-/-- **A byte of the environment's regions or the read-only data**: off the outer memory and the claim's stack, data memory
+/-- **A byte of the environment's regions or the read-only data**: off the outer memory and the claim's stack, data
+memory
 at the entry. -/
 theorem Ok.envByte (hx : Ok x) {p : BitVec 64} (hp : InRegions (fillEnvRegions .keccak x.y ++ fillRodata) p) :
     ¬ x.Out p ∧ ¬ scratchRet x.m0 x.S p ∧ ¬ Unm x.m0 p := hx.readsOut (.inl hp)
@@ -222,7 +223,8 @@ theorem Ok.ghosts (hx : Ok x) (hA : At2 k x.m0 48 x.Out NoH c P g st) (hrs : c.r
   · have := hA.fixed.base
     simp only [Ctx.rsp0] at *
     rw [← this]; exact (BitVec.add_sub_cancel _ _).symm
-  · rw [← hb 2 18 8 (by decide) rfl]; exact hA.m.labels (gotLabel "memcpy") 2 (by show c.labels.lookup _ = _; rw [hl]; rfl)
+  · rw [← hb 2 18 8 (by decide) rfl]; exact hA.m.labels (gotLabel "memcpy") 2
+        (by show c.labels.lookup _ = _; rw [hl]; rfl)
   · rw [← hb 3 19 8 (by decide) rfl]; exact hA.m.labels cpiL 3 (by show c.labels.lookup _ = _; rw [hl]; rfl)
 
 /-- **A walk from a cut of the pushes, the environment's words, the two label regions and the frame** accesses only

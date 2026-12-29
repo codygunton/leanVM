@@ -12,7 +12,8 @@ public meta import Bridge.ProverX64V3Clmul.Code.Witness.TableFill2
 /-!
 # `DerefTable::fill`: the walks from the windows' checks' end
 
-From the windows' checks' end to `memcpy`'s call (`wJ`, its edge's words checked 64 at a time: `Chunks`), from its return to `__tls_get_addr`'s (`wM`, under the
+From the windows' checks' end to `memcpy`'s call (`wJ`, its edge's words checked 64 at a time: `Chunks`), from its
+return to `__tls_get_addr`'s (`wM`, under the
 copy's words `cM'_words`).
 -/
 

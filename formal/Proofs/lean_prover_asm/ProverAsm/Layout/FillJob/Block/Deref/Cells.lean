@@ -68,7 +68,8 @@ theorem pgA_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {g 
   obtain ⟨hgh, hcom, j, hro, hopI, e54, hma, e83, hA', e84, e77⟩ := hA.p
   obtain ⟨hrow, hra, eRow, hok, e38, e55, e56⟩ := hro
   have hc : shape.IsCut pgA = true := by decide
-  refine At2.walkR (B.lift shape) hp hA (cut_in hpre hS8 hc hA) (cuts := cuts) (jt := jumpTable code) wPgA ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkR (B.lift shape) hp hA (cut_in hpre hS8 hc hA) (cuts := cuts) (jt := jumpTable code) wPgA ⟨trivial,
+      trivial, trivial⟩ ?_
   obtain ⟨e0, e1⟩ := by simpa only [Bool.and_eq_true] using wPgA_edges
   obtain ⟨f0, f1⟩ := by simpa only [Bool.and_eq_true] using wPgA_frame
   replace f0 := fo f0
@@ -202,7 +203,8 @@ theorem pgA_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {g 
       · show g 54 = g 25 + BitVec.ofInt 64 0
         rw [show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero]
         exact e54
-      · show BinOp.apply .add .W64 (g' 79) (BinOp.apply .mul .W64 (g' 81) (BitVec.ofNat 64 8)) = g' 85 + BitVec.ofInt 64 0
+      · show BinOp.apply .add .W64 (g' 79) (BinOp.apply .mul .W64 (g' 81)
+            (BitVec.ofNat 64 8)) = g' 85 + BitVec.ofInt 64 0
         rw [show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero]
         rfl
     · simp only [pgB, jB, List.mem_singleton] at hq
@@ -219,7 +221,8 @@ theorem pgB_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {g 
   obtain ⟨hgh, hcom, j, hro, hopI, e54, e58, hcA, e88, hB', e85⟩ := hA.p
   obtain ⟨hrow, hra, eRow, hok, e38, e55, e56⟩ := hro
   have hc : shape.IsCut pgB = true := by decide
-  refine At2.walkR (B.lift shape) hp hA (cut_in hpre hS8 hc hA) (cuts := cuts) (jt := jumpTable code) wPgB ⟨trivial, trivial⟩ ?_
+  refine At2.walkR (B.lift shape) hp hA (cut_in hpre hS8 hc hA) (cuts := cuts) (jt := jumpTable code) wPgB ⟨trivial,
+      trivial⟩ ?_
   have f0 := fo wPgB_frame
   obtain ⟨g18, g19, g20, g21, g22⟩ := hgh
   set E := pgB.envAt k g st.data with hE
@@ -279,7 +282,8 @@ theorem celA_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {g
   obtain ⟨hgh, hcom, j, hro, e57, e58, e91, hcA, e88, e89⟩ := hA.p
   obtain ⟨hrow, hra, eRow, hok, e38, e55, e56⟩ := hro
   have hc : shape.IsCut celA = true := by decide
-  refine At2.walkR (B.lift shape) hp hA (cut_in hpre hS8 hc hA) (cuts := cuts) (jt := jumpTable code) wCelA ⟨trivial, trivial⟩ ?_
+  refine At2.walkR (B.lift shape) hp hA (cut_in hpre hS8 hc hA) (cuts := cuts) (jt := jumpTable code) wCelA ⟨trivial,
+      trivial⟩ ?_
   have f0 := fo wCelA_frame
   obtain ⟨g18, g19, g20, g21, g22⟩ := hgh
   set E := celA.envAt k g st.data with hE

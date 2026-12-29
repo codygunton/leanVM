@@ -77,7 +77,8 @@ theorem Ok.rowsByte (hx : Ok x) {t c : Nat} {p : BitVec 64} (h : RowsAt x t c p)
     (ht2 : t < x.cl.stop) {d : DataMem} (hk : Kept x.m0.dmem d) :
     x.J p ∧ ¬ scratchRet x.m0 x.S p ∧ x.Out p ∧ (d.get? p).isSome :=
   have hJ := rowsAt_J hx h
-  ⟨hJ, fun hs ↦ hx.noJ p hs hJ, .inr (rowsAt_out h ht1 ht2), hk _ (hx.colMapped (inWords_col h.2.2 (Nat.min_le_right _ _)))⟩
+  ⟨hJ, fun hs ↦ hx.noJ p hs hJ, .inr (rowsAt_out h ht1 ht2), hk _ (hx.colMapped (inWords_col h.2.2
+      (Nat.min_le_right _ _)))⟩
 
 omit [Kraken.Labels] in
 /-- **The written prefix grows** by the bytes copied from the buffer. -/
@@ -136,7 +137,8 @@ theorem Ok.winCopy (hx : Ok x) {t c n0 m : Nat} (hw : WinOn x c) (hc : c < 137) 
   have hft := hx.frTop
   have win : ∀ j < m, (dstA x t c + BitVec.ofNat 64 n0 + BitVec.ofNat 64 j).toNat = (dstA x t c).toNat + (n0 + j) ∧
       RowsAt x t c (dstA x t c + BitVec.ofNat 64 n0 + BitVec.ofNat 64 j) := fun j hj ↦ by
-    rw [ProverAsm.Witness.X64.Tramp.add_ofNat_add]; exact ⟨(hx.winByte hw ht (by omega)).1, (hx.winByte hw ht (by omega)).2.2⟩
+    rw [ProverAsm.Witness.X64.Tramp.add_ofNat_add]; exact ⟨(hx.winByte hw ht (by omega)).1, (hx.winByte hw ht
+        (by omega)).2.2⟩
   have src : ∀ j < m, (srcA x c + BitVec.ofNat 64 n0 + BitVec.ofNat 64 j).toNat = (srcA x c).toNat + (n0 + j) ∧
       scratchRet x.m0 x.S (srcA x c + BitVec.ofNat 64 n0 + BitVec.ofNat 64 j) := fun j hj ↦ by
     rw [ProverAsm.Witness.X64.Tramp.add_ofNat_add]

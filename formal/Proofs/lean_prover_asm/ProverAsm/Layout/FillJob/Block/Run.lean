@@ -78,7 +78,8 @@ theorem RowNext.rebase {tl : Nat} {Bl : Cut2} {g' : Nat → BitVec 64} (h : RowN
     (h26 : g' 26 = g 26) : RowNext sh B k tl Bl g st :=
   h.imp_right fun ⟨g'', h', e⟩ => ⟨g'', h', by rw [e, h26]⟩
 
-/-- **A row's `n` sites**, from site 1's start: given each site's run past its `Once` word (`hC`), from its value to the
+/-- **A row's `n` sites**, from site 1's start: given each site's run past its `Once` word (`hC`), from its value to
+the
 next site's start (`hN`), and from site `n`'s value to the end or the next row's head (`hL`). -/
 theorem row_sites {gC cC loC rC : Nat → Cut2} {n tl : Nat} {Bl : Cut2} (hn : 1 ≤ n)
     (hC : ∀ s, 1 ≤ s → s ≤ n → ∀ g st, AtC sh B k (cC s) (AtSite sh K B s 1) g st →

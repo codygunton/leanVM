@@ -72,7 +72,8 @@ theorem Ok.dst_mine (hx : Ok x) {t mm : Nat} (ht : x.start ≤ t ∧ t < x.stop)
 /-- **`LanesPre` at a call of the `lanes` closure** of the task `t`, segment `mm`, on the state at
 `stb`, a block that the claim holds. -/
 theorem Ok.lanesPre (hx : Ok x) {m1 : MachineData} (hr : rspOf m1 = x.fr - 8#64)
-    (hk1 : KeptOff x.Oth x.m0.dmem m1.dmem) (hgot : WordAt m1.dmem (gotAddr "memcpy") 8 (Kraken.label! "memcpy").toBitVec.toNat) {stb : BitVec 64} {t mm : Nat}
+    (hk1 : KeptOff x.Oth x.m0.dmem m1.dmem) (hgot : WordAt m1.dmem (gotAddr "memcpy") 8
+        (Kraken.label! "memcpy").toBitVec.toNat) {stb : BitVec 64} {t mm : Nat}
     (hrdi : reg m1 .rdi = x.cp) (hrsi : reg m1 .rsi = x.fr + 136#64) (hrdx : (reg m1 .rdx).toNat = mm)
     (hrcx : reg m1 .rcx = stb)
     (hws : ∀ q ∈ x.ws, WordAt m1.dmem q.1 8 q.2) (hgp : WordAt m1.dmem (x.fr + 136#64) 8 t)

@@ -76,9 +76,9 @@ theorem pow2_eval {v : Nat} (hv : v < 64) :
 section
 variable [Kraken.Labels]
 
-/-- **The placement loop's head goes on to `cW`**: at pair `(i, p)`, `carve` succeeding from the count placed
-(ghost 178) with `q`'s rest (ghost 180) `qLen - placed`, the column `i` below `210` and `variables` below `64`, none of
-the panics' tests holds (`p.index` is the count placed, its slots fit in the rest, the column is in bounds). -/
+/-- **The placement loop's head goes on to `cW`**: at pair `(i, p)`, `carve` succeeding from the count placed (ghost
+178) with `q`'s rest (ghost 180) `qLen - placed`, the column `i` below `210` and `variables` below `64`, none of the
+panics' tests holds (`p.index` is the count placed, its slots fit in the rest, the column is in bounds). -/
 theorem cL2_noPanic {env : Env} {lf : Leaf} (hc : CondsOk env lf.conds) (hf : fL2 lf = true) {qLen placed i : Nat}
     {p : Placement} {rest : List (Nat × Placement)} {wins : Array Win} {r : Array Win × Nat}
     (hcv : carve qLen ((i, p) :: rest) wins placed = some r) (hq : qLen < 2 ^ 64) (hi : i < 210)

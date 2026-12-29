@@ -213,7 +213,8 @@ theorem post_leaf (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) (hc : sh.IsCut c = true)
   rw [Env.base_eq (frame_region hc hA st.data)]
   exact BitVec.sub_add_cancel _ _
 
-/-- **A cut's new regions of the job's bytes** (what the claims read, `TABLES`' buffers), from `p`: mapped, not wrapping,
+/-- **A cut's new regions of the job's bytes** (what the claims read, `TABLES`' buffers), from `p`: mapped, not
+wrapping,
 apart from the frame region, no outer memory. -/
 theorem fresh_bytesN (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {Bc : Cut2} (hc' : sh.IsCut Bc = true) {g' : Nat → BitVec 64}
     {p : Nat} {d : MachineData} (hp : 0 < p) (h17 : g' 17 = Fragment.fragBase B.m0)

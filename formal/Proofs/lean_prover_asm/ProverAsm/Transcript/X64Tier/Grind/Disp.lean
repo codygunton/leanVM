@@ -840,6 +840,17 @@ theorem disp_step (hDS : DispatchSpec k c.rt c.S c.cell c.it c.sc.off) (htb : c.
   exact (hDS _ _ _ _ (scOf c lines') _ _ _ _ _ rfl (disp_pre he htb hA hrt)).bind fun st' h =>
     h.elim (fun hpost => kN g st' (join_at he hA hrt hpost)) fun hs => .done _ (hstop st' hs)
 
+/-- **The dispatch, without a stop** (`DispatchSpecNS`): to the join. -/
+theorem disp_step_ns (hDS : DispatchSpecNS k c.rt c.S c.cell c.it c.sc.off) (htb : c.sc.tbs 0 = c.tb)
+    {R : MachineState → Prop} {n : Nat}
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 672 (Out c) NoH disp (fun g d => Pl c n g d ∧ 2 ≤ c.T) g st (rtRel c.R0))
+    (kN : ∀ g st, At2 k c.m0 672 (Out c) NoH joinW (Pj c n) g st (rtRel c.R0) → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R st := by
+  obtain ⟨σ', lines', hrt⟩ := hA.p.1.2.2.2.2.2.2.2.2.2.2
+  exact (hDS _ _ _ _ (scOf c lines') _ _ _ _ _ rfl (disp_pre he htb hA hrt)).bind fun st' hpost =>
+    kN g st' (join_at he hA hrt hpost)
+
 end
 
 end

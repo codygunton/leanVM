@@ -453,7 +453,8 @@ theorem Ok.lanesRet (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineD
   have hscr : ∀ a, scratch st1.data x.S' a → scratchRet x.m0 x.S a := fun a h ↦
     hx.calleeRet hr (by simp only [scratch, scratchRet, InRange] at h ⊢; omega)
   have hdst : ∀ a, LanesDsts x.col x.n (g 25).toNat mm a → x.Mine a := fun a h ↦ hx.dst_mine ⟨htk.1, htk.2.1⟩ hmm h
-  exact ⟨hx.callEff hA hborn hr hsame (K := fun _ ↦ False) ⟨hsv.1, fun p _ ↦ hsv.2 p⟩ (fun _ h ↦ h) fun a h ↦ h.imp_left (hdst a),
+  exact ⟨hx.callEff hA hborn hr hsame (K := fun _ ↦ False) ⟨hsv.1, fun p _ ↦ hsv.2 p⟩
+      (fun _ h ↦ h) fun a h ↦ h.imp_left (hdst a),
     hheld.frame hsv.2,
     hcol.frameBlock hx htk.2.1 hsame fun a h ↦ h.elim (fun h ↦ .inl (hx.dst_block tlt hmm h))
       fun h ↦ .inr fun hc ↦ (hx.mineOff hc).1 (hscr a h),

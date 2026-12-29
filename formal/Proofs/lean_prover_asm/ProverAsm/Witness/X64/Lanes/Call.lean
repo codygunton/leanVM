@@ -72,10 +72,12 @@ def Changes (p : BitVec 64) : Prop := LanesDsts c.col c.n c.g c.mm p ∨ scratch
 /-- **The bytes that the closure writes**: the destination runs, its stack and the return address. -/
 def Wr (p : BitVec 64) : Prop := LanesDsts c.col c.n c.g c.mm p ∨ scratchRet c.m0 c.S p
 
-/-- **The bytes that it reads**: the state, the column's two words, the block index, the constants, `memcpy`'s GOT slot, and those that it
+/-- **The bytes that it reads**: the state, the column's two words, the block index, the constants, `memcpy`'s GOT
+slot, and those that it
 writes. -/
 def Rd (p : BitVec 64) : Prop :=
-  InRange c.st 102400 p ∨ InRange c.cp 16 p ∨ InRange c.gp 8 p ∨ InTables lanesTables p ∨ InRange (gotAddr "memcpy") 8 p ∨ c.Wr p
+  InRange c.st 102400 p ∨ InRange c.cp 16 p ∨ InRange c.gp 8 p ∨ InTables lanesTables p ∨ InRange
+      (gotAddr "memcpy") 8 p ∨ c.Wr p
 
 /-- **A run written**: the run of lane `l` and word `w` in `d` holds the transpose of the rows, bit
 `b` of word `z` bit `z` of the state's word `8·(64·l + b) + w` at the entry. -/

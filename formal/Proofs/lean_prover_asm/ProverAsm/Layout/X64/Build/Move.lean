@@ -6,8 +6,10 @@ public import Elf.X64.Sym.Cfg.RtKeep
 /-!
 # A cut's facts across code that the cuts do not describe
 
-`At2.move`: a machine at the cut `A` goes, by code that has its own proof (a dispatch), to a state at the cut `B`, with `A`'s regions and words.
-The bytes of the regions are as they were, but for the ranges `C`, which hold no word of the cut (`moveOk`, a check). `B`'s registers are
+`At2.move`: a machine at the cut `A` goes, by code that has its own proof (a dispatch), to a state at the cut `B`,
+with `A`'s regions and words.
+The bytes of the regions are as they were, but for the ranges `C`, which hold no word of the cut (`moveOk`, a check).
+`B`'s registers are
 given.
 -/
 
@@ -21,11 +23,13 @@ def flat : Sym → Bool
   | .bin _ _ a b => flat a && flat b
   | _ => false
 
-/-- The cut's words, aliases and bounds are flat, its words are in the regions, off the ranges `C`, and no label or alias occurs twice. -/
+/-- The cut's words, aliases and bounds are flat, its words are in the regions, off the ranges `C`, and no label or
+alias occurs twice. -/
 def moveOk (A : Cut2) (C : List (Nat × Nat × Nat)) : Bool :=
   A.words.all (fun w ↦ flat w.v && (match A.rs[w.r]? with | some q => decide (w.off + w.n ≤ q.2) | none => false) &&
     C.all fun c ↦ c.1 != w.r || decide (w.off + w.n ≤ c.2.1) || decide (c.2.2 ≤ w.off)) &&
-  A.aliases.all (fun q ↦ flat q.1 && A.aliases.lookup q.1 == some q.2) && A.labels.all (fun q ↦ A.labels.lookup q.1 == some q.2) &&
+  A.aliases.all (fun q ↦ flat q.1 && A.aliases.lookup q.1 == some q.2) &&
+      A.labels.all (fun q ↦ A.labels.lookup q.1 == some q.2) &&
   A.bounds.all fun q ↦ flat q.1
 
 theorem eval_flat [Kraken.Labels] {E E' : Env} (hv : E'.vars = E.vars) (hb : ∀ r, E'.base r = E.base r) :
@@ -38,12 +42,15 @@ theorem eval_flat [Kraken.Labels] {E E' : Env} (hv : E'.vars = E.vars) (hb : ∀
     simp only [flat, Bool.and_eq_true] at h
     simp only [Sym.eval, eval_flat hv hb a h.1, eval_flat hv hb b h.2]
 
-variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2}
-  {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState} {rel : Option (BitVec 64 → Prop)}
+variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 →
+    Prop} {A B : Cut2}
+  {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat →
+      BitVec 64} {st st' : MachineState} {rel : Option (BitVec 64 → Prop)}
 
 /-- **`A`'s facts at `B`**, across code that changes in the regions only the ranges `C`. -/
 theorem At2.move (hA : At2 k m0 fsz Out H A P g st rel) (hrs : B.rs = A.rs) (hro : B.ro = A.ro) (hbo : B.born = A.born)
-    (hlb : B.labels = A.labels) (hal : B.aliases = A.aliases) (hbd : B.bounds = A.bounds) (hvr : B.vregs = []) (hwo : B.words = A.words)
+    (hlb : B.labels = A.labels) (hal : B.aliases = A.aliases) (hbd : B.bounds = A.bounds) (hvr : B.vregs = [])
+        (hwo : B.words = A.words)
     {C : List (Nat × Nat × Nat)} (hok : moveOk A C = true) (hpc : st'.pc = Host.addrOf (k + B.i))
     (hregs : ∀ p ∈ B.regs, st'.data.regs.get64 p.1 = p.2.eval (B.envAt k g st'.data))
     (hsame : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.regions g)[r]? = some (b, n) → ∀ i < n,
@@ -52,7 +59,8 @@ theorem At2.move (hA : At2 k m0 fsz Out H A P g st rel) (hrs : B.rs = A.rs) (hro
     (hsome : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.regions g)[r]? = some (b, n) → ∀ i < n,
       (st'.data.dmem.get? (b + BitVec.ofNat 64 i)).isSome)
     (hkept : KeptRel rel m0.dmem st'.data.dmem)
-    (hframe : SameOutside m0.dmem st'.data.dmem fun a ↦ InLim (B.envAt k g st'.data) B.dirty a ∨ H g a ∨ Out a ∨ Unm m0 a)
+    (hframe : SameOutside m0.dmem st'.data.dmem fun a ↦ InLim (B.envAt k g st'.data) B.dirty a ∨ H g a ∨ Out a ∨
+        Unm m0 a)
     (hP : P' g st'.data) : At2 k m0 fsz Out H B P' g st' rel := by
   have hreg : B.regions g = A.regions g := by unfold Cut.regions; rw [hrs]
   have hbase : ∀ r, (B.envAt k g st'.data).base r = (A.envAt k g st.data).base r := fun r ↦ by
@@ -62,11 +70,13 @@ theorem At2.move (hA : At2 k m0 fsz Out H A P g st rel) (hrs : B.rs = A.rs) (hro
   simp only [moveOk, Bool.and_eq_true] at hok
   obtain ⟨⟨⟨hw, ha⟩, hl⟩, hb⟩ := hok
   refine ⟨hpc, hA.fixed, ⟨fun r b n h ↦ ?_, fun r b n h ↦ ?_, fun r r' b b' n n' h1 h2 h3 h4 ↦ ?_⟩,
-    Cut2.match_of hregs (fun w hwm i hi ↦ ?_) (fun q hq ↦ ?_) (fun q hq ↦ ?_) (fun q hq ↦ by rw [hvr] at hq; cases hq) (fun q hq ↦ ?_),
+    Cut2.match_of hregs (fun w hwm i hi ↦ ?_) (fun q hq ↦ ?_) (fun q hq ↦ ?_)
+        (fun q hq ↦ by rw [hvr] at hq; cases hq) (fun q hq ↦ ?_),
     hkept, hframe, fun r b n h hr ↦ ?_, fun r hr b n h ↦ ?_, hP⟩
   · exact hA.wf.noWrap r b n (show (A.regions g)[r]? = _ from hreg ▸ h)
   · exact hsome r b n (hreg ▸ h)
-  · refine hA.wf.disjointOf r r' b b' n n' ?_ h2 (show (A.regions g)[r]? = _ from hreg ▸ h3) (show (A.regions g)[r']? = _ from hreg ▸ h4)
+  · refine hA.wf.disjointOf r r' b b' n n' ?_ h2
+      (show (A.regions g)[r]? = _ from hreg ▸ h3) (show (A.regions g)[r']? = _ from hreg ▸ h4)
     show r ∉ A.ro
     rw [← hro]
     exact h1

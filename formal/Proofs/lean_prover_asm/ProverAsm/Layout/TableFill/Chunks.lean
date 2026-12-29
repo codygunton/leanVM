@@ -6,7 +6,8 @@ public import Elf.X64.Sym.Cfg.Call2
 # A call's edge check in pieces
 
 `callOk2` checks every word of the cut after a call against the call's leaf; for a cut of hundreds of words (a fill's
-padding block) one kernel check of it runs out of memory. `callOk2_of_chunks` takes the check of the words in pieces of
+padding block) one kernel check of it runs out of memory. `callOk2_of_chunks` takes the check of the words in pieces
+of
 `n` (`chunk n i`), each its own theorem, and the rest of the check (`callRest`) apart.
 -/
 

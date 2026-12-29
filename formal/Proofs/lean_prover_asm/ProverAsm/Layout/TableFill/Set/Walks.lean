@@ -34,7 +34,8 @@ def σE : List (Nat × Sym) := σ1 O ++ [(50, .load 0 16 8), (51, .load 0 8 8), 
 /-- The windows' checks' end to `__tls_get_addr`'s return: the tasks' count, the padding row's words. -/
 def σJ : List (Nat × Sym) := (64, tasksS) :: (List.range 8).map fun c => (80 + c, .load 9 (8 * c) 8)
 
-/-- **`SET`'s windows' checks** (`WinSite`): eight windows, the ghosts `30 + j`, `50 + j`, `70 + j`, the height `60`; an
+/-- **`SET`'s windows' checks** (`WinSite`): eight windows, the ghosts `30 + j`, `50 + j`, `70 + j`, the height `60`;
+an
 empty window `j` leaves in its address's ghost what its slot or register held (`53` to `57`); the windows'
 `assert_failed` (449), the column count's (456) and the rows' `panic_fmt` (461) unreachable. -/
 def W : WinSite where

@@ -11,7 +11,8 @@ public import ProverAsm.Bus.X64.Coarsen.Exit
 
 Each `FillCtx::g_at x` the block closures inline is a site: `gpow[x]` if `x` is below `gpow`'s length, else from
 `g_pow`'s `TABLES`: the `Once` word read (`0`, `TABLES` being built, so that `OnceLock::initialize` is not called),
-then `TABLES[0][x]` for `x < 2^16`, else `clmul(TABLES[0][x mod 2^16], TABLES[1][x / 2^16])` reduced inline. A table's sites (`Sites`) give
+then `TABLES[0][x]` for `x < 2^16`, else `clmul(TABLES[0][x mod 2^16], TABLES[1][x / 2^16])` reduced inline. A table's
+sites (`Sites`) give
 each row's facts before a site (`TF`, the table's own) and the site's index (`x`); every site's cuts carry
 `AtSite`: the row's facts, the table's, then per phase (`PhaseF`): at the `gpow[x]` load (`0`) `gpow`'s buffer (ghost
 42) and, but at the last site, length (43) above `x`; past it `gpow` at most `x`; after `clmul`

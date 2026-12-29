@@ -8,10 +8,12 @@ public import ProverAsm.Layout.FillJob.Kit
 # The fills' block closures: a trampoline's shape
 
 A block closure's piece (`FillBlockIn`) differs between the trampolines in its table (`kind`), the frame's size,
-the buffer's offset, the live slots, the frame's layout (`FrameAt`) and a trace row's bytes: a `Shape`. Every cut of a piece, entered
+the buffer's offset, the live slots, the frame's layout (`FrameAt`) and a trace row's bytes: a `Shape`. Every cut of a
+piece, entered
 with `fsz = 8` (`Block.Base`), has the same first six regions (`baseRs`: the frame region from RSP − 8, four
 of the job's, `TABLES`' 56 bytes), the same dirty range (`dirtyAll`: the
-frame region), no born region and only the frame region writable (`onlyFrame`), and every leaf's writes lie in the frame region, miss the live slots and, but
+frame region), no born region and only the frame region writable (`onlyFrame`), and every leaf's writes lie in the
+frame region, miss the live slots and, but
 at a row's end, the buffer (`frameOk`).
 -/
 
@@ -44,7 +46,8 @@ def tLabel : Label := "_RNvNvNtCsd8h9mZOP97a_3isa7program5g_pow6TABLES"
 def baseRs (fs : Nat) (sz : Nat × Nat × Nat × Nat) : List (Nat × Nat) :=
   [(17, fs), (18, sz.1), (19, sz.2.1), (20, sz.2.2.1), (21, sz.2.2.2), (22, 56)]
 
-/-- The sizes of `SET`'s, `DEREF`'s and `Arith`'s regions 1 to 4: the closure, the word holding `ctx`, `ctx`, the rows'
+/-- The sizes of `SET`'s, `DEREF`'s and `Arith`'s regions 1 to 4: the closure, the word holding `ctx`, `ctx`, the
+rows'
 `Rows`. -/
 abbrev ctxSz : Nat × Nat × Nat × Nat := (16, 8, 96, 32)
 

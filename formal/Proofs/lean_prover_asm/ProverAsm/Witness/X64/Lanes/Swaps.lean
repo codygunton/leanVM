@@ -61,7 +61,8 @@ machine reaches the commit (`508`), where bit `c` of the frame word `z` at `96` 
 `chainSrc z c` of the frame words at `704` at the start; RSP and the registers `keepRegs` are the
 start's, RCX the start's frame word at `48`, the frame word at `88` the start's RSI, and memory
 outside the frame's bytes `[88, 1216)` is the start's. -/
-public theorem swaps_spec {Rd Wr : BitVec 64 → Prop} {k : Nat} (hp : Placed code k) {m : MachineData} (h : StageOk m 960 0)
+public theorem swaps_spec {Rd Wr : BitVec 64 → Prop} {k : Nat} (hp : Placed code k) {m : MachineData}
+    (h : StageOk m 960 0)
     (hin : lanesT.In Rd Wr (rspOf m)) :
     Eventually (step1Acc Rd Wr Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 508) ∧ rspOf st.data = rspOf m ∧
       (∀ z < 64, ∀ c < 64, (word st.data.dmem (rspOf m + BitVec.ofNat 64 (96 + 8 * z))).getLsbD c =

@@ -24,7 +24,7 @@ The runs carry a fact of the direction flag from `finish`'s return to the stop. 
 left alone since the start. The premises on `J` give those on `HoleJ`.
 
 `keepJob` and `keepJ` are the Merkle sink's job and its bytes without the read-only memory. The contract of the fragment
-at the job with it, `keep_start` and `keep_spec`, is in `Keep/PubStart.lean`.
+at the job with it, `keep_start` and `keep_spec_image`, is in `Keep/PubStart.lean`.
 -/
 
 namespace ProverAsm.Commit.X64.Keep

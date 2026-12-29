@@ -7,10 +7,12 @@ public import ProverAsm.Heavy
 # `KECCAK`'s fill's trampoline's claims, confined
 
 `keccak_run`: `FillCtx::runs::<137, KeccakTable::fill::{closure#0}>::{closure#2}` runs every claim of the fill
-(`fillJob .keccak`) as `ClaimRunIn` asks, under the block closure's contract (`KeccakBlockIn`) with `Sb` bytes of stack,
+(`fillJob .keccak`) as `ClaimRunIn` asks, under the block closure's contract (`KeccakBlockIn`) with `Sb` bytes of
+stack,
 which also holds `memcpy`'s (`rt.budget ≤ Sb`), `Sb + 51600 ≤ S`.
 
-The claim (`keccak_walk`): from the entry, the claim's tasks (`claim_step`), each a padding copy, the block's piece and
+The claim (`keccak_walk`): from the entry, the claim's tasks (`claim_step`), each a padding copy, the block's piece
+and
 the column loop, then the return (`c2567_exit`) with the claim's rows the effect's and memory changed only on the
 claim's stack and in the claim's rows.
 -/
@@ -148,7 +150,8 @@ end
 section
 variable [Host] {k : Nat}
 
-/-- **`KECCAK`'s fill's trampoline's claims, confined**, under its block closure's contract with `Sb` bytes of stack. -/
+/-- **`KECCAK`'s fill's trampoline's claims, confined**, under its block closure's contract with `Sb` bytes of stack.
+-/
 theorem keccak_run (hp : Placed code k) {rt : Runtime} {S Sb : Nat} (hspec : KeccakBlockIn rt Sb)
     (hmc : rt.budget ≤ Sb) (hS : Sb + 51600 ≤ S) (T : Nat) (y : FillEnv) (vt : BitVec 64) (a : FillArgs)
     (tb : List (BitVec 64 × Nat)) (cell : BitVec 64)

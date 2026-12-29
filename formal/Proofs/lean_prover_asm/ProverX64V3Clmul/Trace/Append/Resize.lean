@@ -1740,7 +1740,7 @@ theorem r72_done {Stp : MachineState → Prop} [AllocEnds Stp] {k k1 : Nat} (hT 
 /-- **The table's chunks resized** (the `SET` dispatch's, from `.LBB507_222`): `end`'s chunks, the
 new ones `Vec::with_capacity(2^14)` in live blocks, at the copy of their pointers (`ADone`), or none
 at the job (`RZero`); or a stop (an allocation failing). -/
-theorem resize_spec {Stp : MachineState → Prop} [AllocEnds Stp] {k k1 k2 : Nat} (hT : T.RszOk) (hp : Placed T.seg k) (hp1 : Placed T.fail k1)
+theorem resize_spec_in {Stp : MachineState → Prop} [AllocEnds Stp] {k k1 k2 : Nat} (hT : T.RszOk) (hp : Placed T.seg k) (hp1 : Placed T.fail k1)
     (hp2 : Placed T.rsv k2) {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
     (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts T X) (hi : RInit rt S m0 K X X.d0)
@@ -1760,6 +1760,16 @@ theorem resize_spec {Stp : MachineState → Prop} [AllocEnds Stp] {k k1 k2 : Nat
   · exact .done _ (.inl h1)
   · exact .done _ (.inr (.inl h1))
 
+
+/-- **`resize_spec_in` with the callees' own stops** (`AtStop`). -/
+theorem resize_spec {k k1 k2 : Nat} (hT : T.RszOk) (hp : Placed T.seg k) (hp1 : Placed T.fail k1)
+    (hp2 : Placed T.rsv k2) {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
+    (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
+    {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts T X) (hi : RInit rt S m0 K X X.d0)
+    {st : MachineState} (h : RStart k X st) :
+    Eventually (step1 Host.exe) (fun st' ↦ ADone k rt S m0 K X st' ∨ RZero k rt S m0 K X st' ∨
+      AtStop st') st :=
+  resize_spec_in (Stp := AtStop) hT hp hp1 hp2 hmal hres hy hx hi h
 end
 
 end

@@ -6,7 +6,8 @@ public import ProverAsm.Layout.X64.Build.Disp.Later
 /-!
 # The build's back part, 2126 to 2656 (x86-64): its cuts
 
-`c2126`: after the tables' fills (`.LBB325_342`). The memory's columns (D4, small or by blocks), the bytecode counters'
+`c2126`: after the tables' fills (`.LBB325_342`). The memory's columns (D4, small or by blocks), the bytecode
+counters'
 (D5), the frees and the moves of the result (S6).
 -/
 
@@ -31,7 +32,8 @@ def liveB : List Nat :=
 /-- The frame's words of the back part. -/
 def wBack : List Write := c1856.words.filter fun w ↦ w.r == 0 && liveB.contains w.off
 
-/-- A cut of the back part: S3's regions, its words of the read-only regions, the frame's words `wBack`, `IN_TASK`, more
+/-- A cut of the back part: S3's regions, its words of the read-only regions, the frame's words `wBack`, `IN_TASK`,
+more
 words. -/
 def cutK (i : Nat) (regs : List (Reg64 × Sym)) (inTask : Nat) (more : List Write := []) (ret : Nat := 0) : Cut2 :=
   let C := laterC c1856 i ((.rsp, .ptr 0 8) :: regs) ret

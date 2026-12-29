@@ -74,7 +74,8 @@ theorem op_step (hst : B.Stops) (hp : Placed code k) (hpre : B.Pre (shape isXor)
     {st : MachineState}
     (hA : At2 k B.m0 8 (B.Out (shape isXor)) (fun _ _ => False) opC
       (AtOp isXor B) g st) :
-    Eventually (B.tr (shape isXor)) (fun st' => Done (shape isXor) B k ProverAsm.Contract.Layout.FillJobArith.arithTl st' ∨
+    Eventually (B.tr (shape isXor)) (fun st' => Done
+        (shape isXor) B k ProverAsm.Contract.Layout.FillJobArith.arithTl st' ∨
       ∃ g', (At2 k B.m0 8 (B.Out (shape isXor)) (fun _ _ => False) pgA
         (AtPgA isXor B) g' st' ∨
       At2 k B.m0 8 (B.Out (shape isXor)) (fun _ _ => False) pgB
@@ -83,7 +84,8 @@ theorem op_step (hst : B.Stops) (hp : Placed code k) (hpre : B.Pre (shape isXor)
         (AtCelA isXor B) g' st') ∧ g' 26 = g 26) st := by
   obtain ⟨hgh, hcom, j, hrow, hra, eRow, e38, e54, hpcl, hopR⟩ := hA.p
   have hc : (shape isXor).IsCut opC = true := by cases isXor <;> decide
-  refine At2.walkR (B.lift (shape isXor)) hp hA (cut_in hpre hS8 hc hA) (cuts := cuts) (jt := jumpTable code) wOp ⟨trivial, trivial, trivial, trivial, trivial⟩ ?_
+  refine At2.walkR (B.lift (shape isXor)) hp hA (cut_in hpre hS8 hc hA) (cuts := cuts) (jt := jumpTable code) wOp
+      ⟨trivial, trivial, trivial, trivial, trivial⟩ ?_
   obtain ⟨⟨e1, e2⟩, e3⟩ := by simpa only [Bool.and_eq_true] using wOp_edges
   obtain ⟨⟨⟨-, f1⟩, f2⟩, f3⟩ := by simpa only [Bool.and_eq_true] using wOp_frame
   replace f1 := fo (isXor := isXor) f1
@@ -110,7 +112,8 @@ theorem op_step (hst : B.Stops) (hp : Placed code k) (hpre : B.Pre (shape isXor)
     show ternaryOperands (B.a.prog.getD (row isXor B j).pc default) = _
     rw [hgetD]
     rcases h with h | h <;> rw [h] <;> rfl
-  have hloads : ∀ {x y z : Nat}, (B.a.prog[(row isXor B j).pc] = .xor x y z ∨ B.a.prog[(row isXor B j).pc] = .mul x y z) →
+  have hloads : ∀ {x y z : Nat}, (B.a.prog[(row isXor B j).pc] = .xor x y z ∨
+      B.a.prog[(row isXor B j).pc] = .mul x y z) →
       E.load 7 4 4 = BitVec.ofNat 64 x ∧ E.load 7 8 4 = BitVec.ofNat 64 y ∧ E.load 7 12 4 = BitVec.ofNat 64 z :=
     fun h => by
       obtain ⟨hx, hy, hz⟩ := Block.OpAt.tern hopR h
@@ -274,7 +277,8 @@ theorem op_step (hst : B.Stops) (hp : Placed code k) (hpre : B.Pre (shape isXor)
       · show g 54 = g 25 + BitVec.ofInt 64 0
         rw [show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero]
         exact e54
-      · show BinOp.apply .add .W64 (g' 79) (BinOp.apply .mul .W64 (g' 81) (BitVec.ofNat 64 8)) = g' 85 + BitVec.ofInt 64 0
+      · show BinOp.apply .add .W64 (g' 79) (BinOp.apply .mul .W64 (g' 81)
+            (BitVec.ofNat 64 8)) = g' 85 + BitVec.ofInt 64 0
         rw [show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero]
         rfl
     · simp only [pgB, jB, List.mem_singleton] at hq
@@ -327,7 +331,8 @@ theorem op_step (hst : B.Stops) (hp : Placed code k) (hpre : B.Pre (shape isXor)
         exact e54
       · show E.load 3 32 8 = g 59 + BitVec.ofInt 64 0
         rw [show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero, hl32, g59]
-      · show BinOp.apply .add .W64 (g' 79) (BinOp.apply .mul .W64 (g' 80) (BitVec.ofNat 64 8)) = g' 84 + BitVec.ofInt 64 0
+      · show BinOp.apply .add .W64 (g' 79) (BinOp.apply .mul .W64 (g' 80)
+            (BitVec.ofNat 64 8)) = g' 84 + BitVec.ofInt 64 0
         rw [show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero]
         rfl
     · simp only [pgA, jB, List.mem_singleton] at hq

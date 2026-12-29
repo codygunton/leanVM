@@ -7,7 +7,8 @@ public import ProverAsm.Runtime.Sites.BlocksLink
 /-!
 # The tables' fills (S4): the start (2009)
 
-- `decode_blocks`: the inputs of `witness::run` are the steps' lanes. `col_word`: a word of its column is a slot of the
+- `decode_blocks`: the inputs of `witness::run` are the steps' lanes. `col_word`: a word of its column is a slot of
+  the
   states that `place` writes in the model.
 - `place_mem`: the model's buffers after `place` in memory, once the column is written.
 - `blocks_pos`: each block of the witness has a byte. `stay_words`: the frame's words that D3's site does not write.

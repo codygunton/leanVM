@@ -35,7 +35,8 @@ The pieces (directive indices of `RunClosure1Closure0.code`):
   of every slot of the column (`Column::write_block`, by `memcpy` and non-temporal stores).
 
 `ProverAsm.Witness.X64.Tramp.Run` assembles them, with `calloc`, `free`, the `lanes` closure
-(`LanesSpec`) and the task loop, into the claims' confined walk for the pool's one contract (`run_dispatch`). `FcJobTarget` is
+(`LanesSpec`) and the task loop, into the claims' confined walk for the pool's one contract (`run_dispatch`).
+`FcJobTarget` is
 `from_committed`'s trampoline's contract, for `fromCommitted_site`.
 -/
 
@@ -55,6 +56,17 @@ abbrev runCode : List Directive := ProverX64V3Clmul.KeccakGkr.RunClosure1Closure
 `P m`, the machine reaches directive `j` in a state `m'` with `Q m m'`; it reads only `Rd` and writes only `Wr`, any
 sets
 that hold what the piece accesses (`In`). The run is inside a segment (`RunStepIn`): a call of `memcpy` is one step. -/
+def CodeRangeIn [Host] (rt : Runtime) (k i j : Nat) (In : (BitVec 64 → Prop) → (BitVec 64 → Prop) → MachineData → Prop)
+    (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
+  ∀ Rd Wr m, In Rd Wr m → P m → Eventually (RunStepIn Host.exe rt Rd Wr)
+    (fun st ↦ st.pc = Host.addrOf (k + j) ∧ Q m st.data) ⟨m, Host.addrOf (k + i)⟩
+
+/-- **A piece of the code, its accesses confined**: from directive `i` of the code placed at `k`, in any state `m`
+with
+`P m`, the machine reaches directive `j` in a state `m'` with `Q m m'`; it reads only `Rd` and writes only `Wr`, any
+sets
+that hold what the piece accesses (`In`). The run is inside a segment (`RunStepIn`): a call of `memcpy` is one step.
+-/
 def CodeRangeIn [Host] (rt : Runtime) (k i j : Nat) (In : (BitVec 64 → Prop) → (BitVec 64 → Prop) → MachineData → Prop)
     (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
   ∀ Rd Wr m, In Rd Wr m → P m → Eventually (RunStepIn Host.exe rt Rd Wr)
@@ -130,7 +142,8 @@ def SlicePre (m : MachineData) : Prop :=
     TablesIn m.dmem runTables ∧
     (∀ p, InTables runTables p → ¬ InRange st stateBytes p ∧ ¬ InRange f frameBytes p)
 
-/-- **What the first loop accesses**: the frame and the state; it only reads the block's inputs and the transpose's constants. -/
+/-- **What the first loop accesses**: the frame and the state; it only reads the block's inputs and the transpose's
+constants. -/
 structure SliceIn (Rd Wr : BitVec 64 → Prop) (m : MachineData) : Prop where
   frame : ∀ i < frameBytes, Rd (rspOf m + BitVec.ofNat 64 i) ∧ Wr (rspOf m + BitVec.ofNat 64 i)
   state : ∀ i < stateBytes, Rd (reg m .r13 + BitVec.ofNat 64 i) ∧ Wr (reg m .r13 + BitVec.ofNat 64 i)
@@ -180,7 +193,8 @@ def RoundPre (m : MachineData) : Prop :=
     (∀ t ∈ linearTables, TableOff m.dmem t W) ∧ TableOff m.dmem (rcLabel, rcBytes) W ∧
     m.df = false
 
-/-- **What a round accesses**: the state, `u`, the frame and `linear`'s stack below it; it only reads `linear`'s tables and the round
+/-- **What a round accesses**: the state, `u`, the frame and `linear`'s stack below it; it only reads `linear`'s
+tables and the round
 constants. -/
 structure RoundIn (Rd Wr : BitVec 64 → Prop) (m : MachineData) : Prop where
   state : ∀ q, InRange (BitVec.ofNat 64 (frameWord m 0)) stateBytes q → Rd q ∧ Wr q
@@ -244,7 +258,8 @@ def PadPre (S : Nat) (m : MachineData) : Prop :=
     FrameOk m ∧ BelowOk m (padStack S) ∧
     frameWord m 88 = (4096 * t + 63) % 2 ^ 64 ∧ frameWord m 96 = (2 ^ 64 - 4096 * t % 2 ^ 64) % 2 ^ 64 ∧
     512 * (t + 1) ≤ n ∧
-    (∀ p, ColBlock (BitVec.ofNat 64 col) n slots t p → (m.dmem.get? p).isSome) ∧ NoWrap (BitVec.ofNat 64 col) (8 * (slots * n)) ∧
+    (∀ p, ColBlock (BitVec.ofNat 64 col) n slots t p → (m.dmem.get? p).isSome) ∧ NoWrap (BitVec.ofNat 64 col) (8 *
+        (slots * n)) ∧
     Mapped m.dmem (BitVec.ofNat 64 pad) (8 * padLen) ∧ NoWrap (BitVec.ofNat 64 pad) (8 * padLen) ∧
     Apart (BitVec.ofNat 64 col) (8 * (slots * n)) (BitVec.ofNat 64 pad) (8 * padLen) ∧
     (∀ p, FrameAndBelow m (padStack S) p → ¬ InRange (BitVec.ofNat 64 col) (8 * (slots * n)) p ∧
@@ -257,7 +272,8 @@ def PadPre (S : Nat) (m : MachineData) : Prop :=
     Apart (BitVec.ofNat 64 cp) 24 (f - 8#64) (frameBytes + 8) ∧
     BitVec.ofNat 64 pad ≠ 0 ∧ 512 * slots ≤ padLen ∧ m.df = false
 
-/-- **What the task accesses**: the frame, `memcpy`'s stack below it, and block `t` of each slot of the column; it only reads `memcpy`'s GOT
+/-- **What the task accesses**: the frame, `memcpy`'s stack below it, and block `t` of each slot of the column; it
+only reads `memcpy`'s GOT
 slot, the closure's words `40` and `48`, `&padding`'s two words, `&column`'s three and the padding lanes. -/
 structure PadIn (S : Nat) (Rd Wr : BitVec 64 → Prop) (m : MachineData) : Prop where
   stack : ∀ q, FrameAndBelow m (padStack S) q → Rd q ∧ Wr q
@@ -267,8 +283,10 @@ structure PadIn (S : Nat) (Rd Wr : BitVec 64 → Prop) (m : MachineData) : Prop 
     WordAt m.dmem (BitVec.ofNat 64 pd) 8 pad → WordAt m.dmem (BitVec.ofNat 64 pd + 8#64) 8 padLen →
     WordAt m.dmem (BitVec.ofNat 64 c + 40#64) 8 cp → WordAt m.dmem (BitVec.ofNat 64 cp) 8 col →
     WordAt m.dmem (BitVec.ofNat 64 cp + 8#64) 8 n → WordAt m.dmem (BitVec.ofNat 64 cp + 16#64) 8 slots →
-    (∀ i < 16, Rd (BitVec.ofNat 64 c + 40#64 + BitVec.ofNat 64 i)) ∧ (∀ i < 16, Rd (BitVec.ofNat 64 pd + BitVec.ofNat 64 i)) ∧
-      (∀ i < 24, Rd (BitVec.ofNat 64 cp + BitVec.ofNat 64 i)) ∧ (∀ q, InRange (BitVec.ofNat 64 pad) (8 * padLen) q → Rd q) ∧
+    (∀ i < 16, Rd (BitVec.ofNat 64 c + 40#64 + BitVec.ofNat 64 i)) ∧ (∀ i < 16, Rd
+        (BitVec.ofNat 64 pd + BitVec.ofNat 64 i)) ∧
+      (∀ i < 24, Rd (BitVec.ofNat 64 cp + BitVec.ofNat 64 i)) ∧ (∀ q, InRange (BitVec.ofNat 64 pad) (8 * padLen) q →
+          Rd q) ∧
       ∀ q, ColBlock (BitVec.ofNat 64 col) n slots (frameWord m 112) q → Rd q ∧ Wr q
 
 /-- **After the task** (directive `34`, `.LBB213_3`): word `512·s + i` of the padding lanes is

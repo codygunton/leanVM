@@ -91,7 +91,8 @@ theorem live2 {b1 b2 : BitVec 64 × Nat} {d : DataMem} (h : RtNow x [b1, b2] d) 
 
 /-- **The first free**: `free` of `u`. -/
 theorem c618_step (hp : Placed code k) (hx : Ok x) (hfs : FreeSpec x.rt x.S')
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hs x) (c618 x.tag) (P618 x) g st (rtRel x.σ0.own)) :
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 48 x.Out (Hs x) (c618 x.tag) (P618 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe)
       (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hs x) (c624 x.tag) (P624 x) g' st' (rtRel x.σ0.own)) st := by
   obtain ⟨⟨hbuf, h23, h24, h27, hrt⟩, hseg, hsd⟩ := hA.p
@@ -136,7 +137,8 @@ theorem c618_step (hp : Placed code k) (hx : Ok x) (hfs : FreeSpec x.rt x.S')
 
 /-- **The second free**: `free` of the state. -/
 theorem c624_step (hp : Placed code k) (hx : Ok x) (hfs : FreeSpec x.rt x.S')
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hs x) (c624 x.tag) (P624 x) g st (rtRel x.σ0.own)) :
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 48 x.Out (Hs x) (c624 x.tag) (P624 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe)
       (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hs x) (c626 x.tag) (P626 x) g' st' (rtRel x.σ0.own)) st := by
   obtain ⟨hbuf, h23, h27, hrt, hseg, hsd⟩ := hA.p

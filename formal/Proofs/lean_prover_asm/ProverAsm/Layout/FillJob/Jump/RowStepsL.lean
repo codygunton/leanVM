@@ -119,7 +119,8 @@ theorem step_cG0 (hp : Placed code k) (hJ : Start J) : StepOk k J 8 := by
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r2 h) (by decide)) ((gOf_svIs x2 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r2 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r2 h) (by decide)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r2 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r2 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r5, x5, a, w⟩ := lk_cG0_5
     have hle : J.a.gpow.size ≤ J.idx j 1 := of_decide_eq_true ((leCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1)
@@ -128,17 +129,20 @@ theorem step_cG0 (hp : Placed code k) (hJ : Start J) : StepOk k J 8 := by
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r5 h) (by decide)) ((gOf_svIs x5 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r5 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r5 h) (by decide)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r5 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r5 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r6, x6, a, w⟩ := lk_cG0_6
-    have hlt : J.idx j 1 < J.a.gpow.size := Nat.lt_of_not_le (of_decide_eq_false ((leCond_eval hsz' hix hsz h32').symm.trans hc.1))
+    have hlt : J.idx j 1 < J.a.gpow.size := Nat.lt_of_not_le (of_decide_eq_false
+        ((leCond_eval hsz' hix hsz h32').symm.trans hc.1))
     refine .done _ (.inr ⟨13, _, to_G (i := 1) hJ loop_cG0 gc_cG1 hA hm hpc edge_cG0_cG1_6
       r6 x6 (by decide) a w (by decide) hRI hix hlt hgb hks hksR
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r6 h) (by decide)) ((gOf_svIs x6 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r6 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r6 h) (by decide))
         (fun _ => (gOf_ren_at r6 (by decide)).trans hsz'),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide)
+          (by decide)⟩)
 
 /-- **`cZ0`'s step**: lookup 0 done, lookup 1's first cut, or a panic. -/
 theorem step_cZ0 (hp : Placed code k) (hJ : Start J) : StepOk k J 9 := by
@@ -170,28 +174,33 @@ theorem step_cZ0 (hp : Placed code k) (hJ : Start J) : StepOk k J 9 := by
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r0 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r0 h) (by decide))
         (fun _ => (gOf_svIs x0 (by decide)).trans hsz'),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st1 ⟨_, hc, _⟩
     exact (once_cond hJ loop_cZ0.cut hC hc.1).elim
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r3, x3, a, w⟩ := lk_cZ0_3
-    have hle : J.a.gpow.size ≤ J.idx j 1 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
+    have hle : J.a.gpow.size ≤ J.idx j 1 := Nat.le_of_not_lt (of_decide_eq_false
+        ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
     have h16 : J.idx j 1 < 2 ^ 16 := of_decide_eq_true ((hi16_cond (eval_hi16 hix h32) h32).symm.trans hc.2.1)
     refine .done _ (.inr ⟨14, _, to_Z (i := 1) hJ loop_cZ0 zc_cZ1 hA hm hpc edge_cZ0_cZ1_3
       r3 x3 (by decide) a w (by decide) hRI hix hle h16
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r3 h) (by decide)) ((gOf_svIs x3 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r3 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r3 h) (by decide)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r3 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r3 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r6, x6, a, w⟩ := lk_cZ0_6
-    have hle : J.a.gpow.size ≤ J.idx j 1 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1))
+    have hle : J.a.gpow.size ≤ J.idx j 1 := Nat.le_of_not_lt (of_decide_eq_false
+        ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1))
     refine .done _ (.inr ⟨15, _, to_T (i := 1) hJ loop_cZ0 tc_cT1 hA hm hpc edge_cZ0_cT1_6
       r6 x6 (by decide) (by decide) a w (by decide) hRI hix (eval_hi16 hix h32) hle
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r6 h) (by decide)) ((gOf_svIs x6 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r6 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r6 h) (by decide)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide)
+          (by decide)⟩)
 
 /-- **`cM0`'s step**: lookup 0 done, lookup 1's first cut, or a panic. -/
 theorem step_cM0 (hp : Placed code k) (hJ : Start J) : StepOk k J 11 := by
@@ -223,28 +232,33 @@ theorem step_cM0 (hp : Placed code k) (hJ : Start J) : StepOk k J 11 := by
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r0 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r0 h) (by decide))
         (fun _ => (gOf_svIs x0 (by decide)).trans hsz'),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st1 ⟨_, hc, _⟩
     exact (once_cond hJ loop_cM0.cut hC hc.1).elim
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r3, x3, a, w⟩ := lk_cM0_3
-    have hle : J.a.gpow.size ≤ J.idx j 1 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
+    have hle : J.a.gpow.size ≤ J.idx j 1 := Nat.le_of_not_lt (of_decide_eq_false
+        ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
     have h16 : J.idx j 1 < 2 ^ 16 := of_decide_eq_true ((hi16_cond (eval_hi16 hix h32) h32).symm.trans hc.2.1)
     refine .done _ (.inr ⟨14, _, to_Z (i := 1) hJ loop_cM0 zc_cZ1 hA hm hpc edge_cM0_cZ1_3
       r3 x3 (by decide) a w (by decide) hRI hix hle h16
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r3 h) (by decide)) ((gOf_svIs x3 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r3 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r3 h) (by decide)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r3 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r3 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r6, x6, a, w⟩ := lk_cM0_6
-    have hle : J.a.gpow.size ≤ J.idx j 1 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1))
+    have hle : J.a.gpow.size ≤ J.idx j 1 := Nat.le_of_not_lt (of_decide_eq_false
+        ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1))
     refine .done _ (.inr ⟨15, _, to_T (i := 1) hJ loop_cM0 tc_cT1 hA hm hpc edge_cM0_cT1_6
       r6 x6 (by decide) (by decide) a w (by decide) hRI hix (eval_hi16 hix h32) hle
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r6 h) (by decide)) ((gOf_svIs x6 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r6 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r6 h) (by decide)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide)
+          (by decide)⟩)
 
 /-- **`cG1`'s step**: lookup 1 done, lookup 2's first cut, or a panic. -/
 theorem step_cG1 (hp : Placed code k) (hJ : Start J) : StepOk k J 13 := by
@@ -278,7 +292,8 @@ theorem step_cG1 (hp : Placed code k) (hJ : Start J) : StepOk k J 13 := by
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r2 h) (by decide)) ((gOf_svIs x2 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r2 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r2 h) (by decide)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r2 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r2 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r5, x5, a, w⟩ := lk_cG1_5
     have hle : J.a.gpow.size ≤ J.idx j 2 := of_decide_eq_true ((leCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1)
@@ -287,17 +302,20 @@ theorem step_cG1 (hp : Placed code k) (hJ : Start J) : StepOk k J 13 := by
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r5 h) (by decide)) ((gOf_svIs x5 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r5 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r5 h) (by decide)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r5 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r5 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r6, x6, a, w⟩ := lk_cG1_6
-    have hlt : J.idx j 2 < J.a.gpow.size := Nat.lt_of_not_le (of_decide_eq_false ((leCond_eval hsz' hix hsz h32').symm.trans hc.1))
+    have hlt : J.idx j 2 < J.a.gpow.size := Nat.lt_of_not_le (of_decide_eq_false
+        ((leCond_eval hsz' hix hsz h32').symm.trans hc.1))
     refine .done _ (.inr ⟨18, _, to_G (i := 2) hJ loop_cG1 gc_cG2 hA hm hpc edge_cG1_cG2_6
       r6 x6 (by decide) a w (by decide) hRI hix hlt hgb hks hksR
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r6 h) (by decide)) ((gOf_svIs x6 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r6 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r6 h) (by decide))
         (fun _ => (gOf_ren_at r6 (by decide)).trans hsz'),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide)
+          (by decide)⟩)
 
 /-- **`cZ1`'s step**: lookup 1 done, lookup 2's first cut, or a panic. -/
 theorem step_cZ1 (hp : Placed code k) (hJ : Start J) : StepOk k J 14 := by
@@ -329,28 +347,33 @@ theorem step_cZ1 (hp : Placed code k) (hJ : Start J) : StepOk k J 14 := by
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r0 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r0 h) (by decide))
         (fun _ => (gOf_svIs x0 (by decide)).trans hsz'),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st1 ⟨_, hc, _⟩
     exact (once_cond hJ loop_cZ1.cut hC hc.1).elim
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r3, x3, a, w⟩ := lk_cZ1_3
-    have hle : J.a.gpow.size ≤ J.idx j 2 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
+    have hle : J.a.gpow.size ≤ J.idx j 2 := Nat.le_of_not_lt (of_decide_eq_false
+        ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
     have h16 : J.idx j 2 < 2 ^ 16 := of_decide_eq_true ((hi16_cond (eval_hi16 hix h32) h32).symm.trans hc.2.1)
     refine .done _ (.inr ⟨19, _, to_Z (i := 2) hJ loop_cZ1 zc_cZ2 hA hm hpc edge_cZ1_cZ2_3
       r3 x3 (by decide) a w (by decide) hRI hix hle h16
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r3 h) (by decide)) ((gOf_svIs x3 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r3 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r3 h) (by decide)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r3 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r3 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r6, x6, a, w⟩ := lk_cZ1_6
-    have hle : J.a.gpow.size ≤ J.idx j 2 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1))
+    have hle : J.a.gpow.size ≤ J.idx j 2 := Nat.le_of_not_lt (of_decide_eq_false
+        ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1))
     refine .done _ (.inr ⟨20, _, to_T (i := 2) hJ loop_cZ1 tc_cT2 hA hm hpc edge_cZ1_cT2_6
       r6 x6 (by decide) (by decide) a w (by decide) hRI hix (eval_hi16 hix h32) hle
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r6 h) (by decide)) ((gOf_svIs x6 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r6 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r6 h) (by decide)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide)
+          (by decide)⟩)
 
 /-- **`cM1`'s step**: lookup 1 done, lookup 2's first cut, or a panic. -/
 theorem step_cM1 (hp : Placed code k) (hJ : Start J) : StepOk k J 16 := by
@@ -382,28 +405,33 @@ theorem step_cM1 (hp : Placed code k) (hJ : Start J) : StepOk k J 16 := by
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r0 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r0 h) (by decide))
         (fun _ => (gOf_svIs x0 (by decide)).trans hsz'),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st1 ⟨_, hc, _⟩
     exact (once_cond hJ loop_cM1.cut hC hc.1).elim
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r3, x3, a, w⟩ := lk_cM1_3
-    have hle : J.a.gpow.size ≤ J.idx j 2 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
+    have hle : J.a.gpow.size ≤ J.idx j 2 := Nat.le_of_not_lt (of_decide_eq_false
+        ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
     have h16 : J.idx j 2 < 2 ^ 16 := of_decide_eq_true ((hi16_cond (eval_hi16 hix h32) h32).symm.trans hc.2.1)
     refine .done _ (.inr ⟨19, _, to_Z (i := 2) hJ loop_cM1 zc_cZ2 hA hm hpc edge_cM1_cZ2_3
       r3 x3 (by decide) a w (by decide) hRI hix hle h16
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r3 h) (by decide)) ((gOf_svIs x3 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r3 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r3 h) (by decide)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r3 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r3 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r6, x6, a, w⟩ := lk_cM1_6
-    have hle : J.a.gpow.size ≤ J.idx j 2 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1))
+    have hle : J.a.gpow.size ≤ J.idx j 2 := Nat.le_of_not_lt (of_decide_eq_false
+        ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1))
     refine .done _ (.inr ⟨20, _, to_T (i := 2) hJ loop_cM1 tc_cT2 hA hm hpc edge_cM1_cT2_6
       r6 x6 (by decide) (by decide) a w (by decide) hRI hix (eval_hi16 hix h32) hle
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r6 h) (by decide)) ((gOf_svIs x6 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r6 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r6 h) (by decide)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide)
+          (by decide)⟩)
 
 /-- **`cG2`'s step**: lookup 2 done, lookup 3's first cut, or a panic. -/
 theorem step_cG2 (hp : Placed code k) (hJ : Start J) : StepOk k J 18 := by
@@ -437,7 +465,8 @@ theorem step_cG2 (hp : Placed code k) (hJ : Start J) : StepOk k J 18 := by
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r2 h) (by decide)) ((gOf_svIs x2 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r2 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r2 h) (by decide)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r2 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r2 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r5, x5, a, w⟩ := lk_cG2_5
     have hle : J.a.gpow.size ≤ J.idx j 3 := of_decide_eq_true ((leCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1)
@@ -446,17 +475,20 @@ theorem step_cG2 (hp : Placed code k) (hJ : Start J) : StepOk k J 18 := by
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r5 h) (by decide)) ((gOf_svIs x5 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r5 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r5 h) (by decide)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r5 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r5 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r6, x6, a, w⟩ := lk_cG2_6
-    have hlt : J.idx j 3 < J.a.gpow.size := Nat.lt_of_not_le (of_decide_eq_false ((leCond_eval hsz' hix hsz h32').symm.trans hc.1))
+    have hlt : J.idx j 3 < J.a.gpow.size := Nat.lt_of_not_le (of_decide_eq_false
+        ((leCond_eval hsz' hix hsz h32').symm.trans hc.1))
     refine .done _ (.inr ⟨23, _, to_G (i := 3) hJ loop_cG2 gc_cG3 hA hm hpc edge_cG2_cG3_6
       r6 x6 (by decide) a w (by decide) hRI hix hlt hgb hks hksR
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r6 h) (by decide)) ((gOf_svIs x6 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r6 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r6 h) (by decide))
         (fun _ => (gOf_ren_at r6 (by decide)).trans hsz'),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide)
+          (by decide)⟩)
 
 /-- **`cZ2`'s step**: lookup 2 done, lookup 3's first cut, or a panic. -/
 theorem step_cZ2 (hp : Placed code k) (hJ : Start J) : StepOk k J 19 := by
@@ -488,28 +520,33 @@ theorem step_cZ2 (hp : Placed code k) (hJ : Start J) : StepOk k J 19 := by
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r0 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r0 h) (by decide))
         (fun _ => (gOf_svIs x0 (by decide)).trans hsz'),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st1 ⟨_, hc, _⟩
     exact (once_cond hJ loop_cZ2.cut hC hc.1).elim
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r3, x3, a, w⟩ := lk_cZ2_3
-    have hle : J.a.gpow.size ≤ J.idx j 3 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
+    have hle : J.a.gpow.size ≤ J.idx j 3 := Nat.le_of_not_lt (of_decide_eq_false
+        ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
     have h16 : J.idx j 3 < 2 ^ 16 := of_decide_eq_true ((hi16_cond (eval_hi16 hix h32) h32).symm.trans hc.2.1)
     refine .done _ (.inr ⟨24, _, to_Z (i := 3) hJ loop_cZ2 zc_cZ3 hA hm hpc edge_cZ2_cZ3_3
       r3 x3 (by decide) a w (by decide) hRI hix hle h16
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r3 h) (by decide)) ((gOf_svIs x3 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r3 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r3 h) (by decide)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r3 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r3 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r6, x6, a, w⟩ := lk_cZ2_6
-    have hle : J.a.gpow.size ≤ J.idx j 3 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1))
+    have hle : J.a.gpow.size ≤ J.idx j 3 := Nat.le_of_not_lt (of_decide_eq_false
+        ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1))
     refine .done _ (.inr ⟨25, _, to_T (i := 3) hJ loop_cZ2 tc_cT3 hA hm hpc edge_cZ2_cT3_6
       r6 x6 (by decide) (by decide) a w (by decide) hRI hix (eval_hi16 hix h32) hle
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r6 h) (by decide)) ((gOf_svIs x6 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r6 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r6 h) (by decide)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide)
+          (by decide)⟩)
 
 /-- **`cM2`'s step**: lookup 2 done, lookup 3's first cut, or a panic. -/
 theorem step_cM2 (hp : Placed code k) (hJ : Start J) : StepOk k J 21 := by
@@ -541,28 +578,33 @@ theorem step_cM2 (hp : Placed code k) (hJ : Start J) : StepOk k J 21 := by
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r0 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r0 h) (by decide))
         (fun _ => (gOf_svIs x0 (by decide)).trans hsz'),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st1 ⟨_, hc, _⟩
     exact (once_cond hJ loop_cM2.cut hC hc.1).elim
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r3, x3, a, w⟩ := lk_cM2_3
-    have hle : J.a.gpow.size ≤ J.idx j 3 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
+    have hle : J.a.gpow.size ≤ J.idx j 3 := Nat.le_of_not_lt (of_decide_eq_false
+        ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
     have h16 : J.idx j 3 < 2 ^ 16 := of_decide_eq_true ((hi16_cond (eval_hi16 hix h32) h32).symm.trans hc.2.1)
     refine .done _ (.inr ⟨24, _, to_Z (i := 3) hJ loop_cM2 zc_cZ3 hA hm hpc edge_cM2_cZ3_3
       r3 x3 (by decide) a w (by decide) hRI hix hle h16
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r3 h) (by decide)) ((gOf_svIs x3 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r3 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r3 h) (by decide)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r3 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r3 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r6, x6, a, w⟩ := lk_cM2_6
-    have hle : J.a.gpow.size ≤ J.idx j 3 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1))
+    have hle : J.a.gpow.size ≤ J.idx j 3 := Nat.le_of_not_lt (of_decide_eq_false
+        ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1))
     refine .done _ (.inr ⟨25, _, to_T (i := 3) hJ loop_cM2 tc_cT3 hA hm hpc edge_cM2_cT3_6
       r6 x6 (by decide) (by decide) a w (by decide) hRI hix (eval_hi16 hix h32) hle
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r6 h) (by decide)) ((gOf_svIs x6 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r6 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r6 h) (by decide)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide)
+          (by decide)⟩)
 
 /-- **`cG3`'s step**: lookup 3 done, lookup 4's first cut, or a panic. -/
 theorem step_cG3 (hp : Placed code k) (hJ : Start J) : StepOk k J 23 := by
@@ -596,7 +638,8 @@ theorem step_cG3 (hp : Placed code k) (hJ : Start J) : StepOk k J 23 := by
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r2 h) (by decide)) ((gOf_svIs x2 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r2 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r2 h) (by decide)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r2 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r2 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r5, x5, a, w⟩ := lk_cG3_5
     have hle : J.a.gpow.size ≤ J.idx j 4 := of_decide_eq_true ((leCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1)
@@ -605,17 +648,20 @@ theorem step_cG3 (hp : Placed code k) (hJ : Start J) : StepOk k J 23 := by
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r5 h) (by decide)) ((gOf_svIs x5 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r5 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r5 h) (by decide)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r5 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r5 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r6, x6, a, w⟩ := lk_cG3_6
-    have hlt : J.idx j 4 < J.a.gpow.size := Nat.lt_of_not_le (of_decide_eq_false ((leCond_eval hsz' hix hsz h32').symm.trans hc.1))
+    have hlt : J.idx j 4 < J.a.gpow.size := Nat.lt_of_not_le (of_decide_eq_false
+        ((leCond_eval hsz' hix hsz h32').symm.trans hc.1))
     refine .done _ (.inr ⟨28, _, to_G (i := 4) hJ loop_cG3 gc_cG4 hA hm hpc edge_cG3_cG4_6
       r6 x6 (by decide) a w (by decide) hRI hix hlt hgb hks hksR
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r6 h) (by decide)) ((gOf_svIs x6 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r6 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r6 h) (by decide))
         (fun h => absurd rfl h.1),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide)
+          (by decide)⟩)
 
 /-- **`cZ3`'s step**: lookup 3 done, lookup 4's first cut, or a panic. -/
 theorem step_cZ3 (hp : Placed code k) (hJ : Start J) : StepOk k J 24 := by
@@ -647,28 +693,33 @@ theorem step_cZ3 (hp : Placed code k) (hJ : Start J) : StepOk k J 24 := by
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r0 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r0 h) (by decide))
         (fun h => absurd rfl h.1),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st1 ⟨_, hc, _⟩
     exact (once_cond hJ loop_cZ3.cut hC hc.1).elim
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r3, x3, a, w⟩ := lk_cZ3_3
-    have hle : J.a.gpow.size ≤ J.idx j 4 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
+    have hle : J.a.gpow.size ≤ J.idx j 4 := Nat.le_of_not_lt (of_decide_eq_false
+        ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
     have h16 : J.idx j 4 < 2 ^ 16 := of_decide_eq_true ((hi16_cond (eval_hi16 hix h32) h32).symm.trans hc.2.1)
     refine .done _ (.inr ⟨29, _, to_Z (i := 4) hJ loop_cZ3 zc_cZ4 hA hm hpc edge_cZ3_cZ4_3
       r3 x3 (by decide) a w (by decide) hRI hix hle h16
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r3 h) (by decide)) ((gOf_svIs x3 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r3 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r3 h) (by decide)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r3 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r3 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r6, x6, a, w⟩ := lk_cZ3_6
-    have hle : J.a.gpow.size ≤ J.idx j 4 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1))
+    have hle : J.a.gpow.size ≤ J.idx j 4 := Nat.le_of_not_lt (of_decide_eq_false
+        ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1))
     refine .done _ (.inr ⟨30, _, to_T (i := 4) hJ loop_cZ3 tc_cT4 hA hm hpc edge_cZ3_cT4_6
       r6 x6 (by decide) (by decide) a w (by decide) hRI hix (eval_hi16 hix h32) hle
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r6 h) (by decide)) ((gOf_svIs x6 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r6 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r6 h) (by decide)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide)
+          (by decide)⟩)
 
 /-- **`cM3`'s step**: lookup 3 done, lookup 4's first cut, or a panic. -/
 theorem step_cM3 (hp : Placed code k) (hJ : Start J) : StepOk k J 26 := by
@@ -700,28 +751,33 @@ theorem step_cM3 (hp : Placed code k) (hJ : Start J) : StepOk k J 26 := by
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r0 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r0 h) (by decide))
         (fun h => absurd rfl h.1),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st1 ⟨_, hc, _⟩
     exact (once_cond hJ loop_cM3.cut hC hc.1).elim
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r3, x3, a, w⟩ := lk_cM3_3
-    have hle : J.a.gpow.size ≤ J.idx j 4 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
+    have hle : J.a.gpow.size ≤ J.idx j 4 := Nat.le_of_not_lt (of_decide_eq_false
+        ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
     have h16 : J.idx j 4 < 2 ^ 16 := of_decide_eq_true ((hi16_cond (eval_hi16 hix h32) h32).symm.trans hc.2.1)
     refine .done _ (.inr ⟨29, _, to_Z (i := 4) hJ loop_cM3 zc_cZ4 hA hm hpc edge_cM3_cZ4_3
       r3 x3 (by decide) a w (by decide) hRI hix hle h16
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r3 h) (by decide)) ((gOf_svIs x3 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r3 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r3 h) (by decide)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r3 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r3 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r6, x6, a, w⟩ := lk_cM3_6
-    have hle : J.a.gpow.size ≤ J.idx j 4 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1))
+    have hle : J.a.gpow.size ≤ J.idx j 4 := Nat.le_of_not_lt (of_decide_eq_false
+        ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1))
     refine .done _ (.inr ⟨30, _, to_T (i := 4) hJ loop_cM3 tc_cT4 hA hm hpc edge_cM3_cT4_6
       r6 x6 (by decide) (by decide) a w (by decide) hRI hix (eval_hi16 hix h32) hle
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r6 h) (by decide)) ((gOf_svIs x6 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r6 h) (by decide))
         (pend_ren hPd (fun _ _ h => gOf_ren_at r6 h) (by decide)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide)
+          (by decide)⟩)
 
 /-- **`cG5`'s step**: lookup 5 done, lookup 6's first cut, or a panic. -/
 theorem step_cG5 (hp : Placed code k) (hJ : Start J) : StepOk k J 33 := by
@@ -755,7 +811,8 @@ theorem step_cG5 (hp : Placed code k) (hJ : Start J) : StepOk k J 33 := by
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r2 h) (by decide)) ((gOf_svIs x2 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r2 h) (by decide))
         (pend_one ((gOf_svIs x2 (by decide)).trans hix)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r2 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r2 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r5, x5, a, w⟩ := lk_cG5_5
     have hle : J.a.gpow.size ≤ J.idx j 6 := of_decide_eq_true ((leCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1)
@@ -764,17 +821,20 @@ theorem step_cG5 (hp : Placed code k) (hJ : Start J) : StepOk k J 33 := by
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r5 h) (by decide)) ((gOf_svIs x5 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r5 h) (by decide))
         pend_nil,
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r5 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r5 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r6, x6, a, w⟩ := lk_cG5_6
-    have hlt : J.idx j 6 < J.a.gpow.size := Nat.lt_of_not_le (of_decide_eq_false ((leCond_eval hsz' hix hsz h32').symm.trans hc.1))
+    have hlt : J.idx j 6 < J.a.gpow.size := Nat.lt_of_not_le (of_decide_eq_false
+        ((leCond_eval hsz' hix hsz h32').symm.trans hc.1))
     refine .done _ (.inr ⟨38, _, to_G (i := 6) hJ loop_cG5 gc_cG6 hA hm hpc edge_cG5_cG6_6
       r6 x6 (by decide) a w (by decide) hRI hix hlt hgb hks hksR
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r6 h) (by decide)) ((gOf_svIs x6 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r6 h) (by decide))
         (pend_one ((gOf_svIs x6 (by decide)).trans hix))
         (fun _ => (gOf_ren_at r6 (by decide)).trans hsz'),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide)
+          (by decide)⟩)
 
 /-- **`cZ5`'s step**: lookup 5 done, lookup 6's first cut, or a panic. -/
 theorem step_cZ5 (hp : Placed code k) (hJ : Start J) : StepOk k J 34 := by
@@ -806,28 +866,33 @@ theorem step_cZ5 (hp : Placed code k) (hJ : Start J) : StepOk k J 34 := by
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r0 h) (by decide))
         (pend_one ((gOf_svIs x0 (by decide)).trans hix))
         (fun _ => (gOf_svIs x0 (by decide)).trans hsz'),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st1 ⟨_, hc, _⟩
     exact (once_cond hJ loop_cZ5.cut hC hc.1).elim
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r3, x3, a, w⟩ := lk_cZ5_3
-    have hle : J.a.gpow.size ≤ J.idx j 6 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
+    have hle : J.a.gpow.size ≤ J.idx j 6 := Nat.le_of_not_lt (of_decide_eq_false
+        ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
     have h16 : J.idx j 6 < 2 ^ 16 := of_decide_eq_true ((hi16_cond (eval_hi16L hix h32) h32).symm.trans hc.2.1)
     refine .done _ (.inr ⟨39, _, to_Z (i := 6) hJ loop_cZ5 zc_cZ6 hA hm hpc edge_cZ5_cZ6_3
       r3 x3 (by decide) a w (by decide) hRI hix hle h16
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r3 h) (by decide)) ((gOf_svIs x3 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r3 h) (by decide))
         (pend_one ((gOf_svIs x3 (by decide)).trans hix)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r3 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r3 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r6, x6, a, w⟩ := lk_cZ5_6
-    have hle : J.a.gpow.size ≤ J.idx j 6 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1))
+    have hle : J.a.gpow.size ≤ J.idx j 6 := Nat.le_of_not_lt (of_decide_eq_false
+        ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1))
     refine .done _ (.inr ⟨40, _, to_T (i := 6) hJ loop_cZ5 tc_cT6 hA hm hpc edge_cZ5_cT6_6
       r6 x6 (by decide) (by decide) a w (by decide) hRI hix (eval_hi16L hix h32) hle
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r6 h) (by decide)) ((gOf_svIs x6 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r6 h) (by decide))
         pend_nil,
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide)
+          (by decide)⟩)
 
 /-- **`cM5`'s step**: lookup 5 done, lookup 6's first cut, or a panic. -/
 theorem step_cM5 (hp : Placed code k) (hJ : Start J) : StepOk k J 36 := by
@@ -859,28 +924,33 @@ theorem step_cM5 (hp : Placed code k) (hJ : Start J) : StepOk k J 36 := by
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r0 h) (by decide))
         (pend_one ((gOf_svIs x0 (by decide)).trans hix))
         (fun _ => (gOf_svIs x0 (by decide)).trans hsz'),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st1 ⟨_, hc, _⟩
     exact (once_cond hJ loop_cM5.cut hC hc.1).elim
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r3, x3, a, w⟩ := lk_cM5_3
-    have hle : J.a.gpow.size ≤ J.idx j 6 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
+    have hle : J.a.gpow.size ≤ J.idx j 6 := Nat.le_of_not_lt (of_decide_eq_false
+        ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
     have h16 : J.idx j 6 < 2 ^ 16 := of_decide_eq_true ((hi16_cond (eval_hi16L hix h32) h32).symm.trans hc.2.1)
     refine .done _ (.inr ⟨39, _, to_Z (i := 6) hJ loop_cM5 zc_cZ6 hA hm hpc edge_cM5_cZ6_3
       r3 x3 (by decide) a w (by decide) hRI hix hle h16
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r3 h) (by decide)) ((gOf_svIs x3 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r3 h) (by decide))
         (pend_one ((gOf_svIs x3 (by decide)).trans hix)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r3 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r3 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r6, x6, a, w⟩ := lk_cM5_6
-    have hle : J.a.gpow.size ≤ J.idx j 6 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1))
+    have hle : J.a.gpow.size ≤ J.idx j 6 := Nat.le_of_not_lt (of_decide_eq_false
+        ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1))
     refine .done _ (.inr ⟨40, _, to_T (i := 6) hJ loop_cM5 tc_cT6 hA hm hpc edge_cM5_cT6_6
       r6 x6 (by decide) (by decide) a w (by decide) hRI hix (eval_hi16L hix h32) hle
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r6 h) (by decide)) ((gOf_svIs x6 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r6 h) (by decide))
         pend_nil,
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide)
+          (by decide)⟩)
 
 /-- **`cG6`'s step**: lookup 6 done, lookup 7's first cut, or a panic. -/
 theorem step_cG6 (hp : Placed code k) (hJ : Start J) : StepOk k J 38 := by
@@ -914,7 +984,8 @@ theorem step_cG6 (hp : Placed code k) (hJ : Start J) : StepOk k J 38 := by
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r2 h) (by decide)) ((gOf_svIs x2 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r2 h) (by decide))
         (pend_one ((gOf_svIs x2 (by decide)).trans hix)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r2 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r2 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r5, x5, a, w⟩ := lk_cG6_5
     have hle : J.a.gpow.size ≤ J.idx j 7 := of_decide_eq_true ((leCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1)
@@ -923,17 +994,20 @@ theorem step_cG6 (hp : Placed code k) (hJ : Start J) : StepOk k J 38 := by
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r5 h) (by decide)) ((gOf_svIs x5 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r5 h) (by decide))
         pend_nil,
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r5 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r5 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r6, x6, a, w⟩ := lk_cG6_6
-    have hlt : J.idx j 7 < J.a.gpow.size := Nat.lt_of_not_le (of_decide_eq_false ((leCond_eval hsz' hix hsz h32').symm.trans hc.1))
+    have hlt : J.idx j 7 < J.a.gpow.size := Nat.lt_of_not_le (of_decide_eq_false
+        ((leCond_eval hsz' hix hsz h32').symm.trans hc.1))
     refine .done _ (.inr ⟨43, _, to_G (i := 7) hJ loop_cG6 gc_cG7 hA hm hpc edge_cG6_cG7_6
       r6 x6 (by decide) a w (by decide) hRI hix hlt hgb hks hksR
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r6 h) (by decide)) ((gOf_svIs x6 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r6 h) (by decide))
         (pend_one ((gOf_svIs x6 (by decide)).trans hix))
         (fun _ => (gOf_ren_at r6 (by decide)).trans hsz'),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide)
+          (by decide)⟩)
 
 /-- **`cZ6`'s step**: lookup 6 done, lookup 7's first cut, or a panic. -/
 theorem step_cZ6 (hp : Placed code k) (hJ : Start J) : StepOk k J 39 := by
@@ -965,28 +1039,33 @@ theorem step_cZ6 (hp : Placed code k) (hJ : Start J) : StepOk k J 39 := by
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r0 h) (by decide))
         (pend_one ((gOf_svIs x0 (by decide)).trans hix))
         (fun _ => (gOf_svIs x0 (by decide)).trans hsz'),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st1 ⟨_, hc, _⟩
     exact (once_cond hJ loop_cZ6.cut hC hc.1).elim
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r3, x3, a, w⟩ := lk_cZ6_3
-    have hle : J.a.gpow.size ≤ J.idx j 7 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
+    have hle : J.a.gpow.size ≤ J.idx j 7 := Nat.le_of_not_lt (of_decide_eq_false
+        ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
     have h16 : J.idx j 7 < 2 ^ 16 := of_decide_eq_true ((hi16_cond (eval_hi16L hix h32) h32).symm.trans hc.2.1)
     refine .done _ (.inr ⟨44, _, to_Z (i := 7) hJ loop_cZ6 zc_cZ7 hA hm hpc edge_cZ6_cZ7_3
       r3 x3 (by decide) a w (by decide) hRI hix hle h16
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r3 h) (by decide)) ((gOf_svIs x3 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r3 h) (by decide))
         (pend_one ((gOf_svIs x3 (by decide)).trans hix)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r3 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r3 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r6, x6, a, w⟩ := lk_cZ6_6
-    have hle : J.a.gpow.size ≤ J.idx j 7 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1))
+    have hle : J.a.gpow.size ≤ J.idx j 7 := Nat.le_of_not_lt (of_decide_eq_false
+        ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1))
     refine .done _ (.inr ⟨45, _, to_T (i := 7) hJ loop_cZ6 tc_cT7 hA hm hpc edge_cZ6_cT7_6
       r6 x6 (by decide) (by decide) a w (by decide) hRI hix (eval_hi16L hix h32) hle
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r6 h) (by decide)) ((gOf_svIs x6 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r6 h) (by decide))
         pend_nil,
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide)
+          (by decide)⟩)
 
 /-- **`cM6`'s step**: lookup 6 done, lookup 7's first cut, or a panic. -/
 theorem step_cM6 (hp : Placed code k) (hJ : Start J) : StepOk k J 41 := by
@@ -1018,28 +1097,33 @@ theorem step_cM6 (hp : Placed code k) (hJ : Start J) : StepOk k J 41 := by
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r0 h) (by decide))
         (pend_one ((gOf_svIs x0 (by decide)).trans hix))
         (fun _ => (gOf_svIs x0 (by decide)).trans hsz'),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st1 ⟨_, hc, _⟩
     exact (once_cond hJ loop_cM6.cut hC hc.1).elim
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r3, x3, a, w⟩ := lk_cM6_3
-    have hle : J.a.gpow.size ≤ J.idx j 7 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
+    have hle : J.a.gpow.size ≤ J.idx j 7 := Nat.le_of_not_lt (of_decide_eq_false
+        ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
     have h16 : J.idx j 7 < 2 ^ 16 := of_decide_eq_true ((hi16_cond (eval_hi16L hix h32) h32).symm.trans hc.2.1)
     refine .done _ (.inr ⟨44, _, to_Z (i := 7) hJ loop_cM6 zc_cZ7 hA hm hpc edge_cM6_cZ7_3
       r3 x3 (by decide) a w (by decide) hRI hix hle h16
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r3 h) (by decide)) ((gOf_svIs x3 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r3 h) (by decide))
         (pend_one ((gOf_svIs x3 (by decide)).trans hix)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r3 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r3 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r6, x6, a, w⟩ := lk_cM6_6
-    have hle : J.a.gpow.size ≤ J.idx j 7 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1))
+    have hle : J.a.gpow.size ≤ J.idx j 7 := Nat.le_of_not_lt (of_decide_eq_false
+        ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1))
     refine .done _ (.inr ⟨45, _, to_T (i := 7) hJ loop_cM6 tc_cT7 hA hm hpc edge_cM6_cT7_6
       r6 x6 (by decide) (by decide) a w (by decide) hRI hix (eval_hi16L hix h32) hle
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r6 h) (by decide)) ((gOf_svIs x6 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r6 h) (by decide))
         pend_nil,
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide)
+          (by decide)⟩)
 
 /-- **`cG7`'s step**: lookup 7 done, lookup 8's first cut, or a panic. -/
 theorem step_cG7 (hp : Placed code k) (hJ : Start J) : StepOk k J 43 := by
@@ -1073,7 +1157,8 @@ theorem step_cG7 (hp : Placed code k) (hJ : Start J) : StepOk k J 43 := by
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r2 h) (by decide)) ((gOf_svIs x2 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r2 h) (by decide))
         (pend_one ((gOf_svIs x2 (by decide)).trans hix)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r2 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r2 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r5, x5, a, w⟩ := lk_cG7_5
     have hle : J.a.gpow.size ≤ J.idx j 8 := of_decide_eq_true ((leCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1)
@@ -1082,17 +1167,20 @@ theorem step_cG7 (hp : Placed code k) (hJ : Start J) : StepOk k J 43 := by
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r5 h) (by decide)) ((gOf_svIs x5 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r5 h) (by decide))
         pend_nil,
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r5 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r5 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r6, x6, a, w⟩ := lk_cG7_6
-    have hlt : J.idx j 8 < J.a.gpow.size := Nat.lt_of_not_le (of_decide_eq_false ((leCond_eval hsz' hix hsz h32').symm.trans hc.1))
+    have hlt : J.idx j 8 < J.a.gpow.size := Nat.lt_of_not_le (of_decide_eq_false
+        ((leCond_eval hsz' hix hsz h32').symm.trans hc.1))
     refine .done _ (.inr ⟨48, _, to_G (i := 8) hJ loop_cG7 gc_cG8 hA hm hpc edge_cG7_cG8_6
       r6 x6 (by decide) a w (by decide) hRI hix hlt hgb hks hksR
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r6 h) (by decide)) ((gOf_svIs x6 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r6 h) (by decide))
         (pend_one ((gOf_svIs x6 (by decide)).trans hix))
         (fun h => absurd h.2 (by decide)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide)
+          (by decide)⟩)
 
 /-- **`cZ7`'s step**: lookup 7 done, lookup 8's first cut, or a panic. -/
 theorem step_cZ7 (hp : Placed code k) (hJ : Start J) : StepOk k J 44 := by
@@ -1124,28 +1212,33 @@ theorem step_cZ7 (hp : Placed code k) (hJ : Start J) : StepOk k J 44 := by
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r0 h) (by decide))
         (pend_one ((gOf_svIs x0 (by decide)).trans hix))
         (fun h => absurd h.2 (by decide)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st1 ⟨_, hc, _⟩
     exact (once_cond hJ loop_cZ7.cut hC hc.1).elim
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r3, x3, a, w⟩ := lk_cZ7_3
-    have hle : J.a.gpow.size ≤ J.idx j 8 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
+    have hle : J.a.gpow.size ≤ J.idx j 8 := Nat.le_of_not_lt (of_decide_eq_false
+        ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
     have h16 : J.idx j 8 < 2 ^ 16 := of_decide_eq_true ((hi16_cond (eval_hi16L hix h32) h32).symm.trans hc.2.1)
     refine .done _ (.inr ⟨49, _, to_Z (i := 8) hJ loop_cZ7 zc_cZ8 hA hm hpc edge_cZ7_cZ8_3
       r3 x3 (by decide) a w (by decide) hRI hix hle h16
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r3 h) (by decide)) ((gOf_svIs x3 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r3 h) (by decide))
         (pend_one ((gOf_svIs x3 (by decide)).trans hix)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r3 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r3 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r6, x6, a, w⟩ := lk_cZ7_6
-    have hle : J.a.gpow.size ≤ J.idx j 8 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1))
+    have hle : J.a.gpow.size ≤ J.idx j 8 := Nat.le_of_not_lt (of_decide_eq_false
+        ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1))
     refine .done _ (.inr ⟨50, _, to_T (i := 8) hJ loop_cZ7 tc_cT8 hA hm hpc edge_cZ7_cT8_6
       r6 x6 (by decide) (by decide) a w (by decide) hRI hix (eval_hi16L hix h32) hle
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r6 h) (by decide)) ((gOf_svIs x6 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r6 h) (by decide))
         pend_nil,
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide)
+          (by decide)⟩)
 
 /-- **`cM7`'s step**: lookup 7 done, lookup 8's first cut, or a panic. -/
 theorem step_cM7 (hp : Placed code k) (hJ : Start J) : StepOk k J 46 := by
@@ -1177,28 +1270,33 @@ theorem step_cM7 (hp : Placed code k) (hJ : Start J) : StepOk k J 46 := by
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r0 h) (by decide))
         (pend_one ((gOf_svIs x0 (by decide)).trans hix))
         (fun h => absurd h.2 (by decide)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r0 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st1 ⟨_, hc, _⟩
     exact (once_cond hJ loop_cM7.cut hC hc.1).elim
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r3, x3, a, w⟩ := lk_cM7_3
-    have hle : J.a.gpow.size ≤ J.idx j 8 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
+    have hle : J.a.gpow.size ≤ J.idx j 8 := Nat.le_of_not_lt (of_decide_eq_false
+        ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.1))
     have h16 : J.idx j 8 < 2 ^ 16 := of_decide_eq_true ((hi16_cond (eval_hi16L hix h32) h32).symm.trans hc.2.1)
     refine .done _ (.inr ⟨49, _, to_Z (i := 8) hJ loop_cM7 zc_cZ8 hA hm hpc edge_cM7_cZ8_3
       r3 x3 (by decide) a w (by decide) hRI hix hle h16
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r3 h) (by decide)) ((gOf_svIs x3 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r3 h) (by decide))
         (pend_one ((gOf_svIs x3 (by decide)).trans hix)),
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r3 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r3 (by decide)) (by decide)
+          (by decide)⟩)
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r6, x6, a, w⟩ := lk_cM7_6
-    have hle : J.a.gpow.size ≤ J.idx j 8 := Nat.le_of_not_lt (of_decide_eq_false ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1))
+    have hle : J.a.gpow.size ≤ J.idx j 8 := Nat.le_of_not_lt (of_decide_eq_false
+        ((gtCond_eval hsz' hix hsz h32').symm.trans hc.2.2.2.2.1))
     refine .done _ (.inr ⟨50, _, to_T (i := 8) hJ loop_cM7 tc_cT8 hA hm hpc edge_cM7_cT8_6
       r6 x6 (by decide) (by decide) a w (by decide) hRI hix (eval_hi16L hix h32) hle
         (done_succ (done_ren hD (fun _ _ h => gOf_ren_at r6 h) (by decide)) ((gOf_svIs x6 (by decide)).trans hv))
         (cells_ren hCl (by decide) (fun _ _ h => gOf_ren_at r6 h) (by decide))
         pend_nil,
-      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide) (by decide)⟩)
+      mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide)) (gOf_ren_at r6 (by decide)) (by decide)
+          (by decide)⟩)
 
 end
 

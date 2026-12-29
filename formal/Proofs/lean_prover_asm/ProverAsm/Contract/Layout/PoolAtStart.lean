@@ -9,7 +9,8 @@ import ProverAsm.Heavy
 /-!
 # The pool where a function starts: ready or not set up
 
-`PoolAtStart cold` stands for `PoolReady` where a function can start before the pool's setup. `none`: the pool is ready.
+`PoolAtStart cold` stands for `PoolReady` where a function can start before the pool's setup. `none`: the pool is
+ready.
 `some n`: it is not set up,
 `TOPOLOGY` counts `n` threads, and the dispatcher is the only worker (`T = 1`). `threadsOf cold T` is what `TOPOLOGY`
 counts.
@@ -31,7 +32,8 @@ def NoPool [Kraken.Labels] (n : Nat) (σ : RtState) (cell : BitVec 64) (sc : Scr
     cell = sc.tbs 0 + addrOf workerIdDtpoffLabel ∧ NoWrap cell 8 ∧ Mapped d (addrOf poolLabel) poolStaticBytes ∧
     NoPanic d ∧ CellsGot 1 sc.tbs sc.off
 
-/-- **The pool where the build starts**: `none`, it is ready (`PoolReady`); `some n`, it is not set up, with `n` threads
+/-- **The pool where the build starts**: `none`, it is ready (`PoolReady`); `some n`, it is not set up, with `n`
+threads
 detected (`NoPool`), and one worker, the dispatcher (`T = 1`). -/
 def PoolAtStart [Kraken.Labels] (cold : Option Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (d : DataMem) : Prop :=

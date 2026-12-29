@@ -6,7 +6,8 @@ public import Elf.X64.Sym.Cfg.Got
 # The cuts of a `quicksort` with the cyclic Lomuto partition
 
 `core::slice::sort::unstable::quicksort(v, len, ancestor_pivot, limit)` of elements of `sz` bytes, compiled with the
-one-turn `partition_lomuto_branchless_cyclic` (`(usize, Placement)`, `(usize, F192)`, `usize`), its monomorphs one shape
+one-turn `partition_lomuto_branchless_cyclic` (`(usize, Placement)`, `(usize, F192)`, `usize`), its monomorphs one
+shape
 (`Shape`) but for the element's size, the directives, the registers and the words each cut knows, and how the code
 indexes an element. Six pushes and 40 bytes: the frame (region 0) is the 96 bytes below the return address, a callee's
 return slot at `0`, RSP at `8`; the copy a swap or the partition keeps at `8`.
@@ -26,8 +27,10 @@ The loop over the slice's suffix `v` (ghost 20) of `n` elements (ghost 21), the 
   the end (ghost 32), the pivot's key (33), the turns' counters (34, 35);
 - `tl`, `te`: the last turn, on the copy (ghost 37, at `8` in the frame); the counters (38, 39). From `ml` and `me` on
   the copy's words are ghosts `45` on (`copyW`);
-- `fs`, `fe`: the pivot back to the count, `v[0]` region 1 and the element at the count region 2 (ghost 40) or region 1
-  (`zero`); `fs` calls `quicksort` on the left part, returning to `rq` with the pivot's address, the right part and its
+- `fs`, `fe`: the pivot back to the count, `v[0]` region 1 and the element at the count region 2 (ghost 40) or region
+  1
+  (`zero`); `fs` calls `quicksort` on the left part, returning to `rq` with the pivot's address, the right part and
+  its
   length (ghosts 41 to 43).
 
 The slice's regions are born (`born`): the function's outer memory holds the slice, which its recursive call writes.
@@ -53,7 +56,8 @@ def pushW : List Write :=
 /-- The partition's copy of `v[1]` at `8`, its `w` words (ghosts `45` on). -/
 def copyW (w : Nat) : List Write := (List.range w).map fun j => ⟨0, 8 + 8 * j, 8, .var (45 + j)⟩
 
-/-- The count (ghost 30) after a turn on the element of key `x`, as `adc` and `sbb` compute it from the compare with the
+/-- The count (ghost 30) after a turn on the element of key `x`, as `adc` and `sbb` compute it from the compare with
+the
 pivot's key (ghost 33): one more when `x < p`, in the equal partition when `x ≤ p`. -/
 def carryCnt : Bool → Sym → Sym
   | false, x => .bin .add .W64 (.var 30) (.ite (.cmp .ult .W64 x (.var 33)) (.lit 1) (.lit 0))
@@ -67,7 +71,8 @@ def q8Of (n : Sym) : Sym := .bin .shr .W64 n (.lit 3)
 def pvA : Sym := .bin .add .W64 (.var 20) (.var 24)
 
 /-- A monomorph's shape: the element's size; the median's candidates of `v` and `n` (`vBOf`, `vCOf`), the element at
-the left count (ghost 30) after `v + sz` (`leftA`) and at the count (`cntA`), as the code computes their addresses; each
+the left count (ghost 30) after `v + sz` (`leftA`) and at the count (`cntA`), as the code computes their addresses;
+each
 cut's directive, registers and known words; the frame's facts (`bounds`). -/
 structure Shape where
   sz : Nat

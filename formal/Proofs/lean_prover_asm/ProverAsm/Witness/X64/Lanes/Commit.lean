@@ -33,7 +33,8 @@ open ProverAsm.Runtime.LibcWitness (load_of_wordAt wordAt_of_byteOf)
 section
 variable [Kraken.Labels]
 
-/-- **What the commit reads and writes**: the frame at `F` and the stack below it, the destination; it only reads the column's two
+/-- **What the commit reads and writes**: the frame at `F` and the stack below it, the destination; it only reads the
+column's two
 words, the block index and `memcpy`'s GOT slot. -/
 structure CommitIn (Rd Wr : BitVec 64 → Prop) (S' : Nat) (F D cp gp : BitVec 64) : Prop where
   fits : S' + 1256 ≤ 2 ^ 64
@@ -133,26 +134,30 @@ namespace CommitIn
 variable [Kraken.Labels] {Rd Wr : BitVec 64 → Prop} {S' : Nat} {F D cp gp : BitVec 64} (h : CommitIn Rd Wr S' F D cp gp)
 include h
 
-theorem frame8 (hs : S' + 8 ≤ F.toNat) : ∀ i < fSize, Rd (F - 8#64 + BitVec.ofNat 64 i) ∧ Wr (F - 8#64 + BitVec.ofNat 64 i) :=
+theorem frame8 (hs : S' + 8 ≤ F.toNat) : ∀ i < fSize, Rd (F - 8#64 + BitVec.ofNat 64 i) ∧ Wr
+    (F - 8#64 + BitVec.ofNat 64 i) :=
   fun i hi ↦ by
     rw [← frame8_eq hs]
     exact h.stack _ (inRange_sub (n := fSize) (by simp only [fSize]; omega) h.fits hi)
 
 /-- A part of the frame from offset `96`. -/
-theorem src {x n : Nat} {q : BitVec 64} (hx : x + n ≤ 1152) (hq : InRange (F + 96#64 + BitVec.ofNat 64 x) n q) : Rd q ∧ Wr q := by
+theorem src {x n : Nat} {q : BitVec 64} (hx : x + n ≤ 1152) (hq : InRange (F + 96#64 + BitVec.ofNat 64 x) n q) : Rd q ∧
+    Wr q := by
   have e : F + 96#64 + BitVec.ofNat 64 x = F - BitVec.ofNat 64 (S' + 8) + BitVec.ofNat 64 (S' + 8 + (96 + x)) := by
     rw [BitVec.ofNat_add (S' + 8), ← BitVec.add_assoc, BitVec.sub_add_cancel, BitVec.ofNat_add 96, ← BitVec.add_assoc]
   rw [e] at hq
   exact h.stack q (inRange_part (by omega) h.fits hq)
 
-theorem dstPart {x n : Nat} {q : BitVec 64} (hx : x + n ≤ 512) (hq : InRange (D + BitVec.ofNat 64 x) n q) : Rd q ∧ Wr q :=
+theorem dstPart {x n : Nat} {q : BitVec 64} (hx : x + n ≤ 512) (hq : InRange (D + BitVec.ofNat 64 x) n q) : Rd q ∧
+    Wr q :=
   h.dst q (inRange_part hx (by decide) hq)
 
 /-- `memcpy`'s stack, called from the frame. -/
 theorem callee {d : MachineData} (hr : rspOf d = F - 8#64) {q : BitVec 64} (hq : scratchRet d S' q) : Rd q ∧ Wr q := by
   refine h.stack q ?_
   unfold scratchRet InRange at hq
-  rw [hr, BitVec.sub_sub, show 8#64 + BitVec.ofNat 64 S' = BitVec.ofNat 64 (S' + 8) by rw [BitVec.add_comm, BitVec.ofNat_add]] at hq
+  rw [hr, BitVec.sub_sub, show 8#64 + BitVec.ofNat 64 S' = BitVec.ofNat 64
+      (S' + 8) by rw [BitVec.add_comm, BitVec.ofNat_add]] at hq
   unfold InRange
   omega
 
@@ -344,8 +349,10 @@ public theorem commit_part1 (hp : Placed code k) {S' : Nat} (hcpy : rt.budget �
   unfold Apart at hfD
   rw [toNat_FS hs] at hfD
   have hhl := hOf_lt D.toNat
-  refine walk_thenRun hp wC1 hwf (.of ⟨ProverAsm.Runtime.rwIn (hin.frame8 hs), ProverAsm.Runtime.roIn (show 1 ∈ [1, 2, 3] by decide) hin.cpI,
-    ProverAsm.Runtime.roIn (show 2 ∈ [1, 2, 3] by decide) hin.gpI, ProverAsm.Runtime.roIn (show 3 ∈ [1, 2, 3] by decide) hin.gotI, trivial⟩) ⟨rfl, trivial⟩ rfl (commit_match1 h _) ⟨fun st1 hl ↦ ?_, trivial⟩
+  refine walk_thenRun hp wC1 hwf (.of ⟨ProverAsm.Runtime.rwIn (hin.frame8 hs), ProverAsm.Runtime.roIn (show 1 ∈ [1, 2,
+      3] by decide) hin.cpI,
+    ProverAsm.Runtime.roIn (show 2 ∈ [1, 2, 3] by decide) hin.gpI, ProverAsm.Runtime.roIn (show 3 ∈ [1, 2,
+        3] by decide) hin.gotI, trivial⟩) ⟨rfl, trivial⟩ rfl (commit_match1 h _) ⟨fun st1 hl ↦ ?_, trivial⟩
   obtain ⟨hm1, -, hpc1, hret1⟩ := hl
   obtain ⟨hrdi, hrsi, hrdx, hrbx, hr12, hr13, hr15, hrsp, hrbp, hr14⟩ := wC1_regs
   have hD := eval_dS1 h (Host.addrOf (k + call1Ret)).toBitVec
@@ -417,7 +424,8 @@ public theorem commit_part1 (hp : Placed code k) {S' : Nat} (hcpy : rt.budget �
         (by rw [BitVec.add_zero]; exact hq)).1) (fun q hq ↦ by
       simp only [NativeRustcX64.reg, e_rdi, e_rdx] at hq
       exact (hin.dstPart (x := 0) (n := (BitVec.ofNat 64 (hOf D.toNat)).toNat) (by rw [BitVec.toNat_ofNat]; omega)
-        (by rw [BitVec.add_zero]; exact hq)).2) fun q hq ↦ hin.callee e_rsp hq).monoR fun st2 ⟨hpc2, hrsp2, ⟨⟨d, hpost, hsc⟩, hk2⟩, hdf2⟩ ↦ ?_
+        (by rw [BitVec.add_zero]; exact hq)).2) fun q hq ↦ hin.callee e_rsp hq).monoR fun st2 ⟨hpc2, hrsp2, ⟨⟨d,
+            hpost, hsc⟩, hk2⟩, hdf2⟩ ↦ ?_
   obtain ⟨-, hby, hsd, hsv, -⟩ := hpost
   simp only [NativeRustcX64.reg, e_rdi, e_rsi, e_rdx, BitVec.toNat_ofNat] at hby hsd
   rw [Nat.mod_eq_of_lt (by omega)] at hby hsd
@@ -650,7 +658,8 @@ public theorem commit_part2 (hp : Placed code k) {S' : Nat} {m d : MachineData}
     have hA := h.hA
     rw [h.h24] at hA
     linear_combination -hA
-  refine walk_thenRun hp wC2 hwf (.of ⟨ProverAsm.Runtime.rwIn (hin.frame8 hs), trivial⟩) ⟨trivial, trivial⟩ rfl hm2 ⟨fun st3 hl ↦ ?_, trivial⟩
+  refine walk_thenRun hp wC2 hwf (.of ⟨ProverAsm.Runtime.rwIn (hin.frame8 hs), trivial⟩) ⟨trivial, trivial⟩ rfl hm2
+      ⟨fun st3 hl ↦ ?_, trivial⟩
   obtain ⟨hm3, -, hpc3⟩ := hl
   obtain ⟨hrax, hr15, hrcx, hr12, hrbx, hr13, hrsp, hrbp, hr14, hmem⟩ := wC2_regs
   have hd3 : st3.data.dmem = d.dmem := hm3.dmem_eq_ro hwf hmem

@@ -5,7 +5,8 @@ public import ProverAsm.Layout.FillJob.Keccak.RowFacts
 /-!
 # `KECCAK`'s rows: a word of windows
 
-`winsOk sl ws e`: the expression `e` is the exclusive or of the pieces of the windows `ws` (the last first), each a run
+`winsOk sl ws e`: the expression `e` is the exclusive or of the pieces of the windows `ws` (the last first), each a
+run
 of bits of its slot's expression `sl`, as `witness::keccak`'s `word` computes it (`shrx`, `bzhi` or a mask, `shlx`).
 `winsOk_eval`: then its value is `wordOf`'s.
 -/

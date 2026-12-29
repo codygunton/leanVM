@@ -41,7 +41,8 @@ theorem RCut.rs {c : Cut2} (h : RCut c) {r : Nat} (hr : r < 25) : c.rs[r]? = (ba
   have h2 := h.2
   rw [← h2, List.getElem?_take_of_lt hr]
 
-/-- An alias's or bound's key: over ghosts not in `ex` (those a call gives), the bases of the regions below 25, and the
+/-- An alias's or bound's key: over ghosts not in `ex` (those a call gives), the bases of the regions below 25, and
+the
 words `aliL`. -/
 def keyOk (ex : List Nat) : Sym → Bool
   | .var x => !ex.contains x
@@ -59,7 +60,8 @@ def substK (σ : List (Nat × Sym)) : Sym → Sym
   | .un op w a => .un op w (substK σ a)
   | e => e
 
-/-- **`B`'s aliases from `A`'s**: an alias of a region below 25 is one of `A`'s after substitution; the key of a region
+/-- **`B`'s aliases from `A`'s**: an alias of a region below 25 is one of `A`'s after substitution; the key of a
+region
 from 25 on is the ghost the edge gives its base. -/
 def alOk (ex : List Nat) (σ : List (Nat × Sym)) (A B : Cut2) : Bool :=
   B.aliases.all fun q => keyOk ex q.1 &&

@@ -53,7 +53,8 @@ variable [Host] {k kf : Nat} {m0 : MachineData}
 variable {Rd Wr : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- At `A` with ghosts `g`, `B` with some ghosts is reached. -/
-abbrev Reach (tr : MachineState → (MachineState → Prop) → Prop) (k : Nat) (m0 : MachineData) (B : Cut2) (lb : List (Nat × Nat)) (st : MachineState) :
+abbrev Reach (tr : MachineState → (MachineState → Prop) → Prop) (k : Nat) (m0 : MachineData) (B : Cut2) (lb : List
+    (Nat × Nat)) (st : MachineState) :
     Prop :=
   Eventually tr
     (fun st' ↦ ∃ g', At2 k m0 96 (Out m0) NoH B (Facts m0 (reg m0 .rdi) lb) g' st') st
@@ -87,7 +88,8 @@ theorem gC_sv [Kraken.Labels] {σ : List (Nat × Sym)} {r j : Nat} (h : j ≠ r)
 theorem edge0 (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
     (hin : InvIn Rd Wr m0) (hpre : InvPre m0) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out m0) NoH entryC (Facts m0 (reg m0 .rdi) []) g st) : Reach tr k m0 c1 l1 st :=
-  At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) wEntry ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ0) (layout_of hpre) hA hm hpc
+  At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) wEntry ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _,
+      hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ0) (layout_of hpre) hA hm hpc
     ok_wEntry.1 ok_wEntry.2 (by decide) rfl rfl rfl (by
     intro p hp
     simp only [l1, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -99,7 +101,8 @@ theorem edge0 (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
 theorem edge1 (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
     (hin : InvIn Rd Wr m0) (hpre : InvPre m0) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out m0) NoH c1 (Facts m0 (reg m0 .rdi) l1) g st) : Reach tr k m0 c2 l2 st :=
-  At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) w1 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ1) (layout_of hpre) hA hm hpc
+  At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) w1 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _,
+      hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ1) (layout_of hpre) hA hm hpc
     ok_w1.1 ok_w1.2 (by decide) rfl rfl rfl (by
     intro p hp
     simp only [l2, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -111,7 +114,8 @@ theorem edge1 (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
 theorem edge2 (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
     (hin : InvIn Rd Wr m0) (hpre : InvPre m0) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out m0) NoH c2 (Facts m0 (reg m0 .rdi) l2) g st) : Reach tr k m0 c3 l3 st :=
-  At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) w2 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ2) (layout_of hpre) hA hm hpc
+  At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) w2 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _,
+      hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ2) (layout_of hpre) hA hm hpc
     ok_w2.1 ok_w2.2 (by decide) rfl rfl rfl (by
     intro p hp
     simp only [l3, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -123,7 +127,8 @@ theorem edge2 (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
 theorem edge3 (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
     (hin : InvIn Rd Wr m0) (hpre : InvPre m0) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out m0) NoH c3 (Facts m0 (reg m0 .rdi) l3) g st) : Reach tr k m0 c4 l4 st :=
-  At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) w3 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ3) (layout_of hpre) hA hm hpc
+  At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) w3 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _,
+      hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ3) (layout_of hpre) hA hm hpc
     ok_w3.1 ok_w3.2 (by decide) rfl rfl rfl (by
     intro p hp
     simp only [l4, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -135,7 +140,8 @@ theorem edge3 (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
 theorem edge4 (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
     (hin : InvIn Rd Wr m0) (hpre : InvPre m0) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out m0) NoH c4 (Facts m0 (reg m0 .rdi) l4) g st) : Reach tr k m0 c5 l5 st :=
-  At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) w4 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ4) (layout_of hpre) hA hm hpc
+  At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) w4 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _,
+      hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ4) (layout_of hpre) hA hm hpc
     ok_w4.1 ok_w4.2 (by decide) rfl rfl rfl (by
     intro p hp
     simp only [l5, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -149,7 +155,8 @@ theorem edge4 (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
 theorem edge5 (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
     (hin : InvIn Rd Wr m0) (hpre : InvPre m0) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out m0) NoH c5 (Facts m0 (reg m0 .rdi) l5) g st) : Reach tr k m0 c6 l6 st :=
-  At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) w5 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ5) (layout_of hpre) hA hm hpc
+  At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) w5 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _,
+      hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ5) (layout_of hpre) hA hm hpc
     ok_w5.1 ok_w5.2 (by decide) rfl rfl rfl (by
     intro p hp
     simp only [l6, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -163,7 +170,8 @@ theorem edge5 (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
 theorem edge6 (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
     (hin : InvIn Rd Wr m0) (hpre : InvPre m0) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out m0) NoH c6 (Facts m0 (reg m0 .rdi) l6) g st) : Reach tr k m0 c7 l7 st :=
-  At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) w6 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ6) (layout_of hpre) hA hm hpc
+  At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) w6 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _,
+      hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ6) (layout_of hpre) hA hm hpc
     ok_w6.1 ok_w6.2 (by decide) rfl rfl rfl (by
     intro p hp
     simp only [l7, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -177,7 +185,8 @@ theorem edge6 (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
 theorem edgeP4 (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
     (hin : InvIn Rd Wr m0) (hpre : InvPre m0) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out m0) NoH p4 (Facts m0 (reg m0 .rdi) lp4) g st) : Reach tr k m0 c8 l8 st :=
-  At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) wp4 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ⟨_, op_next (σ := σp4) (layout_of hpre) hA hm hpc
+  At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) wp4 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _,
+      hpc⟩ ↦ .done _ ⟨_, op_next (σ := σp4) (layout_of hpre) hA hm hpc
     ok_wp4.1 ok_wp4.2 (by decide) rfl rfl rfl (by
     intro p hp
     simp only [l8, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -191,7 +200,8 @@ theorem edgeP4 (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
 theorem edge8 (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
     (hin : InvIn Rd Wr m0) (hpre : InvPre m0) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out m0) NoH c8 (Facts m0 (reg m0 .rdi) l8) g st) : Reach tr k m0 c9 l9 st :=
-  At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) w8 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ8) (layout_of hpre) hA hm hpc
+  At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) w8 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _,
+      hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ8) (layout_of hpre) hA hm hpc
     ok_w8.1 ok_w8.2 (by decide) rfl rfl rfl (by
     intro p hp
     simp only [l9, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -205,7 +215,8 @@ theorem edge8 (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
 theorem edge9 (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
     (hin : InvIn Rd Wr m0) (hpre : InvPre m0) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out m0) NoH c9 (Facts m0 (reg m0 .rdi) l9) g st) : Reach tr k m0 c10 l10 st :=
-  At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) w9 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ9) (layout_of hpre) hA hm hpc
+  At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) w9 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _,
+      hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ9) (layout_of hpre) hA hm hpc
     ok_w9.1 ok_w9.2 (by decide) rfl rfl rfl (by
     intro p hp
     simp only [l10, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -219,7 +230,8 @@ theorem edge9 (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
 theorem edge10 (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
     (hin : InvIn Rd Wr m0) (hpre : InvPre m0) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out m0) NoH c10 (Facts m0 (reg m0 .rdi) l10) g st) : Reach tr k m0 c11 l11 st :=
-  At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) w10 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ10) (layout_of hpre) hA hm hpc
+  At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) w10 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _,
+      hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ10) (layout_of hpre) hA hm hpc
     ok_w10.1 ok_w10.2 (by decide) rfl rfl rfl (by
     intro p hp
     simp only [l11, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -233,7 +245,8 @@ theorem edge10 (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
 theorem edge11 (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
     (hin : InvIn Rd Wr m0) (hpre : InvPre m0) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out m0) NoH c11 (Facts m0 (reg m0 .rdi) l11) g st) : Reach tr k m0 c12 l12 st :=
-  At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) w11 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ11) (layout_of hpre) hA hm hpc
+  At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) w11 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _,
+      hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ11) (layout_of hpre) hA hm hpc
     ok_w11.1 ok_w11.2 (by decide) rfl rfl rfl (by
     intro p hp
     simp only [l12, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -246,7 +259,8 @@ theorem callEdge1 (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
     (hin : InvIn Rd Wr m0) (hpre : InvPre m0) (hp : Placed code k) (hpF : Placed Gf264Frobenius.code kf)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out m0) NoH c7 (Facts m0 (reg m0 .rdi) l7) g st) : Reach tr k m0 p1 lp1 st := by
-  refine At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) w7 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) w7 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _,
+      hpc⟩ ↦ ?_, trivial⟩
   have hrdi : st1.data.regs.get64 .rdi = (mulT (.var 27) (.var 23)).eval (c7.envAt k g st.data) :=
     hm.regs .rdi _ ok_w7.2.2.2.2.2
   refine Eventually.monoR (call_next (σ := σ7) (j := 0) (r := 28) (e := 63) hlift hin hpre hpF (by decide) hA hm hpc
@@ -268,10 +282,12 @@ theorem callEdge2 (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
     (hin : InvIn Rd Wr m0) (hpre : InvPre m0) (hp : Placed code k) (hpF : Placed Gf264Frobenius.code kf)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out m0) NoH p1 (Facts m0 (reg m0 .rdi) lp1) g st) : Reach tr k m0 p2 lp2 st := by
-  refine At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) wp1 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) wp1 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _,
+      hpc⟩ ↦ ?_, trivial⟩
   have hrdi : st1.data.regs.get64 .rdi = (mulT (.var 28) (.var 29)).eval (p1.envAt k g st.data) :=
     hm.regs .rdi _ ok_wp1.2.2.2.2.2
-  refine Eventually.monoR (call_next (σ := σp1) (j := 1) (r := 30) (e := 2 ^ 12 - 1) hlift hin hpre hpF (by decide) hA hm hpc
+  refine Eventually.monoR (call_next (σ := σp1) (j := 1) (r := 30) (e := 2 ^ 12 - 1) hlift hin hpre hpF
+      (by decide) hA hm hpc
     rfl rfl rfl rfl rfl rfl ok_wp1.1 ok_wp1.2.1 ok_wp1.2.2.1 (by decide)
     (by decide) ok_wp1.2.2.2.1 ok_wp1.2.2.2.2.1 (by rw [hrdi]; exact kOf_mulT (fact_of hA (j := 28) (e := 63 * 2 ^ 6) (by decide)) (fact_of hA (j := 29) (e := 63) (by decide))) ?_)
     fun st2 h ↦ ⟨_, h⟩
@@ -290,10 +306,12 @@ theorem callEdge3 (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
     (hin : InvIn Rd Wr m0) (hpre : InvPre m0) (hp : Placed code k) (hpF : Placed Gf264Frobenius.code kf)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out m0) NoH p2 (Facts m0 (reg m0 .rdi) lp2) g st) : Reach tr k m0 p3 lp3 st := by
-  refine At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) wp2 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) wp2 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _,
+      hpc⟩ ↦ ?_, trivial⟩
   have hrdi : st1.data.regs.get64 .rdi = (mulT (.var 30) (.var 31)).eval (p2.envAt k g st.data) :=
     hm.regs .rdi _ ok_wp2.2.2.2.2.2
-  refine Eventually.monoR (call_next (σ := σp2) (j := 2) (r := 32) (e := 2 ^ 24 - 1) hlift hin hpre hpF (by decide) hA hm hpc
+  refine Eventually.monoR (call_next (σ := σp2) (j := 2) (r := 32) (e := 2 ^ 24 - 1) hlift hin hpre hpF
+      (by decide) hA hm hpc
     rfl rfl rfl rfl rfl rfl ok_wp2.1 ok_wp2.2.1 ok_wp2.2.2.1 (by decide)
     (by decide) ok_wp2.2.2.2.1 ok_wp2.2.2.2.2.1 (by rw [hrdi]; exact kOf_mulT (fact_of hA (j := 30) (e := (2 ^ 12 - 1) * 2 ^ 12) (by decide)) (fact_of hA (j := 31) (e := 2 ^ 12 - 1) (by decide))) ?_)
     fun st2 h ↦ ⟨_, h⟩
@@ -314,10 +332,12 @@ theorem callEdge4 (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
     (hin : InvIn Rd Wr m0) (hpre : InvPre m0) (hp : Placed code k) (hpF : Placed Gf264Frobenius.code kf)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out m0) NoH p3 (Facts m0 (reg m0 .rdi) lp3) g st) : Reach tr k m0 p4 lp4 st := by
-  refine At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) wp3 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) wp3 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _,
+      hpc⟩ ↦ ?_, trivial⟩
   have hrdi : st1.data.regs.get64 .rdi = (mulT (.var 32) (.var 33)).eval (p3.envAt k g st.data) :=
     hm.regs .rdi _ ok_wp3.2.2.2.2.2
-  refine Eventually.monoR (call_next (σ := ([] : List (Nat × Sym))) (j := 1) (r := 34) (e := 2 ^ 48 - 1) hlift hin hpre hpF (by decide) hA hm hpc
+  refine Eventually.monoR (call_next (σ := ([] : List (Nat × Sym))) (j := 1) (r := 34)
+      (e := 2 ^ 48 - 1) hlift hin hpre hpF (by decide) hA hm hpc
     rfl rfl rfl rfl rfl rfl ok_wp3.1 ok_wp3.2.1 ok_wp3.2.2.1 (by decide)
     (by decide) ok_wp3.2.2.2.1 ok_wp3.2.2.2.2.1 (by rw [hrdi]; exact kOf_mulT (fact_of hA (j := 32) (e := (2 ^ 24 - 1) * 2 ^ 24) (by decide)) (fact_of hA (j := 33) (e := 2 ^ 24 - 1) (by decide))) ?_)
     fun st2 h ↦ ⟨_, h⟩
@@ -337,7 +357,8 @@ theorem exit_step (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
     (hA : At2 k m0 96 (Out m0) NoH c12 (Facts m0 (reg m0 .rdi) l12) g st) :
     Eventually tr
       (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧ InvPost m0 st'.data) st := by
-  refine At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) w12 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkR hlift hp hA (cut_in hpre hin rfl rfl hA hA.p.1 hA.p.2.1) w12 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _,
+      hpc⟩ ↦ ?_, trivial⟩
   obtain ⟨h1, h2, h3, -⟩ := hA.exit hm hpc (lim := lim0) ok_w12.1
   have hw : writesWithin w12.S0 lim0 = true := by
     have := ok_w12.1

@@ -33,16 +33,19 @@ open ProverAsm.Model.Witness.Tables (TableKind runRows)
 def fillAddrs (kind : TableKind) (a : FillArgs) : List (BitVec 64) := (fillCols kind a).map (·.1)
 
 /-- The words a fill writes: word `j` of window `c` of the height, the model's column's row `j`. -/
-def fillVal (kind : TableKind) (a : FillArgs) : Nat → Nat → BitVec 64 := fun c j ↦ kWord (((fillCols kind a).getD c default).2.getD j 0)
+def fillVal (kind : TableKind) (a : FillArgs) : Nat → Nat → BitVec 64 := fun c j ↦ kWord
+    (((fillCols kind a).getD c default).2.getD j 0)
 
 /-- **A fill's effect is a chunked word fill** of `RUN` words a chunk. -/
-theorem fillEff_eq (kind : TableKind) (a : FillArgs) : fillEff kind a = wordsEff (fillAddrs kind a) runRows a.height (fillVal kind a) := rfl
+theorem fillEff_eq (kind : TableKind) (a : FillArgs) : fillEff kind a = wordsEff (fillAddrs kind a) runRows a.height
+    (fillVal kind a) := rfl
 
 /-- A claim's footprint: its rows of every window of the height. -/
 def fillW (kind : TableKind) (a : FillArgs) : Claim → BitVec 64 → Prop := wordsW (fillAddrs kind a) runRows a.height
 
 /-- The windows of the height's bytes. -/
-def fillWindows (kind : TableKind) (a : FillArgs) : List (BitVec 64 × Nat) := (fillCols kind a).map fun x ↦ (x.1, 8 * a.height)
+def fillWindows (kind : TableKind) (a : FillArgs) : List (BitVec 64 × Nat) := (fillCols kind a).map fun x ↦ (x.1,
+    8 * a.height)
 
 /-- The windows of the height's layout, as `FillInv`'s `ColumnsOut` states it: none wraps around, pairwise
 apart. -/
@@ -143,7 +146,8 @@ theorem tablesBuilt_congr {d d' : DataMem}
     rw [show (48#64 : BitVec 64) = BitVec.ofNat 64 48 from rfl, BitVec.add_assoc, ← BitVec.ofNat_add]
     exact inRange_off _ (by omega))]
 
-/-- **What a fill's claims read**: the job's fixed bytes (`FillReads`), `TABLES`' buffers `tb`, `memcpy`'s GOT slot. -/
+/-- **What a fill's claims read**: the job's fixed bytes (`FillReads`), `TABLES`' buffers `tb`, `memcpy`'s GOT slot.
+-/
 def FillRd (kind : TableKind) (y : FillEnv) (a : FillArgs) (tb : List (BitVec 64 × Nat)) (p : BitVec 64) : Prop :=
   FillReads kind y a p ∨ InRegions tb p ∨ CallGot p
 
@@ -202,7 +206,8 @@ variable [Kraken.Labels]
 /-- What the block closure's piece starts from, at state `m`: the trampoline's frame at RSP (`FrameAt`, the kind's
 live slots: the environment's words, the task), the job's invariant, the padding block in the buffer at `bufOff`, a
 task of the height, `S` bytes of stack below the frame, the direction flag clear; the frame and the stack apart from
-the job's bytes, the frame mapped and not wrapping; RSP 16-byte aligned (each trampoline is entered with RSP `8` modulo
+the job's bytes, the frame mapped and not wrapping; RSP 16-byte aligned (each trampoline is entered with RSP `8`
+modulo
 `16`, then pushes 48 bytes and subtracts `8` modulo `16` more: `4096 + 88`, `2328`, `4096 + 72`, `3928`; `KECCAK`'s
 aligns RSP down to `32`). -/
 def FillBlockPre (S frameSize bufOff : Nat) (kind : TableKind)

@@ -7,7 +7,8 @@ public import ProverAsm.Layout.X64.Build.Back.Cuts
 
 S4 clears `IN_TASK`, frees the padding block's lanes (if any, to `cF1`, 2022) and the `Blocks`' buffer (if any, to
 `cF2`, 2027), lays out the six tables'
-`(data, vtable)` pairs at `960(%rsp)` and walks them (`.LBB325_334`, 2060): for table `k`, `n_committed_columns` (to `cN
+`(data, vtable)` pairs at `960(%rsp)` and walks them (`.LBB325_334`, 2060): for table `k`, `n_committed_columns` (to
+`cN
 k`, 2068), `padding` into
 `320(%rsp)` (to `cPd k`, 2076), the `FillCtx` at `1344(%rsp)`, `fill` of the windows from `GLOBAL_COLUMN_BASES[k]` (to
 `cFl k`, 2113), the check that it
@@ -94,7 +95,8 @@ def cPd (k : Nat) : Cut2 :=
     (wPairs ++ [wLeft k, ⟨0, 168, 8, .var 222⟩, ⟨0, 112, 8, .var 26⟩, ⟨0, 328, 8, .var 223⟩, ⟨0, 336, 8, .var 224⟩,
     ⟨0, 344, 8, .var 225⟩]) 2113
 
-/-- **After `fill`** (2113): R14 the column count; `120(%rsp)` `8 k`, the padding row's `Vec` in the `FillCtx`, `filled`
+/-- **After `fill`** (2113): R14 the column count; `120(%rsp)` `8 k`, the padding row's `Vec` in the `FillCtx`,
+`filled`
 at `1440(%rsp)`. -/
 def cFl (k : Nat) : Cut2 :=
   cutS 2113 [(.r14, .var 222)]
@@ -157,7 +159,8 @@ def blocksCond : SBool := .cmp .eq .W64 (.var 27) (.lit 0)
 /-- A leaf at a call: RSP the frame's base, RDI `v`. -/
 def argOk (lf : Leaf) (v : Sym) : Bool := lf.S.reg .rsp == some (.ptr 0 0) && lf.S.reg .rdi == some v
 
-/-- **A leaf of a walk of S4**: a panic whose conditions pass `rf`, or it writes the frame and `IN_TASK` only and passes
+/-- **A leaf of a walk of S4**: a panic whose conditions pass `rf`, or it writes the frame and `IN_TASK` only and
+passes
 `ed` at an edge, `cl` at a call; it gives no ghost below `n`. -/
 def chkG (n : Nat) (A : Cut2) (tgt : Nat → Option Tgt) (rf : List (SBool × Bool) → Bool)
     (ed cl : Nat → Leaf → Bool) (lf : Leaf) : Bool :=

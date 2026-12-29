@@ -202,7 +202,7 @@ theorem entry_ood_room {ka kv kx kg kh km kt kr kp kf kd : Nat}
   have hw : ∀ x y, Weaker (R (x + y)) (R y) := fun _ _ => hR.weak (Nat.le_add_left _ _)
   refine (ood_entryIn hp (hw _ _) (root_room hpa hpx hpg hph hR (Nat.lt_of_le_of_lt hAB hcap))
     (by simp only [ProverAsm.Statement.TranscriptTier.addRootStack, duplexStack]; omega) h e hq hdf).bind fun s hs => ?_
-  rcases hs with ⟨hpc, ⟨σ', lines, buf, cap, hpre, ha, hwd, hdat⟩, cap', hcw, hcle⟩ | hs
+  rcases hs with ⟨hpc, ⟨σ', lines, buf, cap, hpre, ha, hho, hwd, hdat⟩, cap', hcw, hcle⟩ | hs
   swap
   · exact .done _ (.inr hs)
   have hcE : cap = cap' := by
@@ -221,7 +221,7 @@ theorem entry_ood_room {ka kv kx kg kh km kt kr kp kf kd : Nat}
     (sc := { sc with lines := lines }) htb hoff (hwd.1.trans hn) hok hbig hn26 hT0 hT hN hcap hpre).mono
     fun s hs => hs.imp_left fun ⟨h3, h4⟩ => ⟨h3, ?_⟩
   exact ood_stop (by omega) ⟨h.1, h.2.1, h.2.2.1, RtPre.weak ((hw _ _).trans (hw _ _)) h.2.2.2.1, h.2.2.2.2⟩ e
-    (oodPre_weak (hw _ _) hpre) { ha with rt := dispatchRt_weak (hw _ _) ha.rt } hwd hdat h4
+    (oodPre_weak (hw _ _) hpre) { ha with rt := dispatchRt_weak (hw _ _) ha.rt } hho hwd hdat h4
 
 end
 

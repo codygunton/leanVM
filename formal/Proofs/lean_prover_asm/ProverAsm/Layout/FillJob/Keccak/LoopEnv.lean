@@ -7,7 +7,8 @@ public import ProverAsm.Layout.FillJob.Keccak.Perm
 # `KECCAK`'s block closure: the 4-way Keccak-f's environment at the gather's end
 
 At the end of `cM1 q`'s walk (`permOff`) the machine is what the loop's start (`Keccak.PermLayout.startA 0`)
-describes over `lEnv m`: the machine's atoms, region 0 the frame from RSP, region 1 the round constants, regions 2 and 3
+describes over `lEnv m`: the machine's atoms, region 0 the frame from RSP, region 1 the round constants, regions 2 and
+3
 the byte masks (`match_lEnv`, `lEnv_wf`, `lEnv_rc`). The 4-way lanes there are the group's four states'
 (`lanesV_lEnv`), and their column parities are in `parReg` (`parV_lEnv`).
 -/
@@ -192,7 +193,8 @@ theorem lEnv_wf {m : MachineData} (hfm : Mapped m.dmem (rspOf m) frameSize) (hfw
 
 /-- **The round constants** at region 1 of `lEnv m`. -/
 theorem lEnv_rc {m : MachineData}
-    (hb : BytesAt m.dmem (Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec ProverAsm.Statement.Keccak.rcBytes) :
+    (hb : BytesAt m.dmem (Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec
+      ProverAsm.Statement.Keccak.rcBytes) :
     ProverAsm.Keccak.X64.RcOk 24 (lEnv m) := by
   intro i hi
   refine ProverAsm.Bus.X64.LayoutTables.load_of_bytes fun u hu => ?_
@@ -217,7 +219,8 @@ theorem vreg_lEnv {E : Env} {S : SState} {m : MachineData} (hm : Match E S m) {r
     rw [hm.vregs r ls hs j (show 64 * j < 512 by omega), Option.getD_some] at *
     rw [h]
 
-/-- **Lane `j` at `L` over `lEnv m`** is the walk's value `v` (`locHas`), the walk's region 0 the frame from RSP − 8. -/
+/-- **Lane `j` at `L` over `lEnv m`** is the walk's value `v` (`locHas`), the walk's region 0 the frame from RSP − 8.
+-/
 theorem inSym_lEnv {E : Env} {S : SState} {m : MachineData} (hm : Match E S m) {b : BitVec 64}
     (hr0 : E.regions[0]? = some (b, frameSize + 8)) (hrsp : rspOf m = b + BitVec.ofNat 64 8)
     {L : ProverAsm.Keccak.X64.Loc} {j : Nat} (hj : j < 4) {v : Sym} (hv : ∀ n, v ≠ .lit n)

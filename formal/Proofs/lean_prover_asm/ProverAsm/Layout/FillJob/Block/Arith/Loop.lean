@@ -46,16 +46,19 @@ section
 variable [Host] {k : Nat} {B : Blk} {isXor : Bool}
 
 /-- **A row's head**: the row's load. -/
-theorem loop_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B.S) {g : Nat → BitVec 64} {st : MachineState}
+theorem loop_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B.S) {g : Nat → BitVec 64}
+    {st : MachineState}
     (hA : At2 k B.m0 8 (B.Out (shape isXor)) (fun _ _ => False) loopC
       (AtLoop (shape isXor) B) g st) :
-    Eventually (B.tr (shape isXor)) (fun st' => Done (shape isXor) B k ProverAsm.Contract.Layout.FillJobArith.arithTl st' ∨
+    Eventually (B.tr (shape isXor)) (fun st' => Done
+        (shape isXor) B k ProverAsm.Contract.Layout.FillJobArith.arithTl st' ∨
       ∃ g', At2 k B.m0 8 (B.Out (shape isXor)) (fun _ _ => False) rowC
         (AtRow isXor B) g' st' ∧ g' 26 = g 26) st := by
   obtain ⟨hgh, hcom, j, hrow⟩ := hA.p
   have hc : (shape isXor).IsCut loopC = true := by cases isXor <;> decide
   have hkind : (shape isXor).kind = .arith isXor := rfl
-  refine At2.walkR (B.lift (shape isXor)) hp hA (cut_in hpre hS8 hc hA) (cuts := cuts) (jt := jumpTable code) wLoop ⟨trivial, trivial, trivial, trivial⟩ ?_
+  refine At2.walkR (B.lift (shape isXor)) hp hA (cut_in hpre hS8 hc hA) (cuts := cuts) (jt := jumpTable code) wLoop
+      ⟨trivial, trivial, trivial, trivial⟩ ?_
   obtain ⟨g18, g19, g20, g21, g22⟩ := hgh
   obtain ⟨h26, hjc, h27, h36, hbuf⟩ := hrow
   set E := loopC.envAt k g st.data with hE
@@ -70,7 +73,8 @@ theorem loop_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤
     have := (rowsAt_reads hpre.2.1).2.1.1
     exact this
   have hi : (g 26 + g 27).toNat = B.start + j := by
-    rw [BitVec.toNat_add, h26, h27, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega), Nat.add_comm]
+    rw [BitVec.toNat_add, h26, h27, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega),
+        Nat.add_comm]
   -- the `Rows`, the chunk's `Vec`, the row
   have hrows := rowsAt_reads hpre.2.1
   obtain ⟨-, -, cp, nc, hvec, hall⟩ := hrows

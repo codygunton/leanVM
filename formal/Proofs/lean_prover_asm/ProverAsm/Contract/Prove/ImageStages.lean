@@ -111,12 +111,12 @@ theorem mem_of_foldl_erase {α : Type} [BEq α] {a : α} : ∀ (bs l : List α),
   | b :: bs, l, h => List.mem_of_mem_erase (mem_of_foldl_erase bs (l.erase b) h)
 
 /-- **`drop_glue::<Trace>`** keeps what `RunSeg` asks: it frees blocks that were live. -/
-theorem dropTrace_seg (hpre : DropTracePre rt S σ m) (h : DropTracePost rt S σ m m')
+theorem dropTrace_seg (hpre : DropTracePre rt S σ m) (h : DropTracePostHole rt S σ m m')
     (hS : ∀ q, scratch m S q → Z q) : ∃ σ', RunSeg Z σ m σ' m' ∧ m'.df = false ∧
       RtPostRel rt S σ σ' (InRegions (traceBlocks m.dmem (reg m .rdi)))
         (InRegions (traceBlocks m.dmem (reg m .rdi))) m m' := by
   obtain ⟨-, -, -, -, -, hbs⟩ := hpre
-  obtain ⟨σ', hrt, hlive, hdf, hh⟩ := h
+  obtain ⟨⟨σ', hrt, hlive, hdf⟩, hh⟩ := h
   have hB : ∀ q, InRegions (traceBlocks m.dmem (reg m .rdi)) q → SrcByte σ m q := fun q ⟨b, hb, hin⟩ =>
     .inr (.inr ⟨b, (hbs b hb).1, hin⟩)
   exact ⟨σ', .of_post hrt hS hB hB (fun b hb => .inl (mem_of_foldl_erase _ _ (hlive ▸ hb))) hh, hdf, hrt⟩

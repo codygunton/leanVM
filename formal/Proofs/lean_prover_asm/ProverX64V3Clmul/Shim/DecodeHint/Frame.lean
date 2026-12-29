@@ -47,7 +47,7 @@ abbrev OutD (σ0 : RtState) (S : Nat) (m0 : MachineData) : BitVec 64 → Prop :=
   Out σ0 S frameSize m0 []
 
 /-- **The runtime at `σ1` and the hole as at the entry**: `RtAt`, and no byte of the hole that was
-not data memory at the entry is now (`HoleKept`, decision 11). -/
+not data memory at the entry is now (`HoleKept`). -/
 abbrev RtH [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ1 : RtState) (d : MachineData) :
     Prop :=
   Callees.RtAt rt σ0 m0 [] σ1 d ∧ HoleKept m0 d

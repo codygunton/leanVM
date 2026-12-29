@@ -6,8 +6,10 @@ public import ProverAsm.Heavy
 /-!
 # `DEREF`'s block closure's contract
 
-`derefBlockIn`: `DerefBlockIn`, with 56 bytes of stack below the piece's frame (`clmul`'s 48 and its return address). A row
-runs from its head through its loads, its `Op`'s tag check, the two cells' pages and loads and the nine sites to the end
+`derefBlockIn`: `DerefBlockIn`, with 56 bytes of stack below the piece's frame (`clmul`'s 48 and its return address).
+A row
+runs from its head through its loads, its `Op`'s tag check, the two cells' pages and loads and the nine sites to the
+end
 or the next row's head (`row_run`); the block, from its start through its rows (`Block.rows_run`).
 -/
 
@@ -25,7 +27,8 @@ variable [Host] {k : Nat} {B : Blk} {g : Nat → BitVec 64} {st : MachineState}
 theorem celB_run (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {Sc : Nat} (hcl : B.Clmul shape Sc)
     (hSc : Sc + 8 ≤ B.S) (hA : AtC shape B k celB (AtCelB B) g st) :
     Eventually (B.tr shape) (RowNext B k g) st :=
-  (celB_step hp hpre hS8 hA).bindR fun _ h => row_sites (gC := gC) (cC := cC) (loC := loC) (rC := rC) (n := 9) (by decide)
+  (celB_step hp hpre hS8 hA).bindR fun _ h => row_sites (gC := gC) (cC := cC) (loC := loC) (rC := rC) (n := 9)
+      (by decide)
     (fun _ h1 h9 _ _ h => cC_step hp hpre hS8 hcl hSc h1 h9 h)
     (fun _ h1 h9 _ _ h => h.elim (gC_next hp hpre hS8 h1 (by omega)) fun h =>
       h.elim (rC_next hp hpre hS8 h1 (by omega)) (loC_next hp hpre hS8 h1 (by omega)))

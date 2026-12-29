@@ -167,7 +167,8 @@ theorem entry_at (hx : Ok x) :
         (Kraken.Labels.label! (gotLabs syms)[j].1).toBitVec :=
       entry_label_base (fsz := 48) (rest := [(5, 24), (3, 24)]) (labs := gotLabs syms)
         (lw := gotWords 2 syms ++
-          [⟨2, 0, 8, tagS x.tag⟩, ⟨2, 8, 8, .load 2 8 8⟩, ⟨2, 16, 8, .load 2 16 8⟩]) (ret := 0) (ro := 2 :: gotRo 2 syms.length)
+          [⟨2, 0, 8, tagS x.tag⟩, ⟨2, 8, 8, .load 2 8 8⟩, ⟨2, 16, 8, .load 2 16 8⟩]) (ret := 0) (ro :=
+              2 :: gotRo 2 syms.length)
         (bd := []) (m0 := x.m0) (k := k) hj'
     show x.m0.dmem.get? (((entry x.tag).envAt k (g0 x) x.m0).base (1 + 2 + j) + BitVec.ofNat 64 (0 + i)) = _
     rw [hb]
@@ -212,7 +213,8 @@ theorem g10_21 {d : MachineData} : gOf σ10 ((entry x.tag).envAt k (g0 x) d) 21 
 /-- **The prologue**: from the entry, the machine reaches `c10`, the frame aligned. -/
 theorem to_c10 (hp : Placed code k) (hx : Ok x) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hs x) (c10 x.tag) (P10 x) g' st' (rtRel x.σ0.own)) ⟨x.m0, Host.addrOf k⟩ := by
+      (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hs x) (c10 x.tag) (P10 x) g' st' (rtRel x.σ0.own)) ⟨x.m0, Host.addrOf k⟩ :=
+          by
   have hA := entry_at (k := k) hx
   obtain ⟨S0, hw, chk_entry⟩ := walk_entry x.tag
   refine At2.walk hp hA (cuts := cuts) (jt := jt) hw ⟨trivial, trivial⟩ ?_

@@ -3,15 +3,15 @@ module
 public import ProverAsm.Contract.Prove.BuildReady
 public import ProverAsm.Contract.Prove.BuildArgsAt
 import ProverAsm.Heavy
+public import ProverAsm.Contract.Prove.Assembly
 
 /-!
 # The regions of `BuildPre` where `layout::build` starts
 
-The facts on memory that `BuildPre` needs at directive 118, from the warm set,
-    the image and the frame. `BuildEntry.lean`
-proves `BuildPre` from them. The regions of `BuildPre` are of four kinds: the caller's (`CallerByte`),
-    the image's (`FixedByte`), `IN_TASK`, and
-`TABLES` with its two buffers. Each is off what a dispatch uses, off the scratches, the stack and the frame (`RegIn`).
+The facts on memory that `BuildPre` needs at directive 118, from the warm set, the image and the frame.
+`BuildEntry.lean` proves `BuildPre` from them. The regions of `BuildPre` are of four kinds: the caller's
+(`CallerByte`), the image's (`FixedByte`), `IN_TASK`, and `TABLES` with its two buffers. Each is off what a dispatch
+uses, off the scratches, the stack and the frame (`RegIn`).
 
 **Open.** `BuildLink`, on the linked file; `PoolPlaced` and `TablesBuilt`, on the warm state. The writer of the first
 is the check of the linked file (as for `CommitLink`), that of the others the pool's set-up and `start`.

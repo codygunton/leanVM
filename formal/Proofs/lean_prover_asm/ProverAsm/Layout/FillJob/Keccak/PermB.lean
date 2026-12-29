@@ -32,7 +32,8 @@ def blkB : List Directive := permBlk.drop 192
 
 end
 
--- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
+-- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do
+-- (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
 sym_part b0 := exec blkB (startB 0)

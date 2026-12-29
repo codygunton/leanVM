@@ -6,15 +6,15 @@ public import ProverAsm.Bus.X64.Sort.Qs.Turn
 /-!
 # A Lomuto `quicksort`: the partition's state
 
-`partition_lomuto_branchless_cyclic` on `v[1..n)`, the pivot `p` at `v[0]`: the slice after the pivot `ys`
-(`n - 1` elements from `v + sz`) holds `M`, `Cyc` of the turns so far with the gap `gi` and the count `k`. A turn's cut
-(`tcut eq last same`): of the equal partition (`eq`), on the slice's next element or the last, on the copy (`last`);
-the count at the gap (`same`).
+`partition_lomuto_branchless_cyclic` on `v[1..n)`, the pivot `p` at `v[0]`: the slice after the pivot `ys` (`n - 1`
+elements from `v + sz`) holds `M`, `Cyc` of the turns so far with the gap `gi` and the count `k`. A turn's cut (`tcut eq
+last same`): of the equal partition (`eq`), on the slice's next element or the last, on the copy (`last`); the count at
+the gap (`same`).
 
-`TurnSt`: the gap's address (ghost 31), the next element's (ghost 44), the count (ghost 30), the pivot's key (ghost
-33), the copy `ys[0]` as the words ghosts `45` on (`CopyG`); before the last turn the end (ghost 32) and the loop's
-counters (ghosts 34, 35); at the last the copy's address (ghost 37) and its counter (ghost 39). `to_turn`: a leaf into a
-turn's cut.
+`TurnSt`: the gap's address (ghost 31), the next element's (ghost 44), the count (ghost 30), the pivot's key (ghost 33),
+the copy `ys[0]` as the words ghosts `45` on (`CopyG`); before the last turn the end (ghost 32) and the loop's counters
+(ghosts 34, 35); at the last the copy's address (ghost 37) and its counter (ghost 39). `to_turn`: a leaf into a turn's
+cut.
 -/
 
 namespace ProverAsm.Bus.X64.Sort.QsL

@@ -11,7 +11,7 @@ Both drops call `drop_glue::<RHint>` on each element of the buffer (`CLoop.run`)
 buffer. The caller names the blocks `bl` the drop frees (`StartK.JtGlueSpec`), so the blocks given back
 before element `i` are `bl`'s first ones, at the addresses the elements before it free (`Dk`), and
 element `i`'s drop gives back the next ones (`Ck`). Element `i`'s drop (`RHintDrop.rhint_run`)
-reads the element, inside the buffer, which is given back last (`buf_off`), and the jump table,
+reads the element, inside the buffer, which is given back last, and the jump table,
 a caller object; their bytes keep their entry values until then (`agree`). `elems` is the loop of
 both drops; `rhintVecDrop_spec` and `optRHintVecDrop_spec` are the contracts.
 -/

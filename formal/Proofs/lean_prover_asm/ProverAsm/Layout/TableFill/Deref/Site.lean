@@ -9,8 +9,10 @@ import ProverAsm.Heavy
 /-!
 # `DerefTable::fill`'s dispatch: its code (x86-64)
 
-`site`: the dispatch that `FillCtx::runs` inlines, from the test of `POOL` (386) to `IN_TASK`'s clear (501), with its checks (`site_ok`). R14
-holds the pool, R15 the task count, RBP `IN_TASK`'s address, which the site keeps; the frame's word at `16` holds the dispatch lock's address, and R12 the
+`site`: the dispatch that `FillCtx::runs` inlines, from the test of `POOL` (386) to `IN_TASK`'s clear (501), with its
+checks (`site_ok`). R14
+holds the pool, R15 the task count, RBP `IN_TASK`'s address, which the site keeps; the frame's word at `16` holds the
+dispatch lock's address, and R12 the
 closing bit of `Pool::entry` from the opening to the wait.
 -/
 
@@ -40,7 +42,8 @@ open ProverAsm.Statement.Build.X64 ProverAsm.Contract.Layout
   frW := [(8, 4), (16, 8)]
   vt := derefFillVtableLabel
   env := 4280
-  cert := ⟨425, 522, [.rbx], [], [], [(".LTableFill2_86", 511), (".LTableFill2_87", 521), (".LTableFill2_88", 517), (".LTableFill2_89", 423), (".LTableFill2_120", 600)]⟩
+  cert := ⟨425, 522, [.rbx], [], [], [(".LTableFill2_86", 511), (".LTableFill2_87", 521), (".LTableFill2_88", 517),
+      (".LTableFill2_89", 423), (".LTableFill2_120", 600)]⟩
   pubX := [571, 574, 581, 588]
   relX := [489, 607, 614, 620, 631, 641, 650, 656]
 

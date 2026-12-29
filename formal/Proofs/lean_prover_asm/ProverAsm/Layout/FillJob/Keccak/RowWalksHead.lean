@@ -13,8 +13,10 @@ public meta import ProverAsm.Layout.FillJob.Keccak.RowCuts
 One walk from each of these cuts of `Keccak.RowCuts`. Each ends at cuts, at the calls of `clmul`, `memcpy` (through
 the GOT) and `OnceLock::initialize`, or at the panics' calls.
 
-Then the head's edges and lookup 11's, each a leaf at a cut (`edge_A_B_j`, `j` the leaf's state), under the ghosts `kσ`
-gives, in the fast form (`edgeOk2_of_edgeOkF`), and the checks of lookup `i`'s walks, `i < 11` (`hd_G`, `hd_M`, `hd_Z`),
+Then the head's edges and lookup 11's, each a leaf at a cut (`edge_A_B_j`, `j` the leaf's state), under the ghosts
+`kσ`
+gives, in the fast form (`edgeOk2_of_edgeOkF`), and the checks of lookup `i`'s walks, `i < 11` (`hd_G`, `hd_M`,
+`hd_Z`),
 and of `clmul`'s calls (`hd_T`).
 -/
 

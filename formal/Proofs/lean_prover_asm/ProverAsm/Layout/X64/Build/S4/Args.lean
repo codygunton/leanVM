@@ -130,8 +130,8 @@ theorem CtxWords.agree {d d' : DataMem} {c : BitVec 64} {kind : TableKind} {fa :
     usize_ag hag h48 (by omega), usize_ag hag h56 (by omega), usize_ag hag h64 (by omega),
     usize_ag hag h72 (by omega), usize_ag hag h80 (by omega), usize_ag hag h88 (by omega)⟩
 
-/-- **The `FillCtx`'s words at `1344(%rsp)`** (the frame from `b`, `1352` into region 0) at a leaf that passes
-`ctx4`: the padding row's `Vec` (ghosts 223 to 225), the trace and the memory (in the execution, region 1), `gpow`
+/-- **The `FillCtx`'s words at `1344(%rsp)`** (the frame from `b`, `1352` into region 0) at a leaf of the
+fill's call: the padding row's `Vec` (ghosts 223 to 225), the trace and the memory (in the execution, region 1), `gpow`
 (22, 26), the instructions (221, 21), the `KECCAK` input lanes (204 and `50 << g 93`) and the height
 (`1 << g (44 + t)`), each `fa`'s. -/
 theorem ctxWords4 [Kraken.Labels] {t : Nat} {env : Env} {Sy : SState} {d : MachineData}
@@ -172,7 +172,8 @@ theorem ctxWords4 [Kraken.Labels] {t : Nat} {env : Env} {Sy : SState} {d : Machi
 def winAddr (d : DataMem) (wa : BitVec 64) (t i : Nat) : BitVec 64 :=
   BitVec.ofNat 64 (wordOf d (off wa (16 * (globalColumnBases.getD t 0 + i))) 8)
 
-/-- Table `t`'s windows at its fill's call: window `i`'s address in the windows at `wa` and its length, the model's. -/
+/-- Table `t`'s windows at its fill's call: window `i`'s address in the windows at `wa` and its length, the model's.
+-/
 def winsOf (d : DataMem) (wa : BitVec 64) (wins : Array Win) (t : Nat) : List (BitVec 64 × Nat) :=
   (List.range (kindOf t).nCommittedColumns).map fun i ↦ (winAddr d wa t i, (tableWin wins t i).len)
 

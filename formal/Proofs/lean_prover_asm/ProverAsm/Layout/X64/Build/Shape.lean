@@ -156,8 +156,8 @@ theorem tau_le_mu (logBc logMem : Nat) (rows : Vector Nat 6) {t : Nat} (ht : t <
     rw [hks, layoutKappas, ProverAsm.Model.Orch.columnKappas_getD _ _ _ ht hi] at h1
     exact h1
 
-/-- **`layoutOf`'s shifts fit in 64 bits** at `mu ≤ MAX_STACKED_LOG`: each table's height (`tau_le_mu`) and each placed
-column's log-size (`kappa_le_stackLog`) is at most the stack's, at most `30`. -/
+/-- **`layoutOf`'s shifts fit in 64 bits** at `mu ≤ MAX_STACKED_LOG`: each table's height (`tau_le_mu`) and each
+placed column's log-size (`kappa_le_stackLog`) is at most the stack's, at most `30`. -/
 theorem shiftsFit_of_layoutOf {logBc logMem : Nat} {rows : Vector Nat 6}
     (hmu : (ProverAsm.Model.Layout.layoutOf logBc logMem rows).shape.mu ≤ Whir.maxLogStack) :
     ShiftsFit (ProverAsm.Model.Layout.layoutOf logBc logMem rows) := by

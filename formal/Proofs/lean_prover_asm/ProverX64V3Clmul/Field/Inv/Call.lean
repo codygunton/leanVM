@@ -236,7 +236,8 @@ theorem regions_apart (hpre : InvPre m0) {c : Cut} (hrs : c.rs = invRs) {g : Nat
 
 /-- **What `F64::inv` accesses lies in `Rd` and `Wr`**: its stack and return address in both, its tables in `Rd`. -/
 @[expose] def InvIn [Kraken.Labels] (Rd Wr : BitVec 64 → Prop) (m : MachineData) : Prop :=
-  (∀ i < invStack + 8, Rd (stackBelow m invStack + BitVec.ofNat 64 i) ∧ Wr (stackBelow m invStack + BitVec.ofNat 64 i)) ∧
+  (∀ i < invStack + 8, Rd (stackBelow m invStack + BitVec.ofNat 64 i) ∧ Wr
+      (stackBelow m invStack + BitVec.ofNat 64 i)) ∧
     (∀ i < 6144, Rd (addrOf frobLabel + BitVec.ofNat 64 i)) ∧ ∀ i < 16, Rd (addrOf spillLabel + BitVec.ofNat 64 i)
 
 variable {Rd Wr : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}

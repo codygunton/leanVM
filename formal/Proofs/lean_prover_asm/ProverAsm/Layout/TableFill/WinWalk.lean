@@ -9,9 +9,11 @@ public import Elf.X64.Sym.Cfg.Rt
 A fill's windows' checks (`WinSite`): after window `j`'s test (`1 ≤ j < n`), the cut `cw j ne` (`ne` for a nonempty
 window); after the last, `cJ`. Each cut's walk ends at the next window's cuts, at the checks'
 end, or at a panic site that `Entry` makes unreachable (`panics`, the leaf's conditions contradicting it: a nonempty
-window's length not the height, the column count not `n`). `WinSite.leafOk` checks a leaf: an edge to the next cut with
+window's length not the height, the column count not `n`). `WinSite.leafOk` checks a leaf: an edge to the next cut
+with
 the ghosts `σW` (window `j`'s tag and address, the next window's length), its frame covered, the leaf's conditions
-saying what the next cut's test is. `WinSite.chain`: from `cw 1 ne` the run reaches `cJ` with every window tested, when
+saying what the next cut's test is. `WinSite.chain`: from `cw 1 ne` the run reaches `cJ` with every window tested,
+when
 each walk's leaves pass `leafOk` (`WinSite.Walks`).
 -/
 
@@ -108,7 +110,8 @@ def shapeOk (B : Cut2) : Bool :=
 
 /-- **The site's static checks**: the cuts' shapes, the empty windows' ghosts. -/
 def Ok : Bool :=
-  decide (0 < W.O.fsz) && (List.range' 1 (W.n - 1)).all (fun j => W.shapeOk (W.cw j true) && W.shapeOk (W.cw j false)) &&
+  decide (0 < W.O.fsz) && (List.range' 1 (W.n - 1)).all (fun j => W.shapeOk (W.cw j true) && W.shapeOk
+      (W.cw j false)) &&
     W.shapeOk W.cJ && (List.range W.n).all (fun j => (W.σE j).all (·.1 == W.G.a + j)) && W.shapeOk W.head &&
     decide (1 < W.n) && decide (W.xH.map (·.1)).Nodup && W.xH.all (fun q => decide (26 ≤ q.1) && q.1 != W.G.h &&
       (List.range (W.n + 1)).all fun j => q.1 != W.G.t + j && q.1 != W.G.a + j && q.1 != W.G.l + j)
@@ -260,7 +263,8 @@ theorem head_panic (hn : W.n = c.n) (h1 : 0 < W.n) (hrows : W.O.rowsLen = traceR
 omit hS in
 /-- **No run reaches the padding row's `panic_bounds_check`**: at a cut with the head's regions and aliases, its
 leaf's conditions say the padding row is shorter than its `n` words, which `Entry`'s padding row contradicts. -/
-theorem pad_panic {O : Offs} (hO : O.fsz ≤ c.S) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+theorem pad_panic {O : Offs} (hO : O.fsz ≤ c.S) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat →
+    BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) A P g st) (hAr : A.rs = rsH O)
     (hAa : A.aliases = aliasH O) (hAd : ∀ q ∈ A.dirty, q = (0, 0, O.fsz) ∨ q = (10, 0, 8)) {n : Nat}
     (hpad : c.kind.padding.size = n) {cs : List (SBool × Bool)} (hcs : CondsOk (A.envAt k g st.data) cs)
@@ -281,7 +285,8 @@ theorem pad_panic {O : Offs} (hO : O.fsz ≤ c.S) {A : Cut2} {P : (Nat → BitVe
 the last, the checks' end, every window up to the next tested. -/
 theorem WinSite.step (hW : W.Ok = true) (hn : W.n = c.n) (hG : W.G.Ok c.n) {code : List Directive}
     {jt : List (Nat × Nat)} {cuts : List Nat} (hp : Placed code k) (hws : W.Walks code jt cuts)
-    {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XStable W.O c W.G X) {j : Nat} {ne : Bool} (hj1 : 1 ≤ j) (hjn : j < W.n)
+    {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XStable W.O c W.G X) {j : Nat} {ne : Bool} (hj1 : 1 ≤ j)
+        (hjn : j < W.n)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 W.O.fsz (Out W.O c) (fun _ _ => False) (W.cw j ne) (fun g d => WinsP W.G c j (some ne) g ∧ X g d)
       g st) :

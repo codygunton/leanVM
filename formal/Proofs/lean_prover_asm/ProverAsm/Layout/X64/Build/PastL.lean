@@ -9,11 +9,13 @@ public import ProverX64V3Clmul.Mle.FillTab.Disp
 
 `Past` (`Past.lean`) has the workers' `SCRATCH` lines of the start and all blocks of the start live. After a dispatch
 whose claims allocate
-(`run`, D3) the lines are new and the old ones are gone, and from S4 on the fragment gives blocks back. `PastL` says it
+(`run`, D3) the lines are new and the old ones are gone, and from S4 on the fragment gives blocks back. `PastL` says
+it
 with the lines `l`, the
 blocks `fr` given back so far (some of `a.taken`) and the bytes `Ex` of `TABLES` that a fill may have changed.
 
-- `Past.toL`, `PastLAt.toPast`: `Past` is `PastL` at the start's lines, with no block given back and no byte of `TABLES`
+- `Past.toL`, `PastLAt.toPast`: `Past` is `PastL` at the start's lines, with no block given back and no byte of
+  `TABLES`
 changed.
 - `PastLAt.of_parts`: `PastL` from its facts about the memory, the runtime, the pool's words and the lines.
 - `PastLAt.step`: across code that does not dispatch; `PastLAt.write`: across writes; `PastLAt.call`: across a call
@@ -288,7 +290,8 @@ theorem static_dispatch (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc pr
   · exact hx.1 ho
   · exact unm_none hu hm
 
-/-- A byte that neither code that dispatches nor the fragment writes: data memory, none of the runtime's, of the stack,
+/-- A byte that neither code that dispatches nor the fragment writes: data memory, none of the runtime's, of the
+stack,
 the frame and `IN_TASK`. -/
 theorem off_dispatch (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) {it q : BitVec 64}
     (hq : ¬ (DispatchMem S σ0 pool wp T sc m0 q ∨ Fragment.InFrag m0 2888 q ∨ InRange it 1 q)) :

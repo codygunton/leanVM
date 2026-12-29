@@ -57,9 +57,9 @@ theorem dropTrace_held (h : DropTraceSpecNoStop (rt.hold H) S) (σ : RtState) :
     · exact hF.vis r (h6 r hr).1 (hv r hr) i hi hf
   refine (h (σ.hold H) m ⟨h1.hold hF, h2, h3, h4, hreg,
     fun b hb ↦ ⟨mem_hold.mpr ⟨(h6 b hb).1, hv b hb⟩, (h6 b hb).2⟩⟩).mono
-    fun _ ⟨a, b, σ', p1, p2, p3⟩ ↦ ?_
+    fun _ ⟨a, b, ⟨σ', p1, p2, p3⟩, _⟩ ↦ ?_
   obtain ⟨r, rfl, hr, hH⟩ := RtPostRel.unhold p1 hF
-  refine ⟨a, b, r, hr, fun b hb ↦ ?_, fun b hb hn ↦ ?_, p3.1, hH⟩
+  refine ⟨a, b, r, hr, fun b hb ↦ ?_, fun b hb hn ↦ ?_, p3, hH⟩
   · by_cases hL : b ∈ H.L
     · exact (hF.hid b hL).1
     · exact (mem_hold.mp (mem_of_foldl_erase _ _ (p2 ▸ mem_hold.mpr ⟨hb, hL⟩))).1

@@ -174,7 +174,8 @@ theorem step_cK_of (hJ : Start J) (hp : Placed code k) (hkf : ProverAsm.Keccak.X
   have hC2 : Common J (gC σ cRes [] E st2.data) st2.data := by
     refine common_call hJ hSk hrsp1 hC1 (W := fun a => InRange (rspOf J.m0 + BitVec.ofNat 64 o) 200 a)
       (fun a ha => ?_) (keep_off hJ (by omega) fun p hp => .inl (Nat.le_trans
-        ((by decide : ∀ o ∈ keep, o.1 + o.2 ≤ 2944) p hp) (by omega))) hso2 (hdf2.trans hC1.2.1.symm) fun x hx => ek _ x (List.mem_append_left _ (keepG_postKeep hx))
+        ((by decide : ∀ o ∈ keep, o.1 + o.2 ≤ 2944) p hp) (by omega))) hso2
+            (hdf2.trans hC1.2.1.symm) fun x hx => ek _ x (List.mem_append_left _ (keepG_postKeep hx))
     have hfnw := hJ.frame_noWrap
     unfold NoWrap at hfnw hnw
     unfold InFrameB

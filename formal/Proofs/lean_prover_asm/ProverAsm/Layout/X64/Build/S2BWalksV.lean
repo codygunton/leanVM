@@ -22,7 +22,8 @@ theorem wWinV_ok : ∀ k ≤ 12, walkOkBG (cWinV k) (tgtWinV k) (fWinV k) = true
   intro k hk
   rcases (show k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 ∨ k = 8 ∨ k = 9 ∨ k = 10 ∨ k = 11 ∨
     k = 12 by omega) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  exacts [wWinV0_ok, wWinV1_ok, wWinV2_ok, wWinV3_ok, wWinV4_ok, wWinV5_ok, wWinV6_ok, wWinV7_ok, wWinV8_ok, wWinV9_ok, wWinV10_ok, wWinV11_ok, wWinV12_ok]
+  exacts [wWinV0_ok, wWinV1_ok, wWinV2_ok, wWinV3_ok, wWinV4_ok, wWinV5_ok, wWinV6_ok, wWinV7_ok, wWinV8_ok,
+      wWinV9_ok, wWinV10_ok, wWinV11_ok, wWinV12_ok]
 
 end
 

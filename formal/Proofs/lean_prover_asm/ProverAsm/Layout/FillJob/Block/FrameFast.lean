@@ -6,7 +6,8 @@ public import Elf.X64.Sym.Mem
 /-!
 # A leaf's writes in the frame: `Shape.frameOk`'s form for the kernel
 
-`Shape.frameOk` searches a leaf's writes once for each byte of the live slots and of the buffer. `Shape.frameOkF` compares
+`Shape.frameOk` searches a leaf's writes once for each byte of the live slots and of the buffer. `Shape.frameOkF`
+compares
 each write's range with each of those ranges once. `Shape.frameOk_of_F` gives `frameOk` back.
 -/
 

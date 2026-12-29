@@ -37,12 +37,15 @@ sym_walk wSlot := run code (jumpTable code) [] slot.i slot.S
 
 variable [Host] {k : Nat} {Stp : MachineState → Prop}
 
+/-- `add_root` returned from the entry as `AddRootSpec` says, the proof's capacity as `c.Cap` says. -/
+abbrev RetP (c : Call) (st : MachineState) : Prop :=
+  st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
+    AddRootPost c.rt c.S c.σ c.sponge c.proof c.openings c.h c.root c.m0 st.data ∧
+    ∃ n, WordAt st.data.dmem (c.ps + BitVec.ofNat 64 proofOff) 8 n ∧ c.Cap n
+
 /-- `add_root` returned from the entry as `AddRootSpec` says, the proof's capacity as `c.Cap` says, or stopped as `Stp`
 says. -/
-def Done (Stp : MachineState → Prop) (c : Call) (st : MachineState) : Prop :=
-  (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-    AddRootPost c.rt c.S c.σ c.sponge c.proof c.openings c.h c.root c.m0 st.data ∧
-    ∃ n, WordAt st.data.dmem (c.ps + BitVec.ofNat 64 proofOff) 8 n ∧ c.Cap n) ∨ Stp st
+def Done (Stp : MachineState → Prop) (c : Call) (st : MachineState) : Prop := RetP c st ∨ Stp st
 
 /-- **`do_reserve_and_handle` on the proof's `Vec` when it is full**, from a runtime `rt` that holds at the entry to the
 call's `c.rt`:
@@ -51,6 +54,40 @@ def Grows (Stp : MachineState → Prop) (c : Call) : Prop :=
   c.Cap c.h.proof.cap.toNat ∧ ∃ rt : Runtime, rt.Inv c.σ c.m0.dmem ∧
     (c.h.proof.cap.toNat < c.proof.length + 32 →
       ProverAsm.Runtime.X64.ReserveFs.ReserveIn Stp c.Cap rt c.rt c.S c.σ c.h.proof c.proof.length 32)
+
+/-- What `do_reserve_and_handle` called from `m` returns, as `ReserveIn` says: its return, RSP 8 above, the proof's `Vec`
+grown to a capacity that meets `B`. -/
+abbrev RetCaseK (B : Nat → Prop) (rt' : Runtime) (S : Nat) (σ : RtState) (h : VecHdr) (m : MachineData)
+    (st2 : MachineState) : Prop :=
+  st2.pc = retOf m ∧ rspOf st2.data = rspOf m + 8#64 ∧
+    ProverAsm.Statement.RawVec.GrownPost 1 1 rt' S σ h
+      (fun c ↦ (reg m .rsi).toNat + (reg m .rdx).toNat ≤ c ∧ B c) (reg m .rsi).toNat m st2.data
+
+/-- **`ReserveIn` with the stop told with the continuation**: at the entry `m` of the callee (return address `ra`), given
+that every return goes on to `P`, the run reaches `P` or `W P`. `ReserveIn.toK` is the call as `ReserveIn` has it. -/
+def ReserveInK (W : (MachineState → Prop) → MachineState → Prop) (B : Nat → Prop) (rt rt' : Runtime) (S : Nat)
+    (σ : RtState) (h : VecHdr) (len add ra : Nat) (rdi : BitVec 64) : Prop :=
+  ∀ m, ProverAsm.Statement.RawVec.ReservePreFor 1 1 false rt S σ h m → (reg m .rsi).toNat = len →
+    (reg m .rdx).toNat = add → retOf m = Host.addrOf ra → reg m .rdi = rdi → ∀ P : MachineState → Prop,
+    (∀ st2, RetCaseK B rt' S σ h m st2 → Eventually (step1 Host.exe) P st2) →
+    Eventually (step1 Host.exe) (fun s => P s ∨ W P s) ⟨m, Kraken.label! reserveSym⟩
+
+theorem reserveIn_toK {Stp : MachineState → Prop} {B : Nat → Prop} {rt rt' : Runtime} {S : Nat} {σ : RtState}
+    {h : VecHdr} {len add ra : Nat} {rdi : BitVec 64}
+    (hR : ProverAsm.Runtime.X64.ReserveFs.ReserveIn Stp B rt rt' S σ h len add) :
+    ReserveInK (fun _ => Stp) B rt rt' S σ h len add ra rdi :=
+  fun m h1 h2 h3 _ _ _ K => (hR m h1 h2 h3).bind fun st2 hs =>
+    hs.elim (fun r => (K st2 r).mono fun _ h => .inl h) fun s => .done _ (.inr s)
+
+/-- `Grows` with the stop told with the continuation (`W`), the call's return address `k + 77`. -/
+def GrowsK (W : (MachineState → Prop) → MachineState → Prop) (k : Nat) (c : Call) : Prop :=
+  c.Cap c.h.proof.cap.toNat ∧ ∃ rt : Runtime, rt.Inv c.σ c.m0.dmem ∧
+    (c.h.proof.cap.toNat < c.proof.length + 32 →
+      ReserveInK W c.Cap rt c.rt c.S c.σ c.h.proof c.proof.length 32 (k + 77) (c.ps + BitVec.ofNat 64 proofOff))
+
+theorem Grows.toK {Stp : MachineState → Prop} {c : Call} (k : Nat) (h : Grows Stp c) :
+    GrowsK (fun _ => Stp) k c :=
+  by obtain ⟨hc, rt, hi, hR⟩ := h; exact ⟨hc, rt, hi, fun hl => reserveIn_toK (hR hl)⟩
 
 /-- What the run may have released: the runtime's memory and the proof's old block. -/
 abbrev ProofRel (c : Call) : BitVec 64 → Prop := fun p => c.σ.own p ∨ InRegions c.old p
@@ -62,7 +99,7 @@ abbrev slotLim : List (Nat × Nat × Nat) := [(1, 256, 264), (3, 0, 32)]
 return, as `AddRootPost` says. -/
 theorem slot_spec (hp : Placed code k) {c : Call} (he : Entry c)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize slot (X c) (Pt c) g st (rtRel (ProofRel c))) :
-    Eventually (step1 Host.exe) (Done Stp c) st := by
+    Eventually (step1 Host.exe) (RetP c) st := by
   obtain ⟨⟨⟨σ', pv, mid, hg22⟩, hdf⟩, hg23⟩ := hA.p
   have hpsNO := he.psNO
   have hpsMap := he.psMap
@@ -71,7 +108,7 @@ theorem slot_spec (hp : Placed code k) {c : Call} (he : Entry c)
   have hwf := hA.wf
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   refine At.walk hp hA wSlot (by simp [AllOf, Stop.RetOk])
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl ?_), trivial⟩
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ?_, trivial⟩
   obtain ⟨hpc', hrsp, hsaved, hsame⟩ := hA.exit_rel hm hpc (lim := slotLim) (by decide +kernel)
   have hs : SameOutside st.data.dmem st'.data.dmem (InLim (slot.envAt k g st.data) slotLim) :=
     hm.sameOutside_within hwf (by decide +kernel)
@@ -357,7 +394,7 @@ theorem Mid.loads [Kraken.Labels] {c : Call} {σ' : RtState} {pv : VecHdr} {d : 
 /-- **From `grown`**: the length reloaded, `slot`. -/
 theorem grown_spec (hp : Placed code k) {c : Call} (he : Entry c)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize grown (X c) (Pg c) g st (rtRel (ProofRel c))) :
-    Eventually (step1 Host.exe) (Done Stp c) st := by
+    Eventually (step1 Host.exe) (RetP c) st := by
   obtain ⟨⟨σ', pv, mid, hg22⟩, hdf⟩ := hA.p
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   refine At.walk hp hA wGrown (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩

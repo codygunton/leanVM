@@ -9,7 +9,8 @@ public import ProverAsm.Layout.X64.Build.Kit
 
 - `head_run`, 1856 to 1892 or 2003: the environment of `witness::run`'s job goes into the frame, `IN_TASK` is set (its
 `panic_fmt` is not
-  reachable: it was clear), and `TOPOLOGY` (built) and the inputs choose the path: the dispatch only with two threads or
+  reachable: it was clear), and `TOPOLOGY` (built) and the inputs choose the path: the dispatch only with two threads
+  or
   more.
 - `inl_run`, 2003 to the trampoline's entry: `parallel::for_each` of the job, all tasks as one claim.
 -/
@@ -48,7 +49,8 @@ def headRegs : List (Reg64 × Sym) :=
   [(.rsp, .ptr 0 0), (.rbx, .reg .rbx), (.r12, .reg .r12), (.r13, .reg .r13), (.r14, .load 0 224 8),
       (.r15, .load 0 160 8)]
 
-/-- **A leaf of the head's walk**: one of the two paths with the environment written, or a panic whose test cannot hold.
+/-- **A leaf of the head's walk**: one of the two paths with the environment written, or a panic whose test cannot
+hold.
 -/
 def headLeaf (lf : Leaf) : Bool :=
   isAt lf.stop && (((decide (lf.stop = .at 2003) || decide (lf.stop = .at 1892) && lf.conds.contains twoU) &&

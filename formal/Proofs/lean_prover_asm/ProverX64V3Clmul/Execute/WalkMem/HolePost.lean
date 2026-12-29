@@ -2,13 +2,14 @@ module
 
 public import ProverX64V3Clmul.Execute.Holed
 public import ProverX64V3Clmul.Execute.WalkMem.Contract
+public import ProverX64V3Clmul.Execute.WalkMem.ContractIn
 public import ProverX64V3Clmul.Execute.SegWalk.Swap
 
 /-!
 # `walk::<Mem>` leaves the hole alone (x86-64)
 
-`WalkMemSpec.of_holed`: `walk::<Mem>`'s contract (`WalkMemSpec`, with `HoleKept`) from its return
-(`WalkMemRetSpec`) at every runtime `rt.holed H` that also owns bytes `H` of the hole
+`WalkMemSpecIn.of_holed`: `walk::<Mem>`'s contract (`WalkMemSpecIn`, with `HoleKept`) from its return
+(`WalkMemRetSpecIn`) at every runtime `rt.holed H` that also owns bytes `H` of the hole
 (`ProverAsm/Runtime/Holed.lean`). The loop and its handlers carry no hole: at `H` the hole's bytes
 unmapped at the entry, the runtime's invariant at the return says they are unmapped still.
 
@@ -137,8 +138,8 @@ theorem WalkMemRet.unholed (hH : ∀ p, H p → m.dmem.get? p = none)
     fun tb ht ↦ (htb tb (dlogTableAt_holed hH ht)).imp_left dlogTableAt_unholed, hres⟩, hH'⟩
 
 /-- **`walk::<Mem>`'s contract from its return at the runtimes that also own bytes of the hole.** -/
-theorem WalkMemSpec.of_holed (h : ∀ H, (∀ p, H p → InHole p) → WalkMemRetSpec K (rt.holed H) S) :
-    WalkMemSpec K rt S := by
+theorem WalkMemSpecIn.of_holed (h : ∀ H, (∀ p, H p → InHole p) → WalkMemRetSpecIn K (rt.holed H) S) :
+    WalkMemSpecIn K rt S := by
   intro σ plan prog x es stop bl tb hin m P
   have hH : ∀ p, InHole p ∧ m.dmem.get? p = none → m.dmem.get? p = none := fun _ h ↦ h.2
   refine (h (fun p ↦ InHole p ∧ m.dmem.get? p = none) (fun _ h ↦ h.1) _ plan prog x es stop bl tb hin m
@@ -151,6 +152,6 @@ end
 
 end
 
-#guard_axioms WalkMemSpec.of_holed
+#guard_axioms WalkMemSpecIn.of_holed
 
 end ProverX64V3Clmul.Execute.WalkMem

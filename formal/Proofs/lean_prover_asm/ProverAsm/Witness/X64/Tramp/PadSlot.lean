@@ -403,7 +403,8 @@ end
 
 /-! ## What the slots access -/
 
-/-- **What a padding task's slot loop accesses**: the frame and the stack below it, and block `t` of each slot of the column; it only
+/-- **What a padding task's slot loop accesses**: the frame and the stack below it, and block `t` of each slot of the
+column; it only
 reads the padding lanes and `memcpy`'s GOT slot. -/
 public structure SlotsIn [Kraken.Labels] (Rd Wr : BitVec 64 → Prop) (x : PadCtx) : Prop where
   stk : ∀ q, InRange (x.f - BitVec.ofNat 64 (x.S + 8)) (x.S + 8 + 1312) q → Rd q ∧ Wr q
@@ -528,7 +529,8 @@ theorem slot_checks (hp : Placed code k) (hx : PadOk x) (hin : SlotsIn Rd Wr x) 
       reg st.data .rbp = reg d .rbp ∧ 512 * (s + 1) ≤ x.padLen ∧ st.data.dmem = d.dmem)
       ⟨d, Host.addrOf (k + slotAt)⟩ := by
   have hwf := rGot_wf (t := hT) (vars := hVars x s) (ret := (Host.addrOf (k + 890)).toBitVec) hx h.stk h.got rfl
-  refine walk_thenRun hp wH hwf (.of ⟨ProverAsm.Runtime.rwIn (hin.frame hx), ProverAsm.Runtime.roIn (show 1 ∈ [1] by decide) hin.got, trivial⟩)
+  refine walk_thenRun hp wH hwf (.of ⟨ProverAsm.Runtime.rwIn (hin.frame hx), ProverAsm.Runtime.roIn (show 1 ∈
+      [1] by decide) hin.got, trivial⟩)
     ⟨rfl, rfl, trivial, trivial⟩ rfl (head_match h)
     ⟨fun st ⟨_, hc, _⟩ ↦ (?_ : False).elim, fun st ⟨_, hc, _⟩ ↦ (?_ : False).elim, fun st hl ↦ ?_, trivial⟩
   · have hc1 := hc.1
@@ -958,7 +960,8 @@ theorem slot_copy1 (hp : Placed code k) (hmc : rt.budget ≤ x.S) (hx : PadOk x)
   have N := slotNums hx h.slot hpad
   have hwf := rGot_wf (t := h2T) (vars := h2Vars x s) (ret := (Host.addrOf (k + 815)).toBitVec) hx
     h.stk h.got rfl
-  refine walk_thenRun hp wH2 hwf (.of ⟨ProverAsm.Runtime.rwIn (hin.frame hx), ProverAsm.Runtime.roIn (show 1 ∈ [1] by decide) hin.got, trivial⟩)
+  refine walk_thenRun hp wH2 hwf (.of ⟨ProverAsm.Runtime.rwIn (hin.frame hx), ProverAsm.Runtime.roIn (show 1 ∈
+      [1] by decide) hin.got, trivial⟩)
     ⟨rfl, trivial⟩ rfl (h2_match h hrdi) ⟨fun st1 hl ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hl
   obtain ⟨L1, L2, L3, L4, L5, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L16⟩ := wH2_leaf
@@ -1027,7 +1030,8 @@ theorem slot_copy1 (hp : Placed code k) (hmc : rt.budget ≤ x.S) (hx : PadOk x)
   have hdN := N.dN; have hdB := N.dB; have hpN := N.pN; have hpB := N.pB; have hhl := N.hlt
   have hcp := hx.colPad; have hcs := hx.colStk N.slotPos
   unfold Apart at hcp hcs
-  have hDmap : ∀ {dd : DataMem}, Kept d.dmem dd → ∀ {o n' : Nat}, o + n' ≤ 4096 → Mapped dd (x.D s + BitVec.ofNat 64 o) n' :=
+  have hDmap : ∀ {dd : DataMem}, Kept d.dmem dd → ∀ {o n' : Nat}, o + n' ≤ 4096 → Mapped dd
+      (x.D s + BitVec.ofNat 64 o) n' :=
     fun hk _ _ hle ↦ ((h.colMap s h.slot).shift hle).of_kept hk
   have hPmap : ∀ {dd : DataMem}, Kept d.dmem dd → ∀ {o n' : Nat}, 4096 * s + o + n' ≤ 8 * x.padLen →
       Mapped dd (x.P s + BitVec.ofNat 64 o) n' := fun hk o n' hle ↦ by
@@ -1105,7 +1109,8 @@ theorem slot_copy1 (hp : Placed code k) (hmc : rt.budget ≤ x.S) (hx : PadOk x)
     · exact hr13
     · exact hr12
     · exact hrbx
-  refine walk_thenRun hp wM1 hwf2 (.of ⟨ProverAsm.Runtime.rwIn (hin.frame hx), trivial⟩) ⟨trivial, trivial⟩ hpc2 hm2 ⟨fun st3 hl ↦ ?_, trivial⟩
+  refine walk_thenRun hp wM1 hwf2 (.of ⟨ProverAsm.Runtime.rwIn (hin.frame hx), trivial⟩) ⟨trivial, trivial⟩ hpc2 hm2
+      ⟨fun st3 hl ↦ ?_, trivial⟩
   obtain ⟨hm3, -, hpc3⟩ := hl
   obtain ⟨M0, M1, M2, M3, M4, M5, M6, M7, M8⟩ := wM1_leaf
   have hmem3 : st3.data.dmem = st2.data.dmem := hm3.dmem_eq_ro hwf2 M0
@@ -1125,7 +1130,8 @@ theorem slot_copy1 (hp : Placed code k) (hmc : rt.budget ≤ x.S) (hx : PadOk x)
   obtain ⟨d3, pc3⟩ := st3
   simp only [Stop.Ok] at hpc3
   subst hpc3
-  refine (toRun (padLoop_spec hp hlok (fun q hq ↦ hin.dst h.slot (by omega) hq) (fun q hq ↦ hin.src hx N (by omega) hq) N.Bpos
+  refine (toRun (padLoop_spec hp hlok (fun q hq ↦ hin.dst h.slot (by omega) hq) (fun q hq ↦ hin.src hx N
+      (by omega) hq) N.Bpos
     hhead)).monoR fun st4 ⟨hpc4, c34, s34, k34, kp34⟩ ↦ ⟨hpc4, ?_⟩
   -- The two copies joined.
   obtain ⟨nwD, nwP, apDP⟩ := slot_noWrap hx N
@@ -1198,7 +1204,8 @@ theorem slot_tail (hp : Placed code k) (hmc : rt.budget ≤ x.S) (hx : PadOk x) 
     · simp only [xT, List.mem_singleton] at hw
       subst hw
       exact got_known got4 hi
-  refine walk_thenRun hp wX hwf (.of ⟨ProverAsm.Runtime.rwIn (hin.frame hx), ProverAsm.Runtime.roIn (show 1 ∈ [1] by decide) hin.got, trivial⟩)
+  refine walk_thenRun hp wX hwf (.of ⟨ProverAsm.Runtime.rwIn (hin.frame hx), ProverAsm.Runtime.roIn (show 1 ∈
+      [1] by decide) hin.got, trivial⟩)
     ⟨rfl, trivial⟩ rfl hm4 ⟨fun st5 hl ↦ ?_, trivial⟩
   obtain ⟨hm5, -, hpc5⟩ := hl
   obtain ⟨X1, X2, X3, X4, X5, X6⟩ := wX_leaf
@@ -1321,7 +1328,8 @@ theorem slot_tail (hp : Placed code k) (hmc : rt.budget ≤ x.S) (hx : PadOk x) 
     have hmem7 : st7.data.dmem = st6.data.dmem := hm7.dmem_eq_ro hwf6 Q0
     refine ⟨⟨hmem7 ▸ c06, hmem7 ▸ s06, hmem7 ▸ k06, (hm7.regs _ _ Q1).trans (rsp_evalF.trans F_add_8),
       (hm7.regs _ _ Q2).trans rbp6, hm7.df.trans hdf6, hpad⟩, hmem7⟩
-  refine walk_thenRun hp wM2 hwf6 (.of ⟨ProverAsm.Runtime.rwIn (hin.frame hx), trivial⟩) ⟨trivial, trivial, trivial⟩ hpc6 hm6
+  refine walk_thenRun hp wM2 hwf6 (.of ⟨ProverAsm.Runtime.rwIn (hin.frame hx), trivial⟩) ⟨trivial, trivial,
+      trivial⟩ hpc6 hm6
     ⟨fun st7 ⟨hm7, hc7, hpc7⟩ ↦ ?_, fun st7 ⟨hm7, hc7, hpc7⟩ ↦ ?_, trivial⟩
   · obtain ⟨hstep, hmem7⟩ := common st7 hm7
     have hc1 := hc7.1

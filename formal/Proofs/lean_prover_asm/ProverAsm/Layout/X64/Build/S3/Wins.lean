@@ -11,7 +11,8 @@ import Mathlib.Tactic.SplitIfs
 /-!
 # The windows that S3 hands out (x86-64)
 
-- `winsV`: the model's windows with the `KECCAK` words' redirected and `q_keccak`'s taken; `winsK`: its first `k` spare
+- `winsV`: the model's windows with the `KECCAK` words' redirected and `q_keccak`'s taken; `winsK`: its first `k`
+  spare
 slots handed out too. After all of them they are `build`'s (`winsK_all`).
 - `carve_win`: a window of `split_stack` is empty or lies in the stack `q`.
 - `winsAt_of`: the windows in memory from each column's two words; `leaf_word`: a word of a region after a walk.

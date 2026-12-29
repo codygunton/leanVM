@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.X64.Build.Jobs.Counters.Trampoline
+public import ProverAsm.Layout.X64.Build.Jobs.WordsEff
 public import ProverAsm.Runtime.Sites.WitnessBuild
 
 /-!
@@ -11,9 +12,9 @@ the `n` slots at `base` gets `gpow[bytecode_count[i]]`, in chunks of `w`.
 
 - `countersInv_of_mapped`: `CountersInv` needs only the bytes that the trampoline reads, and the job's bytes mapped;
 - `counters_dispatch`: the dispatch under `DrainSpecMachine`, from the trampoline's confined walk (`counters_run`), from
-the opening of the dispatch to the end of the site's wait;
+  the opening of the dispatch to the end of the site's wait;
 - `counters_end`: memory after it: every slot is the word of `gpow[bytecode_count[i]]`, every other byte as it was, but
-for the bytes that `drain` leaves unstated;
+  for the bytes that `drain` leaves unstated;
 - `counters_end_model`: with `gpow` and `bytecode_count` the run's (`gPowers r.span`, `r.bytecodeCount`) and `n` the
 bytecode's padded length, that word is word `i` of `BYTECODE_FINAL_COUNTERS` in `build`'s `Witness::columns`.
 -/
@@ -83,8 +84,8 @@ end
 /-! ## The dispatch -/
 
 /-- **The bytecode counters' dispatch from the pool's one contract**, from the opening of the dispatch to the end of the
-site's wait: the
-claims never stop (`CountersBound`): the site is at `out`, the wait over, and memory is as `DrainEnd` says. -/
+site's wait: the claims never stop (`CountersBound`): the site is at `out`, the wait over, and memory is as `DrainEnd`
+says. -/
 theorem counters_dispatch [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S T off : Nat}
     {cell wp : BitVec 64}
     (hd : DrainSpecMachine rt S cell off) (hS : 48 ≤ S) {σ : RtState} {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 ×
@@ -171,9 +172,8 @@ theorem counters_value {κ : Nat} {img : MemoryImage κ}
   exact h2
 
 /-- **The column is the model's**: with `gpow` and `bytecode_count` the run's and `n` the bytecode's padded length `2 ^
-logBytecode`, slot
-`i < n` of the column after the dispatch holds word `i` of `BYTECODE_FINAL_COUNTERS` in `build`'s `Witness::columns`,
-when its bytes are off what the dispatch leaves unstated. -/
+logBytecode`, slot `i < n` of the column after the dispatch holds word `i` of `BYTECODE_FINAL_COUNTERS` in `build`'s
+`Witness::columns`, when its bytes are off what the dispatch leaves unstated. -/
 theorem counters_end_model [Kraken.Labels] {κ : Nat} {img : MemoryImage κ}
     {acc : Rows} {bytecode : List K} {L : Protocol.Verifier.Layout}
     (hL : buildLayout bytecode κ (acc.tabs.toList.map (·.size)) = some L)

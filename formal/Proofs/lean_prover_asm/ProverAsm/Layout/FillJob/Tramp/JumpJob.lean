@@ -47,10 +47,12 @@ theorem frameAt : ∀ x : Ctx, x.kind = .jump → ∀ t m, StdFrame O x t m → 
 section
 variable [Host] {k : Nat}
 
-/-- **`JUMP`'s fill's claims, confined**, under its block closure's contract, with `Sb` and `Sm` bytes of stack below its
+/-- **`JUMP`'s fill's claims, confined**, under its block closure's contract, with `Sb` and `Sm` bytes of stack below
+its
 frame. -/
 theorem jump_run (hp : Placed ProverX64V3Clmul.Witness.Closure2Closure2.code k) {rt : Runtime} {S Sb Sm : Nat}
-    (hspec : FillJobJump.JumpBlockIn rt Sb) (hmc : rt.budget ≤ Sm) (hS : O.fsz + Sb + Sm + 16 ≤ S) (T : Nat) (y : FillEnv)
+    (hspec : FillJobJump.JumpBlockIn rt Sb) (hmc : rt.budget ≤ Sm) (hS : O.fsz + Sb + Sm + 16 ≤ S) (T : Nat)
+        (y : FillEnv)
     (vt : BitVec 64) (a : FillArgs) (tb : List (BitVec 64 × Nat)) (cell : BitVec 64)
     {Stp : MachineState → Prop} (hst : FillStop a.trace a.prog Stp) :
     ClaimRunIn rt S T (fillJob .jump y.data vt a.height) cell (FillInv .jump y a tb) (FillBytes .jump y a tb)

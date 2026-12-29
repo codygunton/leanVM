@@ -254,7 +254,8 @@ variable [Host] {m0 : MachineData}
 /-- **A word's gather and transpose**: from the word loop's head (`126`) to the scatter (`484`),
 the frame's 64 words from `256` the lane and word's `sliceWord`; the registers of the head kept but
 R9 incremented. -/
-public theorem word_mid {Rd Wr : BitVec 64 → Prop} {k : Nat} (hp : Placed runCode k) (hpre : Pre m0) (hin : SliceIn Rd Wr m0) {l w : Nat} (hl : l < 25)
+public theorem word_mid {Rd Wr : BitVec 64 → Prop} {k : Nat} (hp : Placed runCode k) (hpre : Pre m0)
+    (hin : SliceIn Rd Wr m0) {l w : Nat} (hl : l < 25)
     (hw : w < 8) {m : MachineData} (h : WordInv m0 l w m) :
     Eventually (step1Acc Rd Wr Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 484) ∧ Base m0 st.data ∧
       reg st.data .rcx = reg m .rcx ∧ reg st.data .rax = reg m .rax ∧

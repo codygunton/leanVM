@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Layout.X64.Build.S2End
+public import ProverAsm.Layout.X64.Build.PastL
+public import ProverAsm.Layout.X64.Build.Front
 public import ProverAsm.Layout.X64.Build.PastStep
 public import ProverAsm.Layout.X64.Build.Front
 
@@ -125,8 +127,7 @@ theorem Blks.snoc (hb : Blks σs m0 gb L σ d) (hla : LiveApart σ d.dmem) (hx :
     exact live_disj hla (hb.1 y hy hp).1.1.1 hx.1.1.1 (hne y hy hp) h1 h2
 
 /-- **A block a call hands out is apart from `g_powers`' buffer**: the buffer was live before the call, the block was
-not, both are live after
-it. -/
+not, both are live after it. -/
 theorem gb_apart_new {g : Nat → BitVec 64} (hbuf : g 26 = 0 ∨ FreshK σs σ m0 (g 22,
     8 * (g 26).toNat) d) (hkl : ∀ y ∈ σ.live, y ∈ σ'.live)
     (hla : LiveApart σ' d'.dmem) (hx : x ∈ σ'.live) (hnx : x ∉ σ.live) : BlockApart x (gbOf g) := by
@@ -236,8 +237,7 @@ variable [Kraken.Labels] {rt₀ rt : Runtime} {S Sr : Nat} {σs σ σ' : RtState
   {a : BuildArgs} {m0 d d1 d2 : MachineData} {g : Nat → BitVec 64}
 
 /-- What a byte of the start's regions is: none of the start's runtime's, data memory at the start, in no block of
-`a.taken` and no scratch's
-line. -/
+`a.taken` and no scratch's line. -/
 abbrev StartByte (σs : RtState) (T : Nat) (sc : Scratches) (a : BuildArgs) (m0 : MachineData) (q : BitVec 64) : Prop :=
   ¬ σs.own q ∧ (m0.dmem.get? q).isSome ∧ (∀ x ∈ a.taken, ¬ InRange x.1 x.2 q) ∧ ∀ x ∈ sc.blocks T, ¬ InRange x.1 x.2 q
 
@@ -254,7 +254,8 @@ theorem kept_start (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBu
   obtain ⟨i, hi, rfl⟩ := List.mem_map.1 hx
   exact hl (.inl (.inr (.inr ⟨i, List.mem_range.1 hi, hin⟩)))
 
-/-- **A byte of a block handed out along the fragment** is none of the start's regions', and off the callees' stack. -/
+/-- **A byte of a block handed out along the fragment** is none of the start's regions', and off the callees' stack.
+-/
 theorem fresh_byte (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {x : BitVec 64 × Nat} (hf : FreshK σs σ m0 x d)
     {q : BitVec 64} (hq : InRange x.1 x.2 q) :
@@ -334,8 +335,7 @@ theorem writeP (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildL
     · exact hb.2.1 q hin hq
 
 /-- **The same across a call into the runtime**, entered at the frame's base with `Sr + 8 ≤ S` bytes: the caller gives
-it frame bytes and blocks
-apart from `g_powers`' buffer (`G'`), which it can unmap. -/
+it frame bytes and blocks apart from `g_powers`' buffer (`G'`), which it can unmap. -/
 theorem callP (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     (P : PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d1) (hD : Done g d1 (nOf g))
     (hbuf : g 26 = 0 ∨ FreshK σs σ m0 (g 22, 8 * (g 26).toNat) d1)
@@ -381,9 +381,8 @@ theorem outA_ok (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuild
     OutOk S σs m0 (OutA (tb + addrOf inTaskDtpoffLabel) m0) :=
   ⟨fun _ hq => outA_loose h hS8 (loose_own hq), fun _ hq hk => (keep_off h hS8 hk).2.2 hq⟩
 
-/-- **A call into the runtime as a `CallEff`**: the regions of the cut are off the runtime's memory, the callee's stack
-and the blocks `G'` given
-to it; the rest of what it is given is in the ranges `clim`. -/
+/-- **A call into the runtime as a `CallEff`**: the regions of the cut are off the runtime's memory, the callee's
+stack and the blocks `G'` given to it; the rest of what it is given is in the ranges `clim`. -/
 theorem callEffP (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     {Out : BitVec 64 → Prop} (hO : OutOk S σs m0 Out)
     (P : PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d1)
@@ -490,8 +489,8 @@ theorem atP_of
   · exact .inr (.inr (.inr h1))
 
 /-- **An edge between two cuts**: the target's regions from `p` on `Fresh2`, its aliases and bounds past the
-dispatch's, `X` to `X'` across the
-walk. The walk writes only the frame, `IN_TASK` and blocks handed out along the fragment (`hW`). -/
+dispatch's, `X` to `X'` across the walk. The walk writes only the frame, `IN_TASK` and blocks handed out along the
+fragment (`hW`). -/
 theorem edgeP (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {rA rB : List (Nat × Nat)}
     {ax : List (Sym × Nat × Int)} {bx : List (Sym × Nat)} (hAr : A.rs = rsD ++ rA)

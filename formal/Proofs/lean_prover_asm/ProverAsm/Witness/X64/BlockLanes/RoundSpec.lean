@@ -4,6 +4,7 @@ public import ProverAsm.Witness.X64.BlockLanes.RoundIota
 public import ProverAsm.Witness.X64.BlockLanes.Pieces
 public import ProverAsm.Witness.X64.Tramp.Round.Spec
 public meta import ProverAsm.Witness.X64.BlockLanes.RoundWalks
+import all ProverAsm.Witness.X64.Tramp.Round.Spec
 
 /-!
 # A round of `block_lanes_into`'s loop
@@ -149,7 +150,8 @@ theorem blRound_tail (hp : Placed code k) {m d3 : MachineData} {st u : BitVec 64
     fun i ↦ by rw [hrAddr, addr_add]
   have hio : BIotaOk d6 st (reg m .r12).toNat 0 C := by
     refine ⟨by decide, hr1, hr24, hax6, hcx6, (hkeep6 .r14 (by simp [iotaRegs])).trans h14r,
-      (hkeep36 .r13 (by simp [bChiRegs]) (by simp [iotaRegs])).trans h13, fun t ht ↦ ?_, hrNw, fun i hi ↦ hk6 _ (hstM i hi), hstNw,
+      (hkeep36 .r13 (by simp [bChiRegs]) (by simp [iotaRegs])).trans h13, fun t ht ↦ ?_, hrNw, fun i hi ↦ hk6 _
+          (hstM i hi), hstNw,
       apart_symm (apart_of_not_inRange (by decide) (by decide) hrNw hstNw fun i hi h ↦
         hrnot (8 * ((reg m .r12).toNat - 1) + i) (by rw [hrcl]; omega)
           (.inl (.inl (by rwa [hrcAddr] at h)))), fun j hj ↦ ?_⟩

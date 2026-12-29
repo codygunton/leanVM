@@ -66,8 +66,7 @@ theorem limB_cases (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBu
   · exact .inr (.inr (.inr (.inr hq)))
 
 /-- **A byte of a block handed out along the fragment**, apart from the allocations' `Vec` buffers, across a walk of
-the placements: the same, or in
-the cut's extra dirty ranges. -/
+the placements: the same, or in the cut's extra dirty ranges. -/
 theorem block_byte (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : At2 k m0 8 Out H A P g st rel)
     {xs : List (Nat × Nat)} {dx : List (Nat × Nat × Nat)} (hAr : A.rs = rsB xs)
@@ -120,8 +119,7 @@ theorem pairsB_walk (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveB
   · exact hdx _ hq (inR _ hi)
 
 /-- **A region of a cut of the placements up to the allocations'**, `g'` the source's below `165`: the start's bytes,
-or one of the `Vec`s'
-buffers, apart from a block `y` apart from those. -/
+or one of the `Vec`s' buffers, apart from a block `y` apart from those. -/
 theorem regLo (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {rel : Option

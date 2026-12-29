@@ -88,7 +88,8 @@ theorem length_flatMap_toBytes (l : List LeanVM.Parameters.K) :
     omega
 
 /-- `F64` words are data memory. -/
-theorem ks_mapped {a : BitVec 64} {xs : List LeanVM.Parameters.K} (h : KsAt d a xs) : Mapped d a (8 * xs.length) := fun i hi => by
+theorem ks_mapped {a : BitVec 64} {xs : List LeanVM.Parameters.K} (h : KsAt d a xs) : Mapped d a (8 * xs.length) :=
+    fun i hi => by
   have hl := length_flatMap_toBytes xs
   rw [h.2 i (by omega)]; rfl
 
@@ -163,7 +164,8 @@ theorem frame_mapped : Mapped c.m0.dmem (fb O c) (O.fsz + 8) := fun i hi => by
   have := he.rtPre.1.2.2 (c.S - O.fsz + i) (by omega)
   have e : rspOf c.m0 - BitVec.ofNat 64 c.S + BitVec.ofNat 64 (c.S - O.fsz + i) = fb O c + BitVec.ofNat 64 i := by
     apply BitVec.eq_of_toNat_eq
-    rw [toNat_add_ofNat _ _ (by rw [rsp_sub h0]; omega), rsp_sub h0, toNat_add_ofNat _ _ (by rw [fb_toNat he hS]; omega),
+    rw [toNat_add_ofNat _ _ (by rw [rsp_sub h0]; omega), rsp_sub h0, toNat_add_ofNat _ _
+        (by rw [fb_toNat he hS]; omega),
       fb_toNat he hS]
     omega
   rwa [e] at this
@@ -242,7 +244,8 @@ theorem MemAt.entry : MemAt c c.m0 := ⟨he.df, fun _ h => h, fun _ _ _ => rfl�
 omit hS in
 /-- **A byte of the `tls_index`** is off the stack, none of the runtime's and none of the bytes the fill writes. -/
 theorem tls_use {i : Nat} (hi : i < 16) :
-    c.Usable (addrOf inTaskTlsIndexLabel + BitVec.ofNat 64 i) ∧ ¬ InRegions c.ws (addrOf inTaskTlsIndexLabel + BitVec.ofNat 64 i) :=
+    c.Usable (addrOf inTaskTlsIndexLabel + BitVec.ofNat 64 i) ∧ ¬ InRegions c.ws
+        (addrOf inTaskTlsIndexLabel + BitVec.ofNat 64 i) :=
   he.src _ (.inr (.inr (.inr (.inr (.inr (inRange_add _ hi))))))
 
 omit hS in
@@ -296,7 +299,8 @@ theorem static_off [Kraken.Labels] {O : Offs} {c : Call} (he : Entry c) (hn : O.
 
 /-! ## The entry -/
 
-/-- The entry's regions: the frame, the context's 96 bytes, the windows' slices, the read-only data at their labels. -/
+/-- The entry's regions: the frame, the context's 96 bytes, the windows' slices, the read-only data at their labels.
+-/
 theorem c0_regions [Kraken.Labels] (O : Offs) (os : List Nat) (m0 : MachineData) :
     (c0 O os).regions (entryG m0 O.fsz labs) =
       [(rspOf m0 - BitVec.ofNat 64 O.fsz, O.fsz + 8), (reg m0 .rsi, 96), (reg m0 .rdx, 16 * O.nCols),

@@ -208,7 +208,8 @@ theorem stop_site (hp : Placed code k) : StopAt shape J k 931 :=
   stopAt hp wS931 fun lf hlf => by
     simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩
 
-/-- **A leaf at the panic of the `pc`'s check** (`931`), RSP 8 into the frame region, refuted by the rows' instructions:
+/-- **A leaf at the panic of the `pc`'s check** (`931`), RSP 8 into the frame region, refuted by the rows'
+instructions:
 a stop. -/
 theorem panic_leaf (hp : Placed code k) (hJ : Start J) (hc : RowCut c) (hA : At2 k J.m0 8 J.Out H0 c P g st)
     (hm : Match (c.envAt k g st.data) Sy st'.data) (hrsp : Sy.reg .rsp = some (.ptr 0 8))

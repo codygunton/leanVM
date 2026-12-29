@@ -129,7 +129,8 @@ theorem Copied.of_memcpy {S : Nat} {m m' : MachineData} (h : ProverAsm.Runtime.U
 
 section
 
-/-- **A loop of 64-byte copies** under any step relation `R`: from a head `Head c m` at offset `c` with `B - c = 64·(n + 1)`,
+/-- **A loop of 64-byte copies** under any step relation `R`: from a head `Head c m` at offset `c` with
+`B - c = 64·(n + 1)`,
 when each iteration from the head (`iter`) copies the 64 bytes at `Sv + c` to `A + c`, writes only
 them, keeps the memory mapped and `Keep` (transitive), and goes back to the head at `c + 64` while
 it is below `B` and out otherwise, the machine reaches `out` with the bytes from `c` to `B` copied

@@ -8,16 +8,11 @@ public import ProverAsm.Heavy
 # The bytecode counters' trampoline is a confined walk (x86-64)
 
 `counters_run`: `parallel::fill`'s closure for `layout::build`'s bytecode counters (`Closure5Closure3Closure0.code`),
-placed at
-`k`, with `S ≥ 48` bytes of stack (its five pushes and the slot a panic's call pushes its return address to), is a
-confined walk
-(`ClaimRunIn`) of the job (`countersJob`): on every claim, from a state with `CountersInv` and its stack apart from
-the
-job's bytes,
-each step reads only what the job's invariant states (`countersReads`), the claim's slots and its stack, and writes only
-the slots and
-its stack. It writes slot `i` of each of the claim's chunks as `gpow[bytecode_count[i]]` (`wordsEff`) and returns. It
-cannot panic: the indices are in bounds (`CountersBound`).
+placed at `k`, with `S ≥ 48` bytes of stack (its five pushes and the slot a panic's call pushes its return address to),
+is a confined walk (`ClaimRunIn`) of the job (`countersJob`): on every claim, from a state with `CountersInv` and its
+stack apart from the job's bytes, each step reads only what the job's invariant states (`countersReads`), the claim's
+slots and its stack, and writes only the slots and its stack. It writes slot `i` of each of the claim's chunks as
+`gpow[bytecode_count[i]]` (`wordsEff`) and returns. It cannot panic: the indices are in bounds (`CountersBound`).
 
 The run: the entry (`wEntry`: the pushes, then the first task's head, `At` and `Ctx`), the tasks
 (`tasks`: `task_head`, then `slots`), the `ret` (`ret_post`).
@@ -208,9 +203,8 @@ theorem trampoline_run (hp : Placed code k) (hS : 48 ≤ S) {c : Claim} (hc : c.
   exact tasks hp hC hI hcn (c.stop - c.start - 1) c.start st1 (by omega) le_rfl hpc1 hA
 
 /-- **The bytecode counters' trampoline is a confined walk**: placed at `k`, with a stack of `S ≥ 48` bytes, its code
-reads only
-`countersReads`, the claim's slots and its stack, and writes only the slots and its stack; it returns with the claim's
-slots written, `gpow[bytecode_count[i]]`. The indices are in bounds (`CountersBound`), so it never stops. -/
+reads only `countersReads`, the claim's slots and its stack, and writes only the slots and its stack; it returns with
+the claim's slots written, `gpow[bytecode_count[i]]`. The indices are in bounds (`CountersBound`), so it never stops. -/
 theorem counters_run (hp : Placed code k) (rt : ProverAsm.Runtime.Runtime) {S T : Nat} (hS : 48 ≤ S) (y : CountersEnv)
     (vt : BitVec 64)
     (w n : Nat) (gpow : Array K) (bc : Array Nat) (cell : BitVec 64) (hb : CountersBound n gpow bc)

@@ -32,7 +32,8 @@ set_option Elab.async false
 def blocksW (g : Nat → BitVec 64) (ba : BufAddrs) (b : Bufs) : List (BitVec 64 × Nat) :=
     (g 98, 864) :: (g 99, 648) :: ba.blocks b
 
-/-- **The model's buffers in memory**, as `BufMem` says, without the windows' words; the blocks `xs` are live and apart
+/-- **The model's buffers in memory**, as `BufMem` says, without the windows' words; the blocks `xs` are live and
+apart
 from the buffers' too. -/
 structure WitMem [Kraken.Labels] (σ0 : RtState) (m0 : MachineData) (a : BuildArgs) (xs : List (BitVec 64 × Nat))
     (g : Nat → BitVec 64) (ba : BufAddrs)
@@ -232,7 +233,8 @@ theorem given_byte (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBu
       (List.mem_append_left _ (given_listed hr))),
       hq⟩
 
-/-- A byte of the arguments is off the runtime, the stack, the pool with its statics and threads, the scratches and the
+/-- A byte of the arguments is off the runtime, the stack, the pool with its statics and threads, the scratches and
+the
 frame. -/
 theorem arg_byte (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) {r : BitVec 64 × Nat}
     (hr : r ∈ buildReads proveBuildLoc m0 ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++ traceBlocks m0.dmem

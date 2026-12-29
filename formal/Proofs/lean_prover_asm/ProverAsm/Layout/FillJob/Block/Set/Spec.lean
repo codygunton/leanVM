@@ -6,7 +6,8 @@ public import ProverAsm.Heavy
 /-!
 # `SET`'s block closure's contract
 
-`setBlockIn`: `SetBlockIn`, with 56 bytes of stack below the piece's frame (`clmul`'s 48 and its return address). A row
+`setBlockIn`: `SetBlockIn`, with 56 bytes of stack below the piece's frame (`clmul`'s 48 and its return address). A
+row
 runs from its head through its load, its `Op`'s tag check and the five sites to the end or the next row's head
 (`row_run`); the block, from its start through its rows (`Block.rows_run`).
 -/
@@ -33,7 +34,8 @@ theorem row_run (hst : B.Stops) (hp : Placed code k) (hpre : B.Pre shape) (hS8 :
     (fun _ h1 h5 _ _ h => cC_step hp hpre hS8 hcl hSc h1 h5 h)
     (fun _ h1 h5 _ _ h => h.elim (gC_next hp hpre hS8 h1 (by omega)) fun h =>
       h.elim (rC_next hp hpre hS8 h1 (by omega)) (loC_next hp hpre hS8 h1 (by omega)))
-    (fun _ _ h => h.elim (gC5_step hp hpre hS8) fun h => h.elim (rC5_step hp hpre hS8) (loC5_step hp hpre hS8)) h3).monoR
+    (fun _ _ h => h.elim (gC5_step hp hpre hS8) fun h => h.elim (rC5_step hp hpre hS8)
+        (loC5_step hp hpre hS8)) h3).monoR
     fun _ h => h.rebase (e2.trans e1)
 
 end

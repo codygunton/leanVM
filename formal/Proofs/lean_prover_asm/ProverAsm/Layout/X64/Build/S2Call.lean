@@ -5,8 +5,8 @@ public import ProverAsm.Layout.X64.Build.S2Kit
 /-!
 # `split_stack` (S2): an allocator's call and `free` from a cut (x86-64)
 
-- `allocP`: a call of an allocator that returns at the cut `B`: null, or a block handed out along the fragment that was
-not live before.
+- `allocP`: a call of an allocator that returns at the cut `B`: null, or a block handed out along the fragment that
+  was not live before.
 - `freeP`: `free` of such a block, which none of the cut's regions holds.
 -/
 
@@ -29,8 +29,9 @@ variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T :
   {X X' : (Nat → BitVec 64) → RtState → MachineData → Prop} {rA rB : List (Nat × Nat)} {ax : List (Sym × Nat × Int)}
 
 /-- **An allocator's call** (`l`, with the precondition `Pre` and a postcondition `Allocated` of `rdi` bytes), of `n >
-0` bytes, returning at `B`
-(`A.ret`) with the result ghost `res`: null, or a block of `n` bytes handed out along the fragment, not live before. -/
+0` bytes, returning at `B` (`A.ret`) with the result ghost `res`: null, or a block of `n` bytes handed out along the
+fragment, not live before.
+-/
 theorem allocP (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     (hO : OutOk S σs m0 Out) {l : Label}
     {Pre : RtState → MachineData → Prop} {al : MachineData → BitVec 64 → Prop}

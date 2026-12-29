@@ -6,13 +6,11 @@ import ProverAsm.Heavy
 /-!
 # The memory image's closure is a confined walk
 
-`memoryImage_run`: the memory image's closure (`build::{closure#5}::{closure#2}`), placed at `k`, with `S`
-bytes of stack, `480` of them its frame and the rest `memcpy`'s, is a confined walk (`ClaimRunIn`) of the job: on every
-claim it writes block
-`t`'s cells' values to the four columns, `t` in the claim (`wordsEff`), and returns; each step reads only what the job's
-invariant states
-(`memoryImageReads`), `memcpy`'s GOT slot, the claim's words and its stack, and writes only the words and its stack. No
-bound check fails: the counts are below `gpow`'s length (`Ok.bound`).
+`memoryImage_run`: the memory image's closure (`build::{closure#5}::{closure#2}`), placed at `k`, with `S` bytes of
+stack, `480` of them its frame and the rest `memcpy`'s, is a confined walk (`ClaimRunIn`) of the job: on every claim it
+writes block `t`'s cells' values to the four columns, `t` in the claim (`wordsEff`), and returns; each step reads only
+what the job's invariant states (`memoryImageReads`), `memcpy`'s GOT slot, the claim's words and its stack, and writes
+only the words and its stack. No bound check fails: the counts are below `gpow`'s length (`Ok.bound`).
 
 `memoryImage_call`: the closure called directly on a claim, under `memcpy`'s contract, has the same effect.
 
@@ -225,7 +223,8 @@ theorem memoryImage_run (hp : Placed code k) (rt : Runtime) {S T : Nat} (hS : rt
 
 /-- **The closure called directly** on a claim `c` of the job (directive `2335`, `c = [0, ⌊cells / 1024⌋)`), under
 `memcpy`'s contract with `S'` bytes of stack: it
-returns with the claim's blocks written, memory changed only there and on its stack, the callee-saved registers kept. -/
+returns with the claim's blocks written, memory changed only there and on its stack, the callee-saved registers kept.
+-/
 theorem memoryImage_call (hp : Placed code k) {S S' : Nat} (hS : S' + 480 ≤ S) (hmc : MemcpySpec S')
     {y : MemoryImageEnv}
     {mem : ProverAsm.Model.Witness.Columns.Memory} {gpow : Array LeanVM.Parameters.K} {cells : Nat} {c : Claim}

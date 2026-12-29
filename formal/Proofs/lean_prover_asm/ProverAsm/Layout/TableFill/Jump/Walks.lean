@@ -15,7 +15,8 @@ public meta import Bridge.ProverX64V3Clmul.Code.Witness.TableFill3
 
 The entry's walk to the head (`wE_0`, under `σE`), the head's walk by `WinSite`'s checker (`headWalk`): every
 panic site a window's walk reaches is one `Entry` refutes (`panics`). The windows'
-walks (`wOk`) are in `WalksA` and `WalksB`, the walks from the checks' end in `WalksC`, each module small enough for one
+walks (`wOk`) are in `WalksA` and `WalksB`, the walks from the checks' end in `WalksC`, each module small enough for
+one
 build worker.
 -/
 

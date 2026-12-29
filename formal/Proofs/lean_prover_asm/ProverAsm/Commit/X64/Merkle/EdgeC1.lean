@@ -171,8 +171,12 @@ theorem stepC1 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS 
         · exact (h b sz hbq).1) hreg
         fun q hq _ _ hr _ hi => notGot_rsL hpre (by omega) hA.fixed rfl hbase.cm.rtf hbox (j := kOf nl)
           (by omega) (by rw [← h40]; exact h42) (idx_of (P := fun r => r < 2 ∨ r = 6) (by decide) hq) hr hi
-    obtain ⟨u, hu, hpw⟩ := Slots.step hm hA.wf (by decide +kernel) hent h6 hbox.blk (by omega) rfl hsl
+    obtain ⟨u, hu, hpw⟩ := Slots.step hm hA.wf (by decide +kernel) hent h6 hbox.blk (by omega) rfl hsl.1
       (by decide +kernel) (by decide +kernel) hun.1 hblk43 hz43 hap43 hnp43 hpr43
+    have halS := SlotsAl.step hm hA.wf (by decide +kernel) hent h6 hbox.blk (by omega) rfl hsl.2
+      (by decide +kernel) (hcal0.1.2 hne (by
+        have := units_pos_of (nl := nl) ⟨kk, hnl, h62⟩ (i := kOf nl) (by omega)
+        omega))
     have hlh' : LeafHasherAt st'.data.dmem (g 5) (hasher rw dw lw) := lh_move (p := g 17 + BitVec.ofNat 64 336)
       hbase.lh fun i hi => by
         have := copy_get2 hm h1r (o := 0) (n := 224) (by decide) h0 (src := 336) (by decide +kernel) hi
@@ -328,8 +332,9 @@ theorem stepC1 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS 
       intro x hx
       obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hx
       have hj : j < kOf nl + 1 := List.mem_range.mp hj
-      have := units_pos_of (nl := nl) ⟨kk, hnl, h62⟩ (i := j) (by omega)
-      exact (hu j hj).blk.aligned (by omega)
+      obtain ⟨v, hv, h8⟩ := halS j hj
+      rw [usizeAt_eq (hu j hj).ptr hv]
+      exact h8
   · rintro st' ⟨-, hc, -⟩
     have h1 : ((SBool.cmp .ult .W64 (.var 32) (.bin .add .W64 (.var 40) (.lit 1))).or
         (.cmp .eq .W64 (.var 32) (.bin .add .W64 (.var 40) (.lit 1)))).eval (cC1.envAt k g st.data) = false := hc.2.1
@@ -348,7 +353,7 @@ theorem stepC1 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS 
         simpa [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply] using this
       exact h
     exact (alloc_leaf_of hp wS195 wS_rdi.2.2 hA h0 (by decide) hm (by decide +kernel) (c := 8)
-      (by decide +kernel) (by decide) hpc).mono fun _ h => .inr ⟨h.1, .inl ⟨hcal0.1 h43', h.2⟩⟩
+      (by decide +kernel) (by decide) hpc).mono fun _ h => .inr ⟨h.1, .inl ⟨hcal0.1.1 h43', h.2⟩⟩
 
 end
 

@@ -10,9 +10,10 @@ public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 /-!
 # `g_powers`' dispatch (D1): the head's walks and edge checks
 
-- `wT` from `cT`: `IN_TASK` set (else `panic_fmt`, 1296), to `cD`, where `.LCPI325_0` becomes a region (`cDb`: its words and the
-  statics' are the edge's facts, not the leaf's).
-- `wD` from `cD`: the inline path (377, two leaves: fewer than `4097` words, fewer than two threads), or the publication (230).
+- `wT` from `cT`: `IN_TASK` set (else `panic_fmt`, 1296), to `cD`, where `.LCPI325_0` becomes a region (`cDb`: its
+  words and the statics' are the edge's facts, not the leaf's).
+- `wD` from `cD`: the inline path (377, two leaves: fewer than `4097` words, fewer than two threads), or the
+  publication (230).
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -45,8 +46,10 @@ theorem wT_d_ok : edgeOk2 σTD cT cDb rLcpi0 wT.S1 limT = true ∧
 /-- The inline path's edge's ghosts: task `0`. -/
 def σDI : List (Nat × Sym) := [(93, .lit 0)]
 
-/-- **The inline path**: fewer than `4097` words, or fewer than two threads, to the tasks' loop at task `0`; it writes only the frame. -/
-theorem wD_i_ok : edgeOk2 σDI cD c377 rD wD.S0 dirtyB = true ∧ (dirtyD ++ dirtyB).all (covered σDI [] cD c377) = true := by
+/-- **The inline path**: fewer than `4097` words, or fewer than two threads, to the tasks' loop at task `0`; it writes
+only the frame. -/
+theorem wD_i_ok : edgeOk2 σDI cD c377 rD wD.S0 dirtyB = true ∧ (dirtyD ++ dirtyB).all (covered σDI [] cD c377) = true :=
+    by
   decide +kernel
 
 /-- **The publication's start**: it writes only the frame. -/

@@ -229,7 +229,8 @@ theorem c2566_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st 
       ∃ g', At2 k x.m0 48 x.Out NoH c2497 (P2497 x) g' st' ∧ g' 26 = g 26 ∧ g' 40 = g 40) st := by
   obtain ⟨hP14, hcg, h61, hcb⟩ := hA.p
   obtain ⟨⟨⟨⟨f20, f21, f22, f23, f24, f25⟩, -, -, -, hdf⟩, -, -⟩, ⟨c40, -, -, -, c44⟩, -⟩ := id hP14
-  refine At2.walkR x.lift hp hA (hx.inC hA rfl rfl rfl f20 f21 f23 c40 c44) (cuts := cuts) (jt := jt) w2566 ⟨trivial, trivial⟩
+  refine At2.walkR x.lift hp hA (hx.inC hA rfl rfl rfl f20 f21 f23 c40 c44) (cuts := cuts) (jt := jt) w2566 ⟨trivial,
+      trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   let env := c2566.envAt k g st.data
   have hW := hm.sameOutside_within hA.wf (lim := []) chk_2566.1
@@ -272,7 +273,8 @@ theorem c2497_step (hp : Placed code k) (hx : Ok x) (hmc : x.rt.budget ≤ x.Sb)
   have hhl := headN_lt (x := x) t c
   let env := c2497.envAt k g st.data
   obtain ⟨-, b4, -, -, -, r4, -, -⟩ := base_rsC (k := k) (g := g) (d := st.data) (c := c2497) rfl
-  refine At2.walkR x.lift hp hA (hx.inC hA rfl rfl rfl f20 f21 f23 c40 c44) (cuts := cuts) (jt := jt) w2497 ⟨rfl, trivial⟩
+  refine At2.walkR x.lift hp hA (hx.inC hA rfl rfl rfl f20 f21 f23 c40 c44) (cuts := cuts) (jt := jt) w2497 ⟨rfl,
+      trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   obtain ⟨hWS, hrsp, hrdi, hrsi, hrdx, hok⟩ := chk_2497
   have hW := hm.sameOutside_within hA.wf (lim := limR) hWS
@@ -305,7 +307,8 @@ theorem c2497_step (hp : Placed code k) (hx : Ok x) (hmc : x.rt.budget ≤ x.Sb)
   obtain ⟨hpre, hpost⟩ := hx.winCopy (n0 := headN x t c + midN x t c) hw c40 t26 (by omega) hr hk1 hdi hsi hdx
     (hm.df.trans hdf) ht.1 ht.2.1
   refine (At2.callR hA hm hpc (B := c2507) (FillTramp.memcpy_specTr (x := x.toT) hmc)
-    ⟨hpre, hx.copyAcc (n0 := headN x t c + midN x t c) hw c40 t26 (by omega) hr hk1 hdi hsi hdx ht.1 ht.2.1⟩ rfl (σ := []) (res := []) (resM := []) (p := 8)
+    ⟨hpre, hx.copyAcc (n0 := headN x t c + midN x t c) hw c40 t26 (by omega) hr hk1 hdi hsi hdx ht.1 ht.2.1⟩ rfl
+        (σ := []) (res := []) (resM := []) (p := 8)
     (lim := limR) (clim := limR) (cp := [])
     (Rc := fun a ↦ InRange (dstA x t c + BitVec.ofNat 64 (headN x t c + midN x t c))
       (8 * rowsOf x t - (headN x t c + midN x t c)) a ∨ ProverAsm.Runtime.scratch st1.data x.Sb a)
@@ -374,7 +377,8 @@ theorem c2507_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st 
   have h17 := g17_of hA
   let env := c2507.envAt k g st.data
   have hc137 := cond137 (E := env) c40
-  refine At2.walkR x.lift hp hA (hx.inC hA rfl rfl rfl f20 f21 f23 c40 c44) (cuts := cuts) (jt := jt) w2507 ⟨trivial, trivial, trivial⟩
+  refine At2.walkR x.lift hp hA (hx.inC hA rfl rfl rfl f20 f21 f23 c40 c44) (cuts := cuts) (jt := jt) w2507 ⟨trivial,
+      trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   all_goals
     have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf

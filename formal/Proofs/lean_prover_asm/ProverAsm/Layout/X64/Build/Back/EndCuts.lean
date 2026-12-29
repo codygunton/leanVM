@@ -7,7 +7,8 @@ public import ProverAsm.Layout.X64.Build.Back.Cuts
 
 `c2581`: after the bytecode counters. The windows' block goes back first, so the cuts from there on (`cutF`) have S3's
 regions but the windows'
-(`rsF`). Then the `Witness` is written at `1824(%rsp)` (`wWit`), `g_powers`' buffer goes back, the execution's 296 bytes
+(`rsF`). Then the `Witness` is written at `1824(%rsp)` (`wWit`), `g_powers`' buffer goes back, the execution's 296
+bytes
 move to `480(%rsp)`, and its pages, their `Vec`'s buffer and the unconstrained reads' buffer go back.
 
 Ghosts: 264 to 268 the moved execution's words `0`, `8`, `16`, `32`, `40` (the pages' capacity, buffer and length, the
@@ -44,7 +45,8 @@ def c2581F (t : Nat) : Cut2 := cutF 2581 [(.rbp, progS), (.r12, .ptr rD 0)] (wF 
 /-- Word `i` of the `Layout`: ghost `30 + i`, but the placements' number, that `split_stack` compared with 210. -/
 def layW (i : Nat) : Sym := if i = 11 then .lit 210 else .var (30 + i)
 
-/-- **The `Witness`** at `1824(%rsp)`: `q`'s `Vec`, the output words', the input words', the `Layout`, the memory's log,
+/-- **The `Witness`** at `1824(%rsp)`: `q`'s `Vec`, the output words', the input words', the `Layout`, the memory's
+log,
 the rows' log, the depth, the steps. -/
 def wWit : List Write :=
   [⟨0, 1832, 8, .var 94⟩, ⟨0, 1840, 8, .var 95⟩, ⟨0, 1848, 8, .var 94⟩, ⟨0, 1856, 8, .lit 36⟩, ⟨0, 1864, 8, .ptr rD 0⟩,

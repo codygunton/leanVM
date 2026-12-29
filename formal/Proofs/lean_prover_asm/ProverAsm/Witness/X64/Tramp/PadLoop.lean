@@ -225,8 +225,10 @@ theorem l_iter (hp : Placed code k) {A Sv : BitVec 64} {B : Nat} (hl : LOk A Sv 
       Kept d.dmem st.data.dmem ∧ LKeep d st.data := fun st hm ↦
     ⟨l_bytes hl h hc hm, l_same hl h hc hm, hm.kept_ro hwf,
       fun r h1 h2 ↦ l_regs hl h hm h1 h2, hm.df⟩
-  refine ProverAsm.Runtime.walk_thenIn hp hw hwf (.of ⟨ProverAsm.Runtime.rwIn fun i hi ↦ hd _ (inRange_sub hc (by omega) hi),
-    ProverAsm.Runtime.roIn (show 1 ∈ [1] by decide) fun i hi ↦ hs _ (inRange_sub hc (by omega) hi), trivial⟩) ⟨trivial, trivial, trivial⟩ rfl (l_match hl h)
+  refine ProverAsm.Runtime.walk_thenIn hp hw hwf (.of ⟨ProverAsm.Runtime.rwIn fun i hi ↦ hd _ (inRange_sub hc
+      (by omega) hi),
+    ProverAsm.Runtime.roIn (show 1 ∈ [1] by decide) fun i hi ↦ hs _ (inRange_sub hc (by omega) hi), trivial⟩)
+        ⟨trivial, trivial, trivial⟩ rfl (l_match hl h)
     ⟨fun st ⟨hm, hc', hpc⟩ ↦ ?_, fun st ⟨hm, hc', hpc⟩ ↦ ?_, trivial⟩
   · have hlt : c + 64 < B := by
       have := hc'.1

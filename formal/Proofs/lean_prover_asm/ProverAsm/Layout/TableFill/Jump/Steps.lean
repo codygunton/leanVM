@@ -13,7 +13,8 @@ checks' end (`cJ`) with every window tested (`WinSite.headStep`, then `WinSite.c
 padding row's bound check, which never fails, through `memcpy` of the padding block (`frame_memcpy`, `At2.copied`) and
 `__tls_get_addr` (`tls_call`), `__tls_get_addr`'s return (`cT`). Memory since the entry is the call's stack and the
 bytes the fill writes (`MemAt`) all the way. The ghosts: the trace's rows' count, its rows' address and the context's
-words the closure copies from the head on (`GX`), the padding row's words and the tasks' count at `cT` (`GT`); `TP`, the
+words the closure copies from the head on (`GX`), the padding row's words and the tasks' count at `cT` (`GT`); `TP`,
+the
 facts at `cT`.
 -/
 
@@ -222,7 +223,8 @@ theorem toT {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hmc : MemcpySpec Sr) (htls : 
       refine (tls_call he hS hO hSr htls hplt hA2' hMsh' hTsh rfl hA2'.p.1.1 hm3 hpc3 wM_regs.1 wM_regs.2
         (fun q hq => by simp only [σT, List.mem_cons, List.not_mem_nil, or_false] at hq; subst hq; decide)
         (by decide) (fun q hq => by simp only [fr, List.mem_cons, List.not_mem_nil, or_false] at hq; exact .inl hq)
-        wM_1 wM_cov fun _ σ' hpost hlive hdf hhole hmem h63 => ⟨⟨_, σ', hmem, hpost, hlive, hdf, hhole, h63⟩, ?_, ?_, ?_⟩).mono
+        wM_1 wM_cov fun _ σ' hpost hlive hdf hhole hmem h63 => ⟨⟨_, σ', hmem, hpost, hlive, hdf, hhole, h63⟩, ?_, ?_,
+            ?_⟩).mono
         fun _ h => ⟨_, h⟩
       · refine ⟨by rw [gC_T_keep (by decide) (by decide)]; exact hW2.1, fun i hi => ?_, fun _ h => by cases h⟩
         exact (hW2.2.1 i hi).congr (gC_T_keep (by simp only [W]; omega) (by simp only [W]; omega))

@@ -43,7 +43,8 @@ theorem chunk_off (x : BitVec 64) :
   omega
 
 /-- `min` as the code's `cmov`s compute it. -/
-theorem ite_ult (a b : BitVec 64) : (if CmpOp.apply .ult .W64 a b = true then a else b).toNat = min a.toNat b.toNat := by
+theorem ite_ult (a b : BitVec 64) : (if CmpOp.apply .ult .W64 a b = true then a else b).toNat = min a.toNat b.toNat :=
+    by
   rw [ult64]
   split <;> rename_i h <;> simp only [decide_eq_true_eq] at h <;> omega
 

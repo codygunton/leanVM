@@ -72,7 +72,8 @@ def val (j : Nat) : Val → BitVec 64
 
 end Job
 
-/-- **The words of the trace row (region 23) and of its instruction (region 24)** the rows' code reads: region, offset,
+/-- **The words of the trace row (region 23) and of its instruction (region 24)** the rows' code reads: region,
+offset,
 length, value. -/
 def statL : List (Nat × Nat × Nat × Val) :=
   [(23, 160, 4, .ix 0), (23, 164, 4, .ix 1), (23, 168, 4, .ix 12), (23, 152, 8, .fill)] ++

@@ -6,7 +6,8 @@ public import ProverAsm.Layout.X64.Build.D2.Cuts
 # The build's third segment (S3), 1552 to 1856: its cuts (x86-64)
 
 S3 redirects the windows: the `KECCAK` words' to their buffers (columns 116 to 178), `q_keccak`'s (5) taken, its spare
-slots to their columns (`col3 k`); then it takes the padding block's lanes (`block_lanes_into`), and ends at D3's start.
+slots to their columns (`col3 k`); then it takes the padding block's lanes (`block_lanes_into`), and ends at D3's
+start.
 
 - `c1552`: D2's end. `c1781 k`: the spare slots' loop at slot `k`, past the bound's check, so that the column is a
 number. The walk of `c1552` ends at
@@ -37,7 +38,8 @@ def live3 : List Nat :=
 def w3 : List Write := (c1552.words.filter fun w ↦ if w.r = 0 then live3.contains w.off else w.r != 4) ++
     [⟨4, 0, 1, .lit 0⟩]
 
-/-- The words after the windows' copies: `232(%rsp)` the states' length `50 · steps`, `1680(%rsp)` `q_keccak`'s window's
+/-- The words after the windows' copies: `232(%rsp)` the states' length `50 · steps`, `1680(%rsp)` `q_keccak`'s
+window's
 address. -/
 def w3L : List Write := w3 ++ [⟨0, 240, 8, .bin .shl .W64 (.lit 50) (.var 93)⟩, ⟨0, 1688, 8, .var 204⟩]
 

@@ -8,7 +8,8 @@ public import ProverAsm.Layout.X64.Build.S3.Cuts
 The rows' numbers, and the padding block's lanes when a block of `512` steps is past the inputs (`block_lanes_into`,
 `1828`).
 
-Ghosts: 205 the execution's `KECCAK` rows; 206 to 208 the padding `Vec` (capacity, `-1` with none; pointer; length); 211
+Ghosts: 205 the execution's `KECCAK` rows; 206 to 208 the padding `Vec` (capacity, `-1` with none; pointer; length);
+211
 the pointer in R13; 212 the rounded rows, 213 its blocks, 214 its log, 215 `64` less it.
 -/
 
@@ -81,7 +82,8 @@ def gtC (x y : Sym) : SBool := .and (.not (.cmp .ult .W64 x y)) (.not (.cmp .eq 
 /-- `1 << (x - c)`, the count in the low byte of `x`: the `64` slots a row of `x = 6` and the rounded rows. -/
 def slotsS (x c : Sym) : Sym := .bin .shl .W64 (.lit 1) (.bin .merge .W8 x (.bin .sub .W8 x c))
 
-/-- The panics' conditions at the leaves from 1790: the `Blocks` are not the execution's rows, the states' length is not
+/-- The panics' conditions at the leaves from 1790: the `Blocks` are not the execution's rows, the states' length is
+not
 the rounded rows', or the rows or the states are past the slots. -/
 def panicP (c : List (SBool × Bool)) : Bool :=
   c.contains (eqE, true) || c.contains (eqR, true) || c.contains (gtC (.var 29) rowsR, true) ||

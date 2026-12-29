@@ -764,20 +764,26 @@ def DropTracePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : Ma
 
 /-- `drop_glue::<Trace>`'s return: the runtime takes the trace's blocks back (each erased from the live list),
 memory changed only in them, the runtime's memory and the stack, a freed block may be gone from memory; the
-direction flag clear; the hole left alone (`HoleKept`, as `free` does). -/
+direction flag clear. -/
 def DropTracePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
   let bs := traceBlocks m.dmem (reg m .rdi)
-  ∃ σ', RtPostRel rt S σ σ' (InRegions bs) (InRegions bs) m m' ∧ σ'.live = bs.foldl List.erase σ.live ∧ m'.df = false ∧
-    HoleKept m m'
+  ∃ σ', RtPostRel rt S σ σ' (InRegions bs) (InRegions bs) m m' ∧ σ'.live = bs.foldl List.erase σ.live ∧ m'.df = false
+
+/-- **`DropTracePost`, and the hole left alone** (`HoleKept`), as `free` does. -/
+def DropTracePostHole [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+  DropTracePost rt S σ m m' ∧ HoleKept m m'
+
+theorem DropTracePostHole.post [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
+    (h : DropTracePostHole rt S σ m m') : DropTracePost rt S σ m m' := h.1
 
 /-- **`drop_glue::<Trace>`'s contract**: the call that ends the build fragment (`proveBuildLoc`'s `stop`, RDI
 `536(%rsp)`). -/
 def DropTraceSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, SpecOrStop (Kraken.label! dropTraceLabel) (DropTracePre rt S σ) (DropTracePost rt S σ)
 
-/-- **`DropTraceSpec` with no stop**: the drop only frees. -/
+/-- **`DropTraceSpec` with no stop**, since the drop only frees, and with the hole left alone. -/
 def DropTraceSpecNoStop [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, Spec (Kraken.label! dropTraceLabel) (DropTracePre rt S σ) (DropTracePost rt S σ)
+  ∀ σ, Spec (Kraken.label! dropTraceLabel) (DropTracePre rt S σ) (DropTracePostHole rt S σ)
 
 /-- **`layout::build` and `drop(exec)` inlined into `cpu::prove_execution`**, from `.LBB325_19` (directive `118`,
 assembly line 100361) to the call of `drop_glue::<Trace>` (directive `2656`, line 102975), with the state

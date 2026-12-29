@@ -7,7 +7,8 @@ public import ProverAsm.Witness.X64.Tramp.Run.Job
 /-!
 # The dispatch D3 of the build: its job (x86-64)
 
-`env3`: the environment of `witness::run`'s job in the build's frame. `RunIn`: what the build has made of it before the
+`env3`: the environment of `witness::run`'s job in the build's frame. `RunIn`: what the build has made of it before
+the
 site: the closure's
 words, the column (fresh), the inputs, the padding lanes when a task is past the inputs. `run_facts` (`RunOk`) is what
 both paths need of it.
@@ -49,7 +50,8 @@ def env3 (F inp col pad : BitVec 64) (nInputs nLog padLen : Nat) : RunEnv where
   nBlocks := 2 ^ nLog / 512
   shape := ⟨nLog, 12⟩
 
-/-- **What the build has made of the job before the site** at `s`: the environment's words, the column, whose bytes the
+/-- **What the build has made of the job before the site** at `s`: the environment's words, the column, whose bytes
+the
 fragment got from the runtime, the inputs, and, with a task past the inputs, the padding lanes. -/
 structure RunIn [Kraken.Labels] (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (m0 : MachineData)
@@ -68,7 +70,8 @@ structure RunIn [Kraken.Labels] (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cel
   padNe : e.written < e.nBlocks → e.pad ≠ 0
   padIn : e.PadIn s.dmem
 
-/-- **The facts of `run`'s job at `s`**: what does not depend on memory, the invariant, and that a dispatch may use the
+/-- **The facts of `run`'s job at `s`**: what does not depend on memory, the invariant, and that a dispatch may use
+the
 job's bytes. -/
 structure RunOk [Kraken.Labels] (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (m0 : MachineData)

@@ -87,15 +87,18 @@ theorem walk_entry (t : Bool) : ∃ S0, run code jt cuts (entry t).i (entry t).S
 
 theorem walk_10 (t : Bool) : ∃ S0 S1 S2, run code jt cuts (c10 t).i (c10 t).S =
       some [⟨[(.cmp .eq .W64 (.bin .and .W64 (.var 4) (.var 4)) (.lit 0), true)], S0, .at 677⟩,
-        ⟨[(.and (.not (.cmp .ult .W64 (.var 4) (.lit 24))) (.not (.cmp .eq .W64 (.var 4) (.lit 24))), true), (.cmp .eq .W64 (.bin .and .W64 (.var 4) (.var 4)) (.lit 0), false)], S1, .at 26⟩,
-        ⟨[(.and (.not (.cmp .ult .W64 (.var 4) (.lit 24))) (.not (.cmp .eq .W64 (.var 4) (.lit 24))), false), (.cmp .eq .W64 (.bin .and .W64 (.var 4) (.var 4)) (.lit 0), false)], S2, .at 19⟩] ∧
+        ⟨[(.and (.not (.cmp .ult .W64 (.var 4) (.lit 24))) (.not (.cmp .eq .W64 (.var 4) (.lit 24))), true),
+            (.cmp .eq .W64 (.bin .and .W64 (.var 4) (.var 4)) (.lit 0), false)], S1, .at 26⟩,
+        ⟨[(.and (.not (.cmp .ult .W64 (.var 4) (.lit 24))) (.not (.cmp .eq .W64 (.var 4) (.lit 24))), false),
+            (.cmp .eq .W64 (.bin .and .W64 (.var 4) (.var 4)) (.lit 0), false)], S2, .at 19⟩] ∧
     writesWithin S2 L6 = true ∧ edgeOk2 [] (c10 t) (c19 t) 7 S2 L6 = true := by
   cases t
   · exact ⟨_, _, _, v10N, by decide +kernel⟩
   · exact ⟨_, _, _, v10S, by decide +kernel⟩
 
 theorem walk_D19 (t : Bool) : ∃ S0 S1, run code jt cuts 20 (afterDiv 25 26 (c19 t).S) =
-      some [⟨[(.or (.cmp .ult .W64 (.var 4) (.lit 24)) (.cmp .eq .W64 (.var 4) (.lit 24)), true)], S0, .call "malloc" 36⟩,
+      some [⟨[(.or (.cmp .ult .W64 (.var 4) (.lit 24)) (.cmp .eq .W64 (.var 4) (.lit 24)), true)], S0,
+          .call "malloc" 36⟩,
         ⟨[(.or (.cmp .ult .W64 (.var 4) (.lit 24)) (.cmp .eq .W64 (.var 4) (.lit 24)), false)], S1, .at 39⟩] ∧
     writesWithin S0 L6 = true ∧ S0.reg .rsp = some (.ptr 6 0) ∧
       S0.reg .rdi = some (.bin .mul .W64 (.un .trunc .W32 (.var 25)) (.lit 102400)) ∧
@@ -184,12 +187,16 @@ theorem walk_626 (t : Bool) : ∃ S0, run code jt cuts (c626 t).i (c626 t).S =
   · exact ⟨_, v626S, by decide +kernel⟩
 
 theorem walk_590 (t : Bool) : ∃ S0 S1 D0 D1 D2, run code jt cuts (c590 t).i (c590 t).S =
-      some [⟨[(.cmp .eq .W64 (.bin .shr .W64 (.bin .or .W64 (.var 39) (.var 4)) (.lit 32)) (.lit 0), true)], S0, .at 605⟩,
-        ⟨[(.cmp .eq .W64 (.bin .shr .W64 (.bin .or .W64 (.var 39) (.var 4)) (.lit 32)) (.lit 0), false)], S1, .stuck 597⟩] ∧
+      some [⟨[(.cmp .eq .W64 (.bin .shr .W64 (.bin .or .W64 (.var 39) (.var 4)) (.lit 32)) (.lit 0), true)], S0,
+          .at 605⟩,
+        ⟨[(.cmp .eq .W64 (.bin .shr .W64 (.bin .or .W64 (.var 39) (.var 4)) (.lit 32)) (.lit 0), false)], S1,
+            .stuck 597⟩] ∧
     run code jt cuts 606 (afterDiv 40 41 S0) =
       some [⟨[(.cmp .eq .W64 (.var 39) (.lit 24), true)], D0, .at 452⟩,
-        ⟨[(.not (.cmp .eq .W64 (.bin .and .W64 (.var 41) (.var 41)) (.lit 0)), true), (.cmp .eq .W64 (.var 39) (.lit 24), false)], D1, .at 452⟩,
-        ⟨[(.not (.cmp .eq .W64 (.bin .and .W64 (.var 41) (.var 41)) (.lit 0)), false), (.cmp .eq .W64 (.var 39) (.lit 24), false)], D2, .call lanesSym 617⟩] ∧
+        ⟨[(.not (.cmp .eq .W64 (.bin .and .W64 (.var 41) (.var 41)) (.lit 0)), true),
+            (.cmp .eq .W64 (.var 39) (.lit 24), false)], D1, .at 452⟩,
+        ⟨[(.not (.cmp .eq .W64 (.bin .and .W64 (.var 41) (.var 41)) (.lit 0)), false),
+            (.cmp .eq .W64 (.var 39) (.lit 24), false)], D2, .call lanesSym 617⟩] ∧
     (S0.reg .rax = some (.un .trunc .W32 (.var 39)) ∧ S0.reg .rbx = some (.var 4) ∧
       S0.reg .rdx = some (.lit 0) ∧ writesWithin S0 [] = true) ∧
     writesWithin D0 L6 = true ∧ edgeOk2 [] (c590 t) (c452 t) 7 D0 L6 = true ∧

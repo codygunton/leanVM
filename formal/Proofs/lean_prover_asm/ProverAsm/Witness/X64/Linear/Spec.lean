@@ -6,7 +6,8 @@ public import ProverAsm.Witness.X64.Lanes.Call
 /-!
 # `positions::linear` meets its contract
 
-`linear_in`, `linear_spec`: placed at `k`, `positions::linear::<[u64; 8], witness::xor>` meets `LinearSpecIn`, and so `LinearSpec`.
+`linear_in`, `linear_spec`: placed at `k`, `positions::linear::<[u64; 8], witness::xor>` meets `LinearSpecIn`, and so
+`LinearSpec`.
 From the entry with `LinearPre`: the entry (`entry_spec`), the first zeroing loop (`z1_spec`), `c`'s
 loop (`c_spec`), the second zeroing loop (`z2_spec`), `d`'s loops (`d_spec`), the stores
 (`store_spec`) and the return (`exit_spec`), where the pops restore RBX, R14, R15. `out` then holds
@@ -29,7 +30,8 @@ open ProverAsm.Model.KeccakGkr.Witness (rhoPiSrc rhoPiSrc_lt dst_rhoPiSrc)
 
 @[expose] public section
 
-/-- **`linear`'s contract, its accesses confined**: from `LinearPre`, a run that reads only `LinRd` and writes only `LinWr` of the
+/-- **`linear`'s contract, its accesses confined**: from `LinearPre`, a run that reads only `LinRd` and writes only
+`LinWr` of the
 entry's state, to its return with `LinearPost`. -/
 def LinearSpecIn [Host] : Prop :=
   ∀ m, LinearPre m → Eventually (step1Acc (LinRd m) (LinWr m) Host.exe)
@@ -118,7 +120,9 @@ theorem exit_spec (hp : Placed code k) (hpre : Pre m0) {d : MachineData} (hB : B
     · rw [inRange_iff (by unfold linearStack; omega), toNat_off hF (by omega)] at h
       unfold linearStack at h
       omega
-  refine ProverAsm.Runtime.walk_thenIn hp wX hwf (.of ⟨ProverAsm.Runtime.rwIn (stack0_in (show stackSize ≤ 40992 by decide)), trivial⟩) ⟨trivial, trivial⟩ rfl hm0 ⟨fun s ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
+  refine ProverAsm.Runtime.walk_thenIn hp wX hwf (.of ⟨ProverAsm.Runtime.rwIn (stack0_in
+      (show stackSize ≤ 40992 by decide)), trivial⟩) ⟨trivial, trivial⟩ rfl hm0 ⟨fun s ⟨hm, _, hpc⟩ ↦ .done _ ?_,
+      trivial⟩
   have hs : SameOutside d.dmem s.data.dmem (fun _ ↦ False) :=
     (hm.sameOutside_within hwf (lim := []) (by simp [writesWithin, hmem])).mono
       fun p ⟨q, hq, _⟩ ↦ by cases hq

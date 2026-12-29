@@ -5,7 +5,8 @@ public import ProverAsm.Layout.X64.Build.Disp.Cut
 /-!
 # A cut at a later point of the build (x86-64)
 
-`at_later`: from a cut `A` at an earlier state to a cut with `A`'s regions at any later state of the build: the runtime
+`at_later`: from a cut `A` at an earlier state to a cut with `A`'s regions at any later state of the build: the
+runtime
 along the build (`PastL`) at both
 states gives the regions, the words of the read-only regions, of the statics and of the execution (`statW A`), the
 aliases and the bounds. The frame's words are added with `AtT.addWords`, new ghosts with `At2.update`.

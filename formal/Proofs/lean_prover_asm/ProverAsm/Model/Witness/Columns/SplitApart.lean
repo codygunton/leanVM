@@ -175,7 +175,8 @@ theorem SpareInv.step {qk : Win} {steps j : Nat} {W : Array Win} (h : SpareInv q
     · exact .inl ⟨j, Nat.lt_succ_self _, rfl⟩
     · exact (h.2 c hl).imp (fun ⟨k, hk, e'⟩ => ⟨k, by omega, e'⟩) id
 
-/-- **`build`'s windows** are pairwise apart, and each nonempty one is a spare slot of `q_keccak`'s window or apart from
+/-- **`build`'s windows** are pairwise apart, and each nonempty one is a spare slot of `q_keccak`'s window or apart
+from
 that window, whatever placements `split_stack` carves, when that window is not empty. -/
 theorem splitStack_spare {pl : List (Option Placement)} {b0 b : Bufs} {wins : Array Win}
     (hs : splitStack b0 pl = some (b, wins)) (steps : Nat)
@@ -203,7 +204,8 @@ theorem splitStack_spare {pl : List (Option Placement)} {b0 b : Bufs} {wins : Ar
   · exact absurd rfl hl
   · exact hV.1 c qkeccak hc hl hq
 
-/-- **`build`'s windows are pairwise apart**, whatever placements `split_stack` carves, when `q_keccak`'s window is not
+/-- **`build`'s windows are pairwise apart**, whatever placements `split_stack` carves, when `q_keccak`'s window is
+not
 empty. -/
 theorem splitStack_winsApart {pl : List (Option Placement)} {b0 b : Bufs} {wins : Array Win}
     (hs : splitStack b0 pl = some (b, wins)) (steps : Nat)

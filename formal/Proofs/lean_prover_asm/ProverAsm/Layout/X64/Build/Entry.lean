@@ -6,10 +6,14 @@ public import ProverAsm.Runtime.ThereOf
 /-!
 # The build fragment as a call that dispatches (`EntryOk`)
 
-A dispatch's pool facts (`poolThere_of_since`, `barFix_of_since`) are stated from the entry of the function that dispatches, whose frame is on
-its own stack. The fragment runs inside `prove_execution`, whose frame is above RSP. `entryM m` is the state `m` seen as such an entry: RSP is
-`2880` higher, so that the frame's `2888` bytes, and the `S` bytes below, are its stack of `S + 2880` bytes with the return address
-(`entry_scratch`). `BuildPre.entryOk`: from `BuildPre`, `EntryOk` there, with the blocks that the fragment frees as given blocks, for
+A dispatch's pool facts (`poolThere_of_since`, `barFix_of_since`) are stated from the entry of the function that
+dispatches, whose frame is on
+its own stack. The fragment runs inside `prove_execution`, whose frame is above RSP. `entryM m` is the state `m` seen
+as such an entry: RSP is
+`2880` higher, so that the frame's `2888` bytes, and the `S` bytes below, are its stack of `S + 2880` bytes with the
+return address
+(`entry_scratch`). `BuildPre.entryOk`: from `BuildPre`, `EntryOk` there, with the blocks that the fragment frees as
+given blocks, for
 the vtable of each job that the build publishes. It serves the build's five dispatches.
 -/
 
@@ -37,18 +41,22 @@ theorem entryM_dmem (m : MachineData) : (entryM m).dmem = m.dmem := by
   unfold entryM
   rfl
 
-theorem entryM_toNat {m : MachineData} (h : (rspOf m).toNat + 2888 ≤ 2 ^ 64) : (rspOf (entryM m)).toNat = (rspOf m).toNat + 2880 := by
+theorem entryM_toNat {m : MachineData} (h : (rspOf m).toNat + 2888 ≤ 2 ^ 64) : (rspOf (entryM m)).toNat =
+    (rspOf m).toNat + 2880 := by
   rw [entryM_rsp]
   exact toNat_add_ofNat (rspOf m) 2880 (Nat.lt_of_lt_of_le (Nat.add_lt_add_left (by decide) _) h)
 
-theorem gotApart_byte [Kraken.Labels] {a q : BitVec 64} {n : Nat} (h : GotApart a n) (hq : InRange a n q) : GotApart q 1 :=
+theorem gotApart_byte [Kraken.Labels] {a q : BitVec 64} {n : Nat} (h : GotApart a n) (hq : InRange a n q) :
+    GotApart q 1 :=
   fun l hl i hi hin ↦ h l hl i hi (BarFix.one hin ▸ hq)
 
 theorem jobVtable_mem {v : Label × Label} (hv : v ∈ buildJobVtables) : (v.1, vtableCall + 8) ∈ buildVtables :=
-  List.mem_append_left _ (List.mem_append_left _ (List.mem_map_of_mem (f := fun v : Label × Label ↦ (v.1, vtableCall + 8))
+  List.mem_append_left _ (List.mem_append_left _ (List.mem_map_of_mem (f := fun v : Label × Label ↦ (v.1,
+      vtableCall + 8))
     (List.mem_append_left _ hv)))
 
-theorem slot_vtable {x q : BitVec 64} (hq : InRange (x + BitVec.ofNat 64 vtableCall) 8 q) : InRange x (vtableCall + 8) q :=
+theorem slot_vtable {x q : BitVec 64} (hq : InRange (x + BitVec.ofNat 64 vtableCall) 8 q) : InRange x
+    (vtableCall + 8) q :=
   BarFix.sub hq (Nat.le_refl _) (by decide)
 
 /-- The stack of `S + k` bytes from `k` above an address `x`, with its return address. -/
@@ -96,7 +104,8 @@ theorem entry_or (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc
 theorem region_off (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) {r : BitVec 64 × Nat}
     (hr : r ∈ buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++
       traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++
-        (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod)) {q : BitVec 64} (hq : InRange r.1 r.2 q) :
+        (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod)) {q : BitVec 64}
+            (hq : InRange r.1 r.2 q) :
     ¬ scratchRet (entryM m) (S + 2880) q ∧ ¬ σ.own q ∧ GotApart q 1 := by
   obtain ⟨h1, h2, h3⟩ := h.entry hr
   have hst := h.rtPre.1
@@ -145,7 +154,8 @@ theorem back_taken (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildL
   exact Fragment.not_apart (h.entry (List.mem_append_left _ hf)).1.1 (h.entry (List.mem_append_right _ hr)).1.1 hin hq
     (h.front_apart hf hr)
 
-theorem lateMem_bytes (hT : 2 ≤ T) {q : BitVec 64} (hq : LateMem σ T sc.tbs q) : PoolBytes σ T pool wp cell sc.tbs m.dmem q := by
+theorem lateMem_bytes (hT : 2 ≤ T) {q : BitVec 64} (hq : LateMem σ T sc.tbs q) :
+    PoolBytes σ T pool wp cell sc.tbs m.dmem q := by
   rcases hq with hq | ⟨w, -, hw, hq⟩
   · exact .inr (.inr ⟨hT, hq⟩)
   · exact .inr (.inl ⟨w, hw, .inr hq⟩)
@@ -173,14 +183,17 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.entryOk (h : BuildPreAt .non
         omega
   have frameR : ∀ {q}, Fragment.InFrag m 2888 q → InRegions ((Fragment.fragBase m, 2888 + 8) ::
       (proveBuildLoc.frame m ++ a.taken ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ buildReads proveBuildLoc m ++
-        traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++ (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod) ++
+        traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++ (vtableRegions buildVtables ++ tlsIndexRegions
+            [addrOf inTaskTlsIndexLabel] ++ buildRod) ++
         [(addrOf gPowTablesLabel, 56)])) q := fun hf ↦ ⟨_, List.mem_cons_self, hf⟩
   have takenR : ∀ {q}, InRegions a.taken q → InRegions ((Fragment.fragBase m, 2888 + 8) ::
       (proveBuildLoc.frame m ++ a.taken ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ buildReads proveBuildLoc m ++
-        traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++ (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod) ++
+        traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++ (vtableRegions buildVtables ++ tlsIndexRegions
+            [addrOf inTaskTlsIndexLabel] ++ buildRod) ++
         [(addrOf gPowTablesLabel, 56)])) q := fun ⟨r, hr, hin⟩ ↦
     ⟨r, List.mem_cons_of_mem _ (by simp only [List.mem_append]; exact .inl (.inl (.inl (.inl (.inl (.inr hr)))))), hin⟩
-  have appR : ∀ {l l' : List (BitVec 64 × Nat)} {q}, InRegions (l ++ l') q → InRegions l q ∨ InRegions l' q := fun ⟨r, hr, hin⟩ ↦
+  have appR : ∀ {l l' : List (BitVec 64 × Nat)} {q}, InRegions (l ++ l') q → InRegions l q ∨ InRegions l' q := fun ⟨r,
+      hr, hin⟩ ↦
     (List.mem_append.1 hr).imp (fun hr ↦ ⟨r, hr, hin⟩) fun hr ↦ ⟨r, hr, hin⟩
   have appL : ∀ {l l' : List (BitVec 64 × Nat)} {q}, InRegions l q → InRegions (l ++ l') q := fun ⟨r, hr, hin⟩ ↦
     ⟨r, List.mem_append_left _ hr, hin⟩
@@ -189,15 +202,19 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.entryOk (h : BuildPreAt .non
   have hor : ∀ q, scratchRet (entryM m) (S + 2880) q → scratchRet m S q ∨ Fragment.InFrag m 2888 q := fun _ ↦ entry_or h
   have hro : ∀ r ∈ buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++
       traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++
-        (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod), ∀ q, InRange r.1 r.2 q → ¬ scratchRet (entryM m) (S + 2880) q ∧ ¬ σ.own q ∧ GotApart q 1 :=
+        (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod), ∀ q,
+            InRange r.1 r.2 q → ¬ scratchRet (entryM m) (S + 2880) q ∧ ¬ σ.own q ∧ GotApart q 1 :=
     fun _ hr _ ↦ region_off h hr
   have tlsOff : ∀ r ∈ a.taken, ∀ q, InRange r.1 r.2 q → r ∈ (Fragment.fragBase m, 2888 + 8) ::
       (proveBuildLoc.frame m ++ a.taken ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ buildReads proveBuildLoc m ++
-        traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++ (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod) ++
+        traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++ (vtableRegions buildVtables ++ tlsIndexRegions
+            [addrOf inTaskTlsIndexLabel] ++ buildRod) ++
         [(addrOf gPowTablesLabel, 56)]) → (∀ r ∈ (Fragment.fragBase m, 2888 + 8) ::
       (proveBuildLoc.frame m ++ a.taken ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ buildReads proveBuildLoc m ++
-        traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++ (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod) ++
-        [(addrOf gPowTablesLabel, 56)]), InRange r.1 r.2 q → r ∈ tlsIndexRegions [addrOf inTaskTlsIndexLabel]) → False :=
+        traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++ (vtableRegions buildVtables ++ tlsIndexRegions
+            [addrOf inTaskTlsIndexLabel] ++ buildRod) ++
+        [(addrOf gPowTablesLabel, 56)]), InRange r.1 r.2 q → r ∈ tlsIndexRegions [addrOf inTaskTlsIndexLabel]) →
+            False :=
     fun r hr q hin hm a5 ↦ by
       have hx := a5 r hm hin
       have hf : r ∈ buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++
@@ -214,9 +231,11 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.entryOk (h : BuildPreAt .non
     obtain ⟨a1, a2, a3, a4⟩ := s4 q hq
     exact ⟨fun hs ↦ (hor q hs).elim a1 fun hf ↦ a4 (appRr (frameR hf)), a2, a3,
       fun hr ↦ a4 ((appR hr).elim appL fun hr ↦ appRr (takenR hr))⟩
-  refine ⟨⟨stackOk_of (by omega) (by omega) (by rw [ed]; exact hsome), by rw [ed]; exact hinv, by rw [ed]; exact hla, fun q hq ↦ ?_,
+  refine ⟨⟨stackOk_of (by omega) (by omega) (by rw [ed]; exact hsome), by rw [ed]; exact hinv, by rw [ed]; exact hla,
+      fun q hq ↦ ?_,
       by rw [ed]; exact hgs, fun l hl i hi hq ↦ ?_⟩,
-    by rw [ed]; exact hrd, ⟨by rw [ed]; exact s1, s2, s3, by rw [ed]; exact h4, fun hT q hq ↦ ?_, by rw [ed]; exact s6⟩, fun q hq hs ↦ ?_, fun q ⟨r, hr, hin⟩ ↦ ?_, fun hT q hq hr ↦ ?_,
+    by rw [ed]; exact hrd, ⟨by rw [ed]; exact s1, s2, s3, by rw [ed]; exact h4, fun hT q hq ↦ ?_,
+        by rw [ed]; exact s6⟩, fun q hq hs ↦ ?_, fun q ⟨r, hr, hin⟩ ↦ ?_, fun hT q hq hr ↦ ?_,
     fun q hq ↦ ?_⟩
   · exact (hor q hq).elim (hown q) fun hf ↦ (hF.byte hf).1
   · exact (hor _ hq).elim (hgo l hl i hi) fun hf ↦ hF.gotApart l hl i hi hf
@@ -224,19 +243,23 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.entryOk (h : BuildPreAt .non
     refine ⟨fun hs ↦ (hor q hs).elim a1 fun hf ↦ ?_, a2, a3, a4, fun r hr hin ↦ ?_⟩
     · have := congrArg Prod.snd (List.mem_singleton.1 (a5 _ List.mem_cons_self hf))
       exact absurd this (by show ¬ 2888 + 8 = 16; decide)
-    · exact (tlsOff r hr q hin ((List.mem_cons_of_mem _ (by simp only [List.mem_append]; exact .inl (.inl (.inl (.inl (.inl (.inr hr)))))))) a5).elim
+    · exact (tlsOff r hr q hin ((List.mem_cons_of_mem _ (by
+          simp only [List.mem_append]; exact .inl (.inl (.inl (.inl (.inl (.inr hr)))))))) a5).elim
   · exact (hor q hs).elim (fun hs ↦ hF.stackScratch hs hq) fun hf ↦ (hF.byte hf).2 hq
   · have := hro r (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hr))) q hin
     exact ⟨this.1, this.2.2⟩
   · obtain ⟨r, hr, hin⟩ := hr
-    exact tlsOff r hr q hin (List.mem_cons_of_mem _ (by simp only [List.mem_append]; exact .inl (.inl (.inl (.inl (.inl (.inr hr)))))))
+    exact tlsOff r hr q hin (List.mem_cons_of_mem _ (by
+        simp only [List.mem_append]; exact .inl (.inl (.inl (.inl (.inl (.inr hr)))))))
       (s5 hT q hq).2.2.2.2
   · have hq' := slot_vtable hq
     have hm : (addrOf v.1, vtableCall + 8) ∈ vtableRegions buildVtables :=
       List.mem_map_of_mem (f := fun v : Label × Nat ↦ (addrOf v.1, v.2)) (jobVtable_mem hv)
-    obtain ⟨a1, a2, -⟩ := hro (addrOf v.1, vtableCall + 8) (List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ hm))) q hq'
+    obtain ⟨a1, a2, -⟩ := hro (addrOf v.1, vtableCall + 8) (List.mem_append_right _ (List.mem_append_left _
+        (List.mem_append_left _ hm))) q hq'
     have hsl := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 v hv
-    refine ⟨by rw [ed]; exact BarFix.mapped hsl.1.1 hq, a2, a1, fun hr ↦ (appR hr).elim (fun hr ↦ ?_) fun ⟨r, hr, hin⟩ ↦ ?_⟩
+    refine ⟨by rw [ed]; exact BarFix.mapped hsl.1.1 hq, a2, a1, fun hr ↦ (appR hr).elim (fun hr ↦ ?_) fun ⟨r, hr,
+        hin⟩ ↦ ?_⟩
     · exact back_scratch h (List.mem_append_left _ (List.mem_append_left _ hm)) hq' hr
     · exact back_taken h (List.mem_append_left _ (List.mem_append_left _ hm)) hq' ⟨r, hr, hin⟩
 

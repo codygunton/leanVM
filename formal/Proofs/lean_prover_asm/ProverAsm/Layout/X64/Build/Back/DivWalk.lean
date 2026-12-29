@@ -9,7 +9,8 @@ import ProverAsm.Heavy
 /-!
 # A walk through a `div` (x86-64)
 
-rustc divides with `divl` where dividend and divisor are below `2^32`, else with `divq`. `divWalk` checks both ways: the
+rustc divides with `divl` where dividend and divisor are below `2^32`, else with `divq`. `divWalk` checks both ways:
+the
 code to the `div`, then the
 code after it, the quotient ghost `q` and the remainder ghost `q + 1`. `AtT.divWalk` is its soundness.
 -/
@@ -69,7 +70,8 @@ theorem smallS_eval {E : Env} {ax dv : Sym} (h : (smallS ax dv).eval E = true) :
   have h2 : (dv.eval E).toNat ≤ (ax.eval E).toNat ||| (dv.eval E).toNat := Nat.right_le_or
   constructor <;> omega
 
-/-- **A walk that `divWalk` accepts**: the divisor is not 0, so it does not stop. The caller sets the ghosts `q` and `q
+/-- **A walk that `divWalk` accepts**: the divisor is not 0, so it does not stop. The caller sets the ghosts `q` and
+`q
 + 1` to the quotient and the remainder. -/
 theorem AtT.divWalk (hp : Placed code k) (hA : AtT k m0 A P g st) {cuts : List Nat} {lim : List (Nat × Nat × Nat)}
     {stp : Bool}

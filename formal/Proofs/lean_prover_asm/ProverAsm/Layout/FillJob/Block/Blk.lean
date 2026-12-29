@@ -7,12 +7,14 @@ public import ProverAsm.Layout.FillJob.Block.Tables
 /-!
 # The fills' block closures: the block and the facts every cut carries
 
-The block (`Blk`): the runtime's contracts and the job at the start `m0` of `FillBlockPre`, task `t`, of a trampoline of shape
+The block (`Blk`): the runtime's contracts and the job at the start `m0` of `FillBlockPre`, task `t`, of a trampoline
+of shape
 `sh`. Its rows `32 t + j`, `j < cnt` (`cnt`, the trace rows the block holds); `bufAt j`, the buffer once rows
 `0 … j - 1` are written (`fillBlockFn`'s fold so far), `bufAt cnt` the block's (`blockOut`).
 
 Every cut but the start carries `Com`: the direction flag clear, memory the start's but on the block's stack
-(`BlockMem`), the frame's live slots (`keep`) the start's. A row's cuts carry `RowF j`: `j` (ghost 26) below `cnt`, `32 t` (27), `cnt` (36), the buffer
+(`BlockMem`), the frame's live slots (`keep`) the start's. A row's cuts carry `RowF j`: `j` (ghost 26) below `cnt`,
+`32 t` (27), `cnt` (36), the buffer
 `bufAt j`; every cut `Gh`, the regions' bases (18 … 22). A step of the block (`Blk.tr`) reads what
 a claim reads and the block's stack (`Blk.Rd`), and writes the block's stack (`Blk.Wr`).
 -/

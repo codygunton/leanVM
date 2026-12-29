@@ -80,9 +80,12 @@ theorem arithRow_eq (ctx : FillCtx) (r : ProverAsm.Model.Witness.Tables.Xrow) :
     arithRow ctx r = #[ctx.gAt r.pc, ctx.gAt r.fp, ctx.gAt (ternaryOperands (ctx.prog.getD r.pc default)).1,
       ctx.gAt (ternaryOperands (ctx.prog.getD r.pc default)).2.1,
       ctx.gAt (ternaryOperands (ctx.prog.getD r.pc default)).2.2,
-      (ctx.limbs (ProverAsm.Model.Witness.Tables.addU32 r.fp (ternaryOperands (ctx.prog.getD r.pc default)).1)).getD 0 0,
-      (ctx.limbs (ProverAsm.Model.Witness.Tables.addU32 r.fp (ternaryOperands (ctx.prog.getD r.pc default)).1)).getD 1 0,
-      (ctx.limbs (ProverAsm.Model.Witness.Tables.addU32 r.fp (ternaryOperands (ctx.prog.getD r.pc default)).1)).getD 2 0,
+      (ctx.limbs (ProverAsm.Model.Witness.Tables.addU32 r.fp (ternaryOperands
+          (ctx.prog.getD r.pc default)).1)).getD 0 0,
+      (ctx.limbs (ProverAsm.Model.Witness.Tables.addU32 r.fp (ternaryOperands
+          (ctx.prog.getD r.pc default)).1)).getD 1 0,
+      (ctx.limbs (ProverAsm.Model.Witness.Tables.addU32 r.fp (ternaryOperands
+          (ctx.prog.getD r.pc default)).1)).getD 2 0,
       (ctx.limbs (ProverAsm.Model.Witness.Tables.addU32 r.fp
         (ternaryOperands (ctx.prog.getD r.pc default)).2.1)).getD 0 0,
       (ctx.limbs (ProverAsm.Model.Witness.Tables.addU32 r.fp
@@ -210,7 +213,8 @@ section
 variable [Host] {k : Nat} {B : Blk} {isXor : Bool} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **A row field** at a site's cut (row region 6): site `n`'s index, `6 ≤ n ≤ 9`. -/
-theorem field_eval {c : Cut2} {l : List (Nat × Nat)} (hrs : c.rs = Block.baseRs (shape isXor).fs (shape isXor).sz ++ (23, (shape isXor).rowSz) :: l)
+theorem field_eval {c : Cut2} {l : List (Nat × Nat)} (hrs : c.rs = Block.baseRs (shape isXor).fs (shape isXor).sz ++
+    (23, (shape isXor).rowSz) :: l)
     {j : Nat} {g' : Nat → BitVec 64} {d : MachineData} (hra : RowAt isXor B j (g' 23) d) {n : Nat} (h6 : 6 ≤ n)
     (h9 : n ≤ 9) : (Sym.load 6 (rowOff n) 4).eval (c.envAt k g' d) = BitVec.ofNat 64 (xOf isXor B j n) := by
   have hsr := hra.1
@@ -225,7 +229,8 @@ theorem field_eval {c : Cut2} {l : List (Nat × Nat)} (hrs : c.rs = Block.baseRs
 
 /-- **Site `n`'s index as the walks test it**, `2 ≤ n ≤ 9`, at a site's cut. -/
 theorem nxOf_eval (hpre : B.Pre (shape isXor)) {c : Cut2} {l : List (Nat × Nat)}
-    (hrs : c.rs = Block.baseRs (shape isXor).fs (shape isXor).sz ++ (23, (shape isXor).rowSz) :: l) {j s : Nat} {d : MachineData}
+    (hrs : c.rs = Block.baseRs (shape isXor).fs (shape isXor).sz ++ (23, (shape isXor).rowSz) :: l) {j s : Nat}
+        {d : MachineData}
     (hT : TF isXor B j s g d) {n : Nat} (h2 : 2 ≤ n) (h9 : n ≤ 9) :
     (nxOf n).eval (c.envAt k g d) = BitVec.ofNat 64 (xOf isXor B j n) ∧ xOf isXor B j n < 2 ^ 64 := by
   refine ⟨?_, by have := tf_x_lt hpre hT n; omega⟩
@@ -249,7 +254,10 @@ theorem celB_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤
   obtain ⟨gb, -, hl48, -⟩ := gpow_cut hpre hS8 hc hA hgh.2.2.1
   exact gA_step (arithIx isXor) hp hpre hS8 hc rfl (gC_cut isXor 1) (cC_cut isXor 1)
     (s := 0) wCelB wCelB_edges
-    (by have hf := wCelB_frame; simp only [Bool.and_eq_true] at hf; rw [frameOk_eq, Bool.and_eq_true]; exact ⟨hf.1.2, hf.2⟩)
+    (by
+        have hf := wCelB_frame
+        simp only [Bool.and_eq_true] at hf
+        rw [frameOk_eq, Bool.and_eq_true]; exact ⟨hf.1.2, hf.2⟩)
     (by decide +kernel)
     (by
       show (svIs σCelB_1 (nl0 ++ tIs) &&
@@ -261,9 +269,11 @@ theorem celB_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤
     next_tf0
 
 /-- **From a cut with site `s`'s value `v`, `gpow`'s length `L` tested `≤`** (`1 ≤ s ≤ 8`): site `s + 1`'s start. -/
-theorem vA_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B.S) {s : Nat} (h1 : 1 ≤ s) (h8 : s ≤ 8) {A : Cut2}
+theorem vA_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B.S) {s : Nat} (h1 : 1 ≤ s) (h8 : s ≤ 8)
+    {A : Cut2}
     (hc : (shape isXor).IsCut A = true) {il : Label} {ri : Nat} (hret : A.ret = ri)
-    {l : List (Nat × Nat)} (hrs : A.rs = Block.baseRs (shape isXor).fs (shape isXor).sz ++ (23, (shape isXor).rowSz) :: l) {ph : Nat} {v L : Sym}
+    {l : List (Nat × Nat)} (hrs : A.rs = Block.baseRs (shape isXor).fs (shape isXor).sz ++ (23,
+        (shape isXor).rowSz) :: l) {ph : Nat} {v L : Sym}
     {jt : List (Nat × Nat)} {cs : List Nat} {S0 S1 S2 : SState} {σ1 σ2 : List (Nat × Sym)}
     (hw : run code jt cs A.i A.S = some
       [⟨[(onceS, true), (leS L (nxOf (s + 1)), true)], S0, .call il ri⟩,
@@ -285,7 +295,11 @@ theorem vA_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B
       SiteIn (shape isXor) (sites isXor) B k (s + 1) (gC (s + 1)) (cC (s + 1)) g st') st := by
   obtain ⟨hgh, hcom, j, hrow, hT, hph⟩ := hA.p
   have hv' := hv j hgh hcom hT hph
-  exact gA_step (arithIx isXor) hp hpre hS8 hc hret (gC_cut isXor (s + 1)) (cC_cut isXor (s + 1)) hw he (by have hf := hf; simp only [Bool.and_eq_true] at hf; rw [frameOk_eq]; rw [Bool.and_eq_true]; exact ⟨hf.1.2, hf.2⟩) hk his hA
+  exact gA_step (arithIx isXor) hp hpre hS8 hc hret (gC_cut isXor (s + 1)) (cC_cut isXor (s + 1)) hw he
+      (by
+          have hf := hf
+          simp only [Bool.and_eq_true] at hf
+          rw [frameOk_eq]; rw [Bool.and_eq_true]; exact ⟨hf.1.2, hf.2⟩) hk his hA
     (R := fun j => TF isXor B j s g st.data ∧ PhaseF B (xOf isXor B j s) (s == 9) ph g st.data ∧
       v.eval (A.envAt k g st.data) = kWord ((B.a.ctx (.arith isXor)).gAt (xOf isXor B j s)) ∧
       (6 ≤ s + 1 → (Sym.load 6 (rowOff (s + 1)) 4).eval (A.envAt k g st.data) =
@@ -294,9 +308,11 @@ theorem vA_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B
     (fun _ _ => hv'.2) (fun j hR => nxOf_eval hpre hrs hR.1 (by omega) (by omega)) (next_tf h1 h8)
 
 /-- **From a cut with site `s`'s value `v`, `gpow`'s length `L` tested `>`** (`1 ≤ s ≤ 8`): site `s + 1`'s start. -/
-theorem vB_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B.S) {s : Nat} (h1 : 1 ≤ s) (h8 : s ≤ 8) {A : Cut2}
+theorem vB_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B.S) {s : Nat} (h1 : 1 ≤ s) (h8 : s ≤ 8)
+    {A : Cut2}
     (hc : (shape isXor).IsCut A = true) {il : Label} {ri : Nat} (hret : A.ret = ri)
-    {l : List (Nat × Nat)} (hrs : A.rs = Block.baseRs (shape isXor).fs (shape isXor).sz ++ (23, (shape isXor).rowSz) :: l) {ph : Nat} {v L : Sym}
+    {l : List (Nat × Nat)} (hrs : A.rs = Block.baseRs (shape isXor).fs (shape isXor).sz ++ (23,
+        (shape isXor).rowSz) :: l) {ph : Nat} {v L : Sym}
     {jt : List (Nat × Nat)} {cs : List Nat} {S0 S1 S2 : SState} {σ0 σ2 : List (Nat × Sym)}
     (hw : run code jt cs A.i A.S = some
       [⟨[(gtS L (nxOf (s + 1)), true)], S0, .at (gC (s + 1)).i⟩,
@@ -324,7 +340,10 @@ theorem vB_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B
       v.eval (A.envAt k g st.data) = kWord ((B.a.ctx (.arith isXor)).gAt (xOf isXor B j s)) ∧
       (6 ≤ s + 1 → (Sym.load 6 (rowOff (s + 1)) 4).eval (A.envAt k g st.data) =
         BitVec.ofNat 64 (xOf isXor B j (s + 1))))
-    hw he hp2 (by have hf := hf; simp only [Bool.and_eq_true] at hf; rw [frameOk_eq]; rw [Bool.and_eq_true]; exact ⟨hf.1.1, hf.2⟩) hk his hA
+    hw he hp2 (by
+        have hf := hf
+        simp only [Bool.and_eq_true] at hf
+        rw [frameOk_eq]; rw [Bool.and_eq_true]; exact ⟨hf.1.1, hf.2⟩) hk his hA
     ⟨hgh, hcom, j, hrow, hT, hph, hv'.1, fun h6 => field_eval hrs hT.2.1 h6 (by omega)⟩ hT2
     (fun _ _ => hv'.2) (fun j hR => nxOf_eval hpre hrs hR.1 (by omega) (by omega)) (next_tf h1 h8)
 

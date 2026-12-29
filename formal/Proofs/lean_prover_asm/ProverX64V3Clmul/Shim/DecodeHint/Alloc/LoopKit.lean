@@ -9,8 +9,8 @@ public import ProverX64V3Clmul.Shim.DecodeHint.Alloc.Call
 The frame's `Vec` read by the walks (`load_vec`, `load4_vec`); a byte of the sizes' block, the
 runtime's at the entry or not data memory there (`handed_byte`), so apart from every region of
 the function's (`blk_apart`); the runtime and the hole across a leaf that writes the block
-(`rt9`); `AllocArm`'s hint and block from the frame's `Vec` (`alloc_hint`); the edges into the
-loop (`sz_next`), into `chk` (`chk_next4`) and into `err108` (`e108_next`).
+(`rt9`); `AllocArm`'s hint and block from the frame's `Vec` (`alloc_hint`); the edge into the
+loop (`sz_next`).
 -/
 
 namespace ProverX64V3Clmul.Shim.DecodeHint

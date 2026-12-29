@@ -8,12 +8,10 @@ public import ProverAsm.Layout.X64.Build.S2BChk
 # `split_stack` (S2), its placements: the steps' kit (x86-64)
 
 The placements' cuts (`S2BCuts`) have the allocations' regions (`rsS2 true true`) and more past them (`rsB xs`): the
-placements, the pairs at hand,
-`.LCPI325_1`, the windows. The extra dirty ranges `dx` lie in blocks handed out along the fragment (`BlksB`), so a walk
-keeps the runtime
-(`runB_walk`). An edge (`leafOkB`) drops the born regions that the target does not inherit: their bytes are outer
-memory or were not data memory at
-the start (`At2.born`), so the frame need not cover them (`covL`).
+placements, the pairs at hand, `.LCPI325_1`, the windows. The extra dirty ranges `dx` lie in blocks handed out along
+the fragment (`BlksB`), so a walk keeps the runtime (`runB_walk`). An edge (`leafOkB`) drops the born regions that the
+target does not inherit: their bytes are outer memory or were not data memory at the start (`At2.born`), so the frame
+need not cover them (`covL`).
 
 - `leafOkB_cases`: a leaf of `walkOkB` is a stop, an edge to its target or a call of the edge's label;
 - `edgeB`, `allocB`, `freeB`: the kit's forms (`S2Kit`, `S2Call`) at these cuts;
@@ -108,8 +106,8 @@ variable [Host] {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop} {H : (Na
       (BitVec 64 → Prop)}
   {d' : MachineData}
 
-/-- **A byte of a range `covL` leaves out** (a born region the target does not inherit) is outer memory or was not data
-memory at the start. -/
+/-- **A byte of a range `covL` leaves out** (a born region the target does not inherit) is outer memory or was not
+data memory at the start. -/
 theorem born_out (hA : At2 k m0 8 Out H A P g st rel) (hin : dirtyIn A = true) {t : Nat × Nat × Nat}
     (ht : t ∈ A.dirty) (hb : A.born.contains t.1 = true) {q : BitVec 64}
     (hq : InLim (A.envAt k g st.data) [t] q) : Out q ∨ Unm m0 q := by
@@ -169,8 +167,7 @@ variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T :
   {ax : List (Sym × Nat × Int)}
 
 /-- What a cut of the placements asks of its blocks: the allocated `Vec` buffers, and the extra dirty ranges in blocks
-handed out along the
-fragment. -/
+handed out along the fragment. -/
 def BlksB (σs : RtState) (m0 : MachineData) (env : Env) (dx : List (Nat × Nat × Nat)) (g : Nat → BitVec 64)
     (σ : RtState) (d : MachineData) :
     Prop :=
@@ -240,8 +237,7 @@ theorem extraB (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildL
     exact hrb
 
 /-- **An edge between two cuts of the placements**: the target's regions from `pB` on `Fresh2`, its extra aliases and
-bounds, `X` to `X'` across
-the walk. -/
+bounds, `X` to `X'` across the walk. -/
 theorem edgeB (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {e : EdgeB}
     {bx : List (Sym × Nat)} (hAr : A.rs = rsB xs) (hAd : A.dirty = dirtyS2 true true ++ dx)
     (hAa : A.aliases.lookup inTaskS = some (4, 0)) (hin : dirtyIn A = true) (hBr : e.B.rs = rsB ys)

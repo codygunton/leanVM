@@ -75,7 +75,8 @@ theorem hd_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {g :
   have h27n : (g 27).toNat = B.start := by rw [h27, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   have ev : ∀ j, (Sym.var j).eval (hd.envAt k g st.data) = g j := fun _ => rfl
   obtain ⟨⟨f0, f1⟩, f2⟩ := by simpa only [Bool.and_eq_true] using wHd_frame
-  refine At2.walkR (B.lift shape) hp hA (cut_in hpre hS8 hc hA) (cuts := [132, 732]) (jt := jumpTable code) wHd ⟨trivial, trivial, trivial, trivial⟩ ?_
+  refine At2.walkR (B.lift shape) hp hA (cut_in hpre hS8 hc hA) (cuts := [132, 732]) (jt := jumpTable code) wHd
+      ⟨trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc0, hpc⟩ => ?_, fun st' ⟨hm, hc1, hpc⟩ => ?_, fun st' ⟨hm, hc2, hpc⟩ => ?_, trivial⟩
   · -- `32 t ≥ nRows`: the padding block
     have hle : fillRows .deref B.a.trace ≤ B.start := by
@@ -85,7 +86,8 @@ theorem hd_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {g :
       · omega
       · have := congrArg BitVec.toNat h
         omega
-    refine .done _ (.inl (.inl ⟨hpc, post_leaf hpre hS8 hc hA hcom hm f0 wHd_rsp ?_ (fun _ h => absurd h List.not_mem_nil)⟩))
+    refine .done _ (.inl (.inl ⟨hpc, post_leaf hpre hS8 hc hA hcom hm f0 wHd_rsp ?_
+        (fun _ h => absurd h List.not_mem_nil)⟩))
     have hout : blockOut shape.kind B.a B.t = padBuf .deref := by
       show blockOut .deref B.a B.t = _
       unfold blockOut
@@ -146,7 +148,8 @@ theorem hd_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {g :
       omega
     have hs27 : (BitVec.ofNat 64 0 + g 27).toNat = B.start := by
       rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.zero_add, h27n]
-    refine .done _ (.inr ⟨_, enter_loop hpre hS8 (rowsAt_reads hpre.2.1) le_rfl hc loop_cut hA hcom hgh hm hpc wHd_edges f2 hcnt
+    refine .done _ (.inr ⟨_, enter_loop hpre hS8
+        (rowsAt_reads hpre.2.1) le_rfl hc loop_cut hA hcom hgh hm hpc wHd_edges f2 hcnt
       (fun x hx => by simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
                       rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl)
       rfl (by show g 27 = _; exact h27) e36 ?_ ?_⟩)

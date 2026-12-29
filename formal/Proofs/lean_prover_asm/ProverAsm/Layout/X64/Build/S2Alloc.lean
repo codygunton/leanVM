@@ -4,6 +4,7 @@ public import ProverAsm.Layout.X64.Build.S2Start
 public import ProverAsm.Layout.X64.Build.S2AWalks
 public import ProverAsm.Layout.X64.Build.S2AWalksLA
 public import ProverAsm.Layout.X64.Build.S2AWalksUA
+public import ProverAsm.Layout.X64.Build.WalkOk
 
 /-!
 # `split_stack` (S2): the allocations' facts
@@ -347,8 +348,8 @@ theorem walkS2 (hp : Placed code k) {Out : BitVec 64 → Prop} {H : (Nat → Bit
   At2.walkOk hp hA (walkA_and h1 h2) (fun _ hl => leafOkS_ret (Bool.and_eq_true _ _ |>.mp hl).1)
     fun lf hl => cont lf (Bool.and_eq_true _ _ |>.mp hl).1 (Bool.and_eq_true _ _ |>.mp hl).2
 
-/-- **A leaf at a stop's call** in a walk of the allocations: the run is in `Stp`, a panic's conditions `rf` refuted by
-the arguments' facts. -/
+/-- **A leaf at a stop's call** in a walk of the allocations: the run is in `Stp`, a panic's conditions `rf` refuted
+by the arguments' facts. -/
 theorem stop_leafA (hp : Placed code k) {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) (hrs : A.rs[0]? = some (17, 2896))

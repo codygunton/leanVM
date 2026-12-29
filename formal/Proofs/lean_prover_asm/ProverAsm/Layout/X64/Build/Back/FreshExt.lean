@@ -5,7 +5,8 @@ public import ProverAsm.Layout.X64.Build.Back.JobBytes
 /-!
 # New regions at an edge of the back part (x86-64)
 
-`fresh_ext`: a cut whose regions are those from S2's end on and more: each new one read-only (bytes that the build only
+`fresh_ext`: a cut whose regions are those from S2's end on and more: each new one read-only (bytes that the build
+only
 reads, or of `g_powers`'
 buffer) or of the bytes `Wn` of the model's buffers that a fill writes. The new regions are apart from the others, but
 for two read-only ones.
@@ -23,7 +24,8 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- The check of a cut for `fresh_ext`: its first regions, the ones among them that a walk writes, no empty region, all
+/-- The check of a cut for `fresh_ext`: its first regions, the ones among them that a walk writes, no empty region,
+all
 of them born. -/
 def extOk (B : Cut2) : Bool :=
   (B.rs.take 24 == rsE) && ((List.range 24).all fun r ↦ B.ro.contains r || [0, 4, 20, 21, 23].contains r) &&
@@ -48,7 +50,8 @@ theorem ext_reg [Kraken.Labels] (hok : extOk B = true) {r : Nat} (hr : r < 24) :
   simp only [extOk, Bool.and_eq_true] at hok
   rw [Cut.regions_get, ← beq_iff_eq.1 hok.1.1.1, List.getElem?_take, ite_eq_left hr]
 
-/-- **A byte of the first regions** of a checked cut, from a cut `A` with the same ones: of the start's regions or of a
+/-- **A byte of the first regions** of a checked cut, from a cut `A` with the same ones: of the start's regions or of
+a
 kept block. -/
 theorem ext_cls (hA : AtT cd m0 A P g st) (hB : BaseK T cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g st.data)
     (hAr : A.rs = rsE)

@@ -30,13 +30,31 @@ include he
 
 /-- **From the hit to `grind`'s return**: the hit path to `ground`, then `push` with room or after
 the proof's growth, and the return with the nonce sent. -/
+theorem hit_doneW {W : MachineState → Prop} (hp : Placed code k) (hD : DuplexSpec) (hH : HCallG W c k)
+    {x : UInt64} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 672 (Out c) (HIt c) hit (Ph c x) g st (rtRel c.R0)) :
+    Eventually (step1 Host.exe) (DoneW W c) st :=
+  have kP : ∀ g st, At2 k c.m0 672 (Out c) (HIt c) push (Pp c x) g st (rtRel c.R) →
+      Eventually (step1 Host.exe) (Ret c) st := fun _ _ hP => push_exit he hp hP
+  hit_join he hp hD hA fun _ _ hJ => join1_ground he hp hD hJ fun _ _ hG =>
+    ground_spec he hp hG (reserve_leaf he hp hH hG kP) fun g st hP => (kP g st hP).mono fun _ h => .inl h
+
+/-- **From the hit to `grind`'s return**, with `ReserveSpec`: the stops are `AtStop`. -/
 theorem hit_done (hp : Placed code k) (hD : DuplexSpec) (hR : ReserveSpec c.rt c.S) {x : UInt64}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 672 (Out c) (HIt c) hit (Ph c x) g st (rtRel c.R0)) :
     Eventually (step1 Host.exe) (Done c) st :=
-  have kP : ∀ g st, At2 k c.m0 672 (Out c) (HIt c) push (Pp c x) g st (rtRel c.R) →
-      Eventually (step1 Host.exe) (Done c) st := fun _ _ hP => push_exit he hp hP
-  hit_join he hp hD hA fun _ _ hJ => join1_ground he hp hD hJ fun _ _ hG =>
-    ground_spec he hp hG (reserve_leaf he hp hR hG (fun _ h => .inr h) kP) kP
+  hit_doneW he hp hD (HCallG.of_spec hR) hA
+
+/-- **From window `n`'s join to `grind`'s return**, the stops `W`: the next window (`kW`), the return
+with no nonce after the last, or the hit path from the window's first hitting batch. -/
+theorem join_doneW {W : MachineState → Prop} (hp : Placed code k) (hD : DuplexSpec)
+    (hFN : FirstNonceSpec) (hH : HCallG W c k)
+    {n : Nat} {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 672 (Out c) NoH joinW (Pj c n) g st (rtRel c.R0))
+    (kW : ∀ g st, At2 k c.m0 672 (Out c) NoH win (Pw c (n + 1)) g st (rtRel c.R0) → Eventually (step1 Host.exe) (DoneW W c) st) :
+    Eventually (step1 Host.exe) (DoneW W c) st :=
+  join_spec he hp hA kW (fun hmiss st' hl => .done _ (.inl (miss_exit he hA hmiss st' hl)))
+    fun _ hf _ hl => (join_call he hFN hA hf hl).bind fun _ ⟨_, _, hB⟩ =>
+      batch_hit he hp hB fun _ _ hH' => hit_doneW he hp hD hH hH'
 
 /-- **From window `n`'s join to `grind`'s return**: the next window (`kW`), the return with no
 nonce after the last, or the hit path from the window's first hitting batch. -/
@@ -44,9 +62,7 @@ theorem join_done (hp : Placed code k) (hD : DuplexSpec) (hFN : FirstNonceSpec) 
     {n : Nat} {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 672 (Out c) NoH joinW (Pj c n) g st (rtRel c.R0))
     (kW : ∀ g st, At2 k c.m0 672 (Out c) NoH win (Pw c (n + 1)) g st (rtRel c.R0) → Eventually (step1 Host.exe) (Done c) st) :
     Eventually (step1 Host.exe) (Done c) st :=
-  join_spec he hp hA kW (fun hmiss st' hl => .done _ (miss_exit he hA hmiss st' hl))
-    fun _ hf _ hl => (join_call he hFN hA hf hl).bind fun _ ⟨_, _, hB⟩ =>
-      batch_hit he hp hB fun _ _ hH => hit_done he hp hD hR hH
+  join_doneW he hp hD hFN (HCallG.of_spec hR) hA kW
 
 end
 

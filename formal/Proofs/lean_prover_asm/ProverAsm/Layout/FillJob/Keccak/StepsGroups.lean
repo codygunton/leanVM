@@ -165,7 +165,8 @@ theorem step_cC1 (hJ : Start J) (hp : Placed code k) {fact : Job → Nat → (Na
     set σ := kσ cC1 cR wC1.S0
     have ek : ∀ x ∈ postKeep, gOf σ E x = g x := fun x hx => gOf_svKeep hk0 (env := E) hx
     have hbase : (cR.envAt k (gOf σ E) st'.data).base 0 = Fragment.fragBase J.m0 := by
-      rw [Env.base_eq (b := gOf σ E 17) (n := frameSize + 8) (by show (cR.regions _)[0]? = _; rw [Cut.regions_get]; rfl),
+      rw [Env.base_eq (b := gOf σ E 17) (n := frameSize + 8)
+          (by show (cR.regions _)[0]? = _; rw [Cut.regions_get]; rfl),
         ek 17 (by decide), h17]
     refine .done _ (.inr ⟨99, _, hA.next (B := cR) (σ := σ) (p := pOf edgeCap cC1 cR) (lim := dirtyAll)
       hm hpc edge_cC1_cR_0 (fresh2_none (by decide +kernel)) (fun q hq => (List.not_mem_nil hq).elim)
@@ -173,11 +174,14 @@ theorem step_cC1 (hJ : Start J) (hp : Placed code k) {fact : Job → Nat → (Na
       (fun a h => .inl (by
         rcases inLim_append.mp (h.resolve_right id) with h | h <;>
           exact inLim_keep (A := cC1) (B := cR) rfl rfl (ek 17 (by decide)) h)) ?_,
-      by simp only [μ, preCuts_length, show (99 : Nat) < 100 by decide, show (66 : Nat) < 100 by decide, ↓reduceIte]; omega⟩)
+      by
+        simp only [μ, preCuts_length, show (99 : Nat) < 100 by decide, show (66 : Nat) < 100 by decide, ↓reduceIte]
+        omega⟩)
     rw [hf J 99 (by decide), preFact_cR]
     refine ⟨?_, ((gOf_svIs hs0 (List.mem_singleton_self _))).trans (grSym_eval hn32' u1006)⟩
     rw [show 4 * (J.n / 4) = 0 by omega]
-    exact OAt.keep hA.p (common_leaf hJ (by kc) hA hC hm (b := true) (frameOk_nil hm0) fun x hx => ek x (keepG_postKeep hx))
+    exact OAt.keep hA.p (common_leaf hJ (by kc) hA hC hm (b := true) (frameOk_nil hm0) fun x hx => ek x
+        (keepG_postKeep hx))
       (hW.keep fun x hx => ek x (mem_postKeep hx)) fun o _ _ => hsame hm0 hm _
   · -- the first group's head
     have h := hc.1
@@ -201,9 +205,12 @@ theorem step_cC1 (hJ : Start J) (hp : Placed code k) {fact : Job → Nat → (Na
       (fun a h => .inl (by
         rcases inLim_append.mp (h.resolve_right id) with h | h <;>
           exact inLim_keep (A := cC1) (B := cGr 0) rfl rfl (ek 17 (by decide)) h)) ?_,
-      by simp only [μ, preCuts_length, show (67 : Nat) < 100 by decide, show (66 : Nat) < 100 by decide, ↓reduceIte]; omega⟩)
+      by
+        simp only [μ, preCuts_length, show (67 : Nat) < 100 by decide, show (66 : Nat) < 100 by decide, ↓reduceIte]
+        omega⟩)
     rw [hf J 67 (by decide), show (67 : Nat) = 67 + 4 * 0 from rfl, preFact_cGr J (by decide)]
-    refine ⟨OAt.keep hA.p (common_leaf hJ (by kc) hA hC hm (b := true) (frameOk_nil hm1) fun x hx => ek x (keepG_postKeep hx))
+    refine ⟨OAt.keep hA.p (common_leaf hJ (by kc) hA hC hm (b := true) (frameOk_nil hm1) fun x hx => ek x
+        (keepG_postKeep hx))
       (hW.keep fun x hx => ek x (mem_postKeep hx)) fun o _ _ => hsame hm1 hm _, by omega, ?_, e114, fun h => nomatch h⟩
     rw [e101, Nat.mul_zero, Nat.sub_zero]
 
@@ -275,8 +282,10 @@ theorem step_cGr_of (hJ : Start J) (hp : Placed code k) {Sm : Nat} (hms : J.rt.b
         rw [ProverX64V3Clmul.Runtime.inRange_iff hb9, h9, frame_off_toNat hJ ho] at h'
         omega
     refine ⟨OAt.keep hO (common_call hJ hSm hrsp1 hC1
-        (W := fun a => InRange (rspOf J.m0 + BitVec.ofNat 64 1760) 800 a) (fun a ha => ?_) (keep_off hJ (by decide) (by decide)) hso2
-        (hdf2.trans hC1.2.1.symm) fun x hx => ek _ x (List.mem_append_left _ (List.mem_append_left _ (keepG_postKeep hx))))
+        (W := fun a => InRange (rspOf J.m0 + BitVec.ofNat 64 1760) 800 a) (fun a ha => ?_) (keep_off hJ (by decide)
+            (by decide)) hso2
+        (hdf2.trans hC1.2.1.symm) fun x hx => ek _ x (List.mem_append_left _ (List.mem_append_left _
+            (keepG_postKeep hx))))
       (hW.keep fun x hx => ek _ x (List.mem_append_left _ (List.mem_append_left _ (mem_postKeep hx)))) hs2, hq4,
       (ek _ 101 (by decide)).trans h101, (ek _ 114 (by decide)).trans h114, fun _ => hz⟩
     have hfnw := hJ.frame_noWrap

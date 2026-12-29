@@ -13,10 +13,11 @@ public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 /-!
 # `g_powers`' dispatch (D1): the locks' release (x86-64)
 
-From the wait's end (292) to directive 339: the result mutex taken and released (`544(%r13)`), its poison byte and the panic payload
-read, the payload cleared, the dispatch lock (the frame's word at `120(%rsp)`) released. `rel_run`: with the values that the wait leaves
-(`XVals`), the walk ends at 339, the buffer in R13, `2^61 - 1` in RBP. The other exits (a contended lock, a panicking thread, a poisoned mutex, a waiter, a payload) are
-the walk's other leaves, and their tests fail.
+From the wait's end (292) to directive 339: the result mutex taken and released (`544(%r13)`), its poison byte and the
+panic payload read, the payload cleared, the dispatch lock (the frame's word at `120(%rsp)`) released. `rel_run`: with
+the values that the wait leaves (`XVals`), the walk ends at 339, the buffer in R13, `2^61 - 1` in RBP. The other exits
+(a contended lock, a panicking thread, a poisoned mutex, a waiter, a payload) are the walk's other leaves, and their
+tests fail.
 -/
 
 namespace ProverAsm.Layout.X64.Build.D1
@@ -32,15 +33,16 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- At the wait's end: region 0 the frame's `2888` bytes, region 1 the `Pool` (R13, and `536` from it the frame's word at `120`), region 2
-`GLOBAL_PANIC_COUNT`. -/
+/-- At the wait's end: region 0 the frame's `2888` bytes, region 1 the `Pool` (R13, and `536` from it the frame's word
+at `120`), region 2 `GLOBAL_PANIC_COUNT`. -/
 def relS : SState := initRo [2] [2888, 640, 8] [(.rsp, .ptr 0 0), (.r13, .ptr 1 0)] [(globalPanicCountLabel, 2)] []
   [(.load 0 120 8, 1, 536)]
 
 /-- The end (339), and the blocks of the other exits. -/
 abbrev relCuts : List Nat := [339, 1349, 1356, 1362, 1372, 1382, 1391, 1396, 1402]
 
-/-- The other exits' tests: a panicking thread, the mutex poisoned, the mutex contended, a waiter on the dispatch lock, a payload. -/
+/-- The other exits' tests: a panicking thread, the mutex poisoned, the mutex contended, a waiter on the dispatch
+lock, a payload. -/
 abbrev relBad : List (SBool × Bool) := [(gpcU, true), (ppU, true), (plU, false), (l2U, true), (npU.not, true)]
 
 end
@@ -52,7 +54,8 @@ public section
 /-- **The leaves**: 339 with the release's writes, or an exit whose test is one of `relBad`. -/
 theorem relLeaves : ∀ lv, run code jt relCuts 292 relS = some lv → ∀ lf ∈ lv,
     isAt lf.stop = true ∧ ((lf.stop = .at 339 ∧ lf.S.reg .rsp = some (.ptr 0 0) ∧ lf.S.reg .r13 = some (.reg .r15) ∧
-      lf.S.reg .r15 = some (.reg .r15) ∧ lf.S.reg .r14 = some (.reg .r14) ∧ lf.S.reg .rbp = some (.lit 2305843009213693951) ∧
+      lf.S.reg .r15 = some (.reg .r15) ∧ lf.S.reg .r14 = some (.reg .r14) ∧ lf.S.reg .rbp = some
+          (.lit 2305843009213693951) ∧
       lf.S.mem = [⟨1, 536, 4, .lit 0⟩, ⟨1, 544, 4, .lit 0⟩, ⟨1, 552, 8, .lit 0⟩] ∧
       writesIn [1] lf.S = true) ∨ ∃ c ∈ relBad, c ∈ lf.conds) := by
   intro lv h
@@ -81,14 +84,19 @@ structure RelEnd [Host] (k : Nat) (pool F base r14 : BitVec 64) (d0 : DataMem) (
 variable [Host] {k : Nat} {pool F base : BitVec 64}
 
 /-- **The release**, with the values that the wait leaves. -/
-theorem rel_run (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 292)) (hrsp : rspOf st.data = F)
+theorem rel_run (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 292))
+    (hrsp : rspOf st.data = F)
     (hr13 : reg st.data .r13 = pool) (hr15 : reg st.data .r15 = base) (hdf : st.data.df = false)
-    (hfm : Mapped st.data.dmem F 2888) (hfn : NoWrap F 2888) (hpm : Mapped st.data.dmem pool 640) (hpn : NoWrap pool 640)
-    (hgn : NoWrap (addrOf globalPanicCountLabel) 8) (h01 : Apart F 2888 pool 640) (h02 : Apart F 2888 (addrOf globalPanicCountLabel) 8)
+    (hfm : Mapped st.data.dmem F 2888) (hfn : NoWrap F 2888) (hpm : Mapped st.data.dmem pool 640)
+        (hpn : NoWrap pool 640)
+    (hgn : NoWrap (addrOf globalPanicCountLabel) 8) (h01 : Apart F 2888 pool 640) (h02 : Apart F 2888
+        (addrOf globalPanicCountLabel) 8)
     (h12 : Apart pool 640 (addrOf globalPanicCountLabel) 8)
-    (hlk : WordAt st.data.dmem (F + BitVec.ofNat 64 120) 8 (pool + BitVec.ofNat 64 536).toNat) (hv : XVals pool st.data.dmem) :
+    (hlk : WordAt st.data.dmem (F + BitVec.ofNat 64 120) 8 (pool + BitVec.ofNat 64 536).toNat)
+        (hv : XVals pool st.data.dmem) :
     Eventually (step1 Host.exe) (RelEnd k pool F base (reg st.data .r14) st.data.dmem) st := by
-  let env : Env := { Env.ofMachine st.data [(F, 2888), (pool, 640), (addrOf globalPanicCountLabel, 8)] with roRegions := [2] }
+  let env : Env := { Env.ofMachine st.data [(F, 2888), (pool, 640), (addrOf globalPanicCountLabel,
+      8)] with roRegions := [2] }
   have hwf : env.WFRo := by
     refine Env.wf_of_ro (env := env) ⟨⟨hfm, hfn⟩, ⟨hpm, hpn⟩, ⟨hv.gpc.1, hgn⟩, trivial⟩ ?_
     intro r r' b b' n n' hr hne h1 h2
@@ -105,13 +113,16 @@ theorem rel_run (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.add
       · exact ProverX64V3Clmul.Trace.apart_symm h01
       · exact h12
   have hL120 : env.load 0 120 8 = pool + BitVec.ofNat 64 536 := by
-    rw [eval_load (show WordAt env.mem0 (env.base 0 + BitVec.ofNat 64 120) 8 _ from hlk), BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    rw [eval_load (show WordAt env.mem0 (env.base 0 + BitVec.ofNat 64 120) 8 _ from hlk), BitVec.ofNat_toNat,
+        BitVec.setWidth_eq]
   have hLg : env.load 2 0 8 = BitVec.ofNat 64 0 :=
     eval_load (by show WordAt st.data.dmem (addrOf globalPanicCountLabel + BitVec.ofNat 64 0) 8 0
                   rw [BitVec.add_zero]; exact hv.gpc)
-  have hz : ∀ i < 5, st.data.dmem.get? (pool + BitVec.ofNat 64 544 + BitVec.ofNat 64 i) = some 0 := wordAt_zero_iff.mp hv.mutex
+  have hz : ∀ i < 5, st.data.dmem.get? (pool + BitVec.ofNat 64 544 + BitVec.ofNat 64 i) = some 0 :=
+      wordAt_zero_iff.mp hv.mutex
   have hL544 : env.load 1 544 4 = BitVec.ofNat 64 0 :=
-    eval_load (show WordAt st.data.dmem (pool + BitVec.ofNat 64 544) 4 0 from wordAt_zero_iff.mpr fun i hi ↦ hz i (by omega))
+    eval_load (show WordAt st.data.dmem (pool + BitVec.ofNat 64 544) 4 0 from wordAt_zero_iff.mpr fun i hi ↦ hz i
+        (by omega))
   have hL548 : env.load 1 548 1 = BitVec.ofNat 64 0 :=
     eval_load (show WordAt st.data.dmem (pool + BitVec.ofNat 64 548) 1 0 from wordAt_zero_iff.mpr fun i hi ↦ by
       have := hz (4 + i) (by omega)
@@ -163,9 +174,12 @@ theorem rel_run (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.add
   have hb1 : env.regions[1]? = some (pool, 640) := rfl
   have hw6 : ∀ {c n : Nat}, c + n ≤ 640 → n ≤ 8 → wroteAt 1 c n (.lit 0) lf.S.mem = true →
       WordAt st6.data.dmem (pool + BitVec.ofNat 64 c) n 0 := fun ho hn hw ↦
-    wordAt_of_bytesAt_n (x := BitVec.ofNat 64 0) (n := _) (hm6.bytesAt_write hb1 ho (v := .lit 0) (wroteAt_get hw)) (Nat.pow_pos (by decide))
-  refine .done _ ⟨hpc6, ?_, (hm6.regs _ _ h13).trans hr15, (hm6.regs _ _ h15).trans hr15, hm6.regs _ _ h14, hm6.regs _ _ hbp, hm6.df.trans hdf, hm6.kept_ro hwf, fun q hq ↦ ?_,
-    fun i hi hn ↦ ?_, hw6 (by decide) (by decide) (by rw [hmem6]; decide), hw6 (by decide) (by decide) (by rw [hmem6]; decide),
+    wordAt_of_bytesAt_n (x := BitVec.ofNat 64 0) (n := _) (hm6.bytesAt_write hb1 ho (v := .lit 0) (wroteAt_get hw))
+        (Nat.pow_pos (by decide))
+  refine .done _ ⟨hpc6, ?_, (hm6.regs _ _ h13).trans hr15, (hm6.regs _ _ h15).trans hr15, hm6.regs _ _ h14,
+      hm6.regs _ _ hbp, hm6.df.trans hdf, hm6.kept_ro hwf, fun q hq ↦ ?_,
+    fun i hi hn ↦ ?_, hw6 (by decide) (by decide) (by rw [hmem6]; decide), hw6 (by decide) (by decide)
+        (by rw [hmem6]; decide),
     hw6 (by decide) (by decide) (by rw [hmem6]; decide)⟩
   · refine (hm6.regs _ _ hsp6).trans ?_
     show F + BitVec.ofInt 64 0 = F

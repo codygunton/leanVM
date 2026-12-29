@@ -3,15 +3,16 @@ module
 public import ProverAsm.Contract.Prove.BuildArgsAt
 public import ProverAsm.Contract.Bus.LayoutMove
 import ProverAsm.Heavy
+public import ProverAsm.Bus.X64.LayoutTables.Kit
+public import ProverAsm.Contract.Prove.Hold
 
 /-!
 # The bytes that the build's arguments are read from
 
 `argFoot` is the set of these bytes at a state: the caller's three structures, the program's instructions, the blocks
 that the build frees, the trace's blocks, the layout's 208 bytes and the layout's blocks. `at_foot`: a memory that
-agrees
-with the state's memory on them holds the same arguments. So a proof of `BuildPre` needs no premise on the set `inputs`
-of the arguments that it is given: it takes the arguments with `argFoot` (`onFoot`).
+agrees with the state's memory on them holds the same arguments. So a proof of `BuildPre` needs no premise on the set
+`inputs` of the arguments that it is given: it takes the arguments with `argFoot` (`onFoot`).
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage

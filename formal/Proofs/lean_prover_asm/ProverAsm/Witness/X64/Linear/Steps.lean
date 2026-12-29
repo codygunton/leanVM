@@ -178,7 +178,8 @@ theorem entry_spec (hp : Placed code k) (hpre : Pre m0) :
         show rspOf m0 = frameOf m0 + BitVec.ofInt 64 40984
         exact frame_rsp0 hpre)
       (by simp [eT]) (by simp [eT]) (by simp [eT]) (by simp [eT]) (by simp [eT])
-  refine ProverAsm.Runtime.walk_thenIn hp wE hwf (.of ⟨ProverAsm.Runtime.rwIn (stack0_in (show stackSize ≤ 40992 by decide)), trivial⟩) ⟨trivial, trivial⟩ rfl hm0 ⟨fun s ⟨hm, _, hpc⟩ ↦ .done _ ⟨hpc, ?_,
+  refine ProverAsm.Runtime.walk_thenIn hp wE hwf (.of ⟨ProverAsm.Runtime.rwIn (stack0_in
+      (show stackSize ≤ 40992 by decide)), trivial⟩) ⟨trivial, trivial⟩ rfl hm0 ⟨fun s ⟨hm, _, hpc⟩ ↦ .done _ ⟨hpc, ?_,
     reg_of hm hrax, zero0_of hm hz, reg_of hm (keeps_get hk List.mem_cons_self)⟩, trivial⟩
   have hb : (eEnv m0).regions[0]? = some (frameOf m0, stackSize) := rfl
   have hs := (hm.sameOutside_within hwf hw)

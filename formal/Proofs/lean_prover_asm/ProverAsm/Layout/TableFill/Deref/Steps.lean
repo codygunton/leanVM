@@ -64,7 +64,8 @@ theorem gC_T_keep {env : Env} {d : MachineData} {j : Nat} (h63 : j ≠ 63) (h64 
     rw [show ((63 : Nat) == j) = false from by simp; omega]
   simp only [gC, h, List.find?_nil]
   unfold sv
-  rw [lookup_none fun q hq => by simp only [σT, List.mem_cons, List.not_mem_nil, or_false] at hq; subst hq; exact Ne.symm h64]
+  rw [lookup_none fun q hq => by
+      simp only [σT, List.mem_cons, List.not_mem_nil, or_false] at hq; subst hq; exact Ne.symm h64]
   rfl
 
 theorem gC_T_tasks {env : Env} {d : MachineData} : gC σT [(.rax, 63)] [] env d 64 = tasksS.eval env := by
@@ -198,7 +199,8 @@ theorem toT {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hmc : MemcpySpec Sr) (htls : 
       refine (tls_call he hS hO hSr htls hplt hA2' hMsh' hTsh rfl hA2'.p.1.1 hm3 hpc3 wM_regs.1 wM_regs.2
         (fun q hq => by simp only [σT, List.mem_cons, List.not_mem_nil, or_false] at hq; subst hq; decide)
         (by decide) (fun q hq => by simp only [fr, List.mem_cons, List.not_mem_nil, or_false] at hq; exact .inl hq)
-        wM_1 wM_cov fun _ σ' hpost hlive hdf hhole hmem h63 => ⟨⟨_, σ', hmem, hpost, hlive, hdf, hhole, h63⟩, ?_, ?_, ?_⟩).mono
+        wM_1 wM_cov fun _ σ' hpost hlive hdf hhole hmem h63 => ⟨⟨_, σ', hmem, hpost, hlive, hdf, hhole, h63⟩, ?_, ?_,
+            ?_⟩).mono
         fun _ h => ⟨_, h⟩
       · refine ⟨by rw [gC_T_keep (by decide) (by decide)]; exact hW2.1, fun i hi => ?_, fun _ h => by cases h⟩
         exact (hW2.2.1 i hi).congr (gC_T_keep (by simp only [W]; omega) (by simp only [W]; omega))

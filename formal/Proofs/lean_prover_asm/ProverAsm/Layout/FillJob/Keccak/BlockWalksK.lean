@@ -11,7 +11,8 @@ public meta import ProverAsm.Layout.FillJob.Keccak.RowCuts
 # `KECCAK`'s block closure: the walks of the copy, the groups and `keccak_f`'s loop
 
 One walk from `cC1`, `cR`, `cK` and `cKr` (the groups' cuts `cGr q`, `cM1 q` and `cA q` are `BlockWalksK0`'s, `q < 4`,
-and `BlockWalksK1`'s); their edges (`edge_A_B_j`) and call edges (`call_A_B`), and the checks of their leaves the steps
+and `BlockWalksK1`'s); their edges (`edge_A_B_j`) and call edges (`call_A_B`), and the checks of their leaves the
+steps
 use (`Keccak.StepsGroups`). The checks are in the module of the walks, so the kernel reads the walks' states from this
 module.
 -/
@@ -32,7 +33,8 @@ sym_walk wKr := run code jt cuts cKr.i cKr.S
 
 theorem edge_cC1_cR_0 : edgeOk2 (kσ cC1 cR wC1.S0) cC1 cR (pOf edgeCap cC1 cR) wC1.S0 dirtyAll = true :=
   edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_cC1_cGr0_1 : edgeOk2 (kσ cC1 (cGr 0) wC1.S1) cC1 (cGr 0) (pOf edgeCap cC1 (cGr 0)) wC1.S1 dirtyAll = true :=
+theorem edge_cC1_cGr0_1 : edgeOk2 (kσ cC1 (cGr 0) wC1.S1) cC1 (cGr 0) (pOf edgeCap cC1
+    (cGr 0)) wC1.S1 dirtyAll = true :=
   edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 theorem edge_cR_cW_0 : edgeOk2 (kσ cR cW wR.S0) cR cW (pOf edgeCap cR cW) wR.S0 dirtyAll = true :=
   edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
@@ -62,7 +64,8 @@ def kHS : Sym := .bin .add .W64 (.var 1039) (.var 1007)
 def kRS : Sym := .bin .add .W64 (.var 1039) (.var 1117)
 /-- The block's rows as `cR` computes them: `min 32 (min (h - 32 t) (nRows - 32 t))`. -/
 def kNS : Sym :=
-  .ite (.not (.cmp .ult .W64 (.ite (.cmp .ult .W64 kHS kRS) kHS kRS) (.lit 32))) (.lit 32) (.ite (.cmp .ult .W64 kHS kRS) kHS kRS)
+  .ite (.not (.cmp .ult .W64 (.ite (.cmp .ult .W64 kHS kRS) kHS kRS) (.lit 32))) (.lit 32) (.ite
+      (.cmp .ult .W64 kHS kRS) kHS kRS)
 /-- `200 (n mod 4)`, RBX at `keccak_f`'s loop's head. -/
 def kRbx : Sym := .bin .mul .W64 (.bin .and .W32 kNS (.lit 3)) (.lit 200)
 /-- The first state left, `9992 + 200 · 4 ⌊n/4⌋` from RSP (R14 `4 ⌊n/4⌋`). -/

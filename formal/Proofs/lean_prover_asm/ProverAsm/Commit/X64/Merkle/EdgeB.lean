@@ -131,7 +131,8 @@ theorem stepB (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (le
         hbase.cm.len⟩,
         ⟨hbase.nodes.ne, hbase.nodes.al, hbase.nodes.blk⟩,
         hbase.args, lh_walk hm h0 (by decide +kernel) hbase.lh⟩, hbx', ?_, ?_, h42,
-        ⟨fun _ => 0, fun i hi => absurd hi (Nat.not_lt_zero _), fun i hi => absurd hi (Nat.not_lt_zero _)⟩, hmf⟩
+        ⟨⟨fun _ => 0, fun i hi => absurd hi (Nat.not_lt_zero _), fun i hi => absurd hi (Nat.not_lt_zero _)⟩,
+          fun i hi => absurd hi (Nat.not_lt_zero _)⟩, hmf⟩
       · show (topS.eval _).toNat = kOf nl
         rw [htop, hkk]
       · show ((Sym.lit 0).eval (cB.envAt k g st.data)).toNat < kOf nl
@@ -168,12 +169,13 @@ theorem stepB (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (le
     have e4 : left nl 4 g = blockRoom (8 * unitsOf nl 0) + 0 := by
       show restRoom nl 0 = _
       rw [rest_step (Nat.zero_le _), rest_top (by omega)]
-    refine (calloc_call hpre hS (hR.weak (Nat.zero_le _)) (rt := R (left nl 7 g)) (n := 8 * unitsOf nl 0)
+    refine (calloc_callTo hpre hS (hR.weak (Nat.zero_le _)) (rt := R (left nl 7 g)) (n := 8 * unitsOf nl 0)
       (by rw [e4]; exact hR.calloc _ 0 (by omega)) (B := cC1)
         hA h0 hreg hbx hbase.cm.pow hbase.nodes.blk hm hpc (by decide +kernel) (by decide +kernel)
       (by decide +kernel) hu (by omega) hrtf1 (hm.df.trans hbase.cm.df) (lh_walk hm h0 (by decide +kernel) hbase.lh)
-      (j := 0) (by omega) ⟨fun _ => 0, fun i hi => absurd hi (Nat.not_lt_zero _), fun i hi => absurd hi (Nat.not_lt_zero _)⟩ (σ := σBC) (p := 6) (lim := [(0, 0, 608)]) (by decide +kernel) (fun _ => cover_of (by decide +kernel))
-      (P' := fact (R (left nl 7 g)) F σ0 m0 nl rw dw lw 7) fun st2 σ' hrtf2 hkeep hdf2 hlh2 _ hcal2 => ?_).mono
+      (j := 0) (by omega) ⟨fun _ => 0, fun i hi => absurd hi (Nat.not_lt_zero _), fun i hi => absurd hi (Nat.not_lt_zero _)⟩
+      (ja := 0) (Nat.le_refl _) (fun i hi => absurd hi (Nat.not_lt_zero _)) (σ := σBC) (p := 6) (lim := [(0, 0, 608)]) (by decide +kernel) (fun _ => cover_of (by decide +kernel))
+      (P' := fact (R (left nl 7 g)) F σ0 m0 nl rw dw lw 7) fun st2 σ' hrtf2 hkeep hdf2 hlh2 _ _ hcal2 => ?_).mono
         fun st2 h => .inr ⟨7, gC σBC [(.rax, 43)] [] (cB.envAt k g st.data) st2.data, h, ?_⟩
     · have hfix' : Fixed m0 608 (gC σBC [(.rax, 43)] [] (cB.envAt k g st.data) st2.data) :=
         hA.fixed.of_low fun j hj => by
@@ -206,12 +208,14 @@ theorem stepB (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (le
         exact align40 hpre (by omega) (region0_of rfl) hb
       · refine ⟨σ', ⟨⟨hrtf2, hdf2, ⟨kk, hnl, h62⟩, hbase.cm.cut, hbase.cm.len⟩,
           ⟨hbase.nodes.ne, hbase.nodes.al, hbase.nodes.blk.keep hkeep⟩, hbase.args, hlh2⟩, hbox', ?_, ?_,
-          ⟨fun _ => 0, fun i hi => ?_, fun i hi => ?_⟩, ⟨?_, ?_⟩, ?_, hmf⟩
+          ⟨⟨fun _ => 0, fun i hi => ?_, fun i hi => ?_⟩, fun i hi => ?_⟩, ⟨?_, ?_⟩, ?_, hmf⟩
         · show ((Sym.lit 0).eval (cB.envAt k g st.data)).toNat = kOf nl
           rw [hj0]
           rfl
         · show _ = _ + BitVec.ofNat 64 (16 * ((Sym.lit 0).eval (cB.envAt k g st.data)).toNat)
           exact h42
+        · rw [hj0] at hi
+          omega
         · rw [hj0] at hi
           omega
         · rw [hj0] at hi

@@ -6,7 +6,8 @@ import ProverAsm.Heavy
 /-!
 # `build`'s windows lie in their buffers
 
-`fits_windows`: when each window of `split_stack`'s and `q_keccak`'s window lie in their buffers, so does each window of
+`fits_windows`: when each window of `split_stack`'s and `q_keccak`'s window lie in their buffers, so does each window
+of
 `build`'s after the `KECCAK`
 words' buffers and `q_keccak`'s spare slots. `virtual_low`: a window below the `KECCAK` output words' is
 `split_stack`'s.
@@ -18,7 +19,8 @@ namespace ProverAsm.Model.Witness.Columns
 
 open LeanVM LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Prover
 
-/-- **The window `w` lies in its buffer**: the stack has `n` slots, each `KECCAK` output or input word's buffer `steps`.
+/-- **The window `w` lies in its buffer**: the stack has `n` slots, each `KECCAK` output or input word's buffer
+`steps`.
 -/
 def Win.Fits (n steps : Nat) (w : Win) : Prop :=
   match w.buf with

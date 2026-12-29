@@ -66,7 +66,7 @@ abbrev NextS (Stp : MachineState → Prop) (C : ScanElem α sz) (k S : Nat) (rt 
   DonePS Stp C rt S σ xs m0 st' ∨ ∃ n' g', AtP C k S xs m0 (node C tail n') (fact C rt σ xs m0 tfact n') g' st' ∧
     μ tμ n' g' st'.data < b
 
-/-- `NextS` with a stop entry. -/
+/-- What a node's step reaches: the function's end, or a node of smaller measure. -/
 abbrev Next (C : ScanElem α sz) (k S : Nat) (rt : Runtime) (σ : RtState) (xs : List α) (m0 : MachineData)
     (tail : Nat → Cut2) (tfact : Nat → (Nat → BitVec 64) → MachineData → Prop)
     (tμ : Nat → (Nat → BitVec 64) → MachineData → Nat) (b : Nat) (st' : MachineState) : Prop :=

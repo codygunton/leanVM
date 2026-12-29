@@ -207,7 +207,8 @@ theorem add_sub_ofNat (x : BitVec 64) (p q : Nat) :
 /-- **A lane's head** (`178 → 191`): the store loop's first position of lane `L`. -/
 theorem head_step (hp : Placed code k) (hpre : Pre m0) {L : Nat} (hL : L < 25) {d : MachineData}
     (h : HInv m0 L d) :
-    Eventually (step1Acc (LinRd m0) (LinWr m0) Host.exe) (fun s ↦ s.pc = Host.addrOf (k + 191) ∧ SInv m0 (64 * L) s.data)
+    Eventually (step1Acc (LinRd m0) (LinWr m0) Host.exe) (fun s ↦ s.pc = Host.addrOf (k + 191) ∧ SInv m0
+        (64 * L) s.data)
       ⟨d, Host.addrOf (k + 178)⟩ := by
   obtain ⟨S, hw, hmem, hbx, h14, h11, h15, hdx, hk, hr⟩ := fhOk_spec (fh_ok L hL)
   have hwf := head_wf (L := L) hpre h.base
@@ -458,9 +459,11 @@ theorem store_step (hp : Placed code k) (hpre : Pre m0) {n : Nat} (hn : n < 1600
     eval_cmp_eq (eval_lit_add hv45 64) (by omega) (by decide)
   have hc46 : (SBool.cmp .eq .W64 (.var 46) (.lit 25)).eval (sEnv m0 n d) = decide (n / 64 + 1 = 25) :=
     eval_cmp_eq hv46 (by omega) (by decide)
-  refine ProverAsm.Runtime.walk_thenIn hp wF hwf (.of ⟨ProverAsm.Runtime.roIn (show 0 ∈ [0, 1] by decide) (a_in (by omega)),
+  refine ProverAsm.Runtime.walk_thenIn hp wF hwf (.of ⟨ProverAsm.Runtime.roIn (show 0 ∈ [0, 1] by decide) (a_in
+      (by omega)),
     ProverAsm.Runtime.roIn (show 1 ∈ [0, 1] by decide) fun i hi ↦ (stack_in (by omega) i hi).1,
-    ProverAsm.Runtime.rwIn (out_in (by have := dstp_lt hn; omega)), trivial⟩) ⟨trivial, trivial, trivial, trivial, trivial⟩ rfl (s_match hn h)
+    ProverAsm.Runtime.rwIn (out_in (by have := dstp_lt hn; omega)), trivial⟩) ⟨trivial, trivial, trivial, trivial,
+        trivial⟩ rfl (s_match hn h)
     ⟨fun s ⟨_, hcs, _⟩ ↦ ?_, fun s ⟨hm, hcs, hpc⟩ ↦ .done _ ?_, fun s ⟨hm, hcs, hpc⟩ ↦ ?_,
       fun s ⟨hm, hcs, hpc⟩ ↦ .done _ ?_, trivial⟩
   · -- The bounds check does not fail.

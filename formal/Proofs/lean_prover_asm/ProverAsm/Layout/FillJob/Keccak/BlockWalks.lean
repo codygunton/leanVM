@@ -11,7 +11,8 @@ public meta import ProverAsm.Layout.FillJob.Keccak.RowCuts
 One walk from each cut before the rows' (`Keccak.RowWalks*`) but `cP`, the 4-way Keccak-f loop's head, which
 `Keccak.loop_ok.permute_spec` runs, and `cG 32` and `cGr 8`, which no run reaches: `cL 31`'s leaf back to the
 gather's head needs R9, `10000(%rsp)` after row 31, to differ from the rows' end `3600 + 200 n` (ghost 1125, `n ≤ 32`
-the block's rows), and `cA 7`'s to the groups' head a ninth group of four states. Each ends at cuts, at the calls of `memset`, `memcpy` (through the GOT) and
+the block's rows), and `cA 7`'s to the groups' head a ninth group of four states. Each ends at cuts, at the calls of
+`memset`, `memcpy` (through the GOT) and
 `keccak_f`, or at the calls of `panic_bounds_check` (a lane's index out of the input lanes).
 
 Then each leaf at a cut, an edge (`edgeOk2`), checked here with the walks' states (`edge_A_B_j`, `j` the leaf's
@@ -99,25 +100,39 @@ def cM0sv : List (Nat × Sym) := [
   (1084, .bin .add .W64 (.var 1003) (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 2)))),
   (1104, .bin .add .W64 (.var 1003) (.bin .mul .W64 (.var 47) (.lit 4))),
   (1108, .bin .add .W64 (.var 1003) (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 4)))),
-  (1156, .bin .add .W64 (.var 1003) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 2))) (.lit 2))),
+  (1156, .bin .add .W64 (.var 1003) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 2)))
+      (.lit 2))),
   (1140, .bin .sub .W64 (.bin .add .W64 (.var 1003) (.bin .mul .W64 (.var 47) (.lit 8))) (.var 47)),
   (1152, .bin .add .W64 (.var 1003) (.bin .mul .W64 (.var 47) (.lit 8))),
   (1148, .bin .add .W64 (.var 1003) (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 8)))),
-  (1144, .bin .add .W64 (.var 1003) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 4))) (.lit 2))),
-  (1139, .bin .add .W64 (.bin .add .W64 (.var 47) (.var 1003)) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 4))) (.lit 2))),
-  (1138, .bin .add .W64 (.var 1003) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 2))) (.lit 4))),
-  (1137, .bin .add .W64 (.bin .add .W64 (.var 47) (.var 1003)) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 2))) (.lit 4))),
-  (1136, .bin .add .W64 (.var 1003) (.bin .sub .W64 (.bin .shl .W64 (.var 47) (.lit 4)) (.bin .add .W64 (.var 47) (.var 47)))),
-  (1135, .bin .add .W64 (.var 1003) (.bin .add .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 4))) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 4))) (.lit 2)))),
+  (1144, .bin .add .W64 (.var 1003) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 4)))
+      (.lit 2))),
+  (1139, .bin .add .W64 (.bin .add .W64 (.var 47) (.var 1003)) (.bin .mul .W64 (.bin .add .W64 (.var 47)
+      (.bin .mul .W64 (.var 47) (.lit 4))) (.lit 2))),
+  (1138, .bin .add .W64 (.var 1003) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 2)))
+      (.lit 4))),
+  (1137, .bin .add .W64 (.bin .add .W64 (.var 47) (.var 1003)) (.bin .mul .W64 (.bin .add .W64 (.var 47)
+      (.bin .mul .W64 (.var 47) (.lit 2))) (.lit 4))),
+  (1136, .bin .add .W64 (.var 1003) (.bin .sub .W64 (.bin .shl .W64 (.var 47) (.lit 4)) (.bin .add .W64 (.var 47)
+      (.var 47)))),
+  (1135, .bin .add .W64 (.var 1003) (.bin .add .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 4)))
+      (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 4))) (.lit 2)))),
   (1134, .bin .add .W64 (.var 1003) (.bin .shl .W64 (.var 47) (.lit 4))),
   (1133, .bin .add .W64 (.bin .add .W64 (.var 47) (.var 1003)) (.bin .shl .W64 (.var 47) (.lit 4))),
-  (1132, .bin .add .W64 (.var 1003) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 8))) (.lit 2))),
-  (1131, .bin .add .W64 (.bin .add .W64 (.var 47) (.var 1003)) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 8))) (.lit 2))),
-  (1130, .bin .add .W64 (.var 1003) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 4))) (.lit 4))),
-  (1129, .bin .add .W64 (.bin .add .W64 (.var 47) (.var 1003)) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 4))) (.lit 4))),
-  (1128, .bin .add .W64 (.var 1003) (.bin .add .W64 (.bin .add .W64 (.var 47) (.var 47)) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 4))) (.lit 4)))),
-  (1127, .bin .sub .W64 (.bin .add .W64 (.var 1003) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 2))) (.lit 8))) (.var 47)),
-  (1126, .bin .add .W64 (.var 1003) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 2))) (.lit 8))),
+  (1132, .bin .add .W64 (.var 1003) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 8)))
+      (.lit 2))),
+  (1131, .bin .add .W64 (.bin .add .W64 (.var 47) (.var 1003)) (.bin .mul .W64 (.bin .add .W64 (.var 47)
+      (.bin .mul .W64 (.var 47) (.lit 8))) (.lit 2))),
+  (1130, .bin .add .W64 (.var 1003) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 4)))
+      (.lit 4))),
+  (1129, .bin .add .W64 (.bin .add .W64 (.var 47) (.var 1003)) (.bin .mul .W64 (.bin .add .W64 (.var 47)
+      (.bin .mul .W64 (.var 47) (.lit 4))) (.lit 4))),
+  (1128, .bin .add .W64 (.var 1003) (.bin .add .W64 (.bin .add .W64 (.var 47) (.var 47)) (.bin .mul .W64
+      (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 4))) (.lit 4)))),
+  (1127, .bin .sub .W64 (.bin .add .W64 (.var 1003) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64
+      (.var 47) (.lit 2))) (.lit 8))) (.var 47)),
+  (1126, .bin .add .W64 (.var 1003) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.bin .mul .W64 (.var 47) (.lit 2)))
+      (.lit 8))),
   (1096, .ite (.cmp .ult .W64 (.var 41) (.var 1003)) (.lit 0) (.bin .sub .W64 (.var 41) (.var 1003))),
   (1123, .bin .add .W64 (.var 40) (.bin .mul .W64 (.bin .add .W64 (.var 47) (.var 1003)) (.lit 8))),
   (1124, .bin .add .W64 (.var 1041) (.var 40)),
@@ -183,7 +198,8 @@ def LOk (j : Nat) (lv : List Leaf) : Bool :=
         writesWithin lf.S [(0, 72, 816), (0, 3600 + 200 * j, 3800 + 200 * j)] &&
         shape.frameOkF true lf.S)) ||
     (lf.stop == .callAt (.load 6 0 8) 405 && lf.conds.contains (lastCond j, false) &&
-      callOk2 (cσ cRes (cL j) cC1 lf.S) cRes [] (cL j) cC1 (pOf edgeCap (cL j) cC1) lf.S dirtyAll [(0, 10000, 16400)] [] &&
+      callOk2 (cσ cRes (cL j) cC1 lf.S) cRes [] (cL j) cC1 (pOf edgeCap (cL j) cC1) lf.S dirtyAll [(0, 10000, 16400)]
+          [] &&
       decide (cC1.rs.length ≤ pOf edgeCap (cL j) cC1) &&
       svKeep (cσ cRes (cL j) cC1 lf.S) (keepL ++ [1006, 1007, 1040, 1043, 1117, 107]) && rowWs j lf.S &&
       lf.S.reg .rdi == some (.ptr 0 10000) && lf.S.reg .rsi == some (.ptr 0 3600) &&

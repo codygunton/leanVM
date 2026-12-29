@@ -7,8 +7,10 @@ public import ProverAsm.Layout.TableFill.HeadWords
 /-!
 # `KeccakTable::fill`: the facts at `__tls_get_addr`'s return
 
-At `cT` (105) the frame holds the job's environment (`envWords`), the height twice and the rows' count (`wordsK`), the windows' array at `80` (`ArrAt`) and
-the padding block at `37344` (`PadAt`), and `filled` is set. `yOf`: the environment, in the frame from `fb`. `fillHead`: `AtHead` from `cT`'s words,
+At `cT` (105) the frame holds the job's environment (`envWords`), the height twice and the rows' count (`wordsK`), the
+windows' array at `80` (`ArrAt`) and
+the padding block at `37344` (`PadAt`), and `filled` is set. `yOf`: the environment, in the frame from `fb`.
+`fillHead`: `AtHead` from `cT`'s words,
 `AfterTls` and `KX`.
 -/
 
@@ -38,7 +40,8 @@ include he hk hS
 
 /-- **`AtHead` at `cT`**, from `cT`'s words and the facts there. -/
 theorem fillHead {Sr : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cT (fun g d => AfterTls c Sr 63 g d ∧ KX c g d) g st (rtRel c.σ.own)) :
+    (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cT (fun g d => AfterTls c Sr 63 g d ∧ KX c g d) g st
+        (rtRel c.σ.own)) :
     ∃ y σc, AtHead fn k c (rspOf c.m0 - BitVec.ofNat 64 fn.fsz + 8#64) y σc st := by
   obtain ⟨hT, ⟨h60, h61⟩, h64, hArr, hPad⟩ := hA.p
   obtain ⟨ta, hta, -⟩ := he.ctxAt.2.1
@@ -63,7 +66,8 @@ theorem fillHead {Sr : Nat} {g : Nat → BitVec 64} {st : MachineState}
     it := it_of_tls he hS hsh hA
     env := ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, (fb_add O c 2264).symm, rfl, ?_, ?_⟩
     filled := ?_
-    saved := topSaved_of rfl hA rfl (by decide) fun w hw => List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+    saved := topSaved_of rfl hA rfl (by decide) fun w hw => List.mem_append_left _ (List.mem_append_left _
+        (List.mem_append_left _
       (List.mem_append_left _ hw))) }⟩
   · rw [rspOf, hreg .rsp (.ptr 0 8) rfl]
     show (cT.envAt k g st.data).base 0 + BitVec.ofInt 64 8 = _

@@ -35,7 +35,8 @@ theorem shr14 (x : BitVec 64) : BinOp.apply .shr .W64 x (BitVec.ofNat 64 14) = B
   simp only [BinOp.apply, ext_W64, low_W64, shiftCount, shiftMask, BitVec.toNat_ofNat]
   rw [show (low .W8 (BitVec.ofNat 64 14)).toNat &&& 63 = 14 by decide]
   show (x >>> (14 : Nat)).toNat = _
-  rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) x.isLt)]
+  rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt
+      (Nat.div_le_self _ _) x.isLt)]
 
 theorem and16383 (x : BitVec 64) :
     BinOp.apply .and .W32 x (BitVec.ofNat 64 16383) = BitVec.ofNat 64 (x.toNat % 2 ^ 14) := by
@@ -167,9 +168,11 @@ theorem rowCut_cR : RowCut cR := by decide +kernel
 omit [Host] in
 theorem rowCut_cO : RowCut cO := by decide +kernel
 
-/-- **Entering the loop's head at row `j`**: a leaf of a cut `A` of the shape at `cR` under `σ`, which gives the row's chunk header and the row by
+/-- **Entering the loop's head at row `j`**: a leaf of a cut `A` of the shape at `cR` under `σ`, which gives the row's
+chunk header and the row by
 their keys (`keysOk`); the bytes the claims read the start's before and after the leaf. -/
-theorem enter_cR (hJ : Start J) {A : Cut2} (hc : RowCut A) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+theorem enter_cR (hJ : Start J) {A : Cut2} (hc : RowCut A) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat →
+    BitVec 64}
     {st st' : MachineState} (hA : At2 k J.m0 8 J.Out H0 A P g st)
     {S : SState} (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + cR.i))
     {σ : List (Nat × Sym)} (hok : edgeOk2 σ A cR 10 S dirtyAll = true) (hkp : keepOk σ = true)
@@ -208,7 +211,8 @@ theorem enter_cR (hJ : Start J) {A : Cut2} (hc : RowCut A) {P : (Nat → BitVec 
     rw [load8_of_usizeAt (n := cp.toNat) ?_, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     · show _ + BitVec.ofNat 64 (24 * ((gOf σ _ 27 + gOf σ _ 213).toNat / 2 ^ 14)) = _
       rw [ei]
-    · rw [base_envAt h2, ← gOf_keep hkp (c := A) (kk := k) (g := g) (d := st.data) (show 19 ∈ 17 :: keepG by decide), e19]
+    · rw [base_envAt h2, ← gOf_keep hkp (c := A) (kk := k) (g := g) (d := st.data) (show 19 ∈ 17 :: keepG by decide),
+          e19]
       exact usizeAt_agree hcp fun u hu => hrd _ (hcpRd u hu)
   have e33 : gOf σ (A.envAt k g st.data) 33 = off p (24 * ((J.t * runRows + j) % 2 ^ 14)) := by
     show (sv σ 33).eval _ = _
@@ -270,7 +274,8 @@ theorem enter_cR (hJ : Start J) {A : Cut2} (hc : RowCut A) {P : (Nat → BitVec 
     simp only [Job.len, runRows] at hj this
     rw [h27, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
     omega
-  · rw [h27, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := blen_le J.a J.t; simp only [Job.len, runRows] at hj this; omega)]
+  · rw [h27, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by
+        have := blen_le J.a J.t; simp only [Job.len, runRows] at hj this; omega)]
   · rw [e33]; exact hrow
   · rw [e33]; exact hr2
 
@@ -444,7 +449,8 @@ theorem step_cR (hp : Placed code k) (hJ : Start J) : StepOk k J 1 := by
   refine row_next rowCut_cR rowCut_cO hA hm hpc edge_cR_cO_3 hkp ?_ ?_ ?_
     ⟨j, hB', by rw [ek 28 (by decide)]; exact h28, hlt, by rw [e34, ← hpb]; rfl,
       (gOf_svIs sv_cR_cO (x := 113) (e := .load 11 0 4) (by decide)).trans h11⟩
-  · refine fresh_reads hJ.pre hJ.s8 rowCut_cO hk' (by decide) rfl ((gOf_keep hkp (by decide)).trans h17) fun b n hb => ?_
+  · refine fresh_reads hJ.pre hJ.s8 rowCut_cO hk' (by decide) rfl ((gOf_keep hkp
+        (by decide)).trans h17) fun b n hb => ?_
     obtain ⟨rfl, rfl⟩ : gOf σ E 34 = b ∧ 48 = n := by
       rw [Cut.regions_get, show cO.rs[12]? = some (34, 48) from rfl, Option.map_some, Option.some.injEq,
         Prod.mk.injEq] at hb

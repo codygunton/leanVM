@@ -67,11 +67,13 @@ def fWinV (k : Nat) (lf : Leaf) : Bool :=
       noW lf.S (rD + 3) (256 * k + 256) (3360 - (256 * k + 256)) && edgeTo (cWinV k) (tgtWinV k) lf 942 [] (rD + 4)
   else
     winsIn lf.S 192 210 && noW lf.S (rD + 3) 0 3072 &&
-      ((edgeTo (cWinV k) (tgtWinV k) lf 1004 [(176, .var 166), (177, sortEndS), (179, .var 95), (180, .var 94), (178, .lit 0)]
+      ((edgeTo (cWinV k) (tgtWinV k) lf 1004 [(176, .var 166), (177, sortEndS), (179, .var 95), (180, .var 94), (178,
+          .lit 0)]
           (rD + 4) && hasC lf.conds [(zeroC 168, false)]) ||
         (edgeTo (cWinV k) (tgtWinV k) lf 1038 [(182, .var 95), (183, .var 94)] (rD + 4) &&
           hasC lf.conds [(plCap0, true), (zeroC 168, true)]) ||
-        (callTo (cWinV k) (tgtWinV k) lf "free" 1038 [(182, .var 95), (183, .var 94)] (rD + 4) && regIs lf .rdi (.var 166) &&
+        (callTo (cWinV k) (tgtWinV k) lf "free" 1038 [(182, .var 95), (183, .var 94)] (rD + 4) && regIs lf .rdi
+            (.var 166) &&
           hasC lf.conds [(plCap0, false), (zeroC 168, true)]))
 
 /-- The ghosts of the edge from `cL2` to `cW`: the windows (173), the column's window (184), the column (175), the
@@ -98,7 +100,8 @@ def fL2 (lf : Leaf) : Bool :=
 def fWin (lf : Leaf) : Bool :=
   wordsIn lf.S (rD + 3) 0 (.var 179) && wordsIn lf.S (rD + 3) 8 (.var 181) &&
     ((edgeTo cW tgtW lf 1004 [(176, .bin .add .W64 (.lit 24) (.var 176)),
-        (179, .bin .add .W64 (.var 179) (.bin .mul .W64 (.var 181) (.lit 8))), (178, .bin .add .W64 (.var 181) (.var 178))]
+        (179, .bin .add .W64 (.var 179) (.bin .mul .W64 (.var 181) (.lit 8))), (178, .bin .add .W64 (.var 181)
+            (.var 178))]
         (rD + 3) && hasC lf.conds [(plEndW, true)]) ||
       (edgeTo cW tgtW lf 1038 [(182, .bin .add .W64 (.var 179) (.bin .mul .W64 (.var 181) (.lit 8))), (183, .var 180)]
         (rD + 3) && hasC lf.conds [(plCap0, true), (plEndW, false)]) ||

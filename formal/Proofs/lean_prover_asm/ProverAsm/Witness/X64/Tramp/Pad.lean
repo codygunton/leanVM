@@ -372,7 +372,8 @@ theorem post_of_done {m d : MachineData} {S c pd pad padLen cp col n slots : Nat
     (wcp : WordAt m.dmem (BitVec.ofNat 64 c + 40#64) 8 cp) (wcol : WordAt m.dmem (BitVec.ofNat 64 cp) 8 col)
     (wn : WordAt m.dmem (BitVec.ofNat 64 cp + 8#64) 8 n)
     (wslots : WordAt m.dmem (BitVec.ofNat 64 cp + 16#64) 8 slots)
-    (hcolM : ∀ s < slots, Mapped m.dmem (BitVec.ofNat 64 col + BitVec.ofNat 64 (8 * (s * n + 512 * frameWord m 112))) 4096)
+    (hcolM : ∀ s < slots, Mapped m.dmem (BitVec.ofNat 64 col + BitVec.ofNat 64 (8 *
+        (s * n + 512 * frameWord m 112))) 4096)
     (hD : Done (ctx m S pad col padLen n slots) m slots d) : PadPost S m d := by
   intro c' pd' pad' padLen' cp' col' n' slots' t hrsi' wpd' wpad' wlen' wcp' wcol' wn' wslots'
   have ec : BitVec.ofNat 64 c' = BitVec.ofNat 64 c := hrsi'.symm.trans hrsi
@@ -492,7 +493,8 @@ public theorem pad_spec (hp : Placed code k) {S : Nat} (hmc : rt.budget ≤ S) :
   set x := ctx m S pad col padLen n slots with hxd
   have hx : PadOk x := padOk_of hfr hbelow htn hcolN hpadN hcp hfab hgot (wordAt_lt wlen) (wordAt_lt wn)
       (wordAt_lt wslots) hla
-  have hcolM : ∀ s < slots, Mapped m.dmem (BitVec.ofNat 64 col + BitVec.ofNat 64 (8 * (s * n + 512 * frameWord m 112))) 4096 :=
+  have hcolM : ∀ s < slots, Mapped m.dmem (BitVec.ofNat 64 col + BitVec.ofNat 64 (8 *
+      (s * n + 512 * frameWord m 112))) 4096 :=
     fun s hs i hi ↦ hcolB _ ⟨s, hs, ProverAsm.Runtime.inRange_ofNat hi (by decide)⟩
   obtain ⟨r1, r2, r3, rP, rC⟩ := hin.words c pd pad padLen cp col n slots hrsi wpd wpad wlen wcp wcol wn wslots
   have hsi : SlotsIn Rd Wr x := ⟨hin.stack, fun s hs q hq ↦ rC q ⟨s, hs, hq⟩, rP, hin.got⟩
@@ -561,8 +563,10 @@ public theorem pad_spec (hp : Placed code k) {S : Nat} (hmc : rt.budget ≤ S) :
       exact h0 (by simpa using this)
   have hpost : ∀ {d : MachineData}, Done x m slots d → PadPost S m d := fun hD ↦
     post_of_done hx hrsi wpd wpad wlen wcp wcol wn wslots hcolM hD
-  refine walk_thenRun hp wP0 hwf (.of ⟨ProverAsm.Runtime.rwIn (hsi.frame hx), ProverAsm.Runtime.roIn (show 1 ∈ [1, 2, 3] by decide) r1,
-    ProverAsm.Runtime.roIn (show 2 ∈ [1, 2, 3] by decide) r2, ProverAsm.Runtime.roIn (show 3 ∈ [1, 2, 3] by decide) r3, trivial⟩) ⟨rfl, trivial, trivial, trivial⟩ rfl hm0
+  refine walk_thenRun hp wP0 hwf (.of ⟨ProverAsm.Runtime.rwIn (hsi.frame hx), ProverAsm.Runtime.roIn (show 1 ∈ [1, 2,
+      3] by decide) r1,
+    ProverAsm.Runtime.roIn (show 2 ∈ [1, 2, 3] by decide) r2, ProverAsm.Runtime.roIn (show 3 ∈ [1, 2,
+        3] by decide) r3, trivial⟩) ⟨rfl, trivial, trivial, trivial⟩ rfl hm0
     ⟨fun st ⟨_, hc, _⟩ ↦ (?_ : False).elim, fun st hl ↦ ?_, fun st hl ↦ ?_,
       trivial⟩
   · -- No padding: a panic, but its pointer is not null.

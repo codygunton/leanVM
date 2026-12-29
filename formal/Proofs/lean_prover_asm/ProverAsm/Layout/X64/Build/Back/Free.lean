@@ -118,7 +118,8 @@ theorem Clear.fold {w : Win} {b : Bufs} (h : Clear w b) {n : Nat} {f : (i : Nat)
     (hf : ∀ i hi b, Clear w b → Clear w (f i hi b)) :
     Clear w (Nat.fold n f b) := fold_inv (fun _ b ↦ Clear w b) n f b h fun i hi a ha ↦ hf i hi a ha
 
-/-- **`build`'s windows**, column by column: a slot of column `c`'s is in `q_keccak`'s window, in a word's buffer, or in
+/-- **`build`'s windows**, column by column: a slot of column `c`'s is in `q_keccak`'s window, in a word's buffer, or
+in
 `split_stack`'s window of `c`. -/
 theorem wins_in {steps : Nat} {wins : Array Win} (hsz : wins.size = 210) (h5 : 50 * steps ≤ (wins.getD 5 Win.empty).len)
     (k : Nat) (hk : k ≤ nSp steps (wins.getD 5 Win.empty)) (c : Nat) (buf : Buf) (p : Nat)

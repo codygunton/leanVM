@@ -9,7 +9,8 @@ import ProverAsm.Heavy
 /-!
 # The build's start with a pool that is ready or not set up
 
-`BuildPre` (`Contract/Layout/Build.lean`) asks that the pool is ready. At 118 of a small program's run with two threads
+`BuildPre` (`Contract/Layout/Build.lean`) asks that the pool is ready. At 118 of a small program's run with two
+threads
 or more it is not
 set up. The part of the build before the first dispatch does not use it, so its lemmas are stated over `BuildPreAt
 cold`: the clauses of
@@ -21,7 +22,8 @@ up, and the pool can lie in that block. The proof then goes on from a new start,
 the lanes can no longer be read. That start has the arguments `BuildArgs.freeLanes`, with the null address for the
 buffer. `BuildPreAt` asks for the lanes only of arguments that hold them (`BuildArgs.LanesHeld`).
 
-A third difference: the read-only data are apart from what the build may write, and may share bytes with each other: the
+A third difference: the read-only data are apart from what the build may write, and may share bytes with each other:
+the
 round constants of Keccak with the tables, and the vtables. No step of the build writes them, and the check of the
 linked file accepts read-only tables that share bytes.
 
@@ -37,12 +39,15 @@ open ProverAsm.Statement (TablesAt tableRegions vtableRegions dispatchVtables tl
 
 @[expose] public section
 
-/-- **The arguments hold the steps' lanes**: the `Blocks`' buffer has an address. A `Vec`'s pointer is never null, also
-not that of an empty `Vec`. So the null address stands for a buffer that the fragment has freed (`BuildArgs.freeLanes`).
+/-- **The arguments hold the steps' lanes**: the `Blocks`' buffer has an address. A `Vec`'s pointer is never null,
+also
+not that of an empty `Vec`. So the null address stands for a buffer that the fragment has freed
+(`BuildArgs.freeLanes`).
 `a.blocks` is still the value that the witness is made of. -/
 def BuildArgs.LanesHeld (a : BuildArgs) : Prop := a.blocksBuf ≠ 0
 
-/-- **The arguments after the fragment has freed the steps' lanes**: the null address for the buffer, and capacity `0`,
+/-- **The arguments after the fragment has freed the steps' lanes**: the null address for the buffer, and capacity
+`0`,
 so that `a.taken` lists no block for it. The capacity alone cannot say it: a `Vec` that holds nothing has capacity `0`
 too, and an empty `Blocks` may have a buffer. -/
 def BuildArgs.freeLanes (a : BuildArgs) : BuildArgs := { a with blocksBuf := 0, blocksCap := 0 }
@@ -57,7 +62,8 @@ def BuildArgs.AtStart (a : BuildArgs) (loc : BuildLoc) (m : MachineData) (d : Da
     (a.LanesHeld → UsizeAt d (loc.blocks m) a.blocksCap) ∧ LayoutAt d (loc.layout m) a.layout
 
 /-- **`BuildPre` for a pool that is ready or not set up**: its clauses, with `PoolAtStart cold` for `PoolReady`, and
-with the vtables, the `tls_index` and the round constants among the read-only regions of `RegionsRo`. Two clauses are of
+with the vtables, the `tls_index` and the round constants among the read-only regions of `RegionsRo`. Two clauses are
+of
 arguments that hold the steps' lanes only (`LanesHeld`): the lanes in memory (`AtStart`), and that the
 arguments are determined by the bytes `inputs`. The null address stands for a block that the fragment has freed: no
 `Vec` has it, and capacity `0` would also be that of an empty `Vec`, whose header is still read.
@@ -116,8 +122,10 @@ def BuildPreAt [Kraken.Labels] (cold : Option Nat) (rt : Runtime) (S : Nat) (σ 
     keccakMinStepsLog ≤ a.layout.taus.toList.getD opKeccak 0 ∧ TablesBuilt m.dmem ∧ LayoutOff loc a m ∧
     HoleUnmapped m.dmem
 
-/-- **The start at 118 for a pool that is ready**: the arguments hold the steps' lanes. `BuildPreAt none` alone does not
-say that the lanes are in memory. After the fragment has freed them, at 2022, no part of the build can read them, and a
+/-- **The start at 118 for a pool that is ready**: the arguments hold the steps' lanes. `BuildPreAt none` alone does
+not
+say that the lanes are in memory. After the fragment has freed them, at 2022, no part of the build can read them, and
+a
 start there does not claim them. -/
 def BuildPreHeld [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
     (sc : Scratches) (loc : BuildLoc) (a : BuildArgs) (m : MachineData) : Prop :=

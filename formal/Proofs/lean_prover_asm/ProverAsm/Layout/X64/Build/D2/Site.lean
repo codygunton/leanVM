@@ -1,9 +1,22 @@
 module
 
+public import ProverAsm.Layout.X64.Build.D2.Cuts
+public import ProverAsm.Layout.X64.Build.T.Past
+public import ProverAsm.Layout.X64.Build.T.Base
+public import ProverAsm.Layout.X64.Build.Jobs.PadTail.Bufs
+public import ProverAsm.Commit.X64.Keep.Inv
+public import ProverAsm.Commit.X64.Absorb.Div
+public import ProverAsm.Commit.X64.LeafHash.Basic
+public import ProverAsm.Layout.X64.Build.Disp.Cut
+public import ProverAsm.Layout.X64.Build.Disp.Open
+public import ProverAsm.Layout.X64.Build.Cuts
+public import ProverAsm.Layout.X64.Build.Jobs.PadTail.Trampoline
+public import ProverAsm.Runtime.Sites.WitnessBuild
 public import ProverAsm.Layout.X64.Build.D2.Run
 public import ProverAsm.Layout.X64.Build.Disp.Cut
 public import ProverAsm.Layout.X64.Build.Disp.Sites
 public import ProverAsm.Layout.X64.Build.Jobs.PadTail.Local
+public import ProverAsm.Runtime.X64.DispSite.End
 
 /-!
 # The pad tail's dispatch (D2), 1038 to 1552 (x86-64)
@@ -204,8 +217,7 @@ theorem padJob {i : Nat} (hok : SiteB (site2At i)) (hpT : Placed
       loc := fun hend hag q h1 h2 ↦ (padTail_end (hinvm hag) hend).2 q h1 h2 }
 
 /-- **The publication, the dispatch and the release**, to D2's end, from the test of `POOL` or, with the pool there,
-from
-the instruction after it: the code goes on at `i`, with the test's state `st`. -/
+from the instruction after it: the code goes on at `i`, with the test's state `st`. -/
 theorem pub_at {i : Nat} (hok : SiteB (site2At i)) (hp : Placed code k)
     (hpT : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code kt)
     (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hT : 2 ≤ T) (hd : DrainSpecMachine rt Sd

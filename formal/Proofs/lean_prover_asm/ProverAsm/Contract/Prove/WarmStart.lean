@@ -7,13 +7,15 @@ public import ProverAsm.Contract.Prove.ColdStatics
 public import ProverAsm.Layout.X64.Build.Entry
 import ProverAsm.Layout.X64.Build.Shape
 import ProverAsm.Heavy
+public import ProverAsm.Layout.X64.Frag.Frame
+public import ProverAsm.Contract.Prove.Assembly
 
 /-!
 # `BuildPre` at 118 from the facts of the state, for a pool that is set up
 
 `WarmStart` lists what holds of the state `m` at directive 118 of `prove_execution`, with no reference to an earlier
-state. `WarmStart.buildPre` gives `BuildPre` there. The state itself is taken as the warm state of `StartFacts`, and the
-arguments are taken with the bytes that they are read from as their inputs (`onFoot`).
+state. `WarmStart.buildPre` gives `BuildPre` there. The state itself is taken as the warm state of `StartFacts`, and
+the arguments are taken with the bytes that they are read from as their inputs (`onFoot`).
 
 **Open.** Nothing here proves a `WarmStart`. A pool that is not set up yet is not covered.
 -/
@@ -42,16 +44,16 @@ def callerRegions (a : BuildArgs) (m : MachineData) : List (BitVec 64 × Nat) :=
 def imageList [Kraken.Labels] (tb : BitVec 64) : List (BitVec 64 × Nat) :=
   proveImageAll.fixed ++ proveImageAll.writable ++ proveImageAll.cells tb
 
-/-- The bytes of the image that a warm call holds: what the image fixes, the statics of the pool, of its threads and of
-`TABLES`, and the dispatcher's `IN_TASK` and `WORKER_ID`. -/
+/-- The bytes of the image that a warm call holds: what the image fixes, the statics of the pool, of its threads and
+of `TABLES`, and the dispatcher's `IN_TASK` and `WORKER_ID`. -/
 def warmList [Kraken.Labels] (tb : BitVec 64) : List (BitVec 64 × Nat) :=
   proveImageAll.fixed ++ warmStatics.map (fun l ↦ (addrOf l.1, l.2)) ++
     [(tb + addrOf inTaskDtpoffLabel, 1), (tb + addrOf workerIdDtpoffLabel, 8)]
 
 /-- **The state `m` at 118 with a pool that is set up**, the runtime at `σ`, `S` bytes of stack, the arguments `a`.
 
-- `rows` to `liveIn`: the arguments are a run's, with its layout, and lie in memory; the steps' lanes only if `a` holds
-  them (`BuildArgs.LanesHeld`), since a start after 2022 has freed them.
+- `rows` to `liveIn`: the arguments are a run's, with its layout, and lie in memory; the steps' lanes only if `a`
+  holds them (`BuildArgs.LanesHeld`), since a start after 2022 has freed them.
 - `frame` to `hole`: the frame, the runtime and the image.
 - `tables` to `tablesOff`: `TABLES` is built, its buffers are none of the caller's regions.
 - `owned` to `readsOff`: the caller's regions are live or off the image, and apart.

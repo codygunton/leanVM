@@ -202,7 +202,8 @@ theorem c2514_step (hp : Placed code k) (hx : Ok x) (hmc : x.rt.budget ≤ x.Sb)
   have frameLowC : ∀ (l : List (Nat × Nat × Nat)), (∀ q ∈ l, q.1 = 4 ∧ q.2.2 ≤ 16400) →
       ∀ a, InLim env l a → scratchRet x.m0 x.S a ∧ ¬ InRange (bufA x) 35072 a := fun l hl a h ↦
     hx.frameLow hl (by rw [r4, f20]) h
-  refine At2.walkR x.lift hp hA (hx.inC hA rfl rfl rfl f20 f21 f23 c40 c44) (cuts := cuts) (jt := jt) w2514 ⟨trivial, trivial, rfl, trivial⟩
+  refine At2.walkR x.lift hp hA (hx.inC hA rfl rfl rfl f20 f21 f23 c40 c44) (cuts := cuts) (jt := jt) w2514 ⟨trivial,
+      trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hcc, hpc⟩ ↦ ?_, trivial⟩
   · -- the last column, an empty window: the task's end
     obtain ⟨h1, h2, -⟩ := hc
@@ -311,7 +312,8 @@ theorem c2514_step (hp : Placed code k) (hx : Ok x) (hmc : x.rt.budget ≤ x.Sb)
       ht.1 ht.2.1
     let env2 := fun (d : MachineData) ↦ gC σ2539 [] [] env d
     refine (At2.callR hA hm hpc (B := c2539) (FillTramp.memcpy_specTr (x := x.toT) hmc)
-      ⟨hpre, hx.copyAcc (n0 := 0) hw c40 t26 (by omega) hr hk1 hdi hsi hdx ht.1 ht.2.1⟩ rfl (σ := σ2539) (res := []) (resM := []) (p := 8)
+      ⟨hpre, hx.copyAcc (n0 := 0) hw c40 t26 (by omega) hr hk1 hdi hsi hdx ht.1 ht.2.1⟩ rfl (σ := σ2539) (res := [])
+          (resM := []) (p := 8)
       (lim := limH) (clim := limR) (cp := [])
       (Rc := fun a ↦ InRange (dstA x (g 26).toNat (g 40).toNat + BitVec.ofNat 64 0)
         (headN x (g 26).toNat (g 40).toNat) a ∨ ProverAsm.Runtime.scratch st1.data x.Sb a)
@@ -349,7 +351,8 @@ theorem c2514_step (hp : Placed code k) (hx : Ok x) (hmc : x.rt.budget ≤ x.Sb)
         · exact .inr ⟨(g 40).toNat, le_rfl, rows a h⟩
         · have hl := (hx.callee hr hk1).2.2 a h
           exact .inl ⟨hx.outLow hl, hx.lowNotBuf hl⟩) hdf2
-      have e47 : (gC σ2539 [] [] env st2.data 47).toNat = 8 * rowsOf x (g 26).toNat - headN x (g 26).toNat (g 40).toNat := by
+      have e47 : (gC σ2539 [] [] env st2.data 47).toNat = 8 * rowsOf x (g 26).toNat - headN x
+          (g 26).toNat (g 40).toNat := by
         change (g 42 - headE.eval env).toNat = _
         rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def, hhead, c42]; exact hhl), hhead, c42]
       have e46 : (gC σ2539 [] [] env st2.data 46).toNat = headN x (g 26).toNat (g 40).toNat := hhead

@@ -124,7 +124,8 @@ theorem frobenius_specR (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P
     exact condsB_eval_of fun p hp ↦ by
       obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
       exact hc (condS q) (List.mem_map_of_mem hq))
-  refine path_thenR (fun s P h => hlift s P (Kraken.Effects.AllAcc.mono (Env.rd_sub hRd) (Env.wr_sub hWr) h)) hwf.toWFRo (chain lookups) (chainAt lookups k) (linked_chain lookups hk) hx hcs hm0 rfl
+  refine path_thenR (fun s P h => hlift s P (Kraken.Effects.AllAcc.mono (Env.rd_sub hRd)
+      (Env.wr_sub hWr) h)) hwf.toWFRo (chain lookups) (chainAt lookups k) (linked_chain lookups hk) hx hcs hm0 rfl
     fun st1 hm1 hpc1 ↦ ?_
   refine Eventually.bindR ((exec_atAcc (R := fun st => Match env finish.out st.data ∧ PcOk env finish.exit _ st)
     hb16 finish.run hwf.toWFRo (fun _ h ↦ by rw [finish_exit] at h; cases h) hpc1 (Match.withBounds hm1 hlt) hRd hWr

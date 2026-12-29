@@ -43,7 +43,8 @@ theorem row_step (hst : B.Stops) (hp : Placed code k) (hpre : B.Pre shape) (hS8 
         (AtOp B) g' st' ∧ g' 26 = g 26) st := by
   obtain ⟨hgh, hcom, j, hrow, hra⟩ := hA.p
   have hc : shape.IsCut rowC = true := by decide
-  refine At2.walkR (B.lift shape) hp hA (cut_in hpre hS8 hc hA) (cuts := cuts) (jt := jumpTable code) wRow ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkR (B.lift shape) hp hA (cut_in hpre hS8 hc hA) (cuts := cuts) (jt := jumpTable code) wRow ⟨trivial,
+      trivial, trivial⟩ ?_
   have r0 := wRow_stops
   obtain ⟨g18, g19, g20, g21, g22⟩ := hgh
   obtain ⟨hsr, hnwR, hrR⟩ := hra
@@ -128,7 +129,8 @@ theorem row_step (hst : B.Stops) (hp : Placed code k) (hpre : B.Pre shape) (hS8 
       ⟨hrow.1, hrow.2.1, hrow.2.2.1, hrow.2.2.2.1, buf_leaf hpre hc hA hrow.2.2.2.2 hm f1⟩,
       rowAt_agree ⟨hsr, hnwR, hrR⟩ (fun _ h => reads_move hpre hS8 hc hA hm f1 h), e90,
       by show g' 38 = _; exact hl70, e54,
-      ⟨hpcl, by show OpAt _ (g' 25) _; rw [e25]; exact hopD, by show ∀ i < 48, B.a.reads (g' 25 + BitVec.ofNat 64 i); rw [e25]; exact hopReads⟩⟩, rfl⟩)
+      ⟨hpcl, by show OpAt _ (g' 25) _; rw [e25]; exact hopD,
+          by show ∀ i < 48, B.a.reads (g' 25 + BitVec.ofNat 64 i); rw [e25]; exact hopReads⟩⟩, rfl⟩)
   · -- the aliases: the row, the `Op` twice
     simp only [opC, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl

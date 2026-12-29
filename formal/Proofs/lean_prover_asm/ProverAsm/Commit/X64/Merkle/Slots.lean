@@ -286,6 +286,90 @@ theorem coverL {envA envB : Env} {g17 : BitVec 64}
     · exact .inl (.inl (ha ▸ h))
     · exact .inr (ha ▸ h)
 
+/-! ## The counters' pointers are aligned (`SlotsAl`)
+
+`Blk` has no alignment field, so the alignment of the levels' counters is kept beside `Slots`, in `SlotsAl`: the word of
+slot `i` is an aligned pointer. It is kept where `Slots` is kept. -/
+
+omit [Host] in
+/-- A word in memory has one value as a `usize`. -/
+theorem usizeAt_eq {d : DataMem} {a : BitVec 64} {n n' : Nat} (h : UsizeAt d a n) (h' : UsizeAt d a n') : n = n' := by
+  have e := (ProverAsm.Bus.X64.word_of_usizeAt h).symm.trans (ProverAsm.Bus.X64.word_of_usizeAt h')
+  have := congrArg BitVec.toNat e
+  simpa only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h.1, Nat.mod_eq_of_lt h'.1] using this
+
+omit [Host] in
+/-- **The aligned slots, where memory did not change.** -/
+theorem SlotsAl.frame {d d' : MachineData} {box : BitVec 64} {j : Nat} (h : SlotsAl d box j) {W : BitVec 64 → Prop}
+    (hs : SameOutside d.dmem d'.dmem W)
+    (hW : ∀ i < j, ∀ t < 8, ¬W (box + BitVec.ofNat 64 (16 * i) + BitVec.ofNat 64 t)) : SlotsAl d' box j :=
+  fun i hi => let ⟨v, hv, h8⟩ := h i hi; ⟨v, usizeAt_congr hv fun t ht => hs _ (hW i hi t ht), h8⟩
+
+/-- **The aligned slots across a runtime call.** -/
+theorem SlotsAl.call (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S) {σ σ' : RtState}
+    {d1 d2 : MachineData} (hf : RtF rt σ0 m0 σ d1.dmem) (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 608)
+    (hpost : RtPost rt Srt σ σ' (fun _ ↦ False) d1 d2) {box : BitVec 64} {j : Nat}
+    (hbox : Blk σ0 m0 σ box (16 * (kOf nl + 1))) (hj : j ≤ kOf nl + 1) (h : SlotsAl d1 box j) : SlotsAl d2 box j :=
+  h.frame hpost.2.2.2.1 fun i hi t ht => by
+    rw [addr_add]
+    exact blk_notW hpre hS hf hrsp hbox (by omega)
+
+/-- **The aligned slots across a walk that writes only the frame.** -/
+theorem SlotsAl.walk (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S) {env : Env}
+    {S1 : SState} {d1 : MachineData} (hm : Match env S1 d1) (hwf : env.WFRo) {g17 : BitVec 64}
+    (h0 : env.regions[0]? = some (g17, 616)) (hb17 : g17 = rspOf m0 - BitVec.ofNat 64 608)
+    (hlim : writesWithin S1 [(0, 0, 608)] = true) {σ : RtState} {box : BitVec 64} {j : Nat}
+    (hbox : Blk σ0 m0 σ box (16 * (kOf nl + 1))) (hj : j ≤ kOf nl + 1) {d : MachineData}
+    (hd : d.dmem = env.mem0) (h : SlotsAl d box j) : SlotsAl d1 box j := by
+  have hl : ∀ q ∈ [((0 : Nat), (0 : Nat), (608 : Nat))], q.1 = 0 ∧ q.2.2 ≤ 616 := by simp
+  refine h.frame (hd ▸ hm.sameOutside_within hwf hlim) fun i hi t ht => ?_
+  rw [addr_add]
+  exact blk_notFrame hpre hS hwf h0 hb17 hbox (by omega) hl
+
+/-- **The aligned slots across a walk** whose ranges are `Ent` or within level `j`'s slot. -/
+theorem SlotsAl.walkG {env : Env} {S1 : SState} {d1 : MachineData} (hm : Match env S1 d1) (hwf : env.WFRo)
+    {lim : List (Nat × Nat × Nat)} (hlim : writesWithin S1 lim = true)
+    (hent : ∀ q ∈ lim, (q.1 = 6 ∧ q.2.2 ≤ 16) ∨ ∀ (b : BitVec 64) (sz : Nat), env.regions[q.1]? = some (b, sz) →
+      q.2.2 ≤ sz ∧ ∀ i < sz, Ent Srt σ0 m0 (b + BitVec.ofNat 64 i))
+    {σ : RtState} {box : BitVec 64} {j : Nat}
+    (h6 : env.regions[6]? = some (box + BitVec.ofNat 64 (16 * j), 16))
+    (hbox : Blk σ0 m0 σ box (16 * (kOf nl + 1))) (hj : j < kOf nl + 1) {d : MachineData}
+    (hd : d.dmem = env.mem0) (h : SlotsAl d box j) : SlotsAl d1 box j := by
+  have hw := hbox.noWrap
+  unfold NoWrap at hw
+  have h6v : (box + BitVec.ofNat 64 (16 * j)).toNat = box.toNat + 16 * j := toNat_add_ofNat _ _ (by omega)
+  refine h.frame (hd ▸ hm.sameOutside_within hwf hlim) fun i hi t ht => ?_
+  rw [addr_add]
+  refine notInLimG (Srt := Srt) hwf hent h6 hbox (by omega) ?_
+  rw [h6v, toNat_add_ofNat _ _ (by omega)]
+  omega
+
+/-- **Level `j`'s slot written**, with an aligned pointer: the aligned slots up to `j + 1`. -/
+theorem SlotsAl.step {env : Env} {S1 : SState} {d1 : MachineData} (hm : Match env S1 d1) (hwf : env.WFRo)
+    {lim : List (Nat × Nat × Nat)} (hlim : writesWithin S1 lim = true)
+    (hent : ∀ q ∈ lim, (q.1 = 6 ∧ q.2.2 ≤ 16) ∨ ∀ (b : BitVec 64) (sz : Nat), env.regions[q.1]? = some (b, sz) →
+      q.2.2 ≤ sz ∧ ∀ i < sz, Ent Srt σ0 m0 (b + BitVec.ofNat 64 i))
+    {σ : RtState} {box : BitVec 64} {j : Nat}
+    (h6 : env.regions[6]? = some (box + BitVec.ofNat 64 (16 * j), 16))
+    (hbox : Blk σ0 m0 σ box (16 * (kOf nl + 1))) (hj : j < kOf nl + 1) {d : MachineData}
+    (hd : d.dmem = env.mem0) (h : SlotsAl d box j) (hw0 : wordOk S1 6 0 (.var 43) = true)
+    (hal : (env.vars 43).toNat % 8 = 0) : SlotsAl d1 box (j + 1) := by
+  have hwb := hbox.noWrap
+  unfold NoWrap at hwb
+  have hb6 : (box + BitVec.ofNat 64 (16 * j)).toNat = box.toNat + 16 * j := toNat_add_ofNat _ _ (by omega)
+  intro i hi
+  by_cases hij : i < j
+  · obtain ⟨v, hv, h8⟩ := h i hij
+    refine ⟨v, usizeAt_congr hv fun t ht => ?_, h8⟩
+    rw [hd, addr_add]
+    refine hm.sameOutside_within hwf hlim _ (notInLimG (Srt := Srt) hwf hent h6 hbox (by omega) ?_)
+    rw [hb6, toNat_add_ofNat _ _ (by omega)]
+    omega
+  · obtain rfl : i = j := by omega
+    refine ⟨(env.vars 43).toNat, ?_, hal⟩
+    have := usize_write hm h6 (by decide) hw0 (n := (env.vars 43).toNat) rfl
+    rwa [BitVec.add_zero] at this
+
 end
 
 end ProverAsm.Commit.X64.Merkle

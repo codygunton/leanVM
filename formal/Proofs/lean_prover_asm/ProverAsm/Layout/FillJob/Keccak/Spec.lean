@@ -73,7 +73,8 @@ def nE : Nat := preCuts.length + 2 + rowCuts.length
 /-- A row's measure's span, more than its cuts. -/
 def rowSpan : Nat := 256
 
-/-- The measure: down `preCuts`, then `keccak_f`'s loop (two per state left, RBX `200` times them, three at most), then
+/-- The measure: down `preCuts`, then `keccak_f`'s loop (two per state left, RBX `200` times them, three at most),
+then
 `rowSpan` per row left less the cut's place in its row, then `0` at the end. -/
 def μ (n : Nat) (g : Nat → BitVec 64) (_ : MachineData) : Nat :=
   let top := rowSpan * 33

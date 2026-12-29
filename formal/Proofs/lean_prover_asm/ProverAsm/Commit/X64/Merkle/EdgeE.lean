@@ -122,7 +122,7 @@ theorem step0 (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (le
       rcases hal.2 with ⟨h0, hlive⟩ | ⟨hne, hH, halign, hlive⟩
       · exact ⟨σ', hcm σ' (rtF_post hrtf1 hk hal.1 hal.2.2 (fun _ h => h.elim) (keeps_eq hlive) (new_eq hlive)),
           .inl ⟨h0, hfull h0⟩⟩
-      · have hblk := blk_alloc hrtf1 hk hH halign (by omega) hlive
+      · have hblk := blk_alloc hrtf1 hk hH (by omega) hlive
         exact ⟨σ', hcm σ' (rtF_post hrtf1 hk hal.1 hal.2.2 (fun _ h => h.elim) (keeps_cons hlive) (new_cons hlive hblk)),
           .inr ⟨hne, halign 4 (by decide) (by omega), hblk⟩⟩
     · have := W_big

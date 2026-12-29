@@ -16,7 +16,8 @@ its two error exits, and the end that they share:
   unconstrained reads at `144(%rsp)`, and the test of their number;
 - `15` to `24`: `Err(UnconstrainedReads)`, the reads' `Vec` moved to the result;
 - `112` to `117`: after `Err(WitnessOutOfRange)`, the drop of the layout;
-- `25` to `59`: the drop of the lanes' `Vec`, of the memory's pages and their `Vec`, of the reads' `Vec` if it is empty,
+- `25` to `59`: the drop of the lanes' `Vec`, of the memory's pages and their `Vec`, of the reads' `Vec` if it is
+  empty,
   and of the trace;
 - `60` to `68`: the end.
 
@@ -95,7 +96,8 @@ def EntryOk (S : SState) (x : Exit) : Prop :=
     S.reg .rsp = some (.ptr 0 8) ∧ S.reg .r14 = some (.ptr 2 0) ∧ S.reg .r15 = some (.load 1 48 8) ∧
     Same [.rsi, .rcx, .r8, .r9] pS S
 
-/-- What the block of `Err(UnconstrainedReads)` leaves: the same frame, the execution in R14, and the result's 32 bytes,
+/-- What the block of `Err(UnconstrainedReads)` leaves: the same frame, the execution in R14, and the result's 32
+bytes,
 the error's tag and the reads' `Vec`. -/
 def ErrOk (S : SState) (x : Exit) : Prop :=
   x = .cond (.cmp .eq .W64 (.load 3 0 8) (.lit 0)) ".LCpuProveExecution_3" ∧
@@ -204,7 +206,8 @@ theorem xLayoutDrop : Runs (sl pe 112 1) nS fun S x ↦
     RetOnly nS S ∧ S.reg .rdi = some (.reg .rdi) := by
   decide +kernel
 
-/-- `113`: after it, the lanes' `Vec` back in RCX, the execution's address in R14, the test of the `Vec`'s capacity. -/
+/-- `113`: after it, the lanes' `Vec` back in RCX, the execution's address in R14, the test of the `Vec`'s capacity.
+-/
 theorem xAfter : Runs (sl pe 113 4) mS fun S x ↦ x = .cond (.not (cz 0)) ".LCpuProveExecution_2" ∧ S.mem = [] ∧
     Same [.rsp, .r15] mS S ∧ S.reg .rcx = some (.ptr 1 0) ∧ S.reg .r14 = some (.load 0 200 8) := by
   decide +kernel

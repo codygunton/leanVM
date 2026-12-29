@@ -170,7 +170,8 @@ public theorem gather_spec {Rd Wr : BitVec 64 → Prop} {k : Nat} (hp : Placed c
     simp only [NextOk, Transpose.NextOk, Bool.and_eq_true] at hn; exact hn.1.1
   have hwf := gather_wf h
   refine ProverAsm.Runtime.walk_thenIn hp wG hwf (Transpose.env_in hin fun e he ↦ by
-    simp only [List.mem_singleton] at he; subst he; exact hrows) ⟨trivial, trivial⟩ rfl (gather_match h) ⟨fun st hl ↦ ?_, trivial⟩
+    simp only [List.mem_singleton] at he; subst he; exact hrows) ⟨trivial, trivial⟩ rfl (gather_match h)
+        ⟨fun st hl ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hl
   obtain ⟨hs, hso⟩ := Transpose.end_of_leaf hwf hm he
   obtain ⟨hrax, hr14, hrsi, hkeep⟩ := wG_regs

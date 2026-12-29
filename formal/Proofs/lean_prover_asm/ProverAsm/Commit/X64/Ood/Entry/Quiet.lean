@@ -7,12 +7,14 @@ public import ProverAsm.Runtime.BarFix
 # A quiet piece of `prove_execution` before the commitment
 
 A piece of the code before `commit_keeping`'s start that dispatches nothing changes little: the runtime (a call of the
-allocator), the stack below RSP, some slots of the frame, and at most one new heap block. `Quiet` states this. The pool,
+allocator), the stack below RSP, some slots of the frame, and at most one new heap block. `Quiet` states this. The
+pool,
 the workers' scratches, the message and the read-only data are as before it.
 
 - `Quiet.byte`: a byte that was data memory and not the runtime's (`Safe`) stays both, and is in no new block;
   `Quiet.get`: it keeps its value off the stack and the written slots.
-- `Quiet.dispatchRt`: the pool ready and the runtime as after one call that dispatches (`DispatchRt`), so the lemmas on
+- `Quiet.dispatchRt`: the pool ready and the runtime as after one call that dispatches (`DispatchRt`), so the lemmas
+  on
 such calls hold.
 - `Quiet.frame`: the enclosing frame (`FragmentFrame`) after it, for the same regions and the new block.
 -/
@@ -32,7 +34,8 @@ set_option Elab.async false
 section
 variable [Kraken.Labels]
 
-/-- **What a quiet piece keeps**, from `m` with the runtime at `σ` to `m'` with the runtime at `σ'`, `S` bytes of stack
+/-- **What a quiet piece keeps**, from `m` with the runtime at `σ` to `m'` with the runtime at `σ'`, `S` bytes of
+stack
 below RSP: `slots` the frame's slots it writes, `pv` the header of the one `Vec` of bytes it may allocate. -/
 structure Quiet (rt : Runtime) (S : Nat) (σ : RtState) (slots : List (Nat × Nat)) (pv : VecHdr) (m : MachineData)
     (σ' : RtState) (m' : MachineData) : Prop where

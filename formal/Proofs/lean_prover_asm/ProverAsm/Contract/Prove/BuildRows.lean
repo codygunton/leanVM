@@ -10,13 +10,13 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # The build's conditions on the run, from the run's rows
 
-`BuildPre` bounds what the build's code indexes: the counts below the powers that it tabulates, each table's rows within
-the table's height, the bytecode counters within their column. `buildRows_of_run` gives these clauses for a run
+`BuildPre` bounds what the build's code indexes: the counts below the powers that it tabulates, each table's rows
+within the table's height, the bytecode counters within their column. `buildRows_of_run` gives these clauses for a run
 (`RunRows`) at the layout of its sizes.
 
 **Open.** `RunCounters`: the executor's bytecode counters are one for each instruction, and each is below `counts`.
-`RunRows` does not say it: `RunAgrees` bounds them by the build's `span`, which may be more than `counts`. The writer is
-the one of `RunRows`.
+`RunRows` does not say it: `RunAgrees` bounds them by the build's `span`, which may be more than `counts`. The writer
+is the one of `RunRows`.
 -/
 
 namespace ProverAsm.Contract.Prove
