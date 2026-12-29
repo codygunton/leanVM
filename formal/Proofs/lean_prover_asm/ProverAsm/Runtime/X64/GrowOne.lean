@@ -99,6 +99,23 @@ def knownP : List Write :=
   [⟨0, 48, 8, .var 16⟩, ⟨0, 40, 8, .var 14⟩, ⟨0, 32, 8, .var 1⟩, ⟨0, 8, 8, .var 21⟩,
     ⟨0, 16, 8, .var 22⟩]
 
+/-- **The return's leaf** after `finish_grow`: the tag is not `1`. -/
+def retLeaf : Leaf :=
+   { conds := [(.cmp .eq .W32 tagS (.lit 1), false)]
+     S :=
+      { regs := [some (.var 22), some (.var 1), some (.reg .rcx), some (.reg .rdx), some (.reg .rsi),
+          some (.reg .rdi), some (.ptr 0 56), some (.var 7), some (.reg .r8), some (.reg .r9),
+          some (.reg .r10), some (.reg .r11), some (.var 12), some (.var 13), some (.var 14),
+          some (.var 15)]
+        flags :=
+          { cf := some (.cmp .addC .W64 (.lit 24) (.ptr 0 8)),
+            zf := some (.cmp .eq .W64 (.ptr 0 32) (.lit 0)), sf := some (.msb .W64 (.ptr 0 32)),
+            of := some (.cmp .addV .W64 (.lit 24) (.ptr 0 8)) }
+        mem := [⟨1, 0, 8, .var 20⟩, ⟨1, 8, 8, .var 22⟩]
+        regions := [56, 16]
+        known := knownP }
+     stop := .ret (.var 16) }
+
 /-- **The walk after `finish_grow`'s leaves**, from directive `n`: the error, the call of
 `handle_error` (RDI and RSI the error's two words); else the `RawVecInner` takes the new capacity
 and pointer, and the function returns. -/
@@ -117,20 +134,7 @@ def postLeaves (n : Nat) : List Leaf :=
         regions := [56, 16]
         known := knownP }
      stop := .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" (n + 13) },
-   { conds := [(.cmp .eq .W32 tagS (.lit 1), false)]
-     S :=
-      { regs := [some (.var 22), some (.var 1), some (.reg .rcx), some (.reg .rdx), some (.reg .rsi),
-          some (.reg .rdi), some (.ptr 0 56), some (.var 7), some (.reg .r8), some (.reg .r9),
-          some (.reg .r10), some (.reg .r11), some (.var 12), some (.var 13), some (.var 14),
-          some (.var 15)]
-        flags :=
-          { cf := some (.cmp .addC .W64 (.lit 24) (.ptr 0 8)),
-            zf := some (.cmp .eq .W64 (.ptr 0 32) (.lit 0)), sf := some (.msb .W64 (.ptr 0 32)),
-            of := some (.cmp .addV .W64 (.lit 24) (.ptr 0 8)) }
-        mem := [⟨1, 0, 8, .var 20⟩, ⟨1, 8, 8, .var 22⟩]
-        regions := [56, 16]
-        known := knownP }
-     stop := .ret (.var 16) }]
+   retLeaf]
 
 /-- **What the state at the call of `finish_grow` shows**, for elements of `size` bytes, the
 runtime at `σ`, `S` bytes of the callee's stack and the `RawVecInner` `h`: `FinishGrow.FgPre` but
@@ -614,27 +618,18 @@ theorem entry_step {al : Nat} (hp : NativeRustcX64.Placed code k)
         exact (stack_okG hpre (a := h.ptr + BitVec.ofNat 64 i) (by omega) (by omega)).2.2
           ⟨_, hmem, by unfold InRange; rw [add_ofNat_sub]; omega⟩
 
-/-- **After `finish_grow`**: its error stops at `handle_error`, which every `Stp` below holds; else the `RawVecInner`
-takes the new capacity and block, and the function returns. -/
-theorem post_step (hp : NativeRustcX64.Placed code k)
-    (hP : run code jt [] (post n).i (post n).S = some (postLeaves n))
+/-- **The return** from the walk after `finish_grow`, whose leaf took the tag `0`. -/
+theorem post_ret
     (hpre : GrowOnePreFor size rt S σ0 h m0) (hS48 : 48 ≤ S) (hsz : 2 ≤ size) (hdvd : align ∣ 8)
-    {Stp : MachineState → Prop}
-    (hstp : ∀ st : MachineState, st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" → Stp st)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (OutR σ0 S size h m0) NoH (post n) (PostG rt σ0 S size h m0) g st (rtRel (Reserve.RlsR σ0 size h))) :
-    Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m0 ∧
-      rspOf st'.data = rspOf m0 + 8#64 ∧ GrowOnePostFor size align rt S σ0 h m0 st'.data) ∨
-      Stp st') st := by
+    (hA : At2 k m0 48 (OutR σ0 S size h m0) NoH (post n) (PostG rt σ0 S size h m0) g st (rtRel (Reserve.RlsR σ0 size h)))
+    {st' : MachineState} (h' : retLeaf.Holds ((post n).envAt k g st.data) k st') :
+    st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧ GrowOnePostFor size align rt S σ0 h m0 st'.data := by
   obtain ⟨hS1, hS0, hnwa, hapa, holdp⟩ := pre_partsG hpre
   have hlo := rsp_sub (x := rspOf m0) hS0
   have hreg : ((post n).envAt k g st.data).regions = frameR m0 := cut_regionsR (c := post n) rfl hA.fixed
   have hb1 : ((post n).envAt k g st.data).regions[1]? = some (reg m0 .rdi, 16) := by rw [hreg]; rfl
-  refine At2.walk hp hA (cuts := []) (jt := jt) hP ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨?_, ?_, trivial⟩
-  · intro st' ⟨hm, hc, hpc⟩
-    exact .done _ (.inr (hpc.call_stop hstp))
-  intro st' ⟨hm, hc, hpc⟩
+  obtain ⟨hm, hc, hpc⟩ := h'
   obtain ⟨hdf, hn, htag⟩ := hA.p
   have hn4 : 4 ≤ (g 20).toNat := by rw [hn]; omega
   have h21 : g 21 ≠ 1#64 := fun h1 => by
@@ -670,12 +665,12 @@ theorem post_step (hp : NativeRustcX64.Placed code k)
     fun j hj => (hH.2.2 j hj).1
   have hraw : ∀ i < 16, EntR σ0 S size h m0 (reg m0 .rdi + BitVec.ofNat 64 i) :=
     (frame_factsG hpre hS48).1 (reg m0 .rdi, 16) (by simp [frameR]) |>.2
-  refine .done _ (.inl ⟨h1, h2, σ1, ⟨g 20, g 22⟩, ⟨saved_rt _ h3 fun _ h => h, hrt'.1, hrt'.2.1, h4.mono fun a ha => ?_,
+  refine ⟨h1, h2, σ1, ⟨g 20, g 22⟩, ⟨saved_rt _ h3 fun _ h => h, hrt'.1, hrt'.2.1, h4.mono fun a ha => ?_,
     fun a ha => ?_, hrt'.2.2.1⟩, ⟨hw0, hw8⟩, hn,
     by show size * (g 20).toNat < 2 ^ 63; omega,
     Nat.mod_eq_zero_of_dvd (Nat.dvd_trans hdvd (Nat.dvd_of_mod_eq_zero hal)), ?_, ?_, ?_, ?_, ?_, ?_,
     hhk.trans (HoleKept.of_sameOutside hso fun a hin =>
-      hA.kept.getRt (fun hr => (hW a hin).2 (Or.elim hr .inl fun h => .inr (.inr h))) (hW a hin).1), hm.df.trans hdf⟩)
+      hA.kept.getRt (fun hr => (hW a hin).2 (Or.elim hr .inl fun h => .inr (.inr h))) (hW a hin).1), hm.df.trans hdf⟩
   · rcases ha with ha | ha | ha | ha
     · rcases inLim_outR hS0 hS48 hnwa hreg rfl ha with ha | ha
       · exact .inr (.inl ha)
@@ -736,6 +731,22 @@ theorem post_step (hp : NativeRustcX64.Placed code k)
         · have := hx.1; unfold Unm at hb'; rw [Option.isNone_iff_eq_none.mp hb'] at this; cases this
         · exact hx.2.2 hb'
 
+
+/-- **After `finish_grow`**: its error stops at `handle_error`, which every `Stp` below holds; else the `RawVecInner`
+takes the new capacity and block, and the function returns. -/
+theorem post_step (hp : NativeRustcX64.Placed code k)
+    (hP : run code jt [] (post n).i (post n).S = some (postLeaves n))
+    (hpre : GrowOnePreFor size rt S σ0 h m0) (hS48 : 48 ≤ S) (hsz : 2 ≤ size) (hdvd : align ∣ 8)
+    {Stp : MachineState → Prop}
+    (hstp : ∀ st : MachineState, st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" → Stp st)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (OutR σ0 S size h m0) NoH (post n) (PostG rt σ0 S size h m0) g st (rtRel (Reserve.RlsR σ0 size h))) :
+    Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m0 ∧
+      rspOf st'.data = rspOf m0 + 8#64 ∧ GrowOnePostFor size align rt S σ0 h m0 st'.data) ∨
+      Stp st') st := by
+  refine At2.walk hp hA (cuts := []) (jt := jt) hP ⟨rfl, trivial, trivial⟩ ⟨fun st' ⟨_, _, hpc⟩ => ?_, fun st' h' => ?_, trivial⟩
+  · exact .done _ (.inr (hpc.call_stop hstp))
+  · exact .done _ (.inl (post_ret hpre hS48 hsz hdvd hA h'))
 
 /-- **Every copy of `RawVec<T>::grow_one` meets `GrowOneSpecFor`**, for elements of `size ≥ 2`
 bytes aligned to a divisor of `8`: given its two walks (`hE`, `hP`), the contract `Pre` of the
