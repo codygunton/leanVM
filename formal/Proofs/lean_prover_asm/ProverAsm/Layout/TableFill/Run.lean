@@ -226,7 +226,7 @@ omit hC in
 /-- **The dispatch**, from the site's start with `IN_TASK` set and the pool ready. -/
 theorem pool_run (h56 : 56 ≤ C.fsz) (hs : C.toSiteC.Ok) (hrb : C.regs = [(.rbp, .kept)]) (hw : c.cold = none)
     {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hso : StopsOk Stp)
-    (hbud : c.rt.budget ≤ Sd + drainFrame) (hD : FillDispatchIn c.rt Sd c.cell c.sc.off c.kind) {st : MachineState}
+    (hbud : c.rt.budget ≤ Sd + drainFrame) (hD : FillDispatchAt c.rt Sd c.cell c.sc.off c.kind Stp) {st : MachineState}
     (A : AtTest C c F y σc st) (hpc : st.pc = Host.addrOf (k + C.start)) (hT : 2 ≤ c.T) :
     Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ AtFin C k c F st) st := by
   have N := A.now
@@ -374,7 +374,7 @@ theorem pool_run (h56 : 56 ≤ C.fsz) (hs : C.toSiteC.Ok) (hrb : C.regs = [(.rbp
 
 /-- **The inline path**: the thread runs all tasks itself, in one claim of the job. -/
 theorem lone_run {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hmem : MemSpecs c.rt.budget)
-    (hD : FillClaimS c.rt Sd c.kind) {st : MachineState}
+    (hD : FillClaimAt c.rt Sd c.kind Stp) {st : MachineState}
     (A : AtTest C c F y σc st) (hpc : st.pc = Host.addrOf (k + C.inl)) :
     Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ AtFin C k c F st) st := by
   have N := A.now
@@ -469,7 +469,7 @@ theorem lone_run {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.pro
   change pc1 = Kraken.label! C.tramp at hpc1
   have hent : (fillJob c.kind y.data (addrOf C.vt) c.a.height).entry = pc1 := by
     rw [hpc1, hN.tramp]; rfl
-  have hrun := hD c.T y (addrOf C.vt) c.a (gPowBlocks c.m0.dmem) c.cell Stp hst ⟨0, n, 0⟩ hclaim m1 hpre hgot
+  have hrun := hD c.T y (addrOf C.vt) c.a (gPowBlocks c.m0.dmem) c.cell hst ⟨0, n, 0⟩ hclaim m1 hpre hgot
   rw [hent] at hrun
   refine (quiet_run hmem hrun).mono fun st2 hq ↦ ?_
   rcases hq with hq | hq
@@ -548,7 +548,7 @@ theorem fn_head {st : MachineState} (A : AtHead C k c F y σc st) :
 
 /-- **From `__tls_get_addr`'s return to the function's return**, with the pool ready. -/
 theorem fn_run {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hso : StopsOk Stp)
-    (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt.budget) (hD : FillClaimS c.rt Sd c.kind)
+    (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt.budget) (hD : FillClaimAt c.rt Sd c.kind Stp)
     (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off) (hw : c.cold = none) {st : MachineState} (A : AtHead C k c F y σc
     st) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ FillPost c st.data)

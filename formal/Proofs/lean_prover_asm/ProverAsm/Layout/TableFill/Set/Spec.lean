@@ -57,7 +57,7 @@ theorem run (hw : c.cold = none) {Stp : MachineState → Prop} (hst : FillStop c
     {Sr Sd : Nat}
     (hSr : Sr + O.fsz ≤ c.S) (hSd : O.fsz + Sd + drainFrame ≤ c.S) (htls : TlsGetAddrSpec c.rt Sr c.tb)
     (hplt : PltJmp "__tls_get_addr") (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt.budget)
-    (hD : FillClaimS c.rt Sd .set)
+    (hD : FillClaimAt c.rt Sd .set Stp)
     (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ FillPost c st.data)
         ∨ Stp st)
@@ -67,19 +67,28 @@ theorem run (hw : c.cold = none) {Stp : MachineState → Prop} (hst : FillStop c
 
 end
 
-/-- **`SetTable::fill`'s contract** (`FillClauseS`): `Sr` bytes of stack for `__tls_get_addr`, `Sd` for a claim. -/
+/-- **`SetTable::fill`'s contract** at one stop (`FillClauseAt`): `Sr` bytes of stack for `__tls_get_addr`, `Sd` for a claim. -/
+theorem set_spec_at {rt : Runtime} {S Sr Sd : Nat} {cell tb : BitVec 64} {off : Nat} (hp : Placed code k) (hSr : Sr + O.fsz ≤ S)
+    (hSd : O.fsz + Sd + drainFrame ≤ S) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") (hbud : rt.budget ≤ Sd + drainFrame)
+    (hmem : MemSpecs rt.budget) {Stp : MachineState → Prop} (hD : FillClaimAt rt Sd .set Stp) (hdr : DrainSpecMachine rt Sd cell off) :
+    FillClauseAt rt S cell tb off setVtable.fill .set Stp := by
+  intro σ T pool wp sc a hoff hst hso m he
+  have hl : Kraken.label! setVtable.fill = Host.addrOf (k + 0) := hp.label (j := 0) rfl
+  rw [hl, Nat.add_zero]
+  subst hoff
+  exact run (c := ⟨rt, S, σ, T, pool, wp, cell, tb, sc, .set, a, m, none⟩) he rfl (show O.fsz ≤ S by omega) hp rfl hst
+      hso hSr
+      hSd htls hplt hbud hmem hD hdr
+
+/-- **`SetTable::fill`'s contract** (`FillClauseS`), from the contract at one stop. -/
 theorem set_spec {rt : Runtime} {S Sr Sd : Nat} {cell tb : BitVec 64} {off : Nat} (hp : Placed code k) (hSr : Sr + O.fsz ≤ S)
     (hSd : O.fsz + Sd + drainFrame ≤ S) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") (hbud : rt.budget ≤ Sd + drainFrame)
     (hmem : MemSpecs rt.budget) (hD : FillClaimS rt Sd .set) (hdr : DrainSpecMachine rt Sd cell off) :
     FillClauseS rt S cell tb off setVtable.fill .set := by
   intro σ T pool wp sc a Stp hoff hst m he
   obtain ⟨Stp', hso, hst', hle⟩ := hst.dispatch
-  have hl : Kraken.label! setVtable.fill = Host.addrOf (k + 0) := hp.label (j := 0) rfl
-  rw [hl, Nat.add_zero]
-  subst hoff
-  exact (run (c := ⟨rt, S, σ, T, pool, wp, cell, tb, sc, .set, a, m, none⟩) he rfl (show O.fsz ≤ S by omega) hp rfl hst'
-      hso hSr
-      hSd htls hplt hbud hmem hD hdr).mono fun _ h => h.imp_right (hle _)
+  exact (set_spec_at hp hSr hSd htls hplt hbud hmem (hD.claimAt Stp') hdr σ T pool wp sc a hoff hst' hso m he).mono
+    fun _ h => h.imp_right (hle _)
 
 /-- **`SetTable::fill`'s contract with its trampoline's claims proved**: the trampoline and `verifier::field::clmul` placed, `Sm` bytes of stack for the
 C library's functions. -/

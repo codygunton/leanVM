@@ -9,7 +9,7 @@ public import ProverAsm.Commit.X64.Mem
 /-!
 # `Table::fill`: the job that the function dispatches
 
-- `FillClaimIn`, `FillDispatchIn`: what a table's fill's trampoline supplies: its confined claims (the inline path
+- `FillClaimIn`, `FillDispatchAt`: what a table's fill's trampoline supplies: its confined claims (the inline path
   runs one) and its dispatch from the
   pool's contract. Each table's job module proves them (`set_claim`, `set_dispatch`).
 - `EnvIn`: the job's environment in the function's frame.
@@ -42,13 +42,42 @@ def FillClaimS [Host] (rt : Runtime) (Sd : Nat) (kind : TableKind) : Prop :=
       (FillInv kind y a tb) (FillBytes kind y a tb) (fillEff kind a) (fillW kind a)
       (fun _ ↦ FillRd kind y a tb) Stp
 
+/-- **A table's fill's claims run confined to the stops `Stp`**, with `Sd` bytes of stack: `FillClaimS` at one `Stp`. -/
+def FillClaimAt [Host] (rt : Runtime) (Sd : Nat) (kind : TableKind) (Stp : MachineState → Prop) : Prop :=
+  ∀ (T : Nat) (y : FillEnv) (vt : BitVec 64) (a : FillArgs) (tb : List (BitVec 64 × Nat)) (cell : BitVec 64),
+    FillStop a.trace a.prog Stp →
+    ClaimRunIn rt Sd T (fillJob kind y.data vt a.height) cell
+      (FillInv kind y a tb) (FillBytes kind y a tb) (fillEff kind a) (fillW kind a)
+      (fun _ ↦ FillRd kind y a tb) Stp
+
+/-- `FillClaimS` gives the claims at each stop. -/
+theorem FillClaimS.claimAt [Host] {rt : Runtime} {Sd : Nat} {kind : TableKind} (h : FillClaimS rt Sd kind)
+    (Stp : MachineState → Prop) : FillClaimAt rt Sd kind Stp := fun T y vt a tb cell hst ↦ h T y vt a tb cell Stp hst
+
+/-- `FillClaimIn` is `FillClaimAt` at the stop `AtStop`. -/
+theorem FillClaimIn.claimAt [Host] {rt : Runtime} {Sd : Nat} {kind : TableKind} (h : FillClaimIn rt Sd kind) :
+    FillClaimAt rt Sd kind AtStop := fun T y vt a tb cell _ ↦ h T y vt a tb cell
+
+/-- Every stop entry is a stop that a dispatch's claims may reach. -/
+theorem stopsOk_atStop [Kraken.Labels] : StopsOk AtStop :=
+  ⟨fun _ h ↦ h, .inr fun _ h ↦ ⟨resumeUnwindLabel, by simp [resumeUnwindLabel, stopEntries], h⟩⟩
+
+/-- **One table's contract at the stops `Stp`**: `FillClauseS` at one `Stp` (`StopsOk` given), for a caller that has the claims at that stop only. -/
+def FillClauseAt [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) (v : Kraken.Label) (kind : TableKind)
+    (Stp : MachineState → Prop) : Prop :=
+  ∀ σ T pool wp (sc : Scratches) a, sc.off = off → FillStop a.trace a.prog Stp → StopsOk Stp → ∀ m,
+    Entry ⟨rt, S, σ, T, pool, wp, cell, tb, sc, kind, a, m, none⟩ → Eventually (step1 Host.exe)
+      (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+        FillPost ⟨rt, S, σ, T, pool, wp, cell, tb, sc, kind, a, m, none⟩ st.data) ∨ Stp st) ⟨m, Kraken.label! v⟩
+
 /-- With every stop entry a stop, it is `FillClaimIn`. -/
 theorem FillClaimS.claim [Host] {rt : Runtime} {Sd : Nat} {kind : TableKind} (h : FillClaimS rt Sd kind) :
     FillClaimIn rt Sd kind := fun T y vt a tb cell ↦ h T y vt a tb cell AtStop inferInstance
 
 /-- **A table's fill's dispatch from the pool's one contract**, with `Sd` bytes of stack a claim. -/
-def FillDispatchIn [Host] (rt : Runtime) (Sd : Nat) (cell : BitVec 64) (off : Nat) (kind : TableKind) : Prop :=
-  ∀ {Stp : MachineState → Prop} {T : Nat} {y : FillEnv} {vt : BitVec 64} {a : FillArgs} {tb : List (BitVec 64 × Nat)}
+def FillDispatchAt [Host] (rt : Runtime) (Sd : Nat) (cell : BitVec 64) (off : Nat) (kind : TableKind)
+    (Stp : MachineState → Prop) : Prop :=
+  ∀ {T : Nat} {y : FillEnv} {vt : BitVec 64} {a : FillArgs} {tb : List (BitVec 64 × Nat)}
       {wp : BitVec 64} {σ : RtState} {tbs : Nat → BitVec 64}
     {lines : Nat → BitVec 64 × Nat} {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I : MachineState → Prop},
     FillStop a.trace a.prog Stp → DispatchAt rt Sd T tbs off (fillJob kind y.data vt a.height) cell σ lines wp o m slot
@@ -62,10 +91,10 @@ def FillDispatchIn [Host] (rt : Runtime) (Sd : Nat) (cell : BitVec 64) (off : Na
         lines m { m with dmem := st.data.dmem } σ' lines') ∧ Woken T wp σ.thr m.dmem st.data.dmem) o
 
 /-- **The claims give the dispatch.** -/
-theorem FillClaimS.dispatch [Host] {rt : Runtime} {Sd off : Nat} {cell : BitVec 64} {kind : TableKind}
-    (h : FillClaimS rt Sd kind)
-    (hd : DrainSpecMachine rt Sd cell off) : FillDispatchIn rt Sd cell off kind :=
-  fun hst hA hinv hcell hJ ↦ fill_dispatch (h _ _ _ _ _ _ _ hst) hd hA hinv hcell hJ
+theorem FillClaimAt.dispatch [Host] {rt : Runtime} {Sd off : Nat} {cell : BitVec 64} {kind : TableKind}
+    {Stp : MachineState → Prop} (h : FillClaimAt rt Sd kind Stp)
+    (hd : DrainSpecMachine rt Sd cell off) : FillDispatchAt rt Sd cell off kind Stp :=
+  fun hst hA hinv hcell hJ ↦ fill_dispatch (h _ _ _ _ _ _ hst) hd hA hinv hcell hJ
 
 /-- **The job's environment `y` in memory `d`**, in the function's frame (`C.fsz` bytes from `F`) but for the context, and off the slots that the site
 writes. -/
@@ -300,9 +329,8 @@ theorem fillJob_at {v : Label} (hv : (C.vt, v) ∈ tableFillVtables) (hC : C.Ok)
     (H : Caller C c.rt c.S Sd c.σ c.T c.pool c.wp c.cell c.sc [] (Kraken.label! v) c.m0 F) (hT : 2 ≤ c.T)
     (W : Way c.rt c.σ c.T c.pool c.wp c.cell (addrOf C.vt) c.sc [] c.m0 l1 σ1 s.dmem)
     (N : Now c σ1 l1 s.dmem) (E : EnvIn C c F y s.dmem) (hh : c.a.height < 2 ^ 64)
-    (hn : (reg s C.nR).toNat = (c.a.height + runRows - 1) / runRows) (hD : FillDispatchIn c.rt Sd c.cell c.sc.off
-    c.kind)
-    {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) :
+    (hn : (reg s C.nR).toNat = (c.a.height + runRows - 1) / runRows) {Stp : MachineState → Prop}
+    (hD : FillDispatchAt c.rt Sd c.cell c.sc.off c.kind Stp) (hst : FillStop c.a.trace c.a.prog Stp) :
     JobAt C c.rt c.S Sd c.σ c.T c.pool c.wp c.cell c.sc c.m0 F l1 σ1 (fillJob c.kind y.data (addrOf C.vt) c.a.height)
       (FillBytes c.kind y c.a (gPowBlocks c.m0.dmem)) (fun _ ↦ FillRd c.kind y c.a (gPowBlocks c.m0.dmem)) (fillW c.kind c.a) (fillEff c.kind c.a)
       (InRegions (fillColRegions c.kind c.a)) Stp s := by

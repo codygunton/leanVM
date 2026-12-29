@@ -186,6 +186,24 @@ def FillClauseS [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat
 def FillsSpecS [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
   ∀ v kind, (v, kind) ∈ tableKinds → FillClauseS rt S cell tb off v.fill kind
 
+/-- **A table's fill's contract at one stop `Stp`**, for a caller that has it at that stop only (`FillClauseAt`, `Layout/TableFill/Job`, with
+`StopsOk Stp` given). -/
+def FillClauseOn [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) (v : Kraken.Label)
+    (kind : TableKind) (Stp : MachineState → Prop) : Prop :=
+  ∀ σ T pool wp (sc : Scratches) a, sc.off = off → FillStop a.trace a.prog Stp → ∀ m,
+    Entry ⟨rt, S, σ, T, pool, wp, cell, tb, sc, kind, a, m, none⟩ → Eventually (step1 Host.exe)
+      (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+        FillPost ⟨rt, S, σ, T, pool, wp, cell, tb, sc, kind, a, m, none⟩ st.data) ∨ Stp st) ⟨m, Kraken.label! v⟩
+
+/-- Every table's contract at one stop. -/
+def FillsSpecOn [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) (Stp : MachineState → Prop) : Prop :=
+  ∀ v kind, (v, kind) ∈ tableKinds → FillClauseOn rt S cell tb off v.fill kind Stp
+
+/-- The contract for every stop gives it at each stop. -/
+theorem FillsSpecS.on [Host] {rt : Runtime} {S : Nat} {cell tb : BitVec 64} {off : Nat}
+    (h : FillsSpecS rt S cell tb off) (Stp : MachineState → Prop) : FillsSpecOn rt S cell tb off Stp :=
+  fun v kind hk σ T pool wp sc a ho hst m he ↦ h v kind hk σ T pool wp sc a Stp ho hst m he
+
 /-- With every stop entry a stop, it is `FillsSpec`. -/
 theorem FillsSpecS.fills [Host] {rt : Runtime} {S : Nat} {cell tb : BitVec 64} {off : Nat}
     (h : FillsSpecS rt S cell tb off) : FillsSpec rt S cell tb off :=

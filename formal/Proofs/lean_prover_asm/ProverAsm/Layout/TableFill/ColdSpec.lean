@@ -75,7 +75,7 @@ theorem cold_of_head {C : FnC} {c : Call} (he : Entry c) {n : Nat} (K : ColdFill
         st.data) ∨
       Stp st ∨ Gs st) ⟨c.m0, Host.addrOf k⟩ := by
   obtain ⟨Stp', hso, hst', hle⟩ := hst.dispatch
-  exact hA.bind fun st ⟨_, _, A⟩ ↦ (cold_run he K hN hC hp hW hup hPl hSi h8 rfl hst' hso hbud hmem hD hdr A).mono
+  exact hA.bind fun st ⟨_, _, A⟩ ↦ (cold_run he K hN hC hp hW hup hPl hSi h8 rfl hst' hso hbud hmem (hD.claimAt Stp') hdr A).mono
     fun _ h ↦ h.imp_right (·.imp_left (hle _))
 
 variable {rt : Runtime} {S Sr Sd Si k : Nat} {cell tb : BitVec 64} {off : Nat}

@@ -315,7 +315,7 @@ theorem cold_test {F : BitVec 64} (hF : F = rspOf c.m0 - BitVec.ofNat 64 C.fsz +
 theorem cold_run {F : BitVec 64} (hF : F = rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64) {y : FillEnv} {σc : RtState}
     {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hso : StopsOk Stp) (hbud : c.rt.budget ≤ Sd +
     drainFrame)
-    (hmem : MemSpecs c.rt.budget) (hD : FillClaimS c.rt Sd c.kind) (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off)
+    (hmem : MemSpecs c.rt.budget) (hD : FillClaimAt c.rt Sd c.kind Stp) (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off)
     {st : MachineState}
     (A : AtHead C k c F y σc st) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ ColdPost c n Si Pl

@@ -512,7 +512,7 @@ end
 /-- **`fill`** (2076 to 2113). -/
 theorem fill_step (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hst : StopOk Stp a) (hτ : TausFit a.layout) (hSf : Sf + 8 ≤ S)
-    (hfs : TableFill.FillsSpecS rt Sf cell tb sc.off) (ht : t < 6)
+    (hfs : TableFill.FillsSpecOn rt Sf cell tb sc.off Stp) (ht : t < 6)
     (hA : AtT cd m0 (cPd t) (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a)
     (RowS σ0 T sc m0 t (freed1 a)))
       g st) :
@@ -522,7 +522,7 @@ theorem fill_step (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T pool 
   obtain ⟨v, hv, hf⟩ := tableKinds_at ht
   refine fill_walk hp h hτ (by omega) ht hA fun wins bP l ba σ lf s A ↦ ?_
   have hsp := fun m ↦ hfs v (kindOf t) hv σ T pool wp { sc with lines := l } (fa4 a (winsB a wins) t m0 g s.data.dmem)
-      Stp rfl ⟨hst.panic.imp_left (·.ops)⟩ m
+      rfl ⟨hst.panic.imp_left (·.ops)⟩ m
   rw [← hf (·.fill)] at hsp
   exact call_leafS A.pc hsp (fill_entry h hSf ht A.sg A.row A.regs)
     (fun st2 h1 h2 hQ ↦ .done _ (.inl (A.ret h hSf ht hA h1 h2 hQ))) fun _ h ↦ .done _ (.inr h)

@@ -358,7 +358,7 @@ theorem moved_tables (hfs : TableFill.FillsSpecS rt Sf (tb + addrOf workerIdDtpo
       (tb + addrOf workerIdDtpoffLabel) (setUpScratches σn off line) (onFoot a.freeLanes m1) cd tb m1 6 [] noS) g' s) ∨
       Stp s) s := by
   rcases hx with ⟨h5, g', hA⟩ | ⟨h5, hx⟩
-  · exact loop_tables hp W.buildPre (stopOk_freed hst) hSr hSf hfree hnc hSp hpad hτ hfs (4 - t) (t + 1) g' s (by
+  · exact loop_tables hp W.buildPre (stopOk_freed hst) hSr hSf hfree hnc hSp hpad hτ (hfs.on _) (4 - t) (t + 1) g' s (by
       omega)
       hA
   · subst h5

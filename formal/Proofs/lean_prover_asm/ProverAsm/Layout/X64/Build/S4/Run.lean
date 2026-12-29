@@ -153,7 +153,7 @@ theorem done_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool 
 theorem table_step (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hst : StopOk Stp a) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sr) (hnc : NCommittedSpec)
     (hSp : Sp + 8 ≤ S) (hpad : PaddingKeptSpec rt Sp) (hτ : TausFit a.layout)
-    (hfs : TableFill.FillsSpecS rt Sf cell tb sc.off) (ht : t < 6)
+    (hfs : TableFill.FillsSpecOn rt Sf cell tb sc.off Stp) (ht : t < 6)
     (hA : AtT cd m0 (cH t) (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) (HeadS m0)) g st) :
     Eventually (step1 Host.exe) (fun s ↦ NextS none Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) s ∨ Stp s) st :=
   (count_step hp h (by omega) hnc ht hA).bind fun _ ⟨_, hA⟩ ↦
@@ -166,7 +166,7 @@ theorem table_step (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T pool
 theorem loop_tables (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hst : StopOk Stp a) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sr) (hnc : NCommittedSpec)
     (hSp : Sp + 8 ≤ S) (hpad : PaddingKeptSpec rt Sp) (hτ : TausFit a.layout)
-    (hfs : TableFill.FillsSpecS rt Sf cell tb sc.off) : ∀ k t g st, t + k = 5 →
+    (hfs : TableFill.FillsSpecOn rt Sf cell tb sc.off Stp) : ∀ k t g st, t + k = 5 →
     AtT cd m0 (cH t) (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) (HeadS m0)) g st →
     Eventually (step1 Host.exe) (fun s ↦ (∃ g', AtT cd m0 c2126 (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 6
         (freed1 a)
@@ -206,7 +206,7 @@ theorem back_of (hA : AtT cd m0 c2126 (PS4 none Q rt S σ0 T pool wp cell sc a c
 /-- **The tables' fills** (2009 to 2126): the back part's facts with the tables' columns, or a stop. -/
 theorem fills_run (hp : Placed code cd) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sr)
     (hnc : NCommittedSpec) (hSp : Sp + 8 ≤ S) (hpad : PaddingKeptSpec rt Sp)
-    (hfs : TableFill.FillsSpecS rt Sf cell tb sc.off) (Stp : MachineState → Prop) :
+    (hfs : TableFill.FillsSpecOn rt Sf cell tb sc.off Stp) :
     FillsRun Stp rt S cd T pool wp cell tb sc := by
   intro rt₀ Q σ0 a m0 st hκ hτ hst hL h hx
   have hS8 : 8 ≤ S := by omega

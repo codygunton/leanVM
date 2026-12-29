@@ -70,7 +70,7 @@ theorem runF {c : Call} {Stp : MachineState → Prop} (hst : FillStop c.a.trace 
     {Sr Sd : Nat}
     (hSr : Sr + 8176 ≤ c.S) (hSd : 8176 + Sd + drainFrame ≤ c.S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec c.rt Sr c.tb)
     (hplt : PltJmp "__tls_get_addr") (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt.budget)
-    (hD : FillClaimS c.rt Sd (.arith false))
+    (hD : FillClaimAt c.rt Sd (.arith false) Stp)
     (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ FillPost c st.data)
         ∨ Stp st)
@@ -99,7 +99,7 @@ theorem runT {c : Call} {Stp : MachineState → Prop} (hst : FillStop c.a.trace 
     {Sr Sd : Nat}
     (hSr : Sr + 8176 ≤ c.S) (hSd : 8176 + Sd + drainFrame ≤ c.S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec c.rt Sr c.tb)
     (hplt : PltJmp "__tls_get_addr") (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt.budget)
-    (hD : FillClaimS c.rt Sd (.arith true))
+    (hD : FillClaimAt c.rt Sd (.arith true) Stp)
     (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ FillPost c st.data)
         ∨ Stp st)
@@ -109,22 +109,30 @@ theorem runT {c : Call} {Stp : MachineState → Prop} (hst : FillStop c.a.trace 
 
 /-- **`Arith::fill`'s contract** (`FillClauseS` for `XOR` and `MUL`): `Sr` bytes of stack for the C library's functions,
 `Sd` for a claim. -/
+theorem arith_spec_at {rt : Runtime} {S Sr Sd : Nat} {cell tb : BitVec 64} {off : Nat} (hp : Placed code k) (hSr : Sr + 8176 ≤ S)
+    (hSd : 8176 + Sd + drainFrame ≤ S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
+    (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt.budget) {x : Bool} {Stp : MachineState → Prop}
+    (hD : FillClaimAt rt Sd (.arith x) Stp)
+    (hdr : DrainSpecMachine rt Sd cell off) : FillClauseAt rt S cell tb off arithVtable.fill (.arith x) Stp := by
+  intro σ T pool wp sc a hoff hst hso m he
+  have hl : Kraken.label! arithVtable.fill = Host.addrOf (k + 0) := hp.label (j := 0) rfl
+  rw [hl, Nat.add_zero]
+  subst hoff
+  cases x
+  · exact runF (c := ⟨rt, S, σ, T, pool, wp, cell, tb, sc, .arith false, a, m, none⟩) hst hso he rfl rfl
+      (show 8176 ≤ S by omega) hp hSr hSd hmc htls hplt hbud hmem hD hdr
+  · exact runT (c := ⟨rt, S, σ, T, pool, wp, cell, tb, sc, .arith true, a, m, none⟩) hst hso he rfl rfl
+      (show 8176 ≤ S by omega) hp hSr hSd hmc htls hplt hbud hmem hD hdr
+
+/-- **`Arith::fill`'s contract** (`FillClauseS` for `XOR` and `MUL`), from the contract at one stop. -/
 theorem arith_spec {rt : Runtime} {S Sr Sd : Nat} {cell tb : BitVec 64} {off : Nat} (hp : Placed code k) (hSr : Sr + 8176 ≤ S)
     (hSd : 8176 + Sd + drainFrame ≤ S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
     (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt.budget) {x : Bool} (hD : FillClaimS rt Sd (.arith x))
     (hdr : DrainSpecMachine rt Sd cell off) : FillClauseS rt S cell tb off arithVtable.fill (.arith x) := by
   intro σ T pool wp sc a Stp hoff hst m he
   obtain ⟨Stp', hso, hst', hle⟩ := hst.dispatch
-  have hl : Kraken.label! arithVtable.fill = Host.addrOf (k + 0) := hp.label (j := 0) rfl
-  rw [hl, Nat.add_zero]
-  subst hoff
-  cases x
-  · exact (runF (c := ⟨rt, S, σ, T, pool, wp, cell, tb, sc, .arith false, a, m, none⟩) hst' hso he rfl rfl
-      (show 8176 ≤ S by
-      omega) hp hSr hSd hmc htls hplt hbud hmem hD hdr).mono fun _ h => h.imp_right (hle _)
-  · exact (runT (c := ⟨rt, S, σ, T, pool, wp, cell, tb, sc, .arith true, a, m, none⟩) hst' hso he rfl rfl
-      (show 8176 ≤ S by omega)
-      hp hSr hSd hmc htls hplt hbud hmem hD hdr).mono fun _ h => h.imp_right (hle _)
+  exact (arith_spec_at hp hSr hSd hmc htls hplt hbud hmem (hD.claimAt Stp') hdr σ T pool wp sc a hoff hst' hso m he).mono
+    fun _ h => h.imp_right (hle _)
 
 /-- **`ArithTable::fill`'s contract with its trampoline's claims proved**: the trampoline and its callees placed. -/
 theorem arith_fill {kt kc : Nat} {rt : Runtime} {S Sr Sd : Nat} {cell tb : BitVec 64} {off : Nat} (hp : Placed code k)
