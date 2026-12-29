@@ -11,11 +11,13 @@ public import ProverAsm.Layout.X64.Build.Back.EndRet
 public import ProverAsm.Layout.X64.Build.Back.EndCuts
 public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 public import ProverAsm.Heavy
+public import ProverAsm.Layout.X64.Build.Back.EndRun
 
 /-!
 # The bytecode counters (D5) (x86-64): the count of the tasks
 
-`count_step` (2421 to 2447): the number of tasks, from the chunks' size, with the facts of the counters kept.
+- `count_step` (2421 to 2447): the number of tasks, from the chunks' size, with the facts of the counters kept.
+- `Pub5`, `Head5`, `End5`: what holds at the publication, at the inline loop and at the end.
 -/
 
 namespace ProverAsm.Layout.X64.Build.Back
@@ -41,11 +43,67 @@ public section
 
 /-! ## The values -/
 
+theorem self64 (x : BitVec 64) : x = BitVec.ofNat 64 x.toNat := by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
+
 theorem mod64 {n : Nat} (h : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = n :=
     by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
 
+theorem nTsk_lt {n w t : Nat} (hw : 0 < w) (ht : t < nTsk n w) : w * t < n := by
+  unfold nTsk at ht
+  have h1 := Nat.mul_le_of_le_div w (t + 1) _ (Nat.succ_le_of_lt ht)
+  rw [Nat.mul_comm, Nat.mul_succ] at h1
+  omega
+
+theorem nTsk_last {n w t : Nat} (hw : 0 < w) (ht : t + 1 = nTsk n w) : n ≤ w * (t + 1) := by
+  have h1 := Nat.lt_div_mul_add hw (a := n + w - 1)
+  unfold nTsk at ht
+  rw [← ht, Nat.mul_comm] at h1
+  omega
+
+theorem nTsk_next {n w t : Nat} (hw : 0 < w) (ht : t + 1 < nTsk n w) : w * (t + 1) < n := nTsk_lt hw ht
+
 section
 variable [Kraken.Labels] {E : Env}
+
+theorem chunk_eval {n : Nat} (hl : lenL.eval E = BitVec.ofNat 64 n) (hn : n ≤ 2 ^ 60) :
+    ∃ w, chunkS.eval E = BitVec.ofNat 64 w ∧ 0 < w ∧ w ≤ max 1 n := by
+  have hs : 64 ≤ (shareS.eval E).toNat := by
+    show 64 ≤ (if (!CmpOp.apply .ult .W64 (ceilS.eval E) (BitVec.ofNat 64 65)) = true then ceilS.eval E else
+        BitVec.ofNat 64 64).toNat
+    simp only [CmpOp.apply, low_W64, BitVec.ult, BitVec.toNat_ofNat, Width.bits]
+    split
+    · rename_i h
+      simp only [Bool.not_eq_true', decide_eq_false_iff_not] at h
+      omega
+    · exact Nat.le_refl _
+  have hL : (len1S.eval E).toNat = max 1 n := by
+    show (BinOp.apply .add .W64 (lenL.eval E) (if CmpOp.apply .ult .W64 (lenL.eval E) (BitVec.ofNat 64 1) = true then
+        BitVec.ofNat 64 1 else
+      BitVec.ofNat 64 0)).toNat = _
+    rw [hl]
+    simp only [CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.ult, mod64 (show n < 2 ^ 64 by omega),
+        mod64 (show 1 < 2 ^ 64 by decide)]
+    split
+    · rename_i h
+      have h := of_decide_eq_true h
+      rw [BitVec.toNat_add, mod64 (show n < 2 ^ 64 by omega), mod64 (show 1 < 2 ^ 64 by decide), Nat.mod_eq_of_lt (by
+          omega)]
+      omega
+    · rename_i h
+      have h := of_decide_eq_false (Bool.not_eq_true _ ▸ h)
+      rw [BitVec.toNat_add, mod64 (show n < 2 ^ 64 by omega), mod64 (show 0 < 2 ^ 64 by decide), Nat.mod_eq_of_lt (by
+          omega)]
+      omega
+  refine ⟨(chunkS.eval E).toNat, self64 _, ?_⟩
+  have hc : chunkS.eval E = if (!CmpOp.apply .ult .W64 (len1S.eval E) (shareS.eval E)) = true then shareS.eval E else
+      len1S.eval E := rfl
+  rw [hc]
+  simp only [CmpOp.apply, low_W64, BitVec.ult]
+  split
+  · rename_i h
+    simp only [Bool.not_eq_true', decide_eq_false_iff_not] at h
+    omega
+  · omega
 
 theorem sum_eval {n w : Nat} (h1 : E.vars 275 = BitVec.ofNat 64 n) (h2 : E.vars 276 = BitVec.ofNat 64 w) (h0 : 0 < w)
     (hn : n + w < 2 ^ 64) :
@@ -57,6 +115,56 @@ theorem sum_eval {n w : Nat} (h1 : E.vars 275 = BitVec.ofNat 64 n) (h2 : E.vars 
   rw [← BitVec.ofNat_add, BitVec.toNat_sub, mod64 hn, mod64 (show 1 < 2 ^ 64 by decide),
       mod64 (show n + w - 1 < 2 ^ 64 by omega)]
   omega
+
+theorem ult_eval {x y : Sym} {m n : Nat} (hx : x.eval E = BitVec.ofNat 64 m) (hy : y.eval E = BitVec.ofNat 64 n)
+    (hm : m < 2 ^ 64) (hn : n < 2 ^ 64) :
+    (SBool.cmp .ult .W64 x y).eval E = decide (m < n) := by
+  show CmpOp.apply .ult .W64 (x.eval E) (y.eval E) = _
+  rw [hx, hy]
+  simp only [CmpOp.apply, low_W64, BitVec.ult, mod64 hm, mod64 hn]
+
+theorem eq_eval {x y : Sym} {m n : Nat} (hx : x.eval E = BitVec.ofNat 64 m) (hy : y.eval E = BitVec.ofNat 64 n)
+    (hm : m < 2 ^ 64) (hn : n < 2 ^ 64) :
+    (SBool.cmp .eq .W64 x y).eval E = decide (m = n) := by
+  show CmpOp.apply .eq .W64 (x.eval E) (y.eval E) = _
+  rw [hx, hy, size_eq hn hm]
+
+/-- `⌈n / w⌉` from the `div`. -/
+theorem ceil_eval {n w : Nat} (h0 : 0 < w) (hn : n + w < 2 ^ 64) (hq : E.vars 278 = BitVec.ofNat 64 (n / w))
+    (hr : E.vars 279 = BitVec.ofNat 64 (n % w)) :
+    ceilS.eval E = BitVec.ofNat 64 (nTsk n w) := by
+  have e1 : nTsk n w = n / w + (if n % w = 0 then 0 else 1) := by
+    have h1 := Nat.div_add_mod n w
+    have h2 := Nat.mod_lt n h0
+    unfold nTsk
+    split
+    · rename_i hz
+      rw [show n + w - 1 = (w - 1) + w * (n / w) by omega, Nat.add_mul_div_left _ _ h0, Nat.div_eq_of_lt (by omega)]
+      omega
+    · rename_i hz
+      rw [show n + w - 1 = (n % w - 1) + w * (n / w + 1) by rw [Nat.mul_succ]; omega, Nat.add_mul_div_left _ _ h0,
+          Nat.div_eq_of_lt (by omega)]
+      omega
+  have h1 : n / w ≤ n := Nat.div_le_self _ _
+  have h2 : n % w < 2 ^ 64 := Nat.lt_of_lt_of_le (Nat.mod_lt n h0) (by omega)
+  show BinOp.apply .sub .W64 (BinOp.apply .sub .W64 (E.vars 278) (BitVec.ofNat 64 18446744073709551615))
+    (if CmpOp.apply .ult .W64 (E.vars 279) (BitVec.ofNat 64 1) = true then BitVec.ofNat 64 1 else BitVec.ofNat 64 0) = _
+  rw [hq, hr, e1]
+  have e3 : CmpOp.apply .ult .W64 (BitVec.ofNat 64 (n % w)) (BitVec.ofNat 64 1) = decide (n % w < 1) := by
+    simp only [CmpOp.apply, low_W64, BitVec.ult, mod64 h2, mod64 (show 1 < 2 ^ 64 by decide)]
+  rw [e3]
+  by_cases hz : n % w = 0
+  · rw [ite_eq_left hz, hz]
+    change BitVec.ofNat 64 (n / w) - BitVec.ofNat 64 18446744073709551615 - BitVec.ofNat 64 1 = BitVec.ofNat 64 (n / w)
+    apply BitVec.eq_of_toNat_eq
+    simp only [BitVec.toNat_sub, BitVec.toNat_ofNat]
+    omega
+  · rw [ite_eq_right hz, decide_eq_false (show ¬ n % w < 1 by omega)]
+    change BitVec.ofNat 64 (n / w) - BitVec.ofNat 64 18446744073709551615 - BitVec.ofNat 64 0 = BitVec.ofNat 64
+        (n / w + 1)
+    apply BitVec.eq_of_toNat_eq
+    simp only [BitVec.toNat_sub, BitVec.toNat_ofNat]
+    omega
 
 end
 
@@ -129,6 +237,13 @@ theorem set2 (hA : AtT cd m0 A (I5 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins
 
 /-! ## The set-up -/
 
+/-- **The thread count is small**: the workers' array is a live block. -/
+theorem threads_lt (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) : T < 2 ^ 59 := by
+  rcases Nat.lt_or_ge T 2 with h1 | h1
+  · omega
+  · have : 24 * T < 2 ^ 63 := (h.rtPre.2.2.1.2.2 _ (h.2.2.2.2.1.1.2.2.2.2.2.2.1 h1).2.1).2.2.2.1
+    omega
+
 omit [Host] in
 /-- The window's ghosts where they stay. -/
 theorem G5.keep (G : G5 wins ba w g) (h1 : g' 274 = g 274) (h2 : g' 275 = g 275) (h3 : g' 276 = g 276) :
@@ -174,6 +289,38 @@ theorem count_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T poo
     apply BitVec.eq_of_toNat_eq
     simp only [UnOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat]
     omega
+
+/-- **The publication's facts** (2468). -/
+@[expose] def Pub5 (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+    (a : BuildArgs) (cd : Nat)
+  (tb : BitVec 64)
+    (m0 : MachineData) (g0 : Nat → BitVec 64) (dS : MachineData) (wins : Array Win) (b : Bufs) (l : Nat →
+    BitVec 64 × Nat) (σ : RtState)
+    (ba : BufAddrs) (w : Nat) (st : MachineState) : Prop :=
+  2 ≤ T ∧ 2 ≤ nTsk (lenOf wins 4) w ∧ ∃ g, AtT cd m0 c2468 (I5 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba 0)
+      g st ∧ G5 wins ba w g ∧
+    g 277 = BitVec.ofNat 64 (nTsk (lenOf wins 4) w)
+
+/-- **A task's head** (2693). -/
+@[expose] def Head5 (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+    (a : BuildArgs) (cd : Nat)
+  (tb : BitVec 64)
+    (m0 : MachineData) (g0 : Nat → BitVec 64) (dS : MachineData) (wins : Array Win) (b : Bufs) (l : Nat →
+    BitVec 64 × Nat) (σ : RtState)
+    (ba : BufAddrs) (w t : Nat) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
+  AtT cd m0 c2693 (I5 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba (w * t)) g st ∧ G5 wins ba w g ∧
+    g 277 = BitVec.ofNat 64 (nTsk (lenOf wins 4) w) ∧ t < nTsk (lenOf wins 4) w ∧ g 280 = BitVec.ofNat 64 t ∧
+        g 281 = -BitVec.ofNat 64 t ∧
+    g 282 = BitVec.ofNat 64 (8 * t)
+
+/-- **The end with all slots written** (2581). -/
+@[expose] def End5 (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+    (a : BuildArgs) (cd : Nat)
+  (tb : BitVec 64)
+    (m0 : MachineData) (g0 : Nat → BitVec 64) (dS : MachineData) (wins : Array Win) (b : Bufs) (l : Nat →
+    BitVec 64 × Nat) (σ : RtState)
+    (ba : BufAddrs) (st : MachineState) : Prop :=
+  ∃ g, AtT cd m0 c2581J (I5 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba (lenOf wins 4)) g st
 
 end
 
