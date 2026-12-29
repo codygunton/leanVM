@@ -14,7 +14,7 @@ import ProverAsm.Heavy
   block closure (`Block.Arith.arithBlockIn`);
 - `arith_dispatch`: the job's dispatch from the pool's one contract (`DrainSpecMachine`).
 
-Both rest on `TABLES` being built at the dispatch, a clause of `FillInv32` (`TablesBuilt`).
+Both rest on `TABLES` being built at the dispatch, a clause of `FillInv` (`TablesBuilt`).
 -/
 
 namespace ProverAsm.Contract.Layout.FillTramp.Arith
@@ -34,7 +34,7 @@ theorem arith_claim {Stp : MachineState → Prop} (hst : FillStop a.trace a.prog
     (hc : Placed ProverX64V3Clmul.Verifier.FieldClmul.code kc) (hmc : rt.budget ≤ Sm)
     (hS : O.fsz + 56 + Sm + 16 ≤ S) :
     ClaimRunIn rt S T (fillJob (.arith isXor) y.data vt a.height) cell
-      (FillInv32 (.arith isXor) y a tb) (FillBytes (.arith isXor) y a tb)
+      (FillInv (.arith isXor) y a tb) (FillBytes (.arith isXor) y a tb)
       (fillEff (.arith isXor) a) (fillW (.arith isXor) a) (fun _ ↦ FillRd (.arith isXor) y a tb) Stp :=
   arith_run isXor hp (ProverAsm.Layout.FillJob.Block.Arith.arithBlockIn hc le_rfl) hmc hS T y vt a tb cell hst
 
@@ -47,7 +47,7 @@ theorem arith_dispatch {Stp : MachineState → Prop} (hst : FillStop a.trace a.p
     {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I : MachineState → Prop}
     (hA : DispatchAt rt S T tbs off (fillJob (.arith isXor) y.data vt a.height) cell σ lines wp o m slot priv out J₀ I
     Stp)
-    (hinv : FillInv32 (.arith isXor) y a tb m.dmem)
+    (hinv : FillInv (.arith isXor) y a tb m.dmem)
     (hcell : ∀ i < 8, ¬ FillBytes (.arith isXor) y a tb (cell + BitVec.ofNat 64 i) ∧ ¬ CallGot (cell + BitVec.ofNat 64 i))
     (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off (fillJob (.arith isXor) y.data vt a.height) cell σ lines 0 m slot priv
     Stp

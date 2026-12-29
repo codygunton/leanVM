@@ -180,7 +180,7 @@ premises are those of `At118At.start`, and `PoolGiven`: what the caller knows of
 theorem At118At.rest
     (W : WarmBaseAt cold σ mx tb off (S + hF.P + 8) unit R buf cap T pool wp cell sc)
     (hG : PoolGiven rt σ tb off bl mx sc cold)
-    (h : ProveExecutionHeldPre Hw shimRepr (runRepr32 Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
+    (h : ProveExecutionHeldPre Hw shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (h1 : At118At cold rt Hw mx (S + 8) σ T pool wp cell tb sc mx d σ1 m1)
     (F : WarmStartAt cold rt (S + 8) σ1 tb off prog img steps a T pool wp sc m1)
     (hlay : a.layout = proveLayoutOfLoc.layoutRs d)

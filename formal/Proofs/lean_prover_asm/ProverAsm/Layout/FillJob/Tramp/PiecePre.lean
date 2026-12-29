@@ -81,7 +81,7 @@ variable [Host] {O : Offs} {x : Ctx} {k : Nat}
 omit [Host] in
 /-- **The fill's invariant at a cut**: what the claims read is the entry's, the windows mapped. -/
 theorem Ok.invNow [Kraken.Labels] (hx : Ok O x) {d : MachineData} (hM : MemOk x d) (hk : Kept x.m0.dmem d.dmem) :
-    FillInv32 x.kind x.y x.a x.tb d.dmem :=
+    FillInv x.kind x.y x.a x.tb d.dmem :=
   fillInv_transfer hx.inv (fun p hp ↦ hM.out p (hx.readsOff hp)) fun p hp ↦ hk p (hx.winMapped hp)
 
 /-- A known word of a cut, as a word in memory. -/

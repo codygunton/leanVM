@@ -106,9 +106,9 @@ def CtxWords (d : DataMem) (c : BitVec 64) (kind : TableKind) (fa : FillArgs) (p
 theorem fillCtxAt_of {d : DataMem} {c : BitVec 64} {kind : TableKind} {fa : FillArgs} {pp ta ma gb pb ib : BitVec 64}
     (hw : CtxWords d c kind fa pp ta ma gb pb ib)
     (hpp : KsAt d pp kind.padding.toList ∧ pp ≠ 0 ∧ pp.toNat % 8 = 0)
-    (htr : TraceAt32 d ta fa.trace fa.bytecodeCount fa.counts) (hce : CellsAt d ma fa.mem fa.pages fa.pagesBuf)
+    (htr : TraceAt d ta fa.trace fa.bytecodeCount fa.counts) (hce : CellsAt d ma fa.mem fa.pages fa.pagesBuf)
     (hgp : KsAt d gb fa.gpow.toList) (hpr : ∀ i (h : i < fa.prog.size), OpAt d (off pb (48 * i)) fa.prog[i])
-    (hin : KsAt d ib fa.inputs.toList) : FillCtxAt32 d c kind fa := by
+    (hin : KsAt d ib fa.inputs.toList) : FillCtxAt d c kind fa := by
   obtain ⟨h0, h8, h16, h24, h32, h40, h48, h56, h64, h72, h80, h88⟩ := hw
   obtain ⟨hks, hne, hal⟩ := hpp
   have hsz : 8 * kind.padding.size < 2 ^ 64 := by
@@ -293,7 +293,7 @@ theorem fa4_det [Kraken.Labels] {a : BuildArgs} {W : Array Win} {t : Nat} {m0 : 
     {d : DataMem} (hw : CtxWords d (Fragment.fragBase m0 + BitVec.ofNat 64 1352) (kindOf t) (fa4 a W t m0 g d)
       (g 224) (off (proveBuildLoc.exec m0) 56) (proveBuildLoc.exec m0) (g 22) (g 221) (g 204))
     (hpp : KsAt d (g 224) (kindOf t).padding.toList ∧ g 224 ≠ 0 ∧ (g 224).toNat % 8 = 0)
-    (htr : TraceAt32 m0.dmem (off (proveBuildLoc.exec m0) 56) a.trace a.bytecodeCount a.counts)
+    (htr : TraceAt m0.dmem (off (proveBuildLoc.exec m0) 56) a.trace a.bytecodeCount a.counts)
     (hce : CellsAt m0.dmem (proveBuildLoc.exec m0) a.mem a.pages a.pagesBuf)
     (hpr : ∀ i (h : i < a.prog.size), OpAt m0.dmem (off (g 221) (48 * i)) a.prog[i])
     (h0 : ∀ q, ArgReads a m0 (g 221) q → d.get? q = m0.dmem.get? q)
@@ -301,7 +301,7 @@ theorem fa4_det [Kraken.Labels] {a : BuildArgs} {W : Array Win} {t : Nat} {m0 : 
     (hin : KsAt d (g 204) (keccakInputsOf a.blocks (stepsOf a)).toList)
     (hwa : WindowsAt d (off (g 173) (16 * columnBases.getD t 0)) (winsOf d (g 173) W t))
     {d' : DataMem} (hag : ∀ p, (fa4 a W t m0 g d).reads p → d'.get? p = d.get? p) :
-    FillCtxAt32 d' (Fragment.fragBase m0 + BitVec.ofNat 64 1352) (kindOf t) (fa4 a W t m0 g d) ∧
+    FillCtxAt d' (Fragment.fragBase m0 + BitVec.ofNat 64 1352) (kindOf t) (fa4 a W t m0 g d) ∧
       WindowsAt d' (off (g 173) (16 * columnBases.getD t 0)) (fa4 a W t m0 g d).windows := by
   have ag0 : ∀ q, ArgReads a m0 (g 221) q → d'.get? q = m0.dmem.get? q := fun q hq => by
     refine (hag q ?_).trans (h0 q hq)
@@ -313,7 +313,7 @@ theorem fa4_det [Kraken.Labels] {a : BuildArgs} {W : Array Win} {t : Nat} {m0 : 
     · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hq)))))))
   refine ⟨fillCtxAt_of (hw.agree fun q hq => hag q (.inl hq)) ⟨ksAt_agree hpp.1 fun i hi => hag _ (.inr (.inr (.inr
     (.inr (.inr (.inr (.inr (.inr (.inr (.inl (inR _ (by simpa using hi)))))))))))), hpp.2⟩
-    (TraceAt32.congr htr fun q hq => ag0 q (hq.elim (fun hq => .inl ?_) fun hq => .inr (.inl hq))).1
+    (TraceAt.congr htr fun q hq => ag0 q (hq.elim (fun hq => .inl ?_) fun hq => .inr (.inl hq))).1
     (cellsAt_agree hce fun q hq => ag0 q ?_)
     (ksAt_agree hgp fun i hi => hag _ (.inr (.inr (.inr (.inr (.inr (.inr (.inl (inR _ (by
       simpa [fa4, gPowers] using hi))))))))))

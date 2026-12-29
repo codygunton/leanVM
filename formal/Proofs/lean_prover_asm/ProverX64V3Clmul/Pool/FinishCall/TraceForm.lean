@@ -53,7 +53,7 @@ theorem Here.form (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (e : F.FinEntry) (
       simp only [VecHdr.block, h0, ↓reduceIte, List.mem_singleton])⟩) hq
 
 /-- **The six tables that `finish` leaves**, holding the rows `t` in the readers' terms (`RowSetIn`, which `Left.rows` gives):
-`TraceAt32`'s six tables; the trace's blocks, each table's `outBlk` in order and then the bytecode counts'; and each
+`TraceAt`'s six tables; the trace's blocks, each table's `outBlk` in order and then the bytecode counts'; and each
 table's chunks
 in the form again, for the rows that it now has. -/
 theorem Left.tables {S Sw Sd : Nat} (hS : AppendCallPre rt S Sw Sd (F.callG m2 l2 σ' pp) m)

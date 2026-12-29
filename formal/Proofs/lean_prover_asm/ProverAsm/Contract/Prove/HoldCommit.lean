@@ -143,7 +143,8 @@ theorem fixed_off_dispatch (h : CallImage proveImageAll σ tb off n unit R buf c
     · exact (hR.heap q hq).1 hx
     · exact ProverAsm.Runtime.not_none_of_some (hR.isSome h hq) hx
 
-/-- **Across `layout::build`** (118 to 2656), from the parts of `BuildPost32`: `hrt`, `hs` and `hr`. The blocks `taken`
+/-- **Across `layout::build`** (118 to 2656), from the parts of `BuildPostTabs`: `hrt`, `hs` and `hr`. The blocks
+`taken`
 that it frees are live at its start. -/
 theorem HeldTo.build (h : CallImage proveImageAll σ tb off n unit R buf cap m) (hR : HeldTo m S σ0 T sc m0)
     {rt : Runtime} {pool wp : BitVec 64} (hP : PoolReady σ0 T pool wp cell sc m0.dmem) {σ1 : RtState}

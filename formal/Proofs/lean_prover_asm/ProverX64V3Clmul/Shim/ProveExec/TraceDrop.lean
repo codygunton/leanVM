@@ -12,7 +12,8 @@ import ProverAsm.Heavy
 `trace_drop`, directives 2655 to 2658: the code puts the address of the frame's byte 536 in RDI and calls `drop_glue::<Trace>`, which gives the trace's blocks back.
 The callee is the pinned code, by its proof `Drop.Trace.drop_caps_spec`, so no contract of the callee is assumed but `free`'s.
 
-The state at 2655 is a hypothesis: at the frame's byte 536 a trace whose tables have at most as many chunks as their capacity (`CapOk`, which `TraceAt32` gives by
+The state at 2655 is a hypothesis: at the frame's byte 536 a trace whose tables have at most as many chunks as their
+capacity (`CapOk`, which `TraceAt` gives by
 `Drop.Trace.rowsOk_of`), its blocks live, off the 224 bytes, the stack and the GOT slots.
 -/
 

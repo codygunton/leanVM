@@ -9,12 +9,14 @@ import ProverAsm.Heavy
 /-!
 # The build's fragment, 118 to 2656 (x86-64)
 
-- `build_run`: from the build's start to its result (`BuildPostRt32`) or to a stop. `build_2009` goes to the end of D3's
+- `build_run`: from the build's start to its result (`BuildPostRtTabs`) or to a stop. `build_2009` goes to the end
+  of D3's
 site, `FillsRun` over the tables'
   fills (2009 to 2126), `back_run` to the end. The code itself checks that the memory's length is a power of two
   (`start_stop`).
 - `BuildLibs`: the contracts that `build_run` takes at one runtime.
-- `build_fragment`: the fragment with `BuildPost32`, so with the hole left alone, from `BuildLibs` at the runtimes that
+- `build_fragment`: the fragment with `BuildPostTabs`, so with the hole left alone, from `BuildLibs` at the runtimes
+  that
 own the hole's unmapped bytes.
 
 **Supplier.** `FillsRun`, the walk of the tables' fills, is `S4.fills_run`, under `Contract.Layout.TableFill.FillsSpec`.
@@ -100,7 +102,7 @@ theorem build_run (hc : BuildCode cd kt kj kR kL kLin kc km) (hs : BuildStacks r
     cell tb sc
     proveBuildLoc a m0) (hτ : TausFit a.layout) (hL : a.LanesHeld) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      st'.pc = Host.addrOf (cd + 2656) ∧ BuildPostRt32 rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 st'.data)
+      st'.pc = Host.addrOf (cd + 2656) ∧ BuildPostRtTabs rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 st'.data)
           ⟨m0, Host.addrOf (cd + 118)⟩ := by
   obtain ⟨lib, sort, copy, budget, claim, drain, job, linear⟩ := hs
   by_cases hκ : ∃ κ, a.mem.len = 2 ^ κ
@@ -118,7 +120,7 @@ theorem build_run (hc : BuildCode cd kt kj kR kL kLin kc km) (hs : BuildStacks r
       fun _ hx ↦ hx.imp id fun hx ↦ ⟨hx.1, hx.2.1⟩
   · exact (start_stop hc.main h (by omega) hκ).mono fun _ hx ↦ .inl hx
 
-/-- **The build's fragment leaves the hole alone**: `BuildPost32` at `rt`, from the contracts at the runtimes that own
+/-- **The build's fragment leaves the hole alone**: `BuildPostTabs` at `rt`, from the contracts at the runtimes that own
 the
 hole's unmapped bytes. -/
 theorem build_fragment (hc : BuildCode cd kt kj kR kL kLin kc km) (hs : BuildStacks rt S Sr Ss Sd S2 Sm)
@@ -128,7 +130,7 @@ theorem build_fragment (hc : BuildCode cd kt kj kR kL kLin kc km) (hs : BuildSta
     (hτ : TausFit a.layout) (hL : a.LanesHeld) :
     FragmentOrStop (Host.addrOf (cd + 118)) (Host.addrOf (cd + 2656)) (BuildPreAt .none rt S σ T pool wp cell tb sc
         proveBuildLoc a)
-      (BuildPost32 rt S σ T pool wp cell tb sc proveBuildLoc a) :=
+      (BuildPostTabs rt S σ T pool wp cell tb sc proveBuildLoc a) :=
   build_hole (by have := hs.lib; omega) σ a
     (fun d0 _ _ ha hl' _ hm ↦ (build_run (rt := holeRt rt d0) hc ⟨hs.lib, hs.sort, hs.copy, hs.budget, hs.claim,
     hs.drain,

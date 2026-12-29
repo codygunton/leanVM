@@ -11,7 +11,7 @@ public import ProverAsm.Heavy
 placed at
 `k`, with `S ≥ 48` bytes of stack (its five pushes and the slot a panic's call pushes its return address to), is a
 confined walk
-(`ClaimRunIn`) of the job (`countersJob`): on every claim, from a state with `CountersInv32` and its stack apart from
+(`ClaimRunIn`) of the job (`countersJob`): on every claim, from a state with `CountersInv` and its stack apart from
 the
 job's bytes,
 each step reads only what the job's invariant states (`countersReads`), the claim's slots and its stack, and writes only
@@ -131,7 +131,7 @@ stack apart from the job's bytes, the `ret` with the claim's slots written (`Ret
 theorem trampoline_run (hp : Placed code k) (hS : 48 ≤ S) {c : Claim} (hc : c.start < c.stop)
     (hcn : c.stop ≤ (n + w - 1) / w) {m : MachineData} (hrdi : reg m .rdi = y.data)
     (hrsi : (reg m .rsi).toNat = c.start) (hrdx : (reg m .rdx).toNat = c.stop) (hst : StackOk m S)
-    (hJ : ∀ p, scratchRet m S p → ¬ CountersJ y n gpow bc p) (hinv : CountersInv32 y w n gpow bc m.dmem)
+    (hJ : ∀ p, scratchRet m S p → ¬ CountersJ y n gpow bc p) (hinv : CountersInv y w n gpow bc m.dmem)
     (hb : CountersBound n gpow bc)
     (hI : Within Rd Wr m y w n gpow bc c) :
     Eventually (step1Acc Rd Wr Host.exe) (RetPost m y w n gpow bc S c)
@@ -215,7 +215,7 @@ theorem counters_run (hp : Placed code k) (rt : ProverAsm.Runtime.Runtime) {S T 
     (vt : BitVec 64)
     (w n : Nat) (gpow : Array K) (bc : Array Nat) (cell : BitVec 64) (hb : CountersBound n gpow bc)
     (stop : MachineState → Prop) :
-    ClaimRunIn rt S T (countersJob y.data vt w n) cell (CountersInv32 y w n gpow bc) (CountersJ y n gpow bc)
+    ClaimRunIn rt S T (countersJob y.data vt w n) cell (CountersInv y w n gpow bc) (CountersJ y n gpow bc)
       (wordsEff [y.base] w n (cval gpow bc)) (wordsW [y.base] w n) (fun _ ↦ InRegions (countersReads y gpow bc)) stop :=
           by
   intro c ⟨hc, hcn, _⟩ m ⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩ _

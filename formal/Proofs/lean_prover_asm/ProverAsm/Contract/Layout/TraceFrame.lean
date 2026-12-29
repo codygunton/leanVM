@@ -9,12 +9,12 @@ import ProverAsm.Heavy
 /-!
 # A trace in memory reads only its 224 bytes and its heap blocks
 
-`TraceAt32 d a …` (`Contract.Layout.Build`) reads the trace's 224 bytes and bytes inside its heap blocks
+`TraceAt d a …` (`Contract.Layout.Build`) reads the trace's 224 bytes and bytes inside its heap blocks
 (`traceBlocks d a`): each table's rows' chunk headers inside the chunks' buffer, each row inside its chunk's buffer,
-the bytecode counts inside their buffer (each `Vec` within its capacity, as `VecAt` says). `TraceAt32.congr`: in a
+the bytecode counts inside their buffer (each `Vec` within its capacity, as `VecAt` says). `TraceAt.congr`: in a
 memory
 that agrees there, the trace and its blocks are the same. `prove_execution` frees other blocks of the run before it
-drops the trace, and its drop's precondition (`DropTracePre32`) is then this.
+drops the trace, and its drop's precondition (`DropTracePre`) is then this.
 -/
 
 namespace ProverAsm.Contract.Layout
@@ -171,10 +171,10 @@ end
 
 /-- **The trace reads its 224 bytes and its blocks** (`traceBlocks`): in a memory that agrees there, it is the same
 trace, with the same blocks. -/
-theorem TraceAt32.congr {d d' : DataMem} {a : BitVec 64} {tr : ProverAsm.Model.Witness.Tables.Trace}
-    {bc : Array Nat} {n : Nat} (h : TraceAt32 d a tr bc n)
+theorem TraceAt.congr {d d' : DataMem} {a : BitVec 64} {tr : ProverAsm.Model.Witness.Tables.Trace}
+    {bc : Array Nat} {n : Nat} (h : TraceAt d a tr bc n)
     (hag : ∀ q, (InRange a 224 q ∨ InRegions (traceBlocks d a) q) → d'.get? q = d.get? q) :
-    TraceAt32 d' a tr bc n ∧ traceBlocks d' a = traceBlocks d a := by
+    TraceAt d' a tr bc n ∧ traceBlocks d' a = traceBlocks d a := by
   obtain ⟨hx, hm, hs, hd, hj, hk, ⟨p, hv, hbc⟩, hn⟩ := h
   have he : Agree d d' a 224 := fun i hi ↦ hag _ (.inl (inRange_add hi))
   have sub : ∀ {bs : List (BitVec 64 × Nat)}, (∀ b ∈ bs, b ∈ traceBlocks d a) →
@@ -218,18 +218,8 @@ theorem TraceAt32.congr {d d' : DataMem} {a : BitVec 64} {tr : ProverAsm.Model.W
   · unfold traceBlocks
     rw [rx.2, rm.2, rs.2, rd.2, rj.2, rk.2, hbcb]
 
-/-- **`TraceAt32` with the counts' buffer of a `TraceAt`** is `TraceAt`. -/
-theorem TraceAt32.strong {d d' : DataMem} {x y : BitVec 64} {tr tr' : ProverAsm.Model.Witness.Tables.Trace}
-    {bc bc' : Array Nat} {n n' : Nat} (h : TraceAt32 d' y tr' bc' n') (h0 : TraceAt d x tr bc n)
-    (hw : wordOf d' (off (off y 192) 8) 8 = wordOf d (off (off x 192) 8) 8) : TraceAt d' y tr' bc' n' := by
-  obtain ⟨-, -, -, -, -, -, ⟨p0, ⟨_, -, e1, -, -, -, -, e6⟩, -⟩, -⟩ := h0
-  obtain ⟨h0, h1, h2, h3, h4, h5, ⟨p, ⟨cap, c0, c1, c2, c3, c4, c5, -⟩, hb⟩, hn⟩ := h
-  rw [wordOf_usizeAt c1, wordOf_usizeAt e1] at hw
-  exact ⟨h0, h1, h2, h3, h4, h5, ⟨p, ⟨cap, c0, c1, c2, c3, c4, c5, by omega⟩, hb⟩, hn⟩
-
 end
 
-#guard_axioms TraceAt32.congr
-#guard_axioms TraceAt32.strong
+#guard_axioms TraceAt.congr
 
 end ProverAsm.Contract.Layout

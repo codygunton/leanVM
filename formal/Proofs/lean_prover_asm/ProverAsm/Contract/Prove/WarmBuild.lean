@@ -72,7 +72,7 @@ theorem WarmStart.build (F : WarmStart rt S σ tb tlsOff prog img steps a T pool
         Eventually (step1 Host.exe) (fun mid ↦ FailStop mid ∨ (mid.pc = Host.addrOf (cd + 2624) ∧
           Exec2624 rt S a (stackQ cut.data) mid.data ∧
           Eventually (step1 Host.exe) (fun stop ↦ stop.pc = Host.addrOf (cd + 2656) ∧
-            BuildPost32 rt S σ T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc proveBuildLoc (onFoot a m) m
+            BuildPostTabs rt S σ T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc proveBuildLoc (onFoot a m) m
               stop.data ∧ StackAt (stackQ cut.data) stop.data) mid)) joined)) cut))
       ⟨m, Host.addrOf (cd + 118)⟩ := by
   have e6 : drainFrame = 128 := rfl

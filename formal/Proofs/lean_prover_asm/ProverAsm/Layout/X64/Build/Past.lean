@@ -12,7 +12,8 @@ public import ProverX64V3Clmul.Runtime.Join
 - `pool_byte`, `ro_byte`, `cell_byte`: the bytes of the pool, of its threads and of the workers' cells are none that the fragment writes.
 - `Along.fixedAt`: so they are as at the start along the code before the first dispatch; `Along.tls`, `Along.idle`, `Along.since`: the
   scratches, the pool and its threads there.
-- `Past`: the runtime and the pool at a later point, from the start: what `BuildPost32` says of them, with the workers'
+- `Past`: the runtime and the pool at a later point, from the start: what `BuildPostTabs` says of them, with the
+  workers'
   lines the start's.
 - `Along.past`: `Along` gives it, so a segment that ends without a dispatch and one that ends with one have the same end.
 -/

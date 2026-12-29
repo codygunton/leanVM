@@ -295,21 +295,14 @@ theorem EndAt.back (hd : σ0.tls 0 = tb) (hd1 : σ1.tls 0 = tb)
     seedPi := E.seedPi
     lateIn := E.lateIn }
 
-include hreads ha hr in
+omit F in
+include ha in
 /-- **The trace at the end**, from the build's own start. -/
 theorem TraceEnd.back {cell : BitVec 64} {msg : List LeanVM.Parameters.K}
     (E : TraceEnd S σ' T p wp cell sc' a2 msg bs m1 m') : TraceEnd S σ' T p wp cell sc' a msg bs m0 m' := by
   have hs := K.trace.symm.trans E.same
-  have e : proveBuildLoc.exec m1 = proveBuildLoc.exec m0 :=
-    congrArg (BitVec.ofNat 64) (K.word_same F hreads hr (o := 192) (by decide))
-  have h3 : ∀ x : BitVec 64, Statement.Commit.off (Statement.Commit.off (Statement.Commit.off x 56) 192) 8 =
-      Statement.Commit.off x 256 := fun x ↦
-    (congrArg (Statement.Commit.off · 8) (ProverAsm.Runtime.add_ofNat_add x 56 192)).trans
-      (ProverAsm.Runtime.add_ofNat_add x 248 8)
-  have hc := E.counts
-  rw [e, h3, K.exec_word F hreads (by decide), ← h3] at hc
   rcases ha with rfl | rfl
-  all_goals exact { at_ := E.at_, counts := hc, now := E.now, same := hs, lend := E.lend, regions := E.regions }
+  all_goals exact { at_ := E.at_, now := E.now, same := hs, lend := E.lend, regions := E.regions }
 
 end
 
@@ -386,7 +379,7 @@ theorem Cx.Ended.back (hrt : c.rt = holeRt rt c.m0.dmem) (hσ : c.σ0 = withHole
   obtain ⟨rt₀, σ1, T, p, wp, sc, a1, m1, St, hB, -⟩ := E
   obtain ⟨a2, gone, ha, ⟨i, rfl⟩, hg, -, W1, K⟩ := St.kept
   have hr := St.regs
-  obtain ⟨σ2, lines, hE⟩ := BuildPostRt32.toEnd hB
+  obtain ⟨σ2, lines, hE⟩ := BuildPostRtTabs.toEnd hB
   have hR := build_rt W1.buildPre hE
   rw [hrt] at hR
   obtain ⟨_, -, -, hn⟩ := rtPre_hole hR
@@ -397,7 +390,7 @@ theorem Cx.Ended.back (hrt : c.rt = holeRt rt c.m0.dmem) (hσ : c.σ0 = withHole
       rw [K.layout, K.trace]
       rcases ha with rfl | rfl <;> exact hlt)
   have E := EndAt.back F hreads K hg ha hr hd St.main hh E
-  have D := D.back F hreads K ha hr
+  have D := D.back K ha
   rw [hrt, hσ] at E
   obtain ⟨σ', rfl, E2⟩ := E.unhole
   exact ⟨σ', T, p, wp, _, w', E2, D.unhole, W1.tbs, St.off, St.count, fun q hq _ ↦ hU q hq⟩

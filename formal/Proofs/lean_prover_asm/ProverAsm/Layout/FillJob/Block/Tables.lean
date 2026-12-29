@@ -7,7 +7,7 @@ public import ProverAsm.Commit.X64.LeafHash.Basic
 /-!
 # The fills' block closures: `TABLES`' buffers
 
-A block changes memory only on its stack and in its frame region (`BlockMem`), so what `FillInv32` says of `TABLES` at
+A block changes memory only on its stack and in its frame region (`BlockMem`), so what `FillInv` says of `TABLES` at
 its start holds throughout:
 
 - `stack_byte`: a byte of the stack or the frame region is none of the job's;

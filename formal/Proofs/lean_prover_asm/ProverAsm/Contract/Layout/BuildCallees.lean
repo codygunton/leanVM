@@ -208,17 +208,6 @@ def CountersInv (y : CountersEnv) (w n : Nat) (gpow : Array K) (bc : Array Nat) 
     ProverAsm.Runtime.WordAt d y.h 8 w ∧ ProverAsm.Runtime.WordAt d y.g 8 y.k.toNat ∧
     ProverAsm.Runtime.WordAt d y.k 8 y.gp.toNat ∧ ProverAsm.Runtime.WordAt d (y.k + 8#64) 8 y.tr.toNat ∧
     ChunksAt d y.v y.base w n ∧ 0 < w ∧ VecAt d y.gp y.gb gpow.size ∧ KsAt d y.gb gpow.toList ∧
-    VecAt d (off y.tr 192) y.bb bc.size ∧ (∀ i (h : i < bc.size), U32At d (off y.bb (4 * i)) bc[i]) ∧
-    ColumnsOut d [y.base] n (countersReads y gpow bc)
-
-/-- `CountersInv` with a counts' buffer of alignment `4` (`Vec32At`). -/
-def CountersInv32 (y : CountersEnv) (w n : Nat) (gpow : Array K) (bc : Array Nat) (d : DataMem) : Prop :=
-  ProverAsm.Runtime.WordAt d y.data 8 y.e.toNat ∧ ProverAsm.Runtime.WordAt d y.e 8 y.e0.toNat ∧
-    ProverAsm.Runtime.WordAt d (y.e + 8#64) 8 y.v.toNat ∧ ProverAsm.Runtime.WordAt d y.e0 8 y.f.toNat ∧
-    ProverAsm.Runtime.WordAt d y.f 8 y.g.toNat ∧ ProverAsm.Runtime.WordAt d (y.f + 8#64) 8 y.h.toNat ∧
-    ProverAsm.Runtime.WordAt d y.h 8 w ∧ ProverAsm.Runtime.WordAt d y.g 8 y.k.toNat ∧
-    ProverAsm.Runtime.WordAt d y.k 8 y.gp.toNat ∧ ProverAsm.Runtime.WordAt d (y.k + 8#64) 8 y.tr.toNat ∧
-    ChunksAt d y.v y.base w n ∧ 0 < w ∧ VecAt d y.gp y.gb gpow.size ∧ KsAt d y.gb gpow.toList ∧
     Vec32At d (off y.tr 192) y.bb bc.size ∧ (∀ i (h : i < bc.size), U32At d (off y.bb (4 * i)) bc[i]) ∧
     ColumnsOut d [y.base] n (countersReads y gpow bc)
 
@@ -334,18 +323,6 @@ at `72` and `80`, the height at `88` (`filled`, at `96`, is the fill's to write)
 def FillCtxAt (d : DataMem) (c : BitVec 64) (kind : TableKind) (a : FillArgs) : Prop :=
   (∃ pp, VecAt d c pp kind.padding.size ∧ KsAt d pp kind.padding.toList) ∧
     (∃ ta : BitVec 64, UsizeAt d (off c 24) ta.toNat ∧ TraceAt d ta a.trace a.bytecodeCount a.counts) ∧
-    (∃ ma : BitVec 64, UsizeAt d (off c 32) ma.toNat ∧ CellsAt d ma a.mem a.pages a.pagesBuf) ∧
-    (∃ gb : BitVec 64, UsizeAt d (off c 40) gb.toNat ∧ UsizeAt d (off c 48) a.gpow.size ∧ KsAt d gb a.gpow.toList) ∧
-    (∃ pb : BitVec 64, UsizeAt d (off c 56) pb.toNat ∧ UsizeAt d (off c 64) a.prog.size ∧
-      ∀ i (h : i < a.prog.size), OpAt d (off pb (48 * i)) a.prog[i]) ∧
-    (∃ ib : BitVec 64, UsizeAt d (off c 72) ib.toNat ∧ UsizeAt d (off c 80) a.inputs.size ∧
-      KsAt d ib a.inputs.toList) ∧
-    UsizeAt d (off c 88) a.height
-
-/-- `FillCtxAt` with the trace as `TraceAt32`. -/
-def FillCtxAt32 (d : DataMem) (c : BitVec 64) (kind : TableKind) (a : FillArgs) : Prop :=
-  (∃ pp, VecAt d c pp kind.padding.size ∧ KsAt d pp kind.padding.toList) ∧
-    (∃ ta : BitVec 64, UsizeAt d (off c 24) ta.toNat ∧ TraceAt32 d ta a.trace a.bytecodeCount a.counts) ∧
     (∃ ma : BitVec 64, UsizeAt d (off c 32) ma.toNat ∧ CellsAt d ma a.mem a.pages a.pagesBuf) ∧
     (∃ gb : BitVec 64, UsizeAt d (off c 40) gb.toNat ∧ UsizeAt d (off c 48) a.gpow.size ∧ KsAt d gb a.gpow.toList) ∧
     (∃ pb : BitVec 64, UsizeAt d (off c 56) pb.toNat ∧ UsizeAt d (off c 64) a.prog.size ∧
@@ -548,23 +525,6 @@ def FillInv [Kraken.Labels] (kind : TableKind) (y : FillEnv) (a : FillArgs) (tb 
     (d : DataMem) : Prop :=
   FillEnvAt d kind y a ∧ FillCtxAt d y.ctx kind a ∧
     (∀ d', (∀ p, a.reads p → d'.get? p = d.get? p) → FillCtxAt d' y.ctx kind a) ∧
-    a.windows.length = kind.nCommittedColumns ∧ (∀ w ∈ a.windows, w.2 = 0 ∨ w.2 = a.height) ∧
-    (∀ t ∈ tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables, TableDataAt d t) ∧
-    ProverAsm.Statement.TranscriptTier.RcAt d ∧ GPowInitVtableAt d ∧ FillTables kind y a tb d ∧
-    (∀ r ∈ fillEnvRegions kind y ++ fillRodata, NoWrap r.1 r.2) ∧
-    (∀ p, FillReads kind y a p → (d.get? p).isSome) ∧
-    (∀ p, InRegions (fillEnvRegions kind y ++ fillRodata) p ∨ a.reads p →
-      ¬ InRange (addrOf gPowTablesLabel) 56 p) ∧
-    ColumnsOut d ((fillCols kind a).map (·.1)) a.height [] ∧
-    (∀ p, InRegions (fillColRegions kind a) p → ¬ FillReads kind y a p) ∧
-    (kind = .keccak → 25 * a.height ≤ a.inputs.size) ∧
-    ∀ p, InRegions (fillColRegions kind a) p → GotApart p 1
-
-/-- `FillInv` with the context as `FillCtxAt32`: what the proofs of the fills' claims start from. -/
-def FillInv32 [Kraken.Labels] (kind : TableKind) (y : FillEnv) (a : FillArgs) (tb : List (BitVec 64 × Nat))
-    (d : DataMem) : Prop :=
-  FillEnvAt d kind y a ∧ FillCtxAt32 d y.ctx kind a ∧
-    (∀ d', (∀ p, a.reads p → d'.get? p = d.get? p) → FillCtxAt32 d' y.ctx kind a) ∧
     a.windows.length = kind.nCommittedColumns ∧ (∀ w ∈ a.windows, w.2 = 0 ∨ w.2 = a.height) ∧
     (∀ t ∈ tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables, TableDataAt d t) ∧
     ProverAsm.Statement.TranscriptTier.RcAt d ∧ GPowInitVtableAt d ∧ FillTables kind y a tb d ∧

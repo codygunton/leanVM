@@ -42,7 +42,7 @@ theorem words_mapped {a : BitVec 64} {n : Nat} (h : ∀ j < n, Mapped d (off a (
 
 /-- The context's 96 bytes are data memory. -/
 theorem ctx_mapped {c : BitVec 64} {kind : ProverAsm.Model.Witness.Tables.TableKind} {a : FillArgs}
-    (h : FillCtxAt32 d c kind a) : Mapped d c 96 := by
+    (h : FillCtxAt d c kind a) : Mapped d c 96 := by
   obtain ⟨⟨pp, ⟨cap, h0, h8, h16, -⟩, -⟩, ⟨ta, h24, -⟩, ⟨ma, h32, -⟩, ⟨gb, h40, h48, -⟩, ⟨pb, h56, h64, -⟩,
     ⟨ib, h72, h80, -⟩, h88⟩ := h
   refine words_mapped (n := 12) fun j hj => ?_
@@ -53,7 +53,7 @@ theorem ctx_mapped {c : BitVec 64} {kind : ProverAsm.Model.Witness.Tables.TableK
 
 /-- The table's rows' count's word in the trace, and the 32 bytes of its rows' header not wrapping around. -/
 theorem rows_word {ta : BitVec 64} {tr : ProverAsm.Model.Witness.Tables.Trace} {bc : Array Nat} {cnt : Nat}
-    (h : TraceAt32 d ta tr bc cnt) (kind : ProverAsm.Model.Witness.Tables.TableKind) :
+    (h : TraceAt d ta tr bc cnt) (kind : ProverAsm.Model.Witness.Tables.TableKind) :
     NoWrap (off ta (traceRowsOff kind)) 32 ∧ ∃ v, UsizeAt d (off (off ta (traceRowsOff kind)) 24) v := by
   obtain ⟨hx, hm, hs, hd, hj, hk, -⟩ := h
   have h0 : off ta 0 = ta := BitVec.add_zero ta
@@ -420,7 +420,7 @@ padding row (`24`) and `filled` (`25`), at the head's data `d` (memory kept from
 theorem head_fresh (hn : O.nCols = c.n) (hn0 : 0 < O.nCols) (hpad : c.kind.padding.size = O.nCols)
     (hrows : O.rowsLen = traceRowsOff c.kind + 24) {i : Nat} {fw : List Write} {g' : Nat → BitVec 64}
     (hlow : ∀ j < 23, g' j = entryG c.m0 O.fsz labs j) {ta pp : BitVec 64}
-    (hta : UsizeAt c.m0.dmem (off c.ctx 24) ta.toNat) (htr : TraceAt32 c.m0.dmem ta c.a.trace c.a.bytecodeCount
+    (hta : UsizeAt c.m0.dmem (off c.ctx 24) ta.toNat) (htr : TraceAt c.m0.dmem ta c.a.trace c.a.bytecodeCount
       c.a.counts)
     (hpp : UsizeAt c.m0.dmem (off c.ctx 8) pp.toNat) (hks : KsAt c.m0.dmem pp c.kind.padding.toList)
     (g23 : g' 23 = ta + BitVec.ofNat 64 O.rowsLen) (g24 : g' 24 = pp) (g25 : g' 25 = c.ctx + BitVec.ofNat 64 96)

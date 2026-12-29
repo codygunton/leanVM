@@ -49,11 +49,11 @@ theorem rowAt_agree {j : Nat} {a : BitVec 64} {d d' : MachineData} (h : RowAt is
 
 /-- **The memory's 32 bytes** (`Memory` at `ma`, its address `ctx`'s word at `32`): read, not wrapping. -/
 theorem cells_reads {y : FillEnv} {tb : List (BitVec 64 × Nat)} {d : DataMem}
-    (h : FillInv32 (.arith isXor) y B.a tb d) :
+    (h : FillInv (.arith isXor) y B.a tb d) :
     ∃ ma : BitVec 64, UsizeAt (restrictTo d B.a.reads) (off y.ctx 32) ma.toNat ∧
       CellsAt (restrictTo d B.a.reads) ma B.a.mem B.a.pages B.a.pagesBuf ∧
       ∀ i < 32, B.a.reads (ma + BitVec.ofNat 64 i) := by
-  obtain ⟨-, -, ⟨ma, hmaR, hcells⟩, -⟩ := FillInv32.ctxAt_reads h
+  obtain ⟨-, -, ⟨ma, hmaR, hcells⟩, -⟩ := FillInv.ctxAt_reads h
   refine ⟨ma, hmaR, hcells, fun i hi => ?_⟩
   obtain ⟨-, hlen, hvec, -⟩ := hcells
   rcases Nat.lt_or_ge i 24 with h24 | h24
@@ -83,7 +83,7 @@ theorem row_step (hst : B.Stops) (hp : Placed code k) (hpre : B.Pre (shape isXor
   set E := rowC.envAt k g st.data with hE
   set g' := gOf σRow_1 E with hg'
   -- the program and the memory, in the restricted memory
-  obtain ⟨-, -, -, -, ⟨pb, hpbR, hlenR, hops⟩, -⟩ := FillInv32.ctxAt_reads hpre.2.1
+  obtain ⟨-, -, -, -, ⟨pb, hpbR, hlenR, hops⟩, -⟩ := FillInv.ctxAt_reads hpre.2.1
   obtain ⟨ma, hmaR, -, hmaRd⟩ := cells_reads (B := B) hpre.2.1
   have hcm : (shape isXor).kind = .arith isXor := rfl
   have hpbE : UsizeAt st.data.dmem (g 20 + BitVec.ofNat 64 56) pb.toNat := by
@@ -159,7 +159,7 @@ theorem row_step (hst : B.Stops) (hp : Placed code k) (hpre : B.Pre (shape isXor
       simp only [Option.some.injEq, Prod.mk.injEq] at hb'
       obtain ⟨rfl, rfl⟩ := hb'
       rw [e59]
-      obtain ⟨-, -, ⟨ma', hmaR', hcells⟩, -⟩ := FillInv32.ctxAt_reads hpre.2.1
+      obtain ⟨-, -, ⟨ma', hmaR', hcells⟩, -⟩ := FillInv.ctxAt_reads hpre.2.1
       have : ma' = ma := usize_unique (UsizeAt.of_restrictTo hmaR').1 (UsizeAt.of_restrictTo hmaR).1
       subst this
       exact ⟨by decide, hcells.1, fun i hi => .inr (hmaRd i hi)⟩

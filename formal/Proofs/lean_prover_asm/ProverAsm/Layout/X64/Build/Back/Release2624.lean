@@ -85,7 +85,7 @@ theorem At2624.release (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc pr
   obtain ⟨-, -, hle, -⟩ := args_lt h
   -- the trace
   have tbs : ∀ {b}, b ∈ traceBlocks m0.dmem (off (proveBuildLoc.exec m0) 56) → _ := fun {b} hb ↦ end_tbs h hS8 f1 P hb
-  obtain ⟨t1, t2⟩ := TraceAt32.congr htr (d' := m.dmem) fun q hq ↦ by
+  obtain ⟨t1, t2⟩ := TraceAt.congr htr (d' := m.dmem) fun q hq ↦ by
     rcases hq with hq | ⟨b, hb, hq⟩
     · obtain ⟨i, hi, rfl⟩ := inRange_eq hq
       rw [off, add_ofNat_add]

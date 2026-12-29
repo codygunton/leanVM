@@ -37,7 +37,7 @@ drop calls has the contract with the hole left alone (`GlueSpecH`), which its ca
 
 `ExecuteRunVec` (the `Vec<Option<Out>>` of `segments::run`) calls the out's drop, whose contract is
 `OutDropSpec` (the segment worker's, `b-segwout`); its contract is stated there. `Trace`'s two
-instances are `DropTraceSpec32`'s (`b-tracedrop`). `ExecuteRunShim` and `ExecuteRunShim2` are not drop
+instances are `DropTraceSpecNoStop`'s (`b-tracedrop`). `ExecuteRunShim` and `ExecuteRunShim2` are not drop
 glue: each is its job vtable's `call_once` (slot `24` of `.Lanon.fa7bb112913a791c48da4d7d7df50f96.13`
 and `.21`), which no code reaches, `drain` calling slot `40`.
 -/
@@ -311,7 +311,7 @@ def ExecutionDropSpec := GlueSpec ProverX64V3Clmul.Execute.ExecuteExecutionExecu
 /-- **`drop_glue::<Trace>`'s pinned copy** (`Execute.TraceTraceTrace2`, `.Lfunc_begin14`), which
 `drop_glue::<Execution>` tail-calls on its trace (`addq $56, %rbx`, `jmp`): the `RowSet`'s six `Rows`, then
 `bytecode_count`'s capacity and buffer (`cmpq $0, 192(%rbx)`, `movq 200(%rbx), %rdi`), 208 bytes read. Glue form of
-`DropTraceSpec32`'s instance, for a trace that need not hold a model trace. -/
+`DropTraceSpecNoStop`'s instance, for a trace that need not hold a model trace. -/
 def TraceDropSpec := GlueSpec ProverX64V3Clmul.Execute.TraceTraceTrace2.entryLabel 208
   RowSetOk traceFree rowSetReads
 def VecVecDropSpec := GlueSpec ProverX64V3Clmul.Field.Gf264F64Vec.entryLabel 24

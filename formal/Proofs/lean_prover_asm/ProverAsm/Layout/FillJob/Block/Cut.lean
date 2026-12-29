@@ -16,7 +16,7 @@ A cut of a piece of shape `sh` (`Shape.IsCut`: the shared regions `baseRs`, only
 - `reads_same`: the bytes the claims read are the start's;
 - `com_leaf`, `buf_leaf`, `post_leaf`: at a leaf whose writes lie in the frame region (`Shape.frameOk`), the facts
   every cut carries, the buffer, and at the end `FillBlockPost`;
-- `ctx_at`: the context (`FillCtxAt32`) holds of the cut's memory.
+- `ctx_at`: the context (`FillCtxAt`) holds of the cut's memory.
 -/
 
 namespace ProverAsm.Layout.FillJob.Block
@@ -138,7 +138,7 @@ theorem reads_same (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) (hc : sh.IsCut c = true)
     exact not_fillJ_of_frame hpre hS8 (inLim_frame hc hA h) (fillJ_of_reads hp)
   · exact h
   · exact not_outB_of_fillReads hp h
-  · have := FillInv32.isSome hpre.2.1 hp
+  · have := FillInv.isSome hpre.2.1 hp
     unfold Unm at h
     rw [Option.isNone_iff_eq_none.mp h] at this
     cases this
@@ -246,7 +246,7 @@ theorem fresh_readsN (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {Bc : Cut2} (hc' : sh.I
     obtain ⟨hn, hnw, hR⟩ := hrd r hr b n hb
     have hF : ∀ i < n, FillReads sh.kind B.y B.a (b + BitVec.ofNat 64 i) := fun i hi =>
       (hR i hi).elim .inl fun h => .inr (.inl h)
-    exact ⟨hn, hnw, fun i hi => hk _ (FillInv32.isSome hpre.2.1 (hF i hi)), fun i hi => .inl (hF i hi)⟩
+    exact ⟨hn, hnw, fun i hi => hk _ (FillInv.isSome hpre.2.1 (hF i hi)), fun i hi => .inl (hF i hi)⟩
 
 /-- **A cut's one new region of bytes the claims read**: mapped, not wrapping, apart from the frame region, no outer
 memory. -/
@@ -381,7 +381,7 @@ theorem usize_leaf' (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) (hc : sh.IsCut c = true)
 theorem ctx_leaf (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) (hc : sh.IsCut c = true)
     (hA : At2 k B.m0 8 (B.Out sh) (fun _ _ => False) c P g st)
     {Sy : SState} {d : MachineData} (hm : Match (c.envAt k g st.data) Sy d) {buf : Bool}
-    (hf : sh.frameOk buf Sy = true) : FillCtxAt32 d.dmem B.y.ctx sh.kind B.a :=
+    (hf : sh.frameOk buf Sy = true) : FillCtxAt d.dmem B.y.ctx sh.kind B.a :=
   hpre.2.1.2.2.1 _ fun _ hp => leaf_reads hpre hS8 hc hA hm hf hp
 
 /-- **A read byte from a cut to a leaf**, its writes in the frame region: unchanged. -/
@@ -395,7 +395,7 @@ theorem reads_move (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) (hc : sh.IsCut c = true)
 /-- **The context at a cut past the start** with no heap part. -/
 theorem ctx_at (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) (hc : sh.IsCut c = true)
     (hA : At2 k B.m0 8 (B.Out sh) (fun _ _ => False) c P g st) :
-    FillCtxAt32 st.data.dmem B.y.ctx sh.kind B.a :=
+    FillCtxAt st.data.dmem B.y.ctx sh.kind B.a :=
   hpre.2.1.2.2.1 _ fun _ hp => reads_same hpre hS8 hc hA (fillReads_of_reads hp)
 
 end

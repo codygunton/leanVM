@@ -108,7 +108,7 @@ structure Ok (O : Offs) (x : Ctx) : Prop where
   big : O.fsz + x.Sb + x.Sm + 16 ≤ x.S
   fsz56 : 56 ≤ O.fsz
   stackJ : ∀ p, scratchRet x.m0 x.S p → ¬ x.J p
-  inv : FillInv32 x.kind x.y x.a x.tb x.m0.dmem
+  inv : FillInv x.kind x.y x.a x.tb x.m0.dmem
   got : GotSeen x.m0 x.S
   df : x.m0.df = false
   nCols : O.nCols = x.kind.nCommittedColumns

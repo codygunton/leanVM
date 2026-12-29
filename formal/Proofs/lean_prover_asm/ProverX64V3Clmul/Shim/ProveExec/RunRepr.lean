@@ -7,8 +7,8 @@ import ProverAsm.Heavy
 /-!
 # What the head of `cpu::prove_execution` reads of a run, from `ExecRepr`'s instance
 
-- `headRepr_run`: `HeadRepr` of `runRepr32`: the words, the trace's rows and the blocks that the head's frees read.
-- `execAt_of_runAt`: what a writer of the run owes for `runRepr32`, the bytes (`RunAt32`) and the blocks apart.
+- `headRepr_run`: `HeadRepr` of `runRepr`: the words, the trace's rows and the blocks that the head's frees read.
+- `execAt_of_runAt`: what a writer of the run owes for `runRepr`, the bytes (`RunAt`) and the blocks apart.
 - `memLen_word`, `rows_word`: the words of the run that `layout_of`'s fragment takes, the memory's length and the six
 tables' row counts, are the run's; `layoutPre_sizes` gives `LayoutPre`'s two clauses on them from the run's own bounds.
 -/
@@ -50,7 +50,7 @@ theorem rowsOk_szOf {d : DataMem} {T : BitVec 64} (hcap : CapOk d T)
   exact Nat.mul_le_mul_left _ hle
 
 /-- A trace's chunks are within their `Vec`s' capacities. -/
-theorem capOk_of_body {d : DataMem} {T : BitVec 64} {t : RunTrace} (h : TraceBody32 d T t) : CapOk d T := by
+theorem capOk_of_body {d : DataMem} {T : BitVec 64} {t : RunTrace} (h : TraceBody d T t) : CapOk d T := by
   have hv : ∀ {α : Type} {sz : Nat} {f : DataMem → BitVec 64 → α → Prop} {a : BitVec 64} {rows : Array α},
       RowsBody sz f d a rows → ncOf d a ≤ wordOf d a 8 ∧ ncOf d a < 2 ^ 64 := by
     intro α sz f a rows hr
@@ -67,8 +67,8 @@ theorem capOk_of_body {d : DataMem} {T : BitVec 64} {t : RunTrace} (h : TraceBod
   | 4, _ => exact hv h4
   | 5, _ => exact hv h5
 
-/-- **What the head reads of a run and its lanes** is what `runRepr32` says that they hold. -/
-theorem headRepr_run (Block : Type) : HeadRepr (runRepr32 Block) := by
+/-- **What the head reads of a run and its lanes** is what `runRepr` says that they hold. -/
+theorem headRepr_run (Block : Type) : HeadRepr (runRepr Block) := by
   rintro d ea v e ks ebl kbl ⟨g, h, hebl, hkeys⟩ ⟨-, -, -, hkbl⟩ hnd
   have hk : (traceBlocks d (off ea 56)).Pairwise fun b b' ↦ b.1 ≠ b'.1 := by
     rw [hebl] at hkeys
@@ -111,10 +111,10 @@ section
 variable {Block : Type} {d : DataMem} {ea : BitVec 64} {bl : List HeapBlock}
   {e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block)}
 
-/-- **A run in memory whose blocks are pairwise apart, as live blocks are, is `runRepr32`'s.** -/
-theorem execAt_of_runAt {g : RunPtrs} (h : RunAt32 d ea e g)
+/-- **A run in memory whose blocks are pairwise apart, as live blocks are, is `runRepr`'s.** -/
+theorem execAt_of_runAt {g : RunPtrs} (h : RunAt d ea e g)
     (hap : (runBlocks d ea e g).Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) :
-    (runRepr32 Block).execAt d ea e (runBlocks d ea e g) := by
+    (runRepr Block).execAt d ea e (runBlocks d ea e g) := by
   refine ⟨g, h, rfl, keys_ne (fun b hb ↦ ?_) hap⟩
   unfold runBlocks RunPtrs.blocks RunPtrs.pageBlocks at hb
   simp only [List.mem_append, List.mem_map] at hb
@@ -129,12 +129,12 @@ theorem execAt_of_runAt {g : RunPtrs} (h : RunAt32 d ea e g)
   · exact pos_of_mem_traceBlocks hb
 
 /-- The word that `layout_of`'s fragment reads as the memory's length. -/
-theorem memLen_word (h : (runRepr32 Block).execAt d ea e bl) : wordOf d (off ea 24) 8 = e.mem.len := by
+theorem memLen_word (h : (runRepr Block).execAt d ea e bl) : wordOf d (off ea 24) 8 = e.mem.len := by
   obtain ⟨g, h, -⟩ := h
   exact wordOf_of_usizeAt h.memLen
 
 /-- The words that `layout_of`'s fragment reads as the tables' row counts. -/
-theorem rows_word (h : (runRepr32 Block).execAt d ea e bl) :
+theorem rows_word (h : (runRepr Block).execAt d ea e bl) :
     ∀ t < 6, wordOf d (off ea (80 + 32 * t)) 8 = (rowCounts e.trace).getD t 0 := by
   obtain ⟨g, h, -⟩ := h
   obtain ⟨h0, h1, h2, h3, h4, h5, -⟩ := h.trace
@@ -154,7 +154,7 @@ theorem rows_word (h : (runRepr32 Block).execAt d ea e bl) :
   | 5, _ => exact hv h5
 
 /-- `LayoutPre.memLe` and `LayoutPre.rowsLe` from the run's bounds. -/
-theorem layoutPre_sizes (h : (runRepr32 Block).execAt d ea e bl) (hm : e.mem.len.log2 ≤ 32)
+theorem layoutPre_sizes (h : (runRepr Block).execAt d ea e bl) (hm : e.mem.len.log2 ≤ 32)
     (hr : ∀ n ∈ rowCounts e.trace, n ≤ 2 ^ 30) :
     (wordOf d (off ea 24) 8).log2 ≤ 32 ∧ ∀ t < 6, wordOf d (off ea (80 + 32 * t)) 8 ≤ 2 ^ 30 := by
   refine ⟨by rw [memLen_word h]; exact hm, fun t ht ↦ ?_⟩

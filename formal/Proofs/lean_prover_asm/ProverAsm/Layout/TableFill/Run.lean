@@ -444,7 +444,7 @@ theorem lone_run {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.pro
   have cellB : ∀ i < 8, DispatchReads c.pool c.wp c.T c.cell c.m0.dmem (c.cell + BitVec.ofNat 64 i) := fun i hi ↦
     .inr (.inr (.inr (.inl (inRange_ofLt hi))))
   have hpre : ClaimPre Sd (fillJob c.kind y.data (addrOf C.vt) c.a.height) c.cell
-      (FillInv32 c.kind y c.a (gPowBlocks c.m0.dmem))
+      (FillInv c.kind y c.a (gPowBlocks c.m0.dmem))
       (FillBytes c.kind y c.a (gPowBlocks c.m0.dmem)) (fun _ _ ↦ True) ⟨0, n, 0⟩ st1.data := by
     refine ⟨hdi1.trans E.data.symm, by rw [hsi1]; rfl, ?_, ⟨by rw [hsp1, hF8]; omega, by rw [hsp1, hF8]; omega, fun i hi ↦ ?_⟩, by rw [hsp1, hF8]; omega,
       fun p hp hJ ↦ ?_, ?_, hinv, trivial, hdf1⟩

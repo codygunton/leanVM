@@ -221,7 +221,7 @@ theorem cell_facts (hJ : Start J) {c : Nat} (hpgs : c / 2 ^ 16 < J.a.mem.pages.s
       (∀ i < 8, Rd J (J.a.pages (c / 2 ^ 16) + BitVec.ofNat 64 (32 * (c % 2 ^ 16)) + BitVec.ofNat 64 i)) ∧
       ∀ u < 8, J.m0.dmem.get? (J.a.pages (c / 2 ^ 16) + BitVec.ofNat 64 (32 * (c % 2 ^ 16)) + BitVec.ofNat 64 u) =
         some (Sym.byteOf (kWord ((jctx J.a).mem c |>.limb 0)) u) := by
-  obtain ⟨-, -, ⟨ma, -, hcells⟩, -⟩ := FillInv32.ctxAt_reads hJ.pre.2.1
+  obtain ⟨-, -, ⟨ma, -, hcells⟩, -⟩ := FillInv.ctxAt_reads hJ.pre.2.1
   obtain ⟨-, -, hnz, hpnw, -⟩ := hcells.2.2.2.2 _ hpgs
   obtain ⟨-, -, hby⟩ := CellsAt.cell hcells hpgs
   obtain ⟨hby, hrd⟩ := BytesAt.of_restrictTo hby

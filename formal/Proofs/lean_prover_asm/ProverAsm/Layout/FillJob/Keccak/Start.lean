@@ -146,7 +146,7 @@ theorem align_ok (h32 : (rspOf m0).toNat % 32 = 0) (h8 : 8 ≤ (rspOf m0).toNat)
 theorem c0_at (h : FillBlockPre S frameSize bufOff .keccak FrameAt y a tb t m0) (hg : GotAt S m0) (hS8 : 8 ≤ S) {k : Nat}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P (startG y m0) m0) :
     At2 k m0 8 (OutB S frameSize .keccak y a tb m0) H c0 P (startG y m0) ⟨m0, Host.addrOf (k + c0.i)⟩ := by
-  have hinv : FillInv32 .keccak y a tb m0.dmem := h.2.1
+  have hinv : FillInv .keccak y a tb m0.dmem := h.2.1
   have hmap : Mapped m0.dmem (rspOf m0) frameSize := h.2.2.2.2.2.2.2.1
   have hnw : NoWrap (rspOf m0) frameSize := h.2.2.2.2.2.2.2.2.1
   have h8 : 8 ≤ (rspOf m0).toNat := by have := h.2.2.2.2.1.1; omega
@@ -163,7 +163,7 @@ theorem c0_at (h : FillBlockPre S frameSize bufOff .keccak FrameAt y a tb t m0) 
       ⟨t, List.mem_append_left _ (List.mem_append_left _ ht), rfl⟩))
   have hRd : ∀ {p : BitVec 64}, FillReads .keccak y a p → (m0.dmem.get? p).isSome ∧ ¬ InFrameB m0 frameSize p ∧
       ¬ OutB S frameSize .keccak y a tb m0 p := fun hp =>
-    ⟨FillInv32.isSome hinv hp, fun hf => not_fillJ_of_frame h hS8 hf (fillJ_of_reads hp), not_outB_of_fillReads hp⟩
+    ⟨FillInv.isSome hinv hp, fun hf => not_fillJ_of_frame h hS8 hf (fillJ_of_reads hp), not_outB_of_fillReads hp⟩
   -- a region of the environment or the read-only data: nonempty, not wrapping, bytes the claims read
   have hE : ∀ q ∈ fillEnvRegions .keccak y ++ fillRodata, ∀ n ≤ q.2, 0 < n →
       0 < n ∧ NoWrap q.1 n ∧ ∀ i < n, (m0.dmem.get? (q.1 + BitVec.ofNat 64 i)).isSome ∧
@@ -194,7 +194,7 @@ theorem c0_at (h : FillBlockPre S frameSize bufOff .keccak FrameAt y a tb t m0) 
       m0.dmem.get? (b + BitVec.ofNat 64 (o + i)) =
         some (Sym.byteOf (BitVec.ofNat 64 (wordOf m0.dmem (off b o) 8)) i) := fun hm o ho i hi => by
     rw [← off_off]
-    refine word_byte ⟨fun j hj => FillInv32.isSome hinv (fillReads_of_env hm ?_), ?_⟩ hi
+    refine word_byte ⟨fun j hj => FillInv.isSome hinv (fillReads_of_env hm ?_), ?_⟩ hi
     · rw [off_off]
       exact inRange_off _ (by omega)
     · rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (ProverAsm.Runtime.LibcWitness.wordOf_lt _ _)]

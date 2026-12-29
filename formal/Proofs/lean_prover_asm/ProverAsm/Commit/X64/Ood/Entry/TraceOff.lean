@@ -15,7 +15,8 @@ import ProverAsm.Heavy
   facts: a worker's thread-local words are in no live block (`TlsScratch`).
 - `TraceOff.build`: it goes through code that dispatches, as `layout::build` does (118 to 2656).
 - `TraceOff.lendOff`: with the pool ready, it gives `LendOff`.
-- `lendOff_build`: `LendOff` at 2656 from `BuildPreAt none` and `BuildPost32`'s clauses. What remains: the trace has the
+- `lendOff_build`: `LendOff` at 2656 from `BuildPreAt none` and `BuildPostTabs`'s clauses. What remains: the trace
+  has the
   same blocks as at the build's start (`hsame`: the code moves the trace's 224 bytes), and there its blocks are off the
   pool's memory and the static data (`hpool`, `hstat`).
 -/
@@ -120,7 +121,7 @@ theorem TraceOff.lendOff (h : TraceOff σ T pool wp sc bs m.dmem) (hP : PoolRead
           · exact hstat hq (hD (List.mem_append_right _ hr)) hx
 
 /-- **`LendOff` at 2656** from `layout::build`'s contract: `hpre` is its precondition at 118, `hD`, `hlive` and
-`hfresh` are clauses of `BuildPost32` (`Fresh` gives the form of `hfresh`), and `hcap` is a part of its `WitnessAt`: a
+`hfresh` are clauses of `BuildPostTabs` (`Fresh` gives the form of `hfresh`), and `hcap` is a part of its `WitnessAt`: a
 `Vec`'s length is within its capacity.
 
 Open premises. `hsame`: the trace at `536(%rsp)` has the blocks that it has at 118. `hpool`, `hstat`: at 118 these

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.FillJob.Kit
+public import ProverAsm.Contract.Layout.TraceFrame
 public import ProverAsm.Bus.X64.Kit
 public import NativeRustc.Bytes
 
@@ -11,7 +12,7 @@ public import NativeRustc.Bytes
   (`rodata_agree`), `GPowTablesMem` `TABLES`' 56 bytes and its buffers (`gPowTablesMem_agree`);
 - `TABLES`' buffers in memory (`mem_gPowBlocks`), each one `GPowTablesMem` lets live (`gPowBlocks_live`), so apart
   from the job's bytes and the windows (`FillTables.not_blocks`);
-- `FillInv32` holds of a memory that agrees with an invariant one on what the claims read and whose windows are mapped
+- `FillInv` holds of a memory that agrees with an invariant one on what the claims read and whose windows are mapped
   (`fillInv_transfer`).
 -/
 
@@ -57,12 +58,6 @@ theorem length_ksBytes : ∀ xs : List LeanVM.Parameters.K, (xs.flatMap LeanVM.P
 theorem ksAt_agree {a : BitVec 64} {xs : List LeanVM.Parameters.K} (h : KsAt d a xs)
     (hag : ∀ i < 8 * xs.length, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) : KsAt d' a xs :=
   ⟨h.1, bytesAt_agree h.2 fun i hi ↦ hag i (by rw [length_ksBytes] at hi; exact hi)⟩
-
-/-- A `usize`'s word. -/
-theorem wordOf_usizeAt {a : BitVec 64} {n : Nat} (h : UsizeAt d a n) : wordOf d a 8 = n :=
-  (wordAt_of_digits (h.1.trans_eq (by decide)) fun i hi ↦ by
-    rw [ProverAsm.Bus.X64.bytes_of_usizeAt h i hi]
-    simp only [NativeRustcX64.Sym.byteOf, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h.1, Nat.pow_mul]).2
 
 /-- A byte of the `n` bytes from `b` is `b` plus its offset. -/
 theorem eq_add_sub (b p : BitVec 64) : p = b + BitVec.ofNat 64 (p - b).toNat := by
@@ -290,11 +285,11 @@ theorem rodata_agree (hag : ∀ p, InRegions fillRodata p → d'.get? p = d.get?
 
 variable {tb : List (BitVec 64 × Nat)}
 
-/-- **`FillInv32` holds of a memory** that agrees with an invariant memory on what the claims read and whose windows are
+/-- **`FillInv` holds of a memory** that agrees with an invariant memory on what the claims read and whose windows are
 mapped. -/
-theorem fillInv_transfer (h : FillInv32 kind y a tb d)
+theorem fillInv_transfer (h : FillInv kind y a tb d)
     (hag : ∀ p, FillReads kind y a p ∨ InRegions tb p → d'.get? p = d.get? p)
-    (hwin : ∀ p, InRegions (fillColRegions kind a) p → (d'.get? p).isSome) : FillInv32 kind y a tb d' := by
+    (hwin : ∀ p, InRegions (fillColRegions kind a) p → (d'.get? p).isSome) : FillInv kind y a tb d' := by
   obtain ⟨henv, hctx, hdet, hlen, hwins, ht, hrc, hv, htab, hnw, hmap, hT, hcols, hlast⟩ := h
   have henvR : ∀ p, InRegions (fillEnvRegions kind y) p → d'.get? p = d.get? p := fun p ⟨r, hr, hin⟩ ↦
     hag p (.inl (.inl ⟨r, List.mem_append_left _ hr, hin⟩))
@@ -313,7 +308,7 @@ theorem fillInv_transfer (h : FillInv32 kind y a tb d)
   exact ⟨x, hx, rfl⟩
 
 /-- The windows of the height are mapped in an invariant memory. -/
-theorem FillInv32.windows_mapped {d : DataMem} (h : FillInv32 kind y a tb d) {p : BitVec 64}
+theorem FillInv.windows_mapped {d : DataMem} (h : FillInv kind y a tb d) {p : BitVec 64}
     (hp : InRegions (fillColRegions kind a) p) : (d.get? p).isSome := by
   obtain ⟨r, hr, hin⟩ := hp
   have hc : r.1 ∈ fillAddrs kind a := by

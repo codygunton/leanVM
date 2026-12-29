@@ -174,7 +174,7 @@ theorem gpow_reads (hpre : B.Pre sh) :
     ∃ gb : BitVec 64, UsizeAt (restrictTo B.m0.dmem B.a.reads) (off B.y.ctx 40) gb.toNat ∧
       UsizeAt (restrictTo B.m0.dmem B.a.reads) (off B.y.ctx 48) B.a.gpow.size ∧
       KsAt B.m0.dmem gb B.a.gpow.toList ∧ ∀ i < 8 * B.a.gpow.size, B.a.reads (gb + BitVec.ofNat 64 i) := by
-  obtain ⟨-, -, -, ⟨gb, hgb, hlen, hks⟩, -⟩ := FillInv32.ctxAt_reads hpre.2.1
+  obtain ⟨-, -, -, ⟨gb, hgb, hlen, hks⟩, -⟩ := FillInv.ctxAt_reads hpre.2.1
   obtain ⟨hks', hR⟩ := KsAt.of_restrictTo hks
   exact ⟨gb, hgb, hlen, hks', fun i hi => hR i (by simpa using hi)⟩
 

@@ -17,7 +17,7 @@ block (`Base`). The frame's two state arrays, 32 states of 200 bytes each (`StAt
   (`keccakF1600`), the rest the input.
 
 The gather's lane `l` of row `j` is the input lane at `l · height + 32 t + j` (`lane`), an index the machine computes
-modulo `2^64`; `FillInv32`'s bound `25 · height ≤ inputs.size` keeps it below.
+modulo `2^64`; `FillInv`'s bound `25 · height ≤ inputs.size` keeps it below.
 -/
 
 namespace ProverAsm.Layout.FillJob.Keccak

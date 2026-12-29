@@ -7,7 +7,7 @@ import ProverAsm.Heavy
 /-!
 # The build leaves the hole alone
 
-`BuildPost32` states `HoleKept`; `BuildPostRt32` is the rest of it. The build's cuts do not carry `HoleKept`. This
+`BuildPostTabs` states `HoleKept`; `BuildPostRtTabs` is the rest of it. The build's cuts do not carry `HoleKept`. This
 module
 gets it from the runtime: at `holeRt rt m.dmem`, the runtime that also owns the hole's bytes unmapped at the start `m`
 (`ProverX64V3Clmul.Runtime.HoleRt`), the runtime's invariant at the end says that they are still unmapped.
@@ -15,9 +15,9 @@ gets it from the runtime: at `holeRt rt m.dmem`, the runtime that also owns the 
 - `args_only_mapped`: the arguments are determined by the bytes of `inputs` that are data memory, as they are stated
   by bytes that hold a value (`Sub`);
 - `buildPre_hole`: the start's state at `rt` is one at `holeRt rt m.dmem`;
-- `buildPost_unhole`: the end's `BuildPostRt32` there is `BuildPost32` at `rt`;
-- `build_hole`: so the fragment's contract with `BuildPostRt32` at each runtime of this form gives it with
-  `BuildPost32`.
+- `buildPost_unhole`: the end's `BuildPostRtTabs` there is `BuildPostTabs` at `rt`;
+- `build_hole`: so the fragment's contract with `BuildPostRtTabs` at each runtime of this form gives it with
+  `BuildPostTabs`.
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -72,7 +72,7 @@ theorem rows_sub {α : Type} {size : Nat} {rowAt : DataMem → BitVec 64 → α 
   exact ⟨a1, a2, p, len, vec_sub h a3, a4, a5, hr _ _ a6⟩
 
 theorem trace_sub {a : BitVec 64} {tr : ProverAsm.Model.Witness.Tables.Trace} {bc : Array Nat} {n : Nat}
-    (ht : TraceAt32 d a tr bc n) : TraceAt32 d' a tr bc n := by
+    (ht : TraceAt d a tr bc n) : TraceAt d' a tr bc n := by
   have hx : ∀ a r, XrowAt d a r → XrowAt d' a r := fun _ _ ⟨a1, a2, a3, a4, a5, a6⟩ ↦
     ⟨word_sub h a1, word_sub h a2, word_sub h a3, word_sub h a4, word_sub h a5, word_sub h a6⟩
   obtain ⟨h0, h1, h2, h3, h4, h5, ⟨p, ⟨cap, c0, c1, c2, c3⟩, h7⟩, h8⟩ := ht
@@ -145,7 +145,7 @@ theorem layout_sub {a : BitVec 64} {L : ProverAsm.Model.Layout.LayoutRs} (hl : L
   · exact ⟨usize_sub h this.1, usize_sub h this.2.1, usize_sub h this.2.2⟩
 
 /-- **The arguments hold in more memory.** -/
-theorem args_sub {a : BuildArgs} {loc : BuildLoc} {m : MachineData} (ha : a.At32 loc m d) : a.At32 loc m d' := by
+theorem args_sub {a : BuildArgs} {loc : BuildLoc} {m : MachineData} (ha : a.At loc m d) : a.At loc m d' := by
   obtain ⟨⟨e1, e2, e3, e4, e5, e6, e7, e8⟩, ⟨p, p1, p2⟩, ⟨b1, b2⟩, c, l⟩ := ha
   exact ⟨⟨cells_sub h e1, usize_sub h e2, usize_sub h e3, usize_sub h e4, usize_sub h e5, trace_sub h e6,
     usize_sub h e7, usize_sub h e8⟩, ⟨p, vec_sub h p1, fun i hi ↦ op_sub h (p2 i hi)⟩,
@@ -160,8 +160,8 @@ def _root_.ProverAsm.Contract.Layout.BuildArgs.mappedIn (a : BuildArgs) (d : Dat
 /-- **The arguments are determined by the mapped bytes of `inputs`**: a memory that agrees with `m`'s on them has a
 part that agrees with it on all of `inputs`. -/
 theorem args_only_mapped {a : BuildArgs} {loc : BuildLoc} {m : MachineData}
-    (h : ∀ d, (∀ p, a.inputs p → d.get? p = m.dmem.get? p) → a.At32 loc m d) {d : DataMem}
-    (hd : ∀ p, (a.mappedIn m.dmem).inputs p → d.get? p = m.dmem.get? p) : a.At32 loc m d := by
+    (h : ∀ d, (∀ p, a.inputs p → d.get? p = m.dmem.get? p) → a.At loc m d) {d : DataMem}
+    (hd : ∀ p, (a.mappedIn m.dmem).inputs p → d.get? p = m.dmem.get? p) : a.At loc m d := by
   classical
   let e : DataMem := d.filter fun p _ ↦ decide (¬ (a.inputs p ∧ (m.dmem.get? p).isNone))
   have he : ∀ p, e.get? p = (d.get? p).filter fun _ ↦ decide (¬ (a.inputs p ∧ (m.dmem.get? p).isNone)) := fun p ↦ by
@@ -264,8 +264,8 @@ theorem buildPre_hole {cold : Option Nat} (hS : 8 ≤ S) (h : BuildPreAt cold rt
 
 /-- **The end's result at `rt`, the hole left alone**, from the one with the hole owned. -/
 theorem buildPost_unhole
-    (h : BuildPostRt32 (holeRt rt m.dmem) S (withHole σ m.dmem) T pool wp cell tb sc loc (a.mappedIn m.dmem) m m') :
-    BuildPost32 rt S σ T pool wp cell tb sc loc a m m' := by
+    (h : BuildPostRtTabs (holeRt rt m.dmem) S (withHole σ m.dmem) T pool wp cell tb sc loc (a.mappedIn m.dmem) m m') :
+    BuildPostTabs rt S σ T pool wp cell tb sc loc a m m' := by
   obtain ⟨σ', chunk, h1, h2, h3, h4, h5, ⟨lines', h6, h16⟩, h7, h8, h9, h10, h11, h12, h12', hmv, h13, h14, h15⟩ := h
   have hn : ∀ q, HoleFree m.dmem q → (m.dmem.get? q).isNone := fun _ h ↦ h.2
   obtain ⟨σ1, rfl, h6, hn'⟩ := dispatchRt_unhole h6 hn
@@ -278,15 +278,16 @@ theorem buildPost_unhole
 
 end
 
-/-- **The build leaves the hole alone**: its contract with `BuildPostRt32` at the runtimes that own the hole's unmapped
-bytes gives the one with `BuildPost32` at `rt`. -/
+/-- **The build leaves the hole alone**: its contract with `BuildPostRtTabs` at the runtimes that own the hole's
+unmapped
+bytes gives the one with `BuildPostTabs` at `rt`. -/
 theorem build_hole [Host] {rt : Runtime} {S : Nat} (hS : 8 ≤ S) {start stop : Int64} {T : Nat}
     {pool wp cell tb : BitVec 64} {sc : Scratches} {loc : BuildLoc}
     (σ : RtState) (a : BuildArgs) (h : ∀ d0 σ' a', a'.layout = a.layout → (a.LanesHeld → a'.LanesHeld) →
       FragmentOrStop start stop (BuildPreAt .none (holeRt rt d0) S σ' T pool wp cell tb sc loc a')
-        (BuildPostRt32 (holeRt rt d0) S σ' T pool wp cell tb sc loc a')) :
+        (BuildPostRtTabs (holeRt rt d0) S σ' T pool wp cell tb sc loc a')) :
     FragmentOrStop start stop (BuildPreAt .none rt S σ T pool wp cell tb sc loc a)
-      (BuildPost32 rt S σ T pool wp cell tb sc loc a) := fun m hm ↦
+      (BuildPostTabs rt S σ T pool wp cell tb sc loc a) := fun m hm ↦
   (h m.dmem _ (a.mappedIn m.dmem) rfl id m (buildPre_hole hS hm)).mono fun _ hst ↦
     hst.imp_left fun ⟨hpc, hq⟩ ↦ ⟨hpc, buildPost_unhole hq⟩
 

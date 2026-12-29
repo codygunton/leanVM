@@ -85,7 +85,7 @@ structure BuildIn [Kraken.Labels] (rt : Runtime) (H : HoldSet) (Sx S : Nat) (mx 
   offLive : StackOffLive σ1 (Fragment.fragBase m1) (2888 + 8)
   liveIn : proveBuildLoc.liveIn m1
   atStart : a.AtStart proveBuildLoc m1 m1.dmem
-  at_ : a.LanesHeld → ∀ d, (∀ p, a.inputs p → d.get? p = m1.dmem.get? p) → a.At32 proveBuildLoc m1 d
+  at_ : a.LanesHeld → ∀ d, (∀ p, a.inputs p → d.get? p = m1.dmem.get? p) → a.At proveBuildLoc m1 d
   inputs : ∀ p, a.inputs p → CallerByte H Sx mx σ1 m1 p ∨ InRange (proveBuildLoc.layout m1) 208 p
   mine : ∀ r ∈ argRegions a m1, 0 < r.2 ∧ NoWrap r.1 r.2 ∧ ∀ q, InRange r.1 r.2 q → CallerByte H Sx mx σ1 m1 q
   apart : (argRegions a m1).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2
@@ -351,7 +351,7 @@ theorem callerFacts_of_ok {XR : ExecRepr RunTrace Block} (hA : At69 mx d) (hok :
 
 /-- **The caller's bytes at 118.** -/
 theorem callerFacts_of_at118 (h1 : At118At cold rt H me (S + 8) σ T pool wp cell tb sc mx d σ1 m1)
-    (h : ProveExecutionHeldPre H shimRepr (runRepr32 Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
+    (h : ProveExecutionHeldPre H shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx) :
     ∃ bs, CallerFacts rt H (S + hF.P + 8) (S + 8) σ σ1 mx d m1 bl (ebl ++ kbl) bs := by
   obtain ⟨hpre, hH, hOff, hhid⟩ := h
@@ -396,11 +396,11 @@ theorem instr_block {bs rbl : List HeapBlock} {Sx S : Nat} (F : CallerFacts rt H
 /-- **The run, the program and the lanes at 118**, and the first two at 69. -/
 theorem run_at118 {bs : List HeapBlock} {Sx S : Nat} (F : CallerFacts rt H Sx S σ σ1 mx d m1 bl (ebl ++ kbl) bs)
     (hprog : shimRepr.programAt mx.dmem (reg mx .rsi) program bl)
-    (hex : (runRepr32 Block).execAt mx.dmem (reg mx .rdx) e ebl)
-        (hv : (runRepr32 Block).vecAt mx.dmem (reg mx .rcx) ks kbl) :
-    (shimRepr.programAt d.dmem (reg mx .rsi) program bl ∧ (runRepr32 Block).execAt d.dmem (reg mx .rdx) e ebl) ∧
-      shimRepr.programAt m1.dmem (reg mx .rsi) program bl ∧ (runRepr32 Block).execAt m1.dmem (reg mx .rdx) e ebl ∧
-      (runRepr32 Block).vecAt m1.dmem (reg mx .rcx) ks kbl := by
+    (hex : (runRepr Block).execAt mx.dmem (reg mx .rdx) e ebl)
+        (hv : (runRepr Block).vecAt mx.dmem (reg mx .rcx) ks kbl) :
+    (shimRepr.programAt d.dmem (reg mx .rsi) program bl ∧ (runRepr Block).execAt d.dmem (reg mx .rdx) e ebl) ∧
+      shimRepr.programAt m1.dmem (reg mx .rsi) program bl ∧ (runRepr Block).execAt m1.dmem (reg mx .rdx) e ebl ∧
+      (runRepr Block).vecAt m1.dmem (reg mx .rcx) ks kbl := by
   have oE := F.objs (reg mx .rdx, 296) (by simp)
   have oV := F.objs (reg mx .rcx, 24) (by simp)
   have oP := F.objs (reg mx .rsi, 216) (by simp)
@@ -413,11 +413,11 @@ theorem run_at118 {bs : List HeapBlock} {Sx S : Nat} (F : CallerFacts rt H Sx S 
   have prog1 : shimRepr.programAt m1.dmem (reg mx .rsi) program bl :=
     ProverAsm.Model.End.ProgramRepr.programAt_copy hprog (fun i hi ↦ (oP.2 _ (inRange_offset hi)).2.2)
       fun b hb i hi ↦ (F.blks b (mP b hb) _ (inRange_offset hi)).2.2
-  have exD : (runRepr32 Block).execAt d.dmem (reg mx .rdx) e ebl := (runRepr32 Block).execAt_move hex
+  have exD : (runRepr Block).execAt d.dmem (reg mx .rdx) e ebl := (runRepr Block).execAt_move hex
     (fun i hi ↦ (oE.2 _ (inRange_offset hi)).2.1) fun b hb i hi ↦ (F.blks b (mE b hb) _ (inRange_offset hi)).2.1
-  have ex1' : (runRepr32 Block).execAt m1.dmem (reg mx .rdx) e ebl := (runRepr32 Block).execAt_move hex
+  have ex1' : (runRepr Block).execAt m1.dmem (reg mx .rdx) e ebl := (runRepr Block).execAt_move hex
     (fun i hi ↦ (oE.2 _ (inRange_offset hi)).2.2) fun b hb i hi ↦ (F.blks b (mE b hb) _ (inRange_offset hi)).2.2
-  have v1 : (runRepr32 Block).vecAt m1.dmem (reg mx .rcx) ks kbl := by
+  have v1 : (runRepr Block).vecAt m1.dmem (reg mx .rcx) ks kbl := by
     obtain ⟨w1, w2, w3, w4⟩ := id hv
     have hf : ∀ k < 3, fieldOf m1.dmem (reg mx .rcx) k = fieldOf mx.dmem (reg mx .rcx) k := fun k hk ↦
       Moved.word fun i hi ↦ by
@@ -425,7 +425,7 @@ theorem run_at118 {bs : List HeapBlock} {Sx S : Nat} (F : CallerFacts rt H Sx S 
         exact (oV.2 _ (inRange_offset (by omega))).2.2
     unfold ExecRepr.vecAt
     rw [hf 0 (by decide), hf 1 (by decide), hf 2 (by decide)]
-    refine ⟨w1, w2, (runRepr32 Block).lanesAt_frame w3 fun i hi ↦ ?_, w4⟩
+    refine ⟨w1, w2, (runRepr Block).lanesAt_frame w3 fun i hi ↦ ?_, w4⟩
     refine (F.blks (BitVec.ofNat 64 (fieldOf mx.dmem (reg mx .rcx) 1), 200 * fieldOf mx.dmem (reg mx .rcx) 0)
       (mK _ ?_) _ (inRange_offset (show i < 200 * fieldOf mx.dmem (reg mx .rcx) 0 by omega))).2.2
     rw [w4]
@@ -440,7 +440,7 @@ structure ArgBytes [Kraken.Labels] (mx d m1 : MachineData) (bl rbl bs : List Hea
   layout : a.layout = proveLayoutOfLoc.layoutRs d
   inputs : ∀ q, a.inputs q ↔ argBytes (reg mx .rdx) (reg mx .rcx) (reg mx .rsi) (bl ++ rbl)
     (fun q ↦ InRange (frameAt m1 2432) 208 q ∨ InRegions bs q) q
-  at_ : ∀ d', (∀ p, a.inputs p → d'.get? p = m1.dmem.get? p) → a.At32 proveBuildLoc m1 d'
+  at_ : ∀ d', (∀ p, a.inputs p → d'.get? p = m1.dmem.get? p) → a.At proveBuildLoc m1 d'
   perm : (a.taken ++ traceBlocks m1.dmem (off (proveBuildLoc.exec m1) 56)).Perm rbl
 
 /-- **`ArgBytes`, and the rows are those of a run of a program.** -/
@@ -455,8 +455,8 @@ structure ArgsOfRun [Kraken.Labels] (prog : LeanIsaProgram) {κ : Nat} (img : Me
 theorem argBytes_of_at118 {bs : List HeapBlock} {Sx S : Nat}
     (F : CallerFacts rt H Sx S σ σ1 mx d m1 bl (ebl ++ kbl) bs) (hun : e.unconstrainedReads = [])
     (hprog : shimRepr.programAt mx.dmem (reg mx .rsi) program bl)
-    (hex : (runRepr32 Block).execAt mx.dmem (reg mx .rdx) e ebl)
-    (hv : (runRepr32 Block).vecAt mx.dmem (reg mx .rcx) ks kbl)
+    (hex : (runRepr Block).execAt mx.dmem (reg mx .rdx) e ebl)
+    (hv : (runRepr Block).vecAt mx.dmem (reg mx .rcx) ks kbl)
     :
     ∃ g buf cap inputs, ArgBytes mx d m1 bl (ebl ++ kbl) bs (argsOf e g program ks buf cap (proveLayoutOfLoc.layoutRs d)
         inputs) := by
@@ -473,7 +473,7 @@ theorem argBytes_of_at118 {bs : List HeapBlock} {Sx S : Nat}
     at_ := fun d' hd ↦ ?_
     perm := by rw [F.exec]; exact hperm }⟩
   have := hAt d' hd
-  unfold BuildArgs.At32
+  unfold BuildArgs.At
   rw [F.lanes, F.program, F.exec]
   exact this
 
@@ -482,8 +482,8 @@ theorem argsOfRun_of_at118 {bs : List HeapBlock} {Sx S : Nat} {prog : LeanIsaPro
     (F : CallerFacts rt H Sx S σ σ1 mx d m1 bl (ebl ++ kbl) bs)
     (hreads : wordOf mx.dmem (off (reg mx .rdx) 48) 8 = 0)
     (hprog : shimRepr.programAt mx.dmem (reg mx .rsi) program bl)
-    (hex : (runRepr32 Block).execAt mx.dmem (reg mx .rdx) e ebl)
-    (hv : (runRepr32 Block).vecAt mx.dmem (reg mx .rcx) ks kbl)
+    (hex : (runRepr Block).execAt mx.dmem (reg mx .rdx) e ebl)
+    (hv : (runRepr Block).vecAt mx.dmem (reg mx .rcx) ks kbl)
     (hrun : RunKnownAt prog img steps e program ks) : ∃ a, ArgsOfRun prog img steps mx d m1 bl (ebl ++ kbl) bs a ∧
       ∃ g buf cap L inputs, a = argsOf e g program ks buf cap L inputs := by
   obtain ⟨⟨progD, exD⟩, -⟩ := run_at118 F hprog hex hv
@@ -661,7 +661,7 @@ theorem frame_facts118 {bs rbl : List HeapBlock} {Sx S : Nat} (F : CallerFacts r
 /-- **The build's arguments at 118**, with what holds of the caller's bytes and of the run there. -/
 theorem runIn_of_at118 {prog : LeanIsaProgram} {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
     (h1 : At118At cold rt H me (S + 8) σ T pool wp cell tb sc mx d σ1 m1)
-    (h : ProveExecutionHeldPre H shimRepr (runRepr32 Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
+    (h : ProveExecutionHeldPre H shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx)
     (hrun : RunKnownAt prog img steps e program ks) :
     ∃ a bs, CallerFacts rt H (S + hF.P + 8) (S + 8) σ σ1 mx d m1 bl (ebl ++ kbl) bs ∧

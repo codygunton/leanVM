@@ -9,11 +9,11 @@ public import ProverAsm.Commit.X64.Mem
 /-!
 # `Table::fill`: the job that the function dispatches
 
-- `FillClaimIn32`, `FillDispatchIn`: what a table's fill's trampoline supplies: its confined claims (the inline path
+- `FillClaimIn`, `FillDispatchIn`: what a table's fill's trampoline supplies: its confined claims (the inline path
   runs one) and its dispatch from the
   pool's contract. Each table's job module proves them (`set_claim`, `set_dispatch`).
 - `EnvIn`: the job's environment in the function's frame.
-- `fillInv_of`: the job's invariant (`FillInv32`) in the function's memory.
+- `fillInv_of`: the job's invariant (`FillInv`) in the function's memory.
 - `fillJob_at`: the job at the generic dispatch site (`FnSite.JobAt`): its bytes are the caller's (`Call.Usable`) or the frame's, and its claims write the
   windows of the height only.
 -/
@@ -34,24 +34,17 @@ def FillClaimIn [Host] (rt : Runtime) (Sd : Nat) (kind : TableKind) : Prop :=
     ClaimRunIn rt Sd T (fillJob kind y.data vt a.height) cell (FillInv kind y a tb) (FillBytes kind y a tb) (fillEff kind a) (fillW kind a)
       (fun _ ↦ FillRd kind y a tb) AtStop
 
-/-- **A table's fill's claims run confined**, with `Sd` bytes of stack. It starts from `FillInv32`. -/
-def FillClaimIn32 [Host] (rt : Runtime) (Sd : Nat) (kind : TableKind) : Prop :=
-  ∀ (T : Nat) (y : FillEnv) (vt : BitVec 64) (a : FillArgs) (tb : List (BitVec 64 × Nat)) (cell : BitVec 64),
-    ClaimRunIn rt Sd T (fillJob kind y.data vt a.height) cell
-      (FillInv32 kind y a tb) (FillBytes kind y a tb) (fillEff kind a) (fillW kind a)
-      (fun _ ↦ FillRd kind y a tb) AtStop
-
 /-- **A table's fill's claims run confined to any stops that `FillStop` allows**, with `Sd` bytes of stack. -/
 def FillClaimS [Host] (rt : Runtime) (Sd : Nat) (kind : TableKind) : Prop :=
   ∀ (T : Nat) (y : FillEnv) (vt : BitVec 64) (a : FillArgs) (tb : List (BitVec 64 × Nat)) (cell : BitVec 64)
     (Stp : MachineState → Prop), FillStop a.trace a.prog Stp →
     ClaimRunIn rt Sd T (fillJob kind y.data vt a.height) cell
-      (FillInv32 kind y a tb) (FillBytes kind y a tb) (fillEff kind a) (fillW kind a)
+      (FillInv kind y a tb) (FillBytes kind y a tb) (fillEff kind a) (fillW kind a)
       (fun _ ↦ FillRd kind y a tb) Stp
 
-/-- With every stop entry a stop, it is `FillClaimIn32`. -/
+/-- With every stop entry a stop, it is `FillClaimIn`. -/
 theorem FillClaimS.claim [Host] {rt : Runtime} {Sd : Nat} {kind : TableKind} (h : FillClaimS rt Sd kind) :
-    FillClaimIn32 rt Sd kind := fun T y vt a tb cell ↦ h T y vt a tb cell AtStop inferInstance
+    FillClaimIn rt Sd kind := fun T y vt a tb cell ↦ h T y vt a tb cell AtStop inferInstance
 
 /-- **A table's fill's dispatch from the pool's one contract**, with `Sd` bytes of stack a claim. -/
 def FillDispatchIn [Host] (rt : Runtime) (Sd : Nat) (cell : BitVec 64) (off : Nat) (kind : TableKind) : Prop :=
@@ -59,7 +52,7 @@ def FillDispatchIn [Host] (rt : Runtime) (Sd : Nat) (cell : BitVec 64) (off : Na
       {wp : BitVec 64} {σ : RtState} {tbs : Nat → BitVec 64}
     {lines : Nat → BitVec 64 × Nat} {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I : MachineState → Prop},
     FillStop a.trace a.prog Stp → DispatchAt rt Sd T tbs off (fillJob kind y.data vt a.height) cell σ lines wp o m slot
-        priv out J₀ I Stp → FillInv32 kind y a tb m.dmem →
+        priv out J₀ I Stp → FillInv kind y a tb m.dmem →
     (∀ i < 8, ¬ FillBytes kind y a tb (cell + BitVec.ofNat 64 i) ∧ ¬ CallGot (cell + BitVec.ofNat 64 i)) →
     (∀ stk mem, JobOk (dispOf rt Sd T tbs off (fillJob kind y.data vt a.height) cell σ lines 0 m slot priv Stp stk mem)
     (FillBytes kind y a tb)
@@ -228,7 +221,7 @@ theorem rd_cases (E : EnvIn C c F y d) {q : BitVec 64} (h : FillReads c.kind y c
 
 /-- **The job's invariant** in the function's memory `d`, with the environment `y` in its frame. `hF`: the frame is on the call's stack. -/
 theorem fillInv_of (N : Now c σ1 l1 d) (E : EnvIn C c F y d) (hF : ∀ q, InRange F C.fsz q → scratchRet c.m0 c.S q) :
-    FillInv32 c.kind y c.a (gPowBlocks c.m0.dmem) d := by
+    FillInv c.kind y c.a (gPowBlocks c.m0.dmem) d := by
   have hsrc : ∀ q, c.Src q → d.get? q = c.m0.dmem.get? q := fun q h ↦ N.same (he.src q h).1 (he.src q h).2
   have hrdd : ∀ p, c.a.reads p → d.get? p = c.m0.dmem.get? p := fun p h ↦ hsrc p (.inl h)
   have h56 : ∀ q, InRange (addrOf gPowTablesLabel) 56 q → d.get? q = c.m0.dmem.get? q := fun q h ↦ hsrc q (.inr (.inr (.inl h)))

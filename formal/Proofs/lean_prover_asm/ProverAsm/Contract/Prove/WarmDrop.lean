@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 `EndAt.drop`: after `drop_glue::<Trace>` the facts of 2656 (`EndAt`) hold with no block of the trace left, for the
 runtime that took its blocks back. `EndAt.toReturn`: the machine reaches 2658 with them.
 
-**Open.** The contracts of the drop (`DropTraceSpec32`) and the facts at 2656.
+**Open.** The contracts of the drop (`DropTraceSpecNoStop`) and the facts at 2656.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
@@ -502,7 +502,8 @@ omit Z in
 theorem _root_.ProverAsm.Contract.Prove.EntryImage.EndAt.toReturn {prog : LeanIsaProgram} {κ : Nat}
     {img : MemoryImage κ} {steps : Array Step} {cold : Option Nat} {rt₀ : Runtime} {T₀ : Nat} {pool₀ wp₀ : BitVec 64}
     {sc0 : Scratches} {k Sd : Nat} (F : WarmStartAt cold rt₀ S σ tb tlsOff prog img steps a T₀ pool₀ wp₀ sc0 m)
-    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hdrop : DropTraceSpec32 rt Sd) (hSd : Sd + 8 ≤ S) :
+    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hdrop : DropTraceSpecNoStop rt Sd)
+    (hSd : Sd + 8 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 2658) ∧ ∃ σd,
       σd.live = bs.foldl List.erase σ'.live ∧ EndAt rt S σ σd T pool wp tb tlsOff sc a w Q iv pi p hold [] m st.data ∧
       witnessBlocks st.data.dmem (proveBuildLoc.witness m) = witnessBlocks m1.dmem (proveBuildLoc.witness m) ∧

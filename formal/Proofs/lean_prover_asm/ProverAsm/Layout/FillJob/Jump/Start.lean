@@ -76,9 +76,9 @@ theorem vec_mem {R : BitVec 64 → Prop} {b p : BitVec 64} {n : Nat} (h : VecAt 
     rwa [show 16 + (i - 16) = i by omega] at this
 
 /-- **The `JUMP` rows' `Rows`** at `ta + 128`, in memory restricted to the bytes `reads`. -/
-theorem rowsAt_reads (h : FillInv32 .jump y a tb d) :
+theorem rowsAt_reads (h : FillInv .jump y a tb d) :
     RowsAt 24 JrowAt (restrictTo d a.reads) (off y.ta 128) a.trace.jump := by
-  obtain ⟨-, ⟨ta, hta, htr⟩, -⟩ := FillInv32.ctxAt_reads h
+  obtain ⟨-, ⟨ta, hta, htr⟩, -⟩ := FillInv.ctxAt_reads h
   obtain ⟨hta', -⟩ := UsizeAt.of_restrictTo hta
   have heq : ta = y.ta := BitVec.eq_of_toNat_eq
     ((wordOf_usizeAt hta').symm.trans (wordOf_usizeAt h.1.2.2.2.2.2.2.2.1))
@@ -86,17 +86,17 @@ theorem rowsAt_reads (h : FillInv32 .jump y a tb d) :
   exact htr.2.2.2.2.1
 
 /-- The `Rows`' chunks' `Vec`, 24 bytes at `ta + 128`, are bytes `reads`. -/
-theorem rows_reads (h : FillInv32 .jump y a tb d) {i : Nat} (hi : i < 24) :
+theorem rows_reads (h : FillInv .jump y a tb d) {i : Nat} (hi : i < 24) :
     a.reads (off y.ta 128 + BitVec.ofNat 64 i) := by
   obtain ⟨-, -, cp, nc, hv, -⟩ := rowsAt_reads h
   exact vec_mem hv hi
 
 /-- **The `Memory`**: its address is the word at `ms`, which copies `ctx`'s at `32`; its pages' `Vec`, 24 bytes,
 are bytes `reads`, not wrapping; its pages, in memory restricted to the bytes `reads`. -/
-theorem mem_reads (h : FillInv32 .jump y a tb d) :
+theorem mem_reads (h : FillInv .jump y a tb d) :
     ∃ ma : BitVec 64, wordOf d y.ms 8 = ma.toNat ∧ NoWrap ma 24 ∧ (∀ i < 24, a.reads (ma + BitVec.ofNat 64 i)) ∧
       CellsAt (restrictTo d a.reads) ma a.mem a.pages a.pagesBuf := by
-  obtain ⟨-, -, ⟨ma, hma, hc⟩, -⟩ := FillInv32.ctxAt_reads h
+  obtain ⟨-, -, ⟨ma, hma, hc⟩, -⟩ := FillInv.ctxAt_reads h
   obtain ⟨hma', -⟩ := UsizeAt.of_restrictTo hma
   have hcp : ∀ i < 8, d.get? (off y.ms i) = d.get? (off y.ctx (32 + i)) := h.1.2.2.2.2.2.2.2.2.1.2.2.2.2.2
   have hw : wordOf d y.ms 8 = wordOf d (off y.ctx 32) 8 := by
@@ -122,7 +122,7 @@ theorem c0_at (h : FillBlockPre S frameSize bufOff .jump FrameAt y a tb t m0)
     (hS8 : 8 ≤ S) {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P (startG y m0) m0) :
     At2 k m0 8 (OutB S frameSize .jump y a tb m0) H c0 P (startG y m0) ⟨m0, Host.addrOf (k + c0.i)⟩ := by
-  have hinv : FillInv32 .jump y a tb m0.dmem := h.2.1
+  have hinv : FillInv .jump y a tb m0.dmem := h.2.1
   have hmap : Mapped m0.dmem (rspOf m0) frameSize := h.2.2.2.2.2.2.2.1
   obtain ⟨-, -, hrdx, -, -, -, -, -, -, -, h152, h240, h248⟩ := h.1
   obtain ⟨hc0, hc8, hc16, hc24, -⟩ := hinv.1.2.2.2.2.2.2.2.2.1
@@ -237,7 +237,7 @@ theorem c0_at (h : FillBlockPre S frameSize bufOff .jump FrameAt y a tb t m0)
     · show m0.dmem.get? (y.ms + BitVec.ofNat 64 (0 + i)) =
         some (Sym.byteOf (BitVec.ofNat 64 (wordOf m0.dmem y.ms 8) + BitVec.ofInt 64 0) i)
       rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, Nat.zero_add, hma']
-      refine word_byte ⟨fun j hj => FillInv32.isSome hinv (fillReads_of_env mms (inRange_off _ hj)), ?_⟩ hi
+      refine word_byte ⟨fun j hj => FillInv.isSome hinv (fillReads_of_env mms (inRange_off _ hj)), ?_⟩ hi
       exact hma
   · -- the labels
     simp only [c0, labs, List.mem_cons, List.not_mem_nil, or_false] at hp

@@ -153,7 +153,7 @@ theorem keccak_run (hp : Placed code k) {rt : Runtime} {S Sb : Nat} (hspec : Kec
     (hmc : rt.budget ≤ Sb) (hS : Sb + 51600 ≤ S) (T : Nat) (y : FillEnv) (vt : BitVec 64) (a : FillArgs)
     (tb : List (BitVec 64 × Nat)) (cell : BitVec 64)
     {Stp : MachineState → Prop} (hstp : FillStop a.trace a.prog Stp) :
-    ClaimRunIn rt S T (fillJob .keccak y.data vt a.height) cell (FillInv32 .keccak y a tb) (FillBytes .keccak y a tb)
+    ClaimRunIn rt S T (fillJob .keccak y.data vt a.height) cell (FillInv .keccak y a tb) (FillBytes .keccak y a tb)
       (fillEff .keccak a) (fillW .keccak a) (fun _ ↦ FillRd .keccak y a tb) Stp := by
   intro cl hcl m ⟨hrdi, hrsi, hrdx, hst, hal, hnoJ, _, hinv, _, hdf⟩ hgot
   let x : Ctx := ⟨m, rt, S, Sb, cl, y, a, tb, Stp⟩

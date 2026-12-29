@@ -131,7 +131,7 @@ theorem run_2009 {Stp : MachineState → Prop} [StopOk Stp a] {Q : BitVec 64 × 
     (h9 : At2009 none Stp Q rt S σ0 T pool wp cell sc a cd tb m0 st) :
     Eventually (step1 Host.exe) (fun mid ↦ Stp mid ∨ (mid.pc = Host.addrOf (cd + 2624) ∧ Exec2624 rt S a Q mid.data ∧
       Eventually (step1 Host.exe) (fun stop ↦ stop.pc = Host.addrOf (cd + 2656) ∧
-        BuildPostRt32 rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 stop.data ∧ StackAt Q stop.data) mid)) st := by
+        BuildPostRtTabs rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 stop.data ∧ StackAt Q stop.data) mid)) st := by
   refine (hfills rt₀ Q σ0 a m0 st ⟨κ, hκ⟩ hτ inferInstance hL h h9).bind fun s2 h3 ↦ ?_
   rcases h3 with h3 | ⟨g2, h3⟩
   · exact .done _ (.inl h3)
@@ -158,7 +158,7 @@ theorem nested_run {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed cod
       Eventually (step1 Host.exe) (fun mid ↦ Stp mid ∨ (mid.pc = Host.addrOf (cd + 2624) ∧
         Exec2624 rt S a (stackQ s.data) mid.data ∧
         Eventually (step1 Host.exe) (fun stop ↦ stop.pc = Host.addrOf (cd + 2656) ∧
-          BuildPostRt32 rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 stop.data ∧
+          BuildPostRtTabs rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 stop.data ∧
           StackAt (stackQ s.data) stop.data) mid)) joined)) s :=
   (site_2009 (Stp := Stp) hp hpR hpL hpLin h hL hd hbud hS2 hSd hlin Lo hA).mono fun st hx ↦ by
     have h9 : At2009 none Stp (stackQ s.data) rt S σ0 T pool wp cell sc a cd tb m0 st :=

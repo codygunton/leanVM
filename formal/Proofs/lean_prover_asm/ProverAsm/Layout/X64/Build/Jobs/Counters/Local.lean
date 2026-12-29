@@ -9,7 +9,7 @@ public import ProverAsm.Runtime.Sites.WitnessBuild
 `layout::build` fills `BYTECODE_FINAL_COUNTERS` by `parallel::fill` (`countersJob`, the drain at `2507`): slot `i` of
 the `n` slots at `base` gets `gpow[bytecode_count[i]]`, in chunks of `w`.
 
-- `countersInv_of_mapped`: `CountersInv32` needs only the bytes that the trampoline reads, and the job's bytes mapped;
+- `countersInv_of_mapped`: `CountersInv` needs only the bytes that the trampoline reads, and the job's bytes mapped;
 - `counters_dispatch`: the dispatch under `DrainSpecMachine`, from the trampoline's confined walk (`counters_run`), from
 the opening of the dispatch to the end of the site's wait;
 - `counters_end`: memory after it: every slot is the word of `gpow[bytecode_count[i]]`, every other byte as it was, but
@@ -33,9 +33,9 @@ section
 variable {y : CountersEnv} {w n : Nat} {gpow : Array K} {bc : Array Nat} {d d' : DataMem}
 
 /-- **The counters' invariant needs only what the trampoline reads, and the job's bytes mapped.** -/
-theorem countersInv_of_mapped (h : CountersInv32 y w n gpow bc d) (hag : ∀ q, InRegions (countersReads y gpow bc) q →
+theorem countersInv_of_mapped (h : CountersInv y w n gpow bc d) (hag : ∀ q, InRegions (countersReads y gpow bc) q →
     d'.get? q = d.get? q)
-    (hm : ∀ q, CountersJ y n gpow bc q → (d'.get? q).isSome) : CountersInv32 y w n gpow bc d' := by
+    (hm : ∀ q, CountersJ y n gpow bc q → (d'.get? q).isSome) : CountersInv y w n gpow bc d' := by
   have hout := inv_out h
   obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, ⟨hcb, hcw, hcn, hcv⟩, hw0,
     ⟨gcap, hgc, hgp, hgs, hgle, hg63, hg0, hg8⟩, ⟨hksw, hksb⟩,
@@ -93,7 +93,7 @@ theorem counters_dispatch [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {
     {m : MachineData}
     {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I stop : MachineState → Prop} (hb : CountersBound n gpow bc)
     (hA : DispatchAt rt S T tbs off (countersJob y.data vt w n) cell σ lines wp o m slot priv out J₀ I stop)
-    (hinv : CountersInv32 y w n gpow bc m.dmem)
+    (hinv : CountersInv y w n gpow bc m.dmem)
     (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off (countersJob y.data vt w n) cell σ lines 0 m slot priv stop stk mem)
     (CountersJ y n gpow bc)
       (fun _ ↦ InRegions (countersReads y gpow bc)) (wordsW [y.base] w n)) :
@@ -117,7 +117,7 @@ theorem counters_end [Kraken.Labels] {rt : Runtime} {S T off : Nat} {y : Counter
     {gpow : Array K}
     {bc : Array Nat} {Free : BitVec 64 → Prop} {σ σ' : RtState} {tbs : Nat → BitVec 64} {lines lines' : Nat → BitVec 64
     × Nat}
-    {m m' : MachineData} (hinv : CountersInv32 y w n gpow bc m.dmem)
+    {m m' : MachineData} (hinv : CountersInv y w n gpow bc m.dmem)
     (h : DrainEnd S T (countersJob y.data vt w n) 0 (wordsEff [y.base] w n (cval gpow bc)) Free rt σ tbs off lines m m'
     σ' lines') :
     (∀ i < n, (∀ j < 8, ¬ WordsHole S T σ lines Free m (y.base + BitVec.ofNat 64 (8 * i + j))) →
@@ -184,7 +184,7 @@ theorem counters_end_model [Kraken.Labels] {κ : Nat} {img : MemoryImage κ}
     (hw : build chunk fill r (StackLayout.ofLayout L) = some wit)
     {rt : Runtime} {S T off w : Nat} {y : CountersEnv} {vt : BitVec 64} {Free : BitVec 64 → Prop} {σ σ' : RtState}
     {tbs : Nat → BitVec 64} {lines lines' : Nat → BitVec 64 × Nat} {m m' : MachineData}
-    (hinv : CountersInv32 y w (2 ^ L.logBytecode) (gPowers r.span) r.bytecodeCount m.dmem)
+    (hinv : CountersInv y w (2 ^ L.logBytecode) (gPowers r.span) r.bytecodeCount m.dmem)
     (h : DrainEnd S T (countersJob y.data vt w (2 ^ L.logBytecode)) 0
       (wordsEff [y.base] w (2 ^ L.logBytecode) (cval (gPowers r.span) r.bytecodeCount)) Free rt σ tbs off lines m m' σ'
           lines')

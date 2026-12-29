@@ -141,7 +141,7 @@ structure AtProveExecution [Host] {Block : Type} (C : Callees (EntryTypes RunTra
     (sc : Scratches) : Prop where
   prove : AtProve b tb cell off Hm x σ program bl m
   ran : C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks)
-  entry : ∃ H, SharedEntry (runRepr32 Block) b.rt tb cell off b.σ₀ b.m0
+  entry : ∃ H, SharedEntry (runRepr Block) b.rt tb cell off b.σ₀ b.m0
     (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m (b.S - 1024) σ1 H x program bl e ks ebl kbl
     x.rho mx
   call : AtCall (fun d ↦ ∃ T, TopologyAt T d) m bl (ebl ++ kbl) mx
@@ -204,7 +204,7 @@ theorem prove_execution_ends (K : RunCode cd) (L : ProveLink) (E : LayoutSecs sz
     (B : ProveLibrary b.rt b.S Sw So tb cell off) (X : ProveModel C Rel x) {σ : RtState}
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} (A : AtProve b tb cell off Hm x σ
     program bl m)
-    {st : MachineState} (h : AtExecution C (runRepr32 Block) b.rt tb cell off b.σ₀ b.m0
+    {st : MachineState} (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0
       (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st) (hb : TablesBuilt st.data.dmem) :
     Eventually (step1 Host.exe) (ProveOodEnd C b tb cell off cd Hm x) st := by
   obtain ⟨hpc, σ1, H, e, ks, ebl, kbl, hran, he, hc⟩ := h
@@ -260,7 +260,7 @@ theorem prove_to_ood
     -- The contracts of `start` and of `execute_once`, and the executor's model.
     (hstart : StartSpecK shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
     (hone : ∀ σ program bl m, SharedCall shimRepr tb cell off b.σ₀ b.m0 (callMem tb M t m.dmem) b.S σ program bl m →
-      ExecuteOnceShared (readyVocab tb cell off b.σ₀ b.m0) shimRepr Rel (runRepr32 Block) b.rt So x
+      ExecuteOnceShared (readyVocab tb cell off b.σ₀ b.m0) shimRepr Rel (runRepr Block) b.rt So x
         (fun p ↦ callMine b.S m p ∨ HeldMem σ (callMem tb M t m.dmem) p) σ m)
     (X : ProveModel C Rel x) :
     Eventually (step1 Host.exe) (ProveOodEnd C b tb cell off cd (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ := by
@@ -274,7 +274,7 @@ theorem prove_to_ood
   obtain ⟨kh, hkh⟩ := isa_placed hl 19 rfl
   have hdrop := ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh B.df
     hlib0.2.2.2.2.2.2.2.2.1 (by omega)
-  refine (prove_to_execution_run (C := C) (XR := runRepr32 Block) (Rel := Rel) (So := So) (Sc := b.S - 1024) K I.hyp
+  refine (prove_to_execution_run (C := C) (XR := runRepr Block) (Rel := Rel) (So := So) (Sc := b.S - 1024) K I.hyp
     I.image I.hole I.ready I.safe I.mapped I.cellEq I.inputHole I.apart hp hstart L.path I.keys I.inputMapped I.live
     hlib'.2.2.2.2.2.2.2.2.1 hdrop X.once hone hlib.1 hlib.2.2.2.2.2.2.2.2.1 (by omega) (by omega)).bind fun st h ↦ ?_
   rcases h with ⟨σ, program, bl, m, a1, a2, a3, a4, h | ⟨r1, r2, r3⟩⟩ | h
@@ -321,7 +321,7 @@ theorem prove_to_ood_first
     (hstart : StartSpecK shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
     (hone : ∀ σ program bl m, SharedCall shimRepr tb (tb + addrOf workerIdDtpoffLabel) off b.σ₀ b.m0
     (callMem tb (OwnThread tb (tb + addrOf workerIdDtpoffLabel) off) none m.dmem) b.S σ program bl m →
-      ExecuteOnceShared (readyVocab tb (tb + addrOf workerIdDtpoffLabel) off b.σ₀ b.m0) shimRepr Rel (runRepr32 Block)
+      ExecuteOnceShared (readyVocab tb (tb + addrOf workerIdDtpoffLabel) off b.σ₀ b.m0) shimRepr Rel (runRepr Block)
           b.rt So x
         (fun p ↦ callMine b.S m p ∨ HeldMem σ (callMem tb (OwnThread tb (tb + addrOf workerIdDtpoffLabel) off) none
             m.dmem) p) σ m)

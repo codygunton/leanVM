@@ -71,7 +71,7 @@ theorem pgA_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ 
     have : B.cnt (shape isXor) ≤ 32 := by unfold Blk.cnt; simp only [runRows]; omega
     omega
   -- the memory, its pages, the first cell's page
-  obtain ⟨-, -, ⟨ma, hmaR, hcells⟩, -⟩ := FillInv32.ctxAt_reads hpre.2.1
+  obtain ⟨-, -, ⟨ma, hmaR, hcells⟩, -⟩ := FillInv.ctxAt_reads hpre.2.1
   have hcells' := hcells
   obtain ⟨-, -, ⟨cap, -, hbufR, hcntR, -⟩, hnwbuf, hpages⟩ := hcells'
   have g59 : g 59 = ma := usize_unique (UsizeAt.of_restrictTo hma).1 (UsizeAt.of_restrictTo hmaR).1
@@ -200,7 +200,7 @@ theorem pgB_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ 
     have := hrow.2.1
     have : B.cnt (shape isXor) ≤ 32 := by unfold Blk.cnt; simp only [runRows]; omega
     omega
-  obtain ⟨-, -, ⟨ma, -, hcells⟩, -⟩ := FillInv32.ctxAt_reads hpre.2.1
+  obtain ⟨-, -, ⟨ma, -, hcells⟩, -⟩ := FillInv.ctxAt_reads hpre.2.1
   obtain ⟨-, -, -, -, hpages⟩ := hcells
   have lpg : E.load 9 0 8 = B.a.pages (cellB isXor B j / 2 ^ 16) :=
     load8_cut hpre hS8 hc hA (r := 9) (n := 8) (by show some (g 85, 8) = _; rw [e85]) (by
@@ -257,7 +257,7 @@ theorem celA_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤
     have := hrow.2.1
     have : B.cnt (shape isXor) ≤ 32 := by unfold Blk.cnt; simp only [runRows]; omega
     omega
-  obtain ⟨-, -, ⟨ma, -, hcells⟩, -⟩ := FillInv32.ctxAt_reads hpre.2.1
+  obtain ⟨-, -, ⟨ma, -, hcells⟩, -⟩ := FillInv.ctxAt_reads hpre.2.1
   have e87 : (Sym.ite (.cmp .eq .W64 (.bin .and .W64 (.var 89) (.var 89)) (.lit 0))
       (.label unwrittenCellLabel) (.bin .add .W64 (.var 89)
         (.bin .shl .W32 (.un (.zext .W16) .W32 (.var 88)) (.lit 5)))).eval E =

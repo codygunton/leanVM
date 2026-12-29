@@ -72,7 +72,7 @@ variable [Host] {k : Nat} {J : Job}
 
 /-- **The start's words the gather reads**: the lanes' length (ghost 41) and buffer (40, the lanes' `F64` words there),
 the height (47), `32 t` (`24(%rsp)`, 1003) and `256 t` (`328(%rsp)`, 1041); `32 t` below the height, `25` lanes of the
-height within the inputs (`FillInv32`). -/
+height within the inputs (`FillInv`). -/
 theorem Start.vals (hJ : Start J) :
     startG J.y J.m0 41 = BitVec.ofNat 64 J.a.inputs.size ∧ startG J.y J.m0 47 = BitVec.ofNat 64 J.a.height ∧
       startG J.y J.m0 1003 = BitVec.ofNat 64 J.st ∧ startG J.y J.m0 1041 = BitVec.ofNat 64 (8 * J.st) ∧
@@ -351,7 +351,7 @@ theorem inputs_ctx (hJ : Start J) :
     KsAt J.m0.dmem (startG J.y J.m0 40) J.a.inputs.toList ∧
       ∀ i < 8 * J.a.inputs.size, J.a.reads (startG J.y J.m0 40 + BitVec.ofNat 64 i) := by
   have hpre := hJ.pre
-  obtain ⟨-, -, -, -, -, ⟨ib, hib, -, hks⟩, -⟩ := FillInv32.ctxAt_reads hpre.2.1
+  obtain ⟨-, -, -, -, -, ⟨ib, hib, -, hks⟩, -⟩ := FillInv.ctxAt_reads hpre.2.1
   obtain ⟨hib', -⟩ := UsizeAt.of_restrictTo hib
   obtain ⟨hks', hR⟩ := KsAt.of_restrictTo hks
   have h40 : startG J.y J.m0 40 = ib := by
@@ -518,7 +518,7 @@ theorem step_cG_of (hJ : Start J) (hp : Placed code k) {j : Nat} {lv : List Leaf
     obtain ⟨l, hl, rfl⟩ : ∃ l < 25, r = 21 + l := ⟨r - 21, by omega, by omega⟩
     rw [Cut.regions_get, cL_rs j l hl, Option.map_some, Option.some.injEq, Prod.mk.injEq, e60 l hl] at hb
     obtain ⟨rfl, rfl⟩ := hb
-    refine ⟨fun i hi => hk' _ (FillInv32.isSome hpre.2.1 (fillReads_of_reads (hlr l hl i hi))), hlnw l hl,
+    refine ⟨fun i hi => hk' _ (FillInv.isSome hpre.2.1 (fillReads_of_reads (hlr l hl i hi))), hlnw l hl,
       fun r2 b2 n2 hne hb2 hro => ?_, fun _ i hi => not_outB_of_fillReads (fillReads_of_reads (hlr l hl i hi)),
       fun h => absurd h List.not_mem_nil⟩
     have hr2 : r2 < 46 := by

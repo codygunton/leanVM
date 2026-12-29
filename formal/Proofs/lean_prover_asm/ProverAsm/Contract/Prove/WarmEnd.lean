@@ -105,10 +105,7 @@ structure EndAt [Host] (rt : Runtime) (S : Nat) (σ σ' : RtState) (T : Nat) (po
 drop uses. -/
 structure TraceEnd [Kraken.Labels] (S : Nat) (σ' : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (a : BuildArgs) (msg : List LeanVM.Parameters.K) (bs : List (BitVec 64 × Nat)) (m m' : MachineData) : Prop where
-  at_ : TraceAt32 m'.dmem (frameAt m' 536) a.trace a.bytecodeCount a.counts
-  /-- The counts' buffer is that of 118. -/
-  counts : ProverAsm.Runtime.wordOf m'.dmem (off (off (frameAt m' 536) 192) 8) 8 =
-    ProverAsm.Runtime.wordOf m.dmem (off (off (off (proveBuildLoc.exec m) 56) 192) 8) 8
+  at_ : TraceAt m'.dmem (frameAt m' 536) a.trace a.bytecodeCount a.counts
   now : traceBlocks m'.dmem (frameAt m' 536) = bs
   same : traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) = bs
   lend : LendOff σ' S T pool wp cell sc msg bs m'
@@ -498,8 +495,7 @@ theorem endAt (hE : BuildEndAt rt S σ σ' T pool wp cell tb sc lines (onFoot a 
       refine ⟨h1.1, h1.2, ?_⟩
       rw [hr']
       exact (hs.off q ⟨r, hr, hq⟩).2.1) hL.rt hL.frame F.eight h472 hlive hpl }, {
-    at_ := htr.1
-    counts := htr.2
+    at_ := htr
     now := rfl
     same := htsame.symm
     lend := lendOff_build hB hr' hD hlive (fun b hb ↦ by
@@ -515,8 +511,8 @@ theorem endAt (hE : BuildEndAt rt S σ σ' T pool wp cell tb sc lines (onFoot a 
           fun hx ↦ h (.inr (.inl (lateStat_flat F.tbs (.inr hx))))⟩
     regions := hreg }⟩
 
-/-- **`endAt` from `BuildPost32`**, with the runtime's state and the scratches' lines that it leaves. -/
-theorem endAt_of_post (hE : BuildPost32 rt S σ T pool wp cell tb sc proveBuildLoc (onFoot a m) m m')
+/-- **`endAt` from `BuildPostTabs`**, with the runtime's state and the scratches' lines that it leaves. -/
+theorem endAt_of_post (hE : BuildPostTabs rt S σ T pool wp cell tb sc proveBuildLoc (onFoot a m) m m')
     {Q : BitVec 64 × BitVec 64} (hQ : StackAt Q m') {iv pi : LeanVM.Protocol.Digest256} {p : BitVec 64}
     (hs : SeedIn S σ T pool wp tb sc iv pi p m) (hrate : 1 ≤ (reg m .r13).toNat ∧ (reg m .r13).toNat ≤ 4)
     {hold : List (BitVec 64 × Nat)} (hh : Keeps σ T pool wp sc a hold m)
@@ -526,7 +522,7 @@ theorem endAt_of_post (hE : BuildPost32 rt S σ T pool wp cell tb sc proveBuildL
         (traceBlocks m'.dmem (frameAt m' 536)) m m' ∧
       TraceEnd S σ' T pool wp cell { sc with lines := lines } a w.q.toList (traceBlocks m'.dmem (frameAt m' 536)) m
           m' :=
-  let ⟨σ', lines, h⟩ := BuildPostRt32.toEnd hE.1
+  let ⟨σ', lines, h⟩ := BuildPostRtTabs.toEnd hE.1
   ⟨σ', lines, F.endAt h hE.2 hQ hs hrate hh hlt⟩
 
 end WarmStart

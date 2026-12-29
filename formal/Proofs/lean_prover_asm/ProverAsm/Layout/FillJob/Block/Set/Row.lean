@@ -50,7 +50,7 @@ theorem row_step (hst : B.Stops) (hp : Placed code k) (hpre : B.Pre shape) (hS8 
   set E := rowC.envAt k g st.data with hE
   set g' := gOf σRow_1 E with hg'
   -- the program, in the restricted memory
-  obtain ⟨-, -, -, -, ⟨pb, hpbR, hlenR, hops⟩, -⟩ := FillInv32.ctxAt_reads hpre.2.1
+  obtain ⟨-, -, -, -, ⟨pb, hpbR, hlenR, hops⟩, -⟩ := FillInv.ctxAt_reads hpre.2.1
   have hpbE : UsizeAt st.data.dmem (g 20 + BitVec.ofNat 64 56) pb.toNat := by
     rw [g20]; exact usize_cut hpre hS8 hc hA hpbR
   have hlenE : UsizeAt st.data.dmem (g 20 + BitVec.ofNat 64 64) B.a.prog.size := by

@@ -285,7 +285,7 @@ theorem prog_at (hJ : Start J) : ∃ pb : BitVec 64, BitVec.ofNat 64 (wordOf J.m
     ∀ i (h : i < J.a.prog.size), OpAt (restrictTo J.m0.dmem J.a.reads) (off pb (48 * i)) J.a.prog[i] := by
   have hpre := hJ.pre
   have hinv := hpre.2.1
-  obtain ⟨-, -, -, -, ⟨pb, hpb, hsz, hops⟩, -⟩ := FillInv32.ctxAt_reads hinv
+  obtain ⟨-, -, -, -, ⟨pb, hpb, hsz, hops⟩, -⟩ := FillInv.ctxAt_reads hinv
   have hcp : ∀ i < 16, J.m0.dmem.get? (off J.y.cs i) = J.m0.dmem.get? (off J.y.ctx (56 + i)) :=
     hinv.1.2.2.2.2.2.2.2.2.1.2.2.2.2.1
   obtain ⟨hpb', -⟩ := UsizeAt.of_restrictTo hpb

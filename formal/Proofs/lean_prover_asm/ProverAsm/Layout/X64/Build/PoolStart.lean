@@ -47,11 +47,11 @@ so that `a.taken` lists no block for it. The capacity alone cannot say it: a `Ve
 too, and an empty `Blocks` may have a buffer. -/
 def BuildArgs.freeLanes (a : BuildArgs) : BuildArgs := { a with blocksBuf := 0, blocksCap := 0 }
 
-/-- **The arguments in `d`**, as `BuildArgs.At32`, but the steps' lanes and their capacity only if they are held. In
+/-- **The arguments in `d`**, as `BuildArgs.At`, but the steps' lanes and their capacity only if they are held. In
 each
 case the `Blocks`' 24 bytes are data memory, and hold the count of the lanes, at most `2^57`. -/
 def BuildArgs.AtStart (a : BuildArgs) (loc : BuildLoc) (m : MachineData) (d : DataMem) : Prop :=
-  ExecAt32 d (loc.exec m) a ∧ ProgAt d (loc.program m) a.prog ∧
+  ExecAt d (loc.exec m) a ∧ ProgAt d (loc.program m) a.prog ∧
     (Mapped d (loc.blocks m) 24 ∧ UsizeAt d (off (loc.blocks m) 16) a.blocks.size ∧ a.blocks.size ≤ 2 ^ 57 ∧
       (a.LanesHeld → BlocksAt d (loc.blocks m) a.blocksBuf a.blocks)) ∧
     (a.LanesHeld → UsizeAt d (loc.blocks m) a.blocksCap) ∧ LayoutAt d (loc.layout m) a.layout
@@ -89,7 +89,7 @@ def BuildPreAt [Kraken.Labels] (cold : Option Nat) (rt : Runtime) (S : Nat) (σ 
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ ProverAsm.Runtime.WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64)
         8 0 ∧
     ProverAsm.Runtime.WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
-    a.AtStart loc m m.dmem ∧ (a.LanesHeld → ∀ d, (∀ p, a.inputs p → d.get? p = m.dmem.get? p) → a.At32 loc m d) ∧
+    a.AtStart loc m m.dmem ∧ (a.LanesHeld → ∀ d, (∀ p, a.inputs p → d.get? p = m.dmem.get? p) → a.At loc m d) ∧
     (∀ p, a.inputs p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧
       (InRange (rspOf m) loc.frameBytes p → InRange (loc.layout m) 208 p) ∧
       ¬ PoolLate σ pool wp T sc.tbs m.dmem p ∧ ¬ InRegions (sc.regions T) p ∧ GotApart p 1 ∧ ¬ InRegions ro p ∧
@@ -144,14 +144,14 @@ theorem blocksHeader_mapped {d : DataMem} {x buf : BitVec 64} {bs : Array Keccak
     rwa [off, add_ofNat_add, show 16 + (i - 16) = i by omega] at this
 
 /-- Arguments in memory hold their lanes: a `Vec`'s pointer is not null. -/
-theorem BuildArgs.At32.lanesHeld {a : BuildArgs} {loc : BuildLoc} {m : MachineData} {d : DataMem} (h : a.At32 loc m d) :
+theorem BuildArgs.At.lanesHeld {a : BuildArgs} {loc : BuildLoc} {m : MachineData} {d : DataMem} (h : a.At loc m d) :
     a.LanesHeld := by
   obtain ⟨-, -, ⟨⟨_, -, -, -, -, -, hp, -⟩, -⟩, -⟩ := h
   exact hp
 
 /-- Arguments in memory, their freed blocks live, are a start's arguments. -/
-theorem BuildArgs.At32.atStart {a : BuildArgs} {loc : BuildLoc} {m : MachineData} {d : DataMem} {σ : RtState}
-    (hA : a.At32 loc m d) (hla : LiveApart σ d) (hlv : ∀ b ∈ a.taken, b ∈ σ.live) : a.AtStart loc m d := by
+theorem BuildArgs.At.atStart {a : BuildArgs} {loc : BuildLoc} {m : MachineData} {d : DataMem} {σ : RtState}
+    (hA : a.At loc m d) (hla : LiveApart σ d) (hlv : ∀ b ∈ a.taken, b ∈ σ.live) : a.AtStart loc m d := by
   have hs : a.blocks.size ≤ 2 ^ 57 := by
     obtain ⟨⟨cap, h0, -, -, hle, -⟩, -⟩ := hA.2.2.1
     have e : cap = a.blocksCap :=
@@ -168,7 +168,7 @@ theorem BuildArgs.At32.atStart {a : BuildArgs} {loc : BuildLoc} {m : MachineData
 
 /-- A start's arguments that hold their lanes are arguments in memory. -/
 theorem BuildArgs.AtStart.toAt {a : BuildArgs} {loc : BuildLoc} {m : MachineData} {d : DataMem}
-    (h : a.AtStart loc m d) (hL : a.LanesHeld) : a.At32 loc m d :=
+    (h : a.AtStart loc m d) (hL : a.LanesHeld) : a.At loc m d :=
   ⟨h.1, h.2.1, h.2.2.1.2.2.2 hL, h.2.2.2.1 hL, h.2.2.2.2⟩
 
 /-- The regions `vt` and `rc` go from the writable ones to the read-only ones. -/
@@ -193,9 +193,8 @@ theorem BuildPre.held [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T
     {sc : Scratches} {loc : BuildLoc} {a : BuildArgs} {m : MachineData}
     (h : BuildPre rt S σ T pool wp cell tb sc loc a m) : BuildPreHeld rt S σ T pool wp cell tb sc loc a m := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, hA, hdet, h12, h13, h14, h⟩ := h
-  have hA := hA.to32
   exact ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, hA.atStart h4.2.2.1 fun b hb ↦ h13 b (List.mem_append_left _ hb),
-    fun _ d hd ↦ (hdet d hd).to32, h12, h13, regionsRo_back h14, h⟩, hA.lanesHeld⟩
+    fun _ ↦ hdet, h12, h13, regionsRo_back h14, h⟩, hA.lanesHeld⟩
 
 end
 

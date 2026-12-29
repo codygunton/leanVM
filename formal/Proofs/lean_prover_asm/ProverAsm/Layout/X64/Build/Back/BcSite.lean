@@ -159,7 +159,7 @@ theorem inv5 (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLo
     (hA : AtT cd m0 c2468 (I5 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba 0) g st) (G : G5 wins ba w g)
     (hn0 : lenOf wins 4 ≠ 0)
     (hp0 : UsizeAt m0.dmem (off (off (proveBuildLoc.exec m0) 56) 200) p.toNat) :
-    CountersInv32 (env5 (rspOf m0) (colOf ba wins 4) (g 22) (off (proveBuildLoc.exec m0) 56) p) w (lenOf wins 4)
+    CountersInv (env5 (rspOf m0) (colOf ba wins 4) (g 22) (off (proveBuildLoc.exec m0) 56) p) w (lenOf wins 4)
       (gPowers a.run.span) a.bytecodeCount st.data.dmem := by
   have hfn : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := h.frame.2.1
   have e : ∀ {x}, x < 2888 → (rspOf m0 + BitVec.ofNat 64 x).toNat = (rspOf m0).toNat + x := fun hx ↦
@@ -320,7 +320,7 @@ theorem job5 (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.cod
   have hinvm : ∀ {m : MachineData}, (∀ q, CountersJ (env5 (rspOf m0) (colOf ba wins 4) (g 22)
       (off (proveBuildLoc.exec m0) 56) p) (lenOf wins 4)
       (gPowers a.run.span) a.bytecodeCount q → m.dmem.get? q = st.data.dmem.get? q) →
-      CountersInv32 (env5 (rspOf m0) (colOf ba wins 4) (g 22) (off (proveBuildLoc.exec m0) 56) p) w (lenOf wins 4)
+      CountersInv (env5 (rspOf m0) (colOf ba wins 4) (g 22) (off (proveBuildLoc.exec m0) 56) p) w (lenOf wins 4)
         (gPowers a.run.span) a.bytecodeCount m.dmem :=
     fun hag ↦ Counters.countersInv_of_mapped hinv (fun q hq ↦ hag q (Counters.countersJ_of_reads hq)) fun q hq ↦
       by rw [hag q hq]; exact (hby q hq).1.mapped

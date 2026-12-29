@@ -30,7 +30,7 @@ variable {Block : Type} {prog : LeanIsaProgram} {κ : Nat} {img : MemoryImage κ
 /-- **`RunSizes` from the run.** `hp`, `he`: the program at RSI and the run at RDX, in memory. -/
 theorem runSizes_of (h : RunKnownAt prog img steps e program ks)
     (hp : shimRepr.programAt m.dmem (reg m .rsi) program bl)
-    (hn : ∀ b ∈ bl, NoWrap b.1 b.2) (he : (runRepr32 Block).execAt m.dmem (reg m .rdx) e ebl) : RunSizes m := by
+    (hn : ∀ b ∈ bl, NoWrap b.1 b.2) (he : (runRepr Block).execAt m.dmem (reg m .rdx) e ebl) : RunSizes m := by
   have hr := (h ⟨fun _ ↦ 0, 0, 0, 0, 0⟩ 0 0 (proveLayoutOfLoc.layoutRs m) fun _ ↦ False).1
   refine ⟨?_, ?_, fun t ht ↦ ?_⟩
   · have h1 := (ProverAsm.Bus.X64.wordAt_of_usizeAt (progAt_of_programAt hp hn).2).2

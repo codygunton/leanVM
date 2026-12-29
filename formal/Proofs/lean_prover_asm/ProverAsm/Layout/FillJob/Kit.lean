@@ -44,7 +44,7 @@ def fillW (kind : TableKind) (a : FillArgs) : Claim → BitVec 64 → Prop := wo
 /-- The windows of the height's bytes. -/
 def fillWindows (kind : TableKind) (a : FillArgs) : List (BitVec 64 × Nat) := (fillCols kind a).map fun x ↦ (x.1, 8 * a.height)
 
-/-- The windows of the height's layout, as `FillInv32`'s `ColumnsOut` states it: none wraps around, pairwise
+/-- The windows of the height's layout, as `FillInv`'s `ColumnsOut` states it: none wraps around, pairwise
 apart. -/
 structure FillLayout (kind : TableKind) (a : FillArgs) : Prop where
   noWrap : ∀ c ∈ fillAddrs kind a, NoWrap c (8 * a.height)
@@ -161,7 +161,7 @@ Each trampoline runs, for each task `t`, one block of `RUN` rows: it copies the 
 `XOR`, `MUL`, `SET`, `DEREF`, `JumpTable::fill`'s, `KeccakTable::fill`'s, inlined), then streams each column into its
 window. `FillBlockIn` is the contract of the inlined block closure, a piece of the trampoline's code between two of
 its directives: the buffer becomes the model's block (`blockOut`); each step reads only what a claim reads (`FillRd`),
-the stack and the frame, and writes only the stack and the frame. `TABLES` is built (`FillInv32`), so the piece does not
+the stack and the frame, and writes only the stack and the frame. `TABLES` is built (`FillInv`), so the piece does not
 call `OnceLock::initialize`. -/
 
 @[expose] public section
@@ -208,7 +208,7 @@ aligns RSP down to `32`). -/
 def FillBlockPre (S frameSize bufOff : Nat) (kind : TableKind)
     (FrameAt : FillEnv → FillArgs → Nat → MachineData → Prop) (y : FillEnv) (a : FillArgs)
     (tb : List (BitVec 64 × Nat)) (t : Nat) (m : MachineData) : Prop :=
-  FrameAt y a t m ∧ FillInv32 kind y a tb m.dmem ∧
+  FrameAt y a t m ∧ FillInv kind y a tb m.dmem ∧
     BufAt m.dmem (rspOf m + BitVec.ofNat 64 bufOff) (padBuf kind) ∧ t * runRows < a.height ∧
     StackOk m S ∧ m.df = false ∧
     (∀ p, scratchRet m S p ∨ InRange (rspOf m) frameSize p → ¬ FillBytes kind y a tb p) ∧

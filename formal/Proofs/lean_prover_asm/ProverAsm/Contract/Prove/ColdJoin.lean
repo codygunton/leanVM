@@ -73,7 +73,7 @@ structure Started (rt₀ : Runtime) (σ1 : RtState) (T : Nat) (p wp : BitVec 64)
 
 /-- **2656**: the build's result, from a start with a pool. -/
 def Ended (cut stop : MachineData) : Prop :=
-  ∃ rt₀ σ1 T p wp sc a1 m1, c.Started rt₀ σ1 T p wp sc a1 m1 ∧ BuildPostRt32 c.rt c.S σ1 T p wp c.cell c.tb sc
+  ∃ rt₀ σ1 T p wp sc a1 m1, c.Started rt₀ σ1 T p wp sc a1 m1 ∧ BuildPostRtTabs c.rt c.S σ1 T p wp c.cell c.tb sc
       proveBuildLoc a1 m1 stop ∧
     StackAt (stackQ cut) stop
 

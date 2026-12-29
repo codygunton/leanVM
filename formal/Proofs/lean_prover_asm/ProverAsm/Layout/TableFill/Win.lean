@@ -351,9 +351,9 @@ theorem ctx_word {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {
   exact reads_eq he hS hA hAr hAa hAd (he.ctxReads _ (by omega)) (by rw [← addr_add]; exact usize_mapped hv i hi)
 
 omit [Host] he hS in
-/-- The trace's word at a table's rows' length: the table's rows' count (`TraceAt32`'s `RowsAt`). -/
+/-- The trace's word at a table's rows' length: the table's rows' count (`TraceAt`'s `RowsAt`). -/
 theorem traceAt_rows {d : DataMem} {ta : BitVec 64} {tr : ProverAsm.Model.Witness.Tables.Trace} {bc : Array Nat}
-    {n : Nat} (h : TraceAt32 d ta tr bc n) (kind : ProverAsm.Model.Witness.Tables.TableKind) :
+    {n : Nat} (h : TraceAt d ta tr bc n) (kind : ProverAsm.Model.Witness.Tables.TableKind) :
     UsizeAt d (off ta (traceRowsOff kind + 24)) (fillRows kind tr) := by
   have e : ∀ x, off (off ta x) 24 = off ta (x + 24) := fun x => by simp only [off, addr_add]
   rcases kind with x | _ | _ | _ | _

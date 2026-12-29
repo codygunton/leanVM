@@ -18,7 +18,6 @@ open ProverAsm.Statement.Commit.X64 (InRegions)
 open ProverAsm.Statement.Commit (off UsizeAt KsAt)
 open ProverAsm.Contract.Layout
 open ProverAsm.Witness.X64.Tramp (eq_add_of_inRange)
-open ProverAsm.Witness.X64.Tramp.Run (inRange_add)
 open ProverAsm.Model.Witness.Tables (TableKind runRows Buf)
 
 public section
@@ -185,8 +184,10 @@ theorem c67_step (hx : Ok O x) {fs bo : Nat} (hpo : PieceOk O fs bo) (hcr : CutR
     refine ⟨hFA _ _ (hx.stdFrame hcr hA h0 hrsp), hx.invNow hM hk0,
       by rw [hrsp, hpo.bo]; exact hBuf, by rw [Nat.mul_comm]; exact hx.task_lt hT.2.1,
       ⟨by rw [hrsp]; omega, by rw [hrsp]; omega, fun i hi ↦ hk0 _ (hx.stackMapped (below _ (by
-        simp only [scratchRet]; exact inRange_add hi)).1)⟩, hM.df, fun p hp ↦ hx.stackJ p (stk p hp),
-      fun i hi ↦ hk0 _ (hx.stackMapped (above _ (inRange_add hi)).1), by rw [hrsp]; unfold NoWrap; omega,
+        simp only [scratchRet]; exact ProverAsm.Witness.X64.Tramp.Run.inRange_add hi)).1)⟩, hM.df,
+      fun p hp ↦ hx.stackJ p (stk p hp),
+      fun i hi ↦ hk0 _ (hx.stackMapped (above _ (ProverAsm.Witness.X64.Tramp.Run.inRange_add hi)).1),
+      by rw [hrsp]; unfold NoWrap; omega,
       by rw [hrsp, hr]; have := hx.align; have := hpo.al; have := hx.big; have := hx.stack.1; omega⟩
   have hst : st = ⟨st.data, Host.addrOf (k + O.hd)⟩ := by
     obtain ⟨d, pc⟩ := st

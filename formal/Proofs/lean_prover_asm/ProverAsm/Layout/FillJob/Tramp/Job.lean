@@ -51,7 +51,7 @@ theorem tramp_run {code : List Directive} (hp : Placed code k) (hw : WalksOk O c
     (hbs : FillBlockIn rt Sb kind k O.hd O.tl fs bo keep regs FA) (T : Nat) (y : FillEnv) (vt : BitVec 64)
     (a : FillArgs) (tb : List (BitVec 64 × Nat)) (cell : BitVec 64)
     {Stp : MachineState → Prop} (hstp : FillStop a.trace a.prog Stp) :
-    ClaimRunIn rt S T (fillJob kind y.data vt a.height) cell (FillInv32 kind y a tb) (FillBytes kind y a tb)
+    ClaimRunIn rt S T (fillJob kind y.data vt a.height) cell (FillInv kind y a tb) (FillBytes kind y a tb)
       (fillEff kind a) (fillW kind a) (fun _ ↦ FillRd kind y a tb) Stp := by
   intro cl hcl m ⟨hrdi, hrsi, hrdx, hst, hal, hnoJ, _, hinv, _, hdf⟩ hgot
   let x : Ctx := ⟨m, rt, S, Sb, Sm, cl, kind, y, a, tb, Stp⟩

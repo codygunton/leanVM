@@ -73,7 +73,7 @@ theorem rows_move {α : Type} {size : Nat} {rowAt : DataMem → BitVec 64 → α
 /-- **A `Trace` moved**: the same trace, the same heap blocks. -/
 theorem trace_move {tr : ProverAsm.Model.Witness.Tables.Trace} {bc : Array Nat} {n : Nat}
     (h : BytesAt d y (bytesOf d x 224)) (hw : NoWrap y 224)
-    (ht : TraceAt32 d x tr bc n) : TraceAt32 d y tr bc n ∧ traceBlocks d y = traceBlocks d x := by
+    (ht : TraceAt d x tr bc n) : TraceAt d y tr bc n ∧ traceBlocks d y = traceBlocks d x := by
   obtain ⟨t0, t1, t2, t3, t4, t5, ⟨p, ⟨cap, c0, c1, c2, c3⟩, hbc⟩, hn⟩ := ht
   rw [← off_zero x] at t0
   obtain ⟨r0, e0⟩ := rows_move h hw (by decide) t0

@@ -348,7 +348,7 @@ theorem WarmStartAt.moved (F : WarmStartAt (some n) rt S σ0 tb off prog img ste
         · obtain ⟨i, hi', rfl⟩ := range_offset hq
           exact frameSame (o := 2432) (w := 208) (by decide) i hi'
         · exact same q (inR (List.mem_cons_of_mem _ (List.mem_append_right _ hb)) hq)
-      show ExecAt32 d' (proveBuildLoc.exec { m0 with dmem := d' }) a ∧ _
+      show ExecAt d' (proveBuildLoc.exec { m0 with dmem := d' }) a ∧ _
       rw [eExec]
       exact h
     liveIn := by

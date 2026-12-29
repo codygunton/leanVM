@@ -8,7 +8,7 @@ public meta import ProverAsm.Contract.Layout.BuildCallees
 /-!
 # The fills' jobs' environments and a built `TABLES` hold
 
-One memory `dmF` on which the hypotheses of the fills' jobs (`Contract.Layout.FillInv32`) about the environment the
+One memory `dmF` on which the hypotheses of the fills' jobs (`Contract.Layout.FillInv`) about the environment the
 fill writes before its dispatch, and of `g_pow`'s `TABLES` once built, hold, so neither is vacuous:
 
 - `fillEnv_set`, `fillEnv_jump`, `fillEnv_keccak`: `FillEnvAt` (with `FillClosureAt`) for each of the closures'
