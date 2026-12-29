@@ -53,7 +53,7 @@ theorem ColdHeld.of_off (h : ColdSite I c σ tb off line d) (hoff : ColdOff I c 
   · have hn : ¬ ColdByte I tb line q := fun hx ↦ hq.elim (fun ⟨r, hr, hin⟩ ↦ (hoff q hx).1 ⟨r, List.mem_append_left _ hr, hin⟩) (hoff q hx).2
     obtain ⟨h1, h2, h3, h4⟩ := hobj q hq
     refine ⟨⟨h1, h2, h3, h4, fun o ho hin ↦ hn (.inl ⟨_, Obj.region (setupObj_in h.sub ho), hin⟩), fun hin ↦ hn (.inr hin)⟩, fun ht ↦ ?_⟩
-    obtain ⟨r, hr, hin⟩ := threadRo_fixed h.sub ht
+    obtain ⟨r, hr, hin⟩ := threadRo_sub h.sub ht
     exact hn (.inl ⟨r, fixed_region hr, hin⟩)
   · have hin : InRange b.1 b.2 b.1 := inRange_first (hpos b hb)
     exact (hoff b.1 (.inr (e ▸ hin))).1 ⟨b, List.mem_append_right _ hb, hin⟩

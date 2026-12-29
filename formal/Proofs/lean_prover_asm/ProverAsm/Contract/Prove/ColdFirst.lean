@@ -57,7 +57,7 @@ theorem ColdAt.of_left {M : BitVec 64 → Prop}
     ∃ line, ColdAt I rt σ tb off line m ∧ ∀ q, InRange (lineBlock line).1 (lineBlock line).2 q → M q := by
   obtain ⟨line, hsc, hM⟩ := hc.scratch
   exact ⟨line, ⟨h.run, hc.once, hc.std, hc.worker, hc.threads, hsc, h.ready.panic, h.ready.random, h.file, h.loader,
-    h.image, h.hole⟩, hM⟩
+    h.image, h.hole⟩, fun q hq => (hM q hq).1⟩
 
 end
 

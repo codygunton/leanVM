@@ -115,6 +115,58 @@ theorem writable_facts (h : CallImage proveImage σ tb off n unit R buf cap m)
     exact ⟨⟨BarFix.mapped h1 hx, (h2 q hx).1, got (h.held.cellsGot r hr) hx⟩,
       fun ⟨r', hr', hx'⟩ ↦ h.held.cellsOff r' (List.mem_append_left _ hr') r hr q hx' hx⟩
 
+omit [Kraken.Labels] in
+private theorem table_ne : (∀ l ∈ readyStatics, l ≠ (tableLabel, tableBytes)) ∧ (∀ l ∈ startStatics, l ≠ (tableLabel, tableBytes)) ∧
+    (statxStateLabel, 1) ≠ (tableLabel, tableBytes) ∧ (hrkOsFunctions, 8) ≠ (tableLabel, tableBytes) := by decide +kernel
+
+/-- **`TABLE` is none of the other statics** of the shared memory, and none of these is in its blocks. -/
+theorem stat_table (h : CallImage proveImage σ tb off n unit R buf cap m) (ht : DlogTableAt σ m.dmem t) (hq : StatByte tb q) : ¬ TableMem t q := by
+  obtain ⟨l1, l2, l3, l4, l5, l6, l7⟩ := ready_listed
+  obtain ⟨n1, n2, n3, n4⟩ := table_ne
+  rintro (hx | ⟨g, rfl, b, hb, hx⟩)
+  swap
+  · -- no live block has a byte of the image
+    obtain ⟨-, -, -, -, -, -, -, hbl, -⟩ := ht
+    have hl := (hbl b hb).1
+    obtain ⟨r, hr, hin⟩ := stat_image hq
+    rcases List.mem_append.mp hr with hr | hr
+    · exact ((h.held.held r (List.mem_append_right _ hr)).2 q hin).2.1 b hl hx
+    · exact ((h.held.cells r hr).2 q hin).2.1 b hl hx
+  have st : ∀ {l : Label × Nat}, l ∈ proveImage.statics → l ≠ (tableLabel, tableBytes) → InRange (addrOf l.1) l.2 q → False := fun hl hne hin ↦
+    Fragment.not_apart (h.link.noWrap _ (List.mem_append_right _ (List.mem_map.mpr ⟨_, hl, rfl⟩)))
+      (h.link.noWrap _ (List.mem_append_right _ (List.mem_map.mpr ⟨_, l5, rfl⟩))) hin hx (h.link.apart _ hl _ l5 hne)
+  have lc : ∀ {l : Label × Nat}, l ∈ proveImage.locals → InRange (tb + addrOf l.1) l.2 q → False := fun hl hin ↦
+    h.held.cellsOff _ (List.mem_append_right _ (List.mem_map.mpr ⟨_, l5, rfl⟩)) _ (List.mem_map.mpr ⟨_, hl, rfl⟩) q hx hin
+  have rd : ∀ {l : Label × Nat}, l ∈ readyStatics → InRange (addrOf l.1) l.2 q → False := fun hl ↦ st (l1 _ hl) (n1 _ hl)
+  rcases hq with ⟨l, hl, hx⟩ | ⟨l, hl, hx⟩ | ⟨r, hr, hx⟩ | ⟨r, hr, hx⟩
+  · exact rd hl hx
+  · exact st (l2 l hl) (n2 l hl) hx
+  · simp only [topoStatics, List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · exact rd (l := (envLockLabel, 12)) (by simp [readyStatics]) hx
+    · exact st l3 n3 hx
+    · exact lc l6 hx
+    · exact st l4 n4 hx
+    · exact rd (l := (hrkDevice, 8)) (by simp [readyStatics]) hx
+    · exact rd (l := (hrkAvail, 1)) (by simp [readyStatics]) hx
+    · exact rd (l := (hrkInsecure, 1)) (by simp [readyStatics]) hx
+  · rcases List.mem_append.mp hr with hr | hr
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+      rcases hr with rfl | rfl | rfl | rfl
+      · exact rd (l := (spawnMinLabel, 8)) (by simp [readyStatics]) hx
+      · exact rd (l := (minStackDlsymLabel, 8)) (by simp [readyStatics]) hx
+      · exact rd (l := (envLockLabel, 12)) (by simp [readyStatics]) hx
+      · exact lc l7 hx
+    · obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hr
+      exact st (l2 l hl) (n2 l hl) hx
+
+/-- **The ready state at a first call**: `TABLE` is not built, and its static is none of the ready state's memory. -/
+theorem ReadyCall.first (hr : ReadyState σ tb cell off M m.dmem) (hs : MemSafe proveImage σ M) (ht : DlogTableAt σ m.dmem none) :
+    ReadyCall σ tb cell off M none m.dmem :=
+  { hr with
+    table := ht
+    tableApart := fun p hp hx ↦ hx.elim (fun hx ↦ (hs p hp).2.2 ⟨_, List.mem_append_right _ (List.mem_map.mpr ⟨_, ready_listed.2.2.2.2.1, rfl⟩), hx⟩) fun ⟨_, h, _⟩ ↦ nomatch h }
+
 /-- `TABLE`'s bytes and its blocks. -/
 theorem table_facts (ht : DlogTableAt σ m.dmem t)
     (hq : TableMem t q) :
@@ -127,16 +179,17 @@ theorem table_facts (ht : DlogTableAt σ m.dmem t)
 /-- **The shared memory's state at Prove's entry**, from the ready state of a legal call. `hm`: the ready state's memory
 is data memory. -/
 theorem readyVocab_entry (h : CallImage proveImage σ tb off n unit R buf cap m)
-    (hr : ReadyState σ tb cell off M m.dmem) (hs : MemSafe proveImage σ M) (hm : ∀ p, M p → (m.dmem.get? p).isSome)
-    (ht : DlogTableAt σ m.dmem t) (hla : LiveApart σ m.dmem) (hg : GotSlots σ m.dmem)
+    (hr : ReadyCall σ tb cell off M t m.dmem) (hs : MemSafe proveImage σ M) (hm : ∀ p, M p → (m.dmem.get? p).isSome)
+    (hla : LiveApart σ m.dmem) (hg : GotSlots σ m.dmem)
     (hcw : cell = tb + addrOf workerIdDtpoffLabel) :
     (readyVocab tb cell off σ m).Sh.At σ m.dmem (sharedMem tb M t) := by
-  refine ⟨fun q ↦ M q ∨ StatByte tb q, TableMem t, ⟨⟨M, hr, fun _ ↦ Iff.rfl⟩, fun p hp ↦ ?_, hcw,
-    ThreadsStep.refl⟩, ⟨t, ht, fun _ ↦ Iff.rfl, fun p hp ↦ ?_⟩, fun _ ↦ Iff.rfl⟩
+  refine ⟨fun q ↦ M q ∨ StatByte tb q, TableMem t, ⟨⟨M, hr.toReadyState, fun _ ↦ Iff.rfl⟩, fun p hp ↦ ?_, hcw,
+    ThreadsStep.refl⟩, ⟨t, hr.table, fun _ ↦ Iff.rfl, fun p hp ↦ ?_⟩,
+    fun p hp ↦ hp.elim (hr.tableApart p) (stat_table h hr.table), fun _ ↦ Iff.rfl⟩
   · rcases hp with hp | hp
     · exact ⟨hm p hp, (hs p hp).1, (hs p hp).2.1⟩
     · exact (writable_facts h (stat_image hp)).1
-  · rcases table_facts (tb := tb) ht hp with hp | ⟨b, hb, hp⟩
+  · rcases table_facts (tb := tb) hr.table hp with hp | ⟨b, hb, hp⟩
     · exact (writable_facts h hp).1
     · obtain ⟨i, hi, rfl⟩ := range_offset hp
       refine ⟨(hla.2.2 b hb).1 i hi, hla.1 b hb i hi, fun l hl j hj hin ↦ ?_⟩
@@ -372,13 +425,13 @@ state (`CpuProvePre`, `SharedCall`). Else the call returns with an error of the 
 
 `he` to `ht` are the legal call's: `EntryHyp`; the loaded image; the ready state that the process or an earlier call
     left;
-its memory `M`, safe and data memory; and `TABLE`, built or not. `hcall`: the shared memory and its blocks are off the
+its memory `M`, safe and data memory, with `TABLE`, built or not (`ReadyCall`). `hcall`: the shared memory and its blocks are off the
 call's objects. -/
 theorem prove_to_cpu_prove {Trace Block : Type} {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)}
     {tb cell : BitVec 64} {off : Nat} {M : BitVec 64 → Prop} {t : Option GPowHdr} (he : EntryHyp b x R)
     (himg : CallImage proveImage b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hh : HoleUnmapped b.m0.dmem)
-    (hr : ReadyState b.σ₀ tb cell off M b.m0.dmem) (hs : MemSafe proveImage b.σ₀ M)
-    (hm : ∀ p, M p → (b.m0.dmem.get? p).isSome) (ht : DlogTableAt b.σ₀ b.m0.dmem t)
+    (hr : ReadyCall b.σ₀ tb cell off M t b.m0.dmem) (hs : MemSafe proveImage b.σ₀ M)
+    (hm : ∀ p, M p → (b.m0.dmem.get? p).isSome)
     (hcw : cell = tb + addrOf workerIdDtpoffLabel) (hR : ∀ p, R p → ¬ InHole p)
     (hcall : ∀ q, HeldMem b.σ₀ (sharedMem tb M t) q → ¬ CallByte (frameSize + b.S) 1 R b.buf b.cap b.m0 q)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hstart : StartSpecLive PR b.rt b.S)
@@ -389,7 +442,8 @@ theorem prove_to_cpu_prove {Trace Block : Type} {PR : ProgramRepr} {C : Callees 
         SharedCall PR tb cell off b.σ₀ b.m0 (sharedMem tb M t) b.S σ program bl st.data) ∨
       ProverX64V3Clmul.Shim.Final C b x st) ⟨b.m0, Host.addrOf b.k⟩ := by
   have hla := he.rt.2.2.1
-  have hA := readyVocab_entry himg hr hs hm ht hla he.rt.2.2.2.2.1 hcw
+  have ht := hr.table
+  have hA := readyVocab_entry himg hr hs hm hla he.rt.2.2.2.2.1 hcw
   refine (entry_held (C := C) ⟨he, sharedHold_entry himg hA hh he hR hcall, hp, hstart, hfree, hdrop⟩).mono fun st hs' ↦
     hs'.imp_left fun ⟨hpc, σ, program, bl, h1, h2⟩ ↦ ⟨hpc, σ, program, bl, h1, h2.1,
       sharedCall_of_held himg hA hh (fun q hq ↦ shared_fixed himg hs ht hq) h2⟩
@@ -399,6 +453,7 @@ end
 end
 
 #guard_axioms readyVocab_entry
+#guard_axioms ReadyCall.first
 #guard_axioms sharedCall_of_held
 #guard_axioms prove_to_cpu_prove
 

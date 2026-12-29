@@ -24,6 +24,7 @@ namespace ProverAsm.Contract.Prove.EntryImage
 
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Statement.Commit.X64 (InRegions Scratches PoolReady)
+open ProverAsm.Statement.Build.X64 (gPowBlocks)
 
 @[expose] public section
 
@@ -61,14 +62,17 @@ def SetUpMem (σ σ' : RtState) (tb : BitVec 64) (off : Nat) (line : BitVec 64 �
 /-- **The process after `POOL`'s setup** with `T` threads, the `Pool` at `p` and the workers' array at `wp`:
 
 - `ready`, `places`: the pool is ready for each dispatch, and where it is;
-- `warm`: it is between two dispatches, its memory in `SetUpMem`;
+- `src`: all that its threads can write or keep is the dispatcher's scratch or number, or was the runtime's or unmapped before. So it is in `SetUpMem` (`SetUp.mem`), and the
+pool is between two dispatches (`SetUp.warm`);
 - `main`: the dispatcher's block is the same;
 - the rest: what `LeftReady` states of the runtime, the image and the hole, and what the setup keeps. -/
 structure SetUp (I : Image) (rt : Runtime) (S : Nat) (σ σ' : RtState) (tb : BitVec 64) (off : Nat)
     (line : BitVec 64 × Nat) (T : Nat) (p wp : BitVec 64) (m m' : MachineData) : Prop where
   ready : PoolReady σ' T p wp (tb + addrOf workerIdDtpoffLabel) (setUpScratches σ' off line) m'.dmem
   places : PoolPlaces σ' T p wp (tb + addrOf workerIdDtpoffLabel) (setUpScratches σ' off line) m'.dmem
-  warm : PoolWarm σ' tb (tb + addrOf workerIdDtpoffLabel) off (SetUpMem σ σ' tb off line m) m'.dmem
+  src : ∀ q, PoolMem p wp T m'.dmem q ∨ InRegions ((setUpScratches σ' off line).regions T) q ∨ (∃ i < T, ThreadWord σ'.tls i q) ∨
+    2 ≤ T ∧ LateOwn σ' T σ'.tls q → (InRange (scratchCell tb off) scratchCellBytes q ∨ InRange (tb + addrOf workerIdDtpoffLabel) 8 q) ∨
+      InRange (lineBlock line).1 (lineBlock line).2 q ∨ ((σ.own q ∨ (m.dmem.get? q).isNone) ∧ ¬ σ'.own q)
   main : σ'.tls 0 = tb
   run : RtAt rt σ' m'.dmem
   file : FileAt I m'.dmem
@@ -565,7 +569,7 @@ theorem SetUp.of_post [Kraken.Labels] {I : Image} {rt : Runtime} {tb : BitVec 64
   refine {
     ready := hready
     places := .of_setup hc su hsta
-    warm := ⟨T, p, wp, setUpScratches σ' off line, hmain, rfl, hready, fun _ => .of_setup hc su hsta, fun q hq => ?_⟩
+    src := fun q hq => ?_
     main := hmain
     run := ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2.1⟩
     file := h.file.of_same (k.fixed h hl hs hI hsub)
@@ -576,11 +580,12 @@ theorem SetUp.of_post [Kraken.Labels] {I : Image} {rt : Runtime} {tb : BitVec 64
     random := hrnd
     saved := hpost.1.1
     kept := k }
-  have word : ∀ i < T, ThreadWord σ'.tls i q → SetUpMem σ σ' (σ.tls 0) off line m q := fun i hi hx => by
+  have word : ∀ i < T, ThreadWord σ'.tls i q → (InRange (scratchCell (σ.tls 0) off) scratchCellBytes q ∨ InRange (σ.tls 0 + addrOf workerIdDtpoffLabel) 8 q) ∨
+      InRange (lineBlock line).1 (lineBlock line).2 q ∨ ((σ.own q ∨ (m.dmem.get? q).isNone) ∧ ¬ σ'.own q) := fun i hi hx => by
     rcases Nat.eq_zero_or_pos i with rfl | h0
     · have hx := hx.resolve_right fun hx => absurd hx.1 (Nat.lt_irrefl 0)
       rw [hmain] at hx
-      exact .inl (.inr (.inl hx))
+      exact .inl (.inr hx)
     · have := (hw i h0 hi).2.2.1 q hx
       exact .inr (.inr ⟨this.1, this.2.2.1⟩)
   rcases hq with hq | hq | ⟨i, hi, hq⟩ | ⟨-, hq⟩
@@ -608,6 +613,57 @@ theorem SetUp.of_post [Kraken.Labels] {I : Image} {rt : Runtime} {tb : BitVec 64
       exact .inr (.inr ⟨this.1, this.2.1⟩)
     · exact word i hi (.inr ⟨h0, l, hl', hq⟩)
     · exact word i hi (.inl hq)
+
+/-- **The pool's bytes after the setup** are in `SetUpMem`. -/
+theorem SetUp.mem [Kraken.Labels] {I : Image} {rt : Runtime} {tb : BitVec 64} {off S : Nat} {line : BitVec 64 × Nat} {σ σ' : RtState} {T : Nat}
+    {p wp : BitVec 64} {m m' : MachineData} (su : SetUp I rt S σ σ' tb off line T p wp m m') {q : BitVec 64}
+    (hq : PoolMem p wp T m'.dmem q ∨ InRegions ((setUpScratches σ' off line).regions T) q ∨ (∃ i < T, ThreadWord σ'.tls i q) ∨ 2 ≤ T ∧ LateOwn σ' T σ'.tls q) : SetUpMem σ σ' tb off line m q :=
+  (su.src q hq).imp_left fun hq => hq.elim .inl fun hq => .inr (.inl hq)
+
+/-- **The pool's bytes after the setup are off what no dispatch writes**, if `TABLES`' buffers were live before it and are none of the dispatcher's line: the setup's
+new memory was the runtime's or unmapped, and the image is neither. -/
+theorem SetUp.still_off [Kraken.Labels] {I : Image} {rt : Runtime} {tb : BitVec 64} {off S : Nat} {line : BitVec 64 × Nat} {σ σ' : RtState} {T : Nat}
+    {p wp : BitVec 64} {m m' : MachineData} (su : SetUp I rt S σ σ' tb off line T p wp m m') (h : ColdAt I rt σ tb off line m) (hl : ImageLink I tb)
+    (hI : setupImage.Sub I) (hs : HasStatics I)
+    (hg : ∀ b ∈ gPowBlocks m'.dmem, b ∈ σ.live) (hline : ∀ q, InRange (lineBlock line).1 (lineBlock line).2 q → ¬ InRegions (gPowBlocks m'.dmem) q) {q : BitVec 64}
+    (hq : PoolMem p wp T m'.dmem q ∨ InRegions ((setUpScratches σ' off line).regions T) q ∨ (∃ i < T, ThreadWord σ'.tls i q) ∨ 2 ≤ T ∧ LateOwn σ' T σ'.tls q) : ¬ Still tb m'.dmem q := by
+  have obj : ∀ {o : Obj}, o.In I → o ≠ .cell (scratchDtpoffLabel, scratchCellBytes) → o ≠ .cell (workerIdDtpoffLabel, 8) → ¬ InRange (o.at tb).1 (o.at tb).2 q := by
+    intro o ho h1 h2 hin
+    have hi := h.image _ (Obj.region (tb := tb) ho)
+    have hoff := (hi.2 q hin)
+    rcases su.src q hq with (hq | hq) | hq | ⟨hq, -⟩
+    · rw [scratchCell_obj h.loader.scratch] at hq
+      exact obj_disjoint hl ho (setupObj_in hI (o := .cell (scratchDtpoffLabel, scratchCellBytes)) (by decide +kernel)) h1 hin hq
+    · exact obj_disjoint hl ho (setupObj_in hI (o := .cell (workerIdDtpoffLabel, 8)) (by decide +kernel)) h2 hin hq
+    · have h0 : 0 < line.2 := Nat.pos_of_ne_zero fun h0 ↦ by simp [InRange, lineBlock, h0] at hq
+      exact hoff.2 _ ((h.scratch 0 Nat.one_pos).2.1 h0) hq
+    · exact not_taken (BarFix.mapped hi.1 hin) hoff.1 hq
+  rintro (⟨b, hb, hin⟩ | ⟨l, hl', hin⟩ | hin)
+  · have hlv := hg b hb
+    rcases su.src q hq with hq | hq | ⟨hq, -⟩
+    · obtain ⟨o, ho, ho'⟩ : ∃ o ∈ setupObjs, InRange (o.at tb).1 (o.at tb).2 q := by
+        rcases hq with hq | hq
+        · rw [scratchCell_obj h.loader.scratch] at hq
+          exact ⟨.cell (scratchDtpoffLabel, scratchCellBytes), by decide +kernel, hq⟩
+        · exact ⟨.cell (workerIdDtpoffLabel, 8), by decide +kernel, hq⟩
+      exact ((h.image _ (Obj.region (setupObj_in hI ho))).2 q ho').2 b hlv hin
+    · exact hline q hq ⟨b, hb, hin⟩
+    · have e : b.1 + BitVec.ofNat 64 (q - b.1).toNat = q := by
+        rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+      have h1 := h.run.2.1.1 b hlv _ hin
+      have h2 := (h.run.2.1.2.2 b hlv).1 _ hin
+      rw [e] at h1 h2
+      exact not_taken h2 h1 hq
+  · exact obj (o := .static l) (hs.statics l hl') nofun nofun hin
+  · exact obj (o := .cell (spawnHooksDtpoffLabel, 16)) hs.hooks (by decide +kernel) (by decide +kernel) hin
+
+/-- **The pool after the setup is between two dispatches**, under the same conditions. -/
+theorem SetUp.warm [Kraken.Labels] {I : Image} {rt : Runtime} {tb : BitVec 64} {off S : Nat} {line : BitVec 64 × Nat} {σ σ' : RtState} {T : Nat}
+    {p wp : BitVec 64} {m m' : MachineData} (su : SetUp I rt S σ σ' tb off line T p wp m m') (h : ColdAt I rt σ tb off line m) (hl : ImageLink I tb)
+    (hI : setupImage.Sub I) (hs : HasStatics I)
+    (hg : ∀ b ∈ gPowBlocks m'.dmem, b ∈ σ.live) (hline : ∀ q, InRange (lineBlock line).1 (lineBlock line).2 q → ¬ InRegions (gPowBlocks m'.dmem) q) :
+    PoolWarm σ' tb (tb + addrOf workerIdDtpoffLabel) off (SetUpMem σ σ' tb off line m) m'.dmem :=
+  ⟨T, p, wp, setUpScratches σ' off line, su.main, rfl, su.ready, fun _ => su.places, fun _ hq => ⟨su.mem hq, su.still_off h hl hI hs hg hline hq⟩⟩
 
 /-! ## The two setups on a host -/
 

@@ -104,16 +104,21 @@ structure Full (E : RunCfg) : Prop where
 
 end RunCfg
 
-/-- **A claim's ghost run** (`ClaimStep`). -/
-def claimCfg [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W : BitVec 64 → Prop) (m : MachineData) : RunCfg where
-  tr := ClaimStep rt S tb R W m
-  rt := ghostRt rt S tb R W m
+/-- **A claim's ghost run** (`ClaimStep`), with the bytes `X` that it may not use, and the shared blocks `H` that it may only read. -/
+def claimCfgX [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W X : BitVec 64 → Prop) (H : List (BitVec 64 × Nat)) (m : MachineData) : RunCfg where
+  tr := ClaimStep rt S tb R W X H m
+  rt := ghostRt rt S tb R W X m
   Rd := GRd S R W m
-  Wr := GWr S W m
+  Wr := GWr S W H m
+  Frozen := fun _ q ↦ InWords H q
   RB := fun q ↦ R q ∨ W q
   WB := W
   Stk := scratchRet m S
   Stp := AtAllocFailure
+
+/-- A claim's ghost run with no such bytes and no shared block. -/
+abbrev claimCfg [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W : BitVec 64 → Prop) (m : MachineData) : RunCfg :=
+  claimCfgX rt S tb R W (fun _ ↦ False) [] m
 
 /-- **The program's own run.** -/
 def seqCfg [Host] (rt : Runtime) : RunCfg where
@@ -224,11 +229,12 @@ theorem seq_ok {rt : Runtime} (hm : ∀ S, rt.budget ≤ S → MallocSpec rt S) 
   memset S hS m h := hms S hS m h.1.1
 
 /-- Steps within the claim's bytes leave the marks, so the bytes that the claim may read and write stay the same. -/
-private theorem claim_run {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W : BitVec 64 → Prop} {m : MachineData} {s : MachineState}
-    {P : MachineState → Prop} (h : Eventually (step1Acc (GRd S R W m s.data.dmem) (GWr S W m s.data.dmem) Host.exe) P s) :
-    Eventually (ClaimStep rt S tb R W m) P s := by
-  have key : ∀ d₀ s, Eventually (step1Acc (GRd S R W m d₀) (GWr S W m d₀) Host.exe) P s →
-      (∀ q, InHole q → s.data.dmem.get? q = d₀.get? q) → Eventually (ClaimStep rt S tb R W m) P s := by
+private theorem claim_run {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W X : BitVec 64 → Prop} {m : MachineData} {s : MachineState}
+    {H : List (BitVec 64 × Nat)}
+    {P : MachineState → Prop} (h : Eventually (step1Acc (GRd S R W m s.data.dmem) (GWr S W H m s.data.dmem) Host.exe) P s) :
+    Eventually (ClaimStep rt S tb R W X H m) P s := by
+  have key : ∀ d₀ s, Eventually (step1Acc (GRd S R W m d₀) (GWr S W H m d₀) Host.exe) P s →
+      (∀ q, InHole q → s.data.dmem.get? q = d₀.get? q) → Eventually (ClaimStep rt S tb R W X H m) P s := by
     intro d₀ s h
     induction h with
     | done s hq => exact fun _ ↦ .done _ hq
@@ -238,28 +244,29 @@ private theorem claim_run {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W : BitVe
         unfold Marked
         rw [hd _ (mark_at q).1]
       have hR : GRd S R W m s.data.dmem = GRd S R W m d₀ := funext fun q ↦ propext (or_congr .rfl (hm q))
-      have hW : GWr S W m s.data.dmem = GWr S W m d₀ := funext fun q ↦ propext (and_congr .rfl (or_congr .rfl (or_congr .rfl (hm q))))
+      have hW : GWr S W H m s.data.dmem = GWr S W H m d₀ := funext fun q ↦ propext (and_congr .rfl (or_congr .rfl (or_congr .rfl (and_congr (hm q) .rfl))))
       refine .step _ (fun s' ↦ mid s' ∧ ∀ q, InHole q → s'.data.dmem.get? q = d₀.get? q) (ghost_lift ?_) fun s' h' ↦ ih s' h'.1 h'.2
       rw [hR, hW]
       exact Quiet.allAcc_imp (fun s' h' ↦ ⟨h'.1, fun q hq ↦ (h'.2 q fun hw ↦ hw.1 hq).trans (hd q hq)⟩) (step1Acc_frame hs)
   exact key _ s h fun _ _ ↦ rfl
 
 /-- **A claim's ghost run is one**, its bytes off the hole. -/
-theorem claim_ok {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W : BitVec 64 → Prop} {m : MachineData}
-    (hh : ∀ q, GBase S R W m q → ¬ InHole q) : (claimCfg rt S tb R W m).Ok where
+theorem claim_ok {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W X : BitVec 64 → Prop} {H : List (BitVec 64 × Nat)} {m : MachineData}
+    (hh : ∀ q, GBase S R W X m q → ¬ InHole q) : (claimCfgX rt S tb R W X H m).Ok where
   stop _ h := h
   run _ _ h := claim_run h
   own _ q h := .inl (h.imp_right .inl)
   ownW _ q h := ⟨hh q (.inl (.inr (.inl h))), .inl h⟩
   stk _ q h := ⟨.inl (.inr (.inr (.inl h))), hh q (.inl (.inr (.inr (.inl h)))), .inr (.inl h)⟩
   live σ d hi _ q hq := by
-    have h : GInv S tb R W m σ d := hi
-    exact ⟨.inr (h.marked.mpr hq), fun _ ↦ ⟨fun hq' ↦ ((h.own q).mp (h.hole q hq')).2 hq, .inr (.inr (h.marked.mpr hq))⟩⟩
+    have h : GInv S tb R W X m σ d := hi
+    exact ⟨.inr (h.marked.mpr hq), fun hf ↦ ⟨fun hq' ↦ ((h.own q).mp (h.hole q hq')).2 hq, .inr (.inr ⟨h.marked.mpr hq, hf⟩)⟩⟩
   got _ l hl hne q hq := .inl (.inr (.inr (.inr (.inl ⟨l, hl, hne, hq⟩))))
   malloc S' hS σ m₁ h := ghost_malloc (rt := rt) hS σ m₁ h
   calloc S' hS σ m₁ h := ghost_calloc (rt := rt) hS σ m₁ h
-  realloc S' hS σ n0 m₁ h := ghost_realloc (rt := rt) hS σ n0 m₁ ⟨⟨h.1.1, h.1.2.1, h.1.2.2.2.1, h.1.2.2.2.2.1⟩, h.2⟩
-  free S' hS σ n m₁ h := ghost_free (rt := rt) hS σ n m₁ ⟨⟨h.1.1, h.1.2.1, h.1.2.2.2.1⟩, h.2⟩
+  realloc S' hS σ n0 m₁ h := ghost_realloc (rt := rt) hS σ n0 m₁ ⟨⟨h.1.1, h.1.2.1, h.1.2.2.2.1, h.1.2.2.2.2.1⟩, h.2,
+    notH h.1.1 h.1.2.1 h.1.2.2.2.2.2⟩
+  free S' hS σ n m₁ h := ghost_free (rt := rt) hS σ n m₁ ⟨⟨h.1.1, h.1.2.1, h.1.2.2.2.1⟩, h.2, notH h.1.1 h.1.2.1 h.1.2.2.2.2⟩
   memcpy S' hS m₁ h := .step _ _ (.inl (.inr (.inl ⟨S', hS, rfl, h.1.1.1, h.1.1.2.1, h.1.1.2.2,
     fun q hq ↦ hq.elim (h.1.2.1 q) fun hq ↦ stk_rd (h.2 q hq), fun q hq ↦ hq.elim (h.1.2.2 q) fun hq ↦
       stk_wr hh (h.2 q (Nat.lt_of_lt_of_le hq (Nat.le_add_right _ _))), fun _ h ↦ h⟩))) fun _ h ↦ .done _ h
@@ -270,12 +277,16 @@ theorem claim_ok {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W : BitVec 64 → 
     fun q hq ↦ stk_rd (h.2 q hq), fun q hq ↦ hq.elim (h.1.2 q) fun hq ↦
       stk_wr hh (h.2 q (Nat.lt_of_lt_of_le hq (Nat.le_add_right _ _))), fun _ h ↦ h⟩))))) fun _ h ↦ .done _ h
 where
+  notH {S' : Nat} {σ : RtState} {m₁ : MachineData} {b : BitVec 64 × Nat} (hp : RtPre (ghostRt rt S tb R W X m) S' σ m₁) (hb : b ∈ σ.live)
+      (hf : ∀ q, InRange b.1 b.2 q → ¬ InWords H q) : b ∉ H := fun h ↦
+    have hs : InRange b.1 b.2 b.1 := by unfold InRange; rw [BitVec.sub_self]; exact (hp.2.2.1.2.2 b hb).2.2.2.2.1
+    hf b.1 hs ⟨b, h, hs⟩
   stk_rd {d : DataMem} {q : BitVec 64} (h : scratchRet m S q) : GRd S R W m d q := .inl (.inr (.inr (.inl h)))
-  stk_wr {d : DataMem} {q : BitVec 64} (hh : ∀ q, GBase S R W m q → ¬ InHole q) (h : scratchRet m S q) : GWr S W m d q :=
+  stk_wr {d : DataMem} {q : BitVec 64} (hh : ∀ q, GBase S R W X m q → ¬ InHole q) (h : scratchRet m S q) : GWr S W H m d q :=
     ⟨hh q (.inl (.inr (.inr (.inl h)))), .inr (.inl h)⟩
 
 /-- **No call takes a byte of a claim's ghost memory away** (`GInv.kept`). -/
-theorem claim_full {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W : BitVec 64 → Prop} {m : MachineData} : (claimCfg rt S tb R W m).Full where
+theorem claim_full {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W X : BitVec 64 → Prop} {H : List (BitVec 64 × Nat)} {m : MachineData} : (claimCfgX rt S tb R W X H m).Full where
   kept h h' hl' hG hk := GInv.kept h h' hl' hG hk
 
 end

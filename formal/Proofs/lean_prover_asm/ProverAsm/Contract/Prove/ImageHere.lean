@@ -57,7 +57,7 @@ private theorem start_ne : ∀ l ∈ startStatics, Obj.static l ≠ .cell (scrat
 variable [Kraken.Labels] {I : Image} {S : Nat} {σ : RtState} {tb : BitVec 64} {off : Nat} {m : MachineData} {q : BitVec 64}
 
 /-- What the threads' code only reads is in the read-only part of the image. -/
-theorem threadRo_fixed (hs : setupImage.Sub I) (hq : ThreadRo q) : ∃ r ∈ I.fixed, InRange r.1 r.2 q := by
+theorem threadRo_sub (hs : setupImage.Sub I) (hq : ThreadRo q) : ∃ r ∈ I.fixed, InRange r.1 r.2 q := by
   obtain ⟨t1, t2, t3, t7⟩ := worker_reads
   rcases hq with (⟨l, hl, hq⟩ | hq | hq) | ⟨l, hl, hq⟩
   · exact ⟨_, got_fixed (hs.got (t7 l hl)), hq⟩
@@ -73,7 +73,7 @@ theorem byte (h : ImageHere I S σ tb off m) {r : BitVec 64 × Nat} (hr : r ∈ 
   ⟨BarFix.mapped (h.image r hr).1 hq, ((h.image r hr).2 q hq).1, (h.link.got hr).at_byte hq, fun hs ↦ h.stk q hs ⟨r, hr, hq⟩, ((h.image r hr).2 q hq).2⟩
 
 /-- **What the threads' code only reads** is in the read-only part of the image. -/
-theorem threadRo (h : ImageHere I S σ tb off m) (hq : ThreadRo q) : ∃ r ∈ I.fixed, InRange r.1 r.2 q := threadRo_fixed h.sub hq
+theorem threadRo (h : ImageHere I S σ tb off m) (hq : ThreadRo q) : ∃ r ∈ I.fixed, InRange r.1 r.2 q := threadRo_sub h.sub hq
 
 /-- **The words that the threads' code reads** have their values. -/
 theorem threadImage (h : ImageHere I S σ tb off m) : ThreadImage m.dmem := by

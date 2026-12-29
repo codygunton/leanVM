@@ -27,7 +27,7 @@ theorem ready_open (h : RtPre (sharedRt rt (readyVocab tb cell off σs ms).Sh (f
     ∃ (r : RtState) (H H₁ : BitVec 64 → Prop) (tbl : Option GPowHdr), σ = view r H (fun _ ↦ False) ∧ RtPre rt S r m ∧
       ReadySharedAt tb cell off σs ms r m.dmem H₁ ∧ DlogTableAt r m.dmem tbl ∧
       (∀ q, H₁ q ∨ TableMem tbl q → ¬ scratchRet m S q) ∧ ∀ q, ¬ σ.own q → ¬ r.own q ∧ ¬ H₁ q ∧ ¬ TableMem tbl q := by
-  obtain ⟨r, H, rfl, hr, ⟨H₁, H₂, h1, ⟨tbl, h2, hH₂, -⟩, hH⟩, -, hoff⟩ := rtPre_unview h
+  obtain ⟨r, H, rfl, hr, ⟨H₁, H₂, h1, ⟨tbl, h2, hH₂, -⟩, -, hH⟩, -, hoff⟩ := rtPre_unview h
   have sub : ∀ {q}, H₁ q ∨ TableMem tbl q → HeldMem r H q := fun hq ↦ .inl ((hH _).2 (hq.imp_right (hH₂ _).2))
   exact ⟨r, H, H₁, tbl, rfl, hr, h1, h2, fun q hq ↦ hoff q (.inl (sub hq)), fun q hq ↦
     ⟨fun ho ↦ hq (.inl ho), fun hx ↦ hq (.inr (.inl (sub (.inl hx)))), fun hx ↦ hq (.inr (.inl (sub (.inr hx))))⟩⟩

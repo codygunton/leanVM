@@ -26,7 +26,7 @@ open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Build.X64 (gPowTablesLabel gPowBlocks GPowTablesAt)
 open ProverAsm.Statement.TranscriptTier (VecHdr)
-open ProverAsm.Commit.X64.Ood.Entry (Still Lent Quieted OodStop OodEntry proofHdr_eq reg_off held_reg itR)
+open ProverAsm.Commit.X64.Ood.Entry (Lent Quieted OodStop OodEntry proofHdr_eq reg_off held_reg itR)
 open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 
 @[expose] public section
@@ -150,6 +150,31 @@ theorem PoolWarm.places {tb : BitVec 64} {off : Nat} {M : BitVec 64 → Prop} (h
   · rw [(hs i hi).1, ho] at hq
     rw [(hs 0 (by omega)).1]
     exact hc i h0 hi q hq
+
+/-- **What a warm pool's threads write or keep is off what no dispatch writes** (`Still`), at any names of the pool. -/
+theorem PoolWarm.still_off {tb : BitVec 64} {off : Nat} {M : BitVec 64 → Prop} (h : PoolWarm σ tb cell off M d)
+    (hP : PoolReady σ T pool wp cell sc d) (ho : sc.off = off) {p : BitVec 64}
+    (hp : PoolMem pool wp T d p ∨ InRegions (sc.regions T) p ∨ (∃ i < T, ThreadWord sc.tbs i p) ∨
+      2 ≤ T ∧ LateOwn σ T sc.tbs p) : ¬ Still tb d p := by
+  obtain ⟨T', pool', wp', sc', -, h0, h3, -, hin⟩ := h
+  have ho := ho.trans h0.symm
+  obtain ⟨rfl, hb, hs⟩ := poolReady_names h3 hP ho
+  refine (hin p ?_).2
+  rcases hp with hp | ⟨r, hr, hp⟩ | ⟨i, hi, hp⟩ | ⟨h2, hp⟩
+  · obtain ⟨rfl, rfl⟩ := hb hp.1
+    exact .inl hp
+  · obtain ⟨i, hi, hr⟩ := List.mem_flatMap.mp hr
+    rw [(hs i (List.mem_range.mp hi)).1, (hs i (List.mem_range.mp hi)).2, ho] at hr
+    exact .inr (.inl ⟨r, List.mem_flatMap.mpr ⟨i, hi, hr⟩, hp⟩)
+  · unfold ThreadWord at hp
+    rw [(hs i hi).1] at hp
+    exact .inr (.inr (.inl ⟨i, hi, hp⟩))
+  · refine .inr (.inr (.inr ⟨h2, ?_⟩))
+    rcases hp with ⟨i, h0, hi, hp⟩ | ⟨i, h0, hi, hp⟩
+    · rw [(hs i hi).1] at hp
+      exact .inl ⟨i, h0, hi, hp⟩
+    · rw [(hs i hi).1] at hp
+      exact .inr ⟨i, h0, hi, hp⟩
 
 /-- What a dispatch and the pool's threads use is of `WarmMem` or in a static of the image. -/
 theorem shared_warm (hP : PoolReady σ T pool wp cell sc d) {q : BitVec 64} (h : Shared σ T pool wp cell sc d q) :
@@ -328,10 +353,46 @@ theorem ReadyOff.dispatch (hl : LinkOk proveImage)
     · exact PoolReady.tlsByte hP' hi hx
     · have := himg r (List.mem_append_right _ hr)
       exact ⟨BarFix.mapped this.1 hx, (this.2 p hx).1⟩
+  -- the pool's new bytes are off what no dispatch writes
+  have hS0 : ∀ p, Still (sc.tbs 0) m.dmem p → ¬ σ.own p ∧ (m.dmem.get? p).isSome ∧ ¬ InRegions freed p := by
+    rintro p (hx | hx | hx)
+    · exact ⟨(h.safe p (.inr (.inr hx))).1, h.map p (.inr (.inr hx)), (hoff p (.inl hx)).2⟩
+    · have hns := h.ready_src hx
+      refine ⟨fun hy => hns (.inl hy), ?_, fun ⟨b, hb, hy⟩ => hns (.inr (.inr ⟨b, hfl b hb, hy⟩))⟩
+      by_contra hy
+      exact hns (.inr (.inl (by simpa using hy)))
+    · obtain ⟨h1, h2⟩ := h.image _ (List.mem_append_right _ (List.mem_map.mpr ⟨_, proveImage_statics.hooks, rfl⟩))
+      exact ⟨(h2 p hx).1, BarFix.mapped h1 hx, fun ⟨b, hb, hy⟩ => (h2 p hx).2 b (hfl b hb) hy⟩
+  have hst : ∀ p, PoolMem pool wp T m'.dmem p ∨ InRegions (({ sc with lines := lines } : Scratches).regions T) p ∨
+      (∃ i < T, ThreadWord sc.tbs i p) ∨ 2 ≤ T ∧ LateOwn σ' T sc.tbs p → ¬ Still (sc.tbs 0) m'.dmem p := by
+    intro p hp hx
+    have hx : Still (sc.tbs 0) m.dmem p := by
+      unfold Still at hx ⊢
+      rwa [hgs] at hx
+    refine h.warm.still_off hP rfl ?_ hx
+    rcases hp with hp | ⟨r, hr, hp⟩ | hp | ⟨h2, hp⟩
+    · rcases hD.2.2.2.1 p hp with hy | ⟨i, h0, hi, hy⟩
+      · exact .inl hy
+      · exact .inr (.inr (.inr ⟨by omega, .inl ⟨i, h0, hi, .inl hy⟩⟩))
+    · obtain ⟨i, hi, hr⟩ := List.mem_flatMap.mp hr
+      have hi := List.mem_range.mp hi
+      rcases List.mem_cons.mp hr with rfl | hr
+      · exact .inr (.inl (cell_regions hi hp))
+      · obtain rfl := List.mem_singleton.mp hr
+        obtain ⟨h1, h2, h3⟩ := hS0 p hx
+        rcases hD.2.2.2.2.1 i hi p hp with (hy | hy | ⟨j, hj, hy⟩) | hy
+        · exact (h1 hy).elim
+        · exact (isNone_not_some hy h2).elim
+        · exact .inr (.inl (line_regions hj hy))
+        · exact (h3 hy).elim
+    · exact .inr (.inr (.inl hp))
+    · refine .inr (.inr (.inr ⟨h2, ?_⟩))
+      unfold LateOwn at hp ⊢
+      rwa [hthr.2] at hp
   have hw : PoolWarm σ' (sc.tbs 0) cell sc.off (WarmMem σ' T pool wp { sc with lines := lines } cell m'.dmem)
       m'.dmem := PoolWarm.of_dispatchRt hD (fun h2 => (h.warm.places hP rfl h2).of_dispatchRt h2 h.live hP hD
         fun q hq => ⟨fun hx => hfw q hq (.inl (.inl hx)), fun j j0 hj hx =>
-          hfw q hq (.inr (.inr ⟨h2, .inl ⟨j, j0, hj, .inl hx⟩⟩))⟩) fun p hp => .inl hp
+          hfw q hq (.inr (.inr ⟨h2, .inl ⟨j, j0, hj, .inl hx⟩⟩))⟩) fun p hp => ⟨.inl hp, hst p hp⟩
   have hR := h.ready
   refine ⟨hseg, ⟨?_, hw, fun p hp => ⟨(hkind p hp).2, ?_⟩, fun p hp => (hkind p hp).1, himg, hla'⟩, fun q hq => ?_,
     fun q hq => ?_⟩
@@ -422,7 +483,7 @@ theorem ready_commit (hl : LinkOk proveImage) (hS : 8 ≤ S)
     (hto : ∀ q, InRegions (gPowBlocks m.dmem) q → PoolOff σ T pool wp sc m.dmem q)
     (hco : ∀ q, WarmMem σ T pool wp sc cell m.dmem q ∨ ReadyByte q → ¬ CodeByte S m q)
     (hbs : ∀ q, InRegions bs q → ¬ WarmMem σ T pool wp sc cell m.dmem q) (hbl : ∀ b ∈ bs, b ∈ σ.live)
-    (hst : Still S σ m bs σ3 m3) (hpv : ∀ q, InRegions (pv.block 1) q → Lent σ m bs q) (hr : rspOf m3 = rspOf m)
+    (hst : ProverAsm.Commit.X64.Ood.Entry.Still S σ m bs σ3 m3) (hpv : ∀ q, InRegions (pv.block 1) q → Lent σ m bs q) (hr : rspOf m3 = rspOf m)
     (hc : CommitPre rt S σ3 T pool wp cell sc proveCommitLoc msg m3)
     (ho : OodEntry S σ3 T pool wp cell sc msg sponge proof pv p0 m3)
     (hq : OodStop rt S σ3 T pool wp cell sc msg sponge proof m3 m') :

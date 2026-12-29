@@ -26,7 +26,7 @@ namespace ProverAsm.Contract.Prove.EntryImage
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Prove ProverAsm.Model.End
 open ProverAsm.Statement.Commit.X64 (InRegions)
-open ProverX64V3Clmul.Hints (DlogTableAt GPowHdr)
+open ProverX64V3Clmul.Hints (GPowHdr)
 open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Statement (AtAllocFailure)
 open ProverX64V3Clmul.Shim
@@ -131,8 +131,8 @@ theorem prove_to_execution {Trace Block : Type} {C : Callees (EntryTypes Trace B
     {Rel : OnceRel Trace Block} {tb cell : BitVec 64} {off k k' So Sc : Nat} {M : BitVec 64 → Prop}
     {t : Option GPowHdr} (he : EntryHyp b x R)
     (himg : CallImage proveImage b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hh : HoleUnmapped b.m0.dmem)
-    (hr : ReadyState b.σ₀ tb cell off M b.m0.dmem) (hs : MemSafe proveImage b.σ₀ M)
-    (hm : ∀ p, M p → (b.m0.dmem.get? p).isSome) (ht : DlogTableAt b.σ₀ b.m0.dmem t)
+    (hr : ReadyCall b.σ₀ tb cell off M t b.m0.dmem) (hs : MemSafe proveImage b.σ₀ M)
+    (hm : ∀ p, M p → (b.m0.dmem.get? p).isSome)
     (hcw : cell = tb + addrOf workerIdDtpoffLabel) (hR : ∀ p, R p → ¬ InHole p)
     (hcall : ∀ q, HeldMem b.σ₀ (sharedMem tb M t) q → ¬ CallByte (frameSize + b.S) 1 R b.buf b.cap b.m0 q)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
@@ -151,7 +151,7 @@ theorem prove_to_execution {Trace Block : Type} {C : Callees (EntryTypes Trace B
               (fun p ↦ False ∨ HeldMem σ (sharedMem tb M t) p) m st.data ∧ st.data.df = false ∧
             (readyVocab tb cell off b.σ₀ b.m0).Sh.At σ' st.data.dmem H')) ∨ Final C b x st)
       ⟨b.m0, Host.addrOf b.k⟩ := by
-  refine (prove_to_cpu_prove (C := C) he himg hh hr hs hm ht hcw hR hcall hp hstart hfree hdrop).bind fun st h ↦ ?_
+  refine (prove_to_cpu_prove (C := C) he himg hh hr hs hm hcw hR hcall hp hstart hfree hdrop).bind fun st h ↦ ?_
   rcases h with ⟨hpc, σ, program, bl, h1, h2, h3⟩ | h
   · rw [show st = ⟨st.data, Kraken.label! cpuProveLabel⟩ from by rw [← hpc]]
     refine (cpu_prove_to_execution (C := C) (XR := XR) hp' hpw h2 h3 hrun (hone σ program bl st.data h3) hmc hfree' hSo

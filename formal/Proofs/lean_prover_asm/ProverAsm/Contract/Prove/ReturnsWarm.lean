@@ -148,8 +148,8 @@ theorem ReadyState.poolSt (h : ReadyState σ tb cell off M d) :
     ∃ P : PoolSt, P.At σ tb cell off d ∧ ∀ p, P.mem σ d p → M p := by
   rcases h.pool with h | ⟨T, pool, wp, sc, h1, h2, h3, -, h4⟩
   · obtain ⟨line, h1, h2⟩ := h.scratch
-    exact ⟨.cold line, ⟨h.once, h1⟩, h2⟩
-  · refine ⟨.warm T pool wp sc, ⟨h1, h2, h3⟩, fun p hp => h4 p ?_⟩
+    exact ⟨.cold line, ⟨h.once, h1⟩, fun p hp => (h2 p hp).1⟩
+  · refine ⟨.warm T pool wp sc, ⟨h1, h2, h3⟩, fun p hp => (h4 p ?_).1⟩
     rcases hp with hp | hp | ⟨i, -, hi, hp⟩ | hp
     · exact .inl hp
     · exact .inr (.inl hp)

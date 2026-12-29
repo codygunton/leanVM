@@ -18,7 +18,7 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Build.X64 (gPowTablesLabel gPowBlocks GPowTablesAt)
 open ProverAsm.Contract.Layout (traceBlocks TablesApart)
 open ProverAsm.Statement.TranscriptTier (VecHdr)
-open ProverAsm.Commit.X64.Ood.Entry (Still Lent OodStop OodEntry LendOff itR)
+open ProverAsm.Commit.X64.Ood.Entry (Lent OodStop OodEntry LendOff itR)
 open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 
 @[expose] public section
@@ -157,7 +157,7 @@ theorem ready_from2656 (hS : 8 ≤ S) (h : At2656 rt S σ T pool wp cell sc msg 
     (hI : CallImage proveImage σe (sc.tbs 0) sc.off n unit R buf cap me)
     (hin : ∀ q, CodeByte S m q → CallByte n unit R buf cap me q)
     (hR : ReadyAt σ (sc.tbs 0) cell sc.off (WarmMem σ T pool wp sc cell m.dmem) m)
-    (hst : Still S σ m (traceBlocks m.dmem (frameAt m 536)) σ3 m3)
+    (hst : ProverAsm.Commit.X64.Ood.Entry.Still S σ m (traceBlocks m.dmem (frameAt m 536)) σ3 m3)
     (hpv : ∀ q, InRegions (pv.block 1) q → Lent σ m (traceBlocks m.dmem (frameAt m 536)) q)
     (hr : rspOf m3 = rspOf m) (hc : CommitPre rt S σ3 T pool wp cell sc proveCommitLoc msg m3)
     (ho : OodEntry S σ3 T pool wp cell sc msg sponge proof pv p0 m3)

@@ -90,7 +90,7 @@ theorem locals_shared : ∀ l ∈ proveImage.locals, l = (scratchDtpoffLabel, sc
 /-- **The image's statics and the dispatcher's thread-locals are in the shared memory.** -/
 theorem image_shared (ho : ScratchDtpoff off) (h : (readyVocab tb cell off σs ms).Sh.At σ m.dmem H)
     (hq : InRegions (proveImage.writable ++ proveImage.cells tb) q) : H q := by
-  obtain ⟨H₁, H₂, ⟨⟨M, hr, hH₁⟩, -, hcw, -⟩, ⟨t, -, hH₂, -⟩, hH⟩ := h
+  obtain ⟨H₁, H₂, ⟨⟨M, hr, hH₁⟩, -, hcw, -⟩, ⟨t, -, hH₂, -⟩, -, hH⟩ := h
   have hS : StatByte tb q → H q := fun hx ↦ (hH q).mpr (.inl ((hH₁ q).mpr (.inr hx)))
   have hO : OwnThread tb cell off q → H q := fun hx ↦ (hH q).mpr (.inl ((hH₁ q).mpr (.inl (hr.thread q hx))))
   obtain ⟨r, hr, hx⟩ := hq
@@ -139,7 +139,7 @@ theorem warm_shared (h : (readyVocab tb cell off σs ms).Sh.At σ m.dmem H)
         List.mem_cons_of_mem _ List.mem_cons_self⟩, hin⟩)), hin⟩
     · exact ⟨_, hT _ ⟨b, hw, hin⟩, hin⟩
   refine ⟨hb, fun q hq ↦ ?_⟩
-  obtain ⟨H₁, H₂, ⟨⟨M, hr, hH₁⟩, -, -, -⟩, -, hH⟩ := h
+  obtain ⟨H₁, H₂, ⟨⟨M, hr, hH₁⟩, -, -, -⟩, -, -, hH⟩ := h
   have hS : StatByte tb q → H q := fun hx ↦ (hH q).mpr (.inl ((hH₁ q).mpr (.inr hx)))
   rcases hq with hq | (hq | ⟨r, hr', hx⟩ | hq | ⟨i, hi, hq⟩) | ⟨b, hbl, hw, hx⟩
   · exact .inl hq
@@ -192,7 +192,7 @@ theorem warmBase_shared (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S σ 
       ProveExecutionHeldPre (warmHold σ tb T pool wp sc mx.dmem) shimRepr XR rt S σ x program bl e ks ebl kbl ρ mx := by
   obtain ⟨hpre, hsh, hbl, hsc, hrd, hin⟩ := h
   have hsh1 : (readyVocab tb cell off σs ms).Sh.At σ mx.dmem H := hsh.1
-  obtain ⟨H₁, H₂, h1, -, hH⟩ := id hsh1
+  obtain ⟨H₁, H₂, h1, -, -, hH⟩ := id hsh1
   obtain ⟨⟨M, hr, hH₁⟩, -, hcw, ht⟩ := h1
   have hM : ∀ p, M p → H p := fun p hp ↦ (hH p).mpr (.inl ((hH₁ p).mpr (.inl hp)))
   obtain ⟨T, pool, wp, sc, htb, hoff, hpr, hpl, hpm⟩ := hr.pool.resolve_left fun hc ↦ (ht.2 hwarm).2 hc.once
@@ -215,7 +215,7 @@ theorem warmBase_shared (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S σ 
     · have hs := hsh.2 q (.inl (image_shared himg.loader.scratch hsh1 ⟨r, hr, hq⟩))
       exact ⟨hs.1, fun hx ↦ hs.2 (reg mx .rsi, 216) (by simp) (h32 hx)⟩
   have hhole : HoleUnmapped mx.dmem := hsc.1.holeUnmapped hu
-  obtain ⟨hmeet, hF⟩ := warm_shared (tb := tb) hsh1 (fun p hp ↦ hM p (hpm p hp))
+  obtain ⟨hmeet, hF⟩ := warm_shared (tb := tb) hsh1 (fun p hp ↦ hM p (hpm p hp).1)
       (fun p hp ↦ hM p (hr.tablesMem p hp)) hla
   have hW : WarmBase σ mx tb off S 0 (fun _ ↦ False) 0 0 T pool wp cell sc := {
     image := himg'
@@ -225,7 +225,7 @@ theorem warmBase_shared (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S σ 
     inTask := hr.inTask
     hole := hhole
     cells := fun i hi q hq ↦ by
-      refine hfix (hin q (.inl (hM q (hpm q ?_))))
+      refine hfix (hin q (.inl (hM q (hpm q ?_).1)))
       rcases hq with hq | hq
       · exact .inr (.inl ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hq⟩)
       · exact .inr (.inr (.inl ⟨i, hi, hq⟩))

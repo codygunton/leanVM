@@ -927,6 +927,42 @@ theorem mem_safe (hF : HostFacts G C) (hT : ThreadFacts C) : MemSafe proveImage 
     have := rgN hq (by omega)
     omega
 
+/-- **What a dispatch writes is off what no dispatch writes**: the statics of the image, `SPAWN_HOOKS` and `TABLES`' buffers. -/
+theorem mem_still (hF : HostFacts G C) (hT : ThreadFacts C) {p : BitVec 64} (hb : ¬ InRegions (gPowBlocks (dW G C)) p)
+    (h : PoolMem pE wE 2 (dW G C) p ∨ InRegions ((scW C).regions 2) p ∨ (∃ i < 2, ThreadWord tbE i p) ∨ 2 ≤ 2 ∧ LateOwn σ2 2 tbE p) :
+    ¬ Still tbP (dW G C) p := by
+  have hat := mem_at hF hT (p := p) (by
+    rcases h with h | h | h | h
+    · exact .inl h
+    · exact .inr (.inl h)
+    · exact .inr (.inr (.inl h))
+    · exact .inr (.inr (.inr (.inl h))))
+  rintro (hx | ⟨l, hl, hx⟩ | hx)
+  · exact hb hx
+  · have hs := proveImage_statics.statics l hl
+    have h1 := static_rg hF hs hx
+    have h2 := static_at hF hs
+    omega
+  · have hk : ((spawnHooksDtpoffLabel, 16) : Label × Nat) ∈ warmLocals := start_mem (by decide +kernel)
+    have hx : InRange (tbE 0 + addrOf spawnHooksDtpoffLabel) 16 p := tb_eq ▸ hx
+    have h0 := local_at hT (i := 0) (by decide) hk hx
+    rcases h with h | ⟨r, hr, h⟩ | ⟨i, hi, h | ⟨hi0, l, hl, h⟩⟩ | ⟨-, h⟩
+    · have := pool_mem h
+      omega
+    · obtain ⟨i, hi, hr⟩ := List.mem_flatMap.mp hr
+      have hi : i < 2 := List.mem_range.mp hi
+      rcases List.mem_cons.mp hr with rfl | hr
+      · have h : InRange (scratchCell (tbE i) (C scratchDtpoffLabel)) scratchCellBytes p := h
+        rw [cell_eq hT i] at h
+        exact local_ne hT (by decide) hi hk scratch_mem (by decide +kernel) hx h
+      · obtain rfl := List.mem_singleton.mp hr
+        exact absurd h (no_line (i := i))
+    · exact local_ne hT (by decide) hi hk worker_mem (by decide +kernel) hx h
+    · have := local_at hT hi (start_mem hl) h
+      omega
+    · have := own_at hT h
+      omega
+
 /-! ## The ready state -/
 
 /-- **The statics are ready**, the pool between two dispatches with two threads. -/
@@ -958,6 +994,7 @@ theorem ready (hF : HostFacts G C) (hT : ThreadFacts C) :
   exact {
     topology := .inr ⟨2, by decide, topology_at hF⟩
     pool := .inr ⟨2, pE, wE, scW C, tb0, rfl, pool_ready hF hT, fun _ => pool_places hF hT, fun p hp => by
+      refine ⟨?_, mem_still hF hT (hblocks p) hp⟩
       rcases hp with h | h | h | h
       · exact .inl h
       · exact .inr (.inl h)
