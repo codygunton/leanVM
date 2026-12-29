@@ -48,6 +48,10 @@ theorem loop_edges : (edgeOk2 σc dl dc 13 wSl.S0 Pred.limA = true ∧ (dl.dirty
     (edgeOk2 σe ds dj 13 wSs.S1 (Pred.limA ++ [(13, 0, 8)]) = true ∧ (ds.dirty ++ Pred.limA).all (covered σe [] ds dj) = true) := by
   decide +kernel
 
+/-- An entry that went down (626). -/
+theorem down_edge : edgeOk2 [] dl dx 13 wSl.S0 Pred.limA = true ∧ (dl.dirty ++ Pred.limA).all (covered [] [] dl dx) = true := by
+  decide +kernel
+
 theorem loop_store : (∀ i < 8, findWrite 13 (0 + i) wSs.S1.mem = some (.var 144, i)) ∧
     ∀ i < 8, findWrite 13 (0 + i) wSs.S2.mem = some (.var 144, i) := by
   decide +kernel
@@ -86,7 +90,7 @@ theorem to_ds (G : Lib c) (h : Sta c p A j cp pp σ g st) (hG : LpG j cp pp g) (
 
 /-- **The step stored** (605): the next pass, or the end. -/
 theorem ds_step (G : Lib c) (h : Sta c p ds j cp pp σ g st) (hG : LpG j cp pp g) (hj : j < cp.toNat) (hN : j < p.N)
-    (h144 : g 144 = BitVec.ofNat 64 (stp c p.t p.u j)) (h145 : g 145 = pp + BitVec.ofNat 64 (8 * j))
+    (hle : curs c p.t j ≤ curs c p.u j) (h144 : g 144 = BitVec.ofNat 64 (stp c p.t p.u j)) (h145 : g 145 = pp + BitVec.ofNat 64 (8 * j))
     (kN : ∀ g' st', j + 1 < p.N → Sta c p dl (j + 1) cp pp σ g' st' → LpG (j + 1) cp pp g' →
       g' 142 = g' 109 + BitVec.ofNat 64 (8 * (j + 1)) → g' 143 = g' 65 + BitVec.ofNat 64 (8 * (j + 1)) → Eventually (step1 Host.exe) R st')
     (kE : ∀ g' st', Sta c p dj p.N cp pp σ g' st' → g' 141 = cp → g' 140 = pp → Eventually (step1 Host.exe) R st') :
@@ -119,7 +123,7 @@ theorem ds_step (G : Lib c) (h : Sta c p ds j cp pp σ g st) (hG : LpG j cp pp g
     rw [h1] at hcp
     exact absurd hcp (by decide)
   · have hl : p.N = j + 1 := (tl hc.2.1).2 rfl
-    have h' := h.store G (ra := [(145, 8)]) rfl hj hm (Nat.le_refl 8) hr loop_store.1 h144 hlt (B := dj) (rest := []) rfl rfl
+    have h' := h.store G (ra := [(145, 8)]) rfl hj hle hm (Nat.le_refl 8) hr loop_store.1 h144 hlt (B := dj) (rest := []) rfl rfl
       (fun _ hi ↦ absurd hi (Nat.not_lt_zero _)) (.inl (Nat.zero_le _)) hpc loop_ghosts.2.2.2.2.2.2.2
       (fun i hi ↦ loop_ghosts.2.2.2.1 i (List.mem_cons_of_mem _ hi)) loop_edges.2.2.2.2.1 loop_edges.2.2.2.2.2 h.cnt
       (fun _ hq ↦ absurd hq List.not_mem_nil) fun _ hq ↦ absurd hq List.not_mem_nil
@@ -137,7 +141,7 @@ theorem ds_step (G : Lib c) (h : Sta c p ds j cp pp σ g st) (hG : LpG j cp pp g
       rw [e1, off_word]
     have hg' : BaseG c (itOf c) (gOf σl (ds.envAt c.k g st.data)) := hg.of_gOf loop_ghosts.2.2.2.2.2.2.1 fun _ ↦ rfl
     have two : ∀ {i : Nat}, i < 2 → i = 0 ∨ i = 1 := fun hi ↦ by omega
-    have h' := h.store G (ra := [(145, 8)]) rfl hj hm (Nat.le_refl 8) hr loop_store.2 h144 hlt (B := dl) (rest := [(142, 8), (143, 8)])
+    have h' := h.store G (ra := [(145, 8)]) rfl hj hle hm (Nat.le_refl 8) hr loop_store.2 h144 hlt (B := dl) (rest := [(142, 8), (143, 8)])
       rfl rfl (fun i hi ↦ by rcases two hi with rfl | rfl <;> decide) (.inr fun i hi ↦ by rcases two hi with rfl | rfl <;> decide) hpc
       loop_ghosts.2.2.2.2.2.2.1 (fun i hi ↦ loop_ghosts.2.2.1 i (List.mem_cons_of_mem _ hi)) loop_edges.2.2.2.1.1 loop_edges.2.2.2.1.2
       h.cnt (fun q hq ↦ by
@@ -160,13 +164,13 @@ theorem ds_step (G : Lib c) (h : Sta c p ds j cp pp σ g st) (hG : LpG j cp pp g
 /-- **A pass of the loop** (611). -/
 theorem dl_step (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) (h : Sta c p dl j cp pp σ g st) (hG : LpG j cp pp g) (hN : j < p.N)
     (h142 : g 142 = g 109 + BitVec.ofNat 64 (8 * j)) (h143 : g 143 = g 65 + BitVec.ofNat 64 (8 * j)) (kF : ∀ st', AllocAbort st' → R st')
+    (kX : ∀ st', Quit c p st' → R st')
     (kN : ∀ cp pp σ g' st', j + 1 < p.N → Sta c p dl (j + 1) cp pp σ g' st' → LpG (j + 1) cp pp g' →
       g' 142 = g' 109 + BitVec.ofNat 64 (8 * (j + 1)) → g' 143 = g' 65 + BitVec.ofNat 64 (8 * (j + 1)) → Eventually (step1 Host.exe) R st')
     (kE : ∀ cp pp σ g' st', Sta c p dj p.N cp pp σ g' st' → g' 141 = cp → g' 140 = pp → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hM := h.bas.mid
   have hg := h.bas.held.baseG
-  have hle := hM.tw.two.le j hN
   have l2 := fill_lt hM.cur hN
   have l1 := fill_lt hM.cur1 hN
   have v2 : (Sym.load 13 0 8).eval (dl.envAt c.k g st.data) = BitVec.ofNat 64 (curs c p.u j) := load8 (by
@@ -176,7 +180,13 @@ theorem dl_step (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) (h : St
     rw [base_14 hg (A := dl) (r := []) rfl, h143]
     exact hM.cur1 j hN)
   refine At2.walk G.placed h.bas.held.at2 wSl ⟨trivial, trivial, trivial⟩
-    ⟨fun _ ⟨_, hc, _⟩ ↦ absurd ((ult64 v2 v1 l2 l1 hc.1).2 rfl) (Nat.not_lt.mpr hle), fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+    ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · have hlt := (ult64 v2 v1 l2 l1 hc.1).2 rfl
+    exact ((h.next G (ra := [(142, 8), (143, 8)]) rfl hm (B := dx) (rest := []) rfl rfl (fun _ hi ↦ absurd hi (Nat.not_lt_zero _))
+      (.inl (Nat.zero_le _)) hpc (σs := []) (fun _ hq ↦ absurd hq List.not_mem_nil) (fun _ _ ↦ rfl) down_edge.1 down_edge.2
+      (fun _ hq ↦ absurd hq List.not_mem_nil) fun _ hq ↦ absurd hq List.not_mem_nil).1.quit626 G
+        (hM.tw.quits fun hT ↦ absurd (hT.le j hN) (Nat.not_le.mpr hlt)) hG.cap hG.ptr).mono kX
+  have hle : curs c p.t j ≤ curs c p.u j := Nat.not_lt.mp fun hlt ↦ absurd ((ult64 v2 v1 l2 l1 hc.1).1 hlt) nofun
   obtain ⟨h1, -⟩ := h.next G (ra := [(142, 8), (143, 8)]) rfl hm (B := dc) (rest := []) rfl rfl
     (fun _ hi ↦ absurd hi (Nat.not_lt_zero _)) (.inl (Nat.zero_le _)) hpc loop_ghosts.2.2.2.2.1 loop_ghosts.1 loop_edges.1.1
     loop_edges.1.2 (fun _ hq ↦ absurd hq List.not_mem_nil) fun _ hq ↦ absurd hq List.not_mem_nil
@@ -185,7 +195,7 @@ theorem dl_step (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) (h : St
     rw [v2]
     exact sub_val rfl l2 hle v1
   have hG1 : LpG j cp pp (gOf σc (dl.envAt c.k g st.data)) := ⟨hG.idx, hG.cap, hG.ptr⟩
-  clear hm hpc
+  clear hm hpc hc
   generalize gOf σc (dl.envAt c.k g st.data) = g1 at h1 e144 hG1
   -- the capacity
   have hS : stFree none dc.S = true := res_leaf'.2.2.1
@@ -202,26 +212,27 @@ theorem dl_step (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) (h : St
   · have hne := mt (tc hc.1).1 nofun
     have hj : j < cp.toNat := Nat.lt_of_le_of_ne h1.cap hne
     obtain ⟨g2, h2, hG2, e1, e2⟩ := to_ds G h1' hG1 hj rfl hm hpc loop_edges.2.1.1 loop_edges.2.1.2
-    exact ds_step G h2 hG2 hj hN (e1.trans e144) e2 (fun g' st' ↦ kN _ _ _ g' st') fun g' st' ↦ kE _ _ _ g' st'
+    exact ds_step G h2 hG2 hj hN hle (e1.trans e144) e2 (fun g' st' ↦ kN _ _ _ g' st') fun g' st' ↦ kE _ _ _ g' st'
   · have hf := (tc hc.1).2 rfl
     refine (grow_step G hres h1' hG1 hN hf hm hpc).bindR fun st3 h3 ↦ ?_
     rcases h3 with ⟨σ2, g2, cp2, pp2, h2, hG2, e1, hj⟩ | h3
     · refine At2.walk G.placed h2.bas.held.at2 wSr ⟨trivial, trivial⟩ ⟨fun st4 ⟨hm4, _, hpc4⟩ ↦ ?_, trivial⟩
       obtain ⟨g3, h3, hG3, e2, e3⟩ := to_ds G h2 hG2 hj rfl hm4 hpc4 loop_edges.2.2.1.1 loop_edges.2.2.1.2
-      exact ds_step G h3 hG3 hj hN ((e2.trans e1).trans e144) e3 (fun g' st' ↦ kN _ _ _ g' st') fun g' st' ↦ kE _ _ _ g' st'
+      exact ds_step G h3 hG3 hj hN hle ((e2.trans e1).trans e144) e3 (fun g' st' ↦ kN _ _ _ g' st') fun g' st' ↦ kE _ _ _ g' st'
     · exact .done _ (kF _ h3)
 
 /-- **The loop of the steps** (611 to 642). -/
 theorem steps_loop (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) (kF : ∀ st', AllocAbort st' → R st')
+    (kX : ∀ st', Quit c p st' → R st')
     (kE : ∀ cp pp σ g' st', Sta c p dj p.N cp pp σ g' st' → g' 141 = cp → g' 140 = pp → Eventually (step1 Host.exe) R st') :
     ∀ (m j : Nat) (cp pp : BitVec 64) (σ : RtState) (g : Nat → BitVec 64) (st : MachineState), j + (m + 1) = p.N → Sta c p dl j cp pp σ g st →
       LpG j cp pp g → g 142 = g 109 + BitVec.ofNat 64 (8 * j) → g 143 = g 65 + BitVec.ofNat 64 (8 * j) →
       Eventually (step1 Host.exe) R st := by
   intro m
   induction m with
-  | zero => exact fun j cp pp σ g st hj h hG h1 h2 ↦ dl_step G hres h hG (by omega) h1 h2 kF (fun _ _ _ _ _ h ↦ absurd h (by omega)) kE
+  | zero => exact fun j cp pp σ g st hj h hG h1 h2 ↦ dl_step G hres h hG (by omega) h1 h2 kF kX (fun _ _ _ _ _ h ↦ absurd h (by omega)) kE
   | succ m ih =>
-    exact fun j cp pp σ g st hj h hG h1 h2 ↦ dl_step G hres h hG (by omega) h1 h2 kF
+    exact fun j cp pp σ g st hj h hG h1 h2 ↦ dl_step G hres h hG (by omega) h1 h2 kF kX
       (fun cp pp σ g' st' _ h ↦ ih (j + 1) cp pp σ g' st' (by omega) h) kE
 
 end

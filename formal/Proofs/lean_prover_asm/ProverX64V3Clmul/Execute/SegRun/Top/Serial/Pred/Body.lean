@@ -21,6 +21,7 @@ open ProverAsm.Model.Execute (WalkState Cell)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments
 open ProverX64V3Clmul.Execute.SegmentsRun (code)
+open ProverX64V3Clmul.Execute.WalkMem (walkFrame)
 open ProverX64V3Clmul.Execute.SegRun (CellAt stateCode)
 open ProverX64V3Clmul.Execute.SegRun.Top.Leave (EntryPre)
 
@@ -56,6 +57,9 @@ end
 public section
 
 /-! ## The decided checks -/
+
+theorem none_ok : edOk pv pn wPv.S2 = true ∧ edOk pc2 pn wPc2.S0 = true ∧ edOk pc2 pn wPc2.S1 = true ∧ edOk pc2 pn wPc2.S4 = true := by
+  decide +kernel
 
 theorem pv_ok : edOk pv pe wPv.S0 = true ∧ edOk pv pl wPv.S0 = true ∧ edOk pv pe wPv.S3 = true ∧ edOk pv pl wPv.S3 = true ∧ nextSg (sg pv pl wPv.S0) = true ∧
     nextSg (sg pv pl wPv.S3) = true := by
@@ -131,10 +135,10 @@ end
 section
 variable [Host] {c : Ctx} {X : PredX} {o : Nat} {a : List Arg} {σ : RtState} {g : Nat → BitVec 64}
   {st : MachineState} {k1 k2 : Cell} (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) (hM : PredM c X)
-  {R : MachineState → Prop} (hx : ¬ prep (execDriver (T := GPow) c.plan) c.threads X.y (.exit (.cont X.u)))
+  (hfree : FreeSpec c.rt (c.S + walkFrame)) {R : MachineState → Prop} (kn : ∀ st', Quit c X.y X.u X.es' X.bl X.tb st' → R st')
   (ke : ∀ a' σ' g' st', AtE c X pe a' σ' g' st' → Eventually (step1 Host.exe) R st')
   (kl : ∀ a' σ' g' st', o + 1 < X.f1.length → AtP c X pl (o + 1) a' σ' g' st' → Eventually (step1 Host.exe) R st')
-include hp hpre hL hM hx ke kl
+include hp hpre hL hM hfree kn ke kl
 
 /-- **From 752**: iteration 2's cell unwritten. -/
 theorem pv_step (h : AtP c X pv o a σ g st) (hc1 : C1 k1 g) (e1 : X.f1.getD o Cell.unwritten = k1)
@@ -173,7 +177,7 @@ theorem pv_step (h : AtP c X pv o a σ g st) (hc1 : C1 k1 g) (e1 : X.f1.getD o C
         have hb := hc'.1
         byte_dec k1 k2 hC hb
       exact h0 hu
-    exact absurd (hM.none (predTo_stop (off_none e1 e2 hna (h.lowF hM hc'.2.2.1) (.inl ht))) h.loop.oLt) hx
+    exact (h.nones hpre hL rfl hm hM hp hfree none_ok.1 hpc (off_none e1 e2 hna (h.lowF hM hc'.2.2.1) (.inl ht))).mono kn
   · have ht : touched k1 = false := by
       have h0 : touched k2 = false → touched k1 = false := by
         have hb := hc'.2.1
@@ -197,8 +201,10 @@ theorem pc2_step (h : AtP c X pc2 o a σ g st) (hc1 : C1 k1 g) (e1 : X.f1.getD o
   have hb14 : (pc2.envAt c.k g st.data).base 14 = g 166 := base_14 h.held.baseG (A := pc2) rfl st.data
   have hc2' : CellAt (pc2.envAt c.k g st.data).mem0 ((pc2.envAt c.k g st.data).base 14) k2 := by rw [hb14]; exact hc2
   have hC := cells_of (E := pc2.envAt c.k g st.data) hc1 hc2'
-  have kNone : ¬ isArg k1 k2 → ¬ (X.at1 c).fp + o < lowCell → ¬ (touched k1 = true ∨ touched k2 = true) := fun hna hl ht ↦
-    hx (hM.none (predTo_stop (off_none e1 e2 hna hl ht)) h.loop.oLt)
+  have kNone : ∀ st' {S : SState}, Match (pc2.envAt c.k g st.data) S st'.data → edOk pc2 pn S = true →
+      st'.pc = Host.addrOf (c.k + 1007) → ¬ isArg k1 k2 → ¬ (X.at1 c).fp + o < lowCell →
+      (touched k1 = true ∨ touched k2 = true) → Eventually (step1 Host.exe) R st' := fun st' S hm hd hpc hna hl ht ↦
+    (h.nones hpre hL rfl hm hM hp hfree hd hpc (off_none e1 e2 hna hl ht)).mono kn
   have kDone : ∀ st' {S : SState}, Match (pc2.envAt c.k g st.data) S st'.data → edOk pc2 pe S = true →
       st'.pc = Host.addrOf (c.k + 989) → o + 1 = X.f1.length →
       predictOffset X.u.1 (X.at1 c) (X.at2 c) X.f1 o = some none → Eventually (step1 Host.exe) R st' :=
@@ -234,11 +240,11 @@ theorem pc2_step (h : AtP c X pc2 o a σ g st) (hc1 : C1 k1 g) (e1 : X.f1.getD o
   · have ht : ¬ isArg k1 k2 ∧ (touched k1 = true ∨ touched k2 = true) := by
       have hb := And.intro hc'.1 hc'.2.1
       byte_dec k1 k2 hC hb
-    exact absurd ht.2 (kNone ht.1 (h.lowF hM (not_T hc'.2.2.1)))
+    exact kNone _ hm none_ok.2.1 hpc ht.1 (h.lowF hM (not_T hc'.2.2.1)) ht.2
   · have ht : ¬ isArg k1 k2 ∧ (touched k1 = true ∨ touched k2 = true) := by
       have hb := And.intro hc'.1 (And.intro hc'.2.1 hc'.2.2.1)
       byte_dec k1 k2 hC hb
-    exact absurd ht.2 (kNone ht.1 (h.lowF hM (not_T hc'.2.2.2.1)))
+    exact kNone _ hm none_ok.2.2.1 hpc ht.1 (h.lowF hM (not_T hc'.2.2.2.1)) ht.2
   · have ht : touched k1 = false ∧ touched k2 = false := by
       have hb := And.intro hc'.2.1 (And.intro hc'.2.2.1 (And.intro hc'.2.2.2.1 hc'.2.2.2.2.1))
       byte_dec k1 k2 hC hb
@@ -259,7 +265,7 @@ theorem pc2_step (h : AtP c X pc2 o a σ g st) (hc1 : C1 k1 g) (e1 : X.f1.getD o
   · have ht : ¬ isArg k1 k2 ∧ (touched k1 = true ∨ touched k2 = true) := by
       have hb := And.intro hc'.1 hc'.2.1
       byte_dec k1 k2 hC hb
-    exact absurd ht.2 (kNone ht.1 (h.lowF hM (not_T hc'.2.2.1)))
+    exact kNone _ hm none_ok.2.2.2 hpc ht.1 (h.lowF hM (not_T hc'.2.2.1)) ht.2
   · have ht : isArg k1 k2 := by
       have hb := hc'.1
       byte_dec k1 k2 hC hb

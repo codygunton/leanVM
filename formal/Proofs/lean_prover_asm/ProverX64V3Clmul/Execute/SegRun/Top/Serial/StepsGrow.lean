@@ -281,7 +281,7 @@ theorem grow_step (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) (h : 
       exact absurd hcap' (Nat.not_succ_le_zero j)) 8
     rw [hWv, hblk'] at h3
     refine ⟨σ', g', v.cap, v.ptr, ⟨⟨h.bas.mid.keep hE (PCore.keepRest hH.core hs fun x hx ↦ ?_), by rw [ownR_congr hE]; exact h3⟩,
-      (hg 132 (by decide)).trans h.cnt, by omega, by omega, fun i hi ↦ ?_⟩,
+      (hg 132 (by decide)).trans h.cnt, by omega, by omega, fun i hi ↦ ?_, h.fpLt, h.nfLe, h.le⟩,
       ⟨(hg 137 (by decide)).trans hG.idx, g138, g139⟩, hg 144 (by decide), hcap'⟩
     · rw [hblk] at hx
       exact List.mem_singleton.mp hx

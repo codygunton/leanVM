@@ -1,12 +1,13 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.Edge
+public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.NoneDrops
 
 /-!
-# `segments::run`'s serial part (x86-64): `predict`'s loop's two ways on
+# `segments::run`'s serial part (x86-64): `predict`'s loop's three ways on
 
 From a template of the loop, by a leaf that writes the frame only: the next offset (`AtP.again`), every offset done
-(`AtE`, 989, `AtP.ends`).
+(`AtE`, 989, `AtP.ends`), or `None` (1007, `AtP.nones`, from there back to the loop's head).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred
@@ -16,6 +17,7 @@ open ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Execute (WalkState Cell)
 open ProverAsm.Model.Segments
 open ProverX64V3Clmul.Execute.SegmentsRun (code)
+open ProverX64V3Clmul.Execute.WalkMem (walkFrame)
 open ProverX64V3Clmul.Execute.SegRun.Top.Leave (EntryPre)
 open ProverX64V3Clmul.Trace (add_apply)
 
@@ -76,6 +78,27 @@ theorem AtP.again (hd : edOk A pl S = true) (hn : nextSg (sg A pl S) = true)
   · rw [ev e3, h157]
     show BinOp.apply .add .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 32) (g 157)) (BitVec.ofNat 64 18446744073709551588) = _
     rw [add_apply, add_apply]
+
+/-- **`None`** at the offset `o`: back to the loop's head from iteration 2. -/
+theorem AtP.nones (hM : PredM c X) (hp : Placed code c.k) (hfree : FreeSpec c.rt (c.S + walkFrame)) (hd : edOk A pn S = true)
+    (hpc : st'.pc = Host.addrOf (c.k + 1007))
+    (hno : predictOffset X.u.1 (X.at1 c) (X.at2 c) X.f1 o = none) :
+    Eventually (step1 Host.exe) (Quit c X.y X.u X.es' X.bl X.tb) st' := by
+  have hg : ∀ j ∈ loopGh, gOf (sg A pn S) (A.envAt c.k g st.data) j = g j := edOk_3 hd
+  obtain ⟨h1, -⟩ := h.held.next hpre hL (B := pn) hra hm (rest := []) rfl (bd := []) rfl
+    (fun _ hi ↦ absurd hi (Nat.not_lt_zero _)) (.inl (Nat.zero_le _)) hpc sg_low limA_fr limA_64 (edOk_1 hd)
+    (edOk_2 hd) (fun _ hq ↦ absurd hq List.not_mem_nil) (fun _ hq ↦ absurd hq List.not_mem_nil)
+    (fun _ hq ↦ absurd hq List.not_mem_nil)
+  rw [← predOwn_congr hg] at h1
+  have hG := h.loop.ghosts.congr fun j hj ↦ hg j (List.mem_append_left _ hj)
+  have hq := hM.none (predTo_stop hno) h.loop.oLt
+  obtain ⟨hc, hE⟩ := hM.back hq
+  refine (none_1007 hp hpre hL hfree (fb := [(gOf (sg A pn S) (A.envAt c.k g st.data) 90, 32 * X.f1.length)])
+    (.inl ⟨hG.flag, _, rfl, rfl⟩) hc hE (h1.perm ?_)).mono fun _ h ↦ ⟨hq, h⟩
+  unfold predOwn hdA hdC hdD
+  simp only [List.append_assoc]
+  exact (List.perm_append_comm_assoc _ _ _).trans (((List.perm_append_comm_assoc _ _ _).append_left _).trans
+    (List.perm_append_comm_assoc _ _ _))
 
 /-- **To the loop's end.** -/
 theorem AtP.ends (hd : edOk A pe S = true) (hpc : st'.pc = Host.addrOf (c.k + 989)) (ho : o + 1 = X.f1.length)

@@ -154,6 +154,10 @@ structure Sta [Host] (c : Ctx) (p : Ps) (A : Cut2) (j : Nat) (cp pp : BitVec 64)
   cap : j ≤ cp.toNat
   cap4 : 4 ≤ cp.toNat
   fill : Fill pp (stp c p.t p.u) j st.data.dmem
+  /-- The tests so far passed: the frame grew, `next_free` and the first `j` cursors did not go down. -/
+  fpLt : p.t.2.1.fp < p.u.2.1.fp
+  nfLe : p.t.2.1.nextFree ≤ p.u.2.1.nextFree
+  le : ∀ i < j, curs c p.t i ≤ curs c p.u i
 
 section
 variable [Host] {c : Ctx} {p : Ps} {g g' : Nat → BitVec 64} {d d' : DataMem}
@@ -284,13 +288,14 @@ theorem Sta.next (G : Lib c) (h : Sta c p A j cp pp σ g st) {ra : List (Nat × 
       (B.envAt c.k (gOf σs (A.envAt c.k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2) :
     Sta c p B j cp pp σ (gOf σs (A.envAt c.k g st.data)) st' ∧ Same c σ σ [] st.data.dmem st'.data.dmem := by
   obtain ⟨h1, h2⟩ := h.bas.next G hra hm hrs hbd hborn hone hpc hσ (fun j hj ↦ hgs j (List.mem_cons_of_mem _ hj)) hok hcv hW hal
-  refine ⟨⟨h1, ?_, h.cap, h.cap4, h.fillKeep h2⟩, h2⟩
+  refine ⟨⟨h1, ?_, h.cap, h.cap4, h.fillKeep h2, h.fpLt, h.nfLe, h.le⟩, h2⟩
   show (sv σs 132).eval _ = _
   rw [hgs 132 List.mem_cons_self]
   exact h.cnt
 
 /-- **A leaf that stores step `j`** in the window at region 13. -/
 theorem Sta.store (G : Lib c) (h : Sta c p A j cp pp σ g st) {ra : List (Nat × Nat)} (hra : A.rs = baseRs ++ ra) (hj : j < cp.toNat)
+    (hle : curs c p.t j ≤ curs c p.u j)
     (hm : Match (A.envAt c.k g st.data) S st'.data) {s : Nat} (h8 : 8 ≤ s)
     (hr : (A.envAt c.k g st.data).regions[13]? = some (pp + BitVec.ofNat 64 (8 * j), s)) {x : Sym}
     (hw : ∀ i < 8, findWrite 13 (0 + i) S.mem = some (x, i)) (hx : x.eval (A.envAt c.k g st.data) = BitVec.ofNat 64 (stp c p.t p.u j))
@@ -316,7 +321,8 @@ theorem Sta.store (G : Lib c) (h : Sta c p A j cp pp σ g st) {ra : List (Nat ×
       rw [e]
       exact hc.win G.layout hb h0 hx) hal fun _ hq ↦ absurd hq List.not_mem_nil
   refine ⟨⟨h.bas.mid.keep hg (PCore.keepRest h.bas.held.core h2 fun _ hx ↦ List.mem_singleton.mp hx), by rw [ownR_congr hg]; exact h1⟩,
-    h132, hj, h.cap4, fun i hi ↦ ?_⟩
+    h132, hj, h.cap4, fun i hi ↦ ?_, h.fpLt, h.nfLe, fun i hi ↦
+      (Nat.lt_succ_iff_lt_or_eq.mp hi).elim (h.le i) fun e ↦ e ▸ hle⟩
   rcases Nat.lt_succ_iff_lt_or_eq.mp hi with hi | rfl
   · exact (h.fill i hi).of_agree fun k hk ↦ by
       rw [BitVec.add_assoc, ← BitVec.ofNat_add]

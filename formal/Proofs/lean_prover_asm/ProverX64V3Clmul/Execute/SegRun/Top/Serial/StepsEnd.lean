@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.StepKit
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.Edge
+public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.TwoNone
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.WalksD
 import all ProverX64V3Clmul.Execute.SegRun.Top.Serial.WalksD
 
@@ -48,6 +49,11 @@ theorem end_edges : stFree none dj.S = true ∧
     (edgeOk2 σp p0 pl 13 wSp.S3 Pred.limA = true ∧ (p0.dirty ++ Pred.limA).all (covered σp [] p0 pl) = true) := by
   decide +kernel
 
+/-- The tests after the steps that fail, to the drops (1015). -/
+theorem quit_edges : (edgeOk2 [] p0 pn2 13 wSp.S0 Pred.limA = true ∧ edgeOk2 [] p0 pn2 13 wSp.S1 Pred.limA = true) ∧
+    (p0.dirty ++ Pred.limA).all (covered [] [] p0 pn2) = true := by
+  decide +kernel
+
 theorem end_ghosts : (∀ j ∈ 132 :: stGh, sv σd j = .var j) ∧ (∀ j ∈ 132 :: stGh, sv σp j = .var j) ∧ (∀ q ∈ σd, 45 ≤ q.1) ∧
     ∀ q ∈ σp, 45 ≤ q.1 := by
   decide
@@ -91,26 +97,25 @@ theorem own_pred {sd : List Region} (hM : Mid c p g st.data.dmem) (hf : p.fb = [
 
 /-- **The start of `predict`'s loop** (647 to 704). -/
 theorem p0_step (G : Lib c) (h : Sta c p p0 p.N cp pp σ g st) (h141 : g 141 = cp) (h140 : g 140 = pp)
-    (h145 : g 145 = pp + BitVec.ofNat 64 (8 * p.mark)) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ σ' g', PredAt704 c (p.X c) 0 [] σ' g' st') st := by
+    (h145 : g 145 = pp + BitVec.ofNat 64 (8 * p.mark)) (hn47 : ProverAsm.Model.Segments.streamLen p.y p.mark ≤ 2 ^ 47) :
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ σ' g', PredAt704 c (p.X c) 0 [] σ' g' st') ∨ Quit c p st') st := by
   have hM := h.bas.mid
   have hT := hM.tw
   have hI := hT.one.it1
   have hg := h.bas.held.baseG
   have hmk := hM.mkLt
   have h2 := hT.two
-  have hgr : 0 < grew p.y p.t := by rw [h2.len]; exact Nat.sub_pos_of_lt h2.fpLt
+  have hfp := h.fpLt
   have hsm := hT.small
-  have hgu : p.y.2.1.fp < p.t.2.1.fp := Nat.lt_of_sub_pos hgr
   -- the values of the tests
-  have v1 : (Sym.load 13 0 8).eval (p0.envAt c.k g st.data) = BitVec.ofNat 64 1 := by
-    have := load8 (E := p0.envAt c.k g st.data) (i := 13) (by
+  have v1 : (Sym.load 13 0 8).eval (p0.envAt c.k g st.data) = BitVec.ofNat 64 (stp c p.t p.u p.mark) :=
+    load8 (E := p0.envAt c.k g st.data) (i := 13) (by
       rw [base_13 hg (A := p0) (r := []) rfl, h145]
       exact h.fill p.mark hmk)
-    rwa [show stp c p.t p.u p.mark = 1 from h2.one] at this
-  have vs : sdS.eval (p0.envAt c.k g st.data) = BitVec.ofNat 64 (grew p.y p.t) := by
-    rw [h2.len]
-    exact sdS_val (E := p0.envAt c.k g st.data) hT.fp2 hI.fp (Nat.le_of_lt h2.fpLt)
+  have hstp : stp c p.t p.u p.mark < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.sub_le _ _) (fill_lt hM.cur hmk)
+  have hfu : p.u.2.1.fp < 2 ^ 32 := by have := hT.fp2; have := (g 105).isLt; omega
+  have vs : sdS.eval (p0.envAt c.k g st.data) = BitVec.ofNat 64 (p.u.2.1.fp - p.t.2.1.fp) :=
+    sdS_val (E := p0.envAt c.k g st.data) hT.fp2 hI.fp (Nat.le_of_lt hfp)
   have vl : (lo32 102).eval (p0.envAt c.k g st.data) = BitVec.ofNat 64 (grew p.y p.t) :=
     ev_lo32 (E := p0.envAt c.k g st.data) (by
       show (g 102).toNat % 2 ^ 32 = _
@@ -119,12 +124,25 @@ theorem p0_step (G : Lib c) (h : Sta c p p0 p.N cp pp σ g st) (h141 : g 141 = c
   have t1 := fun {b : Bool} (hc : (SBool.not (.cmp .eq .W32 (lo32 102) sdS)).eval (p0.envAt c.k g st.data) = b) ↦
     eq32' (E := p0.envAt c.k g st.data) vl vs (by omega) (by omega) (not_iff_b hc)
   have t2 := fun {b : Bool} (hc : (SBool.not (.cmp .eq .W64 (.load 13 0 8) (.lit 1))).eval (p0.envAt c.k g st.data) = b) ↦
-    eq64' (E := p0.envAt c.k g st.data) v1 (y := .lit 1) (b := 1) rfl (by decide) (by decide) (not_iff_b hc)
+    eq64' (E := p0.envAt c.k g st.data) v1 (y := .lit 1) (b := 1) rfl hstp (by decide) (not_iff_b hc)
   have t3 := fun {b : Bool} (hc : (SBool.cmp .eq .W32 sdS (.lit 0)).eval (p0.envAt c.k g st.data) = b) ↦
     eq32' (E := p0.envAt c.k g st.data) vs (y := .lit 0) (b := 0) rfl (by omega) (by decide) hc
+  -- a test that fails
+  have no : ∀ {st1 : MachineState} {S : SState}, edgeOk2 [] p0 pn2 13 S Pred.limA = true → Match (p0.envAt c.k g st.data) S st1.data →
+      st1.pc = Host.addrOf (c.k + 1015) → ¬ TwoT c p.y p.t p.u p.mark → Eventually (step1 Host.exe) (fun st' ↦
+        (∃ σ' g', PredAt704 c (p.X c) 0 [] σ' g' st') ∨ Quit c p st') st1 := fun hok hm hpc hn ↦
+    ((h.next G (ra := [(145, 8)]) rfl hm (B := pn2) (rest := []) rfl rfl (fun _ hi ↦ absurd hi (Nat.not_lt_zero _))
+      (.inl (Nat.zero_le _)) hpc (σs := []) (fun _ hq ↦ absurd hq List.not_mem_nil) (fun _ _ ↦ rfl) hok quit_edges.2
+      (fun _ hq ↦ absurd hq List.not_mem_nil) fun _ hq ↦ absurd hq List.not_mem_nil).1.quit1015 G (hT.quits hn) h141 h140).mono
+        fun _ h ↦ .inr h
   refine At2.walk G.placed h.bas.held.at2 wSp ⟨trivial, trivial, trivial, trivial, trivial⟩
-    ⟨fun _ ⟨_, hc, _⟩ ↦ absurd ((t1 hc.1).1 rfl) nofun, fun _ ⟨_, hc, _⟩ ↦ absurd ((t2 hc.1).1 rfl) nofun,
-      fun _ ⟨_, hc, _⟩ ↦ absurd ((t3 hc.1).2 rfl) (by omega), fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+    ⟨fun _ ⟨hm, hc, hpc⟩ ↦ no quit_edges.1.1 hm hpc fun hT ↦ absurd ((t1 hc.1).1 hT.len) nofun,
+      fun _ ⟨hm, hc, hpc⟩ ↦ no quit_edges.1.2 hm hpc fun hT ↦ absurd ((t2 hc.1).1 hT.one) nofun,
+      fun _ ⟨_, hc, _⟩ ↦ absurd ((t3 hc.1).2 rfl) (by omega), fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  have hTT : TwoT c p.y p.t p.u p.mark := ⟨hfp, h.nfLe, h.le, (t2 hc.2.1).2 rfl, (t1 hc.2.2.1).2 rfl⟩
+  have hgr : 0 < grew p.y p.t := by rw [hTT.len]; exact Nat.sub_pos_of_lt hfp
+  have hgu : p.y.2.1.fp < p.t.2.1.fp := Nat.lt_of_sub_pos hgr
+  rw [← hTT.len] at vs
   obtain ⟨-, -, hok, hcv⟩ := end_edges
   -- `frame1`'s block
   obtain ⟨hfl, hfb⟩ := (hM.f1.flag.resolve_left fun h' ↦ by exact Nat.not_lt.mpr h'.1 hgu).2
@@ -189,7 +207,7 @@ theorem p0_step (G : Lib c) (h : Sta c p p0 p.N cp pp σ g st) (h141 : g 141 = c
   have hl : (p.X c).f1.length = grew p.y p.t := f1Of_len (c := c)
   have l2 : ((p.X c).at2 c).cursors.length = p.N := (curs_len c p.u).trans h2.size
   have l1 : ((p.X c).at1 c).cursors.length = p.N := curs_len c p.t
-  exact .done _ ⟨σ, g1,
+  exact .done _ (.inl ⟨σ, g1,
     { at2 := h'.bas.held.at2
       baseG := hg'
       itEq := rfl
@@ -198,7 +216,7 @@ theorem p0_step (G : Lib c) (h : Sta c p p0 p.N cp pp σ g st) (h141 : g 141 = c
       apart := hc.apart
       site := hc.site
       pre := hc.pre G.pre G.layout
-      model := hT1.predM p.bl p.tb
+      model := hT1.predM hTT hn47 p.bl p.tb
       ghosts :=
         { pc := hI1.ghosts.pc
           stream := hI1.ghosts.mark
@@ -240,11 +258,12 @@ theorem p0_step (G : Lib c) (h : Sta c p p0 p.N cp pp σ g st) (h141 : g 141 = c
       aEl := ⟨fun _ hi ↦ absurd hi (Nat.not_lt_zero _), fun _ hi ↦ absurd hi (Nat.not_lt_zero _), fun _ hi ↦ absurd hi (Nat.not_lt_zero _)⟩
       g153 := w1
       g154 := w2
-      g155 := w3 }⟩
+      g155 := w3 }⟩)
 
 /-- **After the cursors' steps** (642) to `predict`'s loop. -/
-theorem dj_step (G : Lib c) (h : Sta c p dj p.N cp pp σ g st) (h141 : g 141 = cp) (h140 : g 140 = pp) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ σ' g', PredAt704 c (p.X c) 0 [] σ' g' st') st := by
+theorem dj_step (G : Lib c) (h : Sta c p dj p.N cp pp σ g st) (h141 : g 141 = cp) (h140 : g 140 = pp)
+    (hn47 : ProverAsm.Model.Segments.streamLen p.y p.mark ≤ 2 ^ 47) :
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ σ' g', PredAt704 c (p.X c) 0 [] σ' g' st') ∨ Quit c p st') st := by
   obtain ⟨hS, ⟨hok, hcv⟩, -⟩ := end_edges
   have hM := h.bas.mid
   have hmk := hM.mkLt
@@ -278,7 +297,7 @@ theorem dj_step (G : Lib c) (h : Sta c p dj p.N cp pp σ g st) (h141 : g 141 = c
       dsimp only
       rw [base_13 hg' (A := p0) (r := []) rfl]
       exact (BitVec.add_zero _).symm
-  exact p0_step G h' h141 h140 e145
+  exact p0_step G h' h141 h140 e145 hn47
 
 end
 

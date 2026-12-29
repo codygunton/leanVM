@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.Drop
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.EndCuts
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.Ends
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.Qual
@@ -11,7 +12,7 @@ import all ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.EndCuts
 # `segments::run`'s serial part (x86-64): from `predict`'s end to `Checks 3`
 
 `AtE` (989): iteration 1's cursors are dropped (`pe_step`), the `Prediction` is put together (`sq_step`) and qualified
-(`sv_step`): `Checks 3` (1123).
+(`sv_step`): `Checks 3` (1123), or the prediction is dropped and the loop's head comes next (`Quit`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred
@@ -40,9 +41,6 @@ structure AtQ [Host] (c : Ctx) (X : PredX) (A : Cut2) (a : List Arg) (σ : RtSta
     (st : MachineState) : Prop where
   held : PHeld c X.it X.u (c.es0 ++ X.es') X.bl (endOwn X g) X.tb σ A g st
   fin : EndD c X a g st.data.dmem
-
-/-- Iteration 1's cursors (64, 65). -/
-def hdA (g : Nat → BitVec 64) : VecHdr := ⟨g 64, g 65⟩
 
 /-- The end's ghosts but `frame1`'s length. -/
 def enGh : List Nat := [47, 51, 57, 58, 61, 62, 64, 65, 90, 101, 105, 106, 108, 109, 132, 140, 141, 146, 150, 151, 152]
@@ -75,6 +73,23 @@ public section
 theorem pe_ok : callOk2 [] [] [] pe' sf 13 wEPe.S0 limA [] [] = true ∧
     (pe'.dirty ++ limA).all (covered [] [] pe' sf) = true ∧ enOk (102 :: enGh) pe' sq wEPe.S1 = true ∧
     enOk (102 :: enGh) sf sq wESf.S0 = true ∧ wEPe.S0.reg .rsp = some (.ptr 0 0) ∧ wEPe.S0.reg .rdi = some (.var 65) := by
+  decide +kernel
+
+/-- The drop's edge by the leaf `S`. -/
+@[expose] def drOk (S : SState) : Bool :=
+  enOk [] sv' dr0 S && decide (sv (sg sv' dr0 S) 207 = .var 108 ∧ sv (sg sv' dr0 S) 208 = .var 109 ∧
+    sv (sg sv' dr0 S) 211 = .var 141 ∧ sv (sg sv' dr0 S) 212 = .var 140 ∧ sv (sg sv' dr0 S) 214 = .var 150 ∧
+    sv (sg sv' dr0 S) 215 = .var 151 ∧ sv (sg sv' dr0 S) 205 = .var 101 ∧ sv (sg sv' dr0 S) 206 = .var 90)
+
+theorem dr_oks : drOk wESv.S0 = true ∧ drOk wESv.S1 = true ∧ drOk wESv.S2 = true ∧ drOk wESv.S3 = true := by
+  decide +kernel
+
+/-- The ghosts from the drop's end to the loop's head. -/
+@[expose] def agS : List (Nat × Sym) := [(101, .var 205), (90, .var 206)]
+
+theorem ag_ok : edgeOk2 agS dr4 hdN 13 wEAg.S0 limA = true ∧ edgeOk2 agS dr4 frN 13 wEAg.S0 limA = true ∧
+    (dr4.dirty ++ limA).all (covered agS [] dr4 hdN) = true ∧
+    (dr4.dirty ++ limA).all (covered agS [] dr4 frN) = true := by
   decide +kernel
 
 theorem pe_sg : (sv (sg pe' sq wEPe.S1) 222 = lo32 47 ∧ sv (sg pe' sq wEPe.S1) 223 = .un .trunc .W32 (.var 51)) ∧
@@ -359,7 +374,7 @@ theorem ck_step (hM : PredM c X) (h : AtQ c X sv' a σ g st) (hW : PW c X g) {st
       pc := rfl
       mark := hM.mark
       nLen := hM.nLen
-      qual := ⟨_, _, hq⟩
+      qual := ⟨_, _, Nat.le_trans hM.nf0Le hM.nfLe, hq⟩
       stride := Nat.sub_pos_of_lt hM.fpLt
       argsFit := hM.fit hn hnf0 h.fin.args (by
         have := hq'.1.2
@@ -432,10 +447,56 @@ theorem ck_step (hM : PredM c X) (h : AtQ c X sv' a σ g st) (hW : PW c X g) {st
       ownLive := fun b hb ↦ ⟨h1.core.sofar.live_of_lv (List.mem_append_right _ hb), h1.core.pos (List.mem_append_right _ hb)⟩
       ownApart := h1.core.apart }
 
-/-- **The qualification** (1086): `Checks 3`. -/
-theorem sv_step (hM : PredM c X) (h : AtQ c X sv' a σ g st) (hW : PW c X g)
+/-- **The prediction dropped, then the loop's head.** -/
+theorem dr_step (hM : PredM c X) (hfree : FreeSpec c.rt (c.S + walkFrame)) (h : AtQ c X sv' a σ g st) {st' : MachineState}
+    {S : SState} (hd : drOk S = true)
+    (hm : Match (sv'.envAt c.k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (c.k + 1545))
+    (hq : qualifies (X.pred c a) X.n X.y.2.1.nextFree ((X.at1 c).nextFree - X.y.2.1.nextFree)
+      (segmentCount X.n c.threads) (execDriver (T := GPow) c.plan).maxCells = false) :
+    Eventually (step1 Host.exe) (Quit c X.y X.u X.es' X.bl X.tb) st' := by
+  have hx := hM.unq h.fin.args hq
+  obtain ⟨hc, hE⟩ := hM.back hx
+  refine Eventually.mono ?_ fun _ h ↦ ⟨hx, h⟩
+  have ev : ∀ {j i : Nat}, sv (sg sv' dr0 S) j = .var i →
+      gOf (sg sv' dr0 S) (sv'.envAt c.k g st.data) j = g i := fun hj ↦ by
+    show (sv _ _).eval _ = _
+    rw [hj]
+    rfl
+  obtain ⟨hd, hs⟩ := Bool.and_eq_true_iff.mp hd
+  obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8⟩ := of_decide_eq_true hs
+  have h1 := (h.held.en hpre hL (B := dr0) rfl hm hd hpc rfl rfl rfl).1
+  have eo : endOwn X g = (⟨g 108, g 109⟩ : VecHdr).block 8 ++ ((⟨g 141, g 140⟩ : VecHdr).block 8 ++
+      ((⟨g 150, g 151⟩ : VecHdr).block 48 ++ [(g 90, 32 * X.f1.length)])) := by
+    unfold endOwn; simp only [List.append_assoc]
+  rw [eo] at h1
+  have hD : DropG ⟨g 108, g 109⟩ ⟨g 141, g 140⟩ ⟨g 150, g 151⟩ [(g 90, 32 * X.f1.length)]
+      (gOf (sg sv' dr0 S) (sv'.envAt c.k g st.data)) :=
+    ⟨ev e1, ev e2, ev e3, ev e4, ev e5, ev e6, .inl ⟨by rw [ev e7]; exact h.fin.ghosts.flag, _, rfl, ev e8⟩⟩
+  generalize gOf (sg sv' dr0 S) (sv'.envAt c.k g st.data) = g1 at h1 hD
+  refine (drop_walk hp hpre hL hfree hD h1).bind fun st2 ⟨σ', h2⟩ ↦ ?_
+  have hF : FlagG [(g 90, 32 * X.f1.length)] (gOf agS (dr4.envAt c.k g1 st2.data)) := by
+    rcases hD.flag with ⟨f1, f2⟩ | ⟨-, f2⟩
+    · exact .inl ⟨f1, f2⟩
+    · cases f2
+  have flg : ∀ {b : Bool}, (SBool.not (.cmp .eq .W8 (.un (.bytes 0 1) .W64 (.var 205)) (.lit 0))).eval (dr4.envAt c.k g1 st2.data) = b →
+      (((gOf agS (dr4.envAt c.k g1 st2.data)) 101).toNat % 256 ≠ 0 ↔ b = true) := fun {b} hb ↦
+    flag_ev (E := { dr4.envAt c.k g1 st2.data with vars := gOf agS (dr4.envAt c.k g1 st2.data) }) hb
+  have low : ∀ q ∈ agS, 45 ≤ q.1 := by decide
+  refine At2.walk hp h2.at2 wEAg ⟨trivial, trivial, trivial⟩
+    ⟨fun st3 ⟨hm, hc', hpc⟩ ↦ ?_, fun st3 ⟨hm, hc', hpc⟩ ↦ ?_, trivial⟩
+  · exact .done _ (to_head hpre hL hF (h2.next hpre hL (ra := []) rfl hm (B := hdN) (rest := []) rfl (bd := []) rfl
+      (fun _ hi ↦ absurd hi (Nat.not_lt_zero _)) (.inl (Nat.zero_le _)) hpc low limA_fr limA_64 ag_ok.1 ag_ok.2.2.1
+      (fun _ hq ↦ absurd hq List.not_mem_nil) (fun _ hq ↦ absurd hq List.not_mem_nil)
+      fun _ hq ↦ absurd hq List.not_mem_nil).1 ((flg hc'.1).2 rfl) hc hE)
+  · exact to_1591 hp hfree hpre hL hF (h2.next hpre hL (ra := []) rfl hm (B := frN) (rest := []) rfl (bd := []) rfl
+      (fun _ hi ↦ absurd hi (Nat.not_lt_zero _)) (.inl (Nat.zero_le _)) hpc low limA_fr limA_64 ag_ok.2.1 ag_ok.2.2.2
+      (fun _ hq ↦ absurd hq List.not_mem_nil) (fun _ hq ↦ absurd hq List.not_mem_nil)
+      fun _ hq ↦ absurd hq List.not_mem_nil).1 (fun h' ↦ by cases (flg hc'.1).1 h') hc hE
+
+/-- **The qualification** (1086): `Checks 3`, or the loop's head. -/
+theorem sv_step (hM : PredM c X) (hfree : FreeSpec c.rt (c.S + walkFrame)) (h : AtQ c X sv' a σ g st) (hW : PW c X g)
     (kc : ∀ p own σ' st', Checks c 3 X.s X.y X.u p X.n X.es' X.bl own σ' X.tb st' → R st')
-    (hx : ¬ prep (execDriver (T := GPow) c.plan) c.threads X.y (.exit (.cont X.u))) : Eventually (step1 Host.exe) R st := by
+    (kn : ∀ st', Quit c X.y X.u X.es' X.bl X.tb st' → R st') : Eventually (step1 Host.exe) R st := by
   have hG := h.fin.ghosts
   obtain ⟨perf, eff, l0, l8, -, hT, hT64⟩ := h.topo rfl
   have hn := hM.n6 h.held.core.going.go
@@ -460,18 +521,19 @@ theorem sv_step (hM : PredM c X) (h : AtQ c X sv' a σ g st) (hW : PW c X g)
     rw [hst, show X.n - 3 + 1 = X.n - 2 by omega, Nat.mul_comm]
     rfl
   have no : ¬ (qualifies (X.pred c a) X.n X.y.2.1.nextFree ((X.at1 c).nextFree - X.y.2.1.nextFree)
-      (segmentCount X.n c.threads) (execDriver (T := GPow) c.plan).maxCells = true) → False :=
-    fun hq ↦ hx (hM.unq h.fin.args (Bool.eq_false_iff.mpr hq))
+      (segmentCount X.n c.threads) (execDriver (T := GPow) c.plan).maxCells = true) →
+      ∀ (S : SState), drOk S = true → ∀ st', Match E S st'.data → st'.pc = Host.addrOf (c.k + 1545) → Eventually (step1 Host.exe) R st' :=
+    fun hq S hd st' hm hpc ↦ (dr_step hp hpre hL hM hfree h hd hm hpc (Bool.eq_false_iff.mpr hq)).mono kn
   refine At2.walk hp h.held.at2 wESv ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
-    ⟨fun st' ⟨_, hc', _⟩ ↦ ?_, fun st' ⟨_, hc', _⟩ ↦ ?_, fun st' ⟨_, hc', _⟩ ↦ ?_,
-      fun st' ⟨_, hc', _⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_, trivial⟩
+    ⟨fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_,
+      fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_, trivial⟩
   · have hy : ¬ X.u.2.1.nextFree - X.t.2.1.nextFree = X.t.2.1.nextFree - X.y.2.1.nextFree := by
       simpa using t4.symm.trans hc'.1
-    exact (no fun hq ↦ hy (qual_iff.mp hq).2.1).elim
+    exact no (fun hq ↦ hy (qual_iff.mp hq).2.1) _ dr_oks.1 st' hm hpc
   · have hy : segmentCount X.n c.threads < 2 := of_decide_eq_true (t5.symm.trans hc'.1)
-    exact (no fun hq ↦ by have := (qual_iff.mp hq).1.1; omega).elim
+    exact no (fun hq ↦ by have := (qual_iff.mp hq).1.1; omega) _ dr_oks.2.1 st' hm hpc
   · have hy := of_decide_eq_true (t6.symm.trans hc'.1)
-    exact (no fun hq ↦ by have := (qual_iff.mp hq).1.2; rw [q2] at this; omega).elim
+    exact no (fun hq ↦ by have := (qual_iff.mp hq).1.2; rw [q2] at this; omega) _ dr_oks.2.2.1 st' hm hpc
   · have hx6 := of_decide_eq_false (t6.symm.trans hc'.2.1)
     have hd1 : X.u.2.1.nextFree - X.t.2.1.nextFree < 2 ^ 32 := by omega
     by_cases hf0 : X.n ≤ 2 ^ 32 + 2
@@ -479,10 +541,10 @@ theorem sv_step (hM : PredM c X) (h : AtQ c X sv' a σ g st) (hW : PW c X g)
         Nat.mul_le_mul (by omega) (by omega)
       have t7 := gt_ev (E := E) hrc (b := .lit 268435455) rfl (by omega) (by decide)
       have hy := of_decide_eq_true (t7.symm.trans hc'.1)
-      exact (no fun hq ↦ by
+      exact no (fun hq ↦ by
         have h1 := (qual_iff.mp hq).2.2
         have h2 : reach (X.pred c a) X.n = X.u.2.1.nextFree + (X.n - 3) * (X.u.2.1.nextFree - X.t.2.1.nextFree) := rfl
-        omega).elim
+        omega) _ dr_oks.2.2.2 st' hm hpc
     · have h1 : 1 ≤ X.f1.length := by have := hM.f1Len; have := hM.fpLt; omega
       have := Nat.mul_le_mul_right (X.n - 2) h1
       omega
@@ -503,12 +565,12 @@ theorem sv_step (hM : PredM c X) (h : AtQ c X sv' a σ g st) (hW : PW c X g)
         omega⟩
     exact .done _ (kc _ _ σ st' (ck_step hpre hL hM h hW hm hpc hn hseg hT64 hrc hq))
 
-/-- **From `predict`'s end** (989) to `Checks 3`. -/
+/-- **From `predict`'s end** (989) to `Checks 3` or the loop's head. -/
 theorem end_step (hM : PredM c X) (hfree : FreeSpec c.rt (c.S + walkFrame)) (h : AtE c X pe a σ g st)
     (kc : ∀ p own σ' st', Checks c 3 X.s X.y X.u p X.n X.es' X.bl own σ' X.tb st' → R st')
-    (hx : ¬ prep (execDriver (T := GPow) c.plan) c.threads X.y (.exit (.cont X.u))) : Eventually (step1 Host.exe) R st :=
+    (kn : ∀ st', Quit c X.y X.u X.es' X.bl X.tb st' → R st') : Eventually (step1 Host.exe) R st :=
   pe_step hp hpre hL hM hfree h fun _ _ _ h1 hS ↦ sq_step hp hpre hL hM h1 hS fun _ _ h2 hW ↦
-    sv_step hp hpre hL hM h2 hW kc hx
+    sv_step hp hpre hL hM hfree h2 hW kc kn
 
 end
 

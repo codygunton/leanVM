@@ -90,8 +90,8 @@ def peW : List Write :=
 /-- `predict`'s loop done (`.LBB485_125`): `Some`. -/
 def pe : Cut2 := sc 989 a2R peW
 
-/-- `predict` gave `None` in the loop (`.LBB485_104`): the arguments' `Vec` to drop. -/
-def pn : Cut2 := sc 1007 a2R peW
+/-- `predict` gave `None` in the loop (`.LBB485_104`): the arguments' `Vec` to drop, its pointer (151) also at 424. -/
+def pn : Cut2 := sc 1007 a2R (peW ++ [⟨0, 432, 8, .var 151⟩])
 
 /-- After the arguments' drop (`.LBB485_106`, 1011). -/
 def pn1 : Cut2 := sc 1011 a2R pW

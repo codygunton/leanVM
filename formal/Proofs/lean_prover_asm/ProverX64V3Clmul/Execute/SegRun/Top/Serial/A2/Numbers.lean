@@ -55,6 +55,21 @@ public section
 section
 variable {p : Prediction Arg} {n s k : Nat}
 
+/-- **A qualified prediction's numbers.** -/
+theorem fits_of_qual [Kraken.Labels] {c : Ctx} {nf0 heap0 : Nat} (hn : nf0 ≤ p.at2.nextFree)
+    (hq : qualifies p n nf0 heap0 (segmentCount n c.threads) (execDriver (T := GPow) c.plan).maxCells = true) :
+    Fits p n (segmentCount n c.threads) := by
+  obtain ⟨h1, h2, -, h4⟩ := qualifies_eq_true.mp hq
+  have h4 : reach p n < 2 ^ 28 := h4
+  have h2 : p.at2.fp + (n - 3 + 1) * p.stride ≤ nf0 := h2
+  have hs := segmentCount_le n c.threads
+  have h5 : firstIter = 5 := rfl
+  have h8 : minIterations = 8 := rfl
+  rw [h5, h8] at hs
+  refine ⟨h1, by omega, ?_, h4⟩
+  rw [show n - 2 = n - 3 + 1 by omega]
+  exact Nat.le_trans h2 hn
+
 /-- **A pass that dispatches `p` qualified it.** -/
 theorem fits_of_ready [Kraken.Labels] {c : Ctx} {t v : WalkState GPow} (h : prep (execDriver (T := GPow) c.plan)
     c.threads t (.ready p n v)) :
@@ -97,19 +112,10 @@ theorem fits_of_ready [Kraken.Labels] {c : Ctx} {t v : WalkState GPow} (h : prep
       · cases hc
   obtain ⟨rfl, hn⟩ := key _ _ _ hk
   rw [hn] at hq
-  obtain ⟨h1, h2, -, h4⟩ := qualifies_eq_true.mp (Bool.eq_true_of_not_eq_false hq)
-  have h4 : reach p' n < 2 ^ 28 := h4
   have hnf : t.2.1.nextFree ≤ t2.2.1.nextFree :=
     Reaches.nextFree_le (ProverAsm.Model.Execute.arms GPow) (hw.reaches.trans hu.reaches)
   have hat : p'.at2.nextFree = t2.2.1.nextFree := congrArg Start.nextFree (predict_at2 hp)
-  have h2 : p'.at2.fp + (n - 3 + 1) * p'.stride ≤ t.2.1.nextFree := h2
-  have hs := segmentCount_le n c.threads
-  have h5 : firstIter = 5 := rfl
-  have h8 : minIterations = 8 := rfl
-  rw [h5, h8] at hs
-  refine ⟨h1, by omega, ?_, h4⟩
-  rw [show n - 2 = n - 3 + 1 by omega, hat]
-  exact Nat.le_trans h2 hnf
+  exact fits_of_qual (hnf.trans_eq hat.symm) (Bool.eq_true_of_not_eq_false hq)
 
 /-- `n` is small: each iteration takes a cell of the frames. -/
 theorem Fits.n32 (F : Fits p n s) (hs : 0 < p.stride) : n < 2 ^ 32 := by
@@ -270,6 +276,26 @@ theorem PredL.cmpW (hX : X.Ok) (P : PredL X hc hd ha p) (G : RunG X w hs) (F : F
   cnt := G.g224
   pos := h0
   lt := G.lt60 hX h0
+
+omit [Host] in
+/-- **The two starts are the model's**, when they are equal as the code compares them. -/
+theorem of_stEq (h : StEq w.2.1.fp w.2.1.nextFree (p.start k).fp (p.start k).nextFree w.2.1.streams.size
+    (min p.at2.cursors.length p.dcur.length) ((interpCursors w).getD · 0) (pv k (p.at2.cursors.getD · 0) (p.dcur.getD · 0))) :
+    Start.mk w.2.1.fp w.2.1.nextFree (interpCursors w) = p.start k := by
+  obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
+  have hl : (interpCursors w).length = w.2.1.streams.size := by simp [interpCursors]
+  have e : interpCursors w = List.zipWith (fun c d ↦ (c + (k - 2) * d) % 2 ^ 64) p.at2.cursors p.dcur := by
+    refine List.ext_getElem (by rw [List.length_zipWith, hl, h3]) fun i a b ↦ ?_
+    have a' : i < w.2.1.streams.size := hl ▸ a
+    have b1 : i < p.at2.cursors.length := by omega
+    have b2 : i < p.dcur.length := by omega
+    have h5 : (interpCursors w).getD i 0 = pv k (p.at2.cursors.getD · 0) (p.dcur.getD · 0) i := h4 i a'
+    unfold pv at h5
+    simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem a, List.getElem?_eq_getElem b1, List.getElem?_eq_getElem b2,
+      Option.getD_some] at h5
+    rw [List.getElem_zipWith, h5]
+  rw [h1, h2, e]
+  rfl
 
 omit [Host] in
 /-- **The two starts are equal** as the code compares them, when they are the model's. -/

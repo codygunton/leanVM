@@ -57,6 +57,21 @@ theorem linkView {d : DataMem} {a : BitVec 64} {y : Mem GPow} (F : MemFullAt d a
     rw [← hl, h]
     exact F.mem.links.nonempty i hi hf
 
+omit [Host] in
+/-- **A cell with links is a key of the table.** -/
+theorem links_key {d : DataMem} {a : BitVec 64} {y : Mem GPow} (F : MemFullAt d a hm y) {k : Nat} (h : y.links k ≠ []) :
+    ∃ i ≤ (lview hm.t).mask, (lview hm.t).Full i ∧ (lview hm.t).key i = k := by
+  obtain ⟨lp, hr, hl⟩ := F.mem.links.rep
+  cases hk : lp k with
+  | none => exact absurd (by rw [← hl, hk]; rfl) h
+  | some v =>
+    obtain ⟨n, -, j, hj, hc, hkey, -⟩ := hr.reach k v hk
+    have h1 : (hm.t.ctrl (hm.t.probeAt (ProverAsm.Model.Segments.foldHash k) n + j)).toNat < 0x80 := by
+      rw [hc]
+      exact ProverAsm.Model.Segments.RawTable.h2_lt k
+    have h2 := (linkView F).2.1.ctrl_full (ProverAsm.Model.Segments.RawTable.probeAt_le hm.t (ProverAsm.Model.Segments.foldHash k) n) hj h1
+    exact ⟨_, Nat.and_le_right, (congrArg UInt8.toNat h2).symm.trans_lt h1, hkey⟩
+
 /-- **The objects' headers** where the steps start. -/
 theorem memFull_of (hC : PCore X.c u es X.bl X.own X.tb X.σ0 X.d0) :
     ∃ hm : WalkMem.MemHdrs, (∀ b ∈ hm.blocks u.1, b ∈ X.bl) ∧ WalkMem.MemFullAt X.d0 X.c.ma hm u.1 := by
@@ -147,6 +162,36 @@ theorem noOwn_of {d : DataMem} {a : BitVec 64} (F : MemFullAt d a hm u.1) (hs : 
     rw [List.mem_append, List.mem_range'_1, List.mem_range'_1]
     omega)
   exact (linkView F).2.2.2.2 i hi hf (List.isEmpty_iff.mp h1)
+
+omit [Host] in
+/-- **The model's `unseen_is_empty`**, when no key is an own cell and the middle frames are untouched. -/
+theorem unseen_of {d : DataMem} {a : BitVec 64} (F : MemFullAt d a hm u.1) (hs : 0 < s) (hn : 6 ≤ n)
+    (hno : NoOwn p n (lview hm.t)) (hbd : BdDone p u.1 n s s) : unseenIsEmpty u p (bounds n s) = true := by
+  unfold unseenIsEmpty
+  rw [bounds_last hs hn, bounds_head]
+  refine Bool.and_eq_true_iff.mpr ⟨List.all_eq_true.mpr fun k hk ↦ ?_, List.all_eq_true.mpr fun k hk ↦
+    List.all_eq_true.mpr fun c hc ↦ ?_⟩
+  · refine List.isEmpty_iff.mpr (by_contra fun hl ↦ ?_)
+    obtain ⟨i, hi, hf, rfl⟩ := links_key F hl
+    refine hno i hi hf ?_
+    unfold cellRange at hk
+    rw [List.mem_append, List.mem_range'_1, List.mem_range'_1] at hk
+    unfold OwnC inR
+    omega
+  · obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp hk
+    have hlen : (bounds n s).length = s + 1 := by simp [bounds]
+    have hjs : j + 1 < s := by
+      have := (List.getElem?_eq_some_iff.mp hj).1
+      rw [List.length_dropLast, List.length_drop, hlen] at this
+      omega
+    rw [List.dropLast_eq_take, List.getElem?_take_of_lt (by rw [List.length_drop, hlen]; omega), List.getElem?_drop] at hj
+    unfold bounds at hj
+    rw [List.getElem?_map, List.getElem?_range (by omega)] at hj
+    have hk' : bd n s (1 + j) = k := Option.some.inj hj
+    subst hk'
+    have hc' := List.mem_range'_1.mp hc
+    have := hbd (1 + j) (by omega) (by omega) c hc'.1 (by omega)
+    simpa using this
 
 omit [Host] in
 /-- **The middle frames are untouched**, when the model's `unseen_is_empty` holds. -/

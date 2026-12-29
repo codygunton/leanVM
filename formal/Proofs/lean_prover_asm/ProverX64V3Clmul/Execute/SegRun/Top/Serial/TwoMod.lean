@@ -38,17 +38,23 @@ abbrev stO (c : Ctx) (x : WalkState GPow) : Start := (execDriver (T := GPow) c.p
 def f1Of (c : Ctx) (y t : WalkState GPow) : List Cell :=
   (execDriver (T := GPow) c.plan).cells t t.2.1.fp (t.2.1.fp + grew y t)
 
-/-- **Iteration 2 at `u` in a pass that dispatches**, from iteration 1 at `t` and the mark `mk` at `y`. -/
+/-- **Iteration 2 at `u`**, from iteration 1 at `t` and the mark `mk` at `y`. -/
 structure Two (c : Ctx) (y t u : WalkState GPow) (mk : Nat) : Prop where
   walk : Walk (execInterp c.plan) (.at y.2.1.pc mk 2) t (.ok (true, u))
+  size : u.2.1.streams.size = t.2.1.streams.size
+
+/-- **`predict`'s tests of the two starts passed.** -/
+structure TwoT (c : Ctx) (y t u : WalkState GPow) (mk : Nat) : Prop where
   fpLt : t.2.1.fp < u.2.1.fp
   nfLe : t.2.1.nextFree ≤ u.2.1.nextFree
-  size : u.2.1.streams.size = t.2.1.streams.size
   le : ∀ i < t.2.1.streams.size, curs c t i ≤ curs c u i
   one : curs c u mk - curs c t mk = 1
   len : grew y t = u.2.1.fp - t.2.1.fp
-  /-- The marked stream is short: every iteration's frame lies below `MAX_CELLS`. -/
-  n47 : streamLen y mk ≤ 2 ^ 47
+
+/-- **The marked stream is short**, at the state `y` where the first walk of the pass from `s` stops. -/
+def Short (c : Ctx) (s : WalkState GPow) : Prop :=
+  ∀ (y : WalkState GPow) (mk : Nat), Walk (execInterp c.plan) .first s (.ok (true, y)) → interpMark c.plan y.2.1.pc = some mk →
+    streamLen y mk ≤ 2 ^ 47
 
 /-- **The pass to iteration 2**, and iteration 2's `fp` (105), `next_free` (106) and streams' count (108). -/
 structure Tw (c : Ctx) (s y t u : WalkState GPow) (mk : Nat) (e : BitVec 64 × Nat) (sm : Stream) (es' : List Emit)
@@ -171,13 +177,26 @@ theorem short_of_reach {f k sd nf0 nf dn : Nat} (hs : 0 < sd) (h1 : f + (k - 3 +
   generalize (k - 3) * dn = z' at h3
   omega
 
-/-- **Iteration 2 of a pass that dispatches.** -/
-theorem two_of_ready (hm : interpMark c.plan y.2.1.pc = some mk) (hw : Walk (execInterp c.plan) (.at y.2.1.pc mk 1) y (.ok (true, t)))
-    (hk : mk < t.2.1.streams.size) (h : prep (execDriver (T := GPow) c.plan) c.threads y (.ready p n v)) : ∃ u, Two c y t u mk := by
+/-- **`predict` gave a prediction**: its tests of the two starts passed. -/
+theorem TwoT.of_predict {args : Option (List Arg)} (hk : mk < t.2.1.streams.size) (hsz : u.2.1.streams.size = t.2.1.streams.size)
+    (hp : predict y.2.1.pc mk (stO c t) (f1Of c y t).length (stO c u) args = some p) : TwoT c y t u mk := by
+  obtain ⟨f1, f2, f3, f4, f5, -⟩ := predict_facts hp
+  have l2 := (curs_len c u).trans hsz
+  have l1 := curs_len c t
+  refine ⟨f1, f2, fun i hi ↦ ?_, ?_, (f1Of_len (c := c) (y := y) (t := t)).symm.trans f5.symm⟩
+  · have := zip_le f3 (i := i) (l2 ▸ hi) (l1 ▸ hi)
+    exact (curs_get (c := c) (l1 ▸ hi)).symm.trans_le (this.trans_eq (curs_get (c := c) (l2 ▸ hi)))
+  · rw [← curs_get (c := c) (x := u) (l2 ▸ hk), ← curs_get (c := c) (x := t) (l1 ▸ hk)]
+    exact (step_getD (l2 ▸ hk) (l1 ▸ hk)).symm.trans f4
+
+/-- **The marked stream of a pass that dispatches is short**: every iteration's frame lies below `MAX_CELLS`. -/
+theorem short_of_ready (hw1 : Walk (execInterp c.plan) .first s (.ok (true, y)))
+    (h : prep (execDriver (T := GPow) c.plan) c.threads y (.ready p n v)) : Short c s := by
+  intro y' mk hw1' hm
+  cases Walk.det hw1 hw1'
   have hD : (execDriver (T := GPow) c.plan).mark ((execDriver (T := GPow) c.plan).pc y) = some mk := hm
   rw [prep_eq _ _ hD] at h
-  obtain ⟨t', hw', h⟩ := walkThen_ready h
-  cases Walk.det hw hw'
+  obtain ⟨t, hw, h⟩ := walkThen_ready h
   unfold kAt1 at h
   split at h
   · cases h
@@ -190,24 +209,15 @@ theorem two_of_ready (hm : interpMark c.plan y.2.1.pc = some mk) (hw : Walk (exe
   · cases h
   rename_i hq
   have hq' := Bool.eq_true_of_not_eq_false hq
-  obtain ⟨f1, f2, f3, f4, f5, f6⟩ := predict_facts hp
-  have hsz : u.2.1.streams.size = t.2.1.streams.size := by simpa using congrArg Array.size (reaches_entries hu.reaches)
-  have l2 := (curs_len c u).trans hsz
-  have l1 := curs_len c t
-  refine ⟨u, hu, f1, f2, hsz, fun i hi ↦ ?_, ?_, ?_, ?_⟩
-  · have := zip_le f3 (i := i) (l2 ▸ hi) (l1 ▸ hi)
-    exact (curs_get (c := c) (l1 ▸ hi)).symm.trans_le (this.trans_eq (curs_get (c := c) (l2 ▸ hi)))
-  · rw [← curs_get (c := c) (x := u) (l2 ▸ hk), ← curs_get (c := c) (x := t) (l1 ▸ hk)]
-    exact (step_getD (l2 ▸ hk) (l1 ▸ hk)).symm.trans f4
-  · exact (f1Of_len (c := c) (y := y) (t := t)).symm.trans f5.symm
-  · obtain ⟨-, h1, -, h3⟩ := qualifies_eq_true.mp hq'
-    have hat := predict_at2 hp
-    have hnf : y.2.1.nextFree ≤ u.2.1.nextFree :=
-      (Reaches.nextFree_le (ProverAsm.Model.Execute.arms GPow) (hw.reaches.trans hu.reaches))
-    unfold Reserved at h1
-    unfold reach at h3
-    rw [hat] at h1 h3
-    exact short_of_reach (f6 ▸ Nat.sub_pos_of_lt f1) h1 hnf (h3.trans_eq rfl)
+  obtain ⟨f1, -, -, -, -, f6⟩ := predict_facts hp
+  obtain ⟨-, h1, -, h3⟩ := qualifies_eq_true.mp hq'
+  have hat := predict_at2 hp
+  have hnf : y.2.1.nextFree ≤ u.2.1.nextFree :=
+    (Reaches.nextFree_le (ProverAsm.Model.Execute.arms GPow) (hw.reaches.trans hu.reaches))
+  unfold Reserved at h1
+  unfold reach at h3
+  rw [hat] at h1 h3
+  exact short_of_reach (f6 ▸ Nat.sub_pos_of_lt f1) h1 hnf (h3.trans_eq rfl)
 
 /-! ## The pass -/
 
@@ -269,8 +279,20 @@ include h
 /-- The rows at iteration 2. -/
 theorem Tw.rows : PassRows c s y u (it2Es c s y t mk es') := h.one.rows.next h.clean h.two.walk
 
+/-- **A test of the two starts that fails** ends the pass with `continue 'loops` from iteration 2. -/
+theorem Tw.quits (hn : ¬ TwoT c y t u mk) : prep (execDriver (T := GPow) c.plan) c.threads y (.exit (.cont u)) :=
+  (prep_eq (execDriver c.plan) c.threads h.one.it1.mark _).mpr
+    (walkThen_ok h.one.it1.walk2 (kAt1_go (Nat.not_lt.mpr h.small) (walkThen_ok h.two.walk (kAt2_none
+      (Option.eq_none_iff_forall_ne_some.mpr fun _ hp ↦ hn (.of_predict h.one.mkLt h.two.size hp))))))
+
+/-- **Back to the loop's head from iteration 2.** -/
+theorem Tw.back (hp : prep (execDriver (T := GPow) c.plan) c.threads y (.exit (.cont u))) :
+    Cont c u ∧ ContE c u (it2Es c s y t mk es') :=
+  ⟨cont_of_prep c h.one.cont h.one.it1.walk1 hp, h.rows.contE h.one.it1.walk1 hp⟩
+
 /-- **`predict`'s loop's facts of the model.** -/
-theorem Tw.predM (bl : List Region) (tb : Option GPowHdr) : PredM c (twX c s y t u mk es' bl tb) where
+theorem Tw.predM (hT : TwoT c y t u mk) (hn : streamLen y mk ≤ 2 ^ 47) (bl : List Region) (tb : Option GPowHdr) :
+    PredM c (twX c s y t u mk es' bl tb) where
   cont := h.one.cont
   rows := h.rows
   walk := h.one.it1.walk1
@@ -281,19 +303,19 @@ theorem Tw.predM (bl : List Region) (tb : Option GPowHdr) : PredM c (twX c s y t
   tests a := by
     have l2 := (curs_len c u).trans h.two.size
     have l1 := curs_len c t
-    refine predict_some h.two.fpLt h.two.nfLe (fun i h2 h1 ↦ ?_) ?_ (h.two.len.symm.trans (f1Of_len (c := c) (y := y) (t := t)).symm)
-    · exact (curs_get (c := c) h1).trans_le ((h.two.le i (l1 ▸ h1)).trans_eq (curs_get (c := c) h2).symm)
+    refine predict_some hT.fpLt hT.nfLe (fun i h2 h1 ↦ ?_) ?_ (hT.len.symm.trans (f1Of_len (c := c) (y := y) (t := t)).symm)
+    · exact (curs_get (c := c) h1).trans_le ((hT.le i (l1 ▸ h1)).trans_eq (curs_get (c := c) h2).symm)
     · refine (step_getD (l2 ▸ h.one.mkLt) (l1 ▸ h.one.mkLt)).trans ?_
-      exact (congrArg₂ (· - ·) (curs_get (c := c) (x := u) (l2 ▸ h.one.mkLt)) (curs_get (c := c) (x := t) (l1 ▸ h.one.mkLt))).trans h.two.one
-  fpLt := h.two.fpLt
-  nfLe := h.two.nfLe
-  f1Len := (f1Of_len (c := c) (y := y) (t := t)).trans h.two.len
+      exact (congrArg₂ (· - ·) (curs_get (c := c) (x := u) (l2 ▸ h.one.mkLt)) (curs_get (c := c) (x := t) (l1 ▸ h.one.mkLt))).trans hT.one
+  fpLt := hT.fpLt
+  nfLe := hT.nfLe
+  f1Len := (f1Of_len (c := c) (y := y) (t := t)).trans hT.len
   streams := h.two.size.symm
   msLt := h.one.mkLt.trans_eq h.two.size.symm
   nf0Le := Reaches.nextFree_le (ProverAsm.Model.Execute.arms GPow) h.one.it1.walk2.reaches
   ms32 := h.one.it1.ghosts.markLt
   f1Low := (f1Of_len (c := c) (y := y) (t := t)).trans_le h.small
-  n47 := h.two.n47
+  n47 := hn
 
 end
 

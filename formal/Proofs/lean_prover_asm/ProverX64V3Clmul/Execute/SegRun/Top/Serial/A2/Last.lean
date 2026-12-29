@@ -11,7 +11,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.Reserve.Walk
 - `RdyI`: the facts at 1873: the objects after `reserve` and `grow_to`, and the frame and the function's own blocks as they
   were at 1862 (memory `dS`): the bounds, the prediction, the words;
 - `last_walk`: from 1451 after iteration `FIRST` to 1873: the bounds, `Prediction::own`, `unseen_is_empty`, `reserve`,
-    `grow_to`.
+    `grow_to`; or, where `unseen_is_empty` fails, to the drop of the prediction (1545).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2
@@ -53,13 +53,15 @@ theorem bdN_of (H : AwI X X.c p n hc hd ha fb k w es g0 st0) (F : Fits p n q) (h
     (hst : 0 < p.stride) : BdN X q n :=
   ⟨hq ▸ H.gs.g201, H.gs.g202, H.gs.g203, F.two, F.le, F.n32 hst⟩
 
-/-- **From the last check to the dispatch** (1451 to 1873). -/
+/-- **From the last check to the dispatch** (1451 to 1873), or to the drop of the prediction (1545). -/
 theorem last_walk (G : Lib X.c) (L : A2Lib X.c) (hLow : LowOk X.c) (H : AwI X X.c p n hc hd ha fb 5 w es g0 st0) (F :
     Fits p n q)
     (hq : q = segmentCount n X.c.threads) (hst : 0 < p.stride) (hcu : min p.at2.cursors.length p.dcur.length < 2 ^ 60)
-    (hun : unseenIsEmpty w p (bounds n q) = true) (hpos : 0 < w.1.used) (hstop : ∀ st', AllocAbort st' → R st')
+    (hpos : 0 < w.1.used) (hstop : ∀ st', AllocAbort st' → R st')
     (hA : X.At fe [] (fun _ _ ↦ True) g st)
-    (kR : ∀ b gS dS g' st', RdyI X p n q hc hd ha b w es gS dS g' st' → Eventually (step1 Host.exe) R st') :
+    (kD : ¬ unseenIsEmpty w p (bounds n q) = true → ∀ g' st', X.At dp [] (fun _ _ ↦ True) g' st' → Eventually (step1 Host.exe) R st')
+    (kR : unseenIsEmpty w p (bounds n q) = true → ∀ b gS dS g' st', RdyI X p n q hc hd ha b w es gS dS g' st' →
+      Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hX := H.ok
   have P := H.pred
@@ -75,11 +77,11 @@ theorem last_walk (G : Lib X.c) (L : A2Lib X.c) (hLow : LowOk X.c) (H : AwI X X.
   refine own_walk hX hstop hLow L.own P hcu B E.f5 E.fn E.h5 E.hn h1 fun g2 st2 h2' ↦ ?_
   refine links_walk hX G.free M (linkL_of H.core G.pre G.layout hM hB) E
     ⟨F.two, B.lt, h209, h213, P.lts.1, P.lts.2.1, rfl, hcu, List.mem_singleton_self _⟩ h2'
-    (fun hn ↦ absurd (noOwn_of hM (by omega) (by omega) hun) hn) fun _ g3 st3 h3 ↦ ?_
+    (fun hn ↦ kD fun hun ↦ hn (noOwn_of hM (by omega) (by omega) hun)) fun hno g3 st3 h3 ↦ ?_
   -- the middle frames, in either copy of the scan
   have key : ∀ {A C D : Cut2}, Twin A C D → X.At A [(b, 8 * (q + 1))] (FsQ b n q p w.1 hm 1) g3 st3 →
       Eventually (step1 Host.exe) R st3 := fun hT h3 ↦ by
-    refine frames_walk hT hX G.free M hcl (P.frN F) B h3 (fun _ g4 st4 h4 ↦ ?_) fun hn ↦ absurd (bdDone_of hun) hn
+    refine frames_walk hT hX G.free M hcl (P.frN F) B h3 (fun hbd g4 st4 h4 ↦ ?_) fun hn ↦ kD fun hun ↦ hn (bdDone_of hun)
     obtain ⟨hgs, -, ⟨σ, hS⟩, ⟨hF, h280, h282, -, -⟩, h302⟩ := h4.p
     have hg4 := hgs.base hX
     have hit := (sc_headSlots h4 (C := rs0) rfl hg4).inTask
@@ -109,7 +111,7 @@ theorem last_walk (G : Lib X.c) (L : A2Lib X.c) (hLow : LowOk X.c) (H : AwI X X.
           ((List.pairwise_append.mp H.core.apart.2).2.2 b hb' b hb)
         pos := hpos }
     exact reserve_walk hX I hstop L.calloc L.grow L.extend H.gs.g204 (Nat.lt_trans F.reach (by decide)) h4 h302 hit
-      fun g5 st5 h5 ↦ kR b g4 st4.data.dmem g5 st5
+      fun g5 st5 h5 ↦ kR (unseen_of hM (by omega) (by omega) hno hbd) b g4 st4.data.dmem g5 st5
         ⟨h5, hgs, h280, hF, hlen, p1, p2, (LoopEntry.disjoint_append_iff.mp hC4.apart).2.1⟩
   exact h3.elim (key (.inl ⟨rfl, rfl, rfl⟩)) (key (.inr ⟨rfl, rfl, rfl⟩))
 

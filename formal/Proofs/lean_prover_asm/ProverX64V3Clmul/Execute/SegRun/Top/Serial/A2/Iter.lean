@@ -152,13 +152,16 @@ theorem aw_walk (G : Lib X.c) (H : AwI X X.c p n hc hd ha fb k w es g st) (hr : 
   rw [hnb hgot hz] at hC
   exact kB _ g' st' hC
 
-/-- **Iteration `k`'s start and arguments** (1134 to 1451), as predicted. -/
+/-- **Iteration `k`'s start and arguments** (1134 to 1451), or the drop of the prediction (1545) when one is not as predicted. -/
 theorem iter_walk (G : Lib X.c) (L : A2Lib X.c) (H : AwI X X.c p n hc hd ha fb k w es g st) (F : Fits p n s) (hn : n <
     2 ^ 32)
     (k2 : 2 ≤ k) (hkn : k + 1 ≤ n) (h0 : 0 < w.2.1.streams.size) (hcu : min p.at2.cursors.length p.dcur.length < 2 ^ 60)
     (hnd : (p.args.map (·.1)).Nodup) (hfit : ∀ a ∈ p.args, (p.start k).fp + a.1 < 2 ^ 32)
-    (hs : (execDriver X.c.plan).startOf w = p.start k) (har : argsHold w p k = true) (hstop : ∀ st', AllocAbort st' → R st')
-    (kE : ∀ g' st', X.At fe [] (fun _ _ ↦ True) g' st' → Eventually (step1 Host.exe) R st') :
+    (hstop : ∀ st', AllocAbort st' → R st')
+    (kD : ¬ ((execDriver X.c.plan).startOf w = p.start k ∧ argsHold w p k = true) → ∀ g' st', X.At dp [] (fun _ _ ↦ True) g' st' →
+      Eventually (step1 Host.exe) R st')
+    (kE : (execDriver X.c.plan).startOf w = p.start k → argsHold w p k = true → ∀ g' st', X.At fe [] (fun _ _ ↦ True) g' st' →
+      Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hX := H.ok
   have P := H.pred
@@ -168,10 +171,10 @@ theorem iter_walk (G : Lib X.c) (L : A2Lib X.c) (H : AwI X X.c p n hc hd ha fb k
   refine aw_walk G H hr h0 hstop fun b g1 st1 h1 ↦ ?_
   refine pred_walk (m := min p.at2.cursors.length p.dcur.length) hX hstop G.malloc h209 h213 P.lts.1 P.lts.2.1 rfl hcu
     (fun b xb hm hb ↦ P.pd H.g220 k2 rfl hcu b xb hm hb) h1 fun b2 nb g2 st2 hsnd h2 ↦ ?_
-  refine cmp_walk hX G.free L.bcmp (P.cmpW hX hr F h0 H.g220 k2 hkn hn) hcu hsnd h2 (fun _ g3 st3 h3 ↦ ?_)
-    fun hne ↦ absurd (stEq_of hs) hne
+  refine cmp_walk hX G.free L.bcmp (P.cmpW hX hr F h0 H.g220 k2 hkn hn) hcu hsnd h2 (fun heq g3 st3 h3 ↦ ?_)
+    fun hne ↦ kD fun h ↦ hne (stEq_of h.1)
   exact args_walk hX G.free L.args P (memL_of hM hB) H.core.going.go.counts.2 H.g220 k2 (by omega) hnd hfit h3 hcu hstop
-    (fun e ↦ absurd (har.symm.trans e) (by decide)) fun _ ↦ kE
+    (fun e ↦ kD fun h ↦ absurd (h.2.symm.trans e) (by decide)) (kE (of_stEq heq))
 
 /-- **The next iteration's check** (1451 to 1123). -/
 theorem next_check (G : Lib X.c) (H : AwI X X.c p n hc hd ha fb k w es g st) (hk : k < 5) {g1 : Nat → BitVec 64}

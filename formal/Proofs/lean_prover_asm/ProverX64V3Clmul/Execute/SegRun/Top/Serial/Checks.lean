@@ -60,7 +60,7 @@ structure Checks [Host] (c : Ctx) (k : Nat) (s t u : WalkState GPow) (p : Predic
   pc : p.pc = (execDriver c.plan).pc t
   mark : (execDriver (T := GPow) c.plan).mark p.pc = some p.stream
   nLen : n = streamLen t p.stream
-  qual : ∃ nf0 heap0, qualifies p n nf0 heap0 (segmentCount n c.threads)
+  qual : ∃ nf0 heap0, nf0 ≤ p.at2.nextFree ∧ qualifies p n nf0 heap0 (segmentCount n c.threads)
     (execDriver (T := GPow) c.plan).maxCells = true
   /-- With `qualifies`' reserve: `n < 2 ^ 32`. -/
   stride : 0 < p.stride

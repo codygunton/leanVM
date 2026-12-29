@@ -1,12 +1,14 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.Exits
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.Last
 
 /-!
 # `segments::run`'s part a2 (x86-64): the checked iterations, `reserve`, `grow_to`
 
-**`checks_ready`**: a pass that dispatches goes from the check of iteration 3 (1123) to the dispatch (1873, `Ready`, with the
-pool's state), or the process ends at a failed allocation.
+**`checks_any`**: from the check of iteration 3 (1123) to the dispatch (1873, `Ready`, with the pool's state), or, in a pass without a
+dispatch, to the epilogue or the loop's head (`Leaves`), or the run stops. **`checks_ready`**: a pass that dispatches goes to the dispatch, or the
+process ends at a failed allocation.
 
 - `PassRows.passE`: the rows of the pass, for the dispatch;
 - `ready_of`: the facts at 1873 give the cut's;
@@ -152,6 +154,14 @@ theorem ready_of (G : Lib X.c) (H : AwI X X.c p n hc hd ha fb k w (X.c.es0 ++ es
         rwa [hg 206 rfl, h2] at h,
       fun e ↦ hG.flag1 (by rwa [hg 205 rfl] at e)⟩ }
 
+/-- **The pass has ended without a dispatch**: at the epilogue, or at the loop's head. -/
+@[expose] def Leaves (c : Ctx) (s : WalkState GPow) (st : MachineState) : Prop := (AtRet c st ∨ AtHead c s st) ∧ NoReady c s
+
+/-- The pass from `s`, its first walk stopped at `t`: what the exits take. -/
+structure FromHead (c : Ctx) (s t : WalkState GPow) : Prop where
+  walk : Walk (execInterp c.plan) .first s (.ok (true, t))
+  cont : Cont c s
+
 /-- **What stays the same in the checked iterations.** -/
 structure ItK [Host] (c : Ctx) (t : WalkState GPow) (p : Prediction Arg) (n q : Nat) : Prop where
   fits : Fits p n q
@@ -163,45 +173,75 @@ structure ItK [Host] (c : Ctx) (t : WalkState GPow) (p : Prediction Arg) (n q : 
   stream : p.stream < t.2.1.streams.size
   sizes : SizesBy t
 
-/-- **An iteration's walk and tests** (1123 to 1451), the steps `es'` pushed since the entry. -/
-theorem one_iter (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 3 ≤ k) (h5 : k ≤ 5) (hr : Rest c t p n k u)
-    (hstop : ∀ st', AllocAbort st' → R st')
+/-- What the walk to iteration `k` needs of its start. -/
+theorem ItK.walkIn (I : ItK c t p n q) (h : Reaches (execInterp c.plan) t u) (k : Nat) : WalkMem.WalkIn (toExecStop (p.stop k)) u where
+  stopIn _ _ _ e := by
+    cases e
+    exact I.stream.trans_eq (WalkMem.streams_reaches h).symm
+  sizes := I.sizes.reaches h
+
+/-- **An iteration's walk and tests** (1123 to 1451), the steps `es'` pushed since the entry; or the pass ends. -/
+theorem one_iter (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 3 ≤ k) (h5 : k ≤ 5) (hr : Rest c t p n k u) (hF : FromHead c s t)
+    {Stp : MachineState → Prop} (hwalk : WalkFrom c u (toExecStop (p.stop k)) Stp) (hstp : ∀ st', Stp st' → R st')
+    (hstop : ∀ st', AllocAbort st' → R st') (hX : ∀ st', Leaves c s st' → R st')
     (hA : At2 c.k c.m0 frameSize (Out c) NoH chk (ChkI c p n hc hd ha fb k u (c.es0 ++ es')) g st c.rel)
     (hrows : PassRows c s t u es')
     (kF : ∀ (X : Px a2Fx) w es2 g1 st1 g' st', X.c = c → AwI X X.c p n hc hd ha fb k w (X.c.es0 ++ es2) g1 st1 →
       Rest c t p n (k + 1) w → (3 < k → 0 < w.1.used) → PassRows c s t w es2 → X.At fe [] (fun _ _ ↦ True) g' st' →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
-  obtain ⟨w, hw, hs, har, hr', htc⟩ := hr.step h5
   have h22 : 22 ≤ n := by have := I.fits.two; have := I.fits.le; omega
   have hcl : u.1.Clean := by
     obtain ⟨-, -, -, bl, σ, tb, hC, -⟩ := hA.p
     exact hC.going.go.counts.2
-  have hin : WalkMem.WalkIn (toExecStop (p.stop k)) u :=
-    ⟨fun _ _ _ e ↦ by cases e; exact I.stream.trans_eq (WalkMem.streams_reaches hrows.reaches).symm, I.sizes.reaches hrows.reaches⟩
-  refine check_walk G hin hstop hA (by omega) hw fun X g1 st1 H ↦ ?_
+  have hwk := walk_walk c.plan (p.stop k) _ u.2.2 u.1 u.2.1 le_rfl
+  refine (check_call G hwalk hA (by omega)).bind fun st1 h1 ↦ ?_
+  rcases h1 with ⟨g1, h1⟩ | h1
+  swap
+  · exact .done _ (hstp _ h1)
+  rcases hres : ProverAsm.Model.Execute.walk c.plan (toExecStop (p.stop k)) u.2.2 u.1 u.2.1 with e | ⟨b, w⟩
+  · -- the walk's error
+    have hq := hr.err h5 (walk_error hres)
+    exact (h1.error G hres (hF.cont _ (Loops.err hF.walk (body_of_exit hq)))).mono fun _ h ↦ hX _ ⟨.inl h, .of_exit hF.walk hq⟩
+  rw [hres] at hwk
+  cases b with
+  | false =>
+    -- the program's end
+    have hq := hr.brk h5 (w := w) hwk
+    obtain ⟨rows, e1, e2⟩ := hrows.brk hcl hF.walk hwk hq
+    exact (h1.done G hres e1 (hF.cont _ (Loops.brk hF.walk (body_of_exit hq))) e2).mono fun _ h ↦ hX _ ⟨.inl h, .of_exit hF.walk hq⟩
+  | true =>
+  have hw : Walk (execInterp c.plan) (p.stop k) u (.ok (true, w)) := hwk
+  obtain ⟨X, H⟩ := h1.stopped G hw
   obtain ⟨es2, he⟩ : ∃ es2, es2 = es' ++ walkEmits c.plan c.prog (toExecStop (p.stop k)) u.2.2 u.1 u.2.1 := ⟨_, rfl⟩
   have hrows' : PassRows c s t w es2 := he ▸ hrows.next hcl hw
   rw [List.append_assoc, ← he] at H
   have hXc := H.ctx
   subst hXc
   refine iter_walk G L H I.fits (I.fits.n32 I.stride) (by omega) (by omega)
-    (streams_pos (c := X.c) (p := p) (k := k) (hr'.cur (by omega))) I.curs I.args.1 (fun a ha ↦ ?_) hs har hstop
-    fun g' st' h ↦ kF X w es2 g1 st1 g' st' rfl H hr' (fun hk ↦ used_pos H.core.going.go.counts.2 (htc hk)) hrows' h
+    (streams_pos (c := X.c) (p := p) (k := k) (at_reached hw rfl).2.2) I.curs I.args.1 (fun a ha ↦ ?_) hstop
+    (fun hn g' st' h ↦ ?_) fun hs har g' st' h ↦ have ⟨hr', htc⟩ := hr.next h5 hw hs har
+      kF X w es2 g1 st1 g' st' rfl H hr' (fun hk ↦ used_pos H.core.going.go.counts.2 (htc hk)) hrows' h
+  swap
+  · -- not as predicted
+    have hq := hr.cont h5 hw hn
+    exact (H.dropped G (cont_of_prep X.c hF.cont hF.walk hq) (hrows'.contE hF.walk hq) h).mono fun _ ⟨bl, σ, tb, h⟩ ↦
+      hX _ ⟨.inr ⟨t, w, es2, bl, σ, tb, hF.walk, hq, h⟩, .of_exit hF.walk hq⟩
   have h1 := I.args.2 5 (List.mem_map.mpr ⟨0, List.mem_range.mpr (Nat.succ_pos _), by
     show 5 + 0 * (n - 1 - 5) / _ = 5
     rw [Nat.zero_mul, Nat.zero_div]⟩) a ha
   have h2 := p.start_fp_mono h5
   omega
 
-/-- **An iteration before `FIRST`** (1123 to 1123). -/
-theorem mid_iter (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 3 ≤ k) (h5 : k < 5) (hr : Rest c t p n k u)
-    (hstop : ∀ st', AllocAbort st' → R st')
+/-- **An iteration before `FIRST`** (1123 to 1123), or the pass ends. -/
+theorem mid_iter (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 3 ≤ k) (h5 : k < 5) (hr : Rest c t p n k u) (hF : FromHead c s t)
+    {Stp : MachineState → Prop} (hwalk : WalkFrom c u (toExecStop (p.stop k)) Stp) (hstp : ∀ st', Stp st' → R st')
+    (hstop : ∀ st', AllocAbort st' → R st') (hX : ∀ st', Leaves c s st' → R st')
     (hA : At2 c.k c.m0 frameSize (Out c) NoH chk (ChkI c p n hc hd ha fb k u (c.es0 ++ es')) g st c.rel)
     (hrows : PassRows c s t u es')
     (kN : ∀ w es2 g' st', Rest c t p n (k + 1) w → PassRows c s t w es2 →
       At2 c.k c.m0 frameSize (Out c) NoH chk (ChkI c p n hc hd ha fb (k + 1) w (c.es0 ++ es2)) g' st' c.rel →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st :=
-  one_iter G L I h3 (Nat.le_of_lt h5) hr hstop hA hrows fun X w es2 g1 st1 g' st' e H hr' _ hrows' h ↦ by
+  one_iter G L I h3 (Nat.le_of_lt h5) hr hF hwalk hstp hstop hX hA hrows fun X w es2 g1 st1 g' st' e H hr' _ hrows' h ↦ by
     subst e
     exact next_check G H h5 h fun g2 st2 h2 ↦ kN w es2 g2 st2 hr' hrows' h2
 
@@ -209,6 +249,42 @@ theorem mid_iter (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 3 ≤ k) (h
 theorem lowOk_of (h : Leave.EntryPre c) : LowOk c where
   bytes := h.segRo.1.2.2.2.1
   noWrap := (h.segRo.2 _ (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))).2.1
+
+/-- **The part a2 in any pass**: from the check of iteration 3 (1123) to the dispatch (1873) with the pool's state, or the pass ends without a
+dispatch, or the run stops: in a walk (`Stp`), or at a failed allocation. -/
+theorem checks_any (G : Lib c) (L : A2Lib c) (hz : SizesBy s) {Stp : MachineState → Prop}
+    (hwalk : ∀ k w, 3 ≤ k → k ≤ 5 → Rest c t p n k w → WalkMem.WalkIn (toExecStop (p.stop k)) w → WalkFrom c w (toExecStop (p.stop k)) Stp)
+    {bl own : List Region} {σ : RtState} {tb : Option GPowHdr} (h : Checks c 3 s t u p n es' bl own σ tb st) :
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ t yp p n es' bl own σ tb, Ready c s t yp p n es' bl own σ tb st' ∧
+      PoolAt c σ tb (bl ++ own) st'.data.dmem) ∨ Leaves c s st' ∨ Stp st' ∨ AllocAbort st') st := by
+  have hr : Rest c t p n 3 u := ⟨h.rest, fun h ↦ absurd h (by decide)⟩
+  have hH : FromHead c s t := ⟨h.walk, h.cont⟩
+  obtain ⟨nf0, heap0, hnf, hql⟩ := h.qual
+  have hF : Fits p n (segmentCount n c.threads) := fits_of_qual hnf hql
+  have I : ItK c t p n (segmentCount n c.threads) := ⟨hF, rfl, h.stride, h.curs, h.argsFit,
+    (WalkMem.WalkIn.at_mark (pc' := p.pc) (n := 3) h.pre.planWF ((going_of_pre h.pre).go.streams.trans_eq (WalkMem.streams_reaches h.rows.reaches))
+      h.mark (hz.reaches h.walk.reaches)).stopIn _ _ _ rfl, hz.reaches h.walk.reaches⟩
+  obtain ⟨hc, hd, ha, fb, g, hA⟩ := chk_of_checks G.layout h
+  let Q : MachineState → Prop := fun st' ↦ (∃ t yp p n es' bl own σ tb, Ready c s t yp p n es' bl own σ tb st' ∧
+      PoolAt c σ tb (bl ++ own) st'.data.dmem) ∨ Leaves c s st' ∨ Stp st' ∨ AllocAbort st'
+  have hstop : ∀ st', AllocAbort st' → Q st' := fun _ h ↦ .inr (.inr (.inr h))
+  have hstp : ∀ st', Stp st' → Q st' := fun _ h ↦ .inr (.inr (.inl h))
+  have hX : ∀ st', Leaves c s st' → Q st' := fun _ h ↦ .inr (.inl h)
+  refine mid_iter G L I (by decide) (by decide) hr hH (hwalk 3 _ (by decide) (by decide) hr (I.walkIn h.rows.reaches 3)) hstp hstop hX hA h.rows
+    fun w3 es3 g3 st3 r4 rows3 h3 ↦ ?_
+  refine mid_iter G L I (by decide) (by decide) r4 hH (hwalk 4 _ (by decide) (by decide) r4 (I.walkIn rows3.reaches 4)) hstp hstop hX h3 rows3
+    fun w4 es4 g4 st4 r5 rows4 h4 ↦ ?_
+  refine one_iter G L I (by decide) (by decide) r5 hH (hwalk 5 _ (by decide) (by decide) r5 (I.walkIn rows4.reaches 5)) hstp hstop hX h4 rows4
+    fun X w5 es5 g5 st5 g6 st6 e H r6 hpos rows5 h6 ↦ ?_
+  subst e
+  refine last_walk G L (lowOk_of G.pre) H hF rfl h.stride h.curs (hpos (by decide)) hstop h6 (fun hun g7 st7 h7 ↦ ?_) fun hun b gS dS g7 st7 hR ↦
+    .done _ (.inl (by
+      obtain ⟨yp, bl, own, σ, tb, h1, h2⟩ := ready_of G H rfl ⟨h.walk, r6.ready hun, h.cont⟩ rows5 hR
+      exact ⟨t, yp, p, n, es5, bl, own, σ, tb, h1, h2⟩))
+  -- an access that a segment would not see
+  have hq := r6.seen hun
+  exact (H.dropped G (cont_of_prep X.c h.cont h.walk hq) (rows5.contE h.walk hq) h7).mono fun _ ⟨bl, σ, tb, h8⟩ ↦
+    hX _ ⟨.inr ⟨t, w5, es5, bl, σ, tb, h.walk, hq, h8⟩, .of_exit h.walk hq⟩
 
 /-- **The part a2**: from the check of iteration 3 (1123), in a pass that dispatches, to the dispatch (1873) with the pool's
 state, or the process ends at a failed allocation. -/
@@ -220,28 +296,16 @@ theorem checks_ready (G : Lib c) (L : A2Lib c) (hz : SizesBy s)
       PoolAt c σ tb (bl ++ own) st'.data.dmem) ∨ AllocAbort st') st := by
   obtain ⟨y, p', n', v, hw, hp⟩ := hdsp
   cases Walk.det hw h.walk
-  have hr : Rest c t p n 3 u := ⟨h.rest, ⟨p', n', v, hp⟩, fun h ↦ absurd h (by decide)⟩
-  -- the model's pass: its dispatch
-  have hF : Fits p n (segmentCount n c.threads) := by
-    obtain ⟨_, -, -, -, r4, -⟩ := hr.step (by decide)
-    obtain ⟨_, -, -, -, r5, -⟩ := r4.step (by decide)
-    obtain ⟨_, -, -, -, r6, -⟩ := r5.step (by decide)
-    exact fits_of_ready r6.last.2
-  have I : ItK c t p n (segmentCount n c.threads) := ⟨hF, rfl, h.stride, h.curs, h.argsFit,
-    (WalkMem.WalkIn.at_mark (pc' := p.pc) (n := 3) h.pre.planWF ((going_of_pre h.pre).go.streams.trans_eq (WalkMem.streams_reaches h.rows.reaches))
-      h.mark (hz.reaches h.walk.reaches)).stopIn _ _ _ rfl, hz.reaches h.walk.reaches⟩
-  obtain ⟨hc, hd, ha, fb, g, hA⟩ := chk_of_checks G.layout h
-  have hstop : ∀ st', AllocAbort st' → (∃ t yp p n es' bl own σ tb, Ready c s t yp p n es' bl own σ tb st' ∧
-      PoolAt c σ tb (bl ++ own) st'.data.dmem) ∨ AllocAbort st' := fun _ h ↦ .inr h
-  refine mid_iter G L I (by decide) (by decide) hr hstop hA h.rows fun w3 es3 g3 st3 r4 rows3 h3 ↦ ?_
-  refine mid_iter G L I (by decide) (by decide) r4 hstop h3 rows3 fun w4 es4 g4 st4 r5 rows4 h4 ↦ ?_
-  refine one_iter G L I (by decide) (by decide) r5 hstop h4 rows4 fun X w5 es5 g5 st5 g6 st6 e H r6 hpos rows5 h6 ↦ ?_
-  subst e
-  obtain ⟨hun, hpr⟩ := r6.last
-  exact last_walk G L (lowOk_of G.pre) H hF rfl h.stride h.curs hun (hpos (by decide)) hstop h6 fun b gS dS g7 st7 hR ↦
-    .done _ (.inl (by
-      obtain ⟨yp, bl, own, σ, tb, h1, h2⟩ := ready_of G H rfl ⟨h.walk, hpr, h.cont⟩ rows5 hR
-      exact ⟨t, yp, p, n, es5, bl, own, σ, tb, h1, h2⟩))
+  refine (checks_any G L hz (Stp := AllocAbort) (fun k w h3 h5 hr hin ↦ G.walk _ _ hin ?_) h).mono fun st' h' ↦ ?_
+  · -- the walk of a pass that dispatches gives no error
+    cases hres : ProverAsm.Model.Execute.walk c.plan (toExecStop (p.stop k)) w.2.2 w.1 w.2.1 with
+    | ok r => exact ⟨r, rfl⟩
+    | error e => cases prep_det (hr.err h5 (walk_error hres)) hp
+  · rcases h' with h' | h' | h' | h'
+    · exact .inl h'
+    · exact absurd hp (h'.2 _ _ _ _ h.walk)
+    · exact .inr h'
+    · exact .inr h'
 
 end
 

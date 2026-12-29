@@ -100,26 +100,23 @@ theorem sc_reg0 (hg : BaseG c (itOf c) g) {i ret : Nat} {regs : List (Reg64 × S
   subst hA
   exact (hg.regions i regs words [] [] [] [] [] ret [] [] []).trans (List.append_nil _)
 
-/-- **From the return of the walk to iteration 2** (373) to its cursors in a block (549), in a pass that dispatches. -/
-theorem two_ret (G : Lib c) {y0 v : WalkState GPow} {p : Prediction Arg} {n : Nat}
-    (hwf : Walk (execInterp c.plan) .first s (.ok (true, y0)))
-    (hready : prep (execDriver (T := GPow) c.plan) c.threads y0 (.ready p n v)) (h : Two373 c s es' st) :
+/-- **From the return of the walk to iteration 2** (373), stopped at `u`, to its cursors in a block (549). -/
+theorem two_ret (G : Lib c) {y0 t u : WalkState GPow} {mk : Nat} {e : BitVec 64 × Nat} {sm : Stream} {fb : List Region}
+    (hO : One c s y0 t mk e sm es' g) (hcl : t.1.Clean) (hF : F1Own c y0 t g fb st.data.dmem)
+    (hd : Disjoint (bl ++ (fb ++ [(g 65, 8 * t.2.1.streams.size)])))
+    (hA : At2 c.k c.m0 frameSize (Out c) NoH w3 (AfterWalk c (itOf c) t (c.es0 ++ it1Es c s y0 mk es') (.at y0.2.1.pc mk 2) σ bl
+      (fb ++ [(g 65, 8 * t.2.1.streams.size)]) tb limTw d) g st c.rel)
+    (hw : ProverAsm.Model.Execute.walk c.plan (.at y0.2.1.pc mk 2) t.2.2 t.1 t.2.1 = .ok (true, u)) :
     Eventually (step1 Host.exe) (fun st' ↦ Two549 c s es' st' ∨ AllocAbort st') st := by
-  obtain ⟨y, t, mk, e, sm, g, bl, tb, σ, fb, d, hO, -, hcl, hF, hd, hA⟩ := h
   have hI := hO.it1
-  cases ProverAsm.Model.Segments.Walk.det hwf hI.walk1
-  obtain ⟨u, h2⟩ := two_of_ready hI.mark hI.walk2 hO.mkLt hready
-  have hw : ProverAsm.Model.Execute.walk c.plan (.at y0.2.1.pc mk 2) t.2.2 t.1 t.2.1 = .ok (true, u) := by
-    have h' := ProverAsm.Model.Segments.Walk.det h2.walk (walk_walk c.plan (.at y0.2.1.pc mk 2) _ t.2.2 t.1 t.2.1 le_rfl)
-    have h' : (Except.ok (true, u) : Except _ (Bool × WalkState GPow)) =
-      (ProverAsm.Model.Execute.walk c.plan (.at y0.2.1.pc mk 2) t.2.2 t.1 t.2.1).map fun y ↦ (y.1, y.2.1, y.2.2.1, y.2.2.2) := h'
-    cases hr : ProverAsm.Model.Execute.walk c.plan (.at y0.2.1.pc mk 2) t.2.2 t.1 t.2.1 with
-    | error e => rw [hr] at h'; cases h'
-    | ok r =>
-      obtain ⟨r1, r2, r3, r4⟩ := r
-      rw [hr] at h'
-      cases h'
-      rfl
+  have hwk : Walk (execInterp c.plan) (.at y0.2.1.pc mk 2) t (.ok (true, u)) := by
+    have h' := walk_walk c.plan (.at y0.2.1.pc mk 2) _ t.2.2 t.1 t.2.1 le_rfl
+    have hw' : ProverAsm.Model.Execute.walk c.plan (ProverAsm.Model.Segments.toExecStop (.at y0.2.1.pc mk 2)) t.2.2 t.1 t.2.1 =
+      .ok (true, u) := hw
+    rw [hw'] at h'
+    exact h'
+  have h2 : Two c y0 t u mk :=
+    ⟨hwk, by simpa using congrArg Array.size (ProverAsm.Model.Segments.reaches_entries hwk.reaches)⟩
   obtain ⟨hg, m1, σ', nb, tb', -, hW, hPm⟩ := hA.p
   have hso : Sofar c σ' ((fb ++ [(g 65, 8 * t.2.1.streams.size)]) ++ nb) tb' st.data.dmem := hW.back.after
   have hP := hW.pool hPm (sc_headSlots hA (C := w3) rfl hg).inTask

@@ -23,6 +23,7 @@ open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments
 open ProverAsm.FieldE (F192 mul mulBase inv64)
 open ProverX64V3Clmul.Execute.SegmentsRun (code)
+open ProverX64V3Clmul.Execute.WalkMem (walkFrame)
 open ProverX64V3Clmul.Execute.SegRun.Top.Leave (EntryPre)
 open LeanVM.Parameters (E K)
 
@@ -147,6 +148,11 @@ theorem rk_ok : rtOk rk ag wRk.S2 ratGh = true ∧
     sv (sg rk ag wRk.S2) 177 = BQ.qT 0 := by
   decide +kernel
 
+/-- The ratio's refusals. -/
+theorem no_ok : edOk rq pn wRq.S0 = true ∧ edOk rq pn wRq.S2 = true ∧ edOk rq pn wRq.S5 = true ∧ edOk rk pn wRk.S0 = true ∧
+    edOk rk pn wRk.S1 = true := by
+  decide +kernel
+
 /-- `t` (923): `m` times the inverse. -/
 theorem rj_tG [Kraken.Labels] (E : Env) : tG (gOf (sg rj rk wRj.S0) E) = mulBase (mG E.vars) (E.vars 173) := by
   rw [tG_opF E rj_ok.2.1 rj_ok.2.2.1 rj_ok.2.2.2, tT_eval]
@@ -168,11 +174,11 @@ theorem quot_word {v w : E} {m t : F192} {i : BitVec 64} (hm : m = mul (laneF v)
 section
 variable [Host] {c : Ctx} {X : PredX} {o : Nat} {a : List Arg} {σ : RtState} {g : Nat → BitVec 64}
   {st : MachineState} {k1 k2 : Cell} (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) (hM : PredM c X)
-  {R : MachineState → Prop} (hx : ¬ prep (execDriver (T := GPow) c.plan) c.threads X.y (.exit (.cont X.u)))
+  (hfree : FreeSpec c.rt (c.S + walkFrame)) {R : MachineState → Prop} (kn : ∀ st', Quit c X.y X.u X.es' X.bl X.tb st' → R st')
   (kg : ∀ r σ' g' st', AtP c X ag o a σ' g' st' → ArgG k2 r g' →
     predictOffset X.u.1 (X.at1 c) (X.at2 c) X.f1 o = some (some (o, k2, r)) → Eventually (step1 Host.exe) R st')
   (e1 : X.f1.getD o Cell.unwritten = k1) (e2 : X.u.1.cells ((X.at2 c).fp + o) = k2)
-include hp hpre hL hM hx kg e1 e2
+include hp hpre hL hM hfree kn kg e1 e2
 
 /-- **The second product** (923), whose upper limbs decide. -/
 theorem rk_step (h : AtP c X rk o a σ g st) (hr : Rat k1 k2 g) (hne : k1.word ≠ k2.word) (hnz : k1.word ≠ 0)
@@ -189,21 +195,28 @@ theorem rk_step (h : AtP c X rk o a σ g st) (hr : Rat k1 k2 g) (hne : k1.word �
   rw [← l2] at q2
   have hoff : predictOffset X.u.1 (X.at1 c) (X.at2 c) X.f1 o = (asBase (k2.word * k1.word⁻¹)).map fun r ↦ some (o, k2, r) :=
     (off_arg e1 e2 hr.arg).trans (ratio_inv hne hnz)
-  have no : (k2.word * k1.word⁻¹).c1 = 0 ∧ (k2.word * k1.word⁻¹).c2 = 0 := Classical.byContradiction fun hn ↦
-    hx (hM.none (predTo_stop (by
+  have no : ∀ {S : SState} {st' : MachineState}, edOk rk pn S = true → Match E S st'.data →
+      st'.pc = Host.addrOf (c.k + 1007) → ¬ ((k2.word * k1.word⁻¹).c1 = 0 ∧ (k2.word * k1.word⁻¹).c2 = 0) →
+      Eventually (step1 Host.exe) R st' := fun {S st'} hd hm hpc hn ↦
+    (h.nones hpre hL (ra := []) rfl hm hM hp hfree hd hpc (by
       rw [hoff]
       unfold asBase
       rw [ite_eq_right hn]
-      rfl)) h.loop.oLt)
+      rfl)).mono kn
   refine At2.walk hp h.held.at2 wRk ⟨trivial, trivial, trivial, trivial⟩
-    ⟨fun st' ⟨_, hc', _⟩ ↦ ?_, fun st' ⟨_, hc', _⟩ ↦ ?_, fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+    ⟨fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_, trivial⟩
   · have h1 := q1.symm.trans hc'.1
-    rw [lane_zero.mpr no.1] at h1
-    exact absurd h1 (by decide)
+    exact no no_ok.2.2.2.1 hm hpc fun ⟨h0, _⟩ ↦ by
+      rw [lane_zero.mpr h0] at h1
+      exact absurd h1 (by decide)
   · have h1 := q2.symm.trans hc'.1
-    rw [lane_zero.mpr no.2] at h1
-    exact absurd h1 (by decide)
-  · obtain ⟨z1, z2⟩ := no
+    exact no no_ok.2.2.2.2 hm hpc fun ⟨_, h0⟩ ↦ by
+      rw [lane_zero.mpr h0] at h1
+      exact absurd h1 (by decide)
+  · have h1 := q1.symm.trans hc'.2.1
+    have h2 := q2.symm.trans hc'.1
+    have z1 : (k2.word * k1.word⁻¹).c1 = 0 := lane_zero.mp (by simpa using h1)
+    have z2 : (k2.word * k1.word⁻¹).c2 = 0 := lane_zero.mp (by simpa using h2)
     obtain ⟨-, hg⟩ := rt_gh rk_ok.1 (E := E)
     refine kg (k2.word * k1.word⁻¹).c0 σ _ st' (h.rt hpre hL rfl hm rk_ok.1 (by decide) hpc rfl rfl rfl) (hr.argG hg ?_) ?_
     · show (sv _ _).eval E = _
@@ -223,7 +236,7 @@ theorem rj_step (h : AtP c X rj o a σ g st) (hr : Rat k1 k2 g) (hne : k1.word �
   obtain ⟨-, hg⟩ := rt_gh rj_ok.1 (E := E)
   have hg' : ∀ j ∈ ratGh, gOf (sg rj rk wRj.S0) E j = g j := fun j hj ↦ hg j (List.mem_cons_of_mem _ hj)
   have h1 := h.rt hpre hL rfl hm rj_ok.1 (by decide) hpc rfl rfl rfl
-  refine rk_step hp hpre hL hM hx kg e1 e2 h1 (hr.congr hg') hne hnz ?_
+  refine rk_step hp hpre hL hM hfree kn kg e1 e2 h1 (hr.congr hg') hne hnz ?_
   rw [(hr.congr hg').cOf (E := rk.envAt c.k (gOf (sg rj rk wRj.S0) E) st'.data) rfl]
   exact quot_word hm0 hi (rj_tG E)
 
@@ -266,7 +279,7 @@ theorem rm_step (hinv : Spec (Kraken.Labels.label! invSym) Field.Inv.InvPre Fiel
     have hmg : mG g2 = mG g := by
       unfold mG
       rw [hg 251 (by decide), hg 252 (by decide), hg 250 (by decide)]
-    refine rj_step hp hpre hL hM hx kg e1 e2 h3
+    refine rj_step hp hpre hL hM hfree kn kg e1 e2 h3
       (hr.congr fun j hj ↦ hg j fun e ↦ by subst e; revert hj; decide) hne hnz (hmg.trans hm0) ?_
     rw [g173, hq.1, hrdi, hmg]
 
@@ -290,15 +303,17 @@ theorem rq_step (hinv : Spec (Kraken.Labels.label! invSym) Field.Inv.InvPre Fiel
     show g 160 ||| g 159 ||| g 161 = 0#64 ↔ _
     rw [BitVec.or_eq_zero_iff, BitVec.or_eq_zero_iff]
     tauto
-  have no : k1.word ≠ k2.word → k1.word ≠ 0 := fun hne hz ↦
-    hx (hM.none (predTo_stop ((off_arg e1 e2 hr.arg).trans (ratio_zero hne hz))) h.loop.oLt)
+  have no : ∀ {S : SState} {st' : MachineState}, edOk rq pn S = true → Match E S st'.data →
+      st'.pc = Host.addrOf (c.k + 1007) → k1.word ≠ k2.word → k1.word = 0 → Eventually (step1 Host.exe) R st' :=
+    fun {S st'} hd hm hpc hne hz ↦
+      (h.nones hpre hL (ra := []) rfl hm hM hp hfree hd hpc ((off_arg e1 e2 hr.arg).trans (ratio_zero hne hz))).mono kn
   have go : ∀ {S : SState} {st' : MachineState}, mOk S = true → Match E S st'.data →
       st'.pc = Host.addrOf (c.k + 867) → k1.word ≠ k2.word → k1.word ≠ 0 → Eventually (step1 Host.exe) R st' :=
     fun {S st'} hd hm hpc hne hz ↦ by
       obtain ⟨hd, hs⟩ := Bool.and_eq_true_iff.mp hd
       obtain ⟨s0, s1, s2⟩ := of_decide_eq_true hs
       obtain ⟨-, hg⟩ := rt_gh hd (E := E)
-      refine rm_step hp hpre hL hM hx kg e1 e2 hinv (h.rt hpre hL rfl hm hd (by decide) hpc rfl rfl rfl)
+      refine rm_step hp hpre hL hM hfree kn kg e1 e2 hinv (h.rt hpre hL rfl hm hd (by decide) hpc rfl rfl rfl)
         (hr.congr hg) hne hz ?_
       have hk : kOfEnv E = laneF k1.word := by
         show (⟨_, _, _⟩ : F192) = ⟨_, _, _⟩
@@ -308,13 +323,13 @@ theorem rq_step (hinv : Spec (Kraken.Labels.label! invSym) Field.Inv.InvPre Fiel
   have n1 : k1.word.c1 ≠ k2.word.c1 → k1.word ≠ k2.word := fun h e ↦ h (by rw [e])
   have n2 : k1.word.c2 ≠ k2.word.c2 → k1.word ≠ k2.word := fun h e ↦ h (by rw [e])
   refine At2.walk hp h.held.at2 wRq ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
-    ⟨fun st' ⟨_, hc', _⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨_, hc', _⟩ ↦ ?_,
-      fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨_, hc', _⟩ ↦ ?_,
+    ⟨fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_,
+      fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc', hpc⟩ ↦ ?_, trivial⟩
-  · exact absurd (of_decide_eq_true (cz.symm.trans hc'.1)) (no (n0 (of_decide_eq_false (c0.symm.trans (not_T hc'.2.1)))))
+  · exact no no_ok.1 hm hpc (n0 (of_decide_eq_false (c0.symm.trans (not_T hc'.2.1)))) (of_decide_eq_true (cz.symm.trans hc'.1))
   · exact go rq_ok.1 hm hpc (n0 (of_decide_eq_false (c0.symm.trans (not_T hc'.2.1))))
       (of_decide_eq_false (cz.symm.trans hc'.1))
-  · exact absurd (of_decide_eq_true (cz.symm.trans hc'.1)) (no (n1 (of_decide_eq_false (c1.symm.trans (not_T hc'.2.1)))))
+  · exact no no_ok.2.1 hm hpc (n1 (of_decide_eq_false (c1.symm.trans (not_T hc'.2.1)))) (of_decide_eq_true (cz.symm.trans hc'.1))
   · exact go rq_ok.2.1 hm hpc (n1 (of_decide_eq_false (c1.symm.trans (not_T hc'.2.1))))
       (of_decide_eq_false (cz.symm.trans hc'.1))
   · have w2 := of_decide_eq_true (c2.symm.trans hc'.1)
@@ -327,7 +342,7 @@ theorem rq_step (hinv : Spec (Kraken.Labels.label! invSym) Field.Inv.InvPre Fiel
     show (sv _ _).eval E = _
     rw [rq_ok.2.2.2.2]
     rfl
-  · exact absurd (of_decide_eq_true (cz.symm.trans hc'.1)) (no (n2 (of_decide_eq_false (c2.symm.trans hc'.2.1))))
+  · exact no no_ok.2.2.1 hm hpc (n2 (of_decide_eq_false (c2.symm.trans hc'.2.1))) (of_decide_eq_true (cz.symm.trans hc'.1))
   · exact go rq_ok.2.2.1 hm hpc (n2 (of_decide_eq_false (c2.symm.trans hc'.2.1)))
       (of_decide_eq_false (cz.symm.trans hc'.1))
 

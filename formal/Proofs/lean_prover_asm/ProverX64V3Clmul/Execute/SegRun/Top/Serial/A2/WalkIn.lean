@@ -9,7 +9,8 @@ import all ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.Walks
 
 - `Walked.core`: the runtime, the blocks and the objects after a walk that stopped;
 - `pred_move`: the prediction in memory across a step that keeps the frame's words and the function's own blocks;
-- `AwI`: the facts at 1134, where the steps of iteration `k` start; `check_walk`: from 1123 to there.
+- `AwR`: the walk's return (1134), any outcome; `check_call`: from 1123 to there;
+- `AwI`: the facts at 1134 after a walk that stopped, where the steps of iteration `k` start (`AwR.stopped`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2
@@ -52,6 +53,16 @@ structure AwI [Host] (X : Px a2Fx) (c : Ctx) (p : Prediction Arg) (n : Nat) (hc 
   g221 : X.g0 221 = BitVec.ofNat 64 (2 ^ 64 - 1)
   g222 : (X.g0 222).toNat % 256 = 1
   atAw : X.At aw [] (fun g _ ↦ g = X.g0) g st
+
+/-- **The return of the walk to iteration `k`** (1134) from the check at `u`, the walk's outcome any. -/
+structure AwR [Host] (c : Ctx) (p : Prediction Arg) (n : Nat) (hc hd ha : VecHdr) (fb : List Region) (k : Nat) (u : WalkState GPow)
+    (es : List ProverAsm.Model.Trace.Emit) (g : Nat → BitVec 64) (st : MachineState) : Prop where
+  gs : ChkG c p n fb g
+  g220 : g 220 = BitVec.ofNat 64 k
+  after : ∃ bl σ tb d, Disjoint (bl ++ chkOwn hc hd ha fb) ∧ At2 c.k c.m0 frameSize (Out c) NoH aw
+    (AfterWalk c (itOf c) u es (toExecStop (p.stop k)) σ bl (chkOwn hc hd ha fb) tb limChk d) g st c.rel
+  pred : PredAt st.data.dmem (c.R + 328#64) hc hd p
+  args : ArgsAt st.data.dmem (c.R + 384#64) ha p.args
 
 end
 
@@ -203,12 +214,9 @@ theorem runG_of {X : Px a2Fx} (hC : PCore X.c w es X.bl X.own X.tb X.σ0 X.d0) (
     · rw [show X.c.ra + 280#64 + 4#64 = X.c.ra + 284#64 from hadd 280 4]
 
 /-- **The check's walk** (1123 to 1134): it stops at iteration `k`, or the run stops. -/
-theorem check_walk (G : Lib c) {R : MachineState → Prop} (hin : ProverX64V3Clmul.Execute.WalkMem.WalkIn (toExecStop (p.stop k)) u) (hstop : ∀ st', AllocAbort st' → R st')
-    (hA : At2 c.k c.m0 frameSize (Out c) NoH chk (ChkI c p n hc hd ha fb k u es) g st c.rel) (hk : k < 2 ^ 64)
-    (hw : Walk (execInterp c.plan) (p.stop k) u (.ok (true, w)))
-    (kA : ∀ X g' st', AwI X c p n hc hd ha fb k w (es ++ walkEmits c.plan c.prog (toExecStop (p.stop k)) u.2.2 u.1
-        u.2.1) g' st' →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+theorem check_call (G : Lib c) {Stp : MachineState → Prop} (hwalk : WalkFrom c u (toExecStop (p.stop k)) Stp)
+    (hA : At2 c.k c.m0 frameSize (Out c) NoH chk (ChkI c p n hc hd ha fb k u es) g st c.rel) (hk : k < 2 ^ 64) :
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AwR c p n hc hd ha fb k u es g' st') ∨ Stp st') st := by
   obtain ⟨hG, h220, hdf, bl, σ, tb, hC, hP, hAr⟩ := hA.p
   obtain ⟨hregs, hwr, hlim, hS, hww, hok, hcv⟩ := chk_leaf
   have hg := hG.base
@@ -251,16 +259,14 @@ theorem check_walk (G : Lib c) {R : MachineState → Prop} (hin : ProverX64V3Clm
       k from e220] at w2
     obtain ⟨a1, a2⟩ := word_halves w0 (by decide)
     exact ⟨a1, a2, (add 1744 8).symm ▸ w1, (add 1744 16).symm ▸ w2⟩
-  have hx : ProverAsm.Model.Execute.walk c.plan (toExecStop (p.stop k)) u.2.2 u.1 u.2.1 = .ok (true, w.1, w.2.1, w.2.2) :=
-    walk_eq hw
-  refine (walk_call G.pre hL (G.walk _ _ hin ⟨_, hx⟩) G.pre.table.1 (i' := 1134) (ret' := 0) (B := aw) rfl hg hA'
+  refine (walk_call G.pre hL hwalk G.pre.table.1 (i' := 1134) (ret' := 0) (B := aw) rfl hg hA'
     (fun _ _ ↦ by rw [hAr']) hpre hso (fun b hb hm ↦ not_apart_self (hC.pos (List.mem_append_right _ hb))
       ((List.pairwise_append.mp hC.apart.2).2.2 b hm b hb)) hdf hm1 hregs hwr hlim (by decide) hC.site hpc1 hstp
     (fun r b n hr h ↦ by
       rw [hAr', List.getElem?_eq_none (by rw [baseRegions_length]; exact hr)] at h
       cases h)
     (σs := []) (res := []) (resM := resAw) (by decide) (by decide) hok hcv).bind fun st2 h2 ↦ h2.elim (fun h2 ↦ ?_)
-      fun h2 ↦ .done _ (hstop st2 h2)
+      fun h2 ↦ .done _ (.inr h2)
   -- the walk's return
   obtain ⟨g', hg'⟩ : ∃ g', g' = gC [] [] resAw ((chk.withRet 1134).envAt c.k g st.data) st2.data := ⟨_, rfl⟩
   rw [← hg'] at h2
@@ -277,9 +283,6 @@ theorem check_walk (G : Lib c) {R : MachineState → Prop} (hin : ProverX64V3Clm
     exact ⟨hB2, (k1 200 (by decide)).trans hG.g200, (k1 201 (by decide)).trans hG.g201, (k1 202 (by decide)).trans hG.g202,
       (k1 203 (by decide)).trans hG.g203, (k1 204 (by decide)).trans hG.g204, (k1 219 (by decide)).trans hG.g219,
       by rw [k1 205 (by decide), k1 206 (by decide)]; exact hG.flag0, by rw [k1 205 (by decide)]; exact hG.flag1⟩
-  have hR : aw.regions g' = baseRegions c := (hB2.regions 1134 _ _ [] [] [] [] [] 0 [] [] []).trans (List.append_nil _)
-  have hit : WordAt st2.data.dmem (c.R + BitVec.ofNat 64 64) 8 (itOf c).toNat := (sc_headSlots h2 (C := aw) rfl hB2).inTask
-  obtain ⟨hC2, r1, r2⟩ := Walked.core (w := w) hW hC.apart hP1 hit hx
   -- the prediction, in the call's memory
   have b1 := predW_bytes hA (i' := 1123) (ret' := 0) rfl (fun _ h ↦ List.mem_append_right _ (List.mem_append_left _
     (List.mem_append_right _ h)))
@@ -290,6 +293,21 @@ theorem check_walk (G : Lib c) {R : MachineState → Prop} (hin : ProverX64V3Clm
     (hW.back.own_same hL hC.apart q ⟨b, hb, hin⟩).trans
       (hl.out q (hso.live_safe (hso.live_of_lv (List.mem_append_right _ hb)) hin).2)
   obtain ⟨p1, p2⟩ := pred_move hP hAr hf ho
+  exact .done _ (.inl ⟨g', hG', g220, ⟨bl, σ, tb, _, hC.apart, h2⟩, p1, p2⟩)
+
+/-- **The walk stopped** at `w`: the facts for iteration `k`'s steps. -/
+theorem AwR.stopped (G : Lib c) {g' : Nat → BitVec 64} {st2 : MachineState} (h : AwR c p n hc hd ha fb k u es g' st2)
+    (hw : Walk (execInterp c.plan) (p.stop k) u (.ok (true, w))) :
+    ∃ X, AwI X c p n hc hd ha fb k w (es ++ walkEmits c.plan c.prog (toExecStop (p.stop k)) u.2.2 u.1 u.2.1) g' st2 := by
+  obtain ⟨hG', g220, ⟨bl, σ, tb, d, hdj, h2⟩, p1, p2⟩ := h
+  obtain ⟨hB2, m1, σ', nb, tb', hl, hW, hP1⟩ := h2.p
+  have hR : aw.regions g' = baseRegions c := (hB2.regions 1134 _ _ [] [] [] [] [] 0 [] [] []).trans (List.append_nil _)
+  have hit : WordAt st2.data.dmem (c.R + BitVec.ofNat 64 64) 8 (itOf c).toNat := (sc_headSlots h2 (C := aw) rfl hB2).inTask
+  have hx : ProverAsm.Model.Execute.walk c.plan (toExecStop (p.stop k)) u.2.2 u.1 u.2.1 = .ok (true, w.1, w.2.1, w.2.2) :=
+    walk_eq hw
+  obtain ⟨hC2, r1, r2⟩ := Walked.core (w := w) hW hdj hP1 hit hx
+  have b2 := predW_bytes h2 (i' := 1134) (ret' := 0) (vregs' := []) rfl (fun _ h ↦ List.mem_append_right _
+    (List.mem_append_left _ (List.mem_append_right _ h)))
   -- the ghosts of the result and the `Run`
   have hfr : ∀ {o j : Nat}, (⟨0, o + 8, 8, .var j⟩ : Write) ∈ aw.words → WordAt st2.data.dmem (c.R + BitVec.ofNat 64
       o) 8 (g' j).toNat :=
@@ -299,7 +317,7 @@ theorem check_walk (G : Lib c) {R : MachineState → Prop} (hin : ProverX64V3Clm
   have h4 : (aw.regions g')[4]? = some (c.ra, 288) := by rw [hR]; rfl
   obtain ⟨X, hX⟩ : ∃ X : Px a2Fx, X = px a2Fx c (itOf c) g' tb' nb (chkOwn hc hd ha fb) σ' st2.data.dmem := ⟨_, rfl⟩
   have hXok : X.Ok := hX ▸ hC2.ok G hB2 fun j hj ↦ decide_eq_true (.inl (by omega))
-  refine kA X g' st2 ?_
+  refine ⟨X, ?_⟩
   subst hX
   exact {
     ok := hXok

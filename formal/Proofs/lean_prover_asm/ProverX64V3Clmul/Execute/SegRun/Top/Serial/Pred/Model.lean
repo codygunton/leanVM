@@ -138,6 +138,11 @@ theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Serial.PredM.none (hn : predT
     prep (execDriver c.plan) c.threads X.y (.exit (.cont X.u)) :=
   h.rest _ (kAt2_none (by rw [h.predict_eq, predTo_none hn ho]; rfl))
 
+/-- **Back to the loop's head from iteration 2.** -/
+theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Serial.PredM.back (hp : prep (execDriver c.plan) c.threads X.y (.exit (.cont X.u))) :
+    Cont c X.u ∧ ContE c X.u X.es' :=
+  ⟨cont_of_prep c h.cont h.walk hp, h.rows.contE h.walk hp⟩
+
 /-- **A prediction that does not qualify.** -/
 theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Serial.PredM.unq {a : List Arg} (ha : predTo X (X.at1 c) (X.at2 c) X.f1.length = some a)
     (hq : qualifies (X.pred c a) X.n X.y.2.1.nextFree ((X.at1 c).nextFree - X.y.2.1.nextFree)

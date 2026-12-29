@@ -32,8 +32,8 @@ theorem predict_face [Host] {c : Ctx} {s : WalkState GPow} {st : MachineState} (
     obtain ⟨y, p, n, v, hw, hr⟩ := hd
     cases h.model.walk.det hw
     cases prep_det hr h'
-  exact (predict_step hp hpre hL hfree hgrow hinv hx h).mono fun _ h ↦
-    h.imp_left fun ⟨p, own, σ', h⟩ ↦ ⟨X.y, X.u, p, X.n, X.es', X.bl, own, σ', X.tb, h⟩
+  exact (predict_step hp hpre hL hfree hgrow hinv h).mono fun _ h ↦
+    h.imp (fun ⟨p, own, σ', h⟩ ↦ ⟨X.y, X.u, p, X.n, X.es', X.bl, own, σ', X.tb, h⟩) fun h ↦ h.resolve_left fun h ↦ hx h.1
 
 end
 
