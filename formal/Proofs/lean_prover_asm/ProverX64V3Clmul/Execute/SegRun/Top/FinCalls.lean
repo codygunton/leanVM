@@ -122,10 +122,10 @@ variable {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat} {es 
 /-- **`finish`, from its first block (3625) to its end (4690)**, with its callees: `AtFin.finish_drops`. `hSd`, `hoff`, `h0`: the pool at the cut is the one of the
 contracts, for the calling thread. -/
 theorem AtFin.finish_calls (h : AtFin c s t yp p n es bl own σ tb st) (hpre : EntryPre c) (hLy : Layout c)
-    (A : AtSite c P σ l tb (bl ++ own) st.data.dmem) (I : FinInput c P σ l tb st.data.dmem) (hp : Placed Execute.SegmentsRun.code c.k)
+    (A : AtSite c P σ l tb (bl ++ own) st.data.dmem) (S0 : PoolHeld c P σ l st.data.dmem) (I : FinInput c P σ l tb st.data.dmem) (hp : Placed Execute.SegmentsRun.code c.k)
     (F : FinishCalls c.rt (c.S + WalkMem.walkFrame) Sd tls cell off) (hSd : P.Sd = Sd) (hoff : P.off = off) (h0 : c.σ0.tls 0 = tls) :
     Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
-      ∃ es2 bl' own' σ' tb', DropsDone c s t yp p n es2 bl' own' σ' tb' st' ∧ SiteAt c σ' tb' (bl' ++ own') st'.data.dmem) st := by
+      ∃ es2 bl' own' σ' tb', DropsDone c s t yp p n es2 bl' own' σ' tb' st' ∧ SiteIn c σ' tb' (bl' ++ own') st'.data.dmem) st := by
   have hT : 0 < c.threads := by
     obtain ⟨_, _, -, -, -, -, h1⟩ := A.ready.1.1
     exact h1
@@ -135,7 +135,7 @@ theorem AtFin.finish_calls (h : AtFin c s t yp p n es bl own σ tb st) (hpre : E
   obtain ⟨⟨_, f1⟩, ⟨_, f2⟩, ⟨_, f3⟩, ⟨_, f4⟩, ⟨_, f5⟩, ⟨_, f6⟩, ⟨_, f7⟩, ⟨_, f8⟩, ⟨_, f9⟩, ⟨_, f10⟩, ⟨_, f11⟩, ⟨_, f12⟩⟩ := F.code
   have hfit := F.fit
   have hf : drainFrame = 128 := rfl
-  exact h.finish_drops hpre hLy A I
+  exact h.finish_drops hpre hLy A S0 I
     (z := ⟨c.S + WalkMem.walkFrame, c.S + WalkMem.walkFrame, c.S + WalkMem.walkFrame, c.S + WalkMem.walkFrame - 232, c.S + WalkMem.walkFrame - 232⟩)
     ⟨Nat.le_refl _, Nat.le_refl _, Nat.le_refl _, by dsimp only; omega, Nat.le_refl _, by dsimp only; omega⟩ hp f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12
     F.df F.drain.claims F.h208 F.budget (by dsimp only; omega) (F.memcpy.up (by dsimp only; omega)) F.alloc F.malloc F.realloc

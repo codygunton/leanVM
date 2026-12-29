@@ -257,7 +257,7 @@ structure HeadA [ObPin] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg)
   saved : Saved c d
   pass : ∃ v, Pass c s t p n v ∧ yp = (execDriver c.plan).prepare v (reach p n)
   passE : PassE c p n yp es'
-  site : SiteAt c σ tb (xb ++ (bl ++ own)) d
+  site : SiteIn c σ tb (xb ++ (bl ++ own)) d
   slots : ∃ it, HeadSlots c it d
   env : RunEnv c σ tb d ∧ ArgsEnv c σ d
   fit : StartsFit p (Pass.bs n c.threads) ∧ ArgsFit p (Pass.bs n c.threads)

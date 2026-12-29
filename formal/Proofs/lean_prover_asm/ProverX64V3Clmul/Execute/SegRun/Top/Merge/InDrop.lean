@@ -1305,7 +1305,7 @@ theorem Dropped.post (hL : Layout c) {W : List (Nat × Nat)} (hW : Below W)
     (hS : ∀ i < segmentCount n c.threads, S i ∨ obl i = [])
     (hpc : st'.pc = Host.addrOf (c.k + i0))
     (hD : Dropped c W (segmentCount n c.threads) ob obl xb σ d S st'.data) :
-    ∃ own' σ', own' ⊆ own ∧ (SiteAt c σ tb lv d → SiteAt c σ' tb (bl ++ own') st'.data.dmem) ∧ DropPost c yp n i0 w es bl own' σ' tb st' := by
+    ∃ own' σ', own' ⊆ own ∧ (SiteIn c σ tb lv d → SiteIn c σ' tb (bl ++ own') st'.data.dmem) ∧ DropPost c yp n i0 w es bl own' σ' tb st' := by
   have hso := hX.sofar
   have hla := hso.apart
   obtain ⟨bs, σ', hbs, D⟩ := hD.run
@@ -1398,7 +1398,7 @@ theorem Dropped.post (hL : Layout c) {W : List (Nat × Nat)} (hW : Below W)
 contract. -/
 theorem headInDrop (hp : Placed code c.k) (hL : Layout c)
     (hdrop : OutDropSpec c.KS c.rt (c.S + WalkMem.walkFrame)) : HeadInDrop c := by
-  intro s t yp p n es' bl own σ tb st ob pg obl w hR hbx hS hK hobj hex
+  intro s t yp p n es' bl own σ tb st ob pg obl w hR hsi hbx hS hK hobj hex
   have hX := ran_site hR hS hK
   have houts := ran_outs hS
   -- the first `None`
@@ -1428,7 +1428,7 @@ theorem headInDrop (hp : Placed code c.k) (hL : Layout c)
         · refine .inr ((houts i hi).elim And.right fun ⟨v, _, hv, hlt⟩ ↦ ?_)
           have := hv.2.symm.trans hnone.2
           omega
-        · exact .inl (.inl h)) hpc4).imp fun _ ⟨σ', hsub, hs, h⟩ ↦ ⟨σ', hsub, hs hR.site, w, es', h⟩)
+        · exact .inl (.inl h)) hpc4).imp fun _ ⟨σ', hsub, hs, h⟩ ↦ ⟨σ', hsub, hs hsi, w, es', h⟩)
 
 /-- **Part (d), with its walks**: from `Ran` (2131), with what the dispatch kept (`RanKeep`) and RBX
 the outputs' bytes, to the merge of output `0` or, a segment having failed, to `Fail`; or a stop.
@@ -1442,12 +1442,13 @@ theorem ran_merge [ObPin] (hp : Placed code c.k) (hL : Layout c)
     (hK : RanKeep c yp p n ob pg obl (c.es0 ++ es') bl own σ tb st.data.dmem)
     (hF : ∀ s' gs, RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
       Fits s'.1 s'.2.1 gs)
-    (hC : RanCounts c ob (segmentCount n c.threads) st.data.dmem) (hpin : ObPin.holds ob) :
+    (hC : RanCounts c ob (segmentCount n c.threads) st.data.dmem) (hpin : ObPin.holds ob)
+    (hsi : SiteIn c σ tb (bl ++ own) st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
       (MergeAt c 2241 s t yp p n 0 es' bl own σ tb st' ∧
         MergeHead c s t yp p n 0 es' bl own σ tb st') ∨
       ∃ own' σ', own' ⊆ own ∧ Fail c s t yp p n es' bl own' σ' tb st') st :=
-  ran_next hL (headInWalk hp hL) (headInDrop hp hL hdrop) hR hbx hS hK hF hC hpin
+  ran_next hL (headInWalk hp hL) (headInDrop hp hL hdrop) hR hbx hS hK hF hC hpin hsi
 
 end
 

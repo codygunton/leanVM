@@ -22,7 +22,7 @@ public import ProverX64V3Clmul.Shim.Spec
   output's merge (`MergeWrites`, `MidAt` to `OutDone`: the links, the events, the counts and the run's end).
 
 The kit's data off what the call writes (`KitRoOff`) is `KitImage`'s and `Sofar.image`'s; the workers' lines are the
-pool's (`SiteAt`).
+pool's (`SiteIn`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
@@ -117,10 +117,10 @@ theorem KitImage.roOff (hK : KitImage c) {lv : List Region} {d : DataMem} (so : 
   fun q hq ↦ have ⟨h1, h2, _, h4⟩ := (so.image q (hK q (.inl hq))).1; ⟨h1, h2, h4⟩
 
 /-- The workers' lines are live and none of the call's blocks. -/
-theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.SiteAt.lines {lv : List Region} {d : DataMem}
-    (h : SiteAt c σ tb lv d) : ∃ lines, LinesOffLv c.threads lines lv ∧
+theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.SiteIn.lines {lv : List Region} {d : DataMem}
+    (h : SiteIn c σ tb lv d) : ∃ lines, LinesOffLv c.threads lines lv ∧
       ∀ i < c.threads, 0 < (lines i).2 → lineBlock (lines i) ∈ σ.live :=
-  have ⟨_, l, h⟩ := h
+  have ⟨_, l, h, _⟩ := h
   ⟨l, fun b hb _ i hi e ↦ h.blks b hb (.inl ⟨i, hi, e⟩), fun i hi hp ↦ (h.ctx.tls i hi).2.1 hp⟩
 
 /-- **One output's merge up to its writes.** -/
@@ -160,7 +160,7 @@ theorem merge_loop [ObPin] (C : Callees c) (hW : MergeWrites c) (hcb : HeadBy s)
     MergeHead c s t yp p n j es' bl own σ tb st →
     Eventually (step1 Host.exe) (fun st' ↦ FailOrStop c s t yp p n es' st' ∨
       ∃ bl' own' σ' tb', own' ⊆ own ∧ AtFin c s t yp p n es' bl' own' σ' tb' st' ∧
-        SiteAt c σ' tb' (bl' ++ own') st'.data.dmem ∧
+        SiteIn c σ' tb' (bl' ++ own') st'.data.dmem ∧
           ∀ ob, WordAt st'.data.dmem (c.R + 24#64) 8 ob.toNat → ObPin.holds ob) st
   | 0, _, _, _, _, _, _, _, h0, _ => absurd h0 (Nat.lt_irrefl 0)
   | k + 1, j, bl, own, σ, tb, st, hk, _, hM => by
@@ -180,17 +180,18 @@ theorem merge_loop [ObPin] (C : Callees c) (hW : MergeWrites c) (hcb : HeadBy s)
 or a stop. -/
 theorem ran_atFin [ObPin] (C : Callees c) (hW : MergeWrites c) (h : AtRan c s t yp p n es' bl own σ tb st)
     (hlk : ProverAsm.Model.Segments.LinksBy s)
-    (hpin : ∀ ob, WordAt st.data.dmem (c.R + 536#64) 8 ob.toNat → ObPin.holds ob) :
+    (hpin : ∀ ob, WordAt st.data.dmem (c.R + 536#64) 8 ob.toNat → ObPin.holds ob)
+    (hsi : SiteIn c σ tb (bl ++ own) st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ FailOrStop c s t yp p n es' st' ∨
       ∃ bl' own' σ' tb', own' ⊆ own ∧ AtFin c s t yp p n es' bl' own' σ' tb' st' ∧
-        SiteAt c σ' tb' (bl' ++ own') st'.data.dmem ∧
+        SiteIn c σ' tb' (bl' ++ own') st'.data.dmem ∧
           ∀ ob, WordAt st'.data.dmem (c.R + 24#64) 8 ob.toNat → ObPin.holds ob) st := by
   obtain ⟨hR, hbx, ⟨ob, pg, obl, hS, hK, hC⟩, hcb⟩ := id h
   have hF : ∀ s' gs, RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
       Fits s'.1 s'.2.1 gs := fun s' gs hr ↦ by
     simpa using fits_of_countsBy (j := 0) (segs := segmentCount n c.threads) ⟨hcb, hlk⟩ hR.pass hr rfl
   refine (ran_next C.layout (headInWalk C.code C.layout) (headInDrop C.code C.layout C.drop) hR hbx hS hK hF hC
-    (hpin ob hK.keep.outVec.2)).bind
+    (hpin ob hK.keep.outVec.2) hsi).bind
     fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨-, h1⟩ | ⟨own', σ', -, h1⟩
   · exact .done _ (.inl (.inl (.inl h1)))

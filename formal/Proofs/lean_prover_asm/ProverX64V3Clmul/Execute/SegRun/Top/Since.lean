@@ -199,9 +199,9 @@ theorem Since.argsEnv (S : Since c tb lv σ0 d0 xb σ d) (h : ArgsEnv c σ0 d0) 
 
 /-- **The pool stays in place.** -/
 theorem Since.site (S : Since c tb lv σ0 d0 xb σ d) (hL : Layout c) (h0 : Sofar c σ0 lv tb d0)
-    (h : SiteAt c σ0 tb lv d0)
+    (h : SiteIn c σ0 tb lv d0)
     (hag : ∀ i < 8, d.get? (c.R + 64#64 + BitVec.ofNat 64 i) = d0.get? (c.R + 64#64 + BitVec.ofNat 64 i)) :
-    SiteAt c σ tb (xb ++ lv) d :=
+    SiteIn c σ tb (xb ++ lv) d :=
   h.step hL h0 S.step S.sofar (fun b hb ↦ (List.mem_append.mp hb).symm.imp_right fun hb _ hq ↦ S.src ⟨b, hb, hq⟩) hag
 
 /-- A byte of a block that the call had is safe. -/
