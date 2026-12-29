@@ -3,6 +3,7 @@ module
 public import Bridge.ProverAsm.StatementX64.Functions
 public import ProverAsm.Commit.X64.Keep.CommitCode
 public import ProverAsm.Contract.Prove.LayoutPlaced
+public import ProverAsm.Contract.Prove.PlacedMore
 public import ProverAsm.Layout.X64.Build.Run
 public import ProverAsm.Layout.X64.Build.S3.Fail
 public import ProverAsm.Layout.X64.Build.S4.Fills
@@ -16,8 +17,8 @@ import ProverAsm.Heavy
 premise on placed code of the run from `prove_execution`'s head to its commitment holds (`RunCode`): the build, its
 callees, the tables' methods, `layout_of`, the drop of the trace and the commitment.
 
-**Three functions are not in the list** (`SortedMapPlaced`): the drop of the `BTreeMap<usize, u64>` that `layout_of`
-builds, and two functions of the sort of its pairs. They are a premise here.
+**`layout_of` also runs code that the list does not have**: the drop of a `BTreeMap<usize, u64>` and the sort of its
+pairs. Their placement is a premise of its own, `MorePlaced`, on the small list `proverFunctionsMore`.
 
 Each function is found by its two places in the list, so the kernel compares no names.
 -/
@@ -30,6 +31,7 @@ open ProverAsm.Bus.X64.Sort.IpnP (SortPlaced)
 open ProverAsm.Commit.X64.Absorb (CodePlaced absorbCode)
 open ProverAsm.Commit.X64.Keep (commitCode commitOnlyCode)
 open ProverAsm.Contract.Prove.EntryImage (LayoutCode)
+open ProverAsm.Contract.Prove.PlacedMore (MorePlaced)
 open ProverAsm.Layout.X64.Build
 open ProverAsm.Runtime.X64.Fmt (FmtPlaced)
 
@@ -39,13 +41,6 @@ set_option Elab.async false
 
 /-- **Each ingested function of the pinned prover is in the program.** -/
 def ListPlaced [Host] : Prop := ∀ f ∈ proverFunctions, ∃ k, Placed f.2 k
-
-/-- **The three functions that `layout_of` runs and the list does not have**: the drop of a `BTreeMap<usize, u64>`,
-`driftsort_main` and `drift::sort` for its pairs. -/
-structure SortedMapPlaced [Host] : Prop where
-  dropMap : ∃ k, Placed ProverX64V3Clmul.Verifier.MapBTreeMap.code k
-  driftMain : ∃ k, Placed ProverX64V3Clmul.Verifier.PairDriftsortMain.code k
-  drift : ∃ k, Placed ProverX64V3Clmul.Verifier.SortByClosure03.code k
 
 /-- **The premises on placed code of the run of `prove_execution`**, whose own code is at `cd`. `build` has one place of
 `Keccak.WitnessXor` for the two records that name it. -/
@@ -164,8 +159,8 @@ theorem fillsCode (h : ListPlaced) : S4.FillsCode where
   pad := ⟨witnessAt h 42 rfl, witnessAt h 43 rfl, witnessAt h 41 rfl, witnessAt h 44 rfl, witnessAt h 40 rfl⟩
   count := ⟨witnessAt h 39 rfl, witnessAt h 35 rfl, witnessAt h 36 rfl, witnessAt h 37 rfl, witnessAt h 38 rfl⟩
 
-/-- **`layout_of`'s own callees** from the list and the three functions of `SortedMapPlaced`. -/
-theorem placedL (h : ListPlaced) (e : SortedMapPlaced) : PlacedL where
+/-- **`layout_of`'s own callees** from the list and `MorePlaced`. -/
+theorem placedL (h : ListPlaced) (e : MorePlaced) : PlacedL where
   grow := busAt h 44 rfl
   reserve := runtimeAt h 47 rfl
   finish := runtimeAt h 13 rfl
@@ -183,9 +178,9 @@ theorem placedL (h : ListPlaced) (e : SortedMapPlaced) : PlacedL where
   dropPairs := busAt h 60 rfl
   dropTable := verifierAt h 48 rfl
   dropForms := verifierAt h 43 rfl
-  dropMap := e.dropMap
-  driftMain := e.driftMain
-  drift := e.drift
+  dropMap := e.at 0 rfl
+  driftMain := e.at 1 rfl
+  drift := e.at 4 rfl
   dropTables := verifierAt h 49 rfl
   dropFlushes := verifierAt h 27 rfl
   dropForm2 := verifierAt h 31 rfl
@@ -241,8 +236,8 @@ theorem placedT (h : ListPlaced) : PlacedT where
   formsGrow := verifierAt h 32 rfl
   format := fmtPlaced h
 
-/-- **The placed code of `layout_of`** (81 functions) from the list and the three functions of `SortedMapPlaced`. -/
-theorem layoutCode (h : ListPlaced) (e : SortedMapPlaced) : LayoutCode where
+/-- **The placed code of `layout_of`** (81 functions) from the list and `MorePlaced`. -/
+theorem layoutCode (h : ListPlaced) (e : MorePlaced) : LayoutCode where
   code := witnessAt h 15 rfl
   callees := placedL h e
   tables := placedT h
@@ -307,8 +302,8 @@ theorem commitPlaced (h : ListPlaced) : CodePlaced commitCode := fun F hF ↦
   (List.mem_append.mp hF).elim (absorb_placed h F) (commitOnly_placed h F)
 
 /-- **Every placed-code premise of the run of `prove_execution`** from the list, for each place `cd` of
-`prove_execution`. The three functions of `SortedMapPlaced` are not in the list. -/
-theorem runCode (h : ListPlaced) (e : SortedMapPlaced) {cd : Nat}
+`prove_execution`. The list lacks the functions of `MorePlaced`. -/
+theorem runCode (h : ListPlaced) (e : MorePlaced) {cd : Nat}
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd) : RunCode cd :=
   let ⟨kt, h1⟩ := poolAt h 3 rfl
   let ⟨kj, h2⟩ := witnessAt h 23 rfl
