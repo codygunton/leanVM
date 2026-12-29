@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Contract.Layout.BuildCallees
+public import ProverAsm.Runtime.X64.FailStop
 public import ProverAsm.Bus.X64.Kit
 public import ProverAsm.Commit.X64.Finish.Kit
 public import ProverX64V3Clmul.Calib.Run
@@ -83,7 +84,7 @@ structure PadCode [Host] (k k3 n : Nat) (lbl : Label) (b0 b1 b2 b3 : List Direct
   head : ∃ S0, exec b0 entryS = some (S0, .call "calloc") ∧ HeadOk n S0
   tst : ∃ S1, exec b1 backS = some (S1, .cond tstC lbl) ∧
     (∃ S2, exec b2 S1 = some (S2, .ret (.load 0 16 8)) ∧ FillOk n S2) ∧
-    ∃ S3, exec b3 S1 = some (S3, .call handleError)
+    ∃ S3, exec b3 S1 = some (S3, .call handleError) ∧ S3.reg .rdi = some (.lit 8)
 
 /-- The precondition, with `S` bytes of stack: the runtime's, the direction flag clear, `out` data memory off the
 stack and none of the runtime's, and `calloc`'s GOT slot. -/
@@ -123,7 +124,7 @@ theorem PadCode.of [Host] {code : List Directive} {k o o3 n : Nat} {lbl : Label}
     (head : ∃ S0, exec b0 entryS = some (S0, .call "calloc") ∧ HeadOk n S0)
     (tst : ∃ S1, exec b1 backS = some (S1, .cond tstC lbl) ∧
       (∃ S2, exec b2 S1 = some (S2, .ret (.load 0 16 8)) ∧ FillOk n S2) ∧
-      ∃ S3, exec b3 S1 = some (S3, .call handleError)) :
+      ∃ S3, exec b3 S1 = some (S3, .call handleError) ∧ S3.reg .rdi = some (.lit 8)) :
     PadCode (k + o) (k + o3) n lbl b0 b1 b2 b3 where
   in0 := h0.trans hp.1 hne.1
   in1 := by rw [Nat.add_assoc]; exact h1.trans hp.1 hne.2.1
@@ -198,8 +199,6 @@ theorem savedRegs_saved : ∀ q ∈ savedRegs, calleeSaved q = true := by decide
 theorem mem_savedRegs {q : Reg64} (h : calleeSaved q = true) : q ∈ savedRegs := by
   cases q <;> simp_all [calleeSaved, savedRegs]
 
-theorem handleError_stop : handleError ∈ stopEntries := by decide
-
 theorem sub_add_16 (r : BitVec 64) : r - 16#64 + BitVec.ofNat 64 16 = r :=
   BitVec.sub_add_cancel r 16#64
 
@@ -218,10 +217,10 @@ variable [Host] {k k3 n : Nat} {lbl : Label} {b0 b1 b2 b3 : List Directive}
 function returns with `PadPost` or reaches `handle_error`. -/
 theorem pad_run (hc : PadCode k k3 n lbl b0 b1 b2 b3) {rt : Runtime} {S Sc : Nat} (hcal : CallocSpec rt Sc)
     (hS : Sc + 16 ≤ S) (hn : 0 < n) (σ : RtState) :
-    SpecOrStop (Host.addrOf k) (PadPre rt S σ) (PadPost rt Sc 16 σ n (List.replicate (8 * n) 0)) := by
+    SpecOrFail (Host.addrOf k) (PadPre rt S σ) (PadPost rt Sc 16 σ n (List.replicate (8 * n) 0)) := by
   intro m ⟨hrt, hdf, hom, honw, hoap, hgot, hono⟩
   obtain ⟨S0, hx0, hmem0, hrsp1, hrdi1, hrsi1, hrbx1, hkr1⟩ := hc.head
-  obtain ⟨S1, hx1, ⟨S2, hx2, hmem2, hrsp4, hrax4, hrbx4, hkr4⟩, S3, hx3⟩ := hc.tst
+  obtain ⟨S1, hx1, ⟨S2, hx2, hmem2, hrsp4, hrax4, hrbx4, hkr4⟩, S3, hx3, hrdi3⟩ := hc.tst
   have hst := hrt.1
   have hS0 := hst.1
   have hr := (rspOf m).isLt
@@ -333,8 +332,10 @@ theorem pad_run (hc : PadCode k k3 n lbl b0 b1 b2 b3) {rt : Runtime} {S Sc : Nat
     replace hpc2 : st2.pc = Host.addrOf k3 := by
       simp only [ht, hz, beq_self_eq_true, ↓reduceIte] at hpc2
       rw [hpc2, hc.at3]
-    refine exec_at hc.in3 hx3 hwf2 (fun _ _ ↦ rfl) hpc2 hm3 fun st3 _ hpc3 ↦ .done _ (.inr ?_)
-    exact ⟨handleError, handleError_stop, hpc3.1⟩
+    refine exec_at hc.in3 hx3 hwf2 (fun _ _ ↦ rfl) hpc2 hm3 fun st3 hm4 hpc3 ↦ .done _ (.inr ⟨hpc3.1, ?_⟩)
+    rw [show reg st3.data .rdi = _ from hm4.regs .rdi _ hrdi3]
+    show BitVec.ofNat 64 8 ≠ 0
+    decide
   · -- `calloc` succeeded: fill `out` and return.
     replace hpc2 : st2.pc = Host.addrOf (k + b0.length + b1.length) := by
       simp only [ht, beq_iff_eq, hz, ↓reduceIte] at hpc2
@@ -505,14 +506,14 @@ theorem paddingPost_of [Kraken.Labels] {rt : Runtime} {S Sc j : Nat} {σ : RtSta
     {m m' : MachineData} (hpre : PaddingPre rt S σ kind m) (hS : Sc + j ≤ S) (hn : 0 < kind.padding.size)
     (hb : 8 * kind.padding.size < 2 ^ 63)
     (h : PadPost rt Sc j σ kind.padding.size (kind.padding.toList.flatMap K.toBytes) m m') :
-    PaddingPost rt S σ kind m m' := by
+    PaddingKeptPost rt S σ kind m m' := by
   obtain ⟨hrt, -, hdf, hom, ⟨hreg, -⟩, -⟩ := hpre
   obtain ⟨⟨hnw, -⟩, hown, hga⟩ := hreg _ List.mem_cons_self
   obtain ⟨m1, m2, hrdi1, hrsi1, hrsp1, hk1, hso1, hcal, hdf2, hp0, hk3, hso3, hu0, hu8, hu16, hrax, hdf', hsv,
     hrow⟩ := h
-  unfold PaddingPost
+  unfold PaddingKeptPost
   set n := kind.padding.size
-  obtain ⟨σ', ⟨hrtp, halloc⟩, -⟩ := hcal
+  obtain ⟨σ', ⟨hrtp, halloc, hhole⟩, -⟩ := hcal
   have hN : (reg m1 .rdi).toNat * (reg m1 .rsi).toNat = 8 * n := by
     rw [hrdi1, hrsi1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
     simp
@@ -546,10 +547,31 @@ theorem paddingPost_of [Kraken.Labels] {rt : Runtime} {S Sc j : Nat} {σ : RtSta
   refine ⟨σ', reg m2 .rax, rtPost_of_frame (fun r hr ↦ hsv r (mem_savedRegs hr))
       (f3.mono (fun _ h ↦ h) fun _ h ↦ h.elim False.elim False.elim)
       (fun q hq ↦ f3.kept_at (hout q hq).1 (hout q hq).2 fun h ↦ h.elim False.elim False.elim) fun q hq ↦ ?_,
-    fun b hb ↦ hlive ▸ List.mem_cons_of_mem _ hb, hdf'.trans hdf2,
+    fun q hq ↦ (hrtp.2.2.2.2.1 q hq).imp_right fun h ↦ isNone_of_kept hk1 (h.resolve_right id), fun q hq hn ↦
+        ?_, hlive, hdf'.trans hdf2,
     ⟨n, hu0, hu8, hu16, Nat.le_refl _, by omega, hp0, halign 3 (by omega) (by omega)⟩, hu0,
     fresh_of_handed hrt hk1 hand hlive (by omega) hk3, by rw [Array.length_toList]; exact hand.2.1,
     hrow fun a ha hb ↦ handed_not_mine hk1 hand hb (hout a ha).1 (hout a ha).2⟩
+  swap
+  · -- a byte that is not data memory at the entry is none of the bytes that the function writes
+    have off : ∀ {x : MachineData}, (x.dmem.get? q).isNone → ¬ (x.dmem.get? q).isSome := fun h1 h2 ↦ by
+      rw [Option.isNone_iff_eq_none.mp h1] at h2
+      cases h2
+    have hfr : ∀ {x}, InRange (rspOf m - BitVec.ofNat 64 j) j x → (m.dmem.get? x).isSome := fun hx ↦
+      (Commit.X64.Finish.stack_ok hrt (Commit.X64.Finish.scratch_ret (hframe _ hx))).1
+    have h1 : (m1.dmem.get? q).isNone := by
+      rw [hso1 q fun hx ↦ off hn (hfr hx)]
+      exact hn
+    have h2 := hhole q hq h1
+    show (m'.dmem.get? q).isNone
+    rw [hso3 q fun hx ↦ ?_]
+    · exact h2
+    · rcases hx with hx | hx | hx
+      · exact off hn (hout q hx).1
+      · exact off hn (hfr hx)
+      · have he : reg m2 .rax + BitVec.ofNat 64 (q - reg m2 .rax).toNat = q := by
+          rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+        exact off h2 (he ▸ hand.1 _ hx)
   rcases hq with (hq | hq) | hq | hq | hq
   · exact .inl (hframe q hq)
   · exact .inl (by unfold scratch InRange at hq ⊢; rw [hrsp1] at hq; bv_omega)
@@ -567,7 +589,7 @@ theorem paddingPost_of [Kraken.Labels] {rt : Runtime} {S Sc j : Nat} {σ : RtSta
 theorem padding_spec [Host] {k k3 n : Nat} {lbl : Label} {b0 b1 b2 b3 : List Directive}
     (hc : PadCode k k3 n lbl b0 b1 b2 b3) {rt : Runtime} {S Sc : Nat} (hcal : CallocSpec rt Sc) (hS : Sc + 16 ≤ S)
     (hn : 0 < n) {kind : TableKind} (hpad : kind.padding = Array.replicate n 0) (σ : RtState) :
-    SpecOrStop (Host.addrOf k) (PaddingPre rt S σ kind) (PaddingPost rt S σ kind) := by
+    SpecOrFail (Host.addrOf k) (PaddingPre rt S σ kind) (PaddingKeptPost rt S σ kind) := by
   intro m hpre
   have hrt := hpre.1
   obtain ⟨⟨hnw, hap⟩, hown, -⟩ := hpre.2.2.2.2.1.1 _ List.mem_cons_self

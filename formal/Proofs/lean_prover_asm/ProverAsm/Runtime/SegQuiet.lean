@@ -1,0 +1,66 @@
+module
+
+public import ProverAsm.Runtime.OnceOwner
+public import ProverAsm.Runtime.Mono
+public import ProverAsm.Runtime.X64.BcmpDf
+public import Elf.X64.Sym.Cfg.Acc
+import ProverAsm.Heavy
+
+/-!
+# A segment that does not use the runtime's memory, as a run of the program alone
+
+`SegStepIn` takes a call of `memcpy`, `memmove`, `memset` or `bcmp` as one step. The contract of a sink (`SinkSpec`)
+is
+of plain runs (`step1`), where the library's code runs. The lemmas here change a step of the first into the second,
+from
+the contracts of these four functions (`MemSpecs`), for a runtime from whose states no call of `calloc` or
+`Once::call`
+may start (`pre` is false).
+
+`BcmpSpec` does not say that `bcmp` returns with the direction flag clear, but `MemCallIn` tells the caller so. Thus
+`MemSpecs` asks for the flag in its field `cmp`.
+-/
+
+namespace ProverAsm.Runtime
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+
+@[expose] public section
+
+section
+variable [Host] {rt : Runtime} {Rd Wr : BitVec 64 → Prop} {st : MachineState} {P : MachineState → Prop}
+
+/-- The contract of `bcmp` with a larger stack. -/
+theorem MemSpecs.cmp_up {B S : Nat} (hM : MemSpecs B) (hle : B ≤ S) :
+    Spec (Kraken.label! "bcmp") (fun m ↦ BcmpPre S m ∧ m.df = false) fun m m' ↦ BcmpPost S m m' ∧ m'.df = false :=
+  Spec.weaken hM.cmp (fun _ ⟨⟨h1, h2⟩, h3⟩ ↦ ⟨⟨StackOk.down h1 hle, h2⟩, h3⟩)
+    fun _ _ hm ⟨⟨h1, h2, h3⟩, h4⟩ ↦ ⟨⟨h1, SameOutside.mono h2 fun _ ↦ scratch_mono' hm.1.1 hle, h3⟩, h4⟩
+
+/-- **A call of a memory function, as the run of its code**, from its contract. -/
+theorem memCall_step1 (hM : MemSpecs rt.budget) (h : MemCallIn rt Rd Wr st P) :
+    Eventually (step1 Host.exe) (fun s' ↦ P s' ∧ SameOutside st.data.dmem s'.data.dmem Wr) st := by
+  obtain ⟨m, pc⟩ := st
+  rcases h with ⟨S, hb, h1, h2, h3, h4, -, h6, h7⟩ | ⟨S, hb, h1, h2, h3, -, h5, h6⟩ |
+    ⟨S, hb, h1, h2, h3, h4, -, h6, h7⟩ | ⟨S, hb, h1, h2, h3, -, h5, h6⟩
+  · change pc = _ at h1
+    subst h1
+    exact (hM.copy.up hb m ⟨h2, h3, h4⟩).monoR fun s' hr ↦
+      ⟨h7 s' hr, upToScratch_writes hr.2.2.1 (fun _ hq ↦ hq.2.2.1) h6⟩
+  · change pc = _ at h1
+    subst h1
+    exact (hM.move.up hb m ⟨h2, h3⟩).monoR fun s' hr ↦
+      ⟨h6 s' hr, upToScratch_writes hr.2.2.1 (fun _ hq ↦ hq.2.2.1) h5⟩
+  · change pc = _ at h1
+    subst h1
+    exact (hM.fill.up hb m ⟨h2, h3, h4⟩).monoR fun s' hr ↦
+      ⟨h7 s' hr, upToScratch_writes hr.2.2.1 (fun _ hq ↦ hq.2.2.1) h6⟩
+  · change pc = _ at h1
+    subst h1
+    exact (hM.cmp_up hb m ⟨h2, h3⟩).monoR fun s' hr ↦
+      ⟨h6 s' hr, fun q hq ↦ hr.2.2.1.2.1 q fun hs ↦ hq (h5 q hs)⟩
+
+end
+
+end
+
+end ProverAsm.Runtime

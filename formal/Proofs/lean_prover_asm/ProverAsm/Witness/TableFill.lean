@@ -8,7 +8,7 @@ public meta import ProverAsm.Contract.Layout.BuildCallees
 /-!
 # The fills' jobs' environments and a built `TABLES` hold
 
-One memory `dmF` on which the hypotheses of the fills' jobs (`Contract.Layout.FillJobSpec`) about the environment the
+One memory `dmF` on which the hypotheses of the fills' jobs (`Contract.Layout.FillInv`) about the environment the
 fill writes before its dispatch, and of `g_pow`'s `TABLES` once built, hold, so neither is vacuous:
 
 - `fillEnv_set`, `fillEnv_jump`, `fillEnv_keccak`: `FillEnvAt` (with `FillClosureAt`) for each of the closures'
@@ -17,8 +17,8 @@ fill writes before its dispatch, and of `g_pow`'s `TABLES` once built, hold, so 
   `0x300000`;
 - `gPowTables_built`: `GPowTablesAt` with `TABLES` built (the `Once` word `0`), its two buffers at `0x1000000` and
   `0x2000000`, live, holding `g^i` and `g^(2^16·i)`. The labels are `Witness.LayoutBuild`'s (`TABLES` at `0x7000`);
-- `fillRel_built`: `FillRel` of `SET`'s environment there, from the same memory: `TABLES`' buffers apart from the job's
-  bytes and the window, so the fills' jobs' `Same` and invariant hold of a memory with `TABLES` built.
+- `fillTables_built`: `FillTables` of `SET`'s environment there: `TABLES` built, its buffers apart from the job's
+  bytes and the window.
 
 The memory is the bytes of a list of apart regions (`storeAll`); the padding blocks and the powers are lists of
 words, read back by `holdsAt_flatMap`, so no check decides over their bytes; `layOkF` decides over the literal `layF`.
@@ -33,7 +33,7 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Stateme
 open ProverAsm.Contract.Layout
 open ProverAsm.Model.Witness.Tables (TableKind runRows)
 open ProverAsm.Witness.Commit (Ent storeAll holdsAt_storeAll mapped_of mapped_at noWrap_of wordOf_at w)
-open ProverAsm.Witness.LayoutBuild (usz_ws wordAt_ws toNat_off trace0 addr_gpt)
+open ProverAsm.Witness.LayoutBuild (usz_ws wordAt_ws toNat_off trace0 addr_gpt gpowList gptWs)
 open ProverAsm.Contract.Commit (length_flatMap_toBytes)
 
 set_option maxRecDepth 100000
@@ -98,13 +98,14 @@ abbrev baseA (j : Nat) : Nat := 0x100000 * (j + 1)
 def cloWs (kind : TableKind) (j : Nat) : List Nat :=
   match kind with
   | .jump => [traceA + 128, baseA j + 0x300, baseA j + 0x310, ctxA]
-  | .keccak => [ctxA, 0, 0, 0]
+  | .keccak => [ctxA, baseA j + 0x300, 0, 0]
   | _ => [baseA j + 0x300, traceA + 64, 0, 0]
 
-/-- The words at `cs` (and `ms` after it): `SET`'s `cs` holds the context. -/
+/-- The words at `cs` (and `ms` after it): `SET`'s `cs` holds the context, `KECCAK`'s the height. -/
 def csWs (kind : TableKind) : List Nat :=
   match kind with
-  | .jump | .keccak => [0, 0, 0]
+  | .jump => [0, 0, 0]
+  | .keccak => [32, 0, 0]
   | _ => [ctxA, 0, 0]
 
 /-- The `j`-th environment's regions, for a table `kind`: the five words, the height and the rows' count, the
@@ -117,12 +118,6 @@ def kindEnts (kind : TableKind) (j : Nat) : List Ent :=
     (BitVec.ofNat 64 (b + 0x300), 24, (csWs kind).flatMap w),
     (BitVec.ofNat 64 (b + 0x400), 16, ([1, winA]).flatMap w),
     (BitVec.ofNat 64 (b + 0x1000), 8 * runRows * kind.nCommittedColumns, padBytes kind)]
-
-/-- `TABLES`' powers. -/
-def gpowList (k : Nat) : List K := (List.range (2 ^ 16)).map fun i ↦ g ^ (2 ^ (16 * k) * i)
-
-/-- `TABLES` built: the two `Vec`s (capacity, buffer, length) and the `Once` word `0`. -/
-def gptWs : List Nat := [2 ^ 16, 0x1000000, 2 ^ 16, 2 ^ 16, 0x2000000, 2 ^ 16, 0]
 
 def entsF : List Ent :=
   [(BitVec.ofNat 64 ctxA, 104, ([0, 0, 0, traceA] ++ List.replicate 9 0).flatMap w),
@@ -305,20 +300,28 @@ theorem fillEnv_jump : FillEnvAt dmF .jump (envF 1) argsF := by
       h_ctx (32 + i) (by simp [w, NativeRustc.length_wordBytes]; omega), csZero (16 + i),
       ctxZero (32 + i) _ (by omega)]
 
-/-- **`KECCAK`'s environment**: its closure the context's address. -/
+/-- **`KECCAK`'s environment**: its closure the context's address and that of its copy of the height. -/
 theorem fillEnv_keccak : FillEnvAt dmF .keccak (envF 2) argsF := by
   have h0 := holdK .keccak 2 sub_keccak 0 (by decide)
   have h1 := holdK .keccak 2 sub_keccak 1 (by decide)
   have h2 := holdK .keccak 2 sub_keccak 2 (by decide)
+  have h3 := holdK .keccak 2 sub_keccak 3 (by decide)
   have h4 := holdK .keccak 2 sub_keccak 4 (by decide)
-  simp only [kindEnts, cloWs, List.getElem_cons_succ, List.getElem_cons_zero] at h0 h1 h2 h4
-  exact ⟨wordAt_ws h0 0 _ (by decide) (by decide) (by decide) (by decide),
+  simp only [kindEnts, cloWs, csWs, List.getElem_cons_succ, List.getElem_cons_zero] at h0 h1 h2 h3 h4
+  refine ⟨wordAt_ws h0 0 _ (by decide) (by decide) (by decide) (by decide),
     wordAt_ws h0 1 _ (by decide) (by decide) (by decide) (by decide), wordAt_ws h0 2 _ (by decide) (by decide) (by decide) (by decide),
     wordAt_ws h0 3 _ (by decide) (by decide) (by decide) (by decide), wordAt_ws h0 4 _ (by decide) (by decide) (by decide) (by decide),
     usz_ws h1 0 _ (by decide) (by decide) (by decide) (by decide), usz_ws h1 1 _ (by decide) (by decide) (by decide) (by decide),
     usz_ws h_ctx 3 _ (by decide) (by decide) (by decide) (by decide),
-    wordAt_ws h2 0 _ (by decide) (by decide) (by decide) (by decide),
+    ⟨wordAt_ws h2 0 _ (by decide) (by decide) (by decide) (by decide), wordAt_ws h2 1 _ (by decide) (by decide) (by decide) (by decide),
+      fun i hi ↦ ?_⟩,
     padAt .keccak 2 sub_keccak (by decide), winAt h4⟩
+  rw [show off (envF 2).cs i = BitVec.ofNat 64 (baseA 2 + 0x300) + BitVec.ofNat 64 i from rfl,
+    show off (envF 2).hp i = BitVec.ofNat 64 (baseA 2 + 0x100) + BitVec.ofNat 64 i from rfl,
+    h3 i (by simp [w, NativeRustc.length_wordBytes]; omega), h1 i (by simp [w, NativeRustc.length_wordBytes]; omega)]
+  exact congrArg some ((by decide : ∀ i (hi : i < 8), (([32, 0,
+      0] : List Nat).flatMap w)[i]'(Nat.lt_of_lt_of_le hi (by decide)) =
+    (([32, 0] : List Nat).flatMap w)[i]'(Nat.lt_of_lt_of_le hi (by decide))) i hi)
 
 /-! ## `TABLES` built -/
 
@@ -357,7 +360,7 @@ theorem gPowTables_built : GPowTablesAt σG dmF := by
       le_refl _, by decide, ⟨by unfold NoWrap; rw [hl]; decide, h_buf 1 (by decide)⟩⟩
   | k + 2, h => exact absurd h (by omega)
 
-/-! ## A memory of a fill's dispatch -/
+/-! ## `TABLES` in a fill's dispatch -/
 
 /-- `GPowTablesMem` is monotone in what it asks of the buffers. -/
 theorem gPowTablesMem_mono {L L' : BitVec 64 × Nat → Prop} {d : DataMem} (h : GPowTablesMem L d)
@@ -368,18 +371,18 @@ theorem gPowTablesMem_mono {L L' : BitVec 64 × Nat → Prop} {d : DataMem} (h :
   obtain ⟨buf, cap, a1, a2, a3, a4, a5, a6⟩ := hk k hk'
   exact ⟨buf, cap, a1, a2, a3, a4, hl _ a5, a6⟩
 
-/-- A region below `0x1000000`, or from `0x3000000` on without wrapping, holds no byte of `[0x1000000, 0x3000000)`. -/
+/-- A region below `0x1000000`, or from `0x5000000` on without wrapping, holds no byte of `[0x1000000, 0x5000000)`. -/
 theorem not_inRange_mid {r : BitVec 64 × Nat} {p : BitVec 64}
-    (hr : r.1.toNat + r.2 ≤ 0x1000000 ∨ 0x3000000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64)
-    (hp1 : 0x1000000 ≤ p.toNat) (hp2 : p.toNat < 0x3000000) : ¬ InRange r.1 r.2 p := by
+    (hr : r.1.toNat + r.2 ≤ 0x1000000 ∨ 0x5000000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64)
+    (hp1 : 0x1000000 ≤ p.toNat) (hp2 : p.toNat < 0x5000000) : ¬ InRange r.1 r.2 p := by
   unfold InRange
   rw [BitVec.toNat_sub]
   have := r.1.isLt
   omega
 
 theorem not_inRegions_mid {rs : List (BitVec 64 × Nat)} {p : BitVec 64}
-    (hr : ∀ r ∈ rs, r.1.toNat + r.2 ≤ 0x1000000 ∨ 0x3000000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64)
-    (hp1 : 0x1000000 ≤ p.toNat) (hp2 : p.toNat < 0x3000000) : ¬ InRegions rs p :=
+    (hr : ∀ r ∈ rs, r.1.toNat + r.2 ≤ 0x1000000 ∨ 0x5000000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64)
+    (hp1 : 0x1000000 ≤ p.toNat) (hp2 : p.toNat < 0x5000000) : ¬ InRegions rs p :=
   fun ⟨r, hm, hin⟩ ↦ not_inRange_mid (hr r hm) hp1 hp2 hin
 
 /-- The windows of the height are windows. -/
@@ -393,16 +396,20 @@ theorem mem_fillColRegions {kind : TableKind} {a : FillArgs} {r : BitVec 64 × N
 theorem fillRodata_low : ∀ r ∈ (fillRodata : List (BitVec 64 × Nat)), r.1.toNat + r.2 ≤ 0x1000000 := by
   decide +kernel
 
-/-- **`SET`'s fill's first environment is a memory of the dispatch from `dmF`** (`FillRel`), with `TABLES` built:
-its buffers, at `0x1000000` and `0x2000000`, are apart from the job's bytes and the window. -/
-theorem fillRel_built : FillRel .set (envF 0) argsF dmF dmF := by
-  refine ⟨gPowTablesMem_mono gPowTables_built.2 fun b hb i hi ↦ ?_, fun _ _ _ _ ↦ rfl⟩
-  have hp : 0x1000000 ≤ (b.1 + BitVec.ofNat 64 i).toNat ∧ (b.1 + BitVec.ofNat 64 i).toNat < 0x3000000 := by
+/-- **What `SET`'s fill's claims find of `TABLES` holds of its first environment** (`FillTables`): `TABLES` built, its
+buffers, at `0x1000000` and `0x2000000`, apart from the job's bytes and the window. -/
+theorem fillTables_built : FillTables .set (envF 0) argsF (gPowBlocks dmF) dmF := by
+  refine ⟨gPowTablesMem_mono gPowTables_built.2 fun b hb i hi ↦ ?_, ?_, rfl⟩
+  rotate_left
+  · unfold TablesBuilt
+    rw [addr_gpt]
+    exact (wordOf_at h_gpt 48 4 (by decide)).trans (by decide)
+  have hp : 0x1000000 ≤ (b.1 + BitVec.ofNat 64 i).toNat ∧ (b.1 + BitVec.ofNat 64 i).toNat < 0x5000000 := by
     have e1 : (0x1000000 : BitVec 64).toNat = 0x1000000 := rfl
     have e2 : (0x2000000 : BitVec 64).toNat = 0x2000000 := rfl
     simp only [σG, List.mem_cons, List.not_mem_nil, or_false] at hb
     rcases hb with rfl | rfl <;> simp only at hi ⊢ <;> rw [BitVec.toNat_add, BitVec.toNat_ofNat] <;> omega
-  have hw : ∀ r ∈ argsF.regions, r.1.toNat + r.2 ≤ 0x1000000 ∨ 0x3000000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64 := by
+  have hw : ∀ r ∈ argsF.regions, r.1.toNat + r.2 ≤ 0x1000000 ∨ 0x5000000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64 := by
     decide
   refine ⟨?_, not_inRegions_mid (fun r hr ↦ ?_) hp.1 hp.2⟩
   · rintro (h | h | h | h)
