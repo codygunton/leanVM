@@ -29,22 +29,28 @@ abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ ↦ False
 /-- The entry's ghosts. -/
 abbrev g0 [Kraken.Labels] (x : Ctx) : Nat → BitVec 64 := entryG x.m0 48 (gotLabs ["calloc", "free"])
 
-/-- At `c10`: the frame's ghosts, the runtime as at the entry. -/
-def P10 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  FrameG x g ∧ RtNow x [] d.dmem ∧ d.df = false
+/-- **A step of the claim's code inside a segment** while the claim holds the blocks `bs`. -/
+abbrev Ctx.tr [Host] (x : Ctx) (bs : List (BitVec 64 × Nat)) : MachineState → (MachineState → Prop) → Prop :=
+  RunStepIn Host.exe x.rt (AllocRd x.S x.R x.W x.m0 bs) (AllocWr x.S x.W x.m0 bs)
 
-/-- At the head: the ghosts, the runtime as at the entry, the column's blocks of the claim's tasks
-before the current one. -/
+/-- **What such steps leave**: only the claim's stack, its blocks of the column and the blocks `bs` changed. -/
+abbrev Ctx.Ran (x : Ctx) (bs : List (BitVec 64 × Nat)) (st st' : MachineState) : Prop :=
+  ProverAsm.Runtime.Ran x.S x.W x.m0 bs st.data.dmem st'.data.dmem
+
+/-- At `c10`: the frame's ghosts. -/
+def P10 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  FrameG x g ∧ d.df = false
+
+/-- At the head: the ghosts, the column's blocks of the claim's tasks before the current one. -/
 def Ph [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  BaseG x g ∧ TaskG x g ∧ RtNow x [] d.dmem ∧ ColDone x x.start (g 25).toNat d.dmem ∧
-    d.df = false
+  BaseG x g ∧ TaskG x g ∧ ColDone x x.start (g 25).toNat d.dmem ∧ d.df = false
 
 /-- The heap part at the head: the column's blocks of the claim's tasks before the current one. -/
 def Hh (x : Ctx) (g : Nat → BitVec 64) : BitVec 64 → Prop := x.Cols x.start (g 25).toNat
 
 theorem entry_rs : entry.rs = [(17, 56), (5, 8), (18, 8), (19, 8)] := rfl
 
-theorem entry_ro : entry.ro = [2, 3] := rfl
+theorem entry_ro : entry.ro = [1, 2, 3] := rfl
 
 theorem calloc_mem : "calloc" ∈ runtimeSyms := by decide
 theorem free_mem : "free" ∈ runtimeSyms := by decide
@@ -110,25 +116,24 @@ theorem Ok.pushByte (hx : Ok x) {i : Nat} (hi : i < 56) :
 /-- A GOT slot's byte is no byte of the claim's stack. -/
 theorem Ok.gotOffStack (hx : Ok x) {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8)
     {p : BitVec 64} (hp : scratchRet x.m0 x.S p) : p ≠ gotAddr l + BitVec.ofNat 64 i :=
-  fun h ↦ (hx.offStack p hp).2.1 l hl i hi (inRange_one.mpr h.symm)
+  fun h ↦ hx.got.2 p hp l hl i hi (inRange_one.mpr h.symm)
 
-/-- A GOT slot's byte is no byte of a word of the environment. -/
-theorem Ok.gotOffWord (hx : Ok x) {q : BitVec 64 × Nat} (hq : q ∈ x.ws) {j : Nat} (hj : j < 8)
-    {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) :
-    q.1 + BitVec.ofNat 64 j ≠ gotAddr l + BitVec.ofNat 64 i :=
-  fun h ↦ (hx.offWords q hq j hj).2.1 l hl i hi (inRange_one.mpr h.symm)
+/-- A GOT slot's byte is among those that the claim may read. -/
+theorem gotOwn {l : Label} (hl : l ∈ runtimeSyms) (hne : l ≠ "__tls_get_addr") {i : Nat} (hi : i < 8)
+    {bs : List (BitVec 64 × Nat)} : AllocRd x.S x.R x.W x.m0 bs (gotAddr l + BitVec.ofNat 64 i) :=
+  .inr (.inr (.inr (.inl ⟨l, hl, hne, inRange_ofNat hi (by decide)⟩)))
 
 theorem entry_wf (hx : Ok x) : (entry.envAt k (g0 x) x.m0).WFRo := by
   have hs := hx.stack
   have hb := hx.big
   unfold StackOk at hs
-  have hgot := hx.rtAt.2.2.1
+  have hgot := hx.got.1
   refine ⟨fun r b n h ↦ ?_, fun r b n h i hi ↦ ?_, fun r r' b b' n n' hr hne h h' ↦ ?_⟩
   · rcases entry_regions h with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩
     · rw [g0_17]; simp only [Ctx.rsp0] at *; bv_omega
     · rw [g0_5 hx]; exact hx.noWrap _ data_mem
-    · rw [g0_18]; exact (hgot _ calloc_mem).2.1
-    · rw [g0_19]; exact (hgot _ free_mem).2.1
+    · rw [g0_18]; exact (hgot _ calloc_mem).2
+    · rw [g0_19]; exact (hgot _ free_mem).2
   · show (x.m0.dmem.get? _).isSome
     rcases entry_regions h with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩
     · rw [g0_17, (hx.pushByte hi).1]; exact hs.2.2 _ (by omega)
@@ -139,7 +144,7 @@ theorem entry_wf (hx : Ok x) : (entry.envAt k (g0 x) x.m0).WFRo := by
       rw [g0_17]; exact (hx.pushByte hi).2
     have dataOff : ∀ j < 8, ¬ scratchRet x.m0 x.S (g0 x 5 + BitVec.ofNat 64 j) := fun j hj ↦ by
       rw [g0_5 hx]; exact hx.wordsOff _ data_mem j hj
-    have ro : (entry.envAt k (g0 x) x.m0).roRegions = [2, 3] := rfl
+    have ro : (entry.envAt k (g0 x) x.m0).roRegions = [1, 2, 3] := rfl
     rw [ro] at hr
     rcases entry_regions h with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
         ⟨rfl, rfl, rfl⟩ <;>
@@ -152,9 +157,6 @@ theorem entry_wf (hx : Ok x) : (entry.envAt k (g0 x) x.m0).WFRo := by
     · exact dataOff j hj (e ▸ push i hi)
     · exact hx.gotOffStack calloc_mem hj (push i hi) (by rw [← g0_18]; exact e)
     · exact hx.gotOffStack free_mem hj (push i hi) (by rw [← g0_19]; exact e)
-    · exact dataOff i hi (e.symm ▸ push j hj)
-    · exact hx.gotOffWord data_mem hi calloc_mem hj (by rw [← g0_5 hx, ← g0_18]; exact e)
-    · exact hx.gotOffWord data_mem hi free_mem hj (by rw [← g0_5 hx, ← g0_19]; exact e)
 
 /-- The outer stack lies in the claim's stack. -/
 theorem Ok.outLow (hx : Ok x) {p : BitVec 64} (h : InRange x.lo (x.fr - 8#64 - x.lo).toNat p) :
@@ -187,36 +189,51 @@ theorem entry_out (hx : Ok x) {r : Nat} {b : BitVec 64} {n : Nat}
   intro ho
   rcases entry_regions h with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩
   · rw [g0_17] at ho
-    rcases ho with ho | ho | ⟨t, -, ht, ho⟩
+    rcases ho with ho | ho | ho
     · rw [(hx.pushByte hi).1] at ho
       exact lowOff _ (by omega) (by omega) ho
-    · exact (hx.offStack _ (hx.pushByte hi).2).1 ho
-    · exact (hx.colOff _ (hx.colBlock_in (by have := hx.stopLe; omega) ho)).1 (hx.pushByte hi).2
+    · exact (hx.stackOff (hx.pushByte hi).2).1 ho
+    · exact (hx.mineOff ho).1 (hx.pushByte hi).2
   · rw [g0_5 hx] at ho
-    rcases ho with ho | ho | ⟨t, -, ht, ho⟩
+    rcases ho with ho | ho | ho
     · exact hx.wordsOff _ data_mem i hi (hx.outLow ho)
     · exact (hx.offWords _ data_mem i hi).1 ho
-    · exact hx.wordsCol _ data_mem i hi (hx.colBlock_in (by have := hx.stopLe; omega) ho)
+    · exact hx.wordsCol _ data_mem i hi (hx.mine_col ho)
   · rw [g0_18] at ho
-    rcases ho with ho | ho | ⟨t, -, ht, ho⟩
+    rcases ho with ho | ho | ho
     · exact hx.gotOffStack calloc_mem hi (hx.outLow ho) rfl
-    · exact (hx.rtAt.2.2.1 _ calloc_mem).2.2 i hi ho
-    · exact (hx.colOff _ (hx.colBlock_in (by have := hx.stopLe; omega) ho)).2.2.1 _ calloc_mem i hi (inRange_one.mpr rfl)
+    · exact ho (gotOwn calloc_mem (by decide) hi)
+    · exact (hx.colOff _ (hx.mine_col ho)).2 _ calloc_mem i hi (inRange_one.mpr rfl)
   · rw [g0_19] at ho
-    rcases ho with ho | ho | ⟨t, -, ht, ho⟩
+    rcases ho with ho | ho | ho
     · exact hx.gotOffStack free_mem hi (hx.outLow ho) rfl
-    · exact (hx.rtAt.2.2.1 _ free_mem).2.2 i hi ho
-    · exact (hx.colOff _ (hx.colBlock_in (by have := hx.stopLe; omega) ho)).2.2.1 _ free_mem i hi (inRange_one.mpr rfl)
+    · exact ho (gotOwn free_mem (by decide) hi)
+    · exact (hx.colOff _ (hx.mine_col ho)).2 _ free_mem i hi (inRange_one.mpr rfl)
 
 theorem entry_at (hx : Ok x) :
-    At2 k x.m0 48 x.Out NoH entry (fun _ _ ↦ True) (g0 x) ⟨x.m0, Host.addrOf k⟩ (rtRel x.σ0.own) :=
-  At2.toRel <| At2.entry2 (entry_wf hx) (entryGot_words fun l hl i hi ↦ by
-      have hl' : l ∈ runtimeSyms := by
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
-        rcases hl with rfl | rfl <;> decide
-      rw [byteOf_eq]
-      exact WordAt.byte (hx.rtAt.2.2.1 l hl').1 hi)
+    At2 k x.m0 48 x.Out NoH entry (fun _ _ ↦ True) (g0 x) ⟨x.m0, Host.addrOf k⟩ (rtRel x.Oth) :=
+  At2.toRel <| At2.entry2 (entry_wf hx) (fun w hw i hi ↦ by
+      have h := entryGot_words (fsz := 48) (rest := [(5, 8)]) (syms := ["calloc", "free"]) (ret := 0) (k := k)
+          (m0 := x.m0)
+        (fun l hl i hi ↦ by
+          have hl' : l ∈ runtimeSyms := by
+            simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
+            rcases hl with rfl | rfl <;> decide
+          rw [byteOf_eq]
+          exact WordAt.byte (hx.got.1 l hl').1 hi) w hw i hi
+      simp only [gotWords, List.mapIdx_cons, List.mapIdx_nil, List.mem_cons, List.not_mem_nil, or_false] at hw
+      rcases hw with rfl | rfl <;> exact h)
     (fun _ _ _ h _ hi ↦ entry_out (k := k) hx h hi) trivial
+
+/-- The entry's regions are within the claim's bytes: only the pushes are written. -/
+theorem entry_in (hx : Ok x) : entry.In (AllocRd x.S x.R x.W x.m0 []) (AllocWr x.S x.W x.m0 []) (g0 x) :=
+    fun r b n h i hi ↦ by
+  have ro : ∀ r ∈ [1, 2, 3], r ∈ entry.ro := fun r hr ↦ by rw [entry_ro]; exact hr
+  rcases entry_regions (k := 0) (d := x.m0) h with ⟨-, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
+  · rw [g0_17]; exact ⟨.inr (.inr (.inl (hx.pushByte hi).2)), fun _ ↦ .inr (.inl (hx.pushByte hi).2)⟩
+  · rw [g0_5 hx]; exact ⟨Classical.not_not.1 (hx.offWords _ data_mem i hi).1, fun h ↦ absurd (ro 1 (by decide)) h⟩
+  · rw [g0_18]; exact ⟨gotOwn calloc_mem (by decide) hi, fun h ↦ absurd (ro 2 (by decide)) h⟩
+  · rw [g0_19]; exact ⟨gotOwn free_mem (by decide) hi, fun h ↦ absurd (ro 3 (by decide)) h⟩
 
 /-- The frame's ghosts at the edge to `c10`. -/
 theorem g10_20 {d : MachineData} :
@@ -240,7 +257,7 @@ theorem g10_21 (hx : Ok x) :
 /-- The claim's stack is data memory at the entry. -/
 theorem Ok.stackMapped (hx : Ok x) {p : BitVec 64} (hp : scratchRet x.m0 x.S p) :
     (x.m0.dmem.get? p).isSome := by
-  have := (hx.stackOff hp).2.1
+  have := (hx.stackOff hp).2
   unfold Unm at this
   cases h : x.m0.dmem.get? p
   · rw [h] at this; exact absurd rfl this
@@ -256,12 +273,13 @@ theorem Ok.pushIn (hx : Ok x) {a : BitVec 64} {lo hi : Nat} (hhi : hi ≤ 56)
 
 /-- **The prologue**: from the entry, the machine reaches `c10`, the frame aligned. -/
 theorem to_c10 (hp : Placed code k) (hx : Ok x) :
-    Eventually (step1 Host.exe)
-      (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out NoH c10 (P10 x) g' st' (rtRel x.σ0.own)) ⟨x.m0, Host.addrOf k⟩ := by
+    Eventually (x.tr []) (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out NoH c10 (P10 x) g' st' (rtRel x.Oth) ∧ x.Ran [] ⟨x.m0,
+        Host.addrOf k⟩ st')
+      ⟨x.m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) hx
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, trivial⟩ ?_
+  refine At2.walkR allocRun hp hA (entry_in hx) (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
-  have hk : KeptOff x.σ0.own x.m0.dmem st'.data.dmem := (hA.kept.trans (hm.kept_ro hA.wf)).off
+  have hk : KeptOff x.Oth x.m0.dmem st'.data.dmem := (hA.kept.trans (hm.kept_ro hA.wf)).off
   have hW := hm.sameOutside_within hA.wf (lim := [(0, 0, 48)]) chk_entry.1
   have e20 := g10_20 (k := k) (x := x) (d := x.m0)
   have e21 := g10_21 (k := k) hx
@@ -279,7 +297,8 @@ theorem to_c10 (hp : Placed code k) (hx : Ok x) :
       exact ⟨(hx.wordByte hq hi).2.1, (hx.wordByte hq hi).1, (hx.wordByte hq hi).2.2.2⟩
   refine .done _ ⟨_, hA.next hm hpc (B := c10) (σ := σ10) (p := 4) (lim := [(0, 0, 48)])
     chk_entry.2 ?_ (fun q hq ↦ by cases hq) ?_
-    (covered_cov (ex := []) (fun _ _ ↦ rfl) (by decide +kernel) (fun _ h ↦ h)) ?_⟩
+    (covered_cov (ex := []) (fun _ _ ↦ rfl) (by decide +kernel) (fun _ h ↦ h)) ⟨⟨e20, e21⟩, hm.df.trans hx.df⟩,
+    hW.mono fun a ⟨q, hq, b, sz, hb, h1, h2⟩ ↦ .inr (.inl ?_), hm.kept_ro hA.wf⟩
   · intro r hr b n hb
     rcases regions_rs6 rfl hb with ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ |
         ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
@@ -303,10 +322,10 @@ theorem to_c10 (hp : Placed code k) (hx : Ok x) :
         · rw [e21]
           exact apart_of_ne (by decide) (by decide) fun i hi j hj e ↦
             (clos j hj).1 (e ▸ frameIn i hi)
-      · rcases ho with ho | ho | ⟨t, -, ht, ho⟩
+      · rcases ho with ho | ho | ho
         · exact (hx.frameByte hi).2.2 ho
         · exact (hx.stackOff (frameIn i hi)).1 ho
-        · exact (hx.colOff _ (hx.colBlock_in (by have := hx.stopLe; omega) ho)).1 (frameIn i hi)
+        · exact (hx.mineOff ho).1 (frameIn i hi)
     · rw [e21]
       refine ⟨fun i hi ↦ hk _ (fun h ↦ (clos i hi).2.2 (.inr (.inl h))) (clos i hi).2.1, hx.closure, fun r2 b2 n2 hne hb2 hro ↦ ?_,
         fun _ i hi ↦ (clos i hi).2.2, fun h ↦ by cases h⟩
@@ -331,11 +350,7 @@ theorem to_c10 (hp : Placed code k) (hx : Ok x) :
       show (BitVec.ofNat 64 31).toNat = 2 ^ 5 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
     have := hx.fr_toNat.1
     omega
-  · refine ⟨⟨e20, e21⟩, ?_, hm.df.trans hx.df⟩
-    have h0 : RtNow x [] x.m0.dmem := ⟨x.σ0, hx.rtAt, hx.tls, by simp, fun p h ↦ .inl h,
-      fun _ hb ↦ (by cases hb), fun _ _ hu ↦ hu, rfl, rfl⟩
-    refine h0.frame (hm.kept_ro hA.wf) hW fun a ⟨q, hq, b, sz, hb, h1, h2⟩ ↦ hx.stackOff ?_
-    simp only [List.mem_singleton] at hq
+  · simp only [List.mem_singleton] at hq
     subst hq
     have hb' : b = x.rsp0 - 48#64 := by
       have : (some (g0 x 17, 56) : Option (BitVec 64 × Nat)) = some (b, sz) := hb
@@ -385,11 +400,48 @@ theorem load_word {env : Env} {r off : Nat} {a : BitVec 64} {v : Nat}
     env.load r off 8 = BitVec.ofNat 64 v :=
   ProverAsm.Runtime.LibcWitness.load_of_wordAt (hb ▸ h)
 
+/-- **The regions of a cut are within the claim's bytes**, whatever blocks it holds: none is outer memory, and only
+the pushes and the
+frame are written. -/
+theorem cut_in {k : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hx : Ok x) (hA : At2 k x.m0 48 x.Out H c P g st (rtRel x.Oth)) (hc : c.rs.take 6 = rs6) (hborn : c.born = [])
+    (hro : ∀ r < c.rs.length, r ≠ 0 → r ≠ 4 → r ∈ c.ro) (h20 : g 20 = x.fr - 8#64) (bs : List (BitVec 64 × Nat)) :
+    c.In (AllocRd x.S x.R x.W x.m0 bs) (AllocWr x.S x.W x.m0 bs) g := fun r b n hr i hi ↦ by
+  refine ⟨(Classical.not_not.1 fun ho ↦ hA.outer r b n hr (by rw [hborn]; exact List.not_mem_nil) i hi (.inr
+      (.inl ho))).nil,
+    fun hw ↦ .inr (.inl ?_)⟩
+  have hget := hr
+  rw [Cut.regions_get] at hget
+  have hlen : r < c.rs.length := by
+    refine Nat.lt_of_not_le fun h ↦ ?_
+    rw [List.getElem?_eq_none h] at hget; cases hget
+  have h04 : r = 0 ∨ r = 4 := by
+    by_cases h0 : r = 0
+    · exact .inl h0
+    by_cases h4 : r = 4
+    · exact .inr h4
+    · exact absurd (hro r hlen h0 h4) hw
+  rw [← List.getElem?_take_of_lt (j := 6) (by omega), hc] at hget
+  rcases h04 with rfl | rfl
+  · simp only [rs6, List.getElem?_cons_zero, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hget
+    obtain ⟨rfl, rfl⟩ := hget
+    have h17 : g 17 = x.rsp0 - 48#64 := by
+      have := hA.fixed.base
+      simp only [Ctx.rsp0] at *
+      rw [← this]; exact (BitVec.add_sub_cancel _ _).symm
+    rw [h17]; exact (hx.pushByte hi).2
+  · simp only [rs6, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some, Option.some.injEq,
+        Prod.mk.injEq] at hget
+    obtain ⟨rfl, rfl⟩ := hget
+    rw [h20]; exact (hx.frameByte hi).2.1
+
+/-- **To the task loop's head**, the claim not empty. -/
 theorem c10_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out NoH c10 (P10 x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe)
-      (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hh x) head (Ph x) g' st' (rtRel x.σ0.own)) st := by
-  obtain ⟨⟨f20, f21⟩, hrt, hdf⟩ := hA.p
+    (hA : At2 k x.m0 48 x.Out NoH c10 (P10 x) g st (rtRel x.Oth)) :
+    Eventually (x.tr []) (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hh x) head (Ph x) g' st' (rtRel x.Oth) ∧
+        (g' 25).toNat = x.start ∧ x.Ran [] st st') st := by
+  obtain ⟨⟨f20, f21⟩, hdf⟩ := hA.p
   have g17 : g 17 = x.rsp0 - 48#64 := by
     have := hA.fixed.base
     simp only [Ctx.rsp0] at *
@@ -411,7 +463,8 @@ theorem c10_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
       · exact h.elim
       · exact .inr (.inl h)
       · exact .inr (.inr h)
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w10 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 []) (cuts := cuts) (jt := jumpTable code) w10
+      ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨?_, ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
     simp only [CondsOk, AllOf, SBool.eval, Sym.eval, CmpOp.apply] at hc
@@ -427,7 +480,7 @@ theorem c10_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
     omega
   · intro st' ⟨hm, hc, hpc⟩
     simp only [CondsOk, AllOf, SBool.eval, Sym.eval, CmpOp.apply] at hc
-    have hk : KeptOff x.σ0.own x.m0.dmem st'.data.dmem := (hA.kept.trans (hm.kept_ro hA.wf)).off
+    have hk : KeptOff x.Oth x.m0.dmem st'.data.dmem := (hA.kept.trans (hm.kept_ro hA.wf)).off
     have hW := hm.sameOutside_within hA.wf (lim := [(4, 0, 1320)]) chk_c10.1
     have hWs : ∀ a, (∃ p ∈ [((4 : Nat), (0 : Nat), (1320 : Nat))], ∃ b sz,
         (c10.envAt k g st.data).regions[p.1]? = some (b, sz) ∧ b.toNat + p.2.1 ≤ a.toNat ∧
@@ -523,7 +576,9 @@ theorem c10_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
       chk_c10.2 hfr ?_ ?_
       (covered_cov (ex := []) (fun _ _ ↦ rfl) (by decide +kernel) (H' := Hh x (gOf σH env))
         (fun _ h ↦ h.elim)) (P' := fun _ _ ↦ True) trivial
-    · refine .done _ ⟨_, hnext.reshape (ws := head.words) (al := head.aliases) ?_ ?_ ?_⟩
+    · refine .done _ ⟨_, hnext.reshape (ws := head.words) (al := head.aliases) ?_ ?_ ?_,
+          by rw [e25, g4]; exact hx.rsi, hW.mono fun a h ↦ .inr (.inl (hWs a h)),
+        hm.kept_ro hA.wf⟩
       · intro w hw i hi
         simp only [head, base, List.append_nil, List.mem_append] at hw
         rcases hw with ((hw | hw) | hw) | hw
@@ -549,8 +604,7 @@ theorem c10_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
         all_goals rfl
       · have t0 : (gOf σH env 25).toNat = x.start := by rw [e25, g4]; exact hx.rsi
         refine ⟨⟨⟨e20, e21⟩, e26, e22, e23, e24, ?_⟩, ⟨Nat.le_of_eq t0.symm, by rw [t0]; exact hx.claim,
-          by rw [e29, e25], by rw [e30, e25], by rw [e31, e25]⟩, hrt.frame (hm.kept_ro hA.wf) hW
-          fun a h ↦ hx.stackOff (hWs a h), fun t h1 h2 ↦ by rw [t0] at h2; omega,
+          by rw [e29, e25], by rw [e30, e25], by rw [e31, e25]⟩, fun t h1 h2 ↦ by rw [t0] at h2; omega,
           hm.df.trans hdf⟩
         rw [e28, g3, ← hx.rdx, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     · intro q hq

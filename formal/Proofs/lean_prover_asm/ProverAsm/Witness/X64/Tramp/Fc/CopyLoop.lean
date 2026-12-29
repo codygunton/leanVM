@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Witness.X64.Confined
 public import ProverAsm.Witness.X64.Lanes.Tpl
 public meta import ProverAsm.Witness.X64.Lanes.Tpl
 public import Elf.X64.Sym.WalkCmd
@@ -279,9 +280,10 @@ variable [Host] {k : Nat}
 /-- **One iteration of the loop**, as `ntLoop` asks: the 64 bytes at `Sv + c` copied to `A + c`,
 memory written only there, the registers but RAX and RCX and the direction flag kept, back to the
 head while `c + 64 < B`. -/
-public theorem rloop_iter (hp : Placed code k) {A Sv : BitVec 64} {B : Nat} (c : Nat)
+public theorem rloop_iter {Rd Wr : BitVec 64 → Prop} (hp : Placed code k) {A Sv : BitVec 64} {B : Nat} (hB : B ≤ 2 ^ 64)
+    (hd : ∀ q, InRange A B q → Rd q ∧ Wr q) (hs : ∀ q, InRange Sv B q → Rd q) (c : Nat)
     (m : MachineData) (h : RLoopOk m A Sv B c) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (step1Acc Rd Wr Host.exe) (fun st ↦
       Copied m.dmem st.data.dmem (A + BitVec.ofNat 64 c) (Sv + BitVec.ofNat 64 c) 64 ∧
       SameOutside m.dmem st.data.dmem (InRange (A + BitVec.ofNat 64 c) 64) ∧
       Kept m.dmem st.data.dmem ∧
@@ -292,7 +294,10 @@ public theorem rloop_iter (hp : Placed code k) {A Sv : BitVec 64} {B : Nat} (c :
   subst hcd
   have hwf := rl_wf h
   have hc := rl_cond h
-  refine walk_then hp hw hwf ⟨trivial, trivial, trivial⟩ rfl (rl_match h)
+  have hcB := h.cB
+  refine ProverAsm.Runtime.walk_thenIn hp hw hwf (.of ⟨ProverAsm.Runtime.rwIn fun i hi ↦ hd _ (inRange_sub hcB hB hi),
+    ProverAsm.Runtime.roIn (show 1 ∈ [1] by decide) fun i hi ↦ hs _ (inRange_sub hcB hB hi), trivial⟩) ⟨trivial,
+        trivial, trivial⟩ rfl (rl_match h)
     ⟨fun st hl ↦ ?_, fun st hl ↦ ?_, trivial⟩
   all_goals
     obtain ⟨hm, ⟨hcs, -⟩, hpc⟩ := hl

@@ -106,8 +106,8 @@ section
 variable [Host]
 
 /-- **The lane loop's head** (`119 → 126`). -/
-public theorem lane_spec {k : Nat} (hp : Placed runCode k) (m : MachineData) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 126) ∧
+public theorem lane_spec {Rd Wr : BitVec 64 → Prop} {k : Nat} (hp : Placed runCode k) (m : MachineData) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 126) ∧
       reg st.data .rcx = reg m .rcx + 1#64 ∧ reg st.data .rdx = reg m .rax ∧
       reg st.data .rsi = 0#64 ∧ reg st.data .r8 = reg m .r14 ∧ reg st.data .r9 = 0#64 ∧
       (∀ r ∈ laneKept, reg st.data r = reg m r) ∧ st.data.df = m.df ∧
@@ -116,7 +116,8 @@ public theorem lane_spec {k : Nat} (hp : Placed runCode k) (m : MachineData) :
   have hp' : Placed runT.code k := hp
   obtain ⟨hrcx, hrdx, hrsi, hr8, hr9, hk, hw⟩ := wLane_regs
   have hwf := noneT_wf m
-  refine walk_then hp' wLane hwf ⟨trivial, trivial⟩ rfl (noneT_match m) ⟨fun st hl ↦ ?_, trivial⟩
+  refine ProverAsm.Runtime.walk_thenIn hp' wLane hwf (.of trivial) ⟨trivial, trivial⟩ rfl (noneT_match m)
+      ⟨fun st hl ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hl
   refine .done _ ⟨hpc, ?_, ?_, ?_, ?_, ?_, fun r hr ↦ keeps_reg hm hk hr, hm.df, hm.kept_ro hwf,
     (hm.sameOutside_within hwf hw).mono fun a ⟨p, hp, _⟩ ↦ by cases hp⟩
@@ -127,8 +128,8 @@ public theorem lane_spec {k : Nat} (hp : Placed runCode k) (m : MachineData) :
   · rw [NativeRustcX64.reg, hm.regs _ _ hr9]; rfl
 
 /-- **The word loop's head** (`126 → 141`). -/
-public theorem word_spec {k : Nat} (hp : Placed runCode k) (m : MachineData) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 141) ∧
+public theorem word_spec {Rd Wr : BitVec 64 → Prop} {k : Nat} (hp : Placed runCode k) (m : MachineData) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 141) ∧
       reg st.data .rdi = reg m .rsi ∧ reg st.data .r10 = reg m .r8 ∧ reg st.data .r11 = 0#64 ∧
       (∀ r ∈ wordKept, reg st.data r = reg m r) ∧ st.data.df = m.df ∧
       Kept m.dmem st.data.dmem ∧ SameOutside m.dmem st.data.dmem (fun _ ↦ False))
@@ -136,7 +137,8 @@ public theorem word_spec {k : Nat} (hp : Placed runCode k) (m : MachineData) :
   have hp' : Placed runT.code k := hp
   obtain ⟨hrdi, hr10, hr11, hk, hw⟩ := wWord_regs
   have hwf := noneT_wf m
-  refine walk_then hp' wWord hwf ⟨trivial, trivial⟩ rfl (noneT_match m) ⟨fun st hl ↦ ?_, trivial⟩
+  refine ProverAsm.Runtime.walk_thenIn hp' wWord hwf (.of trivial) ⟨trivial, trivial⟩ rfl (noneT_match m)
+      ⟨fun st hl ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hl
   refine .done _ ⟨hpc, ?_, ?_, ?_, fun r hr ↦ keeps_reg hm hk hr, hm.df, hm.kept_ro hwf,
     (hm.sameOutside_within hwf hw).mono fun a ⟨p, hp, _⟩ ↦ by cases hp⟩
@@ -260,8 +262,9 @@ variable [Host]
 
 /-- **The prefix** (`98 → 119`): R14 plus the frame word at `104`, RAX the state plus `192`, RCX
 `0`; the rows' bytes of the frame written. -/
-public theorem pre_spec {k : Nat} (hp : Placed runCode k) {m : MachineData} (h : FrameOk' m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 119) ∧
+public theorem pre_spec {Rd Wr : BitVec 64 → Prop} {k : Nat} (hp : Placed runCode k) {m : MachineData} (h : FrameOk' m)
+    (hf : ∀ i < frameBytes, Rd (rspOf m + BitVec.ofNat 64 i) ∧ Wr (rspOf m + BitVec.ofNat 64 i)) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 119) ∧
       reg st.data .r14 = word m.dmem (rspOf m + 104#64) + reg m .r14 ∧
       reg st.data .rax = reg m .r13 + 192#64 ∧ reg st.data .rcx = 0#64 ∧
       rspOf st.data = rspOf m ∧ (∀ r ∈ preKept, reg st.data r = reg m r) ∧ st.data.df = m.df ∧
@@ -270,7 +273,8 @@ public theorem pre_spec {k : Nat} (hp : Placed runCode k) {m : MachineData} (h :
   have hp' : Placed runT.code k := hp
   obtain ⟨hrax, hrcx, hrsp, hr14, hk, hw⟩ := wPre_regs
   have hwf := pre_wf h
-  refine walk_then hp' wPre hwf ⟨trivial, trivial⟩ rfl (pre_match h) ⟨fun st hl ↦ ?_, trivial⟩
+  refine ProverAsm.Runtime.walk_thenIn hp' wPre hwf (.of ⟨ProverAsm.Runtime.rwIn hf, trivial⟩) ⟨trivial, trivial⟩ rfl
+      (pre_match h) ⟨fun st hl ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hl
   have hload := word_of_loadInt ((pre_match h).load_mem0_ro hwf (preEnv_regions0 m) (o := 104)
     (by decide) (by decide) (fun _ _ _ ↦ rfl)).1
@@ -356,11 +360,16 @@ theorem scatter_common {m : MachineData} (h : ScatterPre m) {S : SState}
       rw [toNat_add_ofNat' (by omega)] <;> omega
 
 /-- **The scatter** (`484 → 126, 119, 507`). -/
-public theorem scatter_spec {k : Nat} (hp : Placed runCode k) {m : MachineData} (h : ScatterPre m) :
-    Eventually (step1 Host.exe) (ScatterPost k m) ⟨m, Host.addrOf (k + 484)⟩ := by
+public theorem scatter_spec {Rd Wr : BitVec 64 → Prop} {k : Nat} (hp : Placed runCode k) {m : MachineData}
+    (h : ScatterPre m)
+    (hf : ∀ i < frameBytes, Rd (rspOf m + BitVec.ofNat 64 i))
+    (hl : ∀ i < 4040, Rd (reg m .rdx - 192#64 + BitVec.ofNat 64 i) ∧ Wr (reg m .rdx - 192#64 + BitVec.ofNat 64 i)) :
+    Eventually (step1Acc Rd Wr Host.exe) (ScatterPost k m) ⟨m, Host.addrOf (k + 484)⟩ := by
   have hp' : Placed runT.code k := hp
   have hwf := scatter_wf h
-  refine walk_then hp' wScatter hwf ⟨trivial, trivial, trivial, trivial⟩ rfl (scatter_match m)
+  refine ProverAsm.Runtime.walk_thenIn hp' wScatter hwf (.of ⟨ProverAsm.Runtime.roIn (show 0 ∈ [0] by decide) hf,
+      ProverAsm.Runtime.rwIn hl, trivial⟩)
+    ⟨trivial, trivial, trivial, trivial⟩ rfl (scatter_match m)
     ⟨fun st hl ↦ ?_, fun st hl ↦ ?_, fun st hl ↦ ?_, trivial⟩
   all_goals
     obtain ⟨hm, hc, hpc⟩ := hl

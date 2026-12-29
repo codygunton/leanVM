@@ -34,13 +34,14 @@ open ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0
 
 @[expose] public section
 
-/-- The cuts the walks stop at; `896`, `900`, `919` and `924` are the failed checks' and
-allocations' calls of stop entries (`ProverAsm.Witness.X64.Tramp.Run.Stops`). -/
+/-- The cuts the walks stop at; `896` and `900` are the failed checks' calls, which no run
+reaches, `919` and `924` the failed allocations' calls (`ProverAsm.Witness.X64.Tramp.Run.Stops`). -/
 def cuts : List Nat := [10, 44, 69, 98, 507, 514, 586, 718, 749, 26, 34, 846, 896, 900, 919, 924]
 
 /-- The entry: the pushes' 48 bytes and the return address (region 0), the data word (region 1,
-RDI), the GOT slots of `calloc` and `free`. -/
-def entry : Cut2 := Cut2.entryGot 48 [(5, 8)] ["calloc", "free"] 0
+RDI), the GOT slots of `calloc` and `free`; all but the first are only read. -/
+def entry : Cut2 :=
+  Cut2.entry 48 [(5, 8)] (gotLabs ["calloc", "free"]) (gotWords 1 ["calloc", "free"]) 0 [1, 2, 3]
 
 /-- The pushed registers and the return address, in the entry frame. -/
 def savedWords : List Write :=
@@ -195,12 +196,16 @@ def σ34 : List (Nat × Sym) :=
    (30, .bin .add .W64 (.lit 18446744073709547520) (.var 30)),
    (31, .bin .add .W64 (.lit 102400) (.var 31))]
 
+/-- The block's first instance. -/
+def firstS : Sym := .bin .shl .W64 (.var 25) (.lit 9)
+
+/-- The end of the block's instances. -/
+def endS : Sym :=
+  .ite (.cmp .ult .W64 (.load 5 16 8) (.bin .add .W64 firstS (.lit 512))) (.load 5 16 8) (.bin .add .W64 firstS
+      (.lit 512))
+
 /-- The block's instances: what is left of the inputs from the block's first, at most `512`. -/
-def σ33 : Sym :=
-  .bin .sub .W64
-    (.ite (.cmp .ult .W64 (.load 5 16 8) (.bin .add .W64 (.bin .shl .W64 (.var 25) (.lit 9)) (.lit 512)))
-      (.load 5 16 8) (.bin .add .W64 (.bin .shl .W64 (.var 25) (.lit 9)) (.lit 512)))
-    (.bin .shl .W64 (.var 25) (.lit 9))
+def σ33 : Sym := .bin .sub .W64 endS firstS
 
 /-- The edge from the head to the first allocation's return. -/
 def σ88 : List (Nat × Sym) :=

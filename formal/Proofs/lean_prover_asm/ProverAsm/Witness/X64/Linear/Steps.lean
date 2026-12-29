@@ -157,7 +157,7 @@ theorem frame_rsp0 (hpre : Pre m0) : rspOf m0 = frameOf m0 + BitVec.ofNat 64 409
 
 /-- **The entry** (`0 → 14`): the pushes, the probe; RAX `448`, YMM0 zero. -/
 theorem entry_spec (hp : Placed code k) (hpre : Pre m0) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + 14) ∧ Base m0 s.data ∧
+    Eventually (step1Acc (LinRd m0) (LinWr m0) Host.exe) (fun s ↦ s.pc = Host.addrOf (k + 14) ∧ Base m0 s.data ∧
       reg s.data .rax = BitVec.ofNat 64 448 ∧ Zero0 s.data ∧ reg s.data .rdi = reg m0 .rdi)
       ⟨m0, Host.addrOf (k + 0)⟩ := by
   obtain ⟨hrax, hrsp, hz, hk, hw, h1, h2, h3⟩ := wE_facts
@@ -178,7 +178,8 @@ theorem entry_spec (hp : Placed code k) (hpre : Pre m0) :
         show rspOf m0 = frameOf m0 + BitVec.ofInt 64 40984
         exact frame_rsp0 hpre)
       (by simp [eT]) (by simp [eT]) (by simp [eT]) (by simp [eT]) (by simp [eT])
-  refine walk_then hp wE hwf ⟨trivial, trivial⟩ rfl hm0 ⟨fun s ⟨hm, _, hpc⟩ ↦ .done _ ⟨hpc, ?_,
+  refine ProverAsm.Runtime.walk_thenIn hp wE hwf (.of ⟨ProverAsm.Runtime.rwIn (stack0_in
+      (show stackSize ≤ 40992 by decide)), trivial⟩) ⟨trivial, trivial⟩ rfl hm0 ⟨fun s ⟨hm, _, hpc⟩ ↦ .done _ ⟨hpc, ?_,
     reg_of hm hrax, zero0_of hm hz, reg_of hm (keeps_get hk List.mem_cons_self)⟩, trivial⟩
   have hb : (eEnv m0).regions[0]? = some (frameOf m0, stackSize) := rfl
   have hs := (hm.sameOutside_within hwf hw)
@@ -250,7 +251,7 @@ theorem z_step (hp : Placed code k) (hpre : Pre m0) {head exit lo : Nat}
     {last : List (Reg64 × Sym)} (hok : ∀ n < zIters, zOk head exit lo last n = true)
     (hlo : lo + 20480 ≤ 40960) {n : Nat} (hn : n < zIters) {d : MachineData} (hB : Base m0 d)
     (hrax : reg d .rax = BitVec.ofNat 64 (448 + 512 * n)) (hz : Zero0 d) :
-    Eventually (step1 Host.exe) (fun s ↦ Base m0 s.data ∧
+    Eventually (step1Acc (LinRd m0) (LinWr m0) Host.exe) (fun s ↦ Base m0 s.data ∧
       SameOutside d.dmem s.data.dmem (Within (frameOf m0) lo (lo + 20480)) ∧
       reg s.data .rdi = reg d .rdi ∧
       (n + 1 < zIters → s.pc = Host.addrOf (k + head) ∧
@@ -259,8 +260,8 @@ theorem z_step (hp : Placed code k) (hpre : Pre m0) {head exit lo : Nat}
         ∀ p ∈ last, reg s.data p.1 = p.2.eval (fEnv (zT n) d (frameOf m0))))
       ⟨d, Host.addrOf (k + head)⟩ := by
   obtain ⟨S, hw, hrsp, hregs, hk, hlim, hex⟩ := litOk_spec (hok n hn)
-  refine (frame_walk hp hw (frame_map hpre hB) (frame_nw hpre) hB.rsp (fun p hp ↦ ?_)
-    (fun p hp ↦ ?_)).mono fun s ⟨hpc, hm⟩ ↦ ?_
+  refine (frame_walk hp hw (frame_map hpre hB) (frame_nw hpre) (stack0_in (by decide)) hB.rsp (fun p hp ↦ ?_)
+    (fun p hp ↦ ?_)).monoR fun s ⟨hpc, hm⟩ ↦ ?_
   · simp only [List.mem_singleton] at hp
     subst hp
     exact hrax
@@ -289,7 +290,7 @@ theorem z_step (hp : Placed code k) (hpre : Pre m0) {head exit lo : Nat}
 /-- **The first zeroing loop** (`14 → 42`): to `c`'s loop's first iteration. -/
 theorem z1_spec (hp : Placed code k) (hpre : Pre m0) {d : MachineData} (hB : Base m0 d)
     (hrax : reg d .rax = BitVec.ofNat 64 448) (hz : Zero0 d) (hrdi : reg d .rdi = reg m0 .rdi) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + 42) ∧ CInv m0 0 s.data)
+    Eventually (step1Acc (LinRd m0) (LinWr m0) Host.exe) (fun s ↦ s.pc = Host.addrOf (k + 42) ∧ CInv m0 0 s.data)
       ⟨d, Host.addrOf (k + 14)⟩ := by
   refine count_loop (N := zIters) (P := fun n st ↦ st.pc = Host.addrOf (k + 14) ∧ Base m0 st.data ∧
       reg st.data .rax = BitVec.ofNat 64 (448 + 512 * n) ∧ Zero0 st.data ∧
@@ -298,7 +299,7 @@ theorem z1_spec (hp : Placed code k) (hpre : Pre m0) {d : MachineData} (hB : Bas
   obtain ⟨d, pc⟩ := st
   simp only at hpc
   subst hpc
-  refine (z_step hp hpre z1_ok (by decide) hn hB hrax hz).mono
+  refine (z_step hp hpre z1_ok (by decide) hn hB hrax hz).monoR
     fun s ⟨hB', _, hrdi', hnext, hlast⟩ ↦ ?_
   by_cases hlt : n + 1 < zIters
   · obtain ⟨hpc, hrax', hz'⟩ := hnext hlt
@@ -336,7 +337,7 @@ theorem c_not_d {F : BitVec 64} (hF : F.toNat + 40992 ≤ 2 ^ 64) {k t lo : Nat}
 theorem z2_spec (hp : Placed code k) (hpre : Pre m0) {d : MachineData} (hB : Base m0 d)
     (hrax : reg d .rax = BitVec.ofNat 64 448) (hz : Zero0 d) (hrdi : reg d .rdi = reg m0 .rdi)
     (hc : FrameW d.dmem (frameOf m0) 0 2560 (Cw (bOf m0))) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + 89) ∧ DInv m0 0 s.data)
+    Eventually (step1Acc (LinRd m0) (LinWr m0) Host.exe) (fun s ↦ s.pc = Host.addrOf (k + 89) ∧ DInv m0 0 s.data)
       ⟨d, Host.addrOf (k + 65)⟩ := by
   refine count_loop (N := zIters) (P := fun n st ↦ st.pc = Host.addrOf (k + 65) ∧ Base m0 st.data ∧
       reg st.data .rax = BitVec.ofNat 64 (448 + 512 * n) ∧ Zero0 st.data ∧
@@ -345,7 +346,7 @@ theorem z2_spec (hp : Placed code k) (hpre : Pre m0) {d : MachineData} (hB : Bas
   obtain ⟨d, pc⟩ := st
   simp only at hpc
   subst hpc
-  refine (z_step hp hpre z2_ok (by decide) hn hB hrax hz).mono
+  refine (z_step hp hpre z2_ok (by decide) hn hB hrax hz).monoR
     fun s ⟨hB', hs, hrdi', hnext, hlast⟩ ↦ ?_
   have hc' := hc.keep hs fun k hk t ht ↦ c_not_d hpre.top hk ht (Nat.le_refl _) _
   by_cases hlt : n + 1 < zIters
@@ -375,14 +376,14 @@ theorem d_ok : ∀ n < 320, dOk n = true := by
 first lane head. -/
 theorem d_step (hp : Placed code k) (hpre : Pre m0) {n : Nat} (hn : n < 320) {d : MachineData}
     (h : DInv m0 n d) :
-    Eventually (step1 Host.exe) (fun s ↦
+    Eventually (step1Acc (LinRd m0) (LinWr m0) Host.exe) (fun s ↦
       (n + 1 < 320 ∧ s.pc = Host.addrOf (k + dHead ((n + 1) / 64)) ∧ DInv m0 (n + 1) s.data) ∨
       (n + 1 = 320 ∧ s.pc = Host.addrOf (k + 178) ∧ HInv m0 0 s.data))
       ⟨d, Host.addrOf (k + dHead (n / 64))⟩ := by
   obtain ⟨S, hw, hrsp, hregs, hk, hlim, hex⟩ := litOk_spec (d_ok n hn)
   have hF := hpre.top
-  refine (frame_walk hp hw (frame_map hpre h.base) (frame_nw hpre) h.base.rsp (fun p hp ↦ ?_)
-    (fun p hp ↦ by cases hp)).mono fun s ⟨hpc, hm⟩ ↦ ?_
+  refine (frame_walk hp hw (frame_map hpre h.base) (frame_nw hpre) (stack0_in (by decide)) h.base.rsp (fun p hp ↦ ?_)
+    (fun p hp ↦ by cases hp)).monoR fun s ⟨hpc, hm⟩ ↦ ?_
   · rcases List.mem_cons.mp hp with rfl | hp
     · rfl
     · exact h.regs p hp
@@ -453,14 +454,14 @@ theorem d_step (hp : Placed code k) (hpre : Pre m0) {n : Nat} (hn : n < 320) {d 
 
 /-- **`d`'s loops** (`89 → 178`): `d`'s 2560 words, to the stores' first lane head. -/
 theorem d_spec (hp : Placed code k) (hpre : Pre m0) {d : MachineData} (h : DInv m0 0 d) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + 178) ∧ HInv m0 0 s.data)
+    Eventually (step1Acc (LinRd m0) (LinWr m0) Host.exe) (fun s ↦ s.pc = Host.addrOf (k + 178) ∧ HInv m0 0 s.data)
       ⟨d, Host.addrOf (k + 89)⟩ :=
   count_loop (N := 320) (P := fun n st ↦ st.pc = Host.addrOf (k + dHead (n / 64)) ∧ DInv m0 n st.data)
     (fun n st hn ⟨hpc, h⟩ ↦ by
       obtain ⟨d, pc⟩ := st
       simp only at hpc
       subst hpc
-      exact (d_step hp hpre hn h).mono fun s hs ↦ hs.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3⟩)
+      exact (d_step hp hpre hn h).monoR fun s hs ↦ hs.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3⟩)
         fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3⟩) 319 0 _ rfl ⟨rfl, h⟩
 
 end

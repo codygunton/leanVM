@@ -14,15 +14,15 @@ bytes of the padding lanes from word `512·s` to the column's words from `s·n +
 - `Done x m s d`: by the head of slot `s`, slots `0` to `s - 1` copied, memory written only in their
   blocks and in the frame's words the task uses (`WR`);
 - `slots_loop`: from the head of slot `s`, the machine reaches the task's end with every slot
-  copied, or a stop entry;
-- `pad_spec`: `PadSpec k S` from `memcpy`'s contract.
+  copied;
+- `pad_spec`: `PadSpec rt k S`, `memcpy` in `S ≥ rt.budget` bytes of stack.
 -/
 
 namespace ProverAsm.Witness.X64.Tramp
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0
 open ProverAsm.Witness.X64.Lanes (Tpl Tpl.match_of Tpl.wf_of)
-open ProverAsm.Runtime (WordAt wordOf MemcpySpec AtStop stopEntries)
+open ProverAsm.Runtime (WordAt wordOf Runtime RunStepIn)
 
 /-- What a padding task writes besides the column: `memcpy`'s scratch, the return slot and the
 frame's words up to `88`; the frame's words `160` to `224`. -/
@@ -225,7 +225,7 @@ theorem padOk_of {m : MachineData} {S pad col padLen n slots : Nat}
       ¬ InRange (BitVec.ofNat 64 pad) (8 * padLen) p)
     (hgot : GotAt m (padStack S) [(BitVec.ofNat 64 col, 8 * (slots * n)),
       (BitVec.ofNat 64 pad, 8 * padLen), (rspOf m, frameBytes)] ["memcpy"])
-    (hlen : padLen < 2 ^ 64) (hn : n < 2 ^ 64) (hsl : slots < 2 ^ 64) :
+    (hlen : padLen < 2 ^ 64) (hn : n < 2 ^ 64) (hsl : slots < 2 ^ 64) (hla : 512 * slots ≤ padLen) :
     PadOk ⟨rspOf m, BitVec.ofNat 64 pad, BitVec.ofNat 64 col, padLen, n, slots, frameWord m 112, S⟩ := by
   obtain ⟨hb, hgn, hgs, hga⟩ := hgot.1 "memcpy" (List.mem_singleton_self _)
   have hgc := hga (BitVec.ofNat 64 col, 8 * (slots * n)) (by simp)
@@ -243,7 +243,7 @@ theorem padOk_of {m : MachineData} {S pad col padLen n slots : Nat}
       fun p hp ↦ (hfab' p hp).1,
     fun hl ↦ apart_of_disjoint hpadN hst (Nat.mul_pos (by decide) hl) (Nat.succ_pos _)
       fun p hp ↦ (hfab' p hp).2,
-    hgn, ?_, hgc, hgp, hlen, hn, hsl, wordOf_lt8 _ _⟩
+    hgn, ?_, hgc, hgp, hlen, hn, hsl, wordOf_lt8 _ _, hla⟩
   show Apart (gotAddr "memcpy") 8 (rspOf m - BitVec.ofNat 64 (S + 8)) (S + 8 + 1312)
   unfold Apart at hgs hgf ⊢
   unfold padStack at hgs
@@ -372,7 +372,8 @@ theorem post_of_done {m d : MachineData} {S c pd pad padLen cp col n slots : Nat
     (wcp : WordAt m.dmem (BitVec.ofNat 64 c + 40#64) 8 cp) (wcol : WordAt m.dmem (BitVec.ofNat 64 cp) 8 col)
     (wn : WordAt m.dmem (BitVec.ofNat 64 cp + 8#64) 8 n)
     (wslots : WordAt m.dmem (BitVec.ofNat 64 cp + 16#64) 8 slots)
-    (hcolM : Mapped m.dmem (BitVec.ofNat 64 col) (8 * (slots * n)))
+    (hcolM : ∀ s < slots, Mapped m.dmem (BitVec.ofNat 64 col + BitVec.ofNat 64 (8 *
+        (s * n + 512 * frameWord m 112))) 4096)
     (hD : Done (ctx m S pad col padLen n slots) m slots d) : PadPost S m d := by
   intro c' pd' pad' padLen' cp' col' n' slots' t hrsi' wpd' wpad' wlen' wcp' wcol' wn' wslots'
   have ec : BitVec.ofNat 64 c' = BitVec.ofNat 64 c := hrsi'.symm.trans hrsi
@@ -392,7 +393,7 @@ theorem post_of_done {m d : MachineData} {S c pd pad padLen cp col n slots : Nat
   · have hsn : s * n + n ≤ slots * n := (Nat.succ_mul s n) ▸ Nat.mul_le_mul_right n hs
     have htn : 512 * (frameWord m 112 + 1) ≤ n := hx.tn
     have hmap : Mapped d.dmem (x.D s) 4096 :=
-      (hcolM.shift (o := 8 * (s * n + 512 * frameWord m 112)) (n' := 4096) (by omega)).of_kept hD.kept
+      (hcolM s hs).of_kept hD.kept
     have hw := (hD.copied s hs).wordAt hmap (i := i) (by omega)
     have e1 : x.D s + BitVec.ofNat 64 (8 * i) =
         BitVec.ofNat 64 col + BitVec.ofNat 64 (8 * (s * n + 512 * frameWord m 112 + i)) := by
@@ -455,29 +456,27 @@ theorem frame_load {m : MachineData} (hf : rspOf m = x.f) (hfm : Mapped m.dmem x
 end
 
 section
-variable [Host] {k : Nat} {x : PadCtx}
+variable [Host] {rt : Runtime} {Rd Wr : BitVec 64 → Prop} {k : Nat} {x : PadCtx}
 
 /-- **The slot loop**: from the head of slot `s` with slots `0` to `s - 1` done, the machine reaches
-the task's end with every slot done, or a stop entry. -/
-public theorem slots_loop (hp : Placed code k) (hmc : MemcpySpec x.S) (hx : PadOk x)
+the task's end with every slot done. -/
+public theorem slots_loop (hp : Placed code k) (hmc : rt.budget ≤ x.S) (hx : PadOk x) (hin : SlotsIn Rd Wr x)
     {m : MachineData} : ∀ (j s : Nat) {d : MachineData}, x.slots - s = j + 1 → SlotHead x s d →
-      Done x m s d → Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨
-        (st.pc = Host.addrOf (k + taskEnd) ∧ Done x m x.slots st.data))
+      Done x m s d → Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦
+        st.pc = Host.addrOf (k + taskEnd) ∧ Done x m x.slots st.data)
         ⟨d, Host.addrOf (k + slotAt)⟩ := by
   intro j
   induction j with
   | zero =>
     intro s d hj h hD
-    refine (slot_step hp hmc hx h).mono fun st hst ↦ ?_
-    rcases hst with hs | ⟨hS, ⟨hlt, -⟩ | ⟨heq, hpc⟩⟩
-    · exact .inl hs
+    refine (slot_step hp hmc hx hin h).monoR fun st ⟨hS, hst⟩ ↦ ?_
+    rcases hst with ⟨hlt, -⟩ | ⟨heq, hpc⟩
     · omega
-    · exact .inr ⟨hpc, heq ▸ done_step hx h.slot hD hS⟩
+    · exact ⟨hpc, heq ▸ done_step hx h.slot hD hS⟩
   | succ j ih =>
     intro s d hj h hD
-    refine (slot_step hp hmc hx h).bind fun st hst ↦ ?_
-    rcases hst with hs | ⟨hS, ⟨-, hpc, h'⟩ | ⟨heq, -⟩⟩
-    · exact .done _ (.inl hs)
+    refine (slot_step hp hmc hx hin h).bindR fun st ⟨hS, hst⟩ ↦ ?_
+    rcases hst with ⟨-, hpc, h'⟩ | ⟨heq, -⟩
     · obtain ⟨d', pc'⟩ := st
       simp only at hpc
       subst hpc
@@ -485,14 +484,20 @@ public theorem slots_loop (hp : Placed code k) (hmc : MemcpySpec x.S) (hx : PadO
     · omega
 
 /-- **A task past the inputs** (item 4): from `.LBB213_81` with `PadPre`, the machine reaches
-`.LBB213_3` with `PadPost`, or a stop entry. -/
-public theorem pad_spec (hp : Placed code k) {S : Nat} (hmc : MemcpySpec S) : PadSpec k S := by
-  intro m hpre
+`.LBB213_3` with `PadPost`. -/
+public theorem pad_spec (hp : Placed code k) {S : Nat} (hmc : rt.budget ≤ S) : PadSpec rt k S := by
+  intro Rd Wr m hin hpre
   obtain ⟨c, pd, pad, padLen, cp, col, n, slots, hrsi, wpd, wpad, wlen, wcp, wcol, wn, wslots, hfr,
-    hbelow, h88, h96, htn, hcolM, hcolN, hpadM, hpadN, hcp, hfab, hgot, nw1, nw2, nw3, ap1, ap2, ap3,
-    hdf⟩ := hpre
+    hbelow, h88, h96, htn, hcolB, hcolN, hpadM, hpadN, hcp, hfab, hgot, nw1, nw2, nw3, ap1, ap2, ap3,
+    hne, hla, hdf⟩ := hpre
   set x := ctx m S pad col padLen n slots with hxd
-  have hx : PadOk x := padOk_of hfr hbelow htn hcolN hpadN hcp hfab hgot (wordAt_lt wlen) (wordAt_lt wn) (wordAt_lt wslots)
+  have hx : PadOk x := padOk_of hfr hbelow htn hcolN hpadN hcp hfab hgot (wordAt_lt wlen) (wordAt_lt wn)
+      (wordAt_lt wslots) hla
+  have hcolM : ∀ s < slots, Mapped m.dmem (BitVec.ofNat 64 col + BitVec.ofNat 64 (8 *
+      (s * n + 512 * frameWord m 112))) 4096 :=
+    fun s hs i hi ↦ hcolB _ ⟨s, hs, ProverAsm.Runtime.inRange_ofNat hi (by decide)⟩
+  obtain ⟨r1, r2, r3, rP, rC⟩ := hin.words c pd pad padLen cp col n slots hrsi wpd wpad wlen wcp wcol wn wslots
+  have hsi : SlotsIn Rd Wr x := ⟨hin.stack, fun s hs q hq ↦ rC q ⟨s, hs, hq⟩, rP, hin.got⟩
   have hF := F_toNat hx; have := hx.fS; have := hx.fN
   have hxf : x.f = rspOf m := rfl
   have hfm : Mapped m.dmem x.f 1312 := hfr.2.1
@@ -558,9 +563,17 @@ public theorem pad_spec (hp : Placed code k) {S : Nat} (hmc : MemcpySpec S) : Pa
       exact h0 (by simpa using this)
   have hpost : ∀ {d : MachineData}, Done x m slots d → PadPost S m d := fun hD ↦
     post_of_done hx hrsi wpd wpad wlen wcp wcol wn wslots hcolM hD
-  refine walk_then hp wP0 hwf ⟨rfl, trivial, trivial, trivial⟩ rfl hm0
-    ⟨fun st hl ↦ .done _ (.inr ⟨_, by simp [stopEntries], hl.2.2.1⟩), fun st hl ↦ ?_, fun st hl ↦ ?_,
+  refine walk_thenRun hp wP0 hwf (.of ⟨ProverAsm.Runtime.rwIn (hsi.frame hx), ProverAsm.Runtime.roIn (show 1 ∈ [1, 2,
+      3] by decide) r1,
+    ProverAsm.Runtime.roIn (show 2 ∈ [1, 2, 3] by decide) r2, ProverAsm.Runtime.roIn (show 3 ∈ [1, 2,
+        3] by decide) r3, trivial⟩) ⟨rfl, trivial, trivial, trivial⟩ rfl hm0
+    ⟨fun st ⟨_, hc, _⟩ ↦ (?_ : False).elim, fun st hl ↦ ?_, fun st hl ↦ ?_,
       trivial⟩
+  · -- No padding: a panic, but its pointer is not null.
+    have hc1 := hc.1
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64] at hc1
+    rw [lpad, BitVec.and_self] at hc1
+    exact hne (beq_iff_eq.1 hc1)
   · -- No slots: the task's end at once.
     obtain ⟨hm, hc, hpc⟩ := hl
     obtain ⟨S1a, S1b, S1c⟩ := wP0_S1
@@ -569,7 +582,7 @@ public theorem pad_spec (hp : Placed code k) {S : Nat} (hmc : MemcpySpec S) : Pa
     rw [lsl, hsl] at hc1
     have h0 : slots = 0 := by simpa using hc1
     have D0 := done0 (x := x) hwf hm S1c S1a S1b hdf
-    exact .done _ (.inl ⟨hpc, hpost (h0 ▸ D0)⟩)
+    exact .done _ ⟨hpc, hpost (h0 ▸ D0)⟩
   · -- The slot loop.
     obtain ⟨hm, hc, hpc⟩ := hl
     obtain ⟨Q1, Q2, Q3, Q4, Q5, Q6, W24, W32, W40, W48, W56, W64, W72, W88⟩ := wP0_S2
@@ -600,7 +613,7 @@ public theorem pad_spec (hp : Placed code k) {S : Nat} (hmc : MemcpySpec S) : Pa
     have h0' : SlotHead x 0 st.data := by
       refine ⟨(hm.regs _ _ Q1).trans (show x.F + BitVec.ofInt 64 8 = x.f from F_add_8),
         hm.df.trans hdf, hm.regs _ _ Q3, ?_, ?_, ?_, h0, Nat.zero_le _,
-        fun i hi ↦ hk _ (hstk i hi), fun i hi ↦ hk _ (hcolM i hi), fun i hi ↦ hk _ (hpadM i hi), hgot'⟩
+        fun i hi ↦ hk _ (hstk i hi), fun s' hs' i hi ↦ hk _ (hcolM s' hs' i hi), fun i hi ↦ hk _ (hpadM i hi), hgot'⟩
       · refine (hm.regs _ _ Q5).trans ?_
         show BinOp.apply .add .W64 (env.load 0 96 8) (env.load 3 0 8) = _
         simp only [BinOp.apply, low_W64, ext_W64]
@@ -619,7 +632,7 @@ public theorem pad_spec (hp : Placed code k) {S : Nat} (hmc : MemcpySpec S) : Pa
         ring_nf
         exact (BitVec.add_zero _).symm
       · simp only [PadCtx.heads, List.mem_cons, List.not_mem_nil, or_false, hxd, ctx]
-        rintro w (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl)
+        rintro w (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl)
         · exact wr (by simp) W24 llen
         · exact wr (by simp) W32 lpad
         · exact wr (by simp) W40 ln
@@ -642,15 +655,19 @@ public theorem pad_spec (hp : Placed code k) {S : Nat} (hmc : MemcpySpec S) : Pa
           show BinOp.apply .add .W64 (env.load 3 0 8) (BinOp.apply .shl .W64 (env.load 0 120 8) (BitVec.ofNat 64 12)) = _
           simp only [BinOp.apply, low_W64, ext_W64]
           rw [lcol, l120, show shiftCount .W64 (BitVec.ofNat 64 12) = 12 by decide, shl12]; rfl
+        · refine wr (by simp) wP0_W80 ?_
+          show BinOp.apply .shr .W64 (BinOp.apply .add .W64 (env.load 2 8 8) (BitVec.ofNat 64 512)) (BitVec.ofNat 64 9)
+              = _
+          have hpn : 8 * padLen ≤ 2 ^ 64 := by have := hx.padN; change _ + 8 * padLen ≤ _ at this; omega
+          simp only [BinOp.apply, low_W64, ext_W64]
+          rw [llen, show shiftCount .W64 (BitVec.ofNat 64 9) = 9 by decide, ← BitVec.ofNat_add]
+          exact (shr9 (by omega)).trans (by rw [show (padLen + 512) / 512 = padLen / 512 + 1 by omega])
         · exact wr (by simp) W88 lsl
     obtain ⟨d, pc⟩ := st
     simp only [Stop.Ok] at hpc
     subst hpc
-    refine (slots_loop hp hmc hx (m := m) (slots - 1) 0 (by show slots - 0 = _; omega) h0' D0).mono
-      fun st h ↦ ?_
-    rcases h with hs | ⟨hpc, hD⟩
-    · exact .inr hs
-    · exact .inl ⟨hpc, hpost hD⟩
+    refine (slots_loop hp hmc hx hsi (m := m) (slots - 1) 0 (by show slots - 0 = _; omega) h0' D0).monoR
+      fun st ⟨hpc, hD⟩ ↦ ⟨hpc, hpost hD⟩
 
 end
 

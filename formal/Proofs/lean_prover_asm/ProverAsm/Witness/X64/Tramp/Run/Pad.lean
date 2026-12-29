@@ -31,7 +31,7 @@ variable [Host] {k : Nat} {x : Ctx}
 its heap part in the column. -/
 theorem Ok.wordsAtBase (hx : Ok x) {c : Cut2} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out H c P g st (rtRel x.σ0.own)) (hrs : c.rs = rs9)
+    (hA : At2 k x.m0 48 x.Out H c P g st (rtRel x.Oth)) (hrs : c.rs = rs9)
     (hd : c.dirty = [(0, 0, 48), (4, 0, 1320)]) (h20 : g 20 = x.fr - 8#64)
     (hH : ∀ a, H g a → InRange x.col (8 * (x.slots * x.n)) a) :
     ∀ q ∈ x.ws, WordAt st.data.dmem q.1 8 q.2 := by
@@ -82,12 +82,12 @@ theorem frameAlign_bv (hx : Ok x) {b : BitVec 64} (h20 : b = x.fr - 8#64) :
 
 /-- **To a task past the inputs.** -/
 theorem head_749 (hx : Ok x) {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k x.m0 48 x.Out (Hh x) head (Ph x) g st (rtRel x.σ0.own))
+    (hA : At2 k x.m0 48 x.Out (Hh x) head (Ph x) g st (rtRel x.Oth))
     (hm : Match (head.envAt k g st.data) wHead.S0 st'.data)
     (hc : CondsOk (head.envAt k g st.data) [((SBool.cmp .ult .W64 (.var 25) (.load 6 0 8)).not, true)])
     (hpc : st'.pc = Host.addrOf (k + 749)) :
-    ∃ g', At2 k x.m0 48 x.Out (Hh x) c749 (P749 x) g' st' (rtRel x.σ0.own) ∧ g' 25 = g 25 := by
-  obtain ⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, ht, hrt, hcol, hdf⟩ := hA.p
+    ∃ g', At2 k x.m0 48 x.Out (Hh x) c749 (P749 x) g' st' (rtRel x.Oth) ∧ g' 25 = g 25 ∧ x.Ran [] st st' := by
+  obtain ⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, ht, hcol, hdf⟩ := hA.p
   have hws := hx.wordsAtBase hA rfl rfl f20 fun a h ↦ hx.cols_in (Nat.le_of_lt ht.2.1) h
   have hW := hm.sameOutside_within hA.wf (lim := [(4, 0, 1320)]) chk_749.1
   have hWs : ∀ a, (∃ p ∈ [((4 : Nat), (0 : Nat), (1320 : Nat))], ∃ b sz,
@@ -114,10 +114,9 @@ theorem head_749 (hx : Ok x) {g : Nat → BitVec 64} {st st' : MachineState}
   refine ⟨_, hA.next hm hpc (B := c749) (σ := []) (p := 9) (lim := [(4, 0, 1320)])
     chk_749.2 (fresh2_none (by decide)) ?_ ?_
     (covered_cov (ex := []) (fun _ _ ↦ rfl) (by decide +kernel) (H' := Hh x g) (fun _ h ↦ h))
-    ⟨⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, ht, hrt.frame (hm.kept_ro hA.wf) hW
-      fun a h ↦ hx.stackOff (hWs a h),
-      hcol.frame hx (by have := ht.2.1; have := hx.stopLe; omega) hW
-        fun a h hin ↦ (hx.colOff a hin).1 (hWs a h), hm.df.trans hdf⟩, hwr⟩, rfl⟩
+    ⟨⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, ht,
+      hcol.frame (Nat.le_of_lt ht.2.1) hW fun a h hin ↦ (hx.mineOff hin).1 (hWs a h), hm.df.trans hdf⟩, hwr⟩, rfl,
+    hW.mono fun a h ↦ .inr (.inl (hWs a h)), hm.kept_ro hA.wf⟩
   · intro q hq
     simp only [c749, base, baseAliases, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl | rfl <;>

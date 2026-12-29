@@ -5,6 +5,8 @@ public import ProverAsm.Heavy
 public meta import ProverAsm.Witness.X64.Tramp.Slice.Walks
 -- The walks' states, which `decide +kernel` unfolds.
 import all ProverAsm.Witness.X64.Tramp.Slice.Walks
+public import ProverAsm.Witness.X64.Transpose.Rows
+public meta import ProverAsm.Witness.X64.Transpose.Rows
 
 /-!
 # The slice's transpose on the machine
@@ -46,6 +48,9 @@ def TransposeOk : Bool :=
 
 end
 
+-- One declaration at a time, to bound the memory of this module's kernel checks.
+set_option Elab.async false
+
 theorem s0_next : NextOk runT s0.S0 [] [] 768 1280 = true := by heavy_decide
 theorem s1_next : NextOk runT s1.S0 [] [] 768 1280 = true := by heavy_decide
 theorem s2_next : NextOk runT s2.S0 [] [] 768 1280 = true := by heavy_decide
@@ -67,11 +72,62 @@ def map2 : List Nat := [1, 512, 4, 8, 16, 32, 64, 128, 256, 2, 1024, 2048]
 def map3 : List Nat := [256, 2, 4, 8, 16, 32, 64, 128, 1, 512, 1024, 2048]
 def map4 : List Nat := [1, 2, 4, 8, 64, 128, 256, 512, 1024, 2048, 16, 32]
 
-theorem s0_map : MapOk (srcOk s0.S0 768 256) (srcW s0.S0 768 256) map0 = true := by heavy_decide
-theorem s1_map : MapOk (srcOk s1.S0 768 768) (srcW s1.S0 768 768) map1 = true := by heavy_decide
-theorem s2_map : MapOk (srcOk s2.S0 768 768) (srcW s2.S0 768 768) map2 = true := by heavy_decide
-theorem s3_map : MapOk (srcOk s3.S0 768 768) (srcW s3.S0 768 768) map3 = true := by heavy_decide
-theorem s4_map : MapOk (srcOk s4.S0 256 768) (srcW s4.S0 256 768) map4 = true := by heavy_decide
+/-! Each map in eight blocks of eight words (`mapOk_of_blocks`), one kernel check each. -/
+
+theorem s0_b0 : MapBlock (srcOk s0.S0 768 256) (srcW s0.S0 768 256) map0 0 = true := by heavy_decide
+theorem s0_b1 : MapBlock (srcOk s0.S0 768 256) (srcW s0.S0 768 256) map0 1 = true := by heavy_decide
+theorem s0_b2 : MapBlock (srcOk s0.S0 768 256) (srcW s0.S0 768 256) map0 2 = true := by heavy_decide
+theorem s0_b3 : MapBlock (srcOk s0.S0 768 256) (srcW s0.S0 768 256) map0 3 = true := by heavy_decide
+theorem s0_b4 : MapBlock (srcOk s0.S0 768 256) (srcW s0.S0 768 256) map0 4 = true := by heavy_decide
+theorem s0_b5 : MapBlock (srcOk s0.S0 768 256) (srcW s0.S0 768 256) map0 5 = true := by heavy_decide
+theorem s0_b6 : MapBlock (srcOk s0.S0 768 256) (srcW s0.S0 768 256) map0 6 = true := by heavy_decide
+theorem s0_b7 : MapBlock (srcOk s0.S0 768 256) (srcW s0.S0 768 256) map0 7 = true := by heavy_decide
+theorem s0_map : MapOk (srcOk s0.S0 768 256) (srcW s0.S0 768 256) map0 = true :=
+  mapOk_of_blocks s0_b0 s0_b1 s0_b2 s0_b3 s0_b4 s0_b5 s0_b6 s0_b7
+
+theorem s1_b0 : MapBlock (srcOk s1.S0 768 768) (srcW s1.S0 768 768) map1 0 = true := by heavy_decide
+theorem s1_b1 : MapBlock (srcOk s1.S0 768 768) (srcW s1.S0 768 768) map1 1 = true := by heavy_decide
+theorem s1_b2 : MapBlock (srcOk s1.S0 768 768) (srcW s1.S0 768 768) map1 2 = true := by heavy_decide
+theorem s1_b3 : MapBlock (srcOk s1.S0 768 768) (srcW s1.S0 768 768) map1 3 = true := by heavy_decide
+theorem s1_b4 : MapBlock (srcOk s1.S0 768 768) (srcW s1.S0 768 768) map1 4 = true := by heavy_decide
+theorem s1_b5 : MapBlock (srcOk s1.S0 768 768) (srcW s1.S0 768 768) map1 5 = true := by heavy_decide
+theorem s1_b6 : MapBlock (srcOk s1.S0 768 768) (srcW s1.S0 768 768) map1 6 = true := by heavy_decide
+theorem s1_b7 : MapBlock (srcOk s1.S0 768 768) (srcW s1.S0 768 768) map1 7 = true := by heavy_decide
+theorem s1_map : MapOk (srcOk s1.S0 768 768) (srcW s1.S0 768 768) map1 = true :=
+  mapOk_of_blocks s1_b0 s1_b1 s1_b2 s1_b3 s1_b4 s1_b5 s1_b6 s1_b7
+
+theorem s2_b0 : MapBlock (srcOk s2.S0 768 768) (srcW s2.S0 768 768) map2 0 = true := by heavy_decide
+theorem s2_b1 : MapBlock (srcOk s2.S0 768 768) (srcW s2.S0 768 768) map2 1 = true := by heavy_decide
+theorem s2_b2 : MapBlock (srcOk s2.S0 768 768) (srcW s2.S0 768 768) map2 2 = true := by heavy_decide
+theorem s2_b3 : MapBlock (srcOk s2.S0 768 768) (srcW s2.S0 768 768) map2 3 = true := by heavy_decide
+theorem s2_b4 : MapBlock (srcOk s2.S0 768 768) (srcW s2.S0 768 768) map2 4 = true := by heavy_decide
+theorem s2_b5 : MapBlock (srcOk s2.S0 768 768) (srcW s2.S0 768 768) map2 5 = true := by heavy_decide
+theorem s2_b6 : MapBlock (srcOk s2.S0 768 768) (srcW s2.S0 768 768) map2 6 = true := by heavy_decide
+theorem s2_b7 : MapBlock (srcOk s2.S0 768 768) (srcW s2.S0 768 768) map2 7 = true := by heavy_decide
+theorem s2_map : MapOk (srcOk s2.S0 768 768) (srcW s2.S0 768 768) map2 = true :=
+  mapOk_of_blocks s2_b0 s2_b1 s2_b2 s2_b3 s2_b4 s2_b5 s2_b6 s2_b7
+
+theorem s3_b0 : MapBlock (srcOk s3.S0 768 768) (srcW s3.S0 768 768) map3 0 = true := by heavy_decide
+theorem s3_b1 : MapBlock (srcOk s3.S0 768 768) (srcW s3.S0 768 768) map3 1 = true := by heavy_decide
+theorem s3_b2 : MapBlock (srcOk s3.S0 768 768) (srcW s3.S0 768 768) map3 2 = true := by heavy_decide
+theorem s3_b3 : MapBlock (srcOk s3.S0 768 768) (srcW s3.S0 768 768) map3 3 = true := by heavy_decide
+theorem s3_b4 : MapBlock (srcOk s3.S0 768 768) (srcW s3.S0 768 768) map3 4 = true := by heavy_decide
+theorem s3_b5 : MapBlock (srcOk s3.S0 768 768) (srcW s3.S0 768 768) map3 5 = true := by heavy_decide
+theorem s3_b6 : MapBlock (srcOk s3.S0 768 768) (srcW s3.S0 768 768) map3 6 = true := by heavy_decide
+theorem s3_b7 : MapBlock (srcOk s3.S0 768 768) (srcW s3.S0 768 768) map3 7 = true := by heavy_decide
+theorem s3_map : MapOk (srcOk s3.S0 768 768) (srcW s3.S0 768 768) map3 = true :=
+  mapOk_of_blocks s3_b0 s3_b1 s3_b2 s3_b3 s3_b4 s3_b5 s3_b6 s3_b7
+
+theorem s4_b0 : MapBlock (srcOk s4.S0 256 768) (srcW s4.S0 256 768) map4 0 = true := by heavy_decide
+theorem s4_b1 : MapBlock (srcOk s4.S0 256 768) (srcW s4.S0 256 768) map4 1 = true := by heavy_decide
+theorem s4_b2 : MapBlock (srcOk s4.S0 256 768) (srcW s4.S0 256 768) map4 2 = true := by heavy_decide
+theorem s4_b3 : MapBlock (srcOk s4.S0 256 768) (srcW s4.S0 256 768) map4 3 = true := by heavy_decide
+theorem s4_b4 : MapBlock (srcOk s4.S0 256 768) (srcW s4.S0 256 768) map4 4 = true := by heavy_decide
+theorem s4_b5 : MapBlock (srcOk s4.S0 256 768) (srcW s4.S0 256 768) map4 5 = true := by heavy_decide
+theorem s4_b6 : MapBlock (srcOk s4.S0 256 768) (srcW s4.S0 256 768) map4 6 = true := by heavy_decide
+theorem s4_b7 : MapBlock (srcOk s4.S0 256 768) (srcW s4.S0 256 768) map4 7 = true := by heavy_decide
+theorem s4_map : MapOk (srcOk s4.S0 256 768) (srcW s4.S0 256 768) map4 = true :=
+  mapOk_of_blocks s4_b0 s4_b1 s4_b2 s4_b3 s4_b4 s4_b5 s4_b6 s4_b7
 
 theorem s0_src : SrcAll s0.S0 768 256 = true := srcAll_of_map s0_map
 theorem s1_src : SrcAll s1.S0 768 768 = true := srcAll_of_map s1_map
@@ -119,8 +175,10 @@ variable [Host]
 `z` at `256` is bit `z` of the frame word `c` at `256` at the start; RSP, the registers `keptRegs`
 and the direction flag kept, R9 incremented; memory kept mapped, the same outside the frame's bytes
 `[160, 1280)`; the stage's start facts (the frame, the constants) hold again. -/
-theorem transpose_spec {k : Nat} (hp : Placed runCode k) {m : MachineData} (h : StageOk runT m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 484) ∧
+theorem transpose_spec {Rd Wr : BitVec 64 → Prop} {k : Nat} (hp : Placed runCode k) {m : MachineData}
+    (h : StageOk runT m)
+    (hin : runT.In Rd Wr (rspOf m)) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 484) ∧
       rspOf st.data = rspOf m ∧
       (∀ z < 64, ∀ c < 64, (word st.data.dmem (rspOf m + BitVec.ofNat 64 (256 + 8 * z))).getLsbD c =
         (word m.dmem (rspOf m + BitVec.ofNat 64 (256 + 8 * c))).getLsbD z) ∧
@@ -130,23 +188,24 @@ theorem transpose_spec {k : Nat} (hp : Placed runCode k) {m : MachineData} (h : 
       SameOutside m.dmem st.data.dmem (FrameRange (rspOf m) 160 1280) ∧ StageOk runT st.data)
       ⟨m, Host.addrOf (k + 161)⟩ := by
   have hp' : Placed runT.code k := hp
-  refine (stage_step hp' s0 s0_next rfl rfl h).bind fun st1 hst1 ↦ ?_
+  refine (stage_stepIn hp' s0 s0_next rfl rfl h hin).bindR fun st1 hst1 ↦ ?_
   obtain ⟨d1, pc1⟩ := st1
   obtain ⟨hpc1, hm1, h1, hs1, hr1, ho1⟩ := hst1
   simp only at hpc1; subst hpc1
-  refine (stage_step hp' s1 s1_next rfl rfl h1).bind fun st2 hst2 ↦ ?_
+  refine (stage_stepIn hp' s1 s1_next rfl rfl h1 (hin.of_eq hs1)).bindR fun st2 hst2 ↦ ?_
   obtain ⟨d2, pc2⟩ := st2
   obtain ⟨hpc2, hm2, h2, hs2, hr2, ho2⟩ := hst2
   simp only at hpc2; subst hpc2
-  refine (stage_step hp' s2 s2_next rfl rfl h2).bind fun st3 hst3 ↦ ?_
+  refine (stage_stepIn hp' s2 s2_next rfl rfl h2 ((hin.of_eq hs1).of_eq hs2)).bindR fun st3 hst3 ↦ ?_
   obtain ⟨d3, pc3⟩ := st3
   obtain ⟨hpc3, hm3, h3, hs3, hr3, ho3⟩ := hst3
   simp only at hpc3; subst hpc3
-  refine (stage_step hp' s3 s3_next rfl rfl h3).bind fun st4 hst4 ↦ ?_
+  refine (stage_stepIn hp' s3 s3_next rfl rfl h3 (((hin.of_eq hs1).of_eq hs2).of_eq hs3)).bindR fun st4 hst4 ↦ ?_
   obtain ⟨d4, pc4⟩ := st4
   obtain ⟨hpc4, hm4, h4, hs4, hr4, ho4⟩ := hst4
   simp only at hpc4; subst hpc4
-  refine (stage_step hp' s4 s4_next rfl rfl h4).mono fun st hst ↦ ?_
+  refine (stage_stepIn hp' s4 s4_next rfl rfl h4
+      ((((hin.of_eq hs1).of_eq hs2).of_eq hs3).of_eq hs4)).monoR fun st hst ↦ ?_
   obtain ⟨hpc5, hm5, h5, hs5, hr5, ho5⟩ := hst
   simp only at hs1 hs2 hs3 hs4 hr1 hr2 hr3 hr4 ho1 ho2 ho3 ho4
   rw [hs1] at hs2; rw [hs2] at hs3; rw [hs3] at hs4; rw [hs4] at hs5

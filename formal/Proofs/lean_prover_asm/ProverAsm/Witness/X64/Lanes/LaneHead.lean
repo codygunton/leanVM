@@ -155,15 +155,17 @@ theorem lane_leaf {l : Nat} {d d' : MachineData} (hl : c.LaneInv l d)
 end Call.Ok
 
 section
-variable [Host] {c : Call}
+variable [Host] {c : Call} {rt : Runtime}
 
 /-- **The lane head**: from the lane loop's head for lane `l`, the machine reaches the word loop's
 head for lane `l` and word `0`. -/
 theorem lane_spec {k : Nat} (hp : Placed code k) (h : c.Ok) {l : Nat} {d : MachineData}
     (hl : c.LaneInv l d) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + gatherAt) ∧ c.WordInv l 0 st.data)
+    Eventually (RunStepIn Host.exe rt c.Rd c.Wr) (fun st ↦ st.pc = Host.addrOf (k + gatherAt) ∧ c.WordInv l 0 st.data)
       ⟨d, Host.addrOf (k + laneAt)⟩ :=
-  walk_then hp wLH (h.lEnv_wf hl.base) ⟨trivial, trivial⟩ rfl (Call.Ok.lEnv_match hl)
+  have hF := h.F_facts; have hS := h.rsp0_ge; have hSd : c.S = c.S' + 1328 := rfl
+  walk_thenRun hp wLH (h.lEnv_wf hl.base) (.of ⟨ProverAsm.Runtime.rwIn (h.stack_in (a := c.F) (n := 1248) (by omega)
+      (by omega)), trivial⟩) ⟨trivial, trivial⟩ rfl (Call.Ok.lEnv_match hl)
     ⟨fun _ hl' ↦ .done _ ⟨hl'.2.2, h.lane_leaf hl hl'.1⟩, trivial⟩
 
 end

@@ -21,10 +21,20 @@ variable [Host] {k : Nat} {x : Ctx}
 theorem knownWord {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz Out H c P g st (rtRel x.σ0.own)) {w : Write} (hw : w ∈ c.words) (hn : w.n = 8) :
+    (hA : At2 k m0 fsz Out H c P g st (rtRel x.Oth)) {w : Write} (hw : w ∈ c.words) (hn : w.n = 8) :
     WordAt st.data.dmem ((c.envAt k g st.data).base w.r + BitVec.ofNat 64 w.off) 8
       (w.v.eval (c.envAt k g st.data)).toNat :=
   wordAt_of_known fun i hi ↦ hA.m.known w hw i (hn ▸ hi)
+
+/-- Bytes of consecutive words of the environment are read, no GOT slot's. -/
+theorem Ok.wordsAre (hx : Ok x) {a : BitVec 64} {m : Nat} (h : ∀ o < m, ∃ v, (a + BitVec.ofNat 64 (8 * o), v) ∈ x.ws)
+    {j : Nat}
+    (hj : j < 8 * m) : x.Off (a + BitVec.ofNat 64 j) := by
+  obtain ⟨v, hv⟩ := h (j / 8) (by omega)
+  have e : a + BitVec.ofNat 64 j = (a + BitVec.ofNat 64 (8 * (j / 8))) + BitVec.ofNat 64 (j % 8) := by
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]; congr 2; omega
+  rw [e]
+  exact (hx.wordByte hv (Nat.mod_lt _ (by decide))).2.2.1
 
 /-- Bytes of consecutive words of the environment are off the claim's stack. -/
 theorem Ok.wordsOffStack (hx : Ok x) {a : BitVec 64} {m : Nat}
@@ -36,13 +46,74 @@ theorem Ok.wordsOffStack (hx : Ok x) {a : BitVec 64} {m : Nat}
   rw [e]
   exact (hx.wordByte hv (Nat.mod_lt _ (by decide))).2.1
 
+omit [Host] in
+/-- A byte of a range is the range's base plus its offset. -/
+theorem eq_add_of_inRange {a p : BitVec 64} {n : Nat} (h : InRange a n p) :
+    p = a + BitVec.ofNat 64 (p - a).toNat ∧ (p - a).toNat < n := by
+  refine ⟨?_, h⟩
+  rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+
+/-- **A byte off the claim's stack, the column and the outer memory stays** at a cut from the head
+on, as `Ok.wordsAtBase`. -/
+theorem Ok.byteAtBase (hx : Ok x) {c : Cut2} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 48 x.Out H c P g st (rtRel x.Oth)) (hrs : c.rs = rs9)
+    (hd : c.dirty = [(0, 0, 48), (4, 0, 1320)]) (h20 : g 20 = x.fr - 8#64)
+    (hH : ∀ a, H g a → InRange x.col (8 * (x.slots * x.n)) a) {p : BitVec 64}
+    (h1 : ¬ scratchRet x.m0 x.S p) (h2 : ¬ InRange x.col (8 * (x.slots * x.n)) p)
+    (h3 : ¬ x.Out p) (h4 : (x.m0.dmem.get? p).isSome) :
+    st.data.dmem.get? p = x.m0.dmem.get? p := by
+  have g17 : g 17 = x.rsp0 - 48#64 := by
+    have := hA.fixed.base
+    simp only [Ctx.rsp0] at *
+    rw [← this]; exact (BitVec.add_sub_cancel _ _).symm
+  refine hA.frame p fun h ↦ ?_
+  rcases h with ⟨r, hr, b, sz, hb, hb1, hb2⟩ | h | h | h
+  · rw [hd] at hr
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl
+    · have : (c.regions g)[0]? = some (b, sz) := hb
+      rw [Cut.regions_get, hrs] at this
+      simp only [rs9, rs6, List.cons_append, List.getElem?_cons_zero, Option.map_some,
+        Option.some.injEq, Prod.mk.injEq] at this
+      rw [← this.1, g17] at hb1 hb2
+      exact h1 (hx.pushIn (lo := 0) (hi := 48) (by decide) hb1 hb2)
+    · have : (c.regions g)[4]? = some (b, sz) := hb
+      rw [Cut.regions_get, hrs] at this
+      simp only [rs9, rs6] at this
+      simp only [List.cons_append, List.getElem?_cons_succ, List.getElem?_cons_zero,
+        Option.map_some, Option.some.injEq, Prod.mk.injEq] at this
+      exact h1 (hx.frameIn (b := b) (by rw [← this.1, h20]) (lo := 0) (hi := 1320) (by decide)
+        hb1 hb2)
+  · exact h2 (hH _ h)
+  · exact h3 h
+  · unfold Unm at h
+    rw [Option.isNone_iff_eq_none.mp h] at h4
+    cases h4
+
+/-- **The GOT slots at a cut from the head on**, as at the entry. -/
+theorem Ok.gotAt (hx : Ok x) {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st : MachineState}
+    (hA : At2 k x.m0 48 x.Out (Hh x) c P g st (rtRel x.Oth)) (hrs : c.rs = rs9)
+    (hd : c.dirty = [(0, 0, 48), (4, 0, 1320)]) (h20 : g 20 = x.fr - 8#64) (ht : (g 25).toNat ≤ x.stop) {l : Label}
+    (hl : l ∈ runtimeSyms) (hne : l ≠ "__tls_get_addr") :
+    WordAt st.data.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat :=
+  (hx.got.1 l hl).1.of_agree fun i hi ↦ by
+    have hs : ¬ scratchRet x.m0 x.S (gotAddr l + BitVec.ofNat 64 i) := fun h ↦ hx.gotOffStack hl hi h rfl
+    have hc : ¬ InRange x.col (8 * (x.slots * x.n)) (gotAddr l + BitVec.ofNat 64 i) := fun h ↦
+      (hx.colOff _ h).2 l hl i hi (inRange_one.mpr rfl)
+    refine hx.byteAtBase hA hrs hd h20 (fun _ h ↦ hx.cols_in ht h) hs hc ?_ ((hx.got.1 l hl).1.1 i hi)
+    rintro (h | h | h)
+    · exact hs (hx.outLow h)
+    · exact h (gotOwn hl hne hi)
+    · exact hc (hx.mine_col h)
+
 theorem padPre (hx : Ok x) {S' : Nat} (hS : S' = x.S') {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out (Hh x) c749 (P749 x) g st (rtRel x.σ0.own)) : PadPre S' st.data := by
+    (hA : At2 k x.m0 48 x.Out (Hh x) c749 (P749 x) g st (rtRel x.Oth)) : PadPre S' st.data := by
   subst hS
-  obtain ⟨⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, ht, hrt, hcol, hdf⟩, hwr⟩ := hA.p
+  obtain ⟨⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, ht, hcol, hdf⟩, hwr⟩ := hA.p
   have hws := hx.wordsAtBase hA rfl rfl f20 fun a h ↦ hx.cols_in (Nat.le_of_lt ht.2.1) h
-  obtain ⟨σ, hrtσ, -, -, hown, -⟩ := hrt
-  have hk : KeptOff x.σ0.own x.m0.dmem st.data.dmem := hA.kept.off
+  have hk : KeptOff x.Oth x.m0.dmem st.data.dmem := hA.kept.off
   have hfr := hx.fr_toNat
   have hlo := hx.lo_toNat
   have hst := hx.stack
@@ -65,6 +136,7 @@ theorem padPre (hx : Ok x) {S' : Nat} (hS : S' = x.S') {g : Nat → BitVec 64} {
     congr 1
     rw [BitVec.ofNat_add, BitVec.add_comm (BitVec.ofNat 64 o), ← BitVec.add_assoc,
       BitVec.sub_add_cancel]
+  have hP := hx.padOk (by have := ht.2.1; have := hx.stopLe; omega)
   have ht112 : frameWord st.data 112 = (g 25).toNat := fw 112 (.var 25) (by simp [c749, base])
   have h88 : frameWord st.data 88 = (BitVec.ofNat 64 (4096 * (g 25).toNat + 63)).toNat := by
     rw [fw 88 (.var 29) (by simp [c749, base, loopWords])]
@@ -72,16 +144,15 @@ theorem padPre (hx : Ok x) {S' : Nat} (hS : S' = x.S') {g : Nat → BitVec 64} {
   have h96 : frameWord st.data 96 = (0#64 - BitVec.ofNat 64 (4096 * (g 25).toNat)).toNat := by
     rw [fw 96 (.var 30) (by simp [c749, base, loopWords])]
     exact congrArg BitVec.toNat ht.2.2.2.1
-  have hgot := (hrtσ.2.2.1 "memcpy" (by decide))
+  have hgot := hx.gotAt hA rfl rfl f20 (Nat.le_of_lt ht.2.1) (l := "memcpy") (by decide) (by decide)
   -- bytes of the claim's stack, the column, the padding, the GOT slot
   have stk : ∀ a : BitVec 64, x.lo.toNat ≤ a.toNat → a.toNat < x.rsp0.toNat + 8 →
       scratchRet x.m0 x.S a := fun a h1 h2 ↦ hx.stackOf h1 h2
   have colB : ∀ i < 8 * (x.slots * x.n), ¬ scratchRet x.m0 x.S (x.col + BitVec.ofNat 64 i) ∧
-      OffRt x.σ0 x.T x.tbs x.off x.lines (x.col + BitVec.ofNat 64 i) := fun i hi ↦
-    hx.colOff _ (inRange_add hi)
+      GotApart (x.col + BitVec.ofNat 64 i) 1 := fun i hi ↦ hx.colOff _ (inRange_add hi)
   have padB : ∀ i < 8 * x.padLen, ¬ scratchRet x.m0 x.S (x.pad + BitVec.ofNat 64 i) ∧
-      OffRt x.σ0 x.T x.tbs x.off x.lines (x.pad + BitVec.ofNat 64 i) := fun i hi ↦
-    hx.padOff _ (inRange_add hi)
+      x.Off (x.pad + BitVec.ofNat 64 i) := fun i hi ↦
+    hP.padOff _ (inRange_add hi)
   have gotB : ∀ i < 8, ¬ scratchRet x.m0 x.S (gotAddr "memcpy" + BitVec.ofNat 64 i) :=
     fun i hi h ↦ hx.gotOffStack (by decide) hi h rfl
   -- the frame and the stack below it
@@ -114,9 +185,9 @@ theorem padPre (hx : Ok x) {S' : Nat} (hS : S' = x.S') {g : Nat → BitVec 64} {
       (by omega)
   have frame8 : ∀ i < 1320, scratchRet x.m0 x.S (x.fr - 8#64 + BitVec.ofNat 64 i) :=
     fun i hi ↦ (hx.frameByte hi).2.1
-  have offGot : ∀ p, OffRt x.σ0 x.T x.tbs x.off x.lines p → ∀ i < 8,
+  have offGot : ∀ p, GotApart p 1 → ∀ i < 8,
       gotAddr "memcpy" + BitVec.ofNat 64 i ≠ p := fun p hp i hi e ↦
-    hp.2.1 "memcpy" (by decide) i hi (inRange_one.mpr e)
+    hp "memcpy" (by decide) i hi (inRange_one.mpr e)
   have w48 := hws (x.c + 48#64, x.pd.toNat) (by simp [Ctx.ws, runWords])
   have wpd := hws (x.pd, x.pad.toNat) (by simp [Ctx.ws, runWords])
   have wpd8 := hws (x.pd + 8#64, x.padLen) (by simp [Ctx.ws, runWords])
@@ -128,9 +199,9 @@ theorem padPre (hx : Ok x) {S' : Nat} (hS : S' = x.S') {g : Nat → BitVec 64} {
     refine ⟨by rw [hrsp]; exact hfr.1, by rw [hrsp]; exact fun i hi ↦ hk _ (hx.stackOff (frS i hi)).1 (hx.stackMapped (frS i hi)),
       by rw [hrsp]; unfold NoWrap frameBytes; omega⟩
   refine ⟨hrsi, w48, wpd, wpd8, w40, wcp, wcp8, wcp16, hFr, ?_, ?_, ?_, ?_,
-    fun i hi ↦ hk _ (hx.colOff _ (inRange_at hi)).2.1 (hx.colMapped i hi), hx.colNoWrap, fun i hi ↦ hk _ (hx.padOff _ (inRange_at hi)).2.1 (hx.padMapped i hi),
-    hx.padNoWrap, hx.colPad, ?_, ⟨fun l hl ↦ ?_, by simp⟩, ?_,
-    hx.pdNoWrap, hx.cpNoWrap, ?_, ?_, ?_, hdf⟩
+    fun p hp ↦ ?_, hx.colNoWrap, fun i hi ↦ hk _ (hP.padOff _ (inRange_at hi)).2.1 (hP.padMapped i hi),
+    hP.padNoWrap, hP.colPad, ?_, ⟨fun l hl ↦ ?_, by simp⟩, ?_,
+    hx.pdNoWrap, hx.cpNoWrap, ?_, ?_, ?_, hP.padNe, hP.padLen_eq.ge, hdf⟩
   · refine ⟨by rw [hrsp]; unfold padStack; omega, ?_⟩
     rw [hrsp]
     intro i hi
@@ -142,6 +213,11 @@ theorem padPre (hx : Ok x) {S' : Nat} (hS : S' = x.S') {g : Nat → BitVec 64} {
     have := hx.stopLe
     have := hx.hn
     omega
+  · have hin := hx.colBlock_in (by have := ht.2.1; have := hx.stopLe; omega) hp
+    have hm : x.Mine p := ⟨_, ht.1, ht.2.1, hp⟩
+    refine hk _ (hx.mineOff hm).2 ?_
+    obtain ⟨e, hj⟩ := eq_add_of_inRange hin
+    rw [e]; exact hx.colMapped _ hj
   · intro p hp
     unfold FrameAndBelow at hp
     rw [hrsp] at hp
@@ -160,10 +236,10 @@ theorem padPre (hx : Ok x) {S' : Nat} (hS : S' = x.S') {g : Nat → BitVec 64} {
     have hp' := (inRange_iff hnw).mp hp
     rw [hb] at hp'
     have hs : scratchRet x.m0 x.S p := stk p (by omega) (by unfold padStack frameBytes at hp'; omega)
-    exact ⟨fun h ↦ (hx.colOff p h).1 hs, fun h ↦ (hx.padOff p h).1 hs⟩
+    exact ⟨fun h ↦ (hx.colOff p h).1 hs, fun h ↦ (hP.padOff p h).1 hs⟩
   · simp only [List.mem_singleton] at hl
     subst hl
-    refine ⟨bytesAt_of_word hgot.1, hgot.2.1, ?_, fun a ha ↦ ?_⟩
+    refine ⟨bytesAt_of_word hgot, (hx.got.1 "memcpy" (by decide)).2, ?_, fun a ha ↦ ?_⟩
     · rw [hrsp]
       exact apart_of_ne (by decide) (by unfold padStack; omega) fun i hi j hj e ↦
         gotB i hi (e ▸ below (x.S' + 16) (by omega) j (by unfold padStack at hj; omega))
@@ -174,8 +250,8 @@ theorem padPre (hx : Ok x) {S' : Nat} (hS : S' = x.S') {g : Nat → BitVec 64} {
           have : 0 < x.slots * x.n := Nat.mul_pos (by omega) (by omega)
           omega
         exact apart_of_ne (by decide) h0 fun i hi j hj ↦ offGot _ (colB j hj).2 i hi
-      · have h0 : 0 < 8 * x.padLen := by have := hx.slotsPos; have := hx.padLen_eq; omega
-        exact apart_of_ne (by decide) h0 fun i hi j hj ↦ offGot _ (padB j hj).2 i hi
+      · have h0 : 0 < 8 * x.padLen := by have := hx.slotsPos; have := hP.padLen_eq; omega
+        exact apart_of_ne (by decide) h0 fun i hi j hj ↦ offGot _ (padB j hj).2.2 i hi
       · exact apart_of_ne (by decide) (by show 0 < 1312; decide) fun i hi j hj e ↦
           gotB i hi (e ▸ frS j hj)
   · unfold NoWrap
@@ -206,8 +282,7 @@ def H34 (x : Ctx) (g : Nat → BitVec 64) : BitVec 64 → Prop := x.Cols x.start
 
 /-- At a task's end (`c34`): the head's facts, the current task's block done. -/
 def P34 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  BaseG x g ∧ TaskG x g ∧ RtNow x [] d.dmem ∧ ColDone x x.start ((g 25).toNat + 1) d.dmem ∧
-    d.df = false
+  BaseG x g ∧ TaskG x g ∧ ColDone x x.start ((g 25).toNat + 1) d.dmem ∧ d.df = false
 
 omit [Host] in
 /-- Block `t`'s words of the column miss block `t'`'s. -/
@@ -245,65 +320,19 @@ theorem Ok.colBlock_disj [Kraken.Labels] (hx : Ok x) {t t' : Nat} (ht : t < x.nB
     Nat.mod_eq_of_lt ht'] at this
   exact hne this.symm
 
-/-- **A byte off the claim's stack, the column and the outer memory stays** at a cut from the head
-on, as `Ok.wordsAtBase`. -/
-theorem Ok.byteAtBase (hx : Ok x) {c : Cut2} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
-    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out H c P g st (rtRel x.σ0.own)) (hrs : c.rs = rs9)
-    (hd : c.dirty = [(0, 0, 48), (4, 0, 1320)]) (h20 : g 20 = x.fr - 8#64)
-    (hH : ∀ a, H g a → InRange x.col (8 * (x.slots * x.n)) a) {p : BitVec 64}
-    (h1 : ¬ scratchRet x.m0 x.S p) (h2 : ¬ InRange x.col (8 * (x.slots * x.n)) p)
-    (h3 : ¬ x.Out p) (h4 : (x.m0.dmem.get? p).isSome) :
-    st.data.dmem.get? p = x.m0.dmem.get? p := by
-  have g17 : g 17 = x.rsp0 - 48#64 := by
-    have := hA.fixed.base
-    simp only [Ctx.rsp0] at *
-    rw [← this]; exact (BitVec.add_sub_cancel _ _).symm
-  refine hA.frame p fun h ↦ ?_
-  rcases h with ⟨r, hr, b, sz, hb, hb1, hb2⟩ | h | h | h
-  · rw [hd] at hr
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-    rcases hr with rfl | rfl
-    · have : (c.regions g)[0]? = some (b, sz) := hb
-      rw [Cut.regions_get, hrs] at this
-      simp only [rs9, rs6, List.cons_append, List.getElem?_cons_zero, Option.map_some,
-        Option.some.injEq, Prod.mk.injEq] at this
-      rw [← this.1, g17] at hb1 hb2
-      exact h1 (hx.pushIn (lo := 0) (hi := 48) (by decide) hb1 hb2)
-    · have : (c.regions g)[4]? = some (b, sz) := hb
-      rw [Cut.regions_get, hrs] at this
-      simp only [rs9, rs6] at this
-      simp only [List.cons_append, List.getElem?_cons_succ, List.getElem?_cons_zero,
-        Option.map_some, Option.some.injEq, Prod.mk.injEq] at this
-      exact h1 (hx.frameIn (b := b) (by rw [← this.1, h20]) (lo := 0) (hi := 1320) (by decide)
-        hb1 hb2)
-  · exact h2 (hH _ h)
-  · exact h3 h
-  · unfold Unm at h
-    rw [Option.isNone_iff_eq_none.mp h] at h4
-    cases h4
-
-omit [Host] in
-/-- A byte of a range is the range's base plus its offset. -/
-theorem eq_add_of_inRange {a p : BitVec 64} {n : Nat} (h : InRange a n p) :
-    p = a + BitVec.ofNat 64 (p - a).toNat ∧ (p - a).toNat < n := by
-  refine ⟨?_, h⟩
-  rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
-
 /-- **The padding task by its contract**: from `c749`, `PadSpec` takes the machine to `c34` with
-the task's block of the column the model's, or to a stop entry. -/
-theorem pad_step (hx : Ok x) (hspec : PadSpec k x.S') {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out (Hh x) c749 (P749 x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe)
-      (fun st' ↦ At2 k x.m0 48 x.Out (H34 x) c34 (P34 x) g st' (rtRel x.σ0.own) ∨ AtStop st') st := by
+the task's block of the column the model's. -/
+theorem pad_step (hx : Ok x) (hspec : PadSpec x.rt k x.S') {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 48 x.Out (Hh x) c749 (P749 x) g st (rtRel x.Oth)) :
+    Eventually (x.tr [])
+      (fun st' ↦ At2 k x.m0 48 x.Out (H34 x) c34 (P34 x) g st' (rtRel x.Oth) ∧ x.Ran [] st st') st := by
   have hpre := padPre hx rfl hA
-  obtain ⟨⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, ht, hrt, hcol, hdf⟩, hwr⟩ := hA.p
+  obtain ⟨⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, ht, hcol, hdf⟩, hwr⟩ := hA.p
+  have hP := hx.padOk (by have := ht.2.1; have := hx.stopLe; omega)
   have hws := hx.wordsAtBase hA rfl rfl f20 fun a h ↦ hx.cols_in (Nat.le_of_lt ht.2.1) h
   have hst : st = ⟨st.data, Host.addrOf (k + 749)⟩ := by
     obtain ⟨d, pc⟩ := st
     exact congrArg (fun q ↦ (⟨d, q⟩ : MachineState)) hA.pc
-  rw [hst]
-  refine (hspec st.data hpre).mono fun st' h ↦ h.imp (fun ⟨hpc, hpost⟩ ↦ ?_) id
   have hrsp : rspOf st.data = x.fr := by
     rw [show rspOf st.data = _ from hA.m.regs .rsp (.ptr 4 8) rfl]
     show g 20 + BitVec.ofInt 64 8 = _
@@ -320,16 +349,6 @@ theorem pad_step (hx : Ok x) (hspec : PadSpec k x.S') {g : Nat → BitVec 64} {s
     congr 1
     rw [show (120 : Nat) = 112 + 8 from rfl, BitVec.ofNat_add,
       BitVec.add_comm (BitVec.ofNat 64 112), ← BitVec.add_assoc, BitVec.sub_add_cancel]
-  obtain ⟨hrsp', hrbp', hdf', hcolw, hloop, hso, hkept⟩ := hpost x.c.toNat x.pd.toNat x.pad.toNat
-    x.padLen x.cp.toNat x.col.toNat x.n x.slots
-    (by simpa using hrsi) (by simpa using hws (x.c + 48#64, x.pd.toNat) (by simp [Ctx.ws, runWords]))
-    (by simpa using hws (x.pd, x.pad.toNat) (by simp [Ctx.ws, runWords]))
-    (by simpa using hws (x.pd + 8#64, x.padLen) (by simp [Ctx.ws, runWords]))
-    (by simpa using hws (x.c + 40#64, x.cp.toNat) (by simp [Ctx.ws, runWords]))
-    (by simpa using hws (x.cp, x.col.toNat) (by simp [Ctx.ws, runWords]))
-    (by simpa using hws (x.cp + 8#64, x.n) (by simp [Ctx.ws, runWords]))
-    (by simpa using hws (x.cp + 16#64, x.slots) (by simp [Ctx.ws, runWords]))
-  simp only [BitVec.ofNat_toNat, BitVec.setWidth_eq, ht112] at hcolw hso
   have hfr := hx.fr_toNat
   have hlo := hx.lo_toNat
   have hstk := hx.stack
@@ -364,12 +383,61 @@ theorem pad_step (hx : Ok x) (hspec : PadSpec k x.S') {g : Nat → BitVec 64} {s
     exact h2
   have fabS : ∀ p, FrameAndBelow st.data (padStack x.S') p → scratchRet x.m0 x.S p := fun p hp ↦
     hx.stackOf (by have := fab p hp; omega) (by have := fab p hp; omega)
+  have mineAt : ∀ p, ColBlock x.col x.n x.slots (g 25).toNat p → x.Mine p := fun p h ↦ ⟨_, ht.1, ht.2.1, h⟩
+  have own : ∀ p, x.Off p → AllocRd x.S x.R x.W x.m0 [] p := fun p h ↦ Classical.not_not.1 h.1
+  have stkIn : ∀ p, scratchRet x.m0 x.S p → AllocRd x.S x.R x.W x.m0 [] p ∧ AllocWr x.S x.W x.m0 [] p :=
+    fun p h ↦ ⟨.inr (.inr (.inl h)), .inr (.inl h)⟩
+  have wordIn : ∀ a m, (∀ o < m, ∃ v, (a + BitVec.ofNat 64 (8 * o), v) ∈ x.ws) → ∀ i < 8 * m,
+      AllocRd x.S x.R x.W x.m0 [] (a + BitVec.ofNat 64 i) := fun a m h i hi ↦ own _ (hx.wordsAre h hi)
+  have hin : PadIn x.S' (AllocRd x.S x.R x.W x.m0 []) (AllocWr x.S x.W x.m0 []) st.data := by
+    refine ⟨fun q hq ↦ stkIn q (fabS q hq), fun i hi ↦ gotOwn (by decide) (by decide) hi,
+      fun c pd pad padLen cp col n slots hc hpd hpad hpl hcp hcol' hn hsl ↦ ?_⟩
+    have ec : BitVec.ofNat 64 c = x.c := hc.symm.trans hrsi
+    have w48 := hws (x.c + 48#64, x.pd.toNat) (by simp [Ctx.ws, runWords])
+    have w40 := hws (x.c + 40#64, x.cp.toNat) (by simp [Ctx.ws, runWords])
+    rw [ec] at hpd hcp ⊢
+    have back : ∀ v : BitVec 64, BitVec.ofNat 64 v.toNat = v := fun v ↦ by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    obtain rfl : pd = x.pd.toNat := hpd.2.symm.trans w48.2
+    obtain rfl : cp = x.cp.toNat := hcp.2.symm.trans w40.2
+    rw [back] at hpad hpl hcol' hn hsl ⊢
+    rw [back]
+    obtain rfl : pad = x.pad.toNat := hpad.2.symm.trans (hws (x.pd, x.pad.toNat) (by simp [Ctx.ws, runWords])).2
+    obtain rfl : padLen = x.padLen := hpl.2.symm.trans (hws (x.pd + 8#64, x.padLen) (by simp [Ctx.ws, runWords])).2
+    obtain rfl : col = x.col.toNat := hcol'.2.symm.trans (hws (x.cp, x.col.toNat) (by simp [Ctx.ws, runWords])).2
+    obtain rfl : n = x.n := hn.2.symm.trans (hws (x.cp + 8#64, x.n) (by simp [Ctx.ws, runWords])).2
+    obtain rfl : slots = x.slots := hsl.2.symm.trans (hws (x.cp + 16#64, x.slots) (by simp [Ctx.ws, runWords])).2
+    rw [back, back, ht112]
+    refine ⟨wordIn (x.c + 40#64) 2 fun o ho ↦ ?_, wordIn x.pd 2 fun o ho ↦ ?_, wordIn x.cp 3 fun o ho ↦ ?_,
+      fun q hq ↦ own q (hP.padOff q hq).2, fun q hq ↦ ⟨.inr (.inl (hx.mineW q (mineAt q hq))), .inl (hx.mineW q
+          (mineAt q hq))⟩⟩
+    · match o, ho with
+      | 0, _ => exact ⟨x.cp.toNat, by simp [Ctx.ws, runWords]⟩
+      | 1, _ => exact ⟨x.pd.toNat, by rw [BitVec.add_assoc]; simp [Ctx.ws, runWords]⟩
+    · match o, ho with
+      | 0, _ => exact ⟨x.pad.toNat, by simp [Ctx.ws, runWords]⟩
+      | 1, _ => exact ⟨x.padLen, by simp [Ctx.ws, runWords]⟩
+    · match o, ho with
+      | 0, _ => exact ⟨x.col.toNat, by simp [Ctx.ws, runWords]⟩
+      | 1, _ => exact ⟨x.n, by simp [Ctx.ws, runWords]⟩
+      | 2, _ => exact ⟨x.slots, by simp [Ctx.ws, runWords]⟩
+  rw [hst]
+  refine (hspec _ _ st.data hin hpre).monoR fun st' ⟨hpc, hpost⟩ ↦ ?_
+  obtain ⟨hrsp', hrbp', hdf', hcolw, hloop, hso, hkept⟩ := hpost x.c.toNat x.pd.toNat x.pad.toNat
+    x.padLen x.cp.toNat x.col.toNat x.n x.slots
+    (by simpa using hrsi) (by simpa using hws (x.c + 48#64, x.pd.toNat) (by simp [Ctx.ws, runWords]))
+    (by simpa using hws (x.pd, x.pad.toNat) (by simp [Ctx.ws, runWords]))
+    (by simpa using hws (x.pd + 8#64, x.padLen) (by simp [Ctx.ws, runWords]))
+    (by simpa using hws (x.c + 40#64, x.cp.toNat) (by simp [Ctx.ws, runWords]))
+    (by simpa using hws (x.cp, x.col.toNat) (by simp [Ctx.ws, runWords]))
+    (by simpa using hws (x.cp + 8#64, x.n) (by simp [Ctx.ws, runWords]))
+    (by simpa using hws (x.cp + 16#64, x.slots) (by simp [Ctx.ws, runWords]))
+  simp only [BitVec.ofNat_toNat, BitVec.setWidth_eq, ht112] at hcolw hso
   let LoopByte : BitVec 64 → Prop := fun p ↦
     ∃ o ∈ loopOffsets, ∃ i < 8, p = x.fr + BitVec.ofNat 64 o + BitVec.ofNat 64 i
   let W : BitVec 64 → Prop := fun p ↦
     (ColBlock x.col x.n x.slots (g 25).toNat p ∨ FrameAndBelow st.data (padStack x.S') p) ∧
       ¬ LoopByte p
-  have frMapped : ∀ (d : MachineData), KeptOff x.σ0.own x.m0.dmem d.dmem → ∀ o ∈ loopOffsets,
+  have frMapped : ∀ (d : MachineData), KeptOff x.Oth x.m0.dmem d.dmem → ∀ o ∈ loopOffsets,
       Mapped d.dmem (x.fr + BitVec.ofNat 64 o) 8 := fun d hd o ho i hi ↦ by
     have hol : o ≤ 152 := by simp [loopOffsets] at ho; omega
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
@@ -413,17 +481,18 @@ theorem pad_step (hx : Ok x) (hspec : PadSpec k x.S') {g : Nat → BitVec 64} {s
           BitVec.sub_add_cancel, BitVec.ofNat_add, BitVec.add_assoc]⟩
   have notW_got : ∀ l ∈ runtimeSyms, ∀ j < 8, ¬ W (gotAddr l + BitVec.ofNat 64 j) :=
     fun l hl j hj ↦ notW_off _ (fun h ↦ hx.gotOffStack hl hj h rfl)
-      (fun h ↦ (hx.colOff _ h).2.2.1 l hl j hj (inRange_one.mpr rfl))
+      (fun h ↦ (hx.colOff _ h).2 l hl j hj (inRange_one.mpr rfl))
   have notW_word : ∀ q ∈ x.ws, ∀ j < 8, ¬ W (q.1 + BitVec.ofNat 64 j) := fun q hq j hj ↦
     notW_off _ (hx.wordByte hq hj).2.1 (hx.wordsCol q hq j hj)
   have notW_clos : ∀ j < 56, ¬ W (x.c + BitVec.ofNat 64 j) := fun j hj ↦ by
     obtain ⟨q, hq, i, hi, e⟩ := closureByte (x := x) hj
     rw [e]; exact notW_word q hq i hi
-  refine At2.ofPiece (B := c34) (H' := H34 x) (P' := P34 x) hA hpc rfl rfl rfl (by decide)
+  refine ⟨At2.ofPiece (B := c34) (H' := H34 x) (P' := P34 x) hA hpc rfl rfl rfl (by decide)
     (fun a h ↦ by obtain ⟨t, h1, h2, h3⟩ := h; exact ⟨t, h1, by omega, h3⟩)
     hkept hframe (fun a ha ↦ ?_) (fun p hp ↦ ?_) (fun w hw ↦ ?_)
     (fun p hp ↦ by simp only [c34, base, labs, List.mem_cons, List.not_mem_nil, or_false] at hp
-                   rcases hp with rfl | rfl <;> rfl) (fun q hq ↦ ?_) (fun q hq ↦ ?_) rfl ?_
+                   rcases hp with rfl | rfl <;> rfl) (fun q hq ↦ ?_) (fun q hq ↦ ?_) rfl ?_,
+    hframe.mono fun p hp ↦ hp.1.elim (fun h ↦ .inl (hx.mineW p (mineAt p h))) fun h ↦ .inr (.inl (fabS p h)), hkept⟩
   · -- the writes: the task's block, the frame, the stack below it
     rcases ha.1 with h | h
     · exact .inr (.inl ⟨(g 25).toNat, ht.1, Nat.lt_succ_self _, h⟩)
@@ -491,18 +560,7 @@ theorem pad_step (hx : Ok x) (hspec : PadSpec k x.S') {g : Nat → BitVec 64} {s
   · simp only [c34, base, List.mem_singleton] at hq
     subst hq
     exact frameAlign_bv hx f20
-  · have colByte : ∀ p, InRange x.col (8 * (x.slots * x.n)) p →
-        ¬ x.σ0.own p ∧ ¬ Unm x.m0 p ∧ OffRt x.σ0 x.T x.tbs x.off x.lines p := fun p hp ↦ by
-      refine ⟨(hx.colOff p hp).2.1, fun hu ↦ ?_, (hx.colOff p hp).2⟩
-      obtain ⟨e, hj⟩ := eq_add_of_inRange hp
-      have := hx.colMapped _ hj
-      rw [← e] at this
-      unfold Unm at hu
-      rw [Option.isNone_iff_eq_none.mp hu] at this
-      cases this
-    refine ⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, ht,
-      hrt.frame hkept hframe fun p ⟨hp, _⟩ ↦ hp.elim (fun h ↦ colByte p (hx.colBlock_in tlt h))
-        fun h ↦ hx.stackOff (fabS p h), fun t' h1 h2 s' hs i hi ↦ ?_, hdf'⟩
+  · refine ⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, ht, fun t' h1 h2 s' hs i hi ↦ ?_, hdf'⟩
     by_cases htt : t' = (g 25).toNat
     · subst htt
       have hpad := hcolw s' hs i hi
@@ -510,19 +568,19 @@ theorem pad_step (hx : Ok x) (hspec : PadSpec k x.S') {g : Nat → BitVec 64} {s
       have hpw : WordAt st.data.dmem (x.pad + BitVec.ofNat 64 (8 * (512 * s' + i))) 8
           ((ProverAsm.Model.KeccakGkr.Witness.blockLanesInto x.shape.depth #[] none
             ⟨fun _ ↦ 0, fun _ ↦ 0⟩).col (s' * 512 + i)).toNat := by
-        refine (hx.padVal s' hs i hi).of_agree fun j hj ↦ ?_
+        refine (hP.padVal s' hs i hi).of_agree fun j hj ↦ ?_
         have hin : InRange x.pad (8 * x.padLen)
             (x.pad + BitVec.ofNat 64 (8 * (512 * s' + i)) + BitVec.ofNat 64 j) := by
           rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-          exact inRange_add (by have := hx.padLen_eq; omega)
-        have hoff := hx.padOff _ hin
+          exact inRange_add (by have := hP.padLen_eq; omega)
+        have hoff := hP.padOff _ hin
         have hnc : ¬ InRange x.col (8 * (x.slots * x.n))
             (x.pad + BitVec.ofNat 64 (8 * (512 * s' + i)) + BitVec.ofNat 64 j) := fun hc ↦ by
           obtain ⟨e1, j1⟩ := eq_add_of_inRange hc
           obtain ⟨e2, j2⟩ := eq_add_of_inRange hin
-          have hcp := hx.colPad
+          have hcp := hP.colPad
           have hnw1 := hx.colNoWrap
-          have hnw2 := hx.padNoWrap
+          have hnw2 := hP.padNoWrap
           unfold Apart at hcp
           unfold NoWrap at hnw1 hnw2
           have a1 := (inRange_iff hnw1).mp hc
@@ -530,13 +588,13 @@ theorem pad_step (hx : Ok x) (hspec : PadSpec k x.S') {g : Nat → BitVec 64} {s
           omega
         refine hx.byteAtBase hA rfl rfl f20 (fun a h ↦ hx.cols_in (Nat.le_of_lt ht.2.1) h)
           hoff.1 hnc ?_ ?_
-        · rintro (h | h | ⟨t, -, ht', h⟩)
+        · rintro (h | h | h)
           · exact hoff.1 (hx.outLow h)
           · exact hoff.2.1 h
-          · exact hnc (hx.colBlock_in (by have := hx.stopLe; omega) h)
+          · exact hnc (hx.mine_col h)
         · obtain ⟨e, hj'⟩ := eq_add_of_inRange hin
           rw [e]
-          exact hx.padMapped _ hj'
+          exact hP.padMapped _ hj'
       rw [hpw.2] at hpad
       have hv := ProverAsm.Witness.X64.Tramp.pad_word (shape := x.shape) hx.valid
         (inputs := decodeInputs x.inp x.nInputs x.m0.dmem) (g := (g 25).toNat) (s := s') (i := i)

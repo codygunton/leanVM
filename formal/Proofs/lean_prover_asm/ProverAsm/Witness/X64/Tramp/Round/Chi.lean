@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Witness.X64.Confined
 public import ProverAsm.Witness.X64.Tramp.Round.Walks
 public import ProverAsm.Witness.X64.Tramp.Round.Words
 public meta import ProverAsm.Witness.X64.Tramp.Round.Walks
@@ -188,7 +189,7 @@ end
 /-! ## The lane loop's head -/
 
 public section
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {Rd Wr : BitVec 64 → Prop}
 
 omit [Host] in
 theorem headOk_spec {L : Nat} {o : Option (List Leaf)} (h : headOk L o = true) :
@@ -243,13 +244,15 @@ theorem head_match {m : MachineData} {st u : BitVec 64} {U : Buf} {L : Nat} (h :
 
 /-- **The lane loop's head**: to the word loop's head, offset `0`, nothing written. -/
 theorem head_step (hp : Placed code k) {m : MachineData} {st u : BitVec 64} {U : Buf} {L : Nat}
-    (h : HeadOk m st u U L) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + chiInner) ∧
+    (h : HeadOk m st u U L) (hu : ∀ q, InRange u 102400 q → Rd q) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun s ↦ s.pc = Host.addrOf (k + chiInner) ∧
       InnerOk s.data st u U L 0 ∧ ChiFrame st m s.data) ⟨m, Host.addrOf (k + chiAt)⟩ := by
   obtain ⟨S, hw, hmem, hsi, hdi, h8, hr⟩ := headOk_spec (headWalk_ok L h.hL)
   have hwf := head_wf h
   have hm0 := head_match h
-  refine walk_then hp hw hwf ⟨trivial, trivial⟩ rfl hm0 ⟨fun s ⟨hm, _, hpc⟩ ↦ .done _ ⟨hpc, ?_⟩,
+  refine ProverAsm.Runtime.walk_thenIn hp hw hwf (.of ⟨ProverAsm.Runtime.roIn (show 0 ∈
+      [0] by decide) fun i hi ↦ hu _ (ProverAsm.Runtime.inRange_ofNat hi (by decide)), trivial⟩)
+    ⟨trivial, trivial⟩ rfl hm0 ⟨fun s ⟨hm, _, hpc⟩ ↦ .done _ ⟨hpc, ?_⟩,
     trivial⟩
   -- Nothing written, the registers but RSI, RDI and R8 kept.
   have hsame : ∀ p, s.data.dmem.get? p = m.dmem.get? p := fun p ↦
@@ -470,8 +473,8 @@ theorem inner_mem {m d : MachineData} {st u : BitVec 64} {U : Buf} {L c : Nat} (
 /-- **An iteration of the word loop**: back to its head at the next offset; or, after the lane's
 last, to the lane loop's head at the next lane; or, after the last lane's, to ι's entry. -/
 theorem inner_step (hp : Placed code k) {m : MachineData} {st u : BitVec 64} {U : Buf} {L c : Nat}
-    (h : InnerOk m st u U L c) :
-    Eventually (step1 Host.exe) (fun s ↦ ChiFrame st m s.data ∧
+    (h : InnerOk m st u U L c) (hst : ∀ q, InRange st 102400 q → Rd q ∧ Wr q) (hu : ∀ q, InRange u 102400 q → Rd q) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun s ↦ ChiFrame st m s.data ∧
       ((s.pc = Host.addrOf (k + chiInner) ∧ InnerOk s.data st u U L (c + 64)) ∨
         (s.pc = Host.addrOf (k + chiAt) ∧ c + 64 = 4096 ∧ HeadOk s.data st u U (L + 1)) ∨
         (s.pc = Host.addrOf (k + iotaEntry) ∧ L = 24 ∧ c + 64 = 4096 ∧
@@ -482,6 +485,8 @@ theorem inner_step (hp : Placed code k) {m : MachineData} {st u : BitVec 64} {U 
   have hL := h.hL
   have hc := h.hc
   have hc64 := h.hc64
+  have hA1 : alongLane L 1 < 25 := by simp only [alongLane]; omega
+  have hA2 : alongLane L 2 < 25 := by simp only [alongLane]; omega
   have hv34 : (Sym.var 34).eval (iEnv m st u L c) = BitVec.ofNat 64 c := rfl
   have hv35 : (Sym.var 35).eval (iEnv m st u L c) = BitVec.ofNat 64 L := rfl
   -- The conditions: the word loop's end (`c + 64 = 4096`), the lane loop's (`L + 1 = 25`).
@@ -517,7 +522,13 @@ theorem inner_step (hp : Placed code k) {m : MachineData} {st u : BitVec 64} {U 
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
     rw [show (Sym.var j).eval (iEnv m st u L c) = (iEnv m st u L c).vars j from rfl] at hj
     rw [hj, addr_lit, show 4096 + (32 + 4096 * L) = 32 + 4096 * (L + 1) by omega]
-  refine walk_then hp wI hwf ⟨trivial, trivial, trivial, trivial⟩ rfl hm0
+  refine ProverAsm.Runtime.walk_thenIn hp wI hwf (.of ⟨ProverAsm.Runtime.rwIn fun i hi ↦ hst _ (inRange_sub
+      (by omega) (by decide) hi),
+    ProverAsm.Runtime.roIn (show 1 ∈ [1, 2, 3] by decide) fun i hi ↦ hu _ (inRange_sub (by omega) (by decide) hi),
+    ProverAsm.Runtime.roIn (show 2 ∈ [1, 2, 3] by decide) fun i hi ↦ hu _ (inRange_sub (by omega) (by decide) hi),
+    ProverAsm.Runtime.roIn (show 3 ∈ [1, 2, 3] by decide) fun i hi ↦ hu _ (inRange_sub (by omega) (by decide) hi),
+        trivial⟩)
+    ⟨trivial, trivial, trivial, trivial⟩ rfl hm0
     ⟨fun s ⟨hm, hcs, hpc⟩ ↦ .done _ ?_, fun s ⟨hm, hcs, hpc⟩ ↦ .done _ ?_,
       fun s ⟨hm, hcs, hpc⟩ ↦ .done _ ?_, trivial⟩
   · -- Back to the word loop.
@@ -549,13 +560,14 @@ theorem inner_step (hp : Placed code k) {m : MachineData} {st u : BitVec 64} {U 
 /-- χ from the word loop's head, `n` iterations before the last. -/
 theorem chi_loop (hp : Placed code k) {st u : BitVec 64} {U : Buf} : ∀ (n : Nat) {m : MachineData}
     {L c : Nat}, 64 * L + c / 64 + n = 1599 → InnerOk m st u U L c →
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + iotaEntry) ∧
+    (∀ q, InRange st 102400 q → Rd q ∧ Wr q) → (∀ q, InRange u 102400 q → Rd q) →
+    Eventually (step1Acc Rd Wr Host.exe) (fun s ↦ s.pc = Host.addrOf (k + iotaEntry) ∧
       ChiMem s.data.dmem st u U 12800 ∧ ChiFrame st m s.data) ⟨m, Host.addrOf (k + chiInner)⟩ := by
   intro n
   induction n with
   | zero =>
-    intro m L c hn h
-    refine (inner_step hp h).mono fun s ⟨hf, hs⟩ ↦ ?_
+    intro m L c hn h hst hu
+    refine (inner_step hp h hst hu).monoR fun s ⟨hf, hs⟩ ↦ ?_
     have := h.hc
     have := h.hc64
     rcases hs with ⟨-, h'⟩ | ⟨-, -, h'⟩ | ⟨hpc, -, -, hmem⟩
@@ -563,22 +575,22 @@ theorem chi_loop (hp : Placed code k) {st u : BitVec 64} {U : Buf} : ∀ (n : Na
     · exact absurd h'.hL (by omega)
     · exact ⟨hpc, hmem, hf⟩
   | succ n ih =>
-    intro m L c hn h
-    refine (inner_step hp h).bind fun s ⟨hf, hs⟩ ↦ ?_
+    intro m L c hn h hst hu
+    refine (inner_step hp h hst hu).bindR fun s ⟨hf, hs⟩ ↦ ?_
     have := h.hc
     have := h.hc64
     obtain ⟨d, pc⟩ := s
     rcases hs with ⟨hpc, h'⟩ | ⟨hpc, hc, h'⟩ | ⟨-, hL, hc, -⟩
     · simp only at hpc
       subst hpc
-      exact (ih (by omega) h').mono fun s ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, hf.trans h3⟩
+      exact (ih (by omega) h' hst hu).monoR fun s ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, hf.trans h3⟩
     · simp only at hpc
       subst hpc
-      refine (head_step hp h').bind fun s ⟨hpc2, h2, hf2⟩ ↦ ?_
+      refine (head_step hp h' hu).bindR fun s ⟨hpc2, h2, hf2⟩ ↦ ?_
       obtain ⟨d2, pc2⟩ := s
       simp only at hpc2
       subst hpc2
-      exact (ih (by omega) h2).mono fun s ⟨h1, h3, h4⟩ ↦ ⟨h1, h3, hf.trans (hf2.trans h4)⟩
+      exact (ih (by omega) h2 hst hu).monoR fun s ⟨h1, h3, h4⟩ ↦ ⟨h1, h3, hf.trans (hf2.trans h4)⟩
     · omega
 
 end

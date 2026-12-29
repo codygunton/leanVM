@@ -173,6 +173,11 @@ theorem wP0_S2 : wP0.S2.reg .rsp = some (.ptr 0 8) ∧ wP0.S2.reg .rbp = some (.
     (∀ i < 8, findWrite 0 (88 + i) wP0.S2.mem = some (.load 3 16 8, i)) := by
   heavy_decide
 
+/-- The word of the checks' first bound. -/
+theorem wP0_W80 : ∀ i < 8, findWrite 0 (80 + i) wP0.S2.mem =
+    some (.bin .shr .W64 (.bin .add .W64 (.load 2 8 8) (.lit 512)) (.lit 9), i) := by
+  heavy_decide
+
 end
 
 end ProverAsm.Witness.X64.Tramp

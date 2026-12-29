@@ -74,8 +74,7 @@ structure At3 [Host] (cold : Option Nat) (k : Nat) (rt : Runtime) (S : Nat) (σ0
     Apart col (8 * (50 * 2 ^ nLog)) pad (8 * padLen) ∧
     ∀ q, InRange pad (8 * padLen) q → JobByte S σ0 T pool wp cell sc m0 l σ s.data q ∧ LooseF σ0 T sc fr m0 q
   padNe : (nInputs + 511) / 512 < 2 ^ nLog / 512 → pad ≠ 0
-  padIn : (nInputs + 511) / 512 < 2 ^ nLog / 512 →
-    (env3 (rspOf m0) inp col pad nInputs nLog padLen).PadIn s.data.dmem
+  padIn : (env3 (rspOf m0) inp col pad nInputs nLog padLen).PadIn s.data.dmem
 
 /-- **S4's start** (2009), from the state `s` at 1856. -/
 structure End3 [Host] (cold : Option Nat) (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat)

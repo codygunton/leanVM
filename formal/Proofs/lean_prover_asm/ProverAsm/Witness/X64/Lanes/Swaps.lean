@@ -61,8 +61,10 @@ machine reaches the commit (`508`), where bit `c` of the frame word `z` at `96` 
 `chainSrc z c` of the frame words at `704` at the start; RSP and the registers `keepRegs` are the
 start's, RCX the start's frame word at `48`, the frame word at `88` the start's RSI, and memory
 outside the frame's bytes `[88, 1216)` is the start's. -/
-public theorem swaps_spec {k : Nat} (hp : Placed code k) {m : MachineData} (h : StageOk m 960 0) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 508) ∧ rspOf st.data = rspOf m ∧
+public theorem swaps_spec {Rd Wr : BitVec 64 → Prop} {k : Nat} (hp : Placed code k) {m : MachineData}
+    (h : StageOk m 960 0)
+    (hin : lanesT.In Rd Wr (rspOf m)) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 508) ∧ rspOf st.data = rspOf m ∧
       (∀ z < 64, ∀ c < 64, (word st.data.dmem (rspOf m + BitVec.ofNat 64 (96 + 8 * z))).getLsbD c =
         (word m.dmem (rspOf m + BitVec.ofNat 64 (704 + 8 * (chainSrc z c).1))).getLsbD
           (chainSrc z c).2) ∧
@@ -71,23 +73,23 @@ public theorem swaps_spec {k : Nat} (hp : Placed code k) {m : MachineData} (h : 
       word st.data.dmem (rspOf m + BitVec.ofNat 64 88) = m.regs.get64 .rsi ∧
       SameOutside m.dmem st.data.dmem (FrameRange (rspOf m) 88 1216) ∧
       Kept m.dmem st.data.dmem ∧ st.data.df = m.df) ⟨m, Host.addrOf (k + 257)⟩ := by
-  refine (stage_step hp w8 w8_next h).bind fun st1 hst1 ↦ ?_
+  refine (stage_step hp w8 w8_next h hin).bindR fun st1 hst1 ↦ ?_
   obtain ⟨d1, pc1⟩ := st1
   obtain ⟨hpc1, hm1, h1, hs1, hr1, ho1⟩ := hst1
   simp only at hpc1; subst hpc1
-  refine (stage_step hp w4 w4_next h1).bind fun st2 hst2 ↦ ?_
+  refine (stage_step hp w4 w4_next h1 (hin.of_eq hs1)).bindR fun st2 hst2 ↦ ?_
   obtain ⟨d2, pc2⟩ := st2
   obtain ⟨hpc2, hm2, h2, hs2, hr2, ho2⟩ := hst2
   simp only at hpc2; subst hpc2
-  refine (stage_step hp w2 w2_next h2).bind fun st3 hst3 ↦ ?_
+  refine (stage_step hp w2 w2_next h2 ((hin.of_eq hs1).of_eq hs2)).bindR fun st3 hst3 ↦ ?_
   obtain ⟨d3, pc3⟩ := st3
   obtain ⟨hpc3, hm3, h3, hs3, hr3, ho3⟩ := hst3
   simp only at hpc3; subst hpc3
-  refine (stage_step hp w1 w1_next h3).bind fun st4 hst4 ↦ ?_
+  refine (stage_step hp w1 w1_next h3 (((hin.of_eq hs1).of_eq hs2).of_eq hs3)).bindR fun st4 hst4 ↦ ?_
   obtain ⟨d4, pc4⟩ := st4
   obtain ⟨hpc4, hm4, h4, hs4, hr4, ho4⟩ := hst4
   simp only at hpc4; subst hpc4
-  refine (stage_last hp wFix wFix_end h4).mono fun st hst ↦ ?_
+  refine (stage_last hp wFix wFix_end h4 ((((hin.of_eq hs1).of_eq hs2).of_eq hs3).of_eq hs4)).monoR fun st hst ↦ ?_
   obtain ⟨hpc5, hm5, hs5, hr5, ho5⟩ := hst
   simp only at hs1 hs2 hs3 hs4 hr1 hr2 hr3 hr4 ho1 ho2 ho3 ho4
   obtain ⟨hk5, hrcx, h88⟩ := wFix_regs
