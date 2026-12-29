@@ -749,7 +749,8 @@ theorem prove_warm : ∃ _ : LibcWitness.Two.End,
       (RetFrame EntryLoaded.stackE 1 σ0.own
         (ReturnW σ0 EntryProve.tbP (.cold scratchEmpty) (EntryProve.mP slotOf (startOf cellsAt)).dmem)
         0#64 0 (EntryProve.mP slotOf (startOf cellsAt))) ∧
-    LeftReady proveImageAll (wrt 64) LibcWitness.Two.σ2 EntryProve.tbP WarmProve.cellW (startOf cellsAt scratchDtpoffLabel)
+    LeftReady proveImageAll (wrt 64) LibcWitness.Two.σ2 EntryProve.tbP WarmProve.cellW
+      (startOf cellsAt scratchDtpoffLabel)
       (WarmProve.memW slotOf (startOf cellsAt)) (WarmProve.mW slotOf (startOf cellsAt)) ∧
     (∀ p, CallByte EntryLoaded.stackE 1 EntryLoaded.argR 0#64 0 (WarmProve.mW slotOf (startOf cellsAt)) p →
       ¬ Held proveImageAll LibcWitness.Two.σ2 EntryProve.tbP (WarmProve.memW slotOf (startOf cellsAt)) p) ∧
