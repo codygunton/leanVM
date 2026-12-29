@@ -36,7 +36,7 @@ theorem StateB.alloc (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {d
     (hal : (p = 0 ∧ σ1.live = σ.live) ∨
       (p ≠ 0 ∧ Handed Sr σ σ1 (fun _ ↦ False) d1 d2 p n ∧ σ1.live = (p, n) :: σ.live)) :
     StateB rt σ0 m0 a σ1 (got p n ++ L) d2 ∧ ∀ q, InBlk L q → d2.dmem.get? q = d1.dmem.get? q := by
-  obtain ⟨hrt, hk0, hB, hin⟩ := hs
+  obtain ⟨hrt, hk0, hB, hin, hls⟩ := hs
   have hfr := hpost.2.2.2.1
   have hk := hpost.keep
   have hkl : KeepsLive σ σ1 := fun b hb => by
@@ -63,7 +63,7 @@ theorem StateB.alloc (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {d
     · exact hno h
     · rw [h] at hmq; cases hmq
   refine ⟨⟨⟨hpost.2.1, ⟨hpost.2.2.1, hrt.call hpost⟩, fun q hq => ?_⟩, hk0.trans_rt hk (fun _ h => h) hrt.2.2, ?_,
-      ?_⟩, hblk⟩
+      ?_, ?_⟩, hblk⟩
   · rcases hown1 q hq with h | h
     · exact hrt.2.2 q h
     · exact hk0.isNoneRt (by rw [h]; rfl)
@@ -93,6 +93,17 @@ theorem StateB.alloc (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {d
     · have := hk0.getRt hnq hmq
       rw [Option.isNone_iff_eq_none.mp hc] at this
       cases this
+  · rcases hal with ⟨-, he⟩ | ⟨-, hH, he⟩
+    · exact hls.eq he
+    · refine hls.step (fun b _ hb => hkl b hb) fun b hb => ?_
+      rw [he] at hb
+      rcases List.mem_cons.mp hb with rfl | hb
+      · refine .inr (forall_range hH.2.1 fun i hi => ?_)
+        rcases (hH.2.2 i hi).1 with h | h | h
+        · exact hrt.2.2 _ h
+        · exact hk0.isNoneRt h
+        · exact h.elim
+      · exact .inl hb
 
 end
 

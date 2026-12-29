@@ -34,7 +34,7 @@ theorem At2.psOfB {Q' : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 
     (hX : ∀ σ L, StateB rt σ0 m0 a σ L st.data → Q' σ L g st.data → X g σ st.data.dmem) :
     At2 k m0 fsz Out H cS (PS rt σ0 m0 a X) g st (rtRel σ0.own) := by
   obtain ⟨hdf, hargs, σ, L, hs, -, hq⟩ := hA.p
-  exact { hA with p := ⟨hdf, hs.2.2.2, hargs, σ, hs.1, hX σ L hs hq⟩ }
+  exact { hA with p := ⟨hdf, hs.2.2.2.1, hargs, σ, hs.1, hX σ L hs hq⟩ }
 
 end
 

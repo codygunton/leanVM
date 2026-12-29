@@ -34,7 +34,7 @@ theorem StateB.memcpy (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {
     (hin : ∀ q, InRange (reg d1 .rdi) (reg d1 .rdx).toNat q → InBlk L q) :
     StateB rt σ0 m0 a σ L d2 ∧ RtPost rt Sr σ σ (InRange (reg d1 .rdi) (reg d1 .rdx).toNat) d1 d2 ∧
       ∀ q, InBlk L q → ¬InRange (reg d1 .rdi) (reg d1 .rdx).toNat q → d2.dmem.get? q = d1.dmem.get? q := by
-  obtain ⟨hrt, hk0, hB, hinp⟩ := hs
+  obtain ⟨hrt, hk0, hB, hinp, hls⟩ := hs
   obtain ⟨⟨dm, ⟨-, -, hso, hsav⟩, hsc⟩, hk⟩ := hpost
   have hfr : SameOutside d1.dmem d2.dmem (fun q => InRange (reg d1 .rdi) (reg d1 .rdx).toNat q ∨ scratch d1 Sr q) :=
     fun q hq => (hsc q fun h => hq (.inr h)).trans (hso q fun h => hq (.inl h))
@@ -54,7 +54,7 @@ theorem StateB.memcpy (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {
       · exact not_src hm8 (hno i hi) (blk_byte hB (hin _ hq)).1
       · exact hpre.2.2.2.2.2 l hl i hi (scratch_byte h hSr hd hq).2
   refine ⟨⟨hrt2, hk0.trans hk, hB.step (fun b hb => hb) (Kept.toRel hk) fun x hx i hi => ((hB.2 x hx).2.1.2.2 i hi).2,
-    fun q hq => ?_⟩, ⟨⟨hsav.1, fun p _ hp => hk p hp⟩, hrt2.1, hrt2.2.1.1, fun q hq => ?_, fun _ h => .inl h,
+    fun q hq => ?_, hls⟩, ⟨⟨hsav.1, fun p _ hp => hk p hp⟩, hrt2.1, hrt2.2.1.1, fun q hq => ?_, fun _ h => .inl h,
       hrt2.got, rfl, rfl⟩,
     fun q hq hr => hfr q fun hc => hc.elim hr (hnsc q hq)⟩
   · obtain ⟨hmq, hnq, hsq⟩ := input_byte h hq
@@ -259,11 +259,11 @@ theorem apart_sub {b c b' : BitVec 64} {n m n' : Nat} (h : Apart b n c m) (h1 : 
   omega
 
 /-- **After the columns' block** (880): it the newest block of `L` (RBX, ghost 31), of `16 (g 36)` bytes, the
-tuples' and the weights' blocks older ones; `g 36` the columns (`g 25`) and `16`; R14 (35) the columns' bytes; R13
-(34) `16`; `PA`. -/
+tuples', the weights' and the offsets' blocks older ones; `g 36` the columns (`g 25`) and `16`; R14 (35) the columns'
+bytes; R13 (34) `16`; `PA`. -/
 def Q880 (a : BalanceArgs) : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop :=
   fun _ L g _ =>
-  (∃ L', L = (g 31, 16 * (g 36).toNat) :: L' ∧ (g 1075, 256) ∈ L' ∧ ∀ s < 3, (g (1239 + 8 * s), 384) ∈ L') ∧
+  (∃ L', L = (g 31, 16 * (g 36).toNat) :: L' ∧ (g 1075, 256) ∈ L' ∧ WL a .nil L' g) ∧
     (g 36).toNat < 2 ^ 59 ∧
     (g 36).toNat = (g 25).toNat + 16 ∧ (g 35).toNat = 16 * (g 25).toNat ∧ g 34 = BitVec.ofNat 64 16 ∧ PA a L g
 
@@ -274,13 +274,13 @@ def QPA (a : BalanceArgs) : RtState → List (BitVec 64 × Nat) → (Nat → Bit
 /-- **The columns' `memcpy`** (871 to 880). -/
 theorem e871 (hcpy : MemcpySpec Sr) (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c871 (BaseE rt S σ0 m0 a [] c871 (WQ a (Q871 a))) g st
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c871 (BaseE rt S σ0 m0 a [] c871 (WQ a .nil (Q871 a))) g st
       (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c871 (.callTo call871) lf = true)
     (hchk : (nzIn lf.conds (.var 31) && hasG c871 c880 [] w871vs lf && frameOnly lf) = true)
     {st1 : MachineState} (hl : lf.Holds (c871.envAt k g st.data) k st1) (hstop : lf.stop = .call "memcpy" 880) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c880
-      (BaseE rt S σ0 m0 a [] c880 (WQ a (Q880 a))) g' st2 (rtRel σ0.own)) st1 := by
+      (BaseE rt S σ0 m0 a [] c880 (WQ a .nil (Q880 a))) g' st2 (rtRel σ0.own)) st1 := by
   simp only [Bool.and_eq_true] at hchk
   obtain ⟨⟨hnz, hg⟩, hfo⟩ := hchk
   have h31 : g 31 ≠ 0 := ne_of_nzIn hl.2.1 hnz
@@ -310,7 +310,7 @@ theorem e871 (hcpy : MemcpySpec Sr) (h : BalanceInputs rt S σ0 a m0) (hSr : Sr 
   refine ⟨⟨_, List.mem_cons_self, by rw [hrdi], by rw [hrdi, hn]; dsimp only; omega⟩, fun i hi => ?_, ?_, ?_,
     fun st2 hkeep hby => ?_⟩
   · rw [hn] at hi
-    rw [hrsi, h24, hs1.2.2.2 _ (cols_inputs h hi)]
+    rw [hrsi, h24, hs1.2.2.2.1 _ (cols_inputs h hi)]
     exact (input_byte h (cols_inputs h hi)).1
   · rw [hrsi, h24, hn]
     exact hcols.1
@@ -329,36 +329,27 @@ theorem e871 (hcpy : MemcpySpec Sr) (h : BalanceInputs rt S σ0 a m0) (hSr : Sr 
     have hlo : ∀ j < 31, call871.ghosts c871 lf.S (c871.envAt k g st.data) st2.data j = g j := fun j hj =>
       gC_low hlow hex _ _ hj
     have h25 : 16 * (g 25).toNat < 2 ^ 64 := by omega
-    have hkw : ∀ s < 3, call871.ghosts c871 lf.S (c871.envAt k g st.data) st2.data (1239 + 8 * s) =
-        g (1239 + 8 * s) := fun s hs => hk _ (keepA_wv _ (List.mem_flatMap.mpr ⟨s, List.mem_range.mpr hs,
-          List.mem_cons_self⟩))
     have hB1 := hs1.2.2.1
-    have hp := List.pairwise_cons.mp hB1.1
-    have hnw31 := (hB1.2 _ List.mem_cons_self).2.1.2.1
     refine ⟨⟨⟨L', by rw [hv 31 (.var 31) (by simp [w871vs]), hv 36 (.var 36) (by simp [w871vs])]; rfl, by
-        rw [hk 1075 (by decide)]; exact h1075, fun s hs => by rw [hkw s hs]; exact hW' s hs⟩,
+        rw [hk 1075 (by decide)]; exact h1075, hW'.congr fun j hj => hk _ (keepA_wv _ hj)⟩,
       by rw [hv 36 (.var 36) (by simp [w871vs])]; exact h36l,
       by rw [hv 36 (.var 36) (by simp [w871vs]), hlo 25 (by decide)]; exact h36e,
       by rw [hv 35 (.bin .shl .W64 (.var 25) (.lit 4)) (by simp [w871vs]), hlo 25 (by decide)]; exact shl4_apply _ h25,
       by rw [hv 34 (.var 34) (by simp [w871vs])]; exact h34, hPA.keep (fun x hx => hx) hk hlo⟩,
-      (hwv.keepL hB1 (fun s hs => List.mem_cons_of_mem _ (hW' s hs)) (fun j hj => rfl) hk1).keepW hB1
-        (fun s hs => List.mem_cons_of_mem _ (hW' s hs)) (fun j hj => hk _ (keepA_wv _ hj))
-        (dst := g 31) (n := 16 * (g 36).toNat) hnw31 (fun s hs => hp.1 _ (hW' s hs))
-        fun q hq hnr => hkeep q hq fun hr => hnr (by
-          rw [hrdi, hn] at hr
-          unfold InRange at hr ⊢
-          omega)⟩
+      hwv.keepL (Blocks.tail hB1) hW' (fun j hj => hk _ (keepA_wv _ hj)) fun q hq =>
+        (hkeep q (hq.of_append_right (L1 := [_])) (tail_not_range hB1 hq (by rw [hrdi])
+          (by rw [hrdi, hn]; omega))).trans (hk1 q (hq.of_append_right (L1 := [_])))⟩
 
 /-- **The publics' `memcpy`** (880 to 888), or none (`16 · 0` bytes, an edge). -/
 theorem e880 (hcpy : MemcpySpec Sr) (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c880 (BaseE rt S σ0 m0 a [] c880 (WQ a (Q880 a))) g st
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c880 (BaseE rt S σ0 m0 a [] c880 (WQ a .nil (Q880 a))) g st
       (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c880 (.callTo call880) lf = true) (hchk : hasG c880 c888 [] keepV lf = true)
     (hfo : frameOnly lf = true)
     {st1 : MachineState} (hl : lf.Holds (c880.envAt k g st.data) k st1) (hstop : lf.stop = .call "memcpy" 888) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c888
-      (BaseE rt S σ0 m0 a [] c888 (WQ a (QPA a))) g' st2 (rtRel σ0.own)) st1 := by
+      (BaseE rt S σ0 m0 a [] c888 (WQ a .nil (QPA a))) g' st2 (rtRel σ0.own)) st1 := by
   obtain ⟨hlim, hlow, hex, -⟩ := leafOk_call_low hok
   have hrdi : reg st1.data .rdi = BinOp.apply .add .W64 (g 35) (g 31) :=
     hl.1.regs .rdi _ (leafOk_call_arg hok (r := .rdi) (v := .bin .add .W64 (.var 35) (.var 31)) (by simp [call880]))
@@ -389,14 +380,10 @@ theorem e880 (hcpy : MemcpySpec Sr) (h : BalanceInputs rt S σ0 a m0) (hSr : Sr 
     have hB1 := hs1.2.2.1
     have hk1 := leaf_keepB h (by omega) hA hreg hB1 hl.1 (leafOk_call_within hok)
       (limOkE_of hlim (List.all_eq_true.mpr fun _ _ => rfl)) hfo
-    have hW : ∀ s < 3, (g (1239 + 8 * s), 384) ∈ (g 31, 16 * (g 36).toNat) :: L' := fun s hs =>
-      List.mem_cons_of_mem _ (hW' s hs)
-    refine ⟨hPA.keep (fun x hx => hx) hk fun j hj => gC_low hlow hex _ _ hj,
-      (hwv.keepL hB1 hW (fun j hj => rfl) hk1).keepW hB1 hW (fun j hj => hk _ (keepA_wv _ hj))
-        (dst := reg st1.data .rdi) (n := 256) (by unfold NoWrap; rw [hd]; dsimp only at hnw31; omega) (fun s hs => ?_)
-        fun q hq hnr => hkeep q hq (by rw [hn]; exact hnr)⟩
-    exact apart_sub ((List.pairwise_cons.mp hB1.1).1 _ (hW' s hs)) (by rw [hd]; dsimp only; omega)
-      (by rw [hd]; dsimp only; omega)
+    exact ⟨hPA.keep (fun x hx => hx) hk fun j hj => gC_low hlow hex _ _ hj,
+      hwv.keepL (Blocks.tail hB1) hW' (fun j hj => hk _ (keepA_wv _ hj)) fun q hq =>
+        (hkeep q (hq.of_append_right (L1 := [_])) (tail_not_range hB1 hq (by rw [hd]; omega)
+          (by rw [hd, hn]; omega))).trans (hk1 q (hq.of_append_right (L1 := [_])))⟩
 
 omit [Host] in
 /-- The labels `.LCPI332_2`, `.LCPI332_3`: `63` and `1`, read by `c889`'s broadcasts. -/
@@ -453,13 +440,13 @@ theorem table_region (h : BalanceInputs rt S σ0 a m0) {d : MachineData} (hk : K
 regions. -/
 theorem e888 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c888 (BaseE rt S σ0 m0 a [] c888 (WQ a (QPA a))) g st
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c888 (BaseE rt S σ0 m0 a [] c888 (WQ a .nil (QPA a))) g st
       (rtRel σ0.own))
     {lf : Leaf} {σo : Option (List (Nat × Sym))} {wo : Option (List Write)}
     (hok : leafOk c888 (.edge c889 7 σo wo) lf = true)
     (hchk : hasG c888 c889 [] ((1402, .label ".LCPI332_2") :: (1403, .label ".LCPI332_3") :: keepV) lf = true)
     (hfo : frameOnly lf = true) {st' : MachineState} (hl : lf.Holds (c888.envAt k g st.data) k st') :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c889 (BaseE rt S σ0 m0 a [7, 8] c889 (WQ a (QPA a)))
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c889 (BaseE rt S σ0 m0 a [7, 8] c889 (WQ a .nil (QPA a)))
       (gOf (sigmaOf c888 c889 lf.S) (c888.envAt k g st.data)) st' (rtRel σ0.own) := by
   have hrsA : c888.rs = rsF ++ [] := (List.append_nil _).symm
   have hrs : c889.rs = rsF ++ [(1402, 8), (1403, 8)] := rfl
@@ -494,7 +481,7 @@ theorem e888 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → Bit
   refine edge_stepE (XA := []) (XB := [7, 8]) h hS hA hrsA rfl hrs (by decide) (by decide) rfl hok
     (List.all_eq_true.mpr fun _ _ => rfl) hl fun σ L hs' hreg hq => ⟨fun r b n h7 hb => ?_, fun r hr => ?_,
       fun r r2 b n b2 n2 h7 hne hx hb hb2 hro2 => ?_, fun q hq => ?_, fun q hq => ?_,
-      ⟨hq.1.keep (fun x hx => hx) hk hlow, hq.2.keepL hs'.2.2.1 (fun s hs => (hq.1.2 s hs).2.2.1)
+      ⟨hq.1.keep (fun x hx => hx) hk hlow, hq.2.keepL hs'.2.2.1 (PA.wl hq.1)
         (fun j hj => hk _ (keepA_wv _ hj)) (leaf_keepB h hS hA hreg hs'.2.2.1 hl.1 (leafOk_edge_within hok)
           (limOkE_of (leafOk_edge_low hok).1 (List.all_eq_true.mpr fun _ _ => rfl)) hfo)⟩⟩
   · obtain rfl | rfl : r = 7 ∨ r = 8 := by have := hlen hb; omega
@@ -549,10 +536,10 @@ theorem e888 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → Bit
 /-- **The columns' block** (`c871`): a stop (null), or after the columns' `memcpy` at `c880`. -/
 theorem step_c871 (hp : Placed code k) (hcpy : MemcpySpec Sr) (h : BalanceInputs rt S σ0 a m0)
     (hSr : Sr + fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c871 (BaseE rt S σ0 m0 a [] c871 (WQ a (Q871 a))) g st
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c871 (BaseE rt S σ0 m0 a [] c871 (WQ a .nil (Q871 a))) g st
       (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
-      c880 (BaseE rt S σ0 m0 a [] c880 (WQ a (Q880 a))) g st (rtRel σ0.own)) st := by
+      c880 (BaseE rt S σ0 m0 a [] c880 (WQ a .nil (Q880 a))) g st (rtRel σ0.own)) st := by
   have hw := w871_ok
   have hc := w871_chk
   rw [w871] at hw hc
@@ -569,10 +556,10 @@ theorem step_c871 (hp : Placed code k) (hcpy : MemcpySpec Sr) (h : BalanceInputs
 /-- **After the columns' `memcpy`** (`c880`): after the publics' `memcpy`, at `c888`. -/
 theorem step_c880 (hp : Placed code k) (hcpy : MemcpySpec Sr) (h : BalanceInputs rt S σ0 a m0)
     (hSr : Sr + fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c880 (BaseE rt S σ0 m0 a [] c880 (WQ a (Q880 a))) g st
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c880 (BaseE rt S σ0 m0 a [] c880 (WQ a .nil (Q880 a))) g st
       (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
-      c888 (BaseE rt S σ0 m0 a [] c888 (WQ a (QPA a))) g st (rtRel σ0.own)) st := by
+      c888 (BaseE rt S σ0 m0 a [] c888 (WQ a .nil (QPA a))) g st (rtRel σ0.own)) st := by
   have hS : fsz ≤ S := by omega
   have hw := w880_ok
   have hc := w880_chk
@@ -587,7 +574,7 @@ theorem step_c880 (hp : Placed code k) (hcpy : MemcpySpec Sr) (h : BalanceInputs
           obtain ⟨⟨⟨L', rfl, -, hW'⟩, -, -, -, -, hPA⟩, hwv⟩ := hq
           have hk := gOf_keep hc.1.1 keepV_mem (c880.envAt k g st.data)
           exact ⟨hPA.keep (fun x hx => hx) hk fun j hj => gOf_low (leafOk_edge_low h1).2 _ hj,
-            hwv.keepL hs'.2.2.1 (fun s hs => List.mem_cons_of_mem _ (hW' s hs)) (fun j hj => hk _ (keepA_wv _ hj))
+            hwv.keepL hs'.2.2.1 (hW'.mono fun _ hx => List.mem_cons_of_mem _ hx) (fun j hj => hk _ (keepA_wv _ hj))
               (leaf_keepB h hS hA hreg hs'.2.2.1 hl.1 (leafOk_edge_within h1)
                 (limOkE_of (leafOk_edge_low h1).1 (List.all_eq_true.mpr fun _ _ => rfl)) hc.1.2)⟩⟩,
      fun st1 hl => e880 hcpy h hSr hA h2 hc.2.1 hc.2.2 hl rfl, trivial⟩
@@ -595,10 +582,10 @@ theorem step_c880 (hp : Placed code k) (hcpy : MemcpySpec Sr) (h : BalanceInputs
 /-- **The publics copied** (`c888`): at the sides' loop's constants, `c889`. -/
 theorem step_c888 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c888 (BaseE rt S σ0 m0 a [] c888 (WQ a (QPA a))) g st
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c888 (BaseE rt S σ0 m0 a [] c888 (WQ a .nil (QPA a))) g st
       (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
-      c889 (BaseE rt S σ0 m0 a [7, 8] c889 (WQ a (QPA a))) g st (rtRel σ0.own)) st := by
+      c889 (BaseE rt S σ0 m0 a [7, 8] c889 (WQ a .nil (QPA a))) g st (rtRel σ0.own)) st := by
   have hw := w888_ok
   have hc := w888_chk
   rw [w888] at hw hc

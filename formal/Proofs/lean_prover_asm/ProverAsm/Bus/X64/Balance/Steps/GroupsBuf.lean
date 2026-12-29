@@ -16,37 +16,46 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Contract.Bus.Balance ProverAsm.Bus.X64 ProverAsm.Bus.X64.Balance ProverAsm.Bus.X64.Balance.Forms
 
+open ProverAsm.Model.Bus.Leaves (LeafBlock)
+
 @[expose] public section
+
+variable {bks : List LeafBlock} {i j t e n : Nat}
 
 /-- **The shapes of the blocks `ks` at `p`** in the buffer (ghost 1084) of capacity `cap` (1080), the newest of the
 blocks `L` but `Lg`, the blocks' array in the older blocks `L0`; their count `w` at `112(%rsp)` (1014), their end at
 `184(%rsp)` (1023). -/
-def ShapesP (L Lg : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) (w : Nat) (p : BitVec 64)
+def ShapesP (bks : List LeafBlock) (L Lg : List (BitVec 64 × Nat)) (g : Nat →
+    BitVec 64) (d : MachineData) (w : Nat) (p : BitVec 64)
     (ks : List (Nat × Nat)) : Prop :=
   ∃ L0 cap, L = Lg ++ (g 1084, 16 * cap) :: L0 ∧ Blks L0 d.dmem p ks ks.length ∧ 16 * cap < 2 ^ 63 ∧
     (shapesOf ks).length = w ∧ 0 < w ∧ w ≤ cap ∧ PairsAt d.dmem (g 1084) (shapesOf ks) ∧
-    g 1080 = BitVec.ofNat 64 cap ∧ g 1014 = BitVec.ofNat 64 w ∧ g 1023 = off (g 1084) (16 * w) ∧ BlkG L0 d.dmem g p ks
+    g 1080 = BitVec.ofNat 64 cap ∧ g 1014 = BitVec.ofNat 64 w ∧ g 1023 = off (g 1084) (16 * w) ∧
+        BlkG bks L0 d.dmem g p ks
 
 /-- **The shapes** of some blocks (`ShapesP`). -/
-def ShapesAt (L Lg : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) (w : Nat) : Prop :=
-  ∃ p ks, ShapesP L Lg g d w p ks
+def ShapesAt (bks : List LeafBlock) (L Lg : List (BitVec 64 × Nat)) (g : Nat →
+    BitVec 64) (d : MachineData) (w : Nat) : Prop :=
+  ∃ p ks, ShapesP bks L Lg g d w p ks
 
 /-- **`__rust_alloc(24 w, 8)`** (1659): the size in RDI (ghost 33) and R15 (34), `8` in RSI (32) and RBX (31). -/
-def Q1659 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  ∃ w, ShapesAt L [] g d w ∧ g 33 = BitVec.ofNat 64 (24 * w) ∧ g 34 = BitVec.ofNat 64 (24 * w) ∧
+def Q1659 (bks : List LeafBlock) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  ∃ w, ShapesAt bks L [] g d w ∧ g 33 = BitVec.ofNat 64 (24 * w) ∧ g 34 = BitVec.ofNat 64 (24 * w) ∧
     g 32 = BitVec.ofNat 64 8 ∧ g 31 = BitVec.ofNat 64 8
 
 /-- **After `__rust_alloc`** (1660): its result in RAX (ghost 31), the newest block unless null, 8-aligned; `8` in
 RBX (32), `24 w` in R15 (33). -/
-def Q1660 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  ∃ w, ShapesAt L (got (g 31) (24 * w)) g d w ∧ (g 31 ≠ 0 → (g 31).toNat % 8 = 0) ∧
+def Q1660 (bks : List LeafBlock) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  ∃ w, ShapesAt bks L (got (g 31) (24 * w)) g d w ∧ (g 31 ≠ 0 → (g 31).toNat % 8 = 0) ∧
     g 32 = BitVec.ofNat 64 8 ∧ g 33 = BitVec.ofNat 64 (24 * w)
 
 /-- The shapes where the blocks' bytes are kept, the ghosts they read as they were. -/
 theorem ShapesP.keep {L Lg : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d' : MachineData} {w : Nat}
-    {p : BitVec 64} {ks : List (Nat × Nat)} (h : ShapesP L Lg g d w p ks)
+    {p : BitVec 64} {ks : List (Nat × Nat)} (h : ShapesP bks L Lg g d w p ks)
     (hg : ∀ j ∈ [1014, 1023, 1080, 1082, 1083, 1084], g' j = g j)
-    (hk : ∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q) : ShapesP L Lg g' d' w p ks := by
+    (hk : ∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q) : ShapesP bks L Lg g' d' w p ks := by
   obtain ⟨L0, cap, hL, hblks, h63, hw, h0, hc, hpr, h1080, h1014, h1023, hbg⟩ := h
   have e : ∀ j ∈ [1014, 1023, 1080, 1082, 1083, 1084], g' j = g j := hg
   have g1084 := e 1084 (by simp)
@@ -68,14 +77,15 @@ theorem ShapesP.keep {L Lg : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64}
 
 /-- The shapes where the blocks' bytes are kept, the ghosts they read as they were. -/
 theorem ShapesAt.keep {L Lg : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d' : MachineData} {w : Nat}
-    (h : ShapesAt L Lg g d w) (hg : ∀ j ∈ [1014, 1023, 1080, 1082, 1083, 1084], g' j = g j)
-    (hk : ∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q) : ShapesAt L Lg g' d' w :=
+    (h : ShapesAt bks L Lg g d w) (hg : ∀ j ∈ [1014, 1023, 1080, 1082, 1083, 1084], g' j = g j)
+    (hk : ∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q) : ShapesAt bks L Lg g' d' w :=
   let ⟨p, ks, h⟩ := h
   ⟨p, ks, h.keep hg hk⟩
 
 /-- The shapes under a newer block. -/
 theorem ShapesAt.cons {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w : Nat}
-    (h : ShapesAt L [] g d w) (Lg Lg' : List (BitVec 64 × Nat)) (he : Lg = Lg') : ShapesAt (Lg ++ L) Lg' g d w := by
+    (h : ShapesAt bks L [] g d w) (Lg Lg' : List (BitVec 64 × Nat)) (he : Lg = Lg') : ShapesAt bks
+        (Lg ++ L) Lg' g d w := by
   obtain ⟨p, ks, L0, cap, hL, rest⟩ := h
   exact ⟨p, ks, L0, cap, by rw [hL, he]; rfl, rest⟩
 
@@ -85,12 +95,12 @@ variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {m
 /-- **The shapes** (1654 to 1659): `__rust_alloc(24 w, 8)`'s arguments. -/
 theorem e1654_1659 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1654 (BaseB rt S σ0 m0 a c1654 Q1654) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1654 (BaseB rt S σ0 m0 a c1654 (Q1654 bks)) g st (rtRel σ0.own))
     {lf : Leaf} {wl : List Write}
     (hok : leafOk c1654 (.edge c1659 7 (some [(31, .lit 8), (32, .lit 8), (33, .var 31), (34, .var 31)]) (some wl))
       lf = true) (h0 : (limOf lf.S).all (·.1 == 0) = true)
     {st' : MachineState} (hl : lf.Holds (c1654.envAt k g st.data) k st') :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1659 (BaseB rt S σ0 m0 a c1659 Q1659)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1659 (BaseB rt S σ0 m0 a c1659 (Q1659 bks))
       (gOf (sigmaOf c1654 c1659 lf.S) (c1654.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hrsA : c1654.rs = rsF ++ [] := (List.append_nil _).symm
@@ -102,7 +112,7 @@ theorem e1654_1659 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   refine edge_step h hS hA hrsA hlabA hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim h0
   obtain ⟨L0, p, ks, cap, hL, hblks, h63, h0', hc, hpr, h1080, h1014, h31, h1023, hbg⟩ := hq
-  have hsh : ShapesAt L [] g st.data (shapesOf ks).length :=
+  have hsh : ShapesAt bks L [] g st.data (shapesOf ks).length :=
     ⟨p, ks, L0, cap, hL, hblks, h63, rfl, h0', hc, hpr, h1080, h1014, h1023, hbg⟩
   refine ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
     (fun _ hq => by cases hq), (fun _ hq => by cases hq), _,
@@ -115,9 +125,10 @@ theorem e1654_1659 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 /-- **The shapes** (`c1654`): the groups' `__rust_alloc`. -/
 theorem step_c1654 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1654 (BaseB rt S σ0 m0 a c1654 Q1654) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1654 (BaseB rt S σ0 m0 a c1654 (Q1654 bks)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => ∃ g,
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1659 (BaseB rt S σ0 m0 a c1659 Q1659) g st (rtRel σ0.own)) st := by
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1659
+        (BaseB rt S σ0 m0 a c1659 (Q1659 bks)) g st (rtRel σ0.own)) st := by
   have hw := w1654_ok
   rw [w1654] at hw
   simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,
@@ -129,13 +140,13 @@ theorem step_c1654 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
 /-- **The groups' `__rust_alloc(24 w, 8)`** (1659 to 1660). -/
 theorem e1659_1660 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hral : RustAllocSpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1659 (BaseB rt S σ0 m0 a c1659 Q1659) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1659 (BaseB rt S σ0 m0 a c1659 (Q1659 bks)) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c1659 (.callTo
       { B := c1660, p := 7, res := [(.rax, 31)], σ := some [(32, .var 31), (33, .var 34)], ws := some [⟨0, 0, 8,
         .retAddr⟩], args := [(.rdi, .var 33), (.rsi, .var 32)] }) lf = true)
     {st1 : MachineState} (hl : lf.Holds (c1659.envAt k g st.data) k st1) (hstop : lf.stop = .call rustAllocLabel 1660) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1660
-      (BaseB rt S σ0 m0 a c1660 Q1660) g' st2 (rtRel σ0.own)) st1 := by
+      (BaseB rt S σ0 m0 a c1660 (Q1660 bks)) g' st2 (rtRel σ0.own)) st1 := by
   have hS : fsz ≤ S := by omega
   have hσ := leafOk_call_sigma rfl hok
   have hws := leafOk_call_ws rfl hok
@@ -196,9 +207,9 @@ theorem e1659_1660 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hra
 theorem step_c1659 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hral : RustAllocSpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1659 (BaseB rt S σ0 m0 a c1659 Q1659) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1659 (BaseB rt S σ0 m0 a c1659 (Q1659 bks)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1660
-      (BaseB rt S σ0 m0 a c1660 Q1660) g st (rtRel σ0.own)) st := by
+      (BaseB rt S σ0 m0 a c1660 (Q1660 bks)) g st (rtRel σ0.own)) st := by
   have hw := w1659_ok
   rw [w1659] at hw
   simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,

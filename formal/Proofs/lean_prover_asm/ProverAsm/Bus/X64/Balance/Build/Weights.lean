@@ -67,30 +67,38 @@ abbrev TLf (a : BalanceArgs) (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 6
   TL a L (g 1075) (fun l => g (1163 + 4 * l)) (fun l => g (1164 + 4 * l))
 
 /-- **At `β`'s draw**: the push side's `16` (ghost 40); the tuples' block (33), the layouts' offsets (`43 + 4 l`,
-their counts `44 + 4 l`) and `w`'s block (79) in `L`; the drawn `w` in its block, `β` in ghosts 128 to 130. -/
+their counts `44 + 4 l`) and `w`'s block (79) in `L`; the drawn `w` in its block, `β` in ghosts 128 to 130; the
+layouts' offsets in memory. -/
 def Q776 (a : BalanceArgs) : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop :=
   fun _ L g d => g 40 = BitVec.ofNat 64 16 ∧ TL a L (g 33) (fun l => g (43 + 4 * l)) (fun l => g (44 + 4 * l)) ∧
-    (g 79, 384) ∈ L ∧ WtsAt a 0 d.dmem (g 79) ∧ LimbsAt (drawn a 16) g 128
+    (g 79, 384) ∈ L ∧ WtsAt a 0 d.dmem (g 79) ∧ LimbsAt (drawn a 16) g 128 ∧ OV a 43 g d.dmem
+
+/-- **The 384 bytes at ghost `r` apart from the layouts' offsets.** -/
+def OA (a : BalanceArgs) (r : Nat) (g : Nat → BitVec 64) : Prop :=
+  ∀ l < 3, sideBs a l ≠ [] → Apart (g r) 384 (g (1163 + 4 * l)) (8 * (sideBs a l).length)
 
 /-- **After `count_weights`' `malloc(384)`** (779): RAX (ghost 31) null or a block of `L`; R13 (34) `16`, the
 frame's bound `2^59 - 1` (1008); `TLf`; R12 (33) `w`'s block in `L`; RBP (32) and R15 (36) the pull side's count and
 slice, the frame's `16`, `56` and `208(%rsp)` (1002, 1007, 1026) the count side's slice, the push side's count and
-slice; RAX's block apart from `w`'s; the drawn `w` in its block, `β` at `1216(%rsp)` (1152 to 1154). -/
+slice; RAX's block apart from `w`'s and the offsets; the drawn `w` in its block, `β` at `1216(%rsp)` (1152 to
+1154); the layouts' offsets in memory. -/
 def Q779 (a : BalanceArgs) : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop :=
   fun _ L g d =>
-  (g 31 = 0 ∨ (g 31, 384) ∈ L ∧ Apart (g 31) 384 (g 33) 384) ∧ g 34 = BitVec.ofNat 64 16 ∧
+  (g 31 = 0 ∨ (g 31, 384) ∈ L ∧ Apart (g 31) 384 (g 33) 384 ∧ OA a 31 g) ∧ g 34 = BitVec.ofNat 64 16 ∧
     g 1008 = BitVec.ofNat 64 576460752303423487 ∧
     TLf a L g ∧ (g 33, 384) ∈ L ∧ g 32 = g 8 ∧ g 36 = g 2 ∧ g 1002 = g 9 ∧ g 1007 = g 3 ∧ g 1026 = g 4 ∧
-    WtsAt a 0 d.dmem (g 33) ∧ LimbsAt (drawn a 16) g 1152
+    WtsAt a 0 d.dmem (g 33) ∧ LimbsAt (drawn a 16) g 1152 ∧ OV a 1163 g d.dmem
 
 /-- **`count_weights`' block** (781): region 7 (ghost 1400) a block of `L`; R13 (33) `16`, the bound (1008);
 `TLf`; R12 (32) `w`'s block in `L`, apart from region 7; RBP (31) and R15 (35) the pull side's count and slice; the
-frame's words as at 779; the drawn `w` in its block, `β` at `1216(%rsp)`. -/
+frame's words as at 779; the drawn `w` in its block, `β` at `1216(%rsp)`; the layouts' offsets in memory, apart
+from region 7. -/
 def Q781 (a : BalanceArgs) : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop :=
   fun _ L g d =>
   (g 1400, 384) ∈ L ∧ g 33 = BitVec.ofNat 64 16 ∧ g 1008 = BitVec.ofNat 64 576460752303423487 ∧
     TLf a L g ∧ (g 32, 384) ∈ L ∧ g 31 = g 8 ∧ g 35 = g 2 ∧ g 1002 = g 9 ∧ g 1007 = g 3 ∧ g 1026 = g 4 ∧
-    Apart (g 1400) 384 (g 32) 384 ∧ WtsAt a 0 d.dmem (g 32) ∧ LimbsAt (drawn a 16) g 1152
+    Apart (g 1400) 384 (g 32) 384 ∧ WtsAt a 0 d.dmem (g 32) ∧ LimbsAt (drawn a 16) g 1152 ∧ OA a 1400 g ∧
+    OV a 1163 g d.dmem
 
 /-- `x` added to the blocks `L`, unless there. -/
 def insB (x : BitVec 64 × Nat) (L : List (BitVec 64 × Nat)) : List (BitVec 64 × Nat) :=
@@ -162,7 +170,7 @@ theorem base776 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {Q : (Nat →
     {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) cB (PSm rt σ0 m0 a Q n 17) g st (rtRel σ0.own)) :
     At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) cB (BaseE rt S σ0 m0 a [7] cB (Q776 a)) g st (rtRel σ0.own) := by
-  obtain ⟨σ, ⟨hL, -, hw, hnb, -⟩, -, hlimbs⟩ := hA.p
+  obtain ⟨σ, ⟨hL, hls, hw, hnb, -⟩, -, hlimbs⟩ := hA.p
   obtain ⟨hdf, hargs, -, -, -, h40, -, hrt, h33l, h33n, hlay⟩ := hL
   have hb8 : (cB.envAt k g st.data).base 8 = g 79 :=
     Env.base_eq (show (cB.regions g)[8]? = some (g 79, 384) by rw [Cut.regions_get, cB_rs, rsF_eq]; rfl)
@@ -239,8 +247,9 @@ theorem base776 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {Q : (Nat →
         rw [List.getElem?_eq_none hlen] at hb
         cases hb
   exact ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hdf, hargs, σ, L776 a g,
-    ⟨hrt, hA.kept, hBL, fun p hp => input_kept h hS hA cB_rs rfl hdy hp⟩, hreg, h40, hTL,
-    hsub _ (mem_insB_of (List.mem_singleton_self _)), hwts, hlimbs 16 (by decide)⟩
+    ⟨hrt, hA.kept, hBL, fun p hp => input_kept h hS hA cB_rs rfl hdy hp, hls.1, hls.2.2.2⟩, hreg, h40, hTL,
+    hsub _ (mem_insB_of (List.mem_singleton_self _)), hwts, hlimbs 16 (by decide),
+    fun l hl => (hlay l hl).2.2.2.1⟩
 
 omit [Host] in
 /-- A condition a leaf holds. -/
@@ -312,7 +321,8 @@ theorem e776 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hmal : Ma
     (by rw [show reg st1.data .rdi = _ from hl.1.regs .rdi _
       (leafOk_call_arg hok (r := .rdi) (v := .lit 384) (by simp [call776]))]; rfl)
     fun st2 σ σ1 L hs1 hreg hs2 hkeep hq => ?_).mono fun _ h => ⟨_, h⟩
-  obtain ⟨h40, hTL, h79, hwts, hβ⟩ := hq
+  obtain ⟨h40, hTL, h79, hwts, hβ, hOV⟩ := hq
+  have hnwL : ∀ x ∈ L, NoWrap x.1 x.2 := fun x hx => (hs1.2.2.1.2 x hx).2.1.2.1
   have hv : ∀ j v, (j, v) ∈ wBvs → j ≠ 31 →
       call776.ghosts cB lf.S (cB.envAt k g st.data) st2.data j = v.eval (cB.envAt k g st.data) :=
     fun j v hj h31 => gC_hasG hgv (by simp [call776, Ne.symm h31]) _ _ hj
@@ -322,6 +332,12 @@ theorem e776 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hmal : Ma
   have hlo : ∀ j < 31, call776.ghosts cB lf.S (cB.envAt k g st.data) st2.data j = g j := fun j hj =>
     gC_low hlow hex _ _ hj
   have hsub : ∀ x ∈ L, x ∈ got (reg st2.data .rax) 384 ++ L := fun x hx => List.mem_append_right _ hx
+  have ho : ∀ l < 3, call776.ghosts cB lf.S (cB.envAt k g st.data) st2.data (1163 + 4 * l) = g (43 + 4 * l) := by
+    intro l hl
+    rcases (by omega : l = 0 ∨ l = 1 ∨ l = 2) with rfl | rfl | rfl
+    · exact hv 1163 (.var 43) (by simp [wBvs]) (by decide)
+    · exact hv 1167 (.var 47) (by simp [wBvs]) (by decide)
+    · exact hv 1171 (.var 51) (by simp [wBvs]) (by decide)
   refine ⟨?_, (hv 34 (.var 40) (by simp [wBvs]) (by decide)).trans h40, hv 1008 (.lit 576460752303423487)
       (by simp [wBvs]) (by decide),
     (hTL.mono hsub).congr (hv 1075 (.var 33) (by simp [wBvs]) (by decide)) (fun l hl => ?_) (fun l hl => ?_),
@@ -336,20 +352,20 @@ theorem e776 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hmal : Ma
       rcases (by omega : kk = 0 ∨ kk = 1 ∨ kk = 2) with rfl | rfl | rfl
       · exact hv 1152 (.var 128) (by simp [wBvs]) (by decide)
       · exact hv 1153 (.var 129) (by simp [wBvs]) (by decide)
-      · exact hv 1154 (.var 130) (by simp [wBvs]) (by decide)⟩
-  · simp only [CallB.ghosts, call776, gC_rax] at h33 ⊢
+      · exact hv 1154 (.var 130) (by simp [wBvs]) (by decide),
+    (hOV.keepL (c' := 43) hnwL (fun l hl hne => (hTL.2 l hl hne).1) (fun _ _ => rfl) hk1).keepL hnwL
+      (fun l hl hne => (hTL.2 l hl hne).1) ho hkeep⟩
+  · unfold OA
+    simp only [CallB.ghosts, call776, gC_rax] at h33 ho ⊢
     by_cases h0 : reg st2.data .rax = 0
     · exact .inl h0
     · have hg : got (reg st2.data .rax) 384 = [(reg st2.data .rax, 384)] := ite_eq_right h0
       have hp := hs2.2.2.1.1
       rw [hg, List.singleton_append, List.pairwise_cons] at hp
-      refine .inr ⟨by rw [hg]; exact List.mem_cons_self, ?_⟩
-      rw [h33]
-      exact hp.1 _ h79
-  · rcases (by omega : l = 0 ∨ l = 1 ∨ l = 2) with rfl | rfl | rfl
-    · exact hv 1163 (.var 43) (by simp [wBvs]) (by decide)
-    · exact hv 1167 (.var 47) (by simp [wBvs]) (by decide)
-    · exact hv 1171 (.var 51) (by simp [wBvs]) (by decide)
+      refine .inr ⟨by rw [hg]; exact List.mem_cons_self, by rw [h33]; exact hp.1 _ h79, fun l hl hne => ?_⟩
+      rw [ho l hl]
+      exact hp.1 _ (hTL.2 l hl hne).1
+  · exact ho l hl
   · rcases (by omega : l = 0 ∨ l = 1 ∨ l = 2) with rfl | rfl | rfl
     · exact hv 1164 (.var 44) (by simp [wBvs]) (by decide)
     · exact hv 1168 (.var 48) (by simp [wBvs]) (by decide)
@@ -453,13 +469,13 @@ theorem e779_781 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat →
     simp only [List.cons_append, List.getElem?_cons_zero, Option.map_some, hlow 17 (by decide), base17 hA]
   refine edge_stepE (XA := []) (XB := [8]) h hS hA hrsA rfl hrs hpos hborn hbd hok
     (List.all_eq_true.mpr fun _ _ => rfl) hl fun σ L hs' hreg hq => ?_
-  obtain ⟨hL, hap31⟩ := hq.1.resolve_left hnz
+  obtain ⟨hL, hap31, hOA⟩ := hq.1.resolve_left hnz
   obtain ⟨x, hxL, -⟩ : ∃ x ∈ L, x = (g 31, 384) := ⟨_, hL, rfl⟩
   have hnew := (hs'.2.2.1.2 _ hL).2.1
   refine ⟨fun r b n h7 hb => ?_, fun r hr => ?_, fun r r2 b n b2 n2 h7 hne hx hb hb2 hro => ?_,
     fun q hq => ?_, fun q hq => ?_, show (_, 384) ∈ L by rw [g1400]; exact hL, ?_⟩
   rotate_right
-  · obtain ⟨-, h34, h1008, hTL, h33, h32, h36, h1002, h1007, h1026, hwts, hβ⟩ := hq
+  · obtain ⟨-, h34, h1008, hTL, h33, h32, h36, h1002, h1007, h1026, hwts, hβ, hOV⟩ := hq
     have hg : ∀ j ∈ [1008, 1075, 1163, 1164, 1167, 1168, 1171, 1172, 1002, 1007, 1026],
         gOf (sigmaOf c779 c781 lf.S) (c779.envAt k g st.data) j = g j := fun j hj => by
       rw [hσ]
@@ -471,6 +487,8 @@ theorem e779_781 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat →
         rw [hσ]
         simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hj
         rcases hj with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> rfl
+    have ho : ∀ l < 3, gOf (sigmaOf c779 c781 lf.S) (c779.envAt k g st.data) (1163 + 4 * l) = g (1163 + 4 * l) :=
+      fun l hl => by rcases (by omega : l = 0 ∨ l = 1 ∨ l = 2) with rfl | rfl | rfl <;> exact hg _ (by simp)
     refine ⟨(hs 33 (.var 34) (by simp)).trans h34, (hg 1008 (by simp)).trans h1008,
       hTL.congr (hg 1075 (by simp)) (fun l hl => ?_) (fun l hl => ?_), by rw [hs 32 (.var 33) (by simp)]; exact h33,
       (hs 31 (.var 32) (by simp)).trans (h32.trans (hlow 8 (by decide)).symm),
@@ -484,8 +502,12 @@ theorem e779_781 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat →
         exact hwts.keepL hs'.2.2.1 h33 (leaf_keepB h hS hA hreg hs'.2.2.1 hl.1 (leafOk_edge_within hok)
           (limOkE_of (leafOk_edge_low hok).1 (List.all_eq_true.mpr fun _ _ => rfl)) hfo),
       LimbsAt.of3 (g' := gOf (sigmaOf c779 c781 lf.S) (c779.envAt k g st.data)) (v := 1152) hβ
-        (by rw [hσ]; rfl) (by rw [hσ]; rfl) (by rw [hσ]; rfl)⟩
-    · rcases (by omega : l = 0 ∨ l = 1 ∨ l = 2) with rfl | rfl | rfl <;> exact hg _ (by simp)
+        (by rw [hσ]; rfl) (by rw [hσ]; rfl) (by rw [hσ]; rfl),
+      fun l hl hne => by rw [g1400, ho l hl]; exact hOA l hl hne,
+      hOV.keepL (fun x hx => (hs'.2.2.1.2 x hx).2.1.2.1) (fun l hl hne => (hTL.2 l hl hne).1) ho
+        (leaf_keepB h hS hA hreg hs'.2.2.1 hl.1 (leafOk_edge_within hok)
+          (limOkE_of (leafOk_edge_low hok).1 (List.all_eq_true.mpr fun _ _ => rfl)) hfo)⟩
+    · exact ho l hl
     · rcases (by omega : l = 0 ∨ l = 1 ∨ l = 2) with rfl | rfl | rfl <;> exact hg _ (by simp)
   · obtain rfl | rfl : r = 7 ∨ r = 8 := by have := hlen hb; omega
     · rw [hreg7, Option.some.injEq, Prod.mk.injEq] at hb
@@ -619,13 +641,19 @@ theorem PA.keep {a : BalanceArgs} {L L' : List (BitVec 64 × Nat)} {g g' : Nat �
     · rw [e (1239 + 8 * s) (by simp)]; exact hL _ h3
     · rw [e (1240 + 8 * s) (by simp)]; exact h4
 
-/-- **The columns' block** (871): RAX (ghost 31) null or the newest block of `L`, of `16 (g 36)` bytes, the tuples'
-and the weights' blocks older ones; `g 36` the columns (`g 25`) and `16`, below `2^59`; R13 (34) `16`; `PA`. -/
+/-- **The columns' block** (871): RAX (ghost 31) null or the newest block of `L`, of `16 (g 36)` bytes, the tuples',
+the weights' and the offsets' blocks older ones; `g 36` the columns (`g 25`) and `16`, below `2^59`; R13 (34) `16`;
+`PA`. -/
 def Q871 (a : BalanceArgs) : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop :=
   fun _ L g _ =>
-  (g 31 = 0 ∨ ∃ L', L = (g 31, 16 * (g 36).toNat) :: L' ∧ (g 1075, 256) ∈ L' ∧
-    ∀ s < 3, (g (1239 + 8 * s), 384) ∈ L') ∧ 0 < (g 36).toNat ∧
+  (g 31 = 0 ∨ ∃ L', L = (g 31, 16 * (g 36).toNat) :: L' ∧ (g 1075, 256) ∈ L' ∧ WL a .nil L' g) ∧
+    0 < (g 36).toNat ∧
     (g 36).toNat < 2 ^ 59 ∧ (g 36).toNat = (g 25).toNat + 16 ∧ g 34 = BitVec.ofNat 64 16 ∧ PA a L g
+
+omit [Host] in
+/-- Part A's blocks hold what `WV` reads, with no `LeafBlock` yet. -/
+theorem PA.wl {a : BalanceArgs} {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} (h : PA a L g) : WL a .nil L g :=
+  ⟨fun s hs => (h.2 s hs).2.2.1, fun l hl hne => (h.1.2 l hl hne).1, .inl rfl, fun _ hx => absurd hx List.not_mem_nil⟩
 
 /-- **A word of a table**, in a cut's region at its label: the table's (the cut's dirty ranges the frame, the result
 or born regions). -/
@@ -670,7 +698,7 @@ theorem e781 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hmal : Ma
       hasG c781 c871 [31] w781vs lf && onlyR 7 lf && wordsChk lf.S false countW) = true)
     {st1 : MachineState} (hl : lf.Holds (c781.envAt k g st.data) k st1) (hstop : lf.stop = .call "malloc" 871) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c871
-      (BaseE rt S σ0 m0 a [] c871 (WQ a (Q871 a))) g' st2 (rtRel σ0.own)) st1 := by
+      (BaseE rt S σ0 m0 a [] c871 (WQ a .nil (Q871 a))) g' st2 (rtRel σ0.own)) st1 := by
   have hS : fsz ≤ S := by omega
   simp only [Bool.and_eq_true] at hchk
   obtain ⟨⟨⟨⟨hmiss, hcond⟩, hg⟩, hon⟩, hwc⟩ := hchk
@@ -703,7 +731,7 @@ theorem e781 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hmal : Ma
       (v := Sym.bin .shl .W64 (Sym.bin .add .W64 (.var 25) (.var 33)) (.lit 4)) List.mem_cons_self)]
     show (BinOp.apply .shl .W64 (BinOp.apply .add .W64 (g 25) (g 33)) (BitVec.ofNat 64 4)).toNat = _
     rw [add_eq, shl4_apply _ (by rw [hxv]; omega), hxv]
-  obtain ⟨h1400, -, -, hTL, h32, h31, h35, h1002, h1007, h1026, hap, hwts, hβ⟩ := hq
+  obtain ⟨h1400, -, -, hTL, h32, h31, h35, h1002, h1007, h1026, hap, hwts, hβ, hOA, hOV⟩ := hq
   have hv : ∀ j v, (j, v) ∈ w781vs → j ≠ 31 →
       call781.ghosts c781 lf.S (c781.envAt k g st.data) st2.data j = v.eval (c781.envAt k g st.data) :=
     fun j v hj h31 => gC_hasG hg (by simp [call781, Ne.symm h31]) _ _ hj
@@ -717,35 +745,27 @@ theorem e781 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hmal : Ma
     rw [h36, hxv]
   have hvar : ∀ j j', (j, Sym.var j') ∈ w781vs → j ≠ 31 →
       call781.ghosts c781 lf.S (c781.envAt k g st.data) st2.data j = g j' := fun j j' hj h31 => hv j _ hj h31
+  have ho : ∀ l < 3, call781.ghosts c781 lf.S (c781.envAt k g st.data) st2.data (1163 + 4 * l) = g (1163 + 4 * l) := by
+    intro l hl
+    rcases (by omega : l = 0 ∨ l = 1 ∨ l = 2) with rfl | rfl | rfl <;> exact hvar _ _ (by simp [w781vs]) (by decide)
   have h1255 : call781.ghosts c781 lf.S (c781.envAt k g st.data) st2.data 1255 = g 1400 := by
     rw [hv 1255 (.ptr 7 0) (by simp [w781vs]) (by decide)]
     show (c781.envAt k g st.data).base 7 + BitVec.ofInt 64 0 = _
     rw [hb7, BitVec.ofInt_ofNat, BitVec.add_zero]
   -- the weights' blocks after the leaf: `w`'s kept, `count_weights`' written
   have hB1 := hs1.2.2.1
-  have hnw32 := (hB1.2 _ h32).2.1.2.1
   have hnw14 := (hB1.2 _ h1400).2.1.2.1
-  have hkw : ∀ p, InRange (g 32) 384 p → st1.data.dmem.get? p = st.data.dmem.get? p :=
-    leaf_keepZ h hS hA hreg hB1 hl.1 (leafOk_call_within hok) (limOkE_of hlim hmiss)
-      (fun p hp => inBlk_of_range h32 hnw32 hp) fun q hq => by
-        have hq7 := List.all_eq_true.mp hon q hq
-        simp only [Bool.or_eq_true, beq_iff_eq] at hq7
-        rcases hq7 with h0 | h7
-        · exact .inl h0
-        · refine .inr fun p hp ⟨q', hq', b, sz, hb, h1, h2⟩ => ?_
-          rw [List.mem_singleton] at hq'
-          subst q'
-          have hsz := List.all_eq_true.mp (limOkE_of hlim hmiss) q hq
-          simp only [Bool.and_eq_true, decide_eq_true_eq] at hsz
-          have hb' : (c781.regions g)[7]? = some (b, sz) := by rw [← h7]; exact hb
-          rw [Cut.regions_get, show c781.rs = rsF ++ [(1400, 384), (1401, 16)] from rfl, rsF_eq] at hb'
-          simp only [List.cons_append, List.nil_append, List.getElem?_cons_succ, List.getElem?_cons_zero,
-            Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb'
-          obtain ⟨rfl, rfl⟩ := hb'
-          have hs7 : sizeAt c781.toCut q.1 = 384 := by rw [h7]; rfl
-          rw [hs7] at hsz
-          exact ProverAsm.Bus.X64.Balance.not_inRange_of_apart (apart_flip hap) hnw32 hnw14
-            (by rw [inRange_iff hnw14]; dsimp only at h1 h2 ⊢; omega) hp
+  have h7 : (c781.regions g)[7]? = some (g 1400, 384) := by
+    rw [Cut.regions_get, show c781.rs = rsF ++ [(1400, 384), (1401, 16)] from rfl, rsF_eq]; rfl
+  have hk7 : ∀ {b n}, InL L b n → Apart (g 1400) 384 b n → Agree st.data.dmem st1.data.dmem b n :=
+    fun hin hap => leaf_keep7 h hS hA hreg hB1 hl.1 (leafOk_call_within hok) (limOkE_of hlim hmiss) h7 rfl hnw14 hon hin
+      hap
+  have hkw : Agree st.data.dmem st1.data.dmem (g 32) 384 := hk7 ⟨_, h32, le_refl _, le_refl _⟩ hap
+  have hO1 : OV a 1163 g st1.data.dmem := fun l hl => by
+    refine usizesAt_of_eq (hOV l hl) fun i hi => ?_
+    rw [offsets_len] at hi
+    have hne : sideBs a l ≠ [] := fun h0 => by rw [h0] at hi; exact absurd hi (Nat.not_lt_zero _)
+    exact hk7 ⟨_, (hTL.2 l hl hne).1, le_refl _, le_refl _⟩ (hOA l hl hne) i hi
   have hcount : WtsAt a 2 st1.data.dmem (g 1400) := by
     have hr8 : (c781.regions g)[8]? = some ((Kraken.Labels.label! oneLabel).toBitVec, 16) := by
       have hal := hA.m.aliases (.label ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51") 8 0 rfl
@@ -787,7 +807,9 @@ theorem e781 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hmal : Ma
     · rw [ite_eq_right (by omega), ite_eq_left h1, ite_eq_right (by omega)]; exact hl1
     · rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]; rfl
   refine ⟨⟨?_, by rw [h36']; omega, by rw [h36']; omega, by rw [h36', hlo 25 (by decide), hlen],
-    (hv 34 (.var 33) (by simp [w781vs]) (by decide)).trans h33, ?_, fun s hs => ?_⟩, fun s hs => ?_⟩
+    (hv 34 (.var 33) (by simp [w781vs]) (by decide)).trans h33, ?_, fun s hs => ?_⟩, fun s hs => ?_,
+    hO1.keepL (fun x hx => (hB1.2 x hx).2.1.2.1) (fun l hl hne => (hTL.2 l hl hne).1) ho hkeep,
+    fun j hj => absurd hj (Nat.not_lt_zero _)⟩
   · have hw3 : ∀ s < 3, (call781.ghosts c781 lf.S (c781.envAt k g st.data) st2.data (1239 + 8 * s), 384) ∈ L :=
       fun s hs => by
         rcases (by omega : s = 0 ∨ s = 1 ∨ s = 2) with rfl | rfl | rfl
@@ -797,15 +819,15 @@ theorem e781 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hmal : Ma
           rw [hvar 1247 32 (by simp [w781vs]) (by decide)]; exact h32
         · show (call781.ghosts c781 lf.S (c781.envAt k g st.data) st2.data 1255, 384) ∈ L
           rw [h1255]; exact h1400
+    have hWL : WL a .nil L (call781.ghosts c781 lf.S (c781.envAt k g st.data) st2.data) :=
+      ⟨hw3, fun l hl hne => by rw [ho l hl]; exact (hTL.2 l hl hne).1, .inl rfl, fun _ hx => absurd hx List.not_mem_nil⟩
     rw [h36', hvar 1075 1075 (by simp [w781vs]) (by decide)]
-    simp only [CallB.ghosts, call781, gC_rax] at hw3 ⊢
+    simp only [CallB.ghosts, call781, gC_rax] at hWL ⊢
     unfold got
     split
     · exact .inl ‹_›
-    · exact .inr ⟨L, rfl, hTL.1, hw3⟩
-  · refine (hTL.mono hsub).congr (hvar 1075 1075 (by simp [w781vs]) (by decide)) (fun l hl => ?_) (fun l hl => ?_)
-    · rcases (by omega : l = 0 ∨ l = 1 ∨ l = 2) with rfl | rfl | rfl <;>
-        exact hvar _ _ (by simp [w781vs]) (by decide)
+    · exact .inr ⟨L, rfl, hTL.1, hWL⟩
+  · refine (hTL.mono hsub).congr (hvar 1075 1075 (by simp [w781vs]) (by decide)) ho (fun l hl => ?_)
     · rcases (by omega : l = 0 ∨ l = 1 ∨ l = 2) with rfl | rfl | rfl <;>
         exact hvar _ _ (by simp [w781vs]) (by decide)
   · rcases (by omega : s = 0 ∨ s = 1 ∨ s = 2) with rfl | rfl | rfl
@@ -823,8 +845,7 @@ theorem e781 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hmal : Ma
       rw [h1255]
       exact hsub _ h1400
   · -- `WV`: the weights kept across `malloc`, `β` from `1216(%rsp)`
-    have hw0 : WtsAt a 0 st1.data.dmem (g 32) := hwts.keep fun i hi => hkw _ (ProverAsm.Transcript.X64Tier.inRange_add
-        _ hi)
+    have hw0 : WtsAt a 0 st1.data.dmem (g 32) := hwts.keep hkw
     rcases (by omega : s = 0 ∨ s = 1 ∨ s = 2) with rfl | rfl | rfl
     · refine ⟨?_, LimbsAt.move hβ fun kk hk => ?_⟩
       · rw [hvar 1239 32 (by simp [w781vs]) (by decide)]
@@ -847,7 +868,7 @@ theorem step_c781 (hp : Placed code k) (hmal : MallocSpec rt Sr) (h : BalanceInp
     (hSr : Sr + fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c781 (BaseE rt S σ0 m0 a [8] c781 (Q781 a)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
-      c871 (BaseE rt S σ0 m0 a [] c871 (WQ a (Q871 a))) g st (rtRel σ0.own)) st := by
+      c871 (BaseE rt S σ0 m0 a [] c871 (WQ a .nil (Q871 a))) g st (rtRel σ0.own)) st := by
   have hw := w781_ok
   have hc := w781_chk
   rw [w781] at hw hc

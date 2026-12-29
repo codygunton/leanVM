@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Balance.Build.Copy
+public import ProverAsm.Bus.X64.Balance.Build.LeafVals
 public import ProverAsm.Bus.X64.Balance.ShapeKit
 
 /-!
@@ -10,9 +11,10 @@ Each side `s` (`c915 s`) first sums its blocks' sizes `2^κ` (the loops 955, 102
 time), reading each block's `kappa` through region 7, a range of the side's blocks, an entry region; then its blocks
 (`c1065 s`). Every cut carries `SQ`: part A's facts (`PA`) and the blocks' `Vec` (`VecI`: its length at most its
 capacity, its buffer of `88` bytes an entry a block of `L` unless the capacity is `0`). A side with no blocks goes on
-to the next side's head; after the last side, the levels' cut `c1195` with `QL scanM none`, the push side's three
+to the next side's head; after the last side, the levels' cut `c1195` with `QL (blkM lbs) none`, the push side's three
 framework blocks having made the `Vec` nonempty.
 
+- `VG`: the `Vec` holds the `LeafBlock`s of `V`; `blkM`: what the levels keep of its buffer, for part B;
 - `e889`: the `Vec` empty at side 0's head;
 - `edge_in7`: an edge whose one new region (7) is a range of a side's blocks.
 
@@ -28,6 +30,7 @@ open ProverAsm.Bus.X64.LayoutOf.DyingNext (cmp_eq cmp_ult add_eq sub_eq mul_eq a
 open ProverX64V3Clmul.Bus.LeafProveBalance (code)
 open LeanVM.Parameters (E)
 open ProverAsm.Transcript.X64Tier (LimbsAt)
+open ProverAsm.Contract.Bus.Callees (LeafBlockAt)
 
 @[expose] public section
 
@@ -38,22 +41,29 @@ def VecI (a : BalanceArgs) (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64)
   (g 1002).toNat ≤ (g 1081).toNat ∧ 88 * (g 1081).toNat < 2 ^ 63 ∧
     ((g 1081).toNat = 0 ∨ ∃ L1 L2, L = L1 ++ (g 1082, 88 * (g 1081).toNat) :: L2 ∧ PA a L2 g)
 
-/-- **What every cut of the sides' loop carries**: `PA`, the blocks' `Vec`, `8(%rsp)` its buffer. -/
-def SQ (a : BalanceArgs) (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) : Prop :=
-  PA a L g ∧ VecI a L g ∧ g 1001 = g 1082
+/-- **The `Vec`'s contents are `V`**: its buffer and length `V`'s, `V`'s terms' blocks blocks of `L` other than the
+buffer. -/
+def VG (V : BlkV) (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) : Prop :=
+  g 1082 = V.p ∧ (g 1002).toNat = V.lbs.length ∧ ∀ x ∈ V.X, x ∈ L ∧ x ≠ (g 1082, 88 * (g 1081).toNat)
+
+/-- **What every cut of the sides' loop carries**: `PA`, the blocks' `Vec`, `8(%rsp)` its buffer, its contents `V`. -/
+def SQ (a : BalanceArgs) (V : BlkV) (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) : Prop :=
+  PA a L g ∧ VecI a L g ∧ g 1001 = g 1082 ∧ VG V L g
 
 /-- Side `s`'s blocks' count. -/
 abbrev len (a : BalanceArgs) (s : Nat) : Nat := (sideBs a s).length
 
 /-- **At side `s`'s head** (915): `SQ`; `664(%rsp)` the `Vec`'s length; past side 0 the `Vec` nonempty; R9 (ghost
 32) `r9max`. -/
-def Q915 (a : BalanceArgs) (s : Nat) : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop :=
-  fun _ L g _ => SQ a L g ∧ g 1083 = g 1002 ∧ (s = 0 ∨ 1 ≤ (g 1002).toNat) ∧ g 32 = BitVec.ofNat 64 r9max
+def Q915 (a : BalanceArgs) (V : BlkV) (s : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop :=
+  fun _ L g _ => SQ a V L g ∧ g 1083 = g 1002 ∧ (s = 0 ∨ 1 ≤ (g 1002).toNat) ∧ g 32 = BitVec.ofNat 64 r9max
 
 /-- The facts of side `s`'s sizes' loops: `SQ`; RAX (31) the side's count `n`, RBX (32) its slice, R12 (`r12`) the
 weights' count, `104(%rsp)` (1013) the weights, R9 (`r9`) `r9max`. -/
-def LQ (a : BalanceArgs) (s : Nat) (r9 r12 : Nat) (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) : Prop :=
-  SQ a L g ∧ (g 31).toNat = len a s ∧ g 32 = g (ptrG s) ∧ g r9 = BitVec.ofNat 64 r9max ∧ g r12 = g (1240 + 8 * s) ∧
+def LQ (a : BalanceArgs) (V : BlkV) (s : Nat) (r9 r12 : Nat) (L : List (BitVec 64 × Nat))
+    (g : Nat → BitVec 64) : Prop :=
+  SQ a V L g ∧ (g 31).toNat = len a s ∧ g 32 = g (ptrG s) ∧ g r9 = BitVec.ofNat 64 r9max ∧ g r12 = g (1240 + 8 * s) ∧
     g 1013 = g (1239 + 8 * s)
 
 /-- `x mod 16`, or `16` for a multiple of `16`. -/
@@ -64,35 +74,96 @@ def m4 (n : Nat) : Nat := if n % 4 = 0 then 4 else n % 4
 
 /-- **The 16-wide loop's head** (955): RDX (34) `m16 n`, RCX (33) `n - m16 n`, R8 (35) the blocks left `r8`, past
 `m16 n` by a multiple of 16; region 7 (1410) from block `n - r8`'s `kappa`, RSI (1420) 600 past it. -/
-def Q955 (a : BalanceArgs) (s : Nat) : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop :=
-  fun _ L g _ => LQ a s 36 38 L g ∧ (g 34).toNat = m16 (len a s) ∧ (g 33).toNat = len a s - m16 (len a s) ∧
+def Q955 (a : BalanceArgs) (V : BlkV) (s : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop :=
+  fun _ L g _ => LQ a V s 36 38 L g ∧ (g 34).toNat = m16 (len a s) ∧ (g 33).toNat = len a s - m16 (len a s) ∧
     m16 (len a s) < (g 35).toNat ∧ (g 35).toNat ≤ len a s ∧ ((g 35).toNat - m16 (len a s)) % 16 = 0 ∧
     g 1410 = g 32 + BitVec.ofNat 64 (24 + 40 * (len a s - (g 35).toNat)) ∧ g 1420 = g 1410 + BitVec.ofNat 64 600
 
 /-- **The 4-wide loop's head** (1026): RCX (33) `n - m4 n`, `k` blocks left before it (`-RDX`, 34), a multiple of
 4; region 7 (1410) from block `n - m4 n - k`'s `kappa`, RSI (1420) 120 past it. -/
-def Q1026 (a : BalanceArgs) (s : Nat) : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop :=
-  fun _ L g _ => LQ a s 35 37 L g ∧ (g 33).toNat = len a s - m4 (len a s) ∧ ∃ k, 4 ≤ k ∧ k % 4 = 0 ∧
+def Q1026 (a : BalanceArgs) (V : BlkV) (s : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop :=
+  fun _ L g _ => LQ a V s 35 37 L g ∧ (g 33).toNat = len a s - m4 (len a s) ∧ ∃ k, 4 ≤ k ∧ k % 4 = 0 ∧
     k ≤ len a s - m4 (len a s) ∧ g 34 = 0 - BitVec.ofNat 64 k ∧
     g 1410 = g 32 + BitVec.ofNat 64 (24 + 40 * (len a s - m4 (len a s) - k)) ∧ g 1420 = g 1410 + BitVec.ofNat 64 120
 
 /-- **The scalar loop's head** (1052): RDX (33) the blocks left, at least one; region 7 (1410) block `n - RDX`'s
 `kappa`. -/
-def Q1052 (a : BalanceArgs) (s : Nat) : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop :=
-  fun _ L g _ => LQ a s 35 37 L g ∧ 1 ≤ (g 33).toNat ∧ (g 33).toNat ≤ len a s ∧
+def Q1052 (a : BalanceArgs) (V : BlkV) (s : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop :=
+  fun _ L g _ => LQ a V s 35 37 L g ∧ 1 ≤ (g 33).toNat ∧ (g 33).toNat ≤ len a s ∧
     g 1410 = g 32 + BitVec.ofNat 64 (24 + 40 * (len a s - (g 33).toNat))
 
 /-- **The blocks' loop's head** (1065) at block `b` (RBP, 31) of side `s`: `SQ`; R9 (32) `r9max`, R12 (34) the
 weights' count, `104(%rsp)` the weights; region 8 (1412) the block, region 7 (1411) its offset in layout `s`'s
-offsets; `232(%rsp)` (1029) past the side's blocks. -/
-def Q1065 (a : BalanceArgs) (s : Nat) : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop :=
-  fun _ L g _ => SQ a L g ∧ g 32 = BitVec.ofNat 64 r9max ∧ g 34 = g (1240 + 8 * s) ∧ g 1013 = g (1239 + 8 * s) ∧
+offsets; `232(%rsp)` (1029) past the side's blocks; the `LeafBlock`s so far those before
+block `b`. -/
+def Q1065 (a : BalanceArgs) (V : BlkV) (s : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop :=
+  fun _ L g _ => SQ a V L g ∧ g 32 = BitVec.ofNat 64 r9max ∧ g 34 = g (1240 + 8 * s) ∧ g 1013 = g (1239 + 8 * s) ∧
     (g 31).toNat < len a s ∧ g 1412 = g (ptrG s) + BitVec.ofNat 64 (40 * (g 31).toNat) ∧
     g 1411 = g (1163 + 4 * s) + BitVec.ofNat 64 (8 * (g 31).toNat) ∧
-    g 1029 = g (ptrG s) + BitVec.ofNat 64 (40 * len a s)
+    g 1029 = g (ptrG s) + BitVec.ofNat 64 (40 * len a s) ∧ V.lbs = lbsUp a s (g 31).toNat
+
+/-- **The bounds on the leaf blocks** that part B reads: at most `201`, each `kappa` below 64, at most `2 ^ 40` terms
+each. -/
+def LbsOk (lbs : List ProverAsm.Model.Bus.Leaves.LeafBlock) : Prop :=
+  lbs.length ≤ 201 ∧ ∀ b ∈ lbs, b.kappa < 64 ∧ b.terms.size ≤ 2 ^ 40
+
+/-- **What the levels keep of the blocks' buffer**: it holds the model's blocks `lbs`, with their bounds. -/
+def blkM (lbs : List ProverAsm.Model.Bus.Leaves.LeafBlock) (L : List (BitVec 64 × Nat)) (d : DataMem)
+    (p : BitVec 64) (ks : List (Nat × Nat)) : Prop :=
+  LBsOf L d p ks lbs ∧ (∀ x ∈ ks, x.1 < 64) ∧ ks.length ≤ 201
+
+theorem off_add_off (p : BitVec 64) (i j : Nat) : off (off p i) j = off p (i + j) := by
+  rw [off, off, off, BitVec.add_assoc, ← BitVec.ofNat_add]
+
+/-- The blocks' `(kappa, rows)` from their `LeafBlock`s. -/
+theorem LBsOf.kr {L : List (BitVec 64 × Nat)} {d : DataMem} {p : BitVec 64} {ks : List (Nat × Nat)}
+    {lbs : List ProverAsm.Model.Bus.Leaves.LeafBlock} (h : LBsOf L d p ks lbs) : KRAt d p ks := by
+  obtain ⟨-, hnw, hks, -, tps, hb⟩ := h
+  refine ⟨hnw, fun j hj => ?_⟩
+  subst hks
+  rw [List.length_map] at hj
+  obtain ⟨-, -, -, h3, h4, -⟩ := (hb j hj).1
+  rw [off_add_off] at h3 h4
+  simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hj, Option.map_some,
+    Option.getD_some]
+  exact ⟨h3, h4⟩
+
+theorem blkM_inv (lbs : List ProverAsm.Model.Bus.Leaves.LeafBlock) : BufInv (blkM lbs) where
+  keep hk h := ⟨h.1.keep hk, h.2⟩
+  mono hL h := ⟨h.1.mono hL, h.2⟩
+  kr h := h.1.kr
+
+/-- **The blocks' buffer at the levels** from `V`'s contents. -/
+theorem blkM_of {a : BalanceArgs} {V : BlkV} {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : DataMem}
+    (hok : LbsOk V.lbs) (hW : WL a V L g) (hnw : ∀ x ∈ L, NoWrap x.1 x.2) (hV : LV V d) (hne : V.lbs ≠ []) :
+    blkM V.lbs L d V.p (V.lbs.map fun b => (b.kappa, b.rows)) := by
+  have hp := hW.2.2.1.resolve_left hne
+  refine ⟨⟨by rw [List.length_map]; exact hp, by rw [List.length_map]; exact hp.nowrap hnw, rfl,
+    fun b hb => (hok.2 b hb).2, ?_⟩, fun x hx => ?_, by rw [List.length_map]; exact hok.1⟩
+  · have hc : ∀ j, ∃ tp, ∀ h : j < V.lbs.length, LeafBlockAt d (off V.p (88 * j)) tp V.lbs[j] ∧
+        (0 < V.lbs[j].terms.size → InL V.X tp (48 * V.lbs[j].terms.size)) ∧ NoWrap tp (48 * V.lbs[j].terms.size) :=
+      fun j => by
+        by_cases h : j < V.lbs.length
+        · obtain ⟨tp, ht⟩ := hV j h
+          exact ⟨tp, fun _ => ht⟩
+        · exact ⟨0, fun h' => absurd h' h⟩
+    choose tps ht using hc
+    exact ⟨tps, fun j hj => ⟨(ht j hj).1, fun h0 => ((ht j hj).2.1 h0).mono hW.2.2.2, (ht j hj).2.2⟩⟩
+  · obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hx
+    exact (hok.2 b hb).1
+
+/-- **Part B's facts at the scan's head** from the levels'. -/
+theorem Q1584A.blk {lbs : List ProverAsm.Model.Bus.Leaves.LeafBlock} {σ : RtState} {L : List (BitVec 64 × Nat)}
+    {g : Nat → BitVec 64} {d : MachineData} (h : Q1584A (blkM lbs) σ L g d) : Q1584 lbs 0 σ L g d := by
+  obtain ⟨p, ks, hs, h32, h33, h31, h82, h83, hM, h64, h201⟩ := h
+  exact ⟨p, ks, hs, h32, h33, h31, h82, h83, hM, h64, h201⟩
 
 section
-variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData} {k : Nat}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData} {k : Nat} {V : BlkV}
 
 /-! ## Ghosts, values -/
 
@@ -101,24 +172,28 @@ theorem keepA_sub : ∀ j ∈ keepA, j ∈ keepS := fun _ hj => List.mem_append_
 
 omit [Host] in
 /-- `SQ` under ghosts that agree on `keepS` and below 31. -/
-theorem SQ.keep {a : BalanceArgs} {L : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} (h : SQ a L g)
-    (hk : ∀ j ∈ keepS, g' j = g j) (hlo : ∀ j < 31, g' j = g j) : SQ a L g' := by
-  obtain ⟨hPA, ⟨h1, h2, h3⟩, h4⟩ := h
+theorem SQ.keep {a : BalanceArgs} {V : BlkV} {L : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} (h : SQ a V L g)
+    (hk : ∀ j ∈ keepS, g' j = g j) (hlo : ∀ j < 31, g' j = g j) : SQ a V L g' := by
+  obtain ⟨hPA, ⟨h1, h2, h3⟩, h4, h5⟩ := h
   have e : ∀ j ∈ [1001, 1002, 1081, 1082], g' j = g j := fun j hj => hk j (List.mem_append_right _ hj)
-  refine ⟨hPA.keep (fun x hx => hx) (fun j hj => hk j (keepA_sub j hj)) hlo, ?_, ?_⟩
+  refine ⟨hPA.keep (fun x hx => hx) (fun j hj => hk j (keepA_sub j hj)) hlo, ?_, ?_, ?_⟩
   · unfold VecI
     rw [e 1002 (by simp), e 1081 (by simp), e 1082 (by simp)]
     refine ⟨h1, h2, h3.imp_right fun ⟨L1, L2, hL, hP⟩ => ⟨L1, L2, hL, ?_⟩⟩
     exact hP.keep (fun x hx => hx) (fun j hj => hk j (keepA_sub j hj)) hlo
   · rw [e 1001 (by simp), e 1082 (by simp)]
     exact h4
+  · unfold VG
+    rw [e 1002 (by simp), e 1081 (by simp), e 1082 (by simp)]
+    exact h5
 
 omit [Host] in
 /-- `SQ` with more, newer blocks. -/
-theorem SQ.app {a : BalanceArgs} {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} (h : SQ a L g)
-    (Lx : List (BitVec 64 × Nat)) : SQ a (Lx ++ L) g := by
-  obtain ⟨hPA, ⟨h1, h2, h3⟩, h4⟩ := h
-  refine ⟨hPA.keep (fun x hx => List.mem_append_right _ hx) (fun _ _ => rfl) (fun _ _ => rfl), ⟨h1, h2, ?_⟩, h4⟩
+theorem SQ.app {a : BalanceArgs} {V : BlkV} {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} (h : SQ a V L g)
+    (Lx : List (BitVec 64 × Nat)) : SQ a V (Lx ++ L) g := by
+  obtain ⟨hPA, ⟨h1, h2, h3⟩, h4, h5, h6, h7⟩ := h
+  refine ⟨hPA.keep (fun x hx => List.mem_append_right _ hx) (fun _ _ => rfl) (fun _ _ => rfl), ⟨h1, h2, ?_⟩, h4, h5,
+    h6, fun x hx => ⟨List.mem_append_right _ (h7 x hx).1, (h7 x hx).2⟩⟩
   exact h3.imp_right fun ⟨L1, L2, hL, hP⟩ => ⟨Lx ++ L1, L2, by rw [hL, List.append_assoc], hP⟩
 
 omit [Host] in
@@ -147,13 +222,25 @@ theorem wv_keep {A B : Cut2} {vs : List (Nat × Sym)} {lf : Leaf} (hg : hasG A B
   fun j hj => gS hg _ (hvs j (keepA_wv j hj))
 
 omit [Host] in
-/-- **The weights' blocks are blocks of `L`** at a cut that carries `SQ`. -/
-theorem SQ.wts {a : BalanceArgs} {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} (h : SQ a L g) :
-    ∀ s < 3, (g (1239 + 8 * s), 384) ∈ L := fun s hs => (h.1.2 s hs).2.2.1
+/-- **The blocks of `L` hold what `WV` reads** at a cut that carries the `Vec`'s facts. -/
+theorem vec_wl {a : BalanceArgs} {V : BlkV} {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} (hP : PA a L g)
+    (hV : VecI a L g) (hG : VG V L g) : WL a V L g := by
+  refine ⟨hP.wl.1, hP.wl.2.1, ?_, fun x hx => (hG.2.2 x hx).1⟩
+  rcases hV.mem with h0 | hx
+  · exact .inl (List.eq_nil_of_length_eq_zero (by have := hV.1; have := hG.2.1; omega))
+  · refine .inr ⟨_, hx, by rw [hG.1], ?_⟩
+    have := hV.1
+    rw [← hG.1, ← hG.2.1]
+    dsimp only
+    omega
 
 omit [Host] in
-theorem sq_wts {a : BalanceArgs} {s : Nat} :
-    ∀ σ L g d, Q915 a s σ L g d → ∀ t < 3, (g (1239 + 8 * t), 384) ∈ L := fun _ _ _ _ hq => hq.1.wts
+theorem SQ.wts {a : BalanceArgs} {V : BlkV} {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} (h : SQ a V L g) :
+    WL a V L g := vec_wl h.1 h.2.1 h.2.2.2
+
+omit [Host] in
+theorem sq_wts {a : BalanceArgs} {V : BlkV} {s : Nat} : ∀ σ L g d, Q915 a V s σ L g d → WL a V L g :=
+  fun _ _ _ _ hq => hq.1.wts
 
 /-- **The side's `β` in ghosts 1142 to 1144** after an edge whose `hasG` check keeps them. -/
 theorem beta_keep {A B : Cut2} {vs : List (Nat × Sym)} {lf : Leaf} (hg : hasG A B [] vs lf = true)
@@ -381,13 +468,13 @@ theorem edge_in7 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {A B : Cut2}
 /-- **To side 0's head** (889 to 915): the blocks' `Vec` empty. -/
 theorem e889 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c889 (BaseE rt S σ0 m0 a [7, 8] c889 (WQ a (QPA a))) g st
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c889 (BaseE rt S σ0 m0 a [7, 8] c889 (WQ a .nil (QPA a))) g st
       (rtRel σ0.own))
     {lf : Leaf} {σo : Option (List (Nat × Sym))} {wo : Option (List Write)}
     (hok : leafOk c889 (.edge (c915 0) 7 σo wo) lf = true)
     (hchk : (missesR [7, 8] lf && hasG c889 (c915 0) [] w889vs lf && frameOnly lf) = true)
     {st' : MachineState} (hl : lf.Holds (c889.envAt k g st.data) k st') :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c915 0) (BaseE rt S σ0 m0 a [] (c915 0) (WQ a (Q915 a 0)))
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c915 0) (BaseE rt S σ0 m0 a [] (c915 0) (WQ a .nil (Q915 a .nil 0)))
       (gOf (sigmaOf c889 (c915 0) lf.S) (c889.envAt k g st.data)) st' (rtRel σ0.own) := by
   simp only [Bool.and_eq_true] at hchk
   obtain ⟨⟨hmiss, hg⟩, hfo⟩ := hchk
@@ -401,13 +488,15 @@ theorem e889 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → Bit
     fun j hj => hv j (.var j) (List.mem_append_right _ (keepV_mem j hj))
   have h1002 := hv 1002 (.lit 0) (by simp [w889vs])
   have h1081 := hv 1081 (.lit 0) (by simp [w889vs])
-  refine ⟨⟨⟨hq.keep (fun x hx => hx) hk hlow, ⟨?_, ?_, .inl ?_⟩, ?_⟩, ?_, .inl rfl,
-    hv 32 (.lit r9max) (by simp [w889vs])⟩, WV.edge h hS hA hreg hs'.2.2.1 hok hmiss hl (frameOnly_z hfo)
-      (fun s hs => (hq.2 s hs).2.2.1) (fun j hj => hk _ (keepA_wv _ hj)) hwv⟩
+  refine ⟨⟨⟨hq.keep (fun x hx => hx) hk hlow, ⟨?_, ?_, .inl ?_⟩, ?_, hv 1082 (.lit 8) (by simp [w889vs]), ?_,
+    fun _ hx => absurd hx List.not_mem_nil⟩, ?_, .inl rfl,
+    hv 32 (.lit r9max) (by simp [w889vs])⟩, WV.edge h hS hA hreg hs'.2.2.1 hok hmiss hl hfo (PA.wl hq)
+      (fun j hj => hk _ (keepA_wv _ hj)) hwv⟩
   · rw [h1002, h1081]
   · rw [h1081]; show 88 * (BitVec.ofNat 64 0).toNat < 2 ^ 63; decide
   · rw [h1081]; rfl
   · rw [hv 1001 (.lit 8) (by simp [w889vs]), hv 1082 (.lit 8) (by simp [w889vs])]
+  · rw [h1002]; rfl
   · rw [hv 1083 (.lit 0) (by simp [w889vs]), h1002]
 
 /-! ## A side's head -/

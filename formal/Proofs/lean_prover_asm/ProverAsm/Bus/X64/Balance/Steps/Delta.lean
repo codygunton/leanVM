@@ -27,6 +27,8 @@ open ProverAsm.Bus.X64.LayoutOf.DyingNext (load_usize)
 
 @[expose] public section
 
+variable {bks : List LeafBlock} {i j t e n : Nat}
+
 /-! ## The model -/
 
 /-- **Limb `k` of a sum** is the XOR of the summands' limbs `k`. -/
@@ -251,10 +253,10 @@ theorem term_of_words {d : DataMem} {a tag f8 f16 : BitVec 64} {s : Source} {c :
 /-- **Window `j`'s context**: the group (`GS'`) in the blocks `L1` of capacity `cap` at `96(%rsp)` (1012); `filled`
 the model's group's first `j + 1` blocks in the blocks `Lf`, `j + 1` at `2104(%rsp)` (1262); `n - j` at `608(%rsp)`
 (1076); `group[j]`'s address at `240(%rsp)` (1029). -/
-def WinC (L1 Lf : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) (w i : Nat)
+def WinC (bks : List LeafBlock) (L1 Lf : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) (w i : Nat)
     (Ln : List (BitVec 64 × Nat)) (ns : List (List LeafBlock)) (p : BitVec 64) (ks : List (Nat × Nat)) (cap : Nat)
     (xs : List Nat) (bs : List LeafBlock) (tq : Nat → BitVec 64) (j : Nat) : Prop :=
-  GS' L1 g d w i Ln ns p ks cap xs bs tq ∧ g 1012 = BitVec.ofNat 64 cap ∧
+  GS' bks L1 g d w i Ln ns p ks cap xs bs tq ∧ g 1012 = BitVec.ofNat 64 cap ∧
     FilledIn Lf d.dmem (g 1261) (g 1260).toNat ((filledOf bs).take (j + 1)) ∧ g 1262 = BitVec.ofNat 64 (j + 1) ∧
     j + 1 < bs.length ∧ g 1076 = BitVec.ofNat 64 (bs.length - j) ∧ g 1029 = BitVec.ofNat 64 (xs.getD j 0)
 
@@ -265,9 +267,9 @@ def winCG : List Nat := gsG' ++ [1012, 1029, 1076, 1260, 1261, 1262]
 theorem WinC.keep {L1 Lf : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d' : MachineData} {w i : Nat}
     {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
     {xs : List Nat} {bs : List LeafBlock} {tq : Nat → BitVec 64} {j : Nat}
-    (h : WinC L1 Lf g d w i Ln ns p ks cap xs bs tq j) (hg : ∀ q ∈ winCG, g' q = g q)
+    (h : WinC bks L1 Lf g d w i Ln ns p ks cap xs bs tq j) (hg : ∀ q ∈ winCG, g' q = g q)
     (hnw : ∀ x ∈ Lf, NoWrap x.1 x.2) (h1 : ∀ q, InBlk L1 q → d'.dmem.get? q = d.dmem.get? q)
-    (hf : ∀ q, InBlk Lf q → d'.dmem.get? q = d.dmem.get? q) : WinC L1 Lf g' d' w i Ln ns p ks cap xs bs tq j := by
+    (hf : ∀ q, InBlk Lf q → d'.dmem.get? q = d.dmem.get? q) : WinC bks L1 Lf g' d' w i Ln ns p ks cap xs bs tq j := by
   obtain ⟨hG, h12, hF, h62, hj, h76, h29⟩ := h
   refine ⟨hG.keep (fun q hq => hg q (List.mem_append_left _ hq)) h1, (hg 1012 (by simp [winCG])).trans h12, ?_,
     (hg 1262 (by simp [winCG])).trans h62, hj, (hg 1076 (by simp [winCG])).trans h76,
@@ -279,7 +281,7 @@ theorem WinC.keep {L1 Lf : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {
 theorem WinC.slot {L1 Lf : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w i : Nat}
     {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
     {xs : List Nat} {bs : List LeafBlock} {tq : Nat → BitVec 64} {j : Nat}
-    (h : WinC L1 Lf g d w i Ln ns p ks cap xs bs tq j) : InL L1 (off (g 1020) (8 * (j + 1))) 8 := by
+    (h : WinC bks L1 Lf g d w i Ln ns p ks cap xs bs tq j) : InL L1 (off (g 1020) (8 * (j + 1))) 8 := by
   obtain ⟨hG, -, -, -, hj, -, -⟩ := h
   have hxl : bs.length = xs.length := hG.2.1.1
   obtain ⟨L2, hL1, -, -, hle, -, hnwb, -⟩ := hG.1
@@ -289,10 +291,10 @@ theorem WinC.slot {L1 Lf : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d :
 
 /-- **The delta's loop's context**, term `t` of `group[j + 1]`'s `n` next (`t < n`): window `j`'s (`WinC`), its pair's
 slot at `104(%rsp)` (1013); `group[j + 1]`'s address at `192(%rsp)` (1024), its terms' end at `8(%rsp)` (1001). -/
-def DeltaC (L1 Lf : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) (w i : Nat)
+def DeltaC (bks : List LeafBlock) (L1 Lf : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) (w i : Nat)
     (Ln : List (BitVec 64 × Nat)) (ns : List (List LeafBlock)) (p : BitVec 64) (ks : List (Nat × Nat)) (cap : Nat)
     (xs : List Nat) (bs : List LeafBlock) (tq : Nat → BitVec 64) (j t : Nat) : Prop :=
-  WinC L1 Lf g d w i Ln ns p ks cap xs bs tq j ∧ g 1013 = off (g 1020) (8 * j) ∧
+  WinC bks L1 Lf g d w i Ln ns p ks cap xs bs tq j ∧ g 1013 = off (g 1020) (8 * j) ∧
     g 1024 = BitVec.ofNat 64 (xs.getD (j + 1) 0) ∧ t < (bs.getD (j + 1) default).terms.size ∧
     g 1001 = off (tq (j + 1)) (48 * (bs.getD (j + 1) default).terms.size)
 
@@ -302,10 +304,10 @@ def deltaCG : List Nat := winCG ++ [1001, 1013, 1024]
 theorem DeltaC.keep {L1 Lf : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d' : MachineData} {w i : Nat}
     {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
     {xs : List Nat} {bs : List LeafBlock} {tq : Nat → BitVec 64} {j t : Nat}
-    (h : DeltaC L1 Lf g d w i Ln ns p ks cap xs bs tq j t) (hg : ∀ q ∈ deltaCG, g' q = g q)
+    (h : DeltaC bks L1 Lf g d w i Ln ns p ks cap xs bs tq j t) (hg : ∀ q ∈ deltaCG, g' q = g q)
     (hnw : ∀ x ∈ Lf, NoWrap x.1 x.2) (h1 : ∀ q, InBlk L1 q → d'.dmem.get? q = d.dmem.get? q)
     (hf : ∀ q, InBlk Lf q → d'.dmem.get? q = d.dmem.get? q) :
-    DeltaC L1 Lf g' d' w i Ln ns p ks cap xs bs tq j t := by
+    DeltaC bks L1 Lf g' d' w i Ln ns p ks cap xs bs tq j t := by
   obtain ⟨hW, h13, h24, ht, h01⟩ := h
   exact ⟨hW.keep (fun q hq => hg q (List.mem_append_left _ hq)) hnw h1 hf,
     by rw [hg 1013 (by simp [deltaCG]), hg 1020 (by simp [deltaCG, winCG, gsG']), h13],
@@ -338,10 +340,10 @@ bytes. -/
 theorem DeltaC.keepT {Ld Lf L1 : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d' : MachineData} {w i : Nat}
     {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
     {xs : List Nat} {bs : List LeafBlock} {tq : Nat → BitVec 64} {j t : Nat} {ts : Array Term}
-    (hC : DeltaC L1 Lf g d w i Ln ns p ks cap xs bs tq j t) (hD : DeltaT Ld d.dmem (g 1035) (g 1034).toNat ts)
+    (hC : DeltaC bks L1 Lf g d w i Ln ns p ks cap xs bs tq j t) (hD : DeltaT Ld d.dmem (g 1035) (g 1034).toNat ts)
     (hg : ∀ q ∈ deltaCG ++ [1034, 1035], g' q = g q) (hnw : ∀ x ∈ Ld ++ Lf ++ L1, NoWrap x.1 x.2)
     (hk : ∀ q, InBlk (Ld ++ Lf ++ L1) q → d'.dmem.get? q = d.dmem.get? q) :
-    DeltaC L1 Lf g' d' w i Ln ns p ks cap xs bs tq j t ∧ DeltaT Ld d'.dmem (g' 1035) (g' 1034).toNat ts := by
+    DeltaC bks L1 Lf g' d' w i Ln ns p ks cap xs bs tq j t ∧ DeltaT Ld d'.dmem (g' 1035) (g' 1034).toNat ts := by
   refine ⟨hC.keep (fun q hq => hg q (List.mem_append_left _ hq)) (fun x hx => hnw x (by simp [hx]))
     (fun q hq => hk q (inBlk3 (.inr (.inr hq)))) (fun q hq => hk q (inBlk3 (.inr (.inl hq)))), ?_⟩
   rw [hg 1035 (by simp), hg 1034 (by simp)]
@@ -351,10 +353,10 @@ theorem DeltaC.keepT {Ld Lf L1 : List (BitVec 64 × Nat)} {g g' : Nat → BitVec
 theorem DeltaC.keepV {Ld Lf L1 : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d' : MachineData} {w i : Nat}
     {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
     {xs : List Nat} {bs : List LeafBlock} {tq : Nat → BitVec 64} {j t : Nat} {ts : Array Term}
-    (hC : DeltaC L1 Lf g d w i Ln ns p ks cap xs bs tq j t) (hD : DeltaV Ld g d ts)
+    (hC : DeltaC bks L1 Lf g d w i Ln ns p ks cap xs bs tq j t) (hD : DeltaV Ld g d ts)
     (hg : ∀ q ∈ deltaCG ++ [1034, 1035, 1036], g' q = g q) (hnw : ∀ x ∈ Ld ++ Lf ++ L1, NoWrap x.1 x.2)
     (hk : ∀ q, InBlk (Ld ++ Lf ++ L1) q → d'.dmem.get? q = d.dmem.get? q) :
-    DeltaC L1 Lf g' d' w i Ln ns p ks cap xs bs tq j t ∧ DeltaV Ld g' d' ts := by
+    DeltaC bks L1 Lf g' d' w i Ln ns p ks cap xs bs tq j t ∧ DeltaV Ld g' d' ts := by
   obtain ⟨h1, h2⟩ := hC.keepT hD.1 (fun q hq => hg q (by
     rcases List.mem_append.mp hq with h | h
     · exact List.mem_append_left _ h
@@ -412,7 +414,7 @@ theorem DeltaT.entry {Ld : List (BitVec 64 × Nat)} {d : DataMem} {tp : BitVec 6
 theorem DeltaC.term {L1 Lf : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w i : Nat}
     {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
     {xs : List Nat} {bs : List LeafBlock} {tq : Nat → BitVec 64} {j t : Nat}
-    (h : DeltaC L1 Lf g d w i Ln ns p ks cap xs bs tq j t) :
+    (h : DeltaC bks L1 Lf g d w i Ln ns p ks cap xs bs tq j t) :
     TermAt d.dmem (off (tq (j + 1)) (48 * t)) (uT bs j t) ∧ InL L1 (off (tq (j + 1)) (48 * t)) 48 := by
   obtain ⟨⟨hG, -, -, -, hj, -, -⟩, -, -, ht, -⟩ := h
   have hj1 : j + 1 < bs.length := hj
@@ -430,85 +432,106 @@ theorem DeltaC.term {L1 Lf : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d
 
 /-- **Term `t`** (2034): the delta's terms `dts bs j t` (`DeltaV`), their buffer also in RBX (31), their count in R13
 (32); region 7 (117) at term `t`. -/
-def Q2034 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  ∃ w i Ln ns p ks cap xs bs tq Ld Lf L1 j t, L = Ld ++ Lf ++ L1 ∧ DeltaC L1 Lf g d w i Ln ns p ks cap xs bs tq j t ∧
+def Q2034 (bks : List LeafBlock) (i j t : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  ∃ w Ln ns p ks cap xs bs tq Ld Lf L1, L = Ld ++ Lf ++ L1 ∧ DeltaC bks L1 Lf g d w i Ln ns p ks cap xs bs tq j t ∧
     DeltaV Ld g d (dts bs j t) ∧ g 32 = g 1036 ∧ g 31 = g 1035 ∧ g 117 = off (tq (j + 1)) (48 * t)
 
 /-- **The search's entry `e`** for term `t` (`u`), its source's tag `τ` (2102 a column, 2118 a product, 2057 the
 index): region 7 (118) at entry `e`; the buffer in RBX (40), `e` (32), `48 e` (41), the count (35), `48` times it
 (31); the term's address (36), tag (34), fields (37, 33), its coefficient in frame slots (`CoefG`); none of the
 entries before `e` of its source. -/
-def SrchQ (τ : Nat) (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ w i Ln ns p ks cap xs bs tq Ld Lf L1 j t e, L = Ld ++ Lf ++ L1 ∧
-    DeltaC L1 Lf g d w i Ln ns p ks cap xs bs tq j t ∧ DeltaV Ld g d (dts bs j t) ∧ tagOf (uT bs j t).1 = τ ∧
+def SrchQ (bks : List LeafBlock) (i j t e : Nat) (τ : Nat) (L : List (BitVec 64 × Nat)) (g : Nat →
+    BitVec 64) (d : MachineData) : Prop :=
+  ∃ w Ln ns p ks cap xs bs tq Ld Lf L1, L = Ld ++ Lf ++ L1 ∧
+    DeltaC bks L1 Lf g d w i Ln ns p ks cap xs bs tq j t ∧ DeltaV Ld g d (dts bs j t) ∧ tagOf (uT bs j t).1 = τ ∧
     CoefG g (uT bs j t).2 ∧ SrcW (g 34) (g 37) (g 33) (uT bs j t).1 ∧ g 36 = off (tq (j + 1)) (48 * t) ∧
     g 40 = g 1035 ∧ g 35 = BitVec.ofNat 64 (dts bs j t).size ∧ g 31 = BitVec.ofNat 64 (48 * (dts bs j t).size) ∧
     e < (dts bs j t).size ∧ g 32 = BitVec.ofNat 64 e ∧ g 41 = BitVec.ofNat 64 (48 * e) ∧
     g 118 = off (g 1035) (48 * e) ∧ ∀ k (hk : k < (dts bs j t).size), k < e → (dts bs j t)[k].1 ≠ (uT bs j t).1
 
-def Q2102 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d => SrchQ 0 L g d
-def Q2118 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d => SrchQ 1 L g d
-def Q2057 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d => SrchQ 2 L g d
+def Q2102 (bks : List LeafBlock) (i j t e : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData →
+        Prop := fun _ L g d => SrchQ bks i j t e 0 L g d
+def Q2118 (bks : List LeafBlock) (i j t e : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData →
+        Prop := fun _ L g d => SrchQ bks i j t e 1 L g d
+def Q2057 (bks : List LeafBlock) (i j t e : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData →
+        Prop := fun _ L g d => SrchQ bks i j t e 2 L g d
 
 /-- **Entry `e` not of term `t`'s source** (2097 a column, 2113 a product): the registers moved on by one: `48` times
 the count (31), the buffer (32), `e` (33), `48 e` (34), the term's fields (39, 35), tag (36), address (38), the count
 (37); none of the entries to `e` of its source. -/
-def NextQ (τ : Nat) (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ w i Ln ns p ks cap xs bs tq Ld Lf L1 j t e, L = Ld ++ Lf ++ L1 ∧
-    DeltaC L1 Lf g d w i Ln ns p ks cap xs bs tq j t ∧ DeltaV Ld g d (dts bs j t) ∧ tagOf (uT bs j t).1 = τ ∧
+def NextQ (bks : List LeafBlock) (i j t e : Nat) (τ : Nat) (L : List (BitVec 64 × Nat)) (g : Nat →
+    BitVec 64) (d : MachineData) : Prop :=
+  ∃ w Ln ns p ks cap xs bs tq Ld Lf L1, L = Ld ++ Lf ++ L1 ∧
+    DeltaC bks L1 Lf g d w i Ln ns p ks cap xs bs tq j t ∧ DeltaV Ld g d (dts bs j t) ∧ tagOf (uT bs j t).1 = τ ∧
     CoefG g (uT bs j t).2 ∧ SrcW (g 36) (g 39) (g 35) (uT bs j t).1 ∧ g 38 = off (tq (j + 1)) (48 * t) ∧
     g 32 = g 1035 ∧ g 37 = BitVec.ofNat 64 (dts bs j t).size ∧ g 31 = BitVec.ofNat 64 (48 * (dts bs j t).size) ∧
     e < (dts bs j t).size ∧ g 33 = BitVec.ofNat 64 e ∧ g 34 = BitVec.ofNat 64 (48 * e) ∧
     ∀ k (hk : k < (dts bs j t).size), k ≤ e → (dts bs j t)[k].1 ≠ (uT bs j t).1
 
-def Q2097 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d => NextQ 0 L g d
-def Q2113 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d => NextQ 1 L g d
+def Q2097 (bks : List LeafBlock) (i j t e : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData →
+        Prop := fun _ L g d => NextQ bks i j t e 0 L g d
+def Q2113 (bks : List LeafBlock) (i j t e : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData →
+        Prop := fun _ L g d => NextQ bks i j t e 1 L g d
 
 /-- **Term `t` new** (2064, 2069, 2070, 2075): no entry of its source; its coefficient in frame slots, its address,
 its source's words (tag, at `8`, at `16` in the ghosts `pa`, `pt`, `p8`, `p16`); the count in ghost `pn`. -/
-def NewQ (pa pt p8 p16 pn : Nat) (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ w i Ln ns p ks cap xs bs tq Ld Lf L1 j t, L = Ld ++ Lf ++ L1 ∧ DeltaC L1 Lf g d w i Ln ns p ks cap xs bs tq j t ∧
+def NewQ (bks : List LeafBlock) (i j t : Nat) (pa pt p8 p16 pn : Nat) (L : List (BitVec 64 × Nat)) (g : Nat →
+    BitVec 64) (d : MachineData) : Prop :=
+  ∃ w Ln ns p ks cap xs bs tq Ld Lf L1, L = Ld ++ Lf ++ L1 ∧ DeltaC bks L1 Lf g d w i Ln ns p ks cap xs bs tq j t ∧
     DeltaV Ld g d (dts bs j t) ∧ CoefG g (uT bs j t).2 ∧ SrcW (g pt) (g p8) (g p16) (uT bs j t).1 ∧
     g pa = off (tq (j + 1)) (48 * t) ∧ g pn = BitVec.ofNat 64 (dts bs j t).size ∧
     ∀ k (hk : k < (dts bs j t).size), (dts bs j t)[k].1 ≠ (uT bs j t).1
 
 /-- **The push of term `t`** (2064): new; the buffer in RBX (31), the count in R13 (34), the term's address (35), tag
 (33), fields (36, 32). -/
-def Q2064 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  NewQ 35 33 36 32 34 L g d ∧ g 31 = g 1035
+def Q2064 (bks : List LeafBlock) (i j t : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  NewQ bks i j t 35 33 36 32 34 L g d ∧ g 31 = g 1035
 
 /-- **`grow_one` on the full `Vec`** (2069): as at 2064, the `Vec`'s address in RDI (31), the count its capacity. -/
-def Q2069 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  NewQ 35 33 36 32 34 L g d ∧ g 31 = g 17 + BitVec.ofNat 64 280 ∧ g 1034 = g 34
+def Q2069 (bks : List LeafBlock) (i j t : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  NewQ bks i j t 35 33 36 32 34 L g d ∧ g 31 = g 17 + BitVec.ofNat 64 280 ∧ g 1034 = g 34
 
 /-- **Room for term `t`** (2070): the `Vec` grown, the count below its capacity; the term's fields (35, 31), tag
 (32), address (34), the count (33). -/
-def Q2070 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  NewQ 34 32 35 31 33 L g d ∧ (g 33).toNat < (g 1034).toNat
+def Q2070 (bks : List LeafBlock) (i j t : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  NewQ bks i j t 34 32 35 31 33 L g d ∧ (g 33).toNat < (g 1034).toNat
 
 /-- **Term `t`'s slot** (2075): as at 2070, the buffer in RBX (40), `48` times the count (41), region 7 (119) the
 slot past the entries. -/
-def Q2075 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  NewQ 34 32 35 31 33 L g d ∧ (g 33).toNat < (g 1034).toNat ∧ g 40 = g 1035 ∧
+def Q2075 (bks : List LeafBlock) (i j t : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  NewQ bks i j t 34 32 35 31 33 L g d ∧ (g 33).toNat < (g 1034).toNat ∧ g 40 = g 1035 ∧
     g 41 = BitVec.ofNat 64 (48 * (g 33).toNat) ∧ g 119 = off (g 1035) (48 * (g 33).toNat)
 
 /-- **Term `t` added** (2085): the delta's terms `dts bs j (t + 1)` (`DeltaT`); the buffer in RBX (31), their count in
 R13 (32), term `t`'s address in R14 (33). -/
-def Q2085 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  ∃ w i Ln ns p ks cap xs bs tq Ld Lf L1 j t, L = Ld ++ Lf ++ L1 ∧ DeltaC L1 Lf g d w i Ln ns p ks cap xs bs tq j t ∧
+def Q2085 (bks : List LeafBlock) (i j t : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  ∃ w Ln ns p ks cap xs bs tq Ld Lf L1, L = Ld ++ Lf ++ L1 ∧ DeltaC bks L1 Lf g d w i Ln ns p ks cap xs bs tq j t ∧
     DeltaT Ld d.dmem (g 1035) (g 1034).toNat (dts bs j (t + 1)) ∧ g 31 = g 1035 ∧
     g 32 = BitVec.ofNat 64 (dts bs j (t + 1)).size ∧ g 33 = off (tq (j + 1)) (48 * t)
 
 /-- **The count stored** (2087): as at 2085, the count also at `288(%rsp)` (1036). -/
-def Q2087 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  ∃ w i Ln ns p ks cap xs bs tq Ld Lf L1 j t, L = Ld ++ Lf ++ L1 ∧ DeltaC L1 Lf g d w i Ln ns p ks cap xs bs tq j t ∧
+def Q2087 (bks : List LeafBlock) (i j t : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  ∃ w Ln ns p ks cap xs bs tq Ld Lf L1, L = Ld ++ Lf ++ L1 ∧ DeltaC bks L1 Lf g d w i Ln ns p ks cap xs bs tq j t ∧
     DeltaV Ld g d (dts bs j (t + 1)) ∧ g 31 = g 1035 ∧ g 32 = g 1036 ∧ g 33 = off (tq (j + 1)) (48 * t)
 
 /-- **Entry `e` of term `t`'s source** (2128), its first: region 7 (119) at it; the buffer in RBX (40), `48 e` (41),
 the count in R13 (31), the term's address in R14 (32). -/
-def Q2128 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  ∃ w i Ln ns p ks cap xs bs tq Ld Lf L1 j t e, L = Ld ++ Lf ++ L1 ∧
-    DeltaC L1 Lf g d w i Ln ns p ks cap xs bs tq j t ∧ DeltaV Ld g d (dts bs j t) ∧
+def Q2128 (bks : List LeafBlock) (i j t e : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  ∃ w Ln ns p ks cap xs bs tq Ld Lf L1, L = Ld ++ Lf ++ L1 ∧
+    DeltaC bks L1 Lf g d w i Ln ns p ks cap xs bs tq j t ∧ DeltaV Ld g d (dts bs j t) ∧
     CoefG g (uT bs j t).2 ∧ g 32 = off (tq (j + 1)) (48 * t) ∧ g 40 = g 1035 ∧
     g 31 = BitVec.ofNat 64 (dts bs j t).size ∧ ∃ he : e < (dts bs j t).size, g 41 = BitVec.ofNat 64 (48 * e) ∧
     g 119 = off (g 1035) (48 * e) ∧ (dts bs j t)[e].1 = (uT bs j t).1 ∧
@@ -518,9 +541,10 @@ def Q2128 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → Mach
 coefficient zero), `dts bs j (t + 1)` its `swap_remove(e)`; region 7 (124) the last entry; entry `e`'s address in RAX
 (43), `48` times the count less one in RCX (42); the buffer in RBX (40), the count less one in R13 (31), term `t`'s
 address in R14 (32). -/
-def Q2151 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  ∃ w i Ln ns p ks cap xs bs tq Ld Lf L1 j t e ts, L = Ld ++ Lf ++ L1 ∧
-    DeltaC L1 Lf g d w i Ln ns p ks cap xs bs tq j t ∧ DeltaT Ld d.dmem (g 1035) (g 1034).toNat ts ∧
+def Q2151 (bks : List LeafBlock) (i j t e : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  ∃ w Ln ns p ks cap xs bs tq Ld Lf L1 ts, L = Ld ++ Lf ++ L1 ∧
+    DeltaC bks L1 Lf g d w i Ln ns p ks cap xs bs tq j t ∧ DeltaT Ld d.dmem (g 1035) (g 1034).toNat ts ∧
     ts.size = (dts bs j t).size ∧ dts bs j (t + 1) = swapRemove ts e ∧ g 32 = off (tq (j + 1)) (48 * t) ∧
     g 40 = g 1035 ∧ e < ts.size ∧ g 31 = BitVec.ofNat 64 (ts.size - 1) ∧
     g 42 = BitVec.ofNat 64 (48 * (ts.size - 1)) ∧ g 43 = off (g 1035) (48 * e) ∧
@@ -537,9 +561,10 @@ def lastG : Nat → Nat
 
 /-- **The last entry read** (2153): as at 2151, its bytes those of the ghosts `lastG` (MM0, MM1); region 7 (125)
 entry `e`; the buffer in RBX (31), the count less one in R13 (32), term `t`'s address in R14 (33). -/
-def Q2153 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  ∃ w i Ln ns p ks cap xs bs tq Ld Lf L1 j t e ts, L = Ld ++ Lf ++ L1 ∧
-    DeltaC L1 Lf g d w i Ln ns p ks cap xs bs tq j t ∧ DeltaT Ld d.dmem (g 1035) (g 1034).toNat ts ∧
+def Q2153 (bks : List LeafBlock) (i j t e : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  ∃ w Ln ns p ks cap xs bs tq Ld Lf L1 ts, L = Ld ++ Lf ++ L1 ∧
+    DeltaC bks L1 Lf g d w i Ln ns p ks cap xs bs tq j t ∧ DeltaT Ld d.dmem (g 1035) (g 1034).toNat ts ∧
     ts.size = (dts bs j t).size ∧ dts bs j (t + 1) = swapRemove ts e ∧ g 33 = off (tq (j + 1)) (48 * t) ∧
     g 31 = g 1035 ∧ e < ts.size ∧ g 32 = BitVec.ofNat 64 (ts.size - 1) ∧ g 125 = off (g 1035) (48 * e) ∧
     ∀ o < 48, d.dmem.get? (off (g 1035) (48 * (ts.size - 1)) + BitVec.ofNat 64 o) =
@@ -548,8 +573,9 @@ def Q2153 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → Mach
 /-- **Window `j`'s delta done** (2168): its terms the delta's (`DeltaT`, buffer in RBX (31), capacity in R12 (33)),
 their count in R13 (34); `group[j + 1]`'s address in RDX (32); region 7 (120) the next pair's slot, also at
 `104(%rsp)` (1013). -/
-def Q2168 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  ∃ w i Ln ns p ks cap xs bs tq Ld Lf L1 j, L = Ld ++ Lf ++ L1 ∧ WinC L1 Lf g d w i Ln ns p ks cap xs bs tq j ∧
+def Q2168 (bks : List LeafBlock) (i j : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  ∃ w Ln ns p ks cap xs bs tq Ld Lf L1, L = Ld ++ Lf ++ L1 ∧ WinC bks L1 Lf g d w i Ln ns p ks cap xs bs tq j ∧
     DeltaT Ld d.dmem (g 31) (g 33).toNat ((bs.getD j default).delta (bs.getD (j + 1) default)).terms ∧
     g 34 = BitVec.ofNat 64 ((bs.getD j default).delta (bs.getD (j + 1) default)).terms.size ∧
     g 32 = BitVec.ofNat 64 (xs.getD (j + 1) 0) ∧ g 120 = off (g 1020) (8 * (j + 1)) ∧ g 1013 = g 120

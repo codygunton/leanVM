@@ -54,16 +54,16 @@ variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : Balanc
     {L : List (BitVec 64 × Nat)}
 
 /-- **The state's facts across a call** entered at the frame's base with `Sr` bytes of stack, whose gift lies on the
-entry's stack or in the blocks `L`, the runtime owning none of it after and keeping the live blocks. -/
+entry's stack or in the blocks `L`, the runtime owning none of it after, the live blocks the same. -/
 theorem StateB.call (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {d1 d2 : MachineData}
     (hd : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz) (hs : StateB rt σ0 m0 a σ L d1) {σ' : RtState}
     {G : BitVec 64 → Prop} (hpost : RtPost rt Sr σ σ' G d1 d2) (hG : ∀ p, G p → scratchRet m0 S p ∨ InBlk L p)
-    (hGo : ∀ p, G p → ¬σ'.own p) (hlive : KeepsLive σ σ') : StateB rt σ0 m0 a σ' L d2 := by
-  obtain ⟨hrt, hk0, hB, hin⟩ := hs
+    (hGo : ∀ p, G p → ¬σ'.own p) (hlive : σ'.live = σ.live) : StateB rt σ0 m0 a σ' L d2 := by
+  obtain ⟨hrt, hk0, hB, hin, hls⟩ := hs
   have hfr := hpost.2.2.2.1
   have hk := hpost.keep
   refine ⟨⟨hpost.2.1, ⟨hpost.2.2.1, hrt.call hpost⟩, fun q hq => ?_⟩, hk0.trans_rt hk (fun _ h => h) hrt.2.2,
-    hB.step hlive hk fun x hx i hi ho => ?_, fun q hq => ?_⟩
+    hB.step (fun _ hb => hlive ▸ hb) hk fun x hx i hi ho => ?_, fun q hq => ?_, hls.eq hlive⟩
   · rcases hpost.2.2.2.2.1 q hq with h1 | h1 | h1
     · exact hrt.2.2 q h1
     · exact hk0.isNoneRt h1
@@ -95,7 +95,7 @@ variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {m
 a callee entered at `l` whose return is `Qc` or a stop, returning at `c.B` (its regions `rsF` then blocks', born,
 nonempty): the callee's precondition from the state's facts (`hPc`); its return an `RtPost` whose gift lies in the
 call's ranges `clim` (`LimOk`) or in the blocks `L`, and outside `clim` in no region of `A`, the runtime owning none
-of it after and keeping the live blocks (`hQ`). At `c.B` with `BaseB c.B Q'` or at a stop, given, after the return
+of it after, the live blocks the same (`hQ`). At `c.B` with `BaseB c.B Q'` or at a stop, given, after the return
 with the runtime at `σ'` and the same blocks: `c.B`'s regions from 7 within blocks and apart unless both are read-only,
 its aliases, its bounds past `alignF` and `Q'`. -/
 theorem call_stepB (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {A : Cut2}
@@ -115,7 +115,7 @@ theorem call_stepB (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {A :
       RtPre rt Sr σ st1.data → st1.data.df = false → Pc σ st1.data)
     {G : RtState → BitVec 64 → Prop}
     (hQ : ∀ σ L d2, StateB rt σ0 m0 a σ L st1.data → RegOk σ0 S m0 A entryB g L → Q σ L g st.data →
-      Qc σ st1.data d2 → ∃ σ', RtPost rt Sr σ σ' (G σ) st1.data d2 ∧ KeepsLive σ σ' ∧
+      Qc σ st1.data d2 → ∃ σ', RtPost rt Sr σ σ' (G σ) st1.data d2 ∧ σ'.live = σ.live ∧
         (∀ p, G σ p → InLim (A.envAt k g st.data) c.clim p ∨ InBlk L p) ∧ (∀ p, G σ p → ¬σ'.own p) ∧
         d2.df = false)
     (hGr : ∀ σ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) →

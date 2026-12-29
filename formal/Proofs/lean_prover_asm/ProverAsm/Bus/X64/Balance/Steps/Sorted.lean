@@ -20,7 +20,11 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Bus.Balance ProverAsm.Bus.X64 ProverAsm.Bus.X64.Balance ProverAsm.Bus.X64.Balance.Forms
 open ProverAsm.Bus.X64.LayoutOf.DyingNext (cmp_eq cmp_ult add_eq mul_eq envAt_vars)
 
+open ProverAsm.Model.Bus.Leaves (LeafBlock)
+
 @[expose] public section
+
+variable {bks : List LeafBlock} {i j t e n : Nat}
 
 /-! ## Conditions -/
 
@@ -148,26 +152,30 @@ theorem shapesOf_one {ks : List (Nat × Nat)} (h : (chunk ks).length = 1) : shap
 /-- **The pairs to sort** (1707, 1776): the buffer at `672(%rsp)` (ghost 1084), of capacity `cap` (1080), holding
 the chunked blocks' pairs, `lo ≤ len < hi` of them; `len` in RBX (31) and RSI (32), the buffer in RDI (33), `len - 2`
 in R14 (34). The blocks' array in the older blocks `L0`, all read. -/
-def QSort (lo hi : Nat) : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+def QSort (bks : List LeafBlock) (lo hi : Nat) : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData →
+    Prop := fun _ L g d =>
   ∃ L0 p ks cap, L = (g 1084, 16 * cap) :: L0 ∧ Blks L0 d.dmem p ks ks.length ∧ lo ≤ (chunk ks).length ∧
     (chunk ks).length < hi ∧ (chunk ks).length ≤ cap ∧ 16 * cap < 2 ^ 63 ∧ PairsAt d.dmem (g 1084) (chunk ks) ∧
     g 1080 = BitVec.ofNat 64 cap ∧ g 31 = BitVec.ofNat 64 (chunk ks).length ∧ g 32 = g 31 ∧ g 33 = g 1084 ∧
-    g 34 = BitVec.ofNat 64 ((chunk ks).length - 2) ∧ BlkG L0 d.dmem g p ks
+    g 34 = BitVec.ofNat 64 ((chunk ks).length - 2) ∧ BlkG bks L0 d.dmem g p ks
 
 /-- `insertion_sort_shift_left`'s call (1707): 2 to 20 pairs. -/
-def Q1707 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := QSort 2 21
+def Q1707 (bks : List LeafBlock) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := QSort bks 2 21
 
 /-- `ipnsort`'s call (1776): 21 pairs or more. -/
-def Q1776 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := QSort 21 (2 ^ 64)
+def Q1776 (bks : List LeafBlock) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := QSort bks 21 (2 ^ 64)
 
 /-- **The shapes** (1654), before the groups' buffer is allocated: the buffer (ghost 1084) of capacity `cap` (1080)
 holds `shapesOf ks`, `w` of them (1014, `112(%rsp)`), its end at `184(%rsp)` (1023); `24 w` in R15 (31). -/
-def Q1654 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+def Q1654 (bks : List LeafBlock) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
   ∃ L0 p ks cap, L = (g 1084, 16 * cap) :: L0 ∧ Blks L0 d.dmem p ks ks.length ∧ 16 * cap < 2 ^ 63 ∧
     0 < (shapesOf ks).length ∧ (shapesOf ks).length ≤ cap ∧ PairsAt d.dmem (g 1084) (shapesOf ks) ∧
     g 1080 = BitVec.ofNat 64 cap ∧ g 1014 = BitVec.ofNat 64 (shapesOf ks).length ∧
     g 31 = BitVec.ofNat 64 (24 * (shapesOf ks).length) ∧ g 1023 = off (g 1084) (16 * (shapesOf ks).length) ∧
-    BlkG L0 d.dmem g p ks
+    BlkG bks L0 d.dmem g p ks
 
 /-- `off p` is one to one below `2 ^ 64`. -/
 theorem off_inj {p : BitVec 64} {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (h : off p a = off p b) : a = b := by
@@ -182,8 +190,8 @@ theorem sub2 {x : BitVec 64} {n : Nat} (h : x + 2#64 = BitVec.ofNat 64 n) (hn : 
 
 /-- At the pushes' head, the length is from 1 to `2 ^ 59`. -/
 theorem q1605_len {σ : RtState} {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData}
-    (hq : Q1605 σ L g d) : (g 32).toNat ≠ 0 ∧ (g 32).toNat < 2 ^ 59 := by
-  obtain ⟨L0, p, ks, i, cap, ⟨-, -, h0, hc, h63, -⟩, -, -, h32, -⟩ := hq
+    (hq : (Q1605 bks i) σ L g d) : (g 32).toNat ≠ 0 ∧ (g 32).toNat < 2 ^ 59 := by
+  obtain ⟨L0, p, ks, cap, ⟨-, -, h0, hc, h63, -⟩, -, -, h32, -⟩ := hq
   rw [h32, toNat_ofNat_lt (by omega)]
   omega
 
@@ -202,7 +210,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 :
 /-- **To a sort** (1605 to 1707 or 1776): past the last block, `lo ≤ len < hi`. -/
 theorem e1605_sort (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1605 (BaseB rt S σ0 m0 a c1605 Q1605) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1605 (BaseB rt S σ0 m0 a c1605 (Q1605 bks i)) g st (rtRel σ0.own))
     {B : Cut2} (hrs : B.rs = rsF ++ []) (hpos : B.rs.all (0 < ·.2) = true)
     (hborn : (List.range' 7 (B.rs.length - 7)).all B.born.contains = true) (hbd : B.bounds = alignF ++ [])
     (hal : B.aliases = []) {lo hi : Nat} (hlo : 2 ≤ lo)
@@ -210,7 +218,7 @@ theorem e1605_sort (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
       .var 1034), (1084, .var 1035)]) (some [⟨0, 680, 8, .var 1035⟩, ⟨0, 648, 8, .var 1034⟩])) lf = true)
     {st' : MachineState} (hl : lf.Holds (c1605.envAt k g st.data) k st') (heq : g 33 = g 34)
     (hl1 : lo ≤ (g 32).toNat) (hl2 : (g 32).toNat < hi) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) B (BaseB rt S σ0 m0 a B (QSort lo hi))
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) B (BaseB rt S σ0 m0 a B (QSort bks lo hi))
       (gOf (sigmaOf c1605 B lf.S) (c1605.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hm := leafOk_edge_ws hok
@@ -218,7 +226,7 @@ theorem e1605_sort (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   have hrsA : c1605.rs = rsF ++ [] := (List.append_nil _).symm
   have hlabA : c1605.labels = labsF := rfl
   refine edge_step h hS hA hrsA hlabA hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
-  obtain ⟨L0, p, ks, i, cap, hV, h31, h1034, h32, h33, h34, h35, hbg⟩ := hq
+  obtain ⟨L0, p, ks, cap, hV, h31, h1034, h32, h33, h34, h35, hbg⟩ := hq
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim (by unfold limOf; rw [hm]; rfl)
   have hV' := hV.keep hk
   obtain rfl := hV.last (h33.symm.trans (heq.trans h34))
@@ -237,7 +245,7 @@ theorem e1605_sort (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 /-- **One shape** (1605 to 1654): past the last block, one chunked block; the shapes are its pair. -/
 theorem e1605_1654 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1605 (BaseB rt S σ0 m0 a c1605 Q1605) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1605 (BaseB rt S σ0 m0 a c1605 (Q1605 bks i)) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c1605 (.edge c1654 7 (some [(31,
       .bin .add .W64 (.bin .mul .W64 (.var 32) (.lit 8)) (.bin .mul .W64 (.bin .mul .W64 (.var 32) (.lit 8)) (.lit 2))),
       (1014, .var 32), (1023, .bin .add .W64 (.var 1035) (.bin .shl .W64 (.var 32) (.lit 4))), (1080, .var 1034),
@@ -246,7 +254,7 @@ theorem e1605_1654 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
       .var 1034⟩])) lf = true)
     {st' : MachineState} (hl : lf.Holds (c1605.envAt k g st.data) k st') (heq : g 33 = g 34)
     (hl2 : (g 32).toNat < 2) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1654 (BaseB rt S σ0 m0 a c1654 Q1654)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1654 (BaseB rt S σ0 m0 a c1654 (Q1654 bks))
       (gOf (sigmaOf c1605 c1654 lf.S) (c1605.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hm := leafOk_edge_ws hok
@@ -257,7 +265,7 @@ theorem e1605_1654 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   have hborn : (List.range' 7 (c1654.rs.length - 7)).all c1654.born.contains = true := by decide
   have hbd : c1654.bounds = alignF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA hrsA hlabA hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
-  obtain ⟨L0, p, ks, i, cap, hV, h31, h1034, h32, h33, h34, -, hbg⟩ := hq
+  obtain ⟨L0, p, ks, cap, hV, h31, h1034, h32, h33, h34, -, hbg⟩ := hq
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim (by unfold limOf; rw [hm]; rfl)
   have hV' := hV.keep hk
   obtain rfl := hV.last (h33.symm.trans (heq.trans h34))
@@ -286,12 +294,14 @@ theorem e1605_1654 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 /-- **From the pushes' head** (`c1605`): the next block, or past the last: a sort, or one shape. -/
 theorem step_c1605 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1605 (BaseB rt S σ0 m0 a c1605 Q1605) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1605
+      (BaseB rt S σ0 m0 a c1605 (Q1605 bks i)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => ∃ g,
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1608 (BaseB rt S σ0 m0 a c1608 Q1608) g st (rtRel σ0.own) ∨
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1707 (BaseB rt S σ0 m0 a c1707 Q1707) g st (rtRel σ0.own) ∨
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1776 (BaseB rt S σ0 m0 a c1776 Q1776) g st (rtRel σ0.own) ∨
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1654 (BaseB rt S σ0 m0 a c1654 Q1654) g st (rtRel σ0.own)) st := by
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1608 (BaseB rt S σ0 m0 a c1608 (Q1608 bks i)) g st (rtRel σ0.own) ∨
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1707 (BaseB rt S σ0 m0 a c1707 (Q1707 bks)) g st (rtRel σ0.own) ∨
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1776 (BaseB rt S σ0 m0 a c1776 (Q1776 bks)) g st (rtRel σ0.own) ∨
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1654
+        (BaseB rt S σ0 m0 a c1654 (Q1654 bks)) g st (rtRel σ0.own)) st := by
   have hw := w1605_ok
   rw [w1605] at hw
   simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,

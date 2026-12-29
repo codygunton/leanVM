@@ -22,7 +22,11 @@ open ProverAsm.Contract.Bus.Balance ProverAsm.Bus.X64 ProverAsm.Bus.X64.Balance 
 open ProverAsm.Bus.X64.LayoutOf.DyingNext (cmp_eq cmp_ult add_eq sub_eq mul_eq envAt_vars)
 open Model.Bus.Leaves (dedupAdj)
 
+open ProverAsm.Model.Bus.Leaves (LeafBlock)
+
 @[expose] public section
+
+variable {bks : List LeafBlock} {i j t e n : Nat}
 
 /-! ## The lists -/
 
@@ -192,46 +196,51 @@ theorem gOf_sv [Kraken.Labels] {A B : Cut2} {Sy : SState} {σl : List (Nat × Sy
 
 /-- **The dedup's context**: the buffer (ghost 1084) of capacity `cap` (1080), the newest block, the blocks' array in
 the older ones; `ys`, at least two and at most `cap`, `dedupAdj ys` the shapes. -/
-def DCtx (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) (L0 : List (BitVec 64 × Nat))
+def DCtx (bks : List LeafBlock) (L : List (BitVec 64 × Nat)) (g : Nat →
+    BitVec 64) (d : MachineData) (L0 : List (BitVec 64 × Nat))
     (p : BitVec 64) (ks : List (Nat × Nat)) (cap : Nat) (ys : List (Nat × Nat)) : Prop :=
   L = (g 1084, 16 * cap) :: L0 ∧ Blks L0 d.dmem p ks ks.length ∧ ys.length ≤ cap ∧ 16 * cap < 2 ^ 63 ∧
     2 ≤ ys.length ∧ dedupAdj ys = shapesOf ks ∧ g 1080 = BitVec.ofNat 64 cap ∧
-    (∀ i < ys.length, (ys.getD i (0, 0)).1 < 2 ^ 64 ∧ (ys.getD i (0, 0)).2 < 2 ^ 64) ∧ BlkG L0 d.dmem g p ks
+    (∀ i < ys.length, (ys.getD i (0, 0)).1 < 2 ^ 64 ∧ (ys.getD i (0, 0)).2 < 2 ^ 64) ∧ BlkG bks L0 d.dmem g p ks
 
 /-- **Pair `j` against pair `j - 1`** (1720), none a duplicate before: region 7 (ghost 103) at pair `j - 1`, `j` at
 `112(%rsp)` (1014), `n` in RBX (31), `n - 1 - j` in R14 (32). -/
-def Q1720 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  ∃ L0 p ks cap ys j zs, DCtx L g d L0 p ks cap ys ∧ 1 ≤ j ∧ j < ys.length ∧ DInv ys j zs ∧ zs.length = j ∧
+def Q1720 (bks : List LeafBlock) (j : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  ∃ L0 p ks cap ys zs, DCtx bks L g d L0 p ks cap ys ∧ 1 ≤ j ∧ j < ys.length ∧ DInv ys j zs ∧ zs.length = j ∧
     PairsAt d.dmem (g 1084) (zs ++ ys.drop j) ∧ g 103 = off (g 1084) (16 * (j - 1)) ∧ g 1014 = BitVec.ofNat 64 j ∧
     g 31 = BitVec.ofNat 64 ys.length ∧ g 32 = BitVec.ofNat 64 (ys.length - 1 - j)
 
 /-- **Pair `i - 1` kept** (1714), none a duplicate: RAX (31) at pair `i`, `n` in RBX (32), `i` in RCX (33), `n - i`
 in R14 (34). -/
-def Q1714 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  ∃ L0 p ks cap ys i zs, DCtx L g d L0 p ks cap ys ∧ 2 ≤ i ∧ i ≤ ys.length ∧ DInv ys i zs ∧ zs.length = i ∧
+def Q1714 (bks : List LeafBlock) (i : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  ∃ L0 p ks cap ys zs, DCtx bks L g d L0 p ks cap ys ∧ 2 ≤ i ∧ i ≤ ys.length ∧ DInv ys i zs ∧ zs.length = i ∧
     PairsAt d.dmem (g 1084) (zs ++ ys.drop i) ∧ g 31 = off (g 1084) (16 * i) ∧ g 32 = BitVec.ofNat 64 ys.length ∧
     g 33 = BitVec.ofNat 64 i ∧ g 34 = BitVec.ofNat 64 (ys.length - i)
 
 /-- **Pair `i` against the last kept** (1739), after a duplicate: region 7 (ghost 104) at pair `i`, region 8 (105) at
 the last kept, `w - 1`; `16 w` in RCX (41), `n - i` in R14 (31), `w` at `112(%rsp)` (1014). -/
-def Q1739 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  ∃ L0 p ks cap ys i w zs, DCtx L g d L0 p ks cap ys ∧ 1 ≤ w ∧ w < i ∧ i < ys.length ∧ DInv ys i zs ∧
+def Q1739 (bks : List LeafBlock) (i : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  ∃ L0 p ks cap ys w zs, DCtx bks L g d L0 p ks cap ys ∧ 1 ≤ w ∧ w < i ∧ i < ys.length ∧ DInv ys i zs ∧
     zs.length = w ∧ PairsAt d.dmem (g 1084) (zs ++ ys.drop w) ∧ g 104 = off (g 1084) (16 * i) ∧
     g 105 = off (g 1084) (16 * (w - 1)) ∧ g 41 = BitVec.ofNat 64 (16 * w) ∧ g 31 = BitVec.ofNat 64 (ys.length - i) ∧
     g 1014 = BitVec.ofNat 64 w
 
 /-- **Pair `i` done** (1732), after a duplicate: RAX (31) at pair `i`, `n - i` in R14 (32), `w` kept (1014). -/
-def Q1732 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  ∃ L0 p ks cap ys i w zs, DCtx L g d L0 p ks cap ys ∧ 1 ≤ w ∧ w ≤ i ∧ i < ys.length ∧ DInv ys (i + 1) zs ∧
+def Q1732 (bks : List LeafBlock) (i : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  ∃ L0 p ks cap ys w zs, DCtx bks L g d L0 p ks cap ys ∧ 1 ≤ w ∧ w ≤ i ∧ i < ys.length ∧ DInv ys (i + 1) zs ∧
     zs.length = w ∧ PairsAt d.dmem (g 1084) (zs ++ ys.drop w) ∧ g 31 = off (g 1084) (16 * i) ∧
     g 32 = BitVec.ofNat 64 (ys.length - i) ∧ g 1014 = BitVec.ofNat 64 w
 
 /-- The context with the ghosts it reads and the blocks' bytes kept. -/
 theorem DCtx.keep {L : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d' : MachineData}
     {L0 : List (BitVec 64 × Nat)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat} {ys : List (Nat × Nat)}
-    (h : DCtx L g d L0 p ks cap ys) (h1084 : g' 1084 = g 1084) (h1082 : g' 1082 = g 1082)
+    (h : DCtx bks L g d L0 p ks cap ys) (h1084 : g' 1084 = g 1084) (h1082 : g' 1082 = g 1082)
     (h1083 : g' 1083 = g 1083) (h1080 : g' 1080 = g 1080)
-    (hk : ∀ q, InBlk L0 q → d'.dmem.get? q = d.dmem.get? q) : DCtx L g' d' L0 p ks cap ys := by
+    (hk : ∀ q, InBlk L0 q → d'.dmem.get? q = d.dmem.get? q) : DCtx bks L g' d' L0 p ks cap ys := by
   obtain ⟨hL, hblks, hc, h63, h2, hd, hcap, hlt, hbg⟩ := h
   refine ⟨by rw [h1084]; exact hL, ⟨(Scan.keep (i := 0) ⟨hblks.1, hblks.2.1, Nat.zero_le _,
       fun _ h => absurd h (Nat.not_lt_zero _)⟩ hk).1, hblks.2.1, hblks.2.2⟩,
@@ -240,13 +249,13 @@ theorem DCtx.keep {L : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d'
 /-- A byte of the older blocks is one of `L`'s. -/
 theorem DCtx.l0 {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData}
     {L0 : List (BitVec 64 × Nat)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat} {ys : List (Nat × Nat)}
-    (h : DCtx L g d L0 p ks cap ys) {P : BitVec 64 → Prop} (hk : ∀ q, InBlk L q → P q) : ∀ q, InBlk L0 q → P q :=
+    (h : DCtx bks L g d L0 p ks cap ys) {P : BitVec 64 → Prop} (hk : ∀ q, InBlk L q → P q) : ∀ q, InBlk L0 q → P q :=
   fun q hq => hk q (h.1 ▸ InBlk.cons hq _)
 
 /-- The buffer's pairs with the blocks' bytes kept. -/
 theorem DCtx.pairs {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d d' : MachineData}
     {L0 : List (BitVec 64 × Nat)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat} {ys : List (Nat × Nat)}
-    (h : DCtx L g d L0 p ks cap ys) (hk : ∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q) {B : List (Nat × Nat)}
+    (h : DCtx bks L g d L0 p ks cap ys) (hk : ∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q) {B : List (Nat × Nat)}
     (hB : B.length = ys.length) (hp : PairsAt d.dmem (g 1084) B) : PairsAt d'.dmem (g 1084) B := by
   obtain ⟨hL, -, hc, -⟩ := h
   have hnw := hp.1
@@ -256,10 +265,10 @@ theorem DCtx.pairs {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d d' :
 /-- **The shapes reached** (to 1654): the kept pairs `dedupAdj ys`, `w` of them. -/
 theorem q1654_of {σ : RtState} {L : List (BitVec 64 × Nat)} {g' : Nat → BitVec 64} {d : MachineData}
     {L0 : List (BitVec 64 × Nat)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat} {ys zs X : List (Nat × Nat)}
-    (hc : DCtx L g' d L0 p ks cap ys) (hz : zs = dedupAdj ys) (hpos : 0 < zs.length) (hzl : zs.length ≤ ys.length)
+    (hc : DCtx bks L g' d L0 p ks cap ys) (hz : zs = dedupAdj ys) (hpos : 0 < zs.length) (hzl : zs.length ≤ ys.length)
     (hp : PairsAt d.dmem (g' 1084) (zs ++ X)) (h1014 : g' 1014 = BitVec.ofNat 64 zs.length)
     (h31 : g' 31 = BitVec.ofNat 64 (24 * zs.length)) (h1023 : g' 1023 = off (g' 1084) (16 * zs.length)) :
-    Q1654 σ L g' d := by
+    (Q1654 bks) σ L g' d := by
   obtain ⟨hL, hblks, hcap, h63, -, hd, h1080, -, hbg⟩ := hc
   rw [hd] at hz
   subst hz
@@ -279,7 +288,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 :
 /-- **The dedup's start** (1708 to 1720): pair 1 against pair 0. -/
 theorem e1708_1720 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1708 (BaseB rt S σ0 m0 a c1708 QSorted) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1708 (BaseB rt S σ0 m0 a c1708 (QSorted bks)) g st (rtRel σ0.own))
     {lf : Leaf} {σl : List (Nat × Sym)} {wl : List Write} (hok : leafOk c1708 (.edge c1720 7 (some σl) (some wl)) lf =
     true)
     (s103 : sv σl 103 = .bin .sub .W64 (.bin .add .W64 (.lit 32) (.var 1084)) (.lit 32)) (s1014 : sv σl 1014 = .lit 1)
@@ -287,7 +296,7 @@ theorem e1708_1720 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
     (s1084 : sv σl 1084 = .var 1084) (s1082 : sv σl 1082 = .var 1082)
     (s1083 : sv σl 1083 = .var 1083) (h0 : (limOf lf.S).all (·.1 == 0) = true)
     {st' : MachineState} (hl : lf.Holds (c1708.envAt k g st.data) k st') :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1720 (BaseB rt S σ0 m0 a c1720 Q1720)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1720 (BaseB rt S σ0 m0 a c1720 (Q1720 bks 1))
       (gOf (sigmaOf c1708 c1720 lf.S) (c1708.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hrsA : c1708.rs = rsF ++ [] := (List.append_nil _).symm
@@ -300,7 +309,7 @@ theorem e1708_1720 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim h0
   have gv := gOf_sv hσ (c1708.envAt k g st.data)
   obtain ⟨L0, p, ks, cap, ys, hL, hblks, hc, h63, h2, hpr, hd, h1080, h31, h32, hbg⟩ := hq
-  have hctx : DCtx L g st.data L0 p ks cap ys := ⟨hL, hblks, hc, h63, h2, hd, h1080, fun i hi => hpr.lt hi, hbg⟩
+  have hctx : DCtx bks L g st.data L0 p ks cap ys := ⟨hL, hblks, hc, h63, h2, hd, h1080, fun i hi => hpr.lt hi, hbg⟩
   have g1084 : gOf (sigmaOf c1708 c1720 lf.S) (c1708.envAt k g st.data) 1084 = g 1084 := by rw [gv, s1084]; rfl
   have g103 : gOf (sigmaOf c1708 c1720 lf.S) (c1708.envAt k g st.data) 103 = g 1084 := by
     rw [gv, s103]
@@ -315,7 +324,7 @@ theorem e1708_1720 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
     rw [← this, List.take_append_drop]
   refine ⟨fun r b n h7 hb => ?_, fun r r2 b n b2 n2 h7 h72 hne hb hb2 _ =>
       absurd ((only7 rfl h7 hb).trans (only7 rfl h72 hb2).symm) hne,
-    (fun _ hq => by cases hq), (fun _ hq => by cases hq), L0, p, ks, cap, ys, 1, [ys.getD 0 (0, 0)],
+    (fun _ hq => by cases hq), (fun _ hq => by cases hq), L0, p, ks, cap, ys, [ys.getD 0 (0, 0)],
     hctx.keep g1084 (by rw [gv, s1082]; rfl) (by rw [gv, s1083]; rfl)
       (by rw [gv, s1080]; rfl) (hctx.l0 hk), le_refl _, by omega, DInv.one (by omega), rfl,
     by rw [g1084, hys]; exact hpr', by rw [g103, g1084]; exact (BitVec.add_zero _).symm, by rw [gv, s1014]; rfl,
@@ -349,7 +358,7 @@ theorem loads1720 {g : Nat → BitVec 64} {d : MachineData} {ys zs : List (Nat �
 /-- Pair `j` new (1720 to 1714). -/
 theorem e1720_1714 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1720 (BaseB rt S σ0 m0 a c1720 Q1720) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1720 (BaseB rt S σ0 m0 a c1720 (Q1720 bks j)) g st (rtRel σ0.own))
     {lf : Leaf} {σl : List (Nat × Sym)} {wl : List Write} (hok : leafOk c1720 (.edge c1714 7 (some σl) (some wl)) lf =
     true)
     (s31 : sv σl 31 = .ptr 7 32) (s32 : sv σl 32 = .var 31) (s33 : sv σl 33 = .bin .add .W64 (.var 1014) (.lit 1))
@@ -360,7 +369,7 @@ theorem e1720_1714 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
     {st' : MachineState} (hl : lf.Holds (c1720.envAt k g st.data) k st')
     (hne : (c1720.envAt k g st.data).load 7 16 8 ≠ (c1720.envAt k g st.data).load 7 0 8 ∨
       (c1720.envAt k g st.data).load 7 24 8 ≠ (c1720.envAt k g st.data).load 7 8 8) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1714 (BaseB rt S σ0 m0 a c1714 Q1714)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1714 (BaseB rt S σ0 m0 a c1714 (Q1714 bks (j + 1)))
       (gOf (sigmaOf c1720 c1714 lf.S) (c1720.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hrsA : c1720.rs = rsF ++ [(103, 32)] := rfl
@@ -372,7 +381,7 @@ theorem e1720_1714 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   refine edge_step h hS hA hrsA hlabA hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim h0
   have gv := gOf_sv hσ (c1720.envAt k g st.data)
-  obtain ⟨L0, p, ks, cap, ys, j, zs, hctx, h1, hj, hd, hzl, hpr, h103, h1014, h31, h32⟩ := hq
+  obtain ⟨L0, p, ks, cap, ys, zs, hctx, h1, hj, hd, hzl, hpr, h103, h1014, h31, h32⟩ := hq
   obtain ⟨l0, l8, l16, l24⟩ := loads1720 (k := k) (d := st.data) hpr hzl h1 hj h103 hd
   have hlen : (zs ++ ys.drop j).length = ys.length := by rw [List.length_append, List.length_drop]; omega
   have hne' : ys.getD (j - 1) (0, 0) ≠ ys.getD j (0, 0) := fun he => by
@@ -384,7 +393,7 @@ theorem e1720_1714 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   have hc := hctx.2.2.1
   have h63 := hctx.2.2.2.1
   refine ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
-    (fun _ hq => by cases hq), (fun _ hq => by cases hq), L0, p, ks, cap, ys, j + 1, zs ++ [ys.getD j (0, 0)],
+    (fun _ hq => by cases hq), (fun _ hq => by cases hq), L0, p, ks, cap, ys, zs ++ [ys.getD j (0, 0)],
     hctx.keep g1084 (by rw [gv, s1082]; rfl) (by rw [gv, s1083]; rfl)
       (by rw [gv, s1080]; rfl) (hctx.l0 hk), by omega, by omega, hd.new h1 hj hne',
     by rw [List.length_append, hzl]; rfl, ?_, ?_, by rw [gv, s32]; exact h31, ?_,
@@ -469,7 +478,7 @@ theorem regions1739 (g : Nat → BitVec 64) :
 /-- **At pair `i` after a duplicate** (to 1739): `c1739`'s regions in the buffer and apart, its aliases, `Q1739`. -/
 theorem to1739 [Host] {k : Nat} {σ : RtState} {L : List (BitVec 64 × Nat)} {g' : Nat → BitVec 64} {d : MachineData}
     {L0 : List (BitVec 64 × Nat)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat} {ys zs : List (Nat × Nat)}
-    {i w : Nat} (hctx : DCtx L g' d L0 p ks cap ys) (hnw : NoWrap (g' 1084) (16 * cap)) (hw1 : 1 ≤ w) (hwi : w < i)
+    {i w : Nat} (hctx : DCtx bks L g' d L0 p ks cap ys) (hnw : NoWrap (g' 1084) (16 * cap)) (hw1 : 1 ≤ w) (hwi : w < i)
     (hi : i < ys.length) (hd : DInv ys i zs) (hzl : zs.length = w)
     (hpr : PairsAt d.dmem (g' 1084) (zs ++ ys.drop w)) (h104 : g' 104 = off (g' 1084) (16 * i))
     (h105 : g' 105 = off (g' 1084) (16 * (w - 1))) (h41 : g' 41 = BitVec.ofNat 64 (16 * w))
@@ -480,7 +489,7 @@ theorem to1739 [Host] {k : Nat} {σ : RtState} {L : List (BitVec 64 × Nat)} {g'
         (c1739.regions g')[r2]? = some (b2, n2) → (r ∉ c1739.ro ∨ r2 ∉ c1739.ro) → Apart b n b2 n2) ∧
       (∀ q ∈ c1739.aliases, q.1.eval (c1739.envAt k g' d) =
         (c1739.envAt k g' d).base q.2.1 + BitVec.ofInt 64 q.2.2) ∧
-      Q1739 σ L g' d := by
+      (Q1739 bks i) σ L g' d := by
   have hL := hctx.1
   have hc := hctx.2.2.1
   have h63 := hctx.2.2.2.1
@@ -504,7 +513,7 @@ theorem to1739 [Host] {k : Nat} {σ : RtState} {L : List (BitVec 64 × Nat)} {g'
       simp only [Sym.eval_mkAdd64, Sym.eval_mkBin, Sym.eval, envAt_vars, mul_eq, BitVec.mul_one]
     exact BitVec.add_comm _ _
   refine ⟨fun r b n h7 hb => ?_, fun r r2 b n b2 n2 h7 h72 hne hb hb2 _ => ?_, fun q hq => ?_,
-    L0, p, ks, cap, ys, i, w, zs, hctx, hw1, hwi, hi, hd, hzl, hpr, h104, h105, h41, h31, h1014⟩
+    L0, p, ks, cap, ys, w, zs, hctx, hw1, hwi, hi, hd, hzl, hpr, h104, h105, h41, h31, h1014⟩
   · rcases hr r b n h7 hb with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩
     · exact ⟨_, hL ▸ List.mem_cons_self, by dsimp only; rw [t104]; omega, by dsimp only; rw [t104]; omega⟩
     · exact ⟨_, hL ▸ List.mem_cons_self, by dsimp only; rw [t105]; omega, by dsimp only; rw [t105]; omega⟩
@@ -529,7 +538,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 :
 /-- A duplicate before the last pair (1720 to 1739): the second phase from pair `j + 1`. -/
 theorem e1720_1739 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1720 (BaseB rt S σ0 m0 a c1720 Q1720) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1720 (BaseB rt S σ0 m0 a c1720 (Q1720 bks j)) g st (rtRel σ0.own))
     {lf : Leaf} {σl : List (Nat × Sym)} {wl : List Write}
     (hok : leafOk c1720 (.edge c1739 7 (some σl) (some wl)) lf = true)
     (s104 : sv σl 104 = .ptr 7 32) (s41 : sv σl 41 = .bin .shl .W64 (.var 1014) (.lit 4)) (s31 : sv σl 31 = .var 32)
@@ -542,7 +551,7 @@ theorem e1720_1739 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
     (he1 : (c1720.envAt k g st.data).load 7 16 8 = (c1720.envAt k g st.data).load 7 0 8)
     (he2 : (c1720.envAt k g st.data).load 7 24 8 = (c1720.envAt k g st.data).load 7 8 8)
     (hmore : (BinOp.apply .add .W64 (g 1014) (BitVec.ofNat 64 1)).toNat < (g 31).toNat) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1739 (BaseB rt S σ0 m0 a c1739 Q1739)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1739 (BaseB rt S σ0 m0 a c1739 (Q1739 bks j))
       (gOf (sigmaOf c1720 c1739 lf.S) (c1720.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hrsA : c1720.rs = rsF ++ [(103, 32)] := rfl
@@ -554,7 +563,7 @@ theorem e1720_1739 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   refine edge_step h hS hA hrsA hlabA hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim h0
   have gv := gOf_sv hσ (c1720.envAt k g st.data)
-  obtain ⟨L0, p, ks, cap, ys, j, zs, hctx, h1, hj, hd, hzl, hpr, h103, h1014, h31, h32⟩ := hq
+  obtain ⟨L0, p, ks, cap, ys, zs, hctx, h1, hj, hd, hzl, hpr, h103, h1014, h31, h32⟩ := hq
   obtain ⟨l0, l8, l16, l24⟩ := loads1720 (k := k) (d := st.data) hpr hzl h1 hj h103 hd
   have hlen : (zs ++ ys.drop j).length = ys.length := by rw [List.length_append, List.length_drop]; omega
   have hc := hctx.2.2.1
@@ -602,7 +611,7 @@ theorem e1720_1739 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 /-- A duplicate at the last pair (1720 to 1654): the dedup ends. -/
 theorem e1720_1654 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1720 (BaseB rt S σ0 m0 a c1720 Q1720) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1720 (BaseB rt S σ0 m0 a c1720 (Q1720 bks j)) g st (rtRel σ0.own))
     {lf : Leaf} {σl : List (Nat × Sym)} {wl : List Write}
     (hok : leafOk c1720 (.edge c1654 7 (some σl) (some wl)) lf = true)
     (s31 : sv σl 31 = r24 (.var 1014))
@@ -616,7 +625,7 @@ theorem e1720_1654 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
     (he2 : (c1720.envAt k g st.data).load 7 24 8 = (c1720.envAt k g st.data).load 7 8 8)
     (hend : ¬(BinOp.apply .add .W64 (g 1014) (BitVec.ofNat 64 1)).toNat < (g 31).toNat)
     (hb : (g 1014).toNat ≤ 384307168202282325) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1654 (BaseB rt S σ0 m0 a c1654 Q1654)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1654 (BaseB rt S σ0 m0 a c1654 (Q1654 bks))
       (gOf (sigmaOf c1720 c1654 lf.S) (c1720.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hrsA : c1720.rs = rsF ++ [(103, 32)] := rfl
@@ -628,7 +637,7 @@ theorem e1720_1654 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   refine edge_step h hS hA hrsA hlabA hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim h0
   have gv := gOf_sv hσ (c1720.envAt k g st.data)
-  obtain ⟨L0, p, ks, cap, ys, j, zs, hctx, h1, hj, hd, hzl, hpr, h103, h1014, h31, h32⟩ := hq
+  obtain ⟨L0, p, ks, cap, ys, zs, hctx, h1, hj, hd, hzl, hpr, h103, h1014, h31, h32⟩ := hq
   obtain ⟨l0, l8, l16, l24⟩ := loads1720 (k := k) (d := st.data) hpr hzl h1 hj h103 hd
   have hlen : (zs ++ ys.drop j).length = ys.length := by rw [List.length_append, List.length_drop]; omega
   have hc := hctx.2.2.1
@@ -663,11 +672,14 @@ theorem e1720_1654 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 cannot happen but the capacity overflow's stop. -/
 theorem step_c1720 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1720 (BaseB rt S σ0 m0 a c1720 Q1720) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1720
+      (BaseB rt S σ0 m0 a c1720 (Q1720 bks j)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g,
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1714 (BaseB rt S σ0 m0 a c1714 Q1714) g st (rtRel σ0.own) ∨
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1739 (BaseB rt S σ0 m0 a c1739 Q1739) g st (rtRel σ0.own) ∨
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1654 (BaseB rt S σ0 m0 a c1654 Q1654) g st (rtRel σ0.own)) st := by
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1714
+        (BaseB rt S σ0 m0 a c1714 (Q1714 bks (j + 1))) g st (rtRel σ0.own) ∨
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1739 (BaseB rt S σ0 m0 a c1739 (Q1739 bks j)) g st (rtRel σ0.own) ∨
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1654
+        (BaseB rt S σ0 m0 a c1654 (Q1654 bks)) g st (rtRel σ0.own)) st := by
   have hw := w1720_ok
   rw [w1720] at hw
   simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,
@@ -677,7 +689,7 @@ theorem step_c1720 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
   simp only [leafOk, Bool.and_eq_true, beq_iff_eq] at h7'
   obtain ⟨-, -, σ, L, -, -, hq⟩ := hA.p
   have hj : (g 1014).toNat ≠ 0 := by
-    obtain ⟨L0, p, ks, cap, ys, j, zs, hctx, hj1, hjn, -, -, -, -, h1014, -⟩ := hq
+    obtain ⟨L0, p, ks, cap, ys, zs, hctx, hj1, hjn, -, -, -, -, h1014, -⟩ := hq
     have := hctx.2.2.1
     have := hctx.2.2.2.1
     rw [h1014, toNat_ofNat_lt (by omega)]

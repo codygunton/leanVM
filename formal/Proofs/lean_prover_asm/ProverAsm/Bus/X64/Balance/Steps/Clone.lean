@@ -21,6 +21,8 @@ open ProverAsm.Model.Bus.Leaves (LeafBlock)
 
 @[expose] public section
 
+variable {bks : List LeafBlock} {i j t e n : Nat}
+
 /-! ## Facts -/
 
 /-- The ghosts `CloneG` reads. -/
@@ -59,18 +61,18 @@ variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {m
 /-- **The terms' copy's `__rust_alloc(48 n, 8)`** (1923 to 1924). -/
 theorem e1923_1924 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
     (hral : RustAllocSpec rt Sr) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1923 (BaseB rt S σ0 m0 a c1923 Q1923) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1923 (BaseB rt S σ0 m0 a c1923 (Q1923 bks i)) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c1923 (.callTo
       { B := c1924, p := 7, res := [(.rax, 31)], σ := some [(32, .var 33), (33, .var 34), (34, .var 35)],
         ws := some [⟨0, 0, 8, .retAddr⟩], args := [(.rdi, .var 32), (.rsi, .var 31)] }) lf = true)
     {st1 : MachineState} (hl : lf.Holds (c1923.envAt k g st.data) k st1)
     (hstop : lf.stop = .call rustAllocLabel 1924) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1924
-      (BaseB rt S σ0 m0 a c1924 Q1924) g' st2 (rtRel σ0.own)) st1 := by
+      (BaseB rt S σ0 m0 a c1924 (Q1924 bks i)) g' st2 (rtRel σ0.own)) st1 := by
   have hS : fsz ≤ S := by omega
   have hσ := leafOk_call_sigma rfl hok
   have hws := leafOk_call_ws rfl hok
-  obtain ⟨-, -, -, -, -, -, w, i, Ln, ns, p, ks, cap, xs, bs, tq, L1, -, hG, -, -, hn0, h31, h32, -⟩ := hA.p
+  obtain ⟨-, -, -, -, -, -, w, Ln, ns, p, ks, cap, xs, bs, tq, L1, -, hG, -, -, hn0, h31, h32, -⟩ := hA.p
   have htw := (GS.first hG.1).2.2.2
   unfold NoWrap at htw
   have hrdi : (reg st1.data .rdi).toNat = (g 32).toNat := by
@@ -108,7 +110,7 @@ theorem e1923_1924 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl <;> dsimp only <;> omega) _)
   have g31 : g' 31 = reg st2.data .rax := gC_rax _ 31 _ _
-  obtain ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, L1, hL, hG, h8, h100, hn0, -, h32, h33, h34, h35, hcg⟩ := hq
+  obtain ⟨w, Ln, ns, p, ks, cap, xs, bs, tq, L1, hL, hG, h8, h100, hn0, -, h32, h33, h34, h35, hcg⟩ := hq
   have htw := (GS.first hG.1).2.2.2
   unfold NoWrap at htw
   have e32 : (g 32).toNat = 48 * (bs.getD 0 default).terms.size := by rw [h32, toNat_ofNat_lt (by omega)]
@@ -123,7 +125,7 @@ theorem e1923_1924 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
     · rw [h0]; rfl
     · exact hal h0
   exact ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
-    (fun _ hq => by cases hq), (fun _ hq => by cases hq), w, i, Ln, ns, p, ks, cap, xs, bs, tq, L1, hLe,
+    (fun _ hq => by cases hq), (fun _ hq => by cases hq), w, Ln, ns, p, ks, cap, xs, bs, tq, L1, hLe,
     hG.keep (fun j hj => hkp j (by simp [gsG, gsG', gctxG] at hj; omega))
       (fun q hq => (hkeep q (hup q hq)).trans (hk0 q (hup q hq))),
     a112, (hkp 100 (by decide)).trans h100, hn0, a31, (hg 32 (by decide)).trans h33,
@@ -133,11 +135,11 @@ theorem e1923_1924 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
 /-- **The copy's buffer nonnull** (1924 to 1930): `memcpy`'s arguments. -/
 theorem e1924_1930 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1924 (BaseB rt S σ0 m0 a c1924 Q1924) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1924 (BaseB rt S σ0 m0 a c1924 (Q1924 bks i)) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c1924 (.edge c1930 7 (some [(31, .var 33), (33, .var 31), (35, .var 31)]) (some []))
       lf = true)
     {st' : MachineState} (hl : lf.Holds (c1924.envAt k g st.data) k st') (hnz : g 31 ≠ 0) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1930 (BaseB rt S σ0 m0 a c1930 Q1930)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1930 (BaseB rt S σ0 m0 a c1930 (Q1930 bks i))
       (gOf (sigmaOf c1924 c1930 lf.S) (c1924.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hrs : c1930.rs = rsF ++ [] := (List.append_nil _).symm
@@ -146,7 +148,7 @@ theorem e1924_1930 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   have hbd : c1930.bounds = alignF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA (List.append_nil _).symm rfl hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim (by unfold limOf; rw [leafOk_edge_ws hok]; rfl)
-  obtain ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, L1, hL, hG, h8, h100, hn0, h31, h32, h33, h34, hcg⟩ := hq
+  obtain ⟨w, Ln, ns, p, ks, cap, xs, bs, tq, L1, hL, hG, h8, h100, hn0, h31, h32, h33, h34, hcg⟩ := hq
   have hgot : got (g 31) (48 * (bs.getD 0 default).terms.size) = [(g 31, 48 * (bs.getD 0 default).terms.size)] := by
     unfold got; split <;> simp_all
   rw [hgot, List.singleton_append] at hL
@@ -162,7 +164,7 @@ theorem e1924_1930 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   have g34 : g' 34 = g 34 := by rw [hg', hσ]; rfl
   have g35 : g' 35 = g 31 := by rw [hg', hσ]; rfl
   refine ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
-    (fun _ hq => by cases hq), (fun _ hq => by cases hq), w, i, Ln, ns, p, ks, cap, xs, bs, tq, L1,
+    (fun _ hq => by cases hq), (fun _ hq => by cases hq), w, Ln, ns, p, ks, cap, xs, bs, tq, L1,
     by rw [g33, hkp 112 (by decide)]; exact hL,
     hG.keep (fun j hj => hkp j (by simp [gsG, gsG', gctxG] at hj; omega))
       (fun q hq => hk q (by rw [hL]; exact InBlk.cons (InBlk.cons hq _) _)),
@@ -278,7 +280,7 @@ theorem e_copy (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : 
         (rt.inv_frame σ _ _ hpre.2.1 fun q hq => hfr q fun hc => hnown q hc hq)
         (fun q hq => hfr q fun hc => hq (hc.elim (fun h => .inr (.inr (.inl h))) fun h => .inr (.inl h)))
         (fun l hl i hi hq => ?_),
-      fun b hb => hb, fun q hq => .inr (hin q hq), fun q hq => (blk_byte hs1.2.2.1 (hin q hq)).2.1, hdf2⟩
+      rfl, fun q hq => .inr (hin q hq), fun q hq => (blk_byte hs1.2.2.1 (hin q hq)).2.1, hdf2⟩
     obtain ⟨hw8, -, hno⟩ := (pre_rt h.toBalanceEntry).2.2.2.2.1.1 l hl
     have hm8 : (m0.dmem.get? (gotAddr l + BitVec.ofNat 64 i)).isSome := by rw [WordAt.get? hw8 hi]; rfl
     exact not_src hm8 (hno i hi) (blk_byte hs1.2.2.1 (hin _ hq)).1
@@ -327,27 +329,28 @@ theorem e_copy (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : 
 /-- **`memcpy(new, terms, 48 n)`** (1930 to 1931): the copy holds `group[0]`'s terms; the other blocks kept. -/
 theorem e1930_1931 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec Sr)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1930 (BaseB rt S σ0 m0 a c1930 Q1930) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1930 (BaseB rt S σ0 m0 a c1930 (Q1930 bks i)) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c1930 (.callTo copyCall) lf = true) {st1 : MachineState}
     (hl : lf.Holds (c1930.envAt k g st.data) k st1) (hstop : lf.stop = .call "memcpy" 1931) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1931
-      (BaseB rt S σ0 m0 a c1931 Q1931) g' st2 (rtRel σ0.own)) ∨ AtStop st2) st1 := by
+      (BaseB rt S σ0 m0 a c1931 (Q1931 bks i)) g' st2 (rtRel σ0.own)) ∨ AtStop st2) st1 := by
   have hσ := leafOk_call_sigma (c := copyCall) rfl hok
   have hd : ((.rdi, .var 33) : Reg64 × Sym) ∈ copyCall.args := List.mem_cons_self
   have hs : ((.rsi, .var 32) : Reg64 × Sym) ∈ copyCall.args := List.mem_cons_of_mem _ List.mem_cons_self
   have hn : ((.rdx, .var 31) : Reg64 × Sym) ∈ copyCall.args :=
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
-  refine (e_copy (A := c1930) (Q' := Q1931) h hSr hcpy (List.append_nil _).symm rfl hA (c := copyCall) rfl rfl rfl rfl
+  refine (e_copy (A := c1930) (Q' := (Q1931 bks i)) h hSr hcpy (List.append_nil _).symm rfl hA
+      (c := copyCall) rfl rfl rfl rfl
     (List.append_nil _).symm (List.append_nil _).symm rfl hok hl hstop hd hs hn ?_ ?_).mono
     fun _ h => h.imp_left fun h => ⟨_, h⟩
-  · rintro σ L ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, L1, hL, hG, -, -, hn0, -, -, -, h32, h31, -, -⟩
+  · rintro σ L ⟨w, Ln, ns, p, ks, cap, xs, bs, tq, L1, hL, hG, -, -, hn0, -, -, -, h32, h31, -, -⟩
     obtain ⟨-, -, hin, htw⟩ := GS.first hG.1
     have hn48 : 48 * (bs.getD 0 default).terms.size < 2 ^ 64 := by have := htw; unfold NoWrap at this; omega
     have e31 : (g 31).toNat = 48 * (bs.getD 0 default).terms.size := by rw [h31, toNat_ofNat_lt hn48]
     refine ⟨(g 112, 88) :: L1, by rw [hL, e31], ?_, by rw [h32, e31]; exact htw⟩
     obtain ⟨x, hx, h1, h2⟩ := hin hn0
     exact ⟨x, List.mem_cons_of_mem _ hx, by rw [h32]; exact h1, by rw [h32, e31]; exact h2⟩
-  · rintro st2 σ σ' L L' ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, L1, hL, hG, h8, h100, hn0, hnz, hal, h35, h32, h31,
+  · rintro st2 σ σ' L L' ⟨w, Ln, ns, p, ks, cap, xs, bs, tq, L1, hL, hG, h8, h100, hn0, hnz, hal, h35, h32, h31,
       h34, hcg⟩ hL' hs2 hmov hk'
     have htw := (GS.first hG.1).2.2.2
     have hn48 : 48 * (bs.getD 0 default).terms.size < 2 ^ 64 := by have := htw; unfold NoWrap at this; omega
@@ -367,7 +370,7 @@ theorem e1930_1931 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcp
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl <;> dsimp only <;> omega) _)
     have g32 : g' 32 = g 33 := (gv 32).trans h35
-    exact ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, L1, by rw [g32, hkp 112 (by decide)]; exact hL,
+    exact ⟨w, Ln, ns, p, ks, cap, xs, bs, tq, L1, by rw [g32, hkp 112 (by decide)]; exact hL,
       hG.keep (fun j hj => hkp j (by simp [gsG, gsG', gctxG] at hj; omega)) hk2,
       by rw [hkp 112 (by decide)]; exact h8, (hkp 100 (by decide)).trans h100, hn0, by rw [g32]; exact hnz,
       by rw [g32]; exact hal, (gv 31).trans h34, by rw [g32]; exact hcopy,
@@ -376,11 +379,11 @@ theorem e1930_1931 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcp
 /-- **The clone's fields** (1931 to 1936): regions 7 at `group[0]`, 8 at `filled`'s buffer; the copy its terms. -/
 theorem e1931_1936 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1931 (BaseB rt S σ0 m0 a c1931 Q1931) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1931 (BaseB rt S σ0 m0 a c1931 (Q1931 bks i)) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c1931 (.edge c1936 7 (some [(31, .var 1002), (32, .var 31), (33, .var 32),
       (60, .var 1008), (61, .var 1009), (62, .var 1010), (63, .var 1011)]) (some [])) lf = true)
     {st' : MachineState} (hl : lf.Holds (c1931.envAt k g st.data) k st') :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1936 (BaseB rt S σ0 m0 a c1936 Q1936)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1936 (BaseB rt S σ0 m0 a c1936 (Q1936 bks i))
       (gOf (sigmaOf c1931 c1936 lf.S) (c1931.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hrs : c1936.rs = rsF ++ [(100, 88), (112, 88)] := rfl
@@ -389,7 +392,7 @@ theorem e1931_1936 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   have hbd : c1936.bounds = alignF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA (List.append_nil _).symm rfl hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim (by unfold limOf; rw [leafOk_edge_ws hok]; rfl)
-  obtain ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, L1, hL, hG, h8, h100, hn0, hnz, hal, h31, hcp, hcg⟩ := hq
+  obtain ⟨w, Ln, ns, p, ks, cap, xs, bs, tq, L1, hL, hG, h8, h100, hn0, hnz, hal, h31, hcp, hcg⟩ := hq
   obtain ⟨c1, c2, c3, c4, c5, c6, c7, c8⟩ := hcg
   set g' := gOf (sigmaOf c1931 c1936 lf.S) (c1931.envAt k g st.data) with hg'
   have hkp : ∀ j, 63 < j → g' j = g j := fun j hj => by
@@ -406,7 +409,7 @@ theorem e1931_1936 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
     (by rw [g112, g33]; exact hL) hs'.2.2.1.1 (by rw [g100, h100]; exact hin0)
   have hmem : (g 32, 48 * (bs.getD 0 default).terms.size) ∈ L := by rw [hL]; exact List.mem_cons_self
   have hnw := (hs'.2.2.1.2 _ hmem).2.1.2.1
-  refine ⟨hblk, hap, (fun _ hq => by cases hq), (fun _ hq => by cases hq), w, i, Ln, ns, p, ks, cap, xs, bs, tq,
+  refine ⟨hblk, hap, (fun _ hq => by cases hq), (fun _ hq => by cases hq), w, Ln, ns, p, ks, cap, xs, bs, tq,
     [(g' 33, 48 * (bs.getD 0 default).terms.size)], L1, by rw [g112, g33]; exact hL,
     hG.keep (fun j hj => hkp j (by simp [gsG, gsG', gctxG] at hj; omega)) (fun q hq => hk q (hup q hq)),
     by rw [g112]; exact h8, by rw [g100]; exact h100,
@@ -422,9 +425,11 @@ theorem e1931_1936 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 theorem step_c1923 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hral : RustAllocSpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1923 (BaseB rt S σ0 m0 a c1923 Q1923) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1923
+      (BaseB rt S σ0 m0 a c1923 (Q1923 bks i)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => ∃ g,
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1924 (BaseB rt S σ0 m0 a c1924 Q1924) g st (rtRel σ0.own)) st := by
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1924
+        (BaseB rt S σ0 m0 a c1924 (Q1924 bks i)) g st (rtRel σ0.own)) st := by
   have hw := w1923_ok
   rw [w1923] at hw
   simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,
@@ -436,9 +441,11 @@ theorem step_c1923 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
 /-- **The copy's buffer** (`c1924`): null a stop, else `memcpy`. -/
 theorem step_c1924 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1924 (BaseB rt S σ0 m0 a c1924 Q1924) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1924
+      (BaseB rt S σ0 m0 a c1924 (Q1924 bks i)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g,
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1930 (BaseB rt S σ0 m0 a c1930 Q1930) g st (rtRel σ0.own)) st := by
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1930
+        (BaseB rt S σ0 m0 a c1930 (Q1930 bks i)) g st (rtRel σ0.own)) st := by
   have hw := w1924_ok
   rw [w1924] at hw
   simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,
@@ -454,9 +461,10 @@ theorem step_c1924 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
 theorem step_c1930 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec Sr)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1930 (BaseB rt S σ0 m0 a c1930 Q1930) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1930
+      (BaseB rt S σ0 m0 a c1930 (Q1930 bks i)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => (∃ g,
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1931 (BaseB rt S σ0 m0 a c1931 Q1931) g st (rtRel σ0.own)) ∨
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1931 (BaseB rt S σ0 m0 a c1931 (Q1931 bks i)) g st (rtRel σ0.own)) ∨
       AtStop st) st := by
   have hw := w1930_ok
   rw [w1930] at hw
@@ -469,9 +477,11 @@ theorem step_c1930 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
 /-- **The terms copied** (`c1931`): the clone ready. -/
 theorem step_c1931 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1931 (BaseB rt S σ0 m0 a c1931 Q1931) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1931
+      (BaseB rt S σ0 m0 a c1931 (Q1931 bks i)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => ∃ g,
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1936 (BaseB rt S σ0 m0 a c1936 Q1936) g st (rtRel σ0.own)) st := by
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1936
+        (BaseB rt S σ0 m0 a c1936 (Q1936 bks i)) g st (rtRel σ0.own)) st := by
   have hw := w1931_ok
   rw [w1931] at hw
   simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,

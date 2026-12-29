@@ -11,8 +11,8 @@ public import ProverAsm.Bus.X64.LayoutTables.Kit
 Every cut `A` of part B (1584 to 3466) carries `BaseB A Q`: the direction flag clear, the stack arguments' ghosts
 the start's (`ArgsG`), and, for a runtime state `σ` and the blocks `L` the function allocated that the cut's regions
 lie in, the state's facts (`StateB`: the runtime at `σ`, the entry's data memory kept, the blocks `L`, the inputs as
-at the entry), the cut's regions `RegOk` (region 0 the frame, 1 to 6 the entry's bytes, from 7 on within blocks of
-`L`, `entryB`) and its own facts `Q`.
+at the entry, the live blocks since the entry), the cut's regions `RegOk` (region 0 the frame, 1 to 6 the entry's bytes,
+from 7 on within blocks of `L`, `entryB`) and its own facts `Q`.
 
 `edge_step`: a leaf that `leafOk A (.edge B 7)` checks is at `B` with `BaseB B Q'`, given, on the state after the
 leaf with the same `σ` and `L`: `B`'s regions from 7 within blocks of `L` and apart unless both are read-only, its
@@ -46,10 +46,51 @@ theorem gOf_low [Kraken.Labels] {σ : List (Nat × Sym)} (h : keepsLow σ = true
 section
 variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs)
 
+/-- **The live blocks since the entry**: the entry's are still live, and each other one lies in memory that the runtime
+owned at the entry or that was not data memory then (`LiveNew`). -/
+def LiveSince (σ0 : RtState) (m0 : MachineData) (σ : RtState) : Prop :=
+  (∀ b ∈ σ0.live, b ∈ σ.live) ∧ LiveNew σ0 m0 σ
+
+omit [Kraken.Labels] in
+/-- `LiveSince` across a step that keeps the entry's blocks live, each new block in such memory. -/
+theorem LiveSince.step {σ0 : RtState} {m0 : MachineData} {σ σ' : RtState} (h : LiveSince σ0 m0 σ)
+    (hk : ∀ b ∈ σ0.live, b ∈ σ.live → b ∈ σ'.live)
+    (hn : ∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ x, InRange b.1 b.2 x → σ0.own x ∨ Unm m0 x) : LiveSince σ0 m0 σ' :=
+  ⟨fun b hb => hk b hb (h.1 b hb), fun b hb h0 => (hn b hb).elim (fun h1 => h.2 b h1 h0) id⟩
+
+omit [Kraken.Labels] in
+/-- `LiveSince` where the live blocks are the same. -/
+theorem LiveSince.eq {σ0 : RtState} {m0 : MachineData} {σ σ' : RtState} (h : LiveSince σ0 m0 σ)
+    (he : σ'.live = σ.live) : LiveSince σ0 m0 σ' :=
+  h.step (fun _ _ hb => he ▸ hb) fun _ hb => .inl (he ▸ hb)
+
+omit [Kraken.Labels] in
+/-- What holds of each byte of a block holds on its range. -/
+theorem forall_range {P : BitVec 64 → Prop} {b : BitVec 64} {n : Nat} (hnw : NoWrap b n)
+    (h : ∀ i < n, P (b + BitVec.ofNat 64 i)) : ∀ x, InRange b n x → P x := fun x hx => by
+  rw [inRange_iff hnw] at hx
+  obtain ⟨i, hi, rfl⟩ := addr_of_range hx.1 hx.2
+  exact h i hi
+
+/-- **A block the function allocated is none of the entry's live ones**: its bytes were the runtime's or not data memory
+then. -/
+theorem Blocks.not_old {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} (h : RtPre rt S σ0 m0)
+    {σ : RtState} {d : MachineData} {L : List (BitVec 64 × Nat)} (hB : Blocks σ0 m0 σ d L) {x : BitVec 64 × Nat}
+    (hx : x ∈ L) : x ∉ σ0.live := fun h0 => by
+  obtain ⟨hpos, ⟨-, -, hs⟩, -⟩ := hB.2 x hx
+  have hla := h.2.2.1
+  rcases (hs 0 hpos).1 with h1 | h1
+  · exact hla.1 x h0 0 hpos h1
+  · have hm := (hla.2.2 x h0).1 0 hpos
+    unfold Unm at h1
+    rw [Option.isNone_iff_eq_none.mp h1] at hm
+    cases hm
+
 /-- **The state's facts**: the runtime at `σ`, the entry's data memory kept, the blocks `L` the function allocated,
-the inputs as at the entry. -/
+the inputs as at the entry, the live blocks since the entry (`LiveSince`). -/
 def StateB (σ : RtState) (L : List (BitVec 64 × Nat)) (d : MachineData) : Prop :=
-  RtAt rt σ0 m0 σ d ∧ KeptRel (rtRel σ0.own) m0.dmem d.dmem ∧ Blocks σ0 m0 σ d L ∧ InputsKept a m0 d.dmem
+  RtAt rt σ0 m0 σ d ∧ KeptRel (rtRel σ0.own) m0.dmem d.dmem ∧ Blocks σ0 m0 σ d L ∧ InputsKept a m0 d.dmem ∧
+    LiveSince σ0 m0 σ
 
 /-- **What every cut `A` of part B carries**: the direction flag clear, the stack arguments' ghosts, the state's
 facts, `A`'s regions `RegOk` and its own facts `Q`, for a runtime state `σ` and blocks `L`. -/
@@ -94,11 +135,11 @@ theorem StateB.leaf {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {E : List Nat} (hreg : RegOk σ0 S m0 A E g L) (hs : StateB rt σ0 m0 a σ L st.data)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin Sy lim = true) (hl : LimOk A E lim = true) : StateB rt σ0 m0 a σ L st'.data := by
-  obtain ⟨hrt, hk0, hB, hin⟩ := hs
+  obtain ⟨hrt, hk0, hB, hin, hls⟩ := hs
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
   exact ⟨leaf_rt h hS hA hreg hrt hB hm hw hl, hk0.trans hk,
     hB.step (fun b hb => hb) (Kept.toRel hk) fun x hx i hi => ((hB.2 x hx).2.1.2.2 i hi).2,
-    leaf_inputs h hS hA hreg hB hin hm hw hl⟩
+    leaf_inputs h hS hA hreg hB hin hm hw hl, hls⟩
 
 omit [Host] in
 /-- A region of `rsF` under ghosts that agree below 31. -/

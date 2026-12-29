@@ -275,7 +275,8 @@ address a level; its caller bounds the coordinates' height): the direction flag 
 coordinate `c` at RDI, in the bytes `inputs`; `w` at RSI; `public` in RDX, each `Public(s)` of `c` naming a column
 `public + s` below `2^64` (the code adds them in 64 bits; its caller has them from the stacked bytecode's width); the
 terms `ts` at RCX, their buffer of `cap` entries at `tp`, a live heap block; the constant `k` at R8; the read-only
-data `pushTermsRodata` in place, none of the runtime's. -/
+data `pushTermsRodata` in place, none of the runtime's and apart from what the call writes (`RegionsRo`: the linker
+does not say that the constant and the jump table are apart). -/
 def PushTermsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Leaves.Coord) (w : E)
     (pub : Nat) (ts : Array ProverAsm.Model.Bus.Leaves.Term) (k : E) (tp : BitVec 64) (cap : Nat)
     (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
@@ -286,14 +287,14 @@ def PushTermsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : Pr
     TermsAt m.dmem (reg m .rcx) tp ts ∧ UsizeAt m.dmem (reg m .rcx) cap ∧ (cap = 0 ∨ (tp, 48 * cap) ∈ σ.live) ∧
     BytesAt m.dmem (reg m .r8) k.toBytes ∧
     Statement.TableDataAt m.dmem pushTermsTable ∧ ProverX64V3Clmul.Shim.RelJtAt m.dmem pushTermsJT pushTermsArms ∧
-    Regions σ m S' ([(reg m .rcx, 24), (reg m .rsi, 24), (reg m .r8, 24), (tp, 48 * cap)] ++ pushTermsRodata) ∧
+    RegionsRo σ m S' [(reg m .rcx, 24), (reg m .rsi, 24), (reg m .r8, 24), (tp, 48 * cap)] pushTermsRodata ∧
     ∀ p, inputs p → ¬ σ.own p ∧ ¬ scratchRet m S' p ∧ ¬ InRange (reg m .rcx) 24 p ∧ ¬ InRange (reg m .r8) 24 p ∧
       ¬ InRange tp (48 * cap) p
 
 /-- `push_terms`'s return: the terms and the constant are the model's `pushTerms`, the terms' buffer of `cap'`
-entries the old one or a fresh one handed out during the call (`Owned`), live; every other live block kept; the
-direction flag clear. The runtime does not own the terms' 24 bytes or the constant's: only the old terms' buffer
-may be freed. -/
+entries, no fewer than before, the old one or a fresh one handed out during the call (`Owned`), live; every other live
+block kept, and each new one in memory that the runtime could change or in the old buffer; the direction flag clear. The
+runtime does not own the terms' 24 bytes or the constant's: only the old terms' buffer may be freed. -/
 def PushTermsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Leaves.Coord) (w : E)
     (pub : Nat) (ts : Array ProverAsm.Model.Bus.Leaves.Term) (k : E) (tp : BitVec 64) (cap : Nat)
     (m m' : MachineData) : Prop :=
@@ -302,9 +303,11 @@ def PushTermsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : P
   ∃ σ' tp' cap', RtPost rt S' σ σ' (fun p ↦ InRange (reg m .rcx) 24 p ∨ InRange (reg m .r8) 24 p ∨
       InRange tp (48 * cap) p) m m' ∧ m'.df = false ∧
     (∀ b ∈ σ.live, b ≠ (tp, 48 * cap) → b ∈ σ'.live) ∧
+    (∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ p, InRange b.1 b.2 p →
+      σ.own p ∨ (m.dmem.get? p).isNone ∨ InRange tp (48 * cap) p) ∧
     Statement.TranscriptTier.NotOwned σ' [(reg m .rcx, 24), (reg m .r8, 24)] ∧
     TermsAt m'.dmem (reg m .rcx) tp' r.1 ∧
-    UsizeAt m'.dmem (reg m .rcx) cap' ∧ (cap' = 0 ∨ (tp', 48 * cap') ∈ σ'.live) ∧
+    UsizeAt m'.dmem (reg m .rcx) cap' ∧ cap ≤ cap' ∧ (cap' = 0 ∨ (tp', 48 * cap') ∈ σ'.live) ∧
     ((tp', cap') = (tp, cap) ∨ Owned S' σ σ' (InRange tp (48 * cap)) m m' tp' (48 * cap')) ∧
     BytesAt m'.dmem (reg m .r8) r.2.toBytes
 

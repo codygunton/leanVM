@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Contract.Bus.Balance
+public import ProverAsm.Contract.Bus.JumpTable
 
 /-!
 # `leaf::prove_balance`: what its cut proofs take from the entry
@@ -46,10 +47,11 @@ structure BalanceEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (
 /-- **What the code before the samples (0 to 437) also takes from the entry**, with nothing of the pool: the inputs in
 memory, in the bytes `inputs` that nothing else holds; the layout's sizes in bounds (`LayoutBounded`), its table blocks
 the verifier's (`LayoutBuilt`); the constants in place, off the stack, none of the runtime's and apart from the regions
-(`RegionsRo`); `stack_offsets`' pools at multiples of 8; the six spans do not wrap.
+(`RegionsRo`); `push_terms`' jump table in place and as the constants off the stack, none of the runtime's and apart
+from the regions; `stack_offsets`' pools at multiples of 8; the six spans do not wrap.
 
-Open premise. Writer: the call of `prove_balance`. The new `BalancePre` (held) has each clause but the last, which it
-gets with the port of the code that reads the spans. -/
+Open premise. Writer: the call of `prove_balance`. The new `BalancePre` (held) has each clause but `spansWrap`, which
+it gets with the port of the code that reads the spans. -/
 structure BalanceInputs [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a : BalanceArgs) (m : MachineData) :
     Prop extends BalanceEntry rt S σ a m where
   inputsAt : a.InputsAt m m.dmem
@@ -61,6 +63,8 @@ structure BalanceInputs [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) 
   tables : ProverAsm.Statement.TablesAt m S ProverAsm.Statement.Bus.balanceRodata
   regionsRo : RegionsRo σ m S (preRs m a ++ balanceBlocks m a)
     (ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.balanceRodata)
+  jumpTable : ProverX64V3Clmul.Shim.RelJtAt m.dmem pushTermsJT pushTermsArms
+  jumpRo : RegionsRo σ m S (preRs m a ++ balanceBlocks m a) [jumpTableRegion pushTermsJT pushTermsArms]
   pools : ∀ t ∈ balancePools, (addrOf t.1).toNat % 8 = 0
   spansWrap : NoWrap (BitVec.ofNat 64 (stackArg m 7)) 96
   apart : ∀ p, a.inputs p → ¬InRegions (preRs m a) p ∧ ¬σ.own p ∧ ¬scratchRet m S p ∧ (m.dmem.get? p).isSome

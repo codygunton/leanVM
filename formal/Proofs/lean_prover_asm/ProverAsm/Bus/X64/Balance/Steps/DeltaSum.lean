@@ -21,6 +21,8 @@ open ProverAsm.Bus.X64.LayoutOf.DyingNext (add_eq sub_eq)
 
 @[expose] public section
 
+variable {bks : List LeafBlock} {i j t e n : Nat}
+
 /-- The XOR of two words. -/
 theorem xor_ofNat {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) :
     BitVec.ofNat 64 x ^^^ BitVec.ofNat 64 y = BitVec.ofNat 64 (x ^^^ y) := by
@@ -83,15 +85,16 @@ variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {m
 entries and the blocks of `Lf` and `L1` kept. -/
 theorem sum_written (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2128 (BaseB rt S σ0 m0 a c2128 Q2128) g st (rtRel σ0.own))
-    {σ : RtState} {L : List (BitVec 64 × Nat)} (hq : Q2128 σ L g st.data) {st' : MachineState}
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2128
+      (BaseB rt S σ0 m0 a c2128 (Q2128 bks i j t e)) g st (rtRel σ0.own))
+    {σ : RtState} {L : List (BitVec 64 × Nat)} (hq : (Q2128 bks i j t e) σ L g st.data) {st' : MachineState}
     (hs' : StateB rt σ0 m0 a σ L st'.data) (hreg : RegOk σ0 S m0 c2128 entryB g L) {Sy : SState}
     (hm : Match (c2128.envAt k g st.data) Sy st'.data)
     (hws : Sy.mem = [⟨7, 40, 8, .bin .xor .W64 (.load 7 40 8) (.var 1002)⟩,
       ⟨7, 32, 8, .bin .xor .W64 (.load 7 32 8) (.var 1008)⟩, ⟨7, 24, 8, .bin .xor .W64 (.var 1004) (.load 7 24 8)⟩])
     (hw : writesWithin Sy (limOf Sy) = true) (hlim : LimOk c2128 entryB (limOf Sy) = true) :
-    ∃ w i Ln ns p ks cap xs bs tq Ld Lf L1 j t e, L = Ld ++ Lf ++ L1 ∧
-      DeltaC L1 Lf g st'.data w i Ln ns p ks cap xs bs tq j t ∧ CoefG g (uT bs j t).2 ∧
+    ∃ w Ln ns p ks cap xs bs tq Ld Lf L1, L = Ld ++ Lf ++ L1 ∧
+      DeltaC bks L1 Lf g st'.data w i Ln ns p ks cap xs bs tq j t ∧ CoefG g (uT bs j t).2 ∧
       g 1036 = BitVec.ofNat 64 (dts bs j t).size ∧
       g 32 = off (tq (j + 1)) (48 * t) ∧ g 40 = g 1035 ∧ g 31 = BitVec.ofNat 64 (dts bs j t).size ∧
       ∃ he : e < (dts bs j t).size, g 41 = BitVec.ofNat 64 (48 * e) ∧ g 119 = off (g 1035) (48 * e) ∧
@@ -101,7 +104,7 @@ theorem sum_written (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat 
         swapRemove ((dts bs j t).setIfInBounds e ((uT bs j t).1, (dts bs j t)[e].2 + (uT bs j t).2)) e
         else (dts bs j t).setIfInBounds e ((uT bs j t).1, (dts bs j t)[e].2 + (uT bs j t).2)) ∧
       ∀ q < 3, (c2128.envAt k g st.data).load 7 (24 + 8 * q) 8 = BitVec.ofNat 64 (limbW (dts bs j t)[e].2 q) := by
-  obtain ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, j, t, e, hL, hC, ⟨hD, h36⟩, hcf, h32, h40, h31, he, h41,
+  obtain ⟨w, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, hL, hC, ⟨hD, h36⟩, hcf, h32, h40, h31, he, h41,
     h119, hsrc, hbef⟩ := hq
   subst hL
   have hB := hs'.2.2.1
@@ -168,7 +171,7 @@ theorem sum_written (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat 
       rw [← hsrc]
       exact hT
     exact term_coef hT' hkE hcb
-  refine ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, j, t, e, rfl,
+  refine ⟨w, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, rfl,
     hC.keep (fun _ _ => rfl) (fun x hx => hnw x (by simp [hx]))
       (fun q hq => hkept q (inBlk3 (.inr (.inr hq))) (hout1 q (.inr hq)))
       (fun q hq => hkept q (inBlk3 (.inr (.inl hq))) (hout1 q (.inl hq))), hcf,
@@ -208,17 +211,18 @@ theorem sum_zero {c u : LeanVM.Parameters.E} : c + u = 0 ↔ ∀ q < 3, limbW c 
 /-- **A limb of the sum not zero** (2128 to 2087): entry `e` the sum. -/
 theorem e2128_2087 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2128 (BaseB rt S σ0 m0 a c2128 Q2128) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2128
+      (BaseB rt S σ0 m0 a c2128 (Q2128 bks i j t e)) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c2128 l2128_2087 lf = true) {st' : MachineState}
     (hl : lf.Holds (c2128.envAt k g st.data) k st')
     (hne : ∃ q < 3, (c2128.envAt k g st.data).load 7 (24 + 8 * q) 8 ≠ g (coefG q)) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2087 (BaseB rt S σ0 m0 a c2087 Q2087)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2087 (BaseB rt S σ0 m0 a c2087 (Q2087 bks i j t))
       (gOf (sigmaOf c2128 c2087 lf.S) (c2128.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hrs : c2087.rs = rsF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA rfl rfl hrs (by decide) (by decide) (List.append_nil _).symm hok hl
     fun σ L hs' hreg hq => ?_
-  obtain ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, j, t, e, rfl, hC, ⟨c0, c1, c2⟩, h36, h32, h40, h31, he,
+  obtain ⟨w, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, rfl, hC, ⟨c0, c1, c2⟩, h36, h32, h40, h31, he,
     -, -, hD, hdts, hlo⟩ := sum_written h hS hA hq hs' hreg hl.1 (leafOk_edge_ws hok) hw hlim
   have hnz : ¬((dts bs j t)[e].2 + (uT bs j t).2 = 0) := fun hz => by
     obtain ⟨q, hq3, hq⟩ := hne
@@ -235,7 +239,7 @@ theorem e2128_2087 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
     fun q => by rw [hg', gOf_sv hσ]
   have hsz : (dts bs j (t + 1)).size = (dts bs j t).size := by rw [hdts, Array.size_setIfInBounds]
   exact ⟨(reg0 (L := Ld ++ Lf ++ L1) hrs).1, (reg0 (L := Ld ++ Lf ++ L1) hrs).2, (fun _ hq => by cases hq),
-    (fun _ hq => by cases hq), w, i, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, j, t, rfl,
+    (fun _ hq => by cases hq), w, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, rfl,
     hC.keep (fun q hq => hkp q (List.mem_append_left _ hq)) (fun x hx => (hs'.2.2.1.2 x (by simp [hx])).2.1.2.1)
       (fun _ _ => rfl) fun _ _ => rfl,
     ⟨by rw [hkp 1035 (by simp), hkp 1034 (by simp), hdts]; exact hD, by rw [hkp 1036 (by simp), hsz]; exact h36⟩,
@@ -252,17 +256,18 @@ theorem sub1_eval [Kraken.Labels] {env : Env} {x : Sym} {n : Nat} (hx : x.eval e
 /-- **Entry `e`'s sum zero** (2128 to 2151): `swap_remove(e)`, the last entry at region 7. -/
 theorem e2128_2151 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2128 (BaseB rt S σ0 m0 a c2128 Q2128) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2128
+      (BaseB rt S σ0 m0 a c2128 (Q2128 bks i j t e)) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c2128 l2128_2151 lf = true) {st' : MachineState}
     (hl : lf.Holds (c2128.envAt k g st.data) k st')
     (hall : ∀ q < 3, (c2128.envAt k g st.data).load 7 (24 + 8 * q) 8 = g (coefG q)) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2151 (BaseB rt S σ0 m0 a c2151 Q2151)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2151 (BaseB rt S σ0 m0 a c2151 (Q2151 bks i j t e))
       (gOf (sigmaOf c2128 c2151 lf.S) (c2128.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hrs : c2151.rs = rsF ++ [(124, 48)] := rfl
   refine edge_step h hS hA rfl rfl hrs (by decide) (by decide) (List.append_nil _).symm hok hl
     fun σ L hs' hreg hq => ?_
-  obtain ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, j, t, e, rfl, hC, ⟨c0, c1, c2⟩, h36, h32, h40, h31, he,
+  obtain ⟨w, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, rfl, hC, ⟨c0, c1, c2⟩, h36, h32, h40, h31, he,
     h41, -, hD, hdts, hlo⟩ := sum_written h hS hA hq hs' hreg hl.1 (leafOk_edge_ws hok) hw hlim
   have hz : (dts bs j t)[e].2 + (uT bs j t).2 = 0 := sum_zero.mpr fun q hq3 => by
     have := (hlo q hq3).symm.trans (hall q hq3)
@@ -297,7 +302,7 @@ theorem e2128_2151 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
     obtain ⟨x, hx, h1, h2⟩ := hent
     exact ⟨x, by simp [hx], h1, h2⟩
   exact ⟨(reg1 hrs hin).1, (reg1 hrs hin).2, alias_add hrs rfl g124, (fun _ hq => by cases hq),
-    w, i, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, j, t, e, ts, rfl,
+    w, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, ts, rfl,
     hC.keep (fun q hq => hkp q (List.mem_append_left _ hq)) (fun x hx => hnw x (by simp [hx])) (fun _ _ => rfl)
       fun _ _ => rfl,
     by rw [hkp 1035 (by simp), hkp 1034 (by simp)]; exact hD, hsz, hdts, by rw [gv 32]; exact h32,
@@ -305,22 +310,14 @@ theorem e2128_2151 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
     by rw [gv 43, hkp 1035 (by simp)]; show BinOp.apply .add .W64 (g 40) (g 41) = _; rw [add_eq, h40, h41],
     g124'⟩
 
-omit [Host] in
-/-- A range in a block of `L`, not wrapping. -/
-theorem InL.nowrap {L : List (BitVec 64 × Nat)} {b : BitVec 64} {n : Nat} (h : InL L b n)
-    (hnw : ∀ x ∈ L, NoWrap x.1 x.2) : NoWrap b n := by
-  obtain ⟨x, hx, h1, h2⟩ := h
-  have := hnw x hx
-  unfold NoWrap at this ⊢
-  omega
-
 /-- **The last entry read** (2151 to 2153): its words in MM0 and MM1. -/
 theorem e2151_2153 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2151 (BaseB rt S σ0 m0 a c2151 Q2151) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2151
+      (BaseB rt S σ0 m0 a c2151 (Q2151 bks i j t e)) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c2151 l2151_2153 lf = true) {st' : MachineState}
     (hl : lf.Holds (c2151.envAt k g st.data) k st') :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2153 (BaseB rt S σ0 m0 a c2153 Q2153)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2153 (BaseB rt S σ0 m0 a c2153 (Q2153 bks i j t e))
       (gOf (sigmaOf c2151 c2153 lf.S) (c2151.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hrsA : c2151.rs = rsF ++ [(124, 48)] := rfl
@@ -328,7 +325,7 @@ theorem e2151_2153 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   refine edge_step h hS hA hrsA rfl hrs (by decide) (by decide) (List.append_nil _).symm hok hl
     fun σ L hs' hreg hq => ?_
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim (by unfold limOf; rw [leafOk_edge_ws hok]; rfl)
-  obtain ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, j, t, e, ts, hL, hC, hD, hsz, hdts, h32, h40, he, h31,
+  obtain ⟨w, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, ts, hL, hC, hD, hsz, hdts, h32, h40, he, h31,
     -, h43, h124⟩ := hq
   subst hL
   have hnw : ∀ x ∈ Ld ++ Lf ++ L1, NoWrap x.1 x.2 := fun x hx => (hs'.2.2.1.2 x hx).2.1.2.1
@@ -365,7 +362,7 @@ theorem e2151_2153 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
     exact ⟨x, by simp [hx], h1, h2⟩
   have hD' := hD.keep (fun x hx => hnw x (by simp [hx])) fun q hq => hk q (inBlk3 (.inl hq))
   exact ⟨(reg1 hrs hin).1, (reg1 hrs hin).2, (fun _ hq => by cases hq), (fun _ hq => by cases hq),
-    w, i, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, j, t, e, ts, rfl,
+    w, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, ts, rfl,
     hC.keep (fun q hq => hkp q (List.mem_append_left _ hq)) (fun x hx => hnw x (by simp [hx]))
       (fun q hq => hk q (inBlk3 (.inr (.inr hq)))) (fun q hq => hk q (inBlk3 (.inr (.inl hq)))),
     by rw [hkp 1035 (by simp), hkp 1034 (by simp)]; exact hD', hsz, hdts, by rw [gv 33]; exact h32,
@@ -375,10 +372,11 @@ theorem e2151_2153 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 /-- **The last entry over entry `e`** (2153 to 2085): the delta's terms `dts bs j (t + 1)`, `swap_remove(e)`. -/
 theorem e2153_2085 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2153 (BaseB rt S σ0 m0 a c2153 Q2153) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2153
+      (BaseB rt S σ0 m0 a c2153 (Q2153 bks i j t e)) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c2153 l2153_2085 lf = true) {st' : MachineState}
     (hl : lf.Holds (c2153.envAt k g st.data) k st') :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2085 (BaseB rt S σ0 m0 a c2085 Q2085)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2085 (BaseB rt S σ0 m0 a c2085 (Q2085 bks i j t))
       (gOf (sigmaOf c2153 c2085 lf.S) (c2153.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hws := leafOk_edge_ws hok
@@ -386,7 +384,7 @@ theorem e2153_2085 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   have hrs : c2085.rs = rsF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA hrsA rfl hrs (by decide) (by decide) (List.append_nil _).symm hok hl
     fun σ L hs' hreg hq => ?_
-  obtain ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, j, t, e, ts, hL, hC, hD, hsz, hdts, h33, h31, he, h32,
+  obtain ⟨w, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, ts, hL, hC, hD, hsz, hdts, h33, h31, he, h32,
     h125, hbyte⟩ := hq
   subst hL
   have hB := hs'.2.2.1
@@ -419,7 +417,7 @@ theorem e2153_2085 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
     rfl
   rw [hg']
   exact ⟨(reg0 (L := Ld ++ Lf ++ L1) hrs).1, (reg0 (L := Ld ++ Lf ++ L1) hrs).2, (fun _ hq => by cases hq),
-    (fun _ hq => by cases hq), w, i, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, j, t, rfl,
+    (fun _ hq => by cases hq), w, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, rfl,
     hC.keep (fun _ _ => rfl) (fun x hx => hnw x (by simp [hx]))
       (fun q hq => hkept q (inBlk3 (.inr (.inr hq))) (hout1 q (.inr hq)))
       (fun q hq => hkept q (inBlk3 (.inr (.inl hq))) (hout1 q (.inl hq))),

@@ -32,6 +32,8 @@ open ProverAsm.Model.Bus.Leaves (LeafBlock)
 
 @[expose] public section
 
+variable {bks : List LeafBlock} {i j t e n : Nat}
+
 /-- Shape `i`'s blocks among the first `n` of `ks`: their indices, in order. -/
 def refs (ks : List (Nat × Nat)) (i n : Nat) : List Nat :=
   (List.range n).filter fun j => ks.getD j (0, 0) = (shapesOf ks).getD i (0, 0)
@@ -41,57 +43,63 @@ def ptrs (p : BitVec 64) (js : List Nat) : List Nat := js.map fun j => (off p (8
 
 /-- **The group's `Vec<&LeafBlock>`** of capacity `cap` at the buffer `b`, the newest of the blocks `L` (the older
 `L1` under the groups' context): the pointers `xs`, at least one, at most `cap`. -/
-def GrpV (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) (w i : Nat)
+def GrpV (bks : List LeafBlock) (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) (w i : Nat)
     (Ln : List (BitVec 64 × Nat)) (ns : List (List LeafBlock)) (p : BitVec 64) (ks : List (Nat × Nat)) (b : BitVec 64)
     (cap : Nat) (xs : List Nat) : Prop :=
-  ∃ L1, L = (b, 8 * cap) :: L1 ∧ GCtx L1 g d w i Ln ns p ks ∧ 0 < xs.length ∧ xs.length ≤ cap ∧
+  ∃ L1, L = (b, 8 * cap) :: L1 ∧ GCtx bks L1 g d w i Ln ns p ks ∧ 0 < xs.length ∧ xs.length ≤ cap ∧
     8 * cap < 2 ^ 63 ∧ NoWrap b (8 * cap) ∧ ElemsAt UsizeAt 8 d.dmem b xs
 
 /-- **The loop past `n` blocks**: the `Vec` (ghosts 1034, 1035, 1076) holding shape `i`'s blocks before `n`; the
 buffer in RAX (31), the shape's `kappa` in RBX (32), the blocks' end in R12 (33). -/
-def GrpR (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) (w i : Nat)
+def GrpR (bks : List LeafBlock) (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) (w i : Nat)
     (Ln : List (BitVec 64 × Nat)) (ns : List (List LeafBlock)) (p : BitVec 64) (ks : List (Nat × Nat)) (cap n : Nat) :
       Prop :=
-  GrpV L g d w i Ln ns p ks (g 1035) cap (ptrs p (refs ks i n)) ∧ g 1034 = BitVec.ofNat 64 cap ∧
+  GrpV bks L g d w i Ln ns p ks (g 1035) cap (ptrs p (refs ks i n)) ∧ g 1034 = BitVec.ofNat 64 cap ∧
     g 1076 = BitVec.ofNat 64 (refs ks i n).length ∧ g 31 = g 1035 ∧
     g 32 = BitVec.ofNat 64 ((shapesOf ks).getD i (0, 0)).1 ∧ g 33 = off p (88 * ks.length)
 
 /-- **After `malloc(32)`** (1836): its result in RAX (ghost 31), the newest block unless null; `kappa` in RBX (32),
 the end in R12 (33), block `j + 1` in R13 (34), `rows` in R14 (35), block `j` in R15 (36). -/
-def Q1836 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  ∃ w i Ln ns p ks j L1, L = got (g 31) 32 ++ L1 ∧ GCtx L1 g d w i Ln ns p ks ∧ j < ks.length ∧
+def Q1836 (bks : List LeafBlock) (i j : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  ∃ w Ln ns p ks L1, L = got (g 31) 32 ++ L1 ∧ GCtx bks L1 g d w i Ln ns p ks ∧ j < ks.length ∧
     (∀ j' < j, ks.getD j' (0, 0) ≠ (shapesOf ks).getD i (0, 0)) ∧ ks.getD j (0, 0) = (shapesOf ks).getD i (0, 0) ∧
     g 32 = BitVec.ofNat 64 ((shapesOf ks).getD i (0, 0)).1 ∧ g 33 = off p (88 * ks.length) ∧
     g 34 = off p (88 * (j + 1)) ∧ g 35 = BitVec.ofNat 64 ((shapesOf ks).getD i (0, 0)).2 ∧ g 36 = off p (88 * j)
 
 /-- **The group's buffer** (1838), region 7 (ghost 109), the newest block; `kappa` in RBX (31), the end in R12 (32),
 block `j + 1` in R13 (33), `rows` in R14 (34), block `j` in R15 (35). -/
-def Q1838 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  ∃ w i Ln ns p ks j L1, L = (g 109, 32) :: L1 ∧ GCtx L1 g d w i Ln ns p ks ∧ j < ks.length ∧
+def Q1838 (bks : List LeafBlock) (i j : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  ∃ w Ln ns p ks L1, L = (g 109, 32) :: L1 ∧ GCtx bks L1 g d w i Ln ns p ks ∧ j < ks.length ∧
     (∀ j' < j, ks.getD j' (0, 0) ≠ (shapesOf ks).getD i (0, 0)) ∧ ks.getD j (0, 0) = (shapesOf ks).getD i (0, 0) ∧
     g 31 = BitVec.ofNat 64 ((shapesOf ks).getD i (0, 0)).1 ∧ g 32 = off p (88 * ks.length) ∧
     g 33 = off p (88 * (j + 1)) ∧ g 34 = BitVec.ofNat 64 ((shapesOf ks).getD i (0, 0)).2 ∧ g 35 = off p (88 * j)
 
 /-- **The loop's test** (1849): past `n` blocks (`GrpR`), block `n` in R13 (34), `rows` in R14 (35). -/
-def Q1849 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  ∃ w i Ln ns p ks cap n, GrpR L g d w i Ln ns p ks cap n ∧ n ≤ ks.length ∧ g 34 = off p (88 * n) ∧
+def Q1849 (bks : List LeafBlock) (i n : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  ∃ w Ln ns p ks cap, GrpR bks L g d w i Ln ns p ks cap n ∧ n ≤ ks.length ∧ g 34 = off p (88 * n) ∧
     g 35 = BitVec.ofNat 64 ((shapesOf ks).getD i (0, 0)).2
 
 /-- **The loop's head** (1846): as at its test, block `n` one of the blocks. -/
-def Q1846 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  ∃ w i Ln ns p ks cap n, GrpR L g d w i Ln ns p ks cap n ∧ n < ks.length ∧ g 34 = off p (88 * n) ∧
+def Q1846 (bks : List LeafBlock) (i n : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  ∃ w Ln ns p ks cap, GrpR bks L g d w i Ln ns p ks cap n ∧ n < ks.length ∧ g 34 = off p (88 * n) ∧
     g 35 = BitVec.ofNat 64 ((shapesOf ks).getD i (0, 0)).2
 
 /-- **Block `n` read** (1853), region 7 (ghost 100); `rows` in R14 (34). -/
-def Q1853 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  ∃ w i Ln ns p ks cap n, GrpR L g d w i Ln ns p ks cap n ∧ n < ks.length ∧ g 100 = off p (88 * n) ∧
+def Q1853 (bks : List LeafBlock) (i n : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  ∃ w Ln ns p ks cap, GrpR bks L g d w i Ln ns p ks cap n ∧ n < ks.length ∧ g 100 = off p (88 * n) ∧
     g 34 = BitVec.ofNat 64 ((shapesOf ks).getD i (0, 0)).2
 
 /-- **The buffer full** (1867), block `n` of the shape: `do_reserve_and_handle(&vec.buf, len, 1)` with the pointers'
 alignment `8` and size `8` (RDI 35, RSI 34, RDX 33, RCX 32, R8 36); `kappa` in RBX (31), the end in R12 (37), block
 `n + 1` in R13 (38), `rows` in R14 (39), block `n` in R15 (40). -/
-def Q1867 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  ∃ w i Ln ns p ks n, GrpV L g d w i Ln ns p ks (g 1035) (refs ks i n).length (ptrs p (refs ks i n)) ∧
+def Q1867 (bks : List LeafBlock) (i n : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  ∃ w Ln ns p ks, GrpV bks L g d w i Ln ns p ks (g 1035) (refs ks i n).length (ptrs p (refs ks i n)) ∧
     n < ks.length ∧ ks.getD n (0, 0) = (shapesOf ks).getD i (0, 0) ∧
     g 1034 = BitVec.ofNat 64 (refs ks i n).length ∧ g 1076 = BitVec.ofNat 64 (refs ks i n).length ∧
     g 31 = BitVec.ofNat 64 ((shapesOf ks).getD i (0, 0)).1 ∧ g 32 = BitVec.ofNat 64 8 ∧ g 33 = BitVec.ofNat 64 1 ∧
@@ -102,8 +110,9 @@ def Q1867 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → Mach
 /-- **Room for block `n`** (1868, after `do_reserve_and_handle`), block `n` of the shape: the `Vec` of capacity
 `cap` past its length; `kappa` in RBX (31), the end in R12 (32), block `n + 1` in R13 (33), `rows` in R14 (34), block
 `n` in R15 (35). -/
-def Q1868 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  ∃ w i Ln ns p ks cap n, GrpV L g d w i Ln ns p ks (g 1035) cap (ptrs p (refs ks i n)) ∧ n < ks.length ∧
+def Q1868 (bks : List LeafBlock) (i n : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  ∃ w Ln ns p ks cap, GrpV bks L g d w i Ln ns p ks (g 1035) cap (ptrs p (refs ks i n)) ∧ n < ks.length ∧
     ks.getD n (0, 0) = (shapesOf ks).getD i (0, 0) ∧ (refs ks i n).length < cap ∧ g 1034 = BitVec.ofNat 64 cap ∧
     g 1076 = BitVec.ofNat 64 (refs ks i n).length ∧ g 31 = BitVec.ofNat 64 ((shapesOf ks).getD i (0, 0)).1 ∧
     g 32 = off p (88 * ks.length) ∧ g 33 = off p (88 * (n + 1)) ∧
@@ -112,8 +121,9 @@ def Q1868 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → Mach
 /-- **Block `n`'s slot** (1871), block `n` of the shape and room for it: the slot `buf + 8 len`, region 7 (ghost 110);
 the buffer in RAX (40), `len` in RCX (41), `kappa` in RBX (31), the end in R12 (32), block `n + 1` in R13 (33),
 `rows` in R14 (34), block `n` in R15 (35). -/
-def Q1871 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  ∃ w i Ln ns p ks cap n, GrpV L g d w i Ln ns p ks (g 1035) cap (ptrs p (refs ks i n)) ∧ n < ks.length ∧
+def Q1871 (bks : List LeafBlock) (i n : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  ∃ w Ln ns p ks cap, GrpV bks L g d w i Ln ns p ks (g 1035) cap (ptrs p (refs ks i n)) ∧ n < ks.length ∧
     ks.getD n (0, 0) = (shapesOf ks).getD i (0, 0) ∧ (refs ks i n).length < cap ∧ g 1034 = BitVec.ofNat 64 cap ∧
     g 1076 = BitVec.ofNat 64 (refs ks i n).length ∧ g 40 = g 1035 ∧ g 41 = BitVec.ofNat 64 (refs ks i n).length ∧
     g 110 = off (g 1035) (8 * (refs ks i n).length) ∧ g 31 = BitVec.ofNat 64 ((shapesOf ks).getD i (0, 0)).1 ∧
@@ -122,29 +132,33 @@ def Q1871 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → Mach
 
 /-- **`filled`'s `malloc(88)` with one block** (1896), block `j` the shape's only one: the size in RDI (31), block
 `j` in R15 (32); the group's `Vec` of capacity 4 at `160(%rsp)` (1020). -/
-def Q1896 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  ∃ w i Ln ns p ks j, GrpV L g d w i Ln ns p ks (g 1020) 4 (ptrs p (refs ks i ks.length)) ∧
+def Q1896 (bks : List LeafBlock) (i : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  ∃ w Ln ns p ks j, GrpV bks L g d w i Ln ns p ks (g 1020) 4 (ptrs p (refs ks i ks.length)) ∧
     refs ks i ks.length = [j] ∧ g 31 = BitVec.ofNat 64 88 ∧ g 32 = off p (88 * j)
 
 /-- **Shape `i`'s blocks collected**, past the loop: the group's `Vec` at `160(%rsp)` (ghost 1020) of capacity `cap`
 (`96(%rsp)`, 1012) holding the pointers `xs`, their count at `608(%rsp)` (1076). -/
-def GrpDone (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) (w i : Nat)
+def GrpDone (bks : List LeafBlock) (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) (w i : Nat)
     (Ln : List (BitVec 64 × Nat)) (ns : List (List LeafBlock)) (p : BitVec 64) (ks : List (Nat × Nat)) (cap : Nat)
     (xs : List Nat) : Prop :=
-  GrpV L g d w i Ln ns p ks (g 1020) cap xs ∧ g 1012 = BitVec.ofNat 64 cap ∧ g 1076 = BitVec.ofNat 64 xs.length
+  GrpV bks L g d w i Ln ns p ks (g 1020) cap xs ∧ g 1012 = BitVec.ofNat 64 cap ∧ g 1076 = BitVec.ofNat 64 xs.length
 
 /-- **A sort by offset** of the group's `len` pointers, `lo ≤ len < hi` (2249: `insertion_sort_shift_left` from 2;
 2254: `driftsort_main` from 21): `len` in RSI (31), the buffer in RDI (32). -/
-def QSortG (lo hi : Nat) : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  ∃ w i Ln ns p ks cap, GrpDone L g d w i Ln ns p ks cap (ptrs p (refs ks i ks.length)) ∧
+def QSortG (bks : List LeafBlock) (i : Nat) (lo hi : Nat) : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) →
+    MachineData → Prop := fun _ L g d =>
+  ∃ w Ln ns p ks cap, GrpDone bks L g d w i Ln ns p ks cap (ptrs p (refs ks i ks.length)) ∧
     lo ≤ (refs ks i ks.length).length ∧ (refs ks i ks.length).length < hi ∧
     g 31 = BitVec.ofNat 64 (refs ks i ks.length).length ∧ g 32 = g 1020
 
 /-- **`insertion_sort_shift_left<&LeafBlock>`** (2249): 2 to 20 pointers. -/
-def Q2249 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := QSortG 2 21
+def Q2249 (bks : List LeafBlock) (i : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := QSortG bks i 2 21
 
 /-- **`driftsort_main<&LeafBlock>`** (2254): 21 or more pointers. -/
-def Q2254 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := QSortG 21 (2 ^ 64)
+def Q2254 (bks : List LeafBlock) (i : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := QSortG bks i 21 (2 ^ 64)
 
 /-- `key` gives the `offset`s (at `32`) of the blocks at `ps` in `d`. -/
 def OffKey (d : DataMem) (ps : List Nat) (key : Nat → Nat) : Prop :=
@@ -158,8 +172,9 @@ def OffSorted (d : DataMem) (xs ps : List Nat) : Prop :=
 def offKey (d : DataMem) (q : Nat) : Nat := (word d (off (BitVec.ofNat 64 q) 32)).toNat
 
 /-- **Shape `i`'s blocks sorted by offset** (1884): the group's `Vec` holding them, so sorted. -/
-def Q1884 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  ∃ w i Ln ns p ks cap xs, GrpDone L g d w i Ln ns p ks cap xs ∧ OffSorted d.dmem xs (ptrs p (refs ks i ks.length))
+def Q1884 (bks : List LeafBlock) (i : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  ∃ w Ln ns p ks cap xs, GrpDone bks L g d w i Ln ns p ks cap xs ∧ OffSorted d.dmem xs (ptrs p (refs ks i ks.length))
 
 /-! ## Shape `i`'s blocks -/
 
@@ -206,8 +221,8 @@ theorem mul8 (n : Nat) :
 /-- The group's `Vec` where the blocks' bytes are kept, the ghosts the groups' context reads as they were. -/
 theorem GrpV.keep {L : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d' : MachineData} {w i : Nat}
     {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {b : BitVec 64}
-    {cap : Nat} {xs : List Nat} (h : GrpV L g d w i Ln ns p ks b cap xs) (hg : ∀ j ∈ gctxG, g' j = g j)
-    (hk : ∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q) : GrpV L g' d' w i Ln ns p ks b cap xs := by
+    {cap : Nat} {xs : List Nat} (h : GrpV bks L g d w i Ln ns p ks b cap xs) (hg : ∀ j ∈ gctxG, g' j = g j)
+    (hk : ∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q) : GrpV bks L g' d' w i Ln ns p ks b cap xs := by
   obtain ⟨L1, hL, hc, h0, hle, h63, hnw, he⟩ := h
   have hnw' := hnw
   unfold NoWrap at hnw'
@@ -223,8 +238,8 @@ def grpG : List Nat := gctxG ++ [31, 32, 33, 1034, 1035, 1076]
 /-- The loop's facts where the blocks' bytes are kept, the ghosts they read as they were. -/
 theorem GrpR.keep {L : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d' : MachineData} {w i : Nat}
     {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap n : Nat}
-    (h : GrpR L g d w i Ln ns p ks cap n) (hg : ∀ j ∈ grpG, g' j = g j)
-    (hk : ∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q) : GrpR L g' d' w i Ln ns p ks cap n := by
+    (h : GrpR bks L g d w i Ln ns p ks cap n) (hg : ∀ j ∈ grpG, g' j = g j)
+    (hk : ∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q) : GrpR bks L g' d' w i Ln ns p ks cap n := by
   obtain ⟨hv, h34, h76, h31, h32, h33⟩ := h
   have e : ∀ j, j ∈ [31, 32, 33, 1034, 1035, 1076] → g' j = g j := fun j hj =>
     hg j (List.mem_append_right _ hj)
@@ -243,7 +258,7 @@ theorem grp_keep [Kraken.Labels] {A B : Cut2} {Sy : SState} {σl : List (Nat × 
 /-- Block `n`'s 88 bytes lie in a block of the groups' context's blocks. -/
 theorem gctx_region {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w i : Nat}
     {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)}
-    (hc : GCtx L g d w i Ln ns p ks) {n : Nat} (hn : n < ks.length) :
+    (hc : GCtx bks L g d w i Ln ns p ks) {n : Nat} (hn : n < ks.length) :
     ∃ x ∈ L, x.1.toNat ≤ (off p (88 * n)).toNat ∧ (off p (88 * n)).toNat + 88 ≤ x.1.toNat + x.2 := by
   obtain ⟨⟨L0, cap, hL, hblks, -⟩, -⟩ := hc
   exact blk_region (fun x hx => by rw [hL]; simp [hx]) hblks hn
@@ -258,7 +273,7 @@ theorem offSorted_one {d : DataMem} {xs : List Nat} {key : Nat → Nat} (h : xs.
 /-- The blocks' array, in a block older than the group's buffer. -/
 theorem GrpV.arr1 {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w i : Nat}
     {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {b : BitVec 64}
-    {cap : Nat} {xs : List Nat} (h : GrpV L g d w i Ln ns p ks b cap xs) :
+    {cap : Nat} {xs : List Nat} (h : GrpV bks L g d w i Ln ns p ks b cap xs) :
     ∃ L1, L = (b, 8 * cap) :: L1 ∧ InL L1 p (88 * ks.length) := by
   obtain ⟨L1, hL, ⟨⟨L0, cap0, hL1, hblks, -⟩, -⟩, -⟩ := h
   obtain ⟨x, hx, h1, h2⟩ := hblks.2.1
@@ -267,7 +282,7 @@ theorem GrpV.arr1 {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : Mac
 /-- The blocks' array, in a block of the group's `Vec`'s blocks. -/
 theorem GrpV.arr {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w i : Nat}
     {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {b : BitVec 64}
-    {cap : Nat} {xs : List Nat} (h : GrpV L g d w i Ln ns p ks b cap xs) : InL L p (88 * ks.length) := by
+    {cap : Nat} {xs : List Nat} (h : GrpV bks L g d w i Ln ns p ks b cap xs) : InL L p (88 * ks.length) := by
   obtain ⟨L1, hL, x, hx, h1, h2⟩ := h.arr1
   exact ⟨x, by rw [hL]; exact List.mem_cons_of_mem _ hx, h1, h2⟩
 
@@ -302,14 +317,14 @@ theorem offKey_of {σ0 σ : RtState} {m0 d : MachineData} {L : List (BitVec 64 �
 /-- The blocks' array does not wrap. -/
 theorem GrpV.nw {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w i : Nat}
     {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {b : BitVec 64}
-    {cap : Nat} {xs : List Nat} (h : GrpV L g d w i Ln ns p ks b cap xs) : NoWrap p (88 * ks.length) := by
+    {cap : Nat} {xs : List Nat} (h : GrpV bks L g d w i Ln ns p ks b cap xs) : NoWrap p (88 * ks.length) := by
   obtain ⟨L1, -, ⟨⟨L0, cap0, -, hblks, -⟩, -⟩, -⟩ := h
   exact hblks.1.1
 
 /-- Block `n` at the blocks' end: past the last. -/
 theorem GrpV.last {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w i : Nat}
     {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {b : BitVec 64}
-    {cap : Nat} {xs : List Nat} (h : GrpV L g d w i Ln ns p ks b cap xs) {n : Nat} (hn : n ≤ ks.length)
+    {cap : Nat} {xs : List Nat} (h : GrpV bks L g d w i Ln ns p ks b cap xs) {n : Nat} (hn : n ≤ ks.length)
     (he : off p (88 * n) = off p (88 * ks.length)) : n = ks.length := by
   have hnw := h.nw
   unfold NoWrap at hnw
@@ -319,7 +334,7 @@ theorem GrpV.last {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : Mac
 /-- Block `n` before the blocks' end: one of them. -/
 theorem GrpV.next {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w i : Nat}
     {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {b : BitVec 64}
-    {cap : Nat} {xs : List Nat} (_ : GrpV L g d w i Ln ns p ks b cap xs) {n : Nat} (hn : n ≤ ks.length)
+    {cap : Nat} {xs : List Nat} (_ : GrpV bks L g d w i Ln ns p ks b cap xs) {n : Nat} (hn : n ≤ ks.length)
     (he : off p (88 * n) ≠ off p (88 * ks.length)) : n < ks.length :=
   Nat.lt_of_le_of_ne hn fun h' => he (by rw [h'])
 
@@ -334,18 +349,19 @@ variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {m
 /-- **`malloc(32)`** (1835 to 1836), the group's buffer. -/
 theorem e1835_1836 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hmal : MallocSpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1835 (BaseB rt S σ0 m0 a c1835 Q1835) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1835
+      (BaseB rt S σ0 m0 a c1835 (Q1835 bks i j)) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c1835 (.callTo
       { B := c1836, p := 7, res := [(.rax, 31)], σ := some [(32, .var 31)], ws := some [⟨0, 0, 8, .retAddr⟩],
         args := [(.rdi, .var 32)] }) lf = true)
     {st1 : MachineState} (hl : lf.Holds (c1835.envAt k g st.data) k st1) (hstop : lf.stop = .call "malloc" 1836) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1836
-      (BaseB rt S σ0 m0 a c1836 Q1836) g' st2 (rtRel σ0.own)) st1 := by
+      (BaseB rt S σ0 m0 a c1836 (Q1836 bks i j)) g' st2 (rtRel σ0.own)) st1 := by
   have hS : fsz ≤ S := by omega
   have hσ := leafOk_call_sigma rfl hok
   have hws := leafOk_call_ws rfl hok
   have h32 : g 32 = BitVec.ofNat 64 32 := by
-    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h32, _⟩ := hA.p
+    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h32, _⟩ := hA.p
     exact h32
   have hrsA : c1835.rs = rsF ++ [] := (List.append_nil _).symm
   have hrs : c1836.rs = rsF ++ [] := (List.append_nil _).symm
@@ -373,7 +389,7 @@ theorem e1835_1836 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hma
       rw [hσ', gC_sv]
       simp only [List.find?]
       split <;> simp_all
-  obtain ⟨w, i, Ln, ns, p, ks, j, hc, hj, hnone, heq, h31, -, h33, h34, h35, h36⟩ := hq
+  obtain ⟨w, Ln, ns, p, ks, hc, hj, hnone, heq, h31, -, h33, h34, h35, h36⟩ := hq
   have hc' := hc.keep (g' := gC (sigmaOf c1835 c1836 lf.S (exOf [(.rax, 31)] [])) [(.rax, 31)] []
       (c1835.envAt k g st.data) st2.data) (d' := st2.data)
     (fun j hj => by
@@ -381,7 +397,7 @@ theorem e1835_1836 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hma
       rcases hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact hg _ (by decide))
     (fun q hq => (hkeep q hq).trans (hk0 q hq))
   exact ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
-    (fun _ hq => by cases hq), (fun _ hq => by cases hq), w, i, Ln, ns, p, ks, j, L,
+    (fun _ hq => by cases hq), (fun _ hq => by cases hq), w, Ln, ns, p, ks, L,
     congrArg (fun x => got x 32 ++ L) (gC_rax _ 31 _ _).symm, hc', hj, hnone, heq, (hg 32 (by decide)).trans h31,
         (hg 33 (by decide)).trans h33,
     (hg 34 (by decide)).trans h34, (hg 35 (by decide)).trans h35, (hg 36 (by decide)).trans h36⟩
@@ -389,11 +405,12 @@ theorem e1835_1836 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hma
 /-- **The group's buffer nonnull** (1836 to 1838). -/
 theorem e1836_1838 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1836 (BaseB rt S σ0 m0 a c1836 Q1836) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1836
+      (BaseB rt S σ0 m0 a c1836 (Q1836 bks i j)) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c1836 (.edge c1838 7 (some [(109, .var 31), (31, .var 32), (32, .var 33),
       (33, .var 34), (34, .var 35), (35, .var 36)]) (some [])) lf = true)
     {st' : MachineState} (hl : lf.Holds (c1836.envAt k g st.data) k st') (hnz : g 31 ≠ 0) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1838 (BaseB rt S σ0 m0 a c1838 Q1838)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1838 (BaseB rt S σ0 m0 a c1838 (Q1838 bks i j))
       (gOf (sigmaOf c1836 c1838 lf.S) (c1836.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hrsA : c1836.rs = rsF ++ [] := (List.append_nil _).symm
@@ -403,7 +420,7 @@ theorem e1836_1838 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   have hbd : c1838.bounds = alignF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA hrsA rfl hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim (by unfold limOf; rw [leafOk_edge_ws hok]; rfl)
-  obtain ⟨w, i, Ln, ns, p, ks, j, L1, hL, hc, hj, hnone, heq, h32, h33, h34, h35, h36⟩ := hq
+  obtain ⟨w, Ln, ns, p, ks, L1, hL, hc, hj, hnone, heq, h32, h33, h34, h35, h36⟩ := hq
   have hgot : got (g 31) 32 = [(g 31, 32)] := by unfold got; split <;> simp_all
   rw [hgot] at hL
   have hc' := hc.keep (gctx_keep hσ (by decide) (c1836.envAt k g st.data)) fun q hq =>
@@ -412,7 +429,7 @@ theorem e1836_1838 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   have g109 : g' 109 = g 31 := by rw [hg', hσ]; rfl
   refine ⟨fun r b n h7 hb => ?_, fun r r2 _ _ _ _ h7 h72 hne hb hb2 _ =>
       absurd ((only7 rfl h7 hb).trans (only7 rfl h72 hb2).symm) hne, (fun _ hq => by cases hq),
-    (fun _ hq => by cases hq), w, i, Ln, ns, p, ks, j, L1, by rw [g109, hL]; rfl, hc', hj, hnone, heq,
+    (fun _ hq => by cases hq), w, Ln, ns, p, ks, L1, by rw [g109, hL]; rfl, hc', hj, hnone, heq,
     by rw [hg', hσ]; exact h32, by rw [hg', hσ]; exact h33, by rw [hg', hσ]; exact h34, by rw [hg', hσ]; exact h35,
     by rw [hg', hσ]; exact h36⟩
   obtain rfl := only7 rfl h7 hb
@@ -424,21 +441,22 @@ theorem e1836_1838 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 for the frame, nothing else; the `Vec` of capacity 4 holding it, the ghosts the groups' context reads as they were. -/
 theorem grp_first (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1838 (BaseB rt S σ0 m0 a c1838 Q1838) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1838
+      (BaseB rt S σ0 m0 a c1838 (Q1838 bks i j)) g st (rtRel σ0.own))
     {B : Cut2} {lf : Leaf} {σl : List (Nat × Sym)} {wl : List Write}
     (hok : leafOk c1838 (.edge B 7 (some σl) (some wl)) lf = true) {st' : MachineState}
     (hl : lf.Holds (c1838.envAt k g st.data) k st')
     (h7 : (limOf lf.S).all (fun r => r.1 == 0 || r == (7, 0, 8)) = true)
     (hu : Newest lf.S.mem ⟨7, 0, 8, .var 35⟩ = true) (hg : gctxG.all (fun j => sv σl j == .var j) = true)
     {σ : RtState} {L : List (BitVec 64 × Nat)} (hs' : StateB rt σ0 m0 a σ L st'.data)
-    (hreg : RegOk σ0 S m0 c1838 entryB g L) (hq : Q1838 σ L g st.data) :
-    ∃ w i Ln ns p ks j, GrpV L (gOf (sigmaOf c1838 B lf.S) (c1838.envAt k g st.data)) st'.data w i Ln ns p ks
+    (hreg : RegOk σ0 S m0 c1838 entryB g L) (hq : (Q1838 bks i j) σ L g st.data) :
+    ∃ w Ln ns p ks, GrpV bks L (gOf (sigmaOf c1838 B lf.S) (c1838.envAt k g st.data)) st'.data w i Ln ns p ks
       (g 109) 4 (ptrs p (refs ks i (j + 1))) ∧ j < ks.length ∧ refs ks i (j + 1) = [j] ∧
       g 31 = BitVec.ofNat 64 ((shapesOf ks).getD i (0, 0)).1 ∧ g 32 = off p (88 * ks.length) ∧
       g 33 = off p (88 * (j + 1)) ∧ g 34 = BitVec.ofNat 64 ((shapesOf ks).getD i (0, 0)).2 ∧
       g 35 = off p (88 * j) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
-  obtain ⟨w, i, Ln, ns, p, ks, j, L1, hL, hc, hj, hnone, heq, h31, h32, h33, h34, h35⟩ := hq
+  obtain ⟨w, Ln, ns, p, ks, L1, hL, hc, hj, hnone, heq, h31, h32, h33, h34, h35⟩ := hq
   have hB := hs'.2.2.1
   rw [hL] at hB
   have hk : ∀ q, InBlk L1 q → st'.data.dmem.get? q = st.data.dmem.get? q := fun q hq =>
@@ -458,7 +476,7 @@ theorem grp_first (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
     (by decide) (v := .var 35) hu
   have e35 : (Sym.var 35).eval (c1838.envAt k g st.data) = g 35 := rfl
   rw [e35, h35] at u
-  refine ⟨w, i, Ln, ns, p, ks, j, ⟨L1, hL, hc.keep (gctx_keep hσ hg (c1838.envAt k g st.data)) hk,
+  refine ⟨w, Ln, ns, p, ks, ⟨L1, hL, hc.keep (gctx_keep hσ hg (c1838.envAt k g st.data)) hk,
     by rw [hr]; simp [ptrs], by rw [hr]; simp [ptrs], by decide, hnw, ?_⟩, hj, hr, h31, h32, h33, h34, h35⟩
   rw [hr]
   intro t ht
@@ -468,12 +486,13 @@ theorem grp_first (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 /-- **More blocks** (1838 to 1846): the `Vec` of capacity 4 holding block `j`, the loop past it. -/
 theorem e1838_1846 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1838 (BaseB rt S σ0 m0 a c1838 Q1838) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1838
+      (BaseB rt S σ0 m0 a c1838 (Q1838 bks i j)) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c1838 (.edge c1846 7 (some [(31, .ptr 7 0), (32, .var 31), (33, .var 32),
       (34, .var 33), (35, .var 34), (1034, .lit 4), (1035, .ptr 7 0), (1076, .lit 1)]) (some [⟨0, 616, 8, .lit 1⟩,
       ⟨0, 296, 8, .lit 1⟩, ⟨0, 288, 8, .ptr 7 0⟩, ⟨0, 280, 8, .lit 4⟩, ⟨7, 0, 8, .var 35⟩])) lf = true)
     {st' : MachineState} (hl : lf.Holds (c1838.envAt k g st.data) k st') (hne : g 33 ≠ g 32) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1846 (BaseB rt S σ0 m0 a c1846 Q1846)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1846 (BaseB rt S σ0 m0 a c1846 (Q1846 bks i (j + 1)))
       (gOf (sigmaOf c1838 c1846 lf.S) (c1838.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, -, -⟩ := edge_parts hok
   have hm := leafOk_edge_ws hok
@@ -482,7 +501,7 @@ theorem e1838_1846 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   have hborn : (List.range' 7 (c1846.rs.length - 7)).all c1846.born.contains = true := by decide
   have hbd : c1846.bounds = alignF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA rfl rfl hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
-  obtain ⟨w, i, Ln, ns, p, ks, j, hV, hj, hr, h31, h32, h33, h34, h35⟩ := grp_first h hS hA hok hl
+  obtain ⟨w, Ln, ns, p, ks, hV, hj, hr, h31, h32, h33, h34, h35⟩ := grp_first h hS hA hok hl
     (by unfold limOf; rw [hm]; decide) (by rw [hm]; decide) (by decide) hs' hreg hq
   set g' := gOf (sigmaOf c1838 c1846 lf.S) (c1838.envAt k g st.data) with hg'
   have hbuf : (Sym.ptr 7 0).eval (c1838.envAt k g st.data) = g 109 := by
@@ -491,7 +510,7 @@ theorem e1838_1846 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
     exact BitVec.add_zero _
   have g1035 : g' 1035 = g 109 := by rw [hg', hσ]; exact hbuf
   refine ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
-    (fun _ hq => by cases hq), (fun _ hq => by cases hq), w, i, Ln, ns, p, ks, 4, j + 1,
+    (fun _ hq => by cases hq), (fun _ hq => by cases hq), w, Ln, ns, p, ks, 4,
     ⟨by rw [g1035]; exact hV, by rw [hg', hσ]; rfl, by rw [hr, hg', hσ]; rfl,
       by rw [g1035, hg', hσ]; exact hbuf, by rw [hg', hσ]; exact h31, by rw [hg', hσ]; exact h32⟩,
     hV.next hj (by rw [← h33, ← h32]; exact hne), by rw [hg', hσ]; exact h33, by rw [hg', hσ]; exact h34⟩
@@ -499,12 +518,13 @@ theorem e1838_1846 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 /-- **Block `j` the shape's only one** (1838 to 1896): the `Vec` of capacity 4 holding it, `filled`'s `malloc(88)`. -/
 theorem e1838_1896 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1838 (BaseB rt S σ0 m0 a c1838 Q1838) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1838
+      (BaseB rt S σ0 m0 a c1838 (Q1838 bks i j)) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c1838 (.edge c1896 7 (some [(31, .lit 88), (32, .var 35), (1020, .ptr 7 0)])
       (some [⟨0, 168, 8, .ptr 7 0⟩, ⟨0, 296, 8, .lit 1⟩, ⟨0, 288, 8, .ptr 7 0⟩, ⟨0, 280, 8, .lit 4⟩,
         ⟨7, 0, 8, .var 35⟩])) lf = true)
     {st' : MachineState} (hl : lf.Holds (c1838.envAt k g st.data) k st') (heq : g 33 = g 32) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1896 (BaseB rt S σ0 m0 a c1896 Q1896)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1896 (BaseB rt S σ0 m0 a c1896 (Q1896 bks i))
       (gOf (sigmaOf c1838 c1896 lf.S) (c1838.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, -, -⟩ := edge_parts hok
   have hm := leafOk_edge_ws hok
@@ -513,7 +533,7 @@ theorem e1838_1896 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   have hborn : (List.range' 7 (c1896.rs.length - 7)).all c1896.born.contains = true := by decide
   have hbd : c1896.bounds = alignF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA rfl rfl hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
-  obtain ⟨w, i, Ln, ns, p, ks, j, hV, hj, hr, -, h32, h33, -, h35⟩ := grp_first h hS hA hok hl
+  obtain ⟨w, Ln, ns, p, ks, hV, hj, hr, -, h32, h33, -, h35⟩ := grp_first h hS hA hok hl
     (by unfold limOf; rw [hm]; decide) (by rw [hm]; decide) (by decide) hs' hreg hq
   have hlast : j + 1 = ks.length := hV.last hj (by rw [← h33, ← h32]; exact heq)
   rw [hlast] at hV hr
@@ -524,7 +544,7 @@ theorem e1838_1896 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
     rw [Env.base_eq (region7 rfl g)]
     exact BitVec.add_zero _
   exact ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
-    (fun _ hq => by cases hq), (fun _ hq => by cases hq), w, i, Ln, ns, p, ks, j, by rw [g1020]; exact hV, hr,
+    (fun _ hq => by cases hq), (fun _ hq => by cases hq), w, Ln, ns, p, ks, j, by rw [g1020]; exact hV, hr,
     by rw [hg', hσ]; rfl, by rw [hg', hσ]; exact h35⟩
 
 /-- **The loop's next block** (to 1853), from a cut `A` with the frame's regions only whose facts give the loop's
@@ -535,9 +555,9 @@ theorem e_1853 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {A : Cut2}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) A (BaseB rt S σ0 m0 a A Q) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk A (.edge c1853 7 (some [(34, .var 35), (100, .var 34)]) (some [])) lf = true)
     {st' : MachineState} (hl : lf.Holds (A.envAt k g st.data) k st')
-    (hQ : ∀ σ L, Q σ L g st.data → ∃ w i Ln ns p ks cap n, GrpR L g st.data w i Ln ns p ks cap n ∧ n < ks.length ∧
+    (hQ : ∀ σ L, Q σ L g st.data → ∃ w Ln ns p ks cap, GrpR bks L g st.data w i Ln ns p ks cap n ∧ n < ks.length ∧
       g 34 = off p (88 * n) ∧ g 35 = BitVec.ofNat 64 ((shapesOf ks).getD i (0, 0)).2) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1853 (BaseB rt S σ0 m0 a c1853 Q1853)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1853 (BaseB rt S σ0 m0 a c1853 (Q1853 bks i n))
       (gOf (sigmaOf A c1853 lf.S) (A.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hm := leafOk_edge_ws hok
@@ -546,7 +566,7 @@ theorem e_1853 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {A : Cut2}
   have hborn : (List.range' 7 (c1853.rs.length - 7)).all c1853.born.contains = true := by decide
   have hbd : c1853.bounds = alignF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA hrsA hlabA hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
-  obtain ⟨w, i, Ln, ns, p, ks, cap, n, hR, hn, h34, h35⟩ := hQ σ L hq
+  obtain ⟨w, Ln, ns, p, ks, cap, hR, hn, h34, h35⟩ := hQ σ L hq
   have hk : ∀ q, InBlk L q → st'.data.dmem.get? q = st.data.dmem.get? q := fun q hq =>
     kept_out h hS hA hreg hs'.2.2.1 hl.1 hw hlim hq fun r hr => by simp [limOf, hm] at hr
   set g' := gOf (sigmaOf A c1853 lf.S) (A.envAt k g st.data) with hg'
@@ -555,7 +575,7 @@ theorem e_1853 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {A : Cut2}
   obtain ⟨⟨L1, hL, hc, -⟩, -⟩ := hR
   refine ⟨fun r b m h7 hb => ?_, fun r r2 _ _ _ _ h7 h72 hne hb hb2 _ =>
       absurd ((only7 rfl h7 hb).trans (only7 rfl h72 hb2).symm) hne, (fun _ hq => by cases hq),
-    (fun _ hq => by cases hq), w, i, Ln, ns, p, ks, cap, n, hR', hn, g100, by rw [hg', hσ]; exact h35⟩
+    (fun _ hq => by cases hq), w, Ln, ns, p, ks, cap, hR', hn, g100, by rw [hg', hσ]; exact h35⟩
   obtain rfl := only7 rfl h7 hb
   rw [region7 rfl, Option.some.injEq, Prod.mk.injEq] at hb
   obtain ⟨rfl, rfl⟩ := hb
@@ -566,11 +586,12 @@ theorem e_1853 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {A : Cut2}
 /-- **Block `n` not of the shape** (1853 to 1849). -/
 theorem e1853_1849 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1853 (BaseB rt S σ0 m0 a c1853 Q1853) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1853
+      (BaseB rt S σ0 m0 a c1853 (Q1853 bks i n)) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c1853 (.edge c1849 7 (some [(34, .ptr 7 88), (35, .var 34)]) (some [])) lf = true)
     {st' : MachineState} (hl : lf.Holds (c1853.envAt k g st.data) k st')
     (hc : (c1853.envAt k g st.data).load 7 40 8 ≠ g 32 ∨ (c1853.envAt k g st.data).load 7 48 8 ≠ g 34) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1849 (BaseB rt S σ0 m0 a c1849 Q1849)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1849 (BaseB rt S σ0 m0 a c1849 (Q1849 bks i (n + 1)))
       (gOf (sigmaOf c1853 c1849 lf.S) (c1853.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hm := leafOk_edge_ws hok
@@ -580,7 +601,7 @@ theorem e1853_1849 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   have hborn : (List.range' 7 (c1849.rs.length - 7)).all c1849.born.contains = true := by decide
   have hbd : c1849.bounds = alignF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA hrsA rfl hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
-  obtain ⟨w, i, Ln, ns, p, ks, cap, n, hR, hn, h100, h34⟩ := hq
+  obtain ⟨w, Ln, ns, p, ks, cap, hR, hn, h100, h34⟩ := hq
   have hk : ∀ q, InBlk L q → st'.data.dmem.get? q = st.data.dmem.get? q := fun q hq =>
     kept_out h hS hA hreg hs'.2.2.1 hl.1 hw hlim hq fun r hr => by simp [limOf, hm] at hr
   have hR' := hR.keep (grp_keep hσ (by decide) (c1853.envAt k g st.data)) hk
@@ -594,7 +615,7 @@ theorem e1853_1849 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
     simp at hc
   have hr : refs ks i (n + 1) = refs ks i n := by rw [refs_succ, ite_eq_right hne, List.append_nil]
   refine ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
-    (fun _ hq => by cases hq), (fun _ hq => by cases hq), w, i, Ln, ns, p, ks, cap, n + 1,
+    (fun _ hq => by cases hq), (fun _ hq => by cases hq), w, Ln, ns, p, ks, cap,
       by unfold GrpR; rw [hr]; exact hR',
     hn, ?_, by rw [hσ]; exact h34⟩
   rw [hσ]
@@ -605,14 +626,15 @@ theorem e1853_1849 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 /-- **Block `n` of the shape, room for it** (1853 to 1871): its slot. -/
 theorem e1853_1871 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1853 (BaseB rt S σ0 m0 a c1853 Q1853) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1853
+      (BaseB rt S σ0 m0 a c1853 (Q1853 bks i n)) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c1853 (.edge c1871 7 (some [(40, .var 31), (31, .var 32), (41, .var 1076),
       (32, .var 33), (33, .ptr 7 88), (35, .ptr 7 0),
       (110, .bin .add .W64 (.var 31) (.bin .mul .W64 (.var 1076) (.lit 8)))]) (some [])) lf = true)
     {st' : MachineState} (hl : lf.Holds (c1853.envAt k g st.data) k st')
     (hne : g 1076 ≠ g 1034) (he1 : (c1853.envAt k g st.data).load 7 40 8 = g 32)
     (he2 : (c1853.envAt k g st.data).load 7 48 8 = g 34) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1871 (BaseB rt S σ0 m0 a c1871 Q1871)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1871 (BaseB rt S σ0 m0 a c1871 (Q1871 bks i n))
       (gOf (sigmaOf c1853 c1871 lf.S) (c1853.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hm := leafOk_edge_ws hok
@@ -622,7 +644,7 @@ theorem e1853_1871 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   have hborn : (List.range' 7 (c1871.rs.length - 7)).all c1871.born.contains = true := by decide
   have hbd : c1871.bounds = alignF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA hrsA rfl hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
-  obtain ⟨w, i, Ln, ns, p, ks, cap, n, hR, hn, h100, h34⟩ := hq
+  obtain ⟨w, Ln, ns, p, ks, cap, hR, hn, h100, h34⟩ := hq
   have hk : ∀ q, InBlk L q → st'.data.dmem.get? q = st.data.dmem.get? q := fun q hq =>
     kept_out h hS hA hreg hs'.2.2.1 hl.1 hw hlim hq fun r hr => by simp [limOf, hm] at hr
   obtain ⟨hV, h1034, h1076, h31, h32, h33⟩ := hR
@@ -653,7 +675,7 @@ theorem e1853_1871 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   unfold NoWrap at hnw'
   refine ⟨fun r b m h7 hb => ?_, fun r r2 _ _ _ _ h7 h72 hne' hb hb2 _ =>
       absurd ((only7 rfl h7 hb).trans (only7 rfl h72 hb2).symm) hne', fun q hq => ?_,
-    (fun _ hq => by cases hq), w, i, Ln, ns, p, ks, cap, n, by rw [g1035]; exact hV', hn, heq, hlt,
+    (fun _ hq => by cases hq), w, Ln, ns, p, ks, cap, by rw [g1035]; exact hV', hn, heq, hlt,
     by rw [hg', hσ]; exact h1034, by rw [hg', hσ]; exact h1076, by rw [g40, g1035], g41, by rw [g110, g1035],
     by rw [hg', hσ]; exact h32, by rw [hg', hσ]; exact h33, ?_, by rw [hg', hσ]; exact h34, ?_⟩
   · obtain rfl := only7 rfl h7 hb
@@ -679,14 +701,15 @@ theorem e1853_1871 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 /-- **Block `n` of the shape, the buffer full** (1853 to 1867): `do_reserve_and_handle(&vec.buf, len, 1)`. -/
 theorem e1853_1867 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1853 (BaseB rt S σ0 m0 a c1853 Q1853) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1853
+      (BaseB rt S σ0 m0 a c1853 (Q1853 bks i n)) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c1853 (.edge c1867 7 (some [(31, .var 32), (32, .lit 8), (33, .lit 1),
       (34, .var 1076), (35, .ptr 0 280), (36, .lit 8), (37, .var 33), (38, .ptr 7 88), (39, .var 34),
       (40, .ptr 7 0)]) (some [])) lf = true)
     {st' : MachineState} (hl : lf.Holds (c1853.envAt k g st.data) k st')
     (heqc : g 1076 = g 1034) (he1 : (c1853.envAt k g st.data).load 7 40 8 = g 32)
     (he2 : (c1853.envAt k g st.data).load 7 48 8 = g 34) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1867 (BaseB rt S σ0 m0 a c1867 Q1867)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1867 (BaseB rt S σ0 m0 a c1867 (Q1867 bks i n))
       (gOf (sigmaOf c1853 c1867 lf.S) (c1853.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hm := leafOk_edge_ws hok
@@ -696,7 +719,7 @@ theorem e1853_1867 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   have hborn : (List.range' 7 (c1867.rs.length - 7)).all c1867.born.contains = true := by decide
   have hbd : c1867.bounds = alignF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA hrsA rfl hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
-  obtain ⟨w, i, Ln, ns, p, ks, cap, n, hR, hn, h100, h34⟩ := hq
+  obtain ⟨w, Ln, ns, p, ks, cap, hR, hn, h100, h34⟩ := hq
   have hk : ∀ q, InBlk L q → st'.data.dmem.get? q = st.data.dmem.get? q := fun q hq =>
     kept_out h hS hA hreg hs'.2.2.1 hl.1 hw hlim hq fun r hr => by simp [limOf, hm] at hr
   obtain ⟨hV, h1034, h1076, h31, h32, h33⟩ := hR
@@ -719,7 +742,7 @@ theorem e1853_1867 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   have hb0 : (c1853.envAt k g st.data).regions[0]? = some (g 17, fsz + 72) := rfl
   set g' := gOf (sigmaOf c1853 c1867 lf.S) (c1853.envAt k g st.data) with hg'
   refine ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
-    (fun _ hq => by cases hq), (fun _ hq => by cases hq), w, i, Ln, ns, p, ks, n,
+    (fun _ hq => by cases hq), (fun _ hq => by cases hq), w, Ln, ns, p, ks,
     by rw [show g' 1035 = g 1035 by rw [hg', hσ]; rfl]; exact hV', hn, heq,
     by rw [hg', hσ]; exact h1034, by rw [hg', hσ]; exact h1076, by rw [hg', hσ]; exact h32, by rw [hg', hσ]; rfl,
     by rw [hg', hσ]; rfl, by rw [hg', hσ]; exact h1076, ?_, by rw [hg', hσ]; rfl, by rw [hg', hσ]; exact h33, ?_,
@@ -740,22 +763,23 @@ theorem e1853_1867 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 else; the `Vec` holding shape `i`'s blocks up to `n`, the ghosts the groups' context reads as they were. -/
 theorem grp_push (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1871 (BaseB rt S σ0 m0 a c1871 Q1871) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1871
+      (BaseB rt S σ0 m0 a c1871 (Q1871 bks i n)) g st (rtRel σ0.own))
     {B : Cut2} {lf : Leaf} {σl : List (Nat × Sym)} {wl : List Write}
     (hok : leafOk c1871 (.edge B 7 (some σl) (some wl)) lf = true) {st' : MachineState}
     (hl : lf.Holds (c1871.envAt k g st.data) k st')
     (h7 : (limOf lf.S).all (fun r => r.1 == 0 || r == (7, 0, 8)) = true)
     (hu : Newest lf.S.mem ⟨7, 0, 8, .var 35⟩ = true) (hg : gctxG.all (fun j => sv σl j == .var j) = true)
     {σ : RtState} {L : List (BitVec 64 × Nat)} (hs' : StateB rt σ0 m0 a σ L st'.data)
-    (hreg : RegOk σ0 S m0 c1871 entryB g L) (hq : Q1871 σ L g st.data) :
-    ∃ w i Ln ns p ks cap n, GrpV L (gOf (sigmaOf c1871 B lf.S) (c1871.envAt k g st.data)) st'.data w i Ln ns p ks
+    (hreg : RegOk σ0 S m0 c1871 entryB g L) (hq : (Q1871 bks i n) σ L g st.data) :
+    ∃ w Ln ns p ks cap, GrpV bks L (gOf (sigmaOf c1871 B lf.S) (c1871.envAt k g st.data)) st'.data w i Ln ns p ks
       (g 1035) cap (ptrs p (refs ks i (n + 1))) ∧ n < ks.length ∧
       (refs ks i (n + 1)).length = (refs ks i n).length + 1 ∧ g 1034 = BitVec.ofNat 64 cap ∧
       g 41 = BitVec.ofNat 64 (refs ks i n).length ∧ g 40 = g 1035 ∧
       g 31 = BitVec.ofNat 64 ((shapesOf ks).getD i (0, 0)).1 ∧ g 32 = off p (88 * ks.length) ∧
       g 33 = off p (88 * (n + 1)) ∧ g 34 = BitVec.ofNat 64 ((shapesOf ks).getD i (0, 0)).2 := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
-  obtain ⟨w, i, Ln, ns, p, ks, cap, n, hV, hn, heq, hlt, h1034, -, h40, h41, h110, h31, h32, h33, h34, h35⟩ := hq
+  obtain ⟨w, Ln, ns, p, ks, cap, hV, hn, heq, hlt, h1034, -, h40, h41, h110, h31, h32, h33, h34, h35⟩ := hq
   obtain ⟨L1, hL, hc, h0, hle, h63, hnw, he⟩ := hV
   have hB := hs'.2.2.1
   rw [hL] at hB
@@ -789,7 +813,7 @@ theorem grp_push (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat →
   have u := usize_w hl.1 hb7 (o := 0) (by decide) (v := .var 35) hu
   have e35 : (Sym.var 35).eval (c1871.envAt k g st.data) = g 35 := rfl
   rw [e35, h35] at u
-  refine ⟨w, i, Ln, ns, p, ks, cap, n, ⟨L1, hL, hc.keep (gctx_keep hσ hg (c1871.envAt k g st.data)) hk1,
+  refine ⟨w, Ln, ns, p, ks, cap, ⟨L1, hL, hc.keep (gctx_keep hσ hg (c1871.envAt k g st.data)) hk1,
       by rw [hp]; simp, by rw [hp, List.length_append, hplen, List.length_singleton]; omega, h63, hnw, ?_⟩,
     hn, by rw [hr, List.length_append, List.length_singleton], h1034, h41, h40, h31, h32, h33, h34⟩
   rw [hp]
@@ -805,13 +829,14 @@ theorem grp_push (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat →
 /-- **Block `n` pushed** (1871 to 1846): the length one more, the next block one of the blocks. -/
 theorem e1871_1846 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1871 (BaseB rt S σ0 m0 a c1871 Q1871) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1871
+      (BaseB rt S σ0 m0 a c1871 (Q1871 bks i n)) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c1871 (.edge c1846 7 (some [(31, .var 40), (32, .var 31), (33, .var 32),
       (34, .var 33), (35, .var 34), (1076, .bin .add .W64 (.var 41) (.lit 1))])
       (some [⟨0, 296, 8, .bin .add .W64 (.var 41) (.lit 1)⟩, ⟨0, 616, 8, .bin .add .W64 (.var 41) (.lit 1)⟩,
         ⟨7, 0, 8, .var 35⟩])) lf = true)
     {st' : MachineState} (hl : lf.Holds (c1871.envAt k g st.data) k st') (hne : g 33 ≠ g 32) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1846 (BaseB rt S σ0 m0 a c1846 Q1846)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1846 (BaseB rt S σ0 m0 a c1846 (Q1846 bks i (n + 1)))
       (gOf (sigmaOf c1871 c1846 lf.S) (c1871.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, -, -⟩ := edge_parts hok
   have hm := leafOk_edge_ws hok
@@ -820,12 +845,12 @@ theorem e1871_1846 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   have hborn : (List.range' 7 (c1846.rs.length - 7)).all c1846.born.contains = true := by decide
   have hbd : c1846.bounds = alignF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA rfl rfl hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
-  obtain ⟨w, i, Ln, ns, p, ks, cap, n, hV, hn, hlen, h1034, h41, h40, h31, h32, h33, h34⟩ := grp_push h hS hA hok hl
+  obtain ⟨w, Ln, ns, p, ks, cap, hV, hn, hlen, h1034, h41, h40, h31, h32, h33, h34⟩ := grp_push h hS hA hok hl
     (by unfold limOf; rw [hm]; decide) (by rw [hm]; decide) (by decide) hs' hreg hq
   set g' := gOf (sigmaOf c1871 c1846 lf.S) (c1871.envAt k g st.data) with hg'
   have g1035 : g' 1035 = g 1035 := by rw [hg', hσ]; rfl
   refine ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
-    (fun _ hq => by cases hq), (fun _ hq => by cases hq), w, i, Ln, ns, p, ks, cap, n + 1,
+    (fun _ hq => by cases hq), (fun _ hq => by cases hq), w, Ln, ns, p, ks, cap,
     ⟨by rw [g1035]; exact hV, by rw [hg', hσ]; exact h1034, ?_, by rw [g1035, hg', hσ]; exact h40,
       by rw [hg', hσ]; exact h31, by rw [hg', hσ]; exact h32⟩,
     hV.next hn (by rw [← h33, ← h32]; exact hne), by rw [hg', hσ]; exact h33, by rw [hg', hσ]; exact h34⟩
@@ -835,7 +860,8 @@ theorem e1871_1846 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 /-- **The blocks scanned** (1849 to a sort, 2249 or 2254): past the last block, `lo ≤ len < hi`. -/
 theorem e1849_sort (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1849 (BaseB rt S σ0 m0 a c1849 Q1849) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1849
+      (BaseB rt S σ0 m0 a c1849 (Q1849 bks i n)) g st (rtRel σ0.own))
     {B : Cut2} (hrs : B.rs = rsF ++ []) (hpos : B.rs.all (0 < ·.2) = true)
     (hborn : (List.range' 7 (B.rs.length - 7)).all B.born.contains = true) (hbd : B.bounds = alignF ++ [])
     (hal : B.aliases = []) {lo hi : Nat}
@@ -843,13 +869,13 @@ theorem e1849_sort (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
       (1020, .var 1035)]) (some [⟨0, 168, 8, .var 1035⟩, ⟨0, 104, 8, .var 1034⟩])) lf = true)
     {st' : MachineState} (hl : lf.Holds (c1849.envAt k g st.data) k st') (heq : g 34 = g 33)
     (hl1 : lo ≤ (g 1076).toNat) (hl2 : (g 1076).toNat < hi) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) B (BaseB rt S σ0 m0 a B (QSortG lo hi))
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) B (BaseB rt S σ0 m0 a B (QSortG bks i lo hi))
       (gOf (sigmaOf c1849 B lf.S) (c1849.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hlen : B.rs.length = 7 := by rw [hrs]; rfl
   refine edge_step h hS hA rfl rfl hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim (by unfold limOf; rw [leafOk_edge_ws hok]; rfl)
-  obtain ⟨w, i, Ln, ns, p, ks, cap, n, ⟨hV, h1034, h1076, -, -, h33⟩, hn, h34, -⟩ := hq
+  obtain ⟨w, Ln, ns, p, ks, cap, ⟨hV, h1034, h1076, -, -, h33⟩, hn, h34, -⟩ := hq
   obtain rfl := hV.last hn (h34.symm.trans (heq.trans h33))
   have hV' := hV.keep (gctx_keep hσ (by decide) (c1849.envAt k g st.data)) hk
   obtain ⟨-, -, -, -, hle, h63, -⟩ := hV
@@ -858,19 +884,20 @@ theorem e1849_sort (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   set g' := gOf (sigmaOf c1849 B lf.S) (c1849.envAt k g st.data) with hg'
   have g1020 : g' 1020 = g 1035 := by rw [hg', hσ]; rfl
   exact ⟨fun r b n h7 hb => (no_new hlen h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new hlen h7 hb).elim,
-    (fun _ hq => by rw [hal] at hq; cases hq), (fun _ hq => by cases hq), w, i, Ln, ns, p, ks, cap,
+    (fun _ hq => by rw [hal] at hq; cases hq), (fun _ hq => by cases hq), w, Ln, ns, p, ks, cap,
     ⟨by rw [g1020]; exact hV', by rw [hg', hσ]; exact h1034, by rw [ptrs_length, hg', hσ]; exact h1076⟩, hl1, hl2,
     by rw [hg', hσ]; exact h1076, by rw [g1020, hg', hσ]; rfl⟩
 
 /-- **The blocks scanned, one of the shape** (1849 to 1884): no sort. -/
 theorem e1849_1884 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1849 (BaseB rt S σ0 m0 a c1849 Q1849) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1849
+      (BaseB rt S σ0 m0 a c1849 (Q1849 bks i n)) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c1849 (.edge c1884 7 (some [(1012, .var 1034), (1020, .var 1035)])
       (some [⟨0, 168, 8, .var 1035⟩, ⟨0, 104, 8, .var 1034⟩])) lf = true)
     {st' : MachineState} (hl : lf.Holds (c1849.envAt k g st.data) k st') (heq : g 34 = g 33)
     (hl2 : (g 1076).toNat < 2) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1884 (BaseB rt S σ0 m0 a c1884 Q1884)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1884 (BaseB rt S σ0 m0 a c1884 (Q1884 bks i))
       (gOf (sigmaOf c1849 c1884 lf.S) (c1849.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hrs : c1884.rs = rsF ++ [] := (List.append_nil _).symm
@@ -879,7 +906,7 @@ theorem e1849_1884 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   have hbd : c1884.bounds = alignF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA rfl rfl hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim (by unfold limOf; rw [leafOk_edge_ws hok]; rfl)
-  obtain ⟨w, i, Ln, ns, p, ks, cap, n, ⟨hV, h1034, h1076, -, -, h33⟩, hn, h34, -⟩ := hq
+  obtain ⟨w, Ln, ns, p, ks, cap, ⟨hV, h1034, h1076, -, -, h33⟩, hn, h34, -⟩ := hq
   obtain rfl := hV.last hn (h34.symm.trans (heq.trans h33))
   have hV' := hV.keep (gctx_keep hσ (by decide) (c1849.envAt k g st.data)) hk
   obtain ⟨-, -, -, h0, hle, h63, -⟩ := hV
@@ -888,14 +915,15 @@ theorem e1849_1884 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   set g' := gOf (sigmaOf c1849 c1884 lf.S) (c1849.envAt k g st.data) with hg'
   have g1020 : g' 1020 = g 1035 := by rw [hg', hσ]; rfl
   exact ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
-    (fun _ hq => by cases hq), (fun _ hq => by cases hq), w, i, Ln, ns, p, ks, cap, _,
+    (fun _ hq => by cases hq), (fun _ hq => by cases hq), w, Ln, ns, p, ks, cap, _,
     ⟨by rw [g1020]; exact hV', by rw [hg', hσ]; exact h1034, by rw [ptrs_length, hg', hσ]; exact h1076⟩,
     offSorted_one (by rw [ptrs_length]; omega) (offKey_of hs'.2.2.1 hV'.arr hV'.nw (Nat.le_refl _) ks i)⟩
 
 /-- **The last block pushed** (1871 to a sort, 2249 or 2254): `lo ≤ len < hi`. -/
 theorem e1871_sort (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1871 (BaseB rt S σ0 m0 a c1871 Q1871) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1871
+      (BaseB rt S σ0 m0 a c1871 (Q1871 bks i n)) g st (rtRel σ0.own))
     {B : Cut2} (hrs : B.rs = rsF ++ []) (hpos : B.rs.all (0 < ·.2) = true)
     (hborn : (List.range' 7 (B.rs.length - 7)).all B.born.contains = true) (hbd : B.bounds = alignF ++ [])
     (hal : B.aliases = []) {lo hi : Nat}
@@ -906,13 +934,13 @@ theorem e1871_sort (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
     {st' : MachineState} (hl : lf.Holds (c1871.envAt k g st.data) k st') (heq : g 33 = g 32)
     (hl1 : lo ≤ (BinOp.apply .add .W64 (g 41) (BitVec.ofNat 64 1)).toNat)
     (hl2 : (BinOp.apply .add .W64 (g 41) (BitVec.ofNat 64 1)).toNat < hi) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) B (BaseB rt S σ0 m0 a B (QSortG lo hi))
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) B (BaseB rt S σ0 m0 a B (QSortG bks i lo hi))
       (gOf (sigmaOf c1871 B lf.S) (c1871.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, -, -⟩ := edge_parts hok
   have hm := leafOk_edge_ws hok
   have hlen : B.rs.length = 7 := by rw [hrs]; rfl
   refine edge_step h hS hA rfl rfl hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
-  obtain ⟨w, i, Ln, ns, p, ks, cap, n, hV, hn, hln, h1034, h41, -, -, h32, h33, -⟩ := grp_push h hS hA hok hl
+  obtain ⟨w, Ln, ns, p, ks, cap, hV, hn, hln, h1034, h41, -, -, h32, h33, -⟩ := grp_push h hS hA hok hl
     (by unfold limOf; rw [hm]; decide) (by rw [hm]; decide) (by decide) hs' hreg hq
   have hlast : n + 1 = ks.length := hV.last hn (h33.symm.trans (heq.trans h32))
   rw [hlast] at hV hln
@@ -922,21 +950,22 @@ theorem e1871_sort (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   set g' := gOf (sigmaOf c1871 B lf.S) (c1871.envAt k g st.data) with hg'
   have g1020 : g' 1020 = g 1035 := by rw [hg', hσ]; rfl
   exact ⟨fun r b n h7 hb => (no_new hlen h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new hlen h7 hb).elim,
-    (fun _ hq => by rw [hal] at hq; cases hq), (fun _ hq => by cases hq), w, i, Ln, ns, p, ks, cap,
+    (fun _ hq => by rw [hal] at hq; cases hq), (fun _ hq => by cases hq), w, Ln, ns, p, ks, cap,
     ⟨by rw [g1020]; exact hV, by rw [hg', hσ]; exact h1034, by rw [ptrs_length, hln, hg', hσ]; exact inc_len h41⟩,
     hl1, hl2, by rw [hln, hg', hσ]; exact inc_len h41, by rw [g1020, hg', hσ]; rfl⟩
 
 /-- **The last block pushed, the shape's one** (1871 to 1884): no sort. -/
 theorem e1871_1884 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1871 (BaseB rt S σ0 m0 a c1871 Q1871) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1871
+      (BaseB rt S σ0 m0 a c1871 (Q1871 bks i n)) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c1871 (.edge c1884 7 (some [(1012, .var 1034), (1020, .var 1035),
       (1076, .bin .add .W64 (.var 41) (.lit 1))])
       (some [⟨0, 168, 8, .var 1035⟩, ⟨0, 104, 8, .var 1034⟩, ⟨0, 296, 8, .bin .add .W64 (.var 41) (.lit 1)⟩,
         ⟨0, 616, 8, .bin .add .W64 (.var 41) (.lit 1)⟩, ⟨7, 0, 8, .var 35⟩])) lf = true)
     {st' : MachineState} (hl : lf.Holds (c1871.envAt k g st.data) k st') (heq : g 33 = g 32)
     (hl2 : (BinOp.apply .add .W64 (g 41) (BitVec.ofNat 64 1)).toNat < 2) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1884 (BaseB rt S σ0 m0 a c1884 Q1884)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1884 (BaseB rt S σ0 m0 a c1884 (Q1884 bks i))
       (gOf (sigmaOf c1871 c1884 lf.S) (c1871.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, -, -⟩ := edge_parts hok
   have hm := leafOk_edge_ws hok
@@ -945,7 +974,7 @@ theorem e1871_1884 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   have hborn : (List.range' 7 (c1884.rs.length - 7)).all c1884.born.contains = true := by decide
   have hbd : c1884.bounds = alignF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA rfl rfl hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
-  obtain ⟨w, i, Ln, ns, p, ks, cap, n, hV, hn, hln, h1034, h41, -, -, h32, h33, -⟩ := grp_push h hS hA hok hl
+  obtain ⟨w, Ln, ns, p, ks, cap, hV, hn, hln, h1034, h41, -, -, h32, h33, -⟩ := grp_push h hS hA hok hl
     (by unfold limOf; rw [hm]; decide) (by rw [hm]; decide) (by decide) hs' hreg hq
   have hlast : n + 1 = ks.length := hV.last hn (h33.symm.trans (heq.trans h32))
   rw [hlast] at hV hln
@@ -955,7 +984,7 @@ theorem e1871_1884 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   set g' := gOf (sigmaOf c1871 c1884 lf.S) (c1871.envAt k g st.data) with hg'
   have g1020 : g' 1020 = g 1035 := by rw [hg', hσ]; rfl
   exact ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
-    (fun _ hq => by cases hq), (fun _ hq => by cases hq), w, i, Ln, ns, p, ks, cap, _,
+    (fun _ hq => by cases hq), (fun _ hq => by cases hq), w, Ln, ns, p, ks, cap, _,
     ⟨by rw [g1020]; exact hV, by rw [hg', hσ]; exact h1034, by rw [ptrs_length, hln, hg', hσ]; exact inc_len h41⟩,
     offSorted_one (by rw [ptrs_length]; omega) (offKey_of hs'.2.2.1 hV.arr hV.nw (Nat.le_refl _) ks i)⟩
 
@@ -963,9 +992,10 @@ theorem e1871_1884 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 theorem step_c1835 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hmal : MallocSpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1835 (BaseB rt S σ0 m0 a c1835 Q1835) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1835
+      (BaseB rt S σ0 m0 a c1835 (Q1835 bks i j)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1836
-      (BaseB rt S σ0 m0 a c1836 Q1836) g st (rtRel σ0.own)) st := by
+      (BaseB rt S σ0 m0 a c1836 (Q1836 bks i j)) g st (rtRel σ0.own)) st := by
   have hw := w1835_ok
   rw [w1835] at hw
   simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,
@@ -977,9 +1007,11 @@ theorem step_c1835 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
 /-- **After `malloc(32)`** (`c1836`): a null buffer stops at `handle_alloc_error`, else 1838. -/
 theorem step_c1836 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1836 (BaseB rt S σ0 m0 a c1836 Q1836) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1836
+      (BaseB rt S σ0 m0 a c1836 (Q1836 bks i j)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g,
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1838 (BaseB rt S σ0 m0 a c1838 Q1838) g st (rtRel σ0.own)) st := by
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1838
+        (BaseB rt S σ0 m0 a c1838 (Q1838 bks i j)) g st (rtRel σ0.own)) st := by
   have hw := w1836_ok
   rw [w1836] at hw
   simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,
@@ -993,10 +1025,12 @@ theorem step_c1836 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
 /-- **The group's buffer** (`c1838`): block `j` the only one (1896), or the loop (1846). -/
 theorem step_c1838 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1838 (BaseB rt S σ0 m0 a c1838 Q1838) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1838
+      (BaseB rt S σ0 m0 a c1838 (Q1838 bks i j)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => ∃ g,
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1896 (BaseB rt S σ0 m0 a c1896 Q1896) g st (rtRel σ0.own) ∨
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1846 (BaseB rt S σ0 m0 a c1846 Q1846) g st (rtRel σ0.own)) st := by
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1896 (BaseB rt S σ0 m0 a c1896 (Q1896 bks i)) g st (rtRel σ0.own) ∨
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1846
+        (BaseB rt S σ0 m0 a c1846 (Q1846 bks i (j + 1))) g st (rtRel σ0.own)) st := by
   have hw := w1838_ok
   rw [w1838] at hw
   simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,
@@ -1009,28 +1043,32 @@ theorem step_c1838 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
 /-- **The loop's head** (`c1846`): block `n` read. -/
 theorem step_c1846 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1846 (BaseB rt S σ0 m0 a c1846 Q1846) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1846
+      (BaseB rt S σ0 m0 a c1846 (Q1846 bks i n)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => ∃ g,
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1853 (BaseB rt S σ0 m0 a c1853 Q1853) g st (rtRel σ0.own)) st := by
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1853
+        (BaseB rt S σ0 m0 a c1853 (Q1853 bks i n)) g st (rtRel σ0.own)) st := by
   have hw := w1846_ok
   rw [w1846] at hw
   simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,
     Bool.and_true, Bool.and_eq_true] at hw
   obtain ⟨-, h1⟩ := hw
   exact At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w1846 ⟨trivial, trivial⟩
-    ⟨fun st' hl => .done _ ⟨_, e_1853 (A := c1846) (Q := Q1846) h hS (List.append_nil _).symm rfl hA h1 hl
+    ⟨fun st' hl => .done _ ⟨_, e_1853 (A := c1846) (Q := (Q1846 bks i n)) h hS (List.append_nil _).symm rfl hA h1 hl
       fun _ _ hq => hq⟩, trivial⟩
 
 /-- **The loop's test** (`c1849`): past the last block to a sort (2254, 2249) or none (1884), else block `n`
 (1853). -/
 theorem step_c1849 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1849 (BaseB rt S σ0 m0 a c1849 Q1849) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1849
+      (BaseB rt S σ0 m0 a c1849 (Q1849 bks i n)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => ∃ g,
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2254 (BaseB rt S σ0 m0 a c2254 Q2254) g st (rtRel σ0.own) ∨
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2249 (BaseB rt S σ0 m0 a c2249 Q2249) g st (rtRel σ0.own) ∨
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1884 (BaseB rt S σ0 m0 a c1884 Q1884) g st (rtRel σ0.own) ∨
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1853 (BaseB rt S σ0 m0 a c1853 Q1853) g st (rtRel σ0.own)) st := by
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2254 (BaseB rt S σ0 m0 a c2254 (Q2254 bks i)) g st (rtRel σ0.own) ∨
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2249 (BaseB rt S σ0 m0 a c2249 (Q2249 bks i)) g st (rtRel σ0.own) ∨
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1884 (BaseB rt S σ0 m0 a c1884 (Q1884 bks i)) g st (rtRel σ0.own) ∨
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1853
+        (BaseB rt S σ0 m0 a c1853 (Q1853 bks i n)) g st (rtRel σ0.own)) st := by
   have hw := w1849_ok
   rw [w1849] at hw
   simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,
@@ -1047,21 +1085,25 @@ theorem step_c1849 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
         (Nat.le_of_not_lt (c_nlt_t hl.2.1.2.1)) (c_nlt_f hl.2.1.1)))⟩,
      fun st' hl => .done _ ⟨_, .inr (.inr (.inl (e1849_1884 h hS hA h3 hl (c_eq_t hl.2.1.2.1)
         (c_nlt_f hl.2.1.1))))⟩,
-     fun st' hl => .done _ ⟨_, .inr (.inr (.inr (e_1853 (A := c1849) (Q := Q1849) h hS (List.append_nil _).symm rfl hA
+     fun st' hl => .done _ ⟨_, .inr (.inr (.inr (e_1853 (A := c1849) (Q := (Q1849 bks i n)) h hS
+         (List.append_nil _).symm rfl hA
        h4 hl
         fun _ _ hq => by
-          obtain ⟨w, i, Ln, ns, p, ks, cap, n, hR, hn, h34, h35⟩ := hq
-          exact ⟨w, i, Ln, ns, p, ks, cap, n, hR, hR.1.next hn (by
+          obtain ⟨w, Ln, ns, p, ks, cap, hR, hn, h34, h35⟩ := hq
+          exact ⟨w, Ln, ns, p, ks, cap, hR, hR.1.next hn (by
             rw [← h34, ← hR.2.2.2.2.2]; exact c_eq_f hl.2.1.1), h34, h35⟩)))⟩, trivial⟩
 
 /-- **Block `n` read** (`c1853`): not of the shape (1849), of it with room (1871), or the buffer full (1867). -/
 theorem step_c1853 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1853 (BaseB rt S σ0 m0 a c1853 Q1853) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1853
+      (BaseB rt S σ0 m0 a c1853 (Q1853 bks i n)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => ∃ g,
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1849 (BaseB rt S σ0 m0 a c1849 Q1849) g st (rtRel σ0.own) ∨
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1871 (BaseB rt S σ0 m0 a c1871 Q1871) g st (rtRel σ0.own) ∨
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1867 (BaseB rt S σ0 m0 a c1867 Q1867) g st (rtRel σ0.own)) st := by
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1849
+        (BaseB rt S σ0 m0 a c1849 (Q1849 bks i (n + 1))) g st (rtRel σ0.own) ∨
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1871 (BaseB rt S σ0 m0 a c1871 (Q1871 bks i n)) g st (rtRel σ0.own) ∨
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1867
+        (BaseB rt S σ0 m0 a c1867 (Q1867 bks i n)) g st (rtRel σ0.own)) st := by
   have hw := w1853_ok
   rw [w1853] at hw
   simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,
@@ -1078,12 +1120,15 @@ theorem step_c1853 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
 /-- **Block `n`'s slot** (`c1871`): the next block (1846), or past the last to a sort (2254, 2249) or none (1884). -/
 theorem step_c1871 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1871 (BaseB rt S σ0 m0 a c1871 Q1871) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1871
+      (BaseB rt S σ0 m0 a c1871 (Q1871 bks i n)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => ∃ g,
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1846 (BaseB rt S σ0 m0 a c1846 Q1846) g st (rtRel σ0.own) ∨
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2254 (BaseB rt S σ0 m0 a c2254 Q2254) g st (rtRel σ0.own) ∨
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2249 (BaseB rt S σ0 m0 a c2249 Q2249) g st (rtRel σ0.own) ∨
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1884 (BaseB rt S σ0 m0 a c1884 Q1884) g st (rtRel σ0.own)) st := by
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1846
+        (BaseB rt S σ0 m0 a c1846 (Q1846 bks i (n + 1))) g st (rtRel σ0.own) ∨
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2254 (BaseB rt S σ0 m0 a c2254 (Q2254 bks i)) g st (rtRel σ0.own) ∨
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2249 (BaseB rt S σ0 m0 a c2249 (Q2249 bks i)) g st (rtRel σ0.own) ∨
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1884
+        (BaseB rt S σ0 m0 a c1884 (Q1884 bks i)) g st (rtRel σ0.own)) st := by
   have hw := w1871_ok
   rw [w1871] at hw
   simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,
@@ -1111,13 +1156,14 @@ def cb1867 : CallB :=
 /-- **`do_reserve_and_handle` at 1867**: after it, room for block `n`'s pointer (`c1868`), or a stop. -/
 theorem e1867_1868 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
     (hres : ReserveSpecFor coreReserveSym 8 8 true rt Sr) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1867 (BaseB rt S σ0 m0 a c1867 Q1867) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1867
+      (BaseB rt S σ0 m0 a c1867 (Q1867 bks i n)) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c1867 (.callTo cb1867) lf = true) {st1 : MachineState}
     (hl : lf.Holds (c1867.envAt k g st.data) k st1) (hstop : lf.stop = .call coreReserveSym 1868) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1868
-      (BaseB rt S σ0 m0 a c1868 Q1868) g' st2 (rtRel σ0.own)) ∨ AtStop st2) st1 := by
+      (BaseB rt S σ0 m0 a c1868 (Q1868 bks i n)) g' st2 (rtRel σ0.own)) ∨ AtStop st2) st1 := by
   have hσ := leafOk_call_sigma (c := cb1867) rfl hok
-  obtain ⟨-, -, -, L, -, -, w, i, Ln, ns, p, ks, n, hV, hn, -, h1034, -, -, h32, h33, h34, h35, h36, -⟩ := hA.p
+  obtain ⟨-, -, -, L, -, -, w, Ln, ns, p, ks, hV, hn, -, h1034, -, -, h32, h33, h34, h35, h36, -⟩ := hA.p
   have hregs : ∀ r v, (r, v) ∈ cb1867.args → reg st1.data r = v.eval (c1867.envAt k g st.data) := fun r v hr =>
     hl.1.regs r _ (leafOk_call_arg hok hr)
   -- no `CapacityOverflow`: fewer than `201` blocks of the shape
@@ -1139,11 +1185,11 @@ theorem e1867_1868 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
     (by rw [hregs .rdx (.var 33) (by simp [cb1867])]; exact h33)
     (by rw [hregs .rcx (.var 32) (by simp [cb1867])]; exact h32)
     (by rw [hregs .r8 (.var 36) (by simp [cb1867])]; exact h36) hfits ?_
-  · obtain ⟨w, i, Ln, ns, p, ks, n, ⟨L1, hL, -, h0, -, h63, -⟩, -, -, h1034, -⟩ := hq
+  · obtain ⟨w, Ln, ns, p, ks, ⟨L1, hL, -, h0, -, h63, -⟩, -, -, h1034, -⟩ := hq
     rw [ptrs_length] at h0
     exact ⟨_, L1, hL, h1034, h0, h63⟩
   intro st2 σ σ' L len L0 h' hq hLe h1034' hs2 hkeep hkB hroom hcap' hby hnwN g1034 g1035
-  obtain ⟨w, i, Ln, ns, p, ks, n, hV, hn, heq, h1034, h1076, h31, -, -, -, -, -, h37, h38, h39, h40⟩ := hq
+  obtain ⟨w, Ln, ns, p, ks, hV, hn, heq, h1034, h1076, h31, -, -, -, -, -, h37, h38, h39, h40⟩ := hq
   obtain ⟨-, -, -, -, -, -, -, he1⟩ := hV.keep (g' := g) (fun _ _ => rfl) hkB
   obtain ⟨L1, hL, hc, h0, -, -, -, -⟩ := hV
   rw [ptrs_length] at h0
@@ -1161,7 +1207,7 @@ theorem e1867_1868 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
   have hgc : ∀ j ∈ gctxG, g' j = g j := fun j hj => by
     simp only [gctxG, List.mem_cons, List.not_mem_nil, or_false] at hj
     rcases hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rw [gv] <;> rfl
-  refine ⟨w, i, Ln, ns, p, ks, h'.cap.toNat, n, ⟨L1, by rw [g1035], hc.keep hgc hkeep,
+  refine ⟨w, Ln, ns, p, ks, h'.cap.toNat, ⟨L1, by rw [g1035], hc.keep hgc hkeep,
       by rw [ptrs_length]; omega, by rw [ptrs_length]; omega, hcap', by rw [g1035]; exact hnwN, ?_⟩, hn, heq,
     by omega, g1034, by rw [gv]; exact h1076, by rw [gv]; exact h31, by rw [gv]; exact h37, by rw [gv]; exact h38,
     by rw [gv]; exact h39, by rw [gv]; exact h40⟩
@@ -1173,11 +1219,12 @@ theorem e1867_1868 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
 /-- **Room for block `n`** (1868 to 1871): its slot. -/
 theorem e1868_1871 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1868 (BaseB rt S σ0 m0 a c1868 Q1868) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1868
+      (BaseB rt S σ0 m0 a c1868 (Q1868 bks i n)) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c1868 (.edge c1871 7 (some [(40, .var 1035), (41, .var 1076),
       (110, .bin .add .W64 (.var 1035) (.bin .mul .W64 (.var 1076) (.lit 8)))]) (some [])) lf = true)
     {st' : MachineState} (hl : lf.Holds (c1868.envAt k g st.data) k st') :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1871 (BaseB rt S σ0 m0 a c1871 Q1871)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1871 (BaseB rt S σ0 m0 a c1871 (Q1871 bks i n))
       (gOf (sigmaOf c1868 c1871 lf.S) (c1868.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hm := leafOk_edge_ws hok
@@ -1186,7 +1233,7 @@ theorem e1868_1871 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   have hborn : (List.range' 7 (c1871.rs.length - 7)).all c1871.born.contains = true := by decide
   have hbd : c1871.bounds = alignF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA rfl rfl hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
-  obtain ⟨w, i, Ln, ns, p, ks, cap, n, hV, hn, heq, hlt, h1034, h1076, h31, h32, h33, h34, h35⟩ := hq
+  obtain ⟨w, Ln, ns, p, ks, cap, hV, hn, heq, hlt, h1034, h1076, h31, h32, h33, h34, h35⟩ := hq
   have hk : ∀ q, InBlk L q → st'.data.dmem.get? q = st.data.dmem.get? q := fun q hq =>
     kept_out h hS hA hreg hs'.2.2.1 hl.1 hw hlim hq fun r hr => by simp [limOf, hm] at hr
   have hV' := hV.keep (gctx_keep hσ (by decide) (c1868.envAt k g st.data)) hk
@@ -1204,7 +1251,7 @@ theorem e1868_1871 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   unfold NoWrap at hnw'
   refine ⟨fun r b m h7 hb => ?_, fun r r2 _ _ _ _ h7 h72 hne' hb hb2 _ =>
       absurd ((only7 rfl h7 hb).trans (only7 rfl h72 hb2).symm) hne', fun q hq => ?_,
-    (fun _ hq => by cases hq), w, i, Ln, ns, p, ks, cap, n, by rw [g1035]; exact hV', hn, heq, hlt,
+    (fun _ hq => by cases hq), w, Ln, ns, p, ks, cap, by rw [g1035]; exact hV', hn, heq, hlt,
     by rw [hg', hσ]; exact h1034, by rw [hg', hσ]; exact h1076, by rw [g40, g1035], g41, by rw [g110, g1035],
     by rw [hg', hσ]; exact h31, by rw [hg', hσ]; exact h32, by rw [hg', hσ]; exact h33, by rw [hg', hσ]; exact h34,
     by rw [hg', hσ]; exact h35⟩
@@ -1224,9 +1271,10 @@ theorem e1868_1871 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 theorem step_c1867 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
     (hres : ReserveSpecFor coreReserveSym 8 8 true rt Sr) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1867 (BaseB rt S σ0 m0 a c1867 Q1867) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1867
+      (BaseB rt S σ0 m0 a c1867 (Q1867 bks i n)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1868
-      (BaseB rt S σ0 m0 a c1868 Q1868) g st (rtRel σ0.own)) ∨ AtStop st) st := by
+      (BaseB rt S σ0 m0 a c1868 (Q1868 bks i n)) g st (rtRel σ0.own)) ∨ AtStop st) st := by
   have hw := w1867_ok
   rw [w1867] at hw
   simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,
@@ -1238,9 +1286,11 @@ theorem step_c1867 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
 /-- **Room for block `n`** (`c1868`): its slot. -/
 theorem step_c1868 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1868 (BaseB rt S σ0 m0 a c1868 Q1868) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1868
+      (BaseB rt S σ0 m0 a c1868 (Q1868 bks i n)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => ∃ g,
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1871 (BaseB rt S σ0 m0 a c1871 Q1871) g st (rtRel σ0.own)) st := by
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1871
+        (BaseB rt S σ0 m0 a c1871 (Q1871 bks i n)) g st (rtRel σ0.own)) st := by
   have hw := w1868_ok
   rw [w1868] at hw
   simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,

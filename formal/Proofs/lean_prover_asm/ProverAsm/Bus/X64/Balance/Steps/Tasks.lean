@@ -23,6 +23,8 @@ open ProverAsm.Bus.X64.LayoutOf.DyingNext (add_eq mul_eq)
 
 @[expose] public section
 
+variable {bks : List LeafBlock} {i j t e n : Nat}
+
 /-- A pair kept by `dedupAdj` is one of its list's. -/
 theorem mem_of_mem_dedupAdj {x : Nat × Nat} : ∀ {l : List (Nat × Nat)}, x ∈ Model.Bus.Leaves.dedupAdj l → x ∈ l
   | a :: b :: l, h => by
@@ -82,7 +84,7 @@ variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {m
 /-- **The next shape without blocks** (1803 to 3965): `malloc(88)` for its group's first block. -/
 theorem e1803_3965 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1803 (BaseB rt S σ0 m0 a c1803 Q1803) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1803 (BaseB rt S σ0 m0 a c1803 (Q1803 bks i)) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c1803 l1803_3965 lf = true)
     {st' : MachineState} (hl : lf.Holds (c1803.envAt k g st.data) k st') :
     At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c3965 (BaseB rt S σ0 m0 a c3965 Q3965)
@@ -97,11 +99,11 @@ theorem e1803_3965 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 shapes and the `w` groups, at its first `next`. -/
 theorem e1803_2280 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1803 (BaseB rt S σ0 m0 a c1803 Q1803) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1803 (BaseB rt S σ0 m0 a c1803 (Q1803 bks i)) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c1803 l1803_2280 lf = true)
     {st' : MachineState} (hl : lf.Holds (c1803.envAt k g st.data) k st')
     (heq : BinOp.apply .add .W64 (g 32) (BitVec.ofNat 64 1) = g 1014) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2280 (BaseB rt S σ0 m0 a c2280 Q2280)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2280 (BaseB rt S σ0 m0 a c2280 (Q2280 bks))
       (gOf (sigmaOf c1803 c2280 lf.S) (c1803.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hws := leafOk_edge_ws hok
@@ -109,7 +111,7 @@ theorem e1803_2280 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   have hrs : c2280.rs = rsF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA hrsA rfl hrs (by decide) (by decide) (List.append_nil _).symm hok hl
     fun σ L hs' hreg hq => ?_
-  obtain ⟨w, i, Ln, ns, p, ks, bs, Lf, L0, hL, hC, hF, h31, hpos, h32, -, -, h107, T0, lbs, hLT0, hlb, hns,
+  obtain ⟨w, Ln, ns, p, ks, bs, Lf, L0, hL, hC, hF, h31, hpos, h32, -, -, h107, T0, hLT0, hlb, hns,
     hbs⟩ := hq
   obtain ⟨hsh, hi, hn, hgi, hnwb, h8, h43, h42, h18, -⟩ := hC
   obtain ⟨T, hT, hshT⟩ := hsh.tail
@@ -238,7 +240,7 @@ theorem e1803_2280 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
       exact ⟨x, by rw [hLs, hT0]; simp [hx], h1, h2⟩, ?_,
     fun sh hsh => hbg.2.2.2.1 sh (mem_of_mem_shapesOf hsh),
     .inr ⟨_, hsb, Nat.le_refl _, by dsimp only; rw [hwl]; omega⟩,
-    .inr ⟨gb, hgb, Nat.le_refl _, by dsimp only [gb]; rw [hgl]⟩, lbs, ?_, ?_⟩
+    .inr ⟨gb, hgb, Nat.le_refl _, by dsimp only [gb]; rw [hgl]⟩, ?_, ?_⟩
   · rw [hg33]
     refine ⟨u0, by rw [show env.vars 1143 = g 1006 from h43] at u16; exact u16, u32, by rw [hwl]; exact u40, u48,
       Nat.zero_le _, b96, b144, hsp0, by rw [hgl, hwl], hpr.1, by rw [hgl]; exact hnwb, hshw, fun j hj => ?_⟩
@@ -246,16 +248,18 @@ theorem e1803_2280 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
     exact h3
   · rw [← List.append_cancel_left (hT.symm.trans hLT0)] at hlb
     exact (hlb.keep (hkx fun y hy => by simp [hy])).mono fun y hy => by rw [hLs]; simp [hy]
-  · rw [hns, hbs, ← groupsOf_succ lbs (by omega), hiw, groupsOf, ← hwl, List.take_length]
+  · rw [hns, hbs, ← groupsOf_succ bks (by omega), hiw, groupsOf, ← hwl, List.take_length]
 
 /-- **The groups' slot `i` written** (`c1803`): the tasks next, a shape without blocks, or shape `i + 1`. -/
 theorem step_c1803 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1803 (BaseB rt S σ0 m0 a c1803 Q1803) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1803
+      (BaseB rt S σ0 m0 a c1803 (Q1803 bks i)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2280 (BaseB rt S σ0 m0 a
-        c2280 Q2280) g st (rtRel σ0.own) ∨
+        c2280 (Q2280 bks)) g st (rtRel σ0.own) ∨
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c3965 (BaseB rt S σ0 m0 a c3965 Q3965) g st (rtRel σ0.own) ∨
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1817 (BaseB rt S σ0 m0 a c1817 Q1817) g st (rtRel σ0.own)) st := by
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1817
+        (BaseB rt S σ0 m0 a c1817 (Q1817 bks (i + 1))) g st (rtRel σ0.own)) st := by
   have hw := w1803_ok
   rw [w1803] at hw
   simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,

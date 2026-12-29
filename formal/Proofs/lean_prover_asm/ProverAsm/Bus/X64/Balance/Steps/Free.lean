@@ -36,7 +36,7 @@ theorem StateB.shrink (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {
     (hG : ∀ p, G p → scratchRet m0 S p ∨ InRegions blk p)
     (hGo : ∀ p, G p → σ'.own p → InRegions blk p) (hlive : σ'.live = blk.foldl List.erase σ.live) :
     StateB rt σ0 m0 a σ' L0 d2 ∧ ∀ q, InBlk L0 q → d2.dmem.get? q = d1.dmem.get? q := by
-  obtain ⟨hrt, hk0, hB, hin⟩ := hs
+  obtain ⟨hrt, hk0, hB, hin, hls⟩ := hs
   have hfr := hpost.2.2.2.1
   have hk := hpost.keepGive
   obtain ⟨-, hpL0, hap⟩ := List.pairwise_append.mp hB.1
@@ -77,7 +77,7 @@ theorem StateB.shrink (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {
       omega
   refine ⟨⟨⟨hpost.2.1, ⟨hla, hpost.got, hpost.threads.1.trans hrt.2.1.2.2.1, hpost.threads.2.trans hrt.2.1.2.2.2⟩,
       hown⟩, hk0.trans_rt hk (fun _ h => h) (fun q hq => hq.elim (hrt.2.2 q) fun hq => hsrc q (hGr q hq)),
-      ⟨hpL0, fun x hx => ?_⟩, fun q hq => ?_⟩, hblk⟩
+      ⟨hpL0, fun x hx => ?_⟩, fun q hq => ?_, ?_⟩, hblk⟩
   · obtain ⟨hxn, ⟨hmx, hnwx, hsx⟩, -⟩ := hB.2 x (List.mem_append_right _ hx)
     exact ⟨hxn, ⟨fun i hi => by rw [hblk _ (inBlk_of hx hnwx hi)]; exact hmx i hi, hnwx,
         fun i hi => ⟨(hsx i hi).1, hla.1 x (hmemL x hx) i hi⟩⟩,
@@ -93,6 +93,12 @@ theorem StateB.shrink (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {
     · have := hk0.getRt hnq hmq
       rw [Option.isNone_iff_eq_none.mp hc] at this
       cases this
+  · refine hls.step (fun b hb hb1 => ?_) fun b hb => .inl ?_
+    · rw [hlive]
+      exact mem_foldl_erase blk _ hb1 fun y hy he =>
+        Blocks.not_old (pre_rt h.toBalanceEntry) hB (List.mem_append_left _ hy) (he ▸ hb)
+    · rw [hlive] at hb
+      exact mem_of_foldl_erase blk _ hb
 
 end
 

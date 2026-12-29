@@ -27,6 +27,8 @@ open ProverAsm.Bus.X64.LayoutOf.DyingNext (add_eq)
 
 @[expose] public section
 
+variable {bks : List LeafBlock} {i j t e n : Nat}
+
 /-! ## Words -/
 
 /-- `48 + 48 e`. -/
@@ -126,7 +128,7 @@ theorem CoefG.keep {g g' : Nat → BitVec 64} {c : LeanVM.Parameters.E} (h : Coe
 /-- **Entry `e` not term `t`'s source** (`A` 2102 or 2118, `B` 2097 or 2113): the registers moved on by one. -/
 theorem e_next (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {A B : Cut2} {τ : Nat}
     {QA QB : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop}
-    (hQA : ∀ σ L g d, QA σ L g d → SrchQ τ L g d) (hQB : ∀ σ L g d, NextQ τ L g d → QB σ L g d)
+    (hQA : ∀ σ L g d, QA σ L g d → SrchQ bks i j t e τ L g d) (hQB : ∀ σ L g d, NextQ bks i j t e τ L g d → QB σ L g d)
     (hrsA : A.rs = rsF ++ [(118, 48)]) (hlabA : A.labels = labsF) (hrs : B.rs = rsF ++ [])
     (hpos : B.rs.all (0 < ·.2) = true) (hborn : (List.range' 7 (B.rs.length - 7)).all B.born.contains = true)
     (hbd : B.bounds = alignF ++ []) (hal : B.aliases = []) {g : Nat → BitVec 64} {st : MachineState}
@@ -139,7 +141,7 @@ theorem e_next (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {A B : Cut2} {
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   refine edge_step h hS hA hrsA hlabA hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim (by unfold limOf; rw [leafOk_edge_ws hok]; rfl)
-  obtain ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, j, t, e, hL, hC, hV, hτ, hcf, hsw, h36, h40, h35, h31,
+  obtain ⟨w, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, hL, hC, hV, hτ, hcf, hsw, h36, h40, h35, h31,
     he, h32, h41, h118, hbef⟩ := hQA σ L g st.data hq
   subst hL
   have hnw : ∀ x ∈ Ld ++ Lf ++ L1, NoWrap x.1 x.2 := fun x hx => (hs'.2.2.1.2 x hx).2.1.2.1
@@ -153,7 +155,7 @@ theorem e_next (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {A B : Cut2} {
   have hdiff : (dts bs j t)[e].1 ≠ (uT bs j t).1 := fun heq => hne _ hτ (heq ▸ hse) hsw
   exact ⟨(reg0 (L := Ld ++ Lf ++ L1) hrs).1, (reg0 (L := Ld ++ Lf ++ L1) hrs).2,
     (fun _ hq => by rw [hal] at hq; cases hq), (fun _ hq => by cases hq),
-    hQB _ _ _ _ ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, j, t, e, rfl, hC', hV', hτ,
+    hQB _ _ _ _ ⟨w, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, rfl, hC', hV', hτ,
       hcf.keep fun q hq => hkp q (mem_keepS' hq), by rw [gv 36, gv 39, gv 35]; exact hsw,
       by rw [gv 38]; exact h36, by rw [gv 32, hkp 1035 (by simp)]; exact h40, by rw [gv 37]; exact h35,
       by rw [gv 31]; exact h31, he, by rw [gv 33]; exact h32, by rw [gv 34]; exact h41,
@@ -162,12 +164,12 @@ theorem e_next (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {A B : Cut2} {
 /-- **Past the last entry** (`A` 2097 or 2113 to 2064): term `t` new. -/
 theorem e_end (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {A : Cut2} {τ : Nat}
     {QA : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop}
-    (hQA : ∀ σ L g d, QA σ L g d → NextQ τ L g d) (hrsA : A.rs = rsF ++ []) (hlabA : A.labels = labsF)
+    (hQA : ∀ σ L g d, QA σ L g d → NextQ bks i j t e τ L g d) (hrsA : A.rs = rsF ++ []) (hlabA : A.labels = labsF)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) A (BaseB rt S σ0 m0 a A QA) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk A (.edge c2064 7 (some endσ) (some [])) lf = true) {st' : MachineState}
     (hl : lf.Holds (A.envAt k g st.data) k st') (hc : g 31 = BinOp.apply .add .W64 (BitVec.ofNat 64 48) (g 34)) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2064 (BaseB rt S σ0 m0 a c2064 Q2064)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2064 (BaseB rt S σ0 m0 a c2064 (Q2064 bks i j t))
       (gOf (sigmaOf A c2064 lf.S) (A.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hrs : c2064.rs = rsF ++ [] := (List.append_nil _).symm
@@ -176,7 +178,7 @@ theorem e_end (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {A : Cut2} {τ 
   have hbd : c2064.bounds = alignF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA hrsA hlabA hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim (by unfold limOf; rw [leafOk_edge_ws hok]; rfl)
-  obtain ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, j, t, e, hL, hC, hV, -, hcf, hsw, h38, h32, h37, h31,
+  obtain ⟨w, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, hL, hC, hV, -, hcf, hsw, h38, h32, h37, h31,
     he, -, h34, hle⟩ := hQA σ L g st.data hq
   subst hL
   have hnw : ∀ x ∈ Ld ++ Lf ++ L1, NoWrap x.1 x.2 := fun x hx => (hs'.2.2.1.2 x hx).2.1.2.1
@@ -189,7 +191,7 @@ theorem e_end (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {A : Cut2} {τ 
     obtain ⟨⟨hDs, hD48, -, -⟩, -⟩ := hV
     exact end_eq (by omega) he (by rw [← h31, ← h34]; exact hc)
   exact ⟨(reg0 (L := Ld ++ Lf ++ L1) hrs).1, (reg0 (L := Ld ++ Lf ++ L1) hrs).2, (fun _ hq => by cases hq),
-    (fun _ hq => by cases hq), ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, j, t, rfl, hC', hV',
+    (fun _ hq => by cases hq), ⟨w, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, rfl, hC', hV',
       hcf.keep fun q hq => hkp q (mem_keepS' hq), by rw [gv 33, gv 36, gv 32]; exact hsw,
       by rw [gv 35]; exact h38, by rw [gv 34]; exact h37, fun q hq => hle q hq (by omega)⟩,
     by rw [gv 31, hkp 1035 (by simp)]; exact h32⟩
@@ -197,7 +199,8 @@ theorem e_end (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {A : Cut2} {τ 
 /-- **The entry after** (`A` 2097 or 2113 to `B` 2102 or 2118): entry `e + 1`. -/
 theorem e_step (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {A B : Cut2} {τ : Nat}
     {QA QB : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop}
-    (hQA : ∀ σ L g d, QA σ L g d → NextQ τ L g d) (hQB : ∀ σ L g d, SrchQ τ L g d → QB σ L g d)
+    (hQA : ∀ σ L g d, QA σ L g d → NextQ bks i j t e τ L g d) (hQB : ∀ σ L g d, SrchQ bks i j t (e + 1) τ L g d →
+        QB σ L g d)
     (hrsA : A.rs = rsF ++ []) (hlabA : A.labels = labsF) (hrs : B.rs = rsF ++ [(118, 48)])
     (hpos : B.rs.all (0 < ·.2) = true) (hborn : (List.range' 7 (B.rs.length - 7)).all B.born.contains = true)
     (hbd : B.bounds = alignF ++ []) (hal : B.aliases = [(Sym.bin .add .W64 (.var 40) (.var 41), 7, 0)])
@@ -210,7 +213,7 @@ theorem e_step (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {A B : Cut2} {
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   refine edge_step h hS hA hrsA hlabA hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim (by unfold limOf; rw [leafOk_edge_ws hok]; rfl)
-  obtain ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, j, t, e, hL, hC, hV, hτ, hcf, hsw, h38, h32, h37, h31,
+  obtain ⟨w, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, hL, hC, hV, hτ, hcf, hsw, h38, h32, h37, h31,
     he, h33, h34, hle⟩ := hQA σ L g st.data hq
   subst hL
   have hnw : ∀ x ∈ Ld ++ Lf ++ L1, NoWrap x.1 x.2 := fun x hx => (hs'.2.2.1.2 x hx).2.1.2.1
@@ -238,7 +241,7 @@ theorem e_step (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {A B : Cut2} {
     obtain ⟨x, hx, h1, h2⟩ := hent
     exact ⟨x, by simp [hx], h1, h2⟩
   exact ⟨(reg1 hrs hin).1, (reg1 hrs hin).2, alias_add hrs hal g118, (fun _ hq => by cases hq),
-    hQB _ _ _ _ ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, j, t, e + 1, rfl, hC', hV', hτ,
+    hQB _ _ _ _ ⟨w, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, rfl, hC', hV', hτ,
       hcf.keep fun q hq => hkp q (mem_keepS' hq), by rw [gv 34, gv 37, gv 33]; exact hsw,
       by rw [gv 36]; exact h38, by rw [g40, hkp 1035 (by simp)], by rw [gv 35]; exact h37,
       by rw [gv 31]; exact h31, he1,
@@ -248,13 +251,14 @@ theorem e_step (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {A B : Cut2} {
 /-- **Entry `e` term `t`'s source** (`A` 2102, 2118 or 2057 to 2128). -/
 theorem e_found (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {A : Cut2} {τ : Nat}
     {QA : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop}
-    (hQA : ∀ σ L g d, QA σ L g d → SrchQ τ L g d) (hrsA : A.rs = rsF ++ [(118, 48)]) (hlabA : A.labels = labsF)
+    (hQA : ∀ σ L g d, QA σ L g d →
+        SrchQ bks i j t e τ L g d) (hrsA : A.rs = rsF ++ [(118, 48)]) (hlabA : A.labels = labsF)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) A (BaseB rt S σ0 m0 a A QA) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk A (.edge c2128 7 (some foundσ) (some [])) lf = true) {st' : MachineState}
     (hl : lf.Holds (A.envAt k g st.data) k st')
     (hfound : ∀ s s', tagOf s' = τ → EntryW (A.envAt k g st.data) s → SrcW (g 34) (g 37) (g 33) s' → s = s') :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2128 (BaseB rt S σ0 m0 a c2128 Q2128)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2128 (BaseB rt S σ0 m0 a c2128 (Q2128 bks i j t e))
       (gOf (sigmaOf A c2128 lf.S) (A.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hrs : c2128.rs = rsF ++ [(119, 48)] := rfl
@@ -263,7 +267,7 @@ theorem e_found (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {A : Cut2} {�
   have hbd : c2128.bounds = alignF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA hrsA hlabA hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim (by unfold limOf; rw [leafOk_edge_ws hok]; rfl)
-  obtain ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, j, t, e, hL, hC, hV, hτ, hcf, hsw, h36, h40, h35, h31,
+  obtain ⟨w, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, hL, hC, hV, hτ, hcf, hsw, h36, h40, h35, h31,
     he, h32, -, h118, hbef⟩ := hQA σ L g st.data hq
   subst hL
   have hnw : ∀ x ∈ Ld ++ Lf ++ L1, NoWrap x.1 x.2 := fun x hx => (hs'.2.2.1.2 x hx).2.1.2.1
@@ -289,7 +293,7 @@ theorem e_found (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {A : Cut2} {�
     obtain ⟨x, hx, h1, h2⟩ := hent
     exact ⟨x, by simp [hx], h1, h2⟩
   exact ⟨(reg1 hrs hin).1, (reg1 hrs hin).2, alias_add hrs rfl g119, (fun _ hq => by cases hq),
-    ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, j, t, e, rfl, hC', hV',
+    ⟨w, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, rfl, hC', hV',
       hcf.keep fun q hq => hkp q (mem_keepS' hq), by rw [gv 32]; exact h36, by rw [g40, hkp 1035 (by simp)],
       by rw [gv 31]; exact h35, he, g41, g119', hfound _ _ hτ hse hsw, hbef⟩⟩
 

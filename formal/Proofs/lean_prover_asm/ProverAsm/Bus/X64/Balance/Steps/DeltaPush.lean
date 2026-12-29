@@ -24,6 +24,8 @@ open ProverAsm.Bus.X64.LayoutOf.DyingNext (add_eq)
 
 @[expose] public section
 
+variable {bks : List LeafBlock} {i j t e n : Nat}
+
 /-- `48 + (tp + 48 t)` is `tp + 48 (t + 1)`. -/
 theorem next_term (tp : BitVec 64) (t : Nat) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 48) (off tp (48 * t)) = off tp (48 * (t + 1)) := by
@@ -47,15 +49,15 @@ theorem next_end {tp : BitVec 64} {n t : Nat} (hnw : NoWrap tp (48 * n)) (htp : 
 theorem DeltaC.next {L1 Lf : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w i : Nat}
     {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
     {xs : List Nat} {bs : List LeafBlock} {tq : Nat → BitVec 64} {j t : Nat}
-    (h : DeltaC L1 Lf g d w i Ln ns p ks cap xs bs tq j t) (ht : t + 1 < (bs.getD (j + 1) default).terms.size) :
-    DeltaC L1 Lf g d w i Ln ns p ks cap xs bs tq j (t + 1) :=
+    (h : DeltaC bks L1 Lf g d w i Ln ns p ks cap xs bs tq j t) (ht : t + 1 < (bs.getD (j + 1) default).terms.size) :
+    DeltaC bks L1 Lf g d w i Ln ns p ks cap xs bs tq j (t + 1) :=
   ⟨h.1, h.2.1, h.2.2.1, ht, h.2.2.2.2⟩
 
 /-- Group `j + 1`'s terms do not wrap. -/
 theorem DeltaC.nowrap {L1 Lf : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w i : Nat}
     {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
     {xs : List Nat} {bs : List LeafBlock} {tq : Nat → BitVec 64} {j t : Nat}
-    (h : DeltaC L1 Lf g d w i Ln ns p ks cap xs bs tq j t) :
+    (h : DeltaC bks L1 Lf g d w i Ln ns p ks cap xs bs tq j t) :
     NoWrap (tq (j + 1)) (48 * (bs.getD (j + 1) default).terms.size) ∧ tq (j + 1) ≠ 0 := by
   obtain ⟨⟨hG, -, -, -, hj, -, -⟩, -⟩ := h
   obtain ⟨hlb, -, -, -, hnw⟩ := hG.2.1.2 (j + 1) hj
@@ -142,10 +144,11 @@ theorem keep2075 : ((deltaCG ++ [1034, 1035, 1036]).all fun q => !([31, 32, 33])
 /-- **Term `t`'s words written** (2075 to 2085): the delta's terms `dts bs j (t + 1)`, `t` pushed. -/
 theorem e2075_2085 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2075 (BaseB rt S σ0 m0 a c2075 Q2075) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2075
+      (BaseB rt S σ0 m0 a c2075 (Q2075 bks i j t)) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c2075 l2075_2085 lf = true) {st' : MachineState}
     (hl : lf.Holds (c2075.envAt k g st.data) k st') :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2085 (BaseB rt S σ0 m0 a c2085 Q2085)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2085 (BaseB rt S σ0 m0 a c2085 (Q2085 bks i j t))
       (gOf (sigmaOf c2075 c2085 lf.S) (c2075.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hws := leafOk_edge_ws hok
@@ -153,7 +156,7 @@ theorem e2075_2085 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   have hrs : c2085.rs = rsF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA hrsA rfl hrs (by decide) (by decide) (List.append_nil _).symm hok hl
     fun σ L hs' hreg hq => ?_
-  obtain ⟨⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, j, t, hL, hC, hV, hcf, hsw, h34, h33, hnew⟩, hlt, h40,
+  obtain ⟨⟨w, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, hL, hC, hV, hcf, hsw, h34, h33, hnew⟩, hlt, h40,
     h41, h119⟩ := hq
   subst hL
   have hB := hs'.2.2.1
@@ -224,7 +227,7 @@ theorem e2075_2085 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   have hsz : (dts bs j (t + 1)).size = (dts bs j t).size + 1 := by
     rw [dts_push hC.2.2.2.1 hnew, Array.size_push]
   exact ⟨(reg0 (L := Ld ++ Lf ++ L1) hrs).1, (reg0 (L := Ld ++ Lf ++ L1) hrs).2, (fun _ hq => by cases hq),
-    (fun _ hq => by cases hq), w, i, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, j, t, rfl,
+    (fun _ hq => by cases hq), w, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, rfl,
     hC.keep (fun q hq => hkp q (List.mem_append_left _ hq)) (fun x hx => hnw x (by simp [hx])) hk1 hkf,
     by rw [hkp 1035 (by simp), hkp 1034 (by simp)]; exact hD',
     by rw [gv 31, hkp 1035 (by simp)]; exact h40,

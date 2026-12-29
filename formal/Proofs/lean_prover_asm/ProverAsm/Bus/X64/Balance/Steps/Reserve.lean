@@ -31,7 +31,11 @@ open ProverAsm.Statement.RawVec
 open ProverAsm.Statement.TranscriptTier (VecHdr Disjoint NotOwned BlocksLive Moved stackRegion)
 open ProverAsm.Commit.X64 (toNat_sub_ofNat unm_of_kept)
 
+open ProverAsm.Model.Bus.Leaves (LeafBlock)
+
 @[expose] public section
+
+variable {bks : List LeafBlock} {i j t e n : Nat}
 
 /-- The pairs moved: the bytes of `ys`'s pairs at `b` now at `b'`. -/
 theorem PairsAt.move {d d' : DataMem} {b b' : BitVec 64} {ys : List (Nat × Nat)} (h : PairsAt d b ys)
@@ -114,6 +118,13 @@ theorem mem_foldl_erase {x : BitVec 64 × Nat} :
   | y :: ys, _, hx, hne => mem_foldl_erase ys _ ((List.mem_erase_of_ne (hne y List.mem_cons_self).symm).mpr hx)
       fun z hz => hne z (List.mem_cons_of_mem _ hz)
 
+omit [Kraken.Labels] in
+/-- What is left after blocks are taken from a list was in it. -/
+theorem mem_of_foldl_erase {x : BitVec 64 × Nat} :
+    ∀ (blk l : List (BitVec 64 × Nat)), x ∈ blk.foldl List.erase l → x ∈ l
+  | [], _, hx => hx
+  | _ :: ys, _, hx => List.mem_of_mem_erase (mem_of_foldl_erase ys _ hx)
+
 /-- **The state's facts across a call that regrows the newest blocks** `blk` (none or one, a `Vec`'s) of the
 blocks into `(b', n')`, entered at the frame's base with `Sr` bytes of stack: the call's gift on the entry's stack or
 in the old blocks, the runtime owning none of the gift but the old blocks; the new block the runtime's, not data
@@ -129,7 +140,7 @@ theorem StateB.regrow (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {
     (hnew : ∀ i < n', σ.own (b' + BitVec.ofNat 64 i) ∨ (d1.dmem.get? (b' + BitVec.ofNat 64 i)).isNone ∨
       InRegions blk (b' + BitVec.ofNat 64 i)) :
     StateB rt σ0 m0 a σ' ((b', n') :: L0) d2 ∧ ∀ q, InBlk L0 q → d2.dmem.get? q = d1.dmem.get? q := by
-  obtain ⟨hrt, hk0, hB, hin⟩ := hs
+  obtain ⟨hrt, hk0, hB, hin, hls⟩ := hs
   have hfr := hpost.2.2.2.1
   have hk := hpost.keepGive
   obtain ⟨-, hpL0, hap⟩ := List.pairwise_append.mp hB.1
@@ -176,7 +187,7 @@ theorem StateB.regrow (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {
   obtain ⟨hmapN, hnwN, -⟩ := hla.2.2 _ hnewL
   refine ⟨⟨⟨hpost.2.1, ⟨hla, hpost.got, hpost.threads.1.trans hrt.2.1.2.2.1, hpost.threads.2.trans hrt.2.1.2.2.2⟩,
       hown⟩, hk0.trans_rt hk (fun _ h => h) (fun q hq => hq.elim (hrt.2.2 q) fun hq => hsrc q (hGr q hq)),
-    ⟨List.Pairwise.cons (fun x hx => ?_) hpL0, fun x hx => ?_⟩, fun q hq => ?_⟩, hblk⟩
+    ⟨List.Pairwise.cons (fun x hx => ?_) hpL0, fun x hx => ?_⟩, fun q hq => ?_, ?_⟩, hblk⟩
   · have hd' := hla.2.1
     unfold LiveDisjoint at hd'
     rw [hlive] at hd'
@@ -202,8 +213,18 @@ theorem StateB.regrow (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {
     · have := hk0.getRt hnq hmq
       rw [Option.isNone_iff_eq_none.mp hc] at this
       cases this
-
-
+  · refine hls.step (fun b hb hb1 => ?_) fun b hb => ?_
+    · rw [hlive]
+      exact List.mem_cons_of_mem _ (mem_foldl_erase blk _ hb1 fun y hy he =>
+        Blocks.not_old (pre_rt h.toBalanceEntry) hB (List.mem_append_left _ hy) (he ▸ hb))
+    · rw [hlive] at hb
+      rcases List.mem_cons.mp hb with rfl | hb
+      · refine .inr (forall_range hnwN fun i hi => ?_)
+        rcases hnew i hi with h1 | h1 | h1
+        · exact hrt.2.2 _ h1
+        · exact hk0.isNoneRt h1
+        · exact hsrc _ h1
+      · exact .inl (mem_of_foldl_erase blk _ hb)
 
 end
 
@@ -281,9 +302,12 @@ theorem grown_stepE (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {sz
     (hresM : c.resM = [(0, o, gc), (0, o + 8, gp)]) (hclim : c.clim = [(0, o, o + 16)])
     (hlimA : (limOf lf.S).all (fun q => !XA.contains q.1) = true) (hfo : (limOf lf.S).all (·.1 == 0) = true)
     (hfree : ∀ t < 16, findWrite 0 (o + t) lf.S.mem = none)
-    (hRx : ∀ σ L, Q σ L g st.data → ∀ r b n, 7 ≤ r → r ∉ XA → (A.regions g)[r]? = some (b, n) →
+    (hRx : ∀ σ L, StateB rt σ0 m0 a σ L st1.data → Q σ L g st.data → ∀ r b n, 7 ≤ r → r ∉ XA →
+      (A.regions g)[r]? = some (b, n) →
       ∃ x ∈ (VecHdr.block ⟨g gc, g gp⟩ sz).foldl List.erase L, x.1.toNat ≤ b.toNat ∧ b.toNat + n ≤ x.1.toNat + x.2)
-    (hrsB : c.B.rs = rsF ++ []) (hbdB : c.B.bounds = alignF ++ [])
+    (hrsB : c.B.rs = rsF ++ [])
+    (hbdB : ∀ {env : Env}, env.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 fsz, fsz + 72) →
+      ∀ q ∈ c.B.bounds, (q.1.eval env).toNat < q.2)
     (halB : c.B.aliases = [])
     (hQ : ∀ σ L, Q σ L g st.data → ∀ x ∈ VecHdr.block ⟨g gc, g gp⟩ sz, x ∈ L)
     (hrdi : reg st1.data .rdi = g 17 + BitVec.ofNat 64 o) (hfits : Fits ⟨g gc, g gp⟩ st1.data)
@@ -294,7 +318,7 @@ theorem grown_stepE (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {sz
       NotOwned σ [(reg st1.data .rdi, 16)] → GotApart (reg st1.data .rdi) 16 → Pre σ ⟨g gc, g gp⟩ st1.data)
     (hpost : ∀ σ d2, Post σ ⟨g gc, g gp⟩ st1.data d2 →
       GrownPost sz align rt Sr σ ⟨g gc, g gp⟩ ((g gc).toNat < ·) (g gc).toNat st1.data d2)
-    (hB : ∀ (st2 : MachineState) σ σ' L (h' : VecHdr), Q σ L g st.data →
+    (hB : ∀ (st2 : MachineState) σ σ' L (h' : VecHdr), StateB rt σ0 m0 a σ L st1.data → Q σ L g st.data →
       StateB rt σ0 m0 a σ' ((h'.ptr, sz * h'.cap.toNat) :: (VecHdr.block ⟨g gc, g gp⟩ sz).foldl List.erase L)
         st2.data →
       (∀ q, InBlk ((VecHdr.block ⟨g gc, g gp⟩ sz).foldl List.erase L) q →
@@ -459,7 +483,7 @@ theorem grown_stepE (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {sz
       · by_cases hrX : r ∈ XA
         · have := old_byte h hS hreg (.inr hrX) hr j hj
           exact not_src this.1 this.2 (hsrc _ hc)
-        · obtain ⟨x, hx, h1, h2⟩ := hRx σ L hq r b n h7 hrX hr
+        · obtain ⟨x, hx, h1, h2⟩ := hRx σ L hs1 hq r b n h7 hrX hr
           obtain ⟨y, hy, hiy⟩ := hc
           have hxw := (hB1.2 x (List.mem_append_right _ hx)).2.1.2.1
           have hap := (List.pairwise_append.mp hB1.1).2.2 y hy x hx
@@ -527,9 +551,9 @@ theorem grown_stepE (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {sz
       (fun r h7 hr => absurd hr (by rw [hrsB]; show ¬r < 7; omega))
       (fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new (by rw [hrsB]; rfl) h7 hb).elim),
     (fun _ hq => by rw [halB] at hq; cases hq),
-    fun q hq => alignF_ok h hS h0B q (by rw [hbdB, List.append_nil] at hq; exact hq), hdf2,
+    hbdB h0B, hdf2,
     fun j hj => (hg _ (by omega)).trans (hargs j hj), σ', (h'.ptr, sz * h'.cap.toNat) :: L0, hs2, hregB,
-    hB st2 σ σ' L h' hq hs2
+    hB st2 σ σ' L h' hs1 hq hs2
       (fun q ⟨y, hy, h1, h2⟩ => (hkeep q ⟨y, hy, h1, h2⟩).trans
         (hkB q ⟨y, hperm.mem_iff.mpr (List.mem_append_right _ hy), h1, h2⟩)) hkB hroom hcap' hby
       hmapO hnwL hnwN hal gcv gpv⟩
@@ -585,8 +609,9 @@ theorem grown_stepB (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {sz
       · rename_i hc
         omega
       · rfl)
-    (fun _ _ _ _ _ _ h7 _ hb => (no_new (by rw [hrsA]; rfl) h7 hb).elim)
-    hrsB hbdB halB hQ hrdi hfits hpre hpost hB
+    (fun _ _ _ _ _ _ _ h7 _ hb => (no_new (by rw [hrsA]; rfl) h7 hb).elim)
+    hrsB (fun h0 q hq => alignF_ok h (by omega) h0 q (by rw [hbdB, List.append_nil] at hq; exact hq)) halB hQ hrdi hfits
+    hpre hpost fun st2 σ σ' L h' _ => hB st2 σ σ' L h'
 
 /-- **`do_reserve_and_handle(&vec.buf, len, 1)` on the `Vec` at `272(%rsp)`**, of elements of `sz` bytes aligned to
 8, full (its capacity `len` (ghost 1034), its buffer (1035) the newest of the blocks `(g 1035, sz len) :: L0`), from
@@ -671,13 +696,13 @@ theorem reserve_stepB (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {
 /-- **`do_reserve_and_handle` at 1620**: after it, the room for block `i`'s pair (`c1621`), or a stop. -/
 theorem e1620_1621 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
     (hres : ReserveSpecFor coreReserveSym 16 8 true rt Sr) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1620 (BaseB rt S σ0 m0 a c1620 Q1620) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1620 (BaseB rt S σ0 m0 a c1620 (Q1620 bks i)) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c1620 (.callTo cb1620) lf = true) {st1 : MachineState}
     (hl : lf.Holds (c1620.envAt k g st.data) k st1) (hstop : lf.stop = .call coreReserveSym 1621) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1621
-      (BaseB rt S σ0 m0 a c1621 Q1621) g' st2 (rtRel σ0.own)) ∨ AtStop st2) st1 := by
+      (BaseB rt S σ0 m0 a c1621 (Q1621 bks i)) g' st2 (rtRel σ0.own)) ∨ AtStop st2) st1 := by
   have hσ := leafOk_call_sigma (c := cb1620) rfl hok
-  obtain ⟨-, -, -, -, -, -, L0, p, ks, i, hV, hi, hk4, h1034, h31, h34, h32, h33, h37, h35, h36, h41, h38, h39, h40r,
+  obtain ⟨-, -, -, -, -, -, L0, p, ks, hV, hi, hk4, h1034, h31, h34, h32, h33, h37, h35, h36, h41, h38, h39, h40r,
     hbg⟩ := hA.p
   have hregs : ∀ r v, (r, v) ∈ cb1620.args → reg st1.data r = v.eval (c1620.envAt k g st.data) := fun r v hr =>
     hl.1.regs r _ (leafOk_call_arg hok hr)
@@ -697,10 +722,10 @@ theorem e1620_1621 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
     (by rw [hregs .rdx (.var 33) (by simp [cb1620])]; exact h33)
     (by rw [hregs .rcx (.var 32) (by simp [cb1620])]; exact h32)
     (by rw [hregs .r8 (.var 37) (by simp [cb1620])]; exact h37) hfits ?_
-  · obtain ⟨L0, p, ks, i, ⟨hL, -, hpos0, -, h63, -⟩, -, -, h1034, -⟩ := hq
+  · obtain ⟨L0, p, ks, ⟨hL, -, hpos0, -, h63, -⟩, -, -, h1034, -⟩ := hq
     exact ⟨_, L0, hL, h1034, hpos0, by omega⟩
   intro st2 σ σ' L len L1 h' hq hLe h1034' hs2 hkeep hkB hroom hcap' hby hnwN g1034 g1035
-  obtain ⟨L0, p, ks, i, hV, hi, hk4, h1034, h31, h34, h32, h33, h37, h35, h36, h41, h38, h39, h40r, hbg⟩ := hq
+  obtain ⟨L0, p, ks, hV, hi, hk4, h1034, h31, h34, h32, h33, h37, h35, h36, h41, h38, h39, h40r, hbg⟩ := hq
   have hpr := (hV.keep hkB).2.2.2.2.2
   obtain ⟨hL, hblks, hpos0, -, h63, -⟩ := hV
   obtain ⟨h16, rfl⟩ : 16 * (chunk (ks.take i)).length = 16 * len ∧ L0 = L1 := by
@@ -714,7 +739,7 @@ theorem e1620_1621 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
     show gC (sigmaOf c1620 cb1620.B lf.S (exOf cb1620.res cb1620.resM)) cb1620.res cb1620.resM _ _ j = _
     rw [hσ]
     rfl
-  exact ⟨L0, p, ks, i, h'.cap.toNat,
+  exact ⟨L0, p, ks, h'.cap.toNat,
     ⟨by rw [g1035], ⟨(Scan.keep (i := 0) ⟨hblks.1, hblks.2.1, Nat.zero_le _, fun _ h => absurd h (Nat.not_lt_zero _)⟩
       hkeep).1, hblks.2.1, hblks.2.2⟩, hpos0, by omega, hcap',
       by rw [g1035]; exact hpr.move hby (by unfold NoWrap at hnwN ⊢; omega)⟩,
@@ -726,9 +751,10 @@ theorem e1620_1621 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
 theorem step_c1620 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
     (hres : ReserveSpecFor coreReserveSym 16 8 true rt Sr) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1620 (BaseB rt S σ0 m0 a c1620 Q1620) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1620
+      (BaseB rt S σ0 m0 a c1620 (Q1620 bks i)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1621
-      (BaseB rt S σ0 m0 a c1621 Q1621) g st (rtRel σ0.own)) ∨ AtStop st) st := by
+      (BaseB rt S σ0 m0 a c1621 (Q1621 bks i)) g st (rtRel σ0.own)) ∨ AtStop st) st := by
   have hw := w1620_ok
   rw [w1620] at hw
   simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,

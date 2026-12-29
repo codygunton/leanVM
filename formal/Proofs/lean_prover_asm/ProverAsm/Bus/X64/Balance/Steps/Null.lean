@@ -17,7 +17,11 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Bus.Balance ProverAsm.Bus.X64 ProverAsm.Bus.X64.Balance ProverAsm.Bus.X64.Balance.Forms
 open ProverAsm.Bus.X64.LayoutOf.DyingNext (cmp_eq and_self)
 
+open ProverAsm.Model.Bus.Leaves (LeafBlock)
+
 @[expose] public section
+
+variable {bks : List LeafBlock} {i j t e n : Nat}
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData} {k : Nat}
@@ -25,13 +29,13 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 :
 /-- **The shapes' block, nonnull** (1596 to 1598): region 7, the newest of the blocks. -/
 theorem e1596_1598 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1596 (BaseB rt S σ0 m0 a c1596 Q1596) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1596 (BaseB rt S σ0 m0 a c1596 (Q1596 bks i)) g st (rtRel σ0.own))
     {lf : Leaf} {wo : Option (List Write)}
     (hok : leafOk c1596 (.edge c1598 7 (some [(101, .var 31), (31, .var 32), (32, .var 33), (33, .var 34),
       (34, .var 35)]) wo) lf = true)
     {st' : MachineState} (hl : lf.Holds (c1596.envAt k g st.data) k st') (hnz : g 31 ≠ 0)
     (h0 : (limOf lf.S).all (·.1 == 0) = true) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1598 (BaseB rt S σ0 m0 a c1598 Q1598)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1598 (BaseB rt S σ0 m0 a c1598 (Q1598 bks i))
       (gOf (sigmaOf c1596 c1598 lf.S) (c1596.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hrsA : c1596.rs = rsF ++ [] := (List.append_nil _).symm
@@ -41,7 +45,7 @@ theorem e1596_1598 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   have hborn : (List.range' 7 (c1598.rs.length - 7)).all c1598.born.contains = true := by decide
   have hbd : c1598.bounds = alignF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA hrsA hlabA hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
-  obtain ⟨L0, p, ks, i, hL, hsc, hi, hk4, h32, h35, h33, h34, hbg⟩ := hq
+  obtain ⟨L0, p, ks, hL, hsc, hi, hk4, h32, h35, h33, h34, hbg⟩ := hq
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim h0
   have hgot : got (g 31) 64 = [(g 31, 64)] := by unfold got; split <;> simp_all
   rw [hgot] at hL
@@ -54,7 +58,7 @@ theorem e1596_1598 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   have h101 := hgv 101 (.var 31) (by simp)
   refine ⟨fun r b n h7 hb => ?_, fun r r2 _ _ _ _ h7 h72 hne hb hb2 _ =>
       absurd ((only7 rfl h7 hb).trans (only7 rfl h72 hb2).symm) hne,
-    (fun _ hq => by cases hq), (fun _ hq => by cases hq), L0, p, ks, i, ?_,
+    (fun _ hq => by cases hq), (fun _ hq => by cases hq), L0, p, ks, ?_,
     hsc.keep fun q hq => hk q (by rw [hL]; exact InBlk.of_append_right hq), hi, hk4, ?_, ?_, ?_, ?_,
     hbg.keep (by rw [hσ]; rfl) (by rw [hσ]; rfl)
       fun q hq => hk q (by rw [hL]; exact InBlk.of_append_right hq)⟩
@@ -72,9 +76,11 @@ theorem e1596_1598 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 /-- **After `malloc(64)`** (`c1596`): a stop, or the shapes' block at `c1598`. -/
 theorem step_c1596 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1596 (BaseB rt S σ0 m0 a c1596 Q1596) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1596
+      (BaseB rt S σ0 m0 a c1596 (Q1596 bks i)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g,
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1598 (BaseB rt S σ0 m0 a c1598 Q1598) g st (rtRel σ0.own)) st := by
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1598
+        (BaseB rt S σ0 m0 a c1598 (Q1598 bks i)) g st (rtRel σ0.own)) st := by
   have hw := w1596_ok
   rw [w1596] at hw
   simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,

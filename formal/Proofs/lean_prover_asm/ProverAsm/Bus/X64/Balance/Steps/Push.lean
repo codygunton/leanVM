@@ -24,7 +24,11 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Bus.Balance ProverAsm.Bus.X64 ProverAsm.Bus.X64.Balance ProverAsm.Bus.X64.Balance.Forms
 open ProverAsm.Bus.X64.LayoutOf.DyingNext (cmp_eq cmp_ult add_eq)
 
+open ProverAsm.Model.Bus.Leaves (LeafBlock)
+
 @[expose] public section
+
+variable {bks : List LeafBlock} {i j t e n : Nat}
 
 /-- The chunked blocks' `(kappa, rows)`, in order. -/
 def chunk (ks : List (Nat × Nat)) : List (Nat × Nat) := ks.filter fun x ↦ Model.Bus.Leaves.chunked ≤ x.1
@@ -47,42 +51,47 @@ def ShapesV (L L0 : List (BitVec 64 × Nat)) (d : DataMem) (b : BitVec 64) (cap 
 
 /-- **The pushes' head** (1605): the buffer in RAX (ghost 31) and the `Vec`'s slot (1035), its capacity (1034), its
 length in RBX (32); R12 (33) at block `i`, R13 (34) past the last. -/
-def Q1605 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  ∃ L0 p ks i cap, ShapesV L L0 d.dmem (g 1035) cap p ks i ∧ g 31 = g 1035 ∧ g 1034 = BitVec.ofNat 64 cap ∧
+def Q1605 (bks : List LeafBlock) (i : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  ∃ L0 p ks cap, ShapesV L L0 d.dmem (g 1035) cap p ks i ∧ g 31 = g 1035 ∧ g 1034 = BitVec.ofNat 64 cap ∧
     g 32 = BitVec.ofNat 64 (chunk (ks.take i)).length ∧ g 33 = off p (88 * i) ∧ g 34 = off p (88 * ks.length) ∧
-    g 35 + 2#64 = BitVec.ofNat 64 (chunk (ks.take i)).length ∧ BlkG L0 d.dmem g p ks
+    g 35 + 2#64 = BitVec.ofNat 64 (chunk (ks.take i)).length ∧ BlkG bks L0 d.dmem g p ks
 
 /-- **Block `i` read** (1608): region 7 (ghost 100), R13 (33) past the last. -/
-def Q1608 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  ∃ L0 p ks i cap, ShapesV L L0 d.dmem (g 1035) cap p ks i ∧ i < ks.length ∧ g 31 = g 1035 ∧
+def Q1608 (bks : List LeafBlock) (i : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  ∃ L0 p ks cap, ShapesV L L0 d.dmem (g 1035) cap p ks i ∧ i < ks.length ∧ g 31 = g 1035 ∧
     g 1034 = BitVec.ofNat 64 cap ∧ g 32 = BitVec.ofNat 64 (chunk (ks.take i)).length ∧ g 100 = off p (88 * i) ∧
-    g 33 = off p (88 * ks.length) ∧ g 34 + 2#64 = BitVec.ofNat 64 (chunk (ks.take i)).length ∧ BlkG L0 d.dmem g p ks
+    g 33 = off p (88 * ks.length) ∧ g 34 + 2#64 = BitVec.ofNat 64 (chunk (ks.take i)).length ∧ BlkG bks L0 d.dmem g p ks
 
 /-- **The buffer full** (1620), block `i` chunked: `do_reserve_and_handle(&vec.buf, len, 1)` with the pairs' alignment
 `8` and size `16` (RDI 35, RSI 34, RDX 33, RCX 32, R8 37); the length in RBX (31), block `i`'s `kappa` in RBP (36) and
 `rows` in R15 (41), R12 (38) at block `i + 1`, R13 (39) past the last. -/
-def Q1620 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  ∃ L0 p ks i, ShapesV L L0 d.dmem (g 1035) (chunk (ks.take i)).length p ks i ∧ i < ks.length ∧
+def Q1620 (bks : List LeafBlock) (i : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  ∃ L0 p ks, ShapesV L L0 d.dmem (g 1035) (chunk (ks.take i)).length p ks i ∧ i < ks.length ∧
     4 ≤ (ks.getD i (0, 0)).1 ∧ g 1034 = BitVec.ofNat 64 (chunk (ks.take i)).length ∧
     g 31 = BitVec.ofNat 64 (chunk (ks.take i)).length ∧ g 34 = BitVec.ofNat 64 (chunk (ks.take i)).length ∧
     g 32 = BitVec.ofNat 64 8 ∧ g 33 = BitVec.ofNat 64 1 ∧ g 37 = BitVec.ofNat 64 16 ∧
     g 35 = g 17 + BitVec.ofNat 64 280 ∧ g 36 = BitVec.ofNat 64 (ks.getD i (0, 0)).1 ∧
     g 41 = BitVec.ofNat 64 (ks.getD i (0, 0)).2 ∧ g 38 = off p (88 * (i + 1)) ∧ g 39 = off p (88 * ks.length) ∧
-    g 40 + 2#64 = BitVec.ofNat 64 (chunk (ks.take i)).length ∧ BlkG L0 d.dmem g p ks
+    g 40 + 2#64 = BitVec.ofNat 64 (chunk (ks.take i)).length ∧ BlkG bks L0 d.dmem g p ks
 
 /-- **Room for block `i`'s pair** (1621, after `do_reserve_and_handle`): the `Vec` of capacity `cap` past its
 length; the length in RBX (31), `kappa` in RBP (32), `rows` in R15 (36), R12 (33) at block `i + 1`, R13 (34) past the
 last. -/
-def Q1621 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  ∃ L0 p ks i cap, ShapesV L L0 d.dmem (g 1035) cap p ks i ∧ i < ks.length ∧ 4 ≤ (ks.getD i (0, 0)).1 ∧
+def Q1621 (bks : List LeafBlock) (i : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  ∃ L0 p ks cap, ShapesV L L0 d.dmem (g 1035) cap p ks i ∧ i < ks.length ∧ 4 ≤ (ks.getD i (0, 0)).1 ∧
     (chunk (ks.take i)).length < cap ∧ g 1034 = BitVec.ofNat 64 cap ∧
     g 31 = BitVec.ofNat 64 (chunk (ks.take i)).length ∧ g 32 = BitVec.ofNat 64 (ks.getD i (0, 0)).1 ∧
     g 36 = BitVec.ofNat 64 (ks.getD i (0, 0)).2 ∧ g 33 = off p (88 * (i + 1)) ∧ g 34 = off p (88 * ks.length) ∧
-    g 35 + 2#64 = BitVec.ofNat 64 (chunk (ks.take i)).length ∧ BlkG L0 d.dmem g p ks
+    g 35 + 2#64 = BitVec.ofNat 64 (chunk (ks.take i)).length ∧ BlkG bks L0 d.dmem g p ks
 
 /-- **Block `i`'s pair stored** (1625) at the buffer's slot `len`, region 7 (ghost 102): the buffer in RAX (40). -/
-def Q1625 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun σ L g d =>
-  Q1621 σ L g d ∧ g 40 = g 1035 ∧ g 102 = off (g 1035) (16 * (g 31).toNat)
+def Q1625 (bks : List LeafBlock) (i : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun σ L g d =>
+  (Q1621 bks i) σ L g d ∧ g 40 = g 1035 ∧ g 102 = off (g 1035) (16 * (g 31).toNat)
 
 /-! ## Pairs and blocks -/
 
@@ -218,12 +227,12 @@ theorem kept_out (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
 pair, the first chunked block's. -/
 theorem e1598_1605 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1598 (BaseB rt S σ0 m0 a c1598 Q1598) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1598 (BaseB rt S σ0 m0 a c1598 (Q1598 bks i)) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c1598 (.edge c1605 7 (some [(31, .ptr 7 0), (32, .lit 1), (33, .var 32), (34, .var 33),
       (35, .lit 18446744073709551615), (1034, .lit 4), (1035, .ptr 7 0)]) (some [⟨0, 296, 8, .lit 1⟩, ⟨0, 288, 8,
       .ptr 7 0⟩, ⟨0, 280, 8, .lit 4⟩, ⟨7, 8, 8, .var 34⟩, ⟨7, 0, 8, .var 31⟩])) lf = true)
     {st' : MachineState} (hl : lf.Holds (c1598.envAt k g st.data) k st') :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1605 (BaseB rt S σ0 m0 a c1605 Q1605)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1605 (BaseB rt S σ0 m0 a c1605 (Q1605 bks (i + 1)))
       (gOf (sigmaOf c1598 c1605 lf.S) (c1598.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hm := leafOk_edge_ws hok
@@ -234,7 +243,7 @@ theorem e1598_1605 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   have hborn : (List.range' 7 (c1605.rs.length - 7)).all c1605.born.contains = true := by decide
   have hbd : c1605.bounds = alignF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA hrsA hlabA hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
-  obtain ⟨L0, p, ks, i, hL, hsc, hi, hk4, h31, h34, h32, h33, hbg⟩ := hq
+  obtain ⟨L0, p, ks, hL, hsc, hi, hk4, h31, h34, h32, h33, hbg⟩ := hq
   have hb7 : (c1598.envAt k g st.data).regions[7]? = some (g 101, 64) := region7 rfl g
   have hB := hs'.2.2.1
   rw [hL] at hB
@@ -267,7 +276,7 @@ theorem e1598_1605 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
     simp only [hk4, ↓reduceIte, List.nil_append]
   obtain ⟨hkap, hrow⟩ := hkr i hi
   refine ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
-    (fun _ hq => by cases hq), (fun _ hq => by cases hq), L0, p, ks, i + 1, 4,
+    (fun _ hq => by cases hq), (fun _ hq => by cases hq), L0, p, ks, 4,
     ⟨by rw [hL, h1035], ⟨⟨hnw, hkr⟩, hin, hi⟩, by rw [hch, List.length_singleton]; decide,
       by rw [hch, List.length_singleton]; decide, by decide, ?_⟩,
     by rw [h1035]; rw [hσ]; exact hbuf, by rw [hσ]; rfl, by rw [hch, List.length_singleton]; rw [hσ]; rfl,
@@ -289,11 +298,11 @@ theorem e1598_1605 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 /-- **The next block** (1605 to 1608): block `i` read, region 7, `i` below the blocks' count. -/
 theorem e1605_1608 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1605 (BaseB rt S σ0 m0 a c1605 Q1605) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1605 (BaseB rt S σ0 m0 a c1605 (Q1605 bks i)) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c1605 (.edge c1608 7 (some [(100, .var 33), (33, .var 34), (34, .var 35)])
       (some [])) lf = true)
     {st' : MachineState} (hl : lf.Holds (c1605.envAt k g st.data) k st') (hne : g 33 ≠ g 34) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1608 (BaseB rt S σ0 m0 a c1608 Q1608)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1608 (BaseB rt S σ0 m0 a c1608 (Q1608 bks i))
       (gOf (sigmaOf c1605 c1608 lf.S) (c1605.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hm := leafOk_edge_ws hok
@@ -304,7 +313,7 @@ theorem e1605_1608 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   have hborn : (List.range' 7 (c1608.rs.length - 7)).all c1608.born.contains = true := by decide
   have hbd : c1608.bounds = alignF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA hrsA hlabA hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
-  obtain ⟨L0, p, ks, i, cap, hV, h31, h1034, h32, h33, h34, h35, hbg⟩ := hq
+  obtain ⟨L0, p, ks, cap, hV, h31, h1034, h32, h33, h34, h35, hbg⟩ := hq
   have hk : ∀ q, InBlk L q → st'.data.dmem.get? q = st.data.dmem.get? q := fun q hq =>
     kept_out h hS hA hreg hs'.2.2.1 hl.1 hw hlim hq fun r hr => by simp [limOf, hm] at hr
   have hV' := hV.keep hk
@@ -318,7 +327,7 @@ theorem e1605_1608 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   have h33' : gOf (sigmaOf c1605 c1608 lf.S) (c1605.envAt k g st.data) 33 = g 34 := by rw [hσ]; rfl
   refine ⟨fun r b n h7 hb => ?_, fun r r2 b n b2 n2 h7 h72 hne' hb hb2 _ =>
       absurd ((only7 rfl h7 hb).trans (only7 rfl h72 hb2).symm) hne',
-    (fun _ hq => by cases hq), (fun _ hq => by cases hq), L0, p, ks, i, cap, ?_, hi, ?_, ?_, ?_, ?_, ?_,
+    (fun _ hq => by cases hq), (fun _ hq => by cases hq), L0, p, ks, cap, ?_, hi, ?_, ?_, ?_, ?_, ?_,
     by rw [show gOf (sigmaOf c1605 c1608 lf.S) (c1605.envAt k g st.data) 34 = g 35 by rw [hσ]; rfl]; exact h35,
     hbg.keep (by rw [hσ]; rfl) (by rw [hσ]; rfl) fun q hq => hk q (hL ▸ InBlk.cons hq _)⟩
   · obtain rfl := only7 rfl h7 hb

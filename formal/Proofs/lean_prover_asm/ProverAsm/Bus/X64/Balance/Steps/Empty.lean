@@ -22,7 +22,11 @@ open ProverAsm.Contract.Bus.Balance ProverAsm.Bus.X64 ProverAsm.Bus.X64.Balance 
 open ProverAsm.Contract.Bus.BalanceCallees (TasksIt TasksItAt)
 open ProverAsm.Bus.X64.LayoutOf.DyingNext (cmp_eq)
 
+open ProverAsm.Model.Bus.Leaves (LeafBlock)
+
 @[expose] public section
+
+variable {bks : List LeafBlock} {i j t e n : Nat}
 
 /-- The shapes of the blocks' `(kappa, rows)`: the chunked ones', sorted and deduplicated (the model's `shapes`). -/
 def shapesOf (ks : List (Nat × Nat)) : List (Nat × Nat) :=
@@ -31,12 +35,13 @@ def shapesOf (ks : List (Nat × Nat)) : List (Nat × Nat) :=
 
 /-- **At the tasks' first `next`** (2280): the blocks' `(kappa, rows)` at `p` in a block of `L`; the tasks iterator at
 `g 33` over their shapes (each `kappa` below 64) and groups, the shapes' and groups' buffers in blocks of `L`
-unless empty; the blocks the model's `lbs` (`LBsOf`), the groups the model's groups of the shapes. -/
-def Q2280 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+unless empty; the blocks the model's `bks` (`LBsOf`), the groups the model's groups of the shapes. -/
+def Q2280 (bks : List LeafBlock) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
   ∃ p ks groups it, KRAt d.dmem p ks ∧ InL L p (88 * ks.length) ∧ TasksItAt d.dmem (g 33) (shapesOf ks) groups it ∧
     (∀ sh ∈ shapesOf ks, sh.1 < 64) ∧ (shapesOf ks = [] ∨ InL L it.sp (16 * (shapesOf ks).length)) ∧
     (groups = [] ∨ InL L it.gp (24 * groups.length)) ∧
-    ∃ lbs, LBsOf L d.dmem p ks lbs ∧ groups = (shapesOf ks).map (Model.Bus.Leaves.group lbs)
+    LBsOf L d.dmem p ks bks ∧ groups = (shapesOf ks).map (Model.Bus.Leaves.group bks)
 
 /-- The shapes of blocks none chunked. -/
 theorem shapesOf_nil {ks : List (Nat × Nat)} (h : ∀ j < ks.length, (ks.getD j (0, 0)).1 < 4) : shapesOf ks = [] := by
@@ -114,21 +119,21 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 :
 /-- **No chunked block** (1584 to 2280): no bytes left, the shapes and the groups empty. -/
 theorem e1584_2280 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1584 (BaseB rt S σ0 m0 a c1584 Q1584) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1584 (BaseB rt S σ0 m0 a c1584 (Q1584 bks i)) g st (rtRel σ0.own))
     {lf : Leaf} {σl : List (Nat × Sym)} {ws : List Write}
     (hok : leafOk c1584 (.edge c2280 7 (some σl) (some ws)) lf = true) (h33 : sv σl 33 = .ptr 0 1400)
     (hws : emptyItW.all (Newest ws) = true) (h0 : ws.all (·.r == 0) = true)
     {st' : MachineState} (hl : lf.Holds (c1584.envAt k g st.data) k st') (hz : g 31 = 0) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2280 (BaseB rt S σ0 m0 a c2280 Q2280)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2280 (BaseB rt S σ0 m0 a c2280 (Q2280 bks))
       (gOf (sigmaOf c1584 c2280 lf.S) (c1584.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hm := leafOk_edge_ws hok
   have hrs : c2280.rs = rsF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA (List.append_nil _).symm rfl hrs (by decide) (by decide) (bx := []) (List.append_nil _).symm
     hok hl fun σ L hs' hreg hq => ?_
-  obtain ⟨p, ks, i, hsc, -, -, h31, hbg⟩ := hq
+  obtain ⟨p, ks, hsc, -, -, h31, hbg⟩ := hq
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim (by unfold limOf; rw [hm]; simpa using h0)
-  obtain ⟨lbs, hlb⟩ := (hbg.2.2.1.keep hk).lbsOf
+  have hlb := hbg.2.2.1.keep hk
   obtain ⟨⟨hnw, hkr⟩, hL, hi, hs⟩ := hsc.keep hk
   unfold NoWrap at hnw
   have hlen : i = ks.length := by
@@ -147,7 +152,7 @@ theorem e1584_2280 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
     rfl
   refine ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
     (fun _ hq => by cases hq), (fun _ hq => by cases hq), p, ks, [], ⟨BitVec.ofNat 64 8, BitVec.ofNat 64 8, 0, none⟩,
-      ⟨hnw, hkr⟩, hL, ?_, ?_, .inl ?_, .inl rfl, lbs, hlb, ?_⟩
+      ⟨hnw, hkr⟩, hL, ?_, ?_, .inl ?_, .inl rfl, hlb, ?_⟩
   · rw [hg33, shapesOf_nil hs]
     exact empty_it hl.1 hb0 (by decide) (by rw [hm]; exact hws)
   · rw [shapesOf_nil hs]; intro _ h; cases h
@@ -157,10 +162,12 @@ theorem e1584_2280 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 /-- **From the scan's head** (`c1584`): no bytes left, the tasks' first `next` with no shapes; else block `i` read. -/
 theorem step_c1584 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1584 (BaseB rt S σ0 m0 a c1584 Q1584) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1584
+      (BaseB rt S σ0 m0 a c1584 (Q1584 bks i)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => ∃ g,
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2280 (BaseB rt S σ0 m0 a c2280 Q2280) g st (rtRel σ0.own) ∨
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1587 (BaseB rt S σ0 m0 a c1587 Q1587) g st (rtRel σ0.own)) st := by
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2280 (BaseB rt S σ0 m0 a c2280 (Q2280 bks)) g st (rtRel σ0.own) ∨
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1587
+        (BaseB rt S σ0 m0 a c1587 (Q1587 bks i)) g st (rtRel σ0.own)) st := by
   have hw := w1584_ok
   rw [w1584] at hw
   simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,

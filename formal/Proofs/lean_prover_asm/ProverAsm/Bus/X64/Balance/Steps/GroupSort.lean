@@ -21,7 +21,11 @@ open ProverAsm.Contract.Bus.Balance ProverAsm.Bus.X64 ProverAsm.Bus.X64.Balance 
 open ProverAsm.Contract.Sort (ElemsAt SortPre SortPost OffsetsAt)
 open ProverAsm.Model.Sort (stableSort)
 
+open ProverAsm.Model.Bus.Leaves (LeafBlock)
+
 @[expose] public section
+
+variable {bks : List LeafBlock} {i j t e n : Nat}
 
 /-- Pointers in memory are one list. -/
 theorem elems_usize_eq {d : DataMem} {b : BitVec 64} {xs ys : List Nat} (hx : ElemsAt UsizeAt 8 d b xs)
@@ -39,12 +43,12 @@ theorem regions_pair [Kraken.Labels] {σ : RtState} {d : MachineData} {S : Nat} 
 
 /-- Shape `i`'s blocks sorted by offset where the blocks' bytes are kept, the ghosts as they were. -/
 theorem Q1884.keep {σ : RtState} {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d d' : MachineData}
-    (hq : Q1884 σ L g d) (hk : ∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q) : Q1884 σ L g d' := by
-  obtain ⟨w, i, Ln, ns, p, ks, cap, xs, ⟨hV, h12, h76⟩, key, hkey, hs⟩ := hq
+    (hq : (Q1884 bks i) σ L g d) (hk : ∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q) : (Q1884 bks i) σ L g d' := by
+  obtain ⟨w, Ln, ns, p, ks, cap, xs, ⟨hV, h12, h76⟩, key, hkey, hs⟩ := hq
   have hin := hV.arr
   have hnw := hV.nw
   unfold NoWrap at hnw
-  refine ⟨w, i, Ln, ns, p, ks, cap, xs, ⟨hV.keep (fun _ _ => rfl) hk, h12, h76⟩, key, fun q hq => ?_, hs⟩
+  refine ⟨w, Ln, ns, p, ks, cap, xs, ⟨hV.keep (fun _ _ => rfl) hk, h12, h76⟩, key, fun q hq => ?_, hs⟩
   obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hq
   have hj' := List.mem_range.mp (List.mem_filter.mp hj).1
   obtain ⟨x, hx, h1, h2⟩ := hin
@@ -69,11 +73,12 @@ theorem e_gsort (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {lo hi 
     {A B : Cut2} (hrsA : A.rs = rsF ++ []) (hlabA : A.labels = labsF) (hrs : B.rs = rsF ++ [])
     (hpos : B.rs.all (0 < ·.2) = true) (hborn : (List.range' 7 (B.rs.length - 7)).all B.born.contains = true)
     (hbd : B.bounds = alignF ++ []) (hal : B.aliases = []) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) A (BaseB rt S σ0 m0 a A (QSortG lo hi)) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) A (BaseB rt S σ0 m0 a A (QSortG bks i lo hi)) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk A (.callTo (sortCallG B)) lf = true) {st1 : MachineState}
     (hl : lf.Holds (A.envAt k g st.data) k st1) (hstop : lf.stop = .call l B.i) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) B
-      (BaseB rt S σ0 m0 a B Q1884) ((sortCallG B).ghosts A lf.S (A.envAt k g st.data) st2.data) st2 (rtRel σ0.own) ∨
+      (BaseB rt S σ0 m0 a B (Q1884 bks i)) ((sortCallG B).ghosts A lf.S (A.envAt k g st.data) st2.data) st2
+          (rtRel σ0.own) ∨
       AtStop st2) st1 := by
   have hS : fsz ≤ S := by omega
   have hσ := leafOk_call_sigma (c := sortCallG B) rfl hok
@@ -91,19 +96,19 @@ theorem e_gsort (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {lo hi 
     blk_kept h hS hA hreg hs1.2.2.1 hm (leafOk_call_within hok) (limOk_of (leafOk_call_low hok).1)
       (by unfold limOf; rw [hws]; rfl)
   -- the group's pointers at the call
-  have hgrp : ∀ σ L, StateB rt σ0 m0 a σ L st1.data → RegOk σ0 S m0 A entryB g L → QSortG lo hi σ L g st.data →
-      ∃ w i Ln ns p ks cap, GrpDone L g st1.data w i Ln ns p ks cap (ptrs p (refs ks i ks.length)) ∧
+  have hgrp : ∀ σ L, StateB rt σ0 m0 a σ L st1.data → RegOk σ0 S m0 A entryB g L → QSortG bks i lo hi σ L g st.data →
+      ∃ w Ln ns p ks cap, GrpDone bks L g st1.data w i Ln ns p ks cap (ptrs p (refs ks i ks.length)) ∧
         lo ≤ (refs ks i ks.length).length ∧ (refs ks i ks.length).length < hi ∧
         g 31 = BitVec.ofNat 64 (refs ks i ks.length).length ∧ g 32 = g 1020 := fun σ L hs1 hreg hq => by
-    obtain ⟨w, i, Ln, ns, p, ks, cap, ⟨hV, h12, h76⟩, hlo, hhi, h31, h32⟩ := hq
-    exact ⟨w, i, Ln, ns, p, ks, cap, ⟨hV.keep (fun _ _ => rfl) (hkeep σ L hs1 hreg), h12, h76⟩, hlo, hhi, h31, h32⟩
+    obtain ⟨w, Ln, ns, p, ks, cap, ⟨hV, h12, h76⟩, hlo, hhi, h31, h32⟩ := hq
+    exact ⟨w, Ln, ns, p, ks, cap, ⟨hV.keep (fun _ _ => rfl) (hkeep σ L hs1 hreg), h12, h76⟩, hlo, hhi, h31, h32⟩
   -- the slice: the group's buffer
-  have hslice : ∀ σ L, StateB rt σ0 m0 a σ L st1.data → RegOk σ0 S m0 A entryB g L → QSortG lo hi σ L g st.data →
+  have hslice : ∀ σ L, StateB rt σ0 m0 a σ L st1.data → RegOk σ0 S m0 A entryB g L → QSortG bks i lo hi σ L g st.data →
       ∃ cap L1, L = (g 32, 8 * cap) :: L1 ∧ (g 31).toNat ≤ cap ∧ 8 * cap < 2 ^ 63 := fun σ L hs1 hreg hq => by
-    obtain ⟨w, i, Ln, ns, p, ks, cap, ⟨⟨L1, hL, -, -, hle, h63, -⟩, -⟩, -, -, h31, h32⟩ := hgrp σ L hs1 hreg hq
+    obtain ⟨w, Ln, ns, p, ks, cap, ⟨⟨L1, hL, -, -, hle, h63, -⟩, -⟩, -, -, h31, h32⟩ := hgrp σ L hs1 hreg hq
     rw [ptrs_length] at hle
     exact ⟨cap, L1, by rw [h32]; exact hL, by rw [h31, toNat_ofNat_lt (by omega)]; exact hle, h63⟩
-  have hinB : ∀ σ L, StateB rt σ0 m0 a σ L st1.data → RegOk σ0 S m0 A entryB g L → QSortG lo hi σ L g st.data →
+  have hinB : ∀ σ L, StateB rt σ0 m0 a σ L st1.data → RegOk σ0 S m0 A entryB g L → QSortG bks i lo hi σ L g st.data →
       ∀ q, InRange (g 32) (8 * (g 31).toNat) q → InBlk L q := fun σ L hs1 hreg hq q hin => by
     obtain ⟨cap, L1, hL, hle, -⟩ := hslice σ L hs1 hreg hq
     have hnwB : NoWrap (g 32) (8 * cap) := (hs1.2.2.1.2 _ (hL ▸ List.mem_cons_self)).2.1.2.1
@@ -120,7 +125,7 @@ theorem e_gsort (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {lo hi 
     ?_ (G := fun _ q => InRange (g 32) (8 * (g 31).toNat) q) ?_ ?_ ?_
   · -- the sort's precondition
     intro σ L hs1 hreg hq hpre hdf
-    obtain ⟨w, i, Ln, ns, p, ks, cap, ⟨hV, -, -⟩, hlo, -, h31, h32⟩ := hgrp σ L hs1 hreg hq
+    obtain ⟨w, Ln, ns, p, ks, cap, ⟨hV, -, -⟩, hlo, -, h31, h32⟩ := hgrp σ L hs1 hreg hq
     obtain ⟨L1, hL1, x, hx, hx1, hx2⟩ := hV.arr1
     have hnwA := hV.nw
     obtain ⟨L1', hL, -, -, hle, h63, -, hel⟩ := hV
@@ -164,7 +169,7 @@ theorem e_gsort (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {lo hi 
     have hxl : ps'.length = (g 31).toNat := by rw [← hpre'.1.2.2.1, hrsi]
     have e : ∀ p, InRange (reg st1.data .rdi) (8 * ps'.length) p ↔ InRange (g 32) (8 * (g 31).toNat) p := by
       rw [hrdi, hxl]; exact fun _ => Iff.rfl
-    refine ⟨σ', ?_, fun b hb => by rw [hlive]; exact hb, fun q hq' => .inr (hinB σ L hs1 hreg hq q hq'),
+    refine ⟨σ', ?_, hlive, fun q hq' => .inr (hinB σ L hs1 hreg hq q hq'),
       fun q hq' => hno q ((e q).mpr hq'), hdf2⟩
     have := hrt
     rwa [hrdi, hxl] at this
@@ -182,7 +187,7 @@ theorem e_gsort (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {lo hi 
       cases hr
   · -- at `B`
     rintro st2 σ σ' L hs1 hreg hq ⟨ps', key, hpre', σ'', ys, hrt, -, -, hel, hperm, hsorted, -⟩ hs2
-    obtain ⟨w, i, Ln, ns, p, ks, cap, ⟨hV, h12, h76⟩, -, -, h31, h32⟩ := hgrp σ L hs1 hreg hq
+    obtain ⟨w, Ln, ns, p, ks, cap, ⟨hV, h12, h76⟩, -, -, h31, h32⟩ := hgrp σ L hs1 hreg hq
     obtain ⟨L1, hL1, x, hx, hx1, hx2⟩ := hV.arr1
     have hnwA := hV.nw
     unfold NoWrap at hnwA
@@ -224,7 +229,7 @@ theorem e_gsort (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {lo hi 
     refine ⟨fun r b n h7 hb => (no_new hlenB h7 hb).elim,
       fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new hlenB h7 hb).elim,
       (fun _ hq' => by rw [show (sortCallG B).B.aliases = [] from hal] at hq'; cases hq'), (fun _ hq' => by cases hq'),
-      w, i, Ln, ns, p, ks, cap, ys, ⟨⟨L1, hL, hc.keep (fun _ _ => rfl) hk0, by omega, by omega, h63, hnw, hel'⟩, h12,
+      w, Ln, ns, p, ks, cap, ys, ⟨⟨L1, hL, hc.keep (fun _ _ => rfl) hk0, by omega, by omega, h63, hnw, hel'⟩, h12,
         by rw [hyl, ← ptrs_length p]; exact h76⟩, key, fun q hq' => ?_, hsorted⟩
     obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hq'
     have hj' := List.mem_range.mp (List.mem_filter.mp hj).1
@@ -234,10 +239,10 @@ theorem e_gsort (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {lo hi 
 /-- **To 1884** (from 2250 or 2255), after a sort: the jump. -/
 theorem e_1884 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {A : Cut2} (hrsA : A.rs = rsF ++ [])
     (hlabA : A.labels = labsF) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) A (BaseB rt S σ0 m0 a A Q1884) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) A (BaseB rt S σ0 m0 a A (Q1884 bks i)) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk A (.edge c1884 7 (some []) (some [])) lf = true)
     {st' : MachineState} (hl : lf.Holds (A.envAt k g st.data) k st') :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1884 (BaseB rt S σ0 m0 a c1884 Q1884)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1884 (BaseB rt S σ0 m0 a c1884 (Q1884 bks i))
       (gOf (sigmaOf A c1884 lf.S) (A.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hrs : c1884.rs = rsF ++ [] := (List.append_nil _).symm
@@ -255,9 +260,10 @@ theorem e_1884 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {A : Cut2} (hr
 theorem step_c2249 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
     (hins : ProverAsm.Contract.Sort.InsertionBlocksSpec rt Sr) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2249 (BaseB rt S σ0 m0 a c2249 Q2249) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2249
+      (BaseB rt S σ0 m0 a c2249 (Q2249 bks i)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2250
-      (BaseB rt S σ0 m0 a c2250 Q1884) g st (rtRel σ0.own)) ∨ AtStop st) st := by
+      (BaseB rt S σ0 m0 a c2250 (Q1884 bks i)) g st (rtRel σ0.own)) ∨ AtStop st) st := by
   have hw := w2249_ok
   rw [w2249] at hw
   simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,
@@ -275,9 +281,10 @@ stop. -/
 theorem step_c2254 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
     (hdrift : ProverAsm.Contract.Sort.DriftsortBlocksSpec rt Sr) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2254 (BaseB rt S σ0 m0 a c2254 Q2254) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2254
+      (BaseB rt S σ0 m0 a c2254 (Q2254 bks i)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2255
-      (BaseB rt S σ0 m0 a c2255 Q1884) g st (rtRel σ0.own)) ∨ AtStop st) st := by
+      (BaseB rt S σ0 m0 a c2255 (Q1884 bks i)) g st (rtRel σ0.own)) ∨ AtStop st) st := by
   have hw := w2254_ok
   rw [w2254] at hw
   simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,
@@ -293,9 +300,10 @@ theorem step_c2254 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
 /-- **After `insertion_sort_shift_left`** (`c2250`): 1884. -/
 theorem step_c2250 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2250 (BaseB rt S σ0 m0 a c2250 Q1884) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2250
+      (BaseB rt S σ0 m0 a c2250 (Q1884 bks i)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1884
-      (BaseB rt S σ0 m0 a c1884 Q1884) g st (rtRel σ0.own)) st := by
+      (BaseB rt S σ0 m0 a c1884 (Q1884 bks i)) g st (rtRel σ0.own)) st := by
   have hw := w2250_ok
   rw [w2250] at hw
   simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,
@@ -307,9 +315,10 @@ theorem step_c2250 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
 /-- **After `driftsort_main`** (`c2255`): 1884. -/
 theorem step_c2255 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2255 (BaseB rt S σ0 m0 a c2255 Q1884) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2255
+      (BaseB rt S σ0 m0 a c2255 (Q1884 bks i)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1884
-      (BaseB rt S σ0 m0 a c1884 Q1884) g st (rtRel σ0.own)) st := by
+      (BaseB rt S σ0 m0 a c1884 (Q1884 bks i)) g st (rtRel σ0.own)) st := by
   have hw := w2255_ok
   rw [w2255] at hw
   simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,

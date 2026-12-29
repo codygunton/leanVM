@@ -14,8 +14,8 @@ block `i` read (`c1587`, `Q1587`); the first chunked block found, before `malloc
 `Q1595`). The scan reads only the blocks' array, in a block of `L` (`Scan`), which a leaf that writes only the frame
 keeps (`blk_kept`).
 
-Every cut of part B also carries the blocks as the leaf builder's model has them (`BlkG`, `LBsAt`): the model's
-`LeafBlock`s from the blocks' array, their terms' buffers in blocks of `L`, which the groups' `delta`s read.
+Every cut of part B also carries the blocks as the leaf builder's model has them (`BlkG`, `LBsOf`): the model's
+`LeafBlock`s `bks` from the blocks' array, their terms' buffers in blocks of `L`, which the groups' `delta`s read.
 -/
 
 namespace ProverAsm.Bus.X64.Balance.Steps
@@ -26,7 +26,11 @@ open ProverAsm.Contract.Bus.Balance ProverAsm.Bus.X64 ProverAsm.Bus.X64.Balance 
 open ProverAsm.Bus.X64.LayoutOf.DyingNext (cmp_eq cmp_ult and_self add_eq load_usize)
 open ProverAsm.Commit.X64 (toNat_sub_ofNat)
 
+open ProverAsm.Model.Bus.Leaves (LeafBlock)
+
 @[expose] public section
+
+variable {bks : List LeafBlock} {i j t e n : Nat}
 
 /-- The blocks' `(kappa, rows)`: the `LeafBlock`s' from `p`, 88 bytes each, `kappa` at 40, `rows` at 48. -/
 def KRAt (d : DataMem) (p : BitVec 64) (ks : List (Nat × Nat)) : Prop :=
@@ -128,58 +132,15 @@ theorem InL.agree {L : List (BitVec 64 × Nat)} {d d' : DataMem} {b : BitVec 64}
   hk _ (h.byte hnw ho)
 
 open ProverAsm.Contract.Bus.Callees (LeafBlockAt) in
-/-- **The blocks' `LeafBlock`s**: from `p` (its `88 n` bytes in a block of `L`, not wrapping) the leaf builder's
-model's `lbs`, whose `(kappa, rows)` are `ks`, each of at most `2 ^ 40` terms (which rules out the delta's `grow_one`
-`CapacityOverflow`; a hypothesis on the leaf builder's blocks until part A ties them to the model's); block `j`'s
-terms at `tps j`, their bytes in a block of `L`, not wrapping. -/
-def LBsAt (L : List (BitVec 64 × Nat)) (d : DataMem) (p : BitVec 64) (ks : List (Nat × Nat)) : Prop :=
-  InL L p (88 * ks.length) ∧ NoWrap p (88 * ks.length) ∧
-    ∃ (lbs : List ProverAsm.Model.Bus.Leaves.LeafBlock) (tps : Nat → BitVec 64),
-      lbs.map (fun b => (b.kappa, b.rows)) = ks ∧ (∀ b ∈ lbs, b.terms.size ≤ 2 ^ 40) ∧ ∀ j (h : j < lbs.length),
-        LeafBlockAt d (off p (88 * j)) (tps j) lbs[j] ∧ (0 < lbs[j].terms.size → InL L (tps j)
-            (48 * lbs[j].terms.size)) ∧
-          NoWrap (tps j) (48 * lbs[j].terms.size)
-
-/-- The blocks' `LeafBlock`s where memory agrees on the blocks' bytes. -/
-theorem LBsAt.keep {L : List (BitVec 64 × Nat)} {d d' : DataMem} {p : BitVec 64} {ks : List (Nat × Nat)}
-    (h : LBsAt L d p ks) (hk : ∀ q, InBlk L q → d'.get? q = d.get? q) : LBsAt L d' p ks := by
-  obtain ⟨hL, hnw, lbs, tps, hks, hT, hb⟩ := h
-  have hn : lbs.length = ks.length := by rw [← hks, List.length_map]
-  refine ⟨hL, hnw, lbs, tps, hks, hT, fun j hj => ?_⟩
-  obtain ⟨hlb, hin, hnw'⟩ := hb j hj
-  refine ⟨lb_agree hlb ((hL.agree hnw hk).sub (by rw [← hn]; omega)) ?_, hin, hnw'⟩
-  rcases Nat.eq_zero_or_pos lbs[j].terms.size with h0 | h0
-  · intro _ ho
-    rw [h0] at ho
-    omega
-  · exact (hin h0).agree hnw' hk
-
-/-- The blocks' `LeafBlock`s in more blocks. -/
-theorem LBsAt.mono {L L' : List (BitVec 64 × Nat)} {d : DataMem} {p : BitVec 64} {ks : List (Nat × Nat)}
-    (h : LBsAt L d p ks) (hL : ∀ x ∈ L, x ∈ L') : LBsAt L' d p ks := by
-  have m : ∀ {b n}, InL L b n → InL L' b n := fun ⟨x, hx, h1, h2⟩ => ⟨x, hL x hx, h1, h2⟩
-  obtain ⟨hp, hnw, lbs, tps, hks, hT, hb⟩ := h
-  exact ⟨m hp, hnw, lbs, tps, hks, hT, fun j hj => ⟨(hb j hj).1, fun h0 => m ((hb j hj).2.1 h0), (hb j hj).2.2⟩⟩
-
-open ProverAsm.Contract.Bus.Callees (LeafBlockAt) in
-/-- **The blocks' `LeafBlock`s are `lbs`**: `LBsAt` with the model's blocks named. -/
+/-- **The blocks' `LeafBlock`s are the model's `lbs`**: from `p` (its `88 n` bytes in a block of `L`, not wrapping),
+their `(kappa, rows)` `ks`, each of at most `2 ^ 40` terms (which rules out the delta's `grow_one` `CapacityOverflow`);
+block `j`'s terms at `tps j`, their bytes in a block of `L`, not wrapping. -/
 def LBsOf (L : List (BitVec 64 × Nat)) (d : DataMem) (p : BitVec 64) (ks : List (Nat × Nat))
     (lbs : List ProverAsm.Model.Bus.Leaves.LeafBlock) : Prop :=
   InL L p (88 * ks.length) ∧ NoWrap p (88 * ks.length) ∧ lbs.map (fun b => (b.kappa, b.rows)) = ks ∧
     (∀ b ∈ lbs, b.terms.size ≤ 2 ^ 40) ∧ ∃ tps : Nat → BitVec 64, ∀ j (h : j < lbs.length),
       LeafBlockAt d (off p (88 * j)) (tps j) lbs[j] ∧ (0 < lbs[j].terms.size → InL L (tps j) (48 * lbs[j].terms.size)) ∧
         NoWrap (tps j) (48 * lbs[j].terms.size)
-
-/-- The blocks' `LeafBlock`s, named. -/
-theorem LBsAt.lbsOf {L : List (BitVec 64 × Nat)} {d : DataMem} {p : BitVec 64} {ks : List (Nat × Nat)}
-    (h : LBsAt L d p ks) : ∃ lbs, LBsOf L d p ks lbs := by
-  obtain ⟨hL, hnw, lbs, tps, hks, hT, hb⟩ := h
-  exact ⟨lbs, hL, hnw, hks, hT, tps, hb⟩
-
-theorem LBsOf.lbsAt {L : List (BitVec 64 × Nat)} {d : DataMem} {p : BitVec 64} {ks : List (Nat × Nat)}
-    {lbs : List ProverAsm.Model.Bus.Leaves.LeafBlock} (h : LBsOf L d p ks lbs) : LBsAt L d p ks := by
-  obtain ⟨hL, hnw, hks, hT, tps, hb⟩ := h
-  exact ⟨hL, hnw, lbs, tps, hks, hT, hb⟩
 
 theorem LBsOf.keep {L : List (BitVec 64 × Nat)} {d d' : DataMem} {p : BitVec 64} {ks : List (Nat × Nat)}
     {lbs : List ProverAsm.Model.Bus.Leaves.LeafBlock} (h : LBsOf L d p ks lbs)
@@ -203,42 +164,45 @@ theorem LBsOf.mono {L L' : List (BitVec 64 × Nat)} {d : DataMem} {p : BitVec 64
   exact ⟨m hp, hnw, hks, hT, tps, fun j hj => ⟨(hb j hj).1, fun h0 => m ((hb j hj).2.1 h0), (hb j hj).2.2⟩⟩
 
 /-- **The blocks' `Vec` in the frame**: its buffer `p` at `656(%rsp)` (ghost 1082), its length at `664(%rsp)`
-(1083); the blocks as the model has them, in blocks of `L` (`LBsAt`), each `kappa` below 64 (a bounded layout's,
+(1083); the blocks the model's `bks`, in blocks of `L` (`LBsOf`), each `kappa` below 64 (a bounded layout's,
 which `tasks`' `next` needs), at most `201` of them (three sides of at most `67` blocks, a bounded layout's, which
 rules out the grow sites' `CapacityOverflow`). -/
-def BlkG (L : List (BitVec 64 × Nat)) (d : DataMem) (g : Nat → BitVec 64) (p : BitVec 64)
+def BlkG (bks : List LeafBlock) (L : List (BitVec 64 × Nat)) (d : DataMem) (g : Nat → BitVec 64) (p : BitVec 64)
     (ks : List (Nat × Nat)) : Prop :=
-  g 1082 = p ∧ g 1083 = BitVec.ofNat 64 ks.length ∧ LBsAt L d p ks ∧ (∀ x ∈ ks, x.1 < 64) ∧ ks.length ≤ 201
+  g 1082 = p ∧ g 1083 = BitVec.ofNat 64 ks.length ∧ LBsOf L d p ks bks ∧ (∀ x ∈ ks, x.1 < 64) ∧ ks.length ≤ 201
 
 /-- The blocks' `Vec` in the frame, under ghosts that read `1082` and `1083` as they were, where memory agrees on
 the blocks' bytes. -/
 theorem BlkG.keep {L : List (BitVec 64 × Nat)} {d d' : DataMem} {g g' : Nat → BitVec 64} {p : BitVec 64}
-    {ks : List (Nat × Nat)} (h : BlkG L d g p ks) (h1 : g' 1082 = g 1082) (h2 : g' 1083 = g 1083)
-    (hk : ∀ q, InBlk L q → d'.get? q = d.get? q) : BlkG L d' g' p ks :=
+    {ks : List (Nat × Nat)} (h : BlkG bks L d g p ks) (h1 : g' 1082 = g 1082) (h2 : g' 1083 = g 1083)
+    (hk : ∀ q, InBlk L q → d'.get? q = d.get? q) : BlkG bks L d' g' p ks :=
   ⟨h1.trans h.1, h2.trans h.2.1, h.2.2.1.keep hk, h.2.2.2⟩
 
 /-- The blocks' `Vec` in the frame, in more blocks. -/
 theorem BlkG.mono {L L' : List (BitVec 64 × Nat)} {d : DataMem} {g : Nat → BitVec 64} {p : BitVec 64}
-    {ks : List (Nat × Nat)} (h : BlkG L d g p ks) (hL : ∀ x ∈ L, x ∈ L') : BlkG L' d g p ks :=
+    {ks : List (Nat × Nat)} (h : BlkG bks L d g p ks) (hL : ∀ x ∈ L, x ∈ L') : BlkG bks L' d g p ks :=
   ⟨h.1, h.2.1, h.2.2.1.mono hL, h.2.2.2⟩
 
 /-- **At the scan's head** (1584): R12 (ghost 32) at block `i`, R13 (33) past the last, RAX (31) the bytes left. -/
-def Q1584 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  ∃ p ks i, Scan L d.dmem p ks i ∧ g 32 = off p (88 * i) ∧ g 33 = off p (88 * ks.length) ∧
-    g 31 = BitVec.ofNat 64 (88 * (ks.length - i)) ∧ BlkG L d.dmem g p ks
+def Q1584 (bks : List LeafBlock) (i : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  ∃ p ks, Scan L d.dmem p ks i ∧ g 32 = off p (88 * i) ∧ g 33 = off p (88 * ks.length) ∧
+    g 31 = BitVec.ofNat 64 (88 * (ks.length - i)) ∧ BlkG bks L d.dmem g p ks
 
 /-- **Block `i` read** (1587): its address region 7's base (ghost 100), R13 (32) past the last, RAX (31) the bytes
 left, at least one block. -/
-def Q1587 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  ∃ p ks i, Scan L d.dmem p ks i ∧ i < ks.length ∧ g 100 = off p (88 * i) ∧ g 32 = off p (88 * ks.length) ∧
-    g 31 = BitVec.ofNat 64 (88 * (ks.length - i)) ∧ BlkG L d.dmem g p ks
+def Q1587 (bks : List LeafBlock) (i : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  ∃ p ks, Scan L d.dmem p ks i ∧ i < ks.length ∧ g 100 = off p (88 * i) ∧ g 32 = off p (88 * ks.length) ∧
+    g 31 = BitVec.ofNat 64 (88 * (ks.length - i)) ∧ BlkG bks L d.dmem g p ks
 
 /-- **The first chunked block**, `i` (1595): its `kappa` in RBX (ghost 31), its `rows` in R14 (35), `64` in RDI (32),
 R12 (33) at block `i + 1`, R13 (34) past the last. -/
-def Q1595 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
-  ∃ p ks i, Scan L d.dmem p ks i ∧ i < ks.length ∧ 4 ≤ (ks.getD i (0, 0)).1 ∧
+def Q1595 (bks : List LeafBlock) (i : Nat) :
+    RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
+  ∃ p ks, Scan L d.dmem p ks i ∧ i < ks.length ∧ 4 ≤ (ks.getD i (0, 0)).1 ∧
     g 31 = BitVec.ofNat 64 (ks.getD i (0, 0)).1 ∧ g 35 = BitVec.ofNat 64 (ks.getD i (0, 0)).2 ∧
-    g 32 = BitVec.ofNat 64 64 ∧ g 33 = off p (88 * (i + 1)) ∧ g 34 = off p (88 * ks.length) ∧ BlkG L d.dmem g p ks
+    g 32 = BitVec.ofNat 64 64 ∧ g 33 = off p (88 * (i + 1)) ∧ g 34 = off p (88 * ks.length) ∧ BlkG bks L d.dmem g p ks
 
 /-! ## The blocks' array kept -/
 
@@ -360,17 +324,17 @@ theorem edge_parts {A B : Cut2} {lf : Leaf} {σ : List (Nat × Sym)} {wo : Optio
 /-- **The scan's next block** (1584 to 1587): bytes left, block `i` read. -/
 theorem e1584_1587 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1584 (BaseB rt S σ0 m0 a c1584 Q1584) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1584 (BaseB rt S σ0 m0 a c1584 (Q1584 bks i)) g st (rtRel σ0.own))
     {lf : Leaf} {wo : Option (List Write)}
     (hok : leafOk c1584 (.edge c1587 7 (some [(100, .var 32), (32, .var 33)]) wo) lf = true)
     {st' : MachineState} (hl : lf.Holds (c1584.envAt k g st.data) k st') (hnz : g 31 ≠ 0)
     (h0 : (limOf lf.S).all (·.1 == 0) = true) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1587 (BaseB rt S σ0 m0 a c1587 Q1587)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1587 (BaseB rt S σ0 m0 a c1587 (Q1587 bks i))
       (gOf (sigmaOf c1584 c1587 lf.S) (c1584.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   refine edge_step h hS hA (List.append_nil _).symm rfl rfl (by decide) (by decide) (bx := []) rfl hok hl
     fun σ L hs' hreg hq => ?_
-  obtain ⟨p, ks, i, hsc, h32, h33, h31, hbg⟩ := hq
+  obtain ⟨p, ks, hsc, h32, h33, h31, hbg⟩ := hq
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw (limOk_of hlim) h0
   have hnw := hsc.1.1
   unfold NoWrap at hnw
@@ -388,7 +352,7 @@ theorem e1584_1587 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   have hg31 : gOf (sigmaOf c1584 c1587 lf.S) (c1584.envAt k g st.data) 31 = g 31 := by
     rw [hσ]; rfl
   refine ⟨fun r b n h7 hb => ?_, fun r r2 b n b2 n2 h7 h72 hne hb hb2 _ => ?_, (fun _ hq => by cases hq),
-    (fun _ hq => by cases hq), p, ks, i, hsc.keep hk, hi, by rw [hg100, h32], by rw [hg32, h33], by rw [hg31, h31],
+    (fun _ hq => by cases hq), p, ks, hsc.keep hk, hi, by rw [hg100, h32], by rw [hg32, h33], by rw [hg31, h31],
     hbg.keep (by rw [hσ]; rfl) (by rw [hσ]; rfl) hk⟩
   · rw [Cut.regions_get] at hb
     have hr : r = 7 := by
@@ -414,13 +378,13 @@ theorem e1584_1587 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 /-- **Back to the scan's head** (1587 to 1584): block `i` not chunked. -/
 theorem e1587_1584 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1587 (BaseB rt S σ0 m0 a c1587 Q1587) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1587 (BaseB rt S σ0 m0 a c1587 (Q1587 bks i)) g st (rtRel σ0.own))
     {lf : Leaf} {wo : Option (List Write)} (hok : leafOk c1587 (.edge c1584 7
     (some [(31, .bin .add .W64 (.lit 18446744073709551528) (.var 31)),
       (32, .ptr 7 88), (33, .var 32)]) wo) lf = true)
     {st' : MachineState} (hl : lf.Holds (c1587.envAt k g st.data) k st')
     (hc : ((c1587.envAt k g st.data).load 7 40 8).toNat < 4) (h0 : (limOf lf.S).all (·.1 == 0) = true) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1584 (BaseB rt S σ0 m0 a c1584 Q1584)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1584 (BaseB rt S σ0 m0 a c1584 (Q1584 bks (i + 1)))
       (gOf (sigmaOf c1587 c1584 lf.S) (c1587.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hrsA : c1587.rs = rsF ++ [(100, 88)] := rfl
@@ -430,7 +394,7 @@ theorem e1587_1584 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   have hborn : (List.range' 7 (c1584.rs.length - 7)).all c1584.born.contains = true := by decide
   have hbd : c1584.bounds = alignF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA hrsA hlabA hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
-  obtain ⟨p, ks, i, hsc, hi, h100, h32, h31, hbg⟩ := hq
+  obtain ⟨p, ks, hsc, hi, h100, h32, h31, hbg⟩ := hq
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim h0
   have hnw := hsc.1.1
   unfold NoWrap at hnw
@@ -454,7 +418,7 @@ theorem e1587_1584 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
     rw [hσ]; rfl
   obtain ⟨hkr, hL, -, hs⟩ := hsc.keep hk
   refine ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
-    (fun _ hq => by cases hq), (fun _ hq => by cases hq), p, ks, i + 1, ⟨hkr, hL, hi, fun j hj => ?_⟩, hg32,
+    (fun _ hq => by cases hq), (fun _ hq => by cases hq), p, ks, ⟨hkr, hL, hi, fun j hj => ?_⟩, hg32,
     by rw [hg33, h32], hg31, hbg.keep (by rw [hσ]; rfl) (by rw [hσ]; rfl) hk⟩
   rcases Nat.lt_or_ge j i with hj' | hj'
   · exact hs j hj'
@@ -464,13 +428,13 @@ theorem e1587_1584 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 /-- **The first chunked block** (1587 to 1595): block `i`'s `kappa` at least 4. -/
 theorem e1587_1595 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1587 (BaseB rt S σ0 m0 a c1587 Q1587) g st (rtRel σ0.own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1587 (BaseB rt S σ0 m0 a c1587 (Q1587 bks i)) g st (rtRel σ0.own))
     {lf : Leaf} {wo : Option (List Write)} (hok : leafOk c1587 (.edge c1595 7 (some [(31, .load 7 40 8),
     (32, .lit 64), (33, .ptr 7 88),
       (34, .var 32), (35, .load 7 48 8)]) wo) lf = true)
     {st' : MachineState} (hl : lf.Holds (c1587.envAt k g st.data) k st')
     (hc : ¬((c1587.envAt k g st.data).load 7 40 8).toNat < 4) (h0 : (limOf lf.S).all (·.1 == 0) = true) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1595 (BaseB rt S σ0 m0 a c1595 Q1595)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1595 (BaseB rt S σ0 m0 a c1595 (Q1595 bks i))
       (gOf (sigmaOf c1587 c1595 lf.S) (c1587.envAt k g st.data)) st' (rtRel σ0.own) := by
   obtain ⟨hσ, hw, hlim⟩ := edge_parts hok
   have hrsA : c1587.rs = rsF ++ [(100, 88)] := rfl
@@ -480,7 +444,7 @@ theorem e1587_1595 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   have hborn : (List.range' 7 (c1595.rs.length - 7)).all c1595.born.contains = true := by decide
   have hbd : c1595.bounds = alignF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA hrsA hlabA hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
-  obtain ⟨p, ks, i, hsc, hi, h100, h32, h31, hbg⟩ := hq
+  obtain ⟨p, ks, hsc, hi, h100, h32, h31, hbg⟩ := hq
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim h0
   have hb7 : (c1587.envAt k g st.data).base 7 = off p (88 * i) := by
     rw [Env.base_eq (region7 rfl g)]
@@ -488,7 +452,7 @@ theorem e1587_1595 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
   obtain ⟨hkap, hrow⟩ := kr_load (env := c1587.envAt k g st.data) hsc hi hb7
   rw [hkap, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (hsc.1.2 i hi).1.1] at hc
   refine ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
-    (fun _ hq => by cases hq), (fun _ hq => by cases hq), p, ks, i, hsc.keep hk, hi, by omega, ?_, ?_, ?_, ?_, ?_,
+    (fun _ hq => by cases hq), (fun _ hq => by cases hq), p, ks, hsc.keep hk, hi, by omega, ?_, ?_, ?_, ?_, ?_,
     hbg.keep (by rw [hσ]; rfl) (by rw [hσ]; rfl) hk⟩
   · rw [hσ]; exact hkap
   · rw [hσ]; exact hrow
@@ -503,10 +467,13 @@ theorem e1587_1595 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 /-- **From block `i` read** (`c1587`): back to the scan's head, or the first chunked block. -/
 theorem step_c1587 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1587 (BaseB rt S σ0 m0 a c1587 Q1587) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1587
+      (BaseB rt S σ0 m0 a c1587 (Q1587 bks i)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => ∃ g,
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1584 (BaseB rt S σ0 m0 a c1584 Q1584) g st (rtRel σ0.own) ∨
-      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1595 (BaseB rt S σ0 m0 a c1595 Q1595) g st (rtRel σ0.own)) st := by
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1584
+        (BaseB rt S σ0 m0 a c1584 (Q1584 bks (i + 1))) g st (rtRel σ0.own) ∨
+      At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1595
+        (BaseB rt S σ0 m0 a c1595 (Q1595 bks i)) g st (rtRel σ0.own)) st := by
   have hw := w1587_ok
   rw [w1587] at hw
   simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,
