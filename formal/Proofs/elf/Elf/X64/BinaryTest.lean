@@ -10,7 +10,8 @@ Constructs a minimal synthetic x86-64 `ET_EXEC` ELF64 binary (`ByteArray`) conta
 function (`leaq ro_tbl(%rip), %rax; retq`) and one 8-byte `.rodata` table, proves
 `verifyX64Elf = .ok ()` in the Lean kernel (`decide +kernel`, with no extra axioms), instantiates
 `verifyX64Elf_layout`, and verifies kernel rejection of code mutation, `.rodata` mutation, VEX/AVX
-opcode injection, writable `.rodata`, and executable `PT_GNU_STACK`.
+opcode injection, writable `.rodata`, executable `PT_GNU_STACK`, and a static that overlaps another
+section.
 -/
 
 namespace NativeRustcX64.BinaryTest
@@ -119,7 +120,8 @@ theorem miniElf_rejects_code_flip :
       (mkMiniX64Elf [0x48, 0x8d, 0x05, 0xfa, 0x00, 0x01, 0x00, 0xc3] miniRoBytes) miniLay).isOk = false := by
   decide +kernel
 
-/-- Negative kernel test: VEX prefix (`0xC5`) injection is rejected. -/
+/-- Negative kernel test: an injected VEX instruction (`vzeroupper`, `0xC5 0xF8 0x77`) is rejected: it
+decodes, and it is not the instruction the program has there. -/
 theorem miniElf_rejects_vex :
     (verifyX64Elf miniSpec
       (mkMiniX64Elf [0xc5, 0xf8, 0x77, 0x90, 0x90, 0x90, 0x90, 0xc3] miniRoBytes) miniLay).isOk = false := by
@@ -143,6 +145,32 @@ theorem miniElf_rejects_exec_stack :
 /-- Negative kernel test: absent `PT_GNU_STACK` (`PT_NULL = 0`) is rejected. -/
 theorem miniElf_rejects_missing_gnu_stack :
     (verifyX64Elf miniSpec (mkMiniX64Elf miniCodeBytes miniRoBytes (stackType := 0)) miniLay).isOk = false := by
+  decide +kernel
+
+/-- `miniSpec` with a relocated table `rt` of 8 bytes and the statics `ds`. -/
+private def staticSpec (ds : List (Label × List RelroItem)) : X64ElfSpec :=
+  { miniSpec with relroSecs := [("rt", [.bytes (List.replicate 8 0)])], dataSecs := ds }
+
+/-- `miniLay` with `rt` at `0x30000` and the statics at `as`. -/
+private def staticLay (as : List Nat) : X64ElfLayout :=
+  { miniLay with relroAddrs := [0x30000], dataAddrs := as }
+
+private def st8 (l : Label) : Label × List RelroItem := (l, [.bytes (List.replicate 8 0)])
+
+/-- The section checks run over the statics: two 8-byte statics clear of each other and of the code,
+`.rodata` and `rt` pass, and a static is rejected that overlaps the code, the `.rodata` table, `rt`
+or another static. -/
+theorem structuralOk_rejects_overlapping_static :
+    (staticLay [0x40000, 0x40008]).structuralOk (staticSpec [st8 "s1", st8 "s2"]) = true ∧
+    (staticLay [0x10104]).structuralOk (staticSpec [st8 "s1"]) = false ∧
+    (staticLay [0x20204]).structuralOk (staticSpec [st8 "s1"]) = false ∧
+    (staticLay [0x30004]).structuralOk (staticSpec [st8 "s1"]) = false ∧
+    (staticLay [0x40000, 0x40004]).structuralOk (staticSpec [st8 "s1", st8 "s2"]) = false := by
+  decide +kernel
+
+/-- A static overlapping the `.rodata` table fails `verifyX64Elf`. -/
+theorem miniElf_rejects_overlapping_static :
+    (verifyX64Elf (staticSpec [st8 "s1"]) miniElf (staticLay [0x20204])).isOk = false := by
   decide +kernel
 
 /-- Negative kernel regression: undocumented `0xF6 /1` (`TEST r/m8, imm8` alias) is rejected. -/
@@ -197,19 +225,61 @@ theorem decodeX64_push_imm :
     decodesTo [0x68, 0, 0, 0, 0x80] ⸨instr| pushq $-2147483648 ⸩ 5 = true := by
   decide +kernel
 
-/-- `rep movsq`, `rep movsl` and `rep movsb` decode to the instructions Kraken parses from their
-text; every other `0xF3` form stays rejected. -/
+/-- `rep movsq`, `rep movsl`, `rep movsb`, `pause`, `tzcnt`, `lzcnt` and `popcnt` decode to the
+instructions Kraken parses from their text; every other `0xF3` form stays rejected (`rep stosq`,
+`endbr64`). -/
 theorem decodeX64_rep_movs :
     decodesTo [0xf3, 0x48, 0xa5] ⸨instr| rep movsq ⸩ 3 = true ∧
     decodesTo [0xf3, 0xa5] ⸨instr| rep movsl ⸩ 2 = true ∧
     decodesTo [0xf3, 0xa4] ⸨instr| rep movsb ⸩ 2 = true ∧
+    decodesTo [0xf3, 0x90] ⸨instr| pause ⸩ 2 = true ∧
+    decodesTo [0xf3, 0x48, 0x0f, 0xbc, 0xd5] ⸨instr| tzcntq %rbp, %rdx ⸩ 5 = true ∧
+    decodesTo [0x66, 0xf3, 0x45, 0x0f, 0xbd, 0xc0] ⸨instr| lzcntw %r8w, %r8w ⸩ 6 = true ∧
+    decodesTo [0xf3, 0x48, 0x0f, 0xb8, 0xc5] ⸨instr| popcntq %rbp, %rax ⸩ 5 = true ∧
     (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xF3, 0x48, 0xAB]) 0 0x1000).isOk = false ∧
-    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xF3, 0x0F, 0xB8, 0xC0]) 0 0x1000).isOk = false := by
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xF3, 0x0F, 0x1E, 0xFA]) 0 0x1000).isOk = false := by
+  decide +kernel
+
+/-- The `lock` forms decode to the instructions Kraken parses from their text; a register
+destination with `0xF0` stays rejected. -/
+theorem decodeX64_lock :
+    decodesTo [0xf0, 0x48, 0x0f, 0xb1, 0x0b] ⸨instr| lock cmpxchgq %rcx, (%rbx) ⸩ 5 = true ∧
+    decodesTo [0xf0, 0x4d, 0x0f, 0xc1, 0x0c, 0xc0] ⸨instr| lock xaddq %r9, (%r8,%rax,8) ⸩ 6 = true ∧
+    decodesTo [0xf0, 0x48, 0xff, 0x08] ⸨instr| lock decq (%rax) ⸩ 4 = true ∧
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xF0, 0x48, 0xFF, 0xC0]) 0 0x1000).isOk = false := by
+  decide +kernel
+
+/-- `vzeroupper` (`0xC5 0xF8 0x77`) decodes to the instruction Kraken parses from its text; with
+`VEX.L = 1` (`vzeroall`) it stays rejected. -/
+theorem decodeX64_vzeroupper :
+    decodesTo [0xc5, 0xf8, 0x77] ⸨instr| vzeroupper ⸩ 3 = true ∧
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xC5, 0xFC, 0x77]) 0 0x1000).isOk = false := by
+  decide +kernel
+
+/-- `vpmovzxbq` from a register (`VEX.256.66.0F38.W0 32 /r`) decodes to the instruction Kraken parses from its text; from
+memory, with `VEX.L = 0`, with `VEX.W = 1` and with a register in `VEX.vvvv` it stays rejected. -/
+theorem decodeX64_vpmovzxbq :
+    decodesTo [0xc4, 0xe2, 0x7d, 0x32, 0xc0] ⸨instr| vpmovzxbq %xmm0, %ymm0 ⸩ 5 = true ∧
+    decodesTo [0xc4, 0xc2, 0x7d, 0x32, 0xda] ⸨instr| vpmovzxbq %xmm10, %ymm3 ⸩ 5 = true ∧
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xC4, 0xE2, 0x7D, 0x32, 0x00]) 0 0x1000).isOk = false ∧
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xC4, 0xE2, 0x79, 0x32, 0xC0]) 0 0x1000).isOk = false ∧
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xC4, 0xE2, 0xFD, 0x32, 0xC0]) 0 0x1000).isOk = false ∧
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xC4, 0xE2, 0x75, 0x32, 0xC0]) 0 0x1000).isOk = false := by
+  decide +kernel
+
+/-- `dec r16` of a register (`66 FF /1`) decodes to the instruction Kraken parses from its text; of memory, and the other
+16-bit forms of group `0xFF` but `inc`, stay rejected. -/
+theorem decodeX64_dec16 :
+    decodesTo [0x66, 0xff, 0xcb] ⸨instr| decw %bx ⸩ 3 = true ∧
+    decodesTo [0x66, 0x41, 0xff, 0xce] ⸨instr| decw %r14w ⸩ 4 = true ∧
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0xFF, 0x08]) 0 0x1000).isOk = false ∧
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0xFF, 0xD0]) 0 0x1000).isOk = false ∧
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0xFF, 0xF0]) 0 0x1000).isOk = false := by
   decide +kernel
 
 /-- Negative kernel regression: every other `0x66`-prefixed form stays rejected: with `REX.W`, the
 load `mov r16, r/m16`, a repeated prefix, `add r/m16, r16`, and a register destination for MOV.
-Group `0x83` accepts only the 16-bit compare. -/
+Group `0x83` accepts only the 16-bit compare and `xor`. -/
 theorem decodeX64_rejects_other_0x66 :
     (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0x48, 0x89, 0x44, 0x24, 0x32]) 0 0x1000).isOk = false ∧
     (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0x8B, 0x44, 0x24, 0x32]) 0 0x1000).isOk = false ∧
