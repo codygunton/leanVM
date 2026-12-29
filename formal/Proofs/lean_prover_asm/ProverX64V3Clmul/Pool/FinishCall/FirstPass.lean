@@ -222,7 +222,7 @@ theorem first_pass (hp : NativeRustcX64.Placed code k) (hpT : NativeRustcX64.Pla
   rcases hpc2 with ⟨hpc2, -, hT⟩ | ⟨hpc2, -⟩
   · -- The pool.
     have hW3 : FWords F.R F.d st2.data.dmem := hm2 ▸ hW1
-    refine (SiteG.pool_pass Fix.passCode rfl rfl hp hbud h.ctx (hx.job h) hT hpc2 hrsp2 (hdf2.trans hdf1)
+    refine (SiteG.pool_pass Fix.passCode rfl rfl hp hbud h.ctx (hx.job h).wide hT hpc2 hrsp2 (hdf2.trans hdf1)
       (.inl ⟨rfl, (hreg2 .rbx (by simp [Fix.pubKeep])).trans H.rbx⟩) (hm2 ▸ N1)
       (fun i hi ↦ by rw [hm2]; exact hpool1 hT _ ⟨hT, .inl (inRange_ofLt hi)⟩)
       (hx.runs hpT hd h208 h hT (hm2 ▸ H.env _))).mono fun st3 h3 ↦ h3.imp_right fun ⟨hpc3, ho⟩ ↦ ?_
