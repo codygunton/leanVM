@@ -12,7 +12,8 @@ regions `xs` only its callees write are as at the entry; the ghosts `fix` keep t
 (a word it read). After a `malloc` its result is null with the blocks as they were, or one more block
 (`AllocdPost`).
 
-The steps: a leaf to a cut (`allocd_next`), a call of `malloc` (`malloc_call_of_rt`), and the null test after it (`post_blk`).
+The steps: a leaf to a cut (`allocd_next`), a call of `malloc` (`malloc_call_of_rt`), and the null test after it
+(`post_blk`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Term
@@ -216,7 +217,8 @@ theorem keptRel_of_rel {Rel : BitVec 64 → Prop} {σ σ' : RtState} {m0 d : Mac
     KeptRel (rtRel σ.own) m0.dmem d.dmem :=
   hk.shrink_rt fun a ha => (hRl a ha).imp id fun ⟨x, hx, hr⟩ _ => (hla.2.2 x (hsub x hx)).1.isSome_of_inRange hr
 
-/-- **A call of `malloc` from a leaf**, in a function that states what it keeps with `rtRel Rel`: `Rel` holds the runtime's memory
+/-- **A call of `malloc` from a leaf**, in a function that states what it keeps with `rtRel Rel`: `Rel` holds the
+runtime's memory
 at the entry (`hRl0`), lies in the outer memory (`hR`) and, off the runtime's memory, in blocks live at the
 entry (`hRl`).
 
@@ -391,7 +393,8 @@ theorem post_blk (hC : Ctx F S xs σ0 m0) {j n : Nat}
 
 
 /-- **A call that may write `xs` and the ranges `clim`** (its gift `G`) from a leaf whose RSP is `F` below the
-entry's, its effect on the cut's regions, in a function that states what it keeps with `rtRel Rel` (`Rel` as in `malloc_call_of_rt`, without
+entry's, its effect on the cut's regions, in a function that states what it keeps with `rtRel Rel` (`Rel` as in
+`malloc_call_of_rt`, without
 `hRl`). -/
 theorem gift_eff_rt {Rel : BitVec 64 → Prop} (hRl0 : ∀ a, σ0.own a → Rel a)
     (hR : ∀ a, Rel a → Out F xs σ0 S m0 a ∨ Unm m0 a)

@@ -10,7 +10,8 @@ public import ProverAsm.Bus.X64.LayoutTables.Tables.G.DropF
 
 From `fMC1`, `memory(prod(3, 7, 0), cnt_target, &store)`: the address built inline and a record at the frame's 200
 (`Store`'s lemmas), then `g_memory`, the three stores the values (height `0`, `hzF`) and kept. From `fMM`,
-`memory_cols(prod(1, 4, 0), cnt_local, &v3)` likewise (`g_memCols`): DEREF's `Flushes` is `flushesDerefRs`. From `fMC2`, a leaf moves the `Flushes` to the frame's 200
+`memory_cols(prod(1, 4, 0), cnt_local, &v3)` likewise (`g_memCols`): DEREF's `Flushes` is `flushesDerefRs`. From
+`fMC2`, a leaf moves the `Flushes` to the frame's 200
 (`GFacts.leafFl`) and `drop_glue::<[Form]>` drops the stores (`g_dropForms`).
 -/
 

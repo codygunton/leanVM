@@ -10,7 +10,8 @@ public meta import Bridge.ProverX64V3Clmul.Code.Verifier.LayoutFormConcat
 # `concat`: the buffer
 
 The entry cut from `ConcatFormsPre` (`entry_at`); the total `a.len + b.len` read into ghost 21, past
-`isize::MAX / 24` (`384307168202282326` and above) ending at `capacity_overflow` (`entry_step`); a total of `0` takes the dangling buffer `8`,
+`isize::MAX / 24` (`384307168202282326` and above) ending at `capacity_overflow` (`entry_step`); a total of `0` takes
+the dangling buffer `8`,
 anything else `malloc(24 · total)` (`tot_step`), a null block ending at `handle_error` (`post_step`). At `vec`
 the buffer's capacity and pointer are ghosts 21 and 22, its block the call's one new live block (`PV`).
 -/

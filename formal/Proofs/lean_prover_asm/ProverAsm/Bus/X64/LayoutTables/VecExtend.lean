@@ -61,7 +61,8 @@ theorem callee_byte' (hC : Ctx F S xs σ0 m0) (hSr : S' + F ≤ S)
   rw [add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]
   exact hi
 
-/-- **`spec_extend`'s precondition**, from what its callee needs (`hcall`) and the bytes kept (`hkeep`), entered at the frame's base: RDI the `Vec` at the frame's offset `o`
+/-- **`spec_extend`'s precondition**, from what its callee needs (`hcall`) and the bytes kept (`hkeep`), entered at
+the frame's base: RDI the `Vec` at the frame's offset `o`
 (`Built`), RSI and RDX the slice's ends; the slice's forms `fs2`, their trees `ts2` (live at the entry, off its
 stack, pairwise apart) and heights `hs`; a nonempty slice data memory at the entry, none of the runtime's, apart
 from the `Vec`, the callee's stack and the trees. -/
@@ -266,7 +267,8 @@ theorem ext_pre_rt (hC : Ctx F S xs σ0 m0) (hL : LiveApart σ0 m0.dmem) (hSr : 
   ext_pre_of hC hL hSr h8 ho h16 hF16 hrsp (callee_rtPre_rt hC (by omega) hrsp hk0 hrt1)
       (fun a h hn => hk0.getRt hn h) hrt1 hdf hB hrdi hrdx hsl hhs hhs' hq htsL htsS htspw
 
-/-- **The effect of the call of `spec_extend`** on the cut's regions, in a function that states what it keeps with `rtRel Rel` (`Rel` holds the runtime's memory at the
+/-- **The effect of the call of `spec_extend`** on the cut's regions, in a function that states what it keeps with
+`rtRel Rel` (`Rel` holds the runtime's memory at the
 entry, `hRl0`, and lies in the outer memory, `hR`). -/
 theorem ext_eff_rt {Rel : BitVec 64 → Prop} (hRl0 : ∀ a, σ0.own a → Rel a)
     (hR : ∀ a, Rel a → Out F xs σ0 S m0 a ∨ Unm m0 a) (hC : Ctx F S xs σ0 m0) (hSr : S' + F ≤ S) (ho : o + 24 ≤ F + 8)
