@@ -8,9 +8,10 @@ public import ProverAsm.Runtime.X64.Topology.Body
 # An allocating function outside a dispatch (x86-64)
 
 `AllocGo` is the walk of a function that a claim calls, for any other claims that run beside it. In the sequential proof the same
-function runs alone, on the C library's contracts (`LoneLib`), so its walk gives a sequential contract too. No second proof of
+function runs alone, on the C library's contracts (`AllocLib`), so its walk gives a sequential contract too. No second proof of
 its code is needed.
 
+- `AllocLib`: the contracts of the functions that such a walk can call. It has none of `posix_memalign` or `__cxa_thread_atexit_impl`.
 - `LoneAt`: a state of the function, which holds the blocks `bs`: the runtime is in the state `σ`, and `Topo.Body` says what changed since
   the entry. The live blocks are exactly the function's and the caller's others `K`.
 - `LonePre`: what the caller shows of the bytes `R` and `W` and of the blocks `cs` at the entry.
@@ -25,6 +26,17 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime.Topo ProverAsm.Runtime.
 open ProverX64V3Clmul.KeccakGkr (stackOk_mapped not_isNone_of_isSome scratchRet_iff scratch_iff toNat_add_of_lt)
 
 @[expose] public section
+
+/-- **The C library's contracts that a walk of `AllocGo` takes**, with the runtime's budget of stack, on the thread whose block of thread-local
+storage is at `tb`. -/
+structure AllocLib [Host] (rt : Runtime) (tb : BitVec 64) : Prop where
+  mem : MemSpecs rt.budget
+  plt : PltJmp "__tls_get_addr"
+  tls : TlsGetAddrSpec rt rt.budget tb
+  malloc : MallocSpec rt rt.budget
+  calloc : CallocSpec rt rt.budget
+  free : FreeSpec rt rt.budget
+  realloc : ReallocSpec rt rt.budget
 
 /-- **What the caller of such a function shows**: the runtime's precondition; its blocks `cs` are live and off the function's stack; the bytes
 `R` and `W` are data memory that no callee may find, and `W` is in no GOT slot of the runtime's; no byte of the hole is data memory. -/
@@ -222,22 +234,6 @@ theorem eff_quiet (h : RtPost rt S σ σ' NoG m m') (hl : σ'.live = σ.live) (h
   ⟨rtPost_mono h (fun _ h ↦ h.elim) fun _ h ↦ h.elim, fun q hq ↦ (h.2.2.2.2.1 q hq).imp id fun h ↦ h.elim .inl fun h ↦ h.elim,
     fun _ hR ↦ ⟨[], hl ▸ hR⟩, fun _ hb ↦ (nomatch hb), hh, hd, fun _ hb ↦ .inl (hl ▸ hb)⟩
 
-/-- `posix_memalign` that hands out a block. -/
-theorem eff_memalign (h : RtPost rt S σ σ' G m m') (hn : NoGift σ σ' m) (hH : Handed S σ σ' NoG m m' p n)
-    (hl : σ'.live = (p, n) :: σ.live) (hh : HoleKept m m') (hd : m'.df = false) : Eff rt S σ σ' G [] [(p, n)] m m' := by
-  have hz : ∀ q, InRange p n q → Zone σ [] m q := fun q hq ↦ by
-    obtain ⟨i, hi, rfl⟩ := inRange_off hq
-    exact (hH.2.2 i hi).1.imp id fun h ↦ h.elim .inl fun h ↦ h.elim
-  refine ⟨rtPost_mono h (fun _ h ↦ .inl h) fun _ h ↦ h.elim, fun q hq ↦ (hn q hq).imp id .inl, fun R hR ↦ ⟨[], hl ▸ hR.cons _⟩,
-    fun b hb q hq ↦ ?_, hh, hd, fun b hb ↦ ?_⟩
-  · rw [List.mem_singleton] at hb
-    subst hb
-    exact hz q hq
-  · rw [hl] at hb
-    refine (List.mem_cons.mp hb).symm.imp id fun hb q hq ↦ ?_
-    subst hb
-    exact hz q hq
-
 end
 
 section
@@ -245,8 +241,20 @@ variable [Host] {rt : Runtime} {S k : Nat} {tb : BitVec 64} {σ0 σ : RtState} {
   {m0 : MachineData} {st : MachineState} {Mid : List Blk → DataMem → Prop} {stop : MachineState → Prop}
   {End G : List Blk → MachineState → Prop}
 
+theorem LoneLib.alloc (L : LoneLib rt tb) : AllocLib rt tb := ⟨L.mem, L.plt, L.tls, L.malloc, L.calloc, L.free, L.realloc⟩
+
+/-- **A segment is a run of the program.** -/
+theorem AllocLib.quiet (L : AllocLib rt tb) {Rd Wr : BitVec 64 → Prop} {P : MachineState → Prop} (h : Eventually (RunStepIn Host.exe rt Rd Wr) P st) :
+    Eventually (step1 Host.exe) P st := by
+  induction h with
+  | done s h => exact .done _ h
+  | step s mid h _ ih =>
+    rcases h with h | h
+    · exact .step _ _ (Kraken.Effects.AllAcc.all (step1Acc_iff.mpr (step1In_writes h))) fun s1 hm ↦ ih s1 hm.1
+    · exact (memCall_step1 L.mem h).bindR fun s1 hm ↦ ih s1 hm.1
+
 /-- **A call of the walk, on the C library's contracts.** -/
-theorem AllocCall.lone (L : LoneLib rt tb) (h0 : LonePre rt S σ0 R W cs K m0) (h : LoneAt rt S σ0 W cs K m0 σ bs st.data)
+theorem AllocCall.lone (L : AllocLib rt tb) (h0 : LonePre rt S σ0 R W cs K m0) (h : LoneAt rt S σ0 W cs K m0 σ bs st.data)
     (hc : AllocCall rt S tb R W m0 bs st G) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ σ' bs', LoneAt rt S σ0 W cs K m0 σ' bs' st'.data ∧ G bs' st') st := by
   -- The two results of `malloc` and `calloc`.
@@ -287,11 +295,6 @@ theorem AllocCall.lone (L : LoneLib rt tb) (h0 : LonePre rt S σ0 R W cs K m0) (
     have e := eff_quiet h3 h4 h6 h7
     exact ⟨σ', bs, h.call hat e (fun _ hR ↦ h4 ▸ hR) (.refl _) fun _ h ↦ h.elim,
       hn st' (h.back (tk := []) h0 e (.refl _) (fun _ h ↦ h) h1 h2) h5⟩
-  | @cxa S' hat hpc hn =>
-    refine (call_at (L.cxa.up hat.budget σ) hpc ⟨h.pre h0 hat, hat.df⟩).monoR fun st' ⟨h1, h2, ⟨σ', h3, h4, h6⟩, h7⟩ ↦ ?_
-    have e := eff_quiet h3 h4 h6 h7
-    exact ⟨σ', bs, h.call hat e (fun _ hR ↦ h4 ▸ hR) (.refl _) fun _ h ↦ h.elim,
-      hn st' (h.back (tk := []) h0 e (.refl _) (fun _ h ↦ h) h1 h2)⟩
   | @malloc S' hat hpc hpos hn =>
     refine (call_at (L.malloc.up hat.budget σ) hpc ⟨h.pre h0 hat, hpos, hat.df⟩).monoR fun st' ⟨h1, h2, ⟨σ', h3⟩, h4⟩ ↦ ?_
     obtain ⟨hb, bs', hs, hr⟩ := given hat h3 h4 h1 h2
@@ -300,27 +303,6 @@ theorem AllocCall.lone (L : LoneLib rt tb) (h0 : LonePre rt S σ0 R W cs K m0) (
     refine (call_at (L.calloc.up hat.budget σ) hpc ⟨h.pre h0 hat, hpos, hat.df⟩).monoR fun st' ⟨h1, h2, ⟨σ', h3, h5⟩, h4⟩ ↦ ?_
     obtain ⟨hb, bs', hs, hr⟩ := given hat h3 h4 h1 h2
     exact ⟨σ', bs', hs, hn st' bs' ⟨hb, hr.imp_right fun ⟨a, b, c⟩ ↦ ⟨a, b, (h5 a.ne).2, c⟩⟩⟩
-  | @memalign S' hat hpc hal hpos nw out hn =>
-    have hout : ∀ i < 8, AllocWr S W m0 bs (reg st.data .rdi + BitVec.ofNat 64 i) ∧
-        ¬ scratchRet st.data S' (reg st.data .rdi + BitVec.ofNat 64 i) := fun i hi ↦ out _ (inRange_at nw hi)
-    have hrd : ∀ i < 8, (st.data.dmem.get? (reg st.data .rdi + BitVec.ofNat 64 i)).isSome ∧
-        ¬ σ.own (reg st.data .rdi + BitVec.ofNat 64 i) := fun i hi ↦
-      h.rd h0 (.inr ((hout i hi).1.imp_right (Or.imp_right .inr)))
-    refine (call_at (L.memalign.up hat.budget σ) hpc ⟨⟨h.pre h0 hat, hal, fun i hi ↦ (hrd i hi).1, nw,
-      fun i hi ↦ ⟨(hrd i hi).2, (hout i hi).2⟩, fun l hl i hi hin ↦ ?_, hpos⟩, hat.df⟩).monoR
-        fun st' ⟨h1, h2, ⟨σ', h3, h5⟩, h4⟩ ↦ ?_
-    · rcases (out _ hin).1 with h' | h' | ⟨b, hb, h'⟩
-      · exact h0.got l hl i hi h'
-      · exact h0.rt.2.2.2.2.2 l hl i hi h'
-      · exact h.body.at_.2.2.2.1 b (h.body.mem_live hb) l hl i hi h'
-    · rcases h3 with ⟨a1, q, a2, a3, a4, a5, a6, a7⟩ | ⟨a1, a2, a3⟩
-      · have e := eff_memalign a2 a3 a5 a7 h5 h4
-        have hs := h.call (tk := []) hat e (fun _ hR ↦ a7 ▸ hR.cons _) (.refl _) fun p hp ↦ (out p hp).1
-        exact ⟨σ', _, hs, hn st' _ (h.back (tk := []) h0 e (.refl _) (fun _ h ↦ h) h1 h2)
-          (.inr ⟨a1, q, a4, hs.block h0, a6, rfl⟩)⟩
-      · have e := eff_quiet a2 a3 h5 h4
-        exact ⟨σ', bs, h.call hat e (fun _ hR ↦ a3 ▸ hR) (.refl _) fun _ h ↦ h.elim,
-          hn st' bs (h.back (tk := []) h0 e (.refl _) (fun _ h ↦ h.elim) h1 h2) (.inl ⟨a1, rfl⟩)⟩
   | @free S' hat hpc b hb harg hn =>
     have hlb := h.body.mem_live hb
     have hm := h.body.at_.2.1.2.2 b hlb
@@ -369,7 +351,7 @@ theorem AllocCall.lone (L : LoneLib rt tb) (h0 : LonePre rt S σ0 R W cs K m0) (
         exact ⟨σ', _, hs, hn st' _ (.inr ⟨h.back h0 e (live hb) (fun _ h ↦ h) h1 h2, hs.block h0, a4, a5, rfl⟩)⟩
 
 /-- **The walk of an allocating function as a run of the program**: to a stop, or to its end. -/
-theorem AllocGo.lone (L : LoneLib rt tb) (h0 : LonePre rt S σ0 R W cs K m0) : ∀ (k : Nat) (bs : List Blk) (σ : RtState)
+theorem AllocGo.lone (L : AllocLib rt tb) (h0 : LonePre rt S σ0 R W cs K m0) : ∀ (k : Nat) (bs : List Blk) (σ : RtState)
     (st : MachineState), LoneAt rt S σ0 W cs K m0 σ bs st.data → AllocGo rt S tb R W m0 Mid stop End k bs st →
       Eventually (step1 Host.exe) (fun st' ↦ stop st' ∨ ∃ σ' bs', LoneAt rt S σ0 W cs K m0 σ' bs' st'.data ∧ End bs' st') st
   | 0, bs, σ, st, h, hg => by

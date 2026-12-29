@@ -94,8 +94,6 @@ inductive AllocCall [Kraken.Labels] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R
       (idx : ∀ q, InRange (reg st.data .rdi) 16 q → R q) (noWrap : NoWrap (reg st.data .rdi) 16)
       (back : ∀ st', CallBack S S' R W m bs (fun _ ↦ False) st st' →
         reg st'.data .rax = tb + BitVec.ofNat 64 (wordOf st.data.dmem (reg st.data .rdi + 8#64) 8) → G bs st')
-  | cxa {S' : Nat} (h : HeapCall rt S S' m st) (pc : st.pc = Kraken.label! "__cxa_thread_atexit_impl")
-      (back : ∀ st', CallBack S S' R W m bs (fun _ ↦ False) st st' → G bs st')
   | malloc {S' : Nat} (h : HeapCall rt S S' m st) (pc : st.pc = Kraken.label! "malloc") (pos : 0 < (reg st.data .rdi).toNat)
       (back : ∀ st' bs', CallBack S S' R W m bs (fun _ ↦ False) st st' →
         (reg st'.data .rax = 0 ∧ bs' = bs ∨
@@ -105,14 +103,6 @@ inductive AllocCall [Kraken.Labels] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R
   | calloc {S' : Nat} (h : HeapCall rt S S' m st) (pc : st.pc = Kraken.label! "calloc")
       (pos : 0 < (reg st.data .rdi).toNat * (reg st.data .rsi).toNat)
       (back : ∀ st' bs', CallocBack S S' R W m bs bs' st st' → G bs' st')
-  | memalign {S' : Nat} (h : HeapCall rt S S' m st) (pc : st.pc = Kraken.label! "posix_memalign")
-      (align : ∃ k, 3 ≤ k ∧ (reg st.data .rsi).toNat = 2 ^ k) (pos : 0 < (reg st.data .rdx).toNat) (noWrap : NoWrap (reg st.data .rdi) 8)
-      (out : ∀ q, InRange (reg st.data .rdi) 8 q → AllocWr S W m bs q ∧ ¬ scratchRet st.data S' q)
-      (back : ∀ st' bs', CallBack S S' R W m bs (InRange (reg st.data .rdi) 8) st st' →
-        ((reg st'.data .rax).setWidth 32 ≠ 0 ∧ bs' = bs ∨
-          (reg st'.data .rax).setWidth 32 = 0 ∧ ∃ p : BitVec 64, WordAt st'.data.dmem (reg st.data .rdi) 8 p.toNat ∧
-            NewBlock S R W m bs st'.data.dmem p (reg st.data .rdx).toNat ∧ p.toNat % (reg st.data .rsi).toNat = 0 ∧
-            bs' = (p, (reg st.data .rdx).toNat) :: bs) → G bs' st')
   | free {S' : Nat} (h : HeapCall rt S S' m st) (pc : st.pc = Kraken.label! "free") {b : BitVec 64 × Nat} (mem : b ∈ bs)
       (arg : reg st.data .rdi = b.1) (back : ∀ st', CallBack S S' R W m (bs.erase b) (fun _ ↦ False) st st' → G (bs.erase b) st')
   | realloc {S' : Nat} (h : HeapCall rt S S' m st) (pc : st.pc = Kraken.label! "realloc") {b : BitVec 64 × Nat} (mem : b ∈ bs)
@@ -264,10 +254,8 @@ theorem AllocCall.mono [Kraken.Labels] {rt : Runtime} {S : Nat} {tb : BitVec 64}
   cases h with
   | pause h => exact .pause fun d' hd ↦ hG _ _ (h d' hd)
   | tls h pc idx nw k => exact .tls h pc idx nw fun st' h1 h2 ↦ hG _ _ (k st' h1 h2)
-  | cxa h pc k => exact .cxa h pc fun st' h1 ↦ hG _ _ (k st' h1)
   | malloc h pc pos k => exact .malloc h pc pos fun st' bs' h1 h2 ↦ hG _ _ (k st' bs' h1 h2)
   | calloc h pc pos k => exact .calloc h pc pos fun st' bs' h1 ↦ hG _ _ (k st' bs' h1)
-  | memalign h pc al pos nw out k => exact .memalign h pc al pos nw out fun st' bs' h1 h2 ↦ hG _ _ (k st' bs' h1 h2)
   | free h pc mem arg k => exact .free h pc mem arg fun st' h1 ↦ hG _ _ (k st' h1)
   | realloc h pc mem arg pos k => exact .realloc h pc mem arg pos fun st' bs' h1 ↦ hG _ _ (k st' bs' h1)
 
@@ -603,12 +591,6 @@ theorem AllocCall.seg (O : LocalJob.EntryOk D) {c : Claim} {m0 : MachineData} {d
         fun q hq ↦ hRd q (hq.elim (fun h ↦ wr_rd q (hs q h)) fun h ↦ .inl (idx q h)), fun q hq ↦ hWr q (hs q hq), fun st' hret ↦ ?_⟩)))
       obtain ⟨hpc', hsp', ⟨σ', hpost, hlive, hax, hhole⟩, hdf'⟩ := hret
       exact quiet hat hpost hlive hhole hpc' hsp' hdf' fun d' hb ↦ hn _ hb hax
-    | @cxa S' hat hpc hn =>
-      obtain ⟨hp, hs⟩ := hpre hat
-      refine .inr (.inr (.inr (.inr (.inl ⟨S', γ.rt, ⟨hat.budget, rfl⟩, hpc, hp, hat.df,
-        fun q hq ↦ ⟨hRd q (wr_rd q (hs q hq)), hWr q (hs q hq)⟩, fun st' hret ↦ ?_⟩))))
-      obtain ⟨hpc', hsp', ⟨σ', hpost, hlive, hhole⟩, hdf'⟩ := hret
-      exact quiet hat hpost hlive hhole hpc' hsp' hdf' fun d' hb ↦ hn _ hb
     | @malloc S' hat hpc hpos hn =>
       obtain ⟨hp, hs⟩ := hpre hat
       refine .inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨S', γ.rt, ⟨hat.budget, rfl⟩, hpc, hp, hpos, hat.df,
@@ -640,28 +622,6 @@ theorem AllocCall.seg (O : LocalJob.EntryOk D) {c : Claim} {m0 : MachineData} {d
           (fun d' hd' ↦ back hpc' hsp' hr' hdf' hso' (fun q hq ↦ hkp q fun h ↦ h.elim (plM q hq).2 False.elim) (fun q hq ↦ ⟨hq, id⟩) hd')
           fun d' hb hnb hd' ↦ hn _ _ ⟨hb, .inr ⟨hnb, hal, fun j hj ↦ (hd' _ (.inr (.inr (.inr (.inr ⟨_, List.mem_cons_self,
             inRange_ofNat (by simpa using hj) (by have := hnb.top; omega)⟩))))).trans ((hz hax).2 j hj), rfl⟩⟩
-    | @memalign S' hat hpc hal hpos nw out hn =>
-      obtain ⟨hp, hs⟩ := hpre hat
-      have hout : ∀ q, InRange (reg st1.data .rdi) 8 q → AllocWr D.S W m0 bs q := fun q hq ↦ (out q hq).1
-      have hob : ∀ j < 8, AllocWr D.S W m0 bs (reg st1.data .rdi + BitVec.ofNat 64 j) := fun j hj ↦ hout _ (inRange_ofNat hj (by decide))
-      have hmap : Mapped st1.data.dmem (reg st1.data .rdi) 8 := fun j hj ↦ hst.2 _ (plM _ (wr_rd _ (hob j hj))).1
-      refine .inr (.inr (.inr (.inr (.inr (.inl ⟨S', γ.rt, ⟨hat.budget, rfl⟩, hpc, ⟨hp, hal, hmap, nw,
-        fun j hj ↦ ⟨(plM _ (wr_rd _ (hob j hj))).2, (out _ (inRange_ofNat hj (by decide))).2⟩,
-        fun l hl j hj hin ↦ hWgot _ (hout _ hin) l hl j hj (BarFix.self _), hpos⟩, hat.df,
-        fun q hq ↦ ⟨hRd q (wr_rd q (hs q hq)), hWr q (hs q hq)⟩, fun q hq ↦ hWr q (hout q hq), fun st' hret ↦ ?_⟩)))))
-      obtain ⟨hpc', hsp', ⟨σ', hcase, hhole⟩, hdf'⟩ := hret
-      rcases hcase with ⟨hax, p, hpost, hng, hwd, hH, hmod, hlive⟩ | ⟨hax, hpost, hlive⟩
-      · have cut := RtCuts.posix_cut (w := c.worker) hg hst.2 hst.1 (fun q hq ↦ hq.elim (fun h ↦ hs q (BarFix.toRet h)) (hout q))
-          hmap hwd.1 hpost hng hH hlive
-        obtain ⟨⟨hr', hkp⟩, -, -, hso', -, -, -⟩ := hpost
-        have hsr := fun q ↦ RtCuts.handed_src (q := q) hH
-        exact give (S' := S') (X := InRange (reg st1.data .rdi) 8) hpos (fun q hq ↦ (hsr q hq).imp_right fun h ↦ h.resolve_right id) cut
-          (hlive ▸ List.mem_cons_self) hhole (cellOff hs hso' hout)
-          (fun d' hd' ↦ back hpc' hsp' hr' hdf' hso' (fun q hq ↦ hkp q fun h ↦ h.elim (plM q hq).2 False.elim) (fun q hq ↦ ⟨hq, id⟩) hd')
-          fun d' hb hnb hd' ↦ hn _ _ hb (.inr ⟨hax, p, LocalJob.wordAt_congr hwd fun j hj ↦
-            hd' _ (.inr (((hob j hj)).imp_right (Or.imp_right fun ⟨b, h, h'⟩ ↦ .inr ⟨b, List.mem_cons_of_mem _ h, h'⟩))), hnb, hmod, rfl⟩)
-      · refine quiet hat hpost hlive hhole hpc' hsp' hdf' fun d' hb ↦ hn _ bs ⟨hb.pc, hb.rsp, hb.regs, hb.df, fun q h1 h2 _ ↦ hb.mem q h1 h2 id,
-          hb.mapped⟩ (.inl ⟨hax, rfl⟩)
     | @free S' hat hpc b hbm hrdi hn =>
       obtain ⟨hp, hs⟩ := hpre hat
       obtain ⟨p, n⟩ := b

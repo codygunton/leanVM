@@ -1,6 +1,5 @@
 module
 
-public import ProverAsm.Runtime.X64.RustAlloc
 public import ProverX64V3Clmul.DropGlue.ExecResult.Spec
 public import ProverX64V3Clmul.DropGlue.RunVec2
 public import ProverX64V3Clmul.Execute.Links.Rehash
@@ -8,12 +7,13 @@ public import ProverX64V3Clmul.Execute.SegRun.Args.Seeds.Reserve
 public import ProverX64V3Clmul.Execute.SegRun.Args.Spec
 public import ProverX64V3Clmul.Execute.SegRun.Top.FinishFrame
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.MergePlaced
+public import ProverX64V3Clmul.Execute.SegRun.Top.SegRunCalls
 import ProverAsm.Heavy
 
 /-!
-# The functions that the merge calls, from the runtime's contracts and the placed code (x86-64)
+# The functions that the merge calls, from the contracts that `segments::run` takes and the placed code (x86-64)
 
-`MergeLib.of_contracts`: `MergeLib` at the merge's stack (`S0 + 176 + argsFrame` bytes or more). The functions on the
+`MergeLib.of_calls`: `MergeLib` at the merge's stack (`S0 + 176 + argsFrame` bytes or more). The functions on the
 `Mem` stay premises here: `WalkMem/MemOfCalls.lean` and `WalkMem/CallHoleOf.lean` give them, from `LibSpecs` and
 `MemFnsPlaced`.
 -/
@@ -27,14 +27,13 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Merge (MergePlaced)
 
 public section
 
-variable [Host] {rt : Runtime} {S0 S Sw off : Nat} {tb cell : BitVec 64}
+variable [Host] {rt : Runtime} {S0 S Si Sd off : Nat} {tb : BitVec 64}
 
 /-- **The functions that the merge calls.** -/
-theorem MergeLib.of_contracts (hR : RuntimeContracts rt S0 Sw tb cell off) (hS : S0 + 176 + argsFrame ≤ S)
-    (hp : MergePlaced) (hdk : DfKept) (hgrow : MemGrowHoleSpec rt S) (hlink : MemLinkHoleSpec rt S)
+theorem MergeLib.of_calls (hR : SegRunCalls rt S0 Si Sd tb off) (hS : S0 + 176 + argsFrame ≤ S)
+    (hp : MergePlaced) (hgrow : MemGrowHoleSpec rt S) (hlink : MemLinkHoleSpec rt S)
     (hconf : MemConflictHoleSpec rt S) (hspread : MemSpreadHoleSpec rt S) :
     MergeLib rt S := by
-  obtain ⟨_, hra⟩ := hp.rustAlloc
   obtain ⟨_, har⟩ := hp.args
   obtain ⟨_, hsr⟩ := hp.seedsRehash
   obtain ⟨_, hfc⟩ := hp.mem.fallibleCapacity
@@ -45,16 +44,15 @@ theorem MergeLib.of_contracts (hR : RuntimeContracts rt S0 Sw tb cell off) (hS :
   obtain ⟨_, hsd⟩ := hp.segDrop
   obtain ⟨_, hrd⟩ := hp.rowSetDrop
   obtain ⟨_, hed⟩ := hp.errDrop
-  have hc := LibSpecs.of_contracts hR
-  have hl := loneLib_of_contracts hR hdk
-  obtain ⟨⟨-, -, -, -, -, hcmp, -, -, -, hpm, -⟩, -⟩ := hR
+  have hc := hR.lib
+  have hdk := hR.df
   have hf : argsFrame = 224 := rfl
   have hre : Args.SeedsReserveSpec rt (S - argsFrame) :=
-    Args.Seeds.seedsReserve_spec (rt := rt.withBudget S0) hsr hfc hl (show S0 + 176 ≤ S - argsFrame by omega)
+    Args.Seeds.seedsReserve_spec (rt := rt.withBudget S0) hsr hfc hR.alloc (show S0 + 176 ≤ S - argsFrame by omega)
   exact
-    { alloc := RustAlloc.rust_alloc_spec hra (hc.malloc.up (by omega)) hpm (by omega)
+    { alloc := hR.rustAlloc.up (by omega)
       free := hc.free.up (by omega)
-      bcmp := hcmp.up (by omega)
+      bcmp := hR.compare.up (by omega)
       memcpy := hc.memcpy.up (by omega)
       df := hdk
       args := Args.args_spec har hre
@@ -70,6 +68,6 @@ theorem MergeLib.of_contracts (hR : RuntimeContracts rt S0 Sw tb cell off) (hS :
 
 end
 
-#guard_axioms MergeLib.of_contracts
+#guard_axioms MergeLib.of_calls
 
 end ProverX64V3Clmul.Execute.SegRun.Top

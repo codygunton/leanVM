@@ -376,7 +376,7 @@ theorem map_empty {t : RawTable Nat Cell} {mp : Nat → Option Cell} (h : t.Rep 
 
 /-- **`SeedsReserveSpec`**, on the C library's contracts. -/
 theorem seedsReserve_spec (hp : NativeRustcX64.Placed code k') (hpc' : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal.code k'')
-    (L : LoneLib rt tb) (hS : rt.budget + 176 ≤ S) : SeedsReserveSpec rt S := by
+    (L : AllocLib rt tb) (hS : rt.budget + 176 ≤ S) : SeedsReserveSpec rt S := by
   intro add σ ctrl t mp hm0 hpos hle m h
   have h0 := h.lone (R := fun _ ↦ False) h.2.2.2.2.2.2.2.2.2.2 fun _ h ↦ h.elim
   have hnil : block 40 ctrl t.mask = [] := by rw [block, ite_eq_left hm0]

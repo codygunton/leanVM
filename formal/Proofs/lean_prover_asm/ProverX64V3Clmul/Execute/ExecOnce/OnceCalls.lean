@@ -84,7 +84,7 @@ structure PlanSite [Host] (Stp : MachineState → Prop) (rt : Runtime) (c : Call
   roomD : Sd + drainFrame ≤ c.S
   budget : rt.budget ≤ Sd + drainFrame
   drain : DrainSpecMachine rt Sd cell off
-  lone : LoneLib rt tb
+  lone : AllocLib rt tb
   clos : ∀ tb', ClosFn rt Sd tb' Stp
 
 end

@@ -15,7 +15,7 @@ import ProverAsm.Heavy
 /-!
 # `execute_once` (x86-64): its callees' contracts, for every shared memory
 
-`execute_once` calls its functions at the runtime `plainRt rt Sh` that owns the shared memory `Sh`, and `Sh` depends on the call. The C library's contracts at `rt` (`LoneLib`)
+`execute_once` calls its functions at the runtime `plainRt rt Sh` that owns the shared memory `Sh`, and `Sh` depends on the call. The C library's contracts at `rt` (`AllocLib`)
 give those of the functions at each `Sh`, from the placed code (`OnceCode`):
 
 - `once_format`: `format!`'s call; `once_errNew`: `ExecError::new`; `once_lib`: the others (`OnceLib`);
@@ -54,25 +54,25 @@ public section
 variable [Host] {rt : Runtime} {tb : BitVec 64} {S : Nat}
 
 /-- The library as the executor's functions take it, for every shared memory. -/
-theorem lib_shared (L : LoneLib rt tb) (Sh : Shared) : LibSpecs (plainRt rt Sh) rt.budget :=
+theorem lib_shared (L : AllocLib rt tb) (Sh : Shared) : LibSpecs (plainRt rt Sh) rt.budget :=
   ⟨L.malloc.plain Sh, L.calloc.plain Sh, L.realloc.plain Sh, L.free.shared Sh _ _, L.mem.copy, L.mem.move, L.mem.fill⟩
 
-theorem inner_shared (C : OnceCode) (L : LoneLib rt tb) (Sh : Shared) : FormatInnerSpec (plainRt rt Sh) (rt.budget + 416) :=
+theorem inner_shared (C : OnceCode) (L : AllocLib rt tb) (Sh : Shared) : FormatInnerSpec (plainRt rt Sh) (rt.budget + 416) :=
   ProverAsm.Runtime.X64.Fmt.formatInner_spec C.fmt (L.malloc.plain Sh) (L.realloc.plain Sh) L.mem.copy (by omega) (by omega)
 
 /-- **`format!`'s call.** -/
-theorem once_format (C : OnceCode) (L : LoneLib rt tb) (hS : rt.budget + onceCallRoom ≤ S) (Sh : Shared) : TwiceFormatSpec (plainRt rt Sh) S :=
+theorem once_format (C : OnceCode) (L : AllocLib rt tb) (hS : rt.budget + onceCallRoom ≤ S) (Sh : Shared) : TwiceFormatSpec (plainRt rt Sh) S :=
   twiceFormatSpec_of_inner (inner_shared C L Sh) (by unfold onceCallRoom at hS; omega)
 
 /-- **`ExecError::new`.** -/
-theorem once_errNew (C : OnceCode) (L : LoneLib rt tb) (hS : rt.budget + onceCallRoom ≤ S) (Sh : Shared) : SegWalk.ExecErrorNewAllocSpec (plainRt rt Sh) S := by
+theorem once_errNew (C : OnceCode) (L : AllocLib rt tb) (hS : rt.budget + onceCallRoom ≤ S) (Sh : Shared) : SegWalk.ExecErrorNewAllocSpec (plainRt rt Sh) S := by
   obtain ⟨S', rfl⟩ : ∃ S', S = S' + 144 := ⟨S - 144, by unfold onceCallRoom at hS; omega⟩
   obtain ⟨_, h⟩ := C.errNew
   exact ErrNew.execErrorNew_spec (rt := (plainRt rt Sh).withBudget rt.budget) h (lib_shared L Sh).seqOk (show rt.budget ≤ S' by unfold onceCallRoom at hS; omega)
     (siteFormatSpec_of_inner (inner_shared C L Sh) (by unfold onceCallRoom at hS; omega))
 
 /-- **The other callees**: the tables' and the `Vec`s' growth, `GPow::new`, `Mem::grow`, `bcmp` and the allocator. -/
-theorem once_lib (C : OnceCode) (L : LoneLib rt tb) (hb : BcmpSpec rt.budget) (hdk : DfKept) (hS : rt.budget + onceCallRoom ≤ S) (Sh : Shared) :
+theorem once_lib (C : OnceCode) (L : AllocLib rt tb) (hb : BcmpSpec rt.budget) (hdk : DfKept) (hS : rt.budget + onceCallRoom ≤ S) (Sh : Shared) :
     OnceLib (plainRt rt Sh) S := by
   unfold onceCallRoom at hS
   obtain ⟨_, h1⟩ := C.rehash

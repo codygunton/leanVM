@@ -172,7 +172,7 @@ theorem dispatch_381 (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs 
     {Stp Cs : MachineState → Prop} (hset : SetupStops Stp rt tb off) (hcs : ∀ st, Cs st → Stp st) (hSt : St + 8 ≤ c.S) (hSp : Sp + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hpool : PoolInitSpec rt Sp tb off) (hf : c.fr.rt = plainRt rt Sh') (hI : EoImage c tb off σe)
     (hR : ReadsOff c R) (hRm : ∀ q, R q → (c.m0.dmem.get? q).isSome) (hRg : ∀ q, R q → GotApart q 1) (hM : HintMapAt R c.m0.dmem c.prog hs ctrl N)
     (hcnt : (hs.flatMap (·.2)).length < 2 ^ 32) (hro : EoPlanRo c) (hvt : EoVt c) (hSd : Sd + drainFrame ≤ c.S) (hbud : rt.budget ≤ Sd + drainFrame) (hst : StopsOk Cs)
-    (hd : DrainSpecMachine rt Sd cell off) (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFn rt Sd tb' Cs)
+    (hd : DrainSpecMachine rt Sd cell off) (hL : AllocLib rt tb) (hcl : ∀ tb', ClosFn rt Sd tb' Cs)
     (hlink : ∀ r Hq L d, c.fr.RtNow (plainView r Hq) L d → c.fr.Keeps d → Sh'.At r d.dmem Hq →
       HeldLink Sh' (readyVocab tb cell off σs ms) rt (InRegions (proveImage.writable ++ proveImage.cells tb)) r d Hq)
     (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st) :
@@ -399,7 +399,7 @@ theorem planDispatchP (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs
     {Stp Cs : MachineState → Prop} (hset : SetupStops Stp rt tb off) (hcs : ∀ st, Cs st → Stp st) (hSt : St + 8 ≤ c.S) (hSp : Sp + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hpool : PoolInitSpec rt Sp tb off) (hf : c.fr.rt = plainRt rt Sh') (hI : EoImage c tb off σe)
     (hR : ReadsOff c R) (hRm : ∀ q, R q → (c.m0.dmem.get? q).isSome) (hRg : ∀ q, R q → GotApart q 1) (hM : HintMapAt R c.m0.dmem c.prog hs ctrl N)
     (hcnt : (hs.flatMap (·.2)).length < 2 ^ 32) (hro : EoPlanRo c) (hvt : EoVt c) (hSd : Sd + drainFrame ≤ c.S) (hbud : rt.budget ≤ Sd + drainFrame) (hst : StopsOk Cs)
-    (hd : DrainSpecMachine rt Sd cell off) (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFn rt Sd tb' Cs)
+    (hd : DrainSpecMachine rt Sd cell off) (hL : AllocLib rt tb) (hcl : ∀ tb', ClosFn rt Sd tb' Cs)
     (hlink : ∀ r Hq L d, c.fr.RtNow (plainView r Hq) L d → c.fr.Keeps d → Sh'.At r d.dmem Hq →
       HeldLink Sh' (readyVocab tb cell off σs ms) rt (InRegions (proveImage.writable ++ proveImage.cells tb)) r d Hq) :
     PlanDispatchP Stp R k c nc hs ctrl N tb (EoDone c nc hs ctrl N) := fun _ _ hA ↦

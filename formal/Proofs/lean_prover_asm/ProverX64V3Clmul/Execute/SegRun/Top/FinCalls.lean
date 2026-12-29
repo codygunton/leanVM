@@ -1,7 +1,7 @@
 module
 
-public import ProverAsm.Runtime.X64.RustAlloc
 public import ProverX64V3Clmul.Execute.SegRun.Top.FinDone
+public import ProverX64V3Clmul.Execute.SegRun.Top.SegRunCalls
 import ProverAsm.Heavy
 
 /-!
@@ -11,7 +11,6 @@ import ProverAsm.Heavy
 claim's stack `Sd`. It names no call, so one object serves the call and the one that goes on after a setup of the pool.
 
 - `FinishCalls.of_parts`: from the C library's contracts at a stack `Sr`, at most `Sd`, and the pool's dispatch at `Sd`;
-- `FinishCalls.of_contracts`: from `RuntimeContracts`. A contract goes up in stack only, and the pool's dispatch is given from `S0` to `Sw`: so `S0 ≤ Sd ≤ Sw`;
 - `AtFin.finish_calls`: `AtFin.finish_drops` with these.
 -/
 
@@ -68,11 +67,7 @@ end
 
 public section
 
-variable [Host] {rt : Runtime} {S Sr Sd S0 Sw off : Nat} {tls cell : BitVec 64}
-
-/-- `__rust_alloc`'s contract with more stack. -/
-theorem _root_.ProverAsm.Runtime.RustAllocSpec.up (h : RustAllocSpec rt Sr) (hle : Sr ≤ S) : RustAllocSpec rt S := fun σ ↦
-  Spec.weaken (h σ) (fun _ ⟨a, r⟩ ↦ ⟨RtPre.down hle a, r⟩) fun _ _ hm ⟨⟨σ', al⟩, d⟩ ↦ ⟨⟨σ', Allocated.up hm.1 hle al⟩, d⟩
+variable [Host] {rt : Runtime} {S Sr Sd off : Nat} {tls cell : BitVec 64}
 
 /-- **From the C library's contracts at `Sr`** and the pool's dispatch at a claim's stack `Sd`. -/
 theorem FinishCalls.of_parts (code : FinishPlaced) (df : DfKept) (hb : rt.budget ≤ Sr) (hcell : cell = tls + addrOf workerIdDtpoffLabel)
@@ -93,28 +88,6 @@ theorem FinishCalls.of_parts (code : FinishPlaced) (df : DfKept) (hb : rt.budget
   alloc := halloc.up (by omega)
   h208 := h208
   fit := hfit
-
-/-- **From the runtime's contracts of the end statements**, at a claim's stack `Sd` from their `S0` to the workers' `Sw`. `hra`: `__rust_alloc`'s placed code. -/
-theorem FinishCalls.of_contracts (hR : RuntimeContracts rt S0 Sw tls cell off) (code : FinishPlaced)
-    (hra : ∃ k, Placed Isa.RustcRustAlloc.code k) (df : DfKept) (hle : S0 ≤ Sd) (hw : Sd ≤ Sw) (h208 : 208 ≤ Sd)
-    (hfit : Sd + drainFrame + 232 ≤ S) : FinishCalls rt S Sd tls cell off := by
-  obtain ⟨_, hra⟩ := hra
-  obtain ⟨⟨⟨hb, -⟩, hcell, hcpy, -, -, -, hmal, -, hre, hpm, hfree, -, htls, hplt, -⟩, hd, -⟩ := hR
-  exact
-    { code := code
-      df := df
-      budget := Nat.le_trans hb hle
-      cellE := hcell
-      memcpy := hcpy.up hle
-      malloc := hmal.up hle
-      realloc := hre.up hle
-      free := hfree.up hle
-      tlsGet := htls.up hle
-      plt := hplt
-      drain := hd Sd hle hw
-      alloc := X64.RustAlloc.rust_alloc_spec hra (hmal.up (by omega)) hpm (by omega)
-      h208 := h208
-      fit := hfit }
 
 variable {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat} {es : List Emit} {bl own : List Region} {σ : RtState}
   {tb : Option GPowHdr} {st : MachineState} {P : PoolPlace} {l : Nat → BitVec 64 × Nat}
@@ -148,5 +121,4 @@ end
 end ProverX64V3Clmul.Execute.SegRun.Top
 
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.FinishCalls.of_parts
-#guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.FinishCalls.of_contracts
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.AtFin.finish_calls

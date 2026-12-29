@@ -218,7 +218,7 @@ theorem lone_381 (hp' : Placed code k) (he : Entry c) (hS : 8 ≤ c.S) (E : Ente
 theorem plan_inline (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) (hS : 8 ≤ c.S) (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st)
     (R0 : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) (E : Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T)
     (hHq : ∀ q, H q → Hq q) (hrt : c.fr.RtNow (plainView r Hq) (eoBlks g hs bl) st.data) (hk : c.fr.Keeps st.data) (hH : EoHints c nc hs ctrl N (hintPtr c ctrl N))
-    (hM : HintMapAt R c.m0.dmem c.prog hs ctrl N) (hG : EoGot c nc hs (hintPtr c ctrl N)) (hro : EoPlanRo c) (hSc : Sc ≤ c.S) (hL : LoneLib rt tb)
+    (hM : HintMapAt R c.m0.dmem c.prog hs ctrl N) (hG : EoGot c nc hs (hintPtr c ctrl N)) (hro : EoPlanRo c) (hSc : Sc ≤ c.S) (hL : AllocLib rt tb)
     {stop : MachineState → Prop} (hcl : ClosFn rt Sc tb stop) (hpc : s.pc = Host.addrOf (k + 371)) (h : HeadS c tb d1 s.data) :
     Eventually (step1 Host.exe) (fun st' ↦ stop st' ∨
       At381 k rt c tb off (readyVocab tb cell off σs ms) (eoPlan c g hs.length) (eoLists nc hs) R r H st.data st') s := by
@@ -324,7 +324,7 @@ theorem plan_381 (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl
     (R0 : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) (hHq : ∀ q, H q → Hq q) (hrt : c.fr.RtNow (plainView r Hq) (eoBlks g hs bl) st.data) (hk : c.fr.Keeps st.data)
     (hH : EoHints c nc hs ctrl N (hintPtr c ctrl N)) (hM : HintMapAt R c.m0.dmem c.prog hs ctrl N) (hG : EoGot c nc hs (hintPtr c ctrl N)) (hro : EoPlanRo c)
     (hvt : EoVt c) (hSd : Sd + drainFrame ≤ c.S) (hbud : rt.budget ≤ Sd + drainFrame) (hst : StopsOk Cs) (hd : DrainSpecMachine rt Sd cell off)
-    (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFn rt Sd tb' Cs) :
+    (hL : AllocLib rt tb) (hcl : ∀ tb', ClosFn rt Sd tb' Cs) :
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       At381 k rt c tb off (readyVocab tb cell off σs ms) (eoPlan c g hs.length) (eoLists nc hs) R r H st.data st') st := by
   have hS : 8 ≤ c.S := by omega

@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.JoinCold
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.ToLaunch
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.Callees
+public import ProverX64V3Clmul.Execute.SegRun.Top.SegRunCalls
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.ColdLib
 import ProverX64V3Clmul.Execute.ExecOnce.CallPlaced
 import ProverAsm.Heavy
@@ -76,14 +77,14 @@ theorem LaunchLib.budget (F : LaunchLib c off S) : c.rt.budget ≤ S := Nat.le_t
 /-- The contracts of a claim's callees. -/
 theorem LaunchLib.claim (F : LaunchLib c off S) : Prep.ClaimCallees c S := Prep.claim_callees F.code F.claimRoom
 
-/-- **From the runtime's contracts** at the C library's stack `S0` and the workers' `Sw`, where a claim's stack is between them. -/
-theorem LaunchLib.of_contracts {tls cell : BitVec 64} {S0 Sw : Nat} (hR : RuntimeContracts c.rt S0 Sw tls cell off) (htls : c.σ0.tls 0 = tls)
+/-- **From the contracts that `segments::run` takes**, with the dispatches' stack a claim's and the worker's frame. -/
+theorem LaunchLib.of_calls {tls : BitVec 64} {S0 Si : Nat} (hR : SegRunCalls c.rt S0 Si (S + workerFrame) tls off) (htls : c.σ0.tls 0 = tls)
     (hps : ∃ ks, Placed ExecuteRunClosure0.code ks) (hal : (addrOf tableLabel).toNat % 8 = 0) (hown : Prep.OwnSpecA c.rt (c.S + walkFrame - ownFrame))
-    (hnew : Prep.GPowNewSpecA c.rt (c.S + walkFrame - gpowNewFrame)) (code : Prep.WorkerPlaced) (h1 : S0 + 6128 ≤ S) (h2 : S + workerFrame ≤ Sw)
+    (hnew : Prep.GPowNewSpecA c.rt (c.S + walkFrame - gpowNewFrame)) (code : Prep.WorkerPlaced) (h1 : S0 + 6128 ≤ S) (h2 : Si ≤ c.S + walkFrame)
     (h3 : S + workerFrame + drainFrame + 232 ≤ c.S + walkFrame) (hE : ∃ W, c.E = topoEnv W) : LaunchLib c off S := by
   subst htls
-  obtain ⟨⟨⟨hbud, -⟩, rfl, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hpool, -, -⟩, hdr, -⟩ := hR
-  exact ⟨hps, hal, hown, hnew, ⟨S0, by omega, hpool⟩, hdr _ (by omega) h2, code, by omega, h3, hE⟩
+  have hb := hR.budget
+  exact ⟨hps, hal, hown, hnew, ⟨Si, h2, hR.pool⟩, hR.drain, code, by omega, h3, hE⟩
 
 /-- **It holds of the context after the pool's setup.** -/
 theorem LaunchLib.cold {I : Image} {P : PoolPlace} {σ1 : RtState} {line : BitVec 64 × Nat} {lv : List Region} {d d1 : DataMem} (F : LaunchLib c off S)
@@ -234,13 +235,13 @@ theorem joins_libs {e : Ctx} {tls cell : BitVec 64} {Sd : Nat} (hla : LiveApart 
 is `c`, or `c` from the end of the pool's setup on (`Later c c'`): the same code, plan, program, threads and start `x0`, `es0` of the model's run, and `c`'s registers and
 return address, so `AtRet c'` is about `c`'s result and `c`'s run. Of the runtime where `c'` starts: `Later.move` (it and memory changed only as `c` may change them),
 `Later.main`, `Later.blocks` (the objects' blocks), `Later.table` and `Later.tableAt` (`TABLE`). -/
-theorem segRun_libs {tls cell : BitVec 64} {S0 Sd : Nat} (L : CallLib c tls cell off Sd) (F : LaunchLib c off S) (h1 : ∀ st, Prep.JoinStop st → Stop st)
-    (h2 : SetupStops Stop c.rt tls off) (hpre : Leave.StartPre c) (hc : Contracts c.rt S0 tls cell off) (hS : S0 ≤ c.S)
+theorem segRun_libs {tls cell : BitVec 64} {Sd : Nat} (L : CallLib c tls cell off Sd) (F : LaunchLib c off S) (h1 : ∀ st, Prep.JoinStop st → Stop st)
+    (h2 : SetupStops Stop c.rt tls off) (hpre : Leave.StartPre c)
     (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) (hx : LoopBy c.x0) (hx' : ShortBy c.x0) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ c', Calls c tls cell off Sd S c' ∧ AtRet c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩ :=
   have so := Leave.Sofar.entry hpre
   segRun_joins (·.2.1) (joins_libs (I := fun s ↦ LoopBy s ∧ ShortBy s) so.apart (fun _ hb ↦ so.live_of_lv hb) (fun _ h ↦ h.1) h1 h2) (fun _ h ↦ h)
-    (fun _ ↦ bounds_keep) (fun st h ↦ h1 st (.inl h)) ⟨.refl hpre.table.1, L, F⟩ hpre hc hS hpool ⟨hx, hx'⟩
+    (fun _ ↦ bounds_keep) (fun st h ↦ h1 st (.inl h)) ⟨.refl hpre.table.1, L, F⟩ hpre hpool ⟨hx, hx'⟩
 
 end
 
@@ -250,4 +251,4 @@ end ProverX64V3Clmul.Execute.SegRun.Top.Serial
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.Serial.joins_of
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.Serial.joins_libs
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.Serial.segRun_libs
-#guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.Serial.LaunchLib.of_contracts
+#guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.Serial.LaunchLib.of_calls

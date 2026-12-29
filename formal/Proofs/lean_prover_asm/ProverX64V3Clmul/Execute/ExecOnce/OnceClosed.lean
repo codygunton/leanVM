@@ -6,10 +6,10 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.OnceCallees
 import ProverAsm.Heavy
 
 /-!
-# `execute_once` in `cpu::prove`'s run, from the runtime's contracts and the placed code (x86-64)
+# `execute_once` in `cpu::prove`'s run, from the contracts of its callees and the placed code (x86-64)
 
 - `seed_sizes`, `walkIn_of_spec`, `walkIn_budget`: `walk::<Mem>`'s contract as `once_in` takes it (`WalkMemIn`), from `WalkMemSpec`;
-- `once_closed_in`: `once_in` with the two interpreters proved (`segRun_once`, `walkMem_placed`), for each stop set (`OnceStops`). The runtime is the one whose budget is
+- `once_closed_in`: `once_in` with the two interpreters proved (`segRun_once`, `walkMem_of_calls`), for each stop set (`OnceStops`). The runtime is the one whose budget is
   the contracts' own stack `S0`, because `execute_once`'s other callees take the C library at the runtime's budget. No contract reads the budget but `drain`'s;
 - `once_closed`: its stops in a set that has `ColdStop`; `OnceStops.tied`: in the run from a given state, so that a stop inside a setup is one of this run
   (`SetupStopIn`); `OnceStops.call`: in the run of the call itself.
@@ -53,16 +53,16 @@ theorem walkIn_budget (h : WalkMemIn Stp K rt S s) : WalkMemIn Stp K (rt.withBud
 
 - `hs`, `loaded`: the start of the call, and the executor's image in memory there (it gives the constants, the alignments and the key of the profile's lookup);
 - `hsp`, `hv`, `hser`: the program, the input, the serial observation of the run;
-- `hRC`: the runtime's contracts at the C library's stack `Sl` and the workers' `Sw`; `hdk`; `henv`: the lookup of the profile's variable;
+- `hRC`: the contracts that `segments::run` takes (`SegRunCalls`), which `execute_once` takes too; `topo`: `TOPOLOGY`'s setup; `henv`: the lookup of the profile's variable;
 - the placed code; `h1` to `h3`: the stack, with `Sc` a claim's; `h1` is S3. -/
-theorem once_closed_in {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
+theorem once_closed_in {Block : Type} {tb : BitVec 64} {off S0 Sl Si Sc k ks km : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
     {bl0 : List ProverAsm.Model.End.HeapBlock} {ρ : Nat} {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData} {y : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit}
     {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code k) (hps : Placed SegmentsRun.code ks)
     (hkm : Placed ExecuteMemMem.code km) (hcode : OnceCode) (h : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced)
     (hs : PublishStart (rt.withBudget Sl) tb off S0 x program bl0 ρ σ0 H0 m0) (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
-    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
-    (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) :
+    (hRC : SegRun.Top.SegRunCalls rt Sl Si (Sc + SegRun.workerFrame) tb off) (topo : TopologyInitSpec rt Si tb) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
+    (h1 : Sl + 6128 ≤ Sc) (h2 : Sl + 2960 ≤ Si) (h2' : Si + 384 ≤ S) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) :
     OnceStops (publishVocab tb off σ0 m0 m0.dmem) (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
       (pagedRepr Block) (rt.withBudget Sl) tb off (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 := by
   intro Stp Cs hcs hca hst j1 hset
@@ -73,35 +73,30 @@ theorem once_closed_in {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km 
   have e4 : drainFrame = 128 := rfl
   have e5 : (rt.withBudget Sl).budget = Sl := rfl
   have e6 : onceCallRoom = 1584 := rfl
-  obtain ⟨-, -, -, -, -, hbc, -, -, -, -, -, -, -, -, -, -, topo, pool, -⟩ := id hR.1
   have pools : ∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0 := by
     intro q hq
     simp only [runRoData, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl <;> exact loaded.align (by decide +kernel)
   have hal' : (addrOf ".LCPI195_0").toNat % 32 = 0 := loaded.align (by decide +kernel)
   obtain ⟨_, hkr⟩ := h.merge.rowSetDrop
-  exact once_in hpl hs loaded.image hsp hv hser hset hcs hca hst (by omega) (by omega) topo pool (by omega) (by omega) (hR.2.1 (Sc + SegRun.workerFrame) (by omega) h2)
-    (ProverX64V3Clmul.Execute.loneLib_of_contracts hRC hdk) hbc hcode (by omega) henv loaded.key hdk hkr hkm
-    (SegRun.Top.segRun_once hR hps h hx hdk pools hal' loaded.tableAt h1 h2 h3 hv hsp j1 hset)
-    fun R ↦ walkIn_of_spec (WalkMem.walkMem_placed (fns := WalkMem.walkMemCode.map fun b ↦ ("", b)) hR hal' (by
-      rw [List.map_map]
-      exact fun b hb ↦ List.mem_map.2 ⟨b, hb, rfl⟩) (fun f hf ↦ by
-      obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hf
-      exact h.walk b hb) hdk (by omega)) hset.alloc seed_sizes
+  exact once_in hpl hs loaded.image hsp hv hser hset hcs hca hst (show Si + 8 ≤ _ by omega) (show Si + 8 ≤ _ by omega) topo hR.pool (by omega) (by omega) hR.drain hRC.alloc
+    hR.compare hcode (by omega) henv loaded.key hR.df hkr hkm
+    (SegRun.Top.segRun_once hR hps h hx pools hal' loaded.tableAt h1 h2 h2' h3 hv hsp j1 hset)
+    fun R ↦ walkIn_of_spec (WalkMem.walkMem_of_calls h.walkPlaced.1 h.walkPlaced.2 hal' hR.lib hR.once hR.df h2 (by omega)) hset.alloc seed_sizes
 
 /-- **`once_closed_in` with the stops in one set** `Stp`: `j1`, `j2`, `hst`: the stops of a dispatch and of the pool's setup are the caller's. -/
-theorem once_closed {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
+theorem once_closed {Block : Type} {tb : BitVec 64} {off S0 Sl Si Sc k ks km : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
     {bl0 : List ProverAsm.Model.End.HeapBlock} {ρ : Nat} {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData} {y : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit}
     {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code k) (hps : Placed SegmentsRun.code ks)
     (hkm : Placed ExecuteMemMem.code km) (hcode : OnceCode) (h : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced)
     (hs : PublishStart (rt.withBudget Sl) tb off S0 x program bl0 ρ σ0 H0 m0) (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
-    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
-    (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    (hRC : SegRun.Top.SegRunCalls rt Sl Si (Sc + SegRun.workerFrame) tb off) (topo : TopologyInitSpec rt Si tb) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
+    (h1 : Sl + 6128 ≤ Sc) (h2 : Sl + 2960 ≤ Si) (h2' : Si + 384 ≤ S) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (j1 : ∀ st, SegRun.Top.Prep.JoinStop st → Stp st) (j2 : ∀ st, DispKit.ColdStop st → Stp st) (hst : StopsOk Stp) :
     ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
       (pagedRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 :=
-  once_closed_in hpl hps hkm hcode h hx hs loaded hsp hv hser hRC hdk henv h1 h2 h3 Stp Stp (fun _ h ↦ h) (fun st h ↦ j2 st (.inl h)) hst j1 (setupStops_cold j2)
+  once_closed_in hpl hps hkm hcode h hx hs loaded hsp hv hser hRC topo henv h1 h2 h2' h3 Stp Stp (fun _ h ↦ h) (fun st h ↦ j2 st (.inl h)) hst j1 (setupStops_cold j2)
 
 section
 variable {Trace Block : Type} {V : ExecVocab} {PR : ProverAsm.Model.End.ProgramRepr} {R : OnceRel Trace Block} {XR : ExecRepr Trace Block}

@@ -16,7 +16,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Back
 /-!
 # `segments::run`'s prologue to the loop's head (x86-64)
 
-`segRun_head`: from the entry (`StartPre`), under `Layout`, the runtime's `Contracts` at `S0 ≤ c.S` whose thread block is worker `0`'s, and
+`segRun_head`: from the entry (`StartPre`), under `Layout`, `__tls_get_addr`'s contract for worker `0`'s thread block, and
 the pool's state (`PoolRest`), the machine reaches directive 44 with `Head c c.x0 [] c.bl0 σ c.tb0`. The two blocks and the call leave the
 objects alone (`Since`), which gives the precondition (`Since.pre`); each word of `HeadSlots` is a store of `b0` or `b1`.
 -/
@@ -163,13 +163,12 @@ variable [Host] {c : Ctx}
 
 /-- **`segments::run`'s prologue to the loop's head**, with `IN_TASK`'s word explicit. -/
 theorem segRun_head (hp : Placed code c.k)
-    (hpre : Leave.StartPre c) (hL : Layout c) {S0 off : Nat}
-    {tbk cell : BitVec 64} (hc : Contracts c.rt S0 tbk cell off) (hS : S0 ≤ c.S)
+    (hpre : Leave.StartPre c) (hL : Layout c)
+    {tbk : BitVec 64} (htls : TlsGetAddrSpec c.rt (c.S + WalkMem.walkFrame) tbk) (hplt : PltJmp "__tls_get_addr")
     (htb : tbk = c.σ0.tls 0) (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ σ, Head c c.x0 [] c.bl0 σ c.tb0 st ∧
       HeadSlots c (tbk + (Kraken.label! inTaskDtpoff).toBitVec) st.data.dmem)
       ⟨c.m0, Host.addrOf c.k⟩ := by
-  obtain ⟨htls, hplt⟩ := tls_of_contracts hc (show S0 ≤ c.S + WalkMem.walkFrame by omega)
   have so0 : Sofar c c.σ0 c.bl0 c.tb0 c.m0.dmem := Leave.Sofar.entry hpre
   obtain ⟨ho0, hl0, ho1, hl1⟩ := pro_offs
   have hrt := hpre.rt

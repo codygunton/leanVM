@@ -80,7 +80,6 @@ theorem AllocGo.perm : ∀ (k : Nat) (bs bs' : List (BitVec 64 × Nat)) (st : Ma
     | pause h => exact .pause fun d' hd ↦ go hp (h d' fun q hq ↦ hd q (hq.perm hp))
     | tls h pc idx nw k =>
       exact .tls h pc idx nw fun st' h1 h2 ↦ go hp (k st' (h1.perm hp) h2)
-    | cxa h pc k => exact .cxa h pc fun st' h1 ↦ go hp (k st' (h1.perm hp))
     | malloc h pc pos k =>
       refine .malloc h pc pos fun st' cs h1 h2 ↦ ?_
       rcases h2 with ⟨h2, rfl⟩ | ⟨h2, h3, rfl⟩
@@ -91,11 +90,6 @@ theorem AllocGo.perm : ∀ (k : Nat) (bs bs' : List (BitVec 64 × Nat)) (st : Ma
       rcases h2 with ⟨h2, rfl⟩ | ⟨h2, h3, h4, rfl⟩
       · exact go hp (k st' bs ⟨h1.perm hp, .inl ⟨h2, rfl⟩⟩)
       · exact go (hp.cons _) (k st' _ ⟨h1.perm hp, .inr ⟨h2.perm hp, h3, h4, rfl⟩⟩)
-    | memalign h pc al pos nw out k =>
-      refine .memalign h pc al pos nw (fun q hq ↦ ⟨(out q hq).1.perm hp, (out q hq).2⟩) fun st' cs h1 h2 ↦ ?_
-      rcases h2 with ⟨h2, rfl⟩ | ⟨h2, p, h3, h4, h5, rfl⟩
-      · exact go hp (k st' bs (h1.perm hp) (.inl ⟨h2, rfl⟩))
-      · exact go (hp.cons _) (k st' _ (h1.perm hp) (.inr ⟨h2, p, h3, h4.perm hp, h5, rfl⟩))
     | @free S₀ h pc b mem arg k =>
       exact .free h pc (hp.mem_iff.mp mem) arg fun st' h1 ↦ go (hp.erase b) (k st' (h1.perm (hp.erase b)))
     | @realloc S₀ h pc b mem arg pos k =>

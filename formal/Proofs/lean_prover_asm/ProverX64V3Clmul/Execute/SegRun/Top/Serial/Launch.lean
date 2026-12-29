@@ -70,12 +70,12 @@ theorem turns_of_joins (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (J : Jo
       · exact .inr (.inr (hst _ h2))
 
 /-- **`segments::run`**, from its entry to its epilogue (4843) as a call of `G`, or to a stop. -/
-theorem segRun_joins {S0 : Nat} (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (J : Joins G I Stop) (hI : ∀ s, I s → LoopBy s ∧ ShortBy s)
+theorem segRun_joins (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (J : Joins G I Stop) (hI : ∀ s, I s → LoopBy s ∧ ShortBy s)
     (hkeep : ∀ {c}, G c → PassKeeps c I) (hst : ∀ st, AtAllocFailure st → Stop st)
-    (hcG : G c) (hpre : StartPre c) (hc : Contracts c.rt S0 tls cell off) (hS : S0 ≤ c.S) (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) (h0 : I c.x0) :
+    (hcG : G c) (hpre : StartPre c) (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) (h0 : I c.x0) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ c', G c' ∧ AtRet c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩ :=
-  segRun_all (fun h ↦ (hG h).join) (turns_of_joins hG J hI hst) hkeep hcG hpre (fun h ↦ (hG h).merge.memcpy) (fun h ↦ (hG h).drop) hc hS
-    (hG hcG).finish.tls.symm hpool h0
+  segRun_all (fun h ↦ (hG h).join) (turns_of_joins hG J hI hst) hkeep hcG hpre (fun h ↦ (hG h).merge.memcpy) (fun h ↦ (hG h).drop)
+    ((hG hcG).finish.calls.tlsGet.up (Nat.le_trans (Nat.le_trans (Nat.le_add_right _ _) (Nat.le_add_right _ _)) (hG hcG).finish.calls.fit)) (hG hcG).finish.calls.plt (hG hcG).finish.tls.symm hpool h0
 
 end
 

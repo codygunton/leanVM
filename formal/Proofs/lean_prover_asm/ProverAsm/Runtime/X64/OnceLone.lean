@@ -102,12 +102,8 @@ theorem AllocCall.entry (hr : rspOf m' = rspOf m) (h : AllocCall rt S tb R W m b
   cases h with
   | pause h => exact .pause fun d' hd ↦ h d' (by rw [← er]; exact hd)
   | tls h pc idx nw k => exact .tls (hc h) pc idx nw fun st' h1 h2 ↦ k st' (cb h1) h2
-  | cxa h pc k => exact .cxa (hc h) pc fun st' h1 ↦ k st' (cb h1)
   | malloc h pc pos k => exact .malloc (hc h) pc pos fun st' bs' h1 h2 ↦ k st' bs' (cb h1) (h2.imp_right (.imp_left nb))
   | calloc h pc pos k => exact .calloc (hc h) pc pos fun st' bs' h1 ↦ k st' bs' ⟨cb h1.1, h1.2.imp_right (.imp_left nb)⟩
-  | memalign h pc al pos nw out k =>
-    exact .memalign (hc h) pc al pos nw (fun q hq ↦ by rw [ew]; exact out q hq) fun st' bs' h1 h2 ↦
-      k st' bs' (cb h1) (h2.imp_right (.imp_right fun ⟨p, a, b, c⟩ ↦ ⟨p, a, nb b, c⟩))
   | free h pc mem arg k => exact .free (hc h) pc mem arg fun st' h1 ↦ k st' (cb h1)
   | realloc h pc mem arg pos k =>
     exact .realloc (hc h) pc mem arg pos fun st' bs' h1 ↦ k st' bs' (h1.imp (.imp_right (.imp_left cb)) fun ⟨a, b, c⟩ ↦ ⟨cb a, nb b, c⟩)
@@ -439,7 +435,7 @@ theorem OnceGo.lone {End : List Blk → MachineState → Prop} (L : LoneLib rt t
     have hl := H.start.ran H hr
     cases hcall with
     | alloc ha =>
-      refine (AllocCall.lone L H hl (AllocCall.entry (m := m0) (m' := { m0 with dmem := st.data.dmem }) rfl ha)).bindR fun st2 ⟨σ', bs', h2, h3⟩ ↦ ?_
+      refine (AllocCall.lone L.alloc H hl (AllocCall.entry (m := m0) (m' := { m0 with dmem := st.data.dmem }) rfl ha)).bindR fun st2 ⟨σ', bs', h2, h3⟩ ↦ ?_
       obtain ⟨h', hc'⟩ := h.next h0 hc h2
       exact OnceGo.lone L hp h0 n bs' pub md σ' st2 h' hc' (h3 fun q hq ha ↦ (ha.elim (fun ha ↦ h0.out (.inr (.inr (.inl ha)))) h0.outZ).2 (h'.body.zone q hq))
     | cell hcell =>
