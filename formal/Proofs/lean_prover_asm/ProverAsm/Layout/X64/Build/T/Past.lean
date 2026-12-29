@@ -9,7 +9,7 @@ public import ProverAsm.Layout.X64.Build.T.Base
 # The runtime across the walks and the calls of a cut without a frame (x86-64)
 
 - `Own`: a byte that the fragment's own code, or a callee that is not the runtime, may write: of the frame, of
-`IN_TASK`, on the callees' stack, or in a live block of loose bytes. `PastL.own_write`: `PastL` across such writes.
+`IN_TASK`, on the callees' stack, or in a live block of loose bytes. `PastLAt.own_write`: `PastL` across such writes.
 - `inLimF`: what a walk writes in the frame and in `IN_TASK`. `reg_cls`: what a byte of a cut's regions is, from S2's
 end on.
 - `loose_off`: a loose byte is none of the frame, of `IN_TASK` and of the stack; `fresh_ne`: a block handed out along
@@ -40,13 +40,13 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64}
+variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec 64}
     {sc : Scratches} {a : BuildArgs}
   {m0 d d1 : MachineData} {l : Nat → BitVec 64 × Nat} {fr : List (BitVec 64 × Nat)} {Ex Ex2 : BitVec 64 → Prop}
       {q : BitVec 64}
 
 /-- A loose byte is none of the frame's, of `IN_TASK`'s and of the stack's. -/
-theorem loose_off (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem loose_off (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hs : ∀ b ∈ fr, b ∈ a.taken)
     (hq : LooseF σ0 T sc fr m0 q) : ¬ Fragment.InFrag m0 2888 q ∧ ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∧
     ¬ scratchRet m0 S q :=
@@ -55,7 +55,7 @@ theorem loose_off (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
     fun hx ↦ (stack_firm h hx).2 (loose_mono hs hq)⟩
 
 /-- A byte of `TABLES` is data memory at the start and not loose. -/
-theorem tab_firm (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hq : TabB q) :
+theorem tab_firm (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hq : TabB q) :
     (m0.dmem.get? q).isSome ∧ ¬ LooseA σ0 T sc a m0 q := by
   have hr := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 (addrOf gPowTablesLabel, 56)
     (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
@@ -73,7 +73,7 @@ theorem tab_firm (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hb))
 
 /-- **A block handed out along the fragment is no line of the start.** -/
-theorem fresh_ne (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {b : BitVec 64 × Nat}
+theorem fresh_ne (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {b : BitVec 64 × Nat}
     (hf : FreshK σ0 σ m0 b d) (h0 : 0 < b.2) {i : Nat}
     (hi : i < T) : b ≠ lineBlock (sc.lines i) := fun he ↦
   hf.2.1 (he ▸ (lines0 h i hi).2.1 (Nat.pos_of_ne_zero fun hz ↦ by
@@ -82,13 +82,14 @@ theorem fresh_ne (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     exact absurd h0 (Nat.lt_irrefl _)))
 
 /-- **`PastL` across the fragment's own writes**, and those of a callee that is not the runtime. -/
-theorem _root_.ProverAsm.Layout.X64.Build.PastL.own_write (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem _root_.ProverAsm.Layout.X64.Build.PastLAt.own_write (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc
+    proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
-    (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ d) (hEx : ∀ q, Ex q → Ex2 q)
+    (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ d) (hEx : ∀ q, Ex q → Ex2 q)
     (htab : ∀ q, Ex2 q → TabB q)
     (hk : Kept d.dmem d1.dmem) {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d1.dmem W)
     (hW : ∀ q, W q → Own S σ0 T sc fr Ex2 (tb + addrOf inTaskDtpoffLabel) m0 σ q) :
-    PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex2 σ d1 := by
+    PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex2 σ d1 := by
   have firm : ∀ {q}, (m0.dmem.get? q).isSome ∧ ¬ LooseA σ0 T sc a m0 q → ¬ σ.own q ∧ (d.dmem.get? q).isSome := fun hx ↦
     ⟨fun ho ↦ hx.2 (loose_mono P.sub (P.own _ ho)), P.kept _ (fun hy ↦ hx.2 (loose_mono P.sub hy)) hx.1⟩
   have key : ∀ q, W q → ¬ σ.own q ∧ GotApart q 1 := fun q hq ↦ by
@@ -125,13 +126,13 @@ theorem _root_.ProverAsm.Layout.X64.Build.PastL.own_write (h : BuildPre rt S σ0
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec 64}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec 64}
     {sc : Scratches} {a : BuildArgs}
   {m0 : MachineData} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
       {q : BitVec 64}
 
 /-- **What a walk writes** in the frame and in `IN_TASK`. -/
-theorem inLimF (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hA : AtT k m0 A P g st)
+theorem inLimF (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hA : AtT k m0 A P g st)
     (h0 : A.rs[0]? = some (17, 2896))
     (h4 : A.rs[4]? = some (56, 1)) (h56 : g 56 = tb + addrOf inTaskDtpoffLabel) (hq : InLim (A.envAt k g st.data) limF
     q) :
@@ -156,7 +157,7 @@ theorem inLimF (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (
 
 /-- **A byte of a cut's regions** from S2's end on, but for the blocks', is of the start's regions. -/
 theorem reg_kept (hA : AtT k m0 A P g st) (hAr : A.rs = rsE) (hAl : A.labels = labs1)
-    (H : BaseK T k a tb (tb + addrOf inTaskDtpoffLabel) m0 g st.data)
+    (H : BaseK (threadsOf cold T) k a tb (tb + addrOf inTaskDtpoffLabel) m0 g st.data)
     {r : Nat} {b : BitVec 64} {n : Nat} (hr : (A.envAt k g st.data).regions[r]? = some (b, n)) (hb : r ∉ blkR) {i : Nat}
     (hi : i < n) :
     InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) (b + BitVec.ofNat 64 i) := by
@@ -181,7 +182,7 @@ theorem reg_kept (hA : AtT k m0 A P g st) (hAr : A.rs = rsE) (hAl : A.labels = l
 
 /-- **A byte of a cut's regions** from S2's end on is of the start's regions or of a kept block. -/
 theorem reg_cls (hA : AtT k m0 A P g st) (hAr : A.rs = rsE) (hAl : A.labels = labs1)
-    (H : BaseK T k a tb (tb + addrOf inTaskDtpoffLabel) m0 g st.data)
+    (H : BaseK (threadsOf cold T) k a tb (tb + addrOf inTaskDtpoffLabel) m0 g st.data)
     {r : Nat} {b : BitVec 64} {n : Nat} (hr : (A.envAt k g st.data).regions[r]? = some (b, n)) {i : Nat} (hi : i < n) :
     InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) (b + BitVec.ofNat 64 i) ∨ ∃ x ∈ keptB g, InRange x.1 x.2
         (b + BitVec.ofNat 64 i) := by

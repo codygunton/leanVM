@@ -444,13 +444,14 @@ theorem rel_core (hp : Placed code k) {Sd : Nat} (hSd : Sd + drainFrame + 8 ≤ 
     exact Prod.ext (BitVec.eq_of_toNat_eq (word (c := 16) (by decide) u1.2.2.1 t1.2.2.1)) (word (c := 8) (by decide) u1.2.1 t1.2.1)
 
 /-- `GLOBAL_PANIC_COUNT`'s word does not wrap around. -/
-theorem gpc_noWrap (hpre : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m0) : NoWrap (addrOf globalPanicCountLabel) 8 := by
+theorem gpc_noWrap (hpre : BuildPreAt .none rt S σ T pool wp cell tb sc proveBuildLoc a m0) :
+    NoWrap (addrOf globalPanicCountLabel) 8 := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hp, -⟩ := hpre
   exact hp.1.1
 
 /-- **`g_powers`' dispatch, whole**: from the store that opens it (259) to the end of the locks' release (339). -/
 theorem d1_run (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
-    (hpre : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m0) {Sd : Nat}
+    (hpre : BuildPreAt .none rt S σ T pool wp cell tb sc proveBuildLoc a m0) {Sd : Nat}
     (hd : DrainSpecMachine rt Sd cell sc.off) (h40 : 40 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame)
     (hT : 2 ≤ T) (h : AtOpen k rt σ T pool wp cell sc a m0 σ' base n o) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ σ1 lines1, AtDone k rt S σ T pool wp cell sc a m0 σ' base n o st σ1 lines1) o := by

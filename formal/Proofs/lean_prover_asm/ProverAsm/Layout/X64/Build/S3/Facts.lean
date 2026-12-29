@@ -27,14 +27,14 @@ set_option Elab.async false
 
 /-- **The facts of S3's windows**, `k` spare slots handed out; `X` says more of `q_keccak`'s window and of the number of
 its spare slots. -/
-def PW [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+def PW [Host] (cold : Option Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (a : BuildArgs) (cd : Nat) (tb : BitVec 64)
     (m0 : MachineData) (X : (Nat → BitVec 64) → Win → Prop) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  BaseK T cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g d ∧ ∃ b wins,
+  BaseK (threadsOf cold T) cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g d ∧ ∃ b wins,
     splitStack (bufs0 (g 94).toNat (stepsOf a)) a.stackLayout.placements = some (b, wins) ∧ wins.size = nCols ∧
     qkeccakSlots * stepsOf a ≤ (wins.getD 5 Win.empty).len ∧ k ≤ nSp (stepsOf a) (wins.getD 5 Win.empty) ∧
     g 204 = g 95 + BitVec.ofNat 64 (8 * (wins.getD 5 Win.empty).off) ∧ X g (wins.getD 5 Win.empty) ∧
-    ∃ σ ba, PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines [] (fun _ ↦ False) σ d ∧
+    ∃ σ ba, PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines [] (fun _ ↦ False) σ d ∧
       BufMem σ0 m0 a g ba b (winsK (stepsOf a) (wins.getD 5 Win.empty) (winsV (stepsOf a) wins) k) σ d
 
 /-- In the loop at slot `k`: a slot is left, the words left, the next slot's address. -/
@@ -47,14 +47,14 @@ end
 public section
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
     {a : BuildArgs} {k cd : Nat}
   {m0 : MachineData} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64}
       {st st1 : MachineState} {q : BitVec 64}
   {b : Bufs} {ba : BufAddrs} {wins wins' : Array Win}
 
 /-- **What S3's walks write.** -/
-theorem inLim3 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hA : AtT k m0 A P g st)
+theorem inLim3 (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hA : AtT k m0 A P g st)
     (hrs : A.rs = rsE)
     (h56 : g 56 = tb + addrOf inTaskDtpoffLabel) (hq : InLim (A.envAt k g st.data) lim3 q) :
     Fragment.InFrag m0 2888 q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∨ InRange (g 173) (16 * nCols) q := by
@@ -75,10 +75,11 @@ theorem inLim3 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (
 
 /-- **From a cut to a leaf**, the windows changed as the leaf says: column `c`'s two words are `f c`, those of `wins'`,
 or were not written and `wins'` has the window of `wins`. -/
-theorem wins_edge (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hA : AtT k m0 A P g st)
+theorem wins_edge (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hA : AtT k m0 A P g st)
     (hrs : A.rs = rsE)
-    (hB : BaseK T cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g st.data)
-    (hP : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines [] (fun _ ↦ False) σ st.data)
+    (hB : BaseK (threadsOf cold T) cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g st.data)
+    (hP : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines [] (fun _ ↦ False) σ st.data)
     (hb : BufMem σ0 m0 a g ba b wins σ st.data) {L : SState} (hm : Match (A.envAt k g st.data) L st1.data)
     (hw : writesWithin L lim3 = true)
     (he : ∀ j < 200, g' j = g j) {f : Nat → Option (Sym × Sym)} (hf : winsLeaf L f = true) (hs : wins'.size = nCols)
@@ -88,8 +89,8 @@ theorem wins_edge (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
           p.eval (A.envAt k g st.data) = ba.at (wins'.getD c Win.empty).buf + BitVec.ofNat 64
               (8 * (wins'.getD c Win.empty).off))
       | none => wins'.getD c Win.empty = wins.getD c Win.empty) :
-    BaseK T cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g' st1.data ∧
-      PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines [] (fun _ ↦ False) σ st1.data ∧
+    BaseK (threadsOf cold T) cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g' st1.data ∧
+      PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines [] (fun _ ↦ False) σ st1.data ∧
       BufMem σ0 m0 a g' ba b wins' σ st1.data := by
   have h56 : g 56 = tb + addrOf inTaskDtpoffLabel := hB.base.2.2.2.1
   have hk := hm.kept_ro hA.wf

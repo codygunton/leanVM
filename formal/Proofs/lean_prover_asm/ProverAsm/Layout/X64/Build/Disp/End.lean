@@ -85,7 +85,8 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {
   {m0 d : MachineData} {l l' : Nat → BitVec 64 × Nat} {fr : List (BitVec 64 × Nat)} {Ex : BitVec 64 → Prop}
 
 /-- `PastL` reads the lines of the `T` workers only. -/
-theorem _root_.ProverAsm.Layout.X64.Build.PastL.congr_lines (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a
+theorem _root_.ProverAsm.Layout.X64.Build.PastL.congr_lines (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc
+    proveBuildLoc a
     m0)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ d) (he : ∀ i < T, l' i = l i) :
     PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l' fr Ex σ d := by
@@ -110,7 +111,8 @@ theorem _root_.ProverAsm.Layout.X64.Build.PastL.congr_lines (h : BuildPre rt S �
     · exact hf.2 (P.tab q hy)
 
 /-- **No line now is a live block of the start** that is none of its lines and that the fragment has not given back. -/
-theorem _root_.ProverAsm.Layout.X64.Build.PastL.live_ne (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem _root_.ProverAsm.Layout.X64.Build.PastL.live_ne (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc
+    a m0)
     {it : BitVec 64}
     (P : PastL rt S σ0 T pool wp cell sc a it m0 l fr Ex σ d) {b : BitVec 64 × Nat} (hb : b ∈ σ0.live)
     (h1 : b ∉ sc.blocks T) (h2 : b ∉ fr) {i : Nat}
@@ -149,7 +151,7 @@ theorem _root_.ProverAsm.Layout.X64.Build.PastL.liveT {it : BitVec 64} (P : Past
     exact h1 i (List.mem_range.1 hi) he.symm) fun hx ↦ h2 (P.sub b hx)
 
 /-- What a dispatch only reads is not loose, and no byte of the scratches. -/
-theorem ro_firm (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hT : 2 ≤ T)
+theorem ro_firm (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hT : 2 ≤ T)
     {v : Label × Label}
     (hv : v ∈ buildJobVtables) (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s)
     (hq : ReadOnly cell v.1 q) :
@@ -180,7 +182,8 @@ theorem ro_firm (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) 
   · exact key.2.2 h1
 
 /-- **A point along the build is one before a dispatch.** -/
-theorem pt_of (hC : SiteB C) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hT : 2 ≤ T) {tr : Label}
+theorem pt_of (hC : SiteB C) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hT : 2 ≤ T)
+    {tr : Label}
     (hv : (C.vt, tr) ∈ buildJobVtables)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s) (hSd : Sd + drainFrame + 8 ≤
     S) :
@@ -210,7 +213,7 @@ theorem pt_of (hC : SiteB C) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBu
     kn := fun x hx ↦ by rw [hC.kn] at hx; cases hx }
 
 /-- What the workers' starts leave free is the pool's. -/
-theorem late_free (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hT : 2 ≤ T)
+theorem late_free (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hT : 2 ≤ T)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s) (hq : LateFree σ wp T sc.tbs
     q) :
     PoolLate σ0 pool wp T sc.tbs m0.dmem q := by
@@ -225,7 +228,8 @@ theorem late_free (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
     bv_omega
 
 /-- **A byte that a claim writes** is off the site's stack, the pool and what the dispatch only reads. -/
-theorem wr_ok (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hT : 2 ≤ T) {tr : Label}
+theorem wr_ok (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hT : 2 ≤ T)
+    {tr : Label}
     (hv : (C.vt, tr) ∈ buildJobVtables)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s)
     (hq : LooseF σ0 T sc fr m0 q ∨ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q) :
@@ -251,13 +255,14 @@ theorem wr_ok (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (h
         (ro_firm h hS8 hT hv P hx).2 hr⟩
 
 /-- The site's job vtable at the entry. -/
-theorem vt_entry (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {v : Label × Label}
+theorem vt_entry (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {v : Label × Label}
     (hv : v ∈ buildJobVtables) :
     VtableSlotAt m0.dmem (addrOf v.1) vtableCall (Kraken.Labels.label! v.2) :=
         h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ hv
 
 /-- **The build's job is one of the generic site's.** -/
-theorem job_of (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hSd : Sd + drainFrame + 8 ≤
+theorem job_of (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hSd : Sd + drainFrame + 8 ≤
     S) (hT : 2 ≤ T)
     {tr : Label} (hv : (C.vt, tr) ∈ buildJobVtables)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s)
@@ -284,7 +289,7 @@ theorem job_of (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (
   loc := hJ.loc
 
 /-- **The point after a site.** -/
-theorem past_of (hC : SiteB C) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem past_of (hC : SiteB C) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSd : Sd + drainFrame + 8 ≤ S)
     (hT : 2 ≤ T) {tr : Label} (hv : (C.vt, tr) ∈ buildJobVtables)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s)
@@ -347,7 +352,8 @@ theorem past_of (hC : SiteB C) (h : BuildPre rt S σ0 T pool wp cell tb sc prove
       · exact hn (.inl (.inr (.inr (.inr (.inr (.inl ⟨i, hi, .inl hx⟩))))))
 
 /-- **A whole site**, from the test of `POOL` to its end, or to a stop of the job's claims. -/
-theorem site_run (hC : SiteB C) (hp : Placed code k) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem site_run (hC : SiteB C) (hp : Placed code k) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a
+    m0)
     (hT : 2 ≤ T)
     {tr : Label} (hv : (C.vt, tr) ∈ buildJobVtables) {s : MachineState}
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s.data)

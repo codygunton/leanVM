@@ -105,15 +105,15 @@ end
 
 public section
 
-variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
     {a : BuildArgs}
   {m0 s : MachineData} {l : Nat → BitVec 64 × Nat} {fr : List (BitVec 64 × Nat)} {Ex : BitVec 64 → Prop} {q : BitVec 64}
 
 omit [Host] in
 /-- **A byte of the tables and constants**, at any point: one that a job may use, off the frame, not loose, as at the
 start. -/
-theorem rod_byte [Kraken.Labels] (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s) {r : BitVec 64 × Nat}
+theorem rod_byte [Kraken.Labels] (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s) {r : BitVec 64 × Nat}
     (hr : r ∈ buildRod)
     (hm : Mapped m0.dmem r.1 r.2) (hq : InRange r.1 r.2 q) :
     JobByte S σ0 T pool wp cell sc m0 l σ s q ∧ ¬ InRange (rspOf m0) 2888 q ∧ ¬ LooseF σ0 T sc fr m0 q ∧
@@ -145,8 +145,8 @@ theorem rod_byte [Kraken.Labels] (h : BuildPre rt S σ0 T pool wp cell tb sc pro
 
 omit [Host] in
 /-- **The constants that `run`'s claims read**, at any point. -/
-theorem tables_at [Kraken.Labels] (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s) :
+theorem tables_at [Kraken.Labels] (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s) :
     ProverAsm.Witness.X64.Lanes.TablesIn s.dmem rdTables ∧ ∀ t ∈ rdTables, ∀ q, InRange (tableAddr t) t.2.1.length q →
       JobByte S σ0 T pool wp cell sc m0 l σ s q ∧ ¬ InRange (rspOf m0) 2888 q ∧ ¬ LooseF σ0 T sc fr m0 q := by
   have key : ∀ t ∈ rdTables, ProverAsm.Statement.TableAt m0 S (t.1, t.2.1) ∧ (tableAddr t, t.2.1.length) ∈ buildRod :=
@@ -179,9 +179,9 @@ theorem tables_at [Kraken.Labels] (h : BuildPre rt S σ0 T pool wp cell tb sc pr
 
 omit [Host] in
 /-- **The facts of `run`'s job**, with `Sd` bytes of stack a claim, of which the C library gets `S''`. -/
-theorem run_facts [Kraken.Labels] {S'' Sd : Nat} (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem run_facts [Kraken.Labels] {S'' Sd : Nat} (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
-    (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s)
+    (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s)
     {inp col pad : BitVec 64} {nInputs nLog padLen : Nat} (hn : 9 ≤ nLog)
     (R : RunIn S σ0 T pool wp cell sc m0 l fr σ (env3 (rspOf m0) inp col pad nInputs nLog padLen) s)
     (hS : S'' + 2728 ≤ Sd) (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S'' + 1328) {e : RunEnv}

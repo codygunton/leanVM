@@ -61,18 +61,18 @@ structure PadAt [Kraken.Labels] (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 :
 
 /-- **The facts at D3's start**: `build`'s windows, the rows' numbers, the padding `Vec`: none (its capacity's word
 `-1`), or `PadAt` with its pointer for D3 (ghost 209) and in R13 (ghost 211). -/
-def PD [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+def PD [Host] (cold : Option Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (a : BuildArgs) (cd : Nat) (tb : BitVec 64)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ L, RowsAt a L g ∧ (g 206 = BitVec.allOnes 64 ∧ ¬ Past3 a L ∧ PV rt S σ0 T pool wp cell sc a cd tb m0 noX g d ∨
-    (g 209 = g 207 ∧ g 211 = g 207) ∧ Past3 a L ∧ PV rt S σ0 T pool wp cell sc a cd tb m0 (PadAt σ0 T sc m0 g) g d)
+  ∃ L, RowsAt a L g ∧ (g 206 = BitVec.allOnes 64 ∧ ¬ Past3 a L ∧ PV cold rt S σ0 T pool wp cell sc a cd tb m0 noX g d ∨
+    (g 209 = g 207 ∧ g 211 = g 207) ∧ Past3 a L ∧ PV cold rt S σ0 T pool wp cell sc a cd tb m0 (PadAt σ0 T sc m0 g) g d)
 
 end
 
 public section
 
 section
-variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
     {a : BuildArgs} {k cd : Nat}
   {m0 : MachineData} {g g' : Nat → BitVec 64} {st st1 : MachineState} {A : Cut2} {P : (Nat → BitVec 64) → MachineData →
       Prop} {L : Nat}
@@ -92,14 +92,15 @@ theorem winsAt_of_eq {d d' : DataMem} {wa : BitVec 64} {ba : BufAddrs} {wins : A
 
 /-- **The facts across a walk** that writes the frame and `IN_TASK`: the bytes that the runtime could give at the start
 stay. -/
-theorem PV.keep (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hA : AtT cd m0 A P g st)
+theorem PV.keep (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hA : AtT cd m0 A P g st)
     (hrs : A.rs = rsE)
-    (hp : PV rt S σ0 T pool wp cell sc a cd tb m0 X g st.data) {lS : SState} (hm : Match (A.envAt cd g st.data) lS
+    (hp : PV cold rt S σ0 T pool wp cell sc a cd tb m0 X g st.data) {lS : SState} (hm : Match (A.envAt cd g st.data) lS
     st1.data)
     (hw : writesWithin lS limF = true) (he : ∀ j < 200, g' j = g j) (h204 : g' 204 = g 204)
     (hX : ∀ σ ba b, (∀ q, LooseF σ0 T sc [] m0 q → st1.data.dmem.get? q = st.data.dmem.get? q) → X σ ba b st.data →
     X' σ ba b st1.data) :
-    PV rt S σ0 T pool wp cell sc a cd tb m0 X' g' st1.data := by
+    PV cold rt S σ0 T pool wp cell sc a cd tb m0 X' g' st1.data := by
   obtain ⟨hB, b, wins, h1, h2, h3, h4, σ, ba, hP, hb, hx⟩ := hp
   have h56 : g 56 = tb + addrOf inTaskDtpoffLabel := hB.base.2.2.2.1
   have hk := hm.kept_ro hA.wf
@@ -122,7 +123,8 @@ theorem PV.keep (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) 
           hX σ ba b hl hx⟩
 
 /-- **The `Blocks`' length** (ghost 29). -/
-theorem blocks_len (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64} {d : MachineData}
+theorem blocks_len (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
+    {d : MachineData}
     (hB : PB cd it m0 g d) :
     g 29 = BitVec.ofNat 64 a.blocks.size ∧ a.blocks.size ≤ 2 ^ 57 := by
   obtain ⟨-, -, -, -, hσ, -⟩ := hB
@@ -177,9 +179,10 @@ theorem kept_exec [Kraken.Labels] {it : BitVec 64} : (proveBuildLoc.exec m0, 296
     (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self)))))
 
 /-- **The execution's `KECCAK` rows' count** (`240` into it) is the trace's, as at the start. -/
-theorem keccak_len (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {d : MachineData}
+theorem keccak_len (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    {d : MachineData}
     {l : Nat → BitVec 64 × Nat} {σ : RtState} (h18 : g 18 = proveBuildLoc.exec m0)
-    (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l [] (fun _ ↦ False) σ d) :
+    (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l [] (fun _ ↦ False) σ d) :
     (Sym.load 1 240 8).eval (c1790.envAt cd g d) = BitVec.ofNat 64 a.trace.keccak.size := by
   have hu : UsizeAt m0.dmem (off (off (off (proveBuildLoc.exec m0) 56) 160) 24) a.trace.keccak.size :=
     h.args.1.2.2.2.2.2.1.2.2.2.2.2.1.2.1
@@ -219,8 +222,8 @@ theorem keccak_len (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m
   exact ProverX64V3Clmul.Mle.EqEval.load_of_wordAt' hw
 
 /-- The rows' numbers' ghosts from a leaf's. -/
-theorem rowsAt_of (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {d : MachineData}
-    (hB : BaseK T cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g d)
+theorem rowsAt_of (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {d : MachineData}
+    (hB : BaseK (threadsOf cold T) cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g d)
     {E : Env} (hv : E.vars = g) (h58 : stepsOf a ≤ 2 ^ 58) {lf : Leaf} (hc : AllOf (fun p : SBool × Bool ↦
     p.1.eval E = p.2) lf.conds)
     (c1 : lf.conds.contains (eqR, false) = true) (c2 : lf.conds.contains (eqE, false) = true) (he : g' 29 = g 29)

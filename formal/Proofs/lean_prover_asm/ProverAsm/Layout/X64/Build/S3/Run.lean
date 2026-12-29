@@ -23,17 +23,17 @@ set_option Elab.async false
 public section
 
 section
-variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
     {a : BuildArgs} {k cd : Nat}
   {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
   {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **D3's start** with its facts, or a stop. -/
-@[expose] def At1856 (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat)
+@[expose] def At1856 (Stp : MachineState → Prop) (cold : Option Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat)
     (pool wp cell : BitVec 64) (sc : Scratches)
     (a : BuildArgs) (cd : Nat)
     (tb : BitVec 64) (m0 : MachineData) (st : MachineState) : Prop :=
-  (∃ g, AtT cd m0 c1856 (PD rt S σ0 T pool wp cell sc a cd tb m0) g st) ∨ Stp st
+  (∃ g, AtT cd m0 c1856 (PD cold rt S σ0 T pool wp cell sc a cd tb m0) g st) ∨ Stp st
 
 omit [Host] in
 theorem tgtE_cases {i : Nat} {t : Tgt} (h : tgtE i = some t) :
@@ -45,9 +45,10 @@ theorem tgtE_cases {i : Nat} {t : Tgt} (h : tgtE i = some t) :
   · cases h
 
 /-- **From `block_lanes_into`'s return** to D3's start. -/
-theorem padr_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (hA : AtT cd m0 c1829 (PL rt S σ0 T pool wp cell sc a cd tb m0) g st) :
-    Eventually (step1 Host.exe) (At1856 Stp rt S σ0 T pool wp cell sc a cd tb m0) st := by
+theorem padr_step (hp : Placed code cd) (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S)
+    (hA : AtT cd m0 c1829 (PL cold rt S σ0 T pool wp cell sc a cd tb m0) g st) :
+    Eventually (step1 Host.exe) (At1856 Stp cold rt S σ0 T pool wp cell sc a cd tb m0) st := by
   obtain ⟨L, hR, h215, hpast, hV⟩ := hA.p
   refine AtT.walk hp hA padr_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
   unfold chkQ at hc
@@ -118,10 +119,11 @@ theorem padr_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb
       rcases hs with hs | hs <;> cases hs
 
 /-- **From the windows' end** to D3's start. -/
-theorem end_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
+theorem end_step (hp : Placed code cd) (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hSr : Sr + 8 ≤ S)
     (hbl : BlockLanesS Stp rt Sr)
-    (hA : AtT cd m0 c1790 (PV rt S σ0 T pool wp cell sc a cd tb m0 noX) g st) :
-    Eventually (step1 Host.exe) (At1856 Stp rt S σ0 T pool wp cell sc a cd tb m0) st := by
+    (hA : AtT cd m0 c1790 (PV cold rt S σ0 T pool wp cell sc a cd tb m0 noX) g st) :
+    Eventually (step1 Host.exe) (At1856 Stp cold rt S σ0 T pool wp cell sc a cd tb m0) st := by
   have hS8 : 8 ≤ S := by omega
   refine AtT.walk hp hA pad_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
   unfold chkP at hc
@@ -188,10 +190,11 @@ theorem end_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb 
 
 /-- **S3: from D2's end (1552) to D3's start (1856)**, or a stop: `build`'s windows, the rows' numbers, the padding
 block's lanes. -/
-theorem s3_run (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
+theorem s3_run (hp : Placed code cd) (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hSr : Sr + 8 ≤ S)
     (hbl : BlockLanesS Stp rt Sr)
-    (hA : AtT cd m0 c1552 (PSk rt S σ0 T pool wp cell sc a cd tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
-    Eventually (step1 Host.exe) (At1856 Stp rt S σ0 T pool wp cell sc a cd tb m0) st :=
+    (hA : AtT cd m0 c1552 (PSk cold rt S σ0 T pool wp cell sc a cd tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
+    Eventually (step1 Host.exe) (At1856 Stp cold rt S σ0 T pool wp cell sc a cd tb m0) st :=
   Eventually.bind (wins_run (Stp := Stp) hp h (by omega) hA) fun _ hx ↦ hx.elim (fun ⟨_, hA⟩ ↦ end_step hp h hSr hbl hA)
       fun hx ↦
       .done _ (.inr hx)

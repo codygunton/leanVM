@@ -221,14 +221,16 @@ theorem word_at {m : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop} {H : (N
 theorem pool_pb (hT : 2 ≤ T) {q : BitVec 64} (hq : InRange pool poolBytes q) : PoolBytes σ0 T pool wp cell sc.tbs m0.dmem q :=
   .inl (.inl ⟨hT, .inl hq⟩)
 
-theorem inFrag_of (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {q : BitVec 64} (hq : InRange (rspOf m0) 2888 q) :
+theorem inFrag_of (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {q : BitVec 64}
+    (hq : InRange (rspOf m0) 2888 q) :
     Fragment.InFrag m0 2888 q := by
   rw [h.frame.inFrag_iff]
   have := (Sym.inRange_iff h.frame.2.1).mp hq
   omega
 
 /-- **The publication**, from the cut. -/
-theorem pub_walk (hp : Placed code k) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hT : 2 ≤ T)
+theorem pub_walk (hp : Placed code k) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S) (hT : 2 ≤ T)
     (hA : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 cP (PD rt S σ0 T k tb (tb + addrOf inTaskDtpoffLabel) m0) g st)
     {σ' : RtState} (hr : Along rt S σ0 (tb + addrOf inTaskDtpoffLabel) m0 σ' st.data) (hdf : st.data.df = false) :
     Eventually (step1 Host.exe) (PubEnd k pool (rspOf m0) (g 22) (tasksS.eval (cP.envAt k g st.data)) st.data.dmem) st := by
@@ -266,7 +268,8 @@ theorem pub_walk (hp : Placed code k) (h : BuildPre rt S σ0 T pool wp cell tb s
   exact BitVec.add_zero _
 
 section
-variable {o : MachineState} {t : BitVec 64} {σ' : RtState} (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hT : 2 ≤ T)
+variable {o : MachineState} {t : BitVec 64} {σ' : RtState} (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc
+    proveBuildLoc a m0) (hT : 2 ≤ T)
   (R : PubEnd k pool (rspOf m0) (g 22) t st.data.dmem o)
 include h R
 
@@ -350,7 +353,8 @@ theorem pub_frame (hA : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 cP (
 end
 
 /-- **The publication reaches the opening**, with two threads or more. -/
-theorem pub_open (hp : Placed code k) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hT : 2 ≤ T)
+theorem pub_open (hp : Placed code k) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S) (hT : 2 ≤ T)
     (hA : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 cP (PD rt S σ0 T k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (fun o ↦ ∃ σ', Along rt S σ0 (tb + addrOf inTaskDtpoffLabel) m0 σ' st.data ∧
       AtOpen k rt σ0 T pool wp cell sc a m0 σ' (g 22) (nOf g) o ∧

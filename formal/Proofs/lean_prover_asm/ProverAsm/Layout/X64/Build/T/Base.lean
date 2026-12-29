@@ -24,7 +24,7 @@ open ProverAsm.Commit.X64.Keep (ksAt_agree)
 public section
 
 section
-variable [Host] {σ0 σ σ' : RtState} {T k : Nat} {a : BuildArgs} {tb it : BitVec 64} {m0 d d' : MachineData}
+variable [Host] {σ0 σ σ' : RtState} {T k : Nat} {cold : Option Nat} {a : BuildArgs} {tb it : BitVec 64} {m0 d d' : MachineData}
     {g g' : Nat → BitVec 64}
 
 /-- The caller's frame word `472(%rsp)` (the prover's `&public_input`), which the build keeps. -/
@@ -33,11 +33,11 @@ variable [Host] {σ0 σ σ' : RtState} {T k : Nat} {a : BuildArgs} {tb it : BitV
 /-- **`BaseE`, and the caller's word at ghost 91.** -/
 structure BaseK (T k : Nat) (a : BuildArgs) (tb it : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop
-    extends BaseE T k a tb it m0 g d where
+    extends BaseE (threadsOf cold T) k a tb it m0 g d where
   pub : g 91 = pubW m0
 
-theorem BaseE.keep (hB : BaseE T k a tb it m0 g d) (he : ∀ j < 200, g' j = g j) (hdf : d'.df = d.df)
-    (hs : ∀ q, InRange (gbOf g).1 (gbOf g).2 q → d'.dmem.get? q = d.dmem.get? q) : BaseE T k a tb it m0 g' d' := by
+theorem BaseE.keep (hB : BaseE (threadsOf cold T) k a tb it m0 g d) (he : ∀ j < 200, g' j = g j) (hdf : d'.df = d.df)
+    (hs : ∀ q, InRange (gbOf g).1 (gbOf g).2 q → d'.dmem.get? q = d.dmem.get? q) : BaseE (threadsOf cold T) k a tb it m0 g' d' := by
   obtain ⟨⟨b1, b2, b3, b4, b5, b6⟩, c1, c2, c3, c4, c5, c5', c6, c7, c8, c9⟩ := hB
   refine ⟨⟨hdf.trans b1, by rw [he 18 (by omega)]; exact b2, by rw [he 19 (by omega)]; exact b3, by
       rw [he 56 (by omega)]; exact b4,
@@ -58,15 +58,15 @@ theorem BaseE.keep (hB : BaseE T k a tb it m0 g d) (he : ∀ j < 200, g' j = g j
   have hlt : 8 * i + j < 8 * (g 26).toNat := by unfold nOf at hi; omega
   exact inR _ hlt
 
-theorem BaseK.keep (hB : BaseK T k a tb it m0 g d) (he : ∀ j < 200, g' j = g j) (hdf : d'.df = d.df)
-    (hs : ∀ q, InRange (gbOf g).1 (gbOf g).2 q → d'.dmem.get? q = d.dmem.get? q) : BaseK T k a tb it m0 g' d' :=
+theorem BaseK.keep (hB : BaseK (threadsOf cold T) k a tb it m0 g d) (he : ∀ j < 200, g' j = g j) (hdf : d'.df = d.df)
+    (hs : ∀ q, InRange (gbOf g).1 (gbOf g).2 q → d'.dmem.get? q = d.dmem.get? q) : BaseK (threadsOf cold T) k a tb it m0 g' d' :=
   ⟨hB.toBaseE.keep he hdf hs, (he 91 (by omega)).trans hB.pub⟩
 
 /-- **D2's end's facts** (`PS`), with the caller's word. -/
-@[expose] def PSk (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+@[expose] def PSk (cold : Option Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (a : BuildArgs) (k : Nat)
     (tb it : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PS rt S σ0 T pool wp cell sc a k tb it m0 g d ∧ g 91 = pubW m0
+  PS cold rt S σ0 T pool wp cell sc a k tb it m0 g d ∧ g 91 = pubW m0
 
 end
 
