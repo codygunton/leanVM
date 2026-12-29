@@ -227,7 +227,7 @@ theorem first_pass (hp : NativeRustcX64.Placed code k) (hpT : NativeRustcX64.Pla
       (fun i hi ↦ by rw [hm2]; exact hpool1 hT _ ⟨hT, .inl (inRange_ofLt hi)⟩)
       (hx.runs hpT hd h208 h hT (hm2 ▸ H.env _))).mono fun st3 h3 ↦ h3.imp_right fun ⟨hpc3, ho⟩ ↦ ?_
     obtain ⟨hrsp3, hdf3, -, hfr3, -⟩ := id ho
-    obtain ⟨σ', l', dm, hr3, hrt3, htl3, hN3, hby3⟩ := ho.effect h.ctx hT
+    obtain ⟨σ', l', dm, hr3, hrt3, htl3, -, hN3, hby3⟩ := ho.effect h.ctx hT
     have hfr4 : FWords F.R F.d st3.data.dmem := hW3.trans fun o ho ↦
       hfr3 _ (by omega) (by
         show o < 80 ∨ 80 + 8 ≤ o

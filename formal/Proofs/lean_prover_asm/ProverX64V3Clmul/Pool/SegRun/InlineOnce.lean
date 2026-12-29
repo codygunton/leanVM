@@ -58,7 +58,7 @@ theorem cell_inline (L : LoneLib rt (F.tbs 0)) (hop : NativeRustcX64.Placed Prov
     rcases hj.at_ q hq with hin | hS
     · obtain ⟨o, ho, rfl⟩ := range_exists hin
       rw [ProverAsm.Runtime.add_ofNat_add_ofNat]
-      obtain ⟨e, hs⟩ := h.frame_byte (o := 448 + o) (by omega)
+      obtain ⟨e, hs⟩ := h.frame_byte (o := 24 + o) (by omega)
       exact ⟨near (h.stk_off hs).1, (h.stk_off hs).2, fun hx ↦ by have := (hstk hx).2; omega⟩
     · exact ⟨near hS.m, hS.off, fun hx ↦ hS.stk (hstk hx).1⟩
   have hWJ : ∀ {q}, W c q ∨ O.A q → J q := fun hq ↦ (hj.wrJ _ (hj.wr c _ hq)).1

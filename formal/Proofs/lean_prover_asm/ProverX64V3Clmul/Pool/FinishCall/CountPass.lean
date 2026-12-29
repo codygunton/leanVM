@@ -277,7 +277,7 @@ theorem Mid.job (hc : F.CntIn rs) (h : F.PassCtx rt) : (F.move σa F.lines da).J
   have mv : ∀ {q}, F.Still q → (F.move σa F.lines da).Still q := fun hq ↦ hq.move M.reach
   have hL8 : 8 * F.L < 2 ^ 64 := by have := hc.outNw; omega
   have hF := h.stack.frame
-  have rd : ∀ q, (F.cntL b).Reads q → InRange (F.R + BitVec.ofNat 64 448) 2000 q ∨ InRange b (8 * F.L) q := fun q hq ↦ by
+  have rd : ∀ q, (F.cntL b).Reads q → InRange (F.R + BitVec.ofNat 64 24) 2424 q ∨ InRange b (8 * F.L) q := fun q hq ↦ by
     rcases Cnt.cntReads hL8 hq with ⟨o, h1, h2, hin⟩ | hq
     · refine .inl ?_
       have hhi := hF.hi
@@ -403,7 +403,7 @@ theorem Mid.runs {b : BitVec 64} {σa : RtState} {da : DataMem} (M : F.Mid rt σ
     (hpC : NativeRustcX64.Placed Execute.FinishClosure2Closure0.code kc) (hd : ClaimDrains rt F.Sd F.cell F.off) (h56 : 56 ≤ F.Sd)
     (hc : F.CntIn rs) (h : F.PassCtx rt) (hT : 2 ≤ F.T) (hinv : CountsInv (F.cntL b) da) (hnw : CountsNoWrap (F.cntL b)) :
     (F.move σa F.lines da).JobRuns rt (F.cntJob b) 128 da ((F.move σa F.lines da).Effect (countsTask F.tot F.seg F.L F.P) ((F.P + 4096 - 1) / 4096)) :=
-    fun {o m slot priv out J₀ I} P _ hrdi hA hJ ↦ by
+    fun {o m slot priv out J₀ I} P hrspm hrdi hA hJ ↦ by
   have hG := M.ctx h
   have hj := M.job hc h
   have hF := h.stack.frame
@@ -421,7 +421,7 @@ theorem Mid.runs {b : BitVec 64} {σa : RtState} {da : DataMem} (M : F.Mid rt σ
     hj.job_free hG hT (.inl hr) (.inl (.inr (.inr (.inr (.inl (inRange_ofLt hi))))))
   refine Eventually.mono (FinishCounts.counts_dispatch hpC hd h56 (C := F.cntL b) (vt := addrOf Cnt.cntVt) hA hinv1 hc.apart hnw hcell hJ)
     fun _ h1 ↦ h1.imp_right fun ⟨hpc, hI, hw, ⟨σ', l', hE⟩, hk⟩ ↦
-      ⟨hpc, hI, hw, ⟨σ', l', P.effect hrdi (fun d _ hq ↦ Cnt.countsRun_off hc.apart d hq) hE⟩, hk⟩
+      ⟨hpc, hI, hw, ⟨σ', l', SiteG.Pub.effect hG hj hT P hrspm hrdi (fun d _ hq ↦ Cnt.countsRun_off hc.apart d hq) hE⟩, hk⟩
 
 /-- `IN_TASK`'s address read into RAX, by a walk of one load. -/
 theorem load_it (hp : NativeRustcX64.Placed code k) (h : F.PassCtx rt) {a z : Nat} {S0 : SState}
@@ -486,7 +486,7 @@ theorem count_pass (hp : NativeRustcX64.Placed code k) (hpC : NativeRustcX64.Pla
     rcases h4 with h4 | ⟨hpc4, ho⟩
     · exact .done _ (.inl h4)
     obtain ⟨hrsp4, hdf4, -, hfr4, -⟩ := id ho
-    obtain ⟨σ2, l2, dm, hr4, hrt4, htl4, hN4, hb4⟩ := ho.effect hG hT
+    obtain ⟨σ2, l2, dm, hr4, hrt4, htl4, -, hN4, hb4⟩ := ho.effect hG hT
     have hC := M.out hc h hr4 hrt4 htl4 hN4 hb4 hfr4
     refine (load_it hp h Cnt.cT_eq Cnt.cT_S hpc4 hrsp4 (fun i hi ↦ ?_) (M.wIt.of_agree fun i hi ↦ ?_)).mono
       fun st5 ⟨hpc5, hrsp5, hrax5, hdf5, hm5⟩ ↦ .inr ⟨hpc5, hrsp5, hrax5, hdf5.trans hdf4, σ2, l2, reg st2.data .rax, by rw [hm5]; exact hC⟩

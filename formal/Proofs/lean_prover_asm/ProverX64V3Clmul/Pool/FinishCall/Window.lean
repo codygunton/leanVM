@@ -148,6 +148,10 @@ end
 theorem atStop_ok [Kraken.Labels] : StopsOk AtStop :=
   ⟨fun _ h ↦ h, .inr fun _ h ↦ ⟨resumeUnwindLabel, by decide, h⟩⟩
 
+/-- The passes' claims have no stop. -/
+theorem noStop_ok [Kraken.Labels] : StopsOk (fun _ ↦ False) :=
+  ⟨fun _ h ↦ h.elim, .inl fun _ h ↦ h.elim⟩
+
 #guard_axioms Window.quiet
 #guard_axioms Window.out
 
