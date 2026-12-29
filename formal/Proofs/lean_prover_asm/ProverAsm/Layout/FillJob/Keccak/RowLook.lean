@@ -70,12 +70,17 @@ def valsOk (σ : List (Nat × Sym)) (K : List (Sym × Val)) (T : List (Nat × Va
 /-- The address of word `x` past the buffer `b`. -/
 def wordS (b x : Sym) : Sym := .bin .add .W64 b (.bin .mul .W64 x (.lit 8))
 
+/-- A panic at a bound check of `TABLES`' buffers: the length read is above the index. -/
+def tblStop (e hi : Sym) (l : Leaf) : Bool :=
+  (l.conds.contains (.cmp .eq .W32 hi (.lit 0), true) && l.conds.contains (leS (.load 5 16 8) e, true)) ||
+    l.conds.contains (leS (.load 5 16 8) (loIx e), true) || l.conds.contains (leS (.load 5 40 8) hi, true)
+
 /-- **A leaf of a lookup's walk** from `A`: the next index `e`, its high half `hi`, `gpow`'s length `ln`. -/
 def lkLeaf (A : Cut2) (K : List (Sym × Val)) (e hi ln : Sym) (N : Nx) (l : Leaf) : Bool :=
   match l.stop with
   | .call _ r => l.conds.contains (onceS, true) && Nat.beq A.ret r
   | .at n =>
-    (stops.contains n && l.S.reg .rsp == some (.ptr 0 8)) ||
+    (stops.contains n && tblStop e hi l) ||
     (Nat.beq n N.G.i && (l.conds.contains (leS ln e, false) || l.conds.contains (gtS ln e, true)) &&
       rowEdgeOk (kσ A N.G l.S) A N.G l.S && valsOk (kσ A N.G l.S) K N.tG &&
       sv (kσ A N.G l.S) 28 == wordS (.var 43) e) ||
@@ -96,6 +101,9 @@ def lkChk (A : Cut2) (K : List (Sym × Val)) (e hi ln : Sym) (N : Nx) (lv : List
 
 section
 variable [Kraken.Labels]
+
+/-- No more facts of the frame. -/
+abbrev noF : Nat → (Nat → BitVec 64) → MachineData → Prop := fun _ _ _ => True
 
 /-- The 8 bytes at ghost `x` hold `w`. -/
 def Ld8 (x : Nat) (w : BitVec 64) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
@@ -241,6 +249,21 @@ theorem table_at (hJ : Start J) {A : Cut2} (hcA : RCut A) {g g' : Nat → BitVec
     rw [this]
     exact congrArg some (toBytes_getElem _ (by rw [length_toBytes]; exact hu))
 
+/-- `TABLES`' tables have `2 ^ 16` words. -/
+theorem table_len (hJ : Start J) {A : Cut2} (hcA : RCut A) {g : Nat → BitVec 64} {st : MachineState}
+    (hC : Common J g st.data) {kk : Nat} (hk : kk < 2) :
+    (A.envAt k g st.data).load 5 (24 * kk + 16) 8 = BitVec.ofNat 64 (2 ^ 16) := by
+  obtain ⟨hmem, hb, -⟩ : FillTables .keccak J.y J.a J.tb J.m0.dmem := hJ.pre.2.1.2.2.2.2.2.2.2.2.1
+  obtain ⟨-, -, -, h3 | ⟨-, hbs⟩⟩ := hmem
+  · exact absurd (h3.2.symm.trans hb) (by decide)
+  obtain ⟨buf, cap, -, -, hl, -⟩ := hbs kk hk
+  have hl' : UsizeAt J.m0.dmem (off (addrOf gPowTablesLabel) (24 * kk + 16)) (BitVec.ofNat 64 (2 ^ 16)).toNat := hl
+  have hu : UsizeAt st.data.dmem (off (addrOf gPowTablesLabel) (24 * kk + 16)) (BitVec.ofNat 64 (2 ^ 16)).toNat :=
+    usizeAt_agree hl' fun i hi => by
+      rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact BlockMem.reads hJ.pre hJ.s8 hC.1.1 (.inl (fillReads_of_T56 (inRange_off _ (by omega))))
+  exact tables_load hcA.k (hC.2.2 22 (by decide)) hu rfl
+
 omit [Host] in
 /-- The test `x / 2^16 = 0` on the high half. -/
 theorem hi0_eval [Kraken.Labels] {env : Env} {hi : Sym} {x : Nat} (hh : hi.eval env = BitVec.ofNat 64 (x / 2 ^ 16))
@@ -267,10 +290,32 @@ theorem look_to (hJ : Start J) {A B : Cut2} (hcA : RCut A) (hcB : RCut B)
   row_edge hJ hcA hcB hA hR hm hpc le_rfl h hnew ⟨j, (rowEdge (B := B) hJ hcA hA hR hm h).row, fun p hp =>
     hK (sv _ p.1, p.2) (List.contains_iff_mem.mp (List.all_eq_true.mp hT p hp)), hX, hF⟩
 
-/-- **A lookup's step**: from the `i`-th `g_at`'s cut `A` at `ph` to a panic or a cut of the next lookup, given that the
+/-- **The word a lookup's cut holds**, as the code stores it. -/
+theorem ph_eval {A : Cut2} {ph : Ph} {g : Nat → BitVec 64} {d : MachineData} {j i : Nat}
+    (h25 : ph = .M ∨ ph = .N ∨ (∃ v, ph = .R v ∧ prodOk v = true) ∨
+      ((ph = .G ∨ ph = .Z) ∧ A.rs[25]? = some (28, 8))) (hF : ph.F (J.val j (.gw i)) g d) :
+    ∀ p ∈ ph.res (.gw i), p.1.eval (A.envAt k g d) = J.val j p.2 := by
+  have load : Ld8 28 (J.val j (.gw i)) g d → A.rs[25]? = some (28, 8) →
+      ∀ p ∈ [((Sym.load 25 0 8), Val.gw i)], p.1.eval (A.envAt k g d) = J.val j p.2 := fun hl h25 p hp => by
+    obtain rfl := List.mem_singleton.mp hp
+    exact load8_of_bytes fun u hu => by rw [base_of h25, Nat.zero_add]; exact hl u hu
+  rcases h25 with rfl | rfl | ⟨v, rfl, hv⟩ | ⟨hph, h25⟩
+  · intro p hp
+    obtain rfl := List.mem_singleton.mp hp
+    exact (redS_eval _ _ _).trans hF
+  · exact fun p hp => absurd hp List.not_mem_nil
+  · intro p hp
+    obtain rfl := List.mem_singleton.mp hp
+    obtain ⟨a, b, h1, h2, h3, h4, h5⟩ := hF
+    exact (prod_eval hv h1 h2 h3 h4).trans h5
+  · rcases hph with rfl | rfl
+    · exact load hF h25
+    · exact load hF h25
+
+/-- **A lookup's step**: from the `i`-th `g_at`'s cut `A` at `ph` to a cut of the next lookup, given that the
 walk passes `lkChk`, with `rx` more expressions whose values `X` gives, and that its leaves at the next lookup's cuts
 turn the facts `X` into `X'`. -/
-theorem look_step (hJ : Start J) (hstop : ∀ d ∈ stops, StopAt shape J k d) {A : Cut2} {i : Nat}
+theorem look_step (hJ : Start J) {A : Cut2} {i : Nat}
     {T : List (Nat × Val)} {X X' : Nat → (Nat → BitVec 64) → MachineData → Prop} {ph : Ph} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k J.m0 8 J.Out H0 A (LkAt J i T X ph) g st)
     (h25 : ph = .M ∨ ph = .N ∨ (∃ v, ph = .R v ∧ prodOk v = true) ∨
@@ -279,13 +324,12 @@ theorem look_step (hJ : Start J) (hstop : ∀ d ∈ stops, StopAt shape J k d) {
     true)
     (hrx : ∀ j, RowIn J j g st.data → X j g st.data → ∀ p ∈ rx, p.1.eval (A.envAt k g st.data) = J.val j p.2)
     (hX : ∀ j, RowIn J j g st.data → Vals J j T g → X j g st.data → (∀ p ∈ ph.res (.gw i),
-      p.1.eval (A.envAt k g st.data) = J.val j p.2) → ∀ l ∈ lv, (∃ n ∈ [N.G.i, N.T.i, N.Z.i], l.stop = .at n) → ∀ d,
-      Match (A.envAt k g st.data) l.S d → ∀ σ, (∀ x ∈ rKeep, gOf σ (A.envAt k g st.data) x = g x) →
-      X' j (gOf σ (A.envAt k g st.data)) d)
+      p.1.eval (A.envAt k g st.data) = J.val j p.2) → ∀ l ∈ lv, ∀ B ∈ [N.G, N.T, N.Z], l.stop = .at B.i → ∀ d,
+      Match (A.envAt k g st.data) l.S d → X' j (gOf (kσ A B l.S) (A.envAt k g st.data)) d)
     (hwalk : AllOf (fun lf => lf.stop.RetOk (A.envAt k g st.data) k) lv → ∀ {R : MachineState → Prop},
       AllOf (fun lf => ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually (J.tr shape) R st') lv →
       Eventually (J.tr shape) R st) :
-    Eventually (J.tr shape) (fun st' => AtStop st' ∨ ∃ g', g' 50 = g 50 ∧ AtNx J k N X' g' st') st := by
+    Eventually (J.tr shape) (fun st' => ∃ g', g' 50 = g 50 ∧ AtNx J k N X' g' st') st := by
   obtain ⟨j, hR, hT, hx, hF⟩ := hA.p
   simp only [lkChk, Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem, Bool.or_eq_true] at hchk
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hcA, hcG⟩, hcT⟩, hcZ⟩, hrG⟩, hrZ⟩, hrT⟩, he⟩, hln⟩, hhi⟩, hall⟩ := hchk
@@ -293,23 +337,7 @@ theorem look_step (hJ : Start J) (hstop : ∀ d ∈ stops, StopAt shape J k d) {
   have hcG : RCut N.G := hcG
   have hcT : RCut N.T := hcT
   have hcZ : RCut N.Z := hcZ
-  have hres : ∀ p ∈ ph.res (.gw i), p.1.eval (A.envAt k g st.data) = J.val j p.2 := by
-    have load : Ld8 28 (J.val j (.gw i)) g st.data → A.rs[25]? = some (28, 8) →
-        ∀ p ∈ [((Sym.load 25 0 8), Val.gw i)], p.1.eval (A.envAt k g st.data) = J.val j p.2 := fun hl h25 p hp => by
-      obtain rfl := List.mem_singleton.mp hp
-      exact load8_of_bytes fun u hu => by rw [base_of h25, Nat.zero_add]; exact hl u hu
-    rcases h25 with rfl | rfl | ⟨v, rfl, hv⟩ | ⟨hph, h25⟩
-    · intro p hp
-      obtain rfl := List.mem_singleton.mp hp
-      exact (redS_eval _ _ _).trans hF
-    · exact fun p hp => absurd hp List.not_mem_nil
-    · intro p hp
-      obtain rfl := List.mem_singleton.mp hp
-      obtain ⟨a, b, h1, h2, h3, h4, h5⟩ := hF
-      exact (prod_eval hv h1 h2 h3 h4).trans h5
-    · rcases hph with rfl | rfl
-      · exact load hF h25
-      · exact load hF h25
+  have hres := ph_eval (k := k) h25 hF
   have hK := known_eval hJ hcA hA hR hT (r := rx ++ ph.res (.gw i)) fun p hp =>
     (List.mem_append.mp hp).elim (hrx j hR hx p) (hres p)
   have hev : e.eval (A.envAt k g st.data) = BitVec.ofNat 64 (J.ix j N.i) := hK _ he
@@ -346,9 +374,25 @@ theorem look_step (hJ : Start J) (hstop : ∀ d ∈ stops, StopAt shape J k d) {
       rw [hr] at hs
       have hpc : st'.pc = Host.addrOf (k + n) := hs
       simp only [Bool.or_eq_true, Bool.and_eq_true, Nat.beq_eq, beq_iff_eq, List.contains_iff_mem] at h
-      rcases h with ((⟨hd, hrsp⟩ | ⟨⟨⟨⟨rfl, hcd⟩, hed⟩, hv⟩, h28⟩) | ⟨⟨⟨⟨⟨rfl, hcd⟩, h16⟩, hed⟩, hv⟩, h28⟩) |
+      rcases h with ((⟨-, hts⟩ | ⟨⟨⟨⟨rfl, hcd⟩, hed⟩, hv⟩, h28⟩) | ⟨⟨⟨⟨⟨rfl, hcd⟩, h16⟩, hed⟩, hv⟩, h28⟩) |
         ⟨⟨⟨⟨⟨rfl, hcd⟩, hed⟩, hv⟩, h28⟩, h29⟩
-      · exact (stop_leaf hJ.pre hJ.s8 hcA.k hA hm hrsp (hstop n hd) hpc).monoR fun _ h => .inl h
+      · exfalso
+        have l0 : (Sym.load 5 16 8).eval (A.envAt k g st.data) = BitVec.ofNat 64 (2 ^ 16) :=
+          table_len hJ hcA hR.com (kk := 0) (by decide)
+        have l1 : (Sym.load 5 40 8).eval (A.envAt k g st.data) = BitVec.ofNat 64 (2 ^ 16) :=
+          table_len hJ hcA hR.com (kk := 1) (by decide)
+        have hlo : (loIx e).eval (A.envAt k g st.data) = BitVec.ofNat 64 (J.ix j N.i % 2 ^ 16) :=
+          BitVec.eq_of_toNat_eq (by rw [loIx_eval hev, BitVec.toNat_ofNat,
+            Nat.mod_eq_of_lt (a := J.ix j N.i % 2 ^ 16) (by omega)])
+        simp only [tblStop, Bool.or_eq_true, Bool.and_eq_true, List.contains_iff_mem] at hts
+        rcases hts with (⟨h0, h1⟩ | h1) | h1
+        · have h16 := hi0_eval hhv hlt (hc _ h0)
+          have := of_decide_eq_true ((leCond_eval l0 hev (by decide) (by omega)).symm.trans (hc _ h1))
+          omega
+        · have := of_decide_eq_true ((leCond_eval l0 hlo (by decide) (by omega)).symm.trans (hc _ h1))
+          omega
+        · have := of_decide_eq_true ((leCond_eval l1 hhv (by decide) (by omega)).symm.trans (hc _ h1))
+          omega
       · -- `gpow[x]`'s load
         have hx' : J.ix j N.i < J.a.gpow.size := by
           rcases hcd with hcd | hcd
@@ -364,8 +408,8 @@ theorem look_step (hJ : Start J) (hstop : ∀ d ∈ stops, StopAt shape J k d) {
             some (Sym.byteOf (J.val j (.gw N.i)) u) := fun u hu => by
           rw [ea, BlockMem.reads hJ.pre hJ.s8 hE.row.com.1.1 (.inl (hby u hu).1)]
           exact (hby u hu).2
-        refine .done _ (.inr ⟨_, hE.keep 50 (by decide), .inl (look_to hJ hcA hcG hA hR hm hpc hK hed hv
-          (hX j hR hT hx hres l hl ⟨_, List.mem_cons_self .., hr⟩ _ hm _ hE.keep) (fun r hr b n hb => ?_) hby')⟩)
+        refine .done _ (⟨_, hE.keep 50 (by decide), .inl (look_to hJ hcA hcG hA hR hm hpc hK hed hv
+          (hX j hR hT hx hres l hl N.G List.mem_cons_self hr _ hm) (fun r hr b n hb => ?_) hby')⟩)
         obtain ⟨q, hq, rfl, rfl⟩ := drop25 hrG hr hb
         obtain ⟨rfl, rfl⟩ : r = 25 ∧ q = (28, 8) := by
           rcases h0 : r - 25 with _ | m
@@ -386,9 +430,10 @@ theorem look_step (hJ : Start J) (hstop : ∀ d ∈ stops, StopAt shape J k d) {
             (A.envAt k g st.data).load 5 (24 * 0 + 8) 8 + BitVec.ofNat 64 (8 * J.ix j N.i) := by
           rw [gOf_of_sv h28, wordS_eval (by rw [hev, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)])]
           rfl
-        refine .done _ (.inr ⟨_, hE.keep 50 (by decide), .inr (.inr (look_to hJ hcA hcZ hA hR hm hpc hK hed hv
-          (hX j hR hT hx hres l hl ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)), hr⟩ _ hm
-              _ hE.keep) (fun r hr b n hb => ?_) fun u hu => ?_))⟩)
+        refine .done _ (⟨_, hE.keep 50 (by decide), .inr (.inr (look_to hJ hcA hcZ hA hR hm hpc hK hed hv
+          (hX j hR hT hx hres l hl N.Z
+            (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) hr _ hm) (fun r hr b n hb => ?_) fun u
+                hu => ?_))⟩)
         · obtain ⟨q, hq, rfl, rfl⟩ := drop25 hrZ hr hb
           obtain ⟨rfl, rfl⟩ : r = 25 ∧ q = (28, 8) := by
             rcases h0 : r - 25 with _ | m
@@ -418,8 +463,8 @@ theorem look_step (hJ : Start J) (hstop : ∀ d ∈ stops, StopAt shape J k d) {
             (A.envAt k g st.data).load 5 (24 * 1 + 8) 8 + BitVec.ofNat 64 (8 * (J.ix j N.i / 2 ^ 16)) := by
           rw [gOf_of_sv h29, wordS_eval (by rw [hhv, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)])]
           rfl
-        refine .done _ (.inr ⟨_, hE.keep 50 (by decide), .inr (.inl (look_to hJ hcA hcT hA hR hm hpc hK hed hv
-          (hX j hR hT hx hres l hl ⟨_, List.mem_cons_of_mem _ (List.mem_cons_self ..), hr⟩ _ hm _ hE.keep)
+        refine .done _ (⟨_, hE.keep 50 (by decide), .inr (.inl (look_to hJ hcA hcT hA hR hm hpc hK hed hv
+          (hX j hR hT hx hres l hl N.T (List.mem_cons_of_mem _ List.mem_cons_self) hr _ hm)
               (fun r hr b n hb => ?_)
           ⟨_, _, fun u hu => by rw [ea]; exact hby u hu, fun u hu => by rw [eb]; exact hby1 u hu, ?_⟩))⟩)
         · obtain ⟨q, hq, rfl, rfl⟩ := drop25 hrT hr hb

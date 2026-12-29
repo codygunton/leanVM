@@ -150,7 +150,8 @@ theorem substK_eval (hJ : Start J) {A B : Cut2} (hcA : RCut A) (hcB : RCut B)
     (hA : At2 k J.m0 8 J.Out H0 A P g st) {σ : List (Nat × Sym)} {ex : List Nat}
     (hC : Common J g' d) (hg : ∀ x ∈ rKeep, g' x = g x)
     (hv : ∀ x, x ∉ ex → g' x = gOf σ (A.envAt k g st.data) x)
-    {j : Nat} (hR : RowIn J j g st.data) : ∀ e : Sym, keyOk ex e = true →
+    (hR : ∀ p ∈ aliL, ∀ u < p.2.2,
+      Fr J (g (baseG p.1) + BitVec.ofNat 64 p.2.1 + BitVec.ofNat 64 u)) : ∀ e : Sym, keyOk ex e = true →
       e.eval (B.envAt k g' d) = (substK σ e).eval (A.envAt k g st.data)
   | .var x, h => hv x (by
       simp only [keyOk, Bool.not_eq_true'] at h
@@ -162,7 +163,7 @@ theorem substK_eval (hJ : Start J) {A B : Cut2} (hcA : RCut A) (hcB : RCut B)
     rw [base_row hcB hr, base_row hcA hr, hg _ (baseG_keep r hr)]
   | .load r o n, h => by
     have hm : (r, o, n) ∈ aliL := List.contains_iff_mem.mp h
-    exact load_same hJ hcA hcB hA hC hg (aliL_base _ hm).2 (hR.ali _ hm)
+    exact load_same hJ hcA hcB hA hC hg (aliL_base _ hm).2 (hR _ hm)
   | .bin op w a b, h => by
     simp only [keyOk, Bool.and_eq_true] at h
     simp only [Sym.eval, substK, substK_eval hJ hcA hcB hA hC hg hv hR a h.1,
@@ -199,7 +200,9 @@ theorem al_bd (hJ : Start J) {A B : Cut2} (hcA : RCut A) (hcB : RCut B)
     (hA : At2 k J.m0 8 J.Out H0 A P g st) {σ : List (Nat × Sym)} {ex : List Nat}
     (hC : Common J g' d) (hg : ∀ x ∈ rKeep, g' x = g x)
     (hv : ∀ x, x ∉ ex → g' x = gOf σ (A.envAt k g st.data) x)
-    {j : Nat} (hR : RowIn J j g st.data) (hal : alOk ex σ A B = true) (hbd : bdOk ex σ A B = true) :
+    (hR : ∀ p ∈ aliL, ∀ u < p.2.2,
+      Fr J (g (baseG p.1) + BitVec.ofNat 64 p.2.1 + BitVec.ofNat 64 u)) (hal : alOk ex σ A B = true)
+          (hbd : bdOk ex σ A B = true) :
     (∀ q ∈ B.aliases, q.1.eval (B.envAt k g' d) = (B.envAt k g' d).base q.2.1 + BitVec.ofInt 64 q.2.2) ∧
       ∀ q ∈ B.bounds, (q.1.eval (B.envAt k g' d)).toNat < q.2 := by
   refine ⟨fun q hq => ?_, fun q hq => ?_⟩
@@ -268,7 +271,7 @@ theorem row_edge (hJ : Start J) {A B : Cut2} (hcA : RCut A) (hcB : RCut B)
   simp only [rowEdgeOk, Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨⟨hok, -⟩, hal⟩, hbd⟩, -⟩, -⟩ := h
   have h17 := hE.keep 17 (by decide)
-  have hab := al_bd (B := B) hJ hcA hcB hA hE.row.com hE.keep (ex := []) (fun _ _ => rfl) hR hal hbd
+  have hab := al_bd (B := B) hJ hcA hcB hA hE.row.com hE.keep (ex := []) (fun _ _ => rfl) hR.ali hal hbd
   exact hA.next hm hpc (edgeOk2_of_edgeOkF hok)
     (fresh_bytesN hJ.pre hJ.s8 hcB.k (by omega) (h17.trans (base17 hA)) hnew) hab.1 hab.2
     (fun a h => dirty_cov (H := H0) hcA.k hcB.k h17 (fun _ hq => hq) a h fun _ h => h) hP

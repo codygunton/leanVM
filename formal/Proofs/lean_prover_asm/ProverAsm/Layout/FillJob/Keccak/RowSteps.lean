@@ -7,7 +7,7 @@ public import ProverAsm.Layout.FillJob.Keccak.RowWalksHead
 /-!
 # `KECCAK`'s rows: the steps of the lookups of `pc`, `fp` and the ten offsets
 
-`head_step`: from lookup `i`'s word, `i < 11`, to a panic or a cut of lookup `i + 1`. `head_mul`: `clmul`'s call in
+`head_step`: from lookup `i`'s word, `i < 11`, to a cut of lookup `i + 1`. `head_mul`: `clmul`'s call in
 lookup `i`, `i < 12`.
 -/
 
@@ -53,16 +53,16 @@ omit [Host] in
 /-- The word's region at the cuts of a load. -/
 theorem head_25 : ∀ i < 12, (hG i).rs[25]? = some (28, 8) ∧ (hZ i).rs[25]? = some (28, 8) := by decide +kernel
 
-/-- **From lookup `i`'s word to lookup `i + 1`**, or a panic. -/
+/-- **From lookup `i`'s word to lookup `i + 1`**. -/
 theorem head_step (hp : Placed code k) (hJ : Start J) {A : Cut2} {i : Nat} {ph : Ph}
     (h25 : ph = .M ∨ ((ph = .G ∨ ph = .Z) ∧ A.rs[25]? = some (28, 8))) (h : HeadChk A i ph) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k J.m0 8 J.Out H0 A (LkAt J i (phT i ph) noF ph) g st) :
-    Eventually (J.tr shape) (fun st' => AtStop st' ∨ ∃ g', g' 50 = g 50 ∧ AtNx J k (hN (i + 1)) noF g' st') st := by
+    Eventually (J.tr shape) (fun st' => ∃ g', g' 50 = g 50 ∧ AtNx J k (hN (i + 1)) noF g' st') st := by
   obtain ⟨lv, hw, hchk⟩ := h
   have hcA : RCut A := by
     simp only [lkChk, Bool.and_eq_true] at hchk
     exact hchk.1.1.1.1.1.1.1.1.1.1
-  exact look_step hJ (fun d hd => row_stop hp d hd) hA (h25.imp_right fun h => .inr (.inr h)) (rx := []) hchk
+  exact look_step hJ hA (h25.imp_right fun h => .inr (.inr h)) (rx := []) hchk
     (fun _ _ _ _ h => absurd h List.not_mem_nil) (fun _ _ _ _ _ _ _ _ _ _ _ _ => trivial)
     fun hret _ cont => walkK hp hJ hcA.k hA hw hret cont
 

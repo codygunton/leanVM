@@ -21,9 +21,6 @@ open ProverAsm.Model.Witness.Tables (Op keccakOp)
 open LeanVM.Semantics (KeccakFlags)
 open LeanVM.Parameters (K)
 
-/-- No more facts of the frame. -/
-public abbrev noF : Nat → (Nat → BitVec 64) → MachineData → Prop := fun _ _ _ => True
-
 public section
 
 /-! ## The flag word -/
@@ -54,6 +51,22 @@ omit [Kraken.Labels] in
 theorem flagN_all : ∀ b1 b2 b3 b4 b5 : Bool,
     flagW b2 b3 b4 b5 (UnOp.apply (.zext .W8) .W32 (BitVec.ofNat 64 (boolByte b1).toNat)) =
       kWord (flagV b1 b2 b3 b4 b5 none) := by decide +kernel
+
+/-- The checks of the flag word (`flagBad`), of its value. -/
+def flagBadW (w : BitVec 64) : List Bool :=
+  [CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (UnOp.apply .trunc .W32 w) (BitVec.ofNat 64 10)) (BitVec.ofNat 64 2),
+    CmpOp.apply .eq .W32 (BinOp.apply .and .W32 w (BitVec.ofNat 64 5)) (BitVec.ofNat 64 5),
+    (!CmpOp.apply .ult .W64 w (BitVec.ofNat 64 8191)) && !CmpOp.apply .eq .W64 w (BitVec.ofNat 64 8191),
+    !CmpOp.apply .eq .W32 (BinOp.apply .add .W32 (BinOp.apply .add .W32
+      (UnOp.apply .popcnt .W64 (BinOp.apply .shr .W64 w (BitVec.ofNat 64 5)))
+      (BinOp.apply .and .W32 (BinOp.apply .shr .W32 (UnOp.apply .trunc .W32 w) (BitVec.ofNat 64 3))
+          (BitVec.ofNat 64 1)))
+        (if CmpOp.apply .bit .W32 w (BitVec.ofNat 64 4) then BitVec.ofNat 64 1 else BitVec.ofNat 64 0))
+          (BitVec.ofNat 64 1)]
+
+theorem flagBad_eval {E : Env} (f : Sym) : (flagBad f).map (·.eval E) = flagBadW (f.eval E) := by
+  simp only [flagBad, flagBad.gtE, List.map_cons, List.map_nil, SBool.eval, Sym.eval, flagBadW]
+  rfl
 
 /-- The place's number from its byte. -/
 def placeW (c : Fin 8) : BitVec 64 :=
@@ -131,7 +144,8 @@ theorem rowIn_of [Kraken.Labels] {J : Job} {j : Nat} {g : Nat → BitVec 64} {m 
         ∀ u < n, Fr J (g 26 + BitVec.ofNat 64 o + BitVec.ofNat 64 u) := fun {o n v V} hw ho hv =>
     ⟨hv ▸ hw, fun u hu => by rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact (hR.rd.2.2 _ (by omega)).1⟩
   have vix : ∀ i, (J.val j (.ix i)).toNat = J.ix j i := fun i => toNat_ofNat32 (hlt i)
-  refine { toRowB := h.toRowB, stat := fun p hp => ?_, ali := fun p hp u hu => ?_, lt := hlt }
+  have h10 : (J.kop j).1.length = 10 := by unfold Job.kop; rw [hk]; rfl
+  refine ⟨h.toRowB, fun p hp => ?_, fun p hp u hu => ?_, hlt, h10, hR.row.2.2.1⟩
   · simp only [statL, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_map, List.mem_range] at hp
     rcases hp with (((rfl | rfl | rfl | rfl) | ⟨i, hi, rfl⟩) | ⟨i, hi, rfl⟩) | ⟨i, hi, rfl⟩
     · exact rw3 w2 (by decide) (vix 0)
@@ -172,10 +186,23 @@ theorem rowIn_of [Kraken.Labels] {J : Job} {j : Nat} {g : Nat → BitVec 64} {m 
 section
 variable [Host] {k : Nat} {J : Job}
 
+omit [Host] in
+/-- A placed write's byte passes the code's check. -/
+theorem placeBad_all : ∀ c : Fin 8, (!CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (UnOp.apply (.zext .W8) .W32
+    (BitVec.ofNat 64 (UInt8.ofNat (2 * c.val)).toNat)) (BitVec.ofNat 64 18446744073709551601))
+      (BitVec.ofNat 64 0)) = false := by decide +kernel
+
+omit [Host] in
+/-- **A valid `KECCAK`'s flag word passes the code's checks.** -/
+theorem flagBad_all : ∀ (b1 b2 b3 b4 b5 : Bool) (p : Option (Fin 8)),
+    (LeanVM.Semantics.KeccakFlagBits.mk b1 b2 b3 b4 b5 p).valid = true →
+      (flagBadW (kWord (flagV b1 b2 b3 b4 b5 p))).all (!·) = true := by decide +kernel
+
 /-- **From the bound checks to the first lookup**, or a panic. -/
-theorem step_rO (hJ : Start J) (hp : Placed code k) {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
+theorem step_rO (hJ : Start J) (hp : Placed code k) {Stp : MachineState → Prop} (hst : StopsTo J Stp) {j : Nat}
+    {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k J.m0 8 J.Out H0 rO (RowO J j) g st) :
-    Eventually (J.tr shape) (fun st' => AtStop st' ∨ ∃ g', g' 50 = g 50 ∧ AtNx J k (hN 0) noF g' st') st := by
+    Eventually (J.tr shape) (fun st' => Stp st' ∨ ∃ g', g' 50 = g 50 ∧ AtNx J k (hN 0) noF g' st') st := by
   have hO := hA.p
   have hcA : RCut rO := by decide +kernel
   obtain ⟨-, -, hopA⟩ := op_addr hJ
@@ -212,7 +239,7 @@ theorem step_rO (hJ : Start J) (hp : Placed code k) {j : Nat} {g : Nat → BitVe
     have hR := rowIn_of hO hop hrd hk
     have hkf : (J.kop j).2 = f := by unfold Job.kop; rw [hk]; rfl
     rw [hk] at hop
-    obtain ⟨-, -, -, ⟨hfb, hpl⟩, -⟩ := hop
+    obtain ⟨-, -, hop0, ⟨hfb, hpl⟩, -⟩ := hop
     have fb : ∀ i (hi : i < 5) b, [boolByte f.odd, boolByte f.outOdd, boolByte f.val, boolByte f.state,
         boolByte f.two][i]? = some b → J.m0.dmem.get? (g 27 + BitVec.ofNat 64 (1 + i)) = some b := fun i hi b hb => by
       have h := hfb i (by simpa using hi)
@@ -228,11 +255,11 @@ theorem step_rO (hJ : Start J) (hp : Placed code k) {j : Nat} {g : Nat → BitVe
       { hA with p := ⟨j, hR, fun p hp => by
           obtain rfl := List.mem_singleton.mp hp
           exact hO.pcg, trivial, trivial⟩ }
-    -- the step, on the leaves whose test `c` can hold
-    have go : ∀ {fl : Sym} {c : SBool} {v : Bool}, openChk fl (c, v) lv = true →
-        c.eval (rO.envAt k g st.data) = !v → fl.eval (rO.envAt k g st.data) = J.val j .flag →
-        Eventually (J.tr shape) (fun st' => AtStop st' ∨ ∃ g', g' 50 = g 50 ∧ AtNx J k (hN 0) noF g' st') st :=
-      fun {fl c v} hc hv hf => look_step hJ (fun d hd => row_stop hp d hd) hA' (.inr (.inl rfl))
+    -- the step, on the leaves none of whose tests is in `bad`
+    have go : ∀ {fl : Sym} {bad : List (SBool × Bool)}, openChk fl bad lv = true →
+        (∀ c ∈ bad, c.1.eval (rO.envAt k g st.data) = !c.2) → fl.eval (rO.envAt k g st.data) = J.val j .flag →
+        Eventually (J.tr shape) (fun st' => Stp st' ∨ ∃ g', g' 50 = g 50 ∧ AtNx J k (hN 0) noF g' st') st :=
+      fun {fl bad} hc hv hf => (look_step hJ hA' (.inr (.inl rfl))
         (rx := [(fl, .flag)]) hc
         (fun j' hR' _ p hp => by
           obtain rfl := List.mem_singleton.mp hp
@@ -246,24 +273,46 @@ theorem step_rO (hJ : Start J) (hp : Placed code k) {j : Nat} {g : Nat → BitVe
           exact hf)
         (fun _ _ _ _ _ _ _ _ _ _ _ _ => trivial) fun _ _ cont =>
           walkK hp hJ hcA.k hA hw hret (allOf_of_forall fun l hl st' hH => by
-            by_cases hcc : l.conds.contains (c, v) = true
-            · have h := mem_of_allOf hH.2.1 (List.contains_iff_mem.mp hcc)
-              have h : c.eval (rO.envAt k g st.data) = v := h
-              rw [hv] at h
-              cases v <;> cases h
-            · exact mem_of_allOf cont (List.mem_filter.mpr ⟨hl, by simp only [hcc, Bool.not_false]⟩) st' hH)
+            by_cases hcc : (bad.any fun c => l.conds.contains c) = true
+            · obtain ⟨c, hcb, hcc⟩ := List.any_eq_true.mp hcc
+              have h := mem_of_allOf hH.2.1 (List.contains_iff_mem.mp hcc)
+              have h : c.1.eval (rO.envAt k g st.data) = c.2 := h
+              rw [hv c hcb] at h
+              cases hc2 : c.2 <;> rw [hc2] at h <;> cases h
+            · exact mem_of_allOf cont (List.mem_filter.mpr ⟨hl, by simp only [hcc, Bool.not_false]⟩) st' hH)).monoR
+        fun _ h => .inr h
     have hval : J.val j .flag = kWord (flagV f.odd f.outOdd f.val f.state f.two f.place) := by
       show kWord (LeanVM.Arithmetization.keccakFlagWord (J.kop j).2) = _
       rw [hkf]
       rfl
+    -- the checks a valid `KECCAK` passes
+    have htg : tagC.eval (rO.envAt k g st.data) = false := by
+      have h := opb (o := 0) (b := 5) (by decide) (hop0 0 (by decide))
+      show (!CmpOp.apply .eq .W8 ((Sym.load 24 0 1).eval (rO.envAt k g st.data)) (BitVec.ofNat 64 5)) = false
+      rw [h]
+      decide
+    have hfb : ∀ {fl : Sym}, fl.eval (rO.envAt k g st.data) = J.val j .flag → ∀ c ∈ flagBad fl,
+        c.eval (rO.envAt k g st.data) = false := fun {fl} hf c hc => by
+      have h := List.all_eq_true.mp (flagBad_all f.odd f.outOdd f.val f.state f.two f.place f.valid)
+        (c.eval (rO.envAt k g st.data)) (by
+          rw [← hval, ← hf, ← flagBad_eval]
+          exact List.mem_map_of_mem hc)
+      simpa using h
     cases hplc : f.place with
     | none =>
       rw [hplc] at hpl hval
       have e6 := opb (o := 6) (b := 0) (by decide) (by
         have h := hpl 0 (by decide)
         rwa [off, off, BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add] at h)
-      refine go hcN ?_ ?_
-      · show (!CmpOp.apply .eq .W8 ((Sym.load 24 6 1).eval (rO.envAt k g st.data)) (BitVec.ofNat 64 1)) = true
+      have hfl : flagN.eval (rO.envAt k g st.data) = J.val j .flag := ?_
+      refine go hcN (fun c hc => ?_) hfl
+      · rcases List.mem_cons.mp hc with rfl | hc
+        swap
+        · rcases List.mem_cons.mp hc with rfl | hc
+          · exact htg
+          · obtain ⟨c0, hc0, rfl⟩ := List.mem_map.mp hc
+            exact hfb hfl c0 hc0
+        show (!CmpOp.apply .eq .W8 ((Sym.load 24 6 1).eval (rO.envAt k g st.data)) (BitVec.ofNat 64 1)) = true
         rw [e6]
         decide
       · rw [hval, flagN, flagE_eval rfl e2 e3 e4 e5, ← flagN_all]
@@ -276,8 +325,21 @@ theorem step_rO (hJ : Start J) (hp : Placed code k) {j : Nat} {g : Nat → BitVe
       rw [off, off, BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add] at h6 h7
       have e6 := opb (o := 6) (b := 1) (by decide) h6
       have e7 := opb (o := 7) (b := UInt8.ofNat (2 * c.val)) (by decide) h7
-      refine go hcS ?_ ?_
-      · show (!CmpOp.apply .eq .W8 ((Sym.load 24 6 1).eval (rO.envAt k g st.data)) (BitVec.ofNat 64 1)) = false
+      have hfl : flagS.eval (rO.envAt k g st.data) = J.val j .flag := ?_
+      refine go hcS (fun c' hc => ?_) hfl
+      · rcases List.mem_cons.mp hc with rfl | hc
+        swap
+        · rcases List.mem_cons.mp hc with rfl | hc
+          · exact htg
+          · rcases List.mem_cons.mp hc with rfl | hc
+            · show (!CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (UnOp.apply (.zext .W8) .W32
+                ((Sym.load 24 7 1).eval (rO.envAt k g st.data))) (BitVec.ofNat 64 18446744073709551601))
+                  (BitVec.ofNat 64 0)) = false
+              rw [e7]
+              exact placeBad_all c
+            · obtain ⟨c0, hc0, rfl⟩ := List.mem_map.mp hc
+              exact hfb hfl c0 hc0
+        show (!CmpOp.apply .eq .W8 ((Sym.load 24 6 1).eval (rO.envAt k g st.data)) (BitVec.ofNat 64 1)) = false
         rw [e6]
         decide
       · rw [hval, flagS, flagE_eval rfl e2 e3 e4 e5, ← flagS_all]
@@ -320,7 +382,7 @@ theorem step_rO (hJ : Start J) (hp : Placed code k) {j : Nat} {g : Nat → BitVe
       simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at h
       rcases h with ⟨hd, hrsp⟩ | h
       · exact (stop_leaf hJ.pre hJ.s8 hcA.k hA hm hrsp (row_stop hp n (List.contains_iff_mem.mp hd)) hs).monoR
-          fun _ h => .inl h
+          fun _ h => .inl (hst.op j hO.hj hkk _ h)
       · have h1 := mem_of_allOf hc (List.contains_iff_mem.mp h)
         rw [show tagC.eval (rO.envAt k g st.data) = true from htag] at h1
         cases h1

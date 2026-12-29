@@ -124,7 +124,7 @@ theorem clmul_step {Sc : Nat} (hcl : J.Clmul shape Sc) (hSc : Sc + 8 ≤ J.S) (h
       rw [hrax, hrdx, hdi, hsi]
       exact (reduceTail_clmul a b).trans hab
   · obtain ⟨j', hR', -⟩ := h2.p
-    have hab := al_bd (B := B) hJ hcA hcB hA hR'.com (ek _) (ex := [100, 103]) (fun x hx => gC_cm hx) hR hal hbd
+    have hab := al_bd (B := B) hJ hcA hcB hA hR'.com (ek _) (ex := [100, 103]) (fun x hx => gC_cm hx) hR.ali hal hbd
     exact ⟨_, ek _ 50 (by decide), at_of_bare h2 hab.1 hab.2⟩
 
 end

@@ -49,12 +49,19 @@ def hiE (i : Nat) : Sym := if i = 1 then .bin .shr .W32 (.load 23 164 4) (.lit 1
 def hdLe : SBool := .or (.cmp .ult .W64 (.var 46) (.load 23 160 4)) (.cmp .eq .W64 (.var 46) (.load 23 160 4))
 
 /-- The ghosts the head's edge keeps. -/
-def hdKeep : List Nat := 17 :: keepG ++ [1006, 1007, 1040, 1043, 1117, 50, 24, 25, 26]
+def hdKeep : List Nat := 17 :: keepG ++ [1006, 1007, 1040, 1043, 1117, 107, 50, 24, 25, 26]
 
-/-- A leaf of the head's walk: a panic, or `rO` past the three checks, the instruction's address `keyOp`. -/
+/-- The head's first two checks: the row's chunk not below the chunks' number, its index not below the chunk's length.
+-/
+def hdA : SBool := .not (.cmp .ult .W64 hiS (.load 21 16 8))
+def hdB : SBool := .not (.cmp .ult .W64 loS (.load 22 16 8))
+
+/-- A leaf of the head's walk: a panic at a check (the first two never fail), or `rO` past the three checks, the
+instruction's address `keyOp`. -/
 def hdLeaf (l : Leaf) : Bool :=
   match l.stop with
-  | .at n => (n == 2704 && l.S.reg .rsp == some (.ptr 0 8)) ||
+  | .at n => (n == 2704 && l.S.reg .rsp == some (.ptr 0 8) && l.conds.contains (hdLe, true)) ||
+      (l.conds.contains (hdA, true) || l.conds.contains (hdB, true)) ||
       (n == rO.i && l.conds.contains (hdLe, false) && edgeOkF 18 (kσ cW rO l.S) cW rO 24 l.S dirtyAll &&
         svKeep (kσ cW rO l.S) hdKeep && svIs (kσ cW rO l.S) [(27, keyOp), (101, .load 23 160 4), (113, .load 22 8 8)] &&
             shape.frameOkF false l.S &&
@@ -94,14 +101,31 @@ def nkLeaf (l : Leaf) : Bool :=
 /-- The table past the bound checks: RBX the row's `pc`. -/
 def openT : List (Nat × Val) := [(101, .ix 0)]
 
-/-- The walk past the bound checks, to lookup 0, on the leaves that do not say `c`, the flag word `f`. -/
-def openChk (f : Sym) (c : SBool × Bool) (lv : List Leaf) : Bool :=
+/-- The code's checks of the flag word `f` (`KeccakFlags::word`'s asserts), each true where one fails. -/
+def flagBad (f : Sym) : List SBool :=
+  [.cmp .eq .W32 (.bin .and .W32 (.un .trunc .W32 f) (.lit 10)) (.lit 2),
+    .cmp .eq .W32 (.bin .and .W32 f (.lit 5)) (.lit 5), gtE f,
+    .not (.cmp .eq .W32 (.bin .add .W32 (.bin .add .W32 (.un .popcnt .W64 (.bin .shr .W64 f (.lit 5)))
+      (.bin .and .W32 (.bin .shr .W32 (.un .trunc .W32 f) (.lit 3)) (.lit 1)))
+        (.ite (.cmp .bit .W32 f (.lit 4)) (.lit 1) (.lit 0))) (.lit 1))]
+where gtE (f : Sym) : SBool := .and (.not (.cmp .ult .W64 f (.lit 8191))) (.not (.cmp .eq .W64 f (.lit 8191)))
+
+/-- The place's byte is no even number below `16`. -/
+def placeBad : SBool := .not (.cmp .eq .W8 (.bin .and .W8 (opB 7) (.lit 18446744073709551601)) (.lit 0))
+
+/-- What a valid `KECCAK` refutes, with no placed write and with one. -/
+def badN : List (SBool × Bool) := (placeC, false) :: (tagC, true) :: (flagBad flagN).map fun c => (c, true)
+def badS : List (SBool × Bool) :=
+  (placeC, true) :: (tagC, true) :: (placeBad, true) :: (flagBad flagS).map fun c => (c, true)
+
+/-- The walk past the bound checks, to lookup 0, on the leaves that say none of `bad`, the flag word `f`. -/
+def openChk (f : Sym) (bad : List (SBool × Bool)) (lv : List Leaf) : Bool :=
   lkChk rO (known openT ([(f, .flag)] ++ Ph.N.res (.gw 0))) (.var 101) (hiIx (.var 101)) (.var 44) (hN 0)
-    (lv.filter fun l => !l.conds.contains c)
+    (lv.filter fun l => !bad.any fun c => l.conds.contains c)
 
 /-- The walk past the bound checks passes, with and without a placed write. -/
 def OpenChk : Prop := ∃ lv, run code jt cuts rO.i rO.S = some lv ∧
-  (lv.all nkLeaf && openChk flagN (placeC, false) lv && openChk flagS (placeC, true) lv) = true
+  (lv.all nkLeaf && openChk flagN badN lv && openChk flagS badS lv) = true
 
 /-- A cut of lookup `i` at `ph`: its walk passes `lkChk` to lookup `i + 1`. -/
 def HeadChk (A : Cut2) (i : Nat) (ph : Ph) : Prop :=

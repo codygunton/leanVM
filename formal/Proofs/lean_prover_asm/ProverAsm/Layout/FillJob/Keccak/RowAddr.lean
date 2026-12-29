@@ -37,6 +37,8 @@ structure RowA [Kraken.Labels] (J : Job) (j : Nat) (ra ch rw : BitVec 64) : Prop
     ch = cp + BitVec.ofNat 64 (24 * ((J.st + j) / 2 ^ 14))
   rw_eq : ∃ p : BitVec 64, UsizeAt J.m0.dmem (ch + BitVec.ofNat 64 8) p.toNat ∧
     rw = p + BitVec.ofNat 64 (176 * ((J.st + j) % 2 ^ 14))
+  nc : ∃ n : Nat, UsizeAt J.m0.dmem (ra + BitVec.ofNat 64 16) n ∧ (J.st + j) / 2 ^ 14 < n
+  len : ∃ n : Nat, UsizeAt J.m0.dmem (ch + BitVec.ofNat 64 16) n ∧ (J.st + j) % 2 ^ 14 < n
   row : KrowAt J.m0.dmem rw (J.kr j)
 
 end
@@ -132,7 +134,7 @@ theorem row_addr (hJ : Start J) {j : Nat} (hj : j < J.n) : ∃ ra ch rw, RowA J 
     have hlt : j < J.nR - J.st := Nat.lt_of_lt_of_le hj (Nat.min_le_left _ _)
     have : J.nR = J.a.trace.keccak.size := rfl
     omega
-  obtain ⟨-, hnc, p, len, hvc, -, hnr, hrow⟩ := hall (J.st + j) hsz'
+  obtain ⟨hncl, hnc, p, len, hvc, hlen, hnr, hrow⟩ := hall (J.st + j) hsz'
   have h42 : startG J.y J.m0 42 = ta := by
     show BitVec.ofNat 64 (wordOf J.m0.dmem (off J.y.ctx 24) 8) = ta
     rw [wordOf_usizeAt (UsizeAt.of_restrictTo hta).1, BitVec.ofNat_toNat, BitVec.setWidth_eq]
@@ -143,7 +145,8 @@ theorem row_addr (hJ : Start J) {j : Nat} (hj : j < J.n) : ∃ ra ch rw, RowA J 
   rw [hkr] at hrow
   refine ⟨_, _, _, ⟨by rw [h42], ⟨hnw, hnc, nw_le hnr (by decide)⟩, ⟨fun i hi => ?_, fun i hi => ?_, fun i hi => ?_⟩,
     ⟨cp, (UsizeAt.of_restrictTo hv.choose_spec.2.1).1, rfl⟩, ⟨p, (UsizeAt.of_restrictTo hvc.choose_spec.2.1).1, rfl⟩,
-    krowAt_of_restrictTo hrow⟩⟩
+    ⟨nc, (UsizeAt.of_restrictTo hv.choose_spec.2.2.1).1, hncl⟩,
+    ⟨len, (UsizeAt.of_restrictTo hvc.choose_spec.2.2.1).1, hlen⟩, krowAt_of_restrictTo hrow⟩⟩
   · by_cases h : i < 24
     · exact fr_of (vec_isSome hv h)
     · have := usize_isSome hsz (i := i - 24) (by omega)

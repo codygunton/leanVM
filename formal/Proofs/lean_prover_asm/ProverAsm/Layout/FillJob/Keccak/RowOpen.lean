@@ -84,6 +84,26 @@ theorem chunk_load (hJ : Start J) {c : Cut2} (hc : c.rs[22]? = some (25, 24)) {j
       exact BlockMem.reads hJ.pre hJ.s8 hC.1.1 (.inl (hR.rd.2.1 _ (by omega)).1))).trans
     (by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq])
 
+omit [Host] in
+theorem hi14 {n : Nat} (hn : n < 2 ^ 64) :
+    BinOp.apply .shr .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 14) = BitVec.ofNat 64 (n / 2 ^ 14) := by
+  simp only [BinOp.apply, low_W64, ext_W64, shiftCount, shiftMask]
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.ushiftRight_eq, BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn,
+    show (low Width.W8 (14#64)).toNat &&& 63 = 14 from by decide, Nat.shiftRight_eq_div_pow,
+    Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hn)]
+
+/-- A word at `16` past a region's base that the claims read, loaded at a cut. -/
+theorem word_load (hJ : Start J) {c : Cut2} {r v n : Nat} (hc : c.rs[r]? = some (v, n)) {g : Nat → BitVec 64}
+    {d : MachineData} (hC : Common J g d) {w : Nat} (hw : UsizeAt J.m0.dmem (g v + BitVec.ofNat 64 16) w)
+    (hf : ∀ u < 8, Fr J (g v + BitVec.ofNat 64 (16 + u))) :
+    (Sym.load r 16 8).eval (c.envAt k g d) = BitVec.ofNat 64 w :=
+  ProverAsm.Commit.X64.LeafHash.load_of_wordAt (by decide) (by
+    rw [base_of hc]
+    exact wordAt_agree (ProverAsm.Bus.X64.wordAt_of_usizeAt hw) fun u hu => by
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact BlockMem.reads hJ.pre hJ.s8 hC.1.1 (.inl (hf u hu)))
+
 /-- **The aliases past the bound checks**: the head's, the row's address from RCX, the instruction's. -/
 theorem open_al {j : Nat} {g : Nat → BitVec 64} {d : MachineData} {cb : BitVec 64}
     (h : ∀ q ∈ hdAls, q.1.eval (rO.envAt k g d) = (rO.envAt k g d).base q.2.1 + BitVec.ofInt 64 q.2.2)
@@ -114,10 +134,11 @@ theorem open_al {j : Nat} {g : Nat → BitVec 64} {d : MachineData} {cb : BitVec
     · exact (keyOpR_eval h101).trans b24.symm
 
 /-- **The head's step**: a panic, or `rO` with the same row. -/
-theorem step_cW (hJ : Start J) (hp : Placed code k) {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
+theorem step_cW (hJ : Start J) (hp : Placed code k) {Stp : MachineState → Prop} (hst : StopsTo J Stp) {j : Nat}
+    {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k J.m0 8 J.Out H0 cW (RowH J j) g st) :
-    Eventually (J.tr shape) (fun st' => AtStop st' ∨ ∃ g', g' 50 = g 50 ∧ At2 k J.m0 8 J.Out H0 rO (RowO J j) g' st')
-      st := by
+    Eventually (J.tr shape) (fun st' => Stp st' ∨ ∃ g', g' 50 = g 50 ∧ At2 k J.m0 8 J.Out H0 rO (RowO J j) g' st') st :=
+        by
   have hpre := hJ.pre
   have hcW : KCut cW := kcW
   have hcO : RCut rO := by decide +kernel
@@ -161,8 +182,52 @@ theorem step_cW (hJ : Start J) (hp : Placed code k) {j : Nat} {g : Nat → BitVe
   rw [hn] at hs
   have hpc : st'.pc = Host.addrOf (k + n) := hs
   simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem] at h
-  rcases h with ⟨rfl, hrsp⟩ | ⟨⟨⟨⟨⟨⟨rfl, hcd⟩, hok⟩, hk⟩, hi⟩, hf⟩, hw3⟩
-  · exact (stop_leaf hpre hJ.s8 hcW hA hm hrsp (row_stop hp 2704 (by decide)) hpc).monoR fun _ h => .inl h
+  rcases h with (⟨⟨rfl, hrsp⟩, hle⟩ | hab) | ⟨⟨⟨⟨⟨⟨rfl, hcd⟩, hok⟩, hk⟩, hi⟩, hf⟩, hw3⟩
+  · exact (stop_leaf hpre hJ.s8 hcW hA hm hrsp (row_stop hp 2704 (by decide)) hpc).monoR fun _ h =>
+      .inl (hst.pc j hH.hj (of_decide_eq_true (hcond.symm.trans (mem_of_allOf hc hle))) _ h)
+  · -- the row's chunk and its index there are below the lengths
+    exfalso
+    obtain ⟨nc, hnc, hncl⟩ := hR.nc
+    obtain ⟨len, hlen, hlenl⟩ := hR.len
+    have hlt : J.st + j < 2 ^ 64 := by
+      have h1 := hH.hj
+      have h2 := hJ.nR_lt
+      have h3 := hH.hst
+      unfold Job.n at h1
+      omega
+    have lN : (Sym.load 21 16 8).eval E = BitVec.ofNat 64 nc :=
+      word_load hJ (r := 21) (v := 24) (n := 32) rfl hH.com hnc fun u hu => (hR.rd.1 _ (by omega)).1
+    have lL : (Sym.load 22 16 8).eval E = BitVec.ofNat 64 len :=
+      word_load hJ (r := 22) (v := 25) (n := 24) rfl hH.com hlen fun u hu => (hR.rd.2.1 _ (by omega)).1
+    have hrow : rowS.eval E = BitVec.ofNat 64 (J.st + j) := by
+      show BinOp.apply .add .W64 (E.vars 50) (E.vars 1083) = _
+      rw [show E.vars 50 = BitVec.ofNat 64 j from hH.row,
+        show E.vars 1083 = BitVec.ofNat 64 J.st from (hH.com.2.2 1083 (by decide)).trans hJ.v1083]
+      simp only [BinOp.apply, low_W64, ext_W64]
+      rw [← BitVec.ofNat_add, Nat.add_comm]
+    rcases hab with h1 | h1
+    · have h1 := mem_of_allOf hc h1
+      have ehi : hiS.eval E = BitVec.ofNat 64 ((J.st + j) / 2 ^ 14) := by
+        show BinOp.apply .shr .W64 (rowS.eval E) (BitVec.ofNat 64 14) = _
+        rw [hrow]
+        exact hi14 hlt
+      have h1 : (!CmpOp.apply .ult .W64 (hiS.eval E) ((Sym.load 21 16 8).eval E)) = true := h1
+      rw [ehi, lN, show CmpOp.apply .ult .W64 (BitVec.ofNat 64 ((J.st + j) / 2 ^ 14)) (BitVec.ofNat 64 nc) = true by
+        simp only [CmpOp.apply, low_W64]
+        rw [ult_ofNat (by omega) hnc.1]
+        exact decide_eq_true hncl] at h1
+      cases h1
+    · have h1 := mem_of_allOf hc h1
+      have elo : loS.eval E = BitVec.ofNat 64 ((J.st + j) % 2 ^ 14) := by
+        show BinOp.apply .and .W32 (rowS.eval E) (BitVec.ofNat 64 16383) = _
+        rw [hrow]
+        exact mask14 hlt
+      have h1 : (!CmpOp.apply .ult .W64 (loS.eval E) ((Sym.load 22 16 8).eval E)) = true := h1
+      rw [elo, lL, show CmpOp.apply .ult .W64 (BitVec.ofNat 64 ((J.st + j) % 2 ^ 14)) (BitVec.ofNat 64 len) = true by
+        simp only [CmpOp.apply, low_W64]
+        rw [ult_ofNat (by omega) hlen.1]
+        exact decide_eq_true hlenl] at h1
+      cases h1
   have hlt : (J.kr j).pc < J.a.prog.size :=
     Nat.lt_of_not_le (of_decide_eq_false (hcond.symm.trans (mem_of_allOf hc hcd)))
   obtain ⟨hnw, hrd, -⟩ := hopA _ hlt

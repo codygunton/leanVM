@@ -252,12 +252,12 @@ theorem step_cM1_of (hJ : Start J) (hp : Placed code k) {q : Nat} {lv : List Lea
   refine walkK hp hJ (by kc) hA hw (allOf_of_forall fun lf hlf => ?_) (allOf_of_forall fun lf hlf st1 hH => ?_)
   · have h := hck' lf hlf
     simp only [Bool.and_eq_true] at h
-    rw [beq_iff_eq.mp h.1.1.1.1.1.1.1.1.1.1]
+    rw [beq_iff_eq.mp h.1.1.1.1.1.1.1.1.1.1.1]
     trivial
   obtain ⟨hm, -, hpc⟩ := hH
   have h := hck' lf hlf
   simp only [Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hs, hrax⟩, hrcx⟩, hrsp⟩, hrbx⟩, hr14⟩, hr12⟩, hL⟩, hP⟩, hwb⟩, -⟩ := h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hs, hrax⟩, hrcx⟩, hrsp⟩, hrbx⟩, hrbp⟩, hr14⟩, hr12⟩, hL⟩, hP⟩, hwb⟩, -⟩ := h
   rw [beq_iff_eq] at hs hrax hrcx hrsp hrbx hr14 hr12
   rw [hs] at hpc
   set E := (cM1 q).envAt k g st.data with hE
@@ -426,7 +426,11 @@ theorem step_cM1_of (hJ : Start J) (hp : Placed code k) {q : Nat} {lv : List Lea
       (hdf2.trans hm.df) fun x hx => hg'e x (keepG_regFree x hx)
     have hs2 : ∀ o, o < frameSize → 3592 ≤ o → st2.data.dmem.get? (rspOf J.m0 + BitVec.ofNat 64 o) =
         st.data.dmem.get? (rspOf J.m0 + BitVec.ofNat 64 o) := fun o ho h3 => hso _ (not_inPW_hi hJ ho (by omega))
-    refine ⟨OAt.keep hO hC2 (hW.keep fun x hx => hg'e x (postW_regFree x hx)) hs2, hq4, ?_, ?_, fun i j hj => ?_⟩
+    refine ⟨OAt.keep hO hC2 (hW.keep fun x hx => (by
+      rcases (show x ∈ [1006, 1007, 1040, 1043, 1117] ∨ x = 107 by simpa [or_assoc] using hx) with hx | rfl
+      · exact hg'e x (postW_regFree x hx)
+      · exact (regG_reg st2.data g .rbp).trans ((hkeep .rbp (by simp [keepRegs])).trans
+          (hm.regs .rbp _ (beq_iff_eq.mp hrbp))))) hs2, hq4, ?_, ?_, fun i j hj => ?_⟩
     · exact (regG_reg st2.data g .rbx).trans ((hkeep .rbx (by simp [keepRegs])).trans ((hm.regs .rbx _ hrbx).trans h101))
     · exact (regG_reg st2.data g .r14).trans ((hkeep .r14 (by simp [keepRegs])).trans ((hm.regs .r14 _ hr14).trans h114))
     · have e : ProverAsm.Model.Keccak.proj ⟨j, hj⟩

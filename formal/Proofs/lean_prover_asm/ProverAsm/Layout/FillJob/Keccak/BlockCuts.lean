@@ -124,7 +124,7 @@ def c0 : Cut2 :=
 
 /-- After the `memset` of the block's input lanes (`3592(%rsp)`, `32 · 200` bytes). -/
 def cM0 : Cut2 :=
-  frameCut 99 [(.rsp, .ptr 0 8), (.rbx, .ptr 3 0), (.rbp, .var 105), (.r12, .var 112), (.r13, .var 113),
+  frameCut 99 [(.rsp, .ptr 0 8), (.rbx, .ptr 3 0), (.rbp, .var 107), (.r12, .var 112), (.r13, .var 113),
     (.r14, .ptr 0 3600), (.r15, .ptr 2 0)] (keepWs ++ [⟨0, 56, 8, .var 1006⟩, ⟨0, 64, 8, .var 1007⟩, ⟨0, 328, 8, .var 1040⟩, ⟨0, 352, 8, .var 1043⟩, ⟨0, 944, 8, .var 1117⟩] ++ startWs ++ ctxWs)
 
 /-- The gather loop's head (`.LClosure0Closure2_8`) at row `j`, R9 its 200 bytes of lanes. -/

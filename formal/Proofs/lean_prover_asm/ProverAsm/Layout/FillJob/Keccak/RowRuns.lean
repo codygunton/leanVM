@@ -22,6 +22,14 @@ open ProverAsm.Contract.Layout.FillJobKeccak (code)
 
 @[expose] public section
 
+/-- The input words' ghosts and the output words'. -/
+def inT : List (Nat × Val) := (List.range 27).map fun v => (1192 + v, .inp v)
+def outT : List (Nat × Val) := (List.range 36).map fun w => (1393 + w, .out w)
+
+/-- The input and output words at the counts' cuts: every edge keeps them (`QX`). -/
+def ioT : List (Nat × Val) := inT ++ outT
+def ioG : List Nat := ioT.map (·.1)
+
 /-- **The ghosts' values at the counts' cuts**: the flag word, the words of lookups 0 to 11, the placed write's words,
 the read limb. -/
 def runT : List (Nat × Val) :=
@@ -48,9 +56,12 @@ def qR (q : Nat) : Cut2 :=
 /-- The table of `bytecode_read`'s cuts: the counts' words moved to ghosts. -/
 def lastT : List (Nat × Val) := runT ++ (List.range 30).map fun p => (1160 + p, .gw (13 + p))
 
+/-- `lastT` past the load of `gpow`, two of its words in registers too. -/
+def lastT2 : List (Nat × Val) := lastT ++ [(113, .gw 2), (115, .gw 1)]
+
 /-- The lookup after count `q - 1`: count `q`, or `bytecode_read`'s. -/
 def qN (q : Nat) : Nx :=
-  if q < 30 then ⟨13 + q, qG q, qT q, qG q, runT, runT, runT⟩ else ⟨12, rG12, rT12, rZ12, lastT, lastT, lastT⟩
+  if q < 30 then ⟨13 + q, qG q, qT q, qG q, runT, runT, runT⟩ else ⟨12, rG12, rT12, rZ12, lastT, lastT2, lastT2⟩
 
 /-- Its index at the cuts before it. -/
 def qE (q : Nat) : Sym := if q < 30 then .load 0 (3464 + 4 * q) 4 else .load 23 168 4
@@ -58,24 +69,28 @@ def qE (q : Nat) : Sym := if q < 30 then .load 0 (3464 + 4 * q) 4 else .load 23 
 /-- The frame words its cuts keep. -/
 def qL' (q : Nat) : List (Nat × Nat × Val) := if q < 30 then qL q else []
 
-/-- A lookup's walk keeps the frame words, at each leaf that stops at a cut of the next one. -/
-def frLeaves (K : List (Sym × Val)) (L L' : List (Nat × Nat × Val)) (N : Nx) (lv : List Leaf) : Bool :=
+/-- A leaf at a cut of the lookup `N` passes `f`. -/
+def atNx (N : Nx) (f : Cut2 → SState → Bool) (lv : List Leaf) : Bool :=
   lv.all fun l => match l.stop with
-    | .at n => !([N.G.i, N.T.i, N.Z.i].contains n) || frOk K L L' l.S
+    | .at n => [N.G, N.T, N.Z].all fun B => !(Nat.beq n B.i) || f B l.S
     | _ => true
+
+/-- A lookup's walk keeps the frame words and the input and output words. -/
+def frLeaves (A : Cut2) (K : List (Sym × Val)) (L L' : List (Nat × Nat × Val)) (N : Nx) (lv : List Leaf) : Bool :=
+  atNx N (fun B S => svKeep (kσ A B S) ioG && frOk K L L' S) lv
 
 /-- **The walk from count `q`'s word to the next lookup** passes, from cut `A` with the constants `ws` known. -/
 def QChk (A : Cut2) (ws : List Write) (q : Nat) (ph : Ph) : Prop :=
   ∃ lv, run code jt cuts A.i (withKn A.S ws) = some lv ∧ cstOk ws = true ∧ szOk (qL q) = true ∧
     lkChk A (known runT (frK (qL q) ++ ph.res (.gw (13 + q)))) (qE (q + 1)) (.bin .shr .W32 (qE (q + 1)) (.lit 16))
       (.var 44) (qN (q + 1)) lv = true ∧
-    frLeaves (known runT (frK (qL q) ++ ph.res (.gw (13 + q)))) (qL q) (qL' (q + 1)) (qN (q + 1)) lv = true
+    frLeaves A (known runT (frK (qL q) ++ ph.res (.gw (13 + q)))) (qL q) (qL' (q + 1)) (qN (q + 1)) lv = true
 
 /-- `QChk` without constants. -/
 theorem QChk.nil {A : Cut2} {q : Nat} {ph : Ph} {lv : List Leaf} (hw : run code jt cuts A.i A.S = some lv)
     (h : (szOk (qL q) && lkChk A (known runT (frK (qL q) ++ ph.res (.gw (13 + q)))) (qE (q + 1))
       (.bin .shr .W32 (qE (q + 1)) (.lit 16)) (.var 44) (qN (q + 1)) lv &&
-      frLeaves (known runT (frK (qL q) ++ ph.res (.gw (13 + q)))) (qL q) (qL' (q + 1)) (qN (q + 1)) lv) = true) :
+      frLeaves A (known runT (frK (qL q) ++ ph.res (.gw (13 + q)))) (qL q) (qL' (q + 1)) (qN (q + 1)) lv) = true) :
     QChk A [] q ph := by
   simp only [Bool.and_eq_true] at h
   refine ⟨lv, ?_, rfl, h.1.1, h.1.2, h.2⟩
@@ -86,7 +101,7 @@ theorem QChk.nil {A : Cut2} {q : Nat} {ph : Ph} {lv : List Leaf} (hw : run code 
 theorem QChk.cl {A : Cut2} {q : Nat} {ph : Ph} {lv : List Leaf} (hw : run code jt cuts A.i (withCl A.S) = some lv)
     (h : (szOk (qL q) && lkChk A (known runT (frK (qL q) ++ ph.res (.gw (13 + q)))) (qE (q + 1))
       (.bin .shr .W32 (qE (q + 1)) (.lit 16)) (.var 44) (qN (q + 1)) lv &&
-      frLeaves (known runT (frK (qL q) ++ ph.res (.gw (13 + q)))) (qL q) (qL' (q + 1)) (qN (q + 1)) lv) = true) :
+      frLeaves A (known runT (frK (qL q) ++ ph.res (.gw (13 + q)))) (qL q) (qL' (q + 1)) (qN (q + 1)) lv) = true) :
     QChk A clWs q ph := by
   simp only [Bool.and_eq_true] at h
   exact ⟨lv, hw, by decide +kernel, h.1.1, h.1.2, h.2⟩
@@ -95,7 +110,8 @@ theorem QChk.cl {A : Cut2} {q : Nat} {ph : Ph} {lv : List Leaf} (hw : run code j
 def tqChk (A B : Cut2) (L : List (Nat × Nat × Val)) (lv : List Leaf) : Bool :=
   match lv with
   | [l] => rowCut A && rowCut B && A.rs.drop 25 == [(28, 8), (29, 8)] && Nat.ble B.rs.length 27 && l.stop == .at B.i &&
-      rowEdgeOk (kσ A B l.S) A B l.S 27 && svKeep (kσ A B l.S) (runT.map (·.1)) && frOk [] L L l.S &&
+      rowEdgeOk (kσ A B l.S) A B l.S 27 && svKeep (kσ A B l.S) (runT.map (·.1)) && svKeep (kσ A B l.S) ioG && frOk [] L
+          L l.S &&
       sv (kσ A B l.S) 102 == .load 25 0 8 && sv (kσ A B l.S) 115 == .load 26 0 8 &&
       sv (kσ A B l.S) 300 == vlaneAt (revL (.load 26 0 8) (.load 25 0 8)) 0 &&
       sv (kσ A B l.S) 301 == vlaneAt (revL (.load 26 0 8) (.load 25 0 8)) 1
@@ -110,41 +126,43 @@ theorem TqChk.mk {A B : Cut2} {q : Nat} {lv : List Leaf} (hw : run code jt cuts 
 /-- The value the first store at `o` of the frame region stores. -/
 def stored (S : SState) (o : Nat) : Sym := ((firstOverlap 0 o 8 S.mem).map (·.v)).getD (.lit 0)
 
-/-- The frame words of count `q`, as a lookup's more facts. -/
-def QX [Kraken.Labels] (J : Job) (L : List (Nat × Nat × Val)) (j : Nat) (_ : Nat → BitVec 64) (m : MachineData) :
+/-- The frame words of count `q` and the input and output words, as a lookup's more facts. -/
+def QX [Kraken.Labels] (J : Job) (L : List (Nat × Nat × Val)) (j : Nat) (g : Nat → BitVec 64) (m : MachineData) :
     Prop :=
-  FrW J j L m
+  FrW J j L m ∧ Vals J j ioT g
 
 end
 
 public section
 variable [Host] {k : Nat} {J : Job}
 
-/-- **From count `q`'s word to the next lookup**, or a panic. -/
-theorem q_step (hp : Placed code k) (hJ : Start J) (hstop : ∀ d ∈ stops, StopAt shape J k d) {A : Cut2}
-    {ws : List Write}
+omit [Host] in
+theorem atNx_leaf {N : Nx} {f : Cut2 → SState → Bool} {lv : List Leaf} (h : atNx N f lv = true) {l : Leaf} (hl : l ∈ lv)
+    {B : Cut2} (hB : B ∈ [N.G, N.T, N.Z]) (hs : l.stop = .at B.i) : f B l.S = true := by
+  have h := List.all_eq_true.mp h l hl
+  rw [hs] at h
+  have h := List.all_eq_true.mp h B hB
+  rw [show Nat.beq B.i B.i = true from Nat.beq_refl _] at h
+  exact h
+
+/-- **From count `q`'s word to the next lookup**. -/
+theorem q_step (hp : Placed code k) (hJ : Start J) {A : Cut2} {ws : List Write}
     {q : Nat} {ph : Ph} (hph : (∃ v, ph = .R v ∧ prodOk v = true) ∨ ((ph = .G ∨ ph = .Z) ∧ A.rs[25]? = some (28, 8)))
     (h : QChk A ws q ph) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k J.m0 8 J.Out H0 A (LkAt J (13 + q) runT (QX J (qL q)) ph) g st) :
-    Eventually (J.tr shape) (fun st' => AtStop st' ∨ ∃ g', g' 50 = g 50 ∧ AtNx J k (qN (q + 1)) (QX J (qL' (q + 1))) g'
-        st')
-      st := by
+    Eventually (J.tr shape) (fun st' => ∃ g', g' 50 = g 50 ∧ AtNx J k (qN (q + 1)) (QX J (qL' (q + 1))) g' st') st := by
   obtain ⟨lv, hw, hcs, hsz, hchk, hfr⟩ := h
   obtain ⟨j0, hR0, -⟩ := hA.p
   have hcA : RCut A := by
     simp only [lkChk, Bool.and_eq_true] at hchk
     exact hchk.1.1.1.1.1.1.1.1.1.1
-  refine look_step hJ hstop hA (.inr (.inr hph)) hchk (fun j hR hx => frW_load hcA hA hR.lt hx hsz)
-    (fun j hR hT hx hres l hl hs d hm σ _ => ?_) fun hret _ cont => walkKn hp hJ hcA hA hR0.com hcs hw hret cont
-  obtain ⟨n, hn, hs⟩ := hs
-  have h := List.all_eq_true.mp hfr l hl
-  rw [hs] at h
-  simp only [Bool.or_eq_true, Bool.not_eq_true'] at h
-  rcases h with h | h
-  · rw [List.contains_iff_mem.mpr hn] at h
-    cases h
-  · exact frW_leaf hcA hA hx (known_eval hJ hcA hA hR hT fun p hp =>
-      (List.mem_append.mp hp).elim (frW_load hcA hA hR.lt hx hsz p) (hres p)) hm h
+  refine look_step hJ hA (.inr (.inr hph)) hchk (fun j hR hx => frW_load hcA hA hR.lt hx.1 hsz)
+    (fun j hR hT hx hres l hl B hB hs d hm => ?_) fun hret _ cont => walkKn hp hJ hcA hA hR0.com hcs hw hret cont
+  have h := atNx_leaf hfr hl hB hs
+  simp only [Bool.and_eq_true] at h
+  exact ⟨frW_leaf hcA hA hx.1 (known_eval hJ hcA hA hR hT fun p hp =>
+      (List.mem_append.mp hp).elim (frW_load hcA hA hR.lt hx.1 hsz p) (hres p)) hm h.2,
+    fun p hp => (gOf_svKeep h.1 (List.mem_map_of_mem hp)).trans (hx.2 p hp)⟩
 
 /-- **From both tables' loads to the reversed operands.** -/
 theorem tq_step (hp : Placed code k) (hJ : Start J) {A B : Cut2} {q : Nat} (h : TqChk A B q) {g : Nat → BitVec 64}
@@ -156,7 +174,7 @@ theorem tq_step (hp : Placed code k) (hJ : Start J) {A B : Cut2} {q : Nat} (h : 
   match lv, hchk, hw with
   | [l], hchk, hw =>
   simp only [tqChk, Bool.and_eq_true, beq_iff_eq, Nat.ble_eq] at hchk
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hcA, hcB⟩, hrA⟩, hlen⟩, hstop⟩, hed⟩, hTk⟩, hfr⟩, h102⟩, h115⟩, h300⟩, h301⟩ := hchk
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hcA, hcB⟩, hrA⟩, hlen⟩, hstop⟩, hed⟩, hTk⟩, hio⟩, hfr⟩, h102⟩, h115⟩, h300⟩, h301⟩ := hchk
   have hcA : RCut A := hcA
   have hcB : RCut B := hcB
   have hr25 : ∀ r x, [(28, 8), (29, 8)][r]? = some (x, 8) → A.rs[25 + r]? = some (x, 8) := fun r x h => by
@@ -173,7 +191,8 @@ theorem tq_step (hp : Placed code k) (hJ : Start J) {A B : Cut2} {q : Nat} (h : 
   have hE := rowEdge (B := B) hJ hcA hA hR hm hed
   refine .done _ ⟨_, hE.keep 50 (by decide), row_edge hJ hcA hcB hA hR hm hpc (p := 27) (by decide) hed
     (fun r hr b n hb => ?_) ⟨j, hE.row, fun p hp => (gOf_svKeep hTk (List.mem_map_of_mem hp)).trans (hT p hp),
-      frW_leaf hcA hA hx (K := []) (fun p hp => absurd hp List.not_mem_nil) hm hfr, a, b, ?_, ?_, ?_, ?_, hab⟩⟩
+      ⟨frW_leaf hcA hA hx.1 (K := []) (fun p hp => absurd hp List.not_mem_nil) hm hfr,
+        fun p hp => (gOf_svKeep hio (List.mem_map_of_mem hp)).trans (hx.2 p hp)⟩, a, b, ?_, ?_, ?_, ?_, hab⟩⟩
   · have := regions_lt (B := B.toCut) hb
     exact absurd (show r < B.rs.length from this) (by omega)
   · exact (gOf_of_sv h102).trans ha

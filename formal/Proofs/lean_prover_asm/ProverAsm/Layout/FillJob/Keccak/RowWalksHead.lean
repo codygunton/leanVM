@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.FillJob.Keccak.RowHead
+public import ProverAsm.Layout.FillJob.Keccak.RowSeg
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.EdgeFast
 public meta import Elf.X64.Sym.WalkCmd
@@ -81,17 +82,18 @@ sym_walk wrT12 := run code jt cuts rT12.i rT12.S
 sym_walk wrM12 := run code jt cuts rM12.i rM12.S
 sym_walk wrZ12 := run code jt cuts rZ12.i rZ12.S
 
-/-! ## The edges: each leaf at a cut, under the ghosts `kσ` gives (`Keccak.RowCuts`) -/
+/-! ## The walks pass their checks -/
 
-theorem edge_rG11_rWin_0 : edgeOk2 (kσ rG11 rWin wrG11.S0) rG11 rWin (pOf edgeCap rG11 rWin) wrG11.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rM11_rWin_0 : edgeOk2 (kσ rM11 rWin wrM11.S0) rM11 rWin (pOf edgeCap rM11 rWin) wrM11.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rZ11_rWin_0 : edgeOk2 (kσ rZ11 rWin wrZ11.S0) rZ11 rWin (pOf edgeCap rZ11 rWin) wrZ11.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-
-/-! ## The lookups' walks pass their checks -/
-
+theorem sg_G11 : SegChk rG11 rWin [] (headT 11) winT0 (Ph.G.res (.gw 11)) noK okT := .nil wrG11 (by decide +kernel)
+theorem sg_M11 : SegChk rM11 rWin [] (headT 11) winT0 (Ph.M.res (.gw 11)) noK okT := .nil wrM11 (by decide +kernel)
+theorem sg_Z11 : SegChk rZ11 rWin [] (headT 11) winT0 (Ph.Z.res (.gw 11)) noK okT := .nil wrZ11 (by decide +kernel)
+theorem hd_T12 : CmChk rT12 rM12 (lastT2 ++ ioT) := ⟨_, wrT12, by decide +kernel⟩
+theorem cp_G12 : CpChk rG12 rC3 [] (lastT ++ ioT) c3T (Ph.G.res (.gw 12)) zK okT 1936 2944 61 1242 :=
+  .nil wrG12 (by decide +kernel)
+theorem cp_M12 : CpChk rM12 rC3 [] (lastT2 ++ ioT) c3T (Ph.M.res (.gw 12)) zK okT 1936 2944 61 1242 :=
+  .nil wrM12 (by decide +kernel)
+theorem cp_Z12 : CpChk rZ12 rC3 [] (lastT2 ++ ioT) c3T (Ph.Z.res (.gw 12)) zK okT 1936 2944 61 1242 :=
+  .nil wrZ12 (by decide +kernel)
 theorem hd_cW : HdChk := ⟨_, wcW, by decide +kernel⟩
 theorem hd_O : OpenChk := ⟨_, wrO, by decide +kernel⟩
 theorem hd_G0 : HeadChk rG0 0 .G := ⟨_, wrG0, by decide +kernel⟩

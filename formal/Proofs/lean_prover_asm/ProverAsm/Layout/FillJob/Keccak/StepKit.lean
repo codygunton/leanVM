@@ -430,7 +430,8 @@ theorem memset_call {Sm : Nat} (hms : J.rt.budget ≤ Sm) (hSm : Sm + 8 ≤ J.S)
 
 /-- **A call of `memcpy` through its GOT slot** (region 6, base ghost 23) from cut `A` (region 0 the frame) to the cut
 `B` after it, with `Sm + 8 ≤ S` bytes of stack: the `n` bytes from `rsp + o` those from `rsp + os` (apart), the rest
-of memory as at the call but for `memcpy`'s stack, given what `B` asks of that. -/
+of memory as at the call but for `memcpy`'s stack, given what `B` asks of that. The ghosts `resM` take words after it.
+-/
 theorem memcpy_call {Sm : Nat} (hmc : J.rt.budget ≤ Sm) (hSm : Sm + 8 ≤ J.S) (hJ : Start J) {A B : Cut2}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hcA : KCut A) (hA : At2 k J.m0 8 J.Out H0 A P g st) (h6 : A.rs[6]? = some (23, 8))
@@ -440,23 +441,24 @@ theorem memcpy_call {Sm : Nat} (hmc : J.rt.budget ≤ Sm) (hSm : Sm + 8 ≤ J.S)
     (hrdi : S.reg .rdi = some (.ptr 0 ((o + 8 : Nat) : Int))) (hrsi : S.reg .rsi = some (.ptr 0 ((os + 8 : Nat) : Int)))
     (hrdx : S.reg .rdx = some (.lit n)) (hrsp : S.reg .rsp = some (.ptr 0 0)) (hn : 0 < n)
     (hon : o + n ≤ frameSize) (hosn : os + n ≤ frameSize) (hap : os + n ≤ o ∨ o + n ≤ os)
-    {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {p : Nat}
-    (hok : callOk2 σ res [] A B p S dirtyAll [(0, o + 8, o + 8 + n)] [] = true) (hp : B.rs.length ≤ p)
+    {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}
+    {p : Nat}
+    (hok : callOk2 σ res resM A B p S dirtyAll [(0, o + 8, o + 8 + n)] [] = true) (hp : B.rs.length ≤ p)
     (hcov : ∀ (d : MachineData) a, InLim (A.envAt k g st.data) (A.dirty ++ dirtyAll ++ [(0, o + 8, o + 8 + n)]) a →
-      InLim (B.envAt k (gC σ res [] (A.envAt k g st.data) d) d) B.dirty a)
+      InLim (B.envAt k (gC σ res resM (A.envAt k g st.data) d) d) B.dirty a)
     (hal : ∀ (d : MachineData), ∀ q ∈ B.aliases,
-      q.1.eval (B.envAt k (gC σ res [] (A.envAt k g st.data) d) d) =
-        (B.envAt k (gC σ res [] (A.envAt k g st.data) d) d).base q.2.1 + BitVec.ofInt 64 q.2.2)
+      q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) d) d) =
+        (B.envAt k (gC σ res resM (A.envAt k g st.data) d) d).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hbd : ∀ (d : MachineData), ∀ q ∈ B.bounds,
-      (q.1.eval (B.envAt k (gC σ res [] (A.envAt k g st.data) d) d)).toNat < q.2)
+      (q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) d) d)).toNat < q.2)
     (hP : ∀ st2 : MachineState, Kept st1.data.dmem st2.data.dmem → st2.data.df = false →
       (∀ i < n, st2.data.dmem.get? (rspOf J.m0 + BitVec.ofNat 64 (o + i)) =
         st1.data.dmem.get? (rspOf J.m0 + BitVec.ofNat 64 (os + i))) →
       SameOutside st1.data.dmem st2.data.dmem
         (fun q => InRange (rspOf J.m0 + BitVec.ofNat 64 o) n q ∨ scratch st1.data Sm q) →
-      P' (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) :
+      P' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (J.tr shape) (fun st2 ↦
-      At2 k J.m0 8 J.Out H0 B P' (gC σ res [] (A.envAt k g st.data) st2.data) st2) st1 := by
+      At2 k J.m0 8 J.Out H0 B P' (gC σ res resM (A.envAt k g st.data) st2.data) st2) st1 := by
   have hpre := hJ.pre
   have hstk := hpre.2.2.2.2.1
   have hnw : NoWrap (rspOf J.m0) frameSize := hpre.2.2.2.2.2.2.2.2.1

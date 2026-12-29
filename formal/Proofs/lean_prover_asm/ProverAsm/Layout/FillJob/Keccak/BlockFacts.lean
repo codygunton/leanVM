@@ -76,10 +76,11 @@ section
 variable [Kraken.Labels] (J : Job)
 
 /-- **The words the piece computes first** (ghosts of `48`, `56`, `320`, `344`, `936(%rsp)`): the block's rows, the
-height, `t`, `min 32 (height - 32 t)`, the trace rows. -/
+height, `t`, `min 32 (height - 32 t)`, the trace rows; RBP (ghost 107) the start's. -/
 def PostW (g : Nat → BitVec 64) : Prop :=
   g 1006 = BitVec.ofNat 64 J.n ∧ g 1007 = BitVec.ofNat 64 J.a.height ∧ g 1040 = BitVec.ofNat 64 J.t ∧
-    g 1043 = BitVec.ofNat 64 (min runRows (J.a.height - J.st)) ∧ g 1117 = BitVec.ofNat 64 J.nR
+    g 1043 = BitVec.ofNat 64 (min runRows (J.a.height - J.st)) ∧ g 1117 = BitVec.ofNat 64 J.nR ∧
+    g 107 = startG J.y J.m0 105
 
 /-- **Every cut's facts past the start**: the common facts, the block holding a trace row, `PostW`, the buffer the
 padding block. -/

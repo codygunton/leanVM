@@ -34,15 +34,12 @@ public section
 
 theorem mask14 {n : Nat} (hn : n < 2 ^ 64) :
     BinOp.apply .and .W32 (BitVec.ofNat 64 n) (BitVec.ofNat 64 16383) = BitVec.ofNat 64 (n % 2 ^ 14) := by
-  have h : BinOp.apply .and .W32 (BitVec.ofNat 64 n) (BitVec.ofNat 64 16383) =
-      BitVec.ofNat 64 n &&& BitVec.ofNat 64 16383 := by
-    simp only [BinOp.apply, low, ext]
-    bv_decide
-  rw [h]
+  simp only [BinOp.apply, low, ext, Width.bits]
   apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_and, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn,
-    show 16383 % 2 ^ 64 = 2 ^ 14 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod,
-    Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le (Nat.mod_lt n (by decide)) (by decide))]
+  rw [BitVec.toNat_setWidth, BitVec.toNat_and, BitVec.toNat_setWidth, BitVec.toNat_setWidth, BitVec.toNat_ofNat,
+    BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn, show 16383 % 2 ^ 64 % 2 ^ 32 = 2 ^ 14 - 1 from rfl,
+    Nat.and_two_pow_sub_one_eq_mod]
+  omega
 
 section
 variable [Host] {k : Nat} {J : Job}

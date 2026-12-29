@@ -24,8 +24,7 @@ open LeanVM.Semantics LeanVM.Parameters
 @[expose] public section
 
 /-- A value of a row: `g_at`'s `i`-th index (`Job.ix`) or its word, the flag word, a placed write's word, the read
-limb with no lane, an output or input word,
-`gpow`'s length and buffer. -/
+limb with no lane, an output or input word, `gpow`'s length and buffer, zero. -/
 inductive Val where
   | ix (i : Nat)
   | gw (i : Nat)
@@ -36,6 +35,7 @@ inductive Val where
   | inp (v : Nat)
   | glen
   | gptr
+  | zero
   deriving DecidableEq
 
 namespace Job
@@ -68,6 +68,7 @@ def val (j : Nat) : Val → BitVec 64
       ((J.kr j).placed.getD 1 0) ((J.kr j).placed.getD 2 0)).getD v 0).toBitVec
   | .glen => BitVec.ofNat 64 J.a.gpow.size
   | .gptr => BitVec.ofNat 64 (wordOf J.m0.dmem (off J.y.ctx 40) 8)
+  | .zero => 0
 
 end Job
 
@@ -113,11 +114,13 @@ structure RowIn (j : Nat) (g : Nat → BitVec 64) (m : MachineData) : Prop exten
     ∀ u < p.2.2.1, Fr J (g (baseG p.1) + BitVec.ofNat 64 p.2.1 + BitVec.ofNat 64 u)
   ali : ∀ p ∈ aliL, ∀ u < p.2.2, Fr J (g (baseG p.1) + BitVec.ofNat 64 p.2.1 + BitVec.ofNat 64 u)
   lt : ∀ i, J.ix j i < 2 ^ 32
+  len10 : (J.kop j).1.length = 10
+  len30 : (J.kr j).r.size = 30
 
 end
 
 /-- The ghosts an edge within a row keeps. -/
-def rKeep : List Nat := 17 :: keepG ++ [1006, 1007, 1040, 1043, 1117, 50, 24, 25, 26, 27]
+def rKeep : List Nat := 17 :: keepG ++ [1006, 1007, 1040, 1043, 1117, 107, 50, 24, 25, 26, 27]
 
 theorem statL_base : ∀ p ∈ statL, baseG p.1 ∈ rKeep ∧ p.1 < 25 ∧ p.2.2.1 ≤ 8 ∧ 0 < p.2.2.1 := by decide
 
@@ -125,7 +128,7 @@ theorem aliL_base : ∀ p ∈ aliL, baseG p.1 ∈ rKeep ∧ p.1 < 25 := by decid
 
 /-- **`RowB` with its ghosts and the frame from `3592` on the same.** -/
 theorem RowB.keep [Kraken.Labels] {J : Job} {j : Nat} {g g' : Nat → BitVec 64} {m m' : MachineData}
-    (h : RowB J j g m) (hC : Common J g' m') (hg : ∀ x ∈ [1006, 1007, 1040, 1043, 1117], g' x = g x)
+    (h : RowB J j g m) (hC : Common J g' m') (hg : ∀ x ∈ [1006, 1007, 1040, 1043, 1117, 107], g' x = g x)
     (h50 : g' 50 = g 50)
     (hs : ∀ o, o < frameSize → 3592 ≤ o →
       m'.dmem.get? (rspOf J.m0 + BitVec.ofNat 64 o) = m.dmem.get? (rspOf J.m0 + BitVec.ofNat 64 o)) :
@@ -156,6 +159,8 @@ theorem RowIn.keep [Kraken.Labels] {J : Job} {j : Nat} {g g' : Nat → BitVec 64
   stat := fun p hp => by rw [hg _ (statL_base p hp).1]; exact h.stat p hp
   ali := fun p hp => by rw [hg _ (aliL_base p hp).1]; exact h.ali p hp
   lt := h.lt
+  len10 := h.len10
+  len30 := h.len30
 
 /-- `j < 32`. -/
 theorem RowIn.lt32 [Kraken.Labels] {J : Job} {j : Nat} {g : Nat → BitVec 64} {m : MachineData}

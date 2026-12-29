@@ -81,7 +81,8 @@ theorem leaf_c0_0 :
 
 theorem leaf_c0_1 :
     svKeep (cσ [] c0 cM0 w0.S1) keepL = true ∧
-    svIs (cσ [] c0 cM0 w0.S1) [(1006, nS), (1007, .var 112), (1040, .var 103), (1043, .var 114), (1117, .var 101)] = true ∧
+    svIs (cσ [] c0 cM0 w0.S1) [(1006, nS), (1007, .var 112), (1040, .var 103), (1043, .var 114), (1117, .var 101),
+      (107, .var 105)] = true ∧
     w0.S1.reg .rdi = some (.ptr 0 3600) ∧ w0.S1.reg .rsi = some (.lit 0) ∧ w0.S1.reg .rdx = some (.lit 6400) ∧
     w0.S1.reg .rsp = some (.ptr 0 0) ∧ writesWithin w0.S1 [(0, 0, 16400)] = true ∧
     shape.frameOkF true w0.S1 = true := by
@@ -124,7 +125,7 @@ def cM0sv : List (Nat × Sym) := [
   (1125, .bin .add .W64 (.lit 3592) (.bin .add .W64 (.ptr 0 8) (.bin .mul .W64 (.var 1006) (.lit 200))))]
 
 theorem leaf_cM0_1 :
-    svKeep (kσ cM0 (cG 0) wM0.S1) (keepL ++ [1006, 1007, 1040, 1043, 1117]) = true ∧
+    svKeep (kσ cM0 (cG 0) wM0.S1) (keepL ++ [1006, 1007, 1040, 1043, 1117, 107]) = true ∧
     svIs (kσ cM0 (cG 0) wM0.S1) cM0sv = true ∧ writesWithin wM0.S1 [(0, 0, 3600)] = true ∧
     shape.frameOkF true wM0.S1 = true := by
   decide +kernel
@@ -146,7 +147,7 @@ def panicConds (j : Nat) : List SBool :=
 
 /-- The ghosts the gather keeps: `keepL`, `PostW`'s, its words (`GatherW`). -/
 def gatherKeep : List Nat :=
-  keepL ++ [1006, 1007, 1040, 1043, 1117, 104, 1096, 1123, 1124, 1042, 115, 1125] ++ laneIxG.map (·.1)
+  keepL ++ [1006, 1007, 1040, 1043, 1117, 107, 104, 1096, 1123, 1124, 1042, 115, 1125] ++ laneIxG.map (·.1)
 
 /-- **`cG j`'s leaves**: each a failed bounds check, or the edge to `cL j`. -/
 def GOk (j : Nat) (lv : List Leaf) : Bool :=
@@ -184,7 +185,7 @@ def LOk (j : Nat) (lv : List Leaf) : Bool :=
     (lf.stop == .callAt (.load 6 0 8) 405 && lf.conds.contains (lastCond j, false) &&
       callOk2 (cσ cRes (cL j) cC1 lf.S) cRes [] (cL j) cC1 (pOf edgeCap (cL j) cC1) lf.S dirtyAll [(0, 10000, 16400)] [] &&
       decide (cC1.rs.length ≤ pOf edgeCap (cL j) cC1) &&
-      svKeep (cσ cRes (cL j) cC1 lf.S) (keepL ++ [1006, 1007, 1040, 1043, 1117]) && rowWs j lf.S &&
+      svKeep (cσ cRes (cL j) cC1 lf.S) (keepL ++ [1006, 1007, 1040, 1043, 1117, 107]) && rowWs j lf.S &&
       lf.S.reg .rdi == some (.ptr 0 10000) && lf.S.reg .rsi == some (.ptr 0 3600) &&
       lf.S.reg .rdx == some (.lit 6400) && lf.S.reg .rsp == some (.ptr 0 0) &&
       writesWithin lf.S [(0, 0, 8), (0, 72, 816), (0, 3600 + 200 * j, 3800 + 200 * j)] &&
