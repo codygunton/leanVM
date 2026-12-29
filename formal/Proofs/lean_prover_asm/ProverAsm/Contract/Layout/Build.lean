@@ -39,9 +39,10 @@ every column with a window: `Model.Witness.Tables.Check`). The execution's memor
 - **Callees** whose contracts are hypotheses: lane B's (`GPowersJobSpec`, the trampoline of `g_powers`' dispatch at
   directive `271`, which `gPowersTrampoline_spec` proves from its placement; `LanesSpec` and `LinearSpec` (proved: `linear_spec`, `cody/prover-fv/b-kwlinear` `980e4e320a`), from which
   `run_jobSpec` proves the trampoline of `write_committed`'s `run` dispatch at directive `1933` and its serial call at
-  `2008`), and `block_lanes_into` (`BlockLanesIntoSpec`, directive `1828`, the padding block's lanes, stated here: no
-  branch states it). The other callees' contracts, and `BuildSpec`, which takes them all and the runtime's
-  (`Contracts`), are `Contract.Layout.BuildCallees`'. The inlined dispatches' `Mutex::lock_contended` is not
+  `2008`), and `block_lanes_into` (`BlockLanesIntoSpec`, directive `1828`, the padding block's lanes, stated here,
+  proved: `blockLanesInto_spec_placed`). The other callees' contracts are `Contract.Layout.BuildCallees`', and
+  `BuildSpec`, which takes them all and the runtime's (`Contracts`), is in its own file. The inlined
+  dispatches' `Mutex::lock_contended` is not
   called: the pool is set up between two dispatches (`PoolReady`), its locks free.
 -/
 
@@ -310,11 +311,17 @@ def BlockLanesIntoPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (d
 
 /-- `block_lanes_into`'s return: at the result a `Vec<u64>` of `blockLanesWords depth` words in a fresh heap
 block, word `i` the model's padding block's committed lanes (`blockLanesInto` of no inputs, no slot: slot `s` of
-instance `j` at `512 s + j`); memory changed only in the result and the runtime's; every live block kept. -/
+instance `j` at `512 s + j`); memory changed only in the result and the runtime's; the result's block the only new
+live one (`σ'.live = (ptr, 8 cap) :: σ.live`: on the path to `retq` the function allocates the result (`malloc`) and
+two 102400-byte buffers (`calloc`), which it frees before it returns (`free`); its callees, the `block` closure and
+`linear`, call no allocator);
+the runtime given nothing (`NoGift`: the result's 24 bytes are the caller's); the hole left alone (`HoleKept`: the
+function writes only mapped bytes, and `malloc`, `calloc` and `free` leave it alone). -/
 def BlockLanesIntoPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (depth : Nat) (m m' : MachineData) :
     Prop :=
   let col := (ProverAsm.Model.KeccakGkr.Witness.blockLanesInto depth #[] none ⟨fun _ ↦ 0, fun _ ↦ 0⟩).col
-  ∃ σ' ptr cap, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ KeepsLive σ σ' ∧ m'.df = false ∧
+  ∃ σ' ptr cap, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ NoGift σ σ' m ∧ HoleKept m m' ∧
+    σ'.live = (ptr, 8 * cap) :: σ.live ∧ m'.df = false ∧
     VecAt m'.dmem (reg m .rdi) ptr (blockLanesWords depth) ∧ UsizeAt m'.dmem (reg m .rdi) cap ∧
     Fresh S σ σ' m m' ptr (8 * cap) ∧
     ∀ i < blockLanesWords depth, ProverAsm.Runtime.WordAt m'.dmem (off ptr (8 * i)) 8 (col i).toNat

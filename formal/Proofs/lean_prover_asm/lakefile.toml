@@ -794,7 +794,7 @@ globs = ["ProverAsm.Contract.Bus.+"]
 [[lean_lib]]
 name = "ProverAsmContractLayout"
 roots = []
-globs = ["ProverAsm.Contract.Layout.+"]
+globs = ["ProverAsm.Contract.KeccakGkr.BlockLanes", "ProverAsm.Contract.Layout.+"]
 
 # The prover's slice sorts on lists (`ProverAsm/Model/Sort`): orders, stable sorts, the insertion step.
 [[lean_lib]]

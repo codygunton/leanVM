@@ -64,6 +64,22 @@ structure HeadOk (m : MachineData) (st u : BitVec 64) (U : Buf) (L : Nat) : Prop
   r14 : reg m .r14 = 0
   mem : ChiMem m.dmem st u U (512 * L)
 
+/-- **The word loop's registers and memory**, lane `L`, offset `c`, whatever the site keeps
+besides: RAX and RCX the lane's words of the state and of `u` plus 32, RSI and RDI the words of lanes
+`L + 1` and `L + 2` along the row plus 32, R8 the offset, RDX the lane, the words before it done.
+Every compilation of χ's word loop runs on these (`iT`). -/
+structure InnerCore (m : MachineData) (st u : BitVec 64) (U : Buf) (L c : Nat) : Prop where
+  hL : L < 25
+  hc : c < 4096
+  hc64 : c % 64 = 0
+  rax : reg m .rax = st + BitVec.ofNat 64 (32 + 4096 * L)
+  rcx : reg m .rcx = u + BitVec.ofNat 64 (32 + 4096 * L)
+  rsi : reg m .rsi = u + BitVec.ofNat 64 (32 + 4096 * alongLane L 1)
+  rdi : reg m .rdi = u + BitVec.ofNat 64 (32 + 4096 * alongLane L 2)
+  r8 : reg m .r8 = BitVec.ofNat 64 c
+  rdx : reg m .rdx = BitVec.ofNat 64 L
+  mem : ChiMem m.dmem st u U (512 * L + c / 8)
+
 /-- **At the word loop's head**, lane `L`, offset `c`: as at the lane loop's head, RSI and RDI the
 words of lanes `L + 1` and `L + 2` along the row plus 32, R8 the offset, the words before it done. -/
 structure InnerOk (m : MachineData) (st u : BitVec 64) (U : Buf) (L c : Nat) : Prop where
@@ -79,6 +95,11 @@ structure InnerOk (m : MachineData) (st u : BitVec 64) (U : Buf) (L c : Nat) : P
   r12 : reg m .r12 = u + 32#64
   r14 : reg m .r14 = 0
   mem : ChiMem m.dmem st u U (512 * L + c / 8)
+
+/-- The word loop's registers and memory at its head. -/
+theorem InnerOk.core {m : MachineData} {st u : BitVec 64} {U : Buf} {L c : Nat}
+    (h : InnerOk m st u U L c) : InnerCore m st u U L c :=
+  ⟨h.hL, h.hc, h.hc64, h.rax, h.rcx, h.rsi, h.rdi, h.r8, h.rdx, h.mem⟩
 
 /-- What a piece of χ keeps of the state `m` it starts from: memory but the state's bytes, the
 registers but `chiRegs`, the mapped bytes, the direction flag. -/
@@ -287,7 +308,7 @@ theorem keccakAlong_lane {L z : Nat} (hz : z < 64) (k : Nat) :
   omega
 
 omit [Host] in
-theorem inner_wf {m : MachineData} {st u : BitVec 64} {U : Buf} {L c : Nat} (h : InnerOk m st u U L c) :
+theorem inner_wf {m : MachineData} {st u : BitVec 64} {U : Buf} {L c : Nat} (h : InnerCore m st u U L c) :
     (iEnv m st u L c).WFRo := by
   have hL := h.hL
   have hc := h.hc
@@ -333,7 +354,7 @@ theorem inner_wf {m : MachineData} {st u : BitVec 64} {U : Buf} {L c : Nat} (h :
       | (obtain ⟨rfl, rfl⟩ := hb'; rw [toNat_add_ofNat _ _ (by omega)]; omega)
       | exact hb'.elim
 
-theorem inner_match {m : MachineData} {st u : BitVec 64} {U : Buf} {L c : Nat} (h : InnerOk m st u U L c) :
+theorem inner_match {m : MachineData} {st u : BitVec 64} {U : Buf} {L c : Nat} (h : InnerCore m st u U L c) :
     Match (iEnv m st u L c) iT.S m := by
   -- `x + 32 + 4096·L` and the offset `c`: the region at `4096·L + c`, plus 32.
   have hal : ∀ (x : BitVec 64) (B : Nat), x + BitVec.ofNat 64 (32 + B) + BitVec.ofNat 64 c =
@@ -363,7 +384,7 @@ theorem inner_match {m : MachineData} {st u : BitVec 64} {U : Buf} {L c : Nat} (
 
 omit [Host] in
 /-- A word of `u` as the iteration loads it, from region `r` at `u + B`. -/
-theorem inner_load {m : MachineData} {st u : BitVec 64} {U : Buf} {L c : Nat} (h : InnerOk m st u U L c)
+theorem inner_load {m : MachineData} {st u : BitVec 64} {U : Buf} {L c : Nat} (h : InnerCore m st u U L c)
     {r B k' : Nat} (hb : (iEnv m st u L c).base r = u + BitVec.ofNat 64 B) (q : Nat)
     (hk' : k' < 12800) (hB : B + 8 * q = 8 * k') :
     (iEnv m st u L c).load r (8 * q) 8 = (U k').toBitVec :=
@@ -371,9 +392,11 @@ theorem inner_load {m : MachineData} {st u : BitVec 64} {U : Buf} {L c : Nat} (h
     rw [hb, addr_add]
     exact (h.mem.uw k' hk').get (by omega) ht
 
-/-- **An iteration's bytes**: byte `i` of the 64 it writes is χ's. -/
-theorem inner_byte {m d : MachineData} {st u : BitVec 64} {U : Buf} {L c : Nat} (h : InnerOk m st u U L c)
-    {S : SState} (hm : Match (iEnv m st u L c) S d) (hS : S.mem = wI.S0.mem) {i : Nat} (hi : i < 64) :
+/-- **An iteration's bytes**: byte `i` of the 64 it writes is χ's, for a leaf whose writes are
+`chiSym`'s (`wI_bytes`). -/
+theorem inner_byte {m d : MachineData} {st u : BitVec 64} {U : Buf} {L c : Nat} (h : InnerCore m st u U L c)
+    {S : SState} (hm : Match (iEnv m st u L c) S d)
+    (hb : ∀ i < 64, findWrite 0 i S.mem = some (chiSym (8 * (i / 8)), i % 8)) {i : Nat} (hi : i < 64) :
     d.dmem.get? (st + BitVec.ofNat 64 (4096 * L + c) + BitVec.ofNat 64 i) =
       some (Sym.byteOf (chiWord U (512 * L + c / 8 + i / 8)).toBitVec (i % 8)) := by
   have hL := h.hL
@@ -383,7 +406,7 @@ theorem inner_byte {m d : MachineData} {st u : BitVec 64} {U : Buf} {L c : Nat} 
   have hA2 : alongLane L 2 < 25 := by simp only [alongLane]; omega
   rw [hm.mem 0 _ 64 rfl i hi]
   unfold memByte
-  rw [hS, wI_bytes i hi]
+  rw [hb i hi]
   simp only
   -- Position `j = 64·L + c / 64`, word `q = i / 8`.
   have hj : (512 * L + c / 8 + i / 8) / 8 = 64 * L + c / 64 := by omega
@@ -399,9 +422,12 @@ theorem inner_byte {m d : MachineData} {st u : BitVec 64} {U : Buf} {L c : Nat} 
   simp only [UInt64.toBitVec_xor, UInt64.toBitVec_and, UInt64.toBitVec_not]
   exact BitVec.xor_comm _ _
 
-/-- **An iteration's memory**: the next 8 words of the state χ's, the rest as it was. -/
-theorem inner_mem {m d : MachineData} {st u : BitVec 64} {U : Buf} {L c : Nat} (h : InnerOk m st u U L c)
-    {S : SState} (hm : Match (iEnv m st u L c) S d) (hS : S.mem = wI.S0.mem) :
+/-- **An iteration's memory**: the next 8 words of the state χ's, the rest as it was, for a leaf
+whose writes are `chiSym`'s in the iteration's 64 bytes (`wI_bytes`, `wI_within`). -/
+theorem inner_mem {m d : MachineData} {st u : BitVec 64} {U : Buf} {L c : Nat} (h : InnerCore m st u U L c)
+    {S : SState} (hm : Match (iEnv m st u L c) S d)
+    (hb : ∀ i < 64, findWrite 0 i S.mem = some (chiSym (8 * (i / 8)), i % 8))
+    (hw : writesWithin S [(0, 0, 64)] = true) :
     ChiMem d.dmem st u U (512 * L + c / 8 + 8) ∧ SameOutside m.dmem d.dmem (InRange st 102400) ∧
       Kept m.dmem d.dmem ∧ d.df = m.df := by
   have hwf := inner_wf h
@@ -414,10 +440,6 @@ theorem inner_mem {m d : MachineData} {st u : BitVec 64} {U : Buf} {L c : Nat} (
     toNat_add_ofNat _ _ (by omega)
   -- The iteration writes only its 64 bytes of the state.
   have hsame0 : SameOutside m.dmem d.dmem (InRange (st + BitVec.ofNat 64 (4096 * L + c)) 64) := by
-    have hw : writesWithin S [(0, 0, 64)] = true := by
-      have := wI_within
-      unfold writesWithin at this ⊢
-      rwa [hS]
     refine (hm.sameOutside_within hwf hw).mono fun a ⟨p, hp, b, sz, hb, h1, h2⟩ ↦ ?_
     simp only [List.mem_singleton] at hp
     subst hp
@@ -439,7 +461,7 @@ theorem inner_mem {m d : MachineData} {st u : BitVec 64} {U : Buf} {L c : Nat} (
     rw [inRange_iff (by omega), addr_add, e0, toNat_add_ofNat st (8 * k' + t) (by omega)] at hin
     omega
   · intro t ht
-    have hq := inner_byte h hm hS (i := 8 * (k' - (512 * L + c / 8)) + t) (by omega)
+    have hq := inner_byte h hm hb (i := 8 * (k' - (512 * L + c / 8)) + t) (by omega)
     rw [addr_add] at hq
     rw [addr_add, show 8 * k' + t = 4096 * L + c + (8 * (k' - (512 * L + c / 8)) + t) by omega, hq,
       show 512 * L + c / 8 + (8 * (k' - (512 * L + c / 8)) + t) / 8 = k' by omega,
@@ -455,8 +477,8 @@ theorem inner_step (hp : Placed code k) {m : MachineData} {st u : BitVec 64} {U 
         (s.pc = Host.addrOf (k + iotaEntry) ∧ L = 24 ∧ c + 64 = 4096 ∧
           ChiMem s.data.dmem st u U 12800)))
       ⟨m, Host.addrOf (k + chiInner)⟩ := by
-  have hwf := inner_wf h
-  have hm0 := inner_match h
+  have hwf := inner_wf h.core
+  have hm0 := inner_match h.core
   have hL := h.hL
   have hc := h.hc
   have hc64 := h.hc64
@@ -476,7 +498,9 @@ theorem inner_step (hp : Placed code k) {m : MachineData} {st u : BitVec 64} {U 
       ChiMem d.dmem st u U (512 * L + c / 8 + 8) ∧ ChiFrame st m d ∧
         reg d .r12 = u + 32#64 ∧ reg d .r14 = 0 ∧ reg d .r8 = BitVec.ofNat 64 (c + 64) :=
     fun S d hm hS hk h8 ↦ by
-      obtain ⟨hmem, hsame, hkept, hdf⟩ := inner_mem h hm hS
+      obtain ⟨hmem, hsame, hkept, hdf⟩ := inner_mem h.core hm (fun i hi ↦ by
+          rw [hS]; exact wI_bytes i hi)
+        (by have := wI_within; unfold writesWithin at this ⊢; rwa [hS])
       have hkeep : ∀ r, r ∉ chiRegs → reg d r = reg m r := fun r hr ↦
         hm.regs r _ (hk r (mem_chiKept hr))
       refine ⟨hmem, ⟨hsame, hkeep, hkept, hdf⟩, (hkeep .r12 (by simp [chiRegs])).trans h.r12,
