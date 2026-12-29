@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Env
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.KitCall
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.PreBack
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.WalkStep
+public import ProverX64V3Clmul.Execute.WalkMem.WalkIn
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.Going
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.Kit
 
@@ -32,15 +33,15 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred (PCore PHeld)
 @[expose] public section
 
 /-- **What the serial part takes**: the code placed, the entry's precondition, the layout, the workers' kit's reads, the
-constant pools' alignment in the image, `walk::<Mem>`'s contract where the model's walk has no error (its run stops at a failed allocation only), and
-the library's contracts with the stack below the frame. -/
+constant pools' alignment in the image, `walk::<Mem>`'s contract where the stop's stream is one of the run's and the run's lists are within its steps (`WalkIn`) and the model's walk has no
+error (its run stops at a failed allocation only), and the library's contracts with the stack below the frame. -/
 structure Lib [Host] (c : Ctx) : Prop where
   placed : Placed code c.k
   pre : EntryPre c
   layout : Layout c
   kit : Merge.KitImage c
   align : ∀ q ∈ ExecOnce.runRoData, (addrOf q.1).toNat % 16 = 0
-  walk : ∀ x stop, (∃ r, ProverAsm.Model.Execute.walk c.plan stop x.2.2 x.1 x.2.1 = .ok r) →
+  walk : ∀ x stop, WalkIn stop x → (∃ r, ProverAsm.Model.Execute.walk c.plan stop x.2.2 x.1 x.2.1 = .ok r) →
     WalkFrom c x stop ProverX64V3Clmul.Runtime.AllocAbort
   malloc : MallocSpec c.rt (c.S + walkFrame)
   free : FreeSpec c.rt (c.S + walkFrame)

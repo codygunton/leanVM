@@ -25,7 +25,7 @@ open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier (Region)
 open ProverAsm.Model.Execute (WalkState maxSteps)
 open ProverAsm.Model.Hints (GPow)
-open ProverAsm.Model.Segments (Prediction Arg Walk prep reach body execDriver execInterp segMachine Dispatch pass_steps)
+open ProverAsm.Model.Segments (SizesBy Prediction Arg Walk prep reach body execDriver execInterp segMachine Dispatch pass_steps)
 open ProverX64V3Clmul.Hints (GPowHdr)
 open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Execute.SegmentsRun (code)
@@ -71,13 +71,15 @@ public section
 
 variable [Host] {G : Ctx → Prop} {c : Ctx} {I : WalkState GPow → Prop} {Stop : MachineState → Prop} {s : WalkState GPow} {st : MachineState}
 
-/-- **One pass**: back at the head with more steps, or the epilogue, or a stop. The call may be another one of `G` then. -/
-theorem pass (hG : ∀ {c}, G c → PassLib c) (R : Turns G I Stop) (hI : ∀ {c}, G c → PassKeeps c I) (hstop : ∀ st, AllocAbort st → Stop st) (hc : G c)
+/-- **One pass**: back at the head with more steps, or the epilogue, or a stop. The call may be another one of `G` then. `hIz`: the walks
+take the lists' bounds. -/
+theorem pass (hG : ∀ {c}, G c → PassLib c) (R : Turns G I Stop) (hI : ∀ {c}, G c → PassKeeps c I) (hIz : ∀ s, I s → SizesBy s)
+    (hstop : ∀ st, AllocAbort st → Stop st) (hc : G c)
     (hs : I s) (h : Face44 c s st) : Eventually (step1 Host.exe) (fun st' ↦
       (∃ c' w, G c' ∧ (s.2.1.steps < w.2.1.steps ∧ s.2.1.steps < maxSteps) ∧ I w ∧ Face44 c' w st') ∨ (∃ c', G c' ∧ AtRet c' st') ∨ Stop st') st := by
   by_cases hd : Dispatches c s
   · obtain ⟨y, p, n, v, hw, hq⟩ := hd
-    refine Eventually.bind (serial_ready (hG hc).parts hw hq h) fun st1 h1 ↦ ?_
+    refine Eventually.bind (serial_ready (hG hc).parts (hIz _ hs) hw hq h) fun st1 h1 ↦ ?_
     rcases h1 with h1 | h1
     swap
     · exact .done _ (.inr (.inr (hstop _ h1)))
@@ -97,23 +99,23 @@ theorem pass (hG : ∀ {c}, G c → PassLib c) (R : Turns G I Stop) (hI : ∀ {c
     exact ⟨c, w, hc, pass_steps hw ⟨_, hq, rfl⟩, hI hc hw ⟨_, hq, rfl⟩ hs, es', bl, σ, tb, h1⟩
 
 /-- **All the passes**, from the loop's head to the epilogue of a call of `G`, or to a stop. -/
-theorem passes (hG : ∀ {c}, G c → PassLib c) (R : Turns G I Stop) (hI : ∀ {c}, G c → PassKeeps c I) (hstop : ∀ st, AllocAbort st → Stop st)
-    (c : Ctx) (s : WalkState GPow) (st : MachineState) (hc : G c) (hs : I s) (h : Face44 c s st) :
+theorem passes (hG : ∀ {c}, G c → PassLib c) (R : Turns G I Stop) (hI : ∀ {c}, G c → PassKeeps c I) (hIz : ∀ s, I s → SizesBy s)
+    (hstop : ∀ st, AllocAbort st → Stop st) (c : Ctx) (s : WalkState GPow) (st : MachineState) (hc : G c) (hs : I s) (h : Face44 c s st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ c', G c' ∧ AtRet c' st') ∨ Stop st') st := by
-  refine (pass hG R hI hstop hc hs h).bind fun st1 h1 ↦ ?_
+  refine (pass hG R hI hIz hstop hc hs h).bind fun st1 h1 ↦ ?_
   rcases h1 with ⟨c', w, hc', hlt, hw, h1⟩ | h1
-  · exact passes hG R hI hstop c' w st1 hc' hw h1
+  · exact passes hG R hI hIz hstop c' w st1 hc' hw h1
   · exact .done _ h1
 termination_by maxSteps - s.2.1.steps
 decreasing_by omega
 
 /-- **`segments::run`**, from its entry as the call `c` to its epilogue as a call of `G`, or to a stop. -/
 theorem segRun_passes {S0 off : Nat} {tbk cell : BitVec 64} (hG : ∀ {c}, G c → PassLib c) (R : Turns G I Stop) (hI : ∀ {c}, G c → PassKeeps c I)
-    (hstop : ∀ st, AllocAbort st → Stop st) (hcG : G c) (hpre : StartPre c) (hc : Contracts c.rt S0 tbk cell off) (hS : S0 ≤ c.S)
+    (hIz : ∀ s, I s → SizesBy s) (hstop : ∀ st, AllocAbort st → Stop st) (hcG : G c) (hpre : StartPre c) (hc : Contracts c.rt S0 tbk cell off) (hS : S0 ≤ c.S)
     (htb : tbk = c.σ0.tls 0) (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) (h0 : I c.x0) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ c', G c' ∧ AtRet c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩ :=
   (segRun_head (hG hcG).placed hpre (hG hcG).layout hc hS htb hpool).bind fun st1 ⟨σ, h, _⟩ ↦
-    passes hG R hI hstop c c.x0 st1 hcG h0 ⟨[], c.bl0, σ, c.tb0, h⟩
+    passes hG R hI hIz hstop c c.x0 st1 hcG h0 ⟨[], c.bl0, σ, c.tb0, h⟩
 
 end
 

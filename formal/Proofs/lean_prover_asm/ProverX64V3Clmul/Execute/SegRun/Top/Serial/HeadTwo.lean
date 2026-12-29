@@ -17,7 +17,8 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier (Region)
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
-open ProverAsm.Model.Segments (prep Walk Prediction Arg execDriver execInterp)
+open ProverX64V3Clmul.Execute.WalkMem (WalkIn streams_reaches)
+open ProverAsm.Model.Segments (SizesBy prep Walk Prediction Arg execDriver execInterp)
 open ProverX64V3Clmul.Hints (GPowHdr)
 open ProverX64V3Clmul.Runtime (AllocAbort)
 
@@ -27,12 +28,15 @@ variable [Host] {c : Ctx} {st : MachineState} {s y v : WalkState GPow} {es' : Li
   {bl : List Region} {σ : RtState} {tb : Option GPowHdr} {p : Prediction Arg} {n : Nat}
 
 /-- **A pass with a dispatch, from the loop's head** (44) to the walk to iteration 2's return (373). -/
-theorem head_two (G : Lib c) (h : Head c s es' bl σ tb st) (hw : Walk (execInterp c.plan) .first s (.ok (true, y)))
+theorem head_two (G : Lib c) (hz : SizesBy s) (h : Head c s es' bl σ tb st) (hw : Walk (execInterp c.plan) .first s (.ok (true, y)))
     (hp : prep (execDriver (T := GPow) c.plan) c.threads y (.ready p n v)) :
     Eventually (step1 Host.exe) (fun st' ↦ Two373 c s es' st' ∨ AllocAbort st') st := by
   have hcl : s.1.Clean := (going_of_pre h.pre).go.counts.2
+  have hwf := h.pre.planWF
+  have hsy := (going_of_pre h.pre).go.streams.trans_eq (streams_reaches hw.reaches).symm
+  have hzy := hz.reaches hw.reaches
   have hno : ¬ NoReady c s := fun hn ↦ hn y p n v hw hp
-  refine (head_next G.placed G.pre G.layout (G.walk s .first (walk_ok hw)) G.pre.table.1 h).bind fun st1 h1 ↦ ?_
+  refine (head_next G.placed G.pre G.layout (G.walk s .first (.first hz) (walk_ok hw)) G.pre.table.1 h).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨it, g, hit, h1⟩
   · exact .done _ (.inr h1)
   obtain rfl : it = itOf c := hit
@@ -43,7 +47,7 @@ theorem head_two (G : Lib c) (h : Head c s es' bl σ tb st) (hw : Walk (execInte
   cases ProverAsm.Model.Segments.Walk.det hw hwk
   refine (mark_next G.placed G.pre G.layout (fun mk hm ↦ by
     obtain ⟨t, -, ht, -⟩ := ready_walks hm hp
-    exact G.walk y (.at y.2.1.pc mk 1) (walk_ok ht)) G.pre.table.1 h2).bind fun st3 h3 ↦ ?_
+    exact G.walk y (.at y.2.1.pc mk 1) (.at_mark hwf hsy hm hzy) (walk_ok ht)) G.pre.table.1 h2).bind fun st3 h3 ↦ ?_
   rcases h3 with h3 | h3
   · exact .done _ (.inr h3)
   refine (w2_next G.placed G.pre G.layout h.cont h.contE hcl hwk rfl h3).bind fun st4 h4 ↦ ?_
@@ -57,7 +61,7 @@ theorem head_two (G : Lib c) (h : Head c s es' bl σ tb st) (hw : Walk (execInte
       cases ProverAsm.Model.Segments.Walk.det hw h1
       obtain ⟨t', u, ht, -, hu⟩ := ready_walks hm hp
       cases ProverAsm.Model.Segments.Walk.det h2 ht
-      exact G.walk t (.at y.2.1.pc mk 2) (walk_ok hu)
+      exact G.walk t (.at y.2.1.pc mk 2) (.at_mark hwf (hsy.trans_eq (streams_reaches h2.reaches).symm) hm (hzy.reaches h2.reaches)) (walk_ok hu)
     · exact absurd h6.2 hno
     · exact .done _ (.inr h6)
   · exact .done _ (.inr h5)

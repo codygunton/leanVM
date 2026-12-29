@@ -18,11 +18,11 @@ open ProverAsm.Model.Hints (GPow)
 public section
 
 /-- **From the loop's head to the return of the walk to iteration 2.** -/
-theorem part_two [Host] {c : Ctx} {s : WalkState GPow} {st : MachineState} (G : Lib c) (hd : Dispatches c s) (h : Face44 c s st) :
+theorem part_two [Host] {c : Ctx} {s : WalkState GPow} {st : MachineState} (G : Lib c) (hz : ProverAsm.Model.Segments.SizesBy s) (hd : Dispatches c s) (h : Face44 c s st) :
     Reach (Face373 c s) st := by
   obtain ⟨y, p, n, v, hw, hp⟩ := hd
   obtain ⟨es', bl, σ, tb, h⟩ := h
-  exact (head_two G h hw hp).mono fun _ h ↦ h.imp_left fun h ↦ ⟨es', h⟩
+  exact (head_two G hz h hw hp).mono fun _ h ↦ h.imp_left fun h ↦ ⟨es', h⟩
 
 end
 

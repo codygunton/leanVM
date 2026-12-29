@@ -39,9 +39,9 @@ public section
 variable [Host] {c : Ctx} {s : WalkState GPow} {st : MachineState}
 
 /-- **The checked iterations, `reserve` and `grow_to`.** -/
-theorem part_counts (G : Lib c) (L : A2.A2Lib c) (hd : Dispatches c s) (h : Face1123 c s 3 st) : Reach (Face1873 c s) st := by
+theorem part_counts (G : Lib c) (L : A2.A2Lib c) (hz : ProverAsm.Model.Segments.SizesBy s) (hd : Dispatches c s) (h : Face1123 c s 3 st) : Reach (Face1873 c s) st := by
   obtain ⟨t, u, p, n, es', bl, own, σ, tb, h⟩ := h
-  exact A2.checks_ready G L hd h
+  exact A2.checks_ready G L hz hd h
 
 /-- **The four parts of the serial pass.** -/
 theorem parts_of (J : JoinLib c) : Parts c where

@@ -38,13 +38,15 @@ theorem PassLib.of_join [Host] {c : Ctx} (J : JoinLib c) (hcpy : MemcpySpec (c.S
 theorem loopBy_keeps [Host] {c : Ctx} : PassKeeps c LoopBy := fun hw hb hs ↦ hs.pass hw hb
 
 /-- **`segments::run`**, from its entry to its epilogue (4843), or to a stop: the serial part proved, the dispatch and the passes without one as
-`Turns`. The calls that run are of the family `G`: the call `c`, and the calls that go on after a setup of the pool in it. -/
+`Turns`. The calls that run are of the family `G`: the call `c`, and the calls that go on after a setup of the pool in it. `hIz`: the walks take the lists'
+bounds. -/
 theorem segRun_all [Host] {G : Ctx → Prop} {I : ProverAsm.Model.Execute.WalkState ProverAsm.Model.Hints.GPow → Prop} {c : Ctx} {Stop : MachineState → Prop} {S0 off : Nat} {tbk cell : BitVec 64} (hG : ∀ {c}, G c → JoinLib c)
-    (R : Turns G I Stop) (hkeep : ∀ {c}, G c → PassKeeps c I) (hstop : ∀ st, AllocAbort st → Stop st) (hcG : G c) (hpre : StartPre c)
+    (R : Turns G I Stop) (hkeep : ∀ {c}, G c → PassKeeps c I) (hIz : ∀ s, I s → ProverAsm.Model.Segments.SizesBy s)
+    (hstop : ∀ st, AllocAbort st → Stop st) (hcG : G c) (hpre : StartPre c)
     (hcpy : ∀ {c}, G c → MemcpySpec (c.S + walkFrame)) (hdrop : ∀ {c}, G c → DropGlue.GPow.GPowDropSpecH c.rt (c.S + walkFrame))
     (hc : Contracts c.rt S0 tbk cell off) (hS : S0 ≤ c.S) (htb : tbk = c.σ0.tls 0) (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) (h0 : I c.x0) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ c', G c' ∧ AtRet c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩ :=
-  segRun_passes (fun h ↦ .of_join (hG h) (hcpy h) (hdrop h)) R hkeep hstop hcG hpre hc hS htb hpool h0
+  segRun_passes (fun h ↦ .of_join (hG h) (hcpy h) (hdrop h)) R hkeep hIz hstop hcG hpre hc hS htb hpool h0
 
 end
 

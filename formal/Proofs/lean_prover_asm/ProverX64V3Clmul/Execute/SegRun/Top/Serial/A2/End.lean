@@ -159,6 +159,9 @@ structure ItK [Host] (c : Ctx) (t : WalkState GPow) (p : Prediction Arg) (n q : 
   stride : 0 < p.stride
   curs : min p.at2.cursors.length p.dcur.length < 2 ^ 60
   args : ArgsFit p (Pass.bs n c.threads)
+  /-- The checks' walks start where `walk::<Mem>` permits (`WalkIn`): the stream is one of the run's, the lists are within the steps. -/
+  stream : p.stream < t.2.1.streams.size
+  sizes : SizesBy t
 
 /-- **An iteration's walk and tests** (1123 to 1451), the steps `es'` pushed since the entry. -/
 theorem one_iter (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 3 ≤ k) (h5 : k ≤ 5) (hr : Rest c t p n k u)
@@ -173,7 +176,9 @@ theorem one_iter (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 3 ≤ k) (h
   have hcl : u.1.Clean := by
     obtain ⟨-, -, -, bl, σ, tb, hC, -⟩ := hA.p
     exact hC.going.go.counts.2
-  refine check_walk G hstop hA (by omega) hw fun X g1 st1 H ↦ ?_
+  have hin : WalkMem.WalkIn (toExecStop (p.stop k)) u :=
+    ⟨fun _ _ _ e ↦ by cases e; exact I.stream.trans_eq (WalkMem.streams_reaches hrows.reaches).symm, I.sizes.reaches hrows.reaches⟩
+  refine check_walk G hin hstop hA (by omega) hw fun X g1 st1 H ↦ ?_
   obtain ⟨es2, he⟩ : ∃ es2, es2 = es' ++ walkEmits c.plan c.prog (toExecStop (p.stop k)) u.2.2 u.1 u.2.1 := ⟨_, rfl⟩
   have hrows' : PassRows c s t w es2 := he ▸ hrows.next hcl hw
   rw [List.append_assoc, ← he] at H
@@ -207,7 +212,7 @@ theorem lowOk_of (h : Leave.EntryPre c) : LowOk c where
 
 /-- **The part a2**: from the check of iteration 3 (1123), in a pass that dispatches, to the dispatch (1873) with the pool's
 state, or the process ends at a failed allocation. -/
-theorem checks_ready (G : Lib c) (L : A2Lib c)
+theorem checks_ready (G : Lib c) (L : A2Lib c) (hz : SizesBy s)
     (hdsp : ∃ (y : WalkState GPow) (p : Prediction Arg) (n : Nat) (v : WalkState GPow),
       Walk (execInterp c.plan) .first s (.ok (true, y)) ∧ prep (execDriver (T := GPow) c.plan) c.threads y (.ready p n v))
     {bl own : List Region} {σ : RtState} {tb : Option GPowHdr} (h : Checks c 3 s t u p n es' bl own σ tb st) :
@@ -222,7 +227,9 @@ theorem checks_ready (G : Lib c) (L : A2Lib c)
     obtain ⟨_, -, -, -, r5, -⟩ := r4.step (by decide)
     obtain ⟨_, -, -, -, r6, -⟩ := r5.step (by decide)
     exact fits_of_ready r6.last.2
-  have I : ItK c t p n (segmentCount n c.threads) := ⟨hF, rfl, h.stride, h.curs, h.argsFit⟩
+  have I : ItK c t p n (segmentCount n c.threads) := ⟨hF, rfl, h.stride, h.curs, h.argsFit,
+    (WalkMem.WalkIn.at_mark (pc' := p.pc) (n := 3) h.pre.planWF ((going_of_pre h.pre).go.streams.trans_eq (WalkMem.streams_reaches h.rows.reaches))
+      h.mark (hz.reaches h.walk.reaches)).stopIn _ _ _ rfl, hz.reaches h.walk.reaches⟩
   obtain ⟨hc, hd, ha, fb, g, hA⟩ := chk_of_checks G.layout h
   have hstop : ∀ st', AllocAbort st' → (∃ t yp p n es' bl own σ tb, Ready c s t yp p n es' bl own σ tb st' ∧
       PoolAt c σ tb (bl ++ own) st'.data.dmem) ∨ AllocAbort st' := fun _ h ↦ .inr h

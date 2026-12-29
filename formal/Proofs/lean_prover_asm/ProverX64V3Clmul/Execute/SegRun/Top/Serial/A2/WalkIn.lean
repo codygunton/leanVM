@@ -203,7 +203,7 @@ theorem runG_of {X : Px a2Fx} (hC : PCore X.c w es X.bl X.own X.tb X.σ0 X.d0) (
     · rw [show X.c.ra + 280#64 + 4#64 = X.c.ra + 284#64 from hadd 280 4]
 
 /-- **The check's walk** (1123 to 1134): it stops at iteration `k`, or the run stops. -/
-theorem check_walk (G : Lib c) {R : MachineState → Prop} (hstop : ∀ st', AllocAbort st' → R st')
+theorem check_walk (G : Lib c) {R : MachineState → Prop} (hin : ProverX64V3Clmul.Execute.WalkMem.WalkIn (toExecStop (p.stop k)) u) (hstop : ∀ st', AllocAbort st' → R st')
     (hA : At2 c.k c.m0 frameSize (Out c) NoH chk (ChkI c p n hc hd ha fb k u es) g st c.rel) (hk : k < 2 ^ 64)
     (hw : Walk (execInterp c.plan) (p.stop k) u (.ok (true, w)))
     (kA : ∀ X g' st', AwI X c p n hc hd ha fb k w (es ++ walkEmits c.plan c.prog (toExecStop (p.stop k)) u.2.2 u.1
@@ -253,7 +253,7 @@ theorem check_walk (G : Lib c) {R : MachineState → Prop} (hstop : ∀ st', All
     exact ⟨a1, a2, (add 1744 8).symm ▸ w1, (add 1744 16).symm ▸ w2⟩
   have hx : ProverAsm.Model.Execute.walk c.plan (toExecStop (p.stop k)) u.2.2 u.1 u.2.1 = .ok (true, w.1, w.2.1, w.2.2) :=
     walk_eq hw
-  refine (walk_call G.pre hL (G.walk _ _ ⟨_, hx⟩) G.pre.table.1 (i' := 1134) (ret' := 0) (B := aw) rfl hg hA'
+  refine (walk_call G.pre hL (G.walk _ _ hin ⟨_, hx⟩) G.pre.table.1 (i' := 1134) (ret' := 0) (B := aw) rfl hg hA'
     (fun _ _ ↦ by rw [hAr']) hpre hso (fun b hb hm ↦ not_apart_self (hC.pos (List.mem_append_right _ hb))
       ((List.pairwise_append.mp hC.apart.2).2.2 b hm b hb)) hdf hm1 hregs hwr hlim (by decide) hC.site hpc1 hstp
     (fun r b n hr h ↦ by

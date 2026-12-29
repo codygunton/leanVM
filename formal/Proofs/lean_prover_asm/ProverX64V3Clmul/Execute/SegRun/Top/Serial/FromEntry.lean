@@ -14,19 +14,19 @@ namespace ProverX64V3Clmul.Execute.SegRun.Top.Serial
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
-open ProverAsm.Model.Segments (Prediction Arg Walk prep execDriver)
+open ProverAsm.Model.Segments (SizesBy Prediction Arg Walk prep execDriver)
 open ProverX64V3Clmul.Execute.SegmentsRun (code)
 open ProverX64V3Clmul.Execute.SegRun.Top.Leave (StartPre)
 
 public section
 
 /-- **The first pass**, from the entry of `segments::run`. -/
-theorem entry_ready [Host] {c : Ctx} {t v : WalkState GPow} {p : Prediction Arg} {n S0 off : Nat} {tbk cell : BitVec 64} (P : Parts c)
+theorem entry_ready [Host] {c : Ctx} {t v : WalkState GPow} {p : Prediction Arg} {n S0 off : Nat} {tbk cell : BitVec 64} (P : Parts c) (hz : SizesBy c.x0)
     (hpl : Placed code c.k) (hpre : StartPre c) (hL : Layout c) (hc : Contracts c.rt S0 tbk cell off) (hS : S0 ≤ c.S) (htb : tbk = c.σ0.tls 0)
     (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) (hw : Walk (execDriver c.plan).toInterp .first c.x0 (.ok (true, t)))
     (hp : prep (execDriver c.plan) c.threads t (.ready p n v)) : Reach (ReadyFor c c.x0 t v p n) ⟨c.m0, Host.addrOf c.k⟩ :=
   Eventually.bind (segRun_head hpl hpre hL hc hS htb hpool) fun _ ⟨σ, h, _⟩ ↦
-    serial_ready P hw hp ⟨[], c.bl0, σ, c.tb0, h⟩
+    serial_ready P hz hw hp ⟨[], c.bl0, σ, c.tb0, h⟩
 
 end
 

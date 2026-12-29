@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Model.Segments.SegEmitsTail
+public import ProverAsm.Model.Segments.SegRowsSim
 public import ProverAsm.Model.Segments.WalkRowsEmits
 public import ProverAsm.Model.Segments.WalkRowsNever
 public import ProverX64V3Clmul.Execute.SegRun.Top.Cuts
@@ -34,6 +35,11 @@ end
 public section
 
 variable [Kraken.Labels] {c : Ctx} {s y u v : WalkState GPow} {es' : List Emit}
+
+/-- **From the mark's state on.** -/
+theorem PassRows.reaches (h : PassRows c s y u es') : Reaches (execInterp c.plan) y u := by
+  obtain ⟨_, _, _, _, _, _, h⟩ := h
+  exact h.reaches
 
 /-- At the mark: the walk from the loop's head. -/
 theorem PassRows.first (h : ContE c s es') (hcl : s.1.Clean) (hw : Walk (execInterp c.plan) .first s (.ok (true, y))) :
