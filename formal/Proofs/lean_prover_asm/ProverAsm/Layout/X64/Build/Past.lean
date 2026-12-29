@@ -62,13 +62,13 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat}
+variable [Kraken.Labels] {rt rt₀ : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat}
     {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs}
   {m0 d : MachineData}
 
 /-- **A byte of the pool, of its statics or of its threads** is none of the runtime's, of the stack, the frame, `IN_TASK`, the scratches and
 the blocks that the fragment frees. -/
-theorem pool_byte (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {q : BitVec 64}
+theorem pool_byte (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) {q : BitVec 64}
     (hq : PoolBytes σ0 T pool wp cell sc.tbs m0.dmem q) :
     ¬ σ0.own q ∧ ¬ scratchRet m0 S q ∧ ¬ Fragment.InFrag m0 2888 q ∧ ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∧ GotApart q 1 ∧
       ¬ InRegions (sc.regions T) q ∧ ¬ InRegions a.taken q := by
@@ -80,7 +80,7 @@ theorem pool_byte (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildL
 
 /-- **A byte of a vtable, of the `tls_index`, of a table or of a constant** is none of the runtime's, of the stack, the frame, `IN_TASK` and
 the pool. -/
-theorem back_byte (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
+theorem back_byte (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
     {r : BitVec 64 × Nat}
     (hr : r ∈ vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod) {q : BitVec 64} (hq : InRange r.1 r.2 q) :
     (¬ σ0.own q ∧ ¬ scratchRet m0 S q ∧ ¬ Fragment.InFrag m0 2888 q ∧ ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 q) ∧
@@ -101,7 +101,7 @@ theorem back_byte (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildL
     exact Fragment.not_apart (h.entry (List.mem_append_left _ hx)).1.1 (h.entry (List.mem_append_right _ hr)).1.1 hi hq (h.front_apart hx hr)
 
 /-- **A read-only byte of the pool's threads** is none of the runtime's, of the stack, the frame and `IN_TASK`; it is data memory. -/
-theorem ro_byte (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hT : 2 ≤ T) {q : BitVec 64}
+theorem ro_byte (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hT : 2 ≤ T) {q : BitVec 64}
     (hq : ThreadRo q) :
     ¬ σ0.own q ∧ ¬ scratchRet m0 S q ∧ ¬ Fragment.InFrag m0 2888 q ∧ ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∧
       (m0.dmem.get? q).isSome := by
@@ -114,7 +114,7 @@ theorem ro_byte (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc
     exact absurd this (by show ¬ 1 = 16; decide)
 
 /-- **A byte of a worker's `SCRATCH` cell** likewise. -/
-theorem cell_byte (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {i : Nat} (hi : i < T)
+theorem cell_byte (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) {i : Nat} (hi : i < T)
     {q : BitVec 64}
     (hq : InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q) :
     ¬ σ0.own q ∧ ¬ scratchRet m0 S q ∧ ¬ Fragment.InFrag m0 2888 q ∧ ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∧
@@ -130,7 +130,7 @@ theorem Along.fixedAt (hr : Along rt S σ0 (tb + addrOf inTaskDtpoffLabel) m0 σ
     (hs : (m0.dmem.get? q).isSome) : d.dmem.get? q = m0.dmem.get? q := hr.fixed q hs hq.1 hq.2.1 hq.2.2.1 hq.2.2.2
 
 /-- The pool's bytes are data memory at the start. -/
-theorem pool_mapped (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hT : 2 ≤ T) {q : BitVec 64}
+theorem pool_mapped (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hT : 2 ≤ T) {q : BitVec 64}
     (hq : PoolBytes σ0 T pool wp cell sc.tbs m0.dmem q) : (m0.dmem.get? q).isSome := by
   obtain rfl := h.2.2.2.2.1.two hT
   have E := BuildPreAt.entryOk h (v := (gPowersVtableLabel, gPowersTrampoline)) List.mem_cons_self
@@ -139,7 +139,7 @@ theorem pool_mapped (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuil
   rw [← ed] at hq ⊢
   exact E.poolBytes_mapped hT hq
 
-theorem Along.poolAt (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hT : 2 ≤ T)
+theorem Along.poolAt (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hT : 2 ≤ T)
     (hr : Along rt S σ0 (tb + addrOf inTaskDtpoffLabel) m0 σ d) {q : BitVec 64} (hq : PoolBytes σ0 T pool wp cell sc.tbs m0.dmem q) :
     d.dmem.get? q = m0.dmem.get? q :=
   have hb := pool_byte h hq
@@ -160,7 +160,7 @@ theorem scratchAt_of {d d' : DataMem} {c : BitVec 64} {l : BitVec 64 × Nat} (h 
     exact h9 i hi
 
 /-- **The workers' scratches along the fragment.** -/
-theorem Along.tls (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem Along.tls (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hr : Along rt S σ0 (tb + addrOf inTaskDtpoffLabel) m0 σ d) : TlsScratch σ T sc.tbs sc.off sc.lines d.dmem := fun i hi ↦ by
   obtain ⟨t1, t2, t3, t4, t5, t6, t7⟩ := h.2.2.2.2.1.tls i hi
   have cb := fun {q} hq ↦ cell_byte h hi (q := q) hq
@@ -178,7 +178,7 @@ theorem Along.tls (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildL
     · exact (hr.new b hb h0 q hin).elim hm.2 fun hu ↦ unm_none hu hm.1
 
 /-- **`CallSince` along the fragment.** -/
-theorem Along.since (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hT : 2 ≤ T)
+theorem Along.since (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hT : 2 ≤ T)
     (hr : Along rt S σ0 (tb + addrOf inTaskDtpoffLabel) m0 σ d) :
     CallSince T pool wp a.taken σ0 sc.lines m0.dmem σ sc.lines d.dmem := by
   obtain rfl := h.2.2.2.2.1.two hT
@@ -190,7 +190,7 @@ theorem Along.since (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuil
   · exact .inr (.inl hq)
 
 /-- **The pool between two dispatches along the fragment.** -/
-theorem Along.idle (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hT : 2 ≤ T)
+theorem Along.idle (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hT : 2 ≤ T)
     (hr : Along rt S σ0 (tb + addrOf inTaskDtpoffLabel) m0 σ d) : PoolIdle pool wp T d.dmem := by
   obtain rfl := h.2.2.2.2.1.two hT
   obtain ⟨i1, i2, i3, ⟨v, hv, i4⟩, i5, i6⟩ := PoolIdle.of_pre (h.2.2.2.2.1.1.2.1 hT)
@@ -199,7 +199,7 @@ theorem Along.idle (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuild
   exact ⟨w (by decide) i1, w (by decide) i2, w (by decide) i3, ⟨v, hv, w (by decide) i4⟩, w (by decide) i5, w (by decide) i6⟩
 
 /-- **`Along` gives `Past`.** -/
-theorem Along.past (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem Along.past (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hr : Along rt S σ0 (tb + addrOf inTaskDtpoffLabel) m0 σ d) :
     PastAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d := by
   have L := fun hT ↦ hr.since h hT

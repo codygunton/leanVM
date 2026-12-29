@@ -58,14 +58,14 @@ end
 public section
 
 section
-variable [Host] {k kt : Nat} {rt : Runtime} {S Sr : Nat} {σ0 σ' σ1 : RtState} {T : Nat} {cold : Option Nat}
+variable [Host] {k kt : Nat} {rt rt₀ : Runtime} {S Sr : Nat} {σ0 σ' σ1 : RtState} {T : Nat} {cold : Option Nat}
     {pool wp cell tb : BitVec 64} {sc : Scratches}
   {a : BuildArgs} {m0 : MachineData} {g : Nat → BitVec 64} {st o e : MachineState} {t : BitVec 64} {lines1 : Nat →
       BitVec 64 × Nat}
   {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- The inline path's end has the facts. -/
-theorem inline_front (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {d : MachineData}
+theorem inline_front (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) {d : MachineData}
     (hP : PDI rt S σ0 (threadsOf cold T) k tb m0 g d ∧ Done g d (nOf g)) : PFAt cold rt S σ0 T pool wp cell sc a k tb
     (tb + addrOf inTaskDtpoffLabel) m0 g d := by
   obtain ⟨⟨⟨⟨hB, σ, hr, hbuf⟩, h23⟩, hT, h87⟩, hD⟩ := hP
@@ -74,6 +74,26 @@ theorem inline_front (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBui
 omit [Host] in
 theorem move_ok : moveOk cP chgD = true := by decide +kernel
 
+/-- A cut's regions are regions of the start. -/
+theorem regionsD_elem {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {Out : BitVec 64 → Prop} {H : (Nat →
+    BitVec 64) → BitVec 64 → Prop}
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) (hrs : A.rs = rsD) (hl : A.labels = labs1)
+    (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
+      g 56 = tb + addrOf inTaskDtpoffLabel) (h87 : g 87 = addrOf ".LCPI325_0") {r : Nat} {b : BitVec 64} {n : Nat}
+    (hr : (A.regions g)[r]? = some (b, n)) :
+    (b, n) ∈ keptRegions (tb + addrOf inTaskDtpoffLabel) m0 := by
+  have hr20 : r < 20 := by
+    have := (List.getElem?_eq_some_iff.mp hr).1
+    rwa [Cut.regions, List.length_map, hrs] at this
+  by_cases h19 : r < 19
+  · exact List.mem_append_left _ (s1_region_mem (rest := [(87, 16)]) hA hrs hl hg h19 hr)
+  · obtain rfl : r = 19 := by omega
+    rw [Cut.regions_get, hrs] at hr
+    have hr : some (g 87, 16) = some (b, n) := hr
+    rw [h87] at hr
+    rw [← Option.some.inj hr]
+    exact List.mem_append_right _ List.mem_cons_self
+
 /-- A byte of a cut's regions is one of the start's. -/
 theorem regionsD_mem {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {Out : BitVec 64 → Prop} {H : (Nat →
     BitVec 64) → BitVec 64 → Prop}
@@ -81,23 +101,12 @@ theorem regionsD_mem {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Pro
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel) (h87 : g 87 = addrOf ".LCPI325_0") {r : Nat} {b : BitVec 64} {n : Nat}
     (hr : (A.regions g)[r]? = some (b, n)) {i : Nat} (hi : i < n) :
-    InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) (b + BitVec.ofNat 64 i) := by
-  have hr20 : r < 20 := by
-    have := (List.getElem?_eq_some_iff.mp hr).1
-    rwa [Cut.regions, List.length_map, hrs] at this
-  by_cases h19 : r < 19
-  · obtain ⟨x, hx, hin⟩ := s1_regionOf (rest := [(87, 16)]) hA hrs hl hg h19 hr hi
-    exact ⟨x, List.mem_append_left _ hx, hin⟩
-  · obtain rfl : r = 19 := by omega
-    rw [Cut.regions_get, hrs] at hr
-    have hr : some (g 87, 16) = some (b, n) := hr
-    rw [h87] at hr
-    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hr)
-    exact ⟨_, List.mem_append_right _ List.mem_cons_self, inR _ hi⟩
+    InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) (b + BitVec.ofNat 64 i) :=
+  ⟨_, regionsD_elem hA hrs hl hg h87 hr, inR _ hi⟩
 
 /-- **A byte that code which dispatches may not write from the start, it may not write from a later point either**,
 before the first dispatch. -/
-theorem dispatch_from (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hT : 2 ≤ T)
+theorem dispatch_from (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hT : 2 ≤ T)
     (hr : Along rt S σ0 (tb + addrOf inTaskDtpoffLabel) m0 σ' st.data) (R : PubEnd k pool (rspOf m0)
         (g 22) t st.data.dmem o)
     {q : BitVec 64} (hq : DispatchMem S σ' pool wp T sc o.data q) : DispatchMem S σ0 pool wp T sc m0 q := by
@@ -155,7 +164,7 @@ theorem kept_cases {q : BitVec 64} (hq : InRegions (keptRegions (tb + addrOf inT
   · exact .inr (.inl ⟨_, by simp [buildReads], hin⟩)
 
 /-- **A dispatch does not write in the cuts' regions**, but for the stack below the frame. -/
-theorem keep_dispatch (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem keep_dispatch (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {q : BitVec 64}
     (hq : InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) q)
         (hs : ¬ scratch m0 S q) : ¬ DispatchMem S σ0 pool wp T sc m0 q := by
@@ -224,7 +233,7 @@ theorem done_buf (D : AtDone k rt S σ0 T pool wp cell sc a m0 σ' (g 22) (nOf g
     exact hf.2.2.2.2 i hi
 
 section
-variable (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hT : 2 ≤ T)
+variable (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hT : 2 ≤ T)
   (hr : Along rt S σ0 (tb + addrOf inTaskDtpoffLabel) m0 σ' st.data) (R : PubEnd k pool (rspOf m0)
       (g 22) t st.data.dmem o)
   (D : AtDone k rt S σ0 T pool wp cell sc a m0 σ' (g 22) (nOf g) o e σ1 lines1)
@@ -438,7 +447,9 @@ theorem front_run (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
   refine (front_open (Stp := Stp) (cold := none) hp h hSr hmal htls hplt).bind fun s hs ↦ ?_
   rcases hs with (hs | ⟨hT, g, -, hA⟩) | hs
   · exact .done _ (.inl hs)
-  · exact (pub_open hp h hS8 hT hA).bind fun o ⟨σ', hr, ho, t, R⟩ ↦
+  · have e : (⟨s.data, Host.addrOf (k + 230)⟩ : MachineState) = s :=
+      by rw [show Host.addrOf (k + 230) = s.pc from hA.pc.symm]
+    exact e ▸ (pub_open hp (.inl rfl) h hS8 hT hA).bind fun o ⟨σ', hr, ho, t, R⟩ ↦
       (d1_run hp hpT h hd h40 hSd hbud hT ho).mono fun e ⟨σ1, lines1, D⟩ ↦ .inl ⟨g, done_front h hS8 hT hr R D hA⟩
   · exact .done _ (.inr hs)
 
