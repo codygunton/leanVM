@@ -456,6 +456,7 @@ globs = ["ProverAsm.Layout.X64.Frag.+"]
 name = "ProverAsmLayoutBuildX64"
 roots = []
 globs = ["ProverAsm.Layout.X64.Build.+",
+  "ProverAsm.Layout.Jobs.+",
   "ProverAsm.Layout.FillJob.+", "ProverAsm.Layout.TableFill.+"]
 
 # The tables' `n_committed_columns` and `padding` (`Contract.Layout.NCommittedSpec`, `PaddingSpec`), the build
