@@ -39,7 +39,7 @@ theorem Cx.Env.coldEnd9 [Host] {c : Cx} {Sr Sd S2 Sm kt kj kR kL kLin kc km Sf S
   refine (C.fills (Q := stackQ s.data) E.code.main (E.stopOk _) hSf E.taus E.sr E.free hnc hSp hpad
     (by rw [hκ]; exact Nat.two_pow_pos κ) hcf (fun _ _ _ _ _ _ h ↦ h) hfs h2 E.held (.inr ⟨g, s, hQ, J⟩)).bind
     fun e1 hx ↦ ?_
-  rcases hx with ⟨line, rt₀, σn, p, wp, sc, m1, h1, h3, h4, W, g', hA⟩ | hx | hx
+  rcases hx with ⟨line, rt₀, σn, p, wp, sc, m1, h1, h3, h4, -, W, g', hA⟩ | hx | hx
   · have : StopOk c.Stp (onFoot c.a.freeLanes m1) := S4.stopOk_freed (E.stopOk c.a.inputs)
     have ho : sc.off = c.off := by rw [h1]; rfl
     exact (back_run (Stp := c.Stp) E.code.main E.code.memory E.code.counters W.buildPre (ho.symm ▸ E.drain) (by omega)

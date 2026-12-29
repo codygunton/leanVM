@@ -309,7 +309,7 @@ theorem ColdIn.fill_step (ht : t < 6)
     Eventually (step1 Host.exe) (fun s ↦ ((n < 2 ∨ t ≠ 5) ∧ ∃ g', AtT cd m0 (cFl t) (PS4 (some n) Q rt S σ0 1 pool wp0
         (tb + addrOf workerIdDtpoffLabel) (coldScratch tb off line0) (onFoot a m0) cd tb m0 (t + 1) (freed1 a)
         (DoneS σ0 1 (coldScratch tb off line0) m0 t (freed1 a))) g' s) ∨
-      (∃ line, MovedAt S tb off prog img steps a.freeLanes n line m0 fun σn p wp sc m1 ↦ ∃ g', AtT cd m1 (cFl t)
+      (∃ line, MovedAt S σ0 tb off prog img steps a.freeLanes n line m0 fun σn p wp sc m1 ↦ ∃ g', AtT cd m1 (cFl t)
         (PS4 none Q rt S σn n p wp (tb + addrOf workerIdDtpoffLabel) sc (onFoot a.freeLanes m1) cd tb m1 (t + 1) []
           (DoneS σn n sc m1 t [])) g' s) ∨ Stp s ∨ SetupStop s) st := by
   have h := C.start.buildPre
@@ -337,7 +337,7 @@ theorem ColdIn.fill_step (ht : t < 6)
   · obtain ⟨d', V⟩ := C.restart hSf ht A.sg A.regs M hPl
     exact .inr (.inl ⟨l 0, _, movedRt σ0 σ1 σ' (lineBlock line0 :: freed1 a) (lineBlock (l 0)), p, wp, setUpScratches σ'
         off (l 0), { m0 with dmem := d' }, rfl, rfl,
-      congrFun (C.startG_same V) 16, V.start, C.ret_made hSf ht A M V hQ hA hmem h1 h2⟩)
+      congrFun (C.startG_same V) 16, ⟨_, V.keeps⟩, V.start, C.ret_made hSf ht A M V hQ hA hmem h1 h2⟩)
 
 end
 
@@ -376,17 +376,17 @@ theorem ColdIn.table_step (ht : t < 6)
       (coldScratch tb off line0) (onFoot a m0) cd tb m0 t (freed1 a) (HeadS m0)) g st) :
     Eventually (step1 Host.exe) (fun s ↦ ((n < 2 ∨ t ≠ 5) ∧ NextS (some n) Q rt S σ0 1 pool wp0
         (tb + addrOf workerIdDtpoffLabel) (coldScratch tb off line0) (onFoot a m0) cd tb m0 t (freed1 a) s) ∨
-      (∃ line, MovedAt S tb off prog img steps a.freeLanes n line m0 fun σn p wp sc m1 ↦
+      (∃ line, MovedAt S σ0 tb off prog img steps a.freeLanes n line m0 fun σn p wp sc m1 ↦
         NextS none Q rt S σn n p wp (tb + addrOf workerIdDtpoffLabel) sc (onFoot a.freeLanes m1) cd tb m1 t [] s) ∨
       Stp s ∨ SetupStop s) st := by
   have h := C.start.buildPre
   refine (count_step hp h C.start.eight hnc ht hA).bind fun _ ⟨_, hA⟩ ↦
     (pad_step hp h hst.fail hSp hpad ht hA).bind fun _ hx ↦ hx.elim (fun ⟨_, hA⟩ ↦
       (C.fill_step hp hst hSf hτ hmem hcf hPl ht hA).bind fun s hx ↦ ?_) fun hx ↦ .done _ (.inr (.inr (.inl hx)))
-  rcases hx with ⟨hn, _, hA⟩ | ⟨line, rt₀, σn, p, wp, sc, m1, e1, e2, e3, W, _, hA⟩ | hx
+  rcases hx with ⟨hn, _, hA⟩ | ⟨line, rt₀, σn, p, wp, sc, m1, e1, e2, e3, K, W, _, hA⟩ | hx
   · exact (done_step hp h hSr hfree ht hA).mono fun _ hx ↦ .inl ⟨hn, hx⟩
   · exact (done_step hp W.buildPre hSr hfree ht hA).mono fun _ hx ↦
-      .inr (.inl ⟨line, rt₀, σn, p, wp, sc, m1, e1, e2, e3, W, hx⟩)
+      .inr (.inl ⟨line, rt₀, σn, p, wp, sc, m1, e1, e2, e3, K, W, hx⟩)
   · exact .done _ (.inr (.inr hx))
 
 /-- **The tables from `t` on, from a start with no pool**: to 2126 from a moved start, or a stop; with one thread also
@@ -397,7 +397,7 @@ theorem ColdIn.loop_tables (hfs : TableFill.FillsSpecS rt Sf (tb + addrOf worker
       (onFoot a m0) cd tb m0 t (freed1 a) (HeadS m0)) g st →
     Eventually (step1 Host.exe) (fun s ↦ (n < 2 ∧ ∃ g', AtT cd m0 c2126 (PS4 (some n) Q rt S σ0 1 pool wp0
         (tb + addrOf workerIdDtpoffLabel) (coldScratch tb off line0) (onFoot a m0) cd tb m0 6 (freed1 a) noS) g' s) ∨
-      (∃ line, MovedAt S tb off prog img steps a.freeLanes n line m0 fun σn p wp sc m1 ↦ ∃ g', AtT cd m1 c2126
+      (∃ line, MovedAt S σ0 tb off prog img steps a.freeLanes n line m0 fun σn p wp sc m1 ↦ ∃ g', AtT cd m1 c2126
         (PS4 none Q rt S σn n p wp (tb + addrOf workerIdDtpoffLabel) sc (onFoot a.freeLanes m1) cd tb m1 6 [] noS) g'
         s) ∨ Stp s ∨ SetupStop s) st := by
   intro k
@@ -405,20 +405,20 @@ theorem ColdIn.loop_tables (hfs : TableFill.FillsSpecS rt Sf (tb + addrOf worker
   | zero =>
     intro t g st hk hA
     refine (C.table_step hp hst hSf hτ hSr hfree hnc hSp hpad hmem hcf hPl (by omega) hA).bind fun s hx ↦ ?_
-    rcases hx with ⟨hn, ⟨h5, -⟩ | ⟨h5, hx⟩⟩ | ⟨line, rt₀, σn, p, wp, sc, m1, rfl, e2, e3, W, hx⟩ | hx
+    rcases hx with ⟨hn, ⟨h5, -⟩ | ⟨h5, hx⟩⟩ | ⟨line, rt₀, σn, p, wp, sc, m1, rfl, e2, e3, K, W, hx⟩ | hx
     · omega
     · subst h5; exact .done _ (.inl ⟨hn.resolve_right fun h ↦ h rfl, hx⟩)
     · exact (moved_tables hp hst hSf hτ hSr hfree hnc hSp hpad hfs (by omega) W hx).mono fun _ hx ↦ hx.elim
-        (fun hx ↦ .inr (.inl ⟨line, rt₀, σn, p, wp, _, m1, rfl, e2, e3, W, hx⟩)) fun hx ↦ .inr (.inr (.inl hx))
+        (fun hx ↦ .inr (.inl ⟨line, rt₀, σn, p, wp, _, m1, rfl, e2, e3, K, W, hx⟩)) fun hx ↦ .inr (.inr (.inl hx))
     · exact .done _ (.inr (.inr hx))
   | succ k ih =>
     intro t g st hk hA
     refine (C.table_step hp hst hSf hτ hSr hfree hnc hSp hpad hmem hcf hPl (by omega) hA).bind fun s hx ↦ ?_
-    rcases hx with ⟨-, ⟨-, g', hx⟩ | ⟨h5, -⟩⟩ | ⟨line, rt₀, σn, p, wp, sc, m1, rfl, e2, e3, W, hx⟩ | hx
+    rcases hx with ⟨-, ⟨-, g', hx⟩ | ⟨h5, -⟩⟩ | ⟨line, rt₀, σn, p, wp, sc, m1, rfl, e2, e3, K, W, hx⟩ | hx
     · exact ih (t + 1) g' s (by omega) hx
     · omega
     · exact (moved_tables hp hst hSf hτ hSr hfree hnc hSp hpad hfs (by omega) W hx).mono fun _ hx ↦ hx.elim
-        (fun hx ↦ .inr (.inl ⟨line, rt₀, σn, p, wp, _, m1, rfl, e2, e3, W, hx⟩)) fun hx ↦ .inr (.inr (.inl hx))
+        (fun hx ↦ .inr (.inl ⟨line, rt₀, σn, p, wp, _, m1, rfl, e2, e3, K, W, hx⟩)) fun hx ↦ .inr (.inr (.inl hx))
     · exact .done _ (.inr (.inr hx))
 
 /-- **The tables' fills in a process with no pool and two threads or more** (2009 to 2126): the back part's facts from a
@@ -427,7 +427,7 @@ theorem ColdIn.fills (hfs : TableFill.FillsSpecS rt Sf (tb + addrOf workerIdDtpo
     (hL : a.LanesHeld)
     (hx : At2009 (some n) Stp Q rt S σ0 1 pool wp0 (tb + addrOf workerIdDtpoffLabel) (coldScratch tb off line0)
       (onFoot a m0) cd tb m0 st) :
-    Eventually (step1 Host.exe) (fun s ↦ (∃ line, MovedAt S tb off prog img steps a.freeLanes n line m0
+    Eventually (step1 Host.exe) (fun s ↦ (∃ line, MovedAt S σ0 tb off prog img steps a.freeLanes n line m0
       fun σn p wp sc m1 ↦ ∃ g', AtT cd m1 c2126 (BackF Q rt S σn n p wp (tb + addrOf workerIdDtpoffLabel) sc
         (onFoot a.freeLanes m1) cd tb m1 (fun _ b ↦ b) []) g' s) ∨ Stp s ∨ SetupStop s) st := by
   have h := C.start.buildPre
@@ -438,9 +438,9 @@ theorem ColdIn.fills (hfs : TableFill.FillsSpecS rt Sf (tb + addrOf workerIdDtpo
   refine (f1_step hp h hL hSr hfree hA).bind fun s ⟨g, hA⟩ ↦ ?_
   refine (f2_step hp h hS8 hA).bind fun s ⟨g, hA⟩ ↦ ?_
   refine (C.loop_tables hp hst hSf hτ hSr hfree hnc hSp hpad hmem hcf hPl hfs 5 0 g s rfl hA).mono fun s hx ↦ ?_
-  rcases hx with ⟨hn, -⟩ | ⟨line, rt₀, σn, p, wp, sc, m1, e1, e2, e3, W, g', hA⟩ | hx
+  rcases hx with ⟨hn, -⟩ | ⟨line, rt₀, σn, p, wp, sc, m1, e1, e2, e3, K, W, g', hA⟩ | hx
   · omega
-  · exact .inl ⟨line, rt₀, σn, p, wp, sc, m1, e1, e2, e3, W, g', back_of hA⟩
+  · exact .inl ⟨line, rt₀, σn, p, wp, sc, m1, e1, e2, e3, K, W, g', back_of hA⟩
   · exact .inr hx
 
 end

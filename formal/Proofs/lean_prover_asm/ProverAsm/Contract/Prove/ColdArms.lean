@@ -142,7 +142,8 @@ theorem Cx.Env.arm1069 : c.Arm1069 := by
   have hsi := E.si
   have hcl := E.claim
   have hbu := E.budget
-  obtain ⟨m1, N, W⟩ := Disp.newPool (k := c.cd) E.start E.link E.reads E.cold (hT.p.past.toPast h) En hn (by omega) hsi
+  obtain ⟨m1, N, W, -⟩ := Disp.newPool (k := c.cd) E.start E.link E.reads E.cold (hT.p.past.toPast h) En hn (by omega)
+      hsi
   exact (D2.d2_warm E.code.main E.code.padTail N rfl hT h0 hpc E.drain (by omega) E.drainS).bind fun s1 h1 ↦
     E.nest1552 ⟨N.startRegs, N.startRet, rfl, ⟨_, .inl rfl⟩, N.pre⟩ E.held W.tbs W.placed W.places h1
 
@@ -169,7 +170,7 @@ theorem Cx.Env.run1856 {s : MachineState} (hs : c.Cold1856 s) : Eventually (step
       ⟨h1, h2, .inl ⟨g, hQ, J⟩⟩)
   · exact .done _ (.inl (E.setupStop _ he.1))
   · obtain ⟨-, hn, perf, eff, hTT, H, P, -⟩ := hT
-    obtain ⟨m1, N, W⟩ := Disp.newPool (k := c.cd) E.start E.link E.reads E.cold (P.toPast h) En hn (by omega) hsi
+    obtain ⟨m1, N, W, -⟩ := Disp.newPool (k := c.cd) E.start E.link E.reads E.cold (P.toPast h) En hn (by omega) hsi
     refine (D3.d3_warm E.code.main E.code.run E.code.lanes E.code.linear N rfl h E.held F hTT H hpc E.drain E.budget
         E.claim E.job
       E.linear).mono fun st hx ↦ ?_

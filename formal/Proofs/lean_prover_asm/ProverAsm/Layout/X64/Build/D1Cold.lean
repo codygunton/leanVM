@@ -38,13 +38,15 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **From a moved start**: the build's start `m1` with a pool of `n` threads in place, a `WarmStart` for the runtime
-with the least invariant, whose registers and return address are `m0`'s, and `X` holds from it. -/
-def MovedAt [Host] (S : Nat) (tb : BitVec 64) (off : Nat) (prog : LeanIsaProgram) {κ : Nat} (img : MemoryImage κ)
+with the least invariant, whose registers and return address are `m0`'s, which keeps the start's facts (`StartKept`,
+`σ0` the runtime at `m0`), and `X` holds from it. -/
+def MovedAt [Host] (S : Nat) (σ0 : RtState) (tb : BitVec 64) (off : Nat) (prog : LeanIsaProgram) {κ : Nat}
+    (img : MemoryImage κ)
     (steps : Array Step)
     (a : BuildArgs) (n : Nat) (line : BitVec 64 × Nat) (m0 : MachineData)
     (X : RtState → BitVec 64 → BitVec 64 → Scratches → MachineData → Prop) : Prop :=
   ∃ rt₀ σ1 p wp sc m1, sc = setUpScratches σ1 off line ∧ m1.regs = m0.regs ∧ word m1.dmem (rspOf m0) = word m0.dmem
-      (rspOf m0) ∧
+      (rspOf m0) ∧ (∃ gone, StartKept S σ0 tb (tb + addrOf workerIdDtpoffLabel) gone a m0 σ1 n p wp sc m1) ∧
     WarmStart rt₀ S σ1 tb off prog img steps a n p wp sc m1 ∧ X σ1 p wp sc m1
 
 end
@@ -212,7 +214,7 @@ theorem d1_cold (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure
     (hA : AtB k σ0 1 (coldScratch tb off line) (onFoot a m0) (tb + addrOf inTaskDtpoffLabel) m0 cP
       (PD rt S σ0 n k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (fun e ↦ (SetupStop e ∧ RunTo Host.exe st e) ∨
-      MovedAt S tb off prog img steps a n line m0 fun σ1 p wp sc m1 ↦
+      MovedAt S σ0 tb off prog img steps a n line m0 fun σ1 p wp sc m1 ↦
           ∃ g, AtB k σ1 n sc (onFoot a m1) (tb + addrOf inTaskDtpoffLabel) m1 c339
         (PF rt S σ1 n p wp (tb + addrOf workerIdDtpoffLabel) sc (onFoot a m1) k tb (tb + addrOf inTaskDtpoffLabel) m1) g
             e) st := by
@@ -235,7 +237,7 @@ theorem d1_cold (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure
   have B := BeforeSetup.of_along E.cold hr E.callKept E.callSame h16 hS
   have hsi : ∀ q, scratchRet m Si q → scratchRet m0 S q := fun q ↦ cold_stack E.callRsp hSi hS
   obtain ⟨d', M⟩ := exists_moved σ0 tb off [lineBlock line] m0 e.data
-  have W := F.moved F.gone_line hl hreads B E.up E.place M h2 hsi
+  obtain ⟨W, K⟩ := F.moved F.gone_line hl hreads B E.up E.place M h2 hsi
   have h1 := W.buildPre
   have hA1 := cP_moved (a1 := onFoot a { m0 with dmem := d' }) F hreads hSi h16 hA hbuf hrsp E B M
   have hret : word d' (rspOf m0) = word m0.dmem (rspOf m0) := congrFun (startG_moved (it := 0) F F.gone_line hreads B M)
@@ -245,7 +247,7 @@ theorem d1_cold (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure
   refine (pub_open hp (.inr rfl) h1 hS8 h2 hA1).bind fun o ⟨σ2, hr2, ho, t, R⟩ ↦
     (d1_run hp hpT h1 hd h40 hSd hbud h2 ho).mono fun e' ⟨σ3, lines, D⟩ ↦ .inr ?_
   exact ⟨_, movedRt σ0 σ σ' [lineBlock line] (lineBlock line), p, wp, setUpScratches σ' off line,
-      { m0 with dmem := d' }, rfl, rfl, hret, W, g,
+      { m0 with dmem := d' }, rfl, rfl, hret, ⟨_, K⟩, W, g,
       done_front h1 hS8 h2 hr2 R D hA1⟩
 
 end

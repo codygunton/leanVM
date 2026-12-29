@@ -103,7 +103,8 @@ theorem foot_moved (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 
     (proveBuildLoc.layout { m0 with dmem := d' }) = _ from eLayout]
   rfl
 
-/-- **After the setup the build has a pool**, from a start that has it; that start is a `WarmStart`. -/
+/-- **After the setup the build has a pool**, from a start that has it; that start is a `WarmStart` that keeps
+the start's facts. -/
 theorem newPool (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 pool wp0 (coldScratch tb off line) m0)
     (hl : ImageLink proveImage tb) (hreads : RegionsApart (imageList tb) (buildReads proveBuildLoc m0))
     (hc : ColdAt proveImage rt σ0 tb off line m0)
@@ -116,7 +117,9 @@ theorem newPool (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 poo
       (setUpScratches σ' off line) (onFoot a m0) k m0 m1 d e ∧
       WarmStart (weakRt rt σ'.tls σ'.thr) S (movedRt σ0 σ σ' [lineBlock line] (lineBlock line)) tb off prog img steps a
           n p
-        wp (setUpScratches σ' off line) m1 := by
+        wp (setUpScratches σ' off line) m1 ∧
+      StartKept S σ0 tb (tb + addrOf workerIdDtpoffLabel) [lineBlock line] a m0
+        (movedRt σ0 σ σ' [lineBlock line] (lineBlock line)) n p wp (setUpScratches σ' off line) m1 := by
   obtain ⟨d', M⟩ := exists_moved σ0 tb off [lineBlock line] m0 e
   have hS := F.runtime.1.1
   have B := BeforeSetup.of_past hc E.cold F.buildPre hr E.callKept E.callSame h16 hS
@@ -130,7 +133,7 @@ theorem newPool (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 poo
       rw [NativeRustcX64.Sym.inRange_iff (by rw [Fragment.sub_toNat hS]; omega), Fragment.sub_toNat hS] at hx
       omega)⟩
     exact ⟨f.mapped, f.own, f.gone⟩
-  have W := F.moved F.gone_line hl hreads B E.up E.place M h2 hsi
+  obtain ⟨W, K⟩ := F.moved F.gone_line hl hreads B E.up E.place M h2 hsi
   have hpre := W.buildPre
   rw [foot_moved F hreads B M] at hpre
   have hf : ∀ o < 2888, d'.get? (rspOf m0 + BitVec.ofNat 64 o) = m0.dmem.get?
@@ -163,7 +166,7 @@ theorem newPool (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 poo
       exact ⟨E.up.kept.live b h1, fun hx ↦ (mem_movedRt.mp hx).2 hs, fun q hq ↦
         ⟨.inr ⟨b, hs, hq⟩, (Moved.fresh_same B E.up hsi hm0 h1 h0 hq).trans (E.callSame q fun hx ↦ by
           obtain ⟨m2, o2, g2⟩ := hm0 q (below_stack h16 hS hx)
-          exact not_loose m2 o2 g2 (B.new b h1 h0 q hq))⟩⟩ }, W⟩
+          exact not_loose m2 o2 g2 (B.new b h1 h0 q hq))⟩⟩ }, W, K⟩
 
 end
 

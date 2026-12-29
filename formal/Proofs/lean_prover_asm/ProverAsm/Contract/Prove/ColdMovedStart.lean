@@ -17,7 +17,7 @@ import ProverAsm.Heavy
 invariant (`weakRt`). So the theorems of the build with a pool that is ready apply to it.
 
 The start's line is `line0`, and `line` is the line at the setup's call. `GoneOk`: the blocks that may be gone by then
-are the start's, off all that the build reads.
+are the start's, off all that the build reads. `StartKept`: what the moved start keeps of the first one.
 
 `hreads`: the bytes that the build reads through its arguments' pointers are off the image. Its writer is the caller of
 the build.
@@ -63,6 +63,23 @@ structure GoneOk (S : Nat) (σ0 : RtState) (a : BuildArgs) (m0 : MachineData) (l
   live : ∀ b ∈ gone, 0 < b.2 → b ∈ σ0.live
   caller : RegionsApart gone (frameRegion S m0 :: callerRegions a m0)
   tables : RegionsApart gone (gPowBlocks m0.dmem)
+
+/-- **What the moved start keeps of the build's start** `m0`: its bytes off the runtime, the image and the blocks `gone`
+(`Firm`), `TABLES`, the live blocks, and the places of the caller's bytes. What a dispatch or the threads use there is
+off the bytes that are kept. -/
+structure StartKept (S : Nat) (σ0 : RtState) (tb cell : BitVec 64) (gone : List (BitVec 64 × Nat)) (a : BuildArgs)
+    (m0 : MachineData) (σ1 : RtState) (T : Nat) (p wp : BitVec 64) (sc : Scratches) (m1 : MachineData) : Prop where
+  goneLive : ∀ b ∈ gone, 0 < b.2 → b ∈ σ0.live
+  goneCaller : RegionsApart gone (frameRegion S m0 :: callerRegions a m0)
+  goneTables : RegionsApart gone (gPowBlocks m0.dmem)
+  same : ∀ q, Firm σ0 tb gone m0 q → m1.dmem.get? q = m0.dmem.get? q
+  tables : ∀ q, InRange (addrOf gPowTablesLabel) 56 q → m1.dmem.get? q = m0.dmem.get? q
+  live : ∀ b ∈ σ0.live, b ∉ gone → b ∈ σ1.live
+  own : ∀ q, σ1.own q → σ0.own q ∨ Unm m0 q ∨ InRegions gone q
+  caller : callerRegions a m1 = callerRegions a m0
+  trace : traceBlocks m1.dmem (ProverAsm.Statement.Commit.off (proveBuildLoc.exec m1) 56) =
+    traceBlocks m0.dmem (ProverAsm.Statement.Commit.off (proveBuildLoc.exec m0) 56)
+  off : ∀ q, Firm σ0 tb gone m0 q → ¬ Shared σ1 T p wp cell sc m1.dmem q ∧ ¬ InRegions (sc.regions T) q
 
 omit [Host] in
 /-- A block with a byte has a size. -/
@@ -122,7 +139,7 @@ theorem WarmStartAt.firm (F : WarmStartAt (some n) rt S σ0 tb off prog img step
       obtain ⟨i, hi, rfl⟩ := range_offset hin
       exact hla.1 _ hb i hi ho
 
-/-- **The start with the pool put in place.** -/
+/-- **The start with the pool put in place** is a `WarmStart`, and keeps the start's facts. -/
 theorem WarmStartAt.moved (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 pool wp0
     (coldScratch tb off line0)
     m0)
@@ -133,7 +150,9 @@ theorem WarmStartAt.moved (F : WarmStartAt (some n) rt S σ0 tb off prog img ste
     (M : Moved σ0 tb off gone m0 e d') (h2 : 2 ≤ n) (hsi : ∀ q, scratchRet m Si q → scratchRet m0 S q) :
     WarmStart (weakRt rt σ'.tls σ'.thr) S (movedRt σ0 σ σ' gone (lineBlock line)) tb off prog img steps a n p wp
         (setUpScratches σ' off line)
-      { m0 with dmem := d' } := by
+      { m0 with dmem := d' } ∧
+    StartKept S σ0 tb (tb + addrOf workerIdDtpoffLabel) gone a m0 (movedRt σ0 σ σ' gone (lineBlock line)) n p wp
+      (setUpScratches σ' off line) { m0 with dmem := d' } := by
   have hS8 := F.eight
   have hS := F.runtime.1.1
   have hi : ImageOffFrame S tb m0 := fun q ⟨r, hr, hq⟩ hx ↦ F.imageOffFrame q ⟨r, all_sub hr, hq⟩ hx
@@ -297,7 +316,7 @@ theorem WarmStartAt.moved (F : WarmStartAt (some n) rt S σ0 tb off prog img ste
       fun hx ↦ obj_fixed F.link (setupObj_in setup_sub_proveAll worker_obj) hr hq hx,
       fun hx ↦ not_loose hm ho hg (B.line_start hx),
       fun l hl' hx ↦ obj_fixed F.link (setupObj_in setup_sub_proveAll (start_obj l hl')) hr hq hx⟩
-  refine {
+  refine ⟨{
     rows := F.rows
     counters := F.counters
     layout := F.layout
@@ -408,7 +427,17 @@ theorem WarmStartAt.moved (F : WarmStartAt (some n) rt S σ0 tb off prog img ste
       · exact c2 ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi', List.mem_cons_self⟩, hq⟩
       · exact c1 (.inr (.inr (.inl ⟨i, hi', .inr hq⟩)))
       · exact c1 (.inr (.inr (.inr ⟨h2, .inl ⟨i, h0, hi', .inr hq⟩⟩)))
-    thread := fun _ ho q hq hx ↦ ?_ }
+    thread := fun _ ho q hq hx ↦ ?_ }, {
+    goneLive := hG.live
+    goneCaller := hG.caller
+    goneTables := hG.tables
+    same := fun q hq ↦ M.same_firm B hq
+    tables := tabOld
+    live := liveKeep
+    own := fun q hq ↦ movedRt_own B su hq
+    caller := eCaller
+    trace := by rw [eExec]; exact eTrace
+    off := fun q hq ↦ ⟨(clearNot (hq.clear B)).resolve_right hq.image, (su.clear h2 (hq.clear B)).2.1⟩ }⟩
   · by_cases h0 : b ∈ σ0.live
     · exact F.frame.live b h0
     · refine ProverX64V3Clmul.Trace.apart_of_not_inRange (hrt.2.2.1.2.2 b hb).2.2.2.2.1 (by decide) fun i hi' ↦ ?_

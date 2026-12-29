@@ -150,7 +150,7 @@ def OneArm : Prop := c.n < 2 → Eventually (step1 Host.exe) c.Nest ⟨c.m0, Hos
 
 /-- What `cold_1038` concludes. -/
 def First (e : MachineState) : Prop :=
-  (c.Cold1038 e ∨ 2 ≤ c.n ∧ MovedAt c.S c.tb c.off c.prog c.img c.steps c.a c.n c.line c.m0 fun σ1 p wp sc m1 ↦
+  (c.Cold1038 e ∨ 2 ≤ c.n ∧ MovedAt c.S c.σ0 c.tb c.off c.prog c.img c.steps c.a c.n c.line c.m0 fun σ1 p wp sc m1 ↦
     ∃ g, AtB c.cd σ1 c.n sc (onFoot c.a m1) c.it m1 c1038 (PE c.rt c.S σ1 c.n p wp c.cell sc
         (onFoot c.a m1) c.cd c.tb c.it m1) g e) ∨ c.Stp e
 
@@ -162,11 +162,12 @@ public section
 
 variable [Host] {c : Cx}
 
-theorem Cx.warm1038 (hL : c.a.LanesHeld) {s : MachineState} (h : MovedAt c.S c.tb c.off c.prog c.img c.steps c.a c.n
+theorem Cx.warm1038 (hL : c.a.LanesHeld) {s : MachineState} (h : MovedAt c.S c.σ0 c.tb c.off c.prog c.img c.steps c.a
+    c.n
     c.line c.m0 fun σ1 p wp sc m1 ↦
     ∃ g, AtB c.cd σ1 c.n sc (onFoot c.a m1) c.it m1 c1038 (PE c.rt c.S σ1 c.n p wp c.cell sc
         (onFoot c.a m1) c.cd c.tb c.it m1) g s) : c.Warm1038 s := by
-  obtain ⟨rt₀, σ1, p, wp, sc, m1, e1, e2, e3, W, g, hA⟩ := h
+  obtain ⟨rt₀, σ1, p, wp, sc, m1, e1, e2, e3, -, W, g, hA⟩ := h
   exact ⟨rt₀, σ1, c.n, p, wp, sc, onFoot c.a m1, m1, g, ⟨e2, e3, by rw [e1]; rfl, ⟨_, .inl rfl⟩, W.buildPre⟩, hL,
       W.tbs, W.placed, W.places, hA⟩
 

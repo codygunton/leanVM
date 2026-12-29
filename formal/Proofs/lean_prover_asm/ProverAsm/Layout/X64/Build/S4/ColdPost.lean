@@ -55,6 +55,8 @@ structure Restart [Host] (rt : Runtime) (S Si : Nat) (σ0 : RtState) (tb : BitVe
   sub : ∀ q, scratchRet m Si q → scratchRet m0 S q
   start : WarmStart (weakRt rt σ'.tls σ'.thr) S (movedRt σ0 σ σ' gone (lineBlock line)) tb off prog img steps
     a.freeLanes n p wp (setUpScratches σ' off line) { m0 with dmem := d' }
+  keeps : StartKept S σ0 tb (tb + addrOf workerIdDtpoffLabel) gone a.freeLanes m0
+    (movedRt σ0 σ σ' gone (lineBlock line)) n p wp (setUpScratches σ' off line) { m0 with dmem := d' }
 
 end
 
@@ -181,8 +183,8 @@ theorem ColdIn.restart (hPl : ∀ σ' line T p wp d, Pl σ' line T p wp d →
   have B := C.before hSf ht H G M
   have hsi : ∀ q, scratchRet m Si q → scratchRet m0 S q := fun q hq ↦
     Fragment.callee_scratchRet C.start.runtime.1 hSf G.rsp (M.sub q hq)
-  exact ⟨d', M.two, hG, B, M.up, V, hsi, C.start.freeLanes.moved hG C.link C.reads B M.up (hPl _ _ _ _ _ _ M.place) V
-    M.two hsi⟩
+  obtain ⟨W, K⟩ := C.start.freeLanes.moved hG C.link C.reads B M.up (hPl _ _ _ _ _ _ M.place) V M.two hsi
+  exact ⟨d', M.two, hG, B, M.up, V, hsi, W, K⟩
 
 variable (V : Restart rt S Si σ0 tb off prog img steps a n line0 m0 (lineBlock line0 :: freed1 a) (l 0) σ1 σ' m me p wp
   d')

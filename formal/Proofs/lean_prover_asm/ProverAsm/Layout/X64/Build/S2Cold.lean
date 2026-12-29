@@ -51,7 +51,7 @@ theorem cold_1038 [∀ m, StopOk Stp (onFoot a m)] (hstop : ∀ e, SetupStop e �
         ((∃ g, AtB k σ0 1 (coldScratch tb off line) (onFoot a m0) (tb + addrOf inTaskDtpoffLabel) m0 c1038
         (PEAt (some n) rt S σ0 1 pool wp0 (tb + addrOf workerIdDtpoffLabel) (coldScratch tb off line) (onFoot a m0) k tb
           (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨
-      2 ≤ n ∧ MovedAt S tb off prog img steps a n line m0 fun σ1 p wp sc m1 ↦
+      2 ≤ n ∧ MovedAt S σ0 tb off prog img steps a n line m0 fun σ1 p wp sc m1 ↦
           ∃ g, AtB k σ1 n sc (onFoot a m1) (tb + addrOf inTaskDtpoffLabel) m1 c1038
         (PE rt S σ1 n p wp (tb + addrOf workerIdDtpoffLabel) sc (onFoot a m1) k tb (tb + addrOf inTaskDtpoffLabel) m1) g
             e) ∨ Stp e)
@@ -61,10 +61,10 @@ theorem cold_1038 [∀ m, StopOk Stp (onFoot a m)] (hstop : ∀ e, SetupStop e �
   · exact .done _ (.inl (.inl hs))
   · have h2 : 2 ≤ n := h2
     refine (d1_cold hp hpT F hreads hl hc hup h2 hlt h8 hSi hd h40 hSd hbud hA).bind fun e he ↦ ?_
-    rcases he with he | ⟨rt₀, σ1, p, wp, sc, m1, e1, e2, e3, W, g, hB⟩
+    rcases he with he | ⟨rt₀, σ1, p, wp, sc, m1, e1, e2, e3, K, W, g, hB⟩
     · exact .done _ (.inr (hstop e he.1))
     · exact (s2_run (Stp := Stp) hp W.buildPre hSr hSs hmal hal hfree hres hsort hB).mono fun _ hx ↦
-        hx.imp_left fun hx ↦ .inr ⟨h2, rt₀, σ1, p, wp, sc, m1, e1, e2, e3, W, hx⟩
+        hx.imp_left fun hx ↦ .inr ⟨h2, rt₀, σ1, p, wp, sc, m1, e1, e2, e3, K, W, hx⟩
   · exact .done _ (.inr hs)
 
 end
