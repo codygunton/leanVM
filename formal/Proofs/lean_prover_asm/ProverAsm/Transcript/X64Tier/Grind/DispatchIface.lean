@@ -171,6 +171,18 @@ def DispatchSpec [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell it : BitVec 64)
     Eventually (step1 Host.exe)
       (fun st' ↦ DispatchPost k rt S cell σ T p wp sc it tmpl pos bits w st st' ∨ AtStop st') st
 
+/-- **The window's dispatch without a stop**: from directive 153 with `DispatchPre`, the machine reaches
+directive 259 with `DispatchPost`. `dispatch_spec_ns` proves it, with the pool's contract used with no
+stop (`stop := False`): the lock, the claims (`Safe` with no stop) and the release do not stop. -/
+def DispatchSpecNS [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell it : BitVec 64) (off : Nat) : Prop :=
+  ∀ σ T p wp (sc : Scratches) tmpl pos bits w st, sc.off = off →
+    DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w st →
+    Eventually (step1 Host.exe) (fun st' ↦ DispatchPost k rt S cell σ T p wp sc it tmpl pos bits w st st') st
+
+theorem DispatchSpec.of_ns [Host] {k : Nat} {rt : Runtime} {S : Nat} {cell it : BitVec 64} {off : Nat}
+    (h : DispatchSpecNS k rt S cell it off) : DispatchSpec k rt S cell it off :=
+  fun σ T p wp sc tmpl pos bits w st hoff hpre => (h σ T p wp sc tmpl pos bits w st hoff hpre).mono fun _ h => .inl h
+
 end
 
 end ProverAsm.Transcript.X64Tier.Grind
