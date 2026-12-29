@@ -28,7 +28,7 @@ namespace ProverAsm.Contract.Prove.EntryImage
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Model.End
 open ProverAsm.Statement.Commit.X64 (InRegions)
 open ProverX64V3Clmul.Hints (tableLabel tableBytes DlogTableAt GPowHdr TableMem)
-open ProverX64V3Clmul.Shim (EntryHyp frameSize)
+open ProverX64V3Clmul.Shim (EntryBase EntryHyp frameSize)
 open LeanVM LeanVM.Prover ProverAsm.Model.Orch
 
 @[expose] public section
@@ -380,12 +380,13 @@ theorem words_area {d : DataMem} {a : BitVec 64} {ws : List Nat} (h : ProverAsm.
 no byte of the hole. -/
 theorem sharedHold_entry {V : ExecVocab} {H : BitVec 64 → Prop} {tb : BitVec 64} {off : Nat}
     (h : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0)
-    (hA : V.Sh.At b.σ₀ b.m0.dmem H) (hh : HoleUnmapped b.m0.dmem) (he : EntryHyp b x R) (hR : ∀ p, R p → ¬ InHole p)
+    (hA : V.Sh.At b.σ₀ b.m0.dmem H) (hh : HoleUnmapped b.m0.dmem) (he : EntryBase b x R)
+    (hla : LiveApart b.σ₀ b.m0.dmem) (hR : ∀ p, R p → ¬ InHole p)
     (hcall : ∀ q, HeldMem b.σ₀ H q → ¬ CallByte (frameSize + b.S) 1 R b.buf b.cap b.m0 q) :
     HoldEntry b (sharedHold b.σ₀ H b.m0.dmem) R where
   mem := rfl
-  held := sharedHold_held h hA he.rt.2.2.1 hh
-  got := sharedHold_got h hA he.rt.2.2.1 he.rt.2.2.2.2.1 hh
+  held := sharedHold_held h hA hla hh
+  got := sharedHold_got h hA hla he.got hh
   statics := startStatics_mapped h
   areas p hp _ := hR p hp
   objs := by
@@ -449,8 +450,9 @@ theorem prove_to_cpu_prove {Trace Block : Type} {PR : ProgramRepr} {C : Callees 
   have hla := he.rt.2.2.1
   have ht := hr.table
   have hA := readyVocab_entry himg hr hs hm hla he.rt.2.2.2.2.1 hcw
-  refine (entry_held (C := C) ⟨he, sharedHold_entry himg hA hh he hR hcall, hp, hstart, hfree, hdrop⟩).mono fun st hs' ↦
-    hs'.imp_left fun ⟨hpc, σ, program, bl, h1, h2⟩ ↦ ⟨hpc, σ, program, bl, h1, h2.1,
+  refine (entry_held (C := C) ⟨he, sharedHold_entry himg hA hh he.toEntryBase hla hR hcall, hp, hstart, hfree,
+    hdrop⟩).mono fun st hs' ↦
+    hs'.imp_left fun ⟨hpc, σ, program, bl, h1, h2, _⟩ ↦ ⟨hpc, σ, program, bl, h1, h2.1,
       sharedCall_of_held himg hA hh (fun q hq ↦ shared_fixed himg hs ht hq) h2⟩
 
 end

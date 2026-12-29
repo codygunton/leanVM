@@ -23,7 +23,7 @@ section
 variable [Host] {c : Ctx} {x : Input} {R : BitVec 64 → Prop}
 
 /-- **The entry's objects apart**, and none wrapping around. -/
-theorem objs_apart (he : EntryHyp c x R) :
+theorem objs_apart (he : EntryBase c x R) :
     let st := c.base - BitVec.ofNat 64 c.S
     let n := c.S + frameSize + 8
     (Apart st n c.inp 192 ∧ Apart st n c.outp 32 ∧ Apart st n c.jt 20 ∧ Apart st n c.buf c.cap ∧
@@ -39,7 +39,7 @@ theorem objs_apart (he : EntryHyp c x R) :
 
 /-- **A held byte outside the buffer, the stack and the output's written words is the entry's**
 at a cut past `start`. -/
-theorem kept_of (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
+theorem kept_of (he : EntryBase c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
     (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) (hdirty : A.dirty = dirty0)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) {a : BitVec 64} (hh : c.Held a)
@@ -63,7 +63,7 @@ theorem kept_of (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, fra
     cases this
 
 /-- A byte apart from the stack object is not the entry's stack. -/
-theorem not_stack (he : EntryHyp c x R) {o : BitVec 64} {n : Nat}
+theorem not_stack (he : EntryBase c x R) {o : BitVec 64} {n : Nat}
     (hap : Apart (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) o n) (hnw : NoWrap o n)
     {i : Nat} (hi : i < n) : ¬ c.Stack (o + BitVec.ofNat 64 i) := by
   intro h
@@ -89,7 +89,7 @@ theorem not_inRange_of_apart {o o' : BitVec 64} {n n' : Nat} (hap : Apart o n o'
   omega
 
 /-- **The jump table's bytes** at a cut past `start` are the entry's. -/
-theorem jt_kept (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
+theorem jt_kept (he : EntryBase c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
     (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) (hdirty : A.dirty = dirty0)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) {i : Nat} (hi : i < 20) :
@@ -106,7 +106,7 @@ theorem jt_kept (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, fra
   exact not_inRange_of_apart hap hnwj (by unfold NoWrap at hnwo ⊢; rw [at', toNat_add_ofNat _ _ (by omega)]; omega) hi h
 
 /-- **The output's buffer and capacity words** at a cut past `start` are the entry's. -/
-theorem outp_kept (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
+theorem outp_kept (he : EntryBase c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
     (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) (hdirty : A.dirty = dirty0)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) {i : Nat} (hi : i < 16) :

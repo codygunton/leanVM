@@ -32,7 +32,7 @@ section
 variable [Host] {c : Ctx} {x : Input} {R : BitVec 64 → Prop}
 
 /-- A frame byte is steady. -/
-theorem steady_frame (he : EntryHyp c x R) {i : Nat} (hi : i < frameSize + 8) :
+theorem steady_frame (he : EntryBase c x R) {i : Nat} (hi : i < frameSize + 8) :
     c.Steady (c.base + BitVec.ofNat 64 i) := by
   obtain ⟨h1, h2, h3⟩ := held_frame he hi
   refine ⟨h1, h2, h3, fun l hl j hj heq ↦ ?_⟩
@@ -47,7 +47,7 @@ theorem steady_frame (he : EntryHyp c x R) {i : Nat} (hi : i < frameSize + 8) :
   omega
 
 /-- A byte of the output's struct is steady. -/
-theorem steady_outp (he : EntryHyp c x R) {i : Nat} (hi : i < 32) :
+theorem steady_outp (he : EntryBase c x R) {i : Nat} (hi : i < 32) :
     c.Steady (c.outp + BitVec.ofNat 64 i) := by
   obtain ⟨h1, h2, h3⟩ := held_outp he hi
   refine ⟨h1, h2, h3, fun l hl j hj heq ↦ ?_⟩
@@ -58,7 +58,7 @@ theorem steady_outp (he : EntryHyp c x R) {i : Nat} (hi : i < 32) :
   exact inRange_of (he.noWrap (c.outp, 32) (by simp [Ctx.objs])) hi
 
 /-- A byte of the buffer is steady. -/
-theorem steady_buf (he : EntryHyp c x R) {a : BitVec 64} (h : InRange c.buf c.cap a)
+theorem steady_buf (he : EntryBase c x R) {a : BitVec 64} (h : InRange c.buf c.cap a)
     (hmap : (c.m0.dmem.get? a).isSome) : c.Steady a := by
   have hnw : NoWrap c.buf c.cap := he.noWrap (c.buf, c.cap) (by simp [Ctx.objs])
   obtain ⟨j, hj, rfl⟩ := inRange_exists hnw h
@@ -79,7 +79,7 @@ theorem steady_buf (he : EntryHyp c x R) {a : BitVec 64} (h : InRange c.buf c.ca
     exact inRange_of hnw hj
 
 /-- A byte a leaf writes (`limOk`) is steady. -/
-theorem steady_lim (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
+theorem steady_lim (he : EntryBase c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     {g : Nat → BitVec 64} (hfx : Fixed c.m0 frameSize g) {d : MachineData} {ret : BitVec 64}
     {lim : List (Nat × Nat × Nat)} (hlim : limOk A lim = true) {a : BitVec 64}
     (h : InLim (A.env g d ret) lim a) : c.Steady a := by
@@ -110,7 +110,7 @@ theorem steady_lim (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     exact steady_outp he hj
 
 /-- **A leaf keeps the runtime**: writing steady bytes only, it keeps `Rt` and the data memory. -/
-theorem leaf_rt (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
+theorem leaf_rt (he : EntryBase c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 c.k c.m0 frameSize c.Out H A P g st (rtRel c.σ₀.own))
     {S : SState} {st1 : MachineState} (hm : Match (A.envAt c.k g st.data) S st1.data)
@@ -124,7 +124,7 @@ theorem leaf_rt (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
   exact (steady_lim he hrs hA.fixed hlim (Classical.byContradiction fun h ↦ hne (hso a h))).calm
 
 /-- A byte of the stack below a call entered at the frame's base, or its return address, is not fresh. -/
-theorem stackRet_not_fresh (he : EntryHyp c x R) {d : MachineData} (hrsp : rspOf d = c.base) {p : BitVec 64}
+theorem stackRet_not_fresh (he : EntryBase c x R) {d : MachineData} (hrsp : rspOf d = c.base) {p : BitVec 64}
     (hp : scratchRet d c.S p) : ¬ c.Fresh p := by
   have := he.rsp
   have hs := stack_toNat he
@@ -135,7 +135,7 @@ theorem stackRet_not_fresh (he : EntryHyp c x R) {d : MachineData} (hrsp : rspOf
   exact Ctx.not_fresh h1 h2
 
 /-- **The runtime's precondition at a call**: RSP the frame's base. -/
-theorem rtpre_of (he : EntryHyp c x R) {σ : RtState} {d : MachineData} (hn : RtNow c σ d.dmem)
+theorem rtpre_of (he : EntryBase c x R) {σ : RtState} {d : MachineData} (hn : RtNow c σ d.dmem)
     (hk : KeptRel (rtRel c.σ₀.own) c.m0.dmem d.dmem) (hrsp : rspOf d = c.base) : RtPre c.rt c.S σ d := by
   have := he.rsp
   have hs := stack_toNat he
@@ -161,7 +161,7 @@ def Rc (c : Ctx) (σ : RtState) (G : BitVec 64 → Prop) (d1 : MachineData) (a :
 /-- **A call into the runtime is a `CallEff`**: the runtime's `RtPost` writing `W`, RSP the frame's base, the runtime's memory fresh, the cut's
 first six regions the entry's and its others (born) clear of the footprint. `W` is the call's
 ranges `clim` or the fresh blocks `G`. -/
-theorem callEff_rt_give (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
+theorem callEff_rt_give (he : EntryBase c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     (hlab : A.labels = labsIdx) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out H A P g st (rtRel c.σ₀.own)) {σ σ' : RtState} {W G Gr : BitVec 64 → Prop}
@@ -206,7 +206,7 @@ theorem callEff_rt_give (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = ba
   saved := hpost.1.1
 
 /-- `callEff_rt_give` of a call that releases nothing but the runtime's own memory. -/
-theorem callEff_rt (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
+theorem callEff_rt (he : EntryBase c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     (hlab : A.labels = labsIdx) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out H A P g st (rtRel c.σ₀.own)) {σ σ' : RtState} {W G : BitVec 64 → Prop}
@@ -241,7 +241,7 @@ theorem rtNow_post {σ σ' : RtState} {W Gr : BitVec 64 → Prop} {d1 d2 : Machi
 /-- **The blocks still to give back after a call**: live at `σ'` (`hlive`), their bytes none of
 the footprint (live at `σ`, so not the runtime's; fresh, so not the callees' stack; apart from the
 blocks the call gives back; data memory). -/
-theorem todo_post (he : EntryHyp c x R) {σ σ' : RtState} {todo : List HeapBlock} {dh : DataMem}
+theorem todo_post (he : EntryBase c x R) {σ σ' : RtState} {todo : List HeapBlock} {dh : DataMem}
     {d1 d2 : MachineData} (hn : RtNow c σ d1.dmem) (ht : TodoOk c σ todo dh d1.dmem)
     {W : BitVec 64 → Prop} (hso : SameOutside d1.dmem d2.dmem (fun a ↦ σ.own a ∨ c.Below a ∨ W a ∨
       (d1.dmem.get? a).isNone))
@@ -262,7 +262,7 @@ theorem todo_post (he : EntryHyp c x R) {σ σ' : RtState} {todo : List HeapBloc
 
 /-- **The frame's bytes from offset `o` as a callee's object**: data memory, not wrapping, none of
 the runtime's, off the call's stack (past the return address). -/
-theorem callerObj_frame (he : EntryHyp c x R) {σ : RtState} {d : MachineData}
+theorem callerObj_frame (he : EntryBase c x R) {σ : RtState} {d : MachineData}
     (hn : RtNow c σ d.dmem) (hk : KeptRel (rtRel c.σ₀.own) c.m0.dmem d.dmem) (hrsp : rspOf d = c.base) {o n : Nat}
     (ho : 8 ≤ o) (hn0 : 0 < n) (hn' : o + n ≤ frameSize + 8) :
     CallerObjs σ d c.S [(c.base + BitVec.ofNat 64 o, n)] := by
@@ -284,7 +284,7 @@ theorem callerObj_frame (he : EntryHyp c x R) {σ : RtState} {d : MachineData}
     omega
 
 /-- A byte a leaf writes (`limOk`) is the frame's or the output's. -/
-theorem lim_cases (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
+theorem lim_cases (he : EntryBase c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     {g : Nat → BitVec 64} (hfx : Fixed c.m0 frameSize g) {d : MachineData} {ret : BitVec 64}
     {lim : List (Nat × Nat × Nat)} (hlim : limOk A lim = true) {a : BitVec 64}
     (h : InLim (A.env g d ret) lim a) :
@@ -319,7 +319,7 @@ theorem lim_cases (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     omega
 
 /-- The buffer's bytes are neither the frame's nor the output's. -/
-theorem buf_apart (he : EntryHyp c x R) {a : BitVec 64} (h : InRange c.buf c.cap a) :
+theorem buf_apart (he : EntryBase c x R) {a : BitVec 64} (h : InRange c.buf c.cap a) :
     ¬ InRange c.base (frameSize + 8) a ∧ ¬ InRange c.outp 32 a := by
   have hp := he.apart
   have hnw := he.noWrap
@@ -354,7 +354,7 @@ theorem steady_post {σ σ' : RtState} {W Gr : BitVec 64 → Prop}
     cases this
 
 /-- A byte of the buffer's first `cap` is steady. -/
-theorem steady_buf' (he : EntryHyp c x R) {i : Nat} (hi : i < c.cap) :
+theorem steady_buf' (he : EntryBase c x R) {i : Nat} (hi : i < c.cap) :
     c.Steady (c.buf + BitVec.ofNat 64 i) := by
   have hnw : NoWrap c.buf c.cap := he.noWrap (c.buf, c.cap) (by simp [Ctx.objs])
   obtain ⟨-, -, -, -, hb⟩ := he.output
@@ -362,7 +362,7 @@ theorem steady_buf' (he : EntryHyp c x R) {i : Nat} (hi : i < c.cap) :
   exact steady_buf he (inRange_of hnw hi) (hm i (by omega))
 
 /-- **The buffer's bytes across a leaf.** -/
-theorem buf_leaf (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
+theorem buf_leaf (he : EntryBase c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     {g : Nat → BitVec 64} (hfx : Fixed c.m0 frameSize g) {d : MachineData} {ret : BitVec 64}
     {lim : List (Nat × Nat × Nat)} (hlim : limOk A lim = true) {d1 d2 : DataMem}
     (hsame : ∀ a, ¬ InLim (A.env g d ret) lim a → d2.get? a = d1.get? a) {bs : List UInt8}
@@ -376,7 +376,7 @@ theorem buf_leaf (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     · exact (buf_apart he hin).2 h'
 
 /-- **The buffer's bytes across a call** that writes none of them. -/
-theorem buf_post (he : EntryHyp c x R) {σ σ' : RtState} {W Gr : BitVec 64 → Prop}
+theorem buf_post (he : EntryBase c x R) {σ σ' : RtState} {W Gr : BitVec 64 → Prop}
     {d1 d2 : MachineData} (hpost : RtPostGive c.rt c.S σ σ' W Gr d1 d2) (hown : ∀ a, σ.own a → c.Fresh a)
     (hk0 : KeptRel (rtRel c.σ₀.own) c.m0.dmem d1.dmem) (hrsp : rspOf d1 = c.base)
     (hW : ∀ i < c.cap, ¬ W (c.buf + BitVec.ofNat 64 i)) {bs : List UInt8} (hlen : bs.length ≤ c.cap)

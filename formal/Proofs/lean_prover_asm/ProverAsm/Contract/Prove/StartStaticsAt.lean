@@ -426,7 +426,7 @@ private theorem image_off (himg : CallImage proveImageAll b.σ₀ tb off (frameS
 
 /-- **The image at `start`'s call**, as at Prove's entry: the walk changes only the entry's own stack. -/
 theorem imageHere_start (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hpath : addrOf hrkPathError ≠ 0)
-    (hh : HoleUnmapped b.m0.dmem) (he : EntryHyp b x R) (hsp : rspOf m = b.base)
+    (hh : HoleUnmapped b.m0.dmem) (he : EntryBase b x R) (hsp : rspOf m = b.base)
     (hs : ∀ q, ¬ InRange (b.base - BitVec.ofNat 64 b.S) (b.S + frameSize + 8) q → m.dmem.get? q = b.m0.dmem.get? q) :
     ImageHere proveImageAll b.S b.σ₀ tb off m := by
   have same : ∀ r ∈ imageRegions proveImageAll tb, ∀ q, InRange r.1 r.2 q → m.dmem.get? q = b.m0.dmem.get? q := fun r hr q hq ↦
@@ -450,7 +450,7 @@ theorem imageHere_start (himg : CallImage proveImageAll b.σ₀ tb off (frameSiz
 /-- **`start`'s precondition with the statics it writes, at its call `m` in `leanvm_prover_prove`.** `himg` to `he`: the image and the facts at Prove's entry. `hrnd`,
 `hlive`, `hout`: the premises that the image does not give. `hsp` to `hs`: the state `m`. `hpre`: `start`'s own precondition there, with no statics. -/
 theorem startPreK_entry (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hpath : addrOf hrkPathError ≠ 0)
-    (hh : HoleUnmapped b.m0.dmem) (he : EntryHyp b x R) (hrnd : RandomStatics b.m0.dmem)
+    (hh : HoleUnmapped b.m0.dmem) (he : EntryBase b x R) (hrnd : RandomStatics b.m0.dmem)
     (hlive : StackOffLive b.σ₀ (b.base - BitVec.ofNat 64 b.S) (b.S + frameSize + 8)) (hout : ∀ q, InRegions (gPowBlocks b.m0.dmem) q → ¬ InRange b.outp 32 q)
     (hsp : rspOf m = b.base) (hdi : reg m .rdi = b.res) (hdx : reg m .rdx = b.outp)
     (hs : ∀ q, ¬ InRange (b.base - BitVec.ofNat 64 b.S) (b.S + frameSize + 8) q → m.dmem.get? q = b.m0.dmem.get? q)

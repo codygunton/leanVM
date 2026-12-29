@@ -43,7 +43,7 @@ theorem wb_cases (hr : RunOk PR c x r) {g : Nat → BitVec 64}
 
 /-- **Past the elements, the first loop**: `free` of the witness's buffer, the program's drop,
 the return. -/
-theorem done_final1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
+theorem done_final1 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k) (hfree : FreeSpec c.rt c.S)
     (hdrop : ProgramDropSpec PR c.rt c.S) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lDone L1 false) (LF C c x r false (r.wb ++ r.bl)) g s (rtRel c.σ₀.own)) :
@@ -96,7 +96,7 @@ theorem done_final1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
 
 /-- **Past the elements, the second loop**: `free` of the witness's buffer, the program's drop,
 the return. -/
-theorem done_final2 (he : EntryHyp c x R) (hr : RunOk PR c x r)
+theorem done_final2 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k) (hfree : FreeSpec c.rt c.S)
     (hdrop : ProgramDropSpec PR c.rt c.S) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lDone L2 true) (LF C c x r true (r.wb ++ r.bl)) g s (rtRel c.σ₀.own)) :

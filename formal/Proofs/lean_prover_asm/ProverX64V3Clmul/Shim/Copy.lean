@@ -45,7 +45,7 @@ variable [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : C
 
 /-- **The first six regions of a cut miss the buffer**: the frame, the input, the output, the GOT
 slots, the jump table. -/
-theorem base_not_buf (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
+theorem base_not_buf (he : EntryBase c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     (hlab : A.labels = labsIdx) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out H A P g st (rtRel c.σ₀.own)) {r : Nat} (hr : r < 6) {b : BitVec 64} {n : Nat}
@@ -107,11 +107,11 @@ theorem base_not_buf (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseR
     exact not_inRange_of_apart hjb hnwj hnwb hi
 
 /-- A byte of the callees' stack is calm. -/
-theorem below_calm (he : EntryHyp c x R) {a : BitVec 64} (h : c.Below a) : c.Calm a :=
+theorem below_calm (he : EntryBase c x R) {a : BitVec 64} (h : c.Below a) : c.Calm a :=
   ⟨below_not_fresh he h, fun _ hl _ hi he' ↦ (held_got he hl hi).2.2 (he' ▸ h)⟩
 
 /-- A byte of the buffer is calm. -/
-theorem buf_calm (he : EntryHyp c x R) {a : BitVec 64} (h : InRange c.buf c.cap a) : c.Calm a := by
+theorem buf_calm (he : EntryBase c x R) {a : BitVec 64} (h : InRange c.buf c.cap a) : c.Calm a := by
   obtain ⟨j, hj, rfl⟩ := inRange_exists (he.noWrap (c.buf, c.cap) (by simp [Ctx.objs])) h
   exact (steady_buf' he hj).calm
 

@@ -256,19 +256,14 @@ def objs [Kraken.Labels] (c : Ctx) : List (BitVec 64 × Nat) :=
 
 end Ctx
 
-/-- **The entry state**, `leanvm_prover_prove(input, output)` called with the input spelling `x` in
-`R` and the output naming the buffer: the stack holds the frame and the callees' `S` bytes below
-it, RSP 8 off a multiple of 16 (the ABI's), the runtime at `σ₀`, the direction flag clear, the jump
-tables of the entry and of the hint map's drop placed; the entry's objects (`Ctx.objs`) do not wrap around, are apart,
-    none of the runtime's
-memory nor of its GOT slots; the input's areas `R` apart from the output, the buffer, the stack and
-the runtime's memory. -/
-structure EntryHyp [Host] (c : Ctx) (x : Input) (R : BitVec 64 → Prop) : Prop where
+/-- **The entry's state for the code after `start`'s call**: `EntryHyp` without the runtime's invariant and the data
+that
+`start` reads. No step after the call uses these, so a state that `start` has left can take the place of the entry's. -/
+structure EntryBase [Host] (c : Ctx) (x : Input) (R : BitVec 64 → Prop) : Prop where
   input : InputAt R c.m0.dmem c.inp x
   output : OutputAt c.m0.dmem c.outp c.buf c.cap 1
   stack : StackOk c.m0 (frameSize + c.S)
   align : (rspOf c.m0).toNat % 16 = 8
-  rt : RtPre c.rt c.S c.σ₀ c.m0
   df : c.m0.df = false
   jt : JumpTableAt c.m0.dmem c.k
   noWrap : ∀ o ∈ c.objs, NoWrap o.1 o.2
@@ -281,11 +276,23 @@ structure EntryHyp [Host] (c : Ctx) (x : Input) (R : BitVec 64 → Prop) : Prop 
   hintsJtApart : ∀ o ∈ c.objs, Apart o.1 o.2 c.hjt 64
   hintsJtOwn : ∀ i < 64, ¬ c.σ₀.own (c.hjt + BitVec.ofNat 64 i)
   hintsJtGot : GotApart c.hjt 64
+  areas : ∀ p, R p → ¬ InRange c.outp 32 p ∧ ¬ InRange c.buf c.cap p ∧
+    ¬ InRange (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) p ∧ ¬ c.σ₀.own p
+  got : GotSlots c.σ₀ c.m0.dmem
+  gotStack : GotOffStack c.m0 c.S
+
+/-- **The entry state**, `leanvm_prover_prove(input, output)` called with the input spelling `x` in
+`R` and the output naming the buffer: the stack holds the frame and the callees' `S` bytes below
+it, RSP 8 off a multiple of 16 (the ABI's), the runtime at `σ₀`, the direction flag clear, the jump
+tables of the entry and of the hint map's drop placed; the entry's objects (`Ctx.objs`) do not wrap around, are apart,
+    none of the runtime's
+memory nor of its GOT slots; the input's areas `R` apart from the output, the buffer, the stack and
+the runtime's memory. -/
+structure EntryHyp [Host] (c : Ctx) (x : Input) (R : BitVec 64 → Prop) : Prop extends EntryBase c x R where
+  rt : RtPre c.rt c.S c.σ₀ c.m0
   /-- The read-only data `start`'s callees read, apart from the entry's objects and the stack
   (the frame and the callees' `S` bytes below it). -/
   statics : StartStatics c.σ₀ c.m0.dmem (c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8) c.objs
-  areas : ∀ p, R p → ¬ InRange c.outp 32 p ∧ ¬ InRange c.buf c.cap p ∧
-    ¬ InRange (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) p ∧ ¬ c.σ₀.own p
 
 end
 

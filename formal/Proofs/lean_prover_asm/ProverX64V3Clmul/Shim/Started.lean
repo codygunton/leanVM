@@ -39,7 +39,7 @@ theorem startOk_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : Machine
     (hA : At2 c.k c.m0 frameSize c.Out NoH startOk (QStartOk PR c x) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s := by
   obtain ⟨r, hr, hrt, hdf, hg66, hg67, hd, hso⟩ := hA.p
-  have he := G.he
+  have he := G.he.toEntryBase
   have hrate : (SBool.cmp .eq .W64 (.bin .shr .W64 (.load 1 184 8) (.lit 32)) (.lit 0)).eval
       (startOk.envAt c.k g s.data) = decide (x.rho < 2 ^ 32) := by
     rw [shr32_eval, rho_load he rfl rfl rfl rfl hA, BitVec.toNat_ofNat,
@@ -122,7 +122,7 @@ theorem startOk_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : Machine
 
 /-- **The run `start` returned**: its words in the slot of `d`, its blocks handed out since the
 call `m1`, to give back. -/
-theorem run_of {σ σ' : RtState} {m1 : MachineData} {d : DataMem} (hn1 : RtNow c σ m1.dmem)
+theorem run_of {σ σ' : RtState} {m1 : MachineData} {d : DataMem} (hn1 : ∀ a, σ.own a → c.Fresh a)
     (hk1 : KeptRel (rtRel c.σ₀.own) c.m0.dmem m1.dmem) (hn2 : RtNow c σ' d) {A : Areas}
     {pI pH pA pNB pNL pS pE pV : Nat} {o : List Bool} (henc : Encodes x A)
     (hmf : x.adv.mainFrame < 2 ^ 32)
@@ -176,7 +176,7 @@ checks and `cpu::prove`. -/
 theorem started_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH started (QStarted PR c x) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s := by
-  have he := G.he
+  have he := G.he.toEntryBase
   obtain ⟨hdf, hg66, hg67, σ, m1, σ', hn1, hk1, hn2, A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, henc,
     hmf, hI, hH, hAr, hNB, hNL, hS, hE, hV, hm0⟩ := hA.p
   have hl : ∀ k, (Sym.load 0 (48 + 8 * k) 8).eval (started.envAt c.k g s.data) =

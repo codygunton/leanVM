@@ -31,7 +31,7 @@ variable {Trace Block : Type}
 contracts of `free`, of the program's drop glue and of `memcpy`. -/
 structure Hyp [Host] (PR : ProgramRepr) (c : Ctx) (x : Input) (R : BitVec 64 → Prop) (r : Run) :
     Prop where
-  he : EntryHyp c x R
+  he : EntryBase c x R
   hr : RunOk PR c x r
   hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k
   hfree : FreeSpec c.rt c.S

@@ -115,7 +115,7 @@ theorem witness_frame (hr : RunOk PR c x r) {d : DataMem}
       by simp [BitVec.ofNat_add]]
 
 /-- **A list of the frame's ranges as a callee's objects.** -/
-theorem callerObjs_frame (he : EntryHyp c x R) {σ : RtState} {d : MachineData}
+theorem callerObjs_frame (he : EntryBase c x R) {σ : RtState} {d : MachineData}
     (hn : RtNow c σ d.dmem) (hk : KeptRel (rtRel c.σ₀.own) c.m0.dmem d.dmem) (hrsp : rspOf d = c.base)
     {L : List (BitVec 64 × Nat)}
     (hL : ∀ q ∈ L, ∃ o n, q = (c.base + BitVec.ofNat 64 o, n) ∧ 8 ≤ o ∧ 0 < n ∧ o + n ≤ frameSize + 8) :
@@ -140,10 +140,11 @@ theorem resM13_none {j : Nat} (hj : j < 70 ∨ 83 ≤ j) : resM13.find? (fun q �
 
 /-- A byte the runtime owned at `σ` or that was not data memory in `d`, the entry's data memory
 kept until `d`, is fresh. -/
-theorem fresh_of_new {σ : RtState} {d : DataMem} (hn : RtNow c σ d) (hk : KeptRel (rtRel c.σ₀.own) c.m0.dmem d)
+theorem fresh_of_new {σ : RtState} {d : DataMem} (hn : ∀ a, σ.own a → c.Fresh a)
+    (hk : KeptRel (rtRel c.σ₀.own) c.m0.dmem d)
     {a : BitVec 64} (h : σ.own a ∨ (d.get? a).isNone) : c.Fresh a := by
   rcases h with h | h
-  · exact hn.2.2.2 a h
+  · exact hn a h
   · exact hk.isNoneRt h
 
 /-- **The blocks to give back after a call that hands out `bl`** (`Owned` since `d1`, the runtime
@@ -163,11 +164,11 @@ theorem todo_owned {σ σ' : RtState} {old bl : List HeapBlock} {dh : DataMem} {
       cases this
   · rcases List.mem_append.mp hb with hb | hb
     · obtain ⟨hpos, hl, hnew⟩ := hO.2 b hb
-      exact ⟨hl, fun i hi ↦ fresh_of_new hn hk (hnew i hi), fun _ _ ↦ rfl, hpos⟩
+      exact ⟨hl, fun i hi ↦ fresh_of_new hn.2.2.2 hk (hnew i hi), fun _ _ ↦ rfl, hpos⟩
     · exact ⟨hold b hb, (ht.2 b hb).2.1, fun _ _ ↦ rfl, (ht.2 b hb).2.2.2⟩
 
 /-- A byte of the frame's range `n` bytes from `o` is held. -/
-theorem frame_held (he : EntryHyp c x R) {o n : Nat} (hon : o + n ≤ frameSize + 8) {a : BitVec 64}
+theorem frame_held (he : EntryBase c x R) {o n : Nat} (hon : o + n ≤ frameSize + 8) {a : BitVec 64}
     (ha : InRange (c.base + BitVec.ofNat 64 o) n a) : c.Held a := by
   have := he.rsp
   have hbt := Ctx.base_toNat he

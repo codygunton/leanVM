@@ -58,7 +58,8 @@ section
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : Input} {R : BitVec 64 → Prop} {H : HoldSet} {m : MachineData}
 
 /-- **A held byte is off what `start`'s call may write but its statics**, at the state `m` of the call: RSP the frame's base, RDI the slot, RDX the output. -/
-theorem entry_off (K : HoldEntry b H R) (he : EntryHyp b x R) (hsp : rspOf m = b.base) (hdi : reg m .rdi = b.res) (hdx : reg m .rdx = b.outp) :
+theorem entry_off (K : HoldEntry b H R) (he : EntryBase b x R) (hsp : rspOf m = b.base) (hdi : reg m .rdi = b.res)
+    (hdx : reg m .rdx = b.outp) :
     ∀ q, H.F q → ¬ scratch m b.S q ∧ ¬ InRange (reg m .rdi) 296 q ∧ ¬ InRange (at' (reg m .rdx) 16) 16 q := by
   have hfs : frameSize = 912 := rfl
   have h3 := he.rsp
@@ -92,7 +93,8 @@ variable {PR : ProgramRepr} {tb : BitVec 64} {off n unit : Nat}
 
 /-- **`start`'s call in `leanvm_prover_prove` with `H` held.** `himg`, `K`, `he`: the image, the held set and the facts at Prove's entry. `hsp` to `hs`: the state `m`
 at `start`'s entry. `hspec`, `hp`: `start`'s contract and its entry facts, with `SM` the statics that it writes. -/
-theorem start_held (himg : CallImage proveImageAll b.σ₀ tb off n unit R b.buf b.cap b.m0) (K : HoldEntry b H R) (he : EntryHyp b x R)
+theorem start_held (himg : CallImage proveImageAll b.σ₀ tb off n unit R b.buf b.cap b.m0) (K : HoldEntry b H R)
+    (he : EntryBase b x R)
     (hsp : rspOf m = b.base) (hdi : reg m .rdi = b.res) (hdx : reg m .rdx = b.outp)
     (hs : ∀ q, ¬ InRange (b.base - BitVec.ofNat 64 b.S) (b.S + frameSize + 8) q → m.dmem.get? q = b.m0.dmem.get? q)
     (hspec : StartSpecK PR b.rt b.S (InRegions (startWrites tb)) tb)

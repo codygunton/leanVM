@@ -40,7 +40,7 @@ theorem Run.colA_succ (r : Run) (i j : Nat) : r.colA i (j + 1) = 24#64 + r.colA 
   ac_rfl
 
 /-- **To the first column**: the name's cut's leaf at the columns' loop, a column left. -/
-theorem name_inner (he : EntryHyp c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st : Bool} {i : Nat}
+theorem name_inner (he : EntryBase c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st : Bool} {i : Nat}
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lName L st) (PName C c x r st i) g s (rtRel c.σ₀.own))
     {S : SState} {s1 : MachineState} (hm : Match ((lName L st).envAt c.k g s.data) S s1.data)
@@ -99,7 +99,7 @@ theorem name_inner (he : EntryHyp c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st
     · exact alias_col rfl (by rw [h45, h46])
 
 /-- **No column**: the name's cut's leaf past the columns. -/
-theorem name_cols (he : EntryHyp c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st : Bool} {i : Nat}
+theorem name_cols (he : EntryBase c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st : Bool} {i : Nat}
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lName L st) (PName C c x r st i) g s (rtRel c.σ₀.own))
     {S : SState} {s1 : MachineState} (hm : Match ((lName L st).envAt c.k g s.data) S s1.data)
