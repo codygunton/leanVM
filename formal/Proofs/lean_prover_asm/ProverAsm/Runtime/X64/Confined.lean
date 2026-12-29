@@ -1,5 +1,6 @@
 module
 
+public import Bridge.ProverAsm.Statement.Prove
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public import Elf.X64.Sym.Cfg.Acc
 
@@ -16,12 +17,14 @@ they are stated for any step relation `tr` that takes such steps (`Takes rt tr`)
 - `step1 Host.exe`, one machine step: the functions' contracts;
 - `Off N`, for a runtime that owns `N` (`HideRt.lean`): the contracts, by runs that stay off `N`.
 
-`SpecOrStopR`: `SpecOrStop` under `tr`; `FormatConfined.lean` has `FormatInnerSpec` under `tr`.
+`SpecOrStopR`, `SpecOrAllocR`: `SpecOrStop` and `SpecOrAlloc` (`ProverX64V3Clmul/Shim/Spec.lean`) under `tr`;
+`FormatConfined.lean` has `FormatInnerSpec` under `tr`.
 -/
 
 namespace ProverAsm.Runtime
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Statement (AtAllocFailure)
 
 @[expose] public section
 
@@ -56,6 +59,12 @@ def SpecOrStopR [Host] (tr : Steps) (entry : Int64) (P : MachineData → Prop) (
   ∀ m, P m → Eventually tr
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ AtStop st) ⟨m, entry⟩
 
+/-- `SpecOrAlloc` under `tr`: a run that may stop on an allocation failure. -/
+def SpecOrAllocR [Host] (tr : Steps) (entry : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) :
+    Prop :=
+  ∀ m, P m → Eventually tr
+    (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ AtAllocFailure st) ⟨m, entry⟩
+
 end
 
 public section
@@ -71,6 +80,11 @@ instance takes_step1 : Takes rt (step1 Host.exe) where
 /-- A library function's contract, as a callee that may stop. -/
 theorem orStopR (rt : Runtime) [Takes rt tr] (h : Spec (Kraken.label! l) P Q)
     (hl : l ∈ libLabels := by simp [libLabels]) : SpecOrStopR tr (Kraken.label! l) P Q :=
+  fun m hm ↦ (Takes.lib rt l hl P Q h m hm).monoR fun _ ↦ .inl
+
+/-- A library function's contract, as a callee that may stop. -/
+theorem orAllocR (rt : Runtime) [Takes rt tr] (h : Spec (Kraken.label! l) P Q)
+    (hl : l ∈ libLabels := by simp [libLabels]) : SpecOrAllocR tr (Kraken.label! l) P Q :=
   fun m hm ↦ (Takes.lib rt l hl P Q h m hm).monoR fun _ ↦ .inl
 
 /-- **A library call**, from a state at its entry. -/

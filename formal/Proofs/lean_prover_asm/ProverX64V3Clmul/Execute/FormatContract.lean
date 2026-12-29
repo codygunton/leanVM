@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Shim.Spec
 public import ProverAsm.Runtime.Mono
 public import ProverAsm.Runtime.Bytes
 public import ProverAsm.Model.Layout.Verifier.Tables
@@ -209,7 +210,8 @@ theorem FmtArg.exists_textAt_u32 {d : DataMem} {p : Nat} (h : Mapped d (BitVec.o
 /-! ## The contract -/
 
 /-- **`format_inner`'s precondition**, for the template `ps`, the arguments `args` and their texts `ts`, with `S`
-bytes of stack and the runtime at `σ`: the direction flag clear; RSI the template, RDX, even, as many arguments
+bytes of stack and the runtime at `σ`: the direction flag clear; RSI the template, below `2 ^ 62` bytes (its literals'
+sum is a capacity), RDX, even, as many arguments
 as it takes; the program's two constants (`FmtConstsAt`); RDI the 24 bytes of the returned `String`, data memory
 that does not wrap around, none of the runtime's, apart from its GOT slots and from the call's stack; every byte the
 call reads for its caller, and the constants', data memory that does not wrap around, none of the
@@ -217,7 +219,7 @@ runtime's, off the call's stack and its return address and not the result's. -/
 def FormatInnerPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ps : List FmtPiece)
     (args : List FmtArg) (ts : List (List UInt8)) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ m.df = false ∧ (reg m .rdx).toNat % 2 = 0 ∧
-    (∀ p ∈ ps, p.ok = true) ∧ fmtArgCount ps = args.length ∧
+    (∀ p ∈ ps, p.ok = true) ∧ (fmtTemplate ps).length < 2 ^ 62 ∧ fmtArgCount ps = args.length ∧
     BytesAt m.dmem (reg m .rsi) (fmtTemplate ps) ∧ FmtArgsAt m.dmem (reg m .rdx) args ts ∧ FmtConstsAt m.dmem ∧
     (Mapped m.dmem (reg m .rdi) 24 ∧ NoWrap (reg m .rdi) 24 ∧
       (∀ p, InRange (reg m .rdi) 24 p → ¬ σ.own p) ∧ GotApart (reg m .rdi) 24 ∧
@@ -242,10 +244,10 @@ def FormatInnerPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (tex
     ((cap = 0 ∧ eb = []) ∨ (cap ≠ 0 ∧ eb = [(ptr, cap)])) ∧
     σ'.live = eb ++ σ.live ∧ (∀ b ∈ eb, Handed S σ σ' (fun _ ↦ False) m m' b.1 b.2) ∧ HoleKept m m'
 
-/-- **`format_inner`'s contract**: a new `String` holding the text, or a stop (a failed allocation, a text that no
-`String` can hold). Proved from the pinned code (module doc). -/
+/-- **`format_inner`'s contract**: a new `String` holding the text, or a stop at an allocation failure's entry (a failed
+allocation, a text that no `String` can hold: `SpecOrAlloc`). Proved from the pinned code (module doc). -/
 def FormatInnerSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ ps args ts, SpecOrStop (Kraken.label! fmtInnerLabel) (FormatInnerPre rt S σ ps args ts)
+  ∀ σ ps args ts, ProverX64V3Clmul.Shim.SpecOrAlloc (Kraken.label! fmtInnerLabel) (FormatInnerPre rt S σ ps args ts)
     (FormatInnerPost rt S σ (fmtText ps ts))
 
 /-! ## A larger stack budget -/
@@ -253,9 +255,9 @@ def FormatInnerSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 theorem FormatInnerPre.down [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ : RtState} {ps : List FmtPiece}
     {args : List FmtArg} {ts : List (List UInt8)} {m : MachineData}
     (hle : S ≤ S') (h : FormatInnerPre rt S' σ ps args ts m) : FormatInnerPre rt S σ ps args ts m := by
-  obtain ⟨hrt, hdf, hev, hok, hn, ht, ha, hc, ⟨o1, o2, o3, o4, o5⟩, hr⟩ := h
+  obtain ⟨hrt, hdf, hev, hok, hlt, hn, ht, ha, hc, ⟨o1, o2, o3, o4, o5⟩, hr⟩ := h
   have hs : StackOk m S' := hrt.1
-  refine ⟨RtPre.down hle hrt, hdf, hev, hok, hn, ht, ha, hc, ⟨o1, o2, o3, o4, ?_⟩, fun r hm ↦ ?_⟩
+  refine ⟨RtPre.down hle hrt, hdf, hev, hok, hlt, hn, ht, ha, hc, ⟨o1, o2, o3, o4, ?_⟩, fun r hm ↦ ?_⟩
   · have h1 : S' ≤ (rspOf m).toNat := hs.1
     have e : ∀ n ≤ S', (rspOf m - BitVec.ofNat 64 n).toNat = (rspOf m).toNat - n := fun n hnS ↦ by
       have h2 := (rspOf m).isLt
@@ -272,12 +274,12 @@ theorem FormatInnerPre.down [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ : Rt
 
 /-- **The contract at a larger budget**, from its instance at `S`. -/
 theorem FormatInnerSpec.up [Host] {rt : Runtime} {S S' : Nat} (h : FormatInnerSpec rt S) (hle : S ≤ S') :
-    FormatInnerSpec rt S' := fun σ ps args ts ↦
-  SpecOrStop.weaken (h σ ps args ts) (fun _ hm ↦ FormatInnerPre.down hle hm) fun m _ hm hq ↦ by
+    FormatInnerSpec rt S' := fun σ ps args ts m hm ↦
+  (h σ ps args ts m (FormatInnerPre.down hle hm)).mono fun _ hq ↦ hq.imp_left fun ⟨h1, h2, hq⟩ ↦ ⟨h1, h2, by
     have hrt : RtPre rt S' σ m := hm.1
     obtain ⟨hdf, σ', eb, cap, ptr, hpost, hno, hstr, heb, hl, hh, hk⟩ := hq
     exact ⟨hdf, σ', eb, cap, ptr, RtPost.up hrt.1 hle hpost, hno, hstr, heb, hl,
-      fun b hb ↦ Handed.up hrt (fun _ hf ↦ hf.elim) (hh b hb), hk⟩
+      fun b hb ↦ Handed.up hrt (fun _ hf ↦ hf.elim) (hh b hb), hk⟩⟩
 
 end
 
