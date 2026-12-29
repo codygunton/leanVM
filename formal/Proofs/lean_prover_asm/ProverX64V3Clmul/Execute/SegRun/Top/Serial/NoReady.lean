@@ -79,14 +79,6 @@ theorem NoReady.grown (h1 : Walk (execInterp c.plan) .first s (.ok (true, y))) (
   cases Walk.det h h2
   exact h3 hl
 
-/-- The model's `walk` of a walk that stopped. -/
-theorem walk_ok {stop : Stop} {x : WalkState GPow} {r : Bool × WalkState GPow} (h : Walk (execInterp c.plan) stop x (.ok r)) :
-    ∃ w, ProverAsm.Model.Execute.walk c.plan (toExecStop stop) x.2.2 x.1 x.2.1 = .ok w := by
-  have h' := Walk.det h (walk_walk c.plan stop _ x.2.2 x.1 x.2.1 le_rfl)
-  cases hw : ProverAsm.Model.Execute.walk c.plan (toExecStop stop) x.2.2 x.1 x.2.1 with
-  | error e => rw [hw] at h'; cases h'
-  | ok w => exact ⟨w, rfl⟩
-
 end
 
 end ProverX64V3Clmul.Execute.SegRun.Top.Serial

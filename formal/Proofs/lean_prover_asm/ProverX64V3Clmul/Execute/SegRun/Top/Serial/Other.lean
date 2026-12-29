@@ -1,17 +1,20 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.Predict
+public import ProverX64V3Clmul.Execute.WalkMem.WalkIn
+public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.TwoPred
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.HeadBounds
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.PartCounts
-public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.ReadyFor
+public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Faces
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.ShortBy
 public import ProverX64V3Clmul.Runtime.FailStop
 
 /-!
-# `segments::run`'s serial part (x86-64): a pass without a dispatch
+# `segments::run`'s serial part (x86-64): any pass
 
 - `head_any`: any pass from the loop's head (44) to the return of the walk to iteration 2 (373), or its end before that;
 - `pass_any`: any pass from the loop's head to the dispatch (1873), or its end: the loop's head, the epilogue (4843), or a stop;
-- `other_pass`: a pass that the model does not dispatch comes back to the loop's head, or ends at the epilogue, or stops.
+- `turns_serial`: `Turns.serial`, `pass_any` for each call of a family.
 
 The model's state at the loop's head has its sizes within its steps (`SizesBy`, a part of `LoopBy`) and short streams (`ShortBy`).
 
@@ -128,31 +131,19 @@ theorem pass_any (J : JoinLib c) (W : WalkFails c) (hz : SizesBy s) (hsh : Short
   · exact .done _ (.inr (.inl h2.1))
   · exact .done _ (.inr (.inr (.inr (.inl h2))))
 
-/-- **A pass that the model does not dispatch** (`Turns.other`, to the epilogue), where the loop's head has `LoopBy` and `ShortBy`: back at the loop's head,
-or at the epilogue, or at a stop. -/
-theorem other_pass (J : JoinLib c) (W : WalkFails c) {Stop : MachineState → Prop} (hstop : ∀ st, PassStop c s st → Stop st) (hI : LoopBy s ∧ ShortBy s)
-    (hd : ¬ Dispatches c s) (h : Face44 c s st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtHead c s st' ∨ AtRet c st' ∨ Stop st') st := by
-  refine (pass_any J W hI.left.sizes hI.right.short h).mono fun st' h' ↦ ?_
-  rcases h' with ⟨t, yp, p, n, es', bl, own, σ, tb, h1, -⟩ | h' | h' | h'
-  · obtain ⟨v, hP, -⟩ := h1.pass
-    exact absurd ⟨t, p, n, v, hP.walk, hP.prep⟩ hd
-  · exact .inl h'
-  · exact .inr (.inl h')
-  · exact .inr (.inr (hstop _ h'))
-
-/-- **`Turns.other`** for the calls `G`: each with the callees' contracts (`JoinLib`), `walk::<Mem>`'s (`WalkFails`), and its passes' stops in `Stop`. -/
-theorem turns_other {G : Ctx → Prop} {Stop : MachineState → Prop} (hJ : ∀ {c}, G c → JoinLib c) (hW : ∀ {c}, G c → WalkFails c)
-    (hstop : ∀ {c s st}, G c → Cont c s → PassStop c s st → Stop st) {c : Ctx} {s : WalkState GPow} {st : MachineState} (hc : G c) (hI : LoopBy s ∧ ShortBy s)
-    (hd : ¬ Dispatches c s) (h : Face44 c s st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtHead c s st' ∨ (∃ c', G c' ∧ AtRet c' st') ∨ Stop st') st :=
-  (other_pass (hJ hc) (hW hc) (fun _ ↦ hstop hc h.choose_spec.choose_spec.choose_spec.choose_spec.cont) hI hd h).mono fun _ h' ↦ h'.imp_right fun h' ↦ h'.imp_left fun h' ↦ ⟨c, hc, h'⟩
+/-- **`Turns.serial`**, for the calls `G` and an invariant `I` with the bounds of the loop's head: each call with the callees' contracts (`JoinLib`) and
+`walk::<Mem>`'s (`WalkFails`), and its passes' stops in `Stop`. -/
+theorem turns_serial {G : Ctx → Prop} {I : WalkState GPow → Prop} {Stop : MachineState → Prop} (hJ : ∀ {c}, G c → JoinLib c) (hW : ∀ {c}, G c → WalkFails c)
+    (hI : ∀ {s}, I s → SizesBy s ∧ ShortBy s) (hstop : ∀ {c s st}, G c → Cont c s → PassStop c s st → Stop st) {c : Ctx} {s : WalkState GPow} {st : MachineState}
+    (hc : G c) (hs : I s) (h : Face44 c s st) :
+    Eventually (step1 Host.exe) (fun st' ↦ Face1873 c s st' ∨ AtHead c s st' ∨ AtRet c st' ∨ Stop st') st :=
+  (pass_any (hJ hc) (hW hc) (hI hs).left (hI hs).right.short h).mono fun _ h' ↦
+    h'.imp_right (·.imp_right (·.imp_right (hstop hc h.choose_spec.choose_spec.choose_spec.choose_spec.cont)))
 
 end
 
 #guard_axioms head_any
 #guard_axioms pass_any
-#guard_axioms other_pass
-#guard_axioms turns_other
+#guard_axioms turns_serial
 
 end ProverX64V3Clmul.Execute.SegRun.Top.Serial

@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Execute.WalkMem.WalkIn
+public import ProverAsm.Model.Segments.SizesBy
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.Exits
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.Last
 
@@ -7,8 +9,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.Last
 # `segments::run`'s part a2 (x86-64): the checked iterations, `reserve`, `grow_to`
 
 **`checks_any`**: from the check of iteration 3 (1123) to the dispatch (1873, `Ready`, with the pool's state), or, in a pass without a
-dispatch, to the epilogue or the loop's head (`Leaves`), or the run stops. **`checks_ready`**: a pass that dispatches goes to the dispatch, or the
-process ends at a failed allocation.
+dispatch, to the epilogue or the loop's head (`Leaves`), or the run stops.
 
 - `PassRows.passE`: the rows of the pass, for the dispatch;
 - `ready_of`: the facts at 1873 give the cut's;
@@ -285,27 +286,6 @@ theorem checks_any (G : Lib c) (L : A2Lib c) (hz : SizesBy s) {Stp : MachineStat
   have hq := r6.seen hun
   exact (H.dropped G (cont_of_prep X.c h.cont h.walk hq) (rows5.contE h.walk hq) h7).mono fun _ ⟨bl, σ, tb, h8⟩ ↦
     hX _ ⟨.inr ⟨t, w5, es5, bl, σ, tb, h.walk, hq, h8⟩, .of_exit h.walk hq⟩
-
-/-- **The part a2**: from the check of iteration 3 (1123), in a pass that dispatches, to the dispatch (1873) with the pool's
-state, or the process ends at a failed allocation. -/
-theorem checks_ready (G : Lib c) (L : A2Lib c) (hz : SizesBy s)
-    (hdsp : ∃ (y : WalkState GPow) (p : Prediction Arg) (n : Nat) (v : WalkState GPow),
-      Walk (execInterp c.plan) .first s (.ok (true, y)) ∧ prep (execDriver (T := GPow) c.plan) c.threads y (.ready p n v))
-    {bl own : List Region} {σ : RtState} {tb : Option GPowHdr} (h : Checks c 3 s t u p n es' bl own σ tb st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ t yp p n es' bl own σ tb, Ready c s t yp p n es' bl own σ tb st' ∧
-      PoolAt c σ tb (bl ++ own) st'.data.dmem) ∨ AllocAbort st') st := by
-  obtain ⟨y, p', n', v, hw, hp⟩ := hdsp
-  cases Walk.det hw h.walk
-  refine (checks_any G L hz (Stp := AllocAbort) (fun k w h3 h5 hr hin ↦ G.walk _ _ hin ?_) h).mono fun st' h' ↦ ?_
-  · -- the walk of a pass that dispatches gives no error
-    cases hres : ProverAsm.Model.Execute.walk c.plan (toExecStop (p.stop k)) w.2.2 w.1 w.2.1 with
-    | ok r => exact ⟨r, rfl⟩
-    | error e => cases prep_det (hr.err h5 (walk_error hres)) hp
-  · rcases h' with h' | h' | h' | h'
-    · exact .inl h'
-    · exact absurd hp (h'.2 _ _ _ _ h.walk)
-    · exact .inr h'
-    · exact .inr h'
 
 end
 
