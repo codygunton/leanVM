@@ -77,14 +77,15 @@ theorem RtB.same (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : Sc 
   obtain ⟨hrt, htab, hkl, hnl, how, hnf, hnt, htf, hhk⟩ := h
   have hown' : ∀ a, σ2.own a → Fresh σ0 m0 a := fun a ho =>
     (hown a ho).elim (hrt.2.2 a) fun h => hk0.isNoneRt h
-  obtain ⟨hrt2, htab2, hgb⟩ := rt_after hpre hS hrt htab hnf hk0 hrsp hpost hown'
+  obtain ⟨hrt2, htab2, hgT⟩ := rt_after hpre hS hrt htab hnf hk0 hrsp hpost hown'
     (fun i hi h => (tables_safe hpre hi).1.2.2 (hG _ h))
     (fun t ht i hi h => live_off_stack hpre hnf (gPowBlocks_live htab ht) hi (hG _ h))
     (fun b hb => (hl b).mpr (gPowBlocks_live htab hb))
+  have hgb := gPowBlocks_frame hgT
   refine ⟨hrt2, htab2, fun b hb => (hl b).mpr (hkl b hb), fun b hb hb0 => ?_,
     ⟨how.1, fun b hb => ⟨(how.2 b hb).1, (hl b).mpr (how.2 b hb).2.1, (how.2 b hb).2.2⟩⟩,
     fun b hb => hnf b ((hl b).mp hb), fun b hb => by rw [hgb]; exact hnt b hb,
-    by unfold TabFrom; rw [hgb]; exact htf, hhk.trans hh⟩
+    htf.same hgT, hhk.trans hh⟩
   rw [hgb]
   exact hnl b ((hl b).mp hb) hb0
 

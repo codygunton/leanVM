@@ -75,14 +75,15 @@ variable [Kraken.Labels]
 the runtime's memory, the stack and what was not data memory, `RtPost`); every live block kept,
 the new ones `TABLES`' buffers handed out during the call; `TABLES` built; `TABLES`' buffers at
 the call still its buffers, and its buffers after the call its buffers before or blocks not live
-then; the direction flag clear; the hole left alone (`HoleKept`). -/
+then, its 56 bytes as they were if it was built at the call (`TabSince`); the direction flag clear; the hole left alone
+(`HoleKept`). -/
 def TabPost (rt : Runtime) (Sc : Nat) (σ : RtState) (d1 d2 : MachineData) : Prop :=
   ∃ σ', d2.df = false ∧ RtPost rt Sc σ σ' (InRange tablesRegion.1 56) d1 d2 ∧
     (∀ p, σ'.own p → σ.own p ∨ (d1.dmem.get? p).isNone) ∧ KeepsLive σ σ' ∧
     (∀ b ∈ σ'.live, b ∉ σ.live → b ∈ gPowBlocks d2.dmem ∧ ∀ i < b.2,
       σ.own (b.1 + BitVec.ofNat 64 i) ∨ (d1.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone) ∧
     GPowTablesAt σ' d2.dmem ∧ Built d2 ∧ (∀ b ∈ gPowBlocks d1.dmem, b ∈ gPowBlocks d2.dmem) ∧
-    (∀ b ∈ gPowBlocks d2.dmem, b ∈ gPowBlocks d1.dmem ∨ b ∉ σ.live) ∧ HoleKept d1 d2
+    (∀ b ∈ gPowBlocks d2.dmem, b ∈ gPowBlocks d1.dmem ∨ b ∉ σ.live) ∧ TabSince d1.dmem d2.dmem ∧ HoleKept d1 d2
 
 /-- **`g_pow`'s return** from a call with `TABLES` built. -/
 theorem gpowPost_tab {rt : Runtime} {Sc : Nat} {σ : RtState} {e : Nat} {d1 d2 : MachineData}
@@ -91,7 +92,7 @@ theorem gpowPost_tab {rt : Runtime} {Sc : Nat} {σ : RtState} {e : Nat} {d1 d2 :
   obtain ⟨σ', hdf, ⟨hpost, hown⟩, hkl, hnl, hgbf, hprov, htab, hbw, hsame, hrax, hhk⟩ := h
   have hgb := gPowBlocks_frame (hsame hb)
   refine ⟨⟨σ', hdf, hpost, hown, hkl, fun b hb hb0 => ⟨?_, hprov b hb hb0⟩, htab, hbw,
-    fun b (h : b ∈ gPowBlocks d1.dmem) => hgb ▸ h, hgbf, hhk⟩, hrax⟩
+    fun b (h : b ∈ gPowBlocks d1.dmem) => hgb ▸ h, hgbf, .inl (hsame hb), hhk⟩, hrax⟩
   rcases hnl b hb hb0 with h | h
   · cases h
   · exact h
@@ -142,7 +143,8 @@ theorem gInitCall_of_gPowInitTo (h : ProverAsm.Layout.X64.GPowInit.GPowInitTo Fa
     hsafe, hvap, herr, heap⟩).mono fun st hq => hq.imp (fun ⟨hpc, hrsp, σ', hdf', hpost, hkl, ⟨hnew, hfr⟩, htab',
       hw, hhk⟩ => ⟨hpc, hrsp, σ', hdf', hpost, (fun p ho => ?_), hkl,
         (fun b hb hb0 => ⟨(hnew b hb hb0).1, fun i hi => ?_⟩), htab', hw,
-        (fun b hb => by rw [h0] at hb; cases hb), (fun b hb => .inr (hfr hn b hb)), hhk⟩) fun hs => hs.elim .inr .of_fail
+        (fun b hb => by rw [h0] at hb; cases hb), (fun b hb => .inr (hfr hn b hb)),
+        .inr ⟨htab.2.2.2.2.resolve_right fun h => hn h.1.2, hw⟩, hhk⟩) fun hs => hs.elim .inr .of_fail
   · rcases hpost.2.2.2.2.1 p ho with h | h | h
     · exact .inl h
     · exact .inr h
@@ -266,7 +268,7 @@ theorem tab_call (hr : r.Ok rt S) (hS : Sc + fsz ≤ S) {A B : Cut2}
     (Rc := fun a => σ.own a ∨ scratch st1.data Sc a ∨ (st1.data.dmem.get? a).isNone)
     hcok ?_) fun st2 h => h.imp (fun h => ⟨_, h⟩) id
   intro st2 ⟨hq, hres2⟩
-  obtain ⟨σ', hdf2, hpost, hownW, hkl', hnew, htab', hbw, hgb, hgbf, hhq⟩ := hq
+  obtain ⟨σ', hdf2, hpost, hownW, hkl', hnew, htab', hbw, hgb, hgbf, hsn, hhq⟩ := hq
   have hb8 : (A.envAt r.k g st.data).regions[8]? = some (g 23, 56) := by
     show (A.regions g)[8]? = _
     rw [Cut.regions_get, hrs 8 (by omega)]; rfl
@@ -300,7 +302,7 @@ theorem tab_call (hr : r.Ok rt S) (hS : Sc + fsz ≤ S) {A B : Cut2}
     have hnwb := (hrt.2.1.1.2.2 _ hblk).2.1
     refine core_ghosts hcore1' hg' (rtIn_after hk0 hdf2 hrt hkl hnl how hnf hpost.2.1 hpost.2.2.1
         (hrt.call hpost) hownW hkl' hnew htab' hgb (fun b hb hb2 => ?_)
-        (htf.step hkl hgbf fun _ => gPowBlocks_ne_nil hbw) (hhk1.trans hhq))
+        (htf.step hkl hgbf (fun _ => gPowBlocks_ne_nil hbw) hsn) (hhk1.trans hhq))
       (words_after hpost.2.2.2.1 hrt.2.1.1 hblk
         (fun o ho hsc => regOk_not_scratch hpre hS hnf hrsp1 (.inr (.inr ⟨_, hblk, o, ho, rfl⟩)) hsc)
         (fun o ho => not_inRange_of_apart hnwb hnwT (htok.2.2.2.2.1 _ hblk) ho)

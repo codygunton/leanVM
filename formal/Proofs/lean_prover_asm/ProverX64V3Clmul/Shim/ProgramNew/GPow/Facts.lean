@@ -57,7 +57,7 @@ theorem rtIn_init (hpre : GPowPre rt S σ0 e m0) : RtIn False rt σ0 m0 [] m0 :=
   exact ⟨hpre.2.1, σ0, ⟨hrt.2.1, ⟨hrt.2.2.1, hrt.2.2.2.2.1, rfl, rfl⟩, fun a ha => .inl ha⟩, (pre_tables hpre).1,
     fun b hb => hb, fun b hb hb0 => absurd hb hb0,
     ⟨List.nodup_nil, fun b hb => absurd hb List.not_mem_nil⟩, fun b hb hb0 => absurd hb hb0,
-    fun b hb => absurd hb List.not_mem_nil, ⟨False.elim, fun b hb => .inl hb⟩, HoleKept.refl m0⟩
+    fun b hb => absurd hb List.not_mem_nil, ⟨False.elim, fun b hb => .inl hb, .inl fun _ _ => rfl⟩, HoleKept.refl m0⟩
 
 /-- **The runtime across writes to the call's stack.** -/
 theorem rtIn_frame (hpre : GPowPre rt S σ0 e m0) {d d' : MachineData} (h : RtIn False rt σ0 m0 [] d)
@@ -320,7 +320,7 @@ theorem post_of {d : MachineData} (h : Rt rt σ0 m0 d)
   obtain ⟨⟨hdf, σ', hrtat, htab, hkl, hnl, -, hnf, -, htf, hhk⟩, hb, hsame⟩ := h
   refine ⟨σ', hdf, ⟨⟨rtPost_saved hsv fun _ h => h, hrtat.1, hrtat.2.1.1, hso.mono fun a h => ?_,
       fun p hp => (hrtat.2.2 p hp).elim .inl fun h => .inr (.inl h), hrtat.2.1.2⟩,
-    fun p hp => hrtat.2.2 p hp⟩, hkl, hnl, htf.2, hnf, htab, hb, hsame, hrax, hhk⟩
+    fun p hp => hrtat.2.2 p hp⟩, hkl, hnl, htf.2.1, hnf, htab, hb, hsame, hrax, hhk⟩
   rcases h with h | h | h | h
   · exact .inr (.inl h)
   · exact .inr (.inr (.inl h))
@@ -380,7 +380,7 @@ theorem buf_fresh (hpre : GPowPre rt S σ0 e m0) (hS : fsz ≤ S) {d : MachineDa
     have h0 : t ∈ σ0.live := gPowBlocks_live (pre_tables hpre).1 (hgb ▸ ht)
     exact fun ho => ho.elim (hrt.2.2.1.1 t h0 i (by omega)) (hnout i hi)
   · have h0 : t ∉ σ0.live := by
-      rcases htf.2 t ht with h | h
+      rcases htf.2.1 t ht with h | h
       · rw [gPowBlocks_nil hpre hb] at h
         cases h
       · exact h

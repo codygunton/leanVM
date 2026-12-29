@@ -162,7 +162,7 @@ theorem rtIn0 (hr : r.Ok rt S) : RtIn False rt r.σ0 r.m0 [] r.m0 := by
   have hrt := pre_rt hpre
   refine ⟨hpre.2.1, r.σ0, ⟨hrt.2.1, ⟨hrt.2.2.1, hrt.2.2.2.2.1, rfl, rfl⟩, fun _ h => .inl h⟩,
     (tables_ok hpre).1, fun _ h => h, fun _ hb hb0 => absurd hb hb0, ⟨List.nodup_nil, nofun⟩,
-    fun _ hb hb0 => absurd hb hb0, nofun, ⟨False.elim, fun _ hb => .inl hb⟩, HoleKept.refl _⟩
+    fun _ hb hb0 => absurd hb hb0, nofun, ⟨False.elim, fun _ hb => .inl hb, .inl fun _ _ => rfl⟩, HoleKept.refl _⟩
 
 /-- **The stacked buffer across a leaf** that writes the frame only. -/
 theorem buf_leaf (hr : r.Ok rt S) (hS : fsz ≤ S) {c : Cut2}
