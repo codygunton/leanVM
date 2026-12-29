@@ -6,7 +6,7 @@ import Elf.X64.Sym.Cfg.RtPost
 /-!
 # `driftsort_main`: the call of `drift::sort`
 
-`ds_step`: `drift::sort` by its contract in lazy mode (`DriftSortSpec … false`, which covers both
+`ds_step`: `drift::sort` by its contract in lazy mode (`DriftSortS … false`, which covers both
 modes: the eager flag only narrows the calls it makes). Its regions: the slice (`InV`), the scratch
 (the frame's 512 words above the callee's return slot, `FrHi`, or the block, `InBuf`), and `sizes`,
 the closure and the captured `sizes`' pointer and length, the function's own (`Mine`), apart as the
@@ -26,6 +26,8 @@ open ProverX64V3Clmul.Verifier.StackOffsetsClosure0Vec
 set_option Elab.async false
 
 @[expose] public section
+
+variable {Stp : MachineState → Prop}
 
 sym_walk wDs := run code (jumpTable code) cuts ds.i ds.S
 
@@ -65,11 +67,11 @@ theorem sizes_pos (hpre : Pre rt S σ0 sizes xs sp c m0) : 0 < sizes.length := b
   omega
 
 /-- **The call of `drift::sort`**: the slice sorted, at `rd`; or the sort stops. -/
-theorem ds_step (hp : Placed code k) (hdrift : DriftSortSpec rt Sr false) (hSr : Sr + 4160 ≤ S)
+theorem ds_step (hp : Placed code k) (hdrift : DriftSortS Stp rt Sr false) (hSr : Sr + 4160 ≤ S)
     (hpre : Pre rt S σ0 sizes xs sp c m0)
     (hA : At2 k m0 4160 (Out σ0 S m0) Hp ds (PDs rt σ0 m0 xs) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 4160 (Out σ0 S m0) Hp rd (PRd rt σ0 m0 sizes xs) g' st' (rtRel σ0.own)) ∨ AtStop st') st := by
+      (∃ g', At2 k m0 4160 (Out σ0 S m0) Hp rd (PRd rt σ0 m0 sizes xs) g' st' (rtRel σ0.own)) ∨ Stp st') st := by
   have hS : 4160 ≤ S := by omega
   obtain ⟨hdf, h20, hv, σ, hrt, hscr⟩ := hA.p
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -173,11 +175,12 @@ theorem ds_step (hp : Placed code k) (hdrift : DriftSortSpec rt Sr false) (hSr :
       exact ⟨⟨hvs, ha1, ha2, StackOffsets.apart_symm hc1⟩,
         ⟨hsM (by omega) m3, hsM (by decide) m1, hsM (by decide) m2⟩,
         ⟨ha3, StackOffsets.apart_symm hc2⟩, StackOffsets.apart_symm hc3⟩
-  have hPc : DriftSortPre rt Sr σ false sizes xs c sp st1.data := by
+  have hPc : DriftSortPreP rt Sr σ false sizes xs c sp st1.data := by
     refine ⟨callee_rtPre hpre hSr hrsp hk0 hrt1, by rw [hrdi]; exact hv1, by rw [hrsi]; exact hn,
       hpre.1.2.2.2.1, hpre.2.2.1, by rw [hrdx, hrcx]; exact hscrM, by rw [hrcx]; omega,
       by rw [hrcx]; exact hk.2, fun h => absurd h (by decide), by rw [hr9]; exact clos_at hpre hmk,
-      by rw [hrdi, hrdx, hrcx, hr9]; exact hregs, (Coarsen.df_leaf hm).trans hdf, by rw [hrdi]; exact hend⟩
+      by rw [hrdi, hrdx, hrcx, hr9]; exact hregs, (Coarsen.df_leaf hm).trans hdf, by rw [hrdi]; exact hend,
+      hpre.2.2.2.1⟩
   -- what the call writes: the slice, the scratch
   have hscrG : ∀ a, InRange (reg st1.data .rdx) (8 * (reg st1.data .rcx).toNat) a →
       InLim (ds.envAt k g st.data) [(0, 16, 4112)] a ∨ InBuf σ0 m0 σ a := fun a h => by
@@ -194,7 +197,7 @@ theorem ds_step (hp : Placed code k) (hdrift : DriftSortSpec rt Sr false) (hSr :
   have hmap : ∀ r b n, (ds.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
       (st1.data.dmem.get? (b + BitVec.ofNat 64 i)).isSome := fun r b n hr i hi =>
     hk1 _ (hA.wf.mapped r b n hr i hi)
-  refine Eventually.mono (At2.callS (Stp := AtStop)
+  refine Eventually.mono (At2.callS (Stp := Stp)
     (Qc := DriftSortPost rt Sr σ sizes xs) hA hm hpc (hdrift σ sizes xs c sp) hPc rfl
     (σ := []) (res := []) (resM := []) (p := 3) (lim := [(0, 0, 4160)]) (clim := [(0, 16, 4112)])
     (cp := [])

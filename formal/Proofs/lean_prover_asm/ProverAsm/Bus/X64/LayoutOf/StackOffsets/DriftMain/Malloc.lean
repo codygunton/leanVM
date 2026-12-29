@@ -25,6 +25,8 @@ set_option Elab.async false
 
 @[expose] public section
 
+variable {Stp : MachineState → Prop}
+
 sym_walk wMa := run code (jumpTable code) cuts ma.i ma.S
 sym_walk wPm := run code (jumpTable code) cuts pm.i pm.S
 
@@ -177,14 +179,18 @@ theorem ma_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 4160 
     · exact h.elim
 
 /-- **After `malloc`**: a null result stops, else to `ds`, the block the scratch. -/
-theorem pm_step (hp : Placed code k) (hS : 4160 ≤ S) (hpre : Pre rt S σ0 sizes xs sp c m0)
+theorem pm_step (hst : ∀ st, AllocStop st → Stp st)
+    (hp : Placed code k) (hS : 4160 ≤ S) (hpre : Pre rt S σ0 sizes xs sp c m0)
     (hA : At2 k m0 4160 (Out σ0 S m0) Hp pm (PPm rt σ0 m0 xs) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe)
       (fun st' => (∃ g', At2 k m0 4160 (Out σ0 S m0) Hp ds (PDs rt σ0 m0 xs) g' st' (rtRel σ0.own)) ∨
-        AtStop st') st := by
+        Stp st') st := by
   obtain ⟨hdf, h20, h512, h21, hv, σ, hrt, hcase⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPm ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inr ⟨_, by simp [stopEntries], hpc.1⟩),
+  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inr (hst _ (.inr ⟨hpc.1, by
+    rw [show reg st'.data .rdi = _ from hm.regs .rdi (.lit 8) rfl]
+    show BitVec.ofNat 64 8 ≠ 0
+    decide⟩))),
     fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hc1 : (BinOp.apply .and .W64 (g 23) (g 23) == 0#64) = false := by
     have := hc.1; simpa [SBool.eval, Sym.eval, eq64] using this

@@ -2,14 +2,17 @@ module
 
 public import ProverAsm.Bus.X64.LayoutOf.Tail.SegG.Main
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Spec
+public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.DriftMain.Code
 import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Fence
+import ProverAsm.Runtime.Mono
 
 /-!
 # `stack_offsets`, as `layout_of` needs it
 
 `stackTo_of`: a run of `stack_offsets` ends at its return or at a stop in `Stp`. It writes only the result, keeps the
 hole, and its one new block is the offsets' buffer. `stackOffsets_to` says all but the hole. It holds for every runtime,
-so also for the one that keeps the hole (`Runtime.fence`).
+so also for the one that keeps the hole (`Runtime.fence`). `stackTo_code` is the same with the contract of
+`driftsort_main` from its code and from the code of its callees.
 -/
 
 namespace ProverAsm.Bus.X64.LayoutOf.Tail.Pairs
@@ -21,14 +24,14 @@ open ProverAsm.Bus.X64.LayoutOf.StackOffsets
 
 public section
 
-variable [Host] {Stp : MachineState → Prop} {rt : Runtime} {S Sr k ki : Nat}
+variable [Host] {Stp : MachineState → Prop} {rt : Runtime} {S Sr Sm k ki : Nat}
 
 /-- **`stack_offsets` meets `StackTo`**, from its code and from the contract of `driftsort_main` for every runtime. -/
 theorem stackTo_of (hst : ∀ st, AllocStop st → Stp st)
     (hp : Placed ProverX64V3Clmul.Verifier.MultilinearStackOffsets.code k)
-    (hpi : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure04.code ki) (hmal : MallocSpec rt Sr)
-    (hcal : CallocSpec rt Sr) (hfree : FreeSpec rt Sr)
-    (hdrift : ∀ rt', MallocSpec rt' Sr → FreeSpec rt' Sr → DriftsortS Stp rt' Sr) (hSr48 : 48 ≤ Sr)
+    (hpi : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure04.code ki) (hmal : MallocSpec rt Sm)
+    (hcal : CallocSpec rt Sm) (hfree : FreeSpec rt Sm) (hSm : Sm ≤ Sr)
+    (hdrift : ∀ rt', MallocSpec rt' Sm → FreeSpec rt' Sm → DriftsortS Stp rt' Sr) (hSr48 : 48 ≤ Sr)
     (hSr : Sr + 80 ≤ S) : StackTo Stp rt S := by
   intro σ sizes m ⟨hpre, hpos⟩
   let H : BitVec 64 → Prop := fun p ↦ InHole p ∧ (m.dmem.get? p).isNone
@@ -44,7 +47,8 @@ theorem stackTo_of (hst : ∀ st, AllocStop st → Stp st)
     ⟨h1.fence hn, h2, h3, h4, h5, h6, h7, h8.guard hn hmap, ⟨fun p hp ↦ by
       obtain ⟨q1, q2, q3, q4, q5⟩ := h9.1 p hp
       exact ⟨q1, q2, q3, q4, fun i hi ↦ RtState.not_guard hn (usizes_mapped q1 i hi) (q5 i hi)⟩, h9.2⟩, h10⟩
-  refine (stackOffsets_to hst hp (hmal.fence hH) (hcal.fence hH) (hfree.fence hH) (Ins.insertion_to hpi hSr48)
+  refine (stackOffsets_to hst hp ((hmal.fence hH).up hSm) ((hcal.fence hH).up hSm)
+    ((hfree.fence hH).up hSm) (Ins.insertion_to hpi hSr48)
     (hdrift _ (hmal.fence hH) (hfree.fence hH)) hSr _ sizes m hpre').mono fun st h ↦ h.imp_left fun ⟨e1, e2, h⟩ ↦
       ⟨e1, e2, ?_⟩
   obtain ⟨τ, p, r1, r2, r3, r4, r5, r6, r7⟩ := h
@@ -63,8 +67,27 @@ theorem stackTo_of (hst : ∀ st, AllocStop st → Stp st)
   · exact .inr (.inl h)
   · exact h.elim
 
+/-- **`stack_offsets` meets `StackTo`, from the code**: its own, and that of the seven functions of its sort. The
+premises are the contracts of `malloc`, `calloc` and `free` with `Sm` bytes of stack and that of `memcpy` with `Sc`. The
+only stop is that of a failed allocation. -/
+theorem stackTo_code {kv kq kd k3 k4 km Sc : Nat} (hst : ∀ st, AllocStop st → Stp st)
+    (hp : Placed ProverX64V3Clmul.Verifier.MultilinearStackOffsets.code k)
+    (hpi : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure04.code ki)
+    (hpv : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Vec.code kv)
+    (hq : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure06.code kq)
+    (hd : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure05.code kd)
+    (h3 : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure0.code k3)
+    (h4 : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure02.code k4)
+    (hm : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure03.code km) (hmal : MallocSpec rt Sm)
+    (hcal : CallocSpec rt Sm) (hfree : FreeSpec rt Sm) (hcpy : MemcpySpec Sc) (hSc : 1280 ≤ Sc)
+    (hSm : Sm + 4240 ≤ S) (hS : Sc + 22128 ≤ S) : StackTo Stp rt S :=
+  stackTo_of (Sr := S - 80) hst hp hpi hmal hcal hfree (by omega)
+    (fun _ hmal' hfree' ↦ DriftMain.driftsort_code_to hst hpv hq hd h3 h4 hm hcpy hSc hmal' hfree' (by omega)
+      (by omega)) (by omega) (by omega)
+
 end
 
+#guard_axioms stackTo_code
 #guard_axioms stackTo_of
 
 end ProverAsm.Bus.X64.LayoutOf.Tail.Pairs

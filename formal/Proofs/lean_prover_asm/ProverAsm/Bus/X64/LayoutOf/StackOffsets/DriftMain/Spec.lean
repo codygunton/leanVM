@@ -10,7 +10,7 @@ public import ProverAsm.Heavy
 return, with `SortPost`: the slice holds `keySort sizes xs`, the live blocks the entry's.
 
 `driftsort_spec`: the ingested code placed on the host meets `DriftsortSpec` with `S` bytes of
-stack, given the contracts of `malloc` and `free` and of `drift::sort` in lazy mode (`DriftSortSpec`), each with
+stack, given the contracts of `malloc` and `free` and of `drift::sort` in lazy mode (`DriftSortS`), each with
 `S - 4160` bytes (its frame and a callee's return slot below the return address).
 -/
 
@@ -27,6 +27,8 @@ open ProverX64V3Clmul.Verifier.StackOffsetsClosure0Vec
 set_option Elab.async false
 
 @[expose] public section
+
+variable {Stp : MachineState → Prop}
 
 sym_walk wRd := run code (jumpTable code) cuts rd.i rd.S
 sym_walk wX := run code (jumpTable code) cuts x.i x.S
@@ -123,16 +125,16 @@ theorem rd_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 4160 �
     · exact hov h
     · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hmv; cases hmv
 
-/-- Where a run of `driftsort_main` ends: its return with `SortPost`, or a stop entry. -/
-def Done (rt : Runtime) (S : Nat) (σ0 : RtState) (sizes xs : List Nat) (m0 : MachineData)
+/-- Where a run of `driftsort_main` ends: its return with `SortPost`, or `Stp`. -/
+def Done (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ0 : RtState) (sizes xs : List Nat) (m0 : MachineData)
     (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ SortPost rt S σ0 sizes xs m0 st.data) ∨
-    AtStop st
+    Stp st
 
 /-- **The return**: `SortPost`. -/
 theorem x_step (hp : Placed code k) (hS : 4160 ≤ S) (hpre : Pre rt S σ0 sizes xs sp c m0)
     (hA : At2 k m0 4160 (Out σ0 S m0) Hp x (PX rt σ0 m0 sizes xs) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (Done rt S σ0 sizes xs m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 sizes xs m0) st := by
   obtain ⟨hdf, hv, σ, hrt, hl⟩ := hA.p
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hn := pre_n hpre
@@ -170,34 +172,59 @@ theorem x_step (hp : Placed code k) (hS : 4160 ≤ S) (hpre : Pre rt S σ0 sizes
     · exact .inr (.inr (.inl ((hV a).mp h)))
   · exact .inr (.inr (.inr h))
 
+/-- **A run of `driftsort_main`** ends at its return or at `Stp`, with the contracts of `malloc` and `free` for `Sm`
+bytes of stack and of `drift::sort` in lazy mode for `Sd`, each at most `S - 4160`. For
+a slice of less than `2^63` bytes the only stop of its own is that of a failed `malloc`. -/
+theorem driftsort_run (hst : ∀ st, AllocStop st → Stp st)
+    (hp : Placed code k) {Sm Sd : Nat} (hmal : MallocSpec rt Sm)
+    (hfree : FreeSpec rt Sm) (hSm : Sm + 4160 ≤ S) (hdrift : DriftSortS Stp rt Sd false)
+    (hSd : Sd + 4160 ≤ S)
+    {σ0 : RtState} {sizes xs : List Nat} {sp c : BitVec 64} {m0 : MachineData} (hpre : Pre rt S σ0 sizes xs sp c m0)
+    (hcap : 8 * xs.length < 2 ^ 63 ∨ ∀ st, AtStop st → Stp st) :
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 sizes xs m0) ⟨m0, Host.addrOf k⟩ := by
+  have hS : 4160 ≤ S := by omega
+  have fromDs : ∀ {g st}, At2 k m0 4160 (Out σ0 S m0) Hp ds (PDs rt σ0 m0 xs) g st (rtRel σ0.own) →
+      Eventually (step1 Host.exe) (Done Stp rt S σ0 sizes xs m0) st := fun hA =>
+    Eventually.bind (ds_step hp hdrift hSd hpre hA) fun _ h => h.elim
+      (fun ⟨_, hA⟩ => Eventually.bind (rd_step hp hfree hSm hpre hA) fun _ ⟨_, hA⟩ =>
+        x_step hp hS hpre hA)
+      fun h => .done _ (.inr h)
+  refine Eventually.bind (entry_step hcap hp hS hpre) fun _ h => ?_
+  rcases h with ⟨_, hA⟩ | ⟨_, hA⟩ | h
+  · exact fromDs hA
+  · refine Eventually.bind (ma_step hp hmal hSm hpre hA) fun _ ⟨_, hA⟩ => ?_
+    exact Eventually.bind (pm_step hst hp hS hpre hA) fun _ h => h.elim (fun ⟨_, hA⟩ => fromDs hA)
+      fun h => .done _ (.inr h)
+  · exact .done _ (.inr h)
+
+omit [Host] in
+theorem entry_label [Host] (hp : Placed code k) : Kraken.label! driftsortLabel = Host.addrOf k :=
+  hp.label (j := 0) rfl
+
+/-- **`driftsort_main` meets `DriftsortS`**: a slice of less than `2^63` bytes, a run that ends at its return,
+at a failed `malloc` or where `drift::sort` stops. -/
+theorem driftsort_to (hst : ∀ st, AllocStop st → Stp st) (hp : Placed code k) {Sm Sd : Nat}
+    (hmal : MallocSpec rt Sm) (hfree : FreeSpec rt Sm) (hSm : Sm + 4160 ≤ S)
+    (hdrift : DriftSortS Stp rt Sd false) (hSd : Sd + 4160 ≤ S) : DriftsortS Stp rt S := by
+  intro σ0 sizes xs sp c m0 ⟨hpre, h63⟩
+  rw [entry_label hp]
+  exact driftsort_run hst hp hmal hfree hSm hdrift hSd (hpre := hpre) (.inl h63)
+
 /-- **`driftsort_main` meets its contract**, with the contracts of `malloc` and `free` for `Sm`
 bytes of stack and of `drift::sort` in lazy mode for `Sd`, each at most `S - 4160`. -/
 theorem driftsort_spec (hp : Placed code k) {Sm Sd : Nat} (hmal : MallocSpec rt Sm)
     (hfree : FreeSpec rt Sm) (hSm : Sm + 4160 ≤ S) (hdrift : DriftSortSpec rt Sd false)
     (hSd : Sd + 4160 ≤ S) : DriftsortSpec rt S := by
   intro σ0 sizes xs sp c m0 hpre
-  have hpre : Pre rt S σ0 sizes xs sp c m0 := hpre
-  have hS : 4160 ≤ S := by omega
-  have hl : Kraken.label! driftsortLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
-  rw [hl, Nat.add_zero]
-  have fromDs : ∀ {g st}, At2 k m0 4160 (Out σ0 S m0) Hp ds (PDs rt σ0 m0 xs) g st (rtRel σ0.own) →
-      Eventually (step1 Host.exe) (Done rt S σ0 sizes xs m0) st := fun hA =>
-    Eventually.bind (ds_step hp hdrift hSd hpre hA) fun _ h => h.elim
-      (fun ⟨_, hA⟩ => Eventually.bind (rd_step hp hfree hSm hpre hA) fun _ ⟨_, hA⟩ =>
-        x_step hp hS hpre hA)
-      fun h => .done _ (.inr h)
-  refine Eventually.bind (entry_step hp hS hpre) fun _ h => ?_
-  rcases h with ⟨_, hA⟩ | ⟨_, hA⟩ | h
-  · exact fromDs hA
-  · refine Eventually.bind (ma_step hp hmal hSm hpre hA) fun _ ⟨_, hA⟩ => ?_
-    exact Eventually.bind (pm_step hp hS hpre hA) fun _ h => h.elim (fun ⟨_, hA⟩ => fromDs hA)
-      fun h => .done _ (.inr h)
-  · exact .done _ (.inr h)
+  rw [entry_label hp]
+  exact driftsort_run (Stp := AtStop) (fun _ h => h.atStop) hp hmal hfree hSm hdrift.toS hSd (hpre := hpre)
+    (.inr fun _ h => h)
 
 end
 
 end
 
+#guard_axioms driftsort_to
 #guard_axioms driftsort_spec
 
 end ProverAsm.Bus.X64.LayoutOf.StackOffsets.DriftMain

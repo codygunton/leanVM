@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.SortSpecs
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Sort4.Sem
 public import Elf.X64.Sym.Cfg.Rt
+public import Elf.X64.Sym.Cfg.RtKeep
 
 /-!
 # A sort of `v` with a scratch: the memory it reads and writes
@@ -266,13 +267,14 @@ variable [Host] {rt : Runtime} {S F : Nat} {σ : RtState} {xs : List Nat}
   {rm : List (BitVec 64 × Nat)} {m0 : MachineData} {k : Nat}
   {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+  {rel : Option (BitVec 64 → Prop)}
 
 /-- The frame's base. -/
-theorem base17 (hA : At2 k m0 F (Out F σ S m0) H c P g st) : g 17 = rspOf m0 - BitVec.ofNat 64 F := by
+theorem base17 (hA : At2 k m0 F (Out F σ S m0) H c P g st rel) : g 17 = rspOf m0 - BitVec.ofNat 64 F := by
   rw [← hA.fixed.base]; simp
 
 /-- The bytes `[lo, hi)` of the frame's region at a cut: from `F - lo` below the entry's RSP. -/
-theorem frame_region (hA : At2 k m0 F (Out F σ S m0) H c P g st) (hc : c.rs[0]? = some (17, F + 8))
+theorem frame_region (hA : At2 k m0 F (Out F σ S m0) H c P g st rel) (hc : c.rs[0]? = some (17, F + 8))
     {b : BitVec 64} {sz : Nat} {d : MachineData} (hb : (c.envAt k g d).regions[0]? = some (b, sz))
     {lo hi : Nat} {a : BitVec 64} (h1 : b.toNat + lo ≤ a.toNat) (h2 : a.toNat < b.toNat + hi) :
     F ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat - F + lo ≤ a.toNat ∧
@@ -300,7 +302,7 @@ theorem FrameByte.ok (hb : Base rt S σ xs rm m0) (hS : F ≤ S) {a : BitVec 64}
     (hb.frame_ok hS h.1 (by have := h.2; omega)).2.2, hb.frame_not_out hS h.1 (by have := h.2; omega)⟩
 
 /-- A dirty byte of a cut: in the frame below the return address. -/
-theorem dirty_frame (hA : At2 k m0 F (Out F σ S m0) H c P g st) (hc : FrameCut F c) {d : MachineData}
+theorem dirty_frame (hA : At2 k m0 F (Out F σ S m0) H c P g st rel) (hc : FrameCut F c) {d : MachineData}
     {a : BitVec 64} (h : InLim (c.envAt k g d) [(0, 0, F)] a) : FrameByte F m0 a := by
   obtain ⟨q, hq, b, sz, hbq, h1, h2⟩ := h
   rw [List.mem_singleton] at hq
@@ -311,7 +313,7 @@ theorem dirty_frame (hA : At2 k m0 F (Out F σ S m0) H c P g st) (hc : FrameCut 
   omega
 
 /-- **A byte a walk from a cut may write**: in the frame or in `v` or the scratch. -/
-theorem writable_cases (hA : At2 k m0 F (Out F σ S m0) H c P g st) (hc : FrameCut F c)
+theorem writable_cases (hA : At2 k m0 F (Out F σ S m0) H c P g st rel) (hc : FrameCut F c)
     (hb : BornVS m0 c g) {a : BitVec 64} (h : InLim (c.envAt k g st.data) (writable F c) a) :
     FrameByte F m0 a ∨ VS m0 a := by
   obtain ⟨q, hq, b, sz, hbq, h1, h2⟩ := h
@@ -328,7 +330,7 @@ theorem writable_cases (hA : At2 k m0 F (Out F σ S m0) H c P g st) (hc : FrameC
 
 /-- **The runtime's invariant across a leaf** that writes where it may. -/
 theorem inv_leaf (hb : Base rt S σ xs rm m0) (hS : F ≤ S) {A : Cut2} {st' : MachineState}
-    {Sy : SState} (hA : At2 k m0 F (Out F σ S m0) H A P g st) (hc : FrameCut F A) (hbv : BornVS m0 A g)
+    {Sy : SState} (hA : At2 k m0 F (Out F σ S m0) H A P g st rel) (hc : FrameCut F A) (hbv : BornVS m0 A g)
     (hm : Match (A.envAt k g st.data) Sy st'.data) (hw : writesWithin Sy (writable F A) = true)
     (hinv : rt.Inv σ st.data.dmem) : rt.Inv σ st'.data.dmem :=
   Sort4.inv_leaf hA.wf hm hw (fun a ha => by
@@ -338,7 +340,7 @@ theorem inv_leaf (hb : Base rt S σ xs rm m0) (hS : F ≤ S) {A : Cut2} {st' : M
 
 /-- **The function's own bytes are as at the entry** at a cut. -/
 theorem keeps_at (hb : Base rt S σ xs rm m0) (hS : F ≤ S) {B : Cut2}
-    (hA : At2 k m0 F (Out F σ S m0) (Hv m0) B P g st) (hc : FrameCut F B) :
+    (hA : At2 k m0 F (Out F σ S m0) (Hv m0) B P g st rel) (hc : FrameCut F B) :
     Keeps σ S m0 st.data.dmem :=
   fun a ha => hA.frame a fun h => by
     rcases h with ⟨q, hq, b, sz, hbq, h1, h2⟩ | h | h | h
@@ -351,7 +353,7 @@ theorem keeps_at (hb : Base rt S σ xs rm m0) (hS : F ≤ S) {B : Cut2}
 
 /-- **The function's own bytes are as at the entry** after a leaf that writes where it may. -/
 theorem keeps_leaf (hb : Base rt S σ xs rm m0) (hS : F ≤ S) {A : Cut2} {st' : MachineState}
-    {Sy : SState} (hA : At2 k m0 F (Out F σ S m0) (Hv m0) A P g st) (hc : FrameCut F A)
+    {Sy : SState} (hA : At2 k m0 F (Out F σ S m0) (Hv m0) A P g st rel) (hc : FrameCut F A)
     (hbv : BornVS m0 A g) (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hw : writesWithin Sy (writable F A) = true) : Keeps σ S m0 st'.data.dmem := fun a ha =>
   (hm.sameOutside_within hA.wf hw a fun h => by

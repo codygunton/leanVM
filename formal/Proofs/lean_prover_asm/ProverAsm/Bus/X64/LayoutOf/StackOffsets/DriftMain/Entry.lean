@@ -28,6 +28,8 @@ set_option Elab.async false
 
 @[expose] public section
 
+variable {Stp : MachineState → Prop}
+
 sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
 
 /-- The entry's edge to `ds`: the scratch's words, the frame's 512 words at its offset 16. -/
@@ -139,11 +141,34 @@ theorem entry_at (hpre : Pre rt S σ0 sizes xs sp c m0) (hS : 4160 ≤ S) :
 theorem len61 (hpre : Pre rt S σ0 sizes xs sp c m0) : xs.length < 2 ^ 61 := by
   have := hpre.2.2.2.2; omega
 
-/-- **From the entry**: up to 512 words of scratch to `ds`, above to `ma`, or a stop. -/
-theorem entry_step (hp : Placed code k) (hS : 4160 ≤ S) (hpre : Pre rt S σ0 sizes xs sp c m0) :
+/-- **The scratch's bytes fit** for a slice of less than `2^63` bytes. -/
+theorem fitS_eval (env : Env) (h : 8 * (env.vars 4).toNat < 2 ^ 63) : fitS.eval env = true := by
+  have hk := kS_eval env
+  have hle := rN_le (env.vars 4).toNat
+  have h1 : BinOp.apply .shr .W64 (halfS.eval env) (BitVec.ofNat 64 61) = BitVec.ofNat 64 0 := by
+    have hh := halfS_eval env
+    have e : BinOp.apply .shr .W64 (halfS.eval env) (BitVec.ofNat 64 61) = halfS.eval env >>> 61 := by
+      simp [BinOp.apply, low, ext, shiftCount, shiftMask]
+    rw [e]
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, hh]
+    exact Nat.div_eq_of_lt (by omega)
+  have h2 : (BinOp.apply .mul .W64 (kS.eval env) (BitVec.ofNat 64 8)).toNat <
+      (BitVec.ofNat 64 9223372036854775801).toNat := by
+    rw [StackOffsets.mul8, StackOffsets.mul8_toNat (by omega), hk,
+      show (BitVec.ofNat 64 9223372036854775801).toNat = 9223372036854775801 by decide]
+    omega
+  simp only [fitS, SBool.eval, Sym.eval, h1, ult64, eq64, h2, decide_true, ite_true, beq_self_eq_true]
+  decide
+
+/-- **From the entry**: up to 512 words of scratch to `ds`, above to `ma`; or a stop, when the scratch's
+bytes are more than Rust allows (`capacity_overflow`), so not for a slice of less than `2^63` bytes. -/
+theorem entry_step
+    (hcap : 8 * xs.length < 2 ^ 63 ∨ ∀ st, AtStop st → Stp st)
+    (hp : Placed code k) (hS : 4160 ≤ S) (hpre : Pre rt S σ0 sizes xs sp c m0) :
     Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 4160 (Out σ0 S m0) Hp ds (PDs rt σ0 m0 xs) g st (rtRel σ0.own)) ∨
-      (∃ g, At2 k m0 4160 (Out σ0 S m0) Hp ma (PMa rt σ0 m0 xs) g st (rtRel σ0.own)) ∨ AtStop st)
+      (∃ g, At2 k m0 4160 (Out σ0 S m0) Hp ma (PMa rt σ0 m0 xs) g st (rtRel σ0.own)) ∨ Stp st)
       ⟨m0, Host.addrOf k⟩ := by
   have hA := (entry_at (k := k) hpre hS).toRel (rel := rtRel σ0.own)
   have hdf : m0.df = false := hpre.1.2.2.2.2.2.2.2
@@ -155,7 +180,14 @@ theorem entry_step (hp : Placed code k) (hS : 4160 ≤ S) (hpre : Pre rt S σ0 s
   have hr : (rS.eval (entry.envAt k (g0 m0) m0)).toNat = rN xs.length := by rw [rS_eval]; exact congrArg rN hn
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, trivial, rfl, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
-    fun st' ⟨_, _, hpc⟩ => .done _ (.inr (.inr ⟨_, by simp [stopEntries], hpc.1⟩)), trivial⟩
+    fun st' ⟨_, hc, hpc⟩ => .done _ (.inr (.inr (hcap.elim (fun hcap => ?_)
+      fun h => h _ ⟨_, by simp [stopEntries], hpc.1⟩))), trivial⟩
+  rotate_left
+  rotate_left
+  · -- no overflow
+    have h : fitS.eval (entry.envAt k (g0 m0) m0) = false := hc.1
+    rw [fitS_eval _ (by rw [show (entry.envAt k (g0 m0) m0).vars 4 = g0 m0 4 from rfl, hn]; exact hcap)] at h
+    cases h
   · -- up to 512 words: the frame's
     have hc1 : (rS.eval (entry.envAt k (g0 m0) m0)).toNat < 513 := by
       have h : SBool.eval (entry.envAt k (g0 m0) m0) (.cmp .ult .W64 rS (.lit 513)) = true := hc.1

@@ -30,6 +30,15 @@ def rS : Sym := .ite (.or (.cmp .ult .W64 minS halfS) (.cmp .eq .W64 minS halfS)
 /-- The words allocated: `max(rS, 48)`. -/
 def kS : Sym := .ite (.not (.cmp .ult .W64 rS (.lit 49))) rS (.lit 48)
 
+/-- The scratch's bytes are at most `2^63 - 8` and do not overflow: the code's test before `malloc`. -/
+def fitS : SBool :=
+  .not (.cmp .eq .W8 (.bin .and .W8
+    (.bin .merge .W8 (.bin .shr .W64 halfS (.lit 61))
+      (.ite (.cmp .eq .W64 (.bin .shr .W64 halfS (.lit 61)) (.lit 0)) (.lit 1) (.lit 0)))
+    (.bin .merge .W8 (.lit 9223372036854775801)
+      (.ite (.cmp .ult .W64 (.bin .mul .W64 kS (.lit 8)) (.lit 9223372036854775801)) (.lit 1) (.lit 0))))
+    (.lit 0))
+
 /-- The scratch's words, as a number. -/
 def rN (n : Nat) : Nat := max (min n 1000000) (n - n / 2)
 
