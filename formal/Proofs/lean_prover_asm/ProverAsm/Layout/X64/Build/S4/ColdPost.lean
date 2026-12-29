@@ -321,7 +321,7 @@ theorem ColdIn.sg_fill (R : RowS σ0 1 (coldScratch tb off line0) m0 t (freed1 a
   obtain ⟨c1, ⟨c2, c3, c4, c5⟩, c6, c7, c8, c9, c10⟩ := sg_core h ht H R (fill_entry h hSf ht H R G) hcols
     (fun x hx q hq hw ↦ C.block_same hSf ht H G M V hQ hx hq hw) P2.rt.1.2.1 up hdf he h226
   have hpos : 0 < rowBytes t := (M.now.rt.2.1.2.2 _ ((M.now.live _).2 R.own.live)).2.2.2.2.1
-  have hsince : Since σ0 σ1 (lineBlock line0 :: freed1 a) (lineBlock (l 0)) (g 224, rowBytes t) :=
+  have hsince : SinceStart σ0 σ1 (lineBlock line0 :: freed1 a) (lineBlock (l 0)) (g 224, rowBytes t) :=
     ⟨(M.now.live _).2 R.own.live, fun h0 ↦ by
       by_cases hs : (g 224, rowBytes t) ∈ (coldScratch tb off line0).blocks 1
       · obtain ⟨i, -, he⟩ := List.mem_map.1 hs

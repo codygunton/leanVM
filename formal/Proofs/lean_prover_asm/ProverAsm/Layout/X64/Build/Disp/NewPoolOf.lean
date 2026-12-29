@@ -161,7 +161,7 @@ theorem newPool (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 poo
     mapped := fun q hq ↦ kept_some F F.gone_line B E.up hq
     sep := fun x hx h12 q hq ↦ pool_sep F F.gone_line hreads hx h12 hq
     fresh := fun b h1 h0 ↦ by
-      have hs : Since σ0 σ [lineBlock line] (lineBlock line) b := ⟨h1, fun h ↦ absurd h h0, fun he ↦
+      have hs : SinceStart σ0 σ [lineBlock line] (lineBlock line) b := ⟨h1, fun h ↦ absurd h h0, fun he ↦
         h0 (he ▸ F.gone_line.live _ (List.mem_singleton_self _) (he ▸ (E.cold.run.2.1.2.2 b h1).2.2.2.2.1))⟩
       exact ⟨E.up.kept.live b h1, fun hx ↦ (mem_movedRt.mp hx).2 hs, fun q hq ↦
         ⟨.inr ⟨b, hs, hq⟩, (Moved.fresh_same B E.up hsi hm0 h1 h0 hq).trans (E.callSame q fun hx ↦ by

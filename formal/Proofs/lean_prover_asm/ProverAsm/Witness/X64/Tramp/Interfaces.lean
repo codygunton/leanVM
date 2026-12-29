@@ -61,17 +61,6 @@ def CodeRangeIn [Host] (rt : Runtime) (k i j : Nat) (In : (BitVec 64 → Prop) �
   ∀ Rd Wr m, In Rd Wr m → P m → Eventually (RunStepIn Host.exe rt Rd Wr)
     (fun st ↦ st.pc = Host.addrOf (k + j) ∧ Q m st.data) ⟨m, Host.addrOf (k + i)⟩
 
-/-- **A piece of the code, its accesses confined**: from directive `i` of the code placed at `k`, in any state `m`
-with
-`P m`, the machine reaches directive `j` in a state `m'` with `Q m m'`; it reads only `Rd` and writes only `Wr`, any
-sets
-that hold what the piece accesses (`In`). The run is inside a segment (`RunStepIn`): a call of `memcpy` is one step.
--/
-def CodeRangeIn [Host] (rt : Runtime) (k i j : Nat) (In : (BitVec 64 → Prop) → (BitVec 64 → Prop) → MachineData → Prop)
-    (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
-  ∀ Rd Wr m, In Rd Wr m → P m → Eventually (RunStepIn Host.exe rt Rd Wr)
-    (fun st ↦ st.pc = Host.addrOf (k + j) ∧ Q m st.data) ⟨m, Host.addrOf (k + i)⟩
-
 /-! ## Words and buffers -/
 
 /-- The buffer of words at `a`: word `k` the 8 bytes at `a + 8·k`. -/

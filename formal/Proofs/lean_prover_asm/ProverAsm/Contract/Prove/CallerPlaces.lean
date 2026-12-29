@@ -474,7 +474,7 @@ theorem prove_to_execution_k {Trace Block : Type} {C : Callees (EntryTypes Trace
       ⟨b.m0, Host.addrOf b.k⟩ :=
   (prove_to_execution_kIn he himg hh hr hs hm hcw hR hcall hp hp' hpw hstart hpath hkeys hRm hstk hfree hdrop hrun
     (fun σ program bl m h ↦ executeOnceSharedIn_alloc.mpr (hone σ program bl m h)) hmc hfree' hSo hS).mono fun _ h ↦
-      h.imp_right fun h ↦ h.elim id fun h ↦ .inr (.inr h)
+      h.imp_right fun h ↦ h.elim id .inr
 
 end
 

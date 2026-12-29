@@ -20,7 +20,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Shim.Callees (FPre Out Ent NoH objAddrs frameRs stack_ok frame_facts ent_of
   apart_of_disj)
 open ProverX64V3Clmul.Shim.Start (DecodeHintPre)
-open ProverAsm.Runtime.X64.FinishGrow (rsp_sub inRange_nat)
+open ProverAsm.Runtime.X64.FinishGrow (rsp_sub)
 open ProverAsm.Model.End (fieldOf)
 
 set_option Elab.async false
@@ -124,7 +124,7 @@ theorem ros_apart (h : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize ≤
   · have hlo := rsp_sub (x := rspOf m0) (n := frameSize) (by omega)
     refine apart_of_disj (by unfold NoWrap; rw [hlo]; omega) hpos (by omega) fun i hi hin ↦ ?_
     apply (hb i hi).2.1
-    rw [inRange_nat (by unfold NoWrap; rw [hlo]; omega), hlo] at hin
+    rw [inRange_iff (by unfold NoWrap; rw [hlo]; omega), hlo] at hin
     unfold scratchRet
     rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
     omega
