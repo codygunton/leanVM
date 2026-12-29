@@ -225,7 +225,7 @@ theorem stack_split {m : MachineData} {q : BitVec 64}
     exact inRange_offset (by omega)
 
 /-- **The state at 2656**, from the state at 118, `BuildPre` there and the build's end. -/
-theorem at2656_of_build (hS : 8 ≤ S) (h : CallImage proveImage σe tb o n unit R buf cap me) (htb : sc.tbs 0 = tb)
+theorem at2656_of_build (hS : 8 ≤ S) (h : CallImage proveImageAll σe tb o n unit R buf cap me) (htb : sc.tbs 0 = tb)
     (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
     (h1 : At118 rt H me S σ T pool wp cell tb sc mx d σ1 m1) (hk : ArgsKnown H d σ1 m1 a)
     (hB : BuildPre rt S σ1 T pool wp cell tb sc proveBuildLoc a m1)

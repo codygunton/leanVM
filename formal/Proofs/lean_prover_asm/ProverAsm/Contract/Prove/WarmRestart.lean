@@ -38,14 +38,14 @@ variable [Kraken.Labels] {Z : BitVec 64 → Prop} {σe σ σs : RtState} {me m m
 
 /-- **The image at a later state**: `RunSeg` leaves alone what the image fixes, and takes no byte of the statics and the
 thread-locals for the runtime or a block. `hoff`: the new call's stack and its RSI's 32 bytes are off the image. -/
-theorem callImage_seg (h : CallImage proveImage σe tb off n unit R buf cap me) (hs : RunSeg Z σe me σ m)
-    (hZ : ∀ q, Z q → ¬ InRegions proveImage.fixed q)
-    (hoff : ∀ r ∈ (proveImage.fixed ++ proveImage.writable) ++ proveImage.cells tb, ∀ q, InRange r.1 r.2 q →
+theorem callImage_seg (h : CallImage proveImageAll σe tb off n unit R buf cap me) (hs : RunSeg Z σe me σ m)
+    (hZ : ∀ q, Z q → ¬ InRegions proveImageAll.fixed q)
+    (hoff : ∀ r ∈ (proveImageAll.fixed ++ proveImageAll.writable) ++ proveImageAll.cells tb, ∀ q, InRange r.1 r.2 q →
       ¬ scratchRet m n' q ∧ ¬ InRange (reg m .rsi) 32 q) :
-    CallImage proveImage σ tb off n' 0 (fun _ ↦ False) 0 0 m := by
-  have hsame : ∀ r ∈ proveImage.fixed, ∀ q, InRange r.1 r.2 q → m.dmem.get? q = me.dmem.get? q := fun r hr q hq ↦
+    CallImage proveImageAll σ tb off n' 0 (fun _ ↦ False) 0 0 m := by
+  have hsame : ∀ r ∈ proveImageAll.fixed, ∀ q, InRange r.1 r.2 q → m.dmem.get? q = me.dmem.get? q := fun r hr q hq ↦
     hs.same q fun hx ↦ fixed_new h.held hZ hx ⟨r, hr, hq⟩
-  have keep : ∀ r ∈ (proveImage.fixed ++ proveImage.writable) ++ proveImage.cells tb,
+  have keep : ∀ r ∈ (proveImageAll.fixed ++ proveImageAll.writable) ++ proveImageAll.cells tb,
       (Mapped me.dmem r.1 r.2 ∧ ∀ q, InRange r.1 r.2 q → OffRun σe n unit R buf cap me q) →
       Mapped m.dmem r.1 r.2 ∧ ∀ q, InRange r.1 r.2 q → OffRun σ n' 0 (fun _ ↦ False) 0 0 m q := fun r hr ⟨hm, ho⟩ ↦ by
     have hsrc : ∀ q, InRange r.1 r.2 q → ¬ SrcByte σe me q := fun q hq hx ↦ by
@@ -78,18 +78,18 @@ theorem callImage_seg (h : CallImage proveImage σe tb off n unit R buf cap me) 
       cellsApart := h.held.cellsApart } }
 
 omit [Kraken.Labels] in
-theorem statics_shared : ∀ l ∈ proveImage.statics, l ∈ readyStatics ∨ l ∈ startStatics ∨
+theorem statics_shared : ∀ l ∈ proveImageAll.statics, l ∈ readyStatics ∨ l ∈ startStatics ∨
     l = (statxStateLabel, 1) ∨ l = (hrkOsFunctions, 8) ∨ l = (tableLabel, ProverX64V3Clmul.Hints.tableBytes) :=
         by decide +kernel
 
 omit [Kraken.Labels] in
-theorem locals_shared : ∀ l ∈ proveImage.locals, l = (scratchDtpoffLabel, scratchCellBytes) ∨
+theorem locals_shared : ∀ l ∈ proveImageAll.locals, l = (scratchDtpoffLabel, scratchCellBytes) ∨
     l = (workerIdDtpoffLabel, 8) ∨ l = (inTaskDtpoffLabel, 1) ∨ l = (keysDtpoffLabel, 24) ∨
       l = (spawnHooksDtpoffLabel, 16) := by decide +kernel
 
 /-- **The image's statics and the dispatcher's thread-locals are in the shared memory.** -/
 theorem image_shared (ho : ScratchDtpoff off) (h : (readyVocab tb cell off σs ms).Sh.At σ m.dmem H)
-    (hq : InRegions (proveImage.writable ++ proveImage.cells tb) q) : H q := by
+    (hq : InRegions (proveImageAll.writable ++ proveImageAll.cells tb) q) : H q := by
   obtain ⟨H₁, H₂, ⟨⟨M, hr, hH₁⟩, -, hcw, -⟩, ⟨t, -, hH₂, -⟩, -, hH⟩ := h
   have hS : StatByte tb q → H q := fun hx ↦ (hH q).mpr (.inl ((hH₁ q).mpr (.inr hx)))
   have hO : OwnThread tb cell off q → H q := fun hx ↦ (hH q).mpr (.inl ((hH₁ q).mpr (.inl (hr.thread q hx))))
@@ -124,7 +124,7 @@ theorem warm_shared (h : (readyVocab tb cell off σs ms).Sh.At σ m.dmem H)
       2 ≤ T ∧ LateOwn σ T sc.tbs p → H p) (hT : ∀ p, InRegions (gPowBlocks m.dmem) p → H p)
     (hla : LiveApart σ m.dmem) :
     (∀ b ∈ σ.live, WarmBlock σ T pool wp sc m.dmem b → Meets H b) ∧
-      ∀ q, (warmHold σ tb T pool wp sc m.dmem).F q → InHole q ∨ InRegions proveImage.fixed q ∨ HeldMem σ H q := by
+      ∀ q, (warmHold σ tb T pool wp sc m.dmem).F q → InHole q ∨ InRegions proveImageAll.fixed q ∨ HeldMem σ H q := by
   have hb : ∀ b ∈ σ.live, WarmBlock σ T pool wp sc m.dmem b → Meets H b := fun b hb hw ↦ by
     have h0 : 0 < b.2 := (hla.2.2 b hb).2.2.2.2.1
     have hin : InRange b.1 b.2 b.1 := inRange_self h0
@@ -186,7 +186,7 @@ def SharedEntry (XR : ExecRepr Trace Block) (rt : Runtime) (tb cell : BitVec 64)
 entry `m0`; `hZ`: what the run may write holds no byte that the image fixes; `hwarm`: the pool was set up at the start
 `ms`. No other thread's `SCRATCH` has the dispatcher's `IN_TASK`: `PoolPlaces.cells`. -/
 theorem warmBase_shared (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S σ H x program bl e ks ebl kbl ρ mx)
-    (himg : CallImage proveImage σ0 tb off n unit R buf cap m0) (hZ : ∀ q, Z q → ¬ InRegions proveImage.fixed q)
+    (himg : CallImage proveImageAll σ0 tb off n unit R buf cap m0) (hZ : ∀ q, Z q → ¬ InRegions proveImageAll.fixed q)
     (hu : HoleUnmapped m0.dmem) (hwarm : ¬ PoolUninit ms.dmem) :
     ∃ T pool wp sc, WarmBase σ mx tb off S 0 (fun _ ↦ False) 0 0 T pool wp cell sc ∧ GPowTablesAt σ mx.dmem ∧
       ProveExecutionHeldPre (warmHold σ tb T pool wp sc mx.dmem) shimRepr XR rt S σ x program bl e ks ebl kbl ρ mx := by
@@ -199,12 +199,12 @@ theorem warmBase_shared (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S σ 
   have hRt := hpre.1.1
   have hobj := hpre.1.2.2.2.2.2.2.2.2.2.2.2
   have hla := hRt.2.2.1
-  have hfix : ∀ {q}, HeapByte Z σ0 m0 q → ¬ InRegions proveImage.fixed q := fun hx ↦ fixed_new himg.held hZ hx
-  have hgotf : ∀ {q}, GotByte q → ¬ InRegions proveImage.fixed q := fun ⟨l, hl, hx⟩ ⟨r, hr, hq⟩ ↦ by
+  have hfix : ∀ {q}, HeapByte Z σ0 m0 q → ¬ InRegions proveImageAll.fixed q := fun hx ↦ fixed_new himg.held hZ hx
+  have hgotf : ∀ {q}, GotByte q → ¬ InRegions proveImageAll.fixed q := fun ⟨l, hl, hx⟩ ⟨r, hr, hq⟩ ↦ by
     obtain ⟨i, hi, rfl⟩ := range_offset hx
     exact himg.link.got r (List.mem_append_left _ hr) l hl i hi hq
   -- no byte of the image is on the stack or in RSI's object
-  have himg' : CallImage proveImage σ tb off S 0 (fun _ ↦ False) 0 0 mx := by
+  have himg' : CallImage proveImageAll σ tb off S 0 (fun _ ↦ False) 0 0 mx := by
     refine callImage_seg himg hsc.1 hZ fun r hr q hq ↦ ?_
     have h32 : InRange (reg mx .rsi) 32 q → InRange (reg mx .rsi) 216 q := fun hx ↦
       Nat.lt_of_lt_of_le hx (show 32 ≤ 216 by decide)

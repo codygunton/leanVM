@@ -86,7 +86,7 @@ The premises that no theorem of the package gives are those of `prove_execution_
 `warmBase_shared`'s. `h` is what `cpu_prove_shared` gives at the call. -/
 theorem prove_execution_to_ood_shared
     (h : SharedEntry (runRepr Block) rt tb cell off σs ms Z σ0 m0 (S + hF.P + 8) σ H x program bl e ks ebl kbl ρ mx)
-    (himg : CallImage proveImage σ0 tb off n unit R buf cap m0) (hZ : ∀ q, Z q → ¬ InRegions proveImage.fixed q)
+    (himg : CallImage proveImageAll σ0 tb off n unit R buf cap m0) (hZ : ∀ q, Z q → ¬ InRegions proveImageAll.fixed q)
     (hu : HoleUnmapped m0.dmem) (hwarm : ¬ PoolUninit ms.dmem)
     (hP0 : ∀ T pool wp sc, PoolReady σ T pool wp cell sc mx.dmem → PoolPlaced σ T pool wp cell sc mx.dmem)
     (hb : TablesBuilt mx.dmem) (hP : CodePlaced commitCode)

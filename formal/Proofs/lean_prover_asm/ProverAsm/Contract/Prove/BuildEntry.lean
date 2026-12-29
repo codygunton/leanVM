@@ -230,7 +230,7 @@ theorem blocks_off {bs : List (BitVec 64 × Nat)} (h : ∀ r ∈ bs, RegIn S σ1
   · exact .inr (.inr ⟨hT, hx⟩)
   · exact .inr (.inl ⟨i, hi, .inr hx⟩)
 
-theorem file118 : FileAt proveImage m1.dmem :=
+theorem file118 : FileAt proveImageAll m1.dmem :=
   F.warm.image.file.of_same fun r hr q hq ↦ F.start.image.same q ⟨r, hr, hq⟩
 
 /-- The regions `rs` of `BuildPre`. -/
@@ -269,7 +269,7 @@ theorem scratch_pre : ScratchPre T sc (startAll a tb m1 ++ [(addrOf gPowTablesLa
     · exact (F.buffer_in hr).1.scratch q hx hq
 
 theorem tables_at : TablesAt m1 S (buildTs ++ ProverAsm.Statement.Keccak.keccakFTables) := by
-  have hm : ∀ t ∈ buildTs ++ ProverAsm.Statement.Keccak.keccakFTables, t ∈ proveImage.tables ∧ 0 < t.2.length := by
+  have hm : ∀ t ∈ buildTs ++ ProverAsm.Statement.Keccak.keccakFTables, t ∈ proveImageAll.tables ∧ 0 < t.2.length := by
     intro t ht
     rcases List.mem_append.mp ht with h | h
     · exact ⟨buildTs_mem h, buildTs_pos t h⟩
@@ -325,7 +325,7 @@ theorem built118 : TablesBuilt m1.dmem := by
 /-- The `tls_index` of `IN_TASK`. -/
 theorem index118 : Mapped m1.dmem (addrOf inTaskTlsIndexLabel) 16 ∧
     ProverAsm.Runtime.WordAt m1.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 := by
-  have hidx : (addrOf inTaskTlsIndexLabel, 16) ∈ proveImage.fixed := tls_fixed oodIndex_mem.1
+  have hidx : (addrOf inTaskTlsIndexLabel, 16) ∈ proveImageAll.fixed := tls_fixed oodIndex_mem.1
   refine ⟨fun i hi ↦ (F.fixed_in hidx (show 0 < 16 by decide)).1.some _ (inRange_offset hi),
     (F.warm.image.loader.tls _ oodIndex_mem.1).of_agree fun i hi ↦ F.start.image.same _ ⟨_, hidx, ?_⟩⟩
   rw [show (8#64) = BitVec.ofNat 64 8 from rfl, ProverAsm.Runtime.add_ofNat_add]

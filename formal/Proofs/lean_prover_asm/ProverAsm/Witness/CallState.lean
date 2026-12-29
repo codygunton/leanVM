@@ -71,26 +71,26 @@ variable [Kraken.Labels] {G C : Label → Nat} {es : List Ent} {rs : List (BitVe
 /-! ## Free bytes -/
 
 omit [Kraken.Labels] in
-theorem table_label {t : Label × List UInt8} (h : t ∈ proveImage.tables) : t.1 ∈ proveLabels :=
+theorem table_label {t : Label × List UInt8} (h : t ∈ proveImageAll.tables) : t.1 ∈ proveLabels :=
   fixed_label (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨t, h, rfl⟩))))
 
 omit [Kraken.Labels] in
-theorem slot_label {s : Label × Nat × Label} (h : s ∈ proveImage.slots) : s.1 ∈ proveLabels :=
+theorem slot_label {s : Label × Nat × Label} (h : s ∈ proveImageAll.slots) : s.1 ∈ proveLabels :=
   fixed_label (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _
     (List.mem_map.mpr ⟨s, h, rfl⟩))))
 
 omit [Kraken.Labels] in
-theorem jump_label {j : Label × List Label} (h : j ∈ proveImage.jumps) : j.1 ∈ proveLabels :=
+theorem jump_label {j : Label × List Label} (h : j ∈ proveImageAll.jumps) : j.1 ∈ proveLabels :=
   fixed_label (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _
     (List.mem_map.mpr ⟨j, h, rfl⟩)))))
 
 omit [Kraken.Labels] in
-theorem read_label {l : Label × Nat} (h : l ∈ proveImage.reads) : l.1 ∈ proveLabels :=
+theorem read_label {l : Label × Nat} (h : l ∈ proveImageAll.reads) : l.1 ∈ proveLabels :=
   fixed_label (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _
     (List.mem_map.mpr ⟨l, h, rfl⟩)))))
 
 omit [Kraken.Labels] in
-theorem tls_label {l : Label} (h : l ∈ proveImage.tls) : l ∈ proveLabels := fixed_label (List.mem_append_right _ h)
+theorem tls_label {l : Label} (h : l ∈ proveImageAll.tls) : l ∈ proveLabels := fixed_label (List.mem_append_right _ h)
 
 theorem free_own (hF : HostFacts G C) {q : BitVec 64} (h : Free q) : ¬ sT.own q := fun ho => by
   have := own_at ho
@@ -401,7 +401,7 @@ theorem busy_at (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data es) {q : Bi
 
 omit [End] in
 /-- A byte of the image that the program only reads is off the GOT slots of the runtime. -/
-theorem fixed_got (hF : HostFacts G C) {r : BitVec 64 × Nat} (hr : r ∈ proveImage.fixed) {q : BitVec 64}
+theorem fixed_got (hF : HostFacts G C) {r : BitVec 64 × Nat} (hr : r ∈ proveImageAll.fixed) {q : BitVec 64}
     (hq : InRange r.1 r.2 q) : GotApart q 1 := fun l hl i hi h => by
   have e := byte_one h
   exact (link_ok hF).got r (List.mem_append_left _ hr) l hl i hi (by rw [e]; exact hq)
@@ -526,7 +526,7 @@ theorem it_used (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data es) :
 
 /-- **The tables of the image.** -/
 theorem StackAt.tables (hF : HostFacts G C) (hD : Data es) (hm : m.dmem = dT G C es) (hs : StackAt m S lo R)
-    {ts : List (Label × List UInt8)} (ht : ∀ t ∈ ts, t ∈ proveImage.tables) : TablesAt m S ts := fun t h => by
+    {ts : List (Label × List UInt8)} (ht : ∀ t ∈ ts, t ∈ proveImageAll.tables) : TablesAt m S ts := fun t h => by
   obtain ⟨A, e, h1⟩ := region_at hF (List.mem_append_left _ (table_fixed (ht t h)))
   have e : addrOf t.1 = BitVec.ofNat 64 A := e
   have h1 : A + t.2.length ≤ 0x5000000 := h1
@@ -539,7 +539,7 @@ theorem StackAt.tables (hF : HostFacts G C) (hD : Data es) (hm : m.dmem = dT G C
   omega
 
 /-- **A `tls_index` of the image.** -/
-theorem index_at (hF : HostFacts G C) (hD : Data es) {l : Label} (hl : l ∈ proveImage.tls) :
+theorem index_at (hF : HostFacts G C) (hD : Data es) {l : Label} (hl : l ∈ proveImageAll.tls) :
     ProverAsm.Statement.TlsIndexAt (dT G C es) (addrOf l) := by
   have h := part_at hF (tls_label hl) (o := 0) (n := 16) (by decide)
   have e0 : (addrOf l).toNat = idxAddr proveLabels l + 0 := (congrArg BitVec.toNat (BitVec.add_zero _)).symm.trans h.1
@@ -563,7 +563,7 @@ theorem pass_table (hF : HostFacts G C) (hD : Data es) : ProverAsm.Contract.Comm
 
 /-- **The vtables of the image.** -/
 theorem vtables_at (hF : HostFacts G C) (hD : Data es) {vs : List (Label × Label)} {o : Nat}
-    (ho : ∀ v ∈ vs, (v.1, o, v.2) ∈ proveImage.slots) {v : Label × Label} (hv : v ∈ vs) :
+    (ho : ∀ v ∈ vs, (v.1, o, v.2) ∈ proveImageAll.slots) {v : Label × Label} (hv : v ∈ vs) :
     VtableSlotAt (dT G C es) (addrOf v.1) o (Kraken.label! v.2) := by
   have hw : ProverAsm.Runtime.WordAt (dT G C es) (addrOf v.1 + BitVec.ofNat 64 o) 8 (addrOf v.2).toNat :=
     (file_at hF hD).slot (v.1, o, v.2) (ho v hv)

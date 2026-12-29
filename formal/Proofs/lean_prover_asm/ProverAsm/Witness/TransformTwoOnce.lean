@@ -50,7 +50,7 @@ end
 
 public section
 
-theorem inTask_index : inTaskTlsIndexLabel ∈ proveImage.tls := by decide +kernel
+theorem inTask_index : inTaskTlsIndexLabel ∈ proveImageAll.tls := by decide +kernel
 
 section
 variable [Kraken.Labels] [End] {G C : Label → Nat} {e : Int64} {S : Nat}

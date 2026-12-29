@@ -39,12 +39,12 @@ def callerRegions (a : BuildArgs) (m : MachineData) : List (BitVec 64 × Nat) :=
 
 /-- All bytes of the image at `tb`. -/
 def imageList [Kraken.Labels] (tb : BitVec 64) : List (BitVec 64 × Nat) :=
-  proveImage.fixed ++ proveImage.writable ++ proveImage.cells tb
+  proveImageAll.fixed ++ proveImageAll.writable ++ proveImageAll.cells tb
 
 /-- The bytes of the image that a warm call holds: what the image fixes, the statics of the pool, of its threads and of
 `TABLES`, and the dispatcher's `IN_TASK` and `WORKER_ID`. -/
 def warmList [Kraken.Labels] (tb : BitVec 64) : List (BitVec 64 × Nat) :=
-  proveImage.fixed ++ warmStatics.map (fun l ↦ (addrOf l.1, l.2)) ++
+  proveImageAll.fixed ++ warmStatics.map (fun l ↦ (addrOf l.1, l.2)) ++
     [(tb + addrOf inTaskDtpoffLabel, 1), (tb + addrOf workerIdDtpoffLabel, 8)]
 
 /-- **The state `m` at 118 with a pool that is set up**, the runtime at `σ`, `S` bytes of stack, the arguments `a`.
@@ -69,10 +69,10 @@ structure WarmStart [Host] (rt : Runtime) (S : Nat) (σ : RtState) (tb : BitVec 
   align : (rspOf m).toNat % 16 = 0
   df : m.df = false
   runtime : RtPre rt S σ m
-  link : ImageLink proveImage tb
+  link : ImageLink proveImageAll tb
   buildLink : BuildLink
-  file : FileAt proveImage m.dmem
-  loader : LoaderAt proveImage tlsOff m
+  file : FileAt proveImageAll m.dmem
+  loader : LoaderAt proveImageAll tlsOff m
   image : ∀ r ∈ imageList tb, Mapped m.dmem r.1 r.2 ∧
     ∀ q, InRange r.1 r.2 q → ¬ σ.own q ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q
   imageOffFrame : RegionsApart (imageList tb) [frameRegion S m]
@@ -94,7 +94,7 @@ structure WarmStart [Host] (rt : Runtime) (S : Nat) (σ : RtState) (tb : BitVec 
   inTask : ProverAsm.Runtime.WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0
   scratchOff : ScratchPre T sc (frameRegion S m :: callerRegions a m)
   offPool : BlocksOffPool σ pool wp T sc.tbs m.dmem (frameRegion S m :: callerRegions a m)
-  tlsOffImage : ∀ i < T, ∀ q, TlsByte sc i q → ¬ InRegions proveImage.fixed q
+  tlsOffImage : ∀ i < T, ∀ q, TlsByte sc i q → ¬ InRegions proveImageAll.fixed q
   thread : 2 ≤ T → ProverAsm.Runtime.WordAt m.dmem (onceAddr wp 0) 4 0 →
     RegionsApart [(threadOf m.dmem wp 0, threadBytes)] (buildReads proveBuildLoc m)
 
@@ -119,8 +119,8 @@ theorem warmList_image [Kraken.Labels] {tb q : BitVec 64} (h : InRegions (warmLi
     · exact List.mem_append_left _ (List.mem_append_left _ hr)
     · obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hr
       exact List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨l, warmStatics_prove l hl, rfl⟩))
-  · have h1 : (inTaskDtpoffLabel, 1) ∈ proveImage.locals := by decide +kernel
-    have h2 : (workerIdDtpoffLabel, 8) ∈ proveImage.locals := by decide +kernel
+  · have h1 : (inTaskDtpoffLabel, 1) ∈ proveImageAll.locals := by decide +kernel
+    have h2 : (workerIdDtpoffLabel, 8) ∈ proveImageAll.locals := by decide +kernel
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl
     · exact List.mem_append_right _ (List.mem_map.mpr ⟨_, h1, rfl⟩)
@@ -215,7 +215,7 @@ theorem frame_off_live {b : BitVec 64 × Nat} (hb : b ∈ σ.live) (hq : InRange
 
 /-! ## The warm set -/
 
-theorem callImage : CallImage proveImage σ tb tlsOff 0 0 (fun _ ↦ False) 0 0 (imageM m) := by
+theorem callImage : CallImage proveImageAll σ tb tlsOff 0 0 (fun _ ↦ False) 0 0 (imageM m) := by
   have key : ∀ r ∈ imageList tb, Mapped (imageM m).dmem r.1 r.2 ∧
       ∀ q, InRange r.1 r.2 q → OffRun σ 0 0 (fun _ ↦ False) 0 0 (imageM m) q := fun r hr ↦ by
     obtain ⟨h1, h2⟩ := F.image r hr

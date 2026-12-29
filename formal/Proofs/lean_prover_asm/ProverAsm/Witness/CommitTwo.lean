@@ -91,27 +91,27 @@ theorem data_commit : Data esC where
 theorem commit_quiet : (∀ l ∈ partsC.map (·.1), (∀ s ∈ busyStatics, s.1 ≠ l) ∧ l ∉ roLabels) ∧
     (partsC.map (·.1)).Nodup := by decide +kernel
 
-theorem commit_table {t : Label × List UInt8} (h : t ∈ commitTables) : t ∈ proveImage.tables := by
+theorem commit_table {t : Label × List UInt8} (h : t ∈ commitTables) : t ∈ proveImageAll.tables := by
   rcases List.mem_append.mp h with h | h
   · refine List.mem_append_right _ ?_
-    show t ∈ proveOnly.tables
-    unfold proveOnly
+    show t ∈ proveOnlyAll.tables
+    unfold proveOnlyAll
     simp only [List.mem_append]
     simp only [h, true_or, or_true]
   · exact transform_mem h
 
-theorem commit_slot : ∀ v ∈ commitVtables ++ transformVtables, (v.1, vtableCall, v.2) ∈ proveImage.slots :=
+theorem commit_slot : ∀ v ∈ commitVtables ++ transformVtables, (v.1, vtableCall, v.2) ∈ proveImageAll.slots :=
   fun v hv => by
   rcases List.mem_append.mp hv with h | h
   · have h : (v.1, vtableCall, v.2) ∈ callSlots commitVtables := List.mem_map.mpr ⟨v, h, rfl⟩
     refine List.mem_append_right _ ?_
-    show _ ∈ proveOnly.slots
-    unfold proveOnly
+    show _ ∈ proveOnlyAll.slots
+    unfold proveOnlyAll
     simp only [List.mem_append]
     simp only [h, true_or, or_true]
   · exact transform_slot h
 
-theorem rc_table : (ProverAsm.Statement.Keccak.rcLabel, ProverAsm.Statement.Keccak.rcBytes) ∈ proveImage.tables :=
+theorem rc_table : (ProverAsm.Statement.Keccak.rcLabel, ProverAsm.Statement.Keccak.rcBytes) ∈ proveImageAll.tables :=
   keccakFTables_sub List.mem_cons_self
 
 theorem commit_parts : ∀ p ∈ partsC, Quiet p.1 ∧ p.2.1 + p.2.2 ≤ 0x4000 := fun p hp => by

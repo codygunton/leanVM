@@ -57,7 +57,7 @@ variable [Host] {Trace Block : Type} {C : Callees (EntryTypes Trace Block)} {XR 
 
 /-- **`cpu::prove`'s call writes no byte that the image fixes.** -/
 theorem SharedCall.writes {PR : ProgramRepr} (h : SharedCall PR tb cell off σs ms H0 S σ0 program bl m0) :
-    ∀ q, callMine S m0 q ∨ HeldMem σ0 H0 q → ¬ InRegions proveImage.fixed q := h.off
+    ∀ q, callMine S m0 q ∨ HeldMem σ0 H0 q → ¬ InRegions proveImageAll.fixed q := h.off
 
 /-- **`prove_execution`'s precondition at the runtime of `cpu::prove`'s walk gives `SharedEntry`.** -/
 theorem sharedEntry_of_seg {Z : BitVec 64 → Prop} {σ : RtState} {m : MachineData}
@@ -130,8 +130,8 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
 theorem prove_to_execution {Trace Block : Type} {C : Callees (EntryTypes Trace Block)} {XR : ExecRepr Trace Block}
     {Rel : OnceRel Trace Block} {tb cell : BitVec 64} {off k k' So Sc : Nat} {M : BitVec 64 → Prop}
     {t : Option GPowHdr} (he : EntryHyp b x R)
-    (himg : CallImage proveImage b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hh : HoleUnmapped b.m0.dmem)
-    (hr : ReadyCall b.σ₀ tb cell off M t b.m0.dmem) (hs : MemSafe proveImage b.σ₀ M)
+    (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hh : HoleUnmapped b.m0.dmem)
+    (hr : ReadyCall b.σ₀ tb cell off M t b.m0.dmem) (hs : MemSafe proveImageAll b.σ₀ M)
     (hm : ∀ p, M p → (b.m0.dmem.get? p).isSome)
     (hcw : cell = tb + addrOf workerIdDtpoffLabel) (hR : ∀ p, R p → ¬ InHole p)
     (hcall : ∀ q, HeldMem b.σ₀ (sharedMem tb M t) q → ¬ CallByte (frameSize + b.S) 1 R b.buf b.cap b.m0 q)

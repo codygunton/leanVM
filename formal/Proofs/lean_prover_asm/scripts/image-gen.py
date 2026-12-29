@@ -3,15 +3,15 @@
 
 Usage: image-gen.py [--check] [--report FILE]
 
-It writes `ProverAsm/Contract/Prove/ImageObjects.lean` from the pinned assembly (`Bridge/rustc_prover/build.sh` writes
-it), `prover-names.txt`, the ingested code's label prefixes and the statement's `stopEntries`. It reads no proof. So
+It writes `ProverAsm/Contract/Prove/ImageObjectsAll.lean` from the pinned assembly (`Bridge/rustc_prover/build.sh`
+writes it), `prover-names.txt`, the ingested code's label prefixes and the statement's `stopEntries`. It reads no proof. So
 the file is a function of the pinned code. With `--check` it writes nothing and fails when the file is stale.
 
 The file is committed because committed modules import it.
 
 **What is reached.** The symbols that the code and the data name, closed from each entry point and cut at the
-statement's stop entries. It is an upper bound. The objects of `leanvm_prover_execute` go to `runObjects`, the others
-of `leanvm_prover_prove` to `proveObjects`.
+statement's stop entries. It is an upper bound. The objects of `leanvm_prover_execute` go to `runAllObjects`, the
+others of `leanvm_prover_prove` to `proveAllObjects`.
 
 **What is written**, for each reached object, also when another list of the image names it:
 
@@ -49,7 +49,7 @@ PKG = os.path.dirname(HERE)
 FORMAL = os.path.normpath(os.path.join(PKG, "..", ".."))
 INGEST = os.path.join(FORMAL, "Bridge", "rustc_prover", "ingest")
 ASM = os.path.join(INGEST, "..", "shim", "asm", "prover-x86v3clmul.s")
-OUT = os.path.join(PKG, "ProverAsm", "Contract", "Prove", "ImageObjects.lean")
+OUT = os.path.join(PKG, "ProverAsm", "Contract", "Prove", "ImageObjectsAll.lean")
 NAMES = os.path.join(INGEST, "prover-names.txt")
 EXECUTE, PROVE = "leanvm_prover_execute", "leanvm_prover_prove"
 # Objects with addresses of data, or that `used` takes for a panic's, that the hand-written lists of the image need: an
@@ -186,11 +186,16 @@ def lit_open(s: str, rest: str) -> str:
     return one if len(one) + 4 <= WIDTH else f"  ({symbol(s).lstrip()}{rest}"
 
 
+def joined(names: list[str]) -> str:
+    """The sum of the lists `names`, five on a line."""
+    return " ++\n    ".join(" ++ ".join(names[i:i + 5]) for i in range(0, len(names), 5))
+
+
 def chunks(name: str, typ: str, doc: str, rows: list[str]) -> str:
     cs = [rows[i:i + CHUNK] for i in range(0, len(rows), CHUNK)]
     out = [f"/-- {doc}, part {k}. -/\ndef {name}{k} : {typ} := [\n" + ",\n".join(c) + "]\n" for k, c in enumerate(cs)]
     names = [f"{name}{k}" for k in range(len(cs))]
-    body = " ++\n    ".join(" ++ ".join(names[i:i + 6]) for i in range(0, len(names), 6)) or "[]"
+    body = joined(names) or "[]"
     out.append(f"/-- {doc}. -/\ndef {name} : {typ} :=\n  {body}\n")
     return "\n".join(out)
 
@@ -235,7 +240,7 @@ def main() -> None:
                 readers[s].append(f)
     by_number = {n: f for f, n in g.number.items()}
     rep, body, counts = [], [], []
-    for var, objs, who in (("run", exe, "both entries read"), ("prove", prv - exe, "only Prove reads")):
+    for var, objs, who in (("runAll", exe, "both entries read"), ("proveAll", prv - exe, "only Prove reads")):
         longs, tables, parts, aligns, jumps, slots = [], [], [], [], [], []
         for s in sorted(objs, key=lambda x: g.line[x]):
             if g.kind[s] == "function":
@@ -293,7 +298,7 @@ def main() -> None:
                 longs.append("\n".join(f"/-- Bytes {i * LONG} to {i * LONG + len(part)} of a table. -/\ndef {name} : "
                                        f"List UInt8 :=\n{wrap(part, '   ', '  [')}]\n"
                                        for i, (name, part) in enumerate(zip(names, cut))))
-                tables.append(lit_open(s, ",") + f"\n    {' ++ '.join(names)})")
+                tables.append(lit_open(s, ",") + f"\n    {joined(names)})")
             if nd > 1:
                 aligns.append(lit_open(s, f", {nd})"))
             rep.append(f"{s}\t{lineno}\tconstant\t{len(d['bytes'])}\talign {nd}\t{who_reads}")
@@ -318,11 +323,11 @@ public import ProverAsm.Contract.Prove.LoadedImage
 /-!
 # The objects of the pinned assembly that the entries read
 
-Written by `scripts/image-gen.py` from the pinned assembly. Do not edit. `runObjects`: the objects that both entries
-read: {n_run}. `proveObjects`: the objects that only
+Written by `scripts/image-gen.py` from the pinned assembly. Do not edit. `runAllObjects`: the objects that both entries
+read: {n_run}. `proveAllObjects`: the objects that only
 Prove reads: {n_prove}. An entry reads an object when a chain of names from
-the entry point leads to it, so the lists are an upper bound. Other lists of the image name some of these objects too.
-`ImageProveContent.prove_consistent` proves that they agree with these.
+the entry point leads to it, so the lists are an upper bound. Other lists of `proveImageAll` (`ImageListsAll.lean`) name
+some of these objects too. `ImageProveContent.prove_consistent` proves that they agree with these.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage

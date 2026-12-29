@@ -97,7 +97,7 @@ public section
 
 theorem two_le : 2 ≤ 2 ^ 62 := by decide
 
-theorem rows_slot : ∀ v ∈ rowsVtables, (v.1, vtableCall, v.2) ∈ proveImage.slots := by decide +kernel
+theorem rows_slot : ∀ v ∈ rowsVtables, (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by decide +kernel
 
 theorem rows_quiet : ∀ v ∈ rowsVtables, ∀ s ∈ busyStatics, s.1 ≠ v.1 := by decide +kernel
 

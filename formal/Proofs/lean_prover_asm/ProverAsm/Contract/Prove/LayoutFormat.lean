@@ -16,7 +16,7 @@ program that `layoutImage` does not list: the decimal digits, and the word of `w
 - `LayoutOfFormatSpec`: the text of `LayoutOfImageSpec` with `ImageRead formatImage` besides. This is the contract that
   the proof from the code of `layout_of` gives. It is internal to that proof.
 - `layoutOfSpec_format`: the unchanged `LayoutOfSpec` from it, at a runtime that holds both images.
-- `format_sub_prove`, `WarmBase.holdsFormat`: `proveImage` lists the two constants, so the warm set holds them, as
+- `format_sub_proveAll`, `WarmBase.holdsFormat`: `proveImageAll` lists the two constants, so the warm set holds them, as
   `WarmBase.holdsLayout` says for `layoutImage`.
 -/
 
@@ -49,19 +49,19 @@ end
 
 public section
 
-/-- **`proveImage` lists the constants of `format_inner`.** -/
-theorem format_sub_prove : formatImage.Sub proveImage where
+/-- **`proveImageAll` lists the constants of `format_inner`.** -/
+theorem format_sub_proveAll : formatImage.Sub proveImageAll where
   tables t ht := by
-    have key : ∀ t ∈ formatImage.tables, t ∈ runImage.tables ∨ t ∈ proveTables := by decide +kernel
+    have key : ∀ t ∈ formatImage.tables, t ∈ runImageAll.tables ∨ t ∈ proveAllTables := by decide +kernel
     exact (key t ht).elim (fun h ↦ List.mem_append_left _ (List.mem_append_right _ h)) fun h ↦
-      List.mem_append_right _ (show t ∈ proveOnly.tables by
-        unfold proveOnly
+      List.mem_append_right _ (show t ∈ proveOnlyAll.tables by
+        unfold proveOnlyAll
         simp only [List.mem_append, h, true_or, or_true])
   parts t ht := by
-    have key : ∀ t ∈ formatImage.parts, t ∈ runImage.parts := by decide +kernel
+    have key : ∀ t ∈ formatImage.parts, t ∈ runImageAll.parts := by decide +kernel
     exact List.mem_append_left _ (List.mem_append_right _ (key t ht))
   slots t ht := by
-    have key : ∀ t ∈ formatImage.slots, t ∈ runImage.slots := by decide +kernel
+    have key : ∀ t ∈ formatImage.slots, t ∈ runImageAll.slots := by decide +kernel
     exact List.mem_append_left _ (List.mem_append_right _ (key t ht))
   reads _ h := nomatch h
   aligns _ h := nomatch h
@@ -91,10 +91,10 @@ variable [Host] {σ₀ : RtState} {m₀ : MachineData} {R : BitVec 64 → Prop} 
 /-- The warm set holds the constants of `format_inner`. -/
 theorem WarmBase.holdsFormat (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc) :
     HoldsImage formatImage (warmHold σ₀ tb T pool wp sc m₀.dmem) where
-  link := W.image.link.of_sub format_sub_prove
-  file := W.image.file.of_sub format_sub_prove
+  link := W.image.link.of_sub format_sub_proveAll
+  file := W.image.file.of_sub format_sub_proveAll
   held r hr q hq := by
-    have hx : FixedByte q := ⟨r, format_sub_prove.fixed hr, hq⟩
+    have hx : FixedByte q := ⟨r, format_sub_proveAll.fixed hr, hq⟩
     exact ⟨.inr (.inl (.inl hx)), hole_isSome W.hole (fixedByte_isSome W.image hx)⟩
 
 end
@@ -119,7 +119,7 @@ end
 
 end
 
-#guard_axioms format_sub_prove
+#guard_axioms format_sub_proveAll
 #guard_axioms ImageRead.fmtConsts
 #guard_axioms WarmBase.holdsFormat
 #guard_axioms layoutOfSpec_format

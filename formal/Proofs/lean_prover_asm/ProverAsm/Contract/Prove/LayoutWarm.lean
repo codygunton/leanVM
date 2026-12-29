@@ -46,10 +46,10 @@ variable [Host] {σ₀ : RtState} {m₀ : MachineData} {R : BitVec 64 → Prop} 
 /-- The warm set holds what `layout_of` reads. -/
 theorem WarmBase.holdsLayout (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc) :
     HoldsImage layoutImage (warmHold σ₀ tb T pool wp sc m₀.dmem) where
-  link := W.image.link.of_sub layout_sub_prove
-  file := W.image.file.of_sub layout_sub_prove
+  link := W.image.link.of_sub layout_sub_proveAll
+  file := W.image.file.of_sub layout_sub_proveAll
   held r hr q hq := by
-    have hx : FixedByte q := ⟨r, layout_sub_prove.fixed hr, hq⟩
+    have hx : FixedByte q := ⟨r, layout_sub_proveAll.fixed hr, hq⟩
     exact ⟨.inr (.inl (.inl hx)), hole_isSome W.hole (fixedByte_isSome W.image hx)⟩
 
 /-- More held bytes, in a memory `d` where the first ones are as before, hold the image too. -/

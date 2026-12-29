@@ -430,21 +430,21 @@ if wants place; then
   expect_gate_reject "place-gen.py --check: a module more" "Extra\.lean: not one of the script's modules" \
     python3 -I "$place_gen" --check
   # `scripts/image-gen.py --check` must reject one changed byte of the image's read-only data.
-  objects="$place_pkg/ProverAsm/Contract/Prove/ImageObjects.lean"
+  objects="$place_pkg/ProverAsm/Contract/Prove/ImageObjectsAll.lean"
   rm "$place_pkg/ProverAsm/Contract" && mkdir -p "${objects%/*}"
   for p in "$pkg"/ProverAsm/Contract/* "$pkg"/ProverAsm/Contract/Prove/*; do
     d="$place_pkg/ProverAsm/${p#"$pkg/ProverAsm/"}"
     [ -e "$d" ] || ln -s "$p" "$d"
   done
-  rm "$objects" && cp "$pkg/ProverAsm/Contract/Prove/ImageObjects.lean" "$objects"
+  rm "$objects" && cp "$pkg/ProverAsm/Contract/Prove/ImageObjectsAll.lean" "$objects"
   image_gen="$place_pkg/scripts/image-gen.py"
   python3 -I "$image_gen" --check >"$tmp/gate.log" 2>&1 || { cat "$tmp/gate.log" >&2; exit 1; }
   echo "PASS [accept] image-gen.py --check: the committed module"
-  cp "$objects" "$tmp/ImageObjects.lean"
-  mutate "$tmp/ImageObjects.lean" "$objects" \
+  cp "$objects" "$tmp/ImageObjectsAll.lean"
+  mutate "$tmp/ImageObjectsAll.lean" "$objects" \
     '  (".LJTI664_0", [".LProjectClosure0_61", ".LProjectClosure0_209", ".LProjectClosure0_109", ".LProjectClosure0_159"]),' \
     '  (".LJTI664_0", [".LProjectClosure0_60", ".LProjectClosure0_209", ".LProjectClosure0_109", ".LProjectClosure0_159"]),'
-  expect_gate_reject "image-gen.py --check: one changed target" 'ImageObjects|stale|differ' python3 -I "$image_gen" --check
+  expect_gate_reject "image-gen.py --check: one changed target" 'ImageObjectsAll|stale|differ' python3 -I "$image_gen" --check
 fi
 
 # ------------------------------------------------------------------------------

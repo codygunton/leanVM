@@ -99,7 +99,7 @@ theorem build_rt (hB : BuildPre rt S σ1 T pool wp cell tb sc proveBuildLoc a m1
 
 /-- **The `IN_TASK` byte at 2656.** -/
 theorem build_it (hb : WarmAt me S σ1 T pool wp cell tb sc m1)
-    (h : CallImage proveImage σe tb o n unit R buf cap me) (htb : sc.tbs 0 = tb)
+    (h : CallImage proveImageAll σe tb o n unit R buf cap me) (htb : sc.tbs 0 = tb)
     (hB : BuildPre rt S σ1 T pool wp cell tb sc proveBuildLoc a m1)
     (hE : BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2) :
     RegOk S σ2 T pool wp cell { sc with lines := lines' } m2 (itR sc) ∧ ∀ q, InRange (itR sc).1 1 q →
@@ -108,7 +108,7 @@ theorem build_it (hb : WarmAt me S σ1 T pool wp cell tb sc m1)
   obtain ⟨_, -, hr, -, -, -, hD, hk, -⟩ := hE
   obtain ⟨-, -, hF, hRt, hP, -, -, -, hw, -, -, -, hlv, -⟩ := hB
   obtain ⟨⟨c1, c2⟩, c3, c4⟩ := hb.cellOff
-  have hcell : (tb + addrOf inTaskDtpoffLabel, 1) ∈ proveImage.cells tb :=
+  have hcell : (tb + addrOf inTaskDtpoffLabel, 1) ∈ proveImageAll.cells tb :=
     List.mem_map.mpr ⟨(inTaskDtpoffLabel, 1), (by decide +kernel), rfl⟩
   have one : ∀ {q}, InRange (itR sc).1 1 q → q = tb + addrOf inTaskDtpoffLabel := fun hq ↦ by
     have := BarFix.one hq
@@ -171,7 +171,8 @@ variable {prog : LeanIsaProgram} {κ : Nat} {img : MemoryImage κ} {steps : Arra
 def msgBlock (m1 m2 : MachineData) : BitVec 64 × Nat := vecBlock m2.dmem (frameAt m1 1824) 8
 
 /-- **`LateState` at the build's end**, for the `Witness` `w` that the memory holds. `hrate`: R13 is the rate at 118. -/
-theorem lateState_of_witness (hS : 8 ≤ S) (h : CallImage proveImage σe tb o n unit R buf cap me) (htb : sc.tbs 0 = tb)
+theorem lateState_of_witness (hS : 8 ≤ S) (h : CallImage proveImageAll σe tb o n unit R buf cap me)
+    (htb : sc.tbs 0 = tb)
     (hb : WarmAt me S σ1 T pool wp cell tb sc m1) (hB : BuildPre rt S σ1 T pool wp cell tb sc proveBuildLoc a m1)
     (hE : BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2)
     (hR : HeldTo me S σ2 T { sc with lines := lines' } m2) (hhole : HoleUnmapped m2.dmem)
@@ -256,7 +257,7 @@ theorem lateState_of_witness (hS : 8 ≤ S) (h : CallImage proveImage σe tb o n
 
 /-- **`LateState` at the build's end**, with the `Witness` that the memory holds. `hrows` to `hmu`: the arguments are a
 run's, at the layout of its sizes, whose `mu` passed the check. `hrate`: R13 is the rate at 118. -/
-theorem lateState_of_build (hS : 8 ≤ S) (h : CallImage proveImage σe tb o n unit R buf cap me) (htb : sc.tbs 0 = tb)
+theorem lateState_of_build (hS : 8 ≤ S) (h : CallImage proveImageAll σe tb o n unit R buf cap me) (htb : sc.tbs 0 = tb)
     (hb : WarmAt me S σ1 T pool wp cell tb sc m1) (hB : BuildPre rt S σ1 T pool wp cell tb sc proveBuildLoc a m1)
     (hE : BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2)
     (hR : HeldTo me S σ2 T { sc with lines := lines' } m2) (hhole : HoleUnmapped m2.dmem)

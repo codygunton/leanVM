@@ -34,8 +34,8 @@ structure PoolPlaced [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell : Bi
   tables : ∀ i < T, ∀ q, TlsByte sc i q → ¬ InRange (addrOf gPowTablesLabel) 56 q
   buffers : ∀ q, InRegions (gPowBlocks d) q → ¬ Shared σ T pool wp cell sc d q ∧ ¬ InRegions (sc.regions T) q
 
-theorem threadSlots_mem : (startVtableLabel, 24, startCallLabel) ∈ proveImage.slots ∧
-    (handleVtableLabel, 32, handleClosureLabel) ∈ proveImage.slots := by decide +kernel
+theorem threadSlots_mem : (startVtableLabel, 24, startCallLabel) ∈ proveImageAll.slots ∧
+    (handleVtableLabel, 32, handleClosureLabel) ∈ proveImageAll.slots := by decide +kernel
 
 section
 variable [Host] {σ₀ σ σ1 : RtState} {m₀ mx m1 : MachineData} {tb pool wp cell buf : BitVec 64}
@@ -150,7 +150,7 @@ theorem shared_isSome (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp
     · exact static (List.mem_append_right _ hl) (Nat.le_refl _) hx
 
 /-- **What a worker's start only reads** has its words in the image. -/
-theorem threadImage_of (h : CallImage proveImage σ₀ tb off n unit R buf cap m₀) : ThreadImage m₀.dmem := by
+theorem threadImage_of (h : CallImage proveImageAll σ₀ tb off n unit R buf cap m₀) : ThreadImage m₀.dmem := by
   have h1 := h.file.slot (startVtableLabel, 24, startCallLabel) threadSlots_mem.1
   have h2 := h.file.slot (handleVtableLabel, 32, handleClosureLabel) threadSlots_mem.2
   dsimp only at h1 h2

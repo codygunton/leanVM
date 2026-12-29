@@ -66,8 +66,8 @@ structure EndAt [Host] (rt : Runtime) (S : Nat) (σ σ' : RtState) (T : Nat) (po
   threads : SameThreads σ σ'
   places : 2 ≤ T → PoolPlaces σ' T pool wp (tb + addrOf workerIdDtpoffLabel) sc m'.dmem
   placed : PoolPlaced σ' T pool wp (tb + addrOf workerIdDtpoffLabel) sc m'.dmem
-  file : FileAt proveImage m'.dmem
-  loader : LoaderAt proveImage tlsOff m'
+  file : FileAt proveImageAll m'.dmem
+  loader : LoaderAt proveImageAll tlsOff m'
   image : ∀ r ∈ imageList tb, Mapped m'.dmem r.1 r.2 ∧
     ∀ q, InRange r.1 r.2 q → ¬ σ'.own q ∧ ∀ b ∈ σ'.live, ¬ InRange b.1 b.2 q
   tables : GPowTablesAt σ' m'.dmem

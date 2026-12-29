@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Contract.Prove.ImageAll
 public import ProverAsm.Contract.Prove.HoldWarm
 public import ProverAsm.Runtime.BarFix
 public import ProverAsm.Runtime.GPowersSite
@@ -49,16 +50,16 @@ theorem line_live (hP : PoolReady σ T pool wp cell sc d) {i : Nat} (hi : i < T)
 /-! ## The constant -/
 
 omit [Kraken.Labels] in
-theorem gPowers_mem : gPowersTables.head (by decide) ∈ proveImage.tables := by
+theorem gPowers_mem : gPowersTables.head (by decide) ∈ proveImageAll.tables := by
   refine List.mem_append_right _ ?_
-  show _ ∈ proveOnly.tables
-  unfold proveOnly
+  show _ ∈ proveOnlyAll.tables
+  unfold proveOnlyAll
   exact List.mem_append_right _ (List.head_mem _)
 
-theorem gPowers_fixed : (addrOf gPowersConst, 16) ∈ proveImage.fixed := table_fixed gPowers_mem
+theorem gPowers_fixed : (addrOf gPowersConst, 16) ∈ proveImageAll.fixed := table_fixed gPowers_mem
 
 /-- **The constant's word**, in a memory with the image's bytes. -/
-theorem gPowersConst_word (h : FileAt proveImage d) :
+theorem gPowersConst_word (h : FileAt proveImageAll d) :
     ProverAsm.Runtime.WordAt d (addrOf gPowersConst) 16 gPowersConstWord := by
   have hb : ∀ i < 16, d.get? (addrOf gPowersConst + BitVec.ofNat 64 i) =
       some ((gPowersTables.head (by decide)).2.getD i 0) := fun i hi => by
@@ -72,14 +73,14 @@ theorem gPowersConst_word (h : FileAt proveImage d) :
     rfl]
   decide +kernel
 
-theorem gPowersConst_align (h : LinkOk proveImage) : (addrOf gPowersConst).toNat % 16 = 0 :=
+theorem gPowersConst_align (h : LinkOk proveImageAll) : (addrOf gPowersConst).toNat % 16 = 0 :=
   h.align (gPowersConst, 16) (List.mem_append_right _ (List.mem_append_right _ (List.mem_singleton_self _)))
 
 /-- **The constant is off all that the build's fragment and the pool's threads write**: the stack with the frame, the
 GOT
 slots, the scratches, the pool's bytes and its threads', and the live blocks `rs`. `mE` is the state `m` with RSP at the
 end of the frame, as the fragment's own proof writes the first clause. -/
-theorem gPowersConst_off (h : CallImage proveImage σe tb off n unit R buf cap me) (hH : HeldTo me S σ T sc m)
+theorem gPowersConst_off (h : CallImage proveImageAll σe tb off n unit R buf cap me) (hH : HeldTo me S σ T sc m)
     (hP : PoolReady σ T pool wp cell sc m.dmem) (hstk : StackOk m S) (hS : 8 ≤ S) (hnw : NoWrap (rspOf m) 2888)
     (hrs : ∀ b ∈ rs, b ∈ σ.live) (hE : rspOf mE = rspOf m + 2880#64) :
     ∀ q, InRange (addrOf gPowersConst) 16 q → ¬ scratchRet mE (S + 2880) q ∧ GotApart q 1 ∧
@@ -90,10 +91,10 @@ theorem gPowersConst_off (h : CallImage proveImage σe tb off n unit R buf cap m
   have hT1 : 0 < T := by
     obtain ⟨_, _, -, -, -, -, h1⟩ := hP.1.1
     exact h1
-  have hstat : ∀ l ∈ proveImage.statics, ¬ InRange (addrOf l.1) l.2 q := fun l hl hx =>
+  have hstat : ∀ l ∈ proveImageAll.statics, ¬ InRange (addrOf l.1) l.2 q := fun l hl hx =>
     h.link.off _ gPowers_fixed (addrOf l.1, l.2) (List.mem_map.mpr ⟨l, hl, rfl⟩) q hq hx
   have hready : ∀ l ∈ readyStatics, ¬ InRange (addrOf l.1) l.2 q := fun l hl =>
-    hstat l (proveImage_statics.statics l hl)
+    hstat l (proveImageAll_statics.statics l hl)
   refine ⟨fun hx => ?_, (h.link.got _ (List.mem_append_left _ gPowers_fixed)).at_byte hq, fun ⟨r, hr, hx⟩ => ?_, ?_,
     fun ⟨b, hb, hx⟩ => hlive b (hrs b hb) hx⟩
   · have hS0 := hstk.1
@@ -138,7 +139,7 @@ theorem gPowersConst_off (h : CallImage proveImage σe tb off n unit R buf cap m
     · exact hH.workers i hi q (.inr (.inl hx)) hF
     · exact hlive _ ((hP.1.2.2.2.2.2.2.1 h2).2.2.2 i h0 hi).1 hx
     · exact hH.workers i hi q (.inr (.inr ⟨h0, hx⟩)) hF
-    · exact hstat l (proveImage_statics.starts l hl) hx
+    · exact hstat l (proveImageAll_statics.starts l hl) hx
 
 end
 

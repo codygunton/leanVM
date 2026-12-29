@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Contract.Prove.ImageAll
 public import ProverAsm.Contract.Prove.LeftCommit
 import ProverAsm.Heavy
 
@@ -73,7 +74,7 @@ theorem tables_poolOff (hP : PoolReady σ T pool wp cell sc m.dmem) {M : BitVec 
   · rcases hx with (⟨i, h0, hi, hx | hx⟩ | ⟨l, hl, hx⟩) | ⟨i, h0, hi, hx⟩
     · exact nz _ ((hP.1.2.2.2.2.2.2.1 h2).2.2.2 i h0 hi).1 (show threadBytes < 2 ^ 19 by decide) hx
     · exact tls_not_live hP hi (.inr (.inr ⟨h0, hx⟩)) hbl hq
-    · exact ((hR.image _ (static_image (proveImage_statics.starts l hl))).2 q hx).2 b hbl hq
+    · exact ((hR.image _ (static_image (proveImageAll_statics.starts l hl))).2 q hx).2 b hbl hq
     · exact tls_not_live hP hi (.inr (.inl hx)) hbl hq
   · obtain ⟨i, hi, hr⟩ := List.mem_flatMap.mp hr
     have hi := List.mem_range.mp hi
@@ -107,18 +108,18 @@ theorem warmMem_split (hP : PoolReady σ T pool wp cell sc m.dmem) (h : WarmMem 
 /-- **The stack and the frame are off the statics' memory** (`hco`). `me` is an entry whose stack has them (`hin`), with
 the image there. -/
 theorem code_off (h : At2656 rt S σ T pool wp cell sc msg iv pi p len w m)
-    (hI : CallImage proveImage σe (sc.tbs 0) off n unit R buf cap me)
+    (hI : CallImage proveImageAll σe (sc.tbs 0) off n unit R buf cap me)
     (hin : ∀ q, CodeByte S m q → CallByte n unit R buf cap me q) (hT : GPowTablesAt σ m.dmem)
     (hG : TablesApart S T wp sc bs m) :
     ∀ q, WarmMem σ T pool wp sc cell m.dmem q ∨ ReadyByte q → ¬ CodeByte S m q := by
   have hF := h.start.frame
   have hP := h.commit.2.2.2.2.1
-  have hcell : ∀ l ∈ proveImage.locals, ∀ q, InRange (sc.tbs 0 + addrOf l.1) l.2 q → ¬ CodeByte S m q :=
+  have hcell : ∀ l ∈ proveImageAll.locals, ∀ q, InRange (sc.tbs 0 + addrOf l.1) l.2 q → ¬ CodeByte S m q :=
     fun l hl q hx hc => ((hI.held.cells _ (List.mem_map.mpr ⟨l, hl, rfl⟩)).2 q hx).2.2 (hin q hc)
   rintro q (hq | ⟨l, hl, hq⟩) hc
   swap
   · exact ((hI.held.held (addrOf l.1, l.2) (List.mem_append_right _ (List.mem_map.mpr
-      ⟨l, proveImage_statics.statics l hl, rfl⟩))).2 q hq).2.2 (hin q hc)
+      ⟨l, proveImageAll_statics.statics l hl, rfl⟩))).2 q hq).2.2 (hin q hc)
   rcases warmMem_split hP hq with hq | hq | hq | hq | ⟨b, hb, hq⟩
   · obtain ⟨h1, -, -, h4⟩ := hF.2.2.2.2.1.2.2.2.1 q hq
     exact hc.elim h1 fun hx => h4 ⟨_, List.mem_append_right _ List.mem_cons_self, hx⟩
@@ -126,8 +127,8 @@ theorem code_off (h : At2656 rt S σ T pool wp cell sc msg iv pi p len w m)
     · exact hF.2.2.2.2.2.2.1 q hx hq
     · obtain ⟨i, hi, rfl⟩ := range_offset hx
       exact (hF.2.2.2.1 i hi).2 hq
-  · exact hcell _ proveImage_statics.inTask q hq hc
-  · exact hcell _ proveImage_statics.hooks q hq hc
+  · exact hcell _ proveImageAll_statics.inTask q hq hc
+  · exact hcell _ proveImageAll_statics.hooks q hq hc
   · rcases hc with hx | hx
     · exact hG.stack q ⟨b, hb, hq⟩ hx
     · have hbl := gPow_live hT hb
@@ -143,7 +144,7 @@ theorem trace_off (hP : PoolReady σ T pool wp cell sc m.dmem) {M : BitVec 64 �
   · exact hb.scratch q hq hx
   · exact hb.reads q hq ⟨itR sc, List.mem_cons_of_mem _ List.mem_cons_self, hx⟩
   · obtain ⟨b, hbs, hq⟩ := hq
-    exact ((hR.image _ (List.mem_append_right _ (List.mem_map.mpr ⟨_, proveImage_statics.hooks, rfl⟩))).2 q hx).2 b
+    exact ((hR.image _ (List.mem_append_right _ (List.mem_map.mpr ⟨_, proveImageAll_statics.hooks, rfl⟩))).2 q hx).2 b
       (hb.live b hbs) hq
   · obtain ⟨b', hbs, hq⟩ := hq
     obtain rfl := live_eq hR.live (gPow_live hR.ready.tables hbg) (hb.live b' hbs) hx hq
@@ -154,7 +155,7 @@ variable {sponge : Sponge} {proof : List UInt8} {pv : VecHdr} {p0 : BitVec 64}
 /-- **`ready_commit` from the state at 2656**: its three premises on memory are proved. What stays is the ready state
 at 2656, and that the frame and the stack are in the stack of an entry `me` with the image. -/
 theorem ready_from2656 (hS : 8 ≤ S) (h : At2656 rt S σ T pool wp cell sc msg iv pi p len w m)
-    (hI : CallImage proveImage σe (sc.tbs 0) sc.off n unit R buf cap me)
+    (hI : CallImage proveImageAll σe (sc.tbs 0) sc.off n unit R buf cap me)
     (hin : ∀ q, CodeByte S m q → CallByte n unit R buf cap me q)
     (hR : ReadyAt σ (sc.tbs 0) cell sc.off (WarmMem σ T pool wp sc cell m.dmem) m)
     (hst : ProverAsm.Commit.X64.Ood.Entry.Still S σ m (traceBlocks m.dmem (frameAt m 536)) σ3 m3)
