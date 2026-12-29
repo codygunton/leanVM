@@ -23,7 +23,8 @@ The leaves' values (`rdS` the destination, `rhS` its distance `h` to the next 64
 
 namespace ProverAsm.Witness.X64.Tramp.Fc
 
-open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.KeccakGkr.WitnessWitnessClosure0
+open NativeRustcX64 ProverX64V3Clmul.KeccakGkr.WitnessWitnessClosure0
+open NativeRustcX64.Sym hiding M64
 open ProverAsm.Witness.X64.Lanes (Tpl hOf hOf_lt hOf_eq hOf_mod and_m64 M64 or_eq_add)
 
 @[expose] public section

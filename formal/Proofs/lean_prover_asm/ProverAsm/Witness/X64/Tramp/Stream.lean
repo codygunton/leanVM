@@ -1,5 +1,6 @@
 module
 
+public import Elf.X64.Sym.Cfg.Acc
 public import Elf.X64.Sym.Cfg.Frame
 public import Bridge.ProverAsm.Statement.Runtime.Basic
 
@@ -127,25 +128,25 @@ theorem Copied.of_memcpy {S : Nat} {m m' : MachineData} (h : ProverAsm.Runtime.U
   exact ⟨hc.post hsc' hsc, (hs.trans hsc').mono fun _ h ↦ h, hk, hsv.1⟩
 
 section
-variable [Host]
 
-/-- **A loop of 64-byte copies**: from a head `Head c m` at offset `c` with `B - c = 64·(n + 1)`,
+/-- **A loop of 64-byte copies** under any step relation `R`: from a head `Head c m` at offset `c` with
+`B - c = 64·(n + 1)`,
 when each iteration from the head (`iter`) copies the 64 bytes at `Sv + c` to `A + c`, writes only
 them, keeps the memory mapped and `Keep` (transitive), and goes back to the head at `c + 64` while
 it is below `B` and out otherwise, the machine reaches `out` with the bytes from `c` to `B` copied
 and written only there. -/
-theorem ntLoop {head out : Int64} {A Sv : BitVec 64} {B : Nat}
+theorem ntLoop {R : MachineState → (MachineState → Prop) → Prop} {head out : Int64} {A Sv : BitVec 64} {B : Nat}
     (Head : Nat → MachineData → Prop) (Keep : MachineData → MachineData → Prop)
     (keep_trans : ∀ {a b c}, Keep a b → Keep b c → Keep a c)
     (hA : NoWrap A B) (hS : NoWrap Sv B) (hap : Apart A B Sv B)
-    (iter : ∀ c m, c + 64 ≤ B → Head c m → Eventually (step1 Host.exe) (fun st ↦
+    (iter : ∀ c m, c + 64 ≤ B → Head c m → Eventually R (fun st ↦
       Copied m.dmem st.data.dmem (A + BitVec.ofNat 64 c) (Sv + BitVec.ofNat 64 c) 64 ∧
       SameOutside m.dmem st.data.dmem (InRange (A + BitVec.ofNat 64 c) 64) ∧
       Kept m.dmem st.data.dmem ∧ Keep m st.data ∧
       (c + 64 < B → st.pc = head ∧ Head (c + 64) st.data) ∧ (B ≤ c + 64 → st.pc = out))
       ⟨m, head⟩) :
     ∀ (n : Nat) {c : Nat} {m : MachineData}, B - c = 64 * (n + 1) → Head c m →
-      Eventually (step1 Host.exe) (fun st ↦ st.pc = out ∧
+      Eventually R (fun st ↦ st.pc = out ∧
         Copied m.dmem st.data.dmem (A + BitVec.ofNat 64 c) (Sv + BitVec.ofNat 64 c) (B - c) ∧
         SameOutside m.dmem st.data.dmem (InRange (A + BitVec.ofNat 64 c) (B - c)) ∧
         Kept m.dmem st.data.dmem ∧ Keep m st.data) ⟨m, head⟩ := by
@@ -155,17 +156,17 @@ theorem ntLoop {head out : Int64} {A Sv : BitVec 64} {B : Nat}
   induction n with
   | zero =>
     intro c m hn h
-    refine (iter c m (by omega) h).mono fun st ⟨hc, hs, hk, hK, _, hout⟩ ↦ ?_
+    refine (iter c m (by omega) h).monoR fun st ⟨hc, hs, hk, hK, _, hout⟩ ↦ ?_
     rw [hn]
     exact ⟨hout (by omega), hc, hs, hk, hK⟩
   | succ n ih =>
     intro c m hn h
-    refine (iter c m (by omega) h).bind fun st1 ⟨hc1, hs1, hk1, hK1, hnext, _⟩ ↦ ?_
+    refine (iter c m (by omega) h).bindR fun st1 ⟨hc1, hs1, hk1, hK1, hnext, _⟩ ↦ ?_
     obtain ⟨hpc, h1⟩ := hnext (by omega)
     obtain ⟨d1, pc1⟩ := st1
     simp only at hpc
     subst hpc
-    refine (ih (c := c + 64) (by omega) h1).mono fun st ⟨hpc, hc2, hs2, hk2, hK2⟩ ↦ ?_
+    refine (ih (c := c + 64) (by omega) h1).monoR fun st ⟨hpc, hc2, hs2, hk2, hK2⟩ ↦ ?_
     have hac : ∀ Z : BitVec 64, Z + BitVec.ofNat 64 (c + 64) = Z + BitVec.ofNat 64 c + BitVec.ofNat 64 64 :=
       fun Z ↦ (add_ofNat_add Z c 64).symm
     rw [hac A, hac Sv] at hc2
