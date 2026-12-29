@@ -24,7 +24,7 @@ open ProverX64V3Clmul.DropGlue.RunVec2 (RunVec2DropSpecH)
 open ProverX64V3Clmul.Execute.SegmentsRun (code)
 open ProverX64V3Clmul.Trace.Append (Tbl CallG AppendCallPre AppendCallSite RowMem RowsIn SrcIn PartsModel
   xrow_mem srow_mem drow_mem jrow_mem krow_mem)
-open ProverX64V3Clmul.Trace.Append.Body (AppendRet TabFin mem_outBlk TabOut.rowsIn)
+open ProverX64V3Clmul.Trace.Append.Body (AppendRetOff TabFin mem_outBlk TabOut.rowsIn)
 
 @[expose] public section
 
@@ -91,11 +91,12 @@ theorem callG_bytes (tb : Tbl) : (F.callG m2 l2 σ' pp).bytes tb =
       (Trace.Append.rowVal tb.kind ((F.callG m2 l2 σ' pp).Q tb) ((F.callG m2 l2 σ' pp).src tb) m2) := rfl
 
 /-- **The six tables after `RowSet::append` hold the model's `rs.append ps`.** -/
-theorem Left.rows {S Sw Sd : Nat} (hS : AppendCallPre rt S Sw Sd (F.callG m2 l2 σ' pp) m)
-    (w : F.Left rt l2 m2 σ' pp m D W σ l d) {rs : RowSet} {ps : List (RowSet × Array UInt32)}
+theorem LeftOff.rows {S Sw Sd : Nat} (hS : AppendCallPre rt S Sw Sd (F.callG m2 l2 σ' pp) m)
+    (w : F.LeftOff rt l2 m2 σ' pp m D W σ l d) {rs : RowSet} {ps : List (RowSet × Array UInt32)}
     (hwf : rs.WF) (hold : RowSetIn m.dmem F.rows rs.toTables) (hM : PartsRows (F.callG m2 l2 σ' pp) m2 ps) :
     RowSetIn d F.rows (rs.append ps).toTables := by
   obtain ⟨hc, cp, f, -⟩ := w.fin
+  have f := fun t ↦ (f t).toTabFin
   have la : LiveApart σ d := w.rt.2.1
   obtain ⟨e1, e2, e3, e4, e5, e6⟩ := ProverAsm.Model.Trace.RowSet.toList_append hwf ps
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> unfold ProverAsm.Model.Trace.RowSet.toTables <;> dsimp only
@@ -136,7 +137,7 @@ theorem Here.steps_freed (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (hF : F.Fix
       exact this ⟨_, hb, hq⟩
 
 /-- **`steps`' block after the append**: live, with the states that `finish` has appended. -/
-theorem Left.steps (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (w : F.Left rt l2 m2 σ' pp m D W σ l d)
+theorem LeftOff.steps (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (w : F.LeftOff rt l2 m2 σ' pp m D W σ l d)
     (hD : ∀ b0 ∈ hh.block 200, b0 ∉ D) :
     (∀ b0 ∈ hh.block 200, b0 ∈ σ.live) ∧ BytesAt d hh.ptr ((F.C σ2 m2).at d1).BE := by
   refine ⟨fun b0 hb ↦ (w.foreign b0 (H.steps_foreign hb) (hD b0 hb)).1, fun i hi ↦ ?_⟩
@@ -172,21 +173,21 @@ theorem Here.steps_dropped [Kraken.Labels] (H : F.Here rt σ2 l2 m2 d1 dS σ' hh
 rows of the model's `rs.append ps`, for the run's rows `rs` at `L567` and any parts `ps` whose rows the outputs hold after both
 passes (`PartsRows`); and `steps` the states. -/
 theorem outs_end [Host] {k : Nat} (hp : Placed code k) (hfree : FreeSpec rt F.Sap) (hd : RunVec2DropSpecH rt F.Sap)
-    (hF : F.FixOut rt σ1 l1 m1) (hC : F.CntOut rt σ1 l1 m1 σ2 l2 m2 b) (cl : F.Called k rt σ2 l2 m2 σ' pp m) {S Sw Sd : Nat}
+    (hF : F.FixOut rt σ1 l1 m1) (hC : F.CntOut rt σ1 l1 m1 σ2 l2 m2 b) (cl : F.CalledAl k rt σ2 l2 m2 σ' pp m) {S Sw Sd : Nat}
     (hS : AppendCallSite rt S Sw Sd (F.callG m2 l2 σ' pp) m) (o : F.OutsHeap obl) (e : F.FinEntry) (hx : F.FixPre sb)
     (hc : F.CntPre rs0) {st : MachineState}
-    (r : AppendRet rt F.Sap (F.callG m2 l2 σ' pp) m σ l st) :
+    (r : AppendRetOff rt F.Sap (F.callG m2 l2 σ' pp) m σ l st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtR k 4690 F.R st' ∧ ∃ σE,
-      F.Left rt l2 m2 σ' pp m (F.dropped obl pp b F.L) F.cntW σE l st'.data.dmem ∧
+      F.LeftOff rt l2 m2 σ' pp m (F.dropped obl pp b F.L) F.cntW σE l st'.data.dmem ∧
       (∀ (rs : RowSet) (ps : List (RowSet × Array UInt32)), rs.WF → RowSetIn F.d F.rows rs.toTables →
         PartsRows (F.callG m2 l2 σ' pp) m2 ps → RowSetIn st'.data.dmem F.rows (rs.append ps).toTables) ∧
       ∃ (d1 dS : DataMem) (hh : VecHdr), F.Here rt σ2 l2 m2 d1 dS σ' hh pp m ∧ (∀ b0 ∈ hh.block 200, b0 ∈ σE.live) ∧
-        BytesAt st'.data.dmem hh.ptr ((F.C σ2 m2).at d1).BE) st := by
-  obtain ⟨d1, dS, hh, H⟩ := cl.here
-  refine (finish_frees hp hfree hF hC cl r).bind fun st1 ⟨ha, σE, w⟩ ↦
+        BytesAt st'.data.dmem hh.ptr ((F.C σ2 m2).at d1).BE ∧ (F.C σ2 m2).StepsAl hh) st := by
+  obtain ⟨d1, dS, hh, H, hal⟩ := cl.here
+  refine (finish_frees hp hfree hF hC cl.toCalled r).bind fun st1 ⟨ha, σE, w⟩ ↦
     (outs_drop hp hd hF hC hS H o e hx hc ha w).mono fun st2 ⟨ha2, σ3, w2⟩ ↦ ?_
   have hs := w2.steps H fun _ hb ↦ H.steps_dropped hF hC o e hb le_rfl
-  exact ⟨ha2, σ3, w2, fun rs ps hwf hold hM ↦ w2.rows hS.toAppendCallPre hwf (H.old_rows e hx hc hold) hM, d1, dS, hh, H, hs.1, hs.2⟩
+  exact ⟨ha2, σ3, w2, fun rs ps hwf hold hM ↦ w2.rows hS.toAppendCallPre hwf (H.old_rows e hx hc hold) hM, d1, dS, hh, H, hs.1, hs.2, hal⟩
 
 end FinG
 
@@ -194,7 +195,7 @@ end
 
 end ProverX64V3Clmul.Pool.FinishCall
 
-#guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.Left.rows
+#guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.LeftOff.rows
 #guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.Here.steps_freed
-#guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.Left.steps
+#guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.LeftOff.steps
 #guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.outs_end

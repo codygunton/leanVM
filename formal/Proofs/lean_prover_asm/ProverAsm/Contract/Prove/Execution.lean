@@ -89,7 +89,7 @@ structure VecApart [Kraken.Labels] (bl : List HeapBlock) (m : MachineData) : Pro
   prog : GotApart (reg m .rsi) 216
 
 /-- `execute_with(slot, &program, witness, len, &public, &mut lanes)`'s precondition (RDI, RSI,
-RDX, RCX, R8, R9): `CpuProvePre`'s, without the rate, and an empty `Vec` (capacity and length `0`)
+RDX, RCX, R8, R9): `CpuProvePreGot`'s, without the rate, and an empty `Vec` (capacity and length `0`)
 at R9; the slot, the program, the public input and the `Vec` apart from the runtime's memory and
 the call's stack; RSP `8` off a multiple of 16. -/
 def ExecuteWithPre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState)

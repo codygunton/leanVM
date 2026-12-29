@@ -89,6 +89,9 @@ structure RowTableAt (d : DataMem) (a : BitVec 64) (x : RowTable) : Prop where
   nChunks : x.chunks.length = (x.count + chunkRows - 1) / chunkRows
   /-- The chunks' `Vec` below `2^63` bytes, as `RawVec` keeps it. -/
   cap : 24 * x.outer.cap.toNat < 2 ^ 63
+
+/-- **`RowTableAt`, the `Vec`s aligned** (`RowTable.Aligned`). -/
+structure RowTableAl (d : DataMem) (a : BitVec 64) (x : RowTable) : Prop extends RowTableAt d a x where
   align : x.Aligned
 
 /-- The six tables' blocks. -/
@@ -100,7 +103,7 @@ the segment's `rows t` (the index `walk` passes to `Machine::row`), the blocks l
 apart from the frame. -/
 structure RowsAt (σ : RtState) (d : DataMem) (R : BitVec 64) (g : Segment) (rs : Nat → RowTable) :
     Prop where
-  tables : ∀ t < 6, RowTableAt d (R + BitVec.ofNat 64 (rowsOff t)) (rs t)
+  tables : ∀ t < 6, RowTableAl d (R + BitVec.ofNat 64 (rowsOff t)) (rs t)
   counts : ∀ t < 6, (rs t).count = g.rows t
   live : BlocksLive σ d (rowBlocks rs)
   disj : Disjoint (rowBlocks rs)

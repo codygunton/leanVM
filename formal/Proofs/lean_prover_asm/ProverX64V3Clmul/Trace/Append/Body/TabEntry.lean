@@ -39,7 +39,7 @@ variable [Host]
 /-- **A table's tasks' loop's start**, at `TOut` part `0` or `TEnd` with no part, against the machine `m0` at the table's entry
 and the runtime `σL` there: `THyp` at `m0`; the table's `RowSet` words as at the entry `m`; the frame's word at `F + 8`, `IN_TASK`'s
 address; `IN_TASK` `0`, not the runtime's; what the table's resize needs (`TabGap`, its kept bytes `tabKr`); with two threads or
-more the pool between two dispatches (`PoolWayFree`) for the lines `l`, none of them a block of the table or a later one. -/
+more the pool between two dispatches (`PoolWayFreeNew`) for the lines `l`, none of them a block of the table or a later one. -/
 def TabStartAt (t : Tbl) (kT : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m m0 : MachineData) (σL : RtState)
     (l : Nat → BitVec 64 × Nat) (st : MachineState) : Prop :=
   THyp t.H S m0 C.F (PartsBytes t.H (C.Q t)) (fun _ ↦ False) [] (C.Q t) (C.start t) ∧
@@ -47,7 +47,7 @@ def TabStartAt (t : Tbl) (kT : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m m0 :
       TEnd t kT rt S m0 σL m0.dmem C.F (PartsBytes t.H (C.Q t)) (fun _ ↦ False) [] (C.Q t) (C.start t) C.it C.sf st) ∧
     (∀ q, C.Hdr t q → m0.dmem.get? q = m.dmem.get? q) ∧ WordAt m0.dmem (slot C.F 8) 8 C.it.toNat ∧
     WordAt m0.dmem C.it 1 0 ∧ ¬ σL.own C.it ∧ TabGap t S C m m0 σL (tabKr t C m) ∧
-    (2 ≤ C.T → PoolWayFree rt C m σL l m0.dmem ∧ LinesOff C l t)
+    (2 ≤ C.T → PoolWayFreeNew rt C m σL l m0.dmem ∧ LinesOff C l t)
 
 /-- **A table's tasks' loop's end** (`TEnd`), as `TabStartAt` says it from `m0` and `σL`. -/
 def TabEndAt (t : Tbl) (kT : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m m0 : MachineData) (σL : RtState)
@@ -55,7 +55,7 @@ def TabEndAt (t : Tbl) (kT : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m m0 : M
   THyp t.H S m0 C.F (PartsBytes t.H (C.Q t)) (fun _ ↦ False) [] (C.Q t) (C.start t) ∧
     TEnd t kT rt S m0 σL m0.dmem C.F (PartsBytes t.H (C.Q t)) (fun _ ↦ False) [] (C.Q t) (C.start t) C.it C.sf st ∧
     (∀ q, C.Hdr t q → m0.dmem.get? q = m.dmem.get? q) ∧ WordAt m0.dmem C.it 1 0 ∧ ¬ σL.own C.it ∧
-    TabGap t S C m m0 σL (tabKr t C m) ∧ (2 ≤ C.T → PoolWayFree rt C m σL l m0.dmem ∧ LinesOff C l t)
+    TabGap t S C m m0 σL (tabKr t C m) ∧ (2 ≤ C.T → PoolWayFreeNew rt C m σL l m0.dmem ∧ LinesOff C l t)
 
 end
 

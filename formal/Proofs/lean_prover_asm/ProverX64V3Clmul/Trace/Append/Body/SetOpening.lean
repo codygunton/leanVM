@@ -8,9 +8,9 @@ public import ProverX64V3Clmul.Trace.Append.Body.XStopsSlot
 # The `SET` table's `Opening` at the pool's contract's view (x86-64)
 
 `set_opening`: all of `Opening rt S Sd C .set (slot C.F 96) n m σ l o (sview K0 C Sd o.data) …` from the `SET` opening's own
-witnesses (`AtSOpen`'s, given apart), for the runtime `σ` and lines `l` of its `PoolWayFree` and the layout's task count `n`:
+witnesses (`AtSOpen`'s, given apart), for the runtime `σ` and lines `l` of its `PoolWayFreeNew` and the layout's task count `n`:
 
-- `way`: `sview_way`, `PoolWay.of_winLow` from `POOL`'s test through the lock, the guard, the window's head (`OpenG`), `xmW`'s two
+- `way`: `sview_way`, `PoolWayNew.of_winLow` from `POOL`'s test through the lock, the guard, the window's head (`OpenG`), `xmW`'s two
   `Pool` words and the return slot; the job's runtime owns no byte of the frame's stack (`AState.rs.lowOk`, `SJobAt`).
 - `site`, `align`: RDI the pool, `drain`'s stack mapped below `F - 8` (`AtSOpen.lowMapped`'s `POOL`'s test, kept), RSP `F - 8`
   (16-byte aligned but 8), the wait's slots `F + 8` and `F + 160` in the call's stack, off `drain`'s (`swait_slots`).
@@ -59,14 +59,14 @@ theorem swait_slots (h : AppendCallPre rt S Sw Sd C m) {p : BitVec 64} {md : Mac
   simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
   rcases ho with rfl | rfl <;> unfold InRange at * <;> constructor <;> bv_omega
 
-/-- **`PoolWay` at the `SET` view** for the runtime `σ` and lines `l` of `POOL`'s test: `PoolWay.of_winLow` through the lock, the
+/-- **`PoolWayNew` at the `SET` view** for the runtime `σ` and lines `l` of `POOL`'s test: `PoolWayNew.of_winLow` through the lock, the
 guard, the window's head, `xmW`'s `Pool` words and the return slot; `σ`, the job's runtime (`SJobAt`'s `AState`), owns no byte of
 the frame's stack. -/
 theorem sview_way (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ : RtState} {l : Nat → BitVec 64 × Nat}
     {K : BitVec 64 → Prop} {σT : RtState} {dT : DataMem} {st : MachineState}
     (hs : SPool K0 rt S m K (tblCtx C .set σT dT) C.T σ st)
-    (w : PoolWay rt C m σ l st.data.dmem) {n : Nat} {mL : MachineData} {o : MachineState} (hd : mL.dmem = st.data.dmem)
-    (x : OpenG C 160 .set n mL o.data) : PoolWay rt C m σ l (sview K0 C Sd o.data).dmem := by
+    (w : PoolWayNew rt C m σ l st.data.dmem) {n : Nat} {mL : MachineData} {o : MachineState} (hd : mL.dmem = st.data.dmem)
+    (x : OpenG C 160 .set n mL o.data) : PoolWayNew rt C m σ l (sview K0 C Sd o.data).dmem := by
   have hF : FrameFit S C.F := h.toAppendCallPre.frameFit
   have hmem := sview_mem (C := C) (Sd := Sd) K0 o.data
   obtain ⟨-, -, -, s, r15, hj, -⟩ := hs
@@ -74,7 +74,7 @@ theorem sview_way (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ : RtS
   have hK : Kept st.data.dmem (sview K0 C Sd o.data).dmem := fun q hq ↦ by
     rw [hmem]
     exact Open.put_kept (Open.put_kept (Open.put_kept (x.kept q (by rw [hd]; exact hq))))
-  refine PoolWay.of_winLow (W := fun q ↦ (WinW C.p q ∨ InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4 q) ∨ low C.F S q)
+  refine PoolWayNew.of_winLow (W := fun q ↦ (WinW C.p q ∨ InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4 q) ∨ low C.F S q)
     h hT w hK (fun q hq ↦ ?_) (fun _ hq ↦ hq) fun q hl ↦ (ha.rs.lowOk q hl).2.1
   have hl : ¬ low C.F S q := fun hl ↦ hq (.inr hl)
   have hw : ¬ WinW C.p q := fun hw ↦ hq (.inl (.inl hw))
@@ -92,7 +92,7 @@ the runtime `σ` and the lines `l` of `POOL`'s test, the layout's task count. -/
 theorem set_opening (h : AppendCallSite rt S Sw Sd C m) (hcode : Placed code K0) (hbud : rt.budget ≤ Sd + drainFrame)
     {σT : RtState} {d0 : DataMem} {m0 : MachineData} {σL : RtState} {hv : VecHdr} {l : Nat → BitVec 64 × Nat}
     (hE : SLoopEndAt rt S C m σT d0 m0 σL hv l) {σ : RtState} {st : MachineState}
-    (hs : SPool K0 rt S m (setKr C m) (tblCtx C .set σT d0) C.T σ st) (wf : PoolWayFree rt C m σ l st.data.dmem)
+    (hs : SPool K0 rt S m (setKr C m) (tblCtx C .set σT d0) C.T σ st) (wf : PoolWayFreeNew rt C m σ l st.data.dmem)
     {mL : MachineData} (hd : mL.dmem = st.data.dmem) (hrspL : reg mL .rsp = C.F) (hdfL : mL.df = false) {o : MachineState}
     (hpc : o.pc = Host.addrOf (K0 + b313Offset + 9)) (h2 : 2 ≤ (C.Q .set).idx (C.Q .set).P 0)
     (x : OpenG C 160 .set ((C.Q .set).idx (C.Q .set).P 0) mL o.data) :

@@ -459,7 +459,7 @@ theorem prove_call (he : EntryHyp c x R) (hr : RunOk PR c x r)
       rw [hrdx, hp.gw.wptr, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hr.wptrLt]
       exact witness_frame hr fun b hb i hi ↦
         (hd' b hb i hi).trans ((ht1.2 b (List.mem_append_left _ hb)).2.2.1 i hi)
-  have hpre : CpuProvePre PR c.rt c.S σ x r.program r.bl x.rho s1.data := by
+  have hpre : CpuProvePreGot PR c.rt c.S σ x r.program r.bl x.rho s1.data := by
     refine ⟨rtpre_of he hn1 hk1 hrsp1, hdf1, ?_, hlive,
       fun b hb ↦ hfresh b (by simp [hb]), ?_,
       ⟨r.elems 0 ++ r.wb, hwitn, fun b hb ↦

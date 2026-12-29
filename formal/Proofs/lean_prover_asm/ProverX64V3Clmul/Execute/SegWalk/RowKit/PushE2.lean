@@ -156,7 +156,7 @@ theorem mret_pushed (P : r.Loc) (hTr : r.T = T) (W : DW T)
     fun a ↦ hso a fun ⟨q, hq, _⟩ ↦ by cases hq
   have H' := H.write P hb hk (X := fun _ ↦ False) (fun a _ ↦ hsame a) (fun _ h ↦ h.elim)
     (fun _ h _ ↦ h.elim) (fun _ h _ ↦ h.elim)
-  have hTa' : RowTableAt st'.data.dmem r.tA r.xT :=
+  have hTa' : RowTableAl st'.data.dmem r.tA r.xT :=
     rowTableAt_agree (t := r.t) hTa fun p _ ↦ hsame p
   obtain ⟨RA, -⟩ := hb.rows P
   have hcnt : r.xT.count = r.nR := (RA.counts r.t r.Tok.ht).trans (by rw [r.sZ_rows])
@@ -216,7 +216,7 @@ theorem mret_grow {E : RunCfg} (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (P :
   rw [e] at H1
   have hr1 : rspOf st1.data = r.c.R - 8#64 := by
     rw [leaf_rsp hrs hg hm hrsp1]; exact BitVec.add_zero _
-  have hTa1 : RowTableAt st1.data.dmem r.tA r.xT := rowTableAt_agree (t := r.t) hTa fun p hp ↦
+  have hTa1 : RowTableAl st1.data.dmem r.tA r.xT := rowTableAt_agree (t := r.t) hTa fun p hp ↦
     hso1 p fun ha ↦ not_ret P hb H (hp.imp id fun ⟨y, hy, hin⟩ ↦
       ⟨y, List.mem_append_left _ hy, hin⟩) (hret p ha)
   obtain ⟨w0, -, w16, hle⟩ := hTa.outer

@@ -107,8 +107,8 @@ theorem PSite.At.view_pool (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (ho :
   · unfold WinP InRange poolCounter poolExited poolJob at hw; bv_omega
 
 /-- **The tested bytes at the view** (`XVals`): the dispatch lock `1` (`WinL.lock`), `GLOBAL_PANIC_COUNT` `0` (the entry's
-`NoPanic`, a static where `PoolWay` holds), and the result mutex with its poison byte and the payload `0` as at `POOL`'s test
-(`PoolWayFree.result`), none of them written by the lock, the guard, the window's head, `xmWr` or the return slot. -/
+`NoPanic`, a static where `PoolWayNew` holds), and the result mutex with its poison byte and the payload `0` as at `POOL`'s test
+(`PoolWayFreeNew.result`), none of them written by the lock, the guard, the window's head, `xmWr` or the return slot. -/
 theorem PSite.At.vals (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (ho : P.At K0 rt S C m σ l st mL n o) :
     XVals C.p (P.view K0 C Sd o.data).dmem := by
   have wf := ho.free
@@ -132,7 +132,7 @@ theorem PSite.At.vals (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (ho : P.At
     wf.result.payload.of_agree (ho.view_pool hX h (by omega) (by omega)), ?_⟩
   · exact wg.lock.of_agree fun i hi ↦ toX _ (pool_notLow h hT (BarFix.sub (Cfg.inRange_base_add hi)
       (show poolDispatchLock + 4 ≤ ProverAsm.Runtime.poolBytes by decide) (by decide)))
-  · -- `GLOBAL_PANIC_COUNT`: a static, the entry's where `PoolWay` holds; off the `Pool` and the frame.
+  · -- `GLOBAL_PANIC_COUNT`: a static, the entry's where `PoolWayNew` holds; off the `Pool` and the frame.
     obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hnp⟩ := (h.pool hT).pool
     refine (hnp : WordAt m.dmem (addrOf globalPanicCountLabel) 8 0).of_agree fun i hi ↦ ?_
     have hq : InRange (addrOf globalPanicCountLabel) 8 (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) :=

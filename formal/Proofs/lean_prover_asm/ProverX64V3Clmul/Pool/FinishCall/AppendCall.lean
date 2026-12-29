@@ -457,11 +457,20 @@ structure FinG.Called [Host] (F : FinG) (k : Nat) (rt : Runtime) (σ2 : RtState)
   ret : retOf m = Host.addrOf (k + 4669)
   here : ∃ (d1 dS : DataMem) (hh : VecHdr), F.Here rt σ2 l2 m2 d1 dS σ' hh pp m
 
+/-- **`Called`, and `steps`' buffer the start's, or an aligned one** (`StepsAl`). -/
+structure FinG.CalledAl [Host] (F : FinG) (k : Nat) (rt : Runtime) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat) (m2 : DataMem)
+    (σ' : RtState) (pp : BitVec 64) (m : MachineData) : Prop where
+  ret : retOf m = Host.addrOf (k + 4669)
+  here : ∃ (d1 dS : DataMem) (hh : VecHdr), F.Here rt σ2 l2 m2 d1 dS σ' hh pp m ∧ (F.C σ2 m2).StepsAl hh
+
 end
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {F : FinG} {σ1 σ2 : RtState} {l1 l2 : Nat → BitVec 64 × Nat} {m1 m2 : DataMem}
   {b : BitVec 64}
+
+theorem FinG.CalledAl.toCalled {pp : BitVec 64} {σ' : RtState} {m : MachineData} (h : F.CalledAl k rt σ2 l2 m2 σ' pp m) : F.Called k rt σ2 l2 m2 σ' pp m :=
+  ⟨h.ret, have ⟨d1, dS, hh, H, _⟩ := h.here; ⟨d1, dS, hh, H⟩⟩
 
 /-- **`RowSet::append` is called with its precondition after both passes of `finish`** (x86-64), CONDITIONAL on
 `FinG.SrcPcs`. `segments::run`'s code is placed at `k`. At `L731` (directive `4567`) the machine has the memory `m2` that
@@ -487,14 +496,14 @@ theorem append_call_of_passes {Stp : MachineState → Prop} [AllocEnds Stp] (hp 
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 4567)) (hrsp : reg st.data .rsp = F.R)
     (hrax : reg st.data .rax = F.it) (hdf : st.data.df = false) (hd : st.data.dmem = m2) :
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ (st'.pc = Kraken.label! rowSetAppendSym ∧
-      ∃ (σ' : RtState) (pp : BitVec 64), F.Called k rt σ2 l2 m2 σ' pp st'.data ∧
+      ∃ (σ' : RtState) (pp : BitVec 64), F.CalledAl k rt σ2 l2 m2 σ' pp st'.data ∧
         AppendCallPre rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data ∧
         AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data)) st := by
   have A := FinG.After.of_passes h h1 h2
   refine (to_call (Stp := Stp) hp hdk A.restPre hres hcpy halloc hpc hrsp hrax hdf hd).mono fun st' hs ↦ hs.imp id ?_
-  rintro ⟨g1, g2, d1, σ', hh, pp, dS, hk1, hs1, hz1, hcm⟩
+  rintro ⟨g1, g2, d1, σ', hh, pp, dS, hk1, hs1, hz1, hal, hcm⟩
   have H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp st'.data := ⟨A, hk1, hs1, hz1, hcm⟩
-  exact ⟨g1, σ', pp, ⟨g2, d1, dS, hh, H⟩, (H.callSite hpcs).toAppendCallPre, H.callSite hpcs⟩
+  exact ⟨g1, σ', pp, ⟨g2, d1, dS, hh, H, hal⟩, (H.callSite hpcs).toAppendCallPre, H.callSite hpcs⟩
 
 end
 

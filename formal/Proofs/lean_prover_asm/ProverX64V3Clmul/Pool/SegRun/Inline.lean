@@ -128,7 +128,7 @@ theorem inline_call (hp : NativeRustcX64.Placed code k) (h : F.PassCtx rt) {n : 
 with `SegOut`. `hrun`: the claim from the worker's entry. -/
 theorem seg_inline (hp : NativeRustcX64.Placed code k) (h : F.PassCtx rt) (hT : F.T < 2) (hwit : WordAt F.d (F.R + BitVec.ofNat 64 64) 8 F.it.toNat)
     {n : Nat} {J Rd Wr : BitVec 64 → Prop} {W : Claim → BitVec 64 → Prop} (hn : WordAt F.d (F.R + BitVec.ofNat 64 72) 8 n)
-    (hj : F.JobPre (segJob n J Rd Wr W)) {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop}
+    (hj : F.JobPreWide (segJob n J Rd Wr W)) {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop}
     {stop : MachineState → Prop} (hrun : ∀ m, InlIn F k n m → Eventually (step1 Host.exe) (fun st ↦ stop st ∨ InlOut F rt (segJob n J Rd Wr W) End m st)
       ⟨m, Kraken.label! segTrampoline⟩)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2019)) (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false)

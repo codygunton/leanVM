@@ -155,7 +155,7 @@ theorem AtMOpen.openJob {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) (hcode : 
       MLoopEndAt rt S C m σT d0 m0 σL hv l ∧ MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st ∧
       MRaw rt S C m σT d0 σ hc cp dp dJ st.data ∧ Kept st.data.dmem (mview K0 C Sd o.data).dmem ∧
       (∀ q, ¬ InRange C.p ProverAsm.Runtime.poolBytes q → ¬ InRange (C.F - 8#64) 8 q → ¬ InRange (slot C.F 24) 8 q →
-        (mview K0 C Sd o.data).dmem.get? q = st.data.dmem.get? q) ∧ PoolWay rt C m σ l (mview K0 C Sd o.data).dmem ∧
+        (mview K0 C Sd o.data).dmem.get? q = st.data.dmem.get? q) ∧ PoolWayNew rt C m σ l (mview K0 C Sd o.data).dmem ∧
       rspOf (mview K0 C Sd o.data) = C.F - 8#64 ∧ reg (mview K0 C Sd o.data) .r13 = C.p ∧
       reg (mview K0 C Sd o.data) .rbp = 0 ∧
       WordAt (mview K0 C Sd o.data).dmem (slot C.F 24) 8 (C.p + BitVec.ofNat 64 536).toNat ∧
@@ -227,7 +227,7 @@ theorem xor_mulOpen {Stp : MachineState → Prop} [AllocEnds Stp] {K0 KT : Nat} 
 
 /-- **The pooled `MUL` publication from its opening `o`, ready for the `SET` table** (x86-64): with the result mutex free and
 the dispatch lock's poison byte `0` at the opening, `AtMOpen.dropped` (the one dispatch, the release, the fix-up and the frees)
-reaches `.LBB507_213` for the frees' last runtime `σF` and the lines `l2` that the dispatch's `DrainEnd` returns, with `PoolWay`
+reaches `.LBB507_213` for the frees' last runtime `σF` and the lines `l2` that the dispatch's `DrainEnd` returns, with `PoolWayNew`
 there (`mul_poolWay`), the lines none of the `SET` table's blocks or a later table's nor the parts' (`mul_linesOff`), the
 dispatch lock free, `Pool::entry` closed and the result mutex free (`mul_lockOut`), and what the `SET` table's entry takes
 (`TabIn .mul`, `mul_tabIn`). -/
@@ -238,7 +238,7 @@ theorem AtMOpen.setReady {K0 KT : Nat} (hd : ClaimDrains rt Sd C.cell C.off) (h 
     Eventually (step1 Host.exe) (fun stD ↦ ∃ (σF : RtState) (l2 : Nat → BitVec 64 × Nat),
       stD.pc = Host.addrOf (K0 + b260Offset) ∧ reg stD.data .rsp = C.F ∧ stD.data.df = false ∧
       reg stD.data .rbx = C.sf ∧ reg stD.data .r14 = (C.Q .mul).pp ∧ RtAt rt σF stD.data.dmem ∧
-      PoolWay rt C m σF l2 stD.data.dmem ∧ LinesOff C l2 .set ∧ LockFree C stD.data.dmem ∧
+      PoolWayNew rt C m σF l2 stD.data.dmem ∧ LinesOff C l2 .set ∧ LockFree C stD.data.dmem ∧
       EntryClosed C stD.data.dmem ∧ ResultFree C stD.data.dmem ∧ TabIn .mul rt S C m σF stD.data.dmem) o := by
   refine (AtDOpen.next (nx := .set) mulDP_ok hd h hfree hcode hpT h56 hbud ho hrf hpz (by decide)).mono
     fun stD ⟨σF, l2, tin, way, pc, rsp, df, rbx, r14⟩ ↦ ?_

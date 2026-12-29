@@ -14,7 +14,7 @@ tasks' end (`TEnd .set`). From there `part_loop` with `set_loopCode` runs the lo
 
 `set_start_of` is `tab_start_in` for every way of the `MUL` table's dispatch, from `TabIn .mul`; `append_setStart_at` is it after the
 inline path (`AtTDroppedAt.tabIn`), `AtMOpen.setStart` (`SetStart.lean`) after the pooled one. What the entry takes at `.LBB507_213`
-(`TabIn .mul`, `PoolWay` and the lines):
+(`TabIn .mul`, `PoolWayNew` and the lines):
 
 - what the runtime's state keeps at `σF` (`RsRt`) and the frame's words (`IN_TASK`'s address, the `RowSet`, the parts, their
   end and count);
@@ -24,7 +24,7 @@ inline path (`AtTDroppedAt.tabIn`), `AtMOpen.setStart` (`SetStart.lean`) after t
 - `TabGap .set` (what the `SET` table's resize needs): its `RowSet` words and kept bytes (`Krd .set`, among `mulKr`) as at the
   entry, not the runtime's, in no live block; its old buffer, old chunks, the parts' blocks and the later tables' blocks live at
   `σF`, their bytes as at the entry; `IN_TASK` in no live block;
-- `IN_TASK` `0`, not the runtime's; with two threads or more, `PoolWay` at `σF` (the loop's start: the baseline) for lines
+- `IN_TASK` `0`, not the runtime's; with two threads or more, `PoolWayNew` at `σF` (the loop's start: the baseline) for lines
   that are none of the `SET` table's blocks, a later table's or the parts'.
 
 `SetStartAt` and `SetEndAt` are `MulStartAt` and `MulEndAt` for the `SET` table, with `IN_TASK` `0` at `m0` and not
@@ -53,7 +53,7 @@ abbrev setK (C : CallG) : BitVec 64 → Prop := PartsBytes Tbl.set.H (C.Q .set)
 /-- **The `SET` table's tasks' loop's start**, at `TOut .set` part `0` or `TEnd .set` with no part, against the machine `m0` at
 `.LBB507_213` and the runtime `σL` there: `THyp` at `m0`; the `SET` table's `RowSet` words as at the entry `m`; the frame's
 word at `F + 8`, `IN_TASK`'s address, at `m0`; `IN_TASK` `0` at `m0`, not the runtime's at `σL`; what the table's resize needs
-at `m0` and `σL` (`TabGap .set`, its kept bytes `setKr`); with two threads or more, `PoolWay` at `m0`. -/
+at `m0` and `σL` (`TabGap .set`, its kept bytes `setKr`); with two threads or more, `PoolWayNew` at `m0`. -/
 def SetStartAt (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m m0 : MachineData) (σL : RtState)
     (l : Nat → BitVec 64 × Nat) (st : MachineState) :
     Prop :=
@@ -63,10 +63,10 @@ def SetStartAt (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m m0 : MachineDa
       TEnd .set (K0 + b260Offset) rt S m0 σL m0.dmem C.F (setK C) (fun _ ↦ False) [] (C.Q .set) (C.start .set) C.it C.sf st) ∧
     (∀ q, C.Hdr .set q → m0.dmem.get? q = m.dmem.get? q) ∧ WordAt m0.dmem (slot C.F 8) 8 C.it.toNat ∧
     WordAt m0.dmem C.it 1 0 ∧ ¬ σL.own C.it ∧ TabGap .set S C m m0 σL (setKr C m) ∧
-    (2 ≤ C.T → PoolWay rt C m σL l m0.dmem ∧ LinesOff C l .set)
+    (2 ≤ C.T → PoolWayNew rt C m σL l m0.dmem ∧ LinesOff C l .set)
 
 /-- **The `SET` table's tasks' loop's end** (`TEnd .set`), as `SetStartAt` says it from `m0`, `TabGap .set` at `m0` and `σL`;
-with two threads or more, `PoolWay` at `m0` (the loop's start) and at the machine's memory. -/
+with two threads or more, `PoolWayNew` at `m0` (the loop's start) and at the machine's memory. -/
 def SetEndAt (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m m0 : MachineData) (σL : RtState)
     (l : Nat → BitVec 64 × Nat) (st : MachineState) :
     Prop :=
@@ -74,7 +74,7 @@ def SetEndAt (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m m0 : MachineData
     TEnd .set (K0 + b260Offset) rt S m0 σL m0.dmem C.F (setK C) (fun _ ↦ False) [] (C.Q .set) (C.start .set) C.it C.sf st ∧
     (∀ q, C.Hdr .set q → m0.dmem.get? q = m.dmem.get? q) ∧ WordAt m0.dmem C.it 1 0 ∧ ¬ σL.own C.it ∧
     TabGap .set S C m m0 σL (setKr C m) ∧
-    (2 ≤ C.T → PoolWay rt C m σL l m0.dmem ∧ LinesOff C l .set) ∧ (2 ≤ C.T → ∃ σ, PoolWay rt C m σ l st.data.dmem)
+    (2 ≤ C.T → PoolWayNew rt C m σL l m0.dmem ∧ LinesOff C l .set) ∧ (2 ≤ C.T → ∃ σ, PoolWayNew rt C m σ l st.data.dmem)
 
 end
 
@@ -86,13 +86,13 @@ section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {K0 : Nat} {m : MachineData}
 
 /-- **The `SET` table's tasks' loop's start** (x86-64): from `.LBB507_213` after any way of the `MUL` table's dispatch and its
-frees, with `TabIn .mul` for the runtime `σF` there and, with two threads or more, `PoolWay` for the lines `l`, none of them the
+frees, with `TabIn .mul` for the runtime `σF` there and, with two threads or more, `PoolWayNew` for the lines `l`, none of them the
 `SET` table's blocks, a later table's or the parts': for a call with `AppendCallSite`, the pinned code, placed at `K0`, resets
 the tasks' `Vec`, stores the `SET` table's length as `end` and reaches part `0`'s head (`TOut .set`) or, with no part, the
 tasks' end (`TEnd .set`): `SetStartAt` at the machine `st.data`, for `σF` and `l`. No contract is called. -/
 theorem set_start_of (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) {st : MachineState} {σF : RtState}
     {l : Nat → BitVec 64 × Nat} (x : TabIn .mul rt S C m σF st.data.dmem)
-    (hway : 2 ≤ C.T → PoolWay rt C m σF l st.data.dmem ∧ LinesOff C l .set)
+    (hway : 2 ≤ C.T → PoolWayNew rt C m σF l st.data.dmem ∧ LinesOff C l .set)
     (hpc : st.pc = Host.addrOf (K0 + b260Offset)) (hrsp : reg st.data .rsp = C.F) (hdf : st.data.df = false)
     (hrbx : reg st.data .rbx = C.sf) (hr14 : reg st.data .r14 = (C.Q .mul).pp) :
     Eventually (step1 Host.exe) (SetStartAt K0 rt S C m st.data σF l) st :=
@@ -109,7 +109,7 @@ theorem append_setStart_at (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
   exact (set_start_of hcode h x (fun hT ↦ ⟨(hway hT).1, hs.linesOff hT⟩) hpc hrsp hdf hrbx hr14).mono fun _ h' ↦ ⟨σF, h'⟩
 
 /-- **The `SET` table's tasks' loop** (x86-64): from `SetStartAt` at `m0` and `σL`, under `grow_one`'s contract, `part_loop` with
-`set_loopCode` runs the loop to its end (`SetEndAt` at the same `m0` and `σL`, with `PoolWay` for two threads or more) or a stop
+`set_loopCode` runs the loop to its end (`SetEndAt` at the same `m0` and `σL`, with `PoolWayNew` for two threads or more) or a stop
 entry (`Stp`). -/
 theorem append_setTasks_at {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S)
     (h : AppendCallSite rt S Sw Sd C m) {m0 : MachineData} {σL : RtState} {st : MachineState}
@@ -120,7 +120,7 @@ theorem append_setTasks_at {Stp : MachineState → Prop} [AllocEnds Stp] (hcode 
       (C.start .set) C.it C.sf st' → SetEndAt K0 rt S C m m0 σL l st' := fun st' ht ↦
     ⟨hy, ht, hhdr, hit, hown, g, hw, fun hT ↦ by
       obtain ⟨-, σ, hv, hl, -⟩ := ht
-      exact ⟨σ, PoolWay.of_loop h hT (hw hT).1 hl⟩⟩
+      exact ⟨σ, PoolWayNew.of_loop h hT (hw hT).1 hl⟩⟩
   rcases hcut with hcut | hcut
   · exact (part_loop (Stp := Stp) set_loopCode (setSeg_placed hcode) hy hgrow _ 0 rfl st hcut).mono fun st' h' ↦ h'.imp_left (fin st')
   · exact .done _ (.inl (fin st hcut))

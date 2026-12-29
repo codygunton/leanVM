@@ -12,15 +12,15 @@ public import ProverX64V3Clmul.Trace.Append.Body.XLock
 window `XWin` to `mW`, the wake `XWoken` to `md0`, then `Kept` and the return slot at `F - 8` only, RSP `F - 8`), and the site's
 `priv` that the opening's certificate chooses (none: `fun _ ↦ False`, as `AtXOpen.quietOpen` takes it), `ClaimRunIn.dispatch`'s
 `hJ` (`JobOk`, through `XHead.jobOk`) and `hInv` (`AppendInv`, through `XHead.invView` and `appendInv_agree`). The runtime's state
-`σ'` and the scratches' lines `C.lines` are the head's, the same witnesses as `XHead.way`'s `PoolWay`.
+`σ'` and the scratches' lines `C.lines` are the head's, the same witnesses as `XHead.way`'s `PoolWayNew`.
 
 - `XDrainEntry.arr` (`XDrainK1`): the workers' array at `mW` is the entry's (the pool's memory, which the head kept, `XHead.poolMem`, and the lock,
   the guard and the window do not write). The proof is XorPool's `XDrainEntry.arr` (c6-xlock), here without `XCall`.
 - `XDrainEntry.parkPool` (`XDrainK2`): so each parker word that the wake may write (`Parkers` at `mW`, its address read from the array) is the pool's
   memory at the entry (`parkerOf_congr`, `once_congr`): `XHead.invView`'s `hpark`. XorPool's `XDrainEntry.parkPool`.
 - `XHead.parkOff`: such a parker word is off the `Pool` and the workers' array (`PoolPre.parker`).
-- `XHead.wayView`: `PoolWay rt C m σ' C.lines md.dmem` (`xor_dispatch`'s `hway`) from the head's (`XHead.way`'s witnesses): the
-  lock, the guard, the window, the parker words, the wake's stack and the return slot are none of what `PoolWay` reads, off the
+- `XHead.wayView`: `PoolWayNew rt C m σ' C.lines md.dmem` (`xor_dispatch`'s `hway`) from the head's (`XHead.way`'s witnesses): the
+  lock, the guard, the window, the parker words, the wake's stack and the return slot are none of what `PoolWayNew` reads, off the
   runtime's memory and the GOT slots.
 -/
 
@@ -48,7 +48,7 @@ theorem XHead.parkOff (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {mL m
   have hp := ((h.pool hT).parker i hi ho0).2 _ hin
   rwa [addr_of_sub'] at hp
 
-/-- **The pool's way at `drain`'s call** (`PoolWay`, `xor_dispatch`'s `hway`), for the runtime's state `σ'` and the scratches'
+/-- **The pool's way at `drain`'s call** (`PoolWayNew`, `xor_dispatch`'s `hway`), for the runtime's state `σ'` and the scratches'
 lines `C.lines` of the head (`XHead.way`'s): the window, the wake and the call write the dispatch lock, the guard's slot, the
 window, the started workers' parker words, the wake's stack and the return slot. None is the `Pool`'s word of the workers'
 array or its count, a byte of the array, a static, a vtable's slot, `WORKER_ID`, a word the threads only read or a scratch's
@@ -56,12 +56,12 @@ cell; all are off the runtime's memory and the GOT slots. -/
 theorem XHead.wayView (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {mL mW md0 md : MachineData} {n : Nat}
     (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL) (x : XWin C n mL mW) (w : XWoken C Sw mW md0)
     (hk : Kept md0.dmem md.dmem) (hsm : SameOutside md0.dmem md.dmem (InRange (C.F - 8#64) 8)) :
-    PoolWay rt C m σ' C.lines md.dmem := by
+    PoolWayNew rt C m σ' C.lines md.dmem := by
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit
   have E := h.entry hT .xor
   have PP := h.pool hT
-  have w0 : PoolWay rt C m σ' C.lines mL.dmem :=
+  have w0 : PoolWayNew rt C m σ' C.lines mL.dmem :=
     (((EntrySince.of_resize hP r.start r.loop r.rsz).tls hP r.call r.rt2).head hP r.kept r.same r.rs.rt).way h hT
   have hE : EntrySince rt S C .xor m σ' mL.dmem :=
     ((EntrySince.of_resize hP r.start r.loop r.rsz).tls hP r.call r.rt2).head hP r.kept r.same r.rs.rt

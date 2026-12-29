@@ -20,7 +20,7 @@ mapped, and each started worker's handle its record `C.σ.thr i` (`PoolLive` at 
 
 FIRST MISSING SUPPLIER: the workers' records (`(σ.thr i, threadBytes)`, `0 < i < T`) mapped at `o`. `PoolLive` at the entry puts
 them in the entry's live blocks; carrying them to `o` needs them in the runtime's live blocks there (`EntrySince.live` asks that
-they are not the old chunks' buffer), which `PoolLive` at `o` (`PoolThere.live`, from `PoolWay` past the lock) would give.
+they are not the old chunks' buffer), which `PoolLive` at `o` (`PoolThere.live`, from `PoolWayNew` past the lock) would give.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body

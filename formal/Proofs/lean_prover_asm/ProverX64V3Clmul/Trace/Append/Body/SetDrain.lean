@@ -7,7 +7,7 @@ public import ProverAsm.Runtime.DispatchRt
 # The `SET` table's `.srow` job (x86-64)
 
 `setJob`: `appendJob .srow (slot C.F 96) (Tbl.vt .set) n` (`Tbl.kind .set = .srow`: rows of 16 bytes). `set_vtSlot`: its vtable's
-`call` slot at the window's end is the entry's (`PoolWay.stat`, off the lock's, the guard's and the window's writes).
+`call` slot at the window's end is the entry's (`PoolWayNew.stat`, off the lock's, the guard's and the window's writes).
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
@@ -25,9 +25,9 @@ section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {σ : RtState} {l : Nat → BitVec 64 × Nat}
   {d : DataMem}
 
-/-- **The vtable's `call` slot at the window's end** is the entry's: the `PoolWay` memory `d` has it (`PoolWay.stat`), and the
+/-- **The vtable's `call` slot at the window's end** is the entry's: the `PoolWayNew` memory `d` has it (`PoolWayNew.stat`), and the
 lock, the guard and the window wrote none of it (the `Pool`'s bytes and `F + 160`). -/
-theorem set_vtSlot (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (w : PoolWay rt C m σ l d) {n : Nat}
+theorem set_vtSlot (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (w : PoolWayNew rt C m σ l d) {n : Nat}
     {mL md : MachineData} (hd : mL.dmem = d) (wg : WinG C 160 .set n mL md) :
     WordAt md.dmem (Tbl.vt .set + BitVec.ofNat 64 vtableCall) 8 (Kraken.label! (Tbl.kind .set).trampoline).toBitVec.toNat := by
   refine (h.vt .set).of_agree fun i hi ↦ ?_

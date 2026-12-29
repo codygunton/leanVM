@@ -20,7 +20,7 @@ are none of the `SET` table's or a later table's blocks.
 (`TTab .mul`: `IN_TASK`, `0`, its `RowSet` words, its chunks, their buffer) as at the dispatch's end; the later tables' fixed
 bytes (`mulKr`) as at the entry, not the runtime's, in no live block; the parts' blocks and the later tables' blocks live, their
 bytes as at the entry; what the runtime's state keeps; the frame's words the next table reads; with two threads or more,
-`PoolWay`.
+`PoolWayNew`.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body

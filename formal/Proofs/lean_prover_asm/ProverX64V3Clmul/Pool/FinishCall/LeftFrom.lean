@@ -5,15 +5,15 @@ public import ProverX64V3Clmul.Pool.FinishCall.OutDrops
 /-!
 # What `finish` leaves of the caller's memory (x86-64)
 
-`Left` tells the state after the outputs' drops against `RowSet::append`'s call. Here it is told against `finish`'s start `L567`,
+`LeftOff` tells the state after the outputs' drops against `RowSet::append`'s call. Here it is told against `finish`'s start `L567`,
 for each byte and each block:
 
 - `Mine`: the bytes that `finish` may map, own or give out: the runtime's own bytes and the unmapped ones at `L567`, and the
   regions `rs0` (`steps`, `IN_TASK`, the `RowSet`, the outputs). Each other byte stays mapped, is not the runtime's, and is in no
-  new live block (`Left.off`).
-- each live block that is not in `rs0` is live, a worker's line too (`Left.live0`); a new one is made of `Mine` bytes (`Left.new0`).
-- `Wrote`: the bytes that may differ (`Left.same0`).
-- the workers' lines are those at `L567` (`Left.sameLines`): the append gives no block back that it has not made, and no `SCRATCH`
+  new live block (`LeftOff.off`).
+- each live block that is not in `rs0` is live, a worker's line too (`LeftOff.live0`); a new one is made of `Mine` bytes (`LeftOff.new0`).
+- `Wrote`: the bytes that may differ (`LeftOff.same0`).
+- the workers' lines are those at `L567` (`LeftOff.sameLines`): the append gives no block back that it has not made, and no `SCRATCH`
   cell is a byte that a dispatch writes.
 -/
 
@@ -124,7 +124,7 @@ theorem Here.line_not_dropped {i : Nat} (hi : i < F.T) (hp : 0 < (l2 i).2) : lin
 
 omit hF hC o in
 /-- **A byte of a `SCRATCH` cell is as after the passes.** -/
-theorem Left.cell_same (w : F.Left rt l2 m2 σ' pp m D W σ l d) (hW : ∀ q, W q → FinishCall.stk F.R F.S q) {i : Nat} (hi : i < F.T) {q : BitVec 64}
+theorem LeftOff.cell_same (w : F.LeftOff rt l2 m2 σ' pp m D W σ l d) (hW : ∀ q, W q → FinishCall.stk F.R F.S q) {i : Nat} (hi : i < F.T) {q : BitVec 64}
     (hq : InRange (scratchCell (F.tbs i) F.off) scratchCellBytes q) : d.get? q = m2.get? q := by
   have h := H.pre
   have old := h.cell_old hi hq
@@ -146,16 +146,16 @@ theorem Left.cell_same (w : F.Left rt l2 m2 σ' pp m D W σ l d) (hW : ∀ q, W 
 
 omit hF hC o in
 /-- **The workers' lines are those at `L567`.** -/
-theorem Left.sameLines (w : F.Left rt l2 m2 σ' pp m D W σ l d) (hW : ∀ q, W q → FinishCall.stk F.R F.S q) (hL : F.SameLines l2) (hT : 2 ≤ F.T) :
+theorem LeftOff.sameLines (w : F.LeftOff rt l2 m2 σ' pp m D W σ l d) (hW : ∀ q, W q → FinishCall.stk F.R F.S q) (hL : F.SameLines l2) (hT : 2 ≤ F.T) :
     F.SameLines l := fun i hi ↦
   (SiteG.line_of_cell (H.after.tls i hi).1 ((w.pool hT).tls i hi).1 fun _ hq ↦ w.cell_same H hW hi hq).trans (hL i hi)
 
-variable (w : F.Left rt l2 m2 σ' pp m (F.dropped obl pp b F.L) W σ l d) (hW : ∀ q, W q → FinishCall.stk F.R F.S q) (hL : F.SameLines l2)
+variable (w : F.LeftOff rt l2 m2 σ' pp m (F.dropped obl pp b F.L) W σ l d) (hW : ∀ q, W q → FinishCall.stk F.R F.S q) (hL : F.SameLines l2)
 include w hW hL
 
 omit hF in
 /-- **A worker's line at `L567` is still live.** -/
-theorem Left.line_live {i : Nat} (hi : i < F.T) (hp : 0 < (F.lines i).2) : lineBlock (F.lines i) ∈ σ.live := by
+theorem LeftOff.line_live {i : Nat} (hi : i < F.T) (hp : 0 < (F.lines i).2) : lineBlock (F.lines i) ∈ σ.live := by
   by_cases hT : 2 ≤ F.T
   · have := ((w.pool hT).tls i hi).2.1
     rw [w.sameLines H hW hL hT i hi] at this
@@ -167,18 +167,18 @@ theorem Left.line_live {i : Nat} (hi : i < F.T) (hp : 0 < (F.lines i).2) : lineB
     exact
       { live := H.line_live hi hp
         notSf := fun hs ↦ (H.pre.app_blk (List.mem_append_left _ hs) hq).1 (H.line_rt hi hq)
-        pool := fun _ _ h2 ↦ absurd h2 hT
+        pool := fun h2 ↦ absurd h2 hT
         line := fun h2 ↦ absurd h2 hT }
 
 /-- **A live block at `L567` that is not in `rs0` is still live**, a worker's line too. -/
-theorem Left.live0 {b0 : BitVec 64 × Nat} (h0 : b0 ∈ F.σ.live) (hr : b0 ∉ F.rs0) : b0 ∈ σ.live := by
+theorem LeftOff.live0 {b0 : BitVec 64 × Nat} (h0 : b0 ∈ F.σ.live) (hr : b0 ∉ F.rs0) : b0 ∈ σ.live := by
   by_cases hn : ∀ i < F.T, b0 ≠ lineBlock (F.lines i)
   · by_cases hT : 2 ≤ F.T
     · exact (w.pool hT).live b0 h0 hn hr
     · exact (w.foreign _
         { live := H.blk_live h0 hn fun hs ↦ hr (steps_rs0 hs)
           notSf := fun hs ↦ hr (app_rs0 (List.mem_append_left _ hs))
-          pool := fun _ _ h2 ↦ absurd h2 hT
+          pool := fun h2 ↦ absurd h2 hT
           line := fun h2 ↦ absurd h2 hT } (H.not_dropped hF hC o h0 hr hn)).1
   · simp only [Classical.not_forall, Decidable.not_not] at hn
     obtain ⟨i, hi, e⟩ := hn
@@ -187,7 +187,7 @@ theorem Left.live0 {b0 : BitVec 64 × Nat} (h0 : b0 ∈ F.σ.live) (hr : b0 ∉ 
     exact w.line_live H hC o hW hL hi (Nat.pos_of_mul_pos_left hpos)
 
 /-- **A byte that is not `Mine`** stays mapped, is not the runtime's, and is in no new live block. -/
-theorem Left.off {q : BitVec 64} (hq : ¬ F.Mine q) :
+theorem LeftOff.off {q : BitVec 64} (hq : ¬ F.Mine q) :
     (d.get? q).isSome ∧ ¬ σ.own q ∧ ∀ b0 ∈ σ.live, InRange b0.1 b0.2 q → b0 ∈ F.σ.live := by
   have h := H.pre
   have la : LiveApart σ d := w.rt.2.1
@@ -219,7 +219,7 @@ theorem Left.off {q : BitVec 64} (hq : ¬ F.Mine q) :
             notLate := fun h2 ↦ absurd h2 hT }).2
 
 /-- **A new live block is made of `Mine` bytes.** -/
-theorem Left.new0 {b0 : BitVec 64 × Nat} (hb : b0 ∈ σ.live) (hn : b0 ∉ F.σ.live) {q : BitVec 64} (hq : InRange b0.1 b0.2 q) :
+theorem LeftOff.new0 {b0 : BitVec 64 × Nat} (hb : b0 ∈ σ.live) (hn : b0 ∉ F.σ.live) {q : BitVec 64} (hq : InRange b0.1 b0.2 q) :
     F.Mine q :=
   Classical.byContradiction fun h ↦ hn ((w.off H hF hC o hW hL h).2.2 b0 hb hq)
 
@@ -255,7 +255,7 @@ theorem passes_same (_h : F.FinPre rt) (hF : F.FixOut rt σ1 l1 m1) (hC : F.CntO
     ((hF.bytes q g0).2 fun k hk hs ↦ n3 (.inl ⟨k, hk, hs⟩))
 
 /-- **A byte that `finish` does not write is as at `L567`.** -/
-theorem Left.same0 {q : BitVec 64} (hq : ¬ F.Wrote q) : d.get? q = F.d.get? q := by
+theorem LeftOff.same0 {q : BitVec 64} (hq : ¬ F.Wrote q) : d.get? q = F.d.get? q := by
   have h := H.pre
   refine Eq.trans ?_ (passes_same h hF hC hq)
   obtain ⟨n1, n2, n3, n4⟩ : ¬ F.Mine q ∧ ¬ FinishCall.stk F.R F.S q ∧ ¬ F.PassW q ∧ ¬ F.PoolW q := by
@@ -292,9 +292,9 @@ end FinG
 
 end ProverX64V3Clmul.Pool.FinishCall
 
-#guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.Left.cell_same
-#guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.Left.sameLines
-#guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.Left.live0
-#guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.Left.off
-#guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.Left.new0
-#guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.Left.same0
+#guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.LeftOff.cell_same
+#guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.LeftOff.sameLines
+#guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.LeftOff.live0
+#guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.LeftOff.off
+#guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.LeftOff.new0
+#guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.LeftOff.same0

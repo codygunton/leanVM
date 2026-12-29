@@ -101,7 +101,7 @@ theorem kec_job_head {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Plac
 /-- **From the `KECCAK` table's tasks' end to its `IN_TASK` test and beyond** (x86-64), for a call with `AppendCallSite`, the pinned
 code placed at `K0`, under `malloc`'s and `do_reserve_and_handle`'s contracts: the loop's end (`LoopRt`, `TFrame`, `DoneAt` at the
 runtime `σT`); then the job (`KRaw`) at `POOL`'s test (block 701) with two tasks and two threads at least, or at the inline path
-(`.LRowSetAppend_603`), with two threads or more `PoolWay` for the lines `l`; or a stop. -/
+(`.LRowSetAppend_603`), with two threads or more `PoolWayNew` for the lines `l`; or a stop. -/
 theorem kec_end_pub {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hmal : MallocSpec rt S) (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S)
     (h : AppendCallSite rt S Sw Sd C m) {m0 : MachineData} {σL : RtState} {l : Nat → BitVec 64 × Nat} {st : MachineState}
     (hE : TabEndAt .kec (K0 + b651Offset) rt S C m m0 σL l st) :
@@ -111,7 +111,7 @@ theorem kec_end_pub {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Place
       DoneAt st.data.dmem hv.ptr (C.Q .kec) (C.start .kec) (C.Q .kec).P 0 ∧
       Eventually (step1 Host.exe) (fun st' ↦ (∃ σ hc cp dp dJ,
         KRaw rt S C m σT st.data.dmem σ hc cp dp dJ st'.data ∧ reg st'.data .rsp = C.F ∧ st'.data.df = false ∧
-        ¬ σ.own C.it ∧ (2 ≤ C.T → PoolWay rt C m σ l st'.data.dmem) ∧
+        ¬ σ.own C.it ∧ (2 ≤ C.T → PoolWayNew rt C m σ l st'.data.dmem) ∧
         ((st'.pc = Host.addrOf (K0 + b701Offset) ∧ 2 ≤ (C.Q .kec).idx (C.Q .kec).P 0 ∧ 2 ≤ C.T) ∨
           (st'.pc = Kraken.label! ".LRowSetAppend_603" ∧ ((C.Q .kec).idx (C.Q .kec).P 0 < 2 ∨ C.T < 2)))) ∨ Stp st') st := by
   have hT := kecTab_at hcode

@@ -50,11 +50,11 @@ theorem AtFin.finish_to_drops [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Pr
       ∃ (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (m1 : DataMem) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat)
         (m2 : DataMem) (b : BitVec 64) (σ' : RtState) (pp : BitVec 64) (m : MachineData) (σE : RtState)
         (l : Nat → BitVec 64 × Nat), F.FixOut c.rt σ1 l1 m1 ∧ (F.CntOut c.rt σ1 l1 m1 σ2 l2 m2 b ∧ F.SameLines l2) ∧ AtR c.k 4690 F.R st' ∧
-        F.Left c.rt l2 m2 σ' pp m (F.dropped obl pp b F.L) F.cntW σE l st'.data.dmem ∧
+        F.LeftOff c.rt l2 m2 σ' pp m (F.dropped obl pp b F.L) F.cntW σE l st'.data.dmem ∧
         (∀ r : RowSet, r.WF → RowSetIn F.d F.rows r.toTables →
           RowSetIn st'.data.dmem F.rows (r.append (F.readParts m2)).toTables) ∧
         ∃ (d1 dS : DataMem) (hh : VecHdr), F.Here c.rt σ2 l2 m2 d1 dS σ' hh pp m ∧ (∀ b0 ∈ hh.block 200, b0 ∈ σE.live) ∧
-          BytesAt st'.data.dmem hh.ptr ((F.C σ2 m2).at d1).BE) st := by
+          BytesAt st'.data.dmem hh.ptr ((F.C σ2 m2).at d1).BE ∧ (F.C σ2 m2).StepsAl hh) st := by
   obtain ⟨obl, fx, sb, hF, hx, hc, hpcs, e, o, f, -⟩ := h.finIn h0 S hz
   exact ⟨obl, fx, _, rfl, f, Pool.FinishCall.finish_to_drops hp hpT hpC hpA hpD hpS hpK hpO hpR hpG hdk hd h208 hbud hres hcpy halloc hgrow hmal hres24 htls
     hplt hfree hfreeO hSf hF hx hc hpcs e o h.base.at'.1 h.base.at'.2 h.base.df rfl⟩

@@ -1083,7 +1083,7 @@ theorem append_tasks {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Plac
 
 /-- With two threads or more, what the pool's contract needs of the way from the entry holds at the loop's end. -/
 theorem AtTasksEnd.way {st : MachineState} (h : AtTasksEnd K0 rt S C m st) (hc : AppendCallSite rt S Sw Sd C m)
-    (hT : 2 ≤ C.T) : ∃ σ, PoolWay rt C m σ C.lines st.data.dmem := by
+    (hT : 2 ≤ C.T) : ∃ σ, PoolWayNew rt C m σ C.lines st.data.dmem := by
   obtain ⟨dS, hso, ⟨-, σ, hv, hl, -⟩, -⟩ := h
   exact ⟨σ, hl.way hc hT hso⟩
 

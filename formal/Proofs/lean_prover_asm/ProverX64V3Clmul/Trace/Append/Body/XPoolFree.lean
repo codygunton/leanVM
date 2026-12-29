@@ -45,7 +45,7 @@ theorem XHead.poisonOut (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {mL
   have hF : FrameFit S C.F := hP.frameFit
   have E := h.entry hT .xor
   have PP := h.pool hT
-  have w1 : PoolWay rt C m σ' C.lines md.dmem := r.wayView h hT x w hk hsm
+  have w1 : PoolWayNew rt C m σ' C.lines md.dmem := r.wayView h hT x w hk hsm
   have hE0 : EntrySince rt S C .xor m σ' mL.dmem :=
     ((EntrySince.of_resize hP r.start r.loop r.rsz).tls hP r.call r.rt2).head hP r.kept r.same r.rs.rt
   have hthr : σ'.thr = C.σ.thr := hE0.threads.2

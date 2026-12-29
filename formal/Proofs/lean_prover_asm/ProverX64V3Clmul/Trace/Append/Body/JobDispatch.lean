@@ -14,7 +14,7 @@ the pooled dispatch's call of `drain`:
 
 - `DSrc`: a byte that the table's loop, resize and copy may have taken: the runtime's at the loop's start `σL`, unmapped at `m0`,
   or in a block of the table or the parts. `src_of_fresh`: so is a byte `Fresh` at the resize's start.
-- `tsrc_loose`, `src_apart`: such a byte is `Loose` at the entry (`PoolWay.since` at `σL`), so none of the pool's bytes, off the call's
+- `tsrc_loose`, `src_apart`: such a byte is `Loose` at the entry (`PoolWayNew.since` at `σL`), so none of the pool's bytes, off the call's
   stack, the table's vtable's slot and the threads' read-only words (`EntryOk`); `src_cell`: nor the dispatcher's `WORKER_ID`.
 - `src_off`: in a block live at `σ`, such a byte is off the runtime's state and the scratches of the lines `l` (`OffRt`).
 - `job_readsWhere`, `job_rowWhere`, `job_jWhere`: a job byte is a frame word (`JobFr`) or in a block live at `σ` and
@@ -22,7 +22,7 @@ the pooled dispatch's call of `drain`:
 - `job_rowsApart`, `job_readsOff`, `job_confinedR`, `job_hap`: the rows apart from each other and from `WORKER_ID`, the trampoline's
   reads off both, the claims `Confined` and apart.
 - `job_pool`, `job_poolFree`, `job_room`: the `Pool`'s bytes at `POOL`'s test are the loop's start's, so the pool is between two
-  dispatches there (`PoolWayFree`), with room for the job's tasks.
+  dispatches there (`PoolWayFreeNew`), with room for the job's tasks.
 - `job_viewJob`: `ClaimRunIn.dispatch`'s `hJ` (`JobOk`, through `Opening.jobOk`) and `hInv` (`AppendInv`, `appendInv_agree`).
 
 The `.drow` tables' (`DrowOpenJob`, `DrowDispatch`), the `SET` table's (`SetDispatchJob`) and the `KECCAK` table's (`KecDispatch`) take
@@ -68,12 +68,12 @@ theorem JobFr.wide56 {S : Nat} {F q : BitVec 64} (hF : FrameFit S F) (hq : JobFr
   ∃ i, L.pos 0 ≤ i ∧ i < L.pos L.n ∧ rowReg k L.chunkPtr i q
 
 /-- **What a job's proofs take of its tasks' loop**: the loop from `m0` and `σL` (`LoopRt`), what the table's resize needs there
-(`TabGap`), and with two threads or more `PoolWay` there for the lines `l`, none of them a block of the table or a later one. -/
+(`TabGap`), and with two threads or more `PoolWayNew` there for the lines `l`, none of them a block of the table or a later one. -/
 structure JobLoop [Host] (tb : Tbl) (K : BitVec 64 → Prop) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σT : RtState)
     (dT : DataMem) (m0 : MachineData) (σL : RtState) (hv : VecHdr) (l : Nat → BitVec 64 × Nat) : Prop where
   loop : LoopRt rt S m0 σL m0.dmem C.F (PartsBytes tb.H (C.Q tb)) (fun _ ↦ False) [] σT hv dT
   gap : TabGap tb S C m m0 σL K
-  way : 2 ≤ C.T → PoolWay rt C m σL l m0.dmem ∧ LinesOff C l tb
+  way : 2 ≤ C.T → PoolWayNew rt C m σL l m0.dmem ∧ LinesOff C l tb
 
 theorem TLoopEndAt.jobLoop [Host] {tb : Tbl} {K : BitVec 64 → Prop} {rt : Runtime} {S : Nat} {C : CallG} {m : MachineData}
     {σT : RtState} {dT : DataMem} {m0 : MachineData} {σL : RtState} {hv : VecHdr} {l : Nat → BitVec 64 × Nat}
@@ -104,11 +104,11 @@ theorem src_of_fresh (hE : JobLoop tb K rt S C m σT d0 m0 σL hv l) {q : BitVec
     exact (hE.loop.none_entry hn').elim .inl fun h ↦ .inr (.inl h)
   · exact .inr (.inr ⟨b, List.mem_append_left _ (CallG.buf_sfBlk hb), hin⟩)
 
-/-- **A `DSrc` byte is `Loose` at the entry**: `PoolWay.since` at `σL`, `m0`. -/
+/-- **A `DSrc` byte is `Loose` at the entry**: `PoolWayNew.since` at `σL`, `m0`. -/
 theorem tsrc_loose (hT : 2 ≤ C.T) (hE : JobLoop tb K rt S C m σT d0 m0 σL hv l) {q : BitVec 64}
     (hq : DSrc tb C m0 σL q) :
     Loose C.σ C.T C.lines C.regs m.dmem q := by
-  have w0 : PoolWay rt C m σL l m0.dmem := (hE.way hT).1
+  have w0 : PoolWayNew rt C m σL l m0.dmem := (hE.way hT).1
   rcases hq with ho | hn | ⟨b, hb, hin⟩
   · exact w0.since.own q ho
   · refine Classical.byContradiction fun hL ↦ ?_
@@ -172,7 +172,7 @@ theorem src_off (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T)
   have hP := h.toAppendCallPre
   have hl := hE.loop
   have g := hE.gap
-  have w0 : PoolWay rt C m σL l m0.dmem := (hE.way hT).1
+  have w0 : PoolWayNew rt C m σL l m0.dmem := (hE.way hT).1
   have mb : ∀ {b' : BitVec 64 × Nat}, b' ∈ C.sfBlk tb ++ C.Bp → b' ∈ C.sfBlks ++ C.Bp := fun hb' ↦
     (List.mem_append.mp hb').elim (fun h1 ↦ List.mem_append_left _ (CallG.mem_sfBlks h1)) (List.mem_append_right _)
   refine ⟨fun ho ↦ ?_, GotApart.mono (hrt.2.2.2.1 _ hb) fun p hp ↦ by rw [eq_of_inRange_one hp]; exact hin,
@@ -381,12 +381,12 @@ theorem job_pool {W : BitVec 64 → Prop} (h : AppendCallSite rt S Sw Sd C m) (h
   · have hw' : InRange (C.sf + BitVec.ofNat 64 tb.H) 24 q := hh
     exact nL (.inr ⟨_, List.mem_cons_self, Tbl.hdr_rows hP.sfNw tb (inRange_le hw' (by omega))⟩)
 
-/-- **The pool between two dispatches at `POOL`'s test** (`PoolWayFree`), from the same at the tasks' loop's start and `PoolWay` for the
+/-- **The pool between two dispatches at `POOL`'s test** (`PoolWayFreeNew`), from the same at the tasks' loop's start and `PoolWayNew` for the
 job's runtime. -/
 theorem job_poolFree {W : BitVec 64 → Prop} (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T)
     (hE : JobLoop tb K rt S C m σT d0 m0 σL hv l) (hW : ∀ q, W q → low C.F S q) {md : MachineData}
-    (r : JobMem tb K W rt S C m σT d0 σ hc cp dp dJ md) (wf : PoolWayFree rt C m σL l m0.dmem)
-    (w : PoolWay rt C m σ l md.dmem) : PoolWayFree rt C m σ l md.dmem :=
+    (r : JobMem tb K W rt S C m σT d0 σ hc cp dp dJ md) (wf : PoolWayFreeNew rt C m σL l m0.dmem)
+    (w : PoolWayNew rt C m σ l md.dmem) : PoolWayFreeNew rt C m σ l md.dmem :=
   wf.keep w fun q hq ↦ (job_pool h hT hE hW r q hq).1
 
 /-- **The counter's room for a job's tasks**: at most `2 ^ 58` tasks (the tasks' `Vec`), fewer than `2 ^ 61` workers. -/

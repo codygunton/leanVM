@@ -50,7 +50,8 @@ structure FinEndAt [Host] (c : Ctx) (F : FinG) (sb : BitVec 64 → Prop) (obl : 
   cnt : (F.holed F.d).CntOut (holeRt c.rt F.d) σ1 l1 m1 σ2 l2 m2 b
   lines : (F.holed F.d).SameLines l2
   here : (F.holed F.d).Here (holeRt c.rt F.d) σ2 l2 m2 d1 dS σ' hh pp m
-  left : (F.holed F.d).Left (holeRt c.rt F.d) l2 m2 σ' pp m ((F.holed F.d).dropped obl pp b (F.holed F.d).L) (F.holed F.d).cntW
+  stepsAl : ((F.holed F.d).C σ2 m2).StepsAl hh
+  left : (F.holed F.d).LeftOff (holeRt c.rt F.d) l2 m2 σ' pp m ((F.holed F.d).dropped obl pp b (F.holed F.d).L) (F.holed F.d).cntW
     (withHole σE F.d) l d'
   rt : RtAt c.rt σE d'
   hole : ∀ p, InHole p → (F.d.get? p).isNone → (d'.get? p).isNone
@@ -82,7 +83,7 @@ variable [Host] {c : Ctx} {F : FinG} {sb : BitVec 64 → Prop} {obl : Nat → Li
 
 /-- **The state after `finish` against its start.** -/
 theorem FinEndAt.finLeft (E : FinEndAt c F sb obl σ1 l1 m1 σ2 l2 m2 b σ' pp m d1 dS hh σE l d') : F.FinLeft σE d' :=
-  FinG.FinLeft.unhole (FinG.Left.finLeft E.here E.fix E.cnt E.heap.hole E.ent.hole E.left E.lines)
+  FinG.FinLeft.unhole (FinG.LeftOff.finLeft E.here E.fix E.cnt E.heap.hole E.ent.hole E.left E.lines)
 
 end
 

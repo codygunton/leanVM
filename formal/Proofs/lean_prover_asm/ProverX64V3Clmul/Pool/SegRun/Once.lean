@@ -54,7 +54,7 @@ theorem near_hole (h : F.PassCtx rt) {d : DataMem} (hd : F.Near d) (hh : HoleUnm
 /-- **The segments' job runs** (see the module's docstring). `hn0`: there is a segment. `hhu`: no byte of the hole is data memory. `hew`: the GOT slot of
 `__errno_location` does not wrap around. `hrun`: each claim's confined walk, and what the job shows of its bytes and of the cell, at each memory with the job
 published. -/
-theorem cell_runs (hd : DrainSpecMachine rt F.Sd F.cell F.off) (h : F.PassCtx rt) (hj : F.JobPre (cellJob n J Rd Wr W O)) (hn0 : 0 < n) (hT : 2 ≤ F.T)
+theorem cell_runs (hd : DrainSpecMachine rt F.Sd F.cell F.off) (h : F.PassCtx rt) (hj : F.JobPreWide (cellJob n J Rd Wr W O)) (hn0 : 0 < n) (hT : 2 ≤ F.T)
     (hhu : HoleUnmapped F.d) (hew : NoWrap (gotAddr "__errno_location") 8) {ids : Prop} (hnw : ids → ∀ w < F.T, NoWrap (F.tbs w + addrOf workerIdDtpoffLabel) 8)
     {stop : MachineState → Prop} (hrun : ∀ m : MachineData, F.Pub (cellJob n J Rd Wr W O) 16 e m.dmem → rspOf m = F.R - 8#64 → reg m .rdi = F.p →
       ClaimRunOnce O rt F.Sd F.T F.tbs ids (F.jobOf (cellJob n J Rd Wr W O)) F.cell J (fun _ ↦ Rd) W Q N stop m.dmem ∧

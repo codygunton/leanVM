@@ -11,7 +11,7 @@ public import ProverX64V3Clmul.Trace.Append.Body.XPoolDrop
 `.LBB507_95` with the release's writes and the pool contract's `DrainEnd` of the view to `out`'s memory; there `XHead.poolDrop`
 (the fix-up, then `dst`'s and the tasks' frees under `free`'s contract `hfree`) reaches `.LBB507_105`. The runtime's state of the
 frees is `DrainEnd`'s `σ2`. One witness chain: the window and the wake of `AtXOpen.winW` for the same `r`, `x`, the view
-`xview` of the same `o`, the `DrainEnd` the one `xor_release'` keeps. `PoolWay` at `σ2` is not claimed.
+`xview` of the same `o`, the `DrainEnd` the one `xor_release'` keeps. `PoolWayNew` at `σ2` is not claimed.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body

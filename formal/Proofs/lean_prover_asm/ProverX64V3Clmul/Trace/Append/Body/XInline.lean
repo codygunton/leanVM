@@ -91,12 +91,12 @@ theorem XHead.of_regs {dS dT dJ d2 : DataMem} {σT σ σ' : RtState} {hv hc : Ve
     hd ▸ r.words, hd ▸ r.tasks, hd ▸ r.tlive, hd ▸ r.saved, hbx.trans r.rbx, h13.trans r.r13, h15.trans r.r15⟩
 
 theorem AtXTask0.way {st : MachineState} (r : AtXTask0 rt S C m st) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) :
-    ∃ σ, PoolWay rt C m σ C.lines st.data.dmem := by
+    ∃ σ, PoolWayNew rt C m σ C.lines st.data.dmem := by
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, hx, -⟩ := r
   exact XHead.way hx h hT
 
 theorem AtXNone.way {st : MachineState} (r : AtXNone rt S C m st) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) :
-    ∃ σ, PoolWay rt C m σ C.lines st.data.dmem := by
+    ∃ σ, PoolWayNew rt C m σ C.lines st.data.dmem := by
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, hx⟩ := r
   exact XHead.way hx h hT
 

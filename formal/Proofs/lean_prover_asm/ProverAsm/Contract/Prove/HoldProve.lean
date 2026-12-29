@@ -83,11 +83,11 @@ def CpuProveEnd (C : Callees (EntryTypes Trace Block)) (rt : Runtime) (S : Nat) 
   RtPostW rt S σ σ' (InRange res 296) m m' ∧ m'.df = false ∧ KeepsLivePos σ σ' ∧
     CpuProvePost C x program ρ res σ m σ' m'.dmem
 
-/-- **`cpu::prove`'s entry for a call that holds `H`**: `CpuProvePre`, `HeldAt`, the held bytes off the call's objects,
+/-- **`cpu::prove`'s entry for a call that holds `H`**: `CpuProvePreGot`, `HeldAt`, the held bytes off the call's objects,
 and no hidden block one of the program's or of the witness's. -/
 def CpuProveHeldPre (H : HoldSet) (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState) (x : Input)
     (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (ρ : Nat) (m : MachineData) : Prop :=
-  CpuProvePre PR rt S σ x program bl ρ m ∧ HeldAt H S σ m ∧
+  CpuProvePreGot PR rt S σ x program bl ρ m ∧ HeldAt H S σ m ∧
     OffObjs H.F [(reg m .rdi, 296), (reg m .rsi, 216), (reg m .r8, 48)] ∧ (∀ b ∈ bl, b ∉ H.L) ∧
     ∃ wbl, WitnessIn PR m.dmem (reg m .rdx).toNat program.decoded.witness wbl ∧
       ∀ b ∈ wbl, (b ∈ σ.live ∧ b ∉ H.L) ∧ ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)

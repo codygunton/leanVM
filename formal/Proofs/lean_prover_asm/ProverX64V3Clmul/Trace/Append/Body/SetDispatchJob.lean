@@ -15,11 +15,11 @@ public import ProverX64V3Clmul.Trace.Append.Body.SetDrop
 - `SPool.raw`: the job at `POOL`'s test (`SRaw`), from `SPool`'s own job witnesses.
 - `SOpened`: what holds at the contract's view `sview K0 C Sd o` for the one opening `o`, on explicit job witnesses: the tasks'
   loop's end (`SLoopEndAt`), `POOL`'s test (`SPool`) and the job there (`SRaw`, `SPool`'s own witnesses: the runtime `σ`, the
-  chunks `cp`, `dst` at `dp`), the view's memory against `POOL`'s test's, `PoolWay` at the view, its RSP and RDI, its poison bytes.
+  chunks `cp`, `dst` at `dp`), the view's memory against `POOL`'s test's, `PoolWayNew` at the view, its RSP and RDI, its poison bytes.
 - `SDispatched`: the one dispatch's result at the wait's `out`, on the same witnesses: the release's start (`SOut`), the workers'
   array (`Woken`), `Pool::entry` closed (`Waited`) and the contract's `DrainEnd` to the runtime `σ2` and the lines `l2`.
 - `AtSOpen.dispatch`: both, from `AtSOpen`, with the bytes that the release tests (`XVals`: the result mutex and the payload by
-  `PoolWayFree.result`). `Srow.trampoline_in` (for `tLayout .set`) and `ClaimRunIn.dispatch` are applied here once, on
+  `PoolWayFreeNew.result`). `Srow.trampoline_in` (for `tLayout .set`) and `ClaimRunIn.dispatch` are applied here once, on
   `set_opening`'s `Opening`, `job_viewJob`'s `JobOk` and invariant, `job_confinedR` and `job_hap`.
 
 The trust boundary: `DrainEnd` and `Woken` are the pool's contract's (`DrainSpecMachine`).
@@ -37,7 +37,7 @@ variable [Host]
 
 /-- **The `SET` table's opening `o` with its job**, at the contract's view `sview K0 C Sd o` of `drain`'s call: the tasks' loop's
 end, `POOL`'s test `st` and the job there; the view's memory keeps `st`'s mapped and is `st`'s but for the `Pool`, the return slot
-at `F - 8` and the guard's word at `F + 160`; `PoolWay` at the view for the job's runtime `σ` and the loop's lines `l`; RSP and
+at `F - 8` and the guard's word at `F + 160`; `PoolWayNew` at the view for the job's runtime `σ` and the loop's lines `l`; RSP and
 RDI; the dispatch lock's poison byte `0` and the result mutex free there. -/
 structure SOpened (K0 : Nat) (rt : Runtime) (S Sd : Nat) (C : CallG) (m : MachineData) (σT : RtState) (d0 : DataMem)
     (m0 : MachineData) (σL : RtState) (hv : VecHdr) (l : Nat → BitVec 64 × Nat) (st : MachineState) (σ : RtState) (hc : VecHdr)
@@ -48,7 +48,7 @@ structure SOpened (K0 : Nat) (rt : Runtime) (S Sd : Nat) (C : CallG) (m : Machin
   kept : Kept st.data.dmem (sview K0 C Sd o).dmem
   same : ∀ q, ¬ InRange C.p ProverAsm.Runtime.poolBytes q → ¬ InRange (C.F - 8#64) 8 q → ¬ InRange (slot C.F 160) 8 q →
     (sview K0 C Sd o).dmem.get? q = st.data.dmem.get? q
-  way : PoolWay rt C m σ l (sview K0 C Sd o).dmem
+  way : PoolWayNew rt C m σ l (sview K0 C Sd o).dmem
   rsp : rspOf (sview K0 C Sd o) = C.F - 8#64
   rdi : reg (sview K0 C Sd o) .rdi = C.p
   poison : WordAt (sview K0 C Sd o).dmem (C.p + BitVec.ofNat 64 540) 1 0

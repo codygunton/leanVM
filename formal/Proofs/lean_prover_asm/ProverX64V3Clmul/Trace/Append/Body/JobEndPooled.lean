@@ -32,7 +32,7 @@ theorem jobDone_pooled (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE 
     (hKv : Kept md.dmem mv.dmem)
     (hsv : ∀ q, ¬ InRange C.p ProverAsm.Runtime.poolBytes q → ¬ InRange (C.F - 8#64) 8 q → ¬ InRange (slot C.F gs) gn q →
       mv.dmem.get? q = md.dmem.get? q)
-    (hway : PoolWay rt C m σ ln mv.dmem) (hrsp : rspOf mv = C.F - 8#64) (hrdi : reg mv .rdi = C.p)
+    (hway : PoolWayNew rt C m σ ln mv.dmem) (hrsp : rspOf mv = C.F - 8#64) (hrdi : reg mv .rdi = C.p)
     (hjob : job.tasks = (tLayout tb C hv dp cp).n) {dout : DataMem} {σ2 : RtState} {l2 : Nat → BitVec 64 × Nat}
     (hD : DrainEnd Sd C.T job 0 (appendEff tb.kind cp (tLayout tb C hv dp cp).bytes (tLayout tb C hv dp cp).pos
       (tLayout tb C hv dp cp).len (tLayout tb C hv dp cp).n) (LateFree σ C.wp C.T C.tbs) rt σ C.tbs C.off ln mv
@@ -118,7 +118,7 @@ theorem jobDone_pooled (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE 
       notLive := fun q hm ho hn ↦ notLive2 (nrt hm ho (r.offLine h hE hn hT)) hn
       live := fun b hb hne ↦ hlive2 b hb fun i hi e ↦ hne hT i hi (linePos hb e) e.symm
       lines := fun _ b hb hne i hi _ ↦ newLines_ne la hKv hlines2 (fun j hj hp ↦ (hway.tls j hj).2.1 hp) hb hne i hi
-      way := fun _ ↦ PoolWay.of_release h hT (job_wayOut h hT hE.jobLoop r.a r.job hway hrsp hrdi hjob hD hwk) hR.kept hR.same
+      way := fun _ ↦ PoolWayNew.of_release h hT (job_wayOut h hT hE.jobLoop r.a r.job hway hrsp hrdi hjob hD hwk) hR.kept hR.same
         fun q hq ↦ by
           have pnw : NoWrap C.p ProverAsm.Runtime.poolBytes := (h.pool hT).pool.2.2.2.1
           unfold NoWrap ProverAsm.Runtime.poolBytes at pnw

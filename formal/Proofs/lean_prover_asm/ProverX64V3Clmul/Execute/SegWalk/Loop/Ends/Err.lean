@@ -142,7 +142,7 @@ theorem group_run (hpl : NativeRustcX64.Placed SegmentsSegment.code k) (hX : Exi
   set sz := rowBytes t with hsz
   have hgf : grpFree s g = x.chunks.flatMap (·.1.block sz) ++ x.outer.block 24 := rfl
   -- The table's words in the frame, and its chunks' headers.
-  have hrow : RowTableAt me.dmem (c.R + BitVec.ofNat 64 (rowsOff t)) x := hon.held.rows.tables t ht
+  have hrow : RowTableAt me.dmem (c.R + BitVec.ofNat 64 (rowsOff t)) x := (hon.held.rows.tables t ht).toRowTableAt
   have hslot : errSlot g = rowsOff t + 8 := errSlot_eq g hg
   have hro : rowsOff t + 32 ≤ 1456 := by
     have : ∀ t < 6, rowsOff t + 32 ≤ 1456 := by decide

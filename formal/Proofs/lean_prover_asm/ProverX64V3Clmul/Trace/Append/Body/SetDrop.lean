@@ -11,7 +11,7 @@ public import ProverX64V3Clmul.Trace.Append.Body.SetClear
 After the `SET` table's dispatch (`AtSCleared`, directive 43 of `setEndSeg`, directive 2 of `setDropSeg`: `cmpq $0, 104(%rsp)`),
 `RowSet::append` frees `dst` and the tasks' `Vec` (blocks 387 to 391, `setDropSeg`) with the `XOR` table's code
 (`setDropCode`). `append_sdrop` is `tab_drop_at` (`TabFrees.lean`) for the `SET` table: its resize keeps `setKr`, its job's head
-writes `sJobW` (`SRaw.toT`), its loop's end is `SLoopEndAt` for the lines `l`; `PoolWay` is kept for `l`.
+writes `sJobW` (`SRaw.toT`), its loop's end is `SLoopEndAt` for the lines `l`; `PoolWayNew` is kept for `l`.
 
 - `append_sdrop`: from `AtSCleared` to `.LRowSetAppend_321` (`AtSDropped`), each free unless its capacity is `0`.
 - `SInline.next`: the inline path from its entry to the next table's entry (`NextAt .set .deref`).
@@ -92,13 +92,13 @@ theorem SInline.next (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m
 /-- **From the `SET` table's tasks' end through its frees on the inline path** (x86-64): from `SetEndAt` for the lines `l`, for
 a call with `AppendCallSite`, the pinned code placed at `K0`, under `malloc`'s, `do_reserve_and_handle`'s and `free`'s
 contracts: with fewer than two tasks or threads, to `.LRowSetAppend_321` (`AtSDropped`, the next table's entry); or `POOL`'s
-test (`SPool`, an end cut), with two threads or more `PoolWay` at the job's runtime; or a stop. -/
+test (`SPool`, an end cut), with two threads or more `PoolWayNew` at the job's runtime; or a stop. -/
 theorem set_end_drop {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hmal : MallocSpec rt S)
     (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) (hfree : FreeSpec rt S) (h : AppendCallSite rt S Sw Sd C m)
     {m0 : MachineData} {σL : RtState} {l : Nat → BitVec 64 × Nat} {st : MachineState} (hE : SetEndAt K0 rt S C m m0 σL l st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtSDropped K0 rt S C m m0 l st' ∨
       (∃ σT d0 σ, SPool K0 rt S m (setKr C m) (tblCtx C .set σT d0) C.T σ st' ∧
-        (2 ≤ C.T → PoolWay rt C m σ l st'.data.dmem)) ∨ Stp st') st := by
+        (2 ≤ C.T → PoolWayNew rt C m σ l st'.data.dmem)) ∨ Stp st') st := by
   refine (set_end_clear (Stp := Stp) hcode hmal hres h hE).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | h1 | h1
   · exact (append_sdrop hcode h hfree h1).mono fun _ h' ↦ .inl h'

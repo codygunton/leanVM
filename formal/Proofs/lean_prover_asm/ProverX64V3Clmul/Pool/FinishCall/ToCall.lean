@@ -202,7 +202,7 @@ theorem smem_start {it : BitVec 64} {Sa : Nat} {rows : BitVec 64}
     rwa [BitVec.add_zero] at this
   refine ⟨hfix1.rt0, fun q ho ↦ (hb q).mpr (.inl ho), fun b hb' _ ↦ hb', hdr1, hfix1.blk0, h.cap63,
     fun q hq ↦ .inr (.inr hq), ?_, by simp only [lanesBytes, List.append_nil]; exact h.blen,
-    fun q _ hq ↦ hq, fun q _ ↦ rfl, fun b hb ↦ .inl hb, ⟨rfl, rfl⟩, .inl rfl⟩
+    fun q _ hq ↦ hq, fun q _ ↦ rfl, fun b hb ↦ .inl hb, ⟨rfl, rfl⟩⟩
   show BytesAt d1 C.h0.ptr (C.B0 ++ [])
   rw [List.append_nil]
   refine fun i hi ↦ (hs1 _ fun hin ↦ ?_).trans (h.bytes i hi)
@@ -310,7 +310,7 @@ theorem rest_start (hp : Placed code k) {it : BitVec 64} {Sa : Nat} {rows : BitV
       rw [hd]; exact hw)
     refine .done _ ⟨d1, hk1, hs1, hz1, rfl, hm1.df.trans hdf, .inr ⟨Nat.pos_of_ne_zero hL0, hpc1,
       (hm1.regs .rsp _ s1sp).trans ((renv_rsp hrsp).symm.trans hrsp), ?_, hm1.df.trans hdf,
-      C.σ0, C.h0, ?_, ?_, ?_⟩⟩
+      C.σ0, C.h0, ?_, ?_, ?_, .inl rfl⟩⟩
     · refine (hm1.regs .r15 _ s1r15).trans ?_
       rw [hbase]
       show C.base = C.base + BitVec.ofNat 64 (584 * 0)
@@ -394,7 +394,7 @@ theorem to_call {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed code 
     (hrax : reg st.data .rax = it) (hdf : st.data.df = false) (hd : st.data.dmem = C.d0) :
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ (st'.pc = Kraken.label! rowSetAppendL ∧
       retOf st'.data = Host.addrOf (k + 4669) ∧ ∃ (d1 : DataMem) (σ : RtState) (hh : VecHdr) (pp : BitVec 64)
-        (d : DataMem), Kept C.d0 d1 ∧ SameOutside C.d0 d1 (InRange it 1) ∧ WordAt d1 it 1 0 ∧
+        (d : DataMem), Kept C.d0 d1 ∧ SameOutside C.d0 d1 (InRange it 1) ∧ WordAt d1 it 1 0 ∧ C.StepsAl hh ∧
         CallMem rt C rows pp d1 σ hh d st'.data)) st := by
   refine Eventually.bind (rest_start hp h hpc hrsp hrax hdf hd) fun st1 ⟨d1, hk1, hs1, hz1, hd1, hdf1, hbr⟩ ↦ ?_
   have hfix1 := h.fixAt hk1 hs1
@@ -408,7 +408,7 @@ theorem to_call {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed code 
       show C.B0 ++ lanesBytes d1 C.ln C.nl C.L = _
       rw [hL0]
     exact (call_step hp h hk1 hs1 (σ := C.σ0) (hh := C.h0) (pp := BitVec.ofNat 64 8) hpc1 (by rw [e1, e2, hd1]; exact hs) (fun h' ↦ absurd hL0 h') (fun _ ↦ rfl) hrsp1 hdf1
-      hrbx1).mono fun s ⟨g1, g2, g3⟩ ↦ .inr ⟨g1, g2, d1, _, _, _, _, hk1, hs1, hz1, g3⟩
+      hrbx1).mono fun s ⟨g1, g2, g3⟩ ↦ .inr ⟨g1, g2, d1, _, _, _, _, hk1, hs1, hz1, .inl rfl, g3⟩
   · -- The steps loop and the parts.
     refine Eventually.bind (steps_loop (Stp := Stp) hp hfix1 hres hcpy C.L 0 st1 (Nat.zero_add _) hL0 hat) fun st2 h2 ↦ ?_
     rcases h2 with hs2 | hd2
@@ -420,12 +420,12 @@ theorem to_call {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed code 
         word_at hs1 (fun i hi ↦ h.itOff.itNe _ (.inl (hF.win_stk ho (by decide) (inRange_add (by decide) hi)))) hw
       exact ⟨fw (by decide) h.pf.wL, fw (by decide) h.pf.wBase, fw (by decide) h.pf.wMask, h.pf.L55, h.pf.sa⟩
     refine Eventually.bind (parts_spec (Stp := Stp) hp hdk hfix1 pf1 halloc hL0 hd2) fun st3 h3 ↦ ?_
-    rcases h3 with hs3 | ⟨hdf3, σ, hh, pp, hfe⟩
+    rcases h3 with hs3 | ⟨hdf3, σ, hh, pp, hsal, hfe⟩
     · exact .done _ (.inl hs3)
     unfold FillEnd at hfe
     obtain ⟨hpc3, hrsp3, hrbx3, hpm⟩ := hfe
     exact (call_step hp h hk1 hs1 hpc3 hpm.sm (fun _ ↦ hpm) (fun h' ↦ absurd h' (Nat.pos_iff_ne_zero.mp hL0)) hrsp3 hdf3
-      hrbx3).mono fun s ⟨g1, g2, g3⟩ ↦ .inr ⟨g1, g2, d1, _, _, _, _, hk1, hs1, hz1, g3⟩
+      hrbx3).mono fun s ⟨g1, g2, g3⟩ ↦ .inr ⟨g1, g2, d1, _, _, _, _, hk1, hs1, hz1, hsal, g3⟩
 
 end
 

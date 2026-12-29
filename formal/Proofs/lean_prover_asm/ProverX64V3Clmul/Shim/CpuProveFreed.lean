@@ -88,7 +88,7 @@ The blocks that it frees or hands on (`ProveExecutionFreedPost`) were handed out
 new for `cpu::prove`'s caller. -/
 theorem okRunFreed_step_and {rt0 : Runtime} {B : List HeapBlock → List HeapBlock → Prop} {G : Prop} {Stp : MachineState → Prop} (hp : Placed code k)
     (hpe : ProveExecutionFromAnd B S G Stp σ0 m0 PR C XR rt Sc x program bl (reg m0 .r9).toNat)
-    (hS : Sc + frameSize ≤ S) (hpre : CpuProvePre PR rt0 S σ0 x program bl (reg m0 .r9).toNat m0)
+    (hS : Sc + frameSize ≤ S) (hpre : CpuProvePreGot PR rt0 S σ0 x program bl (reg m0 .r9).toNat m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (Out σ0 S m0) NoH okRun (OkP B XR C rt σ0 m0 x program) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH (tail 67)
@@ -345,7 +345,7 @@ theorem okRunFreed_step_and {rt0 : Runtime} {B : List HeapBlock → List HeapBlo
 /-- **From an `Execution`** (directive 34) to the return of `prove_execution` (67). -/
 theorem okRunFreed_step {B : List HeapBlock → List HeapBlock → Prop} {Stp : MachineState → Prop} (hp : Placed code k)
     (hpe : ProveExecutionFrom Stp σ0 m0 PR C XR rt Sc x program bl (reg m0 .r9).toNat)
-    (hS : Sc + frameSize ≤ S) (hpre : CpuProvePre PR rt S σ0 x program bl (reg m0 .r9).toNat m0)
+    (hS : Sc + frameSize ≤ S) (hpre : CpuProvePreGot PR rt S σ0 x program bl (reg m0 .r9).toNat m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (Out σ0 S m0) NoH okRun (OkP B XR C rt σ0 m0 x program) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH (tail 67)
@@ -361,7 +361,7 @@ theorem cpu_prove_freed_from [Host] {Trace Block : Type} {k : Nat} (hp : Placed 
     {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {XR : ExecRepr Trace Block}
     {rt : Runtime} {S Sc : Nat} {x : Input} {σ0 : RtState} {m0 : MachineData}
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat}
-    (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) {Stp : MachineState → Prop}
+    (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) {Stp : MachineState → Prop}
     (hex : ExecuteWithFrom S Stp σ0 m0 PR C XR rt Sc x)
     (hpe : ProveExecutionFrom Stp σ0 m0 PR C XR rt Sc x program bl ρ) (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc)
     (hS : Sc + 1024 ≤ S) :

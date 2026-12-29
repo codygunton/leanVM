@@ -137,13 +137,13 @@ theorem finish_to_drops_hole [Host] {k kt kc ka kd ks kk ko kr kg kE kR kF : Nat
         (m2 : DataMem) (b : BitVec 64) (σ' : RtState) (pp : BitVec 64) (m : MachineData) (σE : RtState)
         (l : Nat → BitVec 64 × Nat), (F.holed F.d).FixOut (holeRt rt F.d) σ1 l1 m1 ∧
         ((F.holed F.d).CntOut (holeRt rt F.d) σ1 l1 m1 σ2 l2 m2 b ∧ F.SameLines l2) ∧ AtR k 4690 F.R st' ∧
-        (F.holed F.d).Left (holeRt rt F.d) l2 m2 σ' pp m (F.dropped obl pp b F.L) F.cntW (withHole σE F.d) l st'.data.dmem ∧
+        (F.holed F.d).LeftOff (holeRt rt F.d) l2 m2 σ' pp m (F.dropped obl pp b F.L) F.cntW (withHole σE F.d) l st'.data.dmem ∧
         RtAt rt σE st'.data.dmem ∧
         (∀ r : RowSet, r.WF → RowSetIn F.d F.rows r.toTables →
           RowSetIn st'.data.dmem F.rows (r.append (F.readParts m2)).toTables) ∧
         ∃ (d1 dS : DataMem) (hh : VecHdr), (F.holed F.d).Here (holeRt rt F.d) σ2 l2 m2 d1 dS σ' hh pp m ∧
           (∀ b0 ∈ hh.block 200, b0 ∈ σE.live) ∧
-          BytesAt st'.data.dmem hh.ptr (((F.holed F.d).C σ2 m2).at d1).BE) st := by
+          BytesAt st'.data.dmem hh.ptr (((F.holed F.d).C σ2 m2).at d1).BE ∧ ((F.holed F.d).C σ2 m2).StepsAl hh) st := by
   have hsd : F.Sd + 128 ≤ F.Sap := h.stack.sd
   have hmal := malloc_hole (d0 := F.d) hmalSd
   have hre := realloc_hole (d0 := F.d) hreSd

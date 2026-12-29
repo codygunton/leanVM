@@ -103,7 +103,7 @@ theorem mret_pm (hU : Under ρ k r.ctx) (P : r.Loc) (hTr : r.T = keccakT) (hPM :
         have h2 := (ProverX64V3Clmul.Runtime.inRange_iff hnwA).1 hp
         rw [eX] at h1; rw [eA'] at h2; omega
       · exact H.not_frame P hb hy hin (hXfr p h)
-  have hTa1 : RowTableAt st1.data.dmem r.tA r.xT := rowTableAt_agree (t := r.t) hTa fun p hp ↦
+  have hTa1 : RowTableAl st1.data.dmem r.tA r.xT := rowTableAt_agree (t := r.t) hTa fun p hp ↦
     hkeepT p (hp.imp id fun ⟨y, hy, hin⟩ ↦ ⟨y, List.mem_append_left _ hy, hin⟩)
   -- the registers
   have hrdi1 : reg st1.data .rdi = r.tA := by

@@ -60,7 +60,7 @@ theorem fixRun_off (d : DataMem) {q : BitVec 64} (hq : ¬ F.FixWrites q) : (F.fi
   exact Fixups.tasks_same F.fx (F.fixF fun _ ↦ False) _ d q hq
 
 /-- **The fixups' job, for the pool.** -/
-theorem FixPre.job (hx : F.FixPre sb) (h : F.FinPre rt) : F.JobPre (F.fixJob sb) where
+theorem FixPre.job (hx : F.FixPre sb) (h : F.FinPre rt) : F.JobPreWide (F.fixJob sb) where
   at_ q hq := (fixF_J hq).imp (fun hq ↦ by
     have ha := h.env_above hq
     have hh := h.stack.frame.hi

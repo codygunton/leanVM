@@ -53,7 +53,6 @@ theorem rowTableAt_empty {d : DataMem} {a : BitVec 64} (h0 : WordAt d a 8 0)
   lens i hi := absurd hi (by simp [emptyRowTable])
   nChunks := rfl
   cap := by decide
-  align := ⟨by decide, fun _ h ↦ absurd h List.not_mem_nil⟩
 
 /-- A 4-byte word, the low half of an 8-byte one below `2^32`. -/
 theorem wordAt_four {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 v) (hv : v < 2 ^ 32) :

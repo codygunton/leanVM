@@ -74,6 +74,7 @@ structure Opened [Kraken.Labels] (K : WalkKit GPow) (LK : LoopKit) (S : Nat) (σ
   hsCap : hs.cap.toNat < 2 ^ 63
   seg : SegAt m.dmem (reg m .rdx) h.x x.2.2.1
   parts : HeapParts LK m.dmem (reg m .rcx) (reg m .rdx) (reg m .r8) x.2.2.1 x.2.2.2 h.x h rs lb
+  rowsAl : ∀ t < 6, (rs t).Aligned
   hbl : bl = heapBlocks hs hc h rs lb
   planWF : PlanWF plan
 
@@ -125,6 +126,14 @@ theorem Opened.exists_of (P : SegWalkPre K rt S σ plan x stop pg pgt ga n bl m)
       hsCap := hcap
       seg := hseg
       parts := hparts'
+      rowsAl := fun t ht ↦ by
+        have R := hparts.rows t ht
+        have hc : (rs t).chunks = [] := List.length_eq_zero_iff.1 (by rw [R.nChunks, hparts.counts t ht, P.fresh.1]; simp [chunkRows])
+        have h8 := R.outer.2.1
+        rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, BitVec.add_assoc, ← BitVec.ofNat_add,
+          show 48 + 32 * t + 8 = 56 + 32 * t by omega] at h8
+        have hp : (rs t).outer.ptr.toNat = 8 := h8.2.symm.trans (P.rowsNew t ht).2
+        exact ⟨⟨fun h0 ↦ absurd (hp.symm.trans (congrArg BitVec.toNat h0)) (by decide), by rw [hp]⟩, fun ch hch ↦ absurd (hc ▸ hch) List.not_mem_nil⟩
       hbl := hbl
       planWF := P.planWF }⟩
 

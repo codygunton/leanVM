@@ -193,7 +193,7 @@ theorem drained_hdr (P : r.Loc) (hTr : r.T = keccakT)
   have hb : r.BaseOk b := ⟨hS1, hr', hm.df.trans hdf, staged P hTr hA hm mem_staged.1⟩
   have H := Push.init P hb
   obtain ⟨RA, -⟩ := hb.rows P
-  have hTa : RowTableAt st'.data.dmem r.tA r.xT := RA.tables r.t r.Tok.ht
+  have hTa : RowTableAl st'.data.dmem r.tA r.xT := RA.tables r.t r.Tok.ht
   have hcnt : r.xT.count = r.nR := (RA.counts r.t r.Tok.ht).trans (by rw [r.sZ_rows])
   have pre := preRow_of hTa hcnt hmod
   obtain ⟨hptr, hlen, hle⟩ := drained_outer P hTr hA
@@ -276,7 +276,7 @@ theorem drained_mret (hU : Under ρ k r.ctx) (P : r.Loc) (hTr : r.T = keccakT) (
       hm.df.trans hdf, fun s hs i hi ↦ staged P hTr hA (d := st1.data) hm mem_staged.2 s hs i hi⟩
   have H0 : r.Push b σ1 r.ob st1.data := (Push.init P hb).congr rfl
   obtain ⟨RA, -⟩ := hb.rows P
-  have hTa : RowTableAt st1.data.dmem r.tA r.xT := RA.tables r.t r.Tok.ht
+  have hTa : RowTableAl st1.data.dmem r.tA r.xT := RA.tables r.t r.Tok.ht
   have hrdi1 : (reg st1.data .rdi).toNat = r.cb := by
     show (st1.data.regs.get64 .rdi).toNat = _
     rw [hm.regs .rdi _ hrdi, cb5 hTr]

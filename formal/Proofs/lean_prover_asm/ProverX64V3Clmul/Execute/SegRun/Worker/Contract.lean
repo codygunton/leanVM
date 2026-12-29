@@ -388,6 +388,9 @@ structure SegWalkPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (
   /-- The segment fresh, as `segInit` builds it: no rows recorded (the prologue's empty `RowSet`
   matches it), no pending counts, no bump. -/
   fresh : x.2.2.1.rows = (fun _ ↦ 0) ∧ x.2.2.1.pending = #[] ∧ x.2.2.1.nbump = 0
+  /-- The run's six tables of rows new: the chunks' `Vec` of each is `Vec::new`'s, at the dangling address `8`. So the tables that
+  the walk leaves are aligned (`RowTable.Aligned`), which `ObjsAt`'s heap does not say. -/
+  rowsNew : ∀ t < 6, WordAt m.dmem (reg m .rcx + BitVec.ofNat 64 (56 + 32 * t)) 8 8
   live : BlocksLive σ m.dmem bl
   disj : Disjoint ([(reg m .rdi, walkResBytes), (reg m .rdx, segBytes), (reg m .rcx, runBytes),
     (reg m .r8, 24)] ++ bl)

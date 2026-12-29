@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.Pool.FinishCall.FinHole
 # The state after `finish`, against its start (x86-64)
 
 `FinLeft`: what the end of the outputs' drops (`finish_to_drops_hole`) says of each byte and each live block against `finish`'s start, with no name of a
-state between. `Left.finLeft` gives it from the end's `Left`, `FinLeft.unhole` takes the hole's bytes out of the runtime's.
+state between. `LeftOff.finLeft` gives it from the end's `LeftOff`, `FinLeft.unhole` takes the hole's bytes out of the runtime's.
 -/
 
 namespace ProverX64V3Clmul.Pool.FinishCall
@@ -58,7 +58,7 @@ theorem Here.foreign_still (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (hL : F.S
     (hS : 2 ≤ F.T → ∀ q, InRange b0.1 b0.2 q → F.Still q) : Foreign (F.callG m2 l2 σ' pp) m b0 where
   live := H.blk_live h0 hn hs
   notSf := hr
-  pool := fun q hq hT ↦ by
+  pool := fun hT q hq ↦ by
     obtain ⟨p1, p2⟩ := (hS hT q hq).pool hT
     exact ⟨fun h1 ↦ (poolMem_since (sc := F.sc) (m := F.m0) hT (H.since hT) h1).elim p1 fun h ↦ p2 (.inl h),
       fun h1 ↦ p2 (lateMem_same H.threads h1)⟩
@@ -80,8 +80,8 @@ theorem Here.frame2 (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) {o : Nat} (ho : 
   · exact hw hb
 
 /-- **`FinLeft` at the end of the outputs' drops.** -/
-theorem Left.finLeft (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (hF : F.FixOut rt σ1 l1 m1) (hC : F.CntOut rt σ1 l1 m1 σ2 l2 m2 b)
-    (o : F.OutsHeap obl) (e : F.FinEntry) (w : F.Left rt l2 m2 σ' pp m (F.dropped obl pp b F.L) F.cntW σ l d) (hL : F.SameLines l2) :
+theorem LeftOff.finLeft (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (hF : F.FixOut rt σ1 l1 m1) (hC : F.CntOut rt σ1 l1 m1 σ2 l2 m2 b)
+    (o : F.OutsHeap obl) (e : F.FinEntry) (w : F.LeftOff rt l2 m2 σ' pp m (F.dropped obl pp b F.L) F.cntW σ l d) (hL : F.SameLines l2) :
     F.FinLeft σ d := by
   have h := H.pre
   have hin : ∀ {q}, F.cntW q → InRange F.R 2448 q := fun {q} hq ↦ by
@@ -190,5 +190,5 @@ end FinG
 end ProverX64V3Clmul.Pool.FinishCall
 
 #guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.Here.foreign_still
-#guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.Left.finLeft
+#guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.LeftOff.finLeft
 #guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.FinLeft.unhole

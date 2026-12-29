@@ -459,7 +459,7 @@ owned, unmapped memory or the shared memory. The run may also end in `Stp`,
     where the contracts of `execute_with` and `prove_execution` may end. -/
 theorem cpu_prove_shared_or {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat}
-    (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0)
+    (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0)
     (hsh : SharedAt V S σ0 H0 [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)] m0)
     (hin : InputsOff PR H0 (fun _ ↦ False) S σ0 program bl m0) (hu : HoleUnmapped m0.dmem)
     (hl : ∀ q, scratchRet m0 S q → ∀ b ∈ σ0.live, ¬ InRange b.1 b.2 q) (hZ : ∀ q, scratchRet m0 S q → Z q)
@@ -485,7 +485,7 @@ theorem cpu_prove_shared_or {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuPro
     ⟨fun p hp ↦ ⟨(V.Sh.off hsh.1 p hp.1).1, (V.Sh.off hsh.1 p hp.1).2.1, (V.Sh.off hsh.1 p hp.1).2.2, hp.2⟩,
       fun b hb _ hin ↦ .inr (.inr ⟨b, hb, hin⟩)⟩
   have hv := rtPre_view h1 hsh.1 hx0 fun p hp ↦ (hsh.2 p (hp.elim id fun hp ↦ .inl hp.1)).1
-  have hpre' : CpuProvePre PR (sharedRt rt V.Sh (outKept σ0 m0 H0) (SrcByte σ0 m0)) S (view σ0 H0 (outKept σ0 m0 H0))
+  have hpre' : CpuProvePreGot PR (sharedRt rt V.Sh (outKept σ0 m0 H0) (SrcByte σ0 m0)) S (view σ0 H0 (outKept σ0 m0 H0))
       x program bl ρ m0 :=
     ⟨hv, h2, h3, fun b hb ↦ mem_view.mpr ⟨h4 b hb, hbl b hb⟩, h5, h6,
       ⟨wbl, hw, fun b hb ↦ ⟨mem_view.mpr ⟨(hw' b hb).1, (hw' b hb).2.1⟩, fun i hi ↦ ((hw' b hb).2.2 i hi).1⟩⟩, h8, h9,
@@ -507,7 +507,7 @@ theorem cpu_prove_shared_or {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuPro
 may also end in `Stp`, where `execute_with`'s contract may end. -/
 theorem cpu_prove_shared {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat}
-    (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0)
+    (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0)
     (hsh : SharedAt V S σ0 H0 [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)] m0)
     (hin : InputsOff PR H0 (fun _ ↦ False) S σ0 program bl m0) (hu : HoleUnmapped m0.dmem)
     (hl : ∀ q, scratchRet m0 S q → ∀ b ∈ σ0.live, ¬ InRange b.1 b.2 q) (hZ : ∀ q, scratchRet m0 S q → Z q)

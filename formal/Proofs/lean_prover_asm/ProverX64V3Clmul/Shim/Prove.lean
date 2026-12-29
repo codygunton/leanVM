@@ -227,7 +227,7 @@ theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuProveSpec PR C c.rt c.S x)
       omega
   have hlive : ∀ b ∈ r.bl, b ∈ σ.live := fun b hb ↦ (ht1.2 b (by simp [hb])).1
   have hwlt : r.wlen < 2 ^ 63 := by have := hr.wcap; omega
-  have hpre : CpuProvePre PR c.rt c.S σ x r.program r.bl x.rho s1.data := by
+  have hpre : CpuProvePreGot PR c.rt c.S σ x r.program r.bl x.rho s1.data := by
     have hfresh : ∀ b ∈ r.elems 0 ++ r.wb ++ r.bl, ∀ i < b.2,
         ¬ scratchRet s1.data c.S (b.1 + BitVec.ofNat 64 i) := fun b hb i hi h ↦ by
       -- The run's blocks are fresh, the call's stack is not.
@@ -290,7 +290,7 @@ theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuProveSpec PR C c.rt c.S x)
     unfold scratch at h
     rwa [hrsp1] at h
   refine Eventually.bind (At2.callS (Stp := AtAllocFailure) (H' := NoH) hA hm hpc
-    (Pc := CpuProvePre PR c.rt c.S σ x r.program r.bl x.rho)
+    (Pc := CpuProvePreGot PR c.rt c.S σ x r.program r.bl x.rho)
     (Qc := CpuProvePostM C c.rt c.S σ x r.program x.rho)
     (hcpu σ r.program r.bl x.rho ⟨r.A, r.pI, r.pH, r.pA, r.pNB, r.pNL, r.pS, r.pE, r.pV, r.o,
       hr.encodes, hr.mainFrame, hr.areas, hr.start⟩) hpre rfl

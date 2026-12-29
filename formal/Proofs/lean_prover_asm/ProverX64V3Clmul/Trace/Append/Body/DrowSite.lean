@@ -11,7 +11,7 @@ public import ProverX64V3Clmul.Trace.Append.Body.DrowPoolOpen
 What the window's check (`DrowPool.cert`) reads at the opening:
 
 - `DPool.pb`: a byte of the pool's memory or a worker's (`PoolBytes`) at `st` is `m0`'s, mapped there, off `low`
-  (`TLoopEndAt.pubKeep`; not loose at the entry, so mapped at `m0` and not `σL`'s, `PoolWay.since`).
+  (`TLoopEndAt.pubKeep`; not loose at the entry, so mapped at `m0` and not `σL`'s, `PoolWayNew.since`).
 - `AtDOpen.cert`: the array's address and length, `syscall`'s GOT slot, the generation, RSP, R13, the direction flag, the zones
   mapped but the records and the own slot, and a started worker's handle.
 - `AtDOpen.slot8`: the frame's word at `F + 8` is `IN_TASK`'s address; `AtDOpen.mapAll`: every zone mapped.
@@ -60,7 +60,7 @@ theorem DPool.pb (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σT : RtS
   have hF : FrameFit S C.F := hP.frameFit
   have E := h.entry hT .xor
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, hw0, -, -⟩ := id hE
-  have w0 : PoolWay rt C m σL l m0.dmem := (hw0 hT).1
+  have w0 : PoolWayNew rt C m σL l m0.dmem := (hw0 hT).1
   have hsh := E.shared.2.2.2.1 q hpb
   have inR : ∀ {r : BitVec 64 × Nat}, r ∈ C.regs → ¬ InRange r.1 r.2 q := fun hr hin ↦
     hsh.2.2.2 ⟨_, List.mem_append_right _ hr, hin⟩
@@ -269,7 +269,7 @@ theorem AtDOpen.cert (h : AppendCallSite rt S Sw Sd C m) {o : MachineState} (ho 
   have hpa := PP.pool
   have hsys : "syscall" ∈ runtimeSyms := by simp [runtimeSyms]
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, hw0, -, -⟩ := id hE
-  have w0 : PoolWay rt C m σL l m0.dmem := (hw0 hT).1
+  have w0 : PoolWayNew rt C m σL l m0.dmem := (hw0 hT).1
   have pb : ∀ {q}, PoolBytes C.σ C.T C.p C.wp C.cell C.tbs m.dmem q →
       st.data.dmem.get? q = m0.dmem.get? q ∧ (m0.dmem.get? q).isSome ∧ ¬ low C.F S q := fun hq ↦ DPool.pb h hT hE hs hq
   have hn1 := (PoolAt.bytes hpa).2
@@ -299,7 +299,7 @@ theorem AtDOpen.cert (h : AppendCallSite rt S Sw Sd C m) {o : MachineState} (ho 
     eqO q (Or.inl (Or.inl ⟨hT, .inr (.inl hq)⟩)) (fun hl ↦ arrOff q hq (lockPool hl)) fun hw ↦ arrOff q hq hw.win.pool.1
   have arrM : ∀ q, InRange C.wp (workerBytes * C.T) q → (m0.dmem.get? q).isSome := fun q hq ↦
     (pb (Or.inl (Or.inl ⟨hT, .inr (.inl hq)⟩))).2.1
-  -- `syscall`'s GOT slot: `m0`'s (`PoolWay.rt`), kept to `POOL`'s test and to the opening.
+  -- `syscall`'s GOT slot: `m0`'s (`PoolWayNew.rt`), kept to `POOL`'s test and to the opening.
   have hgs := w0.rt.2.2.1 "syscall" hsys
   have gotFix : ∀ i < 8, ∀ {q}, C.Fixed m.dmem q → q ≠ gotAddr "syscall" + BitVec.ofNat 64 i := fun i hi q hq e ↦
     (hP.fixed q (.inl hq)).2.2.2.2 "syscall" hsys i hi (by rw [e]; unfold InRange; simp)
@@ -376,7 +376,7 @@ theorem AtDOpen.cert (h : AppendCallSite rt S Sw Sd C m) {o : MachineState} (ho 
       have hq : InRange (gotAddr "syscall") 8 q := hq
       have := hgot.1 (q - gotAddr "syscall").toNat hq
       rwa [Open.at_off] at this
-  · -- A started worker's handle: `PoolWay.since.started` from the entry's `PoolLive`; the array `m0`'s.
+  · -- A started worker's handle: `PoolWayNew.since.started` from the entry's `PoolLive`; the array `m0`'s.
     have ho0 : WordAt m0.dmem (onceAddr C.wp i) 4 0 := once_congr hi (fun q hq ↦ (hArr q hq).symm) ho'
     have hthr : threadOf m0.dmem C.wp i = C.σ.thr i := by
       rcases w0.since.started i hi ho0 with ⟨hm, e⟩ | ⟨-, e⟩

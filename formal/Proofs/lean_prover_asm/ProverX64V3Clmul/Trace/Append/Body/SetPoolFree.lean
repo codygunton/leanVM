@@ -102,7 +102,7 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {K0
 
 /-- **The pooled `SET` publication from its opening `o` to the next table's entry** (x86-64): `AtSOpen.dropped` (the one dispatch,
 the release, the fix-up and the frees) reaches `.LRowSetAppend_321` (`NextAt .set .deref`) for the frees' last runtime `σF` and the
-lines `l2` that the dispatch's `DrainEnd` returns: `PoolWayFree` (`set_poolWay`, `set_lockOut`), the lines none of the later
+lines `l2` that the dispatch's `DrainEnd` returns: `PoolWayFreeNew` (`set_poolWay`, `set_lockOut`), the lines none of the later
 tables' blocks nor the parts' (`set_linesOff`), and what the next table's entry takes (`set_tabIn`). -/
 theorem AtSOpen.next {KT : Nat} (hdr : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
     (hfree : FreeSpec rt S) (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure03.code KT)

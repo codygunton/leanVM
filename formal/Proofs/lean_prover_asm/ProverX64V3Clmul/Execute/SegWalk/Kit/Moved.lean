@@ -139,7 +139,6 @@ theorem rowTable_mv {a a' : BitVec 64} {x : RowTable} (h : RowTableAt d a x)
   lens := h.lens
   nChunks := h.nChunks
   cap := h.cap
-  align := h.align
 
 /-- **The steps' `Vec<Lanes>` whose header moved**, its elements in its block. -/
 theorem lanesAt_mv {la la' : BitVec 64} {ks : Array KeccakState} {bl : List Region}

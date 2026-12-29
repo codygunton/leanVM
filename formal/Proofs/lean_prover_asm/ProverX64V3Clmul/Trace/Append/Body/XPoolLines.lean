@@ -8,12 +8,12 @@ public import ProverX64V3Clmul.Trace.Append.Body.MulEntry
 
 `XHead.linesOff`: the lines `l2` that the pool contract's `DrainEnd` returns after the `XOR` table's dispatch are none of the
 blocks of the `MUL` table and the later tables (`LinesOff C l2 .mul`), what the `MUL` table's resize needs of the lines that
-`PoolWay` holds at. A byte of a new line is `RtMem` at the view (`RtStep`): the head's runtime's, unmapped there or in an entry
+`PoolWayNew` holds at. A byte of a new line is `RtMem` at the view (`RtStep`): the head's runtime's, unmapped there or in an entry
 line. A later table's block is live at the entry and none of the `XOR` table's old buffer (`sfApart`), so by `EntrySince` its
 bytes are not the head's runtime's and stay mapped; an entry line is none of the `RowSet`'s blocks (`lineLooseE`). The `XOR`
 table's own old buffer is not excluded: the runtime may hand it out again after the resize.
 
-`xor_dropW`: `xor_drop` that ends in `XPoolDroppedW` (`XPoolDropped` and `PoolWay`) for the lines `l2`, with `LinesOff C l2 .mul`.
+`xor_dropW`: `xor_drop` that ends in `XPoolDroppedW` (`XPoolDropped` and `PoolWayNew`) for the lines `l2`, with `LinesOff C l2 .mul`.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
@@ -90,7 +90,7 @@ section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
 /-- **The pooled `XOR` publication from its opening `o` to its frees' end with the pool's way** (`.LBB507_105`): `xor_drop`, with
-`PoolWay` for the frees' last runtime and the lines `l2` that the pool contract's `DrainEnd` returns (`XHead.poolWay`), and those
+`PoolWayNew` for the frees' last runtime and the lines `l2` that the pool contract's `DrainEnd` returns (`XHead.poolWay`), and those
 lines none of the blocks of the `MUL` table on (`XHead.linesOff`), from the same witnesses (`AtXOpen.winW`, the view of `o`,
 `xor_release'`'s `DrainEnd` and `Woken`). -/
 theorem xor_dropW {K0 KT : Nat} (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)

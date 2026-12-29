@@ -91,7 +91,7 @@ theorem sharedEntry_of_seg {Z : BitVec 64 → Prop} {σ : RtState} {m : MachineD
 theorem cpu_prove_to_execution {Stp : MachineState → Prop} {k k' So : Nat} {R : OnceRel Trace Block}
     (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
     (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k')
-    (hpre : CpuProvePre shimRepr rt S σ0 x program bl ρ m0)
+    (hpre : CpuProvePreGot shimRepr rt S σ0 x program bl ρ m0)
     (hsh : SharedCall shimRepr tb cell off σs ms H0 S σ0 program bl m0) (hrun : ∀ program, OnceRuns C R x program)
     (hone : ExecuteOnceSharedIn Stp (readyVocab tb cell off σs ms) shimRepr R XR rt So x
       (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0)

@@ -185,7 +185,7 @@ theorem append_copy {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Place
 
 /-- With two threads or more, what the pool's contract needs of the way from the entry holds at the job. -/
 theorem AtCopied.way (h : AtCopied K0 rt S C m st) (hc : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) :
-    ∃ σ, PoolWay rt C m σ C.lines st.data.dmem := by
+    ∃ σ, PoolWayNew rt C m σ C.lines st.data.dmem := by
   obtain ⟨dS, σT, hv, dT, σ, hc', cp, dp, r⟩ := h
   exact ⟨σ, (EntrySince.of_resize hc.toAppendCallPre r.start r.loop r.rsz).way hc hT⟩
 

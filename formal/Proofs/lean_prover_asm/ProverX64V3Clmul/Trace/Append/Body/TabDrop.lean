@@ -18,19 +18,19 @@ head writes in `sJobW`, from the tasks' loop's end (`TLoopEndAt`) and the job at
 What the frees need is carried from what the chain has. At the job's memory (`TRaw`, the resize's state `AState` at `dJ`):
 
 - `TRaw.rtAt`: the runtime's state at the inline path (`RtAt`), from the resize's, the job's words and `IN_TASK` written since;
-- `TRaw.way`: with two threads or more, `PoolWay` there for the lines `ln`, from the tasks' loop's start through the loop
-  (`PoolWay.of_loop`), the resize (`PoolWay.of_resizeL`, no line the old buffer by `LinesOff`) and the writes
-  (`PoolWay.of_writeL`);
+- `TRaw.way`: with two threads or more, `PoolWayNew` there for the lines `ln`, from the tasks' loop's start through the loop
+  (`PoolWayNew.of_loop`), the resize (`PoolWayNew.of_resizeL`, no line the old buffer by `LinesOff`) and the writes
+  (`PoolWayNew.of_writeL`);
 - `TRaw.keepK`: the bytes the resize keeps as at the entry, not the runtime's, in no live block;
 - `TRaw.keepNL`, `TRaw.keepBlk`: the bytes and the blocks that the table's job does not touch, from its loop's start;
-- `TRaw.tabOut`, `TRaw.outAt`: what the table holds after its dispatch and frees, by either path, and `OutAt` there;
+- `TRaw.tabOut`, `TRaw.outAt`: what the table holds after its dispatch and frees, by either path, and `OutAtOff` there;
 - `TRaw.later`: the parts' blocks and the later tables' blocks live, as at the entry, none of the table's bytes, `dst`'s or the
   tasks';
 - `TRaw.loose`: with two threads or more, the bytes of the chunks, of the chunks' buffer, of `dst` and of the tasks' block are
   `Loose` at the entry: an old block of the `RowSet` or made of bytes that were the runtime's or unmapped.
 
-Each free keeps `PoolWay` for the lines `ln` (`PoolWay.of_freeW`): the block is no block live at the entry that `PoolWay` keeps
-live (`PoolWay.live`: none of the entry's lines or regions) and no line of `ln` (`TlsScratch`): `dst`'s bytes are `Fresh` at the
+Each free keeps `PoolWayNew` for the lines `ln` (`PoolWayNew.of_freeW`): the block is no block live at the entry that `PoolWayNew` keeps
+live (`PoolWayNew.live`: none of the entry's lines or regions) and no line of `ln` (`TlsScratch`): `dst`'s bytes are `Fresh` at the
 tasks' end, where those blocks are live and none is the old buffer (`LinesOff`); the tasks' bytes are the runtime's at `σL` or
 unmapped at `m0`, where those blocks are live.
 -/
@@ -65,7 +65,7 @@ variable [Host]
 /-- **A table's tasks' loop's end, for what follows the resize**: the loop (`LoopRt`, the parts' words `PartsBytes`) from `m0`
 and `σL`, the tasks' `Vec` `hv` and its words and entries, `TabGap` for the bytes `K` the resize keeps, `IN_TASK` not the
 runtime's at `σL` and mapped at `m0`, the frame's words that the table's end reads, the table's `RowSet` words at `m0` as at the
-entry, with two threads or more `PoolWay` at `σL`, `m0` for the lines `l`, none of them a block of the table or a later one;
+entry, with two threads or more `PoolWayNew` at `σL`, `m0` for the lines `l`, none of them a block of the table or a later one;
 the parts' end and count. The parts' array's word at `F + 88` is there for a table but `KECCAK`, whose loop keeps the part's entry
 there. `MLoopEndAt` and `SLoopEndAt` are its instances. -/
 def TLoopEndAt (tb : Tbl) (K : BitVec 64 → Prop) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σT : RtState)
@@ -78,7 +78,7 @@ def TLoopEndAt (tb : Tbl) (K : BitVec 64 → Prop) (rt : Runtime) (S : Nat) (C :
     WordAt dT (slot C.F 8) 8 C.it.toNat ∧ WordAt dT (slot C.F 80) 8 C.sf.toNat ∧
     WordAt dT (slot C.F 16) 8 (C.start tb + (C.Q tb).rowsBefore (C.Q tb).P 0) ∧
     (tb ≠ .kec → WordAt dT (slot C.F 88) 8 (C.Q tb).pp.toNat) ∧ (∀ q, C.Hdr tb q → m0.dmem.get? q = m.dmem.get? q) ∧
-    WordAt dT (slot C.F 56) 8 hv.cap.toNat ∧ (2 ≤ C.T → PoolWay rt C m σL l m0.dmem ∧ LinesOff C l tb) ∧
+    WordAt dT (slot C.F 56) 8 hv.cap.toNat ∧ (2 ≤ C.T → PoolWayNew rt C m σL l m0.dmem ∧ LinesOff C l tb) ∧
     WordAt dT (slot C.F 128) 8 ((C.Q tb).ent (C.Q tb).P).toNat ∧ WordAt dT (slot C.F 152) 8 (C.Q tb).P
 
 /-- **A table's job at its inline path's memory `md`**: the resize's and the copy's state at their memory `dJ` (`AState`, the
@@ -124,8 +124,8 @@ capacity `0`; RSP `F`, RBX the `RowSet`, R14 the parts' array; what the runtime'
 (`TTab`) as at the dispatch's end, not the runtime's; the bytes the resize keeps (`K`) as at the entry, not the runtime's, in no
 live block; `IN_TASK` in no live block; the parts' blocks and the later tables' blocks live, their bytes as at the entry; the
 frame's words the next table reads (`IN_TASK`'s address, the `RowSet`, the parts, their end and count); with two threads or
-more, `PoolWay` at `σF` for the lines `ln`; the tables up to this one finished, the saved registers and the bytes that the call does
-not touch as at the entry (`OutAt`). -/
+more, `PoolWayNew` at `σF` for the lines `ln`; the tables up to this one finished, the saved registers and the bytes that the call does
+not touch as at the entry (`OutAtOff`). -/
 def AtTDroppedAt (fc : FixCuts) (kE kF : Nat) (tb : Tbl) (K : BitVec 64 → Prop) (rt : Runtime) (S : Nat) (C : CallG)
     (m m0 : MachineData) (ln : Nat → BitVec 64 × Nat) (st : MachineState) : Prop :=
   ∃ (σT : RtState) (dT : DataMem) (σL : RtState) (hv : VecHdr) (σ : RtState) (hc : VecHdr)
@@ -151,7 +151,7 @@ def AtTDroppedAt (fc : FixCuts) (kE kF : Nat) (tb : Tbl) (K : BitVec 64 → Prop
     WordAt st.data.dmem (slot C.F 88) 8 (C.Q tb).pp.toNat ∧
     WordAt st.data.dmem (slot C.F 128) 8 ((C.Q tb).ent (C.Q tb).P).toNat ∧
     WordAt st.data.dmem (slot C.F 152) 8 (C.Q tb).P ∧
-    (2 ≤ C.T → PoolWay rt C m σF ln st.data.dmem) ∧ OutAt (tb.idx + 1) S C m σF st.data.dmem
+    (2 ≤ C.T → PoolWayNew rt C m σF ln st.data.dmem) ∧ OutAtOff (tb.idx + 1) S C m σF st.data.dmem
 
 end
 
@@ -261,21 +261,21 @@ theorem TRaw.rtAt (h : AppendCallPre rt S Sw Sd C m) (hE : TLoopEndAt tb K rt S 
   RtAt.of_same r.a.rs.rt r.kept r.same (fun q hq ↦ (r.w1 h hE hq).1) fun l hl i hi hq ↦
     (r.w1 h hE hq).2.1 l hl i hi (by simp [InRange])
 
-/-- **`PoolWay` at the table's inline path**, with two threads or more: from the tasks' loop's start (`TLoopEndAt`)
+/-- **`PoolWayNew` at the table's inline path**, with two threads or more: from the tasks' loop's start (`TLoopEndAt`)
 through the loop, the resize and the writes since. -/
 theorem TRaw.way (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE : TLoopEndAt tb K rt S C m σT dT m0 σL hv ln)
-    (r : TRaw tb K rt S C m σT dT hv σ hc cp dp dJ md) : PoolWay rt C m σ ln md.dmem := by
+    (r : TRaw tb K rt S C m σT dT hv σ hc cp dp dJ md) : PoolWayNew rt C m σ ln md.dmem := by
   have hP := h.toAppendCallPre
   obtain ⟨hl, -, -, -, -, g, -, -, -, -, -, -, -, -, hw, -, -⟩ := id hE
   have hdr32 : ∀ {q}, hdr (C.sf + BitVec.ofNat 64 tb.H) q → C.Hdr tb q := fun {q} hq ↦ show InRange _ 32 q by
     have hw : InRange _ 24 q := hq
     unfold InRange at hw ⊢
     exact Nat.lt_trans hw (by decide)
-  have wJ : PoolWay rt C m σ ln dJ :=
-    PoolWay.of_resizeL h hT (X := tblCtx C tb σT dT) (PoolWay.of_loop h hT (hw hT).1 hl)
+  have wJ : PoolWayNew rt C m σ ln dJ :=
+    PoolWayNew.of_resizeL h hT (X := tblCtx C tb σT dT) (PoolWayNew.of_loop h hT (hw hT).1 hl)
       (fun _ hi hp _ hb ↦ (hw hT).2.buf (t' := tb) (Nat.le_refl _) hi hp hb) r.a rfl
       (fun b hb ↦ CallG.mem_sfBlks (CallG.buf_sfBlk hb)) (fun b hb ↦ hl.liveL b (g.bufLive b hb)) fun q hq ↦ ⟨tb, hdr32 hq⟩
-  refine PoolWay.of_writeL h hT tb wJ r.kept r.same fun q hq ↦ ?_
+  refine PoolWayNew.of_writeL h hT tb wJ r.kept r.same fun q hq ↦ ?_
   obtain ⟨h1, h2, h3⟩ := r.w1 hP hE hq
   exact ⟨h3.elim (fun hl' ↦ .inl (hP.low_scr hl')) fun hi ↦ .inr (.inr (.inl hi)), h1, h2⟩
 
@@ -328,14 +328,14 @@ theorem TRaw.loose (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE : TL
       Loose C.σ C.T C.lines C.regs m.dmem q) ∧
     (∀ q, InRange hv.ptr (32 * hv.cap.toNat) q → Loose C.σ C.T C.lines C.regs m.dmem q) := by
   obtain ⟨hl, -, -, -, -, -, -, -, -, -, -, -, -, -, hw, -, -⟩ := id hE
-  have wT := PoolWay.of_loop h hT (hw hT).1 hl
+  have wT := PoolWayNew.of_loop h hT (hw hT).1 hl
   have wL := (hw hT).1
   have regsOf : ∀ {b q}, b ∈ C.sfBlks → InRange b.1 b.2 q → Loose C.σ C.T C.lines C.regs m.dmem q := fun hb hin ↦
     .inr ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ hb)), hin⟩
   have oldL : ∀ {q}, InRegions ((C.hc0 tb).block 24) q → Loose C.σ C.T C.lines C.regs m.dmem q := fun ⟨b, hb, hin⟩ ↦
     regsOf (CallG.mem_sfBlks (CallG.buf_sfBlk hb)) hin
-  -- Unmapped at a memory that `PoolWay` relates to the entry.
-  have unm : ∀ {σ' : RtState} {d' : DataMem} {q}, PoolWay rt C m σ' ln d' → (d'.get? q).isNone →
+  -- Unmapped at a memory that `PoolWayNew` relates to the entry.
+  have unm : ∀ {σ' : RtState} {d' : DataMem} {q}, PoolWayNew rt C m σ' ln d' → (d'.get? q).isNone →
       Loose C.σ C.T C.lines C.regs m.dmem q := fun {σ' d' q} w hn ↦ by
     by_cases hm : (m.dmem.get? q).isSome
     · by_contra hL
@@ -588,7 +588,7 @@ theorem TRaw.tabOut (h : AppendCallPre rt S Sw Sd C m) (hE : TLoopEndAt tb K rt 
     {dE : DataMem}
     (hx : FixMem (C.sf + BitVec.ofNat 64 tb.H) hc.ptr C.it (C.start tb + (C.Q tb).rowsBefore (C.Q tb).P 0)
       (C.start tb) (chunksOf (C.start tb + (C.Q tb).rowsBefore (C.Q tb).P 0)) d1 dE)
-    (hF : ∀ q, OutB tb C hc cp q → d.get? q = dE.get? q) : TabOut tb C m hc cp d := by
+    (hF : ∀ q, OutB tb C hc cp q → d.get? q = dE.get? q) : TabOutSep tb C m hc cp d := by
   obtain ⟨-, hs, -, hln, hls⟩ := hx
   obtain ⟨hl, -, -, -, -, g, -⟩ := id hE
   -- A block live at the loop's start: its bytes at the tasks' end.
@@ -610,7 +610,7 @@ theorem TRaw.tabOut (h : AppendCallPre rt S Sw Sd C m) (hE : TLoopEndAt tb K rt 
     · exact absurd hb List.not_mem_nil
     · exact List.mem_singleton.mp hb
 
-/-- **The table passed** (`OutAt`), by either path, from its loop's start: given, from the job's runtime `σ` and memory `md` to the
+/-- **The table passed** (`OutAtOff`), by either path, from its loop's start: given, from the job's runtime `σ` and memory `md` to the
 frees' end `σF`, `dF`, that a byte off the pool, the frame's words, the lines `ln`, the table's bytes, `dst` and the tasks is kept
 (`hkeep`), that a mapped byte in no live block stays so (`hnl`), that a block that is no line, `dst`'s or the tasks' stays live
 (`hlv`) and is none of the new lines `lF` (`hln`); and what the table holds there. -/
@@ -628,8 +628,8 @@ theorem TRaw.outAt (h : AppendCallSite rt S Sw Sd C m) (hE : TLoopEndAt tb K rt 
         ¬ InRange hv.ptr (32 * hv.cap.toNat) q) → b ∈ σF.live)
     (hln : 2 ≤ C.T → ∀ b ∈ σ.live, (∀ i < C.T, 0 < (ln i).2 → lineBlock (ln i) ≠ b) →
       ∀ i < C.T, 0 < (lF i).2 → lineBlock (lF i) ≠ b)
-    (htls : 2 ≤ C.T → TlsScratch σF C.T C.tbs C.off lF dF) (hout : TabOut tb C m hc cp dF)
-    (hhdr : ∀ q, C.Hdr tb q → ¬ σF.own q) : OutAt (tb.idx + 1) S C m σF dF := by
+    (htls : 2 ≤ C.T → TlsScratch σF C.T C.tbs C.off lF dF) (hout : TabOutSep tb C m hc cp dF)
+    (hhdr : ∀ q, C.Hdr tb q → ¬ σF.own q) : OutAtOff (tb.idx + 1) S C m σF dF := by
   have hP := h.toAppendCallPre
   obtain ⟨hl, -, -, -, -, g, -, -, -, -, -, -, -, -, hw, -⟩ := id hE
   have self : ∀ {b : BitVec 64 × Nat}, 0 < b.2 → InRange b.1 b.2 b.1 := fun {b} h0 ↦ by unfold InRange; simp; exact h0
@@ -645,7 +645,8 @@ theorem TRaw.outAt (h : AppendCallSite rt S Sw Sd C m) (hE : TLoopEndAt tb K rt 
     have hs := self (hl.laL.2.2 _ hb).2.2.2.2.1
     ((r.keepBlk hP hE hb hn).2 _ hs).2.2.1 (.inr (outB_of_blk hb' hs))
   refine g.saved.next h ((hl.threads.trans r.a.threads).trans hthr) (hc := hc) (cp := cp) (fun q ⟨hlo, hH, hit, hp⟩ hm ho hn ↦ ?_) (fun b hb hbn hp ↦ ?_)
-    { out := hout
+    { out := hout.toTabOut
+      bufSep := hout.bufSep
       hdr := fun q hq ↦
         have o := r.outOff hP hE (.inl hq)
         ⟨hhdr q hq, hnl q o.1 o.2.1 (r.hdrNL q hq)⟩

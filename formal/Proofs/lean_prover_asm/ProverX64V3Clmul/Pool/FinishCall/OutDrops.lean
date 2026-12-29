@@ -14,8 +14,8 @@ apart from `[R + 24]`, a call of its drop glue; the frame's word at `16` counts 
 `OutsHeap` is what `finish`'s entry says of the outputs' own heap: the blocks `obl j` that output `j`'s drop frees. It is the
 part of the cut `AtFin` of `segments::run` (branch union-2) that the drops need, an INPUT as `FinEntry` is.
 
-- `Left.drop_pre`: at any later point where output `j` is not dropped yet, its drop finds in memory what it would have found at
-  `L567`: the passes write only counts (`OutsHeap.read_kept`), and the append and the drops before keep its blocks (`Left`);
+- `LeftOff.drop_pre`: at any later point where output `j` is not dropped yet, its drop finds in memory what it would have found at
+  `L567`: the passes write only counts (`OutsHeap.read_kept`), and the append and the drops before keep its blocks (`LeftOff`);
 - `drop_step`: one call, with `RunVec2DropSpecH`;
 - `outs_drop`: the loop.
 -/
@@ -119,7 +119,7 @@ structure DropAt [Host] (F : FinG) (k : Nat) (rt : Runtime) (l2 : Nat → BitVec
   at' : AtR k 4684 F.R st
   rbx : reg st.data .rbx = outA F.base j
   cnt : WordAt st.data.dmem (F.R + BitVec.ofNat 64 16) 8 (F.L - j)
-  left : ∃ σ, F.Left rt l2 m2 σ' pp m (F.dropped obl pp b j) F.cntW σ l st.data.dmem
+  left : ∃ σ, F.LeftOff rt l2 m2 σ' pp m (F.dropped obl pp b j) F.cntW σ l st.data.dmem
 
 end FinG
 
@@ -257,15 +257,15 @@ theorem OutsHeap.read_kept (o : F.OutsHeap obl) (e : F.FinEntry) (h : F.FinPre r
       exact h2 hP _ hn1 (by rw [← this])
 
 /-- **A byte of an output's block that no pass writes is `L567`'s**, until the block is freed. -/
-theorem Left.bs_same (hS : AppendCallSite rt S Sw Sd (F.callG m2 l2 σ' pp) m) (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m)
-    (w : F.Left rt l2 m2 σ' pp m D W σ l d) (e : F.FinEntry) {b : BitVec 64 × Nat} (hb : b ∈ F.A.Bs) (hD : b ∉ D) {q : BitVec 64}
+theorem LeftOff.bs_same (hS : AppendCallSite rt S Sw Sd (F.callG m2 l2 σ' pp) m) (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m)
+    (w : F.LeftOff rt l2 m2 σ' pp m D W σ l d) (e : F.FinEntry) {b : BitVec 64 × Nat} (hb : b ∈ F.A.Bs) (hD : b ∉ D) {q : BitVec 64}
     (hq : InRange b.1 b.2 q) (hp : ¬ F.PassW q) : d.get? q = F.d.get? q :=
   ((w.foreign b (bp_foreign hS (mem_callBp hb)) hD).2 q hq).trans
     (H.firm0 ⟨e.blk_firm H.pre (List.mem_append_right _ hb) hq, hp⟩)
 
 /-- **An output's drop finds what it would have found at `L567`**, until it runs. -/
-theorem Left.drop_pre (hS : AppendCallSite rt S Sw Sd (F.callG m2 l2 σ' pp) m) (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m)
-    (w : F.Left rt l2 m2 σ' pp m D W σ l d) (o : F.OutsHeap obl) (e : F.FinEntry) (hx : F.FixPre sb) (hc : F.CntPre rs)
+theorem LeftOff.drop_pre (hS : AppendCallSite rt S Sw Sd (F.callG m2 l2 σ' pp) m) (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m)
+    (w : F.LeftOff rt l2 m2 σ' pp m D W σ l d) (o : F.OutsHeap obl) (e : F.FinEntry) (hx : F.FixPre sb) (hc : F.CntPre rs)
     (hj : j < F.L) (hD0 : (F.base, 584 * F.L) ∉ D) (hD : ∀ b ∈ obl j, b ∉ D) :
     RunVec2Ok d (outA F.base j) ∧ (obl j).map (·.1) = runVec2Free d (outA F.base j) ∧
       ∀ r ∈ runVec2Reads d (outA F.base j), ∃ b ∈ obl j, Within r.1 r.2 b.1 b.2 := by
@@ -344,7 +344,7 @@ theorem drop_step (hp : Placed code k) (hd : RunVec2DropSpecH rt F.Sap) (hF : F.
     (hj : j < F.L) {st : MachineState} (a : F.DropAt k rt l2 m2 σ' pp b m l obl j st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtR k 4687 F.R st' ∧ reg st'.data .rbx = outA F.base j ∧
       WordAt st'.data.dmem (F.R + BitVec.ofNat 64 16) 8 (F.L - j) ∧
-      ∃ σ, F.Left rt l2 m2 σ' pp m (F.dropped obl pp b (j + 1)) F.cntW σ l st'.data.dmem) st := by
+      ∃ σ, F.LeftOff rt l2 m2 σ' pp m (F.dropped obl pp b (j + 1)) F.cntW σ l st'.data.dmem) st := by
   obtain ⟨σ, w⟩ := a.left
   have h := H.pre
   have fr := w.freeAt H
@@ -422,15 +422,15 @@ theorem drops_loop (hp : Placed code k) (hd : RunVec2DropSpecH rt F.Sap) (hF : F
     (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (o : F.OutsHeap obl) (e : F.FinEntry) (hx : F.FixPre sb) (hc : F.CntPre rs) :
     ∀ (n j : Nat), j + (n + 1) = F.L → ∀ st, F.DropAt k rt l2 m2 σ' pp b m l obl j st →
       Eventually (step1 Host.exe) (fun st' ↦ AtR k 4690 F.R st' ∧
-        ∃ σ, F.Left rt l2 m2 σ' pp m (F.dropped obl pp b F.L) F.cntW σ l st'.data.dmem) st := by
+        ∃ σ, F.LeftOff rt l2 m2 σ' pp m (F.dropped obl pp b F.L) F.cntW σ l st'.data.dmem) st := by
   have hL55 := H.pre.stack.L55
   -- After a drop: the next output, the count one less, and the test.
   have next : ∀ {n j : Nat}, j + (n + 1) = F.L → ∀ {st}, AtR k 4687 F.R st → reg st.data .rbx = outA F.base j →
       WordAt st.data.dmem (F.R + BitVec.ofNat 64 16) 8 (F.L - j) →
-      (∃ σ, F.Left rt l2 m2 σ' pp m (F.dropped obl pp b (j + 1)) F.cntW σ l st.data.dmem) →
+      (∃ σ, F.LeftOff rt l2 m2 σ' pp m (F.dropped obl pp b (j + 1)) F.cntW σ l st.data.dmem) →
       Eventually (step1 Host.exe) (fun st' ↦ (n ≠ 0 ∧ F.DropAt k rt l2 m2 σ' pp b m l obl (j + 1) st') ∨
         (n = 0 ∧ AtR k 4690 F.R st' ∧
-          ∃ σ, F.Left rt l2 m2 σ' pp m (F.dropped obl pp b (j + 1)) F.cntW σ l st'.data.dmem)) st := by
+          ∃ σ, F.LeftOff rt l2 m2 σ' pp m (F.dropped obl pp b (j + 1)) F.cntW σ l st'.data.dmem)) st := by
     intro n j hn st at' rbx cnt ⟨σ, w⟩
     have fr := w.freeAt H
     have hwf := dropEnv_wf fr (Host.addrOf (k + 0)).toBitVec
@@ -448,7 +448,7 @@ theorem drops_loop (hp : Placed code k) (hd : RunVec2DropSpecH rt F.Sap) (hF : F
     have aft : ∀ {i : Nat} {st' : MachineState}, Match (dropEnv F.R st.data (Host.addrOf (k + 0)).toBitVec) wO2.S0 st'.data →
         st'.pc = Host.addrOf (k + i) → AtR k i F.R st' ∧ reg st'.data .rbx = outA F.base (j + 1) ∧
           WordAt st'.data.dmem (F.R + BitVec.ofNat 64 16) 8 (F.L - (j + 1)) ∧
-          F.Left rt l2 m2 σ' pp m (F.dropped obl pp b (j + 1)) F.cntW σ l st'.data.dmem := fun {i st'} hm hpc ↦ by
+          F.LeftOff rt l2 m2 σ' pp m (F.dropped obl pp b (j + 1)) F.cntW σ l st'.data.dmem := fun {i st'} hm hpc ↦ by
       refine ⟨⟨hpc, (hm.regs .rsp _ s1).trans (fb_add8 F.R), hm.df.trans at'.df⟩, ?_, ?_, w.write (W1 := F.cntW) H (hm.kept hwf)
         (fun q hq ↦ hm.get?_mem0 hwf fun ⟨x, hx, b', sz, hb', e1, e2⟩ ↦ hq ?_)
         fun q hq ↦ .inr ⟨inRange_sub (m := 16) (n := 8) hq (by decide) (by decide), hq⟩⟩
@@ -504,9 +504,9 @@ theorem outs_drop (hp : Placed code k) (hd : RunVec2DropSpecH rt F.Sap) (hF : F.
     (hC : F.CntOut rt σ1 l1 m1 σ2 l2 m2 b) (hS : AppendCallSite rt S Sw Sd (F.callG m2 l2 σ' pp) m)
     (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (o : F.OutsHeap obl) (e : F.FinEntry) (hx : F.FixPre sb) (hc : F.CntPre rs)
     {st : MachineState} (a : AtR k 4679 F.R st)
-    (w : F.Left rt l2 m2 σ' pp m (F.freed pp b) (fun _ ↦ False) σ l st.data.dmem) :
+    (w : F.LeftOff rt l2 m2 σ' pp m (F.freed pp b) (fun _ ↦ False) σ l st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ AtR k 4690 F.R st' ∧
-      ∃ σ, F.Left rt l2 m2 σ' pp m (F.dropped obl pp b F.L) F.cntW σ l st'.data.dmem) st := by
+      ∃ σ, F.LeftOff rt l2 m2 σ' pp m (F.dropped obl pp b F.L) F.cntW σ l st'.data.dmem) st := by
   have h := H.pre
   have hnw := h.steps.outNw
   have hpos := o.pos
@@ -549,6 +549,6 @@ end ProverX64V3Clmul.Pool.FinishCall
 #guard_axioms ProverX64V3Clmul.Pool.FinishCall.wO_S
 #guard_axioms ProverX64V3Clmul.Pool.FinishCall.xfrees_of_glue
 #guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.OutsHeap.read_kept
-#guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.Left.drop_pre
+#guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.LeftOff.drop_pre
 #guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.drop_step
 #guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.outs_drop

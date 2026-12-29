@@ -66,10 +66,10 @@ theorem mem_rowBlocks {rs : Nat → RowTable} {t : Nat} (ht : t < 6) {b : Region
 variable {σ σ' : RtState} {d d' : DataMem} {R : BitVec 64} {g : Segment} {rs : Nat → RowTable}
 
 /-- **Table `t` where memory agrees** on its frame bytes and its blocks. -/
-theorem RowTableAt.agree {t : Nat} (ht : t < 6)
-    (h : RowTableAt d (R + BitVec.ofNat 64 (rowsOff t)) (rs t))
+theorem RowTableAl.agree {t : Nat} (ht : t < 6)
+    (h : RowTableAl d (R + BitVec.ofNat 64 (rowsOff t)) (rs t))
     (hag : ∀ p, (rowsArea R p ∨ InRegions (rowBlocks rs) p) → d'.get? p = d.get? p) :
-    RowTableAt d' (R + BitVec.ofNat 64 (rowsOff t)) (rs t) := by
+    RowTableAl d' (R + BitVec.ofNat 64 (rowsOff t)) (rs t) := by
   have hhdr : ∀ o < 32, d'.get? (R + BitVec.ofNat 64 (rowsOff t) + BitVec.ofNat 64 o) =
       d.get? (R + BitVec.ofNat 64 (rowsOff t) + BitVec.ofNat 64 o) :=
     fun o ho ↦ hag _ (.inl (rowsArea_of ht ho rfl))

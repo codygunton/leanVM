@@ -37,7 +37,7 @@ theorem drow_keepOut (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤
     (hKv : Kept st.data.dmem md.dmem)
     (hst : ∀ q, ¬ InRange C.p ProverAsm.Runtime.poolBytes q → ¬ InRange (C.F - 8#64) 8 q → ¬ InRange (slot C.F 24) 8 q →
       md.dmem.get? q = st.data.dmem.get? q)
-    (hway : PoolWay rt C m σ l md.dmem) (hrsp : rspOf md = C.F - 8#64) (hrdi : reg md .rdi = C.p)
+    (hway : PoolWayNew rt C m σ l md.dmem) (hrsp : rspOf md = C.F - 8#64) (hrdi : reg md .rdi = C.p)
     {job : Job} (hjob : job.tasks = (tLayout D.t C hv dp cp).n) {dout : DataMem} {σ2 : RtState} {l2 : Nat → BitVec 64 × Nat}
     (hD : DrainEnd Sd C.T job 0 (appendEff .drow cp (tLayout D.t C hv dp cp).bytes (tLayout D.t C hv dp cp).pos
       (tLayout D.t C hv dp cp).len (tLayout D.t C hv dp cp).n) (LateFree σ C.wp C.T C.tbs) rt σ C.tbs C.off l md
@@ -120,7 +120,7 @@ theorem drow_tabIn (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C
     (hKv : Kept st.data.dmem md.dmem)
     (hst : ∀ q, ¬ InRange C.p ProverAsm.Runtime.poolBytes q → ¬ InRange (C.F - 8#64) 8 q → ¬ InRange (slot C.F 24) 8 q →
       md.dmem.get? q = st.data.dmem.get? q)
-    (hway : PoolWay rt C m σ l md.dmem) (hrsp : rspOf md = C.F - 8#64) (hrdi : reg md .rdi = C.p)
+    (hway : PoolWayNew rt C m σ l md.dmem) (hrsp : rspOf md = C.F - 8#64) (hrdi : reg md .rdi = C.p)
     {job : Job} (hjob : job.tasks = (tLayout D.t C hv dp cp).n) {dout : DataMem} {σ2 : RtState} {l2 : Nat → BitVec 64 × Nat}
     (hD : DrainEnd Sd C.T job 0 (appendEff .drow cp (tLayout D.t C hv dp cp).bytes (tLayout D.t C hv dp cp).pos
       (tLayout D.t C hv dp cp).len (tLayout D.t C hv dp cp).n) (LateFree σ C.wp C.T C.tbs) rt σ C.tbs C.off l md
@@ -137,7 +137,7 @@ theorem drow_tabIn (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C
     (hrF : RsRt rt S m C.F (fun _ ↦ False) (tblCtx C D.t σT d0).hb σF stD.data.dmem)
     (htab : ∀ q, TTab D.t C hc cp q → stD.data.dmem.get? q = stE.data.dmem.get? q ∧ ¬ σF.own q)
     (hfw : ∀ o v : Nat, 8 ≤ o → o + 8 ≤ 24 ∨ 32 ≤ o → o + 8 ≤ 168 → WordAt st.data.dmem (slot C.F o) 8 v →
-      WordAt stD.data.dmem (slot C.F o) 8 v) (hwF : PoolWay rt C m σF l2 stD.data.dmem) :
+      WordAt stD.data.dmem (slot C.F o) 8 v) (hwF : PoolWayNew rt C m σF l2 stD.data.dmem) :
     TabIn D.t rt S C m σF stD.data.dmem := by
   have hP := h.toAppendCallPre
   have rT := r.toT hX.tab.kind hP hE

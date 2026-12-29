@@ -252,7 +252,7 @@ theorem AtFin.finish_drops (h : AtFin c s t yp p n es' bl own σ tb st) (hpre : 
   have hpcs := h.srcPcs (F := finG c P σ l0 st.data.dmem obl fx z) rfl rfl hF.stack hF.rows
   refine (Pool.FinishCall.finish_to_drops_hole (F := finG c P σ l0 st.data.dmem obl fx z) hp hpT hpC hpA hpD hpS hpK hpO hpRs hpG hpE hpR hpF hdk hd h208 hbud
     hSr hcpy halloc hmalSd hreSd htls hplt hfree hfreeO hSf hF hx hC hpcs e K.outsHeap h.base.at'.1 h.base.at'.2 h.base.df rfl).bind fun st1 h1 ↦ ?_
-  rcases h1 with h1 | ⟨hole, σ1, l1, m1, σ2, l2, m2, b, σ', pp, m, σE, l, a1, ⟨a2, a3⟩, a4, a5, a6, -, d1, dS, hh, a7, -, -⟩
+  rcases h1 with h1 | ⟨hole, σ1, l1, m1, σ2, l2, m2, b, σ', pp, m, σE, l, a1, ⟨a2, a3⟩, a4, a5, a6, -, d1, dS, hh, a7, -, -, a8⟩
   · exact .done _ (.inl h1)
   have E : FinEndAt c (finG c P σ l0 st.data.dmem obl fx z) sb obl σ1 l1 m1 σ2 l2 m2 b σ' pp m d1 dS hh σE l st1.data.dmem :=
     { pre := hF
@@ -265,6 +265,7 @@ theorem AtFin.finish_drops (h : AtFin c s t yp p n es' bl own σ tb st) (hpre : 
       cnt := a2
       lines := a3
       here := a7
+      stepsAl := a8
       left := by rw [FinG.dropped_holed]; exact a5
       rt := a6
       hole := hole }

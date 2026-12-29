@@ -9,8 +9,8 @@ public import ProverX64V3Clmul.Pool.FinishCall.FinishRows
 
 - `chunk_passes`: a byte of an output's rows after both passes is as its own fixups leave it;
 - `Here.off_at`, `Here.tot_at`: the offsets and the run's counts at the call;
-- `Left.sv_same`, `Left.steps_same`: `steps`' header and block after the call;
-- `Left.out_old`, `Here.steps_old`: a block of the `RowSet` or of `steps` at the end that was live at `L567` is one that they had there.
+- `LeftOff.sv_same`, `LeftOff.steps_same`: `steps`' header and block after the call;
+- `LeftOff.out_old`, `Here.steps_old`: a block of the `RowSet` or of `steps` at the end that was live at `L567` is one that they had there.
 -/
 
 namespace ProverX64V3Clmul.Pool.FinishCall
@@ -96,13 +96,13 @@ theorem Here.sv_idle (e : F.FinEntry) {q : BitVec 64} (hq : InRange F.sv 24 q) :
       notLate := fun hT h1 ↦ (hS.pool hT).2 (lateMem_same H.threads h1) }
 
 /-- `steps`' header after the call. -/
-theorem Left.sv_same (e : F.FinEntry) (w : F.Left rt l2 m2 σ' pp m D W σ l d) (hW : ∀ q, W q → FinishCall.stk F.R F.S q) {q : BitVec 64}
+theorem LeftOff.sv_same (e : F.FinEntry) (w : F.LeftOff rt l2 m2 σ' pp m D W σ l d) (hW : ∀ q, W q → FinishCall.stk F.R F.S q) {q : BitVec 64}
     (hq : InRange F.sv 24 q) : d.get? q = m.dmem.get? q :=
   (w.idle q (H.sv_idle e hq)).1 fun h ↦ (H.pre.steps.svOff q hq).1.stk (hW q h)
 
 /-- **`steps`' block after the call**: live, its bytes the same. -/
-theorem Left.steps_same (hF : F.FixOut rt σ1 l1 m1) (hC : F.CntOut rt σ1 l1 m1 σ2 l2 m2 b) (o : F.OutsHeap obl) (e : F.FinEntry)
-    (w : F.Left rt l2 m2 σ' pp m (F.dropped obl pp b F.L) W σ l d) {b0 : BitVec 64 × Nat} (hb : b0 ∈ hh.block 200) :
+theorem LeftOff.steps_same (hF : F.FixOut rt σ1 l1 m1) (hC : F.CntOut rt σ1 l1 m1 σ2 l2 m2 b) (o : F.OutsHeap obl) (e : F.FinEntry)
+    (w : F.LeftOff rt l2 m2 σ' pp m (F.dropped obl pp b F.L) W σ l d) {b0 : BitVec 64 × Nat} (hb : b0 ∈ hh.block 200) :
     b0 ∈ σ.live ∧ ∀ q, InRange b0.1 b0.2 q → d.get? q = m.dmem.get? q :=
   w.foreign b0 (H.steps_foreign hb) (H.steps_dropped hF hC o e hb le_rfl)
 
@@ -117,8 +117,8 @@ theorem Here.steps_old (hL : F.SameLines l2) {b0 : BitVec 64 × Nat} (hb : b0 �
     (hq _ (inRange_first hpos))
 
 /-- **A block of the `RowSet` at the end, if it was live at `L567`,** is one that the `RowSet` or `steps` had. -/
-theorem Left.out_old (hL : F.SameLines l2)
-    (w : F.Left rt l2 m2 σ' pp m (F.dropped obl pp b F.L) W σ l d) (hW : ∀ q, W q → FinishCall.stk F.R F.S q) {t : Tbl} {hc : VecHdr}
+theorem LeftOff.out_old (hL : F.SameLines l2)
+    (w : F.LeftOff rt l2 m2 σ' pp m (F.dropped obl pp b F.L) W σ l d) (hW : ∀ q, W q → FinishCall.stk F.R F.S q) {t : Tbl} {hc : VecHdr}
     {cp : Nat → BitVec 64} (f : Trace.Append.Body.TabFin t 6 (F.callG m2 l2 σ' pp) m σ d hc cp) {b0 : BitVec 64 × Nat}
     (hb : b0 ∈ outBlk t (F.callG m2 l2 σ' pp) hc cp) (h0 : b0 ∈ F.σ.live) : b0 ∈ F.A.sfBlks ++ F.h0.block 200 := by
   refine Classical.byContradiction fun hn ↦ (f.other b0 hb).1 ?_
@@ -127,7 +127,7 @@ theorem Left.out_old (hL : F.SameLines l2)
   refine
     { live := ?_
       notSf := hn.1
-      pool := fun q hq hT ↦ ?_
+      pool := fun hT q hq ↦ ?_
       line := fun hT i hi hp e ↦ ?_ }
   · by_cases hl : ∀ i < F.T, b0 ≠ lineBlock (F.lines i)
     · exact H.blk_live h0 hl hn.2
@@ -136,13 +136,6 @@ theorem Left.out_old (hL : F.SameLines l2)
       rw [← hL i hi] at e
       rw [e] at hpos ⊢
       exact H.line_live hi (Nat.pos_of_mul_pos_left hpos)
-  · have hs := w.sameLines H hW hL hT i hi
-    have e : lineBlock (l2 i) = b0 := e
-    refine f.lines hT l (w.pool hT).tls b0 hb i hi ?_ ?_
-    · rw [hs, ← hL i hi]
-      exact hp
-    · rw [hs, ← hL i hi]
-      exact e
   · have E := H.entry hT .xor
     have key : ¬ PoolBytes σ' F.T F.p F.wp F.cell F.tbs m.dmem q := fun h1 ↦ by
       obtain ⟨-, h2, -, h4⟩ := E.shared.2.2.2.1 q h1
@@ -159,6 +152,13 @@ theorem Left.out_old (hL : F.SameLines l2)
     rcases h1 with h1 | ⟨i, -, hi, h1⟩
     · exact .inr (.inr ⟨hT, h1⟩)
     · exact .inr (.inl ⟨i, hi, .inr h1⟩)
+  · have hs := w.sameLines H hW hL hT i hi
+    have e : lineBlock (l2 i) = b0 := e
+    refine f.lines hT l (w.pool hT).tls b0 hb i hi ?_ ?_
+    · rw [hs, ← hL i hi]
+      exact hp
+    · rw [hs, ← hL i hi]
+      exact e
 
 end
 
@@ -171,6 +171,6 @@ end ProverX64V3Clmul.Pool.FinishCall
 #guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.chunk_passes
 #guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.Here.off_at
 #guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.Here.tot_at
-#guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.Left.steps_same
+#guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.LeftOff.steps_same
 #guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.Here.steps_old
-#guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.Left.out_old
+#guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.LeftOff.out_old

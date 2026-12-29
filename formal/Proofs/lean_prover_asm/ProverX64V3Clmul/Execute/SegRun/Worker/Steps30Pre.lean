@@ -349,6 +349,7 @@ theorem walkPre_of {cc : Nat} (hlo : c.lo ≤ cc) (hhi : cc < c.hi) {g : Nat →
         exact objsAt_of he hhi hv hF hg hmid hO hSD hCD hR fun b hb ↦ (hhand b (hbl b hb)).1
       caps := ?_
       fresh := ⟨rfl, rfl, rfl⟩
+      rowsNew := by rw [hrcx]; exact fun t ht ↦ ((freshAt_of hF).rows t ht).2.1
       live := fun b hb ↦ ⟨hlive b (hbl b hb), (hhand b (hbl b hb)).1, (hhand b (hbl b hb)).2.1⟩
       disj := ?_
       res := ?_

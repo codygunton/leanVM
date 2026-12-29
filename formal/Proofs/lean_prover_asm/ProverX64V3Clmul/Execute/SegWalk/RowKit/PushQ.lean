@@ -14,7 +14,7 @@ Table `t` holds `nR` rows at the drain's end (`xT`, `L` chunks). The cuts after 
 | `hdrStore` | `qHdrS`: ghost 53 `o'`'s pointer, region 3 (ghost 28) the new header's slot |
 | `hdrCut` | `qHdr`: the table before the push (`PreRow`), region 3 (ghost 29) the last chunk's header |
 | `rowCut` | `qRow`: ghost 51 the last chunk's length, region 4 (ghost 35) the row's slot |
-| `endCut` | `qEnd`: the table after the push, `RowTableAt` with `nR + 1` rows |
+| `endCut` | `qEnd`: the table after the push, `RowTableAl` with `nR + 1` rows |
 
 Each holds the push (`Push`) from the drain's end (`BaseOk`).
 -/
@@ -61,7 +61,7 @@ variable [Kraken.Labels]
 /-- After `malloc`. -/
 def qMret (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   r.nR % chunkRows = 0 ∧ (g 48 ≠ 0 → ∃ b σc, r.BaseOk b ∧
-    r.Push b σc (r.ob ++ [(g 48, r.cb)]) d ∧ RowTableAt d.dmem r.tA r.xT ∧ (g 48).toNat % 8 = 0)
+    r.Push b σc (r.ob ++ [(g 48, r.cb)]) d ∧ RowTableAl d.dmem r.tA r.xT ∧ (g 48).toNat % 8 = 0)
 
 /-- The chunks' `Vec` `o'` with room for the new chunk at `g 48`, the old chunks' headers in it. -/
 structure NewOk (g : Nat → BitVec 64) (d : MachineData) (b : PB) (σc : RtState) (o' : VecHdr) :
@@ -122,7 +122,7 @@ def Post (d : DataMem) (x : RowTable) : Prop :=
 
 /-- The back edge: the table after the push, the new row's fields in it. -/
 def qEnd (_ : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ b σc x, r.BaseOk b ∧ r.Push b σc (x.blocks r.t) d ∧ RowTableAt d.dmem r.tA x ∧
+  ∃ b σc x, r.BaseOk b ∧ r.Push b σc (x.blocks r.t) d ∧ RowTableAl d.dmem r.tA x ∧
     x.count = r.nR + 1 ∧ r.Post d.dmem x
 
 end DC

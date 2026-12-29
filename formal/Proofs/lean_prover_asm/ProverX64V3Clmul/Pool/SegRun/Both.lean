@@ -39,7 +39,7 @@ variable [Host] {F : SiteG} {rt : Runtime} {k ko n : Nat} {J Rd Wr : BitVec 64 �
 `hrun1`: the same at the entry of the one claim. -/
 theorem seg_both (hp : NativeRustcX64.Placed code k) (hbud : rt.budget ≤ F.Sd) (hd : DrainSpecMachine rt F.Sd F.cell F.off) (h : F.PassCtx rt)
     (hit : WordAt F.d F.it 1 0) (hwit : WordAt F.d (F.R + BitVec.ofNat 64 64) 8 F.it.toNat) (hn : WordAt F.d (F.R + BitVec.ofNat 64 72) 8 n)
-    (hj : F.JobPre (cellJob n J Rd Wr W O)) (hn0 : 0 < n) (hhu : HoleUnmapped F.d) (hew : NoWrap (gotAddr "__errno_location") 8)
+    (hj : F.JobPreWide (cellJob n J Rd Wr W O)) (hn0 : 0 < n) (hhu : HoleUnmapped F.d) (hew : NoWrap (gotAddr "__errno_location") 8)
     (hnw : ids → ∀ w < F.T, NoWrap (F.tbs w + addrOf workerIdDtpoffLabel) 8) (alone : F.T = 1 → AloneOk F rt ko ids J O)
     {stop : MachineState → Prop} (hst : StopsOk stop) (hrun : 2 ≤ F.T → ∀ e, Kept F.d e → SameOutside F.d e (InRange F.it 1) → ∀ m : MachineData, F.Pub (cellJob n J Rd Wr W O) 16 e m.dmem →
       rspOf m = F.R - 8#64 → reg m .rdi = F.p →

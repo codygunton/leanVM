@@ -281,7 +281,7 @@ theorem Opened.row_word {t j v : Nat} (ht : t < 6) (hj : j < 4)
 include P hS hm in
 /-- **The rows' tables at the leaf**, moved from the run to the frame. -/
 theorem Opened.leaf_rows :
-    ∀ t < 6, RowTableAt m'.dmem ((cE).R + BitVec.ofNat 64 (rowsOff t)) (E.rs t) := by
+    ∀ t < 6, RowTableAl m'.dmem ((cE).R + BitVec.ofNat 64 (rowsOff t)) (E.rs t) := by
   intro t ht
   have h := E.parts.rows t ht
   have hw0 : ∀ {j v}, j < 4 →
@@ -289,9 +289,9 @@ theorem Opened.leaf_rows :
       ∃ v', WordAt m.dmem (reg m .rcx + BitVec.ofNat 64 (48 + 32 * t) + BitVec.ofNat 64 (8 * j)) 8 v' ∧
         WordAt m'.dmem ((cE).R + BitVec.ofNat 64 (rowsOff t) + BitVec.ofNat 64 (8 * j)) 8 v' :=
     fun hj hv ↦ ⟨_, hv, E.row_word hm ht hj hv⟩
-  refine rowTableAt_move h (copy32 fun j hj ↦ ?_) fun p ⟨r, hr, hin⟩ ↦
+  refine ⟨rowTableAt_move h (copy32 fun j hj ↦ ?_) fun p ⟨r, hr, hin⟩ ↦
     (E.leaf_agree P hS hm).2 p (E.blocks_eoff P ⟨r, List.mem_append_left _
-      (List.mem_append_right _ (mem_rowBlocks ht (List.mem_append_left _ hr))), hin⟩)
+      (List.mem_append_right _ (mem_rowBlocks ht (List.mem_append_left _ hr))), hin⟩), E.rowsAl t ht⟩
   have hj' : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 := by omega
   rcases hj' with rfl | rfl | rfl | rfl
   · exact hw0 hj (w0 h.outer.1)

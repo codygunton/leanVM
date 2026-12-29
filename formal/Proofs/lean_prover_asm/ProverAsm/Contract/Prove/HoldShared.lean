@@ -249,7 +249,7 @@ theorem sharedHold_got {V : ExecVocab} (h : CallImage proveImage σ tb off n uni
 
 /-- **What `cpu::prove`'s call has**, `m` its entry with the runtime at `σ`, `σs`, `ms` Prove's entry:
 
-- `shared`, `inputs`, `hole`: what `cpu_prove_ready` asks beside `CpuProvePre`;
+- `shared`, `inputs`, `hole`: what `cpu_prove_ready` asks beside `CpuProvePreGot`;
 - `image`: the loaded image, at this call;
 - `off`: the call's stack, its objects and the shared memory have no byte that the image fixes. -/
 structure SharedCall (PR : ProgramRepr) (tb cell : BitVec 64) (off : Nat) (σs : RtState) (ms : MachineData)
@@ -436,7 +436,7 @@ theorem offStack_of_callByte
   rwa [scratchRet, hb, Nat.add_comm frameSize]
 
 /-- **From Prove's entry to `cpu::prove`'s**, with the shared memory's state there: `cpu_prove_ready`'s premises on the
-state (`CpuProvePre`, `SharedCall`), and the place of the program's 216 bytes (`ProgramApart`). Else the call returns with an error of the input, or an allocation fails (`Final`).
+state (`CpuProvePreGot`, `SharedCall`), and the place of the program's 216 bytes (`ProgramApart`). Else the call returns with an error of the input, or an allocation fails (`Final`).
 
 `he` to `ht` are the legal call's: `EntryHyp`; the loaded image; the ready state that the process or an earlier call
     left;
@@ -453,7 +453,7 @@ theorem prove_to_cpu_prove {Trace Block : Type} {PR : ProgramRepr} {C : Callees 
     (hfree : FreeSpec b.rt b.S) (hdrop : ProverX64V3Clmul.Shim.ProgramDropSpec PR b.rt b.S) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧
       ∃ σ program bl, ProverX64V3Clmul.Shim.StartProgram x program ∧
-        ProverX64V3Clmul.Shim.CpuProvePre PR b.rt b.S σ x program bl x.rho st.data ∧
+        ProverX64V3Clmul.Shim.CpuProvePreGot PR b.rt b.S σ x program bl x.rho st.data ∧
         SharedCall PR tb cell off b.σ₀ b.m0 (sharedMem tb M t) b.S σ program bl st.data ∧
         ProverX64V3Clmul.Shim.ProgramApart bl st.data) ∨
       ProverX64V3Clmul.Shim.Final C b x st) ⟨b.m0, Host.addrOf b.k⟩ := by

@@ -16,7 +16,7 @@ import all ProverX64V3Clmul.Trace.Append.Tasks
 
 The resize is the first code of the body that gives back a block that the CALLER gave: the table's old chunks' buffer, which
 `do_reserve_and_handle` may move, so that `realloc` or `free` may unmap it. `EntrySince` says what is left of the entry after
-that, and `EntrySince.way` that it is enough for the pool (`PoolWay`): the old buffer is one of the regions (`CallG.regs`) that
+that, and `EntrySince.way` that it is enough for the pool (`PoolWayNew`): the old buffer is one of the regions (`CallG.regs`) that
 the pool's contract lets the call give back. It is the first block of `CallG.sfBlk .xor`, `((hc0 .xor).ptr, 24 * capacity)`,
 through `CallG.sfBlks`; with capacity `0` there is none.
 
@@ -208,7 +208,7 @@ theorem EntrySince.of_resize (h : AppendCallPre rt S Sw Sd C m) {dS dT d : DataM
 /-- **The way to a cut after a table's resize.** The old buffer that the resize gave back is one of `CallG.regs`, and no byte that
 the pool uses is in it, in the table's header or on the call's stack. -/
 theorem EntrySince.way (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {tb : Tbl} {σ : RtState} {d : DataMem}
-    (e : EntrySince rt S C tb m σ d) : PoolWay rt C m σ C.lines d := by
+    (e : EntrySince rt S C tb m σ d) : PoolWayNew rt C m σ C.lines d := by
   have E := h.entry hT .xor
   -- The old buffer and the header are regions that the call may give back or write.
   have regB : ∀ {b}, b ∈ (C.hc0 tb).block 24 → b ∈ C.regs := fun hb ↦
@@ -436,7 +436,7 @@ theorem append_resize {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Pla
 
 /-- With two threads or more, what the pool's contract needs of the way from the entry holds at the resize's end. -/
 theorem AtResized.way {st : MachineState} (h : AtResized K0 rt S C m st) (hc : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) :
-    ∃ σ, PoolWay rt C m σ C.lines st.data.dmem := by
+    ∃ σ, PoolWayNew rt C m σ C.lines st.data.dmem := by
   obtain ⟨dS, σT, hv, dT, σ, hc', cp, r⟩ := h
   exact ⟨σ, (EntrySince.of_resize hc.toAppendCallPre r.start r.loop r.rsz).way hc hT⟩
 

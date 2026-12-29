@@ -185,7 +185,7 @@ theorem seg_clear (hp : NativeRustcX64.Placed code k) (h : F.PassCtx rt) {st : M
 /-- **From the lock to the site's end**, with two threads or more, at a memory that differs from the site's start in `IN_TASK` only. -/
 theorem seg_pass (C : PassCode) (hC : SegPass C) (hp : NativeRustcX64.Placed code k) (hbud : rt.budget ≤ F.Sd) (h : F.PassCtx rt) (hT : 2 ≤ F.T)
     (hwit : WordAt F.d (F.R + BitVec.ofNat 64 64) 8 F.it.toNat) {n : Nat} {J Rd Wr : BitVec 64 → Prop} {W : Claim → BitVec 64 → Prop}
-    (hn : WordAt F.d (F.R + BitVec.ofNat 64 72) 8 n) (hj : F.JobPre (segJob n J Rd Wr W))
+    (hn : WordAt F.d (F.R + BitVec.ofNat 64 72) 8 n) (hj : F.JobPreWide (segJob n J Rd Wr W))
     {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop}
     {stop : MachineState → Prop}
     (hrun : ∀ e, Kept F.d e → SameOutside F.d e (InRange F.it 1) → F.JobRunsIn rt (segJob n J Rd Wr W) 16 e End stop)
@@ -232,7 +232,7 @@ theorem seg_pass (C : PassCode) (hC : SegPass C) (hp : NativeRustcX64.Placed cod
 (`2131`) with `SegOut`. `hj`: the job's bytes; `hrun`: its dispatch theorem at each memory that the site can publish it in, to any end `End`. -/
 theorem seg_dispatch_in (hp : NativeRustcX64.Placed code k) (hbud : rt.budget ≤ F.Sd) (h : F.PassCtx rt) (hit : WordAt F.d F.it 1 0)
     (hwit : WordAt F.d (F.R + BitVec.ofNat 64 64) 8 F.it.toNat) {n : Nat} {J Rd Wr : BitVec 64 → Prop} {W : Claim → BitVec 64 → Prop}
-    (hn : WordAt F.d (F.R + BitVec.ofNat 64 72) 8 n) (hj : F.JobPre (segJob n J Rd Wr W))
+    (hn : WordAt F.d (F.R + BitVec.ofNat 64 72) 8 n) (hj : F.JobPreWide (segJob n J Rd Wr W))
     {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop}
     {stop : MachineState → Prop} (hst : StopsOk stop)
     (hrun : 2 ≤ F.T → ∀ e, Kept F.d e → SameOutside F.d e (InRange F.it 1) → F.JobRunsIn rt (segJob n J Rd Wr W) 16 e End stop)
@@ -259,7 +259,7 @@ theorem seg_dispatch (hp : NativeRustcX64.Placed code k) (hbud : rt.budget ≤ F
       (st'.pc = Host.addrOf (k + 2019) ∧ F.T < 2 ∧ reg st'.data .rsp = F.R ∧ st'.data.df = false ∧ reg st'.data .rbx = reg st.data .rbx ∧
         Kept F.d st'.data.dmem ∧ SameOutside F.d st'.data.dmem (InRange F.it 1)) ∨
       (st'.pc = Host.addrOf (k + 2131) ∧ 2 ≤ F.T ∧ SegOut F rt (segJob n J Rd Wr W) End (reg st.data .rbx) st'.data)) st :=
-  seg_dispatch_in (stop := AtStop) hp hbud h hit hwit hn hj atStop_ok hrun hpc hrsp hdf hmem
+  seg_dispatch_in (stop := AtStop) hp hbud h hit hwit hn hj.wide atStop_ok hrun hpc hrsp hdf hmem
 
 end
 

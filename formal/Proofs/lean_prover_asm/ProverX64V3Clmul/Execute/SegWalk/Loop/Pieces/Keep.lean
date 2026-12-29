@@ -465,7 +465,7 @@ theorem Held.agreeR (H : Held c s d) (hk : Kept d d')
   obtain ⟨p0, p8, p16, p24, p32, p40, prs, p240⟩ := H.places
   have hrows0 : ∀ t < 6, RowTableAt d' (c.ra + BitVec.ofNat 64 (48 + 32 * t)) emptyRowTable := by
     intro t ht
-    obtain ⟨ho, -, hcnt, -, -, hn, hcap, hal⟩ := prs t ht
+    obtain ⟨ho, -, hcnt, -, -, hn, hcap⟩ := prs t ht
     have hle : 48 + 32 * t + 32 ≤ runBytes := by
       have : runBytes = 288 := rfl
       omega
@@ -475,7 +475,7 @@ theorem Held.agreeR (H : Held c s d) (hk : Kept d d')
       fun i hi ↦ absurd hi (by simp [emptyRowTable]),
       WordAt.of_agreeIn (o := 24) hcnt (by decide) hagR,
       fun i hi ↦ absurd hi (by simp [emptyRowTable]), fun i hi ↦ absurd hi (by simp [emptyRowTable]),
-      hn, hcap, hal⟩
+      hn, hcap⟩
   have hsites : ∀ q, sitesFoot d (BitVec.ofNat 64 c.ph.program.toNat) q → d'.get? q = d.get? q :=
     fun q hq ↦ hag q (.inr (.inr (.inr (.inr (.inr (.inl hq))))))
   have hrows := H.rows.agree (d' := d') (σ' := s.σ) (fun p hp ↦ hp.elim

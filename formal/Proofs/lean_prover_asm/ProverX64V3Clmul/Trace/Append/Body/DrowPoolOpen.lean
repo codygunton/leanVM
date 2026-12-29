@@ -5,7 +5,7 @@ public import ProverX64V3Clmul.Trace.Append.Body.DrowPool
 /-!
 # A `.drow` table's pooled path, from `POOL`'s test to its opening (x86-64)
 
-`drow_pool_open`: from `POOL`'s test (`DPool`) after the table's tasks' loop from `m0` (`TLoopEndAt`, with `PoolWay` there), the
+`drow_pool_open`: from `POOL`'s test (`DPool`) after the table's tasks' loop from `m0` (`TLoopEndAt`, with `PoolWayNew` there), the
 dispatch lock free and `Pool::entry` closed at `m0`:
 
 - `POOL`'s test: `POOL`'s `Once` word `0`, the entry's, so not `POOL`'s setup;
@@ -52,7 +52,7 @@ theorem TLoopEndAt.pubKeep {k : Nat} {σT : RtState} {d0 : DataMem} {m0 : Machin
   exact hd0
 
 /-- **The `Pool`'s bytes at the table's `POOL` test** are `m0`'s, mapped there and off `low` (`TLoopEndAt.pubKeep`): mapped
-at the entry and not loose there, so mapped at `m0` and not `σL`'s (`PoolWay.since`); none of the table's header, its old
+at the entry and not loose there, so mapped at `m0` and not `σL`'s (`PoolWayNew.since`); none of the table's header, its old
 buffer or `IN_TASK` (`offPool`, `SharedApart`). -/
 theorem DPool.pool (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σT : RtState} {d0 : DataMem} {m0 : MachineData}
     {σL : RtState} {hv : VecHdr} {l : Nat → BitVec 64 × Nat} (hE : TLoopEndAt D.t (tabKr D.t C m) rt S C m σT d0 m0 σL hv l)
@@ -64,7 +64,7 @@ theorem DPool.pool (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σT : R
   have hF : FrameFit S C.F := hP.frameFit
   have E := h.entry hT .xor
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, hw0, -, -⟩ := id hE
-  have w0 : PoolWay rt C m σL l m0.dmem := (hw0 hT).1
+  have w0 : PoolWayNew rt C m σL l m0.dmem := (hw0 hT).1
   have hdr32 : ∀ {q}, hdr (C.sf + BitVec.ofNat 64 D.t.H) q → C.Hdr D.t q := fun {q} hq ↦ show InRange _ 32 q by
     have hw : InRange _ 24 q := hq
     unfold InRange at hw ⊢

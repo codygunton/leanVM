@@ -8,12 +8,12 @@ public import ProverX64V3Clmul.Trace.Append.Body.SetPub
 
 `SetPool.lean`'s instances (`set_lock`, `set_guard`) and the window's head (`set_open`) take the walks' environments' validity,
 `POOL`'s word, the task count at `F + 24` and the window's `WinPre` as hypotheses. Here they are derived from what the call carries at
-the `SET` table's `POOL` test: `AppendCallSite` at the entry `m`, and `PoolWay rt C m σ l d` at the memory `d` there. Nothing is
+the `SET` table's `POOL` test: `AppendCallSite` at the entry `m`, and `PoolWayNew rt C m σ l d` at the memory `d` there. Nothing is
 assumed of the frame, the `Pool` or the count but what these give.
 
 - The `Pool`'s 640 bytes are mapped at `d` (`pool_mapped`): mapped at the entry (`EntryOk.poolBytes_mapped`), not `Loose` there
-  (`EntryOk.shared`: not the runtime's, in no scratch and no region of the call), so kept (`PoolWay.since.kept`).
-- `POOL`'s 12 bytes are the entry's at `d` (`PoolWay.stat`, `Statics`), mapped there (`AppendCallPre.fixed`), its word the pool
+  (`EntryOk.shared`: not the runtime's, in no scratch and no region of the call), so kept (`PoolWayNew.since.kept`).
+- `POOL`'s 12 bytes are the entry's at `d` (`PoolWayNew.stat`, `Statics`), mapped there (`AppendCallPre.fixed`), its word the pool
   (`PoolAt` at the entry): `poolStatic`, and `lock_hL0`.
 - The frame `[F - 8, F + 168)` is mapped at `d` (`frame_mapped`): the call's stack (`AppendCallPre.low_scr`), kept since the entry
   (`stack_since`).
@@ -35,9 +35,9 @@ section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {σ : RtState} {l : Nat → BitVec 64 × Nat}
   {d : DataMem}
 
-/-- A byte the entry has mapped, not the runtime's there and in no scratch's region nor the call's, is mapped where `PoolWay`
+/-- A byte the entry has mapped, not the runtime's there and in no scratch's region nor the call's, is mapped where `PoolWayNew`
 holds. -/
-theorem way_mapped (w : PoolWay rt C m σ l d) {q : BitVec 64} (hm : (m.dmem.get? q).isSome) (ho : ¬ C.σ.own q)
+theorem way_mapped (w : PoolWayNew rt C m σ l d) {q : BitVec 64} (hm : (m.dmem.get? q).isSome) (ho : ¬ C.σ.own q)
     (hn : ¬ InRegions ((⟨C.tbs, C.off, C.lines⟩ : ProverAsm.Statement.Commit.X64.Scratches).regions C.T ++ C.regs) q) :
     (d.get? q).isSome := by
   refine w.since.kept q ?_ hm
@@ -47,24 +47,24 @@ theorem way_mapped (w : PoolWay rt C m σ l d) {q : BitVec 64} (hm : (m.dmem.get
   · exact hn ⟨_, List.mem_append_left _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, by simp⟩), h1⟩
   · exact hn ⟨r, List.mem_append_right _ hr, hin⟩
 
-/-- **The `Pool` mapped** where `PoolWay` holds. -/
-theorem pool_mapped (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (w : PoolWay rt C m σ l d) :
+/-- **The `Pool` mapped** where `PoolWayNew` holds. -/
+theorem pool_mapped (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (w : PoolWayNew rt C m σ l d) :
     Mapped d C.p ProverAsm.Runtime.poolBytes := fun i hi ↦ by
   have hq : PoolBytes C.σ C.T C.p C.wp C.cell C.tbs m.dmem (C.p + BitVec.ofNat 64 i) :=
     Or.inl (Or.inl ⟨hT, .inl (inRange_off0 hi (by decide))⟩)
   have h' := (h.entry hT .xor).shared.2.2.2.1 _ hq
   exact way_mapped w ((h.entry hT .xor).poolBytes_mapped hT hq) h'.2.1 h'.2.2.2
 
-/-- A static (`Statics`) byte: the entry's where `PoolWay` holds, mapped, off the call's stack. -/
-theorem static_at (h : AppendCallSite rt S Sw Sd C m) (w : PoolWay rt C m σ l d) {q : BitVec 64} (hq : Statics q) :
+/-- A static (`Statics`) byte: the entry's where `PoolWayNew` holds, mapped, off the call's stack. -/
+theorem static_at (h : AppendCallSite rt S Sw Sd C m) (w : PoolWayNew rt C m σ l d) {q : BitVec 64} (hq : Statics q) :
     d.get? q = m.dmem.get? q ∧ (m.dmem.get? q).isSome ∧ ¬ scratchRet m (S + 224) q := by
   have hF : (∃ t : Tbl, InRange (t.vt + BitVec.ofNat 64 vtableCall) 8 q) ∨ Statics q ∨ InRange C.it 1 q ∨
       InRange C.cell 8 q ∨ InRange (addrOf inTaskTlsld) 16 q := .inr (.inl hq)
   obtain ⟨h1, -, -, h4, -⟩ := h.fixed q (.inl (CallG.fixed_of hF))
   exact ⟨w.stat q (.inr (.inl hq)), h1, h4⟩
 
-/-- **`POOL`'s 12 bytes** where `PoolWay` holds: mapped, the entry's; its word the pool. -/
-theorem poolStatic (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (w : PoolWay rt C m σ l d) :
+/-- **`POOL`'s 12 bytes** where `PoolWayNew` holds: mapped, the entry's; its word the pool. -/
+theorem poolStatic (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (w : PoolWayNew rt C m σ l d) :
     Mapped d (addrOf poolLabel) poolStaticBytes ∧ WordAt d (addrOf poolLabel) 8 C.p.toNat := by
   have st : ∀ i < poolStaticBytes, d.get? (addrOf poolLabel + BitVec.ofNat 64 i) =
       m.dmem.get? (addrOf poolLabel + BitVec.ofNat 64 i) ∧ (m.dmem.get? (addrOf poolLabel + BitVec.ofNat 64 i)).isSome :=
@@ -72,14 +72,14 @@ theorem poolStatic (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (w : Poo
   refine ⟨fun i hi ↦ by rw [(st i hi).1]; exact (st i hi).2, ?_⟩
   exact (h.pool hT).pool.1.of_agree fun i hi ↦ (st i (by unfold poolStaticBytes; omega)).1
 
-/-- **The frame `[F - 8, F + 168)` mapped** where `PoolWay` holds: the call's stack, kept since the entry. -/
-theorem frame_mapped (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (w : PoolWay rt C m σ l d) :
+/-- **The frame `[F - 8, F + 168)` mapped** where `PoolWayNew` holds: the call's stack, kept since the entry. -/
+theorem frame_mapped (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (w : PoolWayNew rt C m σ l d) :
     Mapped d (C.F - 8#64) 176 := fun _ hi ↦
   (stack_since (md := { m with dmem := d }) (h.entry hT .xor) w.since
     (h.low_scr (frame_low h.frameFit hi))).1
 
-/-- **`GLOBAL_PANIC_COUNT`** where `PoolWay` holds: the entry's, mapped. -/
-theorem gpc_mapped (h : AppendCallSite rt S Sw Sd C m) (w : PoolWay rt C m σ l d) :
+/-- **`GLOBAL_PANIC_COUNT`** where `PoolWayNew` holds: the entry's, mapped. -/
+theorem gpc_mapped (h : AppendCallSite rt S Sw Sd C m) (w : PoolWayNew rt C m σ l d) :
     Mapped d (addrOf globalPanicCountLabel) 8 := fun i hi ↦ by
   have k := static_at h w (.inr (.inr (inRange_off0 hi (by decide))))
   rw [k.1]; exact k.2.1
@@ -89,14 +89,14 @@ theorem pool_notLow (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {q : Bi
     (hq : InRange C.p ProverAsm.Runtime.poolBytes q) : ¬ low C.F S q := fun hl ↦
   ((h.entry hT .xor).shared.2.2.2.1 q (Or.inl (Or.inl ⟨hT, .inl hq⟩))).1 (h.low_scr hl)
 
-theorem gpc_notLow (h : AppendCallSite rt S Sw Sd C m) (w : PoolWay rt C m σ l d) {i : Nat} (hi : i < 8) :
+theorem gpc_notLow (h : AppendCallSite rt S Sw Sd C m) (w : PoolWayNew rt C m σ l d) {i : Nat} (hi : i < 8) :
     ¬ low C.F S (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) := fun hl ↦
   (static_at h w (.inr (.inr (inRange_off0 hi (by decide))))).2.2 (h.low_scr hl)
 
 /-! ## The environments -/
 
 /-- **The attempt's environment is valid** at any machine whose memory is `d`. -/
-theorem lock_wf (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (w : PoolWay rt C m σ l d) {ms : MachineData}
+theorem lock_wf (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (w : PoolWayNew rt C m σ l d) {ms : MachineData}
     (hd : ms.dmem = d) : (lockEnv C ms).WFRo := by
   subst hd
   obtain ⟨hmS, -⟩ := poolStatic h hT w
@@ -119,7 +119,7 @@ theorem lock_wf (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (w : PoolWa
   exact hap
 
 /-- **`POOL`'s word in the attempt's environment** (`set_lock`'s `hL0`). -/
-theorem lock_hL0 (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (w : PoolWay rt C m σ l d) {ms : MachineData}
+theorem lock_hL0 (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (w : PoolWayNew rt C m σ l d) {ms : MachineData}
     (hd : ms.dmem = d) : (lockEnv C ms).load 0 0 8 = C.p := by
   subst hd
   have hpw := (poolStatic h hT w).2
@@ -129,7 +129,7 @@ theorem lock_hL0 (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (w : PoolW
   rw [this, ofNat_toNat']
 
 /-- **The guard's environment is valid** at any machine whose memory keeps `d`'s mapped bytes. -/
-theorem guard_wf (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (w : PoolWay rt C m σ l d) {ms : MachineData}
+theorem guard_wf (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (w : PoolWayNew rt C m σ l d) {ms : MachineData}
     (hk : Kept d ms.dmem) : (guardEnv C ms).WFRo := by
   have hF : FrameFit S C.F := h.frameFit
   have hnwP : NoWrap C.p ProverAsm.Runtime.poolBytes := (h.pool hT).pool.2.2.2.1
@@ -151,7 +151,7 @@ theorem guard_wf (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (w : PoolW
   · exact frame_apart hF (by decide) fun i hi ↦ pool_notLow h hT (inRange_ofLt hi)
 
 /-- **The `SET` window's environment is valid** (the frame read only) at any machine whose memory keeps `d`'s mapped bytes. -/
-theorem win_wf (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (w : PoolWay rt C m σ l d) {ms : MachineData}
+theorem win_wf (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (w : PoolWayNew rt C m σ l d) {ms : MachineData}
     (hk : Kept d ms.dmem) : (setWinEnv C ms).WFRo := by
   have hF : FrameFit S C.F := h.frameFit
   have hnwP : NoWrap C.p ProverAsm.Runtime.poolBytes := (h.pool hT).pool.2.2.2.1
@@ -170,8 +170,8 @@ theorem win_wf (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (w : PoolWay
   cases h2
   exact apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ pool_notLow h hT hin (frame_low hF hi)
 
-/-- **`GLOBAL_PANIC_COUNT` is `0`** where `PoolWay` holds: the entry's (`NoPanic`), a static. -/
-theorem gpc_zero (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (w : PoolWay rt C m σ l d) :
+/-- **`GLOBAL_PANIC_COUNT` is `0`** where `PoolWayNew` holds: the entry's (`NoPanic`), a static. -/
+theorem gpc_zero (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (w : PoolWayNew rt C m σ l d) :
     WordAt d (addrOf globalPanicCountLabel) 8 0 := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hnp⟩ := (h.pool hT).pool
   exact (hnp : WordAt m.dmem (addrOf globalPanicCountLabel) 8 0).of_agree fun i hi ↦
@@ -194,8 +194,8 @@ theorem count_win (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {mL ms : 
     bv_omega
 
 /-- **The `SET` window's start** (`WinPre C 160`) at the guard's end `ms`, from the lock's machine `mL` (its memory `d`, RSP the
-frame): the `Pool` mapped, its generation and workers' count (`PoolWay.len`) as at the lock but for the lock's word. -/
-theorem set_winPre (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (w : PoolWay rt C m σ l d) {mL ms : MachineData}
+frame): the `Pool` mapped, its generation and workers' count (`PoolWayNew.len`) as at the lock but for the lock's word. -/
+theorem set_winPre (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (w : PoolWayNew rt C m σ l d) {mL ms : MachineData}
     (hd : mL.dmem = d) (hspL : reg mL .rsp = C.F) (g : GuardedG C 160 mL ms) : WinPre C 160 mL ms := by
   have hF : FrameFit S C.F := h.frameFit
   have hpa := (h.pool hT).pool

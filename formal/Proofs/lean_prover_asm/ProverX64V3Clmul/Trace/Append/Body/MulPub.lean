@@ -104,8 +104,8 @@ def MPool (K0 : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 
 (`LoopRt`) from the machine `m0` at `.LBB507_105` and the runtime `σL` there; the tasks' `Vec` `hv`, its words at `F + 56`,
 `F + 64`, `F + 72` and its entries (`TFrame`'s, `DoneAt`); `MulGap` at `m0`, `σL`; `IN_TASK` not the runtime's at `σL`, mapped at
 `m0`; the frame's words that the table's end reads (`TFrame`'s: `IN_TASK`'s address at `F + 8`, the `RowSet` at `F + 80`, `end`
-at `F + 16`, the parts at `F + 88`); the table's `RowSet` words at `m0` as at the entry; with two threads or more, `PoolWay` at
-`σL`, `m0` for the workers' lines `l`, none of them the `RowSet`'s blocks (`PoolWay.of_loop` carries it to `σT`, `dT`); the
+at `F + 16`, the parts at `F + 88`); the table's `RowSet` words at `m0` as at the entry; with two threads or more, `PoolWayNew` at
+`σL`, `m0` for the workers' lines `l`, none of them the `RowSet`'s blocks (`PoolWayNew.of_loop` carries it to `σT`, `dT`); the
 parts' end at `F + 128` and their count at `F + 152`. `MLoopEndAt`: for the given `m0`, `σL`, `hv` and `l`; `MLoopEnd`: the
 entry's lines `C.lines`. -/
 abbrev MLoopEndAt (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σT : RtState) (dT : DataMem) (m0 : MachineData)
@@ -322,7 +322,7 @@ theorem tab_end_pub {Stp : MachineState → Prop} [AllocEnds Stp] {t : Tbl} {T :
     {l : Nat → BitVec 64 × Nat} {st : MachineState}
     (hE : TEnd t kT rt S m0 σL m0.dmem C.F (PartsBytes t.H (C.Q t)) (fun _ ↦ False) [] (C.Q t) (C.start t) C.it C.sf st)
     (hhdr : ∀ q, C.Hdr t q → m0.dmem.get? q = m.dmem.get? q) (g : TabGap t S C m m0 σL K) (hown : ¬ σL.own C.it)
-    (hit0 : WordAt m0.dmem C.it 1 0) (hw0 : 2 ≤ C.T → PoolWay rt C m σL l m0.dmem ∧ LinesOff C l t) :
+    (hit0 : WordAt m0.dmem C.it 1 0) (hw0 : 2 ≤ C.T → PoolWayNew rt C m σL l m0.dmem ∧ LinesOff C l t) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ σT d0 hv, TLoopEndAt t K rt S C m σT d0 m0 σL hv l ∧
       (TabInline (f ".LRowSetAppend_172") k rt S m K (tblCtx C t σT d0) C.T st' ∨
         TabPool kP k rt S m K (tblCtx C t σT d0) C.T st')) ∨ Stp st') st := by

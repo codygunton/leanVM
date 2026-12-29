@@ -181,7 +181,7 @@ theorem SMem.rtPost (h : SFix rt C) {len : Nat} {B : List UInt8} {σ σ' : RtSta
     ⟨?_, ?_, ?_, hs.hdr.2.2.2⟩,
     fun b hb ↦ ⟨hlive b (hs.blk b hb).1, (hla.2.2 b (hlive b (hs.blk b hb).1)).1, (hs.blk b hb).2.2⟩,
     hs.cap63, hs.born, fun i hi ↦ ?_, hs.blen, fun q hb hq ↦ hk2 q hb (hs.kept q hb hq), fun q hq ↦ ?_,
-    fun b hb ↦ (hnew b hb).elim (hs.liveIn b) .inr, ⟨hthr.1.trans hs.threads.1, hthr.2.trans hs.threads.2⟩, hs.al⟩
+    fun b hb ↦ (hnew b hb).elim (hs.liveIn b) .inr, ⟨hthr.1.trans hs.threads.1, hthr.2.trans hs.threads.2⟩⟩
   · rcases hown q ho with ho | hu | hf
     · exact hs.own q ho
     · exact hunm q hu
@@ -230,7 +230,7 @@ theorem PMem.write (h : SFix rt C) {σ : RtState} {hh : VecHdr} {pp : BitVec 64}
         hs.hdr.2.2.2⟩,
       fun b hb ↦ ⟨(hs.blk b hb).1, fun i hi ↦ hk _ ((hs.blk b hb).2.1 i hi), (hs.blk b hb).2.2⟩,
       hs.cap63, hs.born, fun i hi ↦ ?_, hs.blen, fun q hb hq ↦ hk q (hs.kept q hb hq),
-      fun q hq ↦ (hso q fun hp ↦ hq (.inl (hin q hp).1)).trans (hs.same q hq), hs.liveIn, hs.threads, hs.al⟩,
+      fun q hq ↦ (hso q fun hp ↦ hq (.inl (hin q hp).1)).trans (hs.same q hq), hs.liveIn, hs.threads⟩,
     hm.live, hm.nw, hm.born, hm.own, hm.notSteps, hok, hm.nw8⟩
   rw [hso _ fun hp ↦ (hin _ hp).2.2 (hs.inBlock hi)]
   exact hs.bytes i hi
@@ -671,9 +671,9 @@ theorem parts_spec {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed co
     (halloc : RustAllocSpec rt Sa) (hL0 : 0 < C.L) {st : MachineState}
     (hd : StepsDone k rt C st) :
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
-      (st'.data.df = false ∧ ∃ σ hh pp, FillEnd k rt C σ hh pp st')) st := by
-  obtain ⟨hpc, hrsp, hdf, σ, hh, hs⟩ := hd
-  refine (Eventually.dfKept hdk (Q := fun st' ↦ Stp st' ∨ ∃ σ hh pp, FillEnd k rt C σ hh pp st') ?_).mono
+      (st'.data.df = false ∧ ∃ σ hh pp, C.StepsAl hh ∧ FillEnd k rt C σ hh pp st')) st := by
+  obtain ⟨hpc, hrsp, hdf, σ, hh, hs, hsal⟩ := hd
+  refine (Eventually.dfKept hdk (Q := fun st' ↦ Stp st' ∨ ∃ σ hh pp, C.StepsAl hh ∧ FillEnd k rt C σ hh pp st') ?_).mono
     fun s ⟨hs', hsdf⟩ ↦ hs'.imp id fun hc ↦ ⟨hsdf.trans hdf, hc⟩
   have hF := h.frame
   have hfb := hF.fb
@@ -824,7 +824,7 @@ theorem parts_spec {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed co
       ⟨hpc3, (hm3.regs .rsp _ hsa1).trans ((renv_rsp hrsp2').symm.trans hrsp2'),
         (hm3.regs .rax _ hax1).trans rfl, (hm3.regs .rbx _ hbx1).trans rfl, hcx, ?_, ?_,
         hpm'.write h (hm3.kept_ro hwf2) (fun q _ ↦ hm3.dmem_eq_ro hwf2 hma1 ▸ rfl) fun i hi ↦
-          absurd hi (Nat.not_lt_zero _)⟩ |>.mono fun s hs ↦ .inr ⟨σ', hh, pp, hs⟩
+          absurd hi (Nat.not_lt_zero _)⟩ |>.mono fun s hs ↦ .inr ⟨σ', hh, pp, hsal, hs⟩
     · refine (hm3.regs .rdx _ hdx1).trans ?_
       show BinOp.apply .add .W64 (BitVec.ofNat 64 40) pp = _
       rw [ProverX64V3Clmul.Trace.add_apply, BitVec.add_comm]
@@ -844,7 +844,7 @@ theorem parts_spec {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed co
       ((hm3.regs .rax _ hax2).trans rfl) ((hm3.regs .rbx _ hbx2).trans rfl)
       (hpm'.write h (hm3.kept_ro hwf2) (fun q _ ↦ hm3.dmem_eq_ro hwf2 hma2 ▸ rfl) fun i hi ↦
           absurd hi (Nat.not_lt_zero _))).mono
-      fun st4 ⟨g1, g2, g3, g4⟩ ↦ .inr ⟨σ', hh, pp, g1, g2, g3, by rw [hL1]; exact g4⟩
+      fun st4 ⟨g1, g2, g3, g4⟩ ↦ .inr ⟨σ', hh, pp, hsal, g1, g2, g3, by rw [hL1]; exact g4⟩
 
 end
 

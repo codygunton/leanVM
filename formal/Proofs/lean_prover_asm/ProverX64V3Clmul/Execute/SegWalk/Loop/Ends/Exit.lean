@@ -163,7 +163,6 @@ theorem RowTableAt.move {d d' : DataMem} {a a' : BitVec 64} {x : RowTable} (H : 
   lens := H.lens
   nChunks := H.nChunks
   cap := H.cap
-  align := H.align
 
 end
 
@@ -639,7 +638,7 @@ theorem exit_main (hpl : NativeRustcX64.Placed SegmentsSegment.code k) (hlaws : 
         show 1432 + i = 1424 + i + 8 by omega, hadr]
       rfl
   have hrows3 : ∀ t < 6, RowTableAt st3.data.dmem (c.ra + BitVec.ofNat 64 (48 + 32 * t)) (s.rs t) :=
-    fun t ht ↦ RowTableAt.move (hon.held.rows.tables t ht) (hrowsMove t ht) fun p hp ↦
+    fun t ht ↦ RowTableAt.move (hon.held.rows.tables t ht).toRowTableAt (hrowsMove t ht) fun p hp ↦
       hblk3 (LoopEnv.inRegions_mono (fun b hb ↦ LS.rows_blocks (List.mem_flatMap.mpr
         ⟨t, List.mem_range.mpr ht, List.mem_append_left _ hb⟩)) hp)
   -- **The segment, the Keccak steps and the heap.**
@@ -713,7 +712,7 @@ theorem exit_main (hpl : NativeRustcX64.Placed SegmentsSegment.code k) (hlaws : 
   · -- the walk's rows, in the run's `RowSet`
     obtain ⟨l, hl, hh⟩ := acc.rows prog hi
     refine ⟨l, Kit.rowHdrs s.rs, ?_, outRows_of hrows3 (hh.keep (.of_bytes hon.held.rows.tables
-      fun p hp ↦ hblk3 (LoopEnv.inRegions_mono (fun _ ↦ LS.rows_blocks) hp)) fun _ _ ↦ rfl), ?_, rhAligned_rowHdrs fun t ht ↦ (hrows3 t ht).align⟩
+      fun p hp ↦ hblk3 (LoopEnv.inRegions_mono (fun _ ↦ LS.rows_blocks) hp)) fun _ _ ↦ rfl), ?_, rhAligned_rowHdrs fun t ht ↦ (hon.held.rows.tables t ht).align⟩
     · have := hl [] (walkRows_self hw)
       rwa [List.append_nil] at this
     · rw [rowHdrs_blocks]

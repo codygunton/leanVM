@@ -12,7 +12,7 @@ public import ProverX64V3Clmul.Trace.Append.Body.TabFree
 and lines `l`, the tasks' loop (`append_setTasks_at`), then the resize, the copy, the job's head and `IN_TASK`'s test
 (`set_end_pub`), to the inline path (`SInline`) or `POOL`'s test (`SPool`), with the loop's end facts (`SLoopEndAt`) from the same
 `m0`, `σL` and `l`. With two threads or more the dispatch lock free, `Pool::entry` closed and the result mutex free at `m0`
-are so there (`PoolWayFree`): the `Pool`'s bytes are `m0`'s (`SPubAt.pool`).
+are so there (`PoolWayFreeNew`): the `Pool`'s bytes are `m0`'s (`SPubAt.pool`).
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
@@ -45,7 +45,7 @@ theorem SPubAt.pool (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {k : Na
 `l`, with two threads or more the dispatch lock free, `Pool::entry` closed and the result mutex free at `m0`, for a call with
 `AppendCallSite`, the pinned code, placed at `K0`, under `grow_one`'s, `malloc`'s and `do_reserve_and_handle`'s contracts: the
 `SET` table's inline path (`SInline`) or `POOL`'s test (`SPool`), for the resize's context at the tasks' end and the job's
-runtime `σ`, with the loop's end facts from `m0`, `σL`, `l` (`SLoopEndAt`) and, with two threads or more, `PoolWayFree` at `σ` for
+runtime `σ`, with the loop's end facts from `m0`, `σL`, `l` (`SLoopEndAt`) and, with two threads or more, `PoolWayFreeNew` at `σ` for
 `l`; or a stop. -/
 theorem set_start_pub {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S)
     (hmal : MallocSpec rt S) (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) (h : AppendCallSite rt S Sw Sd C m)
@@ -55,7 +55,7 @@ theorem set_start_pub {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Pla
     Eventually (step1 Host.exe) (fun st' ↦ (∃ σT d0 hv σ, SLoopEndAt rt S C m σT d0 m0 σL hv l ∧
       (SInline K0 rt S m (setKr C m) (tblCtx C .set σT d0) C.T σ st' ∨
         SPool K0 rt S m (setKr C m) (tblCtx C .set σT d0) C.T σ st') ∧
-      (2 ≤ C.T → PoolWayFree rt C m σ l st'.data.dmem)) ∨ Stp st') st1 := by
+      (2 ≤ C.T → PoolWayFreeNew rt C m σ l st'.data.dmem)) ∨ Stp st') st1 := by
   refine (append_setTasks_at (Stp := Stp) hcode hgrow h h1).bind fun st2 h2 ↦ ?_
   rcases h2 with h2 | h2
   swap

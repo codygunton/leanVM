@@ -233,7 +233,7 @@ holds the call's stack and its three objects. The hole is unmapped at `m0` (`Run
 run may also end in `Stp`, where the contracts of `execute_with` and `prove_execution` may end. -/
 theorem cpu_prove_seg {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat}
-    (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hu : HoleUnmapped m0.dmem)
+    (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hu : HoleUnmapped m0.dmem)
     (hZ : ∀ q, scratchRet m0 S q → Z q)
     (hO : ∀ q, (∃ o ∈ [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)], InRange o.1 o.2 q) → Z q)
     {Stp : MachineState → Prop}
@@ -256,7 +256,7 @@ theorem cpu_prove_seg {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.cod
 /-- **The same, from the contract of `execute_with` with the two clauses at `rt`.** -/
 theorem cpu_prove_seg_of_clauses {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat}
-    (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hu : HoleUnmapped m0.dmem)
+    (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hu : HoleUnmapped m0.dmem)
     (hZ : ∀ q, scratchRet m0 S q → Z q)
     (hO : ∀ q, (∃ o ∈ [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)], InRange o.1 o.2 q) → Z q)
     (hex : ExecuteWithSeg S AtAllocFailure Z σ0 m0 PR C XR rt Sc x) (hpe : ProveExecutionSeg Z σ0 m0 PR C XR rt Sc x)

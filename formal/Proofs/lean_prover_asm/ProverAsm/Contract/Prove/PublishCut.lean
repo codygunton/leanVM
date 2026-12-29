@@ -24,7 +24,7 @@ open ProverAsm.Statement.Commit.X64 (InRegions)
 open ProverAsm.Statement.Build.X64 (gPowBlocks GPowTablesAt)
 open ProverAsm.Model.End (HeapBlock fieldOf EntryTypes ProgramRepr)
 open ProverAsm.Model.End.Repr (shimRepr)
-open ProverX64V3Clmul.Shim (CpuProvePre)
+open ProverX64V3Clmul.Shim (CpuProvePreGot)
 open ProverX64V3Clmul.Shim.ProveExec (hF At69 headRepr_run)
 open ProverAsm.Model.Orch (Execution Blocks Callees)
 
@@ -38,7 +38,7 @@ open ProverAsm.Model.Orch (Execution Blocks Callees)
 - `input`: the public input's 48 bytes are in no live block. -/
 structure PublishStart [Kraken.Labels] (rt : Runtime) (tb : BitVec 64) (off S : Nat) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program)
     (bl : List HeapBlock) (ρ : Nat) (σ0 : RtState) (H0 : BitVec 64 → Prop) (m0 : MachineData) : Prop where
-  pre : CpuProvePre shimRepr rt S σ0 x program bl ρ m0
+  pre : CpuProvePreGot shimRepr rt S σ0 x program bl ρ m0
   rate : 1 ≤ ρ ∧ ρ ≤ 4
   shared : SharedAt (readyVocab tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0) S σ0 H0 [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)] m0
   inputs : InputsOff shimRepr H0 (fun _ ↦ False) S σ0 program bl m0
@@ -345,7 +345,7 @@ theorem publish_run {k kx ke So : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuPr
       ⟨m0, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ := by
   obtain ⟨C, hC, hrun⟩ := callees_one e ks
   have hV : SharedAt (publishVocab tb off σ0 m0 m0.dmem) S σ0 H0 [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)] m0 := ⟨tabled_start h.shared.1, h.shared.2⟩
-  have hpre : CpuProvePre (shimRepr.only (· = program)) rt S σ0 x program bl ρ m0 := by
+  have hpre : CpuProvePreGot (shimRepr.only (· = program)) rt S σ0 x program bl ρ m0 := by
     obtain ⟨g1, g2, g3, g4⟩ := h.pre
     exact ⟨g1, g2, ProverAsm.Model.End.programAt_only.2 ⟨g3, rfl⟩, g4⟩
   have hin : InputsOff (shimRepr.only (· = program)) H0 (fun _ ↦ False) S σ0 program bl m0 := by

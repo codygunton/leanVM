@@ -32,7 +32,7 @@ theorem cpu_prove_ready [Host] {Trace Block : Type} {k k' : Nat} (hp : Placed Pr
     {σs : RtState} {ms : MachineData} {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)}
     {R : OnceRel Trace Block} {XR : ExecRepr Trace Block} {rt : Runtime} {Z : BitVec 64 → Prop} {σ0 : RtState}
     {H0 : BitVec 64 → Prop} {m0 : MachineData} {S Sc So : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
-    {bl : List HeapBlock} {ρ : Nat} (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0)
+    {bl : List HeapBlock} {ρ : Nat} (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0)
     (hsh : SharedAt (readyVocab tb cell off σs ms) S σ0 H0
       [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)] m0)
     (hin : InputsOff PR H0 (fun _ ↦ False) S σ0 program bl m0) (hu : HoleUnmapped m0.dmem)

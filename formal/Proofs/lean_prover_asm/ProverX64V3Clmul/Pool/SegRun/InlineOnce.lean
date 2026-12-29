@@ -29,7 +29,7 @@ variable [Host] {F : SiteG} {rt : Runtime} {k ko n N0 : Nat} {J Rd Wr : BitVec 6
 around. `hnw`, `hnj`: if the claim reads its worker's number, the word does not wrap around and is none of the job's bytes. `hrun`: the claim's confined walk,
 and what the job shows of its bytes and of the cell. -/
 theorem cell_inline (L : LoneLib rt (F.tbs 0)) (hop : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code ko) (h : F.PassCtx rt) (hT : F.T = 1)
-    (hj : F.JobPre (cellJob n J Rd Wr W O)) (hn0 : 0 < n) (hhu : HoleUnmapped F.d) (hew : NoWrap (gotAddr "__errno_location") 8)
+    (hj : F.JobPreWide (cellJob n J Rd Wr W O)) (hn0 : 0 < n) (hhu : HoleUnmapped F.d) (hew : NoWrap (gotAddr "__errno_location") 8)
     (hem : ∀ q, InRange (gotAddr "__errno_location") 8 q → (F.d.get? q).isSome ∧ ¬ F.σ.own q ∧ ¬ stk F.R F.S q ∧ ¬ InRange F.it 1 q ∧ ¬ InRange O.a 4 q)
     (hnw : ids → NoWrap (F.tbs 0 + addrOf workerIdDtpoffLabel) 8) (hcw : F.cell = F.tbs 0 + addrOf workerIdDtpoffLabel)
     (hnj : ids → ∀ q, Num (F.tbs 0) q → ¬ J q)

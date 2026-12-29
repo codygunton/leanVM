@@ -26,7 +26,7 @@ public section
 
 /-- **`finish`, from its first block to the end of the outputs' drops** (x86-64). From `L567` (directive `3625`) the code reaches a
 stop entry (`AtAllocFailure`), or `L755` (`4690`), where:
-- every output's blocks are given back, with the two that `finish` had taken, and the rest is as `RowSet::append` left it (`Left`);
+- every output's blocks are given back, with the two that `finish` had taken, and the rest is as `RowSet::append` left it (`LeftOff`);
 - the run's six tables hold the rows of the model's `r.append ps`, for its rows `r` at `L567` and the outputs' rows and offsets `ps`
   that memory holds after both passes (`readParts`; `PassWords` says what they are from `L567`'s memory);
 - `steps`' block is live and holds the states.
@@ -55,11 +55,11 @@ theorem finish_to_drops [Host] {k kt kc ka kd ks kk ko kr kg : Nat} {rt : Runtim
       ∃ (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (m1 : DataMem) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat)
         (m2 : DataMem) (b : BitVec 64) (σ' : RtState) (pp : BitVec 64) (m : MachineData) (σE : RtState)
         (l : Nat → BitVec 64 × Nat), F.FixOut rt σ1 l1 m1 ∧ (F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧ F.SameLines l2) ∧ AtR k 4690 F.R st' ∧
-        F.Left rt l2 m2 σ' pp m (F.dropped obl pp b F.L) F.cntW σE l st'.data.dmem ∧
+        F.LeftOff rt l2 m2 σ' pp m (F.dropped obl pp b F.L) F.cntW σE l st'.data.dmem ∧
         (∀ r : RowSet, r.WF → RowSetIn F.d F.rows r.toTables →
           RowSetIn st'.data.dmem F.rows (r.append (F.readParts m2)).toTables) ∧
         ∃ (d1 dS : DataMem) (hh : VecHdr), F.Here rt σ2 l2 m2 d1 dS σ' hh pp m ∧ (∀ b0 ∈ hh.block 200, b0 ∈ σE.live) ∧
-          BytesAt st'.data.dmem hh.ptr ((F.C σ2 m2).at d1).BE) st := by
+          BytesAt st'.data.dmem hh.ptr ((F.C σ2 m2).at d1).BE ∧ (F.C σ2 m2).StepsAl hh) st := by
   refine (finish_to_ret hp hpT hpC hpA hpD hpS hpK hdk hd h208 hbud hres hcpy halloc hgrow hmal hres24 htls hplt hfree h hx hc hpcs
     hpc hrsp hdf hmem).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨σ1, l1, m1, σ2, l2, m2, b, σ', pp, m, hF, hC, cl, hS, σE, l, hr⟩

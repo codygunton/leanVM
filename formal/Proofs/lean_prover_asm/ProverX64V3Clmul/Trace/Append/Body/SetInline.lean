@@ -107,14 +107,14 @@ theorem SRaw.ctx (h : AppendCallPre rt S Sw Sd C m) {σT : RtState} {dT : DataMe
 the pinned code placed at `K0`, under `malloc`'s and `do_reserve_and_handle`'s contracts: the resize, the copy, the job's head,
 `IN_TASK`'s test and set, then with fewer than two tasks or threads every task's rows written, to `.LRowSetAppend_311` (`SDone`
 for `tLayout .set`, before `SET`'s `IN_TASK` clear), `IN_TASK` still `1`; or `POOL`'s test (`SPool`, the pooled path's opening,
-an end cut), with two threads or more `PoolWay` at the job's runtime; or a stop. -/
+an end cut), with two threads or more `PoolWayNew` at the job's runtime; or a stop. -/
 theorem set_end_inline {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hmal : MallocSpec rt S)
     (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) (h : AppendCallSite rt S Sw Sd C m) {m0 : MachineData}
     {σL : RtState} {l : Nat → BitVec 64 × Nat} {st : MachineState} (hE : SetEndAt K0 rt S C m m0 σL l st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ hv dp cp md, SDone (tLayout .set C hv dp cp) C.F md st' ∧
       WordAt st'.data.dmem C.it 1 1) ∨
       (∃ σT d0 σ, SPool K0 rt S m (setKr C m) (tblCtx C .set σT d0) C.T σ st' ∧
-        (2 ≤ C.T → PoolWay rt C m σ l st'.data.dmem)) ∨ Stp st') st := by
+        (2 ≤ C.T → PoolWayNew rt C m σ l st'.data.dmem)) ∨ Stp st') st := by
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit
   have hii : InRange C.it 1 C.it := by

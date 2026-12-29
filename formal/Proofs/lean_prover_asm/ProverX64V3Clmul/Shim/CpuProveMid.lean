@@ -37,7 +37,7 @@ theorem cpu_prove_mid [Host] {Trace Block ι : Type} {k : Nat} (hp : Placed code
     {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {XR : ExecRepr Trace Block}
     {rt : Runtime} {S Sc : Nat} {x : Input} {σ0 : RtState} {m0 : MachineData}
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat} (hρ : 1 ≤ ρ ∧ ρ ≤ 4)
-    (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) {e : Execution (EntryTypes Trace Block)} {ks : Blocks}
+    (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) {e : Execution (EntryTypes Trace Block)} {ks : Blocks}
     (hrun : C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks))
     {Ex : List HeapBlock → MachineData → MachineData → List HeapBlock → List HeapBlock → Prop} {Stp : MachineState → Prop}
     {Stp' : ι → List HeapBlock → List HeapBlock → MachineState → Prop} {XR' : ι → ExecRepr Trace Block}

@@ -234,7 +234,7 @@ theorem Opened.held_leaf {d : DataMem} (hk : Kept m.dmem d)
     (hag : ∀ p, EOff m S p → d.get? p = m.dmem.get? p)
     (hfp : WordAt d ((cE).slot 124) 4 x.2.1.fp) (hnf : WordAt d ((cE).slot 524) 4 x.2.1.nextFree)
     (hst : WordAt d ((cE).slot 1384) 8 x.2.1.steps)
-    (hrows : ∀ t < 6, RowTableAt d ((cE).R + BitVec.ofNat 64 (rowsOff t)) (E.rs t))
+    (hrows : ∀ t < 6, RowTableAl d ((cE).R + BitVec.ofNat 64 (rowsOff t)) (E.rs t))
     (hplaces : WordAt d (reg m .rcx) 8 0 ∧ WordAt d (reg m .rcx + 8#64) 8 8 ∧
       WordAt d (reg m .rcx + 16#64) 8 0 ∧ WordAt d (reg m .rcx + 24#64) 8 0 ∧
       WordAt d (reg m .rcx + 32#64) 8 4 ∧ WordAt d (reg m .rcx + 40#64) 8 0 ∧

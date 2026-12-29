@@ -21,7 +21,7 @@ Per table here: the pinned segments, the walks, the leaves' checks (`setLockCode
   word and the guard's 8 bytes).
 - The window's frame region is read only (`roRegions = [1]`): no write there.
 - Outcomes, named: the lock busy (`LockContended`, to `_302`), a thread panicking (`GuardPanicking`, to `_303`), the mutex
-  poisoned (`GuardPoisoned`, to `_304`). `set_pooledOpen` rules them out between two dispatches (`PoolWayFree`). The unwind pad
+  poisoned (`GuardPoisoned`, to `_304`). `set_pooledOpen` rules them out between two dispatches (`PoolWayFreeNew`). The unwind pad
   (`_744`) is not modelled.
 -/
 

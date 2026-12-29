@@ -150,6 +150,7 @@ theorem seg_cold {I : Image} {k n Si : Nat} (hp : NativeRustcX64.Placed ProverX6
   have hs : (site c (coldPlace σ1 tb p wp off Sd) σ1 (coldLines line) st1.data.dmem).CtxStack := ⟨hF, hal, hsd, fun q hq ↦ (stk_iff c _ q).1 hq⟩
   obtain ⟨pn, hpn, so1, S1, -⟩ := cold_next so hs H home main fresh src held hT (fun q hq ↦ (hW q hq).1) (fun q hq ↦ (hW q hq).2) hO (hok _ _ _ _ home)
   obtain ⟨hj, hrun⟩ := job pn _ _ _ _ so1 S1
+  have hj := hj.wide
   have hwit1 : WordAt st1.data.dmem (c.R + BitVec.ofNat 64 64) 8
       (site (c.rebase σ1 pn) (coldPlace σ1 tb p wp off Sd) σ1 (coldLines line) st1.data.dmem).it.toNat := by
     show WordAt _ _ 8 (σ1.tls 0 + addrOf inTaskDtpoffLabel).toNat

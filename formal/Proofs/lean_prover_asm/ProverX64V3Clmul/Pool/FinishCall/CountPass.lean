@@ -277,7 +277,7 @@ theorem Mid.buf_still (h : F.PassCtx rt) {q : BitVec 64} (hq : InRange b (8 * F.
     exact M.notBuf F.it h.itM h.itOff.1 (e ▸ hq)
 
 /-- **The count pass's job, for the pool.** -/
-theorem Mid.job (hc : F.CntIn rs) (h : F.PassCtx rt) : (F.move σa F.lines da).JobPre (F.cntJob b) := by
+theorem Mid.job (hc : F.CntIn rs) (h : F.PassCtx rt) : (F.move σa F.lines da).JobPreWide (F.cntJob b) := by
   have mv : ∀ {q}, F.Still q → (F.move σa F.lines da).Still q := fun hq ↦ hq.move M.reach
   have hL8 : 8 * F.L < 2 ^ 64 := by have := hc.outNw; omega
   have hF := h.stack.frame

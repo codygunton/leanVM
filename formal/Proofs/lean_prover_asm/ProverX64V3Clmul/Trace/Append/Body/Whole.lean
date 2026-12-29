@@ -31,7 +31,7 @@ public section
 
 /-- **`RowSet::append`, whole** (x86-64): from its entry, for a call with `AppendCallSite`, the pinned code placed (`K0` the function's,
 `KD`, `KS` and `KT` the trampolines' of the 24-byte rows, of `SET` and of `KECCAK`), under the callees' contracts and the pool's, the code
-reaches the entry's return address with `AppendRet` for the call's last runtime `σ'` and the workers' lines `l'`, or an allocation
+reaches the entry's return address with `AppendRetOff` for the call's last runtime `σ'` and the workers' lines `l'`, or an allocation
 failure's entry (`Stp`). -/
 theorem append_whole_in [Host] {Stp : MachineState → Prop} [AllocEnds Stp] {rt : Runtime} {S Sw Sd K0 KD KS KT : Nat} {C : CallG} {st : MachineState}
     (hcode : Placed code K0) (hpD : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KD)
@@ -42,12 +42,12 @@ theorem append_whole_in [Host] {Stp : MachineState → Prop} [AllocEnds Stp] {rt
     (hfree : FreeSpec rt S) (h56 : 56 ≤ Sd) (hbud : rt.budget ≤ Sd + drainFrame) (h : AppendCallSite rt S Sw Sd C st.data)
     (hpc : st.pc = Kraken.label! rowSetAppendSym) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ Stp st' ∨ ∃ (σ' : RtState) (l' : Nat → BitVec 64 × Nat), AppendRet rt S C st.data σ' l' st') st := by
+      (fun st' ↦ Stp st' ∨ ∃ (σ' : RtState) (l' : Nat → BitVec 64 × Nat), AppendRetOff rt S C st.data σ' l' st') st := by
   have hP := h.toAppendCallPre
   -- The tables after `XOR`.
   have rest : ∀ {s : MachineState}, (Stp s ∨ ∃ (σF : RtState) (l' : Nat → BitVec 64 × Nat),
       NextAt .set .deref (K0 + b391Offset) rt S C st.data σF l' s) → Eventually (step1 Host.exe)
-      (fun st' ↦ Stp st' ∨ ∃ (σ' : RtState) (l' : Nat → BitVec 64 × Nat), AppendRet rt S C st.data σ' l' st') s := by
+      (fun st' ↦ Stp st' ∨ ∃ (σ' : RtState) (l' : Nat → BitVec 64 × Nat), AppendRetOff rt S C st.data σ' l' st') s := by
     rintro s (hs | ⟨_, _, hs⟩)
     · exact .done _ (.inl hs)
     refine (deref_next (Stp := Stp) hd h hfree hgrow hmal hres hcode hpD h56 hbud hs).bind fun s1 h1 ↦ ?_
@@ -92,7 +92,8 @@ theorem append_whole [Host] {rt : Runtime} {S Sw Sd K0 KD KS KT : Nat} {C : Call
     (hpc : st.pc = Kraken.label! rowSetAppendSym) :
     Eventually (step1 Host.exe)
       (fun st' ↦ AtStop st' ∨ ∃ (σ' : RtState) (l' : Nat → BitVec 64 × Nat), AppendRet rt S C st.data σ' l' st') st :=
-  append_whole_in (Stp := AtStop) hcode hpD hpS hpT hd hgrow hmal hres htls hplt hfree h56 hbud h hpc
+  (append_whole_in (Stp := AtStop) hcode hpD hpS hpT hd hgrow hmal hres htls hplt hfree h56 hbud h hpc).mono fun _ h ↦
+    h.imp_right fun ⟨σ', l', r⟩ ↦ ⟨σ', l', r.toRet⟩
 
 end
 

@@ -23,7 +23,7 @@ open ProverX64V3Clmul.Execute.SegRun (RhAligned slot)
 open ProverX64V3Clmul.Execute.WalkMem (RowsHdr RowsAt RowSetAt RowsAppended tableHdr rowSetBlocks lanesBytes)
 open ProverX64V3Clmul.Pool.FinishCall (FinG outA live_eq inRange_first lanesLen)
 open ProverX64V3Clmul.Trace.Append (Tbl CallG InLive chunksOf)
-open ProverX64V3Clmul.Trace.Append.Body (TabOut TabFin rowsE outBlk)
+open ProverX64V3Clmul.Trace.Append.Body (TabOut BufSep TabFinSep rowsE outBlk)
 open ProverX64V3Clmul.Hints (GPowHdr)
 
 @[expose] public section
@@ -54,7 +54,7 @@ theorem block_nodup (h : VecHdr) (k : Nat) : (h.block k).Nodup := by
 
 /-- **A finished table's blocks are distinct.** -/
 theorem TabOut.nodup [Kraken.Labels] {t : Tbl} {C : CallG} {m : MachineData} {hc : VecHdr} {cp : Nat → BitVec 64} {d : DataMem}
-    (h : TabOut t C m hc cp d) : (outBlk t C hc cp).Nodup := by
+    (h : TabOut t C m hc cp d) (hs : BufSep t C hc cp) : (outBlk t C hc cp).Nodup := by
   have hcb : 0 < t.cb := by cases t <;> decide
   unfold outBlk
   refine List.nodup_append.2 ⟨block_nodup _ _, ?_, ?_⟩
@@ -70,7 +70,7 @@ theorem TabOut.nodup [Kraken.Labels] {t : Tbl} {C : CallG} {m : MachineData} {hc
     have hq : InRange (cp i) t.cb (cp i) := inRange_first (b := (cp i, t.cb)) hcb
     have e1 : cp i = hc.ptr := congrArg Prod.fst e
     have e2 : t.cb = 24 * hc.cap.toNat := congrArg Prod.snd e
-    exact h.bufSep i (List.mem_range.1 hi) _ hq (e1 ▸ e2 ▸ hq)
+    exact hs i (List.mem_range.1 hi) _ hq (e1 ▸ e2 ▸ hq)
 
 /-- Live blocks without repetition are apart. -/
 theorem live_disjoint {σ : RtState} {d : DataMem} (la : LiveApart σ d) {bs : List Region} (hn : bs.Nodup) (hl : ∀ b ∈ bs, b ∈ σ.live) : Disjoint bs :=
@@ -152,7 +152,7 @@ theorem FinEndAt.lanes (R : RanAt c yp p n es bl own σ tb d (ptrAt d (c.R + 24#
 
 /-- **The `RowSet`'s blocks at the end**: live, distinct, off `steps`'; one that was live is one of the `RowSet`'s or `steps`'. -/
 theorem FinEndAt.newBlocks {hcA : Tbl → VecHdr} {cp : Tbl → Nat → BitVec 64}
-    (f : ∀ t, TabFin t 6 (((finG c P σ l0 d obl fx z).holed d).callG m2 l2 σ' pp) m (withHole σE d) d' (hcA t) (cp t))
+    (f : ∀ t, TabFinSep t 6 (((finG c P σ l0 d obl fx z).holed d).callG m2 l2 σ' pp) m (withHole σE d) d' (hcA t) (cp t))
     (g : ∀ t t' : Tbl, t ≠ t' → ∀ b0 ∈ outBlk t (((finG c P σ l0 d obl fx z).holed d).callG m2 l2 σ' pp) (hcA t) (cp t),
       b0 ∉ outBlk t' (((finG c P σ l0 d obl fx z).holed d).callG m2 l2 σ' pp) (hcA t') (cp t')) {rh' : List RowsHdr}
     (e : rowSetBlocks rh' = Tbl.all.flatMap fun t ↦ outBlk t (((finG c P σ l0 d obl fx z).holed d).callG m2 l2 σ' pp) (hcA t) (cp t)) :
@@ -162,7 +162,7 @@ theorem FinEndAt.newBlocks {hcA : Tbl → VecHdr} {cp : Tbl → Nat → BitVec 6
   have hW : ∀ q, ((finG c P σ l0 d obl fx z).holed d).cntW q → Pool.FinishCall.stk c.R (c.S + WalkMem.walkFrame) q := fun q hq ↦
     E.here.pre.frame_stk (.inr (BarFix.sub (a := c.R) (N := 2448) (k := 16) hq (by decide) (by decide)))
   rw [e]
-  refine ⟨List.nodup_append.2 ⟨List.nodup_flatMap.2 ⟨fun t _ ↦ TabOut.nodup (f t).out, ?_⟩, block_nodup _ _, ?_⟩, fun b0 hb ↦ ?_, fun b0 hb h0 ↦ ?_⟩
+  refine ⟨List.nodup_append.2 ⟨List.nodup_flatMap.2 ⟨fun t _ ↦ TabOut.nodup (f t).out (f t).bufSep, ?_⟩, block_nodup _ _, ?_⟩, fun b0 hb ↦ ?_, fun b0 hb h0 ↦ ?_⟩
   · refine List.Pairwise.imp (R := (· ≠ ·)) (fun {t t'} hne b0 h1 h2 ↦ g t t' hne b0 h1 h2) ?_
     show Tbl.all.Nodup
     decide
@@ -175,7 +175,7 @@ theorem FinEndAt.newBlocks {hcA : Tbl → VecHdr} {cp : Tbl → Nat → BitVec 6
     · exact (E.left.steps_same E.here E.fix E.cnt E.heap.hole E.ent.hole hb).1
   · rcases List.mem_append.1 hb with hb | hb
     · obtain ⟨t, -, hb⟩ := List.mem_flatMap.1 hb
-      have h1 := E.left.out_old E.here E.lines hW (f t) hb h0
+      have h1 := E.left.out_old E.here E.lines hW (f t).toTabFin hb h0
       rcases List.mem_append.1 h1 with h1 | h1
       · exact List.mem_append_left _ (sf_blk E.pre.rows K.parts.rows h1)
       · exact List.mem_append_right _ (e0 ▸ h1)
@@ -184,7 +184,7 @@ theorem FinEndAt.newBlocks {hcA : Tbl → VecHdr} {cp : Tbl → Nat → BitVec 6
 omit E in
 /-- **The `RowSet` is aligned at the end**, if it was. -/
 theorem FinEndAt.aligned (al : RowsAligned d (c.ra + 48#64)) {hcA : Tbl → VecHdr} {cp : Tbl → Nat → BitVec 64}
-    (f : ∀ t, TabFin t 6 (((finG c P σ l0 d obl fx z).holed d).callG m2 l2 σ' pp) m (withHole σE d) d' (hcA t) (cp t)) :
+    (f : ∀ t, TabFinSep t 6 (((finG c P σ l0 d obl fx z).holed d).callG m2 l2 σ' pp) m (withHole σE d) d' (hcA t) (cp t)) :
     RhAligned (appHdrs hcA cp fun t ↦ rowsE (((finG c P σ l0 d obl fx z).holed d).callG m2 l2 σ' pp) t) := by
   have V := K.lay.vals
   intro r hr
@@ -221,7 +221,7 @@ theorem AtFin.finHeld (h : AtFin c s t yp p n es' bl own σ tb st)
     (R : RanAt c yp p n (c.es0 ++ es') bl own σ tb st.data.dmem (ptrAt st.data.dmem (c.R + 24#64)) (wordOf st.data.dmem (c.R + 16#64) 8) obl fx s' gs w) :
     ∃ rows rh', FinHeld c yp p n (c.es0 ++ es') σ rh hk d' σE s' gs w rows rh' hh := by
   obtain ⟨hcA, cp, f, g⟩ := E.left.fin
-  obtain ⟨rows, hseg, happ⟩ := h.appended K E R f
+  obtain ⟨rows, hseg, happ⟩ := h.appended K E R fun t ↦ (f t).toTabFin
   clear h
   generalize st.data.dmem = d at *
   obtain ⟨hmm, hs1, ent, hc1, pc1, rh1, hk1, -, -, -, -, hrs, hv, hHeld, -⟩ := R.objs
@@ -244,7 +244,7 @@ theorem AtFin.finHeld (h : AtFin c s t yp p n es' bl own σ tb st)
       set := happ.choose_spec.2.1
       al := FinEndAt.aligned K al f
       steps := SegWalk.VecHdrAt.agree hla.2.1 fun i hi ↦ laB _ (inRange_ofLt hi)
-      stepsAl := e0 ▸ E.here.cm.sm.al
+      stepsAl := e0 ▸ E.stepsAl
       held := c.K.held_append _ _ _ _ _ _ _ _ _ _ hB1 happ
         (disjoint_rows K.lay.la hnw (fun q hq ↦ K.obj_live (FinCut.ra_obj c) (FinCut.rows_ra hq)) (List.nodup_append.1 K.lay.blNodup).1
           fun b0 hb ↦ K.lay.live_bl (K.lay.blMem b0 (List.mem_append_left _ hb)))

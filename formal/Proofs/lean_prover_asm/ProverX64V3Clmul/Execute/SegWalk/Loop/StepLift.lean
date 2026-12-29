@@ -819,7 +819,7 @@ theorem On.of_opStepL (h : On c s m) {X W LA : BitVec 64 → Prop}
   have hrows0 :
       ∀ t < 6, RowTableAt m'.dmem (c.ra + BitVec.ofNat 64 (48 + 32 * t)) emptyRowTable := by
     intro t ht
-    obtain ⟨hov, -, hcn, -, -, hn, hcap, hal⟩ := prs t ht
+    obtain ⟨hov, -, hcn, -, -, hn, hcap⟩ := prs t ht
     have hle : 48 + 32 * t + 32 ≤ runBytes := by
       have : runBytes = 288 := rfl
       omega
@@ -830,7 +830,7 @@ theorem On.of_opStepL (h : On c s m) {X W LA : BitVec 64 → Prop}
       WordAt.of_agreeIn (o := 24) hcn (by decide) hagR,
       fun i hi ↦ absurd hi (by simp [emptyRowTable]),
       fun i hi ↦ absurd hi (by simp [emptyRowTable]),
-      hn, hcap, hal⟩
+      hn, hcap⟩
   have htk : TakenAt c s' m'.dmem := htk' fun p hp ↦ by
     rcases hp with ⟨⟨r, hr, hin⟩, hXp⟩ | ⟨r, hr, hin⟩ | hp
     · exact keepR r (List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ hr)))
