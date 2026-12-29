@@ -84,8 +84,8 @@ theorem src_byte (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuil
         _))
     · exact Fragment.not_apart hitn he.1.1 hin hq (hp2.2.2 _ hitm r hr)
     · exact Fragment.not_apart hitn he.1.1 hin hq (hpw.2.2 _ (List.mem_append_left _ hitm) r hr)
-    · exact Fragment.not_apart he.1.1 hitn hq hin (h.regions.2.2 r hr _ (List.mem_append_left _
-        (List.mem_append_left _ (List.mem_append_left _ hitm))))
+    · exact Fragment.not_apart he.1.1 hitn hq hin (h.regions.2.2 r
+        (List.mem_append_right _ (tab_rod hr)) _ (List.mem_append_left _ (List.mem_append_left _ hitm)))
   have hl : ¬ LooseF σ0 T sc fr m0 q := by
     rintro ((h1 | h1 | ⟨i, hi, h1⟩) | h1)
     · exact o1 h1

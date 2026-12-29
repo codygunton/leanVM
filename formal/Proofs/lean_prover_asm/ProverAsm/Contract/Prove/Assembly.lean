@@ -198,11 +198,13 @@ section
 variable {cold : Option Nat}
 variable [Host] {rt : Runtime} {S T k : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
 
-/-- **`layout::build`'s contract** as this file takes it: `BuildSpec`'s conclusion for one pool. `BuildPre` asks
-`PoolReady`, so it is the warm pool's. A build that also sets a cold pool up can replace it. -/
+/-- **`layout::build`'s contract** as this file takes it: `BuildSpec`'s conclusion for one pool. `BuildPreHeld` asks
+`PoolReady`, so it is the warm pool's. `TausFit`: each table's height is below 64, which the walk of the fills needs and
+`BuildPre` does not say; it holds of an admitted layout (`ArgsKnown.tausFit`). `buildStage_of_libs` proves it from the
+placed code, the stacks and the contracts. -/
 def BuildStage (rt : Runtime) (S T k : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches) : Prop :=
-  ∀ σ a, FragmentOrStop (Host.addrOf (k + 118)) (Host.addrOf (k + 2656))
-    (BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a)
+  ∀ σ a, TausFit a.layout → FragmentOrStop (Host.addrOf (k + 118)) (Host.addrOf (k + 2656))
+    (BuildPreHeld rt S σ T pool wp cell tb sc proveBuildLoc a)
     (fun m m' ↦ (∃ σ' lines', BuildEnd rt S σ σ' T pool wp cell tb sc lines' a m m') ∧ HoleKept m m')
 
 /-- **The two links between the stages**, for the entry `mx` of `prove_execution` with the runtime at
@@ -216,9 +218,10 @@ structure FrontLinks (rt : Runtime) (H : HoldSet) (m : MachineData) (S T : Nat) 
     (sc : Scratches) (σ : RtState) (mx : MachineData) (iv pi : Digest256)
     (Known : MachineData → RtState → MachineData → BuildArgs → Prop) : Prop where
   build : ∀ d σ1 m1, At118 rt H m S σ T pool wp cell tb sc mx d σ1 m1 →
-    ∃ a, Known d σ1 m1 a ∧ BuildPre rt S σ1 T pool wp cell tb sc proveBuildLoc a m1
+    ∃ a, Known d σ1 m1 a ∧ TausFit a.layout ∧ BuildPreHeld rt S σ1 T pool wp cell tb sc proveBuildLoc a m1
   commit : ∀ d σ1 m1 a σ2 lines' m2, At118 rt H m S σ T pool wp cell tb sc mx d σ1 m1 → Known d σ1 m1 a →
-    BuildPre rt S σ1 T pool wp cell tb sc proveBuildLoc a m1 → BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2 →
+    BuildPreHeld rt S σ1 T pool wp cell tb sc proveBuildLoc a m1 →
+    BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2 →
     HeldTo m S σ2 T { sc with lines := lines' } m2 → HoleUnmapped m2.dmem →
     ∃ msg p len w, At2656 rt S σ2 T pool wp cell { sc with lines := lines' } msg iv pi p len w m2
 
@@ -441,13 +444,13 @@ theorem prove_execution_to_build (W : WarmBase σ₀ m₀ tb off n unit R buf ca
   obtain ⟨m1, pc⟩ := st
   obtain rfl : pc = _ := hpc
   dsimp only at h1
-  obtain ⟨a, hk, hB⟩ := links.build d σ1 m1 h1
-  refine (hbuild σ1 a m1 hB).mono fun st hs ↦ ?_
+  obtain ⟨a, hk, hτ, hB⟩ := links.build d σ1 m1 h1
+  refine (hbuild σ1 a hτ m1 hB).mono fun st hs ↦ ?_
   rcases hs with ⟨hpc, ⟨σ2, lines', hE⟩, hh⟩ | hs
   swap
   · exact .inr (.inr hs)
   have hlive : ∀ b ∈ a.taken, b ∈ σ1.live := fun b hb ↦
-    hB.2.2.2.2.2.2.2.2.2.2.2.2.1 b (List.mem_append_left _ hb)
+    hB.1.2.2.2.2.2.2.2.2.2.2.2.2.1 b (List.mem_append_left _ hb)
   have hR := h1.warm.image.buildEnd W.image h1.warm.ready hlive hE
   obtain ⟨msg, p, len, w, hA⟩ := links.commit d σ1 m1 a σ2 lines' st.data h1 hk hB hE hR
     fun q hx ↦ hh q hx (h1.warm.hole q hx)

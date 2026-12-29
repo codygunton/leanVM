@@ -353,8 +353,11 @@ theorem cell_src (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuil
       exact this ▸ rfl
     refine ⟨src_byte h hS8 P (List.mem_append_right _ hm) hq hms fun ⟨y, hy, hin⟩ ↦ ?_, hms⟩
     have hyt : y ∈ a.taken := P.sub y hy
-    exact Fragment.not_apart (h.regions.2.1 _ hm).1.1 (h.rtPre.2.2.1.2.2 _ (taken_live h hyt)).2.1 hq hin
-      (h.regions.2.2 _ hm y (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hyt))))
+    have hro := List.mem_append_right
+      (ProverAsm.Statement.vtableRegions buildVtables ++
+        ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]) (tab_rod hm)
+    exact Fragment.not_apart (h.regions.2.1 _ hro).1.1 (h.rtPre.2.2.1.2.2 _ (taken_live h hyt)).2.1 hq hin
+      (h.regions.2.2 _ hro y (List.mem_append_left _ (List.mem_append_right _ hyt)))
   · have hm := (pages_taken hp hcap).1
     have hms := lv hm hq
     exact ⟨src_byte h hS8 P (tl hm) hq hms (nb (List.mem_append_left _ (List.mem_map.2 ⟨p, List.mem_range.2 hp, rfl⟩))

@@ -24,9 +24,8 @@ def commitObjs : List (Label × Nat) :=
   commitTables.map (fun t ↦ (t.1, t.2.length)) ++ dispatchVtables (commitVtables ++ transformVtables) ++
     [(Keccak.rcLabel, TranscriptTier.rcSize)] ++ [(startVtableLabel, 32), (handleVtableLabel, 40)]
 
-/-- The build's vtables, the `tls_index` of `IN_TASK` and the round constants, by label. -/
-def buildObjs : List (Label × Nat) :=
-  buildVtables ++ [(inTaskTlsIndexLabel, 16)] ++ [(Keccak.rcLabel, TranscriptTier.rcSize)]
+/-- The build's vtables and the round constants, by label. -/
+def buildObjs : List (Label × Nat) := buildVtables ++ [(Keccak.rcLabel, TranscriptTier.rcSize)]
 
 /-- The build's tables and `g_powers`' constant, by label. -/
 def buildTabs : List (Label × Nat) := buildTs.map (fun t ↦ (t.1, t.2.length)) ++ [(gPowersConst, 16)]
@@ -37,11 +36,7 @@ theorem commitObjs_nodup : (commitObjs.map (·.1)).Nodup := by decide +kernel
 
 theorem buildObjs_in : ∀ l ∈ buildObjs, l.1 ∈ proveLabels ∧ l.2 ≤ 0x4000 := by decide +kernel
 
-theorem buildObjs_nodup : (buildObjs.map (·.1)).Nodup := by decide +kernel
-
 theorem buildTabs_in : ∀ l ∈ buildTabs, l.1 ∈ proveLabels ∧ l.2 ≤ 0x4000 := by decide +kernel
-
-theorem buildTabs_off : ∀ t ∈ buildTabs, ∀ l ∈ buildObjs, t.1 ≠ l.1 := by decide +kernel
 
 theorem starts_in : ∀ l ∈ [((startVtableLabel, 32) : Label × Nat), (handleVtableLabel, 40)],
     l.1 ∈ proveLabels ∧ l.2 ≤ 0x4000 := by decide +kernel
@@ -75,39 +70,25 @@ theorem commit_link (hF : HostFacts G C) : CommitLink := by
 
 /-- **`BuildLink`** on the host. -/
 theorem build_link (hF : HostFacts G C) : BuildLink := by
-  have hv : buildVt ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] = buildObjs.map fun l ↦ (addrOf l.1, l.2) := by
-    unfold buildObjs
-    simp only [List.map_append]
-    rfl
   have ht : buildRot = buildTabs.map fun l ↦ (addrOf l.1, l.2) := by
     unfold buildTabs
     simp only [List.map_append, List.map_map]
     rfl
-  refine ⟨?_, fun t hm r hr ↦ ?_, fun r hr v hx ↦ ?_⟩
-  · rw [hv]
-    exact objs_pairwise hF buildObjs_in buildObjs_nodup
-  · rw [ht] at hm
-    rw [hv] at hr
-    obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hm
-    obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hr
-    exact objs_apart hF (buildTabs_in a ha) (buildObjs_in b hb) (buildTabs_off a ha b hb)
-  · have e : vtableRegions buildVtables ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++ buildRot =
-        (buildVtables ++ [(Keccak.rcLabel, TranscriptTier.rcSize)] ++ buildTabs).map fun l ↦ (addrOf l.1, l.2) := by
-      rw [ht]
-      simp only [List.map_append]
-      rfl
-    rw [e] at hr
-    obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hr
-    have hx' : v ∈ [((startVtableLabel, 32) : Label × Nat), (handleVtableLabel, 40)].map
-        fun l ↦ (addrOf l.1, l.2) := hx
-    obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hx'
-    refine objs_apart hF ?_ (starts_in b hb) (starts_off a ha b hb)
-    rcases List.mem_append.mp ha with ha | ha
-    · refine buildObjs_in a ?_
-      rcases List.mem_append.mp ha with ha | ha
-      · exact List.mem_append_left _ (List.mem_append_left _ ha)
-      · exact List.mem_append_right _ ha
-    · exact buildTabs_in a ha
+  intro r hr v hx
+  have e : vtableRegions buildVtables ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++ buildRot =
+      (buildVtables ++ [(Keccak.rcLabel, TranscriptTier.rcSize)] ++ buildTabs).map fun l ↦ (addrOf l.1, l.2) := by
+    rw [ht]
+    simp only [List.map_append]
+    rfl
+  rw [e] at hr
+  obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hr
+  have hx' : v ∈ [((startVtableLabel, 32) : Label × Nat), (handleVtableLabel, 40)].map
+      fun l ↦ (addrOf l.1, l.2) := hx
+  obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hx'
+  refine objs_apart hF ?_ (starts_in b hb) (starts_off a ha b hb)
+  rcases List.mem_append.mp ha with ha | ha
+  · exact buildObjs_in a ha
+  · exact buildTabs_in a ha
 
 /-- `CLAIM_ONCE_VTABLE` does not wrap around on the host. -/
 theorem claim_wrap (hF : HostFacts G C) : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8) := by

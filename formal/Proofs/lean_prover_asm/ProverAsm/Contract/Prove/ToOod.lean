@@ -68,7 +68,7 @@ theorem prove_execution_to_ood_warm (hP : CodePlaced commitCode)
   obtain ⟨-, -, hprog, -, -, -, -, hpi, hρ, h1, h4, hobj⟩ := h.1.1
   refine prove_execution_to_ood (C := C) hP W hT hla hp hp2 hdk hSf hfree hlo (headRepr_run Block) hbuild
     ⟨hargs_of_run W hP0 hla hT hb hbl h hL hC hrun, fun d σ1 m1 a σ2 lines' m2 h1' hk hB hE hH hh ↦
-      at2656_of_build (by omega) W.image W.tbs hc hw h1' hk (buildPre_iff.1 hB).1 hE hH hh hprog hpi
+      at2656_of_build (by omega) W.image W.tbs hc hw h1' hk hB.1 hE hH hh hprog hpi
         (fun r hr ↦ ⟨(hM r hr).1, ?_⟩) (hρ ▸ ⟨h1, h4⟩)⟩ hR hSw hS hbc h hL hM
   simp only [lateObjs, List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl
@@ -95,7 +95,7 @@ theorem prove_execution_to_ood_shared
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl S0 Sw : Nat}
     (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
     (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hlo : LayoutCall rt S Sl szs secs sp sq sv)
-    (hbuild : ∀ T pool wp sc, BuildStage rt (S + 8) T k pool wp cell tb sc)
+    (hbuild : ∀ T pool wp sc, sc.tbs 0 = tb → sc.off = off → BuildStage rt (S + 8) T k pool wp cell tb sc)
     (hc : CommitLink) (hbl : BuildLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
     (hR : RuntimeContracts rt S0 Sw tb cell off) (hSw : jobStack S0 ≤ Sw) (hS : commitStack S0 ≤ S + 8)
     (hbc : ProverAsm.Runtime.BcmpSpecDf S0) (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx)
@@ -109,7 +109,8 @@ theorem prove_execution_to_ood_shared
         ⟨mx, Host.addrOf k⟩ := by
   obtain ⟨T, pool, wp, sc, hW, hT, hpre⟩ := warmBase_shared h himg hZ hu hwarm
   exact ⟨T, pool, wp, sc, hW, prove_execution_to_ood_warm (C := C) hP hW (hP0 T pool wp sc hW.poolReady) hT hb
-    hpre.1.1.1.2.2.1 hp hp2 hdk hSf hfree hlo (hbuild T pool wp sc) hc hbl hw hR hSw hS hbc hpre hL hM hC hrun⟩
+    hpre.1.1.1.2.2.1 hp hp2 hdk hSf hfree hlo (hbuild T pool wp sc hW.tbs hW.offEq) hc hbl hw hR hSw hS hbc hpre hL hM
+      hC hrun⟩
 
 end
 

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Contract.Prove.BuildStart
+import ProverAsm.Layout.X64.Build.Shape
 import ProverAsm.Heavy
 
 /-!
@@ -39,6 +40,10 @@ theorem mem_frameL (h : x ∈ fr ++ tk ++ [it] ++ rd ++ tr ++ (vt ++ (ts ++ [rc,
   tauto
 
 theorem mem_rsL (h : x ∈ s ++ (vt ++ (ts ++ [rc, gp]))) : x ∈ s ∨ x ∈ vt ++ [rc] ++ (ts ++ [gp]) := by
+  simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at h ⊢
+  tauto
+
+theorem mem_backL (h : x ∈ vt ++ (ts ++ [rc, gp])) : x ∈ vt ++ [rc] ++ (ts ++ [gp]) := by
   simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at h ⊢
   tauto
 
@@ -121,20 +126,16 @@ theorem startRs_pair : (startRs a tb m1).Pairwise fun r r' ↦ Apart r.1 r.2 r'.
     · obtain rfl := List.mem_singleton.mp hr
       exact Or.symm (hI r' (List.mem_append_right _ hr'))
 
-/-- **The clause `RegionsRo`.** -/
-theorem regionsRo : RegionsRo σ1 m1 S (startRs a tb m1 ++ (buildVt ++ [(TranscriptTier.rcAddr, rcSize)])) buildRot := by
+/-- **The clause `RegionsRo`.** The read-only regions are the image's fixed bytes, and the others hold none of these. -/
+theorem regionsRo : RegionsRo σ1 m1 S (startRs a tb m1)
+    (buildVt ++ (tableRegions buildTs ++ [(TranscriptTier.rcAddr, rcSize), (addrOf gPowersConst, 16)])) := by
   have ok : ∀ r, RegIn S σ1 T pool wp cell sc m1 r →
       OffStack m1 S r.1 r.2 ∧ (∀ i < r.2, ¬ σ1.own (off r.1 i)) ∧ GotApart r.1 r.2 := fun r h ↦
     ⟨h.1.offStack F.args.rt.1, fun i hi ↦ h.1.own _ (inRange_offset hi), h.1.got⟩
-  refine ⟨⟨fun r hr ↦ ok r ?_, List.pairwise_append.mpr ⟨F.startRs_pair, F.link.pair, fun r hr r' hr' ↦ ?_⟩⟩,
-    fun t ht ↦ ok t (F.ro_in (List.mem_append_right _ ht)), fun t ht r hr ↦ ?_⟩
-  · exact (List.mem_append.mp hr).elim F.startRs_in fun h ↦ F.ro_in (List.mem_append_left _ h)
-  · exact (F.startRs_in hr).1.apart (F.ro_in (List.mem_append_left _ hr')).1 fun q hq hx ↦
-      (F.startRs_not hr hq).1 ⟨r', (buildRo_fixed (List.mem_append_left _ hr')).1, hx⟩
-  · rcases List.mem_append.mp hr with hr | hr
-    · exact (F.ro_in (List.mem_append_right _ ht)).1.apart (F.startRs_in hr).1 fun q hq hx ↦
-        (F.startRs_not hr hx).1 ⟨t, (buildRo_fixed (List.mem_append_right _ ht)).1, hq⟩
-    · exact F.link.tables t ht r hr
+  refine ⟨⟨fun r hr ↦ ok r (F.startRs_in hr), F.startRs_pair⟩, fun t ht ↦ ok t (F.ro_in (mem_backL ht)),
+    fun t ht r hr ↦ ?_⟩
+  have h := mem_backL ht
+  exact (F.ro_in h).1.apart (F.startRs_in hr).1 fun q hq hx ↦ (F.startRs_not hr hx).1 ⟨t, (buildRo_fixed h).1, hq⟩
 
 /-- The regions of `BuildPre`'s lists are regions of one of the kinds. -/
 theorem all_in (hr : r ∈ startRs a tb m1 ∨ r ∈ buildVt ++ [(TranscriptTier.rcAddr, rcSize)] ++ buildRot ∨
@@ -375,6 +376,16 @@ theorem buildPre : BuildPreAt cold rt S σ1 T pool wp cell tb sc proveBuildLoc a
 
 end StartFacts
 
+/-- **The heights of the run's tables fit** (`TausFit`), from the layout of the rows and the `mu` that the check at 118
+admitted. -/
+theorem ArgsKnown.tausFit {H : HoldSet} {d me : MachineData} (hk : ArgsKnown H d σ1 m1 a)
+    (h1 : At118 rt H me S σ T pool wp cell tb sc mx d σ1 m1) : TausFit a.layout := by
+  obtain ⟨⟨prog, κ, img, steps, -, hl⟩, hr, -⟩ := hk
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, hmu⟩ := h1.layout
+  rw [← hr, hl] at hmu
+  rw [hl]
+  exact ProverAsm.Layout.X64.Build.tausFit_of_layoutOf hmu
+
 /-- **`FrontLinks.build`**, for a run of the executor: at 118 the build starts, at the arguments of the run. -/
 theorem hargs_of_run {Block : Type} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program}
     {bl ebl kbl : List HeapBlock} {e : Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)} {ks : Blocks}
@@ -384,12 +395,13 @@ theorem hargs_of_run {Block : Type} {x : ProverAsm.Statement.Input} {program : P
     (h : ProveExecutionHeldPre Hw shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx) (hrun : RunKnown e program ks) :
     ∀ d σ1 m1, At118 rt Hw m₀ (S + 8) σ T pool wp cell tb sc mx d σ1 m1 →
-      ∃ a, ArgsKnown Hw d σ1 m1 a ∧ BuildPre rt (S + 8) σ1 T pool wp cell tb sc proveBuildLoc a m1 := by
+      ∃ a, ArgsKnown Hw d σ1 m1 a ∧ TausFit a.layout ∧
+        BuildPreHeld rt (S + 8) σ1 T pool wp cell tb sc proveBuildLoc a m1 := by
   intro d σ1 m1 h1
   obtain ⟨a, hk, hI, hh⟩ := buildIn_of_at118 h1 h hL hC hrun
   have F : StartFacts none rt σ₀ σ σ1 m₀ mx m1 tb ofs n unit R buf cap T pool wp cell sc _ (S + 8) a :=
     ⟨W, P, hla, hT, hb, hc, h.2.1, h1.warm, h1.held, hI, by omega⟩
-  exact ⟨a, hk, buildPre_iff.2 ⟨F.buildPre, hh⟩⟩
+  exact ⟨a, hk, hk.tausFit h1, F.buildPre, hh⟩
 
 end
 

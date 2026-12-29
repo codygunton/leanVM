@@ -241,26 +241,24 @@ theorem buildPre_hole {cold : Option Nat} (hS : 8 ≤ S) (h : BuildPreAt cold rt
       (h4.2.2.1.2.2 b (h13 b hb)).1
     rcases List.mem_append.mp hr with hr | hr
     · rcases List.mem_append.mp hr with hr | hr
-      · rcases List.mem_append.mp hr with hr | hr
-        · obtain ⟨he, ⟨pb, hv, ho⟩, hb, -⟩ := h10
-          simp only [buildReads, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hr
-          rcases hr with rfl | rfl | rfl | rfl | rfl
-          · exact execAt_mapped he
-          · exact hb.1
-          · exact vecAt_mapped hv
-          · exact instrs_mapped ⟨pb, hv, ho⟩
-          · exact h9.1
-        · exact blk r (List.mem_append_left _ hr)
-      · exact blk r (List.mem_append_right _ hr)
-    · refine (h29 r ?_).1
-      rcases List.mem_append.mp hr with hr | hr
-      · exact List.mem_append_left _ (List.mem_append_right _ hr)
-      · rw [List.mem_singleton.mp hr]
-        exact List.mem_append_right _ List.mem_cons_self
+      · obtain ⟨he, ⟨pb, hv, ho⟩, hb, -⟩ := h10
+        simp only [buildReads, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hr
+        rcases hr with rfl | rfl | rfl | rfl | rfl
+        · exact execAt_mapped he
+        · exact hb.1
+        · exact vecAt_mapped hv
+        · exact instrs_mapped ⟨pb, hv, ho⟩
+        · exact h9.1
+      · exact blk r (List.mem_append_left _ hr)
+    · exact blk r (List.mem_append_right _ hr)
   · rcases List.mem_append.mp ht with ht | ht
+    · exact List.mem_append_left _ (List.mem_append_right _ ht)
+    rcases List.mem_append.mp ht with ht | ht
     · exact List.mem_append_left _ (List.mem_append_left _ ht)
-    · rw [List.mem_singleton.mp ht]
-      exact List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self)
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
+    rcases ht with rfl | rfl
+    · exact List.mem_append_right _ List.mem_cons_self
+    · exact List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self)
 
 /-- **The end's result at `rt`, the hole left alone**, from the one with the hole owned. -/
 theorem buildPost_unhole

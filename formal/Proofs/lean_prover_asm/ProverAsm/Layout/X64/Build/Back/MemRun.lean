@@ -257,9 +257,9 @@ theorem open4 (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildL
       rw [NativeRustcX64.Sym.toNat_add_ofNat _ _ (by show (a.pages _).toNat + _ < _; omega)]
       show (a.pages _).toNat + _ + _ ≤ _
       omega
-    · exact (h.regions.2.1 (addrOf unwrittenCellLabel, 32) (List.mem_append_left _
+    · exact (h.regions.2.1 (addrOf unwrittenCellLabel, 32) (List.mem_append_right _ (List.mem_append_left _
         (List.mem_map.2 ⟨(unwrittenCellLabel, List.replicate 32 0),
-        by simp [buildTables, unwrittenCellTables], rfl⟩))).1.1
+        by simp [buildTables, unwrittenCellTables], rfl⟩)))).1.1
   have b25 : ∀ k < 8, InRange (gbOf g0).1 (gbOf g0).2 (g' 267 + BitVec.ofNat 64 k) := fun k hk ↦ by
     rw [h67, add_ofNat_add]
     exact inR _ (by show _ < 8 * (g0 26).toNat; omega)

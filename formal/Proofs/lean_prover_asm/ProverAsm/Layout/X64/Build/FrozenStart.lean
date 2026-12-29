@@ -129,7 +129,7 @@ theorem BuildPre8.toPre [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} 
 theorem BuildPre8.toAt [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64}
     {sc : Scratches} {loc : BuildLoc} {a : BuildArgs} {m : MachineData}
         (h : BuildPre8 rt S σ T pool wp cell tb sc loc a m) :
-    BuildPreAt none rt S σ T pool wp cell tb sc loc a m ∧ a.LanesHeld := buildPre_iff.1 h.toPre
+    BuildPreAt none rt S σ T pool wp cell tb sc loc a m ∧ a.LanesHeld := h.toPre.held
 
 end
 

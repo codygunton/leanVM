@@ -47,13 +47,11 @@ def buildVt : List (BitVec 64 × Nat) := vtableRegions buildVtables ++ tlsIndexR
 /-- The build's tables and `g_powers`' constant, which may share bytes with each other. -/
 def buildRot : List (BitVec 64 × Nat) := tableRegions buildTs ++ [(addrOf gPowersConst, 16)]
 
-/-- **The linked file's part**: the build's vtables, the `tls_index` of `IN_TASK` and the round constants are pairwise
-apart, the build's tables are apart from them, and all but the `tls_index` are apart from the two vtables that a pool's
-thread reads at its start. -/
-structure BuildLink : Prop where
-  pair : (buildVt ++ [(TranscriptTier.rcAddr, rcSize)]).Pairwise fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1 r'.2
-  tables : ∀ t ∈ buildRot, ∀ r ∈ buildVt ++ [(TranscriptTier.rcAddr, rcSize)], Apart t.1 t.2 r.1 r.2
-  starts : ∀ r ∈ vtableRegions buildVtables ++ [(TranscriptTier.rcAddr, rcSize)] ++ buildRot,
+/-- **The linked file's part**: the build's vtables, tables and constants are apart from the two vtables that a pool's
+thread reads at its start. The build's own read-only data may share bytes with each other: no step writes them. That
+they are apart from the `tls_index` and from the GOT slots is in `LinkOk`. -/
+def BuildLink : Prop :=
+  ∀ r ∈ vtableRegions buildVtables ++ [(TranscriptTier.rcAddr, rcSize)] ++ buildRot,
     ∀ v ∈ ([(addrOf startVtableLabel, 32), (addrOf handleVtableLabel, 40)] : List (BitVec 64 × Nat)),
       Apart r.1 r.2 v.1 v.2
 
@@ -125,9 +123,9 @@ theorem threadRo_build (hl : LinkOk proveImageAll) (hc : BuildLink) {q : BitVec 
   rcases hq with (⟨l, hl', hq⟩ | hq | hq) | ⟨l, hl', hq⟩
   · exact Fragment.not_apart hnw (hnwf (got_fixed (threadSyms_mem l hl'))) hx hq
       (hl.gotOff r (List.mem_append_left _ hro) l (List.mem_append_left _ (threadSyms_mem l hl')))
-  · exact Fragment.not_apart hnw (hnwf (read_fixed threadVtables_mem.1)) hx hq (hc.starts r hr _ List.mem_cons_self)
+  · exact Fragment.not_apart hnw (hnwf (read_fixed threadVtables_mem.1)) hx hq (hc r hr _ List.mem_cons_self)
   · exact Fragment.not_apart hnw (hnwf (read_fixed threadVtables_mem.2)) hx hq
-      (hc.starts r hr _ (List.mem_cons_of_mem _ List.mem_cons_self))
+      (hc r hr _ (List.mem_cons_of_mem _ List.mem_cons_self))
   · exact Fragment.not_apart (hnwf (tls_fixed (threadIndex_mem l hl'))) hnw hq hx
       (hl.tlsOff l (threadIndex_mem l hl') r hro)
 

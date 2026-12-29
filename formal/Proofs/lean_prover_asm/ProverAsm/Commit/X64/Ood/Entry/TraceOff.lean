@@ -148,7 +148,7 @@ theorem lendOff_build {tb : BitVec 64} {a : BuildArgs} {lines' : Nat → BitVec 
     exact hscr q ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hx⟩
       ⟨b, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hb))), hq⟩
   have h1 := h0.build hD hla hlt fun q ⟨b, hb, hq⟩ ⟨f, hf, hx⟩ => by
-    have hp := (List.pairwise_append.mp (List.pairwise_append.mp hrs.1.2).1).2.2 f (List.mem_append_right _ hf) b hb
+    have hp := (List.pairwise_append.mp hrs.1.2).2.2 f (List.mem_append_right _ hf) b hb
     exact Fragment.not_apart (hla.2.2 f (hlv f (List.mem_append_left _ hf))).2.1 (hla.2.2 b (hlt b hb)).2.1 hx hq hp
   rw [← hsame] at h1
   refine h1.lendOff hD.2.2.1 hlive fun q ⟨b, hb, hq⟩ hx => ?_

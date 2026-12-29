@@ -256,9 +256,9 @@ theorem inv4 (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLo
     · show NoWrap (g0 22) (8 * (gPowers a.run.span).size)
       rw [hgsz, ← hs, I.old 26 (by decide)]
       exact hgm.2.1
-    · exact (h.regions.2.1 (addrOf unwrittenCellLabel, 32) (List.mem_append_left _
+    · exact (h.regions.2.1 (addrOf unwrittenCellLabel, 32) (List.mem_append_right _ (List.mem_append_left _
         (List.mem_map.2 ⟨(unwrittenCellLabel, List.replicate 32 0),
-        by simp [buildTables, unwrittenCellTables], rfl⟩))).1.1
+        by simp [buildTables, unwrittenCellTables], rfl⟩)))).1.1
     · obtain ⟨p, hp, rfl⟩ := List.mem_map.1 hr
       exact (hcs.2.2.2.2 p (List.mem_range.1 hp)).2.2.2.1
 

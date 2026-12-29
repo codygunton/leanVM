@@ -54,8 +54,8 @@ theorem build_stack (hB : BuildPreAt none rt₀ S σ1 T pool wp cell tb sc prove
   refine ⟨⟨?_, hRt.2.2.2.1 q hq⟩, hF.stackScratch hq, fun ⟨b, hb, hx⟩ ↦ ?_⟩
   · obtain ⟨i, hi, rfl⟩ := range_offset hq
     exact hRt.1.2.2 i hi
-  · exact Fragment.not_scratchRet_of_offStack hRt.1 (hrs.1.1 b (List.mem_append_left _ (List.mem_append_left _
-      (List.mem_append_right _ hb)))).1 hx hq
+  · exact Fragment.not_scratchRet_of_offStack hRt.1 (hrs.1.1 b (List.mem_append_left _
+      (List.mem_append_right _ hb))).1 hx hq
 
 /-- **The frame at 2656.** -/
 theorem build_frame (hS : 8 ≤ S) (hb : WarmAt me S σ1 T pool wp cell tb sc m1)
@@ -74,8 +74,8 @@ theorem build_frame (hS : 8 ≤ S) (hb : WarmAt me S σ1 T pool wp cell tb sc m1
     refine ⟨fun hb ↦ ?_, fun he ↦ by
       rw [he] at h16
       exact absurd h16 (show ¬ 2888 + 8 = 16 by decide)⟩
-    have := (List.pairwise_append.mp hrs.1.2).2.2 r (List.mem_append_left _ (List.mem_append_right _ hb)) r
-      (List.mem_append_left _ (List.mem_append_right _ hr))
+    have := hrs.2.2 r (List.mem_append_left _ (List.mem_append_right _ hr)) r
+      (List.mem_append_left _ (List.mem_append_right _ hb))
     unfold Apart at this
     omega
   exact frame_dispatch hF hix hRt hS hP hD hk hr (fun b hb ↦ hlv b (List.mem_append_left _ hb))
