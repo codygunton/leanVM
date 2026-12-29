@@ -162,7 +162,7 @@ theorem Ends.grown [ObPin] (hL : Layout c) (hK : KitImage c) {i : Nat} {ab rs : 
     (hbl : bl = hm.blocks (gless mm) ++ rs) (hrs : ∀ b ∈ rs, b ∉ hm.blocks (gless mm))
     (hs1 : ∀ q, ¬ c.callStk q → d1.get? q = st.data.dmem.get? q) (hk1 : Kept st.data.dmem d1)
     (hso1 : Sofar c σ (hm.blocks (gless mm) ++ (rs ++ (own ++ ab))) tb d1) (henv1 : RunEnv c σ tb d1)
-    (hargs1 : ArgsEnv c σ d1)
+    (hargs1 : ArgsEnv c σ d1) (hM : MemHeld σ d1 c.ma hm (gless mm) tb)
     (hB : MemBack c σ σ' hm hm' (gless mm) (gless (mm.grow (g.2.1.used - 1))) tb tb'
       (rs ++ (own ++ ab)) d1 st'.data.dmem)
     (hobj : ObjsHeld c σ' tb' st'.data.dmem (mm.grow (g.2.1.used - 1),
@@ -177,7 +177,9 @@ theorem Ends.grown [ObPin] (hL : Layout c) (hK : KitImage c) {i : Nat} {ab rs : 
     rw [hmm, ite_eq_left hlt, ite_eq_left (by omega)]
   refine ⟨⟨hE, h.passE, h.aEnd.agree (fun i hi ↦ hf 128 8 (by decide) i hi)
       (ho ab (List.subset_append_right _ _)), s', gs, w, g, ob, obl,
-    hO.agree hf hr (fun l hl ↦ ho l fun _ hx ↦ List.mem_append_left _ (hl hx)) hk, hmg,
+    hO.agree hf hr (fun l hl ↦ ho l fun _ hx ↦ List.mem_append_left _ (hl hx)) hk
+      ((linksKept_of fun i hi ↦ hs1 _ fun h' ↦ (h.env.base.sofar.obj_safe hL (r := (c.ma, memBytes)) (by simp [objRegions]) (linksW_in hi)).2
+        (scratchRet_of_scratch (c.call_scratch h'))).trans (hB.linksKept hM)), hmg,
     by rw [he]; exact hobj⟩, h.held.agree fun u hu ↦ ?_, fun ob' h' ↦ ?_⟩
   · have h1 := hf u 1 (by omega) 0 (by omega)
     rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at h1
@@ -468,7 +470,7 @@ theorem ensure_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImag
     have hsoF : Sofar c σ' (hm'.blocks (gless (mm.grow (gj.2.1.used - 1))) ++ rs ++ own ++ ab) tb'
         st2.data.dmem := Sofar.congr hB.after fun _ ↦ mem_rotate
     obtain ⟨hMid, hHW, hNx⟩ := (hE.grown hL hK hO hmm hmg hlt hbl hrs0 hs1' hk1 hsoB henv1
-      hargs1 hB (hcont hsoB hB) (base_of_at2 hA2 rfl hL hdf2 hsoF))
+      hargs1 hM hB (hcont hsoB hB) (base_of_at2 hA2 rfl hL hdf2 hsoF))
     exact kM _ ab σ' tb' _ st2 hg' hMid hHW hNx hlo' hkit { hA2 with p := trivial }
 
 end

@@ -100,15 +100,15 @@ theorem finish_frame {z : StackParts} {ob : BitVec 64} (L : MergeLib c.rt (c.S +
         F.OutsHeap obl ∧ PassOff F c.ra ∧ F.FinEntry ∧ F.FixPre sb ∧ F.CntPre c.ra ∧ F.SrcPcs ∧ F.RowSetForm fin.data.dmem) st := by
   obtain ⟨P0, l0, S0, -⟩ := id hsi
   have hz0 := hz P0 l0 S0
-  let _ : ObPin := ⟨(· = ob)⟩
+  let _ : ObPin := ⟨(· = ob), False⟩
   -- the model's merge does not fail
   have hok : ¬Failed c p n yp := by
     rintro (hx | ⟨s2, gs2, hx, hy⟩)
     · cases hr.det hx
     · cases hr.det hx
       cases hm.symm.trans hy
-  refine (ran_atFin (L.callees hp E) (L.writes hp E) h hlk (fun ob' h' ↦ BitVec.eq_of_toNat_eq (h'.2.symm.trans hob.2)) hsi).mono fun fin h1 ↦ ?_
-  rcases h1 with (h1 | ⟨_, _, _, _, hF⟩) | ⟨bl', own', σ', tb', -, hA, ⟨P1, l1, S1, F1⟩, hpin⟩
+  refine (ran_atFin (L.callees hp E) (L.writes hp E) h hlk (fun ob' h' ↦ BitVec.eq_of_toNat_eq (h'.2.symm.trans hob.2)) hsi False.elim).mono fun fin h1 ↦ ?_
+  rcases h1 with (h1 | ⟨_, _, _, _, hF⟩) | ⟨bl', own', σ', tb', -, hA, ⟨P1, l1, S1, F1⟩, hpin, -⟩
   · exact .inl (h1.abort hok)
   · exact absurd hF.failed hok
   have S := S1.withSd (Sd := P0.Sd) S0.ctx.stack.sd

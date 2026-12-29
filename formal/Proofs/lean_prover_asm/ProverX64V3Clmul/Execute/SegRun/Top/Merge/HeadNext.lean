@@ -358,10 +358,12 @@ theorem MergeAt.atFin [ObPin] (h : MergeAt c 3625 s t yp p n (segmentCount n c.t
       it, fx, _, hcut, fun q ⟨k, hk, _, _, _, _, _, _, _, hA, hq⟩ ↦ (hA.2 q hq).imp (slot_sub hk) fun hq ↦ ⟨k, hk, hq⟩⟩,
     h.ownLive, h.disj, h.objs⟩
 
-/-- **The outputs' array is the segments' run's** (`ObPin`), at the word that has its address. -/
-theorem MergeAt.pinned [ObPin] {i k : Nat} (h : MergeAt c i s t yp p n k es' bl own σ tb st) (ob : BitVec 64)
-    (h24 : WordAt st.data.dmem (c.R + 24#64) 8 ob.toNat) : ObPin.holds ob := by
+/-- **What the merge carries** (`ObPin`): the outputs' array's address, at the word that has it, and the links' static empty group. -/
+theorem MergeAt.pinned [ObPin] {i k : Nat} (h : MergeAt c i s t yp p n k es' bl own σ tb st) :
+    (∀ ob : BitVec 64, WordAt st.data.dmem (c.R + 24#64) 8 ob.toNat → ObPin.holds ob) ∧
+      (ObPin.links → ExecOnce.LinksStatic st.data.dmem c.ma) := by
   obtain ⟨_, _, _, ob', _, hM⟩ := h.model
+  refine ⟨fun ob h24 ↦ ?_, hM.held.links⟩
   obtain rfl : ob = ob' := BitVec.eq_of_toNat_eq (h24.2.symm.trans hM.base.2)
   exact hM.held.pin
 
@@ -375,7 +377,8 @@ theorem outDone_next [ObPin] (hp : Placed code c.k) (hL : Layout c) {j : Nat}
         MergeAt c 2241 s t yp p n (j + 1) es' bl own σ tb st' ∧
         MergeHead c s t yp p n (j + 1) es' bl own σ tb st') ∨
       (j + 1 = segmentCount n c.threads ∧ AtFin c s t yp p n es' bl own σ tb st' ∧
-        SiteIn c σ tb (bl ++ own) st'.data.dmem ∧ ∀ ob, WordAt st'.data.dmem (c.R + 24#64) 8 ob.toNat → ObPin.holds ob)) st := by
+        SiteIn c σ tb (bl ++ own) st'.data.dmem ∧ (∀ ob, WordAt st'.data.dmem (c.R + 24#64) 8 ob.toNat → ObPin.holds ob) ∧
+          (ObPin.links → ExecOnce.LinksStatic st'.data.dmem c.ma))) st := by
   have h := hO.at'
   have hso := h.base.sofar
   obtain ⟨s', gs, w, ob, obl, hM⟩ := h.model

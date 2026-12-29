@@ -259,7 +259,8 @@ def HeadInDrop [Host] (c : Ctx) : Prop :=
     ObjsHeld c σ tb st.data.dmem w (c.es0 ++ es') bl →
     (∃ j < segmentCount n c.threads, WordAt st.data.dmem (slot ob j) 8 (2 ^ 64 - 1)) →
     Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
-      ∃ own' σ', own' ⊆ own ∧ SiteIn c σ' tb (bl ++ own') st'.data.dmem ∧ FailPost c yp n bl own' σ' tb st') st
+      ∃ own' σ', own' ⊆ own ∧ SiteIn c σ' tb (bl ++ own') st'.data.dmem ∧
+        WalkMem.LinksKept c.ma st.data.dmem st'.data.dmem ∧ FailPost c yp n bl own' σ' tb st') st
 
 end
 
@@ -513,7 +514,8 @@ theorem MergeAt.leaf [ObPin] (hL : Layout c) {i j : Nat} (h : MergeAt c i s t yp
       OutsPin.agree hM.held (fa (by decide) (by decide)) (fa (by decide) (by decide))
         (fun r hr ↦ frameW_agree hso hW hs (heldW_le r hr) (hhw r hr))
         (fun i hi ↦ hS.safe _ (hso.obj_safe hL (r := (c.ra, runBytes))
-          (by simp [objRegions]) (countsLen_in hi))) inOwn, hM.own,
+          (by simp [objRegions]) (countsLen_in hi))) inOwn
+        (linksKept_of fun i hi ↦ hS.safe _ (hso.obj_safe hL (r := (c.ma, memBytes)) (by simp [objRegions]) (linksW_in hi))), hM.own,
       fw hM.base (by decide) (by decide), fw hM.stop (by decide) (by decide),
       fw hM.num (by decide) (by decide)⟩
     rcases hq with hq | hq | hq | hq
@@ -760,6 +762,7 @@ theorem headIn [ObPin] (hL : Layout c) (hW : HeadInWalk c)
       Fits s'.1 s'.2.1 gs)
     (hC : RanCounts c ob (segmentCount n c.threads) st.data.dmem) (hpin : ObPin.holds ob)
     (hsi : SiteIn c σ tb (bl ++ own) st.data.dmem)
+    (hln : ObPin.links → ExecOnce.LinksStatic st.data.dmem c.ma)
     (hall : ∀ j < segmentCount n c.threads, ¬ WordAt st.data.dmem (slot ob j) 8 (2 ^ 64 - 1)) :
     Eventually (step1 Host.exe) (fun st' ↦ MergeAt c 2241 s t yp p n 0 es' bl own σ tb st' ∧
       MergeHead c s t yp p n 0 es' bl own σ tb st') st := by
@@ -838,7 +841,8 @@ theorem headIn [ObPin] (hL : Layout c) (hW : HeadInWalk c)
       have hrows : OutsPin c yp p n own ob obl gs.length st'.data.dmem :=
         ⟨⟨hheld, fun i hi ↦ (ran_rows hS (hlen ▸ hi) (hall i (hlen ▸ hi))).keep fun q hq ↦ hq.elim
           (fun hq ↦ hSt.safe q (hso.live_safe (lvO hob) (slot_sub hi hq)))
-          fun hq ↦ inOwn _ (hS.2.1 i (hlen ▸ hi)) q hq⟩, hpin⟩
+          fun hq ↦ inOwn _ (hS.2.1 i (hlen ▸ hi)) q hq⟩, hpin,
+          fun hk ↦ (hln hk).kept (linksKept_of fun i hi ↦ hSt.safe _ (hso.obj_safe hL (r := (c.ma, memBytes)) (by simp [objRegions]) (linksW_in hi)))⟩
       refine ⟨s', gs, s', ob, obl, hrun, hlen, Nat.zero_le _, rfl, hF s' gs hrun,
         hobj.step hL hso hG.env.1 hbl hSt, fun i g hg ↦ ?_, hrows, hob, q24,
         by rw [hlen]; exact q104, by rw [hlen]; exact q16⟩
@@ -876,22 +880,24 @@ theorem ran_next [ObPin] (hL : Layout c) (hW : HeadInWalk c) (hD : HeadInDrop c)
     (hF : ∀ s' gs, RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
       Fits s'.1 s'.2.1 gs)
     (hC : RanCounts c ob (segmentCount n c.threads) st.data.dmem) (hpin : ObPin.holds ob)
-    (hsi : SiteIn c σ tb (bl ++ own) st.data.dmem) :
+    (hsi : SiteIn c σ tb (bl ++ own) st.data.dmem)
+    (hln : ObPin.links → ExecOnce.LinksStatic st.data.dmem c.ma) :
     Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
       (MergeAt c 2241 s t yp p n 0 es' bl own σ tb st' ∧
         MergeHead c s t yp p n 0 es' bl own σ tb st') ∨
       ∃ own' σ', own' ⊆ own ∧ Fail c s t yp p n es' bl own' σ' tb st') st := by
   by_cases hall : ∀ j < segmentCount n c.threads,
       ¬ WordAt st.data.dmem (slot ob j) 8 (2 ^ 64 - 1)
-  · exact (headIn hL hW hR hbx hS hK hF hC hpin hsi hall).mono fun _ h ↦ .inr (.inl h)
+  · exact (headIn hL hW hR hbx hS hK hF hC hpin hsi hln hall).mono fun _ h ↦ .inr (.inl h)
   · push Not at hall
     obtain ⟨j, hj, hn⟩ := hall
     obtain ⟨hfail, f, hobj⟩ := ran_failed hR hS hK hj hn
     refine (hD hR hsi hbx hS hK hobj ⟨j, hj, hn⟩).mono fun st' h ↦ ?_
-    rcases h with h | ⟨own', σ', hsub, hsite, w, es'', h⟩
+    rcases h with h | ⟨own', σ', hsub, hsite, hl, w, es'', h⟩
     · exact .inl h
     · exact .inr (.inr ⟨own', σ', hsub, h.base, hR.pass, hR.passE, h.slots, hfail, h.env,
-        ⟨w, es'', h.objs⟩, h.ownLive, h.disj, h.held, hsite⟩)
+        ⟨w, es'', h.objs⟩, h.ownLive, h.disj, h.held, hsite,
+        fun hk ↦ (hln hk).kept hl⟩)
 
 end
 

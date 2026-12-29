@@ -64,7 +64,8 @@ theorem MergeOuts.agree [ObPin] {s' w : WalkState GPow} {gs : List SegOut} {g gj
     (hf : ∀ o k, o + k ≤ 2448 → AgreeAt d d' (c.R + BitVec.ofNat 64 o) k)
     (hr : AgreeAt d d' (c.ra + 40#64) 8)
     (ho : ∀ l : List Region, l ⊆ own → ∀ q, InRegions l q → d'.get? q = d.get? q)
-    (hk : ∀ q, InRegions c.KS.ro q ∨ c.KS.reads q → d'.get? q = d.get? q) :
+    (hk : ∀ q, InRegions c.KS.ro q ∨ c.KS.reads q → d'.get? q = d.get? q)
+    (hl : WalkMem.LinksKept c.ma d d') :
     MergeOuts c yp p n j own s' gs w g ob obl gj d' := by
   have hj : j < gs.length := (List.getElem?_eq_some_iff.mp h.gj').1
   have hag : ∀ i < gs.length, ∀ q, InRange ob (outBytes * gs.length) q ∨ InRegions (obl i) q ∨
@@ -81,7 +82,7 @@ theorem MergeOuts.agree [ObPin] {s' w : WalkState GPow} {gs : List SegOut} {g gj
     others := fun i g' hne hg' ↦ ?_
     out := ?_
     blocks := ⟨h.blocks.1, OutsPin.agree h.blocks.2 (hf 1744 gpowBytes (by decide)) (hf 192 8 (by decide))
-      (fun r hr' ↦ hf r.1 r.2 (heldW_le r hr')) hr ho⟩
+      (fun r hr' ↦ hf r.1 r.2 (heldW_le r hr')) hr ho hl⟩
     words := ⟨w8 h.words.1 (by decide), w8 h.words.2.1 (by decide), w8 h.words.2.2.1 (by decide),
       w8 h.words.2.2.2.1 (by decide), w8 h.words.2.2.2.2 (by decide)⟩ }
   · have hi : i < gs.length := (List.getElem?_eq_some_iff.mp hg').1

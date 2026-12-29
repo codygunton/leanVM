@@ -91,6 +91,16 @@ theorem tableNew_disj [Kraken.Labels] {σ : RtState} {d : DataMem} {tb tb' : Opt
 variable [Host] {c : Ctx} {σ σ' : RtState} {hm hm' : MemHdrs} {x x' : Mem GPow}
   {tb tb' : Option GPowHdr} {rest : List Region} {d d' : DataMem} {p : BitVec 64}
 
+/-- **The links' table across a call on the `Mem`**: empty only if it was, at the same group. -/
+theorem MemBack.linksKept (hB : MemBack c σ σ' hm hm' x x' tb tb' rest d d') (hM : MemHeld σ d c.ma hm x tb) : LinksKept c.ma d d' :=
+    fun ctrl h1 h2 ↦ by
+  obtain ⟨w1, w2⟩ := links_words hM.full
+  obtain ⟨n1, n2⟩ := links_words hB.held.full
+  obtain ⟨z, e⟩ := hB.links (n2.2.symm.trans h2.2)
+  obtain rfl : ctrl = hm.ctrl := (BitVec.eq_of_toNat_eq (h1.2.symm.trans n1.2)).trans e
+  rw [z] at w2
+  exact ⟨w1, w2⟩
+
 /-- The kit's read-only data (`walkConsts`) are of the image; only its shared reads are the composition's. -/
 theorem KitImage.of_reads (h : ∀ q, c.KSreads q → RoByte c q) : KitImage c := by
   rintro q (⟨r, hr, hq⟩ | hq)

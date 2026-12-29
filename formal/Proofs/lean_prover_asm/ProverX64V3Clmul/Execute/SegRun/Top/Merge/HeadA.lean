@@ -235,16 +235,17 @@ theorem OutsRan.agree {yp : WalkState GPow} {p : Prediction Arg} {n : Nat} {own 
     (fun hq ↦ ho _ (OutsHeld.out h.toOutsHeld) q ⟨_, List.mem_singleton_self _, slot_sub hi hq⟩)
     fun hq ↦ ho _ (h.sub i hi) q hq⟩
 
-/-- **`OutsPin` where memory agrees**, as `OutsRan.agree`: the address does not depend on it. -/
+/-- **`OutsPin` where memory agrees**, as `OutsRan.agree`; `hl`: the links' table, where empty, is the one of before. -/
 theorem OutsPin.agree [ObPin] {yp : WalkState GPow} {p : Prediction Arg} {n : Nat} {own : List Region} {ob : BitVec 64}
     {obl : Nat → List Region} {L : Nat} {d d' : DataMem} (h : OutsPin c yp p n own ob obl L d)
     (ht : SegWalk.AgreeAt d d' (c.R + 1744#64) gpowBytes)
     (hc : SegWalk.AgreeAt d d' (c.R + 192#64) 8)
     (hf : ∀ r ∈ heldW, SegWalk.AgreeAt d d' (c.R + BitVec.ofNat 64 r.1) r.2)
     (hr : SegWalk.AgreeAt d d' (c.ra + 40#64) 8)
-    (ho : ∀ l : List Region, l ⊆ own → ∀ x, InRegions l x → d'.get? x = d.get? x) :
+    (ho : ∀ l : List Region, l ⊆ own → ∀ x, InRegions l x → d'.get? x = d.get? x)
+    (hl : WalkMem.LinksKept c.ma d d') :
     OutsPin c yp p n own ob obl L d' :=
-  ⟨OutsRan.agree h.toOutsRan ht hc hf hr ho, h.pin⟩
+  ⟨OutsRan.agree h.toOutsRan ht hc hf hr ho, h.pin, fun hk ↦ (h.links hk).kept hl⟩
 
 /-- **`HeadA` (`cAllocA`, 2259)**: `MergeHead`'s facts but its pc, the frame's word `240` at
 `j + 1`, the runtime at `σ`, memory `d`; `Sofar` with `end`'s block `xb` beside the function's
@@ -433,7 +434,8 @@ theorem HeadA.of_step [ObPin] (hL : Layout c) {s t yp : WalkState GPow} {p : Pre
           (fun r hr ↦ fa (heldW_le r hr) ((by decide : ∀ r ∈ heldW, (r.1 + r.2 ≤ 128 ∨ 136 ≤ r.1) ∧
             (r.1 + r.2 ≤ 168 ∨ 176 ≤ r.1) ∧ (r.1 + r.2 ≤ 240 ∨ 248 ≤ r.1)) r hr))
           (fun i hi ↦ hS.safe _ (hso.obj_safe hL (r := (c.ra, runBytes))
-            (by simp [objRegions]) (countsLen_in hi))) inOwn,
+            (by simp [objRegions]) (countsLen_in hi))) inOwn
+          (linksKept_of fun i hi ↦ hS.safe _ (hso.obj_safe hL (r := (c.ma, memBytes)) (by simp [objRegions]) (linksW_in hi))),
         fw h24 (by omega) (by omega),
         fw h104 (by omega) (by omega), fw h16 (by omega) (by omega), ?_,
         fw h176 (by omega) (by omega)⟩
@@ -805,7 +807,9 @@ theorem HeadA.keep [ObPin] (hL : Layout c) {s t yp : WalkState GPow} {p : Predic
       OutsPin.agree hobl (fa (by decide) (by decide)) (fa (by decide) (by decide))
         (fun r hr ↦ fa (heldW_le r hr) ((by decide : ∀ r ∈ heldW, r.1 + r.2 ≤ 128 ∨ 136 ≤ r.1) r hr))
         (fun i hi ↦ ag _ (notA (c.ra, runBytes) (by simp) _ (countsLen_in hi))
-          (hso0.obj_safe hL (r := (c.ra, runBytes)) (by simp [objRegions]) (countsLen_in hi)).2) inOwn,
+          (hso0.obj_safe hL (r := (c.ra, runBytes)) (by simp [objRegions]) (countsLen_in hi)).2) inOwn
+        (linksKept_of fun i hi ↦ ag _ (notA (c.ma, memBytes) (by simp) _ (linksW_in hi))
+          (hso0.obj_safe hL (r := (c.ma, memBytes)) (by simp [objRegions]) (linksW_in hi)).2),
       fw h24 (by omega) (by omega), fw h104 (by omega) (by omega),
       fw h16 (by omega) (by omega), fw h240 (by omega) (by omega), fw h176 (by omega) (by omega)⟩
     have hi : i < gs.length := by

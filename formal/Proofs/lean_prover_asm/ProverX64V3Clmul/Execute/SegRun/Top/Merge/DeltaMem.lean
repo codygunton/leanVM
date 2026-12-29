@@ -315,7 +315,9 @@ theorem HeadB.changed [ObPin] (hL : Layout c) {i0 b : Nat} {st' : MachineState}
       held := ⟨hh, buf, hN.agree (fun r hr ↦ fa (heldW_le r hr)) agRa (agNam _ fun r hr ↦ by
         simp [Hdrs.all, hr]), eob, ecap⟩
       counts := ⟨m, hm1.of_agree agRa, fun i hi ↦ (hm2 i hi).of_agree fun k hk ↦ ?_⟩
-      rows := fun i hi ↦ ?_ }
+      rows := fun i hi ↦ ?_
+      links := fun h ↦ (hobl.links h).kept (linksKept_of
+        ((hH.delta_objs F hW (y := (c.ma, memBytes)) (by simp)).sub (o := 696) (show 696 + 16 ≤ 768 by decide))) }
     · rcases hq with hq | ⟨r, hr, hin⟩
       · obtain ⟨i, hi, rfl⟩ := InRange.exists hq
         exact fa (u := 1744) (k := gpowBytes) (by decide) i hi

@@ -250,7 +250,8 @@ theorem HeadB.keep [ObPin] (hL : Layout c) {xb : List Region} {σ : RtState} {b 
           (hnwO _ (List.mem_append_right _ hbx)) hx hin
     refine ⟨s', gs, w, g, ob, obl, hrs, hlen, hg, hmg, hfits, hobj.agree agO, fun i g hg ↦ ?_,
       hob, OutsPin.agree hobl (fa (by decide)) (fa (by decide)) (fun r hr ↦ fa (heldW_le r hr))
-        (fun i hi ↦ hso _ (notB (c.ra, runBytes) (by simp) _ (countsLen_in hi))) inOwn,
+        (fun i hi ↦ hso _ (notB (c.ra, runBytes) (by simp) _ (countsLen_in hi))) inOwn
+        (linksKept_of fun i hi ↦ hso _ (notB (c.ma, memBytes) (by simp) _ (linksW_in hi))),
       fw h24 (by omega), fw h104 (by omega), fw h16 (by omega), fw h240 (by omega),
       fw h176 (by omega)⟩
     have hi : i < gs.length := by
