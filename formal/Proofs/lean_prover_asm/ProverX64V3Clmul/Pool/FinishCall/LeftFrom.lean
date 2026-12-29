@@ -33,12 +33,9 @@ variable [Kraken.Labels] (F : FinG)
 /-- **The bytes that `finish` may map, own or give out**, at `L567`: the runtime's own, the unmapped ones, and the regions `rs0`. -/
 def Mine (q : BitVec 64) : Prop := F.σ.own q ∨ (F.d.get? q).isNone ∨ InRegions F.rs0 q
 
-/-- **The bytes of the pool and of its workers** at `L567`: the live blocks with a byte that the pool or its threads may write, such
-bytes in no live block, and the workers' scratches. -/
+/-- **The bytes of the pool and of its workers** at `L567`: what the pool or its threads may write, and the workers' scratches. -/
 def PoolW (q : BitVec 64) : Prop :=
-  (2 ≤ F.T ∧ (PoolMem F.p F.wp F.T F.d q ∨ LateMem F.σ F.T F.tbs q ∨
-    ∃ b ∈ F.σ.live, InRange b.1 b.2 q ∧ ∃ q', InRange b.1 b.2 q' ∧ (PoolMem F.p F.wp F.T F.d q' ∨ LateMem F.σ F.T F.tbs q'))) ∨
-  ∃ i < F.T, InScratch (scratchCell (F.tbs i) F.off) (F.lines i) q
+  (2 ≤ F.T ∧ (PoolMem F.p F.wp F.T F.d q ∨ LateMem F.σ F.T F.tbs q)) ∨ ∃ i < F.T, InScratch (scratchCell (F.tbs i) F.off) (F.lines i) q
 
 /-- **The bytes that may differ after `finish`**: its own, its stack, the counts that the two passes write, the pool's. -/
 def Wrote (q : BitVec 64) : Prop := F.Mine q ∨ stk F.R F.S q ∨ F.PassW q ∨ F.PoolW q
@@ -170,7 +167,7 @@ theorem Left.line_live {i : Nat} (hi : i < F.T) (hp : 0 < (F.lines i).2) : lineB
     exact
       { live := H.line_live hi hp
         notSf := fun hs ↦ (H.pre.app_blk (List.mem_append_left _ hs) hq).1 (H.line_rt hi hq)
-        pool := fun h2 ↦ absurd h2 hT
+        pool := fun _ _ h2 ↦ absurd h2 hT
         line := fun h2 ↦ absurd h2 hT }
 
 /-- **A live block at `L567` that is not in `rs0` is still live**, a worker's line too. -/
@@ -181,7 +178,7 @@ theorem Left.live0 {b0 : BitVec 64 × Nat} (h0 : b0 ∈ F.σ.live) (hr : b0 ∉ 
     · exact (w.foreign _
         { live := H.blk_live h0 hn fun hs ↦ hr (steps_rs0 hs)
           notSf := fun hs ↦ hr (app_rs0 (List.mem_append_left _ hs))
-          pool := fun h2 ↦ absurd h2 hT
+          pool := fun _ _ h2 ↦ absurd h2 hT
           line := fun h2 ↦ absurd h2 hT } (H.not_dropped hF hC o h0 hr hn)).1
   · simp only [Classical.not_forall, Decidable.not_not] at hn
     obtain ⟨i, hi, e⟩ := hn
@@ -236,7 +233,7 @@ theorem passes_same (_h : F.FinPre rt) (hF : F.FixOut rt σ1 l1 m1) (hC : F.CntO
   have hsc : ∀ i < F.T, ¬ InScratch (scratchCell (F.tbs i) F.off) (F.lines i) q := fun i hi h1 ↦ n4 (.inr ⟨i, hi, h1⟩)
   have hrt : ¬ RtMem F.σ F.T F.lines F.d q := fun h1 ↦ (mine_of_loose (.inl h1)).elim n1 fun ⟨i, hi, h2⟩ ↦ hsc i hi (.inr h2)
   have hpl : 2 ≤ F.T → ¬ PoolMem F.p F.wp F.T F.d q ∧ ¬ LateMem F.σ F.T F.tbs q := fun hT ↦
-    ⟨fun h1 ↦ n4 (.inl ⟨hT, .inl h1⟩), fun h1 ↦ n4 (.inl ⟨hT, .inr (.inl h1)⟩)⟩
+    ⟨fun h1 ↦ n4 (.inl ⟨hT, .inl h1⟩), fun h1 ↦ n4 (.inl ⟨hT, .inr h1⟩)⟩
   have key : ∀ {σa : RtState} {la : Nat → BitVec 64 × Nat} {da : DataMem},
       (RtMem σa F.T la da q → RtMem F.σ F.T F.lines F.d q) →
       (2 ≤ F.T → PoolMem F.p F.wp F.T da q → PoolMem F.p F.wp F.T F.d q ∨ LateMem F.σ F.T F.tbs q) →
@@ -271,15 +268,12 @@ theorem Left.same0 {q : BitVec 64} (hq : ¬ F.Wrote q) : d.get? q = F.d.get? q :
   · obtain ⟨b0, h0, hin⟩ := hl
     have hr : b0 ∉ F.rs0 := fun hr ↦ n1 (.inr (.inr ⟨b0, hr, hin⟩))
     have hn : ∀ i < F.T, b0 ≠ lineBlock (F.lines i) := fun i hi e ↦ hsc i hi (.inr (e ▸ hin))
-    exact (w.foreign _
+    exact (w.outside _
       { live := H.blk_live h0 hn fun hs ↦ hr (steps_rs0 hs)
         notSf := fun hs ↦ hr (app_rs0 (List.mem_append_left _ hs))
-        pool := fun hT q' hq' ↦ by
-          have bad : ¬ (PoolMem F.p F.wp F.T F.d q' ∨ LateMem F.σ F.T F.tbs q') := fun h1 ↦
-            n4 (.inl ⟨hT, .inr (.inr ⟨b0, h0, hin, q', hq', h1⟩)⟩)
-          exact ⟨fun h1 ↦ bad ((poolMem_since (sc := F.sc) (m := F.m0) hT (H.since hT) h1).imp_right .inl), fun h1 ↦
-            bad (.inr (lateMem_same H.threads h1))⟩
-        line := fun _ i hi _ e ↦ hn i hi (by rw [← hL i hi]; exact e.symm) } (H.not_dropped hF hC o h0 hr hn)).2 q hin
+        line := fun _ i hi _ e ↦ hn i hi (by rw [← hL i hi]; exact e.symm) } (H.not_dropped hF hC o h0 hr hn)).2 q hin fun hT ↦
+      ⟨fun h1 ↦ n4 (.inl ⟨hT, (poolMem_since (sc := F.sc) (m := F.m0) hT (H.since hT) h1).imp_right .inl⟩),
+        fun h1 ↦ n4 (.inl ⟨hT, .inr (lateMem_same H.threads h1)⟩)⟩
   · exact (w.idle q
       { mapped := H.mapped old
         notOwn := H.not_own old
@@ -288,7 +282,7 @@ theorem Left.same0 {q : BitVec 64} (hq : ¬ F.Wrote q) : d.get? q = F.d.get? q :
         notHdr := fun tb h1 ↦ n1 (.inr (.inr ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self),
           tb.hdr_rows h.rows.sfNw h1⟩))
         notIt := hit
-        notLate := fun hT h1 ↦ n4 (.inl ⟨hT, .inr (.inl (lateMem_same H.threads h1))⟩) }).1 fun h1 ↦ n2 (hW q h1)
+        notLate := fun hT h1 ↦ n4 (.inl ⟨hT, .inr (lateMem_same H.threads h1)⟩) }).1 fun h1 ↦ n2 (hW q h1)
 
 end
 

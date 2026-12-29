@@ -104,14 +104,12 @@ include K
 
 /-! ## The bytes and the blocks that stay -/
 
-/-- A quiet byte that no block but the call's holds is none that the pool writes. -/
-theorem not_poolW {q : BitVec 64} (hQ : Quiet (Top.site c P σ l0 d) q) (hb : ∀ r ∈ σ.live, InRange r.1 r.2 q → r ∈ bl ++ own) :
-    ¬ (finG c P σ l0 d obl fx z).PoolW q := by
-  rintro (⟨hT, h | h | ⟨r, hr, h1, q', h2, h3⟩⟩ | ⟨i, hi, h⟩)
+omit K in
+/-- A quiet byte is none that the pool writes. -/
+theorem not_poolW {q : BitVec 64} (hQ : Quiet (Top.site c P σ l0 d) q) : ¬ (finG c P σ l0 d obl fx z).PoolW q := by
+  rintro (⟨hT, h | h⟩ | ⟨i, hi, h⟩)
   · exact (hQ.1.pool hT).1 h
   · exact (hQ.1.pool hT).2 h
-  · obtain ⟨a1, a2⟩ := (K.site.blk_quiet K.so (hb r hr h1) h2).1.pool hT
-    exact h3.elim a1 a2
   · exact hQ.1.off.2.2 i hi h
 
 variable (L : (finG c P σ l0 d obl fx z).FinLeft σE d')
@@ -133,7 +131,7 @@ theorem obj_byte {r : Region} (hr : r ∈ objRegions c) {q : BitVec 64} (hq : In
     · exact hl ⟨b, K.lay.live b (K.bs_own hb), h⟩
   · exact hQ.1.stk h
   · exact hl (K.pass_live h)
-  · exact K.not_poolW hQ (fun r' hr' hin ↦ absurd ⟨r', hr', hin⟩ hl) h
+  · exact not_poolW hQ h
 
 /-- **A byte of a block of the call that `finish` neither gives back nor writes stays.** -/
 theorem blk_byte {r : Region} (hr : r ∈ bl ++ own) (h1 : r ∉ (rowSetBlocks rh ++ hk.block 200) ++ (finG c P σ l0 d obl fx z).A.Bs)
@@ -154,7 +152,7 @@ theorem blk_byte {r : Region} (hr : r ∈ bl ++ own) (h1 : r ∉ (rowSetBlocks r
         exact h1 (live_eq K.lay.la hl h4 hq h ▸ h3)
   · exact hQ.1.stk h
   · exact K.not_pass hl h2 hq h
-  · exact K.not_poolW hQ (fun r' hr' hin ↦ live_eq K.lay.la hl hr' hq hin ▸ hr) h
+  · exact not_poolW hQ h
 
 /-- **A block of the call that `finish` does not give back is live.** -/
 theorem blk_live {r : Region} (hr : r ∈ bl ++ own) (h1 : r ∉ (rowSetBlocks rh ++ hk.block 200) ++ (finG c P σ l0 d obl fx z).A.Bs) : r ∈ σE.live := by
@@ -329,7 +327,7 @@ theorem objs_end (I : FinInput c P σ l0 tb d) (hLy : Layout c) (hrt : RtAt c.rt
       exact not_inRange_both (a5 _ (List.mem_append_left _ List.mem_cons_self)) a1 so.stack_noWrap hq hs
     · obtain ⟨b, hb, h⟩ := K.pass_live h
       exact dead b hb h
-    · exact hP (K.poolW h)
+    · exact hP (poolW h)
   have hgr : hm.t.mask = 0 → ∀ q, InRange hm.ctrl 16 q → d'.get? q = d.get? q ∧ ¬ σE.own q := fun hz ↦ by
     obtain ⟨hl1, hl2⟩ := links_words O.mem.full
     rw [hz] at hl2

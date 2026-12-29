@@ -64,13 +64,12 @@ theorem fix_wrote {q : BitVec 64} (hq : FixWord (Top.site c P σ l d) q) : ¬ (f
   have nl : ¬ InLive σ q :=
     hq.elim (fun h ↦ K.site.image q (.inl h)) fun h ↦ h.elim (fun h ↦ K.cell_live h) fun h ↦ K.site.image q (.inr (.inr ⟨h.1, .inl h.2⟩))
   have nq : ¬ Quiet (Top.site c P σ l d) q := fun Q ↦ hq.elim Q.2.1 fun h ↦ h.elim Q.2.2.1 fun h ↦ Q.2.2.2 h.1 h.2
-  rintro (h | h | h | ⟨hT, h | h | ⟨b, hb, h, -⟩⟩ | ⟨i, hi, h⟩)
+  rintro (h | h | h | ⟨hT, h | h⟩ | ⟨i, hi, h⟩)
   · exact K.not_mine hS.m hS.off.1 nl nq hS.it h
   · exact hS.stk h
   · exact nl (K.pass_live h)
   · exact (hS.pool hT).1 h
   · exact (hS.pool hT).2 h
-  · exact nl ⟨b, hb, h⟩
   · exact hS.off.2.2 i hi h
 
 /-- A byte of a `SCRATCH` cell. -/

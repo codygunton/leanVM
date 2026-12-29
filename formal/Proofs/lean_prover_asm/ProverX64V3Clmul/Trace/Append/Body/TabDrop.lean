@@ -663,11 +663,11 @@ theorem TRaw.outAt (h : AppendCallSite rt S Sw Sd C m) (hE : TLoopEndAt tb K rt 
     have k := hkeep q (fun hT ↦ ⟨hp hT, fun i hi hin ↦ hn' ⟨_, (lv hT hi hin).2, hin⟩⟩) hlo hm' ho' nT nd nt
     exact ⟨k.1.trans e, k.2, hnl q hm' ho' hn'⟩
   · obtain ⟨hbJ, hbq⟩ := r.keepBlk hP hE hb hbn
-    have lne : 2 ≤ C.T → ∀ i < C.T, 0 < (ln i).2 → lineBlock (ln i) ≠ b := fun hT ↦ (hp hT).2 ln (hw hT).1.tls
-    refine ⟨hlv b hbJ lne fun q hq ↦ (hbq q hq).2.2.2, fun q hq ↦ ?_, notOut hb hbn, fun hT l hl' i hi hp' ↦ ?_⟩
+    have lne : 2 ≤ C.T → ∀ i < C.T, 0 < (ln i).2 → lineBlock (ln i) ≠ b := fun hT ↦ hp hT ln (hw hT).1.tls
+    refine ⟨hlv b hbJ lne fun q hq ↦ (hbq q hq).2.2.2, fun q hq ho ↦ ?_, notOut hb hbn, fun hT l hl' i hi hp' ↦ ?_⟩
     · obtain ⟨e, hm, nT, nd, nt⟩ := hbq q hq
       have hL : InLive σ q := ⟨b, hbJ, hq⟩
-      exact (hkeep q (fun hT ↦ ⟨(hp hT).1 q hq, fun i hi hin ↦ inRange_live_apart r.job.la (lv hT hi hin).2 hbJ
+      exact (hkeep q (fun hT ↦ ⟨ho hT, fun i hi hin ↦ inRange_live_apart r.job.la (lv hT hi hin).2 hbJ
         (lne hT i hi (lv hT hi hin).1) hin hq⟩) (fun hl' ↦ (r.job.lowOk q hl').2 hL) (by rw [e]; exact hm)
         (hL.not_own r.job.la) nT nd nt).1.trans e
     · rw [lines_eq hl' (htls hT) hi] at hp' ⊢

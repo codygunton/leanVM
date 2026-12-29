@@ -127,7 +127,7 @@ theorem Left.out_old (hL : F.SameLines l2)
   refine
     { live := ?_
       notSf := hn.1
-      pool := fun hT q hq ↦ ?_
+      pool := fun q hq hT ↦ ?_
       line := fun hT i hi hp e ↦ ?_ }
   · by_cases hl : ∀ i < F.T, b0 ≠ lineBlock (F.lines i)
     · exact H.blk_live h0 hl hn.2
@@ -136,6 +136,13 @@ theorem Left.out_old (hL : F.SameLines l2)
       rw [← hL i hi] at e
       rw [e] at hpos ⊢
       exact H.line_live hi (Nat.pos_of_mul_pos_left hpos)
+  · have hs := w.sameLines H hW hL hT i hi
+    have e : lineBlock (l2 i) = b0 := e
+    refine f.lines hT l (w.pool hT).tls b0 hb i hi ?_ ?_
+    · rw [hs, ← hL i hi]
+      exact hp
+    · rw [hs, ← hL i hi]
+      exact e
   · have E := H.entry hT .xor
     have key : ¬ PoolBytes σ' F.T F.p F.wp F.cell F.tbs m.dmem q := fun h1 ↦ by
       obtain ⟨-, h2, -, h4⟩ := E.shared.2.2.2.1 q h1
@@ -152,13 +159,6 @@ theorem Left.out_old (hL : F.SameLines l2)
     rcases h1 with h1 | ⟨i, -, hi, h1⟩
     · exact .inr (.inr ⟨hT, h1⟩)
     · exact .inr (.inl ⟨i, hi, .inr h1⟩)
-  · have hs := w.sameLines H hW hL hT i hi
-    have e : lineBlock (l2 i) = b0 := e
-    refine f.lines hT l (w.pool hT).tls b0 hb i hi ?_ ?_
-    · rw [hs, ← hL i hi]
-      exact hp
-    · rw [hs, ← hL i hi]
-      exact e
 
 end
 

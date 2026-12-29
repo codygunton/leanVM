@@ -26,11 +26,9 @@ open ProverX64V3Clmul.Hints (GPowHdr TableMem DlogTableAt TableStep tableNew)
 @[expose] public section
 
 /-- **The bytes that a dispatch of the call may write beside its job**, at the site `F`: with two threads or more the pool's memory, what its threads write at
-any time and the started threads' records; the workers' scratches; `IN_TASK`. -/
+any time; the workers' scratches; `IN_TASK`. -/
 def PoolB [Kraken.Labels] (F : SiteG) (q : BitVec 64) : Prop :=
-  (2 ≤ F.T ∧ (PoolMem F.p F.wp F.T F.d q ∨ LateMem F.σ F.T F.tbs q ∨
-    ∃ i < F.T, WordAt F.d (onceAddr F.wp i) 4 0 ∧ InRange (threadOf F.d F.wp i) threadBytes q)) ∨
-    (∃ i < F.T, InScratch (scratchCell (F.tbs i) F.off) (F.lines i) q) ∨ InRange F.it 1 q
+  (2 ≤ F.T ∧ (PoolMem F.p F.wp F.T F.d q ∨ LateMem F.σ F.T F.tbs q)) ∨ (∃ i < F.T, InScratch (scratchCell (F.tbs i) F.off) (F.lines i) q) ∨ InRange F.it 1 q
 
 /-- **The pool's environment and what a dispatch writes** at memory `d`: the environment may write it, does not read it, and it is
 no byte of `TABLE` and no read-only byte. INPUT fact. Producer: the environment's instance for the prover's pool (`topoEnv W`, the set `W` fixed at the
@@ -47,42 +45,15 @@ variable [Host] {c : Ctx} {P : PoolPlace} {σ σE : RtState} {l : Nat → BitVec
   {Nr : Tbl → Nat} {hk : VecHdr} {nk : Nat} {hc hl : Nat → VecHdr} {X : Nat → Tbl → RowsHdr} {N : Nat → Tbl → Nat} {pcs : Nat}
   {n : Nat → Nat} {hd : Nat → List Region} {own' nb : List Region}
 
-/-- **A live block with a byte of the pool's is the pool's**: each of its bytes is `PoolB`. -/
-theorem AtSite.pool_block {lv : List Region} (S : AtSite c P σ l tb lv d) (so : Sofar c σ lv tb d) (hT : 2 ≤ c.threads) {b : Region} (hb : b ∈ σ.live)
-    {q q' : BitVec 64} (hq : InRange b.1 b.2 q) (hq' : InRange b.1 b.2 q')
-    (h : PoolMem P.p P.wp c.threads d q' ∨ LateMem σ c.threads P.tbs q') :
-    PoolB (Top.site c P σ l d) q := by
-  refine .inl ⟨hT, ?_⟩
-  have la := so.apart
-  obtain ⟨p1, p2, p3, p4⟩ := S.ready.1.2.2.2.2.2.2.1 hT
-  have wd : ∀ {i}, i < c.threads → ThreadWord P.tbs i q' → False := fun hi hx ↦ (S.ctx.tls _ hi).2.2.2.2.2.2 _ (.inr hx) b hb hq'
-  rcases h with ⟨-, h | h | ⟨i, hi, ho, h⟩⟩ | (⟨i, h0, hi, h | ⟨s, hs, h⟩⟩ | ⟨s, hs, h⟩) | ⟨i, h0, hi, h⟩
-  · obtain rfl := live_eq la hb p1 hq' h
-    exact .inl ⟨hT, .inl hq⟩
-  · obtain rfl := live_eq la hb p2 hq' h
-    exact .inl ⟨hT, .inr (.inl hq)⟩
-  · have e := live_eq la hb (p3 i hi ho).1 hq'
-      (BarFix.sub h (show threadParker + 4 ≤ threadBytes by decide) (show threadBytes ≤ 2 ^ 32 by decide))
-    subst e
-    exact .inr (.inr ⟨i, hi, ho, hq⟩)
-  · obtain rfl := live_eq la hb (p4 i h0 hi).1 hq' h
-    exact .inr (.inl (.inl (.inl ⟨i, h0, hi, .inl hq⟩)))
-  · exact (wd hi (.inr ⟨h0, s, hs, h⟩)).elim
-  · exact absurd ⟨b, hb, hq'⟩ (S.image q' (.inr (.inr ⟨hT, .inr ⟨s, hs, h⟩⟩)))
-  · exact (wd hi (.inl h)).elim
-
 namespace FinCut
 
 variable (K : FinCut c P σ l d bl own tb obl fx sb z rh Nr hk nk hc hl X N pcs n hd)
 include K
 
+omit K in
 /-- What `finish` may write of the pool's is `PoolB`. -/
-theorem poolW {q : BitVec 64} (hq : (finG c P σ l d obl fx z).PoolW q) : PoolB (Top.site c P σ l d) q := by
-  rcases hq with ⟨hT, h | h | ⟨b, hb, h1, q', h2, h3⟩⟩ | h
-  · exact .inl ⟨hT, .inl h⟩
-  · exact .inl ⟨hT, .inr (.inl h)⟩
-  · exact K.site.pool_block K.so hT hb h1 h2 h3
-  · exact .inr (.inl h)
+theorem poolW {q : BitVec 64} (hq : (finG c P σ l d obl fx z).PoolW q) : PoolB (Top.site c P σ l d) q :=
+  hq.imp_right .inl
 
 /-- **The regions `rs0`**: the `RowSet`'s header and `steps`', objects of the caller; `IN_TASK`; the `RowSet`'s blocks, `steps`' and the outputs'. -/
 theorem rs0_blocks {r : Region} (hr : r ∈ (finG c P σ l d obl fx z).rs0) :
@@ -166,7 +137,7 @@ theorem table_same (hE : EnvOk c (PoolB (Top.site c P σ l d)) tb d) {q : BitVec
   · exact hQ.1.stk h
   · obtain ⟨b, hb, h⟩ := K.pass_kind h
     exact lv (K.kind_mem hb) h
-  · exact (hE q (K.poolW h)).2.1 hq
+  · exact (hE q (poolW h)).2.1 hq
 
 variable (L : (finG c P σ l d obl fx z).FinLeft σE d') (hrt : RtAt c.rt σE d')
 include L hrt
@@ -300,7 +271,7 @@ theorem sofar (hLy : Layout c) (hE : EnvOk c (PoolB (Top.site c P σ l d)) tb d)
       · exact hs ((stk_iff c d q).1 h)
       · obtain ⟨b, hb, h⟩ := K.pass_kind h
         exact nw (.inr ⟨b, List.mem_append_right _ (K.kind_mem hb), h⟩)
-      · exact np (K.poolW h)
+      · exact np (poolW h)
   · -- what the runtime owns
     refine (own1 q hq).imp_right (Or.imp_right fun ⟨b, hb, h⟩ ↦ .inl (.inr ⟨b, List.mem_append_right _ (List.mem_append_left _ hb), h⟩))
   · rw [e0, List.append_nil]

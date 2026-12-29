@@ -95,14 +95,21 @@ structure Idle (S : Nat) (C : CallG) (m : MachineData) (q : BitVec 64) : Prop wh
   notIt : ¬ InRange C.it 1 q
   notLate : 2 ≤ C.T → ¬ LateMem C.σ C.T C.tbs q
 
-/-- **A live block that `RowSet::append`'s call at `m` does not own**: live at the entry, none of the `RowSet`'s; with two threads or
-more, off the pool's memory and what its threads may write, and none of the workers' lines. The parts' blocks are such blocks
-(`bp_foreign`), and so is every other block of the caller. -/
-structure Foreign (C : CallG) (m : MachineData) (b : BitVec 64 × Nat) : Prop where
+/-- **A live block that `RowSet::append`'s call does not own**: live at the entry, none of the `RowSet`'s; with two threads or more,
+none of the workers' lines. The pool may write bytes of it. -/
+structure Outside (C : CallG) (b : BitVec 64 × Nat) : Prop where
   live : b ∈ C.σ.live
   notSf : b ∉ C.sfBlks
-  pool : 2 ≤ C.T → ∀ q, InRange b.1 b.2 q → ¬ PoolMem C.p C.wp C.T m.dmem q ∧ ¬ LateMem C.σ C.T C.tbs q
   line : 2 ≤ C.T → ∀ i < C.T, 0 < (C.lines i).2 → lineBlock (C.lines i) ≠ b
+
+/-- With two threads or more, a byte off the pool's memory and what its threads may write at any time. -/
+def OffPool (C : CallG) (m : MachineData) (q : BitVec 64) : Prop :=
+  2 ≤ C.T → ¬ PoolMem C.p C.wp C.T m.dmem q ∧ ¬ LateMem C.σ C.T C.tbs q
+
+/-- **A block that `RowSet::append`'s call at `m` keeps with its bytes**: `Outside`, each byte `OffPool`. The parts' blocks are such
+blocks (`bp_foreign`), and so is every other block of the caller. -/
+structure Foreign (C : CallG) (m : MachineData) (b : BitVec 64 × Nat) : Prop extends Outside C b where
+  pool : ∀ q, InRange b.1 b.2 q → OffPool C m q
 
 /-- **A finished table** `tb`, the runtime at `σ`, memory `d`, the first `n` tables done: what it holds (`TabOut`); its `RowSet`
 words mapped, not the runtime's, in no live block; its blocks live, none of them a block that the call does not own (`Foreign`) or
@@ -120,11 +127,11 @@ structure TabFin (tb : Tbl) (n : Nat) (C : CallG) (m : MachineData) (σ : RtStat
 
 /-- **The first `n` tables done**, the runtime at `σ`, memory `d`, against the entry `m`: the saved registers and return address
 (`SavedAt`); each byte that the call does not touch as at the entry, not the runtime's, in no live block; each live block that the
-call does not own live, with its bytes, and none of the workers' lines at `d`; the entry's threads; each of the `n` tables
+call does not own live, its bytes off the pool the same, and none of the workers' lines at `d`; the entry's threads; each of the `n` tables
 finished (`TabFin`), no two with a block in common. -/
 structure OutAt (n S : Nat) (C : CallG) (m : MachineData) (σ : RtState) (d : DataMem) : Prop extends SavedAt C m σ d where
   idle : ∀ q, Idle S C m q → d.get? q = m.dmem.get? q ∧ ¬ σ.own q ∧ ¬ InLive σ q
-  foreign : ∀ b, Foreign C m b → b ∈ σ.live ∧ (∀ q, InRange b.1 b.2 q → d.get? q = m.dmem.get? q) ∧
+  outside : ∀ b, Outside C b → b ∈ σ.live ∧ (∀ q, InRange b.1 b.2 q → OffPool C m q → d.get? q = m.dmem.get? q) ∧
     (2 ≤ C.T → ∀ l, TlsScratch σ C.T C.tbs C.off l d → ∀ i < C.T, 0 < (l i).2 → lineBlock (l i) ≠ b)
   threads : SameThreads C.σ σ
   fin : ∃ (hc : Tbl → VecHdr) (cp : Tbl → Nat → BitVec 64), (∀ t : Tbl, t.idx < n → TabFin t n C m σ d (hc t) (cp t)) ∧
@@ -144,6 +151,12 @@ end
 public section
 
 /-! ## The blocks and the bytes -/
+
+theorem OutAt.foreign [Kraken.Labels] {n S : Nat} {C : CallG} {m : MachineData} {σ : RtState} {d : DataMem} (o : OutAt n S C m σ d) (b : BitVec 64 × Nat)
+    (fb : Foreign C m b) : b ∈ σ.live ∧ (∀ q, InRange b.1 b.2 q → d.get? q = m.dmem.get? q) ∧
+      (2 ≤ C.T → ∀ l, TlsScratch σ C.T C.tbs C.off l d → ∀ i < C.T, 0 < (l i).2 → lineBlock (l i) ≠ b) :=
+  have k := o.outside b fb.toOutside
+  ⟨k.1, fun q hq ↦ k.2.1 q hq (fb.pool q hq), k.2.2⟩
 
 theorem mem_outBlk {tb : Tbl} {C : CallG} {hc : VecHdr} {cp : Nat → BitVec 64} {b : BitVec 64 × Nat} :
     b ∈ outBlk tb C hc cp ↔ b ∈ hc.block 24 ∨ ∃ c < chunksOf (rowsE C tb), (cp c, tb.cb) = b := by
@@ -645,12 +658,12 @@ theorem src_line (h : AppendCallPre rt S Sw Sd C m) (hT : 2 ≤ C.T) {tb : Tbl} 
 
 /-- **The parts' blocks are `Foreign`.** -/
 theorem bp_foreign (h : AppendCallSite rt S Sw Sd C m) {b : BitVec 64 × Nat} (hb : b ∈ C.Bp) : Foreign C m b :=
-  ⟨h.toAppendCallPre.blk_live (List.mem_append_right _ hb), h.bpOther b hb, fun hT _ hq ↦ loose_pool h hT (.inr ⟨b,
-    List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_right _ hb)), hq⟩),
-    fun hT i hi _ e ↦ h.linesB hT i hi (e ▸ List.mem_append_right _ hb)⟩
+  ⟨⟨h.toAppendCallPre.blk_live (List.mem_append_right _ hb), h.bpOther b hb,
+    fun hT i hi _ e ↦ h.linesB hT i hi (e ▸ List.mem_append_right _ hb)⟩, fun _ hq hT ↦ loose_pool h hT (.inr ⟨b,
+    List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_right _ hb)), hq⟩)⟩
 
-/-- A `Foreign` block is no line of a worker at the entry, of no length either. -/
-theorem Foreign.lineNe (h : AppendCallPre rt S Sw Sd C m) {b : BitVec 64 × Nat} (fb : Foreign C m b) (hT : 2 ≤ C.T) :
+/-- An `Outside` block is no line of a worker at the entry, of no length either. -/
+theorem Outside.lineNe (h : AppendCallPre rt S Sw Sd C m) {b : BitVec 64 × Nat} (fb : Outside C b) (hT : 2 ≤ C.T) :
     ∀ i < C.T, b ≠ lineBlock (C.lines i) := fun i hi e ↦ by
   have hpos : 0 < b.2 := (h.la.2.2 _ fb.live).2.2.2.2.1
   refine fb.line hT i hi (Nat.pos_of_ne_zero fun h0 ↦ ?_) e.symm
@@ -716,29 +729,28 @@ variable {σ σ' : RtState} {d d' : DataMem}
 /-- **The first table done**: what the call has kept, and the `XOR` table's fields. -/
 theorem OutAt.first {hc : VecHdr} {cp : Nat → BitVec 64} (hs : SavedAt C m σ d) (hthr : SameThreads C.σ σ)
     (hi : ∀ q, Idle S C m q → d.get? q = m.dmem.get? q ∧ ¬ σ.own q ∧ ¬ InLive σ q)
-    (hfo : ∀ b, Foreign C m b → b ∈ σ.live ∧ (∀ q, InRange b.1 b.2 q → d.get? q = m.dmem.get? q) ∧
+    (hfo : ∀ b, Outside C b → b ∈ σ.live ∧ (∀ q, InRange b.1 b.2 q → OffPool C m q → d.get? q = m.dmem.get? q) ∧
       (2 ≤ C.T → ∀ l, TlsScratch σ C.T C.tbs C.off l d → ∀ i < C.T, 0 < (l i).2 → lineBlock (l i) ≠ b))
     (f : TabFin .xor 1 C m σ d hc cp) : OutAt 1 S C m σ d := by
   have ex : ∀ {t : Tbl}, t.idx < 1 → t = .xor := fun {t} ht ↦ Tbl.idx_inj (by show t.idx = 0; omega)
   exact { hs with
     idle := hi
-    foreign := hfo
+    outside := hfo
     threads := hthr
     fin := ⟨fun _ ↦ hc, fun _ ↦ cp, fun t ht ↦ by rw [ex ht]; exact f,
       fun t t' ht ht' hne ↦ absurd ((ex ht).trans (ex ht').symm) hne⟩ }
 
 /-- **A table passed**: from `OutAt` at the table `tb`'s loop's start (the runtime at `σ`, memory `d`), and what the table's
 dispatch and frees keep from there to `σ'` and `d'`: a byte in no live block that is `OffT` (`hfree`); a live block that is none
-that the `RowSet` had for `tb`, off the pool and none of the workers' lines, which stays live, with its bytes, none of `tb`'s
+that the `RowSet` had for `tb` and none of the workers' lines, which stays live, its bytes off the pool the same, none of `tb`'s
 blocks nor of the new lines (`hblk`); and `tb` finished there. -/
 theorem OutAt.next (h : AppendCallSite rt S Sw Sd C m) {tb : Tbl} (o : OutAt tb.idx S C m σ d) (hthr : SameThreads σ σ') {hc : VecHdr}
     {cp : Nat → BitVec 64}
     (hfree : ∀ q, OffT S C m tb q → (d.get? q).isSome → ¬ σ.own q → ¬ InLive σ q →
       d'.get? q = d.get? q ∧ ¬ σ'.own q ∧ ¬ InLive σ' q)
     (hblk : ∀ b ∈ σ.live, b ∉ C.sfBlk tb →
-      (2 ≤ C.T → (∀ q, InRange b.1 b.2 q → ¬ PoolMem C.p C.wp C.T m.dmem q ∧ ¬ LateMem C.σ C.T C.tbs q) ∧
-        ∀ l, TlsScratch σ C.T C.tbs C.off l d → ∀ i < C.T, 0 < (l i).2 → lineBlock (l i) ≠ b) →
-      b ∈ σ'.live ∧ (∀ q, InRange b.1 b.2 q → d'.get? q = d.get? q) ∧ b ∉ outBlk tb C hc cp ∧
+      (2 ≤ C.T → ∀ l, TlsScratch σ C.T C.tbs C.off l d → ∀ i < C.T, 0 < (l i).2 → lineBlock (l i) ≠ b) →
+      b ∈ σ'.live ∧ (∀ q, InRange b.1 b.2 q → OffPool C m q → d'.get? q = d.get? q) ∧ b ∉ outBlk tb C hc cp ∧
         (2 ≤ C.T → ∀ l, TlsScratch σ' C.T C.tbs C.off l d' → ∀ i < C.T, 0 < (l i).2 → lineBlock (l i) ≠ b))
     (f : TabFin tb (tb.idx + 1) C m σ' d' hc cp) : OutAt (tb.idx + 1) S C m σ' d' := by
   have hP := h.toAppendCallPre
@@ -747,15 +759,16 @@ theorem OutAt.next (h : AppendCallSite rt S Sw Sd C m) {tb : Tbl} (o : OutAt tb.
     Nat.lt_of_le_of_ne (Nat.le_of_lt_succ ht) fun e ↦ hne (Tbl.idx_inj e)
   have blk : ∀ {t : Tbl}, (ht : t.idx < tb.idx) → ∀ b ∈ outBlk t C (hc0 t) (cp0 t), _ := fun {t} ht b hb ↦
     have g := hf t ht
-    hblk b (g.live b hb) ((g.other b hb).2 tb (Nat.le_refl _)) fun hT ↦
-      ⟨fun q hq ↦ loose_pool h hT (g.loose hT b hb q hq), fun l hl ↦ g.lines hT l hl b hb⟩
+    hblk b (g.live b hb) ((g.other b hb).2 tb (Nat.le_refl _)) fun hT l hl ↦
+      g.lines hT l hl b hb
   have hdr : ∀ {t : Tbl}, t.idx < tb.idx → ∀ q, C.Hdr t q → d'.get? q = d.get? q ∧ ¬ σ'.own q ∧ ¬ InLive σ' q := fun {t} ht q hq ↦ by
     have g := hf t ht
     refine hfree q (hdr_offT h (fun e ↦ by subst e; exact Nat.lt_irrefl _ ht) hq) (g.out.hdrM hq) (g.hdr q hq).1 (g.hdr q hq).2
   have old : ∀ {t : Tbl}, t.idx < tb.idx → TabFin t (tb.idx + 1) C m σ' d' (hc0 t) (cp0 t) := fun {t} ht ↦ by
     have g := hf t ht
     exact
-    { out := g.out.of_agree fun q hq ↦ hq.blk.elim (fun hq ↦ (hdr ht q hq).1) fun ⟨b, hb, hin⟩ ↦ (blk ht b hb).2.1 q hin
+    { out := g.out.of_agree fun q hq ↦ hq.blk.elim (fun hq ↦ (hdr ht q hq).1) fun ⟨b, hb, hin⟩ ↦ (blk ht b hb).2.1 q hin fun hT ↦
+        loose_pool h hT (g.loose hT b hb q hin)
       hdr := fun q hq ↦ (hdr ht q hq).2
       live := fun b hb ↦ (blk ht b hb).1
       other := fun b hb ↦ ⟨(g.other b hb).1, fun t' ht' ↦ (g.other b hb).2 t' (Nat.le_of_succ_le ht')⟩
@@ -763,10 +776,10 @@ theorem OutAt.next (h : AppendCallSite rt S Sw Sd C m) {tb : Tbl} (o : OutAt tb.
       lines := fun hT l hl b hb ↦ (blk ht b hb).2.2.2 hT l hl }
   refine { o.toSavedAt.step fun q hq ↦ hfree q (upper_offT h tb hq) with
     idle := fun q hq ↦ ?_
-    foreign := fun b fb ↦
-      have k := o.foreign b fb
-      have k' := hblk b k.1 (fun hb ↦ fb.notSf (CallG.mem_sfBlks hb)) fun hT ↦ ⟨fb.pool hT, k.2.2 hT⟩
-      ⟨k'.1, fun q hq ↦ (k'.2.1 q hq).trans (k.2.1 q hq), k'.2.2.2⟩
+    outside := fun b fb ↦
+      have k := o.outside b fb
+      have k' := hblk b k.1 (fun hb ↦ fb.notSf (CallG.mem_sfBlks hb)) k.2.2
+      ⟨k'.1, fun q hq ho ↦ (k'.2.1 q hq ho).trans (k.2.1 q hq ho), k'.2.2.2⟩
     threads := o.threads.trans hthr
     fin := ⟨fun t ↦ if t = tb then hc else hc0 t, fun t ↦ if t = tb then cp else cp0 t, fun t ht ↦ ?_, fun t t' ht ht' hne b hb ↦ ?_⟩ }
   · obtain ⟨e, ho, hl⟩ := o.idle q hq

@@ -58,7 +58,7 @@ theorem Here.foreign_still (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (hL : F.S
     (hS : 2 ≤ F.T → ∀ q, InRange b0.1 b0.2 q → F.Still q) : Foreign (F.callG m2 l2 σ' pp) m b0 where
   live := H.blk_live h0 hn hs
   notSf := hr
-  pool := fun hT q hq ↦ by
+  pool := fun q hq hT ↦ by
     obtain ⟨p1, p2⟩ := (hS hT q hq).pool hT
     exact ⟨fun h1 ↦ (poolMem_since (sc := F.sc) (m := F.m0) hT (H.since hT) h1).elim p1 fun h ↦ p2 (.inl h),
       fun h1 ↦ p2 (lateMem_same H.threads h1)⟩

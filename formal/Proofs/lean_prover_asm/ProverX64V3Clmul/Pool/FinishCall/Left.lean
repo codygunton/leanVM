@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.Trace.Append.Body.Ret
 # What is left after `RowSet::append`'s call in `finish`, kept across each later free (x86-64)
 
 `Left`: from `RowSet::append`'s return on, memory against the call's entry `m`. Each byte that the call does not touch (`Idle`,
-so `run`'s frame) is as at the call; each block that the call does not own (`Foreign`) is live with its bytes, but the blocks `D`
+so `run`'s frame) is as at the call; each block that the call does not own (`Outside`) is live, its bytes off the pool the same, but the blocks `D`
 freed since; the six tables hold what the append left (`TabFin`); the runtime is in place and the pool is between two dispatches,
 in the terms of `finish`'s own start `L567` (`PoolLeft`), which is what the next dispatch asks (`EntryOk.later`).
 
@@ -22,7 +22,7 @@ namespace ProverX64V3Clmul.Pool.FinishCall
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverX64V3Clmul.Trace.Append (Tbl InLive not_own_of_live isSome_not_isNone)
-open ProverX64V3Clmul.Trace.Append.Body (Idle Foreign OutAt TabFin XFree XFrees outBlk AppendRet LockFree PoolWayFree lines_eq
+open ProverX64V3Clmul.Trace.Append.Body (Idle Outside OffPool Foreign OutAt TabFin XFree XFrees outBlk AppendRet LockFree PoolWayFree lines_eq
   tls_frees
   CallSince.trans')
 
@@ -57,12 +57,13 @@ structure Left (F : FinG) (rt : Runtime) (l2 : Nat → BitVec 64 × Nat) (m2 : D
   scr : ∀ q, scratchRet m (F.Sap + 224) q → (d.get? q).isSome ∧ ¬ σ.own q ∧ ¬ InLive σ q
   idle : ∀ q, Idle F.Sap (F.callG m2 l2 σ' pp) m q → (¬ W q → d.get? q = m.dmem.get? q) ∧ (d.get? q).isSome ∧ ¬ σ.own q ∧
     ¬ InLive σ q
-  foreign : ∀ b, Foreign (F.callG m2 l2 σ' pp) m b → b ∉ D → b ∈ σ.live ∧ ∀ q, InRange b.1 b.2 q → d.get? q = m.dmem.get? q
+  outside : ∀ b, Outside (F.callG m2 l2 σ' pp) b → b ∉ D →
+    b ∈ σ.live ∧ ∀ q, InRange b.1 b.2 q → OffPool (F.callG m2 l2 σ' pp) m q → d.get? q = m.dmem.get? q
   it : WordAt d F.it 1 0 ∧ ¬ σ.own F.it ∧ ¬ InLive σ F.it
   fin : ∃ (hc : Tbl → VecHdr) (cp : Tbl → Nat → BitVec 64), (∀ t, TabFin t 6 (F.callG m2 l2 σ' pp) m σ d (hc t) (cp t)) ∧
     ∀ t t' : Tbl, t ≠ t' → ∀ b ∈ outBlk t (F.callG m2 l2 σ' pp) (hc t) (cp t),
       b ∉ outBlk t' (F.callG m2 l2 σ' pp) (hc t') (cp t')
-  lines : 2 ≤ F.T → ∀ b, Foreign (F.callG m2 l2 σ' pp) m b → ∀ i < F.T, 0 < (l i).2 → lineBlock (l i) ≠ b
+  lines : 2 ≤ F.T → ∀ b, Outside (F.callG m2 l2 σ' pp) b → ∀ i < F.T, 0 < (l i).2 → lineBlock (l i) ≠ b
   pool : 2 ≤ F.T → F.PoolLeft σ l d
 
 end
@@ -164,7 +165,7 @@ theorem Here.foreign_of {b : BitVec 64 × Nat} (hl : b ∈ σ'.live) (hb : ∀ q
     have hs' : b ∈ F.A.sfBlks ++ F.A.Bs := List.mem_append_left _ hs
     have hq := inRange_first (H.pre.app_pos hs').1
     exact hb _ hq (H.pre.app_blk hs' hq)
-  pool := fun hT q hq ↦ by
+  pool := fun q hq hT ↦ by
     have Fct := since_facts hT (H.pre.pool.entry .xor) (H.since hT) fun b hb hn hr ↦ H.blk_live hb hn fun hs ↦
       hr (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ hs))))
     exact ⟨fun hp ↦ hb q hq (H.pool_old (Fct.poolB q hp)),
@@ -234,6 +235,13 @@ theorem Here.poolLeft (hT : 2 ≤ F.T) (wf : PoolWayFree rt (F.callG m2 l2 σ' p
     · exact hr hm
     · exact H.not_born old (H.pp_born hL hq)
 
+omit H in
+/-- A `Foreign` block is live with all its bytes. -/
+theorem Left.foreign (w : F.Left rt l2 m2 σ' pp m D W σ l d) (b : BitVec 64 × Nat) (hb : Foreign (F.callG m2 l2 σ' pp) m b) (hD : b ∉ D) :
+    b ∈ σ.live ∧ ∀ q, InRange b.1 b.2 q → d.get? q = m.dmem.get? q :=
+  have k := w.outside b hb.toOutside hD
+  ⟨k.1, fun q hq ↦ k.2 q hq (hb.pool q hq)⟩
+
 /-- **`Left` at `RowSet::append`'s return.** -/
 theorem Here.left {st : MachineState} (r : AppendRet rt F.Sap (F.callG m2 l2 σ' pp) m σ l st) :
     F.Left rt l2 m2 σ' pp m [] (fun _ ↦ False) σ l st.data.dmem where
@@ -243,13 +251,13 @@ theorem Here.left {st : MachineState} (r : AppendRet rt F.Sap (F.callG m2 l2 σ'
   scr := r.stk
   idle := fun q hq ↦ have o := r.out.idle q hq
     ⟨fun _ ↦ o.1, by rw [o.1]; exact hq.mapped, o.2⟩
-  foreign := fun b hb _ ↦ ⟨(r.out.foreign b hb).1, (r.out.foreign b hb).2.1⟩
+  outside := fun b hb _ ↦ ⟨(r.out.outside b hb).1, (r.out.outside b hb).2.1⟩
   it := r.it
   fin := by
     have h6 : ∀ t : Tbl, t.idx < 6 := fun t ↦ Nat.lt_succ_of_le t.idx_le
     obtain ⟨hc, cp, f, g⟩ := r.out.fin
     exact ⟨hc, cp, fun t ↦ f t (h6 t), fun t t' ↦ g t t' (h6 t) (h6 t')⟩
-  lines := fun hT b hb ↦ (r.out.foreign b hb).2.2 hT l (r.way hT).1.way.tls
+  lines := fun hT b hb ↦ (r.out.outside b hb).2.2 hT l (r.way hT).1.way.tls
   pool := fun hT ↦ H.poolLeft hT (r.way hT).1
 
 end
@@ -332,14 +340,14 @@ theorem Left.frees (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (w : F.Left rt l2
       keep (live_mapped la h0 hq) (not_own_of_live la h0 hq) (fun hs ↦ (w.stk q hs).2.2 ⟨b0, h0, hq⟩)
         fun ⟨b, hb, hin⟩ ↦ hne (live_eq la h0 (hbl b hb) hq hin ▸ hb)⟩
   have pool : 2 ≤ F.T → F.PoolLeft σE l dE := fun hT ↦ (w.pool hT).frees h hT la x hbl hbR fun i hi hp hm ↦
-    w.lines hT _ (hb _ hm) i hi hp rfl
+    w.lines hT _ (hb _ hm).toOutside i hi hp rfl
   refine
     { rt := x.rt
       threads := w.threads.trans x.threads
       stk := fun q hq ↦ x.off hbl (w.stk q hq)
       scr := fun q hq ↦ x.off hbl (w.scr q hq)
       idle := fun q hq ↦ ?_
-      foreign := fun b0 h0 hn ↦ ?_
+      outside := fun b0 h0 hn ↦ ?_
       it := ?_
       fin := ?_
       lines := w.lines
@@ -347,9 +355,9 @@ theorem Left.frees (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (w : F.Left rt l2
   · obtain ⟨e, hm, ho, hl⟩ := w.idle q hq
     exact ⟨fun hw ↦ (keep hm ho (fun hs ↦ hq.notScr (H.callStk_scr hs)) fun ⟨b, hb, hin⟩ ↦ hl ⟨b, hbl b hb, hin⟩).trans (e hw),
       x.off hbl ⟨hm, ho, hl⟩⟩
-  · obtain ⟨a1, a2⟩ := w.foreign b0 h0 fun hm ↦ hn (List.mem_append_right _ hm)
+  · obtain ⟨a1, a2⟩ := w.outside b0 h0 fun hm ↦ hn (List.mem_append_right _ hm)
     have k := blk a1 fun e ↦ hn (List.mem_append_left _ e)
-    exact ⟨k.1, fun q hq ↦ (k.2 q hq).trans (a2 q hq)⟩
+    exact ⟨k.1, fun q hq ho ↦ (k.2 q hq).trans (a2 q hq ho)⟩
   · obtain ⟨hw, ho, hl⟩ := w.it
     have hm : (d.get? F.it).isSome := by
       have := hw.1 0 (by decide)
@@ -438,8 +446,8 @@ theorem Left.write (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (w : F.Left rt l2
       stk := fun q hq ↦ ⟨hk q (w.stk q hq).1, (w.stk q hq).2⟩
       scr := fun q hq ↦ ⟨hk q (w.scr q hq).1, (w.scr q hq).2⟩
       idle := fun q hq ↦ ⟨fun hw ↦ (hs q fun h1 ↦ ?_).trans ((w.idle q hq).1 hw), hk q (w.idle q hq).2.1, (w.idle q hq).2.2⟩
-      foreign := fun b hb hD ↦ ⟨(w.foreign b hb hD).1, fun q hq ↦ (off ⟨b, (w.foreign b hb hD).1, hq⟩).trans
-        ((w.foreign b hb hD).2 q hq)⟩
+      outside := fun b hb hD ↦ ⟨(w.outside b hb hD).1, fun q hq ho ↦ (off ⟨b, (w.outside b hb hD).1, hq⟩).trans
+        ((w.outside b hb hD).2 q hq ho)⟩
       it := ⟨w.it.1.of_agree fun i hi ↦ hs _ fun h1 ↦ ?_, w.it.2⟩
       fin := ?_
       lines := w.lines
