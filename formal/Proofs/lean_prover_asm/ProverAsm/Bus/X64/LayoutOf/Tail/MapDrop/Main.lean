@@ -276,7 +276,7 @@ theorem free_step (hp : Placed code k) (C : (pm rt S σ m gv r0).Ok) (hS : Sf + 
     rw [hret], trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hrdi : reg st1.data .rdi = l j := (hm.regs .rdi _ rg).trans (hg.2 j hj)
   refine (AtO.callC (B := R j) (Stp := Stp) (Sc := Sf) (gv := [(l j, 192)]) (rest := nodes r l (j + 1))
-    (bl' := fun _ _ ↦ nodes r l (j + 1)) (P' := fun _ g _ ↦ Gh r l g) C hA hm hpc (freeTo hfree (l j, 192)) ok ck hS
+    (bl' := fun _ _ ↦ nodes r l (j + 1)) (P' := fun _ g _ ↦ Gh r l g) C hA hm hpc (freeBlkTo hfree (l j, 192)) ok ck hS
     (nodes_perm hj) (fun a ha ↦ hop ▸ ha) (fun _ _ h ↦ nomatch h) .nil (fun a ha ↦ (inRegions_nil ha).elim)
     (fun _ _ _ ↦ hrdi) fun σ' came d2 H hpost ↦ ?_).mono fun _ h ↦ h.imp_left fun ⟨_, g', h⟩ ↦ ⟨g', h⟩
   have hpost : came = [] := hpost

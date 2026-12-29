@@ -98,9 +98,9 @@ theorem weak {z : Pm} {nb : Nat} {wr : List Nat} {A : Cut2} {bA : (Nat → BitVe
 
 /-- **The same state with the constants `cs`** of the image: from a cut `A` with no open range to the cut at the same
 directive that keeps the registers `regs` and the words `ws`. The ghosts from 40 on stay. -/
-theorem TailEnv.toCs (e : TailEnv Stp rt S Sc σ0 m0 k) {csA cs : List (Label × Nat)} {A : Cut2} {ret : Nat}
+theorem TailEnv.toCs (e : TailEnv Stp rt S Sc σ0 m0 k) {nb : Nat} {cs : List (Label × Nat)} {A : Cut2} {ret : Nat}
     {bA : (Nat → BitVec 64) → List Blk} {regs : List (Reg64 × Sym)} {ws : List Write}
-    (hA : AtO (lz rt S σ0 m0) k (nbT csA) [1] A bA P g st) (h0 : blks (nbT csA) A g = [])
+    (hA : AtO (lz rt S σ0 m0) k nb [1] A bA P g st) (h0 : blks nb A g = [])
     (hcs : ∀ q ∈ cs, 0 < q.2 ∧ (addrOf q.1, q.2) ∈ layoutImage.fixed) (hn : nlT cs ≤ 22)
     (hck : rebOk A cs bdA regs ws = true) :
     ∃ g', KG 40 g g' ∧ (∀ j, 90 ≤ j → g' j = g j) ∧ AtO (lz rt S σ0 m0) k (nbT cs) [1] (mkT cs bdA A.i ret [] regs

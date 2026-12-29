@@ -109,13 +109,12 @@ def c398 : Cut2 := mkT [] bdA 398 0 [] [(.rbx, .lit 6), (.r14, .ptr 0 512), (.r1
 /-- What the drops keep. -/
 def wsD : List Write := wsC ++ [sp 504 (.var 90), sp 384 (.var 93), sp 176 (.lit 6)]
 
-/-- The drop loop's head, `n` tables left; ghost 95 is the next one. -/
-def c403 (n : Nat) : Cut2 := mkT [] bdA 403 409 [] [(.rdi, .var 95), (.rbx, .lit (n + 1)), (.r14, .ptr 0 512),
-  (.r12, .var 91)] [] wsD
+/-- The drop loop's head: ghost 95 is the next table, ghost 96 one more than the number of tables left. -/
+def c403 : Cut2 := mkT [] bdA 403 409 [] [(.rdi, .var 95), (.rbx, .var 96), (.r14, .ptr 0 512), (.r12, .var 91)] [] wsD
 
 /-- After the drop of one. -/
-def c409 (n : Nat) : Cut2 := mkT [] bdA 409 0 [] [(.r15, .bin .add .W64 (.var 95) (.lit 104)), (.rbx, .lit n),
-  (.r14, .ptr 0 512), (.r12, .var 91)] [] wsD
+def c409 : Cut2 := mkT [] bdA 409 0 [] [(.r15, .bin .add .W64 (.var 95) (.lit 104)),
+  (.rbx, .bin .sub .W64 (.var 96) (.lit 1)), (.r14, .ptr 0 512), (.r12, .var 91)] [] wsD
 
 /-- All dropped. -/
 def c411 : Cut2 := mkT [] bdA 411 416 [] [(.r14, .ptr 0 512), (.r12, .var 91)] [] wsD
@@ -130,9 +129,8 @@ sym_walk w353 := run code J [] p353.i p353.S
 sym_walk w360 := run code J [] c360.i c360.S
 sym_walk w366 := run code J [353, 398] c366.i c366.S
 sym_walk w398 := run code J [403] c398.i c398.S
-sym_walk w403 := run code J [411] (c403 6).i (c403 6).S
-sym_walk w403z := run code J [411] (c403 0).i (c403 0).S
-sym_walk w409 := run code J [403] (c409 5).i (c409 5).S
+sym_walk w403 := run code J [411] c403.i c403.S
+sym_walk w409 := run code J [403] c409.i c409.S
 sym_walk w411 := run code J [416] c411.i c411.S
 sym_walk w416 := run code J [442] c416.i c416.S
 
@@ -185,6 +183,16 @@ theorem wdS360 : fw.all (wordOk [] [] c360.toCut c360.toCut c360.S) = true := by
 
 theorem w366a : (pw ++ fw).all (wordOk [] [] c366.toCut c366.toCut w366.S0) = true := by decide +kernel
 theorem w366b : (pw ++ fw).all (wordOk [] [] c366.toCut c366.toCut w366.S1) = true := by decide +kernel
+
+def σ398 : List (Nat × Sym) := [(95, .var 91), (96, .lit 7)]
+theorem ck398 : eCk [] σ398 c398 c403 w398.S0 limF = true := by decide +kernel
+theorem ck403a : eCk [] [] c403 c411 w403.S0 limF = true := by decide +kernel
+theorem ck403b : kCk [] [] [] [] c403 c409 w403.S1 limF [] = true := by decide +kernel
+theorem rg403 : w403.S1.reg .rdi = some (.var 95) := by decide +kernel
+def σ409 : List (Nat × Sym) := [(95, .bin .add .W64 (.var 95) (.lit 104)), (96, .bin .sub .W64 (.var 96) (.lit 1))]
+theorem ck409 : eCk [] σ409 c409 c403 w409.S0 limF = true := by decide +kernel
+theorem ck411 : kCk [] [] [] [] c411 c416 w411.S1 limF [] = true := by decide +kernel
+theorem rg411 : w411.S1.reg .rdi = some (.var 91) := by decide +kernel
 
 /-- The end of a slice of `n` elements of 24 bytes at `p`. -/
 def endE (p n : Nat) : Sym := .bin .add .W64 (.var p) (.bin .mul .W64 (.bin .add .W64 (.var n)

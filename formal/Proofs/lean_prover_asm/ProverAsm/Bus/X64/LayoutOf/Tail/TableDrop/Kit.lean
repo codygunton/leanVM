@@ -9,7 +9,7 @@ import ProverAsm.Heavy
 /-!
 # The drops of `tables()`' result: `free` and `drop_glue::<[Form]>` as callees
 
-- `freeTo`: `free` of a live block, in the form `CTo`;
+- `freeBlkTo`: `free` of a live block, in the form `CTo`;
 - `formsTo`: `drop_glue::<[Form]>` on forms that are there, in the form `CTo`. `DropFormsPost` does not say that the
   hole stays unmapped. The proof of the drop holds for each runtime, so it also holds for the one that holds the hole
   (`Runtime.hold`), and this one says it;
@@ -63,7 +63,7 @@ theorem CTo.perm {l : Label} {objs wl : MachineData → List Blk} {gv gv' : List
   · exact fun b hb a ha ↦ (E.new b hb a ha).imp_right (Or.imp_right hin.mp)
 
 /-- **`free` of the live block `b`.** -/
-theorem freeTo (hfree : FreeSpec rt S) (b : Blk) :
+theorem freeBlkTo (hfree : FreeSpec rt S) (b : Blk) :
     CTo Stp rt S "free" (fun _ ↦ []) (fun _ ↦ []) [b] (fun _ m ↦ reg m .rdi = b.1) fun _ came _ ↦ came = [] := by
   intro σ m ⟨hc, hrdi⟩
   obtain ⟨r0, hl⟩ := hc.live
@@ -81,39 +81,6 @@ theorem freeTo (hfree : FreeSpec rt S) (b : Blk) :
   exact frame_split hpost (fun q h ↦ .inr (inRegions_one.mpr h)) (fun q h ↦ inRegions_one.mpr h) fun q h ↦
     (inRegions_nil h).elim
 
-/-- What `drop_glue::<[Form]>` and the loop of `drop_glue::<Vec<Form>>` ask, from the form `CallOk`. -/
-theorem formsPre {σ : RtState} {m : MachineData} {fs : List FormRs} {ns : List (Option Node)}
-    (hc : CallOk rt S σ [(reg m .rdi, 24 * fs.length)] (ns.flatMap formBlocks) m)
-    (h1 : (reg m .rsi).toNat = fs.length) (h2 : ns.length = fs.length)
-    (h3 : ∀ i (h : i < fs.length) (h' : i < ns.length), FormAt m.dmem (off (reg m .rdi) (24 * i)) fs[i] ns[i]) :
-    DropFormsPre rt S σ fs ns m := by
-  obtain ⟨hrt, hdf, ⟨r0, hl⟩, hrg, -, hoff⟩ := hc
-  obtain ⟨hst, -, hla, -⟩ := id hrt
-  obtain ⟨g1, g2, g3⟩ := hrg _ (List.mem_singleton_self _)
-  have hbl : ∀ b ∈ ns.flatMap formBlocks, b ∈ σ.live := fun b hb ↦ hl.mem_iff.mpr (List.mem_append_left _ hb)
-  have hpos : ∀ b ∈ ns.flatMap formBlocks, NoWrap b.1 b.2 ∧ 0 < b.2 := fun b hb ↦
-    ⟨(hla.2.2 b (hbl b hb)).2.1, (hla.2.2 b (hbl b hb)).2.2.2.2.1⟩
-  have hws : NoWrap (rspOf m - BitVec.ofNat 64 S) (S + 8) := by
-    unfold NoWrap
-    rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le hst.1]
-    have := hst.1
-    have := hst.2.1
-    omega
-  refine ⟨hrt, hdf, h1, h2, h3, fun b hb ↦ ⟨hbl b hb, (hla.2.2 b (hbl b hb)).1, (hpos b hb).1⟩, fun q hq ho ↦
-    (g3 q (inRegions_one.mp hq)).2.1 ho, fun r hr ↦ ?_, List.pairwise_cons.mpr ⟨fun r hr ↦ ?_,
-      List.pairwise_cons.mpr ⟨fun r hr ↦ ?_, ?_⟩⟩⟩
-  · rcases List.mem_cons.mp hr with rfl | hr
-    · exact g2
-    rcases List.mem_cons.mp hr with rfl | hr
-    · exact hws
-    · exact (hpos r hr).1
-  · rcases List.mem_cons.mp hr with rfl | hr
-    · exact apart_of_disjoint g2 hws g1 (Nat.succ_pos _) fun q h h' ↦ (g3 q h).2.2.1 h'
-    · exact apart_of_disjoint g2 (hpos r hr).1 g1 (hpos r hr).2 fun q h h' ↦
-        (hoff q ⟨r, hr, h'⟩).2 (inRegions_one.mpr h)
-  · exact apart_of_disjoint hws (hpos r hr).1 (Nat.succ_pos _) (hpos r hr).2 fun q h h' ↦ (hoff q ⟨r, hr, h'⟩).1 h
-  · exact (List.pairwise_append.mp ((hl.pairwise_iff fun h ↦ by unfold Apart at h ⊢; omega).mp hla.2.1)).1
-
 /-- **`drop_glue::<[Form]>`** on the forms `fs`, at least one, with their trees `ns`. -/
 theorem formsTo {k : Nat} (hp : Placed ProverX64V3Clmul.Verifier.LayoutFormForm2.code k) (hfree : FreeSpec rt Sr)
     (hSr : Sr + 80 ≤ S) (fs : List FormRs) (ns : List (Option Node)) :
@@ -123,8 +90,8 @@ theorem formsTo {k : Nat} (hp : Placed ProverX64V3Clmul.Verifier.LayoutFormForm2
       fun _ came _ ↦ came = [] := by
   intro σ m ⟨hc, h1, h2, h3⟩
   let H : HoldSet := ⟨fun q ↦ InHole q ∧ (m.dmem.get? q).isNone, [], m.dmem, σ.tls, σ.thr⟩
-  obtain ⟨-, hdf, -, -, -, hbl, hno, hdj⟩ := formsPre hc h1 h2 h3
-  obtain ⟨hst, hinv, hla, hown, hgot, hgo⟩ := id hc.pre
+  obtain ⟨hrt, hdf, ⟨r0, hl⟩, hrg, -, hoff⟩ := hc
+  obtain ⟨hst, hinv, hla, hown, hgot, hgo⟩ := id hrt
   have hsome : ∀ {q}, (m.dmem.get? q).isSome → ¬ H.F q := fun h hq ↦ isNone_not_some hq.2 h
   have hH : HeldAt H S σ m := {
     same := fun _ _ ↦ rfl
@@ -137,12 +104,37 @@ theorem formsTo {k : Nat} (hp : Placed ProverX64V3Clmul.Verifier.LayoutFormForm2
     threads := ⟨rfl, rfl⟩
     stack := fun q hq hs ↦ hsome (ProverX64V3Clmul.KeccakGkr.stackOk_mapped hst hs) hq
     got := fun l hl i hi ↦ hsome ((hgot.1 l hl).1.1 i hi) }
-  have hpre : DropFormsPre (rt.hold H) S (σ.hold H) fs ns m :=
-    ⟨hc.pre.hold hH, hdf, h1, h2, h3, fun b hb ↦ ⟨mem_hold.mpr ⟨(hbl b hb).1, fun h ↦ nomatch h⟩, (hbl b hb).2⟩,
-      fun q hq ho ↦ ho.elim (hno q hq) (hsome ((hc.rgs _ (List.mem_singleton_self _)).2.2 q (inRegions_one.mp hq)).1),
-      hdj⟩
+  have hrt' := hrt.hold hH
+  obtain ⟨g1, g2, g3⟩ := hrg _ (List.mem_singleton_self _)
+  have hbl : ∀ b ∈ ns.flatMap formBlocks, b ∈ σ.live := fun b hb ↦ hl.mem_iff.mpr (List.mem_append_left _ hb)
+  have hpos : ∀ b ∈ ns.flatMap formBlocks, NoWrap b.1 b.2 ∧ 0 < b.2 := fun b hb ↦
+    ⟨(hla.2.2 b (hbl b hb)).2.1, (hla.2.2 b (hbl b hb)).2.2.2.2.1⟩
+  have hws : NoWrap (rspOf m - BitVec.ofNat 64 S) (S + 8) := by
+    unfold NoWrap
+    rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le hst.1]
+    have := hst.1
+    have := hst.2.1
+    omega
+  have hpre : DropFormsPre (rt.hold H) S (σ.hold H) fs ns m := by
+    refine ⟨hrt', hdf, h1, h2, h3, fun b hb ↦ ⟨mem_hold.mpr ⟨hbl b hb, fun h ↦ nomatch h⟩, (hla.2.2 b (hbl b hb)).1,
+      (hpos b hb).1⟩, fun q hq ho ↦ ?_, fun r hr ↦ ?_, List.pairwise_cons.mpr ⟨fun r hr ↦ ?_,
+        List.pairwise_cons.mpr ⟨fun r hr ↦ ?_, ?_⟩⟩⟩
+    · have := g3 q (inRegions_one.mp hq)
+      exact ho.elim this.2.1 (hsome this.1)
+    · rcases List.mem_cons.mp hr with rfl | hr
+      · exact g2
+      rcases List.mem_cons.mp hr with rfl | hr
+      · exact hws
+      · exact (hpos r hr).1
+    · rcases List.mem_cons.mp hr with rfl | hr
+      · exact apart_of_disjoint g2 hws g1 (Nat.succ_pos _) fun q h h' ↦ (g3 q h).2.2.1 h'
+      · exact apart_of_disjoint g2 (hpos r hr).1 g1 (hpos r hr).2 fun q h h' ↦
+          (hoff q ⟨r, hr, h'⟩).2 (inRegions_one.mpr h)
+    · exact apart_of_disjoint hws (hpos r hr).1 (Nat.succ_pos _) (hpos r hr).2 fun q h h' ↦ (hoff q ⟨r, hr, h'⟩).1 h
+    · exact (List.pairwise_append.mp ((hl.pairwise_iff fun h ↦ by unfold Apart at h ⊢; omega).mp hla.2.1)).1
   refine (DropForms.dropForms_spec hp hfree.hold hSr (σ.hold H) fs ns m hpre).mono
-    fun st ⟨a1, a2, σ', hpost, hlive, hd⟩ ↦ .inl ⟨a1, a2, ?_⟩
+    fun st ⟨a1, a2, σ', hpost, hlive, hd⟩ ↦
+    .inl ⟨a1, a2, ?_⟩
   obtain ⟨r, rfl, hpost, hE⟩ := RtPostRel.unhold hpost hH
   have hlv : ∀ σ : RtState, (σ.hold H).live = σ.live := fun σ ↦ by simp [RtState.hold, H]
   rw [hlv, hlv] at hlive
@@ -197,7 +189,7 @@ theorem AtO.tailFree (C : z.Ok) (hA : AtO z k nb wr A bl P g st) (hm : Match (A.
   have Hy : HeldO y (bl g) [] (P g) σ st1.data := ⟨H.df, H.hole, H.frame, H.live, H.new, H.opn, H.box⟩
   have hby : rspOf st1.data = y.base := hrsp.trans (BitVec.sub_zero _).symm
   have hco : CallOk z.rt Sr σ [] [b] st1.data := Hy.callOk (gv := [b]) Cy hby hSr hbl (fun _ h ↦ nomatch h) .nil
-  have hcl := freeTo (Stp := fun _ ↦ False) hfree b σ st1.data ⟨hco, hrdi⟩
+  have hcl := freeBlkTo (Stp := fun _ ↦ False) hfree b σ st1.data ⟨hco, hrdi⟩
   rw [← show st1.pc = Kraken.label! "free" from hpc] at hcl
   refine Eventually.mono hcl fun st2 h ↦ ?_
   obtain ⟨a1, a2, σ2, came, E, rfl⟩ := h.resolve_right id
@@ -208,8 +200,7 @@ theorem AtO.tailFree (C : z.Ok) (hA : AtO z k nb wr A bl P g st) (hm : Match (A.
 end
 
 #guard_axioms CTo.perm
-#guard_axioms freeTo
-#guard_axioms formsPre
+#guard_axioms freeBlkTo
 #guard_axioms formsTo
 #guard_axioms AtO.tailFree
 

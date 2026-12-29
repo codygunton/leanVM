@@ -109,7 +109,8 @@ theorem end_step (hp : Placed code k) (C : (pm rt S σ m gv r0).Ok) (hS : Sf + 2
       have hrdi : reg st1.data .rdi = x.p := (hm.regs .rdi _ rg72).trans gh.1
       refine (AtO.callC (B := c78) (Stp := Stp) (Sc := Sf) (gv := [(x.p, 24 * x.cap)]) (rest := hV ++ bufB x.q 40 x.c)
         (bl' := fun _ _ ↦ hV ++ bufB x.q 40 x.c) (P' := fun _ ↦ DoneP x (hV ++ bufB x.q 40 x.c) bs) C hA hm hpc
-        (freeTo hfree (x.p, 24 * x.cap)) okF ckF hS hL (fun a ha ↦ (inRegions_nil ha).elim) (fun _ _ h ↦ nomatch h) .nil
+        (freeBlkTo hfree (x.p, 24 * x.cap))
+        okF ckF hS hL (fun a ha ↦ (inRegions_nil ha).elim) (fun _ _ h ↦ nomatch h) .nil
         (fun a ha ↦ (inRegions_nil ha).elim) (fun _ _ _ ↦ hrdi) fun σ' came d2 H hpost ↦ ?_).mono fun _ h ↦
           h.imp_left fun ⟨_, g', h⟩ ↦ ⟨g', h⟩
       have hpost : came = [] := hpost

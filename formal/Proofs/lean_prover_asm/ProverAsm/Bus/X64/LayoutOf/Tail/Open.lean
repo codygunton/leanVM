@@ -81,6 +81,14 @@ theorem _root_.ProverAsm.Bus.X64.LayoutOf.Fn.HeldO.quiet (H : HeldO z bl op Q σ
     (hSc : Sc + z.F ≤ z.S) {a : BitVec 64} (ha : InRegions bl a) : ¬ scratchRet d Sc a ∧ ¬ z.Mine a :=
   ⟨fun h ↦ (C.stack_byte (C.callee_stack hsp hSc h)).2.1 (H.block_byte ha).2.2.2, H.mine_off C ha⟩
 
+/-- **A cut's state as a snapshot**: the ghosts, and the memory of the blocks outside the open ranges. -/
+theorem _root_.ProverAsm.Bus.X64.LayoutOf.Fn.AtO.snap {wr : List Nat} {A : Cut2} {g : Nat → BitVec 64}
+    {P : (Nat → BitVec 64) → DataMem → Prop} {st : MachineState} (hA : AtO z k nb wr A (fun _ ↦ bl) P g st) :
+    AtO z k nb wr A (fun _ ↦ bl) (fun G d ↦ G = g ∧ AgrO bl (blks nb A g) st.data.dmem d) g st := by
+  obtain ⟨hw, σ, H⟩ := hA.p
+  exact ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hw, σ, H.move .rfl H.opn
+    fun d hd ↦ ⟨rfl, hd⟩⟩
+
 /-- The three words of a header. -/
 theorem formss_hdr {d : DataMem} {a : BitVec 64} {fss : List (List FormRs)} {s : FormssShape} (h : FormssAt d a fss s) :
     HdrAt d a s.buf.cap s.buf.ptr fss.length ∧ HdrOk s.buf.cap s.buf.ptr fss.length :=
