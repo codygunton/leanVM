@@ -1,12 +1,9 @@
 module
 
-public import ProverAsm.Contract.Prove.LayoutFormat
-public import ProverAsm.Contract.Prove.HoldStages
+public import ProverAsm.Contract.Prove.LayoutCut
 public import ProverAsm.Contract.Prove.CommitSizes
 public import ProverAsm.Contract.Layout.Build
 public import ProverAsm.Commit.X64.Ood.Entry.Chain
-public import ProverX64V3Clmul.Shim.ProveExec.Link
-public import ProverX64V3Clmul.Shim.ProveExec.Seg
 import ProverAsm.Heavy
 
 /-!
@@ -21,7 +18,7 @@ process's first call is NOT covered.
 | directives | stage | what is used |
 | --- | --- | --- |
 | 0 to 69 | the head | `prove_head`, `At69.layoutPre` |
-| 69 to 118 | `layout_of`, the stack's size | `layoutOfFrag_held` |
+| 69 to 118 | `layout_of`, the stack's size | `front_cut`, from `layout_cut` (`LayoutCut.lean`) |
 | 118 to 2656 | `layout::build` | the premise `BuildStage` |
 | 2656 to 3748 | the trace's drop to `ood_sample` | `commit_chain` |
 
@@ -160,16 +157,6 @@ def AtOod (rt : Runtime) (S T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     OodEntry S σ3 T pool wp cell sc msg sponge proof pv 8 m3 ∧
     HoleKept m2 m3 ∧ OodStop rt S σ3 T pool wp cell sc msg sponge proof m3 m'
 
-omit [Kraken.Labels] in
-/-- A slot of the frame is in the frame. -/
-theorem inFrag_slot {o n i : Nat} (h : o + n ≤ 2888) (hi : i < n) :
-    Fragment.InFrag m 2888 (frameAt m o + BitVec.ofNat 64 i) := by
-  have h1 := ProverAsm.Runtime.inRange_add (a := Fragment.fragBase m) (show o + i + 8 < 2888 + 8 by omega)
-  rw [Fragment.fragBase_add m (by omega), Nat.add_sub_cancel] at h1
-  show InRange _ _ (rspOf m + BitVec.ofNat 64 o + BitVec.ofNat 64 i)
-  rw [ProverAsm.Runtime.add_ofNat_add]
-  exact h1
-
 /-- **`HeldTo` at the build's end.** -/
 theorem HeldTo.buildEnd {σ0 : RtState} {off n unit : Nat} {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat}
     {m0 m1 : MachineData} {a : BuildArgs} {lines' : Nat → BitVec 64 × Nat}
@@ -279,25 +266,6 @@ variable {Trace Block : Type} {PR : ProverAsm.Model.End.ProgramRepr}
   {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes Trace Block)} {ks : ProverAsm.Model.Orch.Blocks}
   {ρ : Nat} {σ : RtState} {mx : MachineData}
 
-/-- **The set is held at 69**, for a call of the code after it with its own stack. -/
-theorem heldAt_69 {H : HoldSet} {Sc : Nat} {a : ProverX64V3Clmul.Shim.ProveExec.RunMem} {B : BitVec 64 → Nat}
-    (h : ProverX64V3Clmul.Shim.ProveExec.HeadPre rt Sc σ a B mx) (hH : HeldAt H (Sc + hF.P + 8) σ mx) {d : MachineData}
-    (hA : At69 mx d) : HeldAt H (Sc + 8) σ d := by
-  refine hH.inner (hH.toHeld.frame hA.same fun q hq hx ↦ hH.stack q hq
-    (ProverX64V3Clmul.Shim.ProveExec.scratch_ret (ProverX64V3Clmul.Shim.ProveExec.frame_in h.run hx))) fun q hq ↦ ?_
-  refine hA.stack h rfl (Nat.le_refl _) ?_
-  have hn := ProverX64V3Clmul.Shim.ProveExec.rsp_num h.run hA.rsp
-  have hT := h.run.T
-  have htop := h.run.top
-  have hP : hF.P = 2936 := rfl
-  have e1 := Fragment.sub_toNat (x := rspOf d) (n := Sc + 8) (by omega)
-  have e2 := Fragment.sub_toNat (x := rspOf d) (n := 8) (by omega)
-  unfold scratchRet at hq
-  unfold scratch
-  rw [NativeRustcX64.Sym.inRange_iff (by omega)] at hq ⊢
-  rw [NativeRustcX64.Sym.inRange_iff (by omega)]
-  omega
-
 /-- **The error exits before the build**: the return of a run with unconstrained reads; or directive 112, on the path
 that returns `WitnessOutOfRange`, with `H` held. -/
 def FrontErr (H : HoldSet) (C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes Trace Block))
@@ -308,22 +276,23 @@ def FrontErr (H : HoldSet) (C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.En
     ProveExecutionFreedPost C rt (S + hF.P + 8) σ x program e ks ebl kbl ρ mx st.data) ∨
   (st.pc = Host.addrOf (k + 112) ∧ ∃ d, At69 mx d ∧ LayoutOfFragHeldErr H rt (S + 8) σ d st.data)
 
-/-- **From the entry of `prove_execution` to directive 118**, with the warm set held at the entry. `hL` and
-`hM` are what the stages ask of the caller beside the function's precondition. -/
-theorem front_run (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc) (hT : GPowTablesAt σ₀ m₀.dmem)
-    (hla : LiveApart σ₀ m₀.dmem) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl : Nat}
-    (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
-    (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hX : HeadRepr XR) (hSl : Sl ≤ S)
-    (hlo : LayoutOfFormatSpec rt Sl)
+/-- **From directive 69 to 118 of a warm call**: the state `d` at 69 with the warm set held, through `layout_of`, to
+`At118`; or to 112, the return of `WitnessOutOfRange`; or to a stop entry. The premises are those of `front_run` without
+the head's: `hu` and `hA` are what `prove_head` gives at 69. -/
+theorem front_cut (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc) (hT : GPowTablesAt σ₀ m₀.dmem)
+    (hla : LiveApart σ₀ m₀.dmem) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {Sl : Nat}
+    (hX : HeadRepr XR) (hSl : Sl ≤ S) (hlo : LayoutOfFormatSpec rt Sl)
     (h : ProveExecutionHeldPre (warmHold σ₀ tb T pool wp sc m₀.dmem) PR XR rt (S + hF.P + 8)
         σ x program bl e ks ebl kbl ρ
       mx)
-    (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) :
+    (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) (hu : e.unconstrainedReads = []) {d : MachineData}
+    (hA : At69 mx d) :
     Eventually (step1 Host.exe) (fun st ↦
-      (st.pc = Host.addrOf (k + 118) ∧ ∃ d σ1,
+      (st.pc = Host.addrOf (k + 118) ∧ ∃ σ1,
         At118 rt (warmHold σ₀ tb T pool wp sc m₀.dmem) m₀ (S + 8) σ T pool wp cell tb sc mx d σ1 st.data) ∨
-      FrontErr (warmHold σ₀ tb T pool wp sc m₀.dmem) C rt S k σ x program e ks ebl kbl ρ mx st ∨ AtStop st)
-      ⟨mx, Host.addrOf k⟩ := by
+      (st.pc = Host.addrOf (k + 112) ∧
+        LayoutOfFragHeldErr (warmHold σ₀ tb T pool wp sc m₀.dmem) rt (S + 8) σ d st.data) ∨ AtStop st)
+      ⟨d, Host.addrOf (k + 69)⟩ := by
   obtain ⟨hpre, hH, hO, -⟩ := h
   obtain ⟨a, B, hh, hun, -⟩ := headPre_of hX hpre
   -- the bytes read again after the build are held too
@@ -356,45 +325,21 @@ theorem front_run (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cel
   have hH' := hH.add (E := InRegions (lateObjs mx)) (fun q hq ↦ hole_isSome hhole (hmap q hq)) hmap
     (fun q hq ↦ (hobj q hq).1) (fun q ⟨r, hr, hq⟩ ↦ ((hM r hr).2.2 q hq).1) (fun q hq ↦ (hobj q hq).2.1)
     fun l hl i hi ⟨r, hr, hq⟩ ↦ (hM r hr).2.1 l hl i hi hq
-  refine Eventually.bind (prove_head hp hp2 hdk hSf hfree C hX hpre) fun st hs ↦ ?_
-  obtain ⟨d, pc⟩ := st
-  rcases hs with ⟨hu, hpc, hA⟩ | hs
-  swap
-  · exact .done _ (.inr (.inl (.inl hs)))
-  obtain rfl : pc = _ := hpc
-  dsimp only at hA
-  have hstk : ∀ {q}, Fragment.InFrag d 2888 q →
-      ¬ ((warmHold σ₀ tb T pool wp sc m₀.dmem).add (InRegions (lateObjs mx)) mx.dmem).F q := fun hq hf ↦
-    hH'.stack _ hf (hA.stack hh rfl (Nat.zero_le _) (.inr hq))
-  have hex : execAt d = reg mx .rdx := by
-    show BitVec.ofNat 64 (wordOf d.dmem (rspOf d + BitVec.ofNat 64 192) 8) = _
-    rw [hA.exec, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-  have hsi : reg d .rsi = reg mx .rsi := hA.args .rsi (by simp)
-  refine (layoutOfFrag_held hp (by omega) (layoutOfSpec_format hlo (W.holdsLayout.add hH.same)
-    (W.holdsFormat.add hH.same)) (hA.layoutPre hh hL)
-      (heldAt_69 hh hH' hA)
-    (fun i hi ↦ hstk (inRange_offset hi)) fun r hr i hi hf ↦ ?_).mono fun st hs ↦ ?_
-  · have hr' : r = (frameAt d 2432, 208) ∨ r = (frameAt d 480, 48) ∨ r = (reg d .r14, 16) ∨
-        r = (Statement.Commit.off (reg d .rsi) 16, 8) ∨ r = (Statement.Commit.off (execAt d) 24, 224) := by
-      simpa [proveLayoutOfLoc, execReads] using hr
-    rcases hr' with rfl | rfl | rfl | rfl | rfl
-    · exact hstk (inFrag_slot (o := 2432) (n := 208) (by decide) hi) hf
-    · exact hstk (inFrag_slot (o := 480) (n := 48) (by decide) hi) hf
-    · dsimp only at hi hf
-      rw [hA.r14] at hf
-      have hin : InRange (reg mx .rdi) 296 (Statement.Commit.off (reg mx .rdi) i) := inRange_offset (by omega)
+  refine (layout_cut hp hSl hlo hh hA (hA.layoutPre hh hL) hH' (W.holdsLayout.add hH.same) (W.holdsFormat.add hH.same)
+    fun o ho q hq hf ↦ ?_).mono fun st hs ↦ ?_
+  · simp only [cutObjs, List.mem_cons, List.not_mem_nil, or_false] at ho
+    obtain ⟨i, hi, rfl⟩ := range_offset hq
+    rcases ho with rfl | rfl | rfl <;> dsimp only at hi hf
+    · have hin : InRange (reg mx .rdi) 296 (Statement.Commit.off (reg mx .rdi) i) := inRange_offset (by omega)
       rcases hf with hf | ⟨r, hr, hx⟩
       · exact hO.range (b := (reg mx .rdi, 296)) (by simp) _ hf hin
       · exact ((hM r hr).2.2 _ hx).2.2.1 hin
-    · dsimp only at hi hf
-      rw [hsi] at hf
-      rcases hf with hf | ⟨r, hr, hx⟩
-      · rw [Statement.Commit.off, Statement.Commit.off, ProverAsm.Runtime.add_ofNat_add] at hf
+    · rcases hf with hf | ⟨r, hr, hx⟩
+      · rw [Statement.Commit.off, ProverAsm.Runtime.add_ofNat_add] at hf
         exact hO.range (b := (reg mx .rsi, 216)) (by simp) _ hf (inRange_offset (by omega))
       · exact ((hM r hr).2.2 _ hx).2.1 (inRange_offset hi)
-    · dsimp only at hi hf
-      have hin : InRange (reg mx .rdx) 296 (Statement.Commit.off (Statement.Commit.off (execAt d) 24) i) := by
-        rw [hex, Statement.Commit.off, Statement.Commit.off, ProverAsm.Runtime.add_ofNat_add]
+    · have hin : InRange (reg mx .rdx) 296 (Statement.Commit.off (reg mx .rdx) 24 + BitVec.ofNat 64 i) := by
+        rw [Statement.Commit.off, ProverAsm.Runtime.add_ofNat_add]
         exact inRange_offset (by omega)
       rcases hf with hf | ⟨r, hr, hx⟩
       · exact hO.range (b := (reg mx .rdx, 296)) (by simp) _ hf hin
@@ -404,7 +349,7 @@ theorem front_run (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cel
       have hH1 := hH1'.drop hH.toHeld
       have hs : ∀ q, scratch st.data (S + 8) q ∨ Fragment.InFrag st.data 2888 q → scratchRet mx (S + hF.P + 8) q :=
         fun q hq ↦ hA.stack hh hrt.1 (Nat.le_refl _) hq
-      exact .inl ⟨hpc, d, σ1, {
+      exact .inl ⟨hpc, σ1, {
         head := hA
         reads := by rw [hh.at_.urLen, hun, hu]; rfl
         layout := hok
@@ -421,8 +366,33 @@ theorem front_run (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cel
             · exact hH1'.not_live he hL (.inr hq) hin⟩,
           fun hx ↦ (hobj q hq).2.1 (hs q (.inl hx)), fun hx ↦ (hobj q hq).2.1 (hs q (.inr hx)), (hobj q hq).2.2⟩ }⟩
     · obtain ⟨σ', he, hh'⟩ := he
-      exact .inr (.inl (.inr ⟨hpc, d, hA, σ', he, hh'.drop hH.toHeld⟩))
+      exact .inr (.inl ⟨hpc, σ', he, hh'.drop hH.toHeld⟩)
     · exact .inr (.inr hs)
+
+/-- **From the entry of `prove_execution` to directive 118**, with the warm set held at the entry. `hL` and
+`hM` are what the stages ask of the caller beside the function's precondition. -/
+theorem front_run (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc) (hT : GPowTablesAt σ₀ m₀.dmem)
+    (hla : LiveApart σ₀ m₀.dmem) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl : Nat}
+    (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
+    (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hX : HeadRepr XR) (hSl : Sl ≤ S)
+    (hlo : LayoutOfFormatSpec rt Sl)
+    (h : ProveExecutionHeldPre (warmHold σ₀ tb T pool wp sc m₀.dmem) PR XR rt (S + hF.P + 8)
+        σ x program bl e ks ebl kbl ρ
+      mx)
+    (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) :
+    Eventually (step1 Host.exe) (fun st ↦
+      (st.pc = Host.addrOf (k + 118) ∧ ∃ d σ1,
+        At118 rt (warmHold σ₀ tb T pool wp sc m₀.dmem) m₀ (S + 8) σ T pool wp cell tb sc mx d σ1 st.data) ∨
+      FrontErr (warmHold σ₀ tb T pool wp sc m₀.dmem) C rt S k σ x program e ks ebl kbl ρ mx st ∨ AtStop st)
+      ⟨mx, Host.addrOf k⟩ := by
+  refine Eventually.bind (prove_head hp hp2 hdk hSf hfree C hX h.1) fun st hs ↦ ?_
+  obtain ⟨d, pc⟩ := st
+  rcases hs with ⟨hu, hpc, hA⟩ | hs
+  swap
+  · exact .done _ (.inr (.inl (.inl hs)))
+  obtain rfl : pc = _ := hpc
+  exact (front_cut W hT hla hp hX hSl hlo h hL hM hu hA).mono fun st hs ↦
+    hs.imp (fun ⟨hpc, σ1, h1⟩ ↦ ⟨hpc, d, σ1, h1⟩) (Or.imp_left fun ⟨hpc, he⟩ ↦ .inr ⟨hpc, d, hA, he⟩)
 
 /-! ## The whole -/
 
@@ -520,6 +490,7 @@ end
 end
 
 #guard_axioms HeldTo.buildEnd
+#guard_axioms front_cut
 #guard_axioms front_run
 #guard_axioms prove_execution_to_build
 #guard_axioms prove_execution_to_ood

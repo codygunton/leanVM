@@ -1,0 +1,161 @@
+module
+
+public import ProverAsm.Contract.Prove.LayoutFormat
+public import ProverAsm.Contract.Prove.HoldStages
+public import ProverAsm.Contract.Prove.ImageHere
+public import ProverX64V3Clmul.Shim.ProveExec.Link
+public import ProverX64V3Clmul.Shim.ProveExec.Seg
+import ProverAsm.Heavy
+
+/-!
+# `prove_execution` from directive 69 to 118: the call of `layout_of`
+
+`layout_cut` is the stretch from the state at 69 (`At69`) through `layout_of` to 118, or to 112 when the stack is too
+large. A set `H` of bytes stays held. Its one contract premise is `LayoutOfFormatSpec`. There are two uses:
+
+- the warm route: `front_cut` in `Assembly.lean` takes the warm set as `H` and makes `At118` from the end;
+- a call that knows only the loaded image: `layout_cut_image` takes the image's fixed bytes as `H`, and its end does not
+  speak of a set. It asks nothing of the pool, so the pool may be set up or not.
+
+`cutObjs` are the bytes of the caller that the stretch reads or writes.
+-/
+
+namespace ProverAsm.Contract.Prove.EntryImage
+
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Layout ProverAsm.Contract.Bus.Callees
+open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverX64V3Clmul.Shim.ProveExec (hF At69 HeadPre RunMem)
+
+@[expose] public section
+
+/-- **The bytes of the caller in the stretch**, at `prove_execution`'s entry `mx`: the result's first 16 bytes, the
+length of the program, and the execution's bytes from 24 to 248. -/
+def cutObjs (mx : MachineData) : List (BitVec 64 × Nat) :=
+  [(reg mx .rdi, 16), (ProverAsm.Statement.Commit.off (reg mx .rsi) 16, 8),
+    (ProverAsm.Statement.Commit.off (reg mx .rdx) 24, 224)]
+
+/-- The image's fixed bytes, held as in the memory `d`, the runtime at `σ`. -/
+def imageHold [Kraken.Labels] (σ : RtState) (d : DataMem) : HoldSet :=
+  ⟨InRegions proveImage.fixed, [], d, σ.tls, σ.thr⟩
+
+end
+
+public section
+
+variable {m : MachineData}
+
+/-- A slot of the frame is in the frame. -/
+theorem inFrag_slot {o n i : Nat} (h : o + n ≤ 2888) (hi : i < n) :
+    Fragment.InFrag m 2888 (frameAt m o + BitVec.ofNat 64 i) := by
+  have h1 := ProverAsm.Runtime.inRange_add (a := Fragment.fragBase m) (show o + i + 8 < 2888 + 8 by omega)
+  rw [Fragment.fragBase_add m (by omega), Nat.add_sub_cancel] at h1
+  show InRange _ _ (rspOf m + BitVec.ofNat 64 o + BitVec.ofNat 64 i)
+  rw [ProverAsm.Runtime.add_ofNat_add]
+  exact h1
+
+variable [Host] {rt : Runtime} {S Sl k : Nat} {σ : RtState} {mx d : MachineData}
+
+/-- **The set is held at 69**, for a call of the code after it with its own stack. -/
+theorem heldAt_69 {H : HoldSet} {Sc : Nat} {a : ProverX64V3Clmul.Shim.ProveExec.RunMem} {B : BitVec 64 → Nat}
+    (h : ProverX64V3Clmul.Shim.ProveExec.HeadPre rt Sc σ a B mx) (hH : HeldAt H (Sc + hF.P + 8) σ mx) {d : MachineData}
+    (hA : At69 mx d) : HeldAt H (Sc + 8) σ d := by
+  refine hH.inner (hH.toHeld.frame hA.same fun q hq hx ↦ hH.stack q hq
+    (ProverX64V3Clmul.Shim.ProveExec.scratch_ret (ProverX64V3Clmul.Shim.ProveExec.frame_in h.run hx))) fun q hq ↦ ?_
+  refine hA.stack h rfl (Nat.le_refl _) ?_
+  have hn := ProverX64V3Clmul.Shim.ProveExec.rsp_num h.run hA.rsp
+  have hT := h.run.T
+  have htop := h.run.top
+  have hP : hF.P = 2936 := rfl
+  have e1 := Fragment.sub_toNat (x := rspOf d) (n := Sc + 8) (by omega)
+  have e2 := Fragment.sub_toNat (x := rspOf d) (n := 8) (by omega)
+  unfold scratchRet at hq
+  unfold scratch
+  rw [NativeRustcX64.Sym.inRange_iff (by omega)] at hq ⊢
+  rw [NativeRustcX64.Sym.inRange_iff (by omega)]
+  omega
+
+/-- **From directive 69 through `layout_of` to 118 or 112**, with the set `H` held, or to a stop entry.
+
+- `hlo`: `layout_of`'s contract, the one premise on the code of a callee;
+- `hh`, `hA`: the entry `mx` of `prove_execution` and the state `d` at 69;
+- `hpre`: the stretch's precondition at 69 (`At69.layoutPre` gives it from the entry);
+- `hH`, `hI`, `hF`, `hobj`: `H` is held at the entry, it has the image's bytes that `layout_of` reads, and no byte of
+  `cutObjs`. -/
+theorem layout_cut {H : HoldSet} {a : RunMem} {B : BitVec 64 → Nat}
+    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hSl : Sl ≤ S) (hlo : LayoutOfFormatSpec rt Sl)
+    (hh : HeadPre rt S σ a B mx) (hA : At69 mx d) (hpre : LayoutOfFragPre rt (S + 8) σ proveLayoutOfLoc d)
+    (hH : HeldAt H (S + hF.P + 8) σ mx) (hI : HoldsImage layoutImage H) (hE : HoldsImage formatImage H)
+    (hobj : ∀ o ∈ cutObjs mx, ∀ q, InRange o.1 o.2 q → ¬ H.F q) :
+    Eventually (step1 Host.exe) (fun st ↦
+      (st.pc = Host.addrOf (k + 118) ∧ LayoutOfFragHeldOk H rt (S + 8) σ d st.data) ∨
+      (st.pc = Host.addrOf (k + 112) ∧ LayoutOfFragHeldErr H rt (S + 8) σ d st.data) ∨ AtStop st)
+      ⟨d, Host.addrOf (k + 69)⟩ := by
+  have hstk : ∀ {q}, Fragment.InFrag d 2888 q → ¬ H.F q := fun hq hf ↦
+    hH.stack _ hf (hA.stack hh rfl (Nat.zero_le _) (.inr hq))
+  have hex : execAt d = reg mx .rdx := by
+    show BitVec.ofNat 64 (wordOf d.dmem (rspOf d + BitVec.ofNat 64 192) 8) = _
+    rw [hA.exec, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  have hsi : reg d .rsi = reg mx .rsi := hA.args .rsi (by simp)
+  refine layoutOfFrag_held hp (by omega) (layoutOfSpec_format hlo hI hE) hpre (heldAt_69 hh hH hA)
+    (fun i hi ↦ hstk (inRange_offset hi)) fun r hr i hi hf ↦ ?_
+  have hr' : r = (frameAt d 2432, 208) ∨ r = (frameAt d 480, 48) ∨ r = (reg d .r14, 16) ∨
+      r = (Statement.Commit.off (reg d .rsi) 16, 8) ∨ r = (Statement.Commit.off (execAt d) 24, 224) := by
+    simpa [proveLayoutOfLoc, execReads] using hr
+  rcases hr' with rfl | rfl | rfl | rfl | rfl
+  · exact hstk (inFrag_slot (o := 2432) (n := 208) (by decide) hi) hf
+  · exact hstk (inFrag_slot (o := 480) (n := 48) (by decide) hi) hf
+  · dsimp only at hi hf
+    rw [hA.r14] at hf
+    exact hobj (reg mx .rdi, 16) (by simp [cutObjs]) _ (inRange_offset hi) hf
+  · dsimp only at hi hf
+    rw [hsi] at hf
+    exact hobj (Statement.Commit.off (reg mx .rsi) 16, 8) (by simp [cutObjs]) _ (inRange_offset hi) hf
+  · dsimp only at hi hf
+    rw [hex] at hf
+    exact hobj (Statement.Commit.off (reg mx .rdx) 24, 224) (by simp [cutObjs]) _ (inRange_offset hi) hf
+
+/-- **The same stretch for a call that knows only the loaded image** (`ImageHere`): the image's fixed bytes are the held
+set, so no premise and no end speaks of one. -/
+theorem layout_cut_image {a : RunMem} {B : BitVec 64 → Nat} {tb : BitVec 64} {off : Nat}
+    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hSl : Sl ≤ S) (hlo : LayoutOfFormatSpec rt Sl)
+    (hh : HeadPre rt S σ a B mx) (hA : At69 mx d) (hpre : LayoutOfFragPre rt (S + 8) σ proveLayoutOfLoc d)
+    (hI : ImageHere proveImage (S + hF.P + 8) σ tb off mx)
+    (hobj : ∀ o ∈ cutObjs mx, ∀ q, InRange o.1 o.2 q → ¬ InRegions (imageRegions proveImage tb) q) :
+    Eventually (step1 Host.exe) (fun st ↦
+      (st.pc = Host.addrOf (k + 118) ∧ LayoutOfFragOk rt (S + 8) σ proveLayoutOfLoc d st.data) ∨
+      (st.pc = Host.addrOf (k + 112) ∧ LayoutOfFragErr rt (S + 8) σ proveLayoutOfLoc d st.data) ∨ AtStop st)
+      ⟨d, Host.addrOf (k + 69)⟩ := by
+  have byte : ∀ {q}, InRegions proveImage.fixed q → InRegions (imageRegions proveImage tb) q ∧
+      (mx.dmem.get? q).isSome ∧ ¬ σ.own q ∧ GotApart q 1 ∧ ¬ scratchRet mx (S + hF.P + 8) q ∧
+      ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q := fun {q} ⟨r, hr, hq⟩ ↦
+    ⟨⟨r, fixed_region hr, hq⟩, hI.byte (fixed_region hr) hq⟩
+  have hH : HeldAt (imageHold σ mx.dmem) (S + hF.P + 8) σ mx := {
+    same := fun _ _ ↦ rfl
+    mapped := fun q hq _ ↦ (byte hq).2.1
+    hole := fun q hq hx ↦ absurd (byte hq).2.1 fun hs ↦ isNone_not_some (hI.hole q hx) hs
+    own := fun q hq _ ↦ (byte hq).2.2.1
+    vis := fun b hb _ i hi hq ↦ (byte hq).2.2.2.2.2 b hb (inRange_offset hi)
+    hid := fun b hb ↦ absurd hb List.not_mem_nil
+    disj := hh.run.pre.2.2.1.2.1
+    threads := ⟨rfl, rfl⟩
+    stack := fun q hq ↦ (byte hq).2.2.2.2.1
+    got := fun l hl i hi hq ↦ (byte hq).2.2.2.1 l hl i hi (inRange_self (by decide)) }
+  have holds : ∀ {I : Image}, I.Sub proveImage → HoldsImage I (imageHold σ mx.dmem) := fun {I} hs ↦ {
+    link := hI.link.link.of_sub hs
+    file := hI.file.of_sub hs
+    held := fun r hr q hq ↦ by
+      have hx : InRegions proveImage.fixed q := ⟨r, hs.fixed hr, hq⟩
+      exact ⟨hx, hole_isSome hI.hole (byte hx).2.1⟩ }
+  refine (layout_cut hp hSl hlo hh hA hpre hH (holds layout_sub_prove) (holds format_sub_prove)
+    fun o ho q hq hf ↦ hobj o ho q hq (byte hf).1).mono fun st hs ↦ ?_
+  rcases hs with ⟨hpc, σ1, hok, -⟩ | ⟨hpc, σ1, ⟨bs, he⟩, -⟩ | hs
+  · exact .inl ⟨hpc, σ1, hok⟩
+  · exact .inr (.inl ⟨hpc, σ1, bs, he⟩)
+  · exact .inr (.inr hs)
+
+end
+
+#guard_axioms layout_cut
+#guard_axioms layout_cut_image
+
+end ProverAsm.Contract.Prove.EntryImage
