@@ -36,10 +36,11 @@ variable [Host] {rt : Runtime} {S Sr Sd S2 Sm : Nat} {σ : RtState} {tb : BitVec
   {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {a : BuildArgs} {T : Nat} {pool wp : BitVec 64}
   {sc : Scratches} {m : MachineData} {cd kt kj ka kr kf kb kl kn kR kL kc km : Nat}
 
-/-- **118 to 2656 from `BuildPre`, with the cuts at 1856 and 2009 kept.** `hpad`, `hbud`: as in `build_cut`.
+/-- **118 to 2656 from the start, with the cuts at 1856 and 2009 kept.** `hpad`, `hbud`: as in `build_cut`.
 `hS2` to `hlin`: the stacks of the padding claims after 1856, of the pool's jobs and of the memory's copies. `Lo`: the
 library at the budget of a claim. -/
-theorem build_nested {cell : BitVec 64} (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) (hf : StopFacts a)
+theorem build_nested {cell : BitVec 64} (h : BuildPreAt none rt S σ T pool wp cell tb sc proveBuildLoc a m)
+    (hL : a.LanesHeld) (hf : StopFacts a)
     (hP : PoolPlaced σ T pool wp cell sc m.dmem) (hpl : 2 ≤ T → PoolPlaces σ T pool wp cell sc m.dmem)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
@@ -68,10 +69,11 @@ theorem build_nested {cell : BitVec 64} (h : BuildPre rt S σ T pool wp cell tb 
   refine (build_cut h hf hp hpT hpJ hpA hc hpad hmal hcal hre hpos hfree hms htls hplt hd (by omega) hSd).mono
     fun st hx ↦ ?_
   rcases hx with ⟨g, hA⟩ | hx
-  · obtain ⟨σw, W⟩ := state_window h (by omega) hP hpl hA
+  · obtain ⟨σw, W⟩ := state_window h hL (by omega) hP hpl hA
     obtain ⟨k, hk⟩ := hf.memLen
     have := StopOk.failStop hf
-    exact .inr ⟨hA.pc, ⟨σw, W⟩, nested_run (S2 := S2) hp hpR hpL hc.linear hpC hpM h hd hbud hS2 hSj hSd (by omega) hSm
+    exact .inr ⟨hA.pc, ⟨σw, W⟩, nested_run (S2 := S2) hp hpR hpL hc.linear hpC hpM h hL hd hbud hS2 hSj hSd (by omega)
+        hSm
       hlin Lo hfree hcpy hcpyM hk hτ hfills hA W⟩
   · exact .inl hx
 
@@ -95,7 +97,7 @@ theorem loneLib_hole {d0 : DataMem} {t : BitVec 64} (L : LoneLib rt t) : LoneLib
 /-- **118 to 2656 for a warm start, with the cuts at 1856 and 2009 kept**, the hole left alone (`HoleKept`, in
 `BuildPost`). The premises are those of `build_nested`; the table fills are taken at the runtimes that own the hole's
 unmapped bytes. -/
-theorem WarmStart.nested (F : WarmStart rt S σ tb tlsOff prog img steps a T pool wp sc m)
+theorem WarmStart.nested (F : WarmStart rt S σ tb tlsOff prog img steps a T pool wp sc m) (hL : a.LanesHeld)
     (hspan : a.run.span < 2 ^ 60)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
@@ -128,7 +130,7 @@ theorem WarmStart.nested (F : WarmStart rt S σ tb tlsOff prog img steps a T poo
     rw [F.layout] at h ⊢
     exact tausFit_of_layoutOf h
   refine (build_nested (rt := holeRt rt m.dmem) (σ := withHole σ m.dmem) (a := (onFoot a m).mappedIn m.dmem) (S2 := S2)
-    (Sm := Sm) (buildPre_hole F.eight F.buildPre)
+    (Sm := Sm) (buildPre_hole F.eight F.buildPre) hL
     ⟨hf.span, hf.memLen, hf.rows, hf.len, hf.height, hf.heightLt, hf.window, hf.memory,
     hf.ops⟩
     ⟨hP.scratch, hP.starts, hP.tables, hP.buffers⟩

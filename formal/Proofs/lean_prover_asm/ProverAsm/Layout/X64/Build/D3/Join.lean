@@ -57,13 +57,13 @@ theorem site_2009 {Stp : MachineState → Prop} [hs : StopOk Stp a] (hp : Placed
     (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc
-    proveBuildLoc a m0)
+    proveBuildLoc a m0) (hL : a.LanesHeld)
     (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget ≤ S2) (hS2 : S2 + 2728 ≤ Sd) (hSd : Sd + 768 ≤ S)
     (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) (Lo : LoneLib rt (sc.tbs 0))
     {g : Nat → BitVec 64} {s : MachineState} (hA : AtT cd m0 c1856
         (S3.PD none rt S σ0 T pool wp cell sc a cd tb m0) g s) :
     Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ JoinedAt rt S σ0 T pool wp cell sc a cd tb m0 g s st) s := by
-  obtain ⟨L, σ, hR, hV, h3⟩ := at3_of h (by omega) hA
+  obtain ⟨L, σ, hR, hV, h3⟩ := at3_of h hL (by omega) hA
   exact (D3.run_site hp hpR hpL hpLin h hbud hS2 hSd hlin hd Lo h.hole h3).mono fun _ hy ↦
     hy.imp (hs.fail _) fun ⟨σ1, l1, he⟩ ↦ ⟨L, σ, σ1, l1, hA, hR, hV, h3, he⟩
 
@@ -74,7 +74,7 @@ theorem build_2009 {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed cod
     (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc
-    proveBuildLoc a m0)
+    proveBuildLoc a m0) (hL : a.LanesHeld)
     (hSr : Sr + 8 ≤ S) (hSs : Ss + 8 ≤ S) (hmal : MallocSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb)
     (hplt : PltJmp "__tls_get_addr")
     (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget ≤ S2) (hS2 : S2 + 2728 ≤ Sd) (hSd : Sd + 768 ≤ S)
@@ -88,7 +88,7 @@ theorem build_2009 {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed cod
   (build_1856 (Stp := Stp) hp hpT hpJ h hSr hSs hmal htls hplt hd (by omega) hSf hal hfree hres hsort hms hbl).bind
       fun s hx ↦ by
     rcases hx with ⟨g, hA⟩ | hx
-    · exact (site_2009 hp hpR hpL hpLin h hd hbud hS2 hSd hlin Lo hA).mono fun _ hy ↦
+    · exact (site_2009 hp hpR hpL hpLin h hL hd hbud hS2 hSd hlin Lo hA).mono fun _ hy ↦
         ⟨(g 94, g 95), hy.imp id fun hy ↦ ⟨g, s, rfl, hy⟩⟩
     · exact .done _ ⟨(0, 0), .inl hx⟩
 

@@ -78,14 +78,15 @@ theorem d3_cold (hp : Placed code cd) {kR kL kLin S'' Sd : Nat}
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (hup : PoolUpAt rt Si tb off (PlAt tb off))
         (hl : ImageLink proveImage tb)
     (hi : ImageOffFrame S tb m0) (hc : ColdAt proveImage rt σ0 tb off line m0)
-    (h : BuildPreAt (some n) rt S σ0 1 pool wp cell tb (coldScratch tb off line) proveBuildLoc a m0) (hlt : n < 2 ^ 64)
+    (h : BuildPreAt (some n) rt S σ0 1 pool wp cell tb (coldScratch tb off line) proveBuildLoc a m0) (hL : a.LanesHeld)
+    (hlt : n < 2 ^ 64)
     (h8 : 8 ≤ Si) (hSi : Si + 8 ≤ S) (hbud : rt.budget ≤ S'') (hS : S'' + 2728 ≤ Sd) (hSd : Sd + 768 ≤ S)
     (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S'' + 1328) (hd : DrainSpecMachine rt Sd cell off)
         (Lo : LoneLib rt tb)
     (hA : AtT cd m0 c1856 (S3.PD (some n) rt S σ0 1 pool wp cell (coldScratch tb off line) a cd tb m0) g s) :
     Eventually (step1 Host.exe) (fun e ↦ FailStop e ∨ Lone3 rt S σ0 n pool wp cell tb off line a cd m0 e ∨
       (SetupStop e ∧ RunTo Host.exe s e) ∨ Cold3 rt Si S σ0 n pool wp cell tb off line a cd S'' Sd m0 e) s := by
-  obtain ⟨L, σ, hR, hV, h3⟩ := at3_of h (by omega) hA
+  obtain ⟨L, σ, hR, hV, h3⟩ := at3_of h hL (by omega) hA
   have F : From3 (some n) rt S σ0 1 pool wp cell (coldScratch tb off line) a cd tb m0 L σ g s := ⟨hA, hR, hV, h3⟩
   refine (ProverX64V3Clmul.DispKit.eventually_runTo (Eventually.bind
       (run_site_at hp hpR hpL hpLin h hbud hS hSd hlin hd Lo h.hole h3)
@@ -110,7 +111,8 @@ theorem cold_2009 {Stp : MachineState → Prop} [hst : StopOk Stp a] {Sr kR kL k
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (hup : PoolUpAt rt Si tb off (PlAt tb off))
         (hl : ImageLink proveImage tb)
     (hi : ImageOffFrame S tb m0) (hc : ColdAt proveImage rt σ0 tb off line m0)
-    (h : BuildPreAt (some n) rt S σ0 1 pool wp cell tb (coldScratch tb off line) proveBuildLoc a m0) (hlt : n < 2 ^ 64)
+    (h : BuildPreAt (some n) rt S σ0 1 pool wp cell tb (coldScratch tb off line) proveBuildLoc a m0) (hL : a.LanesHeld)
+    (hlt : n < 2 ^ 64)
     (h8 : 8 ≤ Si) (hSi : Si + 8 ≤ S) (hSr : Sr + 8 ≤ S) (hms : MemsetSpec Sr) (hbl : BlockLanesS Stp rt Sr)
         (hbud : rt.budget ≤ S'')
     (hS : S'' + 2728 ≤ Sd) (hSd : Sd + 768 ≤ S) (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S'' + 1328)
@@ -130,7 +132,7 @@ theorem cold_2009 {Stp : MachineState → Prop} [hst : StopOk Stp a] {Sr kR kL k
   rcases h1 with ⟨_, h1⟩ | h1 | h1
   · refine Eventually.bind (s3_run (Stp := Stp) hp h hSr hbl h1) fun e2 h2 ↦ ?_
     rcases h2 with ⟨_, h2⟩ | h2
-    · refine (d3_cold hp hpR hpL hpLin hup hl hi hc h hlt h8 hSi hbud hS hSd hlin hd Lo h2).mono fun e he ↦ ?_
+    · refine (d3_cold hp hpR hpL hpLin hup hl hi hc h hL hlt h8 hSi hbud hS hSd hlin hd Lo h2).mono fun e he ↦ ?_
       rcases he with he | he | he | he
       · exact .inl (hst.fail _ he)
       · exact .inr (.inl he)

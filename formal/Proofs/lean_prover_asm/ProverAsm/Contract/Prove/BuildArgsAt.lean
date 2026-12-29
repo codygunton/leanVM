@@ -78,7 +78,8 @@ structure BuildIn [Kraken.Labels] (rt : Runtime) (H : HoldSet) (Sx S : Nat) (mx 
   frame : ∀ q, Fragment.InFrag m1 2888 q → (m1.dmem.get? q).isSome ∧ ¬ σ1.own q ∧ GotApart q 1
   offLive : StackOffLive σ1 (Fragment.fragBase m1) (2888 + 8)
   liveIn : proveBuildLoc.liveIn m1
-  at_ : ∀ d, (∀ p, a.inputs p → d.get? p = m1.dmem.get? p) → a.At proveBuildLoc m1 d
+  atStart : a.AtStart proveBuildLoc m1 m1.dmem
+  at_ : a.LanesHeld → ∀ d, (∀ p, a.inputs p → d.get? p = m1.dmem.get? p) → a.At proveBuildLoc m1 d
   inputs : ∀ p, a.inputs p → CallerByte H Sx mx σ1 m1 p ∨ InRange (proveBuildLoc.layout m1) 208 p
   mine : ∀ r ∈ argRegions a m1, 0 < r.2 ∧ NoWrap r.1 r.2 ∧ ∀ q, InRange r.1 r.2 q → CallerByte H Sx mx σ1 m1 q
   apart : (argRegions a m1).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2
@@ -651,7 +652,7 @@ theorem frame_facts118 {bs rbl : List HeapBlock} {Sx S : Nat} (F : CallerFacts r
 theorem buildIn_of_at118 (h1 : At118 rt H me (S + 8) σ T pool wp cell tb sc mx d σ1 m1)
     (h : ProveExecutionHeldPre H shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx) (hrun : RunKnown e program ks) :
-    ∃ a, ArgsKnown H d σ1 m1 a ∧ BuildIn rt H (S + hF.P + 8) (S + 8) mx σ1 m1 a := by
+    ∃ a, ArgsKnown H d σ1 m1 a ∧ BuildIn rt H (S + hF.P + 8) (S + 8) mx σ1 m1 a ∧ a.LanesHeld := by
   obtain ⟨bs, F⟩ := callerFacts_of_at118 h1 h hL hC
   obtain ⟨⟨⟨-, -, hprog, hex, hv, -⟩, hO⟩, -, -, hhid⟩ := h
   obtain ⟨a, A⟩ := argsOfRun_of_at118 F h1.reads hprog hex hv hrun
@@ -678,7 +679,9 @@ theorem buildIn_of_at118 (h1 : At118 rt H me (S + 8) σ T pool wp cell tb sc mx 
     frame := hfrm
     offLive := hlv
     liveIn := F.liveIn
-    at_ := A.at_
+    atStart := (A.at_ _ fun _ _ ↦ rfl).atStart hrt.2.2.1 fun b hb ↦
+      (F.old b (htb b (List.mem_append_left _ hb))).2.1
+    at_ := fun _ ↦ A.at_
     inputs := fun p hp ↦ ?_
     mine := hmine
     apart := hap
@@ -687,7 +690,7 @@ theorem buildIn_of_at118 (h1 : At118 rt H me (S + 8) σ T pool wp cell tb sc mx 
     shifts := by rw [A.layout]; exact ProverAsm.Layout.X64.Build.shiftsFit_of_layoutOf F.mu
     placeWrap := (F.news _ hpb).2.2.1
     place := fun p hp ↦ hbin p ⟨_, hpb, hp⟩
-    layoutOff := hoffL }⟩
+    layoutOff := hoffL }, (A.at_ m1.dmem fun _ _ ↦ rfl).lanesHeld⟩
   rcases (A.inputs p).mp hp with hx | hx | hx | ⟨b, hb, hx⟩ | hx | hx
   · exact .inl ((F.objs (reg mx .rdx, 296) (by simp)).2 p hx).1
   · exact .inl ((F.objs (reg mx .rcx, 24) (by simp)).2 p hx).1

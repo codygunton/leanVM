@@ -33,11 +33,12 @@ variable [Host] {rt : Runtime} {S Sr Sd : Nat} {σ : RtState} {tb : BitVec 64} {
   {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {a : BuildArgs} {T : Nat} {pool wp : BitVec 64}
   {sc : Scratches} {m : MachineData} {cd kt kj ka kr kf kb kl kn : Nat}
 
-/-- **118 to 1856 from `BuildPre`** and the facts that refute the panics (`StopFacts`), to the cut's facts or to a
+/-- **118 to 1856 from the start** and the facts that refute the panics (`StopFacts`), to the cut's facts or to a
 failed
 allocation. `hpad`: the stack of the padding block's functions, the largest of this part. `hbud`: the stack of a claim
 of the pool, for the dispatches that zero the stack's tail and fill `g_powers`. -/
-theorem build_cut {cell : BitVec 64} (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) (hf : StopFacts a)
+theorem build_cut {cell : BitVec 64} (h : BuildPreAt none rt S σ T pool wp cell tb sc proveBuildLoc a m)
+    (hf : StopFacts a)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
     (hpJ : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code kj)
@@ -83,7 +84,8 @@ theorem WarmStart.cut (F : WarmStart rt S σ tb tlsOff prog img steps a T pool w
     hpad hmal hcal hre hpos hfree hms htls hplt (by rw [F.offEq]; exact hd) hbud hSd
 
 /-- **118 to 1856 for a warm start**, with the window of the state's prefix (`StateWindow`). -/
-theorem WarmStart.window (F : WarmStart rt S σ tb tlsOff prog img steps a T pool wp sc m) (hspan : a.run.span < 2 ^ 60)
+theorem WarmStart.window (F : WarmStart rt S σ tb tlsOff prog img steps a T pool wp sc m) (hL : a.LanesHeld)
+    (hspan : a.run.span < 2 ^ 60)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
     (hpJ : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code kj)
@@ -98,7 +100,7 @@ theorem WarmStart.window (F : WarmStart rt S σ tb tlsOff prog img steps a T poo
       ⟨m, Host.addrOf (cd + 118)⟩ := by
   refine (F.cut hspan hp hpT hpJ hpA hc hpad hmal hcal hre hpos hfree hms htls hplt hd hbud hSd).mono fun st hx ↦ ?_
   rcases hx with ⟨g, hA⟩ | hx
-  · exact .inl ⟨hA.pc, state_window F.buildPre F.eight F.placed F.places hA⟩
+  · exact .inl ⟨hA.pc, state_window F.buildPre hL F.eight F.placed F.places hA⟩
   · exact .inr hx
 
 end

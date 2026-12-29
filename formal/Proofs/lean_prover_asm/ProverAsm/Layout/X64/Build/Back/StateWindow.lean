@@ -319,7 +319,8 @@ theorem past_frame (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuil
   rwa [← hrsp] at this
 
 /-- **The window at 1856**, before the KECCAK states' writer runs. `hP`, `hpl`: the pool's places at the start. -/
-theorem state_window (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem state_window (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hL : a.LanesHeld)
+    (hS8 : 8 ≤ S)
     (hP : PoolPlaced σ0 T pool wp cell sc m0.dmem) (hpl : 2 ≤ T → PoolPlaces σ0 T pool wp cell sc m0.dmem)
     (hA : AtT cd m0 c1856 (S3.PD none rt S σ0 T pool wp cell sc a cd tb m0) g st) :
     ∃ σ, StateWindow rt S σ0 σ T pool wp cell tb sc a m0 st.data := by
@@ -342,7 +343,9 @@ theorem state_window (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBu
     have := D1.word_at hA hw r0 hv
     rw [Fragment.fragBase_add m0 hc, ← hrsp] at this
     exact this.2
-  obtain ⟨-, -, ⟨⟨cap, c1, c2, c3, c4, -⟩, hln⟩, hcap, -⟩ := id h.args
+  obtain ⟨-, -, ⟨-, -, -, hbl⟩, hcap, -⟩ := id h.args
+  obtain ⟨⟨cap, c1, c2, c3, c4, -⟩, hln⟩ := hbl hL
+  have hcap := hcap hL
   have ecap : cap = a.blocksCap := (ProverAsm.Bus.X64.LayoutTables.Pair.wordAt_of_usizeAt c1).2.symm.trans
     (ProverAsm.Bus.X64.LayoutTables.Pair.wordAt_of_usizeAt hcap).2
   subst ecap

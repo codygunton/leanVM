@@ -50,7 +50,8 @@ def warmList [Kraken.Labels] (tb : BitVec 64) : List (BitVec 64 × Nat) :=
 
 /-- **The state `m` at 118 with a pool that is set up**, the runtime at `σ`, `S` bytes of stack, the arguments `a`.
 
-- `rows` to `liveIn`: the arguments are a run's, with its layout, and lie in memory.
+- `rows` to `liveIn`: the arguments are a run's, with its layout, and lie in memory; the steps' lanes only if `a` holds
+  them (`BuildArgs.LanesHeld`), since a start after 2022 has freed them.
 - `frame` to `hole`: the frame, the runtime and the image.
 - `tables` to `tablesOff`: `TABLES` is built, its buffers are none of the caller's regions.
 - `owned` to `readsOff`: the caller's regions are live or off the image, and apart.
@@ -62,7 +63,7 @@ structure WarmStartAt [Host] (cold : Option Nat) (rt : Runtime) (S : Nat) (σ : 
   counters : RunCounters prog.logSize a
   layout : a.layout = ProverAsm.Model.Layout.layoutOf prog.logSize κ (rowCounts prog img steps)
   admitted : a.layout.shape.mu ≤ Whir.maxLogStack
-  args : a.At proveBuildLoc m m.dmem
+  args : a.AtStart proveBuildLoc m m.dmem
   liveIn : proveBuildLoc.liveIn m
   eight : 8 ≤ S
   frame : OwnFrame σ 2888 m
@@ -354,7 +355,7 @@ theorem reads_mapped {r : BitVec 64 × Nat} (hr : r ∈ buildReads proveBuildLoc
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl | rfl | rfl
   · exact ⟨Nat.succ_pos _, execAt_mapped h1⟩
-  · exact ⟨Nat.succ_pos _, blocksAt_mapped h3⟩
+  · exact ⟨Nat.succ_pos _, h3.1⟩
   · obtain ⟨_, hv, -⟩ := h2
     exact ⟨Nat.succ_pos _, vecAt_mapped hv⟩
   · refine ⟨?_, instrs_mapped h2⟩
@@ -434,7 +435,8 @@ theorem buildIn : BuildIn rt Hw (S + 2880) S (entryM m) σ m (onFoot a m) := by
     frame := fun _ hq ↦ ⟨F.frame.isSome F.runtime.1 F.eight hq, F.frame.byte hq, byte_got F.frame.got hq⟩
     offLive := F.frame.live
     liveIn := F.liveIn
-    at_ := fun d hd ↦ at_foot F.args d hd
+    atStart := F.args
+    at_ := fun hL d hd ↦ (at_foot F.args d hd).toAt hL
     inputs := fun q hq ↦ by
       rcases hq with ⟨r, hr, hq⟩ | hq | ⟨b, hb, hq⟩
       · exact .inl ((F.mine hr).2.2 q hq)

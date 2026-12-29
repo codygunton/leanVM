@@ -134,7 +134,8 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {cold
 /-- The enclosing frame. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.frame
     (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) :
-    FragmentFrame σ pool wp cell T sc S 2888 (proveBuildLoc.frame m ++ a.taken ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++
+    FragmentFrame σ pool wp cell T sc S 2888
+      (proveBuildLoc.frame m ++ a.taken ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++
       buildReads proveBuildLoc m ++ traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++
       (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod) ++
       [(addrOf gPowTablesLabel, 56)]) m (tlsIndexRegions [addrOf inTaskTlsIndexLabel]) :=
@@ -270,7 +271,7 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.rtPre
 /-- The arguments. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.args
     (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) :
-    a.At proveBuildLoc m m.dmem :=
+    a.AtStart proveBuildLoc m m.dmem :=
   h.2.2.2.2.2.2.2.2.2.1
 
 /-- The execution, the `Blocks`, the blocks, the vtables and the round constants: off the stack, none of the
@@ -367,7 +368,7 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.read_mapped
   simp only [buildReads, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl | rfl | rfl | rfl
   · exact execAt_mapped hex
-  · exact blocksAt_mapped hbl
+  · exact hbl.1
   · exact vecAt_mapped hpv
   · exact instrs_mapped ⟨pb, hpv, hops⟩
   · exact h.2.2.2.2.2.2.2.2.1.1

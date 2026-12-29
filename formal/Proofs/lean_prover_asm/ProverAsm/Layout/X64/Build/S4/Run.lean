@@ -196,13 +196,13 @@ theorem fills_run (hp : Placed code cd) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S
     (hnc : NCommittedSpec) (hSp : Sp + 8 ≤ S) (hpad : PaddingKeptSpec rt Sp)
     (hfs : TableFill.FillsSpecS rt Sf cell tb sc.off) (Stp : MachineState → Prop) :
     FillsRun Stp rt S cd T pool wp cell tb sc := by
-  intro Q σ0 a m0 st hκ hτ hst h hx
+  intro Q σ0 a m0 st hκ hτ hst hL h hx
   have hS8 : 8 ≤ S := by omega
   have hmem : 0 < a.mem.len := by obtain ⟨κ, hκ⟩ := hκ; rw [hκ]; exact Nat.two_pow_pos κ
-  rcases start_at h hS8 hmem hx with hx | ⟨g, hA⟩
+  rcases start_at h hL hS8 hmem hx with hx | ⟨g, hA⟩
   · exact .done _ (.inl hx)
   refine (start_step hp h hSr hfree hA).bind fun s ⟨g, hA⟩ ↦ ?_
-  refine (f1_step hp h hSr hfree hA).bind fun s ⟨g, hA⟩ ↦ ?_
+  refine (f1_step hp h hL hSr hfree hA).bind fun s ⟨g, hA⟩ ↦ ?_
   refine (f2_step hp h hS8 hA).bind fun s ⟨g, hA⟩ ↦ ?_
   refine (loop_tables hp h hst hSr hSf hfree hnc hSp hpad hτ hfs 5 0 g s rfl hA).mono fun s hx ↦ ?_
   rcases hx with ⟨g, hA⟩ | hx

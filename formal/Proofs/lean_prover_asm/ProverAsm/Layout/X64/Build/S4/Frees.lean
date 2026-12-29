@@ -122,11 +122,13 @@ theorem start_step (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool w
     · rw [hi] at hk; exact absurd (show false = true from hk) Bool.false_ne_true
 
 /-- The `Blocks`' capacity and buffer, as ghosts. -/
-theorem blocks_ghost (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {k : Nat} {it : BitVec 64}
+theorem blocks_ghost (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hL : a.LanesHeld) {k : Nat}
+    {it : BitVec 64}
     {d : MachineData} (hB : PB k it m0 g d) :
     g 27 = BitVec.ofNat 64 a.blocksCap ∧ g 28 = a.blocksBuf := by
   obtain ⟨-, -, -, -, hσ, -⟩ := hB
-  obtain ⟨-, -, ⟨⟨cap, c1, c2, -⟩, -⟩, hcap, -⟩ := h.args
+  obtain ⟨⟨cap, c1, c2, -⟩, -⟩ := h.args.2.2.1.2.2.2 hL
+  have hcap := h.args.2.2.2.1 hL
   constructor
   · rw [hσ 27 (by omega) (by omega), show sv ProverAsm.Layout.X64.Build.σ0 27 = .load 2 0 8 from rfl]
     have hw := ProverAsm.Bus.X64.LayoutTables.Pair.wordAt_of_usizeAt hcap
@@ -138,6 +140,7 @@ theorem blocks_ghost (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBu
 
 /-- **The `Blocks`' buffer freed**, if any (2022 to 2027). -/
 theorem f1_step (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hL : a.LanesHeld)
     (hSr : Sr + 8 ≤ S)
     (hfree : FreeSpec rt Sr)
     (hA : AtT cd m0 cF1 (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] noS) g st) :
@@ -145,10 +148,10 @@ theorem f1_step (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp c
         noS) g' s) st := by
   have hS8 : 8 ≤ S := by omega
   obtain ⟨wins, bP, l, ba, σ, H, -⟩ := id hA.p
-  obtain ⟨h27, h28⟩ := blocks_ghost h H.base.base
+  obtain ⟨h27, h28⟩ := blocks_ghost h hL H.base.base
   -- the capacity is a word
   have hcapN : a.blocksCap < 2 ^ 64 := by
-    obtain ⟨-, -, -, hcap, -⟩ := h.args
+    have hcap := h.args.2.2.2.1 hL
     have := (ProverAsm.Bus.X64.LayoutTables.Pair.wordAt_of_usizeAt hcap).2
     rw [← this]
     exact ProverAsm.Commit.X64.LeafHash.wordOf_lt _ _ (Nat.le_refl 8)

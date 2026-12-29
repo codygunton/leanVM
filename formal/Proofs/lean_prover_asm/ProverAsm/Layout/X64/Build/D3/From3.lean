@@ -37,7 +37,8 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {cold : Op
   {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState} {q : BitVec 64}
 
 /-- **S3's end is D3's start**, with the witness's buffers at the same runtime state `σ`. -/
-theorem at3_of (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem at3_of (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hL : a.LanesHeld)
+    (hS8 : 8 ≤ S)
     (hA : AtT cd m0 c1856 (PD cold rt S σ0 T pool wp cell sc a cd tb m0) g st) :
     ∃ L σ, RowsAt a L g ∧
       PV cold rt S σ0 T pool wp cell sc a cd tb m0 (fun σ' ba b d ↦ σ' = σ ∧ Pad3 σ0 T sc m0 a L g σ' ba b d) g st.data
@@ -69,7 +70,7 @@ theorem at3_of (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc 
   have hrsp : rspOf st.data = rspOf m0 := rsp_cut hA rfl rfl
   have h28 : g 28 = a.blocksBuf := by
     obtain ⟨-, -, -, -, hσ, -⟩ := hB.base
-    obtain ⟨-, -, ⟨⟨cap, -, c2, -⟩, -⟩, -⟩ := h.args
+    obtain ⟨⟨cap, -, c2, -⟩, -⟩ := h.args.2.2.1.2.2.2 hL
     rw [hσ 28 (by omega) (by omega), show sv ProverAsm.Layout.X64.Build.σ0 28 = .load 2 8 8 from rfl]
     have : (Sym.load 2 8 8).eval (c0.envAt cd (startG (tb + addrOf inTaskDtpoffLabel) m0) m0) = _ :=
       ProverX64V3Clmul.Mle.EqEval.load_of_wordAt' (ProverAsm.Bus.X64.LayoutTables.Pair.wordAt_of_usizeAt c2)
@@ -102,14 +103,16 @@ theorem at3_of (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc 
       InRange a.blocksBuf
     (200 * a.blocksCap) q :=
     fun q hq ↦ by
-      obtain ⟨-, -, ⟨⟨cap, c1, c2, c3, c4, -⟩, -⟩, hcap, -⟩ := h.args
+      obtain ⟨⟨cap, c1, c2, c3, c4, -⟩, -⟩ := h.args.2.2.1.2.2.2 hL
+      have hcap := h.args.2.2.2.1 hL
       have e : cap = a.blocksCap := (ProverAsm.Bus.X64.LayoutTables.Pair.wordAt_of_usizeAt c1).2.symm.trans
         (ProverAsm.Bus.X64.LayoutTables.Pair.wordAt_of_usizeAt hcap).2
       have hlt : (q - a.blocksBuf).toNat < 200 * a.blocks.size := hq
       have h0 : a.blocksCap ≠ 0 := by omega
       exact ⟨by simp [BuildArgs.taken, h0], by show (q - a.blocksBuf).toNat < _; omega⟩
   have hcap : a.blocks.size ≤ a.blocksCap := by
-    obtain ⟨-, -, ⟨⟨cap, c1, c2, c3, c4, -⟩, -⟩, hcap, -⟩ := h.args
+    obtain ⟨⟨cap, c1, c2, c3, c4, -⟩, -⟩ := h.args.2.2.1.2.2.2 hL
+    have hcap := h.args.2.2.2.1 hL
     have e : cap = a.blocksCap := (ProverAsm.Bus.X64.LayoutTables.Pair.wordAt_of_usizeAt c1).2.symm.trans
       (ProverAsm.Bus.X64.LayoutTables.Pair.wordAt_of_usizeAt hcap).2
     exact e ▸ c4

@@ -46,7 +46,7 @@ private theorem fill_claims {B Sd : Nat} (h : B + 51608 ≤ Sd) (hs : 51888 ≤ 
 /-- **118 to 2656 for a warm start, with the table fills and the cuts at 1856 and 2009 kept.** `hfb`, `hfs`: the stack
 of a claim of the KECCAK fill, the
 largest of the fills' claims. `hfd`, `hfl`: the KECCAK fill's frame above the drain and above a call of the library. -/
-theorem WarmStart.build (F : WarmStart rt S σ tb tlsOff prog img steps a T pool wp sc m)
+theorem WarmStart.build (F : WarmStart rt S σ tb tlsOff prog img steps a T pool wp sc m) (hL : a.LanesHeld)
     (hspan : a.run.span < 2 ^ 60)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
@@ -74,7 +74,8 @@ theorem WarmStart.build (F : WarmStart rt S σ tb tlsOff prog img steps a T pool
           StackAt (stackQ cut.data) stop.data)) joined)) cut))
       ⟨m, Host.addrOf (cd + 118)⟩ := by
   have e6 : drainFrame = 128 := rfl
-  refine F.nested (S2 := S2) (Sm := Sm) hspan hp hpT hpJ hpA hc hpR hpL hpC hpM hpad hmal hcal hre hpos hfree hms htls
+  refine F.nested (S2 := S2) (Sm := Sm) hL hspan hp hpT hpJ hpA hc hpR hpL hpC hpM hpad hmal hcal hre hpos hfree hms
+      htls
       hplt hd hbud hS2 (by omega)
     (by omega) hSm hlin Lo hcpy hcpyM fun d0 ↦ ?_
   obtain ⟨b1, b2, b3, b4, b5, b6, b7⟩ := fill_claims (B := (holeRt rt d0).budget) (Sd := Sd) hfb hfs

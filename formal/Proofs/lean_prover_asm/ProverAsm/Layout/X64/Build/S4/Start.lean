@@ -257,7 +257,7 @@ theorem padV_of (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLo
 
 /-- **From D3's end to S4's first cut**, or a stop. -/
 theorem start_at {Stp : MachineState → Prop} (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
-    (hS8 : 8 ≤ S) (hmem : 0 < a.mem.len)
+    (hL : a.LanesHeld) (hS8 : 8 ≤ S) (hmem : 0 < a.mem.len)
     (hx : At2009 Stp Q rt S σ0 T pool wp cell sc a cd tb m0 st) :
     Stp st ∨ ∃ g, AtT cd m0 c2009 (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] (PadV σ0 T sc m0)) g st := by
   rcases hx with hx | ⟨g, s, hQ, L, σ, σ1, l1, hA, hR, hV, h3, E⟩
@@ -293,11 +293,12 @@ theorem start_at {Stp : MachineState → Prop} (h : BuildPreAt .none rt S σ0 T 
       (looseF_own ho)) hc (fun he ↦ n2 (by rw [he]; simp [InRange])) (hwr n1)
   -- the steps' lanes
   have hinp : decodeInputs a.blocksBuf a.blocks.size s.data.dmem = a.blocks := by
-    have hA2 := h.args.2.2.1
+    have hA2 := h.args.2.2.1.2.2.2 hL
     refine decode_blocks hA2.2 fun i hi ↦ ?_
     have hin : InRange a.blocksBuf (200 * a.blocks.size) (a.blocksBuf + BitVec.ofNat 64 i) :=
       inR _ hi
-    obtain ⟨-, -, ⟨⟨cap, c1, c2, c3, c4, -⟩, -⟩, hcap, -⟩ := h.args
+    obtain ⟨⟨cap, c1, c2, c3, c4, -⟩, -⟩ := hA2
+    have hcap := h.args.2.2.2.1 hL
     have e : cap = a.blocksCap := (ProverAsm.Bus.X64.LayoutTables.Pair.wordAt_of_usizeAt c1).2.symm.trans
       (ProverAsm.Bus.X64.LayoutTables.Pair.wordAt_of_usizeAt hcap).2
     have hlt : (a.blocksBuf + BitVec.ofNat 64 i - a.blocksBuf).toNat < 200 * a.blocks.size := hin

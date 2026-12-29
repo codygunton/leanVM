@@ -333,7 +333,7 @@ theorem index118 : Mapped m1.dmem (addrOf inTaskTlsIndexLabel) 16 ∧
   rw [show (8#64) = BitVec.ofNat 64 8 from rfl, ProverAsm.Runtime.add_ofNat_add]
   exact inRange_offset (show 8 + i < 16 by omega)
 
-/-- **`BuildPre` at 118.** -/
+/-- **The start at 118**, the pool ready or not set up. -/
 theorem buildPre : BuildPreAt cold rt S σ1 T pool wp cell tb sc proveBuildLoc a m1 := by
   have hl := F.warm.image.link
   have hd := F.file118
@@ -366,7 +366,7 @@ theorem buildPre : BuildPreAt cold rt S σ1 T pool wp cell tb sc proveBuildLoc a
       (vecBlock m1.dmem (off (proveBuildLoc.layout m1) 72) 24).2 := fun i hi ↦
     (F.args.place _ (inRange_offset hi)).2.some
   exact ⟨F.args.df, F.args.align, c1, F.args.rt, F.start.ready, F.args.liveIn, hidx.1, hidx.2, F.start.inTask,
-    F.args.at_ _ fun _ _ ↦ rfl, F.args.at_, c10, F.args.live, c2, c3, c4, c5, (hd.table _ rc_mem).1,
+    F.args.atStart, F.args.at_, c10, F.args.live, c2, c3, c4, c5, (hd.table _ rc_mem).1,
     gPowersConst_word hd, gPowersConst_align hl, v1, v2, v3, v4, F.start.tables, c11, c6, c7, c8, F.args.rows.length,
     F.args.rows.lanes, c14, c9, F.tables_in.1.got, F.args.shifts, F.args.rows.vars, F.args.rows.carve,
     F.args.rows.window, F.args.rows.counts, F.args.rows.counters, fillRodata_placed hl, F.args.rows.rows, c12, c13, c16,
@@ -386,9 +386,10 @@ theorem hargs_of_run {Block : Type} {x : ProverAsm.Statement.Input} {program : P
     ∀ d σ1 m1, At118 rt Hw m₀ (S + 8) σ T pool wp cell tb sc mx d σ1 m1 →
       ∃ a, ArgsKnown Hw d σ1 m1 a ∧ BuildPre rt (S + 8) σ1 T pool wp cell tb sc proveBuildLoc a m1 := by
   intro d σ1 m1 h1
-  obtain ⟨a, hk, hI⟩ := buildIn_of_at118 h1 h hL hC hrun
-  exact ⟨a, hk, StartFacts.buildPre (rt := rt) (σ := σ) (mx := mx) ⟨W, P, hla, hT, hb, hc, h.2.1, h1.warm, h1.held, hI,
-    by omega⟩⟩
+  obtain ⟨a, hk, hI, hh⟩ := buildIn_of_at118 h1 h hL hC hrun
+  have F : StartFacts none rt σ₀ σ σ1 m₀ mx m1 tb ofs n unit R buf cap T pool wp cell sc _ (S + 8) a :=
+    ⟨W, P, hla, hT, hb, hc, h.2.1, h1.warm, h1.held, hI, by omega⟩
+  exact ⟨a, hk, buildPre_iff.2 ⟨F.buildPre, hh⟩⟩
 
 end
 

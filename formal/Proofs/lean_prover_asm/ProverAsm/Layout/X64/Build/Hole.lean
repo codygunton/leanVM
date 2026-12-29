@@ -229,7 +229,8 @@ theorem buildPre_hole {cold : Option Nat} (hS : 8 ≤ S) (h : BuildPreAt cold rt
   have hn : ∀ q, HoleFree m.dmem q → (m.dmem.get? q).isNone := fun _ h ↦ h.2
   refine ⟨h1, h2, fragmentFrame_hole h3 hS h4 (poolBytes_start h4 h5 h3.2.2.2.2.1.2.2.2.2.2) hn, rtPre_withHole h4,
       poolAtStart_hole h5 hn, h6, h7, h8, h9, h10,
-    fun d hd ↦ args_only_mapped h11 hd, fun p hp ↦ ⟨not_own_withHole hn hp.2 (h12 p hp.1).1, (h12 p hp.1).2⟩, h13,
+    fun hL d hd ↦ args_only_mapped (h11 hL) hd, fun p hp ↦ ⟨not_own_withHole hn hp.2 (h12 p hp.1).1, (h12 p hp.1).2⟩,
+        h13,
     regionsRo_hole h14 (fun r hr ↦ ?_) (fun t ht ↦ (h29 t ?_).1) hn, h15, h16, h17, h18, h19, h20, h21, h22, h23, h24,
     ⟨fun i hi ↦ not_own_withHole hn (h25.2.1 i hi)
         (h25.1 i hi), h25.2⟩, h26, h27, h28, rodataSafe_hole h29 hn, h30, h31,
@@ -245,7 +246,7 @@ theorem buildPre_hole {cold : Option Nat} (hS : 8 ≤ S) (h : BuildPreAt cold rt
           simp only [buildReads, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hr
           rcases hr with rfl | rfl | rfl | rfl | rfl
           · exact execAt_mapped he
-          · exact blocksAt_mapped hb
+          · exact hb.1
           · exact vecAt_mapped hv
           · exact instrs_mapped ⟨pb, hv, ho⟩
           · exact h9.1
@@ -281,12 +282,12 @@ end
 bytes gives the one with `BuildPost` at `rt`. -/
 theorem build_hole [Host] {rt : Runtime} {S : Nat} (hS : 8 ≤ S) {start stop : Int64} {T : Nat}
     {pool wp cell tb : BitVec 64} {sc : Scratches} {loc : BuildLoc}
-    (σ : RtState) (a : BuildArgs) (h : ∀ d0 σ' a', a'.layout = a.layout →
+    (σ : RtState) (a : BuildArgs) (h : ∀ d0 σ' a', a'.layout = a.layout → (a.LanesHeld → a'.LanesHeld) →
       FragmentOrStop start stop (BuildPreAt .none (holeRt rt d0) S σ' T pool wp cell tb sc loc a')
         (BuildPostRt (holeRt rt d0) S σ' T pool wp cell tb sc loc a')) :
     FragmentOrStop start stop (BuildPreAt .none rt S σ T pool wp cell tb sc loc a)
       (BuildPost rt S σ T pool wp cell tb sc loc a) := fun m hm ↦
-  (h m.dmem _ (a.mappedIn m.dmem) rfl m (buildPre_hole hS hm)).mono fun _ hst ↦
+  (h m.dmem _ (a.mappedIn m.dmem) rfl id m (buildPre_hole hS hm)).mono fun _ hst ↦
     hst.imp_left fun ⟨hpc, hq⟩ ↦ ⟨hpc, buildPost_unhole hq⟩
 
 end

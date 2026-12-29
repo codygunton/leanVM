@@ -85,8 +85,9 @@ end
 variable {a : BuildArgs} {m : MachineData}
 
 /-- **The arguments depend on `argFoot` only.** -/
-theorem at_foot (h : a.At proveBuildLoc m m.dmem) (d : DataMem)
-    (hd : ∀ q, argFoot a m q → d.get? q = m.dmem.get? q) : a.At proveBuildLoc m d := by
+theorem at_foot (h : a.AtStart proveBuildLoc m m.dmem) (d : DataMem)
+    (hd : ∀ q, argFoot a m q → d.get? q = m.dmem.get? q) :
+    a.AtStart proveBuildLoc m d := by
   have reg : ∀ {r : BitVec 64 × Nat}, r ∈ argRegions a m → Agree m.dmem d r.1 r.2 := fun hr ↦
     Agree.of hd fun _ hi ↦ .inl ⟨_, hr, inRange_offset hi⟩
   have ex : Agree m.dmem d (proveBuildLoc.exec m) 296 :=
@@ -97,14 +98,15 @@ theorem at_foot (h : a.At proveBuildLoc m m.dmem) (d : DataMem)
     reg (r := (proveBuildLoc.program m, 24)) (by simp [argRegions, buildReads])
   have tk : ∀ {r : BitVec 64 × Nat}, r ∈ a.taken → Agree m.dmem d r.1 r.2 := fun hr ↦
     reg (List.mem_append_right _ (List.mem_append_left _ hr))
-  obtain ⟨⟨e1, e2, e3, e4, e5, e6, e7, e8⟩, ⟨p, p1, p2⟩, ⟨b1, b2⟩, c, l⟩ := h
+  obtain ⟨⟨e1, e2, e3, e4, e5, e6, e7, e8⟩, ⟨p, p1, p2⟩, ⟨b0, b1, b2, b3⟩, c, l⟩ := h
   refine ⟨⟨cellsAt_agree e1 (fun i hi ↦ ex i (by omega)) (fun i hi ↦ ?_) (fun p hp ↦ ?_),
       Agree.usizeAt e2 fun i hi ↦ ex i (by omega), Agree.usizeAt e3 (ex.sub (by decide)),
       Agree.usizeAt e4 (ex.sub (by decide)), Agree.usizeAt e5 (ex.sub (by decide)), (e6.congr fun q hq ↦ ?_).1,
       Agree.usizeAt e7 (ex.sub (by decide)), Agree.usizeAt e8 (ex.sub (by decide))⟩,
     ⟨p, vecAt_agree p1 pr, fun i hi ↦ opAt_agree (p2 i hi) ?_⟩,
-    ⟨vecAt_agree b1 bl, fun x hx s hs ↦ Agree.wordAt (b2 x hx s hs) ?_⟩,
-    Agree.usizeAt c fun i hi ↦ bl i (by omega), layoutAt_move l (fun i hi ↦ ?_) fun q hq ↦ ?_⟩
+    ⟨fun i hi ↦ by rw [bl i hi]; exact b0 i hi, Agree.usizeAt b1 (bl.sub (by decide)), b2, fun hL ↦
+      ⟨vecAt_agree (b3 hL).1 bl, fun x hx s hs ↦ Agree.wordAt ((b3 hL).2 x hx s hs) ?_⟩⟩,
+    fun hL ↦ Agree.usizeAt (c hL) fun i hi ↦ bl i (by omega), layoutAt_move l (fun i hi ↦ ?_) fun q hq ↦ ?_⟩
   · have hc := vecAt_cap e1.2.2.1 e2
     refine tk (r := (a.pagesBuf, 8 * a.pagesCap)) ?_ i (by dsimp only; omega)
     unfold BuildArgs.taken
@@ -123,7 +125,7 @@ theorem at_foot (h : a.At proveBuildLoc m m.dmem) (d : DataMem)
       48 * wordOf m.dmem (off (proveBuildLoc.program m) 16) 8)) (by simp [argRegions, buildReads])
     rw [wordOf_usizeAt q1, wordOf_usizeAt q2, BitVec.ofNat_toNat, BitVec.setWidth_eq] at hb
     exact hb.sub (by dsimp only; omega)
-  · have hc := vecAt_cap b1 c
+  · have hc := vecAt_cap (b3 hL).1 (c hL)
     have hb : Agree m.dmem d a.blocksBuf (200 * a.blocksCap) := by
       refine tk (r := (a.blocksBuf, 200 * a.blocksCap)) ?_
       unfold BuildArgs.taken

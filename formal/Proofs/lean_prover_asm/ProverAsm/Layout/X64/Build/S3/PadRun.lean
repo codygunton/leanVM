@@ -130,20 +130,10 @@ theorem blocks_len (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuild
     (hB : PB cd it m0 g d) :
     g 29 = BitVec.ofNat 64 a.blocks.size ∧ a.blocks.size ≤ 2 ^ 57 := by
   obtain ⟨-, -, -, -, hσ, -⟩ := hB
-  obtain ⟨-, -, ⟨⟨cap, c1, c2, c3, c4, -⟩, -⟩, hcap, -⟩ := h.args
-  have e : cap = a.blocksCap := by
-    have e1 := (ProverAsm.Bus.X64.LayoutTables.Pair.wordAt_of_usizeAt c1).2
-    have e2 := (ProverAsm.Bus.X64.LayoutTables.Pair.wordAt_of_usizeAt hcap).2
-    exact e1.symm.trans e2
-  constructor
-  · rw [hσ 29 (by omega) (by omega), show sv ProverAsm.Layout.X64.Build.σ0 29 = .load 2 16 8 from rfl]
-    exact ProverX64V3Clmul.Mle.EqEval.load_of_wordAt' (ProverAsm.Bus.X64.LayoutTables.Pair.wordAt_of_usizeAt c3)
-  · by_cases hz : a.blocksCap = 0
-    · omega
-    · have hm : (a.blocksBuf, 200 * a.blocksCap) ∈ σ0.live := taken_live h (by simp [BuildArgs.taken, hz])
-      have := (h.rtPre.2.2.1.2.2 _ hm).2.2.2.1
-      simp only at this
-      omega
+  obtain ⟨-, -, ⟨-, c3, hs, -⟩, -⟩ := h.args
+  refine ⟨?_, hs⟩
+  rw [hσ 29 (by omega) (by omega), show sv ProverAsm.Layout.X64.Build.σ0 29 = .load 2 16 8 from rfl]
+  exact ProverX64V3Clmul.Mle.EqEval.load_of_wordAt' (ProverAsm.Bus.X64.LayoutTables.Pair.wordAt_of_usizeAt c3)
 
 omit [Host] in
 theorem small1 {n : Nat} (h : n ≤ 2 ^ 57) : (n + 511) / 512 < 2 ^ 64 := by omega
