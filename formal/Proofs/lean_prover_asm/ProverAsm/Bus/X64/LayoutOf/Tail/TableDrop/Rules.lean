@@ -190,7 +190,7 @@ theorem go_free (hz : z.Ok) (hA : AtO z k nb wr A (fun _ ↦ (q, n) :: rest) (fu
   obtain ⟨⟨k1, k2⟩, k3⟩ := hck
   have hG := (AtO.fact hA).1
   refine (AtO.callC (Stp := fun _ ↦ False) (bl' := fun _ _ ↦ rest) (P' := fun _ g d ↦ G g ∧ Q d) (rest := rest) hz hA hm
-    hpc (freeTo hfree (q, n)) k1 k2 hSr .rfl hop (fun _ _ h ↦ nomatch h) .nil (fun a h ↦ (inRegions_nil h).elim)
+    hpc (freeBlkTo hfree (q, n)) k1 k2 hSr .rfl hop (fun _ _ h ↦ nomatch h) .nil (fun a h ↦ (inRegions_nil h).elim)
     (fun σ' _ _ ↦ ?_) fun σ' came d2 H hc ↦ ?_).mono fun _ h ↦ h.elim (fun ⟨_, g', h⟩ ↦ ⟨g', h⟩) False.elim
   · rw [show reg st1.data .rdi = _ from hm.regs .rdi _ k3]
     exact hr
