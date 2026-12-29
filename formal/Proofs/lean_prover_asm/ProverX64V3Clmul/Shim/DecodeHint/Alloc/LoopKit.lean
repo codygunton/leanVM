@@ -125,7 +125,7 @@ theorem inLim9 {E : Env} {q : BitVec 64} {i n : Nat}
   unfold NoWrap at hnw
   simp only at h1 h2
   rw [toNat_add_ofNat _ _ (by omega)] at h1 h2
-  exact (inRange_nat hnw).mpr ⟨by omega, by omega⟩
+  exact (X64.FinishGrow.inRange_nat hnw).mpr ⟨by omega, by omega⟩
 
 /-- **The runtime and the hole across a leaf** whose writes lie in the frame, `out` and a live
 block. -/

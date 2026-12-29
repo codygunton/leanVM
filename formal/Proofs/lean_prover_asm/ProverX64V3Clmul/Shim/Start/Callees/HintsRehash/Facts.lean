@@ -324,7 +324,7 @@ theorem inLim_out (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) {env 
       rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
       omega
   · obtain ⟨rfl, rfl⟩ := hb
-    have : InRange (reg m0 .rdi) 32 a := by rw [ProverAsm.Runtime.X64.FinishGrow.inRange_nat hnwo]; simp only at h1 h2; omega
+    have : InRange (reg m0 .rdi) 32 a := by rw [X64.FinishGrow.inRange_nat hnwo]; simp only at h1 h2; omega
     exact ⟨.inr this, fun _ ↦ .inr this⟩
 
 /-- A byte a walk wrote is no byte of the runtime's GOT slots. -/
@@ -458,7 +458,7 @@ theorem scr_of (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) {env : E
     have hap := (List.pairwise_cons.mp (all_facts h hS).2).1 (reg m0 .rdi, 32)
       (List.mem_append_left _ (List.mem_singleton_self _))
     have hnwo : NoWrap (reg m0 .rdi) 32 := h.2.2.2.2.2.2.1.1 _ (List.mem_cons_self ..)
-    rw [ProverAsm.Runtime.X64.FinishGrow.inRange_nat hnwo] at h'
+    rw [X64.FinishGrow.inRange_nat hnwo] at h'
     unfold Apart at hap
     simp only at hap h1 h2
     omega

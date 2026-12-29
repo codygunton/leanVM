@@ -148,7 +148,7 @@ theorem listed_apart (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSi
     simp only [frameRs, objAddrs, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil,
       or_false] at hy
     rcases hy with rfl | rfl | rfl
-    · rw [inRange_nat (by unfold NoWrap; rw [rsp_sub (by omega)]; omega)] at hin
+    · rw [X64.FinishGrow.inRange_nat (by unfold NoWrap; rw [rsp_sub (by omega)]; omega)] at hin
       exact hscr (frame_scr hpre hS hin.1 hin.2)
     · exact hout hin
     · exact harm hin

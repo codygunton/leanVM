@@ -254,7 +254,7 @@ theorem vw_call (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
     rw [hrdi1] at h
     have hnw : NoWrap (rspOf m0 - BitVec.ofNat 64 frameSize + 8#64) 24 := by
       unfold NoWrap; rw [out8_toNat hpre hS]; have := (rspOf m0).isLt; omega
-    rw [inRange_nat hnw, out8_toNat hpre hS] at h
+    rw [X64.FinishGrow.inRange_nat hnw, out8_toNat hpre hS] at h
     have hf := rsp_sub (x := rspOf m0) (n := frameSize) (by rw [hfs] at hS ⊢; omega)
     refine ⟨(0, 8, 32), List.mem_singleton_self _, _, _, (by rw [hreg]; rfl), ?_, ?_⟩ <;>
       simp only <;> rw [hf, hfs] <;> omega

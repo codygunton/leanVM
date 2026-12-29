@@ -241,7 +241,7 @@ theorem out_not_scr (hpre : DecodeHintPre rt S σ0 names arms m0) {a : BitVec 64
   obtain ⟨hS0, hS1, -⟩ := hpre.1.2.1.1
   unfold NoWrap at hnw
   unfold Apart at hap
-  rw [inRange_nat hnw] at h
+  rw [X64.FinishGrow.inRange_nat hnw] at h
   unfold scratchRet at hs
   rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0] at hs
   rw [rsp_sub hS0] at hap
@@ -287,7 +287,7 @@ theorem leaf_keep (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize 
   rcases (inLim_out hpf hS he' hL (inLim_frame hreg (by decide) hL h)).1 with h | h
   · exact hs h
   · obtain ⟨-, hnw, -⟩ := hpf.2.2.1 (reg m0 .rdi, 40) (by simp [objAddrs])
-    exact ho ((inRange_nat hnw).mp (Callees.wrIn_one.mp h))
+    exact ho ((X64.FinishGrow.inRange_nat hnw).mp (Callees.wrIn_one.mp h))
 
 /-- **The runtime and the hole across a leaf** whose writes lie in the frame and the objects
 `wr`. -/

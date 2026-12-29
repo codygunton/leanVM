@@ -100,7 +100,7 @@ theorem lim0_ent (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
     (show (regs8 m0)[0]? = some (rspOf m0 - BitVec.ofNat 64 frameSize, frameSize + 8) from rfl))
   dsimp only at h1 h2 hnw hent
   obtain ⟨t, ht, rfl⟩ := Callees.inRange_exists' (p := a) hnw
-    ((inRange_nat hnw).mpr ⟨by omega, by omega⟩)
+    ((X64.FinishGrow.inRange_nat hnw).mpr ⟨by omega, by omega⟩)
   exact hent t ht
 
 /-- **A byte off the stack** is kept by a leaf that writes only the frame. -/
@@ -290,7 +290,7 @@ theorem sz_step (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
       unfold u32At
       refine ProverAsm.Runtime.wordOf_congr fun t ht ↦ ?_
       rw [addr_add]
-      refine hkeepB _ ((inRange_nat hnw).mpr ?_) fun ⟨x, hx, b, sz, hb, h1, h2⟩ ↦ ?_
+      refine hkeepB _ ((X64.FinishGrow.inRange_nat hnw).mpr ?_) fun ⟨x, hx, b, sz, hb, h1, h2⟩ ↦ ?_
       · rw [toNat_add_ofNat _ _ (by omega)]
         omega
       · rw [List.mem_singleton] at hx
