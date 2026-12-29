@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Runtime.SetupStop
+public import ProverX64V3Clmul.Runtime.SetupStopIn
 public import ProverAsm.Contract.Prove.ColdFirst
 import ProverAsm.Heavy
 
@@ -13,7 +13,7 @@ at its head (`HeadInvT`) and at the call of `TOPOLOGY`'s setup (`TopoInitIn`). H
 - `HeadCold`: what a site shows of its frame and its pool's parameters, beside `ColdAt`;
 - `headInvT_of_cold`: the head's facts;
 - `ColdCall`: the state at the call. `coldCall_of_head`: the site's own code, from the head to the call, keeps it;
-- `topoInitIn_of_cold`: `TOPOLOGY`'s setup from that state, its stops in `ColdStop`;
+- `topoInitIn_at`: `TOPOLOGY`'s setup from that state; `SetupStops.topoCold`, `topoInitIn_of_cold`: its stops in a set `Stp`, in `ColdStop`;
 - `poolSetupHead_of_cold`: what the path through `POOL`'s setup asks at a head;
 - `TopoHead.cold`: after `TOPOLOGY`'s setup the head's data is in the cold state again.
 -/
@@ -439,11 +439,10 @@ end
 section
 variable [Host] {I : Image} {rt : Runtime} {tb : BitVec 64} {off S : Nat} {line : BitVec 64 × Nat}
 
-/-- **`TOPOLOGY`'s setup in a process with no pool**, its stops in `ColdStop`, from the trusted `TopologyInitSpec`. -/
-theorem topoInitIn_of_cold (hdk : DfKept) (hspec : TopologyInitSpec rt S tb) (hl : ImageLink I tb)
+/-- **`TOPOLOGY`'s setup in a process with no pool**, from the trusted `TopologyInitSpec`. -/
+theorem topoInitIn_at (hdk : DfKept) (hspec : TopologyInitSpec rt S tb) (hl : ImageLink I tb)
     (hI : setupImage.Sub I) :
-    TopoInitIn ColdStop rt S (ColdCall I rt S tb off line) (InStatics (topoStatics tb)) := fun σ ↦ by
-  refine callOrStop_cold (by simp) ?_
+    TopoInitIn AtStop rt S (ColdCall I rt S tb off line) (InStatics (topoStatics tb)) := fun σ ↦ by
   rintro m ⟨h1, -, -, -, -, hdf, hal, h, ht, hs⟩
   have hS : SetupStack I S σ tb line m := ⟨h1.1, fun q hq ↦ ⟨h1.2.2.2.1 q hq, hs q hq⟩, h1.2.2.2.2.2, hdf, hal⟩
   have hp := topologyPre_of_cold h hl hS hI (.inl ht)
@@ -452,12 +451,24 @@ theorem topoInitIn_of_cold (hdk : DfKept) (hspec : TopologyInitSpec rt S tb) (hl
   rintro ⟨hpc, hsp, σ', T, hpost⟩
   exact ⟨hpc, hsp, ⟨σ', T, hpost⟩, h'.2.trans hdf⟩
 
+/-- **`TOPOLOGY`'s setup in a process with no pool**, its stops in `Stp`. -/
+theorem SetupStops.topoCold {Stp : MachineState → Prop} (h : SetupStops Stp rt tb off) (hdk : DfKept) (hspec : TopologyInitSpec rt S tb)
+    (hl : ImageLink I tb) (hI : setupImage.Sub I) : TopoInitIn Stp rt S (ColdCall I rt S tb off line) (InStatics (topoStatics tb)) :=
+  h.topo (fun _ _ h' ↦ h'.1.main) hspec (topoInitIn_at hdk hspec hl hI)
+
+/-- **`TOPOLOGY`'s setup in a process with no pool**, its stops in `ColdStop`. -/
+theorem topoInitIn_of_cold (hdk : DfKept) (hspec : TopologyInitSpec rt S tb) (hl : ImageLink I tb)
+    (hI : setupImage.Sub I) :
+    TopoInitIn ColdStop rt S (ColdCall I rt S tb off line) (InStatics (topoStatics tb)) :=
+  (setupStops_cold fun _ h ↦ h).topoCold hdk hspec hl hI
+
 end
 
 end
 
 #guard_axioms headInvT_of_cold
 #guard_axioms coldCall_of_head
+#guard_axioms SetupStops.topoCold
 #guard_axioms topoInitIn_of_cold
 #guard_axioms TopoHead.cold
 

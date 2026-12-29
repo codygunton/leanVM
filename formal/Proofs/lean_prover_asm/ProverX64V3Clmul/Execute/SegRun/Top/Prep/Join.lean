@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 
 - `launch_room`: the counts at the launch leave room for the segments' counts (`RoomIn`), from the counts at the loop's head (`CountsBy`);
 - `launch_joined`: from the launch, with the pool set up, to a stop (`JoinStop`) or to `JoinedAt`: `Merge.AtRan`, the pool there (`SiteIn`), the outputs at `ob` with the model's segments;
-- `launch_joined_cold`: in a process with no pool, first to the pool set up in the call (2028) or a stop of the setup (`ColdStop`), then the same for the rebased call.
+- `launch_joined_cold`: in a process with no pool, first to the pool set up in the call (2028) or a stop of the setup (`Stp`), then the same for the rebased call.
 
 Premises that are not facts of the launch: the callees' contracts under a claim's run (`ClaimCallees`), `TABLE`'s alignment (`hal`), the read-only data and the links' static
 empty group quiet w.r.t. the pool (`hro`, `hgr`), and what the pool's environment reads (`hEr`).
@@ -195,9 +195,9 @@ structure AtLock (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : N
   rbx : reg warm.data .rbx = reg st.data .rbx
 
 /-- **From the launch to the lock in a process with no pool**: the pool's setup in the call. -/
-theorem launch_setup (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
+theorem launch_setup {Stp : MachineState → Prop} (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
     (L : LIn c s t yp p n es' bl own σ tb ob pg r st) {I : Image} {tls : BitVec 64} {off Si Sd : Nat} {line : BitVec 64 × Nat}
-    (hdk : DfKept) (hpool : PoolInitSpec c.rt Si tls off) (hSi : Si ≤ c.S + WalkMem.walkFrame) (C : ColdSite I c σ tls off line st.data.dmem)
+    (hinit : PoolInitIn Stp c.rt Si tls off) (hSi : Si ≤ c.S + WalkMem.walkFrame) (C : ColdSite I c σ tls off line st.data.dmem)
     (held : ColdHeld c σ tls line tb (bl ++ own) st.data.dmem) (hsd : Sd + drainFrame + 232 ≤ c.S + WalkMem.walkFrame)
     (hgr : ∀ ctrl : BitVec 64, WordAt st.data.dmem (c.ma + 696#64) 8 ctrl.toNat → WordAt st.data.dmem (c.ma + 704#64) 8 0 →
       ∀ q, InRange ctrl 16 q → Plain c σ tls line st.data.dmem q)
@@ -206,7 +206,7 @@ theorem launch_setup (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
       c.E.writes c.m0 q ∧ ¬ TableMem tb q ∧ ¬ c.E.reads (c.virt st.data.dmem) q ∧ ¬ Top.RoByte c q)
     (hEl : ∀ q, StartStatic q ∨ InRange (tls + addrOf scratchDtpoffLabel) scratchCellBytes q ∨ InRange (lineBlock line).1 (lineBlock line).2 q → c.E.writes c.m0 q)
     (hok : ∀ P σ' l' d', PoolHome c P σ' l' d' → c.E.Ok σ' (c.virt d') c.threads) :
-    Eventually (step1 Host.exe) (fun warm ↦ ColdStop warm ∨ ∃ σ1 pn p' wp,
+    Eventually (step1 Host.exe) (fun warm ↦ Stp warm ∨ ∃ σ1 pn p' wp,
       AtLock c s t yp p n es' bl own σ tb ob pg r tls off Sd line st σ1 pn p' wp warm) st := by
   have b := L.launch.base
   have so := L.sofar
@@ -215,7 +215,7 @@ theorem launch_setup (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
     have h1 : c.S + segRunFrame ≤ (rspOf c.m0).toNat := so.rtPre.1.1
     unfold segRunFrame at h1
     omega)
-  refine (cold_setup_std (Sd := Sd) hp hdk hpool C hF hR16 hSi (by omega) hit hwit b.at'.1 b.at'.2 b.df rfl).mono fun st1 h1 ↦ ?_
+  refine (cold_setup_std (Sd := Sd) hp hinit C hF hR16 hSi (by omega) hit hwit b.at'.1 b.at'.2 b.df rfl).mono fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨hpc1, hrsp1, hdf1, hbx1, hfr1, σ1, p', wp, home, main, fresh, src, scr, std, random, H⟩
   · exact .inl h1
   have hO := L.layout.objs_pos
@@ -263,9 +263,9 @@ theorem launch_setup (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
 /-- **The segments' dispatch in a process with no pool** (see the module's docstring): the pool's setup in the call, to the lock (2028), then the dispatch of the rebased call,
 whose first cut of the merge is the target. `hEl`: the pool's environment writes the statics of a thread's
 start, the dispatcher's `SCRATCH` and its line; `hEr`: it reads `TOPOLOGY` only. -/
-theorem launch_joined_cold {ks : Nat} (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k) (hps : Placed ExecuteRunClosure0.code ks)
+theorem launch_joined_cold {Stp : MachineState → Prop} {ks : Nat} (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k) (hps : Placed ExecuteRunClosure0.code ks)
     (L : LIn c s t yp p n es' bl own σ tb ob pg r st) (hcnt : CountsBy s) {I : Image} {tls : BitVec 64} {off Si Sd : Nat} {line : BitVec 64 × Nat}
-    (hdk : DfKept) (hpool : PoolInitSpec c.rt Si tls off) (hSi : Si ≤ c.S + WalkMem.walkFrame) (C : ColdSite I c σ tls off line st.data.dmem)
+    (hinit : PoolInitIn Stp c.rt Si tls off) (hSi : Si ≤ c.S + WalkMem.walkFrame) (C : ColdSite I c σ tls off line st.data.dmem)
     (held : ColdHeld c σ tls line tb (bl ++ own) st.data.dmem) (hSd : Sd = S + workerFrame) (hsd : Sd + drainFrame + 232 ≤ c.S + WalkMem.walkFrame)
     (hbud : c.rt.budget ≤ S) (hdr : DrainSpecMachine c.rt Sd (tls + addrOf workerIdDtpoffLabel) off)
     (hro : ∀ q, Top.RoByte c q → Plain c σ tls line st.data.dmem q)
@@ -279,10 +279,10 @@ theorem launch_joined_cold {ks : Nat} (hp : Placed ProverX64V3Clmul.Execute.Segm
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads)) (hal : (addrOf tableLabel).toNat % 8 = 0)
     (hcal : ∀ {σ1 pn warm}, c.At 2028 warm → (∀ b ∈ pn, b ∈ σ1.live ∧ b ∉ σ.live) →
       SetupStep c (fun q ↦ PoolWrites tls c.threads q ∨ InRange (tls + addrOf inTaskDtpoffLabel) 1 q) σ st.data.dmem σ1 warm.data.dmem → ClaimCallees (c.rebase σ1 pn) S) :
-    Eventually (step1 Host.exe) (fun warm ↦ ColdStop warm ∨ ∃ σ1 pn, (c.At 2028 warm ∧ (∀ b ∈ pn, b ∈ σ1.live ∧ b ∉ σ.live) ∧
+    Eventually (step1 Host.exe) (fun warm ↦ Stp warm ∨ ∃ σ1 pn, (c.At 2028 warm ∧ (∀ b ∈ pn, b ∈ σ1.live ∧ b ∉ σ.live) ∧
       SetupStep c (fun q ↦ PoolWrites tls c.threads q ∨ InRange (tls + addrOf inTaskDtpoffLabel) 1 q) σ st.data.dmem σ1 warm.data.dmem) ∧
       Eventually (step1 Host.exe) (fun st' ↦ JoinStop st' ∨ JoinedAt (c.rebase σ1 pn) s t yp p n es' bl own ob st.data.dmem st') warm) st := by
-  refine (launch_setup hp L hdk hpool hSi C held hsd hgr hit hwit hW hEl hok).mono fun st1 h ↦ h.imp_right fun ⟨σ1, pn, p', wp, h⟩ ↦
+  refine (launch_setup hp L hinit hSi C held hsd hgr hit hwit hW hEl hok).mono fun st1 h ↦ h.imp_right fun ⟨σ1, pn, p', wp, h⟩ ↦
     ⟨σ1, pn, ⟨h.at', h.new, h.step⟩, ?_⟩
   exact (lock_joined (c := c.rebase σ1 pn) (P := coldPlace σ1 tls p' wp off Sd) (l := coldLines line) hp hps h.launch hcnt h.pool h.wr (fun _ ↦ C.cold.loader.scratch) h.wit hSd hbud hdr (fun q hq ↦ h.quiet q (hro q hq))
     (fun ctrl h1 h2 q hq ↦ (h.quiet q (h.empty ctrl h1 h2 q hq)).1) (fun q hq ↦ h.pool.ctx.stat (.inl (.inl (hEr _ q hq)))) (h.rbx.trans hbx) hal

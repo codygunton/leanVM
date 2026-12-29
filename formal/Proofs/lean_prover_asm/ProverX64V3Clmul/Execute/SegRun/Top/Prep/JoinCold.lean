@@ -75,10 +75,10 @@ theorem LIn.fresh (L : LIn c s t yp p n es' bl own σ tb ob pg r st) (hpre : Ent
 
 /-- **The segments' dispatch in a process with no pool, to the join in the context after the setup.** `hR`: the call's read-only bytes; `hE`: the environment is
 `execute_once`'s; `hcal`: the callees of a claim, for that one context. -/
-theorem launch_joined_start {ks : Nat} {W : BitVec 64 → Prop} (hps : Placed ExecuteRunClosure0.code ks) (hcnt : CountsBy s) (hR : RoOff c) (hpre : EntryPre c) (hE : c.E = topoEnv W)
+theorem launch_joined_start {Stp : MachineState → Prop} {ks : Nat} {W : BitVec 64 → Prop} (hps : Placed ExecuteRunClosure0.code ks) (hcnt : CountsBy s) (hR : RoOff c) (hpre : EntryPre c) (hE : c.E = topoEnv W)
     (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
     (L : LIn c s t yp p n es' bl own σ tb ob pg r st) {I : Image} {off Si Sd : Nat} {line : BitVec 64 × Nat}
-    (hdk : DfKept) (hpool : PoolInitSpec c.rt Si (c.σ0.tls 0) off) (hSi : Si ≤ c.S + WalkMem.walkFrame) (C : ColdSite I c σ (c.σ0.tls 0) off line st.data.dmem)
+    (hinit : PoolInitIn Stp c.rt Si (c.σ0.tls 0) off) (hSi : Si ≤ c.S + WalkMem.walkFrame) (C : ColdSite I c σ (c.σ0.tls 0) off line st.data.dmem)
     (held : ColdHeld c σ (c.σ0.tls 0) line tb (bl ++ own) st.data.dmem) (hsd : Sd + drainFrame + 232 ≤ c.S + WalkMem.walkFrame)
     (hgr : ∀ ctrl : BitVec 64, WordAt st.data.dmem (c.ma + 696#64) 8 ctrl.toNat → WordAt st.data.dmem (c.ma + 704#64) 8 0 →
       ∀ q, InRange ctrl 16 q → Plain c σ (c.σ0.tls 0) line st.data.dmem q)
@@ -90,11 +90,11 @@ theorem launch_joined_start {ks : Nat} {W : BitVec 64 → Prop} (hps : Placed Ex
     (hSd : Sd = S + workerFrame) (hbud : c.rt.budget ≤ S) (hdr : DrainSpecMachine c.rt Sd (c.σ0.tls 0 + addrOf workerIdDtpoffLabel) off)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads)) (hal : (addrOf tableLabel).toNat % 8 = 0)
     (hcal : ∀ {P σ1 d1}, ColdStart I c P σ σ1 off line (bl ++ own) tb st.data.dmem d1 → ClaimCallees (coldCtx c P σ1 (coldLines line) (bl ++ own) tb d1) S) :
-    Eventually (step1 Host.exe) (fun warm ↦ ColdStop warm ∨ ∃ P σ1, c.At 2028 warm ∧ ColdStart I c P σ σ1 off line (bl ++ own) tb st.data.dmem warm.data.dmem ∧
+    Eventually (step1 Host.exe) (fun warm ↦ Stp warm ∨ ∃ P σ1, c.At 2028 warm ∧ ColdStart I c P σ σ1 off line (bl ++ own) tb st.data.dmem warm.data.dmem ∧
       Eventually (step1 Host.exe) (fun st' ↦ JoinStop st' ∨
         JoinedAt (coldCtx c P σ1 (coldLines line) (bl ++ own) tb warm.data.dmem) s t yp p n es' bl own ob st.data.dmem st') warm) st := by
   have hw : ∀ {q}, c.E.writes c.m0 q → W q := fun h ↦ by rwa [hE] at h
-  refine (launch_setup hp L hdk hpool hSi C held hsd hgr hit hwit hW hEl hok).mono fun st1 h ↦ h.imp_right fun ⟨σ1, pn, p', wp, h⟩ ↦ ?_
+  refine (launch_setup hp L hinit hSi C held hsd hgr hit hwit hW hEl hok).mono fun st1 h ↦ h.imp_right fun ⟨σ1, pn, p', wp, h⟩ ↦ ?_
   have K : ColdStart I c (coldPlace σ1 (c.σ0.tls 0) p' wp off Sd) σ σ1 off line (bl ++ own) tb st.data.dmem st1.data.dmem :=
     .of_setup L.sofar C h.stack h.step h.home h.main h.std h.random h.launch.launch.base.saved h.fresh h.src h.scr held hR hpre L.layout.objs_pos hE hoff
       L.launch.env.1.shared

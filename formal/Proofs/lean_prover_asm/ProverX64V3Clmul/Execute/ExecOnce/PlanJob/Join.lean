@@ -19,7 +19,7 @@ open ProverAsm.Contract.Prove (RtMove Source)
 open ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Statement.TranscriptTier (Region)
 open ProverAsm.Statement.Commit.X64 (Scratches)
-open ProverX64V3Clmul.DispKit (isNone_of_kept ColdStop)
+open ProverX64V3Clmul.DispKit (isNone_of_kept SetupStops)
 open ProverAsm.Runtime.X64.DispSite
 open ProverX64V3Clmul.Hints (GPowHdr TableMem)
 open ProverAsm.Model.Execute (RHint numberTask)
@@ -316,22 +316,22 @@ theorem plan_inline (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs c
     have hs : x ∈ initKr := (show ∀ x ∈ ([.rbx, .rbp, .r13] : List Reg64), x ∈ initKr by simp [initKr]) x hx
     exact (hrg1 x hx).trans (h.regs x hs)
 
-/-- **`Plan::new`'s dispatch** (244 to 381) at the real runtime, or a stop in `Stp`: a stop of the two setups, or of a
-claim (`StopsOk`). -/
+/-- **`Plan::new`'s dispatch** (244 to 381) at the real runtime, or a stop in `Stp`: a stop of the two setups (`hset`), or of a
+claim, which is in `Cs` (`StopsOk`). -/
 theorem plan_381 (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) (hdk : DfKept) {St Sp : Nat}
-    {Stp : MachineState → Prop} (hStp : ∀ st, ColdStop st → Stp st)
+    {Stp Cs : MachineState → Prop} (hset : SetupStops Stp rt tb off) (hcs : ∀ st, Cs st → Stp st)
     (hSt : St + 8 ≤ c.S) (hSp : Sp + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hpool : PoolInitSpec rt Sp tb off) (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st)
     (R0 : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) (hHq : ∀ q, H q → Hq q) (hrt : c.fr.RtNow (plainView r Hq) (eoBlks g hs bl) st.data) (hk : c.fr.Keeps st.data)
     (hH : EoHints c nc hs ctrl N (hintPtr c ctrl N)) (hM : HintMapAt R c.m0.dmem c.prog hs ctrl N) (hG : EoGot c nc hs (hintPtr c ctrl N)) (hro : EoPlanRo c)
-    (hvt : EoVt c) (hSd : Sd + drainFrame ≤ c.S) (hbud : rt.budget ≤ Sd + drainFrame) (hst : StopsOk Stp) (hd : DrainSpecMachine rt Sd cell off)
-    (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFn rt Sd tb' Stp) :
+    (hvt : EoVt c) (hSd : Sd + drainFrame ≤ c.S) (hbud : rt.budget ≤ Sd + drainFrame) (hst : StopsOk Cs) (hd : DrainSpecMachine rt Sd cell off)
+    (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFn rt Sd tb' Cs) :
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       At381 k rt c tb off (readyVocab tb cell off σs ms) (eoPlan c g hs.length) (eoLists nc hs) R r H st.data st') st := by
   have hS : 8 ≤ c.S := by omega
-  refine (plan_enter hp' he he2 hvn hdk hSt hSp htopo hpool hA R0).bind fun s1 h1 ↦ ?_
+  refine (plan_enter hset hp' he he2 hvn hdk hSt hSp htopo hpool hA R0).bind fun s1 h1 ↦ ?_
   rcases h1 with h1 | ⟨r1, H1, d1, T, E, ⟨hpc, h⟩ | ⟨p, wp, sc, M, t, A⟩⟩
-  · exact .done _ (.inl (hStp _ h1))
-  · exact plan_inline hp' he he2 hS hA R0 E hHq hrt hk hH hM hG hro (by omega) hL (hcl tb) hpc h
+  · exact .done _ (.inl h1)
+  · exact (plan_inline hp' he he2 hS hA R0 E hHq hrt hk hH hM hG hro (by omega) hL (hcl tb) hpc h).mono fun _ h' ↦ h'.imp_left (hcs _)
   have ag := eo_agree he R0 E A.st hHq hrt hk
   have hSl : ∀ q, (eoPlan c g hs.length).Slots 0 (eoPlan c g hs.length).tasks q → ¬ H1 q ∧ ¬ OnStk c q := fun q hq ↦ by
     have hin := slot_in hq
@@ -339,7 +339,7 @@ theorem plan_381 (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl
     exact ⟨(quiet_byte R0 E A.st a1 a2 a3 a4).2.2.2, a4⟩
   refine (plan_lock hp' he he2 hA R0 E hHq hrt hk hH hG hro hvt hSd hbud hst hd hcl A).bind fun s2 h2 ↦ ?_
   rcases h2 with h2 | ⟨σ1, l1, X⟩
-  · exact .done _ (.inl h2)
+  · exact .done _ (.inl (hcs _ h2))
   refine (clear_run hp' he hS E.real (site_378 he hA E A hSd (fun q hq ↦ (hSl q hq).2) X)).mono fun s3 ⟨a1, a2, a3, a4, a5, a6⟩ ↦ .inr ⟨a1, a2, a3, fun x hx ↦ (a4 x hx).trans ?_, ?_⟩
   · show d1.regs.get64 x = st.data.regs.get64 x
     rw [E.regs]

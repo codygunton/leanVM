@@ -31,7 +31,7 @@ open ProverAsm.Contract.Prove
 open ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Model.Execute
 open ProverAsm.Model.End
-open ProverX64V3Clmul.DispKit (ColdStop)
+open ProverX64V3Clmul.DispKit (ColdStop SetupStops)
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
 open ProverX64V3Clmul.Execute.ExecOnce.PlanJob
 open ProverX64V3Clmul.Execute.SegWalk (ExecErrorNewAllocSpec)
@@ -104,7 +104,7 @@ theorem onceStop_ok [Host] : StopsOk OnceStop := by
 variable [Host] {tb cell : BitVec 64} {off : Nat} {σs : RtState} {ms : MachineData} {w0 : DataMem}
   {Z : BitVec 64 → Prop} {σ0 σ : RtState} {m0 m : MachineData} {PR : ProgramRepr} {rt : Runtime} {S n : Nat}
   {H : BitVec 64 → Prop} {x : Input} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {seg : Bool}
-  {k St Sp Sd : Nat} {Stp : MachineState → Prop}
+  {k St Sp Sd : Nat} {Stp Cs : MachineState → Prop}
 
 omit [Host] in
 /-- What the plan's proof takes of the program's size and its hints' number. -/
@@ -214,8 +214,8 @@ theorem dispatch_of_entry {V : ExecVocab} (hpl : Placed code k)
     (h : ExecuteOncePre V Z σ0 m0 PR rt (S + frameSize) σ H x program bl seg m)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0)
     (hP : ProgramLaws PR) (hN : NameLaw PR) (hmf : program.decoded.mainFrame < maxCells)
-    (hnm : (program.decoded.witness.map (·.1)).Nodup) (hStp : ∀ st, ColdStop st → Stp st) (hst : StopsOk Stp)
-    (hD : PlanSite Stp rt (onceCall V rt S σ H program m) σ tb cell off St Sp Sd)
+    (hnm : (program.decoded.witness.map (·.1)).Nodup) (hset : SetupStops Stp rt tb off) (hcs : ∀ st, Cs st → Stp st) (hst : StopsOk Cs)
+    (hD : PlanSite Cs rt (onceCall V rt S σ H program m) σ tb cell off St Sp Sd)
     (hfmt : TwiceFormatSpec (plainRt rt V.Sh) S) (hnew : ExecErrorNewAllocSpec (plainRt rt V.Sh) S)
     (htls : TlsGetAddrSpec rt S tb) (L : OnceLib (plainRt rt V.Sh) S)
     (hlink : ∀ r Hq Lb d, (onceCall V rt S σ H program m).fr.RtNow (plainView r Hq) Lb d →
@@ -249,7 +249,7 @@ theorem dispatch_of_entry {V : ExecVocab} (hpl : Placed code k)
     · have hi' : i < (program.decoded.witness.map (·.1)).length := hi
       have := (hnm.getElem?_inj (Nat.lt_trans hj hi')).mp hE
       omega
-  · exact .done _ (.inl (hStp _ (.inl a1)))
+  · exact .done _ (.inl (hset.alloc _ a1))
   have hmap : ∀ q, (InRange (reg m .rsi) 216 q ∨ InRegions bl q) → (m.dmem.get? q).isSome := fun q hq ↦ by
     rcases hq with hq | ⟨b, hb, hq⟩
     · obtain ⟨j, hj, rfl⟩ := range_exists hq
@@ -261,7 +261,7 @@ theorem dispatch_of_entry {V : ExecVocab} (hpl : Placed code k)
     · exact h.progGot.at_byte hq
     · exact (h.rt.2.2.2.2.1.2.1 b (h.blLive b hb)).at_byte hq
   have hcnt : (program.decoded.hints.flatMap (·.2)).length < 2 ^ 32 := (seed_sizes hsp hv hmf).1
-  exact (dispatch_381 (σs := σs) (ms := ms) hpl he he2 hD.lab hD.vtNw L.df hStp hD.roomT hD.roomP hD.topo hD.pool rfl
+  exact (dispatch_381 (σs := σs) (ms := ms) hpl he he2 hD.lab hD.vtNw L.df hset hcs hD.roomT hD.roomP hD.topo hD.pool rfl
     hD.img hro hmap hgot hM hcnt hD.plan hD.vt hD.roomD hD.budget hst hD.drain hD.lone hD.clos hlink a1).mono
     fun s2 a2 ↦ a2.imp_right fun ⟨b1, E, ph, hx, hp, T, hT, ht⟩ ↦ ⟨_, b1, E, ph, _, T, hx, hp, hT, ht⟩
 
@@ -279,8 +279,8 @@ theorem calls_of_entry (Q : MachineData → VecHdr → List Region → Prop) (hp
         EntrySeg (onceCall V rt S σ (HeldMem σ H) program { m with dmem := w })
           (program.decoded.compiled program.decoded.hints) program.decoded.witness wb hk lq ops)
     (hmf : program.decoded.mainFrame < maxCells) (hnm : (program.decoded.witness.map (·.1)).Nodup)
-    (hStp : ∀ st, ColdStop st → Stp st) (hst : StopsOk Stp)
-    (hD : PlanSite Stp rt (planCall tb cell off σs ms w0 rt S σ H program m h.histPre) σ tb cell off St Sp Sd)
+    (hset : SetupStops Stp rt tb off) (hcs : ∀ st, Cs st → Stp st) (hst : StopsOk Cs)
+    (hD : PlanSite Cs rt (planCall tb cell off σs ms w0 rt S σ H program m h.histPre) σ tb cell off St Sp Sd)
     (hX : ∀ q, ImgRw tb q → H q ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q)
     (hXO : ∀ q, OwnThread tb cell off q → ImgRw tb q) (hI : ImageHere proveImage n σ tb off m)
     (hfmt : ∀ Sh, TwiceFormatSpec (plainRt rt Sh) S) (hnew : ∀ Sh, ExecErrorNewAllocSpec (plainRt rt Sh) S)
@@ -303,7 +303,7 @@ theorem calls_of_entry (Q : MachineData → VecHdr → List Region → Prop) (hp
   have hXT : ∀ q, InTopo q → ImgRw tb q := fun q hq ↦
     hXS q (.inl (stat_ready (l := (topologyLabel, 24)) (by decide +kernel) hq))
   have h1 := h.preVocab hX
-  obtain ⟨ctrl, N, hM, hrun⟩ := dispatch_of_entry (σs := σs) (ms := ms) hpl h1 hsp hv hO hP hN hmf hnm hStp hst hD
+  obtain ⟨ctrl, N, hM, hrun⟩ := dispatch_of_entry (σs := σs) (ms := ms) hpl h1 hsp hv hO hP hN hmf hnm hset hcs hst hD
     (hfmt _) (hnew _) htls (L _) fun r Hq Lb d b1 b2 b3 ↦ heldLink_topo hI h.histPre hX hXS rfl rfl b1 b2 b3
   refine hrun.bind fun s2 a2 ↦ ?_
   rcases a2 with a2 | ⟨g, b1, E, ph, M, T, hx, hp, hT, ht⟩
@@ -335,7 +335,7 @@ theorem calls_of_entry (Q : MachineData → VecHdr → List Region → Prop) (hp
     (namesOk_of_shared h2 hP) rfl hlq
     (fun d hd ↦ listsAt_events hM (Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_left _ (by decide : 0 < 4))
       (Nat.lt_of_le_of_lt (hmFold_fits hcnt) (by decide))) hd.ev) hx2 hp2
-  exact hc.mono fun s3 a3 ↦ a3.elim (fun a3 ↦ .inl (hStp _ (.inl a3))) fun a3 ↦
+  exact hc.mono fun s3 a3 ↦ a3.elim (fun a3 ↦ .inl (hset.alloc _ a3)) fun a3 ↦
     .inr ⟨(atTopo m s2.data.dmem).dmem, T, hk, wb, h2, ht2, hT, hout, hb, hS.live, hl, a3⟩
 
 #guard_axioms onceStop_ok

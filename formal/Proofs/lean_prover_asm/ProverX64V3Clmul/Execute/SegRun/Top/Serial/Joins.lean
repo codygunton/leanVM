@@ -144,18 +144,21 @@ theorem launch_warm (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs
 
 /-- **From the launch (2006) to the workers' join, in a process with no pool**: first to the end of this dispatch's setup (2028), and
 only before it a stop of the setup; from there to the join, of the context that starts there. -/
-theorem launch_cold (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s) (L : Prep.LIn c s t yp p n es bl own σ tb ob pg r st)
+theorem launch_cold (h2 : SetupStops Stop c.rt tls off) (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s) (L : Prep.LIn c s t yp p n es bl own σ tb ob pg r st)
     (C : ColdSite I c σ (c.σ0.tls 0) off line st.data.dmem) (hoff : ColdOff I c (c.σ0.tls 0) line tb (bl ++ own))
     (hwr : ∀ q, ColdWr (c.σ0.tls 0) c.threads off line q → c.E.writes c.m0 q)
     (hwit : WordAt st.data.dmem (c.R + BitVec.ofNat 64 64) 8 (itOf c).toNat) (hclear : WordAt st.data.dmem (itOf c) 1 0)
     (hls : ExecOnce.LinksStatic st.data.dmem c.ma)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (SegRun.outBytes * segmentCount n c.threads)) :
-    Eventually (step1 Host.exe) (fun warm ↦ ColdStop warm ∨ ∃ (P : PoolPlace) (σ1 : RtState), c.At 2028 warm ∧
+    Eventually (step1 Host.exe) (fun warm ↦ Stop warm ∨ ∃ (P : PoolPlace) (σ1 : RtState), c.At 2028 warm ∧
       ColdStart I c P σ σ1 off line (bl ++ own) tb st.data.dmem warm.data.dmem ∧
         Eventually (step1 Host.exe) (fun st' ↦ Prep.JoinStop st' ∨ Joined (coldCtx c P σ1 (coldLines line) (bl ++ own) tb warm.data.dmem) s st') warm) st := by
   obtain ⟨W, hE⟩ := F.env
   obtain ⟨ks, hps⟩ := F.closure
   obtain ⟨Si, hSi, hinit⟩ := F.init
+  replace hinit : PoolInitIn Stop c.rt Si (c.σ0.tls 0) off := by
+    rw [L0.finish.tls] at hinit ⊢
+    exact h2.poolIn L0.merge.df hinit
   have so := L.sofar
   have hline : ∀ q, InRange (lineBlock line).1 (lineBlock line).2 q → c.E.writes c.m0 q := fun q hq ↦ hwr q (.inr (.inr (.inr hq)))
   have hro : ∀ q, RoByte c q → Top.Plain c σ (c.σ0.tls 0) line st.data.dmem q := fun q hq ↦ ro_plain so L0.finish.ro hline hq
@@ -174,7 +177,7 @@ theorem launch_cold (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs
     · exact hwr q (.inr (.inl hq))
     · exact hwr q (.inr (.inr (.inl (by rw [scratchCell_obj C.cold.loader.scratch]; exact hq))))
     · exact hline q hq
-  refine (Prep.launch_joined_start hps hs.counts L0.finish.ro L0.join.lib.pre hE L0.join.lib.placed L L0.merge.df hinit hSi C held F.room
+  refine (Prep.launch_joined_start hps hs.counts L0.finish.ro L0.join.lib.pre hE L0.join.lib.placed L hinit hSi C held F.room
     (fun ctrl h1 h2 q hq ↦ hro q (hls.ro ctrl h1 h2 q hq)) hclear hwit hW hEl L0.finish.scr (fun _ _ _ _ h ↦ by rw [hE]; exact h.env_ok _) rfl F.budget F.drain
     hbx F.table fun K ↦ (F.cold K).claim).mono fun _ h ↦ h.imp_right fun ⟨P, σ1, h2028, K, h⟩ ↦ ⟨P, σ1, h2028, K, h.mono fun _ h ↦ h.imp_right (·.joined hls)⟩
 
@@ -182,8 +185,8 @@ end
 
 /-- **A dispatch, from `Ready` (1873) to the workers' join (2131)**, or a stop. With the pool set up, the join is of the call `c`. Else the dispatch goes from its launch
 (2006) to the end of its setup (2028), or to a stop of the setup, which can occur only before 2028; from there on to the join, of the context that starts at 2028. -/
-theorem ready_joined {tls cell : BitVec 64} {Sd : Nat} (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s) (h : Face1873 c s st) :
-    Eventually (step1 Host.exe) (fun st1 ↦ Prep.JoinStop st1 ∨ Joined c s st1 ∨ ColdStop st1 ∨
+theorem ready_joined {tls cell : BitVec 64} {Sd : Nat} (h2 : SetupStops Stop c.rt tls off) (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s) (h : Face1873 c s st) :
+    Eventually (step1 Host.exe) (fun st1 ↦ Prep.JoinStop st1 ∨ Joined c s st1 ∨ Stop st1 ∨
       ∃ (I : Image) (P : PoolPlace) (σ σ1 : RtState) (line : BitVec 64 × Nat) (lv : List Region) (tb : Option GPowHdr) (launch : MachineState),
         c.At 2006 launch ∧ c.At 2028 st1 ∧ ColdStart I c P σ σ1 off line lv tb launch.data.dmem st1.data.dmem ∧
           Eventually (step1 Host.exe) (fun st' ↦ Prep.JoinStop st' ∨ Joined (coldCtx c P σ1 (coldLines line) lv tb st1.data.dmem) s st') st1) st := by
@@ -200,18 +203,18 @@ theorem ready_joined {tls cell : BitVec 64} {Sd : Nat} (L0 : CallLib c tls cell 
     replace C := C.withOff ho
     have hwr : ∀ q, ColdWr (c.σ0.tls 0) c.threads off line q → c.E.writes c.m0 q := fun q hq ↦ hl q (hq.imp_right (Or.imp_right (Or.imp_left fun h ↦
       scratchCell_off ho (c.σ0.tls 0) ▸ h)))
-    exact (launch_cold L0 F hs L C hoff hwr hP1.inTask (hP1.clear hr) (hP1.links hr) hbx).mono fun st' h ↦
+    exact (launch_cold h2 L0 F hs L C hoff hwr hP1.inTask (hP1.clear hr) (hP1.links hr) hbx).mono fun st' h ↦
       .inr (.inr (h.imp_right fun ⟨P, σ1, h2028, K, h⟩ ↦ ⟨I, P, σ, σ1, line, _, tb, st1, hLa.base.at', h2028, K, h⟩))
 
 /-- **`Joins` for a family `G`** that has the context after each setup (`hcold`). -/
 theorem joins_of {tls cell : BitVec 64} {Sd : Nat} (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (hF : ∀ {c}, G c → LaunchLib c off S) (hI : ∀ s, I s → LoopBy s)
     (hcold : ∀ {c I P σ σ1 line lv tb d d1}, G c → ColdStart I c P σ σ1 off line lv tb d d1 → G (coldCtx c P σ1 (coldLines line) lv tb d1))
-    (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : ∀ st, ColdStop st → Stop st) : Joins G I Stop := fun {c _ _} hc hs h ↦
-  (ready_joined (hG hc) (hF hc) (hI _ hs) h).bind fun st1 h ↦ by
+    (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : ∀ {c}, G c → SetupStops Stop c.rt tls off) : Joins G I Stop := fun {c _ _} hc hs h ↦
+  (ready_joined (h2 hc) (hG hc) (hF hc) (hI _ hs) h).bind fun st1 h ↦ by
     rcases h with h | h | h | ⟨I, P, σ, σ1, line, lv, tb, launch, -, -, K, h⟩
     · exact .done _ (.inl (h1 _ h))
     · exact .done _ (.inr ⟨c, hc, h⟩)
-    · exact .done _ (.inl (h2 _ h))
+    · exact .done _ (.inl h)
     · exact h.mono fun st' h ↦ h.imp (h1 _) fun h ↦ ⟨_, hcold hc K, h⟩
 
 /-- **The loop head's bounds** hold again after each pass that goes on. -/
@@ -224,15 +227,15 @@ abbrev Calls (e : Ctx) (tls cell : BitVec 64) (off Sd S : Nat) (c : Ctx) : Prop 
 
 /-- **`Joins` for the calls that come of `e`**: these have the context after each setup. `hla`, `hbl`: facts of `e`'s start. -/
 theorem joins_libs {e : Ctx} {tls cell : BitVec 64} {Sd : Nat} (hla : LiveApart e.σ0 e.m0.dmem) (hbl : ∀ b ∈ e.bl0, b ∈ e.σ0.live) (hI : ∀ s, I s → LoopBy s)
-    (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : ∀ st, ColdStop st → Stop st) : Joins (Calls e tls cell off Sd S) I Stop :=
-  joins_of (·.2.1) (·.2.2) hI (fun h K ↦ ⟨K.later h.1 hla hbl, h.2.1.cold K, h.2.2.cold K⟩) h1 h2
+    (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : SetupStops Stop e.rt tls off) : Joins (Calls e tls cell off Sd S) I Stop :=
+  joins_of (·.2.1) (·.2.2) hI (fun h K ↦ ⟨K.later h.1 hla hbl, h.2.1.cold K, h.2.2.cold K⟩) h1 fun h ↦ h.1.rt ▸ h2
 
 /-- **`segments::run`**, from its entry to its epilogue (4843), or to a stop, whatever the state of the process's pool: from what one call takes. The call `c'` that returns
 is `c`, or `c` from the end of the pool's setup on (`Later c c'`): the same code, plan, program, threads and start `x0`, `es0` of the model's run, and `c`'s registers and
 return address, so `AtRet c'` is about `c`'s result and `c`'s run. Of the runtime where `c'` starts: `Later.move` (it and memory changed only as `c` may change them),
 `Later.main`, `Later.blocks` (the objects' blocks), `Later.table` and `Later.tableAt` (`TABLE`). -/
 theorem segRun_libs {tls cell : BitVec 64} {S0 Sd : Nat} (L : CallLib c tls cell off Sd) (F : LaunchLib c off S) (h1 : ∀ st, Prep.JoinStop st → Stop st)
-    (h2 : ∀ st, ColdStop st → Stop st) (hpre : Leave.StartPre c) (hc : Contracts c.rt S0 tls cell off) (hS : S0 ≤ c.S)
+    (h2 : SetupStops Stop c.rt tls off) (hpre : Leave.StartPre c) (hc : Contracts c.rt S0 tls cell off) (hS : S0 ≤ c.S)
     (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) (hx : LoopBy c.x0) (hx' : ShortBy c.x0) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ c', Calls c tls cell off Sd S c' ∧ AtRet c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩ :=
   have so := Leave.Sofar.entry hpre

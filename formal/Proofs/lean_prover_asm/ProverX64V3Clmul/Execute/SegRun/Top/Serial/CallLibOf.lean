@@ -38,7 +38,7 @@ theorem CallLib.of_contracts (J : JoinLib c) (W : WalkMemSpec c.K c.rt c.S) (hR 
 /-- **`segments::run`**, from its entry to its epilogue (4843), or to a stop: with a pool, or with none and one dispatch that sets it up.
 The call `c'` that returns is the same call (`Later c c'`, see `segRun_libs`). -/
 theorem segRun_of_contracts {S : Nat} {Stop : MachineState → Prop} (L : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hR : RuntimeContracts c.rt S0 Sw tls cell off)
-    (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : ∀ st, ColdStop st → Stop st) (hS : S0 ≤ c.S) (hpre : Leave.StartPre c)
+    (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : SetupStops Stop c.rt tls off) (hS : S0 ≤ c.S) (hpre : Leave.StartPre c)
     (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) (hx : LoopBy c.x0) (hx' : ShortBy c.x0) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ c', Calls c tls cell off Sd S c' ∧ AtRet c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩ :=
   segRun_libs L F h1 h2 hpre hR.1 hS hpool hx hx'

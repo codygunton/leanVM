@@ -30,7 +30,7 @@ open ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Model.Execute
 open ProverAsm.Model.End
 open ProverAsm.Model.End.Repr (shimRepr)
-open ProverX64V3Clmul.DispKit (ColdStop)
+open ProverX64V3Clmul.DispKit (SetupStops)
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
 open ProverX64V3Clmul.Execute.SegWalk (ExecErrorNewAllocSpec)
 open ProverX64V3Clmul.Execute.WalkMem (fixedKit rowsHeld WalkMemPre walkFrame)
@@ -99,7 +99,7 @@ private theorem plan_noWrap {b : BitVec 64} (h : NoWrap b (frameSize + 8)) : NoW
 variable [Host] {tb cell : BitVec 64} {off : Nat} {σs : RtState} {ms : MachineData} {Z : BitVec 64 → Prop}
   {σ0 σ r : RtState} {m0 m : MachineData} {rt : Runtime} {S n : Nat} {H Hq : BitVec 64 → Prop} {x : Input}
   {p : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {seg : Bool} {k ke ks St Sp Sd : Nat}
-  {Stp : MachineState → Prop} {d w : DataMem}
+  {Stp Cs : MachineState → Prop} {d w : DataMem}
 
 /-- `segments::run`'s label is at its place. -/
 private theorem segRun_at (h : Placed SegmentsRun.code ks) : Kraken.label! segRunLabel = Host.addrOf ks := by
@@ -168,8 +168,8 @@ theorem seed_end (hpl : Placed code k) (hke : Placed ExecuteMem.code ke)
       b ∈ (view σ (HeldMem σ H) fun _ ↦ False).live)
     (hmf : p.decoded.mainFrame < maxCells) (hnm : (p.decoded.witness.map (·.1)).Nodup)
     (hTa : WordAt m.dmem (addrOf gPowTablesLabel + 48#64) 4 0)
-    (hStp : ∀ st, ColdStop st → Stp st) (hst : StopsOk Stp)
-    (hD : PlanSite Stp rt (planCall tb cell off σs ms m.dmem rt (S + segRunFrame) σ H p m h.histPre) σ tb cell off St Sp
+    (hset : SetupStops Stp rt tb off) (hcs : ∀ st, Cs st → Stp st) (hst : StopsOk Cs)
+    (hD : PlanSite Cs rt (planCall tb cell off σs ms m.dmem rt (S + segRunFrame) σ H p m h.histPre) σ tb cell off St Sp
       Sd)
     (hX : ∀ q, ImgRw tb q → H q ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q) (hXO : ∀ q, OwnThread tb cell off q → ImgRw tb q)
     (hI : ImageHere proveImage n σ tb off m) (hfmt : ∀ Sh, TwiceFormatSpec (plainRt rt Sh) (S + segRunFrame))
@@ -211,7 +211,7 @@ theorem seed_end (hpl : Placed code k) (hke : Placed ExecuteMem.code ke)
     exact hn ▸ witSrc_seed (c := onceCall V rt (S + segRunFrame) σ (HeldMem σ H) p { m with dmem := w }) (fun b hb ↦ by
       have hb : b ∈ elemsBlocks w (reg m .rdx) 0 p.decoded.witness.length := hn ▸ hb
       exact (h.rt.2.2.1.2.2 b (mem_view.mp (hel b (e ▸ hb))).1).2.1) rfl hsl
-  refine (seed_run hpl h hsp hv hO hCl hC hP hlive hvec (fun b hb ↦ ⟨hel b hb, hbuf ▸ List.not_mem_nil⟩) hws hmf hnm hStp hst hD hX hXO hI hfmt hnew htls L hte henv
+  refine (seed_run hpl h hsp hv hO hCl hC hP hlive hvec (fun b hb ↦ ⟨hel b hb, hbuf ▸ List.not_mem_nil⟩) hws hmf hnm hset hcs hst hD hX hXO hI hfmt hnew htls L hte henv
     hvi).mono fun st a ↦ a.imp_right fun ⟨w, T, r, t, Hq, _, _, b1, hb, _, _, _, hc⟩ ↦ ⟨T, r, t, tables_same b1 hTa, ?_⟩
   rw [← hn] at hc
   exact endAt_of (c := callOf rt (S + segRunFrame) σ p m)

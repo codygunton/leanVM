@@ -17,7 +17,7 @@ namespace ProverX64V3Clmul.Execute.SegRun.Top
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.Runtime
 open ProverAsm.Contract.Prove.EntryImage
 open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame segRunRoRegions)
-open ProverX64V3Clmul.DispKit (ColdStop)
+open ProverX64V3Clmul.DispKit (ColdStop poolInit_cold)
 open ProverX64V3Clmul.Pool.FinishCall (RtReach inRange_first live_mapped)
 open ProverX64V3Clmul.Trace.Append (not_own_of_live)
 open ProverX64V3Clmul.Hints (GPowHdr TableMem DlogTableAt)
@@ -163,7 +163,7 @@ theorem seg_cold {I : Image} {k n Si : Nat} (hp : NativeRustcX64.Placed ProverX6
             SameOutside e d2 (InRange P.p poolBytes)) ∧
           ∀ {lv' tb'}, (∀ b ∈ lv', ¬ SiteNeeds (site (c.rebase σ1 pn) P σ' l' st'.data.dmem) b) →
             (∀ q, TableMem tb' q → Quiet (site (c.rebase σ1 pn) P σ' l' st'.data.dmem) q) → AtSite (c.rebase σ1 pn) P σ' l' tb' lv' st'.data.dmem)) st := by
-  refine (cold_setup_src (Sd := Sd) hp hdk hpool h hF hal hSi (by omega) hit hwit hpc hrsp hdf hmem).bind fun st1 h1 ↦ ?_
+  refine (cold_setup_src (Sd := Sd) hp (poolInit_cold hdk hpool) h hF hal hSi (by omega) hit hwit hpc hrsp hdf hmem).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨hpc1, hrsp1, hdf1, hbx1, hfr1, σ1, p, wp, home, main, fresh, src, -, H⟩
   · exact .done _ (.inl h1)
   have word : ∀ {o v : Nat}, o + 8 ≤ 2448 → WordAt d (c.R + BitVec.ofNat 64 o) 8 v → WordAt st1.data.dmem (c.R + BitVec.ofNat 64 o) 8 v :=

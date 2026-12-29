@@ -5,7 +5,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Rebase
 public import ProverX64V3Clmul.Execute.SegRun.Top.SiteMove
 public import ProverX64V3Clmul.Pool.SegRun.ColdCode
 public import ProverX64V3Clmul.Pool.SegRun.Dispatch
-public import ProverX64V3Clmul.Runtime.SetupStop
+public import ProverX64V3Clmul.Runtime.SetupStopIn
 import ProverAsm.Commit.X64.Keep.PubFlag
 import ProverAsm.Heavy
 
@@ -13,7 +13,7 @@ import ProverAsm.Heavy
 # The segments' dispatch sets the pool up (x86-64)
 
 `cold_setup`: from the site's start (`2006`) with two threads or more and no pool, through the call of `POOL`'s setup (`2027` to `4380`), to the
-dispatch lock (`2028`), with the pool that the setup made at home in the call. The only stops are those of the setup (`ColdStop`).
+dispatch lock (`2028`), with the pool that the setup made at home in the call. The only stops are those of the setup (`Stp`, `ColdStop`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top
@@ -120,12 +120,12 @@ theorem headPlace (h : ColdSite I c σ tb off line d) (hF : FrameFit (c.S + Walk
 end ColdSite
 
 /-- **`cold_setup_src`, and std's and the random tables' statics there.** -/
-theorem cold_setup_std {k : Nat} (hp : NativeRustcX64.Placed code k) (hdk : DfKept) (hpool : PoolInitSpec c.rt Si tb off)
+theorem cold_setup_std {Stp : MachineState → Prop} {k : Nat} (hp : NativeRustcX64.Placed code k) (hinit : PoolInitIn Stp c.rt Si tb off)
     (h : ColdSite I c σ tb off line d) (hF : FrameFit (c.S + WalkMem.walkFrame) c.R) (hal : c.R.toNat % 16 = 0) (hSi : Si ≤ c.S + WalkMem.walkFrame)
     (h16 : 8 ≤ c.S + WalkMem.walkFrame)
     (hit : WordAt d (tb + addrOf inTaskDtpoffLabel) 1 0) (hwit : WordAt d (c.R + BitVec.ofNat 64 64) 8 (tb + addrOf inTaskDtpoffLabel).toNat)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2006)) (hrsp : reg st.data .rsp = c.R) (hdf : st.data.df = false) (hmem : st.data.dmem = d) :
-    Eventually (step1 Host.exe) (fun st' ↦ ColdStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       (st'.pc = Host.addrOf (k + 2028) ∧ reg st'.data .rsp = c.R ∧ st'.data.df = false ∧ reg st'.data .rbx = reg st.data .rbx ∧
         (∀ o < 2448, st'.data.dmem.get? (c.R + BitVec.ofNat 64 o) = d.get? (c.R + BitVec.ofNat 64 o)) ∧
         ∃ σ' p wp, PoolHome c (coldPlace σ' tb p wp off Sd) σ' (coldLines line) st'.data.dmem ∧ σ'.tls 0 = tb ∧
@@ -169,9 +169,9 @@ theorem cold_setup_std {k : Nat} (hp : NativeRustcX64.Placed code k) (hdk : DfKe
   have p12 : ∀ i < 12, InRange (addrOf poolLabel) 16 (addrOf poolLabel + BitVec.ofNat 64 i) := fun i hi ↦ by
     have := (inRange_ofLt hi : InRange (addrOf poolLabel) 12 _)
     exact Nat.lt_of_lt_of_le this (by decide)
-  refine (init_step (Stp := ColdStop) (P := PoolInitPre c.rt Si σ c.threads tb off)
+  refine (init_step (Stp := Stp) (P := PoolInitPre c.rt Si σ c.threads tb off)
     (Q := fun m m' ↦ (∃ σ' p wp, PoolInitPost c.rt Si off σ c.threads m m' σ' p wp) ∧ m'.df = false) hp
-    sIc_run sIc_ok sJc_run sJc_ok (poolInit_cold hdk hpool σ c.threads)
+    sIc_run sIc_ok sJc_run sJc_ok (hinit σ c.threads)
     (fun m m' hq q hin hqm ↦ by
       obtain ⟨⟨_, _, _, hq⟩, -⟩ := hq
       exact hq.1.keptOff q (h.stack (fr hin)).2.1 hqm) (by decide) fnw hpc1 (by rw [e16]; exact hrsp1)
@@ -276,12 +276,12 @@ theorem cold_setup_std {k : Nat} (hp : NativeRustcX64.Placed code k) (hdk : DfKe
         rt := ⟨hpost.1.2.1, hpost.1.2.2.1, hpost.1.2.2.2.2.2.1⟩ }
 
 /-- **`cold_setup`, and where the scratches' bytes come from** (`ScrSrc`). -/
-theorem cold_setup_src {k : Nat} (hp : NativeRustcX64.Placed code k) (hdk : DfKept) (hpool : PoolInitSpec c.rt Si tb off)
+theorem cold_setup_src {Stp : MachineState → Prop} {k : Nat} (hp : NativeRustcX64.Placed code k) (hinit : PoolInitIn Stp c.rt Si tb off)
     (h : ColdSite I c σ tb off line d) (hF : FrameFit (c.S + WalkMem.walkFrame) c.R) (hal : c.R.toNat % 16 = 0) (hSi : Si ≤ c.S + WalkMem.walkFrame)
     (h16 : 8 ≤ c.S + WalkMem.walkFrame)
     (hit : WordAt d (tb + addrOf inTaskDtpoffLabel) 1 0) (hwit : WordAt d (c.R + BitVec.ofNat 64 64) 8 (tb + addrOf inTaskDtpoffLabel).toNat)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2006)) (hrsp : reg st.data .rsp = c.R) (hdf : st.data.df = false) (hmem : st.data.dmem = d) :
-    Eventually (step1 Host.exe) (fun st' ↦ ColdStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       (st'.pc = Host.addrOf (k + 2028) ∧ reg st'.data .rsp = c.R ∧ st'.data.df = false ∧ reg st'.data .rbx = reg st.data .rbx ∧
         (∀ o < 2448, st'.data.dmem.get? (c.R + BitVec.ofNat 64 o) = d.get? (c.R + BitVec.ofNat 64 o)) ∧
         ∃ σ' p wp, PoolHome c (coldPlace σ' tb p wp off Sd) σ' (coldLines line) st'.data.dmem ∧ σ'.tls 0 = tb ∧
@@ -290,7 +290,7 @@ theorem cold_setup_src {k : Nat} (hp : NativeRustcX64.Placed code k) (hdk : DfKe
             ProverAsm.Statement.Commit.X64.InRegions ((setUpScratches σ' off line).regions c.threads) q → ColdSrc σ d tb line q) ∧
           (∀ q, ProverAsm.Statement.Commit.X64.InRegions ((setUpScratches σ' off line).regions c.threads) q → ScrSrc σ d tb line q) ∧
           SetupStep c (fun q ↦ PoolWrites tb c.threads q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q) σ d σ' st'.data.dmem)) st :=
-  (cold_setup_std (Sd := Sd) hp hdk hpool h hF hal hSi h16 hit hwit hpc hrsp hdf hmem).mono fun _ h ↦
+  (cold_setup_std (Sd := Sd) hp hinit h hF hal hSi h16 hit hwit hpc hrsp hdf hmem).mono fun _ h ↦
     h.imp_right fun ⟨a1, a2, a3, a4, a5, σ', p, wp, b1, b2, b3, b4, b5, _, _, H⟩ ↦ ⟨a1, a2, a3, a4, a5, σ', p, wp, b1, b2, b3, b4, b5, H⟩
 
 /-- **The segments' dispatch sets the pool up**: `cold_setup_src` without the source of the scratches' bytes. -/
@@ -307,7 +307,7 @@ theorem cold_setup {k : Nat} (hp : NativeRustcX64.Placed code k) (hdk : DfKept) 
           (∀ q, PoolBytes σ' c.threads p wp (tb + addrOf workerIdDtpoffLabel) σ'.tls st'.data.dmem q ∨
             ProverAsm.Statement.Commit.X64.InRegions ((setUpScratches σ' off line).regions c.threads) q → ColdSrc σ d tb line q) ∧
           SetupStep c (fun q ↦ PoolWrites tb c.threads q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q) σ d σ' st'.data.dmem)) st :=
-  (cold_setup_src (Sd := Sd) hp hdk hpool h hF hal hSi h16 hit hwit hpc hrsp hdf hmem).mono fun _ h' ↦ h'.imp_right
+  (cold_setup_src (Sd := Sd) hp (poolInit_cold hdk hpool) h hF hal hSi h16 hit hwit hpc hrsp hdf hmem).mono fun _ h' ↦ h'.imp_right
     fun ⟨a1, a2, a3, a4, a5, σ', p, wp, b1, b2, b3, b4, _, b6⟩ ↦ ⟨a1, a2, a3, a4, a5, σ', p, wp, b1, b2, b3, b4, b6⟩
 
 end

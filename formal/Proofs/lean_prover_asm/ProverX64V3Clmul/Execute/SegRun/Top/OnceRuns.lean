@@ -46,8 +46,8 @@ variable [Host] {Stp : MachineState → Prop} {rt : Runtime} {S Sr off Sd Sc : N
 
 /-- **The runs of `segments::run`**, from its callees' contracts. `h1`, `h2`: the stops of a dispatch and of the pool's setup are the caller's; `hc`, `hS`: the C library, at
 the dispatcher's thread pointer `tb` (`hcell`). -/
-theorem onceRuns_of_libs (h1 : ∀ st, Prep.JoinStop st → Stp st) (h2 : ∀ st, ColdStop st → Stp st) (hS : Sr ≤ S)
-    {tb : BitVec 64} (hcell : cell = tb + addrOf workerIdDtpoffLabel) (hc : Contracts rt Sr tb cell off) (hlib : OnceLibs rt S cell off Sd Sc σs ms KE) :
+theorem onceRuns_of_libs {tb : BitVec 64} (h1 : ∀ st, Prep.JoinStop st → Stp st) (h2 : SetupStops Stp rt tb off) (hS : Sr ≤ S)
+    (hcell : cell = tb + addrOf workerIdDtpoffLabel) (hc : Contracts rt Sr tb cell off) (hlib : OnceLibs rt S cell off Sd Sc σs ms KE) :
     OnceRuns (fun s ↦ LoopBy s ∧ ShortBy s) Stp rt S cell off σs ms KE := by
   intro R H e a1 a2 a3 a4 a5 hp hE
   obtain ⟨L, F⟩ := hlib R H e a1 a2 a3 a4 a5 hp hE
@@ -58,7 +58,10 @@ theorem onceRuns_of_libs (h1 : ∀ st, Prep.JoinStop st → Stp st) (h2 : ∀ st
     exact ⟨hs.1.pass hw hb, hs.2.pass hw hb⟩
   have J : Joins (OnceFam cell off Sd Sc σs ms H e) (fun s ↦ LoopBy s ∧ ShortBy s) Stp :=
     joins_of hG (fun h ↦ h.2.2) (fun s (h : LoopBy s ∧ ShortBy s) ↦ h.1) (fun h K ↦
-      ⟨h.1.elim fun _ hr ↦ ⟨_, hr.setup hE.pre.rt.2.2.1 (fun b hb ↦ (hE.pre.live b hb).1) hE.writes K⟩, h.2.1.cold K, h.2.2.cold K⟩) h1 h2
+      ⟨h.1.elim fun _ hr ↦ ⟨_, hr.setup hE.pre.rt.2.2.1 (fun b hb ↦ (hE.pre.live b hb).1) hE.writes K⟩, h.2.1.cold K, h.2.2.cold K⟩) h1 fun {c} h ↦ by
+      have hr : c.rt = rt := (h.1.elim fun _ hr ↦ hr.from.rt).trans a4
+      rw [hr, ht]
+      exact h2
   exact ⟨OnceFam cell off Sd Sc σs ms H e, fun c h ↦ ⟨h.1, h.2.1.join.lib.pre, h.2.1.join.lib.placed, h.2.1.join.lib.layout, h.2.1.finish.reads⟩,
     segRun_joins hG J (fun _ h ↦ h) (fun {c} _ ↦ keep c) (fun st h ↦ h1 st (.inl h)) ⟨hE.ready, L, F⟩ hE.pre (by rw [a4, ht]; exact hc)
       (a5 ▸ hS) hE.pool hE.loop⟩
@@ -68,7 +71,7 @@ theorem onceRuns_of_libs (h1 : ∀ st, Prep.JoinStop st → Stp st) (h2 : ∀ st
 theorem segRun_of_libs {tb : BitVec 64} {S0 k : Nat} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {H0 : BitVec 64 → Prop}
     (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code k) (hal : ∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0)
     (hroom : drainFrame + 232 ≤ S + WalkMem.walkFrame) (hv : ProverAsm.Statement.ValidInput x) (hsp : ProverX64V3Clmul.Shim.StartProgram x program)
-    (h1 : ∀ st, Prep.JoinStop st → Stp st) (h2 : ∀ st, ColdStop st → Stp st) (hS : Sr ≤ S)
+    (h1 : ∀ st, Prep.JoinStop st → Stp st) (h2 : SetupStops Stp rt tb off) (hS : Sr ≤ S)
     (hc : Contracts rt Sr tb (tb + addrOf workerIdDtpoffLabel) off)
     (hlib : OnceLibs rt S (tb + addrOf workerIdDtpoffLabel) off Sd Sc σs ms KE) : SegRunAtOnce Stp rt tb off S0 S x program σs H0 ms :=
   segRun_atOnce hp hal hroom ⟨loopBy_seed, ShortBy.start hv hsp⟩ (onceRuns_of_libs h1 h2 hS rfl hc hlib)

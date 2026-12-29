@@ -196,7 +196,7 @@ theorem segRun_once {Stp : MachineState → Prop} {S1 k : Nat} {x : ProverAsm.St
     (h : SegRunPlaced) (hx : ExtraPlaced) (hdf : DfKept) (hal : ∀ q ∈ ExecOnce.runRoData, (addrOf q.1).toNat % 16 = 0)
     (hal' : (addrOf ".LCPI195_0").toNat % 32 = 0) (htab : (addrOf Hints.tableLabel).toNat % 8 = 0) (h1 : S0 + 6128 ≤ Sc)
     (h2 : Sc + workerFrame ≤ Sw) (h3 : Sc + workerFrame + drainFrame + 232 ≤ S + walkFrame) (hv : ProverAsm.Statement.ValidInput x)
-    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (j1 : ∀ st, Prep.JoinStop st → Stp st) (j2 : ∀ st, DispKit.ColdStop st → Stp st) :
+    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (j1 : ∀ st, Prep.JoinStop st → Stp st) (j2 : DispKit.SetupStops Stp rt tb off) :
     ExecOnce.SegRunAtOnce Stp rt tb off S1 S x program σ0 H0 m0 :=
   segRun_of_libs (KE := fun _ _ _ _ ↦ True) hp hal (by omega) hv hsp j1 j2 (show S0 ≤ S by
     have h3 : Sc + 2096 + 128 + 232 ≤ S + 2688 := h3
