@@ -103,11 +103,11 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
   winsH : ∀ w ∈ c.a.windows, w.2 = 0 ∨ w.2 = c.a.height
   rowsLe : fillRows c.kind c.a.trace ≤ c.a.height
   keccakIn : c.kind = .keccak → 25 * c.a.height ≤ c.a.inputs.size
-  ctxAt : FillCtxAt c.m0.dmem c.ctx c.kind c.a
+  ctxAt : FillCtxAt32 c.m0.dmem c.ctx c.kind c.a
   winAt : WindowsAt c.m0.dmem c.wsl c.a.windows
   ctxNw : NoWrap c.ctx 96
   wslNw : NoWrap c.wsl (16 * c.n)
-  det : ∀ d, (∀ p, c.a.reads p → d.get? p = c.m0.dmem.get? p) → FillCtxAt d c.ctx c.kind c.a
+  det : ∀ d, (∀ p, c.a.reads p → d.get? p = c.m0.dmem.get? p) → FillCtxAt32 d c.ctx c.kind c.a
   ctxReads : ∀ i < 96, c.a.reads (off c.ctx i)
   wslReads : ∀ i < 16 * c.n, c.a.reads (off c.wsl i)
   selfReads : ∀ x, c.kind = .arith x → c.a.reads (reg c.m0 .rdi)

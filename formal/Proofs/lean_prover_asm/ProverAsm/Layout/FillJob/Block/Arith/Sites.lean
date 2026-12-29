@@ -102,7 +102,7 @@ variable [Kraken.Labels] {isXor : Bool} {B : Blk}
 theorem tf_x_lt (hpre : B.Pre (shape isXor)) {j s : Nat} {g : Nat → BitVec 64} {d : MachineData}
     (hT : TF isXor B j s g d) (n : Nat) : xOf isXor B j n < 2 ^ 32 := by
   obtain ⟨-, hra, hok, -⟩ := hT
-  obtain ⟨-, -, -, -, ⟨pb, -, -, hops⟩, -⟩ := FillInv.ctxAt_reads hpre.2.1
+  obtain ⟨-, -, -, -, ⟨pb, -, -, hops⟩, -⟩ := FillInv32.ctxAt_reads hpre.2.1
   obtain ⟨ha, hb, hc⟩ := opOk_tern hok ⟨hok.1, hops _ hok.1⟩
   have hsr := hra.1
   unfold xOf

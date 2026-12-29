@@ -28,7 +28,7 @@ theorem keccak_dispatch_of {Stp : MachineState → Prop} (hst : FillStop a.trace
     {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat} {o : MachineState} {m : MachineData}
     {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I : MachineState → Prop}
     (hA : DispatchAt rt S T tbs off (fillJob .keccak y.data vt a.height) cell σ lines wp o m slot priv out J₀ I Stp)
-    (hinv : FillInv .keccak y a tb m.dmem)
+    (hinv : FillInv32 .keccak y a tb m.dmem)
     (hcell : ∀ i < 8, ¬ FillBytes .keccak y a tb (cell + BitVec.ofNat 64 i) ∧ ¬ CallGot (cell + BitVec.ofNat 64 i))
     (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off (fillJob .keccak y.data vt a.height) cell σ lines 0 m slot priv Stp
       stk mem) (FillBytes .keccak y a tb) (fun _ ↦ FillRd .keccak y a tb) (fillW .keccak a)) :

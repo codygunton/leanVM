@@ -259,7 +259,7 @@ def keccakInputsOf (blocks : Array KeccakState) (steps : Nat) : Array K :=
     (ProverAsm.Model.Witness.Columns.stateSlotsAt blocks (i.val % steps)).toArray.getD (i.val / steps) 0
 
 /-- **The `KECCAK` fill's input lanes cover its height**: `keccakInputsOf blocks steps` holds `25` lanes (at least)
-per instance, as the fill's `FillInv` asks (`25 · height ≤ inputs.size`, `height = steps`). -/
+per instance, as the fill's `FillInv32` asks (`25 · height ≤ inputs.size`, `height = steps`). -/
 theorem keccakInputsOf_size (blocks : Array KeccakState) (steps : Nat) :
     25 * steps ≤ (keccakInputsOf blocks steps).size := by
   simp only [keccakInputsOf, Array.size_ofFn, qkeccakSlots, keccakSegments, keccakDepth]

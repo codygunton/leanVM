@@ -126,7 +126,7 @@ theorem block_pre (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
   have stkM : ∀ p, scratchRet x.m0 x.S p → (st.data.dmem.get? p).isSome := fun p h ↦
     hk0 _ (isSome_of_not_unm (hx.stackOff h).1)
   -- the job's bytes are as at the entry
-  have hinv : FillInv .keccak x.y x.a x.tb st.data.dmem :=
+  have hinv : FillInv32 .keccak x.y x.a x.tb st.data.dmem :=
     fillInv_transfer hx.inv (fun p hp ↦ hc p (hp.elim hx.readsOwn hx.tbOff)) fun p hp ↦ hk0 _ (hx.colMapped hp)
   -- the slots
   have sl : ∀ w ∈ c82.words, w.r = 4 → w.n = 8 → w.off < 51488 → 8 ≤ w.off →

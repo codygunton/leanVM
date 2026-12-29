@@ -128,7 +128,7 @@ variable [Host] {J : Job}
 
 /-- **A row of the block has its addresses.** -/
 theorem row_addr (hJ : Start J) {j : Nat} (hj : j < J.n) : ∃ ra ch rw, RowA J j ra ch rw := by
-  obtain ⟨-, ⟨ta, hta, htr⟩, -⟩ := FillInv.ctxAt_reads hJ.pre.2.1
+  obtain ⟨-, ⟨ta, hta, htr⟩, -⟩ := FillInv32.ctxAt_reads hJ.pre.2.1
   obtain ⟨hnw, hsz, cp, nc, hv, hall⟩ := htr.2.2.2.2.2.1
   have hsz' : J.st + j < J.a.trace.keccak.size := by
     have hlt : j < J.nR - J.st := Nat.lt_of_lt_of_le hj (Nat.min_le_left _ _)
@@ -160,7 +160,7 @@ theorem op_addr (hJ : Start J) :
     startG J.y J.m0 46 = BitVec.ofNat 64 J.a.prog.size ∧ J.a.prog.size < 2 ^ 64 ∧ ∀ pc, pc < J.a.prog.size →
       let op := startG J.y J.m0 45 + BitVec.ofNat 64 (48 * pc)
       NoWrap op 48 ∧ (∀ i < 48, RdB J (op + BitVec.ofNat 64 i)) ∧ OpAt J.m0.dmem op (J.a.prog.getD pc default) := by
-  obtain ⟨-, -, -, -, ⟨pb, hpb, hsz, hop⟩, -⟩ := FillInv.ctxAt_reads hJ.pre.2.1
+  obtain ⟨-, -, -, -, ⟨pb, hpb, hsz, hop⟩, -⟩ := FillInv32.ctxAt_reads hJ.pre.2.1
   have h45 : startG J.y J.m0 45 = pb := by
     show BitVec.ofNat 64 (wordOf J.m0.dmem (off J.y.ctx 56) 8) = pb
     rw [wordOf_usizeAt (UsizeAt.of_restrictTo hpb).1, BitVec.ofNat_toNat, BitVec.setWidth_eq]

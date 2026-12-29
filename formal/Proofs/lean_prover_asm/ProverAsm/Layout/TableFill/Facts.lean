@@ -42,7 +42,7 @@ theorem words_mapped {a : BitVec 64} {n : Nat} (h : ∀ j < n, Mapped d (off a (
 
 /-- The context's 96 bytes are data memory. -/
 theorem ctx_mapped {c : BitVec 64} {kind : ProverAsm.Model.Witness.Tables.TableKind} {a : FillArgs}
-    (h : FillCtxAt d c kind a) : Mapped d c 96 := by
+    (h : FillCtxAt32 d c kind a) : Mapped d c 96 := by
   obtain ⟨⟨pp, ⟨cap, h0, h8, h16, -⟩, -⟩, ⟨ta, h24, -⟩, ⟨ma, h32, -⟩, ⟨gb, h40, h48, -⟩, ⟨pb, h56, h64, -⟩,
     ⟨ib, h72, h80, -⟩, h88⟩ := h
   refine words_mapped (n := 12) fun j hj => ?_

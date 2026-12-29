@@ -169,7 +169,8 @@ omit [Kraken.Labels] in
 theorem pad_zero : ∀ i < 64, (TableKind.set.padding.toList.flatMap K.toBytes).getD i 0 = 0 := by decide
 
 /-- The fill's context, in each memory that agrees on the arguments' bytes. -/
-theorem ctxC {d : DataMem} (hd : ∀ q, readC q → d.get? q = (dC G C).get? q) : FillCtxAt d (0x20000000#64) .set argsC :=
+theorem ctxC {d : DataMem} (hd : ∀ q, readC q → d.get? q = (dC G C).get? q) :
+    FillCtxAt32 d (0x20000000#64) .set argsC :=
     by
   have hc : BytesAt d (BitVec.ofNat 64 0x20000000) (ctxWs.flatMap w) := fun i hi ↦ by
     have hi' : i < 96 := by

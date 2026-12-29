@@ -93,7 +93,7 @@ theorem Rd.fillReads {J : Job} [Kraken.Labels] {p : BitVec 64} (h : Rd J p) : Fi
   h.elim .inl fun h => .inr (.inl h)
 
 theorem Rd.isSome {J : Job} [Kraken.Labels] (hJ : Start J) {p : BitVec 64} (h : Rd J p) : (J.m0.dmem.get? p).isSome :=
-  FillInv.isSome hJ.pre.2.1 h.fillReads
+  FillInv32.isSome hJ.pre.2.1 h.fillReads
 
 /-- **The buffer by bytes** is the buffer. -/
 theorem bufIs_iff [Kraken.Labels] {J : Job} (hJ : Start J) {m : MachineData} {buf : Buf 14} :

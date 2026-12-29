@@ -8,7 +8,7 @@ public import NativeRustc.Bytes
 /-!
 # The fills' inlined lookups, against memory
 
-The five trampolines' block closures inline the same reads of the context (`FillCtxAt`). This module states what
+The five trampolines' block closures inline the same reads of the context (`FillCtxAt32`). This module states what
 each read gives, at the level of `DataMem`, for the cut proofs of the five blocks:
 
 - `FillCtx::g_at(i)` (`gAt_of_lt`, `gAt_of_le`): `gpow[i]` below `gpow`'s length (`gpow_word`); past it `g^i`, read

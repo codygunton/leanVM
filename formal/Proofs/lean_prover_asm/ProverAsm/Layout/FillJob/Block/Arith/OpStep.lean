@@ -121,7 +121,7 @@ theorem op_step (hst : B.Stops) (hp : Placed code k) (hpre : B.Pre (shape isXor)
   have lfp : E.load 6 4 4 = BitVec.ofNat 64 (row isXor B j).fp :=
     ProverAsm.Commit.X64.LeafHash.load_of_wordAt (by decide) hra.1.2.1
   -- the memory
-  obtain ⟨-, -, ⟨ma, hmaR, hcells⟩, -⟩ := FillInv.ctxAt_reads hpre.2.1
+  obtain ⟨-, -, ⟨ma, hmaR, hcells⟩, -⟩ := FillInv32.ctxAt_reads hpre.2.1
   have hcells' := hcells
   obtain ⟨-, -, ⟨cap, -, hbufR, hcntR, -⟩, hnwbuf, hpages⟩ := hcells'
   have hl32 : E.load 3 32 8 = ma := by

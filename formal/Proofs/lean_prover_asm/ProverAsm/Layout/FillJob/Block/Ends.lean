@@ -48,7 +48,7 @@ theorem frame_apart_bytes (h : FillBlockPre S frameSize bufOff kind FrameAt y a 
       obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hnw hp
       exact not_bytes_of_frame h hS8 hf (hr i hi)
 
-/-- **The fills' read-only tables at the start** (`TablesAt`): `FillInv`'s data (`TableDataAt`), mapped, not
+/-- **The fills' read-only tables at the start** (`TablesAt`): `FillInv32`'s data (`TableDataAt`), mapped, not
 wrapping and, bytes the claims read, apart from the stack. -/
 theorem tablesAt_of_pre (h : FillBlockPre S frameSize bufOff kind FrameAt y a tb t m0)
     {ts : List (Label × List UInt8)}
@@ -57,7 +57,7 @@ theorem tablesAt_of_pre (h : FillBlockPre S frameSize bufOff kind FrameAt y a tb
     (hne : ∀ t ∈ ts, t.2 ≠ []) : ProverAsm.Statement.TablesAt m0 S ts := by
   intro t ht
   have hm := hts t ht
-  have hinv : FillInv kind y a tb m0.dmem := h.2.1
+  have hinv : FillInv32 kind y a tb m0.dmem := h.2.1
   have hstk : StackOk m0 S := h.2.2.2.2.1
   have hreg : (addrOf t.1, t.2.length) ∈ fillEnvRegions kind y ++ fillRodata :=
     List.mem_append_right _ (List.mem_append_left _ (List.mem_map.mpr ⟨t, hm, rfl⟩))
@@ -66,7 +66,7 @@ theorem tablesAt_of_pre (h : FillBlockPre S frameSize bufOff kind FrameAt y a tb
     fun i hi => .inl ⟨_, hreg, inRange_off _ hi⟩
   have hlen : 0 < t.2.length := List.length_pos_iff.mpr (hne t ht)
   have hsub := Fragment.sub_toNat (x := rspOf m0) hstk.1
-  refine ⟨hinv.2.2.2.2.2.1 t hm, fun i hi => FillInv.isSome hinv (hR i hi), hnw,
+  refine ⟨hinv.2.2.2.2.2.1 t hm, fun i hi => FillInv32.isSome hinv (hR i hi), hnw,
     Fragment.apart_of_disjoint hlen (by omega) hnw
       (by unfold NoWrap ProverAsm.Statement.stackOf; rw [hsub]; have := hstk.1; have := hstk.2.1; omega)
       fun p hp hs => ?_⟩
@@ -167,7 +167,7 @@ theorem start_of_pre (h : FillBlockPre S frameSize bufOff kind FrameAt y a tb t 
     At2 k m0 8 (OutB S frameSize kind y a tb m0) H c P g ⟨m0, Host.addrOf (k + c.i)⟩ :=
   start_of_preG h hS8 hg h0 hro (fun r b n hr0 hrb => by
     obtain ⟨hn, hw, hR⟩ := hrd r b n hr0 hrb
-    exact ⟨hn, hw, fun i hi => ⟨FillInv.isSome h.2.1 (hR i hi),
+    exact ⟨hn, hw, fun i hi => ⟨FillInv32.isSome h.2.1 (hR i hi),
       fun hf => not_fillJ_of_frame h hS8 hf (fillJ_of_reads (hR i hi)), not_outB_of_fillReads (hR i hi)⟩⟩)
     hr hk hl ha hv hb hborn hP
 

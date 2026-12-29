@@ -7,7 +7,8 @@ import ProverAsm.Heavy
 /-!
 # The build's arguments from the run, the lanes and the program in memory
 
-`args_of_run`: where the program, a run without unconstrained reads and the lanes are in memory (`shimRepr`, `runRepr`)
+`args_of_run`: where the program, a run without unconstrained reads and the lanes are in memory (`shimRepr`,
+`runRepr32`)
 and the
 `Layout` is, there are `BuildArgs` that hold there, with the run's own values (`ArgsOf`); the bytes that the four are
 read from
@@ -268,7 +269,7 @@ theorem RunAt32.execAt {d : DataMem} {ea : BitVec 64} {e : Execution (EntryTypes
 
 /-- **The lanes as the build reads them** (`BlocksAt`), where their `Vec`'s 24 bytes are data memory. -/
 theorem blocksAt_of_vecAt {d : DataMem} {v : BitVec 64} {ks : Blocks} {kbl : List HeapBlock}
-    (h : (runRepr Block).vecAt d v ks kbl) (hm : Mapped d v 24) :
+    (h : (runRepr32 Block).vecAt d v ks kbl) (hm : Mapped d v 24) :
     BlocksAt d v (BitVec.ofNat 64 (fieldOf d v 1)) ks.lanes.toArray ∧ UsizeAt d v (fieldOf d v 0) := by
   obtain ⟨hle, hcap, ⟨hlen, h0, h8, hw⟩, -⟩ := h
   have hf : ∀ k < 3, UsizeAt d (off v (8 * k)) (fieldOf d v k) := fun k hk ↦
@@ -293,8 +294,8 @@ are read from, the arguments hold; and the blocks that the build frees, with the
 -/
 theorem args_of_run {d : DataMem} {ea v pa la : BitVec 64} {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks}
     {p : ProverAsm.Model.Shim.Program} {bl ebl kbl : List HeapBlock} {L : ProverAsm.Model.Layout.LayoutRs}
-    {Li : BitVec 64 → Prop} (hP : shimRepr.programAt d pa p bl) (hE : (runRepr Block).execAt d ea e ebl)
-    (hV : (runRepr Block).vecAt d v ks kbl) (hu : e.unconstrainedReads = []) (hbl : ∀ b ∈ bl, NoWrap b.1 b.2)
+    {Li : BitVec 64 → Prop} (hP : shimRepr.programAt d pa p bl) (hE : (runRepr32 Block).execAt d ea e ebl)
+    (hV : (runRepr32 Block).vecAt d v ks kbl) (hu : e.unconstrainedReads = []) (hbl : ∀ b ∈ bl, NoWrap b.1 b.2)
     (hea : NoWrap ea 296) (hv : Mapped d v 24)
     (hL : ∀ d', (∀ q, Li q → d'.get? q = d.get? q) → LayoutAt d' la L) :
     ∃ (g : RunPtrs) (a : BuildArgs), a = argsOf e g p ks (BitVec.ofNat 64 (fieldOf d v 1)) (fieldOf d v 0) L
@@ -318,10 +319,10 @@ theorem args_of_run {d : DataMem} {ea v pa la : BitVec 64} {e : Execution (Entry
     have hf : ∀ k < 3, fieldOf d' v k = fieldOf d v k := fun k hk ↦
       Moved.word fun i hi ↦ by rw [addr_add]; exact hvec _ (by omega)
     obtain ⟨v1, v2, v3, v4⟩ := id hV
-    have hV' : (runRepr Block).vecAt d' v ks kbl := by
+    have hV' : (runRepr32 Block).vecAt d' v ks kbl := by
       unfold ExecRepr.vecAt
       rw [hf 0 (by decide), hf 1 (by decide), hf 2 (by decide)]
-      refine ⟨v1, v2, (runRepr Block).lanesAt_frame v3 fun i hi ↦ ?_, v4⟩
+      refine ⟨v1, v2, (runRepr32 Block).lanesAt_frame v3 fun i hi ↦ ?_, v4⟩
       refine hreg (BitVec.ofNat 64 (fieldOf d v 1), 200 * fieldOf d v 0) (List.mem_append_right _ ?_) i ?_
       · rw [v4]
         unfold Model.End.vecBlock

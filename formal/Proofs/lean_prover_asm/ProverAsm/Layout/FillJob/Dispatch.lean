@@ -23,16 +23,16 @@ public section
 section
 variable [Kraken.Labels] {kind : TableKind} {y : FillEnv} {a : FillArgs} {tb : List (BitVec 64 × Nat)} {d : DataMem}
 
-theorem FillInv.layout (h : FillInv kind y a tb d) : FillLayout kind a :=
+theorem FillInv32.layout (h : FillInv32 kind y a tb d) : FillLayout kind a :=
   FillLayout.of_columnsOut h.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 /-- **A window of the height is one of the job's bytes.** -/
-theorem FillInv.win_bytes (h : FillInv kind y a tb d) {p : BitVec 64} (hp : InRegions (fillColRegions kind a) p) :
+theorem FillInv32.win_bytes (h : FillInv32 kind y a tb d) {p : BitVec 64} (hp : InRegions (fillColRegions kind a) p) :
     FillBytes kind y a tb p :=
   .inl (.inl (FillTramp.fillColRegions_regions h.layout h.2.2.2.2.1 hp))
 
 /-- **The claims write nothing that a claim reads.** -/
-theorem fillW_not_rd (h : FillInv kind y a tb d) {c : Claim} {p : BitVec 64} (hp : fillW kind a c p) :
+theorem fillW_not_rd (h : FillInv32 kind y a tb d) {c : Claim} {p : BitVec 64} (hp : fillW kind a c p) :
     ¬ FillRd kind y a tb p := by
   have hw : InRegions (fillColRegions kind a) p := fillW_windows hp
   rintro (hr | hb | hg)
@@ -47,12 +47,12 @@ wait. -/
 theorem fill_dispatch [Host] {Stp : MachineState → Prop} {rt : Runtime} {S T off : Nat} {cell wp : BitVec 64}
     {kind : TableKind} {y : FillEnv}
     {vt : BitVec 64} {a : FillArgs} {tb : List (BitVec 64 × Nat)}
-    (hrun : ClaimRunIn rt S T (fillJob kind y.data vt a.height) cell (FillInv kind y a tb) (FillBytes kind y a tb)
+    (hrun : ClaimRunIn rt S T (fillJob kind y.data vt a.height) cell (FillInv32 kind y a tb) (FillBytes kind y a tb)
       (fillEff kind a) (fillW kind a) (fun _ ↦ FillRd kind y a tb) Stp)
     (hd : DrainSpecMachine rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat}
     {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I : MachineState → Prop}
     (hA : DispatchAt rt S T tbs off (fillJob kind y.data vt a.height) cell σ lines wp o m slot priv out J₀ I Stp)
-    (hinv : FillInv kind y a tb m.dmem)
+    (hinv : FillInv32 kind y a tb m.dmem)
     (hcell : ∀ i < 8, ¬ FillBytes kind y a tb (cell + BitVec.ofNat 64 i) ∧ ¬ CallGot (cell + BitVec.ofNat 64 i))
     (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off (fillJob kind y.data vt a.height) cell σ lines 0 m slot priv Stp stk
       mem) (FillBytes kind y a tb) (fun _ ↦ FillRd kind y a tb) (fillW kind a)) :

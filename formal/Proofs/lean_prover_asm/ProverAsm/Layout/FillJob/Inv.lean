@@ -11,7 +11,7 @@ public import NativeRustc.Bytes
   (`rodata_agree`), `GPowTablesMem` `TABLES`' 56 bytes and its buffers (`gPowTablesMem_agree`);
 - `TABLES`' buffers in memory (`mem_gPowBlocks`), each one `GPowTablesMem` lets live (`gPowBlocks_live`), so apart
   from the job's bytes and the windows (`FillTables.not_blocks`);
-- `FillInv` holds of a memory that agrees with an invariant one on what the claims read and whose windows are mapped
+- `FillInv32` holds of a memory that agrees with an invariant one on what the claims read and whose windows are mapped
   (`fillInv_transfer`).
 -/
 
@@ -290,11 +290,11 @@ theorem rodata_agree (hag : ∀ p, InRegions fillRodata p → d'.get? p = d.get?
 
 variable {tb : List (BitVec 64 × Nat)}
 
-/-- **`FillInv` holds of a memory** that agrees with an invariant memory on what the claims read and whose windows are
+/-- **`FillInv32` holds of a memory** that agrees with an invariant memory on what the claims read and whose windows are
 mapped. -/
-theorem fillInv_transfer (h : FillInv kind y a tb d)
+theorem fillInv_transfer (h : FillInv32 kind y a tb d)
     (hag : ∀ p, FillReads kind y a p ∨ InRegions tb p → d'.get? p = d.get? p)
-    (hwin : ∀ p, InRegions (fillColRegions kind a) p → (d'.get? p).isSome) : FillInv kind y a tb d' := by
+    (hwin : ∀ p, InRegions (fillColRegions kind a) p → (d'.get? p).isSome) : FillInv32 kind y a tb d' := by
   obtain ⟨henv, hctx, hdet, hlen, hwins, ht, hrc, hv, htab, hnw, hmap, hT, hcols, hlast⟩ := h
   have henvR : ∀ p, InRegions (fillEnvRegions kind y) p → d'.get? p = d.get? p := fun p ⟨r, hr, hin⟩ ↦
     hag p (.inl (.inl ⟨r, List.mem_append_left _ hr, hin⟩))
@@ -313,7 +313,7 @@ theorem fillInv_transfer (h : FillInv kind y a tb d)
   exact ⟨x, hx, rfl⟩
 
 /-- The windows of the height are mapped in an invariant memory. -/
-theorem FillInv.windows_mapped {d : DataMem} (h : FillInv kind y a tb d) {p : BitVec 64}
+theorem FillInv32.windows_mapped {d : DataMem} (h : FillInv32 kind y a tb d) {p : BitVec 64}
     (hp : InRegions (fillColRegions kind a) p) : (d.get? p).isSome := by
   obtain ⟨r, hr, hin⟩ := hp
   have hc : r.1 ∈ fillAddrs kind a := by

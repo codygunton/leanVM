@@ -180,7 +180,7 @@ theorem ctx_det (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuild
     bP σ g d)
     (C : FillRegs tb a m0 (winsB a wins) t g d) {d' : DataMem} (hag : ∀ p, (fa4 a (winsB a wins) t m0 g d.dmem).reads p
     → d'.get? p = d.dmem.get? p) :
-    FillCtxAt d' (ctxP m0) (kindOf t) (fa4 a (winsB a wins) t m0 g d.dmem) ∧
+    FillCtxAt32 d' (ctxP m0) (kindOf t) (fa4 a (winsB a wins) t m0 g d.dmem) ∧
       WindowsAt d' (off (g 173) (16 * columnBases.getD t 0)) (fa4 a (winsB a wins) t m0 g d.dmem).windows := by
   have hB := H.base
   refine fa4_det C.words ⟨R.row, R.ptr⟩ h.args.1.2.2.2.2.2.1 h.args.1.1 (fun i hi ↦ ?_) (fun q hq ↦ ?_)
@@ -400,7 +400,7 @@ theorem fill_entry (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBu
         rw [e]
         exact keccakInputsOf_size _ _
       ctxAt := by
-        show FillCtxAt d.dmem (reg d .rsi) _ _
+        show FillCtxAt32 d.dmem (reg d .rsi) _ _
         rw [C.rsi]
         exact (ctx_det h hS8 ht H R C fun _ _ ↦ rfl).1
       winAt := by
@@ -430,7 +430,7 @@ theorem fill_entry (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBu
         rw [C.rdx, off, toNat_add_ofNat _ _ (by omega)]
         omega
       det := fun d' hd ↦ by
-        show FillCtxAt d' (reg d .rsi) _ _
+        show FillCtxAt32 d' (reg d .rsi) _ _
         rw [C.rsi]
         exact (ctx_det h hS8 ht H R C hd).1
       ctxReads := fun i hi ↦ .inl (by

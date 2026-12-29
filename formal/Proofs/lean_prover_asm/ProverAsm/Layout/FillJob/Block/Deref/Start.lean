@@ -51,9 +51,9 @@ section
 variable [Kraken.Labels] {y : FillEnv} {a : FillArgs} {tb : List (BitVec 64 × Nat)} {d : DataMem}
 
 /-- **The table's rows' `Rows`** at `ta + 96`, in memory restricted to the bytes `reads`. -/
-theorem rowsAt_reads (h : FillInv .deref y a tb d) :
+theorem rowsAt_reads (h : FillInv32 .deref y a tb d) :
     RowsAt 24 DrowAt (restrictTo d a.reads) (off y.ta (traceRowsOff .deref)) a.trace.deref := by
-  obtain ⟨-, ⟨ta, hta, htr⟩, -⟩ := FillInv.ctxAt_reads h
+  obtain ⟨-, ⟨ta, hta, htr⟩, -⟩ := FillInv32.ctxAt_reads h
   obtain ⟨hta', -⟩ := UsizeAt.of_restrictTo hta
   have heq : ta = y.ta := by
     have h1 := ProverAsm.Contract.Layout.wordOf_usizeAt hta'
@@ -63,11 +63,11 @@ theorem rowsAt_reads (h : FillInv .deref y a tb d) :
   exact htr.2.2.2.1
 
 /-- The table's rows' `Rows` do not wrap. -/
-theorem rows_noWrap (h : FillInv .deref y a tb d) :
+theorem rows_noWrap (h : FillInv32 .deref y a tb d) :
     NoWrap (off y.ta (traceRowsOff .deref)) 32 := (rowsAt_reads h).1
 
 /-- **The table's rows' `Rows` are bytes `reads`**: its 32 bytes. -/
-theorem rows_reads (h : FillInv .deref y a tb d) {i : Nat} (hi : i < 32) :
+theorem rows_reads (h : FillInv32 .deref y a tb d) {i : Nat} (hi : i < 32) :
     a.reads (off y.ta (traceRowsOff .deref) + BitVec.ofNat 64 i) := by
   obtain ⟨-, hlen, cp, nc, ⟨cap, hc, hp, hl, -⟩, -⟩ := rowsAt_reads h
   have hR : ∀ o, o + 8 ≤ 32 → ∀ {n}, UsizeAt (restrictTo d a.reads) (off (off y.ta (traceRowsOff .deref)) o) n →
@@ -101,7 +101,7 @@ theorem hd_at (h : FillBlockPre S ProverAsm.Contract.Layout.FillJobDeref.frameSi
     (hS8 : 8 ≤ S) {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P (startG y m0) m0) :
     At2 k m0 8 (OutB S ProverAsm.Contract.Layout.FillJobDeref.frameSize .deref y a tb m0) H hd P (startG y m0) ⟨m0, Host.addrOf (k + hd.i)⟩ := by
-  have hinv : FillInv .deref y a tb m0.dmem := h.2.1
+  have hinv : FillInv32 .deref y a tb m0.dmem := h.2.1
   obtain ⟨hrbx, hrdx, -, h32, h40, h48, h96, h200, h136⟩ := h.1
   obtain ⟨hc1, hc2, hc3⟩ := hinv.1.2.2.2.2.2.2.2.2.1
   have hmemE : ∀ r ∈ fillEnvRegions .deref y, ∀ i < r.2, FillReads .deref y a (r.1 + BitVec.ofNat 64 i) :=

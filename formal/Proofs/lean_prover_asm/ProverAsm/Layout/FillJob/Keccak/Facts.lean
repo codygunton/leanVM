@@ -18,7 +18,7 @@ the trampoline's precondition and the job's invariant give at the entry. A step 
 
 The cut proof's outer memory (`Ctx.Out`): the claim's stack below the frame's region and the claim's rows of the windows
 (`fillW`). Every region of the cuts is off it: the stack's by arithmetic, the others are the job's bytes, which are off
-the stack and the windows (`FillInv`), or `memcpy`'s GOT slot (`GotSeen`).
+the stack and the windows (`FillInv32`), or `memcpy`'s GOT slot (`GotSeen`).
 -/
 
 namespace ProverAsm.Contract.Layout.FillJobKeccak
@@ -101,7 +101,7 @@ structure Ok (x : Ctx) : Prop where
   align : x.rsp0.toNat % 16 = 8
   big : x.Sb + 51600 ≤ x.S
   noJ : ∀ p, scratchRet x.m0 x.S p → ¬ x.J p
-  inv : FillInv .keccak x.y x.a x.tb x.m0.dmem
+  inv : FillInv32 .keccak x.y x.a x.tb x.m0.dmem
   got : GotSeen x.m0 x.S
   df : x.m0.df = false
   stops : FillStop x.a.trace x.a.prog x.Stp

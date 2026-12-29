@@ -44,7 +44,7 @@ def ix [Kraken.Labels] : SiteIx shape sites where
   x_lt := by
     intro B j s g d hpre hT s'
     obtain ⟨-, ⟨hdr, -, -⟩, ⟨hpc, o1, o2, o3, md, hop⟩, -⟩ := hT
-    obtain ⟨-, -, -, -, ⟨pb, -, -, hops⟩, -⟩ := FillInv.ctxAt_reads hpre.2.1
+    obtain ⟨-, -, -, -, ⟨pb, -, -, hops⟩, -⟩ := FillInv32.ctxAt_reads hpre.2.1
     have hopR := hops _ hpc
     rw [hop] at hopR
     obtain ⟨h1, h2, h3⟩ := OpAt.derefOffs hopR

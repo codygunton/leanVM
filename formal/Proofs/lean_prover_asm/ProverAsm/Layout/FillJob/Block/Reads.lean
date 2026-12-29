@@ -11,14 +11,14 @@ row, its instruction, a `gpow` word, a cell. Each such byte must be apart from t
 outer memory (`OutB`). `FillBlockPre` gives that of the job's bytes (`FillJ`); this module shows the bytes the
 cuts read are among them.
 
-- `restrictTo d R`: `d` at the bytes `R` alone. `FillInv` says the context (`FillCtxAt`) holds of every memory
-  that agrees with `d` on the bytes `a.reads`, so it holds of `restrictTo d a.reads` (`FillInv.ctxAt_reads`).
+- `restrictTo d R`: `d` at the bytes `R` alone. `FillInv32` says the context (`FillCtxAt32`) holds of every memory
+  that agrees with `d` on the bytes `a.reads`, so it holds of `restrictTo d a.reads` (`FillInv32.ctxAt_reads`).
   Every byte a fact about that memory states is a byte of `a.reads`, with `d`'s value (`BytesAt.of_restrictTo`,
   `UsizeAt.of_restrictTo`, `KsAt.of_restrictTo`, `WordAt.of_restrictTo`). The cut proofs take the context's
   facts from there, so the bytes they read come with their membership.
 - `fillJ_of_reads`, `fillJ_of_env`, `fillJ_of_T56`: the bytes read, the environment's and `TABLES`' 56 are the
   job's.
-- `inFrameB_cases`, `not_bytes_of_frame`, `FillInv.isSome`: a frame byte is of the stack or the frame and is no job
+- `inFrameB_cases`, `not_bytes_of_frame`, `FillInv32.isSome`: a frame byte is of the stack or the frame and is no job
   byte; a byte the claims read is mapped.
 -/
 
@@ -85,11 +85,11 @@ section
 variable [Kraken.Labels] {kind : TableKind} {y : FillEnv} {a : FillArgs} {tb : List (BitVec 64 × Nat)} {d : DataMem} {p : BitVec 64}
 
 /-- **The context holds of the memory restricted to the bytes `a.reads`.** -/
-theorem FillInv.ctxAt_reads (h : FillInv kind y a tb d) : FillCtxAt (restrictTo d a.reads) y.ctx kind a :=
+theorem FillInv32.ctxAt_reads (h : FillInv32 kind y a tb d) : FillCtxAt32 (restrictTo d a.reads) y.ctx kind a :=
   h.2.2.1 _ fun _ hp => restrictTo_get? hp
 
 /-- What the claims read is mapped. -/
-theorem FillInv.isSome (h : FillInv kind y a tb d) (hp : FillReads kind y a p) : (d.get? p).isSome := by
+theorem FillInv32.isSome (h : FillInv32 kind y a tb d) (hp : FillReads kind y a p) : (d.get? p).isSome := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, hm, -⟩ := h
   exact hm p hp
 
