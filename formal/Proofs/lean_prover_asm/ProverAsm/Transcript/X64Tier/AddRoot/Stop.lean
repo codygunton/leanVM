@@ -69,6 +69,31 @@ theorem add_root_stop_spec {k kr kf Sr : Nat} (hp : Placed code k)
   add_root_stop hp hr hpf (c := ⟨⟨rt, S, σ, sponge, proof, openings, h, m0⟩, root⟩) (Entry.of hpre)
     hD hmal hre hS
 
+/-- `ReserveStopAt` with the call's data spelled out (the return of `add_root` as `AddRootPost` says), for callers that
+state the return that way. -/
+def ReserveStopAtX (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
+    (openings : List (List UInt8)) (h : PsHeap) (root : Digest256) (m0 : MachineData) (k kr kf : Nat)
+    (s : MachineState) : Prop :=
+  s.pc = Host.addrOf kr ∧ retOf s.data = Host.addrOf (k + 77) ∧ reg s.data .rdx = 32#64 ∧
+    reg s.data .rdi = reg m0 .rdi + BitVec.ofNat 64 proofOff ∧
+    ReservePreFor 1 1 false rt S σ h.proof s.data ∧
+    ReserveCases kr kf h.proof (fun r => r.pc = retOf m0 ∧ rspOf r.data = rspOf m0 + 8#64 ∧
+      AddRootPost rt S σ sponge proof openings h root m0 r.data) s
+
+/-- `add_root_stop_spec` with the return and the reserve's stop spelled out in the call's data. -/
+theorem add_root_stop_spec_x {k kr kf Sr : Nat} (hp : Placed code k)
+    (hr : Placed ProverX64V3Clmul.Runtime.ReserveFiatShamir.code kr)
+    (hpf : Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kf) (rt : Runtime) (S : Nat)
+    (hD : DuplexSpec) (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 80 ≤ S)
+    (σ : RtState) (sponge : Sponge) (proof : List UInt8) (openings : List (List UInt8)) (h : PsHeap)
+    (root : Digest256) (m0 : MachineData) (hpre : AddRootPre rt S σ sponge proof openings h root m0) :
+    Eventually (step1 Host.exe) (fun st =>
+      (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+        AddRootPost rt S σ sponge proof openings h root m0 st.data) ∨
+      ReserveStopAtX rt S σ sponge proof openings h root m0 k kr kf st)
+      ⟨m0, Host.addrOf k⟩ :=
+  add_root_stop_spec hp hr hpf rt S hD hmal hre hS σ sponge proof openings h root m0 hpre
+
 end
 
 end ProverAsm.Transcript.X64Tier.AddRoot

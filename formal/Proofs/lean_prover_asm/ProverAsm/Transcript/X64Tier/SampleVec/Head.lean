@@ -45,6 +45,13 @@ def PS [Kraken.Labels] (rt : Runtime) (Sm N : Nat) (σ : RtState) (sp : Sponge) 
 
 end
 
+/-- **The allocation failure of `sample_vec`**: the machine is at an allocation failure's entry, and the stop is
+`malloc(24 n)`'s null return: `malloc` was called with `n ≥ 1` (`24 n` in RDI, RSP at the frame's base) and returned
+the null block (`Mal` at `0`). -/
+@[expose] public def AllocNull [Kraken.Labels] (rt : Runtime) (Sm N : Nat) (σ : RtState) (m0 : MachineData) (st : MachineState) :
+    Prop :=
+  ProverAsm.Statement.AtAllocFailure st ∧ ∃ d, Mal rt Sm N σ m0 0#64 d
+
 public section
 
 theorem edgeOkF_writes {k0 : Nat} {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {S : SState}
@@ -456,12 +463,17 @@ setup. -/
 theorem edgeM (h : CallPre rt N σ sp pf os ph m0) (hN : frameSize ≤ N) (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (Out N σ m0) NoH mC (PM rt Sm N σ sp m0) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦ ProverAsm.Statement.AtAllocFailure st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AllocNull rt Sm N σ m0 st' ∨
       ∃ g', At2 k m0 frameSize (Out N σ m0) NoH sC (PS rt Sm N σ sp m0) g' st' (rtRel σ.own)) st := by
   obtain ⟨hlab, hmal, hfs⟩ := hA.p
   have hvars : (mC.envAt k g st.data).vars = g := rfl
   refine At2.walk hp hA wM ⟨rfl, trivial, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ ↦ .done _ (.inl ⟨_, by simp [ProverAsm.Statement.allocFailureEntries], hpc.1⟩),
+    ⟨fun st' ⟨_, hc, hpc⟩ ↦ .done _ (.inl ⟨⟨_, by simp [ProverAsm.Statement.allocFailureEntries], hpc.1⟩, st.data, by
+        have hc2 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 21) (.var 21)) (.lit 0)).eval
+            (mC.envAt k g st.data) = true := hc.1
+        simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, hvars, low_W64, ext_W64,
+          BitVec.and_self, beq_iff_eq] at hc2
+        rw [← hc2]; exact hmal⟩),
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨_, hc, _⟩ ↦ ?_, trivial⟩
   · have hc2 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 21) (.var 21)) (.lit 0)).eval
         (mC.envAt k g st.data) = false := hc.2.1

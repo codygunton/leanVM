@@ -694,7 +694,7 @@ theorem loop_spec (h : CallPre rt N σ sp pf os ph m0) (hSm : Sm + frameSize ≤
 below it. -/
 theorem sampleVec_run (hp : Placed code k) (hmal : MallocSpec rt Sm) (hD : DuplexSpec)
     (hSm : Sm + frameSize ≤ N) (hND : duplexStack + frameSize ≤ N) (h : CallPre rt N σ sp pf os ph m0) :
-    Eventually (step1 Host.exe) (fun st ↦ Done rt N σ sp pf os ph m0 st ∨ ProverAsm.Statement.AtAllocFailure st)
+    Eventually (step1 Host.exe) (fun st ↦ Done rt N σ sp pf os ph m0 st ∨ AllocNull rt Sm N σ m0 st)
       ⟨m0, Kraken.label! sampleVecSym⟩ := by
   have hN : frameSize ≤ N := by omega
   have hl : Kraken.label! sampleVecSym = Host.addrOf k := hp.label (j := 0) rfl
@@ -719,7 +719,7 @@ theorem atStop_of_atAllocFailure [Kraken.Labels] {st : MachineState}
 /-- **`sample_vec` meets its contract at a call site** (`CallSpec`), `malloc` and `duplex` meeting theirs. -/
 theorem sampleVec_spec (hp : Placed code k) (hmal : MallocSpec rt Sm) (hD : DuplexSpec)
     (hSm : Sm + frameSize ≤ N) (hND : duplexStack + frameSize ≤ N) : CallSpec rt N := fun _ _ _ _ _ _ h ↦
-  (sampleVec_run hp hmal hD hSm hND h).mono fun _ h ↦ h.imp_right atStop_of_atAllocFailure
+  (sampleVec_run hp hmal hD hSm hND h).mono fun _ h ↦ h.imp_right fun h ↦ atStop_of_atAllocFailure h.1
 
 end
 
