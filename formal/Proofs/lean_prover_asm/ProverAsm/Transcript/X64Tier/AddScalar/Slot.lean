@@ -37,10 +37,16 @@ sym_walk wSlot := run code (jumpTable code) [] slot.i slot.S
 
 variable [Host] {k : Nat}
 
+/-- `add_scalar` returned from the entry as `AddScalarSpec` says. -/
+abbrev Ret (c : Call) (st : MachineState) : Prop :=
+  st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
+    AddScalarPost c.rt c.S c.σ c.sponge c.proof c.openings c.h c.x c.m0 st.data
+
+/-- `add_scalar` returned from the entry as `AddScalarSpec` says, or the run is at `W`. -/
+def DoneW (W : MachineState → Prop) (c : Call) (st : MachineState) : Prop := Ret c st ∨ W st
+
 /-- `add_scalar` returned from the entry as `AddScalarSpec` says, or stopped. -/
-def Done (c : Call) (st : MachineState) : Prop :=
-  (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-    AddScalarPost c.rt c.S c.σ c.sponge c.proof c.openings c.h c.x c.m0 st.data) ∨ AtStop st
+def Done (c : Call) (st : MachineState) : Prop := DoneW AtStop c st
 
 
 /-- What the run may have released: the runtime's memory and the proof's old block. -/
@@ -53,7 +59,7 @@ abbrev slotLim : List (Nat × Nat × Nat) := [(1, 256, 264), (3, 0, 24)]
 return, as `AddScalarPost` says. -/
 theorem slot_spec (hp : Placed code k) {c : Call} (he : Entry c)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize slot (X c) (Pt c) g st (rtRel (ProofRel c))) :
-    Eventually (step1 Host.exe) (Done c) st := by
+    Eventually (step1 Host.exe) (Ret c) st := by
   obtain ⟨⟨⟨σ', pv, mid, hg22⟩, hlimbs, hdf⟩, hg23⟩ := hA.p
   have hpsNO := he.psNO
   have hpsMap := he.psMap
@@ -62,7 +68,7 @@ theorem slot_spec (hp : Placed code k) {c : Call} (he : Entry c)
   have hwf := hA.wf
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   refine At.walk hp hA wSlot (by simp [AllOf, Stop.RetOk])
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl ?_), trivial⟩
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ?_, trivial⟩
   obtain ⟨hpc', hrsp, hsaved, hsame⟩ := hA.exit_rel hm hpc (lim := slotLim) (by decide +kernel)
   have hs : SameOutside st.data.dmem st'.data.dmem (InLim (slot.envAt k g st.data) slotLim) :=
     hm.sameOutside_within hwf (by decide +kernel)
@@ -349,7 +355,7 @@ theorem Mid.loads [Kraken.Labels] {c : Call} {σ' : RtState} {pv : VecHdr} {d : 
 /-- **From `grown`**: the length reloaded, `slot`. -/
 theorem grown_spec (hp : Placed code k) {c : Call} (he : Entry c)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize grown (X c) (Pg c) g st (rtRel (ProofRel c))) :
-    Eventually (step1 Host.exe) (Done c) st := by
+    Eventually (step1 Host.exe) (Ret c) st := by
   obtain ⟨⟨σ', pv, mid, hg22⟩, hlimbs, hdf⟩ := hA.p
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   refine At.walk hp hA wGrown (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩

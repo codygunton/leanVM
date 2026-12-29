@@ -128,7 +128,7 @@ theorem room_leaf (hp : Placed code k) {c : Call} (he : Entry c) {g : Nat → Bi
     (hcond : full.eval (join.envAt k g st.data) = false)
     (hok : edgeOk σRoom join slot 3 S [(1, 0, stateSize)] = true)
     (hfw : ∀ j < 240, findWrite 1 j S.mem = storedAt cc j) :
-    Eventually (step1 Host.exe) (Done c) st' := by
+    Eventually (step1 Host.exe) (Ret c) st' := by
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   have h4 : g 4 = reg c.m0 .rsi := hA.fixed.regs .rsi
   have hwf := hA.wf

@@ -260,9 +260,13 @@ theorem frame_not_out : ∀ i < 56, ¬Out c S (rspOf c.m0 - BitVec.ofNat 64 48 +
 end Entry
 
 /-- `send` returned as `SendSpec` says, or stopped. -/
+def Ret (c : PsCall) (S : Nat) (bs : List UInt8) (st : MachineState) : Prop :=
+  st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
+    SendPost c.rt S c.σ c.sponge c.proof c.openings c.h bs c.m0 st.data
+
+/-- `send` returned as `SendSpec` says, or stopped. -/
 def Done (c : PsCall) (S : Nat) (bs : List UInt8) (st : MachineState) : Prop :=
-  (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-    SendPost c.rt S c.σ c.sponge c.proof c.openings c.h bs c.m0 st.data) ∨ AtStop st
+  Ret c S bs st ∨ AtStop st
 
 /-- The frame's alignment fact, for an environment whose region 0 is the frame. -/
 theorem align_bound (he : Entry c S bs) {env : Env} {n : Nat}
@@ -456,9 +460,9 @@ theorem to_slot (he : Entry c S bs) {A : Cut2} {P : (Nat → BitVec 64) → Mach
 return, as `SendPost` says. -/
 theorem slot_exit (hp : Placed code k) (he : Entry c S bs) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 48 (Out c S) NoH slot (Ps c S bs) g st (rtRel fun p => c.σ.own p ∨ InRegions c.old p)) :
-    Eventually (step1 Host.exe) (Done c S bs) st := by
+    Eventually (step1 Host.exe) (Ret c S bs) st := by
   obtain ⟨⟨σ', pv, hmid, h22, h23⟩, hl, hdf⟩ := hA.p
-  refine At2.walk hp hA wSlot ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl ?_), trivial⟩
+  refine At2.walk hp hA wSlot ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ?_, trivial⟩
   obtain ⟨h1, h2, h3, -⟩ := hA.exit hm hpc exit_ok
   have hwl : writesWithin wSlot.S0 slotLim = true := by
     have := exit_ok
@@ -547,7 +551,7 @@ theorem slot_exit (hp : Placed code k) (he : Entry c S bs) {g : Nat → BitVec 6
 /-- **From `post`**: the run with room for the words, `slot`. -/
 theorem post_step (hp : Placed code k) (he : Entry c S bs) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 48 (Out c S) NoH post (Pp c S bs) g st (rtRel fun p => c.σ.own p ∨ InRegions c.old p)) :
-    Eventually (step1 Host.exe) (Done c S bs) st := by
+    Eventually (step1 Host.exe) (Ret c S bs) st := by
   obtain ⟨⟨σ', pv, hmid⟩, hl, hdf⟩ := hA.p
   refine At2.walk hp hA wPost ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hd : st'.data.dmem = st.data.dmem := hm.dmem_eq_ro hA.wf rfl
@@ -641,8 +645,8 @@ theorem entry_step (hp : Placed code k) (he : Entry c S bs) {Sr : Nat} (hR : Res
       rw [hlo.1, hlo.2.2] at hc1
       exact room_of hle hc1
     have hmid := (push_room he.pre hk (hso0.mono fun _ h => .inl h) (hfs hso0) hroom).toRt
-    refine slot_exit hp he (to_slot he hA hm hpc room_edge room_cov (by decide) hmid ?_ hlo.2.2
-      (hL _ rfl rfl rfl) (hm.df.trans hA.p))
+    refine (slot_exit hp he (to_slot he hA hm hpc room_edge room_cov (by decide) hmid ?_ hlo.2.2
+      (hL _ rfl rfl rfl) (hm.df.trans hA.p))).mono fun _ h => .inl h
     show BinOp.apply .add .W64 (E.load 1 248 8) (E.load 1 256 8) = _
     rw [hlo.2.1, hlo.2.2]
     rfl
@@ -724,7 +728,7 @@ theorem entry_step (hp : Placed code k) (he : Entry c S bs) {Sr : Nat} (hR : Res
     refine Eventually.bind (At2.callS (Stp := AtStop) (B := post) hA hm hpc (hR c.σ c.h.proof) hpre rfl
       (σ := σWords) (res := []) (resM := []) (p := 3) (lim := [(0, 0, 48)]) (clim := [(1, 240, 256)])
       (cp := []) (Rc := Rc) call_ok fun st2 hq => ?_)
-      fun st2 h => h.elim (fun hA2 => post_step hp he hA2) fun hs => .done _ (.inr hs)
+      fun st2 h => h.elim (fun hA2 => (post_step hp he hA2).mono fun _ h => .inl h) fun hs => .done _ (.inr hs)
     have hq' := hq
     obtain ⟨σ', h', hrp, -, -, -, -, -, -, -, -, -, -, -, hdf2⟩ := hq'
     refine ⟨⟨hrp.frame.mono fun a ha => ?_, fun a ha => ?_, nRc,
