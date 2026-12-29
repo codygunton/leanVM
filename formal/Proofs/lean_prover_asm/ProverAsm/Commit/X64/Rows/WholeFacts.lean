@@ -464,7 +464,8 @@ theorem entry_at (hW : ArmPre rt S σ0 N n ps xs w m0) (hS : 608 ≤ S) :
   have hrt0 := hW.rtPre
   refine At2.entry2 (entry_wf hW hS) (fun wr hw i hi => ?_) (fun r b z hr i hi => ?_)
     ⟨hW.df, fun _ _ => rfl, nofun, σ0,
-      ⟨⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h, rfl, rfl⟩, rfl, fun _ hb => by cases hb⟩
+      ⟨⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h, HoleKept.refl m0, rfl, rfl⟩, rfl,
+          fun _ hb => by cases hb⟩
   · simp only [gotWords, syms, List.mapIdx_cons, List.mapIdx_nil, List.mem_cons, List.not_mem_nil, or_false] at hw
     rcases hw with rfl | rfl
     · simp only at hi ⊢

@@ -277,7 +277,7 @@ theorem deep_end {Sr : Nat} {xs : List K} {w out f : BitVec 64} {pt pl : BitVec 
           have hq : scratchRet m0 S (rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 i) := inRange_lt hi
           hs.kept _ (hstkRt _ hq) (stack_ok hC hq).1⟩,
         fun q hq ho => hstkRt q hq (hvRt q ho), hC.got, hS, fun a ha => absurd ha not_inRegions_nil⟩
-      rt := ⟨hs.disp.1, fun a ha => .inl (.inl ha), rfl, rfl⟩
+      rt := ⟨hs.disp.1, fun a ha => .inl (.inl ha), fun _ _ hn => hn, rfl, rfl⟩
       resNw := hresNw
       res := fun i hi => ⟨hs.kept _ (hresRt i hi) (hresM i hi).1, fun ho => hresRt i hi (hvRt _ ho),
         (hresM i hi).2.2.1, not_inRegions_nil⟩

@@ -332,7 +332,7 @@ theorem malloc_held (hC : Ctx 608 S [] σ0 m0) (hSr : Sr + 608 ≤ S) (hmal : Ma
         · exact reg0_not_own hC hstd hrt1 (hlt hr) hr hu h
         · exact scratch_miss hC hSr hstd hrsp (fun r h5 b y hr => absurd (hlt hr) (by omega)) hr hu h
         · exact h
-  have hrt2 : RtOk rt σ0 m0 σ2 st2.data := RtOk.of_post_rt hk0 hpost hrt1
+  have hrt2 : RtOk rt σ0 m0 σ2 st2.data := RtOk.of_post_rt hk0 hpost hal2.2.2 hrt1
   have hown2 : ∀ a, σ2.own a → σ1.own a ∨ (st1.data.dmem.get? a).isNone := fun a h => by
     rcases hpost.owns a h with h | h | h
     · exact .inl h

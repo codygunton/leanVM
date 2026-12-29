@@ -142,7 +142,7 @@ theorem formsTo {k : Nat} (hp : Placed ProverX64V3Clmul.Verifier.LayoutFormForm2
       fun q hq ho ↦ ho.elim (hno q hq) (hsome ((hc.rgs _ (List.mem_singleton_self _)).2.2 q (inRegions_one.mp hq)).1),
       hdj⟩
   refine (DropForms.dropForms_spec hp hfree.hold hSr (σ.hold H) fs ns m hpre).mono
-    fun st ⟨a1, a2, σ', hpost, hlive, hd⟩ ↦ .inl ⟨a1, a2, ?_⟩
+    fun st ⟨a1, a2, σ', hpost, hlive, hd, _⟩ ↦ .inl ⟨a1, a2, ?_⟩
   obtain ⟨r, rfl, hpost, hE⟩ := RtPostRel.unhold hpost hH
   have hlv : ∀ σ : RtState, (σ.hold H).live = σ.live := fun σ ↦ by simp [RtState.hold, H]
   rw [hlv, hlv] at hlive

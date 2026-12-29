@@ -197,7 +197,8 @@ theorem allocd_next (hC : Ctx F S xs σ0 m0)
   refine hA.next hm hpc hok (fresh2_none hp) (by rw [hal]; exact fun q hq => by cases hq) hbd
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov h)) .inr) ?_
   refine ⟨(df_leaf hm).trans hdf,
-    hkx.frame (hm.sameOutside_within hA.wf hw) (lim_not_xs hC hstd hl fun r hr b n hb' i hi => (hb r hr b n hb').2.2 i hi |>.2.2),
+    hkx.frame (hm.sameOutside_within hA.wf hw)
+        (lim_not_xs hC hstd hl fun r hr b n hb' i hi => (hb r hr b n hb').2.2 i hi |>.2.2),
     fun p hp => (ghostsKept_gOf hg (List.mem_append_right _ (List.mem_map.mpr ⟨p, hp, rfl⟩))).trans (hfx p hp),
     σ, rtOk_leaf hC hA hstd hm hw hl hrt fun r hr b n hb' => ⟨(hb r hr b n hb').1, (hb r hr b n hb').2.1,
       fun i hi => ((hb r hr b n hb').2.2 i hi).1⟩, by rw [blkLive_ghosts hgk, hl0], fun b hbs => ?_⟩
@@ -273,7 +274,7 @@ theorem malloc_call_of_rt {Rel : BitVec 64 → Prop} (hRl0 : ∀ a, σ0.own a �
           · exact ((hb r h5 b n hr).2.2 i hi).1 h
         · exact scratch_miss hC hSr hstd hrsp (fun r h5 b n hr i hi => ((hb r h5 b n hr).2.2 i hi).2.1) hr hi h
         · exact h
-  have hrt2 : RtOk rt σ0 m0 σ2 st2.data := RtOk.of_post_rt hk0s hpost hrt1
+  have hrt2 : RtOk rt σ0 m0 σ2 st2.data := RtOk.of_post_rt hk0s hpost hal2.2.2 hrt1
   have hown2 : ∀ a, σ2.own a → σ1.own a ∨ (st1.data.dmem.get? a).isNone := fun a h => by
     rcases hpost.owns a h with h | h | h
     · exact .inl h
@@ -361,7 +362,7 @@ theorem post_blk (hC : Ctx F S xs σ0 m0) {j n : Nat}
     (by rw [hal]; exact fun q hq => by cases hq) hbd
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov h)) .inr)
     ⟨(df_leaf hm).trans hdf, fun a ha => (hsame a).trans (hkx a ha), hfx, σ,
-      hrt.frame (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim)
+      hrt.frame0 (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ h => h.elim)
           (fun _ _ _ _ h => h),
       by rw [hg, hl]; rfl, fun b hb => ?_⟩
   · rw [hg]
