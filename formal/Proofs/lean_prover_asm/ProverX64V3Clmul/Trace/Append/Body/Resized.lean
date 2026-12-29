@@ -1,5 +1,7 @@
 module
 
+public import Bridge.ProverAsm.Statement.Prove
+public import ProverX64V3Clmul.Runtime.GrowthAlloc
 public import ProverX64V3Clmul.Trace.Append.Body.ResizeXor
 public import ProverX64V3Clmul.Runtime.EntryLater
 -- `PartsBytes` is not exposed.
@@ -24,6 +26,8 @@ that a later table keeps, in no worker's scratch, and in none of the pool's byte
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (ReserveAllocFor)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -412,15 +416,15 @@ end
 
 /-- **`RowSet::append` resizes the `XOR` table** (x86-64): from the end of the table's tasks' loop (`AtTasksEnd`), for a call with
 `AppendCallPre`, the pinned code, placed at `K0`, reaches the point where it copies the chunks' pointers, or with no chunk the job
-(`AtResized`); or a stop entry (`AtStop`: an allocation fails).
+(`AtResized`); or an allocation failure's entry (`AtAllocFailure`: an allocation fails).
 
 - `hmal`: `malloc`'s contract, assumed of the C library, on the call's stack `S`;
 - `hres`: the contract of the `do_reserve_and_handle` that the resize calls. `Reserve.reserve_core_spec` proves it from the
   placements of the pinned copy and of its `finish_grow` and from `malloc`'s and `realloc`'s contracts at `Sr` bytes of stack,
   `Sr + 128 ≤ S`. -/
-theorem append_resize (hcode : Placed code K0) (hmal : MallocSpec rt S) (hres : ReserveSpecFor coreReserveSym 24 8 true rt S)
+theorem append_resize (hcode : Placed code K0) (hmal : MallocSpec rt S) (hres : ReserveAllocFor coreReserveSym 24 8 rt S)
     (h : AppendCallPre rt S Sw Sd C m) {st : MachineState} (hs : AtTasksEnd K0 rt S C m st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtResized K0 rt S C m st' ∨ AtStop st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtResized K0 rt S C m st' ∨ AtAllocFailure st') st := by
   obtain ⟨dS, hso, ⟨hpc, σT, hv, hl, hfr, hdone⟩, hsv⟩ := hs
   obtain ⟨hy, hx, hi⟩ := rsz_start h hl (d := st.data) rfl rfl rfl hfr
   have hT := xorTab_at hcode

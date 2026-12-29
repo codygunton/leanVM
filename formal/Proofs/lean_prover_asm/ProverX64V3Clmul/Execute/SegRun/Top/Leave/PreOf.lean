@@ -96,7 +96,7 @@ theorem pre_of (hpre : EntryPre c) (hL : Layout c) (h : Sofar c σ (bl ++ ex) tb
   have hk := h.kept
   have ht := (h.table _ hpre.table.1).1
   have hlv : ∀ b ∈ bl, b ∈ σ.live := fun b hb ↦ h.live_of_lv (List.mem_append_left _ hb)
-  have hI : SegRunImage d := (SegRunPre.image (d := c.m0.dmem) hpre.toSegRunPre).of_agree fun q hq ↦
+  have hI : SegRunImage d := hpre.image.of_agree fun q hq ↦
     (off.image q (.inl hq)).2
   -- the image: static at the entry, so none of the runtime's now
   have img : ∀ {q}, InRegions segRunImageRegions q → Static c q := image_static0 hpre
@@ -185,10 +185,10 @@ theorem pre_of (hpre : EntryPre c) (hL : Layout c) (h : Sofar c σ (bl ++ ex) tb
     live := fun b hb ↦
       ⟨hlv b hb, (h.apart.2.2 b (hlv b hb)).1, (h.apart.2.2 b (hlv b hb)).2.1⟩
     disj := by
-      refine ⟨fun r hr ↦ ?_, List.pairwise_append.mpr ⟨(List.pairwise_append.mp hobjs.2).1,
+      refine ⟨fun r hr ↦ ?_, List.pairwise_append.mpr ⟨hobjs.2,
         hdj, fun a ha b hb ↦ h.objsLive a ha b (hlv b hb)⟩⟩
       rcases List.mem_append.mp hr with hr | hr
-      · exact hobjs.1 r (List.mem_append_left _ hr)
+      · exact hobjs.1 r hr
       · exact (h.apart.2.2 r (hlv r hr)).2.1
     res := fun i hi ↦ objM List.mem_cons_self hi
     jt := hI.jt
@@ -263,7 +263,7 @@ theorem pre_of (hpre : EntryPre c) (hL : Layout c) (h : Sofar c σ (bl ++ ex) tb
         have ⟨r, hr, hin⟩ := hq
         ⟨stW (img ⟨r, iRu hr, hin⟩), itab ⟨r, iRu hr, hin⟩,
           off.writes q ⟨r, List.mem_append_left _ hr, hin⟩⟩⟩
-    segRo := ⟨hI.segRo, placed (fun _ hr ↦ List.mem_append_left _ hr) hpre.segRo.2.1, hI.groupPool⟩
+    segRo := ⟨hI.segRo, placed (fun _ hr ↦ List.mem_append_left _ hr) hpre.segRo.2, hI.groupPool⟩
     segPools := ⟨hI.segPools, placed (fun _ hr ↦ List.mem_append_right _ hr) hpre.segPools.2⟩
     rowsAligned := g.aligned
     hole := hpre.hole.of_kept h.hole }

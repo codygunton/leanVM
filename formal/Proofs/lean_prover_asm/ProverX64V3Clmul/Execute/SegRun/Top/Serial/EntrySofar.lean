@@ -22,15 +22,15 @@ public section
 variable [Host] {c : Ctx} {p : BitVec 64}
 
 /-- The read-only bytes are static at the entry. -/
-theorem roByte_static0 (hpre : EntryPre c) (hp : RoByte c p) : Static c p := by
+theorem roByte_static0 (hpre : StartPre c) (hp : RoByte c p) : Static c p := by
   rcases hp with hp | hp | hp
-  · exact image_static0 hpre hp
-  · exact reads_static0 hpre hp
+  · exact image_static0 hpre.entry hp
+  · exact reads_static0 hpre.entry hp
   · obtain ⟨h1, -, h3, h4⟩ := hpre.planHead p hp
     exact ⟨⟨h1, h3⟩, h4, (hpre.planOff p hp).2, (hpre.planOff p hp).1⟩
 
 /-- **`DispOff` at the entry.** -/
-theorem dispOff_entry (hpre : EntryPre c) : DispOff c c.m0.dmem := by
+theorem dispOff_entry (hpre : StartPre c) : DispOff c c.m0.dmem := by
   refine ⟨fun q ⟨r, hr, hin⟩ ↦ ?_, fun q ⟨r, hr, hin⟩ ↦ ?_⟩
   · rcases List.mem_append.mp hr with hr | hr
     · exact (hpre.runRo.2.2 q ⟨r, hr, hin⟩).2.2
@@ -42,7 +42,7 @@ theorem dispOff_entry (hpre : EntryPre c) : DispOff c c.m0.dmem := by
     · exact (ProverX64V3Clmul.Execute.ExecOnce.RoPlaced.byte hpre.segPools.2 ⟨r, hr, hin⟩).2.2.2.2.2.2.1
 
 /-- **`Sofar` at the entry.** -/
-theorem Sofar.entry (hpre : EntryPre c) : Sofar c c.σ0 c.bl0 c.tb0 c.m0.dmem := by
+theorem Sofar.entry (hpre : StartPre c) : Sofar c c.σ0 c.bl0 c.tb0 c.m0.dmem := by
   have ht := hpre.table.1
   have hla := hpre.rt.2.2.1
   have hlv : ∀ b ∈ c.bl0, b ∈ c.σ0.live := fun b hb ↦ (hpre.live b hb).1

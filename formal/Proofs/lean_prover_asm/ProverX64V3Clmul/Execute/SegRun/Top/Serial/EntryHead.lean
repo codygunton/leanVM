@@ -16,7 +16,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Back
 /-!
 # `segments::run`'s prologue to the loop's head (x86-64)
 
-`segRun_head`: from the entry (`EntryPre`), under `Layout`, the runtime's `Contracts` at `S0 ≤ c.S` whose thread block is worker `0`'s, and
+`segRun_head`: from the entry (`StartPre`), under `Layout`, the runtime's `Contracts` at `S0 ≤ c.S` whose thread block is worker `0`'s, and
 the pool's state (`PoolRest`), the machine reaches directive 44 with `Head c c.x0 [] c.bl0 σ c.tb0`. The two blocks and the call leave the
 objects alone (`Since`), which gives the precondition (`Since.pre`); each word of `HeadSlots` is a store of `b0` or `b1`.
 -/
@@ -163,7 +163,7 @@ variable [Host] {c : Ctx}
 
 /-- **`segments::run`'s prologue to the loop's head**, with `IN_TASK`'s word explicit. -/
 theorem segRun_head (hp : Placed code c.k)
-    (hpre : Leave.EntryPre c) (hL : Layout c) {S0 off : Nat}
+    (hpre : Leave.StartPre c) (hL : Layout c) {S0 off : Nat}
     {tbk cell : BitVec 64} (hc : Contracts c.rt S0 tbk cell off) (hS : S0 ≤ c.S)
     (htb : tbk = c.σ0.tls 0) (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ σ, Head c c.x0 [] c.bl0 σ c.tb0 st ∧
@@ -503,7 +503,7 @@ theorem segRun_head (hp : Placed code c.k)
   have hpreH : SegRunPre c.K c.E c.rt c.S σ' c.plan c.prog c.threads c.x0 (c.es0 ++ []) c.bl0 c.tb0
       (c.virt st3.data.dmem) := by
     rw [List.append_nil]
-    exact hS3.pre (own := []) hpre hL (fun _ ↦ by rw [List.append_nil]) so0 hpre.toSegRunPre
+    exact hS3.pre (own := []) hpre.entry hL (fun _ ↦ by rw [List.append_nil]) so0 hpre.toSegRunPre
   -- `HeadSlots`
   have hHS : HeadSlots c (tbk + (Kraken.label! inTaskDtpoff).toBitVec) st3.data.dmem := by
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩

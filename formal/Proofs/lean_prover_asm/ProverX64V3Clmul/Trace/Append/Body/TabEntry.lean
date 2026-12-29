@@ -1,5 +1,7 @@
 module
 
+public import Bridge.ProverAsm.Statement.Prove
+public import ProverX64V3Clmul.Runtime.GrowthAlloc
 public import ProverX64V3Clmul.Trace.Append.Body.TblEnt
 public import ProverX64V3Clmul.Trace.Append.Body.TabNext
 
@@ -20,6 +22,8 @@ The code is placed at `kT`, the address of the table's entry.
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverAsm.Statement (AtAllocFailure)
+open ProverAsm.Runtime.X64.GrowOneAlloc (GrowOneAllocFor)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Trace
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -173,11 +177,11 @@ theorem tab_start_of (h : AppendCallSite rt S Sw Sd C m) {tb nx : Tbl} (hnx : nx
     fun _ ⟨hy, h', hhdr, w8, hit0, hitO, gap⟩ ↦ ⟨hy, h', hhdr, w8, hit0, hitO, gap, hs.way⟩
 
 /-- **A table's tasks' loop** (x86-64): from `TabStartAt` at `m0` and `σL`, under `grow_one`'s contract, `part_loop` with the
-table's `LoopCode` runs the loop to its end (`TabEndAt` at the same `m0`, `σL` and `l`) or a stop entry (`AtStop`). -/
+table's `LoopCode` runs the loop to its end (`TabEndAt` at the same `m0`, `σL` and `l`) or an allocation failure's entry (`AtAllocFailure`). -/
 theorem tab_tasks_at {t : Tbl} {seg : List Directive} {kT : Nat} (hp : Placed seg kT) (hX : LoopCode t seg)
-    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) {m0 : MachineData} {σL : RtState} {l : Nat → BitVec 64 × Nat}
+    (hgrow : GrowOneAllocFor eventGrowOneSym 32 8 rt S) {m0 : MachineData} {σL : RtState} {l : Nat → BitVec 64 × Nat}
     {st : MachineState} (hs : TabStartAt t kT rt S C m m0 σL l st) :
-    Eventually (step1 Host.exe) (fun st' ↦ TabEndAt t kT rt S C m m0 σL l st' ∨ AtStop st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ TabEndAt t kT rt S C m m0 σL l st' ∨ AtAllocFailure st') st := by
   obtain ⟨hy, hcut, hhdr, -, hit, hown, g, hw⟩ := hs
   rcases hcut with hcut | hcut
   · exact (part_loop hX hp hy hgrow _ 0 rfl st hcut).mono fun st' h' ↦

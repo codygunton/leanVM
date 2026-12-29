@@ -21,7 +21,8 @@ but the probe's (`ExecProbe`):
 - `wPick`: the count's address from the frame;
 - `wCnt`: the update.
 
-Each `…Good` is the boolean check of a walk's leaves that are not panics (`walk_good`).
+Each `…Good` is the boolean check of a walk's leaves that are not panics (`walk_good`); a panic leaf has a condition of the walk's
+list (`dead24`, `rowDead`, `deadK`), each a bound that the fixup keeps.
 -/
 
 namespace ProverX64V3Clmul.Pool.Fixups
@@ -85,6 +86,17 @@ def arm24Conds (o : Nat) : List (SBool × Bool) :=
     ((SBool.cmp .ult .W64 rowS (.load 1 8 8)).not, false),
     ((SBool.cmp .ult .W64 (.reg .r14) (.load 0 o 8)).not, false)]
 
+/-- The conditions of a panic for a row or a chunk out of its bounds (the chunks' count the frame's word at region offset `o`). -/
+def rowDead (o : Nat) : List (SBool × Bool) :=
+  [((SBool.cmp .ult .W64 rowS (.load 1 8 8)).not, true), ((SBool.cmp .ult .W64 (.reg .r14) (.load 0 o 8)).not, true)]
+
+/-- A three-count row's: the place too. -/
+def dead24 (o : Nat) : List (SBool × Bool) := ((SBool.cmp .ult .W8 (.reg .rdi) (.lit 3)).not, true) :: rowDead o
+
+/-- `Keccak`'s: the place, below `30`. -/
+def deadK : List (SBool × Bool) :=
+  ((SBool.cmp .ult .W8 (.reg .rdi) (.lit 29)).not.and (SBool.cmp .eq .W8 (.reg .rdi) (.lit 29)).not, true) :: rowDead 104
+
 def arm24Keep : List Reg64 := [.rax, .rcx, .rdx, .rsi, .rdi, .rbp, .r8, .r10, .r12, .r13]
 
 def arm24Good (o : Nat) (lf : Leaf) : Bool :=
@@ -120,9 +132,9 @@ def pickGood (lf : Leaf) : Bool :=
     lf.S.reg .r9 == some (.reg .rdx) &&
     lf.S.reg .rdi == some (.loadx 0 40 (.bin .mul .W64 (.reg .rdi) (.lit 8)) 8) && lf.S.mem == []
 
-/-- The leaves are panics or good ones. -/
-def Shaped (good : Leaf → Bool) (r : Option (List Leaf)) : Bool :=
-  (r.getD []).all fun lf ↦ panicLeaf lf || (good lf && nonCall lf.stop)
+/-- The leaves are panics under a condition of `D`, or good ones. -/
+def Shaped (D : List (SBool × Bool)) (good : Leaf → Bool) (r : Option (List Leaf)) : Bool :=
+  (r.getD []).all fun lf ↦ deadLeaf D lf || (good lf && nonCall lf.stop)
 
 end
 
@@ -141,31 +153,31 @@ sym_walk wCnt := run code (jumpTable code) cuts 277 cntS
 
 public section
 
-theorem wFix_ok : Shaped fixGood (run code (jumpTable code) cuts 94 fixS) := by
+theorem wFix_ok : Shaped [] fixGood (run code (jumpTable code) cuts 94 fixS) := by
   rw [wFix]; heavy_decide
 
-theorem wDisp_ok : Shaped dispGood (run code (jumpTable code) cuts 133 dispS) := by
+theorem wDisp_ok : Shaped [] dispGood (run code (jumpTable code) cuts 133 dispS) := by
   rw [wDisp]; heavy_decide
 
-theorem wArm0_ok : Shaped (arm24Good 64) (run code (jumpTable code) cuts 147 (armS 112)) := by
+theorem wArm0_ok : Shaped (dead24 64) (arm24Good 64) (run code (jumpTable code) cuts 147 (armS 112)) := by
   rw [wArm0]; heavy_decide
 
-theorem wArm1_ok : Shaped (arm24Good 72) (run code (jumpTable code) cuts 231 (armS 120)) := by
+theorem wArm1_ok : Shaped (dead24 72) (arm24Good 72) (run code (jumpTable code) cuts 231 (armS 120)) := by
   rw [wArm1]; heavy_decide
 
-theorem wArm2_ok : Shaped armSetGood (run code (jumpTable code) cuts 193 arm2S) := by
+theorem wArm2_ok : Shaped (rowDead 80) armSetGood (run code (jumpTable code) cuts 193 arm2S) := by
   rw [wArm2]; heavy_decide
 
-theorem wArm3_ok : Shaped (arm24Good 88) (run code (jumpTable code) cuts 208 (armS 128)) := by
+theorem wArm3_ok : Shaped (dead24 88) (arm24Good 88) (run code (jumpTable code) cuts 208 (armS 128)) := by
   rw [wArm3]; heavy_decide
 
-theorem wArm4_ok : Shaped (arm24Good 96) (run code (jumpTable code) cuts 170 (armS 136)) := by
+theorem wArm4_ok : Shaped (dead24 96) (arm24Good 96) (run code (jumpTable code) cuts 170 (armS 136)) := by
   rw [wArm4]; heavy_decide
 
-theorem wArm5_ok : Shaped armKGood (run code (jumpTable code) cuts 256 (armS 104)) := by
+theorem wArm5_ok : Shaped deadK armKGood (run code (jumpTable code) cuts 256 (armS 104)) := by
   rw [wArm5]; heavy_decide
 
-theorem wPick_ok : Shaped pickGood (run code (jumpTable code) cuts 253 pickS) := by
+theorem wPick_ok : Shaped [] pickGood (run code (jumpTable code) cuts 253 pickS) := by
   rw [wPick]; heavy_decide
 
 end
@@ -178,7 +190,7 @@ theorem wCnt_S : wCnt.S0.reg .r8 = some (.bin .add .W64 (.lit 12) (.reg .r8)) �
     wCnt.S0.reg .rsp = some (.ptr 0 8) ∧
     keepsAll wCnt.S0 [.rax, .rbx, .rcx, .rsi, .rbp, .r9, .r10, .r11, .r12, .r13, .r14, .r15] =
       true ∧
-    wCnt.S0.mem = [⟨1, 0, 4, .bin .add .W32 (.load 0 20 4) (.load 1 0 4)⟩] := by
+    wCnt.S0.mem = [⟨1, 0, 4, .bin .add .W32 (.load 0 20 4) (.load 1 0 4)⟩] ∧ wCnt.S0.vreg .mm0 = some x0L := by
   heavy_decide
 
 end

@@ -1,5 +1,6 @@
 module
 
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Pool.FinishCall.ExecCopy
 public import ProverX64V3Clmul.Pool.FinishCall.Scan
 
@@ -17,6 +18,7 @@ off the buffer is `d0`'s, mapped memory kept. `copy_step`: a step of any of the 
 
 namespace ProverX64V3Clmul.Pool.FinishCall.Cnt
 
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym
 open ProverX64V3Clmul.Execute.SegmentsRun
 open ProverX64V3Clmul.Runtime (wroteAt wroteAt_get inRange_add)
@@ -801,7 +803,7 @@ theorem copy_spec (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.a
     (hfm : Mapped st.data.dmem (R - 8#64) 2456) (hfnw : NoWrap (R - 8#64) 2456)
     (hwL : WordAt st.data.dmem (R + 16#64) 8 L) (hwB : WordAt st.data.dmem (R + 24#64) 8 base.toNat)
     (hL55 : L < 2 ^ 55) :
-    Eventually (step1 Host.exe) (fun st' ↦ ProverAsm.Runtime.AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
       (reg st.data .rax ≠ 0 ∧
         CopyEnd (k := k) R (reg st.data .rax) base L st.data.dmem st st')) st := by
   set b := reg st.data .rax with hb
@@ -840,7 +842,7 @@ theorem copy_spec (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.a
         reg st'.data .rax = b → (∀ r ∈ copyKeep, reg st'.data r = reg st.data r) →
         st'.data.df = st.data.df →
         Eventually (step1 Host.exe) (CopyEnd (k := k) R b base L st'.data.dmem st) st') →
-      Eventually (step1 Host.exe) (fun st'' ↦ ProverAsm.Runtime.AtStop st'' ∨
+      Eventually (step1 Host.exe) (fun st'' ↦ AtAllocFailure st'' ∨
         (b ≠ 0 ∧ CopyEnd (k := k) R b base L st.data.dmem st st'')) st' := by
     intro S st' hm' hmem hk hb0 cont
     have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq_ro hwf hmem

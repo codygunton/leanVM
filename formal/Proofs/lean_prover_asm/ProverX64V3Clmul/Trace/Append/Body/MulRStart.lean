@@ -1,5 +1,7 @@
 module
 
+public import Bridge.ProverAsm.Statement.Prove
+public import ProverX64V3Clmul.Runtime.GrowthAlloc
 public import ProverX64V3Clmul.Trace.Append.Body.MulJob
 public import ProverX64V3Clmul.Trace.Append.Body.MulEntry
 
@@ -27,6 +29,9 @@ the tasks' loop (`append_mulTasks`) and then `mul_end_job`.
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (ReserveAllocFor)
+open ProverAsm.Runtime.X64.GrowOneAlloc (GrowOneAllocFor)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Trace
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -150,21 +155,21 @@ theorem mul_rstart (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd C m) {
 /-- **From the `MUL` table's tasks' end to its job** (x86-64): from `MulEnd` (its `MulGap`), under `malloc`'s and
 `do_reserve_and_handle`'s contracts, `mul_rstart` and `mul_to_job` reach the job (`MJob`, for the context `mulCtx` at the tasks'
 end, R12 `C.it`) or a stop. -/
-theorem mul_end_job (hcode : Placed code K0) (hmal : MallocSpec rt S) (hres : ReserveSpecFor coreReserveSym 24 8 true rt S)
+theorem mul_end_job (hcode : Placed code K0) (hmal : MallocSpec rt S) (hres : ReserveAllocFor coreReserveSym 24 8 rt S)
     (h : AppendCallPre rt S Sw Sd C m) {st : MachineState} (hs : MulEnd K0 rt S C m st) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ (∃ σT d0, MJob (K0 + b141Offset) rt S m (mulKr C m) (mulCtx C σT d0) st') ∨ AtStop st') st := by
+      (fun st' ↦ (∃ σT d0, MJob (K0 + b141Offset) rt S m (mulKr C m) (mulCtx C σT d0) st') ∨ AtAllocFailure st') st := by
   obtain ⟨m0, σL, -, hT, hhdr, g, -⟩ := hs
   obtain ⟨σT, -, hst, hy, hx, hi, -⟩ := mul_rstart hcode h hT hhdr g
   exact (mul_to_job hcode hmal hres hy hx hi hst).mono fun _ h' ↦ h'.imp_left fun hj ↦ ⟨σT, _, hj⟩
 
 /-- **From the `MUL` table's tasks' loop's start to its job** (x86-64): the loop (`append_mulTasks`), the resize's start
 (`mul_rstart`) and the resize and copy (`mul_to_job`), or a stop. -/
-theorem mul_start_job (hcode : Placed code K0) (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
-    (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (h : AppendCallSite rt S Sw Sd C m) {st : MachineState}
+theorem mul_start_job (hcode : Placed code K0) (hgrow : GrowOneAllocFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
+    (hres : ReserveAllocFor coreReserveSym 24 8 rt S) (h : AppendCallSite rt S Sw Sd C m) {st : MachineState}
     (hs : MulStart K0 rt S C m st) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ (∃ σT d0, MJob (K0 + b141Offset) rt S m (mulKr C m) (mulCtx C σT d0) st') ∨ AtStop st') st :=
+      (fun st' ↦ (∃ σT d0, MJob (K0 + b141Offset) rt S m (mulKr C m) (mulCtx C σT d0) st') ∨ AtAllocFailure st') st :=
   Eventually.bind (append_mulTasks hcode hgrow h hs) fun _ h' ↦
     h'.elim (mul_end_job hcode hmal hres h.toAppendCallPre) fun hst ↦ .done _ (.inr hst)
 

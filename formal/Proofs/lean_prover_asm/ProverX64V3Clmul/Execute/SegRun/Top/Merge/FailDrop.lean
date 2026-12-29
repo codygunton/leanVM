@@ -77,6 +77,7 @@ structure MergeFail [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction A
   live : ∀ b ∈ own ++ xb, b ∈ σ.live ∧ 0 < b.2
   disj : Disjoint (bl ++ own ++ xb)
   kitOff : ∀ b ∈ xb, ∀ q, InRange b.1 b.2 q → ¬ InRegions c.KS.ro q ∧ ¬ c.KS.reads q
+  pool : SiteAt c σ tb (bl ++ own ++ xb) d
   outs : ∃ (ob : BitVec 64) (obl : Nat → List Region),
     (ob, outBytes * segmentCount n c.threads) ∈ own ∧
     OutsHeld c yp own ob obl (segmentCount n c.threads) d ∧
@@ -136,7 +137,7 @@ theorem MergeFailed.toFail {i : Nat} (h : MergeFailed c i s t yp p n j es' bl ow
       obtain ⟨⟨x, hx, -⟩, hH, -⟩ := ho
       exact ⟨_, ⟨x, hx⟩, hH⟩
   refine ⟨h.env.base.sofar, h.env.env.1, h.env.base.saved, h.env.pass, h.passE, h.env.slots, hfail,
-    ⟨_, _, hobj⟩, h.env.ownLive, h.env.disj, h.kitOff, ob, obl, ?_⟩
+    ⟨_, _, hobj⟩, h.env.ownLive, h.env.disj, h.kitOff, h.env.site, ob, obl, ?_⟩
   rw [← hlen]
   exact ⟨hO.blocks.1, hO.blocks.2.toOutsHeld, hsome, hO.words.1, hO.words.2.1, hO.words.2.2.1⟩
 
@@ -214,7 +215,7 @@ theorem MergeFail.drop (hp : Placed code c.k) (hL : Layout c)
   rcases h2 with h2 | ⟨hpc2, hD2⟩
   · exact .inl h2
   obtain ⟨w, es'', hw⟩ := h.objs
-  obtain ⟨own', σ', hsub, hF⟩ := hD2.post hL hW (fun _ _ _ h ↦ (List.not_mem_nil h).elim)
+  obtain ⟨own', σ', hsub, hsite, hF⟩ := hD2.post hL hW (fun _ _ _ h ↦ (List.not_mem_nil h).elim)
     (fun _ _ _ h ↦ (List.not_mem_nil h).elim) hX
     (fun x ↦ by simp only [List.mem_append, or_assoc]) h.saved h.slots hO.sub
     (fun y hy z hz ↦ by
@@ -226,7 +227,7 @@ theorem MergeFail.drop (hp : Placed code c.k) (hL : Layout c)
     (LoopEntry.disjoint_append_iff.mp h.disj).1 hO.held hw
     (fun i hi ↦ .inl (.inr hi)) hpc2
   exact .inr ⟨own', σ', hsub, hF.base, h.pass, h.passE, hF.slots, h.failed, hF.env,
-    ⟨w, es'', hF.objs⟩, hF.ownLive, hF.disj, hF.held⟩
+    ⟨w, es'', hF.objs⟩, hF.ownLive, hF.disj, hF.held, hsite h.pool⟩
 
 /-! ## The frees -/
 

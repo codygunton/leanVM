@@ -1,5 +1,6 @@
 module
 
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Trace.Append.Body.CopyXor
 public import ProverX64V3Clmul.Trace.Append.Body.Resized
 
@@ -17,6 +18,7 @@ R12. The copy gives no value to R12 and needs none: neither `AtResized` nor `AtC
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -159,11 +161,11 @@ theorem Resized.toCopied (r : Resized K0 rt S C m dS σT hv dT σ hc cp st) (h :
 
 /-- **`RowSet::append` collects the `XOR` table's chunks' pointers** (x86-64): from the resize's end (`AtResized`), for a call with
 `AppendCallPre`, the pinned code, placed at `K0`, reaches the job (`AtCopied`), both with a chunk, through the copy, and with none,
-where it is already; or a stop entry (`AtStop`: `dst`'s allocation fails). Its only callee is `malloc`, whose contract `hmal` is
+where it is already; or an allocation failure's entry (`AtAllocFailure`: `dst`'s allocation fails). Its only callee is `malloc`, whose contract `hmal` is
 the one that `append_resize` takes. -/
 theorem append_copy (hcode : Placed code K0) (hmal : MallocSpec rt S) (h : AppendCallPre rt S Sw Sd C m) {st : MachineState}
     (hs : AtResized K0 rt S C m st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtCopied K0 rt S C m st' ∨ AtStop st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtCopied K0 rt S C m st' ∨ AtAllocFailure st') st := by
   obtain ⟨dS, σT, hv, dT, σ, hc, cp, r⟩ := hs
   rcases r.cut with ⟨hpc, h0, hrbp, hr13⟩ | ⟨hpc, h0, hrax, hr13⟩
   · have hT := xorTab_at hcode

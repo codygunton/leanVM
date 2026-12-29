@@ -1,5 +1,7 @@
 module
 
+public import Bridge.ProverAsm.Statement.Prove
+public import ProverX64V3Clmul.Runtime.GrowthAlloc
 public import ProverX64V3Clmul.Trace.Append.Body.JobEnd
 public import ProverX64V3Clmul.Trace.Append.Body.TabRaw
 public import ProverX64V3Clmul.Trace.Append.Body.KecEntry
@@ -22,6 +24,8 @@ public meta import ProverX64V3Clmul.Trace.Append.Body.JobHead
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (ReserveAllocFor)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Trace
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -79,10 +83,10 @@ section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {K0 : Nat}
 
 /-- **The `KECCAK` table's resize, copy and job's head** (x86-64): from the resize's start to `IN_TASK`'s test, or a stop. -/
-theorem kec_job_head (hcode : Placed code K0) (hmal : MallocSpec rt S) (hres : ReserveSpecFor coreReserveSym 24 8 true rt S)
+theorem kec_job_head (hcode : Placed code K0) (hmal : MallocSpec rt S) (hres : ReserveAllocFor coreReserveSym 24 8 rt S)
     {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx} {st : MachineState} (hy : RHyp S X.F K X.hb) (hx : RFacts kecTab X)
     (hi : RInit rt S m0 K X X.d0) (h : RStart (K0 + b663Offset) X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ CountAt (K0 + b697Offset + 13) 128 .r15 rt S m0 K X st' ∨ AtStop st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ CountAt (K0 + b697Offset + 13) 128 .r15 rt S m0 K X st' ∨ AtAllocFailure st') st := by
   refine (kec_to_job hcode hmal hres hy hx hi h).bind fun st1 h1 ↦ ?_
   rcases h1 with ⟨hpc, σ, hc, cp, dp, a, hd, hrsp, hdf, hrax, hr13, -⟩ | h1
   swap
@@ -98,7 +102,7 @@ theorem kec_job_head (hcode : Placed code K0) (hmal : MallocSpec rt S) (hres : R
 code placed at `K0`, under `malloc`'s and `do_reserve_and_handle`'s contracts: the loop's end (`LoopRt`, `TFrame`, `DoneAt` at the
 runtime `σT`); then the job (`KRaw`) at `POOL`'s test (block 701) with two tasks and two threads at least, or at the inline path
 (`.LRowSetAppend_603`), with two threads or more `PoolWay` for the lines `l`; or a stop. -/
-theorem kec_end_pub (hcode : Placed code K0) (hmal : MallocSpec rt S) (hres : ReserveSpecFor coreReserveSym 24 8 true rt S)
+theorem kec_end_pub (hcode : Placed code K0) (hmal : MallocSpec rt S) (hres : ReserveAllocFor coreReserveSym 24 8 rt S)
     (h : AppendCallSite rt S Sw Sd C m) {m0 : MachineData} {σL : RtState} {l : Nat → BitVec 64 × Nat} {st : MachineState}
     (hE : TabEndAt .kec (K0 + b651Offset) rt S C m m0 σL l st) :
     ∃ σT hv, LoopRt rt S m0 σL m0.dmem C.F (PartsBytes Tbl.kec.H (C.Q .kec)) (fun _ ↦ False) [] σT hv st.data.dmem ∧
@@ -109,7 +113,7 @@ theorem kec_end_pub (hcode : Placed code K0) (hmal : MallocSpec rt S) (hres : Re
         KRaw rt S C m σT st.data.dmem σ hc cp dp dJ st'.data ∧ reg st'.data .rsp = C.F ∧ st'.data.df = false ∧
         ¬ σ.own C.it ∧ (2 ≤ C.T → PoolWay rt C m σ l st'.data.dmem) ∧
         ((st'.pc = Host.addrOf (K0 + b701Offset) ∧ 2 ≤ (C.Q .kec).idx (C.Q .kec).P 0 ∧ 2 ≤ C.T) ∨
-          (st'.pc = Kraken.label! ".LRowSetAppend_603" ∧ ((C.Q .kec).idx (C.Q .kec).P 0 < 2 ∨ C.T < 2)))) ∨ AtStop st') st := by
+          (st'.pc = Kraken.label! ".LRowSetAppend_603" ∧ ((C.Q .kec).idx (C.Q .kec).P 0 < 2 ∨ C.T < 2)))) ∨ AtAllocFailure st') st := by
   have hT := kecTab_at hcode
   obtain ⟨σT, hv, h1, h2, h3, h4⟩ := count_end_pub h (t := .kec) (T := kecTab) rfl rfl
     (((kecTSeg_placed hcode).label (j := Tbl.kec.iEnd) rfl).symm.trans (hT.seg.label (j := 0) rfl)) (o := 128) (by omega)

@@ -1,5 +1,7 @@
 module
 
+public import Bridge.ProverAsm.Statement.Prove
+public import ProverX64V3Clmul.Runtime.GrowthAlloc
 public import ProverX64V3Clmul.Trace.Append.Body.SetJob
 public import ProverX64V3Clmul.Trace.Append.Publish
 public import Elf.X64.Sym.WalkCmd
@@ -28,6 +30,8 @@ with two threads or more `PoolWay` at the job's runtime there; or a stop. `TOPOL
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (ReserveAllocFor)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Trace
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -122,7 +126,7 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {K0 : Nat} {m : Machi
 table's inline path (`SInline`) or `POOL`'s test (`SPool`), for the resize's context `tblCtx C .set` at the tasks' end and the
 job's runtime `σ`, with two threads or more `PoolWay` at `σ`; or a stop. -/
 theorem set_end_pub (hcode : Placed code K0) (hmal : MallocSpec rt S)
-    (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (h : AppendCallSite rt S Sw Sd C m) {m0 : MachineData}
+    (hres : ReserveAllocFor coreReserveSym 24 8 rt S) (h : AppendCallSite rt S Sw Sd C m) {m0 : MachineData}
     {σL : RtState} {l : Nat → BitVec 64 × Nat} {st : MachineState} (hE : SetEndAt K0 rt S C m m0 σL l st) :
     ∃ σT hv, LoopRt rt S m0 σL m0.dmem C.F (setK C) (fun _ ↦ False) [] σT hv st.data.dmem ∧
       TFrame .set (C.Q .set) C.F C.it C.sf hv ((C.Q .set).idx (C.Q .set).P 0)
@@ -131,7 +135,7 @@ theorem set_end_pub (hcode : Placed code K0) (hmal : MallocSpec rt S)
       Eventually (step1 Host.exe) (fun st' ↦ (∃ σ,
         (SInline K0 rt S m (setKr C m) (tblCtx C .set σT st.data.dmem) C.T σ st' ∨
           SPool K0 rt S m (setKr C m) (tblCtx C .set σT st.data.dmem) C.T σ st') ∧
-        (2 ≤ C.T → PoolWay rt C m σ l st'.data.dmem)) ∨ AtStop st') st := by
+        (2 ≤ C.T → PoolWay rt C m σ l st'.data.dmem)) ∨ AtAllocFailure st') st := by
   have hP := h.toAppendCallPre
   have hA := append_call_pre hP
   have hF : FrameFit S C.F := hP.frameFit

@@ -245,7 +245,7 @@ def FailPost [Host] (c : Ctx) (yp : WalkState GPow) (n : Nat) (bl own : List Reg
 /-- **The walk from 2131 to 4355, some output `None`**: the scan stops at the first `None`, the
 outputs after it and then those before it are dropped, each by `drop_glue::<Out>` (`OutDropSpec`),
 which gives its blocks back to the runtime. The objects hold some state (`hw`), which no drop
-touches. Two loops with that call each (2170, 2189). Proved: `headInDrop` (`Merge.InDrop`), given
+touches; the pool stays in place. Two loops with that call each (2170, 2189). Proved: `headInDrop` (`Merge.InDrop`), given
 `OutDropSpec`. -/
 def HeadInDrop [Host] (c : Ctx) : Prop :=
   ∀ {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat}
@@ -259,7 +259,7 @@ def HeadInDrop [Host] (c : Ctx) : Prop :=
     ObjsHeld c σ tb st.data.dmem w (c.es0 ++ es') bl →
     (∃ j < segmentCount n c.threads, WordAt st.data.dmem (slot ob j) 8 (2 ^ 64 - 1)) →
     Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
-      ∃ own' σ', own' ⊆ own ∧ FailPost c yp n bl own' σ' tb st') st
+      ∃ own' σ', own' ⊆ own ∧ SiteAt c σ' tb (bl ++ own') st'.data.dmem ∧ FailPost c yp n bl own' σ' tb st') st
 
 end
 
@@ -886,10 +886,10 @@ theorem ran_next (hL : Layout c) (hW : HeadInWalk c) (hD : HeadInDrop c)
     obtain ⟨j, hj, hn⟩ := hall
     obtain ⟨hfail, f, hobj⟩ := ran_failed hR hS hK hj hn
     refine (hD hR hbx hS hK hobj ⟨j, hj, hn⟩).mono fun st' h ↦ ?_
-    rcases h with h | ⟨own', σ', hsub, w, es'', h⟩
+    rcases h with h | ⟨own', σ', hsub, hsite, w, es'', h⟩
     · exact .inl h
     · exact .inr (.inr ⟨own', σ', hsub, h.base, hR.pass, hR.passE, h.slots, hfail, h.env,
-        ⟨w, es'', h.objs⟩, h.ownLive, h.disj, h.held⟩)
+        ⟨w, es'', h.objs⟩, h.ownLive, h.disj, h.held, hsite⟩)
 
 end
 

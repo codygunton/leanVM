@@ -1,5 +1,7 @@
 module
 
+public import Bridge.ProverAsm.Statement.Prove
+public import ProverX64V3Clmul.Runtime.GrowthAlloc
 public import ProverX64V3Clmul.Pool.FinishCall.Parts
 public import ProverX64V3Clmul.Trace.Append.Tasks
 public import ProverX64V3Clmul.KeccakGkr.Frame
@@ -17,6 +19,8 @@ off everything they read, `steps` at its start and the frame's word that holds t
 
 namespace ProverX64V3Clmul.Pool.FinishCall
 
+open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (ReserveAllocFor)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegmentsRun
@@ -385,10 +389,10 @@ theorem call_step (hp : Placed code k) {rows it : BitVec 64} {Sa : Nat} (h : Res
 /-- **`finish` from its passes to `RowSet::append`'s entry** (`L731`, `4567`): `IN_TASK` cleared, the steps loop, the
 parts and the call; or a stop. -/
 theorem to_call (hp : Placed code k) (hdk : DfKept) {rows it : BitVec 64} {Sa : Nat} (h : RestPre rt C it Sa rows)
-    (hres : ReserveSpecFor coreReserveSym 200 8 true rt C.Sr) (hcpy : MemcpySpec C.Sm) (halloc : RustAllocSpec rt Sa)
+    (hres : ReserveAllocFor coreReserveSym 200 8 rt C.Sr) (hcpy : MemcpySpec C.Sm) (halloc : RustAllocSpec rt Sa)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 4567)) (hrsp : reg st.data .rsp = C.R)
     (hrax : reg st.data .rax = it) (hdf : st.data.df = false) (hd : st.data.dmem = C.d0) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Kraken.label! rowSetAppendL ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ (st'.pc = Kraken.label! rowSetAppendL ∧
       retOf st'.data = Host.addrOf (k + 4669) ∧ ∃ (d1 : DataMem) (σ : RtState) (hh : VecHdr) (pp : BitVec 64)
         (d : DataMem), Kept C.d0 d1 ∧ SameOutside C.d0 d1 (InRange it 1) ∧ WordAt d1 it 1 0 ∧
         CallMem rt C rows pp d1 σ hh d st'.data)) st := by

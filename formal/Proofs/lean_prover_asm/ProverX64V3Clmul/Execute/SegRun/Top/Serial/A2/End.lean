@@ -203,7 +203,7 @@ theorem mid_iter (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 3 ≤ k) (h
 /-- **`LOW` in the program's data**, from the entry's precondition. -/
 theorem lowOk_of (h : Leave.EntryPre c) : LowOk c where
   bytes := h.segRo.1.2.2.2.1
-  noWrap := (h.segRo.2.1 _ (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))).2.1
+  noWrap := (h.segRo.2 _ (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))).2.1
 
 /-- **The part a2**: from the check of iteration 3 (1123), in a pass that dispatches, to the dispatch (1873) with the pool's
 state, or the process ends at a failed allocation. -/

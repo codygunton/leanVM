@@ -1,5 +1,6 @@
 module
 
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Trace.Append.Resize
 
 /-!
@@ -24,6 +25,7 @@ with `dst` a live block of `8 C` bytes, chunk `c`'s pointer at `8 c` (`CDone`), 
 
 namespace ProverX64V3Clmul.Trace.Append
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 variable {T : Tab}
 
@@ -967,7 +969,7 @@ theorem s1_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {
 theorem fail_stop2 (hC : T.CopyOk) {k : Nat} (hp : Placed T.fail2 k) {F : BitVec 64}
     {st : MachineState} (hpc : st.pc = Kraken.label! T.lFail2) (hrsp : reg st.data .rsp = F)
     (hmap : Mapped st.data.dmem (F - 8#64) 176) (hnw : NoWrap (F - 8#64) 176) :
-    Eventually (step1 Host.exe) AtStop st := by
+    Eventually (step1 Host.exe) AtAllocFailure st := by
   let env : Env := Env.ofMachine st.data [(F - 8#64, 176)] (fun _ ↦ 0) (Host.addrOf (k + 4)).toBitVec
   have hwf : env.WF := Env.wf_of ⟨⟨hmap, hnw⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hm0 : Match env frS st.data := by
@@ -977,7 +979,7 @@ theorem fail_stop2 (hC : T.CopyOk) {k : Nat} (hp : Placed T.fail2 k) {F : BitVec
   have hpc0 : st.pc = Host.addrOf (k + 0) := hpc.trans (hp.label hC.lFail2)
   refine walk_then hp hC.fail2 hwf.toWFRo ⟨rfl, trivial⟩ hpc0 hm0 ⟨?_, trivial⟩
   rintro st' ⟨-, -, hpc', -⟩
-  exact .done _ ⟨_, by simp [stopEntries], hpc'⟩
+  exact .done _ ⟨_, by simp [allocFailureEntries], hpc'⟩
 
 /-- **`dst`'s allocation** (`.LBB507_230`): `malloc(8 C)`, then by `C` and the overlap of `dst` with
 the buffer to the loop of 16, of 4, or `.LBB507_248`; or, the allocation failing, a stop. -/
@@ -985,7 +987,7 @@ theorem dst_spec {k k3 : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) (hp3 : Place
     (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) {st : MachineState} (h : ADone k rt S m0 K X st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ p, C113 k rt S m0 K X p 0 st' ∨ C152 k rt S m0 K X p 0 st' ∨
-      C162 k rt S m0 K X p 0 st' ∨ AtStop st') st := by
+      C162 k rt S m0 K X p 0 st' ∨ AtAllocFailure st') st := by
   obtain ⟨hpc, hC0, σ, hc, cp, hs, hrsp, hdf, hrbp, hr13, hr12⟩ := h
   have hF := hy.frame
   have hC62 : chunksOf X.E < 2 ^ 59 := by have := hs.capC; have := hs.cap63; omega
@@ -1260,10 +1262,10 @@ a live block of `8 C` bytes holding chunk `c`'s pointer at `8 c`, at the job (`C
 theorem copy_spec {k k3 : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) (hp3 : Placed T.fail2 k3) {rt : Runtime} {S : Nat}
     (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) {st : MachineState} (h : ADone k rt S m0 K X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ p, CDone k rt S m0 K X p st') ∨ AtStop st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ p, CDone k rt S m0 K X p st') ∨ AtAllocFailure st') st := by
   refine Eventually.bind (dst_spec hC hp hp3 hmal hy h) fun st1 ⟨p, h1⟩ ↦ ?_
   have lift : ∀ st', CDone k rt S m0 K X p st' → Eventually (step1 Host.exe)
-      (fun st' ↦ (∃ p, CDone k rt S m0 K X p st') ∨ AtStop st') st' := fun st' h' ↦ .done _ (.inl ⟨p, h'⟩)
+      (fun st' ↦ (∃ p, CDone k rt S m0 K X p st') ∨ AtAllocFailure st') st' := fun st' h' ↦ .done _ (.inl ⟨p, h'⟩)
   rcases h1 with h1 | h1 | h1 | h1
   · refine Eventually.bind (v16_loop hC hp hy _ 0 rfl st1 h1) fun st2 h2 ↦ ?_
     rcases h2 with h2 | h2

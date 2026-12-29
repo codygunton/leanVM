@@ -1,5 +1,7 @@
 module
 
+public import Bridge.ProverAsm.Statement.Prove
+public import ProverX64V3Clmul.Runtime.GrowthAlloc
 public import ProverX64V3Clmul.Pool.FinishCall.CallSite
 import all ProverX64V3Clmul.Trace.Append.Tasks
 
@@ -16,6 +18,8 @@ CONDITIONAL on `SrcPcs`, the bound on the rows' pcs, which nothing on this base 
 
 namespace ProverX64V3Clmul.Pool.FinishCall
 
+open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (ReserveAllocFor)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverX64V3Clmul.Execute.SegmentsRun (code)
@@ -462,7 +466,7 @@ variable [Host] {k : Nat} {rt : Runtime} {F : FinG} {σ1 σ2 : RtState} {l1 l2 :
 /-- **`RowSet::append` is called with its precondition after both passes of `finish`** (x86-64), CONDITIONAL on
 `FinG.SrcPcs`. `segments::run`'s code is placed at `k`. At `L731` (directive `4567`) the machine has the memory `m2` that
 the two passes left: `h1` is the fixups' post, from `L567`'s memory `F.d` to `m1`, and `h2` the count pass's, from `m1` to
-`m2`. Then the code reaches a stop entry (`AtStop`; nothing is said of why), or `RowSet::append`'s entry, called from `4663`, where
+`m2`. Then the code reaches an allocation failure's entry (`AtAllocFailure`), or `RowSet::append`'s entry, called from `4663`, where
 `AppendCallPre` holds for the caller's values `F.callG m2 l2 σ' pp`, and with it, for two threads or more, `EntryOk` for
 each table's dispatch (`AppendCallSite`). The rows' bytes in these values are read in `m2`: each row's `bytecode_read`
 with its fixups, increased by the serial count of its pc.
@@ -478,11 +482,11 @@ Its premises, and who supplies each:
 
 `RowSet::append`'s own code is not claimed to be placed: the entry is its label. -/
 theorem append_call_of_passes (hp : Placed code k) (hdk : DfKept)
-    (hres : ReserveSpecFor coreReserveSym 200 8 true rt F.Sr) (hcpy : MemcpySpec F.Sm) (halloc : RustAllocSpec rt F.Sa)
+    (hres : ReserveAllocFor coreReserveSym 200 8 rt F.Sr) (hcpy : MemcpySpec F.Sm) (halloc : RustAllocSpec rt F.Sa)
     (h : F.FinPre rt) (hpcs : F.SrcPcs) (h1 : F.FixOut rt σ1 l1 m1) (h2 : F.CntOut rt σ1 l1 m1 σ2 l2 m2 b)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 4567)) (hrsp : reg st.data .rsp = F.R)
     (hrax : reg st.data .rax = F.it) (hdf : st.data.df = false) (hd : st.data.dmem = m2) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Kraken.label! rowSetAppendSym ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ (st'.pc = Kraken.label! rowSetAppendSym ∧
       ∃ (σ' : RtState) (pp : BitVec 64), F.Called k rt σ2 l2 m2 σ' pp st'.data ∧
         AppendCallPre rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data ∧
         AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data)) st := by

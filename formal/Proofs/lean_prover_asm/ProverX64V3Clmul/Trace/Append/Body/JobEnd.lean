@@ -1,5 +1,6 @@
 module
 
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Trace.Append.Body.JobHead
 public import ProverX64V3Clmul.Trace.Append.Body.JobMem
 public import ProverX64V3Clmul.Trace.Append.Body.TabEntry
@@ -15,6 +16,7 @@ dispatches (`PoolWay`) at the job's runtime; or a stop. `TOPOLOGY`'s bytes are a
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Trace
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -50,7 +52,7 @@ theorem count_end_pub (h : AppendCallSite rt S Sw Sd C m) {t : Tbl} {T : Tab} (h
     (hlab : Host.addrOf (kT + t.iEnd) = Host.addrOf (k + 0)) {o i j kQ : Nat} (ho : o + 8 ≤ 168) {ri : Reg64}
     (hjob : ∀ {X : RCtx} {st : MachineState}, RHyp S X.F (tabKr t C m) X.hb → RFacts T X →
       RInit rt S m (tabKr t C m) X X.d0 → RStart k X st →
-      Eventually (step1 Host.exe) (fun st' ↦ CountAt (kQ + i) o ri rt S m (tabKr t C m) X st' ∨ AtStop st') st)
+      Eventually (step1 Host.exe) (fun st' ↦ CountAt (kQ + i) o ri rt S m (tabKr t C m) X st' ∨ AtAllocFailure st') st)
     {seg : List Directive} (hp : Placed seg kQ) {cuts : List Nat} {Ls : List Leaf}
     (hw : run seg (jumpTable seg) cuts i (pubSR ri) = some Ls) {rs : List Reg64} {lI : Label}
     (hl : ∀ lf ∈ Ls, PubCheck ri rs o lI j lf) {m0 : MachineData} {σL : RtState} {l : Nat → BitVec 64 × Nat}
@@ -63,7 +65,7 @@ theorem count_end_pub (h : AppendCallSite rt S Sw Sd C m) {t : Tbl} {T : Tab} (h
         WordAt st'.data.dmem (slot C.F o) 8 ((C.Q t).idx (C.Q t).P 0) ∧ reg st'.data .rsp = C.F ∧ st'.data.df = false ∧
         ¬ σ.own C.it ∧ (2 ≤ C.T → PoolWay rt C m σ l st'.data.dmem) ∧
         ((st'.pc = Host.addrOf (kQ + j) ∧ 2 ≤ (C.Q t).idx (C.Q t).P 0 ∧ 2 ≤ C.T) ∨
-          (st'.pc = Kraken.label! lI ∧ ((C.Q t).idx (C.Q t).P 0 < 2 ∨ C.T < 2)))) ∨ AtStop st') st := by
+          (st'.pc = Kraken.label! lI ∧ ((C.Q t).idx (C.Q t).P 0 < 2 ∨ C.T < 2)))) ∨ AtAllocFailure st') st := by
   have hP := h.toAppendCallPre
   have hA := append_call_pre hP
   have hF : FrameFit S C.F := hP.frameFit

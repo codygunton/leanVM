@@ -187,6 +187,40 @@ theorem eval_kAddr {row dp i : Nat} (h : env.regs .r15 = BitVec.ofNat 64 row) (h
   simp only [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat, Width.bits]
   omega
 
+/-! ## The bounds -/
+
+omit [Kraken.Labels] in
+theorem ult64 {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
+    CmpOp.apply .ult .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = decide (a < b) := by
+  simp only [CmpOp.apply, low_W64, BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
+
+/-- **No panic for the row or the chunk**: the row within its chunk (`len` rows), the chunk among the `nc` chunks. -/
+theorem rowDead_ne {row nc len o : Nat} (h15 : env.regs .r15 = BitVec.ofNat 64 row) (hr : row < 2 ^ 32)
+    (h14 : env.regs .r14 = BitVec.ofNat 64 (row / 2 ^ 14)) (hl : env.load 1 8 8 = BitVec.ofNat 64 len) (hl64 : len < 2 ^ 64)
+    (hn : env.load 0 o 8 = BitVec.ofNat 64 nc) (hn64 : nc < 2 ^ 64) (hlt : row % 2 ^ 14 < len) (hct : row / 2 ^ 14 < nc) :
+    ∀ x ∈ rowDead o, x.1.eval env ≠ x.2 := by
+  intro x hx
+  simp only [rowDead, List.mem_cons, List.not_mem_nil, or_false] at hx
+  rcases hx with rfl | rfl
+  · change (!CmpOp.apply .ult .W64 (rowS.eval env) (env.load 1 8 8)) ≠ true
+    rw [eval_rowS h15 hr, hl, ult64 (by omega) hl64]
+    rw [decide_eq_true hlt]
+    decide
+  · change (!CmpOp.apply .ult .W64 (env.regs .r14) (env.load 0 o 8)) ≠ true
+    rw [h14, hn, ult64 (by omega) hn64]
+    rw [decide_eq_true hct]
+    decide
+
+omit [Kraken.Labels] in
+/-- A comparison of a byte's place: the 8-bit values below `256`. -/
+theorem ult8 {a b : Nat} (ha : a < 256) (hb : b < 256) :
+    CmpOp.apply .ult .W8 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = decide (a < b) := by
+  have h : ∀ {x : Nat}, x < 256 → (low .W8 (BitVec.ofNat 64 x)).toNat = x := fun {x} hx ↦ by
+    rw [toNat_low, BitVec.toNat_ofNat]
+    simp only [Width.bits]
+    omega
+  simp only [CmpOp.apply, BitVec.ult, h ha, h hb]
+
 end
 
 end ProverX64V3Clmul.Pool.Fixups

@@ -5,6 +5,7 @@ public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsRun
 public import Elf.X64.Sym.WalkCmd
 public import ProverX64V3Clmul.Execute.Ends.Drop
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.InWalk
+public import ProverX64V3Clmul.Execute.SegRun.Top.SiteKeep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Sofar.Frees
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsRun
 public meta import Elf.X64.Sym.WalkCmd
@@ -1304,7 +1305,7 @@ theorem Dropped.post (hL : Layout c) {W : List (Nat × Nat)} (hW : Below W)
     (hS : ∀ i < segmentCount n c.threads, S i ∨ obl i = [])
     (hpc : st'.pc = Host.addrOf (c.k + i0))
     (hD : Dropped c W (segmentCount n c.threads) ob obl xb σ d S st'.data) :
-    ∃ own' σ', own' ⊆ own ∧ DropPost c yp n i0 w es bl own' σ' tb st' := by
+    ∃ own' σ', own' ⊆ own ∧ (SiteAt c σ tb lv d → SiteAt c σ' tb (bl ++ own') st'.data.dmem) ∧ DropPost c yp n i0 w es bl own' σ' tb st' := by
   have hso := hX.sofar
   have hla := hso.apart
   obtain ⟨bs, σ', hbs, D⟩ := hD.run
@@ -1352,6 +1353,8 @@ theorem Dropped.post (hL : Layout c) {W : List (Nat × Nat)} (hW : Below W)
     exact not_inRange_of_apart' (apart_of_pairwise hla.2.1 hr hbl' fun e ↦ hrb (e ▸ hbb))
       (hla.2.2 r hr).2.1 (hla.2.2 b hbl').2.1 hq hin
   refine ⟨own.filter fun b ↦ decide (b ∉ bs), σ', fun x hx ↦ ((hfil x).mp hx).1,
+    fun h ↦ h.frees hL hso hso' hb (fun x hx ↦ (hlv x).mpr ((List.mem_append.mp hx).imp_right fun h ↦ .inl ((hfil x).mp h).1))
+      hF D.live (D.frame_eq hX hW hb (o := 64) (k := 8) (by decide) (hWs 64 (by decide))),
     { base := ⟨⟨hpc, hD.rsp⟩, hD.df, ⟨fun i hi ↦ fw (hsr i hi) (by omega) fun x hx ↦
           .inr (by have := (hW x hx).2; omega),
         fw (o := 2440) hret (by decide) fun x hx ↦ .inr (by have := (hW x hx).2; omega)⟩, hso'⟩
@@ -1425,7 +1428,7 @@ theorem headInDrop (hp : Placed code c.k) (hL : Layout c)
         · refine .inr ((houts i hi).elim And.right fun ⟨v, _, hv, hlt⟩ ↦ ?_)
           have := hv.2.symm.trans hnone.2
           omega
-        · exact .inl (.inl h)) hpc4).imp fun _ ⟨σ', hsub, h⟩ ↦ ⟨σ', hsub, w, es', h⟩)
+        · exact .inl (.inl h)) hpc4).imp fun _ ⟨σ', hsub, hs, h⟩ ↦ ⟨σ', hsub, hs hR.site, w, es', h⟩)
 
 /-- **Part (d), with its walks**: from `Ran` (2131), with what the dispatch kept (`RanKeep`) and RBX
 the outputs' bytes, to the merge of output `0` or, a segment having failed, to `Fail`; or a stop.

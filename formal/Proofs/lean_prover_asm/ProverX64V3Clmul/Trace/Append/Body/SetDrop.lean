@@ -1,5 +1,7 @@
 module
 
+public import Bridge.ProverAsm.Statement.Prove
+public import ProverX64V3Clmul.Runtime.GrowthAlloc
 public import ProverX64V3Clmul.Trace.Append.Body.TabFrees
 public import ProverX64V3Clmul.Trace.Append.Body.SetClear
 
@@ -18,6 +20,8 @@ writes `sJobW` (`SRaw.toT`), its loop's end is `SLoopEndAt` for the lines `l`; `
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (ReserveAllocFor)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Trace
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -90,11 +94,11 @@ a call with `AppendCallSite`, the pinned code placed at `K0`, under `malloc`'s, 
 contracts: with fewer than two tasks or threads, to `.LRowSetAppend_321` (`AtSDropped`, the next table's entry); or `POOL`'s
 test (`SPool`, an end cut), with two threads or more `PoolWay` at the job's runtime; or a stop. -/
 theorem set_end_drop (hcode : Placed code K0) (hmal : MallocSpec rt S)
-    (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (hfree : FreeSpec rt S) (h : AppendCallSite rt S Sw Sd C m)
+    (hres : ReserveAllocFor coreReserveSym 24 8 rt S) (hfree : FreeSpec rt S) (h : AppendCallSite rt S Sw Sd C m)
     {m0 : MachineData} {σL : RtState} {l : Nat → BitVec 64 × Nat} {st : MachineState} (hE : SetEndAt K0 rt S C m m0 σL l st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtSDropped K0 rt S C m m0 l st' ∨
       (∃ σT d0 σ, SPool K0 rt S m (setKr C m) (tblCtx C .set σT d0) C.T σ st' ∧
-        (2 ≤ C.T → PoolWay rt C m σ l st'.data.dmem)) ∨ AtStop st') st := by
+        (2 ≤ C.T → PoolWay rt C m σ l st'.data.dmem)) ∨ AtAllocFailure st') st := by
   refine (set_end_clear hcode hmal hres h hE).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | h1 | h1
   · exact (append_sdrop hcode h hfree h1).mono fun _ h' ↦ .inl h'

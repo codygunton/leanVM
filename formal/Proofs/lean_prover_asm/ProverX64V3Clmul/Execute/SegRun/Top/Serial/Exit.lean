@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.AtRet
 public import ProverX64V3Clmul.Execute.SegRun.Top.PoolAt
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.WalkRet
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.WalksE
@@ -161,11 +162,6 @@ theorem res_leaf {C : Cut2} {i ret : Nat} {regs : List (Reg64 × Sym)}
     (hm.kept_ro hA.wf) (hP.inTask.of_agree hfr)⟩
 
 /-! ## The exits -/
-
-/-- **At the epilogue** (4843) with the pool's state. -/
-@[expose] def AtRet (c : Ctx) (st : MachineState) : Prop :=
-  ∃ (σ : RtState) (bl eb : List Region) (tb : Option GPowHdr),
-    Ret c σ bl eb tb st ∧ PoolAt c σ tb (bl ++ eb) st.data.dmem
 
 /-- **An error of a walk** (directive 4795) copied to the result, to the epilogue. -/
 theorem err_exit (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)

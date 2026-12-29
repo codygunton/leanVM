@@ -1,5 +1,7 @@
 module
 
+public import Bridge.ProverAsm.Statement.Prove
+public import ProverX64V3Clmul.Runtime.GrowthAlloc
 public import ProverX64V3Clmul.Pool.FinishCall.TailWalks
 public import ProverX64V3Clmul.Pool.FinishCall.Frame
 public import Bridge.ProverAsm.Statement.RawVec
@@ -24,6 +26,8 @@ appended, or a stop.
 
 namespace ProverX64V3Clmul.Pool.FinishCall
 
+open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (ReserveAllocFor)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverX64V3Clmul.Execute.SegmentsRun
@@ -683,14 +687,14 @@ theorem mem_of_mem_foldl_erase {α : Type} [BEq α] [LawfulBEq α] {b : α} :
 /-- **`steps` grown** (`L737`, `4601`, to `L733`, `4576`): `do_reserve_and_handle(steps, len, n)`
 makes room for output `j`'s lanes, or stops. -/
 theorem steps_reserve (hp : Placed code k) (h : SFix rt C)
-    (hres : ReserveSpecFor coreReserveSym 200 8 true rt C.Sr) {j : Nat} (hj : j < C.L)
+    (hres : ReserveAllocFor coreReserveSym 200 8 rt C.Sr) {j : Nat} (hj : j < C.L)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 4601)) (hrsp : reg st.data .rsp = C.R)
     (hr15 : reg st.data .r15 = outA C.base j) (hdf : st.data.df = false)
     (hr14 : reg st.data .r14 = BitVec.ofNat 64 (C.nl j)) (hr12 : reg st.data .r12 = C.ln j)
     (hrbx : reg st.data .rbx = BitVec.ofNat 64 (C.len0 + lanesLen C.nl j)) {σ : RtState} {hh : VecHdr}
     (hs : SMem rt C (C.len0 + lanesLen C.nl j) (C.B0 ++ lanesBytes C.d0 C.ln C.nl j) σ hh st.data.dmem)
     (hn : 0 < C.nl j) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
       StepsMid k 4576 rt C j (C.B0 ++ lanesBytes C.d0 C.ln C.nl j) st') st := by
   have hF := h.frame
   have hfb := hF.fb
@@ -990,9 +994,9 @@ variable [Host] {k : Nat} {rt : Runtime} {C : SCtx}
 /-- **Output `j`'s step** (`L735`, `4591`): its lanes appended, growing `steps` when short, to the
 next output or past the last; or a stop. -/
 theorem steps_one (hp : Placed code k) (h : SFix rt C)
-    (hres : ReserveSpecFor coreReserveSym 200 8 true rt C.Sr) (hcpy : MemcpySpec C.Sm) {j : Nat}
+    (hres : ReserveAllocFor coreReserveSym 200 8 rt C.Sr) (hcpy : MemcpySpec C.Sm) {j : Nat}
     (hj : j < C.L) {st : MachineState} (hat : StepsAt k rt C j st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (j + 1 = C.L ∧ StepsDone k rt C st') ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ (j + 1 = C.L ∧ StepsDone k rt C st') ∨
       (j + 1 < C.L ∧ StepsAt k rt C (j + 1) st')) st := by
   obtain ⟨hpc, hrsp, hr15, hdf, σ, hh, hr13, hrbx, hs⟩ := hat
   have hF := h.frame
@@ -1113,9 +1117,9 @@ theorem steps_one (hp : Placed code k) (h : SFix rt C)
 
 /-- **The steps loop** (`L735` to `L739`): from output `j`, every output's lanes appended, or a stop. -/
 theorem steps_loop (hp : Placed code k) (h : SFix rt C)
-    (hres : ReserveSpecFor coreReserveSym 200 8 true rt C.Sr) (hcpy : MemcpySpec C.Sm) :
+    (hres : ReserveAllocFor coreReserveSym 200 8 rt C.Sr) (hcpy : MemcpySpec C.Sm) :
     ∀ n j (st : MachineState), j + n = C.L → 0 < n → StepsAt k rt C j st →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ StepsDone k rt C st') st
+      Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ StepsDone k rt C st') st
   | 0, _, _, _, h0, _ => absurd h0 (Nat.lt_irrefl 0)
   | n + 1, j, st, hjn, _, hat => by
     refine Eventually.bind (steps_one hp h hres hcpy (by omega) hat) fun st' h' ↦ ?_

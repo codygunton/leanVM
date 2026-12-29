@@ -1,5 +1,6 @@
 module
 
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Pool.FinishCall.FixWalks
 public import ProverX64V3Clmul.Pool.FinishCall.Frame
 public import ProverX64V3Clmul.Pool.FillEq.Head
@@ -21,12 +22,13 @@ The walks run in `renv`: region 0 the frame (2456 bytes from `R - 8`), region 1 
 
 namespace ProverX64V3Clmul.Pool.FinishCall.Fix
 
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym
 open ProverX64V3Clmul.Execute.SegmentsRun
 open ProverX64V3Clmul.Pool.Fixups (load_eval wordAt_of_write keepsAll)
 open ProverX64V3Clmul.Pool.FillEq (cnt_apply div32_apply div64_apply shr_or_eq_zero)
 open ProverX64V3Clmul.Pool.GPowers (ult_ofNat)
-open ProverAsm.Runtime (topoBytes WordAt AtStop FixupsLayout FinishFixupsEnvAt TopologyAt topologyLabel addrOf)
+open ProverAsm.Runtime (topoBytes WordAt FixupsLayout FinishFixupsEnvAt TopologyAt topologyLabel addrOf)
 
 @[expose] public section
 
@@ -349,7 +351,7 @@ structure Div1Out (R : BitVec 64) (L T : Nat) (st st' : MachineData) : Prop wher
 theorem head_div1 (hp : NativeRustcX64.Placed Execute.SegmentsRun.code k) {R it base : BitVec 64} {L T : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 3625)) (hrsp : rspOf st.data = R)
     (h : HeadPre R it base L T st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
       (st'.pc = Host.addrOf (k + 3674) ∧ Div1Out R L T st.data st'.data)) st := by
   obtain ⟨perf, eff, hperf, heff, hTe, hT1⟩ := ProverX64V3Clmul.Runtime.TopologyAt.counts h.topo
   have honce := ProverX64V3Clmul.Runtime.TopologyAt.once h.topo
@@ -407,7 +409,7 @@ theorem head_div1 (hp : NativeRustcX64.Placed Execute.SegmentsRun.code k) {R it 
   have fin : ∀ (S : SState) (s : MachineState), Match env S s.data → s.pc = Host.addrOf (k + 3674) →
       S.reg .rsp = some (.ptr 0 8) → S.mem = [] → keepsAll S headKeep = true →
       S.reg .rax = some (.var 0) → S.reg .rdx = some (.var 1) →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
         (st'.pc = Host.addrOf (k + 3674) ∧ Div1Out R L T st.data st'.data)) s :=
     fun S s hms hpcs hrs hmems hks hra hrd ↦ .done _ (.inr ⟨hpcs, hms.dmem_eq_ro hwf hmems,
       by rw [rspOf, hms.regs .rsp _ hrs]; exact (renv_ptr 0).trans (BitVec.add_zero _),
@@ -692,7 +694,7 @@ and `IN_TASK` set. -/
 theorem head_tail (hp : NativeRustcX64.Placed Execute.SegmentsRun.code k) {R it base : BitVec 64} {L T : Nat}
     {st0 : MachineData} (h : HeadPre R it base L T st0.dmem) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 3713)) (h2 : Div2Out R base L T st0 st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
       (st'.pc = Host.addrOf (k + 3728) ∧ HeadOut R it base L T st0 st'.data)) st := by
   have hnw := h.frameNw
   have hap := h.frameIt
@@ -807,7 +809,7 @@ publication with the fixups' environment's chain in the frame, the task count in
 theorem head_spec (hp : NativeRustcX64.Placed Execute.SegmentsRun.code k) {R it base : BitVec 64} {L T : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3625)) (hrsp : rspOf st.data = R)
     (h : HeadPre R it base L T st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
       (st'.pc = Host.addrOf (k + 3728) ∧ HeadOut R it base L T st.data st'.data)) st :=
   (head_div1 hp hpc hrsp h).bind fun _ h1 ↦ match h1 with
   | .inl hs => .done _ (.inl hs)

@@ -10,7 +10,7 @@ public import ProverX64V3Clmul.Pool.FillEq.Head
 `task_head`: from a task's head (`L2`, directive `19`) at task `t` below the task count
 `⌈L / w⌉`, the machine reaches the chunk's first segment's head (`L9`, `59`) with R13 the chunk's
 first output `base + 584·w·t` and RAX its end `base + 584·min (w·(t + 1)) L`, memory, RBX, RCX,
-RSI and R12 kept; or a panic (`w = 0`).
+RSI, R12 and XMM0 kept. The panic for `w = 0` is not reached: `t` is below the task count.
 
 The run: `wTask` (the view's width and length), the 64- or 32-bit `div` (`step_div`, the
 environment's variables the quotient and the remainder of `L` by `w`), then `wT64` or `wT32`, whose
@@ -25,7 +25,7 @@ open ProverX64V3Clmul.Execute.ExecuteRunClosure02
 open ProverX64V3Clmul.Pool.FillEq (cnt_apply shr_or_eq_zero mul_apply len_apply div32_apply
   div64_apply)
 open ProverX64V3Clmul.Pool.GPowers (ult_ofNat)
-open ProverAsm.Runtime (EnvIn walk_thenIn WordAt AtStop FixupsLayout FinishFixupsEnvAt chunkLo chunkHi)
+open ProverAsm.Runtime (EnvIn walk_thenIn WordAt FixupsLayout FinishFixupsEnvAt chunkLo chunkHi)
 
 public section
 
@@ -62,6 +62,7 @@ structure HeadOut (F : FixupsLayout) (t : Nat) (st st' : MachineData) : Prop whe
   df : st'.df = st.df
   rax : reg st' .rax = F.base + BitVec.ofNat 64 (584 * chunkHi F.w F.L t)
   r13 : reg st' .r13 = F.base + BitVec.ofNat 64 (584 * chunkLo F.w t)
+  x0 : X0Same st st'
 
 /-- After the `div`: the walk's leaves but the segment's head contradict the facts `hcGe` and
 `hcEmpty`; at the segment's head, `HeadOut`. -/
@@ -76,7 +77,7 @@ theorem after_div (hp : Placed Execute.ExecuteRunClosure02.code k) {j : Nat} {S 
        ⟨[(cEmpty, false), (cGe, false)], S4, .at 59⟩])
     (h4 : S4.reg .rsp = some (.ptr 0 8) ∧ S4.reg .rax = some segHi ∧
       S4.reg .r13 = some segLo ∧ S4.reg .r12 = some (.ptr 1 (-8)) ∧
-      keepsAll S4 [.rbx, .rcx, .rsi] = true ∧ S4.mem = [])
+      keepsAll S4 [.rbx, .rcx, .rsi] = true ∧ S4.mem = [] ∧ S4.vreg .mm0 = some x0L)
     {m : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {vars : Nat → BitVec 64}
     {st : MachineData} (hwf : (fenv m st rs ro vars).WFRo) (hin : EnvIn Rd Wr (fenv m st rs ro vars))
     (hcGe : cGe.eval (fenv m st rs ro vars) = false)
@@ -86,9 +87,9 @@ theorem after_div (hp : Placed Execute.ExecuteRunClosure02.code k) {j : Nat} {S 
     (hlo : segLo.eval (fenv m st rs ro vars) = F.base + BitVec.ofNat 64 (584 * chunkLo F.w t))
     (hhi : segHi.eval (fenv m st rs ro vars) = F.base + BitVec.ofNat 64 (584 * chunkHi F.w F.L t))
     {s : MachineState} (hpc : s.pc = Host.addrOf (k + j)) (hm : Match (fenv m st rs ro vars) S s.data) :
-    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦
       (st'.pc = Host.addrOf (k + 59) ∧ HeadOut F t st st'.data)) s := by
-  obtain ⟨hrsp4, hrax4, hr134, hr124, hk4, hmem4⟩ := h4
+  obtain ⟨hrsp4, hrax4, hr134, hr124, hk4, hmem4, hx4⟩ := h4
   refine walk_thenIn hp hw hwf hin (by simp [AllOf, Stop.RetOk]) hpc hm
     ⟨fun _ ⟨_, hc, _⟩ ↦ ?_, fun _ ⟨_, hc, _⟩ ↦ ?_, fun _ ⟨_, hc, _⟩ ↦ ?_,
       fun _ ⟨_, hc, _⟩ ↦ ?_, fun s' ⟨hm', _, hpc'⟩ ↦ ?_, trivial⟩
@@ -96,8 +97,9 @@ theorem after_div (hp : Placed Execute.ExecuteRunClosure02.code k) {j : Nat} {S 
   · exact absurd (hc.2.1.symm.trans hcGe) (by decide)
   · exact absurd (hc.2.1.symm.trans hcEmpty) (by decide)
   · exact absurd (hc.2.1.symm.trans hcEmpty) (by decide)
-  · refine .done _ (.inr ⟨hpc', ⟨hm'.dmem_eq_ro hwf hmem4, (leaf_rsp hm' hrsp4).trans hrsp.symm,
-      fun r hr ↦ ?_, hm'.df, (hm'.regs .rax _ hrax4).trans hhi, (hm'.regs .r13 _ hr134).trans hlo⟩⟩)
+  · refine .done _ ⟨hpc', ⟨hm'.dmem_eq_ro hwf hmem4, (leaf_rsp hm' hrsp4).trans hrsp.symm,
+      fun r hr ↦ ?_, hm'.df, (hm'.regs .rax _ hrax4).trans hhi, (hm'.regs .r13 _ hr134).trans hlo,
+      leaf_x0 hm' hx4⟩⟩
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl
     · exact reg_of_keepsAll (fun r v h ↦ hm'.regs r v h) hk4 (by simp)
@@ -105,7 +107,7 @@ theorem after_div (hp : Placed Execute.ExecuteRunClosure02.code k) {j : Nat} {S 
     · exact reg_of_keepsAll (fun r v h ↦ hm'.regs r v h) hk4 (by simp)
     · exact (hm'.regs .r12 _ hr124).trans hr12
 
-/-- **A task's head**: at the chunk's first segment's head, or a panic. -/
+/-- **A task's head**: at the chunk's first segment's head. -/
 theorem task_head (hp : Placed Execute.ExecuteRunClosure02.code k) {m : MachineData} {F : FixupsLayout} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 19)) (hrsp : rspOf st.data = stackBelow m 200)
     (hf : Mapped st.data.dmem (stackBelow m 208) 216) (hnf : NoWrap (stackBelow m 208) 216)
@@ -117,7 +119,7 @@ theorem task_head (hp : Placed Execute.ExecuteRunClosure02.code k) {m : MachineD
     (hL : F.base.toNat + 584 * F.L < 2 ^ 64)
     (hr12 : reg st.data .r12 = F.e) {t : Nat} (hrsi : reg st.data .rsi = BitVec.ofNat 64 t)
     (ht : t < (F.L + F.w - 1) / F.w) :
-    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦
       (st'.pc = Host.addrOf (k + 59) ∧ HeadOut F t st.data st'.data)) st := by
   have hw0 : 0 < F.w := by
     rcases Nat.eq_zero_or_pos F.w with h | h
@@ -188,7 +190,7 @@ theorem task_head (hp : Placed Execute.ExecuteRunClosure02.code k) {m : MachineD
   have hwv : env.load 2 8 8 = BitVec.ofNat 64 F.w := load_eval (by rw [hb2]; exact henv.width)
   have hLv : env.load 2 16 8 = BitVec.ofNat 64 F.L := load_eval (by rw [hb2]; exact henv.len)
   have hm : Match env taskS st.data :=
-    match_ofMachine_ro (ro := [1, 2]) ⟨rfl, rfl, rfl, trivial⟩
+    match0 (match_ofMachine_ro (ro := [1, 2]) ⟨rfl, rfl, rfl, trivial⟩
       ⟨fenv_rsp hrsp, by
         show reg st.data .r12 = env.base 1 + BitVec.ofInt 64 (-8)
         rw [hb1, hr12, BitVec.add_assoc]
@@ -196,7 +198,7 @@ theorem task_head (hp : Placed Execute.ExecuteRunClosure02.code k) {m : MachineD
       ⟨by
         show env.load 1 0 8 = env.base 2 + BitVec.ofInt 64 0
         rw [hv, hb2]
-        exact (BitVec.add_zero _).symm, trivial⟩
+        exact (BitVec.add_zero _).symm, trivial⟩)
   have hcW0 : cW0.eval env = false := by
     simp only [cW0, SBool.eval, Sym.eval, hwv, CmpOp.apply, BinOp.apply, low_W64, ext_W64,
       BitVec.and_self]
@@ -243,8 +245,7 @@ theorem task_head (hp : Placed Execute.ExecuteRunClosure02.code k) {m : MachineD
     rw [hb1, hr12, BitVec.add_assoc]
     exact BitVec.add_zero _
   refine walk_thenIn hp wTask_eq hwf hin (by simp [AllOf, Stop.RetOk]) hpc hm
-    ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ (panic_spec hp (by decide) hpc1 (leaf_rsp hm1 wTask_S0)
-      (leaf_frame hm1 hwf hf) hnf hfr).monoR fun _ h ↦ .inl h, fun st1 ⟨hm1, hc1, hpc1⟩ ↦ ?_,
+    ⟨fun _ ⟨_, hc, _⟩ ↦ absurd (hc.1.symm.trans hcW0) (by decide), fun st1 ⟨hm1, hc1, hpc1⟩ ↦ ?_,
       fun st1 ⟨hm1, hc1, hpc1⟩ ↦ ?_, trivial⟩
   · -- The 32-bit `div`.
     simp only [CondsOk, AllOf, hcHi, hcW0, and_true, decide_eq_true_eq] at hc1

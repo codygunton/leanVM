@@ -98,12 +98,11 @@ variable [Host] {c : Ctx} {σ : RtState} {bl eb : List Region} {tb : Option GPow
 /-- **The postcondition at the return**: a machine with the cut's memory, the saved registers the
 entry's. -/
 theorem Ret.post (h : Ret c σ bl eb tb st)
-    (hpre : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0)
+    (ht0 : DlogTableAt c.σ0 c.m0.dmem c.tb0)
     {m : MachineData} (hd : m.dmem = st.data.dmem) (hdf : m.df = false)
     (hsv : ∀ r, calleeSaved r = true → m.regs.get64 r = c.m0.regs.get64 r) :
     SegRunPost c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.m0 m := by
   have hso := h.base.sofar
-  have ht0 := hpre.table.1
   have hobj : ∀ p, InRegions c.bl0 p → c.W p := fun p ⟨b, hb, hp⟩ ↦
     .inl ⟨b, List.mem_append_right _ hb, hp⟩
   obtain ⟨r, hrun, hr⟩ := h.run
@@ -159,7 +158,7 @@ theorem Ret.post (h : Ret c σ bl eb tb st)
     exact hr
 /-- **From the epilogue (4843) to the caller**, with `segments::run`'s postcondition. -/
 theorem ret_run (hp : Placed code c.k) (hL : Layout c)
-    (hpre : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0)
+    (ht0 : DlogTableAt c.σ0 c.m0.dmem c.tb0)
     (h : Ret c σ bl eb tb st) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf c.m0 ∧
       rspOf st'.data = rspOf c.m0 + 8#64 ∧ SegRunPost c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads
@@ -182,7 +181,7 @@ theorem ret_run (hp : Placed code c.k) (hL : Layout c)
       st1.data.regs.get64 savedRegs[i] = c.m0.regs.get64 savedRegs[i] := fun i hi hr ↦ by
     refine (his.reg hm1 hr).trans ((hw (hb.saved.1 i hi)).trans ?_)
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
-  refine .done _ ⟨?_, ?_, Ret.post h hpre (hm1.dmem_eq_ro hwf his.2.2.1) (hm1.df.trans hb.df) ?_⟩
+  refine .done _ ⟨?_, ?_, Ret.post h ht0 (hm1.dmem_eq_ro hwf his.2.2.1) (hm1.df.trans hb.df) ?_⟩
   · rw [his.2.1] at hpc
     have hret : wordOf c.m0.dmem (rspOf c.m0) 8 = (retOf c.m0).toBitVec.toNat :=
       (Ends.wordAt_retOf hL.ret_mapped).2

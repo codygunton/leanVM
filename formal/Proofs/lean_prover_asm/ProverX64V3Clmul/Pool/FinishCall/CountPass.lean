@@ -1,12 +1,13 @@
 module
 
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Pool.FinishCall.CntPre
 public import ProverX64V3Clmul.Pool.FinishCounts.Local
 
 /-!
 # The count pass of `finish` in the pinned `segments::run` (x86-64)
 
-`FinG.count_pass`: from `L608` (directive `3847`), the pinned code reaches a stop entry, or `L731` (`4567`) with `CntOut`: the state after the count
+`FinG.count_pass`: from `L608` (directive `3847`), the pinned code reaches an allocation failure's entry, or `L731` (`4567`) with `CntOut`: the state after the count
 pass that `append_call_of_passes` takes. The code clears `IN_TASK`, allocates the buffer of the count arrays' addresses and fills it, writes the
 environment and sets `IN_TASK`; then, by one of two paths:
 - `4097` pcs and two threads or more: the pool's dispatch (`pool_pass`, under `ClaimDrains`), the claims by the trampoline's confined walk
@@ -19,6 +20,7 @@ dispatches of `finish`, so the pool's facts are carried over it from its post, n
 
 namespace ProverX64V3Clmul.Pool.FinishCall
 
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverX64V3Clmul.Execute.SegmentsRun (code)
 open ProverX64V3Clmul.Trace.Append (not_own_of_live)
@@ -402,7 +404,7 @@ variable [Host] {k kc : Nat} {F : FinG} {rt : Runtime} {rs : BitVec 64}
 theorem Mid.runs {b : BitVec 64} {σa : RtState} {da : DataMem} (M : F.Mid rt σa b da)
     (hpC : NativeRustcX64.Placed Execute.FinishClosure2Closure0.code kc) (hd : ClaimDrains rt F.Sd F.cell F.off) (h56 : 56 ≤ F.Sd)
     (hc : F.CntIn rs) (h : F.PassCtx rt) (hT : 2 ≤ F.T) (hinv : CountsInv (F.cntL b) da) (hnw : CountsNoWrap (F.cntL b)) :
-    (F.move σa F.lines da).JobRuns rt (F.cntJob b) 128 da ((F.move σa F.lines da).Effect (countsTask F.tot F.seg F.L F.P) ((F.P + 4096 - 1) / 4096)) :=
+    (F.move σa F.lines da).JobRuns rt (F.cntJob b) 128 da ((F.move σa F.lines da).Effect (countsTask F.tot F.seg F.L F.P) ((F.P + 4096 - 1) / 4096)) (fun _ ↦ False) :=
     fun {o m slot priv out J₀ I} P hrspm hrdi hA hJ ↦ by
   have hG := M.ctx h
   have hj := M.job hc h
@@ -445,7 +447,7 @@ theorem load_it (hp : NativeRustcX64.Placed code k) (h : F.PassCtx rt) {a z : Na
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]), hm'.df, hm'.dmem_eq_ro hwf hS.2.2⟩
 
 /-- **The count pass of `finish`.** From `L608` (directive `3847`) in the pinned `segments::run`, RSP the frame's address, the direction flag clear, the
-code reaches a stop entry (`AtStop`; nothing is said of why), or `L731` (`4567`) with `CntOut` for some state of the runtime and buffer, the lines of the workers'
+code reaches an allocation failure's entry (`AtAllocFailure`), or `L731` (`4567`) with `CntOut` for some state of the runtime and buffer, the lines of the workers'
 scratches the same, RSP the frame's address, RAX `IN_TASK`'s, the direction flag clear. `F.d` is `L608`'s memory here: for the state after the first
 pass, take the context `F.move` (`FixOut.ctx`, `CntPre.at`).
 
@@ -460,7 +462,7 @@ theorem count_pass (hp : NativeRustcX64.Placed code k) (hpC : NativeRustcX64.Pla
     (halloc : RustAllocSpec rt F.Sa) (hd : ClaimDrains rt F.Sd F.cell F.off) (h56 : 56 ≤ F.Sd) (hbud : rt.budget ≤ F.Sd) (h : F.PassCtx rt)
     (hc : F.CntIn rs) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3847)) (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false)
     (hmem : st.data.dmem = F.d) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 4567) ∧ reg st'.data .rsp = F.R ∧ reg st'.data .rax = F.it ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ (st'.pc = Host.addrOf (k + 4567) ∧ reg st'.data .rsp = F.R ∧ reg st'.data .rax = F.it ∧
       st'.data.df = false ∧ ∃ σ2 l2 b, F.CntOut rt F.σ F.lines F.d σ2 l2 st'.data.dmem b ∧ F.SameLines l2)) st := by
   have hS := hc.site h
   have hF := h.stack.frame
@@ -482,9 +484,9 @@ theorem count_pass (hp : NativeRustcX64.Placed code k) (hpC : NativeRustcX64.Pla
     obtain ⟨hfix, hyp⟩ := Cnt.cnt_scanOk hS hH hO
     refine (SiteG.pool_pass (F := (F.move σa F.lines st3.data.dmem).toSiteG) (j := F.cntJob (reg st2.data .rax)) Cnt.cntCode rfl rfl hp hbud hG (M.job hc h) hT hpc3 hO.rsp
       hdf3 (.inr ⟨80, rfl, hO.nT⟩) ⟨fun _ hq ↦ hq, fun _ _ ↦ rfl⟩ (fun _ _ ↦ rfl)
-      (M.runs hpC hd h56 hc h hT hyp.inv hfix.nw)).bind fun st4 h4 ↦ ?_
+      (M.runs hpC hd h56 hc h hT hyp.inv hfix.nw) noStop_ok).bind fun st4 h4 ↦ ?_
     rcases h4 with h4 | ⟨hpc4, ho⟩
-    · exact .done _ (.inl h4)
+    · exact h4.elim
     obtain ⟨hrsp4, hdf4, -, hfr4, -⟩ := id ho
     obtain ⟨σ2, l2, dm, hr4, hrt4, htl4, hL4, hN4, hb4⟩ := ho.effect hG hT
     have hC := M.out hc h hr4 hrt4 htl4 hN4 hb4 hfr4

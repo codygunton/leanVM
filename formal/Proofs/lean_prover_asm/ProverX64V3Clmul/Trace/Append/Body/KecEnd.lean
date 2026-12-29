@@ -1,5 +1,7 @@
 module
 
+public import Bridge.ProverAsm.Statement.Prove
+public import ProverX64V3Clmul.Runtime.GrowthAlloc
 public import ProverX64V3Clmul.Trace.Append.Body.JobEndPooled
 public import ProverX64V3Clmul.Trace.Append.Body.KecDispatch
 public import ProverX64V3Clmul.Trace.Append.Body.KecFix
@@ -21,6 +23,9 @@ public meta import ProverX64V3Clmul.Trace.Append.Body.KecFix
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (ReserveAllocFor)
+open ProverAsm.Runtime.X64.GrowOneAlloc (GrowOneAllocFor)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Trace
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -193,13 +198,13 @@ theorem kec_end (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) (hf
 /-- **The `KECCAK` table's dispatch to `RowSet::append`'s return** (x86-64): from the table's entry (`NextAt .jump .kec`), for a call with
 `AppendCallSite`, the pinned code placed, under the callees' contracts and the pool's: the tasks' loop, the resize, the copy and the job;
 then the inline path or the pooled one; the end's writes, the two frees and the return. It ends at the entry's return address with
-`AppendRet`, or at a stop entry (`AtStop`; nothing is said of why). -/
+`AppendRet`, or at an allocation failure's entry (`AtAllocFailure`). -/
 theorem kec_finish {KT : Nat} (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m) (hfree : FreeSpec rt S)
-    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
-    (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (hcode : Placed code K0)
+    (hgrow : GrowOneAllocFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
+    (hres : ReserveAllocFor coreReserveSym 24 8 rt S) (hcode : Placed code K0)
     (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure02.code KT) (h56 : 56 ≤ Sd) (hbud : rt.budget ≤ Sd + drainFrame)
     {st : MachineState} {σF : RtState} (hs : NextAt .jump .kec (K0 + b651Offset) rt S C m σF l st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ (σ' : RtState) (l' : Nat → BitVec 64 × Nat), AppendRet rt S C m σ' l' st')
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ ∃ (σ' : RtState) (l' : Nat → BitVec 64 × Nat), AppendRet rt S C m σ' l' st')
       st := by
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit

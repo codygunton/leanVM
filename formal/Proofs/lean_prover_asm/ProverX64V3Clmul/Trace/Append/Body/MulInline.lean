@@ -1,5 +1,7 @@
 module
 
+public import Bridge.ProverAsm.Statement.Prove
+public import ProverX64V3Clmul.Runtime.GrowthAlloc
 public import ProverX64V3Clmul.Trace.Append.Body.TabRaw
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -36,6 +38,9 @@ WHAT IS NOT HERE. `.LBB507_203` on: `IN_TASK`'s clear and the rows' fix-up (`Mul
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (ReserveAllocFor)
+open ProverAsm.Runtime.X64.GrowOneAlloc (GrowOneAllocFor)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Trace
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -228,12 +233,12 @@ table's inline dispatch and frees (`AtXDropped`), for a call with `AppendCallSit
 `grow_one`'s, `malloc`'s and `do_reserve_and_handle`'s contracts: the `MUL` table's tasks' loop, resize, copy, job's words and
 `IN_TASK`'s test, then with fewer than two tasks or threads every task's rows written, to `.LBB507_203` (`XDoneL` for
 `tLayout .mul`), `IN_TASK` still `1`; or `POOL`'s test (`MPool`, the pooled path's opening, an end cut); or a stop. -/
-theorem mul_xdropped_inline (hcode : Placed code K0) (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S)
-    (hmal : MallocSpec rt S) (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (h : AppendCallSite rt S Sw Sd C m)
+theorem mul_xdropped_inline (hcode : Placed code K0) (hgrow : GrowOneAllocFor eventGrowOneSym 32 8 rt S)
+    (hmal : MallocSpec rt S) (hres : ReserveAllocFor coreReserveSym 24 8 rt S) (h : AppendCallSite rt S Sw Sd C m)
     {st : MachineState} (hs : AtXDropped K0 rt S C m st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ hv dp cp md, XDoneL ".LRowSetAppend_203" (tLayout .mul C hv dp cp) C.F md st' ∧
       WordAt st'.data.dmem C.it 1 1) ∨ (∃ σT d0, MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st') ∨
-      AtStop st') st := by
+      AtAllocFailure st') st := by
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit
   have hii : InRange C.it 1 C.it := by

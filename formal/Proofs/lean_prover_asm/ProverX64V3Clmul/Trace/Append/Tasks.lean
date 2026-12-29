@@ -1,5 +1,7 @@
 module
 
+public import Bridge.ProverAsm.Statement.Prove
+public import ProverX64V3Clmul.Runtime.GrowthAlloc
 public import ProverX64V3Clmul.Trace.Append.Seg
 public import ProverX64V3Clmul.Trace.Common
 public import Bridge.ProverAsm.Statement.RawVec
@@ -32,6 +34,8 @@ bytes `K` (the parts, which the caller keeps) as at the dispatch's entry.
 
 namespace ProverX64V3Clmul.Trace.Append
 
+open ProverAsm.Statement (AtAllocFailure)
+open ProverAsm.Runtime.X64.GrowOneAlloc (GrowOneAllocFor)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 
@@ -1494,9 +1498,9 @@ variable [Host]
 one of its stops) to the body with the `Vec` grown. -/
 theorem head_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
-    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) {p c : Nat} {st : MachineState}
+    (hgrow : GrowOneAllocFor eventGrowOneSym 32 8 rt S) {p c : Nat} {st : MachineState}
     (h : THead k rt S m0 F K Z B Q start p c st) :
-    Eventually (step1 Host.exe) (fun st' ↦ TBody k rt S m0 F K Z B Q start p c st' ∨ AtStop st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ TBody k rt S m0 F K Z B Q start p c st' ∨ AtAllocFailure st') st := by
   obtain ⟨hpc, hpP, hcn, σ, hv, hl, hfr, hrg, hdone⟩ := h
   have hF := hy.frame
   set n := Q.idx p c with hn
@@ -1607,10 +1611,10 @@ variable [Host]
 /-- **The chunks' loop** of part `p`, from chunk `c`: to the next part, or the end, or a stop. -/
 theorem chunk_loop {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
-    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) {p : Nat} :
+    (hgrow : GrowOneAllocFor eventGrowOneSym 32 8 rt S) {p : Nat} :
     ∀ j c, Q.nc p - c = j → ∀ st, THead k rt S m0 F K Z B Q start p c st →
       Eventually (step1 Host.exe) (fun st' ↦ (if p + 1 = Q.P then TEnd k rt S m0 F K Z B Q start st'
-        else TOut k rt S m0 F K Z B Q start (p + 1) st') ∨ AtStop st') st := by
+        else TOut k rt S m0 F K Z B Q start (p + 1) st') ∨ AtAllocFailure st') st := by
   intro j
   induction j with
   | zero => intro c hj st h; exact absurd h.2.2.1 (by omega)
@@ -1629,9 +1633,9 @@ theorem chunk_loop {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0
 /-- **The parts' loop**, from part `p`: to the end, or a stop. -/
 theorem part_loop {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
-    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) :
+    (hgrow : GrowOneAllocFor eventGrowOneSym 32 8 rt S) :
     ∀ j p, Q.P - p = j → ∀ st, TOut k rt S m0 F K Z B Q start p st →
-      Eventually (step1 Host.exe) (fun st' ↦ TEnd k rt S m0 F K Z B Q start st' ∨ AtStop st') st := by
+      Eventually (step1 Host.exe) (fun st' ↦ TEnd k rt S m0 F K Z B Q start st' ∨ AtAllocFailure st') st := by
   intro j
   induction j with
   | zero => intro p hj st h; exact absurd h.2.1 (by omega)
@@ -1639,7 +1643,7 @@ theorem part_loop {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 
     intro p hj st h
     have next : ∀ st', (if p + 1 = Q.P then TEnd k rt S m0 F K Z B Q start st'
         else TOut k rt S m0 F K Z B Q start (p + 1) st') →
-        Eventually (step1 Host.exe) (fun st' ↦ TEnd k rt S m0 F K Z B Q start st' ∨ AtStop st') st' :=
+        Eventually (step1 Host.exe) (fun st' ↦ TEnd k rt S m0 F K Z B Q start st' ∨ AtAllocFailure st') st' :=
       fun st' h' ↦ by
         by_cases hl : p + 1 = Q.P
         · simp only [hl, ↓reduceIte] at h'
@@ -1659,9 +1663,9 @@ tasks of the parts' chunks in the tasks' `Vec`, `end` past their rows (`TEnd`), 
 (`grow_one`'s, its allocation failing). -/
 theorem tasks_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
-    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) {sf : BitVec 64} {st : MachineState}
+    (hgrow : GrowOneAllocFor eventGrowOneSym 32 8 rt S) {sf : BitVec 64} {st : MachineState}
     (h : TEntry k rt S m0 F K Z B Q start sf st) :
-    Eventually (step1 Host.exe) (fun st' ↦ TEnd k rt S m0 F K Z B Q start st' ∨ AtStop st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ TEnd k rt S m0 F K Z B Q start st' ∨ AtAllocFailure st') st := by
   refine Eventually.bind (entry_spec hp hy h) fun st1 h1 ↦ ?_
   rcases h1 with h1 | h1
   · exact part_loop hp hy hgrow _ 0 rfl st1 h1

@@ -1,5 +1,6 @@
 module
 
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Pool.FinishCall.Steps
 
 /-!
@@ -18,6 +19,7 @@ memory with the parts: a live block, `Born`, not the runtime's and apart from `s
 
 namespace ProverX64V3Clmul.Pool.FinishCall
 
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegmentsRun
@@ -666,10 +668,10 @@ outputs or more, the last entry alone for one (`parts_last`). -/
 theorem parts_spec (hp : Placed code k) (hdk : DfKept) (h : SFix rt C) {Sa : Nat} (pf : PFix C Sa)
     (halloc : RustAllocSpec rt Sa) (hL0 : 0 < C.L) {st : MachineState}
     (hd : StepsDone k rt C st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
       (st'.data.df = false ∧ ∃ σ hh pp, FillEnd k rt C σ hh pp st')) st := by
   obtain ⟨hpc, hrsp, hdf, σ, hh, hs⟩ := hd
-  refine (Eventually.dfKept hdk (Q := fun st' ↦ AtStop st' ∨ ∃ σ hh pp, FillEnd k rt C σ hh pp st') ?_).mono
+  refine (Eventually.dfKept hdk (Q := fun st' ↦ AtAllocFailure st' ∨ ∃ σ hh pp, FillEnd k rt C σ hh pp st') ?_).mono
     fun s ⟨hs', hsdf⟩ ↦ hs'.imp id fun hc ↦ ⟨hsdf.trans hdf, hc⟩
   have hF := h.frame
   have hfb := hF.fb

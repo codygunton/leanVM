@@ -1,5 +1,7 @@
 module
 
+public import Bridge.ProverAsm.Statement.Prove
+public import ProverX64V3Clmul.Runtime.GrowthAlloc
 public import ProverX64V3Clmul.Trace.Append.SetLeaves
 
 /-!
@@ -12,7 +14,7 @@ and `JUMP` tables' dispatches run the same code (`Tab`, `Seg.lean`); in the `SET
 from `.LBB507_222` (the segment `Tab.seg`): `end`'s chunk count, then
 
 - more chunks than the table has (`.LBB507_224`, directive 17): `do_reserve_and_handle` if the buffer
-  is short (`.LBB507_299`, the segment `Tab.rsv`, its contract `ReserveSpecFor`), then the
+  is short (`.LBB507_299`, the segment `Tab.rsv`, its contract `ReserveAllocFor`), then the
   allocation loop (`.LBB507_225`, 26: a call of `malloc` through R14, the chunk's `Vec` written, the
   length stored after the last), to the copy of the chunk pointers (`.LBB507_230`, 55);
 - as many (`.LBB507_228`): the length stored again, to 55, or with no chunk to the job
@@ -32,7 +34,7 @@ memory that the runtime does not own and that no live block holds. Every live bl
 `σ0` but the chunks' buffer stays live with its bytes (`AState.fixed`).
 
 **`resize_spec`**: from `.LBB507_222` (`RStart`), under `MallocSpec` and `do_reserve_and_handle`'s
-contract (`ReserveSpecFor coreReserveSym 24 8 true`), the machine reaches the copy of the chunks'
+contract (`ReserveAllocFor coreReserveSym 24 8`), the machine reaches the copy of the chunks'
 pointers with `end`'s chunks allocated (`ADone`), the job with none (`RZero`), or a stop. Its
 hypotheses are about the start (`RCtx`): the places (`RHyp`), the frame's words and the table
 (`RFacts`) and the table's chunks in memory (`RInit`); the caller derives them from the tasks' loop
@@ -41,6 +43,8 @@ hypotheses are about the start (`RCtx`): the places (`RHyp`), the frame's words 
 
 namespace ProverX64V3Clmul.Trace.Append
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
+open ProverX64V3Clmul.Runtime (ReserveAllocFor)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 variable {T : Tab}
 
@@ -297,7 +301,7 @@ variable [Host]
 theorem fail_stop {T : Tab} (hT : T.RszOk) {k : Nat} (hp : Placed T.fail k) {F : BitVec 64}
     {st : MachineState} (hpc : st.pc = Kraken.label! T.lFail) (hrsp : reg st.data .rsp = F)
     (hmap : Mapped st.data.dmem (F - 8#64) 176) (hnw : NoWrap (F - 8#64) 176) :
-    Eventually (step1 Host.exe) AtStop st := by
+    Eventually (step1 Host.exe) AtAllocFailure st := by
   let env : Env := Env.ofMachine st.data [(F - 8#64, 176)] (fun _ ↦ 0) (Host.addrOf (k + 4)).toBitVec
   have hwf : env.WF := Env.wf_of ⟨⟨hmap, hnw⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hm0 : Match env frS st.data := by
@@ -307,7 +311,7 @@ theorem fail_stop {T : Tab} (hT : T.RszOk) {k : Nat} (hp : Placed T.fail k) {F :
   have hpc0 : st.pc = Host.addrOf (k + 0) := hpc.trans (hp.label hT.lFail)
   refine walk_then hp hT.fail hwf.toWFRo ⟨rfl, trivial⟩ hpc0 hm0 ⟨?_, trivial⟩
   rintro st' ⟨-, -, hpc', -⟩
-  exact .done _ ⟨_, by simp [stopEntries], hpc'⟩
+  exact .done _ ⟨_, by simp [allocFailureEntries], hpc'⟩
 
 end
 
@@ -637,7 +641,7 @@ theorem mal_step {k k1 : Nat} (hT : T.RszOk) (hp : Placed T.seg k) (hp1 : Placed
     (hy : RHyp S X.F K X.hb) (hx : RFacts T X) {j : Nat} {st : MachineState}
     (h : MLoop k rt S m0 K X j st) :
     Eventually (step1 Host.exe) (fun st' ↦ (if j + 1 = chunksOf X.E then ADone k rt S m0 K X st'
-      else MLoop k rt S m0 K X (j + 1) st') ∨ AtStop st') st := by
+      else MLoop k rt S m0 K X (j + 1) st') ∨ AtAllocFailure st') st := by
   obtain ⟨hpc, hj0, hjC, σ, hc, cp, hs, hrsp, hdf, hrbx, hr13, hr15, hr14, hrbp, hr12⟩ := h
   have hF := hy.frame
   set C := chunksOf X.E with hC
@@ -941,7 +945,7 @@ theorem mal_loop {k k1 : Nat} (hT : T.RszOk) (hp : Placed T.seg k) (hp1 : Placed
     (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) (hx : RFacts T X) :
     ∀ n j, chunksOf X.E - j = n → ∀ st, MLoop k rt S m0 K X j st →
-      Eventually (step1 Host.exe) (fun st' ↦ ADone k rt S m0 K X st' ∨ AtStop st') st := by
+      Eventually (step1 Host.exe) (fun st' ↦ ADone k rt S m0 K X st' ∨ AtAllocFailure st') st := by
   intro n
   induction n with
   | zero => intro j hj st h; exact absurd h.2.2.1 (by omega)
@@ -1587,10 +1591,10 @@ variable [Host]
 /-- **The reserve** (`.LBB507_299`): `do_reserve_and_handle` on the chunks' `Vec` for `end`'s chunks,
 then back to `.LBB507_224` with room, or a stop. -/
 theorem rsv_spec {k k2 : Nat} (hT : T.RszOk) (hp : Placed T.seg k) (hp2 : Placed T.rsv k2) {rt : Runtime} {S : Nat}
-    (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
+    (hres : ReserveAllocFor coreReserveSym 24 8 rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts T X) (hi : RInit rt S m0 K X X.d0)
     {st : MachineState} (h : RRsv T X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ R72 k rt S m0 K X st' ∨ AtStop st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ R72 k rt S m0 K X st' ∨ AtAllocFailure st') st := by
   obtain ⟨hpc, hlt, hrsp, hdf, hd0, hrbx, hr12, hr15, hrdi⟩ := h
   have hF := hy.frame
   set C := chunksOf X.E with hC
@@ -1730,7 +1734,7 @@ variable [Host]
 theorem r72_done {k k1 : Nat} (hT : T.RszOk) (hp : Placed T.seg k) (hp1 : Placed T.fail k1) {rt : Runtime} {S : Nat}
     (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) (hx : RFacts T X) {st : MachineState} (h : R72 k rt S m0 K X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ADone k rt S m0 K X st' ∨ AtStop st') st :=
+    Eventually (step1 Host.exe) (fun st' ↦ ADone k rt S m0 K X st' ∨ AtAllocFailure st') st :=
   Eventually.bind (r72_spec hT hp hy hx h) fun st1 h1 ↦ mal_loop hT hp hp1 hmal hy hx _ X.c0 rfl st1 h1
 
 /-- **The table's chunks resized** (the `SET` dispatch's, from `.LBB507_222`): `end`'s chunks, the
@@ -1738,13 +1742,13 @@ new ones `Vec::with_capacity(2^14)` in live blocks, at the copy of their pointer
 at the job (`RZero`); or a stop (an allocation failing). -/
 theorem resize_spec {k k1 k2 : Nat} (hT : T.RszOk) (hp : Placed T.seg k) (hp1 : Placed T.fail k1)
     (hp2 : Placed T.rsv k2) {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
-    (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
+    (hres : ReserveAllocFor coreReserveSym 24 8 rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts T X) (hi : RInit rt S m0 K X X.d0)
     {st : MachineState} (h : RStart k X st) :
     Eventually (step1 Host.exe) (fun st' ↦ ADone k rt S m0 K X st' ∨ RZero k rt S m0 K X st' ∨
-      AtStop st') st := by
-  have lift : ∀ st', (ADone k rt S m0 K X st' ∨ AtStop st') → Eventually (step1 Host.exe)
-      (fun st' ↦ ADone k rt S m0 K X st' ∨ RZero k rt S m0 K X st' ∨ AtStop st') st' :=
+      AtAllocFailure st') st := by
+  have lift : ∀ st', (ADone k rt S m0 K X st' ∨ AtAllocFailure st') → Eventually (step1 Host.exe)
+      (fun st' ↦ ADone k rt S m0 K X st' ∨ RZero k rt S m0 K X st' ∨ AtAllocFailure st') st' :=
     fun st' h' ↦ .done _ (h'.elim .inl fun h ↦ .inr (.inr h))
   refine Eventually.bind (rsz_head hT hp hy hx hi h) fun st1 h1 ↦ ?_
   rcases h1 with h1 | h1 | h1 | h1

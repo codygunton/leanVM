@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.FinSite
 public import ProverX64V3Clmul.Execute.SegRun.Top.EnvNext
 public import ProverX64V3Clmul.Execute.SegRun.Top.Held
 public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.End
+public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.EntryRebase
 public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Counts
 import ProverAsm.Heavy
 
@@ -18,6 +19,7 @@ at the dispatch's result, or returns with `segments::run`'s postcondition.
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top
 
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Runtime
 open ProverAsm.Model.Execute (WalkState maxSteps)
 open ProverAsm.Model.Hints (GPow)
@@ -222,7 +224,7 @@ theorem AtFin.dropsDone (h : AtFin c s t yp p n es' bl own σ tb st)
       held := ⟨h1, buf, held, fw (o := 24) (kept _ (by decide)) wB, fw (o := 192) (kept _ (by decide)) wC,
         ecap.trans (R.len'.symm.trans R.len)⟩ }
 
-/-- **`finish`, from its first block to its end** (x86-64). From the cut `AtFin` (3625) the code stops (`AtStop`; nothing is said of why), or is at the tail's
+/-- **`finish`, from its first block to its end** (x86-64). From the cut `AtFin` (3625) the process ends at an allocation failure's entry (`AtAllocFailure`), or is at the tail's
 start (`DropsDone`, 4690) with the dispatch merged, and the pool ready for the next dispatch.
 
 The premises: `S` is the pool at the cut; `I` the call's environment there (INPUT facts, `FinInput`); `hz` the callees' stacks; the placed code; the drain's
@@ -240,13 +242,12 @@ theorem AtFin.finish_drops (h : AtFin c s t yp p n es' bl own σ tb st) (hpre : 
     (hcpy : MemcpySpec z.Sm) (halloc : RustAllocSpec c.rt z.Sa) (hmalSd : MallocSpec c.rt P.Sd) (hreSd : ReallocSpec c.rt P.Sd)
     (htls : TlsGetAddrSpec c.rt z.Sap (P.tbs 0)) (hplt : PltJmp "__tls_get_addr") (hfree : FreeSpec c.rt z.Sap) {Sf : Nat} (hfreeO : FreeSpec c.rt Sf)
     (hSf : Sf + 80 ≤ z.Sap) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
       ∃ es2 bl' own' σ' tb', DropsDone c s t yp p n es2 bl' own' σ' tb' st' ∧ SiteAt c σ' tb' (bl' ++ own') st'.data.dmem) st := by
-  have h0 := hpre.toSegRunPre
   have hdc := Leave.dispatchCounts_of_entry hpre
-  obtain ⟨obl, fx, sb, rh, Nr, hk, nk, hc, hl, X, N, pcs, nn, hd', K, al⟩ := h.finCut (entryHeld_of_pre h0) S hz
+  obtain ⟨obl, fx, sb, rh, Nr, hk, nk, hc, hl, X, N, pcs, nn, hd', K, al⟩ := h.finCut (EntryPre.held hpre) S hz
   have hF := K.finPre
-  obtain ⟨e, hx, hC⟩ := h.passPre (entryHeld_of_pre h0) K.parts (F := finG c P σ l0 st.data.dmem obl fx z) ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ _ ↦ rfl, rfl⟩ hF
+  obtain ⟨e, hx, hC⟩ := h.passPre (EntryPre.held hpre) K.parts (F := finG c P σ l0 st.data.dmem obl fx z) ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ _ ↦ rfl, rfl⟩ hF
     K.passOff
   have hpcs := h.srcPcs (F := finG c P σ l0 st.data.dmem obl fx z) rfl rfl hF.stack hF.rows
   refine (Pool.FinishCall.finish_to_drops_hole (F := finG c P σ l0 st.data.dmem obl fx z) hp hpT hpC hpA hpD hpS hpK hpO hpRs hpG hpE hpR hpF hdk hd h208 hbud

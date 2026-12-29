@@ -1,5 +1,6 @@
 module
 
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Pool.FinishCall.Copy
 public import ProverX64V3Clmul.Pool.FinishCall.FinCtx
 
@@ -19,6 +20,7 @@ the run's state (`rs`: the counts' address `tot` at `32`, their count `P` at `40
 
 namespace ProverX64V3Clmul.Pool.FinishCall.Cnt
 
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverX64V3Clmul.Execute.SegmentsRun
 open ProverX64V3Clmul.Pool.Fixups (keepsAll reg_of_keepsAll)
@@ -219,11 +221,11 @@ theorem cnt_head (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sa : Nat}
     {d : DataMem} (h : CntSite rt S Sa R it cell base rs tot seg L P T σ tbs off lines d)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3849)) (hd : st.data.dmem = d)
     (hrsp : reg st.data .rsp = R) (hrax : reg st.data .rax = it) (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ CHead k rt Sa R it base L σ d st st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ CHead k rt Sa R it base L σ d st st') st := by
   subst hd
   have hF := h.frame
   have hsa := h.sa
-  refine (Eventually.dfKept hdk (Q := fun st' ↦ AtStop st' ∨
+  refine (Eventually.dfKept hdk (Q := fun st' ↦ AtAllocFailure st' ∨
     (st'.data.df = false → CHead k rt Sa R it base L σ st.data.dmem st st')) ?_).mono
       fun s ⟨hs, hsdf⟩ ↦ hs.imp id fun hc ↦ hc (hsdf.trans hdf)
   have hfm : Mapped st.data.dmem (R - 8#64) 2456 := fun i hi ↦ (h.lowOk _ (hF.frame_stk hi)).1

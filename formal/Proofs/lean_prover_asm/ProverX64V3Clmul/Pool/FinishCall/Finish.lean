@@ -1,5 +1,7 @@
 module
 
+public import Bridge.ProverAsm.Statement.Prove
+public import ProverX64V3Clmul.Runtime.GrowthAlloc
 public import ProverX64V3Clmul.Pool.FinishCall.CountPass
 public import ProverX64V3Clmul.Pool.FinishCall.AppendCall
 
@@ -13,6 +15,8 @@ host and the callees.
 
 namespace ProverX64V3Clmul.Pool.FinishCall
 
+open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (ReserveAllocFor)
 open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverX64V3Clmul.Trace.Append (AppendCallPre AppendCallSite rowSetAppendSym)
@@ -26,7 +30,7 @@ theorem FinG.CntOut.of_move [Kraken.Labels] {F : FinG} {rt : Runtime} {σ1 σ2 :
 
 /-- **`finish`, from its first block to `RowSet::append`'s call** (x86-64), CONDITIONAL on the input facts about `L567`'s memory (`FinPre`, `FixPre`,
 `CntPre`) and on `FinG.SrcPcs`. From `L567` (directive `3625`) in the pinned `segments::run`, with RSP the frame's address and the direction flag clear,
-the code reaches a stop entry (`AtStop`; nothing is said of why), or `RowSet::append`'s entry, where `AppendCallPre` holds for the caller's values
+the code reaches an allocation failure's entry (`AtAllocFailure`), or `RowSet::append`'s entry, where `AppendCallPre` holds for the caller's values
 `F.callG m2 l2 σ' pp`, and with it, for two threads or more, `EntryOk` for each table's dispatch (`AppendCallSite`). `m1` and `m2` are the memories that
 the passes really left at `L608` and `L731`, with `FixOut` and `CntOut`.
 
@@ -43,10 +47,10 @@ more, HAS NO WITNESS. -/
 theorem finish_to_append [Host] {k kt kc : Nat} {rt : Runtime} {F : FinG} {sb : BitVec 64 → Prop} {rs : BitVec 64}
     (hp : NativeRustcX64.Placed Execute.SegmentsRun.code k) (hpT : NativeRustcX64.Placed Execute.ExecuteRunClosure02.code kt)
     (hpC : NativeRustcX64.Placed Execute.FinishClosure2Closure0.code kc) (hdk : DfKept) (hd : ClaimDrains rt F.Sd F.cell F.off) (h208 : 208 ≤ F.Sd)
-    (hbud : rt.budget ≤ F.Sd) (hres : ReserveSpecFor coreReserveSym 200 8 true rt F.Sr) (hcpy : MemcpySpec F.Sm) (halloc : RustAllocSpec rt F.Sa)
+    (hbud : rt.budget ≤ F.Sd) (hres : ReserveAllocFor coreReserveSym 200 8 rt F.Sr) (hcpy : MemcpySpec F.Sm) (halloc : RustAllocSpec rt F.Sa)
     (h : F.FinPre rt) (hx : F.FixPre sb) (hc : F.CntPre rs) (hpcs : F.SrcPcs) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3625))
     (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false) (hmem : st.data.dmem = F.d) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Kraken.label! rowSetAppendSym ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ (st'.pc = Kraken.label! rowSetAppendSym ∧
       ∃ (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (m1 : DataMem) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat) (m2 : DataMem) (b : BitVec 64)
         (σ' : RtState) (pp : BitVec 64), F.FixOut rt σ1 l1 m1 ∧ (F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧ F.SameLines l2) ∧ F.Called k rt σ2 l2 m2 σ' pp st'.data ∧
         AppendCallPre rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data ∧ AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data)) st := by

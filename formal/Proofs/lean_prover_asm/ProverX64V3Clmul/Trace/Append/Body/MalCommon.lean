@@ -1,5 +1,6 @@
 module
 
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Trace.Append.Body.Resize
 public import ProverX64V3Clmul.Trace.Append.Body.Ren
 public import ProverX64V3Clmul.Trace.Append.States
@@ -29,6 +30,7 @@ from `F + 8` (`movq 8(%rsp), %r12`) before the loop's head `.LBB507_117`. So `MU
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 
@@ -122,7 +124,7 @@ variable [Host]
 /-- **A table's failed allocation ends at a stop**: from `T.lFail`, RSP the frame. -/
 @[expose] def FailStops (T : Tab) : Prop :=
   ∀ {F : BitVec 64} {st : MachineState}, st.pc = Kraken.label! T.lFail → reg st.data .rsp = F →
-    Mapped st.data.dmem (F - 8#64) 176 → NoWrap (F - 8#64) 176 → Eventually (step1 Host.exe) AtStop st
+    Mapped st.data.dmem (F - 8#64) 176 → NoWrap (F - 8#64) 176 → Eventually (step1 Host.exe) AtAllocFailure st
 
 /-- **A step of a table's allocation loop**, the registers read through `ρ`: `malloc(T.cb)`, chunk `j`'s `Vec` written, to the next chunk or, after the last, the
 length stored and on to `iL`, R12 kept; or, the allocation failing, a stop. -/
@@ -135,7 +137,7 @@ theorem mal_stepR {ρ : RegRen} (hρ : ρ.Abi) {T : Tab} {i0 i1 iL k : Nat} {L :
     (hy : RHyp S X.F K X.hb) (hx : RFacts T X) {j : Nat} {st : MachineState}
     (h : MLoopAt ρ i0 k rt S m0 K X j st) {w : BitVec 64} (hw : reg (ρ.view st.data) .r12 = w) :
     Eventually (step1 Host.exe) (fun st' ↦ ((if j + 1 = chunksOf X.E then MEndAt ρ iL k rt S m0 K X st'
-      else MLoopAt ρ i0 k rt S m0 K X (j + 1) st') ∧ reg (ρ.view st'.data) .r12 = w) ∨ AtStop st') st := by
+      else MLoopAt ρ i0 k rt S m0 K X (j + 1) st') ∧ reg (ρ.view st'.data) .r12 = w) ∨ AtAllocFailure st') st := by
   obtain ⟨hpc, hj0, hjC, σ, hc, cp, hs, hrsp, hdf, hrbx, hr13, hr15, hr14, hrbp⟩ := h
   obtain ⟨hLstop, hLrsp, hLmem, hLwi, hLregs, hLrdi, hLr14⟩ := hL
   have hF := hy.frame
@@ -489,7 +491,7 @@ theorem mal_loopR {ρ : RegRen} (hρ : ρ.Abi) {T : Tab} {i0 i1 iL k : Nat} {L :
     (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) (hx : RFacts T X) :
     ∀ n j, chunksOf X.E - j = n → ∀ st, MLoopAt ρ i0 k rt S m0 K X j st → ∀ {w : BitVec 64}, reg (ρ.view st.data) .r12 = w →
-      Eventually (step1 Host.exe) (fun st' ↦ (MEndAt ρ iL k rt S m0 K X st' ∧ reg (ρ.view st'.data) .r12 = w) ∨ AtStop st') st := by
+      Eventually (step1 Host.exe) (fun st' ↦ (MEndAt ρ iL k rt S m0 K X st' ∧ reg (ρ.view st'.data) .r12 = w) ∨ AtAllocFailure st') st := by
   intro n
   induction n with
   | zero => intro j hj st h; exact absurd h.2.2.1 (by omega)
@@ -516,7 +518,7 @@ theorem mal_step_gen {T : Tab} {i0 i1 iL k k1 : Nat} {cuts : List Nat} {L : Leaf
     (hy : RHyp S X.F K X.hb) (hx : RFacts T X) {j : Nat} {st : MachineState}
     (h : MLoopAt .id i0 k rt S m0 K X j st) {w : BitVec 64} (hw : reg st.data .r12 = w) :
     Eventually (step1 Host.exe) (fun st' ↦ ((if j + 1 = chunksOf X.E then MEndAt .id iL k rt S m0 K X st'
-      else MLoopAt .id i0 k rt S m0 K X (j + 1) st') ∧ reg st'.data .r12 = w) ∨ AtStop st') st :=
+      else MLoopAt .id i0 k rt S m0 K X (j + 1) st') ∧ reg st'.data .r12 = w) ∨ AtAllocFailure st') st :=
   mal_stepR RegRen.id_abi hp (WalkAs.of_run hmw) hL (WalkAs.of_run hpw) hLs (fun h1 h2 h3 h4 ↦ fail_stop hfw rfl hfl hp1 h1 h2 h3 h4) hcb64 hcbPos
     hmal hy hx h hw
 
@@ -531,7 +533,7 @@ theorem mal_loop_gen {T : Tab} {i0 i1 iL k k1 : Nat} {cuts : List Nat} {L : Leaf
     (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) (hx : RFacts T X) :
     ∀ n j, chunksOf X.E - j = n → ∀ st, MLoopAt .id i0 k rt S m0 K X j st → ∀ {w : BitVec 64}, reg st.data .r12 = w →
-      Eventually (step1 Host.exe) (fun st' ↦ (MEndAt .id iL k rt S m0 K X st' ∧ reg st'.data .r12 = w) ∨ AtStop st') st :=
+      Eventually (step1 Host.exe) (fun st' ↦ (MEndAt .id iL k rt S m0 K X st' ∧ reg st'.data .r12 = w) ∨ AtAllocFailure st') st :=
   mal_loopR RegRen.id_abi hp (WalkAs.of_run hmw) hL (WalkAs.of_run hpw) hLs (fun h1 h2 h3 h4 ↦ fail_stop hfw rfl hfl hp1 h1 h2 h3 h4) hcb64 hcbPos
     hmal hy hx
 

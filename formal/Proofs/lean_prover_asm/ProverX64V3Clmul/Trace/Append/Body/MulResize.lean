@@ -1,5 +1,7 @@
 module
 
+public import Bridge.ProverAsm.Statement.Prove
+public import ProverX64V3Clmul.Runtime.GrowthAlloc
 public import ProverX64V3Clmul.Trace.Append.Body.MulMal
 
 /-!
@@ -27,6 +29,8 @@ are the main branch's.
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (ReserveAllocFor)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -246,10 +250,10 @@ theorem tab_rsz_head {T : Tab} {Y : RszLay} (hR : RszAs T Y) {k : Nat} (hp : Pla
 /-- **`MUL`'s reserve** (`.LBB507_191`): `do_reserve_and_handle` on the chunks' `Vec` for `end`'s chunks, then back to
 `.LBB507_116` with room, or a stop. -/
 theorem tab_rsv {T : Tab} {Y : RszLay} (hR : RszAs T Y) {k k2 : Nat} (hp : Placed T.seg k)
-    (hp2 : Placed T.rsv k2) {rt : Runtime} {S : Nat} (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
+    (hp2 : Placed T.rsv k2) {rt : Runtime} {S : Nat} (hres : ReserveAllocFor coreReserveSym 24 8 rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts T X) (hi : RInit rt S m0 K X X.d0)
     {st : MachineState} (h : MRsv Y T X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ MR72 Y k rt S m0 K X st' ∨ AtStop st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ MR72 Y k rt S m0 K X st' ∨ AtAllocFailure st') st := by
   obtain ⟨hpc, hlt, hrsp, hdf, hd0, hrbx, hr12, hr15, hrdi⟩ := h
   have hF := hy.frame
   set C := chunksOf X.E with hC
@@ -392,7 +396,7 @@ theorem tab_rsv {T : Tab} {Y : RszLay} (hR : RszAs T Y) {k k2 : Nat} (hp : Place
 theorem tab_r72_done {T : Tab} {Y : RszLay} (hR : RszAs T Y) (hfail : FailStops T) {k : Nat} (hp : Placed T.seg k) {rt : Runtime}
     {S : Nat} (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) (hx : RFacts T X) {st : MachineState} (h : MR72 Y k rt S m0 K X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ MRszEnd Y k rt S m0 K X st' ∨ AtStop st') st :=
+    Eventually (step1 Host.exe) (fun st' ↦ MRszEnd Y k rt S m0 K X st' ∨ AtAllocFailure st') st :=
   Eventually.bind (tab_r72 hR hp hy hx h) fun _ h1 ↦
     (tab_mal_loop hR hfail hp hmal hy hx h1.1 rfl).mono fun _ h2 ↦ h2.imp_left fun
       ⟨⟨hpc, σ, hc, cp, hs, g1, g2, g3, g4⟩, hr⟩ ↦
@@ -402,10 +406,10 @@ theorem tab_r72_done {T : Tab} {Y : RszLay} (hR : RszAs T Y) (hfail : FailStops 
 chunk the copy's start, with none the job), or to a stop entry (an allocation fails). -/
 theorem tab_resizeR {T : Tab} {Y : RszLay} (hR : RszAs T Y) (hfail : FailStops T) {k k2 : Nat} (hp : Placed T.seg k)
     (hp2 : Placed T.rsv k2) {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
-    (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
+    (hres : ReserveAllocFor coreReserveSym 24 8 rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts T X) (hi : RInit rt S m0 K X X.d0)
     {st : MachineState} (h : RStart k X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ MRszEnd Y k rt S m0 K X st' ∨ AtStop st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ MRszEnd Y k rt S m0 K X st' ∨ AtAllocFailure st') st := by
   refine Eventually.bind (tab_rsz_head hR hp hy hx hi h) fun st1 h1 ↦ ?_
   rcases h1 with h1 | h1 | h1
   · exact tab_r72_done hR hfail hp hmal hy hx h1
@@ -418,19 +422,19 @@ theorem tab_resizeR {T : Tab} {Y : RszLay} (hR : RszAs T Y) (hfail : FailStops T
 /-- `tab_resizeR` for a table with no register renamed (`Tab.RszOk`, `MalOk`). -/
 theorem tab_resize {T : Tab} (hR : T.RszOk) (hM : MalOk T) {k k1 k2 : Nat} (hp : Placed T.seg k) (hp1 : Placed T.fail k1)
     (hp2 : Placed T.rsv k2) {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
-    (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
+    (hres : ReserveAllocFor coreReserveSym 24 8 rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts T X) (hi : RInit rt S m0 K X X.d0)
     {st : MachineState} (h : RStart k X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ MRszEnd mulLayR k rt S m0 K X st' ∨ AtStop st') st :=
+    Eventually (step1 Host.exe) (fun st' ↦ MRszEnd mulLayR k rt S m0 K X st' ∨ AtAllocFailure st') st :=
   tab_resizeR (hR.as hM) (hR.failStops hp1) hp hp2 hmal hres hy hx hi h
 
 /-- **The `MUL` table's chunks resized** (`tab_resize` at the `MUL` table's code). -/
 theorem mul_resize {k k1 k2 : Nat} (hp : Placed mulTab.seg k) (hp1 : Placed mulTab.fail k1)
     (hp2 : Placed mulTab.rsv k2) {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
-    (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
+    (hres : ReserveAllocFor coreReserveSym 24 8 rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts mulTab X) (hi : RInit rt S m0 K X X.d0)
     {st : MachineState} (h : RStart k X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ MRszEnd mulLayR k rt S m0 K X st' ∨ AtStop st') st :=
+    Eventually (step1 Host.exe) (fun st' ↦ MRszEnd mulLayR k rt S m0 K X st' ∨ AtAllocFailure st') st :=
   tab_resize mulTab_rszOk mulMalOk hp hp1 hp2 hmal hres hy hx hi h
 
 end

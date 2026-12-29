@@ -1,17 +1,17 @@
 module
 
-public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Ret
+public import ProverX64V3Clmul.Execute.SegRun.Top.AtRet
 public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Tail
 public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.ToTail
 
 /-!
-# `segments::run`'s tail (x86-64): from a failed dispatch to the return with `Ok(false)`
+# `segments::run`'s tail (x86-64): from a failed dispatch to the epilogue with `Ok(false)`
 
 `Fail` is the cut at 4355, where the outputs of a failed dispatch are dropped: a segment's walk did not stop where it
 should, or a merge's check failed.
 
 - `Fail.to_tail`: EBP is cleared, to the tail's cut `TailAt` (4693);
-- `Fail.run`: to the caller, with `SegRunPost` at the model's end `Ok(false)`. So `execute_once` returns `Ok(None)`
+- `Fail.run`: to the epilogue (`AtRet`, 4843), where the model's end is `Ok(false)`. So `execute_once` returns `Ok(None)`
   (`ExecOnce.once_none`) and `execute_with` runs the program again without segments.
 -/
 
@@ -61,7 +61,7 @@ theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Failed.not_merged (h : Failed
 /-- **EBP cleared**, from the outputs' drops to the tail. -/
 theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Fail.to_tail (hp : Placed code c.k)
     (h : Fail c s t yp p n es' bl own σ tb st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ buf, TailAt c s t yp p n es' bl own buf σ tb st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ buf, st'.data.dmem = st.data.dmem ∧ TailAt c s t yp p n es' bl own buf σ tb st') st := by
   obtain ⟨w, es'', hobj⟩ := h.objs
   have hwf := base_wf h.base 0
   refine walk_meets hp fail_meets hwf (r := 0) rfl rfl h.base.at'.1 (frEnv_match h.base.at'.2)
@@ -76,20 +76,24 @@ theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Fail.to_tail (hp : Placed cod
       (his.reg hM (r := .rsp) (v := .ptr 0 8) (by simp)).trans (frEnv_rsp _ _)⟩
       (hM.df.trans hP.base.df) (hM.dmem_eq_ro hwf his.2.2.1)
   obtain ⟨buf, hT⟩ := DropPost.carry hP1 h.passE.1 (segs_ne h.pass)
-  refine .done _ ⟨buf, hP1.base, h.pass, h.passE, hP1.slots, hT, .inl ⟨?_, h.failed, w, es'', hP1.objs⟩⟩
+  refine .done _ ⟨buf, hM.dmem_eq_ro hwf his.2.2.1, hP1.base, h.pass, h.passE, hP1.slots, hT, .inl ⟨?_, h.failed, w, es'', hP1.objs⟩⟩
   rw [his.reg hM (r := .rbp) (v := .lit 0) (by simp)]
   rfl
 
-/-- **From the outputs' drops of a failed dispatch to the caller**, with `Ok(false)`. -/
+/-- **From the outputs' drops of a failed dispatch to the epilogue** (4843), with `Ok(false)` written. -/
 theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Fail.run (hp : Placed code c.k) (hL : Layout c) (hpre : EntryPre c)
     (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame)) (hcpy : MemcpySpec (c.S + WalkMem.walkFrame))
     (hdrop : DropGlue.GPow.GPowDropSpecH c.rt (c.S + WalkMem.walkFrame)) (hdc : DispatchCounts c)
-    (h : Fail c s t yp p n es' bl own σ tb st) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf c.m0 ∧ rspOf st'.data = rspOf c.m0 + 8#64 ∧
-      ExecOnce.SegRunPost c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.m0 st'.data) st :=
-  (h.to_tail hp).bind fun _ ⟨_, hT⟩ ↦ (tail_run hp hL hpre hfree hcpy hdrop hdc hT).bind fun _ h2 ↦
-    h2.elim (fun ⟨_, hd, _⟩ ↦ (h.failed.not_merged hd).elim) fun ⟨_, _, _, _, hR⟩ ↦
-      ret_run hp hL hpre.toSegRunPre hR.1
+    (h : Fail c s t yp p n es' bl own σ tb st) : Eventually (step1 Host.exe) (AtRet c) st := by
+  have hT0 : 0 < c.threads := by
+    obtain ⟨_, _, hS⟩ := h.site
+    obtain ⟨_, _, -, -, -, -, h1⟩ := hS.ready.1.1
+    exact h1
+  have hP := h.site.poolAt h.base.sofar hT0
+  refine (h.to_tail hp).bind fun _ ⟨_, hd, hT⟩ ↦ (tail_run hp hL hpre hfree hcpy hdrop hdc hT).mono fun _ h2 ↦ ?_
+  rcases h2 with ⟨_, hd2, _⟩ | ⟨_, _, _, _, hR, hP2⟩
+  · exact (h.failed.not_merged hd2).elim
+  · exact ⟨_, _, _, _, hR, hP2 (hd ▸ hP)⟩
 
 end
 

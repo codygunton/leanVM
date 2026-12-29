@@ -168,6 +168,15 @@ theorem probe_hit {fuel stride j i : Nat} (hf : (List.range 16).find? (t.hit k p
   simp only [RawTable.probe, hf] at h
   exact (Option.some.inj h).symm
 
+/-- **A group without a hit, on the probe's way to a bucket, has no `EMPTY` byte**: at one, the probe ends. -/
+theorem probe_quiet {fuel stride i : Nat} (hf : (List.range 16).find? (t.hit k pos) = none)
+    (h : t.probe k (fuel + 1) pos stride = some i) : ∀ j < 16, t.ctrl (pos + j) ≠ ctrlEmpty := fun j hj he ↦ by
+  simp only [RawTable.probe, hf] at h
+  split at h
+  · cases h
+  · rename_i hn
+    exact hn (List.any_eq_true.mpr ⟨j, List.mem_range.mpr hj, by simp [he]⟩)
+
 /-- A group without a hit: the probe goes on to the next group. -/
 theorem probe_next {fuel stride i : Nat} (hf : (List.range 16).find? (t.hit k pos) = none)
     (h : t.probe k (fuel + 1) pos stride = some i) :

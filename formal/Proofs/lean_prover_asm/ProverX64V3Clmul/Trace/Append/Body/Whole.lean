@@ -1,5 +1,7 @@
 module
 
+public import Bridge.ProverAsm.Statement.Prove
+public import ProverX64V3Clmul.Runtime.GrowthAlloc
 public import ProverX64V3Clmul.Trace.Append.Body.Prologue
 public import ProverX64V3Clmul.Trace.Append.Body.Tasks
 public import ProverX64V3Clmul.Trace.Append.Body.Copied
@@ -20,6 +22,9 @@ public import ProverX64V3Clmul.Trace.Append.Body.KecEnd
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (ReserveAllocFor)
+open ProverAsm.Runtime.X64.GrowOneAlloc (GrowOneAllocFor)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Trace
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -27,23 +32,23 @@ public section
 
 /-- **`RowSet::append`, whole** (x86-64): from its entry, for a call with `AppendCallSite`, the pinned code placed (`K0` the function's,
 `KD`, `KS` and `KT` the trampolines' of the 24-byte rows, of `SET` and of `KECCAK`), under the callees' contracts and the pool's, the code
-reaches the entry's return address with `AppendRet` for the call's last runtime `σ'` and the workers' lines `l'`, or a stop entry
-(`AtStop`: an allocation's failure, a panic or an abort; nothing is said of why). -/
+reaches the entry's return address with `AppendRet` for the call's last runtime `σ'` and the workers' lines `l'`, or an allocation
+failure's entry (`AtAllocFailure`). -/
 theorem append_whole [Host] {rt : Runtime} {S Sw Sd K0 KD KS KT : Nat} {C : CallG} {st : MachineState}
     (hcode : Placed code K0) (hpD : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KD)
     (hpS : Placed ProverX64V3Clmul.Execute.TraceRowsClosure03.code KS)
     (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure02.code KT) (hd : ClaimDrains rt Sd C.cell C.off)
-    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
-    (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (htls : TlsGetAddrSpec rt S C.tbk) (hplt : PltJmp "__tls_get_addr")
+    (hgrow : GrowOneAllocFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
+    (hres : ReserveAllocFor coreReserveSym 24 8 rt S) (htls : TlsGetAddrSpec rt S C.tbk) (hplt : PltJmp "__tls_get_addr")
     (hfree : FreeSpec rt S) (h56 : 56 ≤ Sd) (hbud : rt.budget ≤ Sd + drainFrame) (h : AppendCallSite rt S Sw Sd C st.data)
     (hpc : st.pc = Kraken.label! rowSetAppendSym) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ AtStop st' ∨ ∃ (σ' : RtState) (l' : Nat → BitVec 64 × Nat), AppendRet rt S C st.data σ' l' st') st := by
+      (fun st' ↦ AtAllocFailure st' ∨ ∃ (σ' : RtState) (l' : Nat → BitVec 64 × Nat), AppendRet rt S C st.data σ' l' st') st := by
   have hP := h.toAppendCallPre
   -- The tables after `XOR`.
-  have rest : ∀ {s : MachineState}, (AtStop s ∨ ∃ (σF : RtState) (l' : Nat → BitVec 64 × Nat),
+  have rest : ∀ {s : MachineState}, (AtAllocFailure s ∨ ∃ (σF : RtState) (l' : Nat → BitVec 64 × Nat),
       NextAt .set .deref (K0 + b391Offset) rt S C st.data σF l' s) → Eventually (step1 Host.exe)
-      (fun st' ↦ AtStop st' ∨ ∃ (σ' : RtState) (l' : Nat → BitVec 64 × Nat), AppendRet rt S C st.data σ' l' st') s := by
+      (fun st' ↦ AtAllocFailure st' ∨ ∃ (σ' : RtState) (l' : Nat → BitVec 64 × Nat), AppendRet rt S C st.data σ' l' st') s := by
     rintro s (hs | ⟨_, _, hs⟩)
     · exact .done _ (.inl hs)
     refine (deref_next hd h hfree hgrow hmal hres hcode hpD h56 hbud hs).bind fun s1 h1 ↦ ?_

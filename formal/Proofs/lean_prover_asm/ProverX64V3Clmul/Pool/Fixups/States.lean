@@ -20,11 +20,12 @@ symbolic executor (`Elf.X64.Sym.Walk`) from cut to cut. The cuts (directive indi
 - `253` (`L23`): a three-count row's count picked from the frame;
 - `277` (`L32`): the count's update;
 - `284` (`L33`): the segment's end;
-- the panic blocks (`panics`), each a walk of its own to its call.
+- the panic blocks (`panics`): no walk goes on from them, and no claim comes to one (`walk_good`).
 
 Each walk starts from a symbolic state with the frame as region `0`: the 216 bytes from 8 below the
-frame's RSP (where a panic's call pushes its return address) to the return address, so that frame
-offset `o` of the code is region offset `o + 8`.
+frame's RSP to the return address, so that frame
+offset `o` of the code is region offset `o + 8`. XMM0 holds `EMPTY` in every byte from the entry on, so each walk
+after it starts and ends with XMM0's atoms (`with0`).
 -/
 
 namespace ProverX64V3Clmul.Pool.Fixups
@@ -49,37 +50,40 @@ def frameRsp : List (Reg64 × Sym) := [(.rsp, .ptr 0 8)]
 data word (RDI), read-only. -/
 def entryS : SState := initRo [1] [216, 8] [(.rsp, .ptr 0 208), (.rdi, .ptr 1 0)]
 
+/-- XMM0's lanes, as they are: the walks know the vector registers only by their atoms. -/
+def x0L : List Sym := mkLanes 8 (Sym.vreg .mm0)
+
+/-- `S` with XMM0 its atoms. -/
+def with0 (S : SState) : SState := S.setVReg .mm0 x0L
+
 /-- At a task's head: the frame, region 1 the environment's word at `e + 8` (R12 is `e`), region 2
 the chunk view (`v`, 24 bytes) it points to. -/
 def taskS : SState :=
-  initRo [1, 2] [216, 8, 24] [(.rsp, .ptr 0 8), (.r12, .ptr 1 (-8))] [] [] [(.load 1 0 8, 2, 0)]
+  with0 (initRo [1, 2] [216, 8, 24] [(.rsp, .ptr 0 8), (.r12, .ptr 1 (-8))] [] [] [(.load 1 0 8, 2, 0)])
 
 /-- At a segment's head: the frame, region 1 the segment's output (R13, 584 bytes). -/
-def segS : SState := initRo [1] [216, 584] [(.rsp, .ptr 0 8), (.r13, .ptr 1 0)]
+def segS : SState := with0 (initRo [1] [216, 584] [(.rsp, .ptr 0 8), (.r13, .ptr 1 0)])
 
 /-- After a `div`: RAX and RDX the variables `0` and `1`, the flags unknown. -/
 def afterDiv (S : SState) : SState :=
   ((S.setReg .rax (some (.var 0))).setReg .rdx (some (.var 1))).setFlags unknownFlags
 
 /-- The frame alone. -/
-def frameS : SState := init [216] frameRsp
+def frameS : SState := with0 (init [216] frameRsp)
 
 /-- At a fixup's head: the frame, region 1 the fixup's ten bytes it reads (R8). -/
-def fixS : SState := initRo [1] [216, 10] [(.rsp, .ptr 0 8), (.r8, .ptr 1 0)]
+def fixS : SState := with0 (initRo [1] [216, 10] [(.rsp, .ptr 0 8), (.r8, .ptr 1 0)])
 
 /-- The lanes of the group in region 1. -/
 def grpL : List Sym := [.load 1 0 8, .load 1 8 8]
 
-/-- XMM0's, XMM1's and XMM2's lanes, as they are: the probe's walks know the vector registers only
-by their atoms. -/
-def x0L : List Sym := mkLanes 8 (Sym.vreg .mm0)
-
+/-- XMM1's and XMM2's lanes, as they are. -/
 def h2L : List Sym := mkLanes 8 (Sym.vreg .mm1)
 
 def x2L : List Sym := mkLanes 8 (Sym.vreg .mm2)
 
 /-- `S` with XMM0 to XMM2 their atoms. -/
-def withX (S : SState) : SState := ((S.setVReg .mm0 x0L).setVReg .mm1 h2L).setVReg .mm2 x2L
+def withX (S : SState) : SState := ((with0 S).setVReg .mm1 h2L).setVReg .mm2 x2L
 
 /-- At a group: the frame, region 1 the group's 16 control bytes at `RBP + (RDI & R10)`. -/
 def grpS : SState :=
@@ -87,7 +91,7 @@ def grpS : SState :=
     [(mkAdd64 (.reg .rbp) (mkBin .and .W64 (.reg .rdi) (.reg .r10)), 1, 0)])
 
 /-- At a matching byte: the frame. -/
-def bitS : SState := withX frameS
+def bitS : SState := withX (init [216] frameRsp)
 
 /-- At the key's comparison: the frame, region 1 the bucket's key, 48 below `RBP + R11`. -/
 def cmpS : SState :=
@@ -99,8 +103,8 @@ def tblSym : Sym := .un (.zext .W8) .W32 (.load 2 9 1)
 /-- At the hit: the frame, region 1 the bucket's delta (44 past the bucket, 4 below `RBP + R11`),
 region 2 the fixup (R8), region 3 the jump table, its index below 6. -/
 def dispS : SState :=
-  initRo [1, 2, 3] [216, 4, 10, 24] [(.rsp, .ptr 0 8), (.r8, .ptr 2 0)] [(".LJTI506_0", 3)]
-    [(tblSym, 6)] [(mkAdd64 (.reg .rbp) (.reg .r11), 1, 4)]
+  with0 (initRo [1, 2, 3] [216, 4, 10, 24] [(.rsp, .ptr 0 8), (.r8, .ptr 2 0)] [(".LJTI506_0", 3)]
+    [(tblSym, 6)] [(mkAdd64 (.reg .rbp) (.reg .r11), 1, 4)])
 
 /-- Entry `c` of a chunk vector at `b`: `b + 8 · 3c`. -/
 def entAt (b i : Sym) : Sym := mkAdd64 b (mkBin .mul .W64 i (.lit 8))
@@ -111,23 +115,23 @@ def tri : Sym := .bin .add .W64 (.reg .r14) (.bin .mul .W64 (.reg .r14) (.lit 2)
 /-- At an arm whose chunk vector is the frame's word at code offset `o`: the frame, region 1 the
 chunk's entry's buffer and length (16 bytes, 8 past the entry). -/
 def armS (o : Nat) : SState :=
-  initRo [1] [216, 16] frameRsp [] [] [(entAt (.load 0 (o + 8) 8) tri, 1, -8)]
+  with0 (initRo [1] [216, 16] frameRsp [] [] [(entAt (.load 0 (o + 8) 8) tri, 1, -8)])
 
 /-- At the `Set` arm: the chunk vector in RDX. -/
-def arm2S : SState := initRo [1] [216, 16] frameRsp [] [] [(entAt (.reg .rdx) tri, 1, -8)]
+def arm2S : SState := with0 (initRo [1] [216, 16] frameRsp [] [] [(entAt (.reg .rdx) tri, 1, -8)])
 
 /-- At a three-count row's pick: the frame, the place below 3. -/
-def pickS : SState := init [216] frameRsp [] [(.reg .rdi, 3)]
+def pickS : SState := with0 (init [216] frameRsp [] [(.reg .rdi, 3)])
 
 /-- At the count's update: the frame, region 1 the count (RDI). -/
-def cntS : SState := init [216, 4] [(.rsp, .ptr 0 8), (.rdi, .ptr 1 0)]
+def cntS : SState := with0 (init [216, 4] [(.rsp, .ptr 0 8), (.rdi, .ptr 1 0)])
 
 /-- Whether `S` holds each of `rs` as its atom. -/
 def keepsAll (S : SState) (rs : List Reg64) : Bool := rs.all fun r ↦ S.reg r == some (.reg r)
 
-/-- A leaf at a panic block, RSP at the frame's offset `8`. -/
-def panicLeaf (lf : Leaf) : Bool :=
-  (panics.any fun j ↦ lf.stop == .at j) && lf.S.reg .rsp == some (.ptr 0 8)
+/-- A leaf at a panic block, one of whose conditions is among `D`. -/
+def deadLeaf (D : List (SBool × Bool)) (lf : Leaf) : Bool :=
+  (panics.any fun j ↦ lf.stop == .at j) && lf.conds.any D.contains
 
 /-- A stop that is not a call. -/
 def nonCall : Stop → Bool
@@ -140,9 +144,9 @@ def memIn (S : SState) (lo hi : Nat) : Bool :=
   S.mem.all fun w ↦ w.r == 0 && decide (lo ≤ w.off) && decide (w.off + w.n ≤ hi)
 
 /-- A leaf's standard facts: RSP at the frame's offset `8`, its writes in the frame within
-`[lo, hi)`, the registers `rs` kept. -/
+`[lo, hi)`, the registers `rs` and XMM0 kept. -/
 def LeafOk (S : SState) (lo hi : Nat) (rs : List Reg64) : Bool :=
-  S.reg .rsp == some (.ptr 0 8) && memIn S lo hi && keepsAll S rs
+  S.reg .rsp == some (.ptr 0 8) && memIn S lo hi && keepsAll S rs && S.vreg .mm0 == some x0L
 
 end
 

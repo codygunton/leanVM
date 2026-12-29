@@ -119,7 +119,8 @@ theorem wEntry_S0 : wEntry.S0.reg .rsp = some (.ptr 0 216) ∧
 theorem wEntry_S1 : wEntry.S1.reg .rsp = some (.ptr 0 8) ∧
     wEntry.S1.reg .rbx = some (.lit 11400714819323198485) ∧
     wEntry.S1.reg .rcx = some (.reg .rdx) ∧ wEntry.S1.reg .r12 = some (.load 1 0 8) ∧
-    keepsAll wEntry.S1 [.rsi] = true ∧ wEntry.S1.mem = pushes := by
+    keepsAll wEntry.S1 [.rsi] = true ∧ wEntry.S1.mem = pushes ∧
+    wEntry.S1.vreg .mm0 = some [.lit 18446744073709551615, .lit 18446744073709551615] := by
   heavy_decide
 
 theorem wTask_eq : run code (jumpTable code) cuts 19 taskS = some
@@ -127,8 +128,6 @@ theorem wTask_eq : run code (jumpTable code) cuts 19 taskS = some
      ⟨[(cHi, true), (cW0, false)], wTask.S1, .stuck 41⟩,
      ⟨[(cHi, false), (cW0, false)], wTask.S2, .stuck 31⟩] := by
   rw [wTask]; rfl
-
-theorem wTask_S0 : wTask.S0.reg .rsp = some (.ptr 0 8) := by heavy_decide
 
 theorem wTask_S1 : wTask.S1.reg .rax = some (.un .trunc .W32 (.load 2 16 8)) ∧
     wTask.S1.reg .rdx = some (.lit 0) ∧ wTask.S1.reg .r9 = some (.load 2 8 8) := by
@@ -158,12 +157,12 @@ theorem wT64_eq : run code (jumpTable code) cuts 32 (afterDiv wTask.S2) = some
 RBX, RCX and RSI kept, R12 as at the head. -/
 theorem wT32_S4 : wT32.S4.reg .rsp = some (.ptr 0 8) ∧ wT32.S4.reg .rax = some segHi ∧
     wT32.S4.reg .r13 = some segLo ∧ wT32.S4.reg .r12 = some (.ptr 1 (-8)) ∧
-    keepsAll wT32.S4 [.rbx, .rcx, .rsi] = true ∧ wT32.S4.mem = [] := by
+    keepsAll wT32.S4 [.rbx, .rcx, .rsi] = true ∧ wT32.S4.mem = [] ∧ wT32.S4.vreg .mm0 = some x0L := by
   heavy_decide
 
 theorem wT64_S4 : wT64.S4.reg .rsp = some (.ptr 0 8) ∧ wT64.S4.reg .rax = some segHi ∧
     wT64.S4.reg .r13 = some segLo ∧ wT64.S4.reg .r12 = some (.ptr 1 (-8)) ∧
-    keepsAll wT64.S4 [.rbx, .rcx, .rsi] = true ∧ wT64.S4.mem = [] := by
+    keepsAll wT64.S4 [.rbx, .rcx, .rsi] = true ∧ wT64.S4.mem = [] ∧ wT64.S4.vreg .mm0 = some x0L := by
   heavy_decide
 
 theorem wSeg_eq : run code (jumpTable code) cuts 59 segS = some
@@ -173,16 +172,16 @@ theorem wSeg_eq : run code (jumpTable code) cuts 59 segS = some
   rw [wSeg]; rfl
 
 theorem wSeg_S0 : wSeg.S0.reg .rsp = some (.ptr 0 8) ∧ wSeg.S0.reg .r13 = some (.ptr 1 0) ∧
-    keepsAll wSeg.S0 [.rax, .rbx, .rcx, .rsi, .r12] = true ∧ wSeg.S0.mem = [] := by
+    keepsAll wSeg.S0 [.rax, .rbx, .rcx, .rsi, .r12] = true ∧ wSeg.S0.mem = [] ∧
+    wSeg.S0.vreg .mm0 = some x0L := by
   heavy_decide
-
-theorem wSeg_S1 : wSeg.S1.reg .rsp = some (.ptr 0 8) := by heavy_decide
 
 /-- At the first fixup's head: the output's words to RBP, R8, R9, R10 and the frame. -/
 theorem wSeg_S2 : wSeg.S2.reg .rsp = some (.ptr 0 8) ∧ wSeg.S2.reg .r13 = some (.ptr 1 0) ∧
     wSeg.S2.reg .rbp = some (.load 1 408 8) ∧ wSeg.S2.reg .r8 = some (.load 1 320 8) ∧
     wSeg.S2.reg .r9 = some (.load 1 120 8) ∧ wSeg.S2.reg .r10 = some (.load 1 416 8) ∧
-    keepsAll wSeg.S2 [.rax, .rbx, .rcx, .rsi, .r12] = true ∧ wSeg.S2.mem = segMem := by
+    keepsAll wSeg.S2 [.rax, .rbx, .rcx, .rsi, .r12] = true ∧ wSeg.S2.mem = segMem ∧
+    wSeg.S2.vreg .mm0 = some x0L := by
   heavy_decide
 
 theorem wAdv_eq : run code (jumpTable code) cuts 284 frameS = some
@@ -193,14 +192,16 @@ theorem wAdv_eq : run code (jumpTable code) cuts 284 frameS = some
 
 theorem wAdv_S0 : wAdv.S0.reg .rsp = some (.ptr 0 8) ∧
     wAdv.S0.reg .r13 = some (.bin .add .W64 (.lit 584) (.reg .r13)) ∧
-    keepsAll wAdv.S0 [.rax, .rbx, .rcx, .rsi, .r12] = true ∧ wAdv.S0.mem = [] := by
+    keepsAll wAdv.S0 [.rax, .rbx, .rcx, .rsi, .r12] = true ∧ wAdv.S0.mem = [] ∧
+    wAdv.S0.vreg .mm0 = some x0L := by
   heavy_decide
 
 theorem wAdv_S1 : popped wAdv.S1 = true := by heavy_decide
 
 theorem wAdv_S2 : wAdv.S2.reg .rsp = some (.ptr 0 8) ∧
     wAdv.S2.reg .rsi = some (.bin .add .W64 (.reg .rsi) (.lit 1)) ∧
-    keepsAll wAdv.S2 [.rbx, .rcx, .r12] = true ∧ wAdv.S2.mem = [] := by
+    keepsAll wAdv.S2 [.rbx, .rcx, .r12] = true ∧ wAdv.S2.mem = [] ∧
+    wAdv.S2.vreg .mm0 = some x0L := by
   heavy_decide
 
 /-- The two `div`s. -/

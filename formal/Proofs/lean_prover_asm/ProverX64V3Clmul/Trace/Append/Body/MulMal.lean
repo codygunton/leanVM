@@ -1,5 +1,6 @@
 module
 
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Trace.Append.Body.MalCommon
 public import ProverX64V3Clmul.Trace.Append.Body.MulCopy
 public import ProverX64V3Clmul.Trace.Append.Mul
@@ -26,6 +27,7 @@ loop's head `.LBB507_117`, 26; `malloc`'s return, 30; the copy's start `.LBB507_
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 
@@ -239,7 +241,7 @@ theorem tab_mal_loop {T : Tab} {Y : RszLay} (hR : RszAs T Y) (hfail : FailStops 
     (hy : RHyp S X.F K X.hb) (hx : RFacts T X) {j : Nat} {st : MachineState}
     (h : MLoopAt Y.c Y.iLp k rt S m0 K X j st) {w : BitVec 64} (hw : reg (Y.c.view st.data) .r12 = w) :
     Eventually (step1 Host.exe) (fun st' ↦ (MEndAt Y.c Y.cc.dst k rt S m0 K X st' ∧ reg (Y.c.view st'.data) .r12 = w) ∨
-      AtStop st') st :=
+      AtAllocFailure st') st :=
   have ⟨_, w1, l1⟩ := hR.mal
   have ⟨_, w2, l2⟩ := hR.malPost
   mal_loopR hR.abiC hp w1 l1 w2 l2 hfail hR.cb64 hR.cbPos hmal hy hx _ j rfl st h hw
