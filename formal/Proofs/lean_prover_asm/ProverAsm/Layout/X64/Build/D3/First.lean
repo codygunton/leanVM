@@ -34,10 +34,11 @@ states at the test of `POOL` and after the setup. -/
 def First [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (n off : Nat) (tb : BitVec 64) (line : BitVec 64 × Nat)
     (a : BuildArgs) (k : Nat)
     (m0 : MachineData) (e : MachineState) : Prop :=
-  ∃ σ σ' p wp m1 d e0 g s, NewPool rt (weakRt rt σ'.tls σ'.thr) S σ0 (movedRt σ0 σ σ') σ σ' n p wp
+  ∃ σ σ' p wp m1 d e0 g s, NewPool rt (weakRt rt σ'.tls σ'.thr) S σ0 (movedRt σ0 σ σ' [lineBlock line] (lineBlock line))
+      σ σ' n p wp
       (tb + addrOf workerIdDtpoffLabel) tb
       (setUpScratches σ' off line) a k m0 m1 d e0 ∧
-    JoinedAt none rt S (movedRt σ0 σ σ') n p wp (tb + addrOf workerIdDtpoffLabel)
+    JoinedAt none rt S (movedRt σ0 σ σ' [lineBlock line] (lineBlock line)) n p wp (tb + addrOf workerIdDtpoffLabel)
         (setUpScratches σ' off line) a k tb m1 g s e
 
 end

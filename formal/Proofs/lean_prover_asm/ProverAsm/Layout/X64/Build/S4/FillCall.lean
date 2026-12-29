@@ -10,6 +10,8 @@ public import ProverAsm.Layout.X64.Build.S2Alloc
 - `regs_of`: a leaf at the call that passes `fillOk` has `FillRegs`.
 - `sg_core`: the witness after a fill, for any runtime state that keeps its blocks live.
 - `sg_fill`: the state after a fill.
+- `fill_walk`, `AtFill`: the state at the fill's call.
+- `AtFill.ret`: the state after it.
 - `fill_step`: from after `padding` to after `fill`, or a stop.
 -/
 
@@ -34,6 +36,26 @@ abbrev DoneS [Kraken.Labels] (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : Ma
     (fr : List (BitVec 64 × Nat)) :
     (Nat → BitVec 64 × Nat) → BufAddrs → Bufs → RtState → (Nat → BitVec 64) → MachineData → Prop :=
   fun l ba bP σ g _ ↦ g 221 = progB m0 ∧ g 226 = g 222 ∧ OwnB σ0 T sc m0 fr l ba bP σ g (g 224, rowBytes t)
+
+/-- Table `t`'s fill as a call of the walk: `filled` is ghost 226, and only its slot changes in the cut's regions. -/
+abbrev fillT (t : Nat) : Tgt :=
+  { e := { B := cFl t, call := some (methodOf t (·.fill)), resM := [(0, 1448, 226)], clim := [(0, 1448, 1456)] } }
+
+/-- **The state `s` at the call of table `t`'s fill**, from the cut `cPd t` at `st`, by the leaf `lf` of its walk. -/
+structure AtFill [Host] (cold : Option Nat) (Q : BitVec 64 × BitVec 64) (rt : Runtime) (S : Nat) (σ0 : RtState)
+    (T : Nat)
+    (pool wp cell : BitVec 64) (sc : Scratches) (a : BuildArgs) (cd : Nat) (tb : BitVec 64) (m0 : MachineData) (t : Nat)
+    (wins : Array Win) (bP : Bufs) (l : Nat → BitVec 64 × Nat) (ba : BufAddrs) (σ : RtState) (g : Nat → BitVec 64)
+    (lf : Leaf) (st s : MachineState) : Prop where
+  sg : SG cold Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) wins bP l ba σ g s.data
+  row : RowS σ0 T sc m0 t (freed1 a) l ba bP σ g s.data
+  regs : FillRegs tb a m0 (winsB a wins) t g s.data
+  base : BaseK (threadsOf cold T) cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g st.data
+  hm : Match ((cPd t).envAt cd g st.data) lf.S s.data
+  ok : callT (cPd t) limF (fillT t) lf.S = true
+  pc : Stop.Ok ((cPd t).envAt cd g st.data) cd s (.call (methodOf t (·.fill)) 2113)
+  len : (cFl t).rs.length ≤ pB (σB (fillT t).e lf.S) (exOf (fillT t).e.res (fillT t).e.resM) (cPd t) (cFl t)
+  old : ∀ q ∈ σB (fillT t).e lf.S, 227 ≤ q.1
 
 end
 
@@ -359,20 +381,14 @@ theorem slice_dead [Kraken.Labels] {env : Env} (ht : t < 6) (h : (env.vars 222).
     rw [hs, show (BitVec.ofNat 64 210).toNat = 210 from rfl]
     omega
 
-/-- **`fill`** (2076 to 2113). -/
-theorem fill_step (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
-    (hst : StopOk Stp a)
-    (hτ : TausFit a.layout) (hSf : Sf + 8 ≤ S)
-    (hfs : TableFill.FillsSpecS rt Sf cell tb sc.off) (ht : t < 6)
-    (hA : AtT cd m0 (cPd t) (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a)
-    (RowS σ0 T sc m0 t (freed1 a))) g
-    st)
-    :
-    Eventually (step1 Host.exe) (fun s ↦ (∃ g', AtT cd m0 (cFl t) (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0
-        (t + 1)
-        (freed1 a)
-      (DoneS σ0 T sc m0 t (freed1 a))) g' s) ∨ Stp s) st := by
-  have hS8 : 8 ≤ S := by omega
+/-- **To the call of table `t`'s fill** (2076). -/
+theorem fill_walk (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hτ : TausFit a.layout) (hS8 : 8 ≤ S) (ht : t < 6)
+    (hA : AtT cd m0 (cPd t) (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a)
+    (RowS σ0 T sc m0 t (freed1 a)))
+      g st) {G : MachineState → Prop}
+    (hc : ∀ wins bP l ba σ lf s, AtFill cold Q rt S σ0 T pool wp cell sc a cd tb m0 t wins bP l ba σ g lf st s →
+      Eventually (step1 Host.exe) G s) : Eventually (step1 Host.exe) G st := by
   obtain ⟨wins, bP, l, ba, σ, H, R⟩ := id hA.p
   obtain ⟨v, hv, hf⟩ := tableKinds_at ht
   refine call_step hp hA (walks ht).2.2.1 (r := 2113) (fun i lf ↦ ?_) (fun i lf hk ↦ ?_)
@@ -397,42 +413,53 @@ theorem fill_step (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T pool 
   have R1 : RowS σ0 T sc m0 t (freed1 a) l ba bP σ g s.data :=
     ⟨R.prog, R.count, R.cap, R.len, R.ptr, R.own, ksAt_agree R.row fun i hi ↦ hrow _ (inR _ (by simpa using hi))⟩
   have hrg := regs_of h hτ ht hA H R.cap R.len C.hl.1 hrsp hrdi hk.2
-  have E := fill_entry h hSf ht H1 R1 hrg
+  exact hc wins bP l ba σ lf s ⟨H1, R1, hrg, H.base, C.hl.1, C.ok, C.pc, C.regs, C.old⟩
+
+section
+variable {lf : Leaf} {s : MachineState}
+
+/-- **The ghosts after a fill**: the same below 226, which is `filled`'s value, the column count. -/
+theorem AtFill.ghosts {P : (Nat → BitVec 64) → MachineData → Prop} (hA : AtT cd m0 (cPd t) P g st)
+    (A : AtFill cold Q rt S σ0 T pool wp cell sc a cd tb m0 t wins bP l ba σ g lf st s)
+    (hfld : UsizeAt d2.dmem (Fragment.fragBase m0 + BitVec.ofNat 64 1448) (kindOf t).nCommittedColumns)
+    (hg' : g' = gC (σB (fillT t).e lf.S) [] [(0, 1448, 226)] ((cPd t).envAt cd g st.data) d2) :
+    (∀ j < 226, g' j = g j) ∧ g' 226 = BitVec.ofNat 64 (kindOf t).nCommittedColumns := by
+  subst hg'
+  refine ⟨fun j hj ↦ (gC_gok _ _ _ _ d2 j (by simp [exOf]; omega)).trans (gOf_low A.old _ (by omega)), ?_⟩
+  show word d2.dmem (((cPd t).envAt cd g st.data).base 0 + BitVec.ofNat 64 1448) = _
+  rw [ProverAsm.Commit.X64.Keep.base0 hA rfl _]
+  exact ProverAsm.Bus.X64.word_of_usizeAt hfld
+
+/-- **After table `t`'s fill**, back from its call with its postcondition. -/
+theorem AtFill.ret (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSf : Sf + 8 ≤ S)
+    (ht : t < 6)
+    {P : (Nat → BitVec 64) → MachineData → Prop} (hA : AtT cd m0 (cPd t) P g st)
+    (A : AtFill cold Q rt S σ0 T pool wp cell sc a cd tb m0 t wins bP l ba σ g lf st s)
+    (hpc2 : st1.pc = Host.addrOf (cd + 2113)) (hsp2 : rspOf st1.data = rspOf s.data + 8#64)
+    (hQ : TableFill.FillPost (callOf cold rt Sf σ T pool wp cell tb sc a m0 (winsB a wins) t l g s.data) st1.data) :
+    ∃ g', AtT cd m0 (cFl t) (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 (t + 1) (freed1 a)
+      (DoneS σ0 T sc m0 t (freed1 a))) g' st1 := by
+  have hS8 : 8 ≤ S := by omega
+  have H1 := A.sg
+  have R1 := A.row
+  have hrg := A.regs
   have hrsp1 := hrg.rsp
   have P1 := H1.past
   have hreg0 := Fragment.region0 (size := 2888) hA rfl st.data
   have hF := h.frame
-  have hsp := fun m ↦ hfs v (kindOf t) hv σ T pool wp { sc with lines := l } (fa4 a (winsB a wins) t m0 g s.data.dmem)
-      Stp
-    rfl ⟨hst.panic.imp_left (·.ops)⟩ m
-  rw [← hf (·.fill)] at hsp
-  refine (hA.callS (Stp := Stp) (P' := PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 (t + 1) (freed1 a)
-      (DoneS σ0 T sc m0 t (freed1 a)))
-    (t := { e := { B := cFl t, call := some (methodOf t (·.fill)), resM := [(0, 1448, 226)], clim :=
-              [(0, 1448, 1456)] } }) C.hl.1 C.ok C.pc rfl hsp E
-    fun st2 hQ ↦ ?_).mono fun _ hx ↦ hx.imp (fun ⟨g', _, hA'⟩ ↦ ⟨g', hA'⟩) id
-  generalize hg' : gC (σB { B := cFl t, call := some (methodOf t (·.fill)), resM := [(0, 1448, 226)], clim :=
-      [(0, 1448, 1456)] } lf.S) []
-    [(0, 1448, 226)] ((cPd t).envAt cd g st.data) st2.data = g'
-  have he : ∀ j < 226, g' j = g j := fun j hj ↦ by
-    rw [← hg']
-    exact (gC_gok _ _ _ _ st2.data j (by simp [exOf]; omega)).trans (gOf_low C.old _ (by omega))
   obtain ⟨σ2, l2, ⟨-, ⟨hsv, hkept⟩, hdf2, hs2⟩, -, -, -, -, hfld, -⟩ := id hQ
-  -- `filled` is the slot that the call may change
   have e1448 : off (reg s.data .rsi) 96 = Fragment.fragBase m0 + BitVec.ofNat 64 1448 :=
       by rw [hrg.rsi, ctxP, off, add_ofNat_add]
-  have h226 : g' 226 = BitVec.ofNat 64 (kindOf t).nCommittedColumns := by
-    rw [← hg']
-    show word st2.data.dmem (((cPd t).envAt cd g st.data).base 0 + BitVec.ofNat 64 1448) = _
-    rw [ProverAsm.Commit.X64.Keep.base0 hA rfl _, ← e1448]
-    exact ProverAsm.Bus.X64.word_of_usizeAt hfld
+  obtain ⟨he, h226⟩ := A.ghosts hA (d2 := st1.data) (by rw [← e1448]; exact hfld) rfl
   have hfb := Fragment.fragBase_toNat (m := m0) hF.1
   have hnwF : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := hF.2.1
+  refine ⟨_, hA.ret (P' := PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 (t + 1) (freed1 a)
+    (DoneS σ0 T sc m0 t (freed1 a))) (t := fillT t) A.hm A.ok hpc2 hsp2 ?_⟩
   refine ⟨fun q ↦ DispatchMem Sf σ pool wp T { sc with lines := l } s.data q ∨
       InRegions (fa4 a (winsB a wins) t m0 g s.data.dmem).regions q ∨
     InRange (off (reg s.data .rsi) 96) 8 q, fun q hq ↦ hs2 q fun hx ↦ hq (hx.imp (fun hx ↦ hx.1) id), fun q hq hmq ↦
         ?_, hsv, fun i b' n hr j hj hW ↦ ?_,
-    fresh2_none C.regs, fun _ hq ↦ absurd hq List.not_mem_nil, fun _ hq ↦ absurd hq List.not_mem_nil, ?_⟩
+    fresh2_none A.len, fun _ hq ↦ absurd hq List.not_mem_nil, fun _ hq ↦ absurd hq List.not_mem_nil, ?_⟩
   · refine hkept q (fun hx ↦ hq ⟨.inl ?_, fun hin ↦ ?_⟩) hmq
     · rcases hx with hx | hx | ⟨i, hi, hx⟩
       · exact .inr (.inl hx)
@@ -463,7 +490,7 @@ theorem fill_step (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T pool 
       rw [winAddr_eq H1.bufs.wins hl] at hin
       obtain ⟨x, hx, hin'⟩ := H1.win hin
       exact ⟨looseF_own (H1.byte (blocks_mem (g := g) hx) hin').2.1, fun x hx hq ↦ H1.head_win hx hq c hin⟩
-    rcases reg_cls hA rfl rfl H.base hr hj with hx | ⟨x, hx, hin⟩
+    rcases reg_cls hA rfl rfl A.base hr hj with hx | ⟨x, hx, hin⟩
     · have hnl := keep_loose h hS8 hx
       rcases hW with hW | hW | hW
       · exact absurd hW (kept_disp h hSf P1 hrsp1 hx)
@@ -482,10 +509,31 @@ theorem fill_step (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T pool 
 
 end
 
+/-- **`fill`** (2076 to 2113). -/
+theorem fill_step (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hst : StopOk Stp a) (hτ : TausFit a.layout) (hSf : Sf + 8 ≤ S)
+    (hfs : TableFill.FillsSpecS rt Sf cell tb sc.off) (ht : t < 6)
+    (hA : AtT cd m0 (cPd t) (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a)
+    (RowS σ0 T sc m0 t (freed1 a)))
+      g st) :
+    Eventually (step1 Host.exe) (fun s ↦ (∃ g', AtT cd m0 (cFl t) (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0
+        (t + 1)
+        (freed1 a) (DoneS σ0 T sc m0 t (freed1 a))) g' s) ∨ Stp s) st := by
+  obtain ⟨v, hv, hf⟩ := tableKinds_at ht
+  refine fill_walk hp h hτ (by omega) ht hA fun wins bP l ba σ lf s A ↦ ?_
+  have hsp := fun m ↦ hfs v (kindOf t) hv σ T pool wp { sc with lines := l } (fa4 a (winsB a wins) t m0 g s.data.dmem)
+      Stp rfl ⟨hst.panic.imp_left (·.ops)⟩ m
+  rw [← hf (·.fill)] at hsp
+  exact call_leafS A.pc hsp (fill_entry h hSf ht A.sg A.row A.regs)
+    (fun st2 h1 h2 hQ ↦ .done _ (.inl (A.ret h hSf ht hA h1 h2 hQ))) fun _ h ↦ .done _ (.inr h)
+
+end
+
 end
 
 #guard_axioms taus_g
 #guard_axioms prog_len
+#guard_axioms AtFill.ret
 #guard_axioms fill_step
 
 end ProverAsm.Layout.X64.Build.S4

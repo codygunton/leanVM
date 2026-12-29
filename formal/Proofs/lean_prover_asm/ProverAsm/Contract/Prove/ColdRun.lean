@@ -47,14 +47,14 @@ variable [Kraken.Labels] {rt : Runtime} {σ σ0 σ' : RtState} {tb pool wp cell 
 
 /-- **`ColdAt` at a later state.** `him`: the image's bytes there; `hag`: their values, but for `IN_TASK` and the
 scratch's cell. -/
-theorem ColdAt.later (h : ColdAt proveImage rt σ tb off line m) (hl : ImageLink proveImage tb)
+theorem ColdAt.later {line' : BitVec 64 × Nat} (h : ColdAt proveImage rt σ tb off line m) (hl : ImageLink proveImage tb)
     (hrt : RtAt rt σ' m'.dmem) (hth : σ'.tls = σ.tls)
-    (hh : HoleUnmapped m'.dmem) (hs : TlsScratch σ' 1 (fun _ ↦ tb) off (fun _ ↦ line) m'.dmem)
+    (hh : HoleUnmapped m'.dmem) (hs : TlsScratch σ' 1 (fun _ ↦ tb) off (fun _ ↦ line') m'.dmem)
     (him : ∀ q, InRegions (imageRegions proveImage tb) q → (m'.dmem.get? q).isSome ∧ ¬ σ'.own q ∧
     ∀ b ∈ σ'.live, ¬ InRange b.1 b.2 q)
     (hag : ∀ q, InRegions (imageRegions proveImage tb) q → ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 q →
       ¬ InRange (scratchCell tb off) scratchCellBytes q → m'.dmem.get? q = m.dmem.get? q) :
-    ColdAt proveImage rt σ' tb off line m' := by
+    ColdAt proveImage rt σ' tb off line' m' := by
   have hI := setup_sub_prove
   have hfix : ∀ r ∈ proveImage.fixed, ∀ q, InRange r.1 r.2 q → m'.dmem.get? q = m.dmem.get? q := fun r hr q hq ↦
     hag q ⟨r, fixed_region hr, hq⟩ (fun e ↦ obj_fixed hl (setupObj_in hI inTask_obj) hr hq e)

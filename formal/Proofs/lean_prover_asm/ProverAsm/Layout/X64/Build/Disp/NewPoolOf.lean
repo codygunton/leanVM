@@ -41,12 +41,14 @@ variable [Host] {rt : Runtime} {S Si : Nat} {σ0 σ σ' : RtState} {tb : BitVec 
 
 /-- **The arguments' bytes at the moved start** are those at the start. -/
 theorem foot_moved (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 pool wp0 (coldScratch tb off line) m0)
-    (hreads : RegionsApart (imageList tb) (buildReads proveBuildLoc m0)) (B : BeforeSetup rt S σ0 tb off line m0 σ m)
-    (M : Moved σ0 tb off line m0 e d') : onFoot a { m0 with dmem := d' } = onFoot a m0 := by
+    (hreads : RegionsApart (imageList tb) (buildReads proveBuildLoc m0)) (B : BeforeSetup rt S σ0 tb off
+    [lineBlock line] line m0 σ m)
+    (M : Moved σ0 tb off [lineBlock line] m0 e d') : onFoot a { m0 with dmem := d' } = onFoot a m0 := by
   have inR : ∀ {rs : List (BitVec 64 × Nat)} {r : BitVec 64 × Nat} {q}, r ∈ rs → InRange r.1 r.2 q → InRegions rs q :=
     fun h hq ↦ ⟨_, h, hq⟩
-  have caller : ∀ q, InRegions (frameRegion S m0 :: callerRegions a m0) q → Firm σ0 tb line m0 q := fun q hq ↦
-      F.firm hreads hq
+  have caller : ∀ q, InRegions (frameRegion S m0 :: callerRegions a m0) q → Firm σ0 tb [lineBlock line] m0 q :=
+      fun q hq ↦
+      F.firm F.gone_line hreads hq
   have inR : ∀ {rs : List (BitVec 64 × Nat)} {r : BitVec 64 × Nat} {q}, r ∈ rs → InRange r.1 r.2 q → InRegions rs q :=
       fun h hq ↦ ⟨_, h, hq⟩
   have same : ∀ q, InRegions (frameRegion S m0 :: callerRegions a m0) q → d'.get? q = m0.dmem.get? q := fun q hq ↦
@@ -109,23 +111,31 @@ theorem newPool (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 poo
       (tb + addrOf inTaskDtpoffLabel) m0 σ d)
     (E : ColdEnd rt Si σ tb off line n (rspOf m0) (PlAt tb off) d m e σ' p wp) (h2 : 2 ≤ n) (h16 : 16 ≤ S)
     (hSi : Si + 8 ≤ S) :
-    ∃ m1, NewPool rt (weakRt rt σ'.tls σ'.thr) S σ0 (movedRt σ0 σ σ') σ σ' n p wp (tb + addrOf workerIdDtpoffLabel) tb
+    ∃ m1, NewPool rt (weakRt rt σ'.tls σ'.thr) S σ0 (movedRt σ0 σ σ' [lineBlock line] (lineBlock line)) σ σ' n p wp
+        (tb + addrOf workerIdDtpoffLabel) tb
       (setUpScratches σ' off line) (onFoot a m0) k m0 m1 d e ∧
-      WarmStart (weakRt rt σ'.tls σ'.thr) S (movedRt σ0 σ σ') tb off prog img steps a n p wp
-          (setUpScratches σ' off line) m1 := by
-  obtain ⟨d', M⟩ := exists_moved σ0 tb off line m0 e
+      WarmStart (weakRt rt σ'.tls σ'.thr) S (movedRt σ0 σ σ' [lineBlock line] (lineBlock line)) tb off prog img steps a
+          n p
+        wp (setUpScratches σ' off line) m1 := by
+  obtain ⟨d', M⟩ := exists_moved σ0 tb off [lineBlock line] m0 e
   have hS := F.runtime.1.1
   have B := BeforeSetup.of_past hc E.cold F.buildPre hr E.callKept E.callSame h16 hS
   have hsi : ∀ q, scratchRet m Si q → scratchRet m0 S q := fun q hq ↦
     Fragment.callee_scratchRet F.runtime.1 hSi E.callRsp hq
-  have hm0 : ∀ q, scratchRet m0 S q → (m0.dmem.get? q).isSome ∧ ¬ σ0.own q := fun q hq ↦
-    ⟨BarFix.mapped F.runtime.1.2.2 hq, F.runtime.2.2.2.1 q hq⟩
-  have W := F.moved hl hreads B E.up E.place M h2 hsi
+  have hm0 : ∀ q, scratchRet m0 S q → (m0.dmem.get? q).isSome ∧ ¬ σ0.own q ∧ ¬ InRegions [lineBlock line] q :=
+      fun q hq ↦ by
+    have f := F.firm F.gone_line hreads (q := q) ⟨_, List.mem_cons_self, F.in_frame.mpr (by
+      have h1 := F.runtime.1.2.1
+      have hx : InRange (rspOf m0 - BitVec.ofNat 64 S) (S + 8) q := hq
+      rw [NativeRustcX64.Sym.inRange_iff (by rw [Fragment.sub_toNat hS]; omega), Fragment.sub_toNat hS] at hx
+      omega)⟩
+    exact ⟨f.mapped, f.own, f.gone⟩
+  have W := F.moved F.gone_line hl hreads B E.up E.place M h2 hsi
   have hpre := W.buildPre
   rw [foot_moved F hreads B M] at hpre
   have hf : ∀ o < 2888, d'.get? (rspOf m0 + BitVec.ofNat 64 o) = m0.dmem.get?
       (rspOf m0 + BitVec.ofNat 64 o) := fun o ho ↦
-    M.same_firm B (F.firm hreads ⟨_, List.mem_cons_self, F.frame_of (.inr (rsp_frag (inR _ ho)))⟩)
+    M.same_firm B (F.firm F.gone_line hreads ⟨_, List.mem_cons_self, F.frame_of (.inr (rsp_frag (inR _ ho)))⟩)
   exact ⟨{ m0 with dmem := d' }, {
     two := h2
     pre := hpre
@@ -140,17 +150,20 @@ theorem newPool (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 poo
       show d'.get? (rspOf m0 + 472#64 + _) = m0.dmem.get? (rspOf m0 + 472#64 + _)
       rw [show (472#64 : BitVec 64) = BitVec.ofNat 64 472 from rfl, ProverAsm.Runtime.add_ofNat_add]
       exact hf _ (by omega)
-    base := fun g x hx ↦ pb_moved F hreads B M hx
+    base := fun g x hx ↦ pb_moved F F.gone_line hreads B M hx
     rsp := E.rsp
     df := E.df
     regs := E.regs
-    keep := fun q hq hp h8 ↦ kept_same F B E.up hreads E.callRsp hSi h16 E.callSame hq hp h8
-    mapped := fun q hq ↦ kept_some F B E.up hq
-    sep := fun x hx h12 q hq ↦ pool_sep F hreads hx h12 hq
-    fresh := fun b h1 h0 ↦ ⟨E.up.kept.live b h1, fun hx ↦ (mem_movedRt.mp hx).2.elim h0 fun h ↦ h h1, fun q hq ↦
-      ⟨.inr ⟨b, h1, h0, hq⟩, (Moved.fresh_same B E.up hsi hm0 h1 h0 hq).trans (E.callSame q fun hx ↦ by
-        obtain ⟨m2, o2⟩ := hm0 q (below_stack h16 hS hx)
-        exact (B.new b h1 h0 q hq).elim o2 fun hu ↦ unm_none hu m2)⟩⟩ }, W⟩
+    keep := fun q hq hp h8 ↦ kept_same F F.gone_line B E.up hreads E.callRsp hSi h16 E.callSame hq hp h8
+    mapped := fun q hq ↦ kept_some F F.gone_line B E.up hq
+    sep := fun x hx h12 q hq ↦ pool_sep F F.gone_line hreads hx h12 hq
+    fresh := fun b h1 h0 ↦ by
+      have hs : Since σ0 σ [lineBlock line] (lineBlock line) b := ⟨h1, fun h ↦ absurd h h0, fun he ↦
+        h0 (he ▸ F.gone_line.live _ (List.mem_singleton_self _) (he ▸ (E.cold.run.2.1.2.2 b h1).2.2.2.2.1))⟩
+      exact ⟨E.up.kept.live b h1, fun hx ↦ (mem_movedRt.mp hx).2 hs, fun q hq ↦
+        ⟨.inr ⟨b, hs, hq⟩, (Moved.fresh_same B E.up hsi hm0 h1 h0 hq).trans (E.callSame q fun hx ↦ by
+          obtain ⟨m2, o2, g2⟩ := hm0 q (below_stack h16 hS hx)
+          exact not_loose m2 o2 g2 (B.new b h1 h0 q hq))⟩⟩ }, W⟩
 
 end
 

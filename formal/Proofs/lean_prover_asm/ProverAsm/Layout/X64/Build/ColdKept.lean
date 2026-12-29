@@ -13,6 +13,7 @@ import ProverAsm.Heavy
 
 The regions of the build's cuts (`keptRegions`) at the call that sets `POOL` up:
 
+- `kept_gone`: none is in a block that may be gone by then;
 - `kept_same`: the setup and its call change none of their bytes but `POOL`'s own and the 8 bytes below the frame
 (return addresses);
 - `pool_sep`: only the region of `POOL` has bytes of it;
@@ -39,12 +40,43 @@ private theorem writes_sub : Obj.static (poolLabel, 16) :: spawnObjs ⊆ setupOb
 
 variable [Host] {rt : Runtime} {S Si : Nat} {σ0 σ σ' : RtState} {tb : BitVec 64} {off n k : Nat} {prog : LeanIsaProgram}
   {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {a : BuildArgs} {pool wp0 p wp : BitVec 64}
-      {line : BitVec 64 × Nat}
+      {line0 line : BitVec 64 × Nat} {gone : List (BitVec 64 × Nat)}
   {m0 m e d : MachineData} {d' : DataMem} {q : BitVec 64}
 
+/-- **No byte of the cuts' regions is in a block that may be gone** at the setup. -/
+theorem kept_gone (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 pool wp0 (coldScratch tb off line0) m0)
+    (hG : GoneOk S σ0 a m0 line0 gone) (hq : InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) q) :
+    ¬ InRegions gone q := by
+  rintro ⟨b, hb, hx⟩
+  have hbl : b ∈ σ0.live := hG.live b hb (Nat.lt_of_le_of_lt (Nat.zero_le _) hx)
+  have hall : ∀ {o' : Obj}, o' ∈ setupObjs → o'.In proveImageAll := fun h ↦ setupObj_in setup_sub_proveAll h
+  have caller : InRegions (frameRegion S m0 :: callerRegions a m0) q → False := hG.caller q ⟨b, hb, hx⟩
+  have image : ∀ {r}, r ∈ imageList tb → InRange r.1 r.2 q → False := fun hr h ↦ ((F.image _ hr).2 q h).2 b hbl hx
+  rcases kept_cases hq with h | ⟨r, hr, h⟩ | ⟨l, hl, h⟩ | (h | h | h) | ⟨r, hr, h⟩
+  · exact caller ⟨_, List.mem_cons_self, F.frame_of (.inr h)⟩
+  · rcases List.mem_append.mp hr with hr | hr
+    · exact caller ⟨r, List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ hr)), h⟩
+    · obtain rfl := List.mem_singleton.mp hr
+      exact image (Obj.region (tb := tb) (hall inTask_obj)) h
+  · obtain ⟨i, hi, rfl⟩ := inRange_eq h
+    exact F.runtime.2.2.2.2.1.2.1 b hbl l hl i hi hx
+  · exact image (Obj.region (tb := tb) (hall (o' := .static (topologyLabel, 24)) (by decide +kernel)))
+      (Nat.lt_of_lt_of_le h (show topoBytes ≤ 24 by decide))
+  · exact image (Obj.region (tb := tb) (hall (o' := .static (poolLabel, 16)) (by decide +kernel)))
+      (Nat.lt_of_lt_of_le h (show 12 ≤ 16 by decide))
+  · exact image (Obj.region (tb := tb) (hall (o' := .static (globalPanicCountLabel, 8)) (by decide +kernel))) h
+  · refine image (r := r) (fixed_region ?_) h
+    rcases List.mem_append.mp hr with hr | hr
+    · exact (buildRo_fixed (List.mem_append_left _ (List.mem_append_left _ hr))).1
+    · rcases List.mem_append.mp hr with hr | hr
+      · exact (buildRo_fixed (List.mem_append_right _ (List.mem_append_left _ hr))).1
+      · rcases List.mem_cons.mp hr with rfl | hr
+        · exact (buildRo_fixed (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)))).1
+        · exact (buildRo_fixed (List.mem_append_right _ (List.mem_append_right _ hr))).1
+
 /-- `POOL`'s static and what the setup's thread start writes share no byte with a region of the cuts but `POOL`'s. -/
-private theorem kept_sep (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 pool wp0 (coldScratch tb off line)
-    m0)
+private theorem kept_sep (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 pool wp0 (coldScratch tb off line0)
+    m0) (hG : GoneOk S σ0 a m0 line0 gone)
     (hreads : RegionsApart (imageList tb) (buildReads proveBuildLoc m0))
     {o : Obj} (ho : o ∈ Obj.static (poolLabel, 16) :: spawnObjs) {x : BitVec 64 × Nat}
     (hx : x ∈ keptRegions (tb + addrOf inTaskDtpoffLabel) m0) (hne : x ≠ (addrOf poolLabel, 12))
@@ -53,7 +85,7 @@ private theorem kept_sep (F : WarmStartAt (some n) rt S σ0 tb off prog img step
   have hin : o.In proveImage := setupObj_in setup_sub_prove (writes_sub ho)
   have hall : ∀ {o' : Obj}, o' ∈ setupObjs → o'.In proveImageAll := fun h ↦ setupObj_in setup_sub_proveAll h
   have firm : InRegions (frameRegion S m0 :: callerRegions a m0) q → False := fun hf ↦
-      (F.firm hreads hf).image ⟨_, Obj.region hin, hoq⟩
+      (F.firm hG hreads hf).image ⟨_, Obj.region hin, hoq⟩
   have read : ∀ r ∈ buildReads proveBuildLoc m0, InRange r.1 r.2 q → False := fun r hr h ↦
     firm ⟨r, List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ hr)), h⟩
   have got : ∀ l ∈ runtimeSyms, InRange (gotAddr l) 8 q → False := fun l hl h ↦ by
@@ -93,34 +125,36 @@ private theorem kept_sep (F : WarmStartAt (some n) rt S σ0 tb off prog img step
   · exact read _ (by simp [buildReads]) hq
 
 /-- **The setup writes no byte of the cuts' regions** but `POOL`'s. -/
-theorem kept_unwritten (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 pool wp0 (coldScratch tb off line)
-    m0)
+theorem kept_unwritten (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 pool wp0 (coldScratch tb off line0)
+    m0) (hG : GoneOk S σ0 a m0 line0 gone)
     (hreads : RegionsApart (imageList tb) (buildReads proveBuildLoc m0))
     (hq : InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) q)
     (hp : ¬ InRange (addrOf poolLabel) 12 q) :
     ∀ o ∈ Obj.static (poolLabel, 16) :: spawnObjs, ¬ InRange (o.at tb).1 (o.at tb).2 q := by
   intro o ho
   obtain ⟨x, hx, hin⟩ := hq
-  exact kept_sep F hreads ho hx (fun h ↦ hp (by rw [h] at hin; exact hin)) hin
+  exact kept_sep F hG hreads ho hx (fun h ↦ hp (by rw [h] at hin; exact hin)) hin
 
 /-- **A region of the cuts of another size than `POOL`'s 12 bytes** has none of these bytes. -/
-theorem pool_sep (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 pool wp0 (coldScratch tb off line)
-    m0)
+theorem pool_sep (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 pool wp0 (coldScratch tb off line0)
+    m0) (hG : GoneOk S σ0 a m0 line0 gone)
     (hreads : RegionsApart (imageList tb) (buildReads proveBuildLoc m0))
     {x : BitVec 64 × Nat} (hx : x ∈ keptRegions (tb + addrOf inTaskDtpoffLabel) m0) (h12 : x.2 ≠ 12)
     (hq : InRange x.1 x.2 q) : ¬ InRange (addrOf poolLabel) 12 q := fun h ↦
-  kept_sep F hreads List.mem_cons_self hx (fun e ↦ h12 (by rw [e])) hq
+  kept_sep F hG hreads List.mem_cons_self hx (fun e ↦ h12 (by rw [e])) hq
     (Nat.lt_of_lt_of_le h (show 12 ≤ 16 by decide))
 
 section
-variable (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 pool wp0 (coldScratch tb off line) m0)
-  (B : BeforeSetup rt S σ0 tb off line m0 σ m) (su : SetUp proveImage rt Si σ σ' tb off line n p wp m e)
-include F B su
+variable (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 pool wp0 (coldScratch tb off line0) m0)
+  (hG : GoneOk S σ0 a m0 line0 gone) (B : BeforeSetup rt S σ0 tb off gone line m0 σ m) (su : SetUp proveImage rt Si σ σ'
+      tb off line n p wp m e)
+include F hG B su
 
 /-- **After the setup all bytes of the cuts' regions are data memory.** -/
 theorem kept_some (hq : InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) q) : (e.dmem.get? q).isSome := by
   obtain ⟨ho, hm, -⟩ := keep_off F.buildPre F.eight hq
-  exact su.kept.kept q (B.kept q ho hm) fun hx ↦ (B.own q hx).elim ho fun hu ↦ unm_none hu hm
+  have hg := kept_gone F hG hq
+  exact su.kept.kept q (B.kept q ho hg hm) fun hx ↦ not_loose hm ho hg (B.own q hx)
 
 /-- **The setup and its call keep the bytes of the cuts' regions** but `POOL`'s and the 8 bytes below the frame: `d` the
 state at the test. -/
@@ -130,6 +164,7 @@ theorem kept_same (hreads : RegionsApart (imageList tb) (buildReads proveBuildLo
     (hq : InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) q) (hp : ¬ InRange (addrOf poolLabel) 12 q)
     (h8 : ¬ InRange (rspOf m0 - 8#64) 8 q) : e.dmem.get? q = d.dmem.get? q := by
   obtain ⟨ho, hm, hst⟩ := keep_off F.buildPre F.eight hq
+  have hg := kept_gone F hG hq
   have h1 := F.runtime.1.1
   have hF := (rspOf m0).isLt
   have hql := q.isLt
@@ -138,8 +173,8 @@ theorem kept_same (hreads : RegionsApart (imageList tb) (buildReads proveBuildLo
   have eS : (rspOf m0 - BitVec.ofNat 64 S).toNat = (rspOf m0).toNat - S := Fragment.sub_toNat h1
   rw [NativeRustcX64.Sym.inRange_iff (by rw [e8]; omega), e8] at h8
   rw [NativeRustcX64.Sym.inRange_iff (by rw [eS]; omega), eS] at hst
-  refine (su.kept.same q (B.kept q ho hm) (fun hx ↦ (B.own q hx).elim ho fun hu ↦ unm_none hu hm) (fun hx ↦ ?_)
-      (kept_unwritten F hreads hq hp)).trans
+  refine (su.kept.same q (B.kept q ho hg hm) (fun hx ↦ not_loose hm ho hg (B.own q hx)) (fun hx ↦ ?_)
+      (kept_unwritten F hG hreads hq hp)).trans
     (hs q fun hx ↦ ?_)
   · unfold scratchRet at hx
     have eI : (rspOf m0 - 8#64 - BitVec.ofNat 64 Si).toNat = (rspOf m0).toNat - 8 - Si := by
@@ -257,26 +292,28 @@ theorem startG_same {it : BitVec 64}
   rfl
 
 section
-variable {it : BitVec 64} (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 pool wp0 (coldScratch tb off line)
-    m0)
-  (hreads : RegionsApart (imageList tb) (buildReads proveBuildLoc m0)) (B : BeforeSetup rt S σ0 tb off line m0 σ m)
-      (M : Moved σ0 tb off line m0 e d')
-include F hreads B M
+variable {it : BitVec 64} (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 pool wp0
+    (coldScratch tb off line0)
+    m0) (hG : GoneOk S σ0 a m0 line0 gone)
+  (hreads : RegionsApart (imageList tb) (buildReads proveBuildLoc m0)) (B : BeforeSetup rt S σ0 tb off gone line m0 σ m)
+      (M : Moved σ0 tb off gone m0 e d')
+include F hG hreads B M
 
 private theorem frame_moved (hq : Fragment.InFrag m0 2888 q) : d'.get? q = m0.dmem.get? q :=
-  M.same_firm B (F.firm hreads ⟨_, List.mem_cons_self, F.frame_of (.inr hq)⟩)
+  M.same_firm B (F.firm hG hreads ⟨_, List.mem_cons_self, F.frame_of (.inr hq)⟩)
 
 
 /-- **The start's ghosts are the moved start's.** -/
 theorem startG_moved : startG it { m0 with dmem := d' } = startG it m0 :=
-  startG_same fun _ ho ↦ frame_moved F hreads B M (rsp_frag (inR _ ho))
+  startG_same fun _ ho ↦ frame_moved F hG hreads B M (rsp_frag (inR _ ho))
 
 /-- **The start's facts at the moved start.** -/
 theorem pb_moved {g : Nat → BitVec 64} {x : MachineData} (h : PB k it m0 g x) : PB k it { m0 with dmem := d' } g x := by
   have hreg : ∀ {r}, r ∈ buildReads proveBuildLoc m0 → ∀ q, InRange r.1 r.2 q → d'.get? q = m0.dmem.get? q :=
       fun hr q hq ↦
-    M.same_firm B (F.firm hreads ⟨_, List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ hr)), hq⟩)
-  have eG := startG_moved (it := it) F hreads B M
+    M.same_firm B (F.firm hG hreads ⟨_, List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ hr)),
+        hq⟩)
+  have eG := startG_moved (it := it) F hG hreads B M
   obtain ⟨p1, p2, p3, p4, p5, p6⟩ := h
   refine ⟨p1, by rw [eG]; exact p2, by rw [eG]; exact p3, p4, fun j hj h56 ↦ (p5 j hj h56).trans (Eq.symm ?_), p6⟩
   have hbase : ∀ r, (c0.envAt k (startG it { m0 with dmem := d' }) { m0 with dmem := d' }).base r =
@@ -289,7 +326,7 @@ theorem pb_moved {g : Nat → BitVec 64} {x : MachineData} (h : PB k it m0 g x) 
   have hio : o + i < q.2 := by omega
   rcases (show r = 0 ∨ r = 1 ∨ r = 2 by omega) with rfl | rfl | rfl
   · obtain rfl := Option.some.inj hq
-    refine frame_moved F hreads B M ?_
+    refine frame_moved F hG hreads B M ?_
     exact inR _ hio
   · obtain rfl := Option.some.inj hq
     exact hreg (r := (proveBuildLoc.exec m0, 296)) (by simp [buildReads]) _ (inR _ hio)
@@ -300,6 +337,7 @@ end
 
 end
 
+#guard_axioms kept_gone
 #guard_axioms kept_unwritten
 #guard_axioms pool_sep
 #guard_axioms kept_same

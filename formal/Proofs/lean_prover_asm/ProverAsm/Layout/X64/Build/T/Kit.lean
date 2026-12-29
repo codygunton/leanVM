@@ -311,6 +311,58 @@ theorem AtT.edge {P' : (Nat → BitVec 64) → MachineData → Prop} (hA : AtT k
   exact At2.next_out hA hm hpc h2 hfr (carries_aliases hA.aliasA hv hok.2 hna) (carries_bounds hA.boundA hv hok.2 hnb)
     (fun _ _ ↦ .inr (.inr trivial)) (hP (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf hw) hm.df)
 
+/-- **After a call's return**: the state `st2` at the return address is at the target, if memory is as it was but for
+`W`, which holds no byte of the cut's regions but in `clim`. -/
+theorem AtT.ret {P' : (Nat → BitVec 64) → MachineData → Prop} (hA : AtT k m0 A P g st) {t : Tgt} {S : SState}
+    {lim : List (Nat × Nat × Nat)} (hm : Match (A.envAt k g st.data) S st1.data) (hok : callT A lim t S = true)
+    {st2 : MachineState} (hpc2 : st2.pc = Host.addrOf (k + t.e.B.i)) (hsp2 : rspOf st2.data = rspOf st1.data + 8#64)
+    (hQ : ∃ W : BitVec 64 → Prop, SameOutside st1.data.dmem st2.data.dmem W
+    ∧
+      KeptOff (fun a ↦ W a ∧ ¬ InLim (A.envAt k g st.data) t.e.clim a) st1.data.dmem st2.data.dmem ∧
+      (∀ x, calleeSaved x = true → st2.data.regs.get64 x = st1.data.regs.get64 x) ∧
+      (∀ (i : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[i]? = some (b, n) →
+          ∀ j < n, W (b + BitVec.ofNat 64 j) →
+        InLim (A.envAt k g st.data) t.e.clim (b + BitVec.ofNat 64 j)) ∧
+      Fresh2 m0 st2.data (fun _ ↦ True) t.e.B (gC (σB t.e S) t.e.res t.e.resM (A.envAt k g st.data) st2.data)
+        (pB (σB t.e S) (exOf t.e.res t.e.resM) A t.e.B) ∧
+      (∀ q ∈ t.na, q.1.eval (t.e.B.envAt k (gC (σB t.e S) t.e.res t.e.resM (A.envAt k g st.data) st2.data) st2.data) =
+        (t.e.B.envAt k (gC (σB t.e S) t.e.res t.e.resM (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
+            BitVec.ofInt 64 q.2.2) ∧
+      (∀ q ∈ t.nb, (q.1.eval (t.e.B.envAt k (gC (σB t.e S) t.e.res t.e.resM (A.envAt k g st.data) st2.data)
+          st2.data)).toNat < q.2) ∧
+      P' (gC (σB t.e S) t.e.res t.e.resM (A.envAt k g st.data) st2.data) st2.data) :
+    AtT k m0 t.e.B P' (gC (σB t.e S) t.e.res t.e.resM (A.envAt k g st.data) st2.data) st2 := by
+  simp only [callT, Bool.and_eq_true, Bool.or_eq_true, List.isEmpty_iff] at hok
+  have h2 : callOk2 (σB t.e S) t.e.res t.e.resM A t.e.B (pB (σB t.e S) (exOf t.e.res t.e.resM) A t.e.B) S lim t.e.clim
+      [] = true := by
+    rcases hok.1 with ⟨⟨hr, hm⟩, hf⟩ | hc
+    · rw [hr, hm] at hf ⊢
+      exact callOk2_of_F hf
+    · exact hc
+  refine At2.call_result (P' := P') (H' := fun _ _ ↦ False) hA hm rfl h2 (Qc := fun _ d ↦ d = st2.data) (Rc := fun a ↦
+      ¬ ∃ (i : Nat) (b : BitVec 64) (n : Nat),
+      (A.envAt k g st.data).regions[i]? = some (b, n) ∧ InRange b n a) hpc2 hsp2 rfl fun st3 hq ↦ ?_
+  rw [hq]
+  obtain ⟨W, w1, w2, w3, w4, w5, w6, w7, w8⟩ := hQ
+  have hv := gC_gok (σB t.e S) t.e.res t.e.resM (A.envAt k g st.data) st2.data
+  have cls : ∀ a, W a → InLim (A.envAt k g st.data) t.e.clim a ∨ ¬ ∃ (i : Nat) (b : BitVec 64) (n : Nat),
+      (A.envAt k g st.data).regions[i]? = some (b, n) ∧ InRange b n a := fun a ha ↦ by
+    by_cases hx : ∃ (i : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[i]? = some (b, n) ∧ InRange b n a
+    · obtain ⟨i, b, n, hr, hin⟩ := hx
+      obtain ⟨j, hj, rfl⟩ : ∃ j < n, a = b + BitVec.ofNat 64 j :=
+        ⟨(a - b).toNat, hin, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
+      exact .inl (w4 i b n hr j hj ha)
+    · exact .inr hx
+  refine ⟨⟨fun a ha ↦ w1 a fun hw ↦ ha ((cls a hw).imp_right .inl), fun _ _ ↦ .inl trivial, fun i b n hr j hj hx ↦
+      hx ⟨i, b, n, hr, ?_⟩, ?_, w3⟩,
+    fun c hc ↦ absurd hc List.not_mem_nil, w5, carries_aliases hA.aliasA hv hok.2 w6, carries_bounds hA.boundA hv hok.2
+        w7,
+    fun _ _ ↦ .inr (.inr (.inl trivial)), w8⟩
+  · show (b + BitVec.ofNat 64 j - b).toNat < n
+    rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+    exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hj
+  · exact KeptOff.map_rt w2 fun a ha ↦ ⟨(cls a ha.1).resolve_left ha.2, .inl trivial⟩
+
 /-- **A call that may stop**, whose contract gives that memory is as it was but for `W`, which holds no byte of the
 cut's regions but in `clim`. -/
 theorem AtT.callS {Stp : MachineState → Prop} {P' : (Nat → BitVec 64) → MachineData → Prop} (hA : AtT k m0 A P g st)
@@ -338,37 +390,10 @@ theorem AtT.callS {Stp : MachineState → Prop} {P' : (Nat → BitVec 64) → Ma
       P' (gC (σB t.e S) t.e.res t.e.resM (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', (∃ d2, g' = gC (σB t.e S) t.e.res t.e.resM (A.envAt k g st.data) d2) ∧
         AtT k m0 t.e.B P' g' st2) ∨
-      Stp st2) st1 := by
-  simp only [callT, Bool.and_eq_true, Bool.or_eq_true, List.isEmpty_iff] at hok
-  have h2 : callOk2 (σB t.e S) t.e.res t.e.resM A t.e.B (pB (σB t.e S) (exOf t.e.res t.e.resM) A t.e.B) S lim t.e.clim
-      [] = true := by
-    rcases hok.1 with ⟨⟨hr, hm⟩, hf⟩ | hc
-    · rw [hr, hm] at hf ⊢
-      exact callOk2_of_F hf
-    · exact hc
-  refine (At2.callS (P' := P') (H' := fun _ _ ↦ False) hA hm hpc hspec hPc hi h2 (Rc := fun a ↦
-      ¬ ∃ (i : Nat) (b : BitVec 64) (n : Nat),
-      (A.envAt k g st.data).regions[i]? = some (b, n) ∧ InRange b n a) fun st2 hq ↦ ?_).mono fun st2 h ↦
-          h.imp (fun h ↦ ⟨_, ⟨st2.data, rfl⟩, h⟩) id
-  obtain ⟨W, w1, w2, w3, w4, w5, w6, w7, w8⟩ := hQ st2 hq
-  have hv := gC_gok (σB t.e S) t.e.res t.e.resM (A.envAt k g st.data) st2.data
-  have cls : ∀ a, W a → InLim (A.envAt k g st.data) t.e.clim a ∨ ¬ ∃ (i : Nat) (b : BitVec 64) (n : Nat),
-      (A.envAt k g st.data).regions[i]? = some (b, n) ∧ InRange b n a := fun a ha ↦ by
-    by_cases hx : ∃ (i : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[i]? = some (b, n) ∧ InRange b n a
-    · obtain ⟨i, b, n, hr, hin⟩ := hx
-      obtain ⟨j, hj, rfl⟩ : ∃ j < n, a = b + BitVec.ofNat 64 j :=
-        ⟨(a - b).toNat, hin, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
-      exact .inl (w4 i b n hr j hj ha)
-    · exact .inr hx
-  refine ⟨⟨fun a ha ↦ w1 a fun hw ↦ ha ((cls a hw).imp_right .inl), fun _ _ ↦ .inl trivial, fun i b n hr j hj hx ↦
-      hx ⟨i, b, n, hr, ?_⟩, ?_, w3⟩,
-    fun c hc ↦ absurd hc List.not_mem_nil, w5, carries_aliases hA.aliasA hv hok.2 w6, carries_bounds hA.boundA hv hok.2
-        w7,
-    fun _ _ ↦ .inr (.inr (.inl trivial)), w8⟩
-  · show (b + BitVec.ofNat 64 j - b).toNat < n
-    rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
-    exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hj
-  · exact KeptOff.map_rt w2 fun a ha ↦ ⟨(cls a ha.1).resolve_left ha.2, .inl trivial⟩
+      Stp st2) st1 :=
+  call_leafS hpc hspec hPc (fun st2 h1 h2 hq ↦
+      .done _ (.inl ⟨_, ⟨st2.data, rfl⟩, hA.ret hm hok (hi ▸ h1) h2 (hQ st2 hq)⟩))
+    fun _ h ↦ .done _ (.inr h)
 
 /-- **A call**, whose contract gives that memory is as it was but for `W`, which holds no byte of the cut's regions but
 in `clim`. -/

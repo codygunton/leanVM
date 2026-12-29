@@ -16,6 +16,9 @@ import ProverAsm.Heavy
 (`SetUp`, `PoolPlaced`), the start with the pool put in place (`Moved`) is a `WarmStart`, for the runtime with the least
 invariant (`weakRt`). So the theorems of the build with a pool that is ready apply to it.
 
+The start's line is `line0`, and `line` is the line at the setup's call. `GoneOk`: the blocks that may be gone by then
+are the start's, off all that the build reads.
+
 `hreads`: the bytes that the build reads through its arguments' pointers are off the image. Its writer is the caller of
 the build.
 -/
@@ -49,18 +52,56 @@ private theorem tables_in : (Obj.static (gPowTablesLabel, 56)).In proveImageAll 
 
 variable [Host] {rt : Runtime} {S Si : Nat} {σ0 σ σ' : RtState} {tb : BitVec 64} {off n : Nat} {prog : LeanIsaProgram}
   {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {a : BuildArgs} {pool wp0 p wp : BitVec 64}
-      {line : BitVec 64 × Nat}
+      {line0 line : BitVec 64 × Nat} {gone : List (BitVec 64 × Nat)}
   {m0 m e : MachineData} {d' : DataMem} {q : BitVec 64}
 
+/-- **The blocks that may be gone** at the setup's call: live at the start, off the frame, the stack, the caller's bytes
+and `TABLES`' buffers. The start's line is one. -/
+structure GoneOk (S : Nat) (σ0 : RtState) (a : BuildArgs) (m0 : MachineData) (line0 : BitVec 64 × Nat)
+    (gone : List (BitVec 64 × Nat)) : Prop where
+  line : lineBlock line0 ∈ gone
+  live : ∀ b ∈ gone, 0 < b.2 → b ∈ σ0.live
+  caller : RegionsApart gone (frameRegion S m0 :: callerRegions a m0)
+  tables : RegionsApart gone (gPowBlocks m0.dmem)
+
+omit [Host] in
+/-- A block with a byte has a size. -/
+private theorem pos_of {b : BitVec 64 × Nat} (h : InRange b.1 b.2 q) : 0 < b.2 := Nat.lt_of_le_of_lt (Nat.zero_le _) h
+
+/-- **The start's line alone** may be gone. -/
+theorem WarmStartAt.gone_line {cold : Option Nat} (F : WarmStartAt cold rt S σ0 tb off prog img steps a 1 pool wp0
+    (coldScratch tb off line0) m0) : GoneOk S σ0 a m0 line0 [lineBlock line0] where
+  line := List.mem_singleton_self _
+  live b hb h0 := by
+    obtain rfl := List.mem_singleton.mp hb
+    exact (F.ready.tls 0 Nat.one_pos).2.1 (Nat.pos_of_ne_zero fun h ↦ by
+      have h0 : 0 < (lineBlock line0).2 := h0
+      simp only [coldScratch] at h
+      simp [lineBlock, h] at h0)
+  caller q hq hx := by
+    obtain ⟨b, hb, hq⟩ := hq
+    obtain rfl := List.mem_singleton.mp hb
+    exact F.scratchOff q ⟨_, List.mem_flatMap.mpr ⟨0, List.mem_range.mpr Nat.one_pos, List.mem_cons_of_mem _
+      List.mem_cons_self⟩, hq⟩ hx
+  tables q hq hx := by
+    obtain ⟨b, hb, hq⟩ := hq
+    obtain rfl := List.mem_singleton.mp hb
+    exact (F.placed.buffers q hx).2 ⟨_, List.mem_flatMap.mpr ⟨0, List.mem_range.mpr Nat.one_pos,
+      List.mem_cons_of_mem _ List.mem_cons_self⟩, hq⟩
+
+/-- A block that the build got since the start is not the start's line. -/
+theorem WarmStartAt.fresh_ne {cold : Option Nat} (F : WarmStartAt cold rt S σ0 tb off prog img steps a 1 pool wp0
+    (coldScratch tb off line0) m0) {dm : DataMem} (hla : LiveApart σ dm) {b : BitVec 64 × Nat} {d : MachineData}
+    (h : ProverAsm.Commit.X64.Keep.FreshK σ0 σ m0 b d) : b ≠ lineBlock line0 := fun he ↦
+  h.2.1 (he ▸ F.gone_line.live _ (List.mem_singleton_self _) (he ▸ (hla.2.2 _ h.1).2.2.2.2.1))
+
 /-- **The caller's bytes are firm**: those of the stack, the frame, the arguments and the layout. -/
-theorem WarmStartAt.firm (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 pool wp0 (coldScratch tb off line)
+theorem WarmStartAt.firm (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 pool wp0 (coldScratch tb off line0)
     m0)
-    (hreads : RegionsApart (imageList tb) (buildReads proveBuildLoc m0))
+    (hG : GoneOk S σ0 a m0 line0 gone) (hreads : RegionsApart (imageList tb) (buildReads proveBuildLoc m0))
     (hq : InRegions (frameRegion S m0 :: callerRegions a m0) q) :
-    Firm σ0 tb line m0 q := by
-  have hline : ¬ InRange (lineBlock line).1 (lineBlock line).2 q := fun hx ↦
-    F.scratchOff q ⟨_, List.mem_flatMap.mpr ⟨0, List.mem_range.mpr Nat.one_pos, List.mem_cons_of_mem _
-        List.mem_cons_self⟩, hx⟩ hq
+    Firm σ0 tb gone m0 q := by
+  have hline : ¬ InRegions gone q := fun hx ↦ hG.caller q hx hq
   have offLive : ∀ {b}, b ∈ σ0.live → InRange b.1 b.2 q → ¬ InRegions (imageRegions proveImage tb) q :=
       fun hb hx ⟨r, hr, hin⟩ ↦
     ((F.image r (all_sub hr)).2 q hin).2 _ hb hx
@@ -82,22 +123,25 @@ theorem WarmStartAt.firm (F : WarmStartAt (some n) rt S σ0 tb off prog img step
       exact hla.1 _ hb i hi ho
 
 /-- **The start with the pool put in place.** -/
-theorem WarmStartAt.moved (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 pool wp0 (coldScratch tb off line)
+theorem WarmStartAt.moved (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 pool wp0
+    (coldScratch tb off line0)
     m0)
-    (hl : ImageLink proveImage tb) (hreads : RegionsApart (imageList tb) (buildReads proveBuildLoc m0))
-    (B : BeforeSetup rt S σ0 tb off line m0 σ m) (su : SetUp proveImage rt Si σ σ' tb off line n p wp m e)
+    (hG : GoneOk S σ0 a m0 line0 gone) (hl : ImageLink proveImage tb) (hreads : RegionsApart (imageList tb)
+    (buildReads proveBuildLoc m0))
+    (B : BeforeSetup rt S σ0 tb off gone line m0 σ m) (su : SetUp proveImage rt Si σ σ' tb off line n p wp m e)
     (hpl : PoolPlaced σ' n p wp (tb + addrOf workerIdDtpoffLabel) (setUpScratches σ' off line) e.dmem)
-    (M : Moved σ0 tb off line m0 e d') (h2 : 2 ≤ n) (hsi : ∀ q, scratchRet m Si q → scratchRet m0 S q) :
-    WarmStart (weakRt rt σ'.tls σ'.thr) S (movedRt σ0 σ σ') tb off prog img steps a n p wp (setUpScratches σ' off line)
+    (M : Moved σ0 tb off gone m0 e d') (h2 : 2 ≤ n) (hsi : ∀ q, scratchRet m Si q → scratchRet m0 S q) :
+    WarmStart (weakRt rt σ'.tls σ'.thr) S (movedRt σ0 σ σ' gone (lineBlock line)) tb off prog img steps a n p wp
+        (setUpScratches σ' off line)
       { m0 with dmem := d' } := by
   have hS8 := F.eight
   have hS := F.runtime.1.1
   have hi : ImageOffFrame S tb m0 := fun q ⟨r, hr, hq⟩ hx ↦ F.imageOffFrame q ⟨r, all_sub hr, hq⟩ hx
-  have caller : ∀ q, InRegions (frameRegion S m0 :: callerRegions a m0) q → Firm σ0 tb line m0 q := fun q hq ↦
-      F.firm hreads hq
+  have caller : ∀ q, InRegions (frameRegion S m0 :: callerRegions a m0) q → Firm σ0 tb gone m0 q := fun q hq ↦
+      F.firm hG hreads hq
   have inR : ∀ {rs : List (BitVec 64 × Nat)} {r : BitVec 64 × Nat} {q}, r ∈ rs → InRange r.1 r.2 q → InRegions rs q :=
       fun h hq ↦ ⟨_, h, hq⟩
-  have hst : ∀ q, scratchRet m0 S q ∨ Fragment.InFrag m0 2888 q → Firm σ0 tb line m0 q := fun q hq ↦
+  have hst : ∀ q, scratchRet m0 S q ∨ Fragment.InFrag m0 2888 q → Firm σ0 tb gone m0 q := fun q hq ↦
       caller q (inR List.mem_cons_self (by
     rcases hq with hq | hq
     · exact F.in_frame.mpr (by
@@ -109,11 +153,14 @@ theorem WarmStartAt.moved (F : WarmStartAt (some n) rt S σ0 tb off prog img ste
   have same : ∀ q, InRegions (frameRegion S m0 :: callerRegions a m0) q → d'.get? q = m0.dmem.get? q := fun q hq ↦
       M.same_firm B (caller q hq)
   -- a byte that is live at the start
-  have liveOld : ∀ {b}, b ∈ σ0.live → ∀ q, InRange b.1 b.2 q → ¬ InRange (lineBlock line).1 (lineBlock line).2 q →
+  have liveOld : ∀ {b}, b ∈ σ0.live → ∀ q, InRange b.1 b.2 q → ¬ InRegions gone q →
       d'.get? q = m0.dmem.get? q :=
     fun {b} hb q hq hln ↦ M.same_firm B ⟨live_isSome F.runtime.2.2.1 hb hq, fun ho ↦ by
       obtain ⟨i, hi', rfl⟩ := range_offset hq
       exact F.runtime.2.2.1.1 b hb i hi' ho, fun ⟨r, hr, hx⟩ ↦ ((F.image r (all_sub hr)).2 q hx).2 b hb hq, hln⟩
+  -- a byte of the image is in no block that may be gone
+  have imgGone : ∀ {r}, r ∈ imageList tb → ∀ {q}, InRange r.1 r.2 q → ¬ InRegions gone q := fun hr _ hq ⟨b, hb, hx⟩ ↦
+    ((F.image _ hr).2 _ hq).2 b (hG.live b hb (pos_of hx)) hx
   -- a byte of the image that the setup does not write
   have imgOld : ∀ {r}, r ∈ imageList tb → ∀ {q}, InRange r.1 r.2 q →
       (∀ o ∈ Obj.cell (scratchDtpoffLabel, scratchCellBytes) :: Obj.static (poolLabel, 16) :: spawnObjs, ¬ InRange
@@ -128,7 +175,7 @@ theorem WarmStartAt.moved (F : WarmStartAt (some n) rt S σ0 tb off prog img ste
       cases this
     · rw [scratchCell_obj B.cold.loader.scratch] at hx
       exact hno _ List.mem_cons_self hx
-    · exact (h3 q hq).2 _ (B.line_start hx) hx
+    · exact imgGone hr hq hx
     · exact hno o (List.mem_cons_of_mem _ ho) hx
   have inAll : ∀ {o : Obj}, o ∈ Obj.cell (scratchDtpoffLabel, scratchCellBytes) :: Obj.static (poolLabel, 16) ::
       spawnObjs → o.In proveImageAll :=
@@ -148,14 +195,18 @@ theorem WarmStartAt.moved (F : WarmStartAt (some n) rt S σ0 tb off prog img ste
       rcases List.mem_cons.mp ho with rfl | ho
       · decide
       · exact (kept_objs o ho).1) hx hin
-  have notOwn : ∀ q, (m0.dmem.get? q).isSome → ¬ σ0.own q → ¬ (movedRt σ0 σ σ').own q := fun q h ho ↦
-      not_own_moved B su h ho
+  have notOwn : ∀ q, (m0.dmem.get? q).isSome → ¬ σ0.own q → ¬ InRegions gone q →
+      ¬ (movedRt σ0 σ σ' gone (lineBlock line)).own q := fun q h ho hg ↦ not_own_moved B su h ho hg
   -- a live block of the moved state is off what was data memory and not the runtime's, but for the start's blocks
-  have liveNew : ∀ b ∈ (movedRt σ0 σ σ').live, b ∉ σ0.live → ∀ q, (m0.dmem.get? q).isSome → ¬ σ0.own q →
-      ¬ InRange b.1 b.2 q :=
-    fun b hb hn q hm ho hq ↦ ((movedRt_live B su hb).resolve_left hn q hq).elim ho fun hu ↦ unm_none hu hm
-  have liveKeep : ∀ b ∈ σ0.live, b ∈ (movedRt σ0 σ σ').live := fun b hb ↦ mem_movedRt.mpr ⟨su.kept.live b (B.live b hb),
-      .inl hb⟩
+  have liveNew : ∀ b ∈ (movedRt σ0 σ σ' gone (lineBlock line)).live, b ∉ σ0.live →
+      ∀ q, (m0.dmem.get? q).isSome → ¬ σ0.own q → ¬ InRegions gone q → ¬ InRange b.1 b.2 q :=
+    fun b hb hn q hm ho hg hq ↦ not_loose hm ho hg ((movedRt_live B su hb).resolve_left hn q hq)
+  have liveKeep : ∀ b ∈ σ0.live, b ∉ gone → b ∈ (movedRt σ0 σ σ' gone (lineBlock line)).live := fun b hb hg ↦
+    mem_movedRt.mpr ⟨su.kept.live b ((B.live b hb).resolve_left hg), fun h ↦ hg (h.2.1 hb)⟩
+  have selfByte : ∀ {b}, b ∈ σ0.live → InRange b.1 b.2 b.1 := fun hb ↦
+    inRange_self (F.runtime.2.2.1.2.2 _ hb).2.2.2.2.1
+  have offTab : ∀ {b}, b ∈ gPowBlocks m0.dmem → b ∈ σ0.live → ∀ q, InRange b.1 b.2 q → ¬ InRegions gone q :=
+    fun hb _ q hq hx ↦ hG.tables q hx ⟨_, hb, hq⟩
   -- the lists of blocks and pointers
   have frameSame : ∀ {o w : Nat}, o + w ≤ 2888 → ∀ i < w, d'.get? (frameAt m0 o + BitVec.ofNat 64 i) = m0.dmem.get?
       (frameAt m0 o + BitVec.ofNat 64 i) :=
@@ -207,10 +258,12 @@ theorem WarmStartAt.moved (F : WarmStartAt (some n) rt S σ0 tb off prog img ste
     exact congrArg _ eLayout
   have eTab : gPowBlocks d' = gPowBlocks m0.dmem := gPowBlocks_same fun i hi' ↦ tabOld _ (inRange_offset hi')
   -- what the setup made is off the caller's bytes and off what the image fixes
-  have clearNot : ∀ {q}, Clear σ tb off line m q → ¬ Shared (movedRt σ0 σ σ') n p wp (tb + addrOf workerIdDtpoffLabel)
+  have clearNot : ∀ {q}, Clear σ tb off line m q → ¬ Shared (movedRt σ0 σ σ' gone (lineBlock line)) n p wp
+      (tb + addrOf workerIdDtpoffLabel)
       (setUpScratches σ' off line) d' q ∨
       InRegions (imageRegions proveImage tb) q := fun {q} c ↦ by
-    by_cases hx : Shared (movedRt σ0 σ σ') n p wp (tb + addrOf workerIdDtpoffLabel) (setUpScratches σ' off line) d' q
+    by_cases hx : Shared (movedRt σ0 σ σ' gone (lineBlock line)) n p wp (tb + addrOf workerIdDtpoffLabel)
+        (setUpScratches σ' off line) d' q
     · refine .inr ?_
       obtain ⟨c1, -, -⟩ := su.clear h2 c
       rcases (M.shared B su hl h2 hsi hst).mp hx with (h | h | h | h | h) | h
@@ -224,7 +277,8 @@ theorem WarmStartAt.moved (F : WarmStartAt (some n) rt S σ0 tb off prog img ste
           decide +kernel)), h⟩
       · exact absurd (.inr (.inr h)) c1
     · exact .inl hx
-  have late : ∀ {q}, PoolLate (movedRt σ0 σ σ') p wp n σ'.tls d' q → Shared (movedRt σ0 σ σ') n p wp
+  have late : ∀ {q}, PoolLate (movedRt σ0 σ σ' gone (lineBlock line)) p wp n σ'.tls d' q →
+      Shared (movedRt σ0 σ σ' gone (lineBlock line)) n p wp
       (tb + addrOf workerIdDtpoffLabel)
       (setUpScratches σ' off line) d' q := fun h ↦ by
     rcases h with h | ⟨-, h | ⟨i, -, hi', h⟩⟩
@@ -237,10 +291,11 @@ theorem WarmStartAt.moved (F : WarmStartAt (some n) rt S σ0 tb off prog img ste
     obtain ⟨h1, h3⟩ := F.image r (fixed_region (tb := tb) hr)
     have hm := BarFix.mapped h1 hq
     have ho := (h3 q hq).1
-    exact ⟨B.kept q ho hm, fun hx ↦ (B.own q hx).elim ho fun hu ↦ unm_none hu hm,
+    have hg := imgGone (fixed_region (tb := tb) hr) hq
+    exact ⟨B.kept q ho hg hm, fun hx ↦ not_loose hm ho hg (B.own q hx),
       fun hx ↦ obj_fixed F.link (inAll List.mem_cons_self) hr hq (by rwa [scratchCell_obj B.cold.loader.scratch] at hx),
       fun hx ↦ obj_fixed F.link (setupObj_in setup_sub_proveAll worker_obj) hr hq hx,
-      fun hx ↦ (h3 q hq).2 _ (B.line_start hx) hx,
+      fun hx ↦ not_loose hm ho hg (B.line_start hx),
       fun l hl' hx ↦ obj_fixed F.link (setupObj_in setup_sub_proveAll (start_obj l hl')) hr hq hx⟩
   refine {
     rows := F.rows
@@ -265,9 +320,9 @@ theorem WarmStartAt.moved (F : WarmStartAt (some n) rt S σ0 tb off prog img ste
     eight := hS8
     frame := ⟨F.frame.low, F.frame.top, fun i hi' ↦ by
         have := hst _ (.inr (rsp_frag (inRange_offset hi')))
-        exact M.some_of_start B su this.mapped this.own, fun i hi' ↦ by
+        exact M.some_of_start B su this.mapped this.own this.gone, fun i hi' ↦ by
         have := hst _ (.inr (inRange_offset hi'))
-        exact notOwn _ this.mapped this.own, F.frame.got, fun b hb ↦ ?_⟩
+        exact notOwn _ this.mapped this.own this.gone, F.frame.got, fun b hb ↦ ?_⟩
     stackOffLive := fun b hb ↦ ?_
     align := F.align
     df := F.df
@@ -278,12 +333,15 @@ theorem WarmStartAt.moved (F : WarmStartAt (some n) rt S σ0 tb off prog img ste
     loader := F.loader.of_same fixOld
     image := fun r hr ↦ by
       obtain ⟨h1, h3⟩ := F.image r hr
-      refine ⟨fun i hi' ↦ M.some_of_start B su (h1 i hi') (h3 _ (inRange_offset hi')).1, fun q hq ↦ ?_⟩
+      refine ⟨fun i hi' ↦ M.some_of_start B su (h1 i hi') (h3 _ (inRange_offset hi')).1
+          (imgGone hr (inRange_offset hi')),
+        fun q hq ↦ ?_⟩
       have hm := BarFix.mapped h1 hq
-      refine ⟨notOwn q hm (h3 q hq).1, fun b hb hx ↦ ?_⟩
+      have hg := imgGone hr hq
+      refine ⟨notOwn q hm (h3 q hq).1 hg, fun b hb hx ↦ ?_⟩
       by_cases h0 : b ∈ σ0.live
       · exact (h3 q hq).2 b h0 hx
-      · exact liveNew b hb h0 q hm (h3 q hq).1 hx
+      · exact liveNew b hb h0 q hm (h3 q hq).1 hg hx
     imageOffFrame := F.imageOffFrame
     hole := fun q hq ↦ by
       rw [M.new q (.inr (.inl (F.hole q hq)))]
@@ -291,10 +349,10 @@ theorem WarmStartAt.moved (F : WarmStartAt (some n) rt S σ0 tb off prog img ste
     tables := gPowTables_carry F.tables (fun i hi' ↦ by
         have hr := Obj.region (tb := tb) tables_in
         obtain ⟨h1, h3⟩ := F.image _ hr
-        exact notOwn _ (h1 i hi') (h3 _ (inRange_offset hi')).1) (fun i hi' ↦ tabOld _ (inRange_offset hi'))
-            (fun b _ hb ↦ liveKeep b hb)
-      fun b hb hbl q hq ↦ liveOld hbl q hq fun hx ↦ (F.placed.buffers q ⟨b, hb, hq⟩).2
-        ⟨_, List.mem_flatMap.mpr ⟨0, List.mem_range.mpr Nat.one_pos, List.mem_cons_of_mem _ List.mem_cons_self⟩, hx⟩
+        exact notOwn _ (h1 i hi') (h3 _ (inRange_offset hi')).1 (imgGone hr (inRange_offset hi'))) (fun i hi' ↦
+            tabOld _ (inRange_offset hi'))
+            (fun b hb hbl ↦ liveKeep b hbl fun hg ↦ offTab hb hbl _ (selfByte hbl) ⟨b, hg, selfByte hbl⟩)
+      fun b hb hbl q hq ↦ liveOld hbl q hq (offTab hb hbl q hq)
     built := by
       show wordOf d' (addrOf gPowTablesLabel + 48#64) 4 = 0
       rw [ProverAsm.Runtime.wordOf_congr fun i hi' ↦ tabOld _ (by
@@ -305,11 +363,17 @@ theorem WarmStartAt.moved (F : WarmStartAt (some n) rt S σ0 tb off prog img ste
       show RegionsApart (gPowBlocks d') _
       rw [eTab, eCaller]
       exact F.tablesOff
-    owned := fun b hb ↦ liveKeep b (F.owned b (by
+    owned := fun b hb ↦ by
       rw [eExec] at hb
-      rwa [show traceBlocks ({ m0 with dmem := d' } : MachineData).dmem _ = _ from eTrace,
+      rw [show traceBlocks ({ m0 with dmem := d' } : MachineData).dmem _ = _ from eTrace,
         show layoutBlocks a.layout ({ m0 with dmem := d' } : MachineData).dmem
-            (proveBuildLoc.layout { m0 with dmem := d' }) = _ from eLayout] at hb))
+            (proveBuildLoc.layout { m0 with dmem := d' }) = _ from eLayout] at hb
+      have hbl := F.owned b hb
+      refine liveKeep b hbl fun hg ↦ hG.caller b.1 ⟨b, hg, selfByte hbl⟩ (inR (List.mem_cons_of_mem _ ?_)
+          (selfByte hbl))
+      rcases List.mem_append.mp hb with hb | hb
+      · exact List.mem_append_left _ (List.mem_append_right _ hb)
+      · exact List.mem_append_right _ hb
     layoutOffTaken := by
       show RegionsApart (layoutBlocks a.layout d' (proveBuildLoc.layout m0)) _
       rw [eLayout]
@@ -318,7 +382,8 @@ theorem WarmStartAt.moved (F : WarmStartAt (some n) rt S σ0 tb off prog img ste
       rw [eArgs]
       refine ⟨fun r hr ↦ ⟨(F.regions.1 r hr).1, fun i hi' ↦ ?_, (F.regions.1 r hr).2.2⟩, F.regions.2⟩
       have hc := (F.mine hr).2.2 _ (inRange_offset hi')
-      exact notOwn _ hc.some hc.own
+      exact notOwn _ hc.some hc.own fun hx ↦ hG.caller _ hx
+        (inR (List.mem_cons_of_mem _ (List.mem_append_left _ hr)) (inRange_offset hi'))
     frameOff := by rw [eArgs]; exact F.frameOff
     readsOff := by rw [eReads]; exact F.readsOff
     tbs := su.main
@@ -348,20 +413,19 @@ theorem WarmStartAt.moved (F : WarmStartAt (some n) rt S σ0 tb off prog img ste
     · exact F.frame.live b h0
     · refine ProverX64V3Clmul.Trace.apart_of_not_inRange (hrt.2.2.1.2.2 b hb).2.2.2.2.1 (by decide) fun i hi' ↦ ?_
       have := hst (rspOf m0 - BitVec.ofNat 64 8 + BitVec.ofNat 64 i) (.inr (inRange_offset hi'))
-      exact liveNew b hb h0 _ this.mapped this.own
+      exact liveNew b hb h0 _ this.mapped this.own this.gone
   · by_cases h0 : b ∈ σ0.live
     · exact F.stackOffLive b h0
     · refine ProverX64V3Clmul.Trace.apart_of_not_inRange (hrt.2.2.1.2.2 b hb).2.2.2.2.1 (by omega) fun i hi' ↦ ?_
       have := hst (rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 i) (.inl (inRange_offset hi'))
-      exact liveNew b hb h0 _ this.mapped this.own
+      exact liveNew b hb h0 _ this.mapped this.own this.gone
   · obtain ⟨b, hb, hx⟩ := hq
     have hb : b ∈ gPowBlocks m0.dmem := eTab ▸ hb
     have hbl := gPow_live F.tables hb
-    have f : Firm σ0 tb line m0 q := ⟨live_isSome F.runtime.2.2.1 hbl hx, fun ho ↦ by
+    have f : Firm σ0 tb gone m0 q := ⟨live_isSome F.runtime.2.2.1 hbl hx, fun ho ↦ by
       obtain ⟨i, hi', rfl⟩ := range_offset hx
-      exact F.runtime.2.2.1.1 b hbl i hi' ho, fun ⟨r, hr, hy⟩ ↦ ((F.image r (all_sub hr)).2 q hy).2 b hbl hx, fun hy ↦
-        (F.placed.buffers q ⟨b, hb, hx⟩).2 ⟨_, List.mem_flatMap.mpr ⟨0, List.mem_range.mpr Nat.one_pos,
-          List.mem_cons_of_mem _ List.mem_cons_self⟩, hy⟩⟩
+      exact F.runtime.2.2.1.1 b hbl i hi' ho, fun ⟨r, hr, hy⟩ ↦ ((F.image r (all_sub hr)).2 q hy).2 b hbl hx,
+        fun hy ↦ hG.tables q hy ⟨b, hb, hx⟩⟩
     have c := f.clear B
     exact ⟨(clearNot c).resolve_right f.image, (su.clear h2 c).2.1⟩
   · rw [eReads] at hx
@@ -370,7 +434,7 @@ theorem WarmStartAt.moved (F : WarmStartAt (some n) rt S σ0 tb off prog img ste
     obtain rfl := List.mem_singleton.mp hb
     have f := caller q (inR (List.mem_cons_of_mem _ (List.mem_append_left _ (rd hr))) hx)
     have hbl := ((R.1.2.2.2.2.2.2.1 h2).2.2.1 0 (by omega) ho).1
-    refine liveNew _ hbl (fun h0 ↦ ?_) q f.mapped f.own hq
+    refine liveNew _ hbl (fun h0 ↦ ?_) q f.mapped f.own f.gone hq
     have hp : InRange (threadOf d' wp 0) threadBytes (threadOf d' wp 0 + BitVec.ofNat 64 threadParker + BitVec.ofNat 64
         0) := by
       rw [ProverAsm.Runtime.add_ofNat_add]
@@ -381,7 +445,8 @@ theorem WarmStartAt.moved (F : WarmStartAt (some n) rt S σ0 tb off prog img ste
     have hm' := (ProverX64V3Clmul.Runtime.poolMem_congr (fun q hq ↦ M.array B su hl h2 hsi hst hq) x).mp hm
     refine (Firm.clear B (⟨live_isSome F.runtime.2.2.1 h0 hp, fun ho ↦ ?_, fun ⟨r, hr, hy⟩ ↦
         ((F.image r (all_sub hr)).2 x hy).2 _ h0 hp,
-      fun hy ↦ (su.places.lines 0 (by omega) x hy).1 hm'⟩ : Firm σ0 tb line m0 x)).not_src su (.inl hm')
+      fun ⟨b', hb', hy⟩ ↦ f.gone ⟨_, live_eq F.runtime.2.2.1 (hG.live b' hb' (pos_of hy)) h0 hy hp ▸ hb', hq⟩⟩ :
+          Firm σ0 tb gone m0 x)).not_src su (.inl hm')
     obtain ⟨i, hi', rfl⟩ := range_offset hp
     exact F.runtime.2.2.1.1 _ h0 i hi' ho
 

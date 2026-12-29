@@ -13,7 +13,7 @@ has the pool (the moved start). The facts at the test of `POOL` (the state `d`, 
 from `m1`:
 
 - `NewPool.baseK`, `NewPool.bufMem`: the build's numbers, its buffers;
-- `NewPool.cut`: a cut from S2's end on, at a memory that has the regions' bytes.
+- `NewStart.cut`: a cut from S2's end on, at a memory that has the regions' bytes.
 -/
 
 namespace ProverAsm.Layout.X64.Build.Disp
@@ -31,19 +31,27 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- **After the setup**: `d` is the state at the test of `POOL`, `e` the state where the dispatch goes on. The runtime
-was at `σ0` at
-the start `m0` and at `σ` at `d`; it is at `σ'` at `e`, and the start with the pool is `m1`, with the runtime at `σ1`.
--/
-structure NewPool [Host] (rt rt₀ : Runtime) (S : Nat) (σ0 σ1 σ σ' : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
-    (sc : Scratches) (a : BuildArgs) (k : Nat) (m0 m1 d e : MachineData) : Prop where
+/-- **A start with a pool, for the cuts**: `m1`, with the runtime at `σ1`, made from the start `m0`: the same registers,
+return address, caller's word and ghosts. -/
+structure NewStart [Host] (rt₀ : Runtime) (S : Nat) (σ1 : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
+    (sc : Scratches) (a : BuildArgs) (k : Nat) (m0 m1 : MachineData) : Prop where
   two : 2 ≤ T
   pre : BuildPreAt none rt₀ S σ1 T pool wp cell tb sc proveBuildLoc a m1
-  past : PastAt none rt S σ1 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m1 σ' e
   startRegs : m1.regs = m0.regs
   startRet : word m1.dmem (rspOf m0) = word m0.dmem (rspOf m0)
   pub : pubW m1 = pubW m0
   base : ∀ g x, PB k (tb + addrOf inTaskDtpoffLabel) m0 g x → PB k (tb + addrOf inTaskDtpoffLabel) m1 g x
+  /-- `POOL`'s region, the only one of 12 bytes, shares no byte with another. -/
+  sep : ∀ x ∈ keptRegions (tb + addrOf inTaskDtpoffLabel) m0, x.2 ≠ 12 → ∀ q, InRange x.1 x.2 q →
+    ¬ InRange (addrOf poolLabel) 12 q
+
+/-- **After the setup**: `d` is the state at the test of `POOL`, `e` the state where the dispatch goes on. The runtime
+was at `σ0` at the start `m0` and at `σ` at `d`; it is at `σ'` at `e`, and the start with the pool is `m1`, with the
+runtime at `σ1`. -/
+structure NewPool [Host] (rt rt₀ : Runtime) (S : Nat) (σ0 σ1 σ σ' : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
+    (sc : Scratches) (a : BuildArgs) (k : Nat) (m0 m1 d e : MachineData) : Prop
+    extends NewStart rt₀ S σ1 T pool wp cell tb sc a k m0 m1 where
+  past : PastAt none rt S σ1 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m1 σ' e
   rsp : rspOf e = rspOf m0
   df : e.df = false
   regs : ∀ r ∈ keptRegs, reg e r = reg d r
@@ -51,9 +59,6 @@ structure NewPool [Host] (rt rt₀ : Runtime) (S : Nat) (σ0 σ1 σ σ' : RtStat
   keep : ∀ q, InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) q → ¬ InRange (addrOf poolLabel) 12 q →
     ¬ InRange (rspOf m0 - 8#64) 8 q → e.dmem.get? q = d.dmem.get? q
   mapped : ∀ q, InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) q → (e.dmem.get? q).isSome
-  /-- `POOL`'s region, the only one of 12 bytes, shares no byte with another. -/
-  sep : ∀ x ∈ keptRegions (tb + addrOf inTaskDtpoffLabel) m0, x.2 ≠ 12 → ∀ q, InRange x.1 x.2 q →
-    ¬ InRange (addrOf poolLabel) 12 q
   /-- The blocks that the build got before the setup. -/
   fresh : ∀ b ∈ σ.live, b ∉ σ0.live → b ∈ σ'.live ∧ b ∉ σ1.live ∧ ∀ q, InRange b.1 b.2 q → σ1.own q ∧
     e.dmem.get? q = d.dmem.get? q
@@ -164,8 +169,8 @@ theorem region_mem {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
 
 /-- **A cut after the setup**, from the moved start: `A` with its regions, words and registers, at the state `x`, from
 `A` at `st`. The registers' values read no memory. -/
-theorem NewPool.cut {A : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {st x : MachineState}
-    (N : NewPool rt rt₀ S σ0 σ1 σ σ' T pool wp cell tb sc a k m0 m1 d e) (hA : AtT k m0 A P g st) (hAr : A.rs = rsE)
+theorem NewStart.cut {A : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {st x : MachineState}
+    (N : NewStart rt₀ S σ1 T pool wp cell tb sc a k m0 m1) (hA : AtT k m0 A P g st) (hAr : A.rs = rsE)
     (hAl : A.labels = labs1) (hv : A.vregs = []) (hro : 0 ∉ A.ro) (hok : moveOk A chgP = true)
     (H : BaseK T0 k a tb (tb + addrOf inTaskDtpoffLabel) m0 g st.data) (hpc : x.pc = Host.addrOf (k + A.i))
     (hr : ∀ p ∈ A.regs, A.S.reg p.1 = some p.2 ∧ flat p.2 = true ∧ reg x.data p.1 = reg st.data p.1)
@@ -213,6 +218,6 @@ end
 
 #guard_axioms NewPool.baseK
 #guard_axioms NewPool.bufMem
-#guard_axioms NewPool.cut
+#guard_axioms NewStart.cut
 
 end ProverAsm.Layout.X64.Build.Disp

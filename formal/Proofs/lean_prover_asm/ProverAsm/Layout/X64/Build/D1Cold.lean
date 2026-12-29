@@ -92,16 +92,19 @@ theorem cP_moved (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 po
     (hbuf : g 26 = 0 ∨ FreshK σ0 σ m0 (g 22, 8 * (g 26).toNat) st.data)
     (hrsp : rspOf st.data = rspOf m0) (E : ColdEnd rt Si σ tb off line n (rspOf m0) (PlAt tb off) st.data m e.data σ' p
     wp)
-    (B : BeforeSetup rt S σ0 tb off line m0 σ m) (M : Moved σ0 tb off line m0 e.data d') {a1 : BuildArgs} :
-    AtB k (movedRt σ0 σ σ') n (setUpScratches σ' off line) a1 (tb + addrOf inTaskDtpoffLabel) { m0 with dmem := d' } cP
-      (PD rt S (movedRt σ0 σ σ') n k tb (tb + addrOf inTaskDtpoffLabel) { m0 with dmem := d' }) g
+    (B : BeforeSetup rt S σ0 tb off [lineBlock line] line m0 σ m) (M : Moved σ0 tb off [lineBlock line] m0 e.data d')
+    {a1 : BuildArgs} :
+    AtB k (movedRt σ0 σ σ' [lineBlock line] (lineBlock line)) n (setUpScratches σ' off line) a1
+        (tb + addrOf inTaskDtpoffLabel) { m0 with dmem := d' } cP
+      (PD rt S (movedRt σ0 σ σ' [lineBlock line] (lineBlock line)) n k tb (tb + addrOf inTaskDtpoffLabel)
+          { m0 with dmem := d' }) g
           ⟨e.data, Host.addrOf (k + 230)⟩ := by
   obtain ⟨⟨⟨hB, -⟩, h23⟩, hTT, h87⟩ := id hA.p
   have hS := F.runtime.1.1
   have hF : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := F.buildPre.frame.2.1
   have hsi : ∀ q, scratchRet m Si q → scratchRet m0 S q := fun q ↦ cold_stack E.callRsp hSi hS
   have hr1 := M.along B E.up hsi
-  have eG := startG_moved (it := tb + addrOf inTaskDtpoffLabel) F hreads B M
+  have eG := startG_moved (it := tb + addrOf inTaskDtpoffLabel) F F.gone_line hreads B M
   have eK : keptRegions (tb + addrOf inTaskDtpoffLabel) { m0 with dmem := d' } = keptRegions
       (tb + addrOf inTaskDtpoffLabel) m0 := by
     unfold keptRegions
@@ -121,14 +124,17 @@ theorem cP_moved (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 po
     omega
   have same : ∀ {q}, InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) q → ¬ InRange (addrOf poolLabel) 12 q →
       ¬ InRange (rspOf m0 - 8#64) 8 q →
-      e.data.dmem.get? q = st.data.dmem.get? q := fun hq h1 h2 ↦ kept_same F B E.up hreads E.callRsp hSi h16 E.callSame
+      e.data.dmem.get? q = st.data.dmem.get? q := fun hq h1 h2 ↦ kept_same F F.gone_line B E.up hreads E.callRsp hSi h16
+          E.callSame
           hq h1 h2
-  have hP : PD rt S (movedRt σ0 σ σ') n k tb (tb + addrOf inTaskDtpoffLabel) { m0 with dmem := d' } g e.data :=
-    ⟨⟨⟨pb_moved F hreads B M ⟨E.df, hB.2⟩, σ', hr1, hbuf.imp_right fun h ↦ Moved.fresh E.up h⟩, h23⟩, hTT, h87⟩
+  have hP : PD rt S (movedRt σ0 σ σ' [lineBlock line] (lineBlock line)) n k tb (tb + addrOf inTaskDtpoffLabel)
+      { m0 with dmem := d' } g e.data :=
+    ⟨⟨⟨pb_moved F F.gone_line hreads B M ⟨E.df, hB.2⟩, σ', hr1, hbuf.imp_right fun h ↦ Moved.fresh E.up h
+        (F.fresh_ne E.cold.run.2.1 h)⟩, h23⟩, hTT, h87⟩
   have h := cut_moved (m1 := { m0 with dmem := d' }) (st' := ⟨e.data, Host.addrOf (k + 230)⟩) (B := T.toT cP) (C :=
       coldD) (At2.toT rfl hA) rfl hw
     rfl rfl rfl rfl rfl rfl rfl rfl cold_move rfl (fun p hp ↦ ?_) (fun r b n' hb i hi hC ↦ ?_)
-    (fun r b n' hb i hi ↦ kept_some F B E.up ⟨_, elem hb, inR _ hi⟩) hP
+    (fun r b n' hb i hi ↦ kept_some F F.gone_line B E.up ⟨_, elem hb, inR _ hi⟩) hP
   · refine ⟨rfl, h.fixed, h.wf, h.m, KeptOff.rel fun q hn hm ↦ hr1.kept q (fun ho ↦ hn (loose_own (.inl ho))) hm,
       fun q hq ↦ ?_, fun r b n' hb hr i hi ho ↦ ?_, fun r hr ↦ absurd hr List.not_mem_nil, hP⟩
     · have hk : InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) q := by
@@ -137,7 +143,7 @@ theorem cP_moved (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 po
         rw [eK]
         exact hn
       show e.data.dmem.get? q = d'.get? q
-      by_cases hn : WasNew σ0 tb off line m0 q
+      by_cases hn : WasNew σ0 tb off [lineBlock line] m0 q
       · exact (M.new q hn).symm
       · rw [M.old q hn]
         have hnp : ¬ InRange (addrOf poolLabel) 12 q := fun hx ↦
@@ -179,7 +185,7 @@ theorem cP_moved (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 po
           rw [show rsD[r]? = some y from hy]
           exact congrArg some (Prod.mk.inj hyb).2)
         exact absurd ⟨Nat.zero_le i, hi⟩ (hC (10, 0, 12) (by decide) h10.symm)
-      · exact pool_sep F hreads hk h12 (inR _ hi)
+      · exact pool_sep F F.gone_line hreads hk h12 (inR _ hi)
     · have hx := low.1 hx
       have hnwb := hA.wf.noWrap r b n' hb
       have hbi : (b + BitVec.ofNat 64 i).toNat = b.toNat + i := toNat_add_ofNat _ _ (by omega)
@@ -226,18 +232,20 @@ theorem d1_cold (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure
       ?_
   rcases he with he | ⟨hpc, m, σ', p, wp, E⟩
   · exact .done _ (.inl he)
-  have B := BeforeSetup.of_along hc E.cold hr E.callKept E.callSame h16 hS
+  have B := BeforeSetup.of_along E.cold hr E.callKept E.callSame h16 hS
   have hsi : ∀ q, scratchRet m Si q → scratchRet m0 S q := fun q ↦ cold_stack E.callRsp hSi hS
-  obtain ⟨d', M⟩ := exists_moved σ0 tb off line m0 e.data
-  have W := F.moved hl hreads B E.up E.place M h2 hsi
+  obtain ⟨d', M⟩ := exists_moved σ0 tb off [lineBlock line] m0 e.data
+  have W := F.moved F.gone_line hl hreads B E.up E.place M h2 hsi
   have h1 := W.buildPre
   have hA1 := cP_moved (a1 := onFoot a { m0 with dmem := d' }) F hreads hSi h16 hA hbuf hrsp E B M
-  have hret : word d' (rspOf m0) = word m0.dmem (rspOf m0) := congrFun (startG_moved (it := 0) F hreads B M) 16
+  have hret : word d' (rspOf m0) = word m0.dmem (rspOf m0) := congrFun (startG_moved (it := 0) F F.gone_line hreads B M)
+      16
   have ee : (⟨e.data, Host.addrOf (k + 233)⟩ : MachineState) = e := by rw [← hpc]
   rw [← ee]
   refine (pub_open hp (.inr rfl) h1 hS8 h2 hA1).bind fun o ⟨σ2, hr2, ho, t, R⟩ ↦
     (d1_run hp hpT h1 hd h40 hSd hbud h2 ho).mono fun e' ⟨σ3, lines, D⟩ ↦ .inr ?_
-  exact ⟨_, movedRt σ0 σ σ', p, wp, setUpScratches σ' off line, { m0 with dmem := d' }, rfl, rfl, hret, W, g,
+  exact ⟨_, movedRt σ0 σ σ' [lineBlock line] (lineBlock line), p, wp, setUpScratches σ' off line,
+      { m0 with dmem := d' }, rfl, rfl, hret, W, g,
       done_front h1 hS8 h2 hr2 R D hA1⟩
 
 end

@@ -194,6 +194,15 @@ theorem LinkP.model {n : Nat} (H : LinkP a n wins bP) : ModelAt a n wins (fillTa
   let ⟨b0, h1, h2⟩ := H.ex
   ⟨⟨b0, bP, h1, h2, rfl⟩, H.size, H.states⟩
 
+/-- **At 2126** the witness's facts are the back part's. -/
+theorem back_of (hA : AtT cd m0 c2126 (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 6 fr noS) g st) :
+    AtT cd m0 c2126 (BackF Q rt S σ0 T pool wp cell sc a cd tb m0 (fun _ b ↦ b) fr) g st := by
+  obtain ⟨wins, bP, l, ba, σ, H, -⟩ := id hA.p
+  refine hA.imp ⟨H.base, H.sbuf, H.rows, wins, _, l, σ, ba, H.link.model, H.past, fun x hx ↦ H.line x ?_, H.bufs⟩
+  have := blocks_fills g ba bP (winsB a wins) a.fill 6
+  rw [fillsTo_six] at this
+  exact this ▸ hx
+
 /-- **The tables' fills** (2009 to 2126): the back part's facts with the tables' columns, or a stop. -/
 theorem fills_run (hp : Placed code cd) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sr)
     (hnc : NCommittedSpec) (hSp : Sp + 8 ≤ S) (hpad : PaddingKeptSpec rt Sp)
@@ -211,12 +220,7 @@ theorem fills_run (hp : Placed code cd) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S
   rcases hx with ⟨g, hA⟩ | hx
   swap
   · exact .inl hx
-  obtain ⟨wins, bP, l, ba, σ, H, -⟩ := id hA.p
-  refine .inr ⟨g, hA.imp ⟨H.base, H.sbuf, H.rows, wins, _, l, σ, ba, H.link.model, H.past, fun x hx ↦ H.line x ?_,
-      H.bufs⟩⟩
-  have := blocks_fills g ba bP (winsB a wins) a.fill 6
-  rw [fillsTo_six] at this
-  exact this ▸ hx
+  exact .inr ⟨g, back_of hA⟩
 
 end
 
