@@ -113,7 +113,7 @@ theorem _root_.ProverAsm.Layout.X64.Build.Disp.JobByte.usable (h : BuildPre rt S
     (hrsp : rspOf d1 = Fragment.fragBase m0)
     {kind : ProverAsm.Model.Witness.Tables.TableKind} {fa : FillArgs} (hj : JobByte S σ0 T pool wp cell sc m0 l σ d1 q)
     :
-    TableFill.Call.Usable ⟨rt, Sf, σ, T, pool, wp, cell, tb, { sc with lines := l }, kind, fa, d1⟩ q ∧
+    TableFill.Call.Usable ⟨rt, Sf, σ, T, pool, wp, cell, tb, { sc with lines := l }, kind, fa, d1, none⟩ q ∧
       ¬ PoolBytes σ T pool wp cell sc.tbs d1.dmem q := by
   have hp : ¬ PoolBytes σ T pool wp cell sc.tbs d1.dmem q := fun hx ↦ hj.pool (pool_back P hx)
   refine ⟨⟨hj.mapped, fun hx ↦ hp hx.bytes, hj.off, fun hs ↦ hj.stack ?_⟩, hp⟩
@@ -211,7 +211,7 @@ theorem fill_past (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
     {kind : ProverAsm.Model.Witness.Tables.TableKind} {fa : FillArgs}
     (hR : ∀ q, InRegions fa.regions q ∨ InRange (off (reg d1 .rsi) 96) 8 q → LooseF σ0 T sc fr m0 q ∨ Fragment.InFrag m0
     2888 q)
-    (hQ : TableFill.FillPost ⟨rt, Sf, σ, T, pool, wp, cell, tb, { sc with lines := l }, kind, fa, d1⟩ d2) :
+    (hQ : TableFill.FillPost ⟨rt, Sf, σ, T, pool, wp, cell, tb, { sc with lines := l }, kind, fa, d1, none⟩ d2) :
     ∃ σ2, PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ2 d2 ∧
         ∀ b, b ∈ σ2.live ↔ b ∈ σ.live := by
   obtain ⟨σ2, l2, ⟨⟨hrt, -, hready, -, -, -, hown, hth⟩, ⟨-, hkept⟩, -, hs⟩, hl, hlive, hhole, -, -, -, -, -, -, hL⟩ :=

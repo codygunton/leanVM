@@ -26,7 +26,7 @@ variable {c : Call} (he : Entry c) (hk : c.kind = .jump) (hS : O.fsz ≤ c.S) (h
 include he hk hS hp
 
 /-- **The fill's run**: a stop or the return with `FillPost`. -/
-theorem run {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hso : StopsOk Stp) {Sr Sd : Nat}
+theorem run (hw : c.cold = none) {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hso : StopsOk Stp) {Sr Sd : Nat}
     (hSr : Sr + O.fsz ≤ c.S) (hSd : O.fsz + Sd + drainFrame ≤ c.S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec c.rt Sr
     c.tb)
     (hplt : PltJmp "__tls_get_addr") (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt.budget)
@@ -42,7 +42,7 @@ theorem run {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp
   obtain ⟨_, h3⟩ := h3
   obtain ⟨y, σc, A⟩ := fillHead he hk hS h3
   have hN : Fits fn c Sd := ⟨by decide, hSd, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)), by rw [hk]; rfl, by decide⟩
-  exact fn_run he hN fn_ok hp rfl hst hso hbud hmem (by rw [hk]; exact hD) hdr A
+  exact fn_run he hN fn_ok hp rfl hst hso hbud hmem (by rw [hk]; exact hD) hdr hw A
 
 end
 
@@ -58,7 +58,7 @@ theorem jump_spec {rt : Runtime} {S Sr Sd : Nat} {cell tb : BitVec 64} {off : Na
   have hl : Kraken.label! jumpVtable.fill = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
   subst hoff
-  exact (run (c := ⟨rt, S, σ, T, pool, wp, cell, tb, sc, .jump, a, m⟩) he rfl (show O.fsz ≤ S by omega) hp hst' hso hSr
+  exact (run (c := ⟨rt, S, σ, T, pool, wp, cell, tb, sc, .jump, a, m, none⟩) he rfl (show O.fsz ≤ S by omega) hp rfl hst' hso hSr
       hSd hmc htls hplt hbud hmem hD hdr).mono fun _ h => h.imp_right (hle _)
 
 /-- **`JumpTable::fill`'s contract with its trampoline's claims proved**: the trampoline and its callees placed. -/

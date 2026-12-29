@@ -37,7 +37,7 @@ theorem toHead : Eventually (step1 Host.exe) (fun st => ∃ g, At2 k c.m0 O.fsz 
     wE_cov fun hfs => MemAt.step he hS (MemAt.entry he) hfs⟩, trivial⟩
 
 /-- **The fill's run**: a stop or the return with `FillPost`. -/
-theorem run {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hso : StopsOk Stp) {Sr Sd : Nat}
+theorem run (hw : c.cold = none) {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hso : StopsOk Stp) {Sr Sd : Nat}
     (hSr : Sr + O.fsz ≤ c.S) (hSd : O.fsz + Sd + drainFrame ≤ c.S) (htls : TlsGetAddrSpec c.rt Sr c.tb)
     (hplt : PltJmp "__tls_get_addr") (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt.budget)
     (hD : FillClaimS c.rt Sd .set)
@@ -52,7 +52,7 @@ theorem run {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp
   obtain ⟨_, h3⟩ := h3
   obtain ⟨y, σc, A⟩ := fillHead he hk hS h3
   have hN : Fits fn c Sd := ⟨by decide, hSd, List.mem_cons_of_mem _ List.mem_cons_self, by rw [hk]; rfl, by decide⟩
-  exact fn_run he hN fn_ok hp rfl hst hso hbud hmem (by rw [hk]; exact hD) hdr A
+  exact fn_run he hN fn_ok hp rfl hst hso hbud hmem (by rw [hk]; exact hD) hdr hw A
 
 end
 
@@ -66,7 +66,7 @@ theorem set_spec {rt : Runtime} {S Sr Sd : Nat} {cell tb : BitVec 64} {off : Nat
   have hl : Kraken.label! setVtable.fill = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
   subst hoff
-  exact (run (c := ⟨rt, S, σ, T, pool, wp, cell, tb, sc, .set, a, m⟩) he rfl (show O.fsz ≤ S by omega) hp hst' hso hSr
+  exact (run (c := ⟨rt, S, σ, T, pool, wp, cell, tb, sc, .set, a, m, none⟩) he rfl (show O.fsz ≤ S by omega) hp rfl hst' hso hSr
       hSd htls hplt hbud hmem hD hdr).mono fun _ h => h.imp_right (hle _)
 
 /-- **`SetTable::fill`'s contract with its trampoline's claims proved**: the trampoline and `verifier::field::clmul` placed, `Sm` bytes of stack for the
