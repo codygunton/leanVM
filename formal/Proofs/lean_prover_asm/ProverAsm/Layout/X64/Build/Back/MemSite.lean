@@ -601,9 +601,10 @@ theorem pub4_step (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.C
       exact .inr ⟨(hbB (List.mem_append_left (ba.blocks b) hx) hin).1, C.off hx hin⟩
 
 /-- **From the tables' fills' end (2126) to the bytecode counters' start (2382)**, for a memory of `2^κ` cells and every
-thread count, or to a stop.
+thread count, or to a stop in `Stp`.
 -/
-theorem d4_run (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code kc)
+theorem d4_run {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed code cd)
+    (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code kc)
     (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hd : DrainSpecMachine rt Sd cell sc.off)
     (hSd480 : rt.budget + 480 ≤ Sd)
     (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame) (hSr : Sr + 8 ≤ S) (hSm : Sm + 480 ≤ Sr)
@@ -611,25 +612,25 @@ theorem d4_run (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.Clos
     (hκ : a.mem.len = 2 ^ κ) (hA : AtT cd m0 c2126 (BackF Q rt S σ0 T pool wp cell sc a cd tb m0 (fun _ b ↦ b)
     (freed1 a))
     g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ wins b ba g, AtT cd m0 c2382 (fun g d ↦ ∃ l σ,
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ wins b ba g, AtT cd m0 c2382 (fun g d ↦ ∃ l σ,
       C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g d wins b l σ ba) g st') st := by
   have hS8 : 8 ≤ S := by omega
-  refine (len_step hp h hS8 hκ hA).bind fun s1 h1 ↦ ?_
+  refine (len_step (Stp := Stp) hp h hS8 hκ hA).bind fun s1 h1 ↦ ?_
   rcases h1 with h1 | ⟨wins, b, l, σ, ba, C, h1⟩
   · exact .done _ (.inl h1)
   -- a small memory's loop
   have loop : ∀ {s2}, Small4 rt S σ0 T pool wp cell sc a cd tb m0 g st.data wins b l σ ba s2 →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       ∃ wins b ba g, AtT cd m0 c2382 (fun g d ↦ ∃ l σ, C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g d wins b l σ ba) g
           st') s2 := fun {s2} h2 ↦ by
     refine (loop_step hp h hS8 C h2).bind fun s3 h3 ↦ ?_
-    refine (cells_run hp h hS8 C h2.1 a.mem.len 0 (by omega) h3).mono fun s4 h4 ↦ h4.imp_right fun ⟨g', hB⟩ ↦
-        ⟨wins, b, ba, g', hB.imp
+    refine (cells_run hp h hS8 C h2.1 a.mem.len 0 (by omega) h3).mono fun s4 ⟨g', hB⟩ ↦
+        .inr ⟨wins, b, ba, g', hB.imp
       (let I := hB.p; ⟨l, σ, C.done I.old I.df I.past (fun x hx hx0 ↦ (C.bufs.fresh x hx hx0).1) C.lines I.same
           I.done⟩)⟩
   have fin : ∀ {s2 g2}, AtT cd m0 c2336 (fun g d ↦ ∃ l σ, C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g d wins b l σ ba)
       g2 s2 →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       ∃ wins b ba g, AtT cd m0 c2382 (fun g d ↦ ∃ l σ, C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g d wins b l σ ba) g
           st') s2 := fun h2 ↦
     (blocks_end hp h hS8 h2).mono fun _ ⟨g', h3⟩ ↦ .inr ⟨wins, b, ba, g', h3⟩

@@ -123,7 +123,7 @@ theorem WarmStart.nested (F : WarmStart rt S σ tb tlsOff prog img steps a T poo
   have hP := F.placed
   refine (build_nested (rt := holeRt rt m.dmem) (σ := withHole σ m.dmem) (a := (onFoot a m).mappedIn m.dmem) (S2 := S2)
     (Sm := Sm) (buildPre_hole F.eight F.buildPre)
-    ⟨hf.span, hf.memLen, hf.rows, hf.len, hf.height, hf.heightLt, hf.window⟩
+    ⟨hf.span, hf.memLen, hf.rows, hf.len, hf.height, hf.heightLt, hf.window, hf.memory⟩
     ⟨hP.scratch, hP.starts, hP.tables, hP.buffers⟩
     (fun hT ↦ ⟨(F.places hT).start, (F.places hT).lines, (F.places hT).cells⟩) hp hpT hpJ hpA hc hpR hpL hpC hpM hpad
     (malloc_hole hmal) (calloc_hole hcal) (realloc_hole hre) (posix_memalign_hole hpos) (free_hole hfree) hms

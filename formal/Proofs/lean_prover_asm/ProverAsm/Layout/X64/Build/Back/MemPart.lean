@@ -131,10 +131,11 @@ theorem page_edge (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
 
 /-- **From the tables' fills' end** (2126): the windows are as long as the memory; to a small memory's path or to the
 fill by blocks. -/
-theorem len_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem len_step {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell
+    tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hκ : a.mem.len = 2 ^ κ)
     (hA : AtT cd m0 c2126 (BackF Q rt S σ0 T pool wp cell sc a cd tb m0 (fun _ b ↦ b) (freed1 a)) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ wins b l σ ba, C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ wins b l σ ba, C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g
         st.data wins b l σ ba ∧
       (Page4 rt S σ0 T pool wp cell sc a cd tb m0 g st.data wins b l σ ba st' ∨ Small4 rt S σ0 T pool wp cell sc a cd tb
           m0 g st.data wins b l σ ba
@@ -176,14 +177,29 @@ theorem len_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb 
   refine AtT.walk hp hA1 m0_ok hA1.pc hA1.m fun lf hc hlf st' hl ↦ ?_
   have co := fun {c : SBool} {v : Bool} (hq : lf.conds.contains (c, v) = true) ↦
       mem_of_allOf hl.2.1 (List.contains_iff_mem.1 hq)
-  simp only [chkM0, Bool.or_eq_true (isStop lf)] at hc
-  refine leaf4 hp hA1 rfl hlf hl hc (fun hx ↦ ?_) (fun _ hx ↦ .inl hx) fun hx hed ↦ ?_
-  · simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hx
-    rcases hx.2 with (hx | hx) | ⟨-, hx | hx⟩
-    · exact ⟨2164, hx.1.1.1.1.1.1, by decide⟩
-    · exact ⟨2341, hx.1.1.1.1.1.1, by decide⟩
-    · exact ⟨2331, hx.1.1, by decide⟩
-    · exact ⟨2191, hx.1.1.1.1, by decide⟩
+  rw [chkM0, Bool.or_eq_true] at hc
+  rcases hc with hc | hx
+  · -- a window that is not as long as the memory: the `assert_eq!`
+    obtain ⟨hst, hc⟩ := Bool.and_eq_true_iff.1 hc
+    obtain ⟨c, hcm, hc⟩ := List.any_eq_true.1 hc
+    have hc4 := List.mem_range.1 hcm
+    have h1 := co hc
+    rw [hlen c hc4] at h1
+    unfold isStop at hst
+    rcases hlf with ⟨i, hs, hi, -, hr⟩ | ⟨t, hs, ht, -⟩ | ⟨t, l', hs, -⟩
+    · have hpc := hl.2.2
+      rw [hs] at hpc
+      refine (panic_leaf (a := a) hp hA1 rfl hl.1 hr hi hpc fun hf ↦ ?_).mono fun _ hx ↦ .inl hx
+      obtain ⟨p, hpl, hv⟩ := hf.memory c hc4
+      obtain ⟨b0, bP, hsp, -⟩ := hM.ex
+      rw [decide_eq_true (show lenOf wins c = a.mem.len from (split_len hsp hpl).trans hv)] at h1
+      cases h1
+    · rw [hs] at hst
+      have hst : stopSites.contains t.e.B.i = true := hst
+      rw [tgt4_plain ht] at hst
+      cases hst
+    · rcases hs with hs | hs <;> rw [hs] at hst <;> cases hst
+  have hed := leaf4 hlf
   rw [Bool.and_eq_true, Bool.and_eq_true] at hx
   obtain ⟨⟨c0, hw⟩, hx⟩ := hx
   have C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g st.data wins b l σ ba := ⟨hκ, hB, hQ, hrows, hM, fun c hc ↦ by

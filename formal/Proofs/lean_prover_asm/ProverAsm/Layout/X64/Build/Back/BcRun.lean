@@ -177,29 +177,11 @@ variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S : Nat} {σ0 : RtS
       {lf : Leaf} {R : MachineState → Prop}
     {stp : Bool}
 
-/-- **A leaf of a walk of D5**: a stop, or what its check says (`X`), with the edge to any target there. -/
-theorem leaf5 (hp : Placed code cd) (hA : AtT cd m0 A P g st) (h0 : A.rs[0]? = some (17, 2888 + 8))
-    (hlf : LeafIs A lim stp tgt5 lf)
-    (hl : lf.Holds (A.envAt cd g st.data) cd st') {X : Prop} (hc : isStop lf = true ∨ X) (hR : ∀ s, AtStop s → R s)
-    (k1 : X → (∀ t : Tgt, tgt5 t.e.B.i = some t → lf.stop = .at t.e.B.i → edgeT A lim t lf.S = true) →
-    Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st' := by
-  rcases hlf with ⟨i, hs, hi, -, hr⟩ | ⟨t, hs, ht, hok⟩ | ⟨t, l, hs, -, ht, hcl, -⟩
-  · have hpc := hl.2.2
-    rw [hs] at hpc
-    exact (stop_leaf hp hA h0 hl.1 hr hi hpc).mono hR
-  · rcases hc with hc | hc
-    · unfold isStop at hc
-      rw [hs] at hc
-      have hc : stopSites.contains t.e.B.i = true := hc
-      rw [(tgt5_plain ht).1] at hc
-      cases hc
-    · refine k1 hc fun t' ht' hs' ↦ ?_
-      rw [← Stop.at.inj (hs'.symm.trans hs), ht'] at ht
-      obtain rfl := Option.some.inj ht
-      exact hok
-  · rw [(tgt5_plain ht).2] at hcl
-    cases hcl
+omit [Host] in
+/-- **The edge of a leaf of a walk of D5**, to any target there. -/
+theorem leaf5 (hlf : LeafIs A lim stp tgt5 lf) :
+    ∀ t : Tgt, tgt5 t.e.B.i = some t → lf.stop = .at t.e.B.i → edgeT A lim t lf.S = true :=
+  fun _ ht hs ↦ hlf.toEdge hs (tgt5_plain ht).1 ht
 
 /-- Ghosts that the facts do not read. -/
 theorem I5.ghost {d : MachineData} (I : I5 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba m g d)
@@ -245,10 +227,17 @@ theorem set2 (hA : AtT cd m0 A (I5 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins
 
 /-! ## The set-up -/
 
+/-- **The thread count is small**: the workers' array is a live block. -/
+theorem threads_lt (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) : T < 2 ^ 59 := by
+  rcases Nat.lt_or_ge T 2 with h1 | h1
+  · omega
+  · have : 24 * T < 2 ^ 63 := (h.rtPre.2.2.1.2.2 _ (h.2.2.2.2.1.1.2.2.2.2.2.2.1 h1).2.1).2.2.2.1
+    omega
+
 /-- **The chunk is chosen** (2382 to 2421). -/
 theorem choose_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : AtT cd m0 c2382 P g st) (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g st.data wins b l σ ba) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ w g', AtT cd m0 c2421 (I5 rt S σ0 T pool wp cell sc a tb m0 g
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ w g', AtT cd m0 c2421 (I5 rt S σ0 T pool wp cell sc a tb m0 g
         st.data wins b l σ ba 0) g'
       st' ∧
       G5 wins ba w g') st := by
@@ -272,34 +261,41 @@ theorem choose_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell 
       show WordAt st.data.dmem (g1 173 + BitVec.ofNat 64 72) 8 _
       rw [e]
       exact ProverAsm.Bus.X64.wordAt_of_usizeAt hW.1)
+  have ht := (hA0.p.base C).counts
+  have hT1 := Disp.one_le h
+  have hT2 := threads_lt h
   have hthr : ∀ {g1 : Nat → BitVec 64}, (∀ j, j ≠ 278 → j ≠ 279 → g1 j = g j) → thr32.eval (c2382.envAt cd g1 st.data) =
-      BitVec.ofNat 64 (thr32.eval (c2382.envAt cd g st.data)).toNat := fun {g1} e ↦ by
-    rw [← self64]
+      BitVec.ofNat 64 (32 * T) := fun {g1} e ↦ by
     show BinOp.apply .shl .W64 (BinOp.apply .add .W64 (g1 85) (g1 84)) (BitVec.ofNat 64 5) = _
     rw [e 85 (by decide) (by decide), e 84 (by decide) (by decide)]
-    rfl
-  obtain ⟨d, hd⟩ : ∃ d, (thr32.eval (c2382.envAt cd g st.data)).toNat = d := ⟨_, rfl⟩
-  rw [hd] at hthr
-  have hd64 : d < 2 ^ 64 := hd ▸ BitVec.isLt _
-  obtain ⟨g1, hA1, q1, q2, e1⟩ := set2 hA0 (by decide) (by decide +kernel) (BitVec.ofNat 64 (lenOf wins 4 / d))
-      (BitVec.ofNat 64 (lenOf wins 4 % d))
-  refine AtT.divWalk hp hA1 c1_ok div2409 div2404 (hlen (e1 173 (by decide) (by decide))) (hthr e1) (by omega) hd64
-      (fun hz hd0 ↦ ?_) q1 q2
-    (fun s hs S st' hr hm hpc ↦ (stop_leaf hp hA1 rfl hm hr hs hpc).mono fun _ hx ↦ .inl hx) fun _ _ lf hc hlf st' hl ↦
-    ?_
-  · have := hz _ rfl
-    rw [eq_eval (hthr e1) (n := 0) rfl hd64 (by decide), hd0] at this
-    cases this
-  · simp only [chkC, Bool.or_eq_true, Bool.and_eq_true] at hc
-    refine leaf5 hp hA1 rfl hlf hl hc (fun _ hx ↦ .inl hx) fun ⟨⟨⟨⟨ho, hs⟩, c1⟩, c2⟩, c3⟩ hed ↦ ?_
+    simp only [BinOp.apply, low_W64, ext_W64, show shiftCount .W64 (BitVec.ofNat 64 5) = 5 from rfl]
+    have e1 : g 85 + g 84 = BitVec.ofNat 64 T := by
+      apply BitVec.eq_of_toNat_eq
+      rw [BitVec.toNat_add, BitVec.toNat_ofNat]
+      omega
+    rw [e1]
+    apply BitVec.eq_of_toNat_eq
+    simp only [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq, Width.bits]
+    omega
+  obtain ⟨g1, hA1, q1, q2, e1⟩ := set2 hA0 (by decide) (by decide +kernel) (BitVec.ofNat 64 (lenOf wins 4 / (32 * T)))
+      (BitVec.ofNat 64 (lenOf wins 4 % (32 * T)))
+  refine AtT.divWalk hp hA1 c1_ok div2409 div2404 (hlen (e1 173 (by decide) (by decide))) (hthr e1) (by omega) (by
+      omega)
+    (fun c hc ↦ ?_) (by omega) q1 q2 fun _ _ lf hc hlf st' hl ↦ ?_
+  · obtain rfl := Option.some.inj hc
+    rw [eq_eval (hthr e1) (n := 0) rfl (by omega) (by decide)]
+    exact decide_eq_false (by omega)
+  · simp only [chkC, Bool.and_eq_true] at hc
+    obtain ⟨⟨⟨⟨ho, hs⟩, c1⟩, c2⟩, c3⟩ := hc
+    have hed := leaf5 hlf
     have hs := beq_iff_eq.1 hs
     obtain ⟨o1, o2⟩ := oldTo_spec (t := { e := { B := c2421 } }) ho (.inl hs) rfl
     have hE := hlen (e1 173 (by decide) (by decide))
     obtain ⟨w, w1, w2, w3⟩ := chunk_eval hE hn
-    refine .done _ (.inr ⟨w, _, edge5 h hS8 C hA1 rfl rfl (Nat.zero_le _) (t := { e := { B := c2421 } }) rfl rfl hs
+    refine .done _ ⟨w, _, edge5 h hS8 C hA1 rfl rfl (Nat.zero_le _) (t := { e := { B := c2421 } }) rfl rfl hs
         (hed _ rfl hs) o1
       (fun q hq ↦ Nat.le_trans (by decide) (o2 q hq)) hl, ⟨fun h0 ↦ (gOf_some c1).trans ?_, (gOf_some c2).trans hE,
-          (gOf_some c3).trans w1, w2, w3⟩⟩)
+          (gOf_some c3).trans w1, w2, w3⟩⟩
     refine (ProverX64V3Clmul.Mle.EqEval.load_of_wordAt' (v := (colOf ba wins 4).toNat) ?_).trans (self64 _).symm
     show WordAt st.data.dmem (g1 173 + BitVec.ofNat 64 64) 8 _
     rw [e1 173 (by decide) (by decide)]
@@ -315,7 +311,7 @@ theorem G5.keep (G : G5 wins ba w g) (h1 : g' 274 = g 274) (h2 : g' 275 = g 275)
 theorem count_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
     (hA : AtT cd m0 c2421 (I5 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba 0) g st) (G : G5 wins ba w g) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ g', AtT cd m0 c2447 (I5 rt S σ0 T pool wp cell sc a tb m0 g0
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtT cd m0 c2447 (I5 rt S σ0 T pool wp cell sc a tb m0 g0
         dS wins b l σ ba 0) g' st' ∧
       G5 wins ba w g' ∧ g' 277 = BitVec.ofNat 64 (nTsk (lenOf wins 4) w)) st := by
   have hn := C.small
@@ -326,17 +322,17 @@ theorem count_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell t
   have G1 : G5 wins ba w g1 := G.keep (e1 _ (by decide) (by decide)) (e1 _ (by decide) (by decide))
       (e1 _ (by decide) (by decide))
   refine AtT.divWalk hp hA1 c2_ok div2445 div2439 (sum_eval G1.len G1.chunk h0 (by omega)) G1.chunk (by omega) (by
-      omega) (fun _ ↦ by omega) q1 q2
-    (fun s hs S st' hr hm hpc ↦ (stop_leaf hp hA1 rfl hm hr hs hpc).mono fun _ hx ↦ .inl hx) fun s hsm lf hc hlf st'
-    hl ↦ ?_
-  simp only [chkT, Bool.or_eq_true, Bool.and_eq_true] at hc
-  refine leaf5 hp hA1 rfl hlf hl hc (fun _ hx ↦ .inl hx) fun ⟨⟨ho, hs⟩, c1⟩ hed ↦ ?_
+      omega) (fun _ hc ↦ nomatch hc) (by omega) q1 q2
+    fun s hsm lf hc hlf st' hl ↦ ?_
+  simp only [chkT, Bool.and_eq_true] at hc
+  obtain ⟨⟨ho, hs⟩, c1⟩ := hc
+  have hed := leaf5 hlf
   have hs := beq_iff_eq.1 hs
   obtain ⟨o1, o2⟩ := oldTo_spec (t := { e := { B := c2447 } }) ho (.inl hs) rfl
-  refine .done _ (.inr ⟨_, edge5 h hS8 C hA1 rfl rfl (Nat.zero_le _) (t := { e := { B := c2447 } }) rfl rfl hs
+  refine .done _ ⟨_, edge5 h hS8 C hA1 rfl rfl (Nat.zero_le _) (t := { e := { B := c2447 } }) rfl rfl hs
       (hed _ rfl hs) o1
     (fun q hq ↦ Nat.le_trans (by decide) (o2 q hq)) hl, G1.keep (gOf_low o2 _ (by decide)) (gOf_low o2 _ (by decide))
-    (gOf_low o2 _ (by decide)), ?_⟩)
+    (gOf_low o2 _ (by decide)), ?_⟩
   refine (gOf_some c1).trans ?_
   cases s with
   | false => exact q1
@@ -387,7 +383,7 @@ theorem part_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb
     (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
     (hA : AtT cd m0 c2447 (I5 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba 0) g st) (G : G5 wins ba w g)
     (hN : g 277 = BitVec.ofNat 64 (nTsk (lenOf wins 4) w)) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ Pub5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba w
+    Eventually (step1 Host.exe) (fun st' ↦ Pub5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba w
         st' ∨
       (∃ g', Head5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba w 0 g' st') ∨ End5 rt S σ0 T pool wp cell sc
           a cd tb m0 g0 dS wins b l σ
@@ -405,7 +401,8 @@ theorem part_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb
     omega
   refine AtT.walk hp hA c3_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
   simp only [chkP5, Bool.or_eq_true, Bool.and_eq_true] at hc
-  refine leaf5 hp hA rfl hlf hl hc (fun _ hx ↦ .inl hx) fun ⟨ho, hx⟩ hed ↦ ?_
+  obtain ⟨ho, hx⟩ := hc
+  have hed := leaf5 hlf
   have co := fun {c : SBool} {v : Bool} (hq : lf.conds.contains (c, v) = true) ↦
       mem_of_allOf hl.2.1 (List.contains_iff_mem.1 hq)
   rcases hx with (⟨⟨hs, c1⟩, c2⟩ | ⟨hs, c1⟩) | ⟨⟨hs, c1⟩, c2⟩ <;> have hs := beq_iff_eq.1 hs
@@ -418,28 +415,28 @@ theorem part_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb
       (by omega) (by decide), decide_eq_false_iff_not] at h1
     have ht := (hA.p.base C).counts
     have h2 : 2 ≤ (g 85).toNat + (g 84).toNat := h2
-    exact .done _ (.inr (.inl ⟨by omega, by omega, _,
+    exact .done _ (.inl ⟨by omega, by omega, _,
       edge5 h hS8 C hA rfl rfl (Nat.zero_le _) (t := { e := { B := c2468 } }) rfl rfl hs (hed _ rfl hs) o1
       (fun q hq ↦ Nat.le_trans (by decide) (o2 q hq)) hl, G.keep (k _ (by decide)) (k _ (by decide)) (k _ (by decide)),
-          (k _ (by decide)).trans hN⟩))
+          (k _ (by decide)).trans hN⟩)
   · obtain ⟨o1, o2⟩ := oldTo_spec (t := { e := { B := c2581J } }) ho (.inl hs) rfl
     have h1 := co c1
     rw [hsome, decide_eq_false_iff_not] at h1
     have hz : lenOf wins 4 = 0 := by omega
     have E := edge5 h hS8 C hA rfl rfl (Nat.zero_le _) (t := { e := { B := c2581J } }) rfl rfl hs (hed _ rfl hs) o1
       (fun q hq ↦ Nat.le_trans (by decide) (o2 q hq)) hl
-    exact .done _ (.inr (.inr (.inr ⟨_, E.imp (by rw [hz]; exact E.p)⟩)))
+    exact .done _ (.inr (.inr ⟨_, E.imp (by rw [hz]; exact E.p)⟩))
   · obtain ⟨o1, o2⟩ := oldTo_spec (t := { e := { B := c2693 } }) ho (.inl hs) rfl
     have k : ∀ j < 280, gOf (σB { B := c2693 } lf.S) (c2447.envAt cd g st.data) j = g j := fun j hj ↦ gOf_low o2 _ hj
     have h1 := co c1
     rw [hsome, decide_eq_true_eq] at h1
     have c2 := List.all_eq_true.1 c2
-    refine .done _ (.inr (.inr (.inl ⟨_, edge5 h hS8 C hA rfl rfl (Nat.zero_le _) (t := { e := { B := c2693 } }) rfl rfl
+    refine .done _ (.inr (.inl ⟨_, edge5 h hS8 C hA rfl rfl (Nat.zero_le _) (t := { e := { B := c2693 } }) rfl rfl
         hs (hed _ rfl hs) o1
       (fun q hq ↦ Nat.le_trans (by decide) (o2 q hq)) hl, G.keep (k _ (by decide)) (k _ (by decide)) (k _ (by decide)),
           (k _ (by decide)).trans hN,
         ?_,
-      gOf_some (c2 280 (by decide)), gOf_some (c2 281 (by decide)), gOf_some (c2 282 (by decide))⟩)))
+      gOf_some (c2 280 (by decide)), gOf_some (c2 281 (by decide)), gOf_some (c2 282 (by decide))⟩))
     exact Nat.div_pos (by omega) h0
 
 end

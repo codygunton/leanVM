@@ -36,14 +36,14 @@ def chunkS : Sym := .ite (.not (.cmp .ult .W64 len1S shareS)) shareS len1S
 
 /-- To the chunk's choice (2421). -/
 def chkC (_s : Bool) (lf : Leaf) : Bool :=
-  isStop lf || (oldTo 274 c2382 tgt5 lf && lf.stop == .at 2421 && (σB { B := c2421 } lf.S).lookup 274 == some
+  oldTo 274 c2382 tgt5 lf && lf.stop == .at 2421 && (σB { B := c2421 } lf.S).lookup 274 == some
       (.load 23 64 8) &&
-    (σB { B := c2421 } lf.S).lookup 275 == some lenL && (σB { B := c2421 } lf.S).lookup 276 == some chunkS)
+    (σB { B := c2421 } lf.S).lookup 275 == some lenL && (σB { B := c2421 } lf.S).lookup 276 == some chunkS
 
 /-- To the task count (2447). -/
 def chkT (s : Bool) (lf : Leaf) : Bool :=
-  isStop lf || (oldTo 277 c2421 tgt5 lf && lf.stop == .at 2447 &&
-    (σB { B := c2447 } lf.S).lookup 277 == some (if s then .un .trunc .W32 (.var 278) else .var 278))
+  oldTo 277 c2421 tgt5 lf && lf.stop == .at 2447 &&
+    (σB { B := c2447 } lf.S).lookup 277 == some (if s then .un .trunc .W32 (.var 278) else .var 278)
 
 /-- Two tasks or more; one thread; the window is empty. -/
 def fewT : SBool := .cmp .ult .W64 (.var 277) (.lit 2)
@@ -53,11 +53,11 @@ def someW : SBool := .or (.cmp .ult .W64 (.var 276) sumS) (.cmp .eq .W64 (.var 2
 
 /-- To the publication, to the inline loop's first task, or to the end. -/
 def chkP5 (lf : Leaf) : Bool :=
-  isStop lf || (oldTo 280 c2447 tgt5 lf && ((lf.stop == .at 2468 && lf.conds.contains (fewT, false) && lf.conds.contains
+  oldTo 280 c2447 tgt5 lf && ((lf.stop == .at 2468 && lf.conds.contains (fewT, false) && lf.conds.contains
       (oneT, false)) ||
     (lf.stop == .at 2581 && lf.conds.contains (someW, false)) ||
     (lf.stop == .at 2693 && lf.conds.contains (someW, true) && [280, 281, 282].all fun j ↦
-    (σB { B := c2693 } lf.S).lookup j == some (.lit 0))))
+    (σB { B := c2693 } lf.S).lookup j == some (.lit 0)))
 
 /-- The next task's registers. -/
 def nextT (lf : Leaf) : Bool :=
@@ -77,7 +77,7 @@ def restS : Sym := .bin .add .W64 (.bin .mul .W64 (.var 276) (.var 281)) (.var 2
 
 /-- From a task's head: to its slots, or an exit that the task's bound excludes. -/
 def chkH (_s : Bool) (lf : Leaf) : Bool :=
-  isStop lf || lf.conds.contains (pastT, true) || lf.conds.contains (noneT, true) || (oldTo 283 c2693 tgt5 lf && lf.stop
+  lf.conds.contains (pastT, true) || lf.conds.contains (noneT, true) || (oldTo 283 c2693 tgt5 lf && lf.stop
       == .at 2743 &&
     (σB { B := c2743 } lf.S).lookup 283 == some (.bin .add .W64 (.var 274) (.bin .mul .W64 (.var 276) (.var 282))) &&
     (σB { B := c2743 } lf.S).lookup 284 == some (.bin .shl .W64 (.ite (.cmp .ult .W64 (.var 276) restS) (.var 276)
@@ -92,9 +92,15 @@ def chk0 (lf : Leaf) : Bool :=
     (fun q ↦ decide (286 ≤ q.1)) &&
     (σB { B := c2745 } lf.S).lookup 286 == some (.lit 0) && [287, 288, 289, 290].all (sameG (σB { B := c2745 } lf.S))
 
-/-- A slot's write. -/
+/-- The chunk is 0, before the last `div`; the slot is past `bytecode_count`; its count is past `g_powers`. -/
+def noChunk : SBool := .cmp .eq .W64 (.bin .and .W64 (.var 276) (.var 276)) (.lit 0)
+def pastC : SBool := .not (.cmp .ult .W64 (.var 285) (.var 287))
+def overC : SBool := .or (.cmp .ult .W64 (.var 26) (.load 24 0 4)) (.cmp .eq .W64 (.var 26) (.load 24 0 4))
+
+/-- A slot's write, or an exit that the slot's bound or its count's excludes. -/
 def chkL (lf : Leaf) : Bool :=
-  isStop lf || (oldTo 288 c2745 tgt5 lf && lf.stop == .at 2756 && writesWithin lf.S lim5 && lf.S.mem ==
+  lf.conds.contains (pastC, true) || lf.conds.contains (overC, true) || (oldTo 288 c2745 tgt5 lf && lf.stop == .at 2756
+      && writesWithin lf.S lim5 && lf.S.mem ==
       [⟨26, 0, 8, .load 25 0 8⟩])
 
 /-- The chunk's last slot is written. -/
@@ -122,7 +128,8 @@ theorem c1_ok : divWalk c2382 cuts5 limF true tgt5 chkC 278 2382 2409 2404 .rcx 
 theorem c2_ok : divWalk c2421 cuts5 limF true tgt5 chkT 278 2421 2445 2439 .r15 sumS (.var 276) none = true :=
     by decide +kernel
 theorem c3_ok : walkT c2447 cuts5 limF true tgt5 chkP5 2447 c2447.S = true := by decide +kernel
-theorem c4_ok : divWalk c2693 cuts5 limF true tgt5 chkH 278 2693 2715 2706 .rdi (.var 275) (.var 276) none = true :=
+theorem c4_ok : divWalk c2693 cuts5 limF true tgt5 chkH 278 2693 2715 2706 .rdi (.var 275) (.var 276) (some noChunk) =
+    true :=
     by decide +kernel
 theorem c5_ok : walkT c2743 cuts5 limF false tgt5 chk0 2743 c2743.S = true := by decide +kernel
 theorem c6_ok : walkT c2745 cuts5 lim5 true tgt5 chkL 2745 c2745.S = true := by decide +kernel

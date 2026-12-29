@@ -416,23 +416,22 @@ theorem pub5_step (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.C
       rw [hk] at hx
       exact .inr ⟨(hbB (List.mem_append_left (ba.blocks (memF a (winsB a wins) b)) hx) hin).1, C.off hx hin⟩
 
-/-- **From the memory's fill (2382) to the end's start (2581)**, for every thread count, or to a stop. -/
+/-- **From the memory's fill (2382) to the end's start (2581)**, for every thread count. -/
 theorem d5_run (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc)
     (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hd : DrainSpecMachine rt Sd cell sc.off)
     (hSd48 : 48 ≤ Sd)
     (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame) {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : AtT cd m0 c2382 P g st) (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g st.data wins b l σ ba) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ g, AtT cd m0 c2581J (BackF Q rt S σ0 T pool wp cell sc a cd tb
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g, AtT cd m0 c2581J (BackF Q rt S σ0 T pool wp cell sc a cd tb
         m0 (bcF a) (freed1 a)) g st')
       st := by
   have hS8 : 8 ≤ S := by omega
   refine (s5_run hp h hS8 hA C).bind fun s1 h1 ↦ ?_
-  rcases h1 with h1 | ⟨w, h1⟩ | ⟨g1, h1⟩
-  · exact .done _ (.inl h1)
-  · exact (pub5_step hp hpC h hd hSd48 hSd hbud C h1).mono fun _ hx ↦ .inr hx
+  rcases h1 with ⟨w, h1⟩ | ⟨g1, h1⟩
+  · exact pub5_step hp hpC h hd hSd48 hSd hbud C h1
   · have I := h1.p
-    exact .done _ (.inr ⟨g1, h1.imp (C.done I.old I.df I.past (fun x hx hx0 ↦ (C.bufs.fresh x (C.blocks ▸ hx) hx0).1)
-        C.lines I.same I.done)⟩)
+    exact .done _ ⟨g1, h1.imp (C.done I.old I.df I.past (fun x hx hx0 ↦ (C.bufs.fresh x (C.blocks ▸ hx) hx0).1)
+        C.lines I.same I.done)⟩
 
 end
 

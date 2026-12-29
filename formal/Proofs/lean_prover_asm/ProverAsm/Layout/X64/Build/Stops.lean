@@ -54,7 +54,8 @@ theorem stops_ok : stopSites.all stopOk = true := by
 
 /-- **The facts of the arguments that refute the build's panics** and that `BuildPre` does not have: `g_powers`' span
 and the stack's length are below the largest allocation; the memory's length is a power of two; the `Blocks` are the
-trace's `KECCAK` rows; `taus[KECCAK]` is the rounded rows' log, and `q_keccak`'s window has `64` slots a row. -/
+trace's `KECCAK` rows; `taus[KECCAK]` is the rounded rows' log, and `q_keccak`'s window has `64` slots a row; the
+memory's four columns are placed, each as long as the memory. -/
 structure StopFacts (a : ProverAsm.Contract.Layout.BuildArgs) : Prop where
   span : a.run.span < 2 ^ 60
   memLen : ∃ k, a.mem.len = 2 ^ k
@@ -65,6 +66,7 @@ structure StopFacts (a : ProverAsm.Contract.Layout.BuildArgs) : Prop where
   heightLt : a.layout.taus.toList.getD LeanVM.Protocol.Verifier.opKeccak 0 < 60
   window : ∃ p, a.layout.placements.getD LeanVM.Protocol.Verifier.qkeccak none = some p ∧
     p.variableCount = a.layout.taus.toList.getD LeanVM.Protocol.Verifier.opKeccak 0 + 6
+  memory : ∀ c < 4, ∃ p, a.layout.placements.getD c none = some p ∧ 2 ^ p.variableCount = a.mem.len
 
 /-- **What the stops `Stp` of a run of the build hold**: a failed allocation, and every stop entry, unless the arguments
 refute the panics. -/

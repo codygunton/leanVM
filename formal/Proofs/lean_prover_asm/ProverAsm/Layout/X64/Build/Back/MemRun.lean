@@ -144,38 +144,16 @@ theorem len_ghost (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
   exact ⟨ProverX64V3Clmul.Mle.EqEval.load_of_wordAt' (ProverAsm.Bus.X64.wordAt_of_usizeAt h.args.1.1.2.1),
       h.args.1.1.2.1.1⟩
 
-/-- **A leaf of a walk of D4**: a stop, or an edge where its check says (`X`). -/
-theorem leaf4 (hp : Placed code cd) (hA : AtT cd m0 A P g st) (h0 : A.rs[0]? = some (17, 2888 + 8))
-    (hlf : LeafIs A lim stp tgt4 lf)
-    (hl : lf.Holds (A.envAt cd g st.data) cd st') {X : Prop} (hc : isStop lf = true ∨ X) (hX : X → ∃ i, lf.stop = .at i
-    ∧
-      stopSites.contains i = false)
-    (hR : ∀ s, AtStop s → R s)
-    (k1 : X → (∀ t : Tgt, tgt4 t.e.B.i = some t → lf.stop = .at t.e.B.i → edgeT A lim t lf.S = true) →
-    Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st' := by
-  rcases hlf with ⟨i, hs, hi, -, hr⟩ | ⟨t, hs, ht, hok⟩ | ⟨t, l, hs, -, ht, hcl, -⟩
-  · have hpc := hl.2.2
-    rw [hs] at hpc
-    exact (stop_leaf hp hA h0 hl.1 hr hi hpc).mono hR
-  · rcases hc with hc | hc
-    · unfold isStop at hc
-      rw [hs] at hc
-      have hc : stopSites.contains t.e.B.i = true := hc
-      have : stopSites.contains t.e.B.i = false := by
-        unfold tgt4 at ht
-        split at ht <;> cases ht <;> decide
-      rw [this] at hc
-      cases hc
-    · refine k1 hc fun t' ht' hs' ↦ ?_
-      rw [← Stop.at.inj (hs'.symm.trans hs), ht'] at ht
-      obtain rfl := Option.some.inj ht
-      exact hok
-  · have hn : ¬ isStop lf = true := by
-      unfold isStop
-      rcases hs with hs | hs <;> rw [hs] <;> exact Bool.false_ne_true
-    obtain ⟨i, hi, -⟩ := hX (hc.resolve_left hn)
-    rcases hs with hs | hs <;> rw [hs] at hi <;> cases hi
+omit [Host] in
+theorem tgt4_plain {i : Nat} {t : Tgt} (h : tgt4 i = some t) : stopSites.contains i = false := by
+  unfold tgt4 at h
+  split at h <;> cases h <;> decide
+
+omit [Host] in
+/-- **The edge of a leaf of a walk of D4**, to any target there. -/
+theorem leaf4 (hlf : LeafIs A lim stp tgt4 lf) :
+    ∀ t : Tgt, tgt4 t.e.B.i = some t → lf.stop = .at t.e.B.i → edgeT A lim t lf.S = true :=
+  fun _ ht hs ↦ hlf.toEdge hs (tgt4_plain ht) ht
 
 /-- The build's own writes of a walk within the frame and `IN_TASK`. -/
 theorem walk4 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (C : C4 Q rt S σ0 T pool wp
@@ -333,7 +311,7 @@ theorem open4 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (h
 theorem cell_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (hsm : a.mem.len < 1024)
     (H : Head4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba i st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ Cell4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba i
+    Eventually (step1 Host.exe) (fun st' ↦ Cell4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba i
         st') st := by
   obtain ⟨g, hA, G, h64, h65, hi⟩ := H
   obtain ⟨g1, hA1, f1, f2⟩ := sets (A := c2348) (I := I4 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba i)
@@ -345,16 +323,24 @@ theorem cell_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb
   have k64 := (f2 264 (by decide)).trans h64
   have k65 := (f2 265 (by decide)).trans h65
   refine AtT.walk hp hA1 m3_ok hA1.pc hA1.m fun lf hc hlf st' hl ↦ ?_
-  simp only [chkM3, Bool.or_eq_true (isStop lf)] at hc
-  refine leaf4 hp hA1 rfl hlf hl hc (fun hx ↦ ?_) (fun _ hx ↦ .inl hx) fun hx hed ↦ ?_
-  · simp only [Bool.and_eq_true] at hx
-    exact ⟨2361, beq_iff_eq.1 hx.1.1.1.1.1, by decide⟩
+  have co := fun {c : SBool} {v : Bool} (hq : lf.conds.contains (c, v) = true) ↦
+      mem_of_allOf hl.2.1 (List.contains_iff_mem.1 hq)
+  rw [chkM3, Bool.or_eq_true] at hc
+  rcases hc with hc | hx
+  · have hof : offP.eval (c2348.envAt cd g1 st.data) = BitVec.ofNat 64 (i % 65536) := by
+      show BinOp.apply .bzhi .W64 (g1 265) (BitVec.ofNat 64 16) = _
+      rw [k65, MemoryImage.bzhi16]
+    have h1 := co hc
+    rw [show pastP.eval (c2348.envAt cd g1 st.data) = _ from congrArg₂ (fun x y ↦ !x && !y)
+      (ult_eval (y := .lit 65535) hof (n := 65535) rfl (by omega) (by decide))
+      (eq_eval (y := .lit 65535) hof (n := 65535) rfl (by omega) (by decide))] at h1
+    simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not] at h1
+    omega
+  have hed := leaf4 hlf
   simp only [Bool.and_eq_true] at hx
   obtain ⟨⟨⟨⟨⟨hs, hw⟩, hpB⟩, ho⟩, c1⟩, c2⟩ := hx
   have hs := beq_iff_eq.1 hs
   have ho : ∀ q ∈ σB { B := c2361 } lf.S, 264 ≤ q.1 := fun q hq ↦ of_decide_eq_true (List.all_eq_true.1 ho q hq)
-  have co := fun {c : SBool} {v : Bool} (hq : lf.conds.contains (c, v) = true) ↦
-      mem_of_allOf hl.2.1 (List.contains_iff_mem.1 hq)
   have k : ∀ j < 264, gOf (σB { B := c2361 } lf.S) (c2348.envAt cd g1 st.data) j = g1 j := fun j hj ↦ gOf_low ho _ hj
   have ks : ∀ j ∈ [264, 265, 267, 268, 269, 270, 271, 272, 273, 274, 275], gOf (σB { B := c2361 } lf.S)
       (c2348.envAt cd g1 st.data) j = g1 j :=
@@ -409,7 +395,7 @@ theorem cell_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb
   have hcb := (MemoryImage.cell_bytes (x := ctx4 a ba wins m0 (g0 22)) hcs hun i).2.2
   obtain ⟨hmt, -, hpc⟩ := hl
   rw [hs] at hpc
-  refine .done _ (.inr ⟨_, ?_, G', (ks 264 (by decide)).trans k64, v65, hi, v66, v67, v72⟩)
+  refine .done _ ⟨_, ?_, G', (ks 264 (by decide)).trans k64, v65, hi, v66, v67, v72⟩
   generalize hg' : gOf (σB { B := c2361 } lf.S) (c2348.envAt cd g1 st.data) = g' at *
   subst hg'
   refine hA1.edge (t := { e := { B := c2361 }, na := al4 }) hmt hpc (hed { e := { B := c2361 }, na := al4 } rfl hs)
@@ -446,14 +432,30 @@ theorem cell_write (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell t
     (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (H : Cell4 rt S σ0 T pool wp cell sc a cd tb
     m0
     g0 dS wins b l σ ba i st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ Wrote4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba
+    Eventually (step1 Host.exe) (fun st' ↦ Wrote4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba
         i st') st := by
   obtain ⟨g, hA, G, h64, h65, hi, h66, h67, h72⟩ := H
   refine AtT.walk hp hA m4_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
-  simp only [chkM4, Bool.or_eq_true (isStop lf)] at hc
-  refine leaf4 hp hA rfl hlf hl hc (fun hx ↦ ?_) (fun _ hx ↦ .inl hx) fun hx hed ↦ ?_
-  · simp only [Bool.and_eq_true] at hx
-    exact ⟨2379, beq_iff_eq.1 hx.1.1.1.2, by decide⟩
+  obtain ⟨hcs, hun⟩ := cells_at h hS8 hA.p.past
+  rw [chkM4, Bool.or_eq_true] at hc
+  rcases hc with hc | hx
+  · have hct := count_lt (g0 := g0) (ba := ba) (wins := wins) h hi
+    have h26 := span_eq h (hA.p.base C).base
+    have hlt : a.run.span < 2 ^ 64 := h26 ▸ (g 26).isLt
+    have e26 : (Sym.var 26).eval (c2361.envAt cd g st.data) = BitVec.ofNat 64 a.run.span :=
+      (self64 (g 26)).trans (by rw [h26])
+    have hc4 : (Sym.load 24 24 4).eval (c2361.envAt cd g st.data) =
+        BitVec.ofNat 64 ((ctx4 a ba wins m0 (g0 22)).cellOf i).count :=
+      ProverX64V3Clmul.Mle.EqEval.load_of_wordAt' (by
+        show WordAt st.data.dmem (g 266 + BitVec.ofNat 64 24) 4 _
+        rw [h66]
+        exact (MemoryImage.cell_bytes (x := ctx4 a ba wins m0 (g0 22)) hcs hun i).2.2)
+    have h1 := mem_of_allOf hl.2.1 (List.contains_iff_mem.1 hc)
+    rw [show overP.eval (c2361.envAt cd g st.data) = _ from congrArg₂ (· || ·) (ult_eval e26 hc4 hlt (by omega))
+      (eq_eval e26 hc4 hlt (by omega))] at h1
+    simp only [Bool.or_eq_true, decide_eq_true_eq] at h1
+    omega
+  have hed := leaf4 hlf
   simp only [Bool.and_eq_true] at hx
   obtain ⟨⟨⟨⟨ho, hs⟩, hw⟩, c1⟩, c2⟩ := hx
   have hs := beq_iff_eq.1 hs
@@ -486,7 +488,6 @@ theorem cell_write (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell t
       dsimp only at h1 h2
       omega
   -- the words
-  obtain ⟨hcs, hun⟩ := cells_at h hS8 hA.p.past
   obtain ⟨-, hcw, -⟩ := MemoryImage.cell_bytes (x := ctx4 a ba wins m0 (g0 22)) hcs hun i
   have ld : ∀ {r o n : Nat} {x : BitVec 64} {v : BitVec 64}, (c2361.envAt cd g st.data).base r = x → WordAt st.data.dmem
     (x + BitVec.ofNat 64 o) 8 v.toNat →
@@ -531,8 +532,8 @@ theorem cell_write (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell t
         rcases Nat.lt_succ_iff_lt_or_eq.1 hj with h1 | rfl
         · exact I1.done c hc j h1
         · exact hword c hc⟩
-  exact .done _ (.inr ⟨_, E, fun c hc ↦ (ks _ (by simp; omega)).trans (G c hc), (ks 264 (by decide)).trans h64,
-      (ks 265 (by decide)).trans h65, hi⟩)
+  exact .done _ ⟨_, E, fun c hc ↦ (ks _ (by simp; omega)).trans (G c hc), (ks 264 (by decide)).trans h64,
+      (ks 265 (by decide)).trans h65, hi⟩
 
 /-- **After a cell** (2379): the next one, or the end. -/
 theorem cell_next (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
@@ -587,7 +588,7 @@ theorem cells_run (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb
     ∀ (k i : Nat) {st : MachineState},
       a.mem.len ≤ i + k →
       Head4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba i st →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ End4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba
+      Eventually (step1 Host.exe) (fun st' ↦ End4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba
           st') st := by
   intro k
   induction k with
@@ -597,15 +598,11 @@ theorem cells_run (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb
   | succ k ih =>
     intro i st hk H
     refine (cell_step hp h hS8 C hsm H).bind fun s1 h1 ↦ ?_
-    rcases h1 with h1 | h1
-    · exact .done _ (.inl h1)
     refine (cell_write hp h hS8 C h1).bind fun s2 h2 ↦ ?_
-    rcases h2 with h2 | h2
-    · exact .done _ (.inl h2)
     refine (cell_next hp h hS8 C h2).bind fun s3 h3 ↦ ?_
     rcases h3 with h3 | h3
     · exact ih (i + 1) (by omega) h3
-    · exact .done _ (.inr h3)
+    · exact .done _ h3
 
 end
 

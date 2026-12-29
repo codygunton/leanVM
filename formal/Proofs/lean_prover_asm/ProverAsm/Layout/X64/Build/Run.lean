@@ -111,7 +111,8 @@ theorem build_run (hc : BuildCode cd kt kj kR kL kLin kc km) (hs : BuildStacks r
     refine (hl.fills Q σ0 a m0 s1 ⟨κ, hκ⟩ h h1).bind fun s2 h2 ↦ ?_
     rcases h2 with h2 | ⟨g, h2⟩
     · exact .done _ (.inl h2)
-    exact (back_run hc.main hc.memory hc.counters h hl.drain (by omega) drain lib copy hl.free hcpy hcpyM hκ h2).mono
+    exact (back_run (Stp := AtStop) hc.main hc.memory hc.counters h hl.drain (by omega) drain lib copy hl.free hcpy
+        hcpyM hκ h2).mono
       fun _ hx ↦ hx.imp id fun hx ↦ ⟨hx.1, hx.2.1⟩
   · exact (start_stop hc.main h (by omega) hκ).mono fun _ hx ↦ .inl hx
 

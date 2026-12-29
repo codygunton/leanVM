@@ -80,6 +80,35 @@ theorem qkeccak_placed (logBc logMem : Nat) (rows : Vector Nat 6) :
     exact ⟨_, rfl⟩
   exact ⟨p, hp, (placed_vars hp).trans rfl⟩
 
+/-- A column that is no `KECCAK` slot is placed, over its height. -/
+theorem placed_at {logBc logMem : Nat} (rows : Vector Nat 6) {c v : Nat} (hc : c < 210) (hs : keccakSlot c = none)
+    (hx : c ∉ keccakVirtualColumns)
+    (hv : (layoutKappas logBc logMem rows).getD c 0 = v) :
+    ∃ p, (ProverAsm.Model.Layout.layoutOf logBc logMem rows).placements.getD c none = some p ∧
+      p.variableCount = v := by
+  obtain ⟨p, hp⟩ : ∃ p, (ProverAsm.Model.Layout.layoutOf logBc logMem rows).placements.getD c none = some p := by
+    obtain ⟨hpl, -⟩ := layoutOf_placements logBc logMem rows
+    rw [hpl, placementsOf_eq]
+    have hlen : (layoutKappas logBc logMem rows).length = 210 := ProverAsm.Model.Orch.columnKappas_length _ _ _
+    have hk : (layoutKappas logBc logMem rows)[c]? = some ((layoutKappas logBc logMem rows)[c]'(by omega)) :=
+      List.getElem?_eq_getElem _
+    simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_zipIdx, hk, Option.map_some,
+      Option.getD_some, Nat.zero_add]
+    unfold placementOf
+    rw [hs]
+    exact ⟨_, ite_eq_right hx⟩
+  exact ⟨p, hp, (placed_vars hp).trans hv⟩
+
+/-- **The memory's four columns are placed**, over the memory's height. -/
+theorem memory_placed (logBc logMem : Nat) (rows : Vector Nat 6) {c : Nat} (hc : c < 4) :
+    ∃ p, (ProverAsm.Model.Layout.layoutOf logBc logMem rows).placements.getD c none = some p ∧
+      p.variableCount = logMem := by
+  rcases (show c = 0 ∨ c = 1 ∨ c = 2 ∨ c = 3 by omega) with rfl | rfl | rfl | rfl
+  · exact placed_at rows (by decide) (by decide) (by decide) rfl
+  · exact placed_at rows (by decide) (by decide) (by decide) rfl
+  · exact placed_at rows (by decide) (by decide) (by decide) rfl
+  · exact placed_at rows (by decide) (by decide) (by decide) rfl
+
 variable {prog : LeanIsaProgram} {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {a : BuildArgs}
 
 /-- **The facts that refute the build's panics**, for a run at the layout of its sizes. -/
@@ -93,13 +122,15 @@ theorem stopFacts_of_run (h : RunRows prog img steps a)
     rw [hl]
     exact tau_le_mu _ _ _ (by decide)
   have hm : Whir.maxLogStack = 30 := rfl
-  refine ⟨hspan, ⟨κ, h.agrees.memLen⟩, h.agrees.blocksSize, ?_, ?_, by omega, ?_⟩
+  refine ⟨hspan, ⟨κ, h.agrees.memLen⟩, h.agrees.blocksSize, ?_, ?_, by omega, ?_, fun c hc ↦ ?_⟩
   · rw [hl] at hmu ⊢
     exact lt_of_le_of_lt (stack_le hmu) (by decide)
   · rw [hrows, hl]
     exact keccakTau_eq _ _ _
   · rw [hl]
     exact qkeccak_placed _ _ _
+  · obtain ⟨p, hp, hv⟩ := memory_placed prog.logSize κ (rowCounts prog img steps) hc
+    exact ⟨p, hl ▸ hp, by rw [hv]; exact h.agrees.memLen.symm⟩
 
 end
 

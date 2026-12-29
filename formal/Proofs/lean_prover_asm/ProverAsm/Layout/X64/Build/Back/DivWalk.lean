@@ -29,14 +29,14 @@ set_option Elab.async false
 def smallS (ax dv : Sym) : SBool := .cmp .eq .W64 (.bin .shr .W64 (.bin .or .W64 ax dv) (.lit 32)) (.lit 0)
 
 /-- A walk from `i`, by a `divl` at `i32` or a `divq` at `i64` of `ax` by `dv` in `r`, `nz` false before it, to leaves
-that pass `chk`, which knows the way (true: `divl`). -/
+that pass `chk`, which knows the way (true: `divl`). A stop needs `nz`. -/
 def divWalk (A : Cut2) (cuts : List Nat) (lim : List (Nat × Nat × Nat)) (stp : Bool) (tgt : Nat → Option Tgt)
     (chk : Bool → Leaf → Bool)
     (q i i32 i64 : Nat)
     (r : Reg64) (ax dv : Sym) (nz : Option SBool) : Bool :=
   match run code jt cuts i A.S with
   | some lv => lv.all fun lf ↦ match lf.stop with
-    | .at s => stopSites.contains s && stp && lf.S.reg .rsp == some (.ptr 0 8)
+    | .at _ => match nz with | some c => lf.conds.contains (c, true) | none => false
     | .stuck j => lf.S.reg .rdx == some (.lit 0) && lf.S.reg r == some dv &&
         (match nz with | some c => lf.conds.contains (c, false) | none => true)
       &&
@@ -69,7 +69,8 @@ theorem smallS_eval {E : Env} {ax dv : Sym} (h : (smallS ax dv).eval E = true) :
   have h2 : (dv.eval E).toNat ≤ (ax.eval E).toNat ||| (dv.eval E).toNat := Nat.right_le_or
   constructor <;> omega
 
-/-- **A walk that `divWalk` accepts.** The caller sets the ghosts `q` and `q + 1` to the quotient and the remainder. -/
+/-- **A walk that `divWalk` accepts**: the divisor is not 0, so it does not stop. The caller sets the ghosts `q` and `q
++ 1` to the quotient and the remainder. -/
 theorem AtT.divWalk (hp : Placed code k) (hA : AtT k m0 A P g st) {cuts : List Nat} {lim : List (Nat × Nat × Nat)}
     {stp : Bool}
     {tgt : Nat → Option Tgt}
@@ -82,12 +83,9 @@ theorem AtT.divWalk (hp : Placed code k) (hA : AtT k m0 A P g st) {cuts : List N
     (hax : ax.eval (A.envAt k g st.data) = BitVec.ofNat 64 n) (hdv : dv.eval (A.envAt k g st.data) = BitVec.ofNat 64 w)
     (hn : n < 2 ^ 64)
       (hw64 : w < 2 ^ 64)
-    (h0 : (∀ c, nz = some c → c.eval (A.envAt k g st.data) = false) → w ≠ 0) (hq : g q = BitVec.ofNat 64 (n / w))
+    (hnz : ∀ c, nz = some c → c.eval (A.envAt k g st.data) = false) (hw0 : w ≠ 0) (hq : g q = BitVec.ofNat 64 (n / w))
       (hr : g (q + 1) = BitVec.ofNat 64 (n % w))
     {R : MachineState → Prop}
-    (hstop : ∀ s ∈ stopSites, ∀ S st', S.reg .rsp = some (.ptr 0 8) → Match (A.envAt k g st.data) S st'.data →
-    st'.pc = Host.addrOf (k + s) →
-      Eventually (step1 Host.exe) R st')
     (cont : ∀ s, (s = true → n < 2 ^ 32 ∧ w < 2 ^ 32) → ∀ lf, chk s lf = true → LeafIs A lim stp tgt lf →
     ∀ st', lf.Holds
       (A.envAt k g st.data) k st' → Eventually (step1 Host.exe) R st') :
@@ -108,17 +106,19 @@ theorem AtT.divWalk (hp : Placed code k) (hA : AtT k m0 A P g st) {cuts : List N
     cases hs : lf.stop with
     | «at» s =>
       rw [hs] at this hpc
-      simp only [Bool.and_eq_true, beq_iff_eq] at this
-      exact hstop s (List.contains_iff_mem.1 this.1.1) lf.S _ this.2 hm hpc
+      cases hz : nz with
+      | none => rw [hz] at this; cases this
+      | some c =>
+        rw [hz] at this
+        have h1 := mem_of_allOf hcs (List.contains_iff_mem.1 this)
+        rw [hnz c hz] at h1
+        cases h1
     | stuck j =>
       rw [hs] at this hpc
       simp only [Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true] at this
-      obtain ⟨⟨⟨⟨hdx, hr0⟩, hz⟩, hwk⟩, hx⟩ := this
+      obtain ⟨⟨⟨⟨hdx, hr0⟩, -⟩, hwk⟩, hx⟩ := this
       change pc1 = Host.addrOf (k + j) at hpc
       subst hpc
-      have hw0 : w ≠ 0 := h0 fun c hc ↦ by
-        rw [hc] at hz
-        exact mem_of_allOf hcs (List.contains_iff_mem.1 hz)
       have vd : d1.regs.get64 r = BitVec.ofNat 64 w := (hm.regs r _ hr0).trans hdv
       have fin : ((j == i32) = true → n < 2 ^ 32 ∧ w < 2 ^ 32) → ∀ s' : MachineState, s'.pc = Host.addrOf (k + j + 1) ∧
           Match (A.envAt k g st.data) (afterDiv q (q + 1) lf.S) s'.data → Eventually (step1 Host.exe) R s' :=
@@ -157,6 +157,20 @@ theorem AtT.divWalk (hp : Placed code k) (hA : AtT k m0 A P g st) {cuts : List N
           (by rw [va, vd]; exact hq.trans hd.1.symm) (by rw [va, vd]; exact hr.trans hd.2.symm)) (fin fun he ↦ by
               rw [he] at hj2; cases hj2)
     | _ => rw [hs] at this; cases this
+
+omit [Host] in
+/-- **An edge of a walk**, from a leaf at a directive that is no stop's call. -/
+theorem _root_.ProverAsm.Layout.X64.Build.T.LeafIs.toEdge [Kraken.Labels] {lim : List (Nat × Nat × Nat)} {stp : Bool}
+    {tgt : Nat → Option Tgt} {lf : Leaf} (h : LeafIs A lim stp tgt lf) {t : Tgt}
+    (hs : lf.stop = .at t.e.B.i) (hn : stopSites.contains t.e.B.i = false) (ht : tgt t.e.B.i = some t) :
+    edgeT A lim t lf.S = true := by
+  rcases h with ⟨j, hj, hm, -, -⟩ | ⟨t', h', ht', hok⟩ | ⟨t', l, h', -⟩
+  · rw [← Stop.at.inj (hj.symm.trans hs), List.contains_iff_mem.2 hm] at hn
+    cases hn
+  · rw [← Stop.at.inj (h'.symm.trans hs), ht'] at ht
+    obtain rfl := Option.some.inj ht
+    exact hok
+  · rcases h' with h' | h' <;> rw [hs] at h' <;> cases h'
 
 end
 

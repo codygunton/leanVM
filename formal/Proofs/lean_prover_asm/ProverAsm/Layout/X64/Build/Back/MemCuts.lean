@@ -110,9 +110,10 @@ def colsG (σ : List (Nat × Sym)) : Bool := (List.range 4).all fun c ↦ σ.loo
 def fewB : SBool := .cmp .ult .W64 (.var 24) (.lit 2048)
 def thr2 : SBool := .cmp .ult .W64 (.bin .add .W64 (.var 85) (.var 84)) (.lit 2)
 
-/-- From 2126. -/
+/-- From 2126: a stop needs a window that is not as long as the memory. -/
 def chkM0 (lf : Leaf) : Bool :=
-  isStop lf || ((List.range 4).all (fun c ↦ lf.conds.contains (lenC c, false)) && writesWithin lf.S limF &&
+  (isStop lf && (List.range 4).any fun c ↦ lf.conds.contains (lenC c, true)) || ((List.range 4).all (fun c ↦
+      lf.conds.contains (lenC c, false)) && writesWithin lf.S limF &&
     ((lf.stop == .at 2164 && lf.conds.contains (bigC, false) && lf.conds.contains (noPage, false) &&
       (pB (σB { B := c2164 } lf.S) [] c2126 c2164 == 24) &&
         (σB { B := c2164 } lf.S).all (fun q ↦ decide (264 ≤ q.1)) && colsG (σB { B := c2164 } lf.S) &&
@@ -149,9 +150,15 @@ def idx4 : Sym := .bin .bzhi .W64 (.var 265) (.bin .and .W32 (.un (.zext .W8) .W
 /-- No page at hand. -/
 def zPage : SBool := .cmp .eq .W64 (.bin .and .W64 (.var 264) (.var 264)) (.lit 0)
 
-/-- To a cell. -/
+/-- The cell's place in its page is past the page's end; its count is past `g_powers`. -/
+def offP : Sym := .bin .bzhi .W64 (.var 265) (.lit 16)
+def pastP : SBool := .and (.not (.cmp .ult .W64 offP (.lit 65535))) (.not (.cmp .eq .W64 offP (.lit 65535)))
+def overP : SBool := .or (.cmp .ult .W64 (.var 26) (.load 24 24 4)) (.cmp .eq .W64 (.var 26) (.load 24 24 4))
+
+/-- To a cell, or an exit that the page's length excludes. -/
 def chkM3 (lf : Leaf) : Bool :=
-  isStop lf || (lf.stop == .at 2361 && writesWithin lf.S limF && (pB (σB { B := c2361 } lf.S) [] c2348 c2361 == 24) &&
+  lf.conds.contains (pastP, true) || (lf.stop == .at 2361 && writesWithin lf.S limF && (pB (σB { B := c2361 } lf.S) []
+      c2348 c2361 == 24) &&
     (σB { B := c2361 } lf.S).all (fun q ↦ decide (264 ≤ q.1)) && [264, 265, 267, 268, 269, 270, 271, 272, 273, 274,
     275].all
       (sameG (σB { B := c2361 } lf.S)) &&
@@ -159,9 +166,10 @@ def chkM3 (lf : Leaf) : Bool :=
       (lf.conds.contains (zPage, false) && (σB { B := c2361 } lf.S).lookup 266 ==
         some (.bin .add .W64 (.var 264) (.bin .shl .W64 (.bin .bzhi .W64 (.var 265) (.lit 16)) (.lit 5))))))
 
-/-- A cell's writes. -/
+/-- A cell's writes, or an exit that the count's bound excludes. -/
 def chkM4 (lf : Leaf) : Bool :=
-  isStop lf || (oldTo 264 c2361 tgt4 lf && lf.stop == .at 2379 && writesWithin lf.S lim4 && [264, 265, 268, 269, 270,
+  lf.conds.contains (overP, true) || (oldTo 264 c2361 tgt4 lf && lf.stop == .at 2379 && writesWithin lf.S lim4 &&
+      [264, 265, 268, 269, 270,
       271].all
     (sameG (σB { B := c2379 } lf.S)) &&
     (List.range 4).all fun c ↦ (List.range 8).all fun i ↦ findWrite (26 + c) i lf.S.mem == some
