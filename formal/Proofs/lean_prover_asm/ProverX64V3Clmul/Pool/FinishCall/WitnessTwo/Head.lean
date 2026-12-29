@@ -73,7 +73,7 @@ theorem head_branch (hL : L ≤ 65) (hp : Placed code k) (ht : addrOf topologyLa
     (hpc : st.pc = Host.addrOf (k + 3625)) (hrsp : reg st.data .rsp = (F L).R) (hmem : st.data.dmem = (F L).d) :
     Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ (reg st'.data .rbx = BitVec.ofNat 64 (F L).nT ∧
       ((st'.pc = Host.addrOf (k + 3735) ∧ 2 ≤ (F L).nT) ∨ (st'.pc = Host.addrOf (k + 3839) ∧ (F L).nT < 2)))) st := by
-  refine (Fix.head_spec hp hpc hrsp (by rw [hmem]; exact headPre hL ht)).bind fun st1 h1 ↦ ?_
+  refine (Fix.head_spec (Stp := AtAllocFailure) hp hpc hrsp (by rw [hmem]; exact headPre hL ht)).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨hpc1, H⟩
   · exact .done _ (.inl h1)
   have hn : (F L).nT < 2 ^ 64 := by

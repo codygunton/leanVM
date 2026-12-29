@@ -1,7 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
 public import Bridge.ProverAsm.Statement.Prove
-public import ProverX64V3Clmul.Runtime.GrowthAlloc
 public import ProverX64V3Clmul.Trace.Append.Body.Out
 public import ProverX64V3Clmul.Trace.Append.Body.MulLoop
 public import ProverX64V3Clmul.Trace.Append.Body.TblEnt
@@ -31,8 +31,8 @@ end (`PoolWay.of_loop`).
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
 open ProverAsm.Statement (AtAllocFailure)
-open ProverAsm.Runtime.X64.GrowOneAlloc (GrowOneAllocFor)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Trace
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -1001,11 +1001,11 @@ theorem append_mulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd 
 
 /-- **The `MUL` table's tasks' loop** (x86-64): from `MulStartAt` at `m0` and `σL`, under `grow_one`'s contract, `part_loop` with
 `mul_loopCode` runs the loop to its end (`MulEndAt` at the same `m0` and `σL`, with `PoolWay` for two threads or more) or a stop
-entry (`AtAllocFailure`). -/
-theorem append_mulTasks_at (hcode : Placed code K0) (hgrow : GrowOneAllocFor eventGrowOneSym 32 8 rt S)
+entry (`Stp`). -/
+theorem append_mulTasks_at {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S)
     (h : AppendCallSite rt S Sw Sd C m) {m0 : MachineData} {σL : RtState} {l : Nat → BitVec 64 × Nat} {st : MachineState}
     (hs : MulStartAt K0 rt S C m m0 σL l st) :
-    Eventually (step1 Host.exe) (fun st' ↦ MulEndAt K0 rt S C m m0 σL l st' ∨ AtAllocFailure st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ MulEndAt K0 rt S C m m0 σL l st' ∨ Stp st') st := by
   obtain ⟨hy, hcut, hhdr, -, g, hw⟩ := hs
   have fin : ∀ st', TEnd .mul (K0 + b129Offset) rt S m0 σL m0.dmem C.F (mulK C) (fun _ ↦ False) [] (C.Q .mul)
       (C.start .mul) C.it C.sf st' → MulEndAt K0 rt S C m m0 σL l st' := fun st' ht ↦
@@ -1013,15 +1013,15 @@ theorem append_mulTasks_at (hcode : Placed code K0) (hgrow : GrowOneAllocFor eve
       obtain ⟨-, σ, hv, hl, -⟩ := ht
       exact ⟨σ, PoolWay.of_loop h hT (hw hT).1 hl⟩⟩
   rcases hcut with hcut | hcut
-  · exact (part_loop mul_loopCode (mulTSeg_placed hcode) hy hgrow _ 0 rfl st hcut).mono fun st' h' ↦ h'.imp_left (fin st')
+  · exact (part_loop (Stp := Stp) mul_loopCode (mulTSeg_placed hcode) hy hgrow _ 0 rfl st hcut).mono fun st' h' ↦ h'.imp_left (fin st')
   · exact .done _ (.inl (fin st hcut))
 
 /-- **The `MUL` table's tasks' loop** (x86-64): from `MulStart` to `MulEnd` or a stop entry (`append_mulTasks_at`). -/
-theorem append_mulTasks (hcode : Placed code K0) (hgrow : GrowOneAllocFor eventGrowOneSym 32 8 rt S)
+theorem append_mulTasks {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S)
     (h : AppendCallSite rt S Sw Sd C m) {st : MachineState} (hs : MulStart K0 rt S C m st) :
-    Eventually (step1 Host.exe) (fun st' ↦ MulEnd K0 rt S C m st' ∨ AtAllocFailure st') st :=
+    Eventually (step1 Host.exe) (fun st' ↦ MulEnd K0 rt S C m st' ∨ Stp st') st :=
   let ⟨m0, σL, hs'⟩ := hs
-  (append_mulTasks_at hcode hgrow h hs').mono fun _ h' ↦ h'.imp_left fun h1 ↦ ⟨m0, σL, h1⟩
+  (append_mulTasks_at (Stp := Stp) hcode hgrow h hs').mono fun _ h' ↦ h'.imp_left fun h1 ↦ ⟨m0, σL, h1⟩
 
 end
 

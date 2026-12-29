@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
 public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Trace.Append.Body.CopyXor
 public import ProverX64V3Clmul.Trace.Append.Body.Resized
@@ -18,6 +19,7 @@ R12. The copy gives no value to R12 and needs none: neither `AtResized` nor `AtC
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
 open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
@@ -161,11 +163,11 @@ theorem Resized.toCopied (r : Resized K0 rt S C m dS σT hv dT σ hc cp st) (h :
 
 /-- **`RowSet::append` collects the `XOR` table's chunks' pointers** (x86-64): from the resize's end (`AtResized`), for a call with
 `AppendCallPre`, the pinned code, placed at `K0`, reaches the job (`AtCopied`), both with a chunk, through the copy, and with none,
-where it is already; or an allocation failure's entry (`AtAllocFailure`: `dst`'s allocation fails). Its only callee is `malloc`, whose contract `hmal` is
+where it is already; or an allocation failure's entry (`Stp`: `dst`'s allocation fails). Its only callee is `malloc`, whose contract `hmal` is
 the one that `append_resize` takes. -/
-theorem append_copy (hcode : Placed code K0) (hmal : MallocSpec rt S) (h : AppendCallPre rt S Sw Sd C m) {st : MachineState}
+theorem append_copy {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hmal : MallocSpec rt S) (h : AppendCallPre rt S Sw Sd C m) {st : MachineState}
     (hs : AtResized K0 rt S C m st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtCopied K0 rt S C m st' ∨ AtAllocFailure st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtCopied K0 rt S C m st' ∨ Stp st') st := by
   obtain ⟨dS, σT, hv, dT, σ, hc, cp, r⟩ := hs
   rcases r.cut with ⟨hpc, h0, hrbp, hr13⟩ | ⟨hpc, h0, hrax, hr13⟩
   · have hT := xorTab_at hcode
@@ -174,7 +176,7 @@ theorem append_copy (hcode : Placed code K0) (hmal : MallocSpec rt S) (h : Appen
     have hry : RHyp S (rszCtx C m σT dT).F ((C.ghost m.dmem).Krd .xor) (rszCtx C m σT dT).hb :=
       ⟨hy.frame, hy.got, ht.gotHdr, ht.hdrNw, fun q hq ↦ hy.keepLow q (hy.zKeep q (ht.zHdr q hq)),
         fun q hq ↦ hy.keepLow q (hy.zKeep q (ht.zKr q hq)), ht.keepHdr⟩
-    refine (copy_spec xor_copyOk hT.seg hT.fail2 hmal hry
+    refine (copy_spec (Stp := Stp) xor_copyOk hT.seg hT.fail2 hmal hry
       ⟨hpc, h0, σ, hc, cp, r.rsz, r.frame.rsp, r.frame.df, hrbp, hr13⟩).mono fun st' h' ↦ h'.imp_left ?_
     rintro ⟨dp, hpc', σ', hc', cp', hcs, hrsp', hdf', hrax', hr13', -, -⟩
     exact ⟨dS, σT, hv, dT, σ', hc', cp', dp, r.toCopied h hcs.ast hcs.dstOk' hrsp' hdf' hpc' hrax' hr13'⟩

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
 public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Pool.FinishCall.Copy
 public import ProverX64V3Clmul.Pool.FinishCall.FinCtx
@@ -20,6 +21,7 @@ the run's state (`rs`: the counts' address `tot` at `32`, their count `P` at `40
 
 namespace ProverX64V3Clmul.Pool.FinishCall.Cnt
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
 open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverX64V3Clmul.Execute.SegmentsRun
@@ -215,17 +217,17 @@ theorem cNone_eval {R base : BitVec 64} {L : Nat} {m : MachineData} {rs : List (
 
 /-- **The count pass's head** (`L608`, `3849`): `IN_TASK` cleared; the buffer of the count arrays'
 addresses allocated (none for no output) and filled, to `L636` (`CHead`); or `handle_alloc_error`. -/
-theorem cnt_head (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sa : Nat}
+theorem cnt_head {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sa : Nat}
     (halloc : RustAllocSpec rt Sa) {R it cell base rs tot : BitVec 64} {seg : Nat → BitVec 64}
     {L P T : Nat} {σ : RtState} {tbs : Nat → BitVec 64} {off : Nat} {lines : Nat → BitVec 64 × Nat}
     {d : DataMem} (h : CntSite rt S Sa R it cell base rs tot seg L P T σ tbs off lines d)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3849)) (hd : st.data.dmem = d)
     (hrsp : reg st.data .rsp = R) (hrax : reg st.data .rax = it) (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ CHead k rt Sa R it base L σ d st st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ CHead k rt Sa R it base L σ d st st') st := by
   subst hd
   have hF := h.frame
   have hsa := h.sa
-  refine (Eventually.dfKept hdk (Q := fun st' ↦ AtAllocFailure st' ∨
+  refine (Eventually.dfKept hdk (Q := fun st' ↦ Stp st' ∨
     (st'.data.df = false → CHead k rt Sa R it base L σ st.data.dmem st st')) ?_).mono
       fun s ⟨hs, hsdf⟩ ↦ hs.imp id fun hc ↦ hc (hsdf.trans hdf)
   have hfm : Mapped st.data.dmem (R - 8#64) 2456 := fun i hi ↦ (h.lowOk _ (hF.frame_stk hi)).1
@@ -433,7 +435,7 @@ theorem cnt_head (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sa : Nat}
         hnotb it hitm h.itOwn,
         hfw (by decide) (by decide) h.wL, hfw (by decide) (by decide) h.wBase,
         hfw (by decide) (by decide) h.wIt⟩
-    refine (copy_spec hp (hpc2.trans rfl) hrsp2' (Nat.pos_of_ne_zero hL0) hctx hfm2 hfnw
+    refine (copy_spec (Stp := Stp) hp (hpc2.trans rfl) hrsp2' (Nat.pos_of_ne_zero hL0) hctx hfm2 hfnw
       (hfw (by decide) (by decide) h.wL) (hfw (by decide) (by decide) h.wBase) hL55).mono
       fun s hs ↦ hs.imp id fun ⟨hb0, hce⟩ hdfs ↦ ?_
     unfold CopyEnd at hce

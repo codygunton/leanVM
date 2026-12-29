@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
 public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Pool.FinishCall.Steps
 
@@ -19,6 +20,7 @@ memory with the parts: a live block, `Born`, not the runtime's and apart from `s
 
 namespace ProverX64V3Clmul.Pool.FinishCall
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
 open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier
@@ -665,13 +667,13 @@ open ProverX64V3Clmul.Trace (add_apply mul_apply add_ofNat_apply ofNat_toNat' ad
 /-- **The parts** (`L739`, `4613`, to `RowSet::append`'s call site, `4663`) for some output:
 `__rust_alloc(24 L, 8)`, a null block to `handle_error` (a stop), the pairs (`parts_pairs`) for two
 outputs or more, the last entry alone for one (`parts_last`). -/
-theorem parts_spec (hp : Placed code k) (hdk : DfKept) (h : SFix rt C) {Sa : Nat} (pf : PFix C Sa)
+theorem parts_spec {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed code k) (hdk : DfKept) (h : SFix rt C) {Sa : Nat} (pf : PFix C Sa)
     (halloc : RustAllocSpec rt Sa) (hL0 : 0 < C.L) {st : MachineState}
     (hd : StepsDone k rt C st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       (st'.data.df = false ∧ ∃ σ hh pp, FillEnd k rt C σ hh pp st')) st := by
   obtain ⟨hpc, hrsp, hdf, σ, hh, hs⟩ := hd
-  refine (Eventually.dfKept hdk (Q := fun st' ↦ AtAllocFailure st' ∨ ∃ σ hh pp, FillEnd k rt C σ hh pp st') ?_).mono
+  refine (Eventually.dfKept hdk (Q := fun st' ↦ Stp st' ∨ ∃ σ hh pp, FillEnd k rt C σ hh pp st') ?_).mono
     fun s ⟨hs', hsdf⟩ ↦ hs'.imp id fun hc ↦ ⟨hsdf.trans hdf, hc⟩
   have hF := h.frame
   have hfb := hF.fb
@@ -803,7 +805,7 @@ theorem parts_spec (hp : Placed code k) (hdk : DfKept) (h : SFix rt C) {Sa : Nat
       match_ofMachine_ro ⟨rfl, trivial⟩ ⟨renv_rsp hrsp3, trivial⟩ trivial trivial trivial
     refine walk_then hp tE_eq hwf3 (by walk_ret) hpc3 hm3' ⟨?_, trivial⟩
     rintro st4 ⟨-, -, hpc4, -⟩
-    exact .done _ (.inl ⟨_, by decide, hpc4⟩)
+    exact .done _ (.inl (AllocEnds.alloc ⟨_, by decide, hpc4⟩))
   · -- Two outputs or more: the pairs.
     rintro st3 ⟨hm3, ⟨hc1, hc2, -⟩, hpc3⟩
     rw [c_null] at hc2

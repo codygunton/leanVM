@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
 public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Trace.Append.Body.MalCommon
 public import ProverX64V3Clmul.Trace.Append.Body.MulCopy
@@ -27,6 +28,7 @@ loop's head `.LBB507_117`, 26; `malloc`'s return, 30; the copy's start `.LBB507_
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
 open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
@@ -111,8 +113,8 @@ theorem _root_.ProverX64V3Clmul.Trace.Append.Tab.RszOk.as [Host] {T : Tab} (h : 
   cbPos := h.cbPos
 
 /-- A table's failed allocation ends at a stop, from its walk. -/
-theorem _root_.ProverX64V3Clmul.Trace.Append.Tab.RszOk.failStops [Host] {T : Tab} (h : T.RszOk) {k1 : Nat} (hp1 : Placed T.fail k1) :
-    FailStops T := fun h1 h2 h3 h4 ↦ fail_stop h.fail rfl h.lFail hp1 h1 h2 h3 h4
+theorem _root_.ProverX64V3Clmul.Trace.Append.Tab.RszOk.failStops [Host] {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} (h : T.RszOk) {k1 : Nat} (hp1 : Placed T.fail k1) :
+    FailStops Stp T := fun h1 h2 h3 h4 ↦ fail_stop (Stp := Stp) h.fail rfl h.lFail hp1 h1 h2 h3 h4
 
 end
 
@@ -235,16 +237,16 @@ omit [Host] in
 theorem mulMalOk : MalOk mulTab := ⟨fun L hL ↦ by rw [List.mem_singleton.mp hL]; decide +kernel, mulPostLeaves⟩
 
 /-- **A table's allocation loop**, from chunk `j`: the chunks allocated, at the copy's start, R12 kept; or a stop. -/
-theorem tab_mal_loop {T : Tab} {Y : RszLay} (hR : RszAs T Y) (hfail : FailStops T) {k : Nat} (hp : Placed T.seg k)
+theorem tab_mal_loop {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} {Y : RszLay} (hR : RszAs T Y) (hfail : FailStops Stp T) {k : Nat} (hp : Placed T.seg k)
     {rt : Runtime} {S : Nat}
     (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) (hx : RFacts T X) {j : Nat} {st : MachineState}
     (h : MLoopAt Y.c Y.iLp k rt S m0 K X j st) {w : BitVec 64} (hw : reg (Y.c.view st.data) .r12 = w) :
     Eventually (step1 Host.exe) (fun st' ↦ (MEndAt Y.c Y.cc.dst k rt S m0 K X st' ∧ reg (Y.c.view st'.data) .r12 = w) ∨
-      AtAllocFailure st') st :=
+      Stp st') st :=
   have ⟨_, w1, l1⟩ := hR.mal
   have ⟨_, w2, l2⟩ := hR.malPost
-  mal_loopR hR.abiC hp w1 l1 w2 l2 hfail hR.cb64 hR.cbPos hmal hy hx _ j rfl st h hw
+  mal_loopR (Stp := Stp) hR.abiC hp w1 l1 w2 l2 hfail hR.cb64 hR.cbPos hmal hy hx _ j rfl st h hw
 
 end
 

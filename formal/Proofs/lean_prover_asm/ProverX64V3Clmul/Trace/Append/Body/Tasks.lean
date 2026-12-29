@@ -1,7 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
 public import Bridge.ProverAsm.Statement.Prove
-public import ProverX64V3Clmul.Runtime.GrowthAlloc
 public import ProverX64V3Clmul.Trace.Append.Body.Loop
 public import ProverX64V3Clmul.Trace.Append.Body.Dispatch
 -- `PartsBytes` is not exposed.
@@ -25,8 +25,8 @@ keep less of the runtime (`Trace.Append.LoopRt`).
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
 open ProverAsm.Statement (AtAllocFailure)
-open ProverAsm.Runtime.X64.GrowOneAlloc (GrowOneAllocFor)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -622,10 +622,10 @@ theorem out_spec (hp : Placed seg k) (hy : THyp t.H S m0 F K Z B Q start)
     · exact doneAt_after_frame hy hdone hl hfr.le hm' hwf hb0 e2p.1
 /-- **The chunks' head**: with room in the tasks' `Vec`, to the body; full, through `grow_one` (or to
 one of its stops) to the body with the `Vec` grown. -/
-theorem head_spec (hp : Placed seg k) (hy : THyp t.H S m0 F K Z B Q start)
-    (hgrow : GrowOneAllocFor eventGrowOneSym 32 8 rt S) {p c : Nat} {st : MachineState}
+theorem head_spec {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed seg k) (hy : THyp t.H S m0 F K Z B Q start)
+    (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S) {p c : Nat} {st : MachineState}
     (h : THead t k rt S m0 σL dS F K Z B Q start tls sf p c st) :
-    Eventually (step1 Host.exe) (fun st' ↦ TBody t k rt S m0 σL dS F K Z B Q start tls sf p c st' ∨ AtAllocFailure st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ TBody t k rt S m0 σL dS F K Z B Q start tls sf p c st' ∨ Stp st') st := by
   obtain ⟨hpc, hpP, hcn, σ, hv, hl, hfr, hrg, hdone⟩ := h
   obtain ⟨L0, L1, hw, ⟨e0c, e0s, e0m, e0sp, e0r⟩, e1c, e1s, e1w, e1sp, e1di, e1no, e1r⟩ := W.head
   obtain ⟨P0, hwp, p0s, p0m, p0sp, p0ax, p0r⟩ := W.post
@@ -983,17 +983,17 @@ theorem body_spec (hp : Placed seg k) (hy : THyp t.H S m0 F K Z B Q start)
 /-! ## The loops -/
 
 /-- **The chunks' loop** of part `p`, from chunk `c`: to the next part, or the end, or a stop. -/
-theorem chunk_loop (hp : Placed seg k) (hy : THyp t.H S m0 F K Z B Q start)
-    (hgrow : GrowOneAllocFor eventGrowOneSym 32 8 rt S) {p : Nat} :
+theorem chunk_loop {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed seg k) (hy : THyp t.H S m0 F K Z B Q start)
+    (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S) {p : Nat} :
     ∀ j c, Q.nc p - c = j → ∀ st, THead t k rt S m0 σL dS F K Z B Q start tls sf p c st →
       Eventually (step1 Host.exe) (fun st' ↦ (if p + 1 = Q.P then TEnd t k rt S m0 σL dS F K Z B Q start tls sf st'
-        else TOut t k rt S m0 σL dS F K Z B Q start tls sf (p + 1) st') ∨ AtAllocFailure st') st := by
+        else TOut t k rt S m0 σL dS F K Z B Q start tls sf (p + 1) st') ∨ Stp st') st := by
   intro j
   induction j with
   | zero => intro c hj st h; exact absurd h.2.2.1 (by omega)
   | succ j ih =>
     intro c hj st h
-    refine Eventually.bind (head_spec W hp hy hgrow h) fun st1 h1 ↦ ?_
+    refine Eventually.bind (head_spec (Stp := Stp) W hp hy hgrow h) fun st1 h1 ↦ ?_
     rcases h1 with h1 | h1
     · refine Eventually.bind (body_spec W hp hy h1) fun st2 h2 ↦ ?_
       by_cases hc : c + 1 = Q.nc p
@@ -1004,10 +1004,10 @@ theorem chunk_loop (hp : Placed seg k) (hy : THyp t.H S m0 F K Z B Q start)
     · exact .done _ (.inr h1)
 
 /-- **The parts' loop**, from part `p`: to the end, or a stop. -/
-theorem part_loop (hp : Placed seg k) (hy : THyp t.H S m0 F K Z B Q start)
-    (hgrow : GrowOneAllocFor eventGrowOneSym 32 8 rt S) :
+theorem part_loop {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed seg k) (hy : THyp t.H S m0 F K Z B Q start)
+    (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S) :
     ∀ j p, Q.P - p = j → ∀ st, TOut t k rt S m0 σL dS F K Z B Q start tls sf p st →
-      Eventually (step1 Host.exe) (fun st' ↦ TEnd t k rt S m0 σL dS F K Z B Q start tls sf st' ∨ AtAllocFailure st') st := by
+      Eventually (step1 Host.exe) (fun st' ↦ TEnd t k rt S m0 σL dS F K Z B Q start tls sf st' ∨ Stp st') st := by
   intro j
   induction j with
   | zero => intro p hj st h; exact absurd h.2.1 (by omega)
@@ -1015,7 +1015,7 @@ theorem part_loop (hp : Placed seg k) (hy : THyp t.H S m0 F K Z B Q start)
     intro p hj st h
     have next : ∀ st', (if p + 1 = Q.P then TEnd t k rt S m0 σL dS F K Z B Q start tls sf st'
         else TOut t k rt S m0 σL dS F K Z B Q start tls sf (p + 1) st') →
-        Eventually (step1 Host.exe) (fun st' ↦ TEnd t k rt S m0 σL dS F K Z B Q start tls sf st' ∨ AtAllocFailure st') st' :=
+        Eventually (step1 Host.exe) (fun st' ↦ TEnd t k rt S m0 σL dS F K Z B Q start tls sf st' ∨ Stp st') st' :=
       fun st' h' ↦ by
         by_cases hl : p + 1 = Q.P
         · simp only [hl, ↓reduceIte] at h'
@@ -1025,7 +1025,7 @@ theorem part_loop (hp : Placed seg k) (hy : THyp t.H S m0 F K Z B Q start)
     refine Eventually.bind (out_spec W hp hy h) fun st1 h1 ↦ ?_
     rcases h1 with h1 | h1
     · exact next st1 h1
-    · refine Eventually.bind (chunk_loop W hp hy hgrow _ 0 rfl st1 h1) fun st2 h2 ↦ ?_
+    · refine Eventually.bind (chunk_loop (Stp := Stp) W hp hy hgrow _ 0 rfl st1 h1) fun st2 h2 ↦ ?_
       rcases h2 with h2 | h2
       · exact next st2 h2
       · exact .done _ (.inr h2)
@@ -1055,14 +1055,14 @@ theorem PSaved.of_same {F : BitVec 64} {d d' : DataMem} (h : PSaved F m d)
 
 /-- **`RowSet::append`'s `XOR` tasks** (x86-64): from the body's first cut (`AtStart`), for a call with `AppendCallPre`, the
 pinned code, placed at `K0`, reaches the end of the `XOR` table's tasks' loop with the tasks of all the parts' chunks
-(`AtTasksEnd`), or an allocation failure's entry (`AtAllocFailure`: `grow_one`'s allocation fails).
+(`AtTasksEnd`), or an allocation failure's entry (`Stp`: `grow_one`'s allocation fails).
 
 `hgrow` is the contract of the `grow_one` that the loop calls; `GrowOneCopies.event_spec` proves it from the placement
 of the pinned copy and `finish_grow`'s contract at `Sf` bytes of stack, `Sf + 48 ≤ S`; `FinishGrow.fg_spec` proves that one from
 its placement and `malloc`'s and `realloc`'s contracts at `Sr` bytes, `Sr + 80 ≤ Sf`. So `S` must be at least `Sr + 128`. -/
-theorem append_tasks (hcode : Placed code K0) (hgrow : GrowOneAllocFor eventGrowOneSym 32 8 rt S)
+theorem append_tasks {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S)
     (h : AppendCallPre rt S Sw Sd C m) {st : MachineState} (hs : AtStart K0 rt S C m st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtTasksEnd K0 rt S C m st' ∨ AtAllocFailure st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtTasksEnd K0 rt S C m st' ∨ Stp st') st := by
   obtain ⟨hcut, hsv, -, -, hso⟩ := hs
   -- The saved registers at the loop's end: their bytes are none that the loop changes.
   have fin : ∀ st', TEnd .xor (K0 + b0Offset) rt S m C.σ st.data.dmem C.F ((C.ghost m.dmem).Kd .xor)
@@ -1077,7 +1077,7 @@ theorem append_tasks (hcode : Placed code K0) (hgrow : GrowOneAllocFor eventGrow
     have h2 := (low_nums h.frameFit hlw).2
     omega
   rcases hcut with hcut | hcut
-  · exact (part_loop xor_loopCode (xorTSeg_placed hcode) ((append_call_pre h).thyp .xor) hgrow _ 0 rfl st hcut).mono
+  · exact (part_loop (Stp := Stp) xor_loopCode (xorTSeg_placed hcode) ((append_call_pre h).thyp .xor) hgrow _ 0 rfl st hcut).mono
       fun st' h' ↦ h'.imp_left (fin st')
   · exact .done _ (.inl (fin st hcut))
 

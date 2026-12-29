@@ -1,7 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
 public import Bridge.ProverAsm.Statement.Prove
-public import ProverX64V3Clmul.Runtime.GrowthAlloc
 public import ProverX64V3Clmul.Trace.Append.Body.MulInline
 
 /-!
@@ -26,9 +26,8 @@ WHAT IS NOT HERE. From directive 44 on: `dst`'s and the tasks' frees (`.LBB507_2
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
 open ProverAsm.Statement (AtAllocFailure)
-open ProverX64V3Clmul.Runtime (ReserveAllocFor)
-open ProverAsm.Runtime.X64.GrowOneAlloc (GrowOneAllocFor)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Trace
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -173,13 +172,13 @@ after the `XOR` table's inline dispatch and frees (`AtXDropped`), for a call wit
 words and `IN_TASK`'s test, then with fewer than two tasks or threads every task's rows written, `IN_TASK` cleared, the chunks'
 lengths and the table's length set, to the test before `dst`'s `free` (`AtMCleared`, for the loop's start `st` and the
 entry's lines); or `POOL`'s test (`MPool`, the pooled path's opening, an end cut); or a stop. -/
-theorem mul_xdropped_clear (hcode : Placed code K0) (hgrow : GrowOneAllocFor eventGrowOneSym 32 8 rt S)
-    (hmal : MallocSpec rt S) (hres : ReserveAllocFor coreReserveSym 24 8 rt S) (h : AppendCallSite rt S Sw Sd C m)
+theorem mul_xdropped_clear {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S)
+    (hmal : MallocSpec rt S) (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) (h : AppendCallSite rt S Sw Sd C m)
     {st : MachineState} (hs : AtXDropped K0 rt S C m st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtMCleared K0 rt S C m st.data C.lines st' ∨
-      (∃ σT d0, MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st') ∨ AtAllocFailure st') st := by
+      (∃ σT d0, MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st') ∨ Stp st') st := by
   refine (append_mulStart_at hcode h hs).bind fun st0 ⟨σL, h0, hown⟩ ↦ ?_
-  refine (mul_start_pub hcode hgrow hmal hres h h0 hown hs.inTask).bind fun st1 h1 ↦ ?_
+  refine (mul_start_pub (Stp := Stp) hcode hgrow hmal hres h h0 hown hs.inTask).bind fun st1 h1 ↦ ?_
   rcases h1 with ⟨σT, d0, hv, hE, h1 | h1⟩ | h1
   · exact (MInline.clear hcode h.toAppendCallPre hE h1).mono fun _ h' ↦ .inl h'
   · exact .done _ (.inr (.inl ⟨σT, d0, h1⟩))

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
 public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Pool.FinishCall.CntPre
 public import ProverX64V3Clmul.Pool.FinishCounts.Local
@@ -20,6 +21,7 @@ dispatches of `finish`, so the pool's facts are carried over it from its post, n
 
 namespace ProverX64V3Clmul.Pool.FinishCall
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
 open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverX64V3Clmul.Execute.SegmentsRun (code)
@@ -447,7 +449,7 @@ theorem load_it (hp : NativeRustcX64.Placed code k) (h : F.PassCtx rt) {a z : Na
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]), hm'.df, hm'.dmem_eq_ro hwf hS.2.2⟩
 
 /-- **The count pass of `finish`.** From `L608` (directive `3847`) in the pinned `segments::run`, RSP the frame's address, the direction flag clear, the
-code reaches an allocation failure's entry (`AtAllocFailure`), or `L731` (`4567`) with `CntOut` for some state of the runtime and buffer, the lines of the workers'
+code reaches an allocation failure's entry (`Stp`), or `L731` (`4567`) with `CntOut` for some state of the runtime and buffer, the lines of the workers'
 scratches the same, RSP the frame's address, RAX `IN_TASK`'s, the direction flag clear. `F.d` is `L608`'s memory here: for the state after the first
 pass, take the context `F.move` (`FixOut.ctx`, `CntPre.at`).
 
@@ -458,17 +460,17 @@ Premises:
 - `hd`: the pool's one contract on the machine, at this thread's `WORKER_ID` and the stack `F.Sd`;
 - `h56`, `hbud`: that stack holds the trampoline's 56 bytes, and a call of the runtime;
 - `h`, `hc`: `L608`'s memory. -/
-theorem count_pass (hp : NativeRustcX64.Placed code k) (hpC : NativeRustcX64.Placed Execute.FinishClosure2Closure0.code kc) (hdk : DfKept)
+theorem count_pass {Stp : MachineState → Prop} [AllocEnds Stp] (hp : NativeRustcX64.Placed code k) (hpC : NativeRustcX64.Placed Execute.FinishClosure2Closure0.code kc) (hdk : DfKept)
     (halloc : RustAllocSpec rt F.Sa) (hd : ClaimDrains rt F.Sd F.cell F.off) (h56 : 56 ≤ F.Sd) (hbud : rt.budget ≤ F.Sd) (h : F.PassCtx rt)
     (hc : F.CntIn rs) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3847)) (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false)
     (hmem : st.data.dmem = F.d) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ (st'.pc = Host.addrOf (k + 4567) ∧ reg st'.data .rsp = F.R ∧ reg st'.data .rax = F.it ∧
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ (st'.pc = Host.addrOf (k + 4567) ∧ reg st'.data .rsp = F.R ∧ reg st'.data .rax = F.it ∧
       st'.data.df = false ∧ ∃ σ2 l2 b, F.CntOut rt F.σ F.lines F.d σ2 l2 st'.data.dmem b ∧ F.SameLines l2)) st := by
   have hS := hc.site h
   have hF := h.stack.frame
   refine (load_it hp h Cnt.cS_eq Cnt.cS_S hpc hrsp (fun i hi ↦ by rw [hmem]; exact (h.stk_off (hF.frame_stk hi)).1) (by rw [hmem]; exact hc.wIt)).bind
     fun st1 ⟨hpc1, hrsp1, hrax1, hdf1, hm1⟩ ↦ ?_
-  refine (Cnt.cnt_head hp hdk halloc hS hpc1 (hm1.trans hmem) hrsp1 hrax1 (hdf1.trans hdf)).bind fun st2 h2 ↦ ?_
+  refine (Cnt.cnt_head (Stp := Stp) hp hdk halloc hS hpc1 (hm1.trans hmem) hrsp1 hrax1 (hdf1.trans hdf)).bind fun st2 h2 ↦ ?_
   rcases h2 with h2 | hH
   · exact .done _ (.inl h2)
   refine (Cnt.cnt_chain hp hS hH).bind fun st3 ⟨hbr, hdf3, hO⟩ ↦ ?_

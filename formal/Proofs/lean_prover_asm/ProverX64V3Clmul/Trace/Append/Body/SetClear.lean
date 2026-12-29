@@ -1,7 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
 public import Bridge.ProverAsm.Statement.Prove
-public import ProverX64V3Clmul.Runtime.GrowthAlloc
 public import ProverX64V3Clmul.Trace.Append.Body.SetInline
 
 /-!
@@ -25,8 +25,8 @@ tables' directive 44; the `SET` table's are one directive earlier.
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
 open ProverAsm.Statement (AtAllocFailure)
-open ProverX64V3Clmul.Runtime (ReserveAllocFor)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Trace
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -212,13 +212,13 @@ for a call with `AppendCallSite`, the pinned code placed at `K0`, under `malloc`
 resize, the copy, the job's head, `IN_TASK`'s test and set, then with fewer than two tasks or threads every task's rows written,
 `IN_TASK` cleared, the chunks' lengths and the table's length set, to the test before `dst`'s `free` (`AtSCleared`); or `POOL`'s
 test (`SPool`, an end cut), with two threads or more `PoolWay` at the job's runtime; or a stop. -/
-theorem set_end_clear (hcode : Placed code K0) (hmal : MallocSpec rt S)
-    (hres : ReserveAllocFor coreReserveSym 24 8 rt S) (h : AppendCallSite rt S Sw Sd C m) {m0 : MachineData}
+theorem set_end_clear {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hmal : MallocSpec rt S)
+    (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) (h : AppendCallSite rt S Sw Sd C m) {m0 : MachineData}
     {σL : RtState} {l : Nat → BitVec 64 × Nat} {st : MachineState} (hE : SetEndAt K0 rt S C m m0 σL l st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtSCleared K0 rt S C m m0 l st' ∨
       (∃ σT d0 σ, SPool K0 rt S m (setKr C m) (tblCtx C .set σT d0) C.T σ st' ∧
-        (2 ≤ C.T → PoolWay rt C m σ l st'.data.dmem)) ∨ AtAllocFailure st') st := by
-  obtain ⟨σT, hv, hl, hfr, hdone, hw⟩ := set_end_pub hcode hmal hres h hE
+        (2 ≤ C.T → PoolWay rt C m σ l st'.data.dmem)) ∨ Stp st') st := by
+  obtain ⟨σT, hv, hl, hfr, hdone, hw⟩ := set_end_pub (Stp := Stp) hcode hmal hres h hE
   refine hw.bind fun st1 h1 ↦ ?_
   rcases h1 with ⟨σ, h1 | h1, hway⟩ | h1
   · exact (h1.clear hcode h.toAppendCallPre (hE.loopEnd hl hfr hdone)).mono fun _ h' ↦ .inl h'

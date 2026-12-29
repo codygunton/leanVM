@@ -1,7 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
 public import Bridge.ProverAsm.Statement.Prove
-public import ProverX64V3Clmul.Runtime.GrowthAlloc
 public import ProverX64V3Clmul.Trace.Append.Body.MulDrop
 public import ProverX64V3Clmul.Trace.Append.Body.TabEntry
 
@@ -33,9 +33,8 @@ the runtime's at `σL`.
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
 open ProverAsm.Statement (AtAllocFailure)
-open ProverX64V3Clmul.Runtime (ReserveAllocFor)
-open ProverAsm.Runtime.X64.GrowOneAlloc (GrowOneAllocFor)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Trace
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -111,11 +110,11 @@ theorem append_setStart_at (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
 
 /-- **The `SET` table's tasks' loop** (x86-64): from `SetStartAt` at `m0` and `σL`, under `grow_one`'s contract, `part_loop` with
 `set_loopCode` runs the loop to its end (`SetEndAt` at the same `m0` and `σL`, with `PoolWay` for two threads or more) or a stop
-entry (`AtAllocFailure`). -/
-theorem append_setTasks_at (hcode : Placed code K0) (hgrow : GrowOneAllocFor eventGrowOneSym 32 8 rt S)
+entry (`Stp`). -/
+theorem append_setTasks_at {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S)
     (h : AppendCallSite rt S Sw Sd C m) {m0 : MachineData} {σL : RtState} {st : MachineState}
     {l : Nat → BitVec 64 × Nat} (hs : SetStartAt K0 rt S C m m0 σL l st) :
-    Eventually (step1 Host.exe) (fun st' ↦ SetEndAt K0 rt S C m m0 σL l st' ∨ AtAllocFailure st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ SetEndAt K0 rt S C m m0 σL l st' ∨ Stp st') st := by
   obtain ⟨hy, hcut, hhdr, -, hit, hown, g, hw⟩ := hs
   have fin : ∀ st', TEnd .set (K0 + b260Offset) rt S m0 σL m0.dmem C.F (setK C) (fun _ ↦ False) [] (C.Q .set)
       (C.start .set) C.it C.sf st' → SetEndAt K0 rt S C m m0 σL l st' := fun st' ht ↦
@@ -123,7 +122,7 @@ theorem append_setTasks_at (hcode : Placed code K0) (hgrow : GrowOneAllocFor eve
       obtain ⟨-, σ, hv, hl, -⟩ := ht
       exact ⟨σ, PoolWay.of_loop h hT (hw hT).1 hl⟩⟩
   rcases hcut with hcut | hcut
-  · exact (part_loop set_loopCode (setSeg_placed hcode) hy hgrow _ 0 rfl st hcut).mono fun st' h' ↦ h'.imp_left (fin st')
+  · exact (part_loop (Stp := Stp) set_loopCode (setSeg_placed hcode) hy hgrow _ 0 rfl st hcut).mono fun st' h' ↦ h'.imp_left (fin st')
   · exact .done _ (.inl (fin st hcut))
 
 /-- **From the `XOR` table's inline path to the `SET` table's tasks' end** (x86-64): from `.LBB507_105` after the `XOR` table's
@@ -131,15 +130,15 @@ inline dispatch and frees (`AtXDropped`), for a call with `AppendCallSite`, the 
 `malloc`'s, `do_reserve_and_handle`'s and `free`'s contracts: with fewer than two `MUL` tasks or threads, the `MUL` table's inline
 dispatch and frees, then the `SET` table's entry and tasks' loop, to its end (`SetEndAt`, before the `SET` table's resize); or
 `POOL`'s test for the `MUL` table (`MPool`, an end cut); or a stop. -/
-theorem mul_xdropped_setTasks (hcode : Placed code K0) (hgrow : GrowOneAllocFor eventGrowOneSym 32 8 rt S)
-    (hmal : MallocSpec rt S) (hres : ReserveAllocFor coreReserveSym 24 8 rt S) (hfree : FreeSpec rt S)
+theorem mul_xdropped_setTasks {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S)
+    (hmal : MallocSpec rt S) (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) (hfree : FreeSpec rt S)
     (h : AppendCallSite rt S Sw Sd C m) {st : MachineState} (hs : AtXDropped K0 rt S C m st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ m0 σL, SetEndAt K0 rt S C m m0 σL C.lines st') ∨
-      (∃ σT d0, MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st') ∨ AtAllocFailure st') st := by
-  refine (mul_xdropped_drop hcode hgrow hmal hres hfree h hs).bind fun st1 h1 ↦ ?_
+      (∃ σT d0, MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st') ∨ Stp st') st := by
+  refine (mul_xdropped_drop (Stp := Stp) hcode hgrow hmal hres hfree h hs).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | h1 | h1
   · refine (append_setStart_at hcode h h1).bind fun st2 ⟨σL, h2⟩ ↦ ?_
-    exact (append_setTasks_at hcode hgrow h h2).mono fun _ h' ↦
+    exact (append_setTasks_at (Stp := Stp) hcode hgrow h h2).mono fun _ h' ↦
       h'.elim (fun h3 ↦ .inl ⟨_, σL, h3⟩) fun h3 ↦ .inr (.inr h3)
   · exact .done _ (.inr (.inl h1))
   · exact .done _ (.inr (.inr h1))

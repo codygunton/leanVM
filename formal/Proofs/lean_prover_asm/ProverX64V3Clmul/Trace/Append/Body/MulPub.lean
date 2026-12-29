@@ -1,7 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
 public import Bridge.ProverAsm.Statement.Prove
-public import ProverX64V3Clmul.Runtime.GrowthAlloc
 public import ProverX64V3Clmul.Trace.Append.Body.TabDrop
 public import ProverX64V3Clmul.Trace.Append.Body.XLoop
 public import Elf.X64.Sym.WalkCmd
@@ -39,9 +39,8 @@ they are the entry's (`PubPre.topo`). This is the inline path's continuation; th
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
 open ProverAsm.Statement (AtAllocFailure)
-open ProverX64V3Clmul.Runtime (ReserveAllocFor)
-open ProverAsm.Runtime.X64.GrowOneAlloc (GrowOneAllocFor)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Trace
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -312,13 +311,13 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {K0 : Nat} {m : Machi
 under `malloc`'s and `do_reserve_and_handle`'s contracts: the resize and copy (the table's code `T`, placed), the job's words and
 `IN_TASK`'s test, to the inline path (`TabInline`) or `POOL`'s test (`TabPool`), with the loop's end facts (`TLoopEndAt`); or a
 stop. `K` is what the resize keeps: the table's kept bytes but `IN_TASK` (`hKr`). -/
-theorem tab_end_pub {t : Tbl} {T : Tab} (hH : t.H = T.H) (hcb : t.cb = T.cb) (hR : T.RszOk) (hM : MalOk T)
+theorem tab_end_pub {Stp : MachineState → Prop} [AllocEnds Stp] {t : Tbl} {T : Tab} (hH : t.H = T.H) (hcb : t.cb = T.cb) (hR : T.RszOk) (hM : MalOk T)
     (hC : T.CopyOk) {kT k k1 k2 k3 kP : Nat} (hT : T.At k k1 k2 k3) (hlab : Host.addrOf (kT + t.iEnd) = Host.addrOf (k + 0))
     (hJ : run T.seg (jumpTable T.seg) [214] 203 frS = run mulTab.seg (jumpTable mulTab.seg) [214] 203 frS)
     {segP : List Directive} {f : Label → Label} (hW : run segP (jumpTable segP) [24] 11 pubS =
       (run mulPubSeg (jumpTable mulPubSeg) [24] 11 pubS).map (List.map (Leaf.relabel f)))
     (hpP : Placed segP kP) (hk : k + 203 = kP) (hmal : MallocSpec rt S)
-    (hres : ReserveAllocFor coreReserveSym 24 8 rt S) (h : AppendCallSite rt S Sw Sd C m) {K : BitVec 64 → Prop}
+    (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) (h : AppendCallSite rt S Sw Sd C m) {K : BitVec 64 → Prop}
     (hKr : ∀ q, (C.ghost m.dmem).Krd t q → ¬ InRange C.it 1 q → K q) {m0 : MachineData} {σL : RtState}
     {l : Nat → BitVec 64 × Nat} {st : MachineState}
     (hE : TEnd t kT rt S m0 σL m0.dmem C.F (PartsBytes t.H (C.Q t)) (fun _ ↦ False) [] (C.Q t) (C.start t) C.it C.sf st)
@@ -326,7 +325,7 @@ theorem tab_end_pub {t : Tbl} {T : Tab} (hH : t.H = T.H) (hcb : t.cb = T.cb) (hR
     (hit0 : WordAt m0.dmem C.it 1 0) (hw0 : 2 ≤ C.T → PoolWay rt C m σL l m0.dmem ∧ LinesOff C l t) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ σT d0 hv, TLoopEndAt t K rt S C m σT d0 m0 σL hv l ∧
       (TabInline (f ".LRowSetAppend_172") k rt S m K (tblCtx C t σT d0) C.T st' ∨
-        TabPool kP k rt S m K (tblCtx C t σT d0) C.T st')) ∨ AtAllocFailure st') st := by
+        TabPool kP k rt S m K (tblCtx C t σT d0) C.T st')) ∨ Stp st') st := by
   have hP := h.toAppendCallPre
   have hA := append_call_pre hP
   have hF : FrameFit S C.F := hP.frameFit
@@ -374,7 +373,7 @@ theorem tab_end_pub {t : Tbl} {T : Tab} (hH : t.H = T.H) (hcb : t.cb = T.cb) (hR
     · exact hfx.2.2.1 ⟨b, hP.blk_live (List.mem_append_left _ (CallG.mem_sfBlks (CallG.buf_sfBlk hb))), hin⟩
   have hnotHdr : ¬ hdr (tblCtx C t σT st.data.dmem).hb C.it := fun hh ↦
     (hP.hdrApart t C.it (hdr32 hh)).2.2.1 hii
-  refine (tab_to_job hR hM hC hT hmal hres hy hx hi hst).bind fun st3 h3 ↦ ?_
+  refine (tab_to_job (Stp := Stp) hR hM hC hT hmal hres hy hx hi hst).bind fun st3 h3 ↦ ?_
   rcases h3 with h3 | h3
   swap
   · exact .done _ (.inr h3)
@@ -394,16 +393,16 @@ with `AppendCallSite`, the pinned code, placed at `K0`, under `grow_one`'s, `mal
 the `MUL` table's tasks' loop, resize, copy and job's words, `IN_TASK` `0` at its test, to the `MUL` table's inline path
 (`MInline`) or `POOL`'s test (`MPool`), for the resize's context `mulCtx` at the tasks' end, the loop's end facts there
 (`MLoopEndAt` from `m0`, `σL`, `l`); or a stop. -/
-theorem mul_start_pub (hcode : Placed code K0) (hgrow : GrowOneAllocFor eventGrowOneSym 32 8 rt S)
-    (hmal : MallocSpec rt S) (hres : ReserveAllocFor coreReserveSym 24 8 rt S) (h : AppendCallSite rt S Sw Sd C m)
+theorem mul_start_pub {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S)
+    (hmal : MallocSpec rt S) (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) (h : AppendCallSite rt S Sw Sd C m)
     {m0 : MachineData} {σL : RtState} {l : Nat → BitVec 64 × Nat} {st1 : MachineState}
     (h1 : MulStartAt K0 rt S C m m0 σL l st1) (hown : ¬ σL.own C.it) (hit0 : WordAt m0.dmem C.it 1 0) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ σT d0 hv, MLoopEndAt rt S C m σT d0 m0 σL hv l ∧
       (MInline K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st' ∨ MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st')) ∨
-      AtAllocFailure st') st1 := by
-  refine (append_mulTasks_at hcode hgrow h h1).bind fun st2 h2 ↦ ?_
+      Stp st') st1 := by
+  refine (append_mulTasks_at (Stp := Stp) hcode hgrow h h1).bind fun st2 h2 ↦ ?_
   rcases h2 with h2 | h2
-  · exact tab_end_pub rfl rfl mulTab_rszOk mulMalOk mulTab_copyOk (mulTab_at hcode)
+  · exact tab_end_pub (Stp := Stp) rfl rfl mulTab_rszOk mulMalOk mulTab_copyOk (mulTab_at hcode)
       (((mulTSeg_placed hcode).label (j := Tbl.mul.iEnd) rfl).symm.trans ((mulTab_at hcode).seg.label (j := 0) rfl)) rfl
       mulPub_walk (mulPubSeg_placed hcode) (by rw [Nat.add_assoc, mulJob_eq]) hmal hres h (fun _ hk hi ↦ ⟨hk, hi⟩) h2.2.1
       h2.2.2.1 h2.2.2.2.1 hown hit0 h1.2.2.2.2.2
@@ -412,14 +411,14 @@ theorem mul_start_pub (hcode : Placed code K0) (hgrow : GrowOneAllocFor eventGro
 /-- **From the `XOR` table's inline path to the `MUL` table's `IN_TASK` test and beyond** (x86-64): from `.LBB507_105` after the
 `XOR` table's inline dispatch and frees (`AtXDropped`): `append_mulStart_at`, then `mul_start_pub` with `IN_TASK` the `0` that
 the inline path wrote (`AtXDropped.inTask`), the loop's end facts for the entry's lines (`MLoopEnd`). -/
-theorem mul_xdropped_pub (hcode : Placed code K0) (hgrow : GrowOneAllocFor eventGrowOneSym 32 8 rt S)
-    (hmal : MallocSpec rt S) (hres : ReserveAllocFor coreReserveSym 24 8 rt S) (h : AppendCallSite rt S Sw Sd C m)
+theorem mul_xdropped_pub {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S)
+    (hmal : MallocSpec rt S) (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) (h : AppendCallSite rt S Sw Sd C m)
     {st : MachineState} (hs : AtXDropped K0 rt S C m st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ σT d0, MLoopEnd rt S C m σT d0 ∧
       (MInline K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st' ∨ MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st')) ∨
-      AtAllocFailure st') st :=
+      Stp st') st :=
   (append_mulStart_at hcode h hs).bind fun _ ⟨σL, h1, hown⟩ ↦
-    (mul_start_pub hcode hgrow hmal hres h h1 hown hs.inTask).mono fun _ h2 ↦
+    (mul_start_pub (Stp := Stp) hcode hgrow hmal hres h h1 hown hs.inTask).mono fun _ h2 ↦
       h2.imp_left fun ⟨σT, d0, hv, hE, h5⟩ ↦ ⟨σT, d0, ⟨st.data, σL, hv, hE⟩, h5⟩
 
 end

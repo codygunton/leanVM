@@ -24,7 +24,7 @@ open ProverAsm.Runtime.X64.GrowOneAlloc (GrowOneAllocFor)
 open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverX64V3Clmul.Trace.Append (AppendCallSite)
-open ProverX64V3Clmul.Trace.Append.Body (AppendRet append_whole)
+open ProverX64V3Clmul.Trace.Append.Body (AppendRet append_whole_in)
 
 public section
 
@@ -55,10 +55,10 @@ theorem finish_to_ret [Host] {k kt kc ka kd ks kk : Nat} {rt : Runtime} {F : Fin
         (σ' : RtState) (pp : BitVec 64) (m : MachineData), F.FixOut rt σ1 l1 m1 ∧ (F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧ F.SameLines l2) ∧
         F.Called k rt σ2 l2 m2 σ' pp m ∧ AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) m ∧
         ∃ (σE : RtState) (l : Nat → BitVec 64 × Nat), AppendRet rt F.Sap (F.callG m2 l2 σ' pp) m σE l st') st := by
-  refine (finish_to_append hp hpT hpC hdk hd h208 hbud hres hcpy halloc h hx hc hpcs hpc hrsp hdf hmem).bind fun st1 h1 ↦ ?_
+  refine (finish_to_append_in (Stp := AtAllocFailure) hp hpT hpC hdk hd h208 hbud hres hcpy halloc h hx hc hpcs hpc hrsp hdf hmem).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨hpc1, σ1, l1, m1, σ2, l2, m2, b, σ', pp, hF, hC, hret, -, hS⟩
   · exact .done _ (.inl h1)
-  exact (append_whole hpA hpD hpS hpK hd hgrow hmal hres24 htls hplt hfree (by omega) (hbud.trans (Nat.le_add_right _ _)) hS
+  exact (append_whole_in (Stp := AtAllocFailure) hpA hpD hpS hpK hd hgrow hmal hres24 htls hplt hfree (by omega) (hbud.trans (Nat.le_add_right _ _)) hS
     hpc1).mono fun st2 h2 ↦ h2.imp_right fun h2 ↦ ⟨σ1, l1, m1, σ2, l2, m2, b, σ', pp, st1.data, hF, hC, hret, hS, h2⟩
 
 /-- **`finish_to_ret`, its premises `hgrow`, `hmal` and `hres24` derived**: in their place are the placements of the three pinned copies

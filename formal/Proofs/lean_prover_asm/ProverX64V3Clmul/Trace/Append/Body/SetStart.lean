@@ -1,7 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
 public import Bridge.ProverAsm.Statement.Prove
-public import ProverX64V3Clmul.Runtime.GrowthAlloc
 public import ProverX64V3Clmul.Trace.Append.Body.MulPooled
 public import ProverX64V3Clmul.Trace.Append.Body.MulDrop
 public import ProverX64V3Clmul.Trace.Append.Body.SetEntry
@@ -23,9 +23,8 @@ lines). The only other end is a stop. `set_start_pub` (`SetPubFree.lean`) takes 
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
 open ProverAsm.Statement (AtAllocFailure)
-open ProverX64V3Clmul.Runtime (ReserveAllocFor)
-open ProverAsm.Runtime.X64.GrowOneAlloc (GrowOneAllocFor)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Trace
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -66,17 +65,17 @@ theorem MInline.setStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd
 /-- **The pooled `XOR` publication from its opening `o` to the `SET` table's tasks' loop's start** (x86-64): `xor_mulOpen`, then
 `AtMOpen.setStart` or `MInline.setStart` for the lines that the `XOR` dispatch returned; or a stop. With two threads or more the
 dispatch lock is free, `Pool::entry` closed and the result mutex free at the loop's start `stD`. -/
-theorem xor_setStart (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
-    (hfree : FreeSpec rt S) (hgrow : GrowOneAllocFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
-    (hres : ReserveAllocFor coreReserveSym 24 8 rt S)
+theorem xor_setStart {Stp : MachineState → Prop} [AllocEnds Stp] (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
+    (hfree : FreeSpec rt S) (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
+    (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S)
     (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT) (h56 : 56 ≤ Sd)
     (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtXOpen K0 rt S C m o)
     {dS σT hv dT σ hc cp dp dJ σ' d2} {mL : MachineData} (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL)
     (x : XOpenSt C ((C.Q .xor).idx (C.Q .xor).P 0) mL o.data) :
-    Eventually (step1 Host.exe) (fun s ↦ AtAllocFailure s ∨
+    Eventually (step1 Host.exe) (fun s ↦ Stp s ∨
       ∃ (stD : MachineState) (σL : RtState) (l : Nat → BitVec 64 × Nat), SetStartAt K0 rt S C m stD.data σL l s ∧
         (2 ≤ C.T → LockFree C stD.data.dmem ∧ EntryClosed C stD.data.dmem ∧ ResultFree C stD.data.dmem)) o := by
-  refine (xor_mulOpen hd h hfree hgrow hmal hres hcode hpT h56 hbud ho r x).bind fun s1 h1 ↦ ?_
+  refine (xor_mulOpen (Stp := Stp) hd h hfree hgrow hmal hres hcode hpT h56 hbud ho r x).bind fun s1 h1 ↦ ?_
   rcases h1 with h1 | ⟨stD, l2, σL, σT', d0, hv', hE, hlf, hcl, hrf, h1 | ⟨h1, hr, hpz⟩⟩
   · exact .done _ (.inl h1)
   · exact (h1.setStart hcode h hfree hE fun _ ↦ ⟨hlf, hcl, hrf⟩).mono fun _ ⟨stD', σF, h2, h3⟩ ↦
@@ -87,15 +86,15 @@ theorem xor_setStart (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite r
 /-- **The `XOR` table's inline path to the `SET` table's tasks' loop's start** (x86-64): from `.LBB507_105` (`AtXDropped`),
 `xdropped_mulOpen`, then `AtMOpen.setStart` or `MInline.setStart` for the entry's lines (the lock's facts from
 `AtXDropped.free`); or a stop. -/
-theorem xdropped_setStart (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
-    (hfree : FreeSpec rt S) (hgrow : GrowOneAllocFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
-    (hres : ReserveAllocFor coreReserveSym 24 8 rt S)
+theorem xdropped_setStart {Stp : MachineState → Prop} [AllocEnds Stp] (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
+    (hfree : FreeSpec rt S) (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
+    (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S)
     (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT) (h56 : 56 ≤ Sd)
     (hbud : rt.budget ≤ Sd + drainFrame) {st : MachineState} (hs : AtXDropped K0 rt S C m st) :
-    Eventually (step1 Host.exe) (fun s ↦ AtAllocFailure s ∨
+    Eventually (step1 Host.exe) (fun s ↦ Stp s ∨
       ∃ (stD : MachineState) (σL : RtState) (l : Nat → BitVec 64 × Nat), SetStartAt K0 rt S C m stD.data σL l s ∧
         (2 ≤ C.T → LockFree C stD.data.dmem ∧ EntryClosed C stD.data.dmem ∧ ResultFree C stD.data.dmem)) st := by
-  refine (xdropped_mulOpen hcode hgrow hmal hres h hs).bind fun s1 h1 ↦ ?_
+  refine (xdropped_mulOpen (Stp := Stp) hcode hgrow hmal hres h hs).bind fun s1 h1 ↦ ?_
   rcases h1 with h1 | ⟨σL, σT', d0, hv', hE, h1 | ⟨h1, hr, hpz⟩⟩
   · exact .done _ (.inl h1)
   · exact (h1.setStart hcode h hfree hE fun hT ↦ AtXDropped.free h hT hs).mono fun _ ⟨stD', σF, h2, h3⟩ ↦

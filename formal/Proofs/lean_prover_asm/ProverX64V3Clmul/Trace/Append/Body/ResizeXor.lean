@@ -1,7 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
 public import Bridge.ProverAsm.Statement.Prove
-public import ProverX64V3Clmul.Runtime.GrowthAlloc
 public import ProverX64V3Clmul.Trace.Append.Body.MalCommon
 public import ProverX64V3Clmul.Trace.Append.Body.ResizeSeg
 public meta import ProverX64V3Clmul.Trace.Append.Body.ResizeSeg
@@ -28,8 +28,8 @@ From the tasks' end (`.LBB507_9`), the code resizes the table's chunks to `end.d
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
 open ProverAsm.Statement (AtAllocFailure)
-open ProverX64V3Clmul.Runtime (ReserveAllocFor)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -153,22 +153,22 @@ theorem xmal_post {Ls : List Leaf} (h : run xorTab.seg (jumpTable xorTab.seg) cu
 
 /-- **A step of the allocation loop**: `malloc(cb)`, chunk `j`'s `Vec` written, to the next chunk
 or, after the last, the length stored and on to `.LBB507_16`; or, the allocation failing, a stop. -/
-theorem xmal_step {k k1 : Nat} (hp : Placed xorTab.seg k) (hp1 : Placed xorTab.fail k1) {rt : Runtime} {S : Nat}
+theorem xmal_step {Stp : MachineState → Prop} [AllocEnds Stp] {k k1 : Nat} (hp : Placed xorTab.seg k) (hp1 : Placed xorTab.fail k1) {rt : Runtime} {S : Nat}
     (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) (hx : RFacts xorTab X) {j : Nat} {st : MachineState}
     (h : XMLoop k rt S m0 K X j st) :
     Eventually (step1 Host.exe) (fun st' ↦ (if j + 1 = chunksOf X.E then XTest k rt S m0 K X st'
-      else XMLoop k rt S m0 K X (j + 1) st') ∨ AtAllocFailure st') st :=
-  (mal_step_gen (i0 := 24) (i1 := 27) (iL := 44) hp hp1 wXMal (by decide +kernel) wXMalPost (xmal_post wXMalPost) wXFail rfl
+      else XMLoop k rt S m0 K X (j + 1) st') ∨ Stp st') st :=
+  (mal_step_gen (Stp := Stp) (i0 := 24) (i1 := 27) (iL := 44) hp hp1 wXMal (by decide +kernel) wXMalPost (xmal_post wXMalPost) wXFail rfl
     (by decide) (by decide) hmal hy hx h rfl).mono fun _ h' ↦ h'.imp_left And.left
 
 /-- **The allocation loop**, from chunk `j`: the chunks allocated, at `.LBB507_16`, or a stop. -/
-theorem xmal_loop {k k1 : Nat} (hp : Placed xorTab.seg k) (hp1 : Placed xorTab.fail k1) {rt : Runtime} {S : Nat}
+theorem xmal_loop {Stp : MachineState → Prop} [AllocEnds Stp] {k k1 : Nat} (hp : Placed xorTab.seg k) (hp1 : Placed xorTab.fail k1) {rt : Runtime} {S : Nat}
     (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) (hx : RFacts xorTab X) :
     ∀ n j, chunksOf X.E - j = n → ∀ st, XMLoop k rt S m0 K X j st →
-      Eventually (step1 Host.exe) (fun st' ↦ XTest k rt S m0 K X st' ∨ AtAllocFailure st') st :=
-  fun n j hn st h ↦ (mal_loop_gen (i0 := 24) (i1 := 27) (iL := 44) hp hp1 wXMal (by decide +kernel) wXMalPost (xmal_post wXMalPost)
+      Eventually (step1 Host.exe) (fun st' ↦ XTest k rt S m0 K X st' ∨ Stp st') st :=
+  fun n j hn st h ↦ (mal_loop_gen (Stp := Stp) (i0 := 24) (i1 := 27) (iL := 44) hp hp1 wXMal (by decide +kernel) wXMalPost (xmal_post wXMalPost)
     wXFail rfl (by decide) (by decide) hmal hy hx n j hn st h rfl).mono fun _ h' ↦ h'.imp_left And.left
 
 /-- **To the allocation loop** (`.LBB507_11`): the buffer, past the table's chunks, `malloc` from
@@ -398,11 +398,11 @@ theorem xrsz_head {k : Nat} (hp : Placed xorTab.seg k) {rt : Runtime} {S : Nat} 
 
 /-- **The reserve** (`.LBB507_83`): `do_reserve_and_handle` on the chunks' `Vec` for `end`'s chunks,
 then back to `.LBB507_11` with room, or a stop. -/
-theorem xrsv_spec {k k2 : Nat} (hp : Placed xorTab.seg k) (hp2 : Placed xorTab.rsv k2) {rt : Runtime} {S : Nat}
-    (hres : ReserveAllocFor coreReserveSym 24 8 rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
+theorem xrsv_spec {Stp : MachineState → Prop} [AllocEnds Stp] {k k2 : Nat} (hp : Placed xorTab.seg k) (hp2 : Placed xorTab.rsv k2) {rt : Runtime} {S : Nat}
+    (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts xorTab X) (hi : RInit rt S m0 K X X.d0)
     {st : MachineState} (h : XRsv X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ XR72 k rt S m0 K X st' ∨ AtAllocFailure st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ XR72 k rt S m0 K X st' ∨ Stp st') st := by
   obtain ⟨hpc, hlt, hrsp, hdf, hd0, hrbx, hr12, hr15⟩ := h
   have hF := hy.frame
   set C := chunksOf X.E with hC
@@ -577,29 +577,29 @@ theorem xtest_spec {k : Nat} (hp : Placed xorTab.seg k) {rt : Runtime} {S : Nat}
       .inl ⟨rfl, Nat.pos_of_ne_zero hC0, (hm'.regs .rbp _ rfl).trans hrbp, (hm'.regs .r13 _ rfl).trans hr13⟩⟩
 
 /-- From `.LBB507_11`: the allocation loop to `.LBB507_16`, or a stop. -/
-theorem xr72_done {k k1 : Nat} (hp : Placed xorTab.seg k) (hp1 : Placed xorTab.fail k1) {rt : Runtime}
+theorem xr72_done {Stp : MachineState → Prop} [AllocEnds Stp] {k k1 : Nat} (hp : Placed xorTab.seg k) (hp1 : Placed xorTab.fail k1) {rt : Runtime}
     {S : Nat} (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) (hx : RFacts xorTab X) {st : MachineState} (h : XR72 k rt S m0 K X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ XTest k rt S m0 K X st' ∨ AtAllocFailure st') st :=
-  Eventually.bind (xr72_spec hp hy hx h) fun st1 h1 ↦ xmal_loop hp hp1 hmal hy hx _ X.c0 rfl st1 h1
+    Eventually (step1 Host.exe) (fun st' ↦ XTest k rt S m0 K X st' ∨ Stp st') st :=
+  Eventually.bind (xr72_spec hp hy hx h) fun st1 h1 ↦ xmal_loop (Stp := Stp) hp hp1 hmal hy hx _ X.c0 rfl st1 h1
 
 /-- **The `XOR` table's chunks resized**, from the tasks' end (`.LBB507_9`, `RStart`): to `XRszEnd`, or to a stop entry (an
 allocation fails). -/
-theorem xresize_spec {k k1 k2 : Nat} (hp : Placed xorTab.seg k) (hp1 : Placed xorTab.fail k1)
+theorem xresize_spec {Stp : MachineState → Prop} [AllocEnds Stp] {k k1 k2 : Nat} (hp : Placed xorTab.seg k) (hp1 : Placed xorTab.fail k1)
     (hp2 : Placed xorTab.rsv k2) {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
-    (hres : ReserveAllocFor coreReserveSym 24 8 rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
+    (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts xorTab X) (hi : RInit rt S m0 K X X.d0)
     {st : MachineState} (h : RStart k X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ XRszEnd k rt S m0 K X st' ∨ AtAllocFailure st') st := by
-  have test : ∀ st', (XTest k rt S m0 K X st' ∨ AtAllocFailure st') →
-      Eventually (step1 Host.exe) (fun st' ↦ XRszEnd k rt S m0 K X st' ∨ AtAllocFailure st') st' := fun st' h' ↦
+    Eventually (step1 Host.exe) (fun st' ↦ XRszEnd k rt S m0 K X st' ∨ Stp st') st := by
+  have test : ∀ st', (XTest k rt S m0 K X st' ∨ Stp st') →
+      Eventually (step1 Host.exe) (fun st' ↦ XRszEnd k rt S m0 K X st' ∨ Stp st') st' := fun st' h' ↦
     h'.elim (fun h ↦ Eventually.mono (xtest_spec hp hy h) fun _ ↦ .inl) fun h ↦ .done _ (.inr h)
   refine Eventually.bind (xrsz_head hp hy hx hi h) fun st1 h1 ↦ ?_
   rcases h1 with h1 | h1 | h1
-  · exact Eventually.bind (xr72_done hp hp1 hmal hy hx h1) test
-  · refine Eventually.bind (xrsv_spec hp hp2 hres hy hx hi h1) fun st2 h2 ↦ ?_
+  · exact Eventually.bind (xr72_done (Stp := Stp) hp hp1 hmal hy hx h1) test
+  · refine Eventually.bind (xrsv_spec (Stp := Stp) hp hp2 hres hy hx hi h1) fun st2 h2 ↦ ?_
     rcases h2 with h2 | h2
-    · exact Eventually.bind (xr72_done hp hp1 hmal hy hx h2) test
+    · exact Eventually.bind (xr72_done (Stp := Stp) hp hp1 hmal hy hx h2) test
     · exact .done _ (.inr h2)
   · exact test _ (.inl h1)
 

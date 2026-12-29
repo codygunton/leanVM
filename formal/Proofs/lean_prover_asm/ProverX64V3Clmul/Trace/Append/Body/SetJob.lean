@@ -1,7 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
 public import Bridge.ProverAsm.Statement.Prove
-public import ProverX64V3Clmul.Runtime.GrowthAlloc
 public import ProverX64V3Clmul.Trace.Append.Body.SetEntry
 public import ProverX64V3Clmul.Trace.Append.Set
 public import ProverX64V3Clmul.Trace.Append.Body.JobHead
@@ -33,8 +33,8 @@ still `0`: not the runtime's at the loop's start (`SetEndAt`), so kept by the lo
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
 open ProverAsm.Statement (AtAllocFailure)
-open ProverX64V3Clmul.Runtime (ReserveAllocFor)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Trace
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -131,20 +131,20 @@ theorem set_rstart (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd C m) {
     ((setTab_at hcode).seg.label (j := 0) rfl)) h hT hhdr g
 
 /-- **`SET`'s resize and copy, to the job** (`tab_to_job` at the `SET` table's code), or a stop. -/
-theorem set_to_job (hcode : Placed code K0) (hmal : MallocSpec rt S)
-    (hres : ReserveAllocFor coreReserveSym 24 8 rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
+theorem set_to_job {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hmal : MallocSpec rt S)
+    (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts setTab X) (hi : RInit rt S m0 K X X.d0)
     {st : MachineState} (h : RStart (K0 + b271Offset) X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ MJob (K0 + b271Offset) rt S m0 K X st' ∨ AtAllocFailure st') st :=
-  tab_to_job setTab_rszOk setMalOk setTab_copyOk (setTab_at hcode) hmal hres hy hx hi h
+    Eventually (step1 Host.exe) (fun st' ↦ MJob (K0 + b271Offset) rt S m0 K X st' ∨ Stp st') st :=
+  tab_to_job (Stp := Stp) setTab_rszOk setMalOk setTab_copyOk (setTab_at hcode) hmal hres hy hx hi h
 
 /-- **From the `SET` table's tasks' end to its `IN_TASK` test** (x86-64): from `SetEndAt`, for a call with `AppendCallSite`, the
 pinned code placed at `K0`, under `malloc`'s and `do_reserve_and_handle`'s contracts: the loop's end (`LoopRt`, `TFrame`,
 `DoneAt` at the runtime `σT`); then the resize, the copy and the job's head, to `SJobAt` for the context `tblCtx C .set` at the
 tasks' end, the bytes `setKr C m` kept, with two threads or more `PoolWay` at the job's runtime `σ`, and `IN_TASK` `0`, not
 `σ`'s; or a stop. -/
-theorem set_end_words (hcode : Placed code K0) (hmal : MallocSpec rt S)
-    (hres : ReserveAllocFor coreReserveSym 24 8 rt S) (h : AppendCallSite rt S Sw Sd C m) {m0 : MachineData}
+theorem set_end_words {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hmal : MallocSpec rt S)
+    (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) (h : AppendCallSite rt S Sw Sd C m) {m0 : MachineData}
     {σL : RtState} {l : Nat → BitVec 64 × Nat} {st : MachineState} (hE : SetEndAt K0 rt S C m m0 σL l st) :
     ∃ σT hv, LoopRt rt S m0 σL m0.dmem C.F (setK C) (fun _ ↦ False) [] σT hv st.data.dmem ∧
       TFrame .set (C.Q .set) C.F C.it C.sf hv ((C.Q .set).idx (C.Q .set).P 0)
@@ -152,7 +152,7 @@ theorem set_end_words (hcode : Placed code K0) (hmal : MallocSpec rt S)
       DoneAt st.data.dmem hv.ptr (C.Q .set) (C.start .set) (C.Q .set).P 0 ∧
       Eventually (step1 Host.exe) (fun st' ↦ (∃ r15 σ, SJobAt (K0 + b271Offset) rt S m (setKr C m)
           (tblCtx C .set σT st.data.dmem) r15 σ st' ∧ (2 ≤ C.T → PoolWay rt C m σ l st'.data.dmem) ∧
-          WordAt st'.data.dmem C.it 1 0 ∧ ¬ σ.own C.it) ∨ AtAllocFailure st') st := by
+          WordAt st'.data.dmem C.it 1 0 ∧ ¬ σ.own C.it) ∨ Stp st') st := by
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit
   obtain ⟨-, hT, hhdr, hit0, hown, g, hw0, -⟩ := hE
@@ -189,7 +189,7 @@ theorem set_end_words (hcode : Placed code K0) (hmal : MallocSpec rt S)
     · exact hfx.2.2.1 ⟨b, hP.blk_live (List.mem_append_left _ (CallG.mem_sfBlks (CallG.buf_sfBlk hb))), hin⟩
   -- `PoolWay` at the tasks' end.
   have hwT : 2 ≤ C.T → PoolWay rt C m σT l st.data.dmem := fun hT2 ↦ PoolWay.of_loop h hT2 (hw0 hT2).1 hl
-  refine (set_to_job hcode hmal hres hy hx hi hst).bind fun st3 h3 ↦ ?_
+  refine (set_to_job (Stp := Stp) hcode hmal hres hy hx hi hst).bind fun st3 h3 ↦ ?_
   rcases h3 with h3 | h3
   swap
   · exact .done _ (.inr h3)
