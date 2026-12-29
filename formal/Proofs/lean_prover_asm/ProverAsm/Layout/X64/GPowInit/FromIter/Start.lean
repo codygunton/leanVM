@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.FailStop
 public import ProverAsm.Layout.X64.GPowInit.FromIter.Calls
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -231,16 +232,19 @@ theorem c1_step (hp : Placed code k) (hmal : MallocSpec rt Sc) (hSc : Sc + 96 �
         · exact hk0.isNoneRt h
         · exact h.elim
 
-/-- **After `malloc`**: a null block ends at `handle_error`; a block is `blk`'s born region. -/
-theorem pm_step (hp : Placed code k) (hpre : FromIterPre rt S σ0 x s ps n m0) (hS : 96 ≤ S)
+/-- **After `malloc`**: a null block ends at `handle_error`, with the alignment `8` in RDI; a block is `blk`'s born region. -/
+theorem pm_step {Stp : MachineState → Prop} (hp : Placed code k) (hpre : FromIterPre rt S σ0 x s ps n m0) (hS : 96 ≤ S)
+    (hF : ∀ st, FailStop st → Stp st)
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 x s ps n m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) blk (PBlk rt σ0 x s ps n m0) g' st' (rtRel σ0.own)) st := by
   have hB := hpre.base
   obtain ⟨hh, hdf, hinp, hpr, σ1, hrt, hcase⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPm ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
+  · refine .done _ (.inl (hF _ ⟨hpc.1, ?_⟩))
+    rw [show reg st'.data .rdi = _ from hm.regs .rdi (.lit 8) (by decide +kernel)]
+    exact (by decide : BitVec.ofNat 64 8 ≠ 0)
   · have hc1 : (BinOp.apply .and .W64 (g 25) (g 25) == 0#64) = false := by
       have := hc.1; simpa [SBool.eval, Sym.eval, ProverAsm.Bus.X64.Coarsen.eq64, ProverAsm.Bus.X64.Coarsen.envAt_vars] using this
     have h0 : g 25 ≠ 0#64 := by simpa [ProverAsm.Bus.X64.Coarsen.and64] using hc1

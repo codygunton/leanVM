@@ -49,20 +49,20 @@ theorem rdiB_eq : wBlk.S2.reg .rdi = some rdiB := by decide +kernel
 
 theorem rdiB_check : Lin.check 64 rdiB (Lin.reduceShortS (.var 23) (.var 24)) = true := by decide +kernel
 
-/-- Where a run ends: the return with `FromIterPost`, or a stop entry. -/
-def Done [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (x s : K) (n : Nat) (m0 : MachineData) (st : MachineState) :
+/-- Where a run ends: the return with `FromIterPost`, or a stop in `Stp`. -/
+def Done [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ0 : RtState) (x s : K) (n : Nat) (m0 : MachineData) (st : MachineState) :
     Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ FromIterPost rt S σ0 x s n m0 st.data) ∨ AtStop st
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ FromIterPost rt S σ0 x s n m0 st.data) ∨ Stp st
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ0 : RtState} {x s : K} {ps : BitVec 64} {n : Nat}
-  {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
+  {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState} {Stp : MachineState → Prop}
 
 /-- **At `blk`**: the first terms returned (`n ≤ 2`), or `clmul(x · s, s)`, at `c2`. -/
 theorem blk_step (hp : Placed code k) (hc : ClmulSpec Sc) (hSc : Sc + 96 ≤ S)
     (hpre : FromIterPre rt S σ0 x s ps n m0)
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) blk (PBlk rt σ0 x s ps n m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 x s n m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 x s n m0 st' ∨
       ∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) c2 (PC2 rt σ0 x s ps n m0) g' st' (rtRel σ0.own)) st := by
   have hS : 96 ≤ S := by omega
   have hB := hpre.base
@@ -99,7 +99,7 @@ theorem blk_step (hp : Placed code k) (hc : ClmulSpec Sc) (hSc : Sc + 96 ≤ S)
       st'.pc = retOf m0 → rspOf st'.data = rspOf m0 + 8#64 → SavedRel (rtRel σ0.own) m0 st'.data →
       SameOutside m0.dmem st'.data.dmem (fun q => InLim (blk.envAt k g st.data)
         (blk.dirty ++ [(0, 0, 96), (1, 0, 24), (3, 0, 32)]) q ∨ Hp σ0 m0 g q ∨ Out σ0 S m0 q ∨ Unm m0 q) →
-      Done rt S σ0 x s n m0 st' := by
+      Done Stp rt S σ0 x s n m0 st' := by
     intro Sy st' j hj hj12 hm hw hc hpw hlen hks e1 e2 e3 e4
     subst hj
     refine .inl ⟨e1, e2, post_of hpre hS e3 ((hm.df).trans hdf)

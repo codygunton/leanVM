@@ -1,14 +1,14 @@
 module
 
 public import ProverAsm.Layout.X64.GPowInit.FromIter.Loop
-public import ProverAsm.Runtime.X64.ReserveIsa
+public import ProverAsm.Layout.X64.GPowInit.Stops
 public import Elf.X64.Sym.Cfg.RtKeep
 
 /-!
 # `spec_from_iter`: the slot, the `Vec` grown
 
 At `h` (`h_step`): with room in the `Vec`, the slot after its terms (`t`); else `isa`'s `do_reserve_and_handle`
-(`RawVec.ReserveSpecFor`, `reserve_isa_spec`), whose return is `rv`, and from there (`rv_step`) the slot in the new
+(`GrowTo`), whose return is `rv`, and from there (`rv_step`) the slot in the new
 block.
 -/
 
@@ -42,6 +42,11 @@ def rdxH : Sym :=
 theorem rdxH_eq : wH.S1.reg .rdx = some rdxH := by decide +kernel
 
 theorem rdxH_pos [Kraken.Labels] (env : Env) : 1 ≤ (rdxH.eval env).toNat := by
+  simp only [rdxH, Sym.eval]
+  split <;> decide
+
+/-- The size hint is at most two. -/
+theorem rdxH_le [Kraken.Labels] (env : Env) : (rdxH.eval env).toNat ≤ 2 := by
   simp only [rdxH, Sym.eval]
   split <;> decide
 
@@ -106,14 +111,14 @@ theorem slot_alias {g' : Nat → BitVec 64} {d : MachineData}
 
 /-- **At `h`**: room left goes to `t`, the slot after the terms; a full `Vec` grows through `isa`'s
 `do_reserve_and_handle`, whose return is `rv`. -/
-theorem h_step (hp : Placed code k) (hres : ReserveSpecFor isaReserveSym 8 8 true rt Sr) (hSr : Sr + 96 ≤ S)
+theorem h_step {Stp : MachineState → Prop} (hp : Placed code k) (hres : GrowTo Stp n rt Sr) (hSr : Sr + 96 ≤ S)
     (hpre : FromIterPre rt S σ0 x s ps n m0)
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) h (PH rt σ0 x s ps n m0) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) t (PT rt σ0 x s ps n m0) g' st' (rtRel σ0.own) ∧
         (g' 33).toNat = (g 33).toNat) ∨
       (∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) rv (PRv rt σ0 x s ps n m0) g' st' (rtRel σ0.own) ∧
-        (g' 33).toNat = (g 33).toNat) ∨ AtStop st') st := by
+        (g' 33).toNat = (g 33).toNat) ∨ Stp st') st := by
   have hS : 96 ≤ S := by omega
   have hB := hpre.base
   obtain ⟨hS0, hS1⟩ := stack_bounds hpre
@@ -167,6 +172,10 @@ theorem h_step (hp : Placed code k) (hres : ReserveSpecFor isaReserveSym 8 8 tru
     have hrdx : 1 ≤ (reg st1.data .rdx).toNat := by
       rw [show reg st1.data .rdx = _ from hm.regs .rdx rdxH rdxH_eq]
       exact rdxH_pos _
+    have hrdx2 : (reg st1.data .rdx).toNat ≤ 2 := by
+      rw [show reg st1.data .rdx = _ from hm.regs .rdx rdxH rdxH_eq]
+      exact rdxH_le _
+    have hin : (g 36).toNat < n := by rw [← heq]; exact hlp.2.1
     have hrcx : reg st1.data .rcx = BitVec.ofNat 64 8 := hm.regs .rcx (.lit 8) rfl
     have hr8 : reg st1.data .r8 = BitVec.ofNat 64 8 := hm.regs .r8 (.lit 8) rfl
     have w36 := ProverAsm.Bus.X64.Coarsen.usize_known hA.m hm hb0 (off := 8) (v := .var 36) (by decide)
@@ -262,7 +271,7 @@ theorem h_step (hp : Placed code k) (hres : ReserveSpecFor isaReserveSym 8 8 tru
       exact addr_of_range ha.1 ha.2
     have hold : ∀ {a : BitVec 64}, InRange (g 35) (8 * (g 36).toNat) a → σ0.own a ∨ Unm m0 a :=
       fun {a} ha => by obtain ⟨i, hi, rfl⟩ := hblk ha; exact (hnb.2.2 i hi).1
-    refine Eventually.mono (At2.callS hA hm hpc (hres σ ⟨g 36, g 35⟩) hPre rfl
+    refine Eventually.mono (At2.callS hA hm hpc (hres σ ⟨g 36, g 35⟩) ⟨hPre, fun hn => ⟨by show (g 36).toNat ≤ 2 ^ 16; omega, hrdx2⟩⟩ rfl
       (σ := []) (res := []) (resM := [(0, 8, 37), (0, 16, 38)]) (p := 3) (lim := [(0, 0, 96)])
       (clim := [(0, 8, 24)]) (cp := [])
       (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ InRange (g 35) (8 * (g 36).toNat) a ∨

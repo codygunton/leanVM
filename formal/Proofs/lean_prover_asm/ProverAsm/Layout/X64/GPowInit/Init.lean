@@ -17,7 +17,7 @@ It takes no arguments: `TABLES` (`T`) is a static, its `Once` word at `T + 48`.
   then `Once::call(T + 48, B + 24, vtable)`;
 - `b3`: the locals released, `ret`.
 
-`gpow_init_spec` proves `GPowInitSpec` from `Once::call`'s contract (`OnceCallSpec`) and the closure's
+`gpow_init_to` proves `GPowInitTo`, and `gpow_init_spec` `GPowInitSpec`, from `Once::call`'s contract (`OnceCallSpec`) and the closure's
 (`Closure.GClosureSpec`): with the word `3` the closure builds the tables at `T` in two fresh blocks and
 `Once::call` sets the word to `0`; with the word `0` the tables are there and it returns.
 -/
@@ -33,7 +33,7 @@ open ProverAsm.Bus.X64 (UsizeAt.of_eq wordAt_of_usizeAt)
 open ProverAsm.Commit.X64.Once (known_usize)
 open ProverAsm.Commit.X64.OnceInit (eventually_at off_of_inRange inRange_add sub_sub_self64)
 open ProverAsm.Commit.X64.Finish (load_of_wordAt)
-open ProverAsm.Layout.X64.GPowInit.Closure (GClosureSpec GClosurePre GClosurePost gFrame VecAt Ours frame_writes
+open ProverAsm.Layout.X64.GPowInit.Closure (GClosureSpec GClosureTo GClosurePre GClosurePost gFrame VecAt Ours frame_writes
   frame_call not_own)
 open ProverX64V3Clmul.Isa.FieldKClosure0
 
@@ -379,7 +379,7 @@ end Call
 
 section Back
 
-variable [Host] {k : Nat} {rt : Runtime} {Sc : Nat} {σ : RtState} {m0 m : MachineData}
+variable [Host] {k : Nat} {rt : Runtime} {Sc : Nat} {σ : RtState} {m0 m : MachineData} {E : MachineState → Prop}
 
 /-- **From `Once::call`'s return**, the closure run and the word `0`: `b3` releases the locals and returns, `TABLES`
 built in the closure's two fresh blocks, the hole left alone since the entry (`hhk`). -/
@@ -393,7 +393,7 @@ theorem back_step (hp : Placed code k) (hdk : DfKept) (h : GPowInitPre rt (initS
       (fun p ↦ InRange (reg m .rdi) 4 p ∨ scratch m (Sc + gFrame + onceFrame) p))
     (hhk : HoleKept m0 st3.data) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-      GPowInitPost rt (initStack Sc) σ m0 st.data) ∨ AtStop st) st3 := by
+      GPowInitPost rt (initStack Sc) σ m0 st.data) ∨ E st) st3 := by
   obtain ⟨⟨j, hj, hrsp1⟩, -, -, -, hk1, hs1, hrt1⟩ := hcb
   obtain ⟨-, σ2, p1, cap1, p2, cap2, hrp, hng, hlive, hn1, hn2, hh1, hh2, hv1, hv2, -⟩ := hpost
   rw [a.rdi] at hw0 hs23 hs1
@@ -619,10 +619,10 @@ theorem at_call {σ : RtState} {m0 : MachineData} (h : GPowInitPre rt (initStack
       show (stackBelow m0 48) + BitVec.ofInt 64 32 = _; rw [show BitVec.ofInt 64 32 = 32#64 by decide]] at this
   · exact usize_leaf hm2 hb0 (off := 32) (v := .label gPowTablesLabel) (by omega) (by rw [q2_mem]; decide)
 
-/-- **`OnceLock::initialize` for `TABLES` meets `GPowInitSpec`**, from `Once::call`'s contract and the closure's, at
-the stack the closure, `Once::call` and `initialize`'s 48 bytes take. -/
-theorem gpow_init_spec (hp : Placed code k) (hdk : DfKept) (honce : OnceCallSpec rt (Sc + gFrame))
-    (hcl : GClosureSpec rt Sc) : GPowInitSpec rt (initStack Sc) := by
+/-- **`OnceLock::initialize` for `TABLES` meets its contract**, from `Once::call`'s contract and the closure's, at
+the stack the closure, `Once::call` and `initialize`'s 48 bytes take; it stops where the closure does. -/
+theorem gpow_init_to {Stp : MachineState → Prop} (hp : Placed code k) (hdk : DfKept) (honce : OnceCallSpec rt (Sc + gFrame))
+    (hStp : ∀ st, Stp st → AtStop st) (hcl : GClosureTo Stp rt Sc) : GPowInitTo Stp rt (initStack Sc) := by
   intro σ m0 h
   obtain ⟨hT, htop, hTnw, hToff, hVnw, hVoff⟩ := nums h
   have hB := base_toNat h
@@ -688,13 +688,13 @@ theorem gpow_init_spec (hp : Placed code k) (hdk : DfKept) (honce : OnceCallSpec
     rw [q2_exit] at hpc2
     simp only [PcOk] at hpc2
     have a := at_call h hwf hm0 hm2 (by rw [hdf2, hdf1]; exact h.2.1)
-    have hcb : ∀ m, m = st2.data → SpecOrStopIn AtStop (Kraken.label! gPowInitLabel)
+    have hcb : ∀ m, m = st2.data → SpecOrStopIn (fun st ↦ (addrOf gPowTablesLabel = 0 ∧ AtStop st) ∨ Stp st) (Kraken.label! gPowInitLabel)
         (OnceCallback rt (Sc + gFrame) σ m)
         (fun m1 m2 ↦ OnceReturn σ m m1 m2 ∧
           GClosurePost rt Sc σ (off (stackBelow m0 48) 32) (addrOf gPowTablesLabel) m1 m2) := by
       rintro m rfl m1 hcb1
       exact (hcl σ _ _ m1 (closure_pre h a hcb1)).mono fun st h' ↦
-        h'.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, closure_ret h a hcb1 h3, h3⟩) fun h ↦ ⟨h, h⟩
+        h'.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, closure_ret h a hcb1 h3, h3⟩) fun h ↦ ⟨h.elim And.right (hStp _), h⟩
     -- `Once::call`'s precondition
     have hrsp2N : (rspOf st2.data).toNat = (rspOf m0).toNat - 48 := by rw [a.rsp, hB]
     have hpreO : RtPre rt (Sc + gFrame + onceFrame) σ st2.data := RtPre.of_push (j := 48) h.1 a.rsp a.kept a.same
@@ -748,7 +748,7 @@ theorem gpow_init_spec (hp : Placed code k) (hdk : DfKept) (honce : OnceCallSpec
       unfold Apart at hT' ⊢
       omega
     -- `Once::call`
-    refine eventually_at hpc2.1 (Eventually.bind (honce AtStop σ (Kraken.label! gPowInitLabel)
+    refine eventually_at hpc2.1 (Eventually.bind (honce _ σ (Kraken.label! gPowInitLabel)
       (fun m ↦ m = st2.data)
       (fun _ m1 m2 ↦ GClosurePost rt Sc σ (off (stackBelow m0 48) 32) (addrOf gPowTablesLabel) m1 m2) hcb
       st2.data ⟨rfl, hpreO, a.df, h16, .inl hw3, hnwW, hwOff, hgotW, hvt2, hvnw, hvoff,
@@ -757,7 +757,12 @@ theorem gpow_init_spec (hp : Placed code k) (hdk : DfKept) (honce : OnceCallSpec
     · obtain ⟨m1, m2, hcb1, -, hpost, hk23, hw0, hs23⟩ := hpost3 hw3
       exact back_step hp hdk h a (by rw [hpc3, hpc2.2, Nat.add_assoc, b2_next]) hrsp3 hsv23 hdf3 hcb1 hpost hk23
         hw0 hs23 ((FromIter.hole_walk hm2 hwf.toWFRo rfl).trans hhk3)
-    · exact .done _ (.inr hstop.1)
+    · exact .done _ (.inr hstop.2)
+
+/-- **`OnceLock::initialize` for `TABLES` meets `GPowInitSpec`.** -/
+theorem gpow_init_spec (hp : Placed code k) (hdk : DfKept) (honce : OnceCallSpec rt (Sc + gFrame))
+    (hcl : GClosureSpec rt Sc) : GPowInitSpec rt (initStack Sc) :=
+  (gpow_init_to hp hdk honce (fun _ h ↦ h) fun σ c T m h ↦ (hcl σ c T m h).mono fun _ h ↦ h.imp_right .inr).spec
 
 end Entry
 
