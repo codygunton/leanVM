@@ -2,7 +2,6 @@ module
 
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import Bridge.ProverAsm.Statement.Runtime.Basic
-public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Pick
 
 /-!
 # A `BTreeMap`'s front, by its nodes' links
@@ -36,7 +35,6 @@ The lazy root (`Front.root`) is the state before the first step. Its tree is as 
 namespace ProverAsm.Bus.X64.BTree
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit
-open ProverAsm.Bus.X64.LayoutOf.DyingNext (pick)
 
 /-! ## The node's geometry -/
 
@@ -74,6 +72,15 @@ variable {T : Type} [SizeOf T] [BNode T]
 def size (G : NodeGeom) (t : T) : Nat := if edges t = [] then G.leafSize else G.internalSize
 
 /-! ## The tree's shape -/
+
+/-- Where the front is after `k` entries of a node whose children have the counts `cs`: the child
+`i` it is in, and how many of that child's entries it has consumed. A child's entries are
+followed by the node's key, so the front stays in a child until that key is consumed; past the
+last child it stays in the last. -/
+def pick : List Nat → Nat → Nat × Nat
+  | c :: cs@(_ :: _), k =>
+    if k ≤ c then (0, k) else ((pick cs (k - c - 1)).1 + 1, (pick cs (k - c - 1)).2)
+  | _, k => (0, k)
 
 /-- A node's links at `a`, its parent `par` (its address and the edge's index, none for the
 root): at most eleven keys, `len`, `parent` (`0` at the root) and, below the root, `parent_idx`. -/

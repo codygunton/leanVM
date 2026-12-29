@@ -201,7 +201,7 @@ theorem GFacts.leafWith (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cu
       simp only [List.count_append, GRecs.rb_of hbG] at this ⊢
       omega
   refine ⟨⟨hm.df.trans hdf, by rw [hbG, hcG]; exact hP, σ, s',
-    RtOk.write hrt hs1 hk1 fun a ha => ?_,
+    RtOk.write hrt hs1 hk1 (holeKept_of_match hm hA.wf rfl) fun a ha => ?_,
     hperm.trans (hall.append_right σ0.live).symm, fun x hx => (hnb x (hall.mem_iff.mp hx)).kept hk1, hat'⟩, hpad⟩
   rcases hW ha with ⟨hm', hg⟩ | ⟨x, hx, hxa⟩
   · exact ⟨hm'.not_own hrt, hg⟩
@@ -295,8 +295,9 @@ theorem g46_label {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} 
 does not take them: the runtime's state; the blocks `L` the function allocated, kept and still new; the frame's
 bytes outside `G`. -/
 theorem stage_post (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ σ' : RtState} {d1 d2 : MachineData}
-    {G : BitVec 64 → Prop} (hrt : RtOk rt σ0 m0 σ d1) (hrsp : rspOf d1 = fr0 m0) (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem)
-    (hpost : RtPost rt Sr σ σ' G d1 d2) (hGm : ∀ a, G a → Mine σ0 S m0 a)
+    {G : BitVec 64 → Prop} (hrt : RtOk rt σ0 m0 σ d1) (hrsp : rspOf d1 = fr0 m0)
+    (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem)
+    (hpost : RtPost rt Sr σ σ' G d1 d2) (hh : HoleKept d1 d2) (hGm : ∀ a, G a → Mine σ0 S m0 a)
     (hno : ∀ a, G a → ¬σ'.own a)
     {L : List (BitVec 64 × Nat)} (hnb : ∀ x ∈ L, NewBlk σ0 m0 σ d1 x.1 x.2) :
     RtOk rt σ0 m0 σ' d2 ∧ (∀ x ∈ L, NewBlk σ0 m0 σ' d2 x.1 x.2) ∧ Agree d1.dmem d2.dmem L ∧
@@ -308,7 +309,7 @@ theorem stage_post (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ σ
     · exact .inl h'
     · exact .inr h'
     · exact absurd h (hno a h')
-  refine ⟨⟨hpost.rtAt, fun a h => ?_,
+  refine ⟨⟨hpost.rtAt, fun a h => ?_, hrt.hole.trans hh,
         hpost.threads.1.trans hrt.threads.1, hpost.threads.2.trans hrt.threads.2⟩,
     fun x hx => (hnb x hx).step_rt hpost.keep hown' fun i hi => ((hnb x hx).2.2 i hi).2,
     fun p hp => hpost.frame p fun h => ?_, fun o l hol hG i hi => hpost.frame _ fun h => ?_⟩
@@ -476,7 +477,7 @@ theorem g_callGM {l : Label} {Pc : RtState → GShape → MachineData → Prop}
         (∃ old new X, SwapLive σ σ' old new ∧ gone.Perm (old ++ X) ∧ bs.Perm (new ++ X)) ∧
         (∀ b ∈ bs, ∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨
           (st1.data.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone ∨ InRegions gone (b.1 + BitVec.ofNat 64 i)) ∧
-        d2.df = false ∧ 
+        d2.df = false ∧ HoleKept st1.data d2 ∧
         (Agree st1.data.dmem d2.dmem Y → GAt rk d2.dmem (fr0 m0) sk →
           ∃ s', GAt r' d2.dmem (fr0 m0) s' ∧ (s'.blocks r').Perm (bs ++ (Y ++ sk.blocks rk))))
     {Q : (Nat → BitVec 64) → Prop}
@@ -538,10 +539,10 @@ theorem g_callGM {l : Label} {Pc : RtState → GShape → MachineData → Prop}
     (H' := Hp σ0 m0) (P' := fun g' d => GFacts rt σ0 m0 n r' (padF g') g' d ∧ Q g') hok ?_)
     fun st2 h => h.elim (fun h => .inr ⟨_, h⟩) .inl
   intro st2 hq
-  obtain ⟨σ', bs, G, hpost, hGw, hGo, hsw, hH, hdf2, hext⟩ := hQ' σ st2.data hq
+  obtain ⟨σ', bs, G, hpost, hGw, hGo, hsw, hH, hdf2, hhk, hext⟩ := hQ' σ st2.data hq
   -- what the runtime owns after: what it owned, what was not data memory, or `gone`
   have hrt2 : RtOk rt σ0 m0 σ' st2.data := by
-    refine ⟨hpost.rtAt, fun a h => ?_,
+    refine ⟨hpost.rtAt, fun a h => ?_, hrt.hole.trans hhk,
         hpost.threads.1.trans hrt.threads.1, hpost.threads.2.trans hrt.threads.2⟩
     rcases hpost.owns a h with h' | h' | h'
     · exact hrt.2 a h'
@@ -689,7 +690,7 @@ theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
         (∃ old new X, SwapLive σ σ' old new ∧ gone.Perm (old ++ X) ∧ bs.Perm (new ++ X)) ∧
         (∀ b ∈ bs, ∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨
           (st1.data.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone ∨ InRegions gone (b.1 + BitVec.ofNat 64 i)) ∧
-        d2.df = false ∧ 
+        d2.df = false ∧ HoleKept st1.data d2 ∧
         (Agree st1.data.dmem d2.dmem Y → GAt rk d2.dmem (fr0 m0) sk →
           ∃ s', GAt r' d2.dmem (fr0 m0) s' ∧ (s'.blocks r').Perm (bs ++ (Y ++ sk.blocks rk))))
     {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ d2, Q (gC σs res [] (A.envAt k g st.data) d2))
@@ -730,7 +731,7 @@ theorem g_callM {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtStat
       reg st1.data .rdi = fr0 m0 + BitVec.ofNat 64 o → Pc σ st1.data)
     (hQ : ∀ σ s d2, Qc σ st1.data d2 → ∃ σ' bs,
       RtPost rt Sr σ σ' (InRange (reg st1.data .rdi) 24) st1.data d2 ∧ NotOwned σ' [(reg st1.data .rdi, 24)] ∧
-      NewBlocks Sr σ σ' st1.data d2 bs ∧ d2.df = false ∧ 
+      NewBlocks Sr σ σ' st1.data d2 bs ∧ d2.df = false ∧ HoleKept st1.data d2 ∧
       (GAt r d2.dmem (fr0 m0) s → ∃ s', GAt r' d2.dmem (fr0 m0) s' ∧ (s'.blocks r').Perm (bs ++ s.blocks r)))
     {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ σ d2, Qc σ st1.data d2 → Q (gC σs res resM (A.envAt k g st.data) d2))
     (hcG : r'.cl = r.cl := by rfl) (hbG : r'.buf = r.buf := by rfl) :
@@ -748,11 +749,11 @@ theorem g_callM {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtStat
     (fun q hq w hw => by rw [List.mem_singleton.mp hw]; exact hrec q hq) hrec2 hg hpad
     (fun σ s h1 h2 h3 h4 h5 h6 h7 => hPc σ s h1 h2 h3 h4 h5 h6 h7 hrdi1) (fun s hat => ⟨s, [], [], hat, .refl _,
       hbl s hat, fun σ d2 hq => ?_⟩) (fun σ _ d2 hq => hQg σ d2 hq) hcG hbG
-  obtain ⟨σ', bs, hpost, hno, hNB, hdf2, hext⟩ := hQ σ s d2 hq
+  obtain ⟨σ', bs, hpost, hno, hNB, hdf2, hhk, hext⟩ := hQ σ s d2 hq
   exact ⟨σ', bs, _, hpost.give _, fun a h => .inl ⟨(o, 24), List.mem_singleton_self _, by rw [← hrdi1]; exact h⟩,
     fun a h _ => hno a ⟨_, List.mem_singleton_self _, h⟩,
     ⟨[], bs, [], ⟨σ.live, .refl _, hNB.2.2⟩, .refl _, by rw [List.append_nil]⟩,
-    fun b hb i hi => ((hNB.1 b hb).2.2 i hi).1.imp_right (Or.imp_right False.elim), hdf2, fun _ => hext⟩
+    fun b hb i hi => ((hNB.1 b hb).2.2 i hi).1.imp_right (Or.imp_right False.elim), hdf2, hhk, fun _ => hext⟩
 
 /-- **A call that hands out blocks and writes a record of 24 bytes on the frame**, RDI pointing to it, which the
 runtime does not take: `g_callM` with no memory results, the ghost facts `Q` holding after any call. -/
@@ -779,11 +780,11 @@ theorem g_call {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState
     (hPc : ∀ σ s, RtOk rt σ0 m0 σ st1.data → σ.live.Perm ((padF g ++ (r.rb g ++ s.blocks r)) ++ σ0.live) →
       (∀ x ∈ padF g ++ (r.rb g ++ s.blocks r), NewBlk σ0 m0 σ st1.data x.1 x.2) →
       GAt r st1.data.dmem (fr0 m0) s →
-      rspOf st1.data = fr0 m0 → KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem → st1.data.df = false →
+      rspOf st1.data = fr0 m0 → Kept m0.dmem st1.data.dmem → st1.data.df = false →
       reg st1.data .rdi = fr0 m0 + BitVec.ofNat 64 o → Pc σ st1.data)
     (hQ : ∀ σ s d2, Qc σ st1.data d2 → ∃ σ' bs,
       RtPost rt Sr σ σ' (InRange (reg st1.data .rdi) 24) st1.data d2 ∧ NotOwned σ' [(reg st1.data .rdi, 24)] ∧
-      NewBlocks Sr σ σ' st1.data d2 bs ∧ d2.df = false ∧ 
+      NewBlocks Sr σ σ' st1.data d2 bs ∧ d2.df = false ∧ HoleKept st1.data d2 ∧
       (GAt r d2.dmem (fr0 m0) s → ∃ s', GAt r' d2.dmem (fr0 m0) s' ∧ (s'.blocks r').Perm (bs ++ s.blocks r)))
     {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ d2, Q (gC σs res [] (A.envAt k g st.data) d2))
     (hcG : r'.cl = r.cl := by rfl) (hbG : r'.buf = r.buf := by rfl) :
@@ -843,7 +844,7 @@ theorem g_mallocR (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Tabl
   intro st2 ⟨⟨σ', hal⟩, hdf2⟩
   rw [hrdi1] at hal
   have hpost := hal.1
-  obtain ⟨hrt2, hnb2, hag, hsame⟩ := stage_post hpre hSr hrt hrsp1 hk0 hpost (fun a h => h.elim)
+  obtain ⟨hrt2, hnb2, hag, hsame⟩ := stage_post hpre hSr hrt hrsp1 hk0 hpost hal.2.2 (fun a h => h.elim)
     (fun a h => h.elim) hnb
   have hat2 : GAt r st2.data.dmem (fr0 m0) s :=
     hat.move (hag.mono fun x hx => List.mem_append_right _ (List.mem_append_right _ hx)) fun q hq =>
@@ -908,7 +909,7 @@ theorem GFacts.same {n : Nat} {r : GRecs} {pad : List (BitVec 64 × Nat)} {g : N
     {d d' : MachineData} (h : GFacts rt σ0 m0 n r pad g d) (hs : SameOutside d.dmem d'.dmem fun _ => False)
     (hk : Kept d.dmem d'.dmem) (hdf : d'.df = d.df) : GFacts rt σ0 m0 n r pad g d' := by
   obtain ⟨⟨hdf0, hP, σ, s, hrt, hperm, hnb, hat⟩, hpad⟩ := h
-  exact ⟨⟨hdf.trans hdf0, hP, σ, s, RtOk.write hrt hs hk
+  exact ⟨⟨hdf.trans hdf0, hP, σ, s, RtOk.write hrt hs hk (HoleKept.of_sameOutside hs fun _ h => h.elim)
       fun a h => h.elim, hperm, fun x hx => (hnb x hx).kept hk,
     hat.move (fun p _ => hs p id) fun q _ i _ => hs _ id⟩, hpad⟩
 

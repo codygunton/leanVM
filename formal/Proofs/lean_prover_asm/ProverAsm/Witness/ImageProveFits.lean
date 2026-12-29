@@ -110,7 +110,7 @@ theorem prove_fits : Fits proveImage (idxAddr proveLabels) (fun _ ↦ 0x4000) wh
   groupTables g hg := by
     rcases mem_groups hg with rfl | rfl
     · exact ⟨fun _ ht => (List.mem_append.mp ht).elim absorb_mem transform_mem, by decide +kernel⟩
-    · exact ⟨fun _ ht => layout_sub_prove.tables (layoutImage_rodata.2.2.2.2.2.2.2 ht), by decide +kernel⟩
+    · exact ⟨fun _ ht => layout_sub_prove.tables (layoutImage_rodata.2.2.2.2.2.2.2.1 ht), by decide +kernel⟩
   groupSlots g hg := by
     rcases mem_groups hg with rfl | rfl
     · exact ⟨fun _ hs => by

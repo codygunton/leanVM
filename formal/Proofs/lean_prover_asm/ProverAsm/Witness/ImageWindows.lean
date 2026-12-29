@@ -167,6 +167,14 @@ theorem inside_ok (hP : Windows (labels I) (I.got ++ I.weak) A W G lo hi) {l : L
     rw [toNat_ofNat (by omega)] at hb
     rcases hP.got l hl with h | h <;> omega
 
+/-- A region inside a window ends below `2 ^ 64`. -/
+theorem inside_below (hP : Windows (labels I) (I.got ++ I.weak) A W G lo hi) {l : Label} (hl : l ∈ labels I)
+    {r : BitVec 64 × Nat} (h : Inside A W l r) : r.1.toNat + r.2 < 2 ^ 64 := by
+  obtain ⟨B, e, h1, h2⟩ := h
+  have ht := hP.top l hl
+  rw [e, toNat_ofNat (by omega)]
+  omega
+
 /-- Regions inside the windows of two different labels are apart. -/
 theorem inside_apart (hP : Windows (labels I) (I.got ++ I.weak) A W G lo hi) {a b : Label} (ha : a ∈ labels I)
     (hb : b ∈ labels I) (hab : a ≠ b) {r r' : BitVec 64 × Nat} (h : Inside A W a r) (h' : Inside A W b r') :
@@ -203,8 +211,20 @@ theorem linkOk (hP : Windows (labels I) (I.got ++ I.weak) A W G lo hi) (hF : Fit
           rcases hP.slots l hl s hs with h | h <;> omega
     · obtain ⟨s, hs, rfl⟩ := hst hr
       exact inside_ok hP (static_labels hs) (static_inside hP hF hs)
+  have hbl : ∀ r ∈ I.fixed ++ I.writable, r.1.toNat + r.2 < 2 ^ 64 := fun r hr => by
+    rcases List.mem_append.mp hr with hr | hr
+    · rcases fixed_inside hP hF hr with ⟨l, hl, hin⟩ | ⟨l, hl, rfl⟩
+      · exact inside_below hP (fixed_labels hl) hin
+      · obtain ⟨e, g1, g2⟩ := hP.slot l (List.mem_append_left _ hl)
+        have ht := hP.slotTop
+        show (gotAddr l).toNat + 8 < 2 ^ 64
+        rw [e, toNat_ofNat (by omega)]
+        omega
+    · obtain ⟨s, hs, rfl⟩ := hst hr
+      exact inside_below hP (static_labels hs) (static_inside hP hF hs)
   exact {
     noWrap := fun r hr => (hok r hr).1
+    below := hbl
     got := fun r hr => (hok r hr).2
     off := fun r hr w hw q hq hq' => by
       obtain ⟨s, hs, rfl⟩ := hst hw

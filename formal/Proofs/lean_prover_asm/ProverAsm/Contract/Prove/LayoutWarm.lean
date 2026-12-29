@@ -23,6 +23,7 @@ variable [Kraken.Labels] {I J : Image}
 /-- Fewer objects, for the clauses that hold at every call. -/
 theorem LinkOk.of_sub (h : LinkOk J) (hs : I.Sub J) : LinkOk I where
   noWrap r hr := h.noWrap r (hs.all hr)
+  below r hr := h.below r (hs.all hr)
   got r hr := h.got r (hs.all hr)
   off r hr w hw := h.off r (hs.fixed hr) w (hs.writable hw)
   align a ha := h.align a (hs.aligns ha)

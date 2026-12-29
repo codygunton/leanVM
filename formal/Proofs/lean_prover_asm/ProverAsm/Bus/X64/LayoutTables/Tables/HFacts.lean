@@ -154,9 +154,9 @@ def Safe (σ : RtState) (a : BitVec 64) : Prop :=
 
 /-- **The runtime across writes to safe bytes**, which leave the hole alone. -/
 theorem RtOk.write {d' : MachineData} (h : RtOk rt σ0 m0 σ d) {R : BitVec 64 → Prop}
-    (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → Safe σ a) :
+    (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hh : HoleKept d d') (hR : ∀ a, R a → Safe σ a) :
     RtOk rt σ0 m0 σ d' :=
-  h.frame hs hk (fun a ha => (hR a ha).1) fun l hl i hi ha => (hR _ ha).2 l hl i hi rfl
+  h.frame hs hk hh (fun a ha => (hR a ha).1) fun l hl i hi ha => (hR _ ha).2 l hl i hi rfl
 
 /-- A live block's byte is safe. -/
 theorem safe_live (hrt : RtOk rt σ0 m0 σ d) {x : BitVec 64 × Nat} (hx : x ∈ σ.live) {a : BitVec 64}

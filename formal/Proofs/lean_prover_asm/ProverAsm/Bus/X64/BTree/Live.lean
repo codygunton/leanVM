@@ -21,7 +21,6 @@ namespace ProverAsm.Bus.X64.BTree
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Statement.Commit ProverAsm.Bus.X64.LayoutTables
 open BNode
-open ProverAsm.Bus.X64.LayoutOf.DyingNext (pick pick_lt)
 
 /-! ## Blocks and ranges -/
 

@@ -86,28 +86,12 @@ def setupImage : Image where
 /-- `bounded_dlog`'s static `TABLE` (`cpu/hints.rs`), an `OnceLock` of 664 bytes: its `Once` word is at `656`. -/
 def dlogTableLabel : Label := "_RNvNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5hints12bounded_dlog5TABLE"
 
-/-- **The vtables of the executor's dispatches, whole**: `Plan::new`'s, the segments', the fixups',
-    the counts' and the six of `RowSet::append`. The contracts ask that each
-does not wrap around; the code reads only their `call` words, which are in `slots`. -/
-def runVtableReads : List (Label × Nat) :=
-  [(".Lanon.fa7bb112913a791c48da4d7d7df50f96.16", vtableCall + 8),
-    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.13", vtableCall + 8),
-    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.21", vtableCall + 8),
-    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.22", vtableCall + 8),
-    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.23", vtableCall + 8),
-    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.24", vtableCall + 8),
-    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.25", vtableCall + 8),
-    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.26", vtableCall + 8),
-    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.27", vtableCall + 8),
-    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.28", vtableCall + 8)]
-
 /-- **What the executor reads**: the tables of `F64::inv` (`FROBENIUS`
 and `.LCPI747_0`), which the `Inverse` hint needs, `Cell::UNWRITTEN`, and the fixups' jump table; and the objects that
 no other list names and that both entries read (`ImageObjects.lean`). -/
 def runImage : Image where
   tables := Commit.X64.frobeniusTables ++ [(".LCPI747_0", Commit.X64.nibbleReduceBytes)] ++
     Build.X64.unwrittenCellTables ++ runTables
-  reads := runVtableReads
   aligns := runAligns
   slots := runSlots
   parts := runParts
@@ -140,7 +124,7 @@ def proveOnly : Image where
     Build.X64.blockLanesTables ++ Build.X64.runRodata ++ Build.X64.keccakPaddingTables ++ Build.X64.tableFillTables ++
     Bus.layoutConsts ++ Bus.squareRodata ++ Bus.stateDerivedRodata ++ Bus.flushesRodata ++ Bus.flushesArithRodata ++
     Bus.tablesRodata ++ Bus.balanceRodata ++ Bus.tableRodata ++ Whir.X64.openTables ++ Whir.X64.calleeTables ++
-    Whir.X64.foldRowsTables ++ proveTables ++ layoutExtra.tables ++ gPowersTables
+    Whir.X64.foldRowsTables ++ proveTables ++ layoutExtra.tables ++ gPowersTables ++ fmtConstTables
   parts := layoutExtra.parts ++ proveParts
   reads := commitVtableReads ++ (layoutExtra.reads ++ ProverAsm.Contract.Layout.buildVtables)
   aligns := proveAligns ++ layoutExtra.aligns ++ [(gPowersConst, 16)]
@@ -185,7 +169,7 @@ theorem layout_sub_prove : layoutImage.Sub proveImage where
       simp only [List.mem_append] at ht
       unfold startImage proveOnly
       simp only [List.mem_append]
-      rcases ht with h | h | h | h | h | h | h | h | h | h | h | h
+      rcases ht with h | h | h | h | h | h | h | h | h | h | h | h | h
       · have h : t ∈ layoutExtra.tables := h
         simp only [h, true_or, or_true]
       · simp only [layoutOwn_mem t h, true_or, or_true]
@@ -199,6 +183,7 @@ theorem layout_sub_prove : layoutImage.Sub proveImage where
       · simp only [h, true_or, or_true]
       · simp only [h, true_or, or_true]
       · simp only [stackPools_mem t h, true_or, or_true]
+      · simp only [h, true_or, or_true]
     rcases key with h | h
     · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ h))
     · exact List.mem_append_right _ h
