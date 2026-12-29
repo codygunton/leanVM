@@ -1,0 +1,58 @@
+import ProverAsm.Wave0.Cert.LinkCmd
+import ProverAsm.Wave0.Cert.Gen.Fn17
+
+/-! Written by `w0-cert/gen.py`; do not edit. The functions 386 to 434 in the whole image. Depends on the pinned lists. -/
+
+namespace Wave0.Cert
+
+#links 17 14871 [386 ProverX64V3Clmul.Prove.DecodeClosure7Map.code,
+  387 ProverX64V3Clmul.Prove.IsaOp.code,
+  388 ProverX64V3Clmul.Prove.IsaRHint.code,
+  389 ProverX64V3Clmul.Prove.LeanvmProverExecute.code,
+  390 ProverX64V3Clmul.Prove.LeanvmProverPinDecodeHint.code,
+  391 ProverX64V3Clmul.Prove.LeanvmProverPinDecodeOp.code,
+  392 ProverX64V3Clmul.Prove.LeanvmProverPinStart.code,
+  393 ProverX64V3Clmul.Prove.LeanvmProverPinStringOf.code,
+  394 ProverX64V3Clmul.Prove.LeanvmProverProve.code,
+  395 ProverX64V3Clmul.Prove.VecVec.code,
+  396 ProverX64V3Clmul.Prove.VecWithU32.code,
+  397 ProverX64V3Clmul.Runtime.BufferCapacity.code,
+  398 ProverX64V3Clmul.Runtime.CStrOpen.code,
+  399 ProverX64V3Clmul.Runtime.CStrStat.code,
+  400 ProverX64V3Clmul.Runtime.CStringFromVec.code,
+  401 ProverX64V3Clmul.Runtime.CStringNew.code,
+  402 ProverX64V3Clmul.Runtime.CgroupMount0.code,
+  403 ProverX64V3Clmul.Runtime.CgroupMount1.code,
+  404 ProverX64V3Clmul.Runtime.CgroupQuotaV1.code,
+  405 ProverX64V3Clmul.Runtime.DecodeErrorKind.code,
+  406 ProverX64V3Clmul.Runtime.DeviceInit.code,
+  407 ProverX64V3Clmul.Runtime.FileOpenC.code,
+  408 ProverX64V3Clmul.Runtime.FileReadToString.code,
+  409 ProverX64V3Clmul.Runtime.FindMountpoint.code,
+  410 ProverX64V3Clmul.Runtime.FinishGrowCore.code,
+  411 ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code,
+  412 ProverX64V3Clmul.Runtime.FinishGrowIsa.code,
+  413 ProverX64V3Clmul.Runtime.FinishGrowStd.code,
+  414 ProverX64V3Clmul.Runtime.FmtPad.code,
+  415 ProverX64V3Clmul.Runtime.FmtPadIntegral.code,
+  416 ProverX64V3Clmul.Runtime.FmtStrCore.code,
+  417 ProverX64V3Clmul.Runtime.FmtStrVerifier.code,
+  418 ProverX64V3Clmul.Runtime.FmtString.code,
+  419 ProverX64V3Clmul.Runtime.FmtU32.code,
+  420 ProverX64V3Clmul.Runtime.FmtUsize.code,
+  421 ProverX64V3Clmul.Runtime.FmtWrite.code,
+  422 ProverX64V3Clmul.Runtime.FmtWritePrefix.code,
+  423 ProverX64V3Clmul.Runtime.FormatInner.code,
+  424 ProverX64V3Clmul.Runtime.FsExists.code,
+  425 ProverX64V3Clmul.Runtime.FsMetadata.code,
+  426 ProverX64V3Clmul.Runtime.Getenv0.code,
+  427 ProverX64V3Clmul.Runtime.GrowOneVerifier.code,
+  428 ProverX64V3Clmul.Runtime.IoErrorNew.code,
+  429 ProverX64V3Clmul.Runtime.IsInterrupted.code,
+  430 ProverX64V3Clmul.Runtime.MemchrAligned.code,
+  431 ProverX64V3Clmul.Runtime.OsStrBoundary.code,
+  432 ProverX64V3Clmul.Runtime.PathAsPath.code,
+  433 ProverX64V3Clmul.Runtime.PathBufPop.code,
+  434 ProverX64V3Clmul.Runtime.PathComponentEq.code]
+
+end Wave0.Cert
