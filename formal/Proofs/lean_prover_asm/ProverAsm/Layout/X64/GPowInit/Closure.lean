@@ -77,9 +77,10 @@ def GClosurePost [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (c T :
     VecAt m'.dmem T p1 cap1 (powersFrom 1 g (2 ^ 16)) ∧
     VecAt m'.dmem (off T 24) p2 cap2 (powersFrom 1 (g ^ 2 ^ 16) (2 ^ 16)) ∧ HoleKept m m'
 
-/-- **The closure's contract.** -/
+/-- **The closure's contract.** It stops on an allocation failure, or at `unwrap_failed` if `T` is `0`. -/
 def GClosureSpec [Host] (rt : Runtime) (Sc : Nat) : Prop :=
-  ∀ σ c T, SpecOrStop (Kraken.label! gPowInitLabel) (GClosurePre rt Sc σ c T) (GClosurePost rt Sc σ c T)
+  ∀ σ c T, SpecOrStopIn (fun st ↦ T = 0 ∨ ProverAsm.Statement.AtAllocFailure st) (Kraken.label! gPowInitLabel)
+    (GClosurePre rt Sc σ c T) (GClosurePost rt Sc σ c T)
 
 /-- The state at entry: region 0 the frame (the push, the locals, the return slot of `spec_from_iter`'s calls, the
 return address), 1 the data word at RDI, 2 `c`'s first word, 3 `T`'s 48 bytes; the words the closure loads known. -/
@@ -470,7 +471,7 @@ theorem closure_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sc : Na
       rw [hm1.regs _ _ q0_rsp]; rfl
     refine (stop_call hp w5 (fun lf hlf ↦ by
       simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc
-      (by rw [hrsp1, hFo 8 (by omega)]; omega) (fun i hi ↦ ?_)).mono fun _ h ↦ .inr h
+      (by rw [hrsp1, hFo 8 (by omega)]; omega) (fun i hi ↦ ?_)).mono fun _ h ↦ .inr ⟨h, .inl hz⟩
     rw [hrsp1, BitVec.add_sub_cancel]
     exact hm1.kept hwf _ (hfm i (by omega))
   have hpc1' : st1.pc = Host.addrOf (k + b1Offset) := by
@@ -580,7 +581,7 @@ theorem closure_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sc : Na
   refine eventually_at hpc2.1 (Eventually.bind (hfi σ 1 g _ 65536 st2.data hpre1) fun st3 h3 ↦ ?_)
   rcases h3 with ⟨hpc3, hrsp3, hpost1⟩ | hstop
   swap
-  · exact .done _ (.inr hstop)
+  · exact .done _ (.inr ⟨ProverX64V3Clmul.Shim.atStop_of_atAllocFailure hstop, .inr hstop⟩)
   obtain ⟨σ1, p1, cap1, hdf3, hrp1, hng1, hlive1, hle1, hc1, hp1, hl1, hfr1, hks1, hhk1⟩ := hpost1
   simp only [erdi2] at hrp1 hc1 hp1 hl1
   -- the closure's writes up to the second call: its stack and `c`
@@ -745,7 +746,7 @@ theorem closure_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sc : Na
   refine eventually_at hpc4.1 (Eventually.bind (hfi σ1 1 (g ^ 2 ^ 16) _ 65536 st4.data hpre2) fun st5 h5 ↦ ?_)
   rcases h5 with ⟨hpc5, hrsp5, hpost2⟩ | hstop
   swap
-  · exact .done _ (.inr hstop)
+  · exact .done _ (.inr ⟨ProverX64V3Clmul.Shim.atStop_of_atAllocFailure hstop, .inr hstop⟩)
   obtain ⟨σ2, p2, cap2, hdf5, hrp2, hng2, hlive2, hle2, hc2, hp2, hl2, hfr2, hks2, hhk2⟩ := hpost2
   simp only [erdi4] at hrp2 hc2 hp2 hl2
   have f5 : Frame rt σ σ2 V0 (fun _ ↦ False) m st5.data := frame_callStep f4 hrp2 hng2 (hcallW _ 96 ersp4 (by omega))

@@ -13,6 +13,7 @@ the first block's cut, `chunk` with `PChunk 0` (`a2_chunk`).
 
 namespace ProverX64V3Clmul.Shim.ProgramNew.Iv
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open ProverAsm.Commit.X64 (toNat_sub_ofNat)
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
@@ -191,7 +192,7 @@ theorem fr_a2 (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hra : Rust
 `PChunk 0`. -/
 theorem a2_chunk (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hS : fsz ≤ S)
     (hr : r.Ok rt S) {g : Nat → BitVec 64} {st : MachineState} (hA : r.At S a2 (PA2 rt r) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ r.In S chunk (PChunk rt r 0) st') st := by
+    Eventually (step1 Host.exe) (fun st' => AtAllocFailure st' ∨ r.In S chunk (PChunk rt r 0) st') st := by
   have hpre := hr.2
   have hfsz : fsz = 544 := rfl
   obtain ⟨hG, hiv, h64, hcase⟩ := hA.p

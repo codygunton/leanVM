@@ -788,16 +788,22 @@ theorem drop_spec (hsh : sh.Ok) (hp : Placed sh.code k) (hdk : DfKept) (hfree : 
     GlueSpec sh.entry sh.size (FieldsOk 24 sh.K) (vecVecsFree sh.K) (vecVecsReads sh.K) rt S :=
   (dropH_spec hsh hp hdk hfree hS).glue
 
-/-- **A drop of one `Vec<Vec<T>>` meets its contract** (`drop_spec`, `K = 1`). -/
-theorem drop_spec_one (hsh : sh.Ok) (hK : sh.K = 1) (hp : Placed sh.code k) (hdk : DfKept)
+/-- **A drop of one `Vec<Vec<T>>` meets its contract and leaves the hole alone** (`dropH_spec`, `K = 1`). -/
+theorem dropH_spec_one (hsh : sh.Ok) (hK : sh.K = 1) (hp : Placed sh.code k) (hdk : DfKept)
     (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) :
-    GlueSpec sh.entry sh.size VecOk vecVecFree vecVecReads rt S := by
-  have h := drop_spec hsh hp hdk hfree hS
+    GlueSpecH sh.entry sh.size VecOk vecVecFree vecVecReads rt S := by
+  have h := dropH_spec hsh hp hdk hfree hS
   rw [hK] at h
   have hok : FieldsOk 24 1 = VecOk := funext fun d ↦ funext fun a ↦ propext (fieldsOk_one d a)
   have hfr : vecVecsFree 1 = vecVecFree := funext fun d ↦ funext fun a ↦ vecVecsFree_one d a
   have hrd : vecVecsReads 1 = vecVecReads := funext fun d ↦ funext fun a ↦ vecVecsReads_one d a
   rwa [hok, hfr, hrd] at h
+
+/-- **A drop of one `Vec<Vec<T>>` meets its contract** (`dropH_spec_one`). -/
+theorem drop_spec_one (hsh : sh.Ok) (hK : sh.K = 1) (hp : Placed sh.code k) (hdk : DfKept)
+    (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) :
+    GlueSpec sh.entry sh.size VecOk vecVecFree vecVecReads rt S :=
+  (dropH_spec_one hsh hK hp hdk hfree hS).glue
 
 end
 

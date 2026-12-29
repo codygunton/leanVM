@@ -122,14 +122,14 @@ def Ctx.Stack (c : Ctx) (a : BitVec 64) : Prop :=
 
 /-- **The entry's end**: the return to the caller, RSP past the return address, the callee-saved
 registers and data memory kept, the direction flag clear, `EntryPost`, memory changed only in the
-output's words and buffer, the stack, the runtime's memory and memory that was not data memory; or
-an allocation failure. -/
+output's words and buffer, the stack, the runtime's memory, the statics memory `c.SM` (the statics that `start` and the
+prover's dispatches write) and memory that was not data memory; or an allocation failure. -/
 def Final [Host] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (st : MachineState) :
     Prop :=
   (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ SavedOff c.σ₀.own c.m0 st.data ∧
     st.data.df = false ∧ EntryPost C x c.outp c.buf c.cap st.data ∧
     SameOutside c.m0.dmem st.data.dmem (fun a ↦ OutRegion c.outp c.buf c.cap 1 a ∨ c.Stack a ∨
-      c.σ₀.own a ∨ Unm c.m0 a)) ∨
+      c.σ₀.own a ∨ c.SM a ∨ Unm c.m0 a)) ∨
     AtAllocFailure st
 
 /-- **`EntryPost` from a run**: the status, the output's words and the buffer's bytes `W`

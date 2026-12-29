@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Shim.Prove
+public import ProverX64V3Clmul.Shim.Start.Contract
 import ProverAsm.Heavy
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.Shim.Cuts
@@ -23,17 +24,30 @@ set_option linter.unusedSectionVars false
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Model.End
 open ProverAsm.Statement LeanVM LeanVM.Prover ProverAsm.Model.Orch
+open ProverAsm.Statement.TranscriptTier (InRegions)
+open ProverX64V3Clmul.Shim.Start (startWrites StartSpecK StaticsPre StartLeaves)
 
 @[expose] public section
 
 variable {Trace Block : Type}
 
-/-- **The walk's hypotheses**: the entry state, the code placed, the callees' contracts. -/
+/-- **The entry's call of `start`**: `StartPre` with the statics `start` writes (`startWrites`), the slot, the output and
+RSP the entry's, memory the entry's off the stack. -/
+def StartCallPre [Host] (c : Ctx) (x : Input) (R : BitVec 64 → Prop) (tb : BitVec 64) (m : MachineData) : Prop :=
+  StartPre c.rt c.S (InRegions (startWrites tb)) c.σ₀ x R c.buf c.cap m ∧ reg m .rdi = c.res ∧ reg m .rdx = c.outp ∧
+    rspOf m = c.base ∧
+    ∀ p, ¬ InRange (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) p → m.dmem.get? p = c.m0.dmem.get? p
+
+/-- **The walk's hypotheses**: the entry state, the code placed, the callees' contracts, `start`'s for the statics it
+writes (`startWrites tb`, the thread's block of thread-local storage at `tb`), these in the statics memory `c.SM` and
+as `start` needs them at the entry's call (`StaticsPre`, facts of the loaded image). -/
 structure Hyps [Host] (PR : ProgramRepr) (C : Callees (EntryTypes Trace Block)) (c : Ctx)
-    (x : Input) (R : BitVec 64 → Prop) : Prop where
+    (x : Input) (R : BitVec 64 → Prop) (tb : BitVec 64) : Prop where
   he : EntryHyp c x R
   hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k
-  hstart : StartSpec PR c.rt c.S (fun _ ↦ False)
+  hstart : StartSpecK PR c.rt c.S (InRegions (startWrites tb)) tb
+  hwrites : ∀ p, InRegions (startWrites tb) p → c.SM p
+  hstatics : ∀ m, StartCallPre c x R tb m → StaticsPre (InRegions (startWrites tb)) tb c.σ₀ m c.S
   hcpu : CpuProveSpec PR C c.rt c.S x
   hfree : FreeSpec c.rt c.S
   hdrop : ProgramDropSpec PR c.rt c.S
@@ -41,17 +55,19 @@ structure Hyps [Host] (PR : ProgramRepr) (C : Callees (EntryTypes Trace Block)) 
 
 /-- The hypotheses past `start`'s success, its run `r`. -/
 theorem Hyps.hyp [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : Ctx}
-    {x : Input} {R : BitVec 64 → Prop} (G : Hyps PR C c x R) {r : Run} (hr : RunOk PR c x r) :
+    {x : Input} {R : BitVec 64 → Prop} {tb : BitVec 64} (G : Hyps PR C c x R tb) {r : Run} (hr : RunOk PR c x r) :
     Hyp PR c x R r :=
   ⟨G.he, hr, G.hp, G.hfree, G.hdrop, G.hmemcpy⟩
 
 /-- **After `start`**: the direction flag clear, the output's `length` and `fault_pc` (ghosts `66`,
 `67`) zero, and `start`'s post-state from the call's state `m1` (the runtime at `σ`, the entry's
-data memory kept) to the runtime at `σ'`. -/
-def QStarted [Kraken.Labels] (PR : ProgramRepr) (c : Ctx) (x : Input) (g : Nat → BitVec 64)
+data memory kept) to the runtime at `σ'`, with what `start` leaves of the live blocks, `TABLES`, the random statics and the
+hole (`StartLeaves`), on a success and on a failure. -/
+def QStarted [Kraken.Labels] (PR : ProgramRepr) (c : Ctx) (x : Input) (tb : BitVec 64) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   d.df = false ∧ g 66 = 0#64 ∧ g 67 = 0#64 ∧ ∃ σ m1 σ', RtNow c σ m1.dmem ∧
-    KeptRel (rtRel c.σ₀.own) c.m0.dmem m1.dmem ∧ RtNow c σ' d.dmem ∧ StartPost PR x c.outp c.res σ m1 σ' d.dmem
+    KeptRel (rtRel c.σ₀.own) c.m0.dmem m1.dmem ∧ RtNow c σ' d.dmem ∧ StartPost PR x c.outp c.res σ m1 σ' d.dmem ∧
+    StartLeaves c.S tb σ σ' c.res m1 d
 
 /-- **The slot's words `start` returned** in `r.dh`: the program's bytes, the witness's `Vec`, the
 output's address and the public input. -/

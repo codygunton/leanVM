@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.Shim.Exit
 
 The first six regions of every cut (the frame, the input, the output, the two GOT slots, the jump
 table) hold bytes no callee claims (`Ctx.Held`: data memory at the entry, not the runtime's, not
-the callees' stack): `held_base`. A callee's footprint (the runtime's memory, its stack, the blocks
+the callees' stack, not the statics memory): `held_base`. A callee's footprint (the runtime's memory, its stack, the blocks
 it gives back, memory that was not data memory) misses them (`held_not_rc`).
 -/
 
@@ -21,9 +21,9 @@ open ProverAsm.Statement
 @[expose] public section
 
 /-- **Bytes no callee claims**: data memory at the entry, not the runtime's, not the callees'
-stack. -/
+stack, not the statics memory. -/
 def Ctx.Held (c : Ctx) (a : BitVec 64) : Prop :=
-  (c.m0.dmem.get? a).isSome ∧ ¬ c.σ₀.own a ∧ ¬ c.Below a
+  (c.m0.dmem.get? a).isSome ∧ ¬ c.σ₀.own a ∧ ¬ c.Below a ∧ ¬ c.SM a
 
 section
 variable [Host] {c : Ctx} {x : Input} {R : BitVec 64 → Prop}
@@ -71,8 +71,11 @@ theorem held_frame (he : EntryHyp c x R) {i : Nat} (hi : i < frameSize + 8) :
   have heq : c.base + BitVec.ofNat 64 i = c.base - BitVec.ofNat 64 c.S + BitVec.ofNat 64 (c.S + i) :=
     addr_eq (by omega) (by omega) (by omega)
   obtain ⟨h1, h2⟩ := stack_byte he (j := c.S + i) (by omega)
+  have hin : InRange (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) (c.base + BitVec.ofNat 64 i) := by
+    rw [heq]
+    exact inRange_of (by unfold NoWrap; omega) (by omega)
   rw [← heq] at h1 h2
-  refine ⟨h1, h2, fun hB ↦ ?_⟩
+  refine ⟨h1, h2, fun hB ↦ ?_, fun h ↦ (he.sm _ h).2.2.1 _ objs_stack hin⟩
   unfold Ctx.Below at hB
   rw [inRange_iff (by omega), hs, toNat_add_ofNat _ _ (by omega), hb] at hB
   omega
@@ -94,7 +97,9 @@ theorem below_not_fresh (he : EntryHyp c x R) {a : BitVec 64} (h : c.Below a) : 
 /-- A byte of an object of the entry's other than the stack is held. -/
 theorem held_obj (he : EntryHyp c x R) {o : BitVec 64 × Nat} (ho : o ∈ c.objs.tail)
     (hmap : Mapped c.m0.dmem o.1 o.2) {i : Nat} (hi : i < o.2) : c.Held (o.1 + BitVec.ofNat 64 i) := by
-  refine ⟨hmap i hi, he.notOwn o (List.mem_of_mem_tail ho) i hi, fun hB ↦ ?_⟩
+  refine ⟨hmap i hi, he.notOwn o (List.mem_of_mem_tail ho) i hi, fun hB ↦ ?_,
+    fun h ↦ (he.sm _ h).2.2.1 o (List.mem_of_mem_tail ho)
+      (inRange_of (he.noWrap o (List.mem_of_mem_tail ho)) hi)⟩
   have hap : Apart (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) o.1 o.2 := by
     have hp := he.apart
     simp only [Ctx.objs, List.tail_cons] at ho hp
@@ -143,7 +148,7 @@ theorem held_got (he : EntryHyp c x R) {l : Label} (hl : l ∈ runtimeSyms) {i :
     c.Held (gotAddr l + BitVec.ofNat 64 i) := by
   obtain ⟨-, -, -, -, ⟨hgs, -⟩, hoff⟩ := he.rt
   obtain ⟨⟨hm, -⟩, hnw, hno⟩ := hgs l hl
-  refine ⟨hm i hi, hno i hi, fun hB ↦ ?_⟩
+  refine ⟨hm i hi, hno i hi, fun hB ↦ ?_, fun h ↦ (he.sm _ h).2.1 l hl i hi (by simp [InRange])⟩
   have hg := he.gotApart _ objs_stack l hl i hi
   apply hg
   dsimp only

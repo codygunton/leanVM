@@ -18,6 +18,7 @@ call (`GInitCall`), with `Sc` bytes of stack.
 
 namespace ProverX64V3Clmul.Shim.ProgramNew.Enc
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime
 open ProverX64V3Clmul.Shim.ProgramNew
@@ -31,7 +32,7 @@ variable [Host] {rt : Runtime} {S Sc : Nat} {r : Run}
 
 /-- What an instruction's encoding reaches: `EncStep`'s ends. -/
 def EncOut (rt : Runtime) (S : Nat) (r : Run) (pc : Nat) (st : MachineState) : Prop :=
-  AtStop st ∨ (∃ j', r.In S (arm j') (PArm rt r (pc + 1) j') st) ∨ r.In S valid0 (PValid0 rt r) st ∨
+  AtAllocFailure st ∨ (∃ j', r.In S (arm j') (PArm rt r (pc + 1) j') st) ∨ r.In S valid0 (PValid0 rt r) st ∨
     r.In S err87 (PErr87 rt r) st
 
 /-- **From the stores**: the next instruction's arm or `valid0`. -/

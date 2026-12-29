@@ -18,6 +18,7 @@ of `P`'s at the level's start (`XMap`); the middle entry's `Vec` and the right h
 
 namespace ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Climb
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.End hiding arrayBlocks bucketBlocks bytecodeBlocks hintsBlocks rhintBlocks
@@ -223,7 +224,7 @@ theorem fm_fb (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi : Nat} (hok : okF pi = 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S (FM pi) (fun g' d ↦ QF rt r cj w c91 c92 c95 (g' 96) idF noF none E g' d)
       g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ r.In S (FB pi) (fun g' d ↦ g' 96 ≠ 0 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ r.In S (FB pi) (fun g' d ↦ g' 96 ≠ 0 ∧
       QF rt r cj w c91 c92 c95 (g' 96) idF noF none E g' d) st') st := by
   simp only [okF, Bool.and_eq_true] at hok
   obtain ⟨l0, l1, hw, hP⟩ := m2_spec hok.1.1.1.1.1.1.1.1.2
@@ -235,8 +236,8 @@ theorem fm_fb (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi : Nat} (hok : okF pi = 
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- `malloc` failed: `handle_alloc_error(8, 464)`
     rw [hs0] at hpc
-    refine (At2.stop_leaf hA (b := g 17) (n := fsz + 8) rfl (by decide) hm hrsp0 (d := splitStop)
-      (fun st1 hpc1 h8 hmap => stop_one hr.1 wSS ⟨_, by simp [stopEntries], _, rfl⟩ hpc1 h8 hmap)
+    refine (stop_leafAlloc hA (b := g 17) (n := fsz + 8) rfl (by decide) hm hrsp0 (d := splitStop)
+      (fun st1 hpc1 h8 hmap => stop_one hr.1 wSS ⟨_, by simp [allocFailureEntries], _, rfl⟩ hpc1 h8 hmap)
       hpc).mono fun _ h => .inl h
   · rw [hal.stop] at hpc
     have hc96 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (g 96) (g 96)) (BitVec.ofNat 64 0) =

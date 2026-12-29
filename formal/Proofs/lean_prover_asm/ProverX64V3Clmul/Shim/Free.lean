@@ -81,7 +81,8 @@ theorem free_call (he : EntryHyp c x R) (hfree : FreeSpec c.rt c.S) {A B : Cut2}
   obtain ⟨σ', h0 | ⟨-, hrp, -⟩⟩ := hpost
   · exact absurd (hrdi ▸ h0.1) (hn1.2.1.2.2 b hlb).2.2.1
   rw [hrdi] at hrp
-  refine ⟨callEff_rt_give he hrs hlab hA hrp hn1.2.2.2 hk1 hrsp1 (fun a h ↦ .inr h) hfreshG (fun _ h ↦ h) ?_,
+  refine ⟨callEff_rt_give he hrs hlab hA hrp hn1.2.2.2 hk1 hrsp1 (fun a h ↦ .inr h)
+      (fun a h ↦ .inl (hfreshG a h)) (fun a h ↦ ⟨h, hfreshG a h⟩) ?_,
     fun _ hc ↦ (List.not_mem_nil hc).elim, fresh2_none hBlen, ?_, ?_,
     fun a h ↦ .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) hcv (h.elim id False.elim)),
     ?_⟩

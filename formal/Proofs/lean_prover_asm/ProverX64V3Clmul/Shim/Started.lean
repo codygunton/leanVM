@@ -31,11 +31,11 @@ variable {Trace Block : Type}
 
 section
 variable [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : Ctx} {x : Input}
-  {R : BitVec 64 → Prop}
+  {R : BitVec 64 → Prop} {tb : BitVec 64}
 
 /-- **Past the rate's and the buffer's checks**: from `startOk` to the second drop loop (a bad
 input) or `cpu::prove`'s call. -/
-theorem startOk_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : MachineState}
+theorem startOk_final (G : Hyps PR C c x R tb) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH startOk (QStartOk PR c x) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s := by
   obtain ⟨r, hr, hrt, hdf, hg66, hg67, hd, hso⟩ := hA.p
@@ -173,12 +173,12 @@ theorem run_of {σ σ' : RtState} {m1 : MachineData} {d : DataMem} (hn1 : RtNow 
 
 /-- **After `start`**: its failure, the return with its status; its success, the run, then the
 checks and `cpu::prove`. -/
-theorem started_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH started (QStarted PR c x) g s (rtRel c.σ₀.own)) :
+theorem started_final (G : Hyps PR C c x R tb) {g : Nat → BitVec 64} {s : MachineState}
+    (hA : At2 c.k c.m0 frameSize c.Out NoH started (QStarted PR c x tb) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s := by
   have he := G.he
-  obtain ⟨hdf, hg66, hg67, σ, m1, σ', hn1, hk1, hn2, A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, henc,
-    hmf, hI, hH, hAr, hNB, hNL, hS, hE, hV, hm0⟩ := hA.p
+  obtain ⟨hdf, hg66, hg67, σ, m1, σ', hn1, hk1, hn2, ⟨A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, henc,
+    hmf, hI, hH, hAr, hNB, hNL, hS, hE, hV, hm0⟩, -⟩ := hA.p
   have hl : ∀ k, (Sym.load 0 (48 + 8 * k) 8).eval (started.envAt c.k g s.data) =
       BitVec.ofNat 64 (fieldOf s.data.dmem c.res k) := slot_load rfl hA.fixed fun _ ↦ rfl
   have hw0 : (SBool.cmp .eq .W64 (.load 0 48 8) (.lit 18446744073709551615)).eval

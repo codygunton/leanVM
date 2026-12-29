@@ -96,8 +96,8 @@ theorem u16_small [Host] {k : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.
   exact Eventually.bind (GrowOne.entry_step hp
     (u16WE.trans (rfl : _ = some [callLeaf verifierFgSym 2 (some 2) 16])) hfg'
     ⟨by decide, Nat.le_refl _⟩ hbr hS (by decide) hpre) fun st ⟨g, hA⟩ =>
-      GrowOne.post_step (Stp := AtStop) hp (u16WP.trans rfl) hpre (by omega) (by decide) (by decide)
-        (fun _ h => ⟨_, by simp [stopEntries], h⟩) hA
+      GrowOne.post_step (Stp := ProverAsm.Statement.AtAllocFailure) hp (u16WP.trans rfl) hpre (by omega) (by decide) (by decide)
+        (fun _ h => ⟨handleErrorSym, by simp [ProverAsm.Statement.allocFailureEntries, handleErrorSym], h⟩) hA
 
 /-- **The u16 copy's error is the allocator's**: at the cut after `finish_grow`, for a capacity of at
 most `2^15`, its error leaf calls `handle_error` with RDI, the error's alignment, not `0`: the

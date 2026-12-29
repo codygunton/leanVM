@@ -252,11 +252,25 @@ theorem not_ent {a : BitVec 64} (h : σ0.own a ∨ Unm m0 a ∨ InRegions old a)
   · have := he.1; unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at this; cases this
   · exact he.2 (.inr (.inr h))
 
+/-- The stack of a callee entered with RSP `fsz` bytes below the entry's, its return address included, is the
+function's. -/
+theorem scratchRet_stack (hpre : FPre rt S σ0 objs m0) (hS : Sf + fsz ≤ S) (hf : 8 ≤ fsz) {d : MachineData}
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) {a : BitVec 64} (ha : scratchRet d Sf a) :
+    (rspOf m0).toNat - S ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat + 8 := by
+  obtain ⟨hS0, hS1, -⟩ := hpre.2.1.1
+  have hf' := rsp_sub (x := rspOf m0) (n := fsz) (by omega)
+  unfold scratchRet at ha
+  have h3 : (rspOf m0 - BitVec.ofNat 64 fsz - BitVec.ofNat 64 Sf).toNat =
+      (rspOf m0).toNat - fsz - Sf := by rw [rsp_sub (by omega), hf']
+  rw [hd, inRange_iff (by omega), h3] at ha
+  omega
+
 /-- **A callee's stack after the function's own calls**: entered with RSP `fsz` bytes below the
 entry's, its `Sf` bytes and return address are the function's stack, none of it the runtime's at
-`σ1` (`RtAt`: it owns only what it owned at the entry or what was not data memory). -/
-theorem rtpre_at (hpre : FPre rt S σ0 objs m0) (hS : Sf + fsz ≤ S) (hf : 8 ≤ fsz)
-    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) (hk : Kept m0.dmem d.dmem)
+`σ1` (`RtAt`: it owns only what it owned at the entry or what was not data memory); the function's calls may
+have released memory the runtime owned at the entry. -/
+theorem rtpre_off (hpre : FPre rt S σ0 objs m0) (hS : Sf + fsz ≤ S) (hf : 8 ≤ fsz)
+    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) (hk : KeptRel (rtRel σ0.own) m0.dmem d.dmem)
     {σ1 : RtState} (hrt : RtAt rt σ0 m0 [] σ1 d) : RtPre rt Sf σ1 d := by
   obtain ⟨⟨hS0, hS1, hmap⟩, -, -, -, -, hoff⟩ := hpre.2.1
   have hlo := rsp_sub (x := rspOf m0) hS0
@@ -271,7 +285,8 @@ theorem rtpre_at (hpre : FPre rt S σ0 objs m0) (hS : Sf + fsz ≤ S) (hf : 8 �
     omega
   refine ⟨⟨by rw [hd, hf']; omega, by rw [hd, hf']; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1,
     fun a ha ho => ?_, hrt.2.2.1.1, fun l hl i hi h => hoff l hl i hi (hin _ h)⟩
-  · have := hk _ (hmap (S - fsz - Sf + i) (by omega))
+  · have := hk.getRt (stack_ok hpre (by rw [toNat_add_ofNat _ _ (by omega)]; omega)
+      (by rw [toNat_add_ofNat _ _ (by omega)]; omega)).2 (hmap (S - fsz - Sf + i) (by omega))
     have he : rspOf m0 - BitVec.ofNat 64 fsz - BitVec.ofNat 64 Sf + BitVec.ofNat 64 i =
         rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - fsz - Sf + i) := by
       apply BitVec.eq_of_toNat_eq
@@ -294,6 +309,12 @@ theorem rtpre_at (hpre : FPre rt S σ0 objs m0) (hS : Sf + fsz ≤ S) (hf : 8 �
       cases this
     · cases hr
 
+/-- `rtpre_off` for a function that has released nothing. -/
+theorem rtpre_at (hpre : FPre rt S σ0 objs m0) (hS : Sf + fsz ≤ S) (hf : 8 ≤ fsz)
+    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) (hk : Kept m0.dmem d.dmem)
+    {σ1 : RtState} (hrt : RtAt rt σ0 m0 [] σ1 d) : RtPre rt Sf σ1 d :=
+  rtpre_off hpre hS hf hd (Kept.toRel hk) hrt
+
 /-- **A callee's stack**: entered with RSP `fsz` bytes below the entry's, its `Sf` bytes and
 return address are the function's stack. -/
 theorem rtpre_callee (hpre : FPre rt S σ0 objs m0) (hS : Sf + fsz ≤ S) (hf : 8 ≤ fsz)
@@ -301,6 +322,13 @@ theorem rtpre_callee (hpre : FPre rt S σ0 objs m0) (hS : Sf + fsz ≤ S) (hf : 
     (hinv : rt.Inv σ0 d.dmem) (hgs : GotSlots σ0 d.dmem) : RtPre rt Sf σ0 d :=
   rtpre_at hpre hS hf hd hk
     ⟨hinv, ProverX64V3Clmul.Runtime.LiveApart.of_kept hpre.2.1.2.2.1 hk, .refl hgs, fun _ h ↦ .inl h⟩
+
+/-- `rtpre_callee` for a function whose calls may have released memory the runtime owned at the entry. -/
+theorem rtpre_callee_off (hpre : FPre rt S σ0 objs m0) (hS : Sf + fsz ≤ S) (hf : 8 ≤ fsz)
+    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz)
+    (hk : KeptRel (rtRel σ0.own) m0.dmem d.dmem) (hinv : rt.Inv σ0 d.dmem) (hgs : GotSlots σ0 d.dmem) :
+    RtPre rt Sf σ0 d :=
+  rtpre_off hpre hS hf hd hk ⟨hinv, hpre.2.1.2.2.1.kept_rt hk, .refl hgs, fun _ h ↦ .inl h⟩
 
 /-- A callee's scratch stack is the function's outer memory. -/
 theorem scratch_out (hpre : FPre rt S σ0 objs m0) (hS : Sf + fsz ≤ S) {d : MachineData}
@@ -485,16 +513,16 @@ theorem exit_rt (hpre : FPre rt S σ0 objs m0) (hold : OldOk S objs old m0) (hS 
   exit_rt_rt hpre hold hS hA.toRel hreg hm hpc hok hL hL' hdf hrt
 
 /-- **A block a callee handed out** is one handed out to the function, its gift `G` in `G'`, in
-`old`. -/
-theorem handed_up (hpre : FPre rt S σ0 objs m0) (hold : OldOk S objs old m0)
+`old`; the function's calls may have released memory the runtime owned at the entry. -/
+theorem handed_up_off (hpre : FPre rt S σ0 objs m0) (hold : OldOk S objs old m0)
     {G G' : BitVec 64 → Prop} (hG : ∀ a, G a → G' a) (hG' : ∀ a, G' a → InRegions old a)
-    {σ1 : RtState} {d1 d2 : MachineData} (hk1 : Kept m0.dmem d1.dmem) {q : BitVec 64} {n : Nat}
+    {σ1 : RtState} {d1 d2 : MachineData} (hk1 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem) {q : BitVec 64} {n : Nat}
     (h : Handed Sf σ0 σ1 G d1 d2 q n) : Handed S σ0 σ1 G' m0 d2 q n := by
   refine ⟨h.1, h.2.1, fun i hi => ?_⟩
   obtain ⟨h1, h2, -⟩ := h.2.2 i hi
   have h1' : σ0.own (q + BitVec.ofNat 64 i) ∨ Unm m0 (q + BitVec.ofNat 64 i) ∨
       G' (q + BitVec.ofNat 64 i) :=
-    h1.elim .inl fun h => h.elim (fun h => .inr (.inl (unm_of_kept hk1 h))) fun h => .inr (.inr (hG _ h))
+    h1.elim .inl fun h => h.elim (fun h => (hk1.isNoneRt h).elim .inl fun h => .inr (.inl h)) fun h => .inr (.inr (hG _ h))
   refine ⟨h1'.elim .inl fun h => h.elim (fun h => .inr (.inl h)) (fun h => .inr (.inr h)), h2,
     fun hs => ?_⟩
   have hS0 := hpre.2.1.1.1
@@ -502,6 +530,13 @@ theorem handed_up (hpre : FPre rt S σ0 objs m0) (hold : OldOk S objs old m0)
   unfold scratchRet at hs
   rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0] at hs
   exact not_stack hpre hold (h1'.imp_right (Or.imp_right (hG' _))) (by omega) (by omega)
+
+/-- `handed_up_off` for a function that has released nothing. -/
+theorem handed_up (hpre : FPre rt S σ0 objs m0) (hold : OldOk S objs old m0)
+    {G G' : BitVec 64 → Prop} (hG : ∀ a, G a → G' a) (hG' : ∀ a, G' a → InRegions old a)
+    {σ1 : RtState} {d1 d2 : MachineData} (hk1 : Kept m0.dmem d1.dmem) {q : BitVec 64} {n : Nat}
+    (h : Handed Sf σ0 σ1 G d1 d2 q n) : Handed S σ0 σ1 G' m0 d2 q n :=
+  handed_up_off hpre hold hG hG' (Kept.toRel hk1) h
 
 end
 

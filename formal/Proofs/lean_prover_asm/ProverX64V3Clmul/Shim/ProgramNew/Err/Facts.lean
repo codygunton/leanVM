@@ -172,7 +172,7 @@ theorem cbl_not_nb (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {σ : R
 new. -/
 theorem cbl_not_tab (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {d : DataMem}
     (htf : TabFrom Tb σ0 m0 d) {b : HeapBlock} (hb : b ∈ gPowBlocks d) : b ∉ cbl := fun hc =>
-  (htf.2 b hb).elim (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 b hc)
+  (htf.2.1 b hb).elim (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 b hc)
     fun hn => hn (hpre.2.2.2.2.2.2.2.2.2.1 b hc)
 
 /-- **`RtIn` is `RtE`**, the compiled program not given back. -/
@@ -301,7 +301,8 @@ theorem tables_step (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {σ σ
     (hGt : ∀ i < 56, ¬G (addrOf gPowTablesLabel + BitVec.ofNat 64 i))
     (hGb : ∀ b ∈ gPowBlocks d1.dmem, ∀ i < b.2, ¬G (b.1 + BitVec.ofNat 64 i))
     (hl : ∀ b ∈ gPowBlocks d1.dmem, b ∈ σ'.live) :
-    GPowTablesAt σ' d2.dmem ∧ gPowBlocks d2.dmem = gPowBlocks d1.dmem := by
+    GPowTablesAt σ' d2.dmem ∧ ∀ i < 56, d2.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) =
+      d1.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) := by
   have hframe := hpost.2.2.2.1
   have ht : ∀ i < 56, d2.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) =
       d1.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) := fun i hi => by
@@ -326,7 +327,7 @@ theorem tables_step (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {σ σ
         cases this
   have heq := gPowBlocks_frame ht
   refine ⟨⟨fun i hi ho => ?_, gPowTablesMem_mono (gPowTablesMem_frame htab.2 ht hb)
-    fun b hb _ => hl b (heq ▸ hb)⟩, heq⟩
+    fun b hb _ => hl b (heq ▸ hb)⟩, ht⟩
   have hs := tables_safe hpre hi
   rcases hpost.2.2.2.2.1 _ ho with h | h | h
   · exact htab.1 i hi h
@@ -347,12 +348,13 @@ theorem RtE.drop (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {nb : Lis
   have hGb : ∀ b ∈ gPowBlocks d1.dmem, ∀ i < b.2, ¬InRegions cbl (b.1 + BitVec.ofNat 64 i) :=
     fun b hb i hi ⟨c, hc, hin⟩ => live_other hla (gPowBlocks_live htab hb) (hcl c hc)
       (fun he => cbl_not_tab hpre htf hb (he ▸ hc)) hi hin
-  obtain ⟨htab', heq⟩ := tables_step hpre hp hk0 hsc htab hla hnf
+  obtain ⟨htab', hgT⟩ := tables_step hpre hp hk0 hsc htab hla hnf
     (fun i hi => (tables_safe hpre hi).2) hGb
     fun b hb => hkeep b (gPowBlocks_live htab hb) (cbl_not_tab hpre htf hb)
+  have heq := gPowBlocks_frame hgT
   have hnbl : ∀ x ∈ nb, x ∈ σ'.live := fun x hx =>
     hkeep x (how.2 x hx).2.1 (cbl_not_nb hpre how hx)
-  refine ⟨hdf2, σ', ⟨hp.2.1, hp.2.2.1, ⟨hp.got, hp.threads.1.trans hgs.2.1, hp.threads.2.trans hgs.2.2⟩, fun a ha => ?_, htab', by rw [TabFrom, heq]; exact htf,
+  refine ⟨hdf2, σ', ⟨hp.2.1, hp.2.2.1, ⟨hp.got, hp.threads.1.trans hgs.2.1, hp.threads.2.trans hgs.2.2⟩, fun a ha => ?_, htab', htf.same hgT,
     fun b hb hnc => hkeep b (hkl b hb hnc) hnc, fun b hb => ⟨fun h => absurd h (hgone b hb), nofun⟩,
     fun b hb hb0 => by rw [heq]; exact hnl b (hsub b hb) hb0,
     ⟨how.1, fun x hx => ⟨(how.2 x hx).1, hnbl x hx, (how.2 x hx).2.2⟩⟩,
@@ -389,9 +391,10 @@ theorem RtE.free (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {dr : Boo
       (fun he => hnt x hx (he ▸ hb)) hi
   have hGt : ∀ i < 56, ¬InRange x.1 x.2 (addrOf gPowTablesLabel + BitVec.ofNat 64 i) := fun i hi h =>
     (hxb _ h).elim (tables_safe hpre hi).1.2.1 (tables_safe hpre hi).1.not_unm
-  obtain ⟨htab', heq⟩ := tables_step hpre hp hk0 hsc htab hla hnf hGt hGb
+  obtain ⟨htab', hgT⟩ := tables_step hpre hp hk0 hsc htab hla hnf hGt hGb
     fun b hb => (hmem b).mpr ⟨fun he => hnt x hx (he ▸ hb), gPowBlocks_live htab hb⟩
-  refine ⟨σ', ⟨hp.2.1, hp.2.2.1, ⟨hp.got, hp.threads.1.trans hgs.2.1, hp.threads.2.trans hgs.2.2⟩, fun a ha => ?_, htab', by rw [TabFrom, heq]; exact htf,
+  have heq := gPowBlocks_frame hgT
+  refine ⟨σ', ⟨hp.2.1, hp.2.2.1, ⟨hp.got, hp.threads.1.trans hgs.2.1, hp.threads.2.trans hgs.2.2⟩, fun a ha => ?_, htab', htf.same hgT,
     fun b hb hnc => (hmem b).mpr ⟨fun he => hx0 (he ▸ hb), hkl b hb hnc⟩,
     fun b hb => ?_, fun b hb hb0 => ?_, ⟨List.nodup_nil, nofun⟩,
     fun b hb hb0 => hnf b ((hmem b).mp hb).2 hb0, nofun,
@@ -676,7 +679,7 @@ theorem RtIn.leaf (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : fs
         exact addr_of_range h.1 h.2
       have hmi := res_mine hpre hj
       rw [← he] at hmi
-      rcases htf.2 b hb with h0 | h0
+      rcases htf.2.1 b hb with h0 | h0
       · have hap := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 b h0
         have hbnw := (((pre_rt hpre).2.2.1).2.2 b
           (gPowBlocks_live hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 h0)).2.1
@@ -991,9 +994,9 @@ theorem post_of
     (hf : fieldOf d.dmem (reg m0 .rdi) 0 = 2 ^ 64 - 1 ∧ fieldOf d.dmem (reg m0 .rdi) 1 = bytecodeShape) :
     ProgramNewPost rt S σ0 cbs prog cbl m0 d := by
   obtain ⟨e, he⟩ := herr
-  obtain ⟨hinv, hla, hgs, hown, htab, -, hkl, hcbl, hnl, -, -, -, hhk⟩ := hE
+  obtain ⟨hinv, hla, hgs, hown, htab, htf, hkl, hcbl, hnl, -, hnf, -, hhk⟩ := hE
   have hown' : ∀ p, σ'.own p → σ0.own p ∨ (m0.dmem.get? p).isNone ∨ InRegions cbl p := hown
-  refine ⟨⟨σ', hdf, htab, ?_⟩, hhk⟩
+  refine ⟨⟨σ', hdf, htab, htf.2.2, htf.2.1, hnf, ?_⟩, hhk⟩
   rw [he]
   refine ⟨⟨rtPostFree_saved hsv fun _ h => h, hinv, hla, hso.mono fun p h => ?_, fun p hp => ?_, hgs⟩, hown', hf.1, hf.2,
     fun b hb h => by simpa using (hcbl b hb).mp h, hkl, hnl⟩

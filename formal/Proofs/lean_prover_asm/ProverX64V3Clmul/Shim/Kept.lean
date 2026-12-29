@@ -53,10 +53,11 @@ theorem kept_of (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, fra
     · exact hb (by simpa using h)
     · exact hs h
   · exact h
-  · rcases h with h | h | h
+  · rcases h with h | h | h | h
     · exact hh.2.1 h
-    · exact hh.2.2 h
+    · exact hh.2.2.1 h
     · exact hb h
+    · exact hh.2.2.2 h
   · unfold Unm at h
     have := hh.1
     rw [Option.isNone_iff_eq_none.mp h] at this

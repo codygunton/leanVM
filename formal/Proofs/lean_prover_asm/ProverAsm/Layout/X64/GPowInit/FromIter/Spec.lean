@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.X64.GPowInit.FromIter.Grow
+public import ProverAsm.Layout.X64.GPowInit.ReserveAlloc
 public import ProverAsm.Layout.X64.GPowInit.FromIter.Entry
 public import ProverAsm.Heavy
 
@@ -8,8 +9,8 @@ public import ProverAsm.Heavy
 # `spec_from_iter`'s contract
 
 `from_iter_spec`: the ingested code placed on the host meets `FromIterSpec` (`Contract/Layout/GPowInit.lean`), given
-`clmul`'s, `malloc`'s and `isa`'s `do_reserve_and_handle`'s contracts (`RawVec.ReserveSpecFor` for `K`, 8 bytes
-aligned to 8; `reserve_isa_spec` proves it) with `Sc` bytes of stack, and `Sc + 96` bytes for `spec_from_iter`. The
+`clmul`'s, `malloc`'s and `isa`'s `do_reserve_and_handle`'s contracts (`KReserveSpec`, `kReserve_spec`
+proves it) with `Sc` bytes of stack, and `Sc + 96` bytes for `spec_from_iter`. The
 cuts as a table (`node`, `fact`), each step strictly decreasing `μ`: before the loop, `4 · n` and the cut's place;
 in it, four per term left (`n - i`, `i` at ghost 33) and the cut's phase.
 -/
@@ -21,7 +22,6 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Layout.GPowInit ProverX64V3Clmul.Isa.FieldKFromIter
 open ProverAsm.Bus.X64.Coarsen (Out Hp)
 open ProverAsm.Bus.X64.LayoutTables (ClmulSpec)
-open ProverAsm.Runtime.X64.ReserveIsa (isaReserveSym)
 open ProverAsm.Statement.RawVec
 
 set_option Elab.async false
@@ -56,7 +56,7 @@ def fact [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (x s : K) (ps : BitVec 6
 
 /-- **Each cut's step.** -/
 theorem cut_step (hp : Placed code k) (hc : ClmulSpec Sc) (hmal : MallocSpec rt Sc)
-    (hres : ReserveSpecFor isaReserveSym 8 8 true rt Sc) (hSc : Sc + 96 ≤ S)
+    (hres : KReserveSpec rt Sc) (hSc : Sc + 96 ≤ S)
     (hpre : FromIterPre rt S σ0 x s ps n m0) (j : Nat) (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) (node j) (fact rt σ0 x s ps n m0 j) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 x s n m0 st' ∨ ∃ j' g',
@@ -97,7 +97,7 @@ theorem cut_step (hp : Placed code k) (hc : ClmulSpec Sc) (hmal : MallocSpec rt 
 /-- **`spec_from_iter` meets its contract**, with `clmul`'s, `malloc`'s and `do_reserve_and_handle`'s contracts for
 `Sc` bytes of stack and `Sc + 96` bytes for `spec_from_iter`. -/
 theorem from_iter_spec (hp : Placed code k) (hc : ClmulSpec Sc) (hmal : MallocSpec rt Sc)
-    (hres : ReserveSpecFor isaReserveSym 8 8 true rt Sc) (hSc : Sc + 96 ≤ S) : FromIterSpec rt S := by
+    (hres : KReserveSpec rt Sc) (hSc : Sc + 96 ≤ S) : FromIterSpec rt S := by
   intro σ0 x s ps n m0 hpre
   have hS : 96 ≤ S := by omega
   have hl : Kraken.label! gPowFromIterLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl

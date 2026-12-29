@@ -40,6 +40,7 @@ The steps (each a `Prop`, proved by its owner with its callees' contracts as hyp
 
 namespace ProverX64V3Clmul.Shim.ProgramNew
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.End hiding arrayBlocks bucketBlocks bytecodeBlocks hintsBlocks rhintBlocks
@@ -124,9 +125,9 @@ def NewFrom (σ0 : RtState) (m0 : MachineData) (σ : RtState) : Prop :=
 
 /-- `TABLES`' buffers in `d` are its buffers at the entry or blocks not live then: a block live at
 the entry (the compiled program's, say) never becomes one. Where `Tb` holds, `TABLES` is built: it has buffers
-(`built_of_tabFrom`). -/
+(`built_of_tabFrom`). Its 56 bytes are the entry's, or it was not built then and is now (`TabSince`). -/
 def TabFrom [Kraken.Labels] (Tb : Prop) (σ0 : RtState) (m0 : MachineData) (d : DataMem) : Prop :=
-  (Tb → gPowBlocks d ≠ []) ∧ ∀ b ∈ gPowBlocks d, b ∈ gPowBlocks m0.dmem ∨ b ∉ σ0.live
+  (Tb → gPowBlocks d ≠ []) ∧ (∀ b ∈ gPowBlocks d, b ∈ gPowBlocks m0.dmem ∨ b ∉ σ0.live) ∧ TabSince m0.dmem d
 
 /-- **The runtime along the function**, the function holding the blocks `nb`: the direction flag
 clear; the runtime at `σ`; `TABLES`; every block live at the entry live; the blocks live now and
@@ -236,7 +237,7 @@ def Reach (c : Cut2) (P : (Nat → BitVec 64) → MachineData → Prop) (R : Mac
 /-- **The end**: `ProgramNewSpec`'s return, or a stop entry. -/
 def Done (st : MachineState) : Prop :=
   (st.pc = retOf r.m0 ∧ rspOf st.data = rspOf r.m0 + 8#64 ∧
-    ProgramNewPost rt S r.σ0 r.cbs r.prog r.cbl r.m0 st.data) ∨ AtStop st
+    ProgramNewPost rt S r.σ0 r.cbs r.prog r.cbl r.m0 st.data) ∨ AtAllocFailure st
 
 end
 
@@ -341,33 +342,33 @@ variable [Host] (rt : Runtime) (S : Nat)
 /-- **P0**: from the entry to the first instruction's arm, or to `err` (no instruction). -/
 def EntryStep : Prop :=
   ∀ r : Run, r.Ok rt S → Eventually (step1 Host.exe)
-    (fun st ↦ AtStop st ∨ (∃ j, r.In S (arm j) (PArm rt r 0 j) st) ∨ r.In S err (PErr rt r) st)
+    (fun st ↦ AtAllocFailure st ∨ (∃ j, r.In S (arm j) (PArm rt r 0 j) st) ∨ r.In S err (PErr rt r) st)
     ⟨r.m0, Host.addrOf r.k⟩
 
 /-- **W1**: an instruction encoded and stored, to the next one's arm, `valid0` or `err87`. -/
 def EncStep : Prop :=
-  ∀ r : Run, r.Ok rt S → ∀ pc j, r.Reach S (arm j) (PArm rt r pc j) fun st ↦ AtStop st ∨
+  ∀ r : Run, r.Ok rt S → ∀ pc j, r.Reach S (arm j) (PArm rt r pc j) fun st ↦ AtAllocFailure st ∨
     (∃ j', r.In S (arm j') (PArm rt r (pc + 1) j') st) ∨ r.In S valid0 (PValid0 rt r) st ∨
     r.In S err87 (PErr87 rt r) st
 
 /-- **W2**: the check, to `iv` or `err`. -/
 def ValidStep : Prop :=
-  ∀ r : Run, r.Ok rt S → r.Reach S valid0 (PValid0 rt r) fun st ↦ AtStop st ∨
+  ∀ r : Run, r.Ok rt S → r.Reach S valid0 (PValid0 rt r) fun st ↦ AtAllocFailure st ∨
     r.In S iv (PIv rt r) st ∨ r.In S err (PErr rt r) st
 
 /-- **W3, the IV**: to the first block. -/
 def IvStep : Prop :=
-  ∀ r : Run, r.Ok rt S → r.Reach S iv (PIv rt r) fun st ↦ AtStop st ∨
+  ∀ r : Run, r.Ok rt S → r.Reach S iv (PIv rt r) fun st ↦ AtAllocFailure st ∨
     r.In S chunk (PChunk rt r 0) st
 
 /-- **W4**: block `cj`'s map built. -/
 def ChunkStep : Prop :=
-  ∀ r : Run, r.Ok rt S → ∀ cj, r.Reach S chunk (PChunk rt r cj) fun st ↦ AtStop st ∨
+  ∀ r : Run, r.Ok rt S → ∀ cj, r.Reach S chunk (PChunk rt r cj) fun st ↦ AtAllocFailure st ∨
     r.In S coll (PColl rt r cj) st
 
 /-- **W5**: block `cj`'s map collected, sorted and pushed, to the next block or `fin`. -/
 def CollStep : Prop :=
-  ∀ r : Run, r.Ok rt S → ∀ cj, r.Reach S coll (PColl rt r cj) fun st ↦ AtStop st ∨
+  ∀ r : Run, r.Ok rt S → ∀ cj, r.Reach S coll (PColl rt r cj) fun st ↦ AtAllocFailure st ∨
     r.In S chunk (PChunk rt r (cj + 1)) st ∨ r.In S fin (PFin rt r) st
 
 /-- **W3, the result**: to the return. -/

@@ -218,7 +218,8 @@ def JumpTableAt [Host] (d : DataMem) (k : Nat) : Prop :=
 abbrev frameSize : Nat := 912
 
 /-- **A call of the entry**: its code at `k`, its entry state `m0`, the runtime `rt` at `σ₀`, the
-callees' stack `S`, the output's buffer `buf` of `cap` bytes. -/
+callees' stack `S`, the output's buffer `buf` of `cap` bytes, and the statics memory `SM` that the run may write
+(`ReturnW` of the entry's pool, `Contract/Prove/ReturnsWarm.lean`). -/
 structure Ctx where
   k : Nat
   m0 : MachineData
@@ -227,6 +228,7 @@ structure Ctx where
   σ₀ : RtState
   buf : BitVec 64
   cap : Nat
+  SM : BitVec 64 → Prop
 
 namespace Ctx
 
@@ -286,6 +288,10 @@ structure EntryHyp [Host] (c : Ctx) (x : Input) (R : BitVec 64 → Prop) : Prop 
   statics : StartStatics c.σ₀ c.m0.dmem (c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8) c.objs
   areas : ∀ p, R p → ¬ InRange c.outp 32 p ∧ ¬ InRange c.buf c.cap p ∧
     ¬ InRange (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) p ∧ ¬ c.σ₀.own p
+  /-- The statics memory: none of the runtime's memory nor of its GOT slots, off the entry's objects,
+  the input's areas and the read-only data `start` and the hint map's drop read (`startRo`). -/
+  sm : ∀ p, c.SM p → ¬ c.σ₀.own p ∧ GotApart p 1 ∧ (∀ o ∈ c.objs, ¬ InRange o.1 o.2 p) ∧ ¬ R p ∧
+    ∀ r ∈ startRo, ¬ InRange r.1 r.2 p
 
 end
 

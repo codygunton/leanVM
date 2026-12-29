@@ -19,6 +19,7 @@ the stacked buffer (`fresh_st`).
 
 namespace ProverX64V3Clmul.Shim.ProgramNew.Enc
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open ProverAsm.Commit.X64 (toNat_sub_ofNat)
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
@@ -267,7 +268,7 @@ theorem tab_step (hr : r.Ok rt S) (hS : Sc + fsz ≤ S) (hgp : GPowSpec rt Sc) {
     {b : Bool} {g : Nat → BitVec 64} {s : MachineState}
     (hA : r.At S (tab j b) (Ptab rt r pc j) g s) :
     Eventually (step1 Host.exe) (fun s' ↦
-      (∃ g', r.At S (aft j 1) (F rt r pc j (knownAt j 1) true) g' s') ∨ AtStop s') s := by
+      (∃ g', r.At S (aft j 1) (F rt r pc j (knownAt j 1) true) g' s') ∨ AtAllocFailure s') s := by
   have hpre := hr.2
   have hS' : fsz ≤ S := by omega
   have hP := hA.p
@@ -343,7 +344,7 @@ theorem aft_call (hr : r.Ok rt S) (hS : Sc + fsz ≤ S) (hgp : GPowSpec rt Sc) {
     (ht1 : 1 ≤ t) (ht : t < nCalls j) {g : Nat → BitVec 64} {s : MachineState}
     (hA : r.At S (aft j t) (F rt r pc j (knownAt j t) true) g s) :
     Eventually (step1 Host.exe) (fun s' ↦
-      (∃ g', r.At S (aft j (t + 1)) (F rt r pc j (knownAt j (t + 1)) true) g' s') ∨ AtStop s') s := by
+      (∃ g', r.At S (aft j (t + 1)) (F rt r pc j (knownAt j (t + 1)) true) g' s') ∨ AtAllocFailure s') s := by
   have hpre := hr.2
   have hS' : fsz ≤ S := by omega
   obtain ⟨hcore, hop, htup, hbt⟩ := hA.p

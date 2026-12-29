@@ -2,6 +2,7 @@ module
 
 public import Bridge.ProverAsm.Statement.Build.X64
 public import Bridge.ProverAsm.Statement.Bus.Layout
+public import ProverX64V3Clmul.Shim.Spec
 
 /-!
 # The contracts of `g_pow`'s `TABLES` initializer
@@ -30,6 +31,8 @@ Both functions allocate, so both posts state that the hole is left alone (`HoleK
 
 namespace ProverAsm.Contract.Layout.GPowInit
 
+open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Shim (SpecOrAlloc)
 open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit
 open ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Build.X64
 
@@ -115,14 +118,34 @@ def GPowInitPost (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : 
 
 end
 
-/-- **`spec_from_iter`'s contract**, with `S` bytes of stack, for every runtime state. -/
+/-- **`spec_from_iter`'s contract**, with `S` bytes of stack, for every runtime state. It stops only on an allocation
+failure, as `AtAllocFailure` counts today: `raw_vec::handle_error` with any RDI. OPEN, for decision 14 (c): should
+`AtAllocFailure` ask RDI not `0` there, this needs a proof that the `Vec`'s capacity does not overflow (RDI `0` is
+`CapacityOverflow`); `Reserve.reserve_alloc_relabel` gives it from two bounds. -/
 def FromIterSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ x s ps n, SpecOrStop (Kraken.label! gPowFromIterLabel) (FromIterPre rt S σ x s ps n)
+  ∀ σ x s ps n, SpecOrAlloc (Kraken.label! gPowFromIterLabel) (FromIterPre rt S σ x s ps n)
     (FromIterPost rt S σ x s n)
 
 /-- **`g_pow`'s `TABLES` initializer's contract**, with `S` bytes of stack, for every runtime state. -/
 def GPowInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, SpecOrStop (Kraken.label! gPowInitializeLabel) (GPowInitPre rt S σ) (GPowInitPost rt S σ)
+
+/-- `GPowInitSpec`, the run stopping only on an allocation failure. -/
+def GPowInitAllocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ, SpecOrAlloc (Kraken.label! gPowInitializeLabel) (GPowInitPre rt S σ) (GPowInitPost rt S σ)
+
+/-- **`GPowInitSpec` with where the run stops**: on an allocation failure, or anywhere if `TABLES` is at address `0`.
+The closure unwraps an `Option` of `TABLES`' address, and `0` is its `None`: `unwrap_failed`. -/
+def GPowInitSpecIn [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ, SpecOrStopIn (fun st ↦ addrOf gPowTablesLabel = 0 ∨ AtAllocFailure st) (Kraken.label! gPowInitializeLabel)
+    (GPowInitPre rt S σ) (GPowInitPost rt S σ)
+
+theorem GPowInitSpecIn.any [Host] {rt : Runtime} {S : Nat} (h : GPowInitSpecIn rt S) : GPowInitSpec rt S :=
+  fun σ m hm ↦ (h σ m hm).mono fun _ hs ↦ hs.imp_right And.left
+
+theorem GPowInitSpecIn.alloc [Host] {rt : Runtime} {S : Nat} (h : GPowInitSpecIn rt S)
+    (h0 : addrOf gPowTablesLabel ≠ 0) : GPowInitAllocSpec rt S :=
+  fun σ m hm ↦ (h σ m hm).mono fun _ hs ↦ hs.imp_right fun hs ↦ hs.2.resolve_left h0
 
 end
 

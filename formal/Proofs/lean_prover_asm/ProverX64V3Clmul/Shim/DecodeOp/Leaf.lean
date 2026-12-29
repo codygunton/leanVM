@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Shim.DecodeOp.Cuts
 public import ProverX64V3Clmul.Shim.DecodeOp.Spec
 public import ProverAsm.Runtime.Bytes
 public import ProverAsm.Runtime.LibcWitness.Heap
+public import Elf.X64.Sym.Cfg.NoNew
 
 /-!
 # `decode_op`: its precondition, its end, and what a leaf reads
@@ -78,13 +79,27 @@ structure Pre (k : Nat) (m : MachineData) : Prop where
 /-- The record's words at the entry. -/
 def w (m : MachineData) (j : Nat) : Nat := fieldOf m.dmem (recA m) j
 
+/-- **What a walk keeps of the entry `m0`**: no byte the entry did not map becomes data memory
+(`NoNew`), and the direction flag. -/
+def WalkKept (m0 d : MachineData) : Prop := NoNew m0 d ∧ d.df = m0.df
+
+omit [Host] in
+theorem WalkKept.refl (m0 : MachineData) : WalkKept m0 m0 := ⟨NoNew.refl m0, rfl⟩
+
+omit [Host] in
+/-- **A walk's leaf keeps `WalkKept`**. -/
+theorem WalkKept.of_match [Kraken.Labels] {m0 d m : MachineData} {env : Env} {S : SState}
+    (h : WalkKept m0 d) (hwf : env.WFRo) (hmem : env.mem0 = d.dmem) (hdf : env.df = d.df)
+    (hm : Match env S m) : WalkKept m0 m :=
+  ⟨h.1.of_match hwf hmem hm, hm.df.trans (hdf.trans h.2)⟩
+
 /-- **`decode_op`'s end**: the return, RSP past the return address, the callee-saved registers and
-data memory kept, memory changed only in the result, the frame and memory that was not data
-memory, and the result `decodeOp`'s on the record's words. -/
+data memory kept, memory changed only in the result and the frame (no byte the entry did not map
+becomes data memory, the direction flag kept: `WalkKept`), and the result `decodeOp`'s on the record's words. -/
 def Final (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Saved m st.data ∧
     SameOutside m.dmem st.data.dmem (fun a ↦ InRange (out m) 48 a ∨
-      InRange (fbase m) frameSize a ∨ Unm m a) ∧
+      InRange (fbase m) frameSize a) ∧ WalkKept m st.data ∧
     StatusOpAt st.data.dmem (out m) (ProverAsm.Model.Shim.decodeOp ((List.range 12).map (w m)))
 
 variable {k : Nat} {m0 : MachineData}
@@ -183,7 +198,8 @@ theorem w_lt (m : MachineData) (j : Nat) : w m j < 2 ^ 64 := wordOf_lt _ _
 
 /-- **A `ret` leaf is `decode_op`'s end**, given the result's bytes. -/
 theorem exit_final (h : Pre k m0) (hrs : A.rs = stdRs) (hdirty : A.dirty.all (· == (0, 0, frameSize)) = true)
-    (hA : At2 k m0 frameSize NoOut NoH A P g s) {S : SState} {st' : MachineState} {a : Sym}
+    (hA : At2 k m0 frameSize NoOut NoH A P g s) (hnn : WalkKept m0 s.data) {S : SState}
+    {st' : MachineState} {a : Sym}
     (hm : Match (A.envAt k g s.data) S st'.data)
     (hpc : st'.pc = Int64.ofBitVec (a.eval (A.envAt k g s.data)))
     (hok : exitOk frameSize A.toCut S a [(0, 0, frameSize), (1, 0, 48)] = true)
@@ -191,7 +207,8 @@ theorem exit_final (h : Pre k m0) (hrs : A.rs = stdRs) (hdirty : A.dirty.all (·
       (ProverAsm.Model.Shim.decodeOp ((List.range 12).map (w m0)))) :
     Final m0 st' := by
   obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc hok
-  refine ⟨h1, h2, h3, h4.mono fun q hq ↦ ?_, hpost⟩
+  have hnn' : WalkKept m0 st'.data := hnn.of_match hA.wf rfl rfl hm
+  refine ⟨h1, h2, h3, SameOutside.drop_unm h4 (fun q hq ↦ ?_) hnn'.1, hnn', hpost⟩
   rcases hq with hq | hq | hq | hq
   · obtain ⟨c, hc, b, sz, hb, hlo, hhi⟩ := hq
     replace hc : c = (0, 0, frameSize) ∨ c = (0, 0, frameSize) ∨ c = (1, 0, 48) := by
@@ -207,12 +224,12 @@ theorem exit_final (h : Pre k m0) (hrs : A.rs = stdRs) (hdirty : A.dirty.all (·
     rcases hc with rfl | rfl | rfl <;>
       simp only [List.getElem?_cons_zero, List.getElem?_cons_succ, Option.some.injEq,
         Prod.mk.injEq] at hb <;> obtain ⟨rfl, -⟩ := hb <;> simp only at hlo hhi
-    · exact .inr (.inl (by rw [inRange_iff (by omega)]; omega))
-    · exact .inr (.inl (by rw [inRange_iff (by omega)]; omega))
-    · exact .inl (by rw [inRange_iff (by omega)]; omega)
+    · exact .inl (.inr (by rw [inRange_iff (by omega)]; omega))
+    · exact .inl (.inr (by rw [inRange_iff (by omega)]; omega))
+    · exact .inl (.inl (by rw [inRange_iff (by omega)]; omega))
   · exact hq.elim
   · exact hq.elim
-  · exact .inr (.inr hq)
+  · exact .inr hq
 
 /-! ## The result's bytes -/
 

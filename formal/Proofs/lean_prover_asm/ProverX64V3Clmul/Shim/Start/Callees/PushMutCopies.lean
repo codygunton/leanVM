@@ -184,6 +184,21 @@ theorem entryPushMut_spec (hp : Placed ProverX64V3Clmul.Field.Gf264x3F192PushMut
     (hS : 32 ≤ S) : PushMutSpec ProverX64V3Clmul.Field.Gf264x3F192PushMut2.entryLabel 48 rt S :=
   push_mut_gen (c := entryC48) entryC48_ok hp hS
 
+/-- `rhintPushMut_spec` with the hole left alone. -/
+theorem rhintPushMut_specH (hp : Placed ProverX64V3Clmul.Isa.IsaRHintPushMut.code k) (hS : 32 ≤ S) :
+    PushMutSpecH ProverX64V3Clmul.Isa.IsaRHintPushMut.entryLabel 40 rt S :=
+  push_mut_genH (c := rhintC) rhintC_ok hp hS
+
+/-- `f192VecPushMut_spec` with the hole left alone. -/
+theorem f192VecPushMut_specH (hp : Placed ProverX64V3Clmul.Field.Gf264x3F192PushMut.code k) (hS : 32 ≤ S) :
+    PushMutSpecH ProverX64V3Clmul.Field.Gf264x3F192PushMut.entryLabel 24 rt S :=
+  push_mut_genH (c := f192VecC) f192VecC_ok hp hS
+
+/-- `entryPushMut_spec` with the hole left alone. -/
+theorem entryPushMut_specH (hp : Placed ProverX64V3Clmul.Field.Gf264x3F192PushMut2.code k) (hS : 32 ≤ S) :
+    PushMutSpecH ProverX64V3Clmul.Field.Gf264x3F192PushMut2.entryLabel 48 rt S :=
+  push_mut_genH (c := entryC48) entryC48_ok hp hS
+
 end
 
 

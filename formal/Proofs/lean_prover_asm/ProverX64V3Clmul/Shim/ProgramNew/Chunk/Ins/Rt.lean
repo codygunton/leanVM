@@ -189,8 +189,7 @@ theorem RtInAt.call (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {nb nb
         rw [Option.isNone_iff_eq_none.mp hp] at this
         cases this
       · exact hbufB b ht 0 hpos (.inr (.inr (.inl hp)))
-  · rw [TabFrom, hgp]
-    exact htf
+  · exact htf.same hsame
 
 /-- **The function's runtime across an allocation** of `n` bytes at `p` (not `0`). -/
 theorem RtInAt.alloc (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {nb : List HeapBlock}

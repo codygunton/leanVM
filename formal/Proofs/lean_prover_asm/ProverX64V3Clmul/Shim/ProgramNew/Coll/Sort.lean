@@ -18,6 +18,7 @@ its place (`sw`). The buffer ends a permutation of the entries (`PPsh`).
 
 namespace ProverX64V3Clmul.Shim.ProgramNew.Coll
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.End ProverAsm.Model.End.Repr ProverAsm.Statement.Build.X64
@@ -555,7 +556,7 @@ from 21, which may stop on an allocation failure. -/
 theorem srt_step {Sd : Nat} (hdrift : DriftsortBcSpec rt Sd) (hSd : Sd + fsz ≤ S) (hr : r.Ok rt S)
     {cj : Nat} {g : Nat → BitVec 64} {st : MachineState} (hA : r.At S srt (PSrt rt r cj) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ r.In S psh (PPsh rt r cj) st' ∨
-      r.In S ss (PSs rt r cj 0) st' ∨ r.In S da (PDa rt r cj) st' ∨ AtStop st') st := by
+      r.In S ss (PSs rt r cj 0) st' ∨ r.In S da (PDa rt r cj) st' ∨ AtAllocFailure st') st := by
   have hS : fsz ≤ S := by omega
   obtain ⟨es, hv⟩ := hA.p
   have hv0 := hv
@@ -625,7 +626,7 @@ theorem srt_step {Sd : Nat} (hdrift : DriftsortBcSpec rt Sd) (hSd : Sd + fsz ≤
       (Rc := fun a => σ1.own a ∨ scratch st1.data Sd a ∨ InRange (g 73) (32 * es.length) a ∨
         (st1.data.dmem.get? a).isNone) (by decide +kernel) ?_)
       fun st2 h => h.elim (fun h => .inr (.inr (.inl ⟨_, h⟩))) fun h => .inr (.inr (.inr
-        (ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h)))
+        h))
     intro st2 ⟨σ2, es', hdf2, ⟨hpost, hng⟩, hkl, hlv, hperm, hbytes2, hhq⟩
     rw [hrdi, List.length_map] at hpost
     rw [hrdi] at hbytes2

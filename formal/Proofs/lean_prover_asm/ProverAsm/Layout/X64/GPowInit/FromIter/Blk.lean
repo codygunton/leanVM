@@ -12,6 +12,7 @@ At `blk` (`blk_step`) the block holds `x` and, when `n > 1`, `x · s` (`Lin.redu
 
 namespace ProverAsm.Layout.X64.GPowInit.FromIter
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Layout.GPowInit ProverX64V3Clmul.Isa.FieldKFromIter
@@ -52,7 +53,7 @@ theorem rdiB_check : Lin.check 64 rdiB (Lin.reduceShortS (.var 23) (.var 24)) = 
 /-- Where a run ends: the return with `FromIterPost`, or a stop entry. -/
 def Done [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (x s : K) (n : Nat) (m0 : MachineData) (st : MachineState) :
     Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ FromIterPost rt S σ0 x s n m0 st.data) ∨ AtStop st
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ FromIterPost rt S σ0 x s n m0 st.data) ∨ AtAllocFailure st
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ0 : RtState} {x s : K} {ps : BitVec 64} {n : Nat}

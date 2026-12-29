@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Shim.AllocStop
 public import ProverX64V3Clmul.Shim.Spec
 public import Bridge.ProverAsm.Statement.Runtime.Once
 public import ProverAsm.Model.End.Entry
@@ -24,11 +25,11 @@ into blocks (a `BTreeMap<u64, Vec<u16>>` per block, collected and sorted by `dri
   live), the result is `programNewE prog`: its failure as the niche `-1` and `BytecodeShape` (`24`),
   the compiled program dropped (`cbl` given back); or the program, its first 124 bytes the compiled
   program's, the rest the stacked bytecode (`StackedAt`) with the blocks `nbl` it adds
-  (`stackedBlocks`), handed out by the call. The run may also stop (`SpecOrStop`: an allocation
-  failure, or a stop of `TABLES`' initializer, whose contract `GPowInitSpec` is a `SpecOrStop`).
+  (`stackedBlocks`), handed out by the call. The run may also stop on an allocation
+  failure (`SpecOrAlloc`).
   `g_pow`'s `TABLES` may be built on the way (`GPowTablesAt` before and after).
 * `GPowSpec`: `g_pow(e)` returns `(g^e).lane` (`Model.Shim.gPowWord`), building `TABLES` if needed,
-  or stops (`SpecOrStop`, as its initializer's contract).
+  or stops on an allocation failure (`SpecOrAlloc`), as its initializer (`GPowInitAllocSpec`).
 * `KeccakHashSpec`: `keccak_hash(out, data, len)` writes Keccak-256 of the `len` bytes at `data`.
 * `DriftsortBcSpec`: `driftsort_main` on a slice of `(K, Vec<u16>)` (32 bytes) by its `Vec`'s length:
   the slice ends a permutation of itself, or the run stops on an allocation failure (`SpecOrAlloc`).
@@ -37,6 +38,7 @@ into blocks (a `BTreeMap<u64, Vec<u16>>` per block, collected and sorted by `dri
 
 namespace ProverX64V3Clmul.Shim.ProgramNew
 
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit
 open ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Build.X64 ProverAsm.Model.End
 open ProverAsm.Model.End.Repr
@@ -171,6 +173,12 @@ def DropJtOk (σ : RtState) (m : MachineData) (S : Nat) (rs : List (BitVec 64 ×
   JumpTableOk σ m S rs compiledDropJt ∧
     GotApart (Kraken.label! compiledDropJt.1).toBitVec (4 * compiledDropJt.2.length)
 
+/-- **`TABLES` across a call**, its 56 bytes from `d` to `d'`: as they were, or not built (the `Once` word `3`) and now
+built (the word `0`). -/
+def TabSince (d d' : DataMem) : Prop :=
+  (∀ i < 56, d'.get? (tablesRegion.1 + BitVec.ofNat 64 i) = d.get? (tablesRegion.1 + BitVec.ofNat 64 i)) ∨
+    WordAt d (tablesRegion.1 + 48#64) 4 3 ∧ WordAt d' (tablesRegion.1 + 48#64) 4 0
+
 /-- The blocks live at `σ'` but not at `σ` are among `bl` or `TABLES`' buffers. -/
 def NewLiveIn (σ σ' : RtState) (d' : DataMem) (bl : List HeapBlock) : Prop :=
   ∀ b ∈ σ'.live, b ∉ σ.live → b ∈ bl ∨ b ∈ gPowBlocks d'
@@ -202,7 +210,9 @@ def ProgramNewPre (rt : Runtime) (S : Nat) (σ : RtState) (cbs : List UInt8) (pr
     DropJtOk σ m S (tablesRegion :: objs) ∧ HintsTableOk m.dmem (cp + 72#64)
 
 /-- `Program::new`'s return: the runtime at some `σ'`, the direction flag clear, `TABLES` built or
-not (`GPowTablesAt`); by `programNewE prog`:
+not (`GPowTablesAt`), its 56 bytes as they were if it was built at the call (`TabSince`), its buffers its buffers at the
+call or blocks not live then; each newly live block handed out by the call (each byte the runtime's or not data memory at
+the call); by `programNewE prog`:
 
 * a failure: the slot's words `0` and `1` the niche `2^64 - 1` and `bytecodeShape`; memory changed
   only in the slot, the compiled program, `TABLES` and `cbl`, whose bytes `free` may unmap (`RtPostRel`), the runtime
@@ -212,14 +222,17 @@ not (`GPowTablesAt`); by `programNewE prog`:
   compiled program's, the rest `StackedAt` read through the restriction to `cbl ++ nbl`, `nbl` the
   blocks it adds (`stackedBlocks`), handed out by the call (`Owned`); memory changed only in the
   slot, the compiled program and `TABLES`; every live block kept, the newly live ones `nbl`'s or
-  `TABLES`'; `TABLES` built (its `Once` word `0`: `encode` reads it for each instruction).
+  `TABLES`'; `TABLES` built (its `Once` word `0`: `encode` reads it for each instruction), its buffers none of `nbl`.
 
 Either way the hole is left alone (`HoleKept`). -/
 def ProgramNewPost (rt : Runtime) (S : Nat) (σ : RtState) (cbs : List UInt8) (prog : List Op)
     (cbl : List HeapBlock) (m m' : MachineData) : Prop :=
   let res := reg m .rdi; let cp := reg m .rsi
   let W := fun p ↦ InRange res 216 p ∨ InRange cp 128 p ∨ InRange tablesRegion.1 56 p
-  (∃ σ', m'.df = false ∧ GPowTablesAt σ' m'.dmem ∧
+  (∃ σ', m'.df = false ∧ GPowTablesAt σ' m'.dmem ∧ TabSince m.dmem m'.dmem ∧
+    (∀ b ∈ gPowBlocks m'.dmem, b ∈ gPowBlocks m.dmem ∨ b ∉ σ.live) ∧
+    (∀ b ∈ σ'.live, b ∉ σ.live → ∀ i < b.2,
+      σ.own (b.1 + BitVec.ofNat 64 i) ∨ (m.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone) ∧
     match programNewE prog with
     | .error _ =>
       RtPostRel rt S σ σ' (fun p ↦ W p ∨ InRegions cbl p) (InRegions cbl) m m' ∧
@@ -232,7 +245,7 @@ def ProgramNewPost (rt : Runtime) (S : Nat) (σ : RtState) (cbs : List UInt8) (p
         ∃ (bs : List UInt8) (nbl : List HeapBlock), bs.length = 216 ∧ BytesAt m'.dmem res bs ∧
           bs.take 124 = cbs.take 124 ∧ nbl = stackedBlocks bs (restrict m'.dmem (cbl ++ nbl)) ∧
           StackedAt (restrict m'.dmem (cbl ++ nbl)) bs stacked ∧ Owned σ m σ' nbl ∧ KeepsLive σ σ' ∧
-          NewLiveIn σ σ' m'.dmem nbl) ∧
+          NewLiveIn σ σ' m'.dmem nbl ∧ ∀ b ∈ nbl, b ∉ gPowBlocks m'.dmem) ∧
     HoleKept m m'
 
 end
@@ -240,7 +253,7 @@ end
 /-- **`Program::new`'s contract**, with `S` bytes of stack, for every runtime state, compiled
 program and its blocks. -/
 def ProgramNewSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ cbs prog hints cbl, SpecOrStop (Kraken.label! programNewLabel)
+  ∀ σ cbs prog hints cbl, SpecOrAlloc (Kraken.label! programNewLabel)
     (ProgramNewPre rt S σ cbs prog hints cbl) (ProgramNewPost rt S σ cbs prog cbl)
 
 /-! ## `g_pow` -/
@@ -276,7 +289,7 @@ end
 
 /-- **`g_pow`'s contract.** -/
 def GPowSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ e, SpecOrStop (Kraken.label! gPowLabel) (GPowPre rt S σ e) (GPowPost rt S σ e)
+  ∀ σ e, SpecOrAlloc (Kraken.label! gPowLabel) (GPowPre rt S σ e) (GPowPost rt S σ e)
 
 /-! ## `keccak_hash` -/
 

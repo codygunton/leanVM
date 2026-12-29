@@ -201,7 +201,7 @@ theorem fin_step (hS : fsz ≤ S) : FinStep rt S := by
     bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat (nBlk r.prog.length) ++ []
   have hrin' : RtIn True rt r.σ0 r.m0 nbl st'.data :=
     Err.RtIn.leaf hpre hS hA rfl hrin hm (by decide) wrFin
-  obtain ⟨hdf', σ, hrt, htab, hkl, hnl, how, -, -, htf, hhk⟩ := hrin'
+  obtain ⟨hdf', σ, hrt, htab, hkl, hnl, how, hnf, hnt, htf, hhk⟩ := hrin'
   -- the leaf writes neither `cbl` nor `nbl`
   have hR : ∀ a, InLim (fin.envAt r.k g st.data) limF a →
       scratch r.m0 S a ∨ InRange (reg r.m0 .rdi) 216 a :=
@@ -247,11 +247,11 @@ theorem fin_step (hS : fsz ≤ S) : FinStep rt S := by
   have h31 : (g 31).toNat ≠ 0 := fun h =>
     (hrt.2.1.1.2.2 _ (hlive _ hsb)).2.2.1 (BitVec.eq_of_toNat_eq (by simpa using h))
   -- the result
-  refine .done _ (.inl ⟨hpc', hrsp', ⟨σ, hdf', htab, ?_⟩, hhk⟩)
+  refine .done _ (.inl ⟨hpc', hrsp', ⟨σ, hdf', htab, htf.2.2, htf.2.1, hnf, ?_⟩, hhk⟩)
   rw [hok]
   refine ⟨⟨⟨rtPost_saved hsv' fun _ h => h, hrt.1, hrt.2.1.1, hso'.mono fun a h => ?_,
       fun p hp => (hrt.2.2 p hp).elim .inl fun h => .inr (.inl h), hrt.2.1.2⟩, hrt.2.2⟩,
-    ?_, built_of_blocks htab (htf.1 trivial), bs, nbl, hbl, hbs, htake, ?_, ?_, how, hkl, hnl⟩
+    ?_, built_of_blocks htab (htf.1 trivial), bs, nbl, hbl, hbs, htake, ?_, ?_, how, hkl, hnl, hnt⟩
   · -- memory changed on the stack, in the slot and in `TABLES`
     rcases h with h | h | h | h
     · rcases Err.inLim_base hpre hS hA rfl rfl (by decide) h with h | h | h
