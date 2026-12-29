@@ -17,6 +17,7 @@ public import ProverAsm.Model.Segments.CountBound
 public import ProverAsm.Heavy
 public import ProverX64V3Clmul.Hints.Words
 public import ProverX64V3Clmul.Shim.Spec
+public import ProverX64V3Clmul.Execute.WalkMem.KitDef
 
 /-!
 # The segment worker: its contract and its callees' (x86-64)
@@ -53,20 +54,6 @@ open ProverX64V3Clmul.Shim (SpecOrAlloc)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier LeanVM.Parameters
 
 @[expose] public section
-
-/-- The 24 bytes at `a` hold the word `v`'s lanes. -/
-def WordE (d : DataMem) (a : BitVec 64) (v : E) : Prop :=
-  WordAt d a 8 v.c0.lane.toNat ∧ WordAt d (a + 8#64) 8 v.c1.lane.toNat ∧
-    WordAt d (a + 16#64) 8 v.c2.lane.toNat
-
-/-- **A witness entry's `Vec<F192>` at `a` holds `vs`**, on the shared reads `reads`: its header
-(`VecHdrAt`), its 24 bytes read and not wrapping; its buffer not wrapping, value `v` at `24 v`
-(`WordE`), each value's 24 bytes read. `Stream::pop` reads it (`Pop.PopPre`). -/
-def EntryVecAt (reads : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (vs : List E) : Prop :=
-  ∃ h : VecHdr, VecHdrAt d a h vs.length ∧ NoWrap a 24 ∧ (∀ q < 24, reads (a + BitVec.ofNat 64 q)) ∧
-    NoWrap h.ptr (24 * vs.length) ∧ ∀ v (hv : v < vs.length),
-      WordE d (h.ptr + BitVec.ofNat 64 (24 * v)) vs[v] ∧
-        ∀ q < 24, reads (h.ptr + BitVec.ofNat 64 (24 * v) + BitVec.ofNat 64 q)
 
 /-- **A stream's name at `a`, on the reads `reads`**: the `&str` in the stream's first 16 bytes (the
 pointer `q` at `0`, the length `sl` at `8`, below `2 ^ 63`), its `sl` bytes not wrapping and

@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Top.Site
+public import ProverX64V3Clmul.Execute.SegRun.Top.SiteDef
 import ProverAsm.Heavy
 
 /-!
@@ -48,10 +49,6 @@ public section
 
 variable [Host] {c : Ctx} {P : PoolPlace} {σ σ' : RtState} {l : Nat → BitVec 64 × Nat} {lv lv' rs : List Region} {tb tb' : Option GPowHdr}
   {d d' : DataMem}
-
-omit [Host] in
-theorem not_none {x : Option UInt8} (h : x.isSome) : ¬ x.isNone := by
-  cases x <;> simp_all
 
 /-- A quiet byte is none that the pool needs. -/
 theorem PoolSite.quiet_needed (h : PoolSite c P σ l tb lv d) {q : BitVec 64} (hQ : Quiet (site c P σ l d) q) : ¬ Needed (site c P σ l d) q := by

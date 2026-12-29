@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Top.Site
+public import ProverX64V3Clmul.Execute.SegRun.Top.SiteDef
 import ProverX64V3Clmul.Hints.Words
 import ProverAsm.Runtime.DispatchRt
 import ProverAsm.Runtime.Fragment
@@ -39,18 +40,6 @@ def Ctx.rebase [Kraken.Labels] (c : Ctx) (σ1 : RtState) (pn : List Region) : Ct
   { c with
     σ0 := rebaseRt c.σ0 σ1 c.bl0 pn
     bl0 := c.bl0.filter fun b ↦ decide (b ∉ pn) }
-
-/-- **What a setup of the pool in the call does**, memory `d` to `d'`, the runtime from `σ` to `σ'`: it writes the runtime's memory, unmapped bytes, the
-call's stack and the setup's statics `W`; it takes no memory of the program and frees nothing; and its new blocks are of the runtime's or unmapped
-memory. -/
-structure SetupStep [Kraken.Labels] (c : Ctx) (W : BitVec 64 → Prop) (σ : RtState) (d : DataMem) (σ' : RtState) (d' : DataMem) : Prop where
-  kept : KeptOff σ.own d d'
-  same : SameOutside d d' fun q ↦ σ.own q ∨ (d.get? q).isNone ∨ scratch c.m0 (c.S + segRunFrame) q ∨ W q
-  own : ∀ q, σ'.own q → σ.own q ∨ (d.get? q).isNone
-  live : ∀ b ∈ σ.live, b ∈ σ'.live
-  new : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q → σ.own q ∨ (d.get? q).isNone
-  hole : HoleKept (c.virt d) (c.virt d')
-  rt : RtAt c.rt σ' d'
 
 end
 

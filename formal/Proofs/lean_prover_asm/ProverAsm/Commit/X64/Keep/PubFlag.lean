@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Keep.PubStable
+public import ProverAsm.Commit.X64.Keep.DmemExt
 import ProverAsm.Heavy
 
 /-!
@@ -28,13 +29,6 @@ open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Runtime.Merkle
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle
 
 @[expose] public section
-
-/-- Memories that read the same are one memory. -/
-theorem dmem_ext {d d' : DataMem} (h : ∀ q, d.get? q = d'.get? q) : d = d' := by
-  apply Std.ExtHashMap.ext_getElem?
-  intro q
-  simp only [← Std.ExtHashMap.get?_eq_getElem?]
-  exact h q
 
 /-- Flag `t` cleared: the claim's `xchg` undone. -/
 def clearFlag (p : BitVec 64) (d : DataMem) (t : Nat) : DataMem :=

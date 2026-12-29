@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Top.Site
+public import ProverX64V3Clmul.Execute.SegRun.Top.SiteDef
 
 /-!
 # The pool where `segments::run` meets it first (x86-64)
@@ -22,26 +23,6 @@ open ProverX64V3Clmul.Hints (GPowHdr TableMem)
 @[expose] public section
 
 variable [Kraken.Labels]
-
-/-- **The pool between two dispatches, at memory `d` of the call.** Producers: at the entry `execute_once`'s shared state; after the call's own setup of the
-pool, the setup's post.
-- `ready`, `start`, `tlt`: the pool and its threads' words as a dispatch needs them;
-- `nw`: the link;
-- `bytes`: the pool's bytes and the image's words are the program's, off the call's stack and in no thread's `SCRATCH`;
-- `scr`: no thread's `SCRATCH` is on the call's stack;
-- `image`: the image's words and `IN_TASK` are no heap memory;
-- `itOff`: `IN_TASK` is none of the words that a dispatch or a thread's start reads. -/
-structure PoolHome (c : Ctx) (P : PoolPlace) (σ : RtState) (l : Nat → BitVec 64 × Nat) (d : DataMem) : Prop where
-  ready : PoolReady σ c.threads P.p P.wp P.cell ⟨P.tbs, P.off, l⟩ d
-  start : StartReady σ c.threads P.tbs d
-  tlt : c.threads < 2 ^ 64
-  nw : NoWrap (addrOf topologyLabel) topoBytes ∧ NoWrap (addrOf poolLabel) poolStaticBytes ∧ NoWrap (addrOf globalPanicCountLabel) 8
-  bytes : ∀ q, PoolBytes σ c.threads P.p P.wp P.cell P.tbs d q ∨ ImageWord (site c P σ l d) q →
-    (d.get? q).isSome ∧ ¬ σ.own q ∧ GotApart q 1 ∧ ¬ scratchRet c.m0 (c.S + segRunFrame) q ∧
-      ¬ ProverAsm.Statement.Commit.X64.InRegions (Scratches.regions ⟨P.tbs, P.off, l⟩ c.threads) q
-  scr : ∀ q, ProverAsm.Statement.Commit.X64.InRegions (Scratches.regions ⟨P.tbs, P.off, l⟩ c.threads) q → ¬ scratchRet c.m0 (c.S + segRunFrame) q
-  image : ∀ q, ImageWord (site c P σ l d) q → ¬ InLive σ q
-  itOff : ∀ q, Statics q ∨ InRange P.cell 8 q ∨ 2 ≤ c.threads ∧ ThreadRo q → ¬ InRange (site c P σ l d).it 1 q
 
 /-- **A byte of the call's that is none of the pool's**: data memory, not the runtime's, off the stack, in no `SCRATCH`, not `IN_TASK`. -/
 def Away (c : Ctx) (P : PoolPlace) (σ : RtState) (l : Nat → BitVec 64 × Nat) (d : DataMem) (q : BitVec 64) : Prop :=
