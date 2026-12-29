@@ -16,8 +16,8 @@ program that `layoutImage` does not list: the decimal digits, and the word of `w
 - `LayoutOfFormatSpec`: the text of `LayoutOfImageSpec` with `ImageRead formatImage` besides. This is the contract that
   the proof from the code of `layout_of` gives. It is internal to that proof.
 - `layoutOfSpec_format`: the unchanged `LayoutOfSpec` from it, at a runtime that holds both images.
-- `format_sub_proveAll`, `WarmBase.holdsFormat`: `proveImageAll` lists the two constants, so the warm set holds them, as
-  `WarmBase.holdsLayout` says for `layoutImage`.
+- `format_sub_proveAll`, `WarmBaseAt.holdsFormat`: `proveImageAll` lists the two constants, so the warm set holds them,
+as `WarmBase.holdsLayout` says for `layoutImage`.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
@@ -89,7 +89,8 @@ variable [Host] {σ₀ : RtState} {m₀ : MachineData} {R : BitVec 64 → Prop} 
   {off n unit cap T : Nat} {sc : Scratches}
 
 /-- The warm set holds the constants of `format_inner`. -/
-theorem WarmBase.holdsFormat (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc) :
+theorem WarmBaseAt.holdsFormat {cold : Option Nat} (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool wp cell sc)
+    :
     HoldsImage formatImage (warmHold σ₀ tb T pool wp sc m₀.dmem) where
   link := W.image.link.of_sub format_sub_proveAll
   file := W.image.file.of_sub format_sub_proveAll
@@ -121,7 +122,7 @@ end
 
 #guard_axioms format_sub_proveAll
 #guard_axioms ImageRead.fmtConsts
-#guard_axioms WarmBase.holdsFormat
+#guard_axioms WarmBaseAt.holdsFormat
 #guard_axioms layoutOfSpec_format
 
 end ProverAsm.Contract.Prove.EntryImage

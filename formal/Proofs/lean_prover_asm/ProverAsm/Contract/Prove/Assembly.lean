@@ -7,29 +7,22 @@ public import ProverAsm.Commit.X64.Ood.Entry.Chain
 import ProverAsm.Heavy
 
 /-!
-# `cpu::prove_execution` from its entry to the commitment and `ood_sample`
+# `cpu::prove_execution` from its entry to `layout::build`
 
-**A warm state only** (`WarmBase`, `HoldWarm.lean`): the pool is set up at the state `m₀`, where the set starts. The
-process's first call is NOT covered.
-
-`prove_execution_to_build` chains the stages from the entry to directive 2656, and `prove_execution_to_ood` goes on to
-3748. Each stage is a theorem of its own or a premise here:
+`front_run` goes from the entry to directive 118, for a pool that is set up at the state `m₀`, where the held set
+starts, and for one that is not (`WarmBaseAt`). The later stages are in files of their own; `ToOod.lean` puts them
+together:
 
 | directives | stage | what is used |
 | --- | --- | --- |
 | 0 to 69 | the head | `prove_head`, `At69.layoutPre` |
 | 69 to 118 | `layout_of`, the stack's size | `front_cut`, from `layout_cut` and `layoutOf_placed` |
-| 118 to 2656 | `layout::build` | the premise `BuildStage` |
-| 2656 to 3748 | the trace's drop to `ood_sample` | `commit_chain` |
-
-`FrontLinks` has the two links between the stages: `build`, that the state at 118 is one that the build starts from, and
-`commit`, that the state at 2656 is one that `commit_chain` starts from. `LateLink.lean` proves `commit`
-(`at2656_of_build`), `BuildEntry.lean` proves `build` (`hargs_of_run`), and `ToOod.lean` puts them together.
+| 118 to 2656 | `layout::build` | `WarmStart.stage`, `WarmStartAt.stage` (`BuildEnds.lean`) |
+| 2656 to 3748 | the trace's drop to `ood_sample` | `EndAt.at2656`, `commit_chain` |
 
 **The state `m₀`.** `ProveExecutionHeldPre` asks that the set is still held at `prove_execution`'s entry. A dispatch
-changes the pool's memory, so `m₀` must be after the last one. `WarmRestart.lean` takes `prove_execution`'s entry as
-    `m₀`,
-so it covers a run in which `execute_with` dispatched.
+changes the pool's memory, so `m₀` must be after the last one. `ToOod.lean` takes `prove_execution`'s entry as `m₀`, so
+it covers a run in which `execute_with` dispatched.
 
 **The ends are conditional.** A run may also end in `AtStop`, any stop entry of the program. So nothing here says that a
 stop is an allocation's failure, and nothing here gives `Returns`.
@@ -97,18 +90,23 @@ def LateCaller (σ : RtState) (mx : MachineData) : Prop :=
 runtime at `σ`, and the runtime here at `σ1`. The set `H` is held, no byte of the frame is in it, and it has the pool's
 memory. `reads`: the run has no unconstrained read. `late`: the bytes `lateObjs` are as at `mx`,
     and no code until 2656 may write them. -/
-structure At118 (rt : Runtime) (H : HoldSet) (m : MachineData) (S : Nat) (σ : RtState) (T : Nat)
+structure At118At (cold : Option Nat) (rt : Runtime) (H : HoldSet) (m : MachineData) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell tb : BitVec 64) (sc : Scratches) (mx d : MachineData) (σ1 : RtState) (m1 : MachineData) : Prop where
   head : At69 mx d
   reads : wordOf mx.dmem (ProverAsm.Statement.Commit.off (reg mx .rdx) 48) 8 = 0
   layout : LayoutOfFragOkAt rt S σ σ1 d m1
-  warm : WarmAt m S σ1 T pool wp cell tb sc m1
+  warm : WarmAtStart cold m S σ1 T pool wp cell tb sc m1
   held : ProverAsm.Runtime.Held H σ1 m1.dmem
   flat : ∀ q, WarmFlat tb T sc q → H.F q
   poolIn : ∀ q, PoolMem pool wp T m1.dmem q ∨ (∃ i, 0 < i ∧ i < T ∧ InRange (σ1.thr i) threadBytes q) → H.F q
   frameOff : ∀ q, Fragment.InFrag m1 2888 q → ¬ H.F q
   late : ∀ q, InRegions (lateObjs mx) q → m1.dmem.get? q = mx.dmem.get? q ∧
     ProverAsm.Commit.X64.Keep.OffHeap σ1 q ∧ ¬ scratch m1 S q ∧ ¬ Fragment.InFrag m1 2888 q ∧ ¬ H.F q
+
+/-- **`At118At` for a pool that is ready.** -/
+abbrev At118 (rt : Runtime) (H : HoldSet) (m : MachineData) (S : Nat) (σ : RtState) (T : Nat)
+    (pool wp cell tb : BitVec 64) (sc : Scratches) (mx d : MachineData) (σ1 : RtState) (m1 : MachineData) : Prop :=
+  At118At none rt H m S σ T pool wp cell tb sc mx d σ1 m1
 
 /-- `BuildPostRt` for `prove_execution`, with its state `σ'` and the scratches' new lines `lines'` named
     (`BuildPostRt.toEnd`,
@@ -198,33 +196,6 @@ section
 variable {cold : Option Nat}
 variable [Host] {rt : Runtime} {S T k : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
 
-/-- **`layout::build`'s contract** as this file takes it: `BuildSpec`'s conclusion for one pool. `BuildPreHeld` asks
-`PoolReady`, so it is the warm pool's. `TausFit`: each table's height is below 64, which the walk of the fills needs and
-`BuildPre` does not say; it holds of an admitted layout (`ArgsKnown.tausFit`). `buildStage_of_libs` proves it from the
-placed code, the stacks and the contracts. -/
-def BuildStage (rt : Runtime) (S T k : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches) : Prop :=
-  ∀ σ a, TausFit a.layout → FragmentOrStop (Host.addrOf (k + 118)) (Host.addrOf (k + 2656))
-    (BuildPreHeld rt S σ T pool wp cell tb sc proveBuildLoc a)
-    (fun m m' ↦ (∃ σ' lines', BuildEnd rt S σ σ' T pool wp cell tb sc lines' a m m') ∧ HoleKept m m')
-
-/-- **The two links between the stages**, for the entry `mx` of `prove_execution` with the runtime at
-`σ` and Prove's entry `m`. `Known` is what the caller knows of the build's arguments besides `BuildPre`: that they are
-the execution's, so that the model's `build` has a result.
-
-- `build`: the state at 118 is one that the build starts from, at some arguments;
-- `commit`: the state at 2656 is one that `commit_chain` starts from, `iv` the program's IV and `pi` the public
-  input. -/
-structure FrontLinks (rt : Runtime) (H : HoldSet) (m : MachineData) (S T : Nat) (pool wp cell tb : BitVec 64)
-    (sc : Scratches) (σ : RtState) (mx : MachineData) (iv pi : Digest256)
-    (Known : MachineData → RtState → MachineData → BuildArgs → Prop) : Prop where
-  build : ∀ d σ1 m1, At118 rt H m S σ T pool wp cell tb sc mx d σ1 m1 →
-    ∃ a, Known d σ1 m1 a ∧ TausFit a.layout ∧ BuildPreHeld rt S σ1 T pool wp cell tb sc proveBuildLoc a m1
-  commit : ∀ d σ1 m1 a σ2 lines' m2, At118 rt H m S σ T pool wp cell tb sc mx d σ1 m1 → Known d σ1 m1 a →
-    BuildPreHeld rt S σ1 T pool wp cell tb sc proveBuildLoc a m1 →
-    BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2 →
-    HeldTo m S σ2 T { sc with lines := lines' } m2 → HoleUnmapped m2.dmem →
-    ∃ msg p len w, At2656 rt S σ2 T pool wp cell { sc with lines := lines' } msg iv pi p len w m2
-
 /-! ## The front: the entry to 118 -/
 
 variable {σ₀ : RtState} {m₀ : MachineData} {off n unit : Nat} {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat}
@@ -294,7 +265,7 @@ def FrontErr (H : HoldSet) (C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.En
 /-- **From directive 69 to 118 of a warm call**: the state `d` at 69 with the warm set held, through `layout_of`, to
 `At118`; or to 112, the return of `WitnessOutOfRange`; or to a stop entry. The premises are those of `front_run` without
 the head's: `hu` and `hA` are what `prove_head` gives at 69. -/
-theorem front_cut (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc) (hT : GPowTablesAt σ₀ m₀.dmem)
+theorem front_cut (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool wp cell sc) (hT : GPowTablesAt σ₀ m₀.dmem)
     (hla : LiveApart σ₀ m₀.dmem) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {Sl : Nat}
     (hX : HeadRepr XR) (hlo : LayoutCall rt S Sl szs secs sp sq sv)
     (h : ProveExecutionHeldPre (warmHold σ₀ tb T pool wp sc m₀.dmem) PR XR rt (S + hF.P + 8)
@@ -304,7 +275,7 @@ theorem front_cut (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cel
     (hA : At69 mx d) :
     Eventually (step1 Host.exe) (fun st ↦
       (st.pc = Host.addrOf (k + 118) ∧ ∃ σ1,
-        At118 rt (warmHold σ₀ tb T pool wp sc m₀.dmem) m₀ (S + 8) σ T pool wp cell tb sc mx d σ1 st.data) ∨
+        At118At cold rt (warmHold σ₀ tb T pool wp sc m₀.dmem) m₀ (S + 8) σ T pool wp cell tb sc mx d σ1 st.data) ∨
       (st.pc = Host.addrOf (k + 112) ∧
         LayoutOfFragHeldErr (warmHold σ₀ tb T pool wp sc m₀.dmem) rt (S + 8) σ d st.data) ∨ AtStop st)
       ⟨d, Host.addrOf (k + 69)⟩ := by
@@ -386,7 +357,7 @@ theorem front_cut (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cel
 
 /-- **From the entry of `prove_execution` to directive 118**, with the warm set held at the entry. `hL` and
 `hM` are what the stages ask of the caller beside the function's precondition. -/
-theorem front_run (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc) (hT : GPowTablesAt σ₀ m₀.dmem)
+theorem front_run (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool wp cell sc) (hT : GPowTablesAt σ₀ m₀.dmem)
     (hla : LiveApart σ₀ m₀.dmem) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl : Nat}
     (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
     (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hX : HeadRepr XR)
@@ -397,7 +368,7 @@ theorem front_run (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cel
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) :
     Eventually (step1 Host.exe) (fun st ↦
       (st.pc = Host.addrOf (k + 118) ∧ ∃ d σ1,
-        At118 rt (warmHold σ₀ tb T pool wp sc m₀.dmem) m₀ (S + 8) σ T pool wp cell tb sc mx d σ1 st.data) ∨
+        At118At cold rt (warmHold σ₀ tb T pool wp sc m₀.dmem) m₀ (S + 8) σ T pool wp cell tb sc mx d σ1 st.data) ∨
       FrontErr (warmHold σ₀ tb T pool wp sc m₀.dmem) C rt S k σ x program e ks ebl kbl ρ mx st ∨ AtStop st)
       ⟨mx, Host.addrOf k⟩ := by
   refine Eventually.bind (prove_head hp hp2 hdk hSf hfree C hX h.1) fun st hs ↦ ?_
@@ -409,97 +380,6 @@ theorem front_run (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cel
   exact (front_cut W hT hla hp hX hlo h hL hM hu hA).mono fun st hs ↦
     hs.imp (fun ⟨hpc, σ1, h1⟩ ↦ ⟨hpc, d, σ1, h1⟩) (Or.imp_left fun ⟨hpc, he⟩ ↦ .inr ⟨hpc, d, hA, he⟩)
 
-/-! ## The whole -/
-
-/-- **`prove_execution` from its entry to the build's end (2656), for a warm call**: the machine reaches 2656 with
-`At2656`, for some runtime, lines and arguments of the frame, and the image's bytes as at Prove's entry; or an error
-exit before the build (`FrontErr`); or a stop entry.
-
-Premises that no theorem of the package gives: `W` and `hT` (the state that an earlier call and the loader left), `hX`
-(the representation of a run), `hL` (`LayoutPre`), `hbuild` (the build's contract) and `links`. -/
-theorem prove_execution_to_build (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc)
-    (hT : GPowTablesAt σ₀ m₀.dmem) (hla : LiveApart σ₀ m₀.dmem)
-    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl : Nat}
-    (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
-    (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
-    (hlo : LayoutCall rt S Sl szs secs sp sq sv) (hX : HeadRepr XR)
-    {iv pi : Digest256}
-    {Known : MachineData → RtState → MachineData → BuildArgs → Prop}
-    (hbuild : BuildStage rt (S + 8) T k pool wp cell tb sc)
-    (links : FrontLinks rt (warmHold σ₀ tb T pool wp sc m₀.dmem) m₀ (S + 8) T pool wp cell tb sc σ mx iv pi Known)
-    (h : ProveExecutionHeldPre (warmHold σ₀ tb T pool wp sc m₀.dmem) PR XR rt (S + hF.P + 8)
-        σ x program bl e ks ebl kbl ρ
-      mx)
-    (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) :
-    Eventually (step1 Host.exe) (fun st ↦
-      (st.pc = Host.addrOf (k + 2656) ∧ ∃ σ2 lines msg p len w,
-        At2656 rt (S + 8) σ2 T pool wp cell { sc with lines := lines } msg iv pi p len w st.data ∧
-        HeldTo m₀ (S + 8) σ2 T { sc with lines := lines } st.data) ∨
-      FrontErr (warmHold σ₀ tb T pool wp sc m₀.dmem) C rt S k σ x program e ks ebl kbl ρ mx st ∨ AtStop st)
-      ⟨mx, Host.addrOf k⟩ := by
-  refine Eventually.bind (front_run (C := C) W hT hla hp hp2 hdk hSf hfree hX hlo h hL hM) fun st hs ↦ ?_
-  rcases hs with ⟨hpc, d, σ1, h1⟩ | hs
-  swap
-  · exact .done _ (.inr hs)
-  obtain ⟨m1, pc⟩ := st
-  obtain rfl : pc = _ := hpc
-  dsimp only at h1
-  obtain ⟨a, hk, hτ, hB⟩ := links.build d σ1 m1 h1
-  refine (hbuild σ1 a hτ m1 hB).mono fun st hs ↦ ?_
-  rcases hs with ⟨hpc, ⟨σ2, lines', hE⟩, hh⟩ | hs
-  swap
-  · exact .inr (.inr hs)
-  have hlive : ∀ b ∈ a.taken, b ∈ σ1.live := fun b hb ↦
-    hB.1.2.2.2.2.2.2.2.2.2.2.2.2.1 b (List.mem_append_left _ hb)
-  have hR := h1.warm.image.buildEnd W.image h1.warm.ready hlive hE
-  obtain ⟨msg, p, len, w, hA⟩ := links.commit d σ1 m1 a σ2 lines' st.data h1 hk hB hE hR
-    fun q hx ↦ hh q hx (h1.warm.hole q hx)
-  exact .inl ⟨hpc, σ2, lines', msg, p, len, w, hA, hR⟩
-
-/-- **`prove_execution` from its entry to the end of `ood_sample` (3748), for a warm call.** The premises are those of
-`prove_execution_to_build`, the runtime's contracts, and `bcmp`'s with the direction flag. -/
-theorem prove_execution_to_ood (hP : CodePlaced commitCode) (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell
-    sc)
-    (hT : GPowTablesAt σ₀ m₀.dmem) (hla : LiveApart σ₀ m₀.dmem)
-    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl S0 Sw : Nat}
-    (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
-    (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
-    (hlo : LayoutCall rt S Sl szs secs sp sq sv) (hX : HeadRepr XR)
-    {iv pi : Digest256}
-    {Known : MachineData → RtState → MachineData → BuildArgs → Prop}
-    (hbuild : BuildStage rt (S + 8) T k pool wp cell tb sc)
-    (links : FrontLinks rt (warmHold σ₀ tb T pool wp sc m₀.dmem) m₀ (S + 8) T pool wp cell tb sc σ mx iv pi Known)
-    (hR : RuntimeContracts rt S0 Sw tb cell off) (hSw : jobStack S0 ≤ Sw) (hS : commitStack S0 ≤ S + 8)
-    (hbc : ProverAsm.Runtime.BcmpSpecDf S0)
-    (h : ProveExecutionHeldPre (warmHold σ₀ tb T pool wp sc m₀.dmem) PR XR rt (S + hF.P + 8)
-        σ x program bl e ks ebl kbl ρ
-      mx)
-    (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) :
-    Eventually (step1 Host.exe) (fun st ↦
-      (st.pc = Host.addrOf (k + 3748) ∧ AtOod rt (S + 8) T pool wp cell sc iv pi st.data) ∨
-      FrontErr (warmHold σ₀ tb T pool wp sc m₀.dmem) C rt S k σ x program e ks ebl kbl ρ mx st ∨ AtStop st)
-      ⟨mx, Host.addrOf k⟩ := by
-  refine Eventually.bind (prove_execution_to_build (C := C) W hT hla hp hp2 hdk hSf hfree hlo hX hbuild links h
-    hL hM)
-    fun st hs ↦ ?_
-  rcases hs with ⟨hpc, σ2, lines, msg, p, len, w, hA, hH⟩ | hs
-  swap
-  · exact .done _ (.inr hs)
-  obtain ⟨m2, pc⟩ := st
-  obtain rfl : pc = _ := hpc
-  dsimp only at hA hH
-  have hdrop : DropTraceSpec rt (Sf + 48) :=
-    ProverX64V3Clmul.Shim.Drop.Trace.dropTrace_spec hp2 hdk hfree (Nat.le_refl _)
-  have hcell : cell = tb + addrOf workerIdDtpoffLabel := by
-    rw [← W.tbs]
-    exact W.poolReady.1.2.2.2.2.1
-  refine (commit_chain (sc := { sc with lines := lines }) hP hp hR hbc hdrop hSw hS (by omega) W.tbs W.offEq hA.commit
-    hA.start hA.trace hA.regions hA.lend hA.late (imageSource_of_held W.image hH W.tbs W.offEq hcell) hA.msgNe).mono
-    fun st hs ↦ ?_
-  rcases hs with ⟨hpc, σ3, m3, pv, hst, -, -, hc, ho, hq⟩ | hs
-  · exact .inl ⟨hpc, lines, msg, m2, σ3, m3, pv, hc, ho, hst.1.hole, hq⟩
-  · exact .inr (.inr hs)
-
 end
 
 end
@@ -507,7 +387,5 @@ end
 #guard_axioms HeldTo.buildEnd
 #guard_axioms front_cut
 #guard_axioms front_run
-#guard_axioms prove_execution_to_build
-#guard_axioms prove_execution_to_ood
 
 end ProverAsm.Contract.Prove.EntryImage

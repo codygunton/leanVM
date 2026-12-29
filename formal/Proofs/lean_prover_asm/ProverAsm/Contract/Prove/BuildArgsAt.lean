@@ -31,6 +31,7 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Extraction LeanVM.Prover
 
 @[expose] public section
 
+variable {cold : Option Nat}
 variable {Block : Type}
 
 /-- **The run is that of the program `prog` with the steps `steps`**, wherever its heap is. -/
@@ -349,7 +350,7 @@ theorem callerFacts_of_ok {XR : ExecRepr RunTrace Block} (hA : At69 mx d) (hok :
     exact Nat.two_pow_pos _
 
 /-- **The caller's bytes at 118.** -/
-theorem callerFacts_of_at118 (h1 : At118 rt H me (S + 8) σ T pool wp cell tb sc mx d σ1 m1)
+theorem callerFacts_of_at118 (h1 : At118At cold rt H me (S + 8) σ T pool wp cell tb sc mx d σ1 m1)
     (h : ProveExecutionHeldPre H shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx) :
     ∃ bs, CallerFacts rt H (S + hF.P + 8) (S + 8) σ σ1 mx d m1 bl (ebl ++ kbl) bs := by
@@ -481,7 +482,8 @@ theorem argsOfRun_of_at118 {bs : List HeapBlock} {Sx S : Nat} {prog : LeanIsaPro
     (hreads : wordOf mx.dmem (off (reg mx .rdx) 48) 8 = 0)
     (hprog : shimRepr.programAt mx.dmem (reg mx .rsi) program bl)
     (hex : (runRepr Block).execAt mx.dmem (reg mx .rdx) e ebl) (hv : (runRepr Block).vecAt mx.dmem (reg mx .rcx) ks kbl)
-    (hrun : RunKnownAt prog img steps e program ks) : ∃ a, ArgsOfRun prog img steps mx d m1 bl (ebl ++ kbl) bs a := by
+    (hrun : RunKnownAt prog img steps e program ks) : ∃ a, ArgsOfRun prog img steps mx d m1 bl (ebl ++ kbl) bs a ∧
+      ∃ g buf cap L inputs, a = argsOf e g program ks buf cap L inputs := by
   obtain ⟨⟨progD, exD⟩, -⟩ := run_at118 F hprog hex hv
   have hun : e.unconstrainedReads = [] := by
     obtain ⟨g, hR, -⟩ := hex
@@ -491,7 +493,7 @@ theorem argsOfRun_of_at118 {bs : List HeapBlock} {Sx S : Nat} {prog : LeanIsaPro
   have hnwP : ∀ b ∈ bl, NoWrap b.1 b.2 := fun b hb ↦ (F.old b (List.mem_append_left _ hb)).2.2.1
   have oE := F.objs (reg mx .rdx, 296) (by simp)
   obtain ⟨g, buf, cap, inputs, B⟩ := argBytes_of_at118 F hun hprog hex hv
-  refine ⟨_, { toArgBytes := B, rows := ⟨(hrun _ _ _ _ _).1, ?_, (hrun _ _ _ _ _).2⟩ }⟩
+  refine ⟨_, { toArgBytes := B, rows := ⟨(hrun _ _ _ _ _).1, ?_, (hrun _ _ _ _ _).2⟩ }, _, _, _, _, _, rfl⟩
   obtain ⟨g', hR', -⟩ := exD
   refine layoutRs_of_args (hrun g' 0 0 (proveLayoutOfLoc.layoutRs d) fun _ ↦ False).1 ?_ ?_
   · rw [F.execD]
@@ -656,16 +658,17 @@ theorem frame_facts118 {bs rbl : List HeapBlock} {Sx S : Nat} (F : CallerFacts r
 
 /-- **The build's arguments at 118**, with what holds of the caller's bytes and of the run there. -/
 theorem runIn_of_at118 {prog : LeanIsaProgram} {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
-    (h1 : At118 rt H me (S + 8) σ T pool wp cell tb sc mx d σ1 m1)
+    (h1 : At118At cold rt H me (S + 8) σ T pool wp cell tb sc mx d σ1 m1)
     (h : ProveExecutionHeldPre H shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx)
     (hrun : RunKnownAt prog img steps e program ks) :
     ∃ a bs, CallerFacts rt H (S + hF.P + 8) (S + 8) σ σ1 mx d m1 bl (ebl ++ kbl) bs ∧
       ArgsOfRun prog img steps mx d m1 bl (ebl ++ kbl) bs a ∧ ArgsKnown H d σ1 m1 a ∧
-      BuildIn rt H (S + hF.P + 8) (S + 8) mx σ1 m1 a ∧ a.LanesHeld := by
+      BuildIn rt H (S + hF.P + 8) (S + 8) mx σ1 m1 a ∧ a.LanesHeld ∧
+        ∃ g buf cap L inputs, a = argsOf e g program ks buf cap L inputs := by
   obtain ⟨bs, F⟩ := callerFacts_of_at118 h1 h hL hC
   obtain ⟨⟨⟨-, -, hprog, hex, hv, -⟩, hO⟩, -, -, hhid⟩ := h
-  obtain ⟨a, A⟩ := argsOfRun_of_at118 F h1.reads hprog hex hv hrun
+  obtain ⟨a, A, hspan⟩ := argsOfRun_of_at118 F h1.reads hprog hex hv hrun
   obtain ⟨hmine, hap⟩ := argRegions_apart F hO hC A.toArgBytes (run_at118 F hprog hex hv).2.1
   obtain ⟨hpb, hoffL⟩ := layout_facts118 F A.toArgBytes
   obtain ⟨hrt, hfrm, hlv⟩ := frame_facts118 F
@@ -700,7 +703,7 @@ theorem runIn_of_at118 {prog : LeanIsaProgram} {κ : Nat} {img : MemoryImage κ}
     shifts := by rw [A.layout]; exact ProverAsm.Layout.X64.Build.shiftsFit_of_layoutOf F.mu
     placeWrap := (F.news _ hpb).2.2.1
     place := fun p hp ↦ hbin p ⟨_, hpb, hp⟩
-    layoutOff := hoffL }, (A.at_ m1.dmem fun _ _ ↦ rfl).lanesHeld⟩
+    layoutOff := hoffL }, (A.at_ m1.dmem fun _ _ ↦ rfl).lanesHeld, hspan⟩
   rcases (A.inputs p).mp hp with hx | hx | hx | ⟨b, hb, hx⟩ | hx | hx
   · exact .inl ((F.objs (reg mx .rdx, 296) (by simp)).2 p hx).1
   · exact .inl ((F.objs (reg mx .rcx, 24) (by simp)).2 p hx).1
@@ -710,13 +713,13 @@ theorem runIn_of_at118 {prog : LeanIsaProgram} {κ : Nat} {img : MemoryImage κ}
   · exact .inl (hbin p hx).2
 
 /-- `runIn_of_at118`, without the run's facts. -/
-theorem buildIn_of_at118 (h1 : At118 rt H me (S + 8) σ T pool wp cell tb sc mx d σ1 m1)
+theorem buildIn_of_at118 (h1 : At118At cold rt H me (S + 8) σ T pool wp cell tb sc mx d σ1 m1)
     (h : ProveExecutionHeldPre H shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx) (hrun : RunKnown e program ks) :
     ∃ a, ArgsKnown H d σ1 m1 a ∧ BuildIn rt H (S + hF.P + 8) (S + 8) mx σ1 m1 a ∧ a.LanesHeld :=
   let ⟨_, _, _, _, hrun⟩ := hrun
-  let ⟨a, _, _, _, h⟩ := runIn_of_at118 h1 h hL hC hrun
-  ⟨a, h⟩
+  let ⟨a, _, _, _, hk, hI, hh, _⟩ := runIn_of_at118 h1 h hL hC hrun
+  ⟨a, hk, hI, hh⟩
 
 end
 

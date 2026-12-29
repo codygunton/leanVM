@@ -32,6 +32,7 @@ open ProverAsm.Model.Orch (Execution Blocks)
 /-! ## Members of `BuildPre`'s lists -/
 
 section
+variable {cold : Option Nat}
 variable {α : Type} {fr tk rd tr vt tl ts s : List α} {it rc gp pc tb x : α}
 
 theorem mem_frameL (h : x ∈ fr ++ tk ++ [it] ++ rd ++ tr ++ (vt ++ (ts ++ [rc, gp])) ++ [tb]) :
@@ -379,7 +380,7 @@ end StartFacts
 /-- **The heights of the run's tables fit** (`TausFit`), from the layout of the rows and the `mu` that the check at 118
 admitted. -/
 theorem ArgsKnown.tausFit {H : HoldSet} {d me : MachineData} (hk : ArgsKnown H d σ1 m1 a)
-    (h1 : At118 rt H me S σ T pool wp cell tb sc mx d σ1 m1) : TausFit a.layout := by
+    (h1 : At118At cold rt H me S σ T pool wp cell tb sc mx d σ1 m1) : TausFit a.layout := by
   obtain ⟨⟨prog, κ, img, steps, -, hl⟩, hr, -⟩ := hk
   obtain ⟨-, -, -, -, -, -, -, -, -, -, hmu⟩ := h1.layout
   rw [← hr, hl] at hmu

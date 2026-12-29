@@ -7,7 +7,7 @@ import ProverAsm.Heavy
 /-!
 # `layout_of`'s contract in a warm call
 
-`WarmBase.holdsLayout`: the warm set has the image's bytes that `layout_of` reads, and so has a larger set
+`WarmBaseAt.holdsLayout`: the warm set has the image's bytes that `layout_of` reads, and so has a larger set
 (`HoldsImage.add`). So `prove_execution_to_build` and the theorems on it take `LayoutOfImageSpec` at `rt`, the contract
 that is to be proved from the code of `layout_of` (`layoutOfSpec_hold`).
 -/
@@ -44,7 +44,8 @@ variable [Host] {σ₀ : RtState} {m₀ : MachineData} {R : BitVec 64 → Prop} 
   {off n unit cap T : Nat} {sc : Scratches} {H : HoldSet} {E : BitVec 64 → Prop} {d : DataMem} {I : Image}
 
 /-- The warm set holds what `layout_of` reads. -/
-theorem WarmBase.holdsLayout (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc) :
+theorem WarmBaseAt.holdsLayout {cold : Option Nat} (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool wp cell sc)
+    :
     HoldsImage layoutImage (warmHold σ₀ tb T pool wp sc m₀.dmem) where
   link := W.image.link.of_sub layout_sub_proveAll
   file := W.image.file.of_sub layout_sub_proveAll
@@ -60,7 +61,7 @@ theorem HoldsImage.add (h : HoldsImage I H) (hs : ∀ q, H.F q → d.get? q = H.
 
 end
 
-#guard_axioms WarmBase.holdsLayout
+#guard_axioms WarmBaseAt.holdsLayout
 #guard_axioms HoldsImage.add
 
 end ProverAsm.Contract.Prove.EntryImage

@@ -35,6 +35,7 @@ public section
 /-! ## The entry -/
 
 section
+variable {cold : Option Nat}
 variable [Host] {Trace Block : Type} {XR : ExecRepr Trace Block} {rt : Runtime} {Z : BitVec 64 → Prop}
     {σ0 σ σs : RtState} {m0 mx ms : MachineData}
   {H : BitVec 64 → Prop} {S : Nat} {tb cell : BitVec 64} {off n unit : Nat} {R : BitVec 64 → Prop} {buf : BitVec 64}
@@ -65,7 +66,8 @@ end
 /-! ## What the build reads -/
 
 section
-variable [Host] {Trace Block : Type} {XR : ExecRepr Trace Block} {rt : Runtime} {HS : HoldSet} {S T : Nat}
+variable {cold : Option Nat} [Host] {Trace Block : Type} {XR : ExecRepr Trace Block} {rt : Runtime} {HS : HoldSet}
+    {S T : Nat}
     {σ σ1 : RtState} {pool wp cell tb : BitVec 64}
   {sc : Scratches} {me mx d m1 : MachineData} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program}
       {bl ebl kbl : List HeapBlock}
@@ -96,7 +98,8 @@ private theorem layout_frame (htop : (rspOf d).toNat + 2888 ≤ 2 ^ 64) (hq : In
   · exact off (o := 200) (n := 2688) (by decide) hj (.inr (by decide))
 
 /-- **A byte off the call's stack at 118** is as at the entry, if it was data memory and none of the runtime's there. -/
-theorem At118.kept_byte (h1 : At118 rt HS me (S + 8) σ T pool wp cell tb sc mx d σ1 m1) (hh : HeadPre rt S σ a B mx)
+theorem At118At.kept_byte (h1 : At118At cold rt HS me (S + 8) σ T pool wp cell tb sc mx d σ1 m1) (hh : HeadPre rt S σ a
+    B mx)
     (hm : (mx.dmem.get? q).isSome)
     (ho : ¬ σ.own q) (hs : ¬ scratchRet mx (S + hF.P + 8) q) : m1.dmem.get? q = mx.dmem.get? q := by
   have hA := h1.head
@@ -116,7 +119,8 @@ theorem At118.kept_byte (h1 : At118 rt HS me (S + 8) σ T pool wp cell tb sc mx 
   · exact hs (hA.stack hh rfl (Nat.le_refl _) (.inr (layout_frame (by omega) hx).1))
 
 /-- **The run's address at 118** is the entry's RDX. -/
-theorem At118.exec (h1 : At118 rt HS me (S + 8) σ T pool wp cell tb sc mx d σ1 m1) (hh : HeadPre rt S σ a B mx) :
+theorem At118At.exec (h1 : At118At cold rt HS me (S + 8) σ T pool wp cell tb sc mx d σ1 m1) (hh : HeadPre rt S σ a B mx)
+    :
     proveBuildLoc.exec m1 = reg mx .rdx := by
   have hA := h1.head
   obtain ⟨bs, ⟨hr, -, -, -, -, hsame⟩, -⟩ := h1.layout
@@ -146,12 +150,14 @@ theorem At118.exec (h1 : At118 rt HS me (S + 8) σ T pool wp cell tb sc mx d σ1
   refine (congrArg (BitVec.ofNat 64) (key.trans hA.exec)).trans ?_
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
-/-- **What the build reads is off the set that the call holds.** -/
-theorem At118.reads_off (h1 : At118 rt HS me (S + 8) σ T pool wp cell tb sc mx d σ1 m1) (hX : HeadRepr XR)
+/-- **What the build reads is in one of the caller's objects**: the execution, the lanes' `Vec`, the program or a block
+of the program. -/
+theorem At118At.reads_in (h1 : At118At cold rt HS me (S + 8) σ T pool wp cell tb sc mx d σ1 m1) (hX : HeadRepr XR)
     (h : ProveExecutionHeldPre HS shimRepr XR rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (hq : InRegions (buildReads proveBuildLoc m1) q) :
-    ¬ HS.F q := by
-  obtain ⟨hpre, hH, hO, hL⟩ := h
+    ∃ o ∈ ([(reg mx .rdx, 296), (reg mx .rcx, 24), (reg mx .rsi, 216)] : List (BitVec 64 × Nat)) ++ bl,
+      InRange o.1 o.2 q := by
+  obtain ⟨hpre, -, -, -⟩ := h
   obtain ⟨a, B, hh, -, -⟩ := headPre_of hX hpre
   obtain ⟨⟨hrt, -, hprog, -, -, hlive, -, -, -, -, -, hobj⟩, -⟩ := hpre
   obtain ⟨bs, -, -, -, hregs, -⟩ := h1.layout
@@ -160,9 +166,6 @@ theorem At118.reads_off (h1 : At118 rt HS me (S + 8) σ T pool wp cell tb sc mx 
   have hbx : reg m1 .rbx = reg mx .rcx :=
     (hregs (.rbx, fun m ↦ reg m .rcx) (by simp [proveLayoutOfLoc])).trans (h1.head.args .rcx (by simp))
   have hex := h1.exec hh
-  have obj : ∀ {o : BitVec 64 × Nat}, o ∈ [(reg mx .rdi, 296), (reg mx .rsi, 216), (reg mx .rdx, 296),
-      (reg mx .rcx, 24), (reg mx .r8, 48)] →
-      InRange o.1 o.2 q → ¬ HS.F q := fun ho hx hf ↦ hO.range ho q hf hx
   -- the program's words are as at the entry
   have word : ∀ {k}, k + 8 ≤ 216 → wordOf m1.dmem (Statement.Commit.off (reg mx .rsi) k) 8 = wordOf mx.dmem
       (Statement.Commit.off (reg mx .rsi) k) 8 :=
@@ -175,20 +178,19 @@ theorem At118.reads_off (h1 : At118 rt HS me (S + 8) σ T pool wp cell tb sc mx 
   simp only [buildReads, List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl | rfl | rfl
   · rw [hex] at hx
-    exact obj (o := (reg mx .rdx, 296)) (by simp) hx
+    exact ⟨_, List.mem_cons_self, hx⟩
   · have hx : InRange (reg m1 .rbx) 24 q := hx
     rw [hbx] at hx
-    exact obj (o := (reg mx .rcx, 24)) (by simp) hx
+    exact ⟨(reg mx .rcx, 24), by simp, hx⟩
   · have hx : InRange (reg m1 .r12) 24 q := hx
     rw [h12] at hx
-    exact obj (o := (reg mx .rsi, 216)) (by simp) (Nat.lt_of_lt_of_le hx (show 24 ≤ 216 by decide))
+    exact ⟨(reg mx .rsi, 216), by simp, Nat.lt_of_lt_of_le hx (show 24 ≤ 216 by decide)⟩
   · -- the instructions are in a block of the program's
     have hx : InRange (BitVec.ofNat 64 (wordOf m1.dmem (Statement.Commit.off (reg m1 .r12) 8) 8))
         (48 * wordOf m1.dmem (Statement.Commit.off (reg m1 .r12) 16) 8) q := hx
     rw [h12, word (by decide), word (by decide)] at hx
-    have mem : ∀ b ∈ bl, b ∈ bl ++ ebl ++ kbl := fun b hb ↦ List.mem_append_left _ (List.mem_append_left _ hb)
     obtain ⟨⟨p, ⟨cp, hv0, -, hv2, hle, -⟩, -⟩, -⟩ := progAt_of_programAt hprog fun b hb ↦
-        (hrt.2.2.1.2.2 b (hlive b (mem b hb))).2.1
+        (hrt.2.2.1.2.2 b (hlive b (List.mem_append_left _ (List.mem_append_left _ hb)))).2.1
     have w0 := (ProverAsm.Bus.X64.wordAt_of_usizeAt hv0).2
     have w2 := (ProverAsm.Bus.X64.wordAt_of_usizeAt hv2).2
     have hle : wordOf mx.dmem (Statement.Commit.off (reg mx .rsi) 16) 8 ≤ cp := by rw [w2]; exact hle
@@ -207,15 +209,29 @@ theorem At118.reads_off (h1 : At118 rt HS me (S + 8) σ T pool wp cell tb sc mx 
       unfold ProverAsm.Model.End.vecBlock
       rw [hc, ite_eq_right_of_eq_false _ _ (eq_false hcp)]
       exact List.mem_singleton_self _
-    exact fun hf ↦ hH.not_live (hlive _ (mem _ hb)) (hL _ (mem _ hb)) hf (Nat.lt_of_lt_of_le hx (Nat.mul_le_mul_left _
-        hle))
+    exact ⟨_, List.mem_append_right _ hb, Nat.lt_of_lt_of_le hx (Nat.mul_le_mul_left _ hle)⟩
+
+/-- **What the build reads is off the set that the call holds.** -/
+theorem At118At.reads_off (h1 : At118At cold rt HS me (S + 8) σ T pool wp cell tb sc mx d σ1 m1) (hX : HeadRepr XR)
+    (h : ProveExecutionHeldPre HS shimRepr XR rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
+    (hq : InRegions (buildReads proveBuildLoc m1) q) :
+    ¬ HS.F q := by
+  obtain ⟨o, ho, hx⟩ := h1.reads_in hX h hq
+  obtain ⟨⟨⟨-, -, -, -, -, hlive, -⟩, -⟩, hH, hO, hL⟩ := h
+  rcases List.mem_append.mp ho with ho | ho
+  · refine fun hf ↦ hO.range (b := o) ?_ q hf hx
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ho ⊢
+    tauto
+  · have mem := List.mem_append_left kbl (List.mem_append_left ebl ho)
+    exact fun hf ↦ hH.not_live (hlive _ mem) (hL _ mem) hf hx
 
 end
 
 /-! ## The two facts at 118 -/
 
 section
-variable [Host] {Trace Block : Type} {XR : ExecRepr Trace Block} {rt : Runtime} {S T n unit cap off : Nat}
+variable {cold : Option Nat} [Host] {Trace Block : Type} {XR : ExecRepr Trace Block} {rt : Runtime}
+    {S T n unit cap off : Nat}
     {σ₀ σ σ1 : RtState}
   {pool wp cell tb buf : BitVec 64} {R : BitVec 64 → Prop} {sc : Scratches} {m₀ mx d m1 : MachineData}
       {x : ProverAsm.Statement.Input}
@@ -245,7 +261,7 @@ theorem WarmBase.record_held (W : WarmBase σ₀ m₀ tb off n unit R buf cap T 
   exact .inr (.inr ⟨_, (hrec 0 (by omega) ho).1, .inl ⟨h2, .inr (.inr (.inl ⟨0, by omega, ho, rfl⟩))⟩, hq⟩)
 
 /-- **No thread-local byte of a worker is one that the image fixes.** -/
-theorem WarmBase.tls_fixed (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc) :
+theorem WarmBaseAt.tls_fixed (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool wp cell sc) :
     ∀ i < T, ∀ q, TlsByte sc i q → ¬ InRegions proveImageAll.fixed q := W.cells
 
 /-- **The record of worker 0's thread, if it has one, is off what the build reads.** -/
@@ -265,8 +281,8 @@ end
 end
 
 #guard_axioms warmBase_entry
-#guard_axioms At118.reads_off
-#guard_axioms WarmBase.tls_fixed
+#guard_axioms At118At.reads_off
+#guard_axioms WarmBaseAt.tls_fixed
 #guard_axioms At118.thread_off
 
 end ProverAsm.Contract.Prove.EntryImage
