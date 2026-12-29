@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.LayoutOf.Tail.TableDrop.Kit
 public import ProverAsm.Bus.X64.LayoutOf.Tail.TableDrop.Elems
 public import ProverAsm.Bus.X64.LayoutOf.Tail.TableDrop.Cuts
+public import ProverAsm.Bus.X64.LayoutOf.Tail.NoGhost
 import ProverAsm.Heavy
 
 /-!
@@ -263,8 +264,6 @@ theorem go_call {Stp : MachineState → Prop} {l : Label} {ob : MachineData → 
 theorem add_off {x : BitVec 64} {o : Nat} : BinOp.apply .add .W64 x (BitVec.ofNat 64 o) = off x o := by
   show ext .W64 (low .W64 _ + low .W64 _) = _
   rw [low_W64, low_W64, ext_W64]
-
-theorem gOf_nil {env : Env} : gOf [] env = env.vars := funext fun _ ↦ rfl
 
 theorem bufB_zero : bufB q s 0 = [] := rfl
 

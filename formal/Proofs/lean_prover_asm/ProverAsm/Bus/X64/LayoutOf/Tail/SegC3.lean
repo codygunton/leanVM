@@ -26,7 +26,7 @@ set_option linter.unusedSectionVars false
 
 public section
 
-theorem off_zero (a : BitVec 64) : off a 0 = a := BitVec.add_zero a
+theorem off_at_zero (a : BitVec 64) : off a 0 = a := BitVec.add_zero a
 
 /-- Two headers with the same values have the same bytes. -/
 theorem hdr_same {d d' : DataMem} {a p : BitVec 64} {c n : Nat} (h : HdrAt d a c p n) (h' : HdrAt d' a c p n) :
@@ -80,7 +80,7 @@ theorem fw_hdr {A : Cut2} {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'
   have u3 := leafWord hm (w ⟨8, 24, 8, .var 102⟩ (by decide)) hr
   have u4 := leafWord hm (w ⟨8, 32, 8, .var 103⟩ (by decide)) hr
   have u5 := leafWord hm (w ⟨8, 40, 8, .var 104⟩ (by decide)) hr
-  rw [off_zero] at u0
+  rw [off_at_zero] at u0
   refine ⟨⟨v1 ▸ u0, v2 ▸ u1, v3 ▸ u2⟩, v4 ▸ u3, ?_, ?_⟩
   · rw [off_off]
     exact v5 ▸ u4
@@ -99,7 +99,7 @@ theorem pw_hdr {A : Cut2} {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'
   have u3 := leafWord hm (w ⟨9, 24, 8, .var 108⟩ (by decide)) hr
   have u4 := leafWord hm (w ⟨9, 32, 8, .var 109⟩ (by decide)) hr
   have u5 := leafWord hm (w ⟨9, 40, 8, .var 110⟩ (by decide)) hr
-  rw [off_zero] at u0
+  rw [off_at_zero] at u0
   refine ⟨⟨u0, u1, u2⟩, u3, ?_, ?_⟩
   · rw [off_off]
     exact u4
@@ -148,7 +148,7 @@ theorem round_facts (hP : Keeps 40 bl P) (hn : n < 6) {g' : Nat → BitVec 64} {
         rw [List.length_take, prs_len] at hi
         omega
       have hx : InRange (off (g 93) 0) (48 * n) (off (g 93) i) := by
-        rw [off_zero]
+        rw [off_at_zero]
         exact inRange_base hi'
       refine hag _ (inRegions_append.mpr (.inl (inRegions_append.mpr (.inl (inRegions_one.mpr
         (inRange_base (by omega))))))) fun h ↦ ?_

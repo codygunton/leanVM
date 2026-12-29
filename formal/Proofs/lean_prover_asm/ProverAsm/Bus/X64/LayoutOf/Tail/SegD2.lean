@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.Tail.SegD1
+public import ProverAsm.Bus.X64.LayoutOf.Tail.NoGhost
 public import ProverAsm.Bus.X64.LayoutOf.Fn.Vec
 import ProverAsm.Heavy
 
@@ -134,10 +135,6 @@ theorem TailEnv.img_same (e : TailEnv Stp rt S Sc σ0 m0 k) {bl op : List Blk} {
   rintro (h | h)
   · exact h2 (ProverAsm.Bus.X64.LayoutOf.Body.scratchRet_of_scratch h)
   · exact h6 (inRegions_one.mp h)
-
-theorem gOf_nil {env : Env} : gOf [] env = env.vars := by
-  funext j
-  rfl
 
 /-- **The head's pair open**, its words the ghosts 100 to 105. -/
 theorem open442 (e : TailEnv Stp rt S Sc σ0 m0 k) (ht : t < 6)
