@@ -22,7 +22,9 @@ Each case changes one input (the assembly, the dump or `rodata-contracts.json`),
   at 16; `segments::run` not clean, its 85 missing labels the 5 direct reads the fixture lists and 80 others; clean
   without `assumes` (85 missing); with its callees assumed but no entries for them (MISSING), exactly the 5 direct
   reads still missing and none of the 80; with entries not clean (OUT OF SCOPE), with clean entries that fail
-  (FAILING); and the rule on synthetic results (covered, a cycle).
+  (FAILING); and the rule on synthetic results (covered, a cycle);
+* a function's address: a real operand `_R…(%rip)`, with and without an offset, and the `_R…` inside
+  `.Lswitch.table._R…`.
 """
 
 import contextlib
@@ -309,6 +311,18 @@ def main() -> int:
 
     case("fixture: assumed callees' entries not clean", check(asm, with_callees(False), fdump), 1, "OUT OF SCOPE")
     case("fixture: assumed callees' entries clean but failing", check(asm, with_callees(True), fdump), 1, "FAILING")
+
+    # A function's address (`FUNC_REF`): a real operand `_R…(%rip)`, against the `_R…` inside a switch table's name.
+    i_sw = next(i for i, ln in enumerate(text) if ln.startswith("\tleaq\t.Lswitch.table._R"))
+    owner = next(ln[:-1] for ln in reversed(text[:i_sw]) if ln.startswith("_R") and ln.endswith(":"))
+    inner = text[i_sw].split(".Lswitch.table.", 1)[1].split("(%rip)")[0]
+    target = next(f for f in asm.reads if f.startswith("_R") and f != owner and f not in asm.fnptrs.get(owner, {}))
+    results.append(("function address: a switch table's name is no function's", inner not in asm.fnptrs.get(owner, {}), inner))
+    for op in (target, target + "+8"):
+        with tempfile.TemporaryDirectory() as d:
+            masm = asm_with(text[:i_sw] + [f"\tleaq\t{op}(%rip), %rax"] + text[i_sw + 1:], d)
+        got = set(masm.fnptrs[owner]) - set(asm.fnptrs.get(owner, {}))
+        results.append((f"function address: the operand `{op[-24:]}` is the function's", got == {target}, f"{sorted(got)}"))
 
     # The rule on synthetic results.
     def res(entry, clean=True, missing=(), assumed=()):

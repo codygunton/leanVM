@@ -92,7 +92,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_LEAN = os.path.join(HERE, "..", "..", "ProverAsm", "Statement")
 
 LABEL = re.compile(r"(\.L(?:CPI\d+_\d+|anon\.[0-9a-f]+\.\d+|switch\.table\.[A-Za-z0-9_$.]+?))(?:[+-]\d+)?\(%rip\)")
-FUNC_REF = re.compile(r"(_R[A-Za-z0-9_$.]+)(?:[+-]\d+)?\(%rip\)")
+# A name that starts with `_R`, not the `_R…` inside another name (`.Lswitch.table._R…`).
+FUNC_REF = re.compile(r"(?<![\w.$])(_R[A-Za-z0-9_$.]+)(?:[+-]\d+)?\(%rip\)")
 VEC = re.compile(r"%([xyz])mm\d+")
 ALIGNED_MOVES = {"vmovdqa", "vmovaps", "vmovapd", "vmovdqa32", "vmovdqa64", "vmovntdqa"}
 # A legacy SSE mnemonic that takes a memory operand without needing 16-byte alignment.
