@@ -121,7 +121,7 @@ theorem room_leaf (hp : Placed code k) {c : Call} (he : Entry c) {g : Nat → Bi
     {st' : MachineState} (hm : Match (obs2.envAt k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + slot.i)) (hcond : full.eval (obs2.envAt k g st.data) = false)
     (hok : edgeOk σRoom obs2 slot 3 S [] = true) :
-    Eventually (step1 Host.exe) (Done c) st' := by
+    Eventually (step1 Host.exe) (Ret c) st' := by
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   have h4 : g 4 = reg c.m0 .rsi := hA.fixed.regs .rsi
   have hwf := hA.wf
@@ -275,17 +275,40 @@ abbrev Rres (c : Call) (m : MachineData) (p : BitVec 64) : Prop :=
   c.σ.own p ∨ scratch m c.S p ∨
     (InRange (c.ps + BitVec.ofNat 64 proofOff) 16 p ∨ InRegions c.old p) ∨ (m.dmem.get? p).isNone
 
+/-- What `do_reserve_and_handle` called from `m` returns, as `ReserveSpec` says: its return, RSP 8
+above, the proof's `Vec` grown. -/
+abbrev RetCase (c : Call) (m : MachineData) (st2 : MachineState) : Prop :=
+  st2.pc = retOf m ∧ rspOf st2.data = rspOf m + 8#64 ∧
+    ReservePostFor 1 1 c.rt c.S c.σ c.h.proof m st2.data
+
+/-- **The call of `do_reserve_and_handle`** from the walk's leaf, as the leaf needs it: at the entry
+`m` of the callee (return address at `k + 77`, RDX `32`, RDI at the proof's `Vec`, its precondition),
+given that every return (`RetCase`) goes on to `add_root`'s return, the run reaches the return of
+`add_root` or `W`. `HCall.of_spec` is the call as `ReserveSpec` has it (`W` the stops). -/
+def HCall (W : MachineState → Prop) (c : Call) (k : Nat) : Prop :=
+  ∀ m : MachineData, retOf m = Host.addrOf (k + 77) → reg m .rdx = 32#64 →
+    reg m .rdi = c.ps + BitVec.ofNat 64 proofOff →
+    ReservePreFor 1 1 false c.rt c.S c.σ c.h.proof m →
+    (∀ st2, RetCase c m st2 → Eventually (step1 Host.exe) (Ret c) st2) →
+    Eventually (step1 Host.exe) (DoneW W c) ⟨m, Kraken.Labels.label! reserveSym⟩
+
+/-- `ReserveSpec`: the stops are `AtStop`. -/
+theorem HCall.of_spec {c : Call} {k : Nat} (hR : ReserveSpec c.rt c.S) : HCall AtStop c k :=
+  fun m _ _ _ hpre K => (hR c.σ c.h.proof m hpre).bind fun st2 h2 =>
+    h2.elim (fun r => (K st2 r).mono fun _ h => .inl h) fun s => .done _ (.inr s)
+
 /-- **Without room**: from `obs2`'s leaf at the call of `do_reserve_and_handle`, the call stops,
 or grows the proof's block (`ReserveSpec`) and returns to `grown`, region 3 the 32 bytes after the
 proof's in the new block. -/
-theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : ReserveSpec c.rt c.S)
+theorem reserve_leaf (hp : Placed code k) {c : Call} {W : MachineState → Prop} (he : Entry c)
+    (hH : HCall W c k)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize obs2 (X c) (Pr c) g st)
     {S : SState} {st1 : MachineState} (hm : Match (obs2.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (obs2.envAt k g st.data) k st1 (.call reserveSym 77))
     (hok : retOk [] [24] obs2 grown 3 S limCall = true) (hlimOk : writesWithin S limCall = true)
     (hrdi : S.reg .rdi = some (.ptr 1 240)) (hrsi : S.reg .rsi = some (.load 1 256 8))
     (hrdx : S.reg .rdx = some (.lit 32)) (hrsp : S.reg .rsp = some (.ptr 0 296)) :
-    Eventually (step1 Host.exe) (Done c) st1 := by
+    Eventually (step1 Host.exe) (DoneW W c) st1 := by
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   have h4 : g 4 = reg c.m0 .rsi := hA.fixed.regs .rsi
   have hwf := hA.wf
@@ -425,11 +448,10 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
   have hst : st1 = ⟨st1.data, Kraken.Labels.label! reserveSym⟩ := by
     rw [← hpc.1]
   rw [hst]
-  refine Eventually.bind (hR c.σ c.h.proof st1.data hpre) fun st2 h2 => ?_
-  rcases h2 with ⟨hpc2, hsp2, σ', pv, hrt2, hraw2, hroom, -, -, hbl2,
-    hby2, hlive2, hmoved, hvno, -, -, hdf2⟩ | hstop
-  swap
-  · exact .done _ (.inr hstop)
+  refine hH st1.data hpc.2 ((hm.regs .rdx _ hrdx).trans rfl) hrdi1 hpre ?_
+  intro st2 h2
+  obtain ⟨hpc2, hsp2, σ', pv, hrt2, hraw2, hroom, -, -, hbl2,
+    hby2, hlive2, hmoved, hvno, -, -, hdf2⟩ := h2
   obtain ⟨hsv, hinv, hla, hso2, hown, -⟩ := id hrt2
   have hso2' : SameOutside st1.data.dmem st2.data.dmem (Rres c st1.data) := by
     have h := hso2
@@ -695,13 +717,14 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
 
 
 /-- **From `obs2`**: the proof's room tested, then `slot` or the growth of the proof's block. -/
-theorem obs2_spec (hp : Placed code k) {c : Call} (he : Entry c) (hR : ReserveSpec c.rt c.S)
+theorem obs2_spec (hp : Placed code k) {c : Call} {W : MachineState → Prop} (he : Entry c)
+    (hH : HCall W c k)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize obs2 (X c) (Pr c) g st) :
-    Eventually (step1 Host.exe) (Done c) st :=
+    Eventually (step1 Host.exe) (DoneW W c) st :=
   At.walk hp hA wObs2 (by simp [AllOf, Stop.RetOk]; rfl)
-    ⟨fun st1 ⟨hm1, _, hpc1⟩ => reserve_leaf hp he hR hA hm1 hpc1 (by decide +kernel)
+    ⟨fun st1 ⟨hm1, _, hpc1⟩ => reserve_leaf hp he hH hA hm1 hpc1 (by decide +kernel)
       (by decide +kernel) rfl rfl rfl rfl,
-    fun st1 ⟨hm1, hc1, hpc1⟩ => room_leaf hp he hA hm1 hpc1 hc1.1 (by decide +kernel), trivial⟩
+    fun st1 ⟨hm1, hc1, hpc1⟩ => (room_leaf hp he hA hm1 hpc1 hc1.1 (by decide +kernel)).mono fun _ h => .inl h, trivial⟩
 
 end
 

@@ -51,7 +51,7 @@ theorem half2_limbs {c : Call} {g : Nat → BitVec 64} (hl : Lanes c.bs g) :
     fun _ ht => (half2_getD c.root ht).2.2⟩
 
 /-- **The second half's store** at lane `4 c`, from `join2`, to `obs2`. -/
-theorem store2_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : ReserveSpec c.rt c.S)
+theorem store2_leaf (hp : Placed code k) {c : Call} (he : Entry c) {W : MachineState → Prop} (hH : HCall W c k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At k c.m0 frameSize join2 (X c) (Pj c c.s1 c.h2) g st) {cc : Nat}
     (hcc : (g 18).toNat = cc) {S : SState} {st' : MachineState}
@@ -60,21 +60,21 @@ theorem store2_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserve
     (hfw : ∀ j < 240, findWrite 1 j S.mem =
       NativeRustcProverX64.Transcript.Observe.stored (.bin .add .W64 (.load 1 232 8) (.lit 1))
         (.var 21) (.var 22) (.lit 0) cc j) :
-    Eventually (step1 Host.exe) (Done c) st' := by
+    Eventually (step1 Host.exe) (DoneW W c) st' := by
   have hlim : writesWithin S lim0 = true := by
     simp only [edgeOk, Bool.and_eq_true] at hok
     exact hok.2
   obtain ⟨h0, h1, hz⟩ := half2_limbs hA.p.2.2.1
   obtain ⟨hfs, -, hfine⟩ := store_facts rfl hA hcc hm hlim hfw h0 h1 hz
-  exact obs2_spec hp he hR (hA.next (B := obs2) hm hpc (σ := []) (p := 3) (lim := lim0) hok
+  exact obs2_spec hp he hH (hA.next (B := obs2) hm hpc (σ := []) (p := 3) (lim := lim0) hok
     (fresh_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
     (fun a h => h.elim id fun h => lim0_X he rfl hA h) ⟨hfs, hfine, hm.df.trans hA.p.2.2.2.2⟩)
 
 /-- **From `join2`**: the bound check passes, the second half is stored at lane `4 c`, `obs2`. -/
-theorem join2_spec (hp : Placed code k) {c : Call} (he : Entry c) (hR : ReserveSpec c.rt c.S)
+theorem join2_spec (hp : Placed code k) {c : Call} (he : Entry c) {W : MachineState → Prop} (hH : HCall W c k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At k c.m0 frameSize join2 (X c) (Pj c c.s1 c.h2) g st) :
-    Eventually (step1 Host.exe) (Done c) st := by
+    Eventually (step1 Host.exe) (DoneW W c) st := by
   have hc4 := hA.p.2.1
   have hsh := shl_two hc4
   refine At.walk hp hA wJoin2 (by simp [AllOf, Stop.RetOk])
@@ -103,33 +103,33 @@ theorem join2_spec (hp : Placed code k) {c : Call} (he : Entry c) (hR : ReserveS
     match cc, hc4 with
     | 0, _ =>
       exact walk_then hp wStore20 hA.wf (by simp [AllOf, Stop.RetOk]) hpc hm'
-        ⟨fun st1 ⟨hm1, _, hpc1⟩ => store2_leaf hp he hR hA hc hm1 hpc1 (by decide +kernel)
+        ⟨fun st1 ⟨hm1, _, hpc1⟩ => store2_leaf hp he hH hA hc hm1 hpc1 (by decide +kernel)
           (by decide +kernel), trivial⟩
     | 1, _ =>
       exact walk_then hp wStore21 hA.wf (by simp [AllOf, Stop.RetOk]) hpc hm'
-        ⟨fun st1 ⟨hm1, _, hpc1⟩ => store2_leaf hp he hR hA hc hm1 hpc1 (by decide +kernel)
+        ⟨fun st1 ⟨hm1, _, hpc1⟩ => store2_leaf hp he hH hA hc hm1 hpc1 (by decide +kernel)
           (by decide +kernel), trivial⟩
     | 2, _ =>
       exact walk_then hp wStore22 hA.wf (by simp [AllOf, Stop.RetOk]) hpc hm'
-        ⟨fun st1 ⟨hm1, _, hpc1⟩ => store2_leaf hp he hR hA hc hm1 hpc1 (by decide +kernel)
+        ⟨fun st1 ⟨hm1, _, hpc1⟩ => store2_leaf hp he hH hA hc hm1 hpc1 (by decide +kernel)
           (by decide +kernel), trivial⟩
     | 3, _ =>
       exact walk_then hp wStore23 hA.wf (by simp [AllOf, Stop.RetOk]) hpc hm'
-        ⟨fun st1 ⟨hm1, _, hpc1⟩ => store2_leaf hp he hR hA hc hm1 hpc1 (by decide +kernel)
+        ⟨fun st1 ⟨hm1, _, hpc1⟩ => store2_leaf hp he hH hA hc hm1 hpc1 (by decide +kernel)
           (by decide +kernel), trivial⟩
 
 /-- **After the second `duplex`**: the count, zero, reloaded, then `join2`. -/
-theorem afterDuplex2_spec (hp : Placed code k) {c : Call} (he : Entry c) (hR : ReserveSpec c.rt c.S)
+theorem afterDuplex2_spec (hp : Placed code k) {c : Call} (he : Entry c) {W : MachineState → Prop} (hH : HCall W c k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At k c.m0 frameSize afterDuplex2 (X c) (Pd c c.s1) g st) :
-    Eventually (step1 Host.exe) (Done c) st := by
+    Eventually (step1 Host.exe) (DoneW W c) st := by
   obtain ⟨hfs, h4, hl, hfine, hdf⟩ := hA.p
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   refine At.walk hp hA wDuplex2 (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hsame := (hA.leaf hm (lim := []) (by decide +kernel)).2
   have hcount : (afterDuplex2.envAt k g st.data).load 1 232 8 = BitVec.ofNat 64 0 :=
     load_count (s := duplexed c.s1) (by rw [show (afterDuplex2.envAt k g st.data).base 1 = g 5 from rfl, h5]; exact hfs)
-  refine join2_spec hp he hR (hA.next (B := join2) hm hpc (σ := [(18, .load 1 232 8)]) (p := 3)
+  refine join2_spec hp he hH (hA.next (B := join2) hm hpc (σ := [(18, .load 1 232 8)]) (p := 3)
     (lim := []) (by decide +kernel) (fresh_none (by decide)) (fun q hq => by cases hq)
     (fun q hq => ?_) (fun a h => h.elim id fun h => (not_inLim_nil h).elim)
     ⟨⟨duplexed c.s1, ?_, ?_, observed_duplexed h4 c.h2⟩, ?_, hl, ?_, hm.df.trans hdf⟩)
@@ -149,9 +149,9 @@ theorem afterDuplex2_spec (hp : Placed code k) {c : Call} (he : Entry c) (hR : R
 /-- **From `obs1`**: the tag of `ground` is zero, then with four scalars waiting the call of
 `duplex`, else `join2`. -/
 theorem obs1_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSpec)
-    (hR : ReserveSpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
+    {W : MachineState → Prop} (hH : HCall W c k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At k c.m0 frameSize obs1 (X c) (Po c) g st) :
-    Eventually (step1 Host.exe) (Done c) st := by
+    Eventually (step1 Host.exe) (DoneW W c) st := by
   obtain ⟨hfs, hlen, hl, hfine, hdf⟩ := hA.p
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   have hfsE : FsAt (obs1.envAt k g st.data).mem0 ((obs1.envAt k g st.data).base 1) c.s1 := by
@@ -174,7 +174,7 @@ theorem obs1_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSpe
       rw [this] at h1
       exact absurd h1 (by decide)
     have hsame := (hA.leaf hm (lim := []) (by decide +kernel)).2
-    exact join2_spec hp he hR (hA.next (B := join2) hm hpc (σ := []) (p := 3) (lim := [])
+    exact join2_spec hp he hH (hA.next (B := join2) hm hpc (σ := []) (p := 3) (lim := [])
       (by decide +kernel) (fresh_none (by decide)) (fun q hq => by cases hq)
       (fun q hq => aligned_bound (n := frameSize + 8) (by
         rw [show (join2.envAt k _ st'.data).regions = join2.regions _ from rfl, Cut.regions_get]
@@ -194,7 +194,7 @@ theorem obs1_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSpe
     exact Eventually.bind (duplex_call (B := afterDuplex2) he hD rfl rfl hA hm hpc (by decide +kernel)
       (by decide +kernel) (by decide +kernel) (by decide +kernel) hfs
       hfine hdf h4 (σ := []) (by decide +kernel) rfl (fun q hq => by cases hq) fun _ => hl)
-      fun st2 hA2 => afterDuplex2_spec hp he hR hA2
+      fun st2 hA2 => afterDuplex2_spec hp he hH hA2
 
 end
 
