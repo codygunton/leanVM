@@ -62,6 +62,8 @@ end
 
 public section
 
+variable {Stp : MachineState → Prop}
+
 section
 variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat}
     {pool wp cell tb : BitVec 64} {sc : Scratches}
@@ -146,13 +148,13 @@ theorem tgtT_of {i : Nat} {tg : Tgt} (h : tgtT t i = some tg) :
   · cases h
 
 /-- **From a cut of table `t` whose only leaves are stops and the call back at `r`.** -/
-theorem call_step (hp : Placed code cd) (hA : AtT cd m0 A P g st) (hrs : A.rs = rsE) (hw : walkS t A) {r : Nat}
+theorem call_step (hp : Placed code cd) (hA : AtT cd m0 A P g st) (hw : walkS t A) {r : Nat}
     (hed : ∀ i lf, edT A.i i lf = false) (hcl : ∀ i lf, clT t A.i i lf = true → i = r) {R : MachineState → Prop}
-    (hst : ∀ s, AtStop s → R s)
+    (hrf : ∀ cs, rfT t A.i cs = true → CondsOk (A.envAt cd g st.data) cs → False)
     (hc : ∀ lf tg lb s, tgtT t r = some tg → tg.e.B.i = r → CallAt 227 A g st.data cd lf tg lb s → clT t A.i r lf = true
     → Eventually (step1 Host.exe) R s) :
     Eventually (step1 Host.exe) R st :=
-  walk_step hp hA hrs tgtT_cut hw hst (fun lf tg _ _ _ hk ↦ absurd ((hed _ lf).symm.trans hk) Bool.false_ne_true) fun lf
+  walk_step hp hA tgtT_cut hw hrf (fun lf tg _ _ _ hk ↦ absurd ((hed _ lf).symm.trans hk) Bool.false_ne_true) fun lf
       tg lb s ht C hk ↦ by
     have hi := hcl _ _ hk
     exact hc lf tg lb s (hi ▸ ht) hi C (hi ▸ hk)
@@ -161,11 +163,12 @@ theorem call_step (hp : Placed code cd) (hA : AtT cd m0 A P g st) (hrs : A.rs = 
 theorem count_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hnc : NCommittedSpec) (ht : t < 6)
     (hA : AtT cd m0 (cH t) (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 t fr (HeadS m0)) g st) :
-    Eventually (step1 Host.exe) (fun s ↦ (∃ g', AtT cd m0 (cN t) (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 t fr
-        (CountS m0 t)) g' s) ∨ AtStop s) st := by
+    Eventually (step1 Host.exe) (fun s ↦ ∃ g', AtT cd m0 (cN t) (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 t fr
+        (CountS m0 t)) g' s) st := by
   obtain ⟨wins, bP, l, ba, σ, H, h221⟩ := id hA.p
   obtain ⟨v, hv, hf⟩ := tableKinds_at ht
-  refine call_step hp hA rfl (walks ht).1 (r := 2068) (fun i lf ↦ ?_) (fun i lf hk ↦ ?_) (fun _ ↦ .inr) fun lf tg lb s
+  refine call_step hp hA (walks ht).1 (r := 2068) (fun i lf ↦ ?_) (fun i lf hk ↦ ?_)
+      (fun _ hx ↦ absurd hx Bool.false_ne_true) fun lf tg lb s
       htg hi C hk ↦ ?_
   · unfold edT
     split <;> rfl
@@ -184,7 +187,7 @@ theorem count_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell t
   refine (hA.call (P' := PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 t fr (CountS m0 t))
     (t := { e := { B := cN t, call := some (methodOf t (·.nCommitted)), res := [(.rax, 222)] } }) C.hl.1 C.ok C.pc rfl
     hsp hstk
-    fun st2 hq ↦ ?_).mono fun _ ⟨g', _, hA'⟩ ↦ .inl ⟨g', hA'⟩
+    fun st2 hq ↦ ?_).mono fun _ ⟨g', _, hA'⟩ ↦ ⟨g', hA'⟩
   obtain ⟨hsv, hrax, hso, hdf⟩ := hq
   refine ⟨scratch s.data 0, hso, fun q _ hm ↦ hsv.2 q hm, hsv.1, fun _ _ _ _ _ _ hW ↦ (he0 _ hW).elim,
       fresh2_none C.regs,
@@ -195,16 +198,17 @@ theorem count_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell t
     ⟨(H1.byte hx (q := x.1) (by simp [InRange, h0])).1, fun q _ ↦ hso q (he0 q)⟩
 
 /-- **`padding`** (2068 to 2076). -/
-theorem pad_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
-    (hpad : PaddingKeptSpec rt Sr) (ht : t < 6)
+theorem pad_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hfl : ∀ st, FailStop st → Stp st) (hSr : Sr + 8 ≤ S) (hpad : PaddingKeptSpec rt Sr) (ht : t < 6)
     (hA : AtT cd m0 (cN t) (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 t fr (CountS m0 t)) g st) :
     Eventually (step1 Host.exe) (fun s ↦ (∃ g', AtT cd m0 (cPd t) (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 t fr
         (RowS σ0 T sc m0 t fr)) g' s) ∨
-      AtStop s) st := by
+      Stp s) st := by
   have hS8 : 8 ≤ S := by omega
   obtain ⟨wins, bP, l, ba, σ, H, h221, h222⟩ := id hA.p
   obtain ⟨v, hv, hf⟩ := tableKinds_at ht
-  refine call_step hp hA rfl (walks ht).2.1 (r := 2076) (fun i lf ↦ ?_) (fun i lf hk ↦ ?_) (fun _ ↦ .inr) fun lf tg lb s
+  refine call_step hp hA (walks ht).2.1 (r := 2076) (fun i lf ↦ ?_) (fun i lf hk ↦ ?_)
+      (fun _ hx ↦ absurd hx Bool.false_ne_true) fun lf tg lb s
       htg hi C hk ↦ ?_
   · unfold edT
     split <;> rfl
@@ -249,10 +253,10 @@ theorem pad_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb 
       · exact .inl (.inl (.inr (by unfold tableFillTables; exact List.mem_append_right _ hx)))
   have hsp := hpad v (kindOf t) hv σ
   rw [← hf (·.padding)] at hsp
-  refine (hA.callS (Stp := AtStop) (P' := PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 t fr (RowS σ0 T sc m0 t fr))
+  refine (hA.callS (Stp := FailStop) (P' := PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 t fr (RowS σ0 T sc m0 t fr))
     (t := { e := { B := cPd t, call := some (methodOf t (·.padding)), resM := resPd, clim := [(0, 328, 352)] } }) C.hl.1
     C.ok C.pc rfl hsp hpre
-    fun st2 hq ↦ ?_).mono fun _ hx ↦ hx.imp (fun ⟨g', _, hA'⟩ ↦ ⟨g', hA'⟩) id
+    fun st2 hq ↦ ?_).mono fun _ hx ↦ hx.imp (fun ⟨g', _, hA'⟩ ↦ ⟨g', hA'⟩) (hfl _)
   obtain ⟨σ', ptr, hpost, hng, hhole, hlive, hdf2, hvec, hcap, hfresh, hrow⟩ := hq
   have hpos := padding_pos ht
   have hrb : rowBytes t = 8 * (kindOf t).padding.size := rfl

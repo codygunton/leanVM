@@ -91,15 +91,15 @@ theorem edge_sg (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) 
 theorem start_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hfree : FreeSpec rt Sr)
     (hA : AtT cd m0 c2009 (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] (PadV σ0 T sc m0)) g st) :
-    Eventually (step1 Host.exe) (fun s ↦ (∃ g', AtT cd m0 cF1 (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] noS) g'
-        s)
-        ∨ AtStop s) st := by
+    Eventually (step1 Host.exe) (fun s ↦ ∃ g', AtT cd m0 cF1 (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] noS) g' s)
+        st := by
   have hS8 : 8 ≤ S := by omega
   obtain ⟨wins, bP, l, ba, σ, H, hpad⟩ := id hA.p
-  refine walk_step hp hA rfl tgtF_cut c2009_ok (fun _ ↦ .inr) (fun lf tg s ht E hk ↦ ?_) fun lf tg lb s ht C hk ↦ ?_
+  refine walk_step hp hA tgtF_cut c2009_ok (fun _ hx ↦ absurd hx Bool.false_ne_true) (fun lf tg s ht E hk ↦ ?_) fun lf
+      tg lb s ht C hk ↦ ?_
   · rcases tgtF_of ht with ⟨hi, rfl⟩ | ⟨hi, -⟩ | ⟨hi, -⟩
-    · exact .done _ (.inl (edge_sg h hS8 (Nat.le_refl _) H hA rfl rfl rfl rfl rfl E fun g' _ _ h1 _ ↦
-        ⟨wins, bP, l, ba, σ, h1, trivial⟩))
+    · exact .done _ (edge_sg h hS8 (Nat.le_refl _) H hA rfl rfl rfl rfl rfl E fun g' _ _ h1 _ ↦
+        ⟨wins, bP, l, ba, σ, h1, trivial⟩)
     · rw [hi] at hk; exact absurd (show false = true from hk) Bool.false_ne_true
     · rw [hi] at hk; exact absurd (show false = true from hk) Bool.false_ne_true
   · rcases tgtF_of ht with ⟨hi, rfl⟩ | ⟨hi, -⟩ | ⟨hi, -⟩
@@ -117,7 +117,7 @@ theorem start_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell t
       exact (H.free (B := cF1) h hSr hfree hA rfl rfl (.inl C.stop) C.ok hrsp C.regs (Nat.le_refl _) C.old C.hl hrdi
           hown.live hown.bytes
         (fun _ hb ↦ absurd hb List.not_mem_nil) (fun _ hb ↦ hb) hown.new hown.line hown.off).mono
-          fun _ ⟨g', hA'⟩ ↦ .inl ⟨g', hA'.imp (let ⟨σ2, h1, _⟩ := hA'.p; ⟨wins, bP, l, ba, σ2, h1, trivial⟩)⟩
+          fun _ ⟨g', hA'⟩ ↦ ⟨g', hA'.imp (let ⟨σ2, h1, _⟩ := hA'.p; ⟨wins, bP, l, ba, σ2, h1, trivial⟩)⟩
     · rw [hi] at hk; exact absurd (show false = true from hk) Bool.false_ne_true
     · rw [hi] at hk; exact absurd (show false = true from hk) Bool.false_ne_true
 
@@ -140,8 +140,8 @@ theorem blocks_ghost (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a
 theorem f1_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     (hfree : FreeSpec rt Sr)
     (hA : AtT cd m0 cF1 (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] noS) g st) :
-    Eventually (step1 Host.exe) (fun s ↦ (∃ g', AtT cd m0 cF2 (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 0 (freed1 a)
-        noS) g' s) ∨ AtStop s) st := by
+    Eventually (step1 Host.exe) (fun s ↦ ∃ g', AtT cd m0 cF2 (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 0 (freed1 a)
+        noS) g' s) st := by
   have hS8 : 8 ≤ S := by omega
   obtain ⟨wins, bP, l, ba, σ, H, -⟩ := id hA.p
   obtain ⟨h27, h28⟩ := blocks_ghost h H.base.base
@@ -151,7 +151,8 @@ theorem f1_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb s
     have := (ProverAsm.Bus.X64.LayoutTables.Pair.wordAt_of_usizeAt hcap).2
     rw [← this]
     exact ProverAsm.Commit.X64.LeafHash.wordOf_lt _ _ (Nat.le_refl 8)
-  refine walk_step hp hA rfl tgtF_cut cF1_ok (fun _ ↦ .inr) (fun lf tg s ht E hk ↦ ?_) fun lf tg lb s ht C hk ↦ ?_
+  refine walk_step hp hA tgtF_cut cF1_ok (fun _ hx ↦ absurd hx Bool.false_ne_true) (fun lf tg s ht E hk ↦ ?_) fun lf tg
+      lb s ht C hk ↦ ?_
   · rcases tgtF_of ht with ⟨hi, -⟩ | ⟨hi, rfl⟩ | ⟨hi, -⟩
     · rw [hi] at hk; exact absurd (show false = true from hk) Bool.false_ne_true
     · rw [hi, show cF1.i = 2022 from rfl] at hk
@@ -165,8 +166,8 @@ theorem f1_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb s
         rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcapN] at h4
       have hfr : freed1 a = [] := by simp [freed1, h0]
       rw [hfr]
-      exact .done _ (.inl (edge_sg h hS8 (Nat.le_refl _) H hA rfl rfl rfl rfl rfl E fun g' _ _ h1 _ ↦
-          ⟨wins, bP, l, ba, σ, h1, trivial⟩))
+      exact .done _ (edge_sg h hS8 (Nat.le_refl _) H hA rfl rfl rfl rfl rfl E fun g' _ _ h1 _ ↦
+          ⟨wins, bP, l, ba, σ, h1, trivial⟩)
     · rw [hi] at hk; exact absurd (show false = true from hk) Bool.false_ne_true
   · rcases tgtF_of ht with ⟨hi, -⟩ | ⟨hi, rfl⟩ | ⟨hi, -⟩
     · rw [hi] at hk; exact absurd (show false = true from hk) Bool.false_ne_true
@@ -206,7 +207,7 @@ theorem f1_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb s
         (fun q hq ↦ .inr ⟨_, List.mem_singleton_self _, hq⟩) (fun b hb ↦ List.mem_singleton.1 hb ▸ hyt) (fun _ hb ↦
             absurd hb List.not_mem_nil)
         (fun _ _ ↦ List.mem_singleton_self _) hline fun hx ↦ hfirm.2.2.2.2 (H.byte hx hin).2.1).mono
-          fun _ ⟨g', hA'⟩ ↦ .inl ⟨g', hA'.imp (let ⟨σ2, h1, _⟩ := hA'.p; ⟨wins, bP, l, ba, σ2, h1, trivial⟩)⟩
+          fun _ ⟨g', hA'⟩ ↦ ⟨g', hA'.imp (let ⟨σ2, h1, _⟩ := hA'.p; ⟨wins, bP, l, ba, σ2, h1, trivial⟩)⟩
     · rw [hi] at hk; exact absurd (show false = true from hk) Bool.false_ne_true
 
 end

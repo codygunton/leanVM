@@ -157,13 +157,14 @@ def blocksCond : SBool := .cmp .eq .W64 (.var 27) (.lit 0)
 /-- A leaf at a call: RSP the frame's base, RDI `v`. -/
 def argOk (lf : Leaf) (v : Sym) : Bool := lf.S.reg .rsp == some (.ptr 0 0) && lf.S.reg .rdi == some v
 
-/-- **A leaf of a walk of S4**: a stop, or it writes the frame and `IN_TASK` only and passes `ed` at an edge, `cl` at a
-call; it gives no ghost below `n`. -/
-def chkG (n : Nat) (A : Cut2) (tgt : Nat → Option Tgt) (ed cl : Nat → Leaf → Bool) (lf : Leaf) : Bool :=
-  oldTo n A tgt lf && (isStop lf || writesWithin lf.S limF && match lf.stop with
+/-- **A leaf of a walk of S4**: a panic whose conditions pass `rf`, or it writes the frame and `IN_TASK` only and passes
+`ed` at an edge, `cl` at a call; it gives no ghost below `n`. -/
+def chkG (n : Nat) (A : Cut2) (tgt : Nat → Option Tgt) (rf : List (SBool × Bool) → Bool)
+    (ed cl : Nat → Leaf → Bool) (lf : Leaf) : Bool :=
+  oldTo n A tgt lf && if isStop lf then rf lf.conds else writesWithin lf.S limF && match lf.stop with
     | .at i => ed i lf
     | .call _ i => cl i lf
-    | _ => false)
+    | _ => false
 
 /-- What an edge up to the loop from the cut at `s` says. -/
 def edF (s : Nat) : Nat → Leaf → Bool
@@ -197,11 +198,22 @@ def edT (s : Nat) : Nat → Leaf → Bool
   | 2060, _ | 2126, _ => s == 2113 || s == 2125
   | _, _ => false
 
+/-- The panics of table `k` that never happen, from the cut at `s`: its columns past the `210` windows (before its
+`fill`), and `filled` not its column count (after it). -/
+def rfT (k s : Nat) (cs : List (SBool × Bool)) : Bool :=
+  let b : Sym := .lit (columnBases.getD k 0)
+  let e : Sym := .bin .add .W64 b (.var 222)
+  s == 2076 && (cs.contains (.cmp .addC .W64 b (.var 222), true) ||
+      cs.contains (.and (.not (.cmp .ult .W64 e (.lit 210))) (.not (.cmp .eq .W64 e (.lit 210))), true)) ||
+    s == 2113 && cs.contains (.not (.cmp .eq .W64 (.var 226) (.var 222)), true)
+
 /-- The walk up to the loop from `A`. -/
-def walkF (A : Cut2) : Prop := walkT A cutsS4 limF true tgtF (chkG 216 A tgtF (edF A.i) (clF A.i)) A.i A.S = true
+def walkF (A : Cut2) : Prop := walkT A cutsS4 limF true tgtF (chkG 216 A tgtF (fun _ ↦ false) (edF A.i) (clF A.i)) A.i
+    A.S = true
 
 /-- Table `k`'s walk from `A`. -/
-def walkS (k : Nat) (A : Cut2) : Prop := walkT A cutsS4 limF true (tgtT k) (chkG 227 A (tgtT k) (edT A.i) (clT k A.i))
+def walkS (k : Nat) (A : Cut2) : Prop := walkT A cutsS4 limF true (tgtT k) (chkG 227 A (tgtT k) (rfT k A.i) (edT A.i)
+    (clT k A.i))
     A.i A.S = true
 
 end

@@ -224,7 +224,7 @@ theorem stageA (hp : Placed code k) {m : MachineData} {S : Nat} (hst : StackOk m
 start (`AfterB`) or `handle_error`. -/
 theorem stageB (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 8)) {F : BitVec 64}
     (hF : rspOf st.data = F + 8#64) (hmap : Mapped st.data.dmem F 520) (hnw : NoWrap F 520)
-    {R : MachineState → Prop} (stop : ∀ st', AtStop st' → R st')
+    {R : MachineState → Prop} (stop : ∀ st', FailStop st' → R st')
     (cont : ∀ st', AfterB k st.data st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   let env := Env.ofMachine st.data [(F, 520)] (fun _ ↦ 0) (Host.addrOf (k + 105)).toBitVec
@@ -233,7 +233,10 @@ theorem stageB (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addr
     match_ofMachine ⟨rfl, trivial⟩ ⟨hF, trivial⟩ trivial trivial trivial
   obtain ⟨hmem, hrsp, hkr⟩ := wB_ok
   refine walk_then hp wB hwf.toWFRo ⟨rfl, trivial, trivial⟩ hpc hm
-    ⟨fun st' hl ↦ .done _ (stop _ ⟨handleError, handleError_stop, hl.2.2.1⟩), fun st' hl ↦ cont st' ?_, trivial⟩
+    ⟨fun st' hl ↦ .done _ (stop _ ⟨hl.2.2.1, by
+        rw [show reg st'.data .rdi = _ from hl.1.regs .rdi _ wB_rdi]
+        show BitVec.ofNat 64 8 ≠ 0
+        decide⟩), fun st' hl ↦ cont st' ?_, trivial⟩
   obtain ⟨hm1, ⟨hc, -⟩, hpc1⟩ := hl
   refine ⟨hpc1, fun h0 ↦ ?_, fun q hq ↦ hm1.regs _ _ (hkr q hq), (hm1.regs _ _ hrsp).trans hF.symm,
     fun a ↦ hm1.get?_mem0 hwf (fun ⟨w, hw, _⟩ ↦ by rw [hmem] at hw; exact List.not_mem_nil hw), hm1.df⟩
@@ -410,7 +413,7 @@ theorem keccakPadding_align : ∀ t ∈ keccakPaddingTables, ProverAsm.Statement
 them `calloc`'s and the frame's, the function returns with `PadPost` of the row's bytes or reaches `handle_error`. -/
 theorem keccakPadding_run (hp : Placed code k) {rt : Runtime} {S Sc : Nat} (hcal : CallocSpec rt Sc)
     (hS : Sc + 512 ≤ S) (σ : RtState) :
-    SpecOrStop (Host.addrOf k) (PaddingPre rt S σ .keccak) (PadPost rt Sc 512 σ 137 padBytes) := by
+    SpecOrFail (Host.addrOf k) (PaddingPre rt S σ .keccak) (PadPost rt Sc 512 σ 137 padBytes) := by
   intro m hpre
   obtain ⟨hrt, -, hdf, hom, hreg, htabs⟩ := hpre
   obtain ⟨htabs, hnown⟩ := htabs rfl
@@ -555,7 +558,7 @@ theorem keccakPadding_run (hp : Placed code k) {rt : Runtime} {S Sc : Nat} (hcal
 `calloc`'s and the frame's. -/
 theorem keccakPadding_spec (hp : Placed code k) {rt : Runtime} {S Sc : Nat} (hcal : CallocSpec rt Sc)
     (hS : Sc + 512 ≤ S) (σ : RtState) :
-    SpecOrStop (Host.addrOf k) (PaddingPre rt S σ .keccak) (PaddingKeptPost rt S σ .keccak) := by
+    SpecOrFail (Host.addrOf k) (PaddingPre rt S σ .keccak) (PaddingKeptPost rt S σ .keccak) := by
   intro m hpre
   refine (keccakPadding_run hp hcal hS σ m hpre).mono fun st h ↦
     h.imp (fun h ↦ ⟨h.1, h.2.1, paddingPost_of hpre hS (by rw [padding_size]; decide)

@@ -6,7 +6,7 @@ public import ProverAsm.Layout.X64.Build.S4.Walks
 /-!
 # The tables' fills (S4) (x86-64): a walk from one of its cuts
 
-`walk_step`: from a cut whose walk passes `chkG`, the run is at a stop, or at an edge or a call with what the check says
+`walk_step`: from a cut whose walk passes `chkG`, the run is at an edge or a call with what the check says
 of it. `call_pc`: the state at a call.
 -/
 
@@ -56,11 +56,11 @@ theorem tgtT_cut {k i : Nat} {tg : Tgt} (h : tgtT k i = some tg) : stopSites.con
   split at h <;> first | decide | cases h
 
 /-- **A walk of S4 from `A`.** -/
-theorem walk_step (hp : Placed code cd) (hA : AtT cd m0 A P g st) (hrs : A.rs = rsE) {n : Nat} {tgt : Nat → Option Tgt}
-    {ed cl : Nat → Leaf → Bool}
+theorem walk_step (hp : Placed code cd) (hA : AtT cd m0 A P g st) {n : Nat} {tgt : Nat → Option Tgt}
+    {rf : List (SBool × Bool) → Bool} {ed cl : Nat → Leaf → Bool}
     (hcut : ∀ {i tg}, tgt i = some tg → stopSites.contains i = false)
-    (hw : walkT A cutsS4 limF true tgt (chkG n A tgt ed cl) A.i A.S = true) {R : MachineState → Prop}
-    (hst : ∀ s, AtStop s → R s)
+    (hw : walkT A cutsS4 limF true tgt (chkG n A tgt rf ed cl) A.i A.S = true) {R : MachineState → Prop}
+    (hrf : ∀ cs, rf cs = true → CondsOk (A.envAt cd g st.data) cs → False)
     (he : ∀ lf tg s, tgt tg.e.B.i = some tg → EdgeAt n A g st.data cd lf tg s → ed tg.e.B.i lf = true →
     Eventually (step1 Host.exe) R s)
     (hc : ∀ lf tg l s, tgt tg.e.B.i = some tg → CallAt n A g st.data cd lf tg l s → cl tg.e.B.i lf = true →
@@ -68,24 +68,24 @@ theorem walk_step (hp : Placed code cd) (hA : AtT cd m0 A P g st) (hrs : A.rs = 
     Eventually (step1 Host.exe) R st := by
   refine AtT.walk hp hA hw hA.pc hA.m fun lf hk hlf s hl ↦ ?_
   unfold chkG at hk
-  simp only [Bool.and_eq_true, Bool.or_eq_true] at hk
+  simp only [Bool.and_eq_true] at hk
   obtain ⟨ho, hk⟩ := hk
-  rcases hlf with ⟨i, hs, hi, -, hr⟩ | ⟨tg, hs, ht, hok⟩ | ⟨tg, l, hs, -, ht, hcall, hok⟩
-  · have hpc := hl.2.2
-    rw [hs] at hpc
-    exact (stop_leaf hp hA (by rw [hrs]; rfl) hl.1 hr hi hpc).mono hst
+  have go : isStop lf = false → writesWithin lf.S limF = true ∧ (match lf.stop with
+      | .at i => ed i lf
+      | .call _ i => cl i lf
+      | _ => false) = true := fun h ↦ by
+    rw [h] at hk
+    exact Bool.and_eq_true_iff.1 hk
+  rcases hlf with ⟨i, hs, hi, -, -⟩ | ⟨tg, hs, ht, hok⟩ | ⟨tg, l, hs, -, ht, hcall, hok⟩
+  · rw [show isStop lf = true by unfold isStop; rw [hs]; exact List.contains_iff_mem.mpr hi] at hk
+    exact (hrf _ hk hl.2.1).elim
   · obtain ⟨o1, o2⟩ := oldTo_spec ho (.inl hs) ht
-    rcases hk with hk | ⟨hwr, hk⟩
-    · unfold isStop at hk
-      rw [hs] at hk
-      exact absurd ((hcut ht).symm.trans hk) Bool.false_ne_true
+    obtain ⟨hwr, hk⟩ := go (by unfold isStop; rw [hs]; exact hcut ht)
     rw [hs] at hk
     obtain ⟨hm, hcs, hpc⟩ := hl
     rw [hs] at hpc
     exact he lf tg s ht ⟨hm, hcs, hpc, hok, o1, o2, hwr⟩ hk
-  · rcases hk with hk | ⟨hwr, hk⟩
-    · unfold isStop at hk
-      rcases hs with hs | hs <;> rw [hs] at hk <;> cases hk
+  · obtain ⟨hwr, hk⟩ := go (by unfold isStop; rcases hs with hs | hs <;> rw [hs])
     rcases hs with hs | hs
     · obtain ⟨o1, o2⟩ := oldTo_spec ho (.inr (.inl ⟨_, hs⟩)) ht
       rw [hs] at hk

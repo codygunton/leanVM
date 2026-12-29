@@ -95,7 +95,7 @@ theorem nested_run {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed cod
       hx.imp id fun hx ↦ ⟨g, s, cut_stack hA, hx⟩
     rcases lanes_2009 h (by omega) (by rw [hκ]; exact Nat.two_pow_pos κ) W h9 with h1 | ⟨h1, h2⟩
     · exact .inl h1
-    refine .inr ⟨h1, h2, (hfills _ σ0 a m0 st ⟨κ, hκ⟩ hτ h h9).bind fun s2 h3 ↦ ?_⟩
+    refine .inr ⟨h1, h2, (hfills _ σ0 a m0 st ⟨κ, hκ⟩ hτ inferInstance h h9).bind fun s2 h3 ↦ ?_⟩
     rcases h3 with h3 | ⟨g2, h3⟩
     · exact .done _ (.inl h3)
     exact back_run hp hpM hpC h hd (by omega) hSf hSr hSm hfree hcpy hcpyM hκ h3
