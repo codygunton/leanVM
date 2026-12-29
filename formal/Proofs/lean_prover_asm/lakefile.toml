@@ -211,6 +211,14 @@ globs = ["ProverAsm.Witness.+"]
 name = "ProverAsmWitnessPlace"
 roots = ["ProverAsm.Witness.Place.Entry", "ProverAsm.Witness.Place.Stand"]
 
+# The inventory of the `x86v3clmul` prover pin (`ProverAsm/Inventory`): its functions and its read-only tables are those
+# that a second reader finds in the pinned assembly. Not a default target: `scripts/inventory-gen.py` writes the modules
+# of `Parsed/`, which git ignores, and they must be there before a build.
+[[lean_lib]]
+name = "ProverAsmInventory"
+roots = []
+globs = ["ProverAsm.Inventory.+"]
+
 # The specification's prover and verifier compiled with the fast forms, copied once for every model's check.
 [[lean_lib]]
 name = "ProverAsmFast"
@@ -816,6 +824,7 @@ globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.HashTable", "ProverAsm.Ru
   "ProverAsm.Runtime.RunKept", "ProverAsm.Runtime.SegPath",
   "ProverAsm.Runtime.LocalPost",
   "ProverAsm.Runtime.Late",
+  "ProverAsm.Runtime.OnceSlot", "ProverAsm.Runtime.DrainAt", "ProverAsm.Runtime.EndState", "ProverAsm.Runtime.Late",
   "ProverAsm.Runtime.LocalJob", "ProverAsm.Runtime.OpenCheck", "ProverAsm.Runtime.OpenKit",
   "ProverAsm.Runtime.OpenQuiet", "ProverAsm.Runtime.OpenSat", "ProverAsm.Runtime.OpenSite",
   "ProverAsm.Runtime.OpenVal", "ProverAsm.Runtime.OpenView", "ProverAsm.Runtime.Placed",
@@ -1034,7 +1043,8 @@ roots = []
 globs = ["ProverAsm.Model.Shim.+"]
 
 # The machine proof of `g_powers`'s trampoline (the pool's `call` method of its dispatch closure) on the
-# `x86v3clmul` prover pin, against the runtime's `JobSpec` (`ProverAsm.Runtime.GPowersSite`).
+# `x86v3clmul` prover pin, against the runtime's `JobSpec` (`ProverAsm.Runtime.GPowersSite`), and the contracts that
+# `ProverX64V3Clmul/Execute/` states.
 [[lean_lib]]
 name = "ProverX64V3ClmulPool"
 roots = []

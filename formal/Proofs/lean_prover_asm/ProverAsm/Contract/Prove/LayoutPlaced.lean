@@ -25,7 +25,8 @@ open NativeRustcX64 NativeRustc.ElfWitness ProverAsm.Runtime ProverAsm.Contract.
 open ProverAsm.Statement.Bus (keccakHeadLabel)
 open ProverAsm.Statement.Commit.X64 (InRegions)
 open ProverAsm.Bus.X64.LayoutTables (inPrefixLabel)
-open ProverAsm.Bus.X64.LayoutOf.Tail.End (PlacedL PlacedT layoutOf_spec)
+open ProverAsm.Bus.X64.LayoutTables (PlacedT)
+open ProverAsm.Bus.X64.LayoutOf.Tail.End (PlacedL layoutOf_spec)
 open ProverX64V3Clmul.Shim.ProveExec (hF At69 HeadPre RunMem)
 
 @[expose] public section

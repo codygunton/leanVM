@@ -8,17 +8,18 @@ import ProverAsm.Heavy
 /-!
 # The pool ready after its setup
 
-The first dispatch with two threads or more finds `POOL` not set up, and calls its setup (`PoolInitSpec`). Then the
-pool is ready (`PoolReady`), as after any earlier dispatch. So each contract that asks `PoolReady` applies after it.
+`poolReady_of_init`: a relation between two states of memory. `m` is a state before `POOL`'s setup and `m'` a state after it.
 
-- `ColdPool`: what the setup finds of the dispatcher, beside its precondition: the number of threads, `WORKER_ID` at
-  `0`, the dispatcher's `SCRATCH`, and where the program's own bytes lie.
-- `PoolSetUp`: the clauses of the setup's postcondition that the proof reads.
-- `poolReady_of_init`: from the two, the pool is ready at the `Pool` and the workers that the setup made. Worker `0`
-  keeps its scratch, and each other worker has the fresh one (`setUpScratches`).
+- `ColdPool`: the facts of `m`: the number of threads, `WORKER_ID` at `0`, the dispatcher's `SCRATCH`, and where the program's
+  own bytes lie.
+- `PoolSetUp`: the facts of `m'`: the clauses of `PoolInitSpec`'s postcondition that the proof reads.
+- The conclusion: `PoolReady` at `m'`, for the `Pool` and the workers that `PoolSetUp` names. Worker `0` keeps its scratch,
+  and each other worker has an empty one (`setUpScratches`).
 
-A worker can start at any time after the setup, also later than the first dispatch's end. `PoolReady` allows it: it
-names each worker's record and thread-local words, started or not (`LateOff`, `PoolLive`).
+`ColdPool` and `PoolSetUp` are hypotheses. This module does not prove that a run of the prover calls the setup, that `ColdPool`
+holds there, or `PoolInitSpec` itself.
+
+`PoolReady` names each worker's record and thread-local words, started or not (`LateOff`, `PoolLive`).
 -/
 
 namespace ProverAsm.Runtime
@@ -29,7 +30,7 @@ open NativeRustcX64 ProverAsm.Statement.Commit.X64
 
 variable [Kraken.Labels]
 
-/-- What `POOL`'s setup writes of the program's memory: `POOL`, and std's statics that a spawn writes. -/
+/-- The bytes that `PoolSetUp` lets the setup write of the program's memory: `POOL`, and std's statics that a spawn writes. -/
 def PoolInitWrites (T : Nat) (tb q : BitVec 64) : Prop :=
   InRange (addrOf poolLabel) 16 q ∨ (2 ≤ T ∧ InStatics (spawnStatics tb) q)
 
@@ -62,8 +63,8 @@ structure ColdPool (S : Nat) (σ : RtState) (T : Nat) (tb cell : BitVec 64) (off
   keeps : ∀ q, InRange (addrOf topologyLabel) topoBytes q ∨ InRange cell 8 q ∨ InScratch (scratchCell tb off) line q →
     ¬ ProverAsm.Runtime.scratch m S q ∧ ¬ PoolInitWrites T tb q
 
-/-- **The setup's postcondition**, for the runtime `σ'` after it, the `Pool` at `p` and the workers' array at `wp`: the
-clauses of `PoolInitSpec` that make the pool ready. -/
+/-- **Clauses of `PoolInitSpec`'s postcondition**, for the runtime `σ'` after it, the `Pool` at `p` and the workers' array at `wp`:
+those that `poolReady_of_init` reads. -/
 structure PoolSetUp (rt : Runtime) (S : Nat) (σ σ' : RtState) (T : Nat) (tb p wp : BitVec 64) (off : Nat)
     (m m' : MachineData) : Prop where
   post : RtPost rt S { σ with tls := σ'.tls, thr := σ'.thr } σ' (PoolInitWrites T tb) m m'
@@ -213,7 +214,7 @@ theorem PoolSetUp.scratches (h : PoolSetUp rt S σ σ' T tb p wp off m m') (hc :
     · exact hlv q hq b ho hin
     · exact not_taken (hfix q hq).1 (hfix q hq).2 (h.new b hb ho q hin)
 
-/-- **The pool is ready after its setup.** -/
+/-- **The pool is ready after its setup**, from `ColdPool` before it and `PoolSetUp` after it. -/
 theorem poolReady_of_init (hc : ColdPool S σ T tb cell off line m)
     (h : PoolSetUp rt S σ σ' T tb p wp off m m') :
     PoolReady σ' T p wp cell (setUpScratches σ' off line) m'.dmem := by

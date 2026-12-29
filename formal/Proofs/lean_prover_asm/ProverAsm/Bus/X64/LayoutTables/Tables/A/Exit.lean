@@ -4,6 +4,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Tables.A.Loops
 public import ProverAsm.Bus.X64.LayoutTables.Tables.A.Cnt
 public import ProverAsm.Bus.X64.LayoutTables.Tables.B.Recs
 public meta import ProverAsm.Bus.X64.LayoutTables.Tables.A.Lab
+import ProverAsm.Heavy
 
 /-!
 # `tables`' phase A: the last pushes, and the phase
@@ -237,5 +238,7 @@ theorem phaseA (hp : Placed code k) {Sm Sf : Nat} (hmal : MallocSpec rt Sr) (hSr
 end
 
 end
+
+#guard_axioms phaseA
 
 end ProverAsm.Bus.X64.LayoutTables.Tables

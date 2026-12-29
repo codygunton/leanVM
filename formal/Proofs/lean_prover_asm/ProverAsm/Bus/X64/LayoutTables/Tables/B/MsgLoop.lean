@@ -13,6 +13,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Tables.B.Cell9
 public import ProverAsm.Bus.X64.LayoutTables.Tables.B.Cell10
 public import ProverAsm.Bus.X64.LayoutTables.Tables.B.Cell11
 public import ProverAsm.Bus.X64.LayoutTables.Tables.B.Cell12
+import ProverAsm.Heavy
 
 /-!
 # `tables`' phase B: the message cells' loop
@@ -84,5 +85,7 @@ theorem msgLoop (hp : Placed code k) {Sl Sr Sp Sm Sd : Nat} (hlimb : KeccakLimbS
 end
 
 end
+
+#guard_axioms msgLoop
 
 end ProverAsm.Bus.X64.LayoutTables.Tables

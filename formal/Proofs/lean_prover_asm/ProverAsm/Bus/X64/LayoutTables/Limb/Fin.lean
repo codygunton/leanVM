@@ -6,11 +6,11 @@ public import ProverAsm.Bus.X64.LayoutTables.Tables.F.Sum
 import Elf.X64.Sym.Cfg.RtPost
 
 /-!
-# `limb`'s last `add` and its return
+# `limb`'s last `add`
 
 `add(result, layout_limb's form, sum)` entered at the frame's 16 writes the result, outside the frame
-(`fin_add`, the cut widened to the result an outer memory, `AtL.widen`). Before it, the sum at the frame's 176:
-moved there from 152 (`a_step`), or `Form::default()` written there (`lf_step`). The return (`x_step`).
+(`fin_add`, the cut widened to the result an outer memory, `AtL.widen`). Before it, the sum is at the
+frame's 176.
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Limb

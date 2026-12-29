@@ -30,7 +30,7 @@ def LayoutLinked [Kraken.Labels] : Prop :=
     (Kraken.label! keccakHeadLabel).toBitVec.toNat + 288 < 2 ^ 64 ∧
     NoWrap (addrOf strWriteVtLabel) 32
 
-/-- The templates of `keccak_columns`' four `format!` loops (directives 127 to 246): `"{}_{}"` (`.Lanon….39`), the
+/-- The templates of `keccak_columns`' four `format!` loops: `"{}_{}"` (`.Lanon….39`), the
 prefix `"in"` (`.Lanon….284`), and `"out_{}"`, `"inw_{}"` and `"cnt_{}"` (`.Lanon….69` to `.71`), each a literal piece
 of 4 bytes and one argument. The shared `tablesRodata` does not list them. -/
 def fmtTemplates : List (Label × List UInt8) :=

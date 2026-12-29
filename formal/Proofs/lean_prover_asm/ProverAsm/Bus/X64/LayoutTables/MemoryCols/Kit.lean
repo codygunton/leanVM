@@ -8,7 +8,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Col2
 
 For any limb, a step from a cut `A` to a cut `B`: `malloc` (`mal_step`), its null test (`blk_step`), the column read
 (`col_read`), a leaf written that is not yet a form, with the zero leaf to free (`node_step`, `XN`), the free
-(`free_step`), the form's words written (`form_step`); `constant(0)` as a form (`zero_step`). In each of the last two
+(`free_step`), the form's words written (`form_step`); `constant(0)` as a form (`zero_edge`). In each of the last two
 the other forms may move (`ρ`).
 -/
 

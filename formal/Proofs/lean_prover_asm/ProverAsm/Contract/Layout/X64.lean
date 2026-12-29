@@ -164,7 +164,7 @@ memory's length and the six tables' row counts. `Execution` is 296 bytes (`Stage
 copies it with `memcpy` of 296): the memory image (`cpu::Memory`, 32 bytes: its pages' `Vec` at `0`, its length at
 `24`, read at line 100317), the unconstrained reads (`Vec<u32>`, 24 bytes at `32`: `leaq 32(%rdx)` and its length
 `48(%rdx)`, lines 100240 and 100242), the trace at `56` (`addq $56` before `drop_glue::<Trace>`, line 100288),
-whose six tables' rows (`Rows<T>`, 32 bytes each, their length at `24`: `Build.TraceAt32`) fill `56` to `248`, read
+whose six tables' rows (`Rows<T>`, 32 bytes each, their length at `24`: `Build.TraceAt`) fill `56` to `248`, read
 at `80`, `112`, …, `240` (lines 100327 to 100332), then the bytecode counts at `248`, `cycles` at `280` and
 `mem_used` at `288`. Every byte from `24` to `248` is a field of an initialized `Execution` (a length, a `Vec`'s
 capacity, pointer or length), so the range is data memory whenever `exec` is. -/

@@ -7,7 +7,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Tables.F.Move
 /-!
 # `flushes_arith`'s walks: the branch without `multiply`
 
-From `b0` (611): for each lane, `col(va[i], 0)` and `col(vb[i], 0)` built inline at the frame's 40 and 144 (a key's
+From `b0`: for each lane, `col(va[i], 0)` and `col(vb[i], 0)` built inline at the frame's 40 and 144 (a key's
 buffer, region 9, and a leaf, region 10, each), `<Form as Add>::add` into the frame's 400, and the leaf after it,
 which moves the sum to the frame's 216, 240, or, with the other two, the three sums to the frame's 40, 64 and 88
 (`s3` to `t0`).

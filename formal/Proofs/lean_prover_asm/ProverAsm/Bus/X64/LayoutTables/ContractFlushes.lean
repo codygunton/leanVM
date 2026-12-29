@@ -181,7 +181,7 @@ def SpecExtendPre (rt : Runtime) (S H : Nat) (σ : RtState) (b : Buf) (l : Nat) 
 block, the runtime's memory, the stack and what was unmapped (`RtPost`); the `Vec` has buffer `b'` and `l +
 fs.length` elements, the old elements' bytes then a clone of each form (`ts'`: the copy `clone_subtree` builds,
 none for an empty form), each nonempty form's clone with its source's height word (offset `8`; an empty form's clone
-has the root `0` and the length `0`, its height word a stale stack word, `.LBB1200_9`/`_10`); the new buffer the old
+has the root `0` and the length `0`, its height word a stale stack word); the new buffer the old
 one or handed out of the runtime's memory, unmapped memory or the old block; the live blocks the old ones with the
 old buffer replaced by the new and the clones' blocks added, those handed out of the runtime's memory, unmapped
 memory or the old block. The old block (`Handed`'s `G`) gives bytes

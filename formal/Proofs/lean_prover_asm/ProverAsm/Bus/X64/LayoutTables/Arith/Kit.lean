@@ -10,8 +10,8 @@ public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Kit
 # `flushes_arith`: the steps every cut shares
 
 A cut `mk … bl` has the standard regions, then the blocks `bl` (base ghost, bytes) the code is filling, born
-(`mk_std`, `mk_blkIn`). From such a cut: a leaf and a `malloc` (`a_mal`), the null test after it (`a_blk`), a
-one-term form built inline made a record and its regions dropped (`a_inline`).
+(`mk_blkIn`). From such a cut: a leaf and a `malloc` (`a_mal`), and a one-term form built inline made a record, its
+regions dropped (`a_inline`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Arith

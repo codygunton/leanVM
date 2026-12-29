@@ -8,15 +8,15 @@ import ProverAsm.Heavy
 # The hole, as memory the runtime owns: the other contracts
 
 `HoleRt` gives `malloc`'s, `posix_memalign`'s and `free`'s contracts at `holeRt rt d0`, the runtime that also owns the
-hole's bytes that are unmapped in `d0`. Here are the others of `Contracts` but `drain`'s: `calloc`, `realloc`,
+hole's bytes that are unmapped in `d0`. Here are the others of `Contracts` that name the runtime, but `drain`'s: `calloc`, `realloc`,
 `__tls_get_addr`, `__cxa_thread_atexit_impl`, `Once::call` and the setups of `TOPOLOGY` and `POOL`; and the
-trampolines' contracts (`JobSpec`, `JobSpecIn`), whose post states `HoleKept`. `contracts_hole` puts them together.
+trampolines' contracts (`JobSpec`, `JobSpecIn`), whose post states `HoleKept`. Each theorem takes the contract at `rt` as a hypothesis and gives it at
+`holeRt rt d0`. None proves a contract of the library's code.
 
-`drain`'s contract is not here. On the pool's machine a claim's library call starts from the ghost state's own
-runtime state (`Runtime.at`). `holeRt`'s invariant gives a state of `rt` only up to the hole's bytes, which a call
-may add to the runtime's memory without mapping them (`HoleKept` speaks of data memory only). So a job that is safe at
-`holeRt` is not safe at `rt` by projection. A dispatch site takes `drain` at `rt` and comes back with its `HoleKept`
-(`rtStep_hole`).
+`contracts_hole` puts them together. It takes `drain`'s contract at `holeRt rt d0` as a hypothesis of its own: the one at `rt` does not give it here. A
+claim's library call starts from the machine's own ghost state (`Runtime.at`), and `holeRt`'s invariant gives a state of `rt` only up to the hole's bytes.
+
+`rtStep_hole` is the step of a dispatch at `holeRt rt d0`, from the step at `rt` and its `HoleKept`.
 -/
 
 namespace ProverX64V3Clmul.Runtime

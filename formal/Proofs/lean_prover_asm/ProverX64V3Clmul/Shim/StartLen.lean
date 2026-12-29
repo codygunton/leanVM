@@ -2,13 +2,15 @@ module
 
 public import ProverX64V3Clmul.Shim.Contracts
 public import ProverAsm.Model.Shim.StackLen
+import ProverAsm.Heavy
 
 /-!
 # The length of a program that `start` returns
 
 `start` ends with `Program::new`, whose length check (`Bytecode::new`) accepts only a power of two of at most `2^30`
 instructions (`programNew_ok_len`). `StartProgram.len` says so of each program that `cpu::prove` is called on, and
-`StartPost.len` of the one `start` leaves in its slot.
+`StartPost.len` of the one `start` leaves in its slot. `StartProgram.log2_len` is the bound that
+the `layout_of` fragment asks of the program (`Contract.Layout.LayoutOfFragPre`).
 -/
 
 namespace ProverX64V3Clmul.Shim
@@ -53,6 +55,14 @@ theorem StartProgram.len {x : Input} {p : ProverAsm.Model.Shim.Program} (h : Sta
   | error e => rw [hr] at hq; cases hq
   | ok r => rw [hr] at hq; cases hq; exact start_ok_len hr
 
+/-- **The log-size of each program that `cpu::prove` is called on is at most `30`**, so below the `32` at which
+`layout_of`'s 32-bit shift wraps around. -/
+theorem StartProgram.log2_len {x : Input} {p : ProverAsm.Model.Shim.Program} (h : StartProgram x p) :
+    p.decoded.prog.length.log2 ≤ 30 := by
+  by_cases h0 : p.decoded.prog.length = 0
+  · rw [h0]; decide
+  · exact (Nat.pow_le_pow_iff_right (by decide : 1 < 2)).1 ((Nat.log2_self_le h0).trans h.len.2.1)
+
 /-- **The program that `start` leaves in its slot passes the length check.** -/
 theorem _root_.ProverAsm.Model.End.StartPost.len {PR : ProgramRepr} {x : Input} {outp res : BitVec 64} {σ σ' : RtState}
     {m : MachineData} {d' : DataMem} (h : StartPost PR x outp res σ m σ' d') (h0 : fieldOf d' res 0 ≠ 2 ^ 64 - 1) :
@@ -65,5 +75,7 @@ theorem _root_.ProverAsm.Model.End.StartPost.len {PR : ProgramRepr} {x : Input} 
     exact ⟨p', bl, hat, (start_ok_len hs).perm hp⟩
 
 end
+
+#guard_axioms StartProgram.log2_len
 
 end ProverX64V3Clmul.Shim

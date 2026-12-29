@@ -26,7 +26,7 @@ read-only data (`EntryImage.countSlices`). `slice_spec` proves such a leaf's con
 nothing written), and `countColumns_spec` assembles the five tables' runs into `CountColumnsSpec`, the contract
 `layout_of` calls them under through the vtables' `count_columns` slot (`EntryImage.countVtables`). The ingested
 codes: `TableCountColumns5` is `Arith`'s, `TableCountColumns` `SetTable`'s, `2` `DerefTable`'s, `3`
-`JumpTable`'s, `4` `KeccakTable`'s (pinned assembly lines 173425, 171959, 170078, 166894, 163080).
+`JumpTable`'s, `4` `KeccakTable`'s.
 -/
 
 namespace ProverAsm.Bus.X64.LayoutOf.CountColumns

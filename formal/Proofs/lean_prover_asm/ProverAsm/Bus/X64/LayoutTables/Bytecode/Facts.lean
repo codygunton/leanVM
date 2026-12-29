@@ -8,7 +8,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Memory.Own
 # `Flushes::bytecode`: the entry state
 
 What `BytecodePre` gives: the frame's context (`ctxB`), the constants, the tail's arguments (`rwB_ok`), the operands
-(`opsAt`); the entry cut (`entry_at`); the regions of a cut of the first part (`regsB`) and of the second (`regsC`, the
+(`opsBlk`); the entry cut (`entry_at`); the regions of a cut of the first part (`regsB`) and of the second (`regsC`, the
 operands' blocks given to the runtime, `σC`).
 -/
 

@@ -12,7 +12,7 @@ public import ProverAsm.Bus.X64.LayoutTables.ContractCallees
 
 The records (`rP`: forms only), the fact carried besides them (`XR`: the form at the frame's `o` of an occupied tree,
 once a write has reached the limb), and the steps: a leaf that keeps or moves the records (`leafX`), then an edge
-(`p_edge`), `malloc` (`p_mal`), its null test (`p_blk`), `free` (`p_free`). `E::ONE`, `E::GEN` and the tables for a
+(`p_edge`). `E::ONE`, `E::GEN` and the tables for a
 callee from `KeccakPlacedPre` (`consts0`, `tables0`).
 -/
 

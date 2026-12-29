@@ -173,7 +173,7 @@ variable [Kraken.Labels]
 /-- `Flushes::memory_if_any(&mut self, flags, address, count, values)`'s precondition: as `MemoryPre`, with RSI
 and RDX the slice `flags` (`fl`, at most 34 of them: the counter's `2 · fl.length + 1 ≤ 69` terms, and an
 insert-built tree of at most 70 entries has height ≤ 1), not null if there is a flag (the code skips the flags for a
-null pointer: `testq %r8, %r8; je .LBB1188_40`), RCX the address, R8 `count`, R9 the values. -/
+null pointer), RCX the address, R8 `count`, R9 the values. -/
 def MemoryIfAnyPre (rt : Runtime) (S H : Nat) (σ : RtState) (bP bL : Buf) (lP lL : Nat) (fl : List Nat)
     (fA : FormRs) (tA : Option Node) (vs : Vector FormRs 3) (tv : List (Option Node)) (m : MachineData) : Prop :=
   let a := reg m .rdi
@@ -216,7 +216,7 @@ variable [Kraken.Labels]
 /-- `Flushes::memory_cols(&mut self, address, count, columns)`'s precondition: as `MemoryPre`, with RSI the address,
 RDX `count`, RCX and R8 the slice `columns` (`cs`), one to three of them. The pinned assembly reads `columns[0]`
 with no test of the length (`movq (%r12), %r14`), builds limb 1 only when the length is at least 2
-(`cmpq $2, %r13; jb .LBB1194_25`) and limb 2 only when it is 3 (`cmpq $3, %r13; jne .LBB1194_35`). -/
+(`cmpq $2, %r13; jb`) and limb 2 only when it is 3 (`cmpq $3, %r13; jne`). -/
 def MemoryColsPre (rt : Runtime) (S H : Nat) (σ : RtState) (bP bL : Buf) (lP lL : Nat) (fA : FormRs)
     (tA : Option Node) (cs : List Nat) (m : MachineData) : Prop :=
   let a := reg m .rdi
@@ -259,7 +259,7 @@ variable [Kraken.Labels]
 `count`, RCX `opcode`, R8 the 24 bytes of the `Vec<Form>` `operands` moved in, holding `ops` in the blocks `so`,
 at least one operand (a `Vec` without a block has any aligned pointer, also one into the stack), each nonempty and of
 height at most `H`. The code passes `[constant(gpow(opcode))] ++ operands`, cloned by
-`concat`, to `counted` as its suffix, whose heights `counted` reads: `spec_extend` (`.LBB1200_9`/`_10`) gives an
+`concat`, to `counted` as its suffix, whose heights `counted` reads: `spec_extend` gives an
 empty form's clone a stale height word, so only a nonempty operand's height carries. Every caller passes `col` and
 `constant` forms (`Model/Layout/Verifier/Tables.lean`), each one term. The constants (`FlushesConstsAt`) are apart
 from the operands' blocks too: the code reads them after it frees the operands. -/

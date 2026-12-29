@@ -9,8 +9,8 @@ import ProverAsm.Heavy
 /-!
 # `format_inner`'s contract, from the pinned code
 
-`formatInner_spec`: `FormatInnerSpec` (`ProverAsm.Contract.Runtime.Format`) from the thirteen functions' placed code
-(`FmtPlaced`) and the runtime's `malloc`, `realloc` and `memcpy`.
+`formatInner_spec`: `FormatInnerSpec` (`ProverX64V3Clmul/Execute/FormatContract.lean`) from the thirteen functions'
+placed code (`FmtPlaced`) and the runtime's `malloc`, `realloc` and `memcpy`.
 -/
 
 namespace ProverAsm.Runtime.X64.Fmt
@@ -100,8 +100,8 @@ theorem formatInner_specS (hp : FmtPlaced) (hmal : MallocSpec rt S0) (hre : Real
       fun _ _ _ _ ↦ trivial⟩
 
 omit [View] in
-/-- **`format_inner` stops only at a failed allocation**, for a template and a text of at most `2 ^ 60` bytes: a capacity
-overflow needs more. -/
+/-- **`format_inner` stops only at a failed allocation**, for a template and a text of at most `2 ^ 60` bytes: a
+capacity overflow needs more. -/
 theorem formatInner_alloc (hp : FmtPlaced) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec S0)
     (hS : S0 + 400 ≤ S) (hS' : 416 ≤ S) (σ : RtState) (ps : List FmtPiece) (args : List FmtArg)
     (ts : List (List UInt8)) (h1 : (fmtTemplate ps).length ≤ 2 ^ 60) (h2 : (fmtText ps ts).length ≤ 2 ^ 60) :

@@ -7,10 +7,10 @@ public import ProverAsm.Bus.X64.LayoutTables.ContractBuild
 /-!
 # `layout_limb`: the entry state
 
-The function's frame is 544 bytes (`Term`'s `Ctx` with `F = 544`). `LayoutLimbPre` unpacked: the result and
-`missing`'s 16 bytes past the return address apart from the stack (`res_off`, `miss_off`), the frame's context
-(`ctx`), the label regions and the result the function's to read or write (`lab_ok`, `res_mine`, `miss_mine`), the
-regions every cut has (`Std`, `std_cut`).
+The function's frame is 544 bytes (`Term`'s `Ctx` with `F = 544`). `LayoutLimbPre` unpacked: the result apart from the
+stack (`res_off`), `missing`'s 16 bytes past the return address apart from the result (`miss_nw`), the frame's context
+(`ctx`), the label regions and the result the function's to read or write (`lab_ok`, `res_mine`), `missing`'s bytes its
+to read (`miss_mine`), the regions every cut has (`Std`, `std_cut`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.LL

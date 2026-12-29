@@ -37,8 +37,9 @@ theorem driftsort_code_to {k kq kd k3 k4 km Sc Sm S : Nat} (hst : ∀ st, AllocS
   driftsort_to hst hp hmal hfree hSm
     ((sorts_code_spec hq hd h3 h4 hm hcpy hSc).2.2 (S - 4160) (by omega)) (by omega)
 
-/-- **`driftsort_main`'s contract from the code**: a slice of any length, a run that ends at its return or at a
-stop of the program. -/
+/-- **`driftsort_main` meets `DriftsortSpec`, from the code**: for a slice that is not empty and whose end does not
+reach `2 ^ 64`, the run ends at its return or at a stop of the program (`AtStop`). It has no bound of `2 ^ 63` bytes on
+the slice, unlike `driftsort_code_to`, which ends only at a failed allocation when `Stp` is `AllocStop`. -/
 theorem driftsort_code_spec {k kq kd k3 k4 km Sc Sm S : Nat}
     (hp : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Vec.code k)
     (hq : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure06.code kq)

@@ -6,6 +6,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Tables.B.Slot2
 public import ProverAsm.Bus.X64.LayoutTables.Tables.B.Slot3
 public import ProverAsm.Bus.X64.LayoutTables.Tables.B.ResS
 public import ProverAsm.Bus.X64.LayoutTables.Tables.B.Msg0
+import ProverAsm.Heavy
 
 /-!
 # `tables`' phase B: the value slot cells' loop
@@ -61,5 +62,7 @@ theorem slotLoop (hp : Placed code k) {Sv Sr Sf Sp Sm Sd : Nat} (hvc : ValueColu
 end
 
 end
+
+#guard_axioms slotLoop
 
 end ProverAsm.Bus.X64.LayoutTables.Tables

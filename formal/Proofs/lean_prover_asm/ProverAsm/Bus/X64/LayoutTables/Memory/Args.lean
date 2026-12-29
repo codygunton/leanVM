@@ -8,7 +8,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Memory.TailDrop
 
 `SelfAt` and `ArgsOk`, which the methods' preconditions share, give the tail's arguments (`rw_ok`) and, for `memory`
 and `memory_if_any`, the address and the values (`mem_args`). Then the tail that these two share: `mem_pair`,
-`mem_drop`.
+`slice_drop`.
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Memory

@@ -6,7 +6,7 @@ public import ProverAsm.Contract.Prove.LoadedImage
 # The objects of the pinned assembly that the entries read
 
 Written by `scripts/image-gen.py` from the pinned assembly. Do not edit. `runAllObjects`: the objects that both entries
-read: 400 tables, 18 jump tables, 63 addresses. `proveAllObjects`: the objects that only
+read: 400 tables, 20 jump tables, 75 addresses. `proveAllObjects`: the objects that only
 Prove reads: 627 tables, 9 jump tables, 293 addresses. An entry reads an object when a chain of names from
 the entry point leads to it, so the lists are an upper bound. Other lists of `proveImageAll` (`ImageListsAll.lean`) name
 some of these objects too. `ImageProveContent.prove_consistent` proves that they agree with these.
@@ -984,6 +984,9 @@ def runAllJumps0 : List (Label × List Label) := [
       ".LSegmentsSegment_60", ".LSegmentsSegment_138", ".LSegmentsSegment_38", ".LSegmentsSegment_77"]),
   (".LJTI520_1", [".LSegmentsSegment_809", ".LSegmentsSegment_809", ".LSegmentsSegment_838",
       ".LSegmentsSegment_829", ".LSegmentsSegment_855", ".LSegmentsSegment_845"]),
+  (".LJTI977_0", [".LPathComponentEq_3", ".LPathComponentEq_12", ".LPathComponentEq_11", ".LPathComponentEq_3",
+      ".LPathComponentEq_12", ".LPathComponentEq_11"]),
+  (".LJTI1108_0", [".LFsExists_3", ".LFsExists_4", ".LFsExists_2", ".LFsExists_5"]),
   (".LJTI1119_0", [".LLinuxHashmapRandomKeys_26", ".LLinuxHashmapRandomKeys_10", ".LLinuxHashmapRandomKeys_10",
       ".LLinuxHashmapRandomKeys_12", ".LLinuxHashmapRandomKeys_10", ".LLinuxHashmapRandomKeys_10",
       ".LLinuxHashmapRandomKeys_10", ".LLinuxHashmapRandomKeys_10", ".LLinuxHashmapRandomKeys_10",
@@ -1208,13 +1211,28 @@ def runAllSlots1 : List (Label × Nat × Label) := [
     "_RNCINvMs0_NtNtCs8ZKwes1zzDd_3std4sync4onceNtB8_4Once15call_once_forceNCINvMNtBa_9once_lockINtB1b_8OnceLockNtN\
       tBc_2fs4FileE10initializeNCNvNtNtNtBc_3sys6random5linux9getrandom0NtNtNtCskADBYZwJmSU_4core2io5error5ErrorE0E0\
       Bc_"),
+  (".Lanon.d74135bdccc798679365a46b1d65ca28.67", 0,
+    "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueINtNvNtNtB4_2io5write17default_write_fmt7AdapterINtNtBI_6cursor6Cursor\
+      QShEEECs8ZKwes1zzDd_3std"),
+  (".Lanon.d74135bdccc798679365a46b1d65ca28.67", 24,
+    "_RNvXNvNtNtCskADBYZwJmSU_4core2io5write17default_write_fmtINtB2_7AdapterNtNtNtCs8ZKwes1zzDd_3std2io5stdio10Std\
+      errLockENtNtB8_3fmt5Write9write_strB1d_"),
+  (".Lanon.d74135bdccc798679365a46b1d65ca28.67", 32,
+    "_RNvYINtNvNtNtCskADBYZwJmSU_4core2io5write17default_write_fmt7AdapterNtNtNtCs8ZKwes1zzDd_3std2io5stdio10Stderr\
+      LockENtNtBb_3fmt5Write10write_charB1a_"),
+  (".Lanon.d74135bdccc798679365a46b1d65ca28.67", 40,
+    "_RNvYINtNvNtNtCskADBYZwJmSU_4core2io5write17default_write_fmt7AdapterNtNtNtCs8ZKwes1zzDd_3std2io5stdio10Stderr\
+      LockENtNtBb_3fmt5Write9write_fmtB1a_"),
   (".Lanon.d74135bdccc798679365a46b1d65ca28.71", 0,
     "_RNvYNCNvNvMNtNtCs8ZKwes1zzDd_3std2io5errorNtNtNtCskADBYZwJmSU_4core2io5error5Error17from_raw_os_error9FUNCTIO\
       NS0INtNtNtBK_3ops8function6FnOnceTlQNtNtBK_3fmt9FormatterEE9call_onceBd_"),
   (".Lanon.d74135bdccc798679365a46b1d65ca28.71", 8,
     "_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys2io5error4unix17decode_error_kind"),
   (".Lanon.d74135bdccc798679365a46b1d65ca28.71", 16,
-    "_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys2io5error4unix14is_interrupted"),
+    "_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys2io5error4unix14is_interrupted")]
+
+/-- The addresses in the objects that both entries read, part 2. -/
+def runAllSlots2 : List (Label × Nat × Label) := [
   (".Lanon.d74135bdccc798679365a46b1d65ca28.479", 0,
     "_RNvYNCNvNtNtNtNtCs8ZKwes1zzDd_3std3sys6thread4unix7cgroups8quota_v10INtNtNtCskADBYZwJmSU_4core3ops8function6F\
       nOnceTRNtNtBe_4path4PathEE9call_onceBe_"),
@@ -1222,11 +1240,43 @@ def runAllSlots1 : List (Label × Nat × Label) := [
     "_RNvYNCNvNtNtNtNtCs8ZKwes1zzDd_3std3sys6thread4unix7cgroups8quota_v1s_0INtNtNtCskADBYZwJmSU_4core3ops8function\
       6FnOnceTRNtNtBe_4path4PathEE9call_onceBe_"),
   (".Lanon.d74135bdccc798679365a46b1d65ca28.479", 16,
-    "_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys6thread4unix7cgroups15find_mountpoint")]
+    "_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys6thread4unix7cgroups15find_mountpoint"),
+  (".Lanon.d74135bdccc798679365a46b1d65ca28.779", 0,
+    "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBL_3BoxDNtNtB4_5error\
+      5ErrorNtNtB4_6marker4SendNtB1R_4SyncEL_EINtNtB4_7convert4FromNtNtBN_6string6StringE4from11StringErrorECs8ZKwes\
+      1zzDd_3std"),
+  (".Lanon.d74135bdccc798679365a46b1d65ca28.779", 24,
+    "_RNvXs0_NvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBd_3BoxDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB12_6mar\
+      ker4SendNtB1z_4SyncEL_EINtNtB12_7convert4FromNtNtBf_6string6StringE4fromNtB5_11StringErrorNtNtB12_3fmt5Debug3f\
+      mt"),
+  (".Lanon.d74135bdccc798679365a46b1d65ca28.779", 32,
+    "_RNvXs_NvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBc_3BoxDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB11_6mark\
+      er4SendNtB1y_4SyncEL_EINtNtB11_7convert4FromNtNtBe_6string6StringE4fromNtB4_11StringErrorNtNtB11_3fmt7Display3\
+      fmt"),
+  (".Lanon.d74135bdccc798679365a46b1d65ca28.779", 48,
+    "_RNvYNtNvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBc_3BoxDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB11_6mark\
+      er4SendNtB1y_4SyncEL_EINtNtB11_7convert4FromNtNtBe_6string6StringE4from11StringErrorBX_5causeCs8ZKwes1zzDd_3st\
+      d"),
+  (".Lanon.d74135bdccc798679365a46b1d65ca28.779", 56,
+    "_RNvYNtNvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBc_3BoxDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB11_6mark\
+      er4SendNtB1y_4SyncEL_EINtNtB11_7convert4FromNtNtBe_6string6StringE4from11StringErrorBX_7type_idCs8ZKwes1zzDd_3\
+      std"),
+  (".Lanon.d74135bdccc798679365a46b1d65ca28.779", 64,
+    "_RNvYNtNvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBc_3BoxDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB11_6mark\
+      er4SendNtB1y_4SyncEL_EINtNtB11_7convert4FromNtNtBe_6string6StringE4from11StringErrorBX_11descriptionCs8ZKwes1z\
+      zDd_3std"),
+  (".Lanon.d74135bdccc798679365a46b1d65ca28.779", 72,
+    "_RNvYNtNvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBc_3BoxDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB11_6mark\
+      er4SendNtB1y_4SyncEL_EINtNtB11_7convert4FromNtNtBe_6string6StringE4from11StringErrorBX_5causeCs8ZKwes1zzDd_3st\
+      d"),
+  (".Lanon.d74135bdccc798679365a46b1d65ca28.779", 80,
+    "_RNvYNtNvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBc_3BoxDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB11_6mark\
+      er4SendNtB1y_4SyncEL_EINtNtB11_7convert4FromNtNtBe_6string6StringE4from11StringErrorBX_7provideCs8ZKwes1zzDd_3\
+      std")]
 
 /-- The addresses in the objects that both entries read. -/
 def runAllSlots : List (Label × Nat × Label) :=
-  runAllSlots0 ++ runAllSlots1
+  runAllSlots0 ++ runAllSlots1 ++ runAllSlots2
 
 /-- **The objects that both entries read.** -/
 def runAllObjects : Image where

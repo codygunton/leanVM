@@ -4,6 +4,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Tables.C.WK2
 public import ProverAsm.Bus.X64.LayoutTables.Tables.C.Keccak
 public import ProverAsm.Bus.X64.LayoutTables.Tables.D.Table
 public import ProverAsm.Bus.X64.LayoutTables.Tables.B.Lab
+import ProverAsm.Heavy
 
 /-!
 # `tables`' phase C: KECCAK's `Table`
@@ -284,5 +285,7 @@ theorem phaseC (hp : Placed code k) (hmal : MallocSpec rt Sr) (hset : MemsetSpec
 end
 
 end
+
+#guard_axioms phaseC
 
 end ProverAsm.Bus.X64.LayoutTables.Tables

@@ -6,7 +6,7 @@ public import ProverAsm.Commit.X64.RunLayers.LiveRun
 public import ProverAsm.Commit.X64.StandardSpec
 public import ProverAsm.Commit.X64.TwiddleCorrect
 public import ProverAsm.Contract.Commit.Equiv
-public import ProverAsm.Runtime.X64.BcmpDf
+public import ProverAsm.Runtime.SegQuiet
 public import ProverX64V3Clmul.Field.Inv
 public import ProverX64V3Clmul.Ntt.GatheredRun.Closed
 import ProverAsm.Heavy

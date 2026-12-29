@@ -15,9 +15,10 @@ The proofs of the pinned functions already show that no region of their walks ho
 they are stated for any step relation `tr` that takes such steps (`Takes rt tr`):
 
 - `step1 Host.exe`, one machine step: the functions' contracts;
-- `Off N`, for a runtime that owns `N` (`HideRt.lean`): the contracts, by runs that stay off `N`.
+- `Off N`, for a runtime that owns `N`: the contracts, by runs that stay off `N`.
 
-`SpecOrStopR`, `SpecOrAllocR`: `SpecOrStop` and `SpecOrAlloc` (`ProverX64V3Clmul/Shim/Spec.lean`) under `tr`; `FormatConfined.lean` has `FormatInnerSpec` under `tr`.
+`SpecOrStopR`, `SpecOrAllocR`: `SpecOrStop` and `SpecOrAlloc` (`ProverX64V3Clmul/Shim/Spec.lean`) under `tr`;
+`FormatConfined.lean` has `FormatInnerSpec` under `tr`.
 -/
 
 namespace ProverAsm.Runtime

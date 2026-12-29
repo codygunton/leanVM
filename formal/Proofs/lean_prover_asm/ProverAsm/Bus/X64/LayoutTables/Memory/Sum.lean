@@ -10,8 +10,8 @@ public import ProverAsm.Bus.X64.LayoutTables.Recs.Move
 
 For any frame of `F` bytes: the records are forms (`rF`), one of them, at the frame's `o`, the accumulated sum, whose
 height stays bounded as its tree is occupied (`Occ`, `Placed.RecOK`). A leaf that keeps or moves the records
-(`leaf_mv`), an edge (`mv_edge`), `malloc` and its null test (`mv_mal`, `mv_blk`), a call that builds a form
-(`mv_new`), a one-term form built inline (`inline_at`), `<Form as Add>::add` (`mv_add`).
+(`leaf_mv`), an edge (`mv_edge`), `malloc` and its null test (`mv_mal`, `mv_blk`), a call of `prod`
+(`mv_prod`), a one-term form built inline (`inline_at`), `<Form as Add>::add` (`mv_add`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Memory

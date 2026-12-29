@@ -26,7 +26,8 @@ Each function is found by its two places in the list, so the kernel compares no 
 namespace ProverAsm.Contract.Prove.PlacedCode
 
 open NativeRustcX64 ProverAsm.Statement.X64
-open ProverAsm.Bus.X64.LayoutOf.Tail.End (PlacedL PlacedT)
+open ProverAsm.Bus.X64.LayoutTables (PlacedT)
+open ProverAsm.Bus.X64.LayoutOf.Tail.End (PlacedL)
 open ProverAsm.Bus.X64.Sort.IpnP (SortPlaced)
 open ProverAsm.Commit.X64.Absorb (CodePlaced absorbCode)
 open ProverAsm.Commit.X64.Keep (commitCode commitOnlyCode)

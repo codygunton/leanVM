@@ -4,11 +4,11 @@ public import ProverAsm.Bus.X64.LayoutTables.Limb.Fin
 public import ProverAsm.Heavy
 
 /-!
-# `limb` meets its contract
+# `limb`: from `value_column`'s return to the return
 
 The sum moved to the frame's 176 then the last `add` (`a_step`), `Form::default()` there then the last `add`
 (`lf_step`), the return (`x_step`), the paths after `layout_limb`'s cut (`tailF`, `tailT`) and after
-`value_column` (`fromV`), the entry of each cell and `high` (`entry_step`), and `keccakLimb_spec`.
+`value_column` (`fromV`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Limb

@@ -1,5 +1,6 @@
 module
 
+public import Elf.X64.Sym.Cfg.Div
 public import ProverAsm.Bus.X64.LayoutOf.Tail.SegI.Cuts
 public import ProverAsm.Bus.X64.LayoutOf.Tail.SegH.Main
 import ProverAsm.Bus.X64.LayoutOf.Tail.SegI.ChkA
@@ -13,6 +14,7 @@ import ProverAsm.Bus.X64.LayoutOf.Tail.SegI.ChkH
 import ProverAsm.Bus.X64.LayoutOf.Tail.Drift.Kit
 import ProverAsm.Bus.X64.LayoutOf.Tail.SegJ
 import ProverAsm.Bus.X64.LayoutOf.Tail.Env
+import Elf.X64.Sym.ReplaceLow
 import ProverAsm.Heavy
 
 /-!
@@ -102,7 +104,7 @@ theorem word_kw {d : DataMem} {b x : BitVec 64} {o v n : Nat} (h : ProverAsm.Run
     exact Nat.lt_of_lt_of_le (wordOf_lt_pow d _ n)
       ((Nat.pow_le_pow_right (by decide) hn).trans (show 256 ^ 8 ≤ 2 ^ 64 by decide))
   rw [hx, byteOf_ofNat hv, BitVec.ofNat_add, ← BitVec.add_assoc]
-  exact ProverX64V3Clmul.Hints.get?_of_wordAt h hi
+  exact ProverAsm.Runtime.WordAt.get? h hi
 
 theorem base_kw {m : MachineData} {r n : Nat} {b : BitVec 64} (h : ((pC (hd 0) []).regions g)[r]? = some (b, n)) :
     ((pC (hd 0) []).envAt k g m).base r = b := Env.base_eq (env := (pC (hd 0) []).envAt k g m) h

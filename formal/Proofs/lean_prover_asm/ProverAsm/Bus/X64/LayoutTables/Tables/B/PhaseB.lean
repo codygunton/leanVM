@@ -17,6 +17,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Tables.B.Phase1
 public import ProverAsm.Bus.X64.LayoutTables.Tables.B.MsgLoop
 public import ProverAsm.Bus.X64.LayoutTables.Tables.B.SlotLoop
 public import ProverAsm.Bus.X64.LayoutTables.Placed.Rt
+import ProverAsm.Heavy
 
 /-!
 # `tables`' phase B: the output loop, and phase B whole
@@ -157,5 +158,7 @@ theorem phaseB (hp : Placed code k) {Sc Sl Sr Sd Sb Sk Sp Sm Sn Sg Sv So kq ks k
 end
 
 end
+
+#guard_axioms outLoop
 
 end ProverAsm.Bus.X64.LayoutTables.Tables

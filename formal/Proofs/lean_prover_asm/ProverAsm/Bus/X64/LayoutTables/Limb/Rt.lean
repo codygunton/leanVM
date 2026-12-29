@@ -18,9 +18,8 @@ public import ProverAsm.Heavy
 (`formAdd_spec`), those of its callees `add_scaled`, `dying_next`, `<E as Mul>::mul` and `clmul` built the same way,
 `layout_limb`'s from its code placed (`layoutLimb_spec`, with the drop glue of an emptied `array::IntoIter`,
 `intoIterDropEmpty_spec`), and `value_column`'s from its code (`valueColumn_spec`). The hypotheses that stay are the
-runtime's contracts (`malloc`,
-`free`, `memcpy` and `memmove`) and the code of each function placed. The jump table of `value_column` is in the
-precondition as the image has it (`VcJtAt`).
+runtime's contracts (`malloc`, `free`, `memcpy` and `memmove`) and the code of each function placed. The jump table of
+`value_column` is in the precondition as the image has it (`VcJtAt`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Limb

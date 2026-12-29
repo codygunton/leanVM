@@ -147,7 +147,7 @@ def ConcatFormsPre (rt : Runtime) (S H : Nat) (σ : RtState) (fa fb : List FormR
 /-- `concat`'s postcondition: memory changes only in the result, the runtime's memory, the stack and what was
 unmapped; the result a `Vec<Form>` holding `fa ++ fb` in the blocks `sh` (a copy of each tree), when every form
 is nonempty each of height at most `H` (a nonempty form's copy has its source's height word; an empty form's copy
-a stale one, `spec_extend`'s `.LBB1200_9`/`_10`), the call's new live blocks; the result not the runtime's; the
+a stale one, as `spec_extend` writes it), the call's new live blocks; the result not the runtime's; the
 direction flag clear; the hole left alone (`HoleKept`). -/
 def ConcatFormsPost (rt : Runtime) (S H : Nat) (σ : RtState) (fa fb : List FormRs) (m m' : MachineData) : Prop :=
   ∃ σ' sh, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ FormsAt m'.dmem (reg m .rdi) (fa ++ fb) sh ∧

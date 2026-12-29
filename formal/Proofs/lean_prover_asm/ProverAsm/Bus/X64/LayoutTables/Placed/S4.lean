@@ -3,12 +3,10 @@ module
 public import ProverAsm.Bus.X64.LayoutTables.Placed.S3
 
 /-!
-# `placed`: a term with a column, and the second `add`
+# `placed`: a term with a column, to its product's leaf
 
-Term `i` with a column `v`: the key `[min(f, v), max(f, v)]` from `malloc(16)`, the leaf from `malloc(544)`, the
-product `prod(f, v, 0)` built inline and added into the sum with `add_scaled` (the sum `Form::default()` at term 0,
-`s = false`), then the product's key and leaf freed; the next term, or after the last the second `add`
-`(acc + prod(f, out(k), 0)) + sum` (`add_step`), back to the loop's head (`f_step`).
+Term `i` with a column `v`: the key `[min(f, v), max(f, v)]` from `malloc(16)`, the leaf from `malloc(544)`
+(`tm1_step` to `tm2_step`), with the sum so far at the frame's 72 or, at term 0 (`s = false`), none.
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Placed

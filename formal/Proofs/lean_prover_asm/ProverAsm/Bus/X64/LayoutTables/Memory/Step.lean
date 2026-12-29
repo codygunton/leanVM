@@ -11,7 +11,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Memory.TailPair
 # The steps of a method that builds forms on its frame
 
 For any frame of `F` bytes and any number `N` of regions that the cuts only read (`Recs.Held`): a leaf and a `malloc`
-(`a_mal`), its null test (`a_blk`), a one-term form built inline made a record (`a_inline`), a `constant` built inline
+(`a_mal`), a one-term form built inline made a record (`a_inline`), a `constant` built inline
 made a record (`a_const`), `col`'s call (`a_col`).
 -/
 

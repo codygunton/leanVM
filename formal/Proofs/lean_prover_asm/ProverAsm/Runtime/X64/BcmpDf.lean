@@ -1,7 +1,8 @@
 module
 
 public import Elf.X64.Frame
-public import ProverAsm.Runtime.SegQuiet
+public import ProverAsm.Runtime.Mono
+public import Bridge.ProverAsm.Statement.Runtime
 import ProverAsm.Heavy
 
 /-!
@@ -9,13 +10,13 @@ import ProverAsm.Heavy
 
 The trusted `BcmpSpec` does not speak of the direction flag. `BcmpSpecDf` asks for the flag clear at the entry and says
 that it is clear at the return, as the contracts of `memcpy`, `memmove` and `memset` do. The result and the frame are
-those of `BcmpSpec`. It is the text that `BcmpSpec` is to have: this module changes nothing that is trusted.
+those of `BcmpSpec`.
 
 - `BcmpSpecDf.up`: the contract with a larger stack.
 - `BcmpSpecDf.of_kept`: from `BcmpSpec`, on a host where every step keeps the flag. The two contracts do not follow from
   one another in general: `BcmpSpecDf` asks more at the entry and gives more at the return.
-- `MemSpecs.of_contracts`: with it, `Contracts` gives the contracts of the four memory functions (`MemSpecs`), so a
-  segment of a claim is a run of the program (`segQuiet_step1`).
+- `MemSpecs`: the contracts of `memcpy`, `memmove`, `memset` and, with the flag, `bcmp`, at one stack budget. `MemSpecs.of_contracts`: from `Contracts` and
+  `BcmpSpecDf`.
 -/
 
 namespace ProverAsm.Runtime
@@ -28,6 +29,14 @@ open NativeRustcX64
 def BcmpSpecDf [Host] (S : Nat) : Prop :=
   Spec (Kraken.label! "bcmp") (fun m ↦ BcmpPre S m ∧ m.df = false) (fun m m' ↦ BcmpPost S m m' ∧ m'.df = false)
 
+/-- **The contracts of the C library's memory functions**, with `B` bytes of stack. The contract of `bcmp` has the
+direction flag too, at its entry and at its return. -/
+structure MemSpecs [Host] (B : Nat) : Prop where
+  copy : MemcpySpec B
+  move : MemmoveSpec B
+  fill : MemsetSpec B
+  cmp : Spec (Kraken.label! "bcmp") (fun m ↦ BcmpPre B m ∧ m.df = false) fun m m' ↦ BcmpPost B m m' ∧ m'.df = false
+
 end
 
 public section
@@ -39,7 +48,7 @@ theorem BcmpSpecDf.up (h : BcmpSpecDf S) (hle : S ≤ S') : BcmpSpecDf S' :=
   Spec.weaken h (fun _ ⟨⟨a, r⟩, d⟩ ↦ ⟨⟨StackOk.down a hle, r⟩, d⟩)
     fun _ _ hm ⟨⟨e, so, sv⟩, d⟩ ↦ ⟨⟨e, SameOutside.mono so fun _ ↦ scratch_mono' hm.1.1 hle, sv⟩, d⟩
 
-/-- **From the old contract, where every step of the host keeps the flag.** -/
+/-- **From `BcmpSpec`, on a host where every step keeps the flag.** -/
 theorem BcmpSpecDf.of_kept (hk : DfKept) (h : BcmpSpec S) : BcmpSpecDf S := fun m ⟨hp, hd⟩ ↦
   ((h m hp).dfKept hk).mono fun _ ⟨⟨h1, h2, h3⟩, h4⟩ ↦ ⟨h1, h2, h3, h4.trans hd⟩
 

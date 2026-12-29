@@ -8,7 +8,7 @@ public import ProverAsm.Bus.X64.LayoutTables.ContractBuild
 # `flushes_arith`: the entry state
 
 What `FlushesArithPre` gives, unpacked: the frame's context (`ctx`), the label regions the function's to read
-(`LabOk`, `lab_ok`), the regions every cut has (`Std`, `std_cut`), the entry cut (`entry_at`).
+(`LabOk`, `lab_ok`), the regions every cut has (`Std`, `std_cut`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Arith

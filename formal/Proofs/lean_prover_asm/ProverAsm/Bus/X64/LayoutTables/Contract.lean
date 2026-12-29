@@ -768,8 +768,8 @@ runtime's; `KECCAK_HEAD` and `JUMP_COLUMNS`, the tables of names `keccak_columns
 (`RefTableAt`); the constants of the `Flushes` methods it calls and of `flushes_arith` (`stateDerivedRodata`,
 `flushesRodata`, `flushesArithRodata`), as their contracts have them, none of them the runtime's; `DEREF_COLUMNS` and
 `SET_COLUMNS`, the tables of names `flushes_deref` and `flushes_set` read; `ARITH_COLUMNS` (`.Lanon….249`, which
-`named` reads, directives 1550 and 1606) and `TOWER_LANES`, as `FlushesArithPre` has them, for the two calls of
-`flushes_arith` (directives 1554 and 1610, XOR's and MUL's `Flushes`). The runtime's GOT slots are `RtPre`'s. -/
+`named` reads) and `TOWER_LANES`, as `FlushesArithPre` has them, for the two calls of
+`flushes_arith` (XOR's and MUL's `Flushes`). The runtime's GOT slots are `RtPre`'s. -/
 def TablesPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ (rspOf m).toNat % 16 = 8 ∧ (∀ i < 8, ¬ σ.own (off (rspOf m) i)) ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     Regions σ m S [(reg m .rdi, 24)] ∧ m.df = false ∧
@@ -808,11 +808,11 @@ runtime's; `KECCAK_HEAD` and `JUMP_COLUMNS`, the tables of names `keccak_columns
 (`RefTableAt`); the constants of the `Flushes` methods it calls and of `flushes_arith` (`stateDerivedRodata`,
 `flushesRodata`, `flushesArithRodata`), as their contracts have them, none of them the runtime's; `DEREF_COLUMNS` and
 `SET_COLUMNS`, the tables of names `flushes_deref` and `flushes_set` read; `ARITH_COLUMNS` (`.Lanon….249`, which
-`named` reads, directives 1550 and 1606) and `TOWER_LANES`, as `FlushesArithPre` has them, for the two calls of
-`flushes_arith` (directives 1554 and 1610, XOR's and MUL's `Flushes`); the result's 24 bytes apart from
+`named` reads) and `TOWER_LANES`, as `FlushesArithPre` has them, for the two calls of
+`flushes_arith` (XOR's and MUL's `Flushes`); the result's 24 bytes apart from
 `tablesRodataI`'s tables and from `KECCAK_HEAD`'s table, and `LayoutLinked`, the linked addresses that the chain over it
 needs (`keccak_columns` builds it); the round constants of `verifier::hash::keccak_f` (`keccakFTables`),
-which KECCAK's padding row calls (directive 1336), as `VerifierKeccakFPre` has them, none of them the runtime's;
+which KECCAK's padding row calls, as `VerifierKeccakFPre` has them, none of them the runtime's;
 `value_column`'s jump table (`VcJtAt`, `VcJtOwn`), which the `limb` closure and the output slots read, none of it
 the runtime's; the two constants `format_inner` reads (`FmtConstsAt`), off the stack and none of them the runtime's.
 The runtime's GOT slots are `RtPre`'s. -/

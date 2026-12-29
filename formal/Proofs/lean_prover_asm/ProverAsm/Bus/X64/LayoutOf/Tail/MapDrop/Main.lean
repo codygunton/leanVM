@@ -134,7 +134,7 @@ theorem word_byte {d : DataMem} {b : BitVec 64} {n x i : Nat} (h : ProverAsm.Run
     rw [← h.2]
     exact Nat.lt_of_lt_of_le (wordOf_lt_pow d b n)
       ((Nat.pow_le_pow_right (by decide) hn).trans (show 256 ^ 8 ≤ 2 ^ 64 by decide))
-  rw [ProverX64V3Clmul.Hints.get?_of_wordAt h hi, Sym.byteOf, Nat.pow_mul, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx]
+  rw [ProverAsm.Runtime.WordAt.get? h hi, Sym.byteOf, Nat.pow_mul, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx]
 
 /-- The words of the tree. -/
 theorem tree_known {kv : Nat → Nat × Nat} (hT : TreeAt st.data.dmem r l kv) (hg : Gh r l g) : ∀ w ∈ treeWs 0, ∀ i < w.n,

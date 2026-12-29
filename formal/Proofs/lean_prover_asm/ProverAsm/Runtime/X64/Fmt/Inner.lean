@@ -582,7 +582,8 @@ private theorem scan {tr : Steps} [TakesV tr]
     · exact .done _ h
     · exact Eventually.bindR (stepB hp hrt hF h) fun _ ⟨_, h⟩ ↦ ih h
 
-/-- **The capacity**: twice the sum, or none; the sum's double never has its sign bit set, so `capacity_overflow` is not reached. -/
+/-- **The capacity**: twice the sum, or none; the sum's double never has its sign bit set, so `capacity_overflow` is not
+reached. -/
 private theorem stepZ {tr : Steps} [TakesV tr]
     (hp : NativeRustcX64.Placed code k) (hrt : RtPre rt S σ0 m0) (hF : 80 ≤ S)
     (hA : AtI k m0 σ0 S cZ (fun g d ↦ Sc rt σ0 m0 g d ∧ ((g 22).toNat ≤ M ∧ M < 2 ^ 62)) g st) :

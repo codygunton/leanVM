@@ -8,7 +8,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Recs.Callee
 # `Flushes::memory`: the entry state
 
 What `MemoryPre` gives, unpacked: the frame's context (`ctx`), the address and the label regions the function's
-to read (`LabOk`, `reg_ok`), the regions every cut has (`Std`, `std_cut`), the entry cut (`entry_at`).
+to read (`LabOk`, `regs0_ok`), the regions every cut has (`Std`, `std_cut`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Memory

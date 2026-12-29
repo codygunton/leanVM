@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LayoutTables.Tables.B.Ops1
 public import ProverAsm.Bus.X64.LayoutTables.Tables.B.Ops2
+import ProverAsm.Heavy
 
 /-!
 # `tables`' phase B, from its entry to `bytecode`
@@ -149,5 +150,7 @@ theorem phaseB1 (hp : Placed code k) {Sc Sl Sr Sd Sb : Nat} (hcols : ColsSpec 4 
 end
 
 end
+
+#guard_axioms phaseB1
 
 end ProverAsm.Bus.X64.LayoutTables.Tables

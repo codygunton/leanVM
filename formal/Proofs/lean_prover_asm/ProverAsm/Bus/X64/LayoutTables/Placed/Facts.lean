@@ -13,7 +13,7 @@ the first `add` takes them back. So the frame's runtime at the entry is `σB`: t
 to its memory and taken off its live blocks, which makes `base`'s tree a record built of blocks new at the entry
 (`NewBlk`). `KeccakPlacedPre` unpacked: the three arguments and the tree's blocks apart from each other and from the
 stack (`pre_*`), the frame's context (`ctx`), the label regions and the arguments the function's to read (`lab_ok`,
-`arg_ok`), the regions every cut has (`Std`, `std_cut`).
+`arg_mine`), the regions every cut has (`Std`, `std_cut`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Placed

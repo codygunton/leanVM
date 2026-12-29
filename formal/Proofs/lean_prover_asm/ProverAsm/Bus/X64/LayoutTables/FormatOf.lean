@@ -3,8 +3,6 @@ module
 public import ProverAsm.Bus.X64.LayoutTables.Contract
 public import ProverAsm.Runtime.X64.Fmt.Spec
 import ProverAsm.Bus.X64.Kit
-import ProverAsm.Contract.Prove.LayoutImage
-import ProverAsm.Contract.Prove.Hold
 import ProverAsm.Model.Shim.Basic
 import Common.ByteArray
 import ProverAsm.Heavy
@@ -19,11 +17,15 @@ template without options. `formatSpecI_spec`: `FormatSpecI` from the placed code
 namespace ProverAsm.Bus.X64.LayoutTables
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Contract.Prove.EntryImage (inRange_base)
 open ProverAsm.Bus.X64 (wordAt_of_usizeAt usizeAt_of_wordAt)
 open ProverAsm.Model.Layout.Verifier (displayUsize)
 
 public section
+
+/-- The byte `q` of a range, as its base and an offset. -/
+private theorem range_offset {a q : BitVec 64} {n : Nat} (h : InRange a n q) :
+    ∃ i < n, q = a + BitVec.ofNat 64 i :=
+  ⟨(q - a).toNat, h, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
 
 /-! ## The strings -/
 
@@ -98,7 +100,7 @@ theorem reads_ok {σ : RtState} {m : MachineData} {S : Nat} {r : BitVec 64 × Na
     omega
   refine ⟨hm, hw, fun i hi ↦ ⟨hown i hi, fun hx ↦ ?_, fun hx ↦ ?_⟩⟩
   all_goals
-    have hb := (NativeRustcX64.Sym.inRange_iff hw).mp (inRange_base hi)
+    have hb := (NativeRustcX64.Sym.inRange_iff hw).mp (NativeRustcX64.Sym.Cfg.inRange_base_add hi)
     unfold Apart at hs ha
     unfold NoWrap at ho
   · unfold scratchRet at hx
