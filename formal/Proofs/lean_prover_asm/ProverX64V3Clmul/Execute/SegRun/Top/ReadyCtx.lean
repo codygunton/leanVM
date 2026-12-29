@@ -132,15 +132,15 @@ theorem up (K : ReadyCtx cell off σs ms e c H M) (so : Sofar c σ lv t d) : ¬ 
 
 /-- **The whole ready state at a point of `c` with no job.** `N`: the pool's memory that joins `M`. -/
 theorem vocab (K : ReadyCtx cell off σs ms e c H M) (hW : ∀ q, e.E.writes e.m0 q → HeldMem e.σ0 H q) (hpre : EntryPre c) (so : Sofar c σ lv t d)
-    (A : PoolAt c σ t lv d) : ∃ N : BitVec 64 → Prop, VocabSt (c.σ0.tls 0) cell off σs ms σ d (fun q ↦ M q ∨ N q) t ∧
+    (hr : ReadsOff c) (A : PoolAt c σ t lv d) : ∃ N : BitVec 64 → Prop, VocabSt (c.σ0.tls 0) cell off σs ms σ d (fun q ↦ M q ∨ N q) t ∧
       ∀ q, N q → (HeldMem e.σ0 H q ∨ Source e.σ0 e.m0 (· ∈ e.bl0) q) ∧ ∀ b ∈ lv, ¬ InRange b.1 b.2 q := by
-  rcases A.pool with ⟨P0, l, hP0, h0, hh0⟩ | ⟨I, off', line, C, hoff, hw⟩
+  rcases A.pool hr with ⟨P0, l, hP0, h0, hh0⟩ | ⟨I, off', line, C, hoff, hw⟩
   · have hs := hP0.ctx.stack.sd
     have e : BitVec.ofNat 64 off = BitVec.ofNat 64 P0.off := Eq.trans K.fit (Eq.symm hh0.fit)
     have hP := hP0.withPlace hs e
     have hh := hh0.withPlace (Sd := P0.Sd) e
     rcases K.mode with ⟨h1, h2, -⟩ | ⟨hc, hT⟩
-    · refine ⟨_, K.ready.pool so hP hh h0 rfl h1 h2 A.clear, fun q hq ↦ ⟨?_, fun b hb hin ↦ hP.held_quiet (hP.blk_quiet so hb hin) hq⟩⟩
+    · refine ⟨_, K.ready.pool so hP hh h0 rfl h1 h2 (A.clear hr), fun q hq ↦ ⟨?_, fun b hb hin ↦ hP.held_quiet (hP.blk_quiet so hb hin) hq⟩⟩
       refine (heldNow_site hq).elim (fun h ↦ K.env_mem hW (hh.wr q h)) fun h ↦ K.mem q (.inl (K.worker_mem ?_))
       rw [h0] at h
       exact h
@@ -154,18 +154,18 @@ theorem vocab (K : ReadyCtx cell off σs ms e c H M) (hW : ∀ q, e.E.writes e.m
     · have hT := (so.table _ hpre.table.1).1
       have tm := fun q hq ↦ table_mem (q := q) so hT hpre.table.2.1 (fun g e b hb ↦ so.stackLive b (table_live hT e hb)) hq
       exact ⟨_, K.ready.cold so C hc K.fit (fun q hq ↦ hw q (.inr (.inr (.inr hq)))) (fun q hq ↦ (hoff q (.inr hq)).2)
-        (fun q hq ↦ ⟨(tm q hq).1, (tm q hq).2.1, (tm q hq).2.2.1⟩) A.clear, fun q hq ↦ ⟨K.env_mem hW (.inl (hw q (.inr (.inr (.inr hq))))), fun b hb hin ↦
+        (fun q hq ↦ ⟨(tm q hq).1, (tm q hq).2.1, (tm q hq).2.2.1⟩) (A.clear hr), fun q hq ↦ ⟨K.env_mem hW (.inl (hw q (.inr (.inr (.inr hq))))), fun b hb hin ↦
           (hoff q (.inr hq)).1 ⟨b, List.mem_append_right _ hb, hin⟩⟩⟩
 
 /-- **The return**: the call's postcondition for the caller's shared memory. `hd`, `hdf`, `hsv`: the epilogue; `hT`: `TABLE` is of the shared memory; `hk`: a `TABLES` that was
 built in the memory `w` of `execute_with`'s start is there. -/
 theorem ret {w : DataMem} (K : ReadyCtx cell off σs ms e c H M) (hla : LiveApart e.σ0 e.m0.dmem) (hbl : ∀ b ∈ e.bl0, b ∈ e.σ0.live)
-    (hW : ∀ q, e.E.writes e.m0 q → HeldMem e.σ0 H q) (hT : ∀ q, TableMem e.tb0 q → HeldMem e.σ0 H q) (hpre : EntryPre c) {st : MachineState}
+    (hW : ∀ q, e.E.writes e.m0 q → HeldMem e.σ0 H q) (hT : ∀ q, TableMem e.tb0 q → HeldMem e.σ0 H q) (hpre : EntryPre c) (hr : ReadsOff c) {st : MachineState}
     (h : Ret c σ bl eb t st) (A : PoolAt c σ t (bl ++ eb) st.data.dmem) {m : MachineData} (hd : m.dmem = st.data.dmem) (hdf : m.df = false)
     (hsv : ∀ r, calleeSaved r = true → m.regs.get64 r = c.m0.regs.get64 r) (hk : TablesKept w e.σ0 e.m0.dmem H) :
     SegRunPostShared e.K ((readyVocab (e.σ0.tls 0) cell off σs ms).tabled w).whole e.rt e.S e.σ0 H e.plan e.prog e.threads e.x0 e.es0 e.bl0 e.m0 m := by
   have so := h.base.sofar
-  obtain ⟨N, hv, hN⟩ := K.vocab hW hpre so A
+  obtain ⟨N, hv, hN⟩ := K.vocab hW hpre so hr A
   have ht := (so.table _ hpre.table.1).1
   have h0 : c.σ0.tls 0 = e.σ0.tls 0 := K.from.threads.1
   have ha : ((readyVocab (e.σ0.tls 0) cell off σs ms).tabled w).Sh.At σ st.data.dmem (vocabMem (c.σ0.tls 0) (fun q ↦ M q ∨ N q) t) := by

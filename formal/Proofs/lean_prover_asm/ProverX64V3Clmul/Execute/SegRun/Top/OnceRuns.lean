@@ -59,7 +59,7 @@ theorem onceRuns_of_libs (h1 : ∀ st, Prep.JoinStop st → Stp st) (h2 : ∀ st
   have J : Joins (OnceFam cell off Sd Sc σs ms H e) (fun s ↦ LoopBy s ∧ ShortBy s) Stp :=
     joins_of hG (fun h ↦ h.2.2) (fun s (h : LoopBy s ∧ ShortBy s) ↦ h.1) (fun h K ↦
       ⟨h.1.elim fun _ hr ↦ ⟨_, hr.setup hE.pre.rt.2.2.1 (fun b hb ↦ (hE.pre.live b hb).1) hE.writes K⟩, h.2.1.cold K, h.2.2.cold K⟩) h1 h2
-  exact ⟨OnceFam cell off Sd Sc σs ms H e, fun c h ↦ ⟨h.1, h.2.1.join.lib.pre, h.2.1.join.lib.placed, h.2.1.join.lib.layout⟩,
+  exact ⟨OnceFam cell off Sd Sc σs ms H e, fun c h ↦ ⟨h.1, h.2.1.join.lib.pre, h.2.1.join.lib.placed, h.2.1.join.lib.layout, h.2.1.finish.reads⟩,
     segRun_joins hG J (fun _ h ↦ h) (fun {c} _ ↦ keep c) (fun st h ↦ h1 st (.inl h)) ⟨hE.ready, L, F⟩ hE.pre (by rw [a4, ht]; exact hc)
       (a5 ▸ hS) hE.pool hE.loop⟩
 

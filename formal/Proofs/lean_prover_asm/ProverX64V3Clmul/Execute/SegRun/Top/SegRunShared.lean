@@ -91,13 +91,13 @@ variable [Host] {cell : BitVec 64} {off : Nat} {σs : RtState} {ms : MachineData
 /-- **`segments::run` returns with `SegRunPostShared`**, or stops. `hrun`: its run to the epilogue, in some context of the family `G`; `hG`: each one starts with the
 ready state of the call `e`, and has its code and its facts; `hW` to `hk`: the call's entry (`ready_start`, `tabled`). -/
 theorem segRun_shared (hrun : Eventually (step1 Host.exe) (fun st' ↦ (∃ c, G c ∧ AtRet c st') ∨ Stop st') s0)
-    (hG : ∀ c, G c → (∃ M, ReadyCtx cell off σs ms e c H M) ∧ EntryPre c ∧ Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k ∧ Layout c) (hL : Layout e)
+    (hG : ∀ c, G c → (∃ M, ReadyCtx cell off σs ms e c H M) ∧ EntryPre c ∧ Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k ∧ Layout c ∧ ReadsOff c) (hL : Layout e)
     (hla : LiveApart e.σ0 e.m0.dmem) (hbl : ∀ b ∈ e.bl0, b ∈ e.σ0.live) (hW : ∀ q, e.E.writes e.m0 q → HeldMem e.σ0 H q) (hT : ∀ q, TableMem e.tb0 q → HeldMem e.σ0 H q)
     (hk : TablesKept w e.σ0 e.m0.dmem H) : Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf e.m0 ∧ rspOf st'.data = rspOf e.m0 + 8#64 ∧
       SegRunPostShared e.K ((readyVocab (e.σ0.tls 0) cell off σs ms).tabled w).whole e.rt e.S e.σ0 H e.plan e.prog e.threads e.x0 e.es0 e.bl0 e.m0 st'.data) ∨ Stop st') s0 :=
   hrun.bind fun st1 h1 ↦ by
     rcases h1 with ⟨c, hc, σ, bl, eb, tb, hR, hA⟩ | h1
-    · obtain ⟨⟨M, K⟩, hpre, hp, hLc⟩ := hG c hc
+    · obtain ⟨⟨M, K⟩, hpre, hp, hLc, hr⟩ := hG c hc
       have hs : rspOf c.m0 = rspOf e.m0 := by rw [K.from.regs]; rfl
       have hret : retOf c.m0 = retOf e.m0 := by
         have h1 := (Ends.wordAt_retOf hLc.ret_mapped).2
@@ -106,7 +106,7 @@ theorem segRun_shared (hrun : Eventually (step1 Host.exe) (fun st' ↦ (∃ c, G
         have h3 := BitVec.eq_of_toNat_eq (h1.symm.trans h2)
         rw [← Int64.ofBitVec_toBitVec (retOf c.m0), h3, Int64.ofBitVec_toBitVec]
       refine (Leave.ret_leave hp hLc hR).mono fun st2 ⟨h1, h2, h3, h4, h5⟩ ↦ .inl ⟨h1.trans hret, by rw [h2, hs], ?_⟩
-      exact K.ret hla hbl hW hT hpre hR hA h3 h4 h5 hk
+      exact K.ret hla hbl hW hT hpre hr hR hA h3 h4 h5 hk
     · exact .done _ (.inr h1)
 
 end

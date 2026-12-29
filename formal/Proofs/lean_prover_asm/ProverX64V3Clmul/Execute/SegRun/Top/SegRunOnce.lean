@@ -41,7 +41,7 @@ structure OnceEntry [Host] (I : WalkState GPow → Prop) (cell : BitVec 64) (off
   /-- The bytes that the call only reads are off the pool and the setups' objects. -/
   roOff : RoOff e
   /-- What the environment reads is none that a dispatch may change. -/
-  reads : ∀ m q, e.E.reads m q → ¬ EnvW e q
+  reads : ReadsOff e
   /-- What a dispatch may write is the caller's shared memory. -/
   writes : ∀ q, e.E.writes e.m0 q → HeldMem e.σ0 H q
   ready : ∃ M, ReadyCtx cell off σs ms e e H M
@@ -52,7 +52,7 @@ def OnceRuns [Host] (I : WalkState GPow → Prop) (Stp : MachineState → Prop) 
     (KE : (BitVec 64 → Prop) → DataMem → BitVec 64 × Nat → Option (Array (List LeanVM.Parameters.E)) → Prop) : Prop :=
   ∀ (R H : BitVec 64 → Prop) (e : Ctx), e.K = fixedKit R rowsHeld → e.KSreads = R → e.KSentries = KE R → e.rt = rt → e.S = S →
     Placed ProverX64V3Clmul.Execute.SegmentsRun.code e.k → OnceEntry I cell off σs ms H e →
-    ∃ G : Ctx → Prop, (∀ c, G c → (∃ M, ReadyCtx cell off σs ms e c H M) ∧ EntryPre c ∧ Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k ∧ Layout c) ∧
+    ∃ G : Ctx → Prop, (∀ c, G c → (∃ M, ReadyCtx cell off σs ms e c H M) ∧ EntryPre c ∧ Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k ∧ Layout c ∧ ReadsOff c) ∧
       Eventually (step1 Host.exe) (fun st' ↦ (∃ c, G c ∧ AtRet c st') ∨ Stp st') ⟨e.m0, Host.addrOf e.k⟩
 
 end

@@ -193,13 +193,14 @@ theorem ready_joined {tls cell : BitVec 64} {Sd : Nat} (L0 : CallLib c tls cell 
   rcases h with h | ⟨bl, own, σ, it, bp, ob, hm, pg, hLa, hP1, hr, hF, hK, hbx, h112⟩
   · exact .done _ (.inl (.inl h.1))
   have L := Prep.LIn.of_launch hL (.of_entry L0.join.lib.pre) hLa hr hF hK h112
-  rcases hP1.pool with ⟨P, l, A, e, hh⟩ | ⟨I, off', line, C, hoff, hl⟩
-  · exact (launch_warm L0 F hs L A e hh hP1.inTask hP1.clear hP1.links hbx).mono fun st' h ↦ h.imp_right .inl
+  have hr := L0.finish.reads
+  rcases hP1.pool hr with ⟨P, l, A, e, hh⟩ | ⟨I, off', line, C, hoff, hl⟩
+  · exact (launch_warm L0 F hs L A e hh hP1.inTask (hP1.clear hr) (hP1.links hr) hbx).mono fun st' h ↦ h.imp_right .inl
   · have ho : BitVec.ofNat 64 off = BitVec.ofNat 64 off' := L0.finish.scr.trans C.cold.loader.scratch.symm
     replace C := C.withOff ho
     have hwr : ∀ q, ColdWr (c.σ0.tls 0) c.threads off line q → c.E.writes c.m0 q := fun q hq ↦ hl q (hq.imp_right (Or.imp_right (Or.imp_left fun h ↦
       scratchCell_off ho (c.σ0.tls 0) ▸ h)))
-    exact (launch_cold L0 F hs L C hoff hwr hP1.inTask hP1.clear hP1.links hbx).mono fun st' h ↦
+    exact (launch_cold L0 F hs L C hoff hwr hP1.inTask (hP1.clear hr) (hP1.links hr) hbx).mono fun st' h ↦
       .inr (.inr (h.imp_right fun ⟨P, σ1, h2028, K, h⟩ ↦ ⟨I, P, σ, σ1, line, _, tb, st1, hLa.base.at', h2028, K, h⟩))
 
 /-- **`Joins` for a family `G`** that has the context after each setup (`hcold`). -/

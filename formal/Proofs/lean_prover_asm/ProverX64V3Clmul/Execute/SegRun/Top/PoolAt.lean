@@ -14,8 +14,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.SiteMove
 
 From its entry on the call has a pool that is set up (`PoolSite`), or with two threads or more one that is not (`ColdSite`): the segments' dispatch
 sets it up. `PoolAt` is either, with what a dispatch may change of it (`PoolHeld`, `ColdWrites`). Each step of the call keeps it (`PoolAt.step`): the call's own writes, a call of the runtime, a `free` of the call's
-blocks, a call that changes the objects. `PoolAt.warm`, `SiteIn.poolAt`: with a pool that is set up it is `SiteIn`, which the cuts from the dispatch
-on have.
+blocks, a call that changes the objects. `SiteIn.poolAt`: from `SiteIn`, which the cuts from the dispatch on have.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top
@@ -34,16 +33,19 @@ def itOf [Kraken.Labels] (c : Ctx) : BitVec 64 := c.σ0.tls 0 + addrOf inTaskDtp
 def ColdWrites [Kraken.Labels] (c : Ctx) (off : Nat) (line : BitVec 64 × Nat) : Prop :=
   ∀ q, ColdWr (c.σ0.tls 0) c.threads off line q → c.E.writes c.m0 q
 
-/-- **The pool's state at a cut**, for the call's blocks `lv`, `TABLE` at `tb`, memory `d`, the runtime at `σ`. -/
+/-- **The pool's state at a cut**, for the call's blocks `lv`, `TABLE` at `tb`, memory `d`, the runtime at `σ`. Only a dispatch and the call's end use the pool
+(`pool`, `clear`, `links`), in an environment that `finish` takes (`ReadsOff`); the code between them runs in each environment. -/
 structure PoolAt [Host] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (lv : List Region) (d : DataMem) : Prop where
-  pool : (∃ P l, PoolSite c P σ l tb lv d ∧ P.tbs 0 = c.σ0.tls 0 ∧ PoolHeld c P σ l d) ∨
+  pool : ReadsOff c → (∃ P l, PoolSite c P σ l tb lv d ∧ P.tbs 0 = c.σ0.tls 0 ∧ PoolHeld c P σ l d) ∨
     ∃ I off line, ColdSite I c σ (c.σ0.tls 0) off line d ∧ ColdOff I c (c.σ0.tls 0) line tb lv ∧ ColdWrites c off line
   /-- The frame's word `64` has `IN_TASK`'s address, which `__tls_get_addr` gave before the loop. -/
   inTask : WordAt d (c.R + BitVec.ofNat 64 64) 8 (itOf c).toNat
   /-- `IN_TASK` is clear: no job of this thread runs. -/
-  clear : WordAt d (itOf c) 1 0
+  clear : ReadsOff c → WordAt d (itOf c) 1 0
   /-- A links' table with no bucket has hashbrown's static group, which no dispatch writes. -/
-  links : ExecOnce.LinksStatic d c.ma
+  links : ReadsOff c → ExecOnce.LinksStatic d c.ma
+  /-- The code adds `TOPOLOGY`'s two counts in 64 bits. -/
+  threads : c.threads < 2 ^ 64
 
 end
 
@@ -51,18 +53,12 @@ public section
 
 variable [Host] {c : Ctx} {σ σ' : RtState} {lv lv' rs : List Region} {tb tb' : Option GPowHdr} {d d' : DataMem} {it : BitVec 64}
 
-/-- With a pool that is set up, the cuts' `SiteIn`. -/
-theorem PoolAt.warm {P : PoolPlace} {l : Nat → BitVec 64 × Nat} (h : PoolAt c σ tb lv d) (hP : PoolSite c P σ l tb lv d)
-    (h0 : P.tbs 0 = c.σ0.tls 0) (hh : PoolHeld c P σ l d) : SiteIn c σ tb lv d := by
-  have e : (site c P σ l d).it = itOf c := congrArg (· + addrOf inTaskDtpoffLabel) h0
-  exact ⟨P, l, ⟨hP, e ▸ h.inTask, e ▸ h.clear⟩, fun _ ↦ hh⟩
-
 /-- **A cut after a dispatch has the pool's state.** -/
-theorem SiteIn.poolAt (h : SiteIn c σ tb lv d) (hr : ReadsOff c) (so : Sofar c σ lv tb d) (hT : 0 < c.threads) (hls : ExecOnce.LinksStatic d c.ma) : PoolAt c σ tb lv d := by
+theorem SiteIn.poolAt (h : SiteIn c σ tb lv d) (so : Sofar c σ lv tb d) (hT : 0 < c.threads) (hls : ExecOnce.LinksStatic d c.ma) : PoolAt c σ tb lv d := by
   obtain ⟨P, l, h, hh⟩ := h
   have h0 : P.tbs 0 = c.σ0.tls 0 := (h.ctx.tls 0 hT).2.2.2.2.1.symm.trans (congrFun so.threads.1 0)
   have e : (site c P σ l d).it = itOf c := congrArg (· + addrOf inTaskDtpoffLabel) h0
-  exact ⟨.inl ⟨P, l, h.toPoolSite, h0, hh hr⟩, e ▸ h.inTask, e ▸ h.clear, hls⟩
+  exact ⟨fun hr ↦ .inl ⟨P, l, h.toPoolSite, h0, hh hr⟩, e ▸ h.inTask, fun _ ↦ e ▸ h.clear, fun _ ↦ hls, Nat.lt_trans h.ctx.T59 (by decide)⟩
 
 /-- The frame's word names `IN_TASK`. -/
 theorem PoolAt.it_eq (h : PoolAt c σ tb lv d) (hs : HeadSlots c it d) : it = itOf c :=
@@ -77,15 +73,15 @@ theorem PoolAt.step (h : PoolAt c σ tb lv d) (hL : Layout c) (so : Sofar c σ l
     (hw : WordAt d' (c.R + BitVec.ofNat 64 64) 8 (itOf c).toNat) (hk : WalkMem.LinksKept c.ma d d') :
     PoolAt c σ' tb' lv' d' := by
   have hO := hL.objs_noWrap
-  refine ⟨?_, hw, ?_, h.links.kept hk⟩
-  · rcases h.pool with ⟨P, l, hP, h0⟩ | ⟨I, off, line, hC, hoff, hl⟩
+  refine ⟨fun hr ↦ ?_, hw, fun hr ↦ ?_, fun hr ↦ (h.links hr).kept hk, h.threads⟩
+  · rcases h.pool hr with ⟨P, l, hP, h0⟩ | ⟨I, off, line, hC, hoff, hl⟩
     · exact .inl ⟨P, l, hP.step so H so' hO hlv htb, h0.1, h0.2.step hP so H⟩
     · have h2 := hC.step hoff H so' hlv hL.hole fun q hq ↦ (htb q hq).imp_right fun ⟨_, _, hin, hs⟩ ↦ hs q hin
       exact .inr ⟨I, off, line, h2.1, h2.2, hl⟩
-  · rcases h.pool with ⟨P, l, hP, h0⟩ | ⟨I, off, line, hC, hoff, -⟩
+  · rcases h.pool hr with ⟨P, l, hP, h0⟩ | ⟨I, off, line, hC, hoff, -⟩
     · have e : (site c P σ l d).it = itOf c := congrArg (· + addrOf inTaskDtpoffLabel) h0.1
-      exact h.clear.of_agree fun i hi ↦ (H.needed hP so (.inl (.inr (.inl (e ▸ inRange_ofLt hi))))).1
-    · refine h.clear.of_agree fun i hi ↦ H.same _ fun h' ↦ ?_
+      exact (h.clear hr).of_agree fun i hi ↦ (H.needed hP so (.inl (.inr (.inl (e ▸ inRange_ofLt hi))))).1
+    · refine (h.clear hr).of_agree fun i hi ↦ H.same _ fun h' ↦ ?_
       have hB : ColdByte I (c.σ0.tls 0) line (itOf c + BitVec.ofNat 64 i) := .inl ⟨_, hC.it_region, inRange_ofLt hi⟩
       obtain ⟨h1, h2, h3⟩ := hC.byte hB
       rcases h' with h' | h' | h' | h' | h'
@@ -97,12 +93,13 @@ theorem PoolAt.step (h : PoolAt c σ tb lv d) (hL : Layout c) (so : Sofar c σ l
 
 /-- Fewer of the call's blocks, or in another order. -/
 theorem PoolAt.sub (h : PoolAt c σ tb lv d) (hs : ∀ b ∈ lv', b ∈ lv) : PoolAt c σ tb lv' d where
-  pool := h.pool.imp (fun ⟨P, l, hP, h0⟩ ↦ ⟨P, l, { hP with blks := fun b hb ↦ hP.blks b (hs b hb) }, h0⟩)
+  pool := fun hr ↦ (h.pool hr).imp (fun ⟨P, l, hP, h0⟩ ↦ ⟨P, l, { hP with blks := fun b hb ↦ hP.blks b (hs b hb) }, h0⟩)
     fun ⟨I, off, line, hC, hoff, hl⟩ ↦ ⟨I, off, line, hC, fun q hq ↦ ⟨fun ⟨b, hb, hin⟩ ↦ (hoff q hq).1 ⟨b,
       (List.mem_append.1 hb).elim (List.mem_append_left _) fun hb ↦ List.mem_append_right _ (hs b hb), hin⟩, (hoff q hq).2⟩, hl⟩
   inTask := h.inTask
   clear := h.clear
   links := h.links
+  threads := h.threads
 
 /-- The call's own writes. -/
 theorem PoolAt.write (h : PoolAt c σ tb lv d) (hL : Layout c) (so : Sofar c σ lv tb d) (so' : Sofar c σ lv tb d') {W : BitVec 64 → Prop}

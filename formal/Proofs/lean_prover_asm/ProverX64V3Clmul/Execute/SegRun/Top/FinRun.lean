@@ -38,7 +38,7 @@ is at `continue 'loops` with the dispatch's result, or is at `segments::run`'s e
 The premises: those of `AtFin.finish_drops`, and the C library's contracts at the tail's stack. -/
 theorem AtFin.finish_run (h : AtFin c s t yp p n es' bl own σ tb st) (hpre : EntryPre c) (hLy : Layout c)
     (S : AtSite c P σ l0 tb (bl ++ own) st.data.dmem) (S0 : PoolHeld c P σ l0 st.data.dmem) (I : FinInput c P σ l0 tb st.data.dmem)
-    (hr : ReadsOff c) (hls : ExecOnce.LinksStatic st.data.dmem c.ma) (hz : z.Fit (c.S + WalkMem.walkFrame) P.Sd)
+    (hls : ExecOnce.LinksStatic st.data.dmem c.ma) (hz : z.Fit (c.S + WalkMem.walkFrame) P.Sd)
     {kt kc ka kd ks kk ko kr kg kE kR kF : Nat} (hp : NativeRustcX64.Placed Execute.SegmentsRun.code c.k)
     (hpT : NativeRustcX64.Placed Execute.ExecuteRunClosure02.code kt) (hpC : NativeRustcX64.Placed Execute.FinishClosure2Closure0.code kc)
     (hpA : NativeRustcX64.Placed Execute.RowSetAppend.code ka) (hpD : NativeRustcX64.Placed Execute.TraceRowsClosure0.code kd)
@@ -64,7 +64,7 @@ theorem AtFin.finish_run (h : AtFin c s t yp p n es' bl own σ tb st) (hpre : En
     obtain ⟨_, _, -, -, -, -, h1⟩ := hS.ready.1.1
     exact h1
   obtain ⟨_, _, hD, -⟩ := D.model
-  exact (D.run hp hLy hpre hfreeT hcpyT hdrop (Leave.dispatchCounts_of_entry hpre) (hS.poolAt hr hD.base.sofar hT0 hls')).mono fun _ h2 ↦ .inr h2
+  exact (D.run hp hLy hpre hfreeT hcpyT hdrop (Leave.dispatchCounts_of_entry hpre) (hS.poolAt hD.base.sofar hT0 hls')).mono fun _ h2 ↦ .inr h2
 
 end
 

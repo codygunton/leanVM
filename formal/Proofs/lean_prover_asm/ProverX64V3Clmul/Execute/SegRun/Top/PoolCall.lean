@@ -282,8 +282,8 @@ theorem siteW_warm {P : PoolPlace} {l : Nat → BitVec 64 × Nat} {σ : RtState}
 theorem PoolCall.rest (h : PoolCall c cell off Sd) (hf : ScratchDtpoff off) (hit : WordAt c.m0.dmem (c.σ0.tls 0 + addrOf inTaskDtpoffLabel) 1 0)
     (hls : ExecOnce.LinksStatic c.m0.dmem c.ma) :
     PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem :=
-  ⟨h.imp (fun ⟨P, l, h1, h2, h3, _, _, hw⟩ ↦ ⟨P, l, h1, h2, by rw [h3]; exact hf, fun q hq ↦ .inl ((hw q).2 (siteW_warm hq))⟩)
-    fun ⟨line, h1, h2, hw⟩ ↦ ⟨_, off, line, h1, h2, fun q hq ↦ (hw q).2 hq⟩, hit, hls⟩
+  ⟨fun _ ↦ h.imp (fun ⟨P, l, h1, h2, h3, _, _, hw⟩ ↦ ⟨P, l, h1, h2, by rw [h3]; exact hf, fun q hq ↦ .inl ((hw q).2 (siteW_warm hq))⟩)
+    fun ⟨line, h1, h2, hw⟩ ↦ ⟨_, off, line, h1, h2, fun q hq ↦ (hw q).2 hq⟩, fun _ ↦ hit, fun _ ↦ hls, h.elim (fun ⟨_, _, h1, _⟩ ↦ Nat.lt_trans h1.ctx.T59 (by decide)) fun ⟨_, h1, _⟩ ↦ h1.lt⟩
 
 end
 

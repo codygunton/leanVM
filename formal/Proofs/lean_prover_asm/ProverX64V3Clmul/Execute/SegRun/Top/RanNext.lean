@@ -76,7 +76,7 @@ theorem ran_next {tls cell ob : BitVec 64} {off Sd : Nat} (G : Lib c) (M : Merge
     exact h1
   have hp := G.placed
   let _ : ObPin := ⟨(· = ob), True⟩
-  refine (ran_ends M hp G.facts G.pre hdrop (dispatchCounts_of_entry G.pre) F.reads h hby.sizes.links (fun ob' h' ↦ BitVec.eq_of_toNat_eq (h'.2.symm.trans hob.2))
+  refine (ran_ends M hp G.facts G.pre hdrop (dispatchCounts_of_entry G.pre) h hby.sizes.links (fun ob' h' ↦ BitVec.eq_of_toNat_eq (h'.2.symm.trans hob.2))
     hsi hls).bind fun st1 h1 ↦ ?_
   rcases h1 with ⟨bl', own', σ1, tb1, -, hA, ⟨P, l, S, hh⟩, -, hls1⟩ | ⟨-, h1⟩ | h1
   · have hh1 : PoolHeld c P σ1 l st1.data.dmem := hh F.reads
@@ -88,7 +88,7 @@ theorem ran_next {tls cell ob : BitVec 64} {off Sd : Nat} (G : Lib c) (M : Merge
     rcases h2 with h2 | ⟨es2, bl2, own2, σ2, tb2, D, hS, hls2⟩
     · exact .inr (.inr h2)
     obtain ⟨_, _, hD, -⟩ := D.model
-    exact .inl ⟨t, yp, p, n, es2, bl2, own2, σ2, tb2, D, hS.poolAt F.reads hD.base.sofar (hT hS) hls2⟩
+    exact .inl ⟨t, yp, p, n, es2, bl2, own2, σ2, tb2, D, hS.poolAt hD.base.sofar (hT hS) hls2⟩
   · exact .done _ (.inr (.inl h1))
   · exact .done _ (.inr (.inr h1.atAlloc))
 

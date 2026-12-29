@@ -20,10 +20,11 @@ open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame)
 
 /-- **The pool's state**, with no fact about the call's frame: set up, or cold, and `IN_TASK` clear. -/
 structure PoolRest [Host] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (lv : List Region) (d : DataMem) : Prop where
-  pool : (∃ P l, PoolSite c P σ l tb lv d ∧ P.tbs 0 = c.σ0.tls 0 ∧ PoolHeld c P σ l d) ∨
+  pool : ReadsOff c → (∃ P l, PoolSite c P σ l tb lv d ∧ P.tbs 0 = c.σ0.tls 0 ∧ PoolHeld c P σ l d) ∨
     ∃ I off line, ColdSite I c σ (c.σ0.tls 0) off line d ∧ ColdOff I c (c.σ0.tls 0) line tb lv ∧ ColdWrites c off line
-  clear : WordAt d (itOf c) 1 0
-  links : ExecOnce.LinksStatic d c.ma
+  clear : ReadsOff c → WordAt d (itOf c) 1 0
+  links : ReadsOff c → ExecOnce.LinksStatic d c.ma
+  threads : c.threads < 2 ^ 64
 
 end
 
@@ -33,7 +34,7 @@ variable [Host] {c : Ctx} {σ σ' : RtState} {lv lv' rs : List Region} {tb tb' :
 
 /-- With the frame's word it is `PoolAt`. -/
 theorem PoolRest.poolAt (h : PoolRest c σ tb lv d) (hw : WordAt d (c.R + BitVec.ofNat 64 64) 8 (itOf c).toNat) :
-    PoolAt c σ tb lv d := ⟨h.pool, hw, h.clear, h.links⟩
+    PoolAt c σ tb lv d := ⟨h.pool, hw, h.clear, h.links, h.threads⟩
 
 /-- **The pool's state across a step** (`PoolAt.step`, without the frame's word). -/
 theorem PoolRest.step (h : PoolRest c σ tb lv d) (hL : Layout c) (so : Sofar c σ lv tb d)
@@ -43,15 +44,15 @@ theorem PoolRest.step (h : PoolRest c σ tb lv d) (hL : Layout c) (so : Sofar c 
       ∀ q, InRange b.1 b.2 q → σ.own q ∨ (d.get? q).isNone ∨ InRegions lv q) (hk : WalkMem.LinksKept c.ma d d') :
     PoolRest c σ' tb' lv' d' := by
   have hO := hL.objs_noWrap
-  refine ⟨?_, ?_, h.links.kept hk⟩
-  · rcases h.pool with ⟨P, l, hP, h0⟩ | ⟨I, off, line, hC, hoff, hl⟩
+  refine ⟨fun hr ↦ ?_, fun hr ↦ ?_, fun hr ↦ (h.links hr).kept hk, h.threads⟩
+  · rcases h.pool hr with ⟨P, l, hP, h0⟩ | ⟨I, off, line, hC, hoff, hl⟩
     · exact .inl ⟨P, l, hP.step so H so' hO hlv htb, h0.1, h0.2.step hP so H⟩
     · have h2 := hC.step hoff H so' hlv hL.hole fun q hq ↦ (htb q hq).imp_right fun ⟨_, _, hin, hs⟩ ↦ hs q hin
       exact .inr ⟨I, off, line, h2.1, h2.2, hl⟩
-  · rcases h.pool with ⟨P, l, hP, h0⟩ | ⟨I, off, line, hC, hoff, -⟩
+  · rcases h.pool hr with ⟨P, l, hP, h0⟩ | ⟨I, off, line, hC, hoff, -⟩
     · have e : (site c P σ l d).it = itOf c := congrArg (· + addrOf inTaskDtpoffLabel) h0.1
-      exact h.clear.of_agree fun i hi ↦ (H.needed hP so (.inl (.inr (.inl (e ▸ inRange_ofLt hi))))).1
-    · refine h.clear.of_agree fun i hi ↦ H.same _ fun h' ↦ ?_
+      exact (h.clear hr).of_agree fun i hi ↦ (H.needed hP so (.inl (.inr (.inl (e ▸ inRange_ofLt hi))))).1
+    · refine (h.clear hr).of_agree fun i hi ↦ H.same _ fun h' ↦ ?_
       have hB : ColdByte I (c.σ0.tls 0) line (itOf c + BitVec.ofNat 64 i) := .inl ⟨_, hC.it_region, inRange_ofLt hi⟩
       obtain ⟨h1, h2, h3⟩ := hC.byte hB
       rcases h' with h' | h' | h' | h' | h'
