@@ -42,7 +42,7 @@ NAMES = fs.PIN / "ingest/prover-names.txt"
 LIBC = fs.PKG / "ProverAsm/Runtime/LibcWitness/Code.lean"
 SIGNATURES = FORMAL / "Bridge/rustc/asm/signatures-x86_64.s"
 GEN = fs.PKG / "ProverAsm/Witness/Place"
-IMAGE = "ProverAsm.Contract.Prove.ImageLists"
+IMAGE = "ProverAsm.Contract.Prove.ImageListsAll"
 
 LIMIT = 11000          # directives in one module of functions; a longer function has a module of its own
 OWNER_FILES = 6        # the modules `Owners<k>`
