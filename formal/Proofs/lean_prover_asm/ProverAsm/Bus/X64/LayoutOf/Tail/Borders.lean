@@ -61,7 +61,7 @@ def wsK : List Write := [sp 320 (.ptr 2 0), sp 576 (.var 42), sp 768 (.var 70), 
   ppW (.var 43) (.var 44) (.var 45) (.var 46) (.var 47) (.var 48) ++ veW 336 (.var 49) (.var 50) (.var 51)
 
 /-- The columns' sizes are at ghost 90, their capacity is not 0. -/
-def wsS : List Write := wsK ++ [sp 8 (.var 90), ⟨0, 124, 4, .lit 0⟩]
+def wsS : List Write := wsK ++ [sp 8 (.var 90), ⟨0, 124, 1, .lit 0⟩]
 
 /-- Before the filter. -/
 def c763 : Cut2 := mkT [] bdA 763 768 [] [(.r12, .var 90), (.r13, .lit 210)] [] (wsS ++ sgW)

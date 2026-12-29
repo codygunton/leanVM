@@ -31,7 +31,7 @@ def ix (c : Nat) : Option Nat :=
 def lfOf (c : Nat) : Nat := ((List.range 9).filter fun i ↦ decide (ky (rootAt i) < c)).length
 
 /-- The words of the frame with the tree open; the ones that point to an open region are apart. -/
-def wsO : List Write := wsK ++ [⟨0, 124, 4, .lit 0⟩, sp 744 (.var 94), sp 752 (.var 95),
+def wsO : List Write := wsK ++ [⟨0, 124, 1, .lit 0⟩, sp 744 (.var 94), sp 752 (.var 95),
   sp 24 (.lit 1), sp 32 (.lit 108), sp 448 (.lit 1)]
 def ptrW : List Write := [sp 16 (.ptr 8 0), sp 672 (.ptr 8 0), sp 8 (.ptr 19 0)]
 
