@@ -758,6 +758,7 @@ name = "ProverAsmLayoutTablesX64"
 roots = []
 globs = ["ProverAsm.Layout.X64.Tables.+",
   "ProverAsm.Layout.X64.GPowInit.Closure",
+  "ProverAsm.Layout.X64.GPowInit.Fail", "ProverAsm.Layout.X64.GPowInit.ReserveFail", "ProverAsm.Layout.X64.GPowInit.Stops",
   "ProverAsm.Layout.X64.GPowInit.FromIter.Blk",
   "ProverAsm.Layout.X64.GPowInit.FromIter.Calls",
   "ProverAsm.Layout.X64.GPowInit.FromIter.Cuts",
