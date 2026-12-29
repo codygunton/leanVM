@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.BTree.Model
+public import ProverAsm.Bus.X64.BTree.Pick
 
 /-!
 # A `BTreeMap`'s front: its path
@@ -25,7 +25,6 @@ namespace ProverAsm.Bus.X64.BTree
 
 open NativeRustcX64 ProverAsm.Statement.Commit
 open BNode
-open ProverAsm.Bus.X64.LayoutOf.DyingNext (pick pick_zero pick_lt pick_le pick_succ_in pick_succ_next lt_total_iff)
 
 variable {T : Type} [SizeOf T] [BNode T] {G : NodeGeom}
 

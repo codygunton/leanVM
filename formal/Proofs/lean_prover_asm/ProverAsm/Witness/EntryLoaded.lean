@@ -313,6 +313,10 @@ theorem link_ok : LinkOk wImage where
     unfold NoWrap
     rw [e, nat_ofNat (by omega)]
     omega
+  below r hr := by
+    obtain ⟨A, e, -, h2, -⟩ := all_at hr
+    rw [e, nat_ofNat (by omega)]
+    omega
   got r hr := by
     obtain ⟨A, e, -, h2, h3⟩ := all_at hr
     rw [e]

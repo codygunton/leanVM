@@ -147,7 +147,8 @@ variable [Kraken.Labels]
 
 /-- **The linked addresses**: a statement on labels only.
 
-- `noWrap`, `got`: each object does not wrap around and is off the runtime's GOT slots;
+- `noWrap`, `below`, `got`: each object does not wrap around, ends strictly below `2 ^ 64` (the linked file's
+  addresses are small) and is off the runtime's GOT slots;
 - `off`: no byte that the program only reads is in a writable static;
 - `align`: the alignments;
 - `apart`: two statics are apart;
@@ -157,6 +158,7 @@ variable [Kraken.Labels]
 - `groups`: the objects of a group are pairwise apart. -/
 structure LinkOk (I : Image) : Prop where
   noWrap : ∀ r ∈ I.fixed ++ I.writable, NoWrap r.1 r.2
+  below : ∀ r ∈ I.fixed ++ I.writable, r.1.toNat + r.2 < 2 ^ 64
   got : ∀ r ∈ I.fixed ++ I.writable, GotApart r.1 r.2
   off : ∀ r ∈ I.fixed, ∀ w ∈ I.writable, ∀ q, InRange r.1 r.2 q → ¬ InRange w.1 w.2 q
   align : ∀ a ∈ I.aligns, (addrOf a.1).toNat % a.2 = 0
@@ -269,6 +271,7 @@ theorem LoadedImage.mono {I J : Image} (hs : I.Sub J) {σ : RtState} {tb : BitVe
     (h : LoadedImage J σ tb off n unit R buf cap m) : LoadedImage I σ tb off n unit R buf cap m where
   link := {
     noWrap := fun r hr => h.link.noWrap r (hs.all hr)
+    below := fun r hr => h.link.below r (hs.all hr)
     got := fun r hr => h.link.got r (hs.all hr)
     off := fun r hr w hw => h.link.off r (hs.fixed hr) w (hs.writable hw)
     align := fun a ha => h.link.align a (hs.aligns ha)

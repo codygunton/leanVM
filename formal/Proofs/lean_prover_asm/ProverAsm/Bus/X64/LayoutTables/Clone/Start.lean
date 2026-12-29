@@ -105,7 +105,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 19
       (fun q hq => by cases hq),
       fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [(.rax, 20)] []) (gC_gok _ _ _ _ _)
         (by decide +kernel) h)) (fun h => .inr (.inl h)), hdf2, hh0, σ1,
-        RtOk.of_post_rt hk1 hpost hrt1, ?_⟩
+        RtOk.of_post_rt hk1 hpost hal.2.2 hrt1, ?_⟩
     · have hr4 : r < 4 := by
         have := regions_lt (B := entry.toCut) hr
         simpa [entry, Cut2.entryGot, Cut2.entry, Cut.entry, syms, gotLabs] using this

@@ -126,11 +126,15 @@ def layoutJumps : List (Label × List Label) :=
       ".LLayoutValueColumn_29", ".LLayoutValueColumn_29", ".LLayoutValueColumn_29", ".LLayoutValueColumn_29",
       ".LLayoutValueColumn_26", ".LLayoutValueColumn_29", ".LLayoutValueColumn_9"])]
 
+/-- The two constants of the program that `format_inner` reads (`FmtConstsAt`): the decimal digits and the start of
+`String`'s `fmt::Write` table. -/
+def fmtConstTables : List (Label × List UInt8) := [(fmtDigitsLabel, fmtDigits), (strWriteVtLabel, strWriteVtBytes)]
+
 /-- **The objects of `layoutImage` that no other list has.** -/
 def layoutExtra : Image where
   tables := countSlices
   parts := sliceTables.flatMap sliceLens
-  reads := sliceTables.map fun t ↦ (t.1, 16 * t.2.length)
+  reads := sliceTables.map (fun t ↦ (t.1, 16 * t.2.length)) ++ countVtables.map fun v ↦ (v.1, 56)
   aligns := sliceTables.map fun t ↦ (t.1, 8)
   slots := sliceTables.flatMap sliceSlots ++
     countVtables.map fun v ↦ (v.1, 32, v.2)
@@ -143,7 +147,7 @@ def layoutOwn : List (Label × List UInt8) := layoutOfConsts ++ offsetCoordsCons
 def layoutImage : Image where
   tables := countSlices ++ (layoutOwn ++ (layoutOfData ++ (Keccak.keccakFTables ++ (clmulRodata ++ (layoutConsts ++
     (squareRodata ++ (stateDerivedRodata ++ (flushesRodata ++ (flushesArithRodata ++ (tablesRodata ++
-      stackPools))))))))))
+      (stackPools ++ fmtConstTables)))))))))))
   parts := layoutExtra.parts
   reads := layoutExtra.reads
   aligns := layoutExtra.aligns ++ [(".LCPI327_2", 32), (".LCPI327_5", 16), (".LCPI469_0", 32)]
@@ -233,6 +237,10 @@ theorem ImageRead.offStack (h : ImageRead I σ S areas m) (hS : StackOk m S) {r 
     omega
   omega
 
+theorem ImageRead.below (h : ImageRead I σ S areas m) {r : BitVec 64 × Nat} (hr : r ∈ I.fixed) :
+    r.1.toNat + r.2 < 2 ^ 64 :=
+  h.link.below r (List.mem_append_left _ hr)
+
 theorem ImageRead.notOwn (h : ImageRead I σ S areas m) {r : BitVec 64 × Nat} (hr : r ∈ I.fixed) :
     ∀ i < r.2, ¬ σ.own (r.1 + BitVec.ofNat 64 i) := fun _ hi ↦ (h.off r hr _ (inRange_base hi)).1
 
@@ -295,7 +303,7 @@ omit [Kraken.Labels]
 variable {t : Label × List (Label × Nat)}
 
 theorem slice_read (ht : t ∈ sliceTables) : (t.1, 16 * t.2.length) ∈ layoutImage.reads :=
-  List.mem_map_of_mem (f := fun t : Label × List (Label × Nat) ↦ (t.1, 16 * t.2.length)) ht
+  List.mem_append_left _ (List.mem_map_of_mem (f := fun t : Label × List (Label × Nat) ↦ (t.1, 16 * t.2.length)) ht)
 
 theorem slice_align (ht : t ∈ sliceTables) : (t.1, 8) ∈ layoutImage.aligns :=
   List.mem_append_left _ (List.mem_map_of_mem (f := fun t : Label × List (Label × Nat) ↦ (t.1, 8)) ht)
@@ -331,8 +339,9 @@ omit [Kraken.Labels] in
 theorem layoutImage_rodata : clmulRodata ⊆ layoutImage.tables ∧ squareRodata ⊆ layoutImage.tables ∧
     stateDerivedRodata ⊆ layoutImage.tables ∧ flushesRodata ⊆ layoutImage.tables ∧
     flushesArithRodata ⊆ layoutImage.tables ∧ tablesRodata ⊆ layoutImage.tables ∧
-    layoutConsts ⊆ layoutImage.tables ∧ stackPools ⊆ layoutImage.tables := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> intro t ht <;> unfold layoutImage <;> simp only [List.mem_append] <;>
+    layoutConsts ⊆ layoutImage.tables ∧ stackPools ⊆ layoutImage.tables ∧ Keccak.keccakFTables ⊆ layoutImage.tables ∧
+    fmtConstTables ⊆ layoutImage.tables := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> intro t ht <;> unfold layoutImage <;> simp only [List.mem_append] <;>
     simp only [ht, true_or, or_true]
 
 /-- `tables`' constants `1` and `g`. -/
@@ -361,7 +370,7 @@ theorem ImageRead.constsAt (h : ImageRead layoutImage σ S areas m) (hS : StackO
 /-- `stack_offsets`' constant pools. -/
 theorem ImageRead.poolsAt (h : ImageRead layoutImage σ S areas m) (hS : StackOk m S) (hg : GotSlots σ m.dmem)
     (ha : ∀ a ∈ areas, NoWrap a.1 a.2 ∧ 0 < a.2) : PoolsAt σ S areas m := by
-  have hsub := layoutImage_rodata.2.2.2.2.2.2.2
+  have hsub := layoutImage_rodata.2.2.2.2.2.2.2.1
   have hlen : ∀ p ∈ poolWords, (usizes p.2).length = 8 * p.2.length ∧ 0 < p.2.length ∧ ∀ n ∈ p.2, n < 2 ^ 64 := by
     decide +kernel
   have hbyte : ∀ p ∈ poolWords, ∀ i < p.2.length, ∀ j < 8,
@@ -406,7 +415,7 @@ theorem tablesPre_of_image {rt : Runtime} (hrt : RtPre rt S σ m) (hal : (rspOf 
     (hmap : Mapped m.dmem (reg m .rdi) 24) (hreg : Regions σ m S [(reg m .rdi, 24)]) (hdf : m.df = false)
     (h : ImageRead layoutImage σ S [(reg m .rdi, 24)] m) : TablesPre rt S σ m := by
   have hS := hrt.1
-  obtain ⟨s1, s2, s3, s4, s5, s6, -, -⟩ := layoutImage_rodata
+  obtain ⟨s1, s2, s3, s4, s5, s6, -, -, s9, s10⟩ := layoutImage_rodata
   have p1 : ∀ t ∈ clmulRodata ++ squareRodata ++ tablesRodata ++ (stateDerivedRodata ++ flushesRodata ++
       flushesArithRodata), 0 < t.2.length := by decide +kernel
   have hap := fun {a b : List (Label × List UInt8)} (h1 : a ⊆ layoutImage.tables) (h2 : b ⊆ layoutImage.tables) ↦
@@ -431,6 +440,27 @@ theorem tablesPre_of_image {rt : Runtime} (hrt : RtPre rt S σ m) (hal : (rspOf 
       rw [Statement.Commit.off, BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.sub_add_cancel]
     rw [e]
     exact inRange_base (by omega)
+  have hrdiNW : NoWrap (reg m .rdi) 24 := (hreg.1 _ List.mem_cons_self).1.1
+  have hrdiMem : ((reg m .rdi), 24) ∈ [(reg m .rdi, 24)] := List.mem_singleton_self _
+  have hsymm : ∀ {a b : BitVec 64} {n k : Nat}, Apart a n b k → Apart b k a n := fun {a b n k} h' ↦ by
+    unfold Apart at h' ⊢
+    omega
+  have p9 : ∀ t ∈ Keccak.keccakFTables, 0 < t.2.length := by decide +kernel
+  have p10 : ∀ t ∈ fmtConstTables, 0 < t.2.length := by
+    intro t ht
+    simp only [fmtConstTables, List.mem_cons, List.not_mem_nil, or_false] at ht
+    rcases ht with rfl | rfl
+    · exact Nat.lt_of_lt_of_eq (by decide) fmtDigits_length.symm
+    · exact Nat.lt_of_lt_of_eq (by decide) strWriteVtBytes_length.symm
+  have mk : keccakHeadLabel ∈ sliceTables.map Prod.fst := List.mem_map_of_mem (f := Prod.fst) m0
+  have hjm : (valueColumnJtLabel, valueColumnArms) ∈ layoutImage.jumps := by
+    unfold layoutImage layoutJumps
+    decide +kernel
+  have hjr := mem_fixed_jump hjm
+  have hlen : 4 * valueColumnArms.length = 156 := by decide
+  rw [hlen] at hjr
+  have hfd : (fmtDigitsLabel, fmtDigits) ∈ fmtConstTables := List.mem_cons_self
+  have hfw : (strWriteVtLabel, strWriteVtBytes) ∈ fmtConstTables := List.mem_cons_of_mem _ List.mem_cons_self
   refine ⟨hrt, hal, hret, hmap, hreg, hdf, h.constsAt hS fun a ha ↦ ?_,
     h.tablesAt hS (hap s1 s2) fun t ht ↦ p1 t (List.mem_append_left _ (List.mem_append_left _ ht)),
     h.tables_notOwn (hap s1 s2),
@@ -439,9 +469,28 @@ theorem tablesPre_of_image {rt : Runtime} (hrt : RtPre rt S σ m) (hal : (rspOf 
     h.tablesAt hS (hap (hap s3 s4) s5) fun t ht ↦ p1 t (List.mem_append_right _ ht),
     h.tables_notOwn (hap (hap s3 s4) s5), hrf m2,
     hrf m3, hrf m4,
-    hrf m5⟩
-  obtain rfl := List.mem_singleton.mp ha
-  exact ⟨(hreg.1 _ List.mem_cons_self).1.1, show 0 < 24 by decide⟩
+    hrf m5, fun t ht ↦ hsymm (h.apartArea (mem_fixed_table (s6 ht))
+      (p1 t (List.mem_append_left _ (List.mem_append_right _ ht))) hrdiMem hrdiNW (by decide)),
+    hsymm (h.apartArea (mem_fixed_read (slice_read m0)) (Nat.mul_pos (by decide) (hsl _ m0).1) hrdiMem hrdiNW
+      (by decide)),
+    h.below (mem_fixed_read (slice_read m0)),
+    h.tablesAt hS s9 p9, h.tables_notOwn s9,
+    ⟨⟨h.map _ hjr, h.noWrap hjr, (h.offStack hS hjr (by decide)).2⟩, fun j hj ↦ ?_⟩,
+    fun i hi ↦ h.notOwn hjr i hi, ?_, ?_⟩
+  · obtain rfl := List.mem_singleton.mp ha
+    exact ⟨(hreg.1 _ List.mem_cons_self).1.1, show 0 < 24 by decide⟩
+  · obtain ⟨v, hv, e⟩ := h.file.jump _ hjm j (by rw [← hlen] at *; omega)
+    refine ⟨v, hv, ?_⟩
+    rw [e]
+    simp [List.getD_eq_getElem?_getD, show j < valueColumnArms.length by omega]
+  · exact FmtConstsAt.of_bytes (h.file.table _ (s10 hfd)).1.1 (h.file.table _ (s10 hfw)).1.1
+  · intro r hr
+    simp only [fmtConstRegions, List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl
+    · exact ⟨fmtDigits_length ▸ (h.tablesAt hS s10 p10 _ hfd).2, fmtDigits_length ▸
+        h.tables_notOwn s10 _ hfd⟩
+    · exact ⟨strWriteVtBytes_length ▸ (h.tablesAt hS s10 p10 _ hfw).2, strWriteVtBytes_length ▸
+        h.tables_notOwn s10 _ hfw⟩
 
 end
 
