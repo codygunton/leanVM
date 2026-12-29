@@ -66,7 +66,7 @@ abbrev σCount : List (Nat × Sym) := [(18, .bin .add .W64 (.load 1 232 8) (.lit
 
 /-- **The first half's store** at lane `4 c`, from `join1`, to `obs1`. -/
 theorem store1_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSpec)
-    (hR : ReserveSpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
+    {W : MachineState → Prop} (hH : HCall W c k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At k c.m0 frameSize join1 (X c) (Pj c c.sponge c.h1) g st) {cc : Nat}
     (hcc : (g 18).toNat = cc) {S : SState} {st' : MachineState}
     (hm : Match (join1.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + obs1.i))
@@ -74,7 +74,7 @@ theorem store1_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexS
     (hfw : ∀ j < 240, findWrite 1 j S.mem =
       NativeRustcProverX64.Transcript.Observe.stored (.bin .add .W64 (.load 1 232 8) (.lit 1))
         (.var 19) (.var 20) (.lit 0) cc j) :
-    Eventually (step1 Host.exe) (Done c) st' := by
+    Eventually (step1 Host.exe) (DoneW W c) st' := by
   have hlim : writesWithin S lim0 = true := by
     simp only [edgeOk, Bool.and_eq_true] at hok
     exact hok.2
@@ -90,16 +90,16 @@ theorem store1_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexS
     simp only [BinOp.apply, low_W64, ext_W64]
     rw [hcount, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
     omega
-  exact obs1_spec hp he hD hR (hA.next (B := obs1) hm hpc (σ := σCount) (p := 3) (lim := lim0) hok
+  exact obs1_spec hp he hD hH (hA.next (B := obs1) hm hpc (σ := σCount) (p := 3) (lim := lim0) hok
     (fresh_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
     (fun a h => h.elim id fun h => lim0_X he rfl hA h) ⟨hfs, by rw [h18]; exact hlen, hl, hfine,
       hm.df.trans hdf⟩)
 
 /-- **From `join1`**: the bound check passes, the first half is stored at lane `4 c`, `obs1`. -/
 theorem join1_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSpec)
-    (hR : ReserveSpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
+    {W : MachineState → Prop} (hH : HCall W c k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At k c.m0 frameSize join1 (X c) (Pj c c.sponge c.h1) g st) :
-    Eventually (step1 Host.exe) (Done c) st := by
+    Eventually (step1 Host.exe) (DoneW W c) st := by
   have hc4 := hA.p.2.1
   have hsh := shl_two hc4
   refine At.walk hp hA wJoin1 (by simp [AllOf, Stop.RetOk])
@@ -128,26 +128,26 @@ theorem join1_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSp
     match cc, hc4 with
     | 0, _ =>
       exact walk_then hp wStore10 hA.wf (by simp [AllOf, Stop.RetOk]) hpc hm'
-        ⟨fun st1 ⟨hm1, _, hpc1⟩ => store1_leaf hp he hD hR hA hc hm1 hpc1 (by decide +kernel)
+        ⟨fun st1 ⟨hm1, _, hpc1⟩ => store1_leaf hp he hD hH hA hc hm1 hpc1 (by decide +kernel)
           (by decide +kernel), trivial⟩
     | 1, _ =>
       exact walk_then hp wStore11 hA.wf (by simp [AllOf, Stop.RetOk]) hpc hm'
-        ⟨fun st1 ⟨hm1, _, hpc1⟩ => store1_leaf hp he hD hR hA hc hm1 hpc1 (by decide +kernel)
+        ⟨fun st1 ⟨hm1, _, hpc1⟩ => store1_leaf hp he hD hH hA hc hm1 hpc1 (by decide +kernel)
           (by decide +kernel), trivial⟩
     | 2, _ =>
       exact walk_then hp wStore12 hA.wf (by simp [AllOf, Stop.RetOk]) hpc hm'
-        ⟨fun st1 ⟨hm1, _, hpc1⟩ => store1_leaf hp he hD hR hA hc hm1 hpc1 (by decide +kernel)
+        ⟨fun st1 ⟨hm1, _, hpc1⟩ => store1_leaf hp he hD hH hA hc hm1 hpc1 (by decide +kernel)
           (by decide +kernel), trivial⟩
     | 3, _ =>
       exact walk_then hp wStore13 hA.wf (by simp [AllOf, Stop.RetOk]) hpc hm'
-        ⟨fun st1 ⟨hm1, _, hpc1⟩ => store1_leaf hp he hD hR hA hc hm1 hpc1 (by decide +kernel)
+        ⟨fun st1 ⟨hm1, _, hpc1⟩ => store1_leaf hp he hD hH hA hc hm1 hpc1 (by decide +kernel)
           (by decide +kernel), trivial⟩
 
 /-- **After the first `duplex`**: the first half and the count, zero, reloaded, then `join1`. -/
 theorem afterDuplex1_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSpec)
-    (hR : ReserveSpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
+    {W : MachineState → Prop} (hH : HCall W c k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At k c.m0 frameSize afterDuplex1 (X c) (Pd c c.sponge) g st) :
-    Eventually (step1 Host.exe) (Done c) st := by
+    Eventually (step1 Host.exe) (DoneW W c) st := by
   obtain ⟨hfs, h4, hl, hfine, hdf⟩ := hA.p
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   refine At.walk hp hA wDuplex1 (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -155,7 +155,7 @@ theorem afterDuplex1_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : D
   have hcount : (afterDuplex1.envAt k g st.data).load 1 232 8 = BitVec.ofNat 64 0 :=
     load_count (s := duplexed c.sponge)
       (by rw [show (afterDuplex1.envAt k g st.data).base 1 = g 5 from rfl, h5]; exact hfs)
-  refine join1_spec hp he hD hR (hA.next (B := join1) hm hpc (σ := [(18, .load 1 232 8)]) (p := 3)
+  refine join1_spec hp he hD hH (hA.next (B := join1) hm hpc (σ := [(18, .load 1 232 8)]) (p := 3)
     (lim := []) (by decide +kernel) (fresh_none (by decide)) (fun q hq => by cases hq)
     (fun q hq => by cases hq) (fun a h => h.elim id fun h => (not_inLim_nil h).elim)
     ⟨⟨duplexed c.sponge, ?_, ?_, observed_duplexed h4 c.h1⟩, ?_, hl, ?_, hm.df.trans hdf⟩)
@@ -180,7 +180,7 @@ abbrev entry0 : Cut :=
 /-- **From the entry**: the tag of `ground` is zero, then with four scalars waiting the call of
 `duplex` (`afterDuplex1`), else `join1`. -/
 theorem entry_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSpec)
-    (hR : ReserveSpec c.rt c.S) : Eventually (step1 Host.exe) (Done c) ⟨c.m0, Host.addrOf k⟩ := by
+    {W : MachineState → Prop} (hH : HCall W c k) : Eventually (step1 Host.exe) (DoneW W c) ⟨c.m0, Host.addrOf k⟩ := by
   let g := fixedG c.m0 frameSize
   have hfix : Fixed c.m0 frameSize g := ⟨fixedG_reg _ _, rfl, BitVec.sub_add_cancel _ _⟩
   have h5 : g 5 = c.ps := fixedG_reg _ _ .rdi
@@ -243,7 +243,7 @@ theorem entry_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSp
     have hr1 : (entry.envAt k g c.m0).regions[1]? = some (c.ps, psSize) := by
       show some (g 5, psSize) = _
       rw [h5]
-    refine join1_spec hp he hD hR (hA.next (B := join1) hm hpc (σ := σJ) (p := 3)
+    refine join1_spec hp he hD hH (hA.next (B := join1) hm hpc (σ := σJ) (p := 3)
       (lim := [(0, 0, frameSize)]) (by decide +kernel) (fresh_none (by decide))
       (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim id fun h => lim0_X he rfl hA (inLim_of_mem (q := (0, 0, frameSize))
@@ -273,7 +273,7 @@ theorem entry_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSp
       (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) he.ps.1
       hfine0 he.df h4 (σ := σJ) (by decide +kernel) rfl (fun q hq => hq)
       fun _ => hlanes fun _ _ _ => rfl)
-      fun st2 hA2 => afterDuplex1_spec hp he hD hR hA2
+      fun st2 hA2 => afterDuplex1_spec hp he hD hH hA2
 
 end
 
@@ -283,7 +283,7 @@ theorem add_root_spec [Host] {k : Nat} (hp : Placed code k) (rt : Runtime) (S : 
   intro σ sponge proof openings h root m0 hpre
   have hl : Kraken.label! addRootSym = Host.addrOf k := hp.label (j := 0) rfl
   rw [hl]
-  exact entry_spec hp (c := ⟨⟨rt, S, σ, sponge, proof, openings, h, m0⟩, root⟩) (Entry.of hpre) hD hR
+  exact entry_spec hp (c := ⟨⟨rt, S, σ, sponge, proof, openings, h, m0⟩, root⟩) (Entry.of hpre) hD (HCall.of_spec hR)
 
 /-- **`AddRootCorrect`** on the placed code. -/
 theorem add_root_correct (k : Nat) : AddRootCorrect (fun [Host] => Placed code k) :=
