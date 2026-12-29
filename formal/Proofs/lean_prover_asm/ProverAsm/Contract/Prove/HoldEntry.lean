@@ -14,21 +14,16 @@ public meta import ProverX64V3Clmul.Shim.Start
 /-!
 # From `leanvm_prover_prove`'s entry to `cpu::prove`'s, with bytes of the caller held
 
-`entry_held`: the entry's code up to `cpu::prove`'s entry (`AtCpuProve`), for an entry with a set `H` of held bytes and
-blocks (`HoldEntry`), which are held there. A call that does not get there ends in `entry_spec`'s own `Final`. The run
-of `cpu::prove` is not here: it dispatches, so it does not leave `H` alone.
+The entry's code from `start`'s return to `cpu::prove`'s entry (`AtCpuProve`), for an entry with a set `H` of held bytes
+and blocks (`HoldEntry`), which are held there. A call that does not get there ends in `entry_spec`'s own `Final`. The
+code before, with `start`'s call, is in `HoldStarted.lean`. The run of `cpu::prove` is not here: it dispatches, so it
+does not leave `H` alone.
 
-**`start`** is a premise with three more clauses at its return (`StartSpecLive`): each live block stays live, the bytes
-of a new one are the runtime's or were unmapped, and the hole stays unmapped. With them no contract of `start` at
-another runtime is needed. `start` reads static data (`StartStatics`) that must not be the runtime's, so `H` cannot be
-held through it with `Runtime.hold`.
-
-**Why the four steps are done again.** The cuts of the entry's proof do not say which blocks are live. `Ctx.watch H Q`
+**Why the steps are done again.** The cuts of the entry's proof do not say which blocks are live. `Ctx.watch H Q`
 is the same entry with a runtime whose invariant says it: no live block but those of `H.L` has a byte of `H.F`, those of
 `H.L` are live, and the held bytes of the hole are unmapped. The steps from `start`'s return to the call of `cpu::prove`
 (`started_held`, `startOk_held`: those of `Shim/Started.lean`) run there, and each exit goes back to the entry's runtime
-(`at_base`). The first step (`entry_held`, `Shim/Main.lean`) and the call of `cpu::prove` (`prove_call`,
-`Shim/Prove.lean`) are at the entry's runtime.
+(`at_base`). The call of `cpu::prove` (`prove_call`, `Shim/Prove.lean`) is at the entry's runtime.
 -/
 
 namespace ProverAsm.Contract.Prove
@@ -246,30 +241,6 @@ section
 variable [Host] {Trace Block : Type} {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {b c : Ctx} {x : Input}
   {H : HoldSet} {Q : List HeapBlock → Prop} {R : BitVec 64 → Prop} {r : Run}
 
-/-- `start`'s postcondition with what it leaves live: `StartPostM`, and each live block is still live, the bytes of a
-new one are the runtime's or were unmapped at the call, and the hole is left alone. -/
-def StartPostLive (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState) (x : Input) (m m' : MachineData) : Prop :=
-  let res := reg m .rdi; let outp := reg m .rdx
-  ∃ σ', (RtPostW rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange (at' outp 16) 16 p ∨ (fun _ ↦ False) p) m m' ∧
-      m'.df = false ∧ OutputWritten m'.dmem outp 0 0 ∧ StartPost PR x outp res σ m σ' m'.dmem) ∧ KeepsLive σ σ' ∧
-    (∀ l ∈ σ'.live, l ∈ σ.live ∨ ∀ i < l.2, σ.own (l.1 + BitVec.ofNat 64 i) ∨
-      (m.dmem.get? (l.1 + BitVec.ofNat 64 i)).isNone) ∧ HoleKept m m'
-
-/-- **`start`'s contract with what it leaves live.** -/
-def StartSpecLive (PR : ProgramRepr) (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ x R buf cap, SpecOrAlloc (Kraken.label! startLabel) (StartPre rt S (fun _ ↦ False) σ x R buf cap)
-    (StartPostLive PR rt S σ x)
-
-/-- **The hypotheses of the entry that holds `H`**: `Hyps` without the contracts of the code from
-`cpu::prove` on, with `start`'s as `StartSpecLive`, and `H`'s place at the entry. -/
-structure HeldHyps (PR : ProgramRepr) (b : Ctx) (H : HoldSet) (x : Input) (R : BitVec 64 → Prop) : Prop where
-  he : EntryHyp b x R
-  off : HoldEntry b H R
-  hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k
-  hstart : StartSpecLive PR b.rt b.S
-  hfree : FreeSpec b.rt b.S
-  hdrop : ProgramDropSpec PR b.rt b.S
-
 /-- **What the steps after `start`'s call need**, at an entry that holds `H`: nothing of `start`. -/
 structure HeldStarted (PR : ProgramRepr) (b : Ctx) (H : HoldSet) (x : Input) (R : BitVec 64 → Prop) : Prop where
   he : EntryBase b x R
@@ -277,9 +248,6 @@ structure HeldStarted (PR : ProgramRepr) (b : Ctx) (H : HoldSet) (x : Input) (R 
   hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k
   hfree : FreeSpec b.rt b.S
   hdrop : ProgramDropSpec PR b.rt b.S
-
-theorem HeldHyps.started (G : HeldHyps PR b H x R) : HeldStarted PR b H x R :=
-  ⟨G.he.toEntryBase, G.off, G.hp, G.hfree, G.hdrop⟩
 
 /-- **The arguments of `cpu::prove`'s call** in the frame of the entry `b`: the result, the program and the public
 input. -/
@@ -724,181 +692,10 @@ theorem started_held (hc : c = b.watch H Q) (G : HeldStarted PR b H x R) {g : Na
     rw [gOf_nil] at hstep
     exact (startOk_held hc G hstep).mono fun _ h ↦ h.imp_left fun h ↦ ⟨h, h0⟩
 
-/-- **`leanvm_prover_prove` from its entry to the call of `cpu::prove`, with `H` held there**; or to its return with an
-error of `start` or of the rate and the buffer; or to an allocation failure. -/
-theorem entry_held (G : HeldHyps PR c H x R) :
-    Eventually (step1 Host.exe) (fun st ↦ AtCpuProve H (fun _ ↦ True) PR c x st ∨ Final C c x st)
-      ⟨c.m0, Host.addrOf c.k⟩ := by
-  have he := G.he.toEntryBase
-  have hA := (entry_at he).toRel (rel := rtRel c.σ₀.own)
-  refine At2.walk G.hp hA wEntry ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
-  have hA0 : entry.rs[0]? = some (17, frameSize + 8) := rfl
-  have hfs : frameSize = 912 := rfl
-  have := he.rsp
-  have hbt := Ctx.base_toNat he
-  obtain ⟨hstk, hinv, hla, -, hgot, -⟩ := G.he.rt
-  have hn0 : RtNow c c.σ₀ c.m0.dmem := ⟨hinv, hla, hgot, fun _ h ↦ .inl h⟩
-  have hrt0 : Rt c [] c.m0.dmem c.m0.dmem := ⟨c.σ₀, hn0, List.nodup_nil, fun _ h ↦ by cases h⟩
-  obtain ⟨-, hk1, hsame⟩ := leaf_rt he rfl hA hm (lim := [(0, 0, frameSize)]) (by heavy_decide)
-    rfl hrt0
-  have hb0 : (entry.envAt c.k (gE c) c.m0).regions[0]? = some (c.base, frameSize + 8) :=
-    base0 hA0 hA.fixed c.m0 _
-  -- The leaf writes the frame only.
-  have hframe : ∀ p, ¬ InRange (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) p →
-      s1.data.dmem.get? p = c.m0.dmem.get? p := fun p hp ↦ hsame p fun ⟨q, hq, b, sz, hb, h1, h2⟩ ↦ by
-    simp only [List.mem_singleton] at hq
-    subst hq
-    dsimp only at hb h1 h2
-    rw [hb0, Option.some.injEq, Prod.mk.injEq] at hb
-    obtain ⟨rfl, -⟩ := hb
-    have hs := stack_toNat he
-    exact hp (by rw [inRange_iff (by omega)]; omega)
-  have hn1 : RtNow c c.σ₀ s1.data.dmem := hn0.frame (hm.kept_ro hA.wf) fun a hne ↦
-    (steady_lim he rfl hA.fixed (lim := [(0, 0, frameSize)]) rfl
-      (Classical.byContradiction fun h ↦ hne (hsame a h))).calm
-  have hrsp1 : rspOf s1.data = c.base := by
-    rw [show c.base = c.base + BitVec.ofNat 64 0 by simp]
-    exact leaf_ptr0 hA0 hA.fixed hm (by heavy_decide)
-  have hrdi : reg s1.data .rdi = c.res := leaf_ptr0 hA0 hA.fixed hm (by heavy_decide)
-  have hrsi : reg s1.data .rsi = c.inp := by
-    rw [show reg s1.data .rsi = _ from hm.regs .rsi (.ptr 1 0) (by heavy_decide)]
-    show (entry.envAt c.k (gE c) c.m0).base 1 + BitVec.ofInt 64 0 = _
-    rw [Env.base_eq (b := c.inp) (n := 192) (by rw [show (entry.envAt c.k (gE c) c.m0).regions =
-      entry.regions (gE c) from rfl, entry_regions]; rfl)]
-    simp
-  have hb2 : (entry.envAt c.k (gE c) c.m0).base 2 = c.outp :=
-    Env.base_eq (base2 rfl hA.fixed c.m0 _)
-  have hrdx : reg s1.data .rdx = c.outp := by
-    rw [show reg s1.data .rdx = _ from hm.regs .rdx (.ptr 2 0) (by heavy_decide)]
-    show (entry.envAt c.k (gE c) c.m0).base 2 + BitVec.ofInt 64 0 = _
-    rw [hb2]
-    simp
-  have hdf1 : s1.data.df = false := hm.df.trans he.df
-  obtain ⟨⟨hsi, hso, -, -, -, -, -, -, -, -⟩, hnwS, hnwi, hnwo, -, -⟩ := objs_apart he
-  have hres : ∀ p, InRange c.res 296 p →
-      InRange (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) p :=
-    fun p h ↦ stack_of_frame he (o := 48) (n := 296) (by omega) h
-  have hscr : ∀ p, scratchRet s1.data c.S p →
-      InRange (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) p := fun p h ↦ by
-    unfold scratchRet at h
-    rw [hrsp1] at h
-    have hs := stack_toNat he
-    rw [inRange_iff (by omega)] at h ⊢
-    omega
-  -- The held bytes of the hole are still unmapped at the call.
-  have hh1 : ∀ q, H.F q → InHole q → (s1.data.dmem.get? q).isNone := fun q hq hh ↦ by
-    rw [hframe q fun hx ↦ G.off.objs.range (b := (c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8))
-      (by simp [Ctx.callObjs]) q hq hx]
-    exact G.off.held.isNone hq hh
-  have hpre : StartPre c.rt c.S (fun _ ↦ False) c.σ₀ x R c.buf c.cap s1.data := by
-    refine ⟨rtpre_of he hn1 hk1 hrsp1, hdf1, ?_, ?_, fun q hq ↦ ?_, ?_, ?_, ?_, fun p hp ↦ ?_, ?_,
-      fun _ h ↦ h.elim⟩
-    · rw [hrsi]
-      exact InputAt.congr he.input fun p hp ↦ hframe p (he.areas p hp).2.2.1
-    · rw [hrdx]
-      refine OutputAt.congr he.output (hm.kept_ro hA.wf) fun i hi ↦ hframe _ ?_
-      exact not_inRange_of_apart (Apart.symm' hso) hnwo hnwS (by omega)
-    · rw [hrdi, hrdx] at hq
-      simp only [List.mem_cons, List.mem_nil_iff, or_false] at hq
-      rcases hq with rfl | rfl
-      · exact callerObj_frame he hn1 hk1 hrsp1 (o := 48) (n := 296) (by omega) (by omega)
-          (by omega) _ (List.mem_singleton_self _)
-      · refine ⟨fun i hi ↦ hk1.getRt (held_outp he hi).2.1 (held_outp he hi).1,
-          he.noWrap (c.outp, 32) (by simp [Ctx.objs]),
-          fun i hi ↦ ⟨fun h ↦ (held_outp he hi).not_fresh (hn1.2.2.2 _ h), fun h ↦ ?_⟩⟩
-        exact not_inRange_of_apart (Apart.symm' hso) hnwo hnwS hi (hscr _ h)
-    · rw [hrdi, hrdx]
-      exact apart_frame he (o := 48) (n := 296) (by omega) (by omega) hso
-    · -- The slot lies in the stack, apart from the GOT slots.
-      rw [hrdi]
-      exact fun l hl i hi h ↦ he.gotApart _ objs_stack l hl i hi (hres _ h)
-    · rw [hrdx]
-      exact he.gotApart (c.outp, 32) (by simp [Ctx.objs])
-    · obtain ⟨h1, -, h3, h4⟩ := he.areas p hp
-      rw [hrdi, hrdx]
-      exact ⟨h4, fun h ↦ h3 (hscr p h), fun h ↦ h3 (hres p h), h1⟩
-    · -- The read-only data: apart from the whole stack at the entry, kept by the frame's writes.
-      rw [hrdi, hrdx]
-      refine G.he.statics.frame hframe (fun p hp ↦ hscr p hp) fun o' ho' p hp ↦ ?_
-      simp only [List.mem_cons, List.mem_nil_iff, or_false] at ho'
-      rcases ho' with rfl | rfl
-      · exact .inl (hres p hp)
-      · exact .inr ⟨(c.outp, 32), by simp [Ctx.objs], hp⟩
-  -- The call.
-  have hfx' : ∀ d, Fixed c.m0 frameSize (gC [] [] resS (entry.envAt c.k (gE c) c.m0) d) :=
-    fun d ↦ ⟨fun r ↦ (gC_low _ d (by cases r <;> decide)).trans (hA.fixed.regs r), hA.fixed.ret,
-      hA.fixed.base⟩
-  refine Eventually.bind (At2.callS (Stp := AtAllocFailure) (H' := NoH) hA hm hpc
-    (Pc := StartPre c.rt c.S (fun _ ↦ False) c.σ₀ x R c.buf c.cap)
-    (Qc := StartPostLive PR c.rt c.S c.σ₀ x)
-    (G.hstart c.σ₀ x R c.buf c.cap) hpre rfl (σ := []) (res := []) (resM := resS) (p := 6)
-    (lim := [(0, 0, frameSize)]) (clim := [(0, 48, 344), (2, 16, 32)]) (cp := [])
-    (Rc := Rc c c.σ₀ (fun _ ↦ False) s1.data) (B := started) (P' := QStartedLive PR c H (fun _ ↦ True) x)
-    (by heavy_decide) ?_) fun s2 h ↦ ?_
-  · intro s2 hq
-    obtain ⟨σ', ⟨⟨hrp, hown'⟩, hdf2, hout2, hpost⟩, hkl, hnl, hhk⟩ := hq
-    rw [hrdi, hrdx] at hrp hpost
-    rw [hrdx] at hout2
-    have hn2 : RtNow c σ' s2.data.dmem := rtNow_post hrp hn1.2.2.2 hk1 fun a ha _ hns hsome ↦ by
-      rcases hown' a ha with h | h
-      · exact absurd h hns
-      · rw [Option.isNone_iff_eq_none.mp h] at hsome
-        cases hsome
-    have hzero : ∀ o, (o = 16 ∨ o = 24) → WordAt (fun _ ↦ True) s2.data.dmem (at' c.outp o) 0 →
-        word s2.data.dmem ((entry.envAt c.k (gE c) c.m0).base 2 + BitVec.ofNat 64 o) = 0#64 :=
-      fun o _ hw ↦ by
-        rw [hb2]
-        have hmap : Mapped s2.data.dmem (c.outp + BitVec.ofNat 64 o) 8 := fun i hi ↦ by
-          rw [hw.2.1 i (by simp [leBytes]; omega)]
-          rfl
-        rw [word_eq hmap, natAt_wordOf hw]
-    refine ⟨callEff_rt he rfl rfl hA hrp hn1.2.2.2 hk1 hrsp1 (G := fun _ ↦ False)
-        (fun a h ↦ .inl ?_) (fun _ h ↦ h.elim) (fun r' b n h6 hr' ↦ absurd (regions_lt hr') (by
-          show ¬ r' < 6
-          omega)),
-      fun _ hcd ↦ (List.not_mem_nil hcd).elim, fresh2_none (by decide),
-      fun _ hq ↦ (List.not_mem_nil hq).elim,
-      by rw [show started.bounds = [alignFactAt 0 344 16] from rfl]; exact align344 he rfl (hfx' _),
-      fun a h ↦ .inl (covered_all (ex := exOf [] resS) (gC_gok _ _ _ _ _) (by heavy_decide)
-        (h.elim id False.elim)),
-      hdf2, hzero 16 (.inl rfl) hout2.1, hzero 24 (.inr rfl) hout2.2, c.σ₀, s1.data, σ', hn1.2.2.2,
-      hk1, hn2, hpost,
-      ⟨⟨fun l hl ↦ hkl l (G.off.held.hid l hl).1, fun l hl hL i hi hq ↦ ?_,
-        hrp.2.2.2.2.2.2.1.trans G.off.held.threads.1, hrp.2.2.2.2.2.2.2.trans G.off.held.threads.2⟩, trivial⟩,
-      fun q hq hh ↦ hhk q hh (hh1 q hq hh)⟩
-    -- The call's writes: the slot and the output's `length` and `fault_pc`.
-    · rcases h with h | h | h
-      · refine ⟨(0, 48, 344), by simp, c.base, frameSize + 8, hb0, ?_⟩
-        unfold Ctx.res at h
-        rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega),
-          toNat_add_ofNat _ _ (by omega)] at h
-        dsimp only
-        constructor <;> omega
-      · refine ⟨(2, 16, 32), by simp, c.outp, 32, base2 rfl hA.fixed c.m0 _, ?_⟩
-        unfold NoWrap at hnwo
-        rw [at', inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega),
-          toNat_add_ofNat _ _ (by omega)] at h
-        dsimp only
-        constructor <;> omega
-      · exact h.elim
-    -- A block live after the call has no held byte.
-    · have hl' := hl
-      rcases hnl l hl with hl | hl
-      · exact G.off.held.vis l hl hL i hi hq
-      · have hm := (hn2.2.1.2.2 l hl').1 i hi
-        by_cases hh : InHole (l.1 + BitVec.ofNat 64 i)
-        · exact isNone_not_some (hhk _ hh (hh1 _ hq hh)) hm
-        · rcases hl i hi with hx | hx
-          · exact G.off.held.own _ hq hh hx
-          · exact isNone_not_some hx (hk1.getRt (G.off.held.own _ hq hh) (G.off.held.isSome hq hh))
-  · rcases h with h | h
-    · exact (started_held rfl G.started (at_watch h rfl h.p.hole (h.p.watch G.off))).mono fun _ h ↦ h.imp_left And.left
-    · exact .done _ (.inr (.inr h))
-
 end
 
 end
 
-#guard_axioms entry_held
+#guard_axioms started_held
 
 end ProverAsm.Contract.Prove

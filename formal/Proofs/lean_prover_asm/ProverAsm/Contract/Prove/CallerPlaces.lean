@@ -23,7 +23,8 @@ apart and off the GOT, and no live block has a byte of them or of the call's sta
 **`prove_to_execution_k`**: from Prove's entry to `prove_execution`'s with all of these, `TABLES` built and `TOPOLOGY`
 detected.
 
-**Open.** `RunSizes`: bounds on the program's length and on the run's, for the executor's walk.
+`RunSizes` has the bounds on the program's length and on the run's. `runSizes_of` (`RunSizesOf.lean`) proves them from
+what is known of the run.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage

@@ -254,6 +254,10 @@ def objs [Kraken.Labels] (c : Ctx) : List (BitVec 64 × Nat) :=
   [(c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8), (c.inp, 192), (c.outp, 32), (c.jt, 20),
     (c.buf, c.cap)]
 
+/-- **The objects that the entry and its callees write**: the stack, the output's struct and its buffer. -/
+def written [Kraken.Labels] (c : Ctx) : List (BitVec 64 × Nat) :=
+  [(c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8), (c.outp, 32), (c.buf, c.cap)]
+
 end Ctx
 
 /-- **The entry's state for the code after `start`'s call**: `EntryHyp` without the runtime's invariant and the data
@@ -270,10 +274,10 @@ structure EntryBase [Host] (c : Ctx) (x : Input) (R : BitVec 64 → Prop) : Prop
   apart : c.objs.Pairwise fun o o' ↦ Apart o.1 o.2 o'.1 o'.2
   notOwn : ∀ o ∈ c.objs, ∀ i < o.2, ¬ c.σ₀.own (o.1 + BitVec.ofNat 64 i)
   gotApart : ∀ o ∈ c.objs, GotApart o.1 o.2
-  /-- The hint map drop's jump table `.LJTI11_0` placed, apart from the entry's objects, none of
+  /-- The hint map drop's jump table `.LJTI11_0` placed, apart from the objects written, none of
   the runtime's memory nor of its GOT slots. -/
   hintsJt : HintsJtAt c.m0.dmem
-  hintsJtApart : ∀ o ∈ c.objs, Apart o.1 o.2 c.hjt 64
+  hintsJtApart : ∀ o ∈ c.written, Apart o.1 o.2 c.hjt 64
   hintsJtOwn : ∀ i < 64, ¬ c.σ₀.own (c.hjt + BitVec.ofNat 64 i)
   hintsJtGot : GotApart c.hjt 64
   areas : ∀ p, R p → ¬ InRange c.outp 32 p ∧ ¬ InRange c.buf c.cap p ∧
@@ -290,9 +294,9 @@ memory nor of its GOT slots; the input's areas `R` apart from the output, the bu
 the runtime's memory. -/
 structure EntryHyp [Host] (c : Ctx) (x : Input) (R : BitVec 64 → Prop) : Prop extends EntryBase c x R where
   rt : RtPre c.rt c.S c.σ₀ c.m0
-  /-- The read-only data `start`'s callees read, apart from the entry's objects and the stack
+  /-- The read-only data `start`'s callees read, apart from the objects written and the stack
   (the frame and the callees' `S` bytes below it). -/
-  statics : StartStatics c.σ₀ c.m0.dmem (c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8) c.objs
+  statics : StartStatics c.σ₀ c.m0.dmem (c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8) c.written
 
 end
 

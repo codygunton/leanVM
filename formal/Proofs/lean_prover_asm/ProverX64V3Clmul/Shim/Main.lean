@@ -370,7 +370,8 @@ theorem entry_final (G : Hyps PR C c x R) :
       rcases hq with rfl | rfl
       · exact callerObj_frame he hn1 hk1 hrsp1 (o := 48) (n := 296) (by omega) (by omega)
           (by omega) _ (List.mem_singleton_self _)
-      · refine ⟨fun i hi ↦ hk1.getRt (held_outp he hi).2.1 (held_outp he hi).1, he.noWrap (c.outp, 32) (by simp [Ctx.objs]),
+      · refine ⟨fun i hi ↦ hk1.getRt (held_outp he hi).2.1 (held_outp he hi).1,
+          he.noWrap (c.outp, 32) (by simp [Ctx.objs]),
           fun i hi ↦ ⟨fun h ↦ (held_outp he hi).not_fresh (hn1.2.2.2 _ h), fun h ↦ ?_⟩⟩
         exact not_inRange_of_apart (Apart.symm' hso) hnwo hnwS hi (hscr _ h)
     · rw [hrdi, hrdx]
@@ -389,7 +390,7 @@ theorem entry_final (G : Hyps PR C c x R) :
       simp only [List.mem_cons, List.mem_nil_iff, or_false] at ho'
       rcases ho' with rfl | rfl
       · exact .inl (hres p hp)
-      · exact .inr ⟨(c.outp, 32), by simp [Ctx.objs], hp⟩
+      · exact .inr ⟨(c.outp, 32), by simp [Ctx.written], hp⟩
   -- The call.
   have hfx' : ∀ d, Fixed c.m0 frameSize (gC [] [] resS (entry.envAt c.k (gE c) c.m0) d) :=
     fun d ↦ ⟨fun r ↦ (gC_low _ d (by cases r <;> decide)).trans (hA.fixed.regs r), hA.fixed.ret,

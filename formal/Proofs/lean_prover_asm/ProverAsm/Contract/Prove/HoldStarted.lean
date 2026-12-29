@@ -323,12 +323,12 @@ theorem entry_started {PR : ProgramRepr} (he : EntryHyp b x R)
     rw [inRange_iff (by omega)] at h ⊢
     omega
   have hobj : ∀ o' ∈ [(b.res, 296), (b.outp, 32)], ∀ p, InRange o'.1 o'.2 p →
-      InRange (b.base - BitVec.ofNat 64 b.S) (b.S + frameSize + 8) p ∨ ∃ o ∈ b.objs, InRange o.1 o.2 p := by
+      InRange (b.base - BitVec.ofNat 64 b.S) (b.S + frameSize + 8) p ∨ ∃ o ∈ b.written, InRange o.1 o.2 p := by
     intro o' ho' p hp
     simp only [List.mem_cons, List.mem_nil_iff, or_false] at ho'
     rcases ho' with rfl | rfl
     · exact .inl (hres p hp)
-    · exact .inr ⟨(b.outp, 32), by simp [Ctx.objs], hp⟩
+    · exact .inr ⟨(b.outp, 32), by simp [Ctx.written], hp⟩
   have hpre0 : StartPre b.rt b.S (fun _ ↦ False) b.σ₀ x R b.buf b.cap s1.data := by
     refine ⟨rtpre_of he' hn1 hk1 hrsp1, hdf1, ?_, ?_, fun q hq ↦ ?_, ?_, ?_, ?_, fun p hp ↦ ?_, ?_,
       fun _ h ↦ h.elim⟩
@@ -822,9 +822,10 @@ theorem tables_written [Kraken.Labels] {i : Nat} (hi : i < 56) :
 that this call built; and `TABLES` is built. Else the call returns with an error of the input, or an allocation fails
 (`FinalK`).
 
-`he` to `hcall` are the legal call's, as in `prove_to_cpu_prove`. `hstart`: `start`'s contract. `hpath`: std's path
-error is
-not at the address `0`. `hkeys`, `hRm`: the ready state's memory has no byte of `KEYS`, and the input's areas are data
+`he` to `hcall` are the legal call's: `EntryHyp`; the loaded image; the hole; the ready state that the process or an
+earlier call left; its memory `M`, safe and data memory, with `TABLE`, built or not (`ReadyCall`). `hcall`: the shared
+memory and its blocks are off the call's objects. `hstart`: `start`'s contract. `hpath`: std's path error is not at the
+address `0`. `hkeys`, `hRm`: the ready state's memory has no byte of `KEYS`, and the input's areas are data
 memory. `hstk`: the call's stack is off the live blocks; so it is at `cpu::prove`'s entry, where the arguments are in
 the frame (`AtSlots`). -/
 theorem prove_to_cpu_prove_k {Trace Block : Type} {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)}

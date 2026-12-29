@@ -23,7 +23,7 @@ piece before `prove_execution` and the piece to the exit together.
 **Open premises.**
 
 - The piece from Prove's entry to `prove_execution`'s, with `ReadyAt` there: `start` and `execute_with`.
-  `ReadyAt.start` takes the first from the clauses of `StartPostLive` for a statics memory `SM`, and one more: the
+  `ReadyAt.start` takes the first from the clauses of `start`'s contract for a statics memory `SM`, and one more: the
   random
   keys' statics are usable after the call. `execute_with`'s contract does not say where a new live block comes from
   (`NewLiveFrom`), nor that the hole stays unmapped.
@@ -146,7 +146,8 @@ theorem ReadyOff.step_random (h : ReadyOff σ tb cell off M m) (hs : HeapSeg Z �
     rw [← gPowBlocks_same hgp] at hin2
     refine ⟨T, pool, wp, sc, htb, hof, ProverAsm.Runtime.PoolReady.of_agree_lines hp hthr hla (fun i hi q hq => ?_)
       (fun q hq _ => ?_) (fun i hi h0 hl => ?_) (fun b hb hx => ?_) (fun q hq ho => ?_) (fun b hb => ?_),
-      fun h2 => (hpl h2).of_mem hthr fun p => (ProverX64V3Clmul.Runtime.poolMem_congr_of harr p).mp, fun p hx => hin2 p ?_⟩
+      fun h2 => (hpl h2).of_mem hthr fun p => (ProverX64V3Clmul.Runtime.poolMem_congr_of harr p).mp,
+      fun p hx => hin2 p ?_⟩
     · rw [hM q (htls i hi q (.inr hq))]
       exact h.map q (htls i hi q (.inr hq))
     · rcases hq with (hq | hq | hq | hq | hq) | ⟨i, hi, hq⟩
@@ -338,7 +339,7 @@ def StartZ (S : Nat) (res w : BitVec 64) (SM : BitVec 64 → Prop) (m : MachineD
 
 /-- **The ready state over the call of `start`**, from the clauses of its contract for a statics memory `SM`: it draws a
 hash map's random keys, so it may write their statics. `hrnd`: they are usable after it, as `hashmap_random_keys` leaves
-them. `hl`, `hn`, `hh`: what the call leaves live, where a new block comes from, and the hole (`StartPostLive`). -/
+them. `hl`, `hn`, `hh`: what the call leaves live, where a new block comes from, and the hole. -/
 theorem ReadyAt.start {res w : BitVec 64} {SM : BitVec 64 → Prop} (h : ReadyAt σ tb cell off M m)
     (hp : ProverX64V3Clmul.Shim.RtPostW rt S σ σ' (fun p => InRange res 296 p ∨ InRange w 16 p ∨ SM p) m m')
     (hl : KeepsLive σ σ') (hn : ∀ l ∈ σ'.live, l ∈ σ.live ∨ ∀ i < l.2, σ.own (l.1 + BitVec.ofNat 64 i) ∨

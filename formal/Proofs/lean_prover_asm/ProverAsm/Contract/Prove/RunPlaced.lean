@@ -3,7 +3,7 @@ module
 public import ProverAsm.Contract.Prove.BuildEnds
 public import ProverAsm.Contract.Prove.LayoutEnds
 public import ProverAsm.Contract.Prove.RunCode
-public import ProverAsm.Contract.Prove.ToExecution
+public import ProverAsm.Contract.Prove.CallerPlaces
 import ProverAsm.Heavy
 
 /-!
@@ -15,7 +15,7 @@ at each place `cd` of `prove_execution`; `exists_runCode` gives such a place.
 
 | stage | here | the theorem with its own places |
 | --- | --- | --- |
-| Prove's entry to `prove_execution`'s | `prove_to_execution_run` | `prove_to_execution` |
+| Prove's entry to `prove_execution`'s | `prove_to_execution_run` | `prove_to_execution_k` |
 | `cpu::prove`'s entry to `prove_execution`'s | `cpu_prove_to_execution_run` | `cpu_prove_to_execution` |
 | `layout_of` | `LayoutCall.of_run` | `layout_cut_placed`, `front_cut` take `LayoutCall` |
 | the error exit before the build | `FrontErr.ret_run` | `FrontErr.ret` |
@@ -213,35 +213,50 @@ end
 
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop}
 
-/-- **From Prove's entry to `prove_execution`'s** (`prove_to_execution`), from the placed code. `hp` names the place
+/-- **From Prove's entry to `prove_execution`'s** (`prove_to_execution_k`), from the placed code. `hp` names the place
 where the run starts. -/
-theorem prove_to_execution_run {cd : Nat} (K : RunCode cd) {Trace Block : Type}
-    {C : Callees (EntryTypes Trace Block)} {XR : ExecRepr Trace Block}
+theorem prove_to_execution_run {cd : Nat} (K : RunCode cd) {Trace Block : Type} {C : Callees (EntryTypes Trace Block)}
+    {XR : ExecRepr Trace Block}
     {Rel : OnceRel Trace Block} {tb cell : BitVec 64} {off So Sc : Nat} {M : BitVec 64 → Prop}
-    {t : Option GPowHdr} (he : EntryHyp b x R)
+    {t : Option ProverX64V3Clmul.Hints.GPowHdr} (he : EntryHyp b x R)
     (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hh : HoleUnmapped b.m0.dmem)
     (hr : ReadyCall b.σ₀ tb cell off M t b.m0.dmem) (hs : MemSafe proveImageAll b.σ₀ M)
     (hm : ∀ p, M p → (b.m0.dmem.get? p).isSome)
     (hcw : cell = tb + addrOf workerIdDtpoffLabel) (hR : ∀ p, R p → ¬ InHole p)
     (hcall : ∀ q, HeldMem b.σ₀ (sharedMem tb M t) q → ¬ CallByte (frameSize + b.S) 1 R b.buf b.cap b.m0 q)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
-    (hstart : StartSpecLive shimRepr b.rt b.S)
-    (hfree : FreeSpec b.rt b.S) (hdrop : ProgramDropSpec shimRepr b.rt b.S) (hrun : ∀ program, OnceRuns C Rel x program)
-    (hone : ∀ σ program bl m, SharedCall shimRepr tb cell off b.σ₀ b.m0 (sharedMem tb M t) b.S σ program bl m →
-      ExecuteOnceShared (readyVocab tb cell off b.σ₀ b.m0) shimRepr Rel XR b.rt So x
-        (fun p ↦ callMine b.S m p ∨ HeldMem σ (sharedMem tb M t) p) σ m)
-    (hmc : MemcpySpec Sc) (hfree' : FreeSpec b.rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ b.S) :
+    (hstart : ProverX64V3Clmul.Shim.StartK.StartSpecK ProverAsm.Model.End.Repr.shimRepr b.rt b.S
+      (ProverAsm.Statement.TranscriptTier.InRegions (ProverX64V3Clmul.Shim.StartK.startWrites tb)) tb)
+    (hpath : addrOf hrkPathError ≠ 0)
+    (hkeys : ∀ p, M p → ¬ InRange (ProverX64V3Clmul.Shim.StartK.keysCell tb) 24 p)
+    (hRm : ∀ p, R p → (b.m0.dmem.get? p).isSome)
+    (hstk : StackOffLive b.σ₀ (b.base - BitVec.ofNat 64 b.S) (b.S + frameSize + 8))
+    (hfree : FreeSpec b.rt b.S)
+    (hdrop : ProverX64V3Clmul.Shim.ProgramDropSpec ProverAsm.Model.End.Repr.shimRepr b.rt b.S)
+    (hrun : ∀ program, OnceRuns C Rel x program)
+    (hone : ∀ σ program bl m, SharedCall ProverAsm.Model.End.Repr.shimRepr tb cell off b.σ₀ b.m0
+        (sharedMem tb (withTables M m.dmem) t) b.S σ program bl m →
+      ExecuteOnceShared (readyVocab tb cell off b.σ₀ b.m0) ProverAsm.Model.End.Repr.shimRepr Rel XR b.rt So x
+        (fun p ↦ callMine b.S m p ∨ HeldMem σ (sharedMem tb (withTables M m.dmem) t) p) σ m)
+    (hmc : MemcpySpec Sc) (hfree' : FreeSpec b.rt Sc) (hSo : So + 672 ≤ Sc)
+    (hS : Sc + 1024 ≤ b.S) :
     Eventually (step1 Host.exe) (fun st ↦ (∃ σ program bl m, StartProgram x program ∧
-        SharedCall shimRepr tb cell off b.σ₀ b.m0 (sharedMem tb M t) b.S σ program bl m ∧
-        (AtExecution C XR b.rt tb cell off b.σ₀ b.m0 (sharedMem tb M t) σ m b.S Sc x program bl x.rho st ∨
+        CpuProvePre ProverAsm.Model.End.Repr.shimRepr b.rt b.S σ x program bl x.rho m ∧
+        SharedCall ProverAsm.Model.End.Repr.shimRepr tb cell off b.σ₀ b.m0 (sharedMem tb (withTables M m.dmem) t) b.S σ
+          program bl m ∧ CallerPlaces b.S σ m ∧
+        ((AtExecution C XR b.rt tb cell off b.σ₀ b.m0 (sharedMem tb
+          (withTables M m.dmem) t) σ m b.S Sc x program bl x.rho
+            st ∧ TablesBuilt st.data.dmem) ∨
           st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ∃ σ' H',
-            CallPost b.rt b.S σ σ' (fun p ↦ InRange (reg m .rdi) 296 p ∨ HeldMem σ (sharedMem tb M t) p)
-              (fun p ↦ False ∨ HeldMem σ (sharedMem tb M t) p) m st.data ∧ st.data.df = false ∧
-            (readyVocab tb cell off b.σ₀ b.m0).Sh.At σ' st.data.dmem H')) ∨ Final C b x st)
+            CallPost b.rt b.S σ σ' (fun p ↦ InRange (reg m .rdi) 296 p ∨
+              HeldMem σ (sharedMem tb (withTables M m.dmem) t) p)
+              (fun p ↦ False ∨ HeldMem σ (sharedMem tb (withTables M m.dmem) t) p) m st.data ∧ st.data.df = false ∧
+            (readyVocab tb cell off b.σ₀ b.m0).Sh.At σ' st.data.dmem H')) ∨ FinalK C b tb x st)
       ⟨b.m0, Host.addrOf b.k⟩ :=
   let ⟨_, hp'⟩ := K.cpuProve
   let ⟨_, hpw⟩ := K.executeWith
-  prove_to_execution he himg hh hr hs hm hcw hR hcall hp hp' hpw hstart hfree hdrop hrun hone hmc hfree' hSo hS
+  prove_to_execution_k he himg hh hr hs hm hcw hR hcall hp hp' hpw hstart hpath hkeys hRm hstk hfree hdrop hrun hone hmc
+    hfree' hSo hS
 
 end
 

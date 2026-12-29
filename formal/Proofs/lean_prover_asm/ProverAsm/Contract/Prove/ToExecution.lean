@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 `cpu_prove_to_execution`: the run of `cpu::prove` up to its call of `prove_execution`,
     or to its return if `execute_with`
 gives an error. It is `cpu_prove_shared_or` with `prove_execution`'s entry (`AtExecution`) as an end of the run: no walk
-is done again. **`prove_to_execution`**: the same from Prove's entry.
+is done again. The same from Prove's entry is `prove_to_execution_k` (`CallerPlaces.lean`).
 
 `AtExecution` has what `prove_execution_to_ood_shared` asks of `cpu::prove`'s run: `SharedEntry`, and `SharedCall` at
 `cpu::prove`'s entry, which gives the image, the bytes that the run may write (`SharedCall.writes`) and the hole.
@@ -172,58 +172,9 @@ theorem cpu_prove_to_execution_built {k k' So : Nat} {R : OnceRel Trace Block}
 
 end
 
-section
-variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop}
-
-/-- **From Prove's entry to `prove_execution`'s**, cold or warm. The run ends in one of these:
-
-- `prove_execution`'s entry (`AtExecution`), in a call of `cpu::prove` from `m` with `SharedCall`;
-- `cpu::prove`'s return from that call, which is Prove's code after its call (`execute_with` gave an error);
-- `Final`: Prove returned an error of the input, or an allocation failed.
-
-`he` to `hcall` are `prove_to_cpu_prove`'s premises. `hone` is `execute_once`'s contract in each such call of
-`cpu::prove`. -/
-theorem prove_to_execution {Trace Block : Type} {C : Callees (EntryTypes Trace Block)} {XR : ExecRepr Trace Block}
-    {Rel : OnceRel Trace Block} {tb cell : BitVec 64} {off k k' So Sc : Nat} {M : BitVec 64 → Prop}
-    {t : Option GPowHdr} (he : EntryHyp b x R)
-    (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hh : HoleUnmapped b.m0.dmem)
-    (hr : ReadyCall b.σ₀ tb cell off M t b.m0.dmem) (hs : MemSafe proveImageAll b.σ₀ M)
-    (hm : ∀ p, M p → (b.m0.dmem.get? p).isSome)
-    (hcw : cell = tb + addrOf workerIdDtpoffLabel) (hR : ∀ p, R p → ¬ InHole p)
-    (hcall : ∀ q, HeldMem b.σ₀ (sharedMem tb M t) q → ¬ CallByte (frameSize + b.S) 1 R b.buf b.cap b.m0 q)
-    (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
-    (hp' : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
-    (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k') (hstart : StartSpecLive shimRepr b.rt b.S)
-    (hfree : FreeSpec b.rt b.S) (hdrop : ProgramDropSpec shimRepr b.rt b.S) (hrun : ∀ program, OnceRuns C Rel x program)
-    (hone : ∀ σ program bl m, SharedCall shimRepr tb cell off b.σ₀ b.m0 (sharedMem tb M t) b.S σ program bl m →
-      ExecuteOnceShared (readyVocab tb cell off b.σ₀ b.m0) shimRepr Rel XR b.rt So x
-        (fun p ↦ callMine b.S m p ∨ HeldMem σ (sharedMem tb M t) p) σ m)
-    (hmc : MemcpySpec Sc) (hfree' : FreeSpec b.rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ b.S) :
-    Eventually (step1 Host.exe) (fun st ↦ (∃ σ program bl m, StartProgram x program ∧
-        SharedCall shimRepr tb cell off b.σ₀ b.m0 (sharedMem tb M t) b.S σ program bl m ∧
-        (AtExecution C XR b.rt tb cell off b.σ₀ b.m0 (sharedMem tb M t) σ m b.S Sc x program bl x.rho st ∨
-          st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ∃ σ' H',
-            CallPost b.rt b.S σ σ' (fun p ↦ InRange (reg m .rdi) 296 p ∨ HeldMem σ (sharedMem tb M t) p)
-              (fun p ↦ False ∨ HeldMem σ (sharedMem tb M t) p) m st.data ∧ st.data.df = false ∧
-            (readyVocab tb cell off b.σ₀ b.m0).Sh.At σ' st.data.dmem H')) ∨ Final C b x st)
-      ⟨b.m0, Host.addrOf b.k⟩ := by
-  refine (prove_to_cpu_prove (C := C) he himg hh hr hs hm hcw hR hcall hp hstart hfree hdrop).bind fun st h ↦ ?_
-  rcases h with ⟨hpc, σ, program, bl, h1, h2, h3⟩ | h
-  · rw [show st = ⟨st.data, Kraken.label! cpuProveLabel⟩ from by rw [← hpc]]
-    refine (cpu_prove_to_execution (C := C) (XR := XR) hp' hpw h2 h3 hrun (hone σ program bl st.data h3) hmc hfree' hSo
-      hS).mono fun st' h ↦ ?_
-    rcases h with h | ⟨a, c, σ', H', h4, h5, -, h6, -⟩ | h
-    · exact .inl ⟨σ, program, bl, st.data, h1, h3, .inl h⟩
-    · exact .inl ⟨σ, program, bl, st.data, h1, h3, .inr ⟨a, c, σ', H', h4, h5, h6⟩⟩
-    · exact .inr (.inr h)
-  · exact .done _ (.inr h)
-
-end
-
 end
 
 #guard_axioms cpu_prove_to_execution
 #guard_axioms cpu_prove_to_execution_built
-#guard_axioms prove_to_execution
 
 end ProverAsm.Contract.Prove.EntryImage
