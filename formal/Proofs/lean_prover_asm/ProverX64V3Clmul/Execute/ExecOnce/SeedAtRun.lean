@@ -27,13 +27,14 @@ namespace ProverX64V3Clmul.Execute.ExecOnce
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Contract.Layout (TablesBuilt)
 open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
-open ProverAsm.Statement (Input ValidInput AtAllocFailure SliceAt)
+open ProverAsm.Statement (Input ValidInput SliceAt)
 open ProverAsm.Statement.Build.X64 (gPowTablesLabel gPowBlocks GPowTablesAt)
 open ProverAsm.Statement.TranscriptTier (Region InRegions)
 open ProverAsm.Model.Execute (Plan WalkState planNew maxCells Compiled)
 open ProverAsm.Model.End (HeapBlock ProgramRepr shimRepr_name elemsBlocks elemBlocks programBlocks)
 open ProverAsm.Model.End.Repr (shimRepr shimRepr_laws)
 open ProverX64V3Clmul.DispKit (SetupStops)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Execute.WalkMem (fixedKit rowsHeld WalkMemPre)
 open ProverX64V3Clmul.Shim (WitnessIn)
 open LeanVM.Parameters (E)
@@ -193,7 +194,7 @@ theorem seed_blocks {wb : List Region} {Sl Sw Sc k ks ke : Nat} {seg : Bool} {St
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hmf : program.decoded.mainFrame < maxCells)
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
-    (hcs : ∀ st, Cs st → Stp st) (hca : ∀ st, AtAllocFailure st → Cs st) (hst : StopsOk Cs) (hset : SetupStops Stp (rt.withBudget Sl) tb off)
+    (hcs : ∀ st, Cs st → Stp st) (hca : ∀ st, AllocAbort st → Cs st) (hst : StopsOk Cs) (hset : SetupStops Stp (rt.withBudget Sl) tb off)
     {σ : RtState} {H : BitVec 64 → Prop} {bl : List HeapBlock} {m : MachineData} {P : PoolSt}
     (h : ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 shimRepr (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
       x program bl seg m)
@@ -256,7 +257,7 @@ theorem seed_at_run {Sl Sw Sc k ks ke : Nat} {seg : Bool} {Stp Cs : MachineState
     (hb : TablesBuilt m0.dmem) (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hmf : program.decoded.mainFrame < maxCells)
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
-    (hcs : ∀ st, Cs st → Stp st) (hca : ∀ st, AtAllocFailure st → Cs st) (hst : StopsOk Cs) (hset : SetupStops Stp (rt.withBudget Sl) tb off)
+    (hcs : ∀ st, Cs st → Stp st) (hca : ∀ st, AllocAbort st → Cs st) (hst : StopsOk Cs) (hset : SetupStops Stp (rt.withBudget Sl) tb off)
     {σ : RtState} {H : BitVec 64 → Prop} {bl : List HeapBlock} {m : MachineData}
     (h : ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 shimRepr (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
       x program bl seg m) :

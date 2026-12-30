@@ -99,8 +99,8 @@ theorem once_lib (C : OnceCode) (L : LoneLib rt tb) (hb : BcmpSpec rt.budget) (h
     grow := ⟨S - Grow.growFrame, by unfold Grow.growFrame; omega, Grow.growHole_spec_alloc h7 h8 h4 ((L.calloc.plain Sh).up (by unfold Grow.growFrame; omega))
       (L.malloc.plain Sh) (L.realloc.plain Sh) (by unfold Grow.growFrame; omega)⟩ }
 
-/-- **`Plan::new`'s closure in a claim**, on each thread. -/
-theorem once_claim (C : OnceCode) {Sd : Nat} (hS : rt.budget + 656 ≤ Sd) {Stp : MachineState → Prop} (hStp : ∀ st, ProverAsm.Statement.AtAllocFailure st → Stp st)
+/-- **`Plan::new`'s closure in a claim**, on each thread. Its only stop is a failed allocation. -/
+theorem once_claim (C : OnceCode) {Sd : Nat} (hS : rt.budget + 656 ≤ Sd) {Stp : MachineState → Prop} (hStp : ∀ st, Runtime.AllocAbort st → Stp st)
     (tb' : BitVec 64) : PlanJob.ClosFn rt Sd tb' Stp := by
   obtain ⟨_, _, _, _, _, _, h⟩ := C.plan
   exact PlanJob.closureFn h hS hStp

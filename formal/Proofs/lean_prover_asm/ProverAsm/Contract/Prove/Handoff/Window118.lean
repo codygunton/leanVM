@@ -192,10 +192,11 @@ open NativeRustc.ElfWitness (Sizes FlatSec)
 
 @[expose] public section
 
-/-- **`PacketCuts`, and `RetainedCuts` for the memory `M` of the ready state at the build's start `m`** (`ReadyFrom`, from `cpu::prove`'s entry `m0`). -/
+/-- **`PacketCuts`, and `RetainedCuts` for the memory `M` of the ready state at the build's start `m`** (`ReadyFrom`, from `cpu::prove`'s entry `m0`), with what
+the build uses there beside `Entry` (`BuildRest`). -/
 def RetainedFrom [Host] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (rt : Runtime) (S k : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat)
     (x : ProverAsm.Statement.Input) (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) (cut : MachineState) : Prop :=
-  PacketCuts rt S k σ tb tlsOff x pi hold a m cut ∧
+  PacketCuts rt S k σ tb tlsOff x pi hold a m cut ∧ BuildRest S σ tb tlsOff a m ∧
     ∃ M, ReadyFrom Z σ0 m0 σ tb tlsOff M m ∧ RetainedCuts rt S k σ M tb tlsOff x pi hold a m cut
 
 end
@@ -257,7 +258,7 @@ theorem prove_execution_retained (K : RunCode cd) (L : ProveLink) (E : LayoutSec
   refine ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, κ, img, steps, hran, hrun'.mono fun st hx ↦ ?_⟩
   cases hx with
   | build d m1 σ' a runs at_ entry cut =>
-    exact .build d m1 σ' a runs at_ entry ⟨cut.2.1, cut.2.2 (he'.ready118 A.shared.image A.shared.writes at_ cut.1.image)⟩
+    exact .build d m1 σ' a runs at_ entry ⟨cut.2.1, cut.1, cut.2.2 (he'.ready118 A.shared.image A.shared.writes at_ cut.1.image)⟩
   | front err => exact .front err
   | layout d h69 stop => exact .layout d h69 stop
 

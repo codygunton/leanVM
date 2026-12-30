@@ -206,10 +206,12 @@ theorem srow_alloc (hp : NativeRustcX64.Placed Execute.TraceSrowGrowOne.code k) 
   grow_one_alloc hp rfl (srowWE.trans (rfl : _ = some [callLeaf fgSym 4 (some 16) 16])) (srowWP.trans rfl)
     (fg_alloc hpf (Nat.le_refl _)) hstp (by omega) (by decide) (by decide) (by decide) (by decide)
 
-/-- `RawVec<Vec<trace::Drow>>::grow_one` of `lean_vm_core`. -/
+/-- `RawVec<Vec<trace::Drow>>::grow_one` of `lean_vm_core`. `hstp`: for a new size in bounds the stop has an alignment in RDI. -/
 theorem drowVec_alloc (hp : NativeRustcX64.Placed Execute.TraceDrowGrowOne.code k) (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FinishGrowCore.code kf)
-    (hS : rt.budget + 128 ≤ S) (hstp : StopsAtError stop) : GrowFn rt S tb stop Execute.TraceDrowGrowOne.entryLabel 24 8 :=
-  grow_one_alloc hp rfl (drowVecWE.trans (rfl : _ = some [callLeaf fgSym 8 (some 24) 16])) (drowVecWP.trans rfl)
+    (hS : rt.budget + 128 ≤ S) (h : VecHdr) (hstp : ∀ st : MachineState, st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" →
+      (24 * max (2 * h.cap.toNat) 4 + 8 ≤ 2 ^ 63 → reg st.data .rdi ≠ 0) → stop st) :
+    AllocFn rt S tb stop 1 (Kraken.label! Execute.TraceDrowGrowOne.entryLabel) (GrowIn 24 S h) (GrowOut 24 8 h) :=
+  grow_one_alloc_fit h hp rfl (drowVecWE.trans (rfl : _ = some [callLeaf fgSym 8 (some 24) 16])) (drowVecWP.trans rfl)
     (fg_alloc hpf (Nat.le_refl _)) hstp (by omega) (by decide) (by decide) (by decide) (by decide)
 
 /-- `RawVec<trace::Drow>::grow_one` of `lean_vm_core`. -/

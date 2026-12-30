@@ -1,6 +1,9 @@
 module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.PlanJob.Closure.Hint1
+public import ProverX64V3Clmul.Runtime.AllocAbort
+-- The walk's state at the stop, whose RDI the proof reads.
+import all ProverX64V3Clmul.Execute.ExecOnce.PlanJob.Closure.Walks
 
 /-!
 # `Plan::new::{closure#0}` (x86-64): the ids' first block
@@ -345,13 +348,15 @@ theorem at_store (he : c.Entry) (hA : c.x.At k cur A P g st) {S : SState} (hm : 
     simp only [BinOp.apply, low_W64, ext_W64]
     rw [← BitVec.ofNat_mul, Nat.mul_comm]
 
-/-- **After the first `malloc`** (134): its failure stops the run. -/
-theorem go_mal (he : c.Entry) (hp : Placed code k) (hstp : ∀ st, ProverAsm.Statement.AtAllocFailure st → stop st) {r n : Nat}
+/-- **After the first `malloc`** (134): its failure stops the run, with RDI `4`. -/
+theorem go_mal (he : c.Entry) (hp : Placed code k) (hstp : ∀ st, Runtime.AllocAbort st → stop st) {r n : Nat}
     (hA : c.x.At k cur mal (P_mal c t r cur) g st) (ih : ∀ g' st2, c.x.At k cur first (P_first c t r cur) g' st2 → GO rt tb stop c n cur st2) :
     GO rt tb stop c n cur st := by
   obtain ⟨hs, h, names, pr, p, hC, h29, hN, hrl, hv, hcap⟩ := hA.at2.p
   have hz : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 39) (.var 39)) (.lit 0)).eval (mal.envAt k g st.data) = decide (g 39 = 0#64) := eval_isZero
-  refine .runs (hA.walk hp wMal ⟨rfl, trivial, trivial⟩ ⟨fun st' ⟨_, _, hpc⟩ ↦ .done _ (.inl (hstp _ ⟨_, by simp [ProverAsm.Statement.allocFailureEntries], hpc.1⟩)),
+  refine .runs (hA.walk hp wMal ⟨rfl, trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ (.inl (hstp _ (.of_raw hpc.1 (by
+      rw [show reg st'.data .rdi = _ from hm.regs .rdi (.lit 4) (by decide +kernel)]
+      exact (by decide : (4#64 : BitVec 64) ≠ 0))))),
     fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (ih (gOf [] (mal.envAt k g st.data)) st' ?_)), trivial⟩)
   have h0 := of_decide_eq_false (hz.symm.trans hc.1)
   have hw := edgeOk2_within ok_mal
