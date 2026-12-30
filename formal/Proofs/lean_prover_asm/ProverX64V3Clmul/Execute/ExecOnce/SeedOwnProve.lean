@@ -170,7 +170,8 @@ theorem prove_to_seed_own
   have hs : PublishStart (b.rt.withBudget b.rt.budget) tb off b.S x program bl0 x.rho σ0 (callMem tb M t m0.dmem) m0 := A.start
   obtain ⟨P, hP, seed⟩ := seed_at_run_elems (rt := b.rt) (Sl := b.rt.budget) (S := S) (Cs := JoinStop)
     (Stp := fun st ↦ (JoinStop st ∨ ColdStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st) ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) hpl hks hke c1 hs A.loaded A.built A.made hv
-    hser.frame B.contracts B.df henv h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ h ↦ .inl h.1) joinStop_ok (setupStops_tied fun _ h ↦ .inr h) A.pre A.own
+    hser.frame B.contracts B.df henv h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ h ↦ .inl h.1) joinStop_ok
+    (.of_setups (fun _ h ↦ .inl (.inl (.inl h.1))) (setupStops_tied fun _ h ↦ .inr h)) A.pre A.own
   refine (untie hr seed).mono fun st' ⟨h, hr'⟩ ↦ ⟨?_, hr'⟩
   rcases h with (h | h) | h
   · exact .inr (.inl h)
