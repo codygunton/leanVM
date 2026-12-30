@@ -111,7 +111,7 @@ theorem once_closed_seg {Stp Cs : MachineState → Prop} {Block : Type} {tb : Bi
     (hcs : ∀ st, Cs st → Stp st) (hca : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Cs st) (hst : StopsOk Cs) (hset : SetupStops Stp (rt.withBudget Sl) tb off)
     (hseg : SegRunAtOnce Stp (rt.withBudget Sl) tb off S0 S x program σ0 H0 m0) :
     ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
-      (pagedRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 := by
+      (pagedReprExact Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 := by
   have hR := hRC.withBudget
   have e1 : SegRun.workerFrame = 2096 := rfl
   have e2 : WalkMem.walkFrame = 2688 := rfl
@@ -141,8 +141,8 @@ theorem once_closed_in {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km 
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) :
     OnceStops (publishVocab tb off σ0 m0 m0.dmem) (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
       (pagedRepr Block) (rt.withBudget Sl) tb off (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 :=
-  fun _ _ hcs hca hst j1 hset ↦ once_closed_seg hpl hkm hcode h hs loaded hsp hv hser hRC hdk henv h1 h2 h3 hcs (fun st h ↦ hca st h.1) hst hset
-    (segRun_closed hps h hx loaded hsp hv hRC hdk h1 h2 h3 j1 hset)
+  fun _ _ hcs hca hst j1 hset ↦ (once_closed_seg hpl hkm hcode h hs loaded hsp hv hser hRC hdk henv h1 h2 h3 hcs (fun st h ↦ hca st h.1) hst hset
+    (segRun_closed hps h hx loaded hsp hv hRC hdk h1 h2 h3 j1 hset)).paged
 
 /-- **`once_closed_in` with the stops in one set** `Stp`: `j1`, `j2`, `hst`: the stops of a dispatch and of the pool's setup are the caller's. -/
 theorem once_closed {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
