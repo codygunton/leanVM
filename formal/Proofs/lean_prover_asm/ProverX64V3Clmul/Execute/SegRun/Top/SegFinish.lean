@@ -1,8 +1,8 @@
 module
 
-public import ProverX64V3Clmul.Execute.SegRun.Top.SegThrough
+public import ProverX64V3Clmul.Execute.SegRun.Top.OnceRuns
+public import ProverX64V3Clmul.Execute.SegRun.Top.SegCuts
 public import ProverX64V3Clmul.Execute.SegRun.Top.DispatchOnPath
-import all ProverX64V3Clmul.Execute.SegRun.Top.SegThrough
 import ProverX64V3Clmul.Execute.SegRun.Top.RanNext
 import ProverX64V3Clmul.Execute.SegRun.Top.RanEnds
 import ProverX64V3Clmul.Execute.SegRun.Top.FinCalls
@@ -12,12 +12,13 @@ import ProverAsm.Heavy
 /-!
 # `segments::run` through its first launch, join and `finish` to its return (x86-64)
 
-`segRun_through` goes from the workers' join to the return, and `finish_onPath` from the join to `finish`'s entry. Neither says that the return comes after that entry. Here the run goes on from
-`finish`'s entry itself:
+`segRun_cuts` goes from the entry to the first launch and the join; `segRun_libs` goes from the entry to the epilogue. Alone they do not say that the return comes after the join. Here the run goes on
+from the join itself, through `finish`'s entry:
 
 - `join_through_finish`: from the join to `finish`'s entry (3625), and *from it* to the epilogue over all later passes; or, where the model's segments or their merge fail, to the epilogue of
   this pass;
-- **`segRun_finish`**: `segRun_through` with this cut (`SegFinish`).
+- **`segRun_finish`**: from the entry the launch of the first dispatch, *from it* the join, *from it* `finish`'s entry, *from it* the return with `SegRunPostShared`; or the epilogue, with no launch
+  named before it, and from it the return; or a stop (`SegFinish`); **`segRun_through`**: this way without `finish`'s entry (`SegThrough`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top
@@ -45,6 +46,13 @@ epilogue, with no entry of `finish` named on the path. -/
 def FinishOr [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat) (f : MachineState) : Prop :=
   (Failed c p n yp ∧ AtRet c f) ∨ ∃ (es : List ProverAsm.Model.Trace.Emit) (ob : BitVec 64) (gs : List SegOut), AtFinish c s t yp p n es ob gs (topParts c) f
 
+/-- **From the state `st` in the call `c` of `segments::run`**: the launch `u` of the first dispatch; from it the workers' join `j`, in the call `c'` that goes on after the dispatch; and from the
+join a state with `Q`. Or the epilogue, with no launch named before it, and from it a state with `Q`. Each part may end in `Stop` in the place of its next state. -/
+def SegThrough [Host] (Stop : MachineState → Prop) (off : Nat) (c : Ctx) (Q : MachineState → Prop) (st : MachineState) : Prop :=
+  Eventually (step1 Host.exe) (fun u ↦ Stop u ∨ (AtRet c u ∧ Eventually (step1 Host.exe) (fun r ↦ Q r ∨ Stop r) u) ∨
+    ∃ s t yp p n, LoopBy s ∧ AtLaunch c s t yp p n u ∧ Eventually (step1 Host.exe) (fun j ↦ Stop j ∨
+      ∃ c', GoesOn c off c' ∧ JoinedCut c' s t yp p n j ∧ Eventually (step1 Host.exe) (fun r ↦ Q r ∨ Stop r) j) u) st
+
 /-- **`SegThrough` with `finish`'s entry after the join**: from the join `j` the state `f` (`FinishOr`), and from `f` a state with `Q`. -/
 def SegFinish [Host] (Stop : MachineState → Prop) (off : Nat) (c : Ctx) (Q : MachineState → Prop) (st : MachineState) : Prop :=
   Eventually (step1 Host.exe) (fun u ↦ Stop u ∨ (AtRet c u ∧ Eventually (step1 Host.exe) (fun r ↦ Q r ∨ Stop r) u) ∨
@@ -67,8 +75,25 @@ theorem SegFinish.bind {Q Q' : MachineState → Prop} (h : SegFinish Stop off c 
   exact h.mono fun u h ↦ h.imp_right (·.imp (fun ⟨h1, h2⟩ ↦ ⟨h1, go h2⟩) fun ⟨s, t, yp, p, n, h1, h2, h3⟩ ↦
     ⟨s, t, yp, p, n, h1, h2, h3.mono fun j h ↦ h.imp_right fun ⟨c', k1, k2, k3⟩ ↦ ⟨c', k1, k2, k3.mono fun f h ↦ h.imp_right fun ⟨j1, j2⟩ ↦ ⟨j1, go j2⟩⟩⟩)
 
-/-- **From the workers' join of a dispatch through `finish`'s entry to the epilogue**, over the rest of its pass and all later passes, or to a stop. The steps are those of `ran_next` and
-`after_join`. -/
+/-- The way without `finish`'s entry. -/
+theorem SegFinish.through {Q : MachineState → Prop} (h : SegFinish Stop off c Q st) : SegThrough Stop off c Q st :=
+  h.mono fun _ h ↦ h.imp_right (·.imp_right fun ⟨s, t, yp, p, n, h1, h2, h3⟩ ↦ ⟨s, t, yp, p, n, h1, h2, h3.mono fun _ h ↦ h.imp_right fun ⟨c', k1, k2, k3⟩ ↦
+    ⟨c', k1, k2, k3.bind fun _ h ↦ h.elim (fun h ↦ .done _ (.inr h)) (·.2)⟩⟩)
+
+/-- `segRun_cuts`, with the second bound that each pass keeps (`ShortBy`). -/
+private theorem cuts_short {S0 : Nat} (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : SetupStops Stop c.rt tls off) (L : CallLib c tls cell off Sd) (F : LaunchLib c off S)
+    (hpre : Leave.StartPre c) (hc : Contracts c.rt S0 tls cell off) (hS : S0 ≤ c.S) (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) (hx : LoopBy c.x0 ∧ ShortBy c.x0)
+    (herr : ∀ e, ¬ c.Run' c.x0 (.error e)) :
+    Eventually (step1 Host.exe) (fun st ↦ AtRet c st ∨ AllocAbort st ∨ ∃ s t yp p n, (LoopBy s ∧ ShortBy s) ∧ DispatchCuts Stop off c s t yp p n st) ⟨c.m0, Host.addrOf c.k⟩ := by
+  refine (segRun_all (G := (· = c)) (I := fun s ↦ LoopBy s ∧ ShortBy s) (Stop := fun st ↦ AllocAbort st ∨ ∃ s t yp p n, (LoopBy s ∧ ShortBy s) ∧ DispatchCuts Stop off c s t yp p n st)
+    (fun h ↦ h ▸ L.join) ⟨fun {c' s st} hc' hs h ↦ ?_, fun {c' s st} hc' hs h ↦ ?_⟩ (fun _ ↦ bounds_keep) rfl hpre (fun h ↦ h ▸ L.merge.memcpy) (fun h ↦ h ▸ L.drop) hc hS
+    L.finish.tls.symm hpool hx).mono fun _ h ↦ h.imp_left fun ⟨_, e, h⟩ ↦ e ▸ h
+  · exact turns_serial (G := (· = c)) (I := fun s ↦ LoopBy s ∧ ShortBy s) (fun h ↦ h ▸ L.join) (fun h ↦ h ▸ L.walk) (fun h ↦ ⟨h.1.sizes, h.2⟩)
+      (fun {c1 s1 st1} e hcont h ↦ h.elim .inl fun ⟨⟨er, he⟩, _⟩ ↦ (herr er (by subst e; exact he.run hcont)).elim) hc' hs h
+  · subst hc'
+    exact (cuts_of_ready h1 h2 L F hs.1 h).mono fun _ h ↦ .inr (.inr (h.imp_right fun ⟨t, yp, p, n, h⟩ ↦ ⟨s, t, yp, p, n, hs, h⟩))
+
+/-- **From the workers' join of a dispatch through `finish`'s entry to the epilogue**, over the rest of its pass and all later passes, or to a stop. The steps to `finish` are those of `ran_next`. -/
 theorem join_through_finish (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (R : Turns G I Stop) (hI : ∀ s, I s → LoopBy s) (hkeep : ∀ {c}, G c → PassKeeps c I)
     (hst : ∀ st, ProverAsm.Statement.AtAllocFailure st → Stop st) (hc : G c) (hs : I s) {es : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {σ : RtState}
     {tb : Option ProverX64V3Clmul.Hints.GPowHdr} {ob : BitVec 64} (h : AtRan c s t yp p n es bl own σ tb st) (hsi : SiteIn c σ tb (bl ++ own) st.data.dmem)
@@ -156,9 +181,19 @@ theorem segRun_finish {S0 : Nat} {σs : RtState} {ms : MachineData} {H : BitVec 
     obtain ⟨es, bl, own, σ, tb, ob, k1, k2, k3, k4, -⟩ := hj
     exact (join_through_finish (fun h ↦ hG h) turns (fun _ h ↦ h.1) (fun _ ↦ bounds_keep) hst hG' hs k1 k2 k3 k4).mono fun f h ↦ h.imp_right fun ⟨h5, h6⟩ ↦ ⟨h5, h6.bind fun _ h ↦ ret h⟩
 
+/-- **`segments::run` from its entry through its first dispatch to its return** with `SegRunPostShared`. `L`, `F`: the callees' contracts at the call `e`; `hE`: what `execute_once`'s call has at the
+entry; `hT`, `hk`: the tables there; `herr`: the model's run gives no error; `h1`, `h2`: the stops of a claim and of the pool's setup are in `Stop`. -/
+theorem segRun_through {S0 : Nat} {σs : RtState} {ms : MachineData} {H : BitVec 64 → Prop} {w : DataMem} (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : SetupStops Stop e.rt (e.σ0.tls 0) off)
+    (L : CallLib e (e.σ0.tls 0) cell off Sd) (F : LaunchLib e off S) (hp : Placed SegmentsRun.code e.k) (hc : Contracts e.rt S0 (e.σ0.tls 0) cell off) (hS : S0 ≤ e.S)
+    (hE : OnceEntry (fun s ↦ LoopBy s ∧ ShortBy s) cell off σs ms H e) (hT : ∀ q, TableMem e.tb0 q → HeldMem e.σ0 H q) (hk : TablesKept w e.σ0 e.m0.dmem H) (herr : ∀ er, ¬ e.Run' e.x0 (.error er)) :
+    SegThrough Stop off e (fun r ↦ r.pc = retOf e.m0 ∧ rspOf r.data = rspOf e.m0 + 8#64 ∧
+      SegRunPostShared e.K ((readyVocab (e.σ0.tls 0) cell off σs ms).tabled w).whole e.rt e.S e.σ0 H e.plan e.prog e.threads e.x0 e.es0 e.bl0 e.m0 r.data) ⟨e.m0, Host.addrOf e.k⟩ :=
+  (segRun_finish h1 h2 L F hp hc hS hE hT hk herr).through
+
 end
 
 end ProverX64V3Clmul.Execute.SegRun.Top
 
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.join_through_finish
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.segRun_finish
+#guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.segRun_through
