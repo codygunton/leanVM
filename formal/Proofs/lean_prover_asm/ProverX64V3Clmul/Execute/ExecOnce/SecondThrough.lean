@@ -58,7 +58,7 @@ theorem second_through {Stp Cs : MachineState → Prop} {Block : Type} {tb : Bit
         WalkCall K (rt.withBudget Sl) (S + 2448) r (onePlan program) x.prog (firstState x program) [] .never bl' t w ∧
         ∀ e, e.pc = retOf w.data → rspOf e.data = rspOf w.data + 8#64 → WalkMemPost K (rt.withBudget Sl) (S + 2448) r (onePlan program) x.prog (firstState x program) [] .never bl' w.data e.data →
           Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
-            ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
+            ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
               program false m st'.data) e)) ⟨m, Kraken.label! executeOnceLabel⟩ := by
   have hR := hRC.withBudget
   have e1 : SegRun.workerFrame = 2096 := rfl
@@ -115,7 +115,7 @@ theorem second_through {Stp Cs : MachineState → Prop} {Block : Type} {tb : Bit
     exact hc2.walk b hb) hdk (by omega)
   have hw := serial_walk W hser (.refl _) .never hpre
   rw [← hpc] at hw
-  exact .inr ⟨hrun, hpc, hret, _, r, bl', t, rfl, hw, fun e a1 a2 a3 ↦ (hback e a1 a2 a3).mono fun _ ⟨b1, b2, b3⟩ ↦ ⟨b1, b2, b3.paged⟩⟩
+  exact .inr ⟨hrun, hpc, hret, _, r, bl', t, rfl, hw, fun e a1 a2 a3 ↦ hback e a1 a2 a3⟩
 
 end
 
