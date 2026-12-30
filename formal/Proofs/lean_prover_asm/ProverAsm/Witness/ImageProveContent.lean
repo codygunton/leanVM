@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Witness.ImageProveFits
-public import ProverAsm.Witness.ImageContent
+public import ProverAsm.Witness.ImageSplit
 import ProverAsm.Heavy
 
 /-!
@@ -11,8 +11,9 @@ import ProverAsm.Heavy
 name the same object. So a memory with all of them exists, and `prove_fileAt` gives `FileAt proveImageAll` in it.
 
 `FROBENIUS` is taken out of the kernel's check: each table of its label is `frobeniusTables`' own, so its pieces are the
-same piece. Of the others, the check compares only pieces whose label comes twice (`checkAll`). So it evaluates no byte
-of a table that one list names, and no table is compared with itself.
+same piece. Of the others, the check compares only pieces whose label comes twice (`splitAll`). So it evaluates no byte
+of a table that one list names, and no table is compared with itself. The names of functions that the words hold are
+compared as literals (`prove_words`).
 
 `prove_covered`: the lists that `image-gen.py` writes from the assembly (`runAllObjects`, `proveAllObjects`) name each
 object
@@ -23,7 +24,7 @@ jump targets of the other lists are those of the assembly.
 namespace ProverAsm.Witness.ImageWindows
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement
-open NativeRustc.ElfWitness (labelKey)
+open NativeRustc.ElfWitness (labelKey labelKey_inj)
 open ProverAsm.Contract.Prove.EntryImage
 
 @[expose] public section
@@ -105,8 +106,11 @@ theorem frob_piece {p : Piece} (hp : p ∈ pieces proveImageAll) : p = frobPiece
 /-- The pieces that the kernel compares. -/
 def otherPieces : List Piece := (pieces proveImageAll).filter fun p ↦ labelKey p.label != frobKey
 
-/-- **The kernel's check**: two pieces of one label have the same bytes where they overlap. -/
-theorem others_check : checkAll otherPieces = true := by decide +kernel
+/-- Each word is the first one at its place. -/
+theorem prove_words : proveImageAll.slots.map (repWord proveImageAll.slots) = proveImageAll.slots := by kernel_rfl
+
+/-- **The kernel's check**: two pieces of one label have the same bytes where they overlap, or are words at one place. -/
+theorem others_split : splitAll 8 otherPieces = true := by decide +kernel
 
 /-- **All that Prove's image lists agrees.** -/
 theorem prove_consistent [Kraken.Labels] : Consistent (pieces proveImageAll) := by
@@ -119,7 +123,7 @@ theorem prove_consistent [Kraken.Labels] : Consistent (pieces proveImageAll) := 
     · exact agrees_of_key fun h => h2 h.symm
   · rcases frob_piece hq with rfl | h2
     · exact agrees_of_key h1
-    · exact consistent_of_check others_check p (ho hp h1) q (ho hq h2)
+    · exact consistent_of_split ((words_one prove_words).filter _) others_split p (ho hp h1) q (ho hq h2)
 
 /-- **`FileAt` for Prove's whole image**, in a memory with its pieces, under labels at `idxAddr proveLabels` and jump
 targets below `2 ^ 31`. -/
@@ -148,9 +152,25 @@ def writtenKeys : List Nat :=
 /-- Whether each piece's label has its number in `writtenKeys`. The numbers are computed once. -/
 def coveredBy (P : List Piece) (ks : List Nat) : Bool := P.all fun p ↦ ks.any (Nat.beq (labelKey p.label))
 
+/-- The kernel's check of `prove_covered`, on numbers only. -/
+theorem covered_split : coverSplit 8 (((pieces proveImageAll).map fun p ↦ labelKey p.label).filter fun k ↦
+    !(proveImageAll.onces.map fun o ↦ labelKey o.1).any (Nat.beq k)) writtenKeys = true := by decide +kernel
+
 /-- **The lists written from the assembly name each read-only object of the image**, but for the three. -/
 theorem prove_covered : coveredBy ((pieces proveImageAll).filter fun p ↦
-    !(proveImageAll.onces.map (·.1)).contains p.label) writtenKeys = true := by decide +kernel
+    !(proveImageAll.onces.map (·.1)).contains p.label) writtenKeys = true := by
+  refine List.all_eq_true.mpr fun p hp ↦ ?_
+  obtain ⟨hp, ho⟩ := List.mem_filter.mp hp
+  refine List.any_eq_true.mpr ⟨_, coverSplit_sound covered_split (labelKey p.label) (List.mem_filter.mpr
+    ⟨List.mem_map.mpr ⟨p, hp, rfl⟩, ?_⟩), Nat.beq_refl _⟩
+  cases hc : (proveImageAll.onces.map fun o ↦ labelKey o.1).any (Nat.beq (labelKey p.label)) with
+  | false => rfl
+  | true =>
+    obtain ⟨k, hk, e⟩ := List.any_eq_true.mp hc
+    obtain ⟨o, h1, rfl⟩ := List.mem_map.mp hk
+    have hm : p.label ∈ proveImageAll.onces.map (·.1) := labelKey_inj (Nat.eq_of_beq_eq_true e) ▸ List.mem_map.mpr ⟨o, h1, rfl⟩
+    rw [List.contains_iff_mem.mpr hm] at ho
+    cases ho
 
 end
 
