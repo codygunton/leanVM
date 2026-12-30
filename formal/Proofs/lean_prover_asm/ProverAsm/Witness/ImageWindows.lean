@@ -262,7 +262,7 @@ theorem linkOk (hP : Windows (labels I) (I.got ++ I.weak) A W G lo hi) (hF : Fit
         exact ⟨hl, inside_zero (hP.addr _ hl) (hF.tables t (ht t h))⟩
       have hS : ∀ s ∈ g.2, s.1 ∈ labels I ∧ Inside A W s.1 (addrOf s.1 + BitVec.ofNat 64 s.2, 8) := fun s h =>
         ⟨fixed_labels (hs s h).1, inside_at (hP.addr _ (fixed_labels (hs s h).1)) (hs s h).2⟩
-      refine List.pairwise_append.mpr ⟨List.pairwise_map.mpr ?_, List.pairwise_map.mpr ?_, ?_⟩
+      refine .of_pairwise (List.pairwise_append.mpr ⟨List.pairwise_map.mpr ?_, List.pairwise_map.mpr ?_, ?_⟩)
       · exact (List.pairwise_map.mp hn).imp_of_mem fun ha hb hab =>
           inside_apart hP (hT _ ha).1 (hT _ hb).1 hab (hT _ ha).2 (hT _ hb).2
       · exact (List.pairwise_map.mp hn').imp_of_mem fun ha hb hab =>

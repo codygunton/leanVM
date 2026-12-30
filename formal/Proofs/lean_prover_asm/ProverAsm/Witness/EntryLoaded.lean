@@ -353,6 +353,7 @@ theorem link_ok : LinkOk wImage where
   groups g hg := by
     obtain ⟨-, -, -, h4, h5, -, -, -, -, -, -, -⟩ := host_imgs
     obtain rfl := List.mem_singleton.mp hg
+    refine .of_pairwise ?_
     have e4 : (Kraken.label! poolNameTemplateLabel).toBitVec = 0xB080#64 := h4
     have e5 : (Kraken.label! minStackNameLabel).toBitVec = 0xB0A0#64 := h5
     have e6 := addr_off (o := 24) host_startVtable

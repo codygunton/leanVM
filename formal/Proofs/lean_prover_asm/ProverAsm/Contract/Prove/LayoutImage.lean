@@ -389,7 +389,8 @@ theorem ImageRead.poolsAt (h : ImageRead layoutImage σ S areas m) (hS : StackOk
       rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
     rw [e] at hq
     exact h.link.got _ (List.mem_append_left _ (hf p hp)) l (hgot l hl) _ hq' hq
-  · have hpw := h.link.groups (stackPools, []) List.mem_cons_self
+  · have hpw := (h.link.groups (stackPools, []) List.mem_cons_self).pairwise (List.Sublist.refl _) (List.Sublist.refl _)
+      (by decide +kernel)
     rw [List.map_nil, List.append_nil, tableRegions, stackPools, List.map_map, List.pairwise_map] at hpw
     refine hpw.imp_of_mem fun {p q} hp hq hx ↦ ?_
     simp only [Function.comp_apply, (hlen p hp).1, (hlen q hq).1] at hx

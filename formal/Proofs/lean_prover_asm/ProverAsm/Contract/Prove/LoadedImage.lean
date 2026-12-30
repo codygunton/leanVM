@@ -48,8 +48,8 @@ open ProverAsm.Statement (TableDataAt tableRegions Input InputAt OutputAt Runtim
 - `statics`: the writable statics and their sizes;
 - `onces`: the `Once` words in them, each its static and its offset;
 - `locals`: the dispatcher's thread-locals, each its `@DTPOFF` label and its size;
-- `groups`: the read-only objects that a proof needs pairwise apart, tables and relocated words. The linker can merge
-  equal constants, so this is asked of a group only. -/
+- `groups`: the read-only objects that a proof needs apart, tables and relocated words (`GroupApart`). Two tables of
+  equal bytes are not asked to be apart: the linker can put equal constants at one address. -/
 structure Image where
   tables : List (Label × List UInt8) := []
   parts : List (Label × Nat × List UInt8) := []
@@ -145,6 +145,13 @@ variable [Kraken.Labels]
 
 /-! ## What the linked file gives -/
 
+/-- **The objects of a group are apart**: two tables of different bytes, two words, and a table and a word. Two tables of
+equal bytes may be at one address, where the linker put equal constants. -/
+def GroupApart (g : List (Label × List UInt8) × List (Label × Nat)) : Prop :=
+  (g.1.Pairwise fun t t' ↦ t.2 ≠ t'.2 → Apart (addrOf t.1) t.2.length (addrOf t'.1) t'.2.length) ∧
+    (g.2.Pairwise fun s s' ↦ Apart (addrOf s.1 + BitVec.ofNat 64 s.2) 8 (addrOf s'.1 + BitVec.ofNat 64 s'.2) 8) ∧
+    ∀ t ∈ g.1, ∀ s ∈ g.2, Apart (addrOf t.1) t.2.length (addrOf s.1 + BitVec.ofNat 64 s.2) 8
+
 /-- **The linked addresses**: a statement on labels only.
 
 - `noWrap`, `got`: each object does not wrap around and is off the runtime's GOT slots;
@@ -154,7 +161,7 @@ variable [Kraken.Labels]
 - `gotOff`: a read-only object and a `tls_index` are apart from each listed GOT slot: the objects are in other sections,
   and an index has GOT entries of its own;
 - `tlsOff`: a `tls_index` is apart from the read-only objects;
-- `groups`: the objects of a group are pairwise apart. -/
+- `groups`: the objects of a group are apart (`GroupApart`). -/
 structure LinkOk (I : Image) : Prop where
   noWrap : ∀ r ∈ I.fixed ++ I.writable, NoWrap r.1 r.2
   got : ∀ r ∈ I.fixed ++ I.writable, GotApart r.1 r.2
@@ -164,9 +171,7 @@ structure LinkOk (I : Image) : Prop where
   gotOff : ∀ r ∈ I.readOnly ++ I.tls.map (fun l ↦ (addrOf l, 16)), ∀ l ∈ I.got ++ I.weak,
     Apart r.1 r.2 (gotAddr l) 8
   tlsOff : ∀ l ∈ I.tls, ∀ r ∈ I.readOnly, Apart (addrOf l) 16 r.1 r.2
-  groups : ∀ g ∈ I.groups,
-    (tableRegions g.1 ++ g.2.map fun s : Label × Nat ↦ (addrOf s.1 + BitVec.ofNat 64 s.2, 8)).Pairwise
-      fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1 r'.2
+  groups : ∀ g ∈ I.groups, GroupApart g
 
 /-- **The static bytes and the relocated words**, in the memory `d`: each table's bytes, aligned; the parts'
 bytes; each relocated word the address of its label; each entry of a jump table the distance of its target from the
@@ -237,6 +242,30 @@ structure LoadedImage (I : Image) (σ : RtState) (tb : BitVec 64) (off n unit : 
   loader : LoaderAt I off m
   held : HeldApart I σ tb n unit R buf cap m
   first : FirstState I tb m.dmem
+
+/-! ## The objects of a group -/
+
+/-- **A group whose objects are all pairwise apart** meets `GroupApart`. -/
+theorem GroupApart.of_pairwise {g : List (Label × List UInt8) × List (Label × Nat)}
+    (h : (tableRegions g.1 ++ g.2.map fun s : Label × Nat ↦ (addrOf s.1 + BitVec.ofNat 64 s.2, 8)).Pairwise
+      fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1 r'.2) : GroupApart g := by
+  obtain ⟨h1, h2, h3⟩ := List.pairwise_append.mp h
+  refine ⟨(List.pairwise_map.mp h1).imp ?_, List.pairwise_map.mp h2,
+    fun t ht s hs ↦ h3 _ (List.mem_map.mpr ⟨t, ht, rfl⟩) _ (List.mem_map.mpr ⟨s, hs, rfl⟩)⟩
+  exact fun ha _ ↦ ha
+
+/-- **Tables of a group with different bytes, and its words, are pairwise apart.** -/
+theorem GroupApart.pairwise {g : List (Label × List UInt8) × List (Label × Nat)} (h : GroupApart g)
+    {ts : List (Label × List UInt8)} {ws : List (Label × Nat)} (ht : ts.Sublist g.1) (hw : ws.Sublist g.2)
+    (hne : ts.Pairwise fun t t' ↦ t.2 ≠ t'.2) :
+    (tableRegions ts ++ ws.map fun s : Label × Nat ↦ (addrOf s.1 + BitVec.ofNat 64 s.2, 8)).Pairwise
+      fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1 r'.2 := by
+  obtain ⟨h1, h2, h3⟩ := h
+  refine List.pairwise_append.mpr ⟨List.pairwise_map.mpr ((h1.sublist ht).imp₂ (fun _ _ ha hn ↦ ha hn) hne),
+    List.pairwise_map.mpr (h2.sublist hw), fun r hr r' hr' ↦ ?_⟩
+  obtain ⟨t, hm, rfl⟩ := List.mem_map.mp hr
+  obtain ⟨s, hm', rfl⟩ := List.mem_map.mp hr'
+  exact h3 t (ht.subset hm) s (hw.subset hm')
 
 /-! ## Fewer objects -/
 

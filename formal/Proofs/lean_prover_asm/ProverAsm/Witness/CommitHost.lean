@@ -143,9 +143,7 @@ theorem image_at_two (hF : HostFacts G C) : ImageAt 2 (mC G C).dmem := by
     tab := fun t h _ => ⟨hf.table t (absorb_mem h), ht (table_fixed (absorb_mem h)),
       hl.linkOff (table_fixed (absorb_mem h))⟩
     slot := hl.linkOff (slot_fixed claim_mem)
-    apart := (hl.groups _ sinkGroup_mem).sublist (List.Sublist.append
-      ((List.sublist_append_left Contract.Commit.Merkle.absorbTables transformTables).map _)
-      (List.Sublist.cons_cons _ (List.nil_sublist _)))
+    apart := hl.sink_apart.sublist ((List.Sublist.refl _).append (.cons_cons _ (List.nil_sublist _)))
     sinkVt := fun _ hq => hl.sinkVt_off hq
     inputs := fun _ hr _ hq => hl.tables_off hr hq
     errnoWrap := ht (got_fixed errno_mem)
