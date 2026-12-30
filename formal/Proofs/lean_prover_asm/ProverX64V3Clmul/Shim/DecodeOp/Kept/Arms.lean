@@ -6,6 +6,7 @@ import ProverAsm.Heavy
 public meta import ProverX64V3Clmul.Shim.DecodeOp.Cuts
 public meta import ProverX64V3Clmul.Shim.DecodeOp.Leaf
 public meta import ProverX64V3Clmul.Shim.DecodeOp.Arms
+import all ProverX64V3Clmul.Shim.DecodeOp.Arms
 
 /-!
 # `decode_op`'s arms but `KECCAK`, with no new data memory

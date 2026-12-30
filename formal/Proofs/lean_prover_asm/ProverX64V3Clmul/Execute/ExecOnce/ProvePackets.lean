@@ -7,6 +7,7 @@ public import ProverX64V3Clmul.Execute.ExecOnce.RunsProgOf
 public import ProverAsm.Contract.Prove.Handoff.FromProve
 public import ProverAsm.Contract.Prove.PublishToExecution
 public import ProverAsm.Contract.Prove.PublishCaller
+import ProverX64V3Clmul.Execute.ExecOnce.ExecPlacedOf
 import ProverX64V3Clmul.Shim.Drop.Prog.Spec
 import ProverAsm.Heavy
 
@@ -18,7 +19,7 @@ import ProverAsm.Heavy
 ends before `prove_execution`'s entry, in one of the other ends of `PublishedEnd`. The theorem does not say that the build finishes. `prove_to_packets` takes `execute_once`'s contract at each call, and that `execute_with` returns a run of
 the input's program (`RunsProg`). Here the contract is proved at the one call that the run reaches (`once_closed_in`), and `runsProg_of_serial` gives `RunsProg`.
 
-**Open**: at Prove's entry, the linked and loaded program (`LegalCall.image`, `ExecOnlyAt`, `ExecLink`, `ProveLink`, `LayoutSecs`, the placed code) and, for a later call, that the
+**Open**: at Prove's entry, the linked and loaded program (`LegalCall.image`, `ExecOnlyAt`, `ExecLink`, `ProveLink`, `LayoutSecs`, the placed code: `ListPlaced`, `MorePlaced`, Prove and `prove_execution`) and, for a later call, that the
 memory `M` of the call before has no byte of `execOnly` (`hMx`); the library's contracts and the stacks; the contract of `start`; that `DBG_PROF` is not set; on the statement alone,
 that its executor halts (`hex`) and the facts on the replay (`ReplayFacts`, `ReplayParts`).
 -/
@@ -96,9 +97,6 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
 theorem prove_published
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
-    (c1 : OnceCode) (c2 : SegRunPlaced) (c3 : ExtraPlaced) (hpl : ∃ k, Placed ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code k)
-    (hps : ∃ k, Placed SegmentsRun.code k) (hkm : ∃ k, Placed ExecuteMemMem.code k)
-    (hvar : ∃ k, Placed ProverX64V3Clmul.Runtime.EnvVarInner.code k) (hget : ∃ k, Placed ProverX64V3Clmul.Runtime.Getenv0.code k)
     -- The linked file, and the executor's read-only objects at the entry.
     (L : ProveLink) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
@@ -114,9 +112,8 @@ theorem prove_published
   have K := runCode hl hm hcd
   obtain ⟨_, hcp⟩ := K.cpuProve
   obtain ⟨_, hcw⟩ := K.executeWith
-  obtain ⟨_, hpl⟩ := hpl
-  obtain ⟨_, hps⟩ := hps
-  obtain ⟨_, hkm⟩ := hkm
+  obtain ⟨c1, c2, c3⟩ := execCode_of_listPlaced hl
+  obtain ⟨⟨_, hpl⟩, ⟨_, hps⟩, ⟨_, hkm⟩, hvar, hget⟩ := execFns_of_listPlaced hl hm
   have b1 := B.build
   have b2 := B.once
   have hlib := contracts_up B.contracts.1 (show b.rt.budget ≤ b.S - 1024 by omega)
