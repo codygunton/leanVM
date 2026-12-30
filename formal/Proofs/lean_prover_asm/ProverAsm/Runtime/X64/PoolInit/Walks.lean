@@ -112,6 +112,8 @@ theorem wA_call : AtMallocS wA.S1 (.lit 1) (.lit 24) (.lit 1) := by unfold AtMal
 theorem wB_call : AtMallocS wB.S1 (.lit 1) (.lit 24) (.lit 1) := by unfold AtMallocS; decide +kernel
 theorem wA_rsp : wA.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
 theorem wB_rsp : wB.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
+theorem s739_rdi : s739.S0.reg .rdi = some (.lit 8) := by decide +kernel
+theorem wF_rdi : wF.S0.reg .rdi = some (.lit 8) := by decide +kernel
 
 theorem wW_mem : wW.S1.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 248, 8, .lit 0⟩, ⟨1, 16, 1, .lit 0⟩, ⟨1, 8, 4, .lit 3⟩] := by
   decide +kernel

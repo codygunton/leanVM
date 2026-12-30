@@ -3,6 +3,7 @@ module
 public import ProverAsm.Runtime.X64.PoolInit.Array
 public import ProverAsm.Runtime.X64.PoolInit.Made
 public meta import ProverAsm.Runtime.X64.PoolInit.Walks
+import ProverAsm.Runtime.X64.StopSite
 
 /-!
 # `POOL`'s closure with two threads or more (x86-64)
@@ -14,6 +15,9 @@ contracts of `malloc`, `posix_memalign` and `__tls_get_addr`.
 **Open**: `SpawnTurn`, one turn of the loop, from its head (directive `126`) to its test (`123`), starts one more thread. It
 holds the turn's own instructions, the functions a turn calls, `pthread_create` and the worker's own start. Nothing else of
 the closure is assumed.
+
+`closure_many_or`: the same with the ends in any set `E` that has those of the closure's own code (`ClosureEnds`), the turn's too
+(`SpawnTurnOr`).
 
 `SpawnInv` is the loop's invariant: `PoolMade` with the threads started so far, what the run may have written (`VT`: with
 threads, std's private statics too) and the frame's words the loop and the end read.
@@ -159,6 +163,13 @@ def SpawnTurn [Host] (rt : Runtime) (Sc : Nat) (off : Nat) (k : Nat) (tb : BitVe
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 123) ∧
       ∃ σ2 tbs', SpawnInv rt Sc σ c P tb off T m p wp (i + 1) σ2 tbs' st'.data) ∨ AtStop st') st
 
+/-- **One turn of the thread loop, its ends in `E`**: `SpawnTurn` with `E` for the stop entries. -/
+def SpawnTurnOr [Host] (rt : Runtime) (Sc off k : Nat) (tb : BitVec 64) (E : MachineState → Prop) : Prop :=
+  ∀ σ c P T m p wp, ClosurePre rt Sc σ c P T m → SpawnReady Sc σ c P tb m → ∀ i, 1 ≤ i → i < T → ∀ σ1 tbs st,
+    st.pc = Host.addrOf (k + 126) → SpawnInv rt Sc σ c P tb off T m p wp i σ1 tbs st.data →
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 123) ∧
+      ∃ σ2 tbs', SpawnInv rt Sc σ c P tb off T m p wp (i + 1) σ2 tbs' st'.data) ∨ E st') st
+
 end
 
 public section
@@ -166,6 +177,8 @@ public section
 /-! ## The walks' facts -/
 
 theorem wN_call : AtMallocS wN.S2 (.bin .add .W64 (.var 2) (.var 1)) sizeS cntS := by unfold AtMallocS; decide +kernel
+theorem wN_mem3 : covers wN.S3.mem [(0, 0, 744), (1, 0, 8)] = true := by decide +kernel
+theorem s25_mem : covers s25.S0.mem [(0, 0, 8)] = true := by decide +kernel
 theorem wN_rsp3 : wN.S3.reg .rsp = some (.ptr 0 8) := by decide +kernel
 theorem wN_rsp : wN.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
 theorem wM_mem : wM.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 248, 8, .lit 0⟩] := by decide +kernel
@@ -301,11 +314,42 @@ end Nums
 section Run
 
 variable [Host] {k : Nat} {rt : Runtime} {Sc : Nat} {σ : RtState} {c P tb : BitVec 64} {off T : Nat}
-  {m : MachineData}
+  {m : MachineData} {E : MachineState → Prop}
+
+/-- **`TOPOLOGY` still holds the count at the capacity overflow**: written were only the frame and the closure's data word. -/
+theorem cap_at (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ c P T m) (hE : ClosureEnds T P E) (hT : threadCap ≤ T)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + 25)) (hr : rspOf st.data = fb m + 8#64) (hk : Kept m.dmem st.data.dmem)
+    (hs : SameOutside m.dmem st.data.dmem (fun q ↦ InRange (fb m) 744 q ∨ InRange c 8 q)) : Eventually (step1 Host.exe) E st := by
+  have h8 := site8 h.rtp hr (kept_off hk)
+  refine StopSite.stop_call_to (d' := 26) hp s25 hpc h8 fun lf hlf ↦ ?_
+  obtain rfl := List.mem_singleton.mp hlf
+  refine ⟨_, rfl, fun st' h' hm ↦ hE.cap hT st' h' ?_⟩
+  have hwf : (StopSite.siteEnv st.data (Host.addrOf (k + 26)).toBitVec).WFRo :=
+    (Env.wf_of (env := StopSite.siteEnv st.data (Host.addrOf (k + 26)).toBitVec) ⟨⟨h8.2, by
+      show (rspOf st.data - 8#64).toNat + 8 ≤ 2 ^ 64
+      have := fb_noWrap h.rtp
+      rw [hr, BitVec.add_sub_cancel]
+      unfold NoWrap at this
+      omega⟩, trivial⟩ (List.pairwise_singleton _ _)).toWFRo
+  have h2 := same_of_covers hm hwf (L := [(0, 0, 8)]) s25_mem
+  have hag : ∀ q, InRange (addrOf topologyLabel) topoBytes q → st'.data.dmem.get? q = m.dmem.get? q := fun q hq ↦ by
+    have ho := h.tOff q hq
+    refine (h2 q fun ⟨x, hx, hin⟩ ↦ ho.1 (fb_sr0 h.rtp ?_)).trans (hs q fun hw ↦ hw.elim (fun hw ↦ ho.1 (fb_sr0 h.rtp hw)) ho.2)
+    rw [List.mem_singleton] at hx
+    subst hx
+    have e : InRange (rspOf st.data - 8#64 + BitVec.ofNat 64 0) 8 q := hin
+    rw [BitVec.add_zero, hr, BitVec.add_sub_cancel] at e
+    exact Nat.lt_of_lt_of_le e (by decide)
+  have hw : ∀ {o n v : Nat}, o + n ≤ topoBytes → o < topoBytes → WordAt m.dmem (addrOf topologyLabel + BitVec.ofNat 64 o) n v →
+      WordAt st'.data.dmem (addrOf topologyLabel + BitVec.ofNat 64 o) n v := fun h1 h3 hw ↦ hw.of_agree fun i hi ↦
+    hag _ (by rw [addr_add]; exact inRange_ofNat (by omega) (by unfold topoBytes at h1; omega))
+  obtain ⟨p, q, hwp, hwq, hw0, h1⟩ := h.topo
+  exact ⟨p, q, by simpa using hw (o := 0) (by decide) (by decide) (by simpa using hwp), hw (o := 8) (by decide) (by decide) hwq,
+    hw (o := 16) (by decide) (by decide) hw0, h1⟩
 
 /-- **From the entry to `malloc(24 T)`.** -/
-theorem to_malloc_many (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ c P T m) :
-    Eventually (step1 Host.exe) (Reach k "malloc" 35 fun d ↦ Inv rt Sc σ c P T m σ d ∧ rspOf d = fb m ∧
+theorem to_malloc_many (hp : NativeRustcX64.Placed code k) (hE : ClosureEnds T P E) (h : ClosurePre rt Sc σ c P T m) :
+    Eventually (step1 Host.exe) (Reach E k "malloc" 35 fun d ↦ Inv rt Sc σ c P T m σ d ∧ rspOf d = fb m ∧
       reg d .rdi = BitVec.ofNat 64 (24 * T) ∧ reg d .r14 = BitVec.ofNat 64 (24 * T) ∧
       reg d .r15 = BitVec.ofNat 64 T ∧ T < 2 ^ 59) ⟨m, Host.addrOf (k + 0)⟩ := by
   obtain ⟨p, q, hwp, hwq, hw0, rfl, hT1⟩ := h.topo
@@ -328,12 +372,11 @@ theorem to_malloc_many (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc
   refine Eventually.bind (walk_df hp wN hwf (by
     intro lf hlf
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
-    rcases hlf with rfl | rfl | rfl | rfl <;> first | trivial | rfl) rfl
+    rcases hlf with rfl | rfl | rfl | rfl <;> trivial) rfl
     (entry_match h (v := v) rfl rfl rfl hwp hwq hw0)) fun st ⟨lf, hlf, hh, hdf⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl | rfl | rfl
-  · exact (stop_at hp h.rtp s664 (j' := 667) (fun lf hlf ↦ by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hh.2.2
+  · exact (empty_at hp h.rtp hE (zero_of_test hh.2.1.1) hh.2.2
       ((hh.1.regs _ _ wN_rsp).trans (rsp8 rfl)) (kept_off (hh.1.kept_ro hwf))).mono fun _ h ↦ .inl h
   · -- the size is not `0`
     have h0 : (SBool.cmp .eq .W64 (.bin .and .W64 sizeS sizeS) (.lit 0)).eval (entryE k m c v) = true := hh.2.1.1
@@ -346,16 +389,31 @@ theorem to_malloc_many (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc
     obtain ⟨e1, e2, e3, e4, e5⟩ := malloc_leaf (by omega) h rfl wN_call hsum hz hc hh.1 hdf
     exact .done _ (.inr ⟨hh.2.2.1, hh.2.2.2, e1, e2, e3, e4, e5, by omega⟩)
   · -- the capacity overflows
-    exact (stop_at hp h.rtp s25 (j' := 26) (fun lf hlf ↦ by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hh.2.2
-      ((hh.1.regs _ _ wN_rsp3).trans (rsp8 rfl)) (kept_off (hh.1.kept_ro hwf))).mono fun _ h ↦ .inl h
+    have h0 : (SBool.cmp .ult .W64 (.bin .add .W64 (.var 2) (.var 1)) (.lit 384307168202282326)).eval (entryE k m c v) = false :=
+      hh.2.1.1
+    have hT : threadCap ≤ p + q := by
+      have h1 : CmpOp.apply .ult .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 q) (BitVec.ofNat 64 p))
+          (BitVec.ofNat 64 384307168202282326) = false := h0
+      rw [add_apply, ← BitVec.ofNat_add, Nat.add_comm, ult_apply, toNat_ofNat_lt hT2, toNat_ofNat_lt (by decide),
+        decide_eq_false_iff_not] at h1
+      exact Nat.le_of_not_lt h1
+    refine (cap_at hp h hE hT hh.2.2 ((hh.1.regs _ _ wN_rsp3).trans (rsp8 rfl)) (hh.1.kept_ro hwf) fun q hq ↦
+      same_of_covers hh.1 hwf wN_mem3 q fun ⟨x, hx, hin⟩ ↦ hq ?_).mono fun _ h ↦ .inl h
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+    rcases hx with rfl | rfl
+    · have e : InRange (fb m + BitVec.ofNat 64 0) 744 q := hin
+      rw [BitVec.add_zero] at e
+      exact .inl e
+    · have e : InRange (c + BitVec.ofNat 64 0) 8 q := hin
+      rw [BitVec.add_zero] at e
+      exact .inr e
 
 /-- **From `malloc`'s return with the array's block to `posix_memalign`'s call**, every worker written. -/
-theorem to_posix_many (hp : NativeRustcX64.Placed code k) (h : RtPre rt (Sc + 736) σ m) (hT2 : 2 ≤ T)
+theorem to_posix_many (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop st → E st) (h : RtPre rt (Sc + 736) σ m) (hT2 : 2 ≤ T)
     (hT : T < 2 ^ 59) {σ1 : RtState} {w : BitVec 64} {st : MachineState} (hpc : st.pc = Host.addrOf (k + 35))
     (hr : rspOf st.data = fb m + 8#64) (hi : Inv rt Sc σ c P T m σ1 st.data) (hb : Blk σ m σ1 st.data w (24 * T))
     (hax : reg st.data .rax = w) (h15 : reg st.data .r15 = BitVec.ofNat 64 T) :
-    Eventually (step1 Host.exe) (Reach k "posix_memalign" 94 fun d ↦ Inv rt Sc σ c P T m σ1 d ∧ rspOf d = fb m ∧
+    Eventually (step1 Host.exe) (Reach E k "posix_memalign" 94 fun d ↦ Inv rt Sc σ c P T m σ1 d ∧ rspOf d = fb m ∧
       reg d .rdi = fb m + BitVec.ofNat 64 248 ∧ reg d .rsi = 128#64 ∧ reg d .rdx = 640#64 ∧ reg d .rbx = w ∧
       reg d .r14 = BitVec.ofNat 64 T ∧ reg d .r15 = BitVec.ofNat 64 T ∧ Blk σ m σ1 d w (24 * T) ∧
       ∀ j < T, RowNew d.dmem w j) st := by
@@ -369,9 +427,7 @@ theorem to_posix_many (hp : NativeRustcX64.Placed code k) (h : RtPre rt (Sc + 73
     hax h15) fun st1 hst1 ↦ ?_
   rcases hst1 with ⟨hpc1, hf⟩ | ⟨hpc1, hr1, hk1⟩
   rotate_left
-  · exact (stop_at hp h s739 (j' := 743) (fun lf hlf ↦ by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc1 (hr1.trans hr)
-      fun q ho hq ↦ hk1 q (hi.fr.off q ho hq)).mono fun _ h ↦ .inl h
+  · exact (raw_at hp h hpc1 (hr1.trans hr) fun q ho hq ↦ hk1 q (hi.fr.off q ho hq)).mono fun _ h ↦ .inl (hA _ h)
   have hi1 : Inv rt Sc σ c P T m σ1 st1.data := hi.step h hf.kept hf.same (fun q hq ↦ .inr ⟨hb.new hq, by
     obtain ⟨i, hi', rfl⟩ := exists_of_inRange hq
     exact (hb.2.2 i hi').2⟩) hf.hole hf.df
@@ -433,7 +489,7 @@ theorem to_posix_many (hp : NativeRustcX64.Placed code k) (h : RtPre rt (Sc + 73
 
 /-- **From `posix_memalign`'s return with a block to the `SPAWN_HOOKS` access** (directive `114`): the pool made, no
 thread started. -/
-theorem to_tls (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ c P T m) (hT2 : 2 ≤ T)
+theorem to_tls (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop st → E st) (h : ClosurePre rt Sc σ c P T m) (hT2 : 2 ≤ T)
     (hT : T < 2 ^ 59) {σ2 : RtState} {w p : BitVec 64} {st : MachineState} (hpc : st.pc = Host.addrOf (k + 94))
     (hr : rspOf st.data = fb m + 8#64) (hi : Inv rt Sc σ c P T m σ2 st.data) (hbw : Blk σ m σ2 st.data w (24 * T))
     (hbp : Blk σ m σ2 st.data p 640) (hoff : ∀ q, InRange p 640 q → ¬ InRange w (24 * T) q)
@@ -441,7 +497,7 @@ theorem to_tls (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ c P 
     (hout : WordAt st.data.dmem (fb m + BitVec.ofNat 64 248) 8 p.toNat) (hbx : reg st.data .rbx = w)
     (h14 : reg st.data .r14 = BitVec.ofNat 64 T) (h15 : reg st.data .r15 = BitVec.ofNat 64 T)
     (hrow : ∀ j < T, RowNew st.data.dmem w j) (hal : p.toNat % 128 = 0) (tbs : Nat → BitVec 64) (off : Nat) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 114) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ E st' ∨ (st'.pc = Host.addrOf (k + 114) ∧
       rspOf st'.data = fb m + 8#64 ∧ Inv rt Sc σ c P T m σ2 st'.data ∧
       WordAt st'.data.dmem (fb m + BitVec.ofNat 64 136) 8 p.toNat ∧
       PoolMade σ m σ2 st'.data.dmem p w T 1 tbs off)) st := by
@@ -463,10 +519,8 @@ theorem to_tls (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ c P 
     · exact known_word (x := T) hi.w40 (by decide) rfl
     · exact known_word (x := p.toNat) hout (by decide) ((ptr0_eval env 1).trans (ofNat_toNat64 p).symm)
   have hstop : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 670) → rspOf st'.data = fb m + 8#64 →
-      Kept st.data.dmem st'.data.dmem → Eventually (step1 Host.exe) AtStop st' := fun st' e1 e2 e3 ↦
-    stop_at hp h.rtp s670 (j' := 674) (fun lf hlf ↦ by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) e1 e2
-      fun q ho hq ↦ e3 q (hi.fr.off q ho hq)
+      Kept st.data.dmem st'.data.dmem → Eventually (step1 Host.exe) E st' := fun st' e1 e2 e3 ↦
+    (alloc_at (j' := 674) hp h.rtp s670 rfl e1 e2 fun q ho hq ↦ e3 q (hi.fr.off q ho hq)).mono fun _ ↦ hA _
   have htest : (SBool.cmp .ult .W64 (.var 0) (.lit 2)).eval env = false := by
     show CmpOp.apply .ult .W64 (BitVec.ofNat 64 T) (BitVec.ofNat 64 2) = false
     rw [ult_apply, toNat_ofNat_lt (by omega), toNat_ofNat_lt (by decide)]
@@ -681,11 +735,11 @@ theorem loop_test (hp : NativeRustcX64.Placed code k) (h : RtPre rt (Sc + 736) �
 
 /-- **The loop** from its head with `f + 1` threads left to start. -/
 theorem spawn_loop (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ c P T m) (hT : T < 2 ^ 59)
-    (hs : SpawnReady Sc σ c P tb m) (hturn : SpawnTurn rt Sc off k tb) {p w : BitVec 64} :
+    (hs : SpawnReady Sc σ c P tb m) (hturn : SpawnTurnOr rt Sc off k tb E) {p w : BitVec 64} :
     ∀ (f i : Nat), 1 ≤ i → i + f + 1 = T → ∀ σ1 tbs (st : MachineState), st.pc = Host.addrOf (k + 126) →
       SpawnInv rt Sc σ c P tb off T m p w i σ1 tbs st.data →
       Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 616) ∧
-        ∃ σ2 tbs', SpawnInv rt Sc σ c P tb off T m p w T σ2 tbs' st'.data) ∨ AtStop st') st := by
+        ∃ σ2 tbs', SpawnInv rt Sc σ c P tb off T m p w T σ2 tbs' st'.data) ∨ E st') st := by
   intro f
   induction f with
   | zero =>
@@ -806,31 +860,31 @@ theorem finish_many (hp : NativeRustcX64.Placed code k) (hT2 : 2 ≤ T) (h : Clo
       (by rw [wZ_mem]; decide)
     rwa [BitVec.add_zero] at this
 
-/-- **`POOL`'s closure with `T ≥ 2` threads**, from the C library's contracts and one turn of the loop (`SpawnTurn`,
-open). -/
-theorem closure_many (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sc) (hpos : PosixMemalignSpec rt Sc)
-    (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr") (hturn : SpawnTurn rt Sc off k tb)
-    (hT2 : 2 ≤ T) (σ : RtState) (c P : BitVec 64) :
-    SpecOrStop (Kraken.label! poolOnceClosureLabel) (fun m ↦ ClosurePre rt Sc σ c P T m ∧ SpawnReady Sc σ c P tb m)
+/-- **`POOL`'s closure with `T ≥ 2` threads**, from the C library's contracts and one turn of the loop
+(`SpawnTurnOr`), the ends in `E`. -/
+theorem closure_many_or (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sc) (hpos : PosixMemalignSpec rt Sc)
+    (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr") (hturn : SpawnTurnOr rt Sc off k tb E)
+    (hT2 : 2 ≤ T) (σ : RtState) (c P : BitVec 64) (hE : ClosureEnds T P E) :
+    Fmt.SpecOr (step1 Host.exe) E (Kraken.label! poolOnceClosureLabel) (fun m ↦ ClosurePre rt Sc σ c P T m ∧ SpawnReady Sc σ c P tb m)
       (ClosurePostT rt Sc σ c P tb off T) := by
   intro m ⟨h, hs⟩
   rw [show poolOnceClosureLabel = entryLabel from rfl, hp.label entry_at, entry_zero]
-  refine Eventually.bind (to_malloc_many hp h) fun st1 hst1 ↦ ?_
+  refine Eventually.bind (to_malloc_many hp hE h) fun st1 hst1 ↦ ?_
   rcases hst1 with hs' | ⟨hpc1, hret1, hi1, hr1, hdi1, -, h151, hT⟩
   · exact .done _ (.inr hs')
-  refine Eventually.bind (malloc_step hp hmal h.rtp (N := 24 * T) (by omega) (by omega) hpc1 hret1 hi1 hr1 hdi1)
+  refine Eventually.bind (malloc_step hp hE.alloc hmal h.rtp (N := 24 * T) (by omega) (by omega) hpc1 hret1 hi1 hr1 hdi1)
     fun st2 hst2 ↦ ?_
   rcases hst2 with hs' | ⟨hpc2, hr2, σ1, hi2, hbw, hl1, hsv⟩
   · exact .done _ (.inr hs')
-  refine Eventually.bind (to_posix_many hp h.rtp hT2 hT hpc2 hr2 hi2 hbw rfl ((hsv .r15 rfl).trans h151))
+  refine Eventually.bind (to_posix_many hp hE.alloc h.rtp hT2 hT hpc2 hr2 hi2 hbw rfl ((hsv .r15 rfl).trans h151))
     fun st3 hst3 ↦ ?_
   rcases hst3 with hs' | ⟨hpc3, hret3, hi3, hr3, hdi3, hsi3, hdx3, hbx3, h143, h153, hbw3, hrow3⟩
   · exact .done _ (.inr hs')
-  refine Eventually.bind (posix_step hp hpos h.rtp hpc3 hret3 hi3 hr3 hdi3 hsi3 hdx3) fun st4 hst4 ↦ ?_
+  refine Eventually.bind (posix_step hp hE.alloc hpos h.rtp hpc3 hret3 hi3 hr3 hdi3 hsi3 hdx3) fun st4 hst4 ↦ ?_
   rcases hst4 with hs' | ⟨hpc4, hr4, σ2, p, hi4, hpost, hng, hhd, hl2, hout, hal⟩
   · exact .done _ (.inr hs')
   obtain ⟨hbw4, hag⟩ := hbw3.call h.rtp hr3 hpost hng fun q hq ↦ fb_sr h.rtp (by decide) (by decide) hq
-  refine Eventually.bind (to_tls hp h hT2 hT hpc4 hr4 hi4 hbw4 (blk_of_handed hi3.fr hhd) (hbw3.off_handed hhd)
+  refine Eventually.bind (to_tls hp hE.alloc h hT2 hT hpc4 hr4 hi4 hbw4 (blk_of_handed hi3.fr hhd) (hbw3.off_handed hhd)
     (hl2.trans (congrArg (List.cons (p, 640)) hl1)) hout ((hpost.1.1 .rbx rfl).trans hbx3)
     ((hpost.1.1 .r14 rfl).trans h143) ((hpost.1.1 .r15 rfl).trans h153)
     (fun j hj ↦ (hrow3 j hj).agree fun t ht ↦ hag _ (inRange_ofNat (by omega) (by omega))) hal (fun _ ↦ 0) off) fun st5 hst5 ↦ ?_
@@ -851,10 +905,20 @@ theorem closure_many (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S
   · exact (finish_many hp hT2 h hs hpc7 hi7).mono fun _ h ↦ .inl h
   · exact .done _ (.inr hs')
 
+/-- **`POOL`'s closure with `T ≥ 2` threads**, from the C library's contracts and one turn of the loop (`SpawnTurn`,
+open). -/
+theorem closure_many (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sc) (hpos : PosixMemalignSpec rt Sc)
+    (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr") (hturn : SpawnTurn rt Sc off k tb)
+    (hT2 : 2 ≤ T) (σ : RtState) (c P : BitVec 64) :
+    SpecOrStop (Kraken.label! poolOnceClosureLabel) (fun m ↦ ClosurePre rt Sc σ c P T m ∧ SpawnReady Sc σ c P tb m)
+      (ClosurePostT rt Sc σ c P tb off T) :=
+  closure_many_or hp hmal hpos htls hplt hturn hT2 σ c P closureEnds_atStop
+
 end Run
 
 end
 
+#guard_axioms closure_many_or
 #guard_axioms closure_many
 
 end ProverAsm.Runtime.X64.PoolInit
