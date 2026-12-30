@@ -1,0 +1,165 @@
+module
+
+public import ProverX64V3Clmul.Execute.ExecOnce.OnceFault
+public import ProverX64V3Clmul.Execute.ExecOnce.OnceTied
+public import ProverX64V3Clmul.Runtime.SetupStopIn
+import ProverAsm.Contract.Prove.HoldShared
+import ProverX64V3Clmul.Execute.SegRun.Top.Prep.JoinStopLeast
+import ProverAsm.Heavy
+
+/-!
+# `execute_once` in `cpu::prove`'s run, for a run that fails (x86-64)
+
+- `once_in_fault`, `once_closed_seg_fault`: `once_in` and `once_closed_seg` for the error;
+- **`once_tied_fault`**: in the run from a given state, `execute_once` returns with its postcondition for `faultRun e`, or it stops: at an allocation failure's entry (the failing walk can stop with a capacity
+  overflow too, `FailStop`), inside a setup of the pool, or inside `segments::run`; or the run is `LanesLost`.
+-/
+
+namespace ProverX64V3Clmul.Execute.ExecOnce
+
+open NativeRustcX64 ProverAsm.Runtime
+open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
+open ProverAsm.Statement (Input ValidInput AtAllocFailure)
+open ProverAsm.Model.End
+open ProverAsm.Model.End.Repr (shimRepr shimRepr_laws)
+open ProverAsm.Model.Execute (WalkState ExecError)
+open ProverAsm.Model.Hints (GPow)
+open ProverX64V3Clmul.DispKit (Runs Returned SetupStops SetupStopIn setupStops_abort eventually_runsBy)
+open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
+open ProverX64V3Clmul.Execute.SegRun.Top.Prep (JoinStop joinStop_ok allocAbort_ok)
+open ProverX64V3Clmul.Execute.WalkMem (fixedKit rowsHeld)
+
+@[expose] public section
+
+/-- **`LostAt` with the error `e`, in a call of `execute_once` that the run from `s0` makes.** -/
+def LanesLost [Host] (e : ExecError) (s0 st : MachineState) : Prop :=
+  ∃ k m, Placed code k ∧ Runs Host.exe s0 ⟨m, Kraken.label! executeOnceLabel⟩ ∧ Runs Host.exe ⟨m, Kraken.label! executeOnceLabel⟩ st ∧ LostAt k e m st
+
+end
+
+public section
+
+section
+variable [Host] {Block : Type} {rt : Runtime} {tb : BitVec 64} {off S0 S : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program} {bl0 : List HeapBlock} {ρ : Nat}
+  {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData}
+
+/-- **`execute_once` meets its contract in the published run's call of `cpu::prove`** from `m0`, for a run that fails (`hf`), but for the end `LostAt`. `hs`: the start of the call; `hl`: the image that the executor reads; `hseg`, `hwalk`: the contracts of the two interpreters; `henv`: the lookup of the profile's
+variable finds none, at the key `hkey`; `lone`, `hbc`: the C library's contracts, `hcode`: the placed code of the other callees. `hset`: `Stp` takes the stops inside a setup, for the setups' contracts
+(`topo`, `pool`) allow any stop entry; `Cs`: the stops of the dispatch's claims. -/
+theorem once_in_fault {k St Sp Sd kr km : Nat} {Stp Cs : MachineState → Prop} {e : ExecError} {m1 : ProverAsm.Model.Execute.Mem GPow}
+    (hpl : Placed code k) (hs : PublishStart rt tb off S0 x program bl0 ρ σ0 H0 m0)
+    (hl : OnceImage (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
+    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hf : FaultRun x program m1 e)
+    (hset : ProverX64V3Clmul.DispKit.SetupStops Stp rt tb off) (hcs : ∀ st, Cs st → Stp st) (hca : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Cs st) (hst : StopsOk Cs)
+    (roomT : rt.budget ≤ St ∧ St + 8 ≤ S + segRunFrame) (roomP : rt.budget ≤ Sp ∧ Sp + 8 ≤ S + segRunFrame) (topo : TopologyInitSpec rt St tb) (pool : PoolInitSpec rt Sp tb off)
+    (roomD : Sd + drainFrame ≤ S + segRunFrame) (roomC : rt.budget + 656 ≤ Sd) (drain : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) off)
+    (lone : LoneLib rt tb) (hbc : BcmpSpec rt.budget) (hcode : OnceCode) (hroom : rt.budget + onceCallRoom ≤ S + segRunFrame)
+    (henv : EnvLookupSite rt (S + segRunFrame) off) (hkey : KeyConst (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0)
+    (hdk : DfKept) (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km)
+    (hseg : SegRunAtOnce Stp rt tb off S0 S x program σ0 H0 m0)
+    (hwalk : ∀ R, WalkMemIn Stp (fixedKit R rowsHeld) rt (S + 2448) (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
+      (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) :
+    ∀ σ H p bl seg m, ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 (shimRepr.only (· = program)) rt (S + segRunFrame + frameSize) σ H x p bl seg m →
+      Eventually (step1 Host.exe) (fun st ↦ Returned (ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (faultRun e) (faultRepr Block) rt (S + segRunFrame + frameSize) σ H p seg) m st ∨ Stp st ∨
+        LostAt k e m st) ⟨m, Kraken.label! executeOnceLabel⟩ := by
+  intro σ H p bl seg m h
+  obtain ⟨hprog, rfl⟩ := ProverAsm.Model.End.programAt_only.1 h.prog
+  have h : ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ H x p bl
+      seg m := { h with prog := hprog, inputs := h.inputs }
+  obtain ⟨hI, hX⟩ := call_image hs hl h
+  -- a live block has no byte of the call's stack and of the lanes' `Vec`
+  have live : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → ¬ (scratchRet m (S + segRunFrame + frameSize) q ∨ InRange (reg m .r9) 24 q) := fun b hb q hq hx ↦
+    h.notSrc q hx (h.run.1.live b hb q hq)
+  have hlive := stackOff_of_bytes h.rt fun q hq b hb hx ↦ live b hb q hx (.inl hq)
+  have hvec : ∀ b ∈ σ.live, Apart b.1 b.2 (reg m .r9) 24 := fun b hb ↦ by
+    obtain ⟨-, hn, -, -, hb0, -⟩ := h.rt.2.2.1.2.2 b hb
+    exact Fragment.apart_of_disjoint hb0 (by decide) hn (h.objs (reg m .r9, 24) (by simp [onceWr])).2.1 fun q hq hs ↦ live b hb q hq (.inr hs)
+  obtain ⟨s1, s2, s3, s4, s5⟩ := hl.site _ _ _ _ _ _ _ _ _ _ (h.preVocab hX) hI
+  have hw : Eventually (step1 Host.exe) _ ⟨m, Host.addrOf k⟩ := once_known_fault (Block := Block) hpl h hsp hv hf hl.once hl.loop hl.seg hl.labs shimRepr_laws hlive hvec hset hcs hst
+    ⟨s1, s2, s3, s4, s5, roomT, roomP, topo, pool, roomD, by omega, drain, lone, once_claim hcode roomC hca⟩ hX (fun q hq ↦ own_image hs.image.loader.scratch hq) hI (once_format hcode lone hroom) (once_errNew hcode lone hroom) (lone.tls.up (by omega))
+    (once_lib hcode lone hbc hdk hroom) hl.errno (fun w _ h2 ↦ envLookup_call henv (entry_of_shared h2 hsp hv hl.once shimRepr_laws shimRepr_name).1 h2 hs.image hl.fixed hkey) (fun q hq hf ↦ hl.fixed q hf (h.run.2 q (.inr ⟨(reg m .r9, 24), by simp [onceWr], hq⟩))) (lone.free.up (by omega)) lone.free (by unfold onceCallRoom at hroom; omega) hdk hkr hkm
+    (fun R r H' plan prog T s bl' t d ⟨a, ⟨e0, e, hw, b⟩, c⟩ ↦ hseg R r H' plan prog T s bl' t d ⟨a, ⟨e0, e, hw, σ, H, bl, seg, m, h, b⟩, c⟩) hwalk
+  rw [show Kraken.label! executeOnceLabel = Host.addrOf k from hpl.label (j := 0) rfl]
+  exact hw
+
+end
+
+section
+variable [Host] {rt : Runtime} {S : Nat}
+
+/-- **A walk without a stop that may fail**, as `once_in_fault` takes it: its stops are failed allocations, and allocation failures' entries. -/
+theorem walkIn_of_fail {Stp : MachineState → Prop} {K : WalkMem.MemWalkKit} {plan : ProverAsm.Model.Execute.Plan} {s : WalkState GPow} (W : WalkMem.WalkMemSpecIn K rt S)
+    (hStp : ∀ st, AtAllocFailure st → Stp st) (hs : ProverAsm.Model.Segments.SizesBy s) : WalkMemIn Stp K rt S plan s :=
+  fun σ prog es bl tb m hm ↦ (W σ plan prog s es .never bl tb ⟨nofun, hs⟩ m hm).mono fun _ h ↦ h.imp_right fun h ↦ hStp _ h.atAlloc
+
+/-- **`once_in_fault` with `walk::<Mem>` proved.** The premises are `once_closed_seg`'s, with `hf` for `hser`; `hal`: `Stp` has each allocation failure's entry, for a walk that fails may stop there
+with a capacity overflow (`FailStop`). -/
+theorem once_closed_seg_fault {Stp Cs : MachineState → Prop} {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k km : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
+    {bl0 : List ProverAsm.Model.End.HeapBlock} {ρ : Nat} {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData} {e : ExecError}
+    {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code k) (hkm : Placed ExecuteMemMem.code km) (hcode : OnceCode) (h : SegRun.Top.SegRunPlaced)
+    (hs : PublishStart (rt.withBudget Sl) tb off S0 x program bl0 ρ σ0 H0 m0) (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
+    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hf : FaultRun x program m1 e)
+    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
+    (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    (hcs : ∀ st, Cs st → Stp st) (hca : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Cs st) (hal : ∀ st, AtAllocFailure st → Stp st) (hst : StopsOk Cs) (hset : SetupStops Stp (rt.withBudget Sl) tb off)
+    (hseg : SegRunAtOnce Stp (rt.withBudget Sl) tb off S0 S x program σ0 H0 m0) :
+    ∀ σ H p bl seg m, ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 (ProverAsm.Model.End.Repr.shimRepr.only (· = program))
+        (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H x p bl seg m →
+      Eventually (step1 Host.exe) (fun st ↦ Returned (ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (faultRun e) (faultRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H p seg) m st ∨ Stp st ∨
+        LostAt k e m st) ⟨m, Kraken.label! executeOnceLabel⟩ := by
+  have hR := hRC.withBudget
+  have e1 : SegRun.workerFrame = 2096 := rfl
+  have e2 : WalkMem.walkFrame = 2688 := rfl
+  have e3 : segRunFrame = 5136 := rfl
+  have e4 : drainFrame = 128 := rfl
+  have e5 : (rt.withBudget Sl).budget = Sl := rfl
+  have e6 : onceCallRoom = 1584 := rfl
+  obtain ⟨-, -, -, -, -, hbc, -, -, -, -, -, -, -, -, -, -, topo, pool, -⟩ := id hR.1
+  have hal' : (addrOf ".LCPI195_0").toNat % 32 = 0 := loaded.align (by decide +kernel)
+  obtain ⟨_, hkr⟩ := h.merge.rowSetDrop
+  exact once_in_fault hpl hs loaded.image hsp hv hf hset hcs hca hst (by omega) (by omega) topo pool (by omega) (by omega) (hR.2.1 (Sc + SegRun.workerFrame) (by omega) h2)
+    (ProverX64V3Clmul.Execute.loneLib_of_contracts hRC hdk) hbc hcode (by omega) henv loaded.key hdk hkr hkm
+    hseg fun R ↦ walkIn_of_fail (WalkMem.walkMem_placed (fns := WalkMem.walkMemCode.map fun b ↦ ("", b)) hR hal' (by
+      rw [List.map_map]
+      exact fun b hb ↦ List.mem_map.2 ⟨b, hb, rfl⟩) (fun f hf ↦ by
+      obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hf
+      exact h.walk b hb) hdk (by omega)) (fun st h ↦ hal st h) seed_sizes
+
+/-- **`execute_once` in the published run's call of `cpu::prove`**, for a run that fails with `e`, its stops in the run from `s0`. The premises are `once_tied_exact`'s, with `hf` for the run that halts. -/
+theorem once_tied_fault {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
+    {bl0 : List ProverAsm.Model.End.HeapBlock} {ρ : Nat} {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData} {e : ExecError}
+    {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code k) (hps : Placed SegmentsRun.code ks) (hkm : Placed ExecuteMemMem.code km) (hcode : OnceCode) (h : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced)
+    (hs : PublishStart (rt.withBudget Sl) tb off S0 x program bl0 ρ σ0 H0 m0) (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
+    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hf : FaultRun x program m1 e)
+    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
+    (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (s0 : MachineState) :
+    ExecuteOnceSharedIn (fun st ↦ (AtAllocFailure st ∨ SetupStopIn (rt.withBudget Sl) tb off s0 st ∨ SegStopIn (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S s0 st ∨ LanesLost e s0 st) ∨
+      ¬ Runs Host.exe s0 st) (publishVocab tb off σ0 m0 m0.dmem) (shimRepr.only (· = program)) (faultRun e)
+      (faultRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 := by
+  let G (st : MachineState) : Prop := AtAllocFailure st ∨ SetupStopIn (rt.withBudget Sl) tb off s0 st ∨ SegStopIn (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S s0 st
+  have hset := setupStops_abort (rt := rt.withBudget Sl) (tb := tb) (off := off) (s0 := s0) (G := G) (fun _ h _ ↦ .inl h.1) fun _ h ↦ .inr (.inl h)
+  have hjoin := setupStops_abort (rt := rt.withBudget Sl) (tb := tb) (off := off) (s0 := s0) (G := fun st ↦ JoinStop st ∨ G st) (fun _ h _ ↦ .inr (.inl h.1)) fun _ h ↦
+    .inr (.inr (.inl h))
+  have call := once_closed_seg_fault (Block := Block) hpl hkm hcode h hs loaded hsp hv hf hRC hdk henv h1 h2 h3 hset.alloc (fun _ h ↦ h) (fun _ h ↦ .inl (.inl h)) allocAbort_ok hset
+    (segRunIn_tied (segRun_closed hps h hx loaded hsp hv hRC hdk h1 h2 h3 (fun _ h ↦ .inl (.inl h)) hjoin) (fun _ h ↦ h)
+      (fun st h ↦ h.elim ProverX64V3Clmul.Shim.atStop_of_atAllocFailure fun h ↦ h.elim (·.setupStop.1) fun h ↦ joinStop_ok.1 _ h.1) fun _ h ↦ .inr (.inr h))
+  intro σ H p bl seg m hm
+  by_cases hr : Runs Host.exe s0 ⟨m, Kraken.label! executeOnceLabel⟩
+  swap
+  · exact .done _ (.inr (.inr hr))
+  refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (call σ H p bl seg m hm)).mono fun st ⟨h, h'⟩ ↦ ?_
+  rcases h with h | (h | h) | h
+  · exact .inl h
+  · exact .inr (.inl (h.imp_right (·.imp_right .inl)))
+  · exact .inr (.inr h)
+  · exact .inr (.inl (.inr (.inr (.inr ⟨k, m, hpl, hr, h', h⟩))))
+
+end
+
+end
+
+end ProverX64V3Clmul.Execute.ExecOnce
+
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.once_in_fault
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.once_closed_seg_fault
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.once_tied_fault
