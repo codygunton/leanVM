@@ -174,7 +174,7 @@ theorem body_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k)
       rwa [List.take_of_length_le (le_refl _)] at this
     rcases hpost with hstop | ⟨hpc2, kl2, s3, eb, f, hon2, hstep2, herr, hfresh, hputE, hks, hes⟩ |
       ⟨hpc2, s3, hPS2, hputO, -⟩
-    · exact .done _ (.inr (.inr (hstop.imp fun ⟨f, he⟩ ↦ ⟨f, hrunE he⟩)))
+    · exact .done _ (.inr (.inr (hstop.imp (And.imp_left fun ⟨f, he⟩ ↦ ⟨f, hrunE he⟩))))
     · refine .done _ (.inr (.inl ⟨kl2, .inr ⟨hpc2, s3, eb, f, hon2, hstep2, herr, hfresh, hrunE hputE, hks,
         hes⟩⟩))
     · -- The continuation `iX`: the next value, or the hint loop.

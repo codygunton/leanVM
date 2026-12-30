@@ -40,7 +40,7 @@ theorem segRun_closed_narrow {Stp : MachineState → Prop} {tb : BitVec 64} {off
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     {y : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit} {m1 : ProverAsm.Model.Execute.Mem GPow} (hser : SerialRun x program m1 y es) (hf : eventsFit x.adv = true)
-    (hst : ∀ st, AllocAbort st → Stp st) (hset : SetupStops Stp (rt.withBudget Sl) tb off) : SegRunAtTight Stp (rt.withBudget Sl) tb off S0 S x program σ0 H0 m0 :=
+    (hst : ∀ st, AllocAbort st → Stp st) (hset : PoolUninit m0.dmem → SetupStops Stp (rt.withBudget Sl) tb off) : SegRunAtTight Stp (rt.withBudget Sl) tb off S0 S x program σ0 H0 m0 :=
   segRun_closed_tight hps h hx loaded hsp hv hRC hdk h1 h2 h3 (.narrow hst) (.narrow h.merge (.of_contracts hRC.withBudget) (SegRun.Top.runFits_start hv hsp hser hf) hst) hset
 
 /-- **`once_tied` with no stop inside `segments::run`.** -/
@@ -56,8 +56,8 @@ theorem once_tied_narrow {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks k
       (pagedRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 := by
   let G (st : MachineState) : Prop := AllocAbort st ∨ SetupStopIn (rt.withBudget Sl) tb off s0 st
   have hset := setupStops_abort (rt := rt.withBudget Sl) (tb := tb) (off := off) (s0 := s0) (G := G) (fun _ h _ ↦ .inl h) fun _ h ↦ .inr h
-  exact (once_closed_seg_tight hpl hkm hcode h hs loaded hsp hv hser hRC hdk henv h1 h2 h3 hset.alloc (fun _ h ↦ h) allocAbort_ok hset
-    (segRun_closed_narrow hps h hx loaded hsp hv hRC hdk h1 h2 h3 hser hf (fun _ h ↦ .inl (.inl h)) hset)).paged
+  exact (once_closed_seg_tight hpl hkm hcode h hs loaded hsp hv hser hRC hdk henv h1 h2 h3 hset.alloc (fun _ h ↦ h) allocAbort_ok (fun _ ↦ hset)
+    (segRun_closed_narrow hps h hx loaded hsp hv hRC hdk h1 h2 h3 hser hf (fun _ h ↦ .inl (.inl h)) fun _ ↦ hset)).paged
 
 end
 

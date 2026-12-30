@@ -35,7 +35,7 @@ theorem hintOk_log2Ceil {K : MemWalkKit} {rt : Runtime} {S : Nat}
     (hE : ExecErrorNewAllocSpec rt S) (hH : MemHeapBaseSpec rt S) : HintOk K rt S 8 := by
   have hbaby := babyBlocksPos
   intro k hpl c s L i n hp sp h sid m hK hrt hS ht H
-  subst hrt hS
+  subst hK hrt hS
   obtain ⟨bits, dst, nbits, floor, rfl⟩ :
       ∃ bits dst nbits floor, h = .log2Ceil bits dst nbits floor := by
     cases h <;> simp [hintTag] at ht

@@ -143,9 +143,9 @@ end
 section
 variable [Host] {k : Nat}
 
-/-- **`Mem::conflict` meets `MemConflictBareSpec`**, from `ExecError::new`'s contract. -/
-public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
-    (he : ExecErrorNewBareSpec rt S) : MemConflictBareSpec rt (S + 80) := by
+/-- **`Mem::conflict` meets `MemConflictSpecOf B`**, for each fact `B` of the program that reads only its sites, from `ExecError::new`'s contract. -/
+public theorem memConflict_specOf {B : DataMem → BitVec 64 → Prop} (hp : Placed code k) {rt : Runtime} {S : Nat}
+    (hB : Framed B) (he : ExecErrorNewSpecOf B rt S) : MemConflictSpecOf B rt (S + 80) := by
   intro σ hm x tb v m hpre
   obtain ⟨P, hargs, hc⟩ := hpre
   change Eventually _ _ ({ data := m, pc := Kraken.label! entryLabel } : MachineState)
@@ -468,9 +468,9 @@ public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
       omega
     · rw [hrsi']
       exact (hppS _ fun q hq ↦ hs2 q fun h ↦ (hR q hq).2.2.2.2.1 (hin q h)).1
-  have hbare (hb : Bare m.dmem ma) : BareAt st2.data.dmem (reg st2.data .rsi) := by
+  have hbare (hb : ProgramIs B m.dmem ma) : B st2.data.dmem (reg st2.data .rsi) := by
     rw [hrsi']
-    exact (hb pp hppW).of_foot fun q hq ↦ hs2 q fun h ↦ (hR q ((hppS m.dmem fun _ _ ↦ rfl).2 q hq)).2.2.2.2.1 (hin q h)
+    exact hB (hb pp hppW) fun q hq ↦ hs2 q fun h ↦ (hR q ((hppS m.dmem fun _ _ ↦ rfl).2 q hq)).2.2.2.2.1 (hin q h)
   refine (SpecOrFail.at (he σ) st2.data).leaf (env := env2) hpc2 hpre2
     (fun st3 hpc3 hrsp3 hQ ↦ ?_) (fun st h ↦ .done _ (.inr (h.imp fun h0 hb ↦ h0 (hbare hb))))
   obtain ⟨hdf3, σ', eb, hpost, hno', hnew, hswap, hhand, -⟩ := hQ
@@ -609,6 +609,11 @@ public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
       unfold InRange at hs ⊢
       omega
     · exact (H.out_off honw (fun r hr ↦ (hreg r hr).1) hemp hoff _ hq).2 (.inl hin)
+
+/-- **`Mem::conflict` meets `MemConflictBareSpec`**, from `ExecError::new`'s contract. -/
+public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
+    (he : ExecErrorNewBareSpec rt S) : MemConflictBareSpec rt (S + 80) :=
+  memConflict_specOf hp framed_bare he
 
 end
 

@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.ExecOnce.RunEnd.Frees
 public import ProverX64V3Clmul.Execute.ExecOnce.MemDrop.Scan
 import all ProverX64V3Clmul.Execute.ExecOnce.Walks8
 import ProverAsm.Heavy
+import Elf.X64.Sym.Cfg.DecideFast
 
 /-!
 # `execute_once` (x86-64): the links' table dropped on the `Execution`'s path (2922 to 2974)

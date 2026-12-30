@@ -232,7 +232,7 @@ def BackOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
     reg st.data .r8 = BitVec.ofNat 64 (s0.r.fp + cc) →
     Eventually (step1 Host.exe) (fun st' ↦
       (∃ s, ReadsAt k s0 a s st' ∧ AtReads c s0 L m0 isXor a b cc s st'.data) ∨
-      XErr c k s0 L m0 isXor a b cc st' ∨ FailStop (OpFails c s0 (arithOp isXor a b cc)) st') st
+      XErr c k s0 L m0 isXor a b cc st' ∨ FailStop (OpFails c s0 (arithOp isXor a b cc) ∧ c.Wide) st') st
 
 /-- **The reads**: from the first read, the value, or a stop. -/
 def ReadsOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
@@ -257,7 +257,7 @@ def PutOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
     c.K = K → c.rt = rt → c.S = S → On c s0 L m0 → AtPut c s0 L m0 isXor a b cc x1 s m →
     Eventually (step1 Host.exe) (fun st' ↦
       (st'.pc = Host.addrOf (k + 5590) ∧ ∃ s', AtBump c s0 L m0 isXor a b cc x1 s' st'.data) ∨
-      XErr c k s0 L m0 isXor a b cc st' ∨ FailStop (OpFails c s0 (arithOp isXor a b cc)) st') ⟨m, Host.addrOf (k + 5549)⟩
+      XErr c k s0 L m0 isXor a b cc st' ∨ FailStop (OpFails c s0 (arithOp isXor a b cc) ∧ c.Wide) st') ⟨m, Host.addrOf (k + 5549)⟩
 
 /-- **The row**: from the result's bump, the back edge with the step's row pushed, or a stop. -/
 def RowOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=

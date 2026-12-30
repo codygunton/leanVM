@@ -33,14 +33,14 @@ abbrev strL : Label := "_RNvXs1i_NtCskADBYZwJmSU_4core3fmtReNtB6_7Display3fmtCs2
 /-- The checks of a cut whose walk ends in a `format_inner` call: the shapes `a_fmt` reads, the call's leaf
 (`res` the result's frame offset, `rdx` the arguments', `tl` the template's label) and the words `ws` it reads. -/
 def chkFmt (A B : Cut2) (res rdx : Nat) (tl : Label) (ws : List Write) : Bool :=
-  (Std0 A && Std0 B && DirtyG A && LabsOk A && BornG A && decide (A.rs.take 10 = rsGb false) &&
+  (Std0 A && Std0 B && DirtyG A && decide (LabsOk A = true) && BornG A && decide (A.rs.take 10 = rsGb false) &&
     decide (B.rs = A.rs) && decide (B.aliases = []) && decide (B.bounds = alignedG) && decide (A.born = [6, 53]) &&
     decide (A.rs[53]? = some (104, 3288)) && decide (A.rs.length ≤ 54) && A.words.contains ⟨0, 1176, 8, .lit 137⟩ &&
     A.words.contains ⟨0, 1184, 8, .ptr 53 0⟩) &&
   match run code jt cutsA A.i A.S with
   | some [⟨[], S0, .call "_RNvNvNtCsgFX3jaOk65H_5alloc3fmt6format12format_inner" i⟩] =>
-    decide (i = B.i) && decide (A.ret = B.i) && callOk2 [] [] [] A B A.rs.length S0 [(0, 0, 2064)] [(0, res, res + 24)]
-        [] &&
+    decide (i = B.i) && decide (A.ret = B.i) &&
+      decide (callOk2 [] [] [] A B A.rs.length S0 [(0, 0, 2064)] [(0, res, res + 24)] [] = true) &&
       (A.dirty ++ [(0, 0, 2064)] ++ [(0, res, res + 24)]).all (coveredP [] (exOf [] []) A B A.rs.length) &&
       decide (S0.reg .rsp = some (.ptr 0 0)) && decide (S0.reg .rdi = some (.ptr 0 res)) &&
       decide (S0.reg .rsi = some (.label tl)) && decide (S0.reg .rdx = some (.ptr 0 rdx)) &&
@@ -59,16 +59,20 @@ def chkPair (A B : Cut2) (v : Nat) : Bool :=
 
 /-- The checks of a cut whose walk pushes the `String` at the frame's `o` into slot `n` and goes on to `B`. -/
 def chkPush (A B : Cut2) (n o : Nat) : Bool :=
-  (Std0 A && Std0 B && LabsOk A && decide (A.rs.take 10 = rsGb false) && decide (B.rs.take 10 = rsGb false) &&
+  (Std0 A && Std0 B && decide (LabsOk A = true) && decide (A.rs.take 10 = rsGb false) &&
+    decide (B.rs.take 10 = rsGb false) &&
     decide (B.aliases = []) && decide (B.bounds = alignedG) && decide (A.born = [6, 53]) &&
     decide (A.rs[53]? = some (104, 3288)) && decide (A.rs.length ≤ 54) && A.words.contains ⟨0, 1176, 8, .lit 137⟩ &&
     A.words.contains ⟨0, 1184, 8, .ptr 53 0⟩) &&
   match run code jt cutsA A.i A.S with
   | some [⟨[], S0, .at i⟩] =>
-    decide (i = B.i) && edgeOk2 [] A B B.rs.length S0 [(0, 0, 2064), (53, 24 * n, 24 * n + 24)] &&
+    decide (i = B.i) && decide (edgeOk2 [] A B B.rs.length S0 [(0, 0, 2064), (53, 24 * n, 24 * n + 24)] = true) &&
       (A.dirty ++ [(0, 0, 2064), (53, 24 * n, 24 * n + 24)]).all (coveredP [] [] A B 10) &&
       copied S0 53 (24 * n) 0 o 3 && ((rA 0 cbP).recs.all fun q => untouched S0 0 q.1 q.2)
   | _ => false
+
+/-- The cut after the push of a loop's `j`th name: the next head, or the next loop's after the last (`N` names). -/
+def nxtF (N : Nat) (C : Nat → Cut2) (E : Cut2) (j : Nat) : Cut2 := if j + 1 = N then E else C (j + 1)
 
 theorem rA_recs_n (n n' : Nat) (ps : List (Nat × String)) : (rA n ps).recs = (rA n' ps).recs := by
   simp [ARecs.recs]

@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.LayoutTables.Arith.W5
 public meta import ProverAsm.Bus.X64.LayoutTables.Arith.W5
 public import ProverAsm.Bus.X64.LayoutTables.Tables.F.Move
+import Elf.X64.Sym.Cfg.DecideFast
 
 /-!
 # `flushes_arith`'s walks: the branch without `multiply`

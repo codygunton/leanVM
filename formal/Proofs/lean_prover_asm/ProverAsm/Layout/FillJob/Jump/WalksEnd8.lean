@@ -17,6 +17,7 @@ public meta import Elf.X64.Sym.Cfg.Rt
 public meta import ProverAsm.Layout.FillJob.Block.Buf
 public meta import ProverAsm.Layout.FillJob.Block.Mul
 public meta import ProverAsm.Bus.X64.LayoutTables.Leaf
+import Elf.X64.Sym.Cfg.DecideFast
 
 /-!
 # `JUMP`'s block closure: the walks of lookup 8's cuts

@@ -85,7 +85,7 @@ theorem err_direct (hpl : Placed ExecuteMem.code k) {P : PutCode}
     | .inl ⟨hpc', hon', kl, hlift, herr, hfr'⟩ => ⟨.inr (.inl ⟨hpc', KeepsLocals.trans hkl
         (KeepsLocals.of_true kl), s2, eb, fl, hon', hlift hstep, herr.congr (put_tag hput), hfresh, hput, hks, hes⟩),
         .inr fun _ p hp hn hl2 ↦ (hfr' p hp hl2).trans (hfr p hp hn)⟩
-    | .inr hs => PutPostF.stop (.of_alloc ⟨_, hput⟩ hs)
+    | .inr hs => PutPostF.stop (hs.with ⟨_, hput⟩)
 
 /-- **The error exit** from the error staged at `752(%rsp)` (`iE`): the loop at `s2`, a step from
 the handler's entry handing out the error's blocks `eb`, none of `s2`'s; the put failing. -/

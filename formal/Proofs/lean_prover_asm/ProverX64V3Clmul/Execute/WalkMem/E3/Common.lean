@@ -216,6 +216,13 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.leafW (h : On c s L m) {ex : 
     obtain ⟨r, hr, hr'⟩ := local_range hnw hp
     exact hs p (hspill p ⟨r, .inr hr, hr'⟩)
 
+/-- **A capacity overflow in a call on the `Mem`** from a walk's leaf is a `Wide` one. -/
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.leaf_wide (h : On c s L m) {ex : List Region} {ro : List Nat} {ret : BitVec 64} (hwf : (c.env m ex ro ret).WFRo) {S : SState}
+    (hm : Match (c.env m ex ro ret) S m') {lim : List (Nat × Nat × Nat)} (hw : writesWithin S lim = true) {hl : Bool} (hok : frameFree hl ro lim = true) (hrsi : reg m' .rsi = c.ma)
+    (hb : TextCalls c.rt c.S → ¬ ProgramIs NoLongName m'.dmem (reg m' .rsi)) : c.Wide := by
+  obtain ⟨hk, hs, hW, -⟩ := h.leafW hwf hm hw hok
+  exact Held.wideMem (h.held.of_agree hk fun p hp ↦ hs p fun hw' ↦ (hW p hw').2.1 hp) hrsi hb
+
 
 /-- **A call keeps the frame above `R`** but where it gives (`G`): from the loop's state at `m0`,
 the call's entry `m` (RSP `R - 8`) and its return in `RtPost`. -/

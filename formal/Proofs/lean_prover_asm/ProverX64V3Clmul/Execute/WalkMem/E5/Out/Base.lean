@@ -93,8 +93,8 @@ theorem base_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c
           ?_⟩)⟩)
       exact runOp_keccak_base_error _ _ _ _ mo tail b8 cap out xs fl (cellOf offs s0.r.fp) hok
         hP.reads hP.input hge
-    · exact herr st' (.inr (.of_alloc ⟨_, runOp_keccak_base_error _ _ _ _ mo tail b8 cap out xs fl (cellOf offs s0.r.fp) hok
-        hP.reads hP.input hge⟩ hstop))
+    · exact herr st' (.inr (hstop.with ⟨_, runOp_keccak_base_error _ _ _ _ mo tail b8 cap out xs fl (cellOf offs s0.r.fp) hok
+        hP.reads hP.input hge⟩))
   · -- In range: on to 5750, RCX the base.
     have hlt : s0.r.fp + out < maxCells := by
       have h : baseOut.eval env = false := hc1.1

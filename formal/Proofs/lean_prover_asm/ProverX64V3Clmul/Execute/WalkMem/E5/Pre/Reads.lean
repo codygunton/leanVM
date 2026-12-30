@@ -296,7 +296,7 @@ theorem read_step (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
   have hon := hL.on
   have hnw := hon.frame_noWrap
   have hF : frameBytes = 2696 := rfl
-  have hstop : ∀ st', FailStop (OpFails c s0 (.keccak mo tail b8 cap out xs fl)) st' → Eventually (step1 Host.exe) R st' := fun st' h ↦
+  have hstop : ∀ st', FailStop (OpFails c s0 (.keccak mo tail b8 cap out xs fl) ∧ c.Wide) st' → Eventually (step1 Host.exe) R st' := fun st' h ↦
     .done _ (herr st' (.inr h))
   have ha32 : a < 2 ^ 32 := by have := hL.inr j hj; unfold maxCells at this; omega
   have hms : ProverAsm.Model.Execute.maxSteps = 134217728 := by decide
@@ -441,7 +441,7 @@ theorem read_step (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     · exact herr st3 (.inl ⟨fun p hp ↦ (hkl3 p (.inl hp)).trans ((hkl2 p (.inl hp)).trans (ks1 p hp)),
         .inr (.inr ⟨hpc3, s3, eb, .keccakInput, hon3,
           Step.trans h0 hon' hst1' (Step.trans hon' hon2 hst2 hstep3), herrAt, hfresh, hrun⟩)⟩)
-    · exact herr st3 (.inr (.of_alloc ⟨_, hrun⟩ hstop3))
+    · exact herr st3 (.inr (hstop3.with ⟨_, hrun⟩))
   · -- The top limb zero: the low limbs and the count to the frame, on.
     have htop0 : w.word.c2 = 0 := by
       have := hte0.symm.trans hc.1

@@ -191,8 +191,8 @@ def AllocationStop [Kraken.Labels] (st : MachineState) : Prop :=
   AtAllocFailure st ∧
     (st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" → reg st.data .rdi ≠ 0)
 
-/-- **The stops of the build** from its start `entry`: a failed allocation; or, with no pool at the start and two threads or more, a stop inside the pool's setup that this run
-calls (`PoolStopIn`): the setup has not returned. `Si`: a stack for which the setup meets its contract, so that its return is one that `PoolStopIn` sees. -/
+/-- **The stops of the build** from its start `entry`: a failed allocation; or, with no pool at the start and two threads or more, a stop that a run from
+`entry` reaches inside the pool's setup (`PoolStopIn`): on this way the setup has not returned. `Si`: a stack for which the setup meets its contract, so that its return is one that `PoolStopIn` sees. -/
 def BuildStopOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (k : Nat) (tb : BitVec 64) (tlsOff : Nat) (entry : MachineData) (st : MachineState) : Prop :=
   AllocationStop st ∨
     (PoolUninit entry.dmem ∧ (∃ T, 2 ≤ T ∧ TopologyAt T entry.dmem) ∧

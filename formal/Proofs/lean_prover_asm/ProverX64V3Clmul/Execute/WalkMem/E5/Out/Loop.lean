@@ -303,7 +303,7 @@ theorem loop_body (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c
     rintro st' (⟨hpc', hkl, s', eb, hon', hstep', herrAt, hfresh, -, -⟩ | hstop)
     · refine .inr (.inl ⟨fun p hp ↦ (hkl p (.inl hp)).trans (hx1.keeps p hp), .inr (.inr ⟨hpc', s',
         eb, .outOfMemory, hon', Step.trans h0 hx1.on hx1.step hstep', herrAt, hfresh, hrunE⟩)⟩)
-    · exact .inr (.inr (.of_alloc ⟨_, hrunE⟩ hstop))
+    · exact .inr (.inr (hstop.with ⟨_, hrunE⟩))
   -- The put's start (5970 or 6050).
   have ha : base + j < maxCells := by
     have h1 := E2.cond_of hcs hnoom
@@ -382,7 +382,7 @@ theorem loop_body (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c
   refine hP.bind ?_
   rintro st (hstop | ⟨hpc, hkl, s', eb, f, hon', hst', herr, hfresh, hputE, -, -⟩ |
     ⟨hpc, s', hPS', hputO, -, hrk, -⟩)
-  · exact .done _ (.inr (.inr (hstop.imp fun ⟨f, hf⟩ ↦ ⟨f, hrunE hf⟩)))
+  · exact .done _ (.inr (.inr (hstop.imp (And.imp_left fun ⟨f, hf⟩ ↦ ⟨f, hrunE hf⟩))))
   · -- The put failing: the op's error exit.
     refine .done _ (.inr (.inl ⟨fun p hp ↦ (hkl p (.inl hp)).trans (hx1.keeps p hp), .inr (.inr
       ⟨hpc, s', eb, f, hon', Step.trans h0 hx1.on hx1.step hst', herr, hfresh, hrunE hputE⟩)⟩))

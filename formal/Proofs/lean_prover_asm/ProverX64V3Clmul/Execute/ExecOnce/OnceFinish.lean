@@ -46,8 +46,8 @@ theorem once_finish {Stp Cs : MachineState → Prop} {Block : Type} {tb : BitVec
       SegFinish Stp off c (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
         ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
           program true m st'.data) q) ⟨m, Kraken.label! executeOnceLabel⟩ :=
-  once_way (Way := SegFinish Stp off) (fun h ↦ h.bind) hpl hkm hcode hc2 hx hps hs loaded hsp hv hser hRC hdk henv h1 h2 h3 hcs hca hst hset
-    (fun e a1 a2 a3 a4 L F hE hT hk herr _ ↦ segRun_finish j1 (by rw [a2, a4]; exact hset) L F (a1 ▸ hps) (by rw [a2, a4]; exact hRC.withBudget.1) (show Sl ≤ e.S by rw [a3]; have e1 : WalkMem.walkFrame = 2688 := rfl; have e2 : SegRun.workerFrame = 2096 := rfl; omega) hE hT hk herr) h
+  once_way (Way := SegFinish Stp off) (fun h ↦ h.bind) hpl hkm hcode hc2 hx hps hs loaded hsp hv hser hRC hdk henv h1 h2 h3 hcs hca hst (fun _ ↦ hset)
+    (fun e a1 a2 a3 a4 _ L F hE hT hk herr _ ↦ segRun_finish j1 (by rw [a2, a4]; exact hset) L F (a1 ▸ hps) (by rw [a2, a4]; exact hRC.withBudget.1) (show Sl ≤ e.S by rw [a3]; have e1 : WalkMem.walkFrame = 2688 := rfl; have e2 : SegRun.workerFrame = 2096 := rfl; omega) hE hT hk herr) h
 
 end
 

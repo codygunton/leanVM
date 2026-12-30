@@ -61,7 +61,7 @@ structure CallShare [Host] (tb cell : BitVec 64) (off : Nat) (σs : RtState) (ms
 
 /-- **At the interpreter's call, the callee's precondition at the real runtime** `rt`, in the state `r`: the frame's
 budget split, the pool's environment `topoEnv W` with `T` threads for each write set `W` in `G`: the dispatch's own set is known only here; at
-`segments::run`, `D` of the callee's blocks; and the walk's state behind the call, which owns the shared memory `Hq` (`CallBack`). -/
+`segments::run`, `D` of the callee's blocks; at `walk::<Mem>`, that few of the shared reads are enough, for an entry with few bytes (`EntryTight`); and the walk's state behind the call, which owns the shared memory `Hq` (`CallBack`). -/
 def RealCall [Host] (k : Nat) (c : Call) (cp : Compiled) (wit : List (String × List (List E))) (wb : List Region)
     (pr : LeanVM.Semantics.LeanIsaProgram) (v0 v1 : E) (rt : Runtime) (S T : Nat) (G : BitVec 64 → Prop)
     (D : (BitVec 64 → Prop) → List Region → Prop) (seg : Bool)
@@ -76,7 +76,8 @@ def RealCall [Host] (k : Nat) (c : Call) (cp : Compiled) (wit : List (String × 
       (st.pc = Kraken.label! ExecuteMem.entryLabel ∧ retOf st.data = Host.addrOf (k + 1250)) ∧
         reg st.data .r9 = c.fr.base + 88#64 ∧
         WalkMemPre (fixedKit (eoReadsOf c wb pb) rowsHeld) rt (S + 2448) r (planNew cp wit).1 pr
-          (seedState cp wit c.mf v0 v1) [] .never bl t st.data
+          (seedState cp wit c.mf v0 v1) [] .never bl t st.data ∧
+        (EntryTight c cp wit → TightAt (eoReadsOf c wb pb) (planNew cp wit).1 pr (planNew cp wit).1.streams st.data)
 
 end
 
@@ -219,7 +220,7 @@ theorem calls_real {h0 : HistPre ((readyVocab tb cell off σs ms).tabled w0).who
     poolIn_of b2 hT b3 a3 fun p hp ↦ ⟨fun hx ↦ (hro p hp).1 (hW p hx), (hro p hp).2⟩
   refine ⟨r, t, Hq, b2, d0, pb, bl, a1, fun b hb ↦ ⟨b1.real.sub b (a5 b hb).1, (a5 b hb).2⟩, ⟨vh, a6, hv ▸ a7⟩, ?_⟩
   cases seg with
-  | false => exact ⟨a4.1, a4.2.1, a4.2.2 rfl b1 (hp fun _ h ↦ h)⟩
+  | false => exact ⟨a4.1, a4.2.1, a4.2.2.1 rfl b1 (hp fun _ h ↦ h), a4.2.2.2⟩
   | true =>
     have P := a4.2.1 rfl b1 (hp fun _ h ↦ h)
     refine ⟨a4.1, fun W' hW ↦ a4.2.1 rfl b1 (hp hW), ?_, a4.2.2⟩

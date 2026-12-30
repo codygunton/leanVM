@@ -267,7 +267,7 @@ theorem back_walk_cut {Dw : (BitVec 64 → Prop) → List Region → Prop} {Bloc
         Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
           ExecuteOncePost (onceVocab tb cell off σs ms w0).whole (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) rt (S + segRunFrame + frameSize) σ H program false
             m st'.data) st2 := by
-  obtain ⟨d0, pb, bl1, hd0, -, ⟨hk, hvk, g, P, st0, B0, F, rest, n1, n2, n3, hA, hm, hd, hrt, hb, rfl, hB, hN, hrest⟩, ⟨hpc, hret⟩, -, hpre⟩ := hc
+  obtain ⟨d0, pb, bl1, hd0, -, ⟨hk, hvk, g, P, st0, B0, F, rest, n1, n2, n3, hA, hm, hd, hrt, hb, rfl, hB, hN, hrest⟩, ⟨hpc, hret⟩, -, hpre, -⟩ := hc
   obtain ⟨hs2, hm2, hb0⟩ := back_facts h hout htop h2
   have he := (entry_of_shared h2 hsp hv hO hP shimRepr_name).1
   rw [hb0 hk 0 hvk] at hb hpre
@@ -342,7 +342,7 @@ theorem once_known {Block : Type} {n St Sp Sd : Nat} {y : WalkState GPow} {es : 
     (hO : OnceConsts Z σ0 m0) (hCl : LoopConsts Z σ0 m0) (hC : SegConsts Z σ0 m0) (hLab : LabsRo Z σ0 m0) (hP : ProgramLaws shimRepr)
     (hlive : StackOffLive σ (rspOf m - BitVec.ofNat 64 (S + segRunFrame + frameSize)) (S + segRunFrame + frameSize + 8))
     (hvec : ∀ b ∈ σ.live, Apart b.1 b.2 (reg m .r9) 24)
-    {Cs : MachineState → Prop} (hset : ProverX64V3Clmul.DispKit.SetupStops Stp rt tb off) (hcs : ∀ st, Cs st → Stp st) (hst : StopsOk Cs)
+    {Cs : MachineState → Prop} (hal : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Stp st) (hset : PoolUninit ms.dmem → ProverX64V3Clmul.DispKit.SetupStops Stp rt tb off) (hcs : ∀ st, Cs st → Stp st) (hst : StopsOk Cs)
     (hD : PlanSite Cs rt (planCall tb cell off σs ms w0 rt (S + segRunFrame) σ H program m h.histPre) σ tb cell off St Sp Sd)
     (hX : ∀ q, ImgRw tb q → H q ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q) (hXO : ∀ q, OwnThread tb cell off q → ImgRw tb q)
     (hI : ImageHere proveImage n σ tb off m) (hfmt : ∀ Sh, TwiceFormatSpec (plainRt rt Sh) (S + segRunFrame))
@@ -376,7 +376,7 @@ theorem once_known {Block : Type} {n St Sp Sd : Nat} {y : WalkState GPow} {es : 
       (witWe (onceCall V rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w })) := fun V w keep ↦
     witSrc_in (c := onceCall V rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }) (fun b hb ↦ (h.rt.2.2.1.2.2 b (hwb b hb).1).2.2.2.2.2)
       fun d' hd' ↦ hw d' fun b hb i hi ↦ (hd' b hb i hi).trans (keep _ fun hx ↦ (hwb b hb).2.1 ⟨_, hx, inRange_offset hi⟩)
-  refine (seed_run hpl h hsp hv hO hCl hC hP hlive hvec hwl hws hser.frame hnm (.of_setups hset.alloc hset) hcs hst hD hX hXO hI hfmt hnew htls L hte henv hvi).bind fun st hst ↦ ?_
+  refine (seed_run hpl h hsp hv hO hCl hC hP hlive hvec hwl hws hser.frame hnm ⟨hal, hset⟩ hcs hst hD hX hXO hI hfmt hnew htls L hte henv hvi).bind fun st hst ↦ ?_
   rcases hst with hst | ⟨w, T, r, t, Hq, hout, hT, b1, -, h2, hlv, hlb, hc⟩
   · exact .done _ (.inr hst)
   cases seg with

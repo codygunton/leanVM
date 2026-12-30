@@ -33,7 +33,7 @@ theorem CallLib.of_contracts (J : JoinLib c) (W : WalkMemSpecIn c.K c.rt c.S) (h
   join := J
   walk := walkFails_of_mem W
   merge := mergeLib_placed hR h1 hm hdk
-  drop := gpowDropH_of hg hdk hR.1 (by omega)
+  drop := gpowDropH_of hg hR.1 (by omega)
   finish := ⟨.of_contracts hR hf hm.rustAlloc hdk h2 h3 h4 h5, htls, hoff, ro, reads⟩
 
 /-- **`segments::run`**, from its entry to its epilogue (4843), or to a stop: with a pool, or with none and one dispatch that sets it up.

@@ -84,6 +84,25 @@ def LabsOk (c : Cut2) : Bool :=
       ((tablesRodata.any fun t => t.1 == q.1 && decide ((c.rs.getD q.2 (0, 0)).2 ≤ t.2.length)) ||
         (q.1 == keccakHeadLabel && decide ((c.rs.getD q.2 (0, 0)).2 ≤ 16 * keccakHeadNames.length)))
 
+/-- The labels of `c` are good where they are those of a cut `c0` that has good ones, with the same regions. -/
+theorem labsOk_of {c c0 : Cut2} (h0 : LabsOk c0 = true) (hn : ∀ q ∈ c0.labels, q.2 < c0.rs.length)
+    (hl : c.labels = c0.labels) (hr : c.rs.take c0.rs.length = c0.rs) : LabsOk c = true := by
+  simp only [LabsOk, Bool.and_eq_true] at h0 ⊢
+  rw [hl]
+  refine ⟨h0.1, List.all_eq_true.mpr fun q hq => ?_⟩
+  have e : c.rs.getD q.2 (0, 0) = c0.rs.getD q.2 (0, 0) := by
+    conv_rhs => rw [← hr]
+    rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
+      List.getElem?_take_of_lt (hn q (List.mem_of_mem_drop hq))]
+  rw [e]
+  simpa only [Bool.and_eq_true] using List.all_eq_true.mp h0.2 q hq
+
+/-- `LabsOk` for a cut that may have the labels of `c0`. -/
+abbrev decLabs {c0 : Cut2} (h0 : LabsOk c0 = true) (hn : ∀ q ∈ c0.labels, q.2 < c0.rs.length) (c : Cut2) :
+    Decidable (LabsOk c = true) :=
+  if h : c.labels = c0.labels ∧ c.rs.take c0.rs.length = c0.rs then .isTrue (labsOk_of h0 hn h.1 h.2)
+  else instDecidableEqBool _ _
+
 /-- A label region of a cut: G's three (7 to 9) or one of `labs`. -/
 def LabReg (c : Cut2) (r : Nat) : Bool :=
   (decide (7 ≤ r) && decide (r < 10)) || (c.labels.drop 7).any fun q => q.2 == r

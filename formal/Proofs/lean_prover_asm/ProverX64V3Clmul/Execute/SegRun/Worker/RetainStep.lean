@@ -127,7 +127,7 @@ theorem edge_dAmA : loopEdge delA mirA wDelA.S0 = true := by
   have h := ok_retainA; simp only [Bool.and_eq_true] at h; exact h.1.2
 
 theorem edge_mAhA : loopEdge mirA headA wMirA.S1 = true := by
-  have h := ok_retainA; simp only [Bool.and_eq_true] at h; exact h.2
+  have h := ok_retainA; simp only [Bool.and_eq_true] at h; exact of_decide_eq_true h.2
 
 theorem edge_g0B : loopEdge group0 headB wGroup0.S0 = true := by
   have h := ok_retainB; simp only [Bool.and_eq_true] at h; exact h.1.1.1.1.1.1.1.1.1
@@ -157,7 +157,7 @@ theorem edge_dBmB : loopEdge delB mirB wDelB.S0 = true := by
   have h := ok_retainB; simp only [Bool.and_eq_true] at h; exact h.1.2
 
 theorem edge_mBhB : loopEdge mirB headB wMirB.S1 = true := by
-  have h := ok_retainB; simp only [Bool.and_eq_true] at h; exact h.2
+  have h := ok_retainB; simp only [Bool.and_eq_true] at h; exact of_decide_eq_true h.2
 
 theorem wr_g0S0 : writesWithin wGroup0.S0 lim0 = true := by
   have h := ok_retainLeaves.1; simp only [Bool.and_eq_true] at h; exact h.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1

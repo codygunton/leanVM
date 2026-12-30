@@ -9,7 +9,7 @@ import ProverAsm.Heavy
 
 `WarmStart.stage` is for a pool that is ready at 118. `WarmStartAt.stage`: from a start with no pool the build runs to
 2656 with the end from that start (`EndAt`,
-`TraceEnd`), at the pool that the run set up, or to one of the stops of this run (`ColdEndStop`). It joins `coldCx_run`
+`TraceEnd`), at the pool that the run set up, or to a stop that a run from the start reaches (`ColdEndStop`). It joins `coldCx_run`
 and `Cx.Ended.back`, and forgets the cuts between.
 
 The premises on the caller are those of the end: the transcript's seed (`SeedIn`), the blocks that it keeps (`Keeps`),

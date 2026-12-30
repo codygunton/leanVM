@@ -40,7 +40,7 @@ result and jumps to the error exit:
 
 namespace ProverX64V3Clmul.Execute.WalkMem
 
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (FailStop)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.ExecuteMem
 open ProverX64V3Clmul.Execute.SegWalk (ExecErrorNewAllocSpec ErrNewPost NewErrAt errBytes faultBytes
@@ -292,7 +292,7 @@ def FaultPost (c : Ctx) (k : Nat) (s : LS) (L ft : Nat) (m0 : MachineData) (st :
   (st.pc = Host.addrOf (k + 7658) ∧ KeepsLocals c true m0 st.data ∧
     ∃ (s' : LS) (eb : List Region), On c s' L st.data ∧ Step c s s' eb m0 st.data ∧
       ErrFor c st.data.dmem eb ft ∧ (∀ b ∈ eb, b ∉ s'.blocks) ∧ s'.ks = s.ks ∧ s'.es = s.es) ∨
-    AtAllocFailure st
+    FailStop c.Wide st
 
 /-- **The error exit after a fault that owns the blocks `ef`**: `FaultPost`, the error owning these after its own; the loop's blocks as at `s`. -/
 def FaultPostO (c : Ctx) (k : Nat) (s : LS) (L ft : Nat) (ef : List Region) (m0 : MachineData) (st : MachineState) :
@@ -300,7 +300,7 @@ def FaultPostO (c : Ctx) (k : Nat) (s : LS) (L ft : Nat) (ef : List Region) (m0 
   (st.pc = Host.addrOf (k + 7658) ∧ KeepsLocals c true m0 st.data ∧
     ∃ (s' : LS) (eb : List Region), On c s' L st.data ∧ Step c s s' eb m0 st.data ∧
       ErrFor c st.data.dmem (eb ++ ef) ft ∧ (∀ b ∈ eb, b ∉ s'.blocks) ∧ s'.blocks = s.blocks ∧ s'.ks = s.ks ∧ s'.es = s.es) ∨
-    AtAllocFailure st
+    FailStop c.Wide st
 
 /-- The program's word at slot `op`, as a walk loads it into RSI. -/
 theorem prog_load {m : MachineData} {op : Nat} {r : BitVec 64}
@@ -334,7 +334,7 @@ theorem err_tailO (hpl : Placed ExecuteMem.code k) {s2 : LS} {st2 : MachineState
       (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s2 eb0 m0 st2.data →
         Step c s0 s2 eb0 m0 st.data) ∧ ErrFor c st.data.dmem (eb ++ ef) ft ∧
       ∀ p, InRange c.R walkFrame p → ¬ limW (c.env st2.data [] [] 0) lim2 p →
-        st.data.dmem.get? p = st2.data.dmem.get? p) ∨ AtAllocFailure st) st2 := by
+        st.data.dmem.get? p = st2.data.dmem.get? p) ∨ FailStop c.Wide st) st2 := by
   have hfb : frameBytes = 2696 := rfl
   set env2 := c.env st2.data [] [] 0 with henv2
   have hb0₂ : env2.regions[0]? = some (c.R - 8#64, frameBytes) := rfl
@@ -436,7 +436,7 @@ theorem err_tailF (hpl : Placed ExecuteMem.code k) {s2 : LS} {st2 : MachineState
       (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s2 eb0 m0 st2.data →
         Step c s0 s2 eb0 m0 st.data) ∧ ErrFor c st.data.dmem eb ft ∧
       ∀ p, InRange c.R walkFrame p → ¬ limW (c.env st2.data [] [] 0) lim2 p →
-        st.data.dmem.get? p = st2.data.dmem.get? p) ∨ AtAllocFailure st) st2 := by
+        st.data.dmem.get? p = st2.data.dmem.get? p) ∨ FailStop c.Wide st) st2 := by
   have := err_tailO hpl hon2 hpc2 hooF hnew ⟨htag2, .inl ⟨hft5, rfl⟩⟩ (fun _ _ _ h ↦ absurd h List.not_mem_nil) hpcI hbd hw2 hlv
   simpa only [List.append_nil] using this
 
@@ -455,7 +455,7 @@ theorem err_tailG (hpl : Placed ExecuteMem.code k) {s2 : LS} {st2 : MachineState
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + t) ∧
       On c s2 L st.data ∧ KeepsLocals c true st2.data st.data ∧
       (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s2 eb0 m0 st2.data →
-        Step c s0 s2 eb0 m0 st.data) ∧ ErrFor c st.data.dmem eb ft) ∨ AtAllocFailure st) st2 :=
+        Step c s0 s2 eb0 m0 st.data) ∧ ErrFor c st.data.dmem eb ft) ∨ FailStop c.Wide st) st2 :=
   (err_tailF hpl hon2 hpc2 hooF hnew htag2 hft5 hpcI hbd hw2 hlv).mono fun _ h ↦
     h.imp_left fun h ↦ ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1⟩
 
@@ -521,8 +521,8 @@ theorem fault_exitO (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec
   have hrsi : reg st1.data .rsi = c.ph.program := (hm1.regs .rsi _ hrsi1).trans hrs
   have P := hon0.errNewPre hrsp hdf1 hk1 hs1 (fun p hp ↦ ⟨(hok1 p hp).1.1, (hok1 p hp).1.2.1⟩)
     (oo := oo) (of := of) hrdi hooF hrcx hof hap hrsi
-  refine call_leafS (env := env) hpc1 (hS s.σ) P (fun st2 hpc2 hrsp2 hpost ↦ ?_)
-    fun st' h ↦ .done _ (.inr h)
+  refine ((hS.part s.σ).at _).leaf (env := env) hpc1 P (fun st2 hpc2 hrsp2 hpost ↦ ?_)
+    fun st' h ↦ .done _ (.inr (h.imp (hon0.wide hk1 hs1 (fun p hp ↦ (hok1 p hp).1.2.1) hrsi)))
   -- Back from `ExecError::new`: the loop's state with the runtime's new state.
   have hrsp2' : rspOf st2.data = c.R := by rw [hrsp2, hrsp]; exact BitVec.sub_add_cancel _ _
   have hout : ∀ p, InRange (reg st1.data .rdi) errBytes p →

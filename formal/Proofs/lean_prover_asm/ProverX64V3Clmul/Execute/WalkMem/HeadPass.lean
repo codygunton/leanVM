@@ -437,7 +437,7 @@ theorem head_piece {K : MemWalkKit} {rt : Runtime} {S : Nat} (hS : ExecErrorNewA
     (hbaby : BabyBlocksPos) (hpl : Placed ExecuteMem.code k) :
     ∀ (c : Ctx) a L n st, c.K = K → c.rt = rt → c.S = S → HeadSt k c a L n st →
       Eventually (step1 Host.exe) (fun st ↦ ExitSt k (c.withPc none) a L st ∨
-        ErrSt k (c.withPc none) a L st ∨ WStop c a st ∨
+        ErrSt k (c.withPc none) a L st ∨ WStop c.Wide c a st ∨
         ∃ s0 : LS, s0.r.steps = n ∧ (TopSt k (c.withPc (some s0.r.pc)) a L s0 0 st ∨
           DispSt k (c.withPc (some s0.r.pc)) a L s0 st)) st :=
   fun c _ _ _ _ _ hrt hS' h ↦ head_step (c := c.withPc none)

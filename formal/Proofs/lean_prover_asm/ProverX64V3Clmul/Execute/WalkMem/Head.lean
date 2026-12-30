@@ -133,14 +133,14 @@ variable [Host] (k : Nat) (c : Ctx) (a : Start) (L : Nat)
 /-- **Where the head goes**, from `n` steps: the write-back, the error exit, a stop, or a pass's
 first state, the pc's words in place. -/
 def HeadGoal (n : Nat) (st : MachineState) : Prop :=
-  ExitSt k c a L st ∨ ErrSt k c a L st ∨ WStop c a st ∨
+  ExitSt k c a L st ∨ ErrSt k c a L st ∨ WStop c.Wide c a st ∨
     ∃ s0 : LS, s0.r.steps = n ∧ (TopSt k (c.withPc (some s0.r.pc)) a L s0 0 st ∨
       DispSt k (c.withPc (some s0.r.pc)) a L s0 st)
 
 /-- **Where a pass begins**, from the head's state `s`: a stop, the hint loop's body, or the
 dispatch. -/
 def PassGoal (s : LS) (st : MachineState) : Prop :=
-  WStop c a st ∨ TopSt k c a L s 0 st ∨ DispSt k c a L s st
+  WStop c.Wide c a st ∨ TopSt k c a L s 0 st ∨ DispSt k c a L s st
 
 /-- **What every stage of the head keeps**: the loop's state `s`, its run, the model's walk and
 the limit, RBP the `Mem` and R14 the `Run`. -/

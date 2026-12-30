@@ -142,7 +142,7 @@ theorem endAtOf_of {c' : Call} {cp : Compiled} {wit : List (String × List (List
   refine ⟨⟨e1, e2, e3, e4, e5, hd.r8.trans hve⟩, e6, pb, bl', hpb, ?_⟩
   cases seg with
   | true => exact ⟨hc.1.1.trans ls, hc.1.2, hc.2⟩
-  | false => exact ⟨hc.1.1.trans le, hc.1.2, hc.2.1, hc.2.2⟩
+  | false => exact ⟨hc.1.1.trans le, hc.1.2, hc.2.1, hc.2.2.1⟩
 
 end
 

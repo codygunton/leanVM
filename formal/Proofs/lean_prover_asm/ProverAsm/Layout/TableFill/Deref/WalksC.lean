@@ -8,6 +8,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverX64V3Clmul.Code.Witness.TableFill2
 public meta import Bridge.ProverX64V3Clmul.Code.Witness.TableFill2
+import Elf.X64.Sym.Cfg.DecideFast
 
 /-!
 # `DerefTable::fill`: the walks from the windows' checks' end

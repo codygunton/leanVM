@@ -6,6 +6,7 @@ public import ProverX64V3Clmul.Shim.StartK.Copy12
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Shim.StartK.GroupsCuts
+import Elf.X64.Sym.Cfg.DecideFast
 
 /-!
 # `start`'s phases F and G: the walks and their leaves' checks

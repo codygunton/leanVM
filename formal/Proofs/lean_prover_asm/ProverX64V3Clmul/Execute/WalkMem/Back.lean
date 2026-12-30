@@ -63,10 +63,10 @@ theorem add32_one {x : Nat} (hx : x + 1 < 2 ^ 32) :
     show 1 % 2 ^ 64 % 2 ^ 32 = 1 from rfl, Nat.mod_eq_of_lt hx]
 
 /-- **The back edge**: from `BackSt`, the loop's head with the step counted. -/
-theorem back_step (hpl : Placed ExecuteMem.code k) {s0 : LS} {st : MachineState}
+theorem back_step {W : Prop} (hpl : Placed ExecuteMem.code k) {s0 : LS} {st : MachineState}
     (h : BackSt k c a L s0 st) :
     Eventually (step1 Host.exe)
-      (fun st ↦ HeadSt k c a L (s0.r.steps + 1) st ∨ WStop c a st) st := by
+      (fun st ↦ HeadSt k c a L (s0.r.steps + 1) st ∨ WStop W c a st) st := by
   obtain ⟨hpc, s, pass, rel, hon, acc, hrdi, hpc1, hfp, h1232, hcnt, hrows, hstr, hsz⟩ := h
   have hwf : (c.env st.data [] [] 0).WFRo := hon.env_wf (by simp) (by simp) (by simp)
   have hm : Match (c.env st.data [] [] 0) (handlerS [] [] [] []) st.data :=

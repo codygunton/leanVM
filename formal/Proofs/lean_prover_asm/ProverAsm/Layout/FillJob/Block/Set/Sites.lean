@@ -174,7 +174,7 @@ theorem op_step (hst : B.Stops) (hp : Placed code k) (hpre : B.Pre shape) (hS8 :
     have h1 := hrow.2.1
     have h2 : B.cnt shape ≤ fillRows .set B.a.trace - B.start := Nat.min_le_right _ _
     omega
-  refine At2.walkR (B.lift shape) hp hA (cut_in hpre hS8 hc hA) (cuts := cuts) (jt := jumpTable code) wOp
+  refine At2.walkR (B.lift shape) hp hA (cut_in hpre hS8 hc hA) (cuts := cuts) (jt := jt) wOp
     ⟨trivial, rfl, trivial, trivial, trivial⟩
     ⟨fun st' h => (panic_leaf hst hpre hS8 hc hA h.1 wOp_stops (stop_site hp (by decide)) h.2.2 fun hf => by
         obtain ⟨o, kk, he⟩ := (hf .set _ hin).2
@@ -420,7 +420,7 @@ theorem s5_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {A :
     (hv : ∀ j, Gh shape B g → Com shape B st.data → TF B j 5 g st.data →
       PhaseF B (xOf B j 5) (5 == 5) ph g st.data →
       v.eval (A.envAt k g st.data) = kWord ((B.a.ctx .set).gAt (xOf B j 5)))
-    (hw : run code (jumpTable code) cs A.i A.S = some
+    (hw : run code jt cs A.i A.S = some
       [⟨[(endS, true)], S0, .at FillPieces.setTl⟩, ⟨[(endS, false)], S0, .at loopC.i⟩])
     (he : edgeOk2 σ A loopC 6 S0 dirtyAll = true) (hf : frameOk false S0 = true)
     (hst : storesOk S0.mem 0 288 (.var 26) (rowS v) = true) (hrsp : S0.reg .rsp = some (.ptr 0 8))

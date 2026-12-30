@@ -291,9 +291,9 @@ inductive FromEntryOf (Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnds) {Blo
   | layout (d : MachineData) (runs : Runs Host.exe ⟨mx, Host.addrOf k⟩ ⟨d, Host.addrOf (k + 69)⟩) (h69 : At69 mx d) (stop : LayoutStopOf Lc rt S k d st)
 
 /-- **Where the run from `prove_execution`'s entry `mx` ends**, for a property `Q` of the build's cuts:
-- `build`: a state with `Q`, for the build's start `m1` that this run reached at 118, with its arguments `a`;
+- `build`: a state with `Q`, for a start `m1` of the build at 118 that a run from `mx` reaches, with its arguments `a`;
 - `front`: an error before the build (`FrontErr`);
-- `layout`: a stop inside the call of `layout_of` that this run makes from its state `d` at 69 (`LayoutStopIn`): that call has not returned. -/
+- `layout`: a stop that a run from a state `d` at 69 reaches inside its call of `layout_of` (`LayoutStopIn`): on this way that call has not returned. -/
 inductive FromEntry {Block : Type} (cold : Option Nat) (C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block)) (rt : Runtime) (S k : Nat) (σ : RtState)
     (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches) (tlsOff : Nat) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program)
     (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks) (bl ebl kbl : List HeapBlock) (ρ : Nat)

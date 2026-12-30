@@ -307,7 +307,7 @@ theorem to_segRun (hpl : Placed code k) (hS : EntrySeg c cp wit wb hk lq ops)
   exact ⟨hpc, hd, σ', bl, h1, hk', h2, h5, ⟨g, _, st, B0, Fo, _, _, _, _, hA, hm, hd, b1, b2, b3, b4, b5,
     planBlk_of' hG h0 (by omega) hL (Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_left _ (by decide : 0 < 4)) hK)⟩, h6, h3⟩
 
-/-- **From 1216 to `walk::<Mem>`** (1249), the flag `segments` clear, its precondition there with the stop `never`. -/
+/-- **From 1216 to `walk::<Mem>`** (1249), the flag `segments` clear, its precondition there with the stop `never`; few of the shared reads are enough, for an entry with few bytes (`EntryTight`). -/
 theorem to_walkMem (hpl : Placed code k) (hS : EntrySeg c cp wit wb hk lq ops)
     (hDs : DispSeg cp mf lp [(g0 32, 4 * cp.prog.size)] G g0)
     (hwf : PlanWF (planNew cp wit).1)
@@ -327,6 +327,8 @@ theorem to_walkMem (hpl : Placed code k) (hS : EntrySeg c cp wit wb hk lq ops)
         (∀ b ∈ planBufs (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) lp cp.hints.length [(g0 32, 4 * cp.prog.size)],
           b ∈ σ'.live ∧ b ∉ bl) ∧
         CallBack k c hk false σ' bl st'.data ∧
+        (EntryTight c cp wit → TightAt (eoReadsOf c wb (planBufs (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) lp cp.hints.length [(g0 32, 4 * cp.prog.size)])) (planNew cp wit).1 pr
+        (planNew cp wit).1.streams st'.data) ∧
         ∀ {rt : Runtime} {S threads : Nat} {r : RtState} {tb : Option GPowHdr} {Ev : DispatchEnv},
           S + segRunFrame = c.S → RtOpen rt (S + segRunFrame) σ' r tb st'.data →
           PoolIn Ev r (S + segRunFrame) threads bl st'.data →
@@ -337,9 +339,9 @@ theorem to_walkMem (hpl : Placed code k) (hS : EntrySeg c cp wit wb hk lq ops)
   obtain ⟨H, ss, ps, tm, hsv, g, hh, pt, pg, -, -, -, -, a5, hM, a7, -, hA⟩ := id h
   have hG := planGhosts hDs a5 hA.p
   refine (to_walk hpl hS.entry (BitVec.eq_of_toNat_eq a7) hM hA).mono fun st' ⟨hpc, hd, ⟨h9, hw⟩, st1, g', hg', hA1, hd1, hm1⟩ ↦ ?_
-  obtain ⟨σ', bl, h1, hk', h2, h4, h5, -, ⟨B0, Fo, b1, b2, b3, b4, b5⟩, h3⟩ := segRunPre_at hS hDs (fun _ _ _ _ _ ↦ id) hwf hins hK hmf h0 h32 hu h hd
+  obtain ⟨σ', bl, h1, hk', h2, h4, h5, h6, ⟨B0, Fo, b1, b2, b3, b4, b5⟩, h3⟩ := segRunPre_at hS hDs (fun _ _ _ _ _ ↦ id) hwf hins hK hmf h0 h32 hu h hd
   refine ⟨hpc, hd, h9, σ', bl, h1, hk', h2, h5, ⟨g', _, st1, B0, Fo, _, _, _, _, hA1, hm1, hd1, b1, b2, b3, b4, b5,
-    planBlk_of' (hG.of hg') h0 (by omega) hL (Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_left _ (by decide : 0 < 4)) hK)⟩,
+    planBlk_of' (hG.of hg') h0 (by omega) hL (Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_left _ (by decide : 0 < 4)) hK)⟩, h6,
     fun hSS hR hV ↦ (h3 hSS hR hV).walkMem ?_ ?_⟩
   · rw [h9]
     exact ⟨hw, h4.1⟩

@@ -259,7 +259,7 @@ theorem fa_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c.r
     · exact .inl ⟨P1.keeps.trans kl', .inr ⟨hpc', s', eb, .outOfMemory, hon',
         Step.trans H.on P1.on P1.step hstep', herr, hfresh, rfl, hks.trans P1.same.2.1,
         hes.trans P1.same.2.2.1⟩⟩
-    · exact .inr (.of_alloc ⟨_, rfl⟩ hstop)
+    · exact .inr (hstop.with ⟨_, rfl⟩)
 
 end
 
@@ -268,7 +268,7 @@ public theorem hintOk_frameAddress [Host] {K : MemWalkKit} {rt : Runtime} {S : N
     (hE : ExecErrorNewAllocSpec rt S) (hX : MemExtendSpec rt S) (hN : MemNoteSpec rt S) :
     HintOk K rt S 0 := by
   intro k hpl c s L i n hp sp h sid m hK hrt hS ht H
-  subst hrt hS
+  subst hK hrt hS
   obtain ⟨o, rfl⟩ : ∃ o, h = .frameAddress o := by
     cases h <;> simp [hintTag] at ht
     exact ⟨_, rfl⟩

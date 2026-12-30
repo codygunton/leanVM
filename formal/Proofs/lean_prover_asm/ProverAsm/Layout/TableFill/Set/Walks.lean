@@ -9,6 +9,7 @@ public meta import Elf.X64.Sym.Cfg.Call2
 public import Bridge.ProverX64V3Clmul.Code.Witness.TableFill
 public import ProverAsm.Layout.TableFill.WinWalk
 public meta import Bridge.ProverX64V3Clmul.Code.Witness.TableFill
+import Elf.X64.Sym.Cfg.DecideFast
 
 /-!
 # `SetTable::fill`: the walks between its cuts (`Layout.TableFill.Set.Cuts`)

@@ -28,23 +28,25 @@ open ProverX64V3Clmul.Execute.SegWalk (ExecErrorNewAllocSpec)
 
 @[expose] public section
 
-/-- **The loop's ends**: `Pieces`' `entry`, `exit` and `err`. -/
-structure EndPieces [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (k : Nat) : Prop where
+/-- **The loop's ends**: `Pieces`' `entry`, `exit` and `err`, for each `W`. -/
+structure EndPieces [Host] (W : Prop) (K : MemWalkKit) (rt : Runtime) (S : Nat) (k : Nat) : Prop where
   entry : ∀ σ plan prog x es stop bl tb m, WalkIn stop x → WalkMemPre K rt S σ plan prog x es stop bl tb m →
     Eventually (step1 Host.exe) (fun st ↦ ProverX64V3Clmul.Runtime.AllocAbort st ∨ ∃ (c : Ctx) (L : Nat),
       c.K = K ∧ c.rt = rt ∧ c.S = S ∧ c.m0 = m ∧ c.plan = plan ∧ c.prog = prog ∧ c.stop = stop ∧
       HeadSt k c ⟨σ, x, es, bl, tb⟩ L x.2.1.steps st) ⟨m, Host.addrOf k⟩
   exit : ∀ (c : Ctx) a L st, c.K = K → c.rt = rt → c.S = S → ExitSt k c a L st →
-    Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ WStop c a st) st
+    Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ WStop W c a st) st
   err : ∀ (c : Ctx) a L st, c.K = K → c.rt = rt → c.S = S → ErrSt k c a L st →
-    Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ WStop c a st) st
+    Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ WStop W c a st) st
 
 /-- **The loop's own code**, from its ends. -/
 theorem pieces_of_ends [Host] {K : MemWalkKit} {rt : Runtime} {S k : Nat}
     (hpl : Placed ExecuteMem.code k) (hnew : ExecErrorNewAllocSpec rt S) (hext : MemExtendSpec rt S)
-    (hbaby : BabyBlocksPos) (E : EndPieces K rt S k) : Pieces K rt S k where
+    (hbaby : BabyBlocksPos) (E : EndPieces (Wide K rt S) K rt S k) : Pieces (Wide K rt S) K rt S k where
   entry := E.entry
-  head := head_piece hnew hbaby hpl
+  head := fun c a L n st hK hrt hS h ↦ by
+    subst hK hrt hS
+    exact head_piece hnew hbaby hpl c a L n st rfl rfl rfl h
   top := fun _ _ _ _ _ _ _ _ _ h ↦ top_step hpl h
   next := fun _ _ _ _ _ _ _ _ _ h ↦ next_step hpl h
   disp := disp_piece hpl hext hbaby
@@ -56,7 +58,7 @@ theorem pieces_of_ends [Host] {K : MemWalkKit} {rt : Runtime} {S k : Nat}
 contracts of `ExecError::new` and `GPow::extend`. -/
 theorem walk_spec_of_ends [Host] {K : MemWalkKit} {rt : Runtime} {S k : Nat}
     (hpl : Placed ExecuteMem.code k) (hnew : ExecErrorNewAllocSpec rt S) (hext : MemExtendSpec rt S)
-    (hbaby : BabyBlocksPos) (E : EndPieces K rt S k) (hok : ∀ h, HandlerOk K rt S h) :
+    (hbaby : BabyBlocksPos) (E : EndPieces (Wide K rt S) K rt S k) (hok : ∀ h, HandlerOk K rt S h) :
     WalkMemRetSpecIn K rt S :=
   walk_spec hpl (pieces_of_ends hpl hnew hext hbaby E) hok
 

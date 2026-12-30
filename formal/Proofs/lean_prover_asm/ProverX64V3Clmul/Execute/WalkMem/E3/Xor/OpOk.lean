@@ -60,15 +60,17 @@ theorem opOk_xorMul {K : MemWalkKit} {rt : Runtime} {S : Nat} (hB : BodyOk K rt 
     (hS : ExecErrorNewAllocSpec rt S) (hbaby : BabyBlocksPos) : OpOk K rt S 0 ∧ OpOk K rt S 1 := by
   constructor
   · intro k hp c s L op m hK hrt hSS ht hpre
+    subst hK hrt hSS
     obtain ⟨a, b, cc, rfl⟩ : ∃ a b cc, op = arithOp true a b cc := by
       cases op <;> simp [opTag] at ht
       exact ⟨_, _, _, rfl⟩
-    exact arith_ok hB hS hbaby hp hK hrt hSS hpre
+    exact arith_ok hB hS hbaby hp rfl rfl rfl hpre
   · intro k hp c s L op m hK hrt hSS ht hpre
+    subst hK hrt hSS
     obtain ⟨a, b, cc, rfl⟩ : ∃ a b cc, op = arithOp false a b cc := by
       cases op <;> simp [opTag] at ht
       exact ⟨_, _, _, rfl⟩
-    exact arith_ok hB hS hbaby hp hK hrt hSS hpre
+    exact arith_ok hB hS hbaby hp rfl rfl rfl hpre
 
 end
 

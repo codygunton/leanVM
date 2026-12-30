@@ -79,24 +79,34 @@ theorem execErrorNew_of_lib (hp : MemFnsPlaced) (hc : LibSpecs rt S0) (hS : S0 +
   exact fun σ ↦ (ErrNew.execErrorNew_spec (rt := rt.withBudget (S0 + 32)) he hc.seqOk
     (show S0 + 32 ≤ S' by omega) hfmt σ)
 
-/-- **`Mem::conflict`.** -/
-theorem memConflict_of_lib (hp : MemFnsPlaced) (hc : LibSpecs rt S0) (hS : S0 + 656 ≤ S) :
-    MemConflictBareSpec rt S := by
+/-- **`Mem::conflict`**: a capacity overflow only for a long name. -/
+theorem memConflict_of_lib_short (hp : MemFnsPlaced) (hc : LibSpecs rt S0) (hS : S0 + 656 ≤ S) :
+    MemConflictSpecOf NoLongName rt S := by
   obtain ⟨_, hk⟩ := hp.conflict
   obtain ⟨_, he⟩ := hp.execErrorNew
-  have h := Conflict.memConflict_spec hk (ErrNew.execErrorNew_bare he hp.format hc (S := S - 80) (by omega))
+  have h := Conflict.memConflict_specOf hk framed_noLong (ErrNew.execErrorNew_short he hp.format hc (S := S - 80) (by omega))
+  rwa [Nat.sub_add_cancel (by omega)] at h
+
+/-- **`Mem::conflict`.** -/
+theorem memConflict_of_lib (hp : MemFnsPlaced) (hc : LibSpecs rt S0) (hS : S0 + 656 ≤ S) :
+    MemConflictBareSpec rt S :=
+  (memConflict_of_lib_short hp hc hS).of_imp fun _ _ ↦ BareAt.noLongName
+
+/-- **`Mem::spread`**, the table of `g`'s powers kept by a failed call too: a capacity overflow only for a long name. -/
+theorem memSpread_of_lib_short (hp : MemFnsPlaced) (hc : LibSpecs rt S0) (hS : S0 + 1008 ≤ S) :
+    Spread.MemSpreadKeepSpecOf NoLongName rt S := by
+  obtain ⟨_, hk⟩ := hp.spread
+  obtain ⟨_, hu⟩ := hp.u32GrowOne
+  obtain ⟨_, hf⟩ := hp.finishGrow
+  have h := Spread.mem_spread_keepOf framed_noLong hk (S := S - 352) (hc.malloc.up (by omega)) (hc.free.up (by omega))
+    (memGrow_of_lib hp hc (by omega)) (memConflict_of_lib_short hp hc (by omega))
+    (ProverX64V3Clmul.Runtime.u32_abort hu (FinishGrow.fg_spec hf hc.malloc hc.realloc (Nat.le_refl _)) (by omega))
   rwa [Nat.sub_add_cancel (by omega)] at h
 
 /-- **`Mem::spread`**, the table of `g`'s powers kept by a failed call too. -/
 theorem memSpread_of_lib (hp : MemFnsPlaced) (hc : LibSpecs rt S0) (hS : S0 + 1008 ≤ S) :
-    Spread.MemSpreadKeepSpec rt S := by
-  obtain ⟨_, hk⟩ := hp.spread
-  obtain ⟨_, hu⟩ := hp.u32GrowOne
-  obtain ⟨_, hf⟩ := hp.finishGrow
-  have h := Spread.mem_spread_keep hk (S := S - 352) (hc.malloc.up (by omega)) (hc.free.up (by omega))
-    (memGrow_of_lib hp hc (by omega)) (memConflict_of_lib hp hc (by omega))
-    (ProverX64V3Clmul.Runtime.u32_abort hu (FinishGrow.fg_spec hf hc.malloc hc.realloc (Nat.le_refl _)) (by omega))
-  rwa [Nat.sub_add_cancel (by omega)] at h
+    Spread.MemSpreadKeepSpec rt S :=
+  (memSpread_of_lib_short hp hc hS).of_imp fun _ _ ↦ BareAt.noLongName
 
 end
 
@@ -104,7 +114,9 @@ end
 #guard_axioms linksRehash_of_lib
 #guard_axioms memLink_of_lib
 #guard_axioms execErrorNew_of_lib
+#guard_axioms memConflict_of_lib_short
 #guard_axioms memConflict_of_lib
+#guard_axioms memSpread_of_lib_short
 #guard_axioms memSpread_of_lib
 
 end ProverX64V3Clmul.Execute.WalkMem

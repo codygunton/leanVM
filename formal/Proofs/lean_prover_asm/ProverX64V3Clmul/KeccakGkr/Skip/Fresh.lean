@@ -31,26 +31,26 @@ variable [Host] {k kl : Nat} {rt : Runtime} {S S' : Nat} {tbs : Nat → BitVec 6
 
 /-- **Closure1's run from the runtime's contracts**, on a witness laid out as `V`. -/
 theorem closure1_run_placed (hp : Placed SkipClmulSkipBlockClosure1.code k)
-    (hl : Placed WitnessLayer.code kl) (hdk : DfKept) (hS : closure1Frame + S' ≤ S)
+    (hl : Placed WitnessLayer.code kl) (hS : closure1Frame + S' ≤ S)
     (hC : Contracts rt S' (tbs 0) E.cell off) (h16 : 16 ≤ S')
     (htls : E.tlsIndex = addrOf workerIdTlsIndexLabel) (V : WitV) (hb : M.blocks = blocksOf V)
     (Keep : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop) :
     Closure1Run rt S tbs off E M vt (WitAt E.wit V) (WitFp E.wit V) Keep Ready := by
   obtain ⟨-, hcell, hmc, -, hms, -, hmal, hca, -, hpm, -, -, htg, hplt, -⟩ := hC
-  refine closure1_run hp hdk hS hmal hca hpm hms hmc htg hplt ?_ ?_ ?_ (witFrame E.wit V)
+  refine closure1_run hp hS hmal hca hpm hms hmc htg hplt ?_ ?_ ?_ (witFrame E.wit V)
     (Stage.stageSpec hp) Ready
   · rw [workerId_dtpoff]; exact hcell
   · rw [workerId_tlsld]; exact htls
-  · rw [hb]; exact layer_spec hl hdk h16 E.wit V _
+  · rw [hb]; exact layer_spec hl h16 E.wit V _
 
 /-- **Closure1's contract from the runtime's contracts**, on a witness laid out as `V`. -/
 theorem closure1_placed (hp : Placed SkipClmulSkipBlockClosure1.code k)
-    (hl : Placed WitnessLayer.code kl) (hdk : DfKept) (hS : closure1Frame + S' ≤ S)
+    (hl : Placed WitnessLayer.code kl) (hS : closure1Frame + S' ≤ S)
     (hC : Contracts rt S' (tbs 0) E.cell off) (h16 : 16 ≤ S')
     (htls : E.tlsIndex = addrOf workerIdTlsIndexLabel) (V : WitV) (hb : M.blocks = blocksOf V)
     (Keep : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop) :
     Closure1Contract rt S tbs off E M vt (WitAt E.wit V) (WitFp E.wit V) Keep Ready :=
-  closure1_effect (closure1_run_placed hp hl hdk hS hC h16 htls V hb Keep Ready)
+  closure1_effect (closure1_run_placed hp hl hS hC h16 htls V hb Keep Ready)
 
 end
 

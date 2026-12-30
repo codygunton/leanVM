@@ -42,11 +42,11 @@ theorem opOk_jump_of_reads {K : MemWalkKit} {rt : Runtime} {S : Nat} (hB : Reads
   obtain ⟨oc, od, of, rfl⟩ : ∃ oc od of, op = .jump oc od of := by
     cases op <;> simp [opTag] at ht
     exact ⟨_, _, _, rfl⟩
-  subst hrt hSS
+  subst hK hrt hSS
   exact jump_entry hp hpre (fun st hpc hE hge ↦ err_c hp hS hbaby hE hpc hge)
     (fun st hpc hE hc hge ↦ err_d hp hS hbaby hE hpc hc hge)
     (fun st hpc hE hc hd hge ↦ err_f hp hS hbaby hE hpc hc hd hge)
-    (fun st hpc hR ↦ hB k hp c s L oc od of m st hK rfl rfl hpre hpc hR)
+    (fun st hpc hR ↦ hB k hp c s L oc od of m st rfl rfl rfl hpre hpc hR)
 
 end
 

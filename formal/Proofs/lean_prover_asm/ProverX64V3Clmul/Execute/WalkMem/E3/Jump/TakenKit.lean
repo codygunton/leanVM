@@ -308,7 +308,7 @@ theorem jerr (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.rt c
   rintro st' (⟨hpc3, kl, s', eb, hon3, hstep3, herrAt, hfresh, -⟩ | hst3)
   · exact .inl ⟨fun p hp ↦ (kl p (.inl hp)).trans (hk p hp),
       .inr (.inr ⟨hpc3, s', eb, f, hon3, Step.trans h0 hon hst hstep3, herrAt.congr htf, hfresh, hrun⟩)⟩
-  · exact .inr (.of_alloc ⟨f, hrun⟩ hst3)
+  · exact .inr (hst3.with ⟨f, hrun⟩)
 
 end
 

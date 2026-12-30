@@ -144,11 +144,11 @@ theorem state_eta {st : MachineState} {pc : Int64} (h : st.pc = pc) : st = ⟨st
   cases st; simp only at h; subst h; rfl
 
 /-- **A hint handler**: from its entry, the next hint or the error exit. -/
-theorem hint_step {K : MemWalkKit} {rt : Runtime} {S : Nat} (hok : ∀ t : Fin 16, HintOk K rt S t)
+theorem hint_step {W : Prop} {K : MemWalkKit} {rt : Runtime} {S : Nat} (hok : ∀ t : Fin 16, HintOkIf W K rt S t)
     (hpl : Placed ExecuteMem.code k) (hK : c.K = K) (hrt : c.rt = rt) (hS : c.S = S) {s0 : LS}
     {i : Nat} {st : MachineState} (hS : HintSt k c a L s0 i st) :
     Eventually (step1 Host.exe)
-      (fun st ↦ NextSt k c a L s0 i st ∨ ErrSt k c a L st ∨ WStop c a st) st := by
+      (fun st ↦ NextSt k c a L s0 i st ∨ ErrSt k c a L st ∨ WStop W c a st) st := by
   obtain ⟨s, l, hp, sp, h, sid, hi, pass, hl, hh, hup, same, ptrs, pre, acc, hpc⟩ := hS
   rw [state_eta hpc]
   refine (hok ⟨hintTag h, hintTag_lt h⟩ k hpl c s L i l.hints.length hp sp h sid st.data hK hrt hS rfl
@@ -180,15 +180,15 @@ theorem hint_step {K : MemWalkKit} {rt : Runtime} {S : Nat} (hok : ∀ t : Fin 1
     have he := walk_hintErr pass.head pass.notReached
       (pass.lim.2 ▸ pass.lim.1) hf (ks := s0.ks)
     exact ⟨⟨_, pass.rel.1 ▸ he, herr.errIs pass.pcAt rfl⟩, heb⟩
-  · exact .inr (.inr (hstop.imp fun ⟨f, hrun⟩ ↦ hfail f hrun))
+  · exact .inr (.inr (hstop.imp (And.imp_left fun ⟨f, hrun⟩ ↦ hfail f hrun)))
 
 /-- **The hint loop**, by induction on the hints left: the dispatch or the error exit. -/
-theorem hints_run {K : MemWalkKit} {rt : Runtime} {S : Nat} (hP : Pieces K rt S k)
-    (hok : ∀ t : Fin 16, HintOk K rt S t) (hpl : Placed ExecuteMem.code k) (hK : c.K = K)
+theorem hints_run {W : Prop} {K : MemWalkKit} {rt : Runtime} {S : Nat} (hP : Pieces W K rt S k)
+    (hok : ∀ t : Fin 16, HintOkIf W K rt S t) (hpl : Placed ExecuteMem.code k) (hK : c.K = K)
     (hrt : c.rt = rt) (hS : c.S = S) {s0 : LS} :
     ∀ f i st, (c.plan.hintsAt s0.r.pc).length ≤ i + f → TopSt k c a L s0 i st →
       Eventually (step1 Host.exe)
-        (fun st ↦ DispSt k c a L s0 st ∨ ErrSt k c a L st ∨ WStop c a st) st := by
+        (fun st ↦ DispSt k c a L s0 st ∨ ErrSt k c a L st ∨ WStop W c a st) st := by
   intro f
   induction f with
   | zero =>
@@ -212,11 +212,11 @@ theorem hints_run {K : MemWalkKit} {rt : Runtime} {S : Nat} (hP : Pieces K rt S 
     · exact .done _ (.inr (.inr h0))
 
 /-- **An op handler**: from its entry, the back edge, the head or the error exit. -/
-theorem op_step {K : MemWalkKit} {rt : Runtime} {S : Nat} (hok : ∀ t : Fin 6, OpOk K rt S t)
+theorem op_step {W : Prop} {K : MemWalkKit} {rt : Runtime} {S : Nat} (hok : ∀ t : Fin 6, OpOkIf W K rt S t)
     (hpl : Placed ExecuteMem.code k) (hK : c.K = K) (hrt : c.rt = rt) (hS : c.S = S) {s0 : LS}
     {st : MachineState} (hS : OpSt k c a L s0 st) :
     Eventually (step1 Host.exe) (fun st ↦ BackSt k c a L s0 st ∨
-      HeadSt k c a L (s0.r.steps + 1) st ∨ ErrSt k c a L st ∨ WStop c a st) st := by
+      HeadSt k c a L (s0.r.steps + 1) st ∨ ErrSt k c a L st ∨ WStop W c a st) st := by
   obtain ⟨s, m1, r1, op, pass, hf, hop, hfrom, hks, hes, pre, acc, hpc⟩ := hS
   rw [state_eta hpc]
   refine (hok ⟨opTag op, opTag_lt op⟩ k hpl c s L op st.data hK hrt hS rfl pre).mono fun st' hpost ↦ ?_
@@ -272,16 +272,16 @@ theorem op_step {K : MemWalkKit} {rt : Runtime} {S : Nat} (hok : ∀ t : Fin 6, 
     exact .inr (.inr (.inl ⟨hpc', s', eb, hon', acc.step pre.on hst, herr.1,
       ⟨_, pass.rel.1 ▸ he, herr.errIs pass.pcAt rfl⟩, heb⟩))
   · -- a stop
-    refine .inr (.inr (.inr (hstop.imp fun ⟨f, hrun⟩ ↦ ?_)))
+    refine .inr (.inr (.inr (hstop.imp (And.imp_left fun ⟨f, hrun⟩ ↦ ?_))))
     rw [hks, hm, hr] at hrun
     exact ⟨_, pass.rel.1 ▸ walk_opErr pass.head pass.notReached hlim hf hop hrun⟩
 
 /-- **The loop**, by induction on the steps left: from the head, the return. -/
-theorem head_run {K : MemWalkKit} {rt : Runtime} {S : Nat} (hP : Pieces K rt S k)
-    (hh : ∀ t : Fin 16, HintOk K rt S t) (ho : ∀ t : Fin 6, OpOk K rt S t) (hpl : Placed ExecuteMem.code k)
+theorem head_run {W : Prop} {K : MemWalkKit} {rt : Runtime} {S : Nat} (hP : Pieces W K rt S k)
+    (hh : ∀ t : Fin 16, HintOkIf W K rt S t) (ho : ∀ t : Fin 6, OpOkIf W K rt S t) (hpl : Placed ExecuteMem.code k)
     (hK : c.K = K) (hrt : c.rt = rt) (hS : c.S = S) :
     ∀ f n o st, L ≤ n + f → HeadSt k (c.withPc o) a L n st →
-      Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ WStop c a st) st := by
+      Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ WStop W c a st) st := by
   intro f
   induction f with
   | zero =>
@@ -301,7 +301,7 @@ theorem head_run {K : MemWalkKit} {rt : Runtime} {S : Nat} (hP : Pieces K rt S k
     -- a pass from the dispatch on
     have hdisp : ∀ s0 : LS, s0.r.steps = n → ∀ st2,
         DispSt k (c.withPc (some s0.r.pc)) a L s0 st2 →
-        Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ WStop c a st) st2 := by
+        Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ WStop W c a st) st2 := by
       intro s0 hn st2 h2
       refine (hP.disp (c.withPc (some s0.r.pc)) a L s0 st2 hK hrt hS h2).bind fun st3 h3 ↦ ?_
       rcases h3 with h3 | h3
@@ -333,11 +333,11 @@ end
 
 /-- **`walk::<Mem>` meets its contract**, its code at `k`, given its loop's own code and its
 handlers. -/
-theorem walk_spec [Host] {k : Nat} {K : MemWalkKit} {rt : Runtime} {S : Nat}
-    (hpl : Placed ExecuteMem.code k) (hP : Pieces K rt S k) (hok : ∀ h, HandlerOk K rt S h) :
+theorem walk_spec [Host] {W : Prop} {k : Nat} {K : MemWalkKit} {rt : Runtime} {S : Nat}
+    (hpl : Placed ExecuteMem.code k) (hP : Pieces W K rt S k) (hok : ∀ h, HandlerOkIf W K rt S h) :
     WalkMemRetSpecIn K rt S := by
-  have hh : ∀ t : Fin 16, HintOk K rt S t := fun t ↦ hok (.hint t)
-  have ho : ∀ t : Fin 6, OpOk K rt S t := fun t ↦ hok (.op t)
+  have hh : ∀ t : Fin 16, HintOkIf W K rt S t := fun t ↦ hok (.hint t)
+  have ho : ∀ t : Fin 6, OpOkIf W K rt S t := fun t ↦ hok (.op t)
   intro σ plan prog x es stop bl tb hin m hpre
   rw [hpl.label ExecuteMem.entry_at, show ExecuteMem.entryOffset = 0 from rfl, Nat.add_zero]
   refine (hP.entry σ plan prog x es stop bl tb m hin hpre).bind fun st h ↦ ?_
@@ -348,7 +348,7 @@ theorem walk_spec [Host] {k : Nat} {K : MemWalkKit} {rt : Runtime} {S : Nat}
   · subst hK hrt hS hm hplan hprog hstop
     exact .inl ⟨hpc, hrsp, hpost⟩
   · subst hplan hstop
-    exact .inr h'
+    exact .inr (h'.imp And.left)
 
 end
 

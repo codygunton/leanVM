@@ -28,7 +28,7 @@ open NativeRustc.ElfWitness (Sizes FlatSec)
 @[expose] public section
 
 /-- **The build's calls of the fills from the start `m` at 118**, for each of the six tables. With a pool that is there, or with one thread: the run reaches the call with a pool, or a
-failed allocation. With no pool and two threads or more: it reaches the call with no pool or with the pool that it set up before, or a stop of this run. -/
+failed allocation. With no pool and two threads or more: it reaches the call with no pool or with a pool that is set up, or a stop that a run from `m` reaches. -/
 def FillCallsRun [Host] (rt : Runtime) (S Si k : Nat) (tb : BitVec 64) (tlsOff : Nat) (a : BuildArgs) (m : MachineData) : Prop :=
   (∀ t < 6, Eventually (step1 Host.exe) (fun s ↦
     WarmCall FailStop rt (S - 8) (tb + addrOf workerIdDtpoffLabel) tb tlsOff (k + 2113) a t s ∨ FailStop s) ⟨m, Host.addrOf (k + 118)⟩) ∨

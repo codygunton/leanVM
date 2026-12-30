@@ -9,8 +9,8 @@ import ProverAsm.Heavy
 
 - `ColdLibs.fillSpecs`: the contracts that the calls take, from the library and the placed code;
 - `WarmStart.fillCalls`: from a start with a pool, or with one thread, the run reaches the call of each table's fill (`WarmCall`), or a failed allocation;
-- `coldCx_fillCalls`: from a start with no pool, the run reaches the call of each table's fill, with no pool (`ColdCall`) or with the one that the run
-  set up (`WarmCall`), or a stop of this run.
+- `coldCx_fillCalls`: from a start with no pool, the run reaches the call of each table's fill, with no pool (`ColdCall`) or with one that is
+  set up (`WarmCall`), or a stop that a run from the start reaches.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
@@ -159,7 +159,7 @@ end
 section
 variable {G : MachineState → Prop} {rt : Runtime} {Sf Si off ret t n : Nat} {cell tb : BitVec 64} {a : BuildArgs} {s0 s : MachineState}
 
-/-- A call with the stops of the run from `s0`, from the one that also stops where that run does not go. -/
+/-- A call with the stops that a run from `s0` reaches, from the one that also stops where no run from `s0` goes. -/
 theorem warmCall_untie (hr : Runs Host.exe s0 s) (h : WarmCall (fun e ↦ G e ∨ ¬ Runs Host.exe s0 e) rt Sf cell tb off ret a t s) :
     WarmCall G rt Sf cell tb off ret a t s := by
   obtain ⟨v, h1, h2, h3, σ, T, p, wp, sc, x, h4, h5, h6, h7, h8, h9⟩ := h
@@ -177,7 +177,7 @@ variable {rt : Runtime} {S Sr Sd S2 Sm Si : Nat} {σ : RtState} {tb : BitVec 64}
   {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {a : BuildArgs} {pool wp : BitVec 64} {line : BitVec 64 × Nat} {m : MachineData}
   {cd kt kj ka kr kf kb kl kn kR kL kc km : Nat}
 
-/-- **118 to the call of each table's fill, with no pool at 118**, for the prover's build; the stops are those of this run (`ColdEndStop`). -/
+/-- **118 to the call of each table's fill, with no pool at 118**, for the prover's build; the stops are those that a run from the start reaches (`ColdEndStop`). -/
 theorem coldCx_fillCalls (F : WarmStartAt (some n) rt S σ tb off prog img steps a 1 pool wp (coldScratch tb off line) m)
     (hL : a.LanesHeld)
     (hspan : a.run.span < 2 ^ 60) (hl : ImageLink proveImage tb) (hreads : RegionsApart (imageList tb)

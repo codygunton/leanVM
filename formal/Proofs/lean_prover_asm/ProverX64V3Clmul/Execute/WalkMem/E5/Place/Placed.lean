@@ -267,7 +267,7 @@ theorem placed_ok (C : KeccakCallees c.rt c.S) (hpl : Placed ExecuteMem.code k)
       (hD.on.pcIs_word h20)).mono ?_
     rintro st2 (⟨hpc2, hks2, s2, eb, hon2, hst2, herr2, hfresh2⟩ | hstop)
     · refine .inl ⟨hks2, .inr (.inr ⟨hpc2, s2, eb, .outOfMemory, hon2, hst2, herr2, hfresh2, hpast (by omega)⟩)⟩
-    · exact .inr (.of_alloc ⟨_, hpast (by omega)⟩ hstop)
+    · exact .inr (hstop.with ⟨_, hpast (by omega)⟩)
   -- The prior words' block (6085 to 6362), the words (to 6391).
   have hR1 := hC.prun hst1 h20 h72 h1232 h1264
   refine alloc_run hpl C.malloc h0 hpc1 hC hn.1 hbn hR1 w464 h1296 (fun st2 s2 pw hpc2 P0 ↦ ?_)

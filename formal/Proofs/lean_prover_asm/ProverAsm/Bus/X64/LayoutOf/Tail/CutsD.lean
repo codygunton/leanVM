@@ -4,6 +4,7 @@ public import ProverAsm.Bus.X64.LayoutOf.Tail.CutsC
 public import ProverAsm.Bus.X64.LayoutOf.Tail.Recut
 public import ProverAsm.Bus.X64.LayoutOf.CountColumns
 public import ProverAsm.Model.Layout.LayoutOf
+public import Elf.X64.Sym.Cfg.DecideFast
 import ProverAsm.Heavy
 
 /-!
@@ -185,6 +186,18 @@ def eN (nb : Nat) (σs : List (Nat × Sym)) (A B : Cut2) (Sy : SState) (lim : Li
 def kN (nb : Nat) (σs : List (Nat × Sym)) (res : List (Reg64 × Nat)) (resM : List (Nat × Nat × Nat)) (A B : Cut2)
     (Sy : SState) (lim clim : List (Nat × Nat × Nat)) : Bool :=
   callOk2 σs res resM A B B.rs.length Sy lim clim [] && Fn.callCk 912 nb [1] A B σs res resM Sy lim clim
+
+/-! `decide` proves the two checks part by part, so by the faster forms (`Elf.X64.Sym.Cfg.DecideFast`). -/
+
+instance (nb : Nat) (σs : List (Nat × Sym)) (A B : Cut2) (Sy : SState) (lim : List (Nat × Nat × Nat)) :
+    Decidable (eN nb σs A B Sy lim = true) :=
+  decidable_of_iff (edgeOk2 σs A B nb Sy lim = true ∧ Fn.edgeCk 912 nb [1] A B σs nb lim = true)
+    Bool.and_eq_true_iff.symm
+
+instance (nb : Nat) (σs : List (Nat × Sym)) (res : List (Reg64 × Nat)) (resM : List (Nat × Nat × Nat)) (A B : Cut2)
+    (Sy : SState) (lim clim : List (Nat × Nat × Nat)) : Decidable (kN nb σs res resM A B Sy lim clim = true) :=
+  decidable_of_iff (callOk2 σs res resM A B B.rs.length Sy lim clim [] = true ∧
+    Fn.callCk 912 nb [1] A B σs res resM Sy lim clim = true) Bool.and_eq_true_iff.symm
 
 def σp : List (Nat × Sym) := [(100, .load 9 0 8), (101, .load 9 8 8), (102, .load 9 16 8), (103, .load 9 24 8),
   (104, .load 9 32 8), (105, .load 9 40 8)]

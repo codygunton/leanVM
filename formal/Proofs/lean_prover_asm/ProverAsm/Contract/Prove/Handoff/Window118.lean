@@ -214,6 +214,18 @@ theorem SharedEntry.table118
   · exact fixed_new himg.held hZ (hsrc q hM.1) ⟨r, hr, hx⟩
   · exact hM.2 ⟨r, hr, hx⟩
 
+/-- **A pool that is set up at the start `ms` of the shared memory is set up at 118.** -/
+theorem SharedEntry.pool118 {cell' : BitVec 64}
+    (h : SharedEntry (runRepr Block) rt tb cell' off σs ms Z σ0 m0 (S + hF.P + 8) σ H x program bl e ks ebl kbl ρ mx)
+    (h1 : At118At cold rt HS me (S + 8) σ T pool wp cell tb sc mx d σ1 m1) (hu : ¬ PoolUninit ms.dmem) : ¬ PoolUninit m1.dmem := fun hx ↦ by
+  obtain ⟨M, t, hv, hH⟩ := vocab_iff.1 (show (readyVocab tb cell' off σs ms).Sh.At σ mx.dmem H from h.2.1.1)
+  have hp : ∀ q, InRange (addrOf poolLabel) 16 q → StatByte tb q := fun q hq ↦ stat_ready (l := (poolLabel, 16)) (by decide +kernel) hq
+  have Q := h1.quiet_mem (X := InRange (addrOf poolLabel) 16) h.1 fun q hq ↦
+    ⟨(hv.off q (.inr (hp q hq))).1, (hv.off q (.inr (hp q hq))).2.1, (h.2.1.2 q (.inl ((hH q).2 (.inl (.inr (hp q hq)))))).1⟩
+  refine (hv.thr.2 hu).2 (WordAt.of_agree hx fun i hi ↦ ?_)
+  rw [ProverAsm.Runtime.add_ofNat_add]
+  exact (Q.same _ (inRange_add (by show 8 + i < 16; omega))).symm
+
 /-- **The ready state at 118** in `cpu::prove`'s run. -/
 theorem SharedEntry.ready118
     (h : SharedEntry (runRepr Block) rt tb (tb + addrOf workerIdDtpoffLabel) off σs ms Z σ0 m0 (S + hF.P + 8) σ H x program bl e ks ebl kbl ρ mx)
@@ -369,8 +381,8 @@ theorem prove_execution_retained_blocks_ends {Bs : HeapBlock → Prop} {Ep : Mac
       by_cases hg : ∃ M t, ReadyFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m σ' tb off M m1 ∧
           BuildFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m (execStack b + 8) σ' tb M t a m1 ∧ BlocksFrom Bs m σ' M a m1
       · obtain ⟨M, t, hM, hB', hBl⟩ := id hg
-        exact (reached (packets_retained_all_ends hE K F hB hpow R hM.ready hM.safe)).mono fun _ hx ↦ ⟨R, ⟨hx.1.packets, hx.2⟩, hfr, fun _ ↦ ⟨M, t, hM, hB', hBl, hx.1⟩⟩
-      · exact (reached (packets_run_ends hE K F hB hpow R)).mono fun _ hx ↦ ⟨R, hx, hfr, fun h ↦ absurd h hg⟩
+        exact (reached (packets_retained_all_ends (fun _ ↦ hE) K F hB hpow R hM.ready hM.safe)).mono fun _ hx ↦ ⟨R, ⟨hx.1.packets, hx.2⟩, hfr, fun _ ↦ ⟨M, t, hM, hB', hBl, hx.1⟩⟩
+      · exact (reached (packets_run_ends (fun _ ↦ hE) K F hB hpow R)).mono fun _ hx ↦ ⟨R, hx, hfr, fun h ↦ absurd h hg⟩
   refine ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, hrun'.mono fun st hx ↦ ?_⟩
   cases hx with
   | build d m1 σ' a runs at_ entry cut =>

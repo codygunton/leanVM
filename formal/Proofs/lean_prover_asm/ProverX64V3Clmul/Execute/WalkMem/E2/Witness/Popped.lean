@@ -112,7 +112,7 @@ theorem endAt_lift {s : LS} {m : MachineData} {res : Except Fault (Mem GPow)} {s
   · refine .inl ⟨kl1.trans kl, .inr ⟨hpc, s', eb, f, hon', Step.trans hon hon1 h1 hstep, herr,
       hfresh, ?_, hks.trans hsame.1, hes.trans hsame.2.1⟩⟩
     rw [hrun, hres]; rfl
-  · exact .inr (hstop.imp fun ⟨f, he⟩ ↦ ⟨f, by rw [hrun, he]; rfl⟩)
+  · exact .inr (hstop.imp (And.imp_left fun ⟨f, he⟩ ↦ ⟨f, by rw [hrun, he]; rfl⟩))
 
 #guard_axioms popped_step
 

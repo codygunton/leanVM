@@ -179,9 +179,9 @@ variable [Host] {k : Nat} {c : Ctx} {a : Start} {L : Nat}
 
 /-- **The hint loop's body**: from `TopSt`, the hint's handler's entry (`Pieces.top`), given the
 spills' frame law. -/
-theorem top_step (hpl : Placed ExecuteMem.code k) {s0 : LS} {i : Nat} {st : MachineState}
+theorem top_step {W : Prop} (hpl : Placed ExecuteMem.code k) {s0 : LS} {i : Nat} {st : MachineState}
     (h : TopSt k c a L s0 i st) :
-    Eventually (step1 Host.exe) (fun st ↦ HintSt k c a L s0 i st ∨ WStop c a st) st := by
+    Eventually (step1 Host.exe) (fun st ↦ HintSt k c a L s0 i st ∨ WStop W c a st) st := by
   obtain ⟨hpc, s, l, hp, sp, hi, pass, hl, hup, same, ptrs, hon, hit, w1016, w744, w968, hrdx,
     hrbp, acc⟩ := h
   -- The plan's facts at the pc, and the hint's.

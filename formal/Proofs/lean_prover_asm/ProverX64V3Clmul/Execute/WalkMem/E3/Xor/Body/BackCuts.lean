@@ -80,7 +80,7 @@ structure AtSolve (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (a b cc : Nat
 def BackPost (c : Ctx) (k : Nat) (s0 : LS) (L : Nat) (m0 : MachineData) (isXor : Bool)
     (a b cc : Nat) (st' : MachineState) : Prop :=
   (∃ s, ReadsAt k s0 a s st' ∧ AtReads c s0 L m0 isXor a b cc s st'.data) ∨
-    XErr c k s0 L m0 isXor a b cc st' ∨ FailStop (OpFails c s0 (arithOp isXor a b cc)) st'
+    XErr c k s0 L m0 isXor a b cc st' ∨ FailStop (OpFails c s0 (arithOp isXor a b cc) ∧ c.Wide) st'
 
 /-- **The tests**: from `3342` as `BodyOk` gives it, the first read at its cover test with nothing
 changed, `Mul`'s back-solve (`AtSolve`), or a stop. -/
@@ -147,7 +147,7 @@ def QuotOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
     c.K = K → c.rt = rt → c.S = S → OpPre c s0 L (arithOp false a b cc) m0 →
     AtSolve c s0 L m0 a b cc m →
     Eventually (step1 Host.exe) (fun st' ↦ XErr c k s0 L m0 false a b cc st' ∨
-      (st'.pc = Host.addrOf (k + 6292) ∧ ∃ s, AtQPut c s0 L m0 a b cc s st'.data) ∨ FailStop (OpFails c s0 (arithOp false a b cc)) st')
+      (st'.pc = Host.addrOf (k + 6292) ∧ ∃ s, AtQPut c s0 L m0 a b cc s st'.data) ∨ FailStop (OpFails c s0 (arithOp false a b cc) ∧ c.Wide) st')
       ⟨m, Host.addrOf (k + 5384)⟩
 
 /-- **The quotient's put**: from `AtQPut` at `6292`, `BackPost` of `Mul` (the put's error, or

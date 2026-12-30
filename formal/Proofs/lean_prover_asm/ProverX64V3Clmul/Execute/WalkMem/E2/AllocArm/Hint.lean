@@ -109,7 +109,7 @@ theorem oom_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c.
   rintro st (⟨hpc3, kl, s', eb, hon, hstep, herr, hfresh, hks, hes⟩ | hstop)
   · exact .inl ⟨KeepsLocals.congr kl hd0.symm, .inr ⟨hpc3, s', eb, .outOfMemory, hon,
       hstep.congr hd0.symm hrsp0.symm, herr, hfresh, hrun, hks, hes⟩⟩
-  · exact .inr (.of_alloc ⟨_, hrun⟩ hstop)
+  · exact .inr (hstop.with ⟨_, hrun⟩)
 
 /-! ### The logarithm -/
 
@@ -442,7 +442,7 @@ theorem hintOk_allocArm {K : MemWalkKit} {rt : Runtime} {S : Nat}
     (hG : MemGrowSpec rt S) (hC : MemConflictSpec rt S) (hSp : MemSpreadSpec rt S)
     (hlm : MemLogMissSpec rt S) : HintOk K rt S 4 := by
   intro k hpl c s L i n hp sp h sid m hK hrt hS ht H
-  subst hrt hS
+  subst hK hrt hS
   obtain ⟨ptr, sel, sizes, rfl⟩ : ∃ ptr sel sizes, h = .allocArm ptr sel sizes := by
     cases h <;> simp [hintTag] at ht
     exact ⟨_, _, _, rfl⟩

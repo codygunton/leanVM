@@ -13,7 +13,7 @@ import ProverAsm.Heavy
   `segments::run`; or a state of the path is at Prove's return address, or at a stop (`prove_run`'s end says more of the return). `readyOn_of_steps` gives the first from the fields of `RunOut.built`;
 - **`CommitReadyOn.commitPre`**: the commitment's precondition at `f`, for the witness of the build whose states are on the path.
 
-**Limits.** That a state is on the path says that the run passed it, not that it is the first one at its place. The states between `segments::run`'s call and `prove_execution`'s entry, and the six fills, are in
+**Limits.** That a state is on the path says that there is a run from the entry through it, not that it is the first one at its place, and not that each run to `f` passed it. The states between `segments::run`'s call and `prove_execution`'s entry, and the six fills, are in
 `RunOut.built`, not here.
 -/
 

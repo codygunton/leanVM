@@ -232,7 +232,7 @@ a continuation (`iN`, `iN2`) with the loop at `put`'s `Mem`, the registers `rm` 
 registers `rk` their values at `m1`, at `iN` the registers `ld` their frame slots' words. -/
 def PutPostAt (c : Ctx) (k : Nat) (hl : Bool) (s0 : LS) (L : Nat) (m0 : MachineData) (P : PutCode)
     (eo tE : Nat) (m1 : MachineData) (s : LS) (a : Nat) (v : E) (st : MachineState) : Prop :=
-  FailStop (∃ f, s.mem.put a v = .error f) st ∨
+  FailStop ((∃ f, s.mem.put a v = .error f) ∧ c.Wide) st ∨
   (st.pc = Host.addrOf (k + tE) ∧ KeepsLocals c hl m0 st.data ∧
     ∃ (s' : LS) (eb : List Region) (f : Fault), On c s' L st.data ∧ Step c s0 s' eb m0 st.data ∧
       ErrFor c st.data.dmem eb (SegWalk.faultTag f) ∧ (∀ b ∈ eb, b ∉ s'.blocks) ∧ s.mem.put a v = .error f ∧
@@ -262,11 +262,11 @@ blocks after the error reads. -/
 def PutPostF (c : Ctx) (k : Nat) (hl : Bool) (s0 : LS) (L : Nat) (m0 : MachineData) (P : PutCode)
     (eo tE : Nat) (m1 : MachineData) (s : LS) (a : Nat) (v : E) (st : MachineState) : Prop :=
   PutPostAt c k hl s0 L m0 P eo tE m1 s a v st ∧
-    (FailStop (∃ f, s.mem.put a v = .error f) st ∨ (P.direct = true → FrameOff c P eo m1 st))
+    (FailStop ((∃ f, s.mem.put a v = .error f) ∧ c.Wide) st ∨ (P.direct = true → FrameOff c P eo m1 st))
 
 /-- A stop is `PutPostF`. -/
 theorem PutPostF.stop {P : PutCode} {eo tE : Nat} {s0 s : LS} {m0 m1 : MachineData} {a : Nat}
-    {v : E} {st : MachineState} (h : FailStop (∃ f, s.mem.put a v = .error f) st) :
+    {v : E} {st : MachineState} (h : FailStop ((∃ f, s.mem.put a v = .error f) ∧ c.Wide) st) :
     PutPostF c k hl s0 L m0 P eo tE m1 s a v st :=
   ⟨.inl h, .inl h⟩
 

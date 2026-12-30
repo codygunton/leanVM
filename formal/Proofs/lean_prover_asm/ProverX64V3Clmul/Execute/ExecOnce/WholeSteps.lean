@@ -60,13 +60,13 @@ inductive RunStop [Host] (md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode) (Et 
   | alloc (h : AllocAbort st ∨ AllocationStop st ∨ FailStop st)
   /-- An end inside the setup of `TOPOLOGY` (in `Et`) or of `POOL` (in `Ep`), in a call of `execute_once`. -/
   | setup (h : SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st)
-  /-- An end in `Ep` inside the setup of `POOL`, in the build from its start `m` (118), which the run came to. -/
+  /-- An end in `Ep` inside the setup of `POOL`, in the build from its start `m` (118), which is in `At`. -/
   | pool {m : MachineData} {Si : Nat} (at_ : At ⟨m, Host.addrOf (cd + 118)⟩) (h : ProverAsm.Contract.Prove.EntryImage.PoolStopInOf Ep (holeRt b.rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ st)
   /-- The entry of a failed allocation or of a capacity overflow, or of `resume_unwind` (`JoinStop`). These are the stops that a dispatch of `segments::run` can have, but nothing here ties the state to a call
   of `segments::run`: any state of the run at such an entry is one.
   `md`: how much is said of it (`SegMode`). -/
   | segment (h : md.Stops JoinStop st)
-  /-- A stop inside `prove_execution`'s call of `layout_of`, from directive 69 at `d`, which the run came to. -/
+  /-- A stop inside `prove_execution`'s call of `layout_of`, from directive 69 at `d`, which is in `At`. -/
   | layout {d : MachineData} (at_ : At ⟨d, Host.addrOf (cd + 69)⟩) (h : LayoutStopOf Lc b.rt (execStack b) cd d st)
 
 /-- **The end `e` of the build (2656) and the end `f` of the trace's drop (2658)**, after the states `C`, for the cut `w` at 1856: what the process keeps at `e`, with a ready pool, and at `f`, with all that
@@ -275,7 +275,7 @@ theorem RunStop.allocOnly {Et Ep At : MachineState → Prop} {tb : BitVec 64} {o
   | segment h => exact .inl h
   | layout _ h => exact .inl (ProverAsm.Contract.Prove.EntryImage.LayoutStopAlloc.alloc h)
 
-/-- **A path of Prove with no stop has all its steps, in order** (`ProveSteps`). `ha`: the run came to each state of the path. `hn`: none is at a stop (`RunStop`). `Sp`: the stops of `start`. `Er`: what follows from an input error that the
+/-- **A path of Prove with no stop has all its steps, in order** (`ProveSteps`). `ha`: a run from `b` comes to each state of the path. `hn`: none is at a stop (`RunStop`). `Sp`: the stops of `start`. `Er`: what follows from an input error that the
 model gives for the run, where the call's stack has room for `prove_execution`. Else Prove returned with an error of the input. `J`: after the
 launch the join and `finish`'s entry (`FinishOr`), if the path names a launch. -/
 theorem ProveStepsOf.whole {Block : Type} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} {Sp : MachineState → Prop} {C₀ : Callees (EntryTypes RunTrace Block)} {H : BitVec 64 → Prop} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input}

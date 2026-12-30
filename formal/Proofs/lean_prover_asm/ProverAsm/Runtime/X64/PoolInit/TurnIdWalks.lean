@@ -49,6 +49,8 @@ theorem wI1_min : ∀ j < 8, findWrite 1 (0 + j) wI1.S0.mem = some (.bin .add .W
 
 theorem wI2_ok : statesOk [8] [184, 656, 664, 672] [wI2.S0, wI2.S1] = true := by decide +kernel
 theorem wI2_rsp : wI2.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
+/-- The walk to `628` leaves the counter. -/
+theorem wI2_counter : ∀ j < 8, findWrite 1 (0 + j) wI2.S0.mem = none := by decide +kernel
 theorem wI2_regs : wI2.S1.reg .rsp = some (.ptr 0 0) ∧ wI2.S1.reg .rsi = some (.ptr 0 656) ∧
     wI2.S1.reg .r14 = some (.ptr 0 248) ∧
     wI2.S1.reg .r13 = some (.bin .add .W64 (.reg .r13) (.lit 1)) := by decide +kernel

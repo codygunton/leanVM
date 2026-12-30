@@ -305,8 +305,8 @@ theorem put_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k)
     refine hrun.bind fun st2 hpost ↦ ?_
     rcases hpost with hstop | ⟨hpc2, kl2, s'', eb, f, hon2, hstep2, herr, hfresh, hputE, hks, hes⟩ |
       ⟨-, s'', hPS2, hputO, -, -, hld⟩
-    · exact .done _ (.inr (.inr (hstop.imp fun ⟨f, he⟩ ↦ ⟨f, putEach_error_le D.x0 D.bb D.f (n := t + 1)
-        (by rw [putEach_succ, hput]; exact he) (by omega)⟩)))
+    · exact .done _ (.inr (.inr (hstop.imp (And.imp_left fun ⟨f, he⟩ ↦ ⟨f, putEach_error_le D.x0 D.bb D.f (n := t + 1)
+        (by rw [putEach_succ, hput]; exact he) (by omega)⟩))))
     · refine .done _ (.inr (.inl ⟨kl2, .inr ⟨hpc2, s'', eb, f, hon2, hstep2, herr, hfresh, ?_, hks,
         hes⟩⟩))
       refine putEach_error_le D.x0 D.bb D.f (n := t + 1) ?_ (by omega)

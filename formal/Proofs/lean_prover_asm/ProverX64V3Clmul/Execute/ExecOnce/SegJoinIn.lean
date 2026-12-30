@@ -75,6 +75,68 @@ public section
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw S Sc cd k ks ke : Nat}
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog}
 
+/-- **`prove_to_segjoin_at`, with one more end `E'`**: a state in `E'`, which the premise allows as a stop of `start`. Before it the run did not come to
+`AtOwnOnce`. -/
+theorem prove_to_segjoin_at_or {E' : MachineState → Prop} {J : MachineState → Prop}
+    -- The placed code.
+    (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
+    -- The linked file, and the executor's read-only objects at the entry.
+    (L : BuildRunLink) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
+    -- The library and the stacks. `hge`: `DBG_PROF` is not set.
+    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    -- The state at the call, with the input. `hMx`: the memory of an earlier call.
+    (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    -- The contract of `start`.
+    (hstart : StartEnds (fun st ↦ AllocAbort st ∨ E' st) shimRepr b tb x R)
+    -- The statement's executor halts.
+    (hex : Exec.execute x.prog x.input x.adv = .ok ex)
+    -- The claims' stops. The call's other stops are not named here.
+    (hJ : StopsOk J)
+    (hJ' : ∀ {program : ProverAsm.Model.Shim.Program} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit},
+      ProverX64V3Clmul.Shim.StartProgram x program → SerialRun x program m1 y es → ∀ Sc, KitStops FewKit J (fun _ ↦ True) b.rt off Sc
+        (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
+        (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) :
+    Eventually (step1 Host.exe) (fun st ↦ SegJoinEndIn J C₀ b tb off S k ks ke (callMem tb M t) x st ∨ E' st ∧ RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ := by
+  have run := prove_to_own (C₀ := C₀) hl hm hp hcd L hlk hxo B I hMx hρ (Sp := fun st ↦ AllocAbort st ∨ E' st) hstart
+  refine (eventually_runsBy (R := AtOwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x) (fun _ h ↦ .inl h) run).bind fun st ⟨h, hr⟩ ↦ ?_
+  rcases h with ⟨hpc, program, bl0, σ0, m0, bl, seg, A⟩ | h | h
+  rotate_left
+  · exact .done _ (.inl (.final h hr))
+  · exact .done _ (h.elim (fun h ↦ .inl (.startup h hr)) fun h ↦ .inr ⟨h, hr⟩)
+  suffices h : Eventually (step1 Host.exe) (SegJoinEndIn J C₀ b tb off S k ks ke (callMem tb M t) x) st from h.mono fun _ ↦ .inl
+  obtain ⟨m, pc⟩ := st
+  obtain rfl : pc = Kraken.label! executeOnceLabel := hpc
+  have hr : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! executeOnceLabel⟩ := hr.mono fun _ h ↦ h.elim
+  obtain rfl := I.cellEq
+  refine (eventually_runsBy (R := PastSeedTight b tb off S k ks ke x program σ0 seg m) (fun _ h ↦ .inr h)
+    (past_of_own .wide hl hm hpl hks hke L B hge h1 h2 h3 I hv hex A hr)).mono fun st ⟨h, first⟩ ↦ ?_
+  rcases h with h | ⟨rfl, h⟩ | ⟨rfl, c, hc, hr, h | ⟨s, t, yp, p, n, hs, h⟩⟩
+  · exact .inside A first h
+  · exact .serial A first h
+  · exact .none A hc hr first h
+  have C := hc.1
+  obtain ⟨Sc', L1, F⟩ := C.libs
+  have hr' : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st := ((A.runs.trans A.reach).trans C.runs).trans hr
+  have at_ : FirstLaunchTight b tb off S k ks ke (callMem tb M _) x m c s st := ⟨⟨program, bl0, σ0, m0, bl, A, hc, first⟩, hr, hs⟩
+  have room : b.rt.budget + 6128 ≤ Sc' := C.rt ▸ F.claimRoom
+  -- the claims' stops, of `c` and of the call after a setup
+  obtain ⟨m1, y, es, hser, -⟩ := serialRun_of_execute hv A.made hex
+  have hT := hJ' A.made hser Sc'
+  rw [← C.plan, ← C.seed, ← C.rt] at hT
+  obtain ⟨R', hK, hn⟩ := hc.2
+  have hK : FewKit c.K := hK ▸ ⟨tightKit_bare R', hn⟩
+  rcases joins_of_launch_at (Setup := fun st ↦ PoolStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) hJ
+    (hT c _ _ _ hK rfl rfl rfl L1 F).1 (fun K ↦ (hT (SegRun.Top.coldCtx c _ _ _ _ _ _) _ _ _ hK rfl rfl rfl (L1.cold K) (F.cold K)).1) L1 F hs (fun _ Si hS h ↦ by
+      rw [C.rt] at hS
+      rw [C.rt, C.tls] at h ⊢
+      exact poolInit_tied .wide B.df hS h) h with h | h
+  · by_cases hu : 2 ≤ c.threads ∧ PoolUninit m.dmem
+    · exact .planned at_ hu.1 hu.2 room h
+    · exact .kept at_ (fun h2 hx ↦ hu ⟨h2, hx⟩) room h
+  · exact .cold at_ (h.tied (fun _ h ↦ h) hr')
+
 /-- **From `leanvm_prover_prove`'s entry to the completed events of the first dispatch**, with the stops of the claims in `J`. The premises are those of `prove_to_segjoin`, and
 `hJ'`: the claims of the calls with this run's plan and first state stop only in `J`. -/
 theorem prove_to_segjoin_at {J : MachineState → Prop}
@@ -98,46 +160,13 @@ theorem prove_to_segjoin_at {J : MachineState → Prop}
       ProverX64V3Clmul.Shim.StartProgram x program → SerialRun x program m1 y es → ∀ Sc, KitStops FewKit J (fun _ ↦ True) b.rt off Sc
         (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
         (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) :
-    Eventually (step1 Host.exe) (SegJoinEndIn J C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ := by
-  have run := prove_to_own (C₀ := C₀) hl hm hp hcd L hlk hxo B I hMx hρ (Sp := AllocAbort) fun m _ hm ↦ (hstart _ _ _ _ _ m hm).mono fun _ h ↦ h.imp_right fun h ↦ h.resolve_right id
-  refine (eventually_runsBy (R := AtOwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x) (fun _ h ↦ .inl h) run).bind fun st ⟨h, hr⟩ ↦ ?_
-  rcases h with ⟨hpc, program, bl0, σ0, m0, bl, seg, A⟩ | h | h
-  rotate_left
-  · exact .done _ (.final h hr)
-  · exact .done _ (.startup h hr)
-  obtain ⟨m, pc⟩ := st
-  obtain rfl : pc = Kraken.label! executeOnceLabel := hpc
-  have hr : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! executeOnceLabel⟩ := hr.mono fun _ h ↦ h.elim
-  obtain rfl := I.cellEq
-  refine (eventually_runsBy (R := PastSeedTight b tb off S k ks ke x program σ0 seg m) (fun _ h ↦ .inr h)
-    (past_of_own .wide hl hm hpl hks hke L B hge h1 h2 h3 I hv hex A hr)).mono fun st ⟨h, first⟩ ↦ ?_
-  rcases h with h | ⟨rfl, h⟩ | ⟨rfl, c, hc, hr, h | ⟨s, t, yp, p, n, hs, h⟩⟩
-  · exact .inside A first h
-  · exact .serial A first h
-  · exact .none A hc hr first h
-  have C := hc.1
-  obtain ⟨Sc', L1, F⟩ := C.libs
-  have hr' : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st := ((A.runs.trans A.reach).trans C.runs).trans hr
-  have at_ : FirstLaunchTight b tb off S k ks ke (callMem tb M _) x m c s st := ⟨⟨program, bl0, σ0, m0, bl, A, hc, first⟩, hr, hs⟩
-  have room : b.rt.budget + 6128 ≤ Sc' := C.rt ▸ F.claimRoom
-  -- the claims' stops, of `c` and of the call after a setup
-  obtain ⟨m1, y, es, hser, -⟩ := serialRun_of_execute hv A.made hex
-  have hT := hJ' A.made hser Sc'
-  rw [← C.plan, ← C.seed, ← C.rt] at hT
-  obtain ⟨R', hK, hn⟩ := hc.2
-  have hK : FewKit c.K := hK ▸ ⟨tightKit_bare R', hn⟩
-  rcases joins_of_launch_at (Setup := fun st ↦ PoolStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) hJ
-    (hT c _ _ _ hK rfl rfl rfl L1 F).1 (fun K ↦ (hT (SegRun.Top.coldCtx c _ _ _ _ _ _) _ _ _ hK rfl rfl rfl (L1.cold K) (F.cold K)).1) L1 F hs (fun Si hS h ↦ by
-      rw [C.rt] at hS
-      rw [C.rt, C.tls] at h ⊢
-      exact poolInit_tied .wide B.df hS h) h with h | h
-  · by_cases hu : 2 ≤ c.threads ∧ PoolUninit m.dmem
-    · exact .planned at_ hu.1 hu.2 room h
-    · exact .kept at_ (fun h2 hx ↦ hu ⟨h2, hx⟩) room h
-  · exact .cold at_ (h.tied (fun _ h ↦ h) hr')
+    Eventually (step1 Host.exe) (SegJoinEndIn J C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=
+  (prove_to_segjoin_at_or (E' := fun _ ↦ False) (C₀ := C₀) hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ (fun m _ hm ↦ hstart _ _ _ _ _ m hm) hex hJ hJ').mono
+    fun _ h ↦ h.resolve_right (·.1)
 
 end
 
+#guard_axioms prove_to_segjoin_at_or
 #guard_axioms prove_to_segjoin_at
 
 end ProverX64V3Clmul.Execute.ExecOnce

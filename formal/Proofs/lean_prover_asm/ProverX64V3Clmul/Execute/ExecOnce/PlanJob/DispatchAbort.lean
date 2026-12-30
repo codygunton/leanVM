@@ -47,7 +47,7 @@ theorem plan_ready_abort (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc
       At381 k rt c tb off (readyVocab tb cell off σs ms) (eoPlan c g hs.length) (eoLists nc hs) R r H st.data st') s :=
   plan_ready hp' he he2 hS hA R0 E hHq hrt hk hH hM hG hro hvt hSd (by omega) allocAbort_ok hd hL (once_claim hcode hbud fun _ h ↦ h) hs1
 
-/-- **`Plan::new`'s dispatch** (244 to 381) ends at 381 or at one of these stops of its run: a failed allocation, or a stop inside one of the two setups. The claims add no
+/-- **`Plan::new`'s dispatch** (244 to 381) ends at 381 or at one of these stops: a failed allocation, or a stop that a run from 244 reaches inside one of the two setups. The claims add no
 `resume_unwind`. -/
 theorem plan_381_abort (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) (hdk : DfKept) {St Sp : Nat}
     (hSt : rt.budget ≤ St ∧ St + 8 ≤ c.S) (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hpool : PoolInitSpec rt Sp tb off) (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st)

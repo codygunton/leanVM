@@ -242,7 +242,7 @@ theorem ModeRun.errCallE {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s
         MemCallPost c.rt c.S s.σ c.ma s.hm s.mem s.tb x' (InRange (c.slot 144) errBytes) eb
           (ret' x' eb) m1 m')
     (hbaby : BabyBlocksPos) {R : MachineState → Prop}
-    (hstop : ∀ m1, u32Arg m1 .rdx = a → ∀ st, Stp m1 st → Eventually (step1 Host.exe) R st)
+    (hstop : ∀ m1, u32Arg m1 .rdx = a → reg m1 .rsi = c.ma → Held c s m1.dmem → ∀ st, Stp m1 st → Eventually (step1 Host.exe) R st)
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + i) →
       ∀ (x' : Mem GPow) (eb : List Region) (σ' : RtState) (hm' : MemHdrs) (tb' : Option GPowHdr),
       On c { s with σ := σ', mem := x', hm := hm', tb := tb' } L st2.data →
@@ -287,7 +287,7 @@ theorem ModeRun.errCallE {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s
   have H1 : Held c s st1.data.dmem := hon.held.of_agree hk fun p hp ↦ hs p fun hw' ↦ (hW p hw').2.1 hp
   refine hon.memCall_leaf hwf hm1 hrsp1 hwr hok hpc1 (hspec _)
     (fun hpre ↦ hP _ hrsi1 hu1 hpre hargs) (Wc := InRange (c.slot 144) errBytes) (ret' := ret')
-    (fun m' hq ↦ hQ _ m' hrdi1 hrsi1 hu1 H1 hq) (out_free hon) hbaby (hstop _ hu1)
+    (fun m' hq ↦ hQ _ m' hrdi1 hrsi1 hu1 H1 hq) (out_free hon) hbaby (hstop _ hu1 hrsi1 H1)
     fun st2 hpc2 x' eb σ' hm' tb' hon2 hstep2 hret hkeep1 hsv hfr _ ↦ ?_
   have hkeepF : ∀ p, InRange c.R walkFrame p → ¬ InRange (c.slot 144) errBytes p →
       st2.data.dmem.get? p = st.data.dmem.get? p := fun p hp hn ↦
@@ -541,7 +541,7 @@ theorem put_run {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {
     have H' := H.store h0 hlt hm' hS hv1
     obtain ⟨hrdi, hrsi, hu, hrcx, k13, k15⟩ := errCall_regs hm' hec hri ha
     refine H'.errCallE hpl h0 hwSp hSsp hpc' hrdi hrsi hu hrcx (ov := pk.ovS) hov
-      (keptE hS) (hspread _ _ _ _ v).at
+      (keptE hS) ((hspread _ _ _ _ v).part fun (n : TextCalls c.rt c.S) ↦ n.spread _ _ _ _ v).at
       (fun m1 hrsi1 hu1 hpre hargs ↦ ⟨by rw [hrsi1]; exact hpre, by rw [hrsi1]; exact hargs⟩)
       (ret' := fun x' eb hm' m' ↦
         ((stored s.mem a v).spread a v = .ok x' ∧ eb = [] ∧
@@ -550,11 +550,11 @@ theorem put_run {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {
           (∃ f pc, NewErrAt m'.dmem (c.slot 144) f pc eb ∧ (∀ i < 4, f i = some 0) ∧ c.PcIs pc) ∧
           ∀ b ∈ eb, b ∉ ({ s with mem := x', hm := hm' } : LS).blocks))
       (fun m1 m'' hrdi1 hrsi1 hu1 H1 hq ↦ ?_) hbaby
-      (fun m1 hu1 st h ↦ by
+      (fun m1 hu1 hr1 H1 st h ↦ by
         refine ModesPost.stop st (h.imp ?_)
-        rintro ⟨e, he⟩
+        rintro ⟨⟨e, he⟩, hw⟩
         rw [hu1] at he
-        exact ⟨e, hmode.trans (hput.trans he)⟩)
+        exact ⟨⟨e, hmode.trans (hput.trans he)⟩, H1.wideMem hr1 hw⟩)
       fun st2 hpc2 x' eb σ' hm' tb' hon2 hstep2 hks2 hret hsv hrun ↦ ?_
     · simp only [hrsi1, hrdi1, hu1] at hq
       cases hx : (stored s.mem a v).spread a v with
@@ -585,13 +585,13 @@ theorem put_run {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {
     have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq_ro E.wf hmem
     obtain ⟨hrdi, hrsi, hu, hrcx, -, -⟩ := errCall_regs hm' hec hri ha
     refine H'.errCallE hpl h0 hwCf hScf hpc' hrdi hrsi hu hrcx (ov := 1024) ⟨by decide, by decide⟩
-      (by rw [hd]; exact hv1) (hconf _ _ _ _ v).at
+      (by rw [hd]; exact hv1) ((hconf _ _ _ _ v).part fun (n : TextCalls c.rt c.S) ↦ n.conflict _ _ _ _ v).at
       (fun m1 hrsi1 hu1 hpre hargs ↦ ⟨by rw [hrsi1]; exact hpre, by rw [hrsi1]; exact hargs,
         by rw [hu1]; exact hlt⟩)
       (ret' := fun x' eb hm' m' ↦ x' = s.mem ∧
         (∃ f pc, NewErrAt m'.dmem (c.slot 144) f pc eb ∧ (∀ i < 4, f i = some 0) ∧ c.PcIs pc) ∧
         ∀ b ∈ eb, b ∉ ({ s with mem := x', hm := hm' } : LS).blocks)
-      (fun m1 m'' hrdi1 hrsi1 hu1 H1 hq ↦ ?_) hbaby (fun _ _ st h ↦ ModesPost.stop st (.of_alloc ⟨_, hmode.trans hput⟩ h))
+      (fun m1 m'' hrdi1 hrsi1 hu1 H1 hq ↦ ?_) hbaby (fun _ _ hr1 H1 st h ↦ ModesPost.stop st ((h.imp (H1.wideMem hr1)).with ⟨_, hmode.trans hput⟩))
       fun st2 hpc2 x' eb σ' hm' tb' hon2 hstep2 hks2 hret hsv hrun ↦ ?_
     · obtain ⟨eb, hpost⟩ := hq
       rw [hrsi1, hrdi1] at hpost

@@ -102,7 +102,7 @@ for `a1 ≥ MAX_CELLS`, or `AtRead` at 3410; or a stop. -/
 theorem prefix_entry (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.rt c.S)
     (hg : MemGrowSpec c.rt c.S) (hbaby : BabyBlocksPos)
     (h : OpPre c s0 L (.deref o1 o2 o3 mode) m0) {R : MachineState → Prop}
-    (hstop : ∀ st, FailStop (OpFails c s0 (.deref o1 o2 o3 mode)) st → Eventually (step1 Host.exe) R st)
+    (hstop : ∀ st, FailStop (OpFails c s0 (.deref o1 o2 o3 mode) ∧ c.Wide) st → Eventually (step1 Host.exe) R st)
     (herr : ∀ st, E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st → Eventually (step1 Host.exe) R st)
     (hread : ∀ st : MachineState, st.pc = Host.addrOf (k + 3410) → ∀ s,
       AtRead c s0 L m0 o1 o3 mode s st.data → Eventually (step1 Host.exe) R st) :
@@ -232,7 +232,7 @@ theorem prefix_entry (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpe
     rintro st (⟨hpc3, kl, s', eb, hon, hstep, herrAt, hfresh, -⟩ | hst)
     · exact herr st ⟨fun p hp ↦ kl p (.inl hp), hpc3, s', eb, .outOfMemory, hon, hstep, herrAt,
         hfresh, hrun⟩
-    · exact hstop st (.of_alloc ⟨_, hrun⟩ hst)
+    · exact hstop st (hst.with ⟨_, hrun⟩)
 
 end
 

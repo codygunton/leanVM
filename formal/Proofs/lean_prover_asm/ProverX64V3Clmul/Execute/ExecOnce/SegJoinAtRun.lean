@@ -16,10 +16,10 @@ run:
 - `planned`: two threads or more; it was not set up at the call of `execute_once`, and it is at the launch. The statement does not say which code set it up between the two;
 - `cold`: it is not set up at the launch; the run goes through the setup, and the call goes on from the setup's end (`coldCtx`).
 
-The stops: `ClaimStop`, also after a setup; `PoolStopIn`, inside `POOL`'s setup that this run calls, only in `cold` and only before 2028. `ClaimStop` classifies a stop by its address and
+The stops: `ClaimStop`, also after a setup; `PoolStopIn`, which a run from the entry reaches inside `POOL`'s setup, only in `cold` and only before 2028. `ClaimStop` classifies a stop by its address and
 by RDI. It names neither the call that went there nor the cause.
 
-**What `FirstLaunch` excludes**: in the run from `execute_once`'s call at `m` to the launch, no earlier state meets `PastSeed`, which has its facts and not only an address. It does not say that
+**What `FirstLaunch` excludes**: there is a run from `execute_once`'s call at `m` to the launch on which no earlier state meets `PastSeed`, which has its facts and not only an address. It does not say that
 2006 was not reached before, nor that `m` is the first arrival at `execute_once`.
 -/
 
@@ -56,7 +56,7 @@ inductive ClaimStop [Kraken.Labels] (st : MachineState) : Prop
   | overflow (pc : st.pc = Kraken.label! rawVecHandleErrorLabel) (rdi : reg st.data .rdi = 0)
   | unwind (pc : st.pc = Kraken.label! resumeUnwindLabel)
 
-/-- **An end inside `POOL`'s setup** that the run from `s0` calls: `st` itself is in `Ep`. The setup has its trusted contract at a stack of at least the library's. That contract
+/-- **An end that a run from `s0` reaches inside `POOL`'s setup**: `st` itself is in `Ep`. The setup has its trusted contract at a stack of at least the library's. That contract
 permits each entry of `stopEntries`: a failed thread creation, and internal panics too. -/
 def PoolStopOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (tb : BitVec 64) (off : Nat) (s0 st : MachineState) : Prop :=
   ∃ Si, rt.budget ≤ Si ∧ PoolInitSpec rt Si tb off ∧ ∃ σ T, EndsIn Ep (Kraken.label! poolInitLabel) (PoolInitPre rt Si σ T tb off)
@@ -66,8 +66,8 @@ def PoolStopOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (tb : BitVec 6
 abbrev PoolStopIn [Host] (rt : Runtime) (tb : BitVec 64) (off : Nat) (s0 st : MachineState) : Prop :=
   PoolStopOf AtStop rt tb off s0 st
 
-/-- **What the three arms share**: the call of `execute_once` at `m`, its call `c` of `segments::run`, and the run from there to a launch, at `st`, of the pass from `s`, with no state of
-`PastSeed` before `st` in the run from `m`. -/
+/-- **What the three arms share**: the call of `execute_once` at `m`, its call `c` of `segments::run`, and a run from there to a launch, at `st`, of the pass from `s`, and a run from `m` to `st` with no state of
+`PastSeed` before `st`. -/
 structure FirstLaunch [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : Input) (m : MachineData)
     (c : SegRun.Top.Ctx) (s : WalkState GPow) (st : MachineState) : Prop where
   call : ∃ program bl0 σ0 m0 bl, OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl true m ∧ RunCall b.rt tb off S ks x program m c ∧
@@ -119,13 +119,52 @@ theorem claimStop_of [Kraken.Labels] {st : MachineState} (h : JoinStop st) : Cla
     · exact .alloc (allocFailure_abort h fun hpc hr ↦ h0 ⟨hpc, hr⟩)
   · exact .unwind h
 
-/-- **`POOL`'s setup with its ends inside the run from `s0`.** -/
+/-- **`POOL`'s setup with its ends inside a run from `s0`.** -/
 theorem poolInit_tied [Host] {Et Ep : MachineState → Prop} {rt : Runtime} {tb : BitVec 64} {off Si : Nat} {s0 : MachineState} (hN : SetupsEnd Et Ep rt tb off) (hdk : DfKept)
     (hS : rt.budget ≤ Si) (h : PoolInitSpec rt Si tb off) : PoolInitIn (fun st ↦ PoolStopOf Ep rt tb off s0 st ∨ ¬ Runs Host.exe s0 st) rt Si tb off :=
   fun σ T ↦ callOrStop_tied (hN.pool hS h (.of_spec hdk h) σ T) fun _ h1 ↦ ⟨Si, hS, h, σ, T, h1⟩
 
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw S Sc cd k ks ke : Nat}
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog}
+
+/-- **`prove_to_segjoin_ends`, with one more end `E'`**: a state in `E'`, which the premise allows as a stop of `start`. Before it the run did not come to
+`AtOwnOnce`. -/
+theorem prove_to_segjoin_ends_or {E' : MachineState → Prop} {Et Ep : MachineState → Prop} (hN : SetupsEnd Et Ep b.rt tb off)
+    -- The placed code.
+    (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
+    -- The linked file, and the executor's read-only objects at the entry.
+    (L : BuildRunLink) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
+    -- The library and the stacks. `hge`: `DBG_PROF` is not set.
+    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    -- The state at the call, with the input. `hMx`: the memory of an earlier call.
+    (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    -- The contract of `start`.
+    (hstart : StartEnds (fun st ↦ AllocAbort st ∨ E' st) shimRepr b tb x R)
+    -- The statement's executor halts.
+    (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
+    Eventually (step1 Host.exe) (fun st ↦ SegJoinEndOf Et Ep C₀ b tb off S k ks ke (callMem tb M t) x st ∨ E' st ∧ RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ := by
+  refine (prove_to_segcuts_ends_or hN (C₀ := C₀) hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex).mono fun st h ↦ h.imp_left fun h ↦ ?_
+  cases h with
+  | @cuts program bl0 σ0 m0 bl m c s t yp p n A C hr hs first h =>
+    obtain ⟨Sc', L1, F⟩ := C.libs
+    have hr' : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st := ((A.runs.trans A.reach).trans C.runs).trans hr
+    have at_ : FirstLaunch b tb off S k ks ke (callMem tb M _) x m c s st := ⟨⟨program, bl0, σ0, m0, bl, A, C, first⟩, hr, hs⟩
+    have room : b.rt.budget + 6128 ≤ Sc' := C.rt ▸ F.claimRoom
+    rcases joins_of_launch (Setup := fun st ↦ PoolStopOf Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) L1 F hs (fun _ Si hS h ↦ by
+        rw [C.rt] at hS
+        rw [C.rt, C.tls] at h ⊢
+        exact poolInit_tied hN B.df hS h) h.1 with h | h
+    · by_cases hu : 2 ≤ c.threads ∧ PoolUninit m.dmem
+      · exact .planned at_ hu.1 hu.2 room (h.mono fun _ ↦ claimStop_of)
+      · exact .kept at_ (fun h2 hx ↦ hu ⟨h2, hx⟩) room (h.mono fun _ ↦ claimStop_of)
+    · exact .cold at_ (h.tied (fun _ ↦ claimStop_of) hr')
+  | none A C hr first h => exact .none A C hr first h
+  | serial A first h => exact .serial A first h
+  | inside A early h => exact .inside A early h
+  | final h early => exact .final h early
+  | startup h early => exact .startup h early
 
 /-- **`prove_to_segjoin`, where the two setups end in `Et` and `Ep` only** (`hN`). -/
 theorem prove_to_segjoin_ends {Et Ep : MachineState → Prop} (hN : SetupsEnd Et Ep b.rt tb off)
@@ -143,27 +182,9 @@ theorem prove_to_segjoin_ends {Et Ep : MachineState → Prop} (hN : SetupsEnd Et
     (hstart : StartSpecAlloc shimRepr b.rt b.S (InRegions (startWrites tb)) tb)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    Eventually (step1 Host.exe) (SegJoinEndOf Et Ep C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ := by
-  refine (prove_to_segcuts_ends hN (C₀ := C₀) hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex).mono fun st h ↦ ?_
-  cases h with
-  | @cuts program bl0 σ0 m0 bl m c s t yp p n A C hr hs first h =>
-    obtain ⟨Sc', L1, F⟩ := C.libs
-    have hr' : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st := ((A.runs.trans A.reach).trans C.runs).trans hr
-    have at_ : FirstLaunch b tb off S k ks ke (callMem tb M _) x m c s st := ⟨⟨program, bl0, σ0, m0, bl, A, C, first⟩, hr, hs⟩
-    have room : b.rt.budget + 6128 ≤ Sc' := C.rt ▸ F.claimRoom
-    rcases joins_of_launch (Setup := fun st ↦ PoolStopOf Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) L1 F hs (fun Si hS h ↦ by
-        rw [C.rt] at hS
-        rw [C.rt, C.tls] at h ⊢
-        exact poolInit_tied hN B.df hS h) h.1 with h | h
-    · by_cases hu : 2 ≤ c.threads ∧ PoolUninit m.dmem
-      · exact .planned at_ hu.1 hu.2 room (h.mono fun _ ↦ claimStop_of)
-      · exact .kept at_ (fun h2 hx ↦ hu ⟨h2, hx⟩) room (h.mono fun _ ↦ claimStop_of)
-    · exact .cold at_ (h.tied (fun _ ↦ claimStop_of) hr')
-  | none A C hr first h => exact .none A C hr first h
-  | serial A first h => exact .serial A first h
-  | inside A early h => exact .inside A early h
-  | final h early => exact .final h early
-  | startup h early => exact .startup h early
+    Eventually (step1 Host.exe) (SegJoinEndOf Et Ep C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=
+  (prove_to_segjoin_ends_or (E' := fun _ ↦ False) (C₀ := C₀) hN hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ (fun m _ hm ↦ hstart _ _ _ _ _ m hm) hex).mono
+    fun _ h ↦ h.resolve_right (·.1)
 
 /-- **From `leanvm_prover_prove`'s entry to the completed events of the first dispatch**: one of the ends of `SegJoinEnd`. The premises are those of `prove_to_seed_own`. -/
 theorem prove_to_segjoin
@@ -188,6 +209,7 @@ end
 
 #guard_axioms claimStop_of
 #guard_axioms poolInit_tied
+#guard_axioms prove_to_segjoin_ends_or
 #guard_axioms prove_to_segjoin_ends
 #guard_axioms prove_to_segjoin
 

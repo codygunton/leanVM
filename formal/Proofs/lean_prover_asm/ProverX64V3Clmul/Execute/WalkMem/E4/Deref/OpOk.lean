@@ -57,32 +57,33 @@ theorem runOp_of_modeErr {c : Ctx} {s0 : LS} {o1 o2 o3 : Nat} {mode : DerefMode}
 theorem opOk_deref {K : MemWalkKit} {rt : Runtime} {S : Nat} (hB : PrefixOk K rt S)
     (hCD : ModesOk K rt S) (hE : TailOk K rt S) : OpOk K rt S 3 := by
   intro k hp c s L op m hK hrt hS ht hpre
+  subst hK hrt hS
   obtain ⟨o1, o2, o3, mode, rfl⟩ : ∃ o1 o2 o3 mode, op = .deref o1 o2 o3 mode := by
     cases op <;> simp [opTag] at ht
     exact ⟨_, _, _, _, rfl⟩
-  refine (hB k hp c s L o1 o2 o3 mode m hK hrt hS hpre).bind ?_
+  refine (hB k hp c s L o1 o2 o3 mode m rfl rfl rfl hpre).bind ?_
   rintro ⟨d1, pc1⟩ (⟨hpc1, s1, a2, hA⟩ | herr | hstop)
   rotate_left
   · obtain ⟨hkeep, hpc, s', eb, f, hon, hstep, herrAt, hnew, hrun⟩ := herr
     refine .done _ ?_
-    unfold OpPost
+    unfold OpPostIf
     exact .inl ⟨hkeep, .inr (.inr ⟨hpc, s', eb, f, hon, hstep, herrAt, hnew, hrun⟩)⟩
   · refine .done _ ?_
-    unfold OpPost
+    unfold OpPostIf
     exact .inr hstop
   dsimp only at hpc1
   subst hpc1
-  refine (hCD k hp c s L o1 o2 o3 mode m a2 s1 d1 hK hrt hS hpre.on hpre.linksFit hA).bind ?_
+  refine (hCD k hp c s L o1 o2 o3 mode m a2 s1 d1 rfl rfl rfl hpre.on hpre.linksFit hA).bind ?_
   rintro ⟨d2, pc2⟩ (⟨hpc2, s2, hT, hmode⟩ | hmerr | hstop)
   rotate_left
   · obtain ⟨hkeep, hpc, s', eb, f, hon, hstep, herrAt, hnew, hm⟩ := hmerr
     refine .done _ ?_
-    unfold OpPost
+    unfold OpPostIf
     exact .inl ⟨hkeep, .inr (.inr ⟨hpc, s', eb, f, hon, hstep, herrAt, hnew,
       runOp_of_modeErr hA.lt1 hA.lt3 hA.log hm⟩)⟩
   · refine .done _ ?_
-    unfold OpPost
-    exact .inr (hstop.imp fun ⟨f, hf⟩ ↦ ⟨f, runOp_of_modeErr hA.lt1 hA.lt3 hA.log hf⟩)
+    unfold OpPostIf
+    exact .inr (hstop.imp (And.imp_left fun ⟨f, hf⟩ ↦ ⟨f, runOp_of_modeErr hA.lt1 hA.lt3 hA.log hf⟩))
   dsimp only at hpc2
   subst hpc2
   have htgt : ProverAsm.Model.Execute.derefTarget s.mem (a1Of s o1) o2 = a2 := by
@@ -101,11 +102,11 @@ theorem opOk_deref {K : MemWalkKit} {rt : Runtime} {S : Nat} (hB : PrefixOk K rt
       (ProverAsm.Model.Execute.okP_cnt_derefA2 _ _ _ _ hp' _ hq).2
     rw [ProverAsm.Model.Execute.okP_cnt_derefMode _ _ _ _ _ _ hmode, h1]
     exact read_cnt _ _
-  refine (hE k hp c s L o1 o2 o3 mode m a2 _ s2 d2 hK hrt hS hpre.on hT htgt rfl hpre.ins hcnt2 hpre
+  refine (hE k hp c s L o1 o2 o3 mode m a2 _ s2 d2 rfl rfl rfl hpre.on hT htgt rfl hpre.ins hcnt2 hpre
     hmc).mono ?_
   rintro st (⟨hpc3, hkeep, s', hon, hstep, hmem, hr, hks, hes, hrdi, h1232⟩ | hstop)
   swap
-  · unfold OpPost
+  · unfold OpPostIf
     exact .inr (.inl hstop)
   have hrun := runOp_of_segs (c := c) hA.lt1 hA.lt3 hA.log hmode
   have hrun' : runOp c.plan s.ks s.mem s.r (.deref o1 o2 o3 mode) = .ok (s'.mem, s'.r, s'.ks) := by
@@ -114,7 +115,7 @@ theorem opOk_deref {K : MemWalkKit} {rt : Runtime} {S : Nat} (hB : PrefixOk K rt
   have hmc : maxCells = 2 ^ 28 := rfl
   have h1 := hA.lt1
   unfold a1Of at h1
-  unfold OpPost
+  unfold OpPostIf
   refine .inl ⟨hkeep, .inl ⟨s', hon, hstep, hrun', hes, hpc3, hrdi, by rw [hr], ?_, h1232, ?_⟩⟩
   · rw [hr]
     show s.r.fp < 2 ^ 32

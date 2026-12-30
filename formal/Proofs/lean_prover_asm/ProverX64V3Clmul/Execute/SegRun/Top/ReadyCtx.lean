@@ -130,6 +130,10 @@ theorem worker_mem (K : ReadyCtx cell off σs ms e c H M) (hq : InRange (c.σ0.t
 theorem up (K : ReadyCtx cell off σs ms e c H M) (so : Sofar c σ lv t d) : ¬ PoolUninit c.m0.dmem → ¬ PoolUninit d := fun hu hd ↦
   K.mode.elim (fun ⟨h, _⟩ ↦ hu (K.ready.up so h hd)) fun ⟨h, _⟩ ↦ hu h.once
 
+/-- **A dispatch of `c` writes `POOL` only if the pool was not set up at the start `ms`.** -/
+theorem pool_cold (K : ReadyCtx cell off σs ms e c H M) (hq : c.E.writes c.m0 (addrOf poolLabel)) : PoolUninit ms.dmem :=
+  Classical.byContradiction fun hu ↦ K.mode.elim (fun ⟨h, _⟩ ↦ h _ (.inr (.inl ⟨(poolLabel, 16), by decide +kernel, inRange_self (by decide)⟩)) hq) fun ⟨h, _⟩ ↦ (K.ready.st.thr.2 hu).2 h.once
+
 /-- **The whole ready state at a point of `c` with no job.** `N`: the pool's memory that joins `M`. -/
 theorem vocab (K : ReadyCtx cell off σs ms e c H M) (hW : ∀ q, e.E.writes e.m0 q → HeldMem e.σ0 H q) (hpre : EntryPre c) (so : Sofar c σ lv t d)
     (hr : ReadsOff c) (A : PoolAt c σ t lv d) : ∃ N : BitVec 64 → Prop, VocabSt (c.σ0.tls 0) cell off σs ms σ d (fun q ↦ M q ∨ N q) t ∧

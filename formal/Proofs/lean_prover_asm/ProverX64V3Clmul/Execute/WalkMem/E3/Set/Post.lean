@@ -35,7 +35,7 @@ theorem set_post (hpl : Placed ExecuteMem.code k) (hsp : MemSpreadSpec c.rt c.S)
     (hlk : CmpOp.apply .eq .W8 (reg m .rcx) (BitVec.ofNat 64 1) = b)
     (h12 : reg m .r12 = BitVec.ofNat 64 (a / pageCells))
     (h13 : reg m .r13 = BitVec.ofNat 64 (a % pageCells)) {R : MachineState → Prop}
-    (herr : ∀ st, OpErr c k s L (.set o kv) m0 st → R st) (hstop : ∀ st, FailStop (∃ f, runOp c.plan s.ks s.mem s.r (.set o kv) = .error f) st → R st)
+    (herr : ∀ st, OpErr c k s L (.set o kv) m0 st → R st) (hstop : ∀ st, FailStop ((∃ f, runOp c.plan s.ks s.mem s.r (.set o kv) = .error f) ∧ c.Wide) st → R st)
     (hrun : b = true → (∃ e, s'.mem.spread a kv = .error e) →
       ∃ e, runOp c.plan s.ks s.mem s.r (.set o kv) = .error e ∧ 0 = SegWalk.faultTag e)
     (hok : ∀ (st : MachineState) (s2 : LS), st.pc = Host.addrOf (k + 3709) →

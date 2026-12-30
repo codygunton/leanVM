@@ -261,7 +261,7 @@ theorem prod_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c
     · exact .inl ⟨(h.keeps.trans kl1).trans kl', .inr ⟨hpc', s', eb, .outOfMemory, hon',
         Step.trans H.on hon1 (Step.trans h.on0 hon h.step hst1) hstep', herr, hfresh, rfl,
         hks.trans h.same.2.1, hes.trans h.same.2.2.1⟩⟩
-    · exact .inr (.of_alloc ⟨_, rfl⟩ hstop)
+    · exact .inr (hstop.with ⟨_, rfl⟩)
 
 /-- **`cell`'s stride not covered** (from `3107`): `GPow::extend(&mut m.g, K)`, then the bounds
 check again (`3112`) to `g^K`. -/
@@ -384,7 +384,7 @@ theorem ca_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c.r
     · exact .inl ⟨P1.keeps.trans kl', .inr ⟨hpc', s', eb, .outOfMemory, hon',
         Step.trans H.on P1.on P1.step hstep', herr, hfresh, rfl, hks.trans P1.same.2.1,
         hes.trans P1.same.2.2.1⟩⟩
-    · exact .inr (.of_alloc ⟨_, rfl⟩ hstop)
+    · exact .inr (hstop.with ⟨_, rfl⟩)
 
 end
 
@@ -393,7 +393,7 @@ public theorem hintOk_cellAddress [Host] {K : MemWalkKit} {rt : Runtime} {S : Na
     (hE : ExecErrorNewAllocSpec rt S) (hX : MemExtendSpec rt S) (hG : MemGrowSpec rt S)
     (hC : MemConflictSpec rt S) (hSp : MemSpreadSpec rt S) : HintOk K rt S 5 := by
   intro k hpl c s L i n hp sp h sid m hK hrt hS ht H
-  subst hrt hS
+  subst hK hrt hS
   obtain ⟨p, o, rfl⟩ : ∃ p o, h = .cellAddress p o := by
     cases h <;> simp [hintTag] at ht
     exact ⟨_, _, rfl⟩

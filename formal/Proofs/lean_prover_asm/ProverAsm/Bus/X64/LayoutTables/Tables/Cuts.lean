@@ -11,6 +11,7 @@ public meta import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.Cfg.Call2
 public import ProverAsm.Bus.X64.LayoutTables.Leaf
+public import Elf.X64.Sym.Cfg.DecideFast
 public meta import ProverAsm.Bus.X64.LayoutTables.Leaf
 
 /-!

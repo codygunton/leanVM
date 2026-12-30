@@ -27,15 +27,22 @@ open ProverX64V3Clmul.Execute.MemSpread
 section
 variable [Host] {k : Nat}
 
+/-- **`Mem::spread` meets its contract**, for each fact `B` of the program that reads only its sites, the table of `g`'s powers kept. -/
+public theorem mem_spread_keepOf {B : DataMem → BitVec 64 → Prop} (hB : Framed B) (hp : Placed code k) {rt : Runtime} {S : Nat}
+    (hmal : MallocSpec rt S) (hfree : FreeSpec rt S) (hg : MemGrowSpec rt S)
+    (hc : MemConflictSpecOf B rt S) (hgo : GrowOneAbortFor u32GrowOneLabel 4 4 rt S) :
+    MemSpreadKeepSpecOf B rt (S + 352) := by
+  refine spread_of_pieces hp fun c hrt hS hP ↦ ?_
+  subst hrt hS
+  exact ⟨entry_step hP hp hmal, top_step hP hp, pop_step hP hp, store_ok hP hp hg hgo,
+    store_err hB hP hp hg hc hfree, free_step hP hp hfree, done_step hP hp hfree⟩
+
 /-- **`Mem::spread` meets its contract**, the table of `g`'s powers kept. -/
 public theorem mem_spread_keep (hp : Placed code k) {rt : Runtime} {S : Nat}
     (hmal : MallocSpec rt S) (hfree : FreeSpec rt S) (hg : MemGrowSpec rt S)
     (hc : MemConflictBareSpec rt S) (hgo : GrowOneAbortFor u32GrowOneLabel 4 4 rt S) :
-    MemSpreadKeepSpec rt (S + 352) := by
-  refine spread_of_pieces hp fun c hrt hS hP ↦ ?_
-  subst hrt hS
-  exact ⟨entry_step hP hp hmal, top_step hP hp, pop_step hP hp, store_ok hP hp hg hgo,
-    store_err hP hp hg hc hfree, free_step hP hp hfree, done_step hP hp hfree⟩
+    MemSpreadKeepSpec rt (S + 352) :=
+  mem_spread_keepOf framed_bare hp hmal hfree hg hc hgo
 
 /-- **`Mem::spread` meets `MemSpreadSpec`.** -/
 public theorem mem_spread_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
@@ -46,6 +53,7 @@ public theorem mem_spread_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
 
 end
 
+#guard_axioms mem_spread_keepOf
 #guard_axioms mem_spread_keep
 #guard_axioms mem_spread_spec
 

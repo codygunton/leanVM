@@ -55,7 +55,7 @@ def seedState (cp : Compiled) (wit : List (String × List (List E))) (mf : Nat) 
 
 /-- **At the interpreter's call**, the return address after it. `pb`: the plan's buffers; `σ'`, `bl`: the walk's runtime
 and the blocks that the callee owns; the walk's state behind the call (`CallBack`), for the caller's `Vec` `hk`. For each real runtime `r` behind `σ'` (`RtOpen`) and each environment of the pool
-(`PoolIn`) the callee's precondition holds. At `segments::run`, few of the shared reads are enough, for an entry with few bytes (`EntryTight`). -/
+(`PoolIn`) the callee's precondition holds. Few of the shared reads are enough, for an entry with few bytes (`EntryTight`). -/
 def AtCalls [Host] (k : Nat) (c : Call) (cp : Compiled) (wit : List (String × List (List E))) (wb : List Region)
     (pr : LeanVM.Semantics.LeanIsaProgram) (v0 v1 : E) (seg : Bool) (st : MachineState) : Prop :=
   ∃ (d0 : MachineData) (pb : List Region) (σ' : RtState) (bl : List Region),
@@ -73,11 +73,12 @@ def AtCalls [Host] (k : Nat) (c : Call) (cp : Compiled) (wit : List (String × L
     else
       (st.pc = Kraken.label! ExecuteMem.entryLabel ∧ retOf st.data = Host.addrOf (k + 1250)) ∧
         reg st.data .r9 = c.fr.base + 88#64 ∧
-        ∀ {rt : Runtime} {S threads : Nat} {r : RtState} {tb : Option GPowHdr} {Ev : DispatchEnv},
+        (∀ {rt : Runtime} {S threads : Nat} {r : RtState} {tb : Option GPowHdr} {Ev : DispatchEnv},
           S + segRunFrame = c.S → RtOpen rt (S + segRunFrame) σ' r tb st.data →
           PoolIn Ev r (S + segRunFrame) threads bl st.data →
           WalkMemPre (fixedKit (eoReadsOf c wb pb) rowsHeld) rt (S + 2448) r (planNew cp wit).1 pr
-            (seedState cp wit c.mf v0 v1) [] .never bl tb st.data
+            (seedState cp wit c.mf v0 v1) [] .never bl tb st.data) ∧
+        (EntryTight c cp wit → TightAt (eoReadsOf c wb pb) (planNew cp wit).1 pr (planNew cp wit).1.streams st.data)
 
 end
 
@@ -170,8 +171,8 @@ theorem calls_of_381 (hpl : Placed code k) (hS : EntrySeg c cp wit wb hk lq ops)
     exact a5
   | false =>
     refine (to_walkMem hpl hS hDs hwf hins (Nat.lt_of_le_of_lt hK (by decide)) hmf h0 (by omega) hu (by omega) h2).mono
-      fun s3 ⟨a1, a2, a6, σ', bl', a3, ak, a4, a7, a8, a5⟩ ↦
-        .inr ⟨_, pb, σ', bl', a2, a3, ak, a4, a7, ⟨hk, hS.vec, a8⟩, a1, a6, ?_⟩
+      fun s3 ⟨a1, a2, a6, σ', bl', a3, ak, a4, a7, a8, a9, a5⟩ ↦
+        .inr ⟨_, pb, σ', bl', a2, a3, ak, a4, a7, ⟨hk, hS.vec, a8⟩, a1, a6, ?_, a9⟩
     rw [← callState_seed (c := c) (g := g) (E := E) (ph := ph) (pn := pn) (hp := hp)
       (F := EoDone c0 cp.prog.size cp.hints ctrl N g E)]
     exact a5

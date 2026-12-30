@@ -870,7 +870,7 @@ theorem mirB_step (hp : Placed code k) (he : c.Entry) {ρ : RunCfg} (hρ : On ρ
       rfl
     obtain ⟨hrtA, hbodyA⟩ := after (hm.kept_ro hA.wf) hm.df hs (hbyte hm hf)
     have hok : callEdge mirB postOwn wMirB.S0 [] ownRes ownLim = true := by
-      have := ok_own; simp only [Bool.and_eq_true] at this; exact this.2
+      have := ok_own; simp only [Bool.and_eq_true] at this; exact of_decide_eq_true this.2
     have hargs : ownArgs wMirB.S0 = true := by
       have := ok_own2.2.2.2.2.2.1; simp only [Bool.and_eq_true] at this; exact this.2
     have hseg : InSeg c g cc (sb ++ cb) (c.F1 cc t0) st1.data := by

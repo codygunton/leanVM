@@ -595,7 +595,7 @@ theorem hintOk_allocFrames {K : MemWalkKit} {rt : Runtime} {S : Nat}
     (hG : MemGrowSpec rt S) (hC : MemConflictSpec rt S) (hSp : MemSpreadSpec rt S)
     (hlm : MemLogMissSpec rt S) : HintOk K rt S 1 := by
   intro k hpl c s L i n hp sp h sid m hK hrt hS ht H
-  subst hrt hS
+  subst hK hrt hS
   obtain ⟨ptr, size, stop, si, tail, rfl⟩ :
       ∃ ptr size stop si tail, h = .allocFrames ptr size stop si tail := by
     cases h <;> simp [hintTag] at ht

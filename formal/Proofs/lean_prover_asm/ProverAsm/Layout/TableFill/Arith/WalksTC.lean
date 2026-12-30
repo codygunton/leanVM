@@ -7,6 +7,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverX64V3Clmul.Code.Witness.TableFill5
 public meta import Bridge.ProverX64V3Clmul.Code.Witness.TableFill5
+import Elf.X64.Sym.Cfg.DecideFast
 
 /-!
 # `Arith::fill`: the walks from the windows' checks' end, `is_xor` `true`

@@ -123,7 +123,7 @@ variable [Host] {rt : Runtime} {S Sr Sd Si : Nat} {σ : RtState} {tb : BitVec 64
   {m : MachineData} {cd kt kj ka kr kf kb kl kn : Nat}
 
 /-- **118 to 1856 with no pool at 118, for the prover's build**, two threads or more: the window, with a pool there or
-with none, or a stop of this run. `hbud`: a claim's stack. -/
+with none, or a stop that a run from the start reaches (`ColdEndStop`). `hbud`: a claim's stack. -/
 theorem coldCx_window
     (F : WarmStartAt (some n) rt S σ tb off prog img steps a 1 pool wp (coldScratch tb off line) m)
     (hL : a.LanesHeld) (hspan : a.run.span < 2 ^ 60) (hl : ImageLink proveImage tb)

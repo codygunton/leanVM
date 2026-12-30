@@ -45,7 +45,7 @@ theorem name_rs : ∀ j < 18, (keccakColumnsRs.getD j "").toUTF8.toList = nameBy
 
 /-- The walk from `aN j`: `malloc` of name `j`'s length. -/
 def chkN (j : Nat) : Bool :=
-  (Std0 (aN j) && Std0 (aNM j) && DirtyG (aN j) && LabsA (aN j) && LabsOk (aN j) && BornG (aN j) &&
+  (Std0 (aN j) && Std0 (aNM j) && DirtyG (aN j) && decide (LabsOk (aN j) = true) && BornG (aN j) &&
     decide ((aN j).rs.take 10 = rsGb false) && decide ((aNM j).rs = (aN j).rs) && decide ((aNM j).aliases = []) &&
     decide ((aNM j).bounds = alignedG) && decide ((aN j).born = [6, 53]) &&
     decide ((aN j).rs[53]? = some (104, 3288)) && decide ((aN j).rs.length ≤ 54) && (aN j).words.contains
@@ -53,7 +53,7 @@ def chkN (j : Nat) : Bool :=
     (aN j).words.contains ⟨0, 1184, 8, .ptr 53 0⟩) &&
   match run code jt cutsA (aN j).i (withRoA (aN j) (khW j)).S with
   | some [⟨[], S0, .call "malloc" 107⟩] =>
-    callOk2 [] [(.rax, 105)] [] (aN j) (aNM j) (aN j).rs.length S0 [(0, 0, 2064)] [] [] &&
+    decide (callOk2 [] [(.rax, 105)] [] (aN j) (aNM j) (aN j).rs.length S0 [(0, 0, 2064)] [] [] = true) &&
       ((aN j).dirty ++ [(0, 0, 2064)] ++ []).all
         (coveredP [] (exOf [(.rax, 105)] []) (aN j) (aNM j) (aN j).rs.length) &&
       decide (S0.reg .rsp = some (.ptr 0 0)) && decide (S0.reg .rdi = some (.lit (nameLen j))) &&
@@ -62,7 +62,8 @@ def chkN (j : Nat) : Bool :=
 
 /-- The walk from `aNM j`: a null block to `handle_error`, else on to `aNB j`. -/
 def chkNM (j : Nat) : Bool :=
-  (Std0 (aNM j) && Std0 (aNB j) && LabsOk (aNM j) && BornG (aNM j) && decide ((aNM j).rs.take 10 = rsGb false) &&
+  (Std0 (aNM j) && Std0 (aNB j) && decide (LabsOk (aNM j) = true) && BornG (aNM j) &&
+    decide ((aNM j).rs.take 10 = rsGb false) &&
     decide ((aNB j).rs = (aNM j).rs ++ [(105, nameLen j)]) && decide ((aNM j).rs.length ∈ (aNB j).born) &&
     decide ((aNB j).aliases = []) && decide ((aNB j).bounds = alignedG) &&
     decide (∀ q ∈ (aNM j).rs, 0 < q.2 ∨ q = (22, 0)) && decide (∀ q ∈ (aNM j).dirty, q ∈ (aNB j).dirty) &&
@@ -73,13 +74,13 @@ def chkNM (j : Nat) : Bool :=
   | some [⟨[(.cmp .eq .W64 (.bin .and .W64 (.var 105) (.var 105)) (.lit 0), true)], S1,
       .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" 4230⟩,
       ⟨[(.cmp .eq .W64 (.bin .and .W64 (.var 105) (.var 105)) (.lit 0), false)], S0, .at 109⟩] =>
-    edgeOk2 [] (aNM j) (aNB j) (aNM j).rs.length S0 [] && writesWithin S0 [] &&
+    decide (edgeOk2 [] (aNM j) (aNB j) (aNM j).rs.length S0 [] = true) && writesWithin S0 [] &&
       allocLeaf "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" S1
   | _ => false
 
 /-- The walk from `aNB j`: `memcpy` of name `j` into its block. -/
 def chkNB (j : Nat) : Bool :=
-  (Std0 (aNB j) && Std0 (aNC j) && DirtyG (aNB j) && LabsOk (aNB j) && BornG (aNB j) &&
+  (Std0 (aNB j) && Std0 (aNC j) && DirtyG (aNB j) && decide (LabsOk (aNB j) = true) && BornG (aNB j) &&
     decide ((aNB j).rs.take 10 = rsGb false) && decide ((aNC j).rs = (aNB j).rs) && decide ((aNC j).aliases = []) &&
     decide ((aNC j).bounds = alignedG) && decide (∀ i ∈ (aNB j).born, i = 6 ∨ i = 53 ∨ i = 54) &&
     decide ((aNB j).rs[53]? = some (104, 3288)) && decide ((aNB j).rs[54]? = some (105, nameLen j)) &&
@@ -87,7 +88,7 @@ def chkNB (j : Nat) : Bool :=
     LimG (aNB j) [(0, 0, 2064)]) &&
   match run code jt cutsA (aNB j).i (aNB j).S with
   | some [⟨[], S0, .call "memcpy" 114⟩] =>
-    callOk2 [] [] [] (aNB j) (aNC j) (aNB j).rs.length S0 [(0, 0, 2064)] [(54, 0, nameLen j)] [] &&
+    decide (callOk2 [] [] [] (aNB j) (aNC j) (aNB j).rs.length S0 [(0, 0, 2064)] [(54, 0, nameLen j)] [] = true) &&
       ((aNB j).dirty ++ [(0, 0, 2064)] ++ [(54, 0, nameLen j)]).all
         (coveredP [] (exOf [] []) (aNB j) (aNC j) (aNB j).rs.length) &&
       decide (S0.reg .rsp = some (.ptr 0 0)) && decide (S0.reg .rdi = some (.ptr 54 0)) &&
@@ -97,7 +98,7 @@ def chkNB (j : Nat) : Bool :=
 
 /-- The walk from `aNC j`: the push, then `nxt j`. -/
 def chkNC (j : Nat) : Bool :=
-  (Std0 (aNC j) && Std0 (nxt j) && LabsOk (aNC j) && decide ((aNC j).rs.take 10 = rsGb false) &&
+  (Std0 (aNC j) && Std0 (nxt j) && decide (LabsOk (aNC j) = true) && decide ((aNC j).rs.take 10 = rsGb false) &&
     decide ((nxt j).rs.take 10 = rsGb false) && decide ((nxt j).aliases = []) && decide ((nxt j).bounds = alignedG) &&
     decide (∀ i ∈ (aNC j).born, i = 6 ∨ i = 53 ∨ i = 54) &&
     decide ((aNC j).rs[53]? = some (104, 3288)) && decide ((aNC j).rs[54]? = some (105, nameLen j)) &&
@@ -105,7 +106,7 @@ def chkNC (j : Nat) : Bool :=
   match run code jt cutsA (aNC j).i (aNC j).S with
   | some [⟨[], S0, .at i⟩] =>
     decide (i = (nxt j).i) &&
-      edgeOk2 [] (aNC j) (nxt j) (nxt j).rs.length S0 [(0, 0, 2064), (53, 24 * j, 24 * j + 24)] &&
+      decide (edgeOk2 [] (aNC j) (nxt j) (nxt j).rs.length S0 [(0, 0, 2064), (53, 24 * j, 24 * j + 24)] = true) &&
       ((aNC j).dirty ++ [(0, 0, 2064), (53, 24 * j, 24 * j + 24)]).all (coveredP [] [] (aNC j) (nxt j) 10) &&
       wrote S0 53 (24 * j) (.lit (nameLen j)) && wrote S0 53 (24 * j + 8) (.ptr 54 0) &&
       wrote S0 53 (24 * j + 16) (.lit (nameLen j)) &&
@@ -147,7 +148,8 @@ theorem aN_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 
   have hc := chkN_ok j hj
   unfold chkN at hc
   simp only [Bool.and_eq_true, decide_eq_true_eq, List.contains_iff_mem, and_assoc] at hc
-  obtain ⟨hA0, hB0, hd, hlA, hlO, hbn, hr10, hBr, hBal, hBb, hborn, h53, h54, hw1, hw2, hc⟩ := hc
+  have hlA : LabsA (aN j) = true := cutA_labs
+  obtain ⟨hA0, hB0, hd, hlO, hbn, hr10, hBr, hBal, hBb, hborn, h53, h54, hw1, hw2, hc⟩ := hc
   split at hc
   case h_2 => cases hc
   rename_i S0 hw
@@ -185,7 +187,7 @@ theorem aNM_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
   split at hc
   case h_2 => cases hc
   rename_i S1 S0 hw
-  simp only [Bool.and_eq_true] at hc
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
   obtain ⟨⟨hok, hw0⟩, hal⟩ := hc
   have hlen := (name_rs j hj).2.2.1
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) hw ⟨rfl, trivial, trivial⟩

@@ -56,7 +56,7 @@ inductive ProveStopOf [Host] (Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnd
 
 /-- **The stops of the run from the entry `mx`** (the state `s`), by their stage. `B` says what a state at 2656 has.
 
-- `layout`: a stop inside the call of `layout_of` that this run makes from its state `d` at 69 (`LayoutStopIn`), with `S`
+- `layout`: a stop that a run from a state `d` at 69 reaches inside its call of `layout_of` (`LayoutStopIn`), with `S`
 bytes of stack for it. Its contract says no more of it.
 - `build`: from 118 to 2656, only a failed `Vec` allocation, or a stop inside the pool's setup that a possible run calls.
 - `commit`: a stop after the build, from a state at 2656 with `B`. The contracts of the commitment and of `ood_sample`

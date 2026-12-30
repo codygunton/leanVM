@@ -12,11 +12,11 @@ import ProverX64V3Clmul.Execute.ExecOnce.ProveStacks
 `start`'s contract comes from the library (`startSpec_of_library`), and the stacks from two bounds in the library's budget (`proveLibrary_of_stacks`).
 
 Each state of the run is on the list `l`. `CallEnd` says what is on it: a return with a status that `ProveOutcome` allows (`CallEnd.outcome`), or all steps to 2658, or a named stop, or one of the two open
-ends `frame` and `lost`. **`prove_any_call_closed`** has neither: for a fault too each path ends in a return, or at a named stop (`CallEndClosed.outcome`). The docstring of `AnyCall.lean` says what is not said. For the first call of a process, `legalCall_first` and `execOnlyAt_first` give the premises on its state.
+ends `frame` and `lost`. **`prove_any_call_closed`** has neither: for a fault too the path to the end has a return, or a named stop (`CallEndClosed.outcome`). The docstring of `AnyCall.lean` says what is not said. For the first call of a process, `legalCall_first` and `execOnlyAt_first` give the premises on its state.
 
 **Open**: the linked and loaded program, the library's contracts, the two bounds on the stacks, and `RandomStateSpec`, the contract of the random keys.
 **By reading the source, `RandomStateSpec` asks more than the pinned code gives**: it has no end for a refused request, and it speaks of states with other bytes at the constant `.LCPI1124_0`,
-where the code can panic. No theorem has a complete state for this. So this theorem does not cover a real process. `CallEnd` has no end for a stop where the random keys fail.
+where the code can panic. No theorem has a complete state for this. The premise excludes a refused request for random bytes; coverage of a real process is not established. `CallEnd` has no end for a stop where the random keys fail.
 -/
 
 namespace ProverEnd
@@ -57,7 +57,7 @@ theorem prove_any_call
   exact prove_call hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hrate (startSpec_of_library hl B hT0 hrk) fun _ hx ↦ ⟨replayFactsOf hx, replayParts_of_execute hx _⟩
 
 /-- **`prove_any_call` with no open end** (`CallEndClosed`), from the same premises: a return with a status that the statement allows, or all steps to 2658, or a stop that has a name.
-Limit: the contract of `start` (`RandomStateSpec`) is a premise. It excludes a refused request for random bytes; by reading, no real process meets it for every state. -/
+Limit: the contract of `start` (`RandomStateSpec`) is a premise. It excludes a refused request for random bytes; coverage of a real process is not established. -/
 theorem prove_any_call_closed
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)

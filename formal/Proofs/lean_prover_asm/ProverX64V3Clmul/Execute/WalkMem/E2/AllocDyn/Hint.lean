@@ -288,7 +288,7 @@ theorem hintOk_allocDyn {K : MemWalkKit} {rt : Runtime} {S : Nat}
     (hG : MemGrowSpec rt S) (hC : MemConflictSpec rt S) (hSp : MemSpreadSpec rt S)
     (hlm : MemLogMissSpec rt S) : HintOk K rt S 3 := by
   intro k hpl c s L i n hp sp h sid m hK hrt hS ht H
-  subst hrt hS
+  subst hK hrt hS
   obtain ⟨ptr, size, rfl⟩ : ∃ ptr size, h = .allocDyn ptr size := by
     cases h <;> simp [hintTag] at ht
     exact ⟨_, _, rfl⟩

@@ -14,7 +14,7 @@ public import ProverEnd.Published
 So `cold_run` does not show that the end theorem has an instance.
 
 The host is a model: its library is not glibc and makes no thread, and `TOPOLOGY`'s setup stops there when it is fresh. The conclusion has stops among its ends. No cold start
-that succeeds is shown, and nothing is said of a real process.
+that succeeds is shown, and coverage of a real process is not established.
 -/
 
 namespace ProverEnd

@@ -18,7 +18,7 @@ At `6085` (`CollectAt`), `j` cells collected into the block `cb`:
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E5.Place
 
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (FailStop)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.ExecuteMem ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.WalkMem.E2 (hasC isStop ev_at)
@@ -91,7 +91,7 @@ theorem collect_err (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
     (hfresh : ∀ b ∈ ee, b ∉ s.blocks) (hcb : (cb, 16) ∉ ee)
     (hnew : NewErrAt st.data.dmem (c.slot 464) f pc ee)
     (htag : WordAt st.data.dmem (c.slot 464 + 24#64) 4 6) (hpcI : c.PcIs pc) :
-    Eventually (step1 Host.exe) (fun st' ↦ ErrOut c k s0 L m0 6 st' ∨ AtAllocFailure st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ErrOut c k s0 L m0 6 st' ∨ FailStop c.Wide st') st := by
   have hon := hC.on
   have hnw := hon.frame_noWrap
   have hF : frameBytes = 2696 := rfl

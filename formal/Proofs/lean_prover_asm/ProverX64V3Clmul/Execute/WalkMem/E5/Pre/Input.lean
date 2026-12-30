@@ -536,7 +536,7 @@ theorem input_ok (hpl : Placed ExecuteMem.code k) (hIn : KeccakInputSpec c.rt c.
   have hrun : ProverAsm.Model.Execute.runOp c.plan s0.ks s0.mem s0.r
       (.keccak mo tail b8 cap out xs fl) = .error .keccakInput :=
     runOp_keccak_input_error _ _ _ _ mo tail b8 cap out xs fl (cellOf offs s0.r.fp) hok hreads hnone
-  refine ((hF s2.σ cell).at _).leaf hpc4
+  refine (((hF s2.σ cell).part fun (n : TextCalls c.rt c.S) ↦ n.keccakFault s2.σ cell).at _).leaf hpc4
     ⟨P4.rt, hdf4, P4.align,
       by rw [hrdi4]; exact hon3.slotOut hrsp4 hk4 (o := 1680) (n := errBytes) (by decide) (by decide),
       by rw [hr8]; omega, by rw [hcellA]; exact hcellW,
@@ -544,7 +544,7 @@ theorem input_ok (hpl : Placed ExecuteMem.code k) (hIn : KeccakInputSpec c.rt c.
       by rw [hcellA]; unfold Apart; rw [hto, hstk4]; omega,
       by rw [hrsi4]; exact fun d' hd' ↦ SegWalk.SitesAt.of_foot hsites fun q hq ↦ hd' q (hsoff q hq).2,
       by rw [hrsi4]; exact hsoff, H4.errConstsAt hrsp4⟩
-    (fun st5 hpc5 hrsp5 hQ ↦ ?_) fun st' h ↦ .done _ (herr st' (.inr (.of_alloc ⟨_, hrun⟩ h)))
+    (fun st5 hpc5 hrsp5 hQ ↦ ?_) fun st' h ↦ .done _ (herr st' (.inr ((h.imp (hon3.wide hk4 hs4 (fun p hp ↦ (hok4 p hp).1.2.1) hrsi4)).with ⟨_, hrun⟩)))
   -- Back from `{closure#20}` (7923): the loop's state with the runtime's, the error at `1680`.
   obtain ⟨hdf5, σ5, eb, f, hrp5, hno5, hnew5, hf8, hswap5, hhand5, hhk5⟩ := hQ
   have hrsp5' : rspOf st5.data = c.R := by rw [hrsp5, hrsp4]; exact BitVec.sub_add_cancel _ _
@@ -576,7 +576,7 @@ theorem input_ok (hpl : Placed ExecuteMem.code k) (hIn : KeccakInputSpec c.rt c.
           (by rw [hrdi4] at hin; exact hin)).2.2 hp
     exact (kl6 p (.inl hp)).trans (e5.trans ((hs4 p fun hw ↦ (hok4 p hw).2 (.inl hp)).trans
       ((hkl3 p (.inl hp)).trans ((kl12 p hp).trans (hL.keeps p hp)))))
-  · exact herr st6 (.inr (.of_alloc ⟨_, hrun⟩ hstop6))
+  · exact herr st6 (.inr (hstop6.with ⟨_, hrun⟩))
 
 end
 

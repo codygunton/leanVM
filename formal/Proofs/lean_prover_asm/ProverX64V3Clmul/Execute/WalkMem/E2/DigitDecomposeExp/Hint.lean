@@ -42,7 +42,7 @@ theorem hintOk_digitDecomposeExp {K : MemWalkKit} {rt : Runtime} {S : Nat}
     (hSd : Sd + dlogFrame = S) (hD : DlogSpec rt Sd) : HintOk K rt S 11 := by
   have hbaby := babyBlocksPos
   intro k hpl c s L i n hp sp h sid m hK hrt hS ht H
-  subst hrt hS
+  subst hK hrt hS
   obtain ⟨value, dst, nbits, ndigits, digitBits, start, startCell, rfl⟩ :
       ∃ value dst nbits ndigits digitBits start startCell,
         h = .digitDecomposeExp value dst nbits ndigits digitBits start startCell := by

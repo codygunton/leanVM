@@ -75,8 +75,8 @@ theorem top_step (hP : c.Pre) (hp : Placed code k) : TopStep c k := by
     exact (hm1.regs .rax _ hrax).trans (eval_load8 H.stack.2)
 
 /-- **The end of an empty stack**: `-1` at the result, the stack's block freed. -/
-theorem done_step (hP : c.Pre) (hp : Placed code k) (hfree : FreeSpec c.rt c.S) :
-    Done c k (Post c) := by
+theorem done_step {B : DataMem → BitVec 64 → Prop} (hP : c.Pre) (hp : Placed code k) (hfree : FreeSpec c.rt c.S) :
+    Done c k (Post B c) := by
   rintro x st ⟨hpc, s, th, rfl, H⟩
   let env := senv c.F c.ma c.vp st.data [] []
   have hwf : env.WFRo := H.inv.wf0 hP

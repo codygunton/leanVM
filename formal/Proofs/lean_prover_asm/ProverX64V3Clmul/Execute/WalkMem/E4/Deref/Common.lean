@@ -101,7 +101,7 @@ def PrefixOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
     OpPre c s0 L (.deref o1 o2 o3 mode) m0 →
     Eventually (step1 Host.exe) (fun st ↦
       (st.pc = Host.addrOf (k + 4854) ∧ ∃ s a2, AtMode c s0 L m0 o1 o2 o3 mode a2 s st.data) ∨
-      E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st ∨ FailStop (OpFails c s0 (.deref o1 o2 o3 mode)) st)
+      E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st ∨ FailStop (OpFails c s0 (.deref o1 o2 o3 mode) ∧ c.Wide) st)
       ⟨m0, Host.addrOf (k + 3387)⟩
 
 /-- **The modes**: from the dispatch, the bumps with the mode's write done, its error, or a stop. -/
@@ -111,7 +111,7 @@ def ModesOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
     Eventually (step1 Host.exe) (fun st ↦
       (st.pc = Host.addrOf (k + 5262) ∧ ∃ s', AtTail c s0 L m0 o1 a2 (s0.r.fp + o3) s' st.data ∧
         derefMode s.mem s0.r a2 (s0.r.fp + o3) mode = .ok s'.mem) ∨
-      ModeErr c k s0 L m0 mode a2 (s0.r.fp + o3) s.mem st ∨ FailStop (ModeFails s.mem s0.r a2 (s0.r.fp + o3) mode) st)
+      ModeErr c k s0 L m0 mode a2 (s0.r.fp + o3) s.mem st ∨ FailStop (ModeFails s.mem s0.r a2 (s0.r.fp + o3) mode ∧ c.Wide) st)
       ⟨m, Host.addrOf (k + 4854)⟩
 
 /-- **The tail**: from the bumps, the back edge with the step's row pushed, or a stop; `a2` the row's

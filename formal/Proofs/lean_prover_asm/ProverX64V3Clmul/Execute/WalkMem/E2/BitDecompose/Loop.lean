@@ -56,7 +56,7 @@ def EndAt [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (m : MachineData)
       (st.pc = Host.addrOf (k + 7658) ∧ ∃ (s' : LS) (eb : List Region) (f : Fault),
         On c s' L st.data ∧ Step c s s' eb m st.data ∧ ErrFor c st.data.dmem eb (SegWalk.faultTag f) ∧
         (∀ b ∈ eb, b ∉ s'.blocks) ∧ res = .error f ∧ s'.ks = s.ks ∧ s'.es = s.es))) ∨
-    FailStop (∃ f, res = .error f) st
+    FailStop ((∃ f, res = .error f) ∧ c.Wide) st
 
 variable [Host] {k : Nat} {c : Ctx} {s : LS} {L : Nat} {m : MachineData}
 
@@ -70,7 +70,7 @@ theorem EndAt.post {res : Except Fault (Mem GPow)} {st : MachineState}
     rw [hrun, hres, hr]; rfl
   · refine .inl ⟨kl, .inr ⟨hpc, s', eb, f, hon, hstep, herr, hfresh, ?_, hks, hes⟩⟩
     rw [hrun, hres]; rfl
-  · exact .inr (hstop.imp fun ⟨f, he⟩ ↦ ⟨f, by rw [hrun, he]; rfl⟩)
+  · exact .inr (hstop.imp (And.imp_left fun ⟨f, he⟩ ↦ ⟨f, by rw [hrun, he]; rfl⟩))
 
 /-- **A fault exit is an end**, the model failing: after a step from `s` to `s1` (at `m1`), a fault
 exit of `f`'s tag from `s1` at a machine `m2` of `m1`'s memory and RSP. -/
@@ -85,7 +85,7 @@ theorem EndAt.of_fault {s1 : LS} {m1 m2 : MachineData} (hon : On c s L m) (hon1 
   · exact .inl ⟨kl1.trans (kl.congr hd), .inr ⟨hpc, s', eb, f, hon',
       Step.trans hon hon1 h1 (hstep.congr hd hr), herr, hfresh, rfl, hks.trans hsame.1,
       hes.trans hsame.2⟩⟩
-  · exact .inr (.of_alloc ⟨_, rfl⟩ hstop)
+  · exact .inr (hstop.with ⟨_, rfl⟩)
 
 /-! ## The loop's states -/
 

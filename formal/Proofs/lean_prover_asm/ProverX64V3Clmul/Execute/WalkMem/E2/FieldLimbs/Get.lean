@@ -407,7 +407,7 @@ theorem err2_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c
   rintro st (⟨hpc3, kl, s', eb, hon, hstep, herr, hfresh, hks, hes⟩ | hstop)
   · exact .inl ⟨kl0.trans kl, .inr ⟨hpc3, s', eb, .outOfMemory, hon,
       Step.trans H.on hon0 hstep0 hstep, herr, hfresh, hrun, hks, hes⟩⟩
-  · exact .inr (.of_alloc ⟨_, hrun⟩ hstop)
+  · exact .inr (hstop.with ⟨_, hrun⟩)
 
 end
 
