@@ -210,3 +210,4 @@ end ProverX64V3Clmul.Execute.ExecOnce
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.PassesOn.linked
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.links_of_started
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_links
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_links_or

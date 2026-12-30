@@ -100,5 +100,8 @@ theorem prove_published_on_file {spec : X64ElfSpec} {lay : X64ElfLayout} {X : Li
 end
 
 #guard_axioms prove_published_on_file
+#guard_axioms buildRunLink_of_facts
+#guard_axioms execLink_of_facts
+#guard_axioms execOnlyAt_of_facts
 
 end ProverEnd

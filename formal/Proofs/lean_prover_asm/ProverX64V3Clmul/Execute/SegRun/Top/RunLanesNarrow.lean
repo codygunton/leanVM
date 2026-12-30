@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.RunLanes
 public import ProverX64V3Clmul.Execute.SegRun.Top.RunFits
 import ProverX64V3Clmul.Execute.SegRun.Top.Prep.ClaimNarrow
 import ProverX64V3Clmul.Execute.WalkMem.HolesOfLib
+import ProverX64V3Clmul.Runtime.SetupsFrom
 import ProverX64V3Clmul.Execute.SegRun.Top.Prep.JoinStopLeast
 import ProverAsm.Heavy
 
@@ -62,7 +63,7 @@ theorem onceRuns_lanes_narrow {tb : BitVec 64} {plan : ProverAsm.Model.Execute.P
     joins_of_at Prep.allocAbort_ok (fun _ h ↦ h) claims hG (fun h ↦ h.2.2) (fun s (h : LoopBy s ∧ ShortBy s) ↦ h.1) (fun h K ↦
       ⟨h.1.elim fun _ hr ↦ ⟨_, hr.setup hE.pre.rt.2.2.1 (fun b hb ↦ (hE.pre.live b hb).1) hE.writes K⟩, h.2.1.cold K, h.2.2.cold K⟩) (fun st h ↦ hst st h) fun h ↦ by
         rw [hrt h, ht]
-        exact fun _ ↦ h2
+        exact fun _ ↦ h2.poolEnds
   have hk : ∀ {c}, OnceFam cell off Sd Sc σs ms H e c → FewKit c.K := fun h ↦ h.1.elim fun _ hr ↦ hr.from.kit ▸ a0
   have bare : ∀ {c}, OnceFam cell off Sd Sc σs ms H e c → Merge.BareMerge c := fun {c} h ↦ by
     have h1 := h.2.2.claimRoom

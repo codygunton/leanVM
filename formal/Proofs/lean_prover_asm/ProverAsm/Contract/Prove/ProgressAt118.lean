@@ -189,5 +189,6 @@ end
 #guard_axioms progress_run
 #guard_axioms progress_at_execution
 #guard_axioms progress_at_execution_causes
+#guard_axioms progress_run_ends
 
 end ProverAsm.Contract.Prove.Handoff

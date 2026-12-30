@@ -543,3 +543,5 @@ end ProverX64V3Clmul.Execute.ExecOnce
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_fault_closed_or
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.FaultEnd.outcome
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.FaultEndClosed.outcome
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_fault_if
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_fault_if_or

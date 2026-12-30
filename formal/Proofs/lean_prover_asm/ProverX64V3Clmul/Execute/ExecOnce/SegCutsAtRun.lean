@@ -282,7 +282,7 @@ theorem call_cuts_tight {Stop : MachineState → Prop} {Sl Sw Sc k ks ke T : Nat
     exact SegRun.Top.writes_pool_cold (e := e0.withW W) hR hI proveImage_statics (poolCall_entry (ht ▸ hcall))
   obtain ⟨d, pc⟩ := st
   obtain rfl : pc = Host.addrOf ks := hpc
-  refine ⟨e0.withW W, ⟨⟨rfl, rfl, rfl, ht, rfl, rfl, rfl, rfl, hst, B.layout, ⟨Sc, L, F⟩, hr⟩, R', rfl, hTi.few⟩, rfl, hcold, segRun_cuts j1 (fun h ↦ j2 (hcold h)) L F hst hR.1 hS' hpool loopBy_seed (.start hv hsp) fun e he ↦ ?_⟩
+  refine ⟨e0.withW W, ⟨⟨rfl, rfl, rfl, ht, rfl, rfl, rfl, rfl, hst, B.layout, ⟨Sc, L, F⟩, hr⟩, R', rfl, hTi.few⟩, rfl, hcold, segRun_cuts j1 (fun h ↦ (j2 (hcold h)).poolEnds) L F hst hR.1 hS' hpool loopBy_seed (.start hv hsp) fun e he ↦ ?_⟩
   rw [show (e0.withW W).x0 = _ from seedState_start hser.start] at he
   exact run_no_error hv hsp hser he
 

@@ -568,3 +568,5 @@ end ProverX64V3Clmul.Execute.ExecOnce
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_call_or
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_call_closed
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_call_closed_or
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_call_if
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_call_if_or

@@ -206,7 +206,7 @@ theorem segRun_once_at {J Stp : MachineState → Prop} {S1 k : Nat} {x : ProverA
     (h2 : Sc + workerFrame ≤ Sw) (h3 : Sc + workerFrame + drainFrame + 232 ≤ S + walkFrame) (hv : ProverAsm.Statement.ValidInput x)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hJ : ClaimStops J Stp)
     (hT : PlanStops J Stp rt off Sc (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
-      (ExecOnce.seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) (j2 : PoolUninit m0.dmem → DispKit.SetupStops Stp rt tb off) :
+      (ExecOnce.seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) (j2 : PoolUninit m0.dmem → ProverX64V3Clmul.DispKit.PoolEnds Stp rt tb off) :
     ExecOnce.SegRunAtOnce Stp rt tb off S1 S x program σ0 H0 m0 :=
   segRun_of_libs_at (KE := fun _ _ _ _ ↦ True) hp hal (by omega) hv hsp hJ hT j2 (show S0 ≤ S by
     have h3 : Sc + 2096 + 128 + 232 ≤ S + 2688 := h3
@@ -220,7 +220,7 @@ theorem segRun_once_tight {J Stp : MachineState → Prop} {S1 k : Nat} {x : Prov
     (h2 : Sc + workerFrame ≤ Sw) (h3 : Sc + workerFrame + drainFrame + 232 ≤ S + walkFrame) (hv : ProverAsm.Statement.ValidInput x)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hJ : ClaimStops J Stp)
     (hT : KitStops FewKit J Stp rt off Sc (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
-      (ExecOnce.seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) (j2 : PoolUninit m0.dmem → DispKit.SetupStops Stp rt tb off) :
+      (ExecOnce.seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) (j2 : PoolUninit m0.dmem → ProverX64V3Clmul.DispKit.PoolEnds Stp rt tb off) :
     ExecOnce.SegRunAtTight Stp rt tb off S1 S x program σ0 H0 m0 :=
   segRun_of_libs_tight (KE := fun _ _ _ _ ↦ True) hp hal (by omega) hv hsp hJ hT j2 (show S0 ≤ S by
     have h3 : Sc + 2096 + 128 + 232 ≤ S + 2688 := h3
@@ -235,7 +235,7 @@ theorem segRun_once {Stp : MachineState → Prop} {S1 k : Nat} {x : ProverAsm.St
     (h2 : Sc + workerFrame ≤ Sw) (h3 : Sc + workerFrame + drainFrame + 232 ≤ S + walkFrame) (hv : ProverAsm.Statement.ValidInput x)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (j1 : ∀ st, Prep.JoinStop st → Stp st) (j2 : DispKit.SetupStops Stp rt tb off) :
     ExecOnce.SegRunAtOnce Stp rt tb off S1 S x program σ0 H0 m0 :=
-  segRun_once_at hRC hp h hx hdf hal hal' htab h1 h2 h3 hv hsp (.wide j1) (.wide j1) fun _ ↦ j2
+  segRun_once_at hRC hp h hx hdf hal hal' htab h1 h2 h3 hv hsp (.wide j1) (.wide j1) fun _ ↦ j2.poolEnds
 
 end
 

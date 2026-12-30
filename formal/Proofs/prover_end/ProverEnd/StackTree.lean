@@ -3,6 +3,7 @@ module
 public import ProverEnd.Opening
 public import Bridge.ProverAsm.Statement.Whir.Follows
 public import LeanVM.Prover.Ntt
+import ProverAsm.Heavy
 
 /-!
 # The stack's tree is the opening's honest commitment
@@ -33,5 +34,7 @@ theorem treesAgree_stackTree {μ : ℕ} (hμ : μ ≤ 64) (ρ : ℕ) (q : Column
   exact stackWordFast_eq hμ ρ q
 
 end
+
+#guard_axioms treesAgree_stackTree
 
 end ProverEnd

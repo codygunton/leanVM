@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Model.End.Replay
 public import LeanVM.Prover.ReplayFacts
+import ProverAsm.Heavy
 
 /-!
 # The replay's facts, from `lean_vm`
@@ -71,5 +72,10 @@ noncomputable def replayFactsOf {prog : LeanIsaProgram} {input : PublicInput}
     rows := R.2.choose_spec.2.2 }
 
 end
+
+#guard_axioms execIsKeccak_eq
+#guard_axioms execKeccaks_eq
+#guard_axioms loopKeccaks_eq
+#guard_axioms replayKeccaks_of_execute
 
 end ProverEnd

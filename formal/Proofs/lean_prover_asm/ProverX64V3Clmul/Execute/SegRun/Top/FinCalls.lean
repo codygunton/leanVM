@@ -12,7 +12,7 @@ claim's stack `Sd`. It names no call, so one object serves the call and the one 
 
 - `FinishCalls.of_parts`: from the C library's contracts at a stack `Sr`, at most `Sd`, and the pool's dispatch at `Sd`;
 - `FinishCalls.of_contracts`: from `RuntimeContracts`. A contract goes up in stack only, and the pool's dispatch is given from `S0` to `Sw`: so `S0 ≤ Sd ≤ Sw`;
-- `AtFin.finish_calls`: `AtFin.finish_drops` with these.
+- `AtFin.finish_calls_words`, `AtFin.finish_calls`: `AtFin.finish_drops_words` and `AtFin.finish_drops` with these.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top
@@ -119,15 +119,14 @@ theorem FinishCalls.of_contracts (hR : RuntimeContracts rt S0 Sw tls cell off) (
 variable {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat} {es : List Emit} {bl own : List Region} {σ : RtState}
   {tb : Option GPowHdr} {st : MachineState} {P : PoolPlace} {l : Nat → BitVec 64 × Nat}
 
-/-- **`finish`, from its first block (3625) to its end (4690)**, with its callees: `AtFin.finish_drops`. `hSd`, `hoff`, `h0`: the pool at the cut is the one of the
-contracts, for the calling thread. -/
-theorem AtFin.finish_calls (h : AtFin c s t yp p n es bl own σ tb st) (hpre : EntryPre c) (hLy : Layout c)
+/-- **`AtFin.finish_calls` with `FinishWords`** at the same state. The premises are the same. -/
+theorem AtFin.finish_calls_words (h : AtFin c s t yp p n es bl own σ tb st) (hpre : EntryPre c) (hLy : Layout c)
     (A : AtSite c P σ l tb (bl ++ own) st.data.dmem) (S0 : PoolHeld c P σ l st.data.dmem) (I : FinInput c P σ l tb st.data.dmem)
     (hls : ExecOnce.LinksStatic st.data.dmem c.ma) (hp : Placed Execute.SegmentsRun.code c.k)
     (F : FinishCalls c.rt (c.S + WalkMem.walkFrame) Sd tls cell off) (hSd : P.Sd = Sd) (hoff : P.off = off) (h0 : c.σ0.tls 0 = tls) :
     Eventually (step1 Host.exe) (fun st' ↦ FailStop (¬ yp.2.2.size ≤ yp.2.1.steps) st' ∨
-      ∃ es2 bl' own' σ' tb', DropsDone c s t yp p n es2 bl' own' σ' tb' st' ∧ SiteIn c σ' tb' (bl' ++ own') st'.data.dmem ∧
-        ExecOnce.LinksStatic st'.data.dmem c.ma) st := by
+      (∃ es2 bl' own' σ' tb', DropsDone c s t yp p n es2 bl' own' σ' tb' st' ∧ SiteIn c σ' tb' (bl' ++ own') st'.data.dmem ∧
+        ExecOnce.LinksStatic st'.data.dmem c.ma) ∧ ∃ obl fx z, z.Fit (c.S + WalkMem.walkFrame) P.Sd ∧ FinishWords c P σ l obl fx z st.data.dmem st') st := by
   have hT : 0 < c.threads := by
     obtain ⟨_, _, -, -, -, -, h1⟩ := A.ready.1.1
     exact h1
@@ -137,11 +136,25 @@ theorem AtFin.finish_calls (h : AtFin c s t yp p n es bl own σ tb st) (hpre : E
   obtain ⟨⟨_, f1⟩, ⟨_, f2⟩, ⟨_, f3⟩, ⟨_, f4⟩, ⟨_, f5⟩, ⟨_, f6⟩, ⟨_, f7⟩, ⟨_, f8⟩, ⟨_, f9⟩, ⟨_, f10⟩, ⟨_, f11⟩, ⟨_, f12⟩⟩ := F.code
   have hfit := F.fit
   have hf : drainFrame = 128 := rfl
-  exact h.finish_drops hpre hLy A S0 I hls
+  have hz : (⟨c.S + WalkMem.walkFrame, c.S + WalkMem.walkFrame, c.S + WalkMem.walkFrame, c.S + WalkMem.walkFrame - 232, c.S + WalkMem.walkFrame - 232⟩ : StackParts).Fit (c.S + WalkMem.walkFrame) P.Sd :=
+    ⟨Nat.le_refl _, Nat.le_refl _, Nat.le_refl _, by dsimp only; omega, Nat.le_refl _, by dsimp only; omega⟩
+  exact (h.finish_drops_words hpre hLy A S0 I hls
     (z := ⟨c.S + WalkMem.walkFrame, c.S + WalkMem.walkFrame, c.S + WalkMem.walkFrame, c.S + WalkMem.walkFrame - 232, c.S + WalkMem.walkFrame - 232⟩)
-    ⟨Nat.le_refl _, Nat.le_refl _, Nat.le_refl _, by dsimp only; omega, Nat.le_refl _, by dsimp only; omega⟩ hp f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12
+    hz hp f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12
     F.df F.drain.claims F.h208 F.budget (by dsimp only; omega) (F.memcpy.up (by dsimp only; omega)) F.alloc F.malloc F.realloc
-    (F.tlsGet.up (by dsimp only; omega)) F.plt (F.free.up (by dsimp only; omega)) F.free (by dsimp only; omega)
+    (F.tlsGet.up (by dsimp only; omega)) F.plt (F.free.up (by dsimp only; omega)) F.free (by dsimp only; omega)).mono fun _ h ↦
+      h.imp_right fun ⟨h, obl, fx, w⟩ ↦ ⟨h, obl, fx, _, hz, w⟩
+
+/-- **`finish`, from its first block (3625) to its end (4690)**, with its callees: `AtFin.finish_drops`. `hSd`, `hoff`, `h0`: the pool at the cut is the one of the
+contracts, for the calling thread. -/
+theorem AtFin.finish_calls (h : AtFin c s t yp p n es bl own σ tb st) (hpre : EntryPre c) (hLy : Layout c)
+    (A : AtSite c P σ l tb (bl ++ own) st.data.dmem) (S0 : PoolHeld c P σ l st.data.dmem) (I : FinInput c P σ l tb st.data.dmem)
+    (hls : ExecOnce.LinksStatic st.data.dmem c.ma) (hp : Placed Execute.SegmentsRun.code c.k)
+    (F : FinishCalls c.rt (c.S + WalkMem.walkFrame) Sd tls cell off) (hSd : P.Sd = Sd) (hoff : P.off = off) (h0 : c.σ0.tls 0 = tls) :
+    Eventually (step1 Host.exe) (fun st' ↦ FailStop (¬ yp.2.2.size ≤ yp.2.1.steps) st' ∨
+      ∃ es2 bl' own' σ' tb', DropsDone c s t yp p n es2 bl' own' σ' tb' st' ∧ SiteIn c σ' tb' (bl' ++ own') st'.data.dmem ∧
+        ExecOnce.LinksStatic st'.data.dmem c.ma) st :=
+  (h.finish_calls_words hpre hLy A S0 I hls hp F hSd hoff h0).mono fun _ h ↦ h.imp_right And.left
 
 end
 

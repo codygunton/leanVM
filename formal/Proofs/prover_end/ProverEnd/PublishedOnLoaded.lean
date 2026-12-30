@@ -105,5 +105,6 @@ theorem prove_published_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : 
 end
 
 #guard_axioms prove_published_on_loaded
+#guard_axioms CallRest.legal
 
 end ProverEnd

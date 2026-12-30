@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 states is listed as an end inside the setup of `TOPOLOGY` or of `POOL`, then
 
 - it is the entry of a call of the setup that `r` makes, at a place `p`, and `r` comes from there to a stop entry, and never returns from this call; or
-- it is at a stop entry, and `r` made a call of the setup which returned, and a possible run goes from that call's entry to this state.
+- it is at a stop entry, and `r` made a call of the setup which returned, and a possible run goes from that call's entry to this state, with no return of the call on the way.
 
 A setup's return is not an end: the theorem follows `r` after it, to 2658. No premise is added to those of `prove_run`.
 

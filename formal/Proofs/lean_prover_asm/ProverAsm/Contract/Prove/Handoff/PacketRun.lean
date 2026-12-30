@@ -386,5 +386,6 @@ theorem packets_run [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtSta
 end
 
 #guard_axioms packets_run
+#guard_axioms packets_run_ends
 
 end ProverAsm.Contract.Prove.Handoff

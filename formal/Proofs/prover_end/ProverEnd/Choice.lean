@@ -3,6 +3,7 @@ module
 public import ProverEnd.End
 public import ProverEnd.Complete
 import LeanVM.Prover.Witness
+import ProverAsm.Heavy
 
 /-!
 # An execution of a valid input is a valid choice
@@ -34,5 +35,7 @@ theorem validChoice_of_execute {prog : LeanIsaProgram} {input : PublicInput} {ad
   exact ⟨hv, hcap, hρ⟩
 
 end
+
+#guard_axioms validChoice_of_execute
 
 end ProverEnd

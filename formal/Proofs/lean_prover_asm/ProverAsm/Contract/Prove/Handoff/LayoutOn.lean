@@ -29,7 +29,7 @@ open NativeRustc.ElfWitness (Sizes FlatSec)
 @[expose] public section
 
 /-- **An end of the call of `layout_of` that `t` makes from its state `d` at 69.** `own`: `t` is at the callee's entry with its precondition, comes from there to a failed allocation, and never returns from the call. `other`: a failed allocation that a possible run of
-the call reaches, where `t`'s own call returned. -/
+the call reaches before it returns, where `t`'s own call returned. -/
 def LayoutOwn [Host] (t : Nat → MachineState) (rt : Runtime) (S k : Nat) (d : MachineData) : MachineState → Prop :=
   ProverX64V3Clmul.DispKit.OwnEnd t (Kraken.label! layoutOfLabel) (fun r m ↦ LayoutEntry rt S k d r m) (fun r m m' ↦ LayoutBack rt S d r m m')
     (ProverX64V3Clmul.DispKit.NoReturn t (fun r m m' ↦ LayoutBack rt S d r m m') AllocAbort) AllocAbort

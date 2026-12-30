@@ -13,12 +13,12 @@ made from the execution, and says it. No walk changes.
 
 - `Entered t e P p g`: at its place `p` the execution is at the callee's entry `e`, with the precondition `P g`;
 - `NoReturn t Q E p g n`: from `p` it comes to `n`, in `E`, and no place from `p` on is a return of this call;
-- **`OwnEnd t e P Q F E q`**: the state `q` is an end of a call that `t` makes. `own`: `q` is the entry of a call of `t` that comes to its end `F` (the usual `F` is `NoReturn`). `other`: `q` is in `E`, and a possible run reaches it from the entry of a
-  call of `t` that did return in `t`;
+- **`OwnEnd t e P Q F E q`**: the state `q` is an end of a call that `t` makes. `own`: `q` is the entry of a call of `t` that never returns and comes to its end `F` (the usual `F` is `NoReturn`). `other`: `q` is in `E`, and a possible run reaches it inside the call, from the entry of a
+  call of `t` that did return in `t`: on the way to `q` the call has not returned;
 - **`callOrStop_own`**: the callee's contract with the ends `OwnEnd`, or a state that `t` does not have (`OrOff`). `t`'s own return is a return there, so a walk goes on after it;
 - `TopoOwn`, `PoolOwn`: the two setups; **`setupsEnd_own`**: they have these ends by their trusted contracts.
 
-**What `other` leaves open.** There `t` is at a state in `E`, and it made the call, but this call returned. Another way of the machine through the same call comes to the same state. That `t` is at this state in the call is not said.
+**What `other` leaves open.** There `t` is at a state in `E`, and it made the call, but this call returned. Another way of the machine comes to the same state, equal in all registers and memory, before the call returns on this way. That `t` is at this state in the call is not said. A state that `t` comes to after the call's return is no end by that alone.
 -/
 
 namespace ProverX64V3Clmul.DispKit
@@ -37,10 +37,10 @@ def NoReturn {γ : Type _} (t : Nat → MachineState) (Q : γ → MachineData �
 /-- **`q` is an end of a call that `t` makes.** `F p g n`: what is said of the end `n` of the call at `p`. -/
 inductive OwnEnd [Host] {γ : Type _} (t : Nat → MachineState) (e : Int64) (P : γ → MachineData → Prop) (Q : γ → MachineData → MachineData → Prop) (F : Nat → γ → Nat → Prop) (E : MachineState → Prop)
     (q : MachineState) : Prop
-  /-- `q` is the entry of a call of `t`, and `t` comes from there to an end of this call. -/
-  | own {p : Nat} {g : γ} {n : Nat} (at_ : t p = q) (entered : Entered t e P p g) (le : p ≤ n) (end_ : F p g n)
-  /-- `q` is in `E`, and a possible run reaches it from the entry of a call of `t`; in `t` itself this call returned, at `n`. -/
-  | other (stop : E q) {p : Nat} {g : γ} {n : Nat} (entered : Entered t e P p g) (le : p ≤ n) (back : Returned (Q g) (t p).data (t n)) (runs : Runs Host.exe (t p) q)
+  /-- `q` is the entry of a call of `t`, `t` never returns from this call, and it comes from there to an end of it. -/
+  | own {p : Nat} {g : γ} {n : Nat} (at_ : t p = q) (entered : Entered t e P p g) (stays : ∀ j, p ≤ j → ¬ Returned (Q g) (t p).data (t j)) (le : p ≤ n) (end_ : F p g n)
+  /-- `q` is in `E`, and a possible run reaches it from the entry of a call of `t`, with no return of the call on the way; in `t` itself this call returned, at `n`. -/
+  | other (stop : E q) {p : Nat} {g : γ} {n : Nat} (entered : Entered t e P p g) (le : p ≤ n) (back : Returned (Q g) (t p).data (t n)) (runs : RunsBy Host.exe (Returned (Q g) (t p).data) (t p) q)
 
 /-- **`E`, or a state that is at no place of `t`.** -/
 def OrOff (E : MachineState → Prop) (t : Nat → MachineState) (q : MachineState) : Prop := E q ∨ ∀ i, t i ≠ q
@@ -77,13 +77,14 @@ theorem callOrStop_own (h : ∀ g, CallOrStop E e (P g) (Q g))
   by_cases hret : ∃ n, p ≤ n ∧ Returned (Q g) (t p).data (t n)
   · -- `t` returns from the call: the other ways of the machine return, or come to a state of `t`, or to one that `t` does not have
     obtain ⟨n, h1, h2⟩ := hret
-    refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (h g m hm)).mono fun st ⟨hs, hr⟩ ↦ hs.imp_right fun hE ↦ ?_
+    refine (eventually_runsBy (R := Returned (Q g) m) (fun _ h ↦ .inl h) (h g m hm)).mono fun st ⟨hs, hr⟩ ↦ hs.imp_right fun hE ↦ ?_
     by_cases hq : ∃ i, t i = st
-    · exact .inl (.other hE hent h1 h2 (hp ▸ hr))
+    · exact .inl (.other hE hent h1 h2 (by rw [hp]; exact hr))
     · exact .inr fun i hi ↦ hq ⟨i, hi⟩
   · -- it does not: the entry is the end
-    obtain ⟨n, h1, h2⟩ := hF p g hent fun n h1 h2 ↦ hret ⟨n, h1, h2⟩
-    exact .done _ (.inr (.inl (.own hp hent h1 h2)))
+    have stays : ∀ n, p ≤ n → ¬ Returned (Q g) (t p).data (t n) := fun n h1 h2 ↦ hret ⟨n, h1, h2⟩
+    obtain ⟨n, h1, h2⟩ := hF p g hent stays
+    exact .done _ (.inr (.inl (.own hp hent stays h1 h2)))
 
 /-- **The usual end**: `t` comes from the entry to `E`, and does not return. -/
 theorem noReturn_of (ht : Trace t) (h : ∀ g, CallOrStop E e (P g) (Q g)) {p : Nat} {g : γ} (hent : Entered t e P p g) (hret : ∀ n, p ≤ n → ¬ Returned (Q g) (t p).data (t n)) :
@@ -107,9 +108,9 @@ theorem setupsEnd_own {rt : Runtime} {tb : BitVec 64} {off : Nat} (ht : Trace t)
 /-- **The places are after `k`**, for an own end at the state `t k`: `t` is at the entry of the call at a place `p ≥ k`, and does not return from there. -/
 theorem OwnEnd.from (ht : Trace t) (h : ∀ g, CallOrStop E e (P g) (Q g)) {k : Nat} (hq : OwnEnd t e P Q (NoReturn t Q E) E (t k)) :
     (∃ p g n, k ≤ p ∧ t p = t k ∧ Entered t e P p g ∧ p ≤ n ∧ NoReturn t Q E p g n) ∨
-      E (t k) ∧ ∃ p g n, Entered t e P p g ∧ p ≤ n ∧ Returned (Q g) (t p).data (t n) ∧ Runs Host.exe (t p) (t k) := by
+      E (t k) ∧ ∃ p g n, Entered t e P p g ∧ p ≤ n ∧ Returned (Q g) (t p).data (t n) ∧ RunsBy Host.exe (Returned (Q g) (t p).data) (t p) (t k) := by
   cases hq with
-  | @own p g n h1 h2 h3 h4 =>
+  | @own p g n h1 h2 _ h3 h4 =>
     refine .inl ?_
     rcases Nat.le_total k p with hk | hk
     · exact ⟨p, g, n, hk, h1, h2, h3, h4⟩
@@ -121,7 +122,7 @@ theorem OwnEnd.from (ht : Trace t) (h : ∀ g, CallOrStop E e (P g) (Q g)) {k : 
 /-- The end of an own call: a place `p` of the call and a stop `n ≥ p` with no return, or the state itself is a stop. -/
 theorem OwnEnd.stop {q : MachineState} (h : OwnEnd t e P Q (NoReturn t Q E) E q) : (∃ p n, t p = q ∧ (t p).pc = e ∧ p ≤ n ∧ E (t n)) ∨ E q := by
   cases h with
-  | own h1 h2 h3 h4 => exact .inl ⟨_, _, h1, h2.1, h3, h4.1⟩
+  | own h1 h2 _ h3 h4 => exact .inl ⟨_, _, h1, h2.1, h3, h4.1⟩
   | other h => exact .inr h
 
 end

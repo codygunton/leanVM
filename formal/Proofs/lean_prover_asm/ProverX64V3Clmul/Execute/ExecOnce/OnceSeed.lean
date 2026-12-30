@@ -151,6 +151,66 @@ theorem entryWr_heap (h : ExecuteOncePre (onceVocab tb cell off σs ms w0).whole
   · exact src (.inr (.inl hq))
   · exact src (.inr (.inr ⟨b, h.histPre.freed hb (Nat.zero_lt_of_lt hq), hq⟩))
 
+/-- **`seed_run`, where `TOPOLOGY`'s stops are asked only if it is not set at the call** (`StartStopsAt` for the call's own memory). -/
+theorem seed_run_at {wb : List Region} (hpl : Placed code k)
+    (h : ExecuteOncePre (onceVocab tb cell off σs ms w0).whole Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ H x
+      program bl seg m)
+    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0)
+    (hCl : LoopConsts Z σ0 m0) (hC : SegConsts Z σ0 m0) (hP : ProgramLaws shimRepr)
+    (hlive : StackOffLive σ (rspOf m - BitVec.ofNat 64 (S + segRunFrame + frameSize)) (S + segRunFrame + frameSize + 8))
+    (hvec : ∀ b ∈ σ.live, Apart b.1 b.2 (reg m .r9) 24)
+    (hwl : ∀ b ∈ wb, b ∈ (view σ (HeldMem σ H) fun _ ↦ False).live ∧ b ∉ onceBuf m)
+    (hws : ∀ V w, (∀ q, ¬ HeldMem σ H q → w.get? q = m.dmem.get? q) →
+      WitSrc wb w program.decoded.witness (witWe (onceCall V rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w })))
+    (hmf : program.decoded.mainFrame < maxCells) (hnm : (program.decoded.witness.map (·.1)).Nodup)
+    (hset : PlanJob.StartStopsAt ProverX64V3Clmul.Runtime.AllocAbort Stp rt tb off ms m.dmem) (hcs : ∀ st, Cs st → Stp st) (hst : StopsOk Cs)
+    (hD : PlanSite Cs rt (planCall tb cell off σs ms w0 rt (S + segRunFrame) σ H program m h.histPre) σ tb cell off
+      St Sp Sd)
+    (hX : ∀ q, ImgRw tb q → H q ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q)
+    (hXO : ∀ q, OwnThread tb cell off q → ImgRw tb q) (hI : ImageHere proveImage n σ tb off m)
+    (hfmt : ∀ Sh, TwiceFormatSpec (plainRt rt Sh) (S + segRunFrame))
+    (hnew : ∀ Sh, ExecErrorNewAllocSpec (plainRt rt Sh) (S + segRunFrame))
+    (htls : TlsGetAddrSpec rt (S + segRunFrame) tb)
+    (L : ∀ Sh, OnceLib (plainRt rt Sh) (S + segRunFrame))
+    (hte : Apart (addrOf Hints.tableLabel) Hints.tableBytes (gotAddr "__errno_location") 8)
+    (henv : ∀ w, SameOutside m.dmem w InTopo →
+      ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl seg { m with dmem := w } →
+      EnvLookupP (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
+    (hvi : ∀ q, InRange (reg m .r9) 24 q → ¬ InRegions proveImage.fixed q) :
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ (w : DataMem) (T : Nat) (r : RtState) (t : Option Hints.GPowHdr)
+      (Hq : BitVec 64 → Prop), SameOutside m.dmem w InTopo ∧ TopologyAt T w ∧
+        (callVocab tb cell off σs ms w0 σ H m h.histPre w).Sh.At r st.data.dmem Hq ∧
+        programBlocks w (reg m .rsi) = programBlocks m.dmem (reg m .rsi) ∧
+        ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl seg
+          { m with dmem := w } ∧
+        EntryLive (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }) ∧
+        EoLabs (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }) ∧
+        RealCall k (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H)
+            program { m with dmem := w }) (program.decoded.compiled program.decoded.hints) program.decoded.witness
+          wb x.prog x.input.word0 x.input.word1 rt S T
+          (HeapByte Z σ0 m0) (fun R bl ↦ CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t st.data R bl ∧
+            TightAt R (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams st.data) seg r Hq t st) ⟨m, Host.addrOf k⟩ := by
+  -- a byte of the entry that is in a block, or in a caller's object, is none of `TOPOLOGY`'s
+  have htop : ∀ q, InTopo q → HeldMem σ H q := fun q hq ↦
+    .inl (hX q (stat_image (.inl ⟨(topologyLabel, 24), by decide +kernel, hq⟩))).1
+  refine (calls_of_entry_at (fun _ _ wb' ↦ wb' = wb) hpl h hsp hv hO hP shimRepr_name
+    (fun V w hout h2 ↦ ?_) hmf hnm hset hcs hst hD hX hXO hI hfmt hnew htls L hte henv).mono fun st a ↦ a.imp_right
+      fun ⟨w, T, hk, _, h2, hT, _, hout, e, hlv, hlb, a⟩ ↦ ?_
+  · have keep : ∀ q, ¬ HeldMem σ H q → w.get? q = m.dmem.get? q := fun q hq ↦ hout q fun hx ↦ hq (htop q hx)
+    have hr9 := obj_area (h.preVocab hX) (o := (reg m .r9, 24)) (by simp [onceWr]) (Nat.succ_pos _)
+    have hbuf : onceBuf { m with dmem := w } = onceBuf m := by
+      obtain ⟨hk, hvk, -⟩ := h.vecHdr
+      refine (onceBuf_hdr (m := { m with dmem := w }) (Hints.VecHdrAt.of_agree hvk fun q hq ↦ ?_)).symm.trans (onceBuf_hdr hvk)
+      obtain ⟨j, hj, rfl⟩ := range_exists hq
+      exact keep _ fun hx ↦ hr9.2.2.2 j hj (.inr (.inl (.inl hx)))
+    obtain ⟨hk, lq, ops, hS⟩ := entrySeg_blocks h2 hsp hv hO hCl hC hP hlive hvec (fun b hb ↦ ⟨(hwl b hb).1, hbuf ▸ (hwl b hb).2⟩) (hws V w keep)
+    exact ⟨hk, wb, lq, ops, rfl, hS⟩
+  · obtain ⟨r, t, Hq, b1, b2⟩ := calls_real (m2 := { m with dmem := w }) hT (topoRo_of h2 hC fun _ h ↦ h) hC.got (fun q hq ↦ entryWr_heap h hq) hlive (entry_of_shared h2 hsp hv hO hP shimRepr_name).1
+      (imageHere_topo hD.img.here (by decide +kernel) hout fun q hq ↦ ((ExecVocab.Sh _).off h2.shared.1 q (ExecVocab.topology _ h2.shared.1 q hq)).1)
+      (fun q hq ↦ (hD.img.fixed q hq).1) hvi a
+    exact ⟨w, T, r, t, Hq, hout, hT, b1, h2.prog.2.2.symm.trans h.prog.2.2, h2, hlv, hlb, e ▸ b2.monoD fun _ _ h3 ↦
+      ⟨h3.1, h3.2 (.of_sums (shimRepr_bare h2.prog) (hsp.sums hv))⟩⟩
+
 /-- **From the entry of `execute_once` to the interpreter's precondition**, or a stop in `Stp`: with the flag `seg` at
 the call of `segments::run`, else at that of `walk::<Mem>`; and the entry that the walk goes on from (`w`), with its shared precondition. Its write set
 is any set of heap bytes. `hwl`, `hws`: the witness's columns are in the blocks `wb`, which are live, none of the shared memory's and none the `Vec`'s buffer. -/
@@ -191,27 +251,8 @@ theorem seed_run {wb : List Region} (hpl : Placed code k)
             program { m with dmem := w }) (program.decoded.compiled program.decoded.hints) program.decoded.witness
           wb x.prog x.input.word0 x.input.word1 rt S T
           (HeapByte Z σ0 m0) (fun R bl ↦ CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t st.data R bl ∧
-            TightAt R (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams st.data) seg r Hq t st) ⟨m, Host.addrOf k⟩ := by
-  -- a byte of the entry that is in a block, or in a caller's object, is none of `TOPOLOGY`'s
-  have htop : ∀ q, InTopo q → HeldMem σ H q := fun q hq ↦
-    .inl (hX q (stat_image (.inl ⟨(topologyLabel, 24), by decide +kernel, hq⟩))).1
-  refine (calls_of_entry (fun _ _ wb' ↦ wb' = wb) hpl h hsp hv hO hP shimRepr_name
-    (fun V w hout h2 ↦ ?_) hmf hnm hset hcs hst hD hX hXO hI hfmt hnew htls L hte henv).mono fun st a ↦ a.imp_right
-      fun ⟨w, T, hk, _, h2, hT, _, hout, e, hlv, hlb, a⟩ ↦ ?_
-  · have keep : ∀ q, ¬ HeldMem σ H q → w.get? q = m.dmem.get? q := fun q hq ↦ hout q fun hx ↦ hq (htop q hx)
-    have hr9 := obj_area (h.preVocab hX) (o := (reg m .r9, 24)) (by simp [onceWr]) (Nat.succ_pos _)
-    have hbuf : onceBuf { m with dmem := w } = onceBuf m := by
-      obtain ⟨hk, hvk, -⟩ := h.vecHdr
-      refine (onceBuf_hdr (m := { m with dmem := w }) (Hints.VecHdrAt.of_agree hvk fun q hq ↦ ?_)).symm.trans (onceBuf_hdr hvk)
-      obtain ⟨j, hj, rfl⟩ := range_exists hq
-      exact keep _ fun hx ↦ hr9.2.2.2 j hj (.inr (.inl (.inl hx)))
-    obtain ⟨hk, lq, ops, hS⟩ := entrySeg_blocks h2 hsp hv hO hCl hC hP hlive hvec (fun b hb ↦ ⟨(hwl b hb).1, hbuf ▸ (hwl b hb).2⟩) (hws V w keep)
-    exact ⟨hk, wb, lq, ops, rfl, hS⟩
-  · obtain ⟨r, t, Hq, b1, b2⟩ := calls_real (m2 := { m with dmem := w }) hT (topoRo_of h2 hC fun _ h ↦ h) hC.got (fun q hq ↦ entryWr_heap h hq) hlive (entry_of_shared h2 hsp hv hO hP shimRepr_name).1
-      (imageHere_topo hD.img.here (by decide +kernel) hout fun q hq ↦ ((ExecVocab.Sh _).off h2.shared.1 q (ExecVocab.topology _ h2.shared.1 q hq)).1)
-      (fun q hq ↦ (hD.img.fixed q hq).1) hvi a
-    exact ⟨w, T, r, t, Hq, hout, hT, b1, h2.prog.2.2.symm.trans h.prog.2.2, h2, hlv, hlb, e ▸ b2.monoD fun _ _ h3 ↦
-      ⟨h3.1, h3.2 (.of_sums (shimRepr_bare h2.prog) (hsp.sums hv))⟩⟩
+            TightAt R (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams st.data) seg r Hq t st) ⟨m, Host.addrOf k⟩ :=
+  seed_run_at hpl h hsp hv hO hCl hC hP hlive hvec hwl hws hmf hnm (hset.atMem _) hcs hst hD hX hXO hI hfmt hnew htls L hte henv hvi
 
 end
 

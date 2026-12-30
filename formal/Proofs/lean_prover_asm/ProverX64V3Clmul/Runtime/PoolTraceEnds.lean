@@ -9,8 +9,8 @@ import ProverAsm.Heavy
 
 `OwnEnd` (`OwnEnd.lean`) is an end of a callee that the given execution `t` calls. **`SetupEndOn`** is its case for `POOL`'s setup with named ends:
 
-- `own`: the end is the setup's own entry, at a place `p` of `t`, with its precondition and few threads, and from there `t` comes to `KnownEndAt`: a refusal has the refused call, its return with an error and the stop in `t`, in this order, after `p`;
-- `other`: `t` is at one of the setup's ends (`FewEnd`), and a possible run comes to this state from an entry of the setup on `t`. But the call that `t` made at this entry has returned. So it is not said how `t` came to this state. This case is open: nothing here excludes it.
+- `own`: the end is the setup's own entry, at a place `p` of `t`, with its precondition and few threads, from there `t` never returns from the setup, and it comes to `KnownEndAt`: a refusal has the refused call, its return with an error and the stop in `t`, in this order, after `p`;
+- `other`: `t` is at one of the setup's ends (`FewEnd`), and a possible run comes to this state from an entry of the setup on `t`, inside the call: it has not returned on this way. But the call that `t` made at this entry has returned. So it is not said how `t` came to this state. This case is open: nothing here excludes it.
 
 **`poolInitIn_on`**: the setup's contract with the ends `OrOff (SetupEndOn ..) t`: these, or a state that is at no place of `t`.
 

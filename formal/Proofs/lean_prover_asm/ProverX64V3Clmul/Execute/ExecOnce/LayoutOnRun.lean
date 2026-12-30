@@ -12,7 +12,7 @@ import ProverAsm.Heavy
 **`prove_layout_on`**: an execution `r` from Prove's entry comes to an end before `prove_execution` (as in `prove_to_published_entry_called`), or to `prove_execution`'s entry. From this entry it comes to directive 69, and from there to 118, to 112 (the stack is too
 large), or to an end of the call of `layout_of` that `r` makes after 69 (`LayoutOwn`). In that last case `own` says: `r` is at the call's entry, later at a failed allocation, and never returns from the call.
 
-**Not said.** In `LayoutOwn`'s case `other` the call returned in `r`, and `r` is at a failed allocation that another run of the same call reaches. What comes after 118 is in `prove_run_own`; the two theorems are of the same execution, and each has its own places.
+**Not said.** In `LayoutOwn`'s case `other` the call returned in `r`, and `r` is at a failed allocation that another run of the same call reaches before it returns. What comes after 118 is in `prove_run_own`; the two theorems are of the same execution, and each has its own places.
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce

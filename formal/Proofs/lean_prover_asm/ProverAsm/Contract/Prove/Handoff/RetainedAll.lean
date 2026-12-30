@@ -160,5 +160,6 @@ theorem packets_retained_all [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {Ï
 end
 
 #guard_axioms packets_retained_all
+#guard_axioms packets_retained_all_ends
 
 end ProverAsm.Contract.Prove.Handoff

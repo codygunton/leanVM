@@ -54,10 +54,10 @@ public section
 variable [Host] {c : Ctx} {σ : RtState} {bl : List Region} {tb : Option GPowHdr}
   {s : WalkState GPow} {es' : List ProverAsm.Model.Trace.Emit} {st : MachineState}
 
-/-- **From the loop's head (44) to the first call of `walk::<Mem>`**, to the first mark, and from there to its return (`w1`), or the run stops. -/
-theorem head_cut [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) {Stp : MachineState → Prop} (hwalk : WalkFromPin c s .first Stp)
+/-- **`head_cut` with the return** of the pass's first walk. -/
+theorem head_cut_back [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) {Stp : MachineState → Prop} (hwalk : WalkFromPin c s .first Stp)
     (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0) (hH : Head c s es' bl σ tb st) :
-    Eventually (step1 Host.exe) (fun w ↦ AtWalk c 56 s .first w ∧ Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
+    Eventually (step1 Host.exe) (fun w ↦ AtWalk c 56 s .first w ∧ Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ WalkBack c s .first w st' ∧
       ∃ it g, it = c.σ0.tls 0 + addrOf ProverAsm.Runtime.inTaskDtpoffLabel ∧
         At2 c.k c.m0 frameSize (Out c) NoH w1 (AfterWalk c it s (c.es0 ++ es') .first σ bl [] tb limHead st.data.dmem) g st' c.rel) w) st := by
   obtain ⟨it, hs⟩ := hH.slots
@@ -86,7 +86,7 @@ theorem head_cut [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL : Lay
       (show (head.envAt c.k g st.data).regions[0]? = _ from h0) (show 1752 + 4 ≤ 2456 by decide)
     rwa [Merge.frame_add c 1744, show ((Sym.lit 1).eval (head.envAt c.k g st.data)).toNat %
       256 ^ 4 = 1 from rfl] at hx
-  refine .done _ ⟨at_walk hpre hL (own := []) hA (fun r _ ↦ by rw [hR]) hH.pre (by rw [List.append_nil]; exact hH.base.sofar) hH.base.df hm hregs hw limHead_fr hpc hstop, (walk_call hpre hL hwalk htb0 (own := []) (i' := 56) (ret' := 98) (B := w1) rfl hg hA
+  refine .done _ ⟨at_walk hpre hL (own := []) hA (fun r _ ↦ by rw [hR]) hH.pre (by rw [List.append_nil]; exact hH.base.sofar) hH.base.df hm hregs hw limHead_fr hpc hstop, (walk_call_back hpre hL hwalk htb0 (own := []) (i' := 56) (ret' := 98) (B := w1) rfl hg hA
     (fun r _ ↦ by rw [hR]) hH.pre (by rw [List.append_nil]; exact hH.base.sofar)
     (fun _ h ↦ absurd h List.not_mem_nil) hH.base.df hm hregs hw limHead_fr (by decide)
     (by rw [List.append_nil]; exact hH.site) hpc hstop
@@ -94,7 +94,15 @@ theorem head_cut [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL : Lay
       rw [hR, List.getElem?_eq_none (by rw [baseRegions_length]; exact hr)] at h
       cases h)
     (σs := []) (res := []) (resM := resHead) (lim := [(0, 0, 2400)]) (by decide) (by decide)
-    hok hcv).mono fun st' h ↦ h.symm.imp id fun h ↦ ⟨it, _, hH.site.it_eq hs, h⟩⟩
+    hok hcv).mono fun st' h ↦ h.symm.imp id fun h ↦ ⟨h.2, it, _, hH.site.it_eq hs, h.1⟩⟩
+
+/-- **From the loop's head (44) to the first call of `walk::<Mem>`**, to the first mark, and from there to its return (`w1`), or the run stops. -/
+theorem head_cut [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) {Stp : MachineState → Prop} (hwalk : WalkFromPin c s .first Stp)
+    (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0) (hH : Head c s es' bl σ tb st) :
+    Eventually (step1 Host.exe) (fun w ↦ AtWalk c 56 s .first w ∧ Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
+      ∃ it g, it = c.σ0.tls 0 + addrOf ProverAsm.Runtime.inTaskDtpoffLabel ∧
+        At2 c.k c.m0 frameSize (Out c) NoH w1 (AfterWalk c it s (c.es0 ++ es') .first σ bl [] tb limHead st.data.dmem) g st' c.rel) w) st :=
+  (head_cut_back hp hpre hL hwalk htb0 hH).mono fun _ ⟨a, h⟩ ↦ ⟨a, h.mono fun _ h ↦ h.imp_right And.right⟩
 
 /-- **From the loop's head to the first walk's return** (`w1`), or the run stops. -/
 theorem head_next [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) {Stp : MachineState → Prop} (hwalk : WalkFromPin c s .first Stp)

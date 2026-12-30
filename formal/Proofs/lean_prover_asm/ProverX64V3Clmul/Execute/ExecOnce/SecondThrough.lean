@@ -107,7 +107,7 @@ theorem second_through {Stp Cs : MachineState → Prop} {Block : Type} {tb : Bit
   refine (ProverX64V3Clmul.DispKit.eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) seed).mono fun st ⟨hst, hrun⟩ ↦ ?_
   rcases hst with hst | ⟨w, T, r, t, Hq, hout, hT, b1, -, h2', hlv, hlb, hc⟩
   · exact .inl hst
-  obtain ⟨hpc, hret, R, bl', hpre, hback⟩ := back_walk_cut (Block := Block) hpl h hsp hv hl.once hP hl.labs hser hout htop hT h2' hlv hlb b1 hc (lone.free.up (by omega))
+  obtain ⟨hpc, hret, R, bl', hpre, hback⟩ := back_walk_cut (tp := false) (Block := Block) hpl h hsp hv hl.once hP hl.labs hser hout htop hT h2' hlv hlb b1 hc (lone.free.up (by omega))
   have W : WalkMem.WalkMemSpecIn (fixedKit R rowsHeld) (rt.withBudget Sl) (S + 2448) := WalkMem.walkMem_placed (fns := WalkMem.walkMemCode.map fun b ↦ ("", b)) hR hal' (by
     rw [List.map_map]
     exact fun b hb ↦ List.mem_map.2 ⟨b, hb, rfl⟩) (fun f hf ↦ by

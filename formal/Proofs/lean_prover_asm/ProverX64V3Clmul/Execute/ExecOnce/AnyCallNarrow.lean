@@ -24,7 +24,7 @@ import ProverAsm.Heavy
 - `stopped`: a state at the entry of a failed allocation (`AllocAbort`), or at a stop entry inside a call of the setup of `TOPOLOGY` or `POOL` (`CallStopAlloc`);
 - or the refused request for random bytes (`StartRefusedOn`).
 
-No end is at `resume_unwind`, none is a capacity overflow in the text of an error, and none is a stop "inside `segments::run`" without a cause. `CallEndAlloc.closed`: these ends give those of `prove_call_closed`.
+Outside the two setups, no end is listed at `resume_unwind`, as a capacity overflow in the text of an error, or as a stop "inside `segments::run`" without a cause. A stop inside a setup is at any stop entry. `CallEndAlloc.closed`: these ends give those of `prove_call_closed`.
 
 `AllocAbort` speaks of addresses of labels. That no overflow's or panic's entry has the address of a failed allocation's entry is not proved and not a premise here.
 -/

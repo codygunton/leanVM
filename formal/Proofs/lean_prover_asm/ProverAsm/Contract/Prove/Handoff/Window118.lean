@@ -442,5 +442,7 @@ end
 
 #guard_axioms prove_execution_retained_blocks
 #guard_axioms prove_execution_retained
+#guard_axioms prove_execution_retained_blocks_ends
+#guard_axioms prove_execution_retained_ends
 
 end ProverAsm.Contract.Prove.Handoff

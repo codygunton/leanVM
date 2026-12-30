@@ -13,7 +13,7 @@ entry of a failed allocation (`AllocAbort`), or inside a call of a setup. So it 
 
 `AllocAbort` speaks of addresses of labels. That no overflow's or panic's entry has the address of a failed allocation's entry is not proved and not a premise here.
 
-**Open**: the premises of `prove_any_call_closed_refused`, and `eventsFit x.adv = true`, which no premise of the statement gives (`eventsFit_guest` has it for the aggregation guest).
+**Open**: the premises of `prove_any_call_closed_refused`, and `eventsFit x.adv = true`, which no premise of the statement gives. No theorem here proves it for a guest program.
 -/
 
 namespace ProverEnd

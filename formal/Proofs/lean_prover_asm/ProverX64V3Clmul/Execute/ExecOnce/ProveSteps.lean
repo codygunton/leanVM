@@ -468,5 +468,7 @@ end
 #guard_axioms prove_steps_of
 #guard_axioms prove_steps
 #guard_axioms prove_steps_first
+#guard_axioms prove_steps_of_causes
+#guard_axioms prove_steps_of_ends
 
 end ProverX64V3Clmul.Execute.ExecOnce

@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 # `execute_once` on an input that fails, whose hints look at few cells (x86-64)
 
 - `segRun_closed_lanes_narrow`: `segRun_closed_lanes` for the calls with few shared reads, where each stop is a failed allocation, or in a setup of the pool;
-- **`once_tied_fault_narrow`**: `once_tied_fault_closed` with two kinds of stops: a failed allocation (`AllocAbort`), and a stop inside a setup of the pool. None is at `resume_unwind`, and none is a capacity overflow in the text of an error; **`once_tied_fault_ends`**: the same for setups that end in given sets (`SetupsEnd`).
+- **`once_tied_fault_narrow`**: `once_tied_fault_closed` with two kinds of stops: a failed allocation (`AllocAbort`), and a stop inside a setup of the pool. Outside the setups, none is listed at `resume_unwind` or as a capacity overflow in the text of an error; **`once_tied_fault_ends`**: the same for setups that end in given sets (`SetupsEnd`).
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
@@ -85,7 +85,7 @@ theorem once_tied_fault_ends {Et Ep : MachineState → Prop} {Block : Type} {tb 
       fun _ h ↦ h.imp_left fun h ↦ ⟨h.1, h.2.1, h.2.2.1, fun _ ↦ h.2.2.2⟩
   exact fun σ H p bl seg m hm ↦ (call σ H p bl seg m hm).mono fun _ h ↦ h.imp_right (·.resolve_right fun h ↦ h.1 trivial)
 
-/-- **`once_tied_fault_closed` with no stop at `resume_unwind`**, for hints that look at few cells (`hfit`). The premises are else the same. -/
+/-- **`once_tied_fault_closed` with no stop listed at `resume_unwind` outside the setups**, for hints that look at few cells (`hfit`). The premises are else the same. -/
 theorem once_tied_fault_narrow {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
     {bl0 : List ProverAsm.Model.End.HeapBlock} {ρ : Nat} {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData} {e : ExecError}
     (hpl : Placed ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code k) (hps : Placed SegmentsRun.code ks) (hkm : Placed ExecuteMemMem.code km) (hcode : OnceCode) (h : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced)

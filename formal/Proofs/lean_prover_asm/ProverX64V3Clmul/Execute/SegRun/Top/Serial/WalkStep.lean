@@ -17,6 +17,8 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.Call
 
 `AtWalk`: at the entry of `walk::<Mem>`, with its precondition; `at_walk`: the leaf of a walk at a template that calls it is there.
 
+`WalkBack`: the return of such a call, with the contract's precondition at the call and its postcondition here. `walk_call_back`: `walk_call`, where the state after the call is also this return.
+
 `walk_call`: from the leaf of a walk at a template that calls `walk::<Mem>` with the objects, the
 result at body `1024` and the stop at `1744`, to the template at its return, with `Walked` (the
 objects at the model's state, `segments::run`'s precondition there), or the run stops. The callee
@@ -76,6 +78,12 @@ def WalkFromPin [Host] [LanesPin] (c : Ctx) (x : WalkState GPow) (stop : ProverA
 def AtWalk [Host] (c : Ctx) (i : Nat) (x : WalkState GPow) (stop : ProverAsm.Model.Execute.Stop) (st : MachineState) : Prop :=
   st.pc = Kraken.label! ExecuteMem.entryLabel ∧ retOf st.data = Host.addrOf (c.k + i) ∧
     ∃ σ es bl tb, WalkMemPre c.K c.rt c.S σ c.plan c.prog x es stop bl tb st.data
+
+/-- **The return `r` of the call of `walk::<Mem>` at `w`**, from the model's state `x` to `stop`: at the return address, with the stack back, and with the contract's postcondition for one runtime, the steps
+and the blocks that its precondition at `w` has. It does not have what `WalkFromPin` also gives where `LanesPin.on` holds: `LanesOnErr` at the return. -/
+def WalkBack [Host] (c : Ctx) (x : WalkState GPow) (stop : ProverAsm.Model.Execute.Stop) (w r : MachineState) : Prop :=
+  r.pc = retOf w.data ∧ rspOf r.data = rspOf w.data + 8#64 ∧
+    ∃ σ es bl tb, WalkMemPre c.K c.rt c.S σ c.plan c.prog x es stop bl tb w.data ∧ WalkMemPost c.K c.rt c.S σ c.plan c.prog x es stop bl w.data r.data
 
 end
 
@@ -223,6 +231,152 @@ theorem at_walk (hpre0 : EntryPre c) (hL : Layout c) {A : Cut2} {i' : Nat} {g : 
   have ⟨hc, h1⟩ := leaf_call hpre0 hL hA hAr h hso hdf hm hregs hw hlim0
   ⟨hpc.1, hpc.2, _, _, _, _, walkPre_of hc h1 hstop h1.cnts⟩
 
+/-- **`walk_call` with the return**: at the template `B` after the call the machine is also at the return of the call at `st1` (`WalkBack`). The premises are those of `walk_call`. -/
+theorem walk_call_back [LanesPin] (hpre0 : EntryPre c) (hL : Layout c) {Stp : MachineState → Prop} (hwalk : WalkFromPin c x stop Stp)
+    (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0) {A B : Cut2} {i' ret' : Nat}
+    {regs' : List (Reg64 × Sym)} {words' : List Write}
+    (hBe : B = sc i' regs' words' (ret := ret')) {it : BitVec 64} {g : Nat → BitVec 64}
+    (hg : BaseG c it g) {P : (Nat → BitVec 64) → MachineData → Prop} {st : MachineState}
+    (hA : At2 c.k c.m0 frameSize (Out c) NoH A P g st c.rel)
+    (hAr : ∀ r < 13, (A.regions g)[r]? = (baseRegions c)[r]?)
+    (h : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads x es bl tb (c.virt st.data.dmem))
+    (hso : Sofar c σ (bl ++ own) tb st.data.dmem) (hown : ∀ b ∈ own, b ∉ bl)
+    (hdf : st.data.df = false) {S : SState} {st1 : MachineState}
+    (hm : Match (A.envAt c.k g st.data) S st1.data) (hregs : WalkRegs S)
+    {lim0 : List (Nat × Nat × Nat)} (hw : writesWithin S lim0 = true) (hlim0 : FrLim lim0)
+    (h64 : (lim0.all fun q ↦ decide (q.2.2 ≤ 72 ∨ 80 ≤ q.2.1)) = true) (hP : PoolAt c σ tb (bl ++ own) st.data.dmem)
+    (hpc : Stop.Ok (A.envAt c.k g st.data) c.k st1 (.call ExecuteMem.entryLabel i'))
+    (hstop : StopAtE st1.data.dmem (Ctx.R c + 1744#64) stop)
+    (hwin : ∀ r b n, 13 ≤ r → (A.regions g)[r]? = some (b, n) → ∀ j < n,
+      St c σ bl tb st1.data.dmem (b + BitVec.ofNat 64 j))
+    {σs : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}
+    {lim : List (Nat × Nat × Nat)}
+    (hσ : (σs.all fun q ↦ decide (45 ≤ q.1)) = true)
+    (hex : ((exOf res resM).all fun j ↦ decide (45 ≤ j)) = true)
+    (hok : callOk2 σs res resM A B 13 S lim
+      [(0, 1032, 1136), (3, 0, 768), (4, 0, 288), (5, 0, 24)] [] = true)
+    (hcv : (A.dirty ++ lim ++ [(0, 1032, 1136), (3, 0, 768), (4, 0, 288), (5, 0, 24)]).all
+      (covered σs (exOf res resM) A B) = true) :
+    Eventually (step1 Host.exe) (fun st2 ↦ (At2 c.k c.m0 frameSize (Out c) NoH B
+      (AfterWalk c it x es stop σ bl own tb lim0 st.data.dmem)
+      (gC σs res resM (A.envAt c.k g st.data) st2.data) st2 c.rel ∧ WalkBack c x stop st1 st2) ∨ Stp st2) st1 := by
+  have h0 : (A.regions g)[0]? = some (c.R - 8#64, 2456) := (hAr 0 (by decide)).trans rfl
+  have hl := leaf_of hA h0 hso hm hw hlim0
+  have hso1 := hl.sofar
+  set E := A.envAt c.k g st.data
+  have hEr : ∀ r < 13, E.regions[r]? = (baseRegions c)[r]? := hAr
+  have hz : ∀ a : BitVec 64, a + BitVec.ofNat 64 0 = a := fun a ↦ BitVec.add_zero a
+  obtain ⟨hc, h1⟩ := leaf_call hpre0 hL hA hAr h hso hdf hm hregs hw hlim0
+  have hpre := walkPre_of hc h1 hstop h1.cnts
+  have hi : B.i = i' := by rw [hBe]; rfl
+  have key : Eventually (step1 Host.exe) (fun st2 ↦ At2 c.k c.m0 frameSize (Out c) NoH B
+      (fun g m ↦ AfterWalk c it x es stop σ bl own tb lim0 st.data.dmem g m ∧ WalkMemPost c.K c.rt c.S σ c.plan c.prog x es stop bl st1.data m)
+      (gC σs res resM (A.envAt c.k g st.data) st2.data) st2 c.rel ∨ Stp st2) st1 := by
+    refine At2.callS (Stp := Stp) (B := B) (H' := NoH)
+      (P' := fun g m ↦ AfterWalk c it x es stop σ bl own tb lim0 st.data.dmem g m ∧ WalkMemPost c.K c.rt c.S σ c.plan c.prog x es stop bl st1.data m)
+      (Qc := fun m m' ↦ WalkMemPost c.K c.rt c.S σ c.plan c.prog x es stop bl m m' ∧ (LanesPin.on → LanesOnErr m'.dmem (reg m .rdi) (reg m .r8))) hA hm hpc
+      (hwalk σ es bl tb) hpre hi (σ := σs) (res := res) (resM := resM)
+      (p := 13) (lim := lim) (cp := [])
+      (Rc := fun a ↦ σ.own a ∨ scratch st1.data (c.S + walkFrame) a ∨
+        (InRegions bl a ∨ ∃ tb', TableMem tb' a ∧ Out c a ∧ ¬ St c σ bl tb st1.data.dmem a) ∨
+        (st1.data.dmem.get? a).isNone) hok fun st2 hpost ↦ ?_
+    obtain ⟨σ', nb, tb', hW⟩ := walk_back hpre0 hL hc htb0 h1 hso1 hown hpost.1 hpost.2
+    set g' := gC σs res resM E st2.data with hg'd
+    have hgl : ∀ j < 45, g' j = g j := fun j hj ↦ by
+      rw [hg'd, gC_gok σs res resM E st2.data j (Bool.eq_false_iff.mpr fun hc' ↦ by
+        have := List.all_eq_true.mp hex j (by simpa using hc')
+        simp only [decide_eq_true_eq] at this
+        omega)]
+      unfold sv
+      have : σs.lookup j = none := by
+        rw [List.lookup_eq_none_iff]
+        intro q hq
+        have := List.all_eq_true.mp hσ q hq
+        simp only [decide_eq_true_eq] at this
+        simp only [bne_iff_ne, ne_eq]
+        omega
+      rw [this]
+      rfl
+    have hg' : BaseG c it g' := Merge.baseG_of_low hg hgl
+    have hRB : ∀ r < 13, (B.envAt c.k g' st2.data).regions[r]? = (baseRegions c)[r]? := fun r _ ↦ by
+      show (B.regions g')[r]? = _
+      rw [hBe, hg'.regions i' regs' words' [] [] [] [] [] ret' [] [] [], List.map_nil, List.append_nil]
+    have hlen : B.rs.length ≤ 13 := by rw [hBe]; exact Nat.le_refl _
+    have hOut : ∀ a, InRegions bl a ∨ TableMem tb' a → Out c a := fun a ha ↦ walk_out hL h1 hW ha
+    have hnot : ∀ a, St c σ bl tb st1.data.dmem a → ¬ (InRegions bl a ∨ TableMem tb' a) :=
+      fun a hs ha ↦ ha.elim (fun ⟨b, hb, hq⟩ ↦ hs.2.2.1 ⟨b, List.mem_append_right _ hb, hq⟩)
+        (hW.back.static hs).2.1.2.2.2
+    -- the call's effect, `TABLE`'s memory at the table it leaves
+    have hmapped : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) →
+        ∀ j < n, (st1.data.dmem.get? (b + BitVec.ofNat 64 j)).isSome :=
+      fun r b n hr j hj ↦ hl.kept _ (hA.wf.mapped r b n hr j hj)
+    have hro : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) → r ∉ wIdx →
+        ∀ j < n, St c σ bl tb st1.data.dmem (b + BitVec.ofNat 64 j) := fun r b n hr hw j hj ↦ by
+      by_cases h13 : r < 13
+      · exact serial_static hL hso1 h1 ((hEr r h13).symm.trans hr) hw hj
+      · exact hwin r b n (by omega) hr j hj
+    have hap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) → ∀ j < n,
+        ¬ (σ.own (b + BitVec.ofNat 64 j) ∨ scratch st1.data (c.S + walkFrame) (b + BitVec.ofNat 64 j) ∨
+          (InRegions bl (b + BitVec.ofNat 64 j) ∨ ∃ tb', TableMem tb' (b + BitVec.ofNat 64 j) ∧
+            Out c (b + BitVec.ofNat 64 j) ∧
+            ¬ St c σ bl tb st1.data.dmem (b + BitVec.ofNat 64 j))) := fun r b n hr j hj ha ↦ by
+      by_cases hw : r ∈ wIdx
+      · refine not_out_of_wIdx hw ((hEr r (wIdx_lt r hw)).symm.trans hr) hj ?_
+        rcases ha with ha | ha | ha | ⟨_, -, ha, -⟩
+        · exact hso1.out_of_own ha
+        · exact hso1.out_of_calleeScratch hL hc.rsp ha
+        · exact hOut _ (.inl ha)
+        · exact ha
+      · have hs := hro r b n hr hw j hj
+        rcases ha with ha | ha | ⟨y, hy, hq⟩ | ⟨_, -, -, ha⟩
+        · exact hs.1.1 ha
+        · exact hs.2.1 (scratchRet_of_scratch (scratch_callee hc.rsp ha))
+        · exact hs.2.2.1 ⟨y, List.mem_append_right _ hy, hq⟩
+        · exact ha hs
+    refine ⟨CallEff.of_rt_give
+        (Gx := fun a ↦ InRegions bl a ∨ ∃ tb', TableMem tb' a ∧ Out c a ∧ ¬ St c σ bl tb st1.data.dmem a)
+        hW.rt hso1.keptRel (fun _ ↦ hso1.own_rel) (fun _ ha ↦ .inl ha.2)
+        (fun a ha ↦ .inl (hso1.out_of_calleeScratch hL hc.rsp ha)) (fun a ha ↦ ?_)
+        (fun a ha ↦ .inl (ha.elim (fun ha ↦ hOut a (.inl ha)) fun ⟨_, _, ha, _⟩ ↦ ha))
+        (fun a ha ↦ ⟨.inl ha, have ⟨_, hb, hin⟩ := ha; hso1.lv_rel hL (List.mem_append_left _ hb) hin⟩) hmapped hap,
+      (fun q hq ↦ by cases hq), fresh2_none hlen, (fun q hq ↦ by rw [hBe] at hq; cases hq),
+      fun q hq ↦ ?_, fun a ha ↦ ?_, ⟨hg', st1.data, σ', nb, tb', hl, hW, hP.leaf hL hso hl h64⟩, hpost.1⟩
+    · -- what the walk writes
+      rcases ha with ⟨r, hr, hin⟩ | ha
+      · rcases List.mem_append.mp hr with hr | hr
+        · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+          have hnw : ∀ {k : Nat} {b : Region}, (baseRegions c)[k]? = some b → NoWrap b.1 b.2 :=
+            fun hb ↦ hL.noWrap _ (List.mem_of_getElem? hb)
+          rcases hr with rfl | rfl | rfl | rfl
+          · rw [hc.rdi, ← Merge.frame_add c 1024] at hin
+            exact .inl (inLim_win (k := 0) (o := 1032) (n := 104) h0 (hnw (k := 0) rfl)
+              (show 1032 + 104 ≤ 2456 by decide)
+              hin (by decide))
+          · rw [hc.rdx, ← hz c.ma] at hin
+            exact .inl (inLim_win (k := 3) (o := 0) (n := 768) ((hEr 3 (by decide)).trans rfl)
+              (hnw (k := 3) rfl) (show 0 + 768 ≤ 768 by decide) hin (by decide))
+          · rw [hc.rcx, ← hz c.ra] at hin
+            exact .inl (inLim_win (k := 4) (o := 0) (n := 288) ((hEr 4 (by decide)).trans rfl)
+              (hnw (k := 4) rfl) (show 0 + 288 ≤ 288 by decide) hin (by decide))
+          · rw [hc.r8, ← hz c.la] at hin
+            exact .inl (inLim_win (k := 5) (o := 0) (n := 24) ((hEr 5 (by decide)).trans rfl)
+              (hnw (k := 5) rfl) (show 0 + 24 ≤ 24 by decide) hin (by decide))
+        · exact .inr (.inl ⟨r, hr, hin⟩)
+      · exact .inr (.inr ⟨tb', ha, hOut a (.inr ha), fun hs ↦ hnot a hs (.inr ha)⟩)
+    · -- the bounds: the spills' and the constants' alignment
+      have hq' : q ∈ spillAligned ++ [] := by rw [hBe] at hq; exact hq
+      rw [List.append_nil] at hq'
+      exact spill_ok hg' hL ((hRB 0 (by decide)).trans rfl) ((hRB 10 (by decide)).trans rfl)
+        ((hRB 11 (by decide)).trans rfl) q hq'
+    · -- the frame
+      exact (covered_cov (H := fun _ ↦ False) (H' := fun _ ↦ False) (gC_gok _ _ _ _ _) hcv
+        (fun _ h ↦ h) a ha).elim .inl fun h ↦ .inr (.inl h)
+  refine key.mono fun st2 h ↦ h.imp_left fun h ↦ ⟨{ h with p := h.p.1 }, ?_, ?_, σ, es, bl, tb, hpre, h.p.2⟩
+  · rw [h.pc, hi]
+    exact hpc.2.symm
+  · rw [(sc_at h hBe).1.2, hc.rsp]
+    exact (BitVec.sub_add_cancel _ _).symm
+
 /-- **A call of `walk::<Mem>` between two templates**: from the leaf `S` (its machine `st1`) of a walk
 at the template `A`, whose regions are the base's and windows static at the call (`hwin`), with the
 call's registers (`hregs`) and the stop in the frame (`hstop`), to the template `B`, which has no
@@ -254,114 +408,8 @@ theorem walk_call [LanesPin] (hpre0 : EntryPre c) (hL : Layout c) {Stp : Machine
       (covered σs (exOf res resM) A B) = true) :
     Eventually (step1 Host.exe) (fun st2 ↦ At2 c.k c.m0 frameSize (Out c) NoH B
       (AfterWalk c it x es stop σ bl own tb lim0 st.data.dmem)
-      (gC σs res resM (A.envAt c.k g st.data) st2.data) st2 c.rel ∨ Stp st2) st1 := by
-  have h0 : (A.regions g)[0]? = some (c.R - 8#64, 2456) := (hAr 0 (by decide)).trans rfl
-  have hl := leaf_of hA h0 hso hm hw hlim0
-  have hso1 := hl.sofar
-  set E := A.envAt c.k g st.data
-  have hEr : ∀ r < 13, E.regions[r]? = (baseRegions c)[r]? := hAr
-  have hz : ∀ a : BitVec 64, a + BitVec.ofNat 64 0 = a := fun a ↦ BitVec.add_zero a
-  obtain ⟨hc, h1⟩ := leaf_call hpre0 hL hA hAr h hso hdf hm hregs hw hlim0
-  have hpre := walkPre_of hc h1 hstop h1.cnts
-  have hi : B.i = i' := by rw [hBe]; rfl
-  refine At2.callS (Stp := Stp) (B := B) (H' := NoH)
-    (Qc := fun m m' ↦ WalkMemPost c.K c.rt c.S σ c.plan c.prog x es stop bl m m' ∧ (LanesPin.on → LanesOnErr m'.dmem (reg m .rdi) (reg m .r8))) hA hm hpc
-    (hwalk σ es bl tb) hpre hi (σ := σs) (res := res) (resM := resM)
-    (p := 13) (lim := lim) (cp := [])
-    (Rc := fun a ↦ σ.own a ∨ scratch st1.data (c.S + walkFrame) a ∨
-      (InRegions bl a ∨ ∃ tb', TableMem tb' a ∧ Out c a ∧ ¬ St c σ bl tb st1.data.dmem a) ∨
-      (st1.data.dmem.get? a).isNone) hok fun st2 hpost ↦ ?_
-  obtain ⟨σ', nb, tb', hW⟩ := walk_back hpre0 hL hc htb0 h1 hso1 hown hpost.1 hpost.2
-  set g' := gC σs res resM E st2.data with hg'd
-  have hgl : ∀ j < 45, g' j = g j := fun j hj ↦ by
-    rw [hg'd, gC_gok σs res resM E st2.data j (Bool.eq_false_iff.mpr fun hc' ↦ by
-      have := List.all_eq_true.mp hex j (by simpa using hc')
-      simp only [decide_eq_true_eq] at this
-      omega)]
-    unfold sv
-    have : σs.lookup j = none := by
-      rw [List.lookup_eq_none_iff]
-      intro q hq
-      have := List.all_eq_true.mp hσ q hq
-      simp only [decide_eq_true_eq] at this
-      simp only [bne_iff_ne, ne_eq]
-      omega
-    rw [this]
-    rfl
-  have hg' : BaseG c it g' := Merge.baseG_of_low hg hgl
-  have hRB : ∀ r < 13, (B.envAt c.k g' st2.data).regions[r]? = (baseRegions c)[r]? := fun r _ ↦ by
-    show (B.regions g')[r]? = _
-    rw [hBe, hg'.regions i' regs' words' [] [] [] [] [] ret' [] [] [], List.map_nil, List.append_nil]
-  have hlen : B.rs.length ≤ 13 := by rw [hBe]; exact Nat.le_refl _
-  have hOut : ∀ a, InRegions bl a ∨ TableMem tb' a → Out c a := fun a ha ↦ walk_out hL h1 hW ha
-  have hnot : ∀ a, St c σ bl tb st1.data.dmem a → ¬ (InRegions bl a ∨ TableMem tb' a) :=
-    fun a hs ha ↦ ha.elim (fun ⟨b, hb, hq⟩ ↦ hs.2.2.1 ⟨b, List.mem_append_right _ hb, hq⟩)
-      (hW.back.static hs).2.1.2.2.2
-  -- the call's effect, `TABLE`'s memory at the table it leaves
-  have hmapped : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) →
-      ∀ j < n, (st1.data.dmem.get? (b + BitVec.ofNat 64 j)).isSome :=
-    fun r b n hr j hj ↦ hl.kept _ (hA.wf.mapped r b n hr j hj)
-  have hro : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) → r ∉ wIdx →
-      ∀ j < n, St c σ bl tb st1.data.dmem (b + BitVec.ofNat 64 j) := fun r b n hr hw j hj ↦ by
-    by_cases h13 : r < 13
-    · exact serial_static hL hso1 h1 ((hEr r h13).symm.trans hr) hw hj
-    · exact hwin r b n (by omega) hr j hj
-  have hap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) → ∀ j < n,
-      ¬ (σ.own (b + BitVec.ofNat 64 j) ∨ scratch st1.data (c.S + walkFrame) (b + BitVec.ofNat 64 j) ∨
-        (InRegions bl (b + BitVec.ofNat 64 j) ∨ ∃ tb', TableMem tb' (b + BitVec.ofNat 64 j) ∧
-          Out c (b + BitVec.ofNat 64 j) ∧
-          ¬ St c σ bl tb st1.data.dmem (b + BitVec.ofNat 64 j))) := fun r b n hr j hj ha ↦ by
-    by_cases hw : r ∈ wIdx
-    · refine not_out_of_wIdx hw ((hEr r (wIdx_lt r hw)).symm.trans hr) hj ?_
-      rcases ha with ha | ha | ha | ⟨_, -, ha, -⟩
-      · exact hso1.out_of_own ha
-      · exact hso1.out_of_calleeScratch hL hc.rsp ha
-      · exact hOut _ (.inl ha)
-      · exact ha
-    · have hs := hro r b n hr hw j hj
-      rcases ha with ha | ha | ⟨y, hy, hq⟩ | ⟨_, -, -, ha⟩
-      · exact hs.1.1 ha
-      · exact hs.2.1 (scratchRet_of_scratch (scratch_callee hc.rsp ha))
-      · exact hs.2.2.1 ⟨y, List.mem_append_right _ hy, hq⟩
-      · exact ha hs
-  refine ⟨CallEff.of_rt_give
-      (Gx := fun a ↦ InRegions bl a ∨ ∃ tb', TableMem tb' a ∧ Out c a ∧ ¬ St c σ bl tb st1.data.dmem a)
-      hW.rt hso1.keptRel (fun _ ↦ hso1.own_rel) (fun _ ha ↦ .inl ha.2)
-      (fun a ha ↦ .inl (hso1.out_of_calleeScratch hL hc.rsp ha)) (fun a ha ↦ ?_)
-      (fun a ha ↦ .inl (ha.elim (fun ha ↦ hOut a (.inl ha)) fun ⟨_, _, ha, _⟩ ↦ ha))
-      (fun a ha ↦ ⟨.inl ha, have ⟨_, hb, hin⟩ := ha; hso1.lv_rel hL (List.mem_append_left _ hb) hin⟩) hmapped hap,
-    (fun q hq ↦ by cases hq), fresh2_none hlen, (fun q hq ↦ by rw [hBe] at hq; cases hq),
-    fun q hq ↦ ?_, fun a ha ↦ ?_, hg', st1.data, σ', nb, tb', hl, hW, hP.leaf hL hso hl h64⟩
-  · -- what the walk writes
-    rcases ha with ⟨r, hr, hin⟩ | ha
-    · rcases List.mem_append.mp hr with hr | hr
-      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-        have hnw : ∀ {k : Nat} {b : Region}, (baseRegions c)[k]? = some b → NoWrap b.1 b.2 :=
-          fun hb ↦ hL.noWrap _ (List.mem_of_getElem? hb)
-        rcases hr with rfl | rfl | rfl | rfl
-        · rw [hc.rdi, ← Merge.frame_add c 1024] at hin
-          exact .inl (inLim_win (k := 0) (o := 1032) (n := 104) h0 (hnw (k := 0) rfl)
-            (show 1032 + 104 ≤ 2456 by decide)
-            hin (by decide))
-        · rw [hc.rdx, ← hz c.ma] at hin
-          exact .inl (inLim_win (k := 3) (o := 0) (n := 768) ((hEr 3 (by decide)).trans rfl)
-            (hnw (k := 3) rfl) (show 0 + 768 ≤ 768 by decide) hin (by decide))
-        · rw [hc.rcx, ← hz c.ra] at hin
-          exact .inl (inLim_win (k := 4) (o := 0) (n := 288) ((hEr 4 (by decide)).trans rfl)
-            (hnw (k := 4) rfl) (show 0 + 288 ≤ 288 by decide) hin (by decide))
-        · rw [hc.r8, ← hz c.la] at hin
-          exact .inl (inLim_win (k := 5) (o := 0) (n := 24) ((hEr 5 (by decide)).trans rfl)
-            (hnw (k := 5) rfl) (show 0 + 24 ≤ 24 by decide) hin (by decide))
-      · exact .inr (.inl ⟨r, hr, hin⟩)
-    · exact .inr (.inr ⟨tb', ha, hOut a (.inr ha), fun hs ↦ hnot a hs (.inr ha)⟩)
-  · -- the bounds: the spills' and the constants' alignment
-    have hq' : q ∈ spillAligned ++ [] := by rw [hBe] at hq; exact hq
-    rw [List.append_nil] at hq'
-    exact spill_ok hg' hL ((hRB 0 (by decide)).trans rfl) ((hRB 10 (by decide)).trans rfl)
-      ((hRB 11 (by decide)).trans rfl) q hq'
-  · -- the frame
-    exact (covered_cov (H := fun _ ↦ False) (H' := fun _ ↦ False) (gC_gok _ _ _ _ _) hcv
-      (fun _ h ↦ h) a ha).elim .inl fun h ↦ .inr (.inl h)
+      (gC σs res resM (A.envAt c.k g st.data) st2.data) st2 c.rel ∨ Stp st2) st1 :=
+  (walk_call_back hpre0 hL hwalk htb0 hBe hg hA hAr h hso hown hdf hm hregs hw hlim0 h64 hP hpc hstop hwin hσ hex hok hcv).mono fun _ h ↦ h.imp_left And.left
 
 end
 

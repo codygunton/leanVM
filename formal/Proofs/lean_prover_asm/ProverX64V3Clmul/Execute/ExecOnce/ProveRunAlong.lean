@@ -11,8 +11,8 @@ import ProverAsm.Heavy
 
 **`prove_run_along`**: `e` is one modeled execution from Prove's entry, under the premises of `prove_run_known`. It comes to a place `n` such that `RunOut` holds of its own states up to `n`, as in `prove_run`, past the setup of `POOL` too. An end inside this setup is one of `SetupEndOn`:
 
-- `own`: a place `p` of `e` where the setup is entered with its precondition, and from `p` on `e` has, at a refusal, the library's call, its return with an error and the stop, in this order. Here the named state is the setup's entry, and the stop comes after it: `RunOut` lists the states of `e` up to `n` only;
-- `other`: `e` is at an end of the setup, but the call of the setup that is known had returned before. How `e` came there is not said, and nothing excludes this case.
+- `own`: a place `p` of `e` where the setup is entered with its precondition, no return of this call from `p` on, and from `p` on `e` has, at a refusal, the library's call, its return with an error and the stop, in this order. Here the named state is the setup's entry, and the stop comes after it: `RunOut` lists the states of `e` up to `n` only;
+- `other`: `e` is at an end of the setup, which a possible run reaches inside the call, before it returns; but the call of the setup that is known returned in `e`. How `e` came there is not said, and nothing excludes this case.
 
 An end inside `TOPOLOGY`'s setup is one of `TopoOwn`: it has its call on `e` in the same way, and the stop can be any stop entry.
 

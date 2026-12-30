@@ -125,5 +125,7 @@ theorem window_run [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtStat
 end
 
 #guard_axioms window_run
+#guard_axioms window_of_core
+#guard_axioms window_of_state
 
 end ProverAsm.Contract.Prove.Handoff

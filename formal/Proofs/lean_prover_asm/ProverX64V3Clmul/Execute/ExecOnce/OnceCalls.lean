@@ -209,13 +209,12 @@ theorem calls_of_shared {V : ExecVocab} {c0 : Call} {R : BitVec 64 → Prop} {M 
     ⟨word 0 (by decide), word 1 (by decide), word 2 (by decide)⟩
     ⟨word 3 (by decide), word 4 (by decide), word 5 (by decide)⟩ hev hx hp
 
-/-- **From the entry to the end of `Plan::new`'s dispatch** (381), or a stop. The names of the witness are distinct and
-the main frame is in bounds, so no early error returns. `hlink`: the walk's shared memory takes the dispatch's step. -/
-theorem dispatch_of_entry {V : ExecVocab} (hpl : Placed code k)
+/-- **`dispatch_of_entry` for the stops of a call in the memory `w`** (`StartStopsAt`; `hw` as in `dispatch_381_at`). -/
+theorem dispatch_of_entry_at {V : ExecVocab} (hpl : Placed code k)
     (h : ExecuteOncePre V Z σ0 m0 PR rt (S + frameSize) σ H x program bl seg m)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0)
     (hP : ProgramLaws PR) (hN : NameLaw PR) (hmf : program.decoded.mainFrame < maxCells)
-    (hnm : (program.decoded.witness.map (·.1)).Nodup) (hset : PlanJob.StartStops ProverX64V3Clmul.Runtime.AllocAbort Stp rt tb off ms) (hcs : ∀ st, Cs st → Stp st) (hst : StopsOk Cs)
+    (hnm : (program.decoded.witness.map (·.1)).Nodup) {w : DataMem} (hset : PlanJob.StartStopsAt ProverX64V3Clmul.Runtime.AllocAbort Stp rt tb off ms w) (hw : ∀ r Hq d, V.Sh.At r d Hq → TopoCold d → TopoCold w) (hcs : ∀ st, Cs st → Stp st) (hst : StopsOk Cs)
     (hD : PlanSite Cs rt (onceCall V rt S σ H program m) σ tb cell off St Sp Sd)
     (hfmt : TwiceFormatSpec (plainRt rt V.Sh) S) (hnew : ExecErrorNewAllocSpec (plainRt rt V.Sh) S)
     (htls : TlsGetAddrSpec rt S tb) (L : OnceLib (plainRt rt V.Sh) S)
@@ -263,9 +262,105 @@ theorem dispatch_of_entry {V : ExecVocab} (hpl : Placed code k)
     · exact h.progGot.at_byte hq
     · exact (h.rt.2.2.2.2.1.2.1 b (h.blLive b hb)).at_byte hq
   have hcnt : (program.decoded.hints.flatMap (·.2)).length < 2 ^ 32 := (seed_sizes hsp hv hmf).1
-  exact (dispatch_381 (σs := σs) (ms := ms) hpl he he2 hD.lab hD.vtNw L.df hset hcs hD.roomT hD.roomP hD.topo hD.pool rfl
+  exact (dispatch_381_at (σs := σs) (ms := ms) hpl he he2 hD.lab hD.vtNw L.df hset hw hcs hD.roomT hD.roomP hD.topo hD.pool rfl
     hD.img hro hmap hgot hM hcnt hD.plan hD.vt hD.roomD hD.budget hst hD.drain hD.lone hD.clos hlink a1).mono
     fun s2 a2 ↦ a2.imp_right fun ⟨b1, E, ph, hx, hp, T, hT, ht⟩ ↦ ⟨_, b1, E, ph, _, T, hx, hp, hT, ht⟩
+
+/-- **From the entry to the end of `Plan::new`'s dispatch** (381), or a stop. The names of the witness are distinct and
+the main frame is in bounds, so no early error returns. `hlink`: the walk's shared memory takes the dispatch's step. -/
+theorem dispatch_of_entry {V : ExecVocab} (hpl : Placed code k)
+    (h : ExecuteOncePre V Z σ0 m0 PR rt (S + frameSize) σ H x program bl seg m)
+    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0)
+    (hP : ProgramLaws PR) (hN : NameLaw PR) (hmf : program.decoded.mainFrame < maxCells)
+    (hnm : (program.decoded.witness.map (·.1)).Nodup) (hset : PlanJob.StartStops ProverX64V3Clmul.Runtime.AllocAbort Stp rt tb off ms) (hcs : ∀ st, Cs st → Stp st) (hst : StopsOk Cs)
+    (hD : PlanSite Cs rt (onceCall V rt S σ H program m) σ tb cell off St Sp Sd)
+    (hfmt : TwiceFormatSpec (plainRt rt V.Sh) S) (hnew : ExecErrorNewAllocSpec (plainRt rt V.Sh) S)
+    (htls : TlsGetAddrSpec rt S tb) (L : OnceLib (plainRt rt V.Sh) S)
+    (hlink : ∀ r Hq Lb d, (onceCall V rt S σ H program m).fr.RtNow (plainView r Hq) Lb d →
+      (onceCall V rt S σ H program m).fr.Keeps d → V.Sh.At r d.dmem Hq →
+      HeldLink V.Sh (readyVocab tb cell off σs ms) rt (ImgRw tb) r d Hq) :
+    ∃ ctrl N, HintMapAt (fun q ↦ InRange (reg m .rsi) 216 q ∨ InRegions bl q) m.dmem (reg m .rsi)
+        program.decoded.hints ctrl N ∧
+      Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ (g : Nat → BitVec 64) (b1 E : List Region) (ph : Nat → PartHdr)
+        (M : DataMem → Prop) (T : Nat),
+        PlanParts (fun q ↦ InRange (reg m .rsi) 216 q ∨ InRegions bl q) (onceCall V rt S σ H program m)
+            program.decoded.prog.length program.decoded.hints M (fun _ ↦ False) b1 g E
+            (EoDone (onceCall V rt S σ H program m) program.decoded.prog.length program.decoded.hints ctrl N g E) ph ∧
+          PlanDone k (onceCall V rt S σ H program m) program.decoded.prog.length program.decoded.hints M (fun _ ↦ False)
+            b1 g st ∧ T < 2 ^ 64 ∧ TopologyAt T st.data.dmem) ⟨m, Host.addrOf k⟩ := by
+  obtain ⟨w, hs, hw⟩ := hset.exists_at
+  exact dispatch_of_entry_at hpl h hsp hv hO hP hN hmf hnm hs (fun _ _ d _ ↦ hw d) hcs hst hD hfmt hnew htls L hlink
+
+/-- **`calls_of_entry`, where `TOPOLOGY`'s stops are asked only if it is not set at the call** (`StartStopsAt` for the call's own memory). -/
+theorem calls_of_entry_at (Q : MachineData → VecHdr → List Region → Prop) (hpl : Placed code k)
+    (h : ExecuteOncePre (onceVocab tb cell off σs ms w0).whole Z σ0 m0 PR rt (S + frameSize) σ H x program bl seg m)
+    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0)
+    (hP : ProgramLaws PR) (hN : NameLaw PR)
+    (hSeg : ∀ V w, SameOutside m.dmem w InTopo →
+      ExecuteOncePre V Z σ0 m0 PR rt (S + frameSize) σ (HeldMem σ H) x program bl seg { m with dmem := w } →
+      ∃ hk wb lq ops, Q { m with dmem := w } hk wb ∧
+        EntrySeg (onceCall V rt S σ (HeldMem σ H) program { m with dmem := w })
+          (program.decoded.compiled program.decoded.hints) program.decoded.witness wb hk lq ops)
+    (hmf : program.decoded.mainFrame < maxCells) (hnm : (program.decoded.witness.map (·.1)).Nodup)
+    (hset : PlanJob.StartStopsAt ProverX64V3Clmul.Runtime.AllocAbort Stp rt tb off ms m.dmem) (hcs : ∀ st, Cs st → Stp st) (hst : StopsOk Cs)
+    (hD : PlanSite Cs rt (planCall tb cell off σs ms w0 rt S σ H program m h.histPre) σ tb cell off St Sp Sd)
+    (hX : ∀ q, ImgRw tb q → H q ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q)
+    (hXO : ∀ q, OwnThread tb cell off q → ImgRw tb q) (hI : ImageHere proveImage n σ tb off m)
+    (hfmt : ∀ Sh, TwiceFormatSpec (plainRt rt Sh) S) (hnew : ∀ Sh, ExecErrorNewAllocSpec (plainRt rt Sh) S)
+    (htls : TlsGetAddrSpec rt S tb) (L : ∀ Sh, OnceLib (plainRt rt Sh) S)
+    (hte : Apart (addrOf Hints.tableLabel) Hints.tableBytes (gotAddr "__errno_location") 8)
+    (henv : ∀ w, SameOutside m.dmem w InTopo →
+      ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 PR rt (S + frameSize) σ (HeldMem σ H) x program bl seg { m with dmem := w } →
+      EnvLookupP (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt S σ (HeldMem σ H) program { m with dmem := w })) :
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ (w : DataMem) (T : Nat) (hk : VecHdr) (wb : List Region),
+      ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 PR rt (S + frameSize) σ (HeldMem σ H) x
+          program bl seg { m with dmem := w } ∧
+        TopologyAt T w ∧ T < 2 ^ 64 ∧ SameOutside m.dmem w InTopo ∧
+        Q { m with dmem := w } hk wb ∧
+        EntryLive (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt S σ (HeldMem σ H) program { m with dmem := w }) ∧
+        EoLabs (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt S σ (HeldMem σ H) program { m with dmem := w }) ∧
+        AtCalls k (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt S σ (HeldMem σ H) program
+            { m with dmem := w }) (program.decoded.compiled program.decoded.hints)
+          program.decoded.witness wb x.prog x.input.word0 x.input.word1 seg st) ⟨m, Host.addrOf k⟩ := by
+  have hXS : ∀ q, StatByte tb q ∨ OwnThread tb cell off q → ImgRw tb q := fun q hq ↦ hq.elim stat_image (hXO q)
+  have hXT : ∀ q, InTopo q → ImgRw tb q := fun q hq ↦
+    hXS q (.inl (stat_ready (l := (topologyLabel, 24)) (by decide +kernel) hq))
+  have h1 := h.preVocab hX
+  obtain ⟨ctrl, N, hM, hrun⟩ := dispatch_of_entry_at (σs := σs) (ms := ms) hpl h1 hsp hv hO hP hN hmf hnm hset
+    (fun _ _ _ hs hc ↦ Classical.byContradiction fun hn ↦ hn (topoCold_of (hs.2.1 hn) hc)) hcs hst hD
+    (hfmt _) (hnew _) htls (L _) fun r Hq Lb d b1 b2 b3 ↦ heldLink_topo hI h.histPre hX hXS rfl rfl b1 b2 b3
+  refine hrun.bind fun s2 a2 ↦ ?_
+  rcases a2 with a2 | ⟨g, b1, E, ph, M, T, hx, hp, hT, ht⟩
+  · exact .done _ (.inl a2)
+  obtain ⟨h2, ht2, hout, hsame, hp2, hx2⟩ := hist_restart h hI hX hXT hp hx hT ht
+  have hro := reads_off h1
+  have hbl : bl = programBlocks m.dmem (reg m .rsi) := h.prog.2.2
+  have hbl2 : bl = programBlocks (atTopo m s2.data.dmem).dmem (reg m .rsi) := h2.prog.2.2
+  have hcnt : (program.decoded.hints.flatMap (·.2)).length < 2 ^ 32 := (seed_sizes hsp hv hmf).1
+  -- the hints of the lists, at the first call's pointers
+  have hlq : HintsAt (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre (atTopo m s2.data.dmem).dmem) rt S σ
+      (HeldMem σ H) program (atTopo m s2.data.dmem)) (atTopo m s2.data.dmem).dmem
+      (program.decoded.compiled program.decoded.hints)
+      (hintPtr (planCall tb cell off σs ms w0 rt S σ H program m h.histPre) ctrl N) := fun j hj i hi ↦ by
+    have h3 := (PlanJob.hint_vec (c := planCall tb cell off σs ms w0 rt S σ H program m h.histPre) hM hj).2.2.2.2 i hi
+    have h4 := hintIn_same h3 (d' := (atTopo m s2.data.dmem).dmem) fun q hq ↦ hsame.same q (hro.own q hq)
+    have e : (fun q ↦ InRange (reg m .rsi) 216 q ∨ InRegions bl q) =
+        ProgIn (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre (atTopo m s2.data.dmem).dmem) rt S σ
+          (HeldMem σ H) program (atTopo m s2.data.dmem)) :=
+      funext fun q ↦ congrArg (fun b ↦ InRange (reg m .rsi) 216 q ∨ InRegions b q) hbl2
+    rw [← e]
+    exact h4
+  obtain ⟨hk, wb, lq', ops, hb, hS⟩ := hSeg _ _ hout h2
+  have hl : EoLabs (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre (atTopo m s2.data.dmem).dmem) rt S σ (HeldMem σ H) program
+      (atTopo m s2.data.dmem)) := ⟨hsame.area.mpr hD.lab.table, hsame.area.mpr hD.lab.lcpi⟩
+  have hc := calls_of_shared (R := fun q ↦ InRange (reg m .rsi) 216 q ∨ InRegions bl q)
+    (c0 := planCall tb cell off σs ms w0 rt S σ H program m h.histPre) (ctrl := ctrl) (N := N) hpl h2 hsp hv hS
+    hmf (L _) hl hte (henv _ hout h2)
+    (namesOk_of_shared h2 hP) rfl hlq
+    (fun d hd ↦ listsAt_events hM (Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_left _ (by decide : 0 < 4))
+      (Nat.lt_of_le_of_lt (hmFold_fits hcnt) (by decide))) hd.ev) hx2 hp2
+  exact hc.mono fun s3 a3 ↦ a3.elim (fun a3 ↦ .inl (hset.alloc _ a3)) fun a3 ↦
+    .inr ⟨(atTopo m s2.data.dmem).dmem, T, hk, wb, h2, ht2, hT, hout, hb, hS.live, hl, a3⟩
 
 /-- **From the entry of `execute_once` to the interpreter's call**, or a stop. `hX`: the statics and the thread-locals
 are the shared memory's. `henv`: the environment's lookup, at the entry with the dispatch's `TOPOLOGY`. `hSeg`: what the
@@ -300,45 +395,8 @@ theorem calls_of_entry (Q : MachineData → VecHdr → List Region → Prop) (hp
         EoLabs (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt S σ (HeldMem σ H) program { m with dmem := w }) ∧
         AtCalls k (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt S σ (HeldMem σ H) program
             { m with dmem := w }) (program.decoded.compiled program.decoded.hints)
-          program.decoded.witness wb x.prog x.input.word0 x.input.word1 seg st) ⟨m, Host.addrOf k⟩ := by
-  have hXS : ∀ q, StatByte tb q ∨ OwnThread tb cell off q → ImgRw tb q := fun q hq ↦ hq.elim stat_image (hXO q)
-  have hXT : ∀ q, InTopo q → ImgRw tb q := fun q hq ↦
-    hXS q (.inl (stat_ready (l := (topologyLabel, 24)) (by decide +kernel) hq))
-  have h1 := h.preVocab hX
-  obtain ⟨ctrl, N, hM, hrun⟩ := dispatch_of_entry (σs := σs) (ms := ms) hpl h1 hsp hv hO hP hN hmf hnm hset hcs hst hD
-    (hfmt _) (hnew _) htls (L _) fun r Hq Lb d b1 b2 b3 ↦ heldLink_topo hI h.histPre hX hXS rfl rfl b1 b2 b3
-  refine hrun.bind fun s2 a2 ↦ ?_
-  rcases a2 with a2 | ⟨g, b1, E, ph, M, T, hx, hp, hT, ht⟩
-  · exact .done _ (.inl a2)
-  obtain ⟨h2, ht2, hout, hsame, hp2, hx2⟩ := hist_restart h hI hX hXT hp hx hT ht
-  have hro := reads_off h1
-  have hbl : bl = programBlocks m.dmem (reg m .rsi) := h.prog.2.2
-  have hbl2 : bl = programBlocks (atTopo m s2.data.dmem).dmem (reg m .rsi) := h2.prog.2.2
-  have hcnt : (program.decoded.hints.flatMap (·.2)).length < 2 ^ 32 := (seed_sizes hsp hv hmf).1
-  -- the hints of the lists, at the first call's pointers
-  have hlq : HintsAt (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre (atTopo m s2.data.dmem).dmem) rt S σ
-      (HeldMem σ H) program (atTopo m s2.data.dmem)) (atTopo m s2.data.dmem).dmem
-      (program.decoded.compiled program.decoded.hints)
-      (hintPtr (planCall tb cell off σs ms w0 rt S σ H program m h.histPre) ctrl N) := fun j hj i hi ↦ by
-    have h3 := (PlanJob.hint_vec (c := planCall tb cell off σs ms w0 rt S σ H program m h.histPre) hM hj).2.2.2.2 i hi
-    have h4 := hintIn_same h3 (d' := (atTopo m s2.data.dmem).dmem) fun q hq ↦ hsame.same q (hro.own q hq)
-    have e : (fun q ↦ InRange (reg m .rsi) 216 q ∨ InRegions bl q) =
-        ProgIn (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre (atTopo m s2.data.dmem).dmem) rt S σ
-          (HeldMem σ H) program (atTopo m s2.data.dmem)) :=
-      funext fun q ↦ congrArg (fun b ↦ InRange (reg m .rsi) 216 q ∨ InRegions b q) hbl2
-    rw [← e]
-    exact h4
-  obtain ⟨hk, wb, lq', ops, hb, hS⟩ := hSeg _ _ hout h2
-  have hl : EoLabs (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre (atTopo m s2.data.dmem).dmem) rt S σ (HeldMem σ H) program
-      (atTopo m s2.data.dmem)) := ⟨hsame.area.mpr hD.lab.table, hsame.area.mpr hD.lab.lcpi⟩
-  have hc := calls_of_shared (R := fun q ↦ InRange (reg m .rsi) 216 q ∨ InRegions bl q)
-    (c0 := planCall tb cell off σs ms w0 rt S σ H program m h.histPre) (ctrl := ctrl) (N := N) hpl h2 hsp hv hS
-    hmf (L _) hl hte (henv _ hout h2)
-    (namesOk_of_shared h2 hP) rfl hlq
-    (fun d hd ↦ listsAt_events hM (Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_left _ (by decide : 0 < 4))
-      (Nat.lt_of_le_of_lt (hmFold_fits hcnt) (by decide))) hd.ev) hx2 hp2
-  exact hc.mono fun s3 a3 ↦ a3.elim (fun a3 ↦ .inl (hset.alloc _ a3)) fun a3 ↦
-    .inr ⟨(atTopo m s2.data.dmem).dmem, T, hk, wb, h2, ht2, hT, hout, hb, hS.live, hl, a3⟩
+          program.decoded.witness wb x.prog x.input.word0 x.input.word1 seg st) ⟨m, Host.addrOf k⟩ :=
+  calls_of_entry_at Q hpl h hsp hv hO hP hN hSeg hmf hnm (hset.atMem _) hcs hst hD hX hXO hI hfmt hnew htls L hte henv
 
 #guard_axioms onceStop_ok
 #guard_axioms hintIn_same

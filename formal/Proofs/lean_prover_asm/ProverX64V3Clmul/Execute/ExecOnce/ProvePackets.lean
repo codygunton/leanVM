@@ -434,3 +434,5 @@ end ProverX64V3Clmul.Execute.ExecOnce
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_to_published_entry
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_published_or
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_published
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_published_ends
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_published_setups

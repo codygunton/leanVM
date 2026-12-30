@@ -205,3 +205,5 @@ end
 end ProverEnd
 
 #guard_axioms ProverEnd.replayParts_of_execute
+#guard_axioms ProverEnd.insOf_of_opOf
+#guard_axioms ProverEnd.loopParts_facts

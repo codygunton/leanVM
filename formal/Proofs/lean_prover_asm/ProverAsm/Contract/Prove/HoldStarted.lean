@@ -1322,5 +1322,6 @@ end
 #guard_axioms prove_to_cpu_prove_in
 #guard_axioms prove_to_cpu_prove_kept
 #guard_axioms prove_to_cpu_prove_k
+#guard_axioms prove_to_cpu_call
 
 end ProverAsm.Contract.Prove
