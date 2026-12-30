@@ -6,7 +6,10 @@ public import ProverAsm.Commit.X64.Ood.Entry.Root
 public import ProverAsm.Commit.X64.Ood.Entry.Walk
 public import ProverAsm.Commit.X64.Ood.Placed
 public import ProverAsm.Commit.X64.HoleHeld
+public import ProverAsm.Runtime.X64.ReserveStop.Handoff
+public import Bridge.ProverX64V3Clmul.Code.Transcript.ProverStateAddRoot
 import ProverAsm.Transcript.X64Tier.AddRoot.Store
+import ProverAsm.Transcript.X64Tier.AddRoot.Stop
 import ProverAsm.Heavy
 
 /-!
@@ -22,6 +25,9 @@ same premises. No clause of `OodPre` is a hypothesis: `CommitPre` and `OodEntry`
 `ProverData` and the hole left alone, and take `add_root`'s contract with the hole (`AddRootSpecH`). They keep both
 facts
 to the end (`AtOodHeld`, `OodStop`). A stop is a failed allocation when `ShortRun` holds.
+
+`ood_entry_stop`: `ood_entry` with `add_root`'s stop on the path of its reserve call: the run reaches 3677, or it is at the
+entry of that call with the cases of `reserve_stop`, a block going on to 3677. Both are cases of `ood_entry_gen`.
 -/
 
 namespace ProverAsm.Commit.X64.Ood.Entry
@@ -29,7 +35,7 @@ namespace ProverAsm.Commit.X64.Ood.Entry
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Commit.X64.Ood
-open ProverAsm.Statement.TranscriptTier (VecHdr AddRootSpec addRootStack rootObserved duplexStack)
+open ProverAsm.Statement.TranscriptTier (VecHdr AddRootSpec AddRootPost AddRootPre addRootStack rootObserved duplexStack DuplexSpec)
 open ProverAsm.Transcript.X64Tier.SampleVec (frameSize)
 open ProverX64V3Clmul.Mle.EvalPar (claimStack closedStack)
 open LeanVM.Protocol (Digest256)
@@ -127,13 +133,24 @@ theorem ood_entryIn {rt' : Runtime} {Stp : MachineState → Prop} {Cap : Nat →
     hdat.step (fun i hi => hframe 2720 168 (by decide) (by decide) _
       (ProverAsm.Transcript.X64Tier.inRange_add _ hi)) fun r h0 hr _ => hmade r h0 hr⟩
 
-/-- **The producer of `OodPre`**: from `commit_keeping`'s stop to `ood_sample`'s start. -/
-theorem ood_entry (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hAR : AddRootSpec rt Sx)
+/-- The goal of `ood_entry`: 3677 with `OodPre`. -/
+abbrev OodAt (k : Nat) (rt : Runtime) (S T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (msg : List K)
+    (sponge : Sponge) (proof : List UInt8) (m0 : MachineData) (s : MachineState) : Prop :=
+  s.pc = Host.addrOf (k + 3677) ∧ AtOod rt S T pool wp cell sc msg sponge proof m0 s.data
+
+/-- **The producer of `OodPre`, with `add_root`'s part abstract**: `fin` is given `add_root`'s precondition at its entry
+and what its return gives (`hQ`: 3677 with `OodPre`), and says how the run goes from there. -/
+theorem ood_entry_gen {R : MachineState → Prop} (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
     (hSx : addRootStack Sx + 8 ≤ S) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
-    (hq : CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 m1) (hdf : m1.df = false) :
-    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3677) ∧
-      AtOod rt S T pool wp cell sc msg sponge proof m0 s.data) ∨ AtStop s) ⟨m1, Host.addrOf (k + 3673)⟩ := by
+    (hq : CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 m1) (hdf : m1.df = false)
+    (fin : ∀ (σ1 : RtState) (m2 : MachineData),
+      AddRootPre rt Sx σ1 sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ (commitRoot m0 msg) m2 →
+      (∀ s : MachineState, (s.pc = retOf m2 ∧ rspOf s.data = rspOf m2 + 8#64 ∧
+        AddRootPost rt Sx σ1 sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ (commitRoot m0 msg) m2 s.data) →
+        OodAt k rt S T pool wp cell sc msg sponge proof m0 s) →
+      Eventually (step1 Host.exe) R ⟨m2, Kraken.Labels.label! ProverAsm.Statement.TranscriptTier.addRootSym⟩) :
+    Eventually (step1 Host.exe) R ⟨m1, Host.addrOf (k + 3673)⟩ := by
   have hS : 8 ≤ S := by omega
   have hRt := h.2.2.2.1
   obtain ⟨σ1, lines, c, ⟨hbp, h13, h14⟩, ⟨w120, w160⟩, hroot⟩ := left_of_post hq
@@ -148,8 +165,9 @@ theorem ood_entry (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) 
       (ProverAsm.Transcript.X64Tier.inRange_add _ hi : Fragment.InFrag m0 2888 _)).1 (.inl hr)).1
   have a : AtCall m0 m1 m2 := ⟨hrsp.trans hfb, hrdi.trans (hfa _), hrsi.trans (hfa _), hdf2.trans hdf, hk,
     by rwa [hfb] at hs⟩
-  refine (hAR σ1 sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ (commitRoot m0 msg) m2 (root_pre h hSx e c a hroot)).mono
-    fun s hs => hs.imp_left fun ⟨hpc, hrsp3, hpost⟩ => ⟨hpc.trans hret, ?_⟩
+  refine fin σ1 m2 (root_pre h hSx e c a hroot) ?_
+  intro s ⟨hpc, hrsp3, hpost⟩
+  refine ⟨hpc.trans hret, ?_⟩
   obtain ⟨σ2, pv', haft, hps, hdf3, hcs, hframe, -⟩ := root_after h hSx e c a hrsp3 hpost
   -- a frame word that neither the commitment nor `add_root` writes, and one that the commitment leaves
   have hword : ∀ o v, o + 8 ≤ 2888 → (o + 8 ≤ 960 ∨ 1248 ≤ o) → WordAt m1.dmem (frameAt m0 o) 8 v →
@@ -172,6 +190,49 @@ theorem ood_entry (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) 
     (hkeep 136 (by decide) (by decide) fun s hs => (commitSlots_ok s hs).2.2.1)
     (hword 120 _ (by decide) (by decide) w120) (hword 160 _ (by decide) (by decide) w160)
     (rootObserved_ground e.ground _) hps (root_inTask h hSx e c a hpost (c.inTask hS h e))⟩
+
+/-- **The producer of `OodPre`**: from `commit_keeping`'s stop to `ood_sample`'s start. -/
+theorem ood_entry (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hAR : AddRootSpec rt Sx)
+    (hSx : addRootStack Sx + 8 ≤ S) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
+    (hq : CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 m1) (hdf : m1.df = false) :
+    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3677) ∧
+      AtOod rt S T pool wp cell sc msg sponge proof m0 s.data) ∨ AtStop s) ⟨m1, Host.addrOf (k + 3673)⟩ :=
+  ood_entry_gen hp hSx h e hq hdf fun σ1 m2 pre hQ =>
+    (hAR σ1 sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ (commitRoot m0 msg) m2 pre).mono fun s hs => hs.imp_left (hQ s)
+
+/-- The run is at the entry of the reserve that `add_root` (placed at `ka`) calls, RDX `32`. -/
+def AtRootReserve (kr ka : Nat) (s : MachineState) : Prop :=
+  s.pc = Host.addrOf kr ∧ reg s.data .rdx = 32#64 ∧ retOf s.data = Host.addrOf (ka + 77)
+
+/-- **The producer of `OodPre`, with `add_root`'s stop on the path of its reserve call**: from `commit_keeping`'s stop,
+the machine reaches 3677 with `OodPre`, or is at the entry of `add_root`'s reserve call with the arms of `reserve_stop`
+(`HandoffN`, one reserve call), the block arm going on to 3677. `add_root`'s contract is its stop-told-apart form
+(`add_root_stop_spec`: `DuplexSpec`, the allocator's contracts at `Sr`, `Sr + 80 ≤ Sx`, the placements). -/
+theorem ood_entry_stop {ka kr kf Sr : Nat}
+    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
+    (hpa : Placed ProverX64V3Clmul.Transcript.ProverStateAddRoot.code ka)
+    (hpr : Placed ProverX64V3Clmul.Runtime.ReserveFiatShamir.code kr)
+    (hpf : Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kf)
+    (hD : DuplexSpec) (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hSr : Sr + 80 ≤ Sx)
+    (hSx : addRootStack Sx + 8 ≤ S) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
+    (hq : CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 m1) (hdf : m1.df = false) :
+    Eventually (step1 Host.exe) (ProverAsm.Runtime.X64.ReserveStop.HandoffN kr kf (AtRootReserve kr ka)
+      (OodAt k rt S T pool wp cell sc msg sponge proof m0) 1) ⟨m1, Host.addrOf (k + 3673)⟩ :=
+  ood_entry_gen hp hSx h e hq hdf fun σ1 m2 pre hQ => by
+    have hst := ProverAsm.Transcript.X64Tier.AddRoot.add_root_stop_spec_x hpa hpr hpf rt Sx hD hmal hre hSr σ1
+      sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ (commitRoot m0 msg) m2 pre
+    rw [show Kraken.Labels.label! ProverAsm.Statement.TranscriptTier.addRootSym = Host.addrOf ka from
+      hpa.label (j := 0) rfl]
+    refine hst.mono ?_
+    intro s hs
+    rcases hs with r | ⟨h1, h2, h3, h4, h5, h6⟩
+    · exact ProverAsm.Runtime.X64.ReserveStop.HandoffN.of_q (hQ s r) 1
+    · have hc' : ProverAsm.Runtime.X64.ReserveStop.ReserveCases kr kf _
+          (OodAt k rt S T pool wp cell sc msg sponge proof m0) s :=
+        ProverAsm.Runtime.X64.ReserveStop.ReserveCases.bind (hc := h6) (fun r hr => .done _ (hQ r hr))
+      exact Or.inr ⟨⟨h1, h3, h2⟩, _, h5.2.2.1, hc'⟩
 
 /-- **`ood_entry` with the commitment's data and the hole held** (`CommitEnd`, `AddRootSpecH`, `AtOodHeld`): the only
 stop is a failed allocation, if the proof is short. -/
@@ -301,7 +362,9 @@ end
 end
 
 #guard_axioms ood_entryIn
+#guard_axioms ood_entry_gen
 #guard_axioms ood_entry
+#guard_axioms ood_entry_stop
 #guard_axioms ood_entry_held
 #guard_axioms parFits_of
 #guard_axioms entry_ood
