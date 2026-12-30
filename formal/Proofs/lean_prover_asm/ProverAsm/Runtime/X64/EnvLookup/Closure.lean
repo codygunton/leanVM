@@ -7,11 +7,14 @@ import ProverAsm.Runtime.X64.Reserve
 import ProverAsm.Heavy
 
 /-!
-# `getenv`'s closure at the key `DBG_PROF`
+# `getenv`'s closure at a variable that is not set
 
 With `ENV_LOCK` free at the entry its word goes `0`, `1`, `0`: the first exchange succeeds and the release finds no waiter, so the run calls
-neither `read_contended` nor `wake_writer_or_readers`. The C library's `getenv` returns `0` (`GetenvDbgProfSpec`), so the run calls neither
-`strlen` nor `malloc`, and the closure stores the tag "no value", `2 ^ 64 - 1`, at the start of its result. `closure_spec` is its contract.
+neither `read_contended` nor `wake_writer_or_readers`. The C library's `getenv` returns `0` (`GetenvUnsetSpec`), so the run calls neither
+`strlen` nor `malloc`, and the closure stores the tag "no value", `2 ^ 64 - 1`, at the start of its result. `closure_spec_at` is its contract
+at any variable, `closure_spec` at `DBG_PROF`, from `GetenvDbgProfSpec`.
+
+**Open**: `GetenvUnsetSpec` at a variable other than `DBG_PROF`. It is a premise about the process's environment.
 -/
 
 namespace ProverAsm.Runtime.X64.EnvLookup.Closure
@@ -27,9 +30,19 @@ set_option Elab.async false
 /-- `std::sys::env::unix::getenv::{closure#0}`. -/
 def label : Label := "_RNCNvNtNtNtCs8ZKwes1zzDd_3std3sys3env4unix6getenv0B9_"
 
+/-- **The variable whose name and a zero byte are `ks` is not set**: the C library's `getenv` at these bytes returns `0`. The key is off the
+runtime's memory and the call's stack. Memory changes on the scratch stack and in the runtime's memory only; the live blocks are the same, and
+the hole is left alone. `GetenvDbgProfSpec` is the case of `DBG_PROF`. -/
+def GetenvUnsetSpec [Host] (ks : List UInt8) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ, Spec (Kraken.label! "getenv")
+    (fun m ↦ RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ BytesAt m.dmem (reg m .rdi) ks ∧ NoWrap (reg m .rdi) ks.length ∧
+      ∀ i < ks.length, ¬ σ.own (reg m .rdi + BitVec.ofNat 64 i) ∧ ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i))
+    (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧ HoleKept m m') ∧
+      m'.df = false ∧ reg m' .rax = 0)
+
 /-- **The closure's entry**: `out` (RDI, 24 bytes), `ENV_LOCK`, free, and `getenv`'s GOT slot are pairwise apart blocks of the caller's or the
-image's; at RSI the key `DBG_PROF` and a zero byte, off the lock. -/
-structure Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop where
+image's; at RSI the bytes `ks`, the variable's name and a zero byte, off the lock. -/
+structure PreAt [Kraken.Labels] (ks : List UInt8) (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop where
   rtp : RtPre rt S σ m
   df : m.df = false
   align : (rspOf m).toNat % 16 = 8
@@ -43,10 +56,13 @@ structure Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : Machi
   outLock : Apart (reg m .rdi) 24 (addrOf envLockLabel) 12
   outSlot : Apart (reg m .rdi) 24 (gotAddr "getenv") 8
   lockSlot : Apart (addrOf envLockLabel) 12 (gotAddr "getenv") 8
-  key : BytesAt m.dmem (reg m .rsi) (dbgProfKey ++ [0])
-  keyNw : NoWrap (reg m .rsi) 9
-  keyOff : ∀ i < 9, ¬ σ.own (reg m .rsi + BitVec.ofNat 64 i) ∧ ¬ scratchRet m S (reg m .rsi + BitVec.ofNat 64 i) ∧
+  key : BytesAt m.dmem (reg m .rsi) ks
+  keyNw : NoWrap (reg m .rsi) ks.length
+  keyOff : ∀ i < ks.length, ¬ σ.own (reg m .rsi + BitVec.ofNat 64 i) ∧ ¬ scratchRet m S (reg m .rsi + BitVec.ofNat 64 i) ∧
     ¬ InRange (addrOf envLockLabel) 12 (reg m .rsi + BitVec.ofNat 64 i)
+
+/-- The closure's entry at the key `DBG_PROF`. -/
+abbrev Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop := PreAt (dbgProfKey ++ [0]) rt S σ m
 
 /-- The blocks of the cuts. -/
 def blks [Kraken.Labels] (m : MachineData) : List (BitVec 64 × Nat) :=
@@ -64,9 +80,9 @@ end
 public section
 
 section
-variable [Host] {rt : Runtime} {k S S0 : Nat} {σ : RtState} {m : MachineData}
+variable [Host] {rt : Runtime} {k S S0 : Nat} {σ : RtState} {m : MachineData} {ks : List UInt8}
 
-theorem Pre.regs (h : Pre rt S σ m) (hS : 48 ≤ S) : RtRs S 48 σ m (frameL 48 m (blks m)) [3] := by
+theorem PreAt.regs (h : PreAt ks rt S σ m) (hS : 48 ≤ S) : RtRs S 48 σ m (frameL 48 m (blks m)) [3] := by
   refine .of h.rtp hS (fun b hb ↦ ?_) (fun r b hb hr ↦ ?_) ?_
   · simp only [blks, List.mem_cons, List.not_mem_nil, or_false] at hb
     rcases hb with rfl | rfl | rfl
@@ -97,7 +113,7 @@ theorem post_regions {Out : BitVec 64 → Prop} {P : (Nat → BitVec 64) → Mac
   rfl
 
 /-- **The entry.** -/
-theorem Pre.entry_at (h : Pre rt S σ m) (hS : 48 ≤ S) :
+theorem PreAt.entry_at (h : PreAt ks rt S σ m) (hS : 48 ≤ S) :
     At2 k m 48 (RtOut σ S 48 m) NoH entry (fun _ d ↦ d = m) (g0 m) ⟨m, Host.addrOf k⟩ (rtRel σ.own) := by
   have hO := h.regs hS
   have hreg := entry_regions m
@@ -114,7 +130,7 @@ theorem Pre.entry_at (h : Pre rt S σ m) (hS : 48 ≤ S) :
     rfl
 
 /-- **From `getenv`'s return to the closure's.** -/
-theorem post_ret (hp : NativeRustcX64.Placed code k) (h : Pre rt S σ m) (hS : 48 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+theorem post_ret (hp : NativeRustcX64.Placed code k) (h : PreAt ks rt S σ m) (hS : 48 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m 48 (RtOut σ S 48 m) NoH post (PostP rt σ m) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       ∃ σ', RtBack rt S σ σ' (InRange (reg m .rdi) 8) m st'.data ∧
@@ -159,10 +175,10 @@ theorem post_ret (hp : NativeRustcX64.Placed code k) (h : Pre rt S σ m) (hS : 4
     simp [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, ext, Width.bits] at hc
     exact absurd h20 hc
 
-/-- **The closure of `getenv` at the key `DBG_PROF`**, for a C library whose `getenv` returns `0` there: it stores "no value" in the first 8
-bytes of `out`, gives `ENV_LOCK` back as it was, and hands out nothing. -/
-theorem closure_spec (hp : NativeRustcX64.Placed code k) (hge : GetenvDbgProfSpec rt S0) (hS : S0 + 48 ≤ S) (σ : RtState) :
-    Spec (Kraken.label! label) (Pre rt S σ) (fun m m' ↦ ∃ σ', RtBack rt S σ σ' (InRange (reg m .rdi) 8) m m' ∧
+/-- **The closure of `getenv` at a variable that is not set**: it stores "no value" in the first 8 bytes of `out`, gives `ENV_LOCK` back as it
+was, and hands out nothing. -/
+theorem closure_spec_at (hp : NativeRustcX64.Placed code k) (hge : GetenvUnsetSpec ks rt S0) (hS : S0 + 48 ≤ S) (σ : RtState) :
+    Spec (Kraken.label! label) (PreAt ks rt S σ) (fun m m' ↦ ∃ σ', RtBack rt S σ σ' (InRange (reg m .rdi) 8) m m' ∧
       ∀ i < 8, m'.dmem.get? (reg m .rdi + BitVec.ofNat 64 i) = some (byteOf 18446744073709551615#64 i)) := by
   intro m h
   rw [show Kraken.label! label = Host.addrOf k from hp.label (j := 0) rfl]
@@ -179,7 +195,7 @@ theorem closure_spec (hp : NativeRustcX64.Placed code k) (hge : GetenvDbgProfSpe
     (by decide +kernel) (by decide)
   have hk : KeptRel (rtRel σ.own) m.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hrt := hnow.pre h.rtp hS hsp hk
-  have hkey : ∀ i < 9, st1.data.dmem.get? (reg m .rsi + BitVec.ofNat 64 i) = m.dmem.get? (reg m .rsi + BitVec.ofNat 64 i) := fun i hi ↦ by
+  have hkey : ∀ i < ks.length, st1.data.dmem.get? (reg m .rsi + BitVec.ofNat 64 i) = m.dmem.get? (reg m .rsi + BitVec.ofNat 64 i) := fun i hi ↦ by
     refine keep_blk h.rtp hS48 hA hreg hm (lim := [(0, 0, 48), (2, 0, 4)]) (by decide +kernel) (by decide)
       ⟨by rw [h.key i hi]; rfl, (h.keyOff i hi).1, (h.keyOff i hi).2.1⟩ fun p hp' r b e hb q1 q2 ↦ (h.keyOff i hi).2.2 ?_
     simp only [entry, Cut2.entry, Cut.entry, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hp'
@@ -205,10 +221,18 @@ theorem closure_spec (hp : NativeRustcX64.Placed code k) (hge : GetenvDbgProfSpe
     rw [← hrax]
     simp [gC, NativeRustcX64.reg]
 
-end
+/-- **The closure of `getenv` at the key `DBG_PROF`**, for a C library whose `getenv` returns `0` there: it stores "no value" in the first 8
+bytes of `out`, gives `ENV_LOCK` back as it was, and hands out nothing. -/
+theorem closure_spec (hp : NativeRustcX64.Placed code k) (hge : GetenvDbgProfSpec rt S0) (hS : S0 + 48 ≤ S) (σ : RtState) :
+    Spec (Kraken.label! label) (Pre rt S σ) (fun m m' ↦ ∃ σ', RtBack rt S σ σ' (InRange (reg m .rdi) 8) m m' ∧
+      ∀ i < 8, m'.dmem.get? (reg m .rdi + BitVec.ofNat 64 i) = some (byteOf 18446744073709551615#64 i)) :=
+  closure_spec_at hp hge hS σ
 
 end
 
+end
+
+#guard_axioms closure_spec_at
 #guard_axioms closure_spec
 
 end ProverAsm.Runtime.X64.EnvLookup.Closure
