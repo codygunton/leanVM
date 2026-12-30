@@ -55,8 +55,8 @@ theorem PassesOn.pass (h : PassesOn (fun _ ↦ False) off End L k c s D) {st : M
     | 0, .first => exact ⟨c, st, hst, hf⟩
     | n + 1, hn =>
       obtain ⟨y, w, h1, h2, h3⟩ := hn.front
-      obtain ⟨-, q, hq, h⟩ := h
-      rcases h with h | ⟨h, -⟩ | ⟨y', w', a1, a2, a3, a4⟩ | ⟨t, yp, p, m, -, j, -, h⟩
+      obtain ⟨D', q, hq, h⟩ := PassStep.exit h
+      rcases h with (h | ⟨h, -⟩ | ⟨y', w', a1, a2, a3, a4⟩) | ⟨t, yp, p, m, -, j, -, h⟩
       · exact h.elim
       · exact absurd h2 (h.last _ _ h1)
       · cases Walk.det h1 a1

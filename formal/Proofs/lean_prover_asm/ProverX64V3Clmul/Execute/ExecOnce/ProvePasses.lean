@@ -15,12 +15,11 @@ import ProverAsm.Heavy
 # One run of Prove on one path, with every pass of `segments::run` (x86-64)
 
 `prove_steps` names the first dispatch of `segments::run` only. **`prove_passes`** has every pass of its loop, in the order of the model's passes, between the call of `segments::run` at the seed and
-the return of the first call of `execute_once` (`CallsOn`, `HeadsOn`): each head of the loop; from it the launch, the join and `finish`'s entry of the pass's dispatch, or the next head with no
-dispatch; and the epilogue after the last pass, or after a dispatch whose segments or merge fail. The number of passes is finite, by the steps of the run. All that comes before and after is as in
-`prove_steps`.
+the return of the first call of `execute_once` (`CallsOn`, `HeadsOn`): each head of the loop; from it the pass's calls of `walk::<Mem>` in their order (to the first mark, then to iterations 1 to
+5); then the launch, the join and `finish`'s entry of the pass's dispatch, or the next head with no dispatch; and the epilogue after the last pass, or after a dispatch whose segments or merge fail.
+The number of passes is finite, by the steps of the run. All that comes before and after is as in `prove_steps`.
 
-**Not said.** That no such state came before the one that is named; the walks inside a pass, but the first, whose place against the pass's launch is open; the fills' contracts are at the runtime that
-owns the hole's unmapped bytes (`BuildInCuts`).
+**Not said.** That no such state came before the one that is named; the returns of a pass's walks; the fills' contracts are at the runtime that owns the hole's unmapped bytes (`BuildInCuts`).
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
