@@ -198,7 +198,7 @@ theorem prove_to_walk_ends {Et Ep : MachineState → Prop} (hN : SetupsEnd Et Ep
         rw [List.map_map]
         exact fun b hb ↦ List.mem_map.2 ⟨b, hb, rfl⟩) (fun f hf ↦ by
         obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hf
-        exact c2.walk b hb) B.df hx
+        exact c2.walk b hb) hx
     obtain ⟨d, pc⟩ := st
     cases seg with
     | false =>

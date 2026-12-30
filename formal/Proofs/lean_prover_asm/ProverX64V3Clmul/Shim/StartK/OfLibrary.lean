@@ -37,7 +37,7 @@ theorem startSpec_of_library (hl : ListPlaced) (B : ProveLibrary rt S Sw So tb c
   have h2 : fsz = 976 := rfl
   obtain ⟨_, hps⟩ := hl (ProverX64V3Clmul.Prove.LeanvmProverPinStart.entryLabel, ProverX64V3Clmul.Prove.LeanvmProverPinStart.code)
     (List.mem_flatten.mpr ⟨proveFns, List.mem_of_getElem? (i := 9) rfl, List.mem_of_getElem? (i := 8) rfl⟩)
-  have h := start_spec_of_contracts hps (hps.label (j := 0) rfl) (startPlaced_of_list hl) B.df B.contracts hT0 (by omega) hrk
+  have h := start_spec_of_contracts hps (hps.label (j := 0) rfl) (startPlaced_of_list hl) B.contracts hT0 (by omega) hrk
   rwa [Nat.sub_add_cancel (by omega)] at h
 
 end

@@ -20,7 +20,7 @@ import ProverAsm.Heavy
 `StartSpecAlloc` ends in a return with the program or a status, or in a failed allocation, which is no capacity overflow. Its precondition is `StartPreK`, which holds of the state at each call.
 
 **Open**, premises of `start_spec_of_contracts`: `RandomStateSpec`, the contract of `RandomState::new`'s keys, which no theorem gives; the placed code, the runtime's contracts,
-`DfKept`, and that `TABLES` is not at address `0`.
+and that `TABLES` is not at address `0`.
 -/
 
 namespace ProverX64V3Clmul.Shim.StartK
@@ -48,9 +48,9 @@ theorem start_spec {H : Hasher} (hps : Placed ProverX64V3Clmul.Prove.LeanvmProve
 
 /-- **`start`'s contract** from the placed code and the runtime's contracts. -/
 theorem start_spec_of_contracts (hps : Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k) (hl : Kraken.label! startLabel = Host.addrOf k) (hp : StartPlaced)
-    (hdk : DfKept) (h : RuntimeContracts rt S0 Sw tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) (hS : S0 + 10608 ≤ S)
+    (h : RuntimeContracts rt S0 Sw tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) (hS : S0 + 10608 ≤ S)
     (hrk : RandomStateSpec rt S SM tb) : StartSpecAlloc shimRepr rt (S + fsz) SM tb :=
-  start_spec hps hl (startCallees_of_contracts hp hdk h hT0 hS hrk) (by omega)
+  start_spec hps hl (startCallees_of_contracts hp h hT0 hS hrk) (by omega)
 
 end
 

@@ -246,7 +246,7 @@ theorem back_seg_fault_tight {L : Prop} {Block : Type} {e : ExecError} {m1 : Pro
       (program.decoded.compiled program.decoded.hints) program.decoded.witness wb x.prog x.input.word0 x.input.word1 rt S T (HeapByte Z σ0 m0)
       (fun R bl ↦ CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t st.data R bl ∧
         TightAt R (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams st.data) true r Hq t st)
-    (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame) (hdk : DfKept)
+    (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame)
     (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km)
     (hseg : SegRunInAnd (fun d a b ↦ L → WalkMem.LanesOnErr d a b) Stp (onceVocab tb cell off σs ms w0).whole rt S (HeapByte Z σ0 m0)
       fun plan T s r t m1 R bl ↦ plan = (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 ∧ s = seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1 ∧ NoWrap (reg m1 .rsi) 48 ∧
@@ -293,12 +293,12 @@ theorem back_seg_fault_tight {L : Prop} {Block : Type} {e : ExecError} {m1 : Pro
       have hv2 := hv'
       rw [hd.r8] at hv2
       exact hv2
-    exact (seg_post_err (Block := Block) (Rel := faultRunAny e) (whole_stable _) h hm2 hs2 rfl hpl he hlv hlb hC hfree hfs hSf hdk hkr hkm
+    exact (seg_post_err (Block := Block) (Rel := faultRunAny e) (whole_stable _) h hm2 hs2 rfl hpl he hlv hlb hC hfree hfs hSf hkr hkm
       (fun _ ↦ False.elim) hA hm hd hrt hb hB hN hrest h1 hla h3 h4 rfl hstep hpc2 hsp2 hMf hv' htk hae hie hal fun _ ↦ .inr rfl).mono fun _ ⟨a1, a2, a3⟩ ↦ .inl ⟨a1, a2, post_fault a3⟩
   · -- `Ok(false)`
     obtain ⟨rfl, ⟨z, es', hz⟩, ht0, ht1⟩ := hres
     rw [List.append_nil] at hstep
-    exact (seg_post_none (Block := Block) (Rel := faultRunAny e) (whole_stable _) h hm2 hs2 rfl hpl he hlv hlb hC hfree hfs hSf hdk hkr hkm
+    exact (seg_post_none (Block := Block) (Rel := faultRunAny e) (whole_stable _) h hm2 hs2 rfl hpl he hlv hlb hC hfree hfs hSf hkr hkm
       (fun _ ↦ False.elim) hA hm hd hrt hb hB hN hrest h1 hla h3 h4 rfl hstep hpc2 hsp2 (heldRows_fixed _) hz ⟨ht0, ht1⟩ (.inl ⟨rfl, rfl⟩)).mono fun _ ⟨a1, a2, a3⟩ ↦ .inl ⟨a1, a2, post_fault a3⟩
   · -- `Ok(true)` is not possible
     obtain ⟨-, ⟨rows, hrows, -⟩, -⟩ := hres
@@ -321,7 +321,7 @@ theorem back_seg_fault {L : Prop} {Block : Type} {e : ExecError} {m1 : ProverAsm
       (program.decoded.compiled program.decoded.hints) program.decoded.witness wb x.prog x.input.word0 x.input.word1 rt S T (HeapByte Z σ0 m0)
       (fun R bl ↦ CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t st.data R bl ∧
         TightAt R (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams st.data) true r Hq t st)
-    (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame) (hdk : DfKept)
+    (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame)
     (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km)
     (hseg : SegRunInAnd (fun d a b ↦ L → WalkMem.LanesOnErr d a b) Stp (onceVocab tb cell off σs ms w0).whole rt S (HeapByte Z σ0 m0)
       fun plan T s r t m1 R bl ↦ plan = (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 ∧ s = seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1 ∧ NoWrap (reg m1 .rsi) 48 ∧
@@ -329,7 +329,7 @@ theorem back_seg_fault {L : Prop} {Block : Type} {e : ExecError} {m1 : ProverAsm
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       ExecuteOncePost (onceVocab tb cell off σs ms w0).whole (faultRun e) (faultRepr Block) rt (S + segRunFrame + frameSize) σ H program true
         m st'.data) ∨ Stp st' ∨ (¬ L ∧ LostAt k e m st')) st :=
-  back_seg_fault_tight hpl h hsp hv hO hP hC hf hout htop h2 hlv hlb b1 hc hfree hfs hSf hdk hkr hkm
+  back_seg_fault_tight hpl h hsp hv hO hP hC hf hout htop h2 hlv hlb b1 hc hfree hfs hSf hkr hkm
     (fun R r H plan prog T s bl t m ⟨a, ⟨b1, b2, b3, b4, _⟩, c⟩ ↦ hseg R r H plan prog T s bl t m ⟨a, ⟨b1, b2, b3, b4⟩, c⟩)
 
 /-- **From the call of `walk::<Mem>` to `execute_once`'s return**, for a run that fails. The premises are `back_seg_fault`'s, with `hwalk`, the contract of the walk,
@@ -346,7 +346,7 @@ theorem back_walk_fault {L : Prop} {Dw : (BitVec 64 → Prop) → List Region �
     (hc : RealCall k (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w })
       (program.decoded.compiled program.decoded.hints) program.decoded.witness wb x.prog x.input.word0 x.input.word1 rt S T (HeapByte Z σ0 m0)
       Dw false r Hq t st)
-    (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame) (hdk : DfKept)
+    (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame)
     (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km) (hwalk : ∀ R, WalkMemInFew (fun d a b ↦ L → WalkMem.LanesOnErr d a b) Stp R rt (S + 2448) (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
@@ -398,7 +398,7 @@ theorem back_walk_fault {L : Prop} {Dw : (BitVec 64 → Prop) → List Region �
     rw [hsp2, hd.rsp, BitVec.add_assoc]
     exact hie
   obtain ⟨Hq', hback⟩ := onceBack_hist (whole_stable _) h hm2 rfl he hlv hd hrt hb h1 hla h3 h4 rfl hstep
-  exact (run_post_err (Block := Block) (Rel := faultRunAny e) (whole_stable _) h hm2 hs2 rfl hpl he hlb (xOff_pre h) (xRegs_pre h hC) hfree hfs hSf hdk hkr hkm
+  exact (run_post_err (Block := Block) (Rel := faultRunAny e) (whole_stable _) h hm2 hs2 rfl hpl he hlb (xOff_pre h) (xRegs_pre h hC) hfree hfs hSf hkr hkm
     site_walk (.inr rfl) rfl (fun _ ↦ False.elim) hA hm hd hrt hb hB hN hrest ⟨H1, h1, hla, h3, h4⟩ hla hback hpc2 hsp2 ⟨T, hstep.topo⟩ hMf hv' htk hae hie hal fun _ ↦ .inr rfl).mono
       fun _ ⟨a1, a2, a3⟩ ↦ .inl ⟨a1, a2, post_fault a3⟩
 
@@ -452,8 +452,8 @@ theorem once_known_fault_tight {Ln : Prop} {Block : Type} {n St Sp Sd : Nat} {e 
   rcases hst with hst | ⟨w, T, r, t, Hq, hout, hT, b1, -, h2, hlv, hlb, hc⟩
   · exact .done _ (.inr (.inl hst))
   cases seg with
-  | true => exact back_seg_fault_tight hpl h hsp hv hO hP hLab hf hout htop h2 hlv hlb b1 hc hfree hfs hSf hdk hkr hkm hseg
-  | false => exact back_walk_fault hpl h hsp hv hO hP hLab hf hout htop hT h2 hlv hlb b1 hc hfree hfs hSf hdk hkr hkm hwalk
+  | true => exact back_seg_fault_tight hpl h hsp hv hO hP hLab hf hout htop h2 hlv hlb b1 hc hfree hfs hSf hkr hkm hseg
+  | false => exact back_walk_fault hpl h hsp hv hO hP hLab hf hout htop hT h2 hlv hlb b1 hc hfree hfs hSf hkr hkm hwalk
 
 /-- **A call of `execute_once` on the input of a run that fails**: from the entry it returns with the error, or with `None` if it has segments; or it ends in `Stp`, or without the clause `Ln`
 of the interpreters' contracts in `LostAt`. `hal`: `Stp` has each allocation failure's entry. The premises are `seed_run`'s, those of the code past the call, and the contracts of the two interpreters (`hseg`, `hwalk`). -/

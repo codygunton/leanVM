@@ -151,7 +151,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {cap0 p lenBV 
 /-- **A `BitFold`'s drop**, from its first vector's test (`b4`) to the move to the next (`b3`):
 each vector's buffer whose capacity is not zero. -/
 theorem slot_spec (V : ElemPre rt S σ cap0 p lenBV nOut es m0) (P : Pushed L rt S σ p m0 mp)
-    (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) {i : Nat} {st : MachineState}
+    (hp : Placed code k) (hfree : FreeSpec rt S) {i : Nat} {st : MachineState}
     (B : Body L rt S σ p p lenBV.toNat (fun i ↦ (es i).blocks) m0 mp i (upTo (fun i ↦ (es i).blocks) i) st)
     (hpc : st.pc = Host.addrOf (k + b4Offset)) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b3Offset) ∧
@@ -172,7 +172,7 @@ theorem slot_spec (V : ElemPre rt S σ cap0 p lenBV nOut es m0) (P : Pushed L rt
   have hk7 : b7.IsInfixAt Host.prog (k + b7Offset) := b7_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hk8 : b8.IsInfixAt Host.prog (k + b8Offset) := b8_in_code.trans hp.1 (List.cons_ne_nil _ _)
   -- `b4`, `b5`: the tables' vector.
-  refine Eventually.bind (vec_phase V' P hL hdk hfree hk4 (q4_exit ▸ q4.run)
+  refine Eventually.bind (vec_phase V' P hL hfree hk4 (q4_exit ▸ q4.run)
     (V'.wf_h hL hil (B.toTail.kept P) B.pfx 0) (B.match_h 0) rfl q4_mem q4_loop
     (cap_test (B.load_slot V' P hL (o := 0) (by decide) hc0 rfl rfl)) (by rw [Nat.add_assoc, b4_next])
     hk5 (q5_exit ▸ q5.run) q5_mem q5_regs.1 q5_keeps q5_regs.2 (by decide) hb0 B hpc
@@ -182,7 +182,7 @@ theorem slot_spec (V : ElemPre rt S σ cap0 p lenBV nOut es m0) (P : Pushed L rt
     (fun h ↦ by rw [h.2, hp.label label_4_at, label_4_eq])
     (fun h ↦ by rw [h.2, Nat.add_assoc, b5_next])
   -- `b6`, `b7`: the nibbles' vector, then `b8` back to the move on.
-  refine Eventually.bind (vec_phase V' P hL hdk hfree hk6 (q6_exit ▸ q6.run)
+  refine Eventually.bind (vec_phase V' P hL hfree hk6 (q6_exit ▸ q6.run)
     (V'.wf_h hL hil (B1.toTail.kept P) B1.pfx 0) (B1.match_h 0) rfl q6_mem q6_loop
     (cap_test (B1.load_slot V' P hL (o := 24) (by decide) hc1 rfl rfl)) (by rw [Nat.add_assoc, b6_next])
     hk7 (q7_exit ▸ q7.run) q7_mem q7_regs.1 q7_keeps q7_regs.2 (by decide) hb1 B1 hpc1
@@ -194,18 +194,18 @@ theorem slot_spec (V : ElemPre rt S σ cap0 p lenBV nOut es m0) (P : Pushed L rt
   · refine .done _ ⟨?_, B2'⟩
     rw [h, hp.label label_6_at, label_6_eq]
   · rw [Nat.add_assoc, b7_next] at h
-    refine B2'.jump hdk hk8 (q8_exit ▸ q8.run) (V'.wf_h hL hil (B2'.toTail.kept P) B2'.pfx 0) (B2'.match_h 0) rfl
+    refine B2'.jump hk8 (q8_exit ▸ q8.run) (V'.wf_h hL hil (B2'.toTail.kept P) B2'.pfx 0) (B2'.match_h 0) rfl
       q8_mem q8_loop h fun st3 B3 hpc3 ↦ .done _ ⟨?_, B3⟩
     rw [hpc3, hp.label label_6_at, label_6_eq]
 
 /-- **The end** (`b9`): the buffer freed by a tail call (`b9`) if its capacity is not zero, else
 the return (`b10`). -/
 theorem tail (V : ElemPre rt S σ cap0 p lenBV nOut es m0) (P : Pushed L rt S σ p m0 mp)
-    (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) {st : MachineState}
+    (hp : Placed code k) (hfree : FreeSpec rt S) {st : MachineState}
     (T : Tail L rt S σ p m0 mp (upTo (fun i ↦ (es i).blocks) lenBV.toNat) st)
     (hpc : st.pc = Host.addrOf (k + b9Offset)) :
     Eventually (step1 Host.exe) (Done L rt S σ cap0 p lenBV.toNat nOut (fun i ↦ (es i).blocks) m0) st :=
-  tail_spec V.toPre P l_ok hdk hfree (b9_in_code.trans hp.1 (List.cons_ne_nil _ _)) (q9_exit ▸ q9.run)
+  tail_spec V.toPre P l_ok hfree (b9_in_code.trans hp.1 (List.cons_ne_nil _ _)) (q9_exit ▸ q9.run)
     q9_mem q9_regs (by rw [hp.label label_8_at, label_8_eq])
     (by rw [Nat.add_assoc, b9_next]; exact b10_in_code.trans hp.1 (List.cons_ne_nil _ _))
     (q10_exit ▸ q10.run) q10_mem q10_regs.1 q10_regs.2.1 q10_regs.2.2.1 q10_regs.2.2.2
@@ -214,7 +214,7 @@ theorem tail (V : ElemPre rt S σ cap0 p lenBV nOut es m0) (P : Pushed L rt S σ
     q11_regs.2.2 T hpc
 
 /-- **The drop of a `Vec<BitFold>` meets its contract**, using `free`'s (`FreeSpec`). -/
-theorem drop_vec_spec (hp : Placed code k) (hdk : DfKept)
+theorem drop_vec_spec (hp : Placed code k)
     (hfree : FreeSpec rt S) (σ : RtState) (cap0 p lenBV : BitVec 64) (nOut : Nat) (es : Nat → ElemV) :
     Spec (Kraken.label! entryLabel) (ElemPre rt S σ cap0 p lenBV nOut es)
       (Post L rt S σ cap0 p lenBV.toNat nOut fun i ↦ (es i).blocks) := by
@@ -229,7 +229,7 @@ theorem drop_vec_spec (hp : Placed code k) (hdk : DfKept)
     · exact ⟨_, hbp, rfl⟩
   obtain ⟨hrsp0, hhdr0, hbx0, hbp0⟩ := q0_regs
   obtain ⟨hrsp1, hhdr1, hbx1, hbp1, hcnt1, hcur1, hfree1⟩ := q1_regs
-  refine entry_spec l_ok hdk V.toPre (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) (q0_exit ▸ q0.run)
+  refine entry_spec l_ok V.toPre (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) (q0_exit ▸ q0.run)
     q0_find q0_written (fun _ h ↦ absurd h List.not_mem_nil) hrsp0 hhdr0 (hd hbx0 hbp0) V.len_test (by rw [hp.label label_7_at, label_7_eq])
     (by rw [Nat.add_assoc, b0_next]; exact b1_in_code.trans hp.1 (List.cons_ne_nil _ _))
     (q1_exit ▸ q1.run) q1_mem hrsp1 hhdr1 (hd hbx1 hbp1) hcnt1
@@ -239,12 +239,12 @@ theorem drop_vec_spec (hp : Placed code k) (hdk : DfKept)
       rw [show (tEnv L m0 m0 0).load 1 8 8 = p from V.ep]
       rfl)
     hfree1 (by rw [hp.label label_2_at, label_2_eq])
-    (fun mp st P T hpc ↦ tail V P hp hdk hfree T hpc) fun mp st P B hpc ↦ ?_
-  refine loop_spec (kN := k + b3Offset) (fun i st B hpc ↦ slot_spec V P hp hdk hfree B hpc)
-    (fun i st B hpc ↦ next_spec hdk (b3_in_code.trans hp.1 (List.cons_ne_nil _ _)) (q3_exit ▸ q3.run)
+    (fun mp st P T hpc ↦ tail V P hp hfree T hpc) fun mp st P B hpc ↦ ?_
+  refine loop_spec (kN := k + b3Offset) (fun i st B hpc ↦ slot_spec V P hp hfree B hpc)
+    (fun i st B hpc ↦ next_spec (b3_in_code.trans hp.1 (List.cons_ne_nil _ _)) (q3_exit ▸ q3.run)
       q3_mem q3_regs.1 q3_regs.2.1 (fun env ↦ ?_) q3_regs.2.2 (by rw [hp.label label_7_at, label_7_eq])
       (by rw [Nat.add_assoc, b3_next]) lenBV.isLt B hpc)
-    (fun st T hpc ↦ tail V P hp hdk hfree T hpc) _ 0 st rfl B hpc
+    (fun st T hpc ↦ tail V P hp hfree T hpc) _ 0 st rfl B hpc
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
   show 56#64 + env.regs .r12 = env.regs .r12 + 56#64
   exact BitVec.add_comm _ _

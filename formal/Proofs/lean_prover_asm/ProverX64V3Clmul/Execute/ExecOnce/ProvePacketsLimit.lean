@@ -108,7 +108,7 @@ theorem prove_published_limit_ends {W Et Ep E : MachineState → Prop} (hW : ∀
   have hlib0 := contracts_up B.contracts.1 (Nat.le_refl _)
   obtain ⟨kd, hkd⟩ := isa_placed hl 31 rfl
   obtain ⟨kh, hkh⟩ := isa_placed hl 19 rfl
-  have hdrop := ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh B.df hlib0.2.2.2.2.2.2.2.2.1 (by omega)
+  have hdrop := ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh hlib0.2.2.2.2.2.2.2.2.1 (by omega)
   obtain rfl := I.cellEq
   -- to `cpu::prove`'s entry, which the run meets at its end only
   have start : Eventually (step1 Host.exe) (fun st ↦ (AtCpuProve b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x st ∨ ReturnK C₀ b tb x st ∨ AllocAbort st ∨ E st) ∧

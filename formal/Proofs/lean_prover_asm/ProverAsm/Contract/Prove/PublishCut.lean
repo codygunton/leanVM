@@ -346,7 +346,7 @@ theorem publish_run {k kx ke So : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuPr
     (hone : ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (shimRepr.only (· = program)) (oneRun e ks) (pagedRepr Block) rt So x
       (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0)
     (hpl : program.decoded.prog.length.log2 ≤ 31) (hml : e.mem.len.log2 ≤ 32) (hrl : ∀ n ∈ ProverX64V3Clmul.Shim.ProveExec.rowCounts e.trace, n ≤ 2 ^ 30)
-    (hdk : NativeRustcX64.DfKept) (hmc : MemcpySpec Sc) (hSo : So + 672 ≤ Sc) (hSf : hF.P + 8 ≤ Sc) (hS : Sc + 1024 ≤ S) :
+    (hmc : MemcpySpec Sc) (hSo : So + 672 ≤ Sc) (hSf : hF.P + 8 ≤ Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ P ebl kbl σ H, e.mem.pages ≤ P ∧ AtPublished k rt (publishVocab tb off σ0 m0 m0.dmem) bl (withPages e P) ks ebl kbl m0 σ H st ∧
         (e.unconstrainedReads = [] → Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (ke + 69) ∧ ∃ mx σ1 H1, ExecutionArgs m0 mx ∧ At69 mx st'.data ∧
           ExecEntry rt (publishVocab tb off σ0 m0 m0.dmem).topoed tb off Sc x program bl (withPages e P) ks ebl kbl ρ σ1 H1 mx) st))
@@ -374,7 +374,7 @@ theorem publish_run {k kx ke So : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuPr
     rw [show Kraken.label! proveExecutionLabel = Host.addrOf ke from hpe.label (j := 0) rfl]
     obtain ⟨S', rfl⟩ : ∃ S', Sc = S' + hF.P + 8 := ⟨Sc - (hF.P + 8), by omega⟩
     obtain ⟨a, B, hh, hlen, -⟩ := ProverX64V3Clmul.Shim.ProveExec.headPre_of (headRepr_run Block) E.pre
-    exact (ProverX64V3Clmul.Shim.ProveExec.head_ok hpe hdk hh (hlen.trans (congrArg List.length hu))).mono fun st' ⟨hpc, hA⟩ _ _ ↦
+    exact (ProverX64V3Clmul.Shim.ProveExec.head_ok hpe hh (hlen.trans (congrArg List.length hu))).mono fun st' ⟨hpc, hA⟩ _ _ ↦
       ⟨hpc, mx, σ1, H1, g5, hA, E⟩
   · refine hst.imp_right fun ⟨P, ebl, kbl, g1, g2, g3⟩ ↦ ?_
     obtain ⟨⟨σ1, H1, g4⟩, g5, g6⟩ := h.published hS g1 g2

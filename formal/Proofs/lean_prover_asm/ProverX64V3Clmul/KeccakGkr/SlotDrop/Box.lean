@@ -176,7 +176,7 @@ theorem Body.load_box (B : Body L rt S σ buf q len bl m0 mp i d st) {s : BoxSlo
 
 include P in
 /-- **A call of `free` on a box's vector's buffer**, from `bS`: `InSlot` after it, the buffer freed. -/
-theorem box_call (hL : L.Ok) (hdk : DfKept) (hfree : FreeSpec rt S) {rBox rCap : Reg64}
+theorem box_call (hL : L.Ok) (hfree : FreeSpec rt S) {rBox rCap : Reg64}
     (hcs : calleeSaved rBox = true ∧ calleeSaved rCap = true) {s : BoxSlot} (hB : BoxOk σ buf nOut s)
     {bc : List Directive} {kc : Nat} {S' : SState} {o : Nat} {v : VecBuf} {r : List Blk}
     {R : MachineState → Prop}
@@ -194,14 +194,14 @@ theorem box_call (hL : L.Ok) (hdk : DfKept) (hfree : FreeSpec rt S) {rBox rCap :
       (bEnv L m0 q i s.box st.data (Host.addrOf (kc + bc.length)).toBitVec) = v.buf :=
     I.1.load_box V P hB hBd (o := o + 8) (by omega) hv.2
       (env := bEnv L m0 q i s.box st.data (Host.addrOf (kc + bc.length)).toBitVec) rfl rfl
-  refine I.1.call V P hL hdk hfree (b := (v.buf, v.n)) hk hx (V.wf_b hL I.1.il hB (I.1.toTail.kept P) I.1.pfx hBd _) rfl
+  refine I.1.call V P hL hfree (b := (v.buf, v.n)) hk hx (V.wf_b hL I.1.il hB (I.1.toTail.kept P) I.1.pfx hBd _) rfl
     (I.match_b _) rfl rfl hmem hrsp hkeep hrdi hdv hpc hl hp'
     fun st3 B3 hpc3 hsv3 ↦ cont st3 hpc3 ⟨by rw [vb_ne hvc]; exact B3,
       (hsv3 rCap hcs.2).trans I.2.1, (hsv3 rBox hcs.1).trans I.2.2⟩
 
 include P in
 /-- **A box's vector**, from its test (from `bS`): its buffer freed if its capacity is not zero. -/
-theorem box_phase (hL : L.Ok) (hdk : DfKept) (hfree : FreeSpec rt S) {rBox rCap : Reg64}
+theorem box_phase (hL : L.Ok) (hfree : FreeSpec rt S) {rBox rCap : Reg64}
     (hcs : calleeSaved rBox = true ∧ calleeSaved rCap = true) {s : BoxSlot} (hB : BoxOk σ buf nOut s)
     {bt bc : List Directive} {kt kc : Nat} {St S' : SState} {o : Nat} {l : Label} {v : VecBuf}
     {r : List Blk}
@@ -220,7 +220,7 @@ theorem box_phase (hL : L.Ok) (hdk : DfKept) (hfree : FreeSpec rt S) {rBox rCap 
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (kc + bc.length) ∧
       InSlot L rt S σ buf q len bl m0 mp i rBox rCap s (d ++ vb v) st') st := by
   have hm := I.match_b 0
-  refine I.1.test hdk hkt hxt (V.wf_b hL I.1.il hB (I.1.toTail.kept P) I.1.pfx hBd 0) hm rfl hmt hlt hpc
+  refine I.1.test hkt hxt (V.wf_b hL I.1.il hB (I.1.toTail.kept P) I.1.pfx hBd 0) hm rfl hmt hlt hpc
     fun st1 B1 hm1 hpc1 ↦ ?_
   have I1 : InSlot L rt S σ buf q len bl m0 mp i rBox rCap s d st1 :=
     ⟨B1, (reg_kept hm hm1 hrt.2.1 hrt.2.2.2).trans I.2.1, (reg_kept hm hm1 hrt.1 hrt.2.2.1).trans I.2.2⟩
@@ -235,14 +235,14 @@ theorem box_phase (hL : L.Ok) (hdk : DfKept) (hfree : FreeSpec rt S) {rBox rCap 
   · rw [show (v.cap != 0) = true from bne_iff_ne.mpr hc] at hpc1
     simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hpc1
     rw [hkc] at hpc1
-    exact box_call V P hL hdk hfree hcs hB hk hx hmem hrsp hkeep hrdi ho hv hc I1 hpc1 hBd (hpf hc)
+    exact box_call V P hL hfree hcs hB hk hx hmem hrsp hkeep hrdi ho hv hc I1 hpc1 hBd (hpf hc)
       fun st' h1 h2 ↦ .done _ ⟨h1, h2⟩
 
 include P in
 /-- **A slot's drop**, from its empty test (`bH`) to the move to the next (`kN`): nothing for an
 empty slot; else the box's vectors' buffers (`bA`, `b1`, `bT2`, `b2`, `bT3`, `b3`), the box (`bB`)
 and the accumulator's buffer (`bT`, `bC`, `bJ`). -/
-theorem slot_spec (hL : L.Ok) (hW : 24 ≤ L.W) (hdk : DfKept) (hfree : FreeSpec rt S) {xs : Nat → BoxSlot}
+theorem slot_spec (hL : L.Ok) (hW : 24 ≤ L.W) (hfree : FreeSpec rt S) {xs : Nat → BoxSlot}
     (hbl : bl = fun i ↦ (xs i).blocks) {rBox rCap : Reg64}
     (hcs : calleeSaved rBox = true ∧ calleeSaved rCap = true)
     {bH bA b1 bT2 b2 bT3 b3 bB bT bC bJ : List Directive}
@@ -320,7 +320,7 @@ theorem slot_spec (hL : L.Ok) (hW : 24 ≤ L.W) (hdk : DfKept) (hfree : FreeSpec
   have hcapl : (hEnv L m0 q i st.data 0).load 1 8 8 = (xs i).cap :=
     B.load_slot V P hL (o := 8) (by omega) hw8 rfl rfl
   -- The empty test: an empty slot, on to the next.
-  refine B.test hdk hkH hxH hwf (B.match_h 0) rfl hmH hlH hpc fun st1 B1 hmm1 hpc1 ↦ ?_
+  refine B.test hkH hxH hwf (B.match_h 0) rfl hmH hlH hpc fun st1 B1 hmm1 hpc1 ↦ ?_
   have hnone : (SBool.cmp .eq .W64 (.load 1 8 8) (.lit 18446744073709551615)).eval
       (hEnv L m0 q i st.data 0) = ((xs i).cap == noneCap) := by
     simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, hcapl]
@@ -353,7 +353,7 @@ theorem slot_spec (hL : L.Ok) (hW : 24 ≤ L.W) (hdk : DfKept) (hfree : FreeSpec
     match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨B1.rsp.trans frm8.symm, B1.cur, B1.free, trivial⟩ trivial
       trivial ⟨by show _ = (xs i).box + 30016#64 + _; rw [show (Sym.load 1 0 8).eval _ = _ from hbox]
                   exact (ofInt_neg _).symm, trivial⟩
-  refine B1.test hdk hkA hxA (V.wf_b hL hil hB (B1.toTail.kept P) B1.pfx hBU 0) hmAS rfl hmA hlA hpc1
+  refine B1.test hkA hxA (V.wf_b hL hil hB (B1.toTail.kept P) B1.pfx hBU 0) hmAS rfl hmA hlA hpc1
     fun st2 B2 hmm2 hpc2 ↦ ?_
   have I2 : InSlot L rt S σ buf q len bl m0 mp i rBox rCap (xs i) (upTo bl i) st2 :=
     ⟨B2, (reg_kept hmAS hmm2 hcA.1 hcA.2).trans hrcap1, by rw [hmm2.regs _ _ hbA]; exact hbox⟩
@@ -370,7 +370,7 @@ theorem slot_spec (hL : L.Ok) (hW : 24 ≤ L.W) (hdk : DfKept) (hfree : FreeSpec
     · rw [show ((xs i).v1.cap != 0) = true from bne_iff_ne.mpr hc1] at hpc2
       simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hpc2
       rw [hnA] at hpc2
-      exact box_call V P hL hdk hfree hcs hB hk1 hx1 hm1 hr1.1 hkp1 hr1.2 (by omega) hv1 hc1 I2 hpc2 hBU
+      exact box_call V P hL hfree hcs hB hk1 hx1 hm1 hr1.1 hkp1 hr1.2 (by omega) hv1 hc1 I2 hpc2 hBU
         (r := vb (xs i).v2 ++ (vb (xs i).v3 ++
           (((xs i).box, (xs i).nBox) :: opt ((xs i).cap != 0) ((xs i).buf, (xs i).n))))
         (by rw [vb_ne hc1] at hLL; simpa using hLL) fun st' h1 h2 ↦ .done _ ⟨by rw [h1, hn1], h2⟩
@@ -380,7 +380,7 @@ theorem slot_spec (hL : L.Ok) (hW : 24 ≤ L.W) (hdk : DfKept) (hfree : FreeSpec
     notin_of_pfx (r := vb (xs i).v2 ++ (vb (xs i).v3 ++
       (((xs i).box, (xs i).nBox) :: opt ((xs i).cap != 0) ((xs i).buf, (xs i).n)))) (by simpa using hLL)
       hnd (by simp)
-  refine Eventually.bind (box_phase V P hL hdk hfree hcs hB hkT2 hxT2 hmT2 hlT2 hrT2 (by rw [hlT2', hn2])
+  refine Eventually.bind (box_phase V P hL hfree hcs hB hkT2 hxT2 hmT2 hlT2 hrT2 (by rw [hlT2', hn2])
     hnT2 hk2 hx2 hm2 hr2.1 hkp2 hr2.2 (by omega) hv2 I3 hpc3 hBd1
     (r := vb (xs i).v3 ++ (((xs i).box, (xs i).nBox) :: opt ((xs i).cap != 0) ((xs i).buf, (xs i).n)))
     fun hc2 ↦ by rw [vb_ne hc2] at hLL; simpa using hLL) fun st4 ⟨hpc4, I4⟩ ↦ ?_
@@ -389,7 +389,7 @@ theorem slot_spec (hL : L.Ok) (hW : 24 ≤ L.W) (hdk : DfKept) (hfree : FreeSpec
     notin_of_pfx (r := vb (xs i).v3 ++
       (((xs i).box, (xs i).nBox) :: opt ((xs i).cap != 0) ((xs i).buf, (xs i).n))) (by simpa using hLL)
       hnd (by simp)
-  refine Eventually.bind (box_phase V P hL hdk hfree hcs hB hkT3 hxT3 hmT3 hlT3 hrT3 (by rw [hlT3', hn3])
+  refine Eventually.bind (box_phase V P hL hfree hcs hB hkT3 hxT3 hmT3 hlT3 hrT3 (by rw [hlT3', hn3])
     hnT3 hk3 hx3 hm3 hr3.1 hkp3 hr3.2 (by omega) hv3 I4 hpc4 hBd2
     (r := ((xs i).box, (xs i).nBox) :: opt ((xs i).cap != 0) ((xs i).buf, (xs i).n))
     fun hc3 ↦ by rw [vb_ne hc3] at hLL; simpa using hLL) fun st5 ⟨hpc5, I5⟩ ↦ ?_
@@ -400,14 +400,14 @@ theorem slot_spec (hL : L.Ok) (hW : 24 ≤ L.W) (hdk : DfKept) (hfree : FreeSpec
       (by simpa using hLL) hnd (by simp)
   obtain ⟨hl5, hp5⟩ := V.pfx_call (d := upTo bl i ++ vb (xs i).v1 ++ vb (xs i).v2 ++ vb (xs i).v3)
     (r := opt ((xs i).cap != 0) ((xs i).buf, (xs i).n)) (by simpa using hLL)
-  refine I5.1.call V P hL hdk hfree (b := ((xs i).box, (xs i).nBox)) hkB hxB
+  refine I5.1.call V P hL hfree (b := ((xs i).box, (xs i).nBox)) hkB hxB
     (V.wf_b hL hil hB (I5.1.toTail.kept P) I5.1.pfx hBd5 _) rfl (I5.match_b _) rfl rfl hmB hrB.1 hkpB hrB.2
     (by show (xs i).box + 30016#64 + BitVec.ofInt 64 (-30016) = _; exact ofInt_neg _) hpc5 hl5 hp5
     fun st6 B6 hpc6 hsv6 ↦ ?_
   rw [hnB] at hpc6
   -- The accumulator.
   have hrcap6 : st6.data.regs.get64 rCap = (xs i).cap := (hsv6 rCap hcs.2).trans I5.2.1
-  refine B6.test hdk hkT hxT (V.wf_h hL hil (B6.toTail.kept P) B6.pfx 0) (B6.match_h 0) rfl hmT hlT hpc6
+  refine B6.test hkT hxT (V.wf_h hL hil (B6.toTail.kept P) B6.pfx 0) (B6.match_h 0) rfl hmT hlT hpc6
     fun st7 B7 _ hpc7 ↦ ?_
   have hcb : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg rCap) (.reg rCap)) (.lit 0)).eval
       (hEnv L m0 q i st6.data 0) = ((xs i).cap == 0) := by
@@ -432,13 +432,13 @@ theorem slot_spec (hL : L.Ok) (hW : 24 ≤ L.W) (hdk : DfKept) (hfree : FreeSpec
     obtain ⟨hl7, hp7⟩ := V.pfx_call
       (d := upTo bl i ++ vb (xs i).v1 ++ vb (xs i).v2 ++ vb (xs i).v3 ++ [((xs i).box, (xs i).nBox)])
       (r := []) (by rw [ho] at hLL; simpa using hLL)
-    refine B7.call V P hL hdk hfree (b := ((xs i).buf, (xs i).n)) hkC hxC
+    refine B7.call V P hL hfree (b := ((xs i).buf, (xs i).n)) hkC hxC
       (V.wf_h hL hil (B7.toTail.kept P) B7.pfx _) rfl (B7.match_h _) rfl rfl hmC hrC.1 hkpC hrC.2
       (B7.load_slot V P hL (o := 16) (by omega) hw16
         (env := hEnv L m0 q i st7.data (Host.addrOf (kC + bC.length)).toBitVec) rfl rfl)
       hpc7 hl7 hp7 fun st8 B8 hpc8 _ ↦ ?_
     rw [hnC] at hpc8
-    refine B8.jump hdk hkJ hxJ (V.wf_h hL hil (B8.toTail.kept P) B8.pfx 0) (B8.match_h 0) rfl hmJ hlJ hpc8
+    refine B8.jump hkJ hxJ (V.wf_h hL hil (B8.toTail.kept P) B8.pfx 0) (B8.match_h 0) rfl hmJ hlJ hpc8
       fun st9 B9 hpc9 ↦ .done _ ⟨by rw [hpc9, hlN], ?_⟩
     rw [← hfin, ho]
     exact B9

@@ -225,7 +225,7 @@ theorem execution_onPath_ends_in {μ : ChainKind} {Bs : HeapBlock → Prop} {Ep 
   have hK := he'.coldCaller A.shared.image A.shared.writes fun r hr q hq ↦ ((image_stack W rfl r hr).2 q hq).2.1
   obtain ⟨_, hp2⟩ := K.dropTrace
   refine ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, ?_⟩
-  refine .next (prove_head (S := execStack b) K.main hp2 B.df (by omega) hlib.2.2.2.2.2.2.2.2.1 C (headRepr_run Block) hpre.1) fun s hs _ _ ↦ ?_
+  refine .next (prove_head (S := execStack b) K.main hp2 (by omega) hlib.2.2.2.2.2.2.2.2.1 C (headRepr_run Block) hpre.1) fun s hs _ _ ↦ ?_
   rcases hs with ⟨hu, hpc, hA⟩ | hs
   swap
   · exact .pure fun _ hL ↦ ⟨s, hL, .inl (.inl hs)⟩

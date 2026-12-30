@@ -142,7 +142,7 @@ variable [Host] {F : Fr} {rt : Runtime} {S Sf : Nat} {σ : RtState} {objs all : 
   {m0 mp : MachineData}
 
 section
-variable (V : Pre F rt S σ objs all m0) (P : Pushed F rt S σ m0 mp) (hdk : DfKept)
+variable (V : Pre F rt S σ objs all m0) (P : Pushed F rt S σ m0 mp)
   (hSf : Sf ≤ S) (hfree : FreeSpec rt Sf) {L : Loop} {k : Nat} (hL : L.OkK F k)
   {kv : Reg64 → BitVec 64} {L0 : BitVec 64 → Option UInt8}
   {bk : Nat → List Blk} {w0 : BitVec 64} {n : Nat} {d0 : List Blk}
@@ -153,7 +153,7 @@ variable (V : Pre F rt S σ objs all m0) (P : Pushed F rt S σ m0 mp) (hdk : DfK
       ∃ s, bk i = [(BitVec.ofNat 64 (fieldOf m0.dmem (Loop.wk k w0 i) 1), s)]))
   (hn : n < 2 ^ 64)
 
-include V P hdk hL hn in
+include V P hL hn in
 /-- **`D`**, after element `i`: the cursor moved on, the count down; on to element `i + 1`, or the
 end after the last. -/
 theorem Loop.stepD {i : Nat} {st : MachineState}
@@ -172,7 +172,7 @@ theorem Loop.stepD {i : Nat} {st : MachineState}
   have hwf : (FE F m0 st.data [] 0).WF := wf0 ⟨V.frm_mapped hk0, V.frm_noWrap⟩
   have hm : Match (FE F m0 st.data [] 0) (frS (F.P + 16)) st.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨T.rsp.trans frm8.symm, trivial⟩ trivial trivial trivial
-  refine T.test hdk hL.hD hxD hwf hm rfl hmD ⟨(hkD .rsp List.mem_cons_self).1,
+  refine T.test hL.hD hxD hwf hm rfl hmD ⟨(hkD .rsp List.mem_cons_self).1,
     (hkD .rsp List.mem_cons_self).2⟩ hpc fun st1 T1 hm1 hd1 hpc1 ↦ ?_
   have hc : (SBool.cmp .eq .W64 (.bin .sub .W64 (.reg L.cnt) (.lit 1)) (.lit 0)).eval
       (FE F m0 st.data [] 0) = decide (n - i = 1) := by
@@ -196,7 +196,7 @@ theorem Loop.stepD {i : Nat} {st : MachineState}
       show BinOp.apply .sub .W64 (st.data.regs.get64 L.cnt) (BitVec.ofNat 64 1) = _
       rw [hcnt, sub1_ofNat (by omega) (by omega), show n - i - 1 = n - (i + 1) by omega]
 
-include V P hdk hSf hfree hL hpfx hW hbk hn in
+include V P hSf hfree hL hpfx hW hbk hn in
 /-- **Element `i`**: its buffer freed if its capacity is not zero; on to element `i + 1`, or the
 end after the last. -/
 theorem Loop.step {i : Nat} {st : MachineState} (I : Loop.AtK L F rt S σ all m0 mp kv L0 k bk w0 n d0 i st)
@@ -232,7 +232,7 @@ theorem Loop.step {i : Nat} {st : MachineState} (I : Loop.AtK L F rt S σ all m0
   have hm1 : Match (FE F m0 st.data [(Loop.wk k w0 i, 16)]
       (Host.addrOf (L.kA + L.bA.length + L.bB.length)).toBitVec) (curS (F.P + 16) L.cur L.fr) st.data :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨T.rsp.trans frm8.symm, I.cur, I.fr, trivial⟩ trivial trivial trivial
-  refine T.test hdk hL.hA hxA hwf1 hm1 rfl hmA ⟨(hkA .rsp List.mem_cons_self).1,
+  refine T.test hL.hA hxA hwf1 hm1 rfl hmA ⟨(hkA .rsp List.mem_cons_self).1,
     (hkA .rsp List.mem_cons_self).2⟩ hpc fun st1 T1 hm1' hd1 hpc1 ↦ ?_
   have hkeep1 : ∀ r ∈ .rsp :: L.cur :: L.cnt :: L.fr :: L.ks, st1.data.regs.get64 r = st.data.regs.get64 r :=
     fun r hr ↦ reg_kept hm1 hm1' (hkA r hr).1 (hkA r hr).2
@@ -251,7 +251,7 @@ theorem Loop.step {i : Nat} {st : MachineState} (I : Loop.AtK L F rt S σ all m0
   · -- No buffer: on to `D`.
     simp only [h0, decide_true, ↓reduceIte, hL.lD] at hpc1
     have hbl : bk i = [] := (hbk i hi).1 h0
-    refine Loop.stepD V P hdk hL hn (i := i) ?_ hcur1 hcnt1 hfr1 K1 hi hpc1 next done
+    refine Loop.stepD V P hL hn (i := i) ?_ hcur1 hcnt1 hfr1 K1 hi hpc1 next done
     rw [ups_succ, hbl, List.append_nil]
     exact T1
   -- `B`: the buffer freed.
@@ -269,7 +269,7 @@ theorem Loop.step {i : Nat} {st : MachineState} (I : Loop.AtK L F rt S σ all m0
       (BitVec.ofNat 64 (fieldOf m0.dmem (Loop.wk k w0 i) 1), s) :: [] <+: all := by
     rw [← hbl, List.append_assoc, ← ups_succ]
     exact hpi
-  refine T1.call V P hdk hSf hfree hL.hB hxB hwf2 rfl hm2 rfl rfl hmB hrspB hkeepB hrdiB ?_ hpc1 hp
+  refine T1.call V P hSf hfree hL.hB hxB hwf2 rfl hm2 rfl rfl hmB hrspB hkeepB hrdiB ?_ hpc1 hp
     fun st3 T3 hpc3 hsv hloc ↦ ?_
   · show (FE F m0 st1.data [(Loop.wk k w0 i, 16)] _).load 1 8 8 = _
     rw [load_rest (r := 0) rfl, hw8 st1 _ T1 hBd']
@@ -282,20 +282,20 @@ theorem Loop.step {i : Nat} {st : MachineState} (I : Loop.AtK L F rt S σ all m0
   have hwf3 : (FE F m0 st3.data [] 0).WF := wf0 ⟨V.frm_mapped hk3, V.frm_noWrap⟩
   have hm3 : Match (FE F m0 st3.data [] 0) (frS (F.P + 16)) st3.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨T3.rsp.trans frm8.symm, trivial⟩ trivial trivial trivial
-  refine T3.jump hdk hL.hC hxC hwf3 hm3 rfl hmC ⟨(hkC .rsp List.mem_cons_self).1,
+  refine T3.jump hL.hC hxC hwf3 hm3 rfl hmC ⟨(hkC .rsp List.mem_cons_self).1,
     (hkC .rsp List.mem_cons_self).2⟩ hpc3 fun st4 T4 hm4 hd4 hpc4 ↦ ?_
   rw [hL.lD] at hpc4
   have hk4 : ∀ r ∈ .rsp :: L.cur :: L.cnt :: L.fr :: L.ks, st4.data.regs.get64 r = st3.data.regs.get64 r :=
     fun r hr ↦ reg_kept hm3 hm4 (hkC r hr).1 (hkC r hr).2
   have hreg : ∀ r ∈ L.cur :: L.cnt :: L.fr :: L.ks, st4.data.regs.get64 r = st1.data.regs.get64 r :=
     fun r hr ↦ (hk4 r (.tail _ hr)).trans (hsv' r hr)
-  refine Loop.stepD V P hdk hL hn (i := i) T4 ((hreg L.cur List.mem_cons_self).trans hcur1)
+  refine Loop.stepD V P hL hn (i := i) T4 ((hreg L.cur List.mem_cons_self).trans hcur1)
     ((hreg L.cnt (.tail _ List.mem_cons_self)).trans hcnt1)
     ((hreg L.fr (.tail _ (.tail _ List.mem_cons_self))).trans hfr1)
     ⟨fun r hr ↦ (hreg r (.tail _ (.tail _ (.tail _ hr)))).trans (K1.1 r hr),
       fun a ha ↦ by rw [hd4, hloc a ha]; exact K1.2 a ha⟩ hi hpc4 next done
 
-include V P hdk hSf hfree hL hpfx hW hbk hn in
+include V P hSf hfree hL hpfx hW hbk hn in
 /-- **The loop**, from element `i` on: every element's blocks given back, at the end. -/
 theorem Loop.runK : ∀ N i st, n - i = N → Loop.AtK L F rt S σ all m0 mp kv L0 k bk w0 n d0 i st →
     st.pc = Host.addrOf L.kA → ∀ {R : MachineState → Prop},
@@ -306,7 +306,7 @@ theorem Loop.runK : ∀ N i st, n - i = N → Loop.AtK L F rt S σ all m0 mp kv 
   induction N using Nat.strong_induction_on with
   | _ N ih =>
   intro i st hN I hpc R done
-  exact Loop.step V P hdk hSf hfree hL hpfx hW hbk hn I hpc
+  exact Loop.step V P hSf hfree hL hpfx hW hbk hn I hpc
     (fun st' I' hpc' ↦ ih (n - (i + 1)) (by have := I.lt; omega) (i + 1) st' rfl I' hpc' done) done
 
 end
@@ -320,7 +320,7 @@ theorem Loop.bl_cases (d : DataMem) (sz : Nat) (w0 : BitVec 64) (i : Nat) :
   ⟨fun h ↦ ite_eq_left h, fun h ↦ ⟨_, ite_eq_right h⟩⟩
 
 section
-variable (V : Pre F rt S σ objs all m0) (P : Pushed F rt S σ m0 mp) (hdk : DfKept)
+variable (V : Pre F rt S σ objs all m0) (P : Pushed F rt S σ m0 mp)
   (hSf : Sf ≤ S) (hfree : FreeSpec rt Sf) {L : Loop} (hL : L.Ok F)
   {kv : Reg64 → BitVec 64} {L0 : BitVec 64 → Option UInt8}
   {sz : Nat} {w0 : BitVec 64} {n : Nat} {d0 : List Blk}
@@ -328,14 +328,14 @@ variable (V : Pre F rt S σ objs all m0) (P : Pushed F rt S σ m0 mp) (hdk : DfK
   (hW : ∀ i < n, ∃ B ∈ all, B ∉ d0 ++ ups (Loop.bl m0.dmem sz w0) n ∧ Within (Loop.w w0 i) 16 B.1 B.2)
   (hn : n < 2 ^ 64)
 
-include V P hdk hSf hfree hL hpfx hW hn in
+include V P hSf hfree hL hpfx hW hn in
 /-- **The loop**, elements `32` bytes apart, their buffers `vecBlock sz`: `Loop.runK`. -/
 theorem Loop.run : ∀ N i st, n - i = N → Loop.At L F rt S σ all m0 mp kv L0 sz w0 n d0 i st →
     st.pc = Host.addrOf L.kA → ∀ {R : MachineState → Prop},
     (∀ st', Tail F rt S σ all m0 mp (d0 ++ ups (Loop.bl m0.dmem sz w0) n) st' →
       Keep F m0 L.ks kv L0 st' → st'.pc = Host.addrOf L.kE → Eventually (step1 Host.exe) R st') →
     Eventually (step1 Host.exe) R st :=
-  Loop.runK V P hdk hSf hfree hL hpfx hW (fun i _ ↦ Loop.bl_cases m0.dmem sz w0 i) hn
+  Loop.runK V P hSf hfree hL hpfx hW (fun i _ ↦ Loop.bl_cases m0.dmem sz w0 i) hn
 
 end
 

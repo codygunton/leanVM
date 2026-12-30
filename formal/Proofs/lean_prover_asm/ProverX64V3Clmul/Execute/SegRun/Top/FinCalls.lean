@@ -141,7 +141,7 @@ theorem AtFin.finish_calls_words (h : AtFin c s t yp p n es bl own σ tb st) (hp
   exact (h.finish_drops_words hpre hLy A S0 I hls
     (z := ⟨c.S + WalkMem.walkFrame, c.S + WalkMem.walkFrame, c.S + WalkMem.walkFrame, c.S + WalkMem.walkFrame - 232, c.S + WalkMem.walkFrame - 232⟩)
     hz hp f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12
-    F.df F.drain.claims F.h208 F.budget (by dsimp only; omega) (F.memcpy.up (by dsimp only; omega)) F.alloc F.malloc F.realloc
+    F.drain.claims F.h208 F.budget (by dsimp only; omega) (F.memcpy.up (by dsimp only; omega)) F.alloc F.malloc F.realloc
     (F.tlsGet.up (by dsimp only; omega)) F.plt (F.free.up (by dsimp only; omega)) F.free (by dsimp only; omega)).mono fun _ h ↦
       h.imp_right fun ⟨h, obl, fx, w⟩ ↦ ⟨h, obl, fx, _, hz, w⟩
 

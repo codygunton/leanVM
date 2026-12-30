@@ -1,5 +1,6 @@
 module
 
+import ProverX64V3Clmul.Runtime.DfRun
 public import ProverX64V3Clmul.DropGlue.RowSet.Spec
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteExecErrorResult2
 
@@ -313,11 +314,11 @@ end
 /-! ## The paths -/
 
 section
-variable (hp : Placed eCode k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S)
+variable (hp : Placed eCode k) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S)
   (V : Pre tF rt S σ (oObj m0) bl m0) (P : Pushed tF rt S σ m0 mp)
   (haddrs : bl.map (·.1) = execResultFree m0.dmem (reg m0 .rdi))
 
-include hp hdk V P in
+include hp V P in
 /-- **The return** (`20`), every block given back. -/
 theorem ret_spec {n : Nat} (hall : bl.take n = bl) (st : MachineState) (I : Inv rt S σ bl m0 mp n st)
     (hpc : st.pc = Host.addrOf (k + 20)) : Eventually (step1 Host.exe) (Done tF rt S σ bl m0) st := by
@@ -325,10 +326,10 @@ theorem ret_spec {n : Nat} (hall : bl.take n = bl) (st : MachineState) (I : Inv 
   obtain ⟨SR, xR, hxR, rfl, hmemR, hrspR, hsvR, hkR⟩ := hret
   have B := I.tail
   rw [hall] at B
-  exact ret_done V P hdk B (rest := []) (sl_in hp (by omega) (by decide)) hxR (nEnv_wf V (B.kept P))
+  exact ret_done V P B (rest := []) (sl_in hp (by omega) (by decide)) hxR (nEnv_wf V (B.kept P))
     (match_n B.rsp) hmemR hrspR hsvR (cover_of I.regs hkR) hpc
 
-include hp hdk hfree hSf V P haddrs in
+include hp hfree hSf V P haddrs in
 /-- **The fault** (`12`), the site's blocks `pre` given back, the `Result` at RDI: its message's
 buffer given back if it is a `Witness` fault with one. -/
 theorem fault_spec {pre : List (BitVec 64)}
@@ -342,7 +343,7 @@ theorem fault_spec {pre : List (BitVec 64)}
   -- The tag's test (`12`).
   obtain ⟨S', x, hx, rfl, hmem, hsame⟩ := htag
   have hm := match_x (x := .rdi) I.tail.rsp hrdi (got_at V P I.tail) 0
-  refine I.tail.test hdk (sl_in hp (by omega) (by decide)) hx (tEnv_wf V (I.tail.kept P) 0) hm rfl hmem
+  refine I.tail.test (sl_in hp (by omega) (by decide)) hx (tEnv_wf V (I.tail.kept P) 0) hm rfl hmem
     (hsame .rsp (by simp)) hpc fun st1 B1 hm1 _ hpc1 ↦ ?_
   have kp : ∀ r ∈ (Reg64.rsp :: .rdi :: kR), st1.data.regs.get64 r = st.data.regs.get64 r :=
     fun r hr ↦ kept_of_same hm hm1 hsame hr
@@ -360,7 +361,7 @@ theorem fault_spec {pre : List (BitVec 64)}
         BitVec.ofNat 64 (fieldOf m0.dmem (reg m0 .rdi + 32#64) 0) := by
       rw [fieldOf_msg]
       exact tload_at V P B1 (o := 32 + 8 * 0) (by decide) 0
-    refine B1.test hdk (sl_in hp (by omega) (by decide)) hx2 (tEnv_wf V (B1.kept P) 0) hm1' rfl hmem2
+    refine B1.test (sl_in hp (by omega) (by decide)) hx2 (tEnv_wf V (B1.kept P) 0) hm1' rfl hmem2
       (hsame2 .rsp (by simp)) (by rw [hpc1]) fun st2 B2 hm2 _ hpc2 ↦ ?_
     have kp2 : ∀ r ∈ (Reg64.rsp :: .rdi :: kR), st2.data.regs.get64 r = st1.data.regs.get64 r :=
       fun r hr ↦ kept_of_same hm1' hm2 hsame2 hr
@@ -371,7 +372,7 @@ theorem fault_spec {pre : List (BitVec 64)}
     · -- No message buffer: the return.
       simp only [hz, decide_true, ↓reduceIte] at hpc2
       rw [hpre, vecFree_zero hz, List.append_nil] at hall
-      exact ret_spec hp hdk V P hall st2 I2 (by rw [hpc2]; exact hp.label l20)
+      exact ret_spec hp V P hall st2 I2 (by rw [hpc2]; exact hp.label l20)
     · -- The message's buffer given back by a tail call of `free` (`17`).
       simp only [hz, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc2
       rw [sl_len (by omega)] at hpc2
@@ -383,7 +384,7 @@ theorem fault_spec {pre : List (BitVec 64)}
       obtain ⟨SC, xC, hxC, rfl, hmemC, hrspC, hsvC, hkC, hrdiC⟩ := hcall
       have hm2' := match_x (x := .rdi) B2.rsp ((kp2 .rdi (by simp)).trans ((kp .rdi (by simp)).trans hrdi))
         (got_at V P B2) 0
-      refine free_done V P hdk hSf hfree hend B2 (rest := [(reg m0 .rdi, 48), (gotAddr "free", 8)])
+      refine free_done V P hSf hfree hend B2 (rest := [(reg m0 .rdi, 48), (gotAddr "free", 8)])
         (sl_in hp (by omega) (by decide)) hxC (tEnv_wf V (B2.kept P) 0) hm2' hmemC hrspC hsvC
         (cover_of I2.regs hkC) hrdiC ?_ (by rw [hpc2])
       show (tEnv m0 st2.data 0).load 1 40 8 = b.1
@@ -393,7 +394,7 @@ theorem fault_spec {pre : List (BitVec 64)}
     simp only [ht, decide_false, Bool.not_false, ↓reduceIte] at hpc1
     rw [ite_eq_right ht, List.append_nil] at hpre
     rw [hpre] at hall
-    exact ret_spec hp hdk V P hall st1 I1 (by rw [hpc1]; exact hp.label l20)
+    exact ret_spec hp V P hall st1 I1 (by rw [hpc1]; exact hp.label l20)
 
 end
 
@@ -423,7 +424,7 @@ theorem pre_of {S : Nat} (hS : 16 ≤ S)
 
 /-- **`drop_glue::<Result<(), ExecError>>` meets `ExecResultDropSpec`, the hole left alone**, placed at `k`,
 using `free`'s contract with `Sf ≤ S - 16` bytes of stack. -/
-theorem execResultDropH_spec (hp : Placed eCode k) (hdk : DfKept) (hfree : FreeSpec rt Sf)
+theorem execResultDropH_spec (hp : Placed eCode k) (hfree : FreeSpec rt Sf)
     (hS : Sf + 16 ≤ S) : GlueSpecH entryLabel 48 (fun _ _ ↦ True) execResultFree (fun _ _ ↦ []) rt S := by
   intro σ bl m0 ⟨_, hpre⟩
   have V := pre_of (by omega) hpre
@@ -456,7 +457,7 @@ theorem execResultDropH_spec (hp : Placed eCode k) (hdk : DfKept) (hfree : FreeS
         (BitVec.add_zero _).symm, trivial⟩ trivial trivial trivial
   have e0 : env0.load 1 0 8 = BitVec.ofNat 64 (fw m0 0) :=
     LibcWitness.load_of_wordAt ⟨hW0.1.1, rfl⟩
-  refine df_then hdk (exec_then (R := fun st ↦ Match env0 S1 st.data ∧
+  refine hm0.df_then (exec_then (R := fun st ↦ Match env0 S1 st.data ∧
       PcOk env0 (.cond (tz 0) label_3) (Host.addrOf (k + 0 + (sl 0 5).length)) st)
     (sl_in hp (by omega) (by decide)) hx hwf (fun _ h ↦ by cases h) hm0 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
     fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
@@ -480,12 +481,12 @@ theorem execResultDropH_spec (hp : Placed eCode k) (hdk : DfKept) (hfree : FreeS
     have hpre' : execResultFree m0.dmem (reg m0 .rdi) =
         ([] : List (BitVec 64)) ++ (if tag m0 = 5 then vecFree m0.dmem (reg m0 .rdi + 32#64) else []) := by
       rw [hfr, ite_eq_right (by rw [hz]; decide), vecFree_zero hz, List.nil_append]
-    exact fault_spec hp hdk hfree hSf V P haddrs hpre' st1 I0 erdi1 (by rw [hpc1]; exact hp.label l12)
+    exact fault_spec hp hfree hSf V P haddrs hpre' st1 I0 erdi1 (by rw [hpc1]; exact hp.label l12)
   simp only [hz, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc1
   -- The `Ok` niche's test (`5`).
   obtain ⟨S2, x2, hx2, rfl, hmem2, hsame2⟩ := hok
   have hmn := match_n (m0 := m0) I0.tail.rsp
-  refine I0.tail.test hdk (sl_in hp (by omega) (by decide)) hx2 (nEnv_wf V (I0.tail.kept P)) hmn rfl hmem2
+  refine I0.tail.test (sl_in hp (by omega) (by decide)) hx2 (nEnv_wf V (I0.tail.kept P)) hmn rfl hmem2
     (hsame2 .rsp (by simp)) (by rw [hpc1]) fun st2 B2 hm2 _ hpc2 ↦ ?_
   have kp2 : ∀ r ∈ (Reg64.rsp :: .rdi :: kR), st2.data.regs.get64 r = st1.data.regs.get64 r :=
     fun r hr ↦ kept_of_same hmn hm2 hsame2 hr
@@ -500,7 +501,7 @@ theorem execResultDropH_spec (hp : Placed eCode k) (hdk : DfKept) (hfree : FreeS
     rw [ite_eq_left (decide_eq_true (hn'.mpr hn))] at hpc2
     have hall := take_all haddrs
     rw [hfr, ite_eq_left hn] at hall
-    exact ret_spec hp hdk V P hall st2 I2 (by rw [hpc2]; exact hp.label l20)
+    exact ret_spec hp V P hall st2 I2 (by rw [hpc2]; exact hp.label l20)
   rw [ite_eq_right (fun h ↦ hn (hn' ▸ of_decide_eq_true h)), sl_len (by omega)] at hpc2
   -- The site's buffer given back (`7`, `10`), RDI back (`11`).
   have hpre' : execResultFree m0.dmem (reg m0 .rdi) =
@@ -512,7 +513,7 @@ theorem execResultDropH_spec (hp : Placed eCode k) (hdk : DfKept) (hfree : FreeS
   obtain ⟨S3, x3, hx3, rfl, hmem3, hsame3, hrbx3, hrdi3⟩ := hmov
   have erdi2 : st2.data.regs.get64 .rdi = reg m0 .rdi := (kp2 .rdi (by simp)).trans erdi1
   have hm2' := match_x (x := .rdi) B2.rsp erdi2 (got_at V P B2) 0
-  refine B2.write V P hdk (sl_in hp (by omega) (by decide)) hx3 (fun _ h ↦ by cases h)
+  refine B2.write V P (sl_in hp (by omega) (by decide)) hx3 (fun _ h ↦ by cases h)
     (tEnv_wf V (B2.kept P) 0) hm2' rfl rfl (fun w hw ↦ by rw [hmem3] at hw; cases hw)
     (hsame3 .rsp (by simp)) (by rw [hpc2]) fun st3 B3 hm3 _ hpc3 ↦ ?_
   have kp3 : ∀ r ∈ (Reg64.rsp :: kR), st3.data.regs.get64 r = st2.data.regs.get64 r :=
@@ -527,14 +528,14 @@ theorem execResultDropH_spec (hp : Placed eCode k) (hdk : DfKept) (hfree : FreeS
   obtain ⟨S4, x4, hx4, rfl, hmem4, hrsp4, hkeep4, hrdi4⟩ := hcall
   have hm3' := match_x (x := .rbx) (ret := (Host.addrOf (k + 10 + (sl 10 1).length)).toBitVec) B3.rsp erbx3
     (got_at V P B3)
-  refine B3.call V P hdk hSf hfree (sl_in hp (by omega) (by decide)) hx4 (tEnv_wf V (B3.kept P) _) rfl
+  refine B3.call V P hSf hfree (sl_in hp (by omega) (by decide)) hx4 (tEnv_wf V (B3.kept P) _) rfl
     hm3' rfl rfl hmem4 hrsp4 hkeep4 hrdi4 (by simp only [Sym.eval, Env.ofMachine_regs]; exact erdi3)
     hpc3 (r := r) ⟨[], by rw [List.append_nil]; exact hbe⟩ fun st4 B4 hpc4 hsv4 _ ↦ ?_
   have kc : ∀ q, calleeSaved q = true → st4.data.regs.get64 q = st3.data.regs.get64 q := hsv4
   obtain ⟨S5, x5, hx5, rfl, hmem5, hsame5, hrdi5⟩ := hback
   have erbx4 : st4.data.regs.get64 .rbx = reg m0 .rdi := (kc .rbx rfl).trans erbx3
   have hm4 := match_x (x := .rbx) B4.rsp erbx4 (got_at V P B4) 0
-  refine B4.write V P hdk (sl_in hp (by omega) (by decide)) hx5 (fun _ h ↦ by cases h)
+  refine B4.write V P (sl_in hp (by omega) (by decide)) hx5 (fun _ h ↦ by cases h)
     (tEnv_wf V (B4.kept P) 0) hm4 rfl rfl (fun w hw ↦ by rw [hmem5] at hw; cases hw)
     (hsame5 .rsp (by simp)) (by rw [hpc4, sl_len (by omega)]) fun st5 B5 hm5 _ hpc5 ↦ ?_
   have kp5 : ∀ q ∈ (Reg64.rsp :: kR), st5.data.regs.get64 q = st4.data.regs.get64 q :=
@@ -543,7 +544,7 @@ theorem execResultDropH_spec (hp : Placed eCode k) (hdk : DfKept) (hfree : FreeS
   rw [sl_len (by omega)] at hpc5
   have hlen1 : ([] ++ [ptrOf m0.dmem (reg m0 .rdi) 1] : List (BitVec 64)).length = 1 := rfl
   rw [hlen1] at hbt
-  refine fault_spec hp hdk hfree hSf V P haddrs (pre := [ptrOf m0.dmem (reg m0 .rdi) 1]) hpre' st5
+  refine fault_spec hp hfree hSf V P haddrs (pre := [ptrOf m0.dmem (reg m0 .rdi) 1]) hpre' st5
     ⟨by rw [show [ptrOf m0.dmem (reg m0 .rdi) 1].length = 1 from rfl, hbt]; exact B5, fun q hq ↦ ?_⟩
     (by rw [hm5.regs .rdi _ hrdi5]; exact BitVec.add_zero _) hpc5
   have hcs : calleeSaved q = true := by
@@ -553,9 +554,9 @@ theorem execResultDropH_spec (hp : Placed eCode k) (hdk : DfKept) (hfree : FreeS
     kp2 q (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hq)), I0.regs q hq]
 
 /-- **`drop_glue::<Result<(), ExecError>>` meets `ExecResultDropSpec`.** -/
-theorem execResultDrop_spec (hp : Placed eCode k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hS : Sf + 16 ≤ S) :
+theorem execResultDrop_spec (hp : Placed eCode k) (hfree : FreeSpec rt Sf) (hS : Sf + 16 ≤ S) :
     ExecResultDropSpec rt S :=
-  (execResultDropH_spec hp hdk hfree hS).glue
+  (execResultDropH_spec hp hfree hS).glue
 
 end
 

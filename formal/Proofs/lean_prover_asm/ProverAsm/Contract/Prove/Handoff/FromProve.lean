@@ -85,7 +85,7 @@ theorem prove_to_packets
   have hlib0 := contracts_up B.contracts.1 (Nat.le_refl _)
   obtain ⟨kd, hkd⟩ := isa_placed hl 31 rfl
   obtain ⟨kh, hkh⟩ := isa_placed hl 19 rfl
-  have hdrop := ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh B.df hlib0.2.2.2.2.2.2.2.2.1 (by omega)
+  have hdrop := ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh hlib0.2.2.2.2.2.2.2.2.1 (by omega)
   refine (untie (G := fun _ ↦ False) (.refl _) ((prove_to_execution_run (C := C) (XR := runRepr Block) (Rel := Rel) (So := So) (Sc := b.S - 1024) K I.hyp I.image I.hole I.ready I.safe I.mapped I.cellEq
     I.inputHole I.apart hp hstart L.path I.keys I.inputMapped I.live hlib'.2.2.2.2.2.2.2.2.1 hdrop honce hone hlib.1 hlib.2.2.2.2.2.2.2.2.1 (by omega) (by omega)).mono
     fun _ hs ↦ .inr hs)).bind fun st ⟨h, hr⟩ ↦ ?_

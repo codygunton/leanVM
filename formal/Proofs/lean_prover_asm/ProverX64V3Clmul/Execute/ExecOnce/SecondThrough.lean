@@ -112,7 +112,7 @@ theorem second_through {Stp Cs : MachineState → Prop} {Block : Type} {tb : Bit
     rw [List.map_map]
     exact fun b hb ↦ List.mem_map.2 ⟨b, hb, rfl⟩) (fun f hf ↦ by
     obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hf
-    exact hc2.walk b hb) hdk (by omega)
+    exact hc2.walk b hb) (by omega)
   have hw := serial_walk W hser (.refl _) .never hpre
   rw [← hpc] at hw
   exact .inr ⟨hrun, hpc, hret, _, r, bl', t, rfl, hw, fun e a1 a2 a3 ↦ hback e a1 a2 a3⟩

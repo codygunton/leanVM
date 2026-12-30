@@ -1,5 +1,6 @@
 module
 
+import ProverX64V3Clmul.Runtime.DfRun
 public import ProverX64V3Clmul.Shim.Drop.Prog.Outer
 import ProverAsm.Heavy
 
@@ -33,7 +34,7 @@ theorem Cx.s_end (E' : EAt rt S σ a m0 mp st) (hpc : st.pc = Host.addrOf (k + b
   have T := E'.tail
   have hwf := wf2 (ret := 0) (a := (a, 216)) (b := got) (C.frmOk T) (C.pArea T) (C.gotArea T) C.p_got
   have hm := m_t T.rsp 0 E'.l16 fun _ hj ↦ C.got_byte T hj
-  refine T.test C.hdk (b31_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q31_exit ▸ q31.run) hwf hm rfl q31_mem
+  refine T.test (b31_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q31_exit ▸ q31.run) hwf hm rfl q31_mem
     ⟨q31_rsp.trans (by decide), by decide⟩ hpc fun st1 T1 hm1 hd1 hpc1 ↦ ?_
   have hc : (cz 1 152).eval (E m0 st.data [(a, 216), got] 0) = decide (bf m0 a 0 = 0) := by
     show CmpOp.apply .eq .W64 ((E m0 st.data [(a, 216), got] 0).load 1 152 8) (BitVec.ofNat 64 0) = _
@@ -44,13 +45,13 @@ theorem Cx.s_end (E' : EAt rt S σ a m0 mp st) (hpc : st.pc = Host.addrOf (k + b
     have hall : D6 m0 a (bf m0 a 2) = programBlocks m0.dmem a := by
       rw [all_eq, show obuf m0 a = [] by simp [obuf, vecBlock, h0], List.append_nil]
     rw [hall] at T1
-    exact ret_done C.V C.P C.hdk T1 (rest := []) (b33_in_code.trans C.hp.1 (List.cons_ne_nil _ _))
+    exact ret_done C.V C.P T1 (rest := []) (b33_in_code.trans C.hp.1 (List.cons_ne_nil _ _))
       (q33_exit ▸ q33.run) (wf0 (C.frmOk T1)) (m_n T1.rsp 0) q33_mem q33_regs.1 q33_regs.2 pF_cover hpc1
   simp only [h0, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b31_next] at hpc1
   have hall : D6 m0 a (bf m0 a 2) ++ [(BitVec.ofNat 64 (bf m0 a 1), 24 * bf m0 a 0)] = programBlocks m0.dmem a := by
     rw [all_eq, show obuf m0 a = [(BitVec.ofNat 64 (bf m0 a 1), 24 * bf m0 a 0)] by simp [obuf, vecBlock, h0]]
   obtain ⟨hrsp, hrdi, hsv⟩ := q32_regs
-  exact free_done_mem C.V C.P C.hdk C.hSf C.hfree hall T1 (stx := st) hd1.symm (rest := [(a, 216), got])
+  exact free_done_mem C.V C.P C.hSf C.hfree hall T1 (stx := st) hd1.symm (rest := [(a, 216), got])
     (b32_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q32_exit ▸ q32.run) hwf hm1 q32_mem hrsp hsv pF_cover
     hrdi E'.r14 hpc1
 
@@ -60,7 +61,7 @@ end
 `free`'s (`FreeSpec`, its stack `Sf` within the hint map's drop's callees' `S - 96`): the program at
 RDI well formed, the hint map's jump table placed, its blocks given back. -/
 theorem prog_spec (hp : Placed ProverX64V3Clmul.Isa.ProgramProgramProgram.code k)
-    (hph : Placed Isa.IsaRHintHashMap.code kh) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hS : Sf + 96 ≤ S)
+    (hph : Placed Isa.IsaRHintHashMap.code kh) (hfree : FreeSpec rt Sf) (hS : Sf + 96 ≤ S)
     (a : BitVec 64) (σ : RtState) :
     Spec (Kraken.label! entryLabel)
       (fun m ↦ Pre pF rt S σ (objs a) (programBlocks m.dmem a) m ∧ reg m .rdi = a ∧ ProgramOk m.dmem a ∧
@@ -75,12 +76,12 @@ theorem prog_spec (hp : Placed ProverX64V3Clmul.Isa.ProgramProgramProgram.code k
     match_ofMachine ⟨rfl, rfl, trivial⟩
       ⟨((frame_rsp (m0 := m0) (m := m0) (rest := [(a, 216)]) (pF.P + 8) 0).trans (BitVec.add_zero _)).symm,
         hrdi.trans (BitVec.add_zero _).symm, trivial⟩ trivial trivial trivial
-  refine df_then hdk (exec_at (R := fun st ↦ Match (E m0 m0 [(a, 216)] 0) q0.out st.data ∧
+  refine hm.df_then (exec_at (R := fun st ↦ Match (E m0 m0 [(a, 216)] 0) q0.out st.data ∧
       PcOk (E m0 m0 [(a, 216)] 0) q0.exit (Host.addrOf (k + b0Offset + b0.length)) st)
     (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) q0.run hwf (fun _ h ↦ by rw [q0_exit] at h; cases h) rfl hm
     fun st h1 h2 ↦ .done _ ⟨h1, h2⟩) fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
   have P := V.pushed hwf hm1 q0_find q0_written q0_regs.1
-  have C : Cx k kh rt S Sf σ a m0 st1.data := ⟨V, P, hp, hph, hdk, hfree, hS, hrdi, hok, hjt⟩
+  have C : Cx k kh rt S Sf σ a m0 st1.data := ⟨V, P, hp, hph, hfree, hS, hrdi, hok, hjt⟩
   have T : Tail pF rt S σ (programBlocks m0.dmem a) m0 st1.data [] st1 :=
     ⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, ProverAsm.Runtime.HoleKept.refl _⟩
   have h13 : st1.data.regs.get64 .r13 = a := by
@@ -110,7 +111,7 @@ code and `free`'s contract (`FreeSpec`, its stack `Sf`, `176` bytes below the dr
 the drop's frame, `80` bytes, and the hint map drop's, `96`). -/
 theorem programDrop_spec (PR : ProverAsm.Model.End.ProgramRepr)
     (hp : Placed ProverX64V3Clmul.Isa.ProgramProgramProgram.code k)
-    (hph : Placed Isa.IsaRHintHashMap.code kh) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hS : Sf + 176 ≤ S) :
+    (hph : Placed Isa.IsaRHintHashMap.code kh) (hfree : FreeSpec rt Sf) (hS : Sf + 176 ≤ S) :
     ProgramDropSpec PR rt S := by
   intro σ p bl m hpre
   obtain ⟨hrt, hdf, ⟨-, hok, hbl⟩, hnd, hlive, hco, hjt, hap, hga, hgj, hbk⟩ := hpre
@@ -130,7 +131,7 @@ theorem programDrop_spec (PR : ProverAsm.Model.End.ProgramRepr)
       rcases ho with rfl | rfl
       · exact (hbk b hb i hi).1
       · exact (hbk b hb i hi).2.1
-  have h := prog_spec (S := S - 80) hp hph hdk hfree (by omega) (reg m .rdi) σ m ⟨V, rfl, hok, hjt⟩
+  have h := prog_spec (S := S - 80) hp hph hfree (by omega) (reg m .rdi) σ m ⟨V, rfl, hok, hjt⟩
   refine h.mono fun st ⟨h1, h2, ⟨σ', hpost, _, hdf'⟩, _⟩ ↦ ⟨h1, h2, ⟨σ', ?_⟩, hdf'⟩
   rw [hS80] at hpost
   rw [hbl]

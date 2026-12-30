@@ -84,7 +84,7 @@ theorem packets_at_execution_causes {Lc : ProverAsm.Contract.Prove.EntryImage.La
   have hB := ColdLibs.of_contracts (S := execStack b + 8) B.contracts B.df (by omega) B.worker
   obtain ⟨cold, T, pool, wp, sc, -, hrun'⟩ := from_entry_causes hLc (C := C)
     (Q := fun σ' _ a m1 st ↦ st = ⟨m1, Host.addrOf (cd + 118)⟩ ∧ BuildRest (execStack b + 8) σ' tb off a m1 ∧ ProgramPowersAt σ' m1.dmem)
-    K he' A.shared.image A.shared.writes A.shared.hole ht hb L.build L.path B.df (by omega)
+    K he' A.shared.image A.shared.writes A.shared.hole ht hb L.build L.path (by omega)
     hlib.2.2.2.2.2.2.2.2.1 (LayoutCall.of_run K (LayoutLib.of_contracts B.contracts.1 (Nat.le_add_right _ 176)) E (by omega) (by omega) (by omega) (by omega))
     hstk hL hM hC hrun hspan (A.made.stacked hv) rfl fun _ _ _ _ _ R hpow _ ↦ .done _ ⟨rfl, R, hpow⟩
   refine ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, hrun'.mono fun st hx ↦ ?_⟩

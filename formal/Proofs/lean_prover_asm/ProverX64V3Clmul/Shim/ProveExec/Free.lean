@@ -1,5 +1,6 @@
 module
 
+import ProverX64V3Clmul.Runtime.DfRun
 public import ProverX64V3Clmul.Shim.ProveExec.Exec
 public import ProverX64V3Clmul.Shim.Drop.Trace.Spec
 public import ProverX64V3Clmul.Shim.Drop.Env
@@ -294,7 +295,7 @@ theorem HI.load_v (I : HI rt S σ a B ea m0 mp d st) (ret : BitVec 64) {o : Nat}
 /-! ### The two kinds of steps -/
 
 /-- **A block without writes that is no call**: the invariant after it, the registers `rs` kept. -/
-theorem HI.run (hp : Placed pe k) (hdk : DfKept) (I : HI rt S σ a B ea m0 mp d st) {env : Env} {S0 S' : SState}
+theorem HI.run (hp : Placed pe k) (I : HI rt S σ a B ea m0 mp d st) {env : Env} {S0 S' : SState}
     {n0 n : Nat} {x : Exit} {rs : List Reg64} {R : MachineState → Prop} (hx : exec (sl pe n0 n) S0 = some (S', x))
     (hn : n0 + n ≤ 118) (hn' : 0 < n) (hnc : ∀ l, x ≠ .call l) (hwf : env.WF) (hm : Match env S0 st.data)
     (hd : st.data.dmem = env.mem0) (hmem : S'.mem = []) (hs : Same rs S0 S') (h1 : .rsp ∈ rs) (h2 : .r15 ∈ rs)
@@ -304,7 +305,7 @@ theorem HI.run (hp : Placed pe k) (hdk : DfKept) (I : HI rt S σ a B ea m0 mp d 
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hl := pe_len
-  refine df_then hdk (exec_at (R := fun st' ↦ Match env S' st'.data ∧
+  refine hm.df_then (exec_at (R := fun st' ↦ Match env S' st'.data ∧
       PcOk env x (Host.addrOf (k + n0 + (sl pe n0 n).length)) st') (sl_in hp (by omega) hn') hx hwf
     (fun l h ↦ absurd h (hnc l)) hpc hm fun st' h1 h2 ↦ .done _ ⟨h1, h2⟩) fun st' ⟨hm', hpc'⟩ hdf ↦ ?_
   have hd' : st'.data.dmem = st.data.dmem := (hm'.dmem_eq hwf hmem).trans hd.symm
@@ -315,7 +316,7 @@ theorem HI.run (hp : Placed pe k) (hdk : DfKept) (I : HI rt S σ a B ea m0 mp d 
 
 include V P in
 /-- **A call of `free` on the next block**: the invariant after it, the callee-saved registers kept. -/
-theorem HI.free (hp : Placed pe k) (hdk : DfKept) (hSf : Sf ≤ S) (hfree : FreeSpec rt Sf)
+theorem HI.free (hp : Placed pe k) (hSf : Sf ≤ S) (hfree : FreeSpec rt Sf)
     (I : HI rt S σ a B ea m0 mp d st) {rest : List Blk} {S0 S' : SState} {n0 n : Nat} {b : Blk} {dv : Sym}
     {R : MachineState → Prop} (hx : exec (sl pe n0 n) S0 = some (S', .call "free")) (hn : n0 + n ≤ 118)
     (hn' : 0 < n) (hret : RetOnly S0 S') (hrdi : S'.reg .rdi = some dv)
@@ -326,7 +327,7 @@ theorem HI.free (hp : Placed pe k) (hdk : DfKept) (hSf : Sf ≤ S) (hfree : Free
       (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hl := pe_len
-  refine I.tail.call V P hdk hSf hfree (sl_in hp (by omega) hn') hx (hwf _) rfl (hm _) rfl rfl hret.1 hret.2.1
+  refine I.tail.call V P hSf hfree (sl_in hp (by omega) hn') hx (hwf _) rfl (hm _) rfl rfl hret.1 hret.2.1
     hret.2.2 hrdi (hdv _) hpc (r := []) hpb fun st' T' hpc' hsv hloc ↦ cont st'
       ⟨T', fun q hq ↦ (hloc q hq).trans (I.loc q hq), (hsv .r15 rfl).trans I.r15⟩ ?_ hsv
   rw [hpc', sl_len (by omega), Nat.add_assoc]
@@ -353,7 +354,7 @@ theorem pfx_ur : a.lane ++ ups a.pg a.np ++ a.buf ++ a.urFreed <+: a.all B m0.dm
 
 include V P H in
 /-- `25`: the lanes' buffer. -/
-theorem lane_step (hp : Placed pe k) (hdk : DfKept) (hSf : Sf ≤ S) (hfree : FreeSpec rt Sf)
+theorem lane_step (hp : Placed pe k) (hSf : Sf ≤ S) (hfree : FreeSpec rt Sf)
     (I : HI rt S σ a B ea m0 mp [] st) (hcx : st.data.regs.get64 .rcx = v) (h14 : st.data.regs.get64 .r14 = ea)
     (hc : a.lanesCap ≠ 0) (hpc : st.pc = Host.addrOf (k + 25)) {R : MachineState → Prop}
     (cont : ∀ st', HI rt S σ a B ea m0 mp a.lane st' → st'.data.regs.get64 .r14 = ea →
@@ -363,7 +364,7 @@ theorem lane_step (hp : Placed pe k) (hdk : DfKept) (hSf : Sf ≤ S) (hfree : Fr
   have hl : a.lane = [(a.lanesBuf, 200 * a.lanesCap)] := ite_eq_right hc
   have hpb := pfx_pages (B := B) (m0 := m0) (ea := ea) (Nat.zero_le a.np)
   rw [ups_zero, List.append_nil, hl] at hpb
-  refine I.free V P hp hdk hSf hfree (b := (a.lanesBuf, 200 * a.lanesCap)) hx (by decide) (by decide) hret hrdi
+  refine I.free V P hp hSf hfree (b := (a.lanesBuf, 200 * a.lanesCap)) hx (by decide) (by decide) hret hrdi
     (I.v_wf V P) (fun ret ↦ I.match_v V P ret hcx) (fun ret ↦ ?_) hpc hpb fun st' I' hpc' hsv ↦
       cont st' (by rw [hl]; exact I') ((hsv .r14 rfl).trans h14) hpc'
   show (vEnv m0 st.data v ret).load 1 8 8 = _
@@ -372,7 +373,7 @@ theorem lane_step (hp : Placed pe k) (hdk : DfKept) (hSf : Sf ≤ S) (hfree : Fr
 
 include V P H in
 /-- **The pages' loop** (`36`), at page `i`. -/
-theorem page_loop (hp : Placed pe k) (hdk : DfKept) (hSf : Sf ≤ S) (hfree : FreeSpec rt Sf) {R : MachineState → Prop}
+theorem page_loop (hp : Placed pe k) (hSf : Sf ≤ S) (hfree : FreeSpec rt Sf) {R : MachineState → Prop}
     (cont : ∀ st', HI rt S σ a B ea m0 mp (a.lane ++ ups a.pg a.np) st' → st'.data.regs.get64 .rbx = a.pagesBuf →
       st'.pc = Host.addrOf (k + 42) → Eventually (step1 Host.exe) R st') :
     ∀ n i st, a.np - i = n → i < a.np → HI rt S σ a B ea m0 mp (a.lane ++ ups a.pg i) st →
@@ -411,7 +412,7 @@ theorem page_loop (hp : Placed pe k) (hdk : DfKept) (hSf : Sf ≤ S) (hfree : Fr
     exact ofNat_word (H.at_.page i hi)
   -- `36`: the page's address
   obtain ⟨S1, x1, hx1, rfl, hmem1, hs1, hdi1, h121⟩ := xPage
-  refine I.run hp hdk hx1 (by decide) (by decide) (fun _ h ↦ by cases h) (hwf 0) hm rfl hmem1 hs1 (by simp) (by simp)
+  refine I.run hp hx1 (by decide) (by decide) (fun _ h ↦ by cases h) (hwf 0) hm rfl hmem1 hs1 (by simp) (by simp)
     hpc fun st1 I1 hm1 kp1 hpc1 ↦ ?_
   have hdi : st1.data.regs.get64 .rdi = a.pages i := (hm1.regs _ _ hdi1).trans hload
   have h12' : st1.data.regs.get64 .r12 = BitVec.ofNat 64 (i + 1) := by
@@ -422,7 +423,7 @@ theorem page_loop (hp : Placed pe k) (hdk : DfKept) (hSf : Sf ≤ S) (hfree : Fr
   obtain ⟨S2, x2, hx2, rfl, hret2, hdi2⟩ := xFree
   have hpi := pfx_pages (B := B) (m0 := m0) (ea := ea) (a := a) (show i + 1 ≤ a.np by omega)
   rw [ups_succ, ← List.append_assoc] at hpi
-  refine I1.free V P hp hdk hSf hfree (rest := []) (b := (a.pages i, 32 * 2 ^ 16)) hx2 (by decide)
+  refine I1.free V P hp hSf hfree (rest := []) (b := (a.pages i, 32 * 2 ^ 16)) hx2 (by decide)
       (by decide) hret2 hdi2
     (I1.n_wf V P) (fun ret ↦ I1.match_f ret ((kp1 .r13 (by simp)).trans h13)) (fun _ ↦ hdi) hpc1 hpi
     fun st2 I2 hpc2 hsv ↦ ?_
@@ -434,7 +435,7 @@ theorem page_loop (hp : Placed pe k) (hdk : DfKept) (hSf : Sf ≤ S) (hfree : Fr
   have g13 := (hsv .r13 rfl).trans ((kp1 .r13 (by simp)).trans h13)
   -- `40`: the test
   obtain ⟨S3, x3, hx3, rfl, hmem3, hs3⟩ := xNext
-  refine I2'.run hp hdk hx3 (by decide) (by decide) (fun _ h ↦ by cases h) (I2'.n_wf V P 0) (I2'.match_n 0) rfl hmem3
+  refine I2'.run hp hx3 (by decide) (by decide) (fun _ h ↦ by cases h) (I2'.n_wf V P 0) (I2'.match_n 0) rfl hmem3
     hs3 (by simp) (by simp) hpc2 fun st3 I3 _ kp3 hpc3 ↦ ?_
   have k3 : ∀ r ∈ [Reg64.rbx, .r12, .r13, .r14], st3.data.regs.get64 r = st2.data.regs.get64 r := fun r hr ↦
     kp3 r (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr))
@@ -449,7 +450,7 @@ theorem page_loop (hp : Placed pe k) (hdk : DfKept) (hSf : Sf ≤ S) (hfree : Fr
 
 include V P H in
 /-- `28` to `42`: the memory's pages. -/
-theorem pages_step (hp : Placed pe k) (hdk : DfKept) (hSf : Sf ≤ S) (hfree : FreeSpec rt Sf)
+theorem pages_step (hp : Placed pe k) (hSf : Sf ≤ S) (hfree : FreeSpec rt Sf)
     (I : HI rt S σ a B ea m0 mp a.lane st) (h14 : st.data.regs.get64 .r14 = ea) (hpc : st.pc = Host.addrOf (k + 28))
     {R : MachineState → Prop}
     (cont : ∀ st', HI rt S σ a B ea m0 mp (a.lane ++ ups a.pg a.np) st' → st'.data.regs.get64 .rbx = a.pagesBuf →
@@ -460,7 +461,7 @@ theorem pages_step (hp : Placed pe k) (hdk : DfKept) (hSf : Sf ≤ S) (hfree : F
   have hm := I.match_o V P H 0 (r := [(.r14, .ptr 1 0)]) ⟨h14.trans (BitVec.add_zero _).symm, trivial⟩
   have hl16 : (oEnv m0 st.data ea 0).load 1 16 8 = BitVec.ofNat 64 a.np := by
     rw [I.load_o V P 0 (by decide), H.at_.np]
-  refine I.run hp hdk hx1 (by decide) (by decide) (fun _ h ↦ by cases h) (I.o_wf V P 0) hm rfl hmem1 hs1 (by simp)
+  refine I.run hp hx1 (by decide) (by decide) (fun _ h ↦ by cases h) (I.o_wf V P 0) hm rfl hmem1 hs1 (by simp)
     (by simp) hpc fun st1 I1 hm1 kp1 hpc1 ↦ ?_
   have hbx : st1.data.regs.get64 .rbx = a.pagesBuf := by
     rw [hm1.regs _ _ hbx1]
@@ -478,14 +479,14 @@ theorem pages_step (hp : Placed pe k) (hdk : DfKept) (hSf : Sf ≤ S) (hfree : F
   simp only [h0, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc1
   -- `33`: the index and `free`'s address
   obtain ⟨S2, x2, hx2, rfl, hmem2, hs2, h122, h132⟩ := xLoop
-  refine I1.run hp hdk hx2 (by decide) (by decide) (fun _ h ↦ by cases h) (I1.o_wf V P 0)
+  refine I1.run hp hx2 (by decide) (by decide) (fun _ h ↦ by cases h) (I1.o_wf V P 0)
     (I1.match_o V P H 0 (r := []) trivial) rfl hmem2 hs2 (by simp) (by simp) hpc1 fun st2 I2 hm2 kp2 hpc2 ↦ ?_
-  exact page_loop V P H hp hdk hSf hfree cont _ 0 st2 rfl (by omega) (by rw [ups_zero, List.append_nil]; exact I2)
+  exact page_loop V P H hp hSf hfree cont _ 0 st2 rfl (by omega) (by rw [ups_zero, List.append_nil]; exact I2)
     ((kp2 .rbx (by simp)).trans hbx) (hm2.regs _ _ h122) (hm2.regs _ _ h132) ((kp2 .r14 (by simp)).trans h14') hpc2
 
 include V P H in
 /-- `42` to `48`: the pages' `Vec`. -/
-theorem buf_step (hp : Placed pe k) (hdk : DfKept) (hSf : Sf ≤ S) (hfree : FreeSpec rt Sf)
+theorem buf_step (hp : Placed pe k) (hSf : Sf ≤ S) (hfree : FreeSpec rt Sf)
     (I : HI rt S σ a B ea m0 mp (a.lane ++ ups a.pg a.np) st) (hbx : st.data.regs.get64 .rbx = a.pagesBuf)
     (hpc : st.pc = Host.addrOf (k + 42)) {R : MachineState → Prop}
     (cont : ∀ st', HI rt S σ a B ea m0 mp (a.lane ++ ups a.pg a.np ++ a.buf) st' → st'.data.regs.get64 .r14 = ea →
@@ -495,7 +496,7 @@ theorem buf_step (hp : Placed pe k) (hdk : DfKept) (hSf : Sf ≤ S) (hfree : Fre
   obtain ⟨S1, x1, hx1, rfl, hmem1, hs1, h141⟩ := xBuf
   have hl0 : (oEnv m0 st.data ea 0).load 1 0 8 = BitVec.ofNat 64 a.pagesCap := by
     rw [I.load_o V P 0 (by decide), off, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, H.at_.pagesCap]
-  refine I.run hp hdk hx1 (by decide) (by decide) (fun _ h ↦ by cases h) (I.o_wf V P 0)
+  refine I.run hp hx1 (by decide) (by decide) (fun _ h ↦ by cases h) (I.o_wf V P 0)
     (I.match_o V P H 0 (r := []) trivial) rfl hmem1 hs1 (by simp) (by simp) hpc fun st1 I1 hm1 kp1 hpc1 ↦ ?_
   have h14 : st1.data.regs.get64 .r14 = ea := (hm1.regs _ _ h141).trans (BitVec.add_zero _)
   simp only [PcOk] at hpc1
@@ -510,13 +511,13 @@ theorem buf_step (hp : Placed pe k) (hdk : DfKept) (hSf : Sf ≤ S) (hfree : Fre
   obtain ⟨S2, x2, hx2, rfl, hret2, hdi2⟩ := xBufFree
   have hpb := pfx_buf (B := B) (m0 := m0) (ea := ea) (a := a)
   rw [hbuf] at hpb
-  exact I1.free V P hp hdk hSf hfree (b := (a.pagesBuf, 8 * a.pagesCap)) hx2 (by decide) (by decide) hret2 hdi2
+  exact I1.free V P hp hSf hfree (b := (a.pagesBuf, 8 * a.pagesCap)) hx2 (by decide) (by decide) hret2 hdi2
     (I1.o_wf V P) (fun ret ↦ I1.match_o V P H ret (r := []) trivial) (fun _ ↦ (kp1 .rbx (by simp)).trans hbx) hpc1 hpb
     fun st2 I2 hpc2 hsv ↦ cont st2 (by rw [hbuf]; exact I2) ((hsv .r14 rfl).trans h14) hpc2
 
 include V P H in
 /-- `48` to `56`: the unconstrained reads' `Vec`, if there are no reads. -/
-theorem reads_step (hp : Placed pe k) (hdk : DfKept) (hSf : Sf ≤ S) (hfree : FreeSpec rt Sf)
+theorem reads_step (hp : Placed pe k) (hSf : Sf ≤ S) (hfree : FreeSpec rt Sf)
     (I : HI rt S σ a B ea m0 mp (a.lane ++ ups a.pg a.np ++ a.buf) st) (h14 : st.data.regs.get64 .r14 = ea)
     (hpc : st.pc = Host.addrOf (k + 48)) {R : MachineState → Prop}
     (cont : ∀ st', HI rt S σ a B ea m0 mp (a.lane ++ ups a.pg a.np ++ a.buf ++ a.urFreed) st' →
@@ -526,7 +527,7 @@ theorem reads_step (hp : Placed pe k) (hdk : DfKept) (hSf : Sf ≤ S) (hfree : F
   have hcap : a.urCap < 2 ^ 64 := by rw [← H.at_.urCap]; exact LibcWitness.wordOf_lt _ _
   have l11 := hp.label pe_labels.2.2.2.2.2.2.1
   obtain ⟨S1, x1, hx1, rfl, hmem1, hs1⟩ := xReads
-  refine I.run hp hdk hx1 (by decide) (by decide) (fun _ h ↦ by cases h) (I.n_wf V P 0) (I.match_n 0) rfl hmem1 hs1
+  refine I.run hp hx1 (by decide) (by decide) (fun _ h ↦ by cases h) (I.n_wf V P 0) (I.match_n 0) rfl hmem1 hs1
     (by simp) (by simp) hpc fun st1 I1 _ kp1 hpc1 ↦ ?_
   have h141 := (kp1 .r14 (by simp)).trans h14
   simp only [PcOk] at hpc1
@@ -542,7 +543,7 @@ theorem reads_step (hp : Placed pe k) (hdk : DfKept) (hSf : Sf ≤ S) (hfree : F
   obtain ⟨S2, x2, hx2, rfl, hmem2, hs2⟩ := xReadsCap
   have hl32 : (oEnv m0 st1.data ea 0).load 1 32 8 = BitVec.ofNat 64 a.urCap := by
     rw [I1.load_o V P 0 (by decide), H.at_.urCap]
-  refine I1.run hp hdk hx2 (by decide) (by decide) (fun _ h ↦ by cases h) (I1.o_wf V P 0)
+  refine I1.run hp hx2 (by decide) (by decide) (fun _ h ↦ by cases h) (I1.o_wf V P 0)
     (I1.match_o V P H 0 (r := [(.r14, .ptr 1 0)]) ⟨h141.trans (BitVec.add_zero _).symm, trivial⟩) rfl hmem2 hs2
     (by simp) (by simp) hpc1 fun st2 I2 _ kp2 hpc2 ↦ ?_
   have h142 := (kp2 .r14 (by simp)).trans h141
@@ -558,7 +559,7 @@ theorem reads_step (hp : Placed pe k) (hdk : DfKept) (hSf : Sf ≤ S) (hfree : F
   obtain ⟨S3, x3, hx3, rfl, hret3, hdi3⟩ := xReadsFree
   have hpb := pfx_ur (B := B) (m0 := m0) (ea := ea) (a := a)
   rw [hur] at hpb
-  refine I2.free V P hp hdk hSf hfree (b := (a.urBuf, 4 * a.urCap)) hx3 (by decide) (by decide) hret3 hdi3
+  refine I2.free V P hp hSf hfree (b := (a.urBuf, 4 * a.urCap)) hx3 (by decide) (by decide) hret3 hdi3
     (I2.o_wf V P) (fun ret ↦ I2.match_o V P H ret (r := [(.r14, .ptr 1 0)])
       ⟨h142.trans (BitVec.add_zero _).symm, trivial⟩) (fun ret ↦ ?_) hpc2 hpb
     fun st3 I3 hpc3 hsv ↦ cont st3 (by rw [hur]; exact I3) ((hsv .r14 rfl).trans h142) hpc3

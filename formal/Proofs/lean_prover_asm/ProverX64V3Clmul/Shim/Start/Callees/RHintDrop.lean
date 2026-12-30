@@ -1,5 +1,6 @@
 module
 
+import ProverX64V3Clmul.Runtime.DfRun
 public import ProverX64V3Clmul.Shim.StartK.HintDrop
 public import ProverX64V3Clmul.Shim.Drop.Hints.Scan
 public meta import ProverX64V3Clmul.Shim.Drop.Env
@@ -251,15 +252,15 @@ theorem jt_target {m : MachineData} {ret : BitVec 64} {w : Nat} (hw : w < 16)
   rw [hv]
   rfl
 
-variable (hp : Placed code k) (hdk : DfKept) (V : Pre rF rt S σ (objs e) all m0)
-include hp hdk V
+variable (hp : Placed code k) (V : Pre rF rt S σ (objs e) all m0)
+include hp V
 
 /-- **`b1`, the return**, all the blocks given back. -/
 theorem ret_at {st : MachineState} (T : Tail rF rt S σ all m0 m0 all st)
     (hcs : ∀ r ∈ csl, st.data.regs.get64 r = m0.regs.get64 r)
     (hpc : st.pc = Host.addrOf (k + b1Offset)) :
     Eventually (step1 Host.exe) (Done rF rt S σ all m0) st :=
-  ret_done V (pushed V) hdk T (rest := []) (b1_in_code.trans hp.1 (List.cons_ne_nil _ _))
+  ret_done V (pushed V) T (rest := []) (b1_in_code.trans hp.1 (List.cons_ne_nil _ _))
     (q1_exit ▸ q1.run) (wfN V (T.kept (pushed V)) 0) (m_n T.rsp 0) q1_facts.1 q1_facts.2.1
     (fun _ h ↦ by cases h) (fun r hr ↦ .inr ⟨hcs r (cs_mem hr), q1_facts.2.2 r (cs_mem hr)⟩) hpc
 
@@ -276,7 +277,7 @@ theorem free_at {st stx : MachineState} {S0 SC : SState} {b : Blk} (hall : [b] =
     (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S) (hpc : st.pc = Host.addrOf (k + b5Offset)) :
     Eventually (step1 Host.exe) (Done rF rt S σ all m0) st := by
   have hk : Left σ all [] m0 stx.data.dmem := by rw [hdx]; exact T.kept (pushed V)
-  refine free_done_mem V (pushed V) hdk hSf hfree (d := []) hall T (stx := stx) hdx (rest := R e)
+  refine free_done_mem V (pushed V) hSf hfree (d := []) hall T (stx := stx) hdx (rest := R e)
     (b5_in_code.trans hp.1 (List.cons_ne_nil _ _)) hx (wfR V hk 0) hm hmem hrsp (fun _ h ↦ by cases h)
     (fun r hr ↦ .inr ⟨(hcs r (cs_mem hr)).2, (hcs r (cs_mem hr)).1⟩) hrdi ?_ hpc
   show (FE rF m0 stx.data (R e) 0).load 1 o 8 = _
@@ -297,7 +298,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sf : Nat}
 /-- **`drop_glue::<RHint>` in `Run`'s form**, using `free`'s contract (`FreeSpec`, its stack
 `Sf ≤ S`): the `RHint` `e` at RDI, its tag below 16 (`XR`), its blocks `bl` given back, the hole
 left alone. -/
-theorem rhint_run (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S)
+theorem rhint_run (hp : Placed code k) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S)
     (e : BitVec 64) (bl : List Blk) (σ : RtState) :
     Spec (Kraken.label! entryLabel) (fun m ↦ Pre rF rt S σ (objs e) bl m ∧ XR e bl m)
       (fun m m' ↦ Post rF rt S σ bl m m' ∧ HoleKept m m') := by
@@ -309,7 +310,7 @@ theorem rhint_run (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (
   have hwf := wfR V (T0.kept P) 0
   have hm0 : Match (FE rF m0 m0 (R e) 0) eS m0 := m_e T0.rsp hdi htag (fun _ hj ↦ got_byteT V P T0 hj) 0
   -- `b0` up to the jump.
-  refine df_then hdk (exec_at (R := fun st ↦ Match (FE rF m0 m0 (R e) 0) q0.out st.data ∧
+  refine hm0.df_then (exec_at (R := fun st ↦ Match (FE rF m0 m0 (R e) 0) q0.out st.data ∧
       PcOk (FE rF m0 m0 (R e) 0) .fall (Host.addrOf (k + b0Offset + b0.dropLast.length)) st)
     ((show b0.dropLast.IsInfixAt code b0Offset from (List.dropLast_prefix _).trans b0_in_code).trans hp.1 b0_ne) (q0_exit ▸ q0.run) hwf
     (fun _ h ↦ by cases h) rfl hm0 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩) fun st1 ⟨hm1, hpc1⟩ _ ↦ ?_
@@ -349,19 +350,19 @@ theorem rhint_run (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (
     simp only [h15, ↓reduceIte, hp.label label_1_at, label_1_eq] at hpc2
     have hfr : rhintFree m0.dmem e = vecFree m0.dmem (e + BitVec.ofNat 64 8) := by
       simp only [rhintFree_eq, u32_0, h15, ↓reduceIte]
-    refine T2.test hdk (b4_in_code.trans hp.1 (List.cons_ne_nil _ _)) (q4_exit ▸ q4.run) hwf2 hm2' rfl
+    refine T2.test (b4_in_code.trans hp.1 (List.cons_ne_nil _ _)) (q4_exit ▸ q4.run) hwf2 hm2' rfl
       q4_facts.1 ⟨q4_facts.2.1, by decide⟩ hpc2 fun st3 T3 hm3 hd3 hpc3 ↦ ?_
     rw [hcz 8] at hpc3
     by_cases hc : wordOf m0.dmem (e + BitVec.ofNat 64 8) 8 = 0
     · simp only [hc, decide_true, ↓reduceIte, hp.label label_2_at, label_2_eq] at hpc3
       simp only [hfr, vecFree, (hcap 8).trans hc, ↓reduceIte] at hbl
       obtain rfl := List.map_eq_nil_iff.mp hbl
-      exact ret_at hp hdk V T3 (fun r hr ↦ (hm3.regs r _ (q4_facts.2.2 r hr)).trans (hreg2 r hr)) hpc3
+      exact ret_at hp V T3 (fun r hr ↦ (hm3.regs r _ (q4_facts.2.2 r hr)).trans (hreg2 r hr)) hpc3
     · simp only [hc, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b4_next] at hpc3
       simp only [hfr, vecFree, show ¬ fieldOf m0.dmem (e + BitVec.ofNat 64 8) 0 = 0 from
         fun h ↦ hc ((hcap 8).symm.trans h), ↓reduceIte] at hbl
       obtain ⟨b, rfl, hb⟩ := List.map_eq_singleton_iff.mp hbl
-      exact free_at hp hdk V rfl T3 hd3.symm hm3 (q5b_exit ▸ q5b.run) q5b_facts.1 q5b_facts.2.1
+      exact free_at hp V rfl T3 hd3.symm hm3 (q5b_exit ▸ q5b.run) q5b_facts.1 q5b_facts.2.1
         (o := 16) (by decide) q5b_facts.2.2.1 (fun r hr ↦ ⟨q5b_facts.2.2.2 r hr, hreg2 r hr⟩)
         (by rw [hb]; exact congrArg (BitVec.ofNat 64) (word_off m0.dmem e 8 1)) hfree hSf hpc3
   by_cases h467 : wordOf m0.dmem e 4 = 4 ∨ wordOf m0.dmem e 4 = 6 ∨ wordOf m0.dmem e 4 = 7
@@ -369,7 +370,7 @@ theorem rhint_run (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (
     simp only [h15, h467, ↓reduceIte, hp.label label_3_at, label_3_eq] at hpc2
     have hfr : rhintFree m0.dmem e = vecFree m0.dmem (e + BitVec.ofNat 64 16) := by
       simp only [rhintFree_eq, u32_0, h15, h467, ↓reduceIte]
-    refine T2.test hdk (b2_in_code.trans hp.1 (List.cons_ne_nil _ _)) (q2_exit ▸ q2.run) hwf2 hm2' rfl
+    refine T2.test (b2_in_code.trans hp.1 (List.cons_ne_nil _ _)) (q2_exit ▸ q2.run) hwf2 hm2' rfl
       q2_facts.1 ⟨q2_facts.2.1, by decide⟩ hpc2 fun st3 T3 hm3 hd3 hpc3 ↦ ?_
     rw [show (SBool.not (cz 1 16)).eval (FE rF m0 st2.data (R e) 0) =
       !(cz 1 16).eval (FE rF m0 st2.data (R e) 0) from rfl, hcz 16] at hpc3
@@ -379,24 +380,24 @@ theorem rhint_run (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (
         b2_next] at hpc3
       simp only [hfr, vecFree, (hcap 16).trans hc, ↓reduceIte] at hbl
       obtain rfl := List.map_eq_nil_iff.mp hbl
-      refine T3.jump hdk (b3_in_code.trans hp.1 (List.cons_ne_nil _ _)) (q3_exit ▸ q3.run)
+      refine T3.jump (b3_in_code.trans hp.1 (List.cons_ne_nil _ _)) (q3_exit ▸ q3.run)
         (wfN V (T3.kept P) 0) (m_n T3.rsp 0) rfl q3_facts.1 ⟨q3_facts.2.1, by decide⟩ hpc3
         fun st4 T4 hm4 _ hpc4 ↦ ?_
       rw [hp.label label_2_at, label_2_eq] at hpc4
-      exact ret_at hp hdk V T4 (fun r hr ↦ (hm4.regs r _ (q3_facts.2.2 r hr)).trans
+      exact ret_at hp V T4 (fun r hr ↦ (hm4.regs r _ (q3_facts.2.2 r hr)).trans
         ((hm3.regs r _ (q2_facts.2.2 r hr)).trans (hreg2 r hr))) hpc4
     · simp only [hc, decide_false, Bool.not_false, ↓reduceIte, hp.label label_4_at, label_4_eq] at hpc3
       simp only [hfr, vecFree, show ¬ fieldOf m0.dmem (e + BitVec.ofNat 64 16) 0 = 0 from
         fun h ↦ hc ((hcap 16).symm.trans h), ↓reduceIte] at hbl
       obtain ⟨b, rfl, hb⟩ := List.map_eq_singleton_iff.mp hbl
-      exact free_at hp hdk V rfl T3 hd3.symm hm3 (q5a_exit ▸ q5a.run) q5a_facts.1 q5a_facts.2.1
+      exact free_at hp V rfl T3 hd3.symm hm3 (q5a_exit ▸ q5a.run) q5a_facts.1 q5a_facts.2.1
         (o := 24) (by decide) q5a_facts.2.2.1 (fun r hr ↦ ⟨q5a_facts.2.2.2 r hr, hreg2 r hr⟩)
         (by rw [hb]; exact congrArg (BitVec.ofNat 64) (word_off m0.dmem e 16 1)) hfree hSf hpc3
   · -- The other tags own no block: the return.
     simp only [h15, h467, ↓reduceIte, hp.label label_2_at, label_2_eq] at hpc2
     simp only [rhintFree_eq, u32_0, h15, h467, ↓reduceIte] at hbl
     obtain rfl := List.map_eq_nil_iff.mp hbl
-    exact ret_at hp hdk V T2 hreg2 hpc2
+    exact ret_at hp V T2 hreg2 hpc2
 
 /-- **A `StartK.JtGlueSpec` drop's `Pre`** from the contract's precondition, for the frame `F`: the value's
 `size` bytes and the jump table its objects, its stack `S - (P + 8)` for its callees. -/
@@ -421,11 +422,11 @@ theorem pre_of {F : Fr} (hok : F.Ok) {size : Nat} {σ : RtState} {bl : List Blk}
 
 /-- **`drop_glue::<RHint>` meets `StartK.RHintDropSpec`**, placed at `k`, using `free`'s contract with
 `Sf ≤ S - 8` bytes of stack. -/
-theorem rhintDrop_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hS : Sf + 8 ≤ S) :
+theorem rhintDrop_spec (hp : Placed code k) (hfree : FreeSpec rt Sf) (hS : Sf + 8 ≤ S) :
     StartK.RHintDropSpec rt S := by
   intro σ bl m0 ⟨hok, hjt, hap, hpre⟩
   have eS : S - (rF.P + 8) + rF.P + 8 = S := by show S - (0 + 8) + 0 + 8 = S; omega
-  refine (rhint_run (S := S - (rF.P + 8)) hp hdk hfree (by show Sf ≤ S - (0 + 8); omega) (reg m0 .rdi) bl σ m0
+  refine (rhint_run (S := S - (rF.P + 8)) hp hfree (by show Sf ≤ S - (0 + 8); omega) (reg m0 .rdi) bl σ m0
     ⟨pre_of (F := rF) ⟨fun _ h ↦ absurd h List.not_mem_nil, Nat.le_refl _⟩ (by show 0 + 8 ≤ S; omega)
       hap hpre, rfl, by rw [← u32_0]; exact hok, hjt, hpre.2.2.2.2.1⟩).mono
     fun st ⟨h1, h2, hpost, hk⟩ ↦ ⟨h1, h2, by rw [← eS]; exact hpost, hk⟩

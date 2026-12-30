@@ -110,16 +110,13 @@ theorem find_of_calls (hS : So + 208 ≤ S) : FindSpec rt S := by
   obtain ⟨_, h⟩ := hp.find
   exact FindProof.find_spec h hc.ok.toOk (dlog_of_calls hp hc (by omega))
 
-variable (hdk : DfKept)
-include hdk
-
 /-- **`GPow::log_miss`**. -/
 theorem logMiss_of_calls (hS : So + 288 ≤ S) : LogMissSpec rt S := by
   obtain ⟨T, rfl⟩ : ∃ T, S = T + extendFrame := ⟨S - 112, by show S = S - 112 + 112; omega⟩
   have hS' : So + 288 ≤ T + 112 := hS
   have hr := hc.room
   obtain ⟨_, h⟩ := hp.logMiss
-  exact LogMissProof.log_miss_spec h hdk (by omega) (find_of_calls hp hc (by omega))
+  exact LogMissProof.log_miss_spec h (by omega) (find_of_calls hp hc (by omega))
     (extend_alloc_of_calls hp hc (by omega) (by omega)) (insert_alloc_of_calls hp hc (by omega))
 
 end

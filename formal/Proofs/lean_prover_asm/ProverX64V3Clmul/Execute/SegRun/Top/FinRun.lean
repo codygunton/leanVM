@@ -46,7 +46,7 @@ theorem AtFin.finish_run (h : AtFin c s t yp p n es' bl own σ tb st) (hpre : En
     (hpO : NativeRustcX64.Placed DropGlue.RunVec2.oCode ko) (hpRs : NativeRustcX64.Placed DropGlue.RowSet.rsCode kr)
     (hpG : NativeRustcX64.Placed DropGlue.Seg.sCode kg) (hpE : NativeRustcX64.Placed Execute.SegmentsEventGrowOne.code kE)
     (hpR : NativeRustcX64.Placed ReserveCore.code kR) (hpF : NativeRustcX64.Placed FinishGrowCore.code kF)
-    (hdk : DfKept) (hd : ClaimDrains c.rt P.Sd P.cell P.off) (h208 : 208 ≤ P.Sd) (hbud : c.rt.budget ≤ P.Sd) (hSr : P.Sd + 128 ≤ z.Sr)
+    (hd : ClaimDrains c.rt P.Sd P.cell P.off) (h208 : 208 ≤ P.Sd) (hbud : c.rt.budget ≤ P.Sd) (hSr : P.Sd + 128 ≤ z.Sr)
     (hcpy : MemcpySpec z.Sm) (halloc : RustAllocSpec c.rt z.Sa) (hmalSd : MallocSpec c.rt P.Sd) (hreSd : ReallocSpec c.rt P.Sd)
     (htls : TlsGetAddrSpec c.rt z.Sap (P.tbs 0)) (hplt : PltJmp "__tls_get_addr") (hfree : FreeSpec c.rt z.Sap) {Sf : Nat} (hfreeO : FreeSpec c.rt Sf)
     (hSf : Sf + 80 ≤ z.Sap) (hfreeT : FreeSpec c.rt (c.S + WalkMem.walkFrame)) (hcpyT : MemcpySpec (c.S + WalkMem.walkFrame))
@@ -55,7 +55,7 @@ theorem AtFin.finish_run (h : AtFin c s t yp p n es' bl own σ tb st) (hpre : En
       (∃ w, Dispatch (segMachine c.plan) p (Pass.bs n c.threads) yp (some w) ∧
         ∃ i es' bl' buf σ' tb', AgainAt c i w es' bl' buf σ' tb' st' ∧ PoolAt c σ' tb' (bl' ++ buf) st'.data.dmem) ∨
       AtRet c st') st := by
-  refine (h.finish_drops hpre hLy S S0 I hls hz hp hpT hpC hpA hpD hpS hpK hpO hpRs hpG hpE hpR hpF hdk hd h208 hbud hSr
+  refine (h.finish_drops hpre hLy S S0 I hls hz hp hpT hpC hpA hpD hpS hpK hpO hpRs hpG hpE hpR hpF hd h208 hbud hSr
     hcpy halloc hmalSd hreSd htls hplt hfree hfreeO hSf).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨es2, bl', own', σ', tb', D, hS, hls'⟩
   · exact .done _ (.inl h1)

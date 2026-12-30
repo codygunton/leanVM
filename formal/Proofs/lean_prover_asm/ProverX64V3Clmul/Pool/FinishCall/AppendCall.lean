@@ -481,7 +481,7 @@ each table's dispatch (`AppendCallSite`). The rows' bytes in these values are re
 with its fixups, increased by the serial count of its pc.
 
 Its premises, and who supplies each:
-- `hp`, `hdk`: hypotheses on the host: it places the pinned code, and no step of it changes the direction flag;
+- `hp`: a hypothesis on the host: it places the pinned code;
 - `hres`, `halloc`: the contracts of `do_reserve_and_handle` and `__rust_alloc`, which `Reserve.reserve_core_spec` and
   `rust_alloc_spec` prove from the C library's; `hcpy`: `memcpy`'s, which is assumed of the C library;
 - `h`: what holds at `L567` (`FinPre`; each part's docstring names its supplier);
@@ -490,7 +490,7 @@ Its premises, and who supplies each:
 - `h1`, `h2`: the passes' posts, at the end of each site's wait. No contract of the pool's `drain` is assumed here.
 
 `RowSet::append`'s own code is not claimed to be placed: the entry is its label. -/
-theorem append_call_of_passes {Stp : MachineState → Prop} [AllocEnds Stp] {few : Nat → Prop} (hp : Placed code k) (hdk : DfKept)
+theorem append_call_of_passes {Stp : MachineState → Prop} [AllocEnds Stp] {few : Nat → Prop} (hp : Placed code k)
     (hres : ReserveStopFew Stp few coreReserveSym 200 8 rt F.Sr) (hfew : ∀ j < F.L, few (F.len0 + lanesLen F.nl (j + 1))) (hcpy : MemcpySpec F.Sm) (halloc : RustAllocSpec rt F.Sa)
     (h : F.FinPre rt) (hpcs : F.SrcPcs) (h1 : F.FixOut rt σ1 l1 m1) (h2 : F.CntOut rt σ1 l1 m1 σ2 l2 m2 b)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 4567)) (hrsp : reg st.data .rsp = F.R)
@@ -500,7 +500,7 @@ theorem append_call_of_passes {Stp : MachineState → Prop} [AllocEnds Stp] {few
         AppendCallPre rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data ∧
         AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data)) st := by
   have A := FinG.After.of_passes h h1 h2
-  refine (to_call (Stp := Stp) hp hdk A.restPre hres hfew hcpy halloc hpc hrsp hrax hdf hd).mono fun st' hs ↦ hs.imp id ?_
+  refine (to_call (Stp := Stp) hp A.restPre hres hfew hcpy halloc hpc hrsp hrax hdf hd).mono fun st' hs ↦ hs.imp id ?_
   rintro ⟨g1, g2, d1, σ', hh, pp, dS, hk1, hs1, hz1, hal, hcm⟩
   have H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp st'.data := ⟨A, hk1, hs1, hz1, hcm⟩
   exact ⟨g1, σ', pp, ⟨g2, d1, dS, hh, H, hal⟩, (H.callSite hpcs).toAppendCallPre, H.callSite hpcs⟩

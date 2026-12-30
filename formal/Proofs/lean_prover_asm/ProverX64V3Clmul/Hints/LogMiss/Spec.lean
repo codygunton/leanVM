@@ -51,7 +51,7 @@ variable [Host] {k : Nat}
 
 /-- **`GPow::log_miss` meets its contract** (`LogMissSpec`), from `find`'s, `extend`'s and
 `insert`'s, for `48 ≤ S` (`insert`'s own calls). -/
-theorem log_miss_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat} (hS : 48 ≤ S)
+theorem log_miss_spec (hp : Placed code k) {rt : Runtime} {S : Nat} (hS : 48 ≤ S)
     (hfind : FindSpec rt (S + 32)) (hext : ExtendAbort rt S) (hins : InsertAllocSpec rt (S + 32)) :
     LogMissSpec rt (S + extendFrame) := by
   rintro σ h t tb m0 ⟨hpre, hbnd, htab, htoff, hvt, hvoff, hct, hofft, htbstk⟩
@@ -74,17 +74,17 @@ theorem log_miss_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Na
           AllocAbort st) st := by
     intro σ' h' t' tb' st hat ht' hopt
     subst ht'
-    refine exit15 hp hdk C hat fun st' hpc' hrsp' hs hd hdf hrax hrdx ↦ .done _ (.inl ⟨hpc', hrsp',
+    refine exit15 hp C hat fun st' hpc' hrsp' hs hd hdf hrax hrdx ↦ .done _ (.inl ⟨hpc', hrsp',
       σ', h', tb', ?_, ?_, hat.cr.step, hat.cr.offt, ?_⟩)
     · exact (hat.cr.frameWrite C (W := fun _ ↦ False) (fun _ h ↦ by rw [hd]; exact h)
         (fun q _ ↦ by rw [hd]) (fun _ h ↦ h.elim) (hd ▸ hat.cr.pu)).post hdf hs
     · rw [hd]; exact hat.cr.tab
     · exact ⟨by rw [hrax]; exact hopt.1, fun v hv ↦ by rw [hrdx]; exact hopt.2 v hv⟩
   have hinv := C.inv0
-  refine entry hp hdk C fun st hpc hret1 hrsp hrdi hrsi hrdx hrbx hr12 hr13 hdf cr _ hag ↦ ?_
+  refine entry hp C fun st hpc hret1 hrsp hrdi hrsi hrdx hrbx hr12 hr13 hdf cr _ hag ↦ ?_
   refine callFind C hfind hstop hpc hret1 hrsp hrdi hrsi hrdx hrbx hr12 hr13 hdf cr hag
     fun st1 σ1 tb1 hat1 hopt1 ↦ ?_
-  refine flag hp hdk C hat1 hopt1 (fun st2 hat2 hnone hrax0 ↦ ?_) fun v hv st2 hat2 hdx ↦ ?_
+  refine flag hp C hat1 hopt1 (fun st2 hat2 hnone hrax0 ↦ ?_) fun v hv st2 hat2 hdx ↦ ?_
   · -- `None`: the table unchanged, EAX `0`.
     have hr : c.t0.logMiss c.x c.bound = (none, c.t0) := by
       rw [GPow.logMiss.eq_1, hnone, Option.elim_none]
@@ -99,19 +99,19 @@ theorem log_miss_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Na
       rw [GPow.logMiss.eq_1, hv, Option.elim_some]
     obtain ⟨hinvg, hcovg, -, -⟩ := hinv.growTo hvm
     rw [GPow.covers_iff] at hcovg
-    refine grow hp hdk C hext hstop hvm hat2 hdx fun st3 σ3 h3 hat3 h14 h15 hdx3 ↦ ?_
-    refine pow4 hp hdk C hcovg hat3 h14 h15 fun st4 y hat4 hky hrsi4 hrdi4 hrcx4 hr84 hr94 hrdx4 ↦ ?_
+    refine grow hp C hext hstop hvm hat2 hdx fun st3 σ3 h3 hat3 h14 h15 hdx3 ↦ ?_
+    refine pow4 hp C hcovg hat3 h14 h15 fun st4 y hat4 hky hrsi4 hrdi4 hrcx4 hr84 hr94 hrdx4 ↦ ?_
     have hpow : (c.t0.growTo v).pow v = g ^ v := hinvg.pow_eq ((GPow.covers_iff _ _).mpr hcovg)
     have hky' : FindProof.kOf y = g ^ v := hky.trans hpow
-    refine probe hp hdk C hat4 ⟨hrsi4, hrcx4, rfl⟩ hrdi4 hr84 hr94
+    refine probe hp C hat4 ⟨hrsi4, hrcx4, rfl⟩ hrdi4 hr84 hr94
       (fun st5 hat5 P5 hmiss ↦ ?_) fun st5 hat5 hrdx5 hfound ↦ ?_
     · -- Missed: the insertion.
       have hnote := note_miss (kk := v) hpow (hky' ▸ hmiss)
       have hinvn : (c.t0.note v).Inv := (hinv.note hvm).1
       rw [hnote, ← hky'] at hinvn
-      refine callInsert hp hdk C hins hstop hat5 P5 (by rw [hky']; exact ProverAsm.Model.Hints.gpow_ne_zero v) hmiss
+      refine callInsert hp C hins hstop hat5 P5 (by rw [hky']; exact ProverAsm.Model.Hints.gpow_ne_zero v) hmiss
         (by rw [hrdx4]; exact hdx3) hv32 hinvn fun st6 σ6 hi hat6 hdx6 ↦ ?_
-      refine step14 hp hdk C hat6 fun st7 hat7 hrax7 hrdx7 ↦ ?_
+      refine step14 hp C hat6 fun st7 hat7 hrax7 hrdx7 ↦ ?_
       refine hret _ _ _ _ st7 hat7 (by rw [hr, hnote, hky']) ?_
       rw [hr]
       exact ⟨by rw [hrax7]; rfl, fun w hw ↦ by
@@ -119,7 +119,7 @@ theorem log_miss_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Na
         rw [hrdx7]; exact hdx6⟩
     · -- Found: the table `growTo v`.
       have hnote := note_found (kk := v) hpow (hky' ▸ hfound)
-      refine step14 hp hdk C hat5.tail fun st7 hat7 hrax7 hrdx7 ↦ ?_
+      refine step14 hp C hat5.tail fun st7 hat7 hrax7 hrdx7 ↦ ?_
       refine hret _ _ _ _ st7 hat7 (by rw [hr, hnote]) ?_
       rw [hr]
       exact ⟨by rw [hrax7]; rfl, fun w hw ↦ by

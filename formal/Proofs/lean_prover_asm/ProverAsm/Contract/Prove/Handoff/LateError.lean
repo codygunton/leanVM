@@ -321,7 +321,7 @@ theorem execution_late_error_causes {Bs : HeapBlock → Prop} {Lc : LayoutEnds} 
         exact List.mem_append_right _ (hF f hf))) hq hx ▸ hf)
     · obtain ⟨i, hi, rfl⟩ := range_offset hq
       exact isNone_not_some hx ((hla.2.2 c j1).1 i hi)
-  refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (head_spec K.main hp2 B.df (by omega) hlib.2.2.2.2.2.2.2.2.1 hH)).bind fun s ⟨hs, hr⟩ ↦ ?_
+  refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (head_spec K.main hp2 (by omega) hlib.2.2.2.2.2.2.2.2.1 hH)).bind fun s ⟨hs, hr⟩ ↦ ?_
   rcases hs with ⟨h0, hpc, hA⟩ | ⟨hu, hpc, hrsp, σ', hE, g0, g1, g2, -, hur⟩
   · obtain ⟨d, pc⟩ := s
     obtain rfl : pc = _ := hpc
@@ -330,7 +330,7 @@ theorem execution_late_error_causes {Bs : HeapBlock → Prop} {Lc : LayoutEnds} 
     rcases hs' with ⟨hpc, σ', h1'⟩ | ⟨hpc, σ', ⟨bs, hE⟩, -⟩ | hs'
     · exact .done _ (.inl ⟨hpc, d, σ', hA, hr, h1'⟩)
     · have hlt := hE.2.2.2.2.2.2.2.2.1
-      exact (range_exit K.main hp2 hp3 hp4 B.df (by omega) hlib.2.2.2.2.2.2.2.2.1 hH hA (hA.layoutPre hH hL) h0 ⟨σ', bs, hE⟩ hpc).mono fun s2 ⟨k1, k2, σ2, k3, k4, _⟩ ↦
+      exact (range_exit K.main hp2 hp3 hp4 (by omega) hlib.2.2.2.2.2.2.2.2.1 hH hA (hA.layoutPre hH hL) h0 ⟨σ', bs, hE⟩ hpc).mono fun s2 ⟨k1, k2, σ2, k3, k4, _⟩ ↦
         .inr (.inl (left (rbl := []) k1 k2 (.inr ⟨hu, d, hA, hlt, rfl⟩) ⟨k4, rfl⟩ List.nodup_nil (fun _ hc ↦ absurd hc List.not_mem_nil) (fun hx ↦ absurd hu hx) k3))
     · exact .done _ (.inr (.inr ⟨d, hA, hr, hs'.to hLc⟩))
   · have hne : e.unconstrainedReads ≠ [] := fun h ↦ hu (by rw [hlen, h]; rfl)

@@ -99,7 +99,7 @@ theorem prove_publication
   have hlib0 := contracts_up B.contracts.1 (Nat.le_refl _)
   obtain ⟨kd, hkd⟩ := isa_placed hl 31 rfl
   obtain ⟨kh, hkh⟩ := isa_placed hl 19 rfl
-  have hdrop := ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh B.df hlib0.2.2.2.2.2.2.2.2.1 (by omega)
+  have hdrop := ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh hlib0.2.2.2.2.2.2.2.2.1 (by omega)
   obtain rfl := I.cellEq
   -- to `cpu::prove`'s entry
   have start : Eventually (step1 Host.exe) (fun st ↦ (AtCpuProve b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x st ∨ ReturnK C₀ b tb x st ∨ AllocAbort st) ∧
@@ -132,7 +132,7 @@ theorem prove_publication
     rw [hE] at he
     obtain ⟨_, _, hh, hlen, -⟩ := headPre_of (headRepr_run Block) he.1
     rw [show Kraken.label! proveExecutionLabel = Host.addrOf cd from hcd.label (j := 0) rfl]
-    exact (ProverX64V3Clmul.Shim.ProveExec.head_ok hcd B.df hh (hlen.trans (congrArg List.length hu))).mono fun st' ⟨hpc, hA⟩ ↦
+    exact (ProverX64V3Clmul.Shim.ProveExec.head_ok hcd hh (hlen.trans (congrArg List.length hu))).mono fun st' ⟨hpc, hA⟩ ↦
       ⟨hpc, mx, σ2, ha, run_at69 he.1 hL hA, tables_at69 he.1 hL hA he.2.1 hk⟩
   · obtain ⟨mx, σ2, H2, rfl, ha, he, hc, hkb, hk⟩ := h.resolve_left id
     rw [show Kraken.label! proveExecutionLabel = Host.addrOf cd from hcd.label (j := 0) rfl] at hrm ⊢

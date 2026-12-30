@@ -116,12 +116,12 @@ theorem layout_call {k kx ke : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve
     (once : ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (shimRepr.only (· = program)) (oneRun e ks) (pagedRepr Block) rt So x
       (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0)
     (hu : e.unconstrainedReads = []) (hpl : program.decoded.prog.length.log2 ≤ 31) (hml : e.mem.len.log2 ≤ 32)
-    (hrl : ∀ n ∈ ProverX64V3Clmul.Shim.ProveExec.rowCounts e.trace, n ≤ 2 ^ 30) (hdk : NativeRustcX64.DfKept) (hmc : MemcpySpec Sc) (hSo : So + 672 ≤ Sc)
+    (hrl : ∀ n ∈ ProverX64V3Clmul.Shim.ProveExec.rowCounts e.trace, n ≤ 2 ^ 30) (hmc : MemcpySpec Sc) (hSo : So + 672 ≤ Sc)
     (hSl : Sl + hF.P + 8 ≤ Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ (st.pc = Host.addrOf (ke + 69) ∧ ∃ P ≥ e.mem.pages, ∃ ebl kbl σ H,
         AtLayoutCall rt (publishVocab tb off σ0 m0 m0.dmem).topoed Sl program bl (withPages e P) ks ebl kbl m0 σ H st.data))
       ⟨m0, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ :=
-  (publish_run hp hpx hpe h once hpl hml hrl hdk hmc hSo (by omega) hS).bind fun st hst ↦ hst.elim (fun hst ↦ .done _ (.inl hst))
+  (publish_run hp hpx hpe h once hpl hml hrl hmc hSo (by omega) hS).bind fun st hst ↦ hst.elim (fun hst ↦ .done _ (.inl hst))
     fun ⟨P, ebl, kbl, _, _, hP, A, h69⟩ ↦ (h69 hu).mono fun _ ⟨hpc, _, σ1, H1, ha, hA, E⟩ ↦
       .inr ⟨hpc, P, hP, ebl, kbl, σ1, H1, (E.mono hSl).layoutCall ha hA A.nodup⟩
 

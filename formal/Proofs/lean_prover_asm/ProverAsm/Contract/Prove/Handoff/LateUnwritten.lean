@@ -70,7 +70,7 @@ theorem execution_unwritten {Bs : HeapBlock → Prop} (K : RunCode cd) (B : Prov
         exact List.mem_append_right _ (hF f hf))) hq hx ▸ hf)
     · obtain ⟨i, hi, rfl⟩ := range_offset hq
       exact isNone_not_some hx ((hla.2.2 c j1).1 i hi)
-  refine (head_spec K.main hp2 B.df (by omega) hlib.2.2.2.2.2.2.2.2.1 hH).bind fun s hs ↦ ?_
+  refine (head_spec K.main hp2 (by omega) hlib.2.2.2.2.2.2.2.2.1 hH).bind fun s hs ↦ ?_
   rcases hs with ⟨h0, -, -⟩ | ⟨-, hpc, hrsp, σ', hE, g0, g1, g2, -, hur⟩
   · exact absurd (List.length_eq_zero_iff.mp (hlen.symm.trans h0)) hu
   have hne := hu

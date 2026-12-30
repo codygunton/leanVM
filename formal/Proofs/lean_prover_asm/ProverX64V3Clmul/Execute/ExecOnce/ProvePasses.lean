@@ -192,7 +192,7 @@ theorem passes_of_started_in {μ : ChainKind} {ws : Bool} {md : ProverX64V3Clmul
   refine .next (started_to_ends (C := C₀) (G := fun PR l ↦ ∃ Lw : List HeapBlock, PR = owned Lw ∧ ∀ c ∈ Lw, c ∈ l) I.hyp (ObjectsAt.extra hxo) I.image I.hole I.ready I.safe I.mapped rfl
     I.inputHole I.apart hp I.keys I.inputMapped (fun _ _ _ _ h ha ↦ by
       obtain ⟨Lw, h1, h2⟩ := startPost_owned h ha
-      exact ⟨owned Lw, fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) _ hkd hkh B.df hf (by omega), ⟨Lw, rfl, h1⟩, h2⟩) I.live hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1 hr) fun q hq r0 r1 ↦ ?_
+      exact ⟨owned Lw, fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) _ hkd hkh hf (by omega), ⟨Lw, rfl, h1⟩, h2⟩) I.live hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1 hr) fun q hq r0 r1 ↦ ?_
   rcases hq with ⟨hpc, _, σ0, program, bl0, ⟨Lw, rfl, hLw⟩, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10⟩ | hq
   swap
   · exact .pure fun _ hL ↦ ⟨r, (List.sublist_append_left _ _).trans hL, .inr ⟨hr, q, hL, .inl ⟨hq.1, hXr q hq.1 hq.2⟩⟩⟩

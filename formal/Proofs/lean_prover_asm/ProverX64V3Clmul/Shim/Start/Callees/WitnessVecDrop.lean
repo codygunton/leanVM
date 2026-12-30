@@ -1,5 +1,6 @@
 module
 
+import ProverX64V3Clmul.Runtime.DfRun
 public import ProverX64V3Clmul.Shim.StartK.WitnessDrop
 public import ProverX64V3Clmul.Shim.Start.Callees.WitnessVecExec
 public import ProverX64V3Clmul.Shim.Start.Callees.RHintDrop
@@ -127,7 +128,6 @@ structure WC [Host] (k : Nat) (rt : Runtime) (S Sf : Nat) (σ : RtState) (a : Bi
   V : Pre pF rt S σ [(a, 24)] bl m0
   P : Pushed pF rt S σ m0 mp
   hp : Placed ProverX64V3Clmul.Field.Gf264x3F192Vec4.code k
-  hdk : DfKept
   hfree : FreeSpec rt Sf
   hSf : Sf ≤ S
   addrs : bl.map (·.1) = witnessVecFree m0.dmem a
@@ -439,7 +439,7 @@ theorem WC.o3 {j : Nat} (T : Tail pF rt S σ bl m0 mp (bl.take (pre m0 a (j + 1)
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   obtain ⟨hrsp, hr13, hkbp⟩ := wq3_regs
-  refine T.test C.hdk (C.inc b3_in_code (List.cons_ne_nil _ _)) (wq3_exit ▸ wq3.run) (wf0 (ret := 0) (C.frmOk T))
+  refine T.test (C.inc b3_in_code (List.cons_ne_nil _ _)) (wq3_exit ▸ wq3.run) (wf0 (ret := 0) (C.frmOk T))
     (m_n T.rsp 0) rfl wq3_mem ⟨hrsp.trans (by decide), by decide⟩ hpc fun st1 T1 hm1 hd1 hpc1 ↦ ?_
   have hlt2 : bn m0 a < 2 ^ 64 := fieldOf_lt _ _ _
   have hc : (SBool.cmp .eq .W64 (.bin .add .W64 (.reg .r13) (.lit 1)) (.load 0 24 8)).eval
@@ -481,7 +481,7 @@ theorem WC.o14 {j : Nat}
   have hwf := wf1 (ret := 0) (a := (el m0 a j, 48)) (C.frmOk T) (C.eArea T hle hj)
   have hm := m_x T.rsp 0 h14 hbp
   obtain ⟨hrsp, hrbp, hkp⟩ := wq14_regs
-  refine T.test C.hdk (C.inc b14_in_code (List.cons_ne_nil _ _)) (wq14_exit ▸ wq14.run) hwf hm rfl wq14_mem
+  refine T.test (C.inc b14_in_code (List.cons_ne_nil _ _)) (wq14_exit ▸ wq14.run) hwf hm rfl wq14_mem
     ⟨hrsp.trans (by decide), by decide⟩ hpc fun st1 T1 hm1 hd1 hpc1 ↦ ?_
   have hc : (cz 1 24).eval (E m0 st.data [(el m0 a j, 48)] 0) = decide (fieldOf m0.dmem (ec m0 a j) 0 = 0) := by
     show CmpOp.apply .eq .W64 ((E m0 st.data [(el m0 a j, 48)] 0).load 1 24 8) (BitVec.ofNat 64 0) = _
@@ -503,7 +503,7 @@ theorem WC.o14 {j : Nat}
   rw [vecFree_one h0] at hpf
   obtain ⟨b, r, hsplit, hb1, htk⟩ := take_next C.addrs hpf
   have hwf2 := wf0 (ret := (Host.addrOf (k + b15Offset + b15.length)).toBitVec) (C.frmOk T1)
-  refine T1.call C.V C.P C.hdk C.hSf C.hfree (b := b) (C.inc b15_in_code (List.cons_ne_nil _ _))
+  refine T1.call C.V C.P C.hSf C.hfree (b := b) (C.inc b15_in_code (List.cons_ne_nil _ _))
     (wq15_exit ▸ wq15.run) hwf2 rfl (m_b T1.rsp _ hbp1) rfl rfl wq15_mem wq15_regs.1 wq15_keeps wq15_regs.2
     (((hk1 .r15 (by simp)).trans h15).trans hb1.symm) hpc1 (r := r)
     ⟨[], by rw [List.append_nil]; exact hsplit⟩ fun st3 T3 hpc3 hsv hloc ↦ ?_
@@ -511,7 +511,7 @@ theorem WC.o14 {j : Nat}
   rw [Nat.add_assoc, b15_next] at hpc3
   have hl3 : ∀ {o v}, 8 ≤ o → o + 8 ≤ 32 → LW m0 st1.data.dmem o v → LW m0 st3.data.dmem o v :=
     fun h8 hle h ↦ (C.V.loc_word hloc h8 hle).trans h
-  refine T3.jump C.hdk (C.inc b16_in_code (List.cons_ne_nil _ _)) (wq16_exit ▸ wq16.run)
+  refine T3.jump (C.inc b16_in_code (List.cons_ne_nil _ _)) (wq16_exit ▸ wq16.run)
     (wf0 (ret := 0) (C.frmOk T3)) (m_n T3.rsp 0) rfl wq16_mem ⟨wq16_regs .rsp (by simp), by decide⟩ hpc3
     fun st4 T4 hm4 hd4 hpc4 ↦ ?_
   rw [C.lbl label_11_at, w_label_11_eq] at hpc4
@@ -546,7 +546,7 @@ theorem WC.o6 {j : Nat}
   have hwf := wf1 (ret := 0) (a := (el m0 a j, 48)) (C.frmOk T) (C.eArea T hle0 hj)
   have hm := m_x T.rsp 0 h14 hbp
   obtain ⟨hrsp, hr15, hr12, hrbp, hr13, hr14⟩ := wq6_regs
-  refine T.test C.hdk (C.inc b6_in_code (List.cons_ne_nil _ _)) (wq6_exit ▸ wq6.run) hwf hm rfl wq6_mem
+  refine T.test (C.inc b6_in_code (List.cons_ne_nil _ _)) (wq6_exit ▸ wq6.run) hwf hm rfl wq6_mem
     ⟨hrsp.trans (by decide), by decide⟩ hpc fun st1 T1 hm1 hd1 hpc1 ↦ ?_
   have hc : (tz 1 40).eval (E m0 st.data [(el m0 a j, 48)] 0) = decide (cn m0 a j = 0) := by
     show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 ((E m0 st.data [(el m0 a j, 48)] 0).load 1 40 8)
@@ -570,7 +570,7 @@ theorem WC.o6 {j : Nat}
   simp only [h0, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b6_next] at hpc1
   -- `b7`: the cursor at the first column.
   obtain ⟨hrsp7, hbx7, hk7⟩ := wq7_regs
-  refine T1.jump C.hdk (C.inc b7_in_code (List.cons_ne_nil _ _)) (wq7_exit ▸ wq7.run)
+  refine T1.jump (C.inc b7_in_code (List.cons_ne_nil _ _)) (wq7_exit ▸ wq7.run)
     (wf0 (ret := 0) (C.frmOk T1)) (m_n T1.rsp 0) rfl wq7_mem ⟨hrsp7.trans (by decide), by decide⟩ hpc1
     fun st2 T2 hm2 hd2 hpc2 ↦ ?_
   rw [C.lbl label_6_at, w_label_6_eq] at hpc2
@@ -579,7 +579,7 @@ theorem WC.o6 {j : Nat}
   -- The inner loop.
   have hn : cn m0 a j < 2 ^ 64 := fieldOf_lt _ _ _
   obtain ⟨bc, hbc, hbcn, hwc⟩ := C.cbuf hj (Nat.pos_of_ne_zero h0)
-  refine Loop.runK C.V C.P C.hdk C.hSf C.hfree C.wL_ok (kv := fun r ↦ st2.data.regs.get64 r)
+  refine Loop.runK C.V C.P C.hSf C.hfree C.wL_ok (kv := fun r ↦ st2.data.regs.get64 r)
     (L0 := fun x ↦ st2.data.dmem.get? x) (bk := bk m0 a bl j) (w0 := cp m0 a j) (n := cn m0 a j)
     (d0 := bl.take (cpos m0 a j 0).length) (by rw [bk_ups]; exact List.take_prefix _ _)
     (fun i hi ↦ ⟨bc, hbc, by rw [bk_ups]; exact hbcn _ (Nat.le_refl _),
@@ -638,7 +638,7 @@ theorem WC.ostep {j : Nat} (O : OAt rt S σ a bl m0 mp j st) (hpc : st.pc = Host
   have he : wAddr.eval (E m0 st.data [(el m0 a j, 48)] 0) = el m0 a j :=
     wAddr_eval (load_frameN O.l8) O.r13
   obtain ⟨hrsp, hr14, hkp⟩ := wq4_regs
-  refine T.test C.hdk (C.inc b4_in_code (List.cons_ne_nil _ _)) (wq4_exit ▸ wq4.run) hwf (m_w T.rsp 0 he) rfl
+  refine T.test (C.inc b4_in_code (List.cons_ne_nil _ _)) (wq4_exit ▸ wq4.run) hwf (m_w T.rsp 0 he) rfl
     wq4_mem ⟨hrsp.trans (by decide), by decide⟩ hpc fun st1 T1 hm1 hd1 hpc1 ↦ ?_
   have hc : (cz 1 0).eval (E m0 st.data [(el m0 a j, 48)] 0) = decide (fieldOf m0.dmem (el m0 a j) 0 = 0) := by
     show CmpOp.apply .eq .W64 ((E m0 st.data [(el m0 a j, 48)] 0).load 1 0 8) (BitVec.ofNat 64 0) = _
@@ -665,7 +665,7 @@ theorem WC.ostep {j : Nat} (O : OAt rt S σ a bl m0 mp j st) (hpc : st.pc = Host
   obtain ⟨b, r, hsplit, hb1, htk⟩ := take_next C.addrs hpf
   have hwf2 := wf1 (ret := (Host.addrOf (k + b5Offset + b5.length)).toBitVec) (a := (el m0 a j, 48))
     (C.frmOk T1) (C.eArea T1 hle hj)
-  refine T1.call C.V C.P C.hdk C.hSf C.hfree (b := b) (C.inc b5_in_code (List.cons_ne_nil _ _))
+  refine T1.call C.V C.P C.hSf C.hfree (b := b) (C.inc b5_in_code (List.cons_ne_nil _ _))
     (wq5_exit ▸ wq5.run) hwf2 rfl (m_x T1.rsp _ h14 hbp1) rfl rfl wq5_mem wq5_regs.1 wq5_keeps wq5_regs.2
     ?_ hpc1 (r := r) ⟨[], by rw [List.append_nil]; exact hsplit⟩ fun st3 T3 hpc3 hsv hloc ↦ ?_
   · show (E m0 st1.data [(el m0 a j, 48)] _).load 1 8 8 = _
@@ -700,7 +700,7 @@ theorem WC.s_end (E' : EAt rt S σ a bl m0 mp st) (hpc : st.pc = Host.addrOf (k 
     (C.V.area_obj (T.kept C.P) hao within_self (Nat.succ_pos 23)) (C.gotArea T)
     (C.V.apart_og hao within_self (Nat.succ_pos 23))
   have hm := m_t T.rsp 0 E'.l16 fun _ hj ↦ C.got_byte T hj
-  refine T.test C.hdk (C.inc b17_in_code (List.cons_ne_nil _ _)) (wq17_exit ▸ wq17.run) hwf hm rfl wq17_mem
+  refine T.test (C.inc b17_in_code (List.cons_ne_nil _ _)) (wq17_exit ▸ wq17.run) hwf hm rfl wq17_mem
     ⟨wq17_rsp.trans (by decide), by decide⟩ hpc fun st1 T1 hm1 hd1 hpc1 ↦ ?_
   have hc : (cz 1 0).eval (E m0 st.data [(a, 24), got] 0) = decide (fieldOf m0.dmem a 0 = 0) := by
     show CmpOp.apply .eq .W64 ((E m0 st.data [(a, 24), got] 0).load 1 0 8) (BitVec.ofNat 64 0) = _
@@ -719,14 +719,14 @@ theorem WC.s_end (E' : EAt rt S σ a bl m0 mp st) (hpc : st.pc = Host.addrOf (k 
     rw [vecFree_nil h0] at hlast
     rw [List.map_eq_nil_iff.mp hlast, List.append_nil] at hsplit
     rw [← hsplit] at T1
-    exact ret_done C.V C.P C.hdk T1 (rest := []) (C.inc b19_in_code (List.cons_ne_nil _ _))
+    exact ret_done C.V C.P T1 (rest := []) (C.inc b19_in_code (List.cons_ne_nil _ _))
       (wq19_exit ▸ wq19.run) (wf0 (C.frmOk T1)) (m_n T1.rsp 0) wq19_mem wq19_regs.1 wq19_regs.2 pF_cover hpc1
   simp only [h0, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b17_next] at hpc1
   rw [vecFree_one h0] at hlast
   obtain ⟨b, hb, hb1⟩ := List.map_eq_singleton_iff.mp hlast
   rw [hb] at hsplit
   obtain ⟨hrsp, hrdi, hsv⟩ := wq18_regs
-  exact free_done_mem C.V C.P C.hdk C.hSf C.hfree hsplit.symm T1 (stx := st) hd1.symm (rest := [(a, 24), got])
+  exact free_done_mem C.V C.P C.hSf C.hfree hsplit.symm T1 (stx := st) hd1.symm (rest := [(a, 24), got])
     (C.inc b18_in_code (List.cons_ne_nil _ _)) (wq18_exit ▸ wq18.run) hwf hm1 wq18_mem hrsp hsv pF_cover
     hrdi (by rw [hb1]; exact load_frameN E'.l8) hpc1
 
@@ -736,7 +736,7 @@ end
 
 /-- **The witness's drop**, in `Run`'s form: the value at RDI, its blocks `bl` at its addresses, given
 back. -/
-theorem witness_run (hp : Placed ProverX64V3Clmul.Field.Gf264x3F192Vec4.code k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S)
+theorem witness_run (hp : Placed ProverX64V3Clmul.Field.Gf264x3F192Vec4.code k) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S)
     (V : Pre pF rt S σ [(a, 24)] bl m0) (hdi : reg m0 .rdi = a)
     (haddrs : bl.map (·.1) = witnessVecFree m0.dmem a) (hok : WitnessVecOk m0.dmem a)
     (hpos : ∀ b ∈ bl, 0 < b.2) (hreads : ∀ r ∈ witnessVecReads m0.dmem a, ∃ b ∈ bl, Within r.1 r.2 b.1 b.2) :
@@ -752,12 +752,12 @@ theorem witness_run (hp : Placed ProverX64V3Clmul.Field.Gf264x3F192Vec4.code k) 
   have hld : ∀ {f : Nat}, f < 3 → (E m0 m0 [(a, 24)] 0).load 1 (8 * f) 8 = BitVec.ofNat 64 (fieldOf m0.dmem a f) :=
     fun _ ↦ by rw [load_rest (r := 0) rfl]; rfl
   -- `b0`: the pushes, the locals, the length tested.
-  refine df_then hdk (exec_at (R := fun st ↦ Match (E m0 m0 [(a, 24)] 0) wq0.out st.data ∧
+  refine hm.df_then (exec_at (R := fun st ↦ Match (E m0 m0 [(a, 24)] 0) wq0.out st.data ∧
       PcOk (E m0 m0 [(a, 24)] 0) wq0.exit (Host.addrOf (k + b0Offset + b0.length)) st)
     (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) wq0.run hwf (fun _ h ↦ by rw [wq0_exit] at h; cases h) rfl hm
     fun st h1 h2 ↦ .done _ ⟨h1, h2⟩) fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
   have P := V.pushed hwf hm1 wq0_find wq0_written wq0_rsp
-  have C : WC k rt S Sf σ a bl m0 st1.data := ⟨V, P, hp, hdk, hfree, hSf, haddrs, hok, hpos, hreads⟩
+  have C : WC k rt S Sf σ a bl m0 st1.data := ⟨V, P, hp, hfree, hSf, haddrs, hok, hpos, hreads⟩
   have T : Tail pF rt S σ bl m0 st1.data [] st1 :=
     ⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, HoleKept.refl _⟩
   have l8 : LW m0 st1.data.dmem 8 (fieldOf m0.dmem a 1) := by
@@ -789,7 +789,7 @@ theorem witness_run (hp : Placed ProverX64V3Clmul.Field.Gf264x3F192Vec4.code k) 
   simp only [hn0, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b0_next] at hpc1
   -- `b1`: the index and `free`; on to element `0`.
   obtain ⟨hrsp1, hr13, hrbp⟩ := wq1_regs
-  refine T0.jump hdk (C.inc b1_in_code (List.cons_ne_nil _ _)) (wq1_exit ▸ wq1.run)
+  refine T0.jump (C.inc b1_in_code (List.cons_ne_nil _ _)) (wq1_exit ▸ wq1.run)
     (wf1 (ret := 0) (C.frmOk T0) (C.gotArea T0)) (m_g T0.rsp 0 fun _ hj ↦ C.got_byte T0 hj) rfl wq1_mem
     ⟨hrsp1.trans (by decide), by decide⟩ hpc1 fun st2 T2 hm2 hd2 hpc2 ↦ ?_
   rw [C.lbl label_2_at, w_label_2_eq] at hpc2
@@ -818,20 +818,20 @@ theorem pre_of {size : Nat} {bl : List Blk} {m0 : MachineData} (hS : pF.P + 8 �
 /-- **`drop_glue::<Vec<(String, Vec<Vec<F192>>)>>` meets `StartK.WitnessVecDropSpecH`**, placed at `k`, using
 `free`'s contract with `Sf ≤ S - 80` bytes of stack. -/
 theorem witnessVecDrop_specH (hp : Placed ProverX64V3Clmul.Field.Gf264x3F192Vec4.code k)
-    (hdk : DfKept) (hfree : FreeSpec rt Sf) (hS : Sf + 80 ≤ S) : StartK.WitnessVecDropSpecH rt S := by
+    (hfree : FreeSpec rt Sf) (hS : Sf + 80 ≤ S) : StartK.WitnessVecDropSpecH rt S := by
   intro σ bl m0 ⟨hok, hpre⟩
   have eS : S - (pF.P + 8) + pF.P + 8 = S := by show S - (72 + 8) + 72 + 8 = S; omega
   have V := pre_of (show pF.P + 8 ≤ S by show 72 + 8 ≤ S; omega) hpre
   rw [hp.label entry_at, w_entry_eq]
-  refine Eventually.bind (witness_run hp hdk hfree (by show Sf ≤ S - (72 + 8); omega) V rfl hpre.2.2.2.2.1 hok
+  refine Eventually.bind (witness_run hp hfree (by show Sf ≤ S - (72 + 8); omega) V rfl hpre.2.2.2.2.1 hok
     (fun b hb ↦ (hpre.2.2.2.2.2.2.1 b hb).2) hpre.2.2.2.2.2.2.2.2) fun st hd ↦ .done _ ?_
   obtain ⟨hpc, hrsp, hpost⟩ := hd.spec
   exact ⟨hpc, hrsp, by rw [← eS]; exact hpost, hd.hole⟩
 
 /-- **The contract of `Shim/Start/Callees.lean`**, the field `witnessVecDrop` of its `StartCallees`. -/
 theorem witnessVecDrop_spec (hp : Placed ProverX64V3Clmul.Field.Gf264x3F192Vec4.code k)
-    (hdk : DfKept) (hfree : FreeSpec rt Sf) (hS : Sf + 80 ≤ S) : WitnessVecDropSpec rt S :=
-  (witnessVecDrop_specH hp hdk hfree hS).glue
+    (hfree : FreeSpec rt Sf) (hS : Sf + 80 ≤ S) : WitnessVecDropSpec rt S :=
+  (witnessVecDrop_specH hp hfree hS).glue
 
 end
 

@@ -1,5 +1,6 @@
 module
 
+import ProverX64V3Clmul.Runtime.DfRun
 public import ProverX64V3Clmul.DropGlue.Layout.Coords
 import ProverAsm.Heavy
 
@@ -61,8 +62,8 @@ structure BlockAt (rt : Runtime) (S : Nat) (σ : RtState) (bl : List Blk) (m0 mp
   r13 : st.data.regs.get64 .r13 = BitVec.ofNat 64 (n + 1)
 
 section
-variable (hp : Placed lCode k) (hdk : DfKept) (V : Pre cF rt S σ [(a, 88)] bl m0) (P : Pushed cF rt S σ m0 mp)
-include hp hdk V P
+variable (hp : Placed lCode k) (V : Pre cF rt S σ [(a, 88)] bl m0) (P : Pushed cF rt S σ m0 mp)
+include hp V P
 
 /-- **The loop's test** (`14 + 19 j`): no block is left, or one is. -/
 theorem test_spec (hj : j < 3) {R : MachineState → Prop} {p e : BitVec 64} {n : Nat}
@@ -73,7 +74,7 @@ theorem test_spec (hj : j < 3) {R : MachineState → Prop} {p e : BitVec 64} {n 
   have hlen := lEnds.1
   obtain ⟨-, l22, -, ⟨S1, x1, hx1, rfl, hmem1, hsame1⟩, -⟩ := lBlocks j hj
   have hm := match_n I.tail 0
-  refine I.tail.test hdk (seg_in hp (by omega) (by decide)) hx1 (nEnv_wf V (I.tail.kept P) 0) hm rfl hmem1
+  refine I.tail.test (seg_in hp (by omega) (by decide)) hx1 (nEnv_wf V (I.tail.kept P) 0) hm rfl hmem1
     (hsame1 .rsp (by simp)) hpc fun st1 B1 hm1 _ hpc1 ↦ ?_
   have kp : ∀ r ∈ (.rdi :: sRegs : List Reg64), st1.data.regs.get64 r = st.data.regs.get64 r := fun r hr ↦
     kept_of_same hm hm1 hsame1 hr
@@ -99,7 +100,7 @@ theorem inc_spec (hj : j < 3) {R : MachineState → Prop} {p e : BitVec 64} {n :
   have hlen := lEnds.1
   obtain ⟨-, -, -, -, ⟨S1, x1, hx1, rfl, hmem1, hsame1, h12, h13⟩, -⟩ := lBlocks j hj
   have hm := match_n I.tail 0
-  refine I.tail.write V P hdk (seg_in hp (by omega) (by decide)) hx1 (fun _ h ↦ by cases h)
+  refine I.tail.write V P (seg_in hp (by omega) (by decide)) hx1 (fun _ h ↦ by cases h)
     (nEnv_wf V (I.tail.kept P) 0) hm rfl rfl (fun w hw ↦ by rw [hmem1] at hw; cases hw) (hsame1 .rsp (by simp)) hpc
     fun st1 B1 hm1 _ hpc1 ↦ ?_
   have kp : ∀ r ∈ [Reg64.rdi, .rsp, .rbx, .r15], st1.data.regs.get64 r = st.data.regs.get64 r := fun r hr ↦
@@ -126,7 +127,7 @@ theorem call_spec (hj : j < 3) {R : MachineState → Prop} {p e : BitVec 64} {n 
   have hBd : (p, cap) ∉ d := fun h ↦ hBn (List.mem_append_left _ h)
   have hnB : NoWrap p cap := (V.blk hB).2.2
   have hga : GotApart e 24 := gotApart_within hW hnB (V.pre.2.2.2.2.1.2.1 (p, cap) (V.live _ hB))
-  refine I.tail.callDropIn V P hdk (Fc := cF) (Sc := S - 64) (by show S - 64 + 56 + 8 ≤ S; omega) V.ok
+  refine I.tail.callDropIn V P (Fc := cF) (Sc := S - 64) (by show S - 64 + 56 + 8 ≤ S; omega) V.ok
     (objsC := [(e, 24)]) (dsC := b1) (hcallee _ b1) (fun o ho ↦ ?_) (List.pairwise_singleton _ _)
     (seg_in hp (by omega) (by decide)) hx2 (nEnv_wf V (I.tail.kept P) _) rfl (match_n I.tail _) rfl rfl hmem2 hrsp2
     hkeep2 hpc hpfx (fun m hm2 hs ↦ ⟨?_, ?_⟩) fun st3 B3 hpc3 hsv3 _ ↦ ?_
@@ -138,7 +139,7 @@ theorem call_spec (hj : j < 3) {R : MachineState → Prop} {p e : BitVec 64} {n 
     exact pushed_blk V P I.tail hs (hpfx.subset (List.mem_append_left _ (List.mem_append_right _ hb)))
       (notin_of_pfx ((List.prefix_append _ _).trans hpfx) V.nodup hb) (NativeRustcX64.inRange_lt hi)
   · have hm3 := match_n B3 0
-    refine B3.jump hdk (seg_in hp (by omega) (by decide)) hx4 (nEnv_wf V (B3.kept P) 0) hm3 rfl hmem4
+    refine B3.jump (seg_in hp (by omega) (by decide)) hx4 (nEnv_wf V (B3.kept P) 0) hm3 rfl hmem4
       (hsame4 .rsp (by simp)) (hpc3.trans (by rw [seg_len (by omega)]; congr 1; omega)) fun st4 B4 hm4 _ hpc4 ↦ ?_
     have k4 : ∀ r, calleeSaved r = true → st4.data.regs.get64 r = st.data.regs.get64 r := fun r hr ↦
       (kept_of_same hm3 hm4 hsame4 (mem_sRegs hr)).trans (hsv3 r hr)
@@ -153,12 +154,12 @@ theorem iter_spec (hj : j < 3) {R : MachineState → Prop} {p e : BitVec 64} {n 
     (hpc : st.pc = Host.addrOf (k + (14 + 19 * j)))
     (cont : ∀ st', BlockAt rt S σ bl m0 mp a p (d ++ b1) (off e 40) n st' → st'.pc = Host.addrOf (k + (14 + 19 * j)) →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
-  refine test_spec hp hdk V P hj I hn hpc fun st1 I1 hpc1 ↦ ?_
+  refine test_spec hp V P hj I hn hpc fun st1 I1 hpc1 ↦ ?_
   rw [ite_eq_right (Nat.succ_ne_zero n)] at hpc1
-  exact inc_spec hp hdk V P hj I1 hpc1 fun st2 I2 h12 hpc2 ↦
-    call_spec hp hdk V P hj I2 h12 hB hBn hW hS hcallee hR hpfx hpc2 cont
+  exact inc_spec hp V P hj I1 hpc1 fun st2 I2 h12 hpc2 ↦
+    call_spec hp V P hj I2 h12 hB hBn hW hS hcallee hR hpfx hpc2 cont
 
-omit hp hdk V P [Host] in
+omit hp V P [Host] in
 /-- The next block of a buffer. -/
 theorem next_block (p : BitVec 64) (i : Nat) : off (off p (40 * i)) 40 = off p (40 * (i + 1)) := by
   rw [off, off, off, add_add_ofNat, Nat.mul_succ]
@@ -179,7 +180,7 @@ theorem loop_spec (hj : j < 3) {p : BitVec 64} {cap n : Nat} (hcap : cap < 2 ^ 6
   | nil =>
     intro i d kr st _ _ _ hR I hpc
     obtain rfl : kr = [] := hR
-    refine test_spec hp hdk V P hj I (show 0 + 1 < 2 ^ 64 by decide) hpc fun st1 I1 hpc1 ↦
+    refine test_spec hp V P hj I (show 0 + 1 < 2 ^ 64 by decide) hpc fun st1 I1 hpc1 ↦
       .done _ ⟨hpc1, ?_, I1.rbx, I1.r15⟩
     rw [List.append_nil]; exact I1.tail
   | cons b rest ih =>
@@ -193,7 +194,7 @@ theorem loop_spec (hj : j < 3) {p : BitVec 64} {cap n : Nat} (hcap : cap < 2 ^ 6
     have hB : (p, 40 * cap) ∈ bl := hpfx.subset (by simp)
     have hBn : (p, 40 * cap) ∉ d ++ b1 := notin_of_pfx hpfx V.nodup (by simp)
     have hW : Within (off p (40 * i)) 24 p (40 * cap) := within_add (V.blk hB).2.2 (by omega) (by decide)
-    refine iter_spec hp hdk V P hj I (by omega) hB hBn hW hS (hcallee b.coords (by omega)) hc hpfx hpc
+    refine iter_spec hp V P hj I (by omega) hB hBn hW hS (hcallee b.coords (by omega)) hc hpfx hpc
       fun st3 I3 hpc3 ↦ ?_
     rw [next_block] at I3
     rw [next_block] at hrest
@@ -215,7 +216,7 @@ theorem cap_spec {R : MachineState → Prop} {c o : Nat} {l : Label} (ho8 : o + 
   have hm := match_o V P B (o := (a, 88)) hbx 0
   have hl : (oEnv m0 st.data (a, 88) 0).load 1 o 8 = BitVec.ofNat 64 (fieldOf m0.dmem (off a o) 0) :=
     (load_o V P B ho (k := o) ho8 0).trans (field0 m0.dmem a o)
-  refine B.test hdk (seg_in hp hc (by decide)) hx1 (oEnv_wf V (B.kept P) ho (Nat.succ_pos _) 0) hm rfl hmem1
+  refine B.test (seg_in hp hc (by decide)) hx1 (oEnv_wf V (B.kept P) ho (Nat.succ_pos _) 0) hm rfl hmem1
     (hsame1 .rsp (by simp)) hpc fun st1 B1 hm1 _ hpc1 ↦ ?_
   rw [cz_eval hl (fieldOf_lt _ _ _), seg_len hc] at hpc1
   refine cont st1 B1 ((kept_of_same hm hm1 hsame1 (by simp)).trans hbx) (kept_of_same hm hm1 hsame1 (by simp)) ?_
@@ -236,7 +237,7 @@ theorem free_spec (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S) {R : MachineState �
       st'.pc = Host.addrOf (k + c + 2) → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have ho : (a, 88) ∈ [((a, 88) : Blk)] := List.mem_singleton_self _
   obtain ⟨S2, x2, hx2, rfl, ⟨hmem2, hrsp2, hkeep2⟩, hrdi2⟩ := hx
-  exact B.call V P hdk hSf hfree (seg_in hp hc (by decide)) hx2 (oEnv_wf V (B.kept P) ho (Nat.succ_pos _) _) rfl
+  exact B.call V P hSf hfree (seg_in hp hc (by decide)) hx2 (oEnv_wf V (B.kept P) ho (Nat.succ_pos _) _) rfl
     (match_o V P B (o := (a, 88)) hbx _) rfl rfl hmem2 hrsp2 hkeep2 hrdi2 h15 hpc (r := tl)
     (by rw [hbl]) fun st3 B3 hpc3 hsv3 _ ↦
       cont st3 B3 ((hsv3 .rbx rfl).trans hbx) (by rw [hpc3, seg_len hc])
@@ -251,7 +252,7 @@ theorem buffer_spec (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S) (hj : j < 3) {R : 
     Eventually (step1 Host.exe) R st := by
   have hlen := lEnds.1
   obtain ⟨-, -, l27, -, -, -, -, htest, hcall⟩ := lBlocks j hj
-  refine cap_spec hp hdk V P (by omega) (by omega) htest B hbx hpc fun st1 B1 hbx1 h151 hpc1 ↦ ?_
+  refine cap_spec hp V P (by omega) (by omega) htest B hbx hpc fun st1 B1 hbx1 h151 hpc1 ↦ ?_
   by_cases h0 : fieldOf m0.dmem (off a (24 * j)) 0 = 0
   · rw [ite_eq_left h0] at hpc1
     exact cont st1 (by rw [vecBuf, ite_eq_left h0, List.append_nil]; exact B1) hbx1 (hpc1.trans (hp.label l27))
@@ -259,7 +260,7 @@ theorem buffer_spec (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S) (hj : j < 3) {R : 
     have hvb : vecBuf m0.dmem 40 (off a (24 * j)) =
         [(bufOf m0.dmem (off a (24 * j)), 40 * fieldOf m0.dmem (off a (24 * j)) 0)] := ite_eq_right h0
     rw [hvb] at cont hbl
-    refine free_spec hp hdk V P hfree hSf (tl := tl) (by omega) hcall B1 hbx1 (h151.trans h15) hbl hpc1
+    refine free_spec hp V P hfree hSf (tl := tl) (by omega) hcall B1 hbx1 (h151.trans h15) hbl hpc1
       fun st2 B2 hbx2 hpc2 ↦ cont st2 B2 hbx2 (by
         rwa [show k + (25 + 19 * j) + 2 = k + (27 + 19 * j) by omega] at hpc2)
 
@@ -277,11 +278,11 @@ theorem vec_spec (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S) (hj : j < 3) {n : Nat
   obtain ⟨-, hle, kids, rfl, hB⟩ := hR
   have e0 : off (bufOf m0.dmem (off a (24 * j))) (40 * 0) = bufOf m0.dmem (off a (24 * j)) := by
     rw [Nat.mul_zero, off, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
-  refine Eventually.bind (loop_spec hp hdk V P hj hcap hS hcallee (tl := tl)
+  refine Eventually.bind (loop_spec hp V P hj hcap hS hcallee (tl := tl)
     (buf := vecBuf m0.dmem 40 (off a (24 * j))) (fun h ↦ ite_eq_right h) bs 0 d kids st (by omega) hh
     (by rw [hbl, List.append_assoc]) (by rw [e0]; exact hB) (by rw [e0]; exact I) hpc) fun st1 h1 ↦ ?_
   obtain ⟨hpc1, B1, hbx1, h151⟩ := h1
-  exact buffer_spec hp hdk V P hfree hSf hj (tl := tl) B1 hbx1 h151 (by rw [hbl]; simp only [List.append_assoc]) hpc1
+  exact buffer_spec hp V P hfree hSf hj (tl := tl) B1 hbx1 h151 (by rw [hbl]; simp only [List.append_assoc]) hpc1
     fun st2 B2 hbx2 hpc2 ↦ cont st2 (by rw [← List.append_assoc]; exact B2) hbx2 hpc2
 
 /-- **The head of a `Vec<Block>`** at `o` in the layout, by the block at `c`. -/
@@ -300,7 +301,7 @@ theorem head_spec {R : MachineState → Prop} {c c' o : Nat} (ho8 : o + 24 ≤ 8
   have l2 : (oEnv m0 st.data (a, 88) 0).load 1 (o + 16) 8 = BitVec.ofNat 64 n :=
     (load_o V P B ho (k := o + 16) (show o + 16 + 8 ≤ 88 by omega) 0).trans
       ((field2 m0.dmem a o).trans (by rw [hn]))
-  refine B.write V P hdk (seg_in hp hc (by decide)) hx1 (fun _ h ↦ by cases h)
+  refine B.write V P (seg_in hp hc (by decide)) hx1 (fun _ h ↦ by cases h)
     (oEnv_wf V (B.kept P) ho (Nat.succ_pos _) 0) hm rfl rfl (fun w hw ↦ by rw [hmem1] at hw; cases hw)
     (hsame1 .rsp (by simp)) hpc fun st1 B1 hm1 _ hpc1 ↦ ?_
   have e13 : st1.data.regs.get64 .r13 = BitVec.ofNat 64 (n + 1) := by
@@ -321,7 +322,7 @@ theorem vec_at (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S) (hj : j < 3) {n c c' o 
     (cont : ∀ st', Tail cF rt S σ bl m0 mp (d ++ b) st' → st'.data.regs.get64 .rbx = a →
       st'.pc = Host.addrOf (k + c') → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   subst hc hc' ho
-  exact vec_spec hp hdk V P hfree hSf hj hS hcallee hR hcap hh hbl I hpc cont
+  exact vec_spec hp V P hfree hSf hj hS hcallee hR hcap hh hbl I hpc cont
 
 /-- **The placements' buffer** (`65`): a tail call of `free`, or the return. -/
 theorem finish_spec (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S) (B : Tail cF rt S σ bl m0 mp d st)
@@ -332,7 +333,7 @@ theorem finish_spec (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S) (B : Tail cF rt S 
   have hm := match_o V P B (o := (a, 88)) hbx 0
   have hl : (oEnv m0 st.data (a, 88) 0).load 1 72 8 = BitVec.ofNat 64 (fieldOf m0.dmem (off a 72) 0) :=
     (load_o V P B ho (k := 72) (show 72 + 8 ≤ 88 by decide) 0).trans (field0 m0.dmem a 72)
-  refine B.test hdk (seg_in hp (by omega) (by decide)) hx1 (oEnv_wf V (B.kept P) ho (Nat.succ_pos _) 0) hm rfl hmem1
+  refine B.test (seg_in hp (by omega) (by decide)) hx1 (oEnv_wf V (B.kept P) ho (Nat.succ_pos _) 0) hm rfl hmem1
     (hsame1 .rsp (by simp)) hpc fun st1 B1 hm1 _ hpc1 ↦ ?_
   have hbx1 : st1.data.regs.get64 .rbx = a := (kept_of_same hm hm1 hsame1 (by simp)).trans hbx
   rw [cz_eval hl (fieldOf_lt _ _ _)] at hpc1
@@ -341,13 +342,13 @@ theorem finish_spec (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S) (B : Tail cF rt S 
     obtain ⟨S2, x2, hx2, rfl, hmem2, hrsp2, hsv2⟩ := hret
     have hd : d = bl := by rw [hbl, vecBuf, ite_eq_left h0, List.append_nil]
     rw [hd] at B1
-    exact ret_done V P hdk B1 (rest := [(a, 88), (gotAddr "free", 8)]) (seg_in hp (by omega) (by decide)) hx2
+    exact ret_done V P B1 (rest := [(a, 88), (gotAddr "free", 8)]) (seg_in hp (by omega) (by decide)) hx2
       (oEnv_wf V (B1.kept P) ho (Nat.succ_pos _) 0) (match_o V P B1 (o := (a, 88)) hbx1 0) hmem2 hrsp2 hsv2 cover
       (hpc1.trans (hp.label l77))
   · simp only [h0, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc1
     rw [seg_len (by omega)] at hpc1
     obtain ⟨S2, x2, hx2, rfl, ⟨hmem2, hrsp2, hsv2⟩, hrdi2⟩ := hfr
-    refine free_done V P hdk hSf hfree (b := (bufOf m0.dmem (off a 72), 24 * fieldOf m0.dmem (off a 72) 0))
+    refine free_done V P hSf hfree (b := (bufOf m0.dmem (off a 72), 24 * fieldOf m0.dmem (off a 72) 0))
       (by rw [hbl, vecBuf, ite_eq_right h0]) B1 (rest := [(a, 88), (gotAddr "free", 8)])
       (seg_in hp (by omega) (by decide)) hx2 (oEnv_wf V (B1.kept P) ho (Nat.succ_pos _) 0)
       (match_o V P B1 (o := (a, 88)) hbx1 0) hmem2 hrsp2 hsv2 cover hrdi2 ?_ hpc1
@@ -356,7 +357,7 @@ theorem finish_spec (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S) (B : Tail cF rt S 
 end
 
 /-- **The prologue** (`0`). -/
-theorem entry_spec (hp : Placed lCode k) (hdk : DfKept) (V : Pre cF rt S σ [(reg m0 .rdi, 88)] bl m0) {n : Nat}
+theorem entry_spec (hp : Placed lCode k) (V : Pre cF rt S σ [(reg m0 .rdi, 88)] bl m0) {n : Nat}
     (hn : fieldOf m0.dmem (reg m0 .rdi) 2 = n) {R : MachineState → Prop}
     (cont : ∀ st, Pushed cF rt S σ m0 st.data → BlockAt rt S σ bl m0 st.data (reg m0 .rdi)
       (bufOf m0.dmem (reg m0 .rdi)) [] (bufOf m0.dmem (reg m0 .rdi)) n st → st.pc = Host.addrOf (k + 14) →
@@ -374,7 +375,7 @@ theorem entry_spec (hp : Placed lCode k) (hdk : DfKept) (V : Pre cF rt S σ [(re
   have l8 : (FE cF m0 m0 [(reg m0 .rdi, 88)] 0).load 1 8 8 = bufOf m0.dmem (reg m0 .rdi) := load_rest (r := 0) rfl
   have l16 : (FE cF m0 m0 [(reg m0 .rdi, 88)] 0).load 1 16 8 = BitVec.ofNat 64 n := by
     rw [← hn]; exact load_rest (r := 0) rfl
-  refine df_then hdk (exec_at (R := fun st ↦ Match (FE cF m0 m0 [(reg m0 .rdi, 88)] 0) S1 st.data ∧
+  refine hm0.df_then (exec_at (R := fun st ↦ Match (FE cF m0 m0 [(reg m0 .rdi, 88)] 0) S1 st.data ∧
       PcOk (FE cF m0 m0 [(reg m0 .rdi, 88)] 0) .fall (Host.addrOf (k + 0 + (seg lCode 0 14).length)) st)
     (seg_in hp (by omega) (by decide)) hx1 hwf (fun _ h ↦ by cases h) rfl hm0 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
     fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
@@ -393,49 +394,49 @@ structure VecAtR (d : DataMem) (a : BitVec 64) (n o : Nat) (bs : List Block) (b 
   height : blocksHeight bs ≤ n
 
 /-- **The third `Vec<Block>` and the placements**, from `46`. -/
-theorem last_spec (hp : Placed lCode k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S) {n : Nat} (hS : 64 ≤ S)
+theorem last_spec (hp : Placed lCode k) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S) {n : Nat} (hS : 64 ≤ S)
     (hcallee : ∀ cs, coordsHeight cs ≤ n → CallSpec rt (S - 64) cs) (V : Pre cF rt S σ [(a, 88)] bl m0)
     (P : Pushed cF rt S σ m0 mp) {bs : List Block} {b : List Blk} (h : VecAtR m0.dmem a n 48 bs b)
     (hbl : bl = d ++ (b ++ vecBuf m0.dmem 24 (off a 72))) (B : Tail cF rt S σ bl m0 mp d st)
     (hbx : st.data.regs.get64 .rbx = a) (hpc : st.pc = Host.addrOf (k + 46)) :
     Eventually (step1 Host.exe) (Done cF rt S σ bl m0) st := by
   have hlen := lEnds.1
-  refine head_spec hp hdk V P (c := 46) (c' := 52) (o := 48) (by decide) (by omega) (by decide) lHead2 B hbx h.rel.1 hpc
+  refine head_spec hp V P (c := 46) (c' := 52) (o := 48) (by decide) (by omega) (by decide) lHead2 B hbx h.rel.1 hpc
     fun st5 I5 hpc5 ↦ ?_
-  refine vec_at hp hdk V P hfree hSf (j := 2) (by decide) (c := 52) (c' := 65) (o := 48) (by decide) (by decide)
+  refine vec_at hp V P hfree hSf (j := 2) (by decide) (c := 52) (c' := 65) (o := 48) (by decide) (by decide)
     (by decide) hS hcallee h.rel h.cap h.height (tl := vecBuf m0.dmem 24 (off a 72)) hbl I5 hpc5
     fun st6 B6 hbx6 hpc6 ↦ ?_
-  exact finish_spec hp hdk V P hfree hSf B6 hbx6 (by rw [hbl, List.append_assoc]) hpc6
+  exact finish_spec hp V P hfree hSf B6 hbx6 (by rw [hbl, List.append_assoc]) hpc6
 
 /-- **The second `Vec<Block>`**, from `27`, and the rest. -/
-theorem mid_spec (hp : Placed lCode k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S) {n : Nat} (hS : 64 ≤ S)
+theorem mid_spec (hp : Placed lCode k) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S) {n : Nat} (hS : 64 ≤ S)
     (hcallee : ∀ cs, coordsHeight cs ≤ n → CallSpec rt (S - 64) cs) (V : Pre cF rt S σ [(a, 88)] bl m0)
     (P : Pushed cF rt S σ m0 mp) {bs1 bs2 : List Block} {b1 b2 : List Blk} (h1 : VecAtR m0.dmem a n 24 bs1 b1)
     (h2 : VecAtR m0.dmem a n 48 bs2 b2) (hbl : bl = d ++ (b1 ++ (b2 ++ vecBuf m0.dmem 24 (off a 72))))
     (B : Tail cF rt S σ bl m0 mp d st) (hbx : st.data.regs.get64 .rbx = a) (hpc : st.pc = Host.addrOf (k + 27)) :
     Eventually (step1 Host.exe) (Done cF rt S σ bl m0) st := by
   have hlen := lEnds.1
-  refine head_spec hp hdk V P (c := 27) (c' := 33) (o := 24) (by decide) (by omega) (by decide) lHead1 B hbx h1.rel.1
+  refine head_spec hp V P (c := 27) (c' := 33) (o := 24) (by decide) (by omega) (by decide) lHead1 B hbx h1.rel.1
     hpc fun st3 I3 hpc3 ↦ ?_
-  refine vec_at hp hdk V P hfree hSf (j := 1) (by decide) (c := 33) (c' := 46) (o := 24) (by decide) (by decide)
+  refine vec_at hp V P hfree hSf (j := 1) (by decide) (c := 33) (c' := 46) (o := 24) (by decide) (by decide)
     (by decide) hS hcallee h1.rel h1.cap h1.height (tl := b2 ++ vecBuf m0.dmem 24 (off a 72)) hbl I3 hpc3
     fun st4 B4 hbx4 hpc4 ↦ ?_
-  exact last_spec hp hdk hfree hSf hS hcallee V P h2 (by rw [hbl, List.append_assoc]) B4 hbx4 hpc4
+  exact last_spec hp hfree hSf hS hcallee V P h2 (by rw [hbl, List.append_assoc]) B4 hbx4 hpc4
 
 /-- **The first `Vec<Block>`**, from `14`, and the rest. -/
-theorem first_spec (hp : Placed lCode k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S) {n : Nat} (hS : 64 ≤ S)
+theorem first_spec (hp : Placed lCode k) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S) {n : Nat} (hS : 64 ≤ S)
     (hcallee : ∀ cs, coordsHeight cs ≤ n → CallSpec rt (S - 64) cs) (V : Pre cF rt S σ [(a, 88)] bl m0)
     (P : Pushed cF rt S σ m0 mp) {bs0 bs1 bs2 : List Block} {b0 b1 b2 : List Blk} (h0 : VecAtR m0.dmem a n 0 bs0 b0)
     (h1 : VecAtR m0.dmem a n 24 bs1 b1) (h2 : VecAtR m0.dmem a n 48 bs2 b2)
     (hbl : bl = [] ++ (b0 ++ (b1 ++ (b2 ++ vecBuf m0.dmem 24 (off a 72)))))
     (I : BlockAt rt S σ bl m0 mp a (bufOf m0.dmem (off a 0)) [] (bufOf m0.dmem (off a 0)) bs0.length st)
     (hpc : st.pc = Host.addrOf (k + 14)) : Eventually (step1 Host.exe) (Done cF rt S σ bl m0) st :=
-  vec_at hp hdk V P hfree hSf (j := 0) (by decide) (c := 14) (c' := 27) (o := 0) (by decide) (by decide) (by decide) hS
+  vec_at hp V P hfree hSf (j := 0) (by decide) (c := 14) (c' := 27) (o := 0) (by decide) (by decide) (by decide) hS
     hcallee h0.rel h0.cap h0.height (d := []) (tl := b1 ++ (b2 ++ vecBuf m0.dmem 24 (off a 72))) hbl I hpc
-    fun _ B2 hbx2 hpc2 ↦ mid_spec hp hdk hfree hSf hS hcallee V P h1 h2 (by rw [hbl, List.append_assoc]) B2 hbx2 hpc2
+    fun _ B2 hbx2 hpc2 ↦ mid_spec hp hfree hSf hS hcallee V P h1 h2 (by rw [hbl, List.append_assoc]) B2 hbx2 hpc2
 
 /-- **The drop's run**, on a layout as it reads it. -/
-theorem run_spec (hp : Placed lCode k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S) {n : Nat} (hS : 64 ≤ S)
+theorem run_spec (hp : Placed lCode k) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S) {n : Nat} (hS : 64 ≤ S)
     (hcallee : ∀ cs, coordsHeight cs ≤ n → CallSpec rt (S - 64) cs) (V : Pre cF rt S σ [(reg m0 .rdi, 88)] bl m0)
     {bs0 bs1 bs2 : List Block} {b0 b1 b2 : List Blk} (h0 : VecAtR m0.dmem (reg m0 .rdi) n 0 bs0 b0)
     (h1 : VecAtR m0.dmem (reg m0 .rdi) n 24 bs1 b1) (h2 : VecAtR m0.dmem (reg m0 .rdi) n 48 bs2 b2)
@@ -446,9 +447,9 @@ theorem run_spec (hp : Placed lCode k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (
   have e0 := off_nil (reg m0 .rdi)
   have hn := h0.rel.1
   have hI := fun (st : MachineState) (P : Pushed cF rt S σ m0 st.data) ↦
-    first_spec (st := st) hp hdk hfree hSf hS hcallee V P h0 h1 h2 hbl'
+    first_spec (st := st) hp hfree hSf hS hcallee V P h0 h1 h2 hbl'
   rw [e0] at hn hI
-  exact entry_spec hp hdk V hn hI
+  exact entry_spec hp V hn hI
 
 end
 
@@ -480,7 +481,7 @@ theorem cap_lt {d : DataMem} {v p : BitVec 64} {n : Nat} (h : ProverAsm.Statemen
   exact hc
 
 /-- **`drop_glue::<Layout>` meets its contract**, from `free`'s with `Sf` bytes of stack. -/
-theorem layoutDrop_spec (hp : Placed lCode k) (hp2 : Placed cCode k2) (hdk : DfKept) (hfree : FreeSpec rt Sf)
+theorem layoutDrop_spec (hp : Placed lCode k) (hp2 : Placed cCode k2) (hfree : FreeSpec rt Sf)
     (hS : Sf + 64 * n + 64 ≤ S) : LayoutDropSpec rt S n := by
   intro L σ hh m0 ⟨V, hL⟩
   have hl : Kraken.label! ProverX64V3Clmul.Witness.LayoutLayoutLayout.entryLabel = Host.addrOf k :=
@@ -491,8 +492,8 @@ theorem layoutDrop_spec (hp : Placed lCode k) (hp2 : Placed cCode k2) (hdk : DfK
   have e0 := Whole.off_nil (reg m0 .rdi)
   have hD : Eventually (step1 Host.exe) (Done cF rt S σ (layoutBlocks L m0.dmem (reg m0 .rdi)) m0)
       ⟨m0, Host.addrOf k⟩ :=
-    Whole.run_spec hp hdk hfree (by omega) (n := n) (by omega)
-      (fun cs hc ↦ coordsDrop_done hp2 hdk hfree n cs hc (S - 64) (by omega)) V
+    Whole.run_spec hp hfree (by omega) (n := n) (by omega)
+      (fun cs hc ↦ coordsDrop_done hp2 hfree n cs hc (S - 64) (by omega)) V
       (by rw [← e0] at h1; exact ⟨blocksVecR_of h1, cap_lt h1.choose_spec.1, by omega⟩)
       ⟨blocksVecR_of h2, cap_lt h2.choose_spec.1, by omega⟩ ⟨blocksVecR_of h3, cap_lt h3.choose_spec.1, by omega⟩
       (by unfold layoutBlocks; rw [e0])

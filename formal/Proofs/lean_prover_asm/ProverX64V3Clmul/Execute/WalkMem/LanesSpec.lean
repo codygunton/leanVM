@@ -123,14 +123,14 @@ theorem walk_mem_spec_few {K : MemWalkKit} {rt : Runtime} {S k : Nat} (hpl : Pla
 
 /-- **`walkMem_of_calls` with the steps' `Vec` after an error**, for reads without a long name: each stop is a failed allocation. -/
 theorem walkMem_of_calls_few {rt : Runtime} {S0 So S : Nat} {K : MemWalkKit} (hp : WalkMemPlaced) (hpv : ∃ k, Placed ProverX64V3Clmul.Execute.KeccakPlaceValue.code k)
-    (hal : (addrOf ".LCPI195_0").toNat % 32 = 0) (L : LibSpecs rt S0) (once : OnceCallSpec rt So) (hdk : DfKept) (hSo : S0 + 2960 ≤ So) (hS : So + 384 ≤ S) :
+    (hal : (addrOf ".LCPI195_0").toNat % 32 = 0) (L : LibSpecs rt S0) (once : OnceCallSpec rt So) (hSo : S0 + 2960 ≤ So) (hS : So + 384 ≤ S) :
     WalkMemSpecLanesIf (¬ SegWalk.NoLong K.reads) K rt S := by
   -- As in `walkMem_of_calls`: the contract does not read the budget.
   have hc : HeapCalls (rt.withBudget S0) S0 So := ⟨rfl, L.malloc, L.calloc, L.realloc, L.free, L.memcpy, L.memmove, L.memset, hSo, once⟩
   obtain ⟨_, h⟩ := hp.walk
   obtain ⟨_, hv⟩ := hpv
   have hw : WalkMemSpecLanesIf (¬ SegWalk.NoLong K.reads) K (rt.withBudget S0) S := walk_mem_spec_few h fun H hH ↦
-    ⟨walkMemCallees_of_calls hp (hc.holed hH) hdk hS (by
+    ⟨walkMemCallees_of_calls hp (hc.holed hH) hS (by
       have hle : ((rt.withBudget S0).holed H).budget ≤ S - 192 := show S0 ≤ S - 192 by omega
       have := PlaceValue.placeValue_of_align hal hv (hc.holed hH).ok.toOk hle
       rwa [show S - 192 + PlaceValue.fsz = S from Nat.sub_add_cancel (by omega)] at this), textCalls_of_calls hp (hc.holed hH) hS⟩
@@ -139,33 +139,33 @@ theorem walkMem_of_calls_few {rt : Runtime} {S0 So S : Nat} {K : MemWalkKit} (hp
 /-- **`walkMem_of_contracts` with the steps' `Vec` after an error**, with the stops of `walkMem_of_calls_few`. -/
 theorem walkMem_of_contracts_few {rt : Runtime} {S0 S : Nat} {K : MemWalkKit} {Sw off : Nat} {tb cell : BitVec 64} (hp : WalkMemPlaced)
     (hpv : ∃ k, Placed ProverX64V3Clmul.Execute.KeccakPlaceValue.code k) (hal : (addrOf ".LCPI195_0").toNat % 32 = 0)
-    (hc : RuntimeContracts rt S0 Sw tb cell off) (hdk : DfKept) (hS : S0 + 3344 ≤ S) : WalkMemSpecLanesIf (¬ SegWalk.NoLong K.reads) K rt S := by
+    (hc : RuntimeContracts rt S0 Sw tb cell off) (hS : S0 + 3344 ≤ S) : WalkMemSpecLanesIf (¬ SegWalk.NoLong K.reads) K rt S := by
   have h := HeapCalls.of_contracts hc.withBudget rfl
-  exact walkMem_of_calls_few hp hpv hal ⟨h.malloc, h.calloc, h.realloc, h.free, h.memcpy, h.memmove, h.memset⟩ h.once hdk (Nat.le_refl _) (by omega)
+  exact walkMem_of_calls_few hp hpv hal ⟨h.malloc, h.calloc, h.realloc, h.free, h.memcpy, h.memmove, h.memset⟩ h.once (Nat.le_refl _) (by omega)
 
 /-- **`walkMem_placed` with the steps' `Vec` after an error**, with the stops of `walkMem_of_calls_few`: from the placed code of the whole program. -/
 theorem walkMem_placed_few {fns : List (Kraken.Label × List Directive)} {rt : Runtime} {S0 Sw off S : Nat} {tls cell : BitVec 64} {K : MemWalkKit}
     (hc : RuntimeContracts rt S0 Sw tls cell off) (hal : (addrOf ".LCPI195_0").toNat % 32 = 0) (hsub : walkMemCode ⊆ fns.map Prod.snd)
-    (hp : ∀ f ∈ fns, ∃ k, Placed f.2 k) (hdk : DfKept) (hS : S0 + 3344 ≤ S) : WalkMemSpecLanesIf (¬ SegWalk.NoLong K.reads) K rt S :=
-  walkMem_of_contracts_few (WalkMemPlaced.of_codes hsub hp) (placeValue_of_codes hsub hp) hal hc hdk hS
+    (hp : ∀ f ∈ fns, ∃ k, Placed f.2 k) (hS : S0 + 3344 ≤ S) : WalkMemSpecLanesIf (¬ SegWalk.NoLong K.reads) K rt S :=
+  walkMem_of_contracts_few (WalkMemPlaced.of_codes hsub hp) (placeValue_of_codes hsub hp) hal hc hS
 
 /-- **`walkMem_of_calls` with the steps' `Vec` after an error.** -/
 theorem walkMem_of_calls_lanes {rt : Runtime} {S0 So S : Nat} {K : MemWalkKit} (hp : WalkMemPlaced) (hpv : ∃ k, Placed ProverX64V3Clmul.Execute.KeccakPlaceValue.code k)
-    (hal : (addrOf ".LCPI195_0").toNat % 32 = 0) (L : LibSpecs rt S0) (once : OnceCallSpec rt So) (hdk : DfKept) (hSo : S0 + 2960 ≤ So) (hS : So + 384 ≤ S) :
+    (hal : (addrOf ".LCPI195_0").toNat % 32 = 0) (L : LibSpecs rt S0) (once : OnceCallSpec rt So) (hSo : S0 + 2960 ≤ So) (hS : So + 384 ≤ S) :
     WalkMemSpecLanes K rt S :=
-  (walkMem_of_calls_few hp hpv hal L once hdk hSo hS).all
+  (walkMem_of_calls_few hp hpv hal L once hSo hS).all
 
 /-- **`walkMem_of_contracts` with the steps' `Vec` after an error.** -/
 theorem walkMem_of_contracts_lanes {rt : Runtime} {S0 S : Nat} {K : MemWalkKit} {Sw off : Nat} {tb cell : BitVec 64} (hp : WalkMemPlaced)
     (hpv : ∃ k, Placed ProverX64V3Clmul.Execute.KeccakPlaceValue.code k) (hal : (addrOf ".LCPI195_0").toNat % 32 = 0)
-    (hc : RuntimeContracts rt S0 Sw tb cell off) (hdk : DfKept) (hS : S0 + 3344 ≤ S) : WalkMemSpecLanes K rt S :=
-  (walkMem_of_contracts_few hp hpv hal hc hdk hS).all
+    (hc : RuntimeContracts rt S0 Sw tb cell off) (hS : S0 + 3344 ≤ S) : WalkMemSpecLanes K rt S :=
+  (walkMem_of_contracts_few hp hpv hal hc hS).all
 
 /-- **`walkMem_placed` with the steps' `Vec` after an error**: from the placed code of the whole program. -/
 theorem walkMem_placed_lanes {fns : List (Kraken.Label × List Directive)} {rt : Runtime} {S0 Sw off S : Nat} {tls cell : BitVec 64} {K : MemWalkKit}
     (hc : RuntimeContracts rt S0 Sw tls cell off) (hal : (addrOf ".LCPI195_0").toNat % 32 = 0) (hsub : walkMemCode ⊆ fns.map Prod.snd)
-    (hp : ∀ f ∈ fns, ∃ k, Placed f.2 k) (hdk : DfKept) (hS : S0 + 3344 ≤ S) : WalkMemSpecLanes K rt S :=
-  (walkMem_placed_few hc hal hsub hp hdk hS).all
+    (hp : ∀ f ∈ fns, ∃ k, Placed f.2 k) (hS : S0 + 3344 ≤ S) : WalkMemSpecLanes K rt S :=
+  (walkMem_placed_few hc hal hsub hp hS).all
 
 end
 

@@ -490,7 +490,7 @@ theorem front_cut (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool
 theorem front_run_alloc (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool wp cell sc)
     (hT : GPowTablesAt σ₀ m₀.dmem)
     (hla : LiveApart σ₀ m₀.dmem) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl : Nat}
-    (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
+    (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2)
     (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hX : HeadRepr XR)
     (hlo : LayoutCall rt S Sl szs secs sp sq sv)
     (h : ProveExecutionHeldPre (warmHold σ₀ tb T pool wp sc m₀.dmem) PR XR rt (S + hF.P + 8)
@@ -504,7 +504,7 @@ theorem front_run_alloc (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap 
       ∃ d, Runs Host.exe ⟨mx, Host.addrOf k⟩ ⟨d, Host.addrOf (k + 69)⟩ ∧ At69 mx d ∧ LayoutStopAlloc rt S k d st)
       ⟨mx, Host.addrOf k⟩ := by
   refine Eventually.bind (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim)
-    (prove_head hp hp2 hdk hSf hfree C hX h.1)) fun st ⟨hs, hr⟩ ↦ ?_
+    (prove_head hp hp2 hSf hfree C hX h.1)) fun st ⟨hs, hr⟩ ↦ ?_
   obtain ⟨d, pc⟩ := st
   rcases hs with ⟨hu, hpc, hA⟩ | hs
   swap
@@ -519,7 +519,7 @@ theorem front_run_alloc (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap 
 lengths are powers of two. A stop is inside a call of `layout_of` that a possible run makes from a state `d` at 69. -/
 theorem front_run (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool wp cell sc) (hT : GPowTablesAt σ₀ m₀.dmem)
     (hla : LiveApart σ₀ m₀.dmem) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl : Nat}
-    (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
+    (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2)
     (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hX : HeadRepr XR)
     (hlo : LayoutCall rt S Sl szs secs sp sq sv)
     (h : ProveExecutionHeldPre (warmHold σ₀ tb T pool wp sc m₀.dmem) PR XR rt (S + hF.P + 8)
@@ -532,7 +532,7 @@ theorem front_run (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool
       FrontErr (warmHold σ₀ tb T pool wp sc m₀.dmem) C rt S k σ x program e ks ebl kbl ρ mx st ∨
       ∃ d, Runs Host.exe ⟨mx, Host.addrOf k⟩ ⟨d, Host.addrOf (k + 69)⟩ ∧ At69 mx d ∧ LayoutStopIn rt S k d st)
       ⟨mx, Host.addrOf k⟩ :=
-  (front_run_alloc W hT hla hp hp2 hdk hSf hfree hX hlo h hL hM hw).mono fun _ hs ↦ hs.imp_right
+  (front_run_alloc W hT hla hp hp2 hSf hfree hX hlo h hL hM hw).mono fun _ hs ↦ hs.imp_right
       (.imp_right fun ⟨d, h1, h2, h⟩ ↦ ⟨d, h1, h2, h.cause⟩)
 
 end

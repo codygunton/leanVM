@@ -147,7 +147,7 @@ theorem prove_to_own {Sp : MachineState → Prop}
   have hlib0 := contracts_up B.contracts.1 (Nat.le_refl _)
   obtain ⟨kd, hkd⟩ := ProverAsm.Contract.Prove.Handoff.isa_placed hl 31 rfl
   obtain ⟨kh, hkh⟩ := ProverAsm.Contract.Prove.Handoff.isa_placed hl 19 rfl
-  have hdrop := fun PR ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) PR hkd hkh B.df hlib0.2.2.2.2.2.2.2.2.1 (by omega)
+  have hdrop := fun PR ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) PR hkd hkh hlib0.2.2.2.2.2.2.2.2.1 (by omega)
   obtain rfl := I.cellEq
   -- `start` returns the witness in blocks that `owned` names
   refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (prove_to_cpu_prove_in (C := C₀)

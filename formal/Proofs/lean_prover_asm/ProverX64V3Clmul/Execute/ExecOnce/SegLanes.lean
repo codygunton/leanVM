@@ -97,7 +97,7 @@ theorem segRun_closed_lanes {Stp : MachineState → Prop} {tb : BitVec 64} {off 
         rw [List.map_map]
         exact fun b hb ↦ List.mem_map.2 ⟨b, hb, rfl⟩) (fun f hf ↦ by
         obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hf
-        exact h.walk b hb) hdk (by omega))
+        exact h.walk b hb) (by omega))
   obtain ⟨rfl, rfl, hn, σ, H, bl', seg, m, h, hC⟩ := hD
   exact ⟨⟨rfl, rfl⟩, ⟨SegRun.Top.loopBy_seed, .start hv hsp⟩, hn, _, hC, fun q hq ↦ entryWr_heap h hq⟩
 

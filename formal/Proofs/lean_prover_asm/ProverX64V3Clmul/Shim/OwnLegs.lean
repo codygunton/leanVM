@@ -92,11 +92,11 @@ theorem c0_body {d : MachineData} (hp : Placed Prove.CpuProveExecution.code ke) 
 theorem cL_body (hp : Placed Prove.CpuProveExecution.code ke) : Walks (stepOn (OnTo118 ke)) Prove.CpuProveExecution.code ke ProverAsm.Layout.X64.Frag.jt ProverAsm.Layout.X64.Frag.cuts ProverAsm.Layout.X64.Frag.cL := walks_body cL_ok (fun _ _ _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ h) hp
 
 /-- **The head of `prove_execution` to 69**, by its own steps. -/
-theorem head_body {rt : Runtime} {S : Nat} {σ : RtState} {a' : RunMem} {B : BitVec 64 → Nat} {m : MachineData} (hp : Placed pe ke) (hdk : DfKept) (h : HeadPre rt S σ a' B m) (hu : a'.urLen = 0) :
+theorem head_body {rt : Runtime} {S : Nat} {σ : RtState} {a' : RunMem} {B : BitVec 64 → Nat} {m : MachineData} (hp : Placed pe ke) (h : HeadPre rt S σ a' B m) (hu : a'.urLen = 0) :
     Eventually (stepOn (OnTo69 kp ke)) (fun st ↦ st.pc = Host.addrOf (ke + 69) ∧ At69 m st.data) ⟨m, Host.addrOf ke⟩ := by
   have hl := pe_len
   have hp' : @Placed (H.mask (OffBody ke 69)) (pe.take 69) ke := (hp.take 69).mask fun j hj _ h ↦ h ⟨j, by rw [List.length_take] at hj; omega, rfl⟩
-  have h1 := @head_ok_of (H.mask (OffBody ke 69)) rt S σ a' B m ke ?_ ?_ hdk.mask (by rw [mask_inst]; exact h) hu
+  have h1 := @head_ok_of (H.mask (OffBody ke 69)) rt S σ a' B m ke ?_ ?_ (by rw [mask_inst]; exact h) hu
   · have h2 := unmask_body h1
     have e : @Host.addrOf (H.mask (OffBody ke 69)) ke = Host.addrOf ke := mask_addrOf ke
     rw [e] at h2

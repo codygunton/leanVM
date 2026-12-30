@@ -178,7 +178,7 @@ theorem once_way {Stp Cs : MachineState → Prop} {Way : SegRun.Top.Ctx → (Mac
     obtain ⟨_, _, _, -, -, -, ⟨h, -⟩, -⟩ := hc
     exact h
   have est : st = ⟨st.data, Kraken.label! segRunLabel⟩ := by rw [← hpc]
-  obtain ⟨c, ⟨hcall, hc0⟩, hthr⟩ := back_seg_way (Way := Way) (@hbind) (Block := Block) hpl h hsp hv hl.once hP hl.labs hser hout htop h2' hlv hlb b1 hc (lone.free.up (by omega)) lone.free (by omega) hdk hkr hkm
+  obtain ⟨c, ⟨hcall, hc0⟩, hthr⟩ := back_seg_way (Way := Way) (@hbind) (Block := Block) hpl h hsp hv hl.once hP hl.labs hser hout htop h2' hlv hlb b1 hc (lone.free.up (by omega)) lone.free (by omega) hkr hkm
     (X := fun c d ↦ RunCall (rt.withBudget Sl) tb off S ks x program m c ∧ c.m0 = d) (fun R H1 r1 bl t k1 k2 k3 kt k4 k5 ↦
       seg_call_way (@hbind) hps hc2 hx loaded hsp hv hser hRC hdk h1 h2 h3 (@hway) k1 k2 k3 kt (fun q hq ↦ entryWr_heap h hq) k4 k5 (est ▸ hrun))
   refine .inr ⟨c, hcall, ?_, hthr⟩

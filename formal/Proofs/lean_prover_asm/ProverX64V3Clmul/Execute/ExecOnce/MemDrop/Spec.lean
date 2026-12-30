@@ -1,5 +1,6 @@
 module
 
+import ProverX64V3Clmul.Runtime.DfRun
 public import ProverX64V3Clmul.Execute.ExecOnce.MemDrop.Tail
 import ProverAsm.Heavy
 
@@ -68,7 +69,7 @@ theorem Cx.pt {R : MachineState → Prop} (A : AtPt C st)
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   obtain ⟨hcapW, -, -, hle, -⟩ := C.ptHdr
-  refine A.T.test C.hdk (b4_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q4_exit ▸ q4.run) (C.wfT A.T 0)
+  refine A.T.test (b4_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q4_exit ▸ q4.run) (C.wfT A.T 0)
     (C.mT A.T A.rbx 0) rfl q4_mem ⟨q4_rsp.trans tS_rsp.symm, by rw [tS_rsp]; rfl⟩ A.pc
     fun st1 T1 hm1 hd1 hpc1 ↦ ?_
   have kp : ∀ r ∈ [Reg64.rbx, .r14], st1.data.regs.get64 r = st.data.regs.get64 r := fun r hr ↦
@@ -93,7 +94,7 @@ theorem Cx.pt {R : MachineState → Prop} (A : AtPt C st)
       memFree hm y := by
     rw [memFree_links, preL, vblock_ne h0]
     simp
-  refine Shim.Drop.Tail.call C.V C.P C.hdk C.hSf C.hfree T1 (b5_in_code.trans C.hp.1 (List.cons_ne_nil _ _))
+  refine Shim.Drop.Tail.call C.V C.P C.hSf C.hfree T1 (b5_in_code.trans C.hp.1 (List.cons_ne_nil _ _))
     (q5_exit ▸ q5.run) (C.wfT T1 _) rfl (C.mT T1 rbx1 _) rfl rfl q5_mem q5_regs.1 q5_keeps q5_regs.2
     ((kp .r14 (by simp)).trans A.r14) hpc1 hp fun st3 T3 hpc3 hsv3 _ ↦ ?_
   rw [Nat.add_assoc, b5_next] at hpc3
@@ -232,7 +233,7 @@ theorem Cx.fin
     show CmpOp.apply .eq .W64 ((TE m0 st.data C.a 0).load 1 152 8) (BitVec.ofNat 64 0) = false
     rw [hcap, eq0, BitVec.toNat_ofNat, Nat.mod_eq_of_lt l2]
     simpa using h2
-  refine T.test C.hdk (b27_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q27_exit ▸ q27.run) (C.wfT T 0)
+  refine T.test (b27_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q27_exit ▸ q27.run) (C.wfT T 0)
     (C.mT T rbx 0) rfl qt_mem.2.2.2.2.2 ⟨qt_rsp.2.2.2.2.2.trans tS_rsp.symm, by rw [tS_rsp]; rfl⟩ pc
     fun st1 T1 hm1 hd1 hpc1 ↦ ?_
   rw [hc27] at hpc1
@@ -247,7 +248,7 @@ theorem Cx.fin
     rw [memFree_links, gh_blocks hc rfl rfl h1 h2 l1 l2]
     simp only [preR, List.append_assoc]
   obtain ⟨hrsp, hrdi, hsv⟩ := q28_regs
-  refine Shim.Drop.free_done C.V C.P C.hdk C.hSf C.hfree hall T1 (rest := [(C.a, memBytes), got])
+  refine Shim.Drop.free_done C.V C.P C.hSf C.hfree hall T1 (rest := [(C.a, memBytes), got])
     (b28_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q28_exit ▸ q28.run) (C.wfT T1 0) (C.mT T1 rbx1 0) q28_mem
     hrsp hsv mF_cover hrdi ?_ hpc1
   show (TE m0 st1.data C.a 0).load 1 160 8 = hm.gh.coarse.tags
@@ -258,7 +259,7 @@ end
 
 /-- **`drop_glue::<Mem>` in `Run`'s form**: from its entry, `Done`, given `free`'s contract with
 `Sf ≤ S` bytes of stack. -/
-theorem mem_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S)
+theorem mem_spec (hp : Placed code k) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S)
     (hm : MemHdrs) (y : Mem GPow) (σ : RtState) :
     Spec (Kraken.label! entryLabel)
       (fun m ↦ Pre mF rt S σ [(reg m .rdi, memBytes)] (memFree hm y) m ∧ (∀ b ∈ memFree hm y, 0 < b.2) ∧
@@ -292,12 +293,12 @@ theorem mem_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (h
       simp only [Env.ofMachine_mem0, Env.base_ofMachine_eq, List.getElem?_cons_succ,
         List.getElem?_cons_zero, Option.map_some, Option.getD_some, Nat.zero_add, Sym.eval]
       exact hgb j hj
-  refine df_then hdk (exec_at (R := fun st ↦ Match (TE m0 m0 (reg m0 .rdi) 0) q0.out st.data ∧
+  refine hm0.df_then (exec_at (R := fun st ↦ Match (TE m0 m0 (reg m0 .rdi) 0) q0.out st.data ∧
       PcOk (TE m0 m0 (reg m0 .rdi) 0) q0.exit (Host.addrOf (k + b0Offset + b0.length)) st)
     (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) q0.run hwf (fun _ h ↦ by rw [q0_exit] at h; cases h) rfl hm0
     fun st h1 h2 ↦ .done _ ⟨h1, h2⟩) fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
   have P := V.pushed hwf hm1 q0_find q0_written q0_regs.1
-  have C : Cx k rt S Sf σ hm y m0 st1.data := ⟨V, P, hpos, hp, hdk, hfree, hSf, hfull⟩
+  have C : Cx k rt S Sf σ hm y m0 st1.data := ⟨V, P, hpos, hp, hfree, hSf, hfull⟩
   have T : Tail mF rt S σ (memFree hm y) m0 st1.data [] st1 :=
     ⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, HoleKept.refl _⟩
   obtain ⟨-, hptrW, hlenW, hle, -⟩ := C.ptHdr
@@ -353,7 +354,7 @@ theorem mem_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (h
         List.getElem?_cons_zero, Option.map_some, Option.getD_some, Nat.zero_add, Sym.eval]
       exact C.got_byte T hj
   obtain ⟨h1rsp, h112, h113, h1kp⟩ := q1_regs
-  refine T.write V P hdk (b1_in_code.trans hp.1 (List.cons_ne_nil _ _)) (q1_exit ▸ q1.run) (fun _ h ↦ by cases h)
+  refine T.write V P (b1_in_code.trans hp.1 (List.cons_ne_nil _ _)) (q1_exit ▸ q1.run) (fun _ h ↦ by cases h)
     hwf1 hM1 rfl rfl (by rw [q1_mem]; intro w hw; cases hw) ⟨h1rsp.trans b1S_rsp.symm, by rw [b1S_rsp]; rfl⟩ hpc1
     fun st2 T2 hm2 _ hpc2 ↦ ?_
   simp only [PcOk, Nat.add_assoc, b1_next] at hpc2
@@ -367,12 +368,12 @@ theorem mem_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (h
 
 /-- **`drop_glue::<Mem>` meets `MemDropSpec`**, with `free`'s contract (`FreeSpec`, its stack `Sf`
 at most the drop's callees' `S - 64`). -/
-theorem memDrop_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hS : Sf + 64 ≤ S) :
+theorem memDrop_spec (hp : Placed code k) (hfree : FreeSpec rt Sf) (hS : Sf + 64 ≤ S) :
     MemDropSpec rt S := by
   intro σ hm y bl m hpre
   have hS64 : 64 ≤ S := by omega
   obtain ⟨hpre', hpos⟩ := pre_of_memDropPre hS64 hpre
-  have h := mem_spec (S := S - 64) hp hdk hfree (by omega) hm y σ m ⟨hpre', hpos, hpre.1⟩
+  have h := mem_spec (S := S - 64) hp hfree (by omega) hm y σ m ⟨hpre', hpos, hpre.1⟩
   obtain ⟨-, rfl, -⟩ := hpre
   exact h.mono fun st ⟨h1, h2, hpost, hhole⟩ ↦ ⟨h1, h2, gluePost_of_post hS64 hpost, hhole⟩
 

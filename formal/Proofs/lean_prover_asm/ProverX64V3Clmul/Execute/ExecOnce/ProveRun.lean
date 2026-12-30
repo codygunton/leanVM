@@ -272,7 +272,7 @@ theorem run_passes_of_started_in {μ : ChainKind} {md : ProverX64V3Clmul.Execute
     have once := once_mode (md := md) hW hEt hEp (Block := Block) hpl hks hkm c1 c2 c3 hs hld A.made hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩ hmd hN0
     have hcpu := publish_late_error_causes hLc K L E B hcp hcw A hs once hlib.1 (by omega) fun P hP C hC ↦ runsProg_of_serial hv A.made hser hex Rp hparts hP (hC _ _ _)
     have hret := late_from_call I hxo L.path hp hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1
-      (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh B.df hf (by omega)) hlib'.1 hρ Z hM hup hnew hfr A hs hld hE (hcpu.mono fun _ h ↦ or_left_comm.1 h)
+      (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh hf (by omega)) hlib'.1 hρ Z hM hup hnew hfr A hs hld hE (hcpu.mono fun _ h ↦ or_left_comm.1 h)
     refine .next hret fun f hf k0 k1 ↦ .pure fun _ hL ↦ ⟨f, hL, ?_⟩
     rcases hf with ⟨k1, k2, ⟨k4, k5⟩, σe, M', t', k3⟩ | h | ⟨_, h1, h⟩ | h
     · exact .inr (.inl ⟨(lateResult_iff hu).1 k1, k2, (k4.resolve_left fun h ↦ h.1 hu).2.2, k5, σe, M', t', k3, k3.kept.laterCalls I hxo k3.rt.2.1 k3.rt.2.2⟩)

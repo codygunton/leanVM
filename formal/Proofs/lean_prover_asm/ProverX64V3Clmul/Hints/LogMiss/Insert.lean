@@ -51,7 +51,7 @@ theorem n_ins : c.S + 32 + insertFrame = c.n := by simp only [Call.n, insertFram
 
 /-- **`b12` to `b14`**: `Index::insert(&self.index, y, k)` with `y` missed, `b13` restores EDX: the
 table with `y` announced at `k`. -/
-theorem callInsert (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hins : InsertAllocSpec c.rt (c.S + 32))
+theorem callInsert (hp : Placed code k) (C : Ctx c) (hins : InsertAllocSpec c.rt (c.S + 32))
     {σ : RtState} {h : GPowHdr} {t : GPow} {tb : Option GPowHdr} {R : MachineState → Prop}
     (hstop : ∀ st, AllocAbort st → R st) {y dx : BitVec 64} {kk : Nat} {st : MachineState}
     (hst : At k c σ h t tb b12Offset st) (P : PRegs c h t y dx st.data)
@@ -91,7 +91,7 @@ theorem callInsert (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hins : Inser
       exact hst.rsp
     · show reg st.data .rbx = c.a + BitVec.ofInt 64 0
       rw [hst.rbx, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-  refine FindProof.run_block hdk (b12_in_code.trans hp.1 (List.cons_ne_nil _ _)) p12.run hwf
+  refine FindProof.run_block (b12_in_code.trans hp.1 (List.cons_ne_nil _ _)) p12.run hwf
     (fun _ _ ↦ rfl) hst.pc hm fun st1 hm1 hpc1 hdf1 ↦ ?_
   rw [p12_exit] at hpc1
   obtain ⟨hpc1, hret1⟩ := hpc1
@@ -299,7 +299,7 @@ theorem callInsert (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hins : Inser
   have hpc2' : st2.pc = Host.addrOf (k + b13Offset) := by
     rw [hpc2, hret1, Nat.add_assoc, b12_next]
   have hwf13 : (Env.ofMachine st2.data []).WF := Env.wf_of trivial .nil
-  refine FindProof.run_block hdk (b13_in_code.trans hp.1 (List.cons_ne_nil _ _)) p13.run hwf13
+  refine FindProof.run_block (b13_in_code.trans hp.1 (List.cons_ne_nil _ _)) p13.run hwf13
     (fun _ h ↦ by rw [p13_exit] at h; cases h) hpc2'
     (match_ofMachine trivial trivial trivial trivial trivial) fun st3 hm3 hpc3 hdf3 ↦ ?_
   obtain ⟨hrdx3, hk3⟩ := p13_regs
@@ -328,14 +328,14 @@ theorem callInsert (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hins : Inser
   omega
 
 /-- **`b14`**: EAX `1`, on to `b15`. -/
-theorem step14 (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {σ : RtState} {h : GPowHdr}
+theorem step14 (hp : Placed code k) (C : Ctx c) {σ : RtState} {h : GPowHdr}
     {t : GPow} {tb : Option GPowHdr} {R : MachineState → Prop} {st : MachineState}
     (hst : AtT k c σ h t tb b14Offset st)
     (cont : ∀ st', AtT k c σ h t tb b15Offset st' → (reg st'.data .rax).setWidth 32 = 1#32 →
       reg st'.data .rdx = reg st.data .rdx → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hwf : (Env.ofMachine st.data []).WF := Env.wf_of trivial .nil
-  refine FindProof.run_block hdk (b14_in_code.trans hp.1 (List.cons_ne_nil _ _)) p14.run hwf
+  refine FindProof.run_block (b14_in_code.trans hp.1 (List.cons_ne_nil _ _)) p14.run hwf
     (fun _ h ↦ by rw [p14_exit] at h; cases h) hst.pc
     (match_ofMachine trivial trivial trivial trivial trivial) fun st1 hm1 hpc1 hdf1 ↦ ?_
   obtain ⟨hrax1, hk1⟩ := p14_regs

@@ -48,7 +48,7 @@ theorem dir_edge (hp : NativeRustcX64.Placed code k) (hok : callOk code i (init 
 
 /-- **The trace's drop** (2655 to 2658): the trace at the frame's byte 536 is dropped, and its blocks are given back. A byte that is data memory, not the runtime's,
 off the stack and in no block of the trace is as it was, and not the runtime's at 2658. -/
-theorem trace_drop (hp : NativeRustcX64.Placed peCode k) (hpT : NativeRustcX64.Placed ProverX64V3Clmul.Execute.TraceTraceTrace.code kt) (hdk : DfKept)
+theorem trace_drop (hp : NativeRustcX64.Placed peCode k) (hpT : NativeRustcX64.Placed ProverX64V3Clmul.Execute.TraceTraceTrace.code kt)
     (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) (hpc : st.pc = Host.addrOf (k + 2655)) (hF : FrameOk st.data) (hrt : RtPre rt (S + 8) σ st.data)
     (hdf : st.data.df = false) (hT : Drop.Trace.CapOk st.data.dmem (rspOf st.data + 536#64))
     (hR : Regions σ st.data (S + 8) ((rspOf st.data + 536#64, 224) :: traceBlocks st.data.dmem (rspOf st.data + 536#64)))
@@ -112,7 +112,7 @@ theorem trace_drop (hp : NativeRustcX64.Placed peCode k) (hpT : NativeRustcX64.P
       omega
     · exact (hrtc.2.2.1.2.2 b (hl b hb)).1
     · exact (hrtc.2.2.1.2.2 b (hl b hb)).2.1
-  refine (e.ret_of (Drop.Trace.drop_caps_spec Drop.Trace.facts1 hpT hdk hfree hS σ) hpre).mono fun s ⟨h1, h2, σ', post,
+  refine (e.ret_of (Drop.Trace.drop_caps_spec Drop.Trace.facts1 hpT hfree hS σ) hpre).mono fun s ⟨h1, h2, σ', post,
       hlive, hdf'⟩ => ?_
   simp only [edi, hbs] at post hlive
   refine ⟨h1, h2.trans hr1, hdf', fun r hr => ((post.1.1 r ?_).trans (e.saved r hr)).trans (hg1 r hr), σ',

@@ -79,7 +79,7 @@ theorem layout_at_execution (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs 
   obtain ⟨cold, T, pool, wp, sc, W, hT, hpre, -, -, -⟩ := pool_shared he' A.shared.image A.shared.writes A.shared.hole L.path hn
   obtain ⟨_, hp2⟩ := K.dropTrace
   -- to 69
-  obtain ⟨j, hj, hs⟩ := (prove_head K.main hp2 B.df (by omega) hlib.2.2.2.2.2.2.2.2.1 C (headRepr_run Block) hpre.1).along_trace ht hst
+  obtain ⟨j, hj, hs⟩ := (prove_head K.main hp2 (by omega) hlib.2.2.2.2.2.2.2.2.1 C (headRepr_run Block) hpre.1).along_trace ht hst
   rcases hs with ⟨h0, hpc, hA⟩ | hs
   swap
   · exact absurd (hu e ks hran) hs.1

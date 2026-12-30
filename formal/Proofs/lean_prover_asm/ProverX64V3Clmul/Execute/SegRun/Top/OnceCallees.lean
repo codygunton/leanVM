@@ -185,7 +185,7 @@ theorem onceLibs_of_contracts_at (A : MemWalkKit → Prop) {σs : RtState} {ms :
       rw [List.map_map]
       exact fun b hb ↦ List.mem_map.2 ⟨b, hb, rfl⟩) (fun f hf ↦ by
       obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hf
-      exact h.walk b hb) hdf hS
+      exact h.walk b hb) hS
   exact ⟨.of_contracts J W hRC h.merge (h.finish hx) (h _ (by code)) hdf (by omega) (by omega) h2 (by unfold workerFrame; omega) h3 rfl hE.fit hE.roOff hE.reads,
     .of_contracts hRC rfl (h _ (by code)) htab J.counts.own (gpowNew_of_contracts hRC h hS) (workerPlaced_of_codes h hx hal') h1 h2 h3 hE.env⟩
 

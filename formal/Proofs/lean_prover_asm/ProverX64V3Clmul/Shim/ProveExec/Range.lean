@@ -1,5 +1,6 @@
 module
 
+import ProverX64V3Clmul.Runtime.DfRun
 public import ProverX64V3Clmul.Shim.ProveExec.Ret
 
 /-!
@@ -46,7 +47,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ σ1 : RtState} {a : RunMem} {B : Bi
 /-- **From `113` to the return**, if the run from the entry wrote only the call's stack and the result's first 32 bytes
 (`hf`, `hW`) and the live blocks are the entry's: what every error exit leaves (`ErrPost`), the result's 32 bytes as at
 `113`. -/
-theorem range_ret {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2) (hdk : DfKept) (hS : Sf + 48 ≤ S)
+theorem range_ret {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2) (hS : Sf + 48 ≤ S)
     (hfree : FreeSpec rt Sf) (h : HeadPre rt S σ a B m) {st : MachineState} (hA : AtRange k a m st)
     {W : BitVec 64 → Prop} (hf : Frame rt σ σ1 W (fun _ ↦ False) m st.data)
     (hW : ∀ p, W p → scratch m (S + hF.P + 8) p ∨ InRange (reg m .rdi) 32 p) (hl : KeepsLive σ σ1)
@@ -70,7 +71,7 @@ theorem range_ret {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2
   have hlE : (FE hF m st.data [(reg m .rcx, 24)] 0).load 0 200 8 = reg m .rdx :=
     load_frame (LibcWitness.wordAt_of_byteOf fun j hj ↦ by rw [add_add_ofNat]; exact (hA.slotE j hj).trans (by simp)).2
   obtain ⟨S1, x1, hx1, rfl, hmem1, hs1, hc1, h141⟩ := xAfter
-  refine df_then hdk (exec_at (R := fun st1 ↦ Match (FE hF m st.data [(reg m .rcx, 24)] 0) S1 st1.data ∧
+  refine hm0.df_then (exec_at (R := fun st1 ↦ Match (FE hF m st.data [(reg m .rcx, 24)] 0) S1 st1.data ∧
       PcOk (FE hF m st.data [(reg m .rcx, 24)] 0) (.cond (.not (cz 0)) ".LCpuProveExecution_2")
         (Host.addrOf (k + 113 + (sl pe 113 4).length)) st1)
     (sl_in hp (by omega) (by decide)) hx1 hwf (fun _ h ↦ by cases h) hA.pc hm0 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
@@ -96,7 +97,7 @@ theorem range_ret {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2
           ∀ q, InRange (reg m .rdi) 32 q → st'.data.dmem.get? q = st.data.dmem.get? q) st2 := by
     intro st2 hd hsp hdf h14 h15 hpc
     rw [← hd]
-    exact tail_ret hp hp2 hdk hS hfree h
+    exact tail_ret hp hp2 hS hfree h
       { rsp := hsp, df := hdf, words := by rw [hd]; exact hA.words, slotE := by rw [hd]; exact hA.slotE
         slotU := by rw [hd]; exact hA.slotU, r14 := h14, r15 := h15, pc := hpc }
       (hf.congr hd) hW hl ho fun q hq hn ↦ by rw [hd]; exact hh q hq hn
@@ -111,7 +112,7 @@ theorem range_ret {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2
   have hm1' : Match (FE hF m st1.data [] 0) nS st1.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hsp1.trans frm8.symm, trivial⟩ trivial trivial trivial
   obtain ⟨S2, x2, hx2, rfl, hmem2, hs2⟩ := xSkip
-  refine df_then hdk (exec_at (R := fun st2 ↦ Match (FE hF m st1.data [] 0) S2 st2.data ∧
+  refine hm1'.df_then (exec_at (R := fun st2 ↦ Match (FE hF m st1.data [] 0) S2 st2.data ∧
       PcOk (FE hF m st1.data [] 0) (.jump ".LCpuProveExecution_3") (Host.addrOf (k + 117 + (sl pe 117 1).length)) st2)
     (sl_in hp (by omega) (by decide)) hx2 hwf1 (fun _ h ↦ by cases h) hpc1 hm1' fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
     fun st2 ⟨hm2, hpc2⟩ hdf2 ↦ ?_

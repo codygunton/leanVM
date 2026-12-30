@@ -628,7 +628,7 @@ private theorem retained_of_build {rt₀ : Runtime} {σb : RtState} {cold : Opti
   obtain ⟨_, hdropc⟩ := K.dropTrace
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, hcb, -⟩ := K.build
   have hL := B.fillL
-  have hdrop := ProverX64V3Clmul.Shim.Drop.Trace.dropTrace_nostop (S := Sr + 48) hdropc B.df B.free (Nat.le_refl _)
+  have hdrop := ProverX64V3Clmul.Shim.Drop.Trace.dropTrace_nostop (S := Sr + 48) hdropc B.free (Nat.le_refl _)
   obtain ⟨chunk, h0, hbuild⟩ := E.build
   have hfr : ∀ k, frameAt m k = frameAt stop.data k := fun k ↦ by
     unfold frameAt

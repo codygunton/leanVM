@@ -40,7 +40,7 @@ theorem AtFin.finish_to_drops [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Pr
     (hpS : NativeRustcX64.Placed Execute.TraceRowsClosure03.code ks) (hpK : NativeRustcX64.Placed Execute.TraceRowsClosure02.code kk)
     (hpO : NativeRustcX64.Placed DropGlue.RunVec2.oCode ko) (hpR : NativeRustcX64.Placed DropGlue.RowSet.rsCode kr)
     (hpG : NativeRustcX64.Placed DropGlue.Seg.sCode kg)
-    (hdk : DfKept) (hd : ClaimDrains c.rt P.Sd P.cell P.off) (h208 : 208 ≤ P.Sd) (hbud : c.rt.budget ≤ P.Sd)
+    (hd : ClaimDrains c.rt P.Sd P.cell P.off) (h208 : 208 ≤ P.Sd) (hbud : c.rt.budget ≤ P.Sd)
     (hres : ReserveAllocFor coreReserveSym 200 8 c.rt z.Sr) (hcpy : MemcpySpec z.Sm) (halloc : RustAllocSpec c.rt z.Sa)
     (hgrow : GrowOneAllocFor eventGrowOneSym 32 8 c.rt z.Sap) (hmal : MallocSpec c.rt z.Sap)
     (hres24 : ReserveAllocFor coreReserveSym 24 8 c.rt z.Sap) (htls : TlsGetAddrSpec c.rt z.Sap (P.tbs 0))
@@ -56,7 +56,7 @@ theorem AtFin.finish_to_drops [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Pr
         ∃ (d1 dS : DataMem) (hh : VecHdr), F.Here c.rt σ2 l2 m2 d1 dS σ' hh pp m ∧ (∀ b0 ∈ hh.block 200, b0 ∈ σE.live) ∧
           BytesAt st'.data.dmem hh.ptr ((F.C σ2 m2).at d1).BE ∧ (F.C σ2 m2).StepsAl hh) st := by
   obtain ⟨obl, fx, sb, hF, hx, hc, hpcs, e, o, f, -⟩ := h.finIn h0 S hz
-  exact ⟨obl, fx, _, rfl, f, Pool.FinishCall.finish_to_drops (Stp := AtAllocFailure) (few := fun _ ↦ True) hp hpT hpC hpA hpD hpS hpK hpO hpR hpG hdk hd h208 hbud
+  exact ⟨obl, fx, _, rfl, f, Pool.FinishCall.finish_to_drops (Stp := AtAllocFailure) (few := fun _ ↦ True) hp hpT hpC hpA hpD hpS hpK hpO hpR hpG hd h208 hbud
     hres.stopFew (fun _ _ ↦ trivial) hcpy halloc hgrow.stop hmal hres24.stop htls
     hplt hfree hfreeO hSf hF hx hc hpcs e o h.base.at'.1 h.base.at'.2 h.base.df rfl⟩
 

@@ -194,7 +194,7 @@ theorem walk_onPath_in {μ : ChainKind} (hl : ListPlaced) (hke : Placed ExecuteM
       rw [List.map_map]
       exact fun b hb ↦ List.mem_map.2 ⟨b, hb, rfl⟩) (fun f hf ↦ by
       obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hf
-      exact c2.walk b hb) B.df hx
+      exact c2.walk b hb) hx
   -- from the walk's call to its return
   have fin : ∀ {D : List MachineState} {w : MachineState}, AtFirstWalk b.rt S k ks ke x program seg w →
       CanIn μ b0 D w (fun L ↦ ∀ D', D' <+ D → WalkOn b.rt S k ks ke x program seg L D') := fun {D w} ⟨a1, a2, K, σ, bl2, t2, a3, a4⟩ ↦
@@ -349,7 +349,7 @@ theorem prove_onPath_ends {W Et Ep : MachineState → Prop} (hW : ∀ st, AtStop
   have hlib0 := contracts_up B.contracts.1 (Nat.le_refl _)
   obtain ⟨kd, hkd⟩ := isa_placed hl 31 rfl
   obtain ⟨kh, hkh⟩ := isa_placed hl 19 rfl
-  have hdrop := fun PR ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) PR hkd hkh B.df hlib0.2.2.2.2.2.2.2.2.1 (by omega)
+  have hdrop := fun PR ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) PR hkd hkh hlib0.2.2.2.2.2.2.2.2.1 (by omega)
   obtain rfl := I.cellEq
   refine Can.path (P := fun L ↦ ProveOnOf W Et Ep Sp C₀ b tb (tb + addrOf workerIdDtpoffLabel) off cd S k ks ke (sharedMem tb M t) (callMem tb M t) x Rp L [⟨b.m0, Host.addrOf b.k⟩]) (.next (entry_started I.hyp I.image hp hstart L.path I.hole I.ready.random I.live fun q hq hx ↦
     I.apart q (.inl (.inl (.inl (I.ready.tablesMem q hq)))) (.inr (.inl hx))) fun r hr _ _ ↦ ?_)

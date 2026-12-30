@@ -269,7 +269,7 @@ theorem call_cuts_tight {Stop : MachineState → Prop} {Sl Sw Sc k ks ke T : Nat
       rw [List.map_map]
       exact fun b hb ↦ List.mem_map.2 ⟨b, hb, rfl⟩) (fun f hf ↦ by
       obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hf
-      exact hcode.walk b hb) hdk hS
+      exact hcode.walk b hb) hS
   have L : CallLib (e0.withW W) tb (tb + addrOf workerIdDtpoffLabel) off (Sc + SegRun.workerFrame) := .of_contracts J w hR hcode.merge (hcode.finish hx)
     (hcode _ (by simp only [SegRun.Top.segRunCode, List.mem_append, List.mem_cons, true_or, or_true])) hdk (by show Sl + 1008 ≤ S + _; omega) (by omega) h2 (by omega) h3 ht hfit hro hrd
   have F : LaunchLib (e0.withW W) off Sc := .of_contracts hR ht

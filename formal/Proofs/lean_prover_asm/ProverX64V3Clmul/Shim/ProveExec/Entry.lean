@@ -1,5 +1,6 @@
 module
 
+import ProverX64V3Clmul.Runtime.DfRun
 public import ProverX64V3Clmul.Shim.ProveExec.Ret
 
 /-!
@@ -110,7 +111,7 @@ theorem eLoad (o : Nat) : (eEnv m).load 1 o 8 = BitVec.ofNat 64 (wordOf m.dmem (
   load_rest (r := 0) rfl
 
 /-- **The head of `cpu::prove_execution` on a run without unconstrained reads**: directive 69. It calls no function. `hin`, `hl`: the block's 15 directives and the target's label are placed. -/
-theorem head_ok_of {k : Nat} (hin : (sl pe 0 15).IsInfixAt Host.prog (k + 0)) (hl : Kraken.label! ".LCpuProveExecution_13" = Host.addrOf (k + 69)) (hdk : DfKept) (h : HeadPre rt S σ a B m) (hu : a.urLen = 0) :
+theorem head_ok_of {k : Nat} (hin : (sl pe 0 15).IsInfixAt Host.prog (k + 0)) (hl : Kraken.label! ".LCpuProveExecution_13" = Host.addrOf (k + 69)) (h : HeadPre rt S σ a B m) (hu : a.urLen = 0) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 69) ∧ At69 m st.data) ⟨m, Host.addrOf k⟩ := by
   have hlp := pe_len
   have hwf := h.env_wf
@@ -123,7 +124,7 @@ theorem head_ok_of {k : Nat} (hin : (sl pe 0 15).IsInfixAt Host.prog (k + 0)) (h
         trivial⟩ trivial trivial trivial
   have hlen : a.urLen < 2 ^ 64 := by rw [← h.at_.urLen]; exact LibcWitness.wordOf_lt _ _
   have l48 : (eEnv m).load 1 48 8 = BitVec.ofNat 64 a.urLen := by rw [eLoad, h.at_.urLen]
-  refine df_then hdk (exec_at (R := fun st ↦ Match (eEnv m) S1 st.data ∧ PcOk (eEnv m)
+  refine hm0.df_then (exec_at (R := fun st ↦ Match (eEnv m) S1 st.data ∧ PcOk (eEnv m)
       (.cond (tz 48) ".LCpuProveExecution_13") (Host.addrOf (k + 0 + (sl pe 0 15).length)) st)
     hin hx1 hwf (fun _ h ↦ by cases h) rfl hm0 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
     fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
@@ -157,21 +158,21 @@ theorem head_ok_of {k : Nat} (hin : (sl pe 0 15).IsInfixAt Host.prog (k + 0)) (h
         rfl }
 
 /-- **The head** of the placed function. -/
-theorem head_ok {k : Nat} (hp : Placed pe k) (hdk : DfKept) (h : HeadPre rt S σ a B m) (hu : a.urLen = 0) :
+theorem head_ok {k : Nat} (hp : Placed pe k) (h : HeadPre rt S σ a B m) (hu : a.urLen = 0) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 69) ∧ At69 m st.data) ⟨m, Host.addrOf k⟩ := by
   have hl := pe_len
-  exact head_ok_of (sl_in hp (by omega) (by decide)) (hp.label pe_labels.2.2.2.2.2.2.2) hdk h hu
+  exact head_ok_of (sl_in hp (by omega) (by decide)) (hp.label pe_labels.2.2.2.2.2.2.2) h hu
 
 /-- **The head of `cpu::prove_execution`**: from its entry, directive 69 with no unconstrained read, or the return with
 `Err(UnconstrainedReads)`. -/
-theorem head_spec {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2) (hdk : DfKept) (hS : Sf + 48 ≤ S)
+theorem head_spec {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2) (hS : Sf + 48 ≤ S)
     (hfree : FreeSpec rt Sf) (h : HeadPre rt S σ a B m) :
     Eventually (step1 Host.exe) (fun st ↦
       (a.urLen = 0 ∧ st.pc = Host.addrOf (k + 69) ∧ At69 m st.data) ∨
       (a.urLen ≠ 0 ∧ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
         HeadErr rt (S + hF.P + 8) σ a (a.all B m.dmem (reg m .rdx)) m st.data)) ⟨m, Host.addrOf k⟩ := by
   by_cases hu : a.urLen = 0
-  · exact (head_ok hp hdk h hu).mono fun _ h ↦ .inl ⟨hu, h⟩
+  · exact (head_ok hp h hu).mono fun _ h ↦ .inl ⟨hu, h⟩
   have hl := pe_len
   have hwf := h.env_wf
   have hr0 : (eEnv m).regions[0]? = some (frm hF m) := rfl
@@ -185,7 +186,7 @@ theorem head_spec {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2
         trivial⟩ trivial trivial trivial
   have hlen : a.urLen < 2 ^ 64 := by rw [← h.at_.urLen]; exact LibcWitness.wordOf_lt _ _
   have l48 : (eEnv m).load 1 48 8 = BitVec.ofNat 64 a.urLen := by rw [eLoad, h.at_.urLen]
-  refine df_then hdk (exec_at (R := fun st ↦ Match (eEnv m) S1 st.data ∧ PcOk (eEnv m)
+  refine hm0.df_then (exec_at (R := fun st ↦ Match (eEnv m) S1 st.data ∧ PcOk (eEnv m)
       (.cond (tz 48) ".LCpuProveExecution_13") (Host.addrOf (k + 0 + (sl pe 0 15).length)) st)
     (sl_in hp (by omega) (by decide)) hx1 hwf (fun _ h ↦ by cases h) rfl hm0 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
     fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
@@ -193,7 +194,7 @@ theorem head_spec {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2
   rw [tz_eval l48 hlen, sl_len (by omega)] at hpc1
   -- `Err(UnconstrainedReads)`
   simp only [hu, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc1
-  refine df_then hdk (exec_at (R := fun st ↦ Match (eEnv m) S2 st.data ∧ PcOk (eEnv m)
+  refine hm1.df_then (exec_at (R := fun st ↦ Match (eEnv m) S2 st.data ∧ PcOk (eEnv m)
       (.cond (.cmp .eq .W64 (.load 3 0 8) (.lit 0)) ".LCpuProveExecution_3")
       (Host.addrOf (k + 15 + (sl pe 15 10).length)) st)
     (sl_in hp (by omega) (by decide)) hx2 hwf (fun _ h ↦ by cases h) hpc1 hm1 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
@@ -237,7 +238,7 @@ theorem head_spec {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2
         fun hq ↦ (hres hq.2).2.2.2 l hl i hi (res32 hq.2)).mono (fun _ h ↦ h.elim False.elim id) fun _ h ↦ h
   have hh : HoleKept m st2.data := HoleKept.of_sameOutside hs2 fun q hq ↦
     hq.elim (fun hq ↦ (h.stack (scratch_ret (frame_in h.run hq))).2) fun hq ↦ (hres hq.2).2.2.1
-  refine (tail_ret hp hp2 hdk hS hfree h hA hf (fun q hq ↦ hq.imp (frame_in h.run) fun h ↦ h.2) (fun _ h ↦ h)
+  refine (tail_ret hp hp2 hS hfree h hA hf (fun q hq ↦ hq.imp (frame_in h.run) fun h ↦ h.2) (fun _ h ↦ h)
     (fun _ h ↦ h) hh).mono fun st' ⟨hpc, hrsp, σ', hE, hr⟩ ↦ .inr ⟨hu, hpc, hrsp, σ', hE, ?_⟩
   -- the result's words
   have hnr : NoWrap (reg m .rdi) 32 := by

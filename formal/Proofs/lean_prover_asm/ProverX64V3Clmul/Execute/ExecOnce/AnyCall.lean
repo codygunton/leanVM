@@ -310,7 +310,7 @@ theorem prove_rate {So : Nat} (hl : ListPlaced) (hm : MorePlaced) (hp : Placed P
   obtain ⟨m, pc⟩ := st
   obtain rfl : pc = _ := hpc
   refine (return_from_call (G := fun _ ↦ False) (C := C₀) I hxo hpath hp hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1
-    (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh B.df hf (by omega)) hlib'.1
+    (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh hf (by omega)) hlib'.1
     (fun _ h ↦ by rw [ProverX64V3Clmul.Shim.CpuProve.proveBytes_rate hρ] at h; cases h) Z hM hup hnew hfr A ⟨tabled_start (vocab_restart A.shared.shared.1), A.shared.shared.2⟩ hld a9
     (publish_rate hcp A hρ (by omega))).mono fun st h ↦ ?_
   obtain ⟨⟨r1, r2, r3, r4, -, r6⟩, ⟨hrate, hbuf, r, -, hw⟩, σe, M', t', hk⟩ := h.resolve_right id

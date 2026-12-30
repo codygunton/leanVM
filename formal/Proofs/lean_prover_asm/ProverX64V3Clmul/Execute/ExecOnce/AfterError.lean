@@ -341,7 +341,7 @@ theorem prove_after_error [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.
   obtain rfl := I.cellEq
   refine (prove_to_return (C := C₀) I.hyp (ObjectsAt.extra hxo) I.image I.hole I.ready I.safe I.mapped rfl I.inputHole I.apart hp
     (fun m _ hm ↦ (hstart _ _ _ _ _ m hm).mono fun _ h ↦ h.imp_right fun h ↦ h.resolve_right id) hpath I.keys I.inputMapped I.live
-    hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1 fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh B.df hf (by omega)).mono fun st h ↦
+    hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1 fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh hf (by omega)).mono fun st h ↦
       h.imp ?_ (Or.imp_right ?_)
   · rintro ⟨hpc, hok, σ, program, bl, a1, a2, a3, a4, a5, a6, a7, a8⟩
     exact ⟨hpc, hok, σ, program, bl, ⟨a1, a2, a3, callerPlaces_of I.hyp.toEntryBase a6 a5⟩, ExecLoaded.at_call_of hxo I.ready.table hMx a8 a3 hlk c3, a4.2,

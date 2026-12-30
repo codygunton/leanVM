@@ -85,7 +85,7 @@ private theorem ret_ne (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.co
 
 /-- **The three stretches between places of `r`.** -/
 theorem legSteps_place {r : Nat → MachineState} (hr : Trace r) {c : Nat} {m : MachineData} (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hlc : ∃ k, Placed ProverX64V3Clmul.Witness.LayoutLayoutOf.code k)
-    (hdk : NativeRustcX64.DfKept) (hρ : 1 ≤ (reg m .r9).toNat ∧ (reg m .r9).toNat ≤ 4) {tc : MachineState → (MachineState → Prop) → Prop} {Y : Int64 → Prop} (hp : Passed r c Y tc) {Stp : MachineState → Prop} {B : MachineData → Nat → Prop} :
+    (hρ : 1 ≤ (reg m .r9).toNat ∧ (reg m .r9).toNat ≤ 4) {tc : MachineState → (MachineState → Prop) → Prop} {Y : Int64 → Prop} (hp : Passed r c Y tc) {Stp : MachineState → Prop} {B : MachineData → Nat → Prop} :
     LegStepsBy tc (fun d ↦ CallEnds r c (Kraken.label! layoutOfLabel) Y (B d)) kp ke m
       (PlaceStep r c (Seg r (OnTo23 kp) (Kraken.label! ProverAsm.Contract.Prove.executeWithLabel) (Host.addrOf (kp + 23)) Y) fun u ↦ ∃ n, u ≤ n ∧ Stp (r n))
       (PlaceStep r c (Seg r (OnTo69 kp ke) (Kraken.label! "memcpy") (Host.addrOf (kp + 31)) Y) fun _ ↦ False)
@@ -96,13 +96,13 @@ theorem legSteps_place {r : Nat → MachineState} (hr : Trace r) {c : Nat} {m : 
     afterCopy := (afterCopy_body hkp).imp fun _ _ ↦ stepOn_place hr
     okRun := (okRun_body hkp).imp fun _ _ ↦ stepOn_place hr
     copy := calls_place hp fun _ _ _ h ↦ h
-    head := fun h hu ↦ (head_body hke hdk h hu).of_imp fun _ _ ↦ stepOn_place hr
+    head := fun h hu ↦ (head_body hke h hu).of_imp fun _ _ ↦ stepOn_place hr
     layoutStart := fun _ h ↦ (c0_body hke h).imp fun _ _ ↦ stepOn_place hr
     layoutEnd := fun _ ↦ (cL_body hke).imp fun _ _ ↦ stepOn_place hr
     layout := fun _ ↦ callEnds_place (ret_ne hke hlc) }
 
 /-- **From the call of `cpu::prove` at the place `c` of `r` to the published run at its places, or to a stop of `execute_with`** (see the module's docstring). -/
-theorem publish_places (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hlc : ∃ k, Placed ProverX64V3Clmul.Witness.LayoutLayoutOf.code k) (L : BuildRunLink) (hdk : NativeRustcX64.DfKept) (hS0 : 3968 ≤ b.S)
+theorem publish_places (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hlc : ∃ k, Placed ProverX64V3Clmul.Witness.LayoutLayoutOf.code k) (L : BuildRunLink) (hS0 : 3968 ≤ b.S)
     (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution, which passes the steps of `tc` from `c` on.
     {r : Nat → MachineState} (hr : Trace r) {c : Nat} {tc : MachineState → (MachineState → Prop) → Prop} {Y : Int64 → Prop} (hp : Passed r c Y tc)
@@ -115,7 +115,7 @@ theorem publish_places (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.co
   obtain ⟨y, es, hrate, hpow0, hser, hrun⟩ := publish_legs_by (Block := Block) (tc := tc) (Stp := Stp) (Ly := fun _ _ ↦ False)
     (tc₃ := fun d ↦ CallEnds r c (Kraken.label! layoutOfLabel) Y fun u ↦ ∃ n, StopInCall r AllocAbort (Kraken.label! layoutOfLabel) (LayoutEntry b.rt (execStack b) ke d) (LayoutBack b.rt (execStack b) d) u n ∧ Along r Y u n)
     hke hkp L hS0 hv hρ hex A hap htab fun y es m1 h ↦ ⟨(hcal y es m1 h).executor, (hcal y es m1 h).copy, fun d _ ↦ callEnds_of hp ((hcal y es m1 h).layout d _)⟩
-  rcases along_seg (hrun (legSteps_place hr hkp hke hlc hdk (hrate ▸ hρ) hp)) (Nat.le_refl c) hc with ⟨p, hcp, o23, h⟩ | ⟨u, h1, -, n, h2, h3⟩
+  rcases along_seg (hrun (legSteps_place hr hkp hke hlc (hrate ▸ hρ) hp)) (Nat.le_refl c) hc with ⟨p, hcp, o23, h⟩ | ⟨u, h1, -, n, h2, h3⟩
   swap
   · exact .inr ⟨n, Nat.le_trans h1 h2, h3⟩
   rcases h with h | ⟨P, hP, ebl, kbl, σO, HO, h23, h⟩

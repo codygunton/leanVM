@@ -326,7 +326,7 @@ theorem from_entry_causes {Z H : BitVec 64 → Prop} {σ0 σs : RtState} {m0 ms 
     (h : SharedEntry (runRepr Block) rt tb cell tlsOff σs ms Z σ0 m0 (S + hF.P + 8) σ H x program bl e ks ebl kbl ρ mx)
     (himg : CallImage proveImageAll σ0 tb tlsOff n unit R buf cap m0) (hZ : ∀ q, Z q → ¬ InRegions proveImageAll.fixed q)
     (hu : HoleUnmapped m0.dmem) (ht : ∃ nt < 2 ^ 64, TopologyAt nt mx.dmem) (hb : TablesBuilt mx.dmem) (hc : BuildLink)
-    (hpath : addrOf hrkPathError ≠ 0) (hdk : NativeRustcX64.DfKept) (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
+    (hpath : addrOf hrkPathError ≠ 0) (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
     (hlo : LayoutCall rt S Sl szs secs sp sq sv)
     (hstk : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → ¬ scratchRet mx (S + hF.P + 8) q)
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx)
@@ -343,7 +343,7 @@ theorem from_entry_causes {Z H : BitVec 64 → Prop} {σ0 σs : RtState} {m0 ms 
   have hK := h.coldCaller himg hZ fun r hr q hq ↦ ((image_stack W rfl r hr).2 q hq).2.1
   obtain ⟨_, hp2⟩ := K.dropTrace
   refine ⟨cold, T, pool, wp, sc, W, ?_⟩
-  refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (prove_head K.main hp2 hdk hSf hfree C (headRepr_run Block) hpre.1)).bind fun st ⟨hs, hd⟩ ↦ ?_
+  refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (prove_head K.main hp2 hSf hfree C (headRepr_run Block) hpre.1)).bind fun st ⟨hs, hd⟩ ↦ ?_
   rcases hs with ⟨h0, hpc, hA⟩ | hs
   swap
   · exact .done _ (.front ⟨.inl hs, fun h ↦ absurd h hs.1⟩)
@@ -363,12 +363,12 @@ theorem from_entry_causes {Z H : BitVec 64 → Prop} {σ0 σs : RtState} {m0 ms 
 `TABLES` built. The arrival at 118 is `front_run`'s. The other ends of the run are `FrontErr` and the stops of `layout_of` and of the build.
 
 The premises that no theorem here gives: on the image and the pool at the call `himg`, `hZ`, `hu`, `ht`, `hb`; on the linked file `K`, `hlo`, `hc`, `hpath`; on the caller `h`,
-`hstk`, `hL`, `hM`, `hC`; on the run `hrun` (its rows are those of a run of `x.prog`), `hspan`, `hstack` and `hρ`; and the library (`hdk`, `hSf`, `hfree`). -/
+`hstk`, `hL`, `hM`, `hC`; on the run `hrun` (its rows are those of a run of `x.prog`), `hspan`, `hstack` and `hρ`; and the library (`hSf`, `hfree`). -/
 theorem from_entry {Z H : BitVec 64 → Prop} {σ0 σs : RtState} {m0 ms : MachineData} {n Sf Sl : Nat} (K : RunCode k)
     (h : SharedEntry (runRepr Block) rt tb cell tlsOff σs ms Z σ0 m0 (S + hF.P + 8) σ H x program bl e ks ebl kbl ρ mx)
     (himg : CallImage proveImageAll σ0 tb tlsOff n unit R buf cap m0) (hZ : ∀ q, Z q → ¬ InRegions proveImageAll.fixed q)
     (hu : HoleUnmapped m0.dmem) (ht : ∃ nt < 2 ^ 64, TopologyAt nt mx.dmem) (hb : TablesBuilt mx.dmem) (hc : BuildLink)
-    (hpath : addrOf hrkPathError ≠ 0) (hdk : NativeRustcX64.DfKept) (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
+    (hpath : addrOf hrkPathError ≠ 0) (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
     (hlo : LayoutCall rt S Sl szs secs sp sq sv)
     (hstk : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → ¬ scratchRet mx (S + hF.P + 8) q)
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx)
@@ -381,7 +381,7 @@ theorem from_entry {Z H : BitVec 64 → Prop} {σ0 σs : RtState} {m0 ms : Machi
     ∃ cold T pool wp sc, WarmBaseAt cold σ mx tb tlsOff (S + hF.P + 8) 0 (fun _ ↦ False) 0 0 T pool wp cell sc ∧
       Eventually (step1 Host.exe) (FromEntry cold C rt S k σ T pool wp cell tb sc tlsOff x program e ks bl ebl kbl ρ img steps mx Q)
         ⟨mx, Host.addrOf k⟩ :=
-  let ⟨cold, T, pool, wp, sc, W, h⟩ := from_entry_causes ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause K h himg hZ hu ht hb hc hpath hdk hSf hfree hlo hstk hL hM hC hrun hspan hstack hρ hQ
+  let ⟨cold, T, pool, wp, sc, W, h⟩ := from_entry_causes ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause K h himg hZ hu ht hb hc hpath hSf hfree hlo hstk hL hM hC hrun hspan hstack hρ hQ
   ⟨cold, T, pool, wp, sc, W, h.mono fun _ ↦ FromEntryOf.main⟩
 
 end
@@ -436,7 +436,7 @@ theorem prove_execution_packets (K : RunCode cd) (L : BuildRunLink) (E : LayoutS
   subst hcell
   have hB : ColdLibs b.rt (execStack b + 8) b.rt.budget (b.rt.budget + 51888) (max b.rt.budget 39656) b.rt.budget (b.rt.budget + 8) tb off :=
     ColdLibs.of_contracts B.contracts B.df (by omega) B.worker
-  obtain ⟨cold, T, pool, wp, sc, -, hrun'⟩ := from_entry (C := C) K he' A.shared.image A.shared.writes A.shared.hole ht hb L.build L.path B.df (by omega)
+  obtain ⟨cold, T, pool, wp, sc, -, hrun'⟩ := from_entry (C := C) K he' A.shared.image A.shared.writes A.shared.hole ht hb L.build L.path (by omega)
     hlib.2.2.2.2.2.2.2.2.1 (LayoutCall.of_run K (LayoutLib.of_contracts B.contracts.1 (Nat.le_add_right _ 176)) E (by omega) (by omega) (by omega) (by omega))
     hstk hL hM hC hrun hspan (A.made.stacked hv) rfl fun σ' hold a m1 F R hpow _ ↦ packets_run K F hB hpow R
   exact ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, κ, img, steps, hran, hrun'⟩

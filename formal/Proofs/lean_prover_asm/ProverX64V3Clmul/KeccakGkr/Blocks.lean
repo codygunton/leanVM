@@ -1,5 +1,6 @@
 module
 
+import ProverX64V3Clmul.Runtime.DfRun
 public import ProverX64V3Clmul.KeccakGkr.Frame
 
 /-!
@@ -95,7 +96,7 @@ section
 variable [Host] {rt : Runtime} {S : Nat}
 
 /-- **A block without writes ending in a conditional branch.** -/
-theorem test_block (hdk : DfKept) {env : Env} {S0 S' : SState} {bt : List Directive} {kt : Nat}
+theorem test_block {env : Env} {S0 S' : SState} {bt : List Directive} {kt : Nat}
     {c : SBool} {l : Label} {st : MachineState} {R : MachineState → Prop}
     (hk : bt.IsInfixAt Host.prog kt) (hx : exec bt S0 = some (S', .cond c l)) (hwf : env.WF)
     (hm : Match env S0 st.data) (hd : st.data.dmem = env.mem0) (hmem : S'.mem = [])
@@ -104,13 +105,13 @@ theorem test_block (hdk : DfKept) {env : Env} {S0 S' : SState} {bt : List Direct
       st'.pc = (if c.eval env then Kraken.label! l else Host.addrOf (kt + bt.length)) →
       st'.data.df = st.data.df → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st :=
-  df_then hdk (exec_at (R := fun st' ↦ Match env S' st'.data ∧
+  hm.df_then (exec_at (R := fun st' ↦ Match env S' st'.data ∧
       PcOk env (.cond c l) (Host.addrOf (kt + bt.length)) st') hk hx hwf (fun _ h ↦ by cases h) hpc
     hm fun st' h1 h2 ↦ .done _ ⟨h1, h2⟩) fun st' ⟨hm', hpc'⟩ hdf ↦
     cont st' hm' ((hm'.dmem_eq hwf hmem).trans hd.symm) hpc' hdf
 
 /-- **A block without writes ending in a jump.** -/
-theorem jump_block (hdk : DfKept) {env : Env} {S0 S' : SState} {bt : List Directive} {kt : Nat}
+theorem jump_block {env : Env} {S0 S' : SState} {bt : List Directive} {kt : Nat}
     {l : Label} {st : MachineState} {R : MachineState → Prop}
     (hk : bt.IsInfixAt Host.prog kt) (hx : exec bt S0 = some (S', .jump l)) (hwf : env.WF)
     (hm : Match env S0 st.data) (hd : st.data.dmem = env.mem0) (hmem : S'.mem = [])
@@ -118,7 +119,7 @@ theorem jump_block (hdk : DfKept) {env : Env} {S0 S' : SState} {bt : List Direct
     (cont : ∀ st', Match env S' st'.data → st'.data.dmem = st.data.dmem →
       st'.pc = Kraken.label! l → st'.data.df = st.data.df → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st :=
-  df_then hdk (exec_at (R := fun st' ↦ Match env S' st'.data ∧
+  hm.df_then (exec_at (R := fun st' ↦ Match env S' st'.data ∧
       PcOk env (.jump l) (Host.addrOf (kt + bt.length)) st') hk hx hwf (fun _ h ↦ by cases h) hpc
     hm fun st' h1 h2 ↦ .done _ ⟨h1, h2⟩) fun st' ⟨hm', hpc'⟩ hdf ↦
     cont st' hm' ((hm'.dmem_eq hwf hmem).trans hd.symm) hpc' hdf
@@ -133,7 +134,7 @@ theorem reg_kept [Kraken.Labels] {env : Env} {S0 S' : SState} {m m' : MachineDat
 
 /-- **A block that calls `free` on a live block**: its only write the call's return address, RDI the
 block; the hole left alone (`HoleKept`). -/
-theorem block_call_free_hole (hdk : DfKept) (hfree : FreeSpec rt S) {env : Env} {S0 S' : SState}
+theorem block_call_free_hole (hfree : FreeSpec rt S) {env : Env} {S0 S' : SState}
     {bc : List Directive} {kc : Nat} {st : MachineState} {σ : RtState} {r d : Sym}
     {buf : BitVec 64} {n : Nat} {R : MachineState → Prop}
     (hk : bc.IsInfixAt Host.prog kc) (hx : exec bc S0 = some (S', .call "free")) (hwf : env.WF)
@@ -150,7 +151,7 @@ theorem block_call_free_hole (hdk : DfKept) (hfree : FreeSpec rt S) {env : Env} 
       Frame rt σ σ' (scratch st.data (S + 8)) (InRange buf n) st.data st3.data →
       σ'.live = σ.live.erase (buf, n) → HoleKept st.data st3.data → Eventually (step1 Host.exe) R st3) :
     Eventually (step1 Host.exe) R st := by
-  refine df_then hdk (exec_at (R := fun st' ↦ Match env S' st'.data ∧
+  refine hm.df_then (exec_at (R := fun st' ↦ Match env S' st'.data ∧
       PcOk env (.call "free") (Host.addrOf (kc + bc.length)) st') hk hx hwf (fun _ _ ↦ hret) hpc
     hm fun st' h1 h2 ↦ .done _ ⟨h1, h2⟩) fun st2 ⟨hm2, hpc2⟩ hdf2 ↦ ?_
   have hsv := hm.saved hm2 hwf hd hkeep
@@ -199,7 +200,7 @@ theorem block_call_free_hole (hdk : DfKept) (hfree : FreeSpec rt S) {env : Env} 
     · rwa [hrdi2] at hq
 
 /-- **A block that calls `free` on a live block**: `block_call_free_hole` without the hole. -/
-theorem block_call_free (hdk : DfKept) (hfree : FreeSpec rt S) {env : Env} {S0 S' : SState}
+theorem block_call_free (hfree : FreeSpec rt S) {env : Env} {S0 S' : SState}
     {bc : List Directive} {kc : Nat} {st : MachineState} {σ : RtState} {r d : Sym}
     {buf : BitVec 64} {n : Nat} {R : MachineState → Prop}
     (hk : bc.IsInfixAt Host.prog kc) (hx : exec bc S0 = some (S', .call "free")) (hwf : env.WF)
@@ -216,7 +217,7 @@ theorem block_call_free (hdk : DfKept) (hfree : FreeSpec rt S) {env : Env} {S0 S
       Frame rt σ σ' (scratch st.data (S + 8)) (InRange buf n) st.data st3.data →
       σ'.live = σ.live.erase (buf, n) → Eventually (step1 Host.exe) R st3) :
     Eventually (step1 Host.exe) R st :=
-  block_call_free_hole hdk hfree hk hx hwf hret hm hd hrsp hr hw hkeep hrdi hdv hpc hpre hdf hl hoff
+  block_call_free_hole hfree hk hx hwf hret hm hd hrsp hr hw hkeep hrdi hdv hpc hpre hdf hl hoff
     fun st3 σ' h1 h2 h3 h4 h5 h6 _ ↦ cont st3 σ' h1 h2 h3 h4 h5 h6
 
 end

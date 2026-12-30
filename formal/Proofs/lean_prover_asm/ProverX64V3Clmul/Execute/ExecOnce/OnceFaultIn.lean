@@ -140,7 +140,7 @@ theorem once_closed_seg_fault_tight {L : Prop} {Stp Cs : MachineState → Prop} 
       rw [List.map_map]
       exact fun b hb ↦ List.mem_map.2 ⟨b, hb, rfl⟩) (fun f hf ↦ by
       obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hf
-      exact h.walk b hb) hdk (by omega)) (fun st h ↦ hcs st (hca st h)) seed_sizes σ prog es bl tb m hm).mono fun _ h ↦ h.imp_left fun h ↦ ⟨h.1, h.2.1, h.2.2.1, fun _ ↦ h.2.2.2⟩
+      exact h.walk b hb) (by omega)) (fun st h ↦ hcs st (hca st h)) seed_sizes σ prog es bl tb m hm).mono fun _ h ↦ h.imp_left fun h ↦ ⟨h.1, h.2.1, h.2.2.1, fun _ ↦ h.2.2.2⟩
 
 /-- **`once_in_fault` with `walk::<Mem>` proved.** The premises are `once_closed_seg`'s, with `hf` for `hser`. -/
 theorem once_closed_seg_fault {L : Prop} {Stp Cs : MachineState → Prop} {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k km : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}

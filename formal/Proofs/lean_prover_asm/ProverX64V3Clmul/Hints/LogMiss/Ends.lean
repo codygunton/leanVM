@@ -1,5 +1,6 @@
 module
 
+import ProverX64V3Clmul.Runtime.DfRun
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Hints.LogMiss.Call
 public import ProverX64V3Clmul.Hints.LogMiss.Eval
@@ -96,7 +97,7 @@ variable [Host] {k : Nat} {c : Call}
 
 /-- **`b0`**: from the entry, the pushes, at the call of `GPow::find` with RSP at the frame's base,
 `self`, `x` and `bound` in RDI, RSI, RDX, and the run's invariant. -/
-theorem entry (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {R : MachineState → Prop}
+theorem entry (hp : Placed code k) (C : Ctx c) {R : MachineState → Prop}
     (cont : ∀ st, st.pc = Kraken.label! gpowFindLabel →
       retOf st.data = Host.addrOf (k + b1Offset) → rspOf st.data = c.F →
       reg st.data .rdi = c.a → reg st.data .rsi = reg c.m0 .rsi → reg st.data .rdx = reg c.m0 .rdx →
@@ -134,7 +135,7 @@ theorem entry (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {R : MachineState 
   have hentry : Kraken.label! gpowLogMissLabel = Host.addrOf (k + b0Offset) := by
     rw [show gpowLogMissLabel = entryLabel from rfl, hp.label entry_at, entry_eq]
   rw [hentry]
-  refine df_then hdk (exec_then (R := fun st ↦ Match env pE.out st.data ∧
+  refine hm0.df_then (exec_then (R := fun st ↦ Match env pE.out st.data ∧
       PcOk env pE.exit (Host.addrOf (k + b0Offset + b0.length)) st)
     (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) pE.run hwf (fun _ _ ↦ rfl) hm0
     fun st h1 h2 ↦ .done _ ⟨h1, h2⟩) fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
@@ -272,7 +273,7 @@ theorem callFind (C : Ctx c) (hfind : FindSpec c.rt (c.S + 32))
 /-! ## The return -/
 
 /-- **`b15`**: the pops and `ret` to the caller, the callee-saved registers restored. -/
-theorem exit15 (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {σ : RtState} {h : GPowHdr}
+theorem exit15 (hp : Placed code k) (C : Ctx c) {σ : RtState} {h : GPowHdr}
     {t : GPow} {tb : Option GPowHdr} {R : MachineState → Prop} {st : MachineState}
     (hst : AtT k c σ h t tb b15Offset st)
     (cont : ∀ st', st'.pc = retOf c.m0 → rspOf st'.data = rspOf c.m0 + 8#64 →
@@ -287,7 +288,7 @@ theorem exit15 (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {σ : RtState} {h
     show reg st.data .rsp = c.F + BitVec.ofInt 64 8
     rw [show BitVec.ofInt 64 8 = 8#64 from rfl]
     exact hst.rsp
-  refine FindProof.run_block hdk (b15_in_code.trans hp.1 (List.cons_ne_nil _ _)) p15.run hwf
+  refine FindProof.run_block (b15_in_code.trans hp.1 (List.cons_ne_nil _ _)) p15.run hwf
     (fun _ h ↦ by rw [p15_exit] at h; cases h) hst.pc hm fun st' hm' hpc' hdf' ↦ ?_
   rw [p15_exit] at hpc'
   simp only [PcOk] at hpc'
@@ -323,7 +324,7 @@ theorem exit15 (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {σ : RtState} {h
 /-! ## `find`'s flag -/
 
 /-- **`b1`**: `find`'s flag in EAX; `None` through `b11` to `b15` with EAX `0`, else on to `b2`. -/
-theorem flag (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {σ : RtState} {h : GPowHdr}
+theorem flag (hp : Placed code k) (C : Ctx c) {σ : RtState} {h : GPowHdr}
     {t : GPow} {tb : Option GPowHdr} {R : MachineState → Prop} {st : MachineState}
     {r : Option Nat} (hst : At k c σ h t tb b1Offset st) (hopt : OptU32 st.data r)
     (hnone : ∀ st', At k c σ h t tb b15Offset st' → r = none → (reg st'.data .rax).setWidth 32 = 0 →
@@ -332,7 +333,7 @@ theorem flag (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {σ : RtState} {h :
       (reg st'.data .rdx).setWidth 32 = BitVec.ofNat 32 v → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hwf : (Env.ofMachine st.data []).WF := Env.wf_of trivial .nil
-  refine FindProof.run_block hdk (b1_in_code.trans hp.1 (List.cons_ne_nil _ _)) p1.run hwf
+  refine FindProof.run_block (b1_in_code.trans hp.1 (List.cons_ne_nil _ _)) p1.run hwf
     (fun _ h ↦ by rw [p1_exit] at h; cases h) hst.pc
     (match_ofMachine trivial trivial trivial trivial trivial) fun st1 hm1 hpc1 hdf1 ↦ ?_
   have hk1 : ∀ r ∈ regs16, reg st1.data r = reg st.data r := fun r hr ↦ hm1.regs _ _ (p1_regs r hr)
@@ -355,7 +356,7 @@ theorem flag (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {σ : RtState} {h :
     rw [hp.label label_1_at, label_1_eq] at hpc1
     -- `b11`: EAX `0`, on to `b15`.
     have hwf' : (Env.ofMachine st1.data []).WF := Env.wf_of trivial .nil
-    refine FindProof.run_block hdk (b11_in_code.trans hp.1 (List.cons_ne_nil _ _)) p11.run hwf'
+    refine FindProof.run_block (b11_in_code.trans hp.1 (List.cons_ne_nil _ _)) p11.run hwf'
       (fun _ h ↦ by rw [p11_exit] at h; cases h) hpc1
       (match_ofMachine trivial trivial trivial trivial trivial) fun st2 hm2 hpc2 hdf2 ↦ ?_
     rw [p11_exit] at hpc2
