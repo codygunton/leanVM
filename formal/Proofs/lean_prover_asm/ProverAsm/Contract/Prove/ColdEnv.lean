@@ -36,7 +36,7 @@ open ProverAsm.Layout.X64.Build ProverAsm.Layout.X64.Build.Back ProverAsm.Layout
     ProverAsm.Layout.X64.Build.S3
 open ProverAsm.Layout.X64.Tables ProverAsm.Layout.TableFill
 open ProverAsm.Runtime.X64.DispSite (PoolUpAt)
-open ProverX64V3Clmul.DispKit (SetupStop Runs RunsBy StopsIn PoolInitIn callOrStop_tied eventually_runsBy)
+open ProverX64V3Clmul.DispKit (SetupStop Runs RunsBy StopsIn EndsIn PoolInitIn callOrStop_tied eventually_runsBy)
 open ProverX64V3Clmul.Runtime
 open LeanVM.Prover LeanVM.Semantics LeanVM.Extraction LeanVM
 
@@ -44,25 +44,37 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- **A stop inside `POOL`'s setup that the run from `s` calls**: at the setup's entry its precondition holds, and it
+/-- **An end in `Ep` inside `POOL`'s setup that the run from `s` calls**: at the setup's entry its precondition holds, and it
 has not returned. -/
-def PoolStopIn [Host] (rt : Runtime) (Si : Nat) (tb : BitVec 64) (off : Nat) (s e : MachineState) : Prop :=
-  ∃ σ T, StopsIn (Kraken.label! poolInitLabel) (PoolInitPre rt Si σ T tb off)
+def PoolStopInOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (Si : Nat) (tb : BitVec 64) (off : Nat) (s e : MachineState) : Prop :=
+  ∃ σ T, EndsIn Ep (Kraken.label! poolInitLabel) (PoolInitPre rt Si σ T tb off)
     (fun m m' ↦ (∃ σ' p wp, PoolInitPost rt Si off σ T m m' σ' p wp) ∧ m'.df = false) s e
+
+/-- **`PoolStopInOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+abbrev PoolStopIn [Host] (rt : Runtime) (Si : Nat) (tb : BitVec 64) (off : Nat) (s e : MachineState) : Prop :=
+  PoolStopInOf AtStop rt Si tb off s e
 
 /-- **The ends of the build's run from `s` with no pool that are no result**: a failed allocation, or a stop inside the
 pool's setup that this
 run calls. -/
-def ColdEndStop [Host] (rt : Runtime) (Si : Nat) (tb : BitVec 64) (off : Nat) (s e : MachineState) : Prop :=
-  FailStop e ∨ PoolStopIn rt Si tb off s e
+def ColdEndStopOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (Si : Nat) (tb : BitVec 64) (off : Nat) (s e : MachineState) : Prop :=
+  FailStop e ∨ PoolStopInOf Ep rt Si tb off s e
+
+/-- **`ColdEndStopOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+abbrev ColdEndStop [Host] (rt : Runtime) (Si : Nat) (tb : BitVec 64) (off : Nat) (s e : MachineState) : Prop :=
+  ColdEndStopOf AtStop rt Si tb off s e
 
 /-- The same, or a state that the run from `s` does not reach. The walk is for these stops; no walk carries `s`
 (`setupStops_tied`). -/
-def ColdTied [Host] (rt : Runtime) (Si : Nat) (tb : BitVec 64) (off : Nat) (s e : MachineState) : Prop :=
-  ColdEndStop rt Si tb off s e ∨ ¬ Runs Host.exe s e
+def ColdTiedOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (Si : Nat) (tb : BitVec 64) (off : Nat) (s e : MachineState) : Prop :=
+  ColdEndStopOf Ep rt Si tb off s e ∨ ¬ Runs Host.exe s e
 
-/-- **The data of the build's run from `m` with no pool**, `n` threads detected, with the hole owned. -/
-def coldCx [Host] (rt : Runtime) (S Si off n cd : Nat) (σ : RtState) (tb pool wp : BitVec 64) (line : BitVec 64 × Nat)
+/-- **`ColdTiedOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+abbrev ColdTied [Host] (rt : Runtime) (Si : Nat) (tb : BitVec 64) (off : Nat) (s e : MachineState) : Prop :=
+  ColdTiedOf AtStop rt Si tb off s e
+
+/-- **The data of the build's run from `m` with no pool**, `n` threads detected, with the hole owned; its setup of `POOL` ends in `Ep`. -/
+def coldCxOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (S Si off n cd : Nat) (σ : RtState) (tb pool wp : BitVec 64) (line : BitVec 64 × Nat)
     (prog : LeanIsaProgram)
     {κ : Nat} (img : MemoryImage κ) (steps : Array Step) (a : BuildArgs) (m : MachineData) : Cx where
   rt := holeRt rt m.dmem
@@ -81,7 +93,13 @@ def coldCx [Host] (rt : Runtime) (S Si off n cd : Nat) (σ : RtState) (tb pool w
   steps := steps
   a := a
   m0 := m
-  Stp := ColdTied (holeRt rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩
+  Stp := ColdTiedOf Ep (holeRt rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩
+
+/-- **`coldCxOf` where that setup's stops are any stop entry**, as the trusted contract allows. -/
+abbrev coldCx [Host] (rt : Runtime) (S Si off n cd : Nat) (σ : RtState) (tb pool wp : BitVec 64) (line : BitVec 64 × Nat)
+    (prog : LeanIsaProgram)
+    {κ : Nat} (img : MemoryImage κ) (steps : Array Step) (a : BuildArgs) (m : MachineData) : Cx :=
+  coldCxOf AtStop rt S Si off n cd σ tb pool wp line prog img steps a m
 
 /-- **The library, the pool's setup and its drain**, with the stacks: the library `Sr`, a claim `Sd` with `S2` for its
 calls, the setup `Si`,
@@ -149,11 +167,10 @@ theorem PoolStopIn.run {s e : MachineState} (h : PoolStopIn rt Si tb off s e) : 
   obtain ⟨_, _, h1, m', -, r1, r2⟩ := h
   exact ⟨⟨h1, poolInitLabel, by simp, m', r2.runTo⟩, m', r1.runTo, r2.runTo⟩
 
-/-- **The setup for each stop of this run**, with the hole owned. -/
-theorem ColdLibs.up (C : ColdLibs rt S Sr Sd S2 Sm Si tb off) (d0 : DataMem) (s : MachineState) :
-    PoolUpAt (holeRt rt d0) Si tb off (Disp.PlAt tb off) (ColdTied (holeRt rt d0) Si tb off s) :=
-  Disp.poolUpAt_placed fun σ T ↦ callOrStop_tied (PoolInitIn.of_spec C.df (pool_init_hole C.pool) σ T) fun _ h ↦ .inr
-      ⟨σ, T, h⟩
+/-- **The setup for each end of this run in `Ep`**, with the hole owned. -/
+theorem poolUp_ends {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) Si tb off) (d0 : DataMem) (s : MachineState) :
+    PoolUpAt (holeRt rt d0) Si tb off (Disp.PlAt tb off) (ColdTiedOf Ep (holeRt rt d0) Si tb off s) :=
+  Disp.poolUpAt_placed fun σ T ↦ callOrStop_tied (hE d0 σ T) fun _ h ↦ .inr ⟨σ, T, h⟩
 
 /-- A run with the tied stops, from a state that the run from `s` reaches. -/
 theorem untie {P G : MachineState → Prop} {s e : MachineState} (hr : Runs Host.exe s e)
@@ -184,15 +201,15 @@ theorem Cx.nest_untie {c : Cx} {G : MachineState → Prop} {s : MachineState}
 
 /-- **The premises of the arms, for the prover's build.** `F`: the start's facts with no pool; `hl`, `hreads`, `hi`,
 `hc`: the image, the
-dispatcher's scratch and the process with no pool. -/
-theorem coldCx_env (F : WarmStartAt (some n) rt S σ tb off prog img steps a 1 pool wp (coldScratch tb off line) m)
+dispatcher's scratch and the process with no pool. The setup of `POOL` ends in `Ep` only (`hE`). -/
+theorem coldCx_env_ends {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) Si tb off) (F : WarmStartAt (some n) rt S σ tb off prog img steps a 1 pool wp (coldScratch tb off line) m)
     (hL : a.LanesHeld)
     (hspan : a.run.span < 2 ^ 60) (hl : ImageLink proveImage tb) (hreads : RegionsApart (imageList tb)
         (buildReads proveBuildLoc m))
     (hi : ImageOffFrame S tb m) (hc : ColdAt proveImage rt σ tb off line m) (hn : n < 2 ^ 64)
     (C : ColdLibs rt S Sr Sd S2 Sm Si tb off) (hcode : BuildCode cd kt kj kR kL kn kc km) (hfc : S4.FillsCode)
     (hcs : Callees1856 kr kf kb kl kn) :
-    (coldCx rt S Si off n cd σ tb pool wp line prog img steps a m).Env
+    (coldCxOf Ep rt S Si off n cd σ tb pool wp line prog img steps a m).Env
         (max Sr ProverAsm.Statement.Keccak.linearStack + 1400)
       Sd S2 Sm kt kj kR kL kn kc km := by
   have hf := stopFacts_of_run F.rows F.layout F.admitted hspan
@@ -213,7 +230,7 @@ theorem coldCx_env (F : WarmStartAt (some n) rt S σ tb off prog img steps a 1 p
     reads := hreads
     offFrame := hi
     cold := hc.hole_owned
-    up := C.up m.dmem _
+    up := poolUp_ends hE m.dmem _
     held := hL
     threads := hn
     memLen := hf.memLen
@@ -242,10 +259,25 @@ theorem coldCx_env (F : WarmStartAt (some n) rt S σ tb off prog img steps a 1 p
     lone := loneLib_hole C.lone
     fills := fun T p wp' sc ho ↦ C.fills hcode.main hfc _ _ T p wp' sc ho }
 
+/-- **The premises of the arms, for the prover's build.** `F`: the start's facts with no pool; `hl`, `hreads`, `hi`,
+`hc`: the image, the
+dispatcher's scratch and the process with no pool. -/
+theorem coldCx_env (F : WarmStartAt (some n) rt S σ tb off prog img steps a 1 pool wp (coldScratch tb off line) m)
+    (hL : a.LanesHeld)
+    (hspan : a.run.span < 2 ^ 60) (hl : ImageLink proveImage tb) (hreads : RegionsApart (imageList tb)
+        (buildReads proveBuildLoc m))
+    (hi : ImageOffFrame S tb m) (hc : ColdAt proveImage rt σ tb off line m) (hn : n < 2 ^ 64)
+    (C : ColdLibs rt S Sr Sd S2 Sm Si tb off) (hcode : BuildCode cd kt kj kR kL kn kc km) (hfc : S4.FillsCode)
+    (hcs : Callees1856 kr kf kb kl kn) :
+    (coldCx rt S Si off n cd σ tb pool wp line prog img steps a m).Env
+        (max Sr ProverAsm.Statement.Keccak.linearStack + 1400)
+      Sd S2 Sm kt kj kR kL kn kc km :=
+  coldCx_env_ends (fun _ ↦ .of_spec C.df (pool_init_hole C.pool)) F hL hspan hl hreads hi hc hn C hcode hfc hcs
+
 /-- **The contracts before 1038**, for the prover's build. -/
-theorem coldCx_head (C : ColdLibs rt S Sr Sd S2 Sm Si tb off) (hd : σ.tls 0 = tb)
+theorem coldCx_head {Ep : MachineState → Prop} (C : ColdLibs rt S Sr Sd S2 Sm Si tb off) (hd : σ.tls 0 = tb)
     (hpA : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) (hcs : Callees1856 kr kf kb kl kn) :
-    (coldCx rt S Si off n cd σ tb pool wp line prog img steps a m).Head
+    (coldCxOf Ep rt S Si off n cd σ tb pool wp line prog img steps a m).Head
         (max Sr ProverAsm.Statement.Keccak.linearStack + 1400) 13696 := by
   have e1 : ProverAsm.Statement.Keccak.linearStack = 40984 := rfl
   have h0 := C.pad
@@ -265,9 +297,9 @@ theorem coldCx_head (C : ColdLibs rt S Sr Sd S2 Sm Si tb off) (hd : σ.tls 0 = t
       (by omega) s h m' hm).mono fun _ hx ↦ hx.imp_right fun h ↦ .inl (.inl h)
     sort := .of_placed hcs.sort (Nat.le_refl _) }
 
-/-- **The contracts of the table fills**, with a pool and with none, for the prover's build. -/
-theorem coldCx_fills (C : ColdLibs rt S Sr Sd S2 Sm Si tb off) (hfc : S4.FillsCode) :
-    (coldCx rt S Si off n cd σ tb pool wp line prog img steps a m).Fills (S - 8) (Sr + 512) := by
+/-- **The contracts of the table fills**, with a pool and with none, for the prover's build. The setup of `POOL` ends in `Ep` only (`hE`). -/
+theorem coldCx_fills_ends {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) Si tb off) (C : ColdLibs rt S Sr Sd S2 Sm Si tb off) (hfc : S4.FillsCode) :
+    (coldCxOf Ep rt S Si off n cd σ tb pool wp line prog img steps a m).Fills (S - 8) (Sr + 512) := by
   have h1 := C.fillB
   have h2 := C.fillS
   have h3 := C.fillD
@@ -287,9 +319,29 @@ theorem coldCx_fills (C : ColdLibs rt S Sr Sd S2 Sm Si tb off) (hfc : S4.FillsCo
     cold := cold_fills_spec pS pD pJ pK pA tS tD tJ tA pC pI pF (Sr := Sr) (Sd := Sd) (by omega) (by omega) b1 b2 b3
       b4 C.memcpy (tls_get_addr_hole C.tls) C.plt C.mem (drainSpec_hole C.drain) hK
           (by show 72464 + Si ≤ S - 8; omega) C.si8
-      (C.up m.dmem _) fun _ _ _ _ _ _ h ↦ h.scratch
+      (poolUp_ends hE m.dmem _) fun _ _ _ _ _ _ h ↦ h.scratch
     warm := fills_spec pS pD pJ pK pA tS tD tJ tA pC pI pF (Sr := Sr) (Sd := Sd) (by omega) (by omega) b1 b2 b3
       b4 C.memcpy (tls_get_addr_hole C.tls) C.plt C.mem (drainSpec_hole C.drain) hK }
+
+/-- **The contracts of the table fills**, with a pool and with none, for the prover's build. -/
+theorem coldCx_fills (C : ColdLibs rt S Sr Sd S2 Sm Si tb off) (hfc : S4.FillsCode) :
+    (coldCx rt S Si off n cd σ tb pool wp line prog img steps a m).Fills (S - 8) (Sr + 512) :=
+  coldCx_fills_ends (fun _ ↦ .of_spec C.df (pool_init_hole C.pool)) C hfc
+
+/-- **118 to 2656 with no pool at 118, for the prover's build and each count of threads**: the nested cuts of
+`Cx.Nest`, the stops those of
+this run (`ColdEndStop`). The setup of `POOL` ends in `Ep` only (`hE`). -/
+theorem coldCx_run_ends {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) Si tb off) (F : WarmStartAt (some n) rt S σ tb off prog img steps a 1 pool wp (coldScratch tb off line) m)
+    (hL : a.LanesHeld)
+    (hspan : a.run.span < 2 ^ 60) (hl : ImageLink proveImage tb) (hreads : RegionsApart (imageList tb)
+        (buildReads proveBuildLoc m))
+    (hi : ImageOffFrame S tb m) (hc : ColdAt proveImage rt σ tb off line m) (hn : n < 2 ^ 64)
+    (hd : σ.tls 0 = tb) (C : ColdLibs rt S Sr Sd S2 Sm Si tb off) (hcode : BuildCode cd kt kj kR kL kn kc km)
+    (hpA : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) (hfc : S4.FillsCode) (hcs : Callees1856 kr kf kb kl kn) :
+    Eventually (step1 Host.exe) { coldCxOf Ep rt S Si off n cd σ tb pool wp line prog img steps a m with
+      Stp := ColdEndStopOf Ep (holeRt rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ }.Nest ⟨m, Host.addrOf (cd + 118)⟩ :=
+  Cx.nest_untie rfl ((coldCx_env_ends hE F hL hspan hl hreads hi hc hn C hcode hfc hcs).run (coldCx_head C hd hpA hcs)
+    (coldCx_fills_ends hE C hfc))
 
 /-- **118 to 2656 with no pool at 118, for the prover's build and each count of threads**: the nested cuts of
 `Cx.Nest`, the stops those of
@@ -303,8 +355,7 @@ theorem coldCx_run (F : WarmStartAt (some n) rt S σ tb off prog img steps a 1 p
     (hpA : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) (hfc : S4.FillsCode) (hcs : Callees1856 kr kf kb kl kn) :
     Eventually (step1 Host.exe) { coldCx rt S Si off n cd σ tb pool wp line prog img steps a m with
       Stp := ColdEndStop (holeRt rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ }.Nest ⟨m, Host.addrOf (cd + 118)⟩ :=
-  Cx.nest_untie rfl ((coldCx_env F hL hspan hl hreads hi hc hn C hcode hfc hcs).run (coldCx_head C hd hpA hcs)
-    (coldCx_fills C hfc))
+  coldCx_run_ends (fun _ ↦ .of_spec C.df (pool_init_hole C.pool)) F hL hspan hl hreads hi hc hn hd C hcode hpA hfc hcs
 
 end
 

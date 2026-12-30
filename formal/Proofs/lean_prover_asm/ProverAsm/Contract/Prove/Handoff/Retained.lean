@@ -26,7 +26,7 @@ The ready state at 2656 and at 2658, with its memory named: `WarmMem` of the poo
 - **`WarmStartAt.retained`**: over the build, from what the build's result says (`BuildEndAt`), for a pool that is there or one thread;
 - **`EndAt.toReturnReady`**: over the drop of the trace, for every start: the memory is the same one. The machine reaches 2658 with it and with what `EndAt.toReturn` says;
 - **`packets_retained`**: `packets_run` with `RetainedAt`, and the image's fixed bytes as at the start, at 2656 and at 2658, for the pool, the lines and the
-  runtime of the same `PacketAt`, for a start with a pool that is there and for one with no pool and one thread. `RetainedCuts.packets` forgets the clauses.
+  runtime of the same `PacketAt`, for a start with a pool that is there and for one with no pool and one thread. `RetainedCutsOf.packets` forgets the clauses.
 
 The premises of `packets_retained` beside those of `packets_run`: at 118 the ready state with a memory `M` (`ReadyState`) that is off the runtime, the GOT slots and the image
 (`MemSafe`).
@@ -579,13 +579,18 @@ def RetainedCut [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 
         (∀ q, FixedByte q → ret.data.dmem.get? q = m.dmem.get? q) ∧ StaysAt S σ M tb (buildFreed a m) m σd T pool wp sc ret.data)) stop
 
 /-- **`PacketCuts` with the memory that the process keeps** at the build's end and after the drop (`RetainedCut`). -/
-def RetainedCuts [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
+def RetainedCutsOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
     (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) (cut : MachineState) : Prop :=
-  BuildStop rt k tb tlsOff m cut ∨ (cut.pc = Host.addrOf (k + 1856) ∧ ∃ σw, WindowAt rt S σ σw tb tlsOff a m cut.data ∧
-    Eventually (step1 Host.exe) (fun joined ↦ BuildStop rt k tb tlsOff m joined ∨ (joined.pc = Host.addrOf (k + 2009) ∧
+  BuildStopOf Ep rt k tb tlsOff m cut ∨ (cut.pc = Host.addrOf (k + 1856) ∧ ∃ σw, WindowAt rt S σ σw tb tlsOff a m cut.data ∧
+    Eventually (step1 Host.exe) (fun joined ↦ BuildStopOf Ep rt k tb tlsOff m joined ∨ (joined.pc = Host.addrOf (k + 2009) ∧
       ProverAsm.Statement.Commit.KsAt joined.data.dmem (stateBase cut.data) (keccakInputsOf a.blocks (shape a).n).toList ∧
-      Eventually (step1 Host.exe) (fun stop ↦ BuildStop rt k tb tlsOff m stop ∨
+      Eventually (step1 Host.exe) (fun stop ↦ BuildStopOf Ep rt k tb tlsOff m stop ∨
         (stop.pc = Host.addrOf (k + 2656) ∧ RetainedCut rt S k σ M tb tlsOff x pi hold a m cut.data stop)) joined)) cut)
+
+/-- **`RetainedCutsOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+abbrev RetainedCuts [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
+    (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) (cut : MachineState) : Prop :=
+  RetainedCutsOf AtStop rt S k σ M tb tlsOff x pi hold a m cut
 
 end
 
@@ -603,7 +608,7 @@ theorem RetainedCut.endCut {cut : MachineData} {stop : MachineState} (h : Retain
     fun ⟨p, σd, q1, q2, _, q3, q4, q5, q6, _⟩ ↦ ⟨p, σd, q1, q2, q3, q4, q5, q6⟩⟩
 
 /-- **The cuts of `packets_run`** are these without the clauses on the memory that is kept. -/
-theorem RetainedCuts.packets {cut : MachineState} (h : RetainedCuts rt S k σ M tb tlsOff x pi hold a m cut) : PacketCuts rt S k σ tb tlsOff x pi hold a m cut :=
+theorem RetainedCutsOf.packets {Ep : MachineState → Prop} {cut : MachineState} (h : RetainedCutsOf Ep rt S k σ M tb tlsOff x pi hold a m cut) : PacketCutsOf Ep rt S k σ tb tlsOff x pi hold a m cut :=
   h.imp_right fun ⟨p, σw, hw, hx⟩ ↦ ⟨p, σw, hw, hx.mono fun _ hx ↦ hx.imp_right fun ⟨p, hk, hx⟩ ↦ ⟨p, hk, hx.mono fun _ hx ↦
     hx.imp_right fun ⟨p, hx⟩ ↦ ⟨p, hx.endCut⟩⟩⟩
 
@@ -651,7 +656,7 @@ private theorem retained_of_build {rt₀ : Runtime} {σb : RtState} {cold : Opti
   exact b2
 
 /-- The run where a pool is there at 118, or none is needed. -/
-private theorem retained_warm (K : RunCode k) (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff)
+private theorem retained_warm {Ep : MachineState → Prop} (K : RunCode k) (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : ProgramPowersAt σ m.dmem) {T : Nat} {pool wp : BitVec 64} {sc : Scratches}
     (W : WarmStart rt S σ tb tlsOff x.prog img steps a T pool wp sc m) (hT : T < 2 ^ 64)
     (hs : ScratchPre T sc ((rspOf m - BitVec.ofNat 64 S, S + 2888) :: (buildReads proveBuildLoc m ++ a.taken ++
@@ -663,7 +668,7 @@ private theorem retained_warm (K : RunCode k) (F : Entry rt S σ tb tlsOff x pi 
       [(proveBuildLoc.program m + 184#64, 32), (pi, 48)])))
     (n6 : ∀ b ∈ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m), b ∉ traceBlocks m.dmem (off (proveBuildLoc.exec m) 56))
     (hR : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) tlsOff M m.dmem) (hS : MemSafe proveImageAll σ M) :
-    Eventually (step1 Host.exe) (RetainedCuts rt S k σ M tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩ := by
+    Eventually (step1 Host.exe) (RetainedCutsOf Ep rt S k σ M tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩ := by
   have htb := W.tbs
   obtain ⟨kt, kj, kR, kL, kn, kc, km, kr, kf, kb, kl, hcb, hcs⟩ := K.build
   obtain ⟨ka, hka⟩ := K.alloc
@@ -712,10 +717,10 @@ private theorem retained_warm (K : RunCode k) (F : Entry rt S σ tb tlsOff x pi 
 /-- **The build's run and the trace's drop, with the memory that the process keeps**: `packets_run` for a start that does not set the pool up (`hu`), from the ready state at 118
 with the safe memory `M`. At 2656 and at 2658 the ready state holds `WarmMem` of the packet's pool, whose bytes were in `M`, or the runtime's, unmapped or in a live block
 at 118. -/
-theorem packets_retained (K : RunCode k) (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff)
+theorem packets_retained {Ep : MachineState → Prop} (K : RunCode k) (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m) (hR : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) tlsOff M m.dmem)
     (hS : MemSafe proveImageAll σ M) (hu : ¬ (PoolUninit m.dmem ∧ ∃ T, 2 ≤ T ∧ TopologyAt T m.dmem)) :
-    Eventually (step1 Host.exe) (RetainedCuts rt S k σ M tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩ := by
+    Eventually (step1 Host.exe) (RetainedCutsOf Ep rt S k σ M tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩ := by
   have n1 := R.window.warm_reads F
   have n2 := R.window.tables_reads F
   have n3 := R.window.layout_taken F
@@ -736,7 +741,7 @@ theorem packets_retained (K : RunCode k) (F : Entry rt S σ tb tlsOff x pi img s
 
 end
 
-#guard_axioms RetainedCuts.packets
+#guard_axioms RetainedCutsOf.packets
 #guard_axioms packets_retained
 
 end ProverAsm.Contract.Prove.Handoff

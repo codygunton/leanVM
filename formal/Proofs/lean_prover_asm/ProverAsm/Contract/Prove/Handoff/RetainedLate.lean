@@ -9,7 +9,7 @@ import ProverAsm.Heavy
 
 - `LateFacts`: `LateState`, `OodStart` and `ImageSource` at a state, for the start `m0` of the build;
 - `PacketAt.late`: they follow from the packet and the memory that the process keeps, if the bytes that the image fixes are as at the start;
-- **`RetainedCuts.late`**: they hold at 2656 and at 2658 of each run that has the cuts `RetainedCuts` (`LateCuts`), for the pool, the scratches and the witness of the packet there;
+- **`RetainedCutsOf.late`**: they hold at 2656 and at 2658 of each run that has the cuts `RetainedCuts` (`LateCuts`), for the pool, the scratches and the witness of the packet there;
 - **`prove_execution_late`**: so they do in a call of Prove, from `prove_execution`'s entry. The premises are those of `prove_execution_retained`.
 -/
 
@@ -91,7 +91,7 @@ theorem RetainedCut.late {stop : MachineState} (h : RetainedCut rt S k σ M tb t
     fun ⟨hpc, σd, _, P', _, hp, _, _, _, _, K', hf', Y'⟩ ↦ ⟨hpc, σd, P', hp, K', P'.late K' F R h8 hb hf', hf', Y'⟩⟩
 
 /-- **`LateFacts` on the build's run**: each run with the cuts `RetainedCuts` has them at 2656 and at 2658. -/
-theorem RetainedCuts.late {st : MachineState} (h : RetainedCuts rt S k σ M tb tlsOff x pi hold a m st) (F : Entry rt S σ tb tlsOff x pi img steps hold a m)
+theorem RetainedCutsOf.late {st : MachineState} (h : RetainedCuts rt S k σ M tb tlsOff x pi hold a m st) (F : Entry rt S σ tb tlsOff x pi img steps hold a m)
     (R : BuildRest S σ tb tlsOff a m) (h8 : 8 ≤ S) : LateCuts rt S k σ M tb tlsOff x pi hold a m st :=
   h.imp_right fun ⟨p, _, _, hx⟩ ↦ ⟨p, hx.mono fun _ hx ↦ hx.imp_right fun ⟨p, _, hx⟩ ↦ ⟨p, hx.mono fun _ hx ↦ hx.imp_right fun ⟨p, hx⟩ ↦ ⟨p, hx.late F R h8⟩⟩⟩
 
@@ -128,7 +128,7 @@ end
 end
 
 #guard_axioms PacketAt.late
-#guard_axioms RetainedCuts.late
+#guard_axioms RetainedCutsOf.late
 #guard_axioms prove_execution_late
 
 end ProverAsm.Contract.Prove.Handoff

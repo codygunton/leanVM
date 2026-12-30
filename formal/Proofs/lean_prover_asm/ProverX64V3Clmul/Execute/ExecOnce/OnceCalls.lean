@@ -78,8 +78,8 @@ structure PlanSite [Host] (Stp : MachineState → Prop) (rt : Runtime) (c : Call
   plan : EoPlanRo c
   vt : EoVt c
   vtNw : NoWrap (addrOf Disp.eoK.vt) (vtableCall + 8)
-  roomT : St + 8 ≤ c.S
-  roomP : Sp + 8 ≤ c.S
+  roomT : rt.budget ≤ St ∧ St + 8 ≤ c.S
+  roomP : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S
   topo : TopologyInitSpec rt St tb
   pool : PoolInitSpec rt Sp tb off
   roomD : Sd + drainFrame ≤ c.S

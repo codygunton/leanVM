@@ -217,7 +217,7 @@ theorem once_finish {Stp Cs : MachineState → Prop} {Block : Type} {tb : BitVec
   have hl := loaded.image
   have lone := ProverX64V3Clmul.Execute.loneLib_of_contracts hRC hdk
   have hroom : (rt.withBudget Sl).budget + onceCallRoom ≤ S + segRunFrame := by omega
-  have roomS : Sl + 8 ≤ S + segRunFrame := by omega
+  have roomS : Sl ≤ Sl ∧ Sl + 8 ≤ S + segRunFrame := by omega
   have roomD : Sc + SegRun.workerFrame + drainFrame ≤ S + segRunFrame := by omega
   have hP := ProverAsm.Model.End.Repr.shimRepr_laws
   obtain ⟨hI, hX⟩ := call_image hs hl h
