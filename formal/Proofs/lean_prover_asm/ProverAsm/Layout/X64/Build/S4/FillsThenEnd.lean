@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.OnEach
 public import ProverAsm.Layout.X64.Build.S4.FillAt
 public import ProverX64V3Clmul.Runtime.OnPath
 import ProverAsm.Layout.X64.Build.Back.Tables
@@ -28,7 +29,7 @@ open ProverAsm.Layout.TableFill (Call ColdFill ColdPost FillPost)
 open ProverAsm.Layout.X64.Build.T ProverAsm.Layout.X64.Build.S3 ProverAsm.Layout.X64.Build.Disp
     ProverAsm.Layout.X64.Build.Back
 open ProverX64V3Clmul.Prove.CpuProveExecution (code)
-open ProverX64V3Clmul.DispKit (Runs Can LegRead namedLeg firstLeg leg_first)
+open ProverX64V3Clmul.DispKit (Runs Can CanIn ChainKind LegRead namedLeg firstLeg leg_first)
 open LeanVM.Prover LeanVM.Semantics LeanVM.Extraction LeanVM
 open scoped List
 
@@ -103,15 +104,15 @@ variable [Host] {Stp : MachineState → Prop} {Q : BitVec 64 × BitVec 64} {rt�
     {P : List MachineState → List MachineState → Prop}
 
 /-- **The fills of tables `t` to 5 in their order, from table `t`'s head with a pool, then `P`.** -/
-theorem warm_order_to (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem warm_order_to_in {μ : ChainKind} (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hst : StopOk Stp a) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sr) (hnc : NCommittedSpec)
     (hSp : Sp + 8 ≤ S) (hpad : PaddingKeptSpec rt Sp) (hτ : TausFit a.layout)
     (hfs : TableFill.FillsSpecOn rt Sf cell tb sc.off Stp) (hP : PoolPlaced σ0 T pool wp cell sc m0.dmem) (htb : sc.tbs 0 = tb)
     (hP' : ∀ L {C D}, D <+ C → P L C → P L D)
-    (hend : ∀ C st, (∃ g, AtT cd m0 c2126 (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 6 (freed1 a) noS) g st) → Runs Host.exe s0 st → Can b C st (fun L ↦ P L (C ++ [st]))) :
+    (hend : ∀ C st, (∃ g, AtT cd m0 c2126 (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 6 (freed1 a) noS) g st) → Runs Host.exe s0 st → CanIn μ b C st (fun L ↦ P L (C ++ [st]))) :
     ∀ k t C st, t + k = 6 → (t < 6 → ∃ g, AtT cd m0 (cH t) (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) (HeadS m0)) g st) →
       (t = 6 → ∃ g, AtT cd m0 c2126 (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 6 (freed1 a) noS) g st) → Runs Host.exe s0 st →
-      Can b C st (fun L ↦ FillsTo L (fun t c ↦ WarmCall Stp rt Sf cell tb sc.off (cd + 2113) a t c ∧ Runs Host.exe s0 c) (WarmDone rt Sf cell tb sc.off (cd + 2113) a)
+      CanIn μ b C st (fun L ↦ FillsTo L (fun t c ↦ WarmCall Stp rt Sf cell tb sc.off (cd + 2113) a t c ∧ Runs Host.exe s0 c) (WarmDone rt Sf cell tb sc.off (cd + 2113) a)
         (fun s ↦ Stp s ∧ Runs Host.exe s0 s) (P L) k t (C ++ [st])) := by
   have hS8 : 8 ≤ S := by omega
   intro k
@@ -127,7 +128,7 @@ theorem warm_order_to (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T p
     rcases hx with ⟨g, hA⟩ | hx
     swap
     · exact .pure fun L hL ↦ ⟨s2, ((List.sublist_append_left _ [s1]).append (.refl [s2])).trans hL, .inl ⟨hx, (hr0.trans r1).trans r2⟩⟩
-    refine (Can.next (fill_walk (G := fun s ↦ ∃ wins bP l ba σ lf, AtFill none Q rt S σ0 T pool wp cell sc a cd tb m0 t wins bP l ba σ g lf s2 s) hp h hτ hS8 ht hA
+    refine (CanIn.next (fill_walk (G := fun s ↦ ∃ wins bP l ba σ lf, AtFill none Q rt S σ0 T pool wp cell sc a cd tb m0 t wins bP l ba σ g lf s2 s) hp h hτ hS8 ht hA
       fun wins bP l ba σ lf s A ↦ .done _ ⟨wins, bP, l, ba, σ, lf, A⟩) fun s ⟨wins, bP, l, ba, σ, lf, A⟩ _ r3 ↦ ?_).mono fun L _ h ↦ FillsTo.anti (hP' _) hd h
     have hpc := A.pc
     rw [hf (·.fill)] at hpc
@@ -159,7 +160,38 @@ theorem warm_order_to (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T p
       · omega
       · exact hx
 
+/-- `warm_order_to_in` for some path (`Can`). -/
+theorem warm_order_to (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hst : StopOk Stp a) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sr) (hnc : NCommittedSpec)
+    (hSp : Sp + 8 ≤ S) (hpad : PaddingKeptSpec rt Sp) (hτ : TausFit a.layout)
+    (hfs : TableFill.FillsSpecOn rt Sf cell tb sc.off Stp) (hP : PoolPlaced σ0 T pool wp cell sc m0.dmem) (htb : sc.tbs 0 = tb)
+    (hP' : ∀ L {C D}, D <+ C → P L C → P L D)
+    (hend : ∀ C st, (∃ g, AtT cd m0 c2126 (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 6 (freed1 a) noS) g st) → Runs Host.exe s0 st → Can b C st (fun L ↦ P L (C ++ [st]))) :
+    ∀ k t C st, t + k = 6 → (t < 6 → ∃ g, AtT cd m0 (cH t) (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) (HeadS m0)) g st) →
+      (t = 6 → ∃ g, AtT cd m0 c2126 (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 6 (freed1 a) noS) g st) → Runs Host.exe s0 st →
+      Can b C st (fun L ↦ FillsTo L (fun t c ↦ WarmCall Stp rt Sf cell tb sc.off (cd + 2113) a t c ∧ Runs Host.exe s0 c) (WarmDone rt Sf cell tb sc.off (cd + 2113) a)
+        (fun s ↦ Stp s ∧ Runs Host.exe s0 s) (P L) k t (C ++ [st])) :=
+  warm_order_to_in (μ := .path) hp h hst hSr hSf hfree hnc hSp hpad hτ hfs hP htb hP' hend
+
 /-- **The six fills in their order from 2009 with a pool**, then `P`. -/
+theorem warm_order_to2009_in {μ : ChainKind} {st : MachineState} (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hst : StopOk Stp a) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sr) (hnc : NCommittedSpec)
+    (hSp : Sp + 8 ≤ S) (hpad : PaddingKeptSpec rt Sp) (hτ : TausFit a.layout) {off : Nat} (ho : sc.off = off)
+    (hfs : TableFill.FillsSpecOn rt Sf cell tb off Stp) (hP : PoolPlaced σ0 T pool wp cell sc m0.dmem) (htb : sc.tbs 0 = tb)
+    (hL : a.LanesHeld) (hmem : 0 < a.mem.len) (hx : At2009 none Stp Q rt S σ0 T pool wp cell sc a cd tb m0 st)
+    (hP' : ∀ L {C D}, D <+ C → P L C → P L D)
+    (hend : ∀ C st, (∃ g, AtT cd m0 c2126 (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 6 (freed1 a) noS) g st) → Runs Host.exe s0 st → CanIn μ b C st (fun L ↦ P L (C ++ [st]))) {C : List MachineState} (hr0 : Runs Host.exe s0 st) :
+    CanIn μ b C st (fun L ↦ Stp st ∨ FillsTo L (fun t c ↦ WarmCall Stp rt Sf cell tb off (cd + 2113) a t c ∧ Runs Host.exe s0 c) (WarmDone rt Sf cell tb off (cd + 2113) a)
+      (fun s ↦ Stp s ∧ Runs Host.exe s0 s) (P L) 6 0 (C ++ [st])) := by
+  subst ho
+  have hS8 : 8 ≤ S := by omega
+  rcases start_at h hL hS8 hmem hx with hx | ⟨g, hA⟩
+  · exact .pure fun _ _ ↦ .inl hx
+  refine .next (start_step hp h hSr hfree hA) fun s ⟨g, hA⟩ _ r1 ↦ .next (f1_step hp h hL hSr hfree hA) fun s ⟨g, hA⟩ _ r2 ↦ .next (f2_step hp h hS8 hA) fun s ⟨g, hA⟩ _ r3 ↦ ?_
+  exact (warm_order_to_in hp h hst hSr hSf hfree hnc hSp hpad hτ hfs hP htb hP' hend 6 0 _ s rfl (fun _ ↦ ⟨g, hA⟩) (fun h ↦ absurd h (by decide)) (((hr0.trans r1).trans r2).trans r3)).mono fun L _ h ↦
+    .inr (FillsTo.anti (hP' _) (((List.sublist_append_left _ _).trans (List.sublist_append_left _ _)).trans (List.sublist_append_left _ _)) h)
+
+/-- `warm_order_to2009_in` for some path (`Can`). -/
 theorem warm_order_to2009 {st : MachineState} (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hst : StopOk Stp a) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sr) (hnc : NCommittedSpec)
     (hSp : Sp + 8 ≤ S) (hpad : PaddingKeptSpec rt Sp) (hτ : TausFit a.layout) {off : Nat} (ho : sc.off = off)
@@ -168,14 +200,8 @@ theorem warm_order_to2009 {st : MachineState} (hp : Placed code cd) (h : BuildPr
     (hP' : ∀ L {C D}, D <+ C → P L C → P L D)
     (hend : ∀ C st, (∃ g, AtT cd m0 c2126 (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 6 (freed1 a) noS) g st) → Runs Host.exe s0 st → Can b C st (fun L ↦ P L (C ++ [st]))) {C : List MachineState} (hr0 : Runs Host.exe s0 st) :
     Can b C st (fun L ↦ Stp st ∨ FillsTo L (fun t c ↦ WarmCall Stp rt Sf cell tb off (cd + 2113) a t c ∧ Runs Host.exe s0 c) (WarmDone rt Sf cell tb off (cd + 2113) a)
-      (fun s ↦ Stp s ∧ Runs Host.exe s0 s) (P L) 6 0 (C ++ [st])) := by
-  subst ho
-  have hS8 : 8 ≤ S := by omega
-  rcases start_at h hL hS8 hmem hx with hx | ⟨g, hA⟩
-  · exact .pure fun _ _ ↦ .inl hx
-  refine .next (start_step hp h hSr hfree hA) fun s ⟨g, hA⟩ _ r1 ↦ .next (f1_step hp h hL hSr hfree hA) fun s ⟨g, hA⟩ _ r2 ↦ .next (f2_step hp h hS8 hA) fun s ⟨g, hA⟩ _ r3 ↦ ?_
-  exact (warm_order_to hp h hst hSr hSf hfree hnc hSp hpad hτ hfs hP htb hP' hend 6 0 _ s rfl (fun _ ↦ ⟨g, hA⟩) (fun h ↦ absurd h (by decide)) (((hr0.trans r1).trans r2).trans r3)).mono fun L _ h ↦
-    .inr (FillsTo.anti (hP' _) (((List.sublist_append_left _ _).trans (List.sublist_append_left _ _)).trans (List.sublist_append_left _ _)) h)
+      (fun s ↦ Stp s ∧ Runs Host.exe s0 s) (P L) 6 0 (C ++ [st])) :=
+  warm_order_to2009_in (μ := .path) hp h hst hSr hSf hfree hnc hSp hpad hτ ho hfs hP htb hL hmem hx hP' hend hr0
 
 end
 
@@ -192,12 +218,12 @@ include hp C hst hSf hτ hSr hfree hnc hSp hpad hmem hcf hfs
 
 /-- **The fills of tables `t` to 5 in their order, from table `t`'s head with no pool, then `P`.** After the fill that sets the pool up the calls are those with a pool. With one thread no fill
 sets a pool up, so this is for two threads or more, or for a `P` that says nothing. -/
-theorem ColdIn.order_to (hn2 : 2 ≤ n ∨ ∀ L C, P L C)
+theorem ColdIn.order_to_in {μ : ChainKind} (hn2 : 2 ≤ n ∨ ∀ L C, P L C)
   (hP' : ∀ L {C D}, D <+ C → P L C → P L D)
   (hend : ∀ D st, (∃ line, MovedAt S σ0 (lineBlock line0 :: freed1 a) tb off prog img steps a.freeLanes n line m0 fun σn p wp sc m1 ↦
-    ∃ g, AtT cd m1 c2126 (PS4 none Q rt S σn n p wp (tb + addrOf workerIdDtpoffLabel) sc (onFoot a.freeLanes m1) cd tb m1 6 [] noS) g st) → Runs Host.exe s0 st → Can b D st (fun L ↦ P L (D ++ [st]))) : ∀ k t D st, t + k = 6 → (t < 6 → ∃ g, AtT cd m0 (cH t) (PS4 (some n) Q rt S σ0 1 pool wp0 (tb + addrOf workerIdDtpoffLabel) (coldScratch tb off line0)
+    ∃ g, AtT cd m1 c2126 (PS4 none Q rt S σn n p wp (tb + addrOf workerIdDtpoffLabel) sc (onFoot a.freeLanes m1) cd tb m1 6 [] noS) g st) → Runs Host.exe s0 st → CanIn μ b D st (fun L ↦ P L (D ++ [st]))) : ∀ k t D st, t + k = 6 → (t < 6 → ∃ g, AtT cd m0 (cH t) (PS4 (some n) Q rt S σ0 1 pool wp0 (tb + addrOf workerIdDtpoffLabel) (coldScratch tb off line0)
       (onFoot a m0) cd tb m0 t (freed1 a) (HeadS m0)) g st) → (t < 6 ∨ ∀ L C, P L C) → Runs Host.exe s0 st →
-    Can b D st (fun L ↦ FillsTo L (fun t c ↦ (ColdCall Stp rt Sf Si (tb + addrOf workerIdDtpoffLabel) tb off (cd + 2113) a t n c ∨
+    CanIn μ b D st (fun L ↦ FillsTo L (fun t c ↦ (ColdCall Stp rt Sf Si (tb + addrOf workerIdDtpoffLabel) tb off (cd + 2113) a t n c ∨
         WarmCall Stp rt Sf (tb + addrOf workerIdDtpoffLabel) tb off (cd + 2113) a t c) ∧ Runs Host.exe s0 c)
       (fun t c r ↦ ColdDone rt Sf Si (tb + addrOf workerIdDtpoffLabel) tb off (cd + 2113) a t n c r ∨ WarmDone rt Sf (tb + addrOf workerIdDtpoffLabel) tb off (cd + 2113) a t c r)
       (fun s ↦ Stp s ∧ Runs Host.exe s0 s) (P L) k t (D ++ [st])) := by
@@ -216,7 +242,7 @@ theorem ColdIn.order_to (hn2 : 2 ≤ n ∨ ∀ L C, P L C)
     rcases hx with ⟨g, hA⟩ | hx
     swap
     · exact .pure fun L hL ↦ ⟨s2, ((List.sublist_append_left _ [s1]).append (.refl [s2])).trans hL, .inl ⟨hx, (hr0.trans r1).trans r2⟩⟩
-    refine (Can.next (fill_walk (G := fun s ↦ ∃ wins bP l ba σ lf, AtFill (some n) Q rt S σ0 1 pool wp0 (tb + addrOf workerIdDtpoffLabel) (coldScratch tb off line0) (onFoot a m0)
+    refine (CanIn.next (fill_walk (G := fun s ↦ ∃ wins bP l ba σ lf, AtFill (some n) Q rt S σ0 1 pool wp0 (tb + addrOf workerIdDtpoffLabel) (coldScratch tb off line0) (onFoot a m0)
       cd tb m0 t wins bP l ba σ g lf s2 s) hp h hτ hS8 ht hA fun wins bP l ba σ lf s A ↦ .done _ ⟨wins, bP, l, ba, σ, lf, A⟩) fun s ⟨wins, bP, l, ba, σ, lf, A⟩ _ r3 ↦ ?_).mono
         fun L _ h ↦ FillsTo.anti (hP' _) hd h
     have hpc := A.pc
@@ -270,7 +296,7 @@ theorem ColdIn.order_to (hn2 : 2 ≤ n ∨ ∀ L C, P L C)
     · obtain ⟨d', V⟩ := C.restart hSf ht A.sg A.regs M fun _ _ _ _ _ _ h ↦ h
       have W := V.start
       obtain ⟨g', hA'⟩ := C.ret_made hSf ht A M V hF hA hmem (k1.trans h2) k2
-      refine .next (done_step hp W.buildPre hSr hfree ht hA') fun s5 hx _ r5 ↦ ((warm_order_to (Q := Q) (Sf := Sf) hp W.buildPre (stopOk_freed hst) hSr hSf hfree hnc hSp hpad hτ (hfs.on _) W.placed W.tbs hP'
+      refine .next (done_step hp W.buildPre hSr hfree ht hA') fun s5 hx _ r5 ↦ ((warm_order_to_in (Q := Q) (Sf := Sf) hp W.buildPre (stopOk_freed hst) hSr hSf hfree hnc hSp hpad hτ (hfs.on _) W.placed W.tbs hP'
         (fun D st h ↦ hend D st ⟨l 0, _, movedRt σ0 σ1 σ' (lineBlock line0 :: freed1 a) (lineBlock (l 0)), p, wp, setUpScratches σ' off (l 0), { m0 with dmem := d' }, rfl, rfl,
           congrFun (C.startG_same V) 16, V.keeps, V.start, h⟩) k (t + 1) _ s5 (by omega) (fun h5 ↦ ?_) (fun h6 ↦ ?_) ((rc.trans r4).trans r5)).mono fun L hL h ↦ fin hL (h.map (fun _ _ h ↦ ⟨.inr (h.1.args fun _ h ↦ ⟨h.trace, h.prog, h.mem, h.height⟩), h.2⟩)
           (fun _ _ _ h ↦ .inr (h.args fun _ h ↦ ⟨h.trace, h.prog, h.mem, h.height⟩)) (fun _ h ↦ h) fun _ h ↦ h))
@@ -281,7 +307,38 @@ theorem ColdIn.order_to (hn2 : 2 ≤ n ∨ ∀ L C, P L C)
         · omega
         · exact hx
 
+/-- `order_to_in` for some path (`Can`). -/
+theorem ColdIn.order_to (hn2 : 2 ≤ n ∨ ∀ L C, P L C)
+  (hP' : ∀ L {C D}, D <+ C → P L C → P L D)
+  (hend : ∀ D st, (∃ line, MovedAt S σ0 (lineBlock line0 :: freed1 a) tb off prog img steps a.freeLanes n line m0 fun σn p wp sc m1 ↦
+    ∃ g, AtT cd m1 c2126 (PS4 none Q rt S σn n p wp (tb + addrOf workerIdDtpoffLabel) sc (onFoot a.freeLanes m1) cd tb m1 6 [] noS) g st) → Runs Host.exe s0 st → Can b D st (fun L ↦ P L (D ++ [st]))) : ∀ k t D st, t + k = 6 → (t < 6 → ∃ g, AtT cd m0 (cH t) (PS4 (some n) Q rt S σ0 1 pool wp0 (tb + addrOf workerIdDtpoffLabel) (coldScratch tb off line0)
+      (onFoot a m0) cd tb m0 t (freed1 a) (HeadS m0)) g st) → (t < 6 ∨ ∀ L C, P L C) → Runs Host.exe s0 st →
+    Can b D st (fun L ↦ FillsTo L (fun t c ↦ (ColdCall Stp rt Sf Si (tb + addrOf workerIdDtpoffLabel) tb off (cd + 2113) a t n c ∨
+        WarmCall Stp rt Sf (tb + addrOf workerIdDtpoffLabel) tb off (cd + 2113) a t c) ∧ Runs Host.exe s0 c)
+      (fun t c r ↦ ColdDone rt Sf Si (tb + addrOf workerIdDtpoffLabel) tb off (cd + 2113) a t n c r ∨ WarmDone rt Sf (tb + addrOf workerIdDtpoffLabel) tb off (cd + 2113) a t c r)
+      (fun s ↦ Stp s ∧ Runs Host.exe s0 s) (P L) k t (D ++ [st])) :=
+  ColdIn.order_to_in (μ := .path) hp C hst hSf hτ hSr hfree hnc hSp hpad hmem hcf hfs hn2 hP' hend
+
 /-- **The six fills in their order from 2009 with no pool, then `P`.** -/
+theorem ColdIn.order_to2009_in {μ : ChainKind} (h2 : 2 ≤ n)
+  (hP' : ∀ L {C D}, D <+ C → P L C → P L D)
+  (hend : ∀ D st, (∃ line, MovedAt S σ0 (lineBlock line0 :: freed1 a) tb off prog img steps a.freeLanes n line m0 fun σn p wp sc m1 ↦
+    ∃ g, AtT cd m1 c2126 (PS4 none Q rt S σn n p wp (tb + addrOf workerIdDtpoffLabel) sc (onFoot a.freeLanes m1) cd tb m1 6 [] noS) g st) → Runs Host.exe s0 st → CanIn μ b D st (fun L ↦ P L (D ++ [st]))) {st : MachineState} (hL : a.LanesHeld)
+    (hx : At2009 (some n) Stp Q rt S σ0 1 pool wp0 (tb + addrOf workerIdDtpoffLabel) (coldScratch tb off line0) (onFoot a m0) cd tb m0 st) {D : List MachineState}
+    (hr0 : Runs Host.exe s0 st) :
+    CanIn μ b D st (fun L ↦ Stp st ∨ FillsTo L (fun t c ↦ (ColdCall Stp rt Sf Si (tb + addrOf workerIdDtpoffLabel) tb off (cd + 2113) a t n c ∨
+        WarmCall Stp rt Sf (tb + addrOf workerIdDtpoffLabel) tb off (cd + 2113) a t c) ∧ Runs Host.exe s0 c)
+      (fun t c r ↦ ColdDone rt Sf Si (tb + addrOf workerIdDtpoffLabel) tb off (cd + 2113) a t n c r ∨ WarmDone rt Sf (tb + addrOf workerIdDtpoffLabel) tb off (cd + 2113) a t c r)
+      (fun s ↦ Stp s ∧ Runs Host.exe s0 s) (P L) 6 0 (D ++ [st])) := by
+  have h := C.start.buildPre
+  have hS8 := C.start.eight
+  rcases start_at h hL hS8 hmem hx with hx | ⟨g, hA⟩
+  · exact .pure fun _ _ ↦ .inl hx
+  refine .next (start_step hp h hSr hfree hA) fun s ⟨g, hA⟩ _ r1 ↦ .next (f1_step hp h hL hSr hfree hA) fun s ⟨g, hA⟩ _ r2 ↦ .next (f2_step hp h hS8 hA) fun s ⟨g, hA⟩ _ r3 ↦ ?_
+  exact (C.order_to_in hp hst hSf hτ hSr hfree hnc hSp hpad hmem hcf hfs (.inl h2) hP' hend 6 0 _ s rfl (fun _ ↦ ⟨g, hA⟩) (.inl (by decide)) (((hr0.trans r1).trans r2).trans r3)).mono fun L _ h ↦
+    .inr (FillsTo.anti (hP' _) (((List.sublist_append_left _ _).trans (List.sublist_append_left _ _)).trans (List.sublist_append_left _ _)) h)
+
+/-- `order_to2009_in` for some path (`Can`). -/
 theorem ColdIn.order_to2009 (h2 : 2 ≤ n)
   (hP' : ∀ L {C D}, D <+ C → P L C → P L D)
   (hend : ∀ D st, (∃ line, MovedAt S σ0 (lineBlock line0 :: freed1 a) tb off prog img steps a.freeLanes n line m0 fun σn p wp sc m1 ↦
@@ -291,20 +348,16 @@ theorem ColdIn.order_to2009 (h2 : 2 ≤ n)
     Can b D st (fun L ↦ Stp st ∨ FillsTo L (fun t c ↦ (ColdCall Stp rt Sf Si (tb + addrOf workerIdDtpoffLabel) tb off (cd + 2113) a t n c ∨
         WarmCall Stp rt Sf (tb + addrOf workerIdDtpoffLabel) tb off (cd + 2113) a t c) ∧ Runs Host.exe s0 c)
       (fun t c r ↦ ColdDone rt Sf Si (tb + addrOf workerIdDtpoffLabel) tb off (cd + 2113) a t n c r ∨ WarmDone rt Sf (tb + addrOf workerIdDtpoffLabel) tb off (cd + 2113) a t c r)
-      (fun s ↦ Stp s ∧ Runs Host.exe s0 s) (P L) 6 0 (D ++ [st])) := by
-  have h := C.start.buildPre
-  have hS8 := C.start.eight
-  rcases start_at h hL hS8 hmem hx with hx | ⟨g, hA⟩
-  · exact .pure fun _ _ ↦ .inl hx
-  refine .next (start_step hp h hSr hfree hA) fun s ⟨g, hA⟩ _ r1 ↦ .next (f1_step hp h hL hSr hfree hA) fun s ⟨g, hA⟩ _ r2 ↦ .next (f2_step hp h hS8 hA) fun s ⟨g, hA⟩ _ r3 ↦ ?_
-  exact (C.order_to hp hst hSf hτ hSr hfree hnc hSp hpad hmem hcf hfs (.inl h2) hP' hend 6 0 _ s rfl (fun _ ↦ ⟨g, hA⟩) (.inl (by decide)) (((hr0.trans r1).trans r2).trans r3)).mono fun L _ h ↦
-    .inr (FillsTo.anti (hP' _) (((List.sublist_append_left _ _).trans (List.sublist_append_left _ _)).trans (List.sublist_append_left _ _)) h)
+      (fun s ↦ Stp s ∧ Runs Host.exe s0 s) (P L) 6 0 (D ++ [st])) :=
+  ColdIn.order_to2009_in (μ := .path) hp C hst hSf hτ hSr hfree hnc hSp hpad hmem hcf hfs h2 hP' hend hL hx hr0
 
 end
 
 end
 
 #guard_axioms warm_order_to
+#guard_axioms warm_order_to_in
 #guard_axioms ColdIn.order_to2009
+#guard_axioms ColdIn.order_to2009_in
 
 end ProverAsm.Layout.X64.Build.S4

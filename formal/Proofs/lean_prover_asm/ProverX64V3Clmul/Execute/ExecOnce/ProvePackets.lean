@@ -73,8 +73,8 @@ callees that return the program's serial run, with at least its pages. `ExecLoad
       (∀ p w i, C.executeWith p w i = (.ok (withPages (serialExec program y es) P), ⟨y.2.2.toList⟩)) ∧
       AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st ∧ TablesBuilt st.data.dmem
 
-/-- **The run from Prove's entry `b` is at `st` inside `execute_once`**, before `prove_execution`: it reached `cpu::prove`'s entry `m` on the program that `start` made (`at_`, `called`), and
-in that call an entry of `execute_once` which has not returned with its postcondition, where that contract holds, with its ends in `W` and the stack `S` for the callees of `segments::run` (`inside`). It did not meet `prove_execution`'s entry with the published run (`before`). -/
+/-- **A run from Prove's entry `b` reaches `st` inside `execute_once`**, before `prove_execution`: it reaches `cpu::prove`'s entry `m` on the program that `start` made (`at_`, `called`), and
+in that call an entry of `execute_once` which has not returned with its postcondition, where that contract holds, with its ends in `W` and the stack `S` for the callees of `segments::run` (`inside`). `before`: a run from `b` to `st` that does not meet `prove_execution`'s entry with the published run. The three runs need not be the same one. -/
 structure InExecuteOf [Host] (W : MachineState → Prop) (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off S : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
     (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) (y : WalkState GPow) (es : List Emit) (st : MachineState) : Prop where
   at_ : AtProve b tb cell off Hm x σ program bl m
@@ -100,7 +100,7 @@ abbrev InExecute [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell 
 - `claim`: inside a call of `execute_once`, before `prove_execution`'s entry (`InExecute`): a failed allocation, no capacity overflow (`AllocAbort`), or a stop inside a call of
   `segments::run` (`SegStopIn`);
 - In `build` a stop inside `POOL`'s setup, at the build's own dispatch, is itself in `Ep` too;
-- `setup`: inside such a call of `execute_once`, an end inside a setup that this run calls: `st` itself is in `Et` for `TOPOLOGY`'s, in `Ep` for `POOL`'s.
+- `setup`: inside such a call of `execute_once`, an end that a run from the entry reaches inside a setup: `st` itself is in `Et` for `TOPOLOGY`'s, in `Ep` for `POOL`'s.
 
 `W`: the ends of `execute_once`'s contract, in `claim` and `setup`.
 
@@ -131,7 +131,7 @@ abbrev PublishedEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace B
     (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (st : MachineState) : Prop :=
   PublishedEndOf AtStop AtStop AtStop C₀ b tb cell off cd S Hm x Rp st
 
-/-- **The run from Prove's entry `b` up to `prove_execution`'s**: the state `st` is that entry with the published run (`AtPublishedEntry`), and the run met no such state before; or the run ended
+/-- **The run from Prove's entry `b` up to `prove_execution`'s**: the state `st` is that entry with the published run (`AtPublishedEntry`), and a run from `b` to it meets no such state before; or an end
 before it: outside `execute_once` (`ReturnK`, `AllocAbort`, or `E`, before `cpu::prove`'s entry), or inside it (`InExecuteOf`). -/
 @[expose] def UpToEntryOf [Host] (W Et Ep E : MachineState → Prop) {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off S : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (st : MachineState) : Prop :=
@@ -200,7 +200,7 @@ theorem prove_to_published_entry_ends {W Et Ep E : MachineState → Prop} (hW : 
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
-    -- The contract of `start`, at the call that this run makes.
+    -- The contract of `start`, at the call that Prove makes.
     (hstart : StartEnds (fun st ↦ AllocAbort st ∨ E st) shimRepr b tb x R)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
@@ -251,7 +251,7 @@ theorem prove_published_ends {W Et Ep E : MachineState → Prop} (hW : ∀ st, A
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
-    -- The contract of `start`, at the call that this run makes.
+    -- The contract of `start`, at the call that Prove makes.
     (hstart : StartEnds (fun st ↦ AllocAbort st ∨ E st) shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
@@ -330,7 +330,7 @@ theorem prove_published_or {E : MachineState → Prop}
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
-    -- The contract of `start`, at the call that this run makes.
+    -- The contract of `start`, at the call that Prove makes.
     (hstart : StartEnds (fun st ↦ AllocAbort st ∨ E st) shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :

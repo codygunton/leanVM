@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.OnEach
 public import ProverX64V3Clmul.Execute.ExecOnce.SegJoinAtRun
 public import ProverX64V3Clmul.Execute.ExecOnce.ProveFirst
 public import ProverX64V3Clmul.Execute.ExecOnce.SerialWalk
@@ -17,8 +18,8 @@ import ProverAsm.Heavy
 /-!
 # One run of Prove, from its entry to the end of its build, on one path (x86-64)
 
-Our theorems on the run of Prove each start at its entry, or at a state that one of them names. Alone they do not say that the run which they speak of is the same one. **`prove_onPath`**: each run
-from the entry of a legal call goes through a path `L`, and all of them hold on this one path. Its states, by the state from which each is reached:
+Our theorems on the run of Prove each start at its entry, or at a state that one of them names. Alone they do not say that there is one run of which all hold. **`prove_onPath`**: each run
+from the entry of a legal call comes to a state `st` for which there is one path `L` from the entry to `st` on which all of them hold. Its states, by the state from which each is reached:
 
 - the entry: `start`'s return; then `cpu::prove`'s call `m0` (`ProveOn`);
 - `m0`: the first call of `execute_once`, at `m` (`FirstOnceOn`), and `prove_execution`'s entry with the published run (`PublishedOn`);
@@ -50,8 +51,8 @@ open ProverAsm.Model.Orch (Callees)
 open ProverAsm.Model.Trace (Emit)
 open ProverAsm.Statement.TranscriptTier (Region)
 open NativeRustc.ElfWitness (Sizes FlatSec)
-open ProverX64V3Clmul.DispKit (Runs OnPath Can SetupStops SetupStopIn SetupStopOf SetupsEnd setupStops_ends)
-open ProverX64V3Clmul.Execute.SegRun.Top (AtRet AtLaunch JoinOn dispatch_onPath)
+open ProverX64V3Clmul.DispKit (Runs OnPath Can CanIn ChainKind SetupStops SetupStopIn SetupStopOf SetupsEnd setupStops_ends)
+open ProverX64V3Clmul.Execute.SegRun.Top (AtRet AtLaunch JoinOn dispatch_onPath dispatch_onPath_in)
 open ProverX64V3Clmul.Execute.SegRun.Top.Prep (JoinStop joinStop_ok allocAbort_ok)
 open ProverX64V3Clmul.Execute.SegRun.Top.Serial (LoopBy)
 open ProverX64V3Clmul.Runtime (AllocAbort)
@@ -173,7 +174,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog}
 
 /-- **From the interpreter's call the first walk and its return, on one path.** `h`: what holds at that call (`seed_heap`). The steps are those of `prove_to_walk`. -/
-theorem walk_onPath (hl : ListPlaced) (hke : Placed ExecuteMem.code ke) (hks : Placed SegmentsRun.code ks) {So : Nat} (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
+theorem walk_onPath_in {μ : ChainKind} (hl : ListPlaced) (hke : Placed ExecuteMem.code ke) (hks : Placed SegmentsRun.code ks) {So : Nat} (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) {program : ProverAsm.Model.Shim.Program} {bl0 bl : List HeapBlock} {σ0 r : RtState}
     {m0 m : MachineData} {seg : Bool} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} (hser : SerialRun x program m1 y es) {Hm : DataMem → BitVec 64 → Prop}
     (A : OwnOnce b tb off So Hm x program bl0 σ0 m0 bl seg m) {W G : BitVec 64 → Prop} {T : Nat} {t' : Option Hints.GPowHdr} {wb : List HeapBlock} {q b0 : MachineState} {C : List MachineState}
@@ -181,7 +182,7 @@ theorem walk_onPath (hl : ListPlaced) (hke : Placed ExecuteMem.code ke) (hks : P
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1) W
       (fun R bl ↦ CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 G S T r t' q.data R bl ∧
         TightAt R (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams q.data) S T k ke ks seg r t' q) :
-    Can b0 C q (fun L ↦ WalkOn b.rt S k ks ke x program seg L (C ++ [q])) := by
+    CanIn μ b0 C q (fun L ↦ WalkOn b.rt S k ks ke x program seg L (C ++ [q])) := by
   obtain ⟨-, c2, -⟩ := execCode_of_listPlaced hl
   have e1 : SegRun.workerFrame = 2096 := rfl
   have e2 : WalkMem.walkFrame = 2688 := rfl
@@ -196,7 +197,7 @@ theorem walk_onPath (hl : ListPlaced) (hke : Placed ExecuteMem.code ke) (hks : P
       exact c2.walk b hb) B.df hx
   -- from the walk's call to its return
   have fin : ∀ {D : List MachineState} {w : MachineState}, AtFirstWalk b.rt S k ks ke x program seg w →
-      Can b0 D w (fun L ↦ ∀ D', D' <+ D → WalkOn b.rt S k ks ke x program seg L D') := fun {D w} ⟨a1, a2, K, σ, bl2, t2, a3, a4⟩ ↦
+      CanIn μ b0 D w (fun L ↦ ∀ D', D' <+ D → WalkOn b.rt S k ks ke x program seg L D') := fun {D w} ⟨a1, a2, K, σ, bl2, t2, a3, a4⟩ ↦
     .next a4.returns fun e he _ _ ↦ .pure fun _ hL D' hD ↦ ⟨w, ((hD.append (.refl _)).trans (List.sublist_append_left _ _)).trans hL, a1, a2, K, σ, bl2, t2, a3, a4, e,
       ((hD.append (.refl _)).append (.refl _)).trans hL, he⟩
   obtain ⟨-, hpw, pb, bl', -, he⟩ := h
@@ -225,14 +226,26 @@ theorem walk_onPath (hl : ListPlaced) (hke : Placed ExecuteMem.code ke) (hks : P
       rfl
   exact .next at_ fun w hw _ _ ↦ (fin hw).mono fun _ _ h ↦ h _ (.refl _)
 
+/-- `walk_onPath_in` for some path (`Can`). -/
+theorem walk_onPath (hl : ListPlaced) (hke : Placed ExecuteMem.code ke) (hks : Placed SegmentsRun.code ks) {So : Nat} (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
+    (h1 : b.rt.budget + 6128 ≤ Sc) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) {program : ProverAsm.Model.Shim.Program} {bl0 bl : List HeapBlock} {σ0 r : RtState}
+    {m0 m : MachineData} {seg : Bool} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} (hser : SerialRun x program m1 y es) {Hm : DataMem → BitVec 64 → Prop}
+    (A : OwnOnce b tb off So Hm x program bl0 σ0 m0 bl seg m) {W G : BitVec 64 → Prop} {T : Nat} {t' : Option Hints.GPowHdr} {wb : List HeapBlock} {q b0 : MachineState} {C : List MachineState}
+    (h : EndAtOf b.rt (callOf b.rt (S + segRunFrame) σ0 program m) wb (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog
+      (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1) W
+      (fun R bl ↦ CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 G S T r t' q.data R bl ∧
+        TightAt R (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams q.data) S T k ke ks seg r t' q) :
+    Can b0 C q (fun L ↦ WalkOn b.rt S k ks ke x program seg L (C ++ [q])) :=
+  walk_onPath_in (μ := .path) hl hke hks B h1 h3 hser A h
+
 /-- **`seed_onPath`, where the two setups end in `Et` and `Ep` only** (`hN`). -/
-theorem seed_onPath_ends {Et Ep : MachineState → Prop} (hN : SetupsEnd Et Ep b.rt tb off) (hl : ListPlaced) (hm : MorePlaced) (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke) (L : BuildRunLink)
+theorem seed_onPath_ends_in {μ : ChainKind} {Et Ep : MachineState → Prop} (hN : SetupsEnd Et Ep b.rt tb off) (hl : ListPlaced) (hm : MorePlaced) (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke) (L : BuildRunLink)
     (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hv : ProverAsm.Statement.ValidInput x) {program : ProverAsm.Model.Shim.Program} {bl0 bl : List HeapBlock} {σ0 : RtState}
     {m0 m : MachineData} {seg : Bool} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} (hser : SerialRun x program m1 y es)
     (A : OwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x program bl0 σ0 m0 bl seg m) {C : List MachineState} :
-    Can ⟨b.m0, Host.addrOf b.k⟩ C ⟨m, Kraken.label! executeOnceLabel⟩ (fun L ↦ SeedOnOf Et Ep b tb off S k ks ke x program σ0 seg m L (C ++ [⟨m, Kraken.label! executeOnceLabel⟩])) := by
+    CanIn μ ⟨b.m0, Host.addrOf b.k⟩ C ⟨m, Kraken.label! executeOnceLabel⟩ (fun L ↦ SeedOnOf Et Ep b tb off S k ks ke x program σ0 seg m L (C ++ [⟨m, Kraken.label! executeOnceLabel⟩])) := by
   obtain ⟨c1, c2, c3⟩ := execCode_of_listPlaced hl
   obtain ⟨-, -, -, ⟨_, hvar⟩, ⟨_, hget⟩⟩ := execFns_of_listPlaced hl hm
   have e1 : SegRun.workerFrame = 2096 := rfl
@@ -255,27 +268,47 @@ theorem seed_onPath_ends {Et Ep : MachineState → Prop} (hN : SetupsEnd Et Ep b
   rcases hq with hq | ⟨T, r, t', hq⟩
   · exact .pure fun _ hL ↦ ⟨q, hL, .inl (hq.resolve_right fun hn ↦ hn (r0.trans r1))⟩
   cases seg with
-  | false => exact (walk_onPath hl hke hks B h1 h3 hser A hq).mono fun _ hL h ↦ ⟨q, hL, .inr (.inl ⟨rfl, ⟨wb, T, r, t', hw, hq⟩, h⟩)⟩
+  | false => exact (walk_onPath_in hl hke hks B h1 h3 hser A hq).mono fun _ hL h ↦ ⟨q, hL, .inr (.inl ⟨rfl, ⟨wb, T, r, t', hw, hq⟩, h⟩)⟩
   | true =>
-    have walk := walk_onPath (b0 := ⟨b.m0, Host.addrOf b.k⟩) (C := C ++ [⟨m, Kraken.label! executeOnceLabel⟩]) hl hke hks B h1 h3 hser A hq
+    have walk := walk_onPath_in (μ := μ) (b0 := ⟨b.m0, Host.addrOf b.k⟩) (C := C ++ [⟨m, Kraken.label! executeOnceLabel⟩]) hl hke hks B h1 h3 hser A hq
     obtain ⟨c, hc, rfl, hcut⟩ := call_cuts (rt := b.rt) (Sl := b.rt.budget)
       (Stop := fun st ↦ (JoinStop st ∨ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st) ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) hks c2 c3 A.loaded A.made hv hser
       B.contracts B.df h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (setupStops_ends hN (fun _ h _ ↦ .inl (.inl h.1)) fun _ h ↦ .inr h) hGw r1 hq
     replace hc : RunCall b.rt tb off S ks x program m c := hc
-    refine (Can.and (P := fun L ↦ PassOnOf Ep b tb off c L (C ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [⟨c.m0, Host.addrOf c.k⟩])) ?_ walk).mono fun _ hL h ↦
+    refine (CanIn.and (P := fun L ↦ PassOnOf Ep b tb off c L (C ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [⟨c.m0, Host.addrOf c.k⟩])) ?_ walk).mono fun _ hL h ↦
       ⟨_, hL, .inr (.inr ⟨rfl, c, hc, rfl, h⟩)⟩
     refine .next hcut fun u hu _ _ ↦ ?_
     rcases hu with hu | hu | ⟨s, t1, yp, p, n, hb, hu, -⟩
     · exact .pure fun _ hL ↦ ⟨u, hL, .inl hu⟩
     · exact .pure fun _ hL ↦ ⟨u, hL, .inr (.inl hu)⟩
     obtain ⟨Sc', L1, F⟩ := hc.libs
-    exact (dispatch_onPath (Setup := fun st ↦ PoolStopOf Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) L1 F hb (fun Si hS h ↦ by
+    exact (dispatch_onPath_in (Setup := fun st ↦ PoolStopOf Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) L1 F hb (fun Si hS h ↦ by
         rw [hc.rt] at hS
         rw [hc.rt, hc.tls] at h ⊢
         exact poolInit_tied hN B.df hS h) (fun _ ↦ claimStop_of) (fun _ hr h ↦ h.resolve_right fun hn ↦ hn hr) hu).mono fun _ hL h ↦
       ⟨u, hL, .inr (.inr ⟨s, t1, yp, p, n, Sc', hb, hc.rt ▸ F.claimRoom, hu, h⟩)⟩
 
+/-- `seed_onPath_ends_in` for some path (`Can`). -/
+theorem seed_onPath_ends {Et Ep : MachineState → Prop} (hN : SetupsEnd Et Ep b.rt tb off) (hl : ListPlaced) (hm : MorePlaced) (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke) (L : BuildRunLink)
+    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hv : ProverAsm.Statement.ValidInput x) {program : ProverAsm.Model.Shim.Program} {bl0 bl : List HeapBlock} {σ0 : RtState}
+    {m0 m : MachineData} {seg : Bool} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} (hser : SerialRun x program m1 y es)
+    (A : OwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x program bl0 σ0 m0 bl seg m) {C : List MachineState} :
+    Can ⟨b.m0, Host.addrOf b.k⟩ C ⟨m, Kraken.label! executeOnceLabel⟩ (fun L ↦ SeedOnOf Et Ep b tb off S k ks ke x program σ0 seg m L (C ++ [⟨m, Kraken.label! executeOnceLabel⟩])) :=
+  seed_onPath_ends_in (μ := .path) hN hl hm hpl hks hke L B hge h1 h2 h3 I hv hser A
+
 /-- **From a call of `execute_once` the seed and the first dispatch, on one path.** The steps are those of `prove_to_segcuts` and `prove_to_segjoin`. -/
+theorem seed_onPath_in {μ : ChainKind} (hl : ListPlaced) (hm : MorePlaced) (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke) (L : BuildRunLink)
+    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hv : ProverAsm.Statement.ValidInput x) {program : ProverAsm.Model.Shim.Program} {bl0 bl : List HeapBlock} {σ0 : RtState}
+    {m0 m : MachineData} {seg : Bool} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} (hser : SerialRun x program m1 y es)
+    (A : OwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x program bl0 σ0 m0 bl seg m) {C : List MachineState} :
+    CanIn μ ⟨b.m0, Host.addrOf b.k⟩ C ⟨m, Kraken.label! executeOnceLabel⟩ (fun L ↦ SeedOn b tb off S k ks ke x program σ0 seg m L (C ++ [⟨m, Kraken.label! executeOnceLabel⟩])) :=
+  seed_onPath_ends_in .wide hl hm hpl hks hke L B hge h1 h2 h3 I hv hser A
+
+/-- `seed_onPath_in` for some path (`Can`). -/
 theorem seed_onPath (hl : ListPlaced) (hm : MorePlaced) (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke) (L : BuildRunLink)
     (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
@@ -283,7 +316,7 @@ theorem seed_onPath (hl : ListPlaced) (hm : MorePlaced) (hpl : Placed ExecuteExe
     {m0 m : MachineData} {seg : Bool} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} (hser : SerialRun x program m1 y es)
     (A : OwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x program bl0 σ0 m0 bl seg m) {C : List MachineState} :
     Can ⟨b.m0, Host.addrOf b.k⟩ C ⟨m, Kraken.label! executeOnceLabel⟩ (fun L ↦ SeedOn b tb off S k ks ke x program σ0 seg m L (C ++ [⟨m, Kraken.label! executeOnceLabel⟩])) :=
-  seed_onPath_ends .wide hl hm hpl hks hke L B hge h1 h2 h3 I hv hser A
+  seed_onPath_in (μ := .path) hl hm hpl hks hke L B hge h1 h2 h3 I hv hser A
 
 /-- **`prove_onPath_of`, where the two setups end in `Et` and `Ep` only** (`hN`). `W`: any set with the stop entries and these ends. -/
 theorem prove_onPath_ends {W Et Ep : MachineState → Prop} (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st) (hN : SetupsEnd Et Ep b.rt tb off) {Sp : MachineState → Prop}
@@ -298,7 +331,7 @@ theorem prove_onPath_ends {W Et Ep : MachineState → Prop} (hW : ∀ st, AtStop
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x)
     (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
-    -- The contract of `start` at the call that this run makes, with its stops `Sp`. `StartSpecAlloc` gives it for a failed allocation (`AllocAbort`).
+    -- The contract of `start` at the call that Prove makes, with its stops `Sp`. `StartSpecAlloc` gives it for a failed allocation (`AllocAbort`).
     (hstart : StartEnds Sp shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
@@ -374,8 +407,8 @@ theorem prove_onPath_ends {W Et Ep : MachineState → Prop} (hW : ∀ st, AtStop
     exact hrun.mono fun _ hL h ↦ ⟨_, hL, .inr ⟨mx, P, C, rfl, hP, hC, e1, e2, σ1, ebl, kbl, cold, T, pool, wp, sc, h⟩⟩
   exact (first.and published).mono fun _ hL ⟨j1, j2⟩ ↦ ⟨r, (List.sublist_append_left _ _).trans hL, .inr ⟨hr, _, hL, .inr ⟨m0, σ0, program, bl0, m1, y, es, rfl, hA, hs, hld, a4.2, a9, hser, j1, j2⟩⟩⟩
 
-/-- **One run of Prove on one path, for any set `Sp` of stops of `start`** (the main form is `prove_onPath`). A legal call of Prove, first or later, on an input for which the statement's executor halts: each run from its entry goes on to a state `st`, on a path
-through the states `l`, on which `ProveOn` holds. The premises are those of `prove_published`, with the places of the interpreter's code. -/
+/-- **One run of Prove on one path, for any set `Sp` of stops of `start`** (the main form is `prove_onPath`). A legal call of Prove, first or later, on an input for which the statement's executor halts: each run from its entry comes to a state `st`, and there is a path
+from the entry to `st` through states `l` on which `ProveOn` holds. The premises are those of `prove_published`, with the places of the interpreter's code. -/
 theorem prove_onPath_of {Sp : MachineState → Prop}
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
@@ -388,7 +421,7 @@ theorem prove_onPath_of {Sp : MachineState → Prop}
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x)
     (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
-    -- The contract of `start` at the call that this run makes, with its stops `Sp`. `StartSpecAlloc` gives it for a failed allocation (`AllocAbort`).
+    -- The contract of `start` at the call that Prove makes, with its stops `Sp`. `StartSpecAlloc` gives it for a failed allocation (`AllocAbort`).
     (hstart : StartEnds Sp shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
@@ -439,7 +472,9 @@ theorem prove_onPath_first
 end
 
 #guard_axioms walk_onPath
+#guard_axioms walk_onPath_in
 #guard_axioms seed_onPath
+#guard_axioms seed_onPath_in
 #guard_axioms prove_onPath_ends
 #guard_axioms prove_onPath_of
 #guard_axioms prove_onPath

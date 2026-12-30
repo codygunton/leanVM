@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.OnEach
 public import ProverX64V3Clmul.Execute.SegRun.Top.SegJoin
 public import ProverX64V3Clmul.Runtime.OnPath
 import ProverAsm.Contract.Prove.EntryRest
@@ -31,6 +32,7 @@ open ProverX64V3Clmul.Execute.SegRun (workerFrame)
 open ProverX64V3Clmul.Execute.SegRun.Top.Merge (AtRan)
 open ProverX64V3Clmul.Execute.SegRun.Top.Serial
 open ProverX64V3Clmul.Execute.WalkMem (walkFrame)
+open ProverX64V3Clmul.DispKit (CanIn ChainKind)
 open scoped List
 
 @[expose] public section
@@ -70,8 +72,8 @@ variable [Host] {b : MachineState} {C : List MachineState} {Claim Setup Setup' :
   {es : List Emit} {ob tls cell : BitVec 64} {st : MachineState}
 
 /-- **From the join to `finish`'s entry.** -/
-theorem finish_onPath (L0 : CallLib c tls cell off Sd) (hs : LoopBy s) (h : EventsJoined c s t yp p n es ob st) :
-    Can b C st (fun L ↦ FinishOn c s t yp p n es ob L (C ++ [st])) := by
+theorem finish_onPath_in {μ : ChainKind} (L0 : CallLib c tls cell off Sd) (hs : LoopBy s) (h : EventsJoined c s t yp p n es ob st) :
+    CanIn μ b C st (fun L ↦ FinishOn c s t yp p n es ob L (C ++ [st])) := by
   obtain ⟨bl, own, σ, tb, hA, hsi, -, hob, -⟩ := h
   by_cases hc : ∃ (s' w : WalkState GPow) (gs : List SegOut), RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) ∧
       mergeAll (segMachine c.plan) p (Pass.bs n c.threads) ((Pass.bs n c.threads).length - 1) 0 s' gs = some w
@@ -86,28 +88,42 @@ theorem finish_onPath (L0 : CallLib c tls cell off Sd) (hs : LoopBy s) (h : Even
   cases ProverAsm.Model.Segments.RunSegs.det hr hr2
   exact ⟨fin, hL, hf⟩
 
+/-- `finish_onPath_in` for some path (`Can`). -/
+theorem finish_onPath (L0 : CallLib c tls cell off Sd) (hs : LoopBy s) (h : EventsJoined c s t yp p n es ob st) :
+    Can b C st (fun L ↦ FinishOn c s t yp p n es ob L (C ++ [st])) :=
+  finish_onPath_in (μ := .path) L0 hs h
+
 /-- **From the launch through the join to `finish`'s entry, on one path.** `hset`: the setup's contract with its stops in `Setup`, tied to the path's start by `ht`. -/
-theorem dispatch_onPath (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
+theorem dispatch_onPath_in {μ : ChainKind} (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
     (hset : ∀ Si, c.rt.budget ≤ Si → PoolInitSpec c.rt Si (c.σ0.tls 0) off → PoolInitIn Setup c.rt Si (c.σ0.tls 0) off) (hc : ∀ st, Prep.JoinStop st → Claim st)
     (ht : ∀ st, Runs Host.exe b st → Setup st → Setup' st) (h : AtLaunch c s t yp p n st) :
-    Can b C st (fun L ↦ JoinOn Claim Setup' off S c s t yp p n st L (C ++ [st])) := by
+    CanIn μ b C st (fun L ↦ JoinOn Claim Setup' off S c s t yp p n st L (C ++ [st])) := by
   rcases joins_of_launch L0 F hs hset h with ⟨es, bl, own, σ, tb, ob, h1, h2, h3, h4, hj⟩ | ⟨es, bl, own, σ, tb, ob, h1, h2, I, line, h3, h4, h5, hw⟩
   · refine .next hj fun j hj _ _ ↦ ?_
     rcases hj with hj | hj
     · exact .pure fun _ hL ↦ ⟨es, bl, own, σ, tb, ob, h1, h2, .inl ⟨h3, h4, j, hL, .inl (hc _ hj)⟩⟩
-    · exact (finish_onPath L0 hs hj).mono fun _ hL h ↦ ⟨es, bl, own, σ, tb, ob, h1, h2, .inl ⟨h3, h4, j, hL, .inr ⟨hj, h⟩⟩⟩
+    · exact (finish_onPath_in L0 hs hj).mono fun _ hL h ↦ ⟨es, bl, own, σ, tb, ob, h1, h2, .inl ⟨h3, h4, j, hL, .inr ⟨hj, h⟩⟩⟩
   · refine .next hw fun w hw r0 r1 ↦ ?_
     rcases hw with hw | ⟨P, σ1, h6, K, hj⟩
     · exact .pure fun _ hL ↦ ⟨es, bl, own, σ, tb, ob, h1, h2, .inr ⟨I, line, h3, h4, h5, w, hL, .inl (ht _ (r0.trans r1) hw)⟩⟩
     refine .next hj fun j hj _ _ ↦ ?_
     rcases hj with hj | hj
     · exact .pure fun _ hL ↦ ⟨es, bl, own, σ, tb, ob, h1, h2, .inr ⟨I, line, h3, h4, h5, w, (List.sublist_append_left _ _).trans hL, .inr ⟨P, σ1, h6, K, j, hL, .inl (hc _ hj)⟩⟩⟩
-    · exact (finish_onPath (L0.cold K) hs hj).mono fun _ hL h ↦
+    · exact (finish_onPath_in (L0.cold K) hs hj).mono fun _ hL h ↦
         ⟨es, bl, own, σ, tb, ob, h1, h2, .inr ⟨I, line, h3, h4, h5, w, (List.sublist_append_left _ _).trans hL, .inr ⟨P, σ1, h6, K, j, hL, .inr ⟨hj, h⟩⟩⟩⟩
+
+/-- `dispatch_onPath_in` for some path (`Can`). -/
+theorem dispatch_onPath (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
+    (hset : ∀ Si, c.rt.budget ≤ Si → PoolInitSpec c.rt Si (c.σ0.tls 0) off → PoolInitIn Setup c.rt Si (c.σ0.tls 0) off) (hc : ∀ st, Prep.JoinStop st → Claim st)
+    (ht : ∀ st, Runs Host.exe b st → Setup st → Setup' st) (h : AtLaunch c s t yp p n st) :
+    Can b C st (fun L ↦ JoinOn Claim Setup' off S c s t yp p n st L (C ++ [st])) :=
+  dispatch_onPath_in (μ := .path) L0 F hs hset hc ht h
 
 end
 
 #guard_axioms finish_onPath
+#guard_axioms finish_onPath_in
 #guard_axioms dispatch_onPath
+#guard_axioms dispatch_onPath_in
 
 end ProverX64V3Clmul.Execute.SegRun.Top

@@ -93,7 +93,7 @@ def AtBuildStartOf [Host] (Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnds) 
   (∃ H σ program e ks ebl kbl, FrontErrFrom H C rt S k σ x program e ks ebl kbl x.rho mx st) ∨
   ∃ d, Runs Host.exe ⟨mx, Host.addrOf k⟩ ⟨d, Host.addrOf (k + 69)⟩ ∧ LayoutStopOf Lc rt S k d st
 
-/-- **The state `st` of a run that was at `prove_execution`'s entry `mx`**: `st` is the build's start `m` at 118. There the
+/-- **The state `st`, which a run from `prove_execution`'s entry `mx` reaches**: `st` is the build's start `m` at 118. There the
 build's precondition holds (`Entry`: the arguments `a` are in memory, and they are those of the execution with the memory `img` and the steps `steps`), with the pool's state; and from it the six fills and the pool to 2656; or an error
 of the input before the build (`FrontErr`); or a stop inside `layout_of` (`LayoutStopIn`). -/
 def AtBuildStart [Host] {Block : Type} (C : Callees (EntryTypes RunTrace Block)) (rt : Runtime) (S k : Nat) (tb : BitVec 64) (off : Nat) (x : ProverAsm.Statement.Input)
@@ -183,7 +183,7 @@ theorem pool_at_run_causes [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm
   · exact .done _ (.inr h)
 
 /-- **The pool in a legal call of Prove**, the first of a process or a later one: the parts that hold for each call (`PoolParts`), at each stack `S'` from the library's budget to a worker's; and the run from
-Prove's entry comes to a state `st` which is the build's start, through `prove_execution`'s entry `mx` (`AtBuildStart`), or an end before it: Prove has returned (`ReturnK`: an error of the input), or the
+Prove's entry comes to a state `st` which is the build's start, and which a run from the entry reaches through `prove_execution`'s entry `mx` (`AtBuildStart`), or an end before it: Prove has returned (`ReturnK`: an error of the input), or the
 run stopped in `start`, or inside `execute_once`. Each end speaks of `st`. -/
 theorem pool_at_run [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw S Sc cd : Nat}
     {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)}
