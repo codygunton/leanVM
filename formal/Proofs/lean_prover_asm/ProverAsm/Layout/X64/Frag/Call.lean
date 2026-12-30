@@ -1,5 +1,7 @@
 module
 
+public import ProverAsm.Runtime.X64.Leg
+import ProverX64V3Clmul.Runtime.Ghost.Cfg
 public import ProverAsm.Layout.X64.Frag.Kit
 public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverAsm.Layout.X64.Frag.Walks
@@ -35,6 +37,10 @@ set_option Elab.async false
 
 section
 variable [Kraken.Labels]
+
+/-- **The two lengths as the walk from `c0` reads them**: the environment's words are those at `m0`. -/
+def LengthsIn (m0 : MachineData) (env : Env) : Prop :=
+  env.load 1 0 8 = BitVec.ofNat 64 (proveLayoutOfLoc.progLen m0) ∧ env.load 2 0 8 = BitVec.ofNat 64 (proveLayoutOfLoc.memLen m0)
 
 /-- The facts at `c0`: the state is the start. -/
 def P0 (m0 : MachineData) (_ : Nat → BitVec 64) (d : MachineData) : Prop := d = m0
@@ -101,17 +107,17 @@ variable {rt : Runtime} {S Sl : Nat} {σ0 : RtState}
 
 /-- **From the start to `layout_of`'s return**: from `c0`, `layout_of`'s contract at this call (`hlo`, with
 `Sl + 8 ≤ S` bytes of stack and its stops in `Stp`) returns at `cL` with `PL`, or the run is in `Stp`. `hstop`: with a
-length that is no power of two, each stop is in `Stp`. -/
-theorem start_call {Stp : MachineState → Prop} (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 proveLayoutOfLoc m0)
+length that is no power of two, a run of the machine to a stop is a run of `tr` to `Stp`. -/
+theorem start_call_in {tr : MachineState → (MachineState → Prop) → Prop} {Stp : MachineState → Prop} (hp : Placed code k) (hW : WalksAt tr (LengthsIn m0) code k jt cuts c0) (hcall : CallsIn tr (Kraken.label! ProverAsm.Contract.Bus.Callees.layoutOfLabel) (Host.addrOf (k + 104)) Stp) (h : LayoutOfFragPre rt S σ0 proveLayoutOfLoc m0)
     (hSl : Sl + 8 ≤ S)
     (hlo : ∀ m, LayoutOfPre rt Sl σ0 (proveLayoutOfLoc.progLen m0).log2 (proveLayoutOfLoc.memLen m0).log2
         (proveLayoutOfLoc.rows m0) m ∧ LayoutCalled k m0 m →
       Eventually (step1 Host.exe) (fun st => (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
         LayoutOfPost rt Sl σ0 (proveLayoutOfLoc.progLen m0).log2 (proveLayoutOfLoc.memLen m0).log2
           (proveLayoutOfLoc.rows m0) m st.data) ∨ Stp st) ⟨m, Kraken.label! layoutOfLabel⟩)
-    (hstop : ¬ PowLens m0 → ∀ st, AtStop st → Stp st) {st : MachineState}
+    (hstop : ¬ PowLens m0 → ∀ st, Eventually (step1 Host.exe) AtStop st → Eventually tr Stp st) {st : MachineState}
     (hA : At2 k m0 8 (OutL S σ0 m0) (fun _ _ => False) c0 (P0 m0) (startG m0) st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st2 => (∃ g, At2 k m0 8 (OutL S σ0 m0) (fun _ _ => False) cL
+    Eventually tr (fun st2 => (∃ g, At2 k m0 8 (OutL S σ0 m0) (fun _ _ => False) cL
       (PL rt S σ0 m0) g st2 (rtRel σ0.own)) ∨ Stp st2) st := by
   obtain ⟨d, pc⟩ := st
   have hd : m0 = d := hA.p.symm
@@ -143,10 +149,10 @@ theorem start_call {Stp : MachineState → Prop} (hp : Placed code k) (h : Layou
     rfl
   have hpl : proveLayoutOfLoc.progLen m0 < 2 ^ 64 := ProverAsm.Runtime.LibcWitness.wordOf_lt _ _
   have hml : proveLayoutOfLoc.memLen m0 < 2 ^ 64 := ProverAsm.Runtime.LibcWitness.wordOf_lt _ _
-  refine At2.walk (cuts := cuts) (jt := jt) hp hA w0 ⟨trivial, trivial, rfl, trivial⟩ ?_
+  refine At2.walkAt (cuts := cuts) (jt := jt) hW hA ⟨hprog, hmemL⟩ w0 ⟨trivial, trivial, rfl, trivial⟩ ?_
   obtain ⟨r0, r1⟩ := w0_stops
-  refine ⟨fun s h => (stop_leaf hp hA hrs0 h.1 r0 h.2.2).mono fun _ hs => .inr (hstop (fun hw => ?_) _ hs),
-    fun s h => (stop_leaf hp hA hrs0 h.1 r1 h.2.2).mono fun _ hs => .inr (hstop (fun hw => ?_) _ hs),
+  refine ⟨fun s h => Eventually.monoR (hstop (fun hw => ?_) _ (stop_leaf hp hA hrs0 h.1 r0 h.2.2)) fun _ hs => .inr hs,
+    fun s h => Eventually.monoR (hstop (fun hw => ?_) _ (stop_leaf hp hA hrs0 h.1 r1 h.2.2)) fun _ hs => .inr hs,
     fun st1 hl => ?_, trivial⟩
   · have hc := h.2.1.1
     have hp1 := popcnt_of_pow hpl hw.1
@@ -255,10 +261,10 @@ theorem start_call {Stp : MachineState → Prop} (hp : Placed code k) (h : Layou
       have := hF.low
       omega
   -- the call
-  refine (At2.callS (σ := σL) (res := []) (resM := []) (p := 4) (lim := limL) (clim := [(0, 2440, 2648)])
+  refine Eventually.monoR (At2.callSR (σ := σL) (res := []) (resM := []) (p := 4) (lim := limL) (clim := [(0, 2440, 2648)])
     (cp := []) (Rc := fun a => σ0.own a ∨ scratch st1.data Sl a ∨ (st1.data.dmem.get? a).isNone)
     (H' := fun _ _ => False) (P' := PL rt S σ0 m0)
-    hA hm ⟨hpc, hret⟩ hlo ⟨hpre, hret, hrsp⟩ rfl hok fun st2 hq => ?_).mono fun _ h => h.imp_left fun h => ⟨_, h⟩
+    hA hm ⟨hpc, hret⟩ (fun m hm => hcall.stops hlo m ⟨hm, hm.2.1⟩) ⟨hpre, hret, hrsp⟩ rfl hok fun st2 hq => ?_) fun _ h => h.imp_left fun h => ⟨_, h⟩
   obtain ⟨σ', bs, hpost, hng, hkl, hfresh, hin⟩ := hq
   rw [hrdi] at hpost hin
   refine ⟨CallEff.of_rt_in hpost hk1.toRel (fun a ha => .inl ha) (fun a ha => .inl (outL_own h hS8 ha))
@@ -301,6 +307,20 @@ theorem start_call {Stp : MachineState → Prop} (hp : Placed code k) (h : Layou
           rw [Option.isNone_iff_eq_none.mp (unm_of_kept hk1 h1)] at this
           cases this
         · exact h1
+
+/-- **`start_call_in`** by the machine's steps. -/
+theorem start_call {Stp : MachineState → Prop} (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 proveLayoutOfLoc m0)
+    (hSl : Sl + 8 ≤ S)
+    (hlo : ∀ m, LayoutOfPre rt Sl σ0 (proveLayoutOfLoc.progLen m0).log2 (proveLayoutOfLoc.memLen m0).log2
+        (proveLayoutOfLoc.rows m0) m ∧ LayoutCalled k m0 m →
+      Eventually (step1 Host.exe) (fun st => (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+        LayoutOfPost rt Sl σ0 (proveLayoutOfLoc.progLen m0).log2 (proveLayoutOfLoc.memLen m0).log2
+          (proveLayoutOfLoc.rows m0) m st.data) ∨ Stp st) ⟨m, Kraken.label! layoutOfLabel⟩)
+    (hstop : ¬ PowLens m0 → ∀ st, AtStop st → Stp st) {st : MachineState}
+    (hA : At2 k m0 8 (OutL S σ0 m0) (fun _ _ => False) c0 (P0 m0) (startG m0) st (rtRel σ0.own)) :
+    Eventually (step1 Host.exe) (fun st2 => (∃ g, At2 k m0 8 (OutL S σ0 m0) (fun _ _ => False) cL
+      (PL rt S σ0 m0) g st2 (rtRel σ0.own)) ∨ Stp st2) st :=
+  start_call_in hp (walks_exe hp) callsIn_exe h hSl hlo (fun h _ hs => hs.mono (hstop h)) hA
 
 end
 

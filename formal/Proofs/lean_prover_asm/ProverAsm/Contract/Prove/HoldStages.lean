@@ -166,6 +166,36 @@ end
 section
 variable [Host] {rt : Runtime} {H : HoldSet} {S Sl k : Nat}
 
+/-- **`layoutOfFrag_held` for any step relation** `tr` with the stretch's two walks and its one call. -/
+theorem layoutOfFrag_held_leg {tr : MachineState → (MachineState → Prop) → Prop} (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hS : Sl + 8 ≤ S)
+    {Stp : MachineState → Prop} {m : MachineData} (hW : WalksAt tr (Layout.X64.Frag.LengthsIn m) ProverX64V3Clmul.Prove.CpuProveExecution.code k Layout.X64.Frag.jt Layout.X64.Frag.cuts Layout.X64.Frag.c0) (hW' : Walks tr ProverX64V3Clmul.Prove.CpuProveExecution.code k Layout.X64.Frag.jt Layout.X64.Frag.cuts Layout.X64.Frag.cL)
+    (hcall : CallsIn tr (Kraken.label! ProverAsm.Contract.Bus.Callees.layoutOfLabel) (Host.addrOf (k + 104)) Stp) {σ : RtState}
+    (hlo : ∀ m', LayoutOfPre (rt.hold H) Sl (σ.hold H) (proveLayoutOfLoc.progLen m).log2
+        (proveLayoutOfLoc.memLen m).log2 (proveLayoutOfLoc.rows m) m' ∧ LayoutCalled k m m' →
+      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m' ∧ rspOf st.data = rspOf m' + 8#64 ∧
+        LayoutOfPost (rt.hold H) Sl (σ.hold H) (proveLayoutOfLoc.progLen m).log2 (proveLayoutOfLoc.memLen m).log2
+          (proveLayoutOfLoc.rows m) m' st.data) ∨ Stp st) ⟨m', Kraken.label! layoutOfLabel⟩)
+    (hstop : ¬ PowLens m → ∀ st, Eventually (step1 Host.exe) AtStop st → Eventually tr Stp st)
+    (h : LayoutOfFragPre rt S σ proveLayoutOfLoc m) (hF : HeldAt H S σ m)
+    (hfr : ∀ i < 2888 + 8, ¬ H.F (off (rspOf m - BitVec.ofNat 64 8) i))
+    (hrg : ∀ r ∈ [(frameAt m 2432, 208), (frameAt m 480, 48), (reg m .r14, 16)] ++ proveLayoutOfLoc.reads m,
+      ∀ i < r.2, ¬ H.F (off r.1 i)) :
+    Eventually tr (fun st ↦
+      (st.pc = Host.addrOf (k + 118) ∧ LayoutOfFragHeldOk H rt S σ m st.data) ∨
+      (st.pc = Host.addrOf (k + 112) ∧ LayoutOfFragHeldErr H rt S σ m st.data) ∨ Stp st)
+      ⟨m, Host.addrOf (k + 69)⟩ := by
+  refine Eventually.monoR (Layout.X64.Frag.layoutOfFrag_leg hp hW hW' hcall hS (layoutOfFragPre_hold h hF hfr hrg) hlo hstop) fun st hs ↦ ?_
+  rcases hs with ⟨hpc, σ', bs, h1, hng, hth, h2, h3, h4, h5, h6, h7, h8⟩ | ⟨hpc, σ', bs, h1, hng, hth, hr⟩ | hs
+  · obtain ⟨r, rfl, h1, hH⟩ := fragRt_unhold h1 hF
+    exact .inl ⟨hpc, r, ⟨bs, h1, noGift_unhold hng hF hH, hth, h2, h3, h4, h5, fun b hb ↦ fresh_unhold (h6 b hb) hH,
+      layoutLeft_unhold h7 hF,
+      h8⟩, hH⟩
+  · obtain ⟨r, rfl, h1, hH⟩ := fragRt_unhold h1 hF
+    obtain ⟨h2, h3, h4, h5, h6, h7⟩ := hr
+    exact .inr (.inl ⟨hpc, r, ⟨bs, h1, noGift_unhold hng hF hH, hth, h2, h3, h4, fun b hb ↦ fresh_unhold (h5 b hb) hH,
+      layoutLeft_unhold h6 hF, h7⟩, hH⟩)
+  · exact .inr (.inr hs)
+
 /-- **The `layout_of` fragment holds the bytes `F`** (`layoutOfFrag_in` at `rt.hold H`): its `Ok` exit is
 `LayoutOfFragOk` at `rt` with `H` held. So is the exit on the error's path. `hlo`: `layout_of`'s contract at the
 fragment's call, with its stops in `Stp`; `hstop`: with a length that is no power of two, each stop is in `Stp`. -/
@@ -184,18 +214,8 @@ theorem layoutOfFrag_held (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.
     Eventually (step1 Host.exe) (fun st ↦
       (st.pc = Host.addrOf (k + 118) ∧ LayoutOfFragHeldOk H rt S σ m st.data) ∨
       (st.pc = Host.addrOf (k + 112) ∧ LayoutOfFragHeldErr H rt S σ m st.data) ∨ Stp st)
-      ⟨m, Host.addrOf (k + 69)⟩ := by
-  refine (layoutOfFrag_in hp hS (layoutOfFragPre_hold h hF hfr hrg) hlo hstop).mono fun st hs ↦ ?_
-  rcases hs with ⟨hpc, σ', bs, h1, hng, hth, h2, h3, h4, h5, h6, h7, h8⟩ | ⟨hpc, σ', bs, h1, hng, hth, hr⟩ | hs
-  · obtain ⟨r, rfl, h1, hH⟩ := fragRt_unhold h1 hF
-    exact .inl ⟨hpc, r, ⟨bs, h1, noGift_unhold hng hF hH, hth, h2, h3, h4, h5, fun b hb ↦ fresh_unhold (h6 b hb) hH,
-      layoutLeft_unhold h7 hF,
-      h8⟩, hH⟩
-  · obtain ⟨r, rfl, h1, hH⟩ := fragRt_unhold h1 hF
-    obtain ⟨h2, h3, h4, h5, h6, h7⟩ := hr
-    exact .inr (.inl ⟨hpc, r, ⟨bs, h1, noGift_unhold hng hF hH, hth, h2, h3, h4, fun b hb ↦ fresh_unhold (h5 b hb) hH,
-      layoutLeft_unhold h6 hF, h7⟩, hH⟩)
-  · exact .inr (.inr hs)
+      ⟨m, Host.addrOf (k + 69)⟩ :=
+  layoutOfFrag_held_leg hp hS (walks_exe hp) (walks_exe hp) callsIn_exe hlo (fun h _ hs ↦ hs.mono (hstop h)) h hF hfr hrg
 
 end
 
