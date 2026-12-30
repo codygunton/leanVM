@@ -55,6 +55,7 @@ end
 
 public section
 
+/-- The checks of the edges from the pass's start: each leaf's writes and ghosts fit the next cut. -/
 theorem start_edges : (edgeOk2 σ0 a2j d0 13 wSj.S2 Pred.limA = true ∧ (a2j.dirty ++ Pred.limA).all (covered σ0 [] a2j d0) = true) ∧
     (callOk2 σm [(.rax, 135)] [] (d0.withRet 583) dm 13 wS0.S0 limR [] [] = true ∧
       ((d0.withRet 583).dirty ++ limR ++ []).all (covered σm (exOf [(.rax, 135)] []) (d0.withRet 583) dm) = true) ∧
@@ -70,11 +71,13 @@ theorem quit_starts : (edgeOk2 [] a2j pn3 13 wSj.S0 Pred.limA = true ∧ (a2j.di
     ((d0.withRet 583).dirty ++ Pred.limA).all (covered [] [] (d0.withRet 583) pn3) = true := by
   decide +kernel
 
+/-- Checks of the leaves from the pass's start: the registers of two calls, two cuts that meet `stFree`, writes in the frame, and ghost 136 at the word that the last two leaves write. -/
 theorem start_leaves : (wS0.S0.reg .rsp = some (.ptr 0 0) ∧ wS0.S0.reg .rdi = some (.lit 32)) ∧
     wSm.S0.reg .rdi = some (.lit 8) ∧ stFree none dm.S = true ∧ stFree none d0.S = true ∧ Prep.FrLim limR ∧
     (∀ i < 8, findWrite 13 (0 + i) wSn.S0.mem = some (.var 136, i)) ∧ ∀ i < 8, findWrite 13 (0 + i) wSn.S1.mem = some (.var 136, i) := by
   decide +kernel
 
+/-- The ghosts that stay on the edges from the pass's start, and that each edge sets none below 45. -/
 theorem start_ghosts : (∀ j ∈ stGh, sv σ0 j = .var j) ∧ (∀ j ∈ stGh, sv σf j = .var j) ∧ (∀ j ∈ stGh, sv σg j = .var j) ∧
     (∀ q ∈ σ0, 45 ≤ q.1) ∧ (∀ q ∈ σf, 45 ≤ q.1) ∧ (∀ q ∈ σg, 45 ≤ q.1) ∧ (∀ j ∈ stGh, mFx j = true) ∧
     ∀ j ∈ 132 :: stGh, sv [] j = .var j := by

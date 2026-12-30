@@ -51,6 +51,7 @@ theorem FillsOn.anti : ∀ {k t : Nat} {C D : List MachineState}, D <+ C → Fil
   | _ + 1, _, _, _, hd, ⟨c, h1, h2⟩ => ⟨c, (hd.append (.refl _)).trans h1, h2.imp_right fun ⟨h3, r, h4, h5⟩ ↦
       ⟨h3, r, ((hd.append (.refl _)).append (.refl _)).trans h4, h5.imp_right fun ⟨h6, h7⟩ ↦ ⟨h6, h7.anti ((hd.append (.refl _)).append (.refl _))⟩⟩⟩
 
+/-- `FillsOn` with weaker facts at its calls, returns and stops. -/
 theorem FillsOn.map (h1 : ∀ t c, Call t c → Call' t c) (h2 : ∀ t c r, Done t c r → Done' t c r) (h3 : ∀ s, Stp s → Stp' s) :
     ∀ {k t : Nat} {C : List MachineState}, FillsOn L Call Done Stp k t C → FillsOn L Call' Done' Stp' k t C
   | 0, _, _, _ => trivial
