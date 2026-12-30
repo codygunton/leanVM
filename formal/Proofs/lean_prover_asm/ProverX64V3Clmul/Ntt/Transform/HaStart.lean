@@ -241,7 +241,9 @@ theorem Call.LateM.poolSite {X : PubSite} (h : c.LateM it σ ls m.dmem) (hX : X.
     (hr : X.regs0 c (reg m)) : PoolSite X c it ls σ m := by
   have hPR : PoolReady c.σ c.T c.pool c.wp c.cell c.sc c.m0.dmem := hp.pre.2.2.2.1
   have L := h.core
-  obtain ⟨rs, -, hwr, hsrc, -, -, -, -, hSA⟩ := hp.argRegions
+  obtain ⟨_, ts, -, hwr, hsrc, -, -, -, -, hSA⟩ := hp.argRegions
+  replace hwr := List.mem_append_left ts hwr
+  replace hsrc := List.mem_append_left ts hsrc
   refine ⟨hsp, hdf, hn, hi, hr, hT, L.rt, L.live, h.ready hp hsh hin,
     ⟨fun q hg hm => L.kept q (fun hx => hg (.inl hx)) hm, fun q hq => .inl (L.own q hq),
       fun i hi q hq => .inl (L.lines i hi q hq), L.threads,
@@ -336,7 +338,7 @@ theorem Call.OverAt.start (hk : NativeRustcX64.Placed AdditiveNttF64Transform.co
   obtain ⟨-, ⟨nwW, mpW⟩, -, -, -, nwT, -⟩ := hall
   have aFW : Apart c.fbase 632 (reg c.m0 .rdx) 33 := aFW
   have aFT : Apart c.fbase 632 (addrOf topologyLabel) 20 := aFT
-  obtain ⟨_, -, -, -, hrdx, hwin, -⟩ := hp.argRegions
+  obtain ⟨_, _, -, -, -, hrdx, hwin, -⟩ := hp.argRegions
   rw [hrdx] at aFW nwW mpW
   obtain ⟨w0, w8, -, w24, -, -, -, -⟩ := id hwin
   have hN63 : c.a.N ≤ 63 := by

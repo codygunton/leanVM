@@ -13,8 +13,8 @@ import ProverAsm.Heavy
 - `linkedFacts_of_ok`: `LinkedFacts I J`, the facts on linked addresses that the run of Prove takes;
 - `layoutSecs_of_ok`: the body of `LayoutSecs`.
 
-**`CommitLink` is not in it.** It asks that the shuffle tables of `run_layers` are apart, which is false where the linker
-merged them (`commitLink_not`). A caller takes it as a premise of its own, until `CommitPre` is decided.
+**`CommitLink` is not in it.** Its tables may share bytes, as where the linker merged equal ones. A caller takes it as a
+premise of its own; `commitLink_of_cover` (`LinkedCommit.lean`) gives its body.
 
 The check reads the sections once into lists of numbers: the address of each label (`labelTab`), the sections that begin
 with a label (`headTab`), and the bytes of the sections of a kind (`pickTab`). The read-only objects are in the sections

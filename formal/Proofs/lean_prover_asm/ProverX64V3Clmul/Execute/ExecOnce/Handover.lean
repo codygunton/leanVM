@@ -16,8 +16,7 @@ import ProverAsm.Heavy
 - **`CommitReady.commitPre`**, `RunOut.commitPre`: so a path of `prove_run` that is not at a stop and has no error of the input has a state at 2658 with `CommitPre`.
   `CommitReady.commitPre` has it for the stack that the model builds; `RunOut.commitPre` only for some stack `msg`;
 
-**The premise `CommitLink` is false for a file whose linker gave two equal tables one address** (`commitLink_not`), and `CommitPre` is false there for every state (`commitPre_not`). Then the theorems with
-`CommitLink` say nothing. `lateState`, `oodStart` and `imageSource` do not have it.
+The premise `CommitLink` lets two tables share bytes, as where the linker gave equal tables one address. `lateState`, `oodStart` and `imageSource` do not have it.
 
 The commitment starts later, at 3267 (`proveCommitLoc`). `startLoc` is its place of the arguments at 2658. The way between is not here.
 -/

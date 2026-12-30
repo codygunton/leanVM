@@ -140,6 +140,7 @@ theorem commitPre_quiet (a : Quiet rt S σ slots pv m σ' m') (hsl : SlotsOk slo
     {L L' : MachineData → Prop} (h : CommitPre rt S σ T pool wp cell sc (locWith L) msg m)
     (e : OodStart S σ T pool wp cell sc msg m) (hdf : m'.df = false) (hL : L' m') :
     CommitPre rt S σ' T pool wp cell sc (locWith L') msg m' := by
+  have hent := fun r hr => h.regionEntry (r := r) hr
   obtain ⟨-, hal, hF, hRt, hP, -, htab, hvt, hcl, hrc, hks, hlen, hN6, hρ, hNρ, hnL, hreg, hres, hfrm, hfa, hscr, hpan,
     hrod, hhole⟩ := h
   have hstk := hRt.1
@@ -185,7 +186,7 @@ theorem commitPre_quiet (a : Quiet rt S σ slots pv m σ' m') (hsl : SlotsOk slo
     · exact List.mem_append_right _ hr
   have hro : ∀ r ∈ commitRo, ∀ i < r.2,
       m'.dmem.get? (r.1 + BitVec.ofNat 64 i) = m.dmem.get? (r.1 + BitVec.ofNat 64 i) := fun r hr i hi => by
-    obtain ⟨h1, h2, -⟩ := hreg.1 r (hinR r hr)
+    obtain ⟨h1, h2, -⟩ := hent r (hinR r hr)
     exact a.reg hstk hS hnw hsl.1 h1 (hrodR r hr).2 h2 (hrodR r hr).1 hi
   -- the message
   have hmsgM : Mapped m.dmem ((locWith L).msg m) (8 * msg.length) := by
@@ -251,12 +252,12 @@ theorem commitPre_quiet (a : Quiet rt S σ slots pv m σ' m') (hsl : SlotsOk slo
   · rw [hlogN, hrate]; exact hNρ
   · rw [hlogN]; exact hnL
   · rw [hmsg, hresE]
-    refine ⟨fun r hr => ?_, hreg.2⟩
-    obtain ⟨h1, h2, h3⟩ := hreg.1 r hr
-    exact ⟨hO h1, fun i hi => (a.byte ⟨hmapR r hr i hi, h2 i hi⟩).1.2, h3⟩
+    refine hreg.of_entry fun r hr => ?_
+    obtain ⟨h1, h2, h3⟩ := hreg.entry hr
+    exact ⟨hO h1, fun i hi => (a.byte ⟨hmapR r (mem_tables_mid hr) i hi, h2 i hi⟩).1.2, h3⟩
   · rw [hresE]
     refine fun r hr i hi => (a.byte ⟨hres r hr i hi, ?_⟩).1.1
-    exact (hreg.1 r (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+    exact (hent r (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
       (List.mem_cons_of_mem _ hr))))).2.1 i hi
   · rw [hfrE]
     exact fun r hr i hi => (a.byte (hfin r hr i hi)).1.1

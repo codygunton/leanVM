@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Transform.Cuts
 public import ProverAsm.Commit.X64.Mem
+public import ProverAsm.Commit.X64.RegionsRo
 public import ProverAsm.Runtime.Fragment
 public import ProverAsm.Bus.X64.Kit
 public import ProverX64V3Clmul.Runtime.Join
@@ -103,6 +104,34 @@ end
 section
 variable [Kraken.Labels]
 
+/-! ## The precondition's regions -/
+
+/-- **A region apart from the others**: from the ones before it, from the ones after it and from the tables. -/
+theorem regionsRo_split {σ : RtState} {m : MachineData} {S : Nat} {rs ts A B : List (BitVec 64 × Nat)}
+    {w : BitVec 64 × Nat} (h : RegionsRo σ m S rs ts) (e : rs = A ++ w :: B) :
+    (∀ x ∈ A, Apart x.1 x.2 w.1 w.2) ∧ ∀ x ∈ B ++ ts, Apart w.1 w.2 x.1 x.2 := by
+  subst e
+  obtain ⟨-, h2, h3⟩ := List.pairwise_append.mp h.pw
+  refine ⟨fun x hx => h3 x hx w List.mem_cons_self, fun x hx => ?_⟩
+  rcases List.mem_append.mp hx with hx | hx
+  · exact (List.pairwise_cons.mp h2).1 x hx
+  · exact h.cross' (List.mem_append_right _ List.mem_cons_self) hx
+
+/-- **The window's words** are apart from the result and the window's header, and from the source, the message, the
+table's regions and the read-only tables. -/
+theorem window_split {σ : RtState} {m : MachineData} {S : Nat} {a : TransformArgs} {res ntt ev tb : BitVec 64}
+    {ts : List (BitVec 64 × Nat)} (h : RegionsRo σ m S (a.regions res ntt ev tb) ts) :
+    (∀ x ∈ [(res, 48), (a.win, windowBytes)], Apart x.1 x.2 a.w (8 * (a.windowRows * a.numNtts))) ∧
+      ∀ x ∈ (a.src, 32) :: ((a.msgPtr, 8 * a.msg.length) :: (nttRegions ntt ev tb a.N ++ ts)),
+        Apart a.w (8 * (a.windowRows * a.numNtts)) x.1 x.2 := by
+  have e : a.regions res ntt ev tb = [(res, 48), (a.win, windowBytes)] ++
+      (a.w, 8 * (a.windowRows * a.numNtts)) :: ((a.src, 32) :: ((a.msgPtr, 8 * a.msg.length) ::
+        nttRegions ntt ev tb a.N)) := by
+    simp only [TransformArgs.regions, List.cons_append, List.nil_append]
+  obtain ⟨h1, h2⟩ := regionsRo_split h e
+  refine ⟨h1, fun x hx => h2 x ?_⟩
+  rwa [List.cons_append, List.cons_append]
+
 /-! ## The precondition's parts -/
 
 namespace Pre
@@ -128,7 +157,7 @@ theorem args : ∃ ev tb, NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N ∧
     UsizeAt c.m0.dmem (off c.a.src 16) c.a.msg.length ∧ UsizeAt c.m0.dmem (off c.a.src 24) c.a.nLanes ∧
     c.a.msg.length = c.a.nLanes * 2 ^ (c.a.N - c.a.start) ∧ 0 < c.a.nLanes ∧
     Mapped c.m0.dmem (off (rspOf c.m0) 8) 8 ∧ Mapped c.m0.dmem (reg c.m0 .rdi) 48 ∧
-    Regions c.σ c.m0 c.S (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables) ∧
+    RegionsRo c.σ c.m0 c.S (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb) (tableRegions transformTables) ∧
     SharedApart c.σ c.S c.pool c.wp c.T c.cell c.sc
       (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables) c.m0 := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, hntt, hrdx, hwin, hrcx, -, hsN, hN63, -, -, -, hr8, h0, h8, h16,
@@ -175,7 +204,7 @@ theorem Pre.entry_facts (h : Pre c) :
       (reg c.m0 .rsi, 48), (reg c.m0 .r8, 32), (reg c.m0 .rdi, 48), (addrOf topologyLabel, 20)]
     (∀ x ∈ rs, NoWrap x.1 x.2 ∧ Mapped c.m0.dmem x.1 x.2) ∧ rs.Pairwise fun x y => Apart x.1 x.2 y.1 y.2 := by
   intro rs
-  obtain ⟨ev, tb, hntt, hrdx, hwin, -, -, -, hr8, h0, h8, h16, h24, -, -, -, hmapres, ⟨hall, hpw⟩, hSA⟩ := h.args
+  obtain ⟨ev, tb, hntt, hrdx, hwin, -, -, -, hr8, h0, h8, h16, h24, -, -, -, hmapres, hR, hSA⟩ := h.args
   obtain ⟨hS0, hS1, hSm⟩ := h.stackOk
   have hst := h.stack
   have hf : fsz = 624 := rfl
@@ -183,7 +212,7 @@ theorem Pre.entry_facts (h : Pre c) :
     ProverAsm.Commit.X64.toNat_sub_ofNat hS0
   have hfr : (rspOf c.m0 - BitVec.ofNat 64 fsz).toNat = (rspOf c.m0).toNat - fsz :=
     ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
-  -- the arguments' regions among `Regions`'
+  -- the arguments' regions among the precondition's
   have mem : ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb,
       r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables := fun _ hr =>
     List.mem_append_left _ hr
@@ -195,13 +224,13 @@ theorem Pre.entry_facts (h : Pre c) :
     simp [TransformArgs.regions, hr8]
   have mntt : (reg c.m0 .rsi, nttBytes) ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb := by
     simp [TransformArgs.regions, nttRegions]
-  have ores := hall _ (mem _ mres)
-  have owin := hall _ (mem _ mwin)
-  have osrc := hall _ (mem _ msrc)
-  have ontt := hall _ (mem _ mntt)
+  have ores := hR.entry (mem _ mres)
+  have owin := hR.entry (mem _ mwin)
+  have osrc := hR.entry (mem _ msrc)
+  have ontt := hR.entry (mem _ mntt)
   -- the four arguments' regions, pairwise apart
   have hA : (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb).Pairwise fun x y => Apart x.1 x.2 y.1 y.2 :=
-    (List.pairwise_append.mp hpw).1
+    hR.pw
   have h4 : [(reg c.m0 .rdi, 48), (reg c.m0 .rdx, windowBytes), (reg c.m0 .r8, 32), (reg c.m0 .rsi, nttBytes)].Pairwise
       fun x y => Apart x.1 x.2 y.1 y.2 := by
     refine hA.sublist ?_

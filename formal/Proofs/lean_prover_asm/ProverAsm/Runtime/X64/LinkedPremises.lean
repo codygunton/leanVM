@@ -17,8 +17,8 @@ Each conclusion is the body of a premise, on the host `mkX64HostExt spec lay X h
 | `layoutSecs_of_layout` | `LayoutSecs` |
 | `commitLink_of_layout` | `CommitLink`; `regions_apart` gives `BuildLink`, `span_noWrap` the two `NoWrap`s of `ProveLink` |
 
-**Where the linker merged the shuffle tables of `run_layers`** (`.LCPI635_0`, `.LCPI636_0`), `CommitLink` is false
-(`commitLink_not`), and so is the precondition of `commit_keeping` itself (`commitPre_not`).
+`CommitLink` lets two tables share bytes, so it can hold where the linker merged equal tables. Here each object is in a
+section of its own; `LinkedCommit.lean` has the form for merged tables.
 
 `table_bytes`: an accepted file has the bytes of each read-only table at the table's address.
 -/
@@ -39,82 +39,59 @@ structure ObjectNames (I J : Image) : Prop where
   gotOff : ∀ r ∈ roRg J, ∀ g ∈ gotRg (I.got ++ I.weak), r.1 ≠ g.1
   tls : ∀ r ∈ tlsRg I, ∀ g ∈ roRg J, r.1 ≠ g.1
 
-/-- The regions of `CommitLink`, by name. -/
-def commitNames : List (Label × Nat) :=
-  commitTables.map (fun t ↦ (t.1, t.2.length)) ++ dispatchVtables (commitVtables ++ transformVtables) ++
-    [(ProverAsm.Statement.Keccak.rcLabel, 192)] ++ [(startVtableLabel, 32), (handleVtableLabel, 40)]
+/-- The commitment's tables, by name. -/
+def commitTabNames : List (Label × Nat) := commitTables.map fun t ↦ (t.1, t.2.length)
+
+/-- The other regions of `CommitLink`, by name: the jobs' vtables, the round constants, a thread's two vtables. -/
+def commitRoNames : List (Label × Nat) :=
+  dispatchVtables (commitVtables ++ transformVtables) ++ [(ProverAsm.Statement.Keccak.rcLabel, 192)] ++
+    [(startVtableLabel, 32), (handleVtableLabel, 40)]
 
 /-- The body of `CommitLink`. -/
 def CommitApart [Kraken.Labels] : Prop :=
-  (((tableRegions commitTables ++ vtableRegions (dispatchVtables (commitVtables ++ transformVtables))) ++
-      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]) ++
-    [(addrOf startVtableLabel, 32), (addrOf handleVtableLabel, 40)] : List (BitVec 64 × Nat)).Pairwise
-      fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1 r'.2
+  let ro : List (BitVec 64 × Nat) := vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
+    [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++
+    [(addrOf startVtableLabel, 32), (addrOf handleVtableLabel, 40)]
+  ro.Pairwise (fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1 r'.2) ∧
+    ∀ t ∈ tableRegions commitTables, ∀ r ∈ ro, Apart t.1 t.2 r.1 r.2
 
 end
 
 public section
 
-/-! ## Merged tables -/
-
-section
-variable [Kraken.Labels]
-
-omit [Kraken.Labels] in
-private theorem shuffles_sub : [(".LCPI635_0", layersShuffleBytes), (".LCPI636_0", layersShuffleBytes)].Sublist
-    commitTables := by
-  refine .trans ?_ (List.sublist_append_right standardTables transformTables)
-  refine .trans ?_ (List.sublist_append_left runLayersTables _)
-  refine .trans ?_ (List.sublist_append_right twiddleTables _)
-  exact .cons_cons _ (.cons_cons _ (List.nil_sublist _))
-
-private theorem tables_not (he : addrOf ".LCPI635_0" = addrOf ".LCPI636_0") :
-    ¬ (tableRegions commitTables).Pairwise fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1 r'.2 := fun h ↦ by
-  have hp := h.sublist (shuffles_sub.map fun t ↦ ((Kraken.label! t.1).toBitVec, t.2.length))
-  have ha := (List.pairwise_cons.mp hp).1 _ List.mem_cons_self
-  have h0 : 0 < layersShuffleBytes.length := by decide +kernel
-  change (addrOf ".LCPI635_0").toNat + layersShuffleBytes.length ≤ (addrOf ".LCPI636_0").toNat ∨
-    (addrOf ".LCPI636_0").toNat + layersShuffleBytes.length ≤ (addrOf ".LCPI635_0").toNat at ha
-  rw [he] at ha
-  omega
-
-/-- **`CommitLink` is false where the linker merged two shuffle tables.** -/
-theorem commitLink_not (he : addrOf ".LCPI635_0" = addrOf ".LCPI636_0") : ¬ CommitApart := fun h ↦
-  tables_not he (List.pairwise_append.mp (List.pairwise_append.mp (List.pairwise_append.mp h).1).1).1
-
-/-- **So is the precondition of `commit_keeping`**, for every state. -/
-theorem commitPre_not (he : addrOf ".LCPI635_0" = addrOf ".LCPI636_0") {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat}
-    {pool wp cell : BitVec 64} {sc : Scratches} {loc : CommitLoc} {msg : List _}
-    {m : MachineData} : ¬ CommitPre rt S σ T pool wp cell sc loc msg m := fun h ↦ by
-  unfold CommitPre at h
-  dsimp only at h
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hr, -⟩ := h
-  have h1 := (List.pairwise_append.mp (List.pairwise_append.mp hr.2).1).1
-  exact tables_not he (List.pairwise_append.mp h1).2.1
-
-end
-
 /-! ## From the layout -/
 
 variable {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)}
 
-/-- **The body of `CommitLink`**: each of its objects is in a section of its own. -/
+/-- `CommitApart` on the lists of names. -/
+theorem commitApart_of_names [Kraken.Labels]
+    (h1 : (commitRoNames.map fun p ↦ (addrOf p.1, p.2)).Pairwise fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1 r'.2)
+    (h2 : ∀ t ∈ commitTabNames.map (fun p ↦ (addrOf p.1, p.2)), ∀ r ∈ commitRoNames.map (fun p ↦ (addrOf p.1, p.2)),
+      Apart t.1 t.2 r.1 r.2) : CommitApart := by
+  have e : (vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
+      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++
+      [(addrOf startVtableLabel, 32), (addrOf handleVtableLabel, 40)] : List (BitVec 64 × Nat)) =
+      commitRoNames.map fun p ↦ (addrOf p.1, p.2) := by
+    simp only [commitRoNames, vtableRegions, List.map_append]
+    rfl
+  have e' : tableRegions commitTables = commitTabNames.map fun p ↦ (addrOf p.1, p.2) := by
+    simp only [commitTabNames, tableRegions, List.map_map]
+    rfl
+  unfold CommitApart
+  dsimp only
+  rw [e, e']
+  exact ⟨h1, h2⟩
+
+/-- **The body of `CommitLink`**: each of its objects is in a section of its own. `commitLink_of_cover`
+(`LinkedCommit.lean`) is for tables that the linker merged. -/
 theorem commitLink_of_layout (hX : lay.structuralOkExt spec X = true)
-    (hs : ∀ p ∈ commitNames, Span spec lay X p.1 p.2) :
+    (hs : ∀ p ∈ commitTabNames ++ commitRoNames, Span spec lay X p.1 p.2) :
     letI : Host := mkX64HostExt spec lay X hX
     CommitApart := by
   letI : Host := mkX64HostExt spec lay X hX
-  have hn : (commitNames.map Prod.fst).Nodup := by decide +kernel
-  have h := regions_pairwise hX hs hn
-  unfold CommitApart
-  have e : (((tableRegions commitTables ++ vtableRegions (dispatchVtables (commitVtables ++ transformVtables))) ++
-      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]) ++
-      [(addrOf startVtableLabel, 32), (addrOf handleVtableLabel, 40)] : List (BitVec 64 × Nat)) =
-      commitNames.map fun p ↦ (addrOf p.1, p.2) := by
-    simp only [commitNames, tableRegions, vtableRegions, List.map_append, List.map_map]
-    rfl
-  rw [e]
-  exact h
+  have ht : ∀ p ∈ commitTabNames, Span spec lay X p.1 p.2 := fun p hp ↦ hs p (List.mem_append_left _ hp)
+  have hr : ∀ p ∈ commitRoNames, Span spec lay X p.1 p.2 := fun p hp ↦ hs p (List.mem_append_right _ hp)
+  exact commitApart_of_names (regions_pairwise hX hr (by decide +kernel)) (regions_apart hX ht hr (by decide +kernel))
 
 /-- **The body of `ExecLink`**, for std's path error `p` and `TABLE` `t`. The two addresses are premises on the layout's
 numbers. -/
@@ -254,8 +231,6 @@ theorem table_bytes {bs : ByteArray} (hok : verifyX64Elf spec bs lay = .ok ()) :
 
 end
 
-#guard_axioms commitLink_not
-#guard_axioms commitPre_not
 #guard_axioms commitLink_of_layout
 #guard_axioms execLink_of_layout
 #guard_axioms layoutSecs_of_layout

@@ -17,7 +17,8 @@ call share their arguments:
   frame's slots it writes, what code that dispatches may write and what was not data memory;
 - `rodata_same`, `tablesAt_leaf`: the message, the tables, the vtables and the round constants keep their bytes,
   so a callee finds its tables (`TablesAt`) at a call;
-- `regions_slot`: a frame slot and some of the start's read-only regions are a callee's `Regions`;
+- `regionsRo_slot`, `regions_slot`: a frame slot, some of the start's vtables and round constants and some of its
+  tables are a callee's `RegionsRo` (the tables may share bytes), and without tables its `Regions`;
 - `call_eff`: a call into the runtime entered at the frame's base, whose gift lies in the callee's ranges of the
   frame, is a `CallEff` (`CallEff.of_rt_in`) with the fragment's outer memory `OutK`.
 -/
@@ -100,7 +101,7 @@ theorem rodata_same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     (hm : (m0.dmem.get? (r.1 + BitVec.ofNat 64 i)).isSome) :
     d.dmem.get? (r.1 + BitVec.ofNat 64 i) = m0.dmem.get? (r.1 + BitVec.ofNat 64 i) := by
   have hstk : StackOk m0 S := h.2.2.2.1.1
-  obtain ⟨-, -, hF, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -, -, -, hsp, -⟩ := id h
+  obtain ⟨-, -, hF, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hsp, -⟩ := id h
   have hrs : r ∈ (proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
       ProverAsm.Statement.tableRegions commitTables ++
       ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
@@ -108,7 +109,7 @@ theorem rodata_same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     rcases hr with rfl | hr
     · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self))
     · exact roK_rs hr
-  obtain ⟨⟨hnw, hap⟩, hno, -⟩ := hreg r hrs
+  obtain ⟨⟨hnw, hap⟩, hno, -⟩ := h.regionEntry hrs
   have hin : InRange r.1 r.2 (r.1 + BitVec.ofNat 64 i) := ProverAsm.Runtime.inRange_add (a := r.1) hi
   have hrsI : InRegions ((proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
       ProverAsm.Statement.tableRegions commitTables ++
@@ -166,43 +167,65 @@ theorem tablesAt_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     exact hmap i hi
   · exact (OffStack.callee h.2.2.2.1.1 hSr hd ⟨hnw, hap⟩).2
 
-/-- **A frame slot and read-only regions are a callee's `Regions`**: the slot `o` of `n` bytes of the frame and
-regions of the start's tables and round constants, mapped at the start, for a callee entered at the frame's base
-with `Sr + 8 ≤ S` bytes, at a runtime state `σ` that owns only what the start's owned or what was not data memory
-then. -/
-theorem regions_slot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
+/-- **A frame slot and read-only regions are a callee's `RegionsRo`**: the slot `o` of `n` bytes of the frame with
+some of the start's vtables and round constants `rs`, and some of its tables `ts` (two may share bytes), each mapped
+at the start and of some bytes, for a callee entered at the frame's base with `Sr + 8 ≤ S` bytes, at a runtime state
+`σ` that owns only what the start's owned or what was not data memory then. -/
+theorem regionsRo_slot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     {σ : RtState} (hσ : ∀ a, σ.own a → σ0.own a ∨ Unm m0 a) {d : MachineData}
     (hd : rspOf d = Fragment.fragBase m0) {o n : Nat} (hfr : (frameAt m0 o, n) ∈ proveCommitLoc.frame m0)
-    (hn : 0 < n) (hon : o + n ≤ 2888) {rs : List (BitVec 64 × Nat)}
-    (hrs : rs.Sublist roK)
-    (hmap : ∀ r ∈ rs, Mapped m0.dmem r.1 r.2) (hpos : ∀ r ∈ rs, 0 < r.2) :
-    Regions σ d Sr ((frameAt m0 o, n) :: rs) := by
+    (hn : 0 < n) (hon : o + n ≤ 2888) {rs ts : List (BitVec 64 × Nat)}
+    (hrs : rs.Sublist roW) (hts : ∀ t ∈ ts, t ∈ ProverAsm.Statement.tableRegions commitTables)
+    (hmap : ∀ r ∈ rs ++ ts, Mapped m0.dmem r.1 r.2) (hpos : ∀ r ∈ rs ++ ts, 0 < r.2) :
+    RegionsRo σ d Sr ((frameAt m0 o, n) :: rs) ts := by
   have hF := h.2.2.1
   have hstk : StackOk m0 S := h.2.2.2.1.1
   have hS8 : 8 ≤ S := by omega
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, hpw⟩, -, -, hap, -⟩ := id h
-  have hsub : rs.Sublist ((proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hap, -⟩ := id h
+  have hR := h.regionsRo
+  have hsub : ∀ r ∈ rs ++ ts, r ∈ (proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
       ProverAsm.Statement.tableRegions commitTables ++
       ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
-      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]) := by
-    simp only [roK, List.append_assoc] at hrs ⊢
-    exact hrs.trans (List.sublist_append_right _ _)
+      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] := fun r hr =>
+    (List.mem_append.mp hr).elim
+      (fun hr => roK_rs (by rw [roK, List.append_assoc]; exact List.mem_append_right _ (hrs.subset hr)))
+      fun hr => roK_rs (List.mem_append_left _ (List.mem_append_left _ (hts r hr)))
   have hslot : ∀ x, InRange (frameAt m0 o) n x → Fragment.InFrag m0 2888 x := fun x hx => hF.inFrag_slot hon hx
   have hoff := hF.offStack hstk hSr hd hn hon
-  refine ⟨fun r hr => ?_, List.pairwise_cons.mpr ⟨fun r hr => ?_, hpw.sublist hsub⟩⟩
-  · rcases List.mem_cons.mp hr with rfl | hr
-    · exact ⟨hoff, fun i hi => hF.not_own hstk hS8 (X := fun _ => False) (fun _ h => h.elim)
-        (fun a h => (hσ a h).elim .inl fun u => .inr (.inl u)) (hslot _ (Runtime.inRange_add hi)),
-        GotApart.sub hF.gotApart hslot⟩
-    · obtain ⟨hos, hno, hgot⟩ := hreg r (hsub.subset hr)
+  -- a region of the start's, at the callee, and apart from the slot
+  have item : ∀ r ∈ rs ++ ts, OffStack d Sr r.1 r.2 ∧ (∀ i < r.2, ¬ σ.own (off r.1 i)) ∧ GotApart r.1 r.2 :=
+    fun r hr => by
+      obtain ⟨hos, hno, hgot⟩ := h.regionEntry (hsub r hr)
       refine ⟨hos.callee hstk hSr hd, fun i hi ho => (hσ _ ho).elim (hno i hi) fun u => ?_, hgot⟩
       have := hmap r hr i hi
       unfold Unm at u
       rw [Option.isNone_iff_eq_none.mp u] at this
       cases this
-  · obtain ⟨hos, -, -⟩ := hreg r (hsub.subset hr)
-    exact Fragment.apart_of_disjoint hn (hpos r hr) hoff.1 hos.1 fun p h1 h2 =>
-      hap p ⟨_, hfr, h1⟩ ⟨_, hsub.subset hr, h2⟩
+  have hapS : ∀ r ∈ rs ++ ts, Apart (frameAt m0 o) n r.1 r.2 := fun r hr =>
+    Fragment.apart_of_disjoint hn (hpos r hr) hoff.1 (h.regionEntry (hsub r hr)).1.1 fun p h1 h2 =>
+      hap p ⟨_, hfr, h1⟩ ⟨_, hsub r hr, h2⟩
+  refine ⟨⟨fun r hr => ?_, List.pairwise_cons.mpr ⟨fun r hr => hapS r (List.mem_append_left _ hr),
+    (List.pairwise_append.mp hR.pw).2.1.sublist hrs⟩⟩, fun t ht => item t (List.mem_append_right _ ht),
+    fun t ht r hr => ?_⟩
+  · rcases List.mem_cons.mp hr with rfl | hr
+    · exact ⟨hoff, fun i hi => hF.not_own hstk hS8 (X := fun _ => False) (fun _ h => h.elim)
+        (fun a h => (hσ a h).elim .inl fun u => .inr (.inl u)) (hslot _ (Runtime.inRange_add hi)),
+        GotApart.sub hF.gotApart hslot⟩
+    · exact item r (List.mem_append_left _ hr)
+  · rcases List.mem_cons.mp hr with rfl | hr
+    · exact ProverAsm.Commit.X64.Apart.symm (hapS t (List.mem_append_right _ ht))
+    · exact hR.cross (hts t ht) (List.mem_append_right _ (hrs.subset hr))
+
+/-- **A frame slot and some of the start's vtables and round constants are a callee's `Regions`** (`regionsRo_slot`
+without tables). -/
+theorem regions_slot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
+    {σ : RtState} (hσ : ∀ a, σ.own a → σ0.own a ∨ Unm m0 a) {d : MachineData}
+    (hd : rspOf d = Fragment.fragBase m0) {o n : Nat} (hfr : (frameAt m0 o, n) ∈ proveCommitLoc.frame m0)
+    (hn : 0 < n) (hon : o + n ≤ 2888) {rs : List (BitVec 64 × Nat)} (hrs : rs.Sublist roW)
+    (hmap : ∀ r ∈ rs, Mapped m0.dmem r.1 r.2) (hpos : ∀ r ∈ rs, 0 < r.2) :
+    Regions σ d Sr ((frameAt m0 o, n) :: rs) :=
+  (regionsRo_slot (ts := []) h hSr hσ hd hfr hn hon hrs (fun _ ht => absurd ht List.not_mem_nil)
+    (by rwa [List.append_nil]) (by rwa [List.append_nil])).regions
 
 omit [Host] in
 /-- A region's base is the environment's `base`. -/

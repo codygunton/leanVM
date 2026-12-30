@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Rows.DeepArm
+public import ProverAsm.Commit.X64.RegionsRo
 
 /-!
 # The job of `rows` for a codeword kept before its deep layers: its words in memory
@@ -64,12 +65,12 @@ variable [Host] {k : Nat} {rt : Runtime} {S N start deep n : Nat} {σ0 : RtState
 /-- **The table and the read-only tables are the function's to read.** -/
 theorem table_mine (hC : Ctx 608 S [] σ0 m0) (hN : NttAt m0.dmem (reg m0 .rsi) ev tb N)
     (ht : ProverAsm.Statement.TablesAt m0 S runLayersTables)
-    (hr : Regions σ0 m0 S
-      (rowsRegions m0 msg.length ps.length ev tb N ++ ProverAsm.Statement.tableRegions runLayersTables)) :
+    (hr : RegionsRo σ0 m0 S
+      (rowsRegions m0 msg.length ps.length ev tb N) (ProverAsm.Statement.tableRegions runLayersTables)) :
     (∀ r ∈ nttRegions (reg m0 .rsi) ev tb N, ∀ i < r.2, Mine [] σ0 S m0 (r.1 + BitVec.ofNat 64 i)) ∧
     ∀ t ∈ runLayersTables, ∀ i < t.2.length, Mine [] σ0 S m0 (addrOf t.1 + BitVec.ofNat 64 i) := by
   refine ⟨fun r hr' i hi => ?_, fun t ht' i hi => ?_⟩
-  · obtain ⟨h1, h2, -⟩ := hr.1 r (List.mem_append_left _ (List.mem_append_right _ hr'))
+  · obtain ⟨h1, h2, -⟩ := hr.entry (r := r) (List.mem_append_left _ (List.mem_append_right _ hr'))
     refine mine_of_region hC (fun j hj => ?_) h1 h2 (fun _ _ => not_inRegions_nil) hi
     have hks : ∀ {a : BitVec 64} {l : List K}, KsAt m0.dmem a l → ∀ j < 8 * l.length,
         (m0.dmem.get? (a + BitVec.ofNat 64 j)).isSome := fun {a l} h j hj => by
@@ -83,7 +84,8 @@ theorem table_mine (hC : Ctx 608 S [] σ0 m0) (hN : NttAt m0.dmem (reg m0 .rsi) 
       have : j < tableBytes * N := hj
       unfold tableBytes at this
       omega
-  · obtain ⟨h1, h2, -⟩ := hr.1 (addrOf t.1, t.2.length) (List.mem_append_right _ (List.mem_map.mpr ⟨t, ht', rfl⟩))
+  · obtain ⟨h1, h2, -⟩ := hr.entry (r := (addrOf t.1, t.2.length))
+      (List.mem_append_right _ (List.mem_map.mpr ⟨t, ht', rfl⟩))
     refine mine_of_region hC (fun j hj => ?_) h1 h2 (fun _ _ => not_inRegions_nil) hi
     have h := (ht t ht').1.1 j hj
     show (m0.dmem.get? ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 j)).isSome
@@ -92,8 +94,8 @@ theorem table_mine (hC : Ctx 608 S [] σ0 m0) (hN : NttAt m0.dmem (reg m0 .rsi) 
 /-- **The job's words at 1386.** -/
 theorem deepJob_words (hS : 608 ≤ S) (hW : Before rt S σ0 N start deep n lane ps xs w m0)
     (hN : NttAt m0.dmem (reg m0 .rsi) ev tb N) (ht : ProverAsm.Statement.TablesAt m0 S runLayersTables)
-    (hr : Regions σ0 m0 S
-      (rowsRegions m0 msg.length ps.length ev tb N ++ ProverAsm.Statement.tableRegions runLayersTables))
+    (hr : RegionsRo σ0 m0 S
+      (rowsRegions m0 msg.length ps.length ev tb N) (ProverAsm.Statement.tableRegions runLayersTables))
     (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) dq (AtDn rt σ0 m0 N deep n ps cap parts) g st1 (rtRel σ0.own))
     (hshape : (deepJob m0 N deep n ps xs w ev tb (g 40) (g 24) (g 41) parts).Shape) :
     (deepJob m0 N deep n ps xs w ev tb (g 40) (g 24) (g 41) parts).Words st1.data.dmem := by

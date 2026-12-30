@@ -58,8 +58,8 @@ theorem Pre.laneOk (hp : Pre c) (hrl : ReadsLanes c.T c.a.N c.a.numNtts c.a.star
     rw [po_add (by omega)]
     omega
   exact ⟨hmsg, hrl.2.1, hp.num_pos, hp.lanes_le, hnl0, hlen, Call.eight_le_step hrl, h63, hdom, hal,
-    (hR.1 (c.a.win, windowBytes) (by simp [TransformArgs.regions])).1.1, hbase,
-    (hR.1 (reg c.m0 .rsi, nttBytes) (by simp [TransformArgs.regions, nttRegions])).1.1,
+    (hR.entry (r := (c.a.win, windowBytes)) (by simp [TransformArgs.regions])).1.1, hbase,
+    (hR.entry (r := (reg c.m0 .rsi, nttBytes)) (by simp [TransformArgs.regions, nttRegions])).1.1,
     fun t ht => ⟨(htab t ht).2.2.1, (htab t ht).1.2⟩⟩
 
 /-- **`transform`'s first gathered pass on the pool**, from directive 619 to the end of the wait. -/
