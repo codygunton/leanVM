@@ -30,8 +30,9 @@ variable [Host] {E : RunCfg} {k : Nat} {r : RC} {c : Nat} {D : List (Nat × Nat 
 
 namespace RC
 
-/-- **The piece's bytes are the run's**, from the handler's entry. -/
-theorem Pre.hin (P : r.Pre) (hI : HIn E r.c.toHCtx) (hr : SegMem.SameRanges r.c.s r.s) : HIn E r.ctx := hI.of_segStep P.op.toPieceCore P.step hr
+/-- **What the piece takes of the run**, from the handler's entry; `hroom`: the segment's lists have room. -/
+theorem Pre.hin (P : r.Pre) (hI : HIn E r.c.toHCtx) (hr : SegMem.SameRanges r.c.s r.s) (hroom : Room E r.s 1 1) : HIn E r.ctx :=
+  hI.of_segStep P.op.toPieceCore P.step hr hroom
 
 /-- A cut without a region of its own. -/
 theorem At.cut0 (hR : E.Ok) (hI : HIn E r.ctx) {B : Cut2} {Q : (Nat → BitVec 64) → MachineData → Prop} (hA : r.At k B Q g st) (hrs : B.rs = rs0 ++ []) (h2 : 2 ∈ B.ro) :

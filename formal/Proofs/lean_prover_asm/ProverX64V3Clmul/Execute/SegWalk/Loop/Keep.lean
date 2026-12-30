@@ -40,6 +40,8 @@ structure CallIn [Kraken.Labels] (E : RunCfg) (c : Ctx) (a : Start) : Prop where
   /-- The start's own cells lie in the pages (`SegWalkPre.ownPaged`). -/
   paged : ∀ k, segOwn a.x0.2.2.1 k = true → k < pageCells * c.n
   model : WalkModel c.plan c.stop a.x0
+  /-- Each state of the walk has room for its step, if the run needs it. -/
+  room : AnyStop E ∨ ProverAsm.Model.Segments.WalkRoom c.plan a.x0
 
 end
 
@@ -128,6 +130,10 @@ theorem CallIn.loopIn (h : CallIn E c a) (hon : On c s m) (acc : Acc c a s eb m)
   have hcon : ∀ {r : Region}, r ∈ walkConsts → Reads E (InRange r.1 r.2) := fun hr d q hq ↦ hW.consts d q ⟨_, hr, hq⟩
   have hsub := fun q ↦ Ctx.stack_sub (c := c) acc.start.2.2.1 acc.start.2.2.2.1 (q := q)
   have hgb : c.gh.blocks s.mem.mem.g = c.K.gBlocks c.m0.dmem c.ga a.x0.1.1.g := by rw [acc.g]; exact h.gBlocks
+  have hfoot : ∀ d : DataMem, (∀ q, ¬ InRange (frameReg c.R).1 (frameReg c.R).2 q → d.get? q = m.dmem.get? q) →
+      ∀ q, sitesFoot d (BitVec.ofNat 64 c.ph.program.toNat) q → sitesFoot c.m0.dmem (BitVec.ofNat 64 c.ph.program.toNat) q := fun d hd q hq ↦
+    acc.sites q (sitesFoot_of_agree (fun p hp ↦ hd p fun hin ↦
+      (hon.held.sites.2 p hp).2.1 ⟨_, List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self), hin⟩) hq)
   exact {
     hin := {
       rt := hW.rt
@@ -158,14 +164,17 @@ theorem CallIn.loopIn (h : CallIn E c a) (hon : On c s m) (acc : Acc c a s eb m)
       frozen := by
         show FrozenIsTable E (InRegions (c.gh.blocks s.mem.mem.g))
         rw [hgb]; exact hW.frozen
-      sites := fun d hd e q hq ↦ h.sites e q (acc.sites q (sitesFoot_of_agree (fun p hp ↦ hd p fun hin ↦
-        (hon.held.sites.2 p hp).2.1 ⟨_, List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self), hin⟩) hq))
+      sites := fun d hd e q hq ↦ h.sites e q (hfoot d hd q hq)
+      short := fun d hd ↦ (hW.short _ h.prog).mono (hfoot d hd)
       paged := fun k hk ↦ h.paged k ((segOwn_eq hM.ranges.1 k).symm.trans hk) }
     stk := hW.stk
     res := hW.res
     run := hW.run
     lanes := hW.lanes
     reads := hW.shared
+    names := hW.names.imp_right fun hN i hi ↦ by
+      obtain ⟨⟨es, hc, pcs, hRun⟩, hsame⟩ := acc.names
+      exact (hN _ _ _ _ hRun i (hM.streams ▸ hi)).agree (hsame i (Nat.lt_of_lt_of_le hi hon.held.taken.1))
     consts := hW.consts
     jt := hW.jt
     cache := hM.cache }

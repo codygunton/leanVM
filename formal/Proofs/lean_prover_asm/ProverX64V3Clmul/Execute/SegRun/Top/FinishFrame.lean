@@ -109,7 +109,7 @@ theorem finish_frame {z : StackParts} {ob : BitVec 64} (L : MergeLib c.rt (c.S +
       cases hm.symm.trans hy
   refine (ran_atFin (L.callees hp E) (L.writes hp E) h hlk (fun ob' h' ↦ BitVec.eq_of_toNat_eq (h'.2.symm.trans hob.2)) hsi False.elim).mono fun fin h1 ↦ ?_
   rcases h1 with (h1 | ⟨_, _, _, _, hF⟩) | ⟨bl', own', σ', tb', -, hA, ⟨P1, l1, S1, F1⟩, hpin, -⟩
-  · exact .inl (h1.abort hok)
+  · exact .inl (h1.abort fun h ↦ hok h.1)
   · exact absurd hF.failed hok
   have S := S1.withSd (Sd := P0.Sd) S0.ctx.stack.sd
   obtain ⟨obl, fx, sb, f1, f2, f3, f4, f5, f6, f7, f8⟩ := hA.finIn E.held S hz0

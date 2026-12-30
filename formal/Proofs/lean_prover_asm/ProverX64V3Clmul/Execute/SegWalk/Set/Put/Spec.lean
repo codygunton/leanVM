@@ -236,7 +236,7 @@ end
 /-- **`put`'s contract**: from 4669 under `PutPre`, `row`'s entry (5390) with `put(c, k)` done,
 or a stop entry. -/
 def PutSpec [Host] (ρ : RunCfg) (k : Nat) (c : OpCtx) : Prop :=
-  ∀ ac s v m, SegMem.SameRanges c.s s → PutPre c ac s v m →
+  ∀ ac s v m, SegMem.SameRanges c.s s → Room ρ s 1 1 → PutPre c ac s v m →
     Eventually ρ.tr
       (fun st ↦ (st.pc = Host.addrOf (k + 5390) ∧ RowPre c ac (s.put ac v) st.data) ∨
         ρ.Stp st)
@@ -252,9 +252,9 @@ variable [Host] {ρ : RunCfg} {k : Nat}
 theorem put_spec (hR : ρ.Ok) (hF : ρ.Full) (hp : Placed code k) {c : OpCtx} (hI : HIn ρ c.toHCtx) (hcore : PieceCore c.toHCtx) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadE ρ c.rt c.S) : PutSpec ρ k c := by
-  intro ac s v m hr hpre
+  intro ac s v m hr hroom hpre
   obtain ⟨σ1, h1, tb1, H⟩ := exists_ppre (t := ac) hpre
-  exact (put_run (X := ⟨c, ac, ac, s, v, m, σ1, h1, tb1⟩) hR hF (hI.of_segStep hcore H.step hr) hp hO hG hSp H rfl).monoR
+  exact (put_run (X := ⟨c, ac, ac, s, v, m, σ1, h1, tb1⟩) hR hF (hI.of_segStep hcore H.step hr hroom) hp hO hG hSp H rfl).monoR
     fun _ h ↦ h.imp (fun ⟨_, hA⟩ ↦ ⟨hA.pc, rowPre_of H rfl hA⟩) id
 
 end

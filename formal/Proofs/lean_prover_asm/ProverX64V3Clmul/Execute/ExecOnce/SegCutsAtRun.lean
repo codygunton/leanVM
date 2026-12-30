@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.SeedOwnProve
+public import ProverX64V3Clmul.Execute.ExecOnce.TightKit
 public import ProverX64V3Clmul.Execute.SegRun.Top.OnceCallees
 public import ProverX64V3Clmul.Execute.SegRun.Top.SegCuts
 public import ProverX64V3Clmul.Shim.StartK.OrStop
@@ -8,6 +9,7 @@ import ProverAsm.Contract.Prove.SegSerial
 import ProverX64V3Clmul.Execute.ExecOnce.ExecPlacedOf
 import ProverX64V3Clmul.Execute.ExecOnce.OnceClosed
 import ProverX64V3Clmul.Execute.ExecOnce.OnceTotal
+import ProverX64V3Clmul.Execute.ExecOnce.TightShare
 import ProverX64V3Clmul.Execute.SegRun.Top.PoolShare
 import ProverX64V3Clmul.Execute.SegRun.Top.Prep.JoinStopLeast
 import ProverAsm.Heavy
@@ -39,7 +41,6 @@ open ProverX64V3Clmul.DispKit (Runs RunsBy SetupStops SetupStopIn SetupStopOf Se
 open ProverX64V3Clmul.Execute.SegRun.Top (AtRet AtLaunch DispatchCuts segRun_cuts cuts_of_launch loopBy_seed pool_of_call joinLib_of_contracts workerPlaced_of_codes gpowNew_of_contracts)
 open ProverX64V3Clmul.Execute.SegRun.Top.Prep (JoinStop allocAbort_ok)
 open ProverX64V3Clmul.Execute.SegRun.Top.Serial (LoopBy ShortBy CallLib LaunchLib lib_of_entry)
-open ProverX64V3Clmul.Execute.WalkMem (fixedKit rowsHeld)
 open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Shim (cpuProveLabel WitnessIn)
 open ProverX64V3Clmul.Shim.StartK (StartSpecAlloc startWrites)
@@ -64,6 +65,10 @@ structure RunCall [Host] (rt : Runtime) (tb : BitVec 64) (off S ks : Nat) (x : I
   libs : ∃ Sc, CallLib c tb (tb + addrOf workerIdDtpoffLabel) off (Sc + SegRun.workerFrame) ∧ LaunchLib c off Sc
   runs : Runs Host.exe ⟨m, Kraken.label! executeOnceLabel⟩ ⟨c.m0, Host.addrOf c.k⟩
 
+/-- **`RunCall`, and few shared reads**: the kit is without names, its reads `R` are some of those of `execute_once`'s call, and no `2 ^ 59` consecutive bytes are all in `R`. -/
+def RunCallTight [Host] (rt : Runtime) (tb : BitVec 64) (off S ks : Nat) (x : Input) (program : ProverAsm.Model.Shim.Program) (m : MachineData) (c : SegRun.Top.Ctx) : Prop :=
+  RunCall rt tb off S ks x program m c ∧ ∃ R, c.K = tightKit R ∧ SegWalk.NoLong R
+
 /-- **At the call of `walk::<Mem>`** in the call of `execute_once` at `m`, without segments, in the runtime's state `σ0`: the arguments, the return address (directive 1250), and
 `walk::<Mem>`'s precondition at the seed of the program's run (`EndAtOf`), the witness read in blocks `wb` that hold it. -/
 def SerialSeed [Host] (rt : Runtime) (S k ks ke : Nat) (x : Input) (program : ProverAsm.Model.Shim.Program) (σ0 : RtState) (m : MachineData) (st : MachineState) : Prop :=
@@ -77,6 +82,12 @@ epilogue, or at the launch of a dispatch. The third has no clause on what comes 
 def PastSeed [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat) (x : Input) (program : ProverAsm.Model.Shim.Program) (σ0 : RtState) (seg : Bool)
     (m : MachineData) (st : MachineState) : Prop :=
   (seg = false ∧ SerialSeed b.rt S k ks ke x program σ0 m st) ∨ (seg = true ∧ ∃ c, RunCall b.rt tb off S ks x program m c ∧ Runs Host.exe ⟨c.m0, Host.addrOf c.k⟩ st ∧
+    (AtRet c st ∨ ∃ s t yp p n, LoopBy s ∧ AtLaunch c s t yp p n st))
+
+/-- **`PastSeed`, the call with few shared reads** (`RunCallTight`). -/
+def PastSeedTight [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat) (x : Input) (program : ProverAsm.Model.Shim.Program) (σ0 : RtState) (seg : Bool)
+    (m : MachineData) (st : MachineState) : Prop :=
+  (seg = false ∧ SerialSeed b.rt S k ks ke x program σ0 m st) ∨ (seg = true ∧ ∃ c, RunCallTight b.rt tb off S ks x program m c ∧ Runs Host.exe ⟨c.m0, Host.addrOf c.k⟩ st ∧
     (AtRet c st ∨ ∃ s t yp p n, LoopBy s ∧ AtLaunch c s t yp p n st))
 
 /-- **The ends of the run** from Prove's entry `b`, for each call of `execute_once` that it reaches:
@@ -145,7 +156,9 @@ theorem seed_heap {Sl Sw Sc k ks ke : Nat} {seg : Bool} {Stp Cs : MachineState �
         EndAtOf (rt.withBudget Sl) (callOf (rt.withBudget Sl) (S + segRunFrame) σ program m) wb
           (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
           x.prog (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)
-          (HeapByte (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0) (CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 G S T r t st.data) S T k ke ks seg r t st)
+          (HeapByte (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0)
+          (fun R bl ↦ CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 G S T r t st.data R bl ∧
+            TightAt R (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams st.data) S T k ke ks seg r t st)
         ⟨m, Host.addrOf k⟩ := by
   obtain ⟨wb, hw, hwl⟩ := h.witness
   have hTa := h.tabled hb
@@ -190,8 +203,8 @@ theorem seed_heap {Sl Sw Sc k ks ke : Nat} {seg : Bool} {Stp Cs : MachineState �
     (fun w _ h2 ↦ envLookup_call henv (entry_of_shared h2 hsp hv hl.once shimRepr_laws shimRepr_name).1 h2 hs.image hl.fixed loaded.key)
     (fun q hq hf ↦ hl.fixed q hf (h.run.2 q (.inr ⟨(reg m .r9, 24), by simp [onceWr], hq⟩)))).mono fun st a ↦ a.imp_right fun ⟨T, r, t, _, he⟩ ↦ ⟨T, r, t, he⟩⟩
 
-/-- **From the call of `segments::run` at `st` to its first dispatch, with its cuts.** `h`: the interpreter's precondition there (`seed_heap`). -/
-theorem call_cuts {Stop : MachineState → Prop} {Sl Sw Sc k ks ke T : Nat} {G Z : BitVec 64 → Prop} {wb : List Region} {m m2 : MachineData} {σ r : RtState}
+/-- **From the call of `segments::run` at `st` to its first dispatch, with its cuts.** `h`: the interpreter's precondition there (`seed_heap`). The call has few shared reads. -/
+theorem call_cuts_tight {Stop : MachineState → Prop} {Sl Sw Sc k ks ke T : Nat} {G Z : BitVec 64 → Prop} {wb : List Region} {m m2 : MachineData} {σ r : RtState}
     {t : Option Hints.GPowHdr} {st : MachineState} {y : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit} {m1 : ProverAsm.Model.Execute.Mem GPow} {σ2 : RtState}
     (hks : Placed SegmentsRun.code ks) (hcode : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced) (loaded : ExecLoaded Z σ2 m2 tb off)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
@@ -202,21 +215,21 @@ theorem call_cuts {Stop : MachineState → Prop} {Sl Sw Sc k ks ke T : Nat} {G Z
     (h : EndAtOf (rt.withBudget Sl) (callOf (rt.withBudget Sl) (S + segRunFrame) σ program m) wb
       (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
       x.prog (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)
-      (HeapByte Z σ2 m2) (CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 G S T r t st.data) S T k ke ks true r t st) :
-    ∃ c, RunCall (rt.withBudget Sl) tb off S ks x program m c ∧ st = ⟨c.m0, Host.addrOf c.k⟩ ∧
+      (HeapByte Z σ2 m2)
+      (fun R bl ↦ CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 G S T r t st.data R bl ∧
+        TightAt R (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams st.data) S T k ke ks true r t st) :
+    ∃ c, RunCallTight (rt.withBudget Sl) tb off S ks x program m c ∧ st = ⟨c.m0, Host.addrOf c.k⟩ ∧
       Eventually (step1 Host.exe) (fun st ↦ AtRet c st ∨ AllocAbort st ∨ ∃ s t yp p n, LoopBy s ∧ DispatchCuts Stop off c s t yp p n st) st := by
-  obtain ⟨-, hnw, pb, bl', -, hpc, -, hP, hC⟩ := h
+  obtain ⟨-, hnw, pb, bl', -, hpc, -, hP, hC, R', hTi⟩ := h
   let e0 : SegRun.Top.Ctx :=
-    { K := fixedKit (eoReadsOf (callOf (rt.withBudget Sl) (S + segRunFrame) σ program m) wb pb) rowsHeld,
-      KSreads := eoReadsOf (callOf (rt.withBudget Sl) (S + segRunFrame) σ program m) wb pb,
-      KSentries := fun _ _ _ ↦ True, E := topoEnv fun _ ↦ False, rt := rt.withBudget Sl, S := S, σ0 := r,
+    { K := tightKit R', KSreads := R', KSentries := fun _ _ _ ↦ True, E := topoEnv fun _ ↦ False, rt := rt.withBudget Sl, S := S, σ0 := r,
       plan := (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1, prog := x.prog, threads := T,
       x0 := seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1,
       es0 := [], bl0 := bl', tb0 := t, m0 := st.data, k := ks }
   have e1 : SegRun.workerFrame = 2096 := rfl
   have e2 : WalkMem.walkFrame = 2688 := rfl
   have e3 : drainFrame = 128 := rfl
-  obtain ⟨W, -, hst, -, hpool, hro, hrd, ht, hfit⟩ := pool_of_call (c := e0) (Sd := 0) hC hP hG (by show 0 + drainFrame + 232 ≤ S + _; omega)
+  obtain ⟨W, -, hst, -, hpool, hro, hrd, ht, hfit⟩ := pool_of_call (c := e0) (Sd := 0) (hC.sub hTi.sub) (fun W hW ↦ (hP W hW).tight hTi) hG (by show 0 + drainFrame + 232 ≤ S + _; omega)
   have hR := hRC.withBudget
   have hal : ∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0 := by
     intro q hq
@@ -239,14 +252,81 @@ theorem call_cuts {Stop : MachineState → Prop} {Sl Sw Sc k ks ke T : Nat} {G Z
     (workerPlaced_of_codes hcode hx hal') h1 h2 h3 ⟨W, rfl⟩
   obtain ⟨d, pc⟩ := st
   obtain rfl : pc = Host.addrOf ks := hpc
-  refine ⟨e0.withW W, ⟨rfl, rfl, rfl, ht, rfl, rfl, rfl, rfl, hst, B.layout, ⟨Sc, L, F⟩, hr⟩, rfl, segRun_cuts j1 j2 L F hst hR.1 hS' hpool loopBy_seed (.start hv hsp) fun e he ↦ ?_⟩
+  refine ⟨e0.withW W, ⟨⟨rfl, rfl, rfl, ht, rfl, rfl, rfl, rfl, hst, B.layout, ⟨Sc, L, F⟩, hr⟩, R', rfl, hTi.few⟩, rfl, segRun_cuts j1 j2 L F hst hR.1 hS' hpool loopBy_seed (.start hv hsp) fun e he ↦ ?_⟩
   rw [show (e0.withW W).x0 = _ from seedState_start hser.start] at he
   exact run_no_error hv hsp hser he
+
+
+/-- `call_cuts_tight` for the call alone. -/
+theorem call_cuts {Stop : MachineState → Prop} {Sl Sw Sc k ks ke T : Nat} {G Z : BitVec 64 → Prop} {wb : List Region} {m m2 : MachineData} {σ r : RtState}
+    {t : Option Hints.GPowHdr} {st : MachineState} {y : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit} {m1 : ProverAsm.Model.Execute.Mem GPow} {σ2 : RtState}
+    (hks : Placed SegmentsRun.code ks) (hcode : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced) (loaded : ExecLoaded Z σ2 m2 tb off)
+    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
+    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept)
+    (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    (j1 : ∀ st, JoinStop st → Stop st) (j2 : SetupStops Stop (rt.withBudget Sl) tb off) (hG : ∀ q, G q → HeapByte Z σ2 m2 q)
+    (hr : Runs Host.exe ⟨m, Kraken.label! executeOnceLabel⟩ st)
+    (h : EndAtOf (rt.withBudget Sl) (callOf (rt.withBudget Sl) (S + segRunFrame) σ program m) wb
+      (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
+      x.prog (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)
+      (HeapByte Z σ2 m2)
+      (fun R bl ↦ CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 G S T r t st.data R bl ∧
+        TightAt R (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams st.data) S T k ke ks true r t st) :
+    ∃ c, RunCall (rt.withBudget Sl) tb off S ks x program m c ∧ st = ⟨c.m0, Host.addrOf c.k⟩ ∧
+      Eventually (step1 Host.exe) (fun st ↦ AtRet c st ∨ AllocAbort st ∨ ∃ s t yp p n, LoopBy s ∧ DispatchCuts Stop off c s t yp p n st) st :=
+  (call_cuts_tight hks hcode hx loaded hsp hv hser hRC hdk h1 h2 h3 j1 j2 hG hr h).imp fun _ h ↦ ⟨h.1.1, h.2⟩
 
 end
 
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw S Sc cd k ks ke : Nat}
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog}
+
+/-- **From a call of `execute_once` in the run of a legal call of Prove** to one of its three ends here, with few shared reads (`PastSeedTight`), or to a failed allocation, or a stop inside a
+setup, with no pool at Prove's entry. The premises are those of `prove_to_segcuts_ends`. -/
+theorem past_of_own {Et Ep : MachineState → Prop} (hN : SetupsEnd Et Ep b.rt tb off) (hl : ListPlaced) (hm : MorePlaced)
+    (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke) (L : BuildRunLink)
+    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    (I : LegalCall b x R tb cell off M t) (hv : ValidInput x) (hex : Exec.execute x.prog x.input x.adv = .ok ex) {program : ProverAsm.Model.Shim.Program} {bl0 bl : List HeapBlock}
+    {σ0 : RtState} {m0 m : MachineData} {seg : Bool} (A : OwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x program bl0 σ0 m0 bl seg m)
+    (hr : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! executeOnceLabel⟩) :
+    Eventually (step1 Host.exe) (fun st ↦ (AllocAbort st ∨ PoolUninit b.m0.dmem ∧ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st) ∨
+      PastSeedTight b tb off S k ks ke x program σ0 seg m st) ⟨m, Kraken.label! executeOnceLabel⟩ := by
+  obtain ⟨c1, c2, c3⟩ := execCode_of_listPlaced hl
+  obtain ⟨-, -, -, ⟨_, hvar⟩, ⟨_, hget⟩⟩ := execFns_of_listPlaced hl hm
+  have e1 : SegRun.workerFrame = 2096 := rfl
+  have e2 : WalkMem.walkFrame = 2688 := rfl
+  have e3 : segRunFrame = 5136 := rfl
+  have e4 : drainFrame = 128 := rfl
+  have hlib0 := contracts_up B.contracts.1 (Nat.le_refl _)
+  obtain rfl := I.cellEq
+  have hlock : (envLockLabel, 12) ∈ proveImageAll.statics := by decide +kernel
+  have hnw : NoWrap (addrOf envLockLabel) 12 := (I.image.imageLink L.path).link.noWrap _ (List.mem_append_right _ (List.mem_map.2 ⟨_, hlock, rfl⟩))
+  have henv : EnvLookupSite b.rt (S + segRunFrame) off := .of_getenv hvar hget hge hlib0.1 (by omega) hnw
+  have hk : Kraken.label! executeOnceLabel = Host.addrOf k := hpl.label (j := 0) rfl
+  obtain ⟨m1, y, es, hser, -⟩ := serialRun_of_execute hv A.made hex
+  have hs : PublishStart (b.rt.withBudget b.rt.budget) tb off b.S x program bl0 x.rho σ0 (callMem tb M t m0.dmem) m0 := A.start
+  let G (st : MachineState) : Prop := AllocAbort st ∨ PoolUninit b.m0.dmem ∧ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st
+  obtain ⟨Gw, hGw, wb, hw, seed⟩ := seed_heap (rt := b.rt) (Sl := b.rt.budget) (S := S) (Cs := AllocAbort)
+    (Stp := fun st ↦ G st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) hpl hks hke c1 hs A.loaded A.built A.made hv
+    hser.frame B.contracts B.df henv h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ h ↦ h) allocAbort_ok
+    ⟨fun _ h ↦ .inl (.inl h), fun hu ↦ setupStops_ends hN (fun _ h _ ↦ .inl h) fun _ h ↦ .inr ⟨Classical.byContradiction fun hn ↦ A.warm hn hu, h⟩⟩ A.pre
+  rw [← hk] at seed
+  refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) seed).bind fun st' ⟨h, hrs⟩ ↦ ?_
+  rcases h with h | ⟨T, r, t', h⟩
+  · exact .done _ (.inl (h.resolve_right fun hn ↦ hn (hr.trans hrs)))
+  cases seg with
+  | false =>
+    exact .done _ (.inr (.inl ⟨rfl, wb, T, r, t', hw, h⟩))
+  | true =>
+    obtain ⟨c, hc, rfl, hcut⟩ := call_cuts_tight (rt := b.rt) (Sl := b.rt.budget)
+      (Stop := fun st ↦ (JoinStop st ∨ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st) ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) hks c2 c3 A.loaded A.made hv hser
+      B.contracts B.df h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (setupStops_ends hN (fun _ h _ ↦ .inl (.inl h.1)) fun _ h ↦ .inr h) hGw hrs h
+    refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) hcut).mono fun st2 ⟨h, hr2⟩ ↦ ?_
+    rcases h with h | h | ⟨s, t1, yp, p, n, hb, h⟩
+    · exact .inr (.inr ⟨rfl, c, hc, hr2, .inl h⟩)
+    · exact .inl (.inl h)
+    · exact .inr (.inr ⟨rfl, c, hc, hr2, .inr ⟨s, t1, yp, p, n, hb, h.1⟩⟩)
 
 /-- **`prove_to_segcuts`, where the two setups end in `Et` and `Ep` only** (`hN`). -/
 theorem prove_to_segcuts_ends {Et Ep : MachineState → Prop} (hN : SetupsEnd Et Ep b.rt tb off)
@@ -265,52 +345,18 @@ theorem prove_to_segcuts_ends {Et Ep : MachineState → Prop} (hN : SetupsEnd Et
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     Eventually (step1 Host.exe) (SegCutEndOf Et Ep C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ := by
-  obtain ⟨c1, c2, c3⟩ := execCode_of_listPlaced hl
-  obtain ⟨-, -, -, ⟨_, hvar⟩, ⟨_, hget⟩⟩ := execFns_of_listPlaced hl hm
-  have e1 : SegRun.workerFrame = 2096 := rfl
-  have e2 : WalkMem.walkFrame = 2688 := rfl
-  have e3 : segRunFrame = 5136 := rfl
-  have e4 : drainFrame = 128 := rfl
-  have hlib0 := contracts_up B.contracts.1 (Nat.le_refl _)
   have run := prove_to_own (C₀ := C₀) hl hm hp hcd L hlk hxo B I hMx hρ (Sp := AllocAbort) fun m _ hm ↦ (hstart _ _ _ _ _ m hm).mono fun _ h ↦ h.imp_right fun h ↦ h.resolve_right id
   obtain rfl := I.cellEq
-  have hlock : (envLockLabel, 12) ∈ proveImageAll.statics := by decide +kernel
-  have hnw : NoWrap (addrOf envLockLabel) 12 := (I.image.imageLink L.path).link.noWrap _ (List.mem_append_right _ (List.mem_map.2 ⟨_, hlock, rfl⟩))
-  have henv : EnvLookupSite b.rt (S + segRunFrame) off := .of_getenv hvar hget hge hlib0.1 (by omega) hnw
   refine (eventually_runsBy (R := AtOwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x) (fun _ h ↦ .inl h) run).bind fun st ⟨h, hr⟩ ↦ ?_
   rcases h with ⟨hpc, program, bl0, σ0, m0, bl, seg, A⟩ | h | h
   rotate_left
   · exact .done _ (.final h hr)
   · exact .done _ (.startup h hr)
   obtain ⟨m, pc⟩ := st
-  have hk : Kraken.label! executeOnceLabel = Host.addrOf k := hpl.label (j := 0) rfl
   obtain rfl : pc = Kraken.label! executeOnceLabel := hpc
   have hr : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! executeOnceLabel⟩ := hr.mono fun _ h ↦ h.elim
-  obtain ⟨m1, y, es, hser, -⟩ := serialRun_of_execute hv A.made hex
-  have hs : PublishStart (b.rt.withBudget b.rt.budget) tb off b.S x program bl0 x.rho σ0 (callMem tb M t m0.dmem) m0 := A.start
-  let G (st : MachineState) : Prop := AllocAbort st ∨ PoolUninit b.m0.dmem ∧ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st
-  obtain ⟨Gw, hGw, wb, hw, seed⟩ := seed_heap (rt := b.rt) (Sl := b.rt.budget) (S := S) (Cs := AllocAbort)
-    (Stp := fun st ↦ G st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) hpl hks hke c1 hs A.loaded A.built A.made hv
-    hser.frame B.contracts B.df henv h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ h ↦ h) allocAbort_ok
-    ⟨fun _ h ↦ .inl (.inl h), fun hu ↦ setupStops_ends hN (fun _ h _ ↦ .inl h) fun _ h ↦ .inr ⟨Classical.byContradiction fun hn ↦ A.warm hn hu, h⟩⟩ A.pre
-  rw [← hk] at seed
-  -- from `execute_once`'s call to a stop, or to one of its three ends
-  have whole : Eventually (step1 Host.exe) (fun st ↦ G st ∨ PastSeed b tb off S k ks ke x program σ0 seg m st) ⟨m, Kraken.label! executeOnceLabel⟩ := by
-    refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) seed).bind fun st' ⟨h, hrs⟩ ↦ ?_
-    rcases h with h | ⟨T, r, t', h⟩
-    · exact .done _ (.inl (h.resolve_right fun hn ↦ hn (hr.trans hrs)))
-    cases seg with
-    | false =>
-      exact .done _ (.inr (.inl ⟨rfl, wb, T, r, t', hw, h⟩))
-    | true =>
-      obtain ⟨c, hc, rfl, hcut⟩ := call_cuts (rt := b.rt) (Sl := b.rt.budget)
-        (Stop := fun st ↦ (JoinStop st ∨ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st) ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) hks c2 c3 A.loaded A.made hv hser
-        B.contracts B.df h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (setupStops_ends hN (fun _ h _ ↦ .inl (.inl h.1)) fun _ h ↦ .inr h) hGw hrs h
-      refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) hcut).mono fun st2 ⟨h, hr2⟩ ↦ ?_
-      rcases h with h | h | ⟨s, t1, yp, p, n, hb, h⟩
-      · exact .inr (.inr ⟨rfl, c, hc, hr2, .inl h⟩)
-      · exact .inl (.inl h)
-      · exact .inr (.inr ⟨rfl, c, hc, hr2, .inr ⟨s, t1, yp, p, n, hb, h.1⟩⟩)
+  have whole := (past_of_own hN hl hm hpl hks hke L B hge h1 h2 h3 I hv hex A hr).mono fun st h ↦ h.imp_right fun h : PastSeedTight b tb off S k ks ke x program σ0 seg m st ↦
+    (h.imp_right fun ⟨h0, c, hc, h⟩ ↦ ⟨h0, c, hc.1, h⟩ : PastSeed b tb off S k ks ke x program σ0 seg m st)
   refine (eventually_runsBy (R := PastSeed b tb off S k ks ke x program σ0 seg m) (fun _ h ↦ .inr h) whole).mono fun st' ⟨h, hrs⟩ ↦ ?_
   rcases h with h | ⟨rfl, hpc⟩ | ⟨rfl, c, hc, hr2, h | ⟨s, t1, yp, p, n, hb, h⟩⟩
   · exact .inside A hrs h
@@ -346,6 +392,8 @@ end
 
 #guard_axioms seed_heap
 #guard_axioms call_cuts
+#guard_axioms call_cuts_tight
+#guard_axioms past_of_own
 #guard_axioms prove_to_segcuts_ends
 #guard_axioms prove_to_segcuts
 

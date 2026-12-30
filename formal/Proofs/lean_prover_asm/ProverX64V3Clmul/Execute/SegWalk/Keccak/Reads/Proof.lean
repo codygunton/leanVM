@@ -38,7 +38,7 @@ open LeanVM LeanVM.Semantics
 def ReadErr [Host] (ρ : RunCfg) (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState) :
     Prop :=
   ∀ mo tail b8 cap out x flags (s : SegMem GPow) (m : MachineData),
-    Pre c mo tail b8 cap out x flags la hk ks → Mid c la hk s m →
+    Pre c mo tail b8 cap out x flags la hk ks → Mid c la hk s m → Room ρ s 1 1 →
     Eventually ρ.tr
       (fun ms ↦ ErrAtExit k c la hk ks [9637] .keccakInput ms ∨ ρ.Stp ms)
       ⟨m, Host.addrOf (k + 9628)⟩
@@ -178,7 +178,7 @@ theorem d_done (P : Pre c mo tail b8 cap out x flags la hk ks) {offs : List Nat}
 
 /-- **From `W`** (9628): `Mid` from the row piece, `KeccakInput`'s exit (`ReadErr`). -/
 theorem w_exit (hErr : ReadErr ρ k c la hk ks) (P : Pre c mo tail b8 cap out x flags la hk ks)
-    {i : Nat} (hi : i < 17) (hl : cells.length = 17) {m' : MachineData} {σ' : RtState}
+    {i : Nat} (hi : i < 17) (hl : cells.length = 17) (hrs : Room ρ (st cells c.s (i + 1)) 1 1) {m' : MachineData} {σ' : RtState}
     {h' : SegHdrs} {tb' : Option GPowHdr}
     (B' : (rcOf c (copyM (st cells c.s i) (cells.getD i 0)) m' σ' h' tb').BPre (cells.getD i 0))
     {g gW : Nat → BitVec 64} {ms : MachineState}
@@ -207,7 +207,7 @@ theorem w_exit (hErr : ReadErr ρ k c la hk ks) (P : Pre c mo tail b8 cap out x 
   obtain ⟨d, pc⟩ := ms
   have hpc : pc = Host.addrOf (k + W.i) := hW.pc
   subst hpc
-  refine (hErr mo tail b8 cap out x flags _ d P M).monoR fun ms h ↦ ?_
+  refine (hErr mo tail b8 cap out x flags _ d P M hrs).monoR fun ms h ↦ ?_
   rcases h with h | h
   · exact .inr (.inl ⟨_, reads_error cells c.s (by omega) htops hne, h⟩)
   · exact .inr (.inr h)
@@ -218,7 +218,7 @@ theorem w_exit (hErr : ReadErr ρ k c la hk ks) (P : Pre c mo tail b8 cap out x 
 theorem loop_goal (hp : Under ρ k c.toHCtx) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ Arith.Reads.RC.pendGrowLabel 8 4 c.rt c.S)
     (hErr : ReadErr ρ k c la hk ks) (P : Pre c mo tail b8 cap out x flags la hk ks)
-    {offs : List Nat} (hcells : cellsE c.fp offs = .ok cells) (hroom : CountsFit cellBumps c.s)
+    {offs : List Nat} (hcells : cellsE c.fp offs = .ok cells) (hroom : CountsFit cellBumps c.s) (hrm : Room ρ c.s 1 18)
     (hnb0 : c.s.seg.nbump = 0) :
     ∀ n i, i + n = 17 → i < 17 → ∀ m σ h tb g ms, Loop k c out cells i m σ h tb g ms →
       Eventually ρ.tr (RGoal ρ k c la hk ks out cells) ms := by
@@ -228,15 +228,17 @@ theorem loop_goal (hp : Under ρ k c.toHCtx) (hO : OverE ρ c.rt c.S)
       simp [List.getD_eq_getElem?_getD, show j < cells.length by omega]
     rw [e]
     exact lt_trans (hlt _ (List.getElem_mem _)) (by decide)
+  have hrs : ∀ i ≤ 17, Room ρ (st cells c.s i) 1 1 := fun i hi ↦
+    (hrm.mono le_rfl (by omega : 1 + i ≤ 18)).uses (n := 1) (k := 0) (r := 1) (j := i) (st_uses c.s hlt (by omega))
   intro n
   induction n with
   | zero => intro i hi hi'; omega
   | succ n ih =>
     intro i hin hi m σ h tb g ms L
-    refine (iter_tail hp hO hG hcells hroom hnb0 hi L).bindR fun ms2 h2 ↦ ?_
+    refine (iter_tail hp hO hG hcells hroom hrm hnb0 hi L).bindR fun ms2 h2 ↦ ?_
     rcases h2 with ⟨m', σ', h', tb', B', hX | hW | hs⟩ | hs
     · obtain ⟨gX, hX, hK, hz⟩ := hX
-      refine (x_next hp hi B' hX hK hz L.gv L.tops hcl).bindR fun ms3 h3 ↦ ?_
+      refine (x_next hp hi (hrs i hi.le) B' hX hK hz L.gv L.tops hcl).bindR fun ms3 h3 ↦ ?_
       rcases h3 with ⟨hi16, m3, σ3, h3, tb3, g3, L3⟩ | ⟨hi16, σ3, h3, tb3, gD, Pr, hD, hDG, htops⟩
         | hs
       · exact ih (i + 1) (by omega) (by omega) m3 σ3 h3 tb3 g3 ms3 L3
@@ -244,7 +246,7 @@ theorem loop_goal (hp : Under ρ k c.toHCtx) (hO : OverE ρ c.rt c.S)
         exact .done _ (d_done P hcells hroom hnb0 Pr rfl hD hDG htops)
       · exact .done _ (.inr (.inr hs))
     · obtain ⟨gW, hW, hK, hne⟩ := hW
-      exact w_exit hErr P hi hl B' hW hK hne L.gv L.tops
+      exact w_exit hErr P hi hl (hrs (i + 1) hi) B' hW hK hne L.gv L.tops
     · exact .done _ (.inr (.inr hs))
     · exact .done _ (.inr (.inr hs))
 
@@ -401,7 +403,7 @@ theorem en_loop (hp : Under ρ k c.toHCtx) (P : Pre c mo tail b8 cap out x flags
   have hok0 := ok_En
   simp only [RowKit.EdgeChk, Bool.and_eq_true] at hok0
   obtain ⟨⟨hok, hcov⟩, hhi⟩ := hok0
-  have hU := Under.rc (r := rcOf c c.s m σ' h' tb') hp P0 (.refl _)
+  have hU := Under.rc (r := rcOf c c.s m σ' h' tb') hp P0 (.refl _) hp.hin.room
   refine hU.walk hEn (hEn.cut0 hU.ok hU.hin rfl RowKit.ro2_mkCut) wEn ⟨trivial, trivial⟩ ⟨fun ms1 hl1 ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hl1
   set env := En.envAt k ((rcOf c c.s m σ' h' tb').gE X0) m with henv
@@ -473,10 +475,10 @@ theorem en_loop (hp : Under ρ k c.toHCtx) (P : Pre c mo tail b8 cap out x flags
 theorem reads_spec_of (hp : Under ρ k c.toHCtx) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ Arith.Reads.RC.pendGrowLabel 8 4 c.rt c.S)
     (hErr : ReadErr ρ k c la hk ks) : ReadsSpec ρ k c la hk ks := by
-  intro mo tail b8 cap out x flags cells m P hside hcells D
+  intro mo tail b8 cap out x flags cells m P hside hcells D hrm
   refine (en_loop hp P hcells D).bindR fun ms h ↦ ?_
   rcases h with ⟨σ, h, tb, g, L⟩ | hs
-  · exact loop_goal hp hO hG hErr P hcells hside.room P.toOpPre.pending.2 17 0 rfl (by decide)
+  · exact loop_goal hp hO hG hErr P hcells hside.room hrm P.toOpPre.pending.2 17 0 rfl (by decide)
       m σ h tb g ms L
   · exact .done _ (.inr (.inr hs))
 

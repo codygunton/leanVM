@@ -21,12 +21,13 @@ open ProverAsm.Model.Hints (GPow)
 
 @[expose] public section
 
-/-- **The run of the piece**: it holds the handler's bytes; the piece's model has the ranges of the handler's. -/
+/-- **The run of the piece**: it holds the handler's bytes; the piece's model has the ranges of the handler's, and room for two looks. -/
 structure PC.Run [Host] (ρ : RunCfg) (r : PC) : Prop where
   ok : ρ.Ok
   full : ρ.Full
   hin : HIn ρ r.c.toHCtx
   ranges : SegMem.SameRanges r.c.s r.s
+  room : Room ρ r.s 2 1
 
 /-- **Where the slot's cell of `x` lies**: an own cell in its page, any other in a block of the tables. -/
 def CellIn [Kraken.Labels] (r : PC) (s0 : SegMem GPow) (x : Nat) (d : MachineData) (a : BitVec 64) : Prop :=

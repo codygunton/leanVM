@@ -185,7 +185,7 @@ theorem err_out (H : OpPre c) (M : Mid c s m)
 /-- **`a3`'s contract** (`A3Spec`), its code placed at `k`. -/
 theorem a3_spec (hR : E.Ok) (hF : E.Full) (hp : Placed code k) (hI : HIn E c.toHCtx) (hE : ExecErrorNewE E c.rt c.S) (H : OpPre c) :
     A3Spec E k c := by
-  intro o3 mode a2 s m P
+  intro o3 mode a2 s m P hroom
   obtain ⟨σ1, h1, tb1, hs0, hra, hOn, hFr, hlk, hro⟩ := P.step
   have HZ : HFrame (RowKit.pctx c σ1 h1 s tb1 m) :=
     ⟨P.rsp, hOn, P.align, hFr, hlk, ownPaged_of_own P.ownPaged P.own⟩
@@ -203,7 +203,7 @@ theorem a3_spec (hR : E.Ok) (hF : E.Full) (hp : Placed code k) (hI : HIn E c.toH
       (entry.envAt k (CellsKit.gE (RowKit.pctx c σ1 h1 s tb1 m) o3) m) =
       BitVec.ofNat 64 (c.fp + o3) :=
     cellHiS_eval hA.p.1.hi hA.p.1.fp P.o3Lt hfp
-  refine cell_core (z := RowKit.pctx c σ1 h1 s tb1 m) hp hR hF (P.toMid.hin H hI hs0) hE HZ hrd hcw rfl rfl rfl rfl rfl hA wA
+  refine cell_core (z := RowKit.pctx c σ1 h1 s tb1 m) hp hR hF (P.toMid.hin H hI hs0 hroom) hE HZ hrd hcw rfl rfl rfl rfl rfl hA wA
     rfl rfl hv (by have := P.o3Lt; omega) ok_AX ok_AErr wE ok_E (by decide)
     (fun hlt st' hpc hX ↦ .done _ (.inl ⟨hpc, c.fp + o3, cellAt_ok (by omega),
       write_pre H P hX (by omega)⟩))

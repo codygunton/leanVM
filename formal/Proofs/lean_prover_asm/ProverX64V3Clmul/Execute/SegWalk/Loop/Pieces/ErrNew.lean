@@ -600,7 +600,8 @@ theorem On.of_errNew (h : On c s m0) (hrsp : rspOf m = c.R - 8#64) (hdf : m.df =
       g := rfl
       empty := fun _ he ↦ he
       taken := ⟨rfl, rfl, rfl, rfl⟩
-      hole := (HoleKept.of_sameOutside hs0 fun p hp ↦ (hFm p (hW0 p hp).1).2).trans hhkE }
+      hole := (HoleKept.of_sameOutside hs0 fun p hp ↦ (hFm p (hW0 p hp).1).2).trans hhkE
+      names := .of_block fun p hp ↦ hagR p (.inr (.inl (inRegions_mono (fun _ hb ↦ List.mem_append_left _ (List.mem_append_left _ hb)) hp))) }
   -- The error's blocks: none live before.
   have hfresh : ∀ b ∈ eb, b ∉ s.σ.live := by
     intro b hb hbl
@@ -773,7 +774,7 @@ theorem On.of_res {m m' : MachineData} (h : On c s m) (hrsp : rspOf m' = c.R)
     (fun p hp ↦ ?_), hst.live, fun b hb ↦ ?_, hst.table, hst.g, hst.empty, hst.taken,
     hst.hole.trans (HoleKept.of_sameOutside hs fun p hp ↦ hp.elim
       (fun hr ↦ mapped_byte (H.mapped _ hmem) hr)
-      fun hx ↦ mapped_byte (H.mapped _ List.mem_cons_self) (hX p hx).1)⟩
+      fun hx ↦ mapped_byte (H.mapped _ List.mem_cons_self) (hX p hx).1), fun i hi j hj ↦ (?_ : SameNames _ m.dmem m'.dmem) i hi j hj |>.trans (hst.names i hi j hj)⟩
   · rcases hp with hp | hp | hp
     · exact hp
     · exact .inl ⟨_, hmem, hp⟩
@@ -784,6 +785,9 @@ theorem On.of_res {m m' : MachineData} (h : On c s m) (hrsp : rspOf m' = c.R)
   · rcases hst.handed b hb with h1 | h1
     · exact .inl h1
     · exact .inr ⟨fun i hi ↦ hk _ (h1.1 i hi), h1.2.1, h1.2.2⟩
+  · rw [← hst.taken.1]
+    exact .of_block fun p hp ↦ hagF p (hnr p (.inr (.inl (inRegions_mono (fun _ hb ↦ List.mem_append_left _ (List.mem_append_left _ hb)) hp))))
+      (H.blocks_off (inRegions_mono (fun _ ↦ LS.hs_blocks) hp))
 
 omit [Kraken.Labels] in
 /-- **The error at `out` copied**: memory whose `errBytes` at `res` are those at `out` holds the

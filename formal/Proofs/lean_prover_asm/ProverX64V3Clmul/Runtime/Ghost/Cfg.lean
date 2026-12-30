@@ -59,7 +59,7 @@ def SpecStop [Kraken.Labels] (E : RunCfg) (entry : Int64) (P : MachineData → P
 
 /-- **What a proof may take of the run `E`** (see the module's docstring). -/
 structure Ok [Host] (E : RunCfg) : Prop where
-  stop : ∀ st, AtAllocFailure st → E.Stp st
+  stop : ∀ st, AtAllocFailure st → AbortStop st → E.Stp st
   run : ∀ s P, Eventually (step1Acc (E.Rd s.data.dmem) (E.Wr s.data.dmem) Host.exe) P s → Eventually E.tr P s
   own : ∀ d q, E.RB q → E.Rd d q
   ownW : ∀ d q, E.WB q → E.Wr d q
@@ -205,13 +205,18 @@ theorem At2.callSR {tr : MachineState → (MachineState → Prop) → Prop} {Stp
 
 /-- A run with more stops. -/
 theorem RunCfg.Ok.withStp (h : E.Ok) {Stp : MachineState → Prop} (hs : ∀ st, AtAllocFailure st → Stp st) : ({ E with Stp := Stp } : RunCfg).Ok :=
+  { h with stop := fun st h' _ ↦ hs st h' }
+
+/-- **A run with its stop set named**: any set that contains the failed allocations. -/
+theorem RunCfg.Ok.stopAt (h : E.Ok) {Stp : MachineState → Prop} (hs : ∀ st, AtAllocFailure st → AbortStop st → Stp st) :
+    ({ E with Stp := Stp } : RunCfg).Ok :=
   { h with stop := hs }
 
 /-- **The program's own run** is one, by the runtime's contracts at each stack from the budget on. -/
 theorem seq_ok {rt : Runtime} (hm : ∀ S, rt.budget ≤ S → MallocSpec rt S) (hc : ∀ S, rt.budget ≤ S → CallocSpec rt S)
     (hr : ∀ S, rt.budget ≤ S → ReallocSpec rt S) (hf : ∀ S, rt.budget ≤ S → FreeSpec rt S) (hcp : ∀ S, rt.budget ≤ S → MemcpySpec S)
     (hmv : ∀ S, rt.budget ≤ S → MemmoveSpec S) (hms : ∀ S, rt.budget ≤ S → MemsetSpec S) : (seqCfg rt).Ok where
-  stop _ h := h
+  stop _ h _ := h
   run _ _ h := h.step1
   own _ _ _ := trivial
   ownW _ _ _ := trivial
@@ -253,7 +258,7 @@ private theorem claim_run {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W X : Bit
 /-- **A claim's ghost run is one**, its bytes off the hole. -/
 theorem claim_ok {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W X : BitVec 64 → Prop} {H : List (BitVec 64 × Nat)} {m : MachineData}
     (hh : ∀ q, GBase S R W X m q → ¬ InHole q) : (claimCfgX rt S tb R W X H m).Ok where
-  stop _ h := h
+  stop _ h _ := h
   run _ _ h := claim_run h
   own _ q h := .inl (h.imp_right .inl)
   ownW _ q h := ⟨hh q (.inl (.inr (.inl h))), .inl h⟩

@@ -35,7 +35,7 @@ variable [Host] {ρ : RunCfg} {k : Nat} {c : OpCtx} {la : BitVec 64} {hk : VecHd
 
 /-- **To the loop** (7823 to 7839): from `AtCells`'s state, `LoopAt 0`. -/
 theorem st0_run (hp : KOn ρ k c la)
-    (hR : ReadsOff c.toHCtx ((la, 24) :: rowBlocks c.rs ++ hk.block lanesBytes)) {σ1 : RtState} {h1 : SegHdrs} {tb1 : Option GPowHdr}
+    (hR : ReadsOff c.toHCtx ((la, 24) :: rowBlocks c.rs ++ hk.block lanesBytes)) (hrm : SegWalk.Room ρ s 4 1) {σ1 : RtState} {h1 : SegHdrs} {tb1 : Option GPowHdr}
     {hk' : VecHdr} {m : MachineData}
     (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' (cpBlocks cc cp pp) m)
     (W : Words c lanes cc base wr cp pp [] m.dmem) (hrbp : (reg m .rbp).toNat = placedCells cc) :
@@ -74,7 +74,7 @@ theorem st0_run (hp : KOn ρ k c la)
   obtain ⟨hrbx1, hr141, hrbp1, hrsp1, hr151, hww⟩ := ok_st0
   obtain ⟨b0', -⟩ := PutKit.base_rs (k := k) (B := st0) (rest := []) (by rfl) (g := gE Z) (d := m)
   have b0 : (st0.envAt k (gE Z) m).base 0 = c.R - 8#64 := b0'.trans hg0.base
-  have hU : Under ρ k Z.d := M.under hp hR
+  have hU : Under ρ k Z.d := M.under hp hR (hrm.mono (by decide) le_rfl)
   refine hU.walk hA (PutKit.cut_rs (X := Z) hU.ok hU.hin (by rfl) hg0.base hg0.sa _) ok_st0_conds ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨_, hcd, _⟩ ↦ ?_, fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   · -- `n = 0`: dead.
@@ -109,7 +109,7 @@ theorem st0_run (hp : KOn ρ k c la)
 /-- **The loop**: from the head before iteration `j`, `j + d + 1 = n`, at 7917 `LoopAt n`, or a
 stop entry. -/
 theorem loop_run (hp : KOn ρ k c la)
-    (hR : ReadsOff c.toHCtx ((la, 24) :: rowBlocks c.rs ++ hk.block lanesBytes)) (hO : OverE ρ c.rt c.S)
+    (hR : ReadsOff c.toHCtx ((la, 24) :: rowBlocks c.rs ++ hk.block lanesBytes)) (hrm : SegWalk.Room ρ s 4 1) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym
       32 8 c.rt c.S)
     (sd : Side c) (hmax : base + placedCells cc ≤ maxCells) :
@@ -123,24 +123,24 @@ theorem loop_run (hp : KOn ρ k c la)
   induction d with
   | zero =>
     intro j m hjd LA
-    refine (head_obs hp hR hO hG sd hmax (by omega) LA).bindR fun st h ↦ ?_
+    refine (head_obs hp hR hrm hO hG sd hmax (by omega) LA).bindR fun st h ↦ ?_
     rcases h with ⟨hpc, OA⟩ | h
     · obtain ⟨dt, pc⟩ := st
       simp only at hpc
       subst hpc
-      refine (obs_next hp hR (by omega) OA).monoR fun st ⟨hc, LA'⟩ ↦ ?_
+      refine (obs_next hp hR hrm (by omega) OA).monoR fun st ⟨hc, LA'⟩ ↦ ?_
       rcases hc with ⟨-, h⟩ | ⟨hpc', h⟩
       · omega
       · exact .inl ⟨hpc', h ▸ LA'⟩
     · exact .done _ (.inr h)
   | succ d ih =>
     intro j m hjd LA
-    refine (head_obs hp hR hO hG sd hmax (by omega) LA).bindR fun st h ↦ ?_
+    refine (head_obs hp hR hrm hO hG sd hmax (by omega) LA).bindR fun st h ↦ ?_
     rcases h with ⟨hpc, OA⟩ | h
     · obtain ⟨dt, pc⟩ := st
       simp only at hpc
       subst hpc
-      refine (obs_next hp hR (by omega) OA).bindR fun st ⟨hc, LA'⟩ ↦ ?_
+      refine (obs_next hp hR hrm (by omega) OA).bindR fun st ⟨hc, LA'⟩ ↦ ?_
       rcases hc with ⟨hpc', -⟩ | ⟨-, h⟩
       · obtain ⟨dt', pc'⟩ := st
         simp only at hpc'
@@ -155,20 +155,20 @@ theorem prior_spec (hp : KOn ρ k c la) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym
       32 8 c.rt c.S)
     (hPV : PlaceValueE ρ c.rt c.S) : PriorSpec ρ k c la hk ks := by
-  intro mo tail b8 cap out x flags lanes cc base wr s m P sd _ AC
+  intro mo tail b8 cap out x flags lanes cc base wr s m P sd _ AC hrm
   obtain ⟨σ1, h1, tb1, hk', cp, pp, M, hdrs, hcells, hrbp, hlanes, h1320, hroom, hmax, hrw⟩ := AC
   have hn2 := (placedCells_le cc).1
-  refine (st0_run (s := s) hp P.readsOff M ⟨hdrs, hcells, hlanes, h1320, limbsAt_nil, hrw⟩ hrbp).bindR
+  refine (st0_run (s := s) hp P.readsOff hrm M ⟨hdrs, hcells, hlanes, h1320, limbsAt_nil, hrw⟩ hrbp).bindR
     fun st ⟨hpc, LA⟩ ↦ ?_
   obtain ⟨dt, pc⟩ := st
   simp only at hpc
   subst hpc
-  refine (loop_run hp P.readsOff hO hG sd hmax (placedCells cc - 1) 0 dt (by omega) LA).bindR fun st h ↦ ?_
+  refine (loop_run hp P.readsOff hrm hO hG sd hmax (placedCells cc - 1) 0 dt (by omega) LA).bindR fun st h ↦ ?_
   rcases h with ⟨hpc, LA'⟩ | h
   · obtain ⟨dt', pc'⟩ := st
     simp only at hpc
     subst hpc
-    exact pv_run hp hPV P hroom hmax LA'
+    exact pv_run hp hPV P hroom hrm hmax LA'
   · exact .done _ (.inr h)
 
 end

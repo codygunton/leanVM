@@ -342,8 +342,8 @@ theorem over_tag (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (B : r.BPre a2) (h
   · obtain ⟨hm, hc, hpc⟩ := hl
     exact pend _ _ (RowKit.RC.over_pend B rO hA hm hc hpc ok_overPend mo0 (by decide))
       (G_of (σ := RowKit.σPend) (env := overRet.envAt k g st.data) (by decide) (by decide) hg)
-  · obtain ⟨hm, -, hpc⟩ := hl
-    refine (RowKit.RC.over_grow hF hI B hG rO hA hm hpc cg cw cc ch crd crs mo1 (by decide)).bindR
+  · obtain ⟨hm, hc, hpc⟩ := hl
+    refine (RowKit.RC.over_grow hF hI B hG rO hA hm hc hpc cg cw cc ch crd crs mo1 (by decide)).bindR
       fun st2 h2 ↦ ?_
     rcases h2 with h2 | h2
     · exact pend _ _ h2 ⟨(gC_keep (by decide) (by decide)).trans hg.1,

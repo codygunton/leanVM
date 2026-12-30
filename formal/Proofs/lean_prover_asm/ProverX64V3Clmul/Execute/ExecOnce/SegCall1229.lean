@@ -4,8 +4,13 @@ public import ProverX64V3Clmul.Execute.ExecOnce.PlanTop
 public import ProverX64V3Clmul.Execute.ExecOnce.To1216
 public import ProverX64V3Clmul.Execute.ExecOnce.Call1249
 public import ProverX64V3Clmul.Execute.ExecOnce.CallBack
+public import ProverX64V3Clmul.Execute.ExecOnce.EntryTight
+public import ProverX64V3Clmul.Execute.ExecOnce.TightKit
 import ProverX64V3Clmul.Execute.ExecOnce.WalkFromSeg
+import ProverX64V3Clmul.Execute.ExecOnce.Glue2
 import ProverX64V3Clmul.Execute.ExecOnce.LoopMove
+import ProverX64V3Clmul.Execute.ExecOnce.PlanFold
+import ProverX64V3Clmul.Execute.ExecOnce.TightCall
 import ProverAsm.Heavy
 
 /-!
@@ -128,7 +133,7 @@ variable [Host] {k : Nat} {c : Call} {D : BitVec 64 → Prop} {g0 g1 : Nat → B
   {pr : LeanIsaProgram}
 
 /-- **`segments::run`'s precondition at a call from 1216**, for each state `d` that keeps what the call takes (`SegIn`):
-the real runtime, `TABLE` and the pool's environment are given there. The stop's 24 bytes, from `88`, are none of what
+the real runtime, `TABLE` and the pool's environment are given there; few of the shared reads are enough, for an entry with few bytes (`EntryTight`). The stop's 24 bytes, from `88`, are none of what
 the run writes or of the call's stack. -/
 theorem segRunPre_at (hS : EntrySeg c cp wit wb hk lq ops) (hDs : DispSeg cp mf lp E' G g0)
     (hD : ∀ a n, c.fr.Area a n → ∀ i < n, ¬ D (a + BitVec.ofNat 64 i))
@@ -143,6 +148,8 @@ theorem segRunPre_at (hS : EntrySeg c cp wit wb hk lq ops) (hDs : DispSeg cp mf 
       CallKeep c wb (planBufs (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) lp cp.hints.length E') σ' d ∧ (∀ a, WalkW d bl a → ¬ σ'.own a) ∧ StopFree c d bl ∧
       (∀ b ∈ planBufs (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) lp cp.hints.length E',
         b ∈ σ'.live ∧ b ∉ bl) ∧
+      (EntryTight c cp wit → TightAt (eoReadsOf c wb (planBufs (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) lp cp.hints.length E')) (planNew cp wit).1 pr
+        (planNew cp wit).1.streams d) ∧
       (∃ B0 Fo, c.fr.RtNow σ' B0 d ∧ CallBlks c B0 Fo (hk.block lanesBytes) ∧ bl = Fo ++ hk.block lanesBytes ∧
         B0.Perm (Fo ++ planBufs (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) lp cp.hints.length E') ∧ B0.Nodup) ∧
       ∀ {rt : Runtime} {S threads : Nat} {r : RtState} {tb : Option GPowHdr} {Ev : DispatchEnv},
@@ -157,19 +164,6 @@ theorem segRunPre_at (hS : EntrySeg c cp wit wb hk lq ops) (hDs : DispSeg cp mf 
   have gh : ∀ j < 53, g j = g0 j := hPM.ghosts
   obtain ⟨σ', hrt0⟩ := hPM.rt
   have hrt := (hd.rt _ _ hrt0).1
-  refine ⟨σ', callBlk H hk mf cp.prog.size (g 168) hh pt pg, he.ok.rtPre_call hrt hd.rsp hd.keeps,
-    ⟨⟨_, hrt⟩, hd.keeps, fun ha q hq ↦ by
-      obtain ⟨i, hi, rfl⟩ := SegRun.inRange_addr hq
-      exact area_same_call he hD hA hrt0 hd ha hi, fun q hq ↦ by
-      obtain ⟨-, r2, -, -, r5, -⟩ := reads_call he hS.live hS.ro hS.reads hrt hd (callBlks_1229 blk_perm hPM.nd hS.lanes)
-        (fun b hb ↦ ⟨blk_perm.mem_iff.1 (List.mem_append_right _ hb), (planBufs_1229 he hPM.nd hS.lanes hrt b hb).2⟩) rfl q hq
-      exact ⟨r2, fun l hl i hi hx ↦ by
-        obtain rfl := BarFix.one hx
-        exact r5 l hl i hi rfl⟩, linksStatic_call hd (callMem_1216 hM hA hd)⟩,
-    wOwn_1229 he hS.live hPM.nd hS.lanes hd hrt, stop_1229 he hS.live hPM.nd hS.lanes hd hrt,
-    planBufs_1229 he hPM.nd hS.lanes hrt,
-    ⟨_, _, hrt, callBlks_1229 blk_perm hPM.nd hS.lanes, rfl, blk_perm.symm, hPM.nd⟩, ?_⟩
-  intro rt S threads r tb Ev hSS hR hV
   -- An area of the entry has the entry's bytes; a block that the walk reads is an area.
   have same : ∀ {a : BitVec 64} {n : Nat}, c.fr.Area a n → ∀ q, InRange a n q →
       d.dmem.get? q = c.m0.dmem.get? q := fun ha q hq ↦ by
@@ -191,6 +185,42 @@ theorem segRunPre_at (hS : EntrySeg c cp wit wb hk lq ops) (hDs : DispSeg cp mf 
       (listLen cp.hints) (listFirst cp.prog.size cp.hints) G d.dmem := hC.cnt.1.1
   have hG : G d.dmem := hmem.1.1.1.2
   have hlen : hsv.length = (hmFold cp.prog.size cp.hints cp.hints.length).2.2 := a3
+  refine ⟨σ', callBlk H hk mf cp.prog.size (g 168) hh pt pg, he.ok.rtPre_call hrt hd.rsp hd.keeps,
+    ⟨⟨_, hrt⟩, hd.keeps, fun ha q hq ↦ by
+      obtain ⟨i, hi, rfl⟩ := SegRun.inRange_addr hq
+      exact area_same_call he hD hA hrt0 hd ha hi, fun q hq ↦ by
+      obtain ⟨-, r2, -, -, r5, -⟩ := reads_call he hS.live hS.ro hS.reads hrt hd (callBlks_1229 blk_perm hPM.nd hS.lanes)
+        (fun b hb ↦ ⟨blk_perm.mem_iff.1 (List.mem_append_right _ hb), (planBufs_1229 he hPM.nd hS.lanes hrt b hb).2⟩) rfl q hq
+      exact ⟨r2, fun l hl i hi hx ↦ by
+        obtain rfl := BarFix.one hx
+        exact r5 l hl i hi rfl⟩, linksStatic_call hd (callMem_1216 hM hA hd)⟩,
+    wOwn_1229 he hS.live hPM.nd hS.lanes hd hrt, stop_1229 he hS.live hPM.nd hS.lanes hd hrt,
+    planBufs_1229 he hPM.nd hS.lanes hrt, ?_,
+    ⟨_, _, hrt, callBlks_1229 blk_perm hPM.nd hS.lanes, rfl, blk_perm.symm, hPM.nd⟩, ?_⟩
+  · intro hT
+    obtain ⟨hdr, p1, p2, p3⟩ := planSrc_1229 (wb := wb) (E' := E') he hA hd hrt hC hS.witOf a2 hlen
+      ((gh 31 (by decide)).trans hDs.g31) ((gh 34 (by decide)).trans hDs.g34) ((gh 45 (by decide)).trans hDs.g45)
+      a5.g66 a5.g70 (by omega) (fun b hb ↦ List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ hb)))
+      (by rw [gh 32 (by decide)]; exact hDs.tab _ hG) (by rw [gh 32 (by decide)]; exact hDs.blk) hS.hints hS.prog hs0 h32
+    have hmo : modelAt (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp).T = planFold cp wit := modelAt_plan rfl rfl
+    have e8 : runA c + BitVec.ofNat 64 8 = c.fr.base + BitVec.ofNat 64 816 := addr_add _ _ _
+    have e728 : memA c + BitVec.ofNat 64 728 = c.fr.base + BitVec.ofNat 64 2224 := addr_add _ _ _
+    refine tightAt_call (x := planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) (wb := wb) hT p1 p3 (p2 ▸ planLists_new) ?_ h0 (by omega)
+      (fun q hq ↦ hs0 q (hS.prog.sitesR q hq)) ?_ a2 hS.witOf hmo hmem.1.2 ?_ hS.witSrc hsw (fun _ hq ↦ eoReadsOf_program hq)
+      fun q ⟨b, hb, hq⟩ ↦ .inr (.inl ⟨b, List.mem_append_right _ hb, hq⟩)
+    · obtain ⟨_, _, e⟩ := a2.mod
+      have e1 : planIds cp wit = hsv := by
+        show (planFold cp wit).2.2.2.1 = hsv
+        rw [← hmo, ← e]
+      rw [e1, hlen, hmFold_k (Nat.le_refl _), List.take_length, List.length_flatMap]
+      exact hT.hints
+    · rw [hd.rdx, p3]
+      exact e728.symm ▸ hC.s.w.prog
+    · have h1 := hC.run.sPtr
+      rw [a4.g57] at h1
+      rw [hd.rcx]
+      exact e8.symm ▸ h1
+  intro rt S threads r tb Ev hSS hR hV
   have hPI := planIn_1229 (wb := wb) (K := rowsHeld) (E' := E') he hA hd hrt hC hS.witOf a2 hlen
     ((gh 31 (by decide)).trans hDs.g31) ((gh 34 (by decide)).trans hDs.g34) ((gh 45 (by decide)).trans hDs.g45)
     a5.g66 a5.g70 (by omega) (fun b hb ↦ List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ hb)))
@@ -260,6 +290,8 @@ theorem to_segRun (hpl : Placed code k) (hS : EntrySeg c cp wit wb hk lq ops)
         (∀ b ∈ planBufs (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) lp cp.hints.length [(g0 32, 4 * cp.prog.size)],
           b ∈ σ'.live ∧ b ∉ bl) ∧
         CallBack k c hk true σ' bl st'.data ∧
+        (EntryTight c cp wit → TightAt (eoReadsOf c wb (planBufs (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) lp cp.hints.length [(g0 32, 4 * cp.prog.size)])) (planNew cp wit).1 pr
+        (planNew cp wit).1.streams st'.data) ∧
         ∀ {rt : Runtime} {S threads : Nat} {r : RtState} {tb : Option GPowHdr} {Ev : DispatchEnv},
           S + segRunFrame = c.S → RtOpen rt (S + segRunFrame) σ' r tb st'.data →
           PoolIn Ev r (S + segRunFrame) threads bl st'.data →
@@ -271,9 +303,9 @@ theorem to_segRun (hpl : Placed code k) (hS : EntrySeg c cp wit wb hk lq ops)
   have hG := planGhosts hDs a5 hA.p
   refine (to_call_leaf hpl hS.entry (BitVec.eq_of_toNat_eq a7) (print_1216 hnp a5) hA).mono fun st' ⟨h1, hd, hm, h2⟩ ↦ ?_
   have hpc := And.intro h1 h2
-  obtain ⟨σ', bl, h1, hk', h2, -, h5, ⟨B0, Fo, b1, b2, b3, b4, b5⟩, h3⟩ := segRunPre_at hS hDs (fun _ _ _ _ _ ↦ id) hwf hins hK hmf h0 h32 hu h hd
+  obtain ⟨σ', bl, h1, hk', h2, -, h5, h6, ⟨B0, Fo, b1, b2, b3, b4, b5⟩, h3⟩ := segRunPre_at hS hDs (fun _ _ _ _ _ ↦ id) hwf hins hK hmf h0 h32 hu h hd
   exact ⟨hpc, hd, σ', bl, h1, hk', h2, h5, ⟨g, _, st, B0, Fo, _, _, _, _, hA, hm, hd, b1, b2, b3, b4, b5,
-    planBlk_of' hG h0 (by omega) hL (Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_left _ (by decide : 0 < 4)) hK)⟩, h3⟩
+    planBlk_of' hG h0 (by omega) hL (Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_left _ (by decide : 0 < 4)) hK)⟩, h6, h3⟩
 
 /-- **From 1216 to `walk::<Mem>`** (1249), the flag `segments` clear, its precondition there with the stop `never`. -/
 theorem to_walkMem (hpl : Placed code k) (hS : EntrySeg c cp wit wb hk lq ops)
@@ -305,7 +337,7 @@ theorem to_walkMem (hpl : Placed code k) (hS : EntrySeg c cp wit wb hk lq ops)
   obtain ⟨H, ss, ps, tm, hsv, g, hh, pt, pg, -, -, -, -, a5, hM, a7, -, hA⟩ := id h
   have hG := planGhosts hDs a5 hA.p
   refine (to_walk hpl hS.entry (BitVec.eq_of_toNat_eq a7) hM hA).mono fun st' ⟨hpc, hd, ⟨h9, hw⟩, st1, g', hg', hA1, hd1, hm1⟩ ↦ ?_
-  obtain ⟨σ', bl, h1, hk', h2, h4, h5, ⟨B0, Fo, b1, b2, b3, b4, b5⟩, h3⟩ := segRunPre_at hS hDs (fun _ _ _ _ _ ↦ id) hwf hins hK hmf h0 h32 hu h hd
+  obtain ⟨σ', bl, h1, hk', h2, h4, h5, -, ⟨B0, Fo, b1, b2, b3, b4, b5⟩, h3⟩ := segRunPre_at hS hDs (fun _ _ _ _ _ ↦ id) hwf hins hK hmf h0 h32 hu h hd
   refine ⟨hpc, hd, h9, σ', bl, h1, hk', h2, h5, ⟨g', _, st1, B0, Fo, _, _, _, _, hA1, hm1, hd1, b1, b2, b3, b4, b5,
     planBlk_of' (hG.of hg') h0 (by omega) hL (Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_left _ (by decide : 0 < 4)) hK)⟩,
     fun hSS hR hV ↦ (h3 hSS hR hV).walkMem ?_ ?_⟩

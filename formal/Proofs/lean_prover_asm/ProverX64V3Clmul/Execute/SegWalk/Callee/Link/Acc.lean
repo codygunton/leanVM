@@ -204,14 +204,15 @@ theorem LE.tblIn (H : LE E c σ m.dmem ctrl g mp lvh) (A : LAcc E c) (G : c.Geo)
 
 /-- **What `grow_one` on bucket `i`'s `Vec` takes.** -/
 theorem LE.growIn (H : LE E c σ m.dmem ctrl g mp lvh) (A : LAcc E c) (G : c.Geo) (hrsp : rspOf m = c.F) {i : Nat} (hi : i ≤ g.mask)
-    (hf : g.Full i) (hrdi : reg m .rdi = linkBucket ctrl i + 8#64) : GrowInL E σ c.S 4 (lvh i) m := by
+    (hf : g.Full i) (hrdi : reg m .rdi = linkBucket ctrl i + 8#64)
+    (hfit : AnyStop E ∨ ProverX64V3Clmul.Runtime.GrowFits 4 (lvh i)) : GrowInL E σ c.S 4 (lvh i) m := by
   have hm := H.mask_ne hi hf
   have hT := LH.mem_tblk (ctrl := ctrl) (lvh := lvh) hm
   have hin : ∀ p, InRange (reg m .rdi) 16 p → InRange (tblk ctrl g.mask).1 (tblk ctrl g.mask).2 p := fun p hp ↦ by
     rw [hrdi, bucket_base ctrl hi, BitVec.add_assoc] at hp
     exact inRange_part (H.blk hT).2.1 (o := 32 * (g.mask + 1) - 32 * (i + 1) + 8) (k := 16) (by simp only [tblk]; omega)
       (by rw [BitVec.ofNat_add]; exact hp)
-  refine ⟨A.onStk hrsp, fun q hq ↦ .inr ⟨_, H.live _ hT, fun hb ↦ ?_, hin q hq⟩, ?_⟩
+  refine ⟨A.onStk hrsp, fun q hq ↦ .inr ⟨_, H.live _ hT, fun hb ↦ ?_, hin q hq⟩, ?_, hfit⟩
   · have hpw := H.disj
     rw [lb, List.pairwise_append, tableBlock_eq hm] at hpw
     exact not_apart_self (H.blk hT).2.2.1 (hpw.2.2 _ (List.mem_singleton_self _) _ (mem_gBlocks.2 ⟨i, hi, hf, hb⟩))

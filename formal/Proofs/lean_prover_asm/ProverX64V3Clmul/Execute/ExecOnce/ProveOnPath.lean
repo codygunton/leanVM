@@ -178,7 +178,8 @@ theorem walk_onPath (hl : ListPlaced) (hke : Placed ExecuteMem.code ke) (hks : P
     (A : OwnOnce b tb off So Hm x program bl0 σ0 m0 bl seg m) {W G : BitVec 64 → Prop} {T : Nat} {t' : Option Hints.GPowHdr} {wb : List HeapBlock} {q b0 : MachineState} {C : List MachineState}
     (h : EndAtOf b.rt (callOf b.rt (S + segRunFrame) σ0 program m) wb (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1) W
-      (CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 G S T r t' q.data) S T k ke ks seg r t' q) :
+      (fun R bl ↦ CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 G S T r t' q.data R bl ∧
+        TightAt R (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams q.data) S T k ke ks seg r t' q) :
     Can b0 C q (fun L ↦ WalkOn b.rt S k ks ke x program seg L (C ++ [q])) := by
   obtain ⟨-, c2, -⟩ := execCode_of_listPlaced hl
   have e1 : SegRun.workerFrame = 2096 := rfl
@@ -215,7 +216,7 @@ theorem walk_onPath (hl : ListPlaced) (hke : Placed ExecuteMem.code ke) (hks : P
         intro q hq
         simp only [runRoData, List.mem_cons, List.not_mem_nil, or_false] at hq
         rcases hq with rfl | rfl | rfl <;> exact A.loaded.align (by decide +kernel)
-      refine (SegRun.Top.Serial.segRun_walk hks pools B.contracts.1 (by omega) (by omega) (hw (fun _ ↦ False) fun _ h ↦ h.elim) hsh hpw).mono fun st' ⟨hpc, hret, σ, hw⟩ ↦ ?_
+      refine (SegRun.Top.Serial.segRun_walk hks pools B.contracts.1 (by omega) (by omega) (hw (fun _ ↦ False) fun _ h ↦ h.elim) hsh.1 hpw).mono fun st' ⟨hpc, hret, σ, hw⟩ ↦ ?_
       obtain ⟨d', pc⟩ := st'
       obtain rfl : pc = Kraken.label! ExecuteMem.entryLabel := hpc
       have hc := serial_walk (W (by omega)) hser (.refl _) .first hw

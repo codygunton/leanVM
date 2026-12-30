@@ -285,11 +285,12 @@ theorem pend_after {hc : SegHdrs} (hp : 0 < hc.x.pending.cap.toNat) :
   simp [SegVec.after, VecHdr.block, hp0]
 
 /-- **The drain's head, the fixups full: `grow_one<Fixup>`**, to `grownCut` with room for the
-fixup, the pending counts' bytes kept, or a stop entry in it. -/
-theorem loop_grow {T : DT} {E : RunCfg} (hF : E.Full) (hI : HIn E r.ctx) (P : r.Loc) (W : DWD T)
+fixup, the pending counts' bytes kept, or a stop entry in it. `hsD`: the drain starts at the piece's machine; `hc`: the leaf's test. -/
+theorem loop_grow {T : DT} {E : RunCfg} (hF : E.Full) (hI : HIn E r.ctx) (hsD : r.sD = r.s) (P : r.Loc) (W : DWD T)
     (hG : GrowOneE E fixupGrowOneSym 12 4 r.c.rt r.c.S)
     {st1 : MachineState} (hA : r.At k (loopCut T) (r.qLoop ph i) g st)
     (hm : Match ((loopCut T).envAt k g st.data) W.loop1 st1.data)
+    (hc : CondsOk ((loopCut T).envAt k g st.data) [(roomC, false)])
     (hpc : Stop.Ok ((loopCut T).envAt k g st.data) k st1 (.call fixupGrowOneSym T.grown)) :
     Eventually E.tr (fun st2 ↦
       r.At k (grownCut T) (r.qGrown ph i) (gC σPc [] [] ((loopCut T).envAt k g st.data) st2.data)
@@ -306,6 +307,13 @@ theorem loop_grow {T : DT} {E : RunCfg} (hF : E.Full) (hI : HIn E r.ctx) (P : r.
     Bool.and_eq_true, beq_iff_eq] at hchk
   obtain ⟨-, -, -, ⟨⟨⟨⟨hcall, hwl⟩, hcov⟩, hrdi⟩, hrsp1⟩, -⟩ := hchk
   have H := hS.step.held
+  have hfit : AnyStop E ∨ ProverX64V3Clmul.Runtime.GrowFits 12 hc'.x.fixups := by
+    obtain ⟨-, f24, -, fle⟩ := fix_loads (k := k) (d := st.data) hrs hg H
+    have hfull := full_of hL.2.1 f24 hc'.x.fixups.cap.isLt fle hc.1
+    have e0 := r.D_fixups i hi.le
+    have e1 : i < r.sD.seg.pending.size := hi
+    rw [hsD] at e0 e1
+    exact hI.room.imp_right fun h ↦ h.counts_growFits (by decide) (by dsimp only [RC.ctx, pctx]; omega)
   have hnwS : NoWrap r.c.sa 272 := H.disj.1 _ List.mem_cons_self
   have hnw3 : NoWrap (g 25) 8 := hA.wf.noWrap 3 _ _ h3
   have hk1 := hm.kept_ro hA.wf
@@ -333,7 +341,7 @@ theorem loop_grow {T : DT} {E : RunCfg} (hF : E.Full) (hI : HIn E r.ctx) (P : r.
     P hrs (rsp_mkCut) hA hS hm hpc rfl hcall hrsp1
     (by decide) (fun a ⟨q, hq, _⟩ ↦ by simp at hq) rfl rfl H1 rfl (fun _ h ↦ h)
     (fun m hm' ↦ growVec_segK .fixups hG σc r.c.sa hc' (r.D i) r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh
-      tbc m hm') (fun h hr ↦ ⟨⟨h, hrdi1⟩, hI.growIn hnwS hr .fixups hrdi1 h.toSegOn hS.step.g⟩) rfl
+      tbc m hm') (fun h hr ↦ ⟨⟨h, hrdi1⟩, hI.growIn hnwS hr .fixups hrdi1 h.toSegOn hS.step.g hfit⟩) rfl
     (fun a ha ↦ ⟨(1, 0, 272), by simp, r.c.sa, 272, h1,
       by have := (inRange_toNat hnwS).1 ha; dsimp only; omega,
       by have := (inRange_toNat hnwS).1 ha; dsimp only; omega⟩)

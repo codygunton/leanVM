@@ -50,7 +50,7 @@ def serialExec {Block : Type} (program : ProverAsm.Model.Shim.Program) (y : Walk
 
 /-- **`segments::run`'s contract as `execute_once` calls it**, for the shared memory with the names `V`: at the entry its precondition `SegRunPre` holds at the real runtime `r`,
 and the shared memory `H` is there, off the call's stack and off what the call writes; it returns with `SegRunPostShared`, or the run ends in `Stp`. The precondition
-holds for each write set in `G`: the callee takes the one of the pool that is there. `D`: what the call says of the plan, of the walk's state and of that pool (`CallShare`). -/
+holds for each write set in `G`: the callee takes the one of the pool that is there. `D`: what the call says of the plan, of the walk's state and of that pool (`CallShare`) and of the shared reads (`TightAt`). -/
 def SegRunIn [Host] (Stp : MachineState → Prop) (V : ExecVocab) (rt : Runtime) (S : Nat) (G : BitVec 64 → Prop)
     (D : Plan → Nat → WalkState GPow → RtState → Option Hints.GPowHdr → MachineData → (BitVec 64 → Prop) → List Region → Prop) : Prop :=
   ∀ (R : BitVec 64 → Prop) (r : RtState) (H : BitVec 64 → Prop) (plan : Plan) (prog : LeanIsaProgram) (T : Nat) (s : WalkState GPow) (bl : List Region)
@@ -155,13 +155,15 @@ theorem back_seg_way {ι : Type} {Way : ι → (MachineState → Prop) → Machi
     (b1 : (callVocab tb cell off σs ms w0 σ H m h.histPre w).Sh.At r st.data.dmem Hq)
     (hc : RealCall k (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w })
       (program.decoded.compiled program.decoded.hints) program.decoded.witness wb x.prog x.input.word0 x.input.word1 rt S T (HeapByte Z σ0 m0)
-      (CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t st.data) true r Hq t st)
+      (fun R bl ↦ CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t st.data R bl ∧
+        TightAt R (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams st.data) true r Hq t st)
     (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame) (hdk : DfKept)
     (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km)
     {X : ι → MachineData → Prop} (hseg : ∀ (R H1 : BitVec 64 → Prop) (r1 : RtState) (bl : List Region) (t : Option Hints.GPowHdr),
       (∀ W : BitVec 64 → Prop, (∀ q, W q → HeapByte Z σ0 m0 q) → SegRunPre (fixedKit R rowsHeld) (topoEnv W) rt S r1 (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog T
         (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1) [] bl t st.data) → NoWrap (reg st.data .rsi) 48 →
-      CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r1 t st.data R bl → (onceVocab tb cell off σs ms w0).whole.Sh.At r1 st.data.dmem H1 →
+      CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r1 t st.data R bl →
+      TightAt R (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams st.data → (onceVocab tb cell off σs ms w0).whole.Sh.At r1 st.data.dmem H1 →
       (∀ q, HeldMem r1 H1 q → ¬ scratchRet st.data (S + segRunFrame) q ∧ ¬ WalkW st.data bl q) → ∃ c, X c st.data ∧ Way c (fun r2 ↦ r2.pc = retOf st.data ∧ rspOf r2.data = rspOf st.data + 8#64 ∧
           SegRunPostShared (fixedKit R rowsHeld) (onceVocab tb cell off σs ms w0).whole rt S r1 H1 (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog T
             (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1) [] bl st.data r2.data) ⟨st.data, Kraken.label! segRunLabel⟩) :
@@ -180,7 +182,7 @@ theorem back_seg_way {ι : Type} {Way : ι → (MachineState → Prop) → Machi
   have hnwp : NoWrap (reg st.data .rsi) 48 := by
     rw [hd.rsi]
     exact (he.ok.frame_clean.sub (show 600 + 48 ≤ frameSize + 8 by decide) (by decide)).1
-  obtain ⟨c, hX, hthr⟩ := hseg _ H1 r _ t hpre hnwp hsh h1 fun q hq ↦ ⟨fun hx ↦ by
+  obtain ⟨c, hX, hthr⟩ := hseg _ H1 r _ t hpre hnwp hsh.1 hsh.2 h1 fun q hq ↦ ⟨fun hx ↦ by
     have hown : (view r Hq fun _ ↦ False).own q := .inr (.inl (.inl (hheld q hq)))
     exact he.ok.not_scratchRet_of_heapish (hrt.own q hown) (he.ok.scratch_sub hd.rsp hx),
     fun hx ↦ (wOwn_call he hlv hrt hd hb q hx).1 (.inr (.inl (.inl (hheld q hq))))⟩
@@ -228,23 +230,24 @@ theorem back_seg {Block : Type} {y : WalkState GPow} {es : List Emit} {m1 : Prov
     (b1 : (callVocab tb cell off σs ms w0 σ H m h.histPre w).Sh.At r st.data.dmem Hq)
     (hc : RealCall k (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w })
       (program.decoded.compiled program.decoded.hints) program.decoded.witness wb x.prog x.input.word0 x.input.word1 rt S T (HeapByte Z σ0 m0)
-      (CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t st.data) true r Hq t st)
+      (fun R bl ↦ CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t st.data R bl ∧
+        TightAt R (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams st.data) true r Hq t st)
     (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame) (hdk : DfKept)
     (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km)
     (hseg : SegRunIn Stp (onceVocab tb cell off σs ms w0).whole rt S (HeapByte Z σ0 m0)
       fun plan T s r t m1 R bl ↦ plan = (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 ∧ s = seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1 ∧ NoWrap (reg m1 .rsi) 48 ∧
-        CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t m1 R bl) :
+        CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t m1 R bl ∧ TightAt R plan x.prog s.2.1.streams m1) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       ExecuteOncePost (onceVocab tb cell off σs ms w0).whole (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) rt (S + segRunFrame + frameSize) σ H program true
         m st'.data) ∨ Stp st') st := by
   obtain ⟨-, -, h⟩ := back_seg_way (ι := Unit) (Way := fun _ Q st ↦ Eventually (step1 Host.exe) (fun r ↦ Q r ∨ Stp r) st)
     (fun h hq ↦ Eventually.bind h fun r h ↦ h.elim (hq r) fun h ↦ .done _ (.inr h)) (Block := Block) hpl h hsp hv hO hP hC hser hout htop h2 hlv hlb b1 hc hfree hfs hSf hdk hkr hkm (X := fun _ _ ↦ True)
-    fun R H1 r1 bl t k1 k2 k3 k4 k5 ↦ ⟨(), trivial, hseg R r1 H1 _ _ T _ bl t st.data ⟨k1, ⟨rfl, rfl, k2, k3⟩, k4, k5⟩⟩
+    fun R H1 r1 bl t k1 k2 k3 kt k4 k5 ↦ ⟨(), trivial, hseg R r1 H1 _ _ T _ bl t st.data ⟨k1, ⟨rfl, rfl, k2, k3, kt⟩, k4, k5⟩⟩
   exact h
 
 /-- **From the call of `walk::<Mem>` to `execute_once`'s return**, for the run of the serial observation: the call with its precondition, and from each return of it with its postcondition the return of
 `execute_once`. The premises are `back_seg`'s, with `hT`, the threads that `PoolIn` names. -/
-theorem back_walk_cut {Block : Type} {y : WalkState GPow} {es : List Emit} {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed code k)
+theorem back_walk_cut {Dw : (BitVec 64 → Prop) → List Region → Prop} {Block : Type} {y : WalkState GPow} {es : List Emit} {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed code k)
     (h : ExecuteOncePre (onceVocab tb cell off σs ms w0).whole Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ H x program bl false m)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0) (hP : ProgramLaws shimRepr) (hC : LabsRo Z σ0 m0)
     (hser : SerialRun x program m1 y es) (hout : SameOutside m.dmem w InTopo) (htop : ∀ q, InTopo q → HeldMem σ H q) (hT : TopologyAt T w)
@@ -255,7 +258,7 @@ theorem back_walk_cut {Block : Type} {y : WalkState GPow} {es : List Emit} {m1 :
     (b1 : (callVocab tb cell off σs ms w0 σ H m h.histPre w).Sh.At r st.data.dmem Hq)
     (hc : RealCall k (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w })
       (program.decoded.compiled program.decoded.hints) program.decoded.witness wb x.prog x.input.word0 x.input.word1 rt S T (HeapByte Z σ0 m0)
-      (CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t st.data) false r Hq t st)
+      Dw false r Hq t st)
     (hfree : FreeSpec rt (S + segRunFrame)) :
     st.pc = Kraken.label! ExecuteMem.entryLabel ∧ retOf st.data = Host.addrOf (k + 1250) ∧ ∃ (R : BitVec 64 → Prop) (bl' : List Region),
       WalkMem.WalkMemPre (fixedKit R rowsHeld) rt (S + 2448) r (onePlan program) x.prog (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1) [] .never bl' t st.data ∧
@@ -309,7 +312,7 @@ theorem back_walk_cut {Block : Type} {y : WalkState GPow} {es : List Emit} {m1 :
 
 /-- **From the call of `walk::<Mem>` to `execute_once`'s return**, for the run of the serial observation. The premises are `back_seg`'s, with `hwalk`, the contract of the walk,
 and `hT`, the threads that `PoolIn` names. -/
-theorem back_walk {Block : Type} {y : WalkState GPow} {es : List Emit} {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed code k)
+theorem back_walk {Dw : (BitVec 64 → Prop) → List Region → Prop} {Block : Type} {y : WalkState GPow} {es : List Emit} {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed code k)
     (h : ExecuteOncePre (onceVocab tb cell off σs ms w0).whole Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ H x program bl false m)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0) (hP : ProgramLaws shimRepr) (hC : LabsRo Z σ0 m0)
     (hser : SerialRun x program m1 y es) (hout : SameOutside m.dmem w InTopo) (htop : ∀ q, InTopo q → HeldMem σ H q) (hT : TopologyAt T w)
@@ -320,7 +323,7 @@ theorem back_walk {Block : Type} {y : WalkState GPow} {es : List Emit} {m1 : Pro
     (b1 : (callVocab tb cell off σs ms w0 σ H m h.histPre w).Sh.At r st.data.dmem Hq)
     (hc : RealCall k (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w })
       (program.decoded.compiled program.decoded.hints) program.decoded.witness wb x.prog x.input.word0 x.input.word1 rt S T (HeapByte Z σ0 m0)
-      (CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t st.data) false r Hq t st)
+      Dw false r Hq t st)
     (hfree : FreeSpec rt (S + segRunFrame)) (hwalk : ∀ R, WalkMemIn Stp (fixedKit R rowsHeld) rt (S + 2448) (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
@@ -353,7 +356,7 @@ theorem once_known {Block : Type} {n St Sp Sd : Nat} {y : WalkState GPow} {es : 
     (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km)
     (hseg : SegRunIn Stp (onceVocab tb cell off σs ms w0).whole rt S (HeapByte Z σ0 m0)
       fun plan T s r t m1 R bl ↦ plan = (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 ∧ s = seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1 ∧ NoWrap (reg m1 .rsi) 48 ∧
-        CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t m1 R bl) (hwalk : ∀ R, WalkMemIn Stp (fixedKit R rowsHeld) rt (S + 2448) (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
+        CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t m1 R bl ∧ TightAt R plan x.prog s.2.1.streams m1) (hwalk : ∀ R, WalkMemIn Stp (fixedKit R rowsHeld) rt (S + 2448) (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ExecuteOncePost (onceVocab tb cell off σs ms w0).whole (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) rt (S + segRunFrame + frameSize) σ H program seg

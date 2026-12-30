@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.FailStop
+public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.BareMerge
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvCall
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvGless
 public import ProverX64V3Clmul.Execute.WalkMem.CallHoleErr
@@ -46,7 +47,7 @@ def SpreadRes [Host] (c : Ctx) (mo : Mem GPow) (k : Nat) (w : E) (mo' : Mem GPow
     ((mo.spread k w).toOption = none ∧ ErrRes c d eb)
 
 /-- **A callee's run** from the machine `m`: back at the return address, the `Mem` and the runtime by `CallBack`, its
-result `ret`; or a stop, at a capacity overflow only where the merge fails (`X`). -/
+result `ret`; or a stop, at a capacity overflow only where the merge fails and the program has names (`X`). -/
 def CalleeRun [Host] (X : Prop) (c : Ctx) (σ : RtState) (hm : MemHdrs) (x : Mem GPow) (tb : Option GPowHdr) (rest : List Region)
     (W : BitVec 64 → Prop) (ret : Mem GPow → List Region → MachineData → Prop) (l : Label) (m : MachineData) : Prop :=
   Eventually (step1 Host.exe) (fun st' ↦
@@ -94,18 +95,23 @@ theorem AtCall.link (C : EvCallees c) (hL : Layout c) (h : AtCall c σ hm (gless
   rw [hdi, u32Arg_of hsi ha, u32Arg_of hdx hb, gless_link] at hP
   exact callBack_of_post hL h.sofar h.env h.rsp C.table0 h.rest hP hh
 
+/-- The `Mem`'s program is the plan's. -/
+theorem bare_of {d : DataMem} (henv : RunEnv c σ tb d) (hb : BareKit c.K) : Bare d c.ma := fun p hp ↦ by
+  obtain ⟨ph, hsh, hpw⟩ := henv.shared
+  obtain rfl : p = ph.program := BitVec.eq_of_toNat_eq (hp.2.symm.trans hpw.2)
+  exact hb _ _ _ _ _ hsh
+
 /-- **`Mem::conflict(k, w)`**, the word `w` at `R + o`. -/
 theorem AtCall.conflict (C : EvCallees c) (hX : X) (hL : Layout c) (h : AtCall c σ hm (gless mo) tb rest m) {k o : Nat} {w : E}
     (hsi : reg m .rsi = c.ma) (hdi : reg m .rdi = c.R + 1024#64) (hcx : reg m .rcx = c.R + BitVec.ofNat 64 o)
     (hdx : reg m .rdx = BitVec.ofNat 64 k) (hk : k < mo.used) (hk2 : k < 2 ^ 32) (ho : o + 24 ≤ 1024)
     (hw : WordE m.dmem (c.R + BitVec.ofNat 64 o) w) :
-    CalleeRun X c σ hm (gless mo) tb rest (InRange (c.R + 1024#64) errBytes)
+    CalleeRun (X ∧ ¬ BareMerge c) c σ hm (gless mo) tb rest (InRange (c.R + 1024#64) errBytes)
       (fun mo' eb m' ↦ mo' = mo ∧ ErrRes c m'.dmem eb) memConflictLabel m := by
-  refine (C.conflict σ hm (gless mo) tb w m (by
-    beta_reduce
+  refine (specOrAlloc_or (N := BareMerge c) (F := fun m ↦ ¬ Bare m.dmem (reg m .rsi)) (C.conflict σ hm (gless mo) tb w) (fun hb ↦ hb.2.1 σ hm (gless mo) tb w) m (by
     rw [hsi, u32Arg_of hdx hk2]
     exact ⟨h.pre hL, errArgs h.sofar h.env h.held h.empty h.rsp hdi hcx ho hw, hk⟩)).mono fun st' h' ↦
-    h'.imp (fun ⟨h1, h2, ⟨eb, hP⟩, hh⟩ ↦ ?_) (.of_alloc hX)
+    h'.imp (fun ⟨h1, h2, ⟨eb, hP⟩, hh⟩ ↦ ?_) (·.imp fun h0 ↦ ⟨hX, fun hb ↦ h0 hb (by rw [hsi]; exact bare_of h.env hb.1)⟩)
   rw [hsi, hdi] at hP
   obtain ⟨hB, hm', f, pc, he, -, hf, -⟩ := callBack_of_err hL h.sofar h.env h.empty h.rsp C.table0 h.rest
     (fun _ ⟨_, _, he, _, _, hn, _⟩ ↦ ⟨newErr_length he, hn⟩) hP hh
@@ -117,17 +123,17 @@ theorem AtCall.spread (C : EvCallees c) (hL : Layout c) (h : AtCall c σ hm (gle
     (hsi : reg m .rsi = c.ma) (hdi : reg m .rdi = c.R + 1024#64) (hcx : reg m .rcx = c.R + BitVec.ofNat 64 o)
     (hdx : reg m .rdx = BitVec.ofNat 64 k) (hk2 : k < 2 ^ 32) (ho : o + 24 ≤ 1024)
     (hw : WordE m.dmem (c.R + BitVec.ofNat 64 o) w) :
-    CalleeRun X c σ hm (gless mo) tb rest (InRange (c.R + 1024#64) errBytes)
+    CalleeRun (X ∧ ¬ BareMerge c) c σ hm (gless mo) tb rest (InRange (c.R + 1024#64) errBytes)
       (fun mo' eb m' ↦ SpreadRes c mo k w mo' eb m'.dmem) memSpreadLabel m := by
-  refine (C.spread σ hm (gless mo) tb w m (by
-    beta_reduce
+  refine (specOrFail_or (N := BareMerge c) (F := fun m ↦ ¬ Bare m.dmem (reg m .rsi)) (C.spread σ hm (gless mo) tb w) (fun hb ↦ hb.2.2 σ hm (gless mo) tb w) m (by
     rw [hsi]
     exact ⟨h.pre hL, errArgs h.sofar h.env h.held h.empty h.rsp hdi hcx ho hw⟩)).mono fun st' h' ↦
     h'.imp (fun ⟨h1, h2, hP, hh⟩ ↦ ?_) (·.imp fun h0 ↦ ?_)
   swap
   · beta_reduce at h0
-    rw [u32Arg_of hdx hk2, gless_spread] at h0
-    refine hX ?_
+    rw [u32Arg_of hdx hk2, gless_spread, hsi] at h0
+    refine ⟨hX ?_, fun hb ↦ h0.2 hb (bare_of h.env hb.1)⟩
+    replace h0 := h0.1
     cases hs : mo.spread k w with
     | ok y => rw [hs] at h0; cases h0
     | error e => rfl

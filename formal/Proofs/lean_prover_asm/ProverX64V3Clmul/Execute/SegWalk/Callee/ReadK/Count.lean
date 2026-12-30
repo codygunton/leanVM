@@ -55,11 +55,11 @@ def Loc (c : RCtx) (v : Cell) (d : DataMem) : Prop :=
   WordAt d (c.F + BitVec.ofNat 64 32) 8 v.word.c0.lane.toNat ∧
     WordAt d (c.F + BitVec.ofNat 64 24) 8 v.word.c1.lane.toNat
 
-/-- **At the pending count's push**, at the cut `i`: room for it at `112`. -/
+/-- **At the pending count's push**, at the cut `i`: room for it at `112`, the list full at `140`. -/
 def AtP [Host] (c : RCtx) (k i : Nat) (x : UInt32) (T : SegMem GPow) (v : Cell) (st : MachineState) :
     Prop :=
   ∃ σ1 h1 tb1, RB c σ1 h1 T tb1 st.data.dmem ∧ Rg c x st.data ∧ Loc c v st.data.dmem ∧
-    (i = 112 → T.seg.pending.size < h1.x.pending.cap.toNat) ∧
+    (i = 112 → T.seg.pending.size < h1.x.pending.cap.toNat) ∧ (i = 140 → T.seg.pending.size = h1.x.pending.cap.toNat) ∧
     reg st.data .r13 = BitVec.ofNat 64 v.count ∧ reg st.data .r14 = v.word.c2.lane.toBitVec ∧
     reg st.data .r15 = BitVec.ofNat 64 T.seg.pending.size ∧
     reg st.data .rcx = BitVec.ofNat 64 T.seg.nbump ∧ st.pc = Host.addrOf (k + i)
@@ -569,9 +569,10 @@ theorem over2_stage (hE : c.E.Ok) (hp : Placed SegmentClosure17.code k) (P : c.P
     rw [L.plen, L.pcap, LoopEnv.eq_eval (by omega) hcap]
   have fin : ∀ {i : Nat} {q : Bool} (S : SState), (bmpX i q).ok S = true →
       ∀ st3 : MachineState, Match env S st3.data →
-      (i = 112 → T.seg.pending.size < h2.x.pending.cap.toNat) → st3.pc = Host.addrOf (k + i) →
+      (i = 112 → T.seg.pending.size < h2.x.pending.cap.toNat) →
+      (i = 140 → T.seg.pending.size = h2.x.pending.cap.toNat) → st3.pc = Host.addrOf (k + i) →
       AtP c k i x (cntOver T x.toNat) v st3 := by
-    intro i q S3 hS3 st3 hm3 hroom hpc3
+    intro i q S3 hS3 st3 hm3 hroom hfull hpc3
     obtain ⟨R3, O3⟩ := R2.leaf hm3 hS3
     have hk3 : Kept st2.data.dmem st3.data.dmem := hm3.kept_ro hwf2
     have hr2 : env.regions[2]? = some (reg st2.data .rax, 32) := rfl
@@ -600,26 +601,29 @@ theorem over2_stage (hE : c.E.Ok) (hp : Placed SegmentClosure17.code k) (P : c.P
         have h40 : InRange c.F fr p := ProverX64V3Clmul.Execute.SegWalk.inRange_of_off (o := 8) hF
           (by decide) hp'
         exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' hF hoff.2.1 hoff.2.2.1 h40 (hin p h)
-    refine ⟨σ2, _, tb2, eT ▸ B3, R3, L2.of_agree hF hloc3, fun hi ↦ ?_,
+    refine ⟨σ2, _, tb2, eT ▸ B3, R3, L2.of_agree hF hloc3, fun hi ↦ ?_, fun hi ↦ ?_,
       (O3.rv (.r13, .load 2 24 4) (by simp)).trans lc, (O3.ks .r14 (by simp)).trans h14', ?_, ?_, hpc3⟩
     · rw [eT, eP]; exact hroom hi
+    · rw [eT, eP]; exact hfull hi
     · rw [eT, eP]; exact (O3.rv (.r15, .load 1 64 8) (by simp)).trans L.plen
     · rw [eT, eN]
       refine (O3.rv (.rcx, .un (.zext .W8) .W32 (.load 1 265 1)) (by simp)).trans ?_
       show UnOp.apply (.zext .W8) .W32 ((Sym.load 1 265 1).eval env) = _
       rw [L.nbump, zext8 l8]
   refine walk_exp hE hp bmp_walk hwf2 hin2 (by simp [bmpE, bmpX, AllOf, Stop.RetOk]) hpc2 (R2.matchAt rfl)
-    ⟨fun S hS st3 hm3 _ hpc3 ↦ .done _ (.inl (fin S hS st3 hm3 (fun h ↦ absurd h (by decide)) hpc3)),
-      fun S hS st3 hm3 hc hpc3 ↦ .done _ (.inr (.inl (fin S hS st3 hm3 (fun _ ↦ ?_) hpc3))), trivial⟩
+    ⟨fun S hS st3 hm3 hc hpc3 ↦ .done _ (.inl (fin S hS st3 hm3 (fun h ↦ absurd h (by decide))
+        (fun _ ↦ of_decide_eq_true (eF.symm.trans hc.1)) hpc3)),
+      fun S hS st3 hm3 hc hpc3 ↦ .done _ (.inr (.inl (fin S hS st3 hm3 (fun _ ↦ ?_) (fun h ↦ absurd h (by decide)) hpc3))), trivial⟩
   have := of_decide_eq_false (eF.symm.trans hc.1)
   omega
 
 /-- **The pending counts' `grow_one`**: room for one more. -/
 theorem grow_stage (hE : c.E.Ok) (hp : Placed SegmentClosure17.code k) (P : c.Pre)
     (hgo : GrowOneE c.E Arith.Reads.RC.pendGrowLabel 8 4 c.rt c.S) (hnb : T.seg.nbump < 2 ^ 8)
+    (hfit : ∀ {hd : VecHdr}, T.seg.pending.size = hd.cap.toNat → AnyStop c.E ∨ ProverX64V3Clmul.Runtime.GrowFits 8 hd)
     (st : MachineState) (A : AtP c k 140 x T v st) :
     Eventually c.E.tr (fun st' ↦ AtP c k 112 x T v st' ∨ c.E.Stp st') st := by
-  obtain ⟨σ1, h1, tb1, B, R, L0, -, h13, h14, h15, hcx, hpc⟩ := A
+  obtain ⟨σ1, h1, tb1, B, R, L0, -, hfull, h13, h14, h15, hcx, hpc⟩ := A
   have hwf := B.wf0 P (ret := (Host.addrOf (k + 143)).toBitVec)
   have hin := B.in0 P (ret := (Host.addrOf (k + 143)).toBitVec)
   have hF := (B.base P).frameNw
@@ -660,7 +664,7 @@ theorem grow_stage (hE : c.E.Ok) (hp : Placed SegmentClosure17.code k) (P : c.Pr
       inRange_of_off hself (o := SegVec.off .pending) (k := 16) (by decide) (by rwa [hrdi] at hq)
     have hS := B1.segIn P r1
     exact ⟨hS.stk, fun d q hq ↦ hS.seg d q (hq0 q hq), SegOn.thaw hS.frozen hpre.toSegOn fun q hq ↦ hq.elim (fun hq ↦ .inl (hq0 q hq))
-      fun ⟨b, hb, hin⟩ ↦ .inr ⟨b, by rw [SegVec.blocks_split .pending h1]; exact List.mem_append_left _ (List.mem_append_right _ hb), hin⟩⟩
+      fun ⟨b, hb, hin⟩ ↦ .inr ⟨b, by rw [SegVec.blocks_split .pending h1]; exact List.mem_append_left _ (List.mem_append_right _ hb), hin⟩, hfit (hfull rfl)⟩
   refine call_in (P := fun m ↦ (SegCallPre c.rt c.S σ1 c.sa h1 T c.pg c.pgt c.ga c.n c.gh tb1 m ∧
       reg m .rdi = c.sa + BitVec.ofNat 64 (SegVec.off .pending)) ∧
         GrowIn c.E σ1 c.S (SegVec.size .pending) (SegVec.pending.hdr h1.x) m) hpc1
@@ -682,7 +686,7 @@ theorem grow_stage (hE : c.E.Ok) (hp : Placed SegmentClosure17.code k) (P : c.Pr
       rw [fnum _ _ p (by decide) (by decide)] at hp' ⊢
       omega))
   refine .done _ (.inl ⟨σ2, SegVec.pending.setHdr h1 y, tb2, hd ▸ B2, R3,
-    hd ▸ L1.of_agree hF hloc, fun _ ↦ hlen,
+    hd ▸ L1.of_agree hF hloc, fun _ ↦ hlen, fun h ↦ absurd h (by decide),
     (O3.ks .r13 (by simp)).trans ((hsv _ rfl).trans ((O.ks .r13 (by simp)).trans h13)),
     (O3.ks .r14 (by simp)).trans ((hsv _ rfl).trans ((O.ks .r14 (by simp)).trans h14)),
     (O3.ks .r15 (by simp)).trans ((hsv _ rfl).trans ((O.ks .r15 (by simp)).trans h15)), ?_, hpc3⟩)
@@ -695,7 +699,7 @@ theorem push_stage (hE : c.E.Ok) (hp : Placed SegmentClosure17.code k) (P : c.Pr
     (hnb : T.seg.nbump + 1 < 2 ^ 8) (hcnt : v.count + 1 < 2 ^ 32)
     (hr : c.s.read x.toNat = (v.word, v.count, pushed T x.toNat true)) (st : MachineState)
     (A : AtP c k 112 x T v st) : Eventually c.E.tr (AtRet c k x) st := by
-  obtain ⟨σ1, h1, tb1, B, R, L0, hroom, h13, h14, h15, hcx, hpc⟩ := A
+  obtain ⟨σ1, h1, tb1, B, R, L0, hroom, -, h13, h14, h15, hcx, hpc⟩ := A
   have hroom := hroom rfl
   have H := B.on.held
   have hnw : NoWrap c.sa segBytes := H.disj.1 _ List.mem_cons_self

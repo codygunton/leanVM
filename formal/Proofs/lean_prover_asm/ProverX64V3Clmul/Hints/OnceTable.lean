@@ -314,7 +314,7 @@ theorem cell_call (hh : ∀ q, GBase S0 R W (tableCellZ Z).B m0 q → ¬ InHole 
     · exact .inl ((cell_reads (H.rd q (.inl hq)) (hF q hq)).imp .inl (Or.imp_left .inl))
     rcases h2 with ⟨hpc2, hrsp2, hdf2, σ2, g, hpost, -, hbuilt, hnoSlot, hnoT, hswap, hhand, -⟩ | h2
     swap
-    · exact .inl ⟨h2.1, .inr h2⟩
+    · exact .inl ⟨h2.1, h2.2, .inr h2⟩
     rw [show (C1.hide F m1.dmem).rt = hideRt C1.rt F m1.dmem from rfl, e1] at hpost
     -- The state that the closure's stands for.
     have hU := rtPost_from (σ := σ) (hHide.unpost (fun _ _ ↦ rfl) hpost) (fun q ↦ ⟨fun h ↦ h.1.resolve_right h.2, fun h ↦ ⟨.inl h, fun h' ↦

@@ -526,7 +526,7 @@ theorem kept_word {R : BitVec 64} (hN : 8 ≤ R.toNat ∧ R.toNat + 2800 ≤ 2 ^
 word's end, or a stop entry. -/
 theorem iter_head (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
-      c.rt c.S) (H : PieceCore c) (hsr : SegMem.SameRanges c.s s1) (hnb : nbits ≤ 128)
+      c.rt c.S) (H : PieceCore c) (hsr : SegMem.SameRanges c.s s1) (hr1 : Room ρ s1 (nbits + 1) 1) (hnb : nbits ≤ 128)
     (hbb : b + nbits ≤ maxCells) (hj : j < nbits) {st : MachineState}
     (hA : HeadAt k c s1 b nbits j st) :
     Eventually ρ.tr (fun st' ↦ (j + 1 < nbits ∧ HeadAt k c s1 b nbits (j + 1) st') ∨
@@ -544,7 +544,8 @@ theorem iter_head (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
   have hst : st = ⟨st.data, Host.addrOf (k + 1253)⟩ := by rw [← hA.pc]
   have hN := frame_num (X := X) HX
   rw [hst]
-  refine (iter_run (hp.at H.sites hs (hsr.trans (log2Word_ranges s1 b j))) hO hG HX L).bindR fun st1 h ↦ ?_
+  refine (iter_run (hp.at H.sites hs (hsr.trans (log2Word_ranges s1 b j))
+    ((hr1.mono (show 1 + j ≤ nbits + 1 by omega) (Nat.le_refl 1)).uses (r := 1) (j := 0) (log2Word_uses s1 b j))) hO hG HX L).bindR fun st1 h ↦ ?_
   rcases h with hI | h
   · obtain ⟨hr', hdf', hstp, hrbx, hr13, hr14, hr15, hkeep, hcase⟩ := hI
     have hown' : (log2Word s1 b j).2.seg.own = c.s.seg.own :=
@@ -581,7 +582,7 @@ theorem iter_head (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
 entry. -/
 theorem loop_run (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
-      c.rt c.S) (H : PieceCore c) (hsr : SegMem.SameRanges c.s s1) (hnb : nbits ≤ 128)
+      c.rt c.S) (H : PieceCore c) (hsr : SegMem.SameRanges c.s s1) (hr1 : Room ρ s1 (nbits + 1) 1) (hnb : nbits ≤ 128)
     (hbb : b + nbits ≤ maxCells) (hn0 : 0 < nbits) {st : MachineState}
     (h0 : HeadAt k c s1 b nbits 0 st) :
     Eventually ρ.tr (fun st' ↦ EndAt k c s1 b nbits st' ∨ ρ.Stp st') st :=
@@ -589,7 +590,7 @@ theorem loop_run (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
       (j = nbits ∧ EndAt k c s1 b nbits st))
     (fun j hj st hP ↦ by
       rcases hP with ⟨-, hH⟩ | ⟨heq, -⟩
-      · exact (iter_head hp hO hG H hsr hnb hbb hj hH).monoR fun st' h ↦ by
+      · exact (iter_head hp hO hG H hsr hr1 hnb hbb hj hH).monoR fun st' h ↦ by
           rcases h with h | ⟨h1, h2⟩ | h
           · exact .inl (.inl h)
           · exact .inl (.inr ⟨h1, h2⟩)

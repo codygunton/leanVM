@@ -91,7 +91,7 @@ theorem frame_keep_call {c : OpCtx} {la : BitVec 64} {hk hk' : VecHdr}
 
 /-- **A call of `next`** (see the module's docstring). -/
 theorem next_call (hp : KOn ρ k q.r.c q.la) (H : OpPre q.r.c)
-    (hR : ReadsOff q.r.c.toHCtx ((q.la, 24) :: rowBlocks q.r.c.rs ++ q.hk.block lanesBytes))
+    (hR : ReadsOff q.r.c.toHCtx ((q.la, 24) :: rowBlocks q.r.c.rs ++ q.hk.block lanesBytes)) (hrm : SegWalk.Room ρ q.r.s 1 1)
     (C : ShuntNextE ρ q.r.c.rt q.r.c.S) (P : q.r.Loc) {A B : Cut2} {more : List (Nat × Nat)}
     (hrs : A.rs = rs0 ++ (28, 8) :: more) (hr15A : A.S.reg .r15 = some (.var 15))
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
@@ -136,7 +136,7 @@ theorem next_call (hp : KOn ρ k q.r.c q.la) (H : OpPre q.r.c)
   obtain ⟨hr1, hk1, hso1, SC, hr15', -⟩ :=
     St_callPre (q := q) H hrs hr15A hA M h4 hm hwl hlim hrspS' hr15S
   obtain ⟨hg, -, -⟩ := hA.p
-  have hU := M.under hp hR
+  have hU := M.under hp hR hrm
   set E := A.envAt k g st.data with hE
   have hreg := RC.regions_gh (k := k) hrs hg (d := st.data)
   rw [List.map_cons, h28] at hreg
@@ -171,17 +171,18 @@ theorem next_call (hp : KOn ρ k q.r.c q.la) (H : OpPre q.r.c)
     (by rw [hrdi]; exact hw8) (by rw [hrdi]; exact hwj) (by rw [hrdi]; exact hwn)
     (by rw [hrdi]; exact hw24) hbase hres
   have hfr : ∀ {x n : Nat}, 0 < n → x + n ≤ 2800 → Owns ρ (InRange (q.r.c.R + BitVec.ofNat 64 x) n) := fun hn hx ↦ hp.frame_range H hx hn
+  have hsub : ∀ a, sitesFoot st1.data.dmem (BitVec.ofNat 64 q.r.c.prog) a → sitesFoot q.r.c.m0.dmem (BitVec.ofNat 64 q.r.c.prog) a := fun a ha ↦
+    ((errReadsT H hR M hr1 (fun p hw hT ↦ hso1 p fun h ↦ h.elim (fun h ↦ hw (.inr h.1)) hT)).2.2.2 a ha).2
   have hIn : ShuntIn ρ σ1 q.r.c.S (q.r.c.R + 128#64) (q.r.c.R + 1396#64) (q.r.c.R + 528#64) (BitVec.ofNat 64 q.r.c.prog) st1.data :=
     { stk := hp.hin.onStk hr1
       iter := by rw [hrdi]; exact hfr (by decide) (by omega)
       resOwn := hfr (x := 528) (n := 104) (by decide) (by decide)
       env := fun d a ha ↦ (hfr (x := 128) (n := 12) (by decide) (by decide) d a ha).1
       bp := fun d a ha ↦ (hfr (x := 1396) (n := 4) (by decide) (by decide) d a ha).1
-      sites := fun d a ha ↦ hp.hin.sites _ (fun _ _ ↦ rfl) d a
-        ((errReadsT H hR M hr1 (fun p hw hT ↦ hso1 p fun h ↦ h.elim (fun h ↦ hw (.inr h.1)) hT)).2.2.2 a ha).2
+      sites := fun d a ha ↦ hp.hin.sites _ (fun _ _ ↦ rfl) d a (hsub a ha)
       consts := hp.hin.errConsts
       thaw := hU.hin.thaw_off SC.toSegOn rfl fun a ha hf ↦ foot_not_frame SC.held M.frame hf (hGfw a (hGlim a ha)).1 }
-  refine callRtM P hrs hA hm hpc hi hck hspec ⟨hPc, hIn⟩ (fun m2 hq ↦ ?_) fun st2 hq ↦ ?_
+  refine callRtM P hrs hA hm hpc hi hck hspec ⟨hPc, hIn, (hp.hin.short _ fun _ _ ↦ rfl).mono hsub⟩ (fun m2 hq ↦ ?_) fun st2 hq ↦ ?_
   · obtain ⟨⟨⟨hdf2, σ2, eb, hrt, -⟩, -⟩, -⟩ := hq
     exact ⟨hdf2, ⟨hrt.1.1, hU.hin.kept hU.full SC.rt hrt⟩, chg_rt M hown hA.kept hk1 hr1 hrt hreg hmore' (fun a ha ↦ hGlim a ha)⟩
   refine ⟨fresh2_none le_rfl, (fun x hx ↦ by rw [hal] at hx; cases hx), hQ' st2 ?_⟩

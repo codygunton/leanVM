@@ -27,10 +27,10 @@ variable [Host] {ρ : RunCfg} {k : Nat}
 theorem obs_ab_spec (hR : ρ.Ok) (hFu : ρ.Full) {c : OpCtx} (hIn : HIn ρ c.toHCtx) (hp : Placed code k) (hO : OverE ρ c.rt c.S) {align : Nat}
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32
       align c.rt c.S) : ObsABSpec ρ k c := by
-  intro aa ab ac s m e H hF hsr hpre he
+  intro aa ab ac s m e H hF hsr hroom hpre he
   let r : PC := ⟨c, aa, ab, ac, s, m⟩
   have P : r.Pre := ⟨H, hF, hpre⟩
-  have Y : r.Run ρ := ⟨hR, hFu, hIn, hsr⟩
+  have Y : r.Run ρ := ⟨hR, hFu, hIn, hsr, hroom⟩
   have hB : ∃ B, B.i = e ∧ (B = E1 ∧ inRange r.s.seg.own.1 r.aa = true ∨
       B = E2 ∧ inRange r.s.seg.own.1 r.aa = false) := by
     rcases he with ⟨rfl, h⟩ | ⟨rfl, h⟩

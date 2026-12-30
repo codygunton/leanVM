@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Conflict
-public import ProverX64V3Clmul.Execute.ErrNew.OfCode
+public import ProverX64V3Clmul.Execute.ErrNew.Bare
 import ProverAsm.Heavy
 
 /-!
@@ -20,8 +20,8 @@ public section
 theorem memConflict_of_code [Host] {rt : Runtime} {S0 S k ke : Nat}
     (hp : Placed ProverX64V3Clmul.Execute.MemConflict.code k)
     (he : Placed ProverX64V3Clmul.Execute.ExecErrorNew.code ke) (hf : ProverAsm.Runtime.X64.Fmt.FmtPlaced)
-    (hc : LibSpecs rt S0) (hS : S0 + 656 ≤ S) : MemConflictSpec rt S := by
-  have h := memConflict_spec hp (ErrNew.execErrorNew_of_code he hf hc (S := S - 80) (by omega))
+    (hc : LibSpecs rt S0) (hS : S0 + 656 ≤ S) : MemConflictBareSpec rt S := by
+  have h := memConflict_spec hp (ErrNew.execErrorNew_bare he hf hc (S := S - 80) (by omega))
   rwa [Nat.sub_add_cancel (by omega)] at h
 
 end

@@ -249,7 +249,7 @@ theorem stored_next (hp : On ρ k X.d)
   · have hown : X.d.s.own X.t = false := by simpa using hcd.2
     obtain ⟨hok, hlim, hcov, hrsp, hrdi⟩ := ok_TGc
     exact (grow_leaf hp.full hp.hin hG H.toLPre (A := stored) (B := grow) ⟨rfl, rfl, rfl⟩ rfl ⟨rfl, rfl, rfl⟩ rfl
-      hA hown ok_T_len.2 hok hlim hcov hrsp hrdi hm hpc).bindR fun st'' h ↦
+      hA hown ok_T_len.2 hok hlim hcov hrsp hrdi hm (PutKit.full_of hcd.1) hpc).bindR fun st'' h ↦
       h.elim (fun h ↦ fromGrow st'' h) fun h ↦ .done _ (.inr h)
 
 /-- **After `spread`**: to `exit`. -/

@@ -99,12 +99,12 @@ structure CopyAs [Host] (ρ : RegRen) (T : Tab) (cc : CopyCuts) : Prop where
   s1 : WalkAs ρ ρ T.seg cc.s1 s1S (s1B.map (leafAt cc.map))
   s4 : WalkAs ρ ρ T.seg cc.s4 s4S (s4B.map (leafAt cc.map))
   fail2 : ∃ L, run T.fail2 (jumpTable T.fail2) [] 0 frS = some [L] ∧
-    L.stop = .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" 4
+    L.stop = .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" 4 ∧ ∃ v, L.S.reg .rdi = some (.lit v) ∧ BitVec.ofNat 64 v ≠ 0
   lFail2 : T.fail2[0]? = some (.label T.lFail2)
 
 theorem CopyOk.as [Host] {T : Tab} {cc : CopyCuts} (h : CopyOk T cc) : CopyAs .id T cc :=
   ⟨RegRen.id_abi, WalkAs.of_run h.dst, WalkAs.of_run h.dstPost, WalkAs.of_run h.v16, WalkAs.of_run h.v4, WalkAs.of_run h.rem,
-    WalkAs.of_run h.s1, WalkAs.of_run h.s4, ⟨_, h.fail2, rfl⟩, h.lFail2⟩
+    WalkAs.of_run h.s1, WalkAs.of_run h.s4, ⟨_, h.fail2, rfl, _, rfl, by decide⟩, h.lFail2⟩
 
 /-! ## The states -/
 
@@ -784,12 +784,12 @@ theorem fail_stop2 {Stp : MachineState → Prop} [AllocEnds Stp] (hC : CopyAs ρ
     show reg st.data .rsp = F - 8#64 + BitVec.ofInt 64 8
     rw [hrsp, fb_add8]
   have hpc0 : st.pc = Host.addrOf (k + 0) := hpc.trans (hp.label hC.lFail2)
-  obtain ⟨L, hw, hL⟩ := hC.fail2
+  obtain ⟨L, hw, hL, v, hv, h0⟩ := hC.fail2
   refine walk_then hp hw hwf.toWFRo ⟨by show L.stop.RetOk env k; rw [hL]; rfl, trivial⟩ hpc0 hm0 ⟨?_, trivial⟩
-  rintro st' ⟨-, -, hst⟩
+  rintro st' ⟨hm1, -, hst⟩
   rw [hL] at hst
   obtain ⟨hpc', -⟩ := hst
-  exact .done _ (AllocEnds.alloc ⟨_, by simp [allocFailureEntries], hpc'⟩)
+  exact .done _ (AllocEnds.alloc (.of_raw hpc' ((hm1.regs .rdi _ hv).trans_ne h0)))
 
 /-- **`dst`'s allocation** (`.LBB507_230`): `malloc(8 C)`, then by `C` and the overlap of `dst` with
 the buffer to the loop of 16, of 4, or `.LBB507_248`; or, the allocation failing, a stop. -/

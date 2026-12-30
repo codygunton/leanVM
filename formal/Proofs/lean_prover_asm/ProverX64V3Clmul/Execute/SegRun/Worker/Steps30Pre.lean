@@ -258,10 +258,10 @@ theorem walkRo_sub [Kraken.Labels] {r : Region} (hr : r ∈ SegWalk.walkRo) : r 
 section
 variable [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
 
-/-- **The program's sites are the run's to read** at the walk's call, where the plan's word names the program as at the entry. -/
+/-- **The program's sites are the run's to read**, and their names short if the run needs it, at the walk's call, where the plan's word names the program as at the entry. -/
 theorem sites_in (he : c.Entry) {ρ : RunCfg} (hρ : On ρ c) {cc : Nat} (hhi : cc < c.hi) {σ' : RtState} {bl0 : Nat → List Region} {xb : List Region}
     {F : Option (Nat → Cell)} {d : MachineData} (hmid : Mid c cc σ' bl0 xb F d) {prog : Nat} (hw : WordAt d.dmem (c.E.pl + 72#64) 8 prog) :
-    SegWalk.Reads ρ (SegWalk.sitesFoot d.dmem (BitVec.ofNat 64 prog)) := by
+    SegWalk.Reads ρ (SegWalk.sitesFoot d.dmem (BitVec.ofNat 64 prog)) ∧ SegWalk.Short ρ (SegWalk.sitesFoot d.dmem (BitVec.ofNat 64 prog)) := by
   obtain ⟨prog0, hw0, hs, hfoot⟩ := he.sites
   have ssafe : ∀ q, (InRange (c.E.pl + 72#64) 8 q ∨ SegWalk.sitesFoot c.m0.dmem (BitVec.ofNat 64 prog0) q) → c.SafeRo q := fun q hq ↦ by
     refine ⟨?_, (hfoot q hq).1, (hfoot q hq).2.2.2.2, fun hw' ↦ (hfoot q hq).2.1 (.inl hw'), fun ⟨tb', h', hT⟩ ↦ (hfoot q hq).2.2.2.1 tb' h' hT⟩
@@ -270,7 +270,8 @@ theorem sites_in (he : c.Entry) {ρ : RunCfg} (hρ : On ρ c) {cc : Nat} (hhi : 
       exact hw0.1 i hi
     · exact hs.foot_mapped hq
   obtain rfl : prog = prog0 := hw.2.symm.trans (wordAt_of_same hw0 fun i hi ↦ hmid.same_ro hhi (ssafe _ (.inl (inRange_of_lt _ hi)))).2
-  exact fun d' q hq ↦ hρ.sites prog hw0 d' q (sitesFoot_back (fun q hq ↦ hmid.same_ro hhi (ssafe q (.inr hq))) hq)
+  have hsub := fun q ↦ sitesFoot_back (q := q) fun q hq ↦ hmid.same_ro hhi (ssafe q (.inr hq))
+  exact ⟨fun d' q hq ↦ hρ.sites prog hw0 d' q (hsub q hq), (hρ.short prog hw0).mono hsub⟩
 
 end
 

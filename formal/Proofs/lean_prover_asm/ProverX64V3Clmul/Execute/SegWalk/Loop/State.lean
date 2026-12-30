@@ -370,6 +370,10 @@ structure On [Kraken.Labels] (c : Ctx) (s : LS) (m : MachineData) : Prop where
   slots : Slots c s m.dmem
   r15 : reg m .r15 = (Kraken.label! "free").toBitVec
 
+/-- **The words of the streams' names stay**: the first 16 bytes of each slot of the `Vec` `hs`. -/
+def SameNames (hs : VecHdr) (d d' : DataMem) : Prop :=
+  ∀ i < hs.cap.toNat, ∀ j < 16, d'.get? (hs.ptr + BitVec.ofNat 64 (40 * i) + BitVec.ofNat 64 j) = d.get? (hs.ptr + BitVec.ofNat 64 (40 * i) + BitVec.ofNat 64 j)
+
 /-- **A step of the loop** from `s` at `m` to `s'` at `m'`, handing out the error's blocks `eb`:
 memory changed only in the loop's fixed regions, what a call on the segment writes, `TABLE`'s
 memory and the callees' stack below the frame; the runtime owns only what it owned, what was
@@ -394,6 +398,8 @@ structure Step [Kraken.Labels] (c : Ctx) (s s' : LS) (eb : List Region) (m m' : 
   /-- The hole stays unmapped (`HoleKept`: the handler's `SegStep.hole`, a walk's writes to data
   memory). -/
   hole : HoleKept m m'
+  /-- A pop writes a stream's cursor only. -/
+  names : SameNames s.hs m.dmem m'.dmem
 
 /-- A handler leaves the frame's locals: the fixed ones, the iteration's (`hl`: the hint loop's
 too). -/

@@ -36,11 +36,11 @@ theorem deref_spec (hR : E.Ok) (hF : E.Full) (hp : Placed code k) (hI : HIn E c.
     (hpre : OpPre c) (hfr : DerefFrame c) (hat : DerefAt c o1 o2 o3 mode)
     (hfit : CountsFit 3 c.s) (hpc2 : c.pc + 2 < 2 ^ 32) (hrows : c.s.seg.rows 3 < 2 ^ 32)
     (hcnt : c.cnt < 2 ^ 32)
-    (hpc : r.pc = c.pc) (hfp : r.fp = c.fp) :
+    (hpc : r.pc = c.pc) (hfp : r.fp = c.fp) (hroom : Room E c.s 6 64) :
     Spec E k c plan ks r o1 o2 o3 mode :=
-  deref_of_pieces (Read.read_spec hR hF hp hI hcs hE hC.over hC.pend) (A2.a2_spec_of hR hF hp hI hE hpre hFd hCi)
+  deref_of_pieces (Read.read_spec hR hF hp hI (hroom.mono (by decide) (by decide)) hcs hE hC.over hC.pend) (A2.a2_spec_of hR hF hp hI hE hpre hFd hCi)
     (A3.a3_spec hR hF hp hI hE hpre) (Write.write_spec_proof hR hF hp hI hpre hCi hC.over hG hSp hL)
-    (Bumps.bumps_spec hR hF hp hI hC) hpre hfr hat hfit hpc2 hrows hcnt hpc hfp
+    (Bumps.bumps_spec hR hF hp hI hC) hpre hfr hat hfit hpc2 hrows hcnt hpc hfp hroom
 
 end
 

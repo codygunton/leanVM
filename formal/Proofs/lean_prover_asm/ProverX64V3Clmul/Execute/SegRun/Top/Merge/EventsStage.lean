@@ -39,7 +39,7 @@ open ProverX64V3Clmul.Execute.SegRun (slot)
 or a stop. -/
 def EventsEnd [ObPin] [Host] (c : Ctx) (it : BitVec 64) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (own ab : List Region) (st : MachineState) : Prop :=
-  FailStop (Failed c p n yp) st ∨
+  FailStop (Failed c p n yp ∧ ¬ BareMerge c) st ∨
     (∃ (bl : List Region) (σ : RtState) (tb : Option GPowHdr) (m : Mem GPow) (g : Nat → BitVec 64), BaseG c it g ∧
       EvAt c 3480 s t yp p n j es' bl own ab σ tb [] m st ∧
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cCounts0 (fun _ _ ↦ True) g st c.rel) ∨

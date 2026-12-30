@@ -217,7 +217,7 @@ theorem lk_call (hF : E.Full) (hI : HIn E X.d) (hL : LinkE E X.d.rt X.d.S) (H : 
     SB.bounds hA hg hdf (Q := fun h ↦ h = h0) ⟨σ0, h0, tb0, hs0, rfl⟩ (SA.rsp_at hA hg) rfl hm hpc
     rfl hok hlim hcov hrsp
     (Pc := fun σ2 h2 tb2 m ↦ SegCallPre X.d.rt X.d.S σ2 (reg m .rdi) h2 X.d.s X.d.pg X.d.pgt
-      X.d.ga X.d.n X.d.gh tb2 m ∧ SegIn E X.d.S (reg m .rdi) h2 X.d.s X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh m)
+      X.d.ga X.d.n X.d.gh tb2 m ∧ SegIn E X.d.S (reg m .rdi) h2 X.d.s X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh m ∧ Room E X.d.s 1 1)
     (Qc := fun σ2 h2 tb2 m m' ↦ SegCallPost X.d.rt X.d.S σ2 (reg m .rdi) h2 X.d.s X.d.pg X.d.pgt
       X.d.ga X.d.n X.d.gh tb2 (X.d.s.link (u32Arg m .rsi) (u32Arg m .rdx)) (fun _ ↦ False)
       (fun _ _ ↦ True) m m')
@@ -225,7 +225,7 @@ theorem lk_call (hF : E.Full) (hI : HIn E X.d) (hL : LinkE E X.d.rt X.d.S) (H : 
     fun _ h ↦ h.imp (fun h ↦ ⟨_, h⟩) id
   · rintro σ2 h2 tb2 rfl - hpre hr
     rw [hrdi1]
-    exact ⟨hpre, hI.segIn hr rfl rfl rfl hs0.empty⟩
+    exact ⟨hpre, hI.segIn hr rfl rfl rfl hs0.empty, hI.room⟩
   · rintro σ2 h2 tb2 d2 rfl hq
     refine ⟨X.d.s.link X.t a3, fun _ _ ↦ True, ?_, fun σ3 h3 tb3 hs3 _ hdf2 ↦
       ⟨hg' d2, SB.fresh, hg' d2, hdf2, σ3, h3, tb3, hs3, trivial⟩⟩
@@ -237,7 +237,7 @@ theorem lk_call (hF : E.Full) (hI : HIn E X.d) (hL : LinkE E X.d.rt X.d.S) (H : 
 `s.link a2 a3`, or a stop entry. -/
 theorem link_tail (hR : E.Ok) (hF : E.Full) (hp : Placed code k) {c : OpCtx} (hI : HIn E c.toHCtx) (hop : OpPre c) (hL : LinkE E c.rt c.S) :
     LinkTailSpec E k c := by
-  intro a2 a3 v32 s m T
+  intro a2 a3 v32 s m T hroom
   have M1 : Mid c s m := T.toMid
   obtain ⟨σ', h', tb', hst', hra', hOn', hF', hlk', hro'⟩ := M1.step
   let X : PCtx := linkX c σ' h' s tb' m a2 a3 v32
@@ -250,7 +250,7 @@ theorem link_tail (hR : E.Ok) (hF : E.Full) (hp : Placed code k) {c : OpCtx} (hI
   have HL : LPre X [] [] :=
     { toHFrame := HX, ex := lk_exOk hex, tlt := ha2, frIn := PutKit.frIn_of HX (by decide),
       osOk := by decide }
-  have hIX : HIn E X.d := M1.hin hop hI hst'
+  have hIX : HIn E X.d := M1.hin hop hI hst' hroom
   have hA0 : At2 k X.d.m0 8 (Out X.d) NoH lkEnt (PLk X X.d.s) (gE X)
       ⟨X.d.m0, Host.addrOf (k + lkEnt.i)⟩ :=
     lk_at HX hex T.rdi (T.r12.trans hlow.symm) M1.segW T.a2W8 T.a3W T.a3W48 M1.df

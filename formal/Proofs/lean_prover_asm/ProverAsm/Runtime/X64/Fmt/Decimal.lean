@@ -65,6 +65,26 @@ theorem dig_step {v : Nat} (h : 0 < v) : dig v = dig (v / 10) ++ [UInt8.ofNat (4
     rw [ite_eq_right (by omega), String.ofList_append, utf8_append, digits_fuel (v / 10) v (by omega),
       utf8_digit _ (Nat.mod_lt _ (by decide))]
 
+/-- A positive number below `10 ^ k` has at most `k` digits. -/
+theorem dig_len : ∀ (k v : Nat), v < 10 ^ k → (dig v).length ≤ k
+  | 0, v, h => by
+    rw [show v = 0 from Nat.lt_one_iff.mp h, dig_zero]
+    exact Nat.le_refl 0
+  | k + 1, v, h => by
+    rcases Nat.eq_zero_or_pos v with rfl | hv
+    · rw [dig_zero]
+      exact Nat.zero_le _
+    · rw [dig_step hv, List.length_append]
+      exact Nat.succ_le_succ (dig_len k (v / 10) (Nat.div_lt_of_lt_mul (by rw [Nat.pow_succ, Nat.mul_comm] at h; exact h)))
+
+/-- A word's text has at most 20 bytes. -/
+theorem text_len {v : Nat} (h : v < 2 ^ 64) : (text v).length ≤ 20 := by
+  rcases Nat.eq_zero_or_pos v with rfl | hv
+  · rw [text_lt (by decide)]
+    decide
+  · rw [← dig_pos hv]
+    exact dig_len 20 v (Nat.lt_trans h (by decide))
+
 /-- The last two digits. -/
 theorem dig_two {v : Nat} (h : 10 ≤ v) :
     dig v = dig (v / 100) ++ [UInt8.ofNat (48 + v % 100 / 10), UInt8.ofNat (48 + v % 100 % 10)] := by

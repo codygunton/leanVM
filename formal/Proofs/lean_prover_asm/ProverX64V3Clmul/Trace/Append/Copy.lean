@@ -980,8 +980,8 @@ theorem fail_stop2 {Stp : MachineState → Prop} [AllocEnds Stp] (hC : T.CopyOk)
     rw [hrsp, fb_add8]
   have hpc0 : st.pc = Host.addrOf (k + 0) := hpc.trans (hp.label hC.lFail2)
   refine walk_then hp hC.fail2 hwf.toWFRo ⟨rfl, trivial⟩ hpc0 hm0 ⟨?_, trivial⟩
-  rintro st' ⟨-, -, hpc', -⟩
-  exact .done _ (AllocEnds.alloc ⟨_, by simp [allocFailureEntries], hpc'⟩)
+  rintro st' ⟨hm1, -, hpc', -⟩
+  exact .done _ (AllocEnds.alloc (.of_raw hpc' (Eq.trans_ne (b := 8#64) (hm1.regs .rdi (.lit 8) rfl) (by decide))))
 
 /-- **`dst`'s allocation** (`.LBB507_230`): `malloc(8 C)`, then by `C` and the overlap of `dst` with
 the buffer to the loop of 16, of 4, or `.LBB507_248`; or, the allocation failing, a stop. -/

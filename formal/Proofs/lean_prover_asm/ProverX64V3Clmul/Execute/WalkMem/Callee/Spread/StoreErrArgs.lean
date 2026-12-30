@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.WalkMem.CalleesBare
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.StoreErrKit
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.StoreOkGrow
 
@@ -75,6 +76,17 @@ theorem SInv.notSrc_same (h : SInv c s tmp m) (hP : c.Pre) {q : BitVec 64} (ho :
     · exact hout ho'
   exact ⟨h.same ho hmap hB hTm hW, h.notOwn ho hmap hB,
     fun ⟨b, hb, hqb⟩ ↦ hns (h.src hP hb hqb), hTm⟩
+
+/-- **The program is bare still.** -/
+theorem SInv.bare (h : SInv c s tmp m) (hP : c.Pre) (hb : Bare c.m0.dmem c.ma) : Bare m.dmem c.ma := fun p hp ↦ by
+  obtain ⟨-, R, ⟨pp, hpw, hps⟩, -, hR⟩ := hP.2.2.2.2.2.2.2.2.2.2.2
+  have hp' : WordAt m.dmem (c.ma + 728#64) 8 pp.toNat := hpw.of_agree fun i hi ↦ by
+    rw [addr_add]
+    exact h.kept (728 + i) (.inl ⟨by omega, by omega⟩)
+  obtain rfl : p = pp := BitVec.eq_of_toNat_eq (hp.2.symm.trans hp'.2)
+  exact (hb p hpw).of_foot fun q hq ↦ by
+    obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hR q ((hps _ fun _ _ ↦ rfl).2 q hq)
+    exact (h.notSrc_same hP h1 h2 h3 h5 h4 h6).1
 
 /-- **`Mem::conflict`'s arguments** at a call from the body, RSP at the frame's base, the result
 the frame's `200..304`, `v` at RCX. -/

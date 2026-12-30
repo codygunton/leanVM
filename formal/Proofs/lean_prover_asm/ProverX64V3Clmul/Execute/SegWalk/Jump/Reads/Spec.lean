@@ -119,9 +119,15 @@ theorem cnts_of {ac ad af : Nat} (hcl : [ac, ad, af] = cellsOf c) {cv dv : K}
   rw [← hcl, readK_snd h2, Arith.segCnt_read, readK_snd h1, Arith.segCnt_read]
   rfl
 
+omit [Host] in
+/-- **A read of a word in `K`** uses one count. -/
+theorem readK_uses {s t : SegMem GPow} {a : Nat} {v : K} (ha : a < maxCells) (h : readK s a = .ok (v, t)) : ProverAsm.Model.Segments.Uses 0 1 s t := by
+  rw [readK_snd h]
+  exact .read s ha
+
 /-- **The piece's bytes are the run's**, at a `Mid` whose machine has the segment's ranges. -/
-theorem Mid.hin (H : OpPre c) (hI : HIn E c.toHCtx) {s : SegMem GPow} {m : MachineData} (M : Mid c s m) (hr : SegMem.SameRanges c.s s) :
-    HIn E M.rc.ctx := hI.of_segStep H.toPieceCore M.step.choose_spec.choose_spec.choose_spec.1 hr
+theorem Mid.hin (H : OpPre c) (hI : HIn E c.toHCtx) {s : SegMem GPow} {m : MachineData} (M : Mid c s m) (hr : SegMem.SameRanges c.s s) (hroom : Room E s 1 1) :
+    HIn E M.rc.ctx := hI.of_segStep H.toPieceCore M.step.choose_spec.choose_spec.choose_spec.1 hr hroom
 
 /-- A cut over the base regions is within the run's bytes. -/
 theorem cut_reads (hR : E.Ok) {r : RC} (hI : HIn E r.ctx) {B : Cut2} (hrs : B.rs = RowKit.rs0 ++ []) (h2 : 2 ∈ B.ro) {g : Nat → BitVec 64}
@@ -130,7 +136,7 @@ theorem cut_reads (hR : E.Ok) {r : RC} (hI : HIn E r.ctx) {B : Cut2} (hrs : B.rs
 /-- **A read's fault**: from `Mid` at the fault's entry `i`, the result's tag `2` at `o(%rsp)`,
 `ErrCall`'s path to the error exit (10053) with `OpErrOut`, or a stop entry. -/
 theorem fault_at (hp : Placed code k) (hR : E.Ok) (hF : E.Full) (hI : HIn E c.toHCtx) (hE : ExecErrorNewE E c.rt c.S) (H : OpPre c)
-    {s' : SegMem GPow} {d : MachineData} (M' : Mid c s' d) (hr : SegMem.SameRanges c.s s') {i ret o : Nat}
+    {s' : SegMem GPow} {d : MachineData} (M' : Mid c s' d) (hr : SegMem.SameRanges c.s s') (hroom : Room E s' 1 1) {i ret o : Nat}
     {jt : List (Nat × Nat)} {cs : List (SBool × Bool)} {S : SState}
     (hw : run code jt [] (ErrCall.entry 0 i ret).i (ErrCall.entry 0 i ret).S =
       some [⟨cs, S, .call execErrorNewLabel ret⟩])
@@ -141,7 +147,7 @@ theorem fault_at (hp : Placed code k) (hR : E.Ok) (hF : E.Full) (hI : HIn E c.to
       ⟨d, Host.addrOf (k + i)⟩ := by
   obtain ⟨σ1, h1, tb1, hs0, hra, hOn, hFr, hlk, hro⟩ := M'.step
   obtain ⟨h8, -, htop⟩ := RowKit.RC.frame_nums ((Mid.pre H M')).toLoc
-  exact ErrCall.err_spec hR hF hp hE H (by decide) (fun _ ↦ dirty_fw H (by decide)) M'.toOpEnd hs0 hra hOn hFr hlk hro (hI.of_segStep H.toPieceCore hs0 hr) M'.entry
+  exact ErrCall.err_spec hR hF hp hE H (by decide) (fun _ ↦ dirty_fw H (by decide)) M'.toOpEnd hs0 hra hOn hFr hlk hro (hI.of_segStep H.toPieceCore hs0 hr hroom) M'.entry
     M'.own M'.progW (Mid.pre H M').pcW (by simp only [errBytes]; omega) ho2 (by decide)
     (by decide) hw hok
     (ErrCall.tag_kept hok ho (by simp only [faultBytes] at ho2; omega) h8 htop htag) hX
@@ -154,7 +160,7 @@ theorem fault_leaf (hp : Placed code k) (hR : E.Ok) (hF : E.Full) (hI : HIn E c.
     (hArsp : A.S.reg .rsp = some (.ptr 0 8)) {Q : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : M.rc.At k A Q g st)
     {σc : RtState} {hc : SegHdrs} {sc : SegMem GPow} {tbc : Option GPowHdr}
-    (hr : SegMem.SameRanges c.s sc) (hS : M.rc.Seg σc hc sc tbc st.data) (hrows : sc.seg.rows = s.seg.rows)
+    (hr : SegMem.SameRanges c.s sc) (hroom : Room E sc 1 1) (hS : M.rc.Seg σc hc sc tbc st.data) (hrows : sc.seg.rows = s.seg.rows)
     (hhi : RowKit.highBorn A (A.dirty ++ []) = true) {o : Nat}
     (htag : WordAt st.data.dmem (c.R + BitVec.ofNat 64 o) 4 2) {S : SState} {st' : MachineState}
     (hm : Match (A.envAt k g st.data) S st'.data) {i : Nat}
@@ -179,13 +185,13 @@ theorem fault_leaf (hp : Placed code k) (hR : E.Ok) (hF : E.Full) (hI : HIn E c.
   obtain ⟨d', pc'⟩ := st'
   dsimp only at hpc
   subst hpc
-  exact fault_at hp hR hF hI hE H (mid_at H M rfl rfl rfl rfl hAF hAF.p.2.2.1 hrows) hr hw hok' hX ho ho2
+  exact fault_at hp hR hF hI hE H (mid_at H M rfl rfl rfl rfl hAF hAF.p.2.2.1 hrows) hr hroom hw hok' hX ho ho2
     hAF.p.2.2.2
 
 /-- **From `R3`**: the third read's tag; the row's entry with `RowPre`, or its fault. -/
 theorem from_R3 (hp : Placed code k) (hR : E.Ok) (hF : E.Full) (hI : HIn E c.toHCtx) (hE : ExecErrorNewE E c.rt c.S) (H : OpPre c)
     {m : MachineData} (M : Mid c c.s m) {ac ad af : Nat} {cv dv : K} {s1 s2 : SegMem GPow}
-    (hcl : [ac, ad, af] = cellsOf c) (hfit : CountsFit 3 c.s)
+    (hroom : Room E c.s 1 4) (hlt : ac < maxCells ∧ ad < maxCells ∧ af < maxCells) (hcl : [ac, ad, af] = cellsOf c) (hfit : CountsFit 3 c.s)
     (h1 : readK c.s ac = .ok (cv, s1)) (h2 : readK s1 ad = .ok (dv, s2))
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : M.rc.At k Reads.R3 (Q3 M.rc s2 af cv dv (segCnt c.s ac) (segCnt s1 ad)) g st) :
@@ -196,7 +202,7 @@ theorem from_R3 (hp : Placed code k) (hR : E.Ok) (hF : E.Full) (hI : HIn E c.toH
   have htag := tag_eval (o := 2600) hb0 rfl hro
   have hrows : (s2.read af).2.2.seg.rows = c.s.seg.rows :=
     (Arith.Reads.rows_read s2 af).trans ((readK_rows h2).trans (readK_rows h1))
-  refine At2.walkE hR hp hA (cut_reads hR (M.hin H hI (.refl _)) rfl RowKit.ro2_mkCut hA.p.1) Reads.ok_tag3 ⟨trivial, trivial, trivial⟩
+  refine At2.walkE hR hp hA (cut_reads hR (M.hin H hI (.refl _) (hroom.mono (Nat.le_refl _) (by decide))) rfl RowKit.ro2_mkCut hA.p.1) Reads.ok_tag3 ⟨trivial, trivial, trivial⟩
     ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩
   all_goals obtain ⟨hm, hcs, hpc⟩ := hl
   all_goals dsimp only [CondsOk, AllOf] at hcs
@@ -204,7 +210,7 @@ theorem from_R3 (hp : Placed code k) (hR : E.Ok) (hF : E.Full) (hI : HIn E c.toH
     rcases hk : inK (s2.read af).1 with e | fv
     · have hw : WordAt st.data.dmem (c.R + BitVec.ofNat 64 2600) 4 2 := by
         unfold Reads.ReadOut at hro; rw [hk] at hro; exact hro
-      refine (fault_leaf hp hR hF hI hE H M rfl rfl hA (((readK_core h1).1.trans (readK_core h2).1).trans ((SegMem.read_core s2 af).1)) hS hrows born_F.2.2.1 hw hm hpc Reads.ok_R3F Reads.wF3
+      refine (fault_leaf hp hR hF hI hE H M rfl rfl hA (((readK_core h1).1.trans (readK_core h2).1).trans ((SegMem.read_core s2 af).1)) (((hroom.uses (r := 3) (k := 0) (j := 1) (readK_uses hlt.1 h1)).uses (r := 2) (k := 0) (j := 1) (readK_uses hlt.2.1 h2)).uses (r := 1) (k := 0) (j := 1) (.read s2 hlt.2.2)) hS hrows born_F.2.2.1 hw hm hpc Reads.ok_R3F Reads.wF3
         Reads.ok_F3 Reads.exit3 (by decide) (by decide)).monoR fun st h ↦ ?_
       rcases h with ⟨hpc', hO⟩ | hs
       · exact .inr (.inl ⟨hpc', e, readsE_err3 h1 h2 (readK_err hk), by
@@ -276,7 +282,7 @@ theorem from_R3 (hp : Placed code k) (hR : E.Ok) (hF : E.Full) (hI : HIn E c.toH
 
 /-- **The third read's call** from `R2`, the second read's word in `K`. -/
 theorem call_R2 (hp : Placed code k) (hR : E.Ok) (hF : E.Full) (hI : HIn E c.toHCtx) (hK : ReadKE E c.rt c.S) (hE : ExecErrorNewE E c.rt c.S)
-    (H : OpPre c) (hfit : CountsFit 3 c.s) {ac ad af : Nat} (hcl : [ac, ad, af] = cellsOf c) {m : MachineData} (M : Mid c c.s m)
+    (H : OpPre c) (hfit : CountsFit 3 c.s) {ac ad af : Nat} (hroom : Room E c.s 1 4) (hlt : ac < maxCells ∧ ad < maxCells ∧ af < maxCells) (hcl : [ac, ad, af] = cellsOf c) {m : MachineData} (M : Mid c c.s m)
     {cv dv : K} {s1 : SegMem GPow} (h1 : readK c.s ac = .ok (cv, s1))
     (h2' : readK s1 ad = .ok (dv, (s1.read ad).2.2))
     {g : Nat → BitVec 64} {st : MachineState} (hA : M.rc.At k Reads.R2 (Q2 M.rc s1 ad af cv (segCnt c.s ac)) g st)
@@ -310,20 +316,21 @@ theorem call_R2 (hp : Placed code k) (hR : E.Ok) (hF : E.Full) (hI : HIn E c.toH
   have hnb : (s1.read ad).2.2.seg.nbump + 1 < 2 ^ 8 := by
     rw [Arith.Reads.nbump_read, readK_nbump h1, H.pending.2]; decide
   have hcnt : ((s1.read ad).2.2.slot af).1.count + 1 < 2 ^ 32 := hfit2 af
-  refine (Reads.read_call hR hF (M.hin H hI (.refl _)) hK P (A := Reads.R2) (B := Reads.R3) (sc := (s1.read ad).2.2)
-    (a := af) (v := 42) rfl rfl hA hS ((readK_core h1).1.trans ((SegMem.read_core s1 ad).1)) hm hpc
+  refine (Reads.read_call hR hF (M.hin H hI (.refl _) (hroom.mono (Nat.le_refl _) (by decide))) hK P (A := Reads.R2) (B := Reads.R3) (sc := (s1.read ad).2.2)
+    (a := af) (v := 42) rfl rfl hA hS ((readK_core h1).1.trans ((SegMem.read_core s1 ad).1))
+    (((hroom.uses (r := 3) (k := 0) (j := 1) (readK_uses hlt.1 h1)).uses (r := 2) (k := 0) (j := 1) (.read s1 hlt.2.1)).mono (Nat.le_refl _) (by decide)) hm hpc
     (σ := Reads.σd) (lim := Reads.limD) (o := 2600)
     (Q' := Q3 M.rc (s1.read ad).2.2 af cv dv (segCnt c.s ac) (segCnt s1 ad)) ok hrsp1 hrdi hrsi hr8 haf
     kit_R2.l kit_R2.l0 kit_R2.hi (by norm_num) (by norm_num) hnb hcnt (all_low cov) kit_R2.born kit_R2.gh kit_R2.bd kit_R2.al
     kit_R2.rs fun st2 σ' h' tb' hS' hro2 _ ↦ ⟨⟨σ', h', tb', hS'⟩, hro2, e43 st2.data,
       e44 st2.data, e46 st2.data, e47 st2.data⟩).bindR fun st2 h ↦ ?_
   rcases h with hA3 | hs
-  · exact from_R3 hp hR hF hI hE H M hcl hfit h1 h2' hA3
+  · exact from_R3 hp hR hF hI hE H M hroom hlt hcl hfit h1 h2' hA3
   · exact .done _ (.inr (.inr hs))
 
 /-- **From `R2`**: the second read's tag; the third read's call, or the fault. -/
 theorem from_R2 (hp : Placed code k) (hR : E.Ok) (hF : E.Full) (hI : HIn E c.toHCtx) (hK : ReadKE E c.rt c.S) (hE : ExecErrorNewE E c.rt c.S)
-    (H : OpPre c) (hfit : CountsFit 3 c.s) {ac ad af : Nat} (hcl : [ac, ad, af] = cellsOf c) {m : MachineData} (M : Mid c c.s m)
+    (H : OpPre c) (hfit : CountsFit 3 c.s) {ac ad af : Nat} (hroom : Room E c.s 1 4) (hlt : ac < maxCells ∧ ad < maxCells ∧ af < maxCells) (hcl : [ac, ad, af] = cellsOf c) {m : MachineData} (M : Mid c c.s m)
     {cv : K} {s1 : SegMem GPow} (h1 : readK c.s ac = .ok (cv, s1))
     {g : Nat → BitVec 64} {st : MachineState} (hA : M.rc.At k Reads.R2 (Q2 M.rc s1 ad af cv (segCnt c.s ac)) g st) :
     Eventually E.tr (Goal E k c ac ad af) st := by
@@ -333,14 +340,14 @@ theorem from_R2 (hp : Placed code k) (hR : E.Ok) (hF : E.Full) (hI : HIn E c.toH
   have htag := tag_eval (o := 2528) hb0 rfl hro
   have hrows : (s1.read ad).2.2.seg.rows = c.s.seg.rows :=
     (Arith.Reads.rows_read s1 ad).trans (readK_rows h1)
-  refine At2.walkE hR hp hA (cut_reads hR (M.hin H hI (.refl _)) rfl RowKit.ro2_mkCut hA.p.1) Reads.ok_tag2 ⟨trivial, rfl, trivial⟩
+  refine At2.walkE hR hp hA (cut_reads hR (M.hin H hI (.refl _) (hroom.mono (Nat.le_refl _) (by decide))) rfl RowKit.ro2_mkCut hA.p.1) Reads.ok_tag2 ⟨trivial, rfl, trivial⟩
     ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩
   all_goals obtain ⟨hm, hcs, hpc⟩ := hl
   all_goals dsimp only [CondsOk, AllOf] at hcs
   · rcases hk : inK (s1.read ad).1 with e | dv
     · have hw : WordAt st.data.dmem (c.R + BitVec.ofNat 64 2528) 4 2 := by
         unfold Reads.ReadOut at hro; rw [hk] at hro; exact hro
-      refine (fault_leaf hp hR hF hI hE H M rfl rfl hA ((readK_core h1).1.trans ((SegMem.read_core s1 ad).1)) hS hrows born_F.2.1 hw hm hpc Reads.ok_R2F Reads.wF2
+      refine (fault_leaf hp hR hF hI hE H M rfl rfl hA ((readK_core h1).1.trans ((SegMem.read_core s1 ad).1)) (((hroom.uses (r := 3) (k := 0) (j := 1) (readK_uses hlt.1 h1)).uses (r := 2) (k := 0) (j := 1) (.read s1 hlt.2.1)).mono (Nat.le_refl _) (by decide)) hS hrows born_F.2.1 hw hm hpc Reads.ok_R2F Reads.wF2
         Reads.ok_F2 Reads.exit2 (by decide) (by decide)).monoR fun st h ↦ ?_
       rcases h with ⟨hpc', hO⟩ | hs
       · exact .inr (.inl ⟨hpc', e, readsE_err2 h1 (readK_err hk), by
@@ -356,12 +363,12 @@ theorem from_R2 (hp : Placed code k) (hR : E.Ok) (hF : E.Full) (hI : HIn E c.toH
     rw [hk] at hro'
     obtain ⟨-, hdw, hdk⟩ := hro'
     rw [Arith.read_cnt, out16] at hdk
-    exact call_R2 hp hR hF hI hK hE H hfit hcl M h1 (readK_ok hk) hA hm hpc
+    exact call_R2 hp hR hF hI hK hE H hfit hroom hlt hcl M h1 (readK_ok hk) hA hm hpc
       (by have h := hdw; rw [out8] at h; exact h) hdk
 
 /-- **The second read's call** from `R1`, the first read's word in `K`. -/
 theorem call_R1 (hp : Placed code k) (hR : E.Ok) (hF : E.Full) (hI : HIn E c.toHCtx) (hK : ReadKE E c.rt c.S) (hE : ExecErrorNewE E c.rt c.S)
-    (H : OpPre c) (hfit : CountsFit 3 c.s) {ac ad af : Nat} (hcl : [ac, ad, af] = cellsOf c) {m : MachineData} (M : Mid c c.s m)
+    (H : OpPre c) (hfit : CountsFit 3 c.s) {ac ad af : Nat} (hroom : Room E c.s 1 4) (hlt : ac < maxCells ∧ ad < maxCells ∧ af < maxCells) (hcl : [ac, ad, af] = cellsOf c) {m : MachineData} (M : Mid c c.s m)
     {cv : K} (h1' : readK c.s ac = .ok (cv, (c.s.read ac).2.2))
     {g : Nat → BitVec 64} {st : MachineState} (hA : M.rc.At k Reads.R1 (Q1 M.rc ac ad af) g st)
     {st' : MachineState} (hm : Match (Reads.R1.envAt k g st.data) Reads.wR1.S1 st'.data)
@@ -391,20 +398,20 @@ theorem call_R1 (hp : Placed code k) (hR : E.Ok) (hF : E.Full) (hI : HIn E c.toH
     rw [Arith.Reads.nbump_read, H.pending.2]; decide
   have hcnt : ((c.s.read ac).2.2.slot ad).1.count + 1 < 2 ^ 32 :=
     Nat.lt_of_le_of_lt (Nat.le_succ _) (hfit2 ad)
-  refine (Reads.read_call hR hF (M.hin H hI (.refl _)) hK P (A := Reads.R1) (B := Reads.R2) (sc := (c.s.read ac).2.2)
-    (a := ad) (v := 41) rfl rfl hA hS ((SegMem.read_core c.s ac).1) hm hpc
+  refine (Reads.read_call hR hF (M.hin H hI (.refl _) (hroom.mono (Nat.le_refl _) (by decide))) hK P (A := Reads.R1) (B := Reads.R2) (sc := (c.s.read ac).2.2)
+    (a := ad) (v := 41) rfl rfl hA hS ((SegMem.read_core c.s ac).1) ((hroom.uses (r := 3) (k := 0) (j := 1) (.read c.s hlt.1)).mono (Nat.le_refl _) (by decide)) hm hpc
     (σ := Reads.σc) (lim := Reads.limC) (o := 2528)
     (Q' := Q2 M.rc (c.s.read ac).2.2 ad af cv (segCnt c.s ac)) ok hrsp1 hrdi hrsi hr8 had
     kit_R1.l kit_R1.l0 kit_R1.hi (by norm_num) (by norm_num) hnb hcnt (all_low cov) kit_R1.born kit_R1.gh kit_R1.bd kit_R1.al
     kit_R1.rs fun st2 σ' h' tb' hS' hro2 _ ↦ ⟨⟨σ', h', tb', hS'⟩, hro2, e42 st2.data,
       e43 st2.data, e46 st2.data⟩).bindR fun st2 h ↦ ?_
   rcases h with hA2 | hs
-  · exact from_R2 hp hR hF hI hK hE H hfit hcl M h1' hA2
+  · exact from_R2 hp hR hF hI hK hE H hfit hroom hlt hcl M h1' hA2
   · exact .done _ (.inr (.inr hs))
 
 /-- **From `R1`**: the first read's tag; the second read's call, or the fault. -/
 theorem from_R1 (hp : Placed code k) (hR : E.Ok) (hF : E.Full) (hI : HIn E c.toHCtx) (hK : ReadKE E c.rt c.S) (hE : ExecErrorNewE E c.rt c.S)
-    (H : OpPre c) (hfit : CountsFit 3 c.s) {ac ad af : Nat} (hcl : [ac, ad, af] = cellsOf c) {m : MachineData} (M : Mid c c.s m)
+    (H : OpPre c) (hfit : CountsFit 3 c.s) {ac ad af : Nat} (hroom : Room E c.s 1 4) (hlt : ac < maxCells ∧ ad < maxCells ∧ af < maxCells) (hcl : [ac, ad, af] = cellsOf c) {m : MachineData} (M : Mid c c.s m)
     {g : Nat → BitVec 64} {st : MachineState} (hA : M.rc.At k Reads.R1 (Q1 M.rc ac ad af) g st) :
     Eventually E.tr (Goal E k c ac ad af) st := by
   have P := Mid.pre H M
@@ -413,14 +420,14 @@ theorem from_R1 (hp : Placed code k) (hR : E.Ok) (hF : E.Full) (hI : HIn E c.toH
   have hb0 := (RowKit.RC.base_gh (k := k) (B := Reads.R1) rfl hg (d := st.data)).1
   have htag := tag_eval (o := 2456) hb0 rfl hro
   have hrows : (c.s.read ac).2.2.seg.rows = c.s.seg.rows := Arith.Reads.rows_read c.s ac
-  refine At2.walkE hR hp hA (cut_reads hR (M.hin H hI (.refl _)) rfl RowKit.ro2_mkCut hA.p.1) Reads.ok_tag1 ⟨trivial, rfl, trivial⟩
+  refine At2.walkE hR hp hA (cut_reads hR (M.hin H hI (.refl _) (hroom.mono (Nat.le_refl _) (by decide))) rfl RowKit.ro2_mkCut hA.p.1) Reads.ok_tag1 ⟨trivial, rfl, trivial⟩
     ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩
   all_goals obtain ⟨hm, hcs, hpc⟩ := hl
   all_goals dsimp only [CondsOk, AllOf] at hcs
   · rcases hk : inK (c.s.read ac).1 with e | cv
     · have hw : WordAt st.data.dmem (c.R + BitVec.ofNat 64 2456) 4 2 := by
         unfold Reads.ReadOut at hro; rw [hk] at hro; exact hro
-      refine (fault_leaf hp hR hF hI hE H M rfl rfl hA ((SegMem.read_core c.s ac).1) hS hrows born_F.1 hw hm hpc Reads.ok_R1F
+      refine (fault_leaf hp hR hF hI hE H M rfl rfl hA ((SegMem.read_core c.s ac).1) ((hroom.uses (r := 3) (k := 0) (j := 1) (.read c.s hlt.1)).mono (Nat.le_refl _) (by decide)) hS hrows born_F.1 hw hm hpc Reads.ok_R1F
         Reads.wF1 Reads.ok_F1 Reads.exit1 (by decide) (by decide)).monoR fun st h ↦ ?_
       rcases h with ⟨hpc', hO⟩ | hs
       · exact .inr (.inl ⟨hpc', e, readsE_err1 (readK_err hk), by
@@ -436,14 +443,15 @@ theorem from_R1 (hp : Placed code k) (hR : E.Ok) (hF : E.Full) (hI : HIn E c.toH
     rw [hk] at hro'
     obtain ⟨-, hcw, hck⟩ := hro'
     rw [Arith.read_cnt, out16] at hck
-    exact call_R1 hp hR hF hI hK hE H hfit hcl M (readK_ok hk) hA hm hpc
+    exact call_R1 hp hR hF hI hK hE H hfit hroom hlt hcl M (readK_ok hk) hA hm hpc
       (by have h := hcw; rw [out8] at h; exact h) hck
 
 /-- **`reads`' contract**, its code placed at `k`, `{closure#17}`'s and `ExecError::new`'s
 contracts given. -/
 theorem reads_spec (hp : Placed code k) (hR : E.Ok) (hF : E.Full) (hI : HIn E c.toHCtx) (hK : ReadKE E c.rt c.S)
     (hE : ExecErrorNewE E c.rt c.S) : ReadsSpec E k c := by
-  intro ac ad af m H hFr hac had haf hfit hcl hD
+  intro ac ad af m H hFr hac had haf hroom hfit hcl hD
+  have hlt := And.intro hac (And.intro had haf)
   have M := mid_of_cells H hFr hD
   have P := Mid.pre H M
   let x : Nat → BitVec 64 := fun j ↦
@@ -474,7 +482,7 @@ theorem reads_spec (hp : Placed code k) (hR : E.Ok) (hF : E.Full) (hI : HIn E c.
     fun hv ha ↦ by
       rw [BitVec.toNat_setWidth, hv]
       exact Nat.mod_eq_of_lt (lt_trans ha (by decide))
-  refine At2.walkE hR hp hA0 (cut_reads hR (M.hin H hI (.refl _)) rfl RowKit.ro2_mkCut hA0.p.1) Reads.wE ⟨rfl, trivial⟩ ⟨fun st1 hl ↦ ?_, trivial⟩
+  refine At2.walkE hR hp hA0 (cut_reads hR (M.hin H hI (.refl _) (hroom.mono (Nat.le_refl _) (by decide))) rfl RowKit.ro2_mkCut hA0.p.1) Reads.wE ⟨rfl, trivial⟩ ⟨fun st1 hl ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hl
   obtain ⟨ok, cov, hrsp1, hrdi, hrsi, hr8⟩ := Reads.ok_E
   have hv : ∀ d, ∀ j, 40 ≤ j → j ≤ 42 →
@@ -493,14 +501,14 @@ theorem reads_spec (hp : Placed code k) (hR : E.Ok) (hF : E.Full) (hI : HIn E c.
   have hnb : c.s.seg.nbump + 1 < 2 ^ 8 := by rw [H.pending.2]; decide
   have hcnt : (c.s.slot ac).1.count + 1 < 2 ^ 32 :=
     Nat.lt_of_le_of_lt (Nat.add_le_add_right (Nat.le_add_right _ 2) 1) (hfit ac)
-  refine (Reads.read_call hR hF (M.hin H hI (.refl _)) hK P (A := Reads.E) (B := Reads.R1) (sc := c.s) (a := ac) (v := 40)
-    rfl rfl hA0 P.seg (.refl _) hm hpc
+  refine (Reads.read_call hR hF (M.hin H hI (.refl _) (hroom.mono (Nat.le_refl _) (by decide))) hK P (A := Reads.E) (B := Reads.R1) (sc := c.s) (a := ac) (v := 40)
+    rfl rfl hA0 P.seg (.refl _) (hroom.mono (Nat.le_refl _) (by decide)) hm hpc
     (σ := []) (lim := Reads.limR) (o := 2456) (Q' := Q1 M.rc ac ad af) ok hrsp1 hrdi hrsi hr8
     h40 kit_E.l kit_E.l0 kit_E.hi (by norm_num) (by norm_num) hnb hcnt (all_low cov)
     kit_E.born kit_E.gh kit_E.bd kit_E.al kit_E.rs hB).bindR
     fun st2 h ↦ ?_
   rcases h with hA1 | hs
-  · exact from_R1 hp hR hF hI hK hE H hfit hcl M hA1
+  · exact from_R1 hp hR hF hI hK hE H hfit hroom hlt hcl M hA1
   · exact .done _ (.inr (.inr hs))
 
 end

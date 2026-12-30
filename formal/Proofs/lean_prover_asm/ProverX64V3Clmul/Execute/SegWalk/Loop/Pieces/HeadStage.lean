@@ -99,7 +99,7 @@ theorem exitSt_of {s : LS} {st : MachineState} (hI : LoopInv c a s st.data)
 theorem LoopInv.fail_head {s : LS} {m : MachineData} (hI : LoopInv c a s m)
     (h : c.plan.prog.size - 1 < s.r.pc) : ∃ e, Walk (segInterp c.plan) c.stop a.x0 (.error e) := by
   obtain ⟨e, he⟩ := walkHead_err (plan := c.plan) (r := s.r) h
-  exact ⟨e, hI.model.rel _ (Walk.fault (s := xOf a s) he)⟩
+  exact ⟨e, hI.model.rel.2 _ (Walk.fault (s := xOf a s) he)⟩
 
 /-! ## Stage A: the halt test (`hwA`) -/
 

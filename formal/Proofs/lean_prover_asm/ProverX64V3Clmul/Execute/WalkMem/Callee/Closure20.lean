@@ -317,6 +317,9 @@ public theorem keccakFault_E {E : RunCfg} (hE : E.Walks) (hp : Placed code k) {S
       rw [scratch_iff (by omega), hr1N] at hq
       rw [scratch_iff hT]
       omega
+    have hsub : ∀ q, sitesFoot st1.data.dmem (reg st1.data .rsi) q → sitesFoot m.dmem (reg m .rsi) q := fun q hq ↦ by
+      rw [hrsi] at hq
+      exact sitesFoot_of_agree (fun p hp ↦ hs1 p fun h ↦ (hsoff p hp).2 (hin p h)) hq
     have hErr : ErrIn E σ S st1.data :=
       { stk := fun q hq ↦ hI.stk q (by
           rw [scratchRet_iff (by omega) (by omega), hr1N] at hq
@@ -329,9 +332,8 @@ public theorem keccakFault_E {E : RunCfg} (hE : E.Walks) (hp : Placed code k) {S
           unfold faultBytes at hq
           rw [scratchRet_iff hT htop]
           omega))).1
-        sites := fun d q hq ↦ hI.sites d q (by
-          rw [hrsi] at hq
-          exact sitesFoot_of_agree (fun p hp ↦ hs1 p fun h ↦ (hsoff p hp).2 (hin p h)) hq)
+        sites := fun d q hq ↦ hI.sites d q (hsub q hq)
+        short := hI.short.mono hsub
         consts := hI.consts
         thaw := hI.thaw.call (hs1.mono fun q hq ↦ .inr (.inl (by
           rw [Sym.inRange_iff (by omega), hbN] at hq
@@ -469,7 +471,7 @@ public theorem keccakFault_E {E : RunCfg} (hE : E.Walks) (hp : Placed code k) {S
 public theorem keccakFault_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
     (he : ExecErrorNewAllocSpec rt S) : KeccakFaultSpec rt (S + 80) := fun σ cell m hpre ↦
   keccakFault_E (seq_walks rt) hp (fun σ m h ↦ he σ m h.1) σ cell m ⟨hpre, fun _ _ ↦ trivial, fun _ _ _ ↦ ⟨trivial, trivial⟩, fun _ _ _ ↦ trivial,
-    fun _ _ _ ↦ trivial, fun _ _ _ ↦ trivial, fun _ _ _ _ h ↦ h⟩
+    fun _ _ _ ↦ trivial, fun _ _ _ ↦ trivial, fun _ _ _ _ h ↦ h, .inl fun _ h ↦ h⟩
 
 end
 

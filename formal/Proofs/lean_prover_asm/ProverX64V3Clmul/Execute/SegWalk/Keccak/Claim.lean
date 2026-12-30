@@ -33,11 +33,11 @@ open ProverAsm.Model.Hints (GPow)
 public section
 
 /-- **The pieces' obligations at an entry**, from the callees' contracts (the rounds' needs none). -/
-theorem pieces [Host] {ρ : RunCfg} {k : Nat} {c : OpCtx} {la : BitVec 64} (hp : KOn ρ k c la) (C : SegKeccakCallees ρ c.rt c.S) (hk : VecHdr)
-    (ks : Array KeccakState) : Pieces ρ k c la hk ks where
+theorem pieces [Host] {ρ : RunCfg} {k : Nat} {c : OpCtx} {la : BitVec 64} (hp : KOn ρ k c la) (C : SegKeccakCallees ρ c.rt c.S)
+    {ks : Array KeccakState} (hlanes : AnyStop ρ ∨ ks.size ≤ ProverAsm.Model.Execute.maxSteps) (hk : VecHdr) : Pieces ρ k c la hk ks where
   cells := Cells.cells_spec hp C.errNew
   reads := Reads.reads_spec hp C.over C.pend C.errNew
-  input := Input.input_spec hp C.keccakInput C.keccakFault C.lanesGrowOne
+  input := Input.input_spec hp C.keccakInput hlanes C.keccakFault C.lanesGrowOne
   rounds := Rounds.rounds_spec hp
   base := Base.base_spec hp C.errNew
   unplaced := Unplaced.unplaced_spec hp C
@@ -52,6 +52,8 @@ theorem claim [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W : BitVec 64 
     (hop : Reads (claimCfgX rt S tb R W (fun _ ↦ False) H m) (InRange c.q 48)) (hst : Owns (claimCfgX rt S tb R W (fun _ ↦ False) H m) (InRange la 24))
     (hro : ∀ o ∈ WalkMem.keccakRoLabels, Reads (claimCfgX rt S tb R W (fun _ ↦ False) H m) (InRange (addrOf o.1) o.2)) (hC : SegKeccakCallees (claimCfgX rt S tb R W (fun _ ↦ False) H m) c.rt c.S)
     (P : Pre c mo tail b8 cap out x flags la hk ks) (sd : Side c) (hfp : r.fp = c.fp) (hpc : r.pc = c.pc)
+    (hroom : Room (claimCfgX rt S tb R W (fun _ ↦ False) H m) c.s 6 64)
+    (hlanes : AnyStop (claimCfgX rt S tb R W (fun _ ↦ False) H m) ∨ ks.size ≤ ProverAsm.Model.Execute.maxSteps)
     {bs : List (BitVec 64 × Nat)} {st : MachineState} (hs : Sim S tb R W (fun _ ↦ False) m ⟨c.m0, Host.addrOf (k + entry)⟩ st (bs ++ H)) {stop : MachineState → Prop} :
     ∃ j, AllocGo rt S tb (fun q ↦ R q ∨ InWords H q) W m (fun _ _ ↦ True) stop (Stands S tb R W (fun _ ↦ False) H m fun g ↦
       (g.pc = Host.addrOf (k + 9534) ∧ ∃ r' ks' s' fs,
@@ -60,7 +62,7 @@ theorem claim [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W : BitVec 64 
       (∃ e ∈ errExits, g.pc = Host.addrOf (k + e) ∧ ∃ f,
         runOpS (M := SegMem GPow) plan ks r (.keccak mo tail b8 cap out x flags) c.s = .error f ∧
         ErrOut c (fw c) la hk ks (faultTag f) e g.data) ∨ ProverAsm.Statement.AtAllocFailure g) j bs st :=
-  ghost_alloc (spec (pieces ⟨⟨hp, claim_ok hh, claim_full, hI⟩, hop, hst, hro⟩ hC hk ks) P sd hfp hpc) bs st hs
+  ghost_alloc (spec (pieces ⟨⟨hp, claim_ok hh, claim_full, hI⟩, hop, hst, hro⟩ hC hlanes hk) P sd hfp hpc hroom) bs st hs
 
 end
 

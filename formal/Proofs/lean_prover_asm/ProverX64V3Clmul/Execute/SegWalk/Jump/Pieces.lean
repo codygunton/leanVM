@@ -61,7 +61,7 @@ counts `3` below `2^32`: the row's entry (4868) with the three words in `K` and 
 (`readsE`), the error exit (10053) with a read's fault, or a stop entry. -/
 def ReadsSpec [Host] (E : RunCfg) (k : Nat) (c : OpCtx) : Prop :=
   ∀ ac ad af m, OpPre c → JumpFrame c → ac < maxCells → ad < maxCells → af < maxCells →
-    CountsFit 3 c.s → [ac, ad, af] = cellsOf c → CellsDone c ac ad af m →
+    Room E c.s 1 4 → CountsFit 3 c.s → [ac, ad, af] = cellsOf c → CellsDone c ac ad af m →
     Eventually E.tr
       (fun st ↦
         (st.pc = Host.addrOf (k + 4868) ∧ ∃ cv d f s3, readsE c.s ac ad af = .ok ((cv, d, f), s3) ∧
@@ -75,7 +75,7 @@ def ReadsSpec [Host] (E : RunCfg) (k : Nat) (c : OpCtx) : Prop :=
 stores a fixup's row as a `u32`), as its bytecode count: 5153 with `row(4)` done and the row pushed (`Tail`), or a stop
 entry. -/
 def RowSpec [Host] (E : RunCfg) (k : Nat) (c : OpCtx) : Prop :=
-  ∀ cv d f s m, OpPre c → SegMem.SameRanges c.s s → (∀ p, RoByte p → ¬ InRegions (rowBlocks c.rs) p) →
+  ∀ cv d f s m, OpPre c → SegMem.SameRanges c.s s → Room E s 1 1 → (∀ p, RoByte p → ¬ InRegions (rowBlocks c.rs) p) →
     s.seg.rows 4 < 2 ^ 32 → c.cnt < 2 ^ 32 → RowPre c cv d f s m →
     Eventually E.tr
       (fun st ↦ (st.pc = Host.addrOf (k + 5153) ∧ Tail c cv d f (s.row 4) st.data) ∨ E.Stp st)
@@ -87,7 +87,7 @@ logarithm the pc in EBP, `jumpF`'s the `fp` at `124(%rsp)`), the error exit (958
 `NotAGPower`, or a stop entry. -/
 def TakenSpec [Host] (E : RunCfg) (k : Nat) (c : OpCtx) (plan : Plan) (ks : Array KeccakState) (r : Run) :
     Prop :=
-  ∀ cv d f s m, OpPre c → SegMem.SameRanges c.s s → CacheSound s → PlanLen c plan → cv ≠ 0 → Tail c cv d f s m →
+  ∀ cv d f s m, OpPre c → SegMem.SameRanges c.s s → Room E s 1 1 → CacheSound s → PlanLen c plan → cv ≠ 0 → Tail c cv d f s m →
     Eventually E.tr
       (fun st ↦
         (st.pc = Host.addrOf (k + 9534) ∧ ∃ r' s', takenE plan ks r d f s = .ok ((r', ks), s') ∧
@@ -102,7 +102,7 @@ back edge (9534) with `branchE`'s machine and run, the error exit (9580) with `N
 stop entry. -/
 def TailSpec [Host] (E : RunCfg) (k : Nat) (c : OpCtx) (plan : Plan) (ks : Array KeccakState) (r : Run) :
     Prop :=
-  ∀ cv d f s m, OpPre c → SegMem.SameRanges c.s s → CacheSound s → PlanLen c plan → c.pc + 1 < 2 ^ 32 → r.pc = c.pc → r.fp = c.fp →
+  ∀ cv d f s m, OpPre c → SegMem.SameRanges c.s s → Room E s 1 1 → CacheSound s → PlanLen c plan → c.pc + 1 < 2 ^ 32 → r.pc = c.pc → r.fp = c.fp →
     Tail c cv d f s m →
     Eventually E.tr
       (fun st ↦

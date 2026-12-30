@@ -441,7 +441,7 @@ theorem entry_run (T : FCtx ρ k c bits dst nbits floor) :
     rintro q rfl hq st1 hm hpc
     obtain ⟨hok, hlim, hcov, hrsp, hrdi, hrsi, hrdx⟩ := ok_entryHB
     refine (heapBase_leaf T.hp.ok T.hp.full T.hp.hin (B := afterHB) (cell := c.fp + q) T.hHB T.L (restA := [(50, 24)]) rfl
-      rfl rfl ⟨rfl, rfl, rfl⟩ rfl hA hP rfl (.refl _) T.hcs (ObsKit.hint_mapped T.H.toHandlerPre rfl ho.q)
+      rfl rfl ⟨rfl, rfl, rfl⟩ rfl hA hP rfl (.refl _) T.hcs T.hp.hin.room (ObsKit.hint_mapped T.H.toHandlerPre rfl ho.q)
       ⟨104, by decide, by decide⟩ (lookup_none (ks := [35]) rfl (by decide)) hok hlim hcov hrsp
       hrdi hrsi hrdx ?_ hm hpc (R := fun g' ↦ g' 35 = BitVec.ofNat 64 nbits)
       fun d2 ↦ ?_).bindR fun st2 h2 ↦ ?_
