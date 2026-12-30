@@ -32,10 +32,11 @@ theorem claim [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W : BitVec 64 
     (hSp : SpreadE (claimCfgX rt S tb R W (fun _ ↦ False) H m) c.rt c.S) (hL : LinkE (claimCfgX rt S tb R W (fun _ ↦ False) H m) c.rt c.S)
     (hpre : OpPre c) (hfr : DerefFrame c) (hat : DerefAt c o1 o2 o3 mode) (hfit : CountsFit 3 c.s) (hpc2 : c.pc + 2 < 2 ^ 32)
     (hrows : c.s.seg.rows 3 < 2 ^ 32) (hcnt : c.cnt < 2 ^ 32) (hpc : r.pc = c.pc) (hfp : r.fp = c.fp)
+    (hroom : Room (claimCfgX rt S tb R W (fun _ ↦ False) H m) c.s 6 64)
     {bs : List (BitVec 64 × Nat)} {st : MachineState} (hs : Sim S tb R W (fun _ ↦ False) m ⟨c.m0, Host.addrOf (k + 4602)⟩ st (bs ++ H)) {stop : MachineState → Prop} :
     ∃ j, AllocGo rt S tb (fun q ↦ R q ∨ InWords H q) W m (fun _ _ ↦ True) stop
       (Stands S tb R W (fun _ ↦ False) H m (Done (claimCfgX rt S tb R W (fun _ ↦ False) H m) k c plan ks r o1 o2 o3 mode)) j bs st :=
-  ghost_alloc (deref_spec (claim_ok hh) claim_full hp hI hcs hE hC hFd hCi hG hSp hL hpre hfr hat hfit hpc2 hrows hcnt hpc hfp) bs st hs
+  ghost_alloc (deref_spec (claim_ok hh) claim_full hp hI hcs hE hC hFd hCi hG hSp hL hpre hfr hat hfit hpc2 hrows hcnt hpc hfp hroom) bs st hs
 
 end
 

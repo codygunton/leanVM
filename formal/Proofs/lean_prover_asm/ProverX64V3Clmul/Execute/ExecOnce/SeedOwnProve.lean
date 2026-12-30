@@ -177,6 +177,17 @@ theorem OwnOnce.warm {Hm : DataMem → BitVec 64 → Prop} {program : ProverAsm.
   obtain ⟨M, t, h, -⟩ := vocab_iff.1 A.shared.shared.1
   exact (h.thr.2 hu).2
 
+/-- `EndAt` with less said of the shared memory. -/
+private theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.EndAt.share {rt : Runtime} {c : Call} {plan : ProverAsm.Model.Execute.Plan} {pr : LeanIsaProgram}
+    {s : ProverAsm.Model.Execute.WalkState ProverAsm.Model.Hints.GPow} {W : BitVec 64 → Prop} {D D' : (BitVec 64 → Prop) → List ProverAsm.Statement.TranscriptTier.Region → Prop} {T : Nat} {seg : Bool}
+    {r : RtState} {t : Option Hints.GPowHdr} {st : MachineState} (h : EndAt rt c plan pr s W D S T k ke ks seg r t st) (hD : ∀ R bl, D R bl → D' R bl) :
+    EndAt rt c plan pr s W D' S T k ke ks seg r t st := by
+  obtain ⟨h1, h2, pb, bl, h3, h4⟩ := h
+  refine ⟨h1, h2, pb, bl, h3, ?_⟩
+  cases seg with
+  | true => exact ⟨h4.1, h4.2.1, h4.2.2.1, hD _ _ h4.2.2.2⟩
+  | false => exact h4
+
 /-- **`prove_to_seed_own`, where the two setups end in `Et` and `Ep` only** (`hN`). -/
 theorem prove_to_seed_own_ends {Et Ep : MachineState → Prop} (hN : SetupsEnd Et Ep b.rt tb off)
     -- The placed code.
@@ -225,7 +236,7 @@ theorem prove_to_seed_own_ends {Et Ep : MachineState → Prop} (hN : SetupsEnd E
     ⟨fun _ h ↦ .inl (.inl h), fun hu ↦ setupStops_ends hN (fun _ h _ ↦ .inl h) fun _ h ↦ .inr ⟨Classical.byContradiction fun hn ↦ A.warm hn hu, h⟩⟩ A.pre A.own
   rw [← hk] at seed
   refine (eventually_runsBy (R := fun s ↦ ∃ P' : PoolSt, P'.At σ0 tb (tb + addrOf workerIdDtpoffLabel) off m.dmem ∧ SeedOf b tb off S k ks ke (callMem tb M t) x program σ0 m0 seg m P' s)
-    (fun _ h ↦ .inr h) (seed.mono fun _ h ↦ h.imp_right fun h ↦ ⟨P, hP, h⟩)).mono fun st' ⟨h, hr'⟩ ↦ ?_
+    (fun _ h ↦ .inr h) (seed.mono fun _ h ↦ h.imp_right fun ⟨T, r, t, h1, h2⟩ ↦ ⟨P, hP, T, r, t, h1, h2.share fun _ _ h ↦ h.1⟩)).mono fun st' ⟨h, hr'⟩ ↦ ?_
   have hrs : Runs Host.exe ⟨m, Kraken.label! executeOnceLabel⟩ st' := hr'.mono fun _ h ↦ h.elim
   rcases h with h | ⟨P', hP', h⟩
   · exact .inside A hP hr' (h.resolve_right fun hn ↦ hn (hr.trans hrs))

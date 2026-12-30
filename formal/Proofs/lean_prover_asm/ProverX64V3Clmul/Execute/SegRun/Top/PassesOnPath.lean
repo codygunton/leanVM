@@ -262,7 +262,7 @@ theorem join_to_head (L0 : CallLib c tls cell off Sd) (hst : ∀ st, ProverAsm.S
   replace hh1 := hh1.withPlace (Sd := Sd) ho
   refine (hA.finish_calls W.pre W.layout S hh1 (hA.finInput S hh1 F.ro W.kit (F.reads _) hls1) hls1 hp F.calls rfl rfl F.tls).bind fun st2 h2 ↦ ?_
   rcases h2 with h2 | ⟨es2, bl2, own2, σ2, tb2, D, hS, hls2⟩
-  · exact .done _ (.inl (hst _ h2))
+  · exact .done _ (.inl (hst _ h2.atAlloc))
   obtain ⟨_, _, hD, -⟩ := D.model
   have L : PassLib c := .of_join L0.join L0.merge.memcpy L0.drop
   obtain ⟨v, hpass, rfl⟩ := D.pass

@@ -30,11 +30,19 @@ theorem memLinkHole_of_lib (hp : MemFnsPlaced) (hc : LibSpecs rt S0) (hS : S0 + 
 
 /-- **`Mem::conflict`.** -/
 theorem memConflictHole_of_lib (hp : MemFnsPlaced) (hc : LibSpecs rt S0) (hS : S0 + 656 ≤ S) : MemConflictHoleSpec rt S :=
-  memConflictHole_of_holed fun _ hH ↦ memConflict_of_lib hp (hc.holed hH) hS
+  memConflictHole_of_holed fun _ hH ↦ (memConflict_of_lib hp (hc.holed hH) hS).wide
 
 /-- **`Mem::spread`.** -/
 theorem memSpreadHole_of_lib (hp : MemFnsPlaced) (hc : LibSpecs rt S0) (hS : S0 + 1008 ≤ S) : MemSpreadHoleSpec rt S :=
   memSpreadHole_of_holed fun _ hH ↦ memSpread_of_lib hp (hc.holed hH) hS
+
+/-- **`Mem::conflict`, with fewer stops for a program without names.** -/
+theorem memConflictBareHole_of_lib (hp : MemFnsPlaced) (hc : LibSpecs rt S0) (hS : S0 + 656 ≤ S) : MemConflictBareHoleSpec rt S :=
+  memConflictBareHole_of_holed fun _ hH ↦ memConflict_of_lib hp (hc.holed hH) hS
+
+/-- **`Mem::spread`, with fewer stops for a program without names.** -/
+theorem memSpreadBareHole_of_lib (hp : MemFnsPlaced) (hc : LibSpecs rt S0) (hS : S0 + 1008 ≤ S) : MemSpreadBareHoleSpec rt S :=
+  memSpreadBareHole_of_holed fun _ hH ↦ memSpread_of_lib hp (hc.holed hH) hS
 
 end
 
@@ -42,5 +50,7 @@ end
 #guard_axioms memLinkHole_of_lib
 #guard_axioms memConflictHole_of_lib
 #guard_axioms memSpreadHole_of_lib
+#guard_axioms memConflictBareHole_of_lib
+#guard_axioms memSpreadBareHole_of_lib
 
 end ProverX64V3Clmul.Execute.WalkMem

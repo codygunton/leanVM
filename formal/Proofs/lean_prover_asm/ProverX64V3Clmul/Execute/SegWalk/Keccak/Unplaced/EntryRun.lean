@@ -304,11 +304,11 @@ variable {c : OpCtx} {la : BitVec 64} {hk : VecHdr} {ks : Array KeccakState}
 
 /-- **From the write's entry** (6768) to the loop's head at `j = 0`, or a stop entry. -/
 theorem entry_head (hp : KOn ρ k c la) (hOF : OfFrame c la hk ks) : EntryOk ρ k c la hk ks := by
-  intro mo tail b8 cap out x flags lanes w s base m hpl P B
+  intro mo tail b8 cap out x flags lanes w s base m hpl P B hrm
   have M : MidL c la hk ks lanes s m := B.toMidL
   obtain ⟨σ1, h1, tb1, hk', W⟩ := MidL.witness M
   have H := MidW.hframe M W
-  have hU := hp.later P.readsOff W.1 M.ranges
+  have hU := hp.later P.readsOff W.1 M.ranges (hrm.mono le_rfl (by decide))
   have hA := entry_at (k := k) H
   have hg : Gh (X0 (RowKit.pctx c σ1 h1 s tb1 m)) (gE (X0 (RowKit.pctx c σ1 h1 s tb1 m))) :=
     PutKit.gE_gh H fun p hp ↦ by cases hp

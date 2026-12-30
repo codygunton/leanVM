@@ -804,8 +804,9 @@ theorem parts_spec {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed co
     have hm3' : Match env3 tailFr st3.data :=
       match_ofMachine_ro ⟨rfl, trivial⟩ ⟨renv_rsp hrsp3, trivial⟩ trivial trivial trivial
     refine walk_then hp tE_eq hwf3 (by walk_ret) hpc3 hm3' ⟨?_, trivial⟩
-    rintro st4 ⟨-, -, hpc4, -⟩
-    exact .done _ (.inl (AllocEnds.alloc ⟨_, by decide, hpc4⟩))
+    rintro st4 ⟨hm4, -, hpc4, -⟩
+    exact .done _ (.inl (AllocEnds.alloc (.of_raw hpc4
+      (Eq.trans_ne (b := 8#64) (hm4.regs .rdi (.lit 8) tE_S) (by decide)))))
   · -- Two outputs or more: the pairs.
     rintro st3 ⟨hm3, ⟨hc1, hc2, -⟩, hpc3⟩
     rw [c_null] at hc2

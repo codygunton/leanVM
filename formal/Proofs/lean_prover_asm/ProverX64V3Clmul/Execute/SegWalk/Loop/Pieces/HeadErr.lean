@@ -69,7 +69,7 @@ theorem head_err (hR : E.Ok) (hF : E.Full) (hpl : Placed code k) (hE : ExecError
   have P := h.errNewPre hrsp hdf1 hk1 hs1 (fun p hp ↦ (hok1 p hp).1) hrdi (by decide) hrcx (by decide)
     (by decide) hrsi
   have hoff : ∀ p, ¬ InRange (frameReg c.R).1 (frameReg c.R).2 p → st.data.dmem.get? p = m0.dmem.get? p := fun p hp ↦ hs1 p fun hw ↦ hp (hok1 p hw).1
-  have hin : ErrIn E s.σ c.hS st.data := (hL.hctx 0 0).errIn hR hrsp hoff
+  have hin : ErrIn E s.σ c.hS st.data := hL.hin.errIn hR hrsp hoff
     (fun p hp ↦ by rw [hrdi] at hp; exact slot_inFrame hnw (by decide) (by decide) hp)
     (fun p hp ↦ by rw [hrcx] at hp; exact slot_inFrame hnw (by decide) (by decide) hp)
     (hrsi.trans (by show _ = BitVec.ofNat 64 c.ph.program.toNat; rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]))
@@ -88,7 +88,7 @@ theorem head_err (hR : E.Ok) (hF : E.Full) (hpl : Placed code k) (hE : ExecError
       ⟨(0, 200, 304), List.mem_singleton_self _, _, _, hr0, by simp only; omega, by simp only; omega⟩
   have hkc : Kept st.data.dmem st2.data.dmem := by
     obtain ⟨-, σ', eb, hrp, -⟩ := hpost
-    exact (hL.hctx 0 0).kept hF P.1 hrp
+    exact hL.hin.kept hF P.1 hrp
   have hr15 : reg st.data .r15 = reg m0 .r15 := hm.regs _ _ hr151
   obtain ⟨σ', eb, hon2, hstep2, hnew, hfresh, -⟩ :=
     h.of_errNew hrsp hdf1 hk1 hs1 hok1 hout hpost hkc hrsp2' hr15

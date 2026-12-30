@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Uses
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Callees
 public import ProverX64V3Clmul.Execute.SegWalk.PutKit.Cert
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Prior.Kit
@@ -79,7 +80,7 @@ theorem call_specOrStop {env : Env} {l : Label} {i : Nat} {st : MachineState}
 theorem pv_run (hp : KOn ρ k c la) (hPV : PlaceValueE ρ c.rt c.S) {mo : Vector Nat 4}
     {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags}
     (P : SegWalk.Keccak.Pre c mo tail b8 cap out x flags la hk ks)
-    (hroom : Room s) (hmax : base + placedCells cc ≤ maxCells) {m : MachineData}
+    (hroom : Room s) (hrm : SegWalk.Room ρ s 4 1) (hmax : base + placedCells cc ≤ maxCells) {m : MachineData}
     (LA : LoopAt c la hk ks lanes cc base wr s cp pp (placedCells cc) m) :
     Eventually ρ.tr
       (fun st ↦ (st.pc = Host.addrOf (k + 7929) ∧ AtPlaced c la hk ks lanes cc base wr s st.data) ∨
@@ -123,7 +124,7 @@ theorem pv_run (hp : KOn ρ k c la) (hPV : PlaceValueE ρ c.rt c.S) {mo : Vector
   have b0 : (pv.envAt k (gE Z) m).base 0 = c.R - 8#64 := b0'.trans hg0.base
   have b1 : (pv.envAt k (gE Z) m).base 1 = c.sa := b1'.trans hg0.sa
   obtain ⟨hS8, htop, e8⟩ := pat_nums M
-  have hU : Under ρ k Z.d := M.under hp P.readsOff
+  have hU : Under ρ k Z.d := M.under hp P.readsOff (hrm.looks (by rw [List.length_map, List.length_range]; omega))
   refine hU.walk hA (PutKit.cut_rs (X := Z) hU.ok hU.hin (by rfl) hg0.base hg0.sa _) ok_pv ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
   set env := pv.envAt k (gE Z) m with henv
   have rr : ∀ {r : Reg64} {v : Sym}, wPv.S0.reg r = some v → reg st1.data r = v.eval env :=

@@ -167,7 +167,7 @@ theorem pairwise_apart {l : List Region} (hl : l.Pairwise fun a b ↦ Apart a.1 
 Keccak steps.** From the loop at `s` at `m` (`On`), a run on the segment's machine, the rows' tables
 and the Keccak steps' blocks `K` (`OpStep`, with `S = hS + 8`, the run's own writes `W` the callees'
 stack, the frame, `X` (bytes of the taken streams' block) or `LA` (bytes of the steps' header)) to
-`m'`, the rows' tables `rs'` in place there (`RowsAt`), the steps' blocks `K` swapped for `K'`
+`m'`, the rows' tables `rs'` in place there (`RowsAt`), `X` off the words of the streams' names, the steps' blocks `K` swapped for `K'`
 (each new one apart from the rows'), the others `Kr` kept, the steps `ks'` there (`LK.Lanes`)
 wherever memory kept the header off `LA` and `Kr`, handing out the blocks `eb` beside them; RSP
 `R`, the direction flag clear, R15 kept; the fixed locals and the step count kept, the run's `fp`
@@ -178,7 +178,8 @@ handing out `eb`, and no block of `eb` is one the loop keeps (the taken streams'
 kept steps' `Kr`). A run that leaves the Keccak steps has `K = K' = []` and `LA` empty
 (`On.of_opStepT`); `KECCAK`'s push has `Kr = []`. -/
 theorem On.of_opStepL (h : On c s m) {X W LA : BitVec 64 → Prop}
-    (hX : ∀ p, X p → InRegions (s.hs.block 40) p) (hLA : ∀ p, LA p → InRange c.la 24 p)
+    (hX : ∀ p, X p → InRegions (s.hs.block 40) p) (hXn : ∀ i < s.hs.cap.toNat, ∀ j < 16, ¬ X (s.hs.ptr + BitVec.ofNat 64 (40 * i) + BitVec.ofNat 64 j))
+    (hLA : ∀ p, LA p → InRange c.la 24 p)
     {K Kr K' : List Region} (hK : s.lb = K ++ Kr) {σ' : RtState} {mem' : SegMem GPow}
     {h' : SegHdrs} {tb' : Option GPowHdr} {rs' : Nat → RowTable} {eb : List Region}
     (hs : OpStep c.rt (c.hS + 8) s.σ c.sa s.h s.mem c.pg c.pgt c.ga c.n c.gh s.tb W
@@ -1072,7 +1073,10 @@ theorem On.of_opStepL (h : On c s m) {X W LA : BitVec 64 → Prop}
     omega
   refine ⟨hOn', ⟨frame_mono' hs.frame (fun p hp ↦ ?_)
     (fun p hp ↦ hp.imp_right (inRegions_mono fun _ ↦ hRB)), fun b ↦ ?_,
-    fun b hb ↦ ?_, hs.table, hg, hs.empty, ⟨rfl, rfl, rfl, rfl⟩, hs.hole⟩, hebK⟩
+    fun b hb ↦ ?_, hs.table, hg, hs.empty, ⟨rfl, rfl, rfl, rfl⟩, hs.hole, fun i hi j hj ↦ by
+      obtain ⟨r, hr, hin⟩ := LoopEnv.VecHdr.inBlock (size := 40) hi (show j < 40 by omega)
+      exact keepR r (List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ hr))) _ hin (hXn i hi j hj)
+        (notLA (hmemB (LS.hs_blocks hr)) (laBlocks r (LS.hs_blocks hr)) _ hin)⟩, hebK⟩
   · rcases hp with h1 | h1 | h1 | h1
     · exact .inl (.inr (.inl h1))
     · exact .inl (.inr (.inr (.inl h1)))
@@ -1133,7 +1137,8 @@ shared reads: the loop holds the state after the run, the run is a step of the l
 `eb`, and no block of `eb` is one the loop keeps (the taken streams', the counts', the Keccak
 steps'). -/
 theorem On.of_opStepT (h : On c s m) {X W : BitVec 64 → Prop}
-    (hX : ∀ p, X p → InRegions (s.hs.block 40) p) {σ' : RtState} {mem' : SegMem GPow}
+    (hX : ∀ p, X p → InRegions (s.hs.block 40) p) (hXn : ∀ i < s.hs.cap.toNat, ∀ j < 16, ¬ X (s.hs.ptr + BitVec.ofNat 64 (40 * i) + BitVec.ofNat 64 j))
+    {σ' : RtState} {mem' : SegMem GPow}
     {h' : SegHdrs} {tb' : Option GPowHdr} {rs' : Nat → RowTable} {eb : List Region}
     (hs : OpStep c.rt (c.hS + 8) s.σ c.sa s.h s.mem c.pg c.pgt c.ga c.n c.gh s.tb W
       (rowBlocks s.rs) σ' h' mem' tb' (rowBlocks rs' ++ eb) m m')
@@ -1152,7 +1157,7 @@ theorem On.of_opStepT (h : On c s m) {X W : BitVec 64 → Prop}
       ∀ b ∈ eb, b ∉ s.hs.block 40 ++ s.hc.block 4 ++ s.lb := by
   have hs' := hs
   rw [← List.append_nil (rowBlocks s.rs), ← List.append_nil (rowBlocks rs')] at hs'
-  exact h.of_opStepL (LA := fun _ ↦ False) (K := []) (Kr := s.lb) (K' := []) hX
+  exact h.of_opStepL (LA := fun _ ↦ False) (K := []) (Kr := s.lb) (K' := []) hX hXn
     (fun _ h ↦ h.elim) rfl hs' (fun p hp ↦ (hW p hp).imp_right (Or.imp_right Or.inl)) hra
     (fun _ h ↦ by cases h) List.Pairwise.nil (fun _ h ↦ by cases h) heb hrsp hdf hr15 hkeep hfp
     hnf hr' (fun hag ↦ c.LK.lanes_frame _ _ _ _ _ h.held.lanes fun p hp ↦
@@ -1183,7 +1188,7 @@ theorem On.of_opStepW (h : On c s m) {W : BitVec 64 → Prop} {σ' : RtState} {m
       Step c s (s.afterOp σ' mem' r' h' tb' rs') eb m m' ∧
       ∀ b ∈ eb, b ∉ s.hs.block 40 ++ s.hc.block 4 ++ s.lb := by
   obtain ⟨hst, hstr, hcnt⟩ := hr'
-  refine h.of_opStepT (X := fun _ ↦ False) (fun _ hx ↦ hx.elim) hs
+  refine h.of_opStepT (X := fun _ ↦ False) (fun _ hx ↦ hx.elim) (fun _ _ _ _ hx ↦ hx) hs
     (fun p hp ↦ (hW p hp).imp_right .inl) hra heb hrsp hdf hr15 hkeep hfp hnf
     ⟨hst, by rw [hstr]⟩ fun hag ↦ ?_
   have htk0 : TakenAt c s m'.dmem := h.held.taken.agree fun p hp ↦ hag p (by

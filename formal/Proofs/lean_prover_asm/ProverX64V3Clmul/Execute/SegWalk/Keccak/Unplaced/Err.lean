@@ -39,7 +39,8 @@ theorem err_goal (hp : KOn ρ k c la) (hE : ExecErrorNewE ρ c.rt c.S) {mo : Vec
     {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags}
     (P : Pre c mo tail b8 cap out x flags la hk ks) (hpl : flags.place = none) {lanes : KeccakState}
     {w : List Nat × UInt64} {s0 : SegMem GPow} {base j : Nat} (hj : j < flags.written) (hb : base ≤ maxCells)
-    (hge : maxCells ≤ base + j) {st : MachineState}
+    (hge : maxCells ≤ base + j)
+    (hrm : Room ρ (wrun base (outW (keccakF1600 lanes) flags.outOdd) s0 j) 1 1) {st : MachineState}
     (L : ErrLeaf k c la hk ks lanes (wrun base (outW (keccakF1600 lanes) flags.outOdd) s0 j) st) :
     Eventually ρ.tr (Goal ρ k c la hk ks lanes flags w base s0) st := by
   have H := P.toOpPre
@@ -49,7 +50,7 @@ theorem err_goal (hp : KOn ρ k c la) (hE : ExecErrorNewE ρ c.rt c.S) {mo : Vec
   set sj := wrun base (outW (keccakF1600 lanes) flags.outOdd) s0 j with hsj
   obtain ⟨σ1, h1, tb1, hk', A⟩ := L.mid.atL P
   have HZ := A.hframe H
-  have hU := A.under hp P.readsOff
+  have hU := A.under hp P.readsOff hrm
   have hg := CellsKit.gE_gh HZ 0
   have hprog : WordAt st.data.dmem (c.R + BitVec.ofNat 64 128) 8 c.prog :=
     ErrKit.kept_word H L.mid.toOpEnd (by decide) (by decide) (by decide) H.locals.progW

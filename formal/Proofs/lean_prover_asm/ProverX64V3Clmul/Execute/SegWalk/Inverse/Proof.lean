@@ -72,7 +72,7 @@ theorem step_trans (H : HFrame c) {σ1 : RtState} {h1 : SegHdrs} {s1 : SegMem GP
 
 /-- **From `vIn`**: the inverse and the put, to the next hint with `HandlerNext`, or a stop
 entry. -/
-theorem from_vIn (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
+theorem from_vIn (hp : On ρ k c) (hroom : Room ρ c.s 2 1) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadE ρ c.rt c.S)
     (hInv : InvE ρ) (hS : Field.Inv.invStack ≤ c.S)
@@ -87,6 +87,7 @@ theorem from_vIn (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
   obtain ⟨⟨⟨hg, hdf, σ1, h1, tb1, hsW, -⟩, hw⟩, h49⟩ := hA.p
   have HL := lpre H ht
   have hsr : SegMem.SameRanges c.s (so (X c value dst)) := SegMem.observe_ranges _ _
+  have hroom1 : Room ρ (so (X c value dst)) 1 1 := hroom.uses (n := 1) (k := 1) (r := 1) (j := 0) (ProverAsm.Model.Segments.Uses.observe c.s (c.fp + value))
   have hs1 : SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W σ1 h1
       (so (X c value dst)) tb1 c.m0 st.data :=
     hsW.mono fun _ h ↦ ObsKit.wp_W H.toHFrame HL.frIn h
@@ -129,7 +130,7 @@ theorem from_vIn (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
   obtain ⟨d, pc⟩ := st
   have hpc : pc = Host.addrOf (k + 2019) := hA.pc
   subst hpc
-  refine (VP.run (hp.at H.sites hs1 hsr) hInv).bindR fun st2 ⟨g2, hB⟩ ↦ ?_
+  refine (VP.run (hp.at H.sites hs1 hsr hroom1) hInv).bindR fun st2 ⟨g2, hB⟩ ↦ ?_
   obtain ⟨hpc2, hr2, hdf2, hrbx, h13, h8, h14, h15, hsa2, w48, w56, w192, w200, w208, hk2, hM2⟩ :=
     VPiece.VC.out hB
   -- The inverse's step and end.
@@ -166,7 +167,7 @@ theorem from_vIn (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
   obtain ⟨d2, pc2⟩ := st2
   have hpc2' : pc2 = Host.addrOf (k + 2147) := hpc2
   subst hpc2'
-  refine (Put.put_run (hp.at H.sites hs2 hsr) hO hG hSp L S).monoR fun st' h ↦ h.elim (fun ⟨g', hX⟩ ↦ .inl ⟨hX.pc, ?_⟩)
+  refine (Put.put_run (hp.at H.sites hs2 hsr hroom1) hO hG hSp L S).monoR fun st' h ↦ h.elim (fun ⟨g', hX⟩ ↦ .inl ⟨hX.pc, ?_⟩)
     .inr
   obtain ⟨hg', hdf', hst⟩ := hX.p
   have hregX := PutKit.regions_eq (k := k) (B := exit) (rest := []) rfl hg' (d := st'.data)
@@ -179,8 +180,8 @@ theorem from_vIn (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
     step := PutKit.stepped_trans H.toHFrame hown hs2 hr2 X' rfl (PutKit.frIn_of HX Put.fr_ok) hst }
 
 /-- **`Inverse`'s contract**, from the handler's precondition, the other copies of the program and
-the pc, the hint's fields and the callees' contracts. -/
-theorem spec (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S) (hO : OverE ρ c.rt c.S)
+the pc, the hint's fields and the callees' contracts; the segment's lists have room for its look and its store. -/
+theorem spec (hp : On ρ k c) (hroom : Room ρ c.s 2 1) (hE : ExecErrorNewE ρ c.rt c.S) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadE ρ c.rt c.S)
     (hInv : InvE ρ) (hS : Field.Inv.invStack ≤ c.S) (H : HandlerPre c)
@@ -195,7 +196,7 @@ theorem spec (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S) (hO : OverE ρ c.
     · refine (obs_pD hp HO ht h1).bindR fun st2 ⟨_, h2⟩ ↦ (pD_next hp hE HO ht h2).bindR
         fun st3 h3 ↦ ?_
       rcases h3 with ⟨hd, h3⟩ | ⟨hpc, hge, hEo⟩ | h3
-      · exact (from_vIn hp hO hG hSp hInv hS HO ht hd h3).monoR fun st' h ↦ h.elim
+      · exact (from_vIn hp hroom hO hG hSp hInv hS HO ht hd h3).monoR fun st' h ↦ h.elim
           (fun ⟨hpc, hN⟩ ↦ .inl ⟨hpc, ht, hd, hN⟩) fun h ↦ .inr (.inr (.inr h))
       · exact .done _ (.inr (.inr (.inl ⟨hpc, ht, hge, hEo⟩)))
       · exact .done _ (.inr (.inr (.inr h3)))

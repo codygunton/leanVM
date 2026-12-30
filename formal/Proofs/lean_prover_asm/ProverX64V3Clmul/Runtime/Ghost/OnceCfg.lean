@@ -197,7 +197,7 @@ private theorem once_steps (hO : O.Ok S R W m) {s : MachineState} {P : MachineSt
 
 /-- **A claim's ghost run that uses the cell is a run that a function's proof may take**, its bytes off the hole. -/
 theorem once_ok (hO : O.Ok S R W m) (hh : ∀ q, GBase S R W O.B m q → ¬ InHole q) : (onceCfg O F rt S tb R W m).Ok where
-  stop _ h := h
+  stop _ h _ := h
   run _ _ h := once_steps hO h
   own _ q h := by
     rcases h with h | h | h

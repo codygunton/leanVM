@@ -222,12 +222,14 @@ theorem pop_fail (hp : WOn ρ k c rd sp) (hfail : PopFailE ρ c.rt c.S) (H : Wit
       fun q hq ↦ hq.elim (fun h ↦ .inl fun d ↦ hp.shared d q h) fun h ↦
         .inr (hp.stream_live (fun b hb hn ↦ (hsB.live b).2 (.inl ⟨hb, hn⟩)) h),
       hp.hin.errConsts, SegOn.thaw (hsB.g ▸ hp.hin.frozen) hP.toSegOn fun _ h ↦ h.elim⟩
+  have hSh : PopShort ρ st1.data := hp.name.imp_right fun hn sl hw ↦
+    hn.agree (d' := st1.data.dmem) (fun i hi ↦ hag _ (.inr (inRange_off0 (show i < 40 by omega)))) sl (by rwa [hrsi] at hw)
   refine Eventually.bindR (At2.callSR hA (Stp := ρ.Stp) (B := Q.popRet) (σ := []) (res := [])
     (resM := resPopAt Q.ro) (p := 3) (cp := []) (H' := NoH)
     (P' := PFail c r sp b len Q.ro s0)
     (Rc := RcOut (Q.chk.envAt k g st.data) c) hm hpc
     (hfail σ0 r.streams[c.sid] (es c.sid) len (fun p ↦ rd p ∨ InRange (blk sp c.sid) 40 p) f
-      hpe) ⟨hPre, hIn⟩ rfl
+      hpe) ⟨⟨hPre, hIn⟩, hSh⟩ rfl
     hL.1 ?_) fun st2 h2 ↦ .done _ h2
   intro st2 hQ
   obtain ⟨⟨hdf2, σ', eb, hrt, hno, htagW, hstr, hls, hha⟩, hhk⟩ := hQ

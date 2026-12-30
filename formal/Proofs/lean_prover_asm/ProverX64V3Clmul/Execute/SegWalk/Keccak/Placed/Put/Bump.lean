@@ -283,8 +283,8 @@ theorem over_tag {ac : Nat} (B : r.BLoc ac) (hp : Under ρ k r.ctx)
       ((hgx.trans (keepL_gOf RowKit.σPend (by decide))).trans
         (keepL_gOf RowKit.σPendS (by decide)))
       (RowKit.RC.pend_store B rP hP hm hpc ps1)
-  · obtain ⟨hm, -, hpc⟩ := hl
-    refine (RowKit.RC.over_grow hp.full hp.hin B hG rO hA hm hpc cg cw cc ch crd crs mo1 (by decide)
+  · obtain ⟨hm, hc, hpc⟩ := hl
+    refine (RowKit.RC.over_grow hp.full hp.hin B hG rO hA hm hc hpc cg cw cc ch crd crs mo1 (by decide)
       (hvc := cntK_ok)).bindR fun st2 h2 ↦ ?_
     rcases h2 with h2 | h2
     · refine hp.walk h2 (h2.cut0 hp.ok hp.hin rfl RowKit.ro2_mkCut) wPd2 ⟨trivial, trivial⟩ ⟨fun st3 hl ↦ ?_, trivial⟩

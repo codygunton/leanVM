@@ -136,7 +136,7 @@ theorem push_run {T : DT} (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (P : r.Lo
     · obtain ⟨hm, hc, hpc⟩ := hl
       exact pushed _ _ (mret_pushed P hTr W hS hm hc hpc)
     · obtain ⟨hm, hc, hpc⟩ := hl
-      refine (mret_grow hR hF hI P hTr W hG hS hm hc hpc).bindR fun st2 h2 ↦ ?_
+      refine (mret_grow hR hF hI P hTr W hG hrl hS hm hc hpc).bindR fun st2 h2 ↦ ?_
       rcases h2 with h2 | h2
       · exact pushed _ _ h2
       · exact .done _ (.inr h2)
@@ -151,26 +151,26 @@ theorem push_run {T : DT} (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (P : r.Lo
 
 /-- **The row**: from the drain's start, the pending counts drained into the fixups, then the
 row pushed to table `t`: the row's end with the table after the push (`qEnd`), or a stop entry. -/
-theorem row_run {T : DT} (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (P : r.Loc) (hp : Placed code k) (hTr : r.T = T) (W : DW T)
+theorem row_run {T : DT} (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (hsD : r.sD = r.s) (P : r.Loc) (hp : Placed code k) (hTr : r.T = T) (W : DW T)
     (hC : Callees E T r.c.rt r.c.S) (hrl : r.nR < 2 ^ 32) {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At k (tagCut T) (r.qTag k) g st) :
     Eventually E.tr
       (fun st' ↦ (∃ g', r.At k (endCut T) r.qEnd g' st') ∨ E.Stp st') st := by
-  refine (drain_run hR hF hI P hTr hrl W.toD hp hC.fixup hA).bindR fun st1 h1 ↦ ?_
+  refine (drain_run hR hF hI hsD P hTr hrl W.toD hp hC.fixup hA).bindR fun st1 h1 ↦ ?_
   rcases h1 with ⟨g1, h1⟩ | h1
   · exact push_run hR hF hI P hp hTr W hC.malloc hC.chunks hrl h1
   · exact .done _ (.inr h1)
 
 /-- **The row, its new chunk another way**: the drain (`DWD`), from the drain's end to the last
 chunk's header or a stop entry by the table's own way (`mid`), then the row's push (`DWR`). -/
-theorem row_runG {T : DT} (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (P : r.Loc) (hp : Placed code k) (hTr : r.T = T) (D : DWD T)
+theorem row_runG {T : DT} (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (hsD : r.sD = r.s) (P : r.Loc) (hp : Placed code k) (hTr : r.T = T) (D : DWD T)
     (R : DWR T) (hG : GrowOneE E fixupGrowOneSym 12 4 r.c.rt r.c.S) (hrl : r.nR < 2 ^ 32)
     (mid : ∀ g st, r.At k (drainedCut T) r.qDrained g st → Eventually E.tr
       (fun st' ↦ (∃ g', r.At k (hdrCut T) r.qHdr g' st') ∨ E.Stp st') st)
     {g : Nat → BitVec 64} {st : MachineState} (hA : r.At k (tagCut T) (r.qTag k) g st) :
     Eventually E.tr
       (fun st' ↦ (∃ g', r.At k (endCut T) r.qEnd g' st') ∨ E.Stp st') st := by
-  refine (drain_run hR hF hI P hTr hrl D hp hG hA).bindR fun st1 h1 ↦ ?_
+  refine (drain_run hR hF hI hsD P hTr hrl D hp hG hA).bindR fun st1 h1 ↦ ?_
   rcases h1 with ⟨g1, h1⟩ | h1
   · refine (mid _ _ h1).bindR fun st2 h2 ↦ ?_
     rcases h2 with ⟨g2, h2⟩ | h2

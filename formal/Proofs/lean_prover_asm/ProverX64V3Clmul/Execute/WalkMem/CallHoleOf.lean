@@ -179,15 +179,28 @@ theorem memConflictHole_of_holed (h : ∀ H, (∀ p, H p → InHole p) → MemCo
   obtain ⟨hr, hH'⟩ := hr.unholed hH
   exact ⟨⟨eb, hr⟩, holeKept_of_unmapped hH'⟩
 
+/-- **`Mem::conflict` leaves the hole alone**, from its contract at the runtimes that also own bytes of
+the hole. -/
+theorem memConflictBareHole_of_holed (h : ∀ H, (∀ p, H p → InHole p) → MemConflictBareSpec (rt.holed H) S) :
+    MemConflictBareHoleSpec rt S := by
+  intro σ hm x tb v m ⟨P, ha, hlt⟩
+  have hH : ∀ p, InHole p ∧ m.dmem.get? p = none → m.dmem.get? p = none := fun _ h ↦ h.2
+  refine (h (fun p ↦ InHole p ∧ m.dmem.get? p = none) (fun _ h ↦ h.1) _ hm x tb v m
+    ⟨P.holed hH, ha.holed hH, hlt⟩).mono fun st hst ↦ hst.imp_left fun ⟨hpc, hsp, hr⟩ ↦
+      ⟨hpc, hsp, ?_⟩
+  obtain ⟨eb, hr⟩ := hr
+  obtain ⟨hr, hH'⟩ := hr.unholed hH
+  exact ⟨⟨eb, hr⟩, holeKept_of_unmapped hH'⟩
+
 /-- **`Mem::spread` leaves the hole alone**, from its contract at the runtimes that also own bytes of
 the hole. -/
-theorem memSpreadHole_of_holed (h : ∀ H, (∀ p, H p → InHole p) → Spread.MemSpreadKeepSpec (rt.holed H) S) :
-    MemSpreadHoleSpec rt S := by
+theorem memSpreadBareHole_of_holed (h : ∀ H, (∀ p, H p → InHole p) → Spread.MemSpreadKeepSpec (rt.holed H) S) :
+    MemSpreadBareHoleSpec rt S := by
   intro σ hm x tb v m ⟨P, ha⟩
   have hH : ∀ p, InHole p ∧ m.dmem.get? p = none → m.dmem.get? p = none := fun _ h ↦ h.2
   refine (h (fun p ↦ InHole p ∧ m.dmem.get? p = none) (fun _ h ↦ h.1) _ hm x tb v m
     ⟨P.holed hH, ha.holed hH⟩).mono fun st hst ↦
-      hst.imp (fun ⟨hpc, hsp, hr⟩ ↦ ⟨hpc, hsp, ?_⟩) (·.imp fun ⟨e, he⟩ ↦ by beta_reduce; rw [he]; rfl)
+      hst.imp (fun ⟨hpc, hsp, hr⟩ ↦ ⟨hpc, hsp, ?_⟩) (·.imp fun ⟨⟨_, he⟩, hb⟩ ↦ ⟨by rw [he]; rfl, hb⟩)
   cases he : x.spread (u32Arg m .rdx) v with
   | ok x' =>
     simp only [he] at hr ⊢
@@ -199,6 +212,10 @@ theorem memSpreadHole_of_holed (h : ∀ H, (∀ p, H p → InHole p) → Spread.
     obtain ⟨hr, hH'⟩ := hr.unholed hH
     exact ⟨⟨x', eb, hg, hr⟩, holeKept_of_unmapped hH'⟩
 
+/-- `Mem::spread`, for each program. -/
+theorem memSpreadHole_of_holed (h : ∀ H, (∀ p, H p → InHole p) → Spread.MemSpreadKeepSpec (rt.holed H) S) :
+    MemSpreadHoleSpec rt S := (memSpreadBareHole_of_holed h).wide
+
 end
 
 end
@@ -207,5 +224,7 @@ end
 #guard_axioms memLinkHole_of_holed
 #guard_axioms memConflictHole_of_holed
 #guard_axioms memSpreadHole_of_holed
+#guard_axioms memConflictBareHole_of_holed
+#guard_axioms memSpreadBareHole_of_holed
 
 end ProverX64V3Clmul.Execute.WalkMem

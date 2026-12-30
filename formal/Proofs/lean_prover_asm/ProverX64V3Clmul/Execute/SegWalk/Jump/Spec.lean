@@ -38,7 +38,7 @@ theorem jump_spec (hp : Placed code k) (hR : E.Ok) (hF : E.Full) (hI : HIn E c.t
     (hE : ExecErrorNewE E c.rt c.S)
     (hK : ReadKE E c.rt c.S) (hC : RowKit.Callees E Row.jumpT c.rt c.S)
     (hFd : FindE E c.rt c.S) (hCi : CacheInsertE E c.rt c.S)
-    (hRd : ReadsOff c.toHCtx (rowBlocks c.rs)) (H : OpPre c)
+    (hRd : ReadsOff c.toHCtx (rowBlocks c.rs)) (H : OpPre c) (hroom : Room E c.s 1 4)
     (hJ : JumpAt c oc od of) (hfr : JumpFrame c) (hplan : PlanLen c plan)
     (hpcLt : c.pc + 1 < 2 ^ 32) (hrows : c.s.seg.rows 4 < 2 ^ 32) (hfit : CountsFit 3 c.s)
     (hcnt : c.cnt < 2 ^ 32)
@@ -46,9 +46,9 @@ theorem jump_spec (hp : Placed code k) (hR : E.Ok) (hF : E.Full) (hI : HIn E c.t
     (hfp : r.fp = c.fp) :
     Spec E k c plan ks r oc od of :=
   jump_of_pieces hcs (Cells.cells_spec hp hR hF hI hE H hJ) (reads_spec hp hR hF hI hK hE)
-    (fun _ _ _ _ _ H' hr hro hrl hcn M ↦ Row.row_spec hp hR hF hI hC H' hr hro hrl hcn M)
+    (fun _ _ _ _ _ H' hr hroom hro hrl hcn M ↦ Row.row_spec hp hR hF hI hC H' hr hroom hro hrl hcn M)
     (tail_spec hp hR hI hRd (taken_spec hI hRd (dlog hp hlen hR hF hFd hCi) (flog hp hR hF hFd hCi)
-      (missD_spec hp hR hF hI hE hRd) (missF_spec hp hR hF hI hE hRd))) hJ hcnt H hfr hplan
+      (missD_spec hp hR hF hI hE hRd) (missF_spec hp hR hF hI hE hRd))) hJ hcnt H hroom hfr hplan
     hpcLt hrows hfit hRo hpc hfp
 
 end

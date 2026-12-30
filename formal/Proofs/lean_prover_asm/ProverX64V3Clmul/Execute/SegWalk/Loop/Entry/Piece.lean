@@ -391,7 +391,8 @@ theorem Opened.leaf_inv (hcache : x.2.2.1.cache = fun _ ↦ none) :
       ProverX64V3Clmul.Hints.holeKept_of_match (E.env_wf (rt := rt) (stop := stop) P hS) rfl hm, rfl, fun q hq ↦ by
         obtain ⟨prog, hprogW, -, hsitesF⟩ := P.sites
         obtain rfl : prog = E.ph.program.toNat := LoopEnv.wordAt_unique hprogW PA.program
-        exact sitesFoot_of_agree (fun q hq ↦ hk.2 q (eoff_of (hsitesF q hq).2.2.2.2 fun hw ↦ (hsitesF q hq).2.1 (.inl hw))) hq⟩
+        exact sitesFoot_of_agree (fun q hq ↦ hk.2 q (eoff_of (hsitesF q hq).2.2.2.2 fun hw ↦ (hsitesF q hq).2.1 (.inl hw))) hq,
+      ⟨_, _, _, hR⟩, fun i hi j hj ↦ hk.2 _ (E.blocks_eoff P (LoopEnv.inRegions_mono (fun _ ↦ LS.hs_blocks) (LoopEnv.VecHdr.inBlock (size := 40) hi (by omega))))⟩
     rw [hbl]
     constructor
     · intro hb
@@ -428,10 +429,10 @@ the start's steps, given the heap's and the shared reads' laws. -/
 theorem entry_piece [Host] {Er : RunCfg} {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S k : Nat}
     (hR : Er.Ok) (HL : HeapLaws K LK) (SL : SharedLaws K LK) (hpl : NativeRustcX64.Placed SegmentsSegment.code k) :
     EntryOk Er K LK rt S k := by
-  intro hS σ plan x stop pg pgt ga n bl m P hW hM
+  intro hS σ plan x stop pg pgt ga n bl m P hW hM hroom
   obtain ⟨E⟩ := Opened.exists_of P HL SL
   have hwf := E.env_wf (rt := rt) (stop := stop) P hS
-  have hCI : CallIn Er (E.c rt stop) ⟨σ, x, bl, E.tb⟩ := ⟨hW, E.planAt.program, E.gBlocks, P.ownPaged, hM⟩
+  have hCI : CallIn Er (E.c rt stop) ⟨σ, x, bl, E.tb⟩ := ⟨hW, E.planAt.program, E.gBlocks, P.ownPaged, hM, hroom⟩
   have hsh : ∀ {b : BitVec 64} {w : Nat}, (∀ i < w, K.reads (b + BitVec.ofNat 64 i)) → ∀ q, InRange b w q → Er.Rd m.dmem q := fun {b w} h q hq ↦ by
     have e : q = b + BitVec.ofNat 64 (q - b).toNat := by
       rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]

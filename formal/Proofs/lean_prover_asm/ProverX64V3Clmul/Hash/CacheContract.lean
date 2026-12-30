@@ -69,7 +69,7 @@ theorem cacheInsert_small (hE : E.Ok) (hF : E.Full) (hp : Placed ProverX64V3Clmu
         (fun k ↦ if k = (cacheArgs m).1 then some (cacheArgs m).2 else mp k) m m' ∧ HoleKept m m') := by
   obtain ⟨S, rfl⟩ : ∃ S, T = S + 112 + 48 := ⟨T - 160, by omega⟩
   exact cacheInsert_for hE hF hp hr (((HashCap.fallible_alloc hc hE (fun σ ↦ hE.mallocFn (Nat.le_refl _) σ)
-    (hE.memsetFn (Nat.le_refl _)) (by omega)).mono (by decide)).weaken fun _ h ↦ hE.stop _ (ProverX64V3Clmul.Runtime.AllocAbort.of_stop h).1) (by omega) σ ctrl t mp hi
+    (hE.memsetFn (Nat.le_refl _)) (by omega)).mono (by decide)).weaken fun _ h ↦ have a := ProverX64V3Clmul.Runtime.AllocAbort.of_stop h; hE.stop _ a.1 a.2) (by omega) σ ctrl t mp hi
 
 /-- **It meets `CacheInsertE`**, its stops the run's (`RunCfg.Stp`). -/
 theorem cacheInsert_E (hE : E.Ok) (hF : E.Full) (hp : Placed ProverX64V3Clmul.Execute.ExecuteFoldInsert.code k)

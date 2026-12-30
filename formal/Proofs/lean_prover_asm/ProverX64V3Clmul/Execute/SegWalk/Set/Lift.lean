@@ -62,7 +62,7 @@ variable [Host] {ρ : RunCfg}
 `.set o v`, the op's state `OpModel`, the handler's callees' contracts on the callees' stack:
 `OpPost`. -/
 theorem set_post (hR : ρ.Ok) (hF : ρ.Full) {k : Nat} (hpl : Placed code k) {c : Ctx} {s : LS} {o : Nat} {v : E}
-    {m : MachineData} (hC : Callees ρ c.rt c.hS) (hI : LoopIn ρ c s m) (P : Loop.OpPre c s (.set o v) m)
+    {m : MachineData} (hC : Callees ρ c.rt c.hS) (hI : LoopIn ρ c s m) (hroom : Room ρ s.mem 6 64) (P : Loop.OpPre c s (.set o v) m)
     (M : OpModel s) :
     Eventually ρ.tr (OpPost ρ c k s (.set o v) m) ⟨m, Host.addrOf (k + 4650)⟩ := by
   have h := P.on
@@ -80,7 +80,7 @@ theorem set_post (hR : ρ.Ok) (hF : ρ.Full) {k : Nat} (hpl : Placed code k) {c 
   have hfit : CountsFit 1 s.mem := fun x ↦ by
     have := M.fit x
     omega
-  refine (set_spec hpl hR hF (hI.octx _ _) hC (P.toOp M) hS0 hfr hfit M.pcNext hrows M.cnt_lt).bindR fun st hst ↦
+  refine (set_spec hpl hR hF (hI.octx hroom _ _) hC (P.toOp M) (hroom.mono (by decide) (by decide)) hS0 hfr hfit M.pcNext hrows M.cnt_lt).bindR fun st hst ↦
     op_post (fw := fw (c.opc s m)) (exits := [10452]) (sc := []) hR hI P
       (fun p hw hk ↦ frameW_free (by decide) hnw hw hk) (by decide)
       (fun e he ↦ by rw [List.mem_singleton.1 he]; exact exit_10452 hR hpl) (by decide) ?_
@@ -104,7 +104,7 @@ theorem set_post (hR : ρ.Ok) (hF : ρ.Full) {k : Nat} (hpl : Placed code k) {c 
 contracts (`Callees`) on the callees' stack below the walk's frame and its return slot. -/
 theorem set_ok {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat}
     (hR : ρ.Ok) (hF : ρ.Full) (hC : Callees ρ rt (S - (walkFrame + 8))) : OpOk ρ K LK rt S 2 := by
-  intro k hpl c s op m hIs htag P M hI
+  intro k hpl c s op m hIs htag P M hI hroom _
   obtain ⟨-, -, hrt, hS⟩ := hIs
   have hC' : Callees ρ c.rt c.hS := by
     subst hrt hS
@@ -113,7 +113,7 @@ theorem set_ok {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat}
     cases op with
     | set o v => exact ⟨o, v, rfl⟩
     | _ => simp only [opTag] at htag; omega
-  exact set_post hR hF hpl hC' hI P M
+  exact set_post hR hF hpl hC' hI hroom P M
 
 end
 

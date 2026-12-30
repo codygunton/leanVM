@@ -35,10 +35,10 @@ variable [Host] {ρ : RunCfg} {k : Nat}
 /-- **An allocation failure**: from the directive `i` whose walk is one call of an allocation failure's entry, with the 8 bytes below RSP data memory that
 does not wrap around, the machine reaches that entry. -/
 theorem stop_alloc (hR : ρ.Ok) (hp : Placed code k) {jt : List (Nat × Nat)} {i : Nat}
-    (hw : ∃ l S' j, l ∈ allocFailureEntries ∧ run code jt [] i stT.S = some [⟨[], S', .call l j⟩]) {m : MachineData}
+    (hw : ∃ l S' j, l ∈ allocFailureEntries ∧ (l = ProverAsm.Runtime.rawVecHandleErrorLabel ∧ ∃ v : Nat, S'.reg .rdi = some (.lit v) ∧ BitVec.ofNat 64 v ≠ 0#64) ∧ run code jt [] i stT.S = some [⟨[], S', .call l j⟩]) {m : MachineData}
     (hmap : Mapped m.dmem (rspOf m - 8#64) 8) (hnw : NoWrap (rspOf m - 8#64) 8)
     (hs : ∀ q, InRange (rspOf m - 8#64) 8 q → ρ.Stk q) : Eventually ρ.tr ρ.Stp ⟨m, Host.addrOf (k + i)⟩ := by
-  obtain ⟨l, S', j, hl, hw⟩ := hw
+  obtain ⟨l, S', j, hl, ha, hw⟩ := hw
   let env := stT.env m [(rspOf m - 8#64, 8)] (fun _ ↦ 0) (Host.addrOf (k + j)).toBitVec
   have hwf : env.WFRo := Tpl.wf_of (fun e he ↦ by
       simp only [List.mem_singleton] at he; subst he; exact ⟨hmap, hnw⟩)
@@ -65,17 +65,19 @@ theorem stop_alloc (hR : ρ.Ok) (hp : Placed code k) {jt : List (Nat × Nat)} {i
     | r + 1 => simp at hb'
   refine walkE hR hp hw hwf ⟨rfl, trivial⟩ (fun r b n h i hi ↦ (hrg r b n h i hi).1) (fun r b n h _ i hi ↦ (hrg r b n h i hi).2) rfl hm
     ⟨fun st hl' ↦ ?_, trivial⟩
-  exact .done _ (hR.stop _ ⟨l, hl, hl'.2.2.1⟩)
+  exact .done _ (hR.stop _ ⟨l, hl, hl'.2.2.1⟩ (.inr ⟨by rw [← ha.1]; exact hl'.2.2.1, by
+    obtain ⟨-, v, hr, hv⟩ := ha
+    rw [show reg st.data .rdi = BitVec.ofNat 64 v from hl'.1.regs .rdi (.lit v) hr]; exact hv⟩))
 
 omit [Host] in
 /-- **The cells' `malloc(16)` fails.** -/
-theorem allocErr10701_walk : ∃ l S' j, l ∈ allocFailureEntries ∧ run code [] [] 10701 stT.S = some [⟨[], S', .call l j⟩] :=
-  ⟨_, _, _, by simp [allocFailureEntries], wAllocErr10701⟩
+theorem allocErr10701_walk : ∃ l S' j, l ∈ allocFailureEntries ∧ (l = ProverAsm.Runtime.rawVecHandleErrorLabel ∧ ∃ v : Nat, S'.reg .rdi = some (.lit v) ∧ BitVec.ofNat 64 v ≠ 0#64) ∧ run code [] [] 10701 stT.S = some [⟨[], S', .call l j⟩] :=
+  ⟨_, _, _, by simp [allocFailureEntries, ProverAsm.Runtime.rawVecHandleErrorLabel], ⟨rfl, _, rfl, by decide⟩, wAllocErr10701⟩
 
 omit [Host] in
 /-- **The prior words' `malloc(16 n)` fails.** -/
-theorem allocErr10709_walk : ∃ l S' j, l ∈ allocFailureEntries ∧ run code [] [] 10709 stT.S = some [⟨[], S', .call l j⟩] :=
-  ⟨_, _, _, by simp [allocFailureEntries], wAllocErr10709⟩
+theorem allocErr10709_walk : ∃ l S' j, l ∈ allocFailureEntries ∧ (l = ProverAsm.Runtime.rawVecHandleErrorLabel ∧ ∃ v : Nat, S'.reg .rdi = some (.lit v) ∧ BitVec.ofNat 64 v ≠ 0#64) ∧ run code [] [] 10709 stT.S = some [⟨[], S', .call l j⟩] :=
+  ⟨_, _, _, by simp [allocFailureEntries, ProverAsm.Runtime.rawVecHandleErrorLabel], ⟨rfl, _, rfl, by decide⟩, wAllocErr10709⟩
 
 end
 

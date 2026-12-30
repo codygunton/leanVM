@@ -33,8 +33,8 @@ theorem EvCallees.of_lib (hp : MemFnsPlaced) (hc : LibSpecs c.rt S0) (hS : S0 �
     show S0 + 176 ≤ c.S + 2688; omega)
   link := memLinkHole_of_holed fun _ hH ↦ memLink_of_lib hp (hc.holed hH) (by
     show S0 + 248 ≤ c.S + 2688; omega)
-  conflict := memConflictHole_of_holed fun _ hH ↦ memConflict_of_lib hp (hc.holed hH) (by
-    show S0 + 656 ≤ c.S + 2688; omega)
+  conflict := memConflictHole_of_holed fun _ hH ↦ (memConflict_of_lib hp (hc.holed hH) (by
+    show S0 + 656 ≤ c.S + 2688; omega)).wide
   spread := memSpreadHole_of_holed fun _ hH ↦ memSpread_of_lib hp (hc.holed hH) (by
     show S0 + 1008 ≤ c.S + 2688; omega)
   table0 := ht

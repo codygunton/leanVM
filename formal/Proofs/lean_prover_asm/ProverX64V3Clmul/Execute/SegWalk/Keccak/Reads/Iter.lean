@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Uses
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Reads.Tail
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Reads.Rebase
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Reads.Model
@@ -280,7 +281,7 @@ theorem cellS_eval [Kraken.Labels] {env : Env} {j a : Nat} (h : env.vars (cellG 
 /-- **One read to its bump's end**: to `R0`, the piece rebased there, `bump(cells[i])`. -/
 theorem iter_tail (hp : Under ρ k c.toHCtx) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ Arith.Reads.RC.pendGrowLabel 8 4 c.rt c.S) {offs : List Nat}
-    (hcells : cellsE c.fp offs = .ok cells) (hroom : CountsFit cellBumps c.s)
+    (hcells : cellsE c.fp offs = .ok cells) (hroom : CountsFit cellBumps c.s) (hrm : Room ρ c.s 1 18)
     (hnb0 : c.s.seg.nbump = 0) (hi : i < 17) {m : MachineData} {σ : RtState} {h : SegHdrs}
     {tb : Option GPowHdr} {g : Nat → BitVec 64} {ms : MachineState}
     (L : Loop k c out cells i m σ h tb g ms) :
@@ -300,7 +301,9 @@ theorem iter_tail (hp : Under ρ k c.toHCtx) (hO : OverE ρ c.rt c.S)
       rw [st_nbump, hnb0]
       omega⟩
   obtain ⟨-, -, -, -, rR0, -, -, -, -, -, -, -, -, -, -, -, -, r15R0, -⟩ := rsp_read
-  have hU := Under.rc (r := rcOf c (st cells c.s i) m σ h tb) hp L.pre (st_ranges _ _ _)
+  have hrs : Room ρ (st cells c.s i) 1 1 :=
+    (hrm.mono le_rfl (by omega : 1 + i ≤ 18)).uses (n := 1) (k := 0) (r := 1) (j := i) (st_uses c.s hlt (by omega))
+  have hU := Under.rc (r := rcOf c (st cells c.s i) m σ h tb) hp L.pre (st_ranges _ _ _) hrs
   refine (to_R0 B hU hO L.atE (v := g) (fun _ _ ↦ rfl)).bindR fun ms1 h1 ↦ ?_
   rcases h1 with ⟨g1, hA1⟩ | hs
   · have hQ := hA1.p.2.2
@@ -324,7 +327,7 @@ theorem iter_tail (hp : Under ρ k c.toHCtx) (hO : OverE ρ c.rt c.S)
     obtain ⟨d1, pc1⟩ := ms1
     have hpc1 : pc1 = Host.addrOf (k + R0.i) := hA1.pc
     subst hpc1
-    have hU' := Under.rc (r := rcOf c (copyM (st cells c.s i) (cells.getD i 0)) d1 σc hc tbc) hp P' ((st_ranges _ _ _).trans (copyM_ranges _ _))
+    have hU' := Under.rc (r := rcOf c (copyM (st cells c.s i) (cells.getD i 0)) d1 σc hc tbc) hp P' ((st_ranges _ _ _).trans (copyM_ranges _ _)) (hrs.same (Deref.copyM_uses _ ha))
     refine (from_R0 B' hU' hO hG hA' (Kq_gE _ ⟨hL, hv⟩)
       ((gE_keep _ _ (by decide) (by decide) (by decide) (by decide)).trans (by rw [h41, hown]))
       ((gE_keep _ _ (by decide) (by decide) (by decide) (by decide)).trans (by rw [h42, hown]))
@@ -334,7 +337,7 @@ theorem iter_tail (hp : Under ρ k c.toHCtx) (hO : OverE ρ c.rt c.S)
 
 /-- **From the bump's end to the next read**, or after the last to `D`: the limbs and the count
 stored; the piece rebased at the next read's `E`. -/
-theorem x_next (hp : Under ρ k c.toHCtx) (hi : i < 17) {m' : MachineData} {σ' : RtState}
+theorem x_next (hp : Under ρ k c.toHCtx) (hi : i < 17) (hrs : Room ρ (st cells c.s i) 1 1) {m' : MachineData} {σ' : RtState}
     {h' : SegHdrs} {tb' : Option GPowHdr}
     (B' : (rcOf c (copyM (st cells c.s i) (cells.getD i 0)) m' σ' h' tb').BPre (cells.getD i 0))
     {g gX : Nat → BitVec 64} {ms2 : MachineState}
@@ -352,7 +355,7 @@ theorem x_next (hp : Under ρ k c.toHCtx) (hi : i < 17) {m' : MachineData} {σ' 
         ∀ j < i + 1, (rd cells c.s j).c2 = 0) ∨ ρ.Stp ms3) ms2 := by
   set a := cells.getD i 0 with ha
   set r' := rcOf c (copyM (st cells c.s i) a) m' σ' h' tb' with hr'
-  have hU : Under ρ k r'.ctx := Under.rc (r := r') hp B'.pre ((st_ranges _ _ _).trans (copyM_ranges _ _))
+  have hU : Under ρ k r'.ctx := Under.rc (r := r') hp B'.pre ((st_ranges _ _ _).trans (copyM_ranges _ _)) (hrs.same (Deref.copyM_uses _ B'.2))
   obtain ⟨hg, -, ⟨-, h90⟩, σc, hc, tbc, hS, -⟩ := hX.p
   obtain ⟨-, -, -, -, -, -, -, -, -, -, rX, -, -, -, -, -, rE, -, r15X, -, -, -⟩ := rsp_read
   have rE' : E.S.reg .rsp = some (.ptr 0 8) := rsp_read.1

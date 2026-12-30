@@ -762,7 +762,7 @@ theorem hint_postNF (hR : E.Ok) (hI : LoopIn E c s m) (P : HintPre c s i n hp sp
     have hnwB : s.hs.ptr.toNat + 40 * s.hs.cap.toNat ≤ 2 ^ 64 :=
       H.disj.1 _ (List.mem_append_right _ (LS.hs_blocks
         (show (s.hs.ptr, 40 * s.hs.cap.toNat) ∈ s.hs.block 40 by simp [VecHdr.block, hcap0])))
-    have hnX : ∀ {i j : Nat}, i < s.r.streams.size → j < 16 →
+    have hnX : ∀ {i j : Nat}, i < s.hs.cap.toNat → j < 16 →
         ¬ X (s.hs.ptr + BitVec.ofNat 64 (40 * i) + BitVec.ofNat 64 j) := by
       intro i j hi hj hx
       have e1 : (s.hs.ptr + BitVec.ofNat 64 (40 * i)).toNat = s.hs.ptr.toNat + 40 * i :=
@@ -785,13 +785,13 @@ theorem hint_postNF (hR : E.Ok) (hI : LoopIn E c s m) (P : HintPre c s i n hp sp
       hstep.empty (fun _ hb ↦ by cases hb) hstep.hole
     have hold := RowsOld.of_bytes H.rows.tables (hn.rowByte_of (hW3 hX) hstep.frame hstep.table
       hstep.tableHanded)
-    obtain ⟨hon, hstp, -⟩ := hn.of_opStepT hX hos
+    obtain ⟨hon, hstp, -⟩ := hn.of_opStepT hX (fun _ hi _ hj ↦ hnX hi hj) hos
       (fun p hp ↦ hp.elim (fun h ↦ (hW p h).imp_right .inl) fun hx ↦ .inr (.inr hx)) hra
       (fun _ hb ↦ by cases hb) hE.rsp hE.df (hE.saved _ hr15) (fun p hp ↦ hk p (sub hp))
       (r' := r') (by rw [hfp']; exact hfp hk) hnf ⟨hst, hsz⟩ fun hag ↦
         H.taken.popped hsz hcnt hstA hnx
           (fun i hi j hj ↦ hag _ (.inl ⟨LoopEnv.VecHdr.inBlock_of (size := 40) (by omega)
-            (ProverX64V3Clmul.Hints.inRange_off0 (show j < 40 by omega)), hnX hi hj⟩))
+            (ProverX64V3Clmul.Hints.inRange_off0 (show j < 40 by omega)), hnX (by omega) hj⟩))
           fun p hp ↦ hag p (hp.elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr h))
     exact .done _ (.inl ⟨fun p hp ↦ hk p (locals hp),
       .inl ⟨hpc, _, hon, hstp, hrun, rfl, ⟨hrows, hpend, hnb⟩, hold⟩⟩)

@@ -53,7 +53,8 @@ structure Callees (ρ : RunCfg) (K : WalkKit T) (rt : Runtime) (S : Nat) : Prop 
 
 /-- **The body's steps**, from each cut of nodes `2` to `46`. -/
 theorem body_steps (hp : Placed code k) {c : Call T} (he : c.Entry)
-    (hroom : WorkerRoom c.plan c.s c.p c.bs c.m0) {ρ : RunCfg} (hρ : On ρ c) (hc : Callees ρ c.K c.rt c.S) :
+    (hroom : WorkerRoom c.plan c.s c.p c.bs c.m0) {ρ : RunCfg} (hρ : On ρ c)
+    (hlists : SegWalk.AnyStop ρ ∨ ∀ cc, ProverAsm.Model.Segments.WalkRoom c.plan (c.x0 cc)) (hc : Callees ρ c.K c.rt c.S) :
     BodySteps k ρ c := by
   intro j hj2 hj46 g st hA
   if h31 : 31 ≤ j then
@@ -89,13 +90,14 @@ theorem body_steps (hp : Placed code k) {c : Call T} (he : c.Entry)
   | 25, _, hA => exact copyS_step he hρ hp hA
   | 26, _, hA => exact cntS_step hp he hρ hA
   | 27, _, hA => exact callocC_step hp he hρ hA
-  | 28, _, hA => exact atW_step hp he hρ hroom hc.walk hc.gBlocks hA
+  | 28, _, hA => exact atW_step hp he hρ hroom hlists hc.walk hc.gBlocks hA
   | i + 29, h, _ => exact absurd h (by omega)
 
-/-- **The segment worker's run** `ρ` returns as `WorkerPost` says or stops, placed anywhere, given its callees' contracts (`Callees`). -/
+/-- **The segment worker's run** `ρ` returns as `WorkerPost` says or stops, placed anywhere, given its callees' contracts (`Callees`). `hlists`: each state of
+the segments' walks has room for its step in the segment's lists, if the run needs it. -/
 theorem worker_run (hp : Placed code k) {c : Call T} (he : c.Entry) (hroom : WorkerRoom c.plan c.s c.p c.bs c.m0) {ρ : RunCfg} (hρ : On ρ c)
-    (hc : Callees ρ c.K c.rt c.S) : Eventually ρ.tr (Q ρ c) ⟨c.m0, Kraken.label! ExecuteRunClosure0.entryLabel⟩ :=
-  worker_run_of hp he hρ (body_steps hp he hroom hρ hc)
+    (hlists : SegWalk.AnyStop ρ ∨ ∀ cc, ProverAsm.Model.Segments.WalkRoom c.plan (c.x0 cc)) (hc : Callees ρ c.K c.rt c.S) : Eventually ρ.tr (Q ρ c) ⟨c.m0, Kraken.label! ExecuteRunClosure0.entryLabel⟩ :=
+  worker_run_of hp he hρ (body_steps hp he hroom hρ hlists hc)
 
 #guard_axioms worker_run
 

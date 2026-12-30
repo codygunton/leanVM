@@ -130,7 +130,7 @@ theorem head_e (hR : E.Ok) (hF : E.Full) (hCI : CallIn E c a) (hpl : Placed code
   have hfail : (maxSteps ≤ s.r.steps ∨ s.mem.seg.abandoned = true) →
       ∃ e, Walk (segInterp c.plan) c.stop a.x0 (.error e) := fun hc ↦ by
     obtain ⟨e, he⟩ := step_checks (c := c) (a := a) (s := s) hc
-    exact ⟨e, hM.rel _ (Walk.fail (s := xOf a s) hhead hnr he)⟩
+    exact ⟨e, hM.rel.2 _ (Walk.fail (s := xOf a s) hhead hnr he)⟩
   have herr : ∀ {S S' : SState} {st' : MachineState}, ErrCallS S 8 [(0, 0, 8), (0, 536, 540)] →
       (maxSteps ≤ s.r.steps ∨ s.mem.seg.abandoned = true) → Match env S st'.data →
       Stop.Ok env k st' (.call execErrorNewLabel 10477) →

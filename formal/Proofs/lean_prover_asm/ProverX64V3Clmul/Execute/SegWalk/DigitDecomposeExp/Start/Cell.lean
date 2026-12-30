@@ -155,7 +155,7 @@ theorem cell_next (hp : On ρ k c) (HL : LPre (X2 c y t n) fr []) (hbo : b.seg.o
 
 /-- **The event's `Vec`**: room, or `grow_one<Event>`, at `evR`. -/
 theorem ev_next (hp : On ρ k c) (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8 c.rt c.S)
-    (H : LPre (X2 c y t n) fr []) (hbo : b.seg.own = c.s.seg.own) {g : Nat → BitVec 64} {st : MachineState}
+    (H : LPre (X2 c y t n) fr []) (hbo : b.seg.own = c.s.seg.own) (hrb : Room ρ b 1 1) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 8 (Out c) NoH ev (OEAt b (X2 c y t n) fr) g st) :
     Eventually ρ.tr (fun st' ↦
       AtP k (X2 c y t n) evR (OGAt b (X2 c y t n) fr) st' ∨ ρ.Stp st') st := by
@@ -169,10 +169,10 @@ theorem ev_next (hp : On ρ k c) (hG : GrowOneE ρ ProverAsm.Statement.RawVec.ev
       cases CmpOp.apply .eq .W64 _ _ <;> simp
     exact .done _ (.inl (room_leaf H (A := ev) (B := evR) ⟨rfl, rfl, rfl⟩ ⟨rfl, rfl, rfl⟩ rfl hA
       rfl ok_evRoom.1 ok_evRoom.2 hm hroom hpc hbo))
-  · obtain ⟨hm, -, hpc⟩ := hl
+  · obtain ⟨hm, hcd, hpc⟩ := hl
     obtain ⟨hok, hlim, hcov, hrsp, hrdi⟩ := ok_evGrow
     exact grow_leaf hp.full hp.hin hG H (A := ev) (B := evR) ⟨rfl, rfl, rfl⟩ rfl ⟨rfl, rfl, rfl⟩ rfl hA rfl hok
-      hlim hcov hrsp hrdi hm hpc hbo
+      hlim hcov hrsp hrdi hm (PutKit.full_of hcd.1) hpc hbo (.inr hrb)
 
 /-- **The event's slot**, at `evS`. -/
 theorem evR_next (hp : On ρ k c) (H : LPre (X2 c y t n) fr []) (hbo : b.seg.own = c.s.seg.own)
@@ -198,7 +198,7 @@ theorem evS_next (hp : On ρ k c) (H : LPre (X2 c y t n) fr []) (hbo : b.seg.own
 /-- **The observe**: from the own test, the observe done at `obs`, or a stop entry. -/
 theorem obs_done (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8 c.rt c.S)
-    (HL : LPre (X2 c y t n) fr []) (hbr : SegMem.SameRanges c.s b) {g : Nat → BitVec 64} {st : MachineState}
+    (HL : LPre (X2 c y t n) fr []) (hbr : SegMem.SameRanges c.s b) (hrb : Room ρ b 1 1) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 8 (Out c) NoH own1 (PF (X2 c y t n) fr b fun _ ↦ True) g st) :
     Eventually ρ.tr (fun st' ↦
       AtP k (X2 c y t n) obs (ODAt b (X2 c y t n) fr) st' ∨ ρ.Stp st') st :=
@@ -208,7 +208,7 @@ theorem obs_done (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
       rcases hC with rfl | rfl
       · exact (cellO_next hp HL hbr.1 h).monoR fun _ h ↦ .inl h
       · exact cell_next hp HL hbr.1 h)
-    (fun _ ⟨_, h⟩ ↦ ev_next hp hG HL hbr.1 h) (fun _ ⟨_, h⟩ ↦ evR_next hp HL hbr.1 h)
+    (fun _ ⟨_, h⟩ ↦ ev_next hp hG HL hbr.1 hrb h) (fun _ ⟨_, h⟩ ↦ evR_next hp HL hbr.1 h)
     (fun _ ⟨_, h⟩ ↦ evS_next hp HL hbr.1 h)
 
 end

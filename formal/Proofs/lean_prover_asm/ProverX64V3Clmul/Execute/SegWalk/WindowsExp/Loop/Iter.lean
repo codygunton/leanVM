@@ -325,6 +325,7 @@ theorem iter_head (L : LCtx ρ k c s1 V) (hi : i < V.count) {st : MachineState}
   · have S := start_of L hi hS
     obtain ⟨σ', h', tb', hs⟩ := S.step
     have hx := L.hp.at L.H.sites hs (L.rng.trans (putEachSeg_ranges i))
+      (L.room.uses (n := 1) (r := 1) (j := 0) (putEachSeg_uses s1 _ (by have := L.cells; show V.bb + V.pos + i ≤ _; omega)))
     have HX : HFrame (c.at σ' h' (putEachSeg s1 V.base V.f i) tb' st1.data) :=
       HFrame.at HF hs S.rsp S.df ((putEachSeg_own i).trans L.rng.1)
     have LP := lpreP (σ' := σ') (h' := h') (tb' := tb') (m := st1.data) L hi HX (fr := Put.fr)

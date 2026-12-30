@@ -17,7 +17,7 @@ of it.
 
 - `topo_table`: `bounded_dlog`'s `TABLE` in the shared memory;
 - `CallShare`: the pool, `TABLE` and the image at the call, and that the callee's objects and blocks are none of them;
-- `calls_real`: `SegRunPre` or `WalkMemPre` at the real runtime, with the shared memory that it has there, and `CallShare`.
+- `calls_real`: `SegRunPre` or `WalkMemPre` at the real runtime, with the shared memory that it has there, `CallShare`, and that few of the shared reads are enough (`TightAt`).
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
@@ -180,6 +180,16 @@ theorem fixed_area [Kraken.Labels] {c : Call} {τ : RtState} (he : Entry c) (hI 
   · exact off (rspOf c.m0 - BitVec.ofNat 64 (c.S + frameSize)) ((ProverX64V3Clmul.Runtime.inRange_iff hs).2 (by omega))
       ((ProverX64V3Clmul.Runtime.inRange_iff hn').2 (by omega))
 
+/-- `RealCall` for a weaker `D`. -/
+theorem RealCall.monoD {k : Nat} {c : Call} {cp : Compiled} {wit : List (String × List (List E))} {wb : List Region} {pr : LeanVM.Semantics.LeanIsaProgram} {v0 v1 : E} {S T : Nat}
+    {G : BitVec 64 → Prop} {D D' : (BitVec 64 → Prop) → List Region → Prop} {seg : Bool} {t : Option GPowHdr} {st : MachineState}
+    (h : RealCall k c cp wit wb pr v0 v1 rt S T G D seg r Hq t st) (hD : ∀ R bl, D R bl → D' R bl) : RealCall k c cp wit wb pr v0 v1 rt S T G D' seg r Hq t st := by
+  obtain ⟨d0, pb, bl, h1, h2, h3, h4⟩ := h
+  refine ⟨d0, pb, bl, h1, h2, h3, ?_⟩
+  cases seg with
+  | false => exact h4
+  | true => exact ⟨h4.1, h4.2.1, hD _ _ h4.2.2⟩
+
 /-- **The callee's precondition at the real runtime**, and the shared memory there. `hro`: the pool's dispatches write
 none of the read-only regions (`W`: any set that holds what the function may write, `hEW`), and these are off the GOT slots; `hlive`: no live block of the entry on the stack; `hI`, `hfix`: the image at the entry `m2`, its fixed bytes none of the walk's runtime; `hvec`: nor of the caller's
 `Vec<Lanes>`. -/
@@ -200,7 +210,9 @@ theorem calls_real {h0 : HistPre ((readyVocab tb cell off σs ms).tabled w0).who
     ∃ r t Hq, (topoVocab ((readyVocab tb cell off σs ms).tabled w0) σ H m F0 h0 (ImgRw tb) w).Sh.At r st.data.dmem Hq ∧
       RealCall k (onceCall (topoVocab ((readyVocab tb cell off σs ms).tabled w0) σ H m F0 h0 (ImgRw tb) w) rt (S + segRunFrame)
         σ (HeldMem σ H) program m2) cp wit wb pr v0 v1 rt S T W
-        (CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m F0) S T r t st.data) seg r Hq t st := by
+        (fun R bl ↦ CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m F0) S T r t st.data R bl ∧
+          (EntryTight (onceCall (topoVocab ((readyVocab tb cell off σs ms).tabled w0) σ H m F0 h0 (ImgRw tb) w) rt (S + segRunFrame) σ (HeldMem σ H) program m2) cp wit →
+            TightAt R (planNew cp wit).1 pr (planNew cp wit).1.streams st.data)) seg r Hq t st := by
   obtain ⟨d0, pb, σ', bl, a1, a2, ⟨⟨B, hrt⟩, hkeep, hsame, hreads, hlinks⟩, a3, a5, ⟨vh, a6, a7⟩, a4⟩ := h
   obtain ⟨r, Hq, t, b1, b2, b3, hv⟩ := rtOpen_call a2 fun _ _ hh ↦ topo_table hh
   have hp : ∀ {W' : BitVec 64 → Prop}, (∀ q, W' q → W q) → PoolIn (topoEnv W') r (S + segRunFrame) T bl st.data := fun hW ↦
@@ -209,8 +221,8 @@ theorem calls_real {h0 : HistPre ((readyVocab tb cell off σs ms).tabled w0).who
   cases seg with
   | false => exact ⟨a4.1, a4.2.1, a4.2.2 rfl b1 (hp fun _ h ↦ h)⟩
   | true =>
-    have P := a4.2 rfl b1 (hp fun _ h ↦ h)
-    refine ⟨a4.1, fun W' hW ↦ a4.2 rfl b1 (hp hW), ?_⟩
+    have P := a4.2.1 rfl b1 (hp fun _ h ↦ h)
+    refine ⟨a4.1, fun W' hW ↦ a4.2.1 rfl b1 (hp hW), ?_, a4.2.2⟩
     obtain ⟨⟨H1, h1, -, -, h4⟩, hw, hX⟩ := id b2
     obtain ⟨h1', -⟩ := h1
     obtain ⟨Ha, Hb, hr, ⟨t', ht', hHb, hoff⟩, hap, hH⟩ := id h1'

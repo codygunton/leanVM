@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Uses
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.RunIn
 public import ProverX64V3Clmul.Execute.SegWalk.PutKit.Cert
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Prior.Iter
@@ -44,7 +45,7 @@ variable [Host] {ρ : RunCfg} {k : Nat} {c : OpCtx} {la : BitVec 64} {hk : VecHd
 /-- **An iteration's store**: from 7832 (`ObsAt j`), the head before iteration `j + 1 < n` or 7917
 after the last, at `LoopAt (j + 1)`. -/
 theorem obs_next (hp : KOn ρ k c la)
-    (hR : ReadsOff c.toHCtx ((la, 24) :: rowBlocks c.rs ++ hk.block lanesBytes)) {j : Nat} (hj : j < placedCells cc) {m : MachineData}
+    (hR : ReadsOff c.toHCtx ((la, 24) :: rowBlocks c.rs ++ hk.block lanesBytes)) (hrm : SegWalk.Room ρ s 4 1) {j : Nat} (hj : j < placedCells cc) {m : MachineData}
     (OA : ObsAt c la hk ks lanes cc base wr s cp pp j m) :
     Eventually ρ.tr
       (fun st ↦ ((st.pc = Host.addrOf (k + 7839) ∧ j + 1 < placedCells cc) ∨
@@ -202,7 +203,7 @@ theorem obs_next (hp : KOn ρ k c la)
     · refine (hm.regs .r14 _ hr14').trans ?_
       show BinOp.apply .add .W64 (gE Y 61) (BitVec.ofNat 64 1) = _
       rw [e61, ofNat_add_one]
-  have hU : Under ρ k Y.d := M.under hp hR
+  have hU : Under ρ k Y.d := M.under hp hR (hrm.looks (by rw [List.length_take]; omega))
   refine hU.walk hA (PutKit.cut_one hU.ok hU.hin rfl hgY (by rw [e60]; exact (M.has_temp hU pp_mem).sub hslotLe)) ok_obsT ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hcd, hpc⟩ ↦ ?_, fun st' ⟨hm, hcd, hpc⟩ ↦ ?_, trivial⟩
   · obtain ⟨he, LA⟩ := leaf st' true hm hcd.1

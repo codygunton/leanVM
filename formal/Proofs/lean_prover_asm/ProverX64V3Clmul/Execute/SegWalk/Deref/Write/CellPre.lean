@@ -46,7 +46,7 @@ theorem lane_toNat {B : Cut2} {g : Nat → BitVec 64} {d : MachineData} {j : Nat
 theorem cellPre_spec (hR : E.Ok) (hF : E.Full) (hp : Placed code k) (hI : HIn E c.toHCtx) (hop : OpPre c) (hO : OverE E c.rt c.S)
     (hG : GrowOneE E ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) : CellPreSpec E k c := by
-  intro W hW H _ st hA0
+  intro W hW H hroom _ st hA0
   subst hW
   obtain ⟨g0, hA⟩ := hA0
   have ha2 : W.a2 < 2 ^ 28 := a2_lt H
@@ -54,10 +54,12 @@ theorem cellPre_spec (hR : E.Ok) (hF : E.Full) (hp : Placed code k) (hI : HIn E 
   have hv64 : W.v32 < 2 ^ 64 := by have := FrameAddress.wordAt_lt H.a2W8; simpa using this
   obtain ⟨r15a, r15b, r15t, dPre, dRd, dT⟩ := r15_cells
   obtain ⟨-, -, -, -, rspP, -, -, -, -, rspR, -, -, -, -, rspT⟩ := rsp_cells
-  refine (cell_ev hR hF (H.pre.toMid.hin hop hI H.step) hp hG H hA).bindR fun st1 h ↦ ?_
+  refine (cell_ev hR hF (H.pre.toMid.hin hop hI H.step (hroom.mono (by decide) (by decide))) hp hG H hA).bindR fun st1 h ↦ ?_
   rcases h with ⟨⟨g1, hP⟩, hown1⟩ | h
   swap
   · exact .done _ (.inr h)
+  have hr1 : Room E (cellS1 W.s W.a2 W.a3) 1 1 :=
+    (hroom.uses (n := 1) (k := 1) (r := 3) (j := 0) (linkEvent_uses W.s W.a2 W.a3)).mono (by decide) (by decide)
   /- `Mid` at 6622. -/
   obtain ⟨hg1, hdf1, hst1⟩ := hP.p
   have hw1 := wgh hg1
@@ -114,7 +116,7 @@ theorem cellPre_spec (hR : E.Ok) (hF : E.Full) (hp : Placed code k) (hI : HIn E 
   have hA2 := sl2_at (k := k) HX2 hex2 ha3 (by rw [hd2]; exact hdf1) I2
   rw [← hst1e] at hA2
   have hv2 : W.v32 % 2 ^ 32 = X2.t := by rw [ht2]; exact H.v32a
-  refine (slot2 hR hF (by rw [hd2]; exact M1.hin hop hI hs2) hp (by rw [hd2]; exact hO) HL2 hex2 hv2 hA2).bindR fun st2 h ↦ ?_
+  refine (slot2 hR hF (by rw [hd2]; exact M1.hin hop hI hs2 hr1) hp (by rw [hd2]; exact hO) HL2 hex2 hv2 hA2).bindR fun st2 h ↦ ?_
   rcases h with ⟨⟨g2, hRd, h27⟩, hown2⟩ | h
   swap
   · exact .done _ (.inr h)
@@ -195,7 +197,7 @@ theorem cellPre_spec (hR : E.Ok) (hF : E.Full) (hp : Placed code k) (hI : HIn E 
     rw [hd3, show a3t.i = rd2.i from rfl, ← hRd.pc]; rfl
   have hA3 := a3t_at (k := k) HX3 hex3 ha3 H.v32a (by rw [hd3]; exact hdf2) I3
   rw [← hst2e] at hA3
-  refine (slot3 hR hF (by rw [hd3]; exact M2.hin hop hI hs3) hp (by rw [hd3]; exact hO) HL3 hex3 ht3 hA3).monoR fun st3 h ↦ ?_
+  refine (slot3 hR hF (by rw [hd3]; exact M2.hin hop hI hs3 (hr1.same (.slot _ _))) hp (by rw [hd3]; exact hO) HL3 hex3 ht3 hA3).monoR fun st3 h ↦ ?_
   rcases h with ⟨i, hi, hpc, ⟨g3, hT⟩, hbr⟩ | h
   swap
   · exact .inr h

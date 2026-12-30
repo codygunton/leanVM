@@ -186,9 +186,14 @@ theorem At.lib (hA : At E S σ0 ps xs m0) : @LibV _ hA.view (Run E S σ0 m0) E.r
           exact hl.1 (p, n) (by rw [he]; exact List.mem_cons_self) i hi hq
         · exact hA.apart q (ho q hq) (hscr q h) }
 
+omit [Host] in
+/-- A stop of `format_inner` at a failed allocation ends the process. -/
+theorem abort_of_alloc [Kraken.Labels] {st : MachineState} (h : AllocStop st) : AbortStop st :=
+  h.imp_left fun h ↦ ⟨_, by simp [abortEntries, handleAllocErrorLabel], h⟩
+
 /-- **`format_inner` meets its contract under the run `E`** (`FormatInnerFn`). -/
 theorem formatInner_E (hp : FmtPlaced) (hE : E.Ok) (hS : E.rt.budget + 400 ≤ S) (hS' : 416 ≤ S) : FormatInnerFn E E.rt S :=
-  fun σ0 ps xs ts m0 ⟨hpre, hin⟩ ↦ by
+  fun σ0 ps xs ts m0 ⟨⟨hpre, hin⟩, hsh⟩ ↦ by
     obtain ⟨hrt, -, -, -, -, -, -, -, -, ⟨o1, -, o3, -, -⟩, -⟩ := id hpre
     have hstk := fun q (h : scratchRet m0 S q) ↦ rtPre_stack_ok hrt h
     have hmap : ∀ q, Own1 S m0 q → (m0.dmem.get? q).isSome := fun q h ↦ h.elim (fun h ↦ (hstk q h).1) fun h ↦ by
@@ -202,15 +207,17 @@ theorem formatInner_E (hp : FmtPlaced) (hE : E.Ok) (hS : E.rt.budget + 400 ≤ S
     let _ := hA.view
     have _ := hA.takes
     refine (Run.out (formatInner_specV hp hA.lib hS hS' m0 ⟨hpre, fun _ h ↦ h, fun _ h ↦ .inr h, fun _ h ↦ h, fun r hr i hi ↦
-      hin.rd r hr _ (inRange_add hi)⟩) ?_).monoR fun _ h ↦ h.imp_right (·.1)
+      hin.rd r hr _ (inRange_add hi)⟩) ?_).monoR fun st h ↦
+        h.imp_right fun h ↦ hsh.elim (fun hs ↦ hs st h.1) fun hs ↦ hE.stop st h.1 (abort_of_alloc (h.2 hs))
     exact ⟨SameOutside.refl _ _, hmap, σ0, hrt.2.1, hrt.2.2.1, fun _ ↦ .inl, fun _ hb ↦ hb⟩
 
 /-- **`format_inner` on `ExecError::new`'s template under the run `E`.** -/
 theorem siteFormat_E (hp : FmtPlaced) (hE : E.Ok) (hS : E.rt.budget + 400 ≤ S) (hS' : 416 ≤ S) (σ : RtState) :
     ErrNew.SiteFormatFn E.Stp E E.rt S σ := fun m ⟨⟨hpre, hin⟩, hstk⟩ ↦ by
-  obtain ⟨xs, ts, hpre', hr⟩ := formatInnerPre_of_site hpre
-  exact (formatInner_E hp hE hS hS' σ _ xs ts m ⟨hpre', hstk, hin.out, fun r h q hq ↦ .inl fun d ↦ hin.rd r (hr r h) d q hq, hin.thaw⟩).monoR fun _ hs ↦
-    hs.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, siteFormatPost_of_inner h3⟩) (hE.stop _)
+  obtain ⟨xs, ts, hpre', hr, hsh⟩ := formatInnerPre_of_site hpre
+  exact (formatInner_E hp hE hS hS' σ _ xs ts m
+    ⟨⟨hpre', hstk, hin.out, fun r h q hq ↦ .inl fun d ↦ hin.rd r (hr r h) d q hq, hin.thaw⟩, hin.short.imp_right hsh⟩).monoR fun _ hs ↦
+    hs.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, siteFormatPost_of_inner h3⟩) id
 
 end
 

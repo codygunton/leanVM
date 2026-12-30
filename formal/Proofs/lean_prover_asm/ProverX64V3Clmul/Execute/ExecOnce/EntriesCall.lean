@@ -62,7 +62,7 @@ private theorem entriesOf_src {c : Call} {wit : List (String × List (List E))} 
     exact (Option.some.inj he).symm
 
 /-- **A column of the witness**, in memory that agrees on the reads. -/
-private theorem column_at {R R' : BitVec 64 → Prop} {d0 d' : DataMem} {a : BitVec 64} {col : List E} (hnw : NoWrap a 24)
+theorem column_at {R R' : BitVec 64 → Prop} {d0 d' : DataMem} {a : BitVec 64} {col : List E} (hnw : NoWrap a 24)
     (h : VecIn R' d0 a 24 (LanesAt d0) col) (hsub : ∀ q, R' q → R q) (hag : ∀ q, R' q → d'.get? q = d0.get? q) :
     SegWalk.EntryVecAt R d' a col := by
   obtain ⟨v, h1, h2, h3, h4, h5⟩ := h
@@ -83,15 +83,12 @@ private theorem column_at {R R' : BitVec 64 → Prop} {d0 d' : DataMem} {a : Bit
 variable {c : Call} {x : PCx} {H : StrHdr} {ss : List StrE} {ps hsv : List Nat} {d : DataMem} {wb pb : List Region}
   {K : HeldLaws}
 
-/-- **The streams' entries at the call.** -/
-theorem entries_call (hw : WitOf c x.wit x.we) (hP : PSt c x x.T H ss ps hsv) (hS : StrsAt c d H.s.ptr ss)
-    (hE : WitSrc wb c.m0.dmem x.wit x.we)
-    (hs0 : ∀ q, InRegions wb q → d.get? q = c.m0.dmem.get? q) :
-    ∀ i (hi : i < (modelAt x x.T).2.1.length),
-      (fixedKit (eoReadsOf c wb pb) K).Entries d (entAt d H.s.ptr i) (modelAt x x.T).2.1[i] := by
+/-- **The streams' entries at the call**, for the reads `R`, if each column of the witness is there in each memory that agrees on `R` (`hE`). -/
+theorem entries_of {R : BitVec 64 → Prop} (hw : WitOf c x.wit x.we) (hP : PSt c x x.T H ss ps hsv) (hS : StrsAt c d H.s.ptr ss)
+    (hE : ∀ d' : DataMem, (∀ q, R q → d'.get? q = d.get? q) → ∀ t (ht : t < x.wit.length), ∀ j (hj : j < x.wit[t].2.length),
+      SegWalk.EntryVecAt R d' ((x.we t).1 + BitVec.ofNat 64 (24 * j)) x.wit[t].2[j]) :
+    ∀ i (hi : i < (modelAt x x.T).2.1.length), (fixedKit R K).Entries d (entAt d H.s.ptr i) (modelAt x x.T).2.1[i] := by
   intro i hi d' hag es hes j hj
-  have hsub : ∀ q, InRegions wb q → eoReadsOf c wb pb q := fun q ⟨b, hb, hq⟩ ↦
-    .inr (.inl ⟨b, List.mem_append_right _ hb, hq⟩)
   obtain ⟨strs, pr, hmod⟩ := hP.mod
   have hst := modelAt_streams x x.T
   have hs1 : (modelAt x x.T).1 = ss.map (·.1) := by rw [← hmod]
@@ -108,10 +105,22 @@ theorem entries_call (hw : WitOf c x.wit x.we) (hP : PSt c x x.T H ss ps hsv) (h
     show BitVec.ofNat 64 (wordOf d _ 8) = _
     rw [(hS i hi').2.1.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have hj' : j < x.wit[t].2.length := hj
-  obtain ⟨h1, h2⟩ := hE t ht j hj'
   rw [hp, ha]
+  exact hE d' hag t ht j hj'
+
+/-- **The streams' entries at the call.** -/
+theorem entries_call (hw : WitOf c x.wit x.we) (hP : PSt c x x.T H ss ps hsv) (hS : StrsAt c d H.s.ptr ss)
+    (hE : WitSrc wb c.m0.dmem x.wit x.we)
+    (hs0 : ∀ q, InRegions wb q → d.get? q = c.m0.dmem.get? q) :
+    ∀ i (hi : i < (modelAt x x.T).2.1.length),
+      (fixedKit (eoReadsOf c wb pb) K).Entries d (entAt d H.s.ptr i) (modelAt x x.T).2.1[i] := by
+  have hsub : ∀ q, InRegions wb q → eoReadsOf c wb pb q := fun q ⟨b, hb, hq⟩ ↦
+    .inr (.inl ⟨b, List.mem_append_right _ hb, hq⟩)
+  refine entries_of hw hP hS fun d' hag t ht j hj ↦ ?_
+  obtain ⟨h1, h2⟩ := hE t ht j hj
   exact column_at h1 h2 hsub fun q hq ↦ (hag q (hsub q hq)).trans (hs0 q hq)
 
+#guard_axioms entries_of
 #guard_axioms entries_call
 
 end

@@ -40,10 +40,10 @@ variable [Host] {ρ : RunCfg} {k : Nat} {X : PCtx}
 
 /-- **From `linked` to `exit`**, or a stop entry. -/
 theorem linked_exit (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ (pctx X)) (hp : Placed code k) (hSp : SpreadE ρ X.c.rt X.c.S) (H : PPre X)
-    (htLt : X.t < 2 ^ 32) {st : MachineState} (h : AtB k X linked (BL X) st) :
+    (htLt : X.t < 2 ^ 32) (hcell : X.t < 2 ^ 28) {st : MachineState} (h : AtB k X linked (BL X) st) :
     Eventually ρ.tr (fun st' ↦ AtB k X exit (BX X) st' ∨ ρ.Stp st') st := by
   obtain ⟨g, hA⟩ := h
-  refine (linked_next hR hF hI hp hSp H htLt hA).bindR fun st1 h1 ↦ ?_
+  refine (linked_next hR hF hI hp hSp H htLt hcell hA).bindR fun st1 h1 ↦ ?_
   rcases h1 with ⟨g1, hA1⟩ | h | h
   · exact (afterSpread_exit hR hI hp H hA1).monoR fun _ h ↦ .inl h
   · exact .done _ (.inl h)
@@ -51,40 +51,40 @@ theorem linked_exit (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ (pctx X)) (hp : Pla
 
 /-- **From `stored` to `exit`**, or a stop entry. -/
 theorem stored_exit (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ (pctx X)) (hp : Placed code k) (hG : GrowOneE ρ eventGrowOneSym 32 8 X.c.rt X.c.S)
-    (hSp : SpreadE ρ X.c.rt X.c.S) (H : PPre X) (htLt : X.t < 2 ^ 32) {st : MachineState}
+    (hSp : SpreadE ρ X.c.rt X.c.S) (H : PPre X) (htLt : X.t < 2 ^ 32) (hcell : X.t < 2 ^ 28) {st : MachineState}
     (h : AtB k X stored (BT X) st) :
     Eventually ρ.tr (fun st' ↦ AtB k X exit (BX X) st' ∨ ρ.Stp st') st := by
   obtain ⟨g, hA⟩ := h
   refine (stored_next hR hF hI hp hG H hA).bindR fun st1 h1 ↦ ?_
   rcases h1 with h | ⟨g1, hA1⟩ | h
-  · exact linked_exit hR hF hI hp hSp H htLt h
+  · exact linked_exit hR hF hI hp hSp H htLt hcell h
   · refine (grow_evSlot hR hI hp H hA1).bindR fun st2 ⟨g2, hA2⟩ ↦ ?_
-    exact (evSlot_linked hR hI hp H htLt hA2).bindR fun st3 h3 ↦ linked_exit hR hF hI hp hSp H htLt h3
+    exact (evSlot_linked hR hI hp H htLt hA2).bindR fun st3 h3 ↦ linked_exit hR hF hI hp hSp H htLt hcell h3
   · exact .done _ (.inr h)
 
 /-- **From `cell` to `exit`**, or a stop entry. -/
 theorem cell_exit (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ (pctx X)) (hp : Placed code k) (hG : GrowOneE ρ eventGrowOneSym 32 8 X.c.rt X.c.S)
-    (hSp : SpreadE ρ X.c.rt X.c.S) (H : PPre X) (htLt : X.t < 2 ^ 32) {st : MachineState}
+    (hSp : SpreadE ρ X.c.rt X.c.S) (H : PPre X) (htLt : X.t < 2 ^ 32) (hcell : X.t < 2 ^ 28) {st : MachineState}
     (h : AtB k X cell (BC X) st) :
     Eventually ρ.tr (fun st' ↦ AtB k X exit (BX X) st' ∨ ρ.Stp st') st := by
   obtain ⟨g, hA⟩ := h
   refine (cell_next hR hI hp H hA).bindR fun st1 h1 ↦ ?_
   rcases h1 with h | h
-  · exact stored_exit hR hF hI hp hG hSp H htLt h
+  · exact stored_exit hR hF hI hp hG hSp H htLt hcell h
   · exact .done _ (.inl h)
 
 /-- **From the entry to `exit`**, or a stop entry. -/
 theorem exit_chain (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ (pctx X)) (hp : Placed code k) (hO : OverE ρ X.c.rt X.c.S)
     (hG : GrowOneE ρ eventGrowOneSym 32 8 X.c.rt X.c.S) (hSp : SpreadE ρ X.c.rt X.c.S)
-    (H : PPre X) (htLt : X.t < 2 ^ 32) {aa ab : Nat}
+    (H : PPre X) (htLt : X.t < 2 ^ 32) (hcell : X.t < 2 ^ 28) {aa ab : Nat}
     (hB : BPutPre X.c aa ab X.ac X.s X.t X.v X.m) :
     Eventually ρ.tr (fun st' ↦ AtB k X exit (BX X) st' ∨ ρ.Stp st')
       ⟨X.m, Host.addrOf (k + 8805)⟩ := by
   refine (entry_ens hR hI hp H htLt (entry_at (k := k) H hB)).bindR fun st1 ⟨g1, hA1⟩ ↦ ?_
   refine (ens_next hR hF hI hp hO H htLt hA1).bindR fun st2 h2 ↦ ?_
   rcases h2 with ⟨g2, hA2⟩ | h | h
-  · exact (pgSlot_cell hR hI hp H htLt hA2).bindR fun st3 h3 ↦ cell_exit hR hF hI hp hG hSp H htLt h3
-  · exact cell_exit hR hF hI hp hG hSp H htLt h
+  · exact (pgSlot_cell hR hI hp H htLt hA2).bindR fun st3 h3 ↦ cell_exit hR hF hI hp hG hSp H htLt hcell h3
+  · exact cell_exit hR hF hI hp hG hSp H htLt hcell h
   · exact .done _ (.inr h)
 
 /-! ## At `exit` -/
@@ -261,11 +261,11 @@ theorem exit_reads (H : PPre X) (hx : X.isXor = false) {aa ab : Nat}
 theorem put_bspec (hR : ρ.Ok) (hF : ρ.Full) {c : OpCtx} (hI : HIn ρ c.toHCtx) (hp : Placed code k) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ eventGrowOneSym 32 8 c.rt c.S) (hSp : SpreadE ρ c.rt c.S) :
     PutBSpec ρ k c := by
-  intro aa ab ac s t v m Hop _ hsr hB
+  intro aa ab ac s t v m Hop _ hsr hroom hB
   obtain ⟨σ1, h1, tb1, H⟩ := exists_ppre (t := t) (v := v) hB.toMid
   have htLt : t < 2 ^ 32 := by
     have := hB.tLt; unfold ProverAsm.Model.Execute.maxCells at this; omega
-  exact (exit_chain (X := ⟨c, false, ac, t, s, v, m, σ1, h1, tb1⟩) hR hF (hI.of_segStep Hop.toPieceCore H.step hsr) hp hO hG hSp H htLt hB).monoR
+  exact (exit_chain (X := ⟨c, false, ac, t, s, v, m, σ1, h1, tb1⟩) hR hF (hI.of_segStep Hop.toPieceCore H.step hsr hroom) hp hO hG hSp H htLt hB.tLt hB).monoR
     fun _ h ↦ h.elim (fun h ↦ .inl (exit_reads H rfl hB.toMulMid h)) .inr
 
 end

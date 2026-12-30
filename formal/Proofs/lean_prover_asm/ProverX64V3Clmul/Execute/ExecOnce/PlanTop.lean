@@ -36,8 +36,8 @@ variable [Host] {k : Nat} {c : Call} {D : BitVec 64 → Prop} {P : (Nat → BitV
   {h : GPowHdr} {pt : VecHdr} {pg : Nat → BitVec 64} {st : MachineState} {d : MachineData} {σ' : RtState}
   {B wb E' : List Region} {K : HeldLaws} {pr : LeanIsaProgram} {ops : BitVec 64}
 
-/-- **The plan at the call from 1216.** `hnd`, `hB`: the plan's buffers are blocks of the function's. -/
-theorem planIn_1229 (he : Entry c) (hA : AtD k c D c1216 P g st) (hd : SegIn c st.data d) (hrt : c.fr.RtNow σ' B d)
+/-- **The plan's bytes at the call from 1216.** `hnd`, `hB`: the plan's buffers are blocks of the function's. -/
+theorem planSrc_1229 (he : Entry c) (hA : AtD k c D c1216 P g st) (hd : SegIn c st.data d) (hrt : c.fr.RtNow σ' B d)
     (hC : CallMem c (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) H ss ps hsv lp cp.hints.length lq
       (listLen cp.hints) (listFirst cp.prog.size cp.hints) G mf cp.prog.size v0 v1 g h pt pg d.dmem)
     (hw : WitOf c wit (witWe c)) (hP : PSt c (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) (eoTasks cp.hints) H
@@ -47,12 +47,9 @@ theorem planIn_1229 (he : Entry c) (hA : AtD k c D c1216 P g st) (hd : SegIn c s
     (hB : ∀ b ∈ planBufs (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) lp cp.hints.length E', b ∈ B)
     (hI : AtOk d.dmem (g 32) cp.prog.size (hmFold cp.prog.size cp.hints cp.hints.length).1)
     (hIb : (g 32, 4 * cp.prog.size) ∈ E') (hQ : HintsAt c c.m0.dmem cp lq) (hO : ProgSrc c c.m0.dmem cp ops)
-    (hs0 : ∀ q, ProgIn c q → d.dmem.get? q = c.m0.dmem.get? q) (hwf : PlanWF (planNew cp wit).1)
-    (hins : InsMatch (planNew cp wit).1 pr) (h0 : 0 < cp.prog.size) (h32 : cp.prog.size < 2 ^ 32)
-    (hm : cp.prog.size + 2 < ProverAsm.Model.Hints.maxIndex) :
-    PlanIn (fixedKit (eoReadsOf c wb (planBufs (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) lp cp.hints.length
-      E')) K) (planNew cp wit).1 pr cp.prog.size
-      (callState (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) mf cp.prog.size v0 v1) d := by
+    (hs0 : ∀ q, ProgIn c q → d.dmem.get? q = c.m0.dmem.get? q) (h32 : cp.prog.size < 2 ^ 32) :
+    ∃ hdr, PlanSrc (eoReadsOf c wb (planBufs (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) lp cp.hints.length E')) d.dmem (reg d .rsi) cp
+      (planIds cp wit) (planMark cp wit) (hmFold cp.prog.size cp.hints cp.hints.length).1 hdr ∧ hdr.lfirst = planFirst cp ∧ hdr.program = c.prog := by
   have nw : ∀ {b : Region}, b ∈ planBufs (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) lp cp.hints.length E' →
       NoWrap b.1 b.2 := fun hb ↦ (hrt.at'.2.1.2.2 _ ((hrt.live _).mpr (.inl (hB _ hb)))).2.1
   have hmemS : hsv.length ≠ 0 → (hp, 4 * hsv.length) ∈ planBufs (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp)
@@ -87,15 +84,37 @@ theorem planIn_1229 (he : Entry c) (hA : AtD k c D c1216 P g st) (hd : SegIn c s
   have hln : ∀ j (hj : j < cp.hints.length), listLen cp.hints j = cp.hints[j].2.length := fun j hj ↦ by
     unfold listLen
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj, Option.getD_some]
-  refine planIn_call rfl rfl hd hC (planSrc_call (cp := cp) (ops := ops) hw hP (modelAt_plan rfl rfl) hC.cnt.1.1 hW
+  refine ⟨_, planSrc_call (cp := cp) (ops := ops) hw hP (modelAt_plan rfl rfl) hC.cnt.1.1 hW
     hd.rsi rfl hln (fun j _ ↦ rfl) (fun j hj ↦ ?_) h34 ?_ ?_ h70 ⟨hI, nw hmemI⟩ hQ hO hs0 ?_ (fun _ ↦ hmemI)
-    ⟨nw0 fun hz ↦ nw (hmemL hz), hmemL⟩ ⟨nw0 fun hz ↦ nw (hmemS hz), fun i hi ↦ ?_⟩) rfl rfl hwf hins h0 h32 hm
+    ⟨nw0 fun hz ↦ nw (hmemL hz), hmemL⟩ ⟨nw0 fun hz ↦ nw (hmemS hz), fun i hi ↦ ?_⟩, rfl, rfl⟩
   · rw [hlen]
     exact listFirst_le hj
   · rw [h45, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hL32]
   · rw [h66, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h64]
   · exact (win_safe he hrt hd.rsp hd.keeps (o := 608) (n := 72) (by decide) (by decide) (by decide)).1
   · exact .inr (.inr (.inr ⟨_, hmemS (by omega), ProverAsm.Runtime.inRange_add hi⟩))
+
+#guard_axioms planSrc_1229
+
+/-- **The plan at the call from 1216.** `hnd`, `hB`: the plan's buffers are blocks of the function's. -/
+theorem planIn_1229 (he : Entry c) (hA : AtD k c D c1216 P g st) (hd : SegIn c st.data d) (hrt : c.fr.RtNow σ' B d)
+    (hC : CallMem c (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) H ss ps hsv lp cp.hints.length lq
+      (listLen cp.hints) (listFirst cp.prog.size cp.hints) G mf cp.prog.size v0 v1 g h pt pg d.dmem)
+    (hw : WitOf c wit (witWe c)) (hP : PSt c (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) (eoTasks cp.hints) H
+      ss ps hsv) (hlen : hsv.length = (hmFold cp.prog.size cp.hints cp.hints.length).2.2)
+    (h31 : g 31 = BitVec.ofNat 64 cp.prog.size) (h34 : g 34 = lp) (h45 : g 45 = BitVec.ofNat 64 cp.hints.length)
+    (h66 : g 66 = BitVec.ofNat 64 hsv.length) (h70 : g 70 = hp) (h64 : hsv.length < 2 ^ 64)
+    (hB : ∀ b ∈ planBufs (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) lp cp.hints.length E', b ∈ B)
+    (hI : AtOk d.dmem (g 32) cp.prog.size (hmFold cp.prog.size cp.hints cp.hints.length).1)
+    (hIb : (g 32, 4 * cp.prog.size) ∈ E') (hQ : HintsAt c c.m0.dmem cp lq) (hO : ProgSrc c c.m0.dmem cp ops)
+    (hs0 : ∀ q, ProgIn c q → d.dmem.get? q = c.m0.dmem.get? q) (hwf : PlanWF (planNew cp wit).1)
+    (hins : InsMatch (planNew cp wit).1 pr) (h0 : 0 < cp.prog.size) (h32 : cp.prog.size < 2 ^ 32)
+    (hm : cp.prog.size + 2 < ProverAsm.Model.Hints.maxIndex) :
+    PlanIn (fixedKit (eoReadsOf c wb (planBufs (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) lp cp.hints.length
+      E')) K) (planNew cp wit).1 pr cp.prog.size
+      (callState (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) mf cp.prog.size v0 v1) d := by
+  obtain ⟨hdr, h1, h2, h3⟩ := planSrc_1229 (wb := wb) (E' := E') he hA hd hrt hC hw hP hlen h31 h34 h45 h66 h70 h64 hB hI hIb hQ hO hs0 h32
+  exact planIn_call rfl rfl hd hC h1 h2 h3 hwf hins h0 h32 hm
 
 #guard_axioms planIn_1229
 

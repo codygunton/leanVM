@@ -273,7 +273,7 @@ theorem seedsReserve_run {k k' S : Nat} (hρ : ρ.Ok) (hp : NativeRustcX64.Place
   obtain ⟨m1, pc1⟩ := st1
   have hpc1 : pc1 = Kraken.label! fallibleCapLabel := hc0.pc
   subst hpc1
-  refine Eventually.bindR hcall fun st2 hr ↦ hr.elim (fun ⟨hpc2, hrsp2, hQ⟩ ↦ ?_) fun h ↦ .done _ (.inr (hρ.stop _ (ProverX64V3Clmul.Runtime.AllocAbort.of_stop h).1))
+  refine Eventually.bindR hcall fun st2 hr ↦ hr.elim (fun ⟨hpc2, hrsp2, hQ⟩ ↦ ?_) fun h ↦ .done _ (.inr (have a := ProverX64V3Clmul.Runtime.AllocAbort.of_stop h; hρ.stop _ a.1 a.2))
   obtain ⟨hdf2, hh2, σ', c', mask, hpost, hown', hw0, hw8, hw16, hw24, ⟨e, he1⟩, hm3, hcap, hc0', hcal, hctl, hH, hlive⟩ := hQ
   simp only [] at hrsi hrdx
   rw [hrsi] at hH hlive

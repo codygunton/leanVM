@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.ModelUses
 public import ProverX64V3Clmul.Execute.SegWalk.RowIn
 public import ProverX64V3Clmul.Execute.SegWalk.Jump.Tail.Branch
 public import ProverX64V3Clmul.Execute.SegWalk.GLog.Contract
@@ -57,7 +58,7 @@ def FLog [Host] (E : RunCfg) (k : Nat) (c : OpCtx) : Prop :=
 /-- **A miss's path** from its entry `i` under `After`: `NotAGPower` (tag `3`) at the error exit
 9580 (`.LBB520_1586`), or a stop entry. -/
 def MissSpec [Host] (E : RunCfg) (k : Nat) (c : OpCtx) (i : Nat) : Prop :=
-  ∀ s m, OpPre c → SegMem.SameRanges c.s s → After c s m →
+  ∀ s m, OpPre c → SegMem.SameRanges c.s s → Room E s 1 1 → After c s m →
     Eventually E.tr
       (fun st ↦ (st.pc = Host.addrOf (k + 9580) ∧ OpErrOut c (fw c) 3 9580 st.data) ∨ E.Stp st)
       ⟨m, Host.addrOf (k + i)⟩

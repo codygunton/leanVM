@@ -10,6 +10,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Alloc.Path
 public import ProverX64V3Clmul.Execute.SegWalk.AllocKit.Lift
 public import ProverX64V3Clmul.Execute.SegWalk.AllocKit.Ok
 public import ProverAsm.Runtime.LibcWitness.Pool
+import ProverX64V3Clmul.Execute.SegWalk.ModelUses
 import Mathlib.Tactic.IntervalCases
 import ProverAsm.Heavy
 
@@ -444,7 +445,7 @@ theorem dw_copy (H : HFrame c) : (∀ p, DW c p → fw c p) ∧
 /-- **From `g_log_below`'s copy** (`glog`, the observe done, the word in `K`): the logarithm `e`
 below `MAX_CELLS`, the allocation path (`Alloc.path_spec`) to the next hint or its error exits;
 no logarithm, `NotAGPower` to the error exit 9896; or a stop entry. -/
-theorem glog_run (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S)
+theorem glog_run (hp : On ρ k c) (hroom : Room ρ c.s 2 1) (hE : ExecErrorNewE ρ c.rt c.S)
     (hI : CacheInsertE ρ c.rt c.S) (hcs : CacheSound c.s) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadE ρ c.rt c.S) (hF : FindE ρ c.rt c.S)
@@ -466,6 +467,8 @@ theorem glog_run (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S)
   have hsr1 : SegMem.SameRanges c.s (GetKit.so (X c ptr size)) := SegMem.observe_ranges _ _
   have hcs1 : CacheSound (GetKit.so (X c ptr size)) := hcs.core (SegMem.observe_core _ _)
   have hown1 := hsr1.1
+  have hroom1 : Room ρ (GetKit.so (X c ptr size)) 1 1 :=
+    hroom.uses (n := 1) (k := 1) (r := 1) (j := 0) (ProverAsm.Model.Segments.Uses.observe c.s (c.fp + size))
   have hrows1 : (GetKit.so (X c ptr size)).seg.rows = c.s.seg.rows :=
     (Arith.Back.keeps_observe c.s (c.fp + size)).2
   have HZ : HFrame (c.at σ1 h1 (GetKit.so (X c ptr size)) tb1 d) := HFrame.at HF hs1 hr1 hdf hown1
@@ -503,7 +506,7 @@ theorem glog_run (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S)
     rw [Arith.Put.u32v_eval h60 hptr]
     unfold Sym.byteOf
     rw [toNat_ofNat_lt (by omega), Nat.pow_mul]
-  refine (GLog.AllocDyn.spec hp.code hp.ok hp.full (hp.at H.sites hs1 hsr1).hin hF hI hcs1 HZ ⟨hloc.seg, hloc.cache, HZ.on.held.full.g⟩
+  refine (GLog.AllocDyn.spec hp.code hp.ok hp.full (hp.at H.sites hs1 hsr1 hroom1).hin hF hI hcs1 HZ ⟨hloc.seg, hloc.cache, HZ.on.held.full.g⟩
     (x := x) hx).bindR
     fun st2 h2 ↦ ?_
   rcases st2 with ⟨d2, pc2⟩
@@ -516,6 +519,10 @@ theorem glog_run (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S)
       rw [hgl] at this
       exact hsr1.trans this
     have hown2 := hsr2.1
+    have hroom2 : Room ρ s' 1 1 := by
+      have := hroom1.uses (n := 1) (k := 0) (r := 1) (j := 0) (gLogBelow_uses (GetKit.so (X c ptr size)) x maxCells)
+      rw [hgl] at this
+      exact this
     have hcs2 : CacheSound s' := by
       have := hcs1.gLogBelow HI1 x (b := maxCells) (by unfold ProverAsm.Model.Hints.maxIndex maxCells; decide)
       rw [hgl] at this
@@ -546,7 +553,7 @@ theorem glog_run (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S)
             (fun j h1 h2 ↦ fun h ↦ h.elim (dw_none HF (by omega) (by omega))
               (slot_off HF (by omega))) H.nfW⟩ }
     obtain rfl : pc2 = _ := hpc2
-    refine (Alloc.path_spec (c := c.at σ2 h2 s' tb2 d2) (hp.at H.sites hs12 hsr2) hE hI hcs2 hO hG hSp PP).monoR fun st3 h3 ↦ ?_
+    refine (Alloc.path_spec (c := c.at σ2 h2 s' tb2 d2) (hp.at H.sites hs12 hsr2 hroom2) hE hI hcs2 hO hG hSp PP).monoR fun st3 h3 ↦ ?_
     rcases h3 with ⟨hpc3, hfp, hnf, hN, hNF⟩ | ⟨hpc3, hfp, hEO⟩ | ⟨hpc3, hfp, hnf, hEO⟩ | h3
     · refine .inl ⟨hpc3, nf + e, _, ?_, HandlerNext.of_step HF hs12 hr2 hown2 hsaved hkeep
         (fun p h ↦ .inl h) hN, hNF⟩
@@ -581,6 +588,10 @@ theorem glog_run (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S)
       rw [hq] at this
       exact hsr1.trans this
     have hown2 := hsr2.1
+    have hroom2 : Room ρ s2 1 1 := by
+      have := hroom1.uses (n := 1) (k := 0) (r := 1) (j := 0) (gLogBelow_uses (GetKit.so (X c ptr size)) x maxCells)
+      rw [hq] at this
+      exact this
     have hrows2 : s2.seg.rows = c.s.seg.rows := by
       have := gLogBelow_rows (GetKit.so (X c ptr size)) x maxCells
       rw [hq] at this
@@ -590,7 +601,7 @@ theorem glog_run (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S)
         (cp := GLog.allocDyn) (fun _ _ h ↦ h) (by simp [GLog.allocDyn])
         hend hown2
     obtain rfl : pc2 = _ := hpc2
-    refine (err3_at (z := c.at σ2 h2 _ tb2 d2) (hp.at H.sites hs12 hsr2) hE PC L2).monoR fun st3 h3 ↦ ?_
+    refine (err3_at (z := c.at σ2 h2 _ tb2 d2) (hp.at H.sites hs12 hsr2 hroom2) hE PC L2).monoR fun st3 h3 ↦ ?_
     rcases h3 with ⟨hpc3, tag, hEO⟩ | h3
     · exact .inr (.inl ⟨9896, by simp [AllocKit.dynExits], hpc3, .notAGPower x, tag, _,
         hdyn.trans (AllocKit.logThen_none hnone'), hrows2,
@@ -600,14 +611,14 @@ theorem glog_run (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S)
   · exact .done _ (.inr (.inr h2))
 
 /-- **`AllocDyn`'s contract** (`AllocKit.DynSpec`). -/
-theorem dyn_spec (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S)
+theorem dyn_spec (hp : On ρ k c) (hroom : Room ρ c.s 2 1) (hE : ExecErrorNewE ρ c.rt c.S)
     (hI : CacheInsertE ρ c.rt c.S) (hcs : CacheSound c.s) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadE ρ c.rt c.S) (hF : FindE ρ c.rt c.S)
     (H : Pre c nf)
     (hh : DynAt c.m0.dmem c.q ptr size) : AllocKit.DynSpec ρ k c ptr size nf :=
   (to_glog hp hE hO hG H hh).bindR fun _ h ↦ h.elim (fun h ↦ .done _ h)
-    fun ⟨hlt, hk1, hk2, hA⟩ ↦ glog_run hp hE hI hcs hO hG hSp hF H hh hlt hk1 hk2 hA
+    fun ⟨hlt, hk1, hk2, hA⟩ ↦ glog_run hp hroom hE hI hcs hO hG hSp hF H hh hlt hk1 hk2 hA
 
 #guard_axioms dyn_spec
 

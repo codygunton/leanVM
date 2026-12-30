@@ -2,8 +2,10 @@ module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.SegCutsAtRun
 public import ProverX64V3Clmul.Execute.ExecOnce.OnceTied
+public import ProverX64V3Clmul.Execute.ExecOnce.TightKit
 public import ProverX64V3Clmul.Execute.SegRun.Top.OnceRuns
 public import ProverX64V3Clmul.Execute.SegRun.Top.SegCuts
+import ProverX64V3Clmul.Execute.ExecOnce.TightShare
 import ProverAsm.Heavy
 
 /-!
@@ -45,8 +47,10 @@ section
 variable [Host] {rt : Runtime} {tb : BitVec 64} {off S Sl Sw Sc ks T : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program} {σ2 : RtState} {m2 : MachineData} {Z G : BitVec 64 → Prop}
   {y : WalkState GPow} {es : List Emit} {m1 : ProverAsm.Model.Execute.Mem GPow}
 
-/-- **`segments::run`'s contract at one call of `execute_once` at `mo`, with its way.** `hpre`, `hpl`, `hC`, `hsh`, `hoff`: what `execute_once` has at the call `m` (`SegRunIn`). -/
-theorem seg_call_way {Way : SegRun.Top.Ctx → (MachineState → Prop) → MachineState → Prop} (hks : Placed SegmentsRun.code ks) (hcode : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced) {W2 : BitVec 64 → Prop} {σ3 : RtState} {m3 : MachineData} (loaded : ExecLoaded W2 σ3 m3 tb off)
+/-- **`segments::run`'s contract at one call of `execute_once` at `mo`, with its way.** `hpre`, `hpl`, `hC`, `hTi`, `hsh`, `hoff`: what `execute_once` has at the call `m` (`SegRunIn`). -/
+theorem seg_call_way {Stp : MachineState → Prop} {Way : SegRun.Top.Ctx → (MachineState → Prop) → MachineState → Prop}
+    (hbind : ∀ {c : SegRun.Top.Ctx} {Q Q' : MachineState → Prop} {st : MachineState}, Way c Q st → (∀ r, Q r → Eventually (step1 Host.exe) (fun r ↦ Q' r ∨ Stp r) r) → Way c Q' st)
+    (hks : Placed SegmentsRun.code ks) (hcode : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced) {W2 : BitVec 64 → Prop} {σ3 : RtState} {m3 : MachineData} (loaded : ExecLoaded W2 σ3 m3 tb off)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
@@ -59,8 +63,8 @@ theorem seg_call_way {Way : SegRun.Top.Ctx → (MachineState → Prop) → Machi
     {R H G' : BitVec 64 → Prop} {r : RtState} {bl : List Region} {t : Option Hints.GPowHdr} {m mo : MachineData}
     (hpre : ∀ W : BitVec 64 → Prop, (∀ q, W q → G q) → SegRunPre (fixedKit R rowsHeld) (topoEnv W) (rt.withBudget Sl) S r (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog T
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1) [] bl t m) (hpl : NoWrap (reg m .rsi) 48)
-    (hC : CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ2 m2 G' S T r t m R bl) (hG : ∀ q, G' q → G q)
-    (hsh : (publishVocab tb off σ2 m2 m2.dmem).Sh.At r m.dmem H) (hoff : ∀ q, HeldMem r H q → ¬ scratchRet m (S + segRunFrame) q ∧ ¬ WalkW m bl q)
+    (hC : CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ2 m2 G' S T r t m R bl) (hTi : TightAt R (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams m)
+    (hG : ∀ q, G' q → G q) (hsh : (publishVocab tb off σ2 m2 m2.dmem).Sh.At r m.dmem H) (hoff : ∀ q, HeldMem r H q → ¬ scratchRet m (S + segRunFrame) q ∧ ¬ WalkW m bl q)
     (hr : Runs Host.exe ⟨mo, Kraken.label! executeOnceLabel⟩ ⟨m, Kraken.label! segRunLabel⟩) :
     ∃ c, (RunCall (rt.withBudget Sl) tb off S ks x program mo c ∧ c.m0 = m) ∧ Way c (fun r2 ↦ r2.pc = retOf m ∧ rspOf r2.data = rspOf m + 8#64 ∧
       SegRunPostShared (fixedKit R rowsHeld) (publishVocab tb off σ2 m2 m2.dmem) (rt.withBudget Sl) S r H (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog T
@@ -78,10 +82,11 @@ theorem seg_call_way {Way : SegRun.Top.Ctx → (MachineState → Prop) → Machi
   have hS : drainFrame + 232 ≤ S + WalkMem.walkFrame := by omega
   subst ht
   rw [show Kraken.label! segRunLabel = Host.addrOf ks from hks.label (j := 0) rfl] at hr ⊢
+  obtain ⟨R', hTi⟩ := hTi
   let e0 : SegRun.Top.Ctx := {
-    K := fixedKit R rowsHeld, KSreads := R, KSentries := fun _ _ _ ↦ True, E := topoEnv fun _ ↦ False, rt := rt.withBudget Sl, S := S, σ0 := r, plan := (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1, prog := x.prog,
+    K := tightKit R', KSreads := R', KSentries := fun _ _ _ ↦ True, E := topoEnv fun _ ↦ False, rt := rt.withBudget Sl, S := S, σ0 := r, plan := (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1, prog := x.prog,
     threads := T, x0 := seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1, es0 := [], bl0 := bl, tb0 := t, m0 := m, k := ks }
-  obtain ⟨W, -, hst, hcall, hrest, hro, hrd, -⟩ := pool_of_call (c := e0) (Sd := 0) hC hpre hG (by show 0 + drainFrame + 232 ≤ S + _; omega)
+  obtain ⟨W, -, hst, hcall, hrest, hro, hrd, -⟩ := pool_of_call (c := e0) (Sd := 0) (hC.sub hTi.sub) (fun W hW ↦ (hpre W hW).tight hTi) hG (by show 0 + drainFrame + 232 ≤ S + _; omega)
   have hL : SegRun.Top.Layout (e0.withW W) := .of_pre hst.toSegRunPre (fun q hq ↦ (hst.planOff q hq).2) hpl hC.here.noWrap.1 (.of_reads fun q hq ↦ .inr (.inl hq))
     ⟨hal _ (.head _), hal _ (.tail _ (.head _))⟩
   have hpool : (∃ P l, PoolSite (e0.withW W) P r l t bl m.dmem ∧ P.tbs 0 = r.tls 0 ∧ P.off = off ∧ P.cell = r.tls 0 + addrOf workerIdDtpoffLabel ∧
@@ -110,9 +115,9 @@ theorem seg_call_way {Way : SegRun.Top.Ctx → (MachineState → Prop) → Machi
     (hpool.imp_left fun ⟨P, l, A, h⟩ ↦ ⟨P, l, A.ready, h⟩)
   have hE : SegRun.Top.OnceEntry (fun s ↦ SegRun.Top.Serial.LoopBy s ∧ SegRun.Top.Serial.ShortBy s) (r.tls 0 + addrOf workerIdDtpoffLabel) off σ2 m2 H (e0.withW W) :=
     ⟨hst, hL, ⟨SegRun.Top.loopBy_seed, .start hv hsp⟩, hrest, ⟨W, rfl⟩, hC.here.loader.scratch, hro, hrd, hW, M, hM⟩
-  obtain ⟨L, F⟩ := SegRun.Top.onceLibs_of_contracts (rt := rt.withBudget Sl) (S := S) (KE := fun _ _ _ _ ↦ True) hR hcode hx hdk hal hal' loaded.tableAt h1 h2 h3 R H (e0.withW W) rfl rfl rfl rfl rfl hks hE
+  obtain ⟨L, F⟩ := SegRun.Top.onceLibs_of_contracts_at (A := fun _ ↦ True) (rt := rt.withBudget Sl) (S := S) (KE := fun _ _ _ _ ↦ True) hR hcode hx hdk hal hal' loaded.tableAt h1 h2 h3 R' H (e0.withW W) trivial rfl rfl rfl rfl rfl hks hE
   refine ⟨e0.withW W, ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hst, hL, ⟨Sc, L, F⟩, hr⟩, rfl⟩,
-    hway (e0.withW W) rfl rfl rfl rfl L F hE hT hsh.2 fun e he ↦ ?_⟩
+    hbind (hway (e0.withW W) rfl rfl rfl rfl L F hE hT hsh.2 fun e he ↦ ?_) fun _ hp ↦ .done _ (.inl ⟨hp.1, hp.2.1, SegRunPostShared.wide hTi.sub hp.2.2⟩)⟩
   rw [show (e0.withW W).x0 = _ from seedState_start hser.start] at he
   exact run_no_error hv hsp hser he
 
@@ -194,8 +199,8 @@ theorem once_way {Stp Cs : MachineState → Prop} {Way : SegRun.Top.Ctx → (Mac
     exact h
   have est : st = ⟨st.data, Kraken.label! segRunLabel⟩ := by rw [← hpc]
   obtain ⟨c, ⟨hcall, hc0⟩, hthr⟩ := back_seg_way (Way := Way) (@hbind) (Block := Block) hpl h hsp hv hl.once hP hl.labs hser hout htop h2' hlv hlb b1 hc (lone.free.up (by omega)) lone.free (by omega) hdk hkr hkm
-    (X := fun c d ↦ RunCall (rt.withBudget Sl) tb off S ks x program m c ∧ c.m0 = d) (fun R H1 r1 bl t k1 k2 k3 k4 k5 ↦
-      seg_call_way hps hc2 hx loaded hsp hv hser hRC hdk h1 h2 h3 (@hway) k1 k2 k3 (fun q hq ↦ entryWr_heap h hq) k4 k5 (est ▸ hrun))
+    (X := fun c d ↦ RunCall (rt.withBudget Sl) tb off S ks x program m c ∧ c.m0 = d) (fun R H1 r1 bl t k1 k2 k3 kt k4 k5 ↦
+      seg_call_way (@hbind) hps hc2 hx loaded hsp hv hser hRC hdk h1 h2 h3 (@hway) k1 k2 k3 kt (fun q hq ↦ entryWr_heap h hq) k4 k5 (est ▸ hrun))
   refine .inr ⟨c, hcall, ?_, hthr⟩
   rw [hc0, hcall.k, est, hps.label (l := segRunLabel) (j := 0) rfl]
   rfl

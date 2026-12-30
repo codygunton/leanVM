@@ -242,6 +242,15 @@ theorem cntOver_nbump (s : SegMem GPow) (c : Nat) :
   unfold cntOver SegMem.setSlot
   split <;> exact hA
 
+/-- `read`'s count adds no pending count before the push. -/
+theorem cntOver_pending (s : SegMem GPow) (c : Nat) :
+    (cntOver (afterOver s c) c).seg.pending = s.seg.pending := by
+  obtain ⟨-, -, -, -, -, hn, -⟩ := over_fields (s.ensure c) c
+  have hA : (afterOver s c).seg.pending = s.seg.pending := by
+    unfold afterOver; dsimp only; split <;> exact hn
+  unfold cntOver SegMem.setSlot
+  split <;> exact hA
+
 variable [Kraken.Labels] {σ : RtState} {d d' : DataMem} {sa : BitVec 64} {h : SegHdrs}
   {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
   {tb : Option GPowHdr}

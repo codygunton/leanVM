@@ -69,7 +69,7 @@ theorem hintOk (hR : ρ.Ok) (hF : ρ.Full) (hE : ExecErrorNewE ρ rt (S - (walkF
       rt (S - (walkFrame + 8)))
     (hSp : SpreadE ρ rt (S - (walkFrame + 8))) (hHB : HeapBaseE ρ rt (S - (walkFrame + 8))) :
     Loop.HintOk ρ K LK rt S 8 := by
-  intro k hpl c s i n hp sp h sid m hIs htag P hI
+  intro k hpl c s i n hp sp h sid m hIs htag P hI hroom
   obtain ⟨-, -, hrt, hS⟩ := hIs
   obtain ⟨bits, dst, nbits, floor, rfl⟩ :
       ∃ bits dst nbits floor, h = .log2Ceil bits dst nbits floor := by
@@ -86,7 +86,8 @@ theorem hintOk (hR : ρ.Ok) (hF : ρ.Full) (hE : ExecErrorNewE ρ rt (S - (walkF
   have hnb : nbits ≤ 128 := P.wf
   show Eventually ρ.tr _ (⟨m, Host.addrOf (k + 1076)⟩ : MachineState)
   have hsp : Spec ρ k (c.hctx s (hintAddr hp i) sid m) bits dst nbits floor :=
-    spec (c := c.hctx s (hintAddr hp i) sid m) ⟨hpl, hR, hF, hI.hctx _ _, hI.at P.hintReads.2⟩ hE hO hG hSp hHB hI.cache P.toHandler P.locals2 hh hnb
+    spec (c := c.hctx s (hintAddr hp i) sid m) ⟨hpl, hR, hF, hI.hctx hroom _ _, hI.at P.hintReads.2⟩
+      (hroom.mono (show nbits + 2 ≤ nbits + ProverAsm.Model.Execute.destReads bits + 6 by omega) (by decide)) hE hO hG hSp hHB hI.cache P.toHandler P.locals2 hh hnb
   exact hint_post_hspec hR hI hpl P (fw_keep hnw s (hintAddr hp i) sid m)
     (log2Ceil_step s.r bits dst nbits floor sid s.mem) (fun _ hs' ↦ log2CeilM_keeps hs') hsp
 

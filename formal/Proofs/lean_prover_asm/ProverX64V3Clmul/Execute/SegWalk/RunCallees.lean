@@ -56,28 +56,28 @@ def OverE [Host] (E : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
           h'.x.over.key i = u32Arg m .rsi ∧ reg m' .rax = bucketAt h'.x.overCtrl i + 8#64 ∧
           CellAt m'.dmem (reg m' .rax) r.1) m m')
 
-/-- **`Segment::spread`'s contract under the run `E`** (`SpreadSpecIn`); the word at RDX is the run's to read. -/
+/-- **`Segment::spread`'s contract under the run `E`** (`SpreadSpecIn`); the word at RDX is the run's to read, and the segment's lists have room. -/
 def SpreadE [Host] (E : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h (s : SegMem GPow) pg pgt ga n gh tb (v : LeanVM.Parameters.E) (m : MachineData),
     (SegCallPre rt S σ (reg m .rdi) h s pg pgt ga n gh tb m ∧ SpreadArgs σ m S (reg m .rdi) ga pgt n pg h s gh tb v) ∧
-      SegIn E S (reg m .rdi) h s pg pgt ga n gh m ∧ Reads E (InRange (reg m .rdx) 24) →
+      SegIn E S (reg m .rdi) h s pg pgt ga n gh m ∧ Reads E (InRange (reg m .rdx) 24) ∧ Room E s 1 1 →
     Eventually E.tr (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       SegCallPost rt S σ (reg m .rdi) h s pg pgt ga n gh tb (s.spread (u32Arg m .rsi) v)
         (fun _ ↦ False) (fun _ _ ↦ True) m st.data) ∨ E.Stp st) ⟨m, Kraken.label! spreadLabel⟩
 
-/-- **`Segment::link`'s contract under the run `E`** (`LinkSpec`). -/
+/-- **`Segment::link`'s contract under the run `E`** (`LinkSpec`), the segment's lists with room. -/
 def LinkE [Host] (E : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h (s : SegMem GPow) pg pgt ga n gh tb, E.SpecStop (Kraken.label! linkLabel)
-    (fun m ↦ SegCallPre rt S σ (reg m .rdi) h s pg pgt ga n gh tb m ∧ SegIn E S (reg m .rdi) h s pg pgt ga n gh m)
+    (fun m ↦ SegCallPre rt S σ (reg m .rdi) h s pg pgt ga n gh tb m ∧ SegIn E S (reg m .rdi) h s pg pgt ga n gh m ∧ Room E s 1 1)
     (fun m m' ↦ SegCallPost rt S σ (reg m .rdi) h s pg pgt ga n gh tb
       (s.link (u32Arg m .rsi) (u32Arg m .rdx)) (fun _ ↦ False) (fun _ _ ↦ True) m m')
 
-/-- **`heap_base`'s contract under the run `E`** (`HeapBaseSpec`), of a sound cache, which the cache's insert asks. -/
+/-- **`heap_base`'s contract under the run `E`** (`HeapBaseSpec`), of a sound cache, which the cache's insert asks, the segment's lists with room. -/
 def HeapBaseE [Host] (E : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h (s : SegMem GPow) pg pgt ga n gh tb, E.SpecStop (Kraken.label! heapBaseLabel)
     (fun m ↦ (SegCallPre rt S σ (reg m .rsi) h s pg pgt ga n gh tb m ∧
       SegOutOk σ m S (reg m .rsi) ga pgt n pg h gh s.mem.g tb (reg m .rdi) faultBytes) ∧
-      SegIn E S (reg m .rsi) h s pg pgt ga n gh m ∧ Owns E (InRange (reg m .rdi) faultBytes) ∧ CacheSound s)
+      SegIn E S (reg m .rsi) h s pg pgt ga n gh m ∧ Owns E (InRange (reg m .rdi) faultBytes) ∧ CacheSound s ∧ Room E s 1 1)
     (fun m m' ↦
       let post (s' : SegMem GPow) (ret : MachineData → Prop) :=
         SegCallPost rt S σ (reg m .rsi) h s pg pgt ga n gh tb s' (InRange (reg m .rdi) faultBytes)
@@ -88,13 +88,13 @@ def HeapBaseE [Host] (E : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
       | .error _ => ∃ s', s'.seg.rows = s.seg.rows ∧ s'.seg.own = s.seg.own ∧
           post s' fun m' ↦ ∃ t, WordAt m'.dmem (reg m .rdi) 4 t ∧ (t = 2 ∨ t = 3))
 
-/-- **`{closure#17}`'s contract under the run `E`** (`ReadKSpec`). -/
+/-- **`{closure#17}`'s contract under the run `E`** (`ReadKSpec`), the segment's lists with room. -/
 def ReadKE [Host] (E : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h (s : SegMem GPow) pg pgt ga n gh tb, E.SpecStop (Kraken.label! readKLabel)
     (fun m ↦ (SegCallPre rt S σ (reg m .rsi) h s pg pgt ga n gh tb m ∧
       SegOutOk σ m S (reg m .rsi) ga pgt n pg h gh s.mem.g tb (reg m .rdi) faultBytes ∧
       s.seg.nbump + 1 < 2 ^ 8 ∧ (s.slot (u32Arg m .r8)).1.count + 1 < 2 ^ 32) ∧
-      SegIn E S (reg m .rsi) h s pg pgt ga n gh m ∧ Owns E (InRange (reg m .rdi) faultBytes))
+      SegIn E S (reg m .rsi) h s pg pgt ga n gh m ∧ Owns E (InRange (reg m .rdi) faultBytes) ∧ Room E s 1 1)
     (fun m m' ↦ let r := s.read (u32Arg m .r8)
       SegCallPost rt S σ (reg m .rsi) h s pg pgt ga n gh tb r.2.2 (InRange (reg m .rdi) faultBytes)
         (fun _ m' ↦ match inK r.1 with
@@ -109,6 +109,8 @@ structure GrowIn [Kraken.Labels] (E : RunCfg) (σ : RtState) (S size : Nat) (h :
   stk : E.OnStk S m
   hdr : Owns E (InRange (reg m .rdi) 16)
   thaw : Thaw E σ S m fun q ↦ InRange (reg m .rdi) 16 q ∨ InRegions (h.block size) q
+  /-- The new layout is valid, if the run needs it: then a failed allocation is the only stop. -/
+  fit : AnyStop E ∨ ProverX64V3Clmul.Runtime.GrowFits size h
 
 /-- **The contract of `grow_one`'s copy `sym` under the run `E`** (`GrowOneSpecFor`, `GrowIn`). -/
 def GrowOneE [Host] (E : RunCfg) (sym : Label) (size align : Nat) (rt : Runtime) (S : Nat) : Prop :=

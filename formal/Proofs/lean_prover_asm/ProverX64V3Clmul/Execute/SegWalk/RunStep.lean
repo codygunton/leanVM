@@ -55,7 +55,7 @@ variable [Host] {E : RunCfg} {c : HCtx}
 
 /-- **The bytes that the run holds for a handler, at a later state of it** (see the module's docstring). -/
 theorem HIn.of_step (hI : HIn E c) (H : PieceCore c) {S : Nat} {σ' : RtState} {h' : SegHdrs} {s' : SegMem GPow} {tb' : Option GPowHdr} {ef : List Region}
-    {m : MachineData} (hs : OpStep c.rt S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W [] σ' h' s' tb' ef c.m0 m) (hr : SegMem.SameRanges c.s s') :
+    {m : MachineData} (hs : OpStep c.rt S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W [] σ' h' s' tb' ef c.m0 m) (hr : SegMem.SameRanges c.s s') (hroom : Room E s' 1 1) :
     HIn E { c with σ := σ', h := h', s := s', tb := tb', m0 := m } := by
   obtain ⟨P, hP⟩ := H.sites
   have hsi : ∀ d : DataMem, (∀ q, ¬ InRange (frameReg c.R).1 (frameReg c.R).2 q → d.get? q = m.dmem.get? q) → ∀ q, sitesFoot d (BitVec.ofNat 64 c.prog) q →
@@ -63,12 +63,12 @@ theorem HIn.of_step (hI : HIn E c) (H : PieceCore c) {S : Nat} {σ' : RtState} {
     have hp := hP.foot _ (fun _ _ ↦ rfl) q hq
     exact (hd q fun hin ↦ hP.w q hp (.inr hin)).trans
       (hs.keeps0 (hP.mapped q hp) (hP.notOwned q hp) (hP.seg q hp) (hP.table q hp) (hP.w q hp))) hq
-  exact HIn.next (z' := { c with σ := σ', h := h', s := s', tb := tb', m0 := m }) hI rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl hs.g hr.1 hr.reads hs.empty hsi
+  exact HIn.next (z' := { c with σ := σ', h := h', s := s', tb := tb', m0 := m }) hI rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl hs.g hr.1 hr.reads hs.empty hsi hroom
 
 /-- `HIn.of_step` after a step without new blocks of the handler. -/
 theorem HIn.of_segStep (hI : HIn E c) (H : PieceCore c) {S : Nat} {σ' : RtState} {h' : SegHdrs} {s' : SegMem GPow} {tb' : Option GPowHdr} {m : MachineData}
-    (hs : SegStep c.rt S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W σ' h' s' tb' c.m0 m) (hr : SegMem.SameRanges c.s s') :
-    HIn E { c with σ := σ', h := h', s := s', tb := tb', m0 := m } := hI.of_step H hs.toOpStep hr
+    (hs : SegStep c.rt S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W σ' h' s' tb' c.m0 m) (hr : SegMem.SameRanges c.s s') (hroom : Room E s' 1 1) :
+    HIn E { c with σ := σ', h := h', s := s', tb := tb', m0 := m } := hI.of_step H hs.toOpStep hr hroom
 
 end
 

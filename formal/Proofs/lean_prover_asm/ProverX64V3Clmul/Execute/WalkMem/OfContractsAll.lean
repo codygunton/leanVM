@@ -66,7 +66,7 @@ theorem walkMemCallees_of_calls (hp : WalkMemPlaced) (hc : HeapCalls rt S0 So) (
       malloc := hc.malloc.up (by omega)
       free := hc.free.up (by omega)
       rowSetDrop := ProverX64V3Clmul.DropGlue.RowSet.rowSetDrop_spec hrs hdk hc.free (by omega)
-      memConflict := memConflict_of_lib hp.mem hl (by omega)
+      memConflict := (memConflict_of_lib hp.mem hl (by omega)).wide
       memSpread := (memSpread_of_lib hp.mem hl (by omega)).spread
       extend := ⟨S - 112, by show S - 112 + 112 = S; omega,
         Hints.extend_alloc_of_calls hp.hints hc (by omega) (by omega)⟩
