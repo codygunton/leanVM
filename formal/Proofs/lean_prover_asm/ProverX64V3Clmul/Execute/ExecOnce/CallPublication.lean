@@ -18,7 +18,7 @@ The places `c ≤ p ≤ d ≤ z` of `r` are the call, 23 with the published run,
 
 So outside these three intervals no state before `p`, `d` or `z` is at the target's address (`not_inBody`), and none is at a return of `cpu::prove` or of `prove_execution`, which are later in their code.
 
-**The number of pages** is a parameter of `PublicationOwn` (`N`). The theorem is for `PagesOf`: the serial run's number, or one more if its cells fill their last page. Which form is wanted is undecided.
+**The number of pages** is a parameter of `CallPublication` (`N`). The theorem is for `PagesOf`: the serial run's number, or one more if its cells fill their last page. `PagesExact` is the other form: the serial run's number alone. No theorem here has it.
 
 **Not said**: anything of the addresses inside one of the three intervals. A callee's contract says that the call comes to a return where its postcondition holds. It does not say which addresses the callee runs through, nor that this return is its first one. For 23 an earlier return is the target itself.
 So this is not the first arrival among all states of `r`. `FirstArrivals` is the text of that, a definition that no theorem here has. What follows 118 and 112. Anything of an input on which the executor does not halt.

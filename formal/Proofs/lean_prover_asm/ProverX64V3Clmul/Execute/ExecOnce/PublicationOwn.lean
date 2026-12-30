@@ -12,7 +12,7 @@ import ProverAsm.Heavy
 **`publication_own_each`**: `r` is one execution from Prove's entry (`Trace`), of a legal call with a valid input whose hints fit, at a rate of 1 to 4, on which the statement's executor halts. `r` is in one of the cases of `PublicationOwn`, or a request for random bytes has no good end (refused, asked again for ever, or no return). The main case is `cpu::prove`'s
 call and what `r` came to from there (`CallPublication`): the published run at 23, 69 and 118, the range error at 112, or a listed stop; with the way of `r` outside the three calls.
 
-**The number of pages** is a parameter (`N`). The theorem is for `PagesOf`: the serial run's number, or one more if its cells fill their last page. Which form is wanted is undecided.
+**The number of pages** is a parameter (`N`). The theorem is for `PagesOf`: the serial run's number, or one more if its cells fill their last page. `PagesExact` is the other form: the serial run's number alone. No theorem here has it.
 
 **`publication_own_ends`** is the same for any sets of ends of the two setups with `SetupsEnd`.
 
