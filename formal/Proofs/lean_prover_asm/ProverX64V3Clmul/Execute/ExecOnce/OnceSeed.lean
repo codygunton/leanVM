@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.ExecOnce.OnceReal
 public import ProverX64V3Clmul.Execute.ExecOnce.EntrySeed
 import ProverX64V3Clmul.Execute.ExecOnce.RunEnd.OncePost
 import ProverAsm.Contract.Prove.HoldShared
+import ProverAsm.Model.End.ReprBare
 import ProverAsm.Model.End.WitnessName
 import ProverAsm.Heavy
 
@@ -29,7 +30,7 @@ open ProverAsm.Contract.Prove
 open ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Model.Execute
 open ProverAsm.Model.End
-open ProverAsm.Model.End.Repr (shimRepr)
+open ProverAsm.Model.End.Repr (shimRepr shimRepr_bare)
 open ProverX64V3Clmul.Execute.WalkMem (lanesBytes)
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
 open ProverX64V3Clmul.Execute.SegWalk (ExecErrorNewAllocSpec)
@@ -189,7 +190,8 @@ theorem seed_run {wb : List Region} (hpl : Placed code k)
         RealCall k (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H)
             program { m with dmem := w }) (program.decoded.compiled program.decoded.hints) program.decoded.witness
           wb x.prog x.input.word0 x.input.word1 rt S T
-          (HeapByte Z σ0 m0) (CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t st.data) seg r Hq t st) ⟨m, Host.addrOf k⟩ := by
+          (HeapByte Z σ0 m0) (fun R bl ↦ CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t st.data R bl ∧
+            TightAt R (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams st.data) seg r Hq t st) ⟨m, Host.addrOf k⟩ := by
   -- a byte of the entry that is in a block, or in a caller's object, is none of `TOPOLOGY`'s
   have htop : ∀ q, InTopo q → HeldMem σ H q := fun q hq ↦
     .inl (hX q (stat_image (.inl ⟨(topologyLabel, 24), by decide +kernel, hq⟩))).1
@@ -208,7 +210,8 @@ theorem seed_run {wb : List Region} (hpl : Placed code k)
   · obtain ⟨r, t, Hq, b1, b2⟩ := calls_real (m2 := { m with dmem := w }) hT (topoRo_of h2 hC fun _ h ↦ h) hC.got (fun q hq ↦ entryWr_heap h hq) hlive (entry_of_shared h2 hsp hv hO hP shimRepr_name).1
       (imageHere_topo hD.img.here (by decide +kernel) hout fun q hq ↦ ((ExecVocab.Sh _).off h2.shared.1 q (ExecVocab.topology _ h2.shared.1 q hq)).1)
       (fun q hq ↦ (hD.img.fixed q hq).1) hvi a
-    exact ⟨w, T, r, t, Hq, hout, hT, b1, h2.prog.2.2.symm.trans h.prog.2.2, h2, hlv, hlb, e ▸ b2⟩
+    exact ⟨w, T, r, t, Hq, hout, hT, b1, h2.prog.2.2.symm.trans h.prog.2.2, h2, hlv, hlb, e ▸ b2.monoD fun _ _ h3 ↦
+      ⟨h3.1, h3.2 (.of_sums (shimRepr_bare h2.prog) (hsp.sums hv))⟩⟩
 
 end
 

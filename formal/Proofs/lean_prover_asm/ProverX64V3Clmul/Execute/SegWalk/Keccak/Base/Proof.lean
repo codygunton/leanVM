@@ -54,7 +54,7 @@ variable [Host] {ρ : RunCfg} {k : Nat} {c : OpCtx} {la : BitVec 64} {hk : VecHd
 /-- **The base** (6260 to 6768, or the error exit 10506), `ExecError::new`'s contract given. -/
 theorem base_spec (hp : KOn ρ k c la) (hE : ExecErrorNewE ρ c.rt c.S) :
     BaseSpec ρ k c la hk ks := by
-  intro mo tail b8 cap out x flags lanes w s m P _ R
+  intro mo tail b8 cap out x flags lanes w s m P _ R hrm
   have H := P.toOpPre
   have hmc : maxCells = 268435456 := rfl
   have hout : out < 2 ^ 32 := by
@@ -64,7 +64,7 @@ theorem base_spec (hp : KOn ρ k c la) (hE : ExecErrorNewE ρ c.rt c.S) :
   have hfp : c.fp < 2 ^ 32 := H.locals.fpLt
   obtain ⟨σ1, h1, tb1, hk', A⟩ := R.toMidL.atL P
   have HZ := A.hframe H
-  have hU := A.under hp P.readsOff
+  have hU := A.under hp P.readsOff hrm
   have hg := CellsKit.gE_gh HZ out
   -- The words the entry reads: `fp`, the program, the pc, `out`.
   have hprog : WordAt m.dmem (c.R + BitVec.ofNat 64 128) 8 c.prog :=

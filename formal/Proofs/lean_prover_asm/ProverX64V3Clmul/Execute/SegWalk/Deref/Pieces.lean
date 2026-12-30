@@ -53,9 +53,9 @@ def ReadSpec [Host] (E : RunCfg) (k : Nat) (c : OpCtx) (o1 o2 o3 : Nat) (mode : 
       ⟨c.m0, Host.addrOf (k + 4602)⟩
 
 /-- **`a2`'s contract**: from 5456 under `A2Pre`, `a3`'s entry (6485) with `a2Res`'s cell and
-machine, the error exit (9580) with its `WildPointer`, or a stop entry. -/
+machine, the error exit (9580) with its `WildPointer`, or a stop entry. The segment's lists have room. -/
 def A2Spec [Host] (E : RunCfg) (k : Nat) (c : OpCtx) : Prop :=
-  ∀ o2 o3 mode pAddr p s m, A2Pre c o2 o3 mode pAddr p s m →
+  ∀ o2 o3 mode pAddr p s m, A2Pre c o2 o3 mode pAddr p s m → Room E s 1 1 →
     Eventually E.tr
       (fun st ↦
         (st.pc = Host.addrOf (k + 6485) ∧ ∃ a2 s2,
@@ -69,7 +69,7 @@ def A2Spec [Host] (E : RunCfg) (k : Nat) (c : OpCtx) : Prop :=
 /-- **`a3`'s contract**: from 6485 under `A3Pre`, the write's entry (6503) with `a3 = fp + o3`,
 the error exit (9884) with `OutOfMemory`, or a stop entry. -/
 def A3Spec [Host] (E : RunCfg) (k : Nat) (c : OpCtx) : Prop :=
-  ∀ o3 mode a2 s m, A3Pre c o3 mode a2 s m →
+  ∀ o3 mode a2 s m, A3Pre c o3 mode a2 s m → Room E s 1 1 →
     Eventually E.tr
       (fun st ↦
         (st.pc = Host.addrOf (k + 6503) ∧ ∃ a3, cellAt c.fp o3 = .ok a3 ∧
@@ -82,7 +82,7 @@ def A3Spec [Host] (E : RunCfg) (k : Nat) (c : OpCtx) : Prop :=
 segment's cache under its `u32`); from 6503 under `WritePre`, the bumps' entry (8317) with the
 mode's write done (`writeOf`, at the loop's pc and `fp`), or a stop entry. -/
 def WriteSpec [Host] (E : RunCfg) (k : Nat) (c : OpCtx) : Prop :=
-  c.pc + 2 < 2 ^ 32 → ∀ mode a2 a3 s m, WritePre c mode a2 a3 s m →
+  c.pc + 2 < 2 ^ 32 → ∀ mode a2 a3 s m, WritePre c mode a2 a3 s m → Room E s 2 3 →
     Eventually E.tr
       (fun st ↦ (st.pc = Host.addrOf (k + 8317) ∧
         BumpsPre c a2 a3 (writeOf mode c.pc c.fp s a2 a3) st.data) ∨ E.Stp st)
@@ -95,7 +95,7 @@ its fields the pc, `fp`, the three cells' counts as the bumps found them and the
 pc advanced, `fp` kept, or a stop entry. -/
 def BumpsSpec [Host] (E : RunCfg) (k : Nat) (c : OpCtx) : Prop :=
   OpPre c → c.pc + 1 < 2 ^ 32 → c.s.seg.rows 3 < 2 ^ 32 → c.cnt < 2 ^ 32 → CountsFit 3 c.s →
-    ∀ a2 a3 s m, BumpsPre c a2 a3 s m →
+    ∀ a2 a3 s m, BumpsPre c a2 a3 s m → Room E s 1 3 →
     Eventually E.tr
       (fun st ↦ (st.pc = Host.addrOf (k + 9534) ∧
         OpNext c (fw c) (bumpsRow s a2 a3) (c.pc + 1) c.fp 3

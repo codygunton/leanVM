@@ -26,7 +26,7 @@ public section
 variable [Host] {ρ : RunCfg} {k : Nat} {q : PC}
 
 /-- **A call of `malloc(sz)`** (see the module's docstring). -/
-theorem malloc_call (hp : KOn ρ k q.r.c q.la) (hR : ReadsOff q.r.c.toHCtx ((q.la, 24) :: rowBlocks q.r.c.rs ++ q.hk.block lanesBytes))
+theorem malloc_call (hp : KOn ρ k q.r.c q.la) (hR : ReadsOff q.r.c.toHCtx ((q.la, 24) :: rowBlocks q.r.c.rs ++ q.hk.block lanesBytes)) (hrm : SegWalk.Room ρ q.r.s 1 1)
     (H : OpPre q.r.c) (hb : q.r.c.rt.budget ≤ q.r.c.S) (P : q.r.Loc)
     {A B : Cut2} {more : List (Nat × Nat)}
     (hrs : A.rs = rs0 ++ (28, 8) :: more) (hr15A : A.S.reg .r15 = some (.var 15))
@@ -64,7 +64,7 @@ theorem malloc_call (hp : KOn ρ k q.r.c q.la) (hR : ReadsOff q.r.c.toHCtx ((q.l
   have hmore' : ∀ b ∈ more.map (fun p ↦ (g p.1, p.2)), b ∈ T := fun b hb ↦ by
     obtain ⟨p, hp, rfl⟩ := List.mem_map.1 hb
     exact hmore p hp
-  have hU := M.under hp hR
+  have hU := M.under hp hR hrm
   have hE : q.r.c.rt = ρ.rt := hp.hin.rt
   have hFn := hp.ok.malloc q.r.c.S (hE ▸ hb) σ1
   rw [← hE] at hFn
@@ -95,7 +95,7 @@ theorem malloc_call (hp : KOn ρ k q.r.c q.la) (hR : ReadsOff q.r.c.toHCtx ((q.l
 
 /-- **A call of `free` of the block `(b, 16)` of `T`** (region `4`, its first block), from a cut
 of the cells' walk: the block taken back. -/
-theorem free_call (hp : KOn ρ k q.r.c q.la) (hR : ReadsOff q.r.c.toHCtx ((q.la, 24) :: rowBlocks q.r.c.rs ++ q.hk.block lanesBytes))
+theorem free_call (hp : KOn ρ k q.r.c q.la) (hR : ReadsOff q.r.c.toHCtx ((q.la, 24) :: rowBlocks q.r.c.rs ++ q.hk.block lanesBytes)) (hrm : SegWalk.Room ρ q.r.s 1 1)
     (H : OpPre q.r.c) (hb : q.r.c.rt.budget ≤ q.r.c.S) (P : q.r.Loc)
     {A B : Cut2} {more : List (Nat × Nat)}
     (hrs : A.rs = rs0 ++ (28, 8) :: (47, 16) :: more) (hr15A : A.S.reg .r15 = some (.var 15))
@@ -158,7 +158,7 @@ theorem free_call (hp : KOn ρ k q.r.c q.la) (hR : ReadsOff q.r.c.toHCtx ((q.la,
   have hE : q.r.c.rt = ρ.rt := hp.hin.rt
   have hFn := hp.ok.free q.r.c.S (hE ▸ hb) σ1 16
   rw [← hE] at hFn
-  obtain ⟨-, hstk, hnF, hkr⟩ := M.free_in hp hR SC.toSegOn hr1 hmemT
+  obtain ⟨-, hstk, hnF, hkr⟩ := M.free_in hp hR hrm SC.toSegOn hr1 hmemT
   refine callRtM P hrs hA hm hpc hi hck (specOrStop_rsp (RowKit.specOrStop_of hFn))
     ⟨⟨SC.rt, by rw [hrdi]; exact hlive, by rw [hrdi]; exact hstk, SC.df, by rw [hrdi]; exact hnF⟩, hp.hin.onStk hr1⟩ (fun m2 hq ↦ ?_) fun st2 hq ↦ ?_
   · obtain ⟨⟨⟨σ2, hcase⟩, hdf2⟩, -⟩ := hq

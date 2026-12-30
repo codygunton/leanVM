@@ -512,6 +512,16 @@ theorem from_KO (Y : r.Run ρ) (hp : Placed code k) (P : r.Pre)
       Eventually ρ.tr (Post ρ k r.c r.aa r.ab r.ac r.s) st1 :=
     fun hobs hnw hB ↦ (via_event Y hp P hB hB.p.1 hB.p.2).monoR fun _ ⟨hpc, M1, h10⟩ ↦
       post_reads hpc hobs hnw M1 h10
+  have hcapW : WordAt st.data.dmem r.c.sa 8 h1.x.events.cap.toNat := H.full.seg.events.1
+  have hle := W.2.2.2.2.2.2.2.2.2.2.2
+  have hfe : cFull.not.eval E = false → s1.seg.events.size = h1.x.events.cap.toNat := fun h ↦ by
+    have e : cFull.eval E = decide (s1.seg.events.size = h1.x.events.cap.toNat) :=
+      Get.cap_eval (seg_load KO_ok.rs hg W.2.2.2.2.2.2.2.2.2.2.1)
+        (seg_load (off := 0) KO_ok.rs hg (by rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact hcapW))
+        (lt_of_le_of_lt hle h1.x.events.cap.isLt) h1.x.events.cap.isLt
+    have h' : (!cFull.eval E) = false := h
+    rw [e] at h'
+    simpa using h'
   -- the event's leaves: directly to `G0`, or through `grow_one<Event>`
   have evDirect : ∀ {S : SState} {st1 : MachineState},
       (r.s.observe r.ac = ((r.s.observe r.ac).1, s1.event (.unwritten r.ac))) →
@@ -525,14 +535,15 @@ theorem from_KO (Y : r.Run ρ) (hp : Placed code k) (P : r.Pre)
   have evGrow : ∀ {S : SState} {st1 : MachineState},
       (r.s.observe r.ac = ((r.s.observe r.ac).1, s1.event (.unwritten r.ac))) →
       (r.s.observe r.ac).1.state ≠ .written →
-      Match E S st1.data →
+      Match E S st1.data → cFull.not.eval E = false →
       Stop.Ok E k st1 (.call ProverAsm.Statement.RawVec.eventGrowOneSym G0.i) →
       callOk2 σlen [] [] KO G0 2 S limR climC [] = true →
       S.reg .rsp = some (.ptr 0 0) → S.reg .r12 = some (.var 12) →
       S.reg .rbp = some (.var 7) → S.reg .r15 = some (.var 15) → S.reg .rdi = some (.ptr 1 0) →
       Eventually ρ.tr (Post ρ k r.c r.aa r.ab r.ac r.s) st1 :=
-    fun hobs hnw hm hpc hok hrsp h12 hbp h15 hrdi ↦
-      AtP.callGrow Y hG P hA KO_ok G0_ok hg M hm hpc hok ⟨rfl, rfl, rfl, rfl⟩
+    fun hobs hnw hm hfull hpc hok hrsp h12 hbp h15 hrdi ↦
+      AtP.callGrow Y hG P hA KO_ok G0_ok hg M ((Y.room.uses (n := 2) (k := 0) (r := 1) (j := 0) (.slot r.s r.ac)).mono (by decide) (Nat.le_refl _))
+        (hfe hfull ▸ hcapW) hm hpc hok ⟨rfl, rfl, rfl, rfl⟩
         (fun q hq ↦ by simp only [limR, List.mem_singleton] at hq; subst hq; decide)
         hrsp h12 hbp h15 hrdi rfl
         (fun st2 hB ↦ by
@@ -563,7 +574,7 @@ theorem from_KO (Y : r.Run ρ) (hp : Placed code k) (P : r.Pre)
     have hun : (r.s.slot r.ac).1.state = .unwritten := by simpa using c2
     obtain ⟨hok, -, hrsp, h12, hbp, hrdi, -⟩ := ok_KO_grow
     have h15 := ok_KO_grow15.1
-    exact evGrow (obs_over_unw hown hun) (by rw [hfst, hun]; decide) hm hpc hok hrsp h12 hbp
+    exact evGrow (obs_over_unw hown hun) (by rw [hfst, hun]; decide) hm hc.1 hpc hok hrsp h12 hbp
       h15 hrdi
   · -- written, `a` below the first own range: 6287
     obtain ⟨hm, hc, hpc⟩ := hl
@@ -605,7 +616,7 @@ theorem from_KO (Y : r.Run ρ) (hp : Placed code k) (P : r.Pre)
     obtain ⟨-, hok, -, -, -, -, hrsp, h12, hbp, hrdi⟩ := ok_KO_grow
     have h15 := ok_KO_grow15.2
     exact evGrow (obs_over_out hown hlk (notInRange_below rfl c1)) (by rw [hfst, hlk]; decide)
-      hm hpc hok hrsp h12 hbp h15 hrdi
+      hm hc.1 hpc hok hrsp h12 hbp h15 hrdi
   · -- linked, past the next segment's first frame: the event
     obtain ⟨hm, hc, hpc⟩ := hl
     have c1 : (cPast 58 (.load 1 244 4)).eval E = true := hc.2.1
@@ -625,7 +636,7 @@ theorem from_KO (Y : r.Run ρ) (hp : Placed code k) (P : r.Pre)
     obtain ⟨-, hok, -, -, -, -, hrsp, h12, hbp, hrdi⟩ := ok_KO_grow
     have h15 := ok_KO_grow15.2
     exact evGrow (obs_over_out hown hlk (notInRange_past rfl c1)) (by rw [hfst, hlk]; decide)
-      hm hpc hok hrsp h12 hbp h15 hrdi
+      hm hc.1 hpc hok hrsp h12 hbp h15 hrdi
   · -- linked inside the next segment's first frame: given up on
     obtain ⟨hm, hc, hpc⟩ := hl
     have c0 : (cPast 58 (.load 1 244 4)).eval E = false := hc.1
@@ -644,7 +655,7 @@ theorem from_KO (Y : r.Run ρ) (hp : Placed code k) (P : r.Pre)
 stores and the tag's test (`entry_spec`), then `observe(c)` from `C0`. -/
 theorem obsC_spec (hR : ρ.Ok) (hFu : ρ.Full) {c : OpCtx} (hIn : HIn ρ c.toHCtx) (hp : Placed code k) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
-      c.rt c.S) : ObsCSpec ρ k c := by
+      c.rt c.S) (hroom : Room ρ c.s 2 1) : ObsCSpec ρ k c := by
   intro aa ab ac m H hF haa hab hac hBP hfit
   refine Eventually.bindR (entry_spec hR hIn hp H hF haa hab hac hBP hfit) fun st ⟨hpc, hOA⟩ ↦ ?_
   obtain ⟨d, pc⟩ := st
@@ -652,7 +663,7 @@ theorem obsC_spec (hR : ρ.Ok) (hFu : ρ.Full) {c : OpCtx} (hIn : HIn ρ c.toHCt
   subst hpc
   let r : PC := ⟨c, aa, ab, ac, c.s, d⟩
   have P : r.Pre := ⟨H, hF, hOA⟩
-  have Y : r.Run ρ := ⟨hR, hFu, hIn, .refl _⟩
+  have Y : r.Run ρ := ⟨hR, hFu, hIn, .refl _, hroom⟩
   have hA := PC.entry_at (k := k) P (Q := QC0 r) ⟨PC.gC0_gh P, hOA.toMulMid⟩
   exact from_C0 Y hp P hO hA (from_P2 Y hp P) (from_KO Y hp P hG)
 

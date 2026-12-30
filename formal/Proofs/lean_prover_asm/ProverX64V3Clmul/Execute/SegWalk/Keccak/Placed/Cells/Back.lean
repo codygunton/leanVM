@@ -335,7 +335,7 @@ theorem KOk.cut (K : KOk ρ k q) {B : Cut2} {more : List (Nat × Nat)} (hrs : B.
     exact ⟨K.under.ok.got _ "free" free_mem (by decide) _ (inRange_off0 hi), fun h ↦ absurd hro.2 h⟩
   | j + 1 =>
     obtain ⟨T, hT, σ1, h1, tb1, hk', M, -, -⟩ := hm p (List.mem_of_getElem? (by simpa using hp))
-    exact (M.has_temp (M.under K.placed K.readsOff) hT i hi).imp_right fun h _ ↦ h
+    exact (M.has_temp (M.under K.placed K.readsOff K.under.hin.room) hT i hi).imp_right fun h _ ↦ h
 
 /-- `KOk.cut` where the only temporary block is the cells'. -/
 theorem KOk.cut47 (K : KOk ρ k q) {B : Cut2} (hrs : B.rs = rs0 ++ [(28, 8), (47, 16)]) (hro : 2 ∈ B.ro ∧ 3 ∈ B.ro)
@@ -351,7 +351,7 @@ theorem fr_run (K : KOk ρ k q) {g : Nat → BitVec 64} {st : MachineState}
   obtain ⟨hg, -, h28, h47, hlt, eb, hErr, S0⟩ := hA.p
   refine K.under.walk hA (K.cut47 rfl (by decide) hg h28 List.mem_cons_self S0) wF ⟨rfl, trivial⟩ ⟨fun st1 hl ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hl
-  refine (free_call (q := q) K.placed K.readsOff K.op K.callees.budget K.loc (A := frCut) (B := errCut) (more := [])
+  refine (free_call (q := q) K.placed K.readsOff K.under.hin.room K.op K.callees.budget K.loc (A := frCut) (B := errCut) (more := [])
     rfl rfl hA h28 rfl h47 S0 hm hpc rfl chk_f (fun x hx ↦ hx)
     (pre_reg chk_f (by simp)) (pre_reg chk_f (by simp)) rfl (Q' := QX q)
     fun st2 S2 ↦ ?_).monoR fun st2 h ↦ ?_
@@ -615,7 +615,7 @@ theorem c2_run (K : KOk ρ k q) {n : Nat} (hn : n = placedCells q.cc) {c : SBool
     rw [hm.regs .rdi _ (pre_reg (v := .lit (16 * placedCells q.cc)) hck (by simp))]
     exact toNat_ofNat_lt (Nat.lt_of_le_of_lt (show 16 * placedCells q.cc ≤ 48 by omega)
       (by decide))
-  refine (malloc_call (q := q) K.placed K.readsOff K.op K.callees.budget K.loc (A := c2 (placedCells q.cc))
+  refine (malloc_call (q := q) K.placed K.readsOff K.under.hin.room K.op K.callees.budget K.loc (A := c2 (placedCells q.cc))
     (B := mret2 (placedCells q.cc)) (more := [(47, 16)]) rfl rfl hA h28
     (fun p hp ↦ by rw [List.mem_singleton.1 hp]; exact List.mem_singleton_self _)
     (h4_47 hrs hg (List.mem_singleton_self _)) S0' hm hpc rfl hck (fun x hx ↦ hx)

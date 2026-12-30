@@ -72,12 +72,12 @@ theorem nf'S_eval [Kraken.Labels] {env : Env} {nf size : Nat}
   omega
 
 /-- **From `join2`**: the put, then `next_free + size` at `524(%rsp)`, at the next hint
-(`HandlerNext` with `s1.put (fp + ptr) (ofK w)`, `NextFreeAt`), or a stop entry. -/
+(`HandlerNext` with `s1.put (fp + ptr) (ofK w)`, `NextFreeAt`), or a stop entry. The lists of `s1` have room. -/
 theorem join2_next (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadE ρ c.rt c.S) (H : PathPre c ptr size nf) {s1 : SegMem GPow}
     {w : K} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 8 (Out c) NoH join2 (PJ c ptr size nf s1 w) g st) :
+    (hA : At2 k c.m0 8 (Out c) NoH join2 (PJ c ptr size nf s1 w) g st) (hroom : Room ρ s1 1 1) :
     Eventually ρ.tr (fun st' ↦ (st'.pc = Host.addrOf (k + 250) ∧
       HandlerNext c (fw c) kept (s1.put (c.fp + ptr) (ofK w)) st'.data ∧
       NextFreeAt c (nf + size) st'.data) ∨ ρ.Stp st') st := by
@@ -104,7 +104,7 @@ theorem join2_next (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
       (nf'S_eval hg.nf hg.size (by unfold maxCells at hnl; omega))
       (by unfold maxCells at hnl; omega)
     rwa [hb0, FrameAddress.sub8_add _ _ (by decide)] at this
-  have hst := (Put.put_next (nf' := nf + size) (hp.at H.sites hs hsr) hO hG hSp H.toHFrame hs hsr.1 hr hdf E1
+  have hst := (Put.put_next (nf' := nf + size) (hp.at H.sites hs hsr hroom) hO hG hSp H.toHFrame hs hsr.1 hr hdf E1
     (cell := c.fp + ptr) (v := ofK w) (by unfold maxCells at hpl; omega)
     ((hA.m.regs .rbx _ rfl).trans (cellS_eval hg.fp hg.ptr hfp hpt))
     ((hA.m.regs .r14 _ rfl).trans h27) rfl rfl

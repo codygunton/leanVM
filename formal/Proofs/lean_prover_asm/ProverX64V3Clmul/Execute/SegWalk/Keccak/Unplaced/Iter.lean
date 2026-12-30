@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Uses
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Reads.Iter
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Counts
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Unplaced.Bump
@@ -349,7 +350,7 @@ theorem tag_leaf (hrc : r.c = c) {g : Nat → BitVec 64} {st st' : MachineState}
 cell past `2^28` to the error exit 10166; or a stop entry. -/
 theorem iter_ok (hp : KOn ρ k c la) (Cl : SegKeccakCallees ρ c.rt c.S) (hOF : OfFrame c la hk ks) :
     IterOk ρ k c la hk ks := by
-  intro mo tail b8 cap out x flags lanes w s base hpl P sd hfit hnb j hj st Hd
+  intro mo tail b8 cap out x flags lanes w s base hpl P sd hfit hnb hrm j hj st Hd
   set sj := wrun base (outW (keccakF1600 lanes) flags.outOdd) s j with hsj
   have H0 := P.toOpPre
   have hw13 := (written_le hpl).2
@@ -357,19 +358,23 @@ theorem iter_ok (hp : KOn ρ k c la) (Cl : SegKeccakCallees ρ c.rt c.S) (hOF : 
   have hroom := Hd.room
   have hmc : maxCells = 268435456 := rfl
   obtain ⟨σ1, h1, tb1, hk', A⟩ := Placed.PAt.ofMidL P Hd.mid
-  have hU1 := hp.later P.readsOff A.step A.ranges
+  have hbj : base + j ≤ maxCells := by omega
+  have hrj : Room ρ sj 1 1 :=
+    (hrm.mono le_rfl (by omega : 1 + j ≤ 14)).uses (n := 1) (k := 0) (r := 1) (j := j) (wrun_uses s _ hbj)
+  have hU1 := hp.later P.readsOff A.step A.ranges hrj
   refine (put_run Cl hOF hpl hj Hd (midW_of A) hU1 (paged_X sd rfl Hd.mid.own)).bindR
     fun st1 h ↦ ?_
   rcases h with ⟨hlt, ⟨g, hE⟩ | hS⟩ | ⟨hge, hL⟩
   rotate_left
   · exact .done _ (.inr (.inr (.inr hS)))
-  · exact (err_goal hp Cl.errNew P hpl hj (by omega) hge hL).monoR fun _ h ↦ .inr h
+  · exact (err_goal hp Cl.errNew P hpl hj (by omega) hge hrj hL).monoR fun _ h ↦ .inr h
   -- `put` done: `PAt`, the bump's entry
   obtain ⟨σ2, h2, tb2, M1, BW1, r13, rbp, rbx, hc1⟩ :=
     exit_facts A rfl (by rw [hmc] at hlt; omega) hw13 hE
   set r := rc c (sj.put (base + j) (outW (keccakF1600 lanes) flags.outOdd j)) st1.data σ2 h2 tb2
     with hr
   have hU2 : Under ρ k r.ctx := hp.later P.readsOff M1.step M1.ranges
+    ((hrm.mono le_rfl (by omega : 1 + j ≤ 14)).uses (n := 1) (k := 0) (r := 1) (j := j) (wput_uses s _ hlt _))
   have Loc : r.Loc := loc_of H0 P.frameW M1
   have B : r.BLoc (base + j) :=
     ⟨Loc, hlt, fit_next hfit j _, by

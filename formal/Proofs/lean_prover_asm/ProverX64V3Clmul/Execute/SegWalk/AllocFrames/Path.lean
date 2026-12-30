@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.AllocFrames.Obs
 public import ProverX64V3Clmul.Execute.SegWalk.AllocArm.Path
 public import ProverX64V3Clmul.Execute.SegWalk.GLog.AllocFrames.Spec
 public import ProverX64V3Clmul.Execute.SegWalk.Callee.CacheInsert.Contract
+import ProverX64V3Clmul.Execute.SegWalk.ModelUses
 import Mathlib.Tactic.IntervalCases
 import ProverAsm.Heavy
 
@@ -485,7 +486,7 @@ theorem to_obs (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S) (hO : OverE ρ 
 `x · start_inverse` `0`, `NotAGPower(0)` to 9807; else `g_log_below`'s copy on the span, then
 `OutOfMemory` past 32 bits to 9580 or `size · e + tail` and the allocation path
 (`Alloc.path_spec`); no logarithm, `NotAGPower` to 9580; or a stop entry. -/
-theorem obs_end (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S)
+theorem obs_end (hp : On ρ k c) (hroom : Room ρ c.s 2 1) (hE : ExecErrorNewE ρ c.rt c.S)
     (hI : CacheInsertE ρ c.rt c.S) (hcs : CacheSound c.s) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadE ρ c.rt c.S) (hF : FindE ρ c.rt c.S) (H : Pre c nf) (hh : FramesAt c.m0.dmem c.q ptr size stop si tail)
@@ -517,12 +518,14 @@ theorem obs_end (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S)
   have hsr1 : SegMem.SameRanges c.s (GetKit.so (X c ptr size stop si tail)) := SegMem.observe_ranges _ _
   have hcs1 : CacheSound (GetKit.so (X c ptr size stop si tail)) := hcs.core (SegMem.observe_core _ _)
   have hown1 := hsr1.1
+  have hroom1 : Room ρ (GetKit.so (X c ptr size stop si tail)) 1 1 :=
+    hroom.uses (n := 1) (k := 1) (r := 1) (j := 0) (ProverAsm.Model.Segments.Uses.observe c.s (c.fp + stop))
   have hrows1 : (GetKit.so (X c ptr size stop si tail)).seg.rows = c.s.seg.rows :=
     (Arith.Back.keeps_observe c.s (c.fp + stop)).2
   have HZ : HFrame (c.at σ1 h1 (GetKit.so (X c ptr size stop si tail)) tb1 d) :=
     HFrame.at HF hs1 hr1 hdf hown1
   have HI1 := HZ.on.held.inv
-  have hpZ1 := hp.at H.sites hs1 hsr1
+  have hpZ1 := hp.at H.sites hs1 hsr1 hroom1
   have hDl := (df_copy HF).2
   have hloc := AllocDyn.locals_keep HF (B := DF c) E1.keep (fun j hj ↦ hDl j (by omega)) H.locals
   have L2 := AllocDyn.locals2_keep HF (B := DF c) E1.keep (fun j hj ↦ hDl j (by omega)) H.locals2
@@ -685,7 +688,7 @@ theorem obs_end (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S)
       (hm1.regs .rbx _ hrbx1).trans (Arith.Put.u32v_eval (hoP.field 1 (by simp [fsP, fs])) hsz)
     have hptr1 : WordAt d1.dmem (c.R + 48#64) 4 ptr := hptrW.of_agree fun i _ ↦ hsame _
     have htail1 : WordAt d1.dmem (c.R + 24#64) 4 tail := htailW.of_agree fun i _ ↦ hsame _
-    refine (GLog.AllocFrames.spec hp.code hp.ok hp.full (hp.at H.sites hs1d hsr1).hin hF hI hcs1 HZ2 ⟨hloc1.seg, hloc1.cache, HZ2.on.held.full.g⟩
+    refine (GLog.AllocFrames.spec hp.code hp.ok hp.full (hp.at H.sites hs1d hsr1 hroom1).hin hF hI hcs1 HZ2 ⟨hloc1.seg, hloc1.cache, HZ2.on.held.full.g⟩
       (x := v.c0 * si) hx).bindR fun st2 h2 ↦ ?_
     rcases st2 with ⟨d2, pc2⟩
     rcases h2 with ⟨hpc2, e, s', hgl, hres, hend⟩ | ⟨hpc2, hnone, hend⟩ | h2
@@ -697,6 +700,10 @@ theorem obs_end (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S)
         rw [hgl] at this
         exact hsr1.trans this
       have hown2 := hsr2.1
+      have hroom2 : Room ρ s' 1 1 := by
+        have := hroom1.uses (n := 1) (k := 0) (r := 1) (j := 0) (gLogBelow_uses (GetKit.so (X c ptr size stop si tail)) (v.c0 * si) maxCells)
+        rw [hgl] at this
+        exact this
       have hcs2 : CacheSound s' := by
         have := hcs1.gLogBelow HI1 (v.c0 * si) (b := maxCells) (by unfold ProverAsm.Model.Hints.maxIndex maxCells; decide)
         rw [hgl] at this
@@ -709,7 +716,7 @@ theorem obs_end (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S)
       obtain ⟨σ2, h2, tb2, hs12, PC, L2', hr2, hsaved, hkeep, hk⟩ :=
         AllocDyn.after_copy H hs1d hown1 (df_copy HF).1 (df_copy HF).2 E1'
           (cp := GLog.allocFrames) (fun _ _ h ↦ h) (by simp [GLog.allocFrames]) hend hown2
-      have hpZ := hp.at H.sites hs12 hsr2
+      have hpZ := hp.at H.sites hs12 hsr2 hroom2
       obtain rfl : pc2 = _ := hpc2
       have hrbp2 : reg d2 .rbp = BitVec.ofNat 64 e := hres
       have hrbx2 : reg d2 .rbx = BitVec.ofNat 64 size :=
@@ -811,7 +818,7 @@ theorem obs_end (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S)
         have hfr3 : AllocKit.framesE c.s c.fp nf ptr size stop si tail =
             AllocKit.allocE s' c.fp nf ptr (size * e + tail) := by
           rw [hfr2, ite_eq_left_of_eq_true _ _ (eq_true hc)]
-        refine (Alloc.path_spec (c := c.at σ2 h2 s' tb2 d3) (hp.at H.sites hs13 hsr2) hE hI hcs2 hO hG hSp PP).monoR
+        refine (Alloc.path_spec (c := c.at σ2 h2 s' tb2 d3) (hp.at H.sites hs13 hsr2 hroom2) hE hI hcs2 hO hG hSp PP).monoR
           fun st4 h4 ↦ ?_
         rcases h4 with ⟨hpc4, hfp, hnf, hN, hNF⟩ | ⟨hpc4, hfp, hEO⟩ | ⟨hpc4, hfp, hnf, hEO⟩ | h4
         · refine .inl ⟨hpc4, nf + (size * e + tail), _, ?_, HandlerNext.of_step HF hs13 hr3 hown2
@@ -851,6 +858,10 @@ theorem obs_end (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S)
         rw [hq] at this
         exact hsr1.trans this
       have hown2 := hsr2.1
+      have hroom2 : Room ρ s2 1 1 := by
+        have := hroom1.uses (n := 1) (k := 0) (r := 1) (j := 0) (gLogBelow_uses (GetKit.so (X c ptr size stop si tail)) (v.c0 * si) maxCells)
+        rw [hq] at this
+        exact this
       have hrows2 : s2.seg.rows = c.s.seg.rows := by
         have := gLogBelow_rows (GetKit.so (X c ptr size stop si tail)) (v.c0 * si) maxCells
         rw [hq] at this
@@ -858,7 +869,7 @@ theorem obs_end (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S)
       obtain ⟨σ2, h2, tb2, hs12, PC, L2', hr2, hsaved, hkeep, -⟩ :=
         AllocDyn.after_copy H hs1d hown1 (df_copy HF).1 (df_copy HF).2 E1'
           (cp := GLog.allocFrames) (fun _ _ h ↦ h) (by simp [GLog.allocFrames]) hend hown2
-      have hpZ := hp.at H.sites hs12 hsr2
+      have hpZ := hp.at H.sites hs12 hsr2 hroom2
       obtain rfl : pc2 = _ := hpc2
       have hM := AllocDyn.rs_at (k := k) (ptr := 0) (size := 0) PC.toHFrame PC.locals L2'
         (B := miss) rfl rfl rfl rfl rfl rfl rfl rfl
@@ -883,13 +894,13 @@ theorem obs_end (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S)
     · exact .done _ (.inr (.inr h2))
 
 /-- **`AllocFrames`' contract** (`AllocKit.FramesSpec`). -/
-theorem frames_spec (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S)
+theorem frames_spec (hp : On ρ k c) (hroom : Room ρ c.s 2 1) (hE : ExecErrorNewE ρ c.rt c.S)
     (hI : CacheInsertE ρ c.rt c.S) (hcs : CacheSound c.s) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadE ρ c.rt c.S) (hF : FindE ρ c.rt c.S) (H : Pre c nf) (hh : FramesAt c.m0.dmem c.q ptr size stop si tail) :
     AllocKit.FramesSpec ρ k c ptr size stop nf si tail :=
   (to_obs hp hE hO hG H hh).bindR fun _ h ↦ h.elim (fun h ↦ .done _ h)
-    fun ⟨hlt, hA⟩ ↦ obs_end hp hE hI hcs hO hG hSp hF H hh hlt hA
+    fun ⟨hlt, hA⟩ ↦ obs_end hp hroom hE hI hcs hO hG hSp hF H hh hlt hA
 
 #guard_axioms frames_spec
 

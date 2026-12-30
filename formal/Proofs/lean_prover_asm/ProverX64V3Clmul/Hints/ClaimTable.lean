@@ -94,6 +94,18 @@ theorem ok (h : ClaimTable F S0 R W Z m d) : (onceCfg (tableCellZ Z) F rt S0 tb 
 theorem run (h : ClaimTable F S0 R W Z m d) (hS : rt.budget ≤ S) : TableRun (onceCfg (tableCellZ Z) F rt S0 tb R W m) (cellView Z) S :=
   table_once h.cell h.not_hole h.shared_const hS
 
+/-- **The claim's run with its stop set `P` named**: any set that contains the failed allocations. -/
+theorem okAt (h : ClaimTable F S0 R W Z m d) {P : MachineState → Prop} (hP : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → P st) :
+    ({ onceCfg (tableCellZ Z) F rt S0 tb R W m with Stp := P } : RunCfg).Ok := h.ok.stopAt fun st h1 h2 ↦ hP st ⟨h1, h2⟩
+
+/-- The moves at `TABLE`'s `Once` word do not depend on the stop set. -/
+theorem runAt (h : ClaimTable F S0 R W Z m d) (hS : rt.budget ≤ S) (P : MachineState → Prop) :
+    TableRun ({ onceCfg (tableCellZ Z) F rt S0 tb R W m with Stp := P } : RunCfg) (cellView Z) S :=
+  have r := h.run (tb := tb) hS
+  ⟨r.new_sub, r.unseen_keep, r.seen_keep, r.rd, r.load, fun hcl _ _ H hstk ↦
+    (r.call hcl ⟨H.rt, H.df, H.align, H.tab, H.rdi, H.rsi, H.rdx, H.data, H.slot, H.top, H.frame, H.frameGot, H.consts, H.constsOff, H.tabOff, H.vt, H.vtOff, H.off, H.rd⟩
+      hstk).monoR fun _ h ↦ h.imp_left fun ⟨a, b, σ', x, O⟩ ↦ ⟨a, b, σ', x, ⟨O.df, O.rt, O.slot, O.tab, O.fresh, O.swap, O.handed, O.hole⟩⟩⟩
+
 /-- **The ghost run's first state** of the claim from its entry `st` (`once_start`): the shared blocks live, `TABLE` not yet built. -/
 theorem start (rt : Runtime) {st : MachineState} (h : ClaimTable F S0 R W Z m st.data.dmem)
     (hgot : ∀ l ∈ runtimeSyms, WordAt st.data.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat ∧ NoWrap (gotAddr l) 8)

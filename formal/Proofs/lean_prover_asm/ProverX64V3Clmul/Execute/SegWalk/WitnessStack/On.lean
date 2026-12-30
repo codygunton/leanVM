@@ -27,6 +27,8 @@ open ProverAsm.Model.Execute (Run)
 /-- **A witness hint's context under the run `ρ`** (see the module's docstring). -/
 structure WOn [Host] (ρ : RunCfg) (k : Nat) (c : HCtx) (rd : BitVec 64 → Prop) (sp : BitVec 64) : Prop extends On ρ k c where
   shared : Reads ρ rd
+  /-- The popped stream's name is short, if the run needs it. -/
+  name : AnyStop ρ ∨ NameFew c.m0.dmem (blk sp c.sid)
   /-- The popped stream lies in a live block of the loop, none of the segment's. -/
   stream : ∃ b ∈ c.σ.live, b ∉ c.h.blocks ∧ ∀ q, InRange (blk sp c.sid) 40 q → InRange b.1 b.2 q
   sitesOff : ∃ P, SitesFoot c P ∧ ∀ p, P p → ¬ InRange (blk sp c.sid) 40 p
@@ -109,18 +111,19 @@ theorem _root_.ProverX64V3Clmul.Execute.SegWalk.SitesFoot.at (H : HFrame c) {P :
     rw [hkeep p hp]; exact hP.mapped p hp
   · rw [W_at (c := c) (hr.trans H.rsp.symm)]; exact hP.w p hp
 
-/-- **The handler at a later machine**, a step from its entry that may also write bytes off the program's sites. -/
+/-- **The handler at a later machine**, a step from its entry that may also write bytes off the program's sites, with room in its lists. -/
 theorem _root_.ProverX64V3Clmul.Execute.SegWalk.On.atW (h : On ρ k c) {P : BitVec 64 → Prop} (hP : SitesFoot c P) {W : BitVec 64 → Prop} (hW : ∀ p, P p → ¬ W p) {S : Nat}
     {σ' : RtState} {h' : SegHdrs} {s' : SegMem GPow} {tb' : Option GPowHdr} {m : MachineData}
-    (hs : SegStep c.rt S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb W σ' h' s' tb' c.m0 m) (hr : SegMem.SameRanges c.s s') : On ρ k (c.at σ' h' s' tb' m) where
+    (hs : SegStep c.rt S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb W σ' h' s' tb' c.m0 m) (hr : SegMem.SameRanges c.s s')
+    (hroom : Room ρ s' 1 1) : On ρ k (c.at σ' h' s' tb' m) where
   code := h.code
   ok := h.ok
   full := h.full
   hint := h.hint
-  hin := h.hin.next rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl hs.g hr.1 hr.reads hs.empty fun d hd q hq ↦
+  hin := h.hin.next rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl hs.g hr.1 hr.reads hs.empty (fun d hd q hq ↦
     sitesFoot_of_agree (fun q hq ↦ by
       have hp := hP.foot _ (fun _ _ ↦ rfl) q hq
-      exact (hd q fun hin ↦ hP.w q hp (.inr hin)).trans (hP.step hW hs hp)) hq
+      exact (hd q fun hin ↦ hP.w q hp (.inr hin)).trans (hP.step hW hs hp)) hq) hroom
 
 end
 

@@ -122,12 +122,38 @@ theorem backRun_put (h : (s.observe ac).1.state = .written)
     simp only [hA, Bool.false_eq_true, ↓reduceIte, reduceIte] at h0 ⊢ <;> split <;> rename_i hz <;>
     first | exact absurd hz h0 | exact put_run _ _ _
 
+/-- **The back-solve uses five looks**: at most five events that are no store. -/
+theorem backRun_uses {isXor : Bool} {s1 : SegMem GPow} (haa : aa < maxCells) (hab : ab < maxCells) (h : backRun isXor aa ab ac s = .ok ((), s1)) :
+    ProverAsm.Model.Segments.Uses 5 0 s s1 := by
+  cases isXor with
+  | true =>
+    have h : (Except.ok ((), s) : Except Fault (Unit × SegMem GPow)) = .ok ((), s1) := h
+    obtain rfl : _ = s1 := (Prod.mk.inj (Except.ok.inj h)).2
+    exact (ProverAsm.Model.Segments.Uses.refl s).mono (by decide) (Nat.le_refl _)
+  | false =>
+    have u1 := ProverAsm.Model.Segments.Uses.observe s ac
+    have u2 := (u1.trans (.observe _ aa)).trans (.observe _ ab)
+    by_cases hw : (s.observe ac).1.state = .written
+    · by_cases heq : hasA (s.observe ac).2 aa = hasB (s.observe ac).2 aa ab
+      · rw [backRun_same hw heq] at h
+        obtain rfl : _ = s1 := (Prod.mk.inj (Except.ok.inj h)).2
+        exact u2.mono (by decide) (Nat.le_refl _)
+      · by_cases h0 : ((obsAB (s.observe ac).2 aa ab).observe (cellK (hasA (s.observe ac).2 aa) aa ab)).1.word = 0
+        · rw [backRun_zero hw heq h0] at h
+          exact absurd h (by simp)
+        · rw [backRun_put hw heq h0] at h
+          obtain rfl : _ = s1 := (Prod.mk.inj (Except.ok.inj h)).2
+          exact ((u2.trans (.observe _ _)).trans (.observe _ ac)).trans (.put _ (by unfold cellT; split <;> assumption) _)
+    · rw [backRun_unwritten hw] at h
+      obtain rfl : _ = s1 := (Prod.mk.inj (Except.ok.inj h)).2
+      exact u1.mono (by decide) (Nat.le_refl _)
+
 variable [Host] {ρ : RunCfg} {k : Nat} {c : OpCtx}
 
 /-- **`back`'s contract for `MUL` from its pieces'.** -/
 theorem back_mul_of_pieces (hA : ObsCSpec ρ k c) (hB : ObsABSpec ρ k c) (hG : GetSpec ρ k c)
     (hI : InvSpec ρ k c) (hP : PutBSpec ρ k c) (hZ : ZeroSpec ρ k c) : BackSpec ρ k c false := by
-  intro aa ab ac m H hF haa hab hac hBP hfit
+  intro aa ab ac m H hF haa hab hac hBP hfit hroom
   refine Eventually.bindR (hA aa ab ac m H hF haa hab hac hBP hfit) fun st h ↦ ?_
   obtain ⟨d, pc⟩ := st
   rcases h with ⟨hpc1, hnw, hRP⟩ | ⟨hpc1, hw, hOA⟩ | hs
@@ -140,7 +166,9 @@ theorem back_mul_of_pieces (hA : ObsCSpec ρ k c) (hB : ObsABSpec ρ k c) (hG : 
       · exact ⟨6275, .inl ⟨rfl, h2⟩, h1⟩
       · exact ⟨6287, .inr ⟨rfl, h2⟩, h1⟩
     subst hpcE
-    refine Eventually.bindR (hB aa ab ac _ d e H hF (SegMem.observe_ranges _ _) hOA he) fun st h ↦ ?_
+    have r1 := hroom.uses (n := 5) (k := 1) (r := 4) (j := 0) (.observe c.s ac)
+    have r2 := (r1.uses (n := 4) (k := 1) (r := 4) (j := 0) (.observe _ aa)).uses (n := 3) (k := 1) (r := 4) (j := 0) (.observe _ ab)
+    refine Eventually.bindR (hB aa ab ac _ d e H hF (SegMem.observe_ranges _ _) (r1.mono (by decide) (by decide)) hOA he) fun st h ↦ ?_
     obtain ⟨d2, pc2⟩ := st
     rcases h with ⟨hpc2, heq, hRP⟩ | ⟨hpc2, hne, hKP⟩ | hs
     · exact .done _ (.inl ⟨hpc2, _, backRun_same hw heq, hRP⟩)
@@ -148,13 +176,13 @@ theorem back_mul_of_pieces (hA : ObsCSpec ρ k c) (hB : ObsABSpec ρ k c) (hG : 
       dsimp only at hpc2
       subst hpc2
       have hs2 : SegMem.SameRanges c.s (obsAB (c.s.observe ac).2 aa ab) := ((SegMem.observe_ranges _ _).trans (SegMem.observe_ranges _ _)).trans (SegMem.observe_ranges _ _)
-      refine Eventually.bindR (hG aa ab ac _ _ d2 H hF hs2 hKP) fun st h ↦ ?_
+      refine Eventually.bindR (hG aa ab ac _ _ d2 H hF hs2 (r2.mono (by decide) (by decide)) hKP) fun st h ↦ ?_
       obtain ⟨d3, pc3⟩ := st
       rcases h with ⟨hpc3, h0, hZP⟩ | ⟨hpc3, h0, hIP⟩ | hs
       · -- `k`'s word zero
         dsimp only at hpc3
         subst hpc3
-        refine (hZ ac _ d3 H hF (hs2.trans (SegMem.observe_ranges _ _)) hZP).monoR fun st h ↦ ?_
+        refine (hZ ac _ d3 H hF (hs2.trans (SegMem.observe_ranges _ _)) ((r2.uses (n := 2) (k := 1) (r := 4) (j := 0) (.observe _ _)).mono (by decide) (by decide)) hZP).monoR fun st h ↦ ?_
         rcases h with ⟨hpc4, hE⟩ | hs
         · exact .inr (.inl ⟨hpc4, .backSolveThroughZero, backRun_zero hw hne h0, hE⟩)
         · exact .inr (.inr hs)
@@ -166,7 +194,8 @@ theorem back_mul_of_pieces (hA : ObsCSpec ρ k c) (hB : ObsABSpec ρ k c) (hG : 
         rcases h with ⟨hpc4, hPP⟩ | hs
         · dsimp only at hpc4
           subst hpc4
-          refine (hP aa ab ac _ _ _ d4 H hF ((hs2.trans (SegMem.observe_ranges _ _)).trans (SegMem.observe_ranges _ _)) hPP).monoR fun st h ↦ ?_
+          refine (hP aa ab ac _ _ _ d4 H hF ((hs2.trans (SegMem.observe_ranges _ _)).trans (SegMem.observe_ranges _ _))
+            (((r2.uses (n := 2) (k := 1) (r := 4) (j := 0) (.observe _ _)).uses (n := 1) (k := 1) (r := 4) (j := 0) (.observe _ _)).mono (by decide) (by decide)) hPP).monoR fun st h ↦ ?_
           rcases h with ⟨hpc5, hRP⟩ | hs
           · exact .inl ⟨hpc5, _, backRun_put hw hne h0, hRP⟩
           · exact .inr (.inr hs)

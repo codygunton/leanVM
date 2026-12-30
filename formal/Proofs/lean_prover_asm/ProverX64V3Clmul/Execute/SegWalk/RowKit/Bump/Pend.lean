@@ -205,13 +205,14 @@ theorem over_pend (B : r.BLoc c) {o : Nat} {fl : List (Nat × Nat × Nat)}
 
 /-- **The overlay cell's cut to the pending count's room**, the pending counts full: the overlay
 cell's count raised (spilled to the frame's `o`), then `grow_one<(u8, u32)>`, or a stop entry in
-it. -/
+it. `hc`: the leaf's test (length = capacity). -/
 theorem over_grow {E : RunCfg} (hF : E.Full) (hI : HIn E r.ctx) (B : r.BLoc c) {o : Nat} {fl : List (Nat × Nat × Nat)}
     (hG : GrowOneE E Arith.Reads.RC.pendGrowLabel 8 4 r.c.rt r.c.S)
     (hrspA : (overOf D io regs ws ret).S.reg .rsp = some (.ptr 0 8))
     {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : r.At k (overOf D io regs ws ret) (r.qOver c) g st) {S : SState}
     (hm : Match ((overOf D io regs ws ret).envAt k g st.data) S st1.data)
+    (hc : CondsOk ((overOf D io regs ws ret).envAt k g st.data) [((SBool.cmp .eq .W64 (.load 1 64 8) (.load 1 48 8)).not, false)])
     (hpc : Stop.Ok ((overOf D io regs ws ret).envAt k g st.data) k st1
       (.call Arith.Reads.RC.pendGrowLabel ip))
     (hcall : callOk2 σPend [] [] (overOf D io regs ws ret) (pendOf D ip regsp wsp) 3 S
@@ -243,7 +244,15 @@ theorem over_grow {E : RunCfg} (hF : E.Full) (hI : HIn E r.ctx) (B : r.BLoc c) {
     rw [hreg]; rfl
   have H1 := count_over B hA hS hi hf hkey h23 hown hm hwl (limOverAt_cls0 ho hfl) hw hvc
   obtain ⟨eo, eg⟩ := sC_own_g r.s c
-  obtain ⟨l1, l2, -, -⟩ := over_loads hA hS
+  obtain ⟨l1, l2, l3, lle⟩ := over_loads hA hS
+  have hfull : hc'.x.pending.cap.toNat = r.s.seg.pending.size := by
+    have hcond := hc.1
+    simp only [SBool.eval] at hcond
+    rw [l1, l3, eq64 (by omega) (by have := hc'.x.pending.cap.isLt; omega)] at hcond
+    simp only [Bool.not_eq_eq_eq_not, Bool.not_false, decide_eq_true_eq] at hcond
+    rw [← hcond, (sC_pending r.s c).1]
+  have hfit : AnyStop E ∨ ProverX64V3Clmul.Runtime.GrowFits 8 hc'.x.pending := hI.room.imp_right fun h ↦
+    h.counts_growFits (by decide) (show _ ≤ r.s.seg.fixups.size + r.s.seg.pending.size + 1 by rw [hfull]; omega)
   have hnw3 : NoWrap (g 23) 32 := hA.wf.noWrap 3 _ _ h3
   have hnwS : NoWrap r.c.sa 272 := hS.step.held.disj.1 _ List.mem_cons_self
   have hrdi1 : reg st1.data .rdi = r.c.sa + BitVec.ofNat 64 SegVec.pending.off := by
@@ -268,7 +277,7 @@ theorem over_grow {E : RunCfg} (hF : E.Full) (hI : HIn E r.ctx) (B : r.BLoc c) {
       exact over_segW hS hi hf (by rw [← h23, inRange_toNat hnw3]; dsimp only at hlo hhi; omega))
     eo eg H1 rfl (fun _ h ↦ h)
     (fun m hm' ↦ growVec_seg .pending hG σc r.c.sa _ (sC r.s c) r.c.pg r.c.pgt r.c.ga r.c.n
-      r.c.gh tbc m hm') (fun h hr ↦ ⟨⟨h, hrdi1⟩, hI.growIn hnwS hr .pending hrdi1 h.toSegOn (eg.trans hS.step.g)⟩) rfl
+      r.c.gh tbc m hm') (fun h hr ↦ ⟨⟨h, hrdi1⟩, hI.growIn hnwS hr .pending hrdi1 h.toSegOn (eg.trans hS.step.g) hfit⟩) rfl
     (fun a ha ↦ ⟨(1, 0, 272), by simp [climOverGrow], r.c.sa, 272, h1,
       by have := (inRange_toNat hnwS).1 ha; dsimp only; omega,
       by have := (inRange_toNat hnwS).1 ha; dsimp only; omega⟩)

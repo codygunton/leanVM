@@ -108,8 +108,8 @@ end eval
 variable [Host] {ρ : RunCfg} {k : Nat} {r : RC} {a : Nat}
 
 /-- **The bytes of a row piece of the handler are the run's.** -/
-theorem _root_.ProverX64V3Clmul.Execute.SegWalk.Under.rc (h : Under ρ k r.c.toHCtx) (P : r.Pre) (hr : SegMem.SameRanges r.c.s r.s) : Under ρ k r.ctx :=
-  ⟨h.code, h.ok, h.full, P.hin h.hin hr⟩
+theorem _root_.ProverX64V3Clmul.Execute.SegWalk.Under.rc (h : Under ρ k r.c.toHCtx) (P : r.Pre) (hr : SegMem.SameRanges r.c.s r.s) (hrm : Room ρ r.s 1 1) : Under ρ k r.ctx :=
+  ⟨h.code, h.ok, h.full, P.hin h.hin hr hrm⟩
 
 omit [Host] in
 /-- The copy keeps the ranges. -/

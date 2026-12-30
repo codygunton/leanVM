@@ -51,6 +51,7 @@ structure LCtx [Host] (ρ : RunCfg) (k : Nat) (c : HCtx) (s1 : SegMem GPow) (D :
   st32 : D.st < 2 ^ 32
   nlt : D.n < 2 ^ 128
   dbLe : D.db ≤ 64
+  room : Room ρ s1 1 1
 
 /-- **At the loop's head after `j` digits**, over the handler's context `c`, the machine `s1` at
 the loop's entry. -/
@@ -124,6 +125,7 @@ theorem iter_head (L : LCtx ρ k c s1 D) (hj : j < D.nd) {st : MachineState}
   have HF := L.H.toHFrame
   obtain ⟨σ', h', tb', hs⟩ := hA.step
   have hx := L.hp.at L.H.sites hs (L.rng.trans (putEachSeg_ranges j))
+    (L.room.uses (n := 1) (r := 1) (j := 0) (putEachSeg_uses s1 _ (by have := L.bbLt; omega)))
   let X : PCtx := ⟨c.at σ' h' (putEachSeg s1 D.bb (digitF D) j) tb' st.data, D.bb + j,
     digitF D j, loopEx D c.q j⟩
   have HX : HFrame X.d := HFrame.at HF hs hA.rsp hA.df ((PutEach.putEachSeg_own j).trans L.rng.1)

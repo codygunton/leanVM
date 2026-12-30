@@ -138,9 +138,9 @@ callees', given the contracts of `Segment::over`,
 theorem heap_base_spec (hp : Placed code k) {E : RunCfg} (hR : E.Ok) {T : Nat} (hO : OverE E E.rt T)
     (hG : GrowOneE E eventGrowOneSym 32 8 E.rt T) (hF : FindE E E.rt T) (hI : CacheInsertE E E.rt T) :
     HeapBaseE E E.rt (T + 80) := by
-  intro σ h s pg pgt ga n gh tb m0 ⟨hpre, hin, hout, hcs⟩
+  intro σ h s pg pgt ga n gh tb m0 ⟨hpre, hin, hout, hcs, hroom⟩
   let c : Ctx := ⟨E, T, σ, h, s, pg, pgt, ga, n, gh, tb, m0⟩
-  have P : c.Pre := ⟨hpre, hR, hin, hout, hcs⟩
+  have P : c.Pre := ⟨hpre, hR, hin, hout, hcs, hroom⟩
   rw [show Kraken.label! heapBaseLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
   refine (run0 (c := c) hp P hO hG hF hI).monoR fun st hst ↦ hst.imp
     (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, res_spec c st.data h3⟩) id

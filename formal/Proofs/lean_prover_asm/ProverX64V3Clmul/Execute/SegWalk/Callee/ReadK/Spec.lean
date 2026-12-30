@@ -177,7 +177,8 @@ theorem body_stage (hE : c.E.Ok) (hp : Placed SegmentClosure17.code k) (P : c.Pr
     refine (over2_stage hE hp P hO ho (T := afterOver c.s x.toNat) (afterOver_over c.s x.toNat) hcnt st3
       A3).bindR fun st4 h4 ↦ ?_
     rcases h4 with A4 | A4 | h4
-    · refine (grow_stage hE hp P hgo (by rw [hnb]; omega) st4 A4).bindR fun st5 h5 ↦ ?_
+    · refine (grow_stage hE hp P hgo (by rw [hnb]; omega) (fun hf ↦ P.acc.room.imp_right fun hr ↦ hr.counts_growFits (by decide) (by
+        rw [← hf, cntOver_pending]; omega)) st4 A4).bindR fun st5 h5 ↦ ?_
       rcases h5 with A5 | h5
       · exact psh st5 A5
       · exact stop st5 h5
@@ -215,10 +216,10 @@ theorem call_stage (hE : c.E.Ok) (hp : Placed SegmentClosure17.code k) (P : c.Pr
 /-- **`walk::<Segment>::{closure#17}` meets `ReadKE`**, with 96 bytes of stack above its callees'. -/
 theorem readK_E {E : RunCfg} (hE : E.Ok) (hp : Placed SegmentClosure17.code k) {S : Nat} (hO : OverE E E.rt S)
     (hgo : GrowOneE E Arith.Reads.RC.pendGrowLabel 8 4 E.rt S) : ReadKE E E.rt (S + 96) := by
-  intro σ h s pg pgt ga n gh tb m0 ⟨⟨hpre, hout, hnb, hcnt⟩, hin, how⟩
+  intro σ h s pg pgt ga n gh tb m0 ⟨⟨hpre, hout, hnb, hcnt⟩, hin, how, hroom⟩
   rw [show Kraken.label! readKLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
   have main := call_stage (c := ⟨E, S, σ, h, s, pg, pgt, ga, n, gh, tb, m0⟩) hE hp
-    ⟨hpre, hout, hnb, hcnt, hin, how, hE.stk, hE.live⟩ hO hgo
+    ⟨hpre, hout, hnb, hcnt, hin, how, hE.stk, hE.live, hroom⟩ hO hgo
   dsimp only at main ⊢
   -- `read`'s result opaque: the two posts' matches are compared without computing it.
   generalize s.read (u32Arg m0 .r8) = r at main ⊢

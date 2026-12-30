@@ -92,7 +92,7 @@ theorem append_whole [Host] {rt : Runtime} {S Sw Sd K0 KD KS KT : Nat} {C : Call
     (hpc : st.pc = Kraken.label! rowSetAppendSym) :
     Eventually (step1 Host.exe)
       (fun st' ↦ AtStop st' ∨ ∃ (σ' : RtState) (l' : Nat → BitVec 64 × Nat), AppendRet rt S C st.data σ' l' st') st :=
-  (append_whole_in (Stp := AtStop) hcode hpD hpS hpT hd hgrow hmal hres htls hplt hfree h56 hbud h hpc).mono fun _ h ↦
+  (append_whole_in (Stp := AtStop) hcode hpD hpS hpT hd hgrow.stop hmal hres.stop htls hplt hfree h56 hbud h hpc).mono fun _ h ↦
     h.imp_right fun ⟨σ', l', r⟩ ↦ ⟨σ', l', r.toRet⟩
 
 end

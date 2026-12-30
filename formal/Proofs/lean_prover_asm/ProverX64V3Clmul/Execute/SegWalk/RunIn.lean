@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Runtime.Ghost.Fns
 public import ProverX64V3Clmul.Execute.SegWalk.Callees
+public import ProverX64V3Clmul.Execute.SegWalk.Room
 public import ProverX64V3Clmul.Execute.SegWalk.Handler
 public import ProverX64V3Clmul.Execute.SegWalk.FrameAddress.Cuts
 public import ProverX64V3Clmul.Execute.SegWalk.HeldAgree
@@ -11,7 +12,8 @@ public import ProverAsm.Runtime.X64.Confined
 /-!
 # `walk::<Segment>` under a run (x86-64): the bytes that a handler takes
 
-`HIn E z`: the handler's frame, its callees' stack and the segment's machine are bytes of the run `E`, so a walk over them is one of `E` (`At2.walkE`).
+`HBytes E z`: the handler's frame, its callees' stack and the segment's machine are bytes of the run `E`, so a walk over them is one of `E` (`At2.walkE`).
+`HIn E z`: these bytes, and room in the segment's lists for what the handler adds until its next step (`Room`).
 `ExecErrorNewE`, `CacheInsertE`: `ExecErrorNewSpec`, `CacheInsertSpec` under `E`; `.of_seq` for the program's own run.
 -/
 
@@ -42,7 +44,7 @@ def FrozenIsTable [Kraken.Labels] (E : RunCfg) (G : BitVec 64 → Prop) : Prop :
 
 /-- **The handler's frame, its callees' stack and the segment's machine are the run `E`'s bytes.** The segment's blocks are not here: they are live
 (`RunCfg.Ok.live`). -/
-structure HIn [Kraken.Labels] (E : RunCfg) (z : HCtx) : Prop where
+structure HBytes [Kraken.Labels] (E : RunCfg) (z : HCtx) : Prop where
   rt : z.rt = E.rt
   frame : ∀ q, InRange (frameReg z.R).1 (frameReg z.R).2 q → E.Stk q
   below : ∀ q, InRange (z.R - 8#64 - BitVec.ofNat 64 z.S) (z.S + 8) q → E.Stk q
@@ -62,8 +64,16 @@ structure HIn [Kraken.Labels] (E : RunCfg) (z : HCtx) : Prop where
   /-- The program's sites, which `ExecError::new` reads. -/
   sites : ∀ d : DataMem, (∀ q, ¬ InRange (frameReg z.R).1 (frameReg z.R).2 q → d.get? q = z.m0.dmem.get? q) →
     Reads E (sitesFoot d (BitVec.ofNat 64 z.prog))
+  /-- The names in the sites are short, if the run needs it. -/
+  short : ∀ d : DataMem, (∀ q, ¬ InRange (frameReg z.R).1 (frameReg z.R).2 q → d.get? q = z.m0.dmem.get? q) →
+    Short E (sitesFoot d (BitVec.ofNat 64 z.prog))
   /-- Each own cell is in the page table, so no lookup of its page panics. -/
   paged : ∀ k, segOwn z.s.seg k = true → k < pageCells * z.n
+
+/-- **What a handler takes of the run `E`**: its bytes (`HBytes`), and room for one element more in the segment's lists, so that a growth is valid, if the run
+needs it. -/
+structure HIn [Kraken.Labels] (E : RunCfg) (z : HCtx) : Prop extends HBytes E z where
+  room : Room E z.s 1 1
 
 /-- **The bytes that `ExecError::new` takes** beside the runtime's (`ErrNewPre`): its stack, the error, the fault, the program's sites, its strings. -/
 structure ErrIn [Kraken.Labels] (E : RunCfg) (σ : RtState) (S : Nat) (m : MachineData) : Prop where
@@ -74,6 +84,8 @@ structure ErrIn [Kraken.Labels] (E : RunCfg) (σ : RtState) (S : Nat) (m : Machi
   consts : Reads E (InRegions errConstRegions)
   /-- No byte that the allocator may hand out is frozen. -/
   thaw : Thaw E σ S m fun _ ↦ False
+  /-- The names in the sites are short, if the run needs it. -/
+  short : Short E (sitesFoot m.dmem (reg m .rsi))
 
 /-- **`ExecError::new`'s contract under the run `E`.** -/
 def ExecErrorNewE [Host] (E : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
@@ -174,32 +186,32 @@ theorem SegOn.thaw [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {sa :
     exact (hX q h).elim (fun h ↦ ⟨_, List.mem_cons_self, h⟩) fun ⟨b, hb, h⟩ ↦ ⟨b, mem_segRegions hb, h⟩
   · exact ProverX64V3Clmul.KeccakGkr.not_isNone_of_isSome h3 h
 
-theorem HIn.not_frozen [Kraken.Labels] (h : HIn E z) {σ : RtState} {d : DataMem} {hd : SegHdrs} {s : SegMem GPow} {tb : Option GPowHdr}
+theorem HBytes.not_frozen [Kraken.Labels] (h : HBytes E z) {σ : RtState} {d : DataMem} {hd : SegHdrs} {s : SegMem GPow} {tb : Option GPowHdr}
     (H : SegHeld σ d z.sa hd s z.pg z.pgt z.ga z.n z.gh tb) (hg : s.mem.g = z.s.mem.g) {b : Region} (hb : b ∈ hd.blocks) {q : BitVec 64} (hq : InRange b.1 b.2 q) : ¬ E.Frozen d q :=
   SegHeld.not_frozen H (hg ▸ h.frozen) hb hq
 
 /-- **A block of the segment's tables is the run's.** -/
-theorem HIn.has_block [Host] (h : HIn E z) (hE : E.Ok) {σ : RtState} {d : DataMem} {hd : SegHdrs} {s : SegMem GPow} {tb : Option GPowHdr}
+theorem HBytes.has_block [Host] (h : HBytes E z) (hE : E.Ok) {σ : RtState} {d : DataMem} {hd : SegHdrs} {s : SegMem GPow} {tb : Option GPowHdr}
     (hinv : z.rt.Inv σ d) (hla : LiveApart σ d) (H : SegHeld σ d z.sa hd s z.pg z.pgt z.ga z.n z.gh tb) (hg : s.mem.g = z.s.mem.g) {b : Region} (hb : b ∈ hd.blocks) :
     Has E d b.1 b.2 := has_live hE (h.rt ▸ hinv) hla (H.live b hb).1 fun _ hq ↦ h.not_frozen H hg hb hq
 
 /-- An own cell of the segment is the run's. -/
-theorem HIn.has_cell [Kraken.Labels] (h : HIn E z) {k : Nat} (hk : k < pageCells * z.n) (ho : segOwn z.s.seg k = true) (d : DataMem) :
+theorem HBytes.has_cell [Kraken.Labels] (h : HBytes E z) {k : Nat} (hk : k < pageCells * z.n) (ho : segOwn z.s.seg k = true) (d : DataMem) :
     Has E d (cellAddr z.pg k) cellBytes := fun _ hi ↦ h.own d _ ⟨k, hk, ho, inRange_at _ hi⟩
 
 /-- **A call into the runtime that is given nothing keeps the claim's memory** (`RunCfg.Full`). -/
-theorem HIn.kept [Kraken.Labels] (h : HIn E z) (hF : E.Full) {S : Nat} {σ σ' : RtState} {m m' : MachineData}
+theorem HBytes.kept [Kraken.Labels] (h : HBytes E z) (hF : E.Full) {S : Nat} {σ σ' : RtState} {m m' : MachineData}
     {G : BitVec 64 → Prop} (hp : RtPre z.rt S σ m) (hrt : RtPost z.rt S σ σ' G m m') : Kept m.dmem m'.dmem :=
   hF.kept (h.rt ▸ hp.2.1) (h.rt ▸ hrt.2.1) hrt.2.2.1 (G := fun _ ↦ False) (fun _ h ↦ h.elim) hrt.1.2
 
 /-- A callee's stack, from RSP at the frame's return slot. -/
-theorem HIn.onStk [Kraken.Labels] (h : HIn E z) {m : MachineData} (hr : rspOf m = z.R - 8#64) : E.OnStk z.S m := fun q hq ↦ by
+theorem HBytes.onStk [Kraken.Labels] (h : HBytes E z) {m : MachineData} (hr : rspOf m = z.R - 8#64) : E.OnStk z.S m := fun q hq ↦ by
   unfold scratchRet at hq
   rw [hr] at hq
   exact h.below q hq
 
 /-- **What `ExecError::new` takes at a handler's call**: the error and the fault in the frame. -/
-theorem HIn.errIn [Host] (h : HIn E z) (hE : E.Ok) {m : MachineData} (hr : rspOf m = z.R - 8#64)
+theorem HBytes.errIn [Host] (h : HBytes E z) (hE : E.Ok) {m : MachineData} (hr : rspOf m = z.R - 8#64)
     (hd : ∀ q, ¬ InRange (frameReg z.R).1 (frameReg z.R).2 q → m.dmem.get? q = z.m0.dmem.get? q)
     (hdi : ∀ q, InRange (reg m .rdi) errBytes q → InRange (frameReg z.R).1 (frameReg z.R).2 q)
     (hcx : ∀ q, InRange (reg m .rcx) faultBytes q → InRange (frameReg z.R).1 (frameReg z.R).2 q)
@@ -209,11 +221,12 @@ theorem HIn.errIn [Host] (h : HIn E z) (hE : E.Ok) {m : MachineData} (hr : rspOf
   out d q hq := hE.stk d q (h.frame q (hdi q hq))
   fault d q hq := (hE.stk d q (h.frame q (hcx q hq))).1
   sites := by rw [hsi]; exact h.sites _ hd
+  short := by rw [hsi]; exact h.short _ hd
   consts := h.errConsts
   thaw := SegOn.thaw (hg ▸ h.frozen) O fun _ h ↦ h.elim
 
 /-- **What the cache insert takes at a handler's call.** -/
-theorem HIn.cacheIn [Kraken.Labels] (h : HIn E z) (hnw : NoWrap z.sa segBytes) {m : MachineData} (hr : rspOf m = z.R - 8#64)
+theorem HBytes.cacheIn [Kraken.Labels] (h : HBytes E z) (hnw : NoWrap z.sa segBytes) {m : MachineData} (hr : rspOf m = z.R - 8#64)
     (hdi : reg m .rdi = z.sa + 192#64) {rt : Runtime} {σ : RtState} {s : SegMem GPow} {tb : Option GPowHdr}
     (O : SegOn rt z.S σ z.sa z.h s z.pg z.pgt z.ga z.n z.gh tb m) (hg : s.mem.g = z.s.mem.g) : TableIn E σ z.S 16 cachePools z.h.cx.ctrl z.h.cx.t.mask m :=
   have hw : ∀ q, InRange (reg m .rdi) 32 q → InRange z.sa segBytes q := fun q hq ↦
@@ -235,7 +248,7 @@ theorem CacheInsertE.of_seq [Host] {rt : Runtime} {S : Nat} (h : CacheInsertSpec
   fun σ ctrl t mp m hm ↦ h σ ctrl t mp m hm.1
 
 /-- **A cut whose only region is the frame is within the run's bytes.** -/
-theorem HIn.cut [Host] (h : HIn E z) (hE : E.Ok) {A : Cut} {g : Nat → BitVec 64} (hr : A.regions g = [(z.R - 8#64, FrameAddress.frameBytes + 8)]) (d : DataMem) :
+theorem HBytes.cut [Host] (h : HBytes E z) (hE : E.Ok) {A : Cut} {g : Nat → BitVec 64} (hr : A.regions g = [(z.R - 8#64, FrameAddress.frameBytes + 8)]) (d : DataMem) :
     A.In (E.Rd d) (E.Wr d) g := by
   intro r b n hb i hi
   rw [hr] at hb

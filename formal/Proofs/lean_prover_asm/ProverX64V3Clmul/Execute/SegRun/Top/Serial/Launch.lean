@@ -64,7 +64,7 @@ variable [Host] {G : Ctx → Prop} {I : WalkState GPow → Prop} {c : Ctx} {Stop
 theorem RunStops.wide (L : CallLib c tls cell off Sd) (hst : ∀ st, AtAllocFailure st → Stop st) : RunStops Stop c where
   serial _ h := hst _ (h.elim (·.1) (·.2))
   next hs := fun ⟨_, _, _, _, _, _, _, _, _, _, hA, hsi, hls, hob⟩ ↦
-    (ran_next L.join.lib L.merge L.drop L.finish hA hsi hls hob hs).mono fun _ h ↦ h.imp_right (·.imp_right (hst _))
+    (ran_next L.join.lib L.merge L.drop L.finish hA hsi hls hob hs).mono fun _ h ↦ h.imp_right (·.imp_right fun h ↦ hst _ h.atAlloc)
 
 /-- **The passes, from the workers' joins**, for each set of stops with the calls' own (`hS`). `hI`: the invariant of the loop's head, `I`, has the loop's bounds, and the
 streams are short. -/

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Uses
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Prior.Iter
 public import ProverX64V3Clmul.Execute.SegWalk.PutKit.Move
 
@@ -35,7 +36,7 @@ variable [Host] {ρ : RunCfg} {k : Nat} {c : OpCtx} {la : BitVec 64} {hk : VecHd
 /-- **An iteration's observe**: from the head before iteration `j < n`, at 7832 `ObsAt j`, or a
 stop entry. -/
 theorem head_obs (hp : KOn ρ k c la)
-    (hR : ReadsOff c.toHCtx ((la, 24) :: rowBlocks c.rs ++ hk.block lanesBytes)) (hO : OverE ρ c.rt c.S)
+    (hR : ReadsOff c.toHCtx ((la, 24) :: rowBlocks c.rs ++ hk.block lanesBytes)) (hrm : SegWalk.Room ρ s 4 1) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym
       32 8 c.rt c.S)
     (sd : Side c) (hmax : base + placedCells cc ≤ maxCells) {j : Nat} (hj : j < placedCells cc)
@@ -142,7 +143,7 @@ theorem head_obs (hp : KOn ρ k c la)
         exact hS.pages.2)
   -- The cell into R13, then the own test.
   obtain ⟨hw, hok, hcov⟩ := ok_hd
-  have hU : Under ρ k X.d := M.under hp hR
+  have hU : Under ρ k X.d := M.under hp hR (hrm.looks (by rw [List.length_take]; omega))
   refine hU.walk hA0 (PutKit.cut_one hU.ok hU.hin rfl hg0 (by rw [e63]; exact M.has_temp hU cp_mem)) hw ⟨trivial, trivial⟩ ⟨fun st' hl ↦ ?_, trivial⟩
   have hcell : cellJ.eval (hd.envAt k (gE X) m) = BitVec.ofNat 64 (base + j) := by
     have hmul : ((Sym.bin .mul .W64 (.var 61) (.lit 4)).eval (hd.envAt k (gE X) m)).toNat =

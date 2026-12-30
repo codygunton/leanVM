@@ -11,6 +11,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.Callee.Conflict
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.PagesGrow
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Main
 public import ProverX64V3Clmul.Execute.WalkMem.Placed
+import ProverX64V3Clmul.Execute.ErrNew.Bare
 import ProverAsm.Heavy
 
 /-!
@@ -80,9 +81,10 @@ theorem execErrorNew_of_lib (hp : MemFnsPlaced) (hc : LibSpecs rt S0) (hS : S0 +
 
 /-- **`Mem::conflict`.** -/
 theorem memConflict_of_lib (hp : MemFnsPlaced) (hc : LibSpecs rt S0) (hS : S0 + 656 ≤ S) :
-    MemConflictSpec rt S := by
+    MemConflictBareSpec rt S := by
   obtain ⟨_, hk⟩ := hp.conflict
-  have h := Conflict.memConflict_spec hk (execErrorNew_of_lib hp hc (S := S - 80) (by omega))
+  obtain ⟨_, he⟩ := hp.execErrorNew
+  have h := Conflict.memConflict_spec hk (ErrNew.execErrorNew_bare he hp.format hc (S := S - 80) (by omega))
   rwa [Nat.sub_add_cancel (by omega)] at h
 
 /-- **`Mem::spread`**, the table of `g`'s powers kept by a failed call too. -/

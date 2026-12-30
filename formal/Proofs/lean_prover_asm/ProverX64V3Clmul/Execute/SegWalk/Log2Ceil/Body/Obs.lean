@@ -345,10 +345,10 @@ theorem ev_next (hp : On ρ k X.d) (hG : GrowOneE ρ ProverAsm.Statement.RawVec.
       cases CmpOp.apply .eq .W64 _ _ <;> simp
     exact .done _ (.inl (room_leaf H (A := ev) (B := evR) ⟨rfl, rfl, rfl⟩ ⟨rfl, rfl, rfl⟩ rfl hA
       rfl ok_evRoom.1 ok_evRoom.2 hm hroom hpc))
-  · obtain ⟨hm, -, hpc⟩ := hl
+  · obtain ⟨hm, hcd, hpc⟩ := hl
     obtain ⟨hok, hlim, hcov, hrsp, hrdi⟩ := ok_evGrow
     refine (grow_leaf hp.full hp.hin hG H (A := ev) (B := gret) ⟨rfl, rfl, rfl⟩ rfl ⟨rfl, rfl, rfl⟩ rfl hA rfl
-      hok hlim hcov hrsp hrdi hm hpc).bindR fun st2 h ↦ ?_
+      hok hlim hcov hrsp hrdi hm (PutKit.full_of hcd.1) hpc).bindR fun st2 h ↦ ?_
     rcases h with ⟨_, hB⟩ | h
     · exact hp.walk hB (run_cut hp hB.p) wGret ⟨trivial, trivial⟩ ⟨fun _ hl ↦ .done _ (.inl
         (gret_leaf H (A := gret) (B := evR) ⟨rfl, rfl, rfl⟩ ⟨rfl, rfl, rfl⟩ rfl hB ok_gret.1

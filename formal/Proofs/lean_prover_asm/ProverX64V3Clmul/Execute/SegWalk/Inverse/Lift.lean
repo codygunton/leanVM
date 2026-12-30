@@ -63,7 +63,7 @@ theorem hintOk (hR : E.Ok) (hF : E.Full) (hE : ExecErrorNewE E rt (S - (walkFram
     (hSp : SpreadE E rt (S - (walkFrame + 8)))
     (hInv : InvE E) (hIS : Field.Inv.invStack ≤ S - (walkFrame + 8)) :
     Loop.HintOk E K LK rt S 14 := by
-  intro k hpl c s i n hp sp h sid m hIs htag P hL
+  intro k hpl c s i n hp sp h sid m hIs htag P hL hroom
   obtain ⟨-, -, hrt, hS⟩ := hIs
   obtain ⟨value, dst, rfl⟩ : ∃ value dst, h = .inverse value dst := by
     cases h with
@@ -73,10 +73,10 @@ theorem hintOk (hR : E.Ok) (hF : E.Full) (hE : ExecErrorNewE E rt (S - (walkFram
   have hnw : NoWrap (c.R - 8#64) frameRegBytes :=
     (P.on.loop_ok _ (List.mem_append_left _ List.mem_cons_self)).2
   have hh : HintAt m.dmem (hintAddr hp i) value dst := c.LK.hintAt_inverse _ _ _ _ P.hint.2
-  have hOn : SegWalk.On E k (c.hctx s (hintAddr hp i) sid m) := ⟨hpl, hR, hF, hL.hctx _ _, hL.at P.hintReads.2⟩
+  have hOn : SegWalk.On E k (c.hctx s (hintAddr hp i) sid m) := ⟨hpl, hR, hF, hL.hctx hroom _ _, hL.at P.hintReads.2⟩
   show Eventually E.tr _ (⟨m, Host.addrOf (k + 310)⟩ : MachineState)
   have hsp : Spec E k (c.hctx s (hintAddr hp i) sid m) value dst :=
-    spec hOn hE hO hG hSp hInv hIS P.toHandler P.locals2 hh
+    spec hOn (hroom.mono (show 2 ≤ 1 + 6 by decide) (by decide)) hE hO hG hSp hInv hIS P.toHandler P.locals2 hh
   refine Eventually.bindR hsp fun st hst ↦
     hint_post hR hL P (fw := fw (c.hctx s (hintAddr hp i) sid m)) (kept := kept) (by simp [kept])
       (fw_keep hnw s (hintAddr hp i) sid m) (exits := [9593]) (sc := [])

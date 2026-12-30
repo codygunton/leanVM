@@ -168,7 +168,7 @@ variable [Host] {rt : Runtime} {S : Nat}
 
 /-- **`Mem::conflict` leaves the hole alone**, from its contract at the runtimes that also own bytes of
 the hole. -/
-theorem memConflictHole_of_holed (h : ∀ H, (∀ p, H p → InHole p) → MemConflictSpec (rt.holed H) S) :
+theorem memConflictHole_of_holed (h : ∀ H, (∀ p, H p → InHole p) → MemConflictBareSpec (rt.holed H) S) :
     MemConflictHoleSpec rt S := by
   intro σ hm x tb v m ⟨P, ha, hlt⟩
   have hH : ∀ p, InHole p ∧ m.dmem.get? p = none → m.dmem.get? p = none := fun _ h ↦ h.2
@@ -187,7 +187,7 @@ theorem memSpreadHole_of_holed (h : ∀ H, (∀ p, H p → InHole p) → Spread.
   have hH : ∀ p, InHole p ∧ m.dmem.get? p = none → m.dmem.get? p = none := fun _ h ↦ h.2
   refine (h (fun p ↦ InHole p ∧ m.dmem.get? p = none) (fun _ h ↦ h.1) _ hm x tb v m
     ⟨P.holed hH, ha.holed hH⟩).mono fun st hst ↦
-      hst.imp (fun ⟨hpc, hsp, hr⟩ ↦ ⟨hpc, hsp, ?_⟩) (·.imp fun ⟨e, he⟩ ↦ by beta_reduce; rw [he]; rfl)
+      hst.imp (fun ⟨hpc, hsp, hr⟩ ↦ ⟨hpc, hsp, ?_⟩) (·.imp fun ⟨⟨_, he⟩, hb⟩ ↦ ⟨by rw [he]; rfl, hb⟩)
   cases he : x.spread (u32Arg m .rdx) v with
   | ok x' =>
     simp only [he] at hr ⊢

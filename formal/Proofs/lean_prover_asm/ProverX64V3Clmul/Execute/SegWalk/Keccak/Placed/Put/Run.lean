@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Uses
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Put.Loop
 public import ProverX64V3Clmul.Execute.SegWalk.PutEach.Loop
 import ProverAsm.Heavy
@@ -62,7 +63,7 @@ theorem paged_X (sd : Side c) {X : PCtx} (hn : X.d.n = c.n) (hown : X.d.s.seg.ow
 theorem iter (hp : KOn ρ k c la) (Cl : SegKeccakCallees ρ c.rt c.S) {mo : Vector Nat 4}
     {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags}
     (P0 : Pre c mo tail b8 cap out x flags la hk ks) (sd : Side c) {s0 : SegMem GPow}
-    (hfit : CountsFit 1 s0) (hnb : s0.seg.nbump + 13 < 2 ^ 8) {j : Nat}
+    (hfit : CountsFit 1 s0) (hnb : s0.seg.nbump + 13 < 2 ^ 8) (hrm : SegWalk.Room ρ s0 1 4) {j : Nat}
     (W : HeadW c la hk ks lanes cc base ws (putV w base s0 pl j) (wrun base (wv ws) s0 j) j σ1 h1
       tb1 hk' cp pp hv m) (hwl : w.1.length = 17) :
     Eventually ρ.tr (IterGoal ρ k c la hk ks lanes cc base ws w pl s0 j hk' cp pp hv)
@@ -74,7 +75,9 @@ theorem iter (hp : KOn ρ k c la) (Cl : SegKeccakCallees ρ c.rt c.S) {mo : Vect
   have hn23 := placedCells_le cc
   have hroom := W.room
   have ht28 : base + j < 2 ^ 28 := by unfold maxCells at hroom; omega
-  refine (head_run (M.under hp P0.readsOff) Cl W (paged_X sd rfl M.own)).bindR fun st1 h ↦ ?_
+  have hrj : SegWalk.Room ρ sj 1 1 :=
+    (hrm.mono le_rfl (by omega : 1 + j ≤ 4)).uses (n := 1) (k := 0) (r := 1) (j := j) (wrun_uses s0 _ (by omega))
+  refine (head_run (M.under hp P0.readsOff hrj) Cl W (paged_X sd rfl M.own)).bindR fun st1 h ↦ ?_
   rcases h with ⟨g, hE⟩ | h
   swap
   · exact .done _ (Or.inr (Or.inr h))
@@ -87,6 +90,7 @@ theorem iter (hp : KOn ρ k c la) (Cl : SegKeccakCallees ρ c.rt c.S) {mo : Vect
   rw [hst1]
   set r := rc c (sj.put (base + j) (wv ws j)) st1.data σ2 h2 tb2 with hr
   have hU : Under ρ k r.ctx := M1.under hp P0.readsOff
+    ((hrm.mono le_rfl (by omega : 1 + j ≤ 4)).uses (n := 1) (k := 0) (r := 1) (j := j) (wput_uses s0 _ (by omega) _))
   have Loc : r.Loc := loc_of P0.toOpPre P0.frameW M1
   have B : r.BLoc (base + j) :=
     ⟨Loc, by unfold maxCells at hroom ⊢; omega, Unplaced.fit_next hfit j (wv ws j), by
@@ -197,6 +201,7 @@ theorem shl_ofNat [Kraken.Labels] {env : Env} {i n s : Nat} (h : env.vars i = Bi
 /-- **From 7929 to the loop's head with `j = 0`**: `place_value`'s capacity and pointer copied to
 `512` and `160`; `n = 0` to 8125 is dead (`n ≥ 2`). -/
 theorem start_head (hp : KOn ρ k c la) (hR : ReadsOff c.toHCtx ((la, 24) :: rowBlocks c.rs ++ hk.block WalkMem.lanesBytes)) (H : OpPre c) (Fr : Frame c la) {s : SegMem GPow}
+    (hrm : SegWalk.Room ρ s 1 1)
     (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' (tBlocks cc cp pp hv) m)
     (hdrs : Hdrs c cc cp pp m.dmem) (hcells : CellsW cc base cp m.dmem)
     (hrbp : (reg m .rbp).toNat = placedCells cc) (hrbx : reg m .rbx = c.sa)
@@ -253,7 +258,7 @@ theorem start_head (hp : KOn ρ k c la) (hR : ReadsOff c.toHCtx ((la, 24) :: row
           (by show (r.gE x 52).toNat = _; rw [e52]) i hi
   set E := startR.envAt k (r.gE x) m with hE
   obtain ⟨hwl, hrax, hrcx, hrbp', hr13, hrbx', hrsp, hr15, h168, h520, h2088⟩ := ok_S
-  have hU : Under ρ k r.ctx := M.under hp hR
+  have hU : Under ρ k r.ctx := M.under hp hR hrm
   refine hU.walk hA (hA.cut0 hU.ok hU.hin rfl RowKit.ro2_mkCut) wSt ⟨trivial, trivial, trivial⟩ ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩
   · -- `n = 0`: dead
     obtain ⟨-, hcd, -⟩ := hl
@@ -382,14 +387,14 @@ theorem start_head (hp : KOn ρ k c la) (hR : ReadsOff c.toHCtx ((la, 24) :: row
 `place_value`'s word, the bounds panic of `r[17 + j]` and the page table's bound dead. -/
 theorem put_spec (hp : KOn ρ k c la) (Cl : SegKeccakCallees ρ c.rt c.S) :
     PutSpec ρ k c la hk ks := by
-  intro mo tail b8 cap out x flags lanes cc base w s m P0 sd _ hA
+  intro mo tail b8 cap out x flags lanes cc base w s m P0 sd _ hA hrm
   obtain ⟨σ1, h1, tb1, hk', cp, pp, hv, M, hdrs, hcells, hrbp, hrbx, hvec, hwords, room,
     hroom, hrw, hpl⟩ := hA
   rw [putRun_placed]
   set s0 := (getRun (outs cc base) s).2 with hs0
   set ws := placedWords lanes cc base s with hws
   have hlen : ws.length = placedCells cc := placedWords_length lanes cc base s
-  refine (start_head hp P0.readsOff P0.toOpPre P0.frameW M hdrs hcells hrbp hrbx hvec hwords hlen
+  refine (start_head hp P0.readsOff P0.toOpPre P0.frameW (hrm.mono le_rfl (by decide)) M hdrs hcells hrbp hrbx hvec hwords hlen
     hroom hrw hpl).bindR fun st h ↦ ?_
   rcases h with ⟨hpc, W⟩ | h
   swap
@@ -404,7 +409,7 @@ theorem put_spec (hp : KOn ρ k c la) (Cl : SegKeccakCallees ρ c.rt c.S) :
   obtain ⟨d, pc⟩ := st
   simp only at hpc
   subst hpc
-  refine (iter hp Cl P0 sd room.fit room.nbump W hrw.len).monoR fun st' h' ↦ ?_
+  refine (iter hp Cl P0 sd room.fit room.nbump hrm W hrw.len).monoR fun st' h' ↦ ?_
   rcases h' with ⟨-, hpc', σ', h', tb', W'⟩ | ⟨heq, hpc', hput⟩ | hstop
   · exact .inl ⟨hpc', σ', h', tb', W'⟩
   · rw [heq] at hput

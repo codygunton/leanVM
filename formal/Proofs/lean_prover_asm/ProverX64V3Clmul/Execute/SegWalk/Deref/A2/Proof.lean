@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.Deref.Uses
 public import ProverX64V3Clmul.Execute.SegWalk.Deref.Pieces
 public import ProverX64V3Clmul.Execute.SegWalk.Deref.MidOf
 public import ProverX64V3Clmul.Execute.SegWalk.Deref.A2.Seg
@@ -104,14 +105,14 @@ theorem store_aW (H : OpPre c) {q : BitVec 64} (h1 : (c.R - 8#64).toNat + 40 ≤
 /-- **`derefB`'s miss** (9913) under `Early`: `ExecError::new` of `WildPointer`, the error exit
 (9580) with `OpErrOut`. -/
 theorem miss_spec (hpl : Placed code k) (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ c.toHCtx) (hE : ExecErrorNewE ρ c.rt c.S) (H : OpPre c)
-    {mode : DerefMode} {s2 : SegMem GPow} {d : MachineData} (E : Early c mode s2 d) :
+    {mode : DerefMode} {s2 : SegMem GPow} {d : MachineData} (E : Early c mode s2 d) (hroom : Room ρ s2 1 1) :
     Eventually ρ.tr
       (fun st ↦ (st.pc = Host.addrOf (k + 9580) ∧ OpErrOut c (fw c) 1 9580 st.data) ∨ ρ.Stp st)
       ⟨d, Host.addrOf (k + 9913)⟩ := by
   obtain ⟨σ1, h1, tb1, hs0, hra, hOn, hFr, hlk, hro⟩ := E.step
   obtain ⟨hok, hlim, hcov, hrsp, hrdi, hrcx, hrsi⟩ := ok_E
   refine ErrCall.err_spec hR hF (i := 9913) (ret := 9926) (x := 9580) (o := 528) (t := 1) hpl hE H
-    (by decide) (fun _ ↦ dirty_fw H) E.toOpEnd hs0 hra hOn hFr hlk hro (E.toMid.hin H hI hs0) E.entry E.own E.progW
+    (by decide) (fun _ ↦ dirty_fw H) E.toOpEnd hs0 hra hOn hFr hlk hro (E.toMid.hin H hI hs0 hroom) E.entry E.own E.progW
     (pc_kept H E.toOpEnd) (by decide) (by decide) (by decide) (by decide) wE
     ⟨hok, hlim, hcov, hrsp, hrdi, hrcx, hrsi⟩ (fun env d' hreg _ _ hm ↦ ?_)
     (.inr ⟨_, _, _, wEX, ok_EX⟩) fun _ ↦ trivial
@@ -138,7 +139,7 @@ theorem tail_spec (hpl : Placed code k) (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ
       st.data.dmem.get? q = m.dmem.get? q)
     (hbx : reg st.data .rbx = pAddr.lane.toBitVec) (ho2 : (reg st.data .r13).toNat % 2 ^ 32 = o2)
     (h15 : reg st.data .r15 = reg m .r15) (hbp : reg st.data .rbp = reg m .rbp) (hK : Keeps s s1)
-    (hRg : SegMem.SameRanges s s1) (hcs : CacheSound s1)
+    (hRg : SegMem.SameRanges s s1) (hcs : CacheSound s1) (hr0 : Room ρ s 1 1) (hr1 : Room ρ s1 1 1)
     (hmod : a2Res (s.gLogBelow pAddr maxCells) pAddr o2 p =
       gLogRes (s1.gLogBelow (pAddr * g ^ o2) maxCells) (.wildPointer p)) :
     Eventually ρ.tr (A2Post ρ k c o2 o3 mode pAddr p s) st := by
@@ -147,7 +148,7 @@ theorem tail_spec (hpl : Placed code k) (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ
   have hL : LoopOk c.R st.data.dmem := loopOk_of_seg P hS hr hdf
     ⟨frame_word H hfr (by decide) (by decide) (by decide) E.c27.1,
       frame_word H hfr (by decide) (by decide) (by decide) E.c27.2⟩
-  have hI0 := E.toMid.hin H hI hw.1
+  have hI0 := E.toMid.hin H hI hw.1 hr0
   refine pow_entry hpl hR hI0 rfl hL ⟨rfl, hr, hdf⟩ hpc ho2 fun st3 hpc3 Q3 hcx3 hk3 ↦
     prod_run hpl hR hI0 rfl hL Q3 hpc3 fun st4 hpc4 Q4 h12 hk4 ↦ ?_
   -- At `derefB`'s entry (6372): R12 `p · g^o2`.
@@ -193,7 +194,7 @@ theorem tail_spec (hpl : Placed code k) (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ
         (fun q h1 h2 ↦ (G5.keep q h1 (fun h ↦ h2 (.inl h)) (fun h ↦ h2 (.inr h))).trans
           (hfr4 q h1 h2)) (hK.trans hK2) (hRg.trans hR2) hC2
   have hI4 : HIn ρ (pctx c σc hc s1 tbc d4) := (early_of_seg H E hw hS4 hr4 Q4.2.2 h15' hbp' hfr4 hK hRg hcs).toMid.hin H hI
-    (midStep_of_seg H E.toMid hw hS4 hr4 Q4.2.2 hK).1
+    (midStep_of_seg H E.toMid hw hS4 hr4 Q4.2.2 hK).1 hr1
   have hR2 := SegMem.gLogBelow_ranges s1 (pAddr * g ^ o2) maxCells
   have hC2 := hcs.gLogBelow hz.on.held.inv (pAddr * g ^ o2) (b := maxCells) (by decide)
   refine (hB σc hc s1 tbc d4 (pAddr * g ^ o2) hI4 hcs hz hgw (fun h ↦ absurd h (by decide)) hx).bindR
@@ -221,7 +222,7 @@ theorem tail_spec (hpl : Placed code k) (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ
     obtain ⟨d5, pc5⟩ := st5
     dsimp only at hpc5 E5 ⊢
     subst hpc5
-    refine (miss_spec hpl hR hF hI hE H E5).monoR fun st6 h6 ↦ ?_
+    refine (miss_spec hpl hR hF hI hE H E5 (hr1.same (gLogBelow_uses _ _ _))).monoR fun st6 h6 ↦ ?_
     rcases h6 with ⟨hpc6, hO⟩ | hs
     · exact .inr (.inl ⟨hpc6, .wildPointer p, by rw [hmod]; exact gLogRes_none hnone _, hO⟩)
     · exact .inr (.inr hs)
@@ -232,7 +233,7 @@ given. -/
 theorem a2_spec (hpl : Placed code k) (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ c.toHCtx) (hE : ExecErrorNewE ρ c.rt c.S) (H : OpPre c)
     (hA : CopySpec ρ k GLog.derefA c true) (hB : CopySpec ρ k GLog.derefB c false) :
     A2Spec ρ k c := by
-  intro o2 o3 mode pAddr p s m A
+  intro o2 o3 mode pAddr p s m A hroom
   show Eventually ρ.tr (A2Post ρ k c o2 o3 mode pAddr p s) _
   have E := A.toEarly
   obtain ⟨σ1, h1, tb1, hw⟩ := E.step
@@ -252,14 +253,15 @@ theorem a2_spec (hpl : Placed code k) (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ c
       ∀ q, InRange (frameReg c.R).1 (frameReg c.R).2 q → ¬ aW c q →
         d1.dmem.get? q = m.dmem.get? q :=
     fun G1 q h1 h2 ↦ G1.keep q h1 (fun h ↦ h2 (.inl h)) fun h ↦ False.elim h
-  have hI0 := E.toMid.hin H hI hw.1
+  have hI0 := E.toMid.hin H hI hw.1 hroom
+  have hu := gLogBelow_uses s pAddr maxCells
   have hRg := SegMem.gLogBelow_ranges s pAddr maxCells
   have hCs := E.cache.gLogBelow hz.on.held.inv pAddr (b := maxCells) (by decide)
   refine (hA σ1 h1 s tb1 m pAddr hI0 E.cache hz hgw (fun _ ↦ A.rdi) A.rbx).bindR fun st1 h1' ↦ ?_
   rcases h1' with ⟨hpc1, e, s1, hq, hres, G1⟩ | ⟨hpc1, hnone, G1⟩ | hstop
   · -- `derefA`'s join (6305): `e + o2`.
     rw [pctx_s] at hq
-    rw [hq] at hRg hCs
+    rw [hq] at hRg hCs hu
     have hK1 : Keeps s s1 := by
       have := keeps_gLogBelow s pAddr maxCells
       rw [hq] at this
@@ -295,7 +297,7 @@ theorem a2_spec (hpl : Placed code k) (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ c
     · -- Past it: the power.
       exact tail_spec hpl hR hF hI hE H hB A hw hS2 r2 df2 hpc2 hfr2
         ((kk2 .rbx (by simp [powKept])).trans ((G1.saved .rbx (by simp [GLog.derefA])).trans A.rbx))
-        (by rw [kk2 .r13 (by simp [powKept]), G1.saved .r13 (by simp [GLog.derefA])]; exact A.r13) h15 hbp hK1 hRg hCs
+        (by rw [kk2 .r13 (by simp [powKept]), G1.saved .r13 (by simp [GLog.derefA])]; exact A.r13) h15 hbp hK1 hRg hCs hroom (hroom.same hu)
         (by rw [hq, a2Res_ge s1 hbig, gLogBelow_seg])
   · -- `derefA`'s miss (6312): the power.
     rw [pctx_s] at hnone G1
@@ -304,7 +306,7 @@ theorem a2_spec (hpl : Placed code k) (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ c
     exact tail_spec hpl hR hF hI hE H hB A hw hS1 G1.rsp G1.df hpc1 (keep1 G1)
       ((G1.saved .rbx (by simp [GLog.derefA])).trans A.rbx)
       (by rw [G1.saved .r13 (by simp [GLog.derefA])]; exact A.r13)
-      (G1.saved .r15 (by simp [GLog.derefA])) (G1.saved .rbp (by simp [GLog.derefA])) hK1 hRg hCs
+      (G1.saved .r15 (by simp [GLog.derefA])) (G1.saved .rbp (by simp [GLog.derefA])) hK1 hRg hCs hroom (hroom.same hu)
       (by rw [a2Res_none hnone, gLogBelow_seg])
   · exact .done _ (.inr (.inr hstop))
 

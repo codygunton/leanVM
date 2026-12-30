@@ -683,6 +683,7 @@ theorem disp_piece (hR : E.Ok) (hCI : CallIn E c a) (hpl : Placed code k) {s0 : 
         · exact .inr (.inr ⟨b0, hb0B, hcwB p h⟩)
         · exact .inr (.inl (habS p h)))
       rfl rfl rfl rfl rfl ⟨rfl, rfl, rfl, rfl⟩
+      (.of_block fun p hp ↦ hreadsAg p (.inr (.inl (inRegions_mono (fun _ hb ↦ List.mem_append_left _ (List.mem_append_left _ hb)) hp))))
   -- The op's bytes in the registers.
   have hreg : ∀ {r : Reg64} {x : Sym}, wDisp.S2.reg r = some x → reg st'.data r = x.eval env :=
     fun h ↦ hm'.regs _ _ h

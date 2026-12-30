@@ -439,6 +439,7 @@ theorem push_event (P : c.Pre) (hE : c.E.Ok) (hp : Placed code k) {x : St} {th m
 
 /-- **The event** (`204`): its room, by `grow_one` when the `Vec` is full, then its push. -/
 theorem event_step (P : c.Pre) (hE : c.E.Ok) (hp : Placed code k) (hG : GrowOneE c.E eventGrowOneSym 32 8 c.rt c.S)
+    (hfit : ∀ {hd : VecHdr}, s.seg.events.size = hd.cap.toNat → AnyStop c.E ∨ ProverX64V3Clmul.Runtime.GrowFits 32 hd)
     {z : CellState} {st : MachineState} (h : AtEvent c k s todo rest p z st) :
     Eventually c.E.tr
       (fun st' ↦ AtLink c k (s.event (.put p c.v)) todo rest p z st' ∨ c.E.Stp st') st := by
@@ -470,6 +471,10 @@ theorem event_step (P : c.Pre) (hE : c.E.Ok) (hp : Placed code k) (hG : GrowOneE
       ((O.ks .r13 (by simp [midK])).trans hr13)).monoR fun _ h ↦ .inl h
   -- Full: `grow_one`.
   have O := OkAt.of hm1 hS
+  have hc := hc.1
+  dsimp only at hc
+  rw [hroom] at hc
+  have hfull : x.s.seg.events.size = x.h.x.events.cap.toNat := by simpa using hc
   have h0 : env.regions[0]? = some (c.F, frameBytes) := rfl
   have I1 := E.inv.leafF P hwf h0 rfl O rfl E.inv.df
   have hrsp1 : rspOf st1.data = c.F := by rw [O.rsp, senv_base0]; exact ofInt0 _
@@ -481,7 +486,7 @@ theorem event_step (P : c.Pre) (hE : c.E.Ok) (hp : Placed code k) (hG : GrowOneE
     hon.thaw (I1.segIn P hrsp1).frozen fun q hq ↦ hq.imp (fun hq ↦ inRange_of_off (o := 0) (k := 16) (E.inv.base P).segNw (by decide)
       (by rwa [hrdi1] at hq)) fun ⟨b, hb, hq⟩ ↦ ⟨b, by rw [blocks_eq]; exact List.mem_append_left _ hb, hq⟩
   refine call_in (env := env) hpc1 (hG x.σ x.h.x.events) ⟨hon.growOnePre .events hrdi1, (I1.segIn P hrsp1).stk, fun d q hq ↦
-      P.acc.seg.seg d q (inRange_of_off (o := 0) (k := 16) (E.inv.base P).segNw (by decide) (by rwa [hrdi1] at hq)), hthaw⟩
+      P.acc.seg.seg d q (inRange_of_off (o := 0) (k := 16) (E.inv.base P).segNw (by decide) (by rwa [hrdi1] at hq)), hthaw, hfit hfull⟩
     (fun st2 hpc2 hrsp2 hpost ↦ ?_) fun st' h' ↦ .done _ (.inr h')
   obtain ⟨x2, hx2, I2, hsv, ⟨y, hy, -, hylt⟩, hag⟩ := I1.segCall P hrsp1
     (hon.growOne_post .events hrdi1 hpost) (.refl _)
