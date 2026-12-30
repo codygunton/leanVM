@@ -71,6 +71,20 @@ structure PoolBuildStart [Host] (rt : Runtime) (S Si k : Nat) (σ : RtState) (tb
   dispatch : BuildDispatchAt rt S σ tb off hold (buildCallers pi hold a m) m
   build : FillStart rt S Si k σ tb off x pi img steps hold a m st
 
+/-- **`PoolItemFrom` for any causes `Lc` of a stop in `layout_of`.** **The pool's part of the build, at `prove_execution`'s entry with the published run**: for each state `mx` that the run from Prove's entry reaches there, with all that `PublishedEnd.build`
+says of it (one `program`, its serial run `y`, `es`, and callees `C` that return that run), the run from `mx` surely reaches the build's start at 118 with `PoolBuildStart`, or `FrontErr`,
+or a stop inside `layout_of`. The run in these three ends is the same serial run. -/
+def PoolItemFromOf [Host] (Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnds) (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
+    {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) : Prop :=
+  ∀ {σ program bl m} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} {P : Nat} {C : Callees (EntryTypes RunTrace Block)} {mx : MachineData},
+    AtProve b tb cell off Hm x σ program bl m → SerialRun x program m1 y es → y.1.pages ≤ P →
+    (∀ p w i, C.executeWith p w i = (.ok (withPages (serialExec program y es) P), ⟨y.2.2.toList⟩)) →
+    Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨mx, Host.addrOf cd⟩ →
+    AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho ⟨mx, Host.addrOf cd⟩ → TablesBuilt mx.dmem →
+    ∃ σ1 ebl kbl cold T pool wp sc, Eventually (step1 Host.exe) (FromEntryOf Lc cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program (withPages (serialExec program y es) P)
+      ⟨y.2.2.toList⟩ bl ebl kbl x.rho ex.memory Rp.steps mx
+        fun σ' hold a m1 ↦ PoolBuildStart b.rt (execStack b + 8) (b.rt.budget + 8) cd σ' tb off x (reg mx .r8) ex.memory Rp.steps hold a m1) ⟨mx, Host.addrOf cd⟩
+
 /-- **The pool's part of the build, at `prove_execution`'s entry with the published run**: for each state `mx` that the run from Prove's entry reaches there, with all that `PublishedEnd.build`
 says of it (one `program`, its serial run `y`, `es`, and callees `C` that return that run), the run from `mx` surely reaches the build's start at 118 with `PoolBuildStart`, or `FrontErr`,
 or a stop inside `layout_of`. The run in these three ends is the same serial run. -/
@@ -84,6 +98,14 @@ def PoolItemFrom [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell 
     ∃ σ1 ebl kbl cold T pool wp sc, Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program (withPages (serialExec program y es) P)
       ⟨y.2.2.toList⟩ bl ebl kbl x.rho ex.memory Rp.steps mx
         fun σ' hold a m1 ↦ PoolBuildStart b.rt (execStack b + 8) (b.rt.budget + 8) cd σ' tb off x (reg mx .r8) ex.memory Rp.steps hold a m1) ⟨mx, Host.addrOf cd⟩
+
+/-- `PoolItemFromOf` gives `PoolItemFrom`. -/
+theorem PoolItemFromOf.main [Host] {Block : Type} {b : ProverX64V3Clmul.Shim.Ctx} {tb cell : BitVec 64} {off cd : Nat} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input}
+    {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} (h : PoolItemFromOf ProverAsm.Contract.Prove.EntryImage.LayoutCause Block b tb cell off cd Hm x Rp) :
+    PoolItemFrom Block b tb cell off cd Hm x Rp :=
+  fun a1 a2 a3 a4 a5 a6 a7 ↦
+    let ⟨σ1, ebl, kbl, cold, T, pool, wp, sc, hr⟩ := h a1 a2 a3 a4 a5 a6 a7
+    ⟨σ1, ebl, kbl, cold, T, pool, wp, sc, hr.mono fun _ ↦ FromEntryOf.main⟩
 
 /-- **The ends of the run** from Prove's entry `b`, for the statement's execution `ex` on the input and its replay `Rp`:
 
@@ -143,13 +165,13 @@ variable {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : Bi
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)}
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog} {Hm : DataMem → BitVec 64 → Prop} {st : MachineState}
 
-/-- **The pool's part of the build** at each arrival at `prove_execution`'s entry with the published run. -/
-theorem poolItem_from (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (B : ProveLibrary b.rt b.S Sw So tb cell off)
+/-- **`poolItem_from` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
+theorem poolItem_from_causes {Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnds} (hLc : ProverAsm.Contract.Prove.EntryImage.HasAlloc Lc) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (B : ProveLibrary b.rt b.S Sw So tb cell off)
     (hv : ProverAsm.Statement.ValidInput x) (hex : Exec.execute x.prog x.input x.adv = .ok ex) {Rp : ReplayFacts x.prog x.input ex}
-    (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) : PoolItemFrom Block b tb cell off cd Hm x Rp := by
+    (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) : PoolItemFromOf Lc Block b tb cell off cd Hm x Rp := by
   intro σ program bl m m1 y es P C mx at_ serial pages gives _ entry tables
   obtain ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, hr⟩ :=
-    fills_at_execution K L E B hv (runsProg_of_serial hv at_.made serial hex Rp hparts pages (gives _ _ _)) at_ entry tables
+    fills_at_execution_causes hLc K L E B hv (runsProg_of_serial hv at_.made serial hex Rp hparts pages (gives _ _ _)) at_ entry tables
   obtain ⟨he, rfl⟩ := Prod.mk.inj ((gives _ _ _).symm.trans hran)
   obtain rfl := Except.ok.inj he
   refine ⟨σ1, ebl, kbl, cold, T, pool, wp, sc, hr.mono fun s hs ↦ ?_⟩
@@ -157,6 +179,12 @@ theorem poolItem_from (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs se
   | build d m1 σ' a r a118 en cut => exact .build d m1 σ' a r a118 en ⟨buildDispatch_of_entry en, cut⟩
   | front err => exact .front err
   | layout d r h69 stop => exact .layout d r h69 stop
+
+/-- **The pool's part of the build** at each arrival at `prove_execution`'s entry with the published run. -/
+theorem poolItem_from (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (B : ProveLibrary b.rt b.S Sw So tb cell off)
+    (hv : ProverAsm.Statement.ValidInput x) (hex : Exec.execute x.prog x.input x.adv = .ok ex) {Rp : ReplayFacts x.prog x.input ex}
+    (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) : PoolItemFrom Block b tb cell off cd Hm x Rp :=
+  PoolItemFromOf.main (poolItem_from_causes ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause K L E B hv hex hparts)
 
 /-- **The pool and its callers in a legal call of Prove**, first or later: `PoolParts` at each stack from the library's budget to a worker's, and the run from Prove's entry to
 `PoolItemEnd`. The premises are those of `prove_published`. -/
@@ -197,5 +225,6 @@ end ProverX64V3Clmul.Execute.ExecOnce
 
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.poolParts_of_library
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.poolItem_from
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.poolItem_from_causes
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.item_at_run
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.item_at_run_first
