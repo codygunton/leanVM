@@ -17,7 +17,7 @@ callees of `segments::run` and `Sc` for a claim. `prove_stacks_iff`: `S` and `Sc
 - `Sw` is at least `B + 51888` (a job that fills the table of `KECCAK`).
 
 So no constant can be less. The layout's bound is the greater one from `B = 118512` on. `proveLibrary_of_stacks` gives `ProveLibrary`
-with the three bounds that are not in it.
+with the three bounds that are not in it, at `S = B + 5896`, the least one.
 
 `claim_stacks_iff`: the same for the three bounds of `once_closed_in` and `seed_closed`, where `S` is the caller's and `Sc` is the only free stack.
 -/
@@ -53,13 +53,16 @@ theorem prove_stacks_iff {B T Sw : Nat} :
     obtain ⟨Sc, h⟩ := claim_stacks_iff.2 (⟨Nat.le_refl (B + 5896), by omega⟩ : _ ∧ B + 8224 ≤ Sw)
     exact ⟨B + 5896, Sc, h1, h2, by omega, hW, h⟩
 
-/-- **Prove's library from the runtime's contracts and the two bounds**, with the stacks `S` and `Sc` and the other three bounds that `prove_published` takes. -/
+/-- **Prove's library from the runtime's contracts and the two bounds**, at the least stack `S`, with a stack `Sc` and the other three bounds that `prove_published` takes. -/
 theorem proveLibrary_of_stacks [Host] {rt : Runtime} {T Sw off : Nat} {tb cell : BitVec 64} (hRC : RuntimeContracts rt rt.budget Sw tb cell off) (hdk : DfKept)
     (hT : max (rt.budget + 128448) (2 * rt.budget + 9936) ≤ T) (hW : rt.budget + 51888 ≤ Sw) :
-    ∃ S Sc, ProveLibrary rt T Sw (S + segRunFrame + frameSize) tb cell off ∧ rt.budget + 6128 ≤ Sc ∧ Sc + SegRun.workerFrame ≤ Sw ∧
-      Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame := by
-  obtain ⟨S, Sc, h1, h2, h3, h4, h⟩ := prove_stacks_iff.2 ⟨hT, hW⟩
-  exact ⟨S, Sc, ⟨hRC, hdk, h1, h2, h3, h4⟩, h⟩
+    ∃ Sc, ProveLibrary rt T Sw (rt.budget + 5896 + segRunFrame + frameSize) tb cell off ∧ rt.budget + 6128 ≤ Sc ∧ Sc + SegRun.workerFrame ≤ Sw ∧
+      Sc + SegRun.workerFrame + drainFrame + 232 ≤ rt.budget + 5896 + WalkMem.walkFrame := by
+  obtain ⟨h1, h2⟩ := Nat.max_le.1 hT
+  obtain ⟨Sc, h⟩ := claim_stacks_iff.2 (⟨Nat.le_refl (rt.budget + 5896), by omega⟩ : _ ∧ rt.budget + 8224 ≤ Sw)
+  have e1 : segRunFrame = 5136 := rfl
+  have e2 : frameSize = 2896 := rfl
+  exact ⟨Sc, ⟨hRC, hdk, h1, h2, by omega, hW⟩, h⟩
 
 end
 

@@ -132,8 +132,8 @@ theorem prove_published_first
     (hstart : StartSpecK shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (step1 Host.exe) (PublishedEnd C₀ b tb (tb + addrOf workerIdDtpoffLabel) off cd
-      (callMem tb (OwnThread tb (tb + addrOf workerIdDtpoffLabel) off) none) x) ⟨b.m0, Host.addrOf b.k⟩ :=
+    Eventually (step1 Host.exe) (PublishedEnd C₀ b tb (tb + addrOf workerIdDtpoffLabel) off cd S
+      (callMem tb (OwnThread tb (tb + addrOf workerIdDtpoffLabel) off) none) x Rp) ⟨b.m0, Host.addrOf b.k⟩ :=
   prove_published hl hm hp hcd L E hlk (execOnlyAt_first hI) B hge h1 h2 h3
     (EntryImage.legalCall_first hp hg (hI.mono proveAll_sub_entry) hP I) ((execOnlyAt_first hI).first_off proveImage_statics hI.loader.scratch) hv hρ hstart hex Rp hparts
 

@@ -89,8 +89,8 @@ theorem prove_published_on_file {spec : X64ElfSpec} {lay : X64ElfLayout} {X : Li
       (_I : LinkOk proveImageAll → LegalCall b x R tb cell off M t) (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
       (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
       -- The statement's executor halts.
-      (_hex : Exec.execute x.prog x.input x.adv = .ok ex),
-      Eventually (step1 Host.exe) (PublishedEnd C₀ b tb cell off cd (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ := by
+      (hex : Exec.execute x.prog x.input x.adv = .ok ex),
+      Eventually (step1 Host.exe) (PublishedEnd C₀ b tb cell off cd (b.rt.budget + 5896) (callMem tb M t) x (replayFactsOf hex)) ⟨b.m0, Host.addrOf b.k⟩ := by
   let : Host := mkX64HostExt spec lay X hX
   intro b x R tb cell off Sw cd M t Block C₀ ex hp hcd hfile hheld hcells hRC hdk hge hrk hS hSw I hMx hv hρ hex
   obtain ⟨hl, hm, F, sp, sq, sv, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11⟩ := ProverAsm.Runtime.X64.proverLayout_facts hX hlay

@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.OnceTotal
-public import ProverAsm.Contract.Prove.Handoff.FromEntry
+public import ProverAsm.Contract.Prove.Handoff.RunsProgAt
 public import ProverAsm.Contract.Prove.ReplayRowsOf
 public import ProverAsm.Contract.Prove.PagedRepr
 import ProverAsm.Heavy
@@ -13,7 +13,8 @@ import ProverAsm.Heavy
 `cpu::prove`'s run is stated for callees whose `execute_with` returns that run (`callees_one`). For these callees:
 
 - `serialExec_publishes`: the build's arguments hold what the serial run publishes, at every place of the heap;
-- **`runsProg_of_serial`**: `RunsProg`, that what `execute_with` returns has the rows and the counters of a run of `x.prog`, with fewer than `2^60` accesses.
+- **`runsProg_of_serial`**: `RunsProgAt`, that what `execute_with` returns has the rows and the counters of the statement's execution (its memory, the steps of its replay), with
+  fewer than `2^60` accesses.
 
 **Premises on the statement alone**: its executor succeeds on the input (`hex`), and the facts on the replay of that execution (`ReplayFacts`, `ReplayParts`). They are lemmas of
 `lean_vm`'s soundness, which this package cannot import beside its own model of the executor. `Proofs/prover_end` is their place.
@@ -58,17 +59,18 @@ private theorem le_foldl_max {l : List Nat} {b v : Nat} (h : v ∈ l) : v ≤ l.
     · exact (le_max_right b v).trans (key l _)
     · exact ih h
 
-/-- **`RunsProg` for the published run.** `hC`: the callees' `execute_with` returns the serial run with `P` pages, as `callees_one` gives them. -/
+/-- **`RunsProgAt` for the published run**, with the memory of the statement's execution `t` and the steps of its replay. `hC`: the callees' `execute_with` returns the serial run with `P` pages, as `callees_one` gives them. -/
 theorem runsProg_of_serial {C : Callees (EntryTypes RunTrace Block)} (hv : ValidInput x) (hsp : ProverX64V3Clmul.Shim.StartProgram x program)
     (hser : SerialRun x program m y es) {t : Execution x.prog} (hex : Exec.execute x.prog x.input x.adv = .ok t) (R : ReplayFacts x.prog x.input t)
     (hparts : ReplayParts x.prog x.input x.adv t R.steps)
     (hP : y.1.pages ≤ P)
-    (hC : C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok (withPages (serialExec program y es) P), ⟨y.2.2.toList⟩)) : RunsProg C x program := by
+    (hC : C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok (withPages (serialExec program y es) P), ⟨y.2.2.toList⟩)) :
+    RunsProgAt C x program t.memory R.steps := by
   intro e ks h
   obtain ⟨he, rfl⟩ := Prod.mk.inj (hC.symm.trans h)
   obtain rfl := Except.ok.inj he
   obtain ⟨-, hlen, -⟩ := prog_size hv hsp
-  refine ⟨⟨_, t.memory, R.steps, fun g buf cap L inputs ↦ ⟨rows_of_serial hv hsp hser (serialExec_publishes hP g buf cap L inputs) hex R hparts, ?_, ?_⟩⟩, fun g buf cap L inputs ↦ ?_⟩
+  refine ⟨fun g buf cap L inputs ↦ ⟨rows_of_serial hv hsp hser (serialExec_publishes hP g buf cap L inputs) hex R hparts, ?_, ?_⟩, fun g buf cap L inputs ↦ ?_⟩
   · show (bcCounts program y).size = _
     rw [Array.size_ofFn, hlen]
   · intro i hi

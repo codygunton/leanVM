@@ -33,7 +33,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
   {Hm : DataMem → BitVec 64 → Prop} {Block : Type} {C : Callees (EntryTypes RunTrace Block)}
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog}
 
-/-- **The published run from `prove_execution`'s entry `mx` to the build's start at 118 with the pool's part of its run to 2656**, or to an end before 118. `at_` to `tables` are the fields of
+/-- **The published run from `prove_execution`'s entry `mx` to the build's start at 118 with the pool's part of its run to 2656**, or to an end before 118. The memory and the steps are those of the statement's execution `ex` and its replay. `at_` to `tables` are the fields of
 `PublishedEnd.build`. -/
 theorem progress_published_of_execute (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (B : ProveLibrary b.rt b.S Sw So tb cell off)
     (hv : ProverAsm.Statement.ValidInput x) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m mx : MachineData}
@@ -42,15 +42,15 @@ theorem progress_published_of_execute (K : RunCode cd) (L : BuildRunLink) (E : L
     (gives : ∀ p w i, C.executeWith p w i = (.ok (withPages (serialExec program y es) P), ⟨y.2.2.toList⟩))
     (entry : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho ⟨mx, Host.addrOf cd⟩)
     (tables : TablesBuilt mx.dmem) (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    ∃ (σ1 : RtState) (ebl kbl : List HeapBlock) (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (κ : Nat) (img : MemoryImage κ) (steps : Array Step),
+    ∃ (σ1 : RtState) (ebl kbl : List HeapBlock) (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
       Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program (withPages (serialExec program y es) P) ⟨y.2.2.toList⟩
-        bl ebl kbl x.rho img steps mx
-        fun σ' hold a m1 ↦ ProgressStart b.rt (execStack b + 8) cd σ' tb off x (reg mx .r8) img steps hold a m1) ⟨mx, Host.addrOf cd⟩ := by
-  obtain ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, κ, img, steps, hran, hrun⟩ := progress_at_execution K L E B hv
+        bl ebl kbl x.rho ex.memory (replayFactsOf hex).steps mx
+        fun σ' hold a m1 ↦ ProgressStart b.rt (execStack b + 8) cd σ' tb off x (reg mx .r8) ex.memory (replayFactsOf hex).steps hold a m1) ⟨mx, Host.addrOf cd⟩ := by
+  obtain ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, hrun⟩ := progress_at_execution K L E B hv
     (runsProg_of_serial hv at_.made serial hex (replayFactsOf hex) (replayParts_of_execute hex _) pages (gives _ _ _)) at_ entry tables
   obtain ⟨he, rfl⟩ := Prod.mk.inj ((gives _ _ _).symm.trans hran)
   obtain rfl := Except.ok.inj he
-  exact ⟨σ1, ebl, kbl, cold, T, pool, wp, sc, κ, img, steps, hrun⟩
+  exact ⟨σ1, ebl, kbl, cold, T, pool, wp, sc, hrun⟩
 
 end
 

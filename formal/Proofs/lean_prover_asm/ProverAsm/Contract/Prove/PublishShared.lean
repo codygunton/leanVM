@@ -139,7 +139,7 @@ theorem execution_unseg {σ : RtState} {m : MachineData} {program : ProverAsm.Mo
     (hk : CpuProve.FromEntry (segSt Z (view σ0 H0 (outKept σ0 m0 H0)) m0 (view σ0 H0 (outKept σ0 m0 H0))) m0 σ m) :
     ∃ r H, ProveExecutionFreedPre PR XR rt S r x program bl e ks ebl kbl ρ m ∧
       SharedAt V S r H [(reg m .rdi, 296), (reg m .rsi, 216), (reg m .rdx, 296), (reg m .rcx, 24), (reg m .r8, 48)] m ∧
-      (∀ b ∈ bl ++ ebl ++ kbl, ¬ Meets H b) ∧ RunSeg (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 r m := by
+      (∀ b ∈ bl ++ ebl ++ kbl, ¬ Meets H b) ∧ RunSeg (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 r m ∧ HeldIn (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 r H := by
   obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩, h13⟩ := h
   obtain ⟨r1, rfl, hr1, hH, hs⟩ := rtPre_unseg hu hg h1 hk.1 hk.2
   obtain ⟨hc1, hL1⟩ := callerObjs_unseg h12
@@ -147,7 +147,7 @@ theorem execution_unseg {σ : RtState} {m : MachineData} {program : ProverAsm.Mo
   obtain ⟨hc, hL⟩ := callerObjs_unview hc1
   have hbl : ∀ b ∈ bl ++ ebl ++ kbl, b ∈ r.live ∧ ¬ Meets H b := fun b hb ↦ mem_view.mp (mem_seg.mp (h6 b hb))
   exact ⟨r, H, ⟨⟨hr, h2, h3, h4, h5, fun b hb ↦ (hbl b hb).1, h7, h8, h9, h10, h11, hc⟩, h13⟩, ⟨hS, fun p hp ↦ ⟨hst p (.inl hp), hL p hp⟩⟩,
-    fun b hb ↦ (hbl b hb).2, hs.unview hx⟩
+    fun b hb ↦ (hbl b hb).2, hs.unview hx, fun q hq ↦ heapByte_unview (hs.own q (.inr (.inl hq))).heap⟩
 
 /-- The invariant of `cpu::prove`'s walk, where `TOPOLOGY` is detected. -/
 theorem inv_topoed {K P : BitVec 64 → Prop} {σv σ : RtState} {d : DataMem} (h : (segRt (sharedRt rt V.Sh K P) Z σv m0).Inv σ d) (ht : ∃ T, TopologyAt T d) :
@@ -172,7 +172,7 @@ theorem cpu_prove_shared_mid {ι : Type} {k : Nat} (hp : Placed ProverX64V3Clmul
     (hex : ExecuteWithShared Stp V PR C XR rt Sc x (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0)
     (hpe : ∀ i r H ebl kbl m, ProveExecutionFreedPre PR (XR' i) rt Sc r x program bl e ks ebl kbl ρ m →
       SharedAt V.topoed Sc r H [(reg m .rdi, 296), (reg m .rsi, 216), (reg m .rdx, 296), (reg m .rcx, 24), (reg m .r8, 48)] m →
-      (∀ b ∈ bl ++ ebl ++ kbl, ¬ Meets H b) → RunSeg (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 r m → ExecutionArgs m0 m →
+      (∀ b ∈ bl ++ ebl ++ kbl, ¬ Meets H b) → RunSeg (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 r m → HeldIn (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 r H → ExecutionArgs m0 m →
       Eventually (step1 Host.exe) (Stp' i ebl kbl) ⟨m, Kraken.label! proveExecutionLabel⟩)
     (hmc : MemcpySpec Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ i ebl kbl, CpuProve.AtReturn k S m0
@@ -195,8 +195,8 @@ theorem cpu_prove_shared_mid {ι : Type} {k : Nat} (hp : Placed ProverX64V3Clmul
       ⟨wbl, hw, fun b hb ↦ ⟨mem_seg.mpr (mem_view.mpr ⟨(hw' b hb).1, (hw' b hb).2.1⟩), fun i hi ↦ ((hw' b hb).2.2 i hi).1⟩⟩, h8, h9, h10, hobj', h12⟩
   refine CpuProve.cpu_prove_mid hp hρ hpre' (hC program) hX hLn (rt' := segRt (sharedRt rt V.topoed.Sh (outKept σ0 m0 H0) (SrcByte σ0 m0)) Z (view σ0 H0 (outKept σ0 m0 H0)) m0)
     (fun hI ⟨_, _, _, _, hE⟩ ↦ inv_topoed hI hE.topo) (hex.fromAnd (fun _ hc ↦ call_not_src h1 hS hc hl) hu hg hC) (fun i σ ebl kbl m ⟨hm, hk, hc⟩ ↦ ?_) hmc hS
-  obtain ⟨r, H, hr1, hr2, hr3, hr4⟩ := execution_unseg hu hg hm hk
-  refine hpe i r H ebl kbl m hr1 hr2 hr3 hr4 ⟨hc.rsp, hc.rdi, hc.rdx, hc.rcx, hc.rsi, hc.r8, hc.r9, fun q hq ↦ ?_⟩
+  obtain ⟨r, H, hr1, hr2, hr3, hr4, hr5⟩ := execution_unseg hu hg hm hk
+  refine hpe i r H ebl kbl m hr1 hr2 hr3 hr4 hr5 ⟨hc.rsp, hc.rdi, hc.rdx, hc.rcx, hc.rsi, hc.r8, hc.r9, fun q hq ↦ ?_⟩
   have key : ∀ o ∈ [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)], InRange o.1 o.2 q → m.dmem.get? q = m0.dmem.get? q := fun o ho hin ↦ by
     obtain ⟨i, hi, rfl⟩ := range_offset hin
     exact hc.same _ ((hobj' o ho).1 i hi) ((hobj' o ho).2.2 i hi).1 ((hobj' o ho).2.2 i hi).2

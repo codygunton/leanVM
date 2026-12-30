@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Contract.Prove.Handoff.FromEntry
+public import ProverAsm.Contract.Prove.Handoff.RunsProgAt
 import ProverAsm.Heavy
 
 /-!
@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 - `WindowStart`: a state at 118 with these facts, from which the run goes to 1856 with `WindowAt` or to a stop of the build (`WindowCut`);
 - **`window_at_execution`**: `prove_execution` in a call of Prove, from its entry to such a state at 118, or to `FrontErr`, or to a stop of `layout_of`.
 
-The premises are those of `prove_execution_packets`: the placed code, the linked file, the library with its stacks, and the caller's `AtProve`, `AtExecution` and `RunsProg`.
+The premises are those of `prove_execution_packets`: the placed code, the linked file, the library with its stacks, and the caller's `AtProve`, `AtExecution` and `RunsProgAt`.
 -/
 
 namespace ProverAsm.Contract.Prove.Handoff
@@ -45,14 +45,14 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr}
 
 /-- **`prove_execution` in a call of Prove, from its entry to the build's start at 118 with the run from there to the window** (`WindowStart`), or to `FrontErr`, or to a stop of
-`layout_of`. `e` and `ks` are what `execute_with` returned. The stacks of the build's library follow from `ProveLibrary`. -/
+`layout_of`. `e` and `ks` are what `execute_with` returned, a run with the memory `img` and the steps `steps`. The stacks of the build's library follow from `ProveLibrary`. -/
 theorem window_at_execution (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
-    (hv : ProverAsm.Statement.ValidInput x) (hX : RunsProg C x program) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
+    (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
     (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
     (hb : TablesBuilt st.data.dmem) :
     ∃ (σ1 : RtState) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks) (ebl kbl : List HeapBlock)
-      (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (κ : Nat) (img : MemoryImage κ) (steps : Array Step),
+      (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
       C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
       Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
         fun σ' hold a m1 ↦ WindowStart b.rt (execStack b + 8) cd σ' tb off x (reg st.data .r8) img steps hold a m1) st := by
@@ -68,7 +68,7 @@ theorem window_at_execution (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs 
   have hS8 : execStack b = b.S - 3968 := rfl
   have hpre := he.1
   have hlive : ∀ y ∈ bl, NoWrap y.1 y.2 := fun y hy ↦ (hpre.1.1.2.2.1.2.2 y (hpre.1.2.2.2.2.2.1 y (by simp [hy]))).2.1
-  obtain ⟨⟨κ, img, steps, hrun⟩, hspan⟩ := hX e ks hran
+  obtain ⟨hrun, hspan⟩ := hX e ks hran
   obtain ⟨hL, hM, hC, hstk⟩ := he.caller A.pre hc (by omega) (by omega) A.places (runSizes_of hrun hpre.1.2.2.1 hlive hpre.1.2.2.2.1)
   have ht := he.topology hc.known
   have he' := he
@@ -82,7 +82,7 @@ theorem window_at_execution (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs 
     hlib.2.2.2.2.2.2.2.2.1 (LayoutCall.of_run K (LayoutLib.of_contracts B.contracts.1 (Nat.le_add_right _ 176)) E (by omega) (by omega) (by omega) (by omega))
     hstk hL hM hC hrun hspan (A.made.stacked hv) rfl
     fun _ _ _ _ F R hpow _ ↦ .done _ { state := rfl, entry := F, rest := R, powers := hpow, window := window_run K F hB hpow R.window }
-  exact ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, κ, img, steps, hran, hrun'⟩
+  exact ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, hrun'⟩
 
 end
 

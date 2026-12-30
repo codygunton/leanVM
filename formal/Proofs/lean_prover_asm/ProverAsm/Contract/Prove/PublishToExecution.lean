@@ -8,8 +8,8 @@ import ProverAsm.Heavy
 # The published run at `prove_execution`'s entry
 
 **`publish_to_execution`**: `cpu::prove`'s call on `start`'s program, where `execute_once`'s contract is for this call and one run `e` (`ExecuteOnceSharedIn`, `oneRun`), reaches
-`prove_execution`'s entry (`AtExecution`) for that run in memory with `P` pages, at least the run's. It is `cpu_prove_shared_or`, as `cpu_prove_to_execution_of` uses it, with the
-contract that `publish_run` takes. `publish_run` goes on to directives 23 and 69; it does not give the state at `prove_execution`'s entry.
+`prove_execution`'s entry (`AtExecution`) for that run in memory with `P` pages, at least the run's, or a stop of that contract. It is `cpu_prove_shared_mid`, whose run does not
+return. `publish_run` goes on from the same entry to directive 69; it does not give the state at the entry.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
@@ -33,48 +33,56 @@ theorem TablesKept.built {w d : DataMem} {σ : RtState} {H : BitVec 64 → Prop}
     rw [show (48#64 : BitVec 64) = BitVec.ofNat 64 48 from rfl, ProverAsm.Runtime.add_ofNat_add]
     exact inRange_offset (by omega)))).2).trans hb
 
-/-- **From `cpu::prove`'s call to `prove_execution`'s entry for the run `e`.** Else `cpu::prove` returns, or the run ends in `Stp`, where `execute_once`'s contract may end. -/
+/-- **From `cpu::prove`'s call to `prove_execution`'s entry for the run `e`.** Else the run ends in `Stp`, where `execute_once`'s contract may end. The call does not return: the rate is in
+`1..=4` and `execute_once` gives no error. -/
 theorem publish_to_execution {k k' : Nat} {Stp : MachineState → Prop} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
-    (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k') (hpre : CpuProvePreGot shimRepr rt S σ0 x program bl ρ m0)
+    (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k') (h : PublishStart rt tb off S x program bl ρ σ0 H0 m0)
     (hsh : SharedCall shimRepr tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 S σ0 program bl m0) (hb : TablesBuilt m0.dmem)
     (hone : ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (shimRepr.only (· = program)) (oneRun e ks) (pagedRepr Block) rt So x
       (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0)
-    (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
+    (hmc : MemcpySpec Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦
       (∃ (C : Callees (EntryTypes RunTrace Block)) (P : Nat), e.mem.pages ≤ P ∧ (∀ p w i, C.executeWith p w i = (.ok (withPages e P), ks)) ∧
-        AtExecution C (runRepr Block) rt tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 σ0 m0 S Sc x program bl ρ st ∧ TablesBuilt st.data.dmem) ∨
-      (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ' H',
-        CallPost rt S σ0 σ' (fun p ↦ InRange (reg m0 .rdi) 296 p ∨ HeldMem σ0 H0 p) (fun p ↦ False ∨ HeldMem σ0 H0 p) m0 st.data ∧ st.data.df = false ∧
-        (readyVocab tb (tb + addrOf workerIdDtpoffLabel) off σs ms).Sh.At σ' st.data.dmem H') ∨ Stp st) ⟨m0, Kraken.label! cpuProveLabel⟩ := by
+        AtExecution C (runRepr Block) rt tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 σ0 m0 S Sc x program bl ρ st ∧ TablesBuilt st.data.dmem) ∨ Stp st)
+      ⟨m0, Kraken.label! cpuProveLabel⟩ := by
   obtain ⟨C0, hC0, hrun⟩ := callees_one e ks
   have hthr : ThreadsStep σs σ0 ms m0 := by
     obtain ⟨_, _, hv, -⟩ := vocab_iff.1 hsh.shared.1
     exact hv.thr
-  have hat : (readyVocab tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0).Sh.At σ0 m0.dmem H0 := by
-    obtain ⟨M, t, hv, hH⟩ := vocab_iff.1 hsh.shared.1
-    exact vocab_iff.2 ⟨M, t, { hv with thr := ThreadsStep.refl }, hH⟩
-  have hV : ∀ {σ d H}, (publishVocab tb off σ0 m0 m0.dmem).Sh.At σ d H → (readyVocab tb (tb + addrOf workerIdDtpoffLabel) off σs ms).Sh.At σ d H :=
-    fun h ↦ ready_since h.1 hthr
-  have hpre' : CpuProvePreGot (shimRepr.only (· = program)) rt S σ0 x program bl ρ m0 := by
-    obtain ⟨g1, g2, g3, g4⟩ := hpre
+  have hpre : CpuProvePreGot (shimRepr.only (· = program)) rt S σ0 x program bl ρ m0 := by
+    obtain ⟨g1, g2, g3, g4⟩ := h.pre
     exact ⟨g1, g2, ProverAsm.Model.End.programAt_only.2 ⟨g3, rfl⟩, g4⟩
   have hin : InputsOff (shimRepr.only (· = program)) H0 (fun _ ↦ False) S σ0 program bl m0 := by
-    obtain ⟨g1, wbl, g2, g3⟩ := hsh.inputs
+    obtain ⟨g1, wbl, g2, g3⟩ := h.inputs
     exact ⟨g1, wbl, g2, g3⟩
-  refine (cpu_prove_shared_or (Z := callMine S m0) (C := C0) (XR := pagedRepr Block) (V := publishVocab tb off σ0 m0 m0.dmem) (Stp := fun st ↦
-      (∃ (C : Callees (EntryTypes RunTrace Block)) (P : Nat), e.mem.pages ≤ P ∧ (∀ p w i, C.executeWith p w i = (.ok (withPages e P), ks)) ∧
-        AtExecution C (runRepr Block) rt tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 σ0 m0 S Sc x program bl ρ st ∧ TablesBuilt st.data.dmem) ∨ Stp st)
-    hp hpre' ⟨tabled_start hat, hsh.shared.2⟩ hin hsh.hole (fun q hq ↦ hsh.live q (.inl hq)) (fun _ ↦ .inl) (fun _ ↦ .inr)
-    (fun σ H p b m h ↦ (ProverX64V3Clmul.Shim.ExecuteWith.execute_with_spec hpw (hrun x) hone hSo σ H p b m h).mono fun _ h ↦ h.imp_right .inr)
-    (fun hg σ e' ks' ebl kbl hr m h ↦ .done _ (.inr (.inl ?_))) hmc hfree hS).mono fun _ h ↦
-      h.elim (fun ⟨a, b, σ', H', h1, h2, _, h4, _⟩ ↦ .inr (.inl ⟨a, b, σ', H', h1, h2, hV h4⟩)) (Or.imp_right .inr)
-  obtain ⟨he, rfl⟩ := Prod.mk.inj ((hC0 _ _ _).symm.trans hr)
-  obtain rfl := Except.ok.inj he
-  obtain ⟨⟨⟨g1, g2, g3, g4⟩, g13⟩, h2, h3⟩ := h
-  obtain ⟨r, H, ⟨⟨⟨f1, f2, f3, ⟨P, hP, f4⟩, f5⟩, f13⟩, f6⟩, hA⟩ := sharedEntry_of_seg (XR := pagedRepr Block) hV hsh.hole hg
-    ⟨⟨g1, g2, (ProverAsm.Model.End.programAt_only.1 g3).1, g4⟩, g13⟩ h2
-  obtain ⟨C, hC, -⟩ := callees_one (withPages e P) ks
-  exact ⟨C, P, hP, hC, ⟨rfl, r, H, withPages e P, ks, ebl, kbl, hC _ _ _, ⟨⟨⟨f1, f2, f3, f4, f5⟩, f13⟩, f6⟩, h3⟩, hA.2.built hb⟩
+  refine Eventually.bind (cpu_prove_shared_mid (Z := callMine S m0) (Stp := Stp) (XR := pagedRepr Block) (XR' := pageRepr Block) (V := publishVocab tb off σ0 m0 m0.dmem)
+    (Stp' := fun P ebl kbl st ↦ (∀ b ∈ bl, b ∉ ebl ++ kbl) → ∃ C : Callees (EntryTypes RunTrace Block), (∀ p w i, C.executeWith p w i = (.ok (withPages e P), ks)) ∧
+      AtExecution C (runRepr Block) rt tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 σ0 m0 S Sc x program bl ρ st ∧ TablesBuilt st.data.dmem)
+    hp h.rate hpre ⟨tabled_start h.shared.1, h.shared.2⟩ hin hsh.hole (fun q hq ↦ hsh.live q (.inl hq)) (fun _ ↦ .inl) (fun _ ↦ .inr) (fun p ↦ hC0 p _ _)
+    (fun ⟨P, hP⟩ ↦ ⟨P, hP⟩) (fun _ _ _ _ _ hl ↦ hl) (ProverX64V3Clmul.Shim.ExecuteWith.execute_with_spec hpw (hrun x) hone hSo)
+    (fun P σ1 H1 ebl kbl mx g1 g2 g3 g4 g5 g6 ↦ .done _ fun hnew ↦ ?_) hmc hS) fun st hst ↦ ?_
+  · obtain ⟨C, hC, -⟩ := callees_one (withPages e P) ks
+    obtain ⟨⟨f1, f2, f3, ⟨-, f4⟩, f5⟩, f6⟩ := g1
+    have hfr : ProverX64V3Clmul.Shim.CpuProve.frameSize = 1024 := rfl
+    have hbyte : ∀ {q}, callMine S m0 q → HeapByte (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 q := fun hq ↦ .inr (.inr (.inr (.inl hq)))
+    refine ⟨C, hC, ⟨rfl, σ1, H1, withPages e P, ks, ebl, kbl, hC _ _ _, ⟨⟨⟨f1, f2, (ProverAsm.Model.End.programAt_only.1 f3).1, f4, f5⟩, f6⟩,
+      ⟨ready_since g2.1.1.1 hthr, g2.2⟩, g3, ⟨g4, fun q hq ↦ hbyte ?_⟩, fun q ⟨o, ho, hq⟩ ↦ .inl (hbyte ?_), g5⟩,
+      ⟨g2.1.2, hnew, g6.rsp, g6.rdi, g6.rsi, g6.r8, g6.rdx, g6.rcx⟩⟩, g2.1.1.2.built hb⟩
+    · rcases hq with hq | ⟨o, ho, hq⟩
+      · exact .inl (ProverX64V3Clmul.Shim.CpuProve.scratchRet_callee h.pre.1 (by omega) g6.rsp hq)
+      · simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+        rcases ho with rfl | rfl | rfl
+        · exact .inr ⟨(reg m0 .rdi, 296), by simp, by rwa [g6.rdi] at hq⟩
+        · exact .inl ((h.slot (by omega) (o := 88) (n := 296) (by decide)).2 q (by rwa [g6.rdx] at hq))
+        · exact .inl ((h.slot (by omega) (o := 384) (n := 24) (by decide)).2 q (by rwa [g6.rcx] at hq))
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+      rcases ho with rfl | rfl
+      · exact .inr ⟨(reg m0 .rsi, 216), by simp, by rwa [g6.rsi] at hq⟩
+      · exact .inr ⟨(reg m0 .r8, 48), by simp, by rwa [g6.r8] at hq⟩
+  · rcases hst with hst | ⟨P, ebl, kbl, g1, g2, g3⟩
+    · exact .done _ (.inr hst)
+    · obtain ⟨-, hP, hnew⟩ := h.published hS g1 g2
+      exact g3.mono fun _ hx ↦ .inl (let ⟨C, hx⟩ := hx hnew; ⟨C, P, hP, hx⟩)
 
 end
 

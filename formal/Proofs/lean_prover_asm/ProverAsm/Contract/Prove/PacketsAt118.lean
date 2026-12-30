@@ -51,14 +51,14 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr}
 
 /-- **`prove_execution` in a call of Prove, from its entry to the build's start at 118 with the run from there to 2656 and 2658** (`PacketStart`), or to `FrontErr`, or to a stop of
-`layout_of`. `e` and `ks` are what `execute_with` returned. The memory that the process keeps comes from `cpu::prove`'s entry `m` with the runtime at `σ`. -/
+`layout_of`. `e` and `ks` are what `execute_with` returned, a run with the memory `img` and the steps `steps`. The memory that the process keeps comes from `cpu::prove`'s entry `m` with the runtime at `σ`. -/
 theorem packets_at_execution (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
-    (hv : ProverAsm.Statement.ValidInput x) (hX : RunsProg C x program) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
+    (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
     (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
     (hb : TablesBuilt st.data.dmem) :
     ∃ (σ1 : RtState) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks) (ebl kbl : List HeapBlock)
-      (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (κ : Nat) (img : MemoryImage κ) (steps : Array Step),
+      (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
       C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
       Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
         (PacketStart (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd · tb off x (reg st.data .r8) img steps · · ·)) st := by
@@ -74,7 +74,7 @@ theorem packets_at_execution (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs
   have hS8 : execStack b = b.S - 3968 := rfl
   have hpre := he.1
   have hlive : ∀ y ∈ bl, NoWrap y.1 y.2 := fun y hy ↦ (hpre.1.1.2.2.1.2.2 y (hpre.1.2.2.2.2.2.1 y (by simp [hy]))).2.1
-  obtain ⟨⟨κ, img, steps, hrun⟩, hspan⟩ := hX e ks hran
+  obtain ⟨hrun, hspan⟩ := hX e ks hran
   obtain ⟨hL, hM, hC, hstk⟩ := he.caller A.pre hc (by omega) (by omega) A.places (runSizes_of hrun hpre.1.2.2.1 hlive hpre.1.2.2.2.1)
   have ht := he.topology hc.known
   have he' := he
@@ -88,7 +88,7 @@ theorem packets_at_execution (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs
     K he' A.shared.image A.shared.writes A.shared.hole ht hb L.build L.path B.df (by omega)
     hlib.2.2.2.2.2.2.2.2.1 (LayoutCall.of_run K (LayoutLib.of_contracts B.contracts.1 (Nat.le_add_right _ 176)) E (by omega) (by omega) (by omega) (by omega))
     hstk hL hM hC hrun hspan (A.made.stacked hv) rfl fun _ _ _ _ _ R hpow _ ↦ .done _ ⟨rfl, R, hpow⟩
-  refine ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, κ, img, steps, hran, hrun'.mono fun st hx ↦ ?_⟩
+  refine ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, hrun'.mono fun st hx ↦ ?_⟩
   cases hx with
   | build d m1 σ' a runs at_ entry cut =>
     obtain ⟨hst, R, hpow⟩ := cut

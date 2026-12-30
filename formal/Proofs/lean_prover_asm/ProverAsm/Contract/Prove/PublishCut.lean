@@ -355,7 +355,7 @@ theorem publish_run {k kx ke So : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuPr
     (Stp' := fun P ebl kbl st' ↦ (∀ b ∈ bl, b ∉ ebl ++ kbl) → e.unconstrainedReads = [] → st'.pc = Host.addrOf (ke + 69) ∧ ∃ mx σ1 H1, ExecutionArgs m0 mx ∧ At69 mx st'.data ∧
       ExecEntry rt (publishVocab tb off σ0 m0 m0.dmem).topoed tb off Sc x program bl (withPages e P) ks ebl kbl ρ σ1 H1 mx)
     hp h.rate hpre hV hin h.image.hole (fun q hq b hb hx ↦ h.own.2 hq (.inr (.inr ⟨b, hb, hx⟩))) (fun _ ↦ .inl) (fun _ ↦ .inr) (fun p ↦ hC p _ _) (fun ⟨P, hP⟩ ↦ ⟨P, hP⟩) (fun _ _ _ _ _ hl ↦ hl)
-    (ProverX64V3Clmul.Shim.ExecuteWith.execute_with_spec hpx (hrun x) hone hSo) (fun P σ1 H1 ebl kbl mx g1 g2 g3 g4 g5 ↦ ?_) hmc hS).mono fun st hst ↦ ?_
+    (ProverX64V3Clmul.Shim.ExecuteWith.execute_with_spec hpx (hrun x) hone hSo) (fun P σ1 H1 ebl kbl mx g1 g2 g3 g4 _ g5 ↦ ?_) hmc hS).mono fun st hst ↦ ?_
   · by_cases hnew : ∀ b ∈ bl, b ∉ ebl ++ kbl
     swap
     · exact .done _ fun h ↦ absurd h hnew
