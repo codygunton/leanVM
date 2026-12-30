@@ -214,7 +214,7 @@ theorem drain_moved (hp : NativeRustcX64.Placed (libcOf N) k) (hno : (libcOf N).
     (hc : NativeRustcX64.Placed Common.Memcpy.code kc) (hs : NativeRustcX64.Placed Common.Memset.code ks)
     (ho : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code ko)
     (hd : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelDrain.code kd)
-    (htn : NoWrap (addrOf topologyLabel) topoBytes) {S off : Nat} :
+    (htn : NoWrap (addrOf topologyLabel) topoBytes) {S off : Nat} (hplt : PltJmp "__tls_get_addr" := by library_stub) :
     DrainSpec (pooled (currentAt (wrt B) cur)) S (BitVec.ofNat 64 tlsBase + addrOf workerIdDtpoffLabel) off := by
   intro T job c σ tbs lines Post slot out priv J I stop μ wp o m hpre hce hrt _ _ hoff P _ hen hex hqo hq _ hsafe
   have htb : tbs 0 = BitVec.ofNat 64 tlsBase := by
@@ -240,7 +240,8 @@ theorem runtime_moved (hp : NativeRustcX64.Placed (libcOf N) k) (hno : (libcOf N
     (ho : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code ko)
     (hd : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelDrain.code kd)
     (htn : NoWrap (addrOf topologyLabel) topoBytes) {S off : Nat} (hB : B ≤ S)
-    (hT : TopologyInitSpec (wrt B) S (BitVec.ofNat 64 tlsBase)) (Sw : Nat) :
+    (hT : TopologyInitSpec (wrt B) S (BitVec.ofNat 64 tlsBase)) (Sw : Nat)
+    (hplt : PltJmp "__tls_get_addr" := by library_stub) :
     RuntimeContracts (pooled (currentAt (wrt B) (addrOf currentDtpoffLabel))) S Sw (BitVec.ofNat 64 tlsBase)
       (BitVec.ofNat 64 tlsBase + addrOf workerIdDtpoffLabel) off :=
   have C := ((cContracts (B := B) (S := S) hp hno hc hs).moved (addrOf currentDtpoffLabel)).withPool

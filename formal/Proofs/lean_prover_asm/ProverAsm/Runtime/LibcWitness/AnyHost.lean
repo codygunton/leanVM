@@ -60,7 +60,8 @@ theorem spec_of_strip [h : Host] {entry : Int64} {P : MachineData → Prop} {Q :
 /-- **The 14 contracts hold on each host that places the library, `memcpy` and `memset`.** -/
 theorem cContracts [h : Host] {N : Names} {k kc ks B S : Nat} (hp : NativeRustcX64.Placed (libcOf N) k)
     (hno : (libcOf N).all noZmmsDf = true) (hc : NativeRustcX64.Placed Common.Memcpy.code kc)
-    (hs : NativeRustcX64.Placed Common.Memset.code ks) : CContracts (wrt B) S (BitVec.ofNat 64 tlsBase) := by
+    (hs : NativeRustcX64.Placed Common.Memset.code ks)
+    (hplt : PltJmp "__tls_get_addr" := by library_stub) : CContracts (wrt B) S (BitVec.ofNat 64 tlsBase) := by
   have hL : @instLabelsOfHost (stripZmmsDfHost h) = @instLabelsOfHost h := stripZmmsDfHost_labels h
   have hdf := dfKept_stripZmmsDf h
   have hp' := hp.toStripZmmsDf hno
@@ -92,7 +93,6 @@ theorem cContracts [h : Host] {N : Names} {k kc ks B S : Nat} (hp : NativeRustcX
     @memcpy_contract (stripZmmsDfHost h) hdf _ hmc
   have memset : @MemsetSpec (stripZmmsDfHost h) S :=
     @memset_contract (stripZmmsDfHost h) hdf _ hms
-  have plt := @tlsGetAddr_plt (stripZmmsDfHost h) _ _ hp'
   unfold MemmoveSpec at memmove
   unfold BcmpSpec at bcmp
   unfold FutexWakeSpec at futexWake
@@ -121,14 +121,7 @@ theorem cContracts [h : Host] {N : Names} {k kc ks B S : Nat} (hp : NativeRustcX
     cxa := fun σ => spec_of_strip (cxa σ)
     memcpy := spec_of_strip memcpy
     memset := spec_of_strip memset
-    plt := fun m hw => by
-      have hw' : ProverAsm.Runtime.WordAt m.dmem (@gotAddr (@instLabelsOfHost (stripZmmsDfHost h)) "__tls_get_addr") 8
-          (@Kraken.Labels.label! (@instLabelsOfHost (stripZmmsDfHost h)) "__tls_get_addr").toBitVec.toNat := by
-        rw [hL]
-        exact hw
-      have e := Eventually.lift_stripZmmsDf (plt m hw')
-      rw [hL] at e
-      exact Eventually.mono e fun _ h => h.1 }
+    plt := hplt }
 
 end
 

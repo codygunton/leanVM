@@ -28,7 +28,7 @@ variable [Host] {k kc ks ko B : Nat}
 /-- **What a claim's run needs of the host**, from the placed library and the pinned `Once::call`. -/
 theorem lib_pinned {N : Names} (hp : NativeRustcX64.Placed (libcOf N) k) (hno : (libcOf N).all noZmmsDf = true)
     (hc : NativeRustcX64.Placed Common.Memcpy.code kc) (hs : NativeRustcX64.Placed Common.Memset.code ks)
-    (ho : NativeRustcX64.Placed OnceCall.code ko) :
+    (ho : NativeRustcX64.Placed OnceCall.code ko) (hplt : PltJmp "__tls_get_addr" := by library_stub) :
     LibOk (wrt B) (BitVec.ofNat 64 tlsBase) (OnceWalk.Opened ko (wrt B)) := by
   have C : ∀ S, CContracts (wrt B) S (BitVec.ofNat 64 tlsBase) := fun S ↦ cContracts hp hno hc hs
   exact {

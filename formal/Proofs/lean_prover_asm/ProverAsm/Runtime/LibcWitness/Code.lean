@@ -599,7 +599,8 @@ def pn4 : List Directive := ⸨prog|
 
 /-! ## The program -/
 
-/-- Other labels for the entries of the four stand-ins: `Once::call`, `drain`, and the setups of `TOPOLOGY` and `POOL`.
+/-- Other labels for the entries of the four stand-ins: `Once::call`, `drain`, and the setups of `TOPOLOGY` and `POOL`, and of
+the stub `__tls_get_addr@PLT`, which a linked file has at a place of its own.
 With `none` a stand-in has the label of the pinned function that it stands for. A host that places the pinned functions
 too gives the stand-ins labels of their own, as one label has one address. -/
 structure Names where
@@ -607,6 +608,7 @@ structure Names where
   drain : Option String := none
   once : Option String := none
   pool : Option String := none
+  plt : Option String := none
 
 /-- The pinned functions' own labels. -/
 abbrev pinned : Names := {}
@@ -617,12 +619,15 @@ def named (l : Option String) (b : List Directive) : List Directive :=
   | none => b
   | some l => .label l :: b.tail
 
+/-- The stub's block at the label `N` gives it. -/
+def stubOf (N : Names) (b : List Directive) : List Directive := named N.plt b
+
 /-- The blocks, in program order, the stand-ins at the labels `N`. -/
 def blocksOf (N : Names) : List (List Directive) :=
   [mm0, mm1, mm2, mm3, mm4, mm5, mm6, mm7, mm8, bc0, bc1, bc2, bc3, bc4, bc5, bc6, sysc, lg, tls, tlsr,
     named N.topology topo, topor, ma0, co0, co1, co2, di0, di1, di2, di3, fa0, ca0, ca1, ca2, ca3, ca4, ca5, re0,
     re1, re2, re3, pm0, pm1, pm2, pm3, pm4, pm5, fr, pl, pl1, plr, named N.drain dr0, dr1, dr2, drj, dr4, cxa,
-    named N.once oc0, oc1, oc2, oc3, oc4, tlsp, ab, drc, drt, dra, drr, pt2, pl2, plr, named N.pool pa, pb, mb0, mb1,
+    named N.once oc0, oc1, oc2, oc3, oc4, stubOf N tlsp, ab, drc, drt, dra, drr, pt2, pl2, plr, named N.pool pa, pb, mb0, mb1,
     mb2, mb3, mb4, mb5, pn0, pn1, pn2, pn3, pn4]
 
 /-- The blocks at the pinned functions' labels. -/

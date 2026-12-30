@@ -34,9 +34,9 @@ theorem length_named (l : Option String) {b : List Directive} (h : b ≠ []) : (
 /-- The blocks have the same lengths at all labels. -/
 theorem lengths_of (N : Names) : (blocksOf N).map List.length = blocks.map List.length := by
   unfold blocks blocksOf
-  simp only [List.map_cons, List.map_nil, length_named _ (show topo ≠ [] by simp [topo]),
+  simp only [stubOf, List.map_cons, List.map_nil, length_named _ (show topo ≠ [] by simp [topo]),
     length_named _ (show dr0 ≠ [] by simp [dr0]), length_named _ (show oc0 ≠ [] by simp [oc0]),
-    length_named _ (show pa ≠ [] by simp [pa])]
+    length_named _ (show pa ≠ [] by simp [pa]), length_named _ (show tlsp ≠ [] by simp [tlsp])]
 
 theorem off_eq (N : Names) (i : Nat) : (((blocksOf N).take i).map List.length).sum = off i := by
   unfold off

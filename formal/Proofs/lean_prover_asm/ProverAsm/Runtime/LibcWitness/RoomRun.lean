@@ -37,7 +37,7 @@ theorem bcmp_df [Host] {k S : Nat} {N : Names} (hp : NativeRustcX64.Placed (libc
 /-- **`RoomLib` on a host that places the witness's library.** -/
 theorem roomLib_host [h : Host] {N : Names} {k kc ks : Nat} (B : Nat) (hp : NativeRustcX64.Placed (libcOf N) k)
     (hno : (libcOf N).all noZmmsDf = true) (hc : NativeRustcX64.Placed Common.Memcpy.code kc)
-    (hs : NativeRustcX64.Placed Common.Memset.code ks) :
+    (hs : NativeRustcX64.Placed Common.Memset.code ks) (hplt : PltJmp "__tls_get_addr" := by library_stub) :
     RoomLib (wrt B) (wrtR B) (BitVec.ofNat 64 tlsBase) := by
   have hL : @instLabelsOfHost (stripZmmsDfHost h) = @instLabelsOfHost h := stripZmmsDfHost_labels h
   have hdf := dfKept_stripZmmsDf h

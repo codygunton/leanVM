@@ -39,7 +39,7 @@ theorem host_lib (B : Nat) : ∃ Op, LibOk (wrt B) (BitVec.ofNat 64 tlsBase) Op 
     bcmp := fun _ => .of_kept host_dfKept (bcmp_spec hp)
     calloc := fun _ => calloc_spec hp host_dfKept hmemset
     tls := fun _ => tlsGetAddr_spec hp host_dfKept _
-    plt := tlsGetAddr_plt hp
+    plt := tlsGetAddr_plt hp rfl
     cxa := fun _ => cxaThreadAtexit_spec hp host_dfKept
     memalign := fun _ => posixMemalign_spec hp host_dfKept
     malloc := fun _ => malloc_spec hp host_dfKept
@@ -66,7 +66,7 @@ theorem contracts_hold {B S : Nat} (hB : B ≤ S) :
     memset_contract host_dfKept hmemset, bcmp_spec hp, malloc_spec hp host_dfKept,
     calloc_spec hp host_dfKept hmemset, realloc_spec hp host_dfKept hmemcpy,
     posixMemalign_spec hp host_dfKept, free_spec hp host_dfKept, futexWake_spec hp host_dfKept,
-    tlsGetAddr_spec hp host_dfKept (wrt B), tlsGetAddr_plt hp, log10_spec hp, cxaThreadAtexit_spec hp host_dfKept,
+    tlsGetAddr_spec hp host_dfKept (wrt B), tlsGetAddr_plt hp rfl, log10_spec hp, cxaThreadAtexit_spec hp host_dfKept,
     topologyInit_spec hp, poolInit_spec hp,
     drain_spec hp libc_flags hL, onceCall_spec hp host_dfKept⟩
 

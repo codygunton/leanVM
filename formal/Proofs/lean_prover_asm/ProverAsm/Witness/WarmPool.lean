@@ -58,7 +58,8 @@ theorem warm_pre (hF : HostFacts G C) (hT : ThreadFacts C) {k kc ks ko kd : Nat}
     (hc : NativeRustcX64.Placed Common.Memcpy.code kc) (hs : NativeRustcX64.Placed Common.Memset.code ks)
     (ho : NativeRustcX64.Placed Isa.OnceCall.code ko) (hd : NativeRustcX64.Placed Pool.ParallelDrain.code kd)
     (htn : NoWrap (addrOf topologyLabel) topoBytes) (hf : RuntimeFits (wrt 64) 64)
-    (hS : TopologyInitSpec (wrt 64) 64 tbP) (Sw : Nat) :
+    (hS : TopologyInitSpec (wrt 64) 64 tbP) (Sw : Nat)
+    (hplt : PltJmp "__tls_get_addr" := by library_stub) :
     WarmPre proveImageAll 64 Sw stackE 1 wInput argR 0#64 0 (mW G C) retE (pooled (wrt 64)) σ2 tbP cellW
       (C scratchDtpoffLabel) (memW G C) (.warm 2 pE wE (scW C)) :=
   warm_pre_of hF hT hf (runtime_withPool hp hno hc hs ho hd htn hf hS Sw) (cContracts hp hno hc hs)

@@ -505,7 +505,8 @@ theorem topologyInit_witness {N : Names} {B kl kc ks ko kp kf kg S : Nat} (hl : 
     (ho : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code ko) (hp : NativeRustcX64.Placed codeI k)
     (hp' : NativeRustcX64.Placed codeC k') (hpp : NativeRustcX64.Placed codeP kp)
     (hpf : NativeRustcX64.Placed codeO kf) (he : OpenStops)
-    (hg : NativeRustcX64.Placed (stopAt "sched_getaffinity") kg) (hS : 1088 ≤ S) :
+    (hg : NativeRustcX64.Placed (stopAt "sched_getaffinity") kg) (hS : 1088 ≤ S)
+    (hplt : PltJmp "__tls_get_addr" := by library_stub) :
     TopologyInitSpec (wrt B) S (BitVec.ofNat 64 tlsBase) := by
   obtain ⟨Sa, rfl⟩ : ∃ Sa, S = 832 + 80 + Sa + 176 := ⟨S - 1088, by omega⟩
   have C : CContracts (wrt B) Sa (BitVec.ofNat 64 tlsBase) := cContracts hl hno hc hs

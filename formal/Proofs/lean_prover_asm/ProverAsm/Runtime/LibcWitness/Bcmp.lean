@@ -144,10 +144,14 @@ theorem tlsGetAddr_run (hp : Placed (libcOf N) k) (rt : Runtime) (σ : RtState) 
 
 /-- **The witness's procedure linkage table entry of `__tls_get_addr`** jumps through the
 function's GOT slot: the label, then `jmpq *__tls_get_addr@GOTPCREL(%rip)`, which reads the slot. -/
-theorem tlsGetAddr_plt (hp : Placed (libcOf N) k) : PltJmp "__tls_get_addr" := by
+theorem tlsGetAddr_plt (hp : Placed (libcOf N) k) (hn : N.plt = none) : PltJmp "__tls_get_addr" := by
   intro m hw
-  have hl : Kraken.label! ("__tls_get_addr" ++ "@PLT") = Host.addrOf (k + off 62) := lbl hp rfl
-  have hk : tlsp.IsInfixAt Host.prog (k + off 62) := blk hp rfl (by simp [tlsp])
+  have hb : (blocksOf N)[62]? = some tlsp := by
+    show some (named N.plt tlsp) = _
+    rw [hn]
+    rfl
+  have hl : Kraken.label! ("__tls_get_addr" ++ "@PLT") = Host.addrOf (k + off 62) := lbl hp hb
+  have hk : tlsp.IsInfixAt Host.prog (k + off 62) := blk hp hb (by simp [tlsp])
   rw [hl]
   refine (Host.eventually_of_interp (p := tlsp.tail) hk
     (post := fun st ↦ st = ⟨m, Host.addrOf (k + off 62 + 1)⟩) ?_).bind fun st e ↦ ?_
@@ -176,6 +180,9 @@ theorem tlsGetAddr_plt (hp : Placed (libcOf N) k) : PltJmp "__tls_get_addr" := b
     unfold Kraken.require_access
     dsimp only
     split <;> simp [Kraken.Effects.All, BitVec.ofInt_natCast]
+
+/-- The stub of `__tls_get_addr` from the context, or from the placed library that has it at its own label. -/
+macro "library_stub" : tactic => `(tactic| first | assumption | (apply tlsGetAddr_plt; assumption; rfl))
 
 /-- **`__tls_get_addr` meets its contract** for the thread block `tlsBase`. -/
 theorem tlsGetAddr_spec (hp : Placed (libcOf N) k) (hdf : DfKept) (rt : Runtime) :
