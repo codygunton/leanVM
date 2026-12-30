@@ -17,9 +17,8 @@ values do not depend on the cut's machine but through the variables and the regi
 
 A walk from a cut ends in a leaf; the next cut's template is the leaf's state projected on the
 layout's candidate words (`proj`: each word whose value is closed). `edgeOk` checks that a
-template holds at a leaf, and `AtCut.edge` that the machine is then at the template. `runChain`
-runs a list of walks from a template, each ending at a cut or in a jump through a jump table's
-word (`Step.jmp`), and `chain_ok` takes the machine through all of them.
+template holds at a leaf, and `AtCut.edge` that the machine is then at the template. `Keeps`: what
+a list of walks keeps. Each walk ends at a cut or in a jump through a jump table's word (`Step.jmp`).
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Skip
@@ -187,26 +186,6 @@ inductive Step
   | at
   | jmp (t : Sym) (l : Label) (j : Nat)
   deriving DecidableEq
-
-/-- **A chain of walks** of `code` from template `T` at directive `i`, one per step: each walk has
-one leaf; the next template is its projection, which must hold there; a
-`Step.jmp` leaf jumps through `t` to the label `l` at directive `j`. The last template and its
-directive. -/
-def runChain (L : Layout) (code : List Directive) (jt : List (Nat × Nat)) (cuts : List Nat) :
-    CutT → Nat → List Step → Option (CutT × Nat)
-  | T, i, [] => some (T, i)
-  | T, i, s :: ss =>
-    match run code jt cuts i (L.S T) with
-    | some [lf] =>
-      if edgeOk L lf.S (proj L lf.S) && leafOk L lf.S then
-        match s, lf.stop with
-        | .at, .at j => runChain L code jt cuts (proj L lf.S) j ss
-        | .jmp t l j, .jmpAt t' =>
-          if t' == t && decide (code[j]? = some (.label l)) then runChain L code jt cuts (proj L lf.S) j ss
-          else none
-        | _, _ => none
-      else none
-    | _ => none
 
 /-- The jumps of a chain go where they say: each target value is its label's address, given the
 variables. -/
@@ -591,66 +570,6 @@ theorem leaf_keeps {A B : CutT} {S : SState} {mA mB : MachineData}
   exact ⟨Layout.at_eq hm hedge.1.1.1 hedge.1.1.2, fun a ha ↦ (hm.outside a ha).trans rfl,
     fun r b n hb hr i hi ↦ ro_kept hA.1 hm (leafOk_mem hleaf) hb hr hi, hm.kept_ro hA.1, hm.df,
     hm.regs .rbp _ hl.2⟩
-
-/-- **One walk of a chain**: a walk from template `T` at `i` with one leaf, at whose state the projection holds, and whose stop puts the machine at `j`. -/
-theorem walk_one (hp : Placed code k) {T : CutT} {i j : Nat} {lf : Leaf}
-    (hrun : run code jt cuts i (L.S T) = some [lf])
-    (hedge : edgeOk L lf.S (proj L lf.S) = true) (hleaf : leafOk L lf.S = true)
-    (hret : ∀ env, lf.stop.RetOk env k)
-    (hstop : ∀ env st', env.vars = V → lf.stop.Ok env k st' → st'.pc = Host.addrOf (k + j))
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + i)) (hA : AtCut L T V st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + j) ∧
-      AtCut L (proj L lf.S) V st'.data ∧ Keeps L V st.data st'.data) st := by
-  refine walk_then hp hrun hA.1 ⟨hret _, trivial⟩ hpc hA.2 ⟨fun st' ⟨hm, _, hok⟩ ↦ .done _ ?_, trivial⟩
-  exact ⟨hstop _ _ rfl hok, hA.edge hm hedge, leaf_keeps hA hm hedge hleaf⟩
-
-/-- **A chain of walks**: from template `T` at directive `i`, the machine reaches the chain's last
-template at its directive, keeping the regions and the memory outside them. -/
-theorem chain_ok (hp : Placed code k) :
-    ∀ (ss : List Step) (T : CutT) (i : Nat) {Te : CutT} {ie : Nat} (st : MachineState),
-      runChain L code jt cuts T i ss = some (Te, ie) → JumpsOk V ss →
-      st.pc = Host.addrOf (k + i) → AtCut L T V st.data →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + ie) ∧
-        AtCut L Te V st'.data ∧ Keeps L V st.data st'.data) st
-  | [], T, i, Te, ie, st, h, _, hpc, hA => by
-    simp only [runChain, Option.some.injEq, Prod.mk.injEq] at h
-    obtain ⟨rfl, rfl⟩ := h
-    exact .done _ ⟨hpc, hA, Keeps.refl _⟩
-  | s :: ss, T, i, Te, ie, st, h, hJ, hpc, hA => by
-    unfold runChain at h
-    split at h
-    · rename_i lf hrun
-      split at h
-      · rename_i hc
-        simp only [Bool.and_eq_true] at hc
-        obtain ⟨hedge, hleaf⟩ := hc
-        -- The next walks, from the projection at `j`.
-        have hnext : ∀ j, runChain L code jt cuts (proj L lf.S) j ss = some (Te, ie) →
-            JumpsOk V ss → (∀ env, lf.stop.RetOk env k) →
-            (∀ env st', env.vars = V → lf.stop.Ok env k st' → st'.pc = Host.addrOf (k + j)) →
-            Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + ie) ∧
-              AtCut L Te V st'.data ∧ Keeps L V st.data st'.data) st := by
-          intro j hc hJ' hret hstop
-          refine (walk_one hp hrun hedge hleaf hret hstop hpc hA).bind fun st1 ⟨hpc1, hA1, hk1⟩ ↦ ?_
-          exact (chain_ok hp ss _ j st1 hc hJ' hpc1 hA1).mono fun st2 ⟨h1, h2, hk2⟩ ↦
-            ⟨h1, h2, hk1.trans hk2⟩
-        split at h
-        · rename_i j hstop
-          exact hnext j h (fun s hs ↦ hJ s (List.mem_cons_of_mem _ hs)) (fun env ↦ by rw [hstop]; trivial)
-            fun env st' _ hok ↦ by rw [hstop] at hok; exact hok
-        · rename_i t l j t' hstop
-          split at h
-          · rename_i hc
-            simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hc
-            obtain ⟨rfl, hl⟩ := hc
-            exact hnext j h (fun s hs ↦ hJ s (List.mem_cons_of_mem _ hs))
-              (fun env ↦ by rw [hstop]; trivial) fun env st' hv hok ↦ by
-                rw [hstop] at hok
-                exact (Stop.Ok.jmpAt_pc hok (hJ _ List.mem_cons_self env hv)).trans (hp.label hl)
-          · cases h
-        · cases h
-      · cases h
-    · cases h
 
 end
 

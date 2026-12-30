@@ -11,7 +11,7 @@ public meta import Elf.X64.Sym.Walk
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockClosure1
 
 /-!
-# `run_group` walked from cut to cut (x86-64)
+# `run_group`'s layout, templates and cofactors (x86-64)
 
 `SkipBlock::run_group` (`skip_clmul.rs:136`) is blocks 90 to 123 of `skip_sums`' `drain_into_slots`
 closure, group `half` (R10) of the staged packs: the prologue `b90` (`.LBB236_113`) copies the
@@ -19,16 +19,15 @@ group's packs to the stack and loads the weights; the cofactor loop `b91` (`cof_
 stages the sums the extension needs; the vector loop over `k < 9` (blocks 93 to 105, the jump table
 `.LJTI236_0` for `k` from 4 to 7), the first pass; and the loop over the cofactors' four words
 (blocks 107 to 123), each over the nine vectors again (the jump table `.LJTI236_1`), the second
-pass. All trip counts are constant, so the walks of `Cut` unroll them.
+pass. All trip counts are constant. The walks are in `RunGroup/PassRun.lean`.
 
 The layout (`lay`): the frame (`RSP`, 6304 bytes), the `SkipBlock` (`R15`, 30016 bytes: the sums
 `acc`, the packs, the cofactors, the factors) and the two jump tables. The variables are the
 frame's and the block's words and the tables' entries at the prologue (`stackVar`, `boxVar`,
 `jtVar`) and RAX there (`raxVar`).
 
-- `T90 half`: the prologue's template; `T91 half` the template at the cofactor loop (one walk);
-- `T92 half`: after the loop (`cof_loop`), the cofactors the model's (`cofWords`);
-- `Tend half`: the template at `b124` after the two passes (`plan`, 66 walks).
+- `T90 half`: the prologue's template;
+- `afterCof half`: a template after the loop (`cof_loop`), the cofactors the model's (`cofWords`).
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Skip
@@ -81,37 +80,9 @@ def T90 (half : Nat) : CutT where
     (List.range 4).map (fun j ↦ ⟨3, 4 * j, 4, .var (jtVar 1 j)⟩)
   vregs := []
 
-/-- The jumps of the function's code between the prologue and `b124`. -/
-def jtl : List (Nat × Nat) := (jumpTable code).filter fun p ↦ b90Offset ≤ p.1 ∧ p.1 < b125Offset
-
-/-- The cuts: the cofactor loop, the vector loop's head, the second pass's head, `b124`. -/
-def cutsRG : List Nat := [b91Offset, b93Offset, b108Offset, b124Offset]
-
 /-- The value a jump through entry `j` of table `t` goes to. -/
 def jtSym (t j : Nat) : Sym :=
   .bin .add .W64 (.label (jtLabel t)) (.un (.sext .W32) .W64 (.un (.bytes 0 4) .W64 (.var (jtVar t j))))
-
-/-- The directive of a label in the code. -/
-def labelIdx (l : Label) : Nat := (code.findIdx? (· = .label l)).getD 0
-
-/-- The jump through entry `j` of table `t`. -/
-def jmpStep (t j : Nat) : Step :=
-  .jmp (jtSym t j) (blk ((jtTargets t).getD j 0)) (labelIdx (blk ((jtTargets t).getD j 0)))
-
-/-- The nine vectors of a loop over them, through table `t` for vectors 4 to 7. -/
-def vecSteps (t : Nat) : List Step :=
-  (List.range 9).flatMap fun k ↦ if 4 ≤ k ∧ k < 8 then [jmpStep t (k - 4), .at] else [.at]
-
-/-- The walks from `b92`: to the vector loop, the first pass, the second pass's four words. -/
-def plan : List Step := .at :: vecSteps 0 ++ (List.range 4).flatMap fun _ ↦ vecSteps 1
-
-/-- The walks of `run_group`, from template `T` at directive `i`. -/
-def chainRG (T : CutT) (i : Nat) (ss : List Step) : Option (CutT × Nat) :=
-  runChain lay code jtl cutsRG T i ss
-
-/-- The template a chain ends at, empty if it fails. -/
-def chainEndT (T : CutT) (i : Nat) (ss : List Step) : CutT :=
-  ((chainRG T i ss).map Prod.fst).getD ⟨[], [], []⟩
 
 /-! ## The cofactors -/
 
