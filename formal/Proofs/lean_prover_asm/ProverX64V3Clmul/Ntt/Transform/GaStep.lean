@@ -201,11 +201,11 @@ theorem Pre.priv (h : Pre c) (hit : c.ItOk it) {p : BitVec 64} (hp : c.WD it p) 
     rw [e]
     exact hstk.2.2 i hi
   · -- the source's record
-    obtain ⟨ev, tb, -, -, -, -, -, -, hr8, -, -, -, -, -, -, -, -, ⟨hall, -⟩, -⟩ := h.args
+    obtain ⟨ev, tb, -, -, -, -, -, -, hr8, -, -, -, -, -, -, -, -, hR, -⟩ := h.args
     have msrc : (reg c.m0 .r8, 32) ∈
         c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables :=
       List.mem_append_left _ (by simp [TransformArgs.regions, hr8])
-    obtain ⟨hos, hno, hgot⟩ := hall _ msrc
+    obtain ⟨hos, hno, hgot⟩ := hR.entry msrc
     have hin : InRange (reg c.m0 .r8) 32 p := Nat.lt_of_lt_of_le hp (by decide)
     obtain ⟨i, hi, e⟩ := Fragment.off_of_inRange hos.1 hin
     obtain ⟨hall0, -⟩ := h.entry_facts

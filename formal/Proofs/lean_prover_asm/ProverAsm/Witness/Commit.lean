@@ -28,6 +28,7 @@ contract's hypotheses on the entry state hold at once, so none of them is vacuou
   bytes the live block at `0x61000` (`jobBytes`) that its heap keeps
   (`jobHeap`), the `tls_index` at `0x67000` and `IN_TASK` at `0x37100`; `sinkCall_clauses`: the sink's call clauses with those bytes and that heap;
 - `rows_pre`: `RowsPre` of a codeword kept as nothing (`CodewordAt`'s `Nothing`) at one position;
+- `tables_shared`: tables of `CommitPre` share bytes in this memory, so it is a state that `Regions` of all of them refuses;
 - `commit_pre`: `CommitPre` of a message of one lane of two words, `log_n = 7`, at the rate `1/2`, the `tls_index` at
   `0x67000` and `IN_TASK` at `0x37100`;
 - `ood_pre`: `OodPre` at `proveOodLoc` of a stack of one word, `log_n = 1`, a sponge with nothing waiting and an
@@ -198,7 +199,7 @@ theorem vtablesAt_sub {d : DataMem} [Kraken.Labels] {vs ws : List (Label × Labe
 /-! ## The labels, the runtime, the sponge -/
 
 /-- The labels' addresses: `TOPOLOGY`, `POOL`, `GLOBAL_PANIC_COUNT` at `0x6008`, `FROBENIUS` at `0x81000`, the
-other read-only tables from `0x80000`, the vtable of
+other read-only tables from `0x80000`, four of them at the address of an equal one (`tabIdx`), the vtable of
 `absorb`'s `OnceLock` closure at `0x91000`, `IN_TASK`'s `tls_index` at `0x67000` and its `@DTPOFF` `0x100`, `WORKER_ID`'s `tls_index` at `0x68000` and its `@DTPOFF`
 `-0x31000`, so that the scratches' block `sc` (`0x37000`) plus it is `WORKER_ID`'s word at `0x6000`;
 `SCRATCH`'s `tls_index` at `0x69000` (its `@DTPOFF` `0`, the scratches' `off`); the jump table of the gathered pass's
@@ -214,7 +215,7 @@ def commitLabelTab : List (Label × Int64) :=
     (".LCPI615_8", 0x80160), (".LCPI615_9", 0x80180), (".LCPI615_10", 0x801A0), (".LCPI615_11", 0x801C0),
     (".LCPI615_12", 0x801E0), (".LCPI615_13", 0x80200), (".LCPI615_14", 0x80208), (".LCPI615_16", 0x80210),
     (".LCPI615_17", 0x80218), (".LCPI615_18", 0x80220), (".LCPI615_19", 0x80228), (".LCPI615_15", 0x80230),
-    (".LCPI747_0", 0x80240), (".LCPI635_0", 0x80260), (".LCPI636_0", 0x80280), (".LCPI637_0", 0x802A0),
+    (".LCPI747_0", 0x80230), (".LCPI635_0", 0x80260), (".LCPI636_0", 0x80260), (".LCPI637_0", 0x80260),
     (".Lanon.8452a034753561ef8dfe2924a1481160.106", 0x802C0),
     (".LCPI751_0", 0x802D0), (".LCPI756_0", 0x802E0), (".LCPI758_0", 0x80300), (".LCPI758_1", 0x80320),
     (".LCPI759_0", 0x80340), (".LCPI761_0", 0x80360), (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51", 0x80370),
@@ -235,10 +236,12 @@ instance labels : Kraken.Labels where
     else if l ∈ runtimeSyms then 0x401000
     else (commitLabelTab.lookup l).getD 0
 
-/-- Each table's region in the memory (`ents`). -/
+/-- Each table's region in the memory (`ents`). `.LCPI747_0` is at `.LCPI615_15`, and `.LCPI636_0` and `.LCPI637_0` at
+`.LCPI635_0`: the linker merges equal constants, and `StandardPre`, `TransformPre`, `RowsPre` and `CommitPre` let them
+share bytes. -/
 def tabIdx (l : Label) : Nat :=
-  ((([".LCPI638_0", ".LCPI638_1", ".LCPI638_2", ".LCPI638_3", ".LCPI638_4", ".LCPI638_5"].zip
-      (List.range' 58 6)) ++
+  (([(".LCPI747_0", 84), (".LCPI636_0", 86), (".LCPI637_0", 86)] ++
+    ([".LCPI638_0", ".LCPI638_1", ".LCPI638_2", ".LCPI638_3", ".LCPI638_4", ".LCPI638_5"].zip (List.range' 58 6)) ++
     ([".LCPI615_0", ".LCPI615_1", ".LCPI615_2", ".LCPI615_3", ".LCPI615_4", ".LCPI615_5", ".LCPI615_6",
       ".LCPI615_7", ".LCPI615_8", ".LCPI615_9", ".LCPI615_10", ".LCPI615_11", ".LCPI615_12", ".LCPI615_13",
       ".LCPI615_14", ".LCPI615_16", ".LCPI615_17", ".LCPI615_18", ".LCPI615_19", ".LCPI615_15", ".LCPI747_0",
@@ -1514,7 +1517,8 @@ theorem transform_pre_of (exe : Executable) (Ss : Nat) (j : SinkJob) (J : BitVec
     rodataSafe _ (by decide) (mapped_regions_append (mapped_tables ht) mapped_panic),
     sharedApart_of _ _ _ rfl (regionsApart_of _ _ (by decide)) ?_, hshared,
     by rw [aTr_regions]; exact hadm, hreads, hheap, hwh, hfresh⟩
-  · rw [aTr_regions]; exact regions_of _ _ _ (by decide) (by decide) (by decide)
+  · rw [aTr_regions]
+    exact regionsRo_dm _ _ _ _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
   · rw [aTr_regions]; exact scratchPre _ (by decide)
   · rw [aTr_regions]
     exact panicFree _ _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide))
@@ -1595,7 +1599,8 @@ theorem rows_pre : RowsPre rt 0 σ 1 0x4000 0x5000 0x6000 scr 1 1 1 laneRo (zs 1
   · intro i hi
     obtain rfl : i = 0 := by simpa using hi
     exact usizeAt_of (hold 48 (by decide)) (by simp)
-  · rw [rowsRegions_ro]; exact regions_of _ _ _ (by decide) (by decide) (by decide)
+  · rw [rowsRegions_ro]
+    exact regionsRo_dm _ _ _ _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
   · rw [rowsRegions_ro]; exact scratchPre _ (by decide)
   · rw [rowsRegions_ro]
     exact panicFree _ _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide))
@@ -1664,6 +1669,11 @@ declaration's elaboration stays within the default heartbeats. -/
 
 
 
+/-- **Four of the tables share bytes in this memory**, as in the linked file: so `Regions` of all of them would be false. -/
+theorem tables_shared : ¬ (tableRegions commitTables).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 := by
+  unfold Apart
+  decide
+
 /-- **`commit_keeping`'s preconditions hold**: one lane of two words, `log_n = 7`, the rate `1/2`. -/
 theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locC (zs 2) sC := by
   have ht : TablesAt sC 0 commitTables :=
@@ -1680,7 +1690,7 @@ theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locC (zs 2) sC
     rodataSafe _ (by decide) (mapped_regions_append (mapped_regions_append (mapped_tables ht)
       (mapped_vt_ood (commitVtables ++ transformVtables) fun _ h ↦ by
         simp only [vtC, List.mem_append] at h ⊢; tauto)) mapped_panicRc), holeUnmapped_dm⟩
-  · exact regions_of _ _ _ (by decide) (by decide) (by decide)
+  · exact regionsRo_dm _ _ _ _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
   swap
   · exact scratchPre _ (by decide)
   swap
@@ -1846,7 +1856,8 @@ theorem standard_pre : StandardPre rt 0 σ 1 sSt :=
     rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sSt 97 (by decide) rfl rfl (by decide) (by decide)),
     mapped_of (hold 98 (by decide)) 48 (by decide),
     tablesAt_append (tablesAt_of sSt rfl _ _ (by decide)) (frobeniusAt sSt rfl _ (by decide)),
-    regions_of _ _ _ (by decide) (by decide) (by decide), rfl, le_refl _, by decide⟩
+    regionsRo_dm _ _ _ _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide), rfl, le_refl _,
+    by decide⟩
 
 #guard_axioms poolReady
 #guard_axioms mleEvalPar_pre

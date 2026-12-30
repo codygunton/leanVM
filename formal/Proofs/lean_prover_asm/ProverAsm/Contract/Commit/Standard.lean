@@ -1,6 +1,7 @@
 module
 
 public import Bridge.ProverAsm.Statement.Commit.X64
+public import ProverAsm.Commit.X64.RegionsRo
 
 /-!
 # What `StandardPre` gives of `FROBENIUS`
@@ -50,7 +51,7 @@ theorem StandardPre.frob {rt : Runtime} {S : Nat} {σ : RtState} {dim : Nat} {m 
     BytesAt m.dmem (addrOf frobeniusLabel) frobeniusBytes ∧ BufAt m S (addrOf frobeniusLabel) 6144 ∧
       (∀ i < 6144, ¬ σ.own (off (addrOf frobeniusLabel) i)) ∧
       Apart (reg m .rdi) nttBytes (addrOf frobeniusLabel) 6144 := by
-  obtain ⟨-, -, -, -, ht, ⟨hr, hp⟩, -⟩ := h
+  obtain ⟨-, -, -, -, ht, hR, -⟩ := h
   have hmem : (frobeniusLabel, frobeniusBytes) ∈ standardTables :=
     List.mem_append_right _ (List.mem_singleton_self _)
   have hreg : ((Kraken.label! frobeniusLabel).toBitVec, 6144) ∈ tableRegions standardTables := by
@@ -58,7 +59,8 @@ theorem StandardPre.frob {rt : Runtime} {S : Nat} {σ : RtState} {dim : Nat} {m 
     exact List.mem_map_of_mem (f := fun t ↦ ((Kraken.label! t.1).toBitVec, t.2.length)) hmem
   obtain ⟨⟨hb, -⟩, hbuf⟩ := ht _ hmem
   rw [length_frobeniusBytes] at hbuf
-  exact ⟨hb, hbuf, (hr _ (List.mem_cons_of_mem _ hreg)).2.1, List.rel_of_pairwise_cons hp hreg⟩
+  exact ⟨hb, hbuf, (hR.entry (List.mem_append_right _ hreg)).2.1,
+    hR.cross' (r := (reg m .rdi, nttBytes)) List.mem_cons_self hreg⟩
 
 end
 

@@ -4,6 +4,7 @@ public import ProverAsm.Witness.CallState
 public import ProverAsm.Witness.RetSink
 public import ProverAsm.Contract.Prove.ImageTransform
 public import ProverAsm.Contract.Commit.Layout
+public import ProverAsm.Commit.X64.RegionsRo
 import ProverAsm.Heavy
 
 /-!
@@ -364,7 +365,8 @@ theorem transform_pre_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 
     omega
   · exact (ProverAsm.Witness.TranscriptTier.wordAt8 (hold_two (G := G) (C := C) (e := e) 20 (by decide))).2
   · exact ProverAsm.Witness.TranscriptTier.wordAt8 (hold_two (G := G) (C := C) (e := e) 10 (by decide))
-  · rw [show reg (mT G C e) .rdi = 0x20004000#64 from rfl, show reg (mT G C e) .rsi = 0x20010000#64 from rfl,
+  · refine ProverAsm.Statement.Commit.X64.RegionsRo.of_regions ?_
+    rw [show reg (mT G C e) .rdi = 0x20004000#64 from rfl, show reg (mT G C e) .rsi = 0x20010000#64 from rfl,
       regions_two, tab_parts]
     exact hR.regions hF hs
   · rw [show reg (mT G C e) .rdi = 0x20004000#64 from rfl, show reg (mT G C e) .rsi = 0x20010000#64 from rfl,

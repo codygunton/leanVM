@@ -112,7 +112,7 @@ theorem Pre.regs_fnW (hp : Pre c) (hit : c.ItOk it)
   have hg := hp.regs_gone hit hin hs hc ho.1 hq
   have hpool : 2 ≤ c.T → ¬ (InRange c.pool poolBytes q ∨ LateFree c.σ c.wp c.T c.sc.tbs q) := by
     intro hT
-    obtain ⟨rs, hw, -, hsrc, hrdx, -, -, -, hSA⟩ := hp.argRegions
+    obtain ⟨_, _, hw, -, hsrc, hrdx, -, -, -, hSA⟩ := hp.argRegions
     obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
       -, -, -, -, -, -, -, hSA', -⟩ := hp.pre
     have argR : ∀ {r : BitVec 64 × Nat}, r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb → InRange r.1 r.2 q →
@@ -180,7 +180,8 @@ theorem Pre.window_facts (hp : Pre c) : NoWrap c.a.w (8 * (c.a.windowRows * c.a.
     (∀ q, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q →
       ¬ scratchRet c.m0 c.S q ∧ ¬ c.σ.own q ∧ GotApart q 1 ∧ ¬ InRegions (c.sc.regions c.T) q ∧
         (c.m0.dmem.get? q).isSome ∧ ¬ PoolBytes c.σ c.T c.pool c.wp c.cell c.sc.tbs c.m0.dmem q) := by
-  obtain ⟨rs, -, hw, -, -, hwin, hR, hSP, hSA⟩ := hp.argRegions
+  obtain ⟨_, ts, -, hw, -, -, hwin, hR, hSP, hSA⟩ := hp.argRegions
+  replace hw := List.mem_append_left ts hw
   refine ⟨hwin.2.2.2.2.2.1, hwin.2.1.1, fun q hq => ?_⟩
   obtain ⟨h1, h2, h3⟩ := region_off hp hR hw hq
   exact ⟨h1, h2, h3, fun hx => hSP q hx ⟨_, hw, hq⟩, BarFix.mapped hwin.2.2.2.2.2.2.2 hq, fun hP =>

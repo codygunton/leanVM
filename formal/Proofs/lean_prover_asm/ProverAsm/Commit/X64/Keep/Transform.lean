@@ -335,9 +335,9 @@ theorem prot_frame (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
 theorem prot_rs (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {r : BitVec 64 × Nat}
     (hr : r ∈ rsK m0 msg) (hmap : Mapped m0.dmem r.1 r.2) {p : BitVec 64} (hp : InRange r.1 r.2 p) :
     Prot σ0 T sc m0 p := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -, -, -, hsp, -⟩ := h
-  obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange (hreg r hr).1.1 hp
-  exact ⟨(hreg r hr).2.1 i hi, hmap i hi, fun hs => hsp _ hs ⟨r, List.mem_append_left _ hr, hp⟩⟩
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hsp, -⟩ := id h
+  obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange (h.regionEntry hr).1.1 hp
+  exact ⟨(h.regionEntry hr).2.1 i hi, hmap i hi, fun hs => hsp _ hs ⟨r, List.mem_append_left _ hr, hp⟩⟩
 
 /-- `GLOBAL_PANIC_COUNT`'s bytes are protected. -/
 theorem prot_panic (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {p : BitVec 64}
@@ -485,7 +485,7 @@ theorem regP_rs (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) (hd : rspOf d = Fragment.fragBase m0)
     {r : BitVec 64 × Nat} (hr : r ∈ rsK m0 msg) (hmap : Mapped m0.dmem r.1 r.2) (hn : 0 < r.2) :
     RegP σ0 σ T sc m0 msg Sr d r := by
-  obtain ⟨hos, -, hgot⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r hr
+  obtain ⟨hos, -, hgot⟩ := h.regionEntry hr
   have hP : ∀ p, InRange r.1 r.2 p → Prot σ0 T sc m0 p ∧ InRegions (rsK m0 msg ++ proveCommitLoc.frame m0) p :=
     fun p hp => ⟨prot_rs h hr hmap hp, ⟨r, List.mem_append_left _ hr, hp⟩⟩
   exact ⟨⟨hos.callee h.2.2.2.1.1 hSr hd, fun i hi => (hP _ (inRange_add _ hi)).1.not_own hrt, hgot⟩,
@@ -504,8 +504,8 @@ theorem apart_slot_rs (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     (hm : (o', n') ∈ frameOffs) (h1 : o' ≤ o) (h2 : o + n ≤ o' + n') (h3 : o' + n' ≤ 2888) (hn : 0 < n)
     {r : BitVec 64 × Nat} (hr : r ∈ rsK m0 msg) (hrn : 0 < r.2) :
     Apart (frameAt m0 o, n).1 (frameAt m0 o, n).2 r.1 r.2 := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -, -, hap, -⟩ := id h
-  exact Fragment.apart_of_disjoint hn hrn (noWrap_slot h hn (by omega)) (hreg r hr).1.1 fun p h1' h2' =>
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hap, -⟩ := id h
+  exact Fragment.apart_of_disjoint hn hrn (noWrap_slot h hn (by omega)) (h.regionEntry hr).1.1 fun p h1' h2' =>
     hap p (slot_loc h hm h1 h2 h3 hn h1') ⟨r, hr, h2'⟩
 
 omit [Kraken.Labels] in
@@ -518,11 +518,13 @@ theorem start_sub (m0 : MachineData) (msg : List K) [Kraken.Labels] :
   exact .cons_cons _ (((List.sublist_append_left _ _).trans (List.sublist_append_right _ _)).trans
     (List.sublist_append_right _ _))
 
-/-- The message and `transform`'s tables are pairwise apart. -/
-theorem start_pairwise (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
-    ((proveCommitLoc.msg m0, 8 * msg.length) :: ProverAsm.Statement.tableRegions transformTables).Pairwise
-      fun r r' => Apart r.1 r.2 r'.1 r'.2 :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.sublist (start_sub m0 msg)
+/-- The message is apart from each of `transform`'s tables. -/
+theorem start_msg (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {t : BitVec 64 × Nat}
+    (ht : t ∈ ProverAsm.Statement.tableRegions transformTables) :
+    Apart (proveCommitLoc.msg m0) (8 * msg.length) t.1 t.2 := by
+  obtain ⟨x, hx, rfl⟩ := List.mem_map.mp ht
+  exact h.regionsRo.cross' (List.mem_append_left _ List.mem_cons_self)
+    (List.mem_map_of_mem (List.mem_append_right _ hx))
 
 /-- `transform`'s tables each have some bytes. -/
 theorem transformTables_pos : ∀ r ∈ ProverAsm.Statement.tableRegions transformTables, 0 < r.2 := by
@@ -665,8 +667,8 @@ theorem threadRo_same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   · exact unm hw
 
 /-- **The regions of `transform`'s call** at the window over `buf` of `n` bytes, the table's buffers at `ev` and
-`tb`, the runtime after the dispatches since the start: `TransformPre`'s `Regions`, `ScratchPre`, `PanicFree` and
-`RodataSafe`. -/
+`tb`, the runtime after the dispatches since the start: `TransformPre`'s `RegionsRo` (two tables may share bytes),
+`ScratchPre`, `PanicFree` and `RodataSafe`. -/
 theorem call_regions (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
     (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) (hk : KeptOff (RtMem σ0 T sc.lines m0.dmem)
@@ -676,7 +678,9 @@ theorem call_regions (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
     {ev tb : BitVec 64}
     (hft : ∀ r ∈ [(ev, 8 * (nttEvals (codeLogOf m0)).length), (tb, tableBytes * codeLogOf m0)], 0 < r.2 →
       FreshK σ0 σ m0 r d ∧ OffLines T lines r ∧ Apart buf n r.1 r.2) :
-    Regions σ d Sr (callRegions m0 msg buf n ev tb) ∧
+    RegionsRo σ d Sr ([(frameAt m0 480, 48), (frameAt m0 320, windowBytes), (buf, n), (frameAt m0 240, 32),
+        (proveCommitLoc.msg m0, 8 * msg.length)] ++ nttRegions (frameAt m0 1712) ev tb (codeLogOf m0))
+        (ProverAsm.Statement.tableRegions transformTables) ∧
       ScratchPre T { sc with lines := lines } (callRegions m0 msg buf n ev tb) ∧
       PanicFree Sr (callRegions m0 msg buf n ev tb ++ { sc with lines := lines }.regions T) d ∧
       ProverAsm.Statement.RodataSafe σ pool wp T d.dmem (ProverAsm.Statement.tableRegions transformTables ++
@@ -717,9 +721,8 @@ theorem call_regions (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
   have hMrs : (proveCommitLoc.msg m0, 8 * msg.length) ∈ rsK m0 msg := (start_sub m0 msg).subset List.mem_cons_self
   have hTrs : ∀ t ∈ ProverAsm.Statement.tableRegions transformTables, t ∈ rsK m0 msg :=
     fun t ht => (start_sub m0 msg).subset (List.mem_cons_of_mem _ ht)
-  have hsp := start_pairwise h
-  rw [List.pairwise_cons] at hsp
-  refine ⟨⟨fun r hr => (hcls r hr).elim (·.1) (·.1), List.pairwise_append.mpr ⟨?_, hsp.2, ?_⟩⟩, ?_, ?_, ?_, ?_⟩
+  refine ⟨⟨⟨fun r hr => (hcls r (List.mem_append_left _ hr)).elim (·.1) (·.1), ?_⟩, fun t ht => (rTab t ht).1,
+    fun t ht r hr => apart_symm ?_⟩, ?_, ?_, ?_, ?_⟩
   · -- the arguments' regions
     show List.Pairwise _ [(frameAt m0 480, 48), (frameAt m0 320, windowBytes), (buf, n), (frameAt m0 240, 32),
       (proveCommitLoc.msg m0, 8 * msg.length), (frameAt m0 1712, nttBytes), (ev, 8 * (nttEvals (codeLogOf m0)).length),
@@ -766,7 +769,6 @@ theorem call_regions (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
     · intro r hr
       exact absurd hr List.not_mem_nil
   · -- the arguments' regions and the tables
-    intro r hr t ht
     simp only [nttRegions, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, or_assoc] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     exacts [apart_slot_rs (o' := 480) (n' := 328) h (by decide) (by decide) (by decide) (by decide) (by decide)
@@ -776,7 +778,7 @@ theorem call_regions (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
       apart_FP rB (rTab t ht),
       apart_slot_rs (o' := 240) (n' := 40) h (by decide) (by decide) (by decide) (by decide) (by decide)
         (hTrs t ht) (rTab t ht).2.1,
-      hsp.1 t ht,
+      start_msg h ht,
       apart_slot_rs (o' := 1712) (n' := 48) h (by decide) (by decide) (by decide) (by decide) (by decide)
         (hTrs t ht) (rTab t ht).2.1,
       apart_FP rE (rTab t ht), apart_FP rT (rTab t ht)]
