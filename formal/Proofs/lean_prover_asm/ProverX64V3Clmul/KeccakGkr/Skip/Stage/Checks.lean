@@ -26,16 +26,6 @@ open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.KeccakGkr.SkipClmulSkipB
 
 @[expose] public section
 
-/-- The frame's words a task keeps across `SkipBlock::run` (`StageKeep`). -/
-def kwOffs : List Nat := [16, 240, 248, 464, 472, 480, 488, 528, 536] ++ (List.range 8).map (3680 + 8 * ·)
-
-/-- The loops' counters. -/
-def ctrOffs : List Nat := [496, 504, 512, 520]
-
-/-- The row's weights on the stack: word `j` of word `k` of position `x`. -/
-def stackOffs : List Nat :=
-  (List.range 5).flatMap fun x ↦ (List.range 3).flatMap fun k ↦ (List.range 4).map fun j ↦ wStackOff x k + 8 * j
-
 /-- A template's frame words a task keeps. -/
 def keepW (T : CutT) : List Write := T.words.filter fun w ↦ w.r == 0 && w.n == 8 && kwOffs.contains w.off
 
@@ -92,11 +82,6 @@ def check127 (T : CutT) (i : Nat) (plan : List SStep) : Bool :=
   match chainS T i plan with
   | some (Te, ie) => startOk T && ie == b127Offset && subWords (need127 T) Te.words
   | none => false
-
-/-- The word of `RSP + 24` at `b124`: the frame's word `3`'s low dword and RAX's at the prologue. -/
-def flagWord : Sym :=
-  bchain ((List.range 4).map (fun t ↦ .un (.bytes t 1) .W64 (.var 3)) ++
-    (List.range 4).map fun t ↦ .un (.bytes t 1) .W64 (.un .trunc .W32 (.var raxVar)))
 
 /-- **`run_group`'s last template**: the slot base, the flag word, and the frame's words the
 staging reads after it, kept. -/

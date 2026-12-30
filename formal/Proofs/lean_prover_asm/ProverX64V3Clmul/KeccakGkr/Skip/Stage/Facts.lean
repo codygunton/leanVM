@@ -36,12 +36,6 @@ def lowByte : Sym → Option Nat
   | .bin .merge .W8 _ (.lit n) => some (n % 256)
   | _ => none
 
-/-- Bytes stored one at a time into a word, the first the lowest. -/
-def bchain : List Sym → Sym
-  | [] => .lit 0
-  | [x] => x
-  | x :: xs => .bin .add .W64 x (.bin .shl .W64 (bchain xs) (.lit 8))
-
 /-- The variables of `run_group`'s prologue read off memory `d`: the frame's and the box's words,
 the tables' entries, RAX `rax`. -/
 def Vlay [Kraken.Labels] (d : DataMem) (G : Geo) (rax : BitVec 64) (i : Nat) : BitVec 64 :=

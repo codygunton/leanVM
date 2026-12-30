@@ -2,31 +2,20 @@ module
 
 public import ProverAsm.Heavy
 public import ProverX64V3Clmul.KeccakGkr.Skip.RunGroupExec
-public import ProverX64V3Clmul.KeccakGkr.Skip.RunGroup.T91
+public import ProverX64V3Clmul.KeccakGkr.Skip.RunGroup.Templates
 public meta import ProverX64V3Clmul.KeccakGkr.Skip.RunGroupExec
-public meta import ProverX64V3Clmul.KeccakGkr.Skip.RunGroup.T91
+public meta import ProverX64V3Clmul.KeccakGkr.Skip.RunGroup.Templates
 
 /-!
 # `run_group`'s prologue, walked
 
-The walk of `b90` from `T90 half` to the cofactor loop, its template `T91 half` a literal
-(`RunGroup/T91.lean`), and what the cofactor loop reads from
-it.
+The walk of `b90` from `T90 half` to the cofactor loop, its template `T91 half`
+(`RunGroup/Templates.lean`), and what the cofactor loop reads from it.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Skip
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.KeccakGkr.SkipClmulSkipBlockClosure1
-
-@[expose] public section
-
-/-- The template at the cofactor loop, group `half`. -/
-def T91 (half : Nat) : CutT := if half = 0 then T91g0 else T91g1
-
-/-- The template after the cofactor loop. -/
-def T92 (half : Nat) : CutT := afterCof half (T91 half)
-
-end
 
 public section
 

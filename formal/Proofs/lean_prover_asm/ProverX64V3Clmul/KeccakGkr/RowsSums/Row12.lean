@@ -33,24 +33,15 @@ structure Els (I : OpenIn) (g : Nat → BitVec 64) (s i0 : Nat) : Prop where
   s1 : inG g (9 + i0) = I.sums s 1
   gam : inG g 11 = I.gamma
 
-/-- The ghosts of the rows' words and of the sums' at `c697` (in the registers and the frame), and of the row's at `c932`. -/
-def gr697 (i : Nat) : Nat :=
-  [212, 213, 214, 109, 110, 111, 115, 116, 117, 215, 216, 217, 218, 219, 220, 112, 113, 114, 118, 119, 120, 221, 222, 223].getD i 0
-def ga697 (i : Nat) : Nat := [200, 201, 202, 204, 205, 206, 203, 207, 208, 209, 210, 211].getD i 0
-def gr932 (i : Nat) : Nat := [200, 201, 202, 109, 110, 111, 115, 116, 117, 203, 204, 205].getD i 0
-
-/-- The rows' names. -/
-def names2 : List (List Nat) := [[24, 3, 5, 28], [25, 4, 6, 29]]
-
 end
 
 public section
 
-theorem o697 : outC D e697 names2 gr697 ga697 = true := by decide +kernel
+theorem o697 : outC D e697 names2 gr697 ga697 = true := (Bool.and_eq_true_iff.mp pairTabs_end).1
 
-theorem o697s : outC D e697 names2 gr697 (224 + ·) = true := by decide +kernel
+theorem o697s : outC D e697 names2 gr697 (224 + ·) = true := (Bool.and_eq_true_iff.mp pairTabs_end).2
 
-theorem o932 : outC D e932 [[24, 3, 5, 28]] gr932 id = true := by decide +kernel
+theorem o932 : outC D e932 [[24, 3, 5, 28]] gr932 id = true := oddTabs_end
 
 /-- The rows' words at the cuts. -/
 theorem r697 : (List.range 24).all (fun j ↦ decide (⟨21, 8 * j, 8, .var (gr697 j)⟩ ∈ c697.S.known)) = true := by decide +kernel

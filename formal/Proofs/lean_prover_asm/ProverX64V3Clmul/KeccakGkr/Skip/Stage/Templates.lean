@@ -1,9 +1,9 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Skip.Stage.Chain
-public import ProverX64V3Clmul.KeccakGkr.Skip.RunGroupExec
+public import ProverX64V3Clmul.KeccakGkr.Skip.RunGroup.Templates
 public meta import ProverX64V3Clmul.KeccakGkr.Skip.Stage.Chain
-public meta import ProverX64V3Clmul.KeccakGkr.Skip.RunGroupExec
+public meta import ProverX64V3Clmul.KeccakGkr.Skip.RunGroup.Templates
 
 /-!
 # The staging's templates and plans (x86-64)
@@ -31,9 +31,6 @@ namespace ProverX64V3Clmul.KeccakGkr.Skip.Stage
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.KeccakGkr.SkipClmulSkipBlockClosure1
 
 @[expose] public section
-
-/-- `x` as a 64-bit literal, two's complement for negative offsets. -/
-def litW (x : Int) : Sym := .lit (x % 2 ^ 64).toNat
 
 /-- The masks at `RSP + 3680` (`0xff00` words) and `RSP + 3712` (`0x00ff`), as `b43` stores them. -/
 def maskWords : List Write :=

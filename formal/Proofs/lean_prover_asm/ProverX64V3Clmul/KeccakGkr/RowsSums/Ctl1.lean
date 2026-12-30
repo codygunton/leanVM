@@ -52,22 +52,22 @@ def slotσ : List (Nat × Sym) :=
 
 theorem k14_23 : edgeC slotσ c14 c23' 10 w14.S0 limF limF c23'.aliases = true := by decide +kernel
 
-rows_sig g23_45e := mkσG 27 c45 w23.S0
+@[expose] def g23_45e : List (Nat × Sym) := mkσG 27 c45 w23.S0
 
 theorem k23_45e : edgeC g23_45e c23 c45 13 w23.S0 [(0, 0, 496), (10, 0, 104)] limF [(.var 39, 10, 0), (.var 29, 10, 8)] = true := by decide +kernel
 
-rows_sig g23_45f := mkσG 27 c45 w23.S1
+@[expose] def g23_45f : List (Nat × Sym) := mkσG 27 c45 w23.S1
 
 theorem k23_45f : edgeC g23_45f c23 c45 13 w23.S1 [(0, 0, 496), (10, 0, 104)] limF [(.var 39, 10, 0), (.var 29, 10, 8)] = true := by decide +kernel
 
-rows_sig g45_89 := mkσG 27 c89 w45.S0
+@[expose] def g45_89 : List (Nat × Sym) := mkσG 27 c89 w45.S0
 
 theorem k45_89 : edgeC g45_89 c45 c89 13 w45.S0 limF limF [] = true := by decide +kernel
 
 
 theorem k78_1035 : edgeC [] c78 c1035 13 w78.S0 limF limF [] = true := by decide +kernel
 
-rows_sig g78_89 := mkσG 27 c89 w78.S0
+@[expose] def g78_89 : List (Nat × Sym) := mkσG 27 c89 w78.S0
 
 theorem k78_89 : edgeC g78_89 c78 c89 13 w78.S0 limF limF [] = true := by decide +kernel
 
@@ -77,37 +77,37 @@ theorem k89_123 : edgeC [] c89 c123 13 w89.S0 limF limF [] = true := by decide +
 
 theorem k89_102 : edgeC [] c89 c102 13 w89.S1 limF limF [] = true := by decide +kernel
 
-rows_sig g103_780 := mkσG 27 c780 w103.S1
+@[expose] def g103_780 : List (Nat × Sym) := mkσG 27 c780 w103.S1
 
 theorem k103_780 : edgeC g103_780 c103 c780 13 w103.S1 limF limF [] = true := by decide +kernel
 
-rows_sig g103_150 := mkσG 27 c150 w103.S2
+@[expose] def g103_150 : List (Nat × Sym) := mkσG 27 c150 w103.S2
 
 theorem k103_150 : edgeC g103_150 c103 c150 13 w103.S2 limF limF [] = true := by decide +kernel
 
-rows_sig g124_780 := mkσG 27 c780 w124.S0
+@[expose] def g124_780 : List (Nat × Sym) := mkσG 27 c780 w124.S0
 
 theorem k124_780 : edgeC g124_780 c124 c780 13 w124.S0 limF limF [] = true := by decide +kernel
 
-rows_sig g124_150 := mkσG 27 c150 w124.S1
+@[expose] def g124_150 : List (Nat × Sym) := mkσG 27 c150 w124.S1
 
 theorem k124_150 : edgeC g124_150 c124 c150 13 w124.S1 limF limF [] = true := by decide +kernel
 
 
 theorem k150_164 : edgeC pairσ c150 c164' 13 w150.S3 limF limF alP = true := by decide +kernel
 
-rows_sig g774_150 := mkσG 27 c150 w774.S0
+@[expose] def g774_150 : List (Nat × Sym) := mkσG 27 c150 w774.S0
 
 theorem k774_150 : edgeC g774_150 c774 c150 13 w774.S0 limF limF [] = true := by decide +kernel
 
-rows_sig g774_780 := mkσG 27 c780 w774.S0
+@[expose] def g774_780 : List (Nat × Sym) := mkσG 27 c780 w774.S0
 
 theorem k774_780 : edgeC g774_780 c774 c780 13 w774.S0 limF limF [] = true := by decide +kernel
 
 
 theorem k780_78 : edgeC [] c780 c78 13 w780.S0 limF limF [] = true := by decide +kernel
 
-rows_sig g780_806 := mkσG 27 c806 w780.S1
+@[expose] def g780_806 : List (Nat × Sym) := mkσG 27 c806 w780.S1
 
 theorem k780_806 : edgeC g780_806 c780 c806 13 w780.S1 limF limF [] = true := by decide +kernel
 

@@ -29,24 +29,17 @@ structure Els (A : PairsIn) (g : Nat → BitVec 64) (s i0 : Nat) : Prop where
   lo : ∀ q (h : q < 4), inG g (1 + i0 + q) = A.pairs (2 * s) ⟨q, h⟩
   hi : ∀ q (h : q < 4), inG g (5 + i0 + q) = A.pairs (2 * s + 1) ⟨q, h⟩
 
-/-- The ghosts of the sums' words at `c774`, in the registers and the frame: for the next pair, and past the pairs. -/
-def ga774 (i : Nat) : Nat := [200, 203, 201, 204, 205, 206, 202, 207, 208, 209, 210, 211].getD i 0
-def gx774 (i : Nat) : Nat := [200, 203, 201, 204, 205, 206, 202, 207, 212, 213, 214, 215].getD i 0
-
-/-- The rows' names. -/
-def names2 : List (List Nat) := [[24, 25, 26, 27], [28, 29, 30, 31]]
-
 end
 
 public section
 
-theorem o774 : outC D e774 names2 (216 + ·) ga774 = true := by decide +kernel
+theorem o774 : outC D e774 names2 (216 + ·) ga774 = true := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp pairTabs_end).1).1
 
-theorem o774x : outC D e774 names2 (216 + ·) gx774 = true := by decide +kernel
+theorem o774x : outC D e774 names2 (216 + ·) gx774 = true := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp pairTabs_end).1).2
 
-theorem o774s : outC D e774 names2 (216 + ·) (240 + ·) = true := by decide +kernel
+theorem o774s : outC D e774 names2 (216 + ·) (240 + ·) = true := (Bool.and_eq_true_iff.mp pairTabs_end).2
 
-theorem o1028 : outC D e1028 [[24, 25, 26, 27]] (200 + ·) id = true := by decide +kernel
+theorem o1028 : outC D e1028 [[24, 25, 26, 27]] (200 + ·) id = true := oddTabs_end
 
 /-- The rows' words at the cuts. -/
 theorem r774 : (List.range 24).all (fun j ↦ decide (⟨14, 8 * j, 8, .var (216 + j)⟩ ∈ c774.S.known)) = true := by decide +kernel
