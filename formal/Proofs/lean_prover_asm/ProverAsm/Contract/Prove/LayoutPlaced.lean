@@ -12,7 +12,7 @@ import ProverAsm.Heavy
 
 `layoutOf_spec` has as premises that 81 functions are placed (`PlacedL`, `PlacedT` and `layout_of`) and four facts
 about linked addresses (`LayoutLinked`). Here they come from what a linked file gives. `layoutOf_linked` proves
-`LayoutOfFormatSpec`, the contract of `layout_of`, from these:
+`LayoutOfRun`, the contract of `layout_of`, from these:
 
 - `ListPlaced`: each function of the list `proverFunctions` is in the program;
 - `LayoutMorePlaced`: so are three functions of the list `proverFunctionsMore`. `MorePlaced`, that all of that list are,
@@ -148,7 +148,7 @@ variable [Host] {rt : Runtime} {S Sr k : Nat} {σ : RtState} {mx d : MachineData
   {secs : List (FlatSec Instr ConstExpr)} {p q v : FlatSec Instr ConstExpr}
 
 /-- **The contract of `layout_of`** from what its call needs. -/
-theorem layoutOf_placed (D : LayoutCall rt S Sr l secs p q v) : LayoutOfFormatSpec rt S :=
+theorem layoutOf_placed (D : LayoutCall rt S Sr l secs p q v) : LayoutOfRun rt S :=
   let ⟨C, L, E, hr, h1, h2, h3⟩ := D
   let ⟨_, hp⟩ := C.code
   layoutOf_spec hp C.callees C.tables
@@ -358,7 +358,7 @@ placed (`h`, `e`), the three sections of the file are checked (`E`), the library
 theorem layoutOf_linked {rt : Runtime} {S Sr : Nat} {l : Sizes} {secs : List (FlatSec Instr ConstExpr)}
     {p q v : FlatSec Instr ConstExpr} (h : ListPlaced) (e : LayoutMorePlaced) (E : LayoutSecs l secs p q v)
     (L : LayoutLib rt Sr) (hr : 176 ≤ Sr) (h1 : 2 * Sr + 5616 ≤ S) (h2 : Sr + 23040 ≤ S) (h3 : 24320 ≤ S) :
-    LayoutOfFormatSpec rt S :=
+    LayoutOfRun rt S :=
   layoutOf_placed ⟨layoutCode h e, L, E, hr, h1, h2, h3⟩
 
 end

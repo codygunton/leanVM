@@ -13,9 +13,9 @@ Here the same walk keeps it:
   the blocks that the caller had are live still. The caller's blocks cannot be held blocks: the input's areas and the output's buffer can be in them;
 - `HoldSet.hidden`, `Ctx.hide`: the entry whose runtime hides the held blocks. The second drop loop gives blocks back, so the runtime that watches `H.LiveOk` has no contract of `free` for
   each block; this one has (`FreeSpec.hide`). The bytes that the image fixes are not in it, since the entry reads its jump tables there;
-- `started_return`: from `start`'s return to `cpu::prove`'s call, or to the entry's return with `H` held (`EndHeld`), or to a failed allocation;
+- `started_return`: from `start`'s return to `cpu::prove`'s call, or to the entry's return with `H` held (`EndHeld`);
 - `Restarted.at_call`: what the arrival at `cpu::prove`'s call from the restarted entry says of the call's own entry;
-- **`prove_to_return`**: from Prove's entry to `cpu::prove`'s call, with its facts, or to a return with `ReturnKept`, or to a failed allocation.
+- **`prove_to_return`**: from Prove's entry to `cpu::prove`'s call, with its facts, or to a return with `ReturnKept`, or to a stop of `start`.
 
 `hdrop` asks the program's drop for each runtime with a contract of `free`: `programDrop_spec` gives it.
 -/
@@ -71,9 +71,9 @@ from the time it is given back. -/
 def _root_.ProverX64V3Clmul.Shim.Ctx.hide (b : ProverX64V3Clmul.Shim.Ctx) (H : HoldSet) : ProverX64V3Clmul.Shim.Ctx :=
   { b with rt := ((b.rt.hold H.hidden).watch fun σ ↦ NoMeet H σ ∧ NewOrOld b σ.live).track (b.σ₀.hold H.hidden).live, σ₀ := b.σ₀.hold H.hidden }
 
-/-- **The entry's end with `H` held**, with the runtime at some state, the entry's live blocks live still, and each other live block new. -/
+/-- **The entry's return with `H` held**, with the runtime at some state, the entry's live blocks live still, and each other live block new. -/
 def EndHeld [Host] {Trace Block : Type} (C : Callees (EntryTypes Trace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (H : HoldSet) (x : Input) (st : MachineState) : Prop :=
-  Final C b x st ∧ (AtAllocFailure st ∨ st.pc = retOf b.m0 ∧ ∃ r, RtNow b r st.data.dmem ∧ Held H r st.data.dmem ∧ (∀ c ∈ b.σ₀.live, c ∈ r.live) ∧ NewOrOld b r.live)
+  EntryReturn C b x st ∧ ∃ r, RtNow b r st.data.dmem ∧ Held H r st.data.dmem ∧ (∀ c ∈ b.σ₀.live, c ∈ r.live) ∧ NewOrOld b r.live
 
 /-- **What a return of Prove before `cpu::prove`'s call leaves in the process**, at the state `m` with the runtime at `σ`, for a call from `b` with the ready state's memory `M`:
 
@@ -315,14 +315,12 @@ theorem end_held (K : HoldEntry b H R) (hn : RtNow b σ d) (hX : H.LiveOk σ) (h
 theorem ended_hide (K : HoldEntry b H R) (hla : LiveApart b.σ₀ b.m0.dmem) {st : MachineState} (h : Ended C (b.hide H) x st) : EndHeld C b H x st := by
   obtain ⟨hF, σ, hn⟩ := h
   obtain ⟨r', hr, hX, hh, hs, hb⟩ := rtNow_unhide K hla hn
-  rcases hF with ⟨h1, h2, h3, h4, h5, h6⟩ | h
-  swap
-  · exact ⟨.inr h, .inl h⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hF
   have hf : SameOutside b.m0.dmem st.data.dmem fun a ↦ OutRegion b.outp b.buf b.cap 1 a ∨ b.Stack a ∨ b.σ₀.own a ∨ Unm b.m0 a := fun q hq ↦ by
     by_cases hx : H.hidden.F q
     · exact hs q hx
     · exact h6 q fun h ↦ hq (h.imp_right (Or.imp_right (Or.imp_left fun h ↦ h.resolve_right hx)))
-  refine ⟨.inl ⟨h1, h2, ⟨h3.1, fun q hq hm ↦ ?_⟩, h4, h5, hf⟩, .inr ⟨h1, r', hr, end_held K hr hX hh hf, hb⟩⟩
+  refine ⟨⟨h1, h2, ⟨h3.1, fun q hq hm ↦ ?_⟩, h4, h5, hf⟩, r', hr, end_held K hr hX hh hf, hb⟩
   by_cases hx : H.hidden.F q
   · rw [hs q hx]
     exact hm
@@ -337,7 +335,7 @@ theorem started_return (hc : c = b.watch H Q) (he : EntryBase b x R) (K : HoldEn
   refine started_ends hc he K hp (E := EndHeld C b H x) (fun hr hB ↦ (entry2_ended (K.hide he hL) (runOk_hide hr) hp (FreeSpec.hide hfree) hdrop
     (bad_hide K he hL hc hQ hB)).mono fun _ ↦ ended_hide K hla) (fun h hn ↦ ⟨h, ?_⟩) hA
   obtain ⟨r', rfl, hr, hX, hh⟩ := rtNow_base K hc hn
-  exact h.symm.imp_right fun ⟨h1, _, _, _, _, h6⟩ ↦ ⟨h1, r', hr, end_held K hr hX.1 hh h6, hQ _ hX.2⟩
+  exact ⟨r', hr, end_held K hr hX.1 hh h.2.2.2.2.2, hQ _ hX.2⟩
 
 end
 
@@ -354,7 +352,7 @@ theorem Restarted.at_call {PR : ProgramRepr} {σ' : RtState} {m1 m : MachineData
     ∃ σ program bl, StartProgram x program ∧ CpuProvePreGot PR b.rt b.S σ x program bl x.rho st.data ∧
       SharedCall PR tb cell off b.σ₀ b.m0 (sharedMem tb (withTables M st.data.dmem) t) b.S σ program bl st.data ∧ ProverAsm.Runtime.WordAt st.data.dmem (addrOf gPowTablesLabel + 48#64) 4 0 ∧
       OffFrame b σ.live ∧ AtSlots b st.data ∧ ProgramApart bl st.data ∧ ExtraKept X b.m0.dmem b.S σ st.data := by
-  obtain ⟨-, σ, program, bl, h1, h2, hq, hsl, hpa⟩ := h
+  obtain ⟨-, -, σ, program, bl, h1, h2, hq, hsl, hpa, -⟩ := h
   have hoff := hQ _ hq
   have hV := readyVocab_entry Z.image Z.ready Z.safe Z.mapped Z.step.apart Z.base.got hcw
   have K0 : HoldEntry (b.restart d (σ'.without L)) _ R := sharedHold_entry Z.image hV Z.hole Z.base Z.step.apart hR Z.apart
@@ -470,21 +468,21 @@ theorem Restarted.kept {PR : ProgramRepr} {σ' σ : RtState} {m1 m m' : MachineD
   · obtain ⟨h1, h2, h3⟩ := fact (.inr hq) (hX1.mapped q hq)
     exact ⟨h1.trans (hXs q hq), h2, h3, off_ (.inr hq) (hX1.off q hq).2.1⟩
 
-/-- **From Prove's entry to `cpu::prove`'s call, or to the return with an error of the input, with what the next call needs** (`ReturnKept`), or to a failed allocation. The premises are
-those of `prove_to_cpu_prove_kept`, but for `hdrop`, which is for each runtime, and so are the facts at `cpu::prove`'s call. -/
-theorem prove_to_return {Trace Block : Type} {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {Sf : Nat} (he : EntryHyp b x R)
+/-- **From Prove's entry to `cpu::prove`'s call, or to the return with an error of the input, with what the next call needs** (`ReturnKept`), or to a stop of `start` (`S`). The premises are
+those of `prove_to_cpu_prove_kept`, but for `hdrop`, which is for each runtime, and so are the facts at `cpu::prove`'s call, but for `ArgsOk`. -/
+theorem prove_to_return {S : MachineState → Prop} {Trace Block : Type} {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {Sf : Nat} (he : EntryHyp b x R)
     (hX : ExtraAt X tb b.σ₀ (frameSize + b.S) 1 R b.buf b.cap b.m0) (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0)
     (hh : HoleUnmapped b.m0.dmem) (hr : ReadyCall b.σ₀ tb cell off M t b.m0.dmem) (hs : MemSafe proveImageAll b.σ₀ M) (hm : ∀ p, M p → (b.m0.dmem.get? p).isSome)
     (hcw : cell = tb + addrOf workerIdDtpoffLabel) (hR : ∀ p, R p → ¬ InHole p)
     (hcall : ∀ q, HeldMem b.σ₀ (sharedMem tb M t) q → ¬ CallByte (frameSize + b.S) 1 R b.buf b.cap b.m0 q) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
-    (hstart : StartSpecK PR b.rt b.S (InRegions (startWrites tb)) tb) (hpath : addrOf hrkPathError ≠ 0) (hkeys : ∀ p, M p → ¬ InRange (keysCell tb) 24 p)
+    (hstart : StartEnds S PR b tb x R) (hpath : addrOf hrkPathError ≠ 0) (hkeys : ∀ p, M p → ¬ InRange (keysCell tb) 24 p)
     (hRm : ∀ p, R p → (b.m0.dmem.get? p).isSome) (hstk : StackOffLive b.σ₀ (b.base - BitVec.ofNat 64 b.S) (b.S + frameSize + 8)) (hfree : FreeSpec b.rt b.S)
     (hfree' : FreeSpec b.rt Sf) (hdrop : ∀ rt, FreeSpec rt Sf → ProgramDropSpec PR rt b.S) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Kraken.label! cpuProveLabel ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Kraken.label! cpuProveLabel ∧ ArgsOk b x ∧
       ∃ σ program bl, StartProgram x program ∧ CpuProvePreGot PR b.rt b.S σ x program bl x.rho st.data ∧
         SharedCall PR tb cell off b.σ₀ b.m0 (sharedMem tb (withTables M st.data.dmem) t) b.S σ program bl st.data ∧ ProverAsm.Runtime.WordAt st.data.dmem (addrOf gPowTablesLabel + 48#64) 4 0 ∧
-        OffFrame b σ.live ∧ AtSlots b st.data ∧ ProgramApart bl st.data ∧ ExtraKept X b.m0.dmem b.S σ st.data) ∨ AtAllocFailure st ∨
-      (st.pc = retOf b.m0 ∧ FinalK C b tb x st ∧ ∃ σ t', ReturnKept b tb cell off R M X t' σ st.data)) ⟨b.m0, Host.addrOf b.k⟩ := by
+        OffFrame b σ.live ∧ AtSlots b st.data ∧ ProgramApart bl st.data ∧ ExtraKept X b.m0.dmem b.S σ st.data) ∨ S st ∨
+      (ReturnK C b tb x st ∧ ∃ σ t', ReturnKept b tb cell off R M X t' σ st.data)) ⟨b.m0, Host.addrOf b.k⟩ := by
   have he' := he.toEntryBase
   have hla := he.rt.2.2.1
   refine (entry_started he himg hp hstart hpath hh hr.random hstk fun q hq hx ↦
@@ -517,14 +515,10 @@ theorem prove_to_return {Trace Block : Type} {PR : ProgramRepr} {C : Callees (En
     rw [e1, e2] at h
     exact h
   refine (started_return (C := C) rfl Z.base K hp hL Z.step.apart (fun _ h ↦ h.2) hfree (hdrop _ (FreeSpec.hide hfree')) (at_watch hcut rfl hcut.p.hole (hcut.p.watch K))).mono fun st' h ↦ ?_
-  rcases h with ⟨h, h0⟩ | ⟨hF, h | ⟨hpc, σ, hn, hH, hb, hnew⟩⟩
-  · exact .inl ⟨h.1, Z.at_call he' hcw hX himg hR (fun _ h ↦ h.1) h0 h⟩
-  · exact .inr (.inl h)
-  · have hF := Z.at_.final he' hla hF
-    rcases id hF with ⟨h1, -⟩ | h
-    · obtain ⟨t', h⟩ := Z.kept hcw hX himg hn hH hb hnew
-      exact .inr (.inr ⟨h1, hF, σ, t', h⟩)
-    · exact .inr (.inl h)
+  rcases h with ⟨h, h0⟩ | ⟨hF, σ, hn, hH, hb, hnew⟩
+  · exact .inl ⟨h.1, h.2.1, Z.at_call he' hcw hX himg hR (fun _ h ↦ h.1) h0 h⟩
+  · obtain ⟨t', h⟩ := Z.kept hcw hX himg hn hH hb hnew
+    exact .inr (.inr ⟨Z.at_.final he' hla hF, σ, t', h⟩)
 
 end
 

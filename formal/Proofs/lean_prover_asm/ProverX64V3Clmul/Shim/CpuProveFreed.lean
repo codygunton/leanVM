@@ -69,8 +69,9 @@ def ProveExecutionFrom [Host] (K : DataMem → Prop) (Stp : MachineState → Pro
         ⟨m, Kraken.label! proveExecutionLabel⟩
 
 /-- **The call of `prove_execution`** at `m` in the run of `cpu::prove` from `m0`, with the runtime at `σ0` and `S` bytes of stack: its stack, its arguments, and the
-entry's data memory that is off the call's stack and not the runtime's, which is as it was. -/
-structure ExecutionCall (σ0 : RtState) (S : Nat) (m0 m : MachineData) : Prop where
+entry's data memory that is off the call's stack and not the runtime's, which is as it was. The runtime is at `σ` there: a block that was live at the entry is live, and none of the
+blocks `new` that were handed out since. -/
+structure ExecutionCall (σ0 : RtState) (S : Nat) (m0 : MachineData) (σ : RtState) (new : List HeapBlock) (m : MachineData) : Prop where
   rsp : rspOf m = base m0
   rdi : reg m .rdi = reg m0 .rdi
   rdx : reg m .rdx = base m0 + BitVec.ofNat 64 88
@@ -79,6 +80,8 @@ structure ExecutionCall (σ0 : RtState) (S : Nat) (m0 m : MachineData) : Prop wh
   r8 : reg m .r8 = reg m0 .r8
   r9 : reg m .r9 = reg m0 .r9
   same : ∀ a, (m0.dmem.get? a).isSome → ¬ σ0.own a → ¬ scratchRet m0 S a → m.dmem.get? a = m0.dmem.get? a
+  live : ∀ b ∈ σ0.live, b ∈ σ.live
+  fresh : ∀ b ∈ σ0.live, b ∉ new
 
 /-- `ProveExecutionFrom` for the blocks with `B`, with the call's facts, and with one more fact `G` of a return. With
 `G := False` the run does not return. -/
@@ -89,7 +92,7 @@ def ProveExecutionFromAnd [Host] (K : DataMem → Prop) (B : List HeapBlock → 
   ∀ σ e ks ebl kbl,
     C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) →
     B ebl kbl → ∀ m, ProveExecutionFreedPre PR XR rt S σ x program bl e ks ebl kbl ρ m ∧ FromEntry σ0 m0 σ m ∧
-        ExecutionCall σ0 S0 m0 m ∧ AtCall K m0 bl (ebl ++ kbl) m →
+        ExecutionCall σ0 S0 m0 σ (ebl ++ kbl) m ∧ AtCall K m0 bl (ebl ++ kbl) m →
       Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
         ProveExecutionFreedPost C rt S σ x program e ks ebl kbl ρ m st.data ∧ G) ∨ Stp st)
         ⟨m, Kraken.label! proveExecutionLabel⟩
@@ -303,12 +306,12 @@ theorem okRunFreed_step_and {rt0 : Runtime} {K : DataMem → Prop} {B : List Hea
     · exact (hk01.isNoneRt h).imp_left .inl
   refine Eventually.mono (At2.callS (Stp := Stp) (H' := NoH) hA hm hpc
     (Pc := fun m ↦ ProveExecutionFreedPre PR XR rt Sc σ1 x program bl e (runOf C x program).2 ebl kbl
-      (reg m0 .r9).toNat m ∧ FromEntry σ0 m0 σ1 m ∧ ExecutionCall σ0 S m0 m ∧
+      (reg m0 .r9).toNat m ∧ FromEntry σ0 m0 σ1 m ∧ ExecutionCall σ0 S m0 σ1 (ebl ++ kbl) m ∧
         AtCall K m0 bl (ebl ++ kbl) m)
     (Qc := fun m m' ↦ ProveExecutionFreedPost C rt Sc σ1 x program e (runOf C x program).2 ebl kbl
       (reg m0 .r9).toNat m m' ∧ G)
     (hpe σ1 e (runOf C x program).2 ebl kbl (Prod.ext he rfl) hB)
-    ⟨⟨hPre, hObj⟩, ⟨hk01.off, hfr1'⟩, ⟨hrsp, hrdi, hrdx, hrcx, hrsi, hr8, hr9, hkeep⟩, hK _ _ hfr1 (hk e he),
+    ⟨⟨hPre, hObj⟩, ⟨hk01.off, hfr1'⟩, ⟨hrsp, hrdi, hrdx, hrcx, hrsi, hr8, hr9, hkeep, hkl, fun b hb ↦ not_mem_owned hpre.1.2.2.1 hb hO⟩, hK _ _ hfr1 (hk e he),
       fun b hb ↦ not_mem_owned hpre.1.2.2.1 (hpre.2.2.2.1 b hb) hO, hrsp, hrdi, hrsi, hr8, hrdx, hrcx⟩ rfl
     (B := tail 67) (P' := fun g d ↦ FinP C rt σ0 m0 x program g d ∧ G) (σ := []) (res := []) (resM := []) (p := 4)
     (lim := [(0, 0, frameSize)]) (clim := [(0, 88, 384), (0, 384, 408), (1, 0, 296)]) (cp := []) (Rc := Rc)

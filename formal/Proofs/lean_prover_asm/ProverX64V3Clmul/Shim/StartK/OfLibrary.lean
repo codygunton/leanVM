@@ -3,6 +3,7 @@ module
 public import ProverAsm.Contract.Prove.ProveToOod
 public import ProverAsm.Contract.Prove.LayoutPlaced
 public import ProverX64V3Clmul.Shim.StartK.Contract
+public import ProverX64V3Clmul.Shim.StartK.OrStop
 public import ProverX64V3Clmul.Shim.StartK.Cuts
 public import ProverX64V3Clmul.Shim.StartK.RandomStateDef
 import ProverX64V3Clmul.Shim.StartK.PlacedOfList
@@ -29,9 +30,9 @@ public section
 
 variable [Host] {rt : Runtime} {S Sw So off : Nat} {tb cell : BitVec 64} {SM : BitVec 64 → Prop}
 
-/-- **`start`'s contract** from the placed code and Prove's library. -/
+/-- **`start`'s contract** from the placed code and Prove's library: it stops only at a failed allocation, which is no capacity overflow. -/
 theorem startSpec_of_library (hl : ListPlaced) (B : ProveLibrary rt S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
-    (hrk : RandomStateSpec rt (S - fsz) SM tb) : StartSpecK shimRepr rt S SM tb := by
+    (hrk : RandomStateSpec rt (S - fsz) SM tb) : StartSpecAlloc shimRepr rt S SM tb := by
   have h1 := B.build
   have h2 : fsz = 976 := rfl
   obtain ⟨_, hps⟩ := hl (ProverX64V3Clmul.Prove.LeanvmProverPinStart.entryLabel, ProverX64V3Clmul.Prove.LeanvmProverPinStart.code)

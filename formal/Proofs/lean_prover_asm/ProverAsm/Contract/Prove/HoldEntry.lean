@@ -259,13 +259,22 @@ structure AtSlots (b : Ctx) (m : MachineData) : Prop where
   prog : reg m .rsi = b.base + BitVec.ofNat 64 424
   pub : reg m .r8 = b.base + BitVec.ofNat 64 376
 
-/-- **At the call of `cpu::prove`**, with `H` held: `CpuProveHeldPre`, for a program that `start` made from the input;
-`Q` of the live blocks; where the arguments are; and that the program is apart from the other objects. -/
+/-- **What Prove itself checks of its arguments**: the rate is a `u32`, and a buffer that is not empty is not at the address `0`. Whether the rate is one of the four is `cpu::prove`'s check. -/
+def ArgsOk (b : Ctx) (x : Input) : Prop := x.rho < 2 ^ 32 ∧ ¬ (b.cap ≠ 0 ∧ b.buf.toNat = 0)
+
+/-- **The entry's own code changes no other byte**: in `d` each byte that was data memory at the entry `b` and not the runtime's, off the entry's stack, the output and its buffer, is as at
+the entry. -/
+def CodeSame (b : Ctx) (d : DataMem) : Prop :=
+  ∀ q, (b.m0.dmem.get? q).isSome → ¬ b.σ₀.own q → ¬ InRange (b.base - BitVec.ofNat 64 b.S) (b.S + frameSize + 8) q → ¬ InRange b.outp 32 q → ¬ InRange b.buf b.cap q →
+    d.get? q = b.m0.dmem.get? q
+
+/-- **At the call of `cpu::prove`**, with `H` held: the arguments that passed (`ArgsOk`); `CpuProveHeldPre`, for a program that `start` made from the input;
+`Q` of the live blocks; where the arguments are; that the program is apart from the other objects; and which bytes are as at the entry. -/
 def AtCpuProve (H : HoldSet) (Q : List HeapBlock → Prop) (PR : ProgramRepr) (b : Ctx) (x : Input) (st : MachineState) :
     Prop :=
-  st.pc = Kraken.label! cpuProveLabel ∧ ∃ σ program bl, StartProgram x program ∧
+  st.pc = Kraken.label! cpuProveLabel ∧ ArgsOk b x ∧ ∃ σ program bl, StartProgram x program ∧
     CpuProveHeldPre H PR b.rt b.S σ x program bl x.rho st.data ∧ Q σ.live ∧ AtSlots b st.data ∧
-    ProgramApart bl st.data
+    ProgramApart bl st.data ∧ CodeSame b st.data.dmem
 
 /-- `QStarted` with what `H` says of the live blocks and of the hole, at `start`'s call and at its return. -/
 def QStartedLive (PR : ProgramRepr) (b : Ctx) (H : HoldSet) (Q : List HeapBlock → Prop) (x : Input)
@@ -301,10 +310,14 @@ theorem QStartedLive.watch (K : HoldEntry b H R) {g : Nat → BitVec 64} {d : Ma
 
 /-! ## The entry's steps -/
 
-/-- The frame that the cut before `cpu::prove` has written is off the held bytes. -/
-theorem dirty_off (K : HoldEntry c H R) (he : EntryBase c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
-    {g : Nat → BitVec 64} (hfx : Fixed c.m0 frameSize g) {d : MachineData} {q : BitVec 64} (hq : H.F q) :
+/-- What the cut before `cpu::prove` has written is on the entry's stack or in the output. -/
+theorem dirty_in (he : EntryBase c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
+    {g : Nat → BitVec 64} (hfx : Fixed c.m0 frameSize g) {d : MachineData} {q : BitVec 64}
+    (h1 : ¬ InRange (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) q) (h2 : ¬ InRange c.outp 32 q) :
     ¬ InLim (A.envAt c.k g d) dirty0 q := by
+  have hs := h1
+  have ho := h2
+  clear h1 h2
   rintro ⟨w, hw, a, n, hb, h1, h2⟩
   have hA0 : A.rs[0]? = some (17, frameSize + 8) := by
     rw [← List.getElem?_take_of_lt (show 0 < 6 by omega), hrs]; rfl
@@ -319,17 +332,44 @@ theorem dirty_off (K : HoldEntry c H R) (he : EntryBase c x R) {A : Cut2} (hrs :
   · rw [show (A.envAt c.k g d).regions[0]? = _ from base0 hA0 hfx d _, Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
     dsimp only at h1 h2
-    refine K.objs.range (b := (c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8)) (by simp [Ctx.callObjs]) q hq ?_
-    dsimp only
+    refine hs ?_
     rw [inRange_iff (by omega)]
     omega
   · rw [show (A.envAt c.k g d).regions[2]? = _ from base2 hA2 hfx d _, Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
     dsimp only at h1 h2
     have h6 := he.noWrap (c.outp, 32) (by simp [Ctx.objs])
-    refine K.objs.range (b := (c.outp, 32)) (by simp [Ctx.callObjs]) q hq ?_
-    dsimp only at h6 ⊢
+    refine ho ?_
+    dsimp only at h6
     rw [inRange_iff h6]
+    omega
+
+/-- The frame that the cut before `cpu::prove` has written is off the held bytes. -/
+theorem dirty_off (K : HoldEntry c H R) (he : EntryBase c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
+    {g : Nat → BitVec 64} (hfx : Fixed c.m0 frameSize g) {d : MachineData} {q : BitVec 64} (hq : H.F q) :
+    ¬ InLim (A.envAt c.k g d) dirty0 q :=
+  dirty_in he hrs hfx (K.objs.range (b := (c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8)) (by simp [Ctx.callObjs]) q hq)
+    (K.objs.range (b := (c.outp, 32)) (by simp [Ctx.callObjs]) q hq)
+
+/-- **The entry's code to the call of `cpu::prove`**, `d` the memory there, changes no byte but on its stack, in the output and its buffer. -/
+theorem code_same (he : EntryBase c x R) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
+    (hA : At2 c.k c.m0 frameSize c.Out NoH callProve P g s (rtRel c.σ₀.own)) {d : DataMem}
+    (hs : SameOutside s.data.dmem d (InLim (callProve.envAt c.k g s.data) [(0, 0, 8)])) : CodeSame c d := fun q h1 h2 h3 h4 h5 ↦ by
+  have hd := dirty_in he (A := callProve) rfl hA.fixed (d := s.data) h3 h4
+  rw [hs q fun hx ↦ hd ?_]
+  · refine hA.frame q fun hx ↦ ?_
+    rcases hx with hx | hx | (hx | hx | hx) | hx
+    · exact hd hx
+    · exact hx.elim
+    · exact h2 hx
+    · exact h3 (Nat.lt_of_lt_of_le hx (by omega))
+    · exact h5 hx
+    · exact isNone_not_some hx h1
+  · obtain ⟨w, hw, a, n, k1, k2, k3⟩ := hx
+    obtain rfl := List.mem_singleton.mp hw
+    refine ⟨(0, 0, frameSize), by simp [dirty0], a, n, k1, k2, ?_⟩
+    have hfs : frameSize = 912 := rfl
+    dsimp only at k3 ⊢
     omega
 
 /-- **`H` is held in the memory `d`**, with the runtime at `σ`, if its bytes are as at the entry there and `σ` shows none but its own blocks. -/
@@ -509,10 +549,10 @@ theorem prove_call (he : EntryBase c x R) (hr : RunOk PR c x r)
     rcases (ht1.2 b hb).2.1 0 h1.2.2.2.1 with hx | hx
     · exact K.held.own _ h3 h4 hx
     · exact isNone_not_some hx (K.held.isSome h3 h4)
-  exact .done _ ⟨hpc.1, σ, r.program, r.bl, ⟨r.A, r.pI, r.pH, r.pA, r.pNB, r.pNL, r.pS, r.pE, r.pV, r.o,
+  exact .done _ ⟨hpc.1, ⟨hp.rate, hp.buf⟩, σ, r.program, r.bl, ⟨r.A, r.pI, r.pH, r.pA, r.pNB, r.pNL, r.pS, r.pE, r.pV, r.o,
     hr.encodes, hr.mainFrame, hr.areas, hr.start⟩, ⟨hpre, hat, hoff, fun b hb ↦ hvis b (by simp [hb]), _, hwitn,
       fun b hb ↦ ⟨⟨(ht1.2 b (List.mem_append_left _ hb)).1, hvis b (List.mem_append_left _ hb)⟩,
-        hfresh b (List.mem_append_left _ hb)⟩⟩, hQ, ⟨hpc.2, hrsp1, hrdi, hrsi, hr8⟩, programApart_call he hr hrdi hrsi hr8⟩
+        hfresh b (List.mem_append_left _ hb)⟩⟩, hQ, ⟨hpc.2, hrsp1, hrdi, hrsi, hr8⟩, programApart_call he hr hrdi hrsi hr8, code_same he hA hsame⟩
 
 /-- **At the call of `cpu::prove`**, from the watched entry. -/
 theorem prove_watched (hc : c = b.watch H Q) (he0 : EntryBase b x R) (K : HoldEntry b H R)
@@ -636,7 +676,7 @@ theorem startOk_ends {E : MachineState → Prop} (hc : c = b.watch H Q) (he0 : E
 theorem started_ends {E : MachineState → Prop} (hc : c = b.watch H Q) (he0 : EntryBase b x R) (K : HoldEntry b H R)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
     (hbad : ∀ {r g s}, RunOk PR b x r → At2 c.k c.m0 frameSize c.Out NoH (lEntry L2 true) (PEntry C c x r true) g s (rtRel c.σ₀.own) →
-      Eventually (step1 Host.exe) E s) (hfail : ∀ {s σ}, Final C b x s → RtNow c σ s.data.dmem → E s) {g : Nat → BitVec 64} {s : MachineState}
+      Eventually (step1 Host.exe) E s) (hfail : ∀ {s σ}, EntryReturn C b x s → RtNow c σ s.data.dmem → E s) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH started (QStarted PR c x) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (fun st ↦ (AtCpuProve H Q PR b x st ∧ fieldOf s.data.dmem c.res 0 ≠ 2 ^ 64 - 1) ∨
       E st) s := by
@@ -723,12 +763,12 @@ theorem started_ends {E : MachineState → Prop} (hc : c = b.watch H Q) (he0 : E
     rw [gOf_nil] at hstep
     exact (startOk_ends hc he0 K hp hbad hstep).mono fun _ h ↦ h.imp_left fun h ↦ ⟨h, h0⟩
 
-/-- **`started_final` with `H` held** at the call of `cpu::prove`, which is not reached if `start` failed. -/
+/-- **`started_final` with `H` held** at the call of `cpu::prove`, which is not reached if `start` failed. The other end is the return: nothing allocates after `start`. -/
 theorem started_held (hc : c = b.watch H Q) (G : HeldStarted PR b H x R) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH started (QStarted PR c x) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (fun st ↦ (AtCpuProve H Q PR b x st ∧ fieldOf s.data.dmem c.res 0 ≠ 2 ^ 64 - 1) ∨
-      Final C b x st) s :=
-  started_ends hc G.he G.off G.hp (fun hr hB ↦ entry2 G.he hr G.hp G.hfree G.hdrop (bad_base G.off hc hB)) (fun h _ ↦ h) hA
+      EntryReturn C b x st) s :=
+  started_ends hc G.he G.off G.hp (fun hr hB ↦ (entry2_ended G.he hr G.hp G.hfree G.hdrop (bad_base G.off hc hB)).mono fun _ h ↦ h.1) (fun h _ ↦ h) hA
 
 end
 

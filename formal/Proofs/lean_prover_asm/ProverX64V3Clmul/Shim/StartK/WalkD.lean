@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.Shim.StartK.WalkC
 public import ProverX64V3Clmul.Shim.StartK.PhaseD
-public import ProverX64V3Clmul.Shim.StartK.RandomStateDef
+public import ProverX64V3Clmul.Shim.StartK.OrStop
 public import ProverX64V3Clmul.Shim.StartK.HintsRehash
 import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
@@ -841,7 +841,7 @@ theorem keysPre_at (h : SHyp c) {σ : RtState}
 
 /-! ## A call that writes the statics memory -/
 
-/-- **`call_step` for a callee that also writes the statics memory** (`G` fresh or `SM`). -/
+/-- **`call_step` for one call that also writes the statics memory** (`G` fresh or `SM`) and may end at a stop in `E`. -/
 theorem call_stepSM (h : SHyp c) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
     (hlab : A.labels = labsIdx) {P P' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {s : MachineState} (hA : AtS c A P g s)
@@ -852,8 +852,9 @@ theorem call_stepSM (h : SHyp c) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
     {lim : List (Nat × Nat × Nat)}
     {todo : List HeapBlock} {σ : RtState} (hn : RtNow c.rc σ s1.data.dmem) (hth : SameThreads c.σ₀ σ)
     (hk : KeptRel (rtRel c.σ₀.own) c.m0.dmem s1.data.dmem) (hrsp : rspOf s1.data = c.base)
-    {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop}
-    (hspec : Spec (Kraken.label! l) Pc Qc) (hPc : Pc s1.data) (hi : B.i = i)
+    {Qc : MachineData → MachineData → Prop} {E : MachineState → Prop}
+    (hcall : Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf s1.data ∧ rspOf st.data = rspOf s1.data + 8#64 ∧
+      Qc s1.data st.data) ∨ E st) ⟨s1.data, Kraken.label! l⟩) (hi : B.i = i)
     {σs : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}
     {clim : List (Nat × Nat × Nat)} {G : BitVec 64 → Prop} (hG : ∀ a, G a → c.rc.Fresh a ∨ c.SM a)
     (hok : callOk2 σs res resM A B 6 S lim clim [] = true) (hB6 : B.rs.length ≤ 6)
@@ -868,8 +869,9 @@ theorem call_stepSM (h : SHyp c) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
           TodoOk c.rc σ' todo s1.data.dmem s2.data.dmem) → KeptRel (rtRel c.σ₀.own) c.m0.dmem s2.data.dmem →
         P' (gC σs res resM (A.envAt c.k g s.data) s2.data) s2.data)) :
     Eventually (step1 Host.exe)
-      (fun s2 ↦ AtS c B P' (gC σs res resM (A.envAt c.k g s.data) s2.data) s2) s1 := by
-  refine At2.call hA hm hpc hspec hPc hi (Rc := Rc c σ G s1.data) hok fun s2 hq ↦ ?_
+      (fun s2 ↦ AtS c B P' (gC σs res resM (A.envAt c.k g s.data) s2.data) s2 ∨ E s2) s1 := by
+  refine At2.callS (Pc := (· = s1.data)) hA hm hpc (fun m e ↦ by subst e; exact hcall) rfl hi (Rc := Rc c σ G s1.data) hok
+    fun s2 hq ↦ ?_
   obtain ⟨σ', W, hpost, hW, hown, hlive, hP'⟩ := hQ s2 hq
   have hk2 : KeptRel (rtRel c.σ₀.own) c.m0.dmem s2.data.dmem := hk.trans_rt hpost.keep (fun _ h ↦ h) hn.2.2.2
   have hn2 : RtNow c.rc σ' s2.data.dmem := rtNow_post hpost hn.2.2.2 hk fun a ha _ hns hsome ↦ by
@@ -968,9 +970,9 @@ theorem pc63_mem {g g' : Nat → BitVec 64} {d d' : MachineData} (hJ : PC63 c g 
 /-- **After `RandomState::new`'s keys** (`kR`): the `pc`s checked, the keys any two words. -/
 abbrev PKR (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop := PE65 c g d
 
-/-- **`e65`'s walk**: `RandomState::new`'s keys, its return at `kR`. -/
-theorem stepE65 (h : SHyp c) (hp : Placed code c.k)
-    (hks : RandomStateSpec c.rt c.S c.SM c.tb) {Q : MachineState → Prop}
+/-- **`e65`'s walk**: `RandomState::new`'s keys, its return at `kR`, or its stop in `E`. -/
+theorem stepE65Or (h : SHyp c) (hp : Placed code c.k) {E : MachineState → Prop}
+    (hks : RandomStateFrom E c.rt c.S c.SM c.tb c.m0.dmem) {Q : MachineState → Prop} (kE : ∀ s, E s → Q s)
     (kK : ∀ g s, AtS c kR (PKR c) g s → Eventually (step1 Host.exe) Q s) :
     ∀ g s, AtS c e65 (PE65 c) g s → Eventually (step1 Host.exe) Q s := by
   intro g s hA
@@ -994,11 +996,11 @@ theorem stepE65 (h : SHyp c) (hp : Placed code c.k)
   have hkp := keysPre_at h hn hk1 hrsp hag1
   have hst := staticsIn_eq hag1
   refine (call_stepSM h hrs rfl hA (fun r b n h6 hr ↦ absurd (regions_lt hr) (by
-      show ¬ r < 6; omega)) hm hpc (todo := nameOpBlocks g) hn hth hk1 hrsp (hks σ)
-    ⟨hdf1, rtpre_of h hn hk1 hrsp, hkp⟩ rfl (σs := []) (res := [(.rax, 144), (.rdx, 145)])
+      show ¬ r < 6; omega)) hm hpc (todo := nameOpBlocks g) hn hth hk1 hrsp
+    (Qc := KeysCallPost c.rt c.S c.SM c.tb σ) (hks σ s1.data ⟨⟨hdf1, rtpre_of h hn hk1 hrsp, hkp⟩, hag1.2.2.2.1⟩) rfl (σs := []) (res := [(.rax, 144), (.rdx, 145)])
     (resM := []) (lim := dirty0) (clim := []) (G := fun a ↦ c.SM a ∧ InRegions (keysRegions c.tb) a)
     (fun _ ha ↦ .inr ha.1) (by decide +kernel) (by decide) rfl rfl (by decide +kernel)
-    fun s2 hq ↦ ?_).bind fun s2 h2 ↦ kK _ s2 h2
+    fun s2 hq ↦ ?_).bind fun s2 h2 ↦ h2.elim (kK _ s2) fun h2 ↦ .done _ (kE s2 h2)
   obtain ⟨hdf2, σ', hrp, hng, hlive, hhole, hrs2, hkd2, -⟩ := hq
   -- A byte of `KEYS` or `getrandom`'s statics is not fresh.
   have hkf : ∀ a, InRegions (keysRegions c.tb) a → ¬ c.rc.Fresh a := fun a ha ↦ (keys_byte h ha).2.1
@@ -1046,7 +1048,6 @@ theorem stepE65 (h : SHyp c) (hp : Placed code c.k)
           fun hW ↦ (h.sm _ hW.1).2.1 (frame_scratch h (inRange_ofs _ (by simp only [slot, fsz]; omega)))]
         exact leaf_frame rfl hA hm (by simp only [slot, fsz]; omega) (hfw o ho))
       fun k hk ↦ hgk k (by omega), lists, hle, hchk, by rw [hgk 140 (by omega)]; exact h140⟩
-
 
 /-! ## Phase C's loop -/
 

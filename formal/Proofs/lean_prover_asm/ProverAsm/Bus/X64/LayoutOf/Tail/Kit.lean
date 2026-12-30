@@ -53,7 +53,7 @@ theorem freeTo (h : FreeSpec rt S) (p : BitVec 64) (n : Nat) :
       exact .rfl
 
 /-- **`tables()`**, its result in new blocks. -/
-theorem tabTo (h : TablesImageSpec rt S) (hst : ∀ st, AtStop st → Stp st) :
+theorem tabTo (h : ∀ σ, SpecTo Stp (Kraken.label! tablesLabel) (TablesImagePre rt S σ) (TablesImagePost rt S σ)) :
     CTo Stp rt S tablesLabel (fun m ↦ objAt m [(.rdi, 24)]) (fun m ↦ [(reg m .rdi, 24)]) []
       (fun σ m ↦ (rspOf m).toNat % 16 = 8 ∧ ImageRead layoutImage σ S [(reg m .rdi, 24)] m ∧
         ImageRead formatImage σ S [(reg m .rdi, 24)] m)
@@ -72,7 +72,7 @@ theorem tabTo (h : TablesImageSpec rt S) (hst : ∀ st, AtStop st → Stp st) :
     rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le s1]
     omega
   refine (h σ m ⟨tablesPre_of_image hc.pre hal (fun i hi ↦ (hr _ (inRange_base hi)).1) hreg hc.df hI, hI, hF⟩).mono
-    fun st hs ↦ hs.imp ?_ (hst st)
+    fun st hs ↦ hs.imp_left ?_
   rintro ⟨e1, e2, σ2, s, hp, hng, ht, ⟨hn, -, hl⟩, hdf, hh⟩
   refine ⟨e1, e2, σ2, s.blocks, ⟨frame_split hp (fun q hq ↦ .inl (inRegions_one.mpr hq)) (fun _ h ↦ h.elim)
     fun q _ ho ↦ hng q ho, hp.1.1, hdf, hh, ⟨σ.live, .rfl, hl⟩, fun b hb a ha ↦ ?_⟩, s, rfl, ht⟩

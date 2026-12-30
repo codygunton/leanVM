@@ -41,8 +41,8 @@ inductive PastEnd [Host] {Block : Type} (N : RtState → Nat → BitVec 64 → B
       (tables : TablesBuilt mx.dmem)
       (run : FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program (withPages (serialExec program y es) P) ⟨y.2.2.toList⟩ bl ebl kbl x.rho ex.memory Rp.steps mx
         (PastFrom N (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd · tb off x (reg mx .r8) · · ·) st)
-  | final (end_ : FinalK C₀ b tb x st) (returned : ¬ ProverAsm.Statement.AtAllocFailure st) (early : RunsBy Host.exe (AtCpuProve b tb cell off Hm x) ⟨b.m0, Host.addrOf b.k⟩ st)
-  | startup (stop : ProverAsm.Statement.AtAllocFailure st) (early : RunsBy Host.exe (AtCpuProve b tb cell off Hm x) ⟨b.m0, Host.addrOf b.k⟩ st)
+  | final (end_ : ReturnK C₀ b tb x st) (early : RunsBy Host.exe (AtCpuProve b tb cell off Hm x) ⟨b.m0, Host.addrOf b.k⟩ st)
+  | startup (stop : AllocAbort st) (early : RunsBy Host.exe (AtCpuProve b tb cell off Hm x) ⟨b.m0, Host.addrOf b.k⟩ st)
       (before : RunsBy Host.exe (AtPublishedEntry Block b tb cell off Hm x) ⟨b.m0, Host.addrOf b.k⟩ st)
   | claim {σ program bl m} {y : WalkState GPow} {es : List Emit} (in_ : InExecute Block b tb cell off S Hm x σ program bl m y es st)
       (stop : AllocAbort st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
@@ -62,7 +62,7 @@ theorem PublishedEnd.past [Host] {Block : Type} {C₀ : Callees (EntryTypes RunT
   cases h with
   | build at_ loaded serial pages gives runs entry tables run =>
     exact (fromEntry_past run hN).mono fun _ hx ↦ .build at_ loaded serial pages gives runs entry tables hx
-  | final end_ returned early => exact .done _ (.final end_ returned early)
+  | final end_ early => exact .done _ (.final end_ early)
   | startup stop early before => exact .done _ (.startup stop early before)
   | claim in_ stop => exact .done _ (.claim in_ stop)
   | setup in_ stop => exact .done _ (.setup in_ stop)

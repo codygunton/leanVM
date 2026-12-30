@@ -35,7 +35,8 @@ def blockGrowOneSym : Label :=
 
 /-- **`grow_one`'s contract**, its stops in `Stp`. -/
 def GrowTo [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ h, SpecTo Stp (Kraken.label! blockGrowOneSym) (GrowOnePreFor 40 rt S σ h) (GrowOnePostFor 40 8 rt S σ h)
+  ∀ σ h, 40 * max (2 * h.cap.toNat) 4 + 8 ≤ 2 ^ 63 →
+    SpecTo Stp (Kraken.label! blockGrowOneSym) (GrowOnePreFor 40 rt S σ h) (GrowOnePostFor 40 8 rt S σ h)
 
 /-- **`bytecode_block`'s contract**, its stops in `Stp`. -/
 def BcTo [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
@@ -147,7 +148,7 @@ theorem AtB.grow (C : Ctx rt S σ0 lb lm rows m0) (hA : AtB k nb rt S σ0 m0 A b
     (hck : callCk nb A B σs [] [(0, H, jc), (0, H + 8, jp)] Sy lim [(0, H, H + 16)] = true)
     (hrdi : Sy.reg .rdi = some (.ptr 0 H)) (hH : H + 16 ≤ fsz) (hH8 : 8 ≤ H) (hj : jc ≠ jp)
     (hc : UsizeAt st1.data.dmem (off (base m0) H) c) (hq : UsizeAt st1.data.dmem (off (base m0) (H + 8)) q.toNat)
-    (hc' : 40 * c < 2 ^ 63) (hbx : (bx g).Perm (vblk q 40 c ++ bxr))
+    (hfit : 40 * max (2 * c) 4 + 8 ≤ 2 ^ 63) (hbx : (bx g).Perm (vblk q 40 c ++ bxr))
     (hbx' : ∀ g' : Nat → BitVec 64, (∀ j, (σs.lookup j).isNone → j ≠ jc → j ≠ jp → g' j = g j) →
       (bx' g' ++ blks nb B g').Perm ((g' jp, 40 * max (2 * c) 4) :: bxr ++ blks nb A g))
     (hin : ∀ g' : Nat → BitVec 64, (∀ j, (σs.lookup j).isNone → j ≠ jc → j ≠ jp → g' j = g j) →
@@ -174,7 +175,11 @@ theorem AtB.grow (C : Ctx rt S σ0 lb lm rows m0) (hA : AtB k nb rt S σ0 m0 A b
   have hcl := hc.1
   have hw : ∀ {x : Nat}, x < 2 ^ 64 → (BitVec.ofNat 64 x).toNat = x := fun h ↦ by
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
+  have hc' : 40 * c < 2 ^ 63 := by omega
   let hd : VecHdr := ⟨BitVec.ofNat 64 c, q⟩
+  have hfit' : 40 * max (2 * hd.cap.toNat) 4 + 8 ≤ 2 ^ 63 := by
+    show 40 * max (2 * (BitVec.ofNat 64 c).toNat) 4 + 8 ≤ _
+    rwa [hw hcl]
   have hold : hd.block 40 = vblk q 40 c := by
     unfold VecHdr.block vblk
     by_cases h0 : c = 0
@@ -182,7 +187,7 @@ theorem AtB.grow (C : Ctx rt S σ0 lb lm rows m0) (hA : AtB k nb rt S σ0 m0 A b
     · rw [ite_eq_right h0, ite_eq_right fun h ↦ h0 ((hw hcl).symm.trans (congrArg BitVec.toNat h))]
       simp only [hd, hw hcl]
   have hsub : ∀ b ∈ vblk q 40 c, b ∈ bx g := fun b hb ↦ hbx.mem_iff.mpr (List.mem_append_left _ hb)
-  refine AtB.call C hA hm hpc (fun σ ↦ hgr σ hd) hok hck hSr (bx' := bx') (P' := P') (fun σ Hd hrt hsp ↦ ?_)
+  refine AtB.call C hA hm hpc (fun σ ↦ hgr σ hd hfit') hok hck hSr (bx' := bx') (P' := P') (fun σ Hd hrt hsp ↦ ?_)
     fun σ d2 Hd hsp hpost ↦ ?_
   · obtain ⟨hst, hle, hsrc⟩ := C.stackRegion_facts hsp hSr
     obtain ⟨-, hs, -, -⟩ := C.stack

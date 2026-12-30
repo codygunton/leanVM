@@ -131,6 +131,11 @@ theorem dirty0_final (he : EntryBase c x R) {A : Cut2} (hA0 : A.rs[0]? = some (1
     rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)]
     omega
 
+/-- **The entry has returned**: the return of `Final`, with no failed allocation in its place. -/
+def EntryReturn (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (st : MachineState) : Prop :=
+  st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ SavedOff c.σ₀.own c.m0 st.data ∧ st.data.df = false ∧ EntryPost C x c.outp c.buf c.cap st.data ∧
+    SameOutside c.m0.dmem st.data.dmem fun a ↦ OutRegion c.outp c.buf c.cap 1 a ∨ c.Stack a ∨ c.σ₀.own a ∨ Unm c.m0 a
+
 /-- **The return**: a `ret` leaf of a cut `A` past `start` (writing nothing) is the entry's end,
 given the direction flag clear at the cut, and `EntryPost` from the output's words `L` and `F`
 (ghosts `66` and `67`) and the memory the cut's. -/
@@ -146,7 +151,7 @@ theorem exit_with (he : EntryBase c x R) {A : Cut2}
     (hlt : L < 2 ^ 64 ∧ F < 2 ^ 64)
     (hpost : OutputWritten st'.data.dmem c.outp L F →
       (∀ p, st'.data.dmem.get? p = st.data.dmem.get? p) → EntryPost C x c.outp c.buf c.cap st'.data) :
-    Final C c x st' := by
+    EntryReturn C c x st' := by
   obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc hok
   have hwl : writesWithin S [] = true := by
     simp only [exitOk, Bool.and_eq_true] at hok
@@ -172,7 +177,7 @@ theorem exit_with (he : EntryBase c x R) {A : Cut2}
       rw [this]
       show some (byteOf (g 67) i) = _
       rw [h67]
-  refine .inl ⟨h1, h2, ⟨h3.regs, h3.kept.off⟩, hm.df.trans hdf, hpost hout hsame, h4.mono fun q hq ↦ ?_⟩
+  refine ⟨h1, h2, ⟨h3.regs, h3.kept.off⟩, hm.df.trans hdf, hpost hout hsame, h4.mono fun q hq ↦ ?_⟩
   rcases hq with hq | hq | hq | hq
   · rw [hdirty, List.append_nil] at hq
     rcases dirty0_final he hA0 hA2 hA.fixed hq with h | h
@@ -200,7 +205,7 @@ theorem exit_final (he : EntryBase c x R) {r : Run} (hr : RunOk PR c x r) {A : C
     (hlt : (r.W C c x).length < 2 ^ 64 ∧ (r.W C c x).faultPc < 2 ^ 64)
     (hst : status st'.data = (r.W C c x).status)
     (hbytes : ∀ bs, (r.W C c x).bytes = some bs → BytesAt st.data.dmem c.buf bs) :
-    Final C c x st' :=
+    EntryReturn C c x st' :=
   exit_with he hA hA0 hA2 hdirty hw hm hdf hpc hok h66 h67 hlt fun hout hsame ↦
     entryPost_of hr hst hout fun bs hbs i hi ↦ by
       rw [hsame]
