@@ -144,9 +144,8 @@ variable {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {tb cel
   {Hm : DataMem → BitVec 64 → Prop} {Block : Type} {C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block)}
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr}
 
-/-- **`prove_execution` in a call of Prove, from its entry to the build's start at 118 with the pool's part of the run from there to 2656** (`ProgressStart`), or to `FrontErr`, or to a
-stop of `layout_of`. `e` and `ks` are what `execute_with` returned, a run with the memory `img` and the steps `steps`. -/
-theorem progress_at_execution (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+/-- **`progress_at_execution` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
+theorem progress_at_execution_causes {Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnds} (hLc : ProverAsm.Contract.Prove.EntryImage.HasAlloc Lc) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
     (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
@@ -154,9 +153,9 @@ theorem progress_at_execution (K : RunCode cd) (L : BuildRunLink) (E : LayoutSec
     ∃ (σ1 : RtState) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks) (ebl kbl : List HeapBlock)
       (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
       C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
-      Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
+      Eventually (step1 Host.exe) (FromEntryOf Lc cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
         fun σ' hold a m1 ↦ ProgressStart b.rt (execStack b + 8) cd σ' tb off x (reg st.data .r8) img steps hold a m1) st := by
-  obtain ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, hr⟩ := packets_at_execution K L E B hv hX A h hb
+  obtain ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, hr⟩ := packets_at_execution_causes hLc K L E B hv hX A h hb
   have hcell : cell = tb + addrOf workerIdDtpoffLabel := B.contracts.1.2.1
   subst hcell
   have h1 := B.build
@@ -170,9 +169,25 @@ theorem progress_at_execution (K : RunCode cd) (L : BuildRunLink) (E : LayoutSec
   | front err => exact .front err
   | layout d runs h69 stop => exact .layout d runs h69 stop
 
+/-- **`prove_execution` in a call of Prove, from its entry to the build's start at 118 with the pool's part of the run from there to 2656** (`ProgressStart`), or to `FrontErr`, or to a
+stop of `layout_of`. `e` and `ks` are what `execute_with` returned, a run with the memory `img` and the steps `steps`. -/
+theorem progress_at_execution (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+    (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
+    (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
+    (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
+    (hb : TablesBuilt st.data.dmem) :
+    ∃ (σ1 : RtState) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks) (ebl kbl : List HeapBlock)
+      (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
+      C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
+      Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
+        fun σ' hold a m1 ↦ ProgressStart b.rt (execStack b + 8) cd σ' tb off x (reg st.data .r8) img steps hold a m1) st :=
+  let ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, h⟩ := progress_at_execution_causes ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause K L E B hv hX A h hb
+  ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, h.mono fun _ ↦ FromEntryOf.main⟩
+
 end
 
 #guard_axioms progress_run
 #guard_axioms progress_at_execution
+#guard_axioms progress_at_execution_causes
 
 end ProverAsm.Contract.Prove.Handoff

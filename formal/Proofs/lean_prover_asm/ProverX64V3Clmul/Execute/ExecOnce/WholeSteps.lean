@@ -252,6 +252,29 @@ theorem ReturnedOnOf.whole (h : ReturnedOnOf namedLeg md Et Ep Lc Block N b tb o
 
 end
 
+/-- `AllocationStop` is `AllocAbort`: a failed allocation, not a capacity that overflows. -/
+theorem allocAbort_of_allocation {st : MachineState} (h : AllocationStop st) : AllocAbort st := by
+  obtain ⟨⟨l, hl, hpc⟩, h0⟩ := h
+  simp only [ProverAsm.Statement.allocFailureEntries, List.mem_cons, List.not_mem_nil, or_false] at hl
+  rcases hl with rfl | rfl | rfl | rfl
+  · exact .of_alloc hpc
+  · exact ⟨⟨_, by simp [ProverAsm.Statement.allocFailureEntries], hpc⟩, .inl ⟨_, by simp [ProverAsm.Runtime.abortEntries], hpc⟩⟩
+  · exact ⟨⟨_, by simp [ProverAsm.Statement.allocFailureEntries], hpc⟩, .inl ⟨_, by simp [ProverAsm.Runtime.abortEntries], hpc⟩⟩
+  · exact .of_raw hpc (h0 hpc)
+
+/-- **Outside the two setups, `RunStop` lists only failed allocations**: with `SegMode.alloc` and `AllocCause`, a state that `RunStop` lists is at a failed allocation (`AllocAbort`: no capacity
+overflow, no panic of a callee), or in `Et` or `Ep` inside a call of a setup. -/
+theorem RunStop.allocOnly {Et Ep At : MachineState → Prop} {tb : BitVec 64} {off cd : Nat} {st : MachineState}
+    (h : RunStop .alloc Et Ep ProverAsm.Contract.Prove.EntryImage.AllocCause At b tb off cd st) :
+    AllocAbort st ∨ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ ∃ (m : MachineData) (Si : Nat), At ⟨m, Host.addrOf (cd + 118)⟩ ∧
+      ProverAsm.Contract.Prove.EntryImage.PoolStopInOf Ep (holeRt b.rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ st := by
+  cases h with
+  | alloc h => exact .inl (h.elim id fun h ↦ h.elim allocAbort_of_allocation fun h ↦ .of_raw h.1 h.2)
+  | setup h => exact .inr (.inl h)
+  | pool hm h => exact .inr (.inr ⟨_, _, hm, h⟩)
+  | segment h => exact .inl h
+  | layout _ h => exact .inl (ProverAsm.Contract.Prove.EntryImage.LayoutStopAlloc.alloc h)
+
 /-- **A path of Prove with no stop has all its steps, in order** (`ProveSteps`). `ha`: the run came to each state of the path. `hn`: none is at a stop (`RunStop`). `Sp`: the stops of `start`. `Er`: what follows from an input error that the
 model gives for the run, where the call's stack has room for `prove_execution`. Else Prove returned with an error of the input. `J`: after the
 launch the join and `finish`'s entry (`FinishOr`), if the path names a launch. -/
@@ -333,6 +356,8 @@ end
 
 end
 
+#guard_axioms allocAbort_of_allocation
+#guard_axioms RunStop.allocOnly
 #guard_axioms ProveStepsOf.whole
 #guard_axioms ProvePassesWith.whole
 #guard_axioms ProveSteps.whole
