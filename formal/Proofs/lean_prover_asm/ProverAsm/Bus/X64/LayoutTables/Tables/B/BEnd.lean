@@ -61,7 +61,8 @@ theorem rBK13_fo : ({ rBK 13 with fo := 88 } : GRecs) = rBEnd := by
 /-! ## The steps -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **Out of the loop**, from `kX 12` to `kE`: the `Flushes` moved to the frame's 88, `three`'s region dropped. -/
 theorem kX12_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
@@ -87,13 +88,14 @@ theorem kX12_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
     hA hA1.p (cutG_born (fun h => absurd h (by decide)) fun x hx => List.mem_append_left _ hx) hm hpc x1 x3
     ⟨hF, trivial⟩ hgj
 
+omit [TakesAlloc Stp] in
 /-- **B's end**, from `kX 12` to `bEnd`: the `Flushes` moved to the frame's 88, `three` freed, the columns' ghosts
 dropped. -/
 theorem kEnd_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 (kX 12) (fun g d => GFacts rt σ0 m0 12 (rBK 13) (blksAt kBl g) g d) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 bEnd (GFacts rt σ0 m0 0 rBEnd []) g' st') st := by
+      (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 bEnd (GFacts rt σ0 m0 0 rBEnd []) g' st') st := by
   have hS : 2064 ≤ S := by omega
   refine Eventually.bind (kX12_step hp hpre hS hA) fun st ⟨g, hA⟩ => ?_
   -- `free(three)`

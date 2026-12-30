@@ -60,7 +60,8 @@ theorem flushes_default [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineDa
   · rw [e1, show o + 24 + 16 = o + 40 by omega]; exact hu (o + 40) 0 (by omega) (by decide) h40
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **The facts with the `Flushes`**, `Flushes::default()` written at the frame's `r.fo`. -/
 theorem GFacts.addFl {n : Nat} {r : GRecs} {pad : List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
@@ -106,9 +107,9 @@ theorem gC5_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 theorem gM1_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gM1 (GMal rt σ0 m0 14 rJ [] 48 16) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gB1 (GFacts rt σ0 m0 14 rJ [(g' 48, 16)]) g' st') st := by
+      (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB1 (GFacts rt σ0 m0 14 rJ [(g' 48, 16)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM1 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 48 ≠ 0 := fun h0 => by
     have := (zero_test (.var 48) hc.1).mpr h0
@@ -190,10 +191,10 @@ theorem gM2_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
     {st : MachineState}
     (hA : AtT k S σ0 m0 gM2 (fun g d => GMal rt σ0 m0 14 rJ [(g 48, 16)] 49 544 g d ∧ Key2 6 13 g) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gB2
+      (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB2
         (fun g d => GFacts rt σ0 m0 14 rJ [(g 48, 16), (g 49, 544)] g d ∧ Key2 6 13 g) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM2 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 49 ≠ 0 := fun h0 => by
     have := (zero_test (.var 49) hc.1).mpr h0

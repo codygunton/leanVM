@@ -41,14 +41,16 @@ theorem gE_col {g : Nat → BitVec 64} (hP : GP true clE 8 g) {i : Nat} (hi : i 
 abbrev rE0 : GRecs := { ts := tsE, co := 56, cn := setColumnsRs, fo := 88, cl := clE }
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
+omit [TakesAlloc Stp] in
 /-- **`named(SET_COLUMNS)`**, from `eD` to `eN`: SET's columns at the frame's 56. -/
-theorem eD_step (hp : Placed code k) (hnamed : NamedSpec rt Sr) (hSr : namedStack Sr + 2064 ≤ S)
+theorem eD_step (hp : Placed code k) (hnamed : NamedTo Stp rt Sr) (hSr : namedStack Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 eD (GFacts rt σ0 m0 0 rE0 []) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 eN (GFacts rt σ0 m0 0 { rE0 with named := true } []) g' st')
+      (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 eN (GFacts rt σ0 m0 0 { rE0 with named := true } []) g' st')
       st := by
   refine At2.walk hp hA (cuts := cutsE) (jt := jt) wED ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   exact named_call hnamed hSr hpre (by decide) (by decide) (by decide) rfl rfl rfl rfl rfl rfl (setTab hpre)

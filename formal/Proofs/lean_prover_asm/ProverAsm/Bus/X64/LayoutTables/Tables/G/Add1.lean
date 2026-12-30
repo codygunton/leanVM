@@ -27,13 +27,15 @@ set_option Elab.async false
 abbrev rA1 : GRecs := { rJ with fs := [(24, (prod 13 6 0).add (prod 13 0 1))] }
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sa : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sa : Nat} {σ0 : RtState} {m0 : MachineData}
 
+omit [TakesAlloc Stp] in
 /-- **`prod(b, v_pc, 0) + prod(b, pc, 1)`**, from `gP` to `gA1`: the sum at the frame's 24. -/
-theorem gP_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
+theorem gP_step (hp : Placed code k) (hadd : FormAddTo Stp rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gP (GFacts rt σ0 m0 14 rP []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gA1
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gA1
       (GFacts rt σ0 m0 14 rA1 []) g' st') st := by
   have hS : 2064 ≤ S := by unfold formAddStack at hSr; omega
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGP ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩

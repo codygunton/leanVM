@@ -30,7 +30,8 @@ sym_walk wKc1 := run code jt cuts kc1.i kc1.S
 sym_walk wEr := run code jt cuts er.i er.S
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData} {g' : Nat → BitVec 64} {st : MachineState}
 
 /-- **A block handed out since the entry, a new region** `6` of a cut whose first six are `rs0`:
@@ -118,12 +119,12 @@ theorem pkc_leaf (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {A
 theorem kc1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) kc1 (PKc rt σ0 m0 f g tf tg false) g' st
         (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) kc2 (PKc rt σ0 m0 f g tf tg true) g'' st'
           (rtRel σ0.own) ∧
         μ .kc2 g'' < μ .kc1 g') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wKc1 ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
     fun st' ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
   have h39 : g' 39 ≠ 0 := fun h0 => by have := (zero_test (.var 39) hcd.1).mpr h0; cases this
   exact .done _ (.inr ⟨_, next_as hA hm hpc (B := kc2) (σ := []) (p := 6) (lim := []) (by decide +kernel)
@@ -136,13 +137,13 @@ new leaf a region. -/
 theorem er_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) er (PEr rt σ0 m0 f g tf tg false) g' st
         (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) er2 (PEr rt σ0 m0 f g tf tg true) g'' st'
           (rtRel σ0.own) ∧
         μ .er2 g'' < μ .er g') st := by
   have hc : Std0 er = true := by decide +kernel
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wEr ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
     fun st' ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
   have h39 : g' 39 ≠ 0 := fun h0 => by have := (zero_test (.var 39) hcd.1).mpr h0; cases this
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf

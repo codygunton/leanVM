@@ -28,7 +28,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sd : Nat} {σ0 : RtState} {e o miss : Option Nat} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sd : Nat} {σ0 : RtState} {e o miss : Option Nat} {m0 : MachineData}
   {P : (Nat → BitVec 64) → Prop}
 
 /-- **A frame range** from offset `o ≥ 8`, `n` bytes: off a callee's stack (entered at the frame's base), none the
@@ -226,11 +227,12 @@ theorem gC_dn [Kraken.Labels] {env : Env} {d2 : MachineData} {j : Nat} (hj : j <
   simp only [gC, List.find?, h1]
   rfl
 
+omit [TakesAlloc Stp] in
 /-- **The first `dying_next`**, from `kD1` to `kE1`: the constant's tree the record's, at its lazy root. -/
 theorem kd1_step (hp : Placed code k) (hdn : DyingNextSpec rt Sd) (hSd : Sd + 544 ≤ S)
     (h : LayoutLimbPre rt S σ0 e o miss m0) (hP : PK P) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 kD1 (fun g d => Held rt σ0 m0 544 (PL m0 (P51 P)) rK [(g 52, 8), (g 53, 544)] g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtLL k S σ0 m0 kE1
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 kE1
       (fun g' d => Held rt σ0 m0 544 (PL m0 (P51 P)) rK [(g' 52, 8), (g' 53, 544)] g' d ∧ X1 m0 (g' 51) d) g' st')
       st := by
   have hS : 544 ≤ S := by omega
@@ -266,7 +268,7 @@ theorem kd1_step (hp : Placed code k) (hdn : DyingNextSpec rt Sd) (hSd : Sd + 54
   simp only [Sym.eval, BitVec.toNat_ofNat] at i40 i48 i64 i104
   have hoff : ∀ j, off (frB 544 m0 + BitVec.ofNat 64 40) j = frB 544 m0 + BitVec.ofNat 64 (40 + j) := fun j => by
     rw [off, addr_add]
-  refine Eventually.mono (Limb.held_callXD (l := dyingNextLabel)
+  refine Eventually.mono (Limb.held_callXD (Stp := Stp) (l := dyingNextLabel)
     (Pc := fun σ s => DyingNextPre rt Sd σ (frOf s)) (Qc := fun σ s => DyingNextPost rt Sd σ (frOf s))
     (fun σ s m hm' => Eventually.mono (hdn σ (frOf s) m hm') fun _ hx => .inl hx) hC (d := 0) (Sr := Sd)
     (by decide) (by omega) (B := kE1) (p := 10) (by decide) rfl (r := rK) (rk := rK) (r' := rK) hA hstd hm hpc hF1

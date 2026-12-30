@@ -40,7 +40,8 @@ abbrev rArN : GRecs := { rArR with named := true }
 abbrev rArF : GRecs := { rArN with fl := some (flushesArithRs opXorRs false) }
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **`malloc(624)`**, from `arC` to `arM`: the result's buffer null or a new block. -/
 theorem arC_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
@@ -86,9 +87,9 @@ theorem arM_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
 theorem arM1_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 arM1 (GMal rt σ0 m0 0 rAr0 [] 48 624) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 arB (GFacts rt σ0 m0 0 rAr0 [(g' 48, 624)]) g' st') st := by
+      (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 arB (GFacts rt σ0 m0 0 rAr0 [(g' 48, 624)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsD) (jt := jt) wArM1 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 48 ≠ 0 := fun h0 => by
     have := (zero_test (.var 48) hc.1).mpr h0
@@ -106,20 +107,22 @@ theorem arB_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 arR (GFacts rt σ0 m0 0 rArR []) g' st') st :=
   g_rbuf hp hpre hS wArB arB_edge arB_within arB_cov rfl hA
 
+omit [TakesAlloc Stp] in
 /-- **`named(ARITH_COLUMNS)`**, from `arR` to `arN`: XOR's columns at the frame's 920. -/
-theorem arR_step (hp : Placed code k) (hnamed : NamedSpec rt Sr) (hSr : namedStack Sr + 2064 ≤ S)
+theorem arR_step (hp : Placed code k) (hnamed : NamedTo Stp rt Sr) (hSr : namedStack Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 arR (GFacts rt σ0 m0 0 rArR []) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 arN (GFacts rt σ0 m0 0 rArN []) g' st') st := by
+      (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 arN (GFacts rt σ0 m0 0 rArN []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsD) (jt := jt) wArR ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   exact named_call hnamed hSr hpre (by decide) (by decide) (by decide) rfl rfl rfl rfl rfl rfl (arithTab hpre)
     (by decide) (by decide) (o := 920) (by omega) (by omega) rfl rfl rfl rfl rfl hA hm hpc arR_call (by decide)
     arR_regs (all_of_eq arR_writes (by decide)) (by decide) (by decide)
 
+omit [TakesAlloc Stp] in
 /-- **`flushes_arith(opcode, multiply)`** from a cut of D whose walk's leaf passes the opcode `op` and `mul` as
 literals, the `Flushes` at the frame's 88: `g_flushesArith`. -/
-theorem d_flushes (hfa : FlushesArithSpec rt Sr) (hSr : flushesArithStack Sr + 2064 ≤ S)
+theorem d_flushes (hfa : FlushesArithTo Stp rt Sr) (hSr : flushesArithStack Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {iA iB retA retB : Nat} {Sy : SState} {r : GRecs} (hfl : r.fl = none)
     (hfo : r.fo = 88) (hrb : r.buf = true) {op : Nat} {mul : Bool} (hop : op < 2 ^ 64)
     (hok : callOk2 [] [] [] (cutG iA [] [] [] retA) (cutG iB [] [] [] retB) 10 Sy [(0, 0, 2064)] [(0, 88, 136)] [] =
@@ -134,7 +137,7 @@ theorem d_flushes (hfa : FlushesArithSpec rt Sr) (hSr : flushesArithStack Sr + 2
     (hA : AtT k S σ0 m0 (cutG iA [] [] [] retA) (GFacts rt σ0 m0 0 r []) g st) {st1 : MachineState}
     (hm : Match ((cutG iA [] [] [] retA).envAt k g st.data) Sy st1.data)
     (hpc : Stop.Ok ((cutG iA [] [] [] retA).envAt k g st.data) k st1 (.call flushesArithLabel iB)) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtT k S σ0 m0 (cutG iB [] [] [] retB)
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtT k S σ0 m0 (cutG iB [] [] [] retB)
       (GFacts rt σ0 m0 0 { r with fl := some (flushesArithRs op mul) } []) g' st2) st1 := by
   have hS : 2064 ≤ S := by unfold flushesArithStack at hSr; omega
   obtain ⟨hr1, hr2, hr3, hr4⟩ := hregs
@@ -151,12 +154,13 @@ theorem d_flushes (hfa : FlushesArithSpec rt Sr) (hSr : flushesArithStack Sr + 2
     (by rw [show reg st1.data .rdx = _ from hm.regs .rdx _ hr4]; cases mul <;> rfl)
     (by rw [hfo]; exact hrec) hrec2
 
+omit [TakesAlloc Stp] in
 /-- **`flushes_arith(XOR, false)`**, from `arN` to `arF`: XOR's `Flushes` at the frame's 88. -/
-theorem arN_step (hp : Placed code k) (hfa : FlushesArithSpec rt Sr) (hSr : flushesArithStack Sr + 2064 ≤ S)
+theorem arN_step (hp : Placed code k) (hfa : FlushesArithTo Stp rt Sr) (hSr : flushesArithStack Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 arN (GFacts rt σ0 m0 0 rArN []) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 arF (GFacts rt σ0 m0 0 rArF []) g' st') st := by
+      (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 arF (GFacts rt σ0 m0 0 rArF []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsD) (jt := jt) wArN ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   exact d_flushes (op := 0) (mul := false) hfa hSr hpre rfl rfl rfl (by decide) arN_call (by decide) (by decide)
     (by decide) arN_regs (all_of_eq arN_writes (by decide)) (by decide) (by decide) hA hm hpc

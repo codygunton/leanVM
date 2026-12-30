@@ -38,7 +38,8 @@ abbrev rowM (m0 : MachineData) (fA : FormRs) (vs : Vector FormRs 3) (e : Nat) : 
 local macro "recsIn" : term => `(by simp [RecsIn, Tables.GRecs.recs])
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr H : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : Nat} {fA : FormRs}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr H : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : Nat} {fA : FormRs}
   {tA : Option Node} {vs : Vector FormRs 3} {tv : List (Option Node)} {m0 : MachineData}
 
 /-- The frame's context. -/
@@ -100,10 +101,10 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 20
 theorem m1_step (hp : Placed code k) (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) (hS : 208 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 208 S σ0 m0 m1 (HMal rt σ0 m0 208 (fun _ => True) (rM []) [] 50 544) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 208 S σ0 m0 b1
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 208 S σ0 m0 b1
       (fun g d => Held rt σ0 m0 208 (fun _ => True) (rM []) [(g 50, 544)] g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wM1 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 50 ≠ 0 := fun h0 => by
     have := (zero_test (.var 50) hc.1).mpr h0
@@ -137,11 +138,12 @@ theorem b1_step (hp : Placed code k) (h : MemoryPre rt S H σ0 bP bL lP lL fA tA
 theorem constsM (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) : ∃ areas, FlushesConstsAt σ0 S areas m0 :=
   ⟨_, h.2.2.2.2.2.2.2⟩
 
+omit [TakesAlloc Stp] in
 /-- **`col(count, 1)`**, from `x1` to `c1`: a record at the frame's 128, of height `0`. -/
-theorem x1_step (hp : Placed code k) (hcol : ColSpec rt Sr) (hSr : Sr + 208 ≤ S)
+theorem x1_step (hp : Placed code k) (hcol : ColTo Stp rt Sr) (hSr : Sr + 208 ≤ S)
     (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 208 S σ0 m0 x1 (Held rt σ0 m0 208 (AddrG m0 (reg m0 .rsi)) (rM [(32, constant eGen)]) []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 208 S σ0 m0 c1
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 208 S σ0 m0 c1
       (Held rt σ0 m0 208 (AddrG m0 (reg m0 .rsi)) (rM ([(32, constant eGen)] ++ [(128, col (reg m0 .rdx).toNat 1)]))
         []) g' st') st := by
   have hS : 208 ≤ S := by omega
@@ -158,12 +160,13 @@ theorem x1_step (hp : Placed code k) (hcol : ColSpec rt Sr) (hSr : Sr + 208 ≤ 
 
 /-! ## The push row -/
 
+omit [TakesAlloc Stp] in
 /-- **The first `counted`**, from `c1` to `c2`: the push row a record at the frame's 104. -/
-theorem c1_step (hp : Placed code k) (hcnt : CountedClosureSpec rt Sr) (hSc : countedClosureStack Sr H + 208 ≤ S)
+theorem c1_step (hp : Placed code k) (hcnt : CountedClosureTo Stp rt Sr) (hSc : countedClosureStack Sr H + 208 ≤ S)
     (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 208 S σ0 m0 c1 (Held rt σ0 m0 208 (AddrG m0 (reg m0 .rsi))
       (rM ([(32, constant eGen)] ++ [(128, col (reg m0 .rdx).toNat 1)])) []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 208 S σ0 m0 c2
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 208 S σ0 m0 c2
       (Held rt σ0 m0 208 (AddrG m0 (reg m0 .rsi)) (rM [(32, constant eGen)] ([] ++ [(104, rowM m0 fA vs 1)])) [])
         g' st') st := by
   have hS : 208 ≤ S := by omega
@@ -203,10 +206,10 @@ theorem c2_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 208 �
 theorem m2_step (hp : Placed code k) (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) (hS : 208 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 208 S σ0 m0 m2 (HMal rt σ0 m0 208 (AddrG m0 (reg m0 .rsi)) (rC2 m0 fA vs) [] 51 8) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 208 S σ0 m0 b2
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 208 S σ0 m0 b2
       (fun g d => Held rt σ0 m0 208 (AddrG m0 (reg m0 .rsi)) (rC2 m0 fA vs) [(g 51, 8)] g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wM2 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 51 ≠ 0 := fun h0 => by
     have := (zero_test (.var 51) hc.1).mpr h0
@@ -237,11 +240,11 @@ theorem m3_step (hp : Placed code k) (h : MemoryPre rt S H σ0 bP bL lP lL fA tA
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 208 S σ0 m0 m3
       (fun g d => HMal rt σ0 m0 208 (AddrG m0 (reg m0 .rsi)) (rC2 m0 fA vs) [(g 51, 8)] 52 544 g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 208 S σ0 m0 b3
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 208 S σ0 m0 b3
       (fun g d => Held rt σ0 m0 208 (AddrG m0 (reg m0 .rsi)) (rC2 m0 fA vs) [(g 51, 8), (g 52, 544)] g d) g' st')
       st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wM3 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 52 ≠ 0 := fun h0 => by
     have := (zero_test (.var 52) hc.1).mpr h0
@@ -276,12 +279,13 @@ theorem b3_step (hp : Placed code k) (h : MemoryPre rt S H σ0 bP bL lP lL fA tA
   rw [hks, col_term] at this
   exact this
 
+omit [TakesAlloc Stp] in
 /-- **The second `counted`**, from `x3` to `c3`: the pull row a record at the frame's 152. -/
-theorem x3_step (hp : Placed code k) (hcnt : CountedClosureSpec rt Sr) (hSc : countedClosureStack Sr H + 208 ≤ S)
+theorem x3_step (hp : Placed code k) (hcnt : CountedClosureTo Stp rt Sr) (hSc : countedClosureStack Sr H + 208 ≤ S)
     (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 208 S σ0 m0 x3 (Held rt σ0 m0 208 (AddrG m0 (reg m0 .rsi))
       (rM ([(32, constant eGen)] ++ [(80, col (reg m0 .rdx).toNat 0)]) ([] ++ [(104, rowM m0 fA vs 1)])) []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 208 S σ0 m0 c3
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 208 S σ0 m0 c3
       (Held rt σ0 m0 208 (AddrG m0 (reg m0 .rsi)) (rM [(32, constant eGen)]
         ([] ++ [(104, rowM m0 fA vs 1)] ++ [(152, rowM m0 fA vs 0)])) []) g' st') st := by
   have hS : 208 ≤ S := by omega

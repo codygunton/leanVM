@@ -27,7 +27,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr H : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : Nat} {fA : FormRs}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr H : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : Nat} {fA : FormRs}
   {tA : Option Node} {cs : List Nat} {m0 d1 : MachineData} {σ : RtState}
 
 omit [Host] in
@@ -139,11 +140,14 @@ abbrev TW (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (bP bL : Buf) (lP lL
   TailP rt σ0 m0 (rwK m0 bP bL lP lL fA tA cs) (tv.flatMap formBlocks) fun d =>
     FormSliceAt d.dmem (frB 224 m0 + BitVec.ofNat 64 24) [val cs 0, val cs 1, val cs 2] tv
 
+omit [TakesAlloc Stp] in
 /-- **`Flushes::memory`** on the three values, from `v` to `w`. -/
-theorem v_step (hp : Placed code k) (hmem : MemorySpec rt Sr) (hSc : memoryStack Sr H + 224 ≤ S)
+theorem v_step (hp : Placed code k) (hmem : MemoryTo Stp rt Sr) (hSc : memoryStack Sr H + 224 ≤ S)
+    (hfew : Few Stp lP lL)
     (h : MemoryColsPre rt S H σ0 bP bL lP lL fA tA cs m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 224 S σ0 m0 v (Held rt σ0 m0 224 (PC cs m0) (rK (recsV cs)) []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ tv g', AtTail k 224 S σ0 m0 (rwK m0 bP bL lP lL fA tA cs) w
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ tv g', AtTail k 224 S σ0 m0
+        (rwK m0 bP bL lP lL fA tA cs) w
       (TW rt σ0 m0 bP bL lP lL fA tA cs tv) g' st') st := by
   have hS : 224 ≤ S := by omega
   have hC := ctxK h hS
@@ -198,7 +202,7 @@ theorem v_step (hp : Placed code k) (hmem : MemorySpec rt Sr) (hSc : memoryStack
     (by rw [vals_toList]; exact hfV) hhV (fun x hx => ⟨hperm.mem_iff.mpr (List.mem_append_left _ hx), hnb x hx⟩)
     (Tables.live_pairwise hrt hperm) fun x hx => hperm.mem_iff.mpr (List.mem_append_right _ hx)
   refine Eventually.mono (tail_rows (R := rwK m0 bP bL lP lL fA tA cs) (A := v) (B := w) (p := 1)
-    (hmem _ H σ1 bP bL lP lL fA tA (vals cs) [t0, t1, t2] (le_refl _)) hO hC hSc hAc ⟨.inl rfl, rfl, rfl, rfl⟩
+    (hmem _ H σ1 bP bL lP lL fA tA (vals cs) [t0, t1, t2] (le_refl _) hfew) hO hC hSc hAc ⟨.inl rfl, rfl, rfl, rfl⟩
     (by decide) hA hm hpc v_call (by decide +kernel) hrsp hrt hperm hnb hkm hpre (fun d2 hq => ?_)
     (X' := fun d => FormSliceAt d.dmem (frB 224 m0 + BitVec.ofNat 64 24) [val cs 0, val cs 1, val cs 2] [t0, t1, t2])
     fun d2 hag hfr => ⟨rfl, fun i hi hi' => ?_⟩) fun st2 h => h.imp_right fun ⟨g', h⟩ => ⟨_, g', h⟩
@@ -243,39 +247,44 @@ theorem stack_mem (hS : memoryColsStack Sr H ≤ S) : Sr + 224 ≤ S := by
     omega
   exact Nat.le_trans (Nat.add_le_add_right h1 224) hS
 
-/-- **`Flushes::memory_cols` meets its contract**, with `malloc`'s, `free`'s, `Flushes::memory`'s and
-`drop_glue::<[Form]>`'s contracts for `Sr` bytes of stack. -/
-theorem memoryCols_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr)
-    (hmem : MemorySpec rt Sr) (hdrop : DropFormsSpec rt Sr) : MemoryColsSpec rt Sr := by
-  intro S H σ0 bP bL lP lL fA tA cs hS m0 h
+/-- **`memoryCols_spec` for each set `Stp` of stops that has the failed allocations.** -/
+theorem memoryCols_to (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr)
+    (hmem : MemoryTo Stp rt Sr) (hdrop : DropFormsSpec rt Sr) : MemoryColsTo Stp rt Sr := by
+  intro S H σ0 bP bL lP lL fA tA cs hS hfew m0 h
   have hSc : memoryStack Sr H + 224 ≤ S := hS
   have hSr : Sr + 224 ≤ S := stack_mem hS
   have hS0 : 224 ≤ S := Nat.le_trans (Nat.le_add_left _ _) hSr
   rw [show Kraken.label! memoryColsLabel = Host.addrOf (k + 0) from hp.label (by decide +kernel), Nat.add_zero]
   refine Eventually.bind (entry_step hp h hS0) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (first_zero hp hmal hSr h hA) fun st h1 => ?_
+  refine Eventually.bind (first_zero (Stp := Stp) hp hmal hSr h hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
-  refine Eventually.bind (limb0 hp hmal hfree hSr h hA) fun st h1 => ?_
+  refine Eventually.bind (limb0 (Stp := Stp) hp hmal hfree hSr h hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
-  refine Eventually.bind (next_zero hp hmal hSr h (i := 0) (by decide) hA) fun st h1 => ?_
+  refine Eventually.bind (next_zero (Stp := Stp) hp hmal hSr h (i := 0) (by decide) hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
-  refine Eventually.bind (limb1 hp hmal hfree hSr h hA) fun st h1 => ?_
+  refine Eventually.bind (limb1 (Stp := Stp) hp hmal hfree hSr h hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
-  refine Eventually.bind (next_zero hp hmal hSr h (i := 1) (by decide) hA) fun st h1 => ?_
+  refine Eventually.bind (next_zero (Stp := Stp) hp hmal hSr h (i := 1) (by decide) hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
-  refine Eventually.bind (limb2 hp hmal hfree hSr h hA) fun st h1 => ?_
+  refine Eventually.bind (limb2 (Stp := Stp) hp hmal hfree hSr h hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
-  refine Eventually.bind (v_step hp hmem hSc h hA) fun st h1 => ?_
+  refine Eventually.bind (v_step hp hmem hSc hfew h hA) fun st h1 => ?_
   obtain h1 | ⟨tv, g, hA⟩ := h1
   · exact .done _ (.inr h1)
   refine Eventually.bind (w_step hp hdrop hSr h hA) fun st ⟨g, hA⟩ => ?_
   exact Eventually.mono (x_step hp h hS0 hA) fun _ h => .inl h
+
+/-- **`Flushes::memory_cols` meets its contract**, with `malloc`'s, `free`'s, `Flushes::memory`'s and
+`drop_glue::<[Form]>`'s contracts for `Sr` bytes of stack. -/
+theorem memoryCols_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr)
+    (hmem : MemorySpec rt Sr) (hdrop : DropFormsSpec rt Sr) : MemoryColsSpec rt Sr :=
+  MemoryColsTo.iff.mp (memoryCols_to hp hmal hfree (MemoryTo.iff.mpr hmem) hdrop)
 
 end
 

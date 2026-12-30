@@ -51,15 +51,21 @@ theorem names_inw : ∀ j < 27, keccakColumnsRs.getD (79 + j) "" = "inw_" ++ dis
 
 theorem names_cnt : ∀ j < 30, keccakColumnsRs.getD (106 + j) "" = "cnt_" ++ displayUsize j := by decide +kernel
 
-section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+/-- The loops' names are short. -/
+theorem names_size : ∀ p ∈ ["in" ++ "_", "out_", "inw_", "cnt_"], ∀ j < 36,
+    (p ++ displayUsize j).utf8ByteSize ≤ 2 ^ 60 := by decide +kernel
 
+section
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+
+omit [TakesAlloc Stp] in
 /-- **A loop of `N` names from slot `base`**, from its `j`th head: each name's call (`hcall`, the result pending at
 the frame's `o`) and push (`hpush`), to `E` with the `N` names pushed, or a stop entry. -/
 theorem fmt_loop {N base o : Nat} {C R : Nat → Cut2} {E : Cut2} {x : Nat → String}
     (hcall : ∀ j < N, ∀ {g : Nat → BitVec 64} {st : MachineState},
       AtT k S σ0 m0 (C j) (fun g d => AFacts rt σ0 m0 (rA (base + j) cbP) [] g d ∧ True) g st →
-      Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 (R j)
+      Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 (R j)
         (fun g d => AFacts rt σ0 m0 (rA (base + j) (cbP ++ [(o, x j)])) [] g d ∧ True) g' st') st)
     (hpush : ∀ j < N, ∀ {g : Nat → BitVec 64} {st : MachineState},
       AtT k S σ0 m0 (R j) (fun g d => AFacts rt σ0 m0 (rA (base + j) (cbP ++ [(o, x j)])) [] g d ∧ True) g st →
@@ -67,7 +73,7 @@ theorem fmt_loop {N base o : Nat} {C R : Nat → Cut2} {E : Cut2} {x : Nat → S
         (fun g d => AFacts rt σ0 m0 (rA (base + j + 1) cbP) [] g d ∧ True) g' st') st) :
     ∀ m j, N - j = m → j < N → ∀ {g : Nat → BitVec 64} {st : MachineState},
       AtT k S σ0 m0 (C j) (fun g d => AFacts rt σ0 m0 (rA (base + j) cbP) [] g d ∧ True) g st →
-      Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+      Eventually (step1 Host.exe) (fun st' => Stp st' ∨
         ∃ g', AtT k S σ0 m0 E (fun g d => AFacts rt σ0 m0 (rA (base + N) cbP) [] g d ∧ True) g' st') st
   | 0, j, hm, hj, _, _, _ => absurd hm (by omega)
   | m + 1, j, hm, hj, g, st, hA => by
@@ -82,53 +88,66 @@ theorem fmt_loop {N base o : Nat} {C R : Nat → Cut2} {E : Cut2} {x : Nat → S
     · simp only [nxtF, hN, ↓reduceIte] at hA
       exact fmt_loop hcall hpush m (j + 1) (by omega) (by omega) hA
 
+omit [TakesAlloc Stp] in
 /-- **The `in_{lane}` loop**, from `aF1 0` to `aF2 0`. -/
-theorem loop_in (hp : Placed code k) (hfmt : FormatSpecI rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
+theorem loop_in (hp : Placed code k) (hfmt : FormatTo Stp rt Sr) (hSr : Sr + 2064 ≤ S)
+    (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 (aF1 0) (fun g d => AFacts rt σ0 m0 (rA 18 cbP) [] g d ∧ True) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', AtT k S σ0 m0 (aF2 0) (fun g d => AFacts rt σ0 m0 (rA 43 cbP) [] g d ∧ True) g' st') st :=
   fmt_loop (N := 25) (base := 18) (o := 88) (C := aF1) (R := aF1R) (x := fun j => "in" ++ "_" ++ displayUsize j)
-    (fun j hj _ _ hA => fmt_call_pair hp hfmt hSr hpre (chkF1_ok j hj) (by omega) hA)
+    (fun j hj _ _ hA => fmt_call_pair hp hfmt hSr hpre (chkF1_ok j hj) (by omega)
+      (.inr (names_size _ (by simp) _ (by omega))) hA)
     (fun j hj _ _ hA => fmt_push_step hp hpre (by omega) (chkF1P_ok j hj) (by omega) (by omega) (by omega)
       (names_in j hj) hA) 25 0 rfl (by omega) hA
 
+omit [TakesAlloc Stp] in
 /-- **The `out_{w}` loop**, from `aF2 0` to `aF3 0`. -/
-theorem loop_out (hp : Placed code k) (hfmt : FormatSpecI rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
+theorem loop_out (hp : Placed code k) (hfmt : FormatTo Stp rt Sr) (hSr : Sr + 2064 ≤ S)
+    (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 (aF2 0) (fun g d => AFacts rt σ0 m0 (rA 43 cbP) [] g d ∧ True) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', AtT k S σ0 m0 (aF3 0) (fun g d => AFacts rt σ0 m0 (rA 79 cbP) [] g d ∧ True) g' st') st :=
   fmt_loop (N := 36) (base := 43) (o := 1416) (C := aF2) (R := aF2R) (x := fun j => "out_" ++ displayUsize j)
-    (fun j hj _ _ hA => fmt_call_lit hp hfmt hSr hpre (chkF2_ok j hj) fmt_rod.2.2.1 lit_ok.1 (by omega) hA)
+    (fun j hj _ _ hA => fmt_call_lit hp hfmt hSr hpre (chkF2_ok j hj) fmt_rod.2.2.1 lit_ok.1 (by omega)
+      (.inr (names_size _ (by simp) _ (by omega))) hA)
     (fun j hj _ _ hA => fmt_push_step hp hpre (by omega) (chkF2P_ok j hj) (by omega) (by omega) (by omega)
       (names_out j hj) hA) 36 0 rfl (by omega) hA
 
+omit [TakesAlloc Stp] in
 /-- **The `inw_{v}` loop**, from `aF3 0` to `aF4 0`. -/
-theorem loop_inw (hp : Placed code k) (hfmt : FormatSpecI rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
+theorem loop_inw (hp : Placed code k) (hfmt : FormatTo Stp rt Sr) (hSr : Sr + 2064 ≤ S)
+    (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 (aF3 0) (fun g d => AFacts rt σ0 m0 (rA 79 cbP) [] g d ∧ True) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', AtT k S σ0 m0 (aF4 0) (fun g d => AFacts rt σ0 m0 (rA 106 cbP) [] g d ∧ True) g' st') st :=
   fmt_loop (N := 27) (base := 79) (o := 1416) (C := aF3) (R := aF3R) (x := fun j => "inw_" ++ displayUsize j)
-    (fun j hj _ _ hA => fmt_call_lit hp hfmt hSr hpre (chkF3_ok j hj) fmt_rod.2.2.2.1 lit_ok.2.1 (by omega) hA)
+    (fun j hj _ _ hA => fmt_call_lit hp hfmt hSr hpre (chkF3_ok j hj) fmt_rod.2.2.2.1 lit_ok.2.1 (by omega)
+      (.inr (names_size _ (by simp) _ (by omega))) hA)
     (fun j hj _ _ hA => fmt_push_step hp hpre (by omega) (chkF3P_ok j hj) (by omega) (by omega) (by omega)
       (names_inw j hj) hA) 27 0 rfl (by omega) hA
 
+omit [TakesAlloc Stp] in
 /-- **The `cnt_{c}` loop to its last name**, from `aF4 0` to `aF4' 29`, `cnt_29` pending at the frame's 1416. -/
-theorem loop_cnt (hp : Placed code k) (hfmt : FormatSpecI rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
+theorem loop_cnt (hp : Placed code k) (hfmt : FormatTo Stp rt Sr) (hSr : Sr + 2064 ≤ S)
+    (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 (aF4 0) (fun g d => AFacts rt σ0 m0 (rA 106 cbP) [] g d ∧ True) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 (aF4' 29) (fun g d =>
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 (aF4' 29) (fun g d =>
       AFacts rt σ0 m0 (rA 135 (cbP ++ [(1416, "cnt_" ++ displayUsize 29)])) [] g d ∧ True) g' st') st := by
   refine Eventually.bind (fmt_loop (N := 29) (base := 106) (o := 1416) (C := aF4) (R := aF4') (E := aF4 29)
     (x := fun j => "cnt_" ++ displayUsize j)
-    (fun j hj _ _ hA => fmt_call_lit hp hfmt hSr hpre (chkF4_ok j (by omega)) fmt_rod.2.2.2.2 lit_ok.2.2 (by omega) hA)
+    (fun j hj _ _ hA => fmt_call_lit hp hfmt hSr hpre (chkF4_ok j (by omega)) fmt_rod.2.2.2.2 lit_ok.2.2 (by omega)
+      (.inr (names_size _ (by simp) _ (by omega))) hA)
     (fun j hj _ _ hA => fmt_push_step hp hpre (by omega) (chkF4P_ok j hj) (by omega) (by omega) (by omega)
       (names_cnt j (by omega)) hA) 29 0 rfl (by omega) hA) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inl h)
-  exact fmt_call_lit hp hfmt hSr hpre (chkF4_ok 29 (by omega)) fmt_rod.2.2.2.2 lit_ok.2.2 (by omega) hA
+  exact fmt_call_lit hp hfmt hSr hpre (chkF4_ok 29 (by omega)) fmt_rod.2.2.2.2 lit_ok.2.2 (by omega)
+    (.inr (names_size _ (by simp) _ (by omega))) hA
 
 end
 

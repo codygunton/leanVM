@@ -50,7 +50,8 @@ theorem recok_leaf {r : GRecs} {d d' : DataMem} {fr : BitVec 64} {s : GShape} (h
   exact hr.move hf hs (hag.mono hb)
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr F N : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr F N : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **`Held.leafWithW` with one more fact `X` after the leaf**, which `hT` gives with the records (`hT`): a leaf that
 writes the frame, the regions `W` below `N`
@@ -114,6 +115,7 @@ theorem Held.leafWithWX (hC : Ctx F S [] σ0 m0) {c : Cut2} {P0 : (Nat → BitVe
   · exact ⟨mine_not_own hrt hmn, hgot⟩
   · exact safe_live hrt (hlive x (List.mem_append_left _ hx)) hxa
 
+omit [TakesAlloc Stp] in
 /-- **A call into the runtime from a cut `A` to `B`**, the callee entered at the frame's base. For the records `s`
 before (`r`), the instance names those the call keeps (`rk`, their memory `sk`) and the blocks of the others, which
 the call takes (`gone`). The contract (`Pc`, `Qc`, for each runtime state) writes the caller's bytes `G`: the frame's
@@ -124,7 +126,7 @@ regions; those of `A` from `N` on are blocks the code is filling, kept or not. T
 registers (`res`) or words of `A`'s regions (`resM`). -/
 theorem held_callX {l : Label} {Pc : RtState → GShape → MachineData → Prop}
     {Qc : RtState → GShape → MachineData → MachineData → Prop}
-    (hspec : ∀ σ s, SpecOrStop (Kraken.label! l) (Pc σ s) (Qc σ s)) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S)
+    (hspec : ∀ σ s, CallTo Stp (Kraken.label! l) (Pc σ s) (Qc σ s)) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S)
     {A B : Cut2} {p : Nat} (hBl : B.rs.length ≤ p) (hBal : B.aliases = [])
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {P : (Nat → BitVec 64) → Prop} {r rk r' : GRecs}
     {pad : List (BitVec 64 × Nat)} {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
@@ -166,7 +168,7 @@ theorem held_callX {l : Label} {Pc : RtState → GShape → MachineData → Prop
       GAt rk st1.data.dmem (rspOf m0 - BitVec.ofNat 64 F) sk →
       Qc σ s st1.data d2 → GAt rk d2.dmem (rspOf m0 - BitVec.ofNat 64 F) sk → X d2) :
     Eventually (step1 Host.exe)
-      (fun st2 => AtStop st2 ∨ ∃ g', At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) B
+      (fun st2 => Stp st2 ∨ ∃ g', At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) B
         (fun g' d => Held rt σ0 m0 F Q r' (padF g') g' d ∧ X d) g' st2 (rtRel σ0.own)) st1 := by
   obtain ⟨hdf, -, hpk, σ, s, hrt, hperm, hnb, hat⟩ := hF
   obtain ⟨sk, gone, Y, hsk, hsplit, hbK, hQ'⟩ := hQ s hat

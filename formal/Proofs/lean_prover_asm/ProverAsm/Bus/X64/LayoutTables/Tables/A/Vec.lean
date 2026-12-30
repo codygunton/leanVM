@@ -153,7 +153,8 @@ theorem vec_hgN : (aN 0).bounds = alignedG := by decide +kernel
 theorem vec_hrN : (aN 0).rs.take 10 = rsGb false := by decide +kernel
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- The records with `"cnt_bc"` and `size_hint`'s result. -/
 abbrev rH1 : ARecs := { rCb with ws := hintWs }
@@ -181,11 +182,11 @@ theorem aH1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 region 53 of `aB1`. -/
 theorem aM1_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 aM1 (fun g d => AMal rt σ0 m0 rH1 [] 104 3288 g d ∧ True) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 aB1
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 aB1
       (fun g d => AFacts rt σ0 m0 rH1 [(g 104, 3288)] g d ∧ (g 104).toNat % 8 = 0) g' st') st := by
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wAM1 ⟨trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_,
-      fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)), trivial⟩
+      fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))), trivial⟩
   have hnz : g 104 ≠ 0 := fun h0 => by
     have h1 := hc.1
     have h2 := (zero_test (.var 104) (env := aM1.envAt k g st.data) rfl).mpr h0
@@ -205,11 +206,12 @@ theorem aM1_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
   simp only [List.nil_append] at hp
   exact hp
 
+omit [TakesAlloc Stp] in
 /-- **The second `size_hint`**, from `aB1` to `aH2`. -/
 theorem aB1_step (hp : Placed code k) (hhint : ColumnsHintSpec) (hSh : columnsHintStack + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 aB1 (fun g d => AFacts rt σ0 m0 rH1 [(g 104, 3288)] g d ∧ (g 104).toNat % 8 = 0) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 aH2
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 aH2
       (fun g' d => AFacts rt σ0 m0 { rCb with ws := [] ++ hintWs } [(g 104, 3288)] g' d ∧
         g' 104 = g 104 ∧ (g' 104).toNat % 8 = 0) g' st') st := by
   have hS : 2064 ≤ S := by unfold columnsHintStack at hSh; omega

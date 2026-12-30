@@ -25,20 +25,23 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {cell val inOdd fill : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {cell val inOdd fill : Nat}
   {e o : Option Nat} {high : Bool} {m0 : MachineData} {cp : Caps}
 
 /-- Where a run of `limb` ends: the return with `KeccakLimbPost`, or a stop entry. -/
-def Done (rt : Runtime) (S : Nat) (σ0 : RtState) (cell val inOdd fill : Nat) (e o : Option Nat) (high : Bool)
+def Done (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ0 : RtState) (cell val inOdd fill : Nat)
+    (e o : Option Nat) (high : Bool)
     (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-    KeccakLimbPost rt S σ0 cell val inOdd fill e o high m0 st.data) ∨ AtStop st
+    KeccakLimbPost rt S σ0 cell val inOdd fill e o high m0 st.data) ∨ Stp st
 
+omit [TakesAlloc Stp] in
 /-- **The return**: `KeccakLimbPost`, the result holding `f`. -/
 theorem x_step (hp : Placed code k) (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0) (hS : 640 ≤ S)
     {f : FormRs} (hf : f = keccakLimbRs cell inOdd val fill e o high) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtR k S σ0 m0 cX (PX rt σ0 m0 f) g st) :
-    Eventually (step1 Host.exe) (Done rt S σ0 cell val inOdd fill e o high m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 cell val inOdd fill e o high m0) st := by
   have hC := ctx h hS
   obtain ⟨hS0, hS1⟩ := hC.stack
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wX ⟨trivial, trivial⟩
@@ -89,14 +92,15 @@ theorem x_step (hp : Placed code k) (h : KeccakLimbPre rt S σ0 cell val inOdd f
     · exact .inl h'
     · exact .inr (.inl h')
 
+omit [TakesAlloc Stp] in
 /-- **The sum moved to the frame's 176, then the last `add`.** -/
-theorem a_step (hp : Placed code k) {Sa : Nat} (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa + 624 ≤ S)
+theorem a_step (hp : Placed code k) {Sa : Nat} (hadd : FormAddTo Stp rt Sa) (hSa : formAddStack Sa + 624 ≤ S)
     (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0) (hcp : CapsOk S σ0 cell val inOdd fill high m0 cp)
     (hS : 640 ≤ S) {L F : FormRs} (hLs : L.Sorted) (hlen : (L.add F).terms.length ≤ 11) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtL k S σ0 m0 cA (fun g d =>
       HQ rt σ0 m0 cp val inOdd fill (fun _ => True) (rL [(128, L), (152, F)] [128]) [] g d ∧ True) g st) :
-    Eventually (step1 Host.exe) (fun st' => (∃ g', AtR k S σ0 m0 cX (PX rt σ0 m0 (L.add F)) g' st') ∨ AtStop st')
+    Eventually (step1 Host.exe) (fun st' => (∃ g', AtR k S σ0 m0 cX (PX rt σ0 m0 (L.add F)) g' st') ∨ Stp st')
       st := by
   have hC := ctx h hS
   have hgk := hA.p.1.2.1.1
@@ -118,14 +122,15 @@ theorem a_step (hp : Placed code k) {Sa : Nat} (hadd : FormAddSpec rt Sa) (hSa :
   exact Eventually.mono (fin_add h hcp hS hadd hSa rfl (Nat.le_of_ble_eq_true rfl) rfl rfl hA hgk hm hpc hLs hlen hF'
     hr0 hr1 hr2 hr3 rfl a_call a_cov) fun st2 h' => h'.imp_left fun h' => ⟨_, h'⟩
 
+omit [TakesAlloc Stp] in
 /-- **`Form::default()` at the frame's 176, then the last `add`.** -/
-theorem lf_step (hp : Placed code k) {Sa : Nat} (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa + 624 ≤ S)
+theorem lf_step (hp : Placed code k) {Sa : Nat} (hadd : FormAddTo Stp rt Sa) (hSa : formAddStack Sa + 624 ≤ S)
     (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0) (hcp : CapsOk S σ0 cell val inOdd fill high m0 cp)
     (hS : 640 ≤ S) {L : FormRs} (hLs : L.Sorted) (hlen : (L.add {}).terms.length ≤ 11) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtL k S σ0 m0 (cL false) (fun g d =>
       HQ rt σ0 m0 cp val inOdd fill (fun _ => True) (rL [(128, L)] [128]) [] g d ∧ True) g st) :
-    Eventually (step1 Host.exe) (fun st' => (∃ g', AtR k S σ0 m0 cX (PX rt σ0 m0 (L.add {})) g' st') ∨ AtStop st')
+    Eventually (step1 Host.exe) (fun st' => (∃ g', AtR k S σ0 m0 cX (PX rt σ0 m0 (L.add {})) g' st') ∨ Stp st')
       st := by
   have hC := ctx h hS
   have hgk := hA.p.1.2.1.1
@@ -144,13 +149,14 @@ theorem lf_step (hp : Placed code k) {Sa : Nat} (hadd : FormAddSpec rt Sa) (hSa 
   exact Eventually.mono (fin_add h hcp hS hadd hSa rfl (Nat.le_of_ble_eq_true rfl) rfl rfl hA hgk hm hpc hLs hlen hF2
     hr0 hr1 hr2 hr3 rfl lf_call lf_cov) fun st2 h' => h'.imp_left fun h' => ⟨_, h'⟩
 
+omit [TakesAlloc Stp] in
 /-- **After `layout_limb`'s cut, no term.** -/
-theorem tailF (hp : Placed code k) {Sl Sa : Nat} (hll : LayoutLimbSpec rt Sl) (hSl : layoutLimbStack Sl + 640 ≤ S)
-    (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa + 624 ≤ S)
+theorem tailF (hp : Placed code k) {Sl Sa : Nat} (hll : LayoutLimbTo Stp rt Sl) (hSl : layoutLimbStack Sl + 640 ≤ S)
+    (hadd : FormAddTo Stp rt Sa) (hSa : formAddStack Sa + 624 ≤ S)
     (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0) (hcp : CapsOk S σ0 cell val inOdd fill high m0 cp)
     (hS : 640 ≤ S) (hT : keccakLimbTermsRs cell high = none) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtL k S σ0 m0 (cT false) (HQ rt σ0 m0 cp val inOdd fill (fun _ => True) (rL []) []) g st) :
-    Eventually (step1 Host.exe) (Done rt S σ0 cell val inOdd fill e o high m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 cell val inOdd fill e o high m0) st := by
   refine Eventually.bind (ll_step hp hll hSl h hcp hS false (fs := []) (fun q hq => nomatch hq) hA) fun st1 hx => ?_
   rcases hx with hx | ⟨g1, hA1⟩
   · exact .done _ (.inr hx)
@@ -160,14 +166,15 @@ theorem tailF (hp : Placed code k) {Sl Sa : Nat} (hll : LayoutLimbSpec rt Sl) (h
   · exact x_step hp h hS (by unfold keccakLimbRs; rw [hT]; rfl) hA2
   · exact .done _ (.inr hx)
 
+omit [TakesAlloc Stp] in
 /-- **After `layout_limb`'s cut, the term `prod(val, column, 0)`.** -/
-theorem tailT (hp : Placed code k) {Sl Sa : Nat} (hll : LayoutLimbSpec rt Sl) (hSl : layoutLimbStack Sl + 640 ≤ S)
-    (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa + 624 ≤ S)
+theorem tailT (hp : Placed code k) {Sl Sa : Nat} (hll : LayoutLimbTo Stp rt Sl) (hSl : layoutLimbStack Sl + 640 ≤ S)
+    (hadd : FormAddTo Stp rt Sa) (hSa : formAddStack Sa + 624 ≤ S)
     (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0) (hcp : CapsOk S σ0 cell val inOdd fill high m0 cp)
     (hS : 640 ≤ S) {col : Nat} (hT : keccakLimbTermsRs cell high = some col) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtL k S σ0 m0 (cT true) (HQ rt σ0 m0 cp val inOdd fill (fun _ => True) (rL [(64, prod val col 0)]) []) g st) :
-    Eventually (step1 Host.exe) (Done rt S σ0 cell val inOdd fill e o high m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 cell val inOdd fill e o high m0) st := by
   refine Eventually.bind (ll_step hp hll hSl h hcp hS true (fs := [(64, prod val col 0)])
     (fun q hq => by rw [List.mem_singleton.mp hq]) hA) fun st1 hx => ?_
   rcases hx with hx | ⟨g1, hA1⟩
@@ -184,22 +191,22 @@ theorem tailT (hp : Placed code k) {Sl Sa : Nat} (hll : LayoutLimbSpec rt Sl) (h
 
 /-- **After `value_column`.** -/
 theorem fromV (hp : Placed code k) {Sm Sl Sa : Nat} (hmal : MallocSpec rt Sm) (hSm : Sm + 624 ≤ S)
-    (hll : LayoutLimbSpec rt Sl) (hSl : layoutLimbStack Sl + 640 ≤ S) (hadd : FormAddSpec rt Sa)
+    (hll : LayoutLimbTo Stp rt Sl) (hSl : layoutLimbStack Sl + 640 ≤ S) (hadd : FormAddTo Stp rt Sa)
     (hSa : formAddStack Sa + 624 ≤ S)
     (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0) (hcp : CapsOk S σ0 cell val inOdd fill high m0 cp)
     (hS : 640 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtL k S σ0 m0 cV (HQ rt σ0 m0 cp val inOdd fill (fun g => OptIs (g 46) (g 47) (keccakLimbTermsRs cell high))
       (rL []) []) g st) :
-    Eventually (step1 Host.exe) (Done rt S σ0 cell val inOdd fill e o high m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 cell val inOdd fill e o high m0) st := by
   refine Eventually.bind (v_step hp hmal hSm h hcp hS hA) fun st1 hx => ?_
   rcases hx with ⟨hT, g1, hA1⟩ | ⟨col, hT, hcol, g1, hA1⟩
   · exact tailF hp hll hSl hadd hSa h hcp hS hT hA1
-  refine Eventually.bind (m1_step hp h hcp hS hA1) fun st2 hx => ?_
+  refine Eventually.bind (m1_step (Stp := Stp) hp h hcp hS hA1) fun st2 hx => ?_
   rcases hx with hx | ⟨g2, hA2⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (n1_step hp hmal hSm h hcp hS hcol hA2) fun st3 hx => ?_
   obtain ⟨g3, hA3⟩ := hx
-  refine Eventually.bind (m2_step hp h hcp hS hA3) fun st4 hx => ?_
+  refine Eventually.bind (m2_step (Stp := Stp) hp h hcp hS hA3) fun st4 hx => ?_
   rcases hx with hx | ⟨g4, hA4⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (n2_step hp h hcp hS hcol hA4) fun st5 hx => ?_

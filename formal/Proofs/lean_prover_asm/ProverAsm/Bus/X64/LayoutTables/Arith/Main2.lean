@@ -29,14 +29,16 @@ abbrev flS : FlushesRs := ({} : FlushesRs).stateStep cPc cFp
 abbrev rC5 : GRecs := { rA with fl := some flS }
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {mul : Bool} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {mul : Bool} {m0 : MachineData}
 
+omit [TakesAlloc Stp] in
 /-- **`state_derived(pc, fp, col(pc, 1), col(fp, 0))`**, from `d5` to `c5`. -/
-theorem d5_step (hp : Placed code k) (hsd : StateDerivedSpec rt Sr) (hSr : Sr + 688 ≤ S)
+theorem d5_step (hp : Placed code k) (hsd : StateDerivedTo Stp rt Sr) (hSr : Sr + 688 ≤ S)
     (h : FlushesArithPre rt S σ0 mul m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 d5 (Held rt σ0 m0 688 (GA 15) rD5 []) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => AtStop st' ∨ ∃ g', AtA k S σ0 m0 c5 (Held rt σ0 m0 688 (GA 15) rC5 []) g' st') st := by
+      (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 c5 (Held rt σ0 m0 688 (GA 15) rC5 []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wD5 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2, hr3, hr4, hr5, hr6⟩ := d5_regs
   have hrsi : (reg st1.data .rsi).toNat = cPc := by

@@ -22,13 +22,15 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {e o miss : Option Nat} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {e o miss : Option Nat} {m0 : MachineData}
 
 /-- Where a run of `layout_limb` ends: the return with the result `f` (`FormPost`, of height `0`), or a stop
 entry. -/
-def Done (rt : Runtime) (S : Nat) (σ0 : RtState) (f : FormRs) (m0 : MachineData) (st : MachineState) : Prop :=
+def Done (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ0 : RtState) (f : FormRs) (m0 : MachineData)
+    (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-    (FormPost rt S σ0 (reg m0 .rdi) f m0 st.data ∧ HeightsAt st.data.dmem (reg m0 .rdi) 1 0)) ∨ AtStop st
+    (FormPost rt S σ0 (reg m0 .rdi) f m0 st.data ∧ HeightsAt st.data.dmem (reg m0 .rdi) 1 0)) ∨ Stp st
 
 /-- **The postcondition** from the facts at the return. -/
 theorem post_of (h : LayoutLimbPre rt S σ0 e o miss m0) (hC : Ctx 544 S [] σ0 m0) {f : FormRs} {σ : RtState}
@@ -74,6 +76,7 @@ theorem res_region {c : Cut2} (hc : Std c = true) {P0 : (Nat → BitVec 64) → 
   rw [region_get hc (by decide), ← h5]
   rfl
 
+omit [TakesAlloc Stp] in
 /-- **The return after a leaf that copies the only record (at the frame's `o`, of height `0`) to the result**:
 `hcp`, the copy in the leaf's memory; the record left alone. -/
 theorem exit_rec (h : LayoutLimbPre rt S σ0 e o miss m0) (hS : 544 ≤ S) {c : Cut2} (hc : Std c = true)
@@ -85,7 +88,7 @@ theorem exit_rec (h : LayoutLimbPre rt S σ0 e o miss m0) (hS : 544 ≤ S) {c : 
     (hex : exitOk 544 c.toCut Sy (.var 16) [(1, 0, 24)] = true) (hx : ExOk 544 [1] c [(1, 0, 24)] = true)
     (hun : untouched Sy 0 od 24 = true)
     (hcp : Same st'.data.dmem st'.data.dmem (frB 544 m0 + BitVec.ofNat 64 od) (reg m0 .rdi) 24) :
-    Done rt S σ0 f m0 st' := by
+    Done Stp rt S σ0 f m0 st' := by
   have hC := ctx h hS
   have hstdC := std_cut h hC hA hc h22
   have hstd := hstdC.regsOk

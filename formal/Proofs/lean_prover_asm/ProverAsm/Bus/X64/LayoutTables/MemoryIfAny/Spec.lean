@@ -20,7 +20,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {Sr : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {Sr : Nat}
 
 omit [Host] in
 /-- `memory_if_any`'s stack holds an `add`'s. -/
@@ -40,12 +41,11 @@ theorem row_eq (fl : List Nat) (fA : FormRs) (count : Nat) (vs : Vector FormRs 3
   rw [sum_eq]
   rfl
 
-/-- **`Flushes::memory_if_any` meets its contract**, with `malloc`'s, `prod`'s, `<Form as Add>::add`'s, `counted`'s,
-`Flushes::pair`'s and `drop_glue::<[Form]>`'s contracts for `Sr` bytes of stack. -/
-theorem memoryIfAny_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hprod : ProdSpec rt Sr)
-    (hadd : FormAddSpec rt Sr) (hcnt : CountedClosureSpec rt Sr) (hpair : PairSpec rt Sr)
-    (hdrop : DropFormsSpec rt Sr) : MemoryIfAnySpec rt Sr := by
-  intro S H σ0 bP bL lP lL fl fA tA vs tv hS m0 h
+/-- **`memoryIfAny_spec` for each set `Stp` of stops that has the failed allocations.** -/
+theorem memoryIfAny_to (hp : Placed code k) (hmal : MallocSpec rt Sr) (hprod : ProdTo Stp rt Sr)
+    (hadd : FormAddTo Stp rt Sr) (hcnt : CountedClosureTo Stp rt Sr) (hpair : PairTo Stp rt Sr)
+    (hdrop : DropFormsSpec rt Sr) : MemoryIfAnyTo Stp rt Sr := by
+  intro S H σ0 bP bL lP lL fl fA tA vs tv hS hfew m0 h
   have hSc : countedClosureStack Sr (H + 1) + 912 ≤ S := hS
   have hSa : formAddStack Sr + 912 ≤ S := stack_add hS
   have hSr : Sr + 912 ≤ S := by unfold formAddStack at hSa; omega
@@ -56,11 +56,11 @@ theorem memoryIfAny_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hprod :
     omega
   rw [show Kraken.label! memoryIfAnyLabel = Host.addrOf (k + 0) from hp.label (by decide +kernel), Nat.add_zero]
   refine Eventually.bind (entry_step hp hmal hSr h) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (m1_step hp h hS0 hA) fun st h1 => ?_
+  refine Eventually.bind (m1_step (Stp := Stp) hp h hS0 hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
   refine Eventually.bind (b1_step hp hmal hSr h hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (m2_step hp h hS0 hA) fun st h1 => ?_
+  refine Eventually.bind (m2_step (Stp := Stp) hp h hS0 hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
   refine Eventually.bind (b2_step hp h hS0 hA) fun st ⟨g, hA⟩ => ?_
@@ -68,7 +68,7 @@ theorem memoryIfAny_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hprod :
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
   -- the flags
-  refine Eventually.bind (p := fun st => AtStop st ∨ ∃ g', AtF k 912 S σ0 m0 q
+  refine Eventually.bind (p := fun st => Stp st ∨ ∃ g', AtF k 912 S σ0 m0 q
       (fun g d => Held rt σ0 m0 912 (fun _ => True) (rF hzI [(272, cnt (reg m0 .r8).toNat fl fl.length)]) [] g d ∧
         Occ 912 m0 272 d) g' st) (Eventually.bind (a1_step hp h hS0 hA) fun st h1 => ?_) fun st h1 => ?_
   · rcases h1 with h1 | ⟨h0, g, hA⟩
@@ -77,7 +77,7 @@ theorem memoryIfAny_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hprod :
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
   refine Eventually.bind (q_step hp hmal hSr h hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (q1_step hp h hS0 hA) fun st h1 => ?_
+  refine Eventually.bind (q1_step (Stp := Stp) hp h hS0 hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
   refine Eventually.bind (q2_step hp h hS0 hA) fun st ⟨g, hA⟩ => ?_
@@ -85,18 +85,18 @@ theorem memoryIfAny_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hprod :
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
   refine Eventually.bind (r1_step hp hmal hSr h hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (r2_step hp h hS0 hA) fun st h1 => ?_
+  refine Eventually.bind (r2_step (Stp := Stp) hp h hS0 hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
   refine Eventually.bind (r3_step hp hmal hSr h hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (r4_step hp h hS0 hA) fun st h1 => ?_
+  refine Eventually.bind (r4_step (Stp := Stp) hp h hS0 hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
   refine Eventually.bind (r5_step hp h hS0 hA) fun st ⟨g, hA⟩ => ?_
   refine Eventually.bind (r6_step hp hcnt hSc h hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
-  refine Eventually.bind (t1_step hp hpair hSr h hA) fun st h1 => ?_
+  refine Eventually.bind (t1_step hp hpair hSr hfew h hA) fun st h1 => ?_
   obtain h1 | ⟨t0, g, hA⟩ := h1
   · exact .done _ (.inr h1)
   refine Eventually.bind (t2_step hp hdrop hSr h hA) fun st ⟨g, hA⟩ => ?_
@@ -104,6 +104,14 @@ theorem memoryIfAny_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hprod :
   unfold MemoryIfAnyPost
   rw [row_eq]
   exact h3
+
+/-- **`Flushes::memory_if_any` meets its contract**, with `malloc`'s, `prod`'s, `<Form as Add>::add`'s, `counted`'s,
+`Flushes::pair`'s and `drop_glue::<[Form]>`'s contracts for `Sr` bytes of stack. -/
+theorem memoryIfAny_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hprod : ProdSpec rt Sr)
+    (hadd : FormAddSpec rt Sr) (hcnt : CountedClosureSpec rt Sr) (hpair : PairSpec rt Sr)
+    (hdrop : DropFormsSpec rt Sr) : MemoryIfAnySpec rt Sr :=
+  MemoryIfAnyTo.iff.mp (memoryIfAny_to hp hmal (ProdTo.iff.mpr hprod) (FormAddTo.iff.mpr hadd)
+    (CountedClosureTo.iff.mpr hcnt) (PairTo.iff.mpr hpair) hdrop)
 
 end
 

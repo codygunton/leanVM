@@ -26,7 +26,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr F N d : Nat} {xs : List (BitVec 64 × Nat)} {σ0 : RtState}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr F N d : Nat} {xs : List (BitVec 64 × Nat)} {σ0 : RtState}
   {m0 : MachineData}
 
 /-- A frame's context for a smaller frame. -/
@@ -190,11 +191,12 @@ theorem inLimD (hC : Ctx F S xs σ0 m0) {E : Env} (hb0 : E.regions[0]? = some (f
   rw [inRange_iff (by rw [hfb]; omega)] at h
   exact ⟨(0, 0, d), hq, _, _, hb0, by simp only; omega, by simp only; omega⟩
 
+omit [TakesAlloc Stp] in
 /-- **A call into the runtime from a cut `A` to `B`**, the callee entered `d` bytes up the frame (`held_callX`): the
 call's writes are also the frame's first `d` bytes, the kept records lie past them. -/
 theorem held_callXD {l : Label} {Pc : RtState → GShape → MachineData → Prop}
     {Qc : RtState → GShape → MachineData → MachineData → Prop}
-    (hspec : ∀ σ s, SpecOrStop (Kraken.label! l) (Pc σ s) (Qc σ s)) (hC : Ctx F S [] σ0 m0) (hd : d ≤ F)
+    (hspec : ∀ σ s, CallTo Stp (Kraken.label! l) (Pc σ s) (Qc σ s)) (hC : Ctx F S [] σ0 m0) (hd : d ≤ F)
         (hSr : Sr + (F - d) ≤ S)
     {A B : Cut2} {p : Nat} (hBl : B.rs.length ≤ p) (hBal : B.aliases = [])
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {P : (Nat → BitVec 64) → Prop} {r rk r' : GRecs}
@@ -238,7 +240,7 @@ theorem held_callXD {l : Label} {Pc : RtState → GShape → MachineData → Pro
       GAt rk st1.data.dmem (rspOf m0 - BitVec.ofNat 64 F) sk →
       Qc σ s st1.data d2 → GAt rk d2.dmem (rspOf m0 - BitVec.ofNat 64 F) sk → X d2) :
     Eventually (step1 Host.exe)
-      (fun st2 => AtStop st2 ∨ ∃ g', At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) B
+      (fun st2 => Stp st2 ∨ ∃ g', At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) B
         (fun g' d => Held rt σ0 m0 F Q r' (padF g') g' d ∧ X d) g' st2 (rtRel σ0.own)) st1 := by
   obtain ⟨hdf, -, hpk, σ, s, hrt, hperm, hnb, hat⟩ := hF
   obtain ⟨sk, gone, Y, hsk, hsplit, hbK, hQ'⟩ := hQ s hat

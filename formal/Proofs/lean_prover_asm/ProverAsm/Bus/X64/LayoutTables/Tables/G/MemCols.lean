@@ -37,7 +37,8 @@ abbrev rD10 : GRecs := { rMC2 with fs := [(408, prod 1 4 0)] }
 abbrev rMC3 : GRecs := { named := true, fl := some flM3 }
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 omit [Host] in
 /-- One word, a slice of one. -/
@@ -45,11 +46,12 @@ theorem natsAt_one {d : DataMem} {a : BitVec 64} {v : Nat} (h : UsizeAt d a v) :
   obtain rfl : i = 0 := by simpa using hi
   simpa [off] using h
 
+omit [TakesAlloc Stp] in
 /-- **`memory_cols(address, cnt, columns)`**, from a cut `A` of G (no blocks besides the result's buffer) to `B`: the
 records `r0` (the `Flushes` `f` at the frame's `r0.fo`, no vector), the forms `fs0`, then the address `fA` at the
 frame's `oa` (height `0`), the columns `cs` at the frame's `oc`: `f` with the row `memory_cols` appends, the address
 freed (`g_rows`). -/
-theorem g_memCols (hmc : MemoryColsSpec rt Sr) (hSr : memoryColsStack Sr 0 + 2064 ≤ S)
+theorem g_memCols (hmc : MemoryColsTo Stp rt Sr) (hSr : memoryColsStack Sr 0 + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true)
     {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) (hBr : B.rs = A.rs.take 10) (hAl : LabsOk A = true)
     (hBal : B.aliases = [])
@@ -78,8 +80,9 @@ theorem g_memCols (hmc : MemoryColsSpec rt Sr) (hSr : memoryColsStack Sr 0 + 206
     (hrec2 : ∀ q ∈ ({ r0 with fl := none, fs := fs0 } : GRecs).recs, q.1 + q.2 ≤ 2072)
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + n)) →
       gC [] [] [] (A.envAt k g st.data) d2 j = g j := by exact fun _ _ _ => rfl)
-    (hlen : 0 < cs.length ∧ cs.length ≤ 3 := by decide +kernel) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtT k S σ0 m0 B
+    (hlen : 0 < cs.length ∧ cs.length ≤ 3 := by decide +kernel)
+    (hfew : Few Stp f.push.length f.pull.length := by exact .inr (by decide +kernel)) :
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtT k S σ0 m0 B
       (GFacts rt σ0 m0 n { r0 with fl := some (f.memoryCols fA cnt cs), fs := fs0 } []) g' st2) st1 := by
   have hb0 := frame_region (d := st.data) hA hA0
   have hreg : ∀ (r : Reg64) (o : Nat), Sy.reg r = some (.ptr 0 o) →
@@ -115,7 +118,7 @@ theorem g_memCols (hmc : MemoryColsSpec rt Sr) (hSr : memoryColsStack Sr 0 + 206
     (pull := (rowOf (({} : FlushesRs).memoryCols fA cnt cs)).2)
     (X := fun s => formBlocks ((s.forms.drop fs0.length).headD none))
     (sk := fun s => { s with forms := s.forms.take fs0.length }) (ws := [(oa, 24), (oc, 8 * cs.length)])
-    (fun σ s => hmc _ 0 σ _ _ _ _ _ _ _ le_rfl) hSr hpre hA0 hB0 hAr hBr hAl hBal hBb hbn
+    (fun σ s => hmc _ 0 σ _ _ _ _ _ _ _ le_rfl hfew) hSr hpre hA0 hB0 hAr hBr hAl hBal hBb hbn
     hfl0 rfl rfl rfl rfl hA hm hpc
     hF (fun s hat => ?_) (fun s hat j hj b sz hb i hi => ?_) (fun w hw' => (hw w hw').2.1) hok hcv hrsp hrec hrec2
     hg (fun σ s hrt hperm hnb hat hrsp1 hk0 hdf => ?_) (fun σ s d2 hq => ?_)
@@ -189,9 +192,9 @@ theorem gBC_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 theorem gM18_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gM18 (GMal rt σ0 m0 14 rBC [] 48 16) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gB18 (GFacts rt σ0 m0 14 rBC [(g' 48, 16)]) g' st') st := by
+      (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB18 (GFacts rt σ0 m0 14 rBC [(g' 48, 16)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM18 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 48 ≠ 0 := fun h0 => by
     have := (zero_test (.var 48) hc.1).mpr h0
@@ -241,10 +244,10 @@ theorem gM19_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
     {st : MachineState} (hA : AtT k S σ0 m0 gM19
       (fun g d => GMal rt σ0 m0 14 rBC [(g 48, 16)] 49 544 g d ∧ Key2 1 2 g) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gB19
+      (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB19
         (fun g d => GFacts rt σ0 m0 14 rBC [(g 48, 16), (g 49, 544)] g d ∧ Key2 1 2 g) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM19 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 49 ≠ 0 := fun h0 => by
     have := (zero_test (.var 49) hc.1).mpr h0
@@ -287,11 +290,12 @@ theorem gB19_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
   exact g_drop (B := gD8) (p := 10) hpre hS hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl hA hA.p.1
     (cutG_born (by simp) (by simp [blksAt])) hm hpc gB19_edge gB19_cov hF2
 
+omit [TakesAlloc Stp] in
 /-- **`memory_cols(prod(fp, o_c, 0), …)`**, from `gD8` to `gMC1`. -/
-theorem gD8_step (hp : Placed code k) (hmc : MemoryColsSpec rt Sr) (hSr : memoryColsStack Sr 0 + 2064 ≤ S)
+theorem gD8_step (hp : Placed code k) (hmc : MemoryColsTo Stp rt Sr) (hSr : memoryColsStack Sr 0 + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gD8 (GFacts rt σ0 m0 14 rD8 []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gMC1
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gMC1
       (GFacts rt σ0 m0 14 rMC1 []) g' st') st := by
   have hS : 2064 ≤ S := le_trans (Nat.le_add_left _ _) hSr
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGD8 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -343,9 +347,9 @@ theorem gMC1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
 theorem gM20_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gM20 (GMal rt σ0 m0 14 rMC1 [] 48 16) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gB20 (GFacts rt σ0 m0 14 rMC1 [(g' 48, 16)]) g' st') st := by
+      (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB20 (GFacts rt σ0 m0 14 rMC1 [(g' 48, 16)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM20 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 48 ≠ 0 := fun h0 => by
     have := (zero_test (.var 48) hc.1).mpr h0
@@ -395,10 +399,10 @@ theorem gM21_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
     {st : MachineState} (hA : AtT k S σ0 m0 gM21
       (fun g d => GMal rt σ0 m0 14 rMC1 [(g 48, 16)] 49 544 g d ∧ Key2 1 3 g) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gB21
+      (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB21
         (fun g d => GFacts rt σ0 m0 14 rMC1 [(g 48, 16), (g 49, 544)] g d ∧ Key2 1 3 g) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM21 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 49 ≠ 0 := fun h0 => by
     have := (zero_test (.var 49) hc.1).mpr h0
@@ -441,11 +445,12 @@ theorem gB21_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
   exact g_drop (B := gD9) (p := 10) hpre hS hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl hA hA.p.1
     (cutG_born (by simp) (by simp [blksAt])) hm hpc gB21_edge gB21_cov hF2
 
+omit [TakesAlloc Stp] in
 /-- **`memory_cols(prod(fp, o_d, 0), …)`**, from `gD9` to `gMC2`. -/
-theorem gD9_step (hp : Placed code k) (hmc : MemoryColsSpec rt Sr) (hSr : memoryColsStack Sr 0 + 2064 ≤ S)
+theorem gD9_step (hp : Placed code k) (hmc : MemoryColsTo Stp rt Sr) (hSr : memoryColsStack Sr 0 + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gD9 (GFacts rt σ0 m0 14 rD9 []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gMC2
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gMC2
       (GFacts rt σ0 m0 14 rMC2 []) g' st') st := by
   have hS : 2064 ≤ S := le_trans (Nat.le_add_left _ _) hSr
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGD9 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -497,9 +502,9 @@ theorem gMC2_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
 theorem gM22_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gM22 (GMal rt σ0 m0 14 rMC2 [] 48 16) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gB22 (GFacts rt σ0 m0 14 rMC2 [(g' 48, 16)]) g' st') st := by
+      (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB22 (GFacts rt σ0 m0 14 rMC2 [(g' 48, 16)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM22 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 48 ≠ 0 := fun h0 => by
     have := (zero_test (.var 48) hc.1).mpr h0
@@ -549,10 +554,10 @@ theorem gM23_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
     {st : MachineState} (hA : AtT k S σ0 m0 gM23
       (fun g d => GMal rt σ0 m0 14 rMC2 [(g 48, 16)] 49 544 g d ∧ Key2 1 4 g) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gB23
+      (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB23
         (fun g d => GFacts rt σ0 m0 14 rMC2 [(g 48, 16), (g 49, 544)] g d ∧ Key2 1 4 g) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM23 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 49 ≠ 0 := fun h0 => by
     have := (zero_test (.var 49) hc.1).mpr h0
@@ -595,11 +600,12 @@ theorem gB23_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
   exact g_drop (B := gD10) (p := 10) hpre hS hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl hA hA.p.1
     (cutG_born (by simp) (by simp [blksAt])) hm hpc gB23_edge gB23_cov hF2
 
+omit [TakesAlloc Stp] in
 /-- **`memory_cols(prod(fp, o_f, 0), …)`**, from `gD10` to `gMC3`. -/
-theorem gD10_step (hp : Placed code k) (hmc : MemoryColsSpec rt Sr) (hSr : memoryColsStack Sr 0 + 2064 ≤ S)
+theorem gD10_step (hp : Placed code k) (hmc : MemoryColsTo Stp rt Sr) (hSr : memoryColsStack Sr 0 + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gD10 (GFacts rt σ0 m0 14 rD10 []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gMC3
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gMC3
       (GFacts rt σ0 m0 14 rMC3 []) g' st') st := by
   have hS : 2064 ≤ S := le_trans (Nat.le_add_left _ _) hSr
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGD10 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩

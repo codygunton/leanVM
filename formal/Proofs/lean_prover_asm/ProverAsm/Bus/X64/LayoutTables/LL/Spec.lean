@@ -26,7 +26,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sd : Nat} {σ0 : RtState} {e o miss : Option Nat} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sd : Nat} {σ0 : RtState} {e o miss : Option Nat} {m0 : MachineData}
   {P : (Nat → BitVec 64) → Prop}
 
 /-! ## The values the entry computes, as the model has them -/
@@ -443,18 +444,18 @@ theorem held_V {flag : Nat} {Q : (Nat → BitVec 64) → Prop} {r : GRecs} {pad 
 
 /-- **`b` set alone**, from `bP false` to the return: `sum [prod(flag, b, 0)]`. -/
 theorem bpath (hp : Placed code k) {Sm Sa Si : Nat} (hmal : MallocSpec rt Sm) (hSm : Sm + 544 ≤ S)
-    (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa + 544 ≤ S) (hid : IntoIterDropEmptySpec Si)
+    (hadd : FormAddTo Stp rt Sa) (hSa : formAddStack Sa + 544 ≤ S) (hid : IntoIterDropEmptySpec Si)
     (hSi : Si + 544 ≤ S) (h72 : 72 ≤ Si) (h : LayoutLimbPre rt S σ0 e o miss m0) {flag y : Nat}
     (hy : o.or miss = some y) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 (bP false) (fun g d => Held rt σ0 m0 544 (PL m0 (V e o flag miss)) (rL []) [] g d) g st) :
-    Eventually (step1 Host.exe) (Done rt S σ0 (({} : FormRs).add (prod flag y 0)) m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 (({} : FormRs).add (prod flag y 0)) m0) st := by
   have hS : 544 ≤ S := by omega
   refine Eventually.bind (bpf_step hp hmal hSm h V_pk hA) fun st1 ⟨g1, hA1⟩ => ?_
-  refine Eventually.bind (bm1f_step hp h hS hA1 (hmal_p hA1.p).1) fun st2 hx => ?_
+  refine Eventually.bind (bm1f_step (Stp := Stp) hp h hS hA1 (hmal_p hA1.p).1) fun st2 hx => ?_
   rcases hx with hx | ⟨g2, hA2⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (bn1fV hp hmal hSm h V_pk hA2) fun st3 ⟨g3, hA3⟩ => ?_
-  refine Eventually.bind (bm2f_step hp h hS hA3 (hmal_p hA3.p).1) fun st4 hx => ?_
+  refine Eventually.bind (bm2f_step (Stp := Stp) hp h hS hA3 (hmal_p hA3.p).1) fun st4 hx => ?_
   rcases hx with hx | ⟨g4, hA4⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (bn2f_step hp h hS hA4) fun st5 ⟨g5, hA5⟩ => ?_
@@ -469,18 +470,18 @@ theorem bpath (hp : Placed code k) {Sm Sa Si : Nat} (hmal : MallocSpec rt Sm) (h
 /-- **`a` set, `a ≠ b`**, from `aM1` to the return: `sum [col(a, 0), prod(flag, a, 0)]`, then `prod(flag, b, 0)`
 when `b` is set. -/
 theorem apath (hp : Placed code k) {Sm Sa Si : Nat} (hmal : MallocSpec rt Sm) (hSm : Sm + 544 ≤ S)
-    (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa + 544 ≤ S) (hid : IntoIterDropEmptySpec Si)
+    (hadd : FormAddTo Stp rt Sa) (hSa : formAddStack Sa + 544 ≤ S) (hid : IntoIterDropEmptySpec Si)
     (hSi : Si + 544 ≤ S) (h72 : 72 ≤ Si) (h : LayoutLimbPre rt S σ0 e o miss m0) {flag x : Nat}
     (hx : e.or miss = some x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 aM1 (fun g d => HMal rt σ0 m0 544 (PL m0 (V e o flag miss)) (rL []) [] 50 8 g d) g st) :
-    Eventually (step1 Host.exe) (Done rt S σ0 (FormRs.sum
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 (FormRs.sum
       ([some (col x 0), some (prod flag x 0), (o.or miss).map (prod flag · 0)].filterMap id)) m0) st := by
   have hS : 544 ≤ S := by omega
-  refine Eventually.bind (am1_step hp h hS hA (hmal_p hA.p).1) fun st1 hx1 => ?_
+  refine Eventually.bind (am1_step (Stp := Stp) hp h hS hA (hmal_p hA.p).1) fun st1 hx1 => ?_
   rcases hx1 with hx1 | ⟨g1, hA1⟩
   · exact .done _ (.inr hx1)
   refine Eventually.bind (an1_step hp hmal hSm h V_pk hA1) fun st2 ⟨g2, hA2⟩ => ?_
-  refine Eventually.bind (am2_step hp h hS hA2 (hmal_p hA2.p).1) fun st3 hx3 => ?_
+  refine Eventually.bind (am2_step (Stp := Stp) hp h hS hA2 (hmal_p hA2.p).1) fun st3 hx3 => ?_
   rcases hx3 with hx3 | ⟨g3, hA3⟩
   · exact .done _ (.inr hx3)
   refine Eventually.bind (an2_step hp h hS hA3) fun st4 ⟨g4, hA4⟩ => ?_
@@ -489,11 +490,11 @@ theorem apath (hp : Placed code k) {Sm Sa Si : Nat} (hmal : MallocSpec rt Sm) (h
   have hA4' := hA4.withP (P' := fun g d => Held rt σ0 m0 544 (PL m0 (V e o flag miss)) (rL [(168, col x 0)]) [] g d)
     (by rw [← hF1]; exact hA4.p)
   refine Eventually.bind (ap1_step hp hmal hSm h V_pk hA4') fun st5 ⟨g5, hA5⟩ => ?_
-  refine Eventually.bind (am3_step hp h hS hA5 (hmal_p hA5.p).1) fun st6 hx6 => ?_
+  refine Eventually.bind (am3_step (Stp := Stp) hp h hS hA5 (hmal_p hA5.p).1) fun st6 hx6 => ?_
   rcases hx6 with hx6 | ⟨g6, hA6⟩
   · exact .done _ (.inr hx6)
   refine Eventually.bind (an3V hp hmal hSm h V_pk hA6) fun st7 ⟨g7, hA7⟩ => ?_
-  refine Eventually.bind (am4_step hp h hS hA7 (hmal_p hA7.p).1) fun st8 hx8 => ?_
+  refine Eventually.bind (am4_step (Stp := Stp) hp h hS hA7 (hmal_p hA7.p).1) fun st8 hx8 => ?_
   rcases hx8 with hx8 | ⟨g8, hA8⟩
   · exact .done _ (.inr hx8)
   refine Eventually.bind (an4_step hp h hS hA8) fun st9 ⟨g9, hA9⟩ => ?_
@@ -508,11 +509,11 @@ theorem apath (hp : Placed code k) {Sm Sa Si : Nat} (hmal : MallocSpec rt Sm) (h
     obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp ((hV9.2.2.1).mp hb)
     rw [hy]
     refine Eventually.bind (bpt_step hp hmal hSm h V_pk hA10) fun st11 ⟨g11, hA11⟩ => ?_
-    refine Eventually.bind (bm1t_step hp h hS hA11 (hmal_p hA11.p).1) fun st12 hx12 => ?_
+    refine Eventually.bind (bm1t_step (Stp := Stp) hp h hS hA11 (hmal_p hA11.p).1) fun st12 hx12 => ?_
     rcases hx12 with hx12 | ⟨g12, hA12⟩
     · exact .done _ (.inr hx12)
     refine Eventually.bind (bn1tV hp hmal hSm h V_pk hA12) fun st13 ⟨g13, hA13⟩ => ?_
-    refine Eventually.bind (bm2t_step hp h hS hA13 (hmal_p hA13.p).1) fun st14 hx14 => ?_
+    refine Eventually.bind (bm2t_step (Stp := Stp) hp h hS hA13 (hmal_p hA13.p).1) fun st14 hx14 => ?_
     rcases hx14 with hx14 | ⟨g14, hA14⟩
     · exact .done _ (.inr hx14)
     refine Eventually.bind (bn2t_step hp h hS hA14) fun st15 ⟨g15, hA15⟩ => ?_
@@ -533,18 +534,18 @@ theorem apath (hp : Placed code k) {Sm Sa Si : Nat} (hmal : MallocSpec rt Sm) (h
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {Sr : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {Sr : Nat}
 
-/-- **`layout_limb` meets its contract**, given its code placed and the contracts of `malloc`, `dying_next`, `<Form as
-Add>::add` and the drop glue of an emptied `array::IntoIter<Option<Form>, 3>`, for stacks within `layout_limb`'s. -/
-theorem layoutLimb_spec (hp : Placed code k) {Sm Sd Sa Si : Nat} (hmal : MallocSpec rt Sm) (hSm : Sm ≤ Sr)
-    (hdn : DyingNextSpec rt Sd) (hSd : Sd ≤ Sr) (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa ≤ Sr)
-    (hid : IntoIterDropEmptySpec Si) (hSi : Si ≤ Sr) (h72 : 72 ≤ Si) : LayoutLimbSpec rt Sr := by
+/-- **`layoutLimb_spec` for each set `Stp` of stops that has the failed allocations.** -/
+theorem layoutLimb_to (hp : Placed code k) {Sm Sd Sa Si : Nat} (hmal : MallocSpec rt Sm) (hSm : Sm ≤ Sr)
+    (hdn : DyingNextSpec rt Sd) (hSd : Sd ≤ Sr) (hadd : FormAddTo Stp rt Sa) (hSa : formAddStack Sa ≤ Sr)
+    (hid : IntoIterDropEmptySpec Si) (hSi : Si ≤ Sr) (h72 : 72 ≤ Si) : LayoutLimbTo Stp rt Sr := by
   intro S σ0 e o miss hst m0 h
   have hl : Kraken.label! layoutLimbLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
   unfold layoutLimbStack at hst
-  refine Eventually.mono (p := Done rt S σ0 (layoutLimbRs e o (reg m0 .r9).toNat miss) m0)
+  refine Eventually.mono (p := Done Stp rt S σ0 (layoutLimbRs e o (reg m0 .r9).toNat miss) m0)
     (Eventually.bind (entry_step hp hmal (by omega) h) fun st hx => ?_) fun st hd => ?_
   rotate_left
   · rcases hd with ⟨h1, h2, h3⟩ | hs
@@ -575,6 +576,13 @@ theorem layoutLimb_spec (hp : Placed code k) {Sm Sd Sa Si : Nat} (hmal : MallocS
       rw [layoutLimbRs, ite_eq_right hab, hx]
       rfl
     rwa [hF]
+
+/-- **`layout_limb` meets its contract**, given its code placed and the contracts of `malloc`, `dying_next`, `<Form as
+Add>::add` and the drop glue of an emptied `array::IntoIter<Option<Form>, 3>`, for stacks within `layout_limb`'s. -/
+theorem layoutLimb_spec (hp : Placed code k) {Sm Sd Sa Si : Nat} (hmal : MallocSpec rt Sm) (hSm : Sm ≤ Sr)
+    (hdn : DyingNextSpec rt Sd) (hSd : Sd ≤ Sr) (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa ≤ Sr)
+    (hid : IntoIterDropEmptySpec Si) (hSi : Si ≤ Sr) (h72 : 72 ≤ Si) : LayoutLimbSpec rt Sr :=
+  LayoutLimbTo.iff.mp (layoutLimb_to hp hmal hSm hdn hSd (FormAddTo.iff.mpr hadd) hSa hid hSi h72)
 
 end
 

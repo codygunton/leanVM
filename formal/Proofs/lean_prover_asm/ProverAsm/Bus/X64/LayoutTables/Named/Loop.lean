@@ -71,7 +71,8 @@ theorem mk_aliases [Host] {k : Nat} {g : Nat → BitVec 64} {d : MachineData} :
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {cs : List String} {ps : List (BitVec 64)}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {cs : List String} {ps : List (BitVec 64)}
   {m0 : MachineData} {i : Nat} {regs : List (Reg64 × Sym)} {words : List Write} {ret : Nat}
   {g : Nat → BitVec 64}
 
@@ -317,6 +318,7 @@ theorem slot_string {Sy : SState} {d : MachineData} {env : Env} (hm : Match env 
 
 /-! ## The return -/
 
+omit [TakesAlloc Stp] in
 /-- **The return**: the buffer's words in the result, every name copied; then `NamedPost`. -/
 theorem exit_post (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {st st' : MachineState}
@@ -330,7 +332,7 @@ theorem exit_post (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S) {c : Cut2}
     (r0 : UsizeAt st'.data.dmem (reg m0 .rdi) cs.length)
     (r8 : UsizeAt st'.data.dmem (off (reg m0 .rdi) 8) (g 20).toNat)
     (r16 : UsizeAt st'.data.dmem (off (reg m0 .rdi) 16) cs.length) (h0 : g 20 ≠ 0) (h8 : (g 20).toNat % 8 = 0)
-    (hdf : st'.data.df = false) : Done rt S σ0 cs m0 st' := by
+    (hdf : st'.data.df = false) : Done Stp rt S σ0 cs m0 st' := by
   have hC := ctx hpre hS
   obtain ⟨-, -, -, -, hn0, h63, -, ⟨hall, -⟩, -⟩ := pre_parts hpre
   have hnw : NoWrap (reg m0 .rdi) 24 := (hall _ List.mem_cons_self).1.1

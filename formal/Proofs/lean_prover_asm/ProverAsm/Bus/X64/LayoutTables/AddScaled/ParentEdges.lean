@@ -5,7 +5,7 @@ public import ProverAsm.Bus.X64.LayoutTables.AddScaled.ParentMid
 /-!
 # `Form::add_scaled`: the full parent's edges past the middle copied
 
-The code checks the new node's length against the parent's (`us6`, a failed check panics), then copies the
+The code checks the new node's length against the parent's (`us6`, the check holds), then copies the
 parent's edges past the middle into the new node (`us7`, `memcpy`): the new node is the right part `hR0` but for
 its children's links (`LinkAt` from `0`).
 -/
@@ -76,22 +76,32 @@ sym_walk wUs6 := run code jt cuts us6.i us6.S
 sym_walk wUs7 := run code jt cuts us7.i us7.S
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData} {g' : Nat → BitVec 64} {st : MachineState}
 
+omit [TakesAlloc Stp] in
 /-- **The new node's length checked** (`us6`): on to the edges' copy (`us7`). -/
 theorem us6_step (hp : Placed code k)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us6 (PSp rt S σ0 m0 f g tf tg false CMid) g' st
         (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0)
       (Hp σ0 m0) us7 (PSp rt S σ0 m0 f g tf tg false CMid) g'' st' (rtRel σ0.own) ∧ μ (.us 7) g'' < μ (.us 6) g') st :=
           by
   have hc : Std0 us6 = true := by decide +kernel
   have hP := hA.p
-  obtain ⟨-, p, i, cx, l, kup, r, d1, -, -, -, -, -, -, -, hSI, -, -, -, -, -, -, -, -, -, -, -, g142⟩ := id hP
+  obtain ⟨-, p, i, cx, l, kup, r, d1, -, -, -, -, -, -, g111, hSI, -, -, -, -, -, -, -, -, -, -, -, g142⟩ := id hP
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wUs6 ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
-    fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  refine ⟨fun st' ⟨_, hc1, _⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  · -- the edges' count, checked against the new node's length plus one: the same
+    have h1 : (!CmpOp.apply .eq .W32 (BinOp.apply .sub .W32 (g' 111) (g' 133)) (g' 142)) = true := hc1.1
+    have g133 : (g' 133).toNat = midOld i := hSI.1
+    have hmb := midOld_bounds i
+    have e : ∀ {x : BitVec 64} {n : Nat}, x.toNat = n → x = BitVec.ofNat 64 n := fun h => by
+      rw [← h, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    rw [e g111, e g133, e g142] at h1
+    obtain h | h | h : midOld i = 4 ∨ midOld i = 5 ∨ midOld i = 6 := by omega
+    all_goals rw [h] at h1; exact absurd h1 (by decide)
   have hmem := mem_same hm hA.wf (by decide +kernel)
   have hg : gOf [] (us6.envAt k g' st.data) = g' := funext fun _ => rfl
   refine .done _ (.inr ⟨_, next_as hA hm hpc (B := us7) (σ := []) (p := 8) (lim := []) (by decide +kernel)

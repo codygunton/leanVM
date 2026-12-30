@@ -45,7 +45,8 @@ def WorldByte (m0 : MachineData) (n : Option Node) (xs : List (BitVec 64 × Nat)
   InRange (reg m0 .rdi) 24 a ∨ InRegions (formBlocks n ++ xs) a
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData} {σ : RtState} {fc : FormRs} {n : Option Node} {xs : List (BitVec 64 × Nat)}
 
 /-- **`malloc` from the frame**: the world's bytes kept; the result null, or a new block, one more spare
@@ -184,6 +185,15 @@ theorem ins_full (b : BitVec 64) (ks : List KV) (hk : ks.length = 11) (i : Nat) 
 theorem midOld_bounds (i : Nat) : 4 ≤ midOld i ∧ midOld i ≤ 6 := by
   unfold midOld splitIdx; split <;> split <;> omega
 
+/-- A failed check `x < v`: `x` is not below `v`. -/
+theorem not_ult_lit [Kraken.Labels] {env : Env} {x : Sym} {v : Nat}
+    (h : (SBool.not (.cmp .ult .W64 x (.lit v))).eval env = true) :
+    ¬(x.eval env).toNat < (BitVec.ofNat 64 v).toNat := fun hl => by
+  have h1 : (!CmpOp.apply .ult .W64 (x.eval env) (BitVec.ofNat 64 v)) = true := h
+  simp only [CmpOp.apply, low, Width.bits, BitVec.setWidth_eq, BitVec.ult, Bool.not_eq_true',
+    decide_eq_false_iff_not] at h1
+  exact h1 hl
+
 /-- The new leaf's length, `11 + !mid` (its word `trunc16` of it), for the middle `4` to `6`. -/
 theorem len_half {x : BitVec 64} (h4 : 4 ≤ x.toNat) (h6 : x.toNat ≤ 6) :
     (BinOp.apply .add .W64 (UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 11)) (UnOp.apply .not .W64 x)).toNat =
@@ -248,7 +258,8 @@ abbrev σLs3 : List (Nat × Sym) :=
     (68, .loadx 7 8 (.bin .mul .W64 m3 (.lit 8)) 8), (69, .loadx 7 16 (.bin .mul .W64 m3 (.lit 8)) 8)]
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData} {g' : Nat → BitVec 64} {st : MachineState}
 
 omit [Host] in
@@ -341,13 +352,13 @@ leaf and the leaf regions. -/
 theorem ls1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls1 (PLs1 rt σ0 m0 f g tf tg false) g' st
         (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls2 (PLs1 rt σ0 m0 f g tf tg true) g'' st'
           (rtRel σ0.own) ∧
         μ (.ls 2) g'' < μ (.ls 1) g') st := by
   have hc : Std0 ls1 = true := by decide +kernel
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wLs1 ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
     fun st' ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
   have h65 : g' 65 ≠ 0 := fun h0 => by have := (zero_test (.var 65) hcd.1).mpr h0; cases this
   obtain ⟨-, h16, t, h, kk, kb, m, c, T, cx, a, ks, σ, xs, hG, hW, hCl, hSp, hAr, hPS, h30, hf, h11, hsg⟩ :=
@@ -410,12 +421,13 @@ theorem ls1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
     exact .inr ⟨h65, h16, t, h, kk, kb, m, c, T, cx, a, ks, σ, xs, hG, hW', hCl',
       fun x hx => (hSp x hx).kept hk', hAr, hPS, h30, hf, h11, hsg⟩
 
-/-- **The new leaf's header** (`ls2`): no parent, the length `10 - mid`; the middle key's words read. A
-failed length check panics. -/
+omit [TakesAlloc Stp] in
+/-- **The new leaf's header** (`ls2`): no parent, the length `10 - mid`; the middle key's words read. The
+length check holds. -/
 theorem ls2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls2 (PLs1 rt σ0 m0 f g tf tg true) g' st
         (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls3 (PLs3 rt σ0 m0 f g tf tg) g'' st'
           (rtRel σ0.own) ∧
         μ (.ls 3) g'' < μ (.ls 2) g') st := by
@@ -423,9 +435,6 @@ theorem ls2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
   have hc : Std0 ls2 = true := by decide +kernel
   obtain ⟨h65, -, t, h, kk, kb, m, c, T, cx, a, ks, σ, xs, hG, hW, hCl, hSp, hAr, hPS, h30, hf, h11, hsg⟩ :=
     hA.p.resolve_left fun h => by cases h.2
-  refine At2.walk hp hA (cuts := cuts) (jt := jt) wLs2 ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
-    fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have e6 : (ls2.envAt k g' st.data).regions[6]? = some (g' 65, 544) := rfl
   have e7 : (ls2.envAt k g' st.data).regions[7]? = some (g' 30, 544) := rfl
   have hb7 : (ls2.envAt k g' st.data).base 7 = a := (Env.base_eq e7).trans h30
@@ -449,6 +458,14 @@ theorem ls2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
     show (BinOp.apply .add .W64 (g' 63) (BinOp.apply .mul .W64 (g' 63) (BitVec.ofNat 64 2))).toNat = _
     exact triple_toNat (by omega)
   have hlh := len_half hmid.1 hmid.2
+  refine At2.walk hp hA (cuts := cuts) (jt := jt) wLs2 ⟨rfl, trivial, trivial⟩ ?_
+  refine ⟨fun st' ⟨_, hc1, _⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  · -- the upper half's length, checked against `12`: at most `6`
+    refine absurd ?_ (not_ult_lit hc1.1)
+    show (BinOp.apply .add .W64 (UnOp.apply (.zext .W16) .W32 ((ls2.envAt k g' st.data).load 7 538 2))
+      (UnOp.apply .not .W64 (g' 63))).toNat < (BitVec.ofNat 64 12).toNat
+    rw [hl11, hlh.1]
+    exact Nat.lt_of_le_of_lt (Nat.sub_le _ _) (by decide)
   have g67 : (gOf σLs3 (ls2.envAt k g' st.data) 67).toNat = 10 - (g' 63).toNat := by
     show (BinOp.apply .add .W64 (UnOp.apply (.zext .W16) .W32 ((ls2.envAt k g' st.data).load 7 538 2))
       (UnOp.apply .not .W64 (g' 63))).toNat = _
@@ -567,7 +584,8 @@ theorem x24_eq {x : BitVec 64} (h : x.toNat < 12) :
   rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq] at this
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData}
 
 /-- **The frame's 16-byte slots aligned** at a cut whose frame is the entry's. -/
@@ -699,7 +717,8 @@ sym_walk wLs3 := run code jt cuts ls3.i ls3.S
 sym_walk wLs4 := run code jt cuts ls4.i ls4.S
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData} {g' : Nat → BitVec 64} {st : MachineState}
 
 /-- **The keys' `memcpy`** (`ls3`): the leaf's keys past the middle into the new leaf, on to `ls4`. -/

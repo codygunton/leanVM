@@ -49,7 +49,8 @@ def Fin (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (tc : Option Node) (fs
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr H : Nat} {σ0 : RtState} {p s : BitVec 64}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr H : Nat} {σ0 : RtState} {p s : BitVec 64}
   {pre suf : List FormRs} {tp ts : List (Option Node)} {fc : FormRs} {tc : Option Node} {m0 : MachineData}
   {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
@@ -71,13 +72,14 @@ theorem inlim_fixed (hC : Ctx 144 S (formBlocks tc) σ0 m0)
 
 sym_walk wHead3 := run code (jumpTable code) cuts (head 3).i (head 3).S
 
+omit [TakesAlloc Stp] in
 /-- **The drop**: the `Vec` copied to RDI, then `drop_glue::<[Form]>(copy, 1)`, which gives the counter's tree
 back. -/
 theorem head3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 144 ≤ S)
     (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) (hC : Ctx 144 S (formBlocks tc) σ0 m0)
     {fs : List FormRs}
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) (head 3)
-      (Inv rt σ0 m0 tc (fix m0 p s suf.length) fs) g st (rtRel (TRel σ0 tc))) :
+      (Inv rt σ0 m0 tc (Wide Stp) (suf.length + 3) (fix m0 p s suf.length) fs) g st (rtRel (TRel σ0 tc))) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0)
       retD (Fin rt σ0 m0 tc fs) g' st' (rtRel (TRel σ0 tc))) st := by
   obtain ⟨hS0, hS1⟩ := hC.stack
@@ -85,7 +87,7 @@ theorem head3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr 
   have hc : Std (head 3) = true := by decide +kernel
   have hstd := std_cut h hC hA hc
   obtain ⟨-, h5, -, -, -⟩ := base0 hA hc
-  obtain ⟨hdf, hkx, hfx, σ, sh, hrt, hB⟩ := hA.p
+  obtain ⟨hdf, hkx, hfx, σ, sh, hrt, hB, -⟩ := hA.p
   obtain ⟨hF, hcap, hsw, hnb, hpw⟩ := hB
   have hno5 : ∀ r, 5 ≤ r → (((head 3).regions g)[r]? = none) := fun r hr => std_none hc hr
   have hb0 := hstd.frame' (k := k) (d := st.data)
@@ -296,13 +298,14 @@ theorem head3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr 
 
 sym_walk wRetD := run code (jumpTable code) cuts retD.i retD.S
 
+omit [TakesAlloc Stp] in
 /-- **The return**: `CountedClosurePost`. -/
 theorem retD_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0)
     (hC : Ctx 144 S (formBlocks tc) σ0 m0)
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) retD (Fin rt σ0 m0 tc (pre ++ fc :: suf)) g st
         (rtRel (TRel σ0 tc))) :
     Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
-      CountedClosurePost rt S σ0 pre suf fc tc m0 st'.data) ∨ AtStop st') st := by
+      CountedClosurePost rt S σ0 pre suf fc tc m0 st'.data) ∨ Stp st') st := by
   have hc : Std retD = true := by decide +kernel
   have hstd := std_cut h hC hA hc
   obtain ⟨-, h5, -, -, -⟩ := base0 hA hc
@@ -342,22 +345,21 @@ theorem retD_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre
     · exact .inr (.inl h')
     · exact .inr (.inr (.inr h'))
 
-/-- **`counted`'s closure meets its contract**, with `malloc`'s, `spec_extend`'s and `drop_glue::<[Form]>`'s
-contracts for `Sr` bytes of stack. -/
-theorem counted_closure_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hspec : SpecExtendSpec rt Sr)
-    (hdrop : DropFormsSpec rt Sr) : CountedClosureSpec rt Sr := by
-  intro S H σ0 p s pre suf tp ts fc tc hS m0 h
+/-- **`counted_closure_spec` for each set `Stp` of stops that has the failed allocations.** -/
+theorem counted_closure_to (hp : Placed code k) (hmal : MallocSpec rt Sr) (hspec : SpecExtendTo Stp rt Sr)
+    (hdrop : DropFormsSpec rt Sr) : CountedClosureTo Stp rt Sr := by
+  intro S H σ0 p s pre suf tp ts fc tc hS hsuf m0 h
   have hSr : Sr + 144 ≤ S := by
     unfold countedClosureStack specExtendStack at hS
     omega
   have hC := ctx h (by omega)
   have hl : Kraken.label! countedClosureLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
-  refine Eventually.bind (entry_step hp (by omega) h) fun st h1 => ?_
+  refine Eventually.bind (entry_step hp (by omega) h hsuf) fun st h1 => ?_
   obtain h1 | ⟨hcap, g, hA⟩ := h1
   · exact .done _ (.inr h1)
   refine Eventually.bind (chk_step hp hmal hSr h hC hcap hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (post_step hp h hC hcap hA) fun st h1 => ?_
+  refine Eventually.bind (post_step (Stp := Stp) hp h hC hcap hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
   refine Eventually.bind (head0_step hp hspec hS h hC hA) fun st h1 => ?_
@@ -378,6 +380,12 @@ theorem counted_closure_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hsp
   rw [done_three] at hA
   refine Eventually.bind (head3_step hp hdrop hSr h hC hA) fun st ⟨g, hA⟩ => ?_
   exact retD_step hp h hC hA
+
+/-- **`counted`'s closure meets its contract**, with `malloc`'s, `spec_extend`'s and `drop_glue::<[Form]>`'s
+contracts for `Sr` bytes of stack. -/
+theorem counted_closure_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hspec : SpecExtendSpec rt Sr)
+    (hdrop : DropFormsSpec rt Sr) : CountedClosureSpec rt Sr :=
+  CountedClosureTo.iff.mp (counted_closure_to hp hmal (SpecExtendTo.iff.mpr hspec) hdrop)
 
 /-- info: 'ProverAsm.Bus.X64.LayoutTables.Counted.counted_closure_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

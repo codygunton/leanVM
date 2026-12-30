@@ -25,7 +25,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {cs : List String}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {cs : List String}
   {ps : List (BitVec 64)} {m0 : MachineData}
 
 /-- **A spare block across a leaf** that writes the frame, the result and the slot. -/
@@ -54,11 +55,12 @@ theorem spare_leaf (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S) {i : Nat}
 
 sym_walk wC := run code jt cuts lc.i lc.S
 
+omit [TakesAlloc Stp] in
 /-- **After `memcpy`**: the copy in the slot, then the next name or the return. -/
 theorem lc_step (hp : Placed code k) (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S) {i : Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lc (PC rt σ0 m0 cs ps i) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 cs m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 cs m0 st' ∨
       ∃ g', At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lh (PH rt σ0 m0 cs (i + 1)) g' st' (rtRel σ0.own)) st := by
   obtain ⟨⟨s, q, hs, hq, h24, hL0, hL63⟩, h0, ⟨hdf, hpos, σ, names, hn, hB⟩, hby⟩ := hA.p
   have hi := hpos.1

@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LayoutTables.Tables.F.WX
 public import ProverAsm.Bus.X64.LayoutTables.Tables.F.Mem2
+import all ProverAsm.Bus.X64.LayoutTables.Tables.F.WX
 
 /-!
 # `tables`' phase F: DEREF's `Table`
@@ -30,7 +31,8 @@ abbrev rTF : GRecs := { rDr with co := 408, fo := 200 }
 theorem tab3 : tab 3 = ⟨3, derefColumnsRs, List.replicate 15 0, flUM2⟩ := rfl
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **`malloc(24 · 15)` for DEREF's padding**, from `fDr` to `fTM`. -/
 theorem fDr_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
@@ -43,8 +45,9 @@ theorem fDr_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 /-- **The padding's null test**, from `fTM` to `fTB`. -/
 theorem fTM_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 fTM (TabM rt σ0 m0 7 rTF 15) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fTB (TabB rt σ0 m0 7 rTF 15) g' st') st :=
-  g_tabNz hp hpre hS wFTM (by simp [stopEntries]) fTM_edge fTM_within fTM_cov hA
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fTB (TabB rt σ0 m0 7 rTF 15) g' st')
+        st :=
+  g_tabNz hp hpre hS wFTM (.inl (by decide +kernel)) fTM_edge fTM_within fTM_cov hA
 
 /-- **`memset` of the padding's first fourteen elements**, from `fTB` to `fTS`. -/
 theorem fTB_step (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
@@ -72,11 +75,11 @@ theorem fTL_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
 theorem phaseFT (hp : Placed code k) (hmal : MallocSpec rt Sr) (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fDr (GFacts rt σ0 m0 7 rDr []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gF (GFacts rt σ0 m0 0 {} []) g' st')
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gF (GFacts rt σ0 m0 0 {} []) g' st')
       st := by
   have hS : 2064 ≤ S := by omega
   refine Eventually.bind (fDr_step hp hmal hSr hpre hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (fTM_step hp hpre hS hA) fun st h => ?_
+  refine Eventually.bind (fTM_step (Stp := Stp) hp hpre hS hA) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inl h)
   refine Eventually.bind (fTB_step hp hset hSr hpre hA) fun st ⟨g, hA⟩ => ?_

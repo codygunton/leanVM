@@ -30,7 +30,8 @@ abbrev rF : GRecs := { rJ with fs := [(200, prod 13 6 0)] }
 abbrev rP : GRecs := { rJ with fs := [(200, prod 13 6 0), (408, prod 13 0 1)] }
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 omit [Host] in
 /-- **A callee's form pushed on G's records** (`g_call`'s `hQ`): the call's new blocks the tree's. -/
@@ -49,12 +50,13 @@ theorem prod_term {a b : Nat} (h : a ≤ b) : FormRs.term [a, b] (eNew 1 0 0) = 
   rw [← Term.one_eq_gpow0, Nat.min_eq_right h, Nat.max_eq_left h]
   rfl
 
+omit [TakesAlloc Stp] in
 /-- **`prod(b, pc, 1)`**, from `gB2` to `gP`: `prod(b, v_pc, 0)`, built inline, a record at the frame's 200, then
 the call's result at the frame's 408. -/
-theorem gB2_step (hp : Placed code k) (hprod : ProdSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
+theorem gB2_step (hp : Placed code k) (hprod : ProdTo Stp rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gB2 (fun g d => GFacts rt σ0 m0 14 rJ [(g 48, 16), (g 49, 544)] g d ∧ Key2 6 13 g) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gP
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gP
       (GFacts rt σ0 m0 14 rP []) g' st') st := by
   have hS : 2064 ≤ S := by omega
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGB2 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩

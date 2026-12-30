@@ -73,18 +73,18 @@ end
 
 public section
 
-variable [Host] {rt : Runtime} {S Sr Sc : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp] {rt : Runtime} {S Sr Sc : Nat}
 
-/-- **`tables()` meets `TablesSpecI`**: `Sr` bytes of stack for the runtime's functions. -/
-theorem tablesI (P : PlacedT) (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hfree : FreeSpec rt Sr)
+/-- **`tablesI` for each set `Stp` of stops that has the failed allocations.** -/
+theorem tablesTo (P : PlacedT) (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hfree : FreeSpec rt Sr)
     (hset : MemsetSpec Sr) (hcpy : MemcpySpec Sr) (hmov : MemmoveSpec Sr)
-    (hr : 176 ≤ Sr) (h1 : 2 * Sr + 4704 ≤ Sc) : TablesSpecI rt Sc := by
+    (hr : 176 ≤ Sr) (h1 : 2 * Sr + 4704 ≤ Sc) : TablesTo Stp rt Sc := by
   obtain ⟨⟨_, p⟩, ⟨_, pk⟩, ⟨_, pa⟩, ⟨_, pc⟩, ⟨_, pd⟩, ⟨_, pn⟩, ⟨_, ps⟩, ⟨_, pfa⟩, ⟨_, pdn⟩, ⟨_, pdf⟩, ⟨_, pe⟩, ⟨_, pcm⟩,
     ⟨_, psq⟩, ⟨_, ppr⟩, ⟨_, ppa⟩, ⟨_, pcl⟩, ⟨_, pcc⟩, ⟨_, px⟩, ⟨_, p9⟩, ⟨_, p5⟩, ⟨_, p4⟩, ⟨_, p3⟩, ⟨_, pq⟩, ⟨_, pl⟩,
     ⟨_, pll⟩, ⟨_, pid⟩, ⟨_, pv⟩, ⟨_, pm⟩, ⟨_, pmi⟩, ⟨_, pbc⟩, ⟨_, pmc⟩, ⟨_, ph⟩, ⟨_, phi⟩, ⟨_, pct⟩, ⟨_, prv⟩, ⟨_, pfg⟩,
     ⟨_, pg⟩, pft⟩ := P
-  have hgrow := Pair.forms_spec pg pfg hmal hre (S := Sr + 128) le_rfl
-  have hfmt := formatSpecI_spec (S := Sr + 400) pft hmal hre hcpy le_rfl (by omega)
+  have hgrow : FormsGrowTo Stp rt (Sr + 128) := Pair.forms_to pg pfg hmal hre le_rfl
+  have hfmt : FormatTo Stp rt (Sr + 400) := formatSpecI_to pft hmal hre hcpy le_rfl (by omega)
   have hle : Sr ≤ Sr + 176 := Nat.le_add_right _ _
   have hm := hmal.up hle
   have hf := hfree.up hle
@@ -97,26 +97,34 @@ theorem tablesI (P : PlacedT) (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr
   have hmul' : EMulSpec (Sr + 176) := EMul.emul_spec pe hclm (by omega)
   have hsq : ESquareSpec Sr := ESquare.esquare_spec psq (by omega)
   have hsq' : ESquareSpec (Sr + 176) := ESquare.esquare_spec psq (by omega)
-  have hcol : ColSpec rt (Sr + 176) := Col.col_spec pc hmal hmul (by omega)
-  have hprod : ProdSpec rt (Sr + 176) := Prod.prod_spec ppr hmal hmul hsq (by omega)
-  have hpair : PairSpec rt (Sr + 176) := Pair.pair_spec ppa hgrow (by omega)
+  have hcol : ColTo Stp rt (Sr + 176) := Col.col_to pc hmal hmul (by omega)
+  have hprod : ProdTo Stp rt (Sr + 176) := Prod.prod_to ppr hmal hmul hsq (by omega)
+  have hpair : PairTo Stp rt (Sr + 176) := Pair.pair_to ppa hgrow (by omega)
   have hdrop : DropFormsSpec rt (Sr + 176) := LayoutOf.DropForms.dropForms_spec pdf hfree (by omega)
-  have hext := Extend.spec_extend_spec px hres (Clone.clone_subtree_spec pcl hm hc)
-  have hcat := Concat.concat_spec pcc hm hext
-  have hcnt := Counted.counted_closure_spec pct hm hext hdrop
-  have hadd := FormAdd.formAdd_spec pfa (AddScaled.add_scaled_spec ps hm hc hv hf hmul')
+  have hext : SpecExtendTo Stp rt (Sr + 176) := Extend.spec_extend_to px (fun _ => hres)
+      (Clone.clone_subtree_to pcl hm hc)
+  have hcat : ConcatFormsTo Stp rt (Sr + 176) := Concat.concat_to pcc hm hext
+  have hcnt : CountedClosureTo Stp rt (Sr + 176) := Counted.counted_closure_to pct hm hext hdrop
+  have hadd : FormAddTo Stp rt (Sr + 176) := FormAdd.formAdd_to pfa (AddScaled.add_scaled_to ps hm hc hv hf hmul')
     (LayoutOf.DyingNext.dyingNext_spec pdn hf le_rfl) hf
-  have hmem := Memory.memory_spec pm hm hcol hcnt hpair hdrop
+  have hmem : MemoryTo Stp rt (Sr + 176) := Memory.memory_to pm hm hcol hcnt hpair hdrop
   have hfa : flushesArithStack (Sr + 176) = 2 * Sr + 2640 := by
     simp only [flushesArithStack, memoryColsStack, memoryStack, bytecodeStack, countedClosureStack, specExtendStack]
     omega
-  exact Tables.tables_spec p hm hf (hset.up hle) hc hv hres hgrow (by omega) (by omega) (by omega) pk pa pc pd pn ps
+  exact Tables.tables_to p hm hf (hset.up hle) hc hv (fun _ => hres) hgrow (by omega) (by omega) (by omega) pk pa pc
+      pd pn ps
     pfa pdn pdf pe pcm psq ppr ppa pcl pcc px p9 p5 p4 p3 pq pl (by unfold verifierKeccakFStack; omega) hfmt
     (by omega) (Hint.columnsHint_spec ph phi) (by unfold columnsHintStack; omega)
     (by unfold keccakLimbStack layoutLimbStack formAddStack; omega) le_rfl pll pid pv (Sc := 152) le_rfl (by omega)
-    (by omega) (Bytecode.bytecode_spec pbc hm hf hmul' hsq' hcol hcat hcnt hpair hdrop)
-    (MemoryCols.memoryCols_spec pmc hm hf hmem hdrop) hmem
-    (MemoryIfAny.memoryIfAny_spec pmi hm hprod hadd hcnt hpair hdrop)
+    (by omega) (Bytecode.bytecode_to pbc hm hf hmul' hsq' hcol hcat hcnt hpair hdrop)
+    (MemoryCols.memoryCols_to pmc hm hf hmem hdrop) hmem
+    (MemoryIfAny.memoryIfAny_to pmi hm hprod hadd hcnt hpair hdrop)
+
+/-- **`tables()` meets `TablesSpecI`**: `Sr` bytes of stack for the runtime's functions. -/
+theorem tablesI (P : PlacedT) (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hfree : FreeSpec rt Sr)
+    (hset : MemsetSpec Sr) (hcpy : MemcpySpec Sr) (hmov : MemmoveSpec Sr)
+    (hr : 176 ≤ Sr) (h1 : 2 * Sr + 4704 ≤ Sc) : TablesSpecI rt Sc :=
+  TablesTo.iff.mp (tablesTo P hmal hre hfree hset hcpy hmov hr h1)
 
 end
 

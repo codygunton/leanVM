@@ -53,16 +53,18 @@ theorem maxS_toNat [Kraken.Labels] (env : Env) (x y : Sym) :
     by_cases h1 : a.toNat < b.toNat <;> simp [h1, h2] <;> omega
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr H : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : Nat} {fl : List Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr H : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : Nat} {fl : List Nat}
   {fA : FormRs} {tA : Option Node} {vs : Vector FormRs 3} {tv : List (Option Node)} {m0 : MachineData}
 
+omit [TakesAlloc Stp] in
 /-- **`prod(flag, count, 1)`**, from the loop's head before flag `i` to `p1`: a record at the frame's 104. -/
-theorem cL_step (hp : Placed code k) (hprod : ProdSpec rt Sr) (hSr : Sr + 912 ≤ S)
+theorem cL_step (hp : Placed code k) (hprod : ProdTo Stp rt Sr) (hSr : Sr + 912 ≤ S)
     (h : MemoryIfAnyPre rt S H σ0 bP bL lP lL fl fA tA vs tv m0) {i : Nat} (hi : i < fl.length)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 912 S σ0 m0 cL (fun g d => Held rt σ0 m0 912 (LG m0 fl.length i)
       (rF hzI [(24, cnt (reg m0 .r8).toNat fl i)]) [] g d ∧ Occ 912 m0 24 d) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 912 S σ0 m0 p1
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 912 S σ0 m0 p1
       (fun g d => Held rt σ0 m0 912 (FG m0 fl.length i fl[i]) (rF hzI [(24, cnt (reg m0 .r8).toNat fl i),
         (104, prod fl[i] (reg m0 .r8).toNat 1)]) [] g d ∧ Occ 912 m0 24 d) g' st') st := by
   have hS : 912 ≤ S := by omega
@@ -113,11 +115,11 @@ theorem p2_step (hp : Placed code k) (h : MemoryIfAnyPre rt S H σ0 bP bL lP lL 
     {i f : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 912 S σ0 m0 p2 (fun g d => HMal rt σ0 m0 912 (FG m0 fl.length i f) (rF hzI (fsP m0 fl i f)) [] 52 16
       g d ∧ Occ 912 m0 24 d) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 912 S σ0 m0 n2
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 912 S σ0 m0 n2
       (fun g d => Held rt σ0 m0 912 (FG m0 fl.length i f) (rF hzI (fsP m0 fl i f)) [(g 52, 16)] g d ∧
         Occ 912 m0 24 d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wP2 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 52 ≠ 0 := fun h0 => by
     have := (zero_test (.var 52) hc.1).mpr h0
@@ -156,11 +158,11 @@ theorem p3_step (hp : Placed code k) (h : MemoryIfAnyPre rt S H σ0 bP bL lP lL 
     {i f : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 912 S σ0 m0 p3 (fun g d => HMal rt σ0 m0 912 (KG m0 fl.length i f) (rF hzI (fsP m0 fl i f))
       [(g 52, 16)] 53 544 g d ∧ Occ 912 m0 24 d) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 912 S σ0 m0 n3
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 912 S σ0 m0 n3
       (fun g d => Held rt σ0 m0 912 (KG m0 fl.length i f) (rF hzI (fsP m0 fl i f)) [(g 52, 16), (g 53, 544)] g d ∧
         Occ 912 m0 24 d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wP3 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 53 ≠ 0 := fun h0 => by
     have := (zero_test (.var 53) hc.1).mpr h0
@@ -272,12 +274,13 @@ theorem n3_step (hp : Placed code k) (h : MemoryIfAnyPre rt S H σ0 bP bL lP lL 
     (fun q hq => by rw [n4_bd] at hq; cases hq) (hh _ hm)
   exact .done _ ⟨_, hB⟩
 
+omit [TakesAlloc Stp] in
 /-- **The first `add`**, from `n4` to `s1`: the counter and `prod(flag, count, 1)`, at the frame's 248. -/
-theorem n4_step (hp : Placed code k) (hadd : FormAddSpec rt Sr) (hSr : formAddStack Sr + 912 ≤ S)
+theorem n4_step (hp : Placed code k) (hadd : FormAddTo Stp rt Sr) (hSr : formAddStack Sr + 912 ≤ S)
     (h : MemoryIfAnyPre rt S H σ0 bP bL lP lL fl fA tA vs tv m0) {i f : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 912 S σ0 m0 n4 (fun g d => Held rt σ0 m0 912 (LG m0 fl.length i)
       (rF hzI (fsN m0 fl i f)) [] g d ∧ Occ 912 m0 56 d) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 912 S σ0 m0 s1
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 912 S σ0 m0 s1
       (fun g d => Held rt σ0 m0 912 (LG m0 fl.length i) (rF hzI [(168, prod f (reg m0 .r8).toNat 0),
         (248, (cnt (reg m0 .r8).toNat fl i).add (prod f (reg m0 .r8).toNat 1))]) [] g d ∧ Occ 912 m0 248 d) g' st')
         st := by
@@ -300,14 +303,15 @@ theorem n4_step (hp : Placed code k) (hadd : FormAddSpec rt Sr) (hSr : formAddSt
     (fun d2 => alignI h hS (c := s1) (g := gC [] [] [] (n4.envAt k g st.data) d2) (show g 17 = _ from base17 hA) rfl
       (o := 56) (by omega))
 
+omit [TakesAlloc Stp] in
 /-- **The second `add`**, from `s1` to `s2`: `prod(flag, count, 0)` added; the counter after flag `i` at 248. -/
-theorem s1_step (hp : Placed code k) (hadd : FormAddSpec rt Sr) (hSr : formAddStack Sr + 912 ≤ S)
+theorem s1_step (hp : Placed code k) (hadd : FormAddTo Stp rt Sr) (hSr : formAddStack Sr + 912 ≤ S)
     (h : MemoryIfAnyPre rt S H σ0 bP bL lP lL fl fA tA vs tv m0) {i : Nat} (hi : i < fl.length) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtF k 912 S σ0 m0 s1 (fun g d => Held rt σ0 m0 912 (LG m0 fl.length i)
       (rF hzI [(168, prod fl[i] (reg m0 .r8).toNat 0),
         (248, (cnt (reg m0 .r8).toNat fl i).add (prod fl[i] (reg m0 .r8).toNat 1))]) [] g d ∧ Occ 912 m0 248 d) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 912 S σ0 m0 s2
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 912 S σ0 m0 s2
       (fun g d => Held rt σ0 m0 912 (LG m0 fl.length i) (rF hzI [(248, cnt (reg m0 .r8).toNat fl (i + 1))]) [] g d ∧
         Occ 912 m0 248 d) g' st') st := by
   have hS : 912 ≤ S := by omega
@@ -392,12 +396,12 @@ theorem s2_step (hp : Placed code k) (h : MemoryIfAnyPre rt S H σ0 bP bL lP lL 
     exact ⟨_, this⟩
 
 /-- **The loop**, from its head before flag `i` to `q`: the whole counter at the frame's 272. -/
-theorem loop (hp : Placed code k) (hmal : MallocSpec rt Sr) (hprod : ProdSpec rt Sr) (hadd : FormAddSpec rt Sr)
+theorem loop (hp : Placed code k) (hmal : MallocSpec rt Sr) (hprod : ProdTo Stp rt Sr) (hadd : FormAddTo Stp rt Sr)
     (hSr : formAddStack Sr + 912 ≤ S) (h : MemoryIfAnyPre rt S H σ0 bP bL lP lL fl fA tA vs tv m0) (n : Nat) :
     ∀ i, i < fl.length → fl.length - i = n → ∀ g st,
       AtF k 912 S σ0 m0 cL (fun g d => Held rt σ0 m0 912 (LG m0 fl.length i)
         (rF hzI [(24, cnt (reg m0 .r8).toNat fl i)]) [] g d ∧ Occ 912 m0 24 d) g st →
-      Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 912 S σ0 m0 q
+      Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 912 S σ0 m0 q
         (fun g d => Held rt σ0 m0 912 (fun _ => True) (rF hzI [(272, cnt (reg m0 .r8).toNat fl fl.length)]) [] g d ∧
           Occ 912 m0 272 d) g' st') st := by
   have hS : 912 ≤ S := by omega
@@ -410,11 +414,11 @@ theorem loop (hp : Placed code k) (hmal : MallocSpec rt Sr) (hprod : ProdSpec rt
     obtain h1 | ⟨g, hA⟩ := h1
     · exact .done _ (.inl h1)
     refine Eventually.bind (p1_step hp hmal hSr' h hA) fun st ⟨g, hA⟩ => ?_
-    refine Eventually.bind (p2_step hp h hS hA) fun st h1 => ?_
+    refine Eventually.bind (p2_step (Stp := Stp) hp h hS hA) fun st h1 => ?_
     obtain h1 | ⟨g, hA⟩ := h1
     · exact .done _ (.inl h1)
     refine Eventually.bind (n2_step hp hmal hSr' h (flag_word h hi).2 hA) fun st ⟨g, hA⟩ => ?_
-    refine Eventually.bind (p3_step hp h hS hA) fun st h1 => ?_
+    refine Eventually.bind (p3_step (Stp := Stp) hp h hS hA) fun st h1 => ?_
     obtain h1 | ⟨g, hA⟩ := h1
     · exact .done _ (.inl h1)
     refine Eventually.bind (n3_step hp h hS hA) fun st ⟨g, hA⟩ => ?_

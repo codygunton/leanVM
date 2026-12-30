@@ -23,7 +23,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr F : Nat} {σ0 σ1 : RtState} {m0 d1 : MachineData} {R : Rw}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr F : Nat} {σ0 σ1 : RtState} {m0 d1 : MachineData} {R : Rw}
   {Br : List (BitVec 64 × Nat)}
 
 /-- What the callee writes besides the runtime's memory and its stack: the `Flushes`, its buffers, the forms
@@ -119,9 +120,10 @@ theorem rows_tail (hO : R.Ok σ0 S m0) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F �
       srcB := fun x hx i hi => ((hnb x hx).2.2 i hi).1.imp_left .inl
       p := hX' _ hag hfrm }⟩
 
+omit [TakesAlloc Stp] in
 /-- **A method's call that appends the two rows**, from a cut `A` that holds the frame alone to `B`. -/
 theorem tail_rows {l : Label} {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop}
-    (hspec : SpecOrStop (Kraken.label! l) Pc Qc) (hO : R.Ok σ0 S m0) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S)
+    (hspec : CallTo Stp (Kraken.label! l) Pc Qc) (hO : R.Ok σ0 S m0) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S)
     {A B : Cut2} (hAc : FrameCut F A) (hBc : FrameCut F B) {p : Nat} (hBp : B.rs.length ≤ p)
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) A P0 g st (rtRel σ0.own)) {Sy : SState} {st1 : MachineState}
@@ -133,14 +135,14 @@ theorem tail_rows {l : Label} {Pc : MachineData → Prop} {Qc : MachineData → 
     (hpost : ∀ d2, Qc st1.data d2 → RowsPost rt Sr σ1 R.a R.bP R.bL R.lP R.lL R.push R.pull R.gone st1.data d2)
     {X' : MachineData → Prop} (hX' : ∀ d2 : MachineData, Agree st1.data.dmem d2.dmem Br →
       Same st1.data.dmem d2.dmem (frB F m0) (frB F m0) (F + 8) → X' d2) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨
       ∃ g', AtTail k F S σ0 m0 R B (TailP rt σ0 m0 R Br X') g' st2) st1 := by
   have hP := hO.pre0 hC
   have hAx := at_tail hP hO hC hAc hA
   have hCx := hO.ctx hC
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hk : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
-  refine Eventually.mono (At2.callS (Stp := AtStop) hAx hm hpc hspec hpre rfl (σ := [])
+  refine Eventually.mono (At2.callS (Stp := Stp) hAx hm hpc hspec hpre rfl (σ := [])
     (res := []) (resM := []) (p := p) (lim := [(0, 0, F)]) (clim := []) (cp := []) (H' := Hp (R.X σ0) m0)
     (P' := TailP rt σ0 m0 R Br X') hok
     (Rc := fun a => σ1.own a ∨ scratch st1.data Sr a ∨ RowsG R a ∨ (st1.data.dmem.get? a).isNone) ?_)

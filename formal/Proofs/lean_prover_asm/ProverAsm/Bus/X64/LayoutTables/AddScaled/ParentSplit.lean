@@ -76,7 +76,8 @@ end
 def SpG (j : Nat) : Prop := UpG j ∨ (100 ≤ j ∧ j ≤ 111) ∨ j = 130 ∨ j = 132 ∨ j = 133
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData}
 
 /-- **`insP` in the climb with blocks handed out**: its blocks and those apart, the world's; the right half in
@@ -147,7 +148,8 @@ theorem low8_trunc32 (x : BitVec 64) : low .W8 (UnOp.apply .trunc .W32 x) = low 
   omega
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData}
 
 /-- **The split's blocks off the stack and the new node**: a byte of the parent with `l` at its edge, or of `r`. -/
@@ -217,20 +219,21 @@ abbrev σUs3 : List (Nat × Sym) :=
 abbrev limUs2 : List (Nat × Nat × Nat) := [(0, 48, 56), (0, 176, 184), (0, 152, 156)]
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData} {g' : Nat → BitVec 64} {st : MachineState}
 
 /-- **After `malloc(640)` for the full parent's right half**: null stops at `handle_alloc_error`; else `us2`, the
 parent and the new node regions. -/
 theorem us1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us1 (PUs1 rt S σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us2 (PUn rt S σ0 m0 f g tf tg) g'' st'
           (rtRel σ0.own) ∧
         μ (.us 2) g'' < μ (.us 1) g') st := by
   have hc : Std0 us1 = true := by decide +kernel
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wUs1 ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
     fun st' ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
   have h130 : g' 130 ≠ 0 := fun h0 => by have := (zero_test (.var 130) hcd.1).mpr h0; cases this
   obtain ⟨-, p, i, cx, l, kup, r, hU, g100, g101, g102, hK, hlen, g111, hSI⟩ := hA.p.resolve_left h130
@@ -281,11 +284,12 @@ theorem us1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
   · rw [hg]
     exact ⟨h130, p, i, cx, l, kup, r, hU', g100, g101, g102, hK, hlen, g111, hSI⟩
 
-/-- **The new node's header** (`us2`): no parent, the length `10 - mid`; the middle key's words read. A failed
-length check panics. -/
+omit [TakesAlloc Stp] in
+/-- **The new node's header** (`us2`): no parent, the length `10 - mid`; the middle key's words read. The
+length check holds. -/
 theorem us2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us2 (PUn rt S σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us3
         (PSp rt S σ0 m0 f g tf tg false CHead) g'' st' (rtRel σ0.own) ∧ μ (.us 3) g'' < μ (.us 2) g') st := by
   have hC := ctx hpre hS
@@ -294,9 +298,6 @@ theorem us2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
   obtain ⟨hie, hel, -⟩ := up_head hU
   have hn := up_parent hpre hS hU
   obtain ⟨σ, bl, hWM, hk0, hpb, hbb, hap, hnwp, hnwb, -⟩ := split_pb hpre hU
-  refine At2.walk hp hA (cuts := cuts) (jt := jt) wUs2 ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
-    fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   set env := us2.envAt k g' st.data with henv
   have e6 : env.regions[6]? = some (g' 100, 640) := rfl
   have e7 : env.regions[7]? = some (g' 130, 640) := rfl
@@ -326,6 +327,14 @@ theorem us2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
     show (BinOp.apply .add .W64 (g' 133) (BinOp.apply .mul .W64 (g' 133) (BitVec.ofNat 64 2))).toNat = _
     rw [triple_toNat (by omega), g133]
   have hlh := len_half (x := g' 133) (by omega) (by omega)
+  refine At2.walk hp hA (cuts := cuts) (jt := jt) wUs2 ⟨rfl, trivial, trivial⟩ ?_
+  refine ⟨fun st' ⟨_, hc1, _⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  · -- the upper half's length, checked against `12`: at most `6`
+    refine absurd ?_ (not_ult_lit hc1.1)
+    show (BinOp.apply .add .W64 (UnOp.apply (.zext .W16) .W32 (env.load 6 538 2))
+      (UnOp.apply .not .W64 (g' 133))).toNat < (BitVec.ofNat 64 12).toNat
+    rw [hl11, hlh.1]
+    exact Nat.lt_of_le_of_lt (Nat.sub_le _ _) (by decide)
   have g136 : (gOf σUs3 env 136).toNat = 10 - mid := by
     show (BinOp.apply .add .W64 (UnOp.apply (.zext .W16) .W32 (env.load 6 538 2))
       (UnOp.apply .not .W64 (g' 133))).toNat = _

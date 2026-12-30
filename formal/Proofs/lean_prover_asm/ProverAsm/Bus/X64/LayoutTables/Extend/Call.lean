@@ -35,7 +35,8 @@ theorem load_usize [Kraken.Labels] {env : Env} {r o v : Nat}
   exact word_of_usizeAt hu
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S S' Sr H : Nat} {σ0 : RtState} {b : Buf} {l : Nat} {fs : List FormRs}
+variable [Host] {W : Prop} {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S S' Sr H : Nat} {σ0 : RtState} {b : Buf} {l : Nat} {fs : List FormRs}
   {ts : List (Option Node)} {hs : List Nat} {m0 : MachineData}
 
 /-- **A byte a callee leaves alone**: none of the runtime's, off the stack, not in the callee's range `G` (on the
@@ -57,7 +58,8 @@ unmapped memory; the buffer and the earlier clones' bytes as before the call. -/
 theorem heap_after (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0)
     (hSr : S' + 96 ≤ S) {d1 d2 : MachineData} (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 96)
     (hk0 : KeptRel (rtRel (σX σ0 b).own) m0.dmem d1.dmem) {σ σ' : RtState} {b' : Buf} {ts' : List (Option Node)}
-    (hrt : RtOk rt (σX σ0 b) m0 σ d1) (hv : VecHdrAt d1.dmem (reg m0 .rdi) b' l) (hroom : l + fs.length ≤ b'.cap)
+    (hrt : RtOk rt (σX σ0 b) m0 σ d1) (hv : VecHdrAt d1.dmem (reg m0 .rdi) b' l)
+        (hroom : l + fs.length ≤ b'.cap ∧ (W ∨ b' = b))
     (hsz : 24 * b'.cap < 2 ^ 63) (hby : BytesAt d1.dmem b'.ptr (bytesOf m0.dmem b.ptr (24 * l)))
     (hsw : ∃ rest, σ0.live.Perm (b.block 24 ++ rest) ∧
       σ.live.Perm (b'.block 24 ++ ts'.flatMap formBlocks ++ rest))
@@ -67,7 +69,7 @@ theorem heap_after (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S
     (hh : HoleKept d1 d2)
     (hG : ∀ a, G a → scratchRet m0 S a) (hown : ∀ p, σ'.own p → σ.own p ∨ (d1.dmem.get? p).isNone)
     {n' : Node} {bs : List (BitVec 64 × Nat)} (hnew : NewBlocks S' σ σ' d1 d2 bs) (hbs : bs.Perm n'.blocks) :
-    Heap rt σ0 b l fs m0 b' (ts' ++ [some n']) d2 ∧
+    Heap W rt σ0 b l fs m0 b' (ts' ++ [some n']) d2 ∧
       ∀ a, InRegions (b'.block 24 ++ ts'.flatMap formBlocks) a → d2.dmem.get? a = d1.dmem.get? a := by
   have hvm : ∀ i < 24, d2.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i) = d1.dmem.get?
       (reg m0 .rdi + BitVec.ofNat 64 i) :=
@@ -186,12 +188,40 @@ theorem clone_pre (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S 
     · have := (List.pairwise_flatMap.mp (List.pairwise_append.mp (pre_blks_pw h)).2.1).1 _ (List.getElem_mem hi')
       rwa [hts] at this
 
+/-- **A nonempty form's root is not null**: region 2's word 0 at a loop cut is a live block's address. -/
+theorem src_root (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0)
+    {i : Nat} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head P g st (rtRel (σX σ0 b).own))
+    (hi : i < fs.length) (h31 : g 31 = BitVec.ofNat 64 (24 * i)) (hne : fs[i].terms ≠ []) :
+    (head.envAt k g st.data).load 2 0 8 ≠ 0 := by
+  obtain ⟨-, hi', hf⟩ := src_form (Sy := head.S) (st' := st) (lim := []) h hC hA hA.m rfl rfl hi h31
+  have hb : (head.envAt k g st.data).base 2 = g 30 := Env.base_eq (n := 24) rfl
+  cases ht : ts[i] with
+  | none =>
+    rw [ht] at hf
+    exact absurd hf.2.2 hne
+  | some n =>
+    rw [ht] at hf
+    obtain ⟨-, h0, -⟩ := hf
+    obtain ⟨root, hroot, hadd⟩ : ∃ x ∈ n.blocks, x.1 = n.addr := by
+      cases n
+      exact ⟨_, by rw [Node.blocks]; exact List.mem_cons_self .., rfl⟩
+    have hl := (pre_blk h (x := root) (List.mem_append_right _
+      (List.mem_flatMap.mpr ⟨_, List.getElem_mem hi', by rw [ht]; exact hroot⟩))).1
+    have hnz := ((pre_rt h).2.2.1.2.2 _ hl).2.2.1
+    rw [load_usize (v := n.addr.toNat) (by
+      rw [hb, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
+      exact h0), BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    rw [← hadd]
+    exact hnz
+
+omit [TakesAlloc Stp] in
 /-- **Form `i`'s clone**: from `head`, a nonempty form's `clone_subtree` (RDI the frame's offset 24, RSI the root,
 RDX the height), back at `cl` with the copy among the heap's trees and its words on the frame; or a stop. -/
-theorem clone_call (hcl : Clone.CloneSubtreeSpec rt Sr) (hS : specExtendStack Sr H ≤ S)
+theorem clone_call (hcl : Clone.CloneSubtreeTo Stp rt Sr) (hS : specExtendStack Sr H ≤ S)
     (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0) {i : Nat}
     {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP rt σ0 b l fs m0 i) g st
+    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP W rt σ0 b l fs m0 i) g st
         (rtRel (σX σ0 b).own))
     {Sy : SState} (hm : Match (head.envAt k g st.data) Sy st1.data)
     (hpc : Stop.Ok (head.envAt k g st.data) k st1 (.call Clone.cloneSubtreeLabel 51))
@@ -201,9 +231,9 @@ theorem clone_call (hcl : Clone.CloneSubtreeSpec rt Sr) (hS : specExtendStack Sr
     (hsi : Sy.reg .rsi = some (.load 2 0 8)) (hdx : Sy.reg .rdx = some (.load 2 8 8))
     (hne : ∀ hi : i < fs.length, fs[i].terms ≠ []) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g', At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) cl (ClP rt σ0 b l fs m0 i) g' st2
+      (∃ g', At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) cl (ClP W rt σ0 b l fs m0 i) g' st2
           (rtRel (σX σ0 b).own)) ∨
-        AtStop st2) st1 := by
+        Stp st2) st1 := by
   obtain ⟨hS0, hS1⟩ := hC.stack
   have hS96 : Clone.cloneStack Sr H + 96 ≤ S := by unfold specExtendStack at hS; unfold Clone.cloneStack; omega
   have hlo := rsp_sub (x := rspOf m0) (n := 96) (by omega)
@@ -280,7 +310,7 @@ theorem clone_call (hcl : Clone.CloneSubtreeSpec rt Sr) (hS : specExtendStack Sr
     rw [hrdi, inRange_iff (by rw [h24]; omega), h24] at ha
     exact ⟨frame_stack hC (by omega) (by omega), (0, 24, 48), List.mem_singleton_self _, _, _, hfr0,
       by simp only [hlo]; omega, by simp only [hlo]; omega⟩
-  refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc
+  refine Eventually.mono (At2.callS (Stp := Stp) hA hm hpc
     (hcl (Clone.cloneStack Sr H) σ hh none n (by unfold Clone.cloneStack; omega)) hpre rfl (σ := []) (res := [])
     (resM := resW) (p := 4) (lim := [(0, 0, 8)]) (clim := [(0, 24, 48)]) (cp := []) hok
     (Rc := fun a => σ.own a ∨ scratch st1.data (Clone.cloneStack Sr H) a ∨ (st1.data.dmem.get? a).isNone)

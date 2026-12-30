@@ -93,7 +93,8 @@ theorem mem_args (hR : RtPre rt S σ0 m0) {a pA pV : BitVec 64} (hS : SelfAt σ0
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr F N H : Nat} {σ0 : RtState} {m0 : MachineData} {R : Rw}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr F N H : Nat} {σ0 : RtState} {m0 : MachineData} {R : Rw}
   {pA pV : BitVec 64} {fA f0 : FormRs} {tA t0 : Option Node} {vs : Vector FormRs 3} {tv : List (Option Node)}
 
 /-- The last record's height `0`, after a leaf. -/
@@ -104,10 +105,12 @@ theorem counter_height {P : (Nat → BitVec 64) → Prop} {rk : GRecs} {oc : Nat
   obtain ⟨-, -, -, σ, s, -, -, -, hat⟩ := h
   exact (gat_last hat).2.2.1 hz
 
+omit [TakesAlloc Stp] in
 /-- **`pair` in `memory` and `memory_if_any`**: the records are `constant(SEP_MEM)` at the frame's `op` and the two
 rows; the address's copy, whose words the cut knows, follows the constant. The method then owns the prefix's two
 trees. -/
-theorem mem_pair (hpair : PairSpec rt Sr) (h : MemArgs S H σ0 pA pV fA tA vs tv m0) (hO : R.Ok σ0 S m0)
+theorem mem_pair (hpair : PairTo Stp rt Sr) (hfew : Few Stp R.lP R.lL)
+    (h : MemArgs S H σ0 pA pV fA tA vs tv m0) (hO : R.Ok σ0 S m0)
     (hgone : R.gone = formBlocks tA) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) {A B : Cut2} (hAc : FrameCut F A)
     (hBc : FrameCut F B) {p : Nat} (hBp : B.rs.length ≤ p) (hd : DirtyOk F A = true)
     {hz : List Nat} {oP oL op : Nat} {g : Nat → BitVec 64}
@@ -125,7 +128,7 @@ theorem mem_pair (hpair : PairSpec rt Sr) (h : MemArgs S H σ0 pA pV fA tA vs tv
     (hwo : WriteOk 2 [] A [(0, 0, F)] = true) (hlo : LimOk A [(0, 0, F)] = true)
     (hun : (([(op, 24), (oP, 24), (oL, 24)] : List (Nat × Nat)).all fun q => untouched Sy 0 q.1 q.2) = true)
     (hwd : (addrWr (op + 24)).all (hasWord A Sy) = true) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ t0 g', AtTail k F S σ0 m0 R B (TailP rt σ0 m0 R
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ t0 g', AtTail k F S σ0 m0 R B (TailP rt σ0 m0 R
       ([t0, tA].flatMap formBlocks) fun d => FormSliceAt d.dmem (frB F m0 + BitVec.ofNat 64 op) [f0, fA] [t0, tA])
         g' st2) st1 := by
   have hstd : RegsOk F 2 σ0 S m0 A g := (hAc.std hA fun i hi => by
@@ -188,7 +191,7 @@ theorem mem_pair (hpair : PairSpec rt Sr) (h : MemArgs S H σ0 pA pV fA tA vs tv
       exact FormAt.move (by simpa [off] using hf0) (hs 0 (by omega)) (hag.mono fun x hx => List.mem_append_left _ hx)
     | 1, _ =>
       exact haddr.move (hs 24 (by omega)) (hag.mono fun x hx => List.mem_append_right _ (by rw [hgone]; exact hx))
-  refine Eventually.mono (tail_pair hpair (hO.pre0 hC) hO hC hSr hAc hBc hBp hA hm hpc hok hcv hw hwp
+  refine Eventually.mono (tail_pair hpair hfew (hO.pre0 hC) hO hC hSr hAc hBc hBp hA hm hpc hok hcv hw hwp
     ((hr .rsp 0 hrsp).trans (BitVec.add_zero _)) hrdi (hr .rsi oP hrsi) (hr .rdx oL hrdx) hdf hrt hperm hnb hfP hfL hkm
     hX) fun st2 h => h.imp_right fun ⟨g', h⟩ => ⟨t0, g', ?_⟩
   have e : formBlocks t0 ++ R.gone = [t0, tA].flatMap formBlocks := by rw [hgone]; simp

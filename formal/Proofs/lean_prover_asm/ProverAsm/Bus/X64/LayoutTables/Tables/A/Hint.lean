@@ -38,8 +38,10 @@ theorem iterW_get : ∀ i (h : i < 16), iterW[i]'(by simp [iterW]; omega) =
   decide +kernel
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
 
+omit [TakesAlloc Stp] in
 /-- **A call of the chain's `size_hint`** from a cut `A` of A to `B`: `a_call` with the result's words a record. -/
 theorem a_hint (hhint : ColumnsHintSpec) (hSh : columnsHintStack + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAr : A.rs.take 10 = rsGb false) {p : Nat}
@@ -62,7 +64,7 @@ theorem a_hint (hhint : ColumnsHintSpec) (hSh : columnsHintStack + 2064 ≤ S) (
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46) → gC σs [] [] (A.envAt k g st.data) d2 j = g j :=
       by exact fun _ _ _ => rfl) :
     Eventually (step1 Host.exe)
-      (fun st2 => AtStop st2 ∨ ∃ g', AtT k S σ0 m0 B
+      (fun st2 => Stp st2 ∨ ∃ g', AtT k S σ0 m0 B
         (fun g' d => AFacts rt σ0 m0 { r with ws := r.ws ++ hintWs } pad g' d ∧ Q g') g' st2) st1 := by
   have hS : 2064 ≤ S := by unfold columnsHintStack at hSh; omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre

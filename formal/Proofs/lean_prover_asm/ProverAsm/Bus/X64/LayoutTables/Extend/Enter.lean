@@ -49,7 +49,8 @@ theorem room_iff [Kraken.Labels] {env : Env} {bb : Bool} {c l n : Nat} (hl : l �
   omega
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr H : Nat} {σ0 : RtState} {b : Buf} {l : Nat} {fs : List FormRs}
+variable [Host] {W : Prop} {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr H : Nat} {σ0 : RtState} {b : Buf} {l : Nat} {fs : List FormRs}
   {ts : List (Option Node)} {hs : List Nat} {m0 : MachineData}
   {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
   {Sy : SState} {lim : List (Nat × Nat × Nat)}
@@ -86,8 +87,8 @@ theorem start_head (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S
     (hl : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 104)) = true)
     (hcov : (A.dirty ++ lim).all (covered (σ0Head e34) [] A head) = true)
     (h34 : e34.eval (A.envAt k g st.data) = BitVec.ofNat 64 fs.length) (hne : fs ≠ []) {b' : Buf}
-    (hH : Heap rt σ0 b l fs m0 b' [] st.data) :
-    At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP rt σ0 b l fs m0 0)
+    (hH : Heap W rt σ0 b l fs m0 b' [] st.data) :
+    At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP W rt σ0 b l fs m0 0)
       (gOf (σ0Head e34) (A.envAt k g st.data)) st' (rtRel (σX σ0 b).own) := by
   obtain ⟨σ, -, hv, hroom, hsz, -, -, -, -, -⟩ := id hH
   obtain ⟨-, h8, h16⟩ := vec_loads hA hAs hv
@@ -122,8 +123,8 @@ theorem start_done (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S
     (hpc : st'.pc = Host.addrOf (k + done.i)) (hok : edgeOk2 [(33, .load 1 16 8)] A done 2 Sy lim = true)
     (hl : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 104)) = true)
     (hcov : (A.dirty ++ lim).all (covered [(33, .load 1 16 8)] [] A done) = true) (hnil : fs = []) {b' : Buf}
-    (hH : Heap rt σ0 b l fs m0 b' [] st.data) :
-    At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP rt σ0 b l fs m0)
+    (hH : Heap W rt σ0 b l fs m0 b' [] st.data) :
+    At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP W rt σ0 b l fs m0)
       (gOf [(33, .load 1 16 8)] (A.envAt k g st.data)) st' (rtRel (σX σ0 b).own) := by
   obtain ⟨σ, -, hv, -, -, -, -, -, -, -⟩ := id hH
   obtain ⟨-, -, h16⟩ := vec_loads hA hAs hv
@@ -147,16 +148,18 @@ theorem start_done (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S
 
 sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
 
+omit [TakesAlloc Stp] in
 /-- **From the entry**: an empty slice to `done`; the `n` forms fitting to `head` with the old buffer; otherwise
-`do_reserve_and_handle` to `res`, or a stop. -/
-theorem entry_step (hp : Placed code k) (hres : VerifierReserveSpec rt Sr 24) (hSr : Sr + 96 ≤ S)
-    (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨
-      (∃ g, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) res (ResP rt σ0 b l fs m0) g st
+`do_reserve_and_handle` to `res`, or a stop. Only `Wide Stp` allows a `Vec` without room. -/
+theorem entry_step (hp : Placed code k) (hres : Wide Stp → VerifierReserveSpec rt Sr 24) (hSr : Sr + 96 ≤ S)
+    (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0)
+    (hfit : Wide Stp ∨ l + fs.length ≤ b.cap) :
+    Eventually (step1 Host.exe) (fun st => Stp st ∨
+      (∃ g, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) res (ResP (Wide Stp) rt σ0 b l fs m0) g st
           (rtRel (σX σ0 b).own)) ∨
-      (∃ g, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP rt σ0 b l fs m0 0) g st
+      (∃ g, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP (Wide Stp) rt σ0 b l fs m0 0) g st
           (rtRel (σX σ0 b).own)) ∨
-      ∃ g, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP rt σ0 b l fs m0) g st
+      ∃ g, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP (Wide Stp) rt σ0 b l fs m0) g st
           (rtRel (σX σ0 b).own))
       ⟨m0, Host.addrOf k⟩ := by
   have hA := (entry_at (k := k) h hC).toRel (rel := rtRel (σX σ0 b).own)
@@ -176,6 +179,7 @@ theorem entry_step (hp : Placed code k) (hres : VerifierReserveSpec rt Sr 24) (h
   refine ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- fewer than `n` free: `do_reserve_and_handle`
     have hlt : b.cap < l + fs.length := (room_iff hv.2.2.2.1 hcn (by omega) h0 h16 hN hc.1).mp rfl
+    have hwide : Wide Stp := hfit.resolve_right (by omega)
     have hok : callOk2 [(34, nS)] [] [] entry res 2 wEntry.S0 [(0, 0, 96)] [(1, 0, 16)] [] = true := by
       decide +kernel
     have hw := callOk2_within hok
@@ -208,10 +212,11 @@ theorem entry_step (hp : Placed code k) (hres : VerifierReserveSpec rt Sr 24) (h
         cases hb
     have hpre := reserve_pre h hC hSr hrsp hk1 ((df_leaf hm).trans h.2.1) hrt1
       (fun i hi => hsame _ (vec_mine h hi).2.2.1) hrdi hrsi hrcx
-    refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc (hres σ0 (hdr b)) hpre rfl (σ := [(34, nS)])
+    refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc (hres hwide σ0 (hdr b)) hpre rfl (σ := [(34, nS)])
       (res := []) (resM := []) (p := 2) (lim := [(0, 0, 96)]) (clim := [(1, 0, 16)]) (cp := []) hok
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ InRegions (b.block 24) a ∨
-        (st1.data.dmem.get? a).isNone) fun st2 hQ => ?_) fun st2 h => h.elim (fun h => .inr (.inl ⟨_, h⟩)) .inl
+        (st1.data.dmem.get? a).isNone) fun st2 hQ => ?_) fun st2 h => h.elim (fun h => .inr (.inl ⟨_, h⟩))
+        fun h => .inl (hwide _ h)
     obtain ⟨σ', h', hrp, -, -, -, -, -, -, -, -, -, -, -, hdf2⟩ := id hQ
     rw [Pair.hdr_block b hcn] at hrp
     refine ⟨reserve_eff h hC hSr hrsp hk1 hrdi hrp, nofun, fresh2_none (by decide), (fun q hq => by cases hq),
@@ -219,7 +224,7 @@ theorem entry_step (hp : Placed code k) (hres : VerifierReserveSpec rt Sr 24) (h
       (fun a ha => ha.elim (fun ha => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) (by decide +kernel) ha))
         (fun ha => .inr (.inl ha))),
       hdf2, hN, ?_⟩
-    exact reserve_heap h hC hSr hrsp hk1 hrt1.hole
+    exact reserve_heap hwide h hC hSr hrsp hk1 hrt1.hole
       (fun a ha => hsame a (ha.elim (fun hv' => by
         obtain ⟨hnw, -, -, -⟩ := pre_rs h (r := (reg m0 .rdi, 24)) (List.mem_cons_self ..)
         have hnw' : (reg m0 .rdi).toNat + 24 ≤ 2 ^ 64 := hnw
@@ -256,12 +261,12 @@ sym_walk wRes := run code (jumpTable code) cuts res.i res.S
 /-- **After `do_reserve_and_handle`**: to `head`, or to `done` for an empty slice. -/
 theorem res_step (hp : Placed code k) (h : SpecExtendPre rt S H σ0 b l fs ts hs m0)
     (hC : Ctx 96 S [] (σX σ0 b) m0)
-    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) res (ResP rt σ0 b l fs m0) g st
+    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) res (ResP W rt σ0 b l fs m0) g st
         (rtRel (σX σ0 b).own)) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP rt σ0 b l fs m0 0) g st
+      (∃ g, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP W rt σ0 b l fs m0 0) g st
           (rtRel (σX σ0 b).own)) ∨
-      ∃ g, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP rt σ0 b l fs m0) g st
+      ∃ g, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP W rt σ0 b l fs m0) g st
           (rtRel (σX σ0 b).own)) st := by
   have hAs : Std res = true := by decide
   obtain ⟨hdf, h34, b', hH⟩ := hA.p

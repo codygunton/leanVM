@@ -41,7 +41,8 @@ theorem slotLimb_term (c : Nat) (h : 81 ≤ c) : FormRs.term [81, c] (eNew 1 0 0
   simp only [prod, Nat.min_comm, Nat.max_comm]
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **A cut's RAX and RDX restated**: the ghosts `ja` and `jd` there, as expressions of the same values. -/
 theorem AtT.relit2 {i ret : Nat} {rest : List (Reg64 × Sym)} {w : List Write} {bl : List (Nat × Nat)} {buf : Bool}
@@ -223,7 +224,7 @@ theorem f_blkH (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 �
     {cs : List Nat} {c1 c2 : List (SBool × Bool)} {S1 Sy : SState} {l : Label} {j sz : Nat}
     (hw : run code jt cs iA (cutG iA regsA wA bl retA buf labs).S = some [⟨c1, S1, .call l retA⟩,
       ⟨(SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0), false) :: c2, Sy, .at B.i⟩])
-    (hl : l ∈ stopEntries) (hA0 : Std0 (cutG iA regsA wA bl retA buf labs) = true) (hB0 : Std0 B = true)
+    (hl : StopLeaf Stp l S1) (hA0 : Std0 (cutG iA regsA wA bl retA buf labs) = true) (hB0 : Std0 B = true)
     (hbn : BornG (cutG iA regsA wA bl retA buf labs) = true)
     (hBr : B.rs = (cutG iA regsA wA bl retA buf labs).rs ++ [(j, sz)])
     (hBborn : (cutG iA regsA wA bl retA buf labs).rs.length ∈ B.born) (hBal : B.aliases = [])
@@ -236,10 +237,10 @@ theorem f_blkH (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 �
     {st : MachineState}
     (hA : AtT k S σ0 m0 (cutG iA regsA wA bl retA buf labs) (FM rt σ0 m0 r0 fs (hid ++ bl) j sz Q c) g st)
     (hbuf : r0.buf = buf := by rfl) (hAl : LabsOk (cutG iA regsA wA bl retA buf labs) = true := by rfl) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
       (FS rt σ0 m0 r0 fs (hid ++ (bl ++ [(j, sz)])) Q c) g' st') st := by
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, hl, h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_leaf hm hl)),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g j ≠ 0 := fun h0 => by
     have := (zero_test (.var j) hc.1).mpr h0
@@ -471,8 +472,9 @@ theorem f_moveL (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 
     (cutG_born (fun h => by simp [GRecs.rb, hbuf, h]) fun x hx => List.mem_append_left _ hx) hm hpc hok hcv
     ⟨hF, hA.p.2⟩
 
+omit [TakesAlloc Stp] in
 /-- **`f_memL`, the values' height words any expressions** at most `1`. -/
-theorem f_memS (hp : Placed code k) (hmem : MemorySpec rt Sr) (hSr : memoryStack Sr 1 + 2064 ≤ S)
+theorem f_memS (hp : Placed code k) (hmem : MemoryTo Stp rt Sr) (hSr : memoryStack Sr 1 + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0)
     {c iA retA : Nat} {regsA : List (Reg64 × Sym)} {wA : List Write} {B : Cut2}
     {cs : List Nat} {cnd : List (SBool × Bool)} {Sy : SState} {g : Nat → BitVec 64} {st : MachineState}
@@ -507,8 +509,9 @@ theorem f_memS (hp : Placed code k) (hmem : MemorySpec rt Sr) (hSr : memoryStack
       (s2.eval ((cutB iA regsA wA [] retA).envAt k g st.data)).toNat ≤ 1)
     (hA : AtT k S σ0 m0 (cutB iA regsA wA [] retA) (FS rt σ0 m0 r0 (memVals ov vs ++ [(oa, fA)]) [] Q c) g st)
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + c)) →
-      gC [] [] [] ((cutB iA regsA wA [] retA).envAt k g st.data) d2 j = g j) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 B
+      gC [] [] [] ((cutB iA regsA wA [] retA).envAt k g st.data) d2 j = g j)
+    (hfew : Few Stp f.push.length f.pull.length := by exact .inr (by decide +kernel)) :
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
       (GFacts rt σ0 m0 c { r0 with fl := some (f.memory fA cnt vs), fs := memVals ov vs } []) g' st') st := by
   have hS : 2064 ≤ S := le_trans (Nat.le_add_left _ _) hSr
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨by subst hret; rfl, trivial⟩
@@ -549,7 +552,7 @@ theorem f_memS (hp : Placed code k) (hmem : MemorySpec rt Sr) (hSr : memoryStack
     · exact ⟨_, u3, show (BitVec.ofNat 64 0).toNat ≤ 1 by decide⟩
   have hrdx' : (reg st1.data .rdx).toNat = cnt :=
       by rw [show reg st1.data .rdx = _ from hm.regs .rdx _ hrdx]; exact hcnt
-  exact g_memoryL (r0 := r0) (vs := vs) (ov := ov) (oa := oa) (p := 50) hmem hSr hpre hA0 hB0 cutG_take10
+  exact g_memoryL (hfew := hfew) (r0 := r0) (vs := vs) (ov := ov) (oa := oa) (p := 50) hmem hSr hpre hA0 hB0 cutG_take10
     (by decide) hBr hAl hBal hBb hbn (fun j hj => by
       have h : (cutB iA regsA wA [] retA).born =
           6 :: ([] : List (Nat × Nat)).zipIdx.map fun (_, j) => 10 + labsB.length + j := cutG_born_eq

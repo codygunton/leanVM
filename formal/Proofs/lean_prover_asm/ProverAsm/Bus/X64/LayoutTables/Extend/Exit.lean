@@ -28,7 +28,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr H : Nat} {σ0 : RtState} {b : Buf} {l : Nat} {fs : List FormRs}
+variable [Host] {W : Prop} {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr H : Nat} {σ0 : RtState} {b : Buf} {l : Nat} {fs : List FormRs}
   {ts : List (Option Node)} {hs : List Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **A block handed out during the call**, as `SpecExtendPost` has it: out of the runtime's memory, unmapped
@@ -68,10 +69,11 @@ sym_walk wDone := run code (jumpTable code) cuts done.i done.S
 /-- **The return** from `done`: `SpecExtendPost`. -/
 theorem done_step (hp : Placed code k) (h : SpecExtendPre rt S H σ0 b l fs ts hs m0)
     (hC : Ctx 96 S [] (σX σ0 b) m0)
-    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP rt σ0 b l fs m0) g st
+    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP W rt σ0 b l fs m0) g st
         (rtRel (σX σ0 b).own)) :
     Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
-      SpecExtendPost rt S σ0 b l fs m0 st'.data) st := by
+      SpecExtendPost rt S σ0 b l fs m0 st'.data ∧
+        (W ∨ UsizeAt st'.data.dmem (reg m0 .rdi) b.cap)) st := by
   have hc : Std done = true := by decide
   have hstd := std_cut h hA hc nofun
   obtain ⟨-, h5, -, -⟩ := base0 hA
@@ -123,7 +125,7 @@ theorem done_step (hp : Placed code k) (h : SpecExtendPre rt S H σ0 b l fs ts h
       Nat.mod_eq_of_lt (by omega)] at this
   have hv' : VecHdrAt st'.data.dmem (reg m0 .rdi) b' (l + fs.length) :=
     ⟨UsizeAt.move hv.1 (hsame16.head (by omega)), UsizeAt.move hv.2.1 (hsame16.sub (k := 8) (by omega)),
-      hlen, hroom, hv.2.2.2.2.1, hv.2.2.2.2.2.1, hv.2.2.2.2.2.2⟩
+      hlen, hroom.1, hv.2.2.2.2.1, hv.2.2.2.2.2.1, hv.2.2.2.2.2.2⟩
   -- the frame
   have hframe := exit_frame hC hA hstd (R := InRange (reg m0 .rdi) 24) (fun i hi bb n hb j hj => by
       simp only [List.mem_singleton] at hi
@@ -140,13 +142,15 @@ theorem done_step (hp : Placed code k) (h : SpecExtendPre rt S H σ0 b l fs ts h
       exact hbuf _ (by omega)
     · obtain ⟨x, hx, u, hu, rfl⟩ := InRegions.cases hp
       exact hso _ (hoff x (List.mem_append_right _ (List.mem_flatMap.mpr ⟨_, List.getElem_mem hi', hx⟩)) u hu)
-  refine .done _ ⟨e1, e2, σ, b', ts',
+  refine .done _ ⟨e1, e2, ⟨σ, b', ts',
       ⟨rtPostFree_saved (σ := σ0) (G := InRegions (b.block 24)) e3 fun _ h => h, hrt'.1.1, hrt'.1.2.1,
           hframe.mono fun a ha => ?_, fun a ho => ?_,
-      hrt'.1.2.2, hrt'.threads⟩, hv', hsz, BytesAt.move hby fun i hi => ?_, hsl', hts_post hsl' hth, fun x hx => ?_,
+      hrt'.1.2.2, hrt'.threads⟩, hv', hsz, BytesAt.move hby fun i hi => ?_, hsl', hts_post hsl' hth, fun x
+          hx => ?_,
           hsw,
     .inr fun x hx => handed_x hC (hnb x (List.mem_append_left _ hx)) hk,
-    fun x hx => handed_x hC (hnb x (List.mem_append_right _ hx)) hk, hpw, hno, (df_leaf hm).trans hdf, hrt'.hole⟩
+    fun x hx => handed_x hC (hnb x (List.mem_append_right _ hx)) hk, hpw, hno, (df_leaf hm).trans hdf, hrt'.hole⟩,
+    hroom.2.imp_right fun e : b' = b => e ▸ hv'.1⟩
   · rcases ha with (ha | ha) | ha | ha | ha | ha
     · exact .inl ha
     · exact .inr (.inr (.inl (.inr ha)))
@@ -164,27 +168,31 @@ theorem done_step (hp : Placed code k) (h : SpecExtendPre rt S H σ0 b l fs ts h
     exact ⟨hP.mem_iff.mpr (List.mem_append_left _ (List.mem_append_left _ hx)),
       fun i hi => hk _ ((hnb x (List.mem_append_left _ hx)).1 i hi), (hnb x (List.mem_append_left _ hx)).2.1⟩
 
-/-- **`spec_extend` meets its contract**, with `do_reserve_and_handle`'s (for 24-byte elements) and
-`clone_subtree`'s contracts for `Sr` bytes of stack. -/
-theorem spec_extend_spec (hp : Placed code k) (hres : VerifierReserveSpec rt Sr 24)
-    (hcl : Clone.CloneSubtreeSpec rt Sr) : SpecExtendSpec rt Sr := by
-  intro S H σ0 b l fs ts hs hS m0 h
+omit [TakesAlloc Stp] in
+/-- **`spec_extend_spec` for each set `Stp` of stops that has the failed allocations.** -/
+theorem spec_extend_to (hp : Placed code k) (hres : Wide Stp → VerifierReserveSpec rt Sr 24)
+    (hcl : Clone.CloneSubtreeTo Stp rt Sr) : SpecExtendTo Stp rt Sr := by
+  intro S H σ0 b l fs ts hs hS hfit m0 h
   have hSr : Sr + 96 ≤ S := by unfold specExtendStack at hS; omega
   have hC := ctx h (by omega)
   have hl : Kraken.label! specExtendLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
-  have hdone : ∀ g st, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP rt σ0 b l fs m0) g st
+  have hdone : ∀ g st, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done
+      (DoneP (Wide Stp) rt σ0 b l fs m0) g st
       (rtRel (σX σ0 b).own) →
       Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
-        SpecExtendPost rt S σ0 b l fs m0 st'.data) ∨ AtStop st') st := fun g st hA =>
+        (SpecExtendPost rt S σ0 b l fs m0 st'.data ∧
+          (Wide Stp ∨ UsizeAt st'.data.dmem (reg m0 .rdi) b.cap))) ∨ Stp st') st := fun g st hA =>
     Eventually.mono (done_step hp h hC hA) fun _ h => .inl h
-  have hhead : ∀ g st, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP rt σ0 b l fs m0 0) g st
+  have hhead : ∀ g st, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head
+      (LoopP (Wide Stp) rt σ0 b l fs m0 0) g st
       (rtRel (σX σ0 b).own) →
       Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
-        SpecExtendPost rt S σ0 b l fs m0 st'.data) ∨ AtStop st') st := fun g st hA =>
+        (SpecExtendPost rt S σ0 b l fs m0 st'.data ∧
+          (Wide Stp ∨ UsizeAt st'.data.dmem (reg m0 .rdi) b.cap))) ∨ Stp st') st := fun g st hA =>
     Eventually.bind (loop hp hcl hS h hC _ 0 g st rfl hA) fun st h1 =>
       h1.elim (fun h1 => .done _ (.inr h1)) fun ⟨g, hA⟩ => hdone g st hA
-  refine Eventually.bind (entry_step hp hres hSr h hC) fun st h1 => ?_
+  refine Eventually.bind (entry_step hp hres hSr h hC hfit) fun st h1 => ?_
   rcases h1 with h1 | ⟨g, hA⟩ | ⟨g, hA⟩ | ⟨g, hA⟩
   · exact .done _ (.inr h1)
   · refine Eventually.bind (res_step hp h hC hA) fun st h1 => ?_
@@ -193,6 +201,12 @@ theorem spec_extend_spec (hp : Placed code k) (hres : VerifierReserveSpec rt Sr 
     · exact hdone g st hA
   · exact hhead g st hA
   · exact hdone g st hA
+
+/-- **`spec_extend` meets its contract**, with `do_reserve_and_handle`'s (for 24-byte elements) and
+`clone_subtree`'s contracts for `Sr` bytes of stack. -/
+theorem spec_extend_spec (hp : Placed code k) (hres : VerifierReserveSpec rt Sr 24)
+    (hcl : Clone.CloneSubtreeSpec rt Sr) : SpecExtendSpec rt Sr :=
+  SpecExtendTo.iff.mp (spec_extend_to hp (fun _ ↦ hres) (Clone.CloneSubtreeTo.iff.mpr hcl))
 
 end
 

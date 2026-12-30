@@ -40,14 +40,16 @@ abbrev fsC1 : List (Nat × FormRs) := storeR ++ [(280, col 0 1)]
 abbrev rFS : GRecs := { rFN with fl := some (({} : FlushesRs).stateStep 0 1), fs := storeR, hz := hzF }
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
+omit [TakesAlloc Stp] in
 /-- **`Flushes::default()` and `col(pc, 1)`**, from `s2A3` to `fC1`: the stores moved, the `Flushes` at the frame's
 408, `col(pc, 1)`'s form at 280. -/
-theorem fA3_step (hp : Placed code k) (hcol : ColSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
+theorem fA3_step (hp : Placed code k) (hcol : ColTo Stp rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 s2A3 (GFacts rt σ0 m0 7 { rFNa with fs := pS2 ++ [(280, sumS 10 3)] } []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fC1
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fC1
       (GFacts rt σ0 m0 7 { rFL with fs := fsC1 } []) g' st') st := by
   have hS : 2064 ≤ S := by omega
   have hA := hA.reP (P' := GFacts rt σ0 m0 7
@@ -106,9 +108,9 @@ theorem fC1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 /-- **The key's buffer**, from `fM9` to `fB9`. -/
 theorem fM9_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 fM9 (FM rt σ0 m0 rFL fsC1 [] 48 8 fun _ => True) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fB9
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fB9
       (FS rt σ0 m0 rFL fsC1 [(48, 8)] fun _ => True) g' st') st :=
-  f_blk hp hpre hS wTM9 (by simp [stopEntries]) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl
+  f_blk hp hpre hS wTM9 (.inl (by decide +kernel)) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl
     (by decide) (by decide) (by decide) fM9_edge fM9_within hA
 
 /-- **The key `[fp]` and `malloc(544)`**, from `fB9` to `fM10`. -/
@@ -124,9 +126,9 @@ theorem fB9_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 /-- **The leaf**, from `fM10` to `fB10`. -/
 theorem fM10_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 fM10 (FM rt σ0 m0 rFL fsC1 [(48, 8)] 49 544 fun _ => True) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fB10
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fB10
       (FS rt σ0 m0 rFL fsC1 [(48, 8), (49, 544)] fun _ => True) g' st') st :=
-  f_blk hp hpre hS wTM10 (by simp [stopEntries]) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl
+  f_blk hp hpre hS wTM10 (.inl (by decide +kernel)) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl
     (by decide) (by decide) (by decide) fM10_edge fM10_within hA
 
 /-- **`col(fp, 0)` a record**, from `fB10` to `fSD`, at the frame's 200. -/
@@ -139,12 +141,13 @@ theorem fB10_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
     (by decide) (fun _ => rfl) (fun _ => rfl) (by decide) rfl (by decide) (by decide) fB10_inline fB10_len (col_term 1)
     hA fun _ _ => rfl
 
+omit [TakesAlloc Stp] in
 /-- **`state_derived(pc, fp, col(pc, 1), col(fp, 0))`**, from `fSD` to `fS`: the `Flushes` its first row, the two
 forms moved into it. -/
-theorem fSD_step (hp : Placed code k) (hsd : StateDerivedSpec rt Sr) (hSr : Sr + 2064 ≤ S)
+theorem fSD_step (hp : Placed code k) (hsd : StateDerivedTo Stp rt Sr) (hSr : Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fSD (FS rt σ0 m0 rFL (fsC1 ++ [(200, col 1 0)]) [] fun _ => True) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fS (GFacts rt σ0 m0 7 rFS []) g' st')
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fS (GFacts rt σ0 m0 7 rFS []) g' st')
       st := by
   have hS : 2064 ≤ S := by omega
   refine At2.walk hp hA (cuts := cutsT) (jt := jt) wTSD ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩

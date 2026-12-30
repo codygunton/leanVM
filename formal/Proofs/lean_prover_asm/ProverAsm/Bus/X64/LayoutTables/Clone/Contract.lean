@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.LayoutTables.Contract
+public import ProverAsm.Bus.X64.LayoutTables.ContractStops
 
 /-!
 # `BTreeMap<Vec<usize>, E>::clone::clone_subtree`, by contract
@@ -100,6 +100,19 @@ allocation ends at a stop entry. -/
 def CloneSubtreeSpec [Host] (rt : Runtime) (Sr : Nat) : Prop :=
   ∀ S σ h par n, cloneStack Sr h ≤ S →
     SpecOrStop (Kraken.label! cloneSubtreeLabel) (ClonePre rt S σ h par n) (ClonePost rt S σ h n)
+
+end
+
+@[expose] public section
+
+/-- **`CloneSubtreeSpec` with the stops `Stp`**: with `AllocStop` the one stop is a failed allocation's entry. -/
+def CloneSubtreeTo [Host] (Stp : MachineState → Prop) (rt : Runtime) (Sr : Nat) : Prop :=
+  ∀ S σ h par n, cloneStack Sr h ≤ S →
+    CallTo Stp (Kraken.label! cloneSubtreeLabel)
+      (ClonePre rt S σ h par n) (ClonePost rt S σ h n)
+
+theorem CloneSubtreeTo.iff [Host] {rt : Runtime} {Sr : Nat} : CloneSubtreeTo AtStop rt Sr ↔ CloneSubtreeSpec rt Sr :=
+    Iff.rfl
 
 end
 

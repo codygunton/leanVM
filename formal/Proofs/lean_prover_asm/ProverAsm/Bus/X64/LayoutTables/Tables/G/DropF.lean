@@ -21,8 +21,10 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
+omit [TakesAlloc Stp] in
 /-- **`drop_glue::<[Form]>` of the forms `fs`**, the records `r0` (no other form) and the forms at the frame's `o`,
 `o + 24`, …, from a cut `A` of G (no blocks besides the result's buffer) to `B`: the forms' trees freed, the other
 records kept. -/
@@ -44,7 +46,7 @@ theorem g_dropForms (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre 
     (hrsi : (reg st1.data .rsi).toNat = fs.length) (hrec2 : ∀ q ∈ r0.recs, q.1 + q.2 ≤ 2072)
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + n)) →
       gC [] [] [] (A.envAt k g st.data) d2 j = g j := by exact fun _ _ _ => rfl) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtT k S σ0 m0 B (GFacts rt σ0 m0 n r0 []) g' st2)
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtT k S σ0 m0 B (GFacts rt σ0 m0 n r0 []) g' st2)
       st1 := by
   have hb0 := frame_region (d := st.data) hA hA0
   have hrdi1 : reg st1.data .rdi = fr0 m0 + BitVec.ofNat 64 o := by

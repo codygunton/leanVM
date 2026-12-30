@@ -45,14 +45,15 @@ sym_walk wLm := run code jt cuts lm.i lm.S
 sym_walk wLb := run code jt cuts lb.i lb.S
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {h : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {h : Nat}
   {par : Option (BitVec 64 × Nat)} {n : Node} {m0 : MachineData} {g : Nat → BitVec 64}
   {st : MachineState}
 
 /-- **After `malloc(544)`**: a null block ends at `handle_alloc_error`; a block is the leaf. -/
 theorem lm_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) lm (Pm rt σ0 m0 h) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) lb (Pb rt σ0 m0 h) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, hh0, σ1, hrt, hcase⟩ := hA.p
   obtain ⟨-, -, -, hrsi, -, hn, -⟩ := pre_parts hpre
@@ -62,7 +63,7 @@ theorem lm_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
     rw [show lm.rs[4]? = none from rfl] at h; cases h
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wLm ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
+  · exact .done _ (.inl (hpc.call_alloc hm (by decide +kernel)))
   · have h0 : g 20 ≠ 0 := fun h => by
       have := (zero_test (.var 20) hc.1).mpr h
       cases this
@@ -155,10 +156,11 @@ theorem lm_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
         · exact .inl (.inl h)
         · exact .inr (Option.isNone_iff_eq_none.mp h)
 
+omit [TakesAlloc Stp] in
 /-- **The empty leaf**: a source without keys returns it; else the loop at key `0`. -/
 theorem lb_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) lb (Pb rt σ0 m0 h) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 h n m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 h n m0 st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ll 0) (Pl rt σ0 m0 h n 0) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, hh0, h20, -, σ1, hrt, hl, hnb⟩ := hA.p
   have hC := ctx hpre hS

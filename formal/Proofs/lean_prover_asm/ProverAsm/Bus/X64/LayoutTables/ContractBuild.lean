@@ -156,6 +156,17 @@ def MemorySpec (rt : Runtime) (Sr : Nat) : Prop :=
   ∀ S H σ bP bL lP lL fA tA vs tv, memoryStack Sr H ≤ S → SpecOrStop (Kraken.label! memoryLabel)
     (MemoryPre rt S H σ bP bL lP lL fA tA vs tv) (MemoryPost rt S σ bP bL lP lL fA tA vs)
 
+/-- **`MemorySpec` with the stops `Stp`**, for `Wide Stp` or fewer than `2 ^ 32` rows on each side: with `AllocStop` the
+one stop is a failed allocation's entry. -/
+def MemoryTo (Stp : MachineState → Prop) (rt : Runtime) (Sr : Nat) : Prop :=
+  ∀ S H σ bP bL lP lL fA tA vs tv, memoryStack Sr H ≤ S → Few Stp lP lL →
+    CallTo Stp (Kraken.label! memoryLabel)
+      (MemoryPre rt S H σ bP bL lP lL fA tA vs tv) (MemoryPost rt S σ bP bL lP lL fA tA vs)
+
+theorem MemoryTo.iff {rt : Runtime} {Sr : Nat} : MemoryTo AtStop rt Sr ↔ MemorySpec rt Sr :=
+  ⟨fun h S H σ bP bL lP lL fA tA vs tv hS ↦ h S H σ bP bL lP lL fA tA vs tv hS (.inl wide_atStop),
+    fun h S H σ bP bL lP lL fA tA vs tv hS _ ↦ h S H σ bP bL lP lL fA tA vs tv hS⟩
+
 end
 
 /-! ## `Flushes::memory_if_any` -/
@@ -200,6 +211,17 @@ def MemoryIfAnySpec (rt : Runtime) (Sr : Nat) : Prop :=
   ∀ S H σ bP bL lP lL fl fA tA vs tv, memoryIfAnyStack Sr H ≤ S → SpecOrStop (Kraken.label! memoryIfAnyLabel)
     (MemoryIfAnyPre rt S H σ bP bL lP lL fl fA tA vs tv) (MemoryIfAnyPost rt S σ bP bL lP lL fl fA tA vs)
 
+/-- **`MemoryIfAnySpec` with the stops `Stp`**, for `Wide Stp` or fewer than `2 ^ 32` rows on each side: with
+`AllocStop` the one stop is a failed allocation's entry. -/
+def MemoryIfAnyTo (Stp : MachineState → Prop) (rt : Runtime) (Sr : Nat) : Prop :=
+  ∀ S H σ bP bL lP lL fl fA tA vs tv, memoryIfAnyStack Sr H ≤ S → Few Stp lP lL →
+    CallTo Stp (Kraken.label! memoryIfAnyLabel)
+      (MemoryIfAnyPre rt S H σ bP bL lP lL fl fA tA vs tv) (MemoryIfAnyPost rt S σ bP bL lP lL fl fA tA vs)
+
+theorem MemoryIfAnyTo.iff {rt : Runtime} {Sr : Nat} : MemoryIfAnyTo AtStop rt Sr ↔ MemoryIfAnySpec rt Sr :=
+  ⟨fun h S H σ bP bL lP lL fl fA tA vs tv hS ↦ h S H σ bP bL lP lL fl fA tA vs tv hS (.inl wide_atStop),
+    fun h S H σ bP bL lP lL fl fA tA vs tv hS _ ↦ h S H σ bP bL lP lL fl fA tA vs tv hS⟩
+
 end
 
 /-! ## `Flushes::memory_cols` -/
@@ -241,6 +263,17 @@ variable [Host]
 def MemoryColsSpec (rt : Runtime) (Sr : Nat) : Prop :=
   ∀ S H σ bP bL lP lL fA tA cs, memoryColsStack Sr H ≤ S → SpecOrStop (Kraken.label! memoryColsLabel)
     (MemoryColsPre rt S H σ bP bL lP lL fA tA cs) (MemoryColsPost rt S σ bP bL lP lL fA tA cs)
+
+/-- **`MemoryColsSpec` with the stops `Stp`**, for `Wide Stp` or fewer than `2 ^ 32` rows on each side: with
+`AllocStop` the one stop is a failed allocation's entry. -/
+def MemoryColsTo (Stp : MachineState → Prop) (rt : Runtime) (Sr : Nat) : Prop :=
+  ∀ S H σ bP bL lP lL fA tA cs, memoryColsStack Sr H ≤ S → Few Stp lP lL →
+    CallTo Stp (Kraken.label! memoryColsLabel)
+      (MemoryColsPre rt S H σ bP bL lP lL fA tA cs) (MemoryColsPost rt S σ bP bL lP lL fA tA cs)
+
+theorem MemoryColsTo.iff {rt : Runtime} {Sr : Nat} : MemoryColsTo AtStop rt Sr ↔ MemoryColsSpec rt Sr :=
+  ⟨fun h S H σ bP bL lP lL fA tA cs hS ↦ h S H σ bP bL lP lL fA tA cs hS (.inl wide_atStop),
+    fun h S H σ bP bL lP lL fA tA cs hS _ ↦ h S H σ bP bL lP lL fA tA cs hS⟩
 
 end
 
@@ -288,6 +321,17 @@ def BytecodeSpec (rt : Runtime) (Sr : Nat) : Prop :=
   ∀ S σ bP bL lP lL ops so, bytecodeStack Sr 0 ≤ S → SpecOrStop (Kraken.label! bytecodeLabel)
     (BytecodePre rt S 0 σ bP bL lP lL ops so) (BytecodePost rt S σ bP bL lP lL ops so)
 
+/-- **`BytecodeSpec` with the stops `Stp`**, for `Wide Stp` or fewer than `2 ^ 32` rows on each side and forms in a
+row: with `AllocStop` the one stop is a failed allocation's entry. -/
+def BytecodeTo (Stp : MachineState → Prop) (rt : Runtime) (Sr : Nat) : Prop :=
+  ∀ S σ bP bL lP lL ops so, bytecodeStack Sr 0 ≤ S → Few Stp lP lL → (Wide Stp ∨ ops.length + 1 < 2 ^ 32) →
+    CallTo Stp (Kraken.label! bytecodeLabel)
+      (BytecodePre rt S 0 σ bP bL lP lL ops so) (BytecodePost rt S σ bP bL lP lL ops so)
+
+theorem BytecodeTo.iff {rt : Runtime} {Sr : Nat} : BytecodeTo AtStop rt Sr ↔ BytecodeSpec rt Sr :=
+  ⟨fun h S σ bP bL lP lL ops so hS ↦ h S σ bP bL lP lL ops so hS (.inl wide_atStop) (.inl wide_atStop),
+    fun h S σ bP bL lP lL ops so hS _ _ ↦ h S σ bP bL lP lL ops so hS⟩
+
 end
 
 /-! ## `layout_limb` -/
@@ -327,6 +371,14 @@ variable [Host]
 def LayoutLimbSpec (rt : Runtime) (Sr : Nat) : Prop :=
   ∀ S σ e o miss, layoutLimbStack Sr ≤ S → SpecOrStop (Kraken.label! layoutLimbLabel)
     (LayoutLimbPre rt S σ e o miss) (LayoutLimbPost rt S σ e o miss)
+
+/-- **`LayoutLimbSpec` with the stops `Stp`**: with `AllocStop` the one stop is a failed allocation's entry. -/
+def LayoutLimbTo (Stp : MachineState → Prop) (rt : Runtime) (Sr : Nat) : Prop :=
+  ∀ S σ e o miss, layoutLimbStack Sr ≤ S →
+    CallTo Stp (Kraken.label! layoutLimbLabel)
+      (LayoutLimbPre rt S σ e o miss) (LayoutLimbPost rt S σ e o miss)
+
+theorem LayoutLimbTo.iff {rt : Runtime} {Sr : Nat} : LayoutLimbTo AtStop rt Sr ↔ LayoutLimbSpec rt Sr := Iff.rfl
 
 end
 
@@ -440,6 +492,14 @@ def FlushesArithSpec (rt : Runtime) (Sr : Nat) : Prop :=
   ∀ S σ mul, flushesArithStack Sr ≤ S → SpecOrStop (Kraken.label! flushesArithLabel)
     (FlushesArithPre rt S σ mul) (FlushesArithPost rt S σ mul)
 
+/-- **`FlushesArithSpec` with the stops `Stp`**: with `AllocStop` the one stop is a failed allocation's entry. -/
+def FlushesArithTo (Stp : MachineState → Prop) (rt : Runtime) (Sr : Nat) : Prop :=
+  ∀ S σ mul, flushesArithStack Sr ≤ S →
+    CallTo Stp (Kraken.label! flushesArithLabel)
+      (FlushesArithPre rt S σ mul) (FlushesArithPost rt S σ mul)
+
+theorem FlushesArithTo.iff {rt : Runtime} {Sr : Nat} : FlushesArithTo AtStop rt Sr ↔ FlushesArithSpec rt Sr := Iff.rfl
+
 end
 
 /-! ## `flushes_keccak`'s closures -/
@@ -491,6 +551,14 @@ variable [Host]
 def KeccakLimbSpec (rt : Runtime) (Sr : Nat) : Prop :=
   ∀ S σ cell val inOdd fill e o high, keccakLimbStack Sr ≤ S → SpecOrStop (Kraken.label! keccakLimbLabel)
     (KeccakLimbPre rt S σ cell val inOdd fill e o high) (KeccakLimbPost rt S σ cell val inOdd fill e o high)
+
+/-- **`KeccakLimbSpec` with the stops `Stp`**: with `AllocStop` the one stop is a failed allocation's entry. -/
+def KeccakLimbTo (Stp : MachineState → Prop) (rt : Runtime) (Sr : Nat) : Prop :=
+  ∀ S σ cell val inOdd fill e o high, keccakLimbStack Sr ≤ S →
+    CallTo Stp (Kraken.label! keccakLimbLabel)
+      (KeccakLimbPre rt S σ cell val inOdd fill e o high) (KeccakLimbPost rt S σ cell val inOdd fill e o high)
+
+theorem KeccakLimbTo.iff {rt : Runtime} {Sr : Nat} : KeccakLimbTo AtStop rt Sr ↔ KeccakLimbSpec rt Sr := Iff.rfl
 
 end
 
@@ -546,6 +614,14 @@ variable [Host]
 def KeccakPlacedSpec (rt : Runtime) (Sr : Nat) : Prop :=
   ∀ S σ place fb tb, keccakPlacedStack Sr ≤ S → SpecOrStop (Kraken.label! keccakPlacedLabel)
     (KeccakPlacedPre rt S σ place fb tb) (KeccakPlacedPost rt S σ place fb tb)
+
+/-- **`KeccakPlacedSpec` with the stops `Stp`**: with `AllocStop` the one stop is a failed allocation's entry. -/
+def KeccakPlacedTo (Stp : MachineState → Prop) (rt : Runtime) (Sr : Nat) : Prop :=
+  ∀ S σ place fb tb, keccakPlacedStack Sr ≤ S →
+    CallTo Stp (Kraken.label! keccakPlacedLabel)
+      (KeccakPlacedPre rt S σ place fb tb) (KeccakPlacedPost rt S σ place fb tb)
+
+theorem KeccakPlacedTo.iff {rt : Runtime} {Sr : Nat} : KeccakPlacedTo AtStop rt Sr ↔ KeccakPlacedSpec rt Sr := Iff.rfl
 
 end
 

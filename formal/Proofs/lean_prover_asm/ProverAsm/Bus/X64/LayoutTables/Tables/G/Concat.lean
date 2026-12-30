@@ -5,7 +5,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Sep
 /-!
 # `tables`' phase G: the two `concat`s and the second `[constant(SEP_CONSTRAINT)]`
 
-`[a, b].concat()` (`concatPre_of`, `g_callG` with `ConcatFormsSpec`) of `[constant(SEP_CONSTRAINT)]` (the frame's 200)
+`[a, b].concat()` (`concatPre_of`, `g_callG` with `ConcatFormsTo Stp`) of `[constant(SEP_CONSTRAINT)]` (the frame's 200)
 and the two forms (224) into the frame's 56 (`gV4_step`). Then the second `[constant(SEP_CONSTRAINT)]`: its buffer
 from `malloc(24)` (ghost 27), its leaf from `malloc(544)` (`gC1_step` to `gM38_step`), and the leaf that builds the
 constant in the buffer, writes the vector's header at the frame's 408 and moves `zeros`' header from 824 to 432
@@ -44,7 +44,8 @@ abbrev rC2 : GRecs :=
     hz := [200, 224, 408, 432] }
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr Sa : Nat} {σ0 σ : RtState} {m0 d1 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr Sa : Nat} {σ0 σ : RtState} {m0 d1 : MachineData}
 
 /-- **`[a, b].concat()`'s precondition** at a callee entered at the frame's base: the result the frame's 24 bytes at
 `od`, the two vectors the frame's 48 at `ov`, their forms of height at most `H`, their blocks new, live and pairwise
@@ -73,12 +74,13 @@ theorem concatPre_of (hpre : TablesPreI rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hr
 
 /-! ## The first `concat` -/
 
+omit [TakesAlloc Stp] in
 /-- **`[[constant(SEP_CONSTRAINT)], constraints].concat()`**, from `gV4` to `gC1`: the concatenation a record at the
 frame's 56, its blocks the call's new ones. -/
-theorem gV4_step (hp : Placed code k) (hcc : ConcatFormsSpec rt Sa) (hSr : concatFormsStack Sa 0 + 2064 ≤ S)
+theorem gV4_step (hp : Placed code k) (hcc : ConcatFormsTo Stp rt Sa) (hSr : concatFormsStack Sa 0 + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gV4 (GFacts rt σ0 m0 14 rV4 []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gC1
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gC1
       (GFacts rt σ0 m0 14 rC1 []) g' st') st := by
   have hS : 2064 ≤ S := by unfold concatFormsStack at hSr; omega
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGV4 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -107,7 +109,9 @@ theorem gV4_step (hp : Placed code k) (hcc : ConcatFormsSpec rt Sa) (hSr : conca
     (Pc := fun σ s => ConcatFormsPre rt (concatFormsStack Sa 0) 0 σ sepJ [cs1, cs2] (s.vecs.getD 1 vD)
       (s.vecs.getD 2 vD))
     (Qc := fun σ _ => ConcatFormsPost rt (concatFormsStack Sa 0) 0 σ sepJ [cs1, cs2])
-    (fun σ s => hcc _ 0 σ _ _ _ _ le_rfl) hSr hpre hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl (by decide) hA
+    (fun σ s => hcc _ 0 σ _ _ _ _ le_rfl (.inr (by decide +kernel))) hSr hpre hA0 (by decide) rfl (le_refl _) rfl rfl
+        rfl rfl
+        (by decide) hA
     hm hpc hF (by decide) gV4_call (by decide) hr1 (by decide) (by decide) (fun _ _ _ => rfl) (fun _ => rfl)
     (fun σ s hrt hperm hnb hat hrsp hk0 hdf => ?_) (fun s hat => ?_) (Q := fun _ => True) fun _ => trivial)
     fun _ h => h.imp_right fun ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
@@ -173,9 +177,9 @@ theorem gC1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 theorem gM37_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gM37 (GMal rt σ0 m0 14 rC1 [] 27 24) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gB37 (GFacts rt σ0 m0 14 rC1 [(g' 27, 24)]) g' st') st := by
+      (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB37 (GFacts rt σ0 m0 14 rC1 [(g' 27, 24)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM37 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 27 ≠ 0 := fun h0 => by
     have := (zero_test (.var 27) hc.1).mpr h0
@@ -210,10 +214,10 @@ theorem gB37_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
 theorem gM38_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gM38 (GMal rt σ0 m0 14 rC1 [(g 27, 24)] 49 544) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gB38
+      (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB38
         (GFacts rt σ0 m0 14 rC1 [(g' 27, 24), (g' 49, 544)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM38 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 49 ≠ 0 := fun h0 => by
     have := (zero_test (.var 49) hc.1).mpr h0
@@ -319,12 +323,13 @@ theorem gB38_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
 
 /-! ## The second `concat` -/
 
+omit [TakesAlloc Stp] in
 /-- **`[[constant(SEP_CONSTRAINT)], zeros].concat()`**, from `gV5` to `gC2`: the concatenation a record at the
 frame's 24, its blocks the call's new ones. -/
-theorem gV5_step (hp : Placed code k) (hcc : ConcatFormsSpec rt Sa) (hSr : concatFormsStack Sa 0 + 2064 ≤ S)
+theorem gV5_step (hp : Placed code k) (hcc : ConcatFormsTo Stp rt Sa) (hSr : concatFormsStack Sa 0 + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gV5 (GFacts rt σ0 m0 14 rV5 []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gC2
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gC2
       (GFacts rt σ0 m0 14 rC2 []) g' st') st := by
   have hS : 2064 ≤ S := by unfold concatFormsStack at hSr; omega
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGV5 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -354,7 +359,9 @@ theorem gV5_step (hp : Placed code k) (hcc : ConcatFormsSpec rt Sa) (hSr : conca
     (Pc := fun σ s => ConcatFormsPre rt (concatFormsStack Sa 0) 0 σ sepJ zerosJ (s.vecs.getD 3 vD)
       (s.vecs.getD 4 vD))
     (Qc := fun σ _ => ConcatFormsPost rt (concatFormsStack Sa 0) 0 σ sepJ zerosJ)
-    (fun σ s => hcc _ 0 σ _ _ _ _ le_rfl) hSr hpre hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl (by decide) hA
+    (fun σ s => hcc _ 0 σ _ _ _ _ le_rfl (.inr (by decide +kernel))) hSr hpre hA0 (by decide) rfl (le_refl _) rfl rfl
+        rfl rfl
+        (by decide) hA
     hm hpc hF (by decide) gV5_call (by decide) hr1 (by decide) (by decide) (fun _ _ _ => rfl) (fun _ => rfl)
     (fun σ s hrt hperm hnb hat hrsp hk0 hdf => ?_) (fun s hat => ?_) (Q := fun _ => True) fun _ => trivial)
     fun _ h => h.imp_right fun ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩

@@ -52,7 +52,8 @@ theorem fconsts_append [Kraken.Labels] {σ : RtState} {S : Nat} {as as' : List (
     exact ⟨h1, fun b hb => (List.mem_append.mp hb).elim (h2 b) ((ht' ts hts).2.1 b), h3⟩
 
 section
-variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {m0 d1 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {m0 d1 : MachineData}
 
 /-- **The constants apart from a new block's first bytes too.** -/
 theorem fconsts_blk (hpre : TablesPreI rt S σ0 m0) {as : List (BitVec 64 × Nat)}
@@ -100,7 +101,8 @@ theorem fconsts_blk (hpre : TablesPreI rt S σ0 m0) {as : List (BitVec 64 × Nat
 end
 
 section
-variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {m0 d1 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {m0 d1 : MachineData}
 
 /-- **The constants apart from new blocks too.** -/
 theorem fconsts_blks (hpre : TablesPreI rt S σ0 m0) {as : List (BitVec 64 × Nat)}
@@ -117,7 +119,8 @@ theorem fconsts_blks (hpre : TablesPreI rt S σ0 m0) {as : List (BitVec 64 × Na
 end
 
 section
-variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {m0 d1 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {m0 d1 : MachineData}
 
 /-- **The naturals a leaf wrote in a region**, as `NatsAt`. -/
 theorem natsAt_has {k : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
@@ -166,12 +169,14 @@ theorem layoutLimbPre_of (hpre : TablesPreI rt S σ0 m0) (hSr : layoutLimbStack 
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
+omit [TakesAlloc Stp] in
 /-- **`layout_limb(even, odd, flag, None)`**, from a cut `A` of B filling the blocks `bl` (regions) to `B`, which
 keeps `A`'s first `p` regions: the walk's call, `None` the word `0` at the frame's 8, its result the frame's 24 bytes
 at `o`, a record. -/
-theorem f_layoutLimbB (hp : Placed code k) (hll : LayoutLimbSpec rt Sr) (hSr : layoutLimbStack Sr + 2064 ≤ S)
+theorem f_layoutLimbB (hp : Placed code k) (hll : LayoutLimbTo Stp rt Sr) (hSr : layoutLimbStack Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {c iA retA : Nat} {regsA : List (Reg64 × Sym)} {wA : List Write}
     {bl : List (Nat × Nat)} {B : Cut2}
     {cs : List Nat} {cnd : List (SBool × Bool)} {Sy : SState} {g : Nat → BitVec 64} {st : MachineState}
@@ -197,7 +202,7 @@ theorem f_layoutLimbB (hp : Placed code k) (hll : LayoutLimbSpec rt Sr) (hSr : l
     (hA : AtT k S σ0 m0 (cutB iA regsA wA bl retA) (FS rt σ0 m0 r0 fs bl Q c) g st)
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + c)) →
       gC [] [] [] ((cutB iA regsA wA bl retA).envAt k g st.data) d2 j = g j) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
       (FS rt σ0 m0 { r0 with hz := r0.hz ++ [o] } (fs ++ [(o, layoutLimbRs e e' fl none)]) bl Q c) g' st') st := by
   have hS : 2064 ≤ S := by unfold layoutLimbStack at hSr; omega
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨by subst hret; rfl, trivial⟩
@@ -244,9 +249,10 @@ theorem f_layoutLimbB (hp : Placed code k) (hll : LayoutLimbSpec rt Sr) (hSr : l
     fun _ => by rw [off]; exact hh0
   exact ⟨_, h1, by rw [h2]; exact List.perm_append_comm⟩
 
+omit [TakesAlloc Stp] in
 /-- **`prod(a, b, e)` a record**, from a cut `A` of B filling the blocks `bl` (regions) to `B`, which keeps `A`'s first
 `p` regions: the call's result at the frame's `o`, of height `0` (`o` added to `GRecs.hz`). -/
-theorem f_prodB (hp : Placed code k) (hprod : ProdSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
+theorem f_prodB (hp : Placed code k) (hprod : ProdTo Stp rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {c iA retA : Nat} {regsA : List (Reg64 × Sym)} {wA : List Write} {bl : List (Nat × Nat)} {B : Cut2}
     {cs : List Nat} {cnd : List (SBool × Bool)} {Sy : SState} {g : Nat → BitVec 64} {st : MachineState}
     (hw : run code jt cs iA (cutB iA regsA wA bl retA).S = some [⟨cnd, Sy, .call prodLabel B.i⟩])
@@ -271,7 +277,7 @@ theorem f_prodB (hp : Placed code k) (hprod : ProdSpec rt Sr) (hSr : Sr + 2064 �
     {Q : (Nat → BitVec 64) → Prop} (hA : AtT k S σ0 m0 (cutB iA regsA wA bl retA) (FS rt σ0 m0 r0 fs bl Q c) g st)
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + c)) →
       gC [] [] [] ((cutB iA regsA wA bl retA).envAt k g st.data) d2 j = g j) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
       (FS rt σ0 m0 { r0 with hz := r0.hz ++ [o] } (fs ++ [(o, prod a b e)]) bl Q c) g' st') st := by
   have hS : 2064 ≤ S := by omega
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨by subst hret; rfl, trivial⟩
@@ -358,11 +364,12 @@ theorem placedPre_of (hpre : TablesPreI rt S σ0 m0) (hSr : keccakPlacedStack Sr
     by rw [hrdx]; exact hfb, hsort, by rw [hrdx]; exact hh0, by rw [hkk]; exact hkk', hA3, hA1, hA2, hA4,
     fconsts_blks hpre hcon (fun x hx => (hbl x hx).2) fun x hx => formBlocks_pos hx⟩
 
+omit [TakesAlloc Stp] in
 /-- **`placed(base, kk)`**, from a cut `A` of B filling the blocks `bl` (regions) to `B`, which keeps `A`'s first `p`
 regions: the leaf moves the forms by `ρ`, `base`'s record (first, at `ob`) to the frame's 88; the call takes `base`'s
 tree and leaves its result at `o`, a record whose height word (the ghost `jh`, `B`'s word at `o + 8`) is at most
 `1`. -/
-theorem f_placedB (hp : Placed code k) (hpl : KeccakPlacedSpec rt Sr) (hSr : keccakPlacedStack Sr + 2064 ≤ S)
+theorem f_placedB (hp : Placed code k) (hpl : KeccakPlacedTo Stp rt Sr) (hSr : keccakPlacedStack Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {c iA retA : Nat} {regsA : List (Reg64 × Sym)} {wA : List Write}
     {bl : List (Nat × Nat)} {B : Cut2}
     {cs : List Nat} {cnd : List (SBool × Bool)} {Sy : SState} {g : Nat → BitVec 64} {st : MachineState}
@@ -398,7 +405,7 @@ theorem f_placedB (hp : Placed code k) (hpl : KeccakPlacedSpec rt Sr) (hSr : kec
     (hpad : ∀ d2, blksAt bl (gC [] [] [(0, o + 8, jh)] ((cutB iA regsA wA bl retA).envAt k g st.data) d2) =
       blksAt bl g)
     (hQ : ∀ d2, Q g → Q (gC [] [] [(0, o + 8, jh)] ((cutB iA regsA wA bl retA).envAt k g st.data) d2)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
       (FS rt σ0 m0 r0 ((fs.map fun q => (ρ q.1, q.2)) ++ [(o, keccakPlacedRs placeB fb kk)]) bl
         (fun g => Q g ∧ (g jh).toNat ≤ 1) c) g' st') st := by
   have hS : 2064 ≤ S := by unfold keccakPlacedStack at hSr; omega

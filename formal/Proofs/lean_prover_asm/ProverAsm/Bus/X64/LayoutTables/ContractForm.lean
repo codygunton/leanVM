@@ -116,6 +116,14 @@ def FormAddSpec (rt : Runtime) (Sr : Nat) : Prop :=
   ∀ S σ f g tf tg, formAddStack Sr ≤ S → SpecOrStop (Kraken.label! formAddLabel)
     (FormAddPre rt S σ f g tf tg) (FormAddPost rt S σ f g tf tg)
 
+/-- **`FormAddSpec` with the stops `Stp`**: with `AllocStop` the one stop is a failed allocation's entry. -/
+def FormAddTo (Stp : MachineState → Prop) (rt : Runtime) (Sr : Nat) : Prop :=
+  ∀ S σ f g tf tg, formAddStack Sr ≤ S →
+    CallTo Stp (Kraken.label! formAddLabel)
+      (FormAddPre rt S σ f g tf tg) (FormAddPost rt S σ f g tf tg)
+
+theorem FormAddTo.iff {rt : Runtime} {Sr : Nat} : FormAddTo AtStop rt Sr ↔ FormAddSpec rt Sr := Iff.rfl
+
 end
 
 /-! ## `[a, b].concat()` -/
@@ -163,6 +171,17 @@ variable [Host]
 def ConcatFormsSpec (rt : Runtime) (Sr : Nat) : Prop :=
   ∀ S H σ fa fb sa sb, concatFormsStack Sr H ≤ S → SpecOrStop (Kraken.label! concatFormsLabel)
     (ConcatFormsPre rt S H σ fa fb sa sb) (ConcatFormsPost rt S H σ fa fb)
+
+/-- **`ConcatFormsSpec` with the stops `Stp`**, for `Wide Stp` or fewer than `2 ^ 32` forms: with `AllocStop` the one stop
+is a failed allocation's entry. -/
+def ConcatFormsTo (Stp : MachineState → Prop) (rt : Runtime) (Sr : Nat) : Prop :=
+  ∀ S H σ fa fb sa sb, concatFormsStack Sr H ≤ S → (Wide Stp ∨ fa.length + fb.length < 2 ^ 32) →
+    CallTo Stp (Kraken.label! concatFormsLabel)
+      (ConcatFormsPre rt S H σ fa fb sa sb) (ConcatFormsPost rt S H σ fa fb)
+
+theorem ConcatFormsTo.iff {rt : Runtime} {Sr : Nat} : ConcatFormsTo AtStop rt Sr ↔ ConcatFormsSpec rt Sr :=
+  ⟨fun h S H σ fa fb sa sb hS ↦ h S H σ fa fb sa sb hS (.inl wide_atStop),
+    fun h S H σ fa fb sa sb hS _ ↦ h S H σ fa fb sa sb hS⟩
 
 end
 
@@ -249,6 +268,17 @@ variable [Host]
 /-- **`named`'s contract**: a capacity overflow or a failed allocation ends at a stop entry. -/
 def NamedSpec (rt : Runtime) (Sr : Nat) : Prop :=
   ∀ S σ cs pc, namedStack Sr ≤ S → SpecOrStop (Kraken.label! namedLabel) (NamedPre rt S σ cs pc) (NamedPost rt S σ cs)
+
+/-- **`NamedSpec` with the stops `Stp`**, for `Wide Stp` or names below `2 ^ 63` bytes: with `AllocStop` the one stop
+is a failed allocation's entry. -/
+def NamedTo (Stp : MachineState → Prop) (rt : Runtime) (Sr : Nat) : Prop :=
+  ∀ S σ cs pc, namedStack Sr ≤ S → (Wide Stp ∨ ∀ s ∈ cs, s.utf8ByteSize < 2 ^ 63) →
+    CallTo Stp (Kraken.label! namedLabel)
+      (NamedPre rt S σ cs pc) (NamedPost rt S σ cs)
+
+theorem NamedTo.iff {rt : Runtime} {Sr : Nat} : NamedTo AtStop rt Sr ↔ NamedSpec rt Sr :=
+  ⟨fun h S σ cs pc hS ↦ h S σ cs pc hS (.inl wide_atStop),
+    fun h S σ cs pc hS _ ↦ h S σ cs pc hS⟩
 
 end
 

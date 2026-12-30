@@ -24,7 +24,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S S' Sr H : Nat} {σ0 : RtState} {tc : Option Node}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S S' Sr H : Nat} {σ0 : RtState} {tc : Option Node}
   {m0 : MachineData} {c B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
   {st : MachineState}
 
@@ -96,14 +97,15 @@ def FrameLim (lim : List (Nat × Nat × Nat)) : Bool :=
 /-- **`Inv` across a leaf** that writes the frame off the `Vec`. -/
 theorem inv_leaf {p s : BitVec 64} {pre suf : List FormRs} {tp ts : List (Option Node)} {fc : FormRs}
     (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) (hC : Ctx 144 S (formBlocks tc) σ0 m0)
-    {fx : List (Nat × BitVec 64)} {fs : List FormRs}
-    (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) c (Inv rt σ0 m0 tc fx fs) g st (rtRel (TRel σ0 tc)))
+    {W : Prop} {N : Nat} {fx : List (Nat × BitVec 64)} {fs : List FormRs}
+    (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) c (Inv rt σ0 m0 tc W N fx fs) g st
+        (rtRel (TRel σ0 tc)))
     (hc : Std c = true) {Sy : SState} {st1 : MachineState} (hm : Match (c.envAt k g st.data) Sy st1.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) (hl : WriteOk 5 [1] c lim = true)
-    (hl0 : FrameLim lim = true) : Inv rt σ0 m0 tc fx fs g st1.data := by
+    (hl0 : FrameLim lim = true) : Inv rt σ0 m0 tc W N fx fs g st1.data := by
   obtain ⟨hS0, hS1⟩ := hC.stack
   have hfr := frAt_toNat hC (o := 16) (by omega)
-  obtain ⟨hdf, hkx, hfx, σ, sh, hrt, hB⟩ := hA.p
+  obtain ⟨hdf, hkx, hfx, σ, sh, hrt, hB, hN⟩ := hA.p
   have hstd := std_cut h hC hA hc
   -- a byte the leaf writes: a frame byte off the `Vec`
   have hlim : ∀ a, InLim (c.envAt k g st.data) lim a →
@@ -125,7 +127,7 @@ theorem inv_leaf {p s : BitVec 64} {pre suf : List FormRs} {tp ts : List (Option
       rw [std_none hc hr] at hb'
       cases hb'),
     hB.frame (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf) (fun i hi ha => (hlim _ ha).2 (inRange_add hi))
-      fun x hx i hi ha => ?_⟩
+      fun x hx i hi ha => ?_, hN⟩
   obtain ⟨-, hm0, hno⟩ := (hlim _ ha).1
   rcases ((hB.2.2.2.1 x hx).2.2 i hi).1 with h' | h'
   · exact hno h'
@@ -133,15 +135,19 @@ theorem inv_leaf {p s : BitVec 64} {pre suf : List FormRs} {tp ts : List (Option
     rw [Option.isNone_iff_eq_none.mp h'] at hm0
     cases hm0
 
+omit [TakesAlloc Stp] in
 /-- **A pass**: from a cut before it, the leaf to `spec_extend(&vec, start, end)` (RSP the frame's base, RDI the
 `Vec`, writing the return address only) and the cut `B` it returns to, where the `Vec` holds `fs2` more; a
-capacity overflow or a failed allocation in it stops. The slice's facts after the leaf: its ends (`hrdx`), its
+stop in it is a stop in `Stp`. `N` forms have room in the `Vec`. The slice's facts after the leaf: its ends (`hrdx`),
+its
 forms (`hsl`), their heights (`hhs`, `hhs'`), where it and its trees lie (`hq`, `htsL`, `htsS`, `htspw`). -/
 theorem pass_call {p s : BitVec 64} {pre suf : List FormRs} {tp ts : List (Option Node)} {fc : FormRs}
     (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) (hC : Ctx 144 S (formBlocks tc) σ0 m0)
-    (hspec : SpecExtendSpec rt Sr) (hS : countedClosureStack Sr H ≤ S) {fx : List (Nat × BitVec 64)}
+    (hspec : SpecExtendTo Stp rt Sr) (hS : countedClosureStack Sr H ≤ S) {N : Nat}
+    {fx : List (Nat × BitVec 64)}
     {fs : List FormRs}
-    (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) c (Inv rt σ0 m0 tc fx fs) g st (rtRel (TRel σ0 tc)))
+    (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) c (Inv rt σ0 m0 tc (Wide Stp) N fx fs) g st
+        (rtRel (TRel σ0 tc)))
     (hc : Std c = true) {Sy : SState} {st1 : MachineState} (hm : Match (c.envAt k g st.data) Sy st1.data)
     {i : Nat} (hpc : Stop.Ok (c.envAt k g st.data) k st1 (.call specExtendLabel i)) (hi : B.i = i)
     (hok : callOk2 [] [] [] c B 5 Sy [(0, 0, 8)] [(0, 16, 40)] [] = true)
@@ -162,9 +168,10 @@ theorem pass_call {p s : BitVec 64} {pre suf : List FormRs} {tp ts : List (Optio
       ∀ x ∈ ts2.flatMap formBlocks, Apart (reg st1.data .rsi) (24 * fs2.length) x.1 x.2)
     (htsL : ∀ x ∈ ts2.flatMap formBlocks, x ∈ σ0.live)
     (htsS : ∀ x ∈ ts2.flatMap formBlocks, Apart x.1 x.2 (rspOf m0 - BitVec.ofNat 64 S) (S + 8))
-    (htspw : (ts2.flatMap formBlocks).Pairwise (fun x y => Apart x.1 x.2 y.1 y.2)) :
+    (htspw : (ts2.flatMap formBlocks).Pairwise (fun x y => Apart x.1 x.2 y.1 y.2))
+    (hN : fs.length + fs2.length ≤ N) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) B
-      (Inv rt σ0 m0 tc fx (fs ++ fs2)) g' st2 (rtRel (TRel σ0 tc))) ∨ AtStop st2) st1 := by
+      (Inv rt σ0 m0 tc (Wide Stp) N fx (fs ++ fs2)) g' st2 (rtRel (TRel σ0 tc))) ∨ Stp st2) st1 := by
   have hSr : specExtendStack Sr H + 144 ≤ S := hS
   have hfx := hA.p.2.2.1
   have hstd := std_cut h hC hA hc
@@ -177,18 +184,19 @@ theorem pass_call {p s : BitVec 64} {pre suf : List FormRs} {tp ts : List (Optio
   have hrdi : reg st1.data .rdi = frAt m0 16 := by
     rw [show reg st1.data .rdi = _ from hm.regs .rdi (.ptr 0 16) hdi]
     exact hstd.ptr 16
-  obtain ⟨hdf1, hkx1, -, σ1, sh1, hrt1, hB1⟩ := inv_leaf h hC hA hc hm hw hl (by decide)
+  obtain ⟨hdf1, hkx1, -, σ1, sh1, hrt1, hB1, hN1⟩ := inv_leaf h hC hA hc hm hw hl (by decide)
   have hk0 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem :=
     keptRel_of_rel (hA.kept.trans hk1) (fun _ => trel_live h) (fun x hx => hB1.2.2.1.mem_iff.mpr
       (List.mem_append_right _ hx)) hrt1.1.2.1
   have hpre := pass_pre (H := H) hC (pre_rt h).2.2.1 hSr h.2.2.1 hrsp hk0 hrt1 hdf1 hB1 hrdi hrdx hsl hhs hhs'
     hq htsL htsS htspw
-  refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc
-    (hspec (specExtendStack Sr H) H σ1 sh1.buf fs.length fs2 ts2 hs le_rfl) hpre hi (σ := []) (res := [])
+  refine Eventually.mono (At2.callS (Stp := Stp) hA hm hpc
+    (hspec (specExtendStack Sr H) H σ1 sh1.buf fs.length fs2 ts2 hs le_rfl (hN1.imp_right hN.trans)) hpre hi (σ := [])
+        (res := [])
     (resM := []) (p := 5) (lim := [(0, 0, 8)]) (clim := [(0, 16, 40)]) (cp := []) hok
     (Rc := fun a => σ1.own a ∨ scratch st1.data (specExtendStack Sr H) a ∨ InRegions (sh1.buf.block 24) a ∨
       (st1.data.dmem.get? a).isNone) ?_) fun st2 h => h.imp (fun h => ⟨_, h⟩) id
-  intro st2 hQ
+  intro st2 ⟨hQ, hkc⟩
   have hfix : ∀ a, InRange (frAt m0 16) 24 a ∨ scratch st1.data (specExtendStack Sr H) a →
       (m0.dmem.get? a).isSome ∧ ¬σ0.own a := fun a ha => by
     rcases ha with ha | ha
@@ -199,7 +207,7 @@ theorem pass_call {p s : BitVec 64} {pre suf : List FormRs} {tp ts : List (Optio
     nofun, fresh2_none hp5, by rw [hal]; nofun, by rw [hbd]; nofun,
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) hcov h))
       (fun h => .inr (.inl h)),
-    hdf2, ?_, fun q hq => hfx q hq, σ', sh', hrt2, hB2⟩
+    hdf2, ?_, fun q hq => hfx q hq, σ', sh', hrt2, hB2, kept_room hN1 (hrdi ▸ hkc) hB2.1.1.1⟩
   refine hkx1.frame hrp.frame fun a hR hx => ?_
   obtain ⟨hm0, hno, hns⟩ := hC.xs a hx
   rcases hR with ho | hsc | hG | hu

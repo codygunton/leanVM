@@ -39,7 +39,8 @@ theorem GRecs.rb_born {r : GRecs} {g : Nat → BitVec 64} {X : List (BitVec 64 �
     exact ⟨(g 22, 624), List.mem_append_left _ hm, inRange_add hi'⟩
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 omit [Host] in
 /-- A cut's facts restated: only their instance at the cut's ghosts counts. -/
@@ -434,6 +435,7 @@ theorem GP.keep {b : Bool} {cl : List Nat} {n : Nat} {g g' : Nat → BitVec 64} 
   ⟨by unfold ResultBuf; rw [hg 22 (.inl rfl)]; exact h.1, fun i hi => by
     rw [hg (31 + i) (.inr ⟨by omega, by omega⟩)]; exact h.2 i hi⟩
 
+omit [TakesAlloc Stp] in
 /-- **A call into the runtime from a cut `A` of G to `B`**, the callee entered at the frame's base. For the records
 `s` before (`r`), the instance names those the call keeps (`rk`, their memory `sk`) and the blocks of the others,
 which the call takes (`gone`). The contract (`Pc`, `Qc`, for each runtime state) writes the caller's bytes `G`: the
@@ -445,7 +447,8 @@ keeps. The call may name memory words it leaves as ghosts (`resM`), and the ghos
 postcondition. -/
 theorem g_callGM {l : Label} {Pc : RtState → GShape → MachineData → Prop}
     {Qc : RtState → GShape → MachineData → MachineData → Prop}
-    (hspec : ∀ σ s, SpecOrStop (Kraken.label! l) (Pc σ s) (Qc σ s)) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
+    (hspec : ∀ σ s, CallTo Stp (Kraken.label! l) (Pc σ s) (Qc σ s)) (hSr : Sr + 2064 ≤ S)
+        (hpre : TablesPreI rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) {p : Nat}
     (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p) (hAl : LabsOk A = true) (hBal : B.aliases = [])
     (hBb : B.bounds = alignedG) (hbn : BornG A = true)
@@ -486,7 +489,7 @@ theorem g_callGM {l : Label} {Pc : RtState → GShape → MachineData → Prop}
     (hQg : ∀ σ s d2, Qc σ s st1.data d2 → Q (gC σs res resM (A.envAt k g st.data) d2))
     (hcG : r'.cl = r.cl := by rfl) (hbG : r'.buf = r.buf := by rfl) :
     Eventually (step1 Host.exe)
-      (fun st2 => AtStop st2 ∨
+      (fun st2 => Stp st2 ∨
         ∃ g', AtT k S σ0 m0 B (fun g' d => GFacts rt σ0 m0 n r' (padF g') g' d ∧ Q g') g' st2) st1 := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -655,10 +658,12 @@ theorem g_callGM {l : Label} {Pc : RtState → GShape → MachineData → Prop}
       · exact hk0.isNoneRt h
       · exact (hgoneB h).1
 
+omit [TakesAlloc Stp] in
 /-- **`g_callGM` with no memory results**, the ghost facts `Q` holding after any call. -/
 theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
     {Qc : RtState → GShape → MachineData → MachineData → Prop}
-    (hspec : ∀ σ s, SpecOrStop (Kraken.label! l) (Pc σ s) (Qc σ s)) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
+    (hspec : ∀ σ s, CallTo Stp (Kraken.label! l) (Pc σ s) (Qc σ s)) (hSr : Sr + 2064 ≤ S)
+        (hpre : TablesPreI rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) {p : Nat}
     (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p) (hAl : LabsOk A = true) (hBal : B.aliases = [])
     (hBb : B.bounds = alignedG) (hbn : BornG A = true)
@@ -698,15 +703,16 @@ theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
     {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ d2, Q (gC σs res [] (A.envAt k g st.data) d2))
     (hcG : r'.cl = r.cl := by rfl) (hbG : r'.buf = r.buf := by rfl) :
     Eventually (step1 Host.exe)
-      (fun st2 => AtStop st2 ∨
+      (fun st2 => Stp st2 ∨
         ∃ g', AtT k S σ0 m0 B (fun g' d => GFacts rt σ0 m0 n r' (padF g') g' d ∧ Q g') g' st2) st1 :=
   g_callGM hspec hSr hpre hA0 hB0 hAr hp10 hBr hAl hBal hBb hbn hA hm hpc hF hws hok hcv hrsp hrec hrec2 hg hpad hPc
     hQ (fun _ _ d2 _ => hQg d2) hcG hbG
 
+omit [TakesAlloc Stp] in
 /-- **A call that hands out blocks and writes a record of 24 bytes on the frame**, RDI pointing to it, which the
 runtime does not take: `g_callGM` taking no record, the call's memory words `resM` ghosts. -/
 theorem g_callM {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState → MachineData → MachineData → Prop}
-    (hspec : ∀ σ, SpecOrStop (Kraken.label! l) (Pc σ) (Qc σ)) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
+    (hspec : ∀ σ, CallTo Stp (Kraken.label! l) (Pc σ) (Qc σ)) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) {p : Nat}
     (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p) (hAl : LabsOk A = true) (hBal : B.aliases = [])
     (hBb : B.bounds = alignedG) (hbn : BornG A = true)
@@ -738,7 +744,7 @@ theorem g_callM {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtStat
     {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ σ d2, Qc σ st1.data d2 → Q (gC σs res resM (A.envAt k g st.data) d2))
     (hcG : r'.cl = r.cl := by rfl) (hbG : r'.buf = r.buf := by rfl) :
     Eventually (step1 Host.exe)
-      (fun st2 => AtStop st2 ∨
+      (fun st2 => Stp st2 ∨
         ∃ g', AtT k S σ0 m0 B (fun g' d => GFacts rt σ0 m0 n r' (padF g') g' d ∧ Q g') g' st2) st1 := by
   have hb0 : (A.envAt k g st.data).regions[0]? = some (fr0 m0, 2072) := frame_region hA hA0
   have hrdi1 : reg st1.data .rdi = fr0 m0 + BitVec.ofNat 64 o := by
@@ -757,10 +763,11 @@ theorem g_callM {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtStat
     ⟨[], bs, [], ⟨σ.live, .refl _, hNB.2.2⟩, .refl _, by rw [List.append_nil]⟩,
     fun b hb i hi => ((hNB.1 b hb).2.2 i hi).1.imp_right (Or.imp_right False.elim), hdf2, hhk, fun _ => hext⟩
 
+omit [TakesAlloc Stp] in
 /-- **A call that hands out blocks and writes a record of 24 bytes on the frame**, RDI pointing to it, which the
 runtime does not take: `g_callM` with no memory results, the ghost facts `Q` holding after any call. -/
 theorem g_call {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState → MachineData → MachineData → Prop}
-    (hspec : ∀ σ, SpecOrStop (Kraken.label! l) (Pc σ) (Qc σ)) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
+    (hspec : ∀ σ, CallTo Stp (Kraken.label! l) (Pc σ) (Qc σ)) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) {p : Nat}
     (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p) (hAl : LabsOk A = true) (hBal : B.aliases = [])
     (hBb : B.bounds = alignedG) (hbn : BornG A = true)
@@ -791,7 +798,7 @@ theorem g_call {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState
     {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ d2, Q (gC σs res [] (A.envAt k g st.data) d2))
     (hcG : r'.cl = r.cl := by rfl) (hbG : r'.buf = r.buf := by rfl) :
     Eventually (step1 Host.exe)
-      (fun st2 => AtStop st2 ∨
+      (fun st2 => Stp st2 ∨
         ∃ g', AtT k S σ0 m0 B (fun g' d => GFacts rt σ0 m0 n r' (padF g') g' d ∧ Q g') g' st2) st1 :=
   g_callM hspec hSr hpre hA0 hB0 hAr hp10 hBr hAl hBal hBb hbn hA hm hpc hF hbl ho' hok hcv hrsp hrdi hrec hrec2 hg
     hpad hPc hQ (fun _ d2 _ => hQg d2) hcG hbG

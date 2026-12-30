@@ -28,7 +28,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {cs : List String}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {cs : List String}
   {ps : List (BitVec 64)} {m0 : MachineData}
 
 /-- **A byte the copies keep is none of a callee's scratch stack**, entered 80 bytes down. -/
@@ -173,12 +174,12 @@ sym_walk wK := run code jt cuts lk.i lk.S
 theorem lk_step (hp : Placed code k) (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S) {i : Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lk (PK rt σ0 m0 cs ps i) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 cs m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 cs m0 st' ∨
       ∃ g', At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lq (PQ rt σ0 m0 cs ps i) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hlen, hq, hcase⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wK ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨_, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (.inr (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)))
+  refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · exact .done _ (.inl (.inr (hpc.call_alloc hm (by decide +kernel))))
   · have h0 : g 25 ≠ 0 := fun h => by
       have := (zero_test (.var 25) hc.1).mpr h
       cases this

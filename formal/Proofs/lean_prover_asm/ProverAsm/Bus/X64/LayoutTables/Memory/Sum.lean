@@ -48,7 +48,8 @@ def Occ [Kraken.Labels] (F : Nat) (m0 : MachineData) (o : Nat) (d : MachineData)
   RecOK d.dmem (off (frB F m0) o)
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr F N : Nat} {σ0 : RtState} {m0 : MachineData} {hz : List Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr F N : Nat} {σ0 : RtState} {m0 : MachineData} {hz : List Nat}
   {P : (Nat → BitVec 64) → Prop} {fs : List (Nat × FormRs)}
 
 omit [Host] in
@@ -242,9 +243,10 @@ theorem add_pre (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) (h16 : (rspOf m0).
     fun c hc' => hc.1 c (by simp only [List.mem_singleton] at hc'; simp [hc']),
     fun ts hts => hc.2 ts (by simp at hts ⊢; tauto)⟩
 
+omit [TakesAlloc Stp] in
 /-- **`<Form as Add>::add` of the last two records**, from `A` to `B`, the leaf before the call done (`hF`): `f`
 (sorted) at the frame's `os`, `f2` at `ox`, the records before them `rest`; their sum a record at `od`, occupied. -/
-theorem mv_add (hadd : FormAddSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : formAddStack Sr + F ≤ S)
+theorem mv_add (hadd : FormAddTo Stp rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : formAddStack Sr + F ≤ S)
     (h16 : (rspOf m0).toNat % 16 = 8) (hF16 : F % 16 = 0) {areas : List (BitVec 64 × Nat)}
     (hcs : FlushesConstsAt σ0 S areas m0) {A B : Cut2} (hAd : DirtyOk F A = true) {p : Nat} (hBl : B.rs.length ≤ p)
     (hBal : B.aliases = []) {rest : List (Nat × FormRs)} {f f2 : FormRs} {od os ox : Nat}
@@ -266,7 +268,7 @@ theorem mv_add (hadd : FormAddSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : formAd
     (hrec : ∀ q ∈ rest, q.1 + 24 ≤ F + 8 ∧ ∀ w ∈ [(od, 24), (os, 24), (ox, 24)], q.1 + 24 ≤ w.1 ∨ w.1 + w.2 ≤ q.1)
     (hbd : ∀ d2, ∀ q ∈ B.bounds, (q.1.eval (B.envAt k (gC [] [] [] (A.envAt k g st.data) d2) d2)).toNat < q.2)
     (hg : ∀ d2, gC [] [] [] (A.envAt k g st.data) d2 = g := by exact fun _ => rfl) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtF k F S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtF k F S σ0 m0 B
       (fun g d => Held rt σ0 m0 F P (rF hz (rest ++ [(od, f.add f2)])) [] g d ∧ Occ F m0 od d) g' st2) st1 := by
   have hwi := callOk2_within hok
   have hkm := keptMine_leaf hC hA hAd hm hwi hlo
@@ -338,9 +340,10 @@ theorem mv_add (hadd : FormAddSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : formAd
     rw [off, ← hrdi1]
     exact hform
 
+omit [TakesAlloc Stp] in
 /-- **`Form::default() + f2`**, from `A` to `B`, the leaf before the call done (`hF`): the empty form's root and length
 at the frame's `os`, no record; `f2` the last record, at `ox`, the only one; the sum a record at `od`, occupied. -/
-theorem mv_add0 (hadd : FormAddSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : formAddStack Sr + F ≤ S)
+theorem mv_add0 (hadd : FormAddTo Stp rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : formAddStack Sr + F ≤ S)
     (h16 : (rspOf m0).toNat % 16 = 8) (hF16 : F % 16 = 0) {areas : List (BitVec 64 × Nat)}
     (hcs : FlushesConstsAt σ0 S areas m0) {A B : Cut2} (hAd : DirtyOk F A = true) {p : Nat} (hBl : B.rs.length ≤ p)
     (hBal : B.aliases = []) (hBb : B.bounds = []) {f2 : FormRs} {od os ox : Nat}
@@ -360,7 +363,7 @@ theorem mv_add0 (hadd : FormAddSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : formA
     (hrsp : Sy.reg .rsp = some (.ptr 0 0)) (hrdi : Sy.reg .rdi = some (.ptr 0 od))
     (hrsi : Sy.reg .rsi = some (.ptr 0 os)) (hrdx : Sy.reg .rdx = some (.ptr 0 ox))
     (hg : ∀ d2, gC [] [] [] (A.envAt k g st.data) d2 = g := by exact fun _ => rfl) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtF k F S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtF k F S σ0 m0 B
       (fun g d => Held rt σ0 m0 F P (rF hz [(od, (({} : FormRs)).add f2)]) [] g d ∧ Occ F m0 od d) g' st2) st1 := by
   have hwi := callOk2_within hok
   have hkm := keptMine_leaf hC hA hAd hm hwi hlo
@@ -427,9 +430,10 @@ theorem mv_add0 (hadd : FormAddSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : formA
     rw [off, ← hrdi1]
     exact hform
 
+omit [TakesAlloc Stp] in
 /-- **`prod(a, b, e)`** into the frame's `o`, from `A` to `B`, the leaf before the call done (`hF`): a record, the
 sum's `Occ` kept. -/
-theorem mv_prod (hprod : ProdSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S)
+theorem mv_prod (hprod : ProdTo Stp rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S)
     (h16 : (rspOf m0).toNat % 16 = 8) (hF16 : F % 16 = 0) {areas : List (BitVec 64 × Nat)}
     (hcs : FlushesConstsAt σ0 S areas m0) {A B : Cut2} (hAd : DirtyOk F A = true) {p : Nat} (hBl : B.rs.length ≤ p)
     (hBal : B.aliases = []) (hBb : B.bounds = []) {P0 : (Nat → BitVec 64) → MachineData → Prop}
@@ -445,7 +449,7 @@ theorem mv_prod (hprod : ProdSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F 
     (hrsi : (reg st1.data .rsi).toNat = a) (hrdx : (reg st1.data .rdx).toNat = b) (hrcx : (reg st1.data .rcx).toNat = e)
     (hrec : ∀ q ∈ fs, q.1 + 24 ≤ F + 8 ∧ (q.1 + 24 ≤ o ∨ o + 24 ≤ q.1)) {Q : (Nat → BitVec 64) → Prop}
     (hQ : ∀ d2, P g → Q (gC σs [] [] (A.envAt k g st.data) d2)) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtF k F S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtF k F S σ0 m0 B
       (fun g d => Held rt σ0 m0 F Q (rF hz (fs ++ [(o, prod a b e)])) [] g d ∧ Occ F m0 oc d) g' st2) st1 := by
   have hwi := callOk2_within hok
   have hkm := keptMine_leaf hC hA hAd hm hwi hlo

@@ -66,7 +66,8 @@ theorem size_eq (x : BitVec 64) (hx : 24 * x.toNat < 2 ^ 64) :
   omega
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S H Sr : Nat} {σ0 : RtState} {fa fb : List FormRs}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S H Sr : Nat} {σ0 : RtState} {fa fb : List FormRs}
   {sa sb : FormsShape} {m0 : MachineData}
 
 /-- The entry's ghosts. -/
@@ -179,10 +180,12 @@ theorem entry_len (hpre : ConcatFormsPre rt S H σ0 fa fb sa sb m0) {o : Nat} (h
 
 sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
 
+omit [TakesAlloc Stp] in
 /-- **From the entry to `tot`**: the total `a.len + b.len` in ghost 21; past `isize::MAX / 24` it ends at
 `capacity_overflow`. -/
-theorem entry_step (hp : Placed code k) (hS : 64 ≤ S) (hpre : ConcatFormsPre rt S H σ0 fa fb sa sb m0) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ fa.length + fb.length < 384307168202282326 ∧
+theorem entry_step (hp : Placed code k) (hS : 64 ≤ S) (hpre : ConcatFormsPre rt S H σ0 fa fb sa sb m0)
+    (hsmall : Wide Stp ∨ fa.length + fb.length < 2 ^ 32) :
+    Eventually (step1 Host.exe) (fun st => Stp st ∨ fa.length + fb.length < 384307168202282326 ∧
       ∃ g, At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) tot
         (Allocd rt σ0 m0 [] [] (fixT (fa.length + fb.length))) g st (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ := by
@@ -206,7 +209,7 @@ theorem entry_step (hp : Placed code k) (hS : 64 ≤ S) (hpre : ConcatFormsPre r
     have := hvb.2.2.2.1
     omega
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, rfl, trivial⟩ ?_
-  refine ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨_, _, hpc⟩ => ?_, trivial⟩
+  refine ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨_, hc, hpc⟩ => ?_, trivial⟩
   · have hb : fa.length + fb.length < 384307168202282326 := by
       have := (ult_test _ _ hc.1).mp rfl
       rw [hsum, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by norm_num)] at this
@@ -219,7 +222,13 @@ theorem entry_step (hp : Placed code k) (hS : 64 ≤ S) (hpre : ConcatFormsPre r
       simp only [fixT, List.mem_singleton] at hq
       subst hq
       exact hsum, hB.p.2.2.2⟩ }⟩)
-  · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
+  · -- a total too large: `capacity_overflow`, and only `Wide Stp` allows it
+    refine .done _ (.inl ?_)
+    rcases hsmall with hw | hs
+    · exact hw _ (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)
+    refine absurd ((ult_test _ _ hc.1).mpr ?_) Bool.false_ne_true
+    rw [hsum, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by norm_num)]
+    omega
 
 /-- The bytes `tot` asks of `malloc`, `24 · total`, in R15 and RDI. -/
 def sizeS : Sym :=
@@ -306,7 +315,7 @@ theorem post_step (hp : Placed code k) (hpre : ConcatFormsPre rt S H σ0 fa fb s
     (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) post
       (AllocdPost rt σ0 m0 [] [] (fixT (fa.length + fb.length)) 22 (24 * (fa.length + fb.length))) g st
           (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) vec (PV rt σ0 m0 (fa.length + fb.length)) g' st'
           (rtRel σ0.own)) st := by
   have h21 : g 21 = BitVec.ofNat 64 (fa.length + fb.length) :=
@@ -319,7 +328,7 @@ theorem post_step (hp : Placed code k) (hpre : ConcatFormsPre rt S H σ0 fa fb s
     omega
   have h21' : (g 21).toNat = fa.length + fb.length := by rw [h21, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hb]
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPost ⟨trivial, rfl, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨_, _, hpc⟩ => ?_, trivial⟩
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   · have h0 : g 22 ≠ 0 := fun h => by
       have := (zero_test (env := post.envAt k g st.data) (.var 22) (b := false)
           (by simpa [SBool.eval] using hc.1)).mpr h
@@ -345,7 +354,7 @@ theorem post_step (hp : Placed code k) (hpre : ConcatFormsPre rt S H σ0 fa fb s
       intro x hx
       rw [List.mem_singleton.mp hx]
       exact hnb.kept hk
-  · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
+  · exact .done _ (.inl (hpc.call_alloc hm (by decide +kernel)))
 
 end
 

@@ -35,7 +35,8 @@ def PO (m0 : MachineData) (g : Nat → BitVec 64) : Prop :=
 abbrev v0 (s : GShape) : FormsShape := s.vecs.headD ⟨⟨0, 8⟩, []⟩
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sc Sr H : Nat} {σ0 σ : RtState} {bP bL : Buf} {lP lL : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sc Sr H : Nat} {σ0 σ : RtState} {bP bL : Buf} {lP lL : Nat}
   {ops : List FormRs} {so : FormsShape} {m0 d1 : MachineData}
 
 /-! ## The first vector -/
@@ -59,10 +60,10 @@ theorem e1_step (hp : Placed code k) (h : BytecodePre rt S H σ0 bP bL lP lL ops
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 304 S σ0 m0 e1
       (fun g d => HMal rt σ0 m0 304 (PE m0) (rB [] [] []) [(g 50, 24)] 51 544 g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 304 S σ0 m0 e2
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 304 S σ0 m0 e2
       (fun g d => Held rt σ0 m0 304 (PE m0) (rB [] [] []) [(g 50, 24), (g 51, 544)] g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wE1 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 51 ≠ 0 := fun h0 => by
     have := (zero_test (.var 51) hc.1).mpr h0
@@ -247,12 +248,14 @@ theorem concat_pre (h : BytecodePre rt S 0 σ0 bP bL lP lL ops so m0) (hSr : Sc 
 /-- The records after `concat`. -/
 abbrev r2 (m0 : MachineData) (ops : List FormRs) : GRecs := rB [] ([(40, [cstB m0])] ++ [(136, sufB m0 ops)])
 
+omit [TakesAlloc Stp] in
 /-- **`[vec![constant(gpow(opcode))], operands].concat()`**, from `e3` to `c1`: the suffix a record at the frame's
 136. -/
-theorem e3_step (hp : Placed code k) (hcat : ConcatFormsSpec rt Sr) (hSc : concatFormsStack Sr 0 + 304 ≤ S)
+theorem e3_step (hp : Placed code k) (hcat : ConcatFormsTo Stp rt Sr) (hSc : concatFormsStack Sr 0 + 304 ≤ S)
+    (hops : Wide Stp ∨ ops.length + 1 < 2 ^ 32)
     (h : BytecodePre rt S 0 σ0 bP bL lP lL ops so m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 304 S σ0 m0 e3 (Held rt σ0 m0 304 (PO m0) (r1 m0) []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 304 S σ0 m0 c1
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 304 S σ0 m0 c1
       (Held rt σ0 m0 304 (PO m0) (r2 m0 ops) []) g' st') st := by
   have hS : 304 ≤ S := by omega
   have hC := ctxB h hS
@@ -280,7 +283,9 @@ theorem e3_step (hp : Placed code k) (hcat : ConcatFormsSpec rt Sr) (hSc : conca
     (r := r1 m0) (rk := r1 m0) (r' := r2 m0 ops) (ws := [(136, 24)])
     (Pc := fun σ s => ConcatFormsPre rt (concatFormsStack Sr 0) 0 σ [cstB m0] ops (v0 s) so)
     (Qc := fun σ _ => ConcatFormsPost rt (concatFormsStack Sr 0) 0 σ [cstB m0] ops)
-    (fun σ s => hcat _ 0 σ _ _ _ _ (le_refl _)) hC hSc (by decide) rfl hA hstd hm hpc hF (by simp) e3_call
+    (fun σ s => hcat _ 0 σ _ _ _ _ (le_refl _)
+      (hops.imp_right fun h => by simp only [List.length_cons, List.length_nil]; omega)) hC hSc (by decide) rfl hA
+          hstd hm hpc hF (by simp) e3_call
     (by decide +kernel) hr1 (by simp [GRecs.recs]) (by simp [RecsIn, GRecs.recs]) (fun _ _ hq => nomatch hq)
     (fun _ => rfl) (fun σ s hrt hperm hnb hat hrsp1 hk0 hdf => ?_)
     (fun s hat => ⟨s, [], [], hat, .refl _, blkIn_none (by decide) rfl, fun σ d2 hq => ?_⟩) (Q := PO m0)

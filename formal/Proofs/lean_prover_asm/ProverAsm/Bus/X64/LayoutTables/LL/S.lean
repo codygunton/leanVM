@@ -21,15 +21,17 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sa Si : Nat} {σ0 : RtState} {e o miss : Option Nat} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sa Si : Nat} {σ0 : RtState} {e o miss : Option Nat} {m0 : MachineData}
   {P : (Nat → BitVec 64) → Prop}
 
+omit [TakesAlloc Stp] in
 /-- **The return with the sum**, from `cG [true, true, false]`. -/
 theorem g110_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) (hS : 544 ≤ S) {f : FormRs}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 (cG [true, true, false])
         (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL [(216, f)] hzS) [] g d) g st) :
-    Eventually (step1 Host.exe) (Done rt S σ0 f m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 f m0) st := by
   have h22 := hA.p.2.1.1
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wG110 ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ?_, trivial⟩
@@ -53,12 +55,13 @@ theorem s110_glue {Si : Nat} (hp : Placed code k) (hid : IntoIterDropEmptySpec S
     (by decide) (fs := [(216, f)]) (by simp) hA hm hpc s110_2_call (by decide +kernel) (by decide +kernel)
     s110_2_regs.1 s110_2_regs.2 s110_2_it (by decide) (by simp [s110_2_mv])
 
+omit [TakesAlloc Stp] in
 /-- **The return with the sum**, from `cG [true, true, true]`. -/
 theorem g111_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) (hS : 544 ≤ S) {f : FormRs}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 (cG [true, true, true])
         (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL [(216, f)] hzS) [] g d) g st) :
-    Eventually (step1 Host.exe) (Done rt S σ0 f m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 f m0) st := by
   have h22 := hA.p.2.1.1
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wG111 ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ?_, trivial⟩
@@ -82,12 +85,13 @@ theorem s111_glue {Si : Nat} (hp : Placed code k) (hid : IntoIterDropEmptySpec S
     (by decide) (fs := [(216, f)]) (by simp) hA hm hpc s111_3_call (by decide +kernel) (by decide +kernel)
     s111_3_regs.1 s111_3_regs.2 s111_3_it (by decide) (by simp [s111_3_mv])
 
+omit [TakesAlloc Stp] in
 /-- **The return with the sum**, from `cG [false, false, true]`. -/
 theorem g001_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) (hS : 544 ≤ S) {f : FormRs}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 (cG [false, false, true])
         (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL [(216, f)] hzS) [] g d) g st) :
-    Eventually (step1 Host.exe) (Done rt S σ0 f m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 f m0) st := by
   have h22 := hA.p.2.1.1
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wG001 ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ?_, trivial⟩
@@ -111,13 +115,14 @@ theorem s001_glue {Si : Nat} (hp : Placed code k) (hid : IntoIterDropEmptySpec S
     (by decide) (fs := [(216, f)]) (by simp) hA hm hpc s001_3_call (by decide +kernel) (by decide +kernel)
     s001_3_regs.1 s001_3_regs.2 s001_3_it (by decide) (by simp [s001_3_mv])
 
+omit [TakesAlloc Stp] in
 /-- **The first `add`**, from `cR [true, true, false]`. -/
-theorem r110_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa + 544 ≤ S)
+theorem r110_step (hp : Placed code k) (hadd : FormAddTo Stp rt Sa) (hSa : formAddStack Sa + 544 ≤ S)
     (h : LayoutLimbPre rt S σ0 e o miss m0) (hP : PK P) {F F2 : FormRs} (hl : F.terms.length ≤ 1)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 (cR [true, true, false])
         (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL ((64, F) :: [(96, F2)]) hzS) [] g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtLL k S σ0 m0 (cS 1 [true, true, false] 255)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 (cS 1 [true, true, false] 255)
       (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL ([(96, F2)] ++ [(216, ({} : FormRs).add F)]) hzS)
           [] g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wR110 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -126,13 +131,14 @@ theorem r110_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSa : formAdd
     (by decide) (by simp) (by simp) (by omega) hA (blkIn_short (by decide) rfl) hm hpc r110_call
     (by decide +kernel) (by decide +kernel) (by decide +kernel) r110_regs.1 r110_regs.2 r110_mv (by simp [r110_un])
 
+omit [TakesAlloc Stp] in
 /-- **The first `add`**, from `cR [true, true, true]`. -/
-theorem r111_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa + 544 ≤ S)
+theorem r111_step (hp : Placed code k) (hadd : FormAddTo Stp rt Sa) (hSa : formAddStack Sa + 544 ≤ S)
     (h : LayoutLimbPre rt S σ0 e o miss m0) (hP : PK P) {F F2 F3 : FormRs} (hl : F.terms.length ≤ 1)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 (cR [true, true, true])
         (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL ((64, F) :: [(96, F2), (128, F3)]) hzS) [] g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtLL k S σ0 m0 (cS 1 [true, true, true] 255)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 (cS 1 [true, true, true] 255)
       (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL ([(96, F2), (128, F3)] ++ [(216, ({} : FormRs).add F)]) hzS)
           [] g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wR111 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -141,13 +147,14 @@ theorem r111_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSa : formAdd
     (by decide) (by simp) (by simp) (by omega) hA (blkIn_short (by decide) rfl) hm hpc r111_call
     (by decide +kernel) (by decide +kernel) (by decide +kernel) r111_regs.1 r111_regs.2 r111_mv (by simp [r111_un])
 
+omit [TakesAlloc Stp] in
 /-- **The first `add`**, from `cR [false, false, true]`. -/
-theorem r001_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa + 544 ≤ S)
+theorem r001_step (hp : Placed code k) (hadd : FormAddTo Stp rt Sa) (hSa : formAddStack Sa + 544 ≤ S)
     (h : LayoutLimbPre rt S σ0 e o miss m0) (hP : PK P) {F : FormRs} (hl : F.terms.length ≤ 1)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 (cR [false, false, true])
         (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL ((128, F) :: []) hzS) [] g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtLL k S σ0 m0 (cS 3 [false, false, true] 268)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 (cS 3 [false, false, true] 268)
       (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL ([] ++ [(216, ({} : FormRs).add F)]) hzS) [] g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wR001 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   exact l_first hadd hSa h hP (A := cR [false, false, true]) (B := cS 3 [false, false, true] 268) (by decide)
@@ -155,14 +162,15 @@ theorem r001_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSa : formAdd
     (by decide) (by simp) (by simp) (by omega) hA (blkIn_short (by decide) rfl) hm hpc r001_call
     (by decide +kernel) (by decide +kernel) (by decide +kernel) r001_regs.1 r001_regs.2 r001_mv rfl
 
+omit [TakesAlloc Stp] in
 /-- **The `add` of element 1**, from `cS 1 [true, true, false] 255`. -/
-theorem s110_1_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa + 544 ≤ S)
+theorem s110_1_step (hp : Placed code k) (hadd : FormAddTo Stp rt Sa) (hSa : formAddStack Sa + 544 ≤ S)
     (h : LayoutLimbPre rt S σ0 e o miss m0) (hP : PK P) {F f : FormRs} {rest : List (Nat × FormRs)}
     (hrest : rest = []) (hfs : f.Sorted) (hl : (f.add F).terms.length ≤ 11) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtLL k S σ0 m0 (cS 1 [true, true, false] 255)
       (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL ((96, F) :: (rest ++ [(216, f)])) hzS) [] g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtLL k S σ0 m0 (cS 2 [true, true, false] 268)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 (cS 2 [true, true, false] 268)
       (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL (rest ++ [(216, f.add F)]) hzS) [] g d) g' st') st := by
   subst hrest
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wS110_1 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -171,14 +179,15 @@ theorem s110_1_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSa : formA
     (by decide) (by simp) (by simp) hfs hl hA (blkIn_short (by decide) rfl) hm hpc s110_1_call
     (by decide +kernel) (by decide +kernel) (by decide +kernel) s110_1_regs s110_1_mv.2 s110_1_mv.1 rfl
 
+omit [TakesAlloc Stp] in
 /-- **The `add` of element 1**, from `cS 1 [true, true, true] 255`. -/
-theorem s111_1_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa + 544 ≤ S)
+theorem s111_1_step (hp : Placed code k) (hadd : FormAddTo Stp rt Sa) (hSa : formAddStack Sa + 544 ≤ S)
     (h : LayoutLimbPre rt S σ0 e o miss m0) (hP : PK P) {F f F3 : FormRs} {rest : List (Nat × FormRs)}
     (hrest : rest = [(128, F3)]) (hfs : f.Sorted) (hl : (f.add F).terms.length ≤ 11) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtLL k S σ0 m0 (cS 1 [true, true, true] 255)
       (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL ((96, F) :: (rest ++ [(216, f)])) hzS) [] g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtLL k S σ0 m0 (cS 2 [true, true, true] 255)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 (cS 2 [true, true, true] 255)
       (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL (rest ++ [(216, f.add F)]) hzS) [] g d) g' st') st := by
   subst hrest
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wS111_1 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -188,14 +197,15 @@ theorem s111_1_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSa : formA
     (by decide +kernel) (by decide +kernel) (by decide +kernel) s111_1_regs s111_1_mv.2 s111_1_mv.1
         (by simp [s111_1_un])
 
+omit [TakesAlloc Stp] in
 /-- **The `add` of element 2**, from `cS 2 [true, true, true] 255`. -/
-theorem s111_2_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa + 544 ≤ S)
+theorem s111_2_step (hp : Placed code k) (hadd : FormAddTo Stp rt Sa) (hSa : formAddStack Sa + 544 ≤ S)
     (h : LayoutLimbPre rt S σ0 e o miss m0) (hP : PK P) {F f : FormRs} {rest : List (Nat × FormRs)}
     (hrest : rest = []) (hfs : f.Sorted) (hl : (f.add F).terms.length ≤ 11) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtLL k S σ0 m0 (cS 2 [true, true, true] 255)
       (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL ((128, F) :: (rest ++ [(216, f)])) hzS) [] g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtLL k S σ0 m0 (cS 3 [true, true, true] 268)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 (cS 3 [true, true, true] 268)
       (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL (rest ++ [(216, f.add F)]) hzS) [] g d) g' st') st := by
   subst hrest
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wS111_2 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -217,14 +227,15 @@ theorem held_hzS {Q : (Nat → BitVec 64) → Prop} {fs : List (Nat × FormRs)} 
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
     rcases ho with rfl | rfl <;> omega, fun q hq => by simp at hq⟩
 
+omit [TakesAlloc Stp] in
 /-- **The sum `[1, 1, 0]`**, from the array to the return. -/
-theorem run110 (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa + 544 ≤ S)
+theorem run110 (hp : Placed code k) (hadd : FormAddTo Stp rt Sa) (hSa : formAddStack Sa + 544 ≤ S)
     (hid : IntoIterDropEmptySpec Si) (hSi : Si + 544 ≤ S) (h72 : 72 ≤ Si) (h : LayoutLimbPre rt S σ0 e o miss m0)
     (hP : PK P) {F1 F2 : FormRs} (hl1 : F1.terms.length ≤ 1) (hl2 : F2.terms.length ≤ 1) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtLL k S σ0 m0 (cR [true, true, false])
       (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL [(64, F1), (96, F2)]) [] g d) g st) :
-    Eventually (step1 Host.exe) (Done rt S σ0 ((({} : FormRs).add F1).add F2) m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 ((({} : FormRs).add F1).add F2) m0) st := by
   have hS : 544 ≤ S := by omega
   have hA0 := hA.withP (held_hzS hA.p (by simp))
   refine Eventually.bind (r110_step hp hadd hSa h hP hl1 hA0) fun st1 hx => ?_
@@ -239,14 +250,15 @@ theorem run110 (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSa : formAddSta
   obtain ⟨g3, hA3⟩ := hx
   exact g110_step hp h hS hA3
 
+omit [TakesAlloc Stp] in
 /-- **The sum `[1, 1, 1]`**, from the array to the return. -/
-theorem run111 (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa + 544 ≤ S)
+theorem run111 (hp : Placed code k) (hadd : FormAddTo Stp rt Sa) (hSa : formAddStack Sa + 544 ≤ S)
     (hid : IntoIterDropEmptySpec Si) (hSi : Si + 544 ≤ S) (h72 : 72 ≤ Si) (h : LayoutLimbPre rt S σ0 e o miss m0)
     (hP : PK P) {F1 F2 F3 : FormRs} (hl1 : F1.terms.length ≤ 1) (hl2 : F2.terms.length ≤ 1)
     (hl3 : F3.terms.length ≤ 1) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 (cR [true, true, true])
       (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL [(64, F1), (96, F2), (128, F3)]) [] g d) g st) :
-    Eventually (step1 Host.exe) (Done rt S σ0 (((({} : FormRs).add F1).add F2).add F3) m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 (((({} : FormRs).add F1).add F2).add F3) m0) st := by
   have hS : 544 ≤ S := by omega
   have hA0 := hA.withP (held_hzS hA.p (by simp))
   refine Eventually.bind (r111_step hp hadd hSa h hP hl1 hA0) fun st1 hx => ?_
@@ -266,13 +278,14 @@ theorem run111 (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSa : formAddSta
   obtain ⟨g4, hA4⟩ := hx
   exact g111_step hp h hS hA4
 
+omit [TakesAlloc Stp] in
 /-- **The sum `[0, 0, 1]`**, from the array to the return. -/
-theorem run001 (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa + 544 ≤ S)
+theorem run001 (hp : Placed code k) (hadd : FormAddTo Stp rt Sa) (hSa : formAddStack Sa + 544 ≤ S)
     (hid : IntoIterDropEmptySpec Si) (hSi : Si + 544 ≤ S) (h72 : 72 ≤ Si) (h : LayoutLimbPre rt S σ0 e o miss m0)
     (hP : PK P) {F3 : FormRs} (hl3 : F3.terms.length ≤ 1) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 (cR [false, false, true])
       (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL ([] ++ [(128, F3)])) [] g d) g st) :
-    Eventually (step1 Host.exe) (Done rt S σ0 (({} : FormRs).add F3) m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 (({} : FormRs).add F3) m0) st := by
   have hS : 544 ≤ S := by omega
   have hA0 := hA.withP (held_hzS hA.p (by simp))
   refine Eventually.bind (r001_step hp hadd hSa h hP hl3 hA0) fun st1 hx => ?_

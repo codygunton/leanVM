@@ -30,16 +30,17 @@ set_option Elab.async false
 abbrev fr (m0 : MachineData) (o : Nat) : BitVec 64 := rspOf m0 - BitVec.ofNat 64 96 + BitVec.ofNat 64 o
 
 section
-variable [Kraken.Labels]
+variable [Kraken.Labels] {W : Prop}
 
 /-- **The heap** in `d`, the buffer `b'` and the clones' trees `ts'`: the runtime at some `σ` owning only `σX`'s
-memory and what was unmapped (`RtOk`); the `Vec` at RDI with buffer `b'`, length `l` and room for the `n` forms,
+memory and what was unmapped (`RtOk`); the `Vec` at RDI with buffer `b'`, length `l` and room for the `n` forms, `b'`
+the old buffer unless `W`,
 below `2^63` bytes, holding the old elements' bytes; the live blocks, as a list up to order, the entry's with the
 old buffer replaced by `b'` and the trees; those handed out of `σX`'s memory or unmapped memory, pairwise apart;
 the `Vec` none of the runtime's. -/
-def Heap (rt : Runtime) (σ0 : RtState) (b : Buf) (l : Nat) (fs : List FormRs) (m0 : MachineData) (b' : Buf)
+def Heap (W : Prop) (rt : Runtime) (σ0 : RtState) (b : Buf) (l : Nat) (fs : List FormRs) (m0 : MachineData) (b' : Buf)
     (ts' : List (Option Node)) (d : MachineData) : Prop :=
-  ∃ σ, RtOk rt (σX σ0 b) m0 σ d ∧ VecHdrAt d.dmem (reg m0 .rdi) b' l ∧ l + fs.length ≤ b'.cap ∧
+  ∃ σ, RtOk rt (σX σ0 b) m0 σ d ∧ VecHdrAt d.dmem (reg m0 .rdi) b' l ∧ (l + fs.length ≤ b'.cap ∧ (W ∨ b' = b)) ∧
     24 * b'.cap < 2 ^ 63 ∧ BytesAt d.dmem b'.ptr (bytesOf m0.dmem b.ptr (24 * l)) ∧
     (∃ rest, σ0.live.Perm (b.block 24 ++ rest) ∧ σ.live.Perm (b'.block 24 ++ ts'.flatMap formBlocks ++ rest)) ∧
     (∀ x ∈ b'.block 24 ++ ts'.flatMap formBlocks, NewBlk (σX σ0 b) m0 σ d x.1 x.2) ∧
@@ -53,34 +54,34 @@ def TreeHts (m0 : MachineData) (ts' : List (Option Node)) : Prop :=
     UsizeAt m0.dmem (off (reg m0 .rsi) (24 * j + 8)) hh
 
 /-- At `res`, after `do_reserve_and_handle`: the count `n` (ghost 34), the heap with no clone. -/
-def ResP (rt : Runtime) (σ0 : RtState) (b : Buf) (l : Nat) (fs : List FormRs) (m0 : MachineData) :
+def ResP (W : Prop) (rt : Runtime) (σ0 : RtState) (b : Buf) (l : Nat) (fs : List FormRs) (m0 : MachineData) :
     (Nat → BitVec 64) → MachineData → Prop :=
-  fun g d => d.df = false ∧ g 34 = BitVec.ofNat 64 fs.length ∧ ∃ b', Heap rt σ0 b l fs m0 b' [] d
+  fun g d => d.df = false ∧ g 34 = BitVec.ofNat 64 fs.length ∧ ∃ b', Heap W rt σ0 b l fs m0 b' [] d
 
 /-- At `head` before form `i < n`: `24 i` (ghost 31), the length so far `l + i` (ghost 33), the forms left
 `n - i` (ghost 34), the slots' start `ptr + 24 l` (ghost 32); the heap and the first `i` clones. -/
-def LoopP (rt : Runtime) (σ0 : RtState) (b : Buf) (l : Nat) (fs : List FormRs) (m0 : MachineData) (i : Nat) :
+def LoopP (W : Prop) (rt : Runtime) (σ0 : RtState) (b : Buf) (l : Nat) (fs : List FormRs) (m0 : MachineData) (i : Nat) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ i < fs.length ∧ g 31 = BitVec.ofNat 64 (24 * i) ∧
     g 33 = BitVec.ofNat 64 (l + i) ∧ g 34 = BitVec.ofNat 64 (fs.length - i) ∧
-    ∃ b' ts', g 32 = off b'.ptr (24 * l) ∧ Heap rt σ0 b l fs m0 b' ts' d ∧
+    ∃ b' ts', g 32 = off b'.ptr (24 * l) ∧ Heap W rt σ0 b l fs m0 b' ts' d ∧
       FormSliceAt d.dmem (off b'.ptr (24 * l)) (fs.take i) ts' ∧ TreeHts m0 ts'
 
 /-- At `cl`, after form `i`'s `clone_subtree`: `head`'s, with the clone's tree `t'` among the heap's and its words
 at the frame's offset 24. -/
-def ClP (rt : Runtime) (σ0 : RtState) (b : Buf) (l : Nat) (fs : List FormRs) (m0 : MachineData) (i : Nat) :
+def ClP (W : Prop) (rt : Runtime) (σ0 : RtState) (b : Buf) (l : Nat) (fs : List FormRs) (m0 : MachineData) (i : Nat) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ i < fs.length ∧ g 31 = BitVec.ofNat 64 (24 * i) ∧
     g 33 = BitVec.ofNat 64 (l + i) ∧ g 34 = BitVec.ofNat 64 (fs.length - i) ∧
-    ∃ b' ts' t', g 32 = off b'.ptr (24 * l) ∧ Heap rt σ0 b l fs m0 b' (ts' ++ [t']) d ∧
+    ∃ b' ts' t', g 32 = off b'.ptr (24 * l) ∧ Heap W rt σ0 b l fs m0 b' (ts' ++ [t']) d ∧
       FormSliceAt d.dmem (off b'.ptr (24 * l)) (fs.take i) ts' ∧
       FormSliceAt d.dmem (fr m0 24) ((fs.drop i).take 1) [t'] ∧ TreeHts m0 (ts' ++ [t'])
 
 /-- At `done`: the final length `l + n` (ghost 33), the heap and all `n` clones. -/
-def DoneP (rt : Runtime) (σ0 : RtState) (b : Buf) (l : Nat) (fs : List FormRs) (m0 : MachineData) :
+def DoneP (W : Prop) (rt : Runtime) (σ0 : RtState) (b : Buf) (l : Nat) (fs : List FormRs) (m0 : MachineData) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ g 33 = BitVec.ofNat 64 (l + fs.length) ∧
-    ∃ b' ts', Heap rt σ0 b l fs m0 b' ts' d ∧ FormSliceAt d.dmem (off b'.ptr (24 * l)) fs ts' ∧ TreeHts m0 ts'
+    ∃ b' ts', Heap W rt σ0 b l fs m0 b' ts' d ∧ FormSliceAt d.dmem (off b'.ptr (24 * l)) fs ts' ∧ TreeHts m0 ts'
 
 end
 
@@ -163,7 +164,7 @@ theorem buf_block_mem {b : Buf} (h : 0 < b.cap) : (b.ptr, 24 * b.cap) ∈ b.bloc
   simp [show b.cap ≠ 0 by omega]
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ0 σ : RtState} {b b' : Buf} {l : Nat} {fs fs' : List FormRs}
+variable [Kraken.Labels] {W : Prop} {rt : Runtime} {σ0 σ : RtState} {b b' : Buf} {l : Nat} {fs fs' : List FormRs}
   {ts' : List (Option Node)} {m0 d d' : MachineData}
 
 omit [Kraken.Labels] in
@@ -189,7 +190,7 @@ theorem not_mine_of_new {a : BitVec 64} (h : (σX σ0 b).own a ∨ Unm m0 a)
 /-- **The heap across writes** off the `Vec`, off the old elements and the clones `fs'` so far (the ones after
 `l`, their trees `ts1` among the heap's): to bytes that were data memory and not `σX`'s at the entry (the frame),
 or to the next slot. The heap's trees keep their bytes. -/
-theorem heap_frame (hH : Heap rt σ0 b l fs m0 b' ts' d) {ts1 : List (Option Node)}
+theorem heap_frame (hH : Heap W rt σ0 b l fs m0 b' ts' d) {ts1 : List (Option Node)}
     (hsl : FormSliceAt d.dmem (off b'.ptr (24 * l)) fs' ts1)
     (hsub : ∀ x ∈ ts1.flatMap formBlocks, x ∈ ts'.flatMap formBlocks) (hle : l + fs'.length ≤ b'.cap)
     {R : BitVec 64 → Prop}
@@ -197,7 +198,7 @@ theorem heap_frame (hH : Heap rt σ0 b l fs m0 b' ts' d) {ts1 : List (Option Nod
     (hR : ∀ a, R a → ¬InRange (reg m0 .rdi) 24 a ∧ ((m0.dmem.get? a).isSome ∧ ¬(σX σ0 b).own a ∨
       ∃ j < 24, l + fs'.length < b'.cap ∧ a = b'.ptr + BitVec.ofNat 64 (24 * (l + fs'.length) + j)))
     (hg : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬R (gotAddr l + BitVec.ofNat 64 i)) :
-    Heap rt σ0 b l fs m0 b' ts' d' ∧ FormSliceAt d'.dmem (off b'.ptr (24 * l)) fs' ts1 ∧
+    Heap W rt σ0 b l fs m0 b' ts' d' ∧ FormSliceAt d'.dmem (off b'.ptr (24 * l)) fs' ts1 ∧
       Agree d.dmem d'.dmem (ts'.flatMap formBlocks) := by
   obtain ⟨σ, hrt, hv, hcap, hsz, hby, hsw, hnb, hpw, hno⟩ := hH
   -- a byte of the buffer below the next slot, or of a tree, is not written

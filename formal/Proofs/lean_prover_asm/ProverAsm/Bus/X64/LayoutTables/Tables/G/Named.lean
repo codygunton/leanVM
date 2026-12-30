@@ -22,7 +22,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **A table of names is read-only for a callee** entered at the frame's base, apart from the frame's 24 bytes at
 `o`: the table of `&str`s and each name's bytes. -/
@@ -74,9 +75,10 @@ theorem GAt.addNamed {r : GRecs} {d : DataMem} {fr : BitVec 64} {s : GShape} (h 
   simp [GShape.blocks, hf0, hr, hfl, List.count_append]
   omega
 
+omit [TakesAlloc Stp] in
 /-- **`named`**, from a cut `A` to `B`: the leaf points RDI at the frame's `o`, RSI and RDX at a table of names
 (`StrTab`); the call writes the columns there, a record at `B`. -/
-theorem named_call (hnamed : NamedSpec rt Sr) (hSr : namedStack Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
+theorem named_call (hnamed : NamedTo Stp rt Sr) (hSr : namedStack Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAd : DirtyG A = true) {r : GRecs}
     (hAr : A.rs = rsGb r.buf) (hBr : B.rs = rsGb r.buf) (hAl : LabsOk A = true) (hAb : A.born = [6])
     (hBal : B.aliases = []) (hBb : B.bounds = alignedG) {l : Label} {tn : List (Label × List UInt8)} {rs : List String}
@@ -91,9 +93,10 @@ theorem named_call (hnamed : NamedSpec rt Sr) (hSr : namedStack Sr + 2064 ≤ S)
       Sy.reg .rdx = some (.lit rs.length))
     (hun : (r.recs.all fun q => untouched Sy 0 q.1 q.2) = true)
     (hrec : ∀ q ∈ r.recs, q.1 + q.2 ≤ o ∨ o + 24 ≤ q.1) (hrec2 : ∀ q ∈ r.recs, q.1 + q.2 ≤ 2072)
-    (hcp : r.cpo = none := by rfl) :
+    (hcp : r.cpo = none := by rfl)
+    (hsz : Wide Stp ∨ ∀ s ∈ rs, s.utf8ByteSize < 2 ^ 63 := by exact .inr (by decide +kernel)) :
     Eventually (step1 Host.exe)
-      (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 B (GFacts rt σ0 m0 n { r with named := true } []) g' st')
+      (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B (GFacts rt σ0 m0 n { r with named := true } []) g' st')
       st1 := by
   have hS : 2064 ≤ S := by unfold namedStack at hSr; omega
   obtain ⟨hr1, hr2, hr3, hr4⟩ := hregs
@@ -108,7 +111,7 @@ theorem named_call (hnamed : NamedSpec rt Sr) (hSr : namedStack Sr + 2064 ≤ S)
   have hrsi : reg st1.data .rsi = (Kraken.label! l).toBitVec := hm.regs .rsi _ hr3
   refine Eventually.mono (g_call (Sr := namedStack Sr) (l := namedLabel) (B := B) (padF := fun _ => [])
     (Pc := fun σ => NamedPre rt (namedStack Sr) σ rs (ptrsOf tn))
-    (Qc := fun σ => NamedPost rt (namedStack Sr) σ rs) (fun σ => hnamed _ σ _ _ le_rfl) hSr hpre
+    (Qc := fun σ => NamedPost rt (namedStack Sr) σ rs) (fun σ => hnamed _ σ _ _ le_rfl hsz) hSr hpre
     hA0 hB0 (by rw [hAr]; rfl) (p := 10) le_rfl (by rw [hBr, hAr]; rfl) hAl hBal hBb
     (by simp [BornG, LabReg, hAr, hAb, rsGb]; omega) hA hm hpc
     (GFacts.leaf hpre hS hA hA0 hm hw (fun h => .inl h) hun hrec2)
@@ -143,12 +146,13 @@ theorem named_call (hnamed : NamedSpec rt Sr) (hSr : namedStack Sr + 2064 ≤ S)
       rw [hco, hcn, off, ← hrdi]; exact hcol)
     exact ⟨_, hat', hp⟩
 
+omit [TakesAlloc Stp] in
 /-- **`named(JUMP_COLUMNS)`**, from `gF` to `gN`: JUMP's columns at the frame's 872. -/
-theorem gF_step (hp : Placed code k) (hnamed : NamedSpec rt Sr) (hSr : namedStack Sr + 2064 ≤ S)
+theorem gF_step (hp : Placed code k) (hnamed : NamedTo Stp rt Sr) (hSr : namedStack Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gF (GFacts rt σ0 m0 0 {} []) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gN (GFacts rt σ0 m0 0 { named := true } []) g' st') st := by
+      (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gN (GFacts rt σ0 m0 0 { named := true } []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGF ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   exact named_call hnamed hSr hpre (by decide) (by decide) (by decide) rfl rfl rfl rfl rfl rfl (jumpTab hpre)
     (by decide) (by decide) (o := 872) (by omega) (by omega) rfl rfl rfl rfl rfl hA hm hpc gF_call (by decide)

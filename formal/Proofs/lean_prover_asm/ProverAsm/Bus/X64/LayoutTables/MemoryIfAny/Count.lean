@@ -26,7 +26,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr H : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : Nat} {fl : List Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr H : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : Nat} {fl : List Nat}
   {fA : FormRs} {tA : Option Node} {vs : Vector FormRs 3} {tv : List (Option Node)} {m0 : MachineData}
 
 /-- **`malloc(8)`**, from the entry to `m1`: the key's buffer null or a new block. -/
@@ -50,10 +51,10 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 91
 theorem m1_step (hp : Placed code k) (h : MemoryIfAnyPre rt S H σ0 bP bL lP lL fl fA tA vs tv m0) (hS : 912 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 912 S σ0 m0 m1 (HMal rt σ0 m0 912 (fun _ => True) (rF hzI []) [] 50 8) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 912 S σ0 m0 b1
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 912 S σ0 m0 b1
       (fun g d => Held rt σ0 m0 912 (fun _ => True) (rF hzI []) [(g 50, 8)] g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wM1 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 50 ≠ 0 := fun h0 => by
     have := (zero_test (.var 50) hc.1).mpr h0
@@ -84,10 +85,10 @@ theorem m2_step (hp : Placed code k) (h : MemoryIfAnyPre rt S H σ0 bP bL lP lL 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 912 S σ0 m0 m2
       (fun g d => HMal rt σ0 m0 912 (fun _ => True) (rF hzI []) [(g 50, 8)] 51 544 g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 912 S σ0 m0 b2
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 912 S σ0 m0 b2
       (fun g d => Held rt σ0 m0 912 (fun _ => True) (rF hzI []) [(g 50, 8), (g 51, 544)] g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wM2 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 51 ≠ 0 := fun h0 => by
     have := (zero_test (.var 51) hc.1).mpr h0
@@ -121,12 +122,13 @@ theorem b2_step (hp : Placed code k) (h : MemoryIfAnyPre rt S H σ0 bP bL lP lL 
   rw [hks, col_term] at this
   exact this
 
+omit [TakesAlloc Stp] in
 /-- **`add(Form::default(), col(count, 0))`**, from `e1` to `a1`: the counter before the flags at the frame's 56. -/
-theorem e1_step (hp : Placed code k) (hadd : FormAddSpec rt Sr) (hSr : formAddStack Sr + 912 ≤ S)
+theorem e1_step (hp : Placed code k) (hadd : FormAddTo Stp rt Sr) (hSr : formAddStack Sr + 912 ≤ S)
     (h : MemoryIfAnyPre rt S H σ0 bP bL lP lL fl fA tA vs tv m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 912 S σ0 m0 e1 (Held rt σ0 m0 912 (fun _ => True) (rF hzI [(504, col (reg m0 .r8).toNat 0)]) [])
       g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 912 S σ0 m0 a1
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 912 S σ0 m0 a1
       (fun g d => Held rt σ0 m0 912 (fun _ => True) (rF hzI [(56, cnt (reg m0 .r8).toNat fl 0)]) [] g d ∧
         Occ 912 m0 56 d) g' st') st := by
   have hS : 912 ≤ S := by omega

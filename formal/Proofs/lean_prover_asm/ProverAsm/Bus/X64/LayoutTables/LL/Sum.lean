@@ -52,7 +52,8 @@ theorem gat_rot {q : Nat × FormRs} {fs : List (Nat × FormRs)} {hz : List Nat} 
     exact List.Perm.append_left _ List.perm_append_comm
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sa : Nat} {σ0 : RtState} {e o miss : Option Nat} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sa : Nat} {σ0 : RtState} {e o miss : Option Nat} {m0 : MachineData}
   {P : (Nat → BitVec 64) → Prop}
 
 /-- **The facts with the first record made the last.** -/
@@ -88,9 +89,10 @@ theorem zero_word {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy
   have := usize_leaf hm hb ho (wrote_spec hw)
   simpa [Sym.eval] using this
 
+omit [TakesAlloc Stp] in
 /-- **An `add` of the sum at 160 (`f`) and the element at 184 (`F`)**, after the leaf (`hF`, the element the first
 record): their sum a record at 216, the other records `rest` kept. -/
-theorem l_sum (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa + 544 ≤ S) (h : LayoutLimbPre rt S σ0 e o miss m0)
+theorem l_sum (hadd : FormAddTo Stp rt Sa) (hSa : formAddStack Sa + 544 ≤ S) (h : LayoutLimbPre rt S σ0 e o miss m0)
     (hP : PK P) {A B : Cut2} (hAs : Std A = true) (hAd : DirtyOk 544 A = true) (hBl : B.rs.length ≤ 7)
     (hBal : B.aliases = []) (hBb : B.bounds = []) {rest : List (Nat × FormRs)} {f F : FormRs} (hfs : f.Sorted)
     (hlen : (f.add F).terms.length ≤ 11) {P0 : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
@@ -101,7 +103,7 @@ theorem l_sum (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa + 544 ≤ S) (h 
     (hok : callOk2 [] [] sumRes A B 7 Sy [(0, 0, 544)] addW [] = true) (hlo : LimOk A [(0, 0, 544)] = true)
     (hcv : (A.dirty ++ [(0, 0, 544)] ++ addW).all (coveredP [] (exOf [] sumRes) A B 7) = true)
     (hregs : addRegs Sy = true) (hrec : ∀ q ∈ rest, q.1 + 24 ≤ 160) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtLL k S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtLL k S σ0 m0 B
       (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL (rest ++ [(216, f.add F)]) hzS) [] g d) g' st2) st1 := by
   simp only [addRegs, Bool.and_eq_true, beq_iff_eq] at hregs
   obtain ⟨⟨⟨hrsp, hrdi⟩, hrsi⟩, hrdx⟩ := hregs
@@ -132,9 +134,10 @@ theorem ρS_rest {oe : Nat} {rest : List (Nat × FormRs)} (hrest : ∀ q ∈ res
   have h2 := hne q hq
   rw [ρS_of h2 (by omega)]; rfl
 
+omit [TakesAlloc Stp] in
 /-- **The first `add`**, from `A` (the element `F` at `oe` the first record): the leaf moves the element to 184
 and writes `Form::default()` at 160. -/
-theorem l_first (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa + 544 ≤ S) (h : LayoutLimbPre rt S σ0 e o miss m0)
+theorem l_first (hadd : FormAddTo Stp rt Sa) (hSa : formAddStack Sa + 544 ≤ S) (h : LayoutLimbPre rt S σ0 e o miss m0)
     (hP : PK P) {A B : Cut2} (hAs : Std A = true) (hAd : DirtyOk 544 A = true) (hBl : B.rs.length ≤ 7)
     (hBal : B.aliases = []) (hBb : B.bounds = []) {oe : Nat} {F : FormRs} {rest : List (Nat × FormRs)}
     (hoe : oe + 24 ≤ 160) (hrest : ∀ q ∈ rest, q.1 + 24 ≤ 160) (hne : ∀ q ∈ rest, q.1 ≠ oe)
@@ -147,7 +150,7 @@ theorem l_first (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa + 544 ≤ S) (
     (hcv : (A.dirty ++ [(0, 0, 544)] ++ addW).all (coveredP [] (exOf [] sumRes) A B 7) = true)
     (hregs : addRegs Sy = true) (hem : emptyOk Sy = true) (hmv : Tables.movedOk Sy oe 184 = true)
     (hun : (rest.map Prod.fst).all (fun o => untouched Sy 0 o 24) = true) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtLL k S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtLL k S σ0 m0 B
       (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL (rest ++ [(216, ({} : FormRs).add F)]) hzS) [] g d) g' st2) st1 := by
   have hS : 544 ≤ S := by unfold formAddStack at hSa; omega
   have h22 := hA.p.2.1.1
@@ -186,9 +189,10 @@ theorem l_first (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa + 544 ≤ S) (
   exact l_sum hadd hSa h hP hAs hAd hBl hBal hBb FormRs.empty_sorted
     ((Tables.FormRs.add_length_le _ _).trans (by simp; omega)) hA h22 hPg hbl hm hpc hF2 hok hlo hcv hregs hrest
 
+omit [TakesAlloc Stp] in
 /-- **A later `add`**, from `A` (the element `F` at `oe` the first record, the sum `f` at 216 the last): the leaf
 moves the element to 184 and the sum to 160. -/
-theorem l_next (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa + 544 ≤ S) (h : LayoutLimbPre rt S σ0 e o miss m0)
+theorem l_next (hadd : FormAddTo Stp rt Sa) (hSa : formAddStack Sa + 544 ≤ S) (h : LayoutLimbPre rt S σ0 e o miss m0)
     (hP : PK P) {A B : Cut2} (hAs : Std A = true) (hAd : DirtyOk 544 A = true) (hBl : B.rs.length ≤ 7)
     (hBal : B.aliases = []) (hBb : B.bounds = []) {oe : Nat} {F f : FormRs} {rest : List (Nat × FormRs)}
     (hoe : oe + 24 ≤ 160) (hrest : ∀ q ∈ rest, q.1 + 24 ≤ 160) (hne : ∀ q ∈ rest, q.1 ≠ oe) (hfs : f.Sorted)
@@ -202,7 +206,7 @@ theorem l_next (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa + 544 ≤ S) (h
     (hcv : (A.dirty ++ [(0, 0, 544)] ++ addW).all (coveredP [] (exOf [] sumRes) A B 7) = true)
     (hregs : addRegs Sy = true) (hmv : Tables.movedOk Sy oe 184 = true) (hms : movedRe A Sy 216 160 = true)
     (hun : (rest.map Prod.fst).all (fun o => untouched Sy 0 o 24) = true) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtLL k S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtLL k S σ0 m0 B
       (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL (rest ++ [(216, f.add F)]) hzS) [] g d) g' st2) st1 := by
   have hS : 544 ≤ S := by unfold formAddStack at hSa; omega
   have h22 := hA.p.2.1.1

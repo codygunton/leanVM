@@ -65,7 +65,8 @@ theorem xr_keep {m0 : MachineData} {r : GRecs} {d d' : DataMem} {s : GShape}
   exact (hX hb).move hf hs (hag.mono hbk)
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {place : List Nat} {fb : FormRs}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {place : List Nat} {fb : FormRs}
   {tb : Option Node} {m0 : MachineData}
 
 /-- **A leaf that leaves the records alone.** -/
@@ -263,9 +264,10 @@ theorem p_inline (h : KeccakPlacedPre rt S σ0 place fb tb m0) (hS : 384 ≤ S) 
   exact held_edge hBl hBal hA hnb (blkIn_mono' hbl fun x hx => List.mem_append_left _ hx) hm hpc hok hcv
     (fun q hq => by rw [hBb] at hq; cases hq) ⟨hF2, hX⟩
 
+omit [TakesAlloc Stp] in
 /-- **`<Form as Add>::add` of the two records**, moved by the leaf (`ρ`, the moves `movedRe`), from `A` to `B`: their
 sum a record at the frame's `od`, occupied or of height `0` (`XR`). -/
-theorem p_add (hadd : FormAddSpec rt Sr) (hSr : formAddStack Sr + 384 ≤ S)
+theorem p_add (hadd : FormAddTo Stp rt Sr) (hSr : formAddStack Sr + 384 ≤ S)
     (h : KeccakPlacedPre rt S σ0 place fb tb m0) {A B : Cut2} (hAs : Std A = true) (hAd : DirtyOk 384 A = true)
     {p : Nat} (hBl : B.rs.length ≤ p) (hBal : B.aliases = [])
     {P : (Nat → BitVec 64) → Prop} {a b od : Nat} {f f2 : FormRs} (hfs : f.Sorted) (hne : (f.add f2).terms ≠ [])
@@ -287,7 +289,7 @@ theorem p_add (hadd : FormAddSpec rt Sr) (hSr : formAddStack Sr + 384 ≤ S)
     (hmv : ([a, b].all fun o => movedRe A Sy o (ρ o)) = true) (hfr : a + 24 ≤ 392 ∧ b + 24 ≤ 392)
     (hbd : ∀ d2, ∀ q ∈ B.bounds, (q.1.eval (B.envAt k (gC [] [] [] (A.envAt k g st.data) d2) d2)).toNat < q.2)
     {Q : (Nat → BitVec 64) → Prop} (hP : ∀ d2, Q (gC [] [] [] (A.envAt k g st.data) d2)) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtP k S σ0 tb m0 B
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtP k S σ0 tb m0 B
       (fun g d => Held rt (σT σ0 tb) m0 384 Q (rP [(od, f.add f2)]) [] g d ∧ XR m0 True od d) g' st2) st1 := by
   have hS : 384 ≤ S := by unfold formAddStack at hSr; omega
   have hC := ctx h hS
@@ -410,10 +412,11 @@ theorem gat_popLastP {rk : GRecs} {a : Nat × FormRs} {d : DataMem} {fr : BitVec
   simp only [List.getElem_append_left hi, List.getElem_append_left hi'] at this
   exact this
 
+omit [TakesAlloc Stp] in
 /-- **A product built inline at the frame's 96, then `add_scaled(&sum, &product)`**, from `A` (the key's buffer
 region 8, the leaf region 9, the blocks the code is filling) to `B`: the sum `f` at the frame's 72, the last record or
 none (`hacc`), the records before it `[(280, f1)]`, `f1` nonempty, the first and accumulated one. -/
-theorem p_prod (hads : AddScaledSpec rt Sr) (hSr : addScaledStack Sr + 384 ≤ S)
+theorem p_prod (hads : AddScaledTo Stp rt Sr) (hSr : addScaledStack Sr + 384 ≤ S)
     (h : KeccakPlacedPre rt S σ0 place fb tb m0) {A B : Cut2} (hAs : Std A = true) (hAd : DirtyOk 384 A = true)
     {p : Nat} (hBl : B.rs.length ≤ p) (hBal : B.aliases = []) (hBb : B.bounds = []) {P : (Nat → BitVec 64) → Prop}
     {fs : List (Nat × FormRs)} {f1 f : FormRs} (hf1 : f1.terms ≠ []) (hfs0 : fs[0]? = some (280, f1))
@@ -437,7 +440,7 @@ theorem p_prod (hads : AddScaledSpec rt Sr) (hSr : addScaledStack Sr + 384 ≤ S
       (s.blocks (rP fs)).Perm (formBlocks (tfOf s) ++ s0.blocks (rP [(280, f1)])))
     (hgk : ∀ d2, gC [] [] resM (A.envAt k g st.data) d2 50 = g 50 ∧ gC [] [] resM (A.envAt k g st.data) d2 51 = g 51)
     (hP : ∀ d2, P g → P (gC [] [] resM (A.envAt k g st.data) d2)) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtP k S σ0 tb m0 B
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtP k S σ0 tb m0 B
       (fun g2 d => Held rt (σT σ0 tb) m0 384 P (rP [(280, f1), (72, f.add
         (.term (ks.map fun s => (s.eval (A.envAt k g st.data)).toNat) (eNew 1 0 0)))])
         [(g2 50, 16), (g2 51, 544)] g2 d ∧ XR m0 True 280 d) g' st2) st1 := by

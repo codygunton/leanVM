@@ -32,7 +32,7 @@ theorem bytesOf_congr {d d' : DataMem} {a : BitVec 64} {n : Nat}
   exact List.map_congr_left fun i hi => by rw [h i (List.mem_range.mp hi)]
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr H : Nat} {σ0 : RtState} {b : Buf} {l : Nat} {fs : List FormRs}
+variable [Host] {W : Prop} {k : Nat} {rt : Runtime} {S Sr H : Nat} {σ0 : RtState} {b : Buf} {l : Nat} {fs : List FormRs}
   {ts : List (Option Node)} {hs : List Nat} {m0 : MachineData}
 
 /-- A byte of the callee's stack and return address, entered at the frame's base, is the function's stack. -/
@@ -134,13 +134,13 @@ theorem mine_post (hC : Ctx 96 S [] (σX σ0 b) m0) (hSr : Sr + 96 ≤ S) {d1 d2
     · have := hk _ hp.1; rw [Option.isNone_iff_eq_none.mp h] at this; cases this
 
 /-- **The heap after `do_reserve_and_handle`**: a buffer with room for the `n` forms, no clone. -/
-theorem reserve_heap (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0)
+theorem reserve_heap (hW : W) (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0)
     (hSr : Sr + 96 ≤ S) {d1 d2 : MachineData} (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 96)
     (hk : Kept m0.dmem d1.dmem) (hh0 : HoleKept m0 d1)
     (hsame : ∀ a, InRange (reg m0 .rdi) 24 a ∨ InRegions (b.block 24) a → d1.dmem.get? a = m0.dmem.get? a)
     (hrdi : reg d1 .rdi = reg m0 .rdi) (hrsi : (reg d1 .rsi).toNat = l) (hrdx : (reg d1 .rdx).toNat = fs.length)
     (hn : 0 < fs.length) (hpost : Statement.RawVec.ReservePostFor 24 8 rt Sr σ0 (hdr b) d1 d2) :
-    ∃ b', Heap rt σ0 b l fs m0 b' [] d2 := by
+    ∃ b', Heap W rt σ0 b l fs m0 b' [] d2 := by
   obtain ⟨hcap0, hptr0, hlen0, hl, hc63, -, -⟩ := h.2.2.2.1
   obtain ⟨hnwV, -, -, hnoV⟩ := pre_rs h (r := (reg m0 .rdi, 24)) (List.mem_cons_self ..)
   have hnwV' : (reg m0 .rdi).toNat + 24 ≤ 2 ^ 64 := hnwV
@@ -165,7 +165,7 @@ theorem reserve_heap (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96
     · exact .inl (.inr h1)
   refine ⟨b', σ', ⟨hrp.rtAt, hown, hh0.trans hhk, hrp.threads⟩,
     ⟨?_, ?_, ?_, by show l ≤ h'.cap.toNat; omega, by show h'.cap.toNat < 2 ^ 63; omega,
-    (hrp.apart.2.2 _ (hbl _ hmem').1).2.2.1, hal⟩, by show l + fs.length ≤ h'.cap.toNat; omega, hsz, ?_, ?_,
+    (hrp.apart.2.2 _ (hbl _ hmem').1).2.2.1, hal⟩, ⟨by show l + fs.length ≤ h'.cap.toNat; omega, .inl hW⟩, hsz, ?_, ?_,
     fun x hx => ?_, ?_, ?_⟩
   · rw [← hrdi]
     exact usizeAt_of_wordAt hraw.1 (BitVec.isLt _)

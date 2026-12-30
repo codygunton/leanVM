@@ -60,7 +60,8 @@ theorem rT9_recs (op : Nat) (vs : Vector FormRs 3) : (rT9 op vs).recs = recsT :=
 abbrev KT : (Nat → BitVec 64) → Prop := fun g => GA 15 g ∧ KA (min cFp cOc) (max cFp cOc) g
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {mul : Bool} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {mul : Bool} {m0 : MachineData}
 
 /-! ## The result -/
 
@@ -119,11 +120,11 @@ theorem t0_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 688 �
 theorem p16_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S) {op : Nat}
     {vs : Vector FormRs 3} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 p16 (HMal rt σ0 m0 688 (GA 15) (rT op vs) [] 50 16) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtA k S σ0 m0 n16
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 n16
       (Held rt σ0 m0 688 (GA 15) (rT op vs) [(g' 50, 16)]) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsT) (jt := jt) wP16 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 50 ≠ 0 := fun h0 => by
     have := (zero_test (.var 50) hc.1).mpr h0
@@ -161,11 +162,11 @@ theorem n16_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 688 
 theorem p17_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S) {op : Nat}
     {vs : Vector FormRs 3} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 p17 (HMal rt σ0 m0 688 KT (rT op vs) [(g 50, 16)] 51 544) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtA k S σ0 m0 n17
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 n17
       (Held rt σ0 m0 688 KT (rT op vs) [(g' 50, 16), (g' 51, 544)]) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsT) (jt := jt) wP17 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 51 ≠ 0 := fun h0 => by
     have := (zero_test (.var 51) hc.1).mpr h0
@@ -255,12 +256,13 @@ theorem d17_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
 
 /-! ## `memory` -/
 
+omit [TakesAlloc Stp] in
 /-- **`memory(prod(fp, o_c, 0), cnt_c, &values)`**, from `m17` to `c9` (`Tables.g_memory` for `Held`): the row
 `memory` pushes to the `Flushes`, the address freed, the values kept; the `Flushes`' words the ghosts 70 to 75. -/
-theorem m17_step (hp : Placed code k) (hmem : MemorySpec rt Sr) (hSr : memoryStack Sr 0 + 688 ≤ S)
+theorem m17_step (hp : Placed code k) (hmem : MemoryTo Stp rt Sr) (hSr : memoryStack Sr 0 + 688 ≤ S)
     (h : FlushesArithPre rt S σ0 mul m0) {op : Nat} {vs : Vector FormRs 3} {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtA k S σ0 m0 m17 (Held rt σ0 m0 688 KT (rTA op vs) []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtA k S σ0 m0 c9
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 c9
       (Held rt σ0 m0 688 (GA 15) (rT9 op vs) []) g' st') st := by
   have hS : 688 ≤ S := by have := hSr; unfold memoryStack at this; omega
   have hC := ctx h hS
@@ -315,7 +317,7 @@ theorem m17_step (hp : Placed code k) (hmem : MemorySpec rt Sr) (hSr : memorySta
     (pull := (rowOf (({} : FlushesRs).memory (prod cFp cOc 0) cCc vs)).2)
     (X := fun s => formBlocks ((s.forms.drop 3).headD none))
     (sk := fun s => { s with forms := s.forms.take 3 }) (ws := [(216, 24)]) (resM := resM6)
-    (fun σ s => hmem _ 0 σ _ _ _ _ _ _ _ _ le_rfl) hC hSr (p := 2)
+    (fun σ s => hmem _ 0 σ _ _ _ _ _ _ _ _ le_rfl (.inr ⟨of_decide_eq_true rfl, of_decide_eq_true rfl⟩)) hC hSr (p := 2)
     (by decide) rfl rfl rfl rfl hA hstd hm (by rw [show c9.i = 825 from rfl]; exact hpc) hF
     (fun s hat => ?_) (fun s _ => blkIn_short (by decide) (by decide))
     (show ∀ w ∈ [(424, 48), (216, 24)], w.1 + w.2 ≤ 688 + 8 by decide) m17_call m17_cov hr1
@@ -391,12 +393,13 @@ theorem m17_step (hp : Placed code k) (hmem : MemorySpec rt Sr) (hSr : memorySta
 
 /-! ## The copy, `drop_glue::<[Form]>` and the return -/
 
+omit [TakesAlloc Stp] in
 /-- **The `Flushes` copied to the result and `drop_glue::<[Form]>(values, 3)`**, from `c9` to `c10`: the leaf writes
 the result alone (`Held.leafW`); the call frees the values' trees, the `Flushes` kept. -/
 theorem c9_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 688 ≤ S)
     (h : FlushesArithPre rt S σ0 mul m0) {op : Nat} {vs : Vector FormRs 3} {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtA k S σ0 m0 c9 (Held rt σ0 m0 688 (GA 15) (rT9 op vs) []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtA k S σ0 m0 c10
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 c10
       (Held rt σ0 m0 688 (GA 15) (rT10 op vs) []) g' st') st := by
   have hS : 688 ≤ S := by omega
   have hC := ctx h hS
@@ -468,16 +471,18 @@ theorem c9_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 6
     exact List.perm_append_comm
 
 /-- Where a run of `flushes_arith` ends: the return with `FlushesArithPost`, or a stop entry. -/
-def Done (rt : Runtime) (S : Nat) (σ0 : RtState) (mul : Bool) (m0 : MachineData) (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ FlushesArithPost rt S σ0 mul m0 st.data) ∨ AtStop st
+def Done (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ0 : RtState) (mul : Bool) (m0 : MachineData)
+    (st : MachineState) : Prop :=
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ FlushesArithPost rt S σ0 mul m0 st.data) ∨ Stp st
 
+omit [TakesAlloc Stp] in
 /-- **The return**, from `c10`: the result holds the frame's `Flushes`, `flushesArithRs opcode multiply` (`hres`); its
 blocks the call's new live blocks; memory changed only in the result, the runtime's memory, the stack and what was
 unmapped. -/
 theorem c10_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S) {op : Nat}
     {vs : Vector FormRs 3} (hres : flT op vs = flushesArithRs (reg m0 .rsi).toNat mul) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtA k S σ0 m0 c10 (Held rt σ0 m0 688 (GA 15) (rT10 op vs) []) g st) :
-    Eventually (step1 Host.exe) (Done rt S σ0 mul m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 mul m0) st := by
   have hC := ctx h hS
   have hstdR := std_res h hC hA rfl
   have hb0 := hstdR.regsOk.frame' (k := k) (d := st.data)

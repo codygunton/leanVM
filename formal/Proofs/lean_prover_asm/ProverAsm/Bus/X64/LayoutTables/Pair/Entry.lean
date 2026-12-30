@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Bus.X64.LayoutTables.ContractStops
 public import ProverAsm.Bus.X64.LayoutTables.Pair.Frame
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -27,7 +28,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sg : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sg : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : Nat}
   {m0 : MachineData}
 
 /-- The entry's ghosts. -/
@@ -140,12 +142,13 @@ theorem call_edge :
     callOk2 σJ1c [] [(1, 0, 20), (1, 8, 21)] entry j1 4 wEntry.S1 [(0, 0, 48)] [(1, 0, 16)] [] = true := by
   decide +kernel
 
+omit [TakesAlloc Stp] in
 /-- **From the entry to `j1`**: `push`'s length and capacity read, `grow_one` on `push` when they are
 equal. -/
 theorem entry_step (hp : Placed code k)
-    (hgrow : Statement.RawVec.GrowOneSpecFor formsGrowOneLabel 24 8 rt Sg) (hSg : Sg + 48 ≤ S)
-    (hpre : PairPre rt S σ0 bP bL lP lL m0) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g,
+    (hgrow : FormsGrowTo Stp rt Sg) (hSg : Sg + 48 ≤ S)
+    (hpre : PairPre rt S σ0 bP bL lP lL m0) (hsz : Wide Stp ∨ lP < 2 ^ 32) :
+    Eventually (step1 Host.exe) (fun st => Stp st ∨ ∃ g,
       At2 k m0 48 (Out σ0 bP bL S m0) (Hp σ0 bP bL m0) j1 (PJ1 rt σ0 bP bL lP lL m0) g st (rtRel (σX σ0 bP bL).own))
       ⟨m0, Host.addrOf k⟩ := by
   have hS : 48 ≤ S := by omega
@@ -224,7 +227,9 @@ theorem entry_step (hp : Placed code k)
       · rw [show reg m0 .rdi + BitVec.ofNat 64 0 + 8#64 = reg m0 .rdi + BitVec.ofNat 64 8 by
           rw [BitVec.add_zero]]
         exact wordAt_of_usizeAt u8
-    refine Eventually.mono (At2.callS hA hm hpc (hgrow σ ⟨BitVec.ofNat 64 bP.cap, bP.ptr⟩)
+    have hfit : Wide Stp ∨ 24 * max (2 * (BitVec.ofNat 64 bP.cap).toNat) 4 + 8 ≤ 2 ^ 63 :=
+      hsz.imp_right fun h => by rw [hn hcP]; omega
+    refine Eventually.mono (At2.callS hA hm hpc (hgrow σ ⟨BitVec.ofNat 64 bP.cap, bP.ptr⟩ hfit)
       (grow_pre hpre hSg hrsp hk1 (hm.df.trans hdf) hrt (o := 0) (by decide) hrdi hcP' hraw) rfl
       (σ := σJ1c) (res := []) (resM := [(1, 0, 20), (1, 8, 21)]) (p := 4) (lim := [(0, 0, 48)])
       (clim := [(1, 0, 16)]) (cp := [])

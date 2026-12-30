@@ -39,7 +39,8 @@ def NStd (c : Cut2) : Bool := c.rs.take 4 == rs0 && c.labels == labs && DirtyOk 
 /-! ## The entry state -/
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {cs : List String} {ps : List (BitVec 64)}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {rt : Runtime} {S : Nat} {σ0 : RtState} {cs : List String} {ps : List (BitVec 64)}
   {m0 : MachineData}
 
 /-- The entry state, unpacked. -/
@@ -127,7 +128,8 @@ def Bases [Kraken.Labels] (m0 : MachineData) (g : Nat → BitVec 64) : Prop :=
   g 17 = rspOf m0 - BitVec.ofNat 64 80 ∧ g 5 = reg m0 .rdi ∧ g 18 = gotAddr "malloc" ∧ g 19 = gotAddr "memcpy"
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {cs : List String} {ps : List (BitVec 64)}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {cs : List String} {ps : List (BitVec 64)}
   {m0 : MachineData} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
   {st : MachineState}
 
@@ -412,12 +414,13 @@ def PC (i : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
 end
 
 section
-variable [Host]
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
 
-/-- Where a run of `named` ends: the return with `NamedPost`, or a stop entry. -/
-def Done (rt : Runtime) (S : Nat) (σ0 : RtState) (cs : List String) (m0 : MachineData) (st : MachineState) :
+/-- Where a run of `named` ends: the return with `NamedPost`, or a stop in `Stp`. -/
+def Done (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ0 : RtState) (cs : List String) (m0 : MachineData)
+    (st : MachineState) :
     Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ NamedPost rt S σ0 cs m0 st.data) ∨ AtStop st
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ NamedPost rt S σ0 cs m0 st.data) ∨ Stp st
 
 end
 

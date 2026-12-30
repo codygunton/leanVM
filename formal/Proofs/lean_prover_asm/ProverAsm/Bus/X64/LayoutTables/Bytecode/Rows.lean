@@ -35,7 +35,8 @@ abbrev pfx (m0 : MachineData) : List (Nat × FormRs) :=
   [(40, constant (eNew 4 0 0)), (64, col (reg m0 .rsi).toNat 0)]
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr F N H : Nat} {σ0 σ : RtState} {bP bL : Buf} {lP lL : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr F N H : Nat} {σ0 σ : RtState} {bP bL : Buf} {lP lL : Nat}
   {ops : List FormRs} {so : FormsShape} {m0 : MachineData}
 
 /-- **A one-term form built inline made a record, the form records moved** by the same leaf (`a_inline`, `ρ` where each
@@ -96,10 +97,10 @@ theorem d0_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 304 �
 theorem d1_step (hp : Placed code k) (h : BytecodePre rt S H σ0 bP bL lP lL ops so m0) (hS : 304 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtF k 304 S (σC σ0 so) m0 d1
       (HMal rt (σC σ0 so) m0 304 (fun _ => True) (r3 m0 ops []) [] 52 544) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 304 S (σC σ0 so) m0 d2
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 304 S (σC σ0 so) m0 d2
       (fun g d => Held rt (σC σ0 so) m0 304 (fun _ => True) (r3 m0 ops []) [(g 52, 544)] g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wD1 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 52 ≠ 0 := fun h0 => by
     have := (zero_test (.var 52) hc.1).mpr h0
@@ -146,10 +147,10 @@ theorem d3_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 304 �
 theorem d4_step (hp : Placed code k) (h : BytecodePre rt S H σ0 bP bL lP lL ops so m0) (hS : 304 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtF k 304 S (σC σ0 so) m0 d4
       (HMal rt (σC σ0 so) m0 304 (fun _ => True) (r4 m0 ops) [] 53 8) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 304 S (σC σ0 so) m0 d5
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 304 S (σC σ0 so) m0 d5
       (fun g d => Held rt (σC σ0 so) m0 304 (fun _ => True) (r4 m0 ops) [(g 53, 8)] g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wD4 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 53 ≠ 0 := fun h0 => by
     have := (zero_test (.var 53) hc.1).mpr h0
@@ -179,10 +180,10 @@ theorem d5_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 304 �
 theorem d6_step (hp : Placed code k) (h : BytecodePre rt S H σ0 bP bL lP lL ops so m0) (hS : 304 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtF k 304 S (σC σ0 so) m0 d6
       (fun g d => HMal rt (σC σ0 so) m0 304 (fun _ => True) (r4 m0 ops) [(g 53, 8)] 54 544 g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 304 S (σC σ0 so) m0 d7
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 304 S (σC σ0 so) m0 d7
       (fun g d => Held rt (σC σ0 so) m0 304 (fun _ => True) (r4 m0 ops) [(g 53, 8), (g 54, 544)] g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wD6 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 54 ≠ 0 := fun h0 => by
     have := (zero_test (.var 54) hc.1).mpr h0
@@ -217,11 +218,12 @@ theorem d7_step (hp : Placed code k) (h : BytecodePre rt S H σ0 bP bL lP lL ops
 
 /-! ## `counted` -/
 
+omit [TakesAlloc Stp] in
 /-- **`col(count, 1)`**, from `d8` to `f1`: a record at the frame's 208, of height `0`. -/
-theorem d8_step (hp : Placed code k) (hcol : ColSpec rt Sr) (hSr : Sr + 304 ≤ S)
+theorem d8_step (hp : Placed code k) (hcol : ColTo Stp rt Sr) (hSr : Sr + 304 ≤ S)
     (h : BytecodePre rt S H σ0 bP bL lP lL ops so m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 304 S (σC σ0 so) m0 d8 (HR rt σ0 so m0 (r3 m0 ops (pfx m0))) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 304 S (σC σ0 so) m0 f1
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 304 S (σC σ0 so) m0 f1
       (HR rt σ0 so m0 (r3 m0 ops (pfx m0 ++ [(208, col (reg m0 .rdx).toNat 1)]))) g' st') st := by
   have hS : 304 ≤ S := by omega
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wD8 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -320,9 +322,11 @@ theorem row_pre {dR : MachineData} (hC : Ctx 304 S [] σ0 m0) (hSr : Sr + 304 �
       obtain ⟨i, hi, rfl⟩ := addr_of_range hin.1 hin.2
       exact (hnb.2.2 i (Nat.lt_of_lt_of_le hi hle)).2
 
+omit [TakesAlloc Stp] in
 /-- **`side(counter)`**, from a cut `A` of the rows to `B`: the row with the counter `fc`, the record at `oc`, becomes a
 record at `o`. -/
-theorem row_call (hcnt : CountedClosureSpec rt Sr) (hSc : countedClosureStack Sr 0 + 304 ≤ S)
+theorem row_call (hcnt : CountedClosureTo Stp rt Sr) (hSc : countedClosureStack Sr 0 + 304 ≤ S)
+    (hops : Wide Stp ∨ ops.length + 1 < 2 ^ 32)
     (h : BytecodePre rt S 0 σ0 bP bL lP lL ops so m0) {A B : Cut2} (hAs : Std2 A = true) (hAl : A.rs.length ≤ 7)
     (hAb : A.born = []) {p : Nat} (hBl : B.rs.length ≤ p) (hBal : B.aliases = []) (hBb : B.bounds = [])
     {vs0 : List (Nat × List FormRs)} {o oc : Nat} {fc : FormRs}
@@ -342,7 +346,7 @@ theorem row_call (hcnt : CountedClosureSpec rt Sr) (hSc : countedClosureStack Sr
     (hrec : RecsIn 304 (r3 m0 ops (pfx m0 ++ [(oc, fc)]) vs0))
     (hrecK : ∀ q ∈ (r3 m0 ops (pfx m0) vs0).recs, q.1 + q.2 ≤ o ∨ o + 24 ≤ q.1)
     (hrecK2 : RecsIn 304 (r3 m0 ops (pfx m0) vs0)) (hw : (envW ++ sufW).all (hasWord A Sy) = true) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtF k 304 S (σC σ0 so) m0 B
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtF k 304 S (σC σ0 so) m0 B
       (HR rt σ0 so m0 (r3 m0 ops (pfx m0) (vs0 ++ [(o, preB m0 ++ fc :: sufB m0 ops)]))) g' st2) st1 := by
   have hS : 304 ≤ S := by omega
   have hC := ctxC h hS
@@ -358,6 +362,7 @@ theorem row_call (hcnt : CountedClosureSpec rt Sr) (hSc : countedClosureStack Sr
     (pp := frB 304 m0 + BitVec.ofNat 64 40) (ps := g 40) (tp := fun s => s.forms.take 2) (ts := fun s => (v0 s).forms)
     (pre := preB m0) (suf := sufB m0 ops) hcnt (le_refl _) hC hSc hBl hBal hBb (hws (o, 24) (by simp)).2.1 hoz hA hstd
     (fun _ => blkIn_none hAl hAb) hm hpc hok hwo hcv hrsp hrdi hun hrec hrecK hrecK2
+        (hops.imp_right fun h => by simpa using h)
     fun σ s hrt hperm hnb hat hrsp1 hk0 hdf => ?_
   -- the shapes
   obtain ⟨t0, t1, tc, hsf⟩ : ∃ t0 t1 tc, s.forms = [t0, t1, tc] := by
@@ -409,16 +414,19 @@ theorem row_call (hcnt : CountedClosureSpec rt Sr) (hSc : countedClosureStack Sr
 /-- The records from `f2` to `f6`. -/
 abbrev r5 (m0 : MachineData) (ops : List FormRs) : GRecs := r3 m0 ops (pfx m0) [(184, rowB m0 ops 1)]
 
+omit [TakesAlloc Stp] in
 /-- **The first `counted`**, from `f1` to `f2`: the push row a record at the frame's 184. -/
-theorem f1_step (hp : Placed code k) (hcnt : CountedClosureSpec rt Sr) (hSc : countedClosureStack Sr 0 + 304 ≤ S)
+theorem f1_step (hp : Placed code k) (hcnt : CountedClosureTo Stp rt Sr) (hSc : countedClosureStack Sr 0 + 304 ≤ S)
+    (hops : Wide Stp ∨ ops.length + 1 < 2 ^ 32)
     (h : BytecodePre rt S 0 σ0 bP bL lP lL ops so m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 304 S (σC σ0 so) m0 f1
       (HR rt σ0 so m0 (r3 m0 ops (pfx m0 ++ [(208, col (reg m0 .rdx).toNat 1)]))) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 304 S (σC σ0 so) m0 f2
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 304 S (σC σ0 so) m0 f2
       (HR rt σ0 so m0 (r5 m0 ops)) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wF1 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2, hr3, hr4⟩ := f1_regs
-  exact row_call (A := f1) (B := f2) (p := 7) (vs0 := []) (o := 184) (oc := 208) hcnt hSc h (by decide) (by decide) rfl
+  exact row_call (A := f1) (B := f2) (p := 7) (vs0 := []) (o := 184) (oc := 208) hcnt hSc hops h (by decide)
+      (by decide) rfl
     (by decide) rfl rfl (by decide) (by decide) (by decide) (by decide) hA hm hpc f1_call (by decide)
     (by decide +kernel) hr1 hr2 hr3 hr4 f1_writes recsIn recsIn recsIn f1_words
 
@@ -442,10 +450,10 @@ theorem f2_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 304 �
 theorem f3_step (hp : Placed code k) (h : BytecodePre rt S H σ0 bP bL lP lL ops so m0) (hS : 304 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtF k 304 S (σC σ0 so) m0 f3
       (HMal rt (σC σ0 so) m0 304 (fun _ => True) (r5 m0 ops) [] 55 8) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 304 S (σC σ0 so) m0 f4
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 304 S (σC σ0 so) m0 f4
       (fun g d => Held rt (σC σ0 so) m0 304 (fun _ => True) (r5 m0 ops) [(g 55, 8)] g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wF3 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 55 ≠ 0 := fun h0 => by
     have := (zero_test (.var 55) hc.1).mpr h0
@@ -475,10 +483,10 @@ theorem f4_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 304 �
 theorem f5_step (hp : Placed code k) (h : BytecodePre rt S H σ0 bP bL lP lL ops so m0) (hS : 304 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtF k 304 S (σC σ0 so) m0 f5
       (fun g d => HMal rt (σC σ0 so) m0 304 (fun _ => True) (r5 m0 ops) [(g 55, 8)] 56 544 g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 304 S (σC σ0 so) m0 f6
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 304 S (σC σ0 so) m0 f6
       (fun g d => Held rt (σC σ0 so) m0 304 (fun _ => True) (r5 m0 ops) [(g 55, 8), (g 56, 544)] g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wF5 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 56 ≠ 0 := fun h0 => by
     have := (zero_test (.var 56) hc.1).mpr h0
@@ -514,16 +522,18 @@ theorem f6_step (hp : Placed code k) (h : BytecodePre rt S H σ0 bP bL lP lL ops
 abbrev r6 (m0 : MachineData) (ops : List FormRs) : GRecs :=
   r3 m0 ops (pfx m0) ([(184, rowB m0 ops 1)] ++ [(232, rowB m0 ops 0)])
 
+omit [TakesAlloc Stp] in
 /-- **The second `counted`**, from `f7` to `g1`: the pull row a record at the frame's 232. -/
-theorem f7_step (hp : Placed code k) (hcnt : CountedClosureSpec rt Sr) (hSc : countedClosureStack Sr 0 + 304 ≤ S)
+theorem f7_step (hp : Placed code k) (hcnt : CountedClosureTo Stp rt Sr) (hSc : countedClosureStack Sr 0 + 304 ≤ S)
+    (hops : Wide Stp ∨ ops.length + 1 < 2 ^ 32)
     (h : BytecodePre rt S 0 σ0 bP bL lP lL ops so m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 304 S (σC σ0 so) m0 f7 (HR rt σ0 so m0
       (r3 m0 ops (pfx m0 ++ [(8, col (reg m0 .rdx).toNat 0)]) [(184, rowB m0 ops 1)])) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 304 S (σC σ0 so) m0 g1
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 304 S (σC σ0 so) m0 g1
       (HR rt σ0 so m0 (r6 m0 ops)) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wF7 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2, hr3, hr4⟩ := f7_regs
-  exact row_call (A := f7) (B := g1) (p := 2) (vs0 := [(184, rowB m0 ops 1)]) (o := 232) (oc := 8) hcnt hSc h
+  exact row_call (A := f7) (B := g1) (p := 2) (vs0 := [(184, rowB m0 ops 1)]) (o := 232) (oc := 8) hcnt hSc hops h
     (by decide) (by decide) rfl (by decide) rfl rfl (by decide) (by decide) (by decide) (by decide) hA hm hpc f7_call
     (by decide)
     (by decide +kernel) hr1 hr2 hr3 hr4 f7_writes recsIn recsIn recsIn f7_words

@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Bus.X64.LayoutTables.ContractStops
 public import ProverAsm.Bus.X64.LayoutTables.Pair.Push
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -55,13 +56,15 @@ theorem toNat_add_one {x : BitVec 64} (h : x.toNat + 1 < 2 ^ 64) : (x + 1#64).to
   rfl
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : Nat}
   {m0 : MachineData}
 
-/-- Where a run of `pair` ends: the return with `PairPost`, or a stop entry. -/
-def Done (rt : Runtime) (S : Nat) (σ0 : RtState) (bP bL : Buf) (lP lL : Nat) (m0 : MachineData)
+/-- Where a run of `pair` ends: the return with `PairPost`, or a stop in `Stp`. -/
+def Done (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ0 : RtState) (bP bL : Buf) (lP lL : Nat)
+    (m0 : MachineData)
     (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ PairPost rt S σ0 bP bL lP lL m0 st.data) ∨ AtStop st
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ PairPost rt S σ0 bP bL lP lL m0 st.data) ∨ Stp st
 
 /-- A buffer's block at the end: handed out of the runtime's memory, unmapped memory or an old block. -/
 theorem handed_end (hpre : PairPre rt S σ0 bP bL lP lL m0) {σ : RtState} {d : MachineData} {c : Buf}
@@ -100,12 +103,13 @@ theorem swapLive_end (hpre : PairPre rt S σ0 bP bL lP lL m0) {σ : RtState} {cP
     · omega
   · exact hperm
 
+omit [TakesAlloc Stp] in
 /-- **From `t2` to the return**: `pull`'s store, then `PairPost`. -/
 theorem t2_step (hp : Placed code k) (hpre : PairPre rt S σ0 bP bL lP lL m0) (hS : 48 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 bP bL S m0) (Hp σ0 bP bL m0) t2 (PT2 rt σ0 bP bL lP lL m0) g st
         (rtRel (σX σ0 bP bL).own)) :
-    Eventually (step1 Host.exe) (Done rt S σ0 bP bL lP lL m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 bP bL lP lL m0) st := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   obtain ⟨⟨hdf, h22, hlt, h26, hlt2, hheap⟩, h27⟩ := hA.p
   obtain ⟨σA, -, -, -, hLA⟩ := id hheap

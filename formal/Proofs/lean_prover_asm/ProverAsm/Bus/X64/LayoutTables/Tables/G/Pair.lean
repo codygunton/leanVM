@@ -8,7 +8,7 @@ public import ProverAsm.Bus.X64.LayoutTables.BytesOf
 # `tables`' phase G: `Flushes::pair` and the drops' entry
 
 `flushes.pair(push, pull)` of the two concatenations (the frame's 56 and 24) into JUMP's `Flushes` (`gC2_step`):
-`g_callG` with `PairSpec`, the call taking the `Flushes`' two buffers; each new row is the 24 bytes `pair` copied
+`g_callG` with `PairTo Stp`, the call taking the `Flushes`' two buffers; each new row is the 24 bytes `pair` copied
 from the frame, a `Vec<Form>` whose blocks nothing wrote. JUMP's `Flushes` is then `flushesJumpRs` (`flJ_eq`).
 At `gPr` the four temporaries are the vectors at the frame's 408, 432, 200 and 224, the two buffers in R12 and R14
 those of the first and the third: `gPr` is `dPair` (`gPr_dPair`), the drops' entry with `PPair` and `TempsOk`.
@@ -39,14 +39,16 @@ abbrev rT : GRecs :=
 abbrev rPr : GRecs := { rT with fl := some flJ }
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
+omit [TakesAlloc Stp] in
 /-- **`flushes.pair(push, pull)`**, from `gC2` to `gPr`: JUMP's `Flushes` its last row, the two concatenations
 moved into it. -/
-theorem gC2_step (hp : Placed code k) (hpair : PairSpec rt Sr) (hSr : Sr + 2064 ≤ S)
+theorem gC2_step (hp : Placed code k) (hpair : PairTo Stp rt Sr) (hSr : Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gC2 (GFacts rt σ0 m0 14 rC2 []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gPr
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gPr
       (GFacts rt σ0 m0 14 rPr []) g' st') st := by
   have hS : 2064 ≤ S := by omega
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGC2 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -82,7 +84,8 @@ theorem gC2_step (hp : Placed code k) (hpair : PairSpec rt Sr) (hSr : Sr + 2064 
     (padF := fun _ => []) (r := rC2) (rk := rT) (r' := rPr) (ws := [(280, 48)])
     (Pc := fun σ s => PairPre rt Sr σ s.fl.push.buf s.fl.pull.buf flM3.push.length flM3.pull.length)
     (Qc := fun σ s => PairPost rt Sr σ s.fl.push.buf s.fl.pull.buf flM3.push.length flM3.pull.length)
-    (fun σ s => hpair σ _ _ _ _) hSr hpre hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl (by decide) hA
+    (fun σ s => hpair σ _ _ _ _ (.inr (by decide +kernel))) hSr hpre hA0 (by decide) rfl (le_refl _) rfl
+        rfl rfl rfl (by decide) hA
     hm hpc hF (by decide) gC2_call (by decide) hr1 (by decide) (by decide) (fun _ _ _ => rfl) (fun _ => rfl)
     (fun σ s hrt hperm hnb hat hrsp hk0 hdf => ?_) (fun s hat => ?_) (Q := fun _ => True) fun _ => trivial)
     fun _ h => h.imp_right fun ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩

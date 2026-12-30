@@ -139,7 +139,8 @@ theorem exists_imp_of {α : Sort _} {A : α → Prop} {R : Prop} (h : ∀ x, A x
   fun ⟨x, hx⟩ => h x hx
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData}
 
 /-- A cut with facts that imply others'. -/
@@ -162,20 +163,22 @@ theorem at_pos {j : Nat} {q : Pos} (hj : j < posL.length) (h : pos j = q) {g' : 
   exact hA
 
 /-- **From cut `j`**, the run ends or reaches a cut of smaller measure. -/
-def Next (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (f g : FormRs) (tf tg : Option Node)
+def Next (Stp : MachineState → Prop) (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (f g : FormRs)
+    (tf tg : Option Node)
     (m0 : MachineData) (j : Nat) (g' : Nat → BitVec 64) (st : MachineState) : Prop :=
-  Eventually (step1 Host.exe) (fun st' => Done rt S σ0 f g tf m0 st' ∨ ∃ j' g'',
+  Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 f g tf m0 st' ∨ ∃ j' g'',
     At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (node j') (fact rt S σ0 m0 f g tf tg j') g'' st'
         (rtRel σ0.own) ∧
       μT j' g'' st'.data < μT j g' st.data) st
 
+omit [TakesAlloc Stp] in
 /-- **A step's end in the table**: the cut `c` with facts `P` at the place `q`, of measure below `p`'s, the
 place of cut `j`. -/
 theorem to_next {j : Nat} {p q : Pos} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g' g'' : Nat → BitVec 64} {st st' : MachineState} (hμ : μ q g'' < μ p g') (hj : pos j = p)
     (hq : q ∈ posL) (hc : nodeP q = c) (hf : P g'' st'.data → factP rt S σ0 m0 f g tf tg q g'' st'.data)
     (h : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) c P g'' st' (rtRel σ0.own)) :
-    Done rt S σ0 f g tf m0 st' ∨ ∃ j' g2,
+    Done Stp rt S σ0 f g tf m0 st' ∨ ∃ j' g2,
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (node j') (fact rt S σ0 m0 f g tf tg j') g2 st'
           (rtRel σ0.own) ∧
         μT j' g2 st'.data < μT j g' st.data := by

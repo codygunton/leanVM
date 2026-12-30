@@ -66,12 +66,13 @@ def PFa (n : Node) (h k : Nat) (_ : Nat → BitVec 64) (d : MachineData) : Prop 
 end
 
 section
-variable [Host]
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
 
 /-- Where a run of `add` ends: the return with `FormAddPost`, or a stop entry. -/
-def Done (rt : Runtime) (S : Nat) (σ0 : RtState) (f g : FormRs) (tf tg : Option Node) (m0 : MachineData)
+def Done (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ0 : RtState) (f g : FormRs) (tf tg : Option Node)
+    (m0 : MachineData)
     (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ FormAddPost rt S σ0 f g tf tg m0 st.data) ∨ AtStop st
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ FormAddPost rt S σ0 f g tf tg m0 st.data) ∨ Stp st
 
 end
 

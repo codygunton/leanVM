@@ -45,7 +45,8 @@ def KFacts2 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g
 theorem kOutW_length : kOutW.length = 36 := by decide +kernel
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **The output words' loop**, from `cK` to `cKo`: the words on the frame, ghosts 126 to 161, `kOutW`'s. -/
 theorem cK1_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
@@ -269,10 +270,10 @@ theorem phaseC (hp : Placed code k) (hmal : MallocSpec rt Sr) (hset : MemsetSpec
     (hkf : VerifierKeccakFSpec) (hSk : verifierKeccakFStack + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 bEnd (GFacts rt σ0 m0 0 rBEnd []) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 arC (GFacts rt σ0 m0 0 rAr0 []) g' st') st := by
+      (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 arC (GFacts rt σ0 m0 0 rAr0 []) g' st') st := by
   have hS : 2064 ≤ S := by omega
   refine Eventually.bind (bEnd_step hp hmal hSr hpre hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (cM_step hp hpre hS hA) fun st h => ?_
+  refine Eventually.bind (cM_step (Stp := Stp) hp hpre hS hA) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inl h)
   refine Eventually.bind (cZ_step hp hset hSr hpre hA) fun st ⟨g, hA⟩ => ?_

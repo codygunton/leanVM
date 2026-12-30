@@ -8,14 +8,16 @@ import ProverAsm.Heavy
 
 The proof of `tables` from its code states `TablesSpecI`, whose precondition lists each fact that the code uses.
 `tablesPreI_of_image` gives these facts from `TablesImagePre` and the one premise about the linked addresses,
-`LayoutLinked`. `tablesImageSpec_of` gives `TablesImageSpec`.
+`LayoutLinked`. `tablesImageSpec_of` gives `TablesImageSpec`, `tablesImageTo_of` the same for any set of
+stops.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
-open ProverAsm.Bus.X64.LayoutTables (LayoutLinked TablesPreI TablesPostI TablesSpecI tablesRodataI fmtTemplates VcJtAt
+open ProverAsm.Bus.X64.LayoutTables (LayoutLinked TablesPreI TablesPostI TablesSpecI TablesTo tablesRodataI
+    fmtTemplates VcJtAt
   VcJtOwn valueColumnJtLabel valueColumnArms strRefs)
 
 public section
@@ -119,6 +121,10 @@ theorem tablesPreI_of_image (hL : LayoutLinked) (h : TablesImagePre rt S σ m) :
         (show 0 < 16 * (strRefs keccakHeadNames).length by decide +kernel) List.mem_cons_self hrw
             (show 0 < 24 by decide))
 
+/-- **`TablesImageTo Stp`** from the contract of the code's proof, for an image linked as `LayoutLinked` says. -/
+theorem tablesImageTo_of {Stp : MachineState → Prop} (hL : LayoutLinked) (h : TablesTo Stp rt S) :
+    TablesImageTo Stp rt S := fun σ m hm ↦ h σ m (tablesPreI_of_image hL hm)
+
 /-- **`TablesImageSpec`** from the contract of the code's proof, for an image linked as `LayoutLinked` says. -/
 theorem tablesImageSpec_of (hL : LayoutLinked) (h : TablesSpecI rt S) : TablesImageSpec rt S := fun σ m hm ↦
   h σ m (tablesPreI_of_image hL hm)
@@ -126,6 +132,7 @@ theorem tablesImageSpec_of (hL : LayoutLinked) (h : TablesSpecI rt S) : TablesIm
 end
 
 #guard_axioms tablesPreI_of_image
+#guard_axioms tablesImageTo_of
 #guard_axioms tablesImageSpec_of
 
 end ProverAsm.Contract.Prove.EntryImage
