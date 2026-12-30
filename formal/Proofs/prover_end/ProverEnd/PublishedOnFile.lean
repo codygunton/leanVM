@@ -21,6 +21,10 @@ the premises on the linked file: `ListPlaced`, `MorePlaced`, `LayoutSecs`, `Exec
 - `hv`, `hρ`, `hex`: the input is valid, and the statement's executor halts on it.
 
 No premise says that the file has the bytes of the layout: `verifyX64Elf` checks this for `spec`, and not for `X`.
+
+**Where the premises contradict each other**: the contracts of `hRC` are runs of `Host`'s own steps. If the program of the host (`spec` and `X`) has no directive at `malloc`, a run there never
+returns, so `hRC`, `I` and `hS` give `False`, and the theorem says nothing. `proverLayoutOk` does not ask for code there. So a use of the theorem needs a host whose program has the library's
+functions.
 -/
 
 namespace ProverEnd

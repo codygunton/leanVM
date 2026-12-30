@@ -1,0 +1,185 @@
+module
+
+public import ProverX64V3Clmul.Execute.ExecOnce.SeedAtRunElems
+public import ProverX64V3Clmul.Execute.ExecOnce.SeedOwn
+public import ProverX64V3Clmul.Execute.ExecOnce.ExecAtCpu
+public import ProverX64V3Clmul.Execute.ExecOnce.EnvLookupOf
+public import ProverX64V3Clmul.Execute.ExecOnce.SerialRunOf
+public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.SegDispatch
+public import ProverAsm.Contract.Prove.ProveToOod
+import ProverAsm.Contract.Prove.ColdEnv
+import ProverAsm.Contract.Prove.Handoff.FromProve
+import ProverX64V3Clmul.Execute.ExecOnce.ExecPlacedOf
+import ProverX64V3Clmul.Shim.Drop.Prog.Spec
+import ProverAsm.Heavy
+
+/-!
+# From Prove's entry to the interpreter's call in `execute_once`, with the witness's own blocks (x86-64)
+
+- `OwnOnce`: a call of `execute_once` in the run from Prove's entry, with its precondition; the runtime's state and the shared memory are those of `cpu::prove`'s call, and the
+  elements' own blocks are live, have no shared byte and are none of the lanes' buffer;
+- `prove_to_own`: a legal call of Prove reaches `OwnOnce`, or `FinalK`: a return of Prove, or a failed allocation;
+- **`prove_to_seed_own`**: it reaches the interpreter's call in that call (`EndAt`), or `FinalK`, a claim's stop or a stop of the pool's setup. Each premise is one of Prove's
+  entry, as `prove_published` takes them. Those on the replay are not needed.
+-/
+
+namespace ProverX64V3Clmul.Execute.ExecOnce
+
+open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
+open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
+open ProverAsm.Runtime
+open ProverAsm.Contract.Prove.PlacedCode (ListPlaced MorePlaced runCode)
+open ProverAsm.Model.End (HeapBlock ProgramRepr EntryTypes elemsBlocks)
+open ProverAsm.Model.End.Repr (shimRepr)
+open ProverAsm.Model.Execute (planNew)
+open ProverAsm.Model.Orch (Callees)
+open ProverAsm.Statement.Build.X64 (gPowTablesLabel gPowBlocks GPowTablesAt)
+open ProverX64V3Clmul.DispKit (Runs ColdStopIn eventually_runsBy setupStops_tied)
+open ProverX64V3Clmul.Execute.SegRun.Top.Prep (JoinStop joinStop_ok)
+open ProverX64V3Clmul.Shim (cpuProveLabel)
+open ProverX64V3Clmul.Shim.StartK (StartSpecK startWrites)
+
+@[expose] public section
+
+/-- **A call of `execute_once` at `m`** in the run from Prove's entry `b`, with `So` bytes of stack:
+
+- `made`, `shared`, `runs`: `start` made `program`, and the run reached `cpu::prove`'s call at `m0`, with the shared memory there;
+- `start`, `loaded`, `built`: that call's start, the executor's image there, and `isa::g_pow`'s `TABLES` built;
+- `pre`: `execute_once`'s precondition at `m`, in the state `σ0` of the runtime and with the shared memory of `cpu::prove`'s call;
+- `own`: the elements' own blocks. -/
+structure OwnOnce [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off So : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
+    (program : ProverAsm.Model.Shim.Program) (bl0 : List HeapBlock) (σ0 : RtState) (m0 : MachineData) (bl : List HeapBlock) (seg : Bool) (m : MachineData) : Prop where
+  made : ProverX64V3Clmul.Shim.StartProgram x program
+  shared : SharedCall shimRepr tb (tb + addrOf workerIdDtpoffLabel) off b.σ₀ b.m0 (Hm m0.dmem) b.S σ0 program bl0 m0
+  runs : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m0, Kraken.label! cpuProveLabel⟩
+  start : PublishStart b.rt tb off b.S x program bl0 x.rho σ0 (Hm m0.dmem) m0
+  loaded : ExecLoaded (fun q ↦ callMine b.S m0 q ∨ HeldMem σ0 (Hm m0.dmem) q) σ0 m0 tb off
+  built : TablesBuilt m0.dmem
+  pre : ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine b.S m0 q ∨ HeldMem σ0 (Hm m0.dmem) q) σ0 m0 shimRepr b.rt So σ0 (Hm m0.dmem) x program bl seg m
+  own : ∀ b ∈ elemsBlocks m.dmem (reg m .rdx) 0 program.decoded.witness.length, b ∈ σ0.live ∧ ¬ Meets (Hm m0.dmem) b ∧ b ∉ onceBuf m
+
+/-- **The interpreter's call in that call of `execute_once`**: `OwnOnce` at `m`, the pool `P` that memory shows there, and `EndAt` at `st`. -/
+def AtSeedOwn [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
+    (st : MachineState) : Prop :=
+  ∃ (program : ProverAsm.Model.Shim.Program) (bl0 : List HeapBlock) (σ0 : RtState) (m0 : MachineData) (bl : List HeapBlock) (seg : Bool) (m : MachineData) (P : PoolSt),
+    OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl seg m ∧ P.At σ0 tb (tb + addrOf workerIdDtpoffLabel) off m.dmem ∧
+    ∃ (T : Nat) (r : RtState) (t : Option Hints.GPowHdr),
+      (GPowTablesAt r st.data.dmem ∧ ProverAsm.Runtime.WordAt st.data.dmem (addrOf gPowTablesLabel + 48#64) 4 0 ∧
+        ∀ q, InRange (addrOf gPowTablesLabel) 56 q ∨ ProverAsm.Statement.TranscriptTier.InRegions (gPowBlocks m.dmem) q → st.data.dmem.get? q = m.dmem.get? q) ∧
+      EndAt b.rt (callOf b.rt (S + segRunFrame) σ0 program m) (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
+        x.prog (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)
+        (DispatchWr σ0 tb P m.dmem T)
+        (CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0
+          (EntryWr tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 m.dmem σ0 (Hm m0.dmem) m (· ∈ onceBuf m)) S T r t st.data)
+        S T k ke ks seg r t st
+
+end
+
+public section
+
+variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw S So Sc cd k ks ke : Nat}
+  {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog}
+
+/-- **`leanvm_prover_prove` from its entry to a call of `execute_once`**, with its precondition and the witness's own blocks; or to `FinalK`, where Prove
+returned or an allocation failed. -/
+theorem prove_to_own
+    -- The placed code.
+    (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    -- The linked file, and the executor's read-only objects at the entry.
+    (L : ProveLink) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
+    -- The library and the stacks.
+    (B : ProveLibrary b.rt b.S Sw So tb cell off)
+    -- The state at the call, with the input. `hMx`: the memory of an earlier call.
+    (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    -- The contract of `start`.
+    (hstart : StartSpecK shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Kraken.label! executeOnceLabel ∧ ∃ program bl0 σ0 m0 bl seg,
+      OwnOnce b tb off So (callMem tb M t) x program bl0 σ0 m0 bl seg st.data) ∨ FinalK C₀ b tb x st) ⟨b.m0, Host.addrOf b.k⟩ := by
+  have K := runCode hl hm hcd
+  obtain ⟨_, hcp⟩ := K.cpuProve
+  obtain ⟨_, hcw⟩ := K.executeWith
+  obtain ⟨-, -, c3⟩ := execCode_of_listPlaced hl
+  have b1 := B.build
+  have b2 := B.once
+  have hlib := contracts_up B.contracts.1 (show b.rt.budget ≤ b.S - 1024 by omega)
+  have hlib' := contracts_up B.contracts.1 (show b.rt.budget ≤ b.S by omega)
+  have hlib0 := contracts_up B.contracts.1 (Nat.le_refl _)
+  obtain ⟨kd, hkd⟩ := ProverAsm.Contract.Prove.Handoff.isa_placed hl 31 rfl
+  obtain ⟨kh, hkh⟩ := ProverAsm.Contract.Prove.Handoff.isa_placed hl 19 rfl
+  have hdrop := fun PR ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) PR hkd hkh B.df hlib0.2.2.2.2.2.2.2.2.1 (by omega)
+  obtain rfl := I.cellEq
+  -- `start` returns the witness in blocks that `owned` names
+  refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (prove_to_cpu_prove_in (C := C₀)
+    (G := fun PR l ↦ ∃ Lw : List HeapBlock, PR = owned Lw ∧ ∀ c ∈ Lw, c ∈ l) I.hyp (ObjectsAt.extra hxo) I.image I.hole I.ready I.safe I.mapped rfl I.inputHole I.apart hp hstart L.path
+    I.keys I.inputMapped (fun _ _ _ _ h ha ↦ by
+      obtain ⟨Lw, h1, h2⟩ := startPost_owned h ha
+      exact ⟨owned Lw, hdrop _, ⟨Lw, rfl, h1⟩, h2⟩) I.live hlib'.2.2.2.2.2.2.2.2.1)).bind fun st ⟨h, hr⟩ ↦ ?_
+  rcases h with ⟨hpc, _, σ0, program, bl0, ⟨Lw, rfl, hLw⟩, a1, a2, a3, a4, a5, a6, a7, a8⟩ | h
+  swap
+  · exact .done _ (.inr h)
+  obtain ⟨m0, pc⟩ := st
+  obtain rfl : pc = Kraken.label! cpuProveLabel := hpc
+  have a2' := cpuPre_owned a2
+  have a3' : SharedCall shimRepr tb (tb + addrOf workerIdDtpoffLabel) off b.σ₀ b.m0 (callMem tb M t m0.dmem) b.S σ0 program bl0 m0 := { a3 with inputs := inputsOff_owned a3.inputs }
+  have hs : PublishStart b.rt tb off b.S x program bl0 x.rho σ0 (callMem tb M t m0.dmem) m0 := publish_start a2' a3' a7 hρ L.path
+  have hld := ExecLoaded.at_call_of hxo I.ready.table hMx a8 a3 hlk c3
+  refine (once_of_prove (V := publishVocab tb off σ0 m0 m0.dmem) (Sc := b.S - 1024) (So := So) hcp hcw hρ a2 ⟨tabled_start hs.shared.1, hs.shared.2⟩ a3.inputs a3.hole
+    (fun q hq ↦ a3.live q (.inl hq)) hlib.1 (by omega) (by omega)).mono fun st' ⟨h0, bl, seg, h1⟩ ↦ .inl ⟨h0, program, bl0, σ0, m0, bl, seg, ?_⟩
+  obtain ⟨h2, h3⟩ := h1.own hLw
+  exact ⟨a1, a3', hr, hs, hld, a4.2, h2, h3⟩
+
+/-- **`leanvm_prover_prove` from its entry to the interpreter's call in `execute_once`**, in this run; or to `FinalK` (Prove returned, or an allocation failed), a claim's
+stop, or a stop of the pool's setup. No premise is on a state past Prove's entry. -/
+theorem prove_to_seed_own
+    -- The placed code.
+    (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
+    -- The linked file, and the executor's read-only objects at the entry.
+    (L : ProveLink) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
+    -- The library and the stacks. `hge`: `DBG_PROF` is not set.
+    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    -- The state at the call, with the input. `hMx`: the memory of an earlier call.
+    (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x)
+    (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    -- The contract of `start`.
+    (hstart : StartSpecK shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+    -- The statement's executor halts.
+    (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
+    Eventually (step1 Host.exe) (fun st ↦ (AtSeedOwn b tb off S k ks ke (callMem tb M t) x st ∨ JoinStop st ∨ ColdStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨
+      FinalK C₀ b tb x st) ∧ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ := by
+  obtain ⟨c1, -, -⟩ := execCode_of_listPlaced hl
+  obtain ⟨-, -, -, ⟨_, hvar⟩, ⟨_, hget⟩⟩ := execFns_of_listPlaced hl hm
+  have e1 : SegRun.workerFrame = 2096 := rfl
+  have e2 : WalkMem.walkFrame = 2688 := rfl
+  have e3 : segRunFrame = 5136 := rfl
+  have e4 : drainFrame = 128 := rfl
+  have hlib0 := contracts_up B.contracts.1 (Nat.le_refl _)
+  have run := prove_to_own (C₀ := C₀) hl hm hp hcd L hlk hxo B I hMx hρ hstart
+  obtain rfl := I.cellEq
+  have hlock : (envLockLabel, 12) ∈ proveImageAll.statics := by decide +kernel
+  have hnw : NoWrap (addrOf envLockLabel) 12 := (I.image.imageLink L.path).link.noWrap _ (List.mem_append_right _ (List.mem_map.2 ⟨_, hlock, rfl⟩))
+  have henv : EnvLookupSite b.rt (S + segRunFrame) off := .of_getenv hvar hget hge hlib0.1 (by omega) hnw
+  refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) run).bind fun st ⟨h, hr⟩ ↦ ?_
+  rcases h with ⟨hpc, program, bl0, σ0, m0, bl, seg, A⟩ | h
+  swap
+  · exact .done _ ⟨.inr (.inr (.inr h)), hr⟩
+  obtain ⟨m, pc⟩ := st
+  obtain rfl : pc = Host.addrOf k := hpc.trans (hpl.label (j := 0) rfl)
+  obtain ⟨m1, y, es, hser, -⟩ := serialRun_of_execute hv A.made hex
+  have hs : PublishStart (b.rt.withBudget b.rt.budget) tb off b.S x program bl0 x.rho σ0 (callMem tb M t m0.dmem) m0 := A.start
+  obtain ⟨P, hP, seed⟩ := seed_at_run_elems (rt := b.rt) (Sl := b.rt.budget) (S := S) (Cs := JoinStop)
+    (Stp := fun st ↦ (JoinStop st ∨ ColdStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st) ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) hpl hks hke c1 hs A.loaded A.built A.made hv
+    hser.frame B.contracts B.df henv h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ h ↦ .inl h.1) joinStop_ok (setupStops_tied fun _ h ↦ .inr h) A.pre A.own
+  refine (untie hr seed).mono fun st' ⟨h, hr'⟩ ↦ ⟨?_, hr'⟩
+  rcases h with (h | h) | h
+  · exact .inr (.inl h)
+  · exact .inr (.inr (.inl h))
+  · exact .inl ⟨program, bl0, σ0, m0, bl, seg, m, P, A, hP, h⟩
+
+end
+
+#guard_axioms prove_to_own
+#guard_axioms prove_to_seed_own
+
+end ProverX64V3Clmul.Execute.ExecOnce
