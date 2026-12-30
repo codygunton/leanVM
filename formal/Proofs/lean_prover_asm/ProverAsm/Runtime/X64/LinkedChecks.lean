@@ -16,9 +16,10 @@ import ProverAsm.Heavy
 **`CommitLink` is not in it.** It asks that the shuffle tables of `run_layers` are apart, which is false where the linker
 merged them (`commitLink_not`). A caller takes it as a premise of its own, until `CommitPre` is decided.
 
-The check reads the sections once into three lists of numbers: the address of each label (`labelTab`), the sections that
-begin with a label (`headTab`), and the bytes of the sections that no static, GOT slot or `tls_index` begins (`freeTab`).
-The read-only objects are in the last, so they may share bytes with each other.
+The check reads the sections once into lists of numbers: the address of each label (`labelTab`), the sections that begin
+with a label (`headTab`), and the bytes of the sections of a kind (`pickTab`). The read-only objects are in the sections
+that no static, GOT slot or `tls_index` begins, so they may share bytes with each other. The `tls_index`es are in the
+sections that one of them begins, so all may be at one address.
 -/
 
 namespace ProverAsm.Runtime.X64
@@ -61,9 +62,12 @@ def startsIn (ks : List Nat) (s : FlatSec Instr ConstExpr) : Bool :=
   | some k => ks.any (Nat.beq k)
   | none => false
 
-/-- The start and the end of each section that no label of `ks` begins. -/
-def freeTab (ks : List Nat) (secs : List (FlatSec Instr ConstExpr)) : List (Nat × Nat) :=
-  secs.filterMap fun s ↦ bif startsIn ks s then none else some (s.vaddr, s.vaddr + s.byteLen)
+/-- The labels of `I` that are no read-only object, and the runtime's GOT slots. -/
+def otherRg (I : Image) : List Rg := tlsRg I ++ ownRg I
+
+/-- The start and the end of each section of the kind `p`. -/
+def pickTab (p : FlatSec Instr ConstExpr → Bool) (secs : List (FlatSec Instr ConstExpr)) : List (Nat × Nat) :=
+  secs.filterMap fun s ↦ bif p s then some (s.vaddr, s.vaddr + s.byteLen) else none
 
 /-- The address of `l`. -/
 def addrIn (tab : List (Nat × Nat)) (l : Label) : Option Nat := (tab.find? fun e ↦ Nat.beq (labelKey l) e.1).map (·.2)
@@ -142,8 +146,10 @@ objects `J`. -/
 def linkedOk (secs : List (FlatSec Instr ConstExpr)) (I J : Image) : Bool :=
   let tab := labelTab secs
   let heads := headTab secs
-  let free := freeTab (rgKeys (otherRg I)) secs
-  (roRg I).all (coverOk tab free) && (roRg J).all (coverOk tab free) && (otherRg I).all (spanOk heads) &&
+  let free := pickTab (fun s ↦ !startsIn (rgKeys (otherRg I)) s) secs
+  let tls := pickTab (startsIn (rgKeys (tlsRg I))) secs
+  (roRg I).all (coverOk tab free) && (roRg J).all (coverOk tab free) && (ownRg I).all (spanOk heads) &&
+    (tlsRg I).all (coverOk tab tls) &&
     I.statics.all (fun s ↦ Nat.blt 0 s.2) && I.aligns.all (alignOk tab) && J.aligns.all (alignOk tab) &&
     I.groups.all (groupOk tab) && (buildNames.all fun p ↦ threadNames.all (apartOk tab p)) &&
     [hrkPathError, dlogTableLabel, gPowTablesLabel].all (posOk tab) && alignOk tab (dlogTableLabel, 8) &&
@@ -258,22 +264,27 @@ private theorem covered_sound {free : List (Nat × Nat)} : ∀ {f lo hi : Nat}, 
         · exact covered_sound h x (by omega) h2
       · cases h
 
-private theorem cover_of_ok (hs : secs ⊆ lay.rawSectionsExt spec X) {ks : List Nat} {r : Rg}
-    (h : coverOk (labelTab secs) (freeTab ks secs) r = true) :
-    Cover spec lay X (fun s ↦ startsIn ks s = false) r := by
+private theorem pos_of_cover {tab free : List (Nat × Nat)} {r : Rg} (h : coverOk tab free r = true) : 0 < r.2.2 := by
+  unfold coverOk at h
+  split at h
+  · exact Nat.le_of_ble_eq_true (Bool.and_eq_true_iff.mp h).1
+  · cases h
+
+private theorem cover_of_ok (hs : secs ⊆ lay.rawSectionsExt spec X) {p : FlatSec Instr ConstExpr → Bool} {r : Rg}
+    (h : coverOk (labelTab secs) (pickTab p secs) r = true) : Cover spec lay X (fun s ↦ p s = true) r := by
   unfold coverOk at h
   split at h
   · next a ha =>
     obtain ⟨h0, hc⟩ := Bool.and_eq_true_iff.mp h
     have h0 : 0 < r.2.2 := Nat.le_of_ble_eq_true h0
-    have key : ∀ x, a + r.2.1 ≤ x → x < a + r.2.1 + r.2.2 → ∃ s ∈ lay.rawSectionsExt spec X, startsIn ks s = false ∧
+    have key : ∀ x, a + r.2.1 ≤ x → x < a + r.2.1 + r.2.2 → ∃ s ∈ lay.rawSectionsExt spec X, p s = true ∧
         s.vaddr ≤ x ∧ x < s.vaddr + s.byteLen := fun x h1 h2 ↦ by
       obtain ⟨e, he, g1, g2⟩ := covered_sound hc x h1 h2
       obtain ⟨s, hsm, he⟩ := List.mem_filterMap.mp he
-      cases hk : startsIn ks s <;> rw [hk] at he
+      cases hk : p s <;> rw [hk] at he
+      · cases he
       · obtain rfl := Option.some.inj he
         exact ⟨s, hs hsm, hk, g1, g2⟩
-      · cases he
     obtain ⟨s, h1, h2, h3, h4⟩ := key (a + r.2.1 + r.2.2 - 1) (by omega) (by omega)
     exact ⟨a, addrIn_at hs ha, ⟨s, h1, h2, by omega, by omega⟩, key⟩
   · cases h
@@ -377,43 +388,59 @@ private theorem not_startsIn {ks : List Nat} {s : FlatSec Instr ConstExpr} (h : 
   rw [h] at this
   cases this
 
-private theorem mem_other_got {I : Image} {l : Label} (h : l ∈ I.got ++ I.weak) : (gotLabel l, 0, 8) ∈ otherRg I :=
-  List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨l, h, rfl⟩)))
+private theorem mem_own_got {I : Image} {l : Label} (h : l ∈ I.got ++ I.weak) : (gotLabel l, 0, 8) ∈ ownRg I :=
+  List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨l, h, rfl⟩))
 
-private theorem mem_other_tls {I : Image} {l : Label} (h : l ∈ I.tls) : (l, 0, 16) ∈ otherRg I :=
-  List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨l, h, rfl⟩)))
+/-- No label begins a section of the `tls_index`es and is a label with a section of its own. -/
+private theorem tls_head_ne {I : Image} (N : ImageNames I) {s : FlatSec Instr ConstExpr}
+    (h : startsIn (rgKeys (tlsRg I)) s = true) {r : Rg} (hr : r ∈ ownRg I) (rest : Program) :
+    s.prog ≠ .label r.1 :: rest := fun hp ↦ by
+  unfold startsIn headKey at h
+  rw [hp] at h
+  obtain ⟨k, hk, e⟩ := List.any_eq_true.mp h
+  obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hk
+  have e := labelKey_inj (Nat.eq_of_beq_eq_true e)
+  simp only [ownRg, List.mem_append] at hr
+  rcases hr with (hr | hr) | hr
+  · exact N.gotOff t (List.mem_append_right _ ht) r (by simpa [gotRg] using hr) e.symm
+  · exact N.statics t (List.mem_append_right _ ht) r hr e.symm
+  · exact N.got t (List.mem_append_left _ (List.mem_append_right _ ht)) r hr e.symm
 
 /-- **The fields of `ObjectsAt I J` on linked addresses**, for read-only objects `J` in the sections `T`: the form of
-`objects_of_layout` where tables may share bytes. -/
-theorem objects_of_cover (hX : lay.structuralOkExt spec X = true) {T : FlatSec Instr ConstExpr → Prop} {I J : Image}
-    (hJ : ∀ r ∈ roRg J, Cover spec lay X T r) (hs : ∀ r ∈ otherRg I, Span spec lay X r.1 (r.2.1 + r.2.2))
-    (hT : ∀ s, T s → ∀ r ∈ otherRg I, ∀ rest, s.prog ≠ .label r.1 :: rest) (h0 : ∀ s ∈ I.statics, 0 < s.2) :
+`objects_of_layout` where tables may share bytes, and the `tls_index`es an address (`linkOk_of_cover`). -/
+theorem objects_of_cover (hX : lay.structuralOkExt spec X = true) {T U : FlatSec Instr ConstExpr → Prop} {I J : Image}
+    (hJ : ∀ r ∈ roRg J, Cover spec lay X T r) (hr0 : ∀ r ∈ roRg J, 0 < r.2.2)
+    (ht : ∀ r ∈ tlsRg I, Cover spec lay X U r) (hs : ∀ r ∈ ownRg I, Span spec lay X r.1 (r.2.1 + r.2.2))
+    (hT : ∀ s, T s → ∀ r ∈ ownRg I, ∀ rest, s.prog ≠ .label r.1 :: rest) (hTU : ∀ s, T s → ¬ U s)
+    (h0 : ∀ s ∈ I.statics, 0 < s.2) :
     letI : Host := mkX64HostExt spec lay X hX
     (∀ r ∈ J.readOnly, NoWrap r.1 r.2) ∧ (∀ r ∈ J.readOnly, GotApart r.1 r.2) ∧
       (∀ r ∈ J.readOnly, ∀ w ∈ I.writable, ∀ q, InRange r.1 r.2 q → ¬ InRange w.1 w.2 q) ∧
       (∀ r ∈ J.readOnly, ∀ l ∈ I.got ++ I.weak, Apart r.1 r.2 (gotAddr l) 8) ∧
       ∀ l ∈ I.tls, ∀ r ∈ J.readOnly, Apart (addrOf l) 16 r.1 r.2 := by
   let : Host := mkX64HostExt spec lay X hX
-  have fo : ∀ {r}, r ∈ otherRg I → r.Fits := fun {r} h ↦ span_fits hX (hs r h)
-  have off : ∀ g ∈ roRg J, ∀ r ∈ otherRg I, 0 < r.2.2 → g.Off r := fun g hg r hr h0 ↦
+  have fo : ∀ {r}, r ∈ ownRg I → r.Fits := fun {r} h ↦ span_fits hX (hs r h)
+  have off : ∀ g ∈ roRg J, ∀ r ∈ ownRg I, 0 < r.2.2 → g.Off r := fun g hg r hr h0 ↦
     cover_off hX (hJ g hg) (hs r hr) (fun s hs ↦ hT s hs r hr) h0
   refine ⟨fun r h ↦ ?_, fun r h ↦ ?_, fun r h w hw q hq ↦ ?_, fun r h l hl ↦ ?_, fun l hl r h ↦ ?_⟩
   all_goals obtain ⟨g, hg, rfl⟩ := readOnly_at h
   all_goals have fg := cover_fits hX (hJ g hg)
   · exact Rg.at_noWrap fg
   · refine Rg.gotApart fg fun s hs' ↦ ?_
-    have hm : s ∈ otherRg I := List.mem_append_right _ hs'
+    have hm : s ∈ ownRg I := List.mem_append_right _ hs'
     refine ⟨fo hm, off g hg s hm ?_⟩
     obtain ⟨_, -, rfl⟩ := List.mem_map.mp hs'
     exact Nat.succ_pos _
   · obtain ⟨g', hg', rfl⟩ := writable_at hw
-    have hm : g' ∈ otherRg I := List.mem_append_left _ (List.mem_append_right _ hg')
+    have hm : g' ∈ ownRg I := List.mem_append_left _ (List.mem_append_right _ hg')
     refine Rg.not_both fg (fo hm) (off g hg g' hm ?_) hq
     obtain ⟨s, hs', rfl⟩ := List.mem_map.mp hg'
     exact h0 s hs'
-  · have := Rg.at_apart fg (fo (mem_other_got hl)) (off g hg _ (mem_other_got hl) (Nat.succ_pos _))
+  · have := Rg.at_apart fg (fo (mem_own_got hl)) (off g hg _ (mem_own_got hl) (Nat.succ_pos _))
     rwa [Rg.at_zero (gotLabel l)] at this
-  · have := Rg.at_apart (fo (mem_other_tls hl)) fg (off g hg _ (mem_other_tls hl) (Nat.succ_pos _)).symm
+  · have hl' : (l, 0, 16) ∈ tlsRg I := List.mem_map.mpr ⟨l, hl, rfl⟩
+    have := Rg.at_apart (cover_fits hX (ht _ hl')) fg
+      (cover_cover_off hX (hJ g hg) (ht _ hl') hTU (hr0 g hg) (Nat.succ_pos _)).symm
     rwa [Rg.at_zero l] at this
 
 private theorem build_of_ok (hX : lay.structuralOkExt spec X = true) (hs : secs ⊆ lay.rawSectionsExt spec X)
@@ -443,13 +470,27 @@ theorem linkedFacts_of_ok (hX : lay.structuralOkExt spec X = true) (hs : secs �
     LinkedFacts I J := by
   let : Host := mkX64HostExt spec lay X hX
   simp only [linkedOk, Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨c1, c2⟩, c3⟩, c4⟩, c5⟩, c6⟩, c7⟩, c8⟩, c9⟩, c10⟩, c11⟩, -⟩, -⟩ := h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨c1, c2⟩, c3⟩, ct⟩, c4⟩, c5⟩, c6⟩, c7⟩, c8⟩, c9⟩, c10⟩, c11⟩, -⟩, -⟩ := h
   have hsp := fun r hr ↦ span_of_ok hs (List.all_eq_true.mp c3 r hr)
   have h0 : ∀ s ∈ I.statics, 0 < s.2 := fun s hs ↦ Nat.le_of_ble_eq_true (List.all_eq_true.mp c4 s hs)
-  have hT : ∀ s, startsIn (rgKeys (otherRg I)) s = false → ∀ r ∈ otherRg I, ∀ rest, s.prog ≠ .label r.1 :: rest :=
-    fun s h r hr ↦ not_startsIn h (List.mem_map.mpr ⟨r, hr, rfl⟩)
+  have hf : ∀ s, (!startsIn (rgKeys (otherRg I)) s) = true → startsIn (rgKeys (otherRg I)) s = false := fun s h ↦ by
+    simpa using h
+  have hT : ∀ s, (!startsIn (rgKeys (otherRg I)) s) = true → ∀ r ∈ ownRg I, ∀ rest, s.prog ≠ .label r.1 :: rest :=
+    fun s h r hr ↦ not_startsIn (hf s h) (List.mem_map.mpr ⟨r, List.mem_append_right _ hr, rfl⟩)
+  have hTU : ∀ s, (!startsIn (rgKeys (otherRg I)) s) = true → ¬ startsIn (rgKeys (tlsRg I)) s = true := fun s h hu ↦ by
+    have h := hf s h
+    unfold startsIn at h hu
+    split at hu
+    · next k hk =>
+      rw [hk] at h
+      obtain ⟨x, hx, e⟩ := List.any_eq_true.mp hu
+      obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hx
+      exact absurd e (List.any_eq_false.mp h _ (List.mem_map.mpr ⟨t, List.mem_append_left _ ht, rfl⟩))
+    · cases hu
+  have ht := fun r hr ↦ cover_of_ok hs (List.all_eq_true.mp ct r hr)
   obtain ⟨o1, o2, o3, o4, o5⟩ :=
-    objects_of_cover hX (fun r hr ↦ cover_of_ok hs (List.all_eq_true.mp c2 r hr)) hsp hT h0
+    objects_of_cover hX (fun r hr ↦ cover_of_ok hs (List.all_eq_true.mp c2 r hr))
+      (fun r hr ↦ pos_of_cover (List.all_eq_true.mp c2 r hr)) ht hsp hT hTU h0
   simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at c9 c11
   have p1 := pos_of_ok hX hs c9.1
   have p2 := pos_of_ok hX hs c9.2.1
@@ -458,7 +499,9 @@ theorem linkedFacts_of_ok (hX : lay.structuralOkExt spec X = true) (hs : secs �
   have w2 := noWrap_of_ok hX hs c11.2
   refine ⟨?_, fun a ha ↦ ?_, o1, o2, o3, o4, o5, build_of_ok hX hs c8, ne_zero_of_pos p1, w1, w2, ?_, p2,
     ne_zero_of_pos p3⟩
-  · exact linkOk_of_cover hX N (fun r hr ↦ cover_of_ok hs (List.all_eq_true.mp c1 r hr)) hsp hT h0
+  · exact linkOk_of_cover hX N (fun r hr ↦ cover_of_ok hs (List.all_eq_true.mp c1 r hr))
+      (fun r hr ↦ pos_of_cover (List.all_eq_true.mp c1 r hr)) ht hsp
+      (fun s h ↦ h.elim (hT s) fun h r hr ↦ tls_head_ne N h hr) hTU h0
       (fun a ha ↦ align_of_ok hs (List.all_eq_true.mp c5 a ha)) fun g hg ↦ group_of_ok hs (List.all_eq_true.mp c7 g hg)
   · obtain ⟨v, hv, hlt, hm⟩ := align_of_ok hs (List.all_eq_true.mp c6 a ha)
     rw [labelAt_addr hX hv hlt]
