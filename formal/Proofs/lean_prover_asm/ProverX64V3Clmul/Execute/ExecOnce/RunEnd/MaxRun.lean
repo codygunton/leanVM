@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Execute.ExecOnce.RunEnd.Links
 public import ProverX64V3Clmul.Execute.ExecOnce.RunEnd.MaxVals
 import all ProverX64V3Clmul.Execute.ExecOnce.Walks8
 import ProverAsm.Heavy
+import Elf.X64.Sym.Cfg.DecideFast
 
 /-!
 # `execute_once` (x86-64): the largest execution count (1320 to 2854)

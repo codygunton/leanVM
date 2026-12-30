@@ -8,6 +8,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteRunClosure0
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
+public import Elf.X64.Sym.Cfg.DecideFast
 public meta import Elf.X64.Sym.Cfg.Call2
 
 /-!
@@ -28,75 +29,89 @@ open ProverX64V3Clmul.Execute.ExecuteRunClosure0
 
 set_option Elab.async false
 
-sym_walk wEnt := run code (jumpTable code) cuts 0 entry.S
+/-- The jumps of the code, a hint for the walks: each use is checked against the code. The check of each walk would else look
+for the labels of all earlier jumps again. After a change of the code, take the list from `jumpTable code`. -/
+@[expose] public def jt : List (Nat × Nat) :=
+  [(9, 628), (19, 653), (22, 657), (29, 637), (56, 72), (63, 665), (69, 79), (71, 555), (78, 117),
+  (114, 91), (115, 561), (131, 275), (139, 209), (146, 152), (151, 270), (154, 163), (162, 156),
+  (169, 148), (173, 646), (208, 148), (213, 219), (218, 270), (221, 225), (223, 235), (234, 228),
+  (240, 215), (269, 215), (298, 300), (336, 639), (338, 365), (344, 669), (362, 350), (364, 367),
+  (373, 387), (381, 673), (386, 391), (450, 477), (452, 477), (469, 514), (475, 524), (476, 529),
+  (497, 548), (500, 503), (506, 521), (508, 521), (512, 524), (513, 529), (523, 529), (546, 15),
+  (547, 628), (552, 524), (553, 529), (563, 555), (572, 660), (578, 581), (580, 617), (613, 590),
+  (615, 625), (624, 617), (627, 117), (645, 677), (652, 677), (664, 677), (672, 641), (682, 695),
+  (685, 695), (689, 692), (701, 738), (702, 744), (705, 741), (709, 716), (712, 735), (719, 735),
+  (725, 735), (730, 735), (737, 744)]
 
-sym_walk wHead := run code (jumpTable code) cuts head.i head.S
+sym_walk wEnt := run code jt cuts 0 entry.S
 
-sym_walk wAlloc1 := run code (jumpTable code) cuts alloc1.i alloc1.S
+sym_walk wHead := run code jt cuts head.i head.S
 
-sym_walk wVec1 := run code (jumpTable code) cuts vec1.i vec1.S
+sym_walk wAlloc1 := run code jt cuts alloc1.i alloc1.S
 
-sym_walk wOne1 := run code (jumpTable code) cuts one1.i one1.S
+sym_walk wVec1 := run code jt cuts vec1.i vec1.S
 
-sym_walk wAlloc2 := run code (jumpTable code) cuts alloc2.i alloc2.S
+sym_walk wOne1 := run code jt cuts one1.i one1.S
 
-sym_walk wVec2 := run code (jumpTable code) cuts vec2.i vec2.S
+sym_walk wAlloc2 := run code jt cuts alloc2.i alloc2.S
 
-sym_walk wOne2 := run code (jumpTable code) cuts one2.i one2.S
+sym_walk wVec2 := run code jt cuts vec2.i vec2.S
 
-sym_walk wPreArgs := run code (jumpTable code) cuts preArgs.i preArgs.S
+sym_walk wOne2 := run code jt cuts one2.i one2.S
 
-sym_walk wPostArgs := run code (jumpTable code) cuts postArgs.i postArgs.S
+sym_walk wPreArgs := run code jt cuts preArgs.i preArgs.S
 
-sym_walk wGroup0 := run code (jumpTable code) cuts group0.i group0.S
+sym_walk wPostArgs := run code jt cuts postArgs.i postArgs.S
 
-sym_walk wPostOwn := run code (jumpTable code) cuts postOwn.i postOwn.S
+sym_walk wGroup0 := run code jt cuts group0.i group0.S
 
-sym_walk wMallocS := run code (jumpTable code) cuts mallocS.i mallocS.S
+sym_walk wPostOwn := run code jt cuts postOwn.i postOwn.S
 
-sym_walk wCopyS := run code (jumpTable code) cuts copyS.i copyS.S
+sym_walk wMallocS := run code jt cuts mallocS.i mallocS.S
 
-sym_walk wCntS := run code (jumpTable code) cuts cntS.i cntS.S
+sym_walk wCopyS := run code jt cuts copyS.i copyS.S
 
-sym_walk wCallocC := run code (jumpTable code) cuts callocC.i callocC.S
+sym_walk wCntS := run code jt cuts cntS.i cntS.S
 
-sym_walk wAtW := run code (jumpTable code) cuts atW.i atW.S
+sym_walk wCallocC := run code jt cuts callocC.i callocC.S
 
-sym_walk wPostWalk := run code (jumpTable code) cuts postWalk.i postWalk.S
+sym_walk wAtW := run code jt cuts atW.i atW.S
 
-sym_walk wMc1 := run code (jumpTable code) cuts mc1.i mc1.S
+sym_walk wPostWalk := run code jt cuts postWalk.i postWalk.S
 
-sym_walk wMc2 := run code (jumpTable code) cuts mc2.i mc2.S
+sym_walk wMc1 := run code jt cuts mc1.i mc1.S
 
-sym_walk wDropOk := run code (jumpTable code) cuts dropOk.i dropOk.S
+sym_walk wMc2 := run code jt cuts mc2.i mc2.S
 
-sym_walk wSomeO := run code (jumpTable code) cuts someO.i someO.S
+sym_walk wDropOk := run code jt cuts dropOk.i dropOk.S
 
-sym_walk wMc3 := run code (jumpTable code) cuts mc3.i mc3.S
+sym_walk wSomeO := run code jt cuts someO.i someO.S
 
-sym_walk wErrO := run code (jumpTable code) cuts errO.i errO.S
+sym_walk wMc3 := run code jt cuts mc3.i mc3.S
 
-sym_walk wMcE1 := run code (jumpTable code) cuts mcE1.i mcE1.S
+sym_walk wErrO := run code jt cuts errO.i errO.S
 
-sym_walk wMcE2 := run code (jumpTable code) cuts mcE2.i mcE2.S
+sym_walk wMcE1 := run code jt cuts mcE1.i mcE1.S
 
-sym_walk wDropE := run code (jumpTable code) cuts dropE.i dropE.S
+sym_walk wMcE2 := run code jt cuts mcE2.i mcE2.S
 
-sym_walk wFE1 := run code (jumpTable code) cuts fE1.i fE1.S
+sym_walk wDropE := run code jt cuts dropE.i dropE.S
 
-sym_walk wFE2 := run code (jumpTable code) cuts fE2.i fE2.S
+sym_walk wFE1 := run code jt cuts fE1.i fE1.S
 
-sym_walk wFr1 := run code (jumpTable code) cuts fr1.i fr1.S
+sym_walk wFE2 := run code jt cuts fE2.i fE2.S
 
-sym_walk wFree1 := run code (jumpTable code) cuts free1.i free1.S
+sym_walk wFr1 := run code jt cuts fr1.i fr1.S
 
-sym_walk wFree2 := run code (jumpTable code) cuts free2.i free2.S
+sym_walk wFree1 := run code jt cuts free1.i free1.S
 
-sym_walk wSlot := run code (jumpTable code) cuts slot.i slot.S
+sym_walk wFree2 := run code jt cuts free2.i free2.S
 
-sym_walk wOutW := run code (jumpTable code) cuts outW.i outW.S
+sym_walk wSlot := run code jt cuts slot.i slot.S
 
-sym_walk wFin := run code (jumpTable code) cuts fin.i fin.S
+sym_walk wOutW := run code jt cuts outW.i outW.S
+
+sym_walk wFin := run code jt cuts fin.i fin.S
 
 /-- The state of a stop call's walk: RSP 8 into the 8 bytes below it, RDI the error's alignment (ghost 0). -/
 @[expose] public def stopS : SState := init [8] [(.rsp, .ptr 0 8), (.rdi, .var 0)]
@@ -110,33 +125,33 @@ sym_walk wStop663 := run code (jumpTable code) [] 663 stopS
 sym_walk wStop668 := run code (jumpTable code) [] 668 stopS
 sym_walk wStop676 := run code (jumpTable code) [] 676 stopS
 
-sym_walk wHeadA := run code (jumpTable code) cuts headA.i headA.S
+sym_walk wHeadA := run code jt cuts headA.i headA.S
 
-sym_walk wGroupA := run code (jumpTable code) cuts groupA.i groupA.S
+sym_walk wGroupA := run code jt cuts groupA.i groupA.S
 
-sym_walk wBucketA := run code (jumpTable code) cuts bucketA.i bucketA.S
+sym_walk wBucketA := run code jt cuts bucketA.i bucketA.S
 
-sym_walk wSlotA := run code (jumpTable code) cuts slotA.i slotA.S
+sym_walk wSlotA := run code jt cuts slotA.i slotA.S
 
-sym_walk wCopyA := run code (jumpTable code) cuts copyA.i copyA.S
+sym_walk wCopyA := run code jt cuts copyA.i copyA.S
 
-sym_walk wEraseA := run code (jumpTable code) cuts eraseA.i eraseA.S
+sym_walk wEraseA := run code jt cuts eraseA.i eraseA.S
 
-sym_walk wDelA := run code (jumpTable code) cuts delA.i delA.S
+sym_walk wDelA := run code jt cuts delA.i delA.S
 
-sym_walk wMirA := run code (jumpTable code) cuts mirA.i mirA.S
+sym_walk wMirA := run code jt cuts mirA.i mirA.S
 
-sym_walk wHeadB := run code (jumpTable code) cuts headB.i headB.S
+sym_walk wHeadB := run code jt cuts headB.i headB.S
 
-sym_walk wGroupB := run code (jumpTable code) cuts groupB.i groupB.S
+sym_walk wGroupB := run code jt cuts groupB.i groupB.S
 
-sym_walk wBucketB := run code (jumpTable code) cuts bucketB.i bucketB.S
+sym_walk wBucketB := run code jt cuts bucketB.i bucketB.S
 
-sym_walk wEraseB := run code (jumpTable code) cuts eraseB.i eraseB.S
+sym_walk wEraseB := run code jt cuts eraseB.i eraseB.S
 
-sym_walk wDelB := run code (jumpTable code) cuts delB.i delB.S
+sym_walk wDelB := run code jt cuts delB.i delB.S
 
-sym_walk wMirB := run code (jumpTable code) cuts mirB.i mirB.S
+sym_walk wMirB := run code jt cuts mirB.i mirB.S
 
 /-! ## The walks' leaves at the next cut -/
 
@@ -234,6 +249,17 @@ def callEdge (A B : Cut2) (S : SState) (res : List (Reg64 × Nat))
     (resM clim : List (Nat × Nat × Nat)) : Bool :=
   callOk2 (σCall B S res resM) res resM A B 16 S (limOf A) clim [] &&
     (A.dirty ++ clim).all (covered (σCall B S res resM) (exOf res resM) A B)
+
+/-! `decide` proves both part by part, so by the faster forms (`Elf.X64.Sym.Cfg.DecideFast`). -/
+
+instance (A B : Cut2) (S : SState) : Decidable (loopEdge A B S = true) :=
+  decidable_of_iff (edgeOk2 (σOf A B S) A B 16 S (limOf A) = true ∧
+    A.dirty.all (covered (σOf A B S) [] A B) = true) Bool.and_eq_true_iff.symm
+
+instance (A B : Cut2) (S : SState) (res : List (Reg64 × Nat)) (resM clim : List (Nat × Nat × Nat)) :
+    Decidable (callEdge A B S res resM clim = true) :=
+  decidable_of_iff (callOk2 (σCall B S res resM) res resM A B 16 S (limOf A) clim [] = true ∧
+    (A.dirty ++ clim).all (covered (σCall B S res resM) (exOf res resM) A B) = true) Bool.and_eq_true_iff.symm
 
 /-- The bytes `Prediction::own` writes: its result. -/
 def ownLim : List (Nat × Nat × Nat) := [(0, 888, 904)]

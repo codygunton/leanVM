@@ -7,6 +7,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.TailCuts
 public import Elf.X64.Sym.Cfg.Call2
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
+import Elf.X64.Sym.Cfg.DecideFast
 
 /-!
 # `merge`'s events in `segments::run` (x86-64): the walks from its cuts (`Merge.EventCuts`)

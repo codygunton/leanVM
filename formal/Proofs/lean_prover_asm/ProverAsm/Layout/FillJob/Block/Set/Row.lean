@@ -43,7 +43,7 @@ theorem row_step (hst : B.Stops) (hp : Placed code k) (hpre : B.Pre shape) (hS8 
         (AtOp B) g' st' ∧ g' 26 = g 26) st := by
   obtain ⟨hgh, hcom, j, hrow, hra⟩ := hA.p
   have hc : shape.IsCut rowC = true := by decide
-  refine At2.walkR (B.lift shape) hp hA (cut_in hpre hS8 hc hA) (cuts := cuts) (jt := jumpTable code) wRow ⟨trivial,
+  refine At2.walkR (B.lift shape) hp hA (cut_in hpre hS8 hc hA) (cuts := cuts) (jt := jt) wRow ⟨trivial,
       trivial, trivial⟩ ?_
   have r0 := wRow_stops
   obtain ⟨g18, g19, g20, g21, g22⟩ := hgh

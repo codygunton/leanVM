@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Layout.X64.Build.S2BKit
 import all Kraken.X64.Semantics
+import Elf.X64.Sym.Cfg.DecideFast
 
 /-!
 # `split_stack` (S2): the `vbroadcasti128` at 940

@@ -39,6 +39,25 @@ def cutA (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (blks : Lis
     (ret : Nat := 0) : Cut2 :=
   cutG i regs words blks ret (buf := false) (labs := labsA)
 
+/-! All cuts of phase A have the labels of `labA0`: `decide` checks them once, here (`Elf.X64.Sym.Cfg.DecideFast`). -/
+
+/-- The labels and their regions alone. -/
+def labA0 : Cut2 := cutA 0 [] []
+
+theorem labA0_own : OwnLabels labA0.labels := by decide +kernel
+theorem labA0_ok : LabsOk labA0 = true := by decide +kernel
+theorem labA0_lt : ∀ q ∈ labA0.labels, q.2 < labA0.rs.length := by decide +kernel
+
+instance (priority := high) (σ : List (Nat × Sym)) (A B : Cut2) (p : Nat) (S : SState) (lim : List (Nat × Nat × Nat)) :
+    Decidable (edgeOk2 σ A B p S lim = true) := decEdgeL labA0_own σ A B p S lim
+
+instance (priority := high) (σ : List (Nat × Sym)) (res : List (Reg64 × Nat)) (resM : List (Nat × Nat × Nat))
+    (A B : Cut2) (p : Nat) (S : SState) (lim clim : List (Nat × Nat × Nat)) :
+    Decidable (callOk2 σ res resM A B p S lim clim [] = true) :=
+  decCallL labA0_own σ res resM A B p S lim clim
+
+instance (priority := high) (c : Cut2) : Decidable (LabsOk c = true) := decLabs labA0_ok labA0_lt c
+
 /-- `format_inner`. -/
 abbrev fmtL : Label := "_RNvNvNtCsgFX3jaOk65H_5alloc3fmt6format12format_inner"
 

@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.LayoutTables.Recs.Free
 public import ProverAsm.Bus.X64.LayoutTables.Arith.W7
 public meta import ProverAsm.Bus.X64.LayoutTables.Arith.W7
+import Elf.X64.Sym.Cfg.DecideFast
 
 /-!
 # `flushes_arith`'s walks: the multiply loop, lane 1

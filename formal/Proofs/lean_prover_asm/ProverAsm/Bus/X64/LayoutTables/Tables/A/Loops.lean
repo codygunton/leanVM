@@ -1,6 +1,8 @@
 module
 
-public import ProverAsm.Bus.X64.LayoutTables.Tables.A.Fmt
+public import ProverAsm.Bus.X64.LayoutTables.Tables.A.LoopChecks
+public import ProverAsm.Bus.X64.LayoutTables.Tables.A.LoopChecksOut
+public import ProverAsm.Bus.X64.LayoutTables.Tables.A.LoopChecksCnt
 public meta import ProverAsm.Bus.X64.LayoutTables.Tables.A.Lab
 
 /-!
@@ -9,7 +11,7 @@ public meta import ProverAsm.Bus.X64.LayoutTables.Tables.A.Lab
 The loops push `keccakColumnsRs`' names 18 to 135: the 25 `in_{lane}` (`aF1 j`, `format!("{}_{}", "in", j)`), the
 36 `out_{w}` (`aF2 j`), the 27 `inw_{v}` (`aF3 j`) and the first 29 of the 30 `cnt_{c}` (`aF4 j`); `cnt_29` is the
 last `format!` (`aF4 29` to `aF4' 29`), its push the exit's (`A/Exit.lean`). Each kind of cut has one check over its
-`j`s (`chkF1_ok` to `chkF4P_ok`, by `decide +kernel`); `fmt_loop` chains a loop's steps.
+`j`s (`chkF1_ok` to `chkF4P_ok`, in `A/Loop{Checks,ChecksOut,ChecksCnt}`); `fmt_loop` chains a loop's steps.
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Tables
@@ -22,25 +24,6 @@ open ProverX64V3Clmul.Verifier.LayoutTables
 set_option Elab.async false
 
 @[expose] public section
-
-/-- The cut after the push of a loop's `j`th name: the next head, or the next loop's after the last (`N` names). -/
-def nxtF (N : Nat) (C : Nat → Cut2) (E : Cut2) (j : Nat) : Cut2 := if j + 1 = N then E else C (j + 1)
-
-theorem chkF1_ok : ∀ j < 25, chkPair (aF1 j) (aF1R j) j = true := by decide +kernel
-
-theorem chkF1P_ok : ∀ j < 25, chkPush (aF1R j) (nxtF 25 aF1 (aF2 0) j) (18 + j) 88 = true := by decide +kernel
-
-theorem chkF2_ok : ∀ j < 36, chkLit (aF2 j) (aF2R j) tmplOut j = true := by decide +kernel
-
-theorem chkF2P_ok : ∀ j < 36, chkPush (aF2R j) (nxtF 36 aF2 (aF3 0) j) (43 + j) 1416 = true := by decide +kernel
-
-theorem chkF3_ok : ∀ j < 27, chkLit (aF3 j) (aF3R j) tmplInw j = true := by decide +kernel
-
-theorem chkF3P_ok : ∀ j < 27, chkPush (aF3R j) (nxtF 27 aF3 (aF4 0) j) (79 + j) 1416 = true := by decide +kernel
-
-theorem chkF4_ok : ∀ j < 30, chkLit (aF4 j) (aF4' j) tmplCnt j = true := by decide +kernel
-
-theorem chkF4P_ok : ∀ j < 29, chkPush (aF4' j) (nxtF 29 aF4 (aF4 29) j) (106 + j) 1416 = true := by decide +kernel
 
 /-- The loops' names in `keccakColumnsRs`. -/
 theorem names_in : ∀ j < 25, keccakColumnsRs.getD (18 + j) "" = "in" ++ "_" ++ displayUsize j := by decide +kernel

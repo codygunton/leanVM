@@ -43,7 +43,7 @@ theorem loop_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {g
         (AtRow B) g' st' ∧ g' 26 = g 26) st := by
   obtain ⟨hgh, hcom, j, hrow⟩ := hA.p
   have hc : shape.IsCut loopC = true := by decide
-  refine At2.walkR (B.lift shape) hp hA (cut_in hpre hS8 hc hA) (cuts := cuts) (jt := jumpTable code) wLoop ⟨trivial,
+  refine At2.walkR (B.lift shape) hp hA (cut_in hpre hS8 hc hA) (cuts := cuts) (jt := jt) wLoop ⟨trivial,
       trivial, trivial, trivial⟩ ?_
   obtain ⟨g18, g19, g20, g21, g22⟩ := hgh
   obtain ⟨h26, hjc, h27, h36, hbuf⟩ := hrow

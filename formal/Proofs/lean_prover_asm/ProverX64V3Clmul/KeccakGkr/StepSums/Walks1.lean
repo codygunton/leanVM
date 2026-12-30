@@ -10,6 +10,7 @@ public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import Elf.X64.Sym.Cfg.Call2
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenStepSumsClosure03
+import Elf.X64.Sym.Cfg.DecideFast
 
 /-!
 # `step_sums::<1>`'s sums trampoline: its walks (x86-64)

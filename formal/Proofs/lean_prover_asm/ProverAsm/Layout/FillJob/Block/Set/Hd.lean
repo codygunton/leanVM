@@ -60,7 +60,7 @@ theorem hd_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {g :
   have h27n : (g 27).toNat = B.start := by rw [h27, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   have ev : ∀ j, (Sym.var j).eval (hd.envAt k g st.data) = g j := fun _ => rfl
   obtain ⟨⟨f0, f1⟩, f2⟩ := by simpa only [Bool.and_eq_true] using wHd_frame
-  refine At2.walkR (B.lift shape) hp hA (cut_in hpre hS8 hc hA) (cuts := [112, 434]) (jt := jumpTable code) wHd
+  refine At2.walkR (B.lift shape) hp hA (cut_in hpre hS8 hc hA) (cuts := [112, 434]) (jt := jt) wHd
       ⟨trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc0, hpc⟩ => ?_, fun st' ⟨hm, hc1, hpc⟩ => ?_, fun st' ⟨hm, hc2, hpc⟩ => ?_, trivial⟩
   · -- `32 t ≥ nRows`: the padding block

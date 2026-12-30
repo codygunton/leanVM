@@ -8,6 +8,7 @@ public import Elf.X64.Sym.Cfg.Call2
 public import Elf.X64.Sym.Div
 public meta import Elf.X64.Sym.Div
 public meta import Elf.X64.Sym.WalkCmd
+import Elf.X64.Sym.Cfg.DecideFast
 
 /-!
 # `segments::run`'s part a2 (x86-64): the walks from the templates (`A2.Cuts`)

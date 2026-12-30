@@ -8,6 +8,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Leaf
 public import ProverAsm.Layout.FillJob.Set
 public import ProverAsm.Layout.FillJob.Block.Buf
 public import ProverAsm.Layout.FillJob.Block.Reduce
+import Elf.X64.Sym.Cfg.DecideFast
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Rt
 public meta import ProverAsm.Layout.FillJob.Block.Set.Cuts
@@ -33,41 +34,53 @@ set_option Elab.async false
 
 @[expose] public section
 
-sym_walk wHd := run code (jumpTable code) [112, 434] hd.i hd.S
-sym_walk wLoop := run code (jumpTable code) cuts loopC.i loopC.S
-sym_walk wRow := run code (jumpTable code) cuts rowC.i rowC.S
-sym_walk wOp := run code (jumpTable code) cuts opC.i opC.S
+/-- The jumps of the code, a hint for the walks: each use is checked against the code. The check of each walk would else look
+for the labels of all earlier jumps again. After a change of the code, take the list from `jumpTable code`. -/
+def jt : List (Nat × Nat) :=
+  [(10, 518), (34, 45), (44, 518), (66, 434), (71, 434), (88, 112), (111, 434), (119, 556), (125, 559), (134, 553),
+  (141, 528), (151, 178), (157, 217), (163, 255), (169, 293), (175, 90), (176, 377), (181, 418), (185, 332),
+  (189, 546), (192, 549), (216, 158), (220, 421), (224, 344), (228, 546), (231, 549), (254, 164), (258, 424),
+  (262, 355), (266, 546), (269, 549), (292, 170), (296, 427), (300, 366), (304, 546), (307, 549), (330, 90),
+  (331, 377), (335, 568), (342, 158), (343, 217), (347, 568), (353, 164), (354, 255), (358, 566), (364, 170),
+  (365, 293), (369, 568), (375, 90), (380, 430), (384, 412), (388, 546), (391, 549), (411, 94), (415, 568), (417, 92),
+  (420, 182), (423, 221), (426, 259), (429, 297), (432, 381), (447, 465), (464, 36), (469, 460), (492, 449),
+  (516, 506), (517, 449), (545, 573), (548, 570), (552, 570), (555, 562), (558, 562), (565, 573)]
 
-sym_walk wG1 := run code (jumpTable code) cuts (gC 1).i (gC 1).S
-sym_walk wC1 := run code (jumpTable code) cuts (cC 1).i (cC 1).S
-sym_walk wR1 := run code (jumpTable code) cuts (rC 1).i (rC 1).S
-sym_walk wLo1 := run code (jumpTable code) (loCuts 1) (loC 1).i (loC 1).S
+sym_walk wHd := run code jt [112, 434] hd.i hd.S
+sym_walk wLoop := run code jt cuts loopC.i loopC.S
+sym_walk wRow := run code jt cuts rowC.i rowC.S
+sym_walk wOp := run code jt cuts opC.i opC.S
 
-sym_walk wG2 := run code (jumpTable code) cuts (gC 2).i (gC 2).S
-sym_walk wC2 := run code (jumpTable code) cuts (cC 2).i (cC 2).S
-sym_walk wR2 := run code (jumpTable code) cuts (rC 2).i (rC 2).S
-sym_walk wLo2 := run code (jumpTable code) (loCuts 2) (loC 2).i (loC 2).S
+sym_walk wG1 := run code jt cuts (gC 1).i (gC 1).S
+sym_walk wC1 := run code jt cuts (cC 1).i (cC 1).S
+sym_walk wR1 := run code jt cuts (rC 1).i (rC 1).S
+sym_walk wLo1 := run code jt (loCuts 1) (loC 1).i (loC 1).S
 
-sym_walk wG3 := run code (jumpTable code) cuts (gC 3).i (gC 3).S
-sym_walk wC3 := run code (jumpTable code) cuts (cC 3).i (cC 3).S
-sym_walk wR3 := run code (jumpTable code) cuts (rC 3).i (rC 3).S
-sym_walk wLo3 := run code (jumpTable code) (loCuts 3) (loC 3).i (loC 3).S
+sym_walk wG2 := run code jt cuts (gC 2).i (gC 2).S
+sym_walk wC2 := run code jt cuts (cC 2).i (cC 2).S
+sym_walk wR2 := run code jt cuts (rC 2).i (rC 2).S
+sym_walk wLo2 := run code jt (loCuts 2) (loC 2).i (loC 2).S
 
-sym_walk wG4 := run code (jumpTable code) cuts (gC 4).i (gC 4).S
-sym_walk wC4 := run code (jumpTable code) cuts (cC 4).i (cC 4).S
-sym_walk wR4 := run code (jumpTable code) cuts (rC 4).i (rC 4).S
-sym_walk wLo4 := run code (jumpTable code) (loCuts 4) (loC 4).i (loC 4).S
+sym_walk wG3 := run code jt cuts (gC 3).i (gC 3).S
+sym_walk wC3 := run code jt cuts (cC 3).i (cC 3).S
+sym_walk wR3 := run code jt cuts (rC 3).i (rC 3).S
+sym_walk wLo3 := run code jt (loCuts 3) (loC 3).i (loC 3).S
 
-sym_walk wG5 := run code (jumpTable code) cuts (gC 5).i (gC 5).S
-sym_walk wC5 := run code (jumpTable code) cuts (cC 5).i (cC 5).S
-sym_walk wR5 := run code (jumpTable code) cuts (rC 5).i (rC 5).S
-sym_walk wLo5 := run code (jumpTable code) (loCuts 5) (loC 5).i (loC 5).S
+sym_walk wG4 := run code jt cuts (gC 4).i (gC 4).S
+sym_walk wC4 := run code jt cuts (cC 4).i (cC 4).S
+sym_walk wR4 := run code jt cuts (rC 4).i (rC 4).S
+sym_walk wLo4 := run code jt (loCuts 4) (loC 4).i (loC 4).S
+
+sym_walk wG5 := run code jt cuts (gC 5).i (gC 5).S
+sym_walk wC5 := run code jt cuts (cC 5).i (cC 5).S
+sym_walk wR5 := run code jt cuts (rC 5).i (rC 5).S
+sym_walk wLo5 := run code jt (loCuts 5) (loC 5).i (loC 5).S
 
 /-! ## The calls of stop entries, each walked from `stopS` -/
 
-sym_walk wStop544 := run code (jumpTable code) [] 544 stopS
-sym_walk wStop564 := run code (jumpTable code) [] 564 stopS
-sym_walk wStop572 := run code (jumpTable code) [] 572 stopS
+sym_walk wStop544 := run code jt [] 544 stopS
+sym_walk wStop564 := run code jt [] 564 stopS
+sym_walk wStop572 := run code jt [] 572 stopS
 
 /-! ## The edges: every leaf at a cut passes `edgeOk2`, and `clmul`'s call `callOk2`, its product's words in RAX and
 RDX the ghosts 44, 45 -/
