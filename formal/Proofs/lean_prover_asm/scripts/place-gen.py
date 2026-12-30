@@ -10,8 +10,10 @@ It writes `ProverAsm/Witness/Place/`, which git ignores: run it before building 
 
 - `<Dir><k>.lean`: the functions of `prover-names.txt`, each with its own check, at most `LIMIT` directives in a module.
 - `Cells.lean`: the labels of the thread-locals' offsets and of the GOT slots.
-- `Rests.lean`, `Owners<k>.lean`, `Chunks<k>.lean`: the labels are different, on small numbers.
+- `Rests.lean`, `Owners<k>.lean`, `Chunks<k>.lean`: the labels are different, on small numbers. `Owners<k>.lean` also
+  has the check that no function has `cld` or `std`.
 - `All.lean`: the host, its addresses and the contracts of the C library.
+- `Lists.lean`: each function of the two lists of the statement is in the program.
 - `Entry.lean`: the top module. All clauses at Prove's entry, and between two calls with two threads, hold there, and
   so do the premises of the commitment and of `transform`, whose functions are all placed.
 - `Stand.lean`: the second top module. The same host with stand-ins at the labels of the pool's `drain` and of the two
@@ -42,7 +44,9 @@ NAMES = fs.PIN / "ingest/prover-names.txt"
 LIBC = fs.PKG / "ProverAsm/Runtime/LibcWitness/Code.lean"
 SIGNATURES = FORMAL / "Bridge/rustc/asm/signatures-x86_64.s"
 GEN = fs.PKG / "ProverAsm/Witness/Place"
-IMAGE = "ProverAsm.Contract.Prove.ImageListsAll"
+# The modules of the image's lists: those of Prove, and that of the executor's own objects (`execOnly`).
+IMAGE = ["ProverAsm.Contract.Prove.ImageListsAll", "ProverX64V3Clmul.Execute.ExecOnce.ImageFrom"]
+FILES = FORMAL / "Bridge/ProverAsm/StatementX64"
 
 LIMIT = 11000          # directives in one module of functions; a longer function has a module of its own
 OWNER_FILES = 6        # the modules `Owners<k>`
@@ -166,7 +170,7 @@ def functions(asm, prefix):
 
 def image_labels(asm):
     """The data labels of the assembly that the modules of the image's lists name: all of the image's are among them."""
-    seen, todo, names = set(), [IMAGE], set()
+    seen, todo, names = set(), list(IMAGE), set()
     while todo:
         module = todo.pop()
         if module in seen:
@@ -174,7 +178,7 @@ def image_labels(asm):
         seen.add(module)
         rel = module.replace(".", "/") + ".lean"
         path = next((p for p in (fs.PKG / rel, FORMAL / rel) if p.is_file()), None)
-        need(path or module != IMAGE, f"{rel}: missing")
+        need(path or module not in IMAGE, f"{rel}: missing")
         if path:
             text = path.read_text()
             todo += re.findall(r"^(?:public )?(?:meta )?import (?:all )?([\w.]+)", text, re.M)
@@ -194,6 +198,8 @@ def library_labels():
         if block[0] == "named":
             own[0] = STAND_INS[block[1][2:]]
         labels += own
+    labels += ["getenv", "getrandom", "read", "__errno_location", "open64", ".Lcw_open_stop",
+               "sched_getaffinity"]
     text = read(SIGNATURES)
     for f, name in (("memcpy", "Memcpy"), ("memset", "Memset")):
         body = re.search(rf"^{f}:\n(.*?)^\.Lfunc_end", text, re.M | re.S)[1]
@@ -408,7 +414,7 @@ def generate():
     body += "def allRests : List Nat :=\n  restCells ++ (\n" + " ++\n".join(
         "    " + " ++ ".join(f"rest{x}" for x in names[i:i + 4]) for i in range(0, len(names), 4)) + ")\n\n"
     body += f"""/-- The rests of the owners of the data labels, the chunk `i` of `{CHUNK}`. -/
-def chunk (i : Nat) : List Nat := ((proveLabels.drop ({CHUNK} * i)).take {CHUNK}).map fun l ↦ Nat.mod (ownOf l) M
+def chunk (i : Nat) : List Nat := ((callLabels.drop ({CHUNK} * i)).take {CHUNK}).map fun l ↦ Nat.mod (ownOf l) M
 
 /-- The owners are different, those of the library too, and none owns a data label of the chunk `i`: one pass over small
 numbers. -/
@@ -416,10 +422,10 @@ noncomputable def chunkCheck (i : Nat) : Bool := Bits.scanOwn M (chunk i) (restL
 
 """
     out["Rests"] = module(
-        "Rests", ["ProverAsm.Witness.PlaceOwners", "ProverAsm.Witness.ImageProveFits"],
+        "Rests", ["ProverAsm.Witness.PlaceOwners", "ProverAsm.Witness.CallLabels"],
         f"# The rests of the owners' numbers modulo `{m}`\n\nThe rests as literals, for each module, and the check "
         "that uses them. Written by a script. With a wrong number a check\nfails.",
-        "open ProverAsm.Witness.SeqHost ProverAsm.Witness.PlaceOwners ProverAsm.Witness.ImageWindows", body,
+        "open ProverAsm.Witness.SeqHost ProverAsm.Witness.PlaceOwners ProverAsm.Witness.CallLabels", body,
         ["allRests"])
     files = [[0, []] for _ in range(OWNER_FILES)]
     for n, name in sorted(((len(ks), name) for name, ks in own.items()), reverse=True):
@@ -429,13 +435,14 @@ noncomputable def chunkCheck (i : Nat) : Bool := Bits.scanOwn M (chunk i) (restL
     for k, (_, part) in enumerate(files):
         part.sort()
         body = "".join(f"theorem ok{x} : rests M {x}.fns = rest{x} := by "
-                       f"{'decide +kernel' if x == 'Cells' else 'owner_rests'}\n\n" for x in part)
+                       f"{'decide +kernel' if x == 'Cells' else 'owner_rests'}\n\n"
+                       f"theorem df{x} : ({x}.fns.all fun f ↦ f.code.all noDf) = true := by decide +kernel\n\n" for x in part)
         out[f"Owners{k}"] = module(
-            f"Owners{k}", ["ProverAsm.Witness.OwnerRests", "ProverAsm.Witness.Place.Rests",
+            f"Owners{k}", ["Elf.X64.Frame", "ProverAsm.Witness.OwnerRests", "ProverAsm.Witness.Place.Rests",
                            *(f"ProverAsm.Witness.Place.{x}" for x in part)],
-            f"# The rests of the owners' numbers are right, part {k}\n\nWritten by a script.",
-            "open ProverAsm.Witness.SeqHost ProverAsm.Witness.PlaceOwners ProverAsm.Witness.OwnerRests\n"
-            "open ProverAsm.Witness.Place.Rests", body, [f"ok{x}" for x in part])
+            f"# The rests of the owners' numbers are right, part {k}\n\nAlso: no function has `cld` or `std` (`df<..>`). Written by a script.",
+            "open NativeRustcX64 (noDf)\nopen ProverAsm.Witness.SeqHost ProverAsm.Witness.PlaceOwners ProverAsm.Witness.OwnerRests\n"
+            "open ProverAsm.Witness.Place.Rests", body, [f"{y}{x}" for x in part for y in ("ok", "df")])
     for k in range(CHUNK_FILES):
         part = range(k * CHUNKS // CHUNK_FILES, (k + 1) * CHUNKS // CHUNK_FILES)
         body = "".join(f"theorem chunk{i} : chunkCheck {i} = true := by decide +kernel\n\n" for i in part)
@@ -444,6 +451,7 @@ noncomputable def chunkCheck (i : Nat) : Bool := Bits.scanOwn M (chunk i) (restL
             f"# No function owns a data label, part {k}\n\nWritten by a script.",
             "open ProverAsm.Witness.Place.Rests", body, [f"chunk{i}" for i in part])
     out["All"] = all_text(names, ["Cells", *names], len(rows), stubs, tls, low)
+    out["Lists"] = lists_text(rows, mods)
     out["Entry"] = entry_text(mods, inside, tls, commit_functions(rows))
     out["Stand"] = stand_text(mods, commit_functions(rows))
     for name, text in out.items():
@@ -463,13 +471,15 @@ def all_text(names, groups, count, stubs, tls, low):
     imports = [f"ProverAsm.Witness.Place.{x}" for x in (
         *sorted(names), "Cells", *(f"Owners{k}" for k in range(OWNER_FILES)),
         *(f"Chunks{k}" for k in range(CHUNK_FILES)))]
-    imports += ["ProverAsm.Witness.LibHost", "ProverAsm.Runtime.LibcWitness.Room",
-                "ProverAsm.Witness.ImageProveFits"]
+    imports += ["ProverAsm.Witness.CallPlace", "ProverAsm.Runtime.LibcWitness.Room",
+                "ProverAsm.Runtime.LibcWitness.Pinned.Getenv", "ProverAsm.Runtime.LibcWitness.Pinned.EntropyCode",
+                "ProverAsm.Runtime.LibcWitness.Pinned.Host"]
     doc = f"""# All pinned functions and all labels of the image on one host
 
-The host has the {count} functions of `prover-names.txt`, each label of Prove's image at `idxAddr`, and the labels of
+The host has the {count} functions of `prover-names.txt`, each label of `callLabels` at `idxAddr`, and the labels of
 the thread-locals' offsets and of the GOT slots below `{low}`.
 
+- `host_dfKept`: each step keeps the direction flag. `host_getenv`: its `getenv` returns null.
 - `all_placed`: each pinned function is placed. `all_data`: the data labels. `all_cells`: the small addresses.
 - `host_linkOk`: the linked-address condition `LinkOk proveImageAll` holds on this host, with no premise.
 - `host_contracts`: the host also has the witness's C library, rustc's `memcpy` and rustc's `memset`, and the 14
@@ -482,6 +492,7 @@ Written by a script."""
     opens = f"""open NativeRustcX64 NativeRustc.ElfWitness ProverAsm.Runtime ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Witness.SeqHost ProverAsm.Witness.PlaceHost ProverAsm.Witness.PlaceCells ProverAsm.Witness.PlaceOwners
 open ProverAsm.Witness.ImageWindows ProverAsm.Witness.Place.Rests ProverAsm.Witness.LibHost
+open ProverAsm.Witness.CallLabels ProverAsm.Witness.CallHost
 open ProverAsm.Runtime.LibcWitness
 open {" ".join(f"Place.Owners{k}" for k in range(OWNER_FILES))}
 open {" ".join(f"Place.Chunks{k}" for k in range(CHUNK_FILES))}"""
@@ -496,7 +507,7 @@ theorem count_ok : functions.length = {count} := by decide +kernel
 
 theorem size_ok : (codes.map (·.size)).sum ≤ PlaceHost.dataAt := by decide +kernel
 
-theorem few_ok : proveLabels.length ≤ 2 ^ 20 := by decide +kernel
+theorem few_ok : callLabels.length ≤ 2 ^ 20 := by decide +kernel
 
 /-! ## The owners of all functions, on small numbers -/
 
@@ -509,7 +520,7 @@ theorem chunks : ∀ i, i < {CHUNKS} → chunkCheck i = true
 {chunks}
   | i + {CHUNKS}, h => absurd h (by omega)
 
-theorem labels_len : proveLabels.length ≤ {CHUNK} * {CHUNKS} := by decide +kernel
+theorem labels_len : callLabels.length ≤ {CHUNK} * {CHUNKS} := by decide +kernel
 
 /-! ## The C library of the witness -/
 
@@ -526,8 +537,11 @@ def stubLabels : List Label := [
 /-- The labels with no code, each with 16 bytes. No contract speaks of a call to one of them. -/
 def stubs : Program := stubLabels.flatMap fun l ↦ [.label l, .nops 16]
 
-/-- The library, rustc's `memcpy`, rustc's `memset` and the labels with no code. -/
-def lib : Program := (libcOf libNames ++ Common.Memcpy.code) ++ (Common.Memset.code ++ stubs)
+/-- `getenv`, the functions for the random keys, and a `sched_getaffinity` that stops. -/
+def more : Program := getenvCode ++ (entropyCode ++ stopAt "sched_getaffinity")
+
+/-- The library, rustc's `memcpy`, rustc's `memset`, `more` and the labels with no code. -/
+def lib : Program := (libcOf libNames ++ Common.Memcpy.code) ++ (Common.Memset.code ++ (more ++ stubs))
 
 theorem lib_size : bytes lib ≤ 2 ^ 20 := by decide +kernel
 
@@ -539,12 +553,12 @@ theorem lib_keys : Bits.scanOwn M [] ((progLabels lib).map fun l ↦ Nat.mod (la
 theorem lib_rests : ∀ l ∈ progLabels lib, Nat.mod (ownOf l) M ∈ restLib := by decide +kernel
 
 /-- No data label has the rest of an owner of the library. -/
-theorem data_rests : ∀ l ∈ proveLabels, Nat.mod (ownOf l) M ∉ restLib :=
+theorem data_rests : ∀ l ∈ callLabels, Nat.mod (ownOf l) M ∉ restLib :=
   all_of_chunks (by decide) labels_len fun i hi l hl =>
     (owners_lib (ks := chunk i) rests_ok (chunks i hi)).2.2.2 _ (List.mem_map.mpr ⟨l, hl, rfl⟩)
 
 /-- **The labels of the host are different**, and the data labels and those of the library are no function's. -/
-theorem labels_ok : LibOk codes proveLabels lib where
+theorem labels_ok : LibOk codes callLabels lib where
   own := (owners_lib (ks := chunk 0) rests_ok chunk0).1
   data := all_of_chunks (by decide) labels_len fun i hi l hl =>
     (owners_lib (ks := chunk i) rests_ok (chunks i hi)).2.1 l (List.mem_map.mpr ⟨l, hl, rfl⟩)
@@ -554,16 +568,24 @@ theorem labels_ok : LibOk codes proveLabels lib where
 
 /-- The host. -/
 @[instance_reducible]
-def host : Host := libHost codes proveLabels lib (Nat.le_trans (joined_bytes codes) size_ok) few_ok lib_size
+def host : Host := libHost codes callLabels lib (Nat.le_trans (joined_bytes codes) size_ok) few_ok lib_size
 
 /-- **Each pinned function is placed.** -/
 theorem all_placed {{f : Fn}} (hf : f ∈ functions) : ∃ k, @NativeRustcX64.Placed host f.code k :=
   lib_fn _ _ _ labels_ok (List.mem_append_right _ hf)
 
 /-- **Each data label of the image is at its window.** -/
-theorem all_data {{l : Label}} (hl : l ∈ proveLabels) :
-    @addrOf (@instLabelsOfHost host) l = BitVec.ofNat 64 (idxAddr proveLabels l) :=
+theorem all_data {{l : Label}} (hl : l ∈ callLabels) :
+    @addrOf (@instLabelsOfHost host) l = BitVec.ofNat 64 (idxAddr callLabels l) :=
   lib_data _ _ _ labels_ok hl
+
+/-- **Each label of `callLabels` has its window.** -/
+theorem host_windows : @CallWindows (@instLabelsOfHost host) := fun _ hl => all_data hl
+
+/-- A label of Prove's image has the window that `proveLabels` gives. -/
+theorem prove_data {{l : Label}} (hl : l ∈ proveLabels) :
+    @addrOf (@instLabelsOfHost host) l = BitVec.ofNat 64 (idxAddr proveLabels l) :=
+  (all_data (prove_mem hl)).trans (congrArg _ (idx_prove hl))
 
 /-! ## The small addresses -/
 
@@ -586,7 +608,7 @@ theorem slots_apart : ∀ a ∈ proveImageAll.got ++ proveImageAll.weak, ∀ b �
 
 /-- **The linked addresses of Prove's whole image** hold on this host. -/
 theorem host_linkOk : @LinkOk (@instLabelsOfHost host) proveImageAll :=
-  @prove_linkOk (@instLabelsOfHost host) slotOf {tls} {low} (by decide) (fun _ hl => all_data hl)
+  @prove_linkOk (@instLabelsOfHost host) slotOf {tls} {low} (by decide) (fun _ hl => prove_data hl)
     (fun l hl => ⟨all_cells (slots_in l hl).1, (slots_in l hl).2⟩) slots_apart
 
 /-- The dispatcher's thread-locals have their offsets among the cells, and two of them are apart. -/
@@ -604,7 +626,7 @@ theorem host_current : @addrOf (@instLabelsOfHost host) currentDtpoffLabel = {tl
   all_cells (by decide +kernel)
 
 /-- The windows of the data end below the library's bump word. -/
-theorem windows_end : PlaceHost.dataAt + 0x4000 * proveLabels.length ≤ bumpAddr := by
+theorem windows_end : PlaceHost.dataAt + 0x4000 * callLabels.length ≤ bumpAddr := by
   have h := labels_len
   have h1 : PlaceHost.dataAt = 0x1000000 := rfl
   have h2 : bumpAddr = 0x10000000 := rfl
@@ -642,6 +664,30 @@ theorem host_contracts (B S : Nat) : @CContracts host (wrt B) S (BitVec.ofNat 64
   obtain ⟨_, h3⟩ := memset_placed
   exact cContracts (h := host) h1 lib_flags h2 h3
 
+/-- **`getenv` returns null**, for each runtime and each stack. -/
+theorem host_getenv (rt : Runtime) (S : Nat) : @GetenvDbgProfSpec host rt S :=
+  getenv_anyHost (h := host)
+    (lib_part _ _ _ labels_ok (infix_right (infix_right (infix_left (infix_left (self_infix _)))))) rt S
+
+/-- The functions for the random keys are placed. -/
+theorem entropy_placed : ∃ k, @NativeRustcX64.Placed host entropyCode k :=
+  ⟨_, lib_part _ _ _ labels_ok (infix_right (infix_right (infix_left (infix_right (infix_left (self_infix _))))))⟩
+
+/-- `sched_getaffinity` stops. -/
+theorem affinity_placed : ∃ k, @NativeRustcX64.Placed host (stopAt "sched_getaffinity") k :=
+  ⟨_, lib_part _ _ _ labels_ok (infix_right (infix_right (infix_left (infix_right (infix_right (self_infix _))))))⟩
+
+theorem lib_noDf : lib.all noDf = true := by decide +kernel
+
+theorem codes_noDf : (codes.all fun f ↦ f.code.all noDf) = true := by
+  unfold codes functions
+  simp only [List.all_append, Bool.and_true,
+{oks.replace("ok", "df")}]
+
+/-- **Each step of the host keeps the direction flag**: no directive of its program is `cld` or `std`. -/
+theorem host_dfKept : @DfKept host :=
+  dfKept_of_noDf host (show (placeProg codes callLabels ++ lib).all noDf = true from place_noDf codes_noDf lib_noDf)
+
 /-- **With room in the heap, this host's `malloc` and `calloc` do not fail**, and its `free` keeps the room. This is a
 fact of the bump allocator here. No theorem on the prover's code takes it. -/
 theorem host_rooms (B S : Nat) : @ProverAsm.Contract.Commit.Room.Rooms host (wrtR B) False S ∧
@@ -656,7 +702,8 @@ theorem host_fits {{B S : Nat}} (h : B ≤ S) : @RuntimeFits (@instLabelsOfHost 
 
 """
     return module("All", imports, doc, opens, body, [
-        "all_placed", "all_data", "host_linkOk", "locals_in", "host_scratch", "host_contracts", "host_rooms", "host_fits"])
+        "all_placed", "all_data", "host_linkOk", "locals_in", "host_scratch", "host_contracts", "host_getenv", "host_dfKept", "host_rooms",
+        "host_fits"])
 
 
 ENTRY = """/-- Each target of a jump table of Prove's image is one of these, or a label with no code. -/
@@ -668,7 +715,7 @@ theorem stubs_in : ∀ l ∈ stubLabels, l ∈ progLabels lib := fun l hl => by
     List.mem_filterMap.mpr ⟨Kraken.Directive.label l, List.mem_flatMap.mpr ⟨l, hl, List.mem_cons_self⟩, rfl⟩
   unfold lib
   simp only [progLabels_append, List.mem_append]
-  exact .inr (.inr h)
+  exact .inr (.inr (.inr h))
 
 /-- **The targets of the jump tables are near.** -/
 theorem jumps_near : ∀ j ∈ proveImageAll.jumps, ∀ l ∈ j.2, (@addrOf (@instLabelsOfHost host) l).toNat < 2 ^ 31 := by
@@ -690,7 +737,7 @@ theorem cxa_in : "__cxa_thread_atexit_impl" ∈ progLabels lib := by decide +ker
 
 /-- **The host has all addresses that the entry needs.** -/
 theorem host_facts : @EntryProve.HostFacts (@instLabelsOfHost host) slotOf (startOf cellsAt) :=
-  @EntryProve.HostFacts.mk (@instLabelsOfHost host) slotOf (startOf cellsAt) (fun _ hl => all_data hl) labels_len
+  @EntryProve.HostFacts.mk (@instLabelsOfHost host) slotOf (startOf cellsAt) (fun _ hl => prove_data hl) prove_few
     (fun l hl => ⟨all_cells (slots_in l hl).1, (slots_in l hl).2⟩) slots_total
     (fun c hc => ⟨all_cells (locals_in.1 c hc), locals_low c hc⟩) locals_in.2 jumps_near fun h => by
       have h1 := host_after cxa_in
@@ -825,6 +872,61 @@ end
 """
 
 
+def lists_text(rows, mods):
+    """`Lists.lean`: each function of the two lists of the statement is in the program."""
+    more = re.findall(r"ProverX64V3Clmul\.(\w+)\.(\w+)\.code", read(FILES / "FunctionsMore.lean"))
+    place = {(d, n): (name, k) for name, rs in mods for k, (_, n, d) in enumerate(rs)}
+    names = [name for name, _ in mods]
+    body = """/-- The functions of a list are placed, if their code is that of functions of the host. -/
+theorem placed_of {A : List (String × Program)} {B : List Fn} (h : A.map (·.2) = B.map (·.code))
+    (hB : ∀ f ∈ B, f ∈ functions) : ∀ f ∈ A, ∃ k, @NativeRustcX64.Placed host f.2 k := fun f hf => by
+  have h1 : f.2 ∈ B.map (·.code) := h ▸ List.mem_map.2 ⟨f, hf, rfl⟩
+  obtain ⟨g, hg, e⟩ := List.mem_map.1 h1
+  rw [← e]
+  exact all_placed (hB g hg)
+
+"""
+    for i, name in enumerate(names):
+        body += f"theorem in_{name} {{f : Fn}} (h : f ∈ Place.{name}.fns) : f ∈ functions := by\n  unfold functions\n"
+        after = len(names) - 1 - i
+        body += f"  iterate {after} refine List.mem_append_left _ ?_\n" if after else ""
+        body += f"  exact {'List.mem_append_right _ h' if i else 'h'}\n\n"
+    lists = re.findall(r"^def (\w+Fns) ", read(FILES / "Functions.lean"), re.M)
+    for x in lists:
+        d = x[0].upper() + x[1:-3]
+        parts = [name for name in names if re.fullmatch(rf"{d}\d+", name)]
+        need(parts, f"{x}: no module has its functions")
+        drop = [i for i, (_, n, _) in enumerate(r for r in rows if r[2] == d) if (d, n) in more]
+        body += f"/-- The functions of the modules `{d}<k>` that `{x}` has. -/\ndef of{d} : List Fn :=\n  "
+        body += "".join("List.eraseIdx (" for _ in drop) + ("\n    " if drop else "") + " ++\n    ".join(
+            " ++ ".join(f"Place.{p}.fns" for p in parts[i:i + 4]) for i in range(0, len(parts), 4))
+        body += "".join(f") {i}" for i in reversed(drop)) + "\n\n"
+        body += f"theorem {x}_placed : ∀ f ∈ {x}, ∃ k, @NativeRustcX64.Placed host f.2 k :=\n"
+        body += f"  placed_of (B := of{d}) rfl fun f h => by\n    unfold of{d} at h\n"
+        body += "".join("    replace h := List.mem_of_mem_eraseIdx h\n" for _ in drop)
+        for p in reversed(parts[1:]):
+            body += f"    rcases List.mem_append.1 h with h | h\n    on_goal 2 => exact in_{p} h\n"
+        body += f"    exact in_{parts[0]} h\n\n"
+    body += "/-- **Each function of the first list is in the program.** -/\ntheorem list_placed : @ListPlaced host := fun f h => by\n"
+    body += "  obtain ⟨l, hl, h⟩ := List.mem_flatten.1 h\n"
+    body += "  simp only [proverDirs, List.mem_cons, List.not_mem_nil, or_false] at hl\n  rcases hl with "
+    body += " | ".join(["rfl"] * len(lists)) + "\n" + "".join(f"  · exact {x}_placed f h\n" for x in lists)
+    body += "\n/-- **Each function of the second list is in the program.** -/\ntheorem more_placed : @MorePlaced host := by\n"
+    body += "  unfold MorePlaced proverFunctionsMore\n"
+    for d, n in more:
+        name, k = place[d, n]
+        body += f"  refine List.forall_mem_cons.2 ⟨all_placed (f := Place.{name}.f{n})\n    (in_{name} (List.mem_of_getElem?\n"
+        body += f"    (show Place.{name}.fns[{k}]? = some Place.{name}.f{n} from rfl))), ?_⟩\n"
+    body += "  exact fun _ h => absurd h List.not_mem_nil\n\n"
+    return module(
+        "Lists", ["ProverAsm.Witness.Place.All", "ProverAsm.Contract.Prove.LayoutPlaced"],
+        "# The two lists of the statement on the host of all pinned functions\n\n`list_placed`, `more_placed`: each "
+        "function of `proverFunctions` and of `proverFunctionsMore` is in the\nprogram. The lists and the modules of the host "
+        "have the order of `prover-names.txt`. Written by a script.",
+        "open NativeRustcX64 ProverAsm.Statement.X64 ProverAsm.Witness.SeqHost ProverAsm.Witness.Place.All\n"
+        "open ProverAsm.Contract.Prove.PlacedCode (ListPlaced MorePlaced)", body, ["list_placed", "more_placed"])
+
+
 def entry_text(mods, inside, tls, commit):
     """`Entry.lean`: the targets of the jump tables, the clauses at Prove's entry and between two calls, the premises of
     the commitment."""
@@ -897,7 +999,8 @@ functions that this host does not have. Written by a script.""",
         "open ProverAsm.Commit.X64.Keep (commitCode CommitCode TransformCall transformStack sinkStack)\n"
         "open ProverAsm.Statement.Commit.X64 (transformLabel claimOnceVtableLabel vtableCallMut)\n"
         "open ProverAsm.Witness.SeqHost ProverAsm.Witness.PlaceCells ProverAsm.Witness.LibHost "
-        "ProverAsm.Witness.Place.All",
+        "ProverAsm.Witness.Place.All\n"
+        "open ProverAsm.Witness.CallLabels",
         body, ["host_facts", "host_links", "prove_entry", "prove_warm", "commit_placed", "prove_commit", "prove_commit_call",
                "prove_cold"])
 
@@ -909,7 +1012,7 @@ GONE = [("Pool", "TopologyTopologyClosure0"), ("Pool", "ParallelPoolClosure0"), 
 STAND = """theorem gone_syms : gone.map (·.sym) = standLabels := rfl
 
 /-- What the host has after the library: rustc's `memcpy` and `memset`, and the labels with no code. -/
-def rest : Program := Common.Memcpy.code ++ (Common.Memset.code ++ stubs)
+def rest : Program := Common.Memcpy.code ++ (Common.Memset.code ++ (more ++ stubs))
 
 theorem lib_split : lib = libcOf libNames ++ rest := List.append_assoc _ _ _
 
@@ -920,7 +1023,7 @@ def codesS : List Fn := Place.Cells.fns ++ dropFns gone functions
 def libS : Program := standLib (some "OWN_TOPOLOGY") (some "OWN_ONCE") (some "OWN_POOL") rest
 
 /-- **The labels of the host are different**, as they are on the host with the pinned functions. -/
-theorem labelsS : LibHost.LibOk codesS proveLabels libS := by
+theorem labelsS : LibHost.LibOk codesS callLabels libS := by
   have h := labels_ok
   rw [lib_split] at h
   exact stand_ok (s := "OWN_DRAIN") h gone_in fun _ hl => gone_syms ▸ hl
@@ -931,7 +1034,7 @@ theorem codesS_size : bytes (joined codesS) ≤ PlaceHost.dataAt := drop_bytes (
 
 /-- The host with the stand-ins. -/
 @[instance_reducible]
-def hostS : Host := libHost codesS proveLabels libS codesS_size few_ok libS_size
+def hostS : Host := libHost codesS callLabels libS codesS_size few_ok libS_size
 
 /-- **Each pinned function but the three is placed.** -/
 theorem placedS {f : Fn} (hf : f ∈ functions) (hn : f.sym ∉ standLabels) :
@@ -961,7 +1064,7 @@ theorem stubsS : ∀ l ∈ stubLabels, l ∈ progLabels libS := fun l hl => by
     List.mem_filterMap.mpr ⟨Kraken.Directive.label l, List.mem_flatMap.mpr ⟨l, hl, List.mem_cons_self⟩, rfl⟩
   unfold libS standLib rest
   simp only [progLabels_append, List.mem_append]
-  exact .inr (.inr (.inr h))
+  exact .inr (.inr (.inr (.inr h)))
 
 theorem jumpsS : ∀ j ∈ proveImageAll.jumps, ∀ l ∈ j.2, (@addrOf (@instLabelsOfHost hostS) l).toNat < 2 ^ 31 := by
   intro j hj l hl
@@ -975,7 +1078,7 @@ theorem cxaS : "__cxa_thread_atexit_impl" ∈ progLabels libS := by decide +kern
 /-- **The host has all addresses that the states need.** -/
 theorem factsS : @EntryProve.HostFacts (@instLabelsOfHost hostS) slotOf (startOf cellsAt) :=
   @EntryProve.HostFacts.mk (@instLabelsOfHost hostS) slotOf (startOf cellsAt)
-    (fun _ hl => lib_data _ _ _ labelsS hl) labels_len
+    (fun _ hl => (lib_data _ _ _ labelsS (prove_mem hl)).trans (congrArg _ (idx_prove hl))) prove_few
     (fun l hl => ⟨cellsS (slots_in l hl).1, (slots_in l hl).2⟩) slots_total
     (fun c hc => ⟨cellsS (locals_in.1 c hc), locals_low c hc⟩) locals_in.2 jumpsS fun h => by
       have h1 := lib_after codesS_size few_ok libS_size labelsS cxaS
@@ -1156,7 +1259,8 @@ the pinned `drain`. Written by a script.""",
         "open ProverAsm.Statement.Commit.X64 (transformLabel claimOnceVtableLabel vtableCallMut)\n"
         "open ProverAsm.Witness.SeqHost ProverAsm.Witness.PlaceHost ProverAsm.Witness.PlaceCells "
         "ProverAsm.Witness.LibHost\n"
-        "open ProverAsm.Witness.ImageWindows ProverAsm.Witness.Place.All ProverAsm.Witness.Place.Entry",
+        "open ProverAsm.Witness.ImageWindows ProverAsm.Witness.Place.All ProverAsm.Witness.Place.Entry\n"
+        "open ProverAsm.Witness.CallLabels",
         body, ["labelsS", "factsS", "linksS", "commit_placedS", "stand_contracts", "prove_stand", "prove_stand_call",
                "prove_stand_transform"])
 
