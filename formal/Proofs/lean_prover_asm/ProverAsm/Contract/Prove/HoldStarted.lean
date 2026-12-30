@@ -818,48 +818,39 @@ theorem tables_written [Kraken.Labels] {i : Nat} (hi : i < 56) :
     InRegions (startWrites tb) (addrOf gPowTablesLabel + BitVec.ofNat 64 i) :=
   ⟨_, List.mem_cons_self, inRange_offset hi⟩
 
-/-- **`prove_to_cpu_prove_kept`, in a representation that `start`'s return selects**: `PR'`, with `G` of it and of the live blocks there. `G` holds at `cpu::prove`'s call also. So a fact
-of the blocks that `start` returned, which `PR` does not name, gets to that call. -/
-theorem prove_to_cpu_prove_in {Trace Block : Type} {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)}
-    {cell : BitVec 64} {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} (he : EntryHyp b x R)
-    {X : BitVec 64 → Prop} (hX : ExtraAt X tb b.σ₀ (frameSize + b.S) 1 R b.buf b.cap b.m0)
-    (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hh : HoleUnmapped b.m0.dmem)
-    (hr : ReadyCall b.σ₀ tb cell off M t b.m0.dmem) (hs : MemSafe proveImageAll b.σ₀ M)
-    (hm : ∀ p, M p → (b.m0.dmem.get? p).isSome)
-    (hcw : cell = tb + addrOf workerIdDtpoffLabel) (hR : ∀ p, R p → ¬ InHole p)
-    (hcall : ∀ q, HeldMem b.σ₀ (sharedMem tb M t) q → ¬ CallByte (frameSize + b.S) 1 R b.buf b.cap b.m0 q)
-    (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
-    (hstart : StartSpecK PR b.rt b.S (InRegions (startWrites tb)) tb)
-    (hpath : addrOf hrkPathError ≠ 0)
-    (hkeys : ∀ p, M p → ¬ InRange (keysCell tb) 24 p) (hRm : ∀ p, R p → (b.m0.dmem.get? p).isSome)
-    {G : ProgramRepr → List HeapBlock → Prop}
-    (hsw : ∀ σ1 m1 σ' d, StartPost PR x b.outp b.res σ1 m1 σ' d → LiveApart σ' d → ∃ PR', ProgramDropSpec PR' b.rt b.S ∧ G PR' σ'.live ∧
-      ∀ σ2 m2, StartPost PR x b.outp b.res σ2 m2 σ' d → StartPost PR' x b.outp b.res σ2 m2 σ' d)
-    (hstk : StackOffLive b.σ₀ (b.base - BitVec.ofNat 64 b.S) (b.S + frameSize + 8)) (hfree : FreeSpec b.rt b.S) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Kraken.label! cpuProveLabel ∧
-      ∃ PR' σ program bl, G PR' σ.live ∧ StartProgram x program ∧ CpuProvePreGot PR' b.rt b.S σ x program bl x.rho st.data ∧
-        SharedCall PR' tb cell off b.σ₀ b.m0 (sharedMem tb (withTables M st.data.dmem) t) b.S σ program bl st.data ∧
-        ProverAsm.Runtime.WordAt st.data.dmem (addrOf gPowTablesLabel + 48#64) 4 0 ∧ OffFrame b σ.live ∧
-        AtSlots b st.data ∧ ProgramApart bl st.data ∧ ExtraKept X b.m0.dmem b.S σ st.data) ∨ FinalK C b tb x st)
-      ⟨b.m0, Host.addrOf b.k⟩ := by
-  have he' := he.toEntryBase
-  have hla := he.rt.2.2.1
-  refine (entry_started he himg hp hstart hpath hh hr.random hstk fun q hq hx ↦
-    hcall q (.inl (.inl (.inl (hr.tablesMem q hq)))) (.inr (.inl hx))).bind fun st h ↦ ?_
-  rcases h with ⟨g, m1, hat, hk1, hA⟩ | h
-  swap
-  · exact .done _ (.inr (.inr h))
-  obtain ⟨q1, q2, q3, σ', hpost, hsp, hlv⟩ := hA.p
-  obtain ⟨PR', hdrop, hG, hin⟩ := hsw _ _ _ _ hsp hpost.1.2.2.1
-  have hA : At2 b.k b.m0 frameSize (outK b tb) NoH started (QLeaves PR' b tb x m1) g st (rtRel b.σ₀.own) :=
-    { hA with p := ⟨q1, q2, q3, σ', hpost, hin _ _ hsp, hlv⟩ }
-  obtain ⟨L, hL, hTL, hsp'⟩ := post_blocks (hin _ _ hsp) hlv
-  obtain ⟨d, d1, d2, d3⟩ := exists_mem (EntryObj b) (InRegions L) b.m0.dmem st.data.dmem
-  have Z : Restart b tb σ' L m1 st.data d := ⟨hat, hk1, hpost, hlv, hL, hTL, d1, d2, d3⟩
+/-- **The entry restarted at `start`'s return** `m`, with the runtime at `σ'`, in the memory `d` without the blocks `L` that the call made for its caller (`Restart`): the entry's
+hypotheses, the image, the ready state with the buffers of `TABLES` there, and that its shared memory is off the call's objects. `post`: `start`'s result, from any state without `L`. -/
+structure Restarted (PR : ProgramRepr) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off : Nat) (x : Input) (R M : BitVec 64 → Prop)
+    (t : Option ProverX64V3Clmul.Hints.GPowHdr) (σ' : RtState) (m1 m : MachineData) (L : List HeapBlock) (d : DataMem) : Prop where
+  at_ : Restart b tb σ' L m1 m d
+  post : ∀ (σ1 : RtState) (m2 : MachineData), (∀ c ∈ L, ∀ i < c.2, (m2.dmem.get? (c.1 + BitVec.ofNat 64 i)).isNone) → StartPost PR x b.outp b.res σ1 m2 σ' m.dmem
+  step : StartStep tb b.σ₀ (σ'.without L) b.m0.dmem d
+  tables : ∀ i < 56, d.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) = m.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i)
+  base : EntryBase (b.restart d (σ'.without L)) x R
+  image : CallImage proveImageAll (σ'.without L) tb off (frameSize + b.S) 1 R b.buf b.cap { b.m0 with dmem := d }
+  ready : ReadyCall (σ'.without L) tb cell off (withTables M d) t d
+  safe : MemSafe proveImageAll (σ'.without L) (withTables M d)
+  mapped : ∀ p, withTables M d p → (d.get? p).isSome
+  apart : ∀ q, HeldMem (σ'.without L) (sharedMem tb (withTables M d) t) q → ¬ CallByte (frameSize + b.S) 1 R b.buf b.cap b.m0 q
+  hole : HoleUnmapped d
+
+/-- **`Restarted` from what `start`'s call says.** The premises are those of `prove_to_cpu_prove_in`. -/
+theorem restarted {PR : ProgramRepr} {cell : BitVec 64} {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {σ' : RtState} {m1 m : MachineData}
+    (he' : EntryBase b x R) (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hh : HoleUnmapped b.m0.dmem)
+    (hr : ReadyCall b.σ₀ tb cell off M t b.m0.dmem) (hs : MemSafe proveImageAll b.σ₀ M) (hm : ∀ p, M p → (b.m0.dmem.get? p).isSome)
+    (hcw : cell = tb + addrOf workerIdDtpoffLabel) (hcall : ∀ q, HeldMem b.σ₀ (sharedMem tb M t) q → ¬ CallByte (frameSize + b.S) 1 R b.buf b.cap b.m0 q)
+    (hkeys : ∀ p, M p → ¬ InRange (keysCell tb) 24 p) (hRm : ∀ p, R p → (b.m0.dmem.get? p).isSome) (hla : LiveApart b.σ₀ b.m0.dmem)
+    (hat : AtStart b m1) (hk1 : KeptRel (rtRel b.σ₀.own) b.m0.dmem m1.dmem)
+    (hpost : RtPostW b.rt b.S b.σ₀ σ' (fun p ↦ InRange b.res 296 p ∨ InRange (at' b.outp 16) 16 p ∨ InRegions (startWrites tb) p) m1 m)
+    (hsp : StartPost PR x b.outp b.res b.σ₀ m1 σ' m.dmem) (hlv : StartLeaves b.S tb b.σ₀ σ' b.res m1 m) :
+    ∃ L d, Restarted PR b tb cell off x R M t σ' m1 m L d := by
+  obtain ⟨L, hL, hTL, hsp'⟩ := post_blocks hsp hlv
+  obtain ⟨d, d1, d2, d3⟩ := exists_mem (EntryObj b) (InRegions L) b.m0.dmem m.dmem
+  have Z : Restart b tb σ' L m1 m d := ⟨hat, hk1, hpost, hlv, hL, hTL, d1, d2, d3⟩
   have S := Z.step he' hla
   have hT56 : ∀ i < 56, d.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) =
-      st.data.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) := fun i hi ↦ Z.written himg (tables_written hi)
-  have hgb : gPowBlocks d = gPowBlocks st.data.dmem := gPowBlocks_same hT56
+      m.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) := fun i hi ↦ Z.written himg (tables_written hi)
+  have hgb : gPowBlocks d = gPowBlocks m.dmem := gPowBlocks_same hT56
   -- `TABLES`' word and buffers at the call are the entry's
   have hcallT : ∀ i < 56, m1.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) =
       b.m0.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) := fun i hi ↦ hat.same _ fun h ↦
@@ -869,8 +860,8 @@ theorem prove_to_cpu_prove_in {Trace Block : Type} {PR : ProgramRepr} {C : Calle
       ProverAsm.Runtime.WordAt m1.dmem (addrOf gPowTablesLabel + 48#64) 4 v := fun v hv ↦ hv.of_agree fun i hi ↦ by
     rw [show (48#64 : BitVec 64) = BitVec.ofNat 64 48 from rfl, ProverAsm.Runtime.add_ofNat_add]
     exact hcallT _ (by omega)
-  have hsameT : ∀ {ds : List (BitVec 64 × Nat)}, ProverX64V3Clmul.Shim.AgreeOn m1.dmem st.data.dmem
-      (ProgramNew.tablesRegion :: ds) → gPowBlocks st.data.dmem = gPowBlocks m1.dmem := fun h ↦
+  have hsameT : ∀ {ds : List (BitVec 64 × Nat)}, ProverX64V3Clmul.Shim.AgreeOn m1.dmem m.dmem
+      (ProgramNew.tablesRegion :: ds) → gPowBlocks m.dmem = gPowBlocks m1.dmem := fun h ↦
     gPowBlocks_same fun i hi ↦ h _ List.mem_cons_self i hi
   have hbuf : gPowBlocks d = gPowBlocks b.m0.dmem ∨ ∀ c ∈ gPowBlocks d, c ∉ b.σ₀.live := by
     rw [hgb, ← hgb1]
@@ -884,7 +875,7 @@ theorem prove_to_cpu_prove_in {Trace Block : Type} {PR : ProgramRepr} {C : Calle
   -- a byte of the entry's objects is in no buffer
   have hcm : ∀ q, CallByte (frameSize + b.S) 1 R b.buf b.cap b.m0 q → (b.m0.dmem.get? q).isSome ∧ ¬ b.σ₀.own q := by
     rintro q (hq | hq | hq | hq)
-    · exact ⟨hRm q hq, (he.areas q hq).2.2.2⟩
+    · exact ⟨hRm q hq, (he'.areas q hq).2.2.2⟩
     · exact obj_byte he' (.inr (.inl hq))
     · exact obj_byte he' (.inr (.inr (by rwa [Nat.one_mul] at hq)))
     · exact obj_byte he' (.inl (stack_call.mpr hq))
@@ -909,7 +900,7 @@ theorem prove_to_cpu_prove_in {Trace Block : Type} {PR : ProgramRepr} {C : Calle
   have hT1 : GPowTablesAt (σ'.without L) d := tables_live hT0 (fun _ h ↦ h) hbl
   have hrand : RandomStatics d := by
     have w : ∀ {l : Label × Nat}, (addrOf l.1, l.2) ∈ startWrites tb → ∀ i < l.2,
-        d.get? (addrOf l.1 + BitVec.ofNat 64 i) = st.data.dmem.get? (addrOf l.1 + BitVec.ofNat 64 i) := fun hl i hi ↦
+        d.get? (addrOf l.1 + BitVec.ofNat 64 i) = m.dmem.get? (addrOf l.1 + BitVec.ofNat 64 i) := fun hl i hi ↦
       Z.written himg ⟨_, hl, inRange_offset hi⟩
     have hw : ∀ r ∈ hrkWrites, r ∈ startWrites tb := fun _ h ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h)
     have e1 := w (l := (hrkAvail, 1)) (hw _ (by simp [hrkWrites, getrandomStatics, addrOf, hrkAvail]))
@@ -964,8 +955,45 @@ theorem prove_to_cpu_prove_in {Trace Block : Type} {PR : ProgramRepr} {C : Calle
         exact .inl (.inl (hr.tablesMem p h))
       · obtain ⟨c', hc', hy⟩ := h
         exact absurd hc0 (EntryImage.live_eq S.apart (hbl c' hc') hc hy hx' ▸ hn c' hc')
+  exact ⟨L, d, Z, hsp', S, hT56, he1, himg1, hr1, hs1, hm1, hcall1, (Z.hole he' hh).2⟩
+
+/-- **`prove_to_cpu_prove_kept`, in a representation that `start`'s return selects**: `PR'`, with `G` of it and of the live blocks there. `G` holds at `cpu::prove`'s call also. So a fact
+of the blocks that `start` returned, which `PR` does not name, gets to that call. -/
+theorem prove_to_cpu_prove_in {Trace Block : Type} {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)}
+    {cell : BitVec 64} {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} (he : EntryHyp b x R)
+    {X : BitVec 64 → Prop} (hX : ExtraAt X tb b.σ₀ (frameSize + b.S) 1 R b.buf b.cap b.m0)
+    (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hh : HoleUnmapped b.m0.dmem)
+    (hr : ReadyCall b.σ₀ tb cell off M t b.m0.dmem) (hs : MemSafe proveImageAll b.σ₀ M)
+    (hm : ∀ p, M p → (b.m0.dmem.get? p).isSome)
+    (hcw : cell = tb + addrOf workerIdDtpoffLabel) (hR : ∀ p, R p → ¬ InHole p)
+    (hcall : ∀ q, HeldMem b.σ₀ (sharedMem tb M t) q → ¬ CallByte (frameSize + b.S) 1 R b.buf b.cap b.m0 q)
+    (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
+    (hstart : StartSpecK PR b.rt b.S (InRegions (startWrites tb)) tb)
+    (hpath : addrOf hrkPathError ≠ 0)
+    (hkeys : ∀ p, M p → ¬ InRange (keysCell tb) 24 p) (hRm : ∀ p, R p → (b.m0.dmem.get? p).isSome)
+    {G : ProgramRepr → List HeapBlock → Prop}
+    (hsw : ∀ σ1 m1 σ' d, StartPost PR x b.outp b.res σ1 m1 σ' d → LiveApart σ' d → ∃ PR', ProgramDropSpec PR' b.rt b.S ∧ G PR' σ'.live ∧
+      ∀ σ2 m2, StartPost PR x b.outp b.res σ2 m2 σ' d → StartPost PR' x b.outp b.res σ2 m2 σ' d)
+    (hstk : StackOffLive b.σ₀ (b.base - BitVec.ofNat 64 b.S) (b.S + frameSize + 8)) (hfree : FreeSpec b.rt b.S) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Kraken.label! cpuProveLabel ∧
+      ∃ PR' σ program bl, G PR' σ.live ∧ StartProgram x program ∧ CpuProvePreGot PR' b.rt b.S σ x program bl x.rho st.data ∧
+        SharedCall PR' tb cell off b.σ₀ b.m0 (sharedMem tb (withTables M st.data.dmem) t) b.S σ program bl st.data ∧
+        ProverAsm.Runtime.WordAt st.data.dmem (addrOf gPowTablesLabel + 48#64) 4 0 ∧ OffFrame b σ.live ∧
+        AtSlots b st.data ∧ ProgramApart bl st.data ∧ ExtraKept X b.m0.dmem b.S σ st.data) ∨ FinalK C b tb x st)
+      ⟨b.m0, Host.addrOf b.k⟩ := by
+  have he' := he.toEntryBase
+  have hla := he.rt.2.2.1
+  refine (entry_started he himg hp hstart hpath hh hr.random hstk fun q hq hx ↦
+    hcall q (.inl (.inl (.inl (hr.tablesMem q hq)))) (.inr (.inl hx))).bind fun st h ↦ ?_
+  rcases h with ⟨g, m1, hat, hk1, hA⟩ | h
+  swap
+  · exact .done _ (.inr (.inr h))
+  obtain ⟨q1, q2, q3, σ', hpost, hsp, hlv⟩ := hA.p
+  obtain ⟨PR', hdrop, hG, hin⟩ := hsw _ _ _ _ hsp hpost.1.2.2.1
+  have hA : At2 b.k b.m0 frameSize (outK b tb) NoH started (QLeaves PR' b tb x m1) g st (rtRel b.σ₀.own) :=
+    { hA with p := ⟨q1, q2, q3, σ', hpost, hin _ _ hsp, hlv⟩ }
+  obtain ⟨L, d, Z, hsp', S, hT56, he1, himg1, hr1, hs1, hm1, hcall1, hh1⟩ := restarted he' himg hh hr hs hm hcw hcall hkeys hRm hla hat hk1 hpost (hin _ _ hsp) hlv
   -- the walk from the restarted entry
-  have hh1 := (Z.hole he' hh).2
   have hV := readyVocab_entry himg1 hr1 hs1 hm1 S.apart he1.got hcw
   have K0 : HoldEntry (b.restart d (σ'.without L)) _ R := sharedHold_entry himg1 hV hh1 he1 S.apart hR hcall1
   obtain ⟨hX1, hXs⟩ := hX.restart S
