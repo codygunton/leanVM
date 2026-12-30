@@ -22,7 +22,7 @@ stop. Or the call ends before `prove_execution`'s entry, in one of the other end
 `prove_to_packets` takes `execute_once`'s contract at each call, and that `execute_with` returns a run of the input's program (`RunsProg`). Here the contract is proved at the one call that the run
 reaches (`once_closed_in`), and `runsProg_of_serial` gives `RunsProg`.
 
-**Open**: at Prove's entry, the linked and loaded program (`LegalCall.image`, `ExecOnlyAt`, `ExecLink`, `ProveLink`, `LayoutSecs`, the placed code:
+**Open**: at Prove's entry, the linked and loaded program (`LegalCall.image`, `ExecOnlyAt`, `ExecLink`, `BuildRunLink`, `LayoutSecs`, the placed code:
 `ListPlaced`, `MorePlaced`, Prove and `prove_execution`) and, for a later call, that the memory `M` of the call before has no byte of `execOnly` (`hMx`); the library's contracts and the stacks; the contract of `start`;
 that `DBG_PROF` is not set; on the statement alone,
 that its executor halts (`hex`) and the facts on the replay (`ReplayFacts`, `ReplayParts`).
@@ -86,7 +86,7 @@ theorem prove_published
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     -- The linked file, and the executor's read-only objects at the entry.
-    (L : ProveLink) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
+    (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
     (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)

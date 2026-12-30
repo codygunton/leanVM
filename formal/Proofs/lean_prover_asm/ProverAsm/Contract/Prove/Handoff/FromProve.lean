@@ -65,7 +65,7 @@ theorem prove_to_packets
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     -- The linked file.
-    (L : ProveLink) (E : LayoutSecs szs secs sp sq sv)
+    (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library.
     (B : ProveLibrary b.rt b.S Sw So tb cell off)
     -- The state at the call, with the input.

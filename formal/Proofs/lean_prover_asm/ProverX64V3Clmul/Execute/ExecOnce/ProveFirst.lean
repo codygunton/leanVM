@@ -118,8 +118,8 @@ other ends of `PublishedEnd`. -/
 theorem prove_published_first
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
-    -- The linked file.
-    (L : ProveLink) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink)
+    -- The linked file. `hg`: the vtable of `TABLES`' `Once`.
+    (L : BuildRunLink) (hg : NoWrap (addrOf ProverAsm.Statement.Build.X64.gPowInitVtableLabel) 40) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
     (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
@@ -133,7 +133,7 @@ theorem prove_published_first
     Eventually (step1 Host.exe) (PublishedEnd C₀ b tb (tb + addrOf workerIdDtpoffLabel) off cd
       (callMem tb (OwnThread tb (tb + addrOf workerIdDtpoffLabel) off) none) x) ⟨b.m0, Host.addrOf b.k⟩ :=
   prove_published hl hm hp hcd L E hlk (execOnlyAt_first hI) B hge h1 h2 h3
-    (EntryImage.legalCall_first hp L.gPow (hI.mono proveAll_sub_entry) hP I) ((execOnlyAt_first hI).first_off proveImage_statics hI.loader.scratch) hv hρ hstart hex Rp hparts
+    (EntryImage.legalCall_first hp hg (hI.mono proveAll_sub_entry) hP I) ((execOnlyAt_first hI).first_off proveImage_statics hI.loader.scratch) hv hρ hstart hex Rp hparts
 
 end
 

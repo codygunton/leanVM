@@ -35,7 +35,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
 
 /-- **The published run from `prove_execution`'s entry `mx` to the build's start at 118 with its run to 2656 and 2658**, or to an end before 118. `at_` to `tables` are the fields of
 `PublishedEnd.build`. -/
-theorem packets_published_of_execute (K : RunCode cd) (L : ProveLink) (E : LayoutSecs szs secs sp sq sv) (B : ProveLibrary b.rt b.S Sw So tb cell off)
+theorem packets_published_of_execute (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (B : ProveLibrary b.rt b.S Sw So tb cell off)
     (hv : ProverAsm.Statement.ValidInput x) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m mx : MachineData}
     {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} {P : Nat}
     (at_ : AtProve b tb cell off Hm x σ program bl m) (serial : SerialRun x program m1 y es) (pages : y.1.pages ≤ P)

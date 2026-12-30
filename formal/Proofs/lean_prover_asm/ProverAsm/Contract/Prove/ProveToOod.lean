@@ -57,13 +57,17 @@ open LeanVM LeanVM.Prover LeanVM.Parameters
 
 /-! ## The premises -/
 
-/-- **The linked file's part** that `LinkOk` does not have: the read-only data that a pool's threads or the
-commitment's jobs read are apart (`BuildLink`, `CommitLink`), std's path error is not at the address `0`, and the
-vtables of the claims' and of `TABLES`' `Once` do not wrap around. -/
-structure ProveLink [Kraken.Labels] : Prop where
+/-- **The linked file's part for the run up to the end of the build**, that `LinkOk` does not have: the read-only data
+that the build and a pool's threads read are apart (`BuildLink`), and std's path error is not at the address `0`. -/
+structure BuildRunLink [Kraken.Labels] : Prop where
   build : BuildLink
-  commit : CommitLink
   path : addrOf hrkPathError ≠ 0
+
+/-- **The linked file's part for the run into the commitment**: `BuildRunLink`, the read-only data that the
+commitment's jobs read are apart (`CommitLink`), and the vtables of the claims' and of `TABLES`' `Once` do not wrap
+around. -/
+structure ProveLink [Kraken.Labels] : Prop extends BuildRunLink where
+  commit : CommitLink
   claim : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8)
   gPow : NoWrap (addrOf gPowInitVtableLabel) 40
 
