@@ -45,8 +45,7 @@ theorem open64_stops [Host] {k : Nat} (hp : NativeRustcX64.Placed openCode k) (m
   have hm : Match env sOpen m := match_ofMachine ⟨rfl, trivial⟩ ⟨by
     simp only [Sym.eval, Env.base_ofMachine_eq, List.getElem?_cons_zero, Option.map_some, Option.getD_some]
     show reg m .rdi = reg m .rdi + 12#64 + BitVec.ofInt 64 (-12)
-    generalize reg m .rdi = x
-    bv_decide, trivial⟩ trivial trivial trivial
+    rw [BitVec.add_assoc, show 12#64 + BitVec.ofInt 64 (-12) = 0#64 from by decide, BitVec.add_zero], trivial⟩ trivial trivial trivial
   refine exec_at (st := ⟨m, Host.addrOf k⟩) b0 e_op0 hwf (fun _ h ↦ nomatch h) rfl hm fun st1 _ hpc1 ↦ ?_
   have hl : env.load 0 0 1 = BitVec.ofNat 64 b.toNat := by
     have h : WordAt env.mem0 (env.base 0 + BitVec.ofNat 64 0) 1 b.toNat := by
