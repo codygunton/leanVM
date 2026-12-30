@@ -51,7 +51,7 @@ variable [Host] {rt : Runtime} {S : Nat}
 /-- **`segments::run`'s contract with its own stops inside its call**, in the run from `s0`: `JoinStop` becomes `SegStopIn`. `hA`: the other stops `J`
 are stops too. -/
 theorem segRunIn_tied {V : ExecVocab} {s0 : MachineState} {G J : MachineState → Prop} {B : BitVec 64 → Prop}
-    {D : Nat → WalkState GPow → RtState → Option Hints.GPowHdr → MachineData → (BitVec 64 → Prop) → List Region → Prop}
+    {D : Plan → Nat → WalkState GPow → RtState → Option Hints.GPowHdr → MachineData → (BitVec 64 → Prop) → List Region → Prop}
     (h : SegRunIn (fun st ↦ (JoinStop st ∨ J st) ∨ ¬ Runs Host.exe s0 st) V rt S B D) (hJ : ∀ st, J st → G st) (hA : ∀ st, J st → AtStop st) (hG : ∀ st, SegStopIn V rt S s0 st → G st) :
     SegRunIn (fun st ↦ G st ∨ ¬ Runs Host.exe s0 st) V rt S B D := fun R r H plan prog T s bl t m hm ↦ by
   by_cases hr : Runs Host.exe s0 ⟨m, Kraken.label! segRunLabel⟩
