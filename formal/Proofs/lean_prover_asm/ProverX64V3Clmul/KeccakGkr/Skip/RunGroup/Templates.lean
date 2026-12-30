@@ -13,9 +13,7 @@ public meta import ProverX64V3Clmul.KeccakGkr.Skip.XorEq
 - `T91 half`: the template at the cofactor loop. The prologue copies the group's packs to the frame (`spills`) and registers (`vecs91`), and writes a
   byte flag over the low half of the frame's word `3`;
 - `T92 half`: the template after the loop;
-- `Tend half`: the frame's words that the staging reads after the two passes. The block's words are the model's (`blockOk`);
-- `endOk half`: the two passes walked from `T92 half` to `b124`, and that the template they end at has the words of `Tend half` and passes `blockOk`.
-  One check does it all, so that the walks run once.
+- `Tend half`: the frame's words that the staging reads after the two passes. The block's words are the model's (`blockOk`).
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Skip
@@ -135,26 +133,6 @@ def Tend (half : Nat) : CutT where
   words := ⟨0, 8, 8, litW (64 * (half : Int) - 16)⟩ :: ⟨0, 24, 8, flagWord⟩ ::
     (kwOffs ++ ctrOffs ++ stackOffs).map fun o ↦ ⟨0, o, 8, .var (o / 8)⟩
   vregs := []
-
-/-- **The two passes end at `b124`**, at a template with the words of `Tend half` whose block is the model's. -/
-def endOk (half : Nat) : Bool :=
-  match chainRG (T92 half) b92Offset plan with
-  | some (T, i) => i == b124Offset && blockOk half T && (Tend half).words.all T.words.contains
-  | none => false
-
-end
-
-public section
-
-theorem endOk_spec {half : Nat} (h : endOk half = true) : ∃ T, chainRG (T92 half) b92Offset plan = some (T, b124Offset) ∧
-    blockOk half T = true ∧ ∀ w ∈ (Tend half).words, w ∈ T.words := by
-  unfold endOk at h
-  split at h
-  · next T i e =>
-    simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.elem_iff] at h
-    obtain ⟨⟨rfl, h1⟩, h2⟩ := h
-    exact ⟨T, e, h1, h2⟩
-  · cases h
 
 end
 
