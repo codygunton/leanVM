@@ -15,8 +15,9 @@ holds for it.
 - `runtime_withPool`: all of `RuntimeContracts` holds for it beside the pinned code, from the contract of `TOPOLOGY`'s
   setup alone.
 
-**What this shows, and what it does not.** The premises on the runtime can hold together beside the pinned code, for a
-call in a process that has a pool of two threads or more (a warm call). It is no witness for a first call, nor for a
+**What this shows, and what it does not.** It is conditional: IF the contract of `TOPOLOGY`'s setup holds at the stack
+`S`, the premises on the runtime hold together beside the pinned code, for a call in a process that has a pool of two
+threads or more (a warm call). It is no witness for a first call, nor for a
 process with one thread: both have no worker. It says nothing of a run that creates the pool. `drain` is run by one
 thread (`Pinned/Drain.lean`), so this may not supply `RuntimeContracts` to a theorem about the real process.
 -/

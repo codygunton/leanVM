@@ -11,7 +11,8 @@ import ProverAsm.Heavy
 process that has its pool (`pooled`): the state meets its invariant, because worker `1` exists, and
 `runtime_withPool` gives its contracts. So `warm_pre` is the whole `WarmPre`, from the contract of `TOPOLOGY`'s setup.
 
-**What this shows, and what it does not.** The premises of a second call can hold together: warm calls only. The
+**What this shows, and what it does not.** It is conditional: IF the contract of `TOPOLOGY`'s setup holds at the stack
+that `warm_pre` names, the premises of a second call hold together: warm calls only. No witness of it is supplied here. The
 contract of `POOL`'s setup is empty for this runtime, so this is no witness for a first call. It does not say that a run
 goes from a first entry to `mW`, nor that the second call returns: an end theorem says only that it returns with the
 right bytes or stops. The proof of `drain`'s contract here is for one thread, and in `mW` the pool has a second thread

@@ -7,13 +7,15 @@ public import ProverAsm.Witness.Place.Entry
 import ProverAsm.Heavy
 
 /-!
-# The premises of the end theorem on the code, the library and the input, together on one host
+# The premises of the end theorem on the code, the library and the input, on one host, under one condition
 
 `CodeSide` lists the premises of `prove_published_of_execute` that do not speak of the state at the call, and the facts
-of the host that a state needs (`HostFacts`, `ThreadFacts`, `CallWindows`). `code_side`: they hold together on the host
-of `Place/All.lean`, with one premise, the contract of `TOPOLOGY`'s setup.
+of the host that a state needs (`HostFacts`, `ThreadFacts`, `CallWindows`). `code_side` is conditional: IF the contract
+of `TOPOLOGY`'s setup holds at 64 bytes of stack, they hold on the host of `Place/All.lean`.
 
-**What this shows, and what it does not.** These premises do not exclude each other. It is one modeled host: the
+**What this does not show.** No witness of that condition at 64 bytes is supplied: `topologyInit_witness`
+(`Runtime/LibcWitness/Pinned/TopoStop.lean`) needs 1088. So it is open whether these premises can hold together at this
+budget. It is one modeled host: the
 library is not glibc, `drain` is run by one thread, and the contract of `POOL`'s setup is empty for this runtime. So it
 speaks of warm calls only, and not of a cold run. It gives no state at the call, it does not have the contract of the
 random keys that the end theorem also asks for, and it says nothing of a run that returns.
@@ -51,7 +53,8 @@ structure CodeSide [Host] (G C : Label → Nat) : Prop where
 
 attribute [local instance] Place.All.host
 
-/-- **They hold together on the host of all pinned functions**, from the contract of `TOPOLOGY`'s setup. -/
+/-- **Conditional**: if the contract of `TOPOLOGY`'s setup holds at 64 bytes of stack (`hT`), these premises hold on the
+host of all pinned functions. No witness of `hT` is supplied. -/
 theorem code_side (hT : TopologyInitSpec (wrt 64) 64 tbP) :
     CodeSide Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt) where
   list := Place.Lists.list_placed
