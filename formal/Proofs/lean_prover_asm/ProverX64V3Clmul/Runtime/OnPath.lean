@@ -12,7 +12,13 @@ import ProverAsm.Heavy
 - `Eventually.along`: a run from `a` that has come to `c` met `Q` on its way, or it meets `Q` from `c` on;
 - `Can b C a P`: each path from `b` through the states `C`, then `a`, goes on to a path with `P`, and `P` stays when more states are named on it. `P` speaks of the list of all named states.
   That `C` is a sublist of it (`C <+ L`) says that the path goes through the states `C` in this order;
+- `Steps a l st`: a run from `a` to `st` with **every** state of it in `l`; **`Can.steps`**: the path with all states of the run;
+- `LegRead`: what a chain says of the next state `q` that it names after the states `D`, where the set of the stops there is `Stop`. `namedLeg`: `q` is on the path `L` after `D`. `firstLeg`: also, of
+  the states that are after `D` on `L`, none before `q` is in `Stop`. **`first_or`**, `leg_first`: a chain with the first reading has the second, where a stop may stand in the place of the state;
 - `Can.next`: one more state, at which `Q` holds; `Can.and`: two facts on the same path; **`Can.path`**: the path.
+
+**Not said.** `firstLeg` is about the leg's own set of stops, not about a program address: that no earlier state was at the pc of a named state is not said, for our code or for a library's. A path
+has the states of the calling thread only.
 -/
 
 namespace ProverX64V3Clmul.DispKit
@@ -32,11 +38,90 @@ def Can [Host] (b : MachineState) (C : List MachineState) (a : MachineState) (P 
   ∀ l st, OnPath b l st → C ++ [a] <+ b :: l →
     Eventually (step1 Host.exe) (fun st' ↦ ∃ l', OnPath b l' st' ∧ b :: l <+ b :: l' ∧ ∀ L, b :: l' <+ L → P L) st
 
+/-- **A run from `a` to `st` with every state of it in `l`**: each state of `l` is one step after the state before it, or the same state named again. -/
+def Steps [Host] : MachineState → List MachineState → MachineState → Prop
+  | a, [], st => a = st
+  | a, q :: l, st => (a = q ∨ (∃ Q, step1 Host.exe a Q) ∧ StepTo Host.exe a q) ∧ Steps q l st
+
+/-- **What a chain on the path `L` says of the next state `q` that it names** after the states `D`, for the set `Stop` of the stops that may stand in its place. -/
+abbrev LegRead := List MachineState → (MachineState → Prop) → List MachineState → MachineState → Prop
+
+/-- It is on the path `L` after `D`. -/
+abbrev namedLeg : LegRead := fun L _ D q ↦ D ++ [q] <+ L
+
+/-- **It is on the path `L` after `D`, and no stop came first**: of the states before `q`, none that is after the states `D` is in `Stop`. So a stop `q` is the first one of its leg. -/
+def firstLeg : LegRead := fun L Stop D q ↦ ∃ u w, L = u ++ q :: w ∧ D <+ u ∧ ∀ s, D ++ [s] <+ u → ¬ Stop s
+
 end
 
 public section
 
+section
+variable {Stop X Y : MachineState → Prop} {L D : List MachineState} {q : MachineState}
+
+theorem firstLeg.named (h : firstLeg L Stop D q) : namedLeg L Stop D q := by
+  obtain ⟨u, w, rfl, h, -⟩ := h
+  exact h.append (List.singleton_sublist.2 List.mem_cons_self)
+
+/-- A stop after `D` has a first one. -/
+private theorem exists_first (h : D ++ [q] <+ L) (hq : Stop q) : ∃ q', firstLeg L Stop D q' ∧ Stop q' := by
+  induction L using List.reverseRecOn generalizing q with
+  | nil => simp at h
+  | append_singleton L x ih =>
+    by_cases hs : ∃ s, D ++ [s] <+ L ∧ Stop s
+    · obtain ⟨s, h1, h2⟩ := hs
+      obtain ⟨q', ⟨u, w, h3, h4, h5⟩, h6⟩ := ih h1 h2
+      exact ⟨q', ⟨u, w ++ [x], by rw [h3, List.append_assoc, List.cons_append], h4, h5⟩, h6⟩
+    · obtain ⟨l1, l2, e, h1, h2⟩ := List.sublist_append_iff.1 h
+      rcases List.sublist_singleton.1 h2 with rfl | rfl
+      · exact absurd ⟨q, by rwa [e, List.append_nil], hq⟩ hs
+      · obtain ⟨rfl, e⟩ := List.append_inj' e rfl
+        obtain rfl : q = x := by simpa using e
+        exact ⟨q, ⟨L, [], rfl, h1, fun s h1 h2 ↦ hs ⟨s, h1, h2⟩⟩, hq⟩
+
+/-- **Where a chain names `q` after `D`, a stop came first, or none did before `q`.** -/
+theorem first_or (h : D ++ [q] <+ L) : (∃ q', firstLeg L Stop D q' ∧ Stop q') ∨ firstLeg L Stop D q := by
+  obtain ⟨u, v, rfl, h1, h2⟩ := List.append_sublist_iff.1 h
+  obtain ⟨v1, w, rfl⟩ := List.append_of_mem (List.singleton_sublist.1 h2)
+  by_cases hs : ∃ s, D ++ [s] <+ u ++ v1 ∧ Stop s
+  · obtain ⟨s, h3, h4⟩ := hs
+    obtain ⟨q', ⟨u', w', h5, h6, h7⟩, h8⟩ := exists_first h3 h4
+    exact .inl ⟨q', ⟨u', w' ++ q :: w, by rw [← List.append_assoc, h5, List.append_assoc, List.cons_append], h6, h7⟩, h8⟩
+  · exact .inr ⟨u ++ v1, w, by rw [List.append_assoc], h1.trans (List.sublist_append_left _ _), fun s h1 h2 ↦ hs ⟨s, h1, h2⟩⟩
+
+/-- **A leg of a chain up to its first stop.** -/
+theorem leg_first (h : ∃ q, D ++ [q] <+ L ∧ (Stop q ∨ X q)) (hX : ∀ q, X q → Y q) : ∃ q, firstLeg L Stop D q ∧ (Stop q ∨ Y q) := by
+  obtain ⟨q, h1, h⟩ := h
+  exact (first_or h1).elim (fun ⟨q', h2, h3⟩ ↦ ⟨q', h2, .inl h3⟩) fun h2 ↦ ⟨q, h2, h.imp_right (hX q)⟩
+
+end
+
 variable [Host] {Q : MachineState → Prop} {a b c st : MachineState} {l C : List MachineState} {P P' : List MachineState → Prop}
+
+theorem Steps.append {l' : List MachineState} (h : Steps a l b) (h' : Steps b l' c) : Steps a (l ++ l') c := by
+  induction l generalizing a with
+  | nil => obtain rfl : a = b := h; exact h'
+  | cons q l ih => exact ⟨h.1, ih h.2⟩
+
+theorem Steps.onPath (h : Steps a l st) : OnPath a l st := by
+  induction l generalizing a with
+  | nil => obtain rfl : a = st := h; exact .refl _
+  | cons q l ih => exact ⟨h.1.elim (fun e ↦ e ▸ .refl _) fun h ↦ .step id h.1 h.2 (.refl _), ih h.2⟩
+
+/-- The states of a run, with its end named again. -/
+theorem runs_steps (h : Runs Host.exe a c) : ∃ l, Steps a (l ++ [c]) c := by
+  induction h with
+  | refl a => exact ⟨[], .inl rfl, rfl⟩
+  | step _ h2 h3 _ ih => exact ih.elim fun l h ↦ ⟨_ :: l, .inr ⟨h2, h3⟩, h⟩
+
+/-- **A path with all states of its run.** -/
+theorem OnPath.steps (h : OnPath a l st) : ∃ l', Steps a l' st ∧ l <+ l' := by
+  induction l generalizing a with
+  | nil => exact (runs_steps h).elim fun _ h ↦ ⟨_, h, List.nil_sublist _⟩
+  | cons q l ih =>
+    obtain ⟨l1, h1⟩ := runs_steps h.1
+    obtain ⟨l2, h2, h3⟩ := ih h.2
+    exact ⟨l1 ++ [q] ++ l2, h1.append h2, by simpa using (List.nil_sublist l1).append (h3.cons_cons q)⟩
 
 /-- **A run from `a` that has come to `c`** met `Q` on its way, or it meets `Q` from `c` on. -/
 theorem _root_.NativeRustcX64.Eventually.along (h : Eventually (step1 Host.exe) Q a) (hr : Runs Host.exe a c) :
@@ -129,11 +214,17 @@ theorem Can.next (h : Eventually (step1 Host.exe) Q a) (k : ∀ q, Q q → Runs 
 theorem Can.path (h : Can b [] b P) : Eventually (step1 Host.exe) (fun st ↦ ∃ l, OnPath b l st ∧ P (b :: l)) b :=
   (h [] b (.refl b) (.refl _)).mono fun _ ⟨l, k1, _, k3⟩ ↦ ⟨l, k1, k3 _ (.refl _)⟩
 
+/-- **The path with all states of the run**, from `b` on. -/
+theorem Can.steps (h : Can b [] b P) : Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps b l st ∧ P (b :: l)) b :=
+  (h [] b (.refl b) (.refl _)).mono fun _ ⟨_, k1, _, k3⟩ ↦ k1.steps.imp fun _ ⟨h1, h2⟩ ↦ ⟨h1, k3 _ (h2.cons_cons _)⟩
+
 end
 
 #guard_axioms NativeRustcX64.Eventually.along
 #guard_axioms Can.and
 #guard_axioms Can.next
 #guard_axioms Can.path
+#guard_axioms Can.steps
+#guard_axioms first_or
 
 end ProverX64V3Clmul.DispKit
