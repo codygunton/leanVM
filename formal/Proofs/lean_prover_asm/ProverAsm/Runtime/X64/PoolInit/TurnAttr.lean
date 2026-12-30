@@ -3,6 +3,7 @@ module
 public import ProverAsm.Runtime.X64.PoolInit.TurnAttrWalks
 public import ProverAsm.Runtime.X64.PoolInit.TurnFirst
 public import ProverAsm.Runtime.X64.PoolInit.CallGave
+public import ProverX64V3Clmul.Runtime.CallGate
 
 /-!
 # The new thread's attributes (x86-64)
@@ -14,7 +15,9 @@ power of two (`round_le`).
 
 `Given`: what the turn prepared for the thread; `AttrAt`: the turn between two calls of this stretch. `RefusedTwice`:
 the C library refused the rounded size too, and the code prints an error and aborts (a premise about pinned code).
-`RefusedTwiceBy`: the same, asked only where this run's second call of `pthread_attr_setstacksize` returned an error. In the same way `RefusalSiteBy` (`CallGave.lean`) is `RefusalSite` with the call behind the assertion.
+`RefusedTwiceBy`: the same, asked only where a possible run to the state made the second call of `pthread_attr_setstacksize` and it returned an error. In the same way `RefusalSiteBy` (`CallGave.lean`) is `RefusalSite` with the call behind the assertion.
+
+Each call that may fail is a gate (`CallGate`), so a stretch is used with what follows it: `to_create` takes the end from `pthread_create`'s call on (`hX`).
 -/
 
 namespace ProverAsm.Runtime.X64.PoolInit
@@ -22,7 +25,7 @@ namespace ProverAsm.Runtime.X64.PoolInit
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Runtime.Hrk
 open ProverAsm.Runtime.Topo ProverAsm.Runtime.Spawn
 open ProverX64V3Clmul.Pool.ParallelPoolClosure02
-open ProverX64V3Clmul.DispKit (eventually_runsBy)
+open ProverX64V3Clmul.DispKit (CallGate)
 
 @[expose] public section
 
@@ -90,22 +93,36 @@ def RefusedTwice : Prop :=
     AttrAt rt Sc σ c P tb off T m p wp i tbs t s f pk nm e l v x σ1 R st.data → StdVals 2 tb st.data.dmem →
     A.Init st.data.dmem (fb m + BitVec.ofNat 64 248) → Eventually (step1 Host.exe) E st
 
-/-- **`RefusedTwice` where the call that refused is known**: the run made the second call of `pthread_attr_setstacksize`, which returns to `482`, and it returned an error. -/
+/-- **`RefusedTwice` where the call that refused is known**: a possible run to the state makes the second call of `pthread_attr_setstacksize`, which returns to `482`, and it returns an error. -/
 def RefusedTwiceBy : Prop :=
   ∀ i tbs t s f pk nm e l v x σ1 R st, st.pc = Host.addrOf (k + 700) → rspOf st.data = fb m + 8#64 →
     AttrAt rt Sc σ c P tb off T m p wp i tbs t s f pk nm e l v x σ1 R st.data → StdVals 2 tb st.data.dmem →
     A.Init st.data.dmem (fb m + BitVec.ofNat 64 248) → CallRefused E "pthread_attr_setstacksize" (Host.addrOf (k + 482)) st →
     Eventually (step1 Host.exe) E st
 
-/-- **What this stretch takes**: the C library's calls (external), the image's facts, `RefusedTwiceBy` and `RefusalSiteBy`. -/
+/-- An error number in EAX. -/
+def RaxErr (m : MachineData) : Prop := (reg m .rax).setWidth 32 ≠ 0#32
+
+/-- **At directive `j`**, with a word below RSP for the call that follows. -/
+def SiteAt (j : Nat) (st : MachineState) : Prop := st.pc = Host.addrOf (k + j) ∧ 8 ≤ (rspOf st.data).toNat ∧ Mapped st.data.dmem (rspOf st.data - 8#64) 8
+
+/-- **At `700`**, where the rounded stack size was refused too, with the turn as it was. -/
+def TwiceAt (st : MachineState) : Prop :=
+  ∃ i tbs t s f pk nm e l v x σ1 R, st.pc = Host.addrOf (k + 700) ∧ rspOf st.data = fb m + 8#64 ∧
+    AttrAt rt Sc σ c P tb off T m p wp i tbs t s f pk nm e l v x σ1 R st.data ∧ StdVals 2 tb st.data.dmem ∧
+    A.Init st.data.dmem (fb m + BitVec.ofNat 64 248)
+
+/-- **What this stretch takes**: the C library's calls (external), the image's facts, and the gate of each call that may fail. -/
 structure AttrHyps : Prop where
   placed : NativeRustcX64.Placed code k
   libc : SpawnLibc rt A Sc
   slots : ∀ l ∈ ["pthread_attr_setstacksize", "dlsym", "sysconf", "pthread_create"], SlotRead Sc σ c P tb m l
   dlName : ReadOnly Sc σ c P tb m (addrOf minStackNameLabel, 23)
   dlBytes : BytesAt m.dmem (addrOf minStackNameLabel) minStackName
-  refused : RefusedTwiceBy k rt Sc σ c P tb off T m p wp A E
-  sites : ∀ j ∈ [646, 657, 694], RefusalSiteBy k E j
+  init : CallGate E "pthread_attr_init" (Host.addrOf (k + 443)) RaxErr (SiteAt k 646)
+  size : CallGate E "pthread_attr_setstacksize" (Host.addrOf (k + 469)) (fun m ↦ RaxErr m ∧ (reg m .rax).setWidth 32 ≠ 22#32) (SiteAt k 657)
+  again : CallGate E "pthread_attr_setstacksize" (Host.addrOf (k + 482)) RaxErr (TwiceAt k rt Sc σ c P tb off T m p wp A)
+  destroy : CallGate E "pthread_attr_destroy" (Host.addrOf (k + 496)) RaxErr (SiteAt k 694)
 
 end Hyps
 
@@ -324,9 +341,9 @@ theorem ask_size (H : AttrHyps k rt Sc σ c P tb off T m p wp A E) (h : ClosureP
     (hs : SpawnReady Sc σ c P tb m) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 461))
     (hr : rspOf st.data = fb m + 8#64) (hv : StdVals 2 tb st.data.dmem) (hI : A.Init st.data.dmem (fb m + BitVec.ofNat 64 248))
     (hv63 : v < 2 ^ 63) (hg : (reg st.data .rcx).toNat < 2 ^ 63)
-    (a : AttrAt rt Sc σ c P tb off T m p wp i tbs t s f pk nm e l v (BitVec.ofNat 64 (i + 1)) σ1 R st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ E st' ∨ ∃ n σ2 R',
-      AtCreate k rt Sc σ c P tb off T m p wp i tbs A t s f pk nm e l v n σ2 R' st') st := by
+    (a : AttrAt rt Sc σ c P tb off T m p wp i tbs t s f pk nm e l v (BitVec.ofNat 64 (i + 1)) σ1 R st.data)
+    (hX : ∀ st', (∃ n σ2 R', AtCreate k rt Sc σ c P tb off T m p wp i tbs A t s f pk nm e l v n σ2 R' st') → Eventually (step1 Host.exe) E st') :
+    Eventually (step1 Host.exe) E st := by
   have ro1 : ∀ {l' : Label}, SlotRead Sc σ c P tb m l' → ∀ r ∈ [(gotAddr l', 8)], ReadOnly Sc σ c P tb m r :=
     fun hsl r hr ↦ by rw [List.mem_singleton] at hr; subst hr; exact hsl.1
   have r1 : ∀ r, r ∉ [1] → r < 0 + 1 + 1 → r < 0 + 1 := fun r h1 h2 ↦ ro_one (n := 1) h1 h2
@@ -335,19 +352,18 @@ theorem ask_size (H : AttrHyps k rt Sc σ c P tb off T m p wp A E) (h : ClosureP
       rspOf st4.data = fb m + 8#64 → reg st4.data .r15 = fb m + BitVec.ofNat 64 248 → StdVals 2 tb st4.data.dmem →
       v ≤ n → A.Size st4.data.dmem (fb m + BitVec.ofNat 64 248) n →
       AttrAt rt Sc σ c P tb off T m p wp i tbs t s f pk nm e l v (BitVec.ofNat 64 (i + 1)) σ4 R4 st4.data →
-      Eventually (step1 Host.exe) (fun st' ↦ E st' ∨ ∃ n σ2 R',
-        AtCreate k rt Sc σ c P tb off T m p wp i tbs A t s f pk nm e l v n σ2 R' st') st4 :=
+      Eventually (step1 Host.exe) E st4 :=
     fun {st4 n σ4 R4} hpc4 hr4 h15 hv4 hn hsz4 a4 ↦ by
       have hsl := H.slots "pthread_create" (by simp)
-      refine (attr_walk (x' := BitVec.ofNat 64 (i + 1)) H.placed h hs hpc4 a4 tA10 (Us := [])
+      refine Eventually.bind (attr_walk (x' := BitVec.ofNat 64 (i + 1)) H.placed h hs hpc4 a4 tA10 (Us := [])
         (Rs := [(gotAddr "pthread_create", 8)])
         (env := { Env.ofMachine st4.data [(fb m, 744), (gotAddr "pthread_create", 8)] (fun _ ↦ 0)
           (Host.addrOf (k + 491)).toBitVec with roRegions := [1] }) rfl rfl (fun _ ↦ rfl) r1 nofun .nil (ro1 hsl)
         (slot_match hsl a4.turn hr4 ⟨h15, trivial⟩) (by
           intro lf hlf
           simp only [List.mem_singleton] at hlf
-          subst hlf; rfl) rfl tA10_ok (fun S hS r hr ↦ tA10_keep S hS r (List.mem_cons_of_mem _ hr))).mono
-        fun st5 ⟨lf, hlf, hh, ha, hb, hso⟩ ↦ .inr ⟨n, σ4, R4, ?_⟩
+          subst hlf; rfl) rfl tA10_ok (fun S hS r hr ↦ tA10_keep S hS r (List.mem_cons_of_mem _ hr)))
+        fun st5 ⟨lf, hlf, hh, ha, hb, hso⟩ ↦ hX _ ⟨n, σ4, R4, ?_⟩
       simp only [List.mem_singleton] at hlf
       subst hlf
       obtain ⟨g1, g2, g3, g4, g5, g6⟩ := tA10_regs
@@ -393,24 +409,22 @@ theorem ask_size (H : AttrHyps k rt Sc σ c P tb off T m p wp A E) (h : ClosureP
   obtain ⟨g1, g2, g3, g4, g5⟩ := tA6_regs
   have hsize : (maxS.eval env).toNat = max (reg st.data .rcx).toNat v :=
     (size_max env).trans (congrArg (max _) (toNat_ofNat_lt (by omega)))
-  by_cases hE1 : E st1
-  · exact .done _ (.inl hE1)
-  refine Eventually.bind (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (setsz hh.2.2.1 hh.2.2.2 ((hh.1.regs _ _ g1).trans (ptr0_eval env 0)) (hh.1.regs _ _ g2)
+  refine H.size hh.2.2.1 hh.2.2.2 (setsz hh.2.2.1 hh.2.2.2 ((hh.1.regs _ _ g1).trans (ptr0_eval env 0)) (hh.1.regs _ _ g2)
     (hh.1.regs _ _ g3) (vals_same hs hso (fun _ _ ↦ not_inBlks_nil) hv) (A.init_frame _ _ _ hI hb)
-    (ha ((hh.1.regs _ _ (tA6_keep _ (by simp) .r13 (by simp))).trans a.r13))))
-    fun st2 ⟨⟨hpc2, hr2, hsv2, hv2, hres2, σ2, R2, a2⟩, hrun2⟩ ↦ ?_
+    (ha ((hh.1.regs _ _ (tA6_keep _ (by simp) .r13 (by simp))).trans a.r13)))
+    fun st2 ⟨hpc2, hr2, hsv2, hv2, hres2, σ2, R2, a2⟩ ↦ .inr ⟨hpc2, hr2.trans (congrArg (· + 8#64) ((hh.1.regs _ _ g1).trans (ptr0_eval env 0)).symm), ?_⟩
   have h152 : reg st2.data .r15 = fb m + BitVec.ofNat 64 248 := (hsv2 .r15 rfl).trans (hh.1.regs _ _ g5)
   have hbp2 : reg st2.data .rbp = maxS.eval env := (hsv2 .rbp rfl).trans (hh.1.regs _ _ g4)
   -- its result
   have hsl' := H.slots "sysconf" (by simp)
-  refine Eventually.bind (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (attr_walk (x' := BitVec.ofNat 64 (i + 1)) H.placed h hs hpc2 a2 tA7
+  refine Eventually.bind (attr_walk (x' := BitVec.ofNat 64 (i + 1)) H.placed h hs hpc2 a2 tA7
     (env := { Env.ofMachine st2.data [(fb m, 744), (gotAddr "sysconf", 8)] (fun _ ↦ reg st2.data .rax)
       (Host.addrOf (k + 476)).toBitVec with roRegions := [1] }) (Us := []) (Rs := [(gotAddr "sysconf", 8)]) rfl rfl
     (fun _ ↦ rfl) r1 nofun .nil (ro1 hsl') (slot_match hsl' a2.turn hr2 ⟨rfl, trivial⟩) (by
       intro lf hlf
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
       rcases hlf with rfl | rfl | rfl <;> trivial) rfl tA7_ok
-      fun S hS r hr ↦ tA7_keep S hS r (List.mem_cons_of_mem _ hr))) fun st3 ⟨⟨lf, hlf, hh3, ha3, hb3, hso3⟩, hrun3⟩ ↦ ?_
+      fun S hS r hr ↦ tA7_keep S hS r (List.mem_cons_of_mem _ hr)) fun st3 ⟨lf, hlf, hh3, ha3, hb3, hso3⟩ ↦ ?_
   have hv3 := vals_same hs hso3 (fun _ _ ↦ not_inBlks_nil) hv2
   obtain ⟨⟨f1, f2⟩, f3, f4, f5, f6, f7⟩ := tA7_regs
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
@@ -420,6 +434,7 @@ theorem ask_size (H : AttrHyps k rt Sc σ c P tb off T m p wp A E) (h : ClosureP
       true := hh3.2.1.1
     rw [test32, decide_eq_true_eq] at hc
     have hsz2 := hres2.elim (·.2) fun h' ↦ absurd hc h'.1
+    refine .done _ (.inr ?_)
     exact create hh3.2.2 ((hh3.1.regs _ _ f1).trans (rsp8 rfl)) ((hh3.1.regs _ _ f2).trans h152) hv3
       (by rw [hsize]; exact Nat.le_max_right _ _) (A.size_frame _ _ _ _ hsz2 hb3)
       (ha3 ((hh3.1.regs _ _ (tA7_keep _ (by simp) .r13 (by simp))).trans a2.r13))
@@ -429,11 +444,10 @@ theorem ask_size (H : AttrHyps k rt Sc σ c P tb off T m p wp A E) (h : ClosureP
     have hc' : (!CmpOp.apply .eq .W32 (reg st2.data .rax) (BitVec.ofNat 64 22)) = true := hh3.2.1.1
     rw [test32, decide_eq_false_iff_not] at hc
     rw [test22, Bool.not_eq_true', decide_eq_false_iff_not] at hc'
-    exact (H.sites 657 (by simp) _ hh3.2.2 (site8 h.rtp ((hh3.1.regs _ _ f3).trans (rsp8 rfl))
-      (ha3 ((hh3.1.regs _ _ (tA7_keep _ (by simp) .r13 (by simp))).trans a2.r13)).turn.fr.off)
-      (.inr (.inl ⟨rfl, st1, hE1, hh.2.2.1, hh.2.2.2, st2, ⟨hpc2.trans hh.2.2.2.symm,
-        hr2.trans (congrArg (· + 8#64) ((hh.1.regs _ _ g1).trans (ptr0_eval env 0)).symm), hc, hc'⟩, hrun2, hrun3⟩))).mono fun _ h ↦ .inl h
+    exact .done _ (.inl ⟨⟨hc, hc'⟩, hh3.2.2, site8 h.rtp ((hh3.1.regs _ _ f3).trans (rsp8 rfl))
+      (ha3 ((hh3.1.regs _ _ (tA7_keep _ (by simp) .r13 (by simp))).trans a2.r13)).turn.fr.off⟩)
   · -- `EINVAL`: the page size
+    refine .done _ (.inr ?_)
     have hc : CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (reg st2.data .rax) (reg st2.data .rax)) (BitVec.ofNat 64 0) =
       false := hh3.2.1.2.1
     rw [test32, decide_eq_false_iff_not] at hc
@@ -460,26 +474,24 @@ theorem ask_size (H : AttrHyps k rt Sc σ c P tb off T m p wp A E) (h : ClosureP
     simp only [List.mem_singleton] at hlf
     subst hlf
     obtain ⟨e1, e2, e3, e4⟩ := tA8_regs
-    by_cases hE5 : E st5
-    · exact .done _ (.inl hE5)
-    refine Eventually.bind (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (setsz hh5.2.2.1 hh5.2.2.2 ((hh5.1.regs _ _ e1).trans (ptr0_eval env8 0)) (hh5.1.regs _ _ e2)
+    refine H.again hh5.2.2.1 hh5.2.2.2 (setsz hh5.2.2.1 hh5.2.2.2 ((hh5.1.regs _ _ e1).trans (ptr0_eval env8 0)) (hh5.1.regs _ _ e2)
       (hh5.1.regs _ _ e3) (vals_same hs hso5 (fun _ _ ↦ not_inBlks_nil) hv4) (A.init_frame _ _ _ hI4 hb5)
-      (ha5 ((hh5.1.regs _ _ (tA8_keep _ (by simp) .r13 (by simp))).trans a4.r13))))
-      fun st6 ⟨⟨hpc6, hr6, hsv6, hv6, hres6, σ6, R6, a6⟩, hrun6⟩ ↦ ?_
+      (ha5 ((hh5.1.regs _ _ (tA8_keep _ (by simp) .r13 (by simp))).trans a4.r13)))
+      fun st6 ⟨hpc6, hr6, hsv6, hv6, hres6, σ6, R6, a6⟩ ↦ .inr ⟨hpc6, hr6.trans (congrArg (· + 8#64) ((hh5.1.regs _ _ e1).trans (ptr0_eval env8 0)).symm), ?_⟩
     have h156 : reg st6.data .r15 = fb m + BitVec.ofNat 64 248 := (hsv6 .r15 rfl).trans (hh5.1.regs _ _ e4)
     have hround : (roundS.eval env8).toNat =
         ((reg st4.data .rax + maxS.eval env - 1#64) &&& -reg st4.data .rax).toNat := by
       show (BinOp.apply .and .W64 (BinOp.apply .sub .W64 (BinOp.apply .add .W64 (reg st4.data .rax) (maxS.eval env))
         (BitVec.ofNat 64 1)) (UnOp.apply .neg .W64 (reg st4.data .rax))).toNat = _
       simp only [BinOp.apply, UnOp.apply, low_W64, ext_W64]
-    refine Eventually.bind (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (attr_walk (x' := BitVec.ofNat 64 (i + 1)) H.placed h hs hpc6 a6 tA9
+    refine Eventually.bind (attr_walk (x' := BitVec.ofNat 64 (i + 1)) H.placed h hs hpc6 a6 tA9
       (env := Env.ofMachine st6.data [(fb m, 744)] (fun _ ↦ reg st6.data .rax) 0) (Us := []) (Rs := []) rfl rfl
       (fun _ ↦ rfl) (fun r _ h ↦ h) nofun .nil nofun
       (match_ofMachine ⟨rfl, trivial⟩ ⟨hr6.trans (rsp8 rfl).symm, rfl, trivial⟩ trivial trivial trivial) (by
         intro lf hlf
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
         rcases hlf with rfl | rfl <;> trivial) rfl tA9_ok
-        fun S hS r hr ↦ tA9_keep S hS r (List.mem_cons_of_mem _ hr))) fun st7 ⟨⟨lf, hlf, hh7, ha7, hb7, hso7⟩, hrun7⟩ ↦ ?_
+        fun S hS r hr ↦ tA9_keep S hS r (List.mem_cons_of_mem _ hr)) fun st7 ⟨lf, hlf, hh7, ha7, hb7, hso7⟩ ↦ ?_
     have hv7 := vals_same hs hso7 (fun _ _ ↦ not_inBlks_nil) hv6
     obtain ⟨d1, d2, d3⟩ := tA9_regs
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
@@ -489,14 +501,13 @@ theorem ask_size (H : AttrHyps k rt Sc σ c P tb off T m p wp A E) (h : ClosureP
         (BitVec.ofNat 64 0)) = true := hh7.2.1.1
       rw [test32, Bool.not_eq_true', decide_eq_false_iff_not] at hc
       have hI6 := hres6.elim (fun h' ↦ absurd h'.1 hc) (·.2)
-      exact (H.refused _ _ _ _ _ _ _ _ _ _ _ _ _ _ hh7.2.2 ((hh7.1.regs _ _ d1).trans (rsp8 rfl))
-        (ha7 ((hh7.1.regs _ _ (tA9_keep _ (by simp) .r13 (by simp))).trans a6.r13)) hv7
-        (A.init_frame _ _ _ hI6 hb7) ⟨st5, hE5, hh5.2.2.1, hh5.2.2.2, st6, ⟨hpc6.trans hh5.2.2.2.symm,
-          hr6.trans (congrArg (· + 8#64) ((hh5.1.regs _ _ e1).trans (ptr0_eval env8 0)).symm), hc⟩, hrun6, hrun7⟩).mono fun _ h ↦ .inl h
+      exact .done _ (.inl ⟨hc, _, _, _, _, _, _, _, _, _, _, _, _, _, hh7.2.2, (hh7.1.regs _ _ d1).trans (rsp8 rfl),
+        ha7 ((hh7.1.regs _ _ (tA9_keep _ (by simp) .r13 (by simp))).trans a6.r13), hv7, A.init_frame _ _ _ hI6 hb7⟩)
     · have hc : (!CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (reg st6.data .rax) (reg st6.data .rax))
         (BitVec.ofNat 64 0)) = false := hh7.2.1.1
       rw [test32, Bool.not_eq_false', decide_eq_true_eq] at hc
       have hsz6 := hres6.elim (·.2) fun h' ↦ absurd hc h'.1
+      refine .done _ (.inr ?_)
       exact create hh7.2.2 ((hh7.1.regs _ _ d2).trans (rsp8 rfl)) ((hh7.1.regs _ _ d3).trans h156) hv7
         (by
           rw [hround]
@@ -509,9 +520,9 @@ theorem call_min (H : AttrHyps k rt Sc σ c P tb off T m p wp A E) (h : ClosureP
     (hs : SpawnReady Sc σ c P tb m) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 453))
     (hr : rspOf st.data = fb m + 8#64) (hv : StdVals 2 tb st.data.dmem) (hI : A.Init st.data.dmem (fb m + BitVec.ofNat 64 248))
     (hv63 : v < 2 ^ 63) (hax : reg st.data .rax = addrOf minStackFnLabel) (h0 : reg st.data .rax ≠ 0)
-    (a : AttrAt rt Sc σ c P tb off T m p wp i tbs t s f pk nm e l v (BitVec.ofNat 64 (i + 1)) σ1 R st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ E st' ∨ ∃ n σ2 R',
-      AtCreate k rt Sc σ c P tb off T m p wp i tbs A t s f pk nm e l v n σ2 R' st') st := by
+    (a : AttrAt rt Sc σ c P tb off T m p wp i tbs t s f pk nm e l v (BitVec.ofNat 64 (i + 1)) σ1 R st.data)
+    (hX : ∀ st', (∃ n σ2 R', AtCreate k rt Sc σ c P tb off T m p wp i tbs A t s f pk nm e l v n σ2 R' st') → Eventually (step1 Host.exe) E st') :
+    Eventually (step1 Host.exe) E st := by
   refine Eventually.bind (attr_walk (x' := BitVec.ofNat 64 (i + 1)) H.placed h hs hpc a tA4
     (env := Env.ofMachine st.data [(fb m, 744)] (fun _ ↦ reg st.data .rax) (Host.addrOf (k + 456)).toBitVec) (Us := [])
     (Rs := []) rfl rfl (fun _ ↦ rfl) (fun r _ h ↦ h) nofun .nil nofun
@@ -547,19 +558,16 @@ theorem call_min (H : AttrHyps k rt Sc σ c P tb off T m p wp A E) (h : ClosureP
   exact ask_size H h hs hh3.2.2 ((hh3.1.regs _ _ tA5_regs.1).trans (rsp8 rfl))
     (vals_same hs hso3 (fun _ _ ↦ not_inBlks_nil) hv2) (A.init_frame _ _ _ hI2 hb3) hv63
     (by rw [show reg st3.data .rcx = reg st2.data .rax from hh3.1.regs _ _ tA5_regs.2]; exact hg63)
-    (ha3 ((hh3.1.regs _ _ (tA5_keep _ (by simp) .r13 (by simp))).trans a2.r13))
+    (ha3 ((hh3.1.regs _ _ (tA5_keep _ (by simp) .r13 (by simp))).trans a2.r13)) hX
 
-/-- **From `pthread_attr_init`'s call to `pthread_create`'s**, or a stop. -/
+/-- **From `pthread_attr_init`'s call**, with the end that `pthread_create`'s call has (`hX`). -/
 theorem to_create (H : AttrHyps k rt Sc σ c P tb off T m p wp A E) (h : ClosurePre rt Sc σ c P T m)
-    (hs : SpawnReady Sc σ c P tb m) {st : MachineState} (a : Prepared k rt Sc σ c P tb off T m p wp i tbs st) :
-    Eventually (step1 Host.exe) (fun st' ↦ E st' ∨ ∃ t s f pk nm e l n σ2 R',
-      AtCreate k rt Sc σ c P tb off T m p wp i tbs A t s f pk nm e l spawnDefaultStack n σ2 R' st') st := by
+    (hs : SpawnReady Sc σ c P tb m) {st : MachineState} (a : Prepared k rt Sc σ c P tb off T m p wp i tbs st)
+    (hX : ∀ st', (∃ t s f pk nm e l n σ2 R', AtCreate k rt Sc σ c P tb off T m p wp i tbs A t s f pk nm e l spawnDefaultStack n σ2 R' st') → Eventually (step1 Host.exe) E st') :
+    Eventually (step1 Host.exe) E st := by
   obtain ⟨σ1, R, t, nm, l, e, d0, s, f, pk, hth, hv0, b⟩ := a
-  have wrap : ∀ {st4 : MachineState}, Eventually (step1 Host.exe) (fun st' ↦ E st' ∨ ∃ n σ2 R',
-      AtCreate k rt Sc σ c P tb off T m p wp i tbs A t s f pk nm e l spawnDefaultStack n σ2 R' st') st4 →
-      Eventually (step1 Host.exe) (fun st' ↦ E st' ∨ ∃ t s f pk nm e l n σ2 R',
-        AtCreate k rt Sc σ c P tb off T m p wp i tbs A t s f pk nm e l spawnDefaultStack n σ2 R' st') st4 := fun h4 ↦ h4.mono fun _ h' ↦
-    h'.imp_right fun ⟨n, σ2, R', h'⟩ ↦ ⟨t, s, f, pk, nm, e, l, n, σ2, R', h'⟩
+  have hX' : ∀ st', (∃ n σ2 R', AtCreate k rt Sc σ c P tb off T m p wp i tbs A t s f pk nm e l spawnDefaultStack n σ2 R' st') → Eventually (step1 Host.exe) E st' :=
+    fun st' ⟨n, σ2, R', h'⟩ ↦ hX st' ⟨t, s, f, pk, nm, e, l, n, σ2, R', h'⟩
   have hv := hv0.keep fun q hq ↦ b.made.std q hq.std
   have rst : ∀ {o w y : Nat}, 8 ≤ o → o + w ≤ 48 → WordAt d0 (t + BitVec.ofNat 64 o) w y →
       WordAt st.data.dmem (t + BitVec.ofNat 64 o) w y := fun {o w y} h1 h2 hw ↦ hw.of_agree fun j hj ↦ b.made.rest _ (by
@@ -573,10 +581,8 @@ theorem to_create (H : AttrHyps k rt Sc σ c P tb off T m p wp A E) (h : Closure
       b.r12, b.r13, b.r14, b.rbx⟩
   -- `pthread_attr_init`
   have hfo := b.turn.frame_out h b.rsp (o := 248) (n := 56) (by decide) (by decide) (by decide)
-  by_cases hE0 : E st
-  · exact .done _ (.inl hE0)
-  refine Eventually.bind (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (Spec.apply (H.libc.attrInit σ1) b.pc ⟨(b.turn.entry (take := []) h hs b.rsp).1, by
-    rw [b.rdi]; exact hfo.1, by rw [b.rdi]; exact hfo.2, by rw [b.rdi]; exact fb_al h (by decide) (by decide)⟩)) fun st1 ⟨⟨hpc1, hr1, ho, hinit⟩, hrun1⟩ ↦ ?_
+  refine H.init b.pc b.ret (Spec.apply (H.libc.attrInit σ1) b.pc ⟨(b.turn.entry (take := []) h hs b.rsp).1, by
+    rw [b.rdi]; exact hfo.1, by rw [b.rdi]; exact hfo.2, by rw [b.rdi]; exact fb_al h (by decide) (by decide)⟩) fun st1 ⟨hpc1, hr1, ho, hinit⟩ ↦ .inr ⟨hpc1.trans b.ret, hr1, ?_⟩
   rw [b.rdi] at ho hinit
   obtain ⟨σ2, R2, a1, hv1, hsv1, -⟩ := a0.call h hs hv b.rsp ho fun _ hq ↦ hq
   have hbp1 : reg st1.data .rbp = BitVec.ofNat 64 (i + 1) := (hsv1 .rbp rfl).trans b.rbp
@@ -592,12 +598,12 @@ theorem to_create (H : AttrHyps k rt Sc σ c P tb off T m p wp A E) (h : Closure
     have hb : Match env1 (init [744, 8] [(.rsp, .ptr 0 8), (.rax, .var 0)] [(minStackDlsymLabel, 1)]) st1.data :=
       match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hsp1.trans (rsp8 rfl).symm, rfl, trivial⟩ ⟨rfl, trivial⟩ trivial trivial
     exact hb.withKnownBytes (known_word (x := g.toNat) (wz hg) (by decide) (ofNat_toNat64 g).symm)
-  refine Eventually.bind (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (attr_walk (x' := BitVec.ofNat 64 (i + 1)) H.placed h hs (hpc1.trans b.ret) a1 tA1 (env := env1)
+  refine Eventually.bind (attr_walk (x' := BitVec.ofNat 64 (i + 1)) H.placed h hs (hpc1.trans b.ret) a1 tA1 (env := env1)
     (Us := [(addrOf minStackDlsymLabel, 8)]) (Rs := []) rfl rfl (fun _ ↦ rfl) (fun r _ h ↦ h) hUd
     (List.pairwise_singleton _ _) nofun hm1 (by
       intro lf hlf
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
-      rcases hlf with rfl | rfl | rfl | rfl <;> trivial) rfl tA1_ok tA1_keep)) fun st2 ⟨⟨lf, hlf, hh, ha, hb, hso⟩, hrun2⟩ ↦ ?_
+      rcases hlf with rfl | rfl | rfl | rfl <;> trivial) rfl tA1_ok tA1_keep) fun st2 ⟨lf, hlf, hh, ha, hb, hso⟩ ↦ ?_
   have hdl : ∀ S ∈ [tA1.S0, tA1.S1, tA1.S2, tA1.S2], Match env1 S st2.data → StdVals 2 tb st2.data.dmem := fun S hS hm2 ↦
     vals_dlsym hs hso hv1 ⟨g, by
       have := word_kept hm2 (r := 1) (o := 0) (n := 8) rfl (by decide) (tA1_dl S hS) (wz hg)
@@ -612,17 +618,19 @@ theorem to_create (H : AttrHyps k rt Sc σ c P tb off T m p wp A E) (h : Closure
   · -- `pthread_attr_init` failed
     have hc : (!CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (reg st1.data .rax) (reg st1.data .rax)) (BitVec.ofNat 64 0)) = true := hh.2.1.1
     rw [test32, Bool.not_eq_true', decide_eq_false_iff_not] at hc
-    exact (H.sites 646 (by simp) _ hh.2.2 (site8 h.rtp
+    exact .done _ (.inl ⟨hc, hh.2.2, site8 h.rtp
       ((hh.1.regs _ _ tA1_regs.1).trans (rsp8 rfl)) fun q ho hq ↦ hh.1.kept_ro
         (a1.turn.wfs h hs (env := env1) (Us := [(addrOf minStackDlsymLabel, 8)]) (Rs := []) rfl rfl (fun r _ h ↦ h)
           (fun b hb ↦ ⟨.inr (hUd b hb).1, (hUd b hb).2⟩) (List.pairwise_singleton _ _) nofun) q
-          (a1.turn.fr.off q ho hq)) (.inl ⟨rfl, st, hE0, b.pc, b.ret, st1, ⟨hpc1, hr1, hc⟩, hrun1, hrun2⟩)).mono fun _ h ↦ .inl h
+          (a1.turn.fr.off q ho hq)⟩)
   · -- no function: `16384`
+    refine .done _ (.inr ?_)
     obtain ⟨g13, gsp⟩ := tA1_r13 tA1.S1 (by simp)
-    exact wrap (ask_size H h hs hh.2.2 ((hh.1.regs _ _ gsp).trans (rsp8 rfl)) (hdl _ (by simp) hh.1) (hI hh.2.1.2.1) (by decide)
+    exact ask_size H h hs hh.2.2 ((hh.1.regs _ _ gsp).trans (rsp8 rfl)) (hdl _ (by simp) hh.1) (hI hh.2.1.2.1) (by decide)
       (by rw [show reg st2.data .rcx = BitVec.ofNat 64 16384 from hh.1.regs _ _ tA1_regs.2.1]; decide)
-      (ha ((hh.1.regs _ _ g13).trans hbp1)))
+      (ha ((hh.1.regs _ _ g13).trans hbp1)) hX'
   · -- not asked yet: `dlsym`
+    refine .done _ (.inr ?_)
     obtain ⟨g13, gsp⟩ := tA1_r13 tA1.S2 (by simp)
     have a2 := ha ((hh.1.regs _ _ g13).trans hbp1)
     have hv2 := hdl _ (by simp) hh.1
@@ -674,23 +682,24 @@ theorem to_create (H : AttrHyps k rt Sc σ c P tb off T m p wp A E) (h : Closure
         (BitVec.ofNat 64 0)) = true := hh5.2.1.1
       rw [test64, Bool.not_eq_true', decide_eq_false_iff_not] at hc
       have hax5 : reg st5.data .rax = reg st4.data .rax := hh5.1.regs _ _ j2
-      exact wrap (call_min H h hs hh5.2.2 ((hh5.1.regs _ _ j1).trans (rsp8 rfl)) (hv5 _ (by simp) hh5.1)
+      exact call_min H h hs hh5.2.2 ((hh5.1.regs _ _ j1).trans (rsp8 rfl)) (hv5 _ (by simp) hh5.1)
         (A.init_frame _ _ _ hI4 hb5) (by decide) (hax5.trans (hax4.resolve_left hc)) (by rw [hax5]; exact hc)
-        (ha5 ((hh5.1.regs _ _ (tA3_keep _ (by simp) .r13 (by simp))).trans a4.r13)))
-    · exact wrap (ask_size H h hs hh5.2.2 ((hh5.1.regs _ _ j3).trans (rsp8 rfl)) (hv5 _ (by simp) hh5.1)
+        (ha5 ((hh5.1.regs _ _ (tA3_keep _ (by simp) .r13 (by simp))).trans a4.r13)) hX'
+    · exact ask_size H h hs hh5.2.2 ((hh5.1.regs _ _ j3).trans (rsp8 rfl)) (hv5 _ (by simp) hh5.1)
         (A.init_frame _ _ _ hI4 hb5) (by decide)
         (by rw [show reg st5.data .rcx = BitVec.ofNat 64 16384 from hh5.1.regs _ _ j4]; decide)
-        (ha5 ((hh5.1.regs _ _ (tA3_keep _ (by simp) .r13 (by simp))).trans a4.r13)))
+        (ha5 ((hh5.1.regs _ _ (tA3_keep _ (by simp) .r13 (by simp))).trans a4.r13)) hX'
   · -- found at an earlier spawn
+    refine .done _ (.inr ?_)
     obtain ⟨g13, gsp⟩ := tA1_r13 tA1.S2 (by simp)
     have h1 : CmpOp.apply .eq .W64 g (BitVec.ofNat 64 1) = false := hh.2.1.1
     have h0 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 g g) (BitVec.ofNat 64 0) = false := hh.2.1.2.1
     rw [eq_apply, beq_eq_false_iff_ne] at h1
     rw [test64, decide_eq_false_iff_not] at h0
     have hax2 : reg st2.data .rax = g := hh.1.regs _ _ tA1_regs.2.2
-    exact wrap (call_min H h hs hh.2.2 ((hh.1.regs _ _ gsp).trans (rsp8 rfl)) (hdl _ (by simp) hh.1) (hI hh.2.1.2.2.1) (by decide)
+    exact call_min H h hs hh.2.2 ((hh.1.regs _ _ gsp).trans (rsp8 rfl)) (hdl _ (by simp) hh.1) (hI hh.2.1.2.2.1) (by decide)
       (hax2.trans ((hgc.resolve_left h0).resolve_left h1)) (by rw [hax2]; exact h0)
-      (ha ((hh.1.regs _ _ g13).trans hbp1)))
+      (ha ((hh.1.regs _ _ g13).trans hbp1)) hX'
 
 end Turn
 

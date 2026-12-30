@@ -15,7 +15,7 @@ import ProverAsm.Heavy
 - **`prove_run_known`**: with `KnownEnd` for `E`, from the premises of `poolInitIn_known`. So a stop inside the setup is a failed allocation, a refused thread or an assertion on a thread's attributes, where
   for each refusal a possible run from the entry to the stop makes the call and it returns an error, the used up thread ids with std's counter at its last value, or an end of a new thread's start (`W`).
 
-It is not said that this run made the call. A stop inside `TOPOLOGY`'s setup can still be any stop entry.
+It is not said that this run made the call. For a given execution `poolInit_along` (`PoolTrace.lean`) says it, from the setup's own call on. A stop inside `TOPOLOGY`'s setup can still be any stop entry.
 
 **Open**: the premises of `poolInitIn_known`, above all `FewThreads` and the contract of a new thread's start (`SpawnExternal`). No theorem gives them for a process.
 -/

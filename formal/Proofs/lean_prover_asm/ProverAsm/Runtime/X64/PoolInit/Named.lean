@@ -6,6 +6,7 @@ public import Bridge.ProverX64V3Clmul.Code.Isa.OnceCall
 public import ProverX64V3Clmul.Runtime.DispKit.InitInvDef
 import ProverAsm.Runtime.Mono
 import ProverAsm.Runtime.X64.OnceCall
+import ProverAsm.Runtime.X64.OnceRuns
 
 /-!
 # The pool's setup with named ends (x86-64)
@@ -71,6 +72,19 @@ theorem onceCallOr_of_placed {S : Nat} (hp : NativeRustcX64.Placed ProverX64V3Cl
   obtain ⟨m1, m2, w, hcb, hsr, ⟨hret, hQ⟩, hk, hw, hs⟩ := hw3 h3
   obtain rfl : w = 0 := hsr.2.2.2.1.2.symm.trans (OnceWalk.state_kept hcb hret).2
   exact ⟨m1, m2, hcb.1, hret, hQ, hk, hw, hs⟩
+
+/-- **The pinned `Once::call` with what follows its closure and itself.** -/
+theorem onceCallThen_of_placed {S : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code k1) : OnceCallThen rt S E := by
+  intro σ f Q m hpre hcl hX
+  refine OnceWalk.onceCallCont_spec hp E σ f m hpre (fun v h1 h2 ⟨hsv, hdf, hw3, hw0, hhk⟩ ↦ hX v ⟨h1, h2, hsv, hdf, fun h ↦ ?_, hw0, hhk⟩) fun m1 hcb hback ↦
+    hcl m1 hcb.1 fun st ⟨h1, h2, hret, hQ⟩ ↦ hback st h1 h2 ⟨0, hret.1, hret.2.1, fun p hp ↦ hret.2.2.1 p (hp.imp_left (·.1)), OnceWalk.state_kept hcb hret, hret.2.2.2⟩ E
+      fun v g1 g2 ⟨hsv, hdf, hw3, hw0, hhk⟩ ↦ hX v ⟨g1, g2, hsv, hdf, fun h ↦ ?_, hw0, hhk⟩
+  · obtain ⟨_, _, _, -, -, h, -⟩ := hw3 h
+    exact h.elim
+  · obtain ⟨a, c, w, hcb', hsr, ⟨ha, hc⟩, hk, hw, hs⟩ := hw3 h
+    subst ha hc
+    obtain rfl : w = 0 := hsr.2.2.2.1.2.symm.trans (OnceWalk.state_kept hcb' hret).2
+    exact ⟨_, _, hcb'.1, hret, hQ, hk, hw, hs⟩
 
 /-- **The setup at `T` threads, its ends in any `E`** with a failed allocation, a refusal, an end of a worker's start, and the
 capacity overflow if `T` is that large. -/
