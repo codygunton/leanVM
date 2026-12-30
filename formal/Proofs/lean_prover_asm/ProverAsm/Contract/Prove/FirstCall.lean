@@ -316,14 +316,17 @@ theorem input_words {d : DataMem} {a : BitVec 64} (h : InputAt R d a x) :
   · rw [hlen _ _ rfl]
     exact hi
 
-/-- **`EntryHyp` at the first call**, from the loaded image, the placed code and the caller's part. -/
-theorem entryHyp_first (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
-    (h : LoadedImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0)
+/-- **`EntryHyp` at a call**, first or later, from the image, the placed code and the caller's part. `ht`: `TABLES`,
+built or not. `hb`: its buffers are live blocks, and none of their bytes is one of the call's objects. -/
+theorem entryHyp_of_image (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
+    (h : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0)
+    (ht : GPowTablesAt b.σ₀ b.m0.dmem)
+    (hb : ∀ r ∈ gPowBlocks b.m0.dmem, r ∈ b.σ₀.live ∧
+      ∀ q, InRange r.1 r.2 q → ¬ CallByte (frameSize + b.S) 1 R b.buf b.cap b.m0 q)
     (hn : NoWrap (addrOf gPowInitVtableLabel) 40) (I : ProveInput b x R) :
     EntryHyp b x (InMem R b.m0.dmem) := by
   have hrt := I.rt
   obtain ⟨hst, hinv, hla, hown, hgs, hgo⟩ := I.rt
-  have hc := h.callImage
   have hjt := jumpTable_file h.link h.file hp
   obtain ⟨hnwI, hinR⟩ := input_words I.input
   have hS : b.S ≤ frameSize + b.S := Nat.le_add_left _ _
@@ -370,7 +373,7 @@ theorem entryHyp_first (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.cod
   have m4 : (b.jt, 20) ∈ b.objs := by simp [ProverX64V3Clmul.Shim.Ctx.objs]
   have got1 : ∀ {a : BitVec 64} {n : Nat}, (∀ q, InRange a n q → GotApart q 1) → GotApart a n := fun hq l hl i hi hx ↦
     hq _ hx l hl i hi (by unfold InRange; simp)
-  have hcont := staticsContent_file h.link h.file (tables_cold h proveImageAll_statics) hn
+  have hcont := staticsContent_file h.link h.file ht hn
   have hreg : ∀ r ∈ StartK.staticRegions, r ∈ proveImageAll.fixed ++ proveImageAll.writable := fun r hr ↦ by
     rcases staticRegions_image hr with hr | rfl
     · exact List.mem_append_left _ hr
@@ -466,26 +469,39 @@ theorem entryHyp_first (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.cod
       · have := staticsContent_same hcont fun r hr ↦ e r (List.mem_append_right _ hr)
         exact ⟨this.1, this.2.1, this.2.2.1, this.2.2.2.1, this.2.2.2.2.1, this.2.2.2.2.2.1, this.2.2.2.2.2.2.1,
           this.2.2.2.2.2.2.2.2⟩
-      · have hr' : r ∈ proveImageAll.fixed ++ proveImageAll.writable := by
+      · obtain ⟨h1, h2, h3⟩ : NoWrap r.1 r.2 ∧ GotApart r.1 r.2 ∧
+            ∀ q, InRange r.1 r.2 q → ¬ CallByte (frameSize + b.S) 1 R b.buf b.cap b.m0 q := by
+          have st : ∀ r ∈ StartK.staticRegions, NoWrap r.1 r.2 ∧ GotApart r.1 r.2 ∧
+              ∀ q, InRange r.1 r.2 q → ¬ CallByte (frameSize + b.S) 1 R b.buf b.cap b.m0 q := fun r hr ↦
+            ⟨h.link.noWrap r (hreg r hr), h.link.got r (hreg r hr), fun q hq ↦ ((h.held.held r (hreg r hr)).2 q hq).2.2⟩
           rcases List.mem_append.mp hr with hr | hr
-          · exact hreg r (statics_sub r hr)
+          · exact st r (statics_sub r hr)
           · rcases List.mem_append.mp hr with hr | hr
-            · exact hreg r hr
-            · have hne : ¬ wordOf b.m0.dmem (addrOf gPowTablesLabel + BitVec.ofNat 64 48) 4 = 0 := by
-                rw [(tables_word h proveImageAll_statics).2]
-                decide
-              rw [gPowBlocks_none hne] at hr
-              exact absurd hr List.not_mem_nil
-        refine ⟨h.link.noWrap r hr', h.link.got r hr', fun i hi ↦ ?_⟩
-        have hin := ProverAsm.Runtime.inRange_add (a := r.1) hi
-        obtain ⟨-, -, h3, h4, h5⟩ := img r hr' _ hin
-        refine ⟨fun hx ↦ h5 (hstack.mpr hx), fun o ho ↦ ?_⟩
+            · exact st r hr
+            · obtain ⟨hl, ho⟩ := hb r hr
+              exact ⟨(hla.2.2 r hl).2.1, hgs.2.1 r hl, ho⟩
+        refine ⟨h1, h2, fun i hi ↦ ?_⟩
+        have hc := h3 _ (ProverAsm.Runtime.inRange_add (a := r.1) hi)
+        refine ⟨fun hx ↦ hc (.inr (.inr (.inr (hstack.mpr hx)))), fun o ho ↦ ?_⟩
         simp only [ProverX64V3Clmul.Shim.Ctx.written, List.mem_cons, List.not_mem_nil, or_false] at ho
         rcases ho with rfl | rfl | rfl
-        · exact fun hx ↦ h5 (hstack.mpr hx)
-        · exact h3
-        · exact h4
+        · exact fun hx ↦ hc (.inr (.inr (.inr (hstack.mpr hx))))
+        · exact fun hx ↦ hc (.inr (.inl hx))
+        · exact fun hx ↦ hc (.inr (.inr (.inl (by rwa [Nat.one_mul]))))
       · exact (img r (hreg r (statics_sub r hr)) _ (ProverAsm.Runtime.inRange_add hi)).1 }
+
+/-- **`EntryHyp` at the first call**, from the loaded image, the placed code and the caller's part. `TABLES` is not
+built, so it has no buffer. -/
+theorem entryHyp_first (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
+    (h : LoadedImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0)
+    (hn : NoWrap (addrOf gPowInitVtableLabel) 40) (I : ProveInput b x R) :
+    EntryHyp b x (InMem R b.m0.dmem) :=
+  entryHyp_of_image hp h.callImage (tables_cold h proveImageAll_statics) (fun r hr ↦ by
+    have hne : ¬ wordOf b.m0.dmem (addrOf gPowTablesLabel + BitVec.ofNat 64 48) 4 = 0 := by
+      rw [(tables_word h proveImageAll_statics).2]
+      decide
+    rw [gPowBlocks_none hne] at hr
+    exact absurd hr List.not_mem_nil) hn I
 
 /-! ## The shared memory -/
 
@@ -543,6 +559,7 @@ end
 end
 
 #guard_axioms staticsContent_file
+#guard_axioms entryHyp_of_image
 #guard_axioms entryHyp_first
 #guard_axioms readyCall_first
 #guard_axioms keys_off_first

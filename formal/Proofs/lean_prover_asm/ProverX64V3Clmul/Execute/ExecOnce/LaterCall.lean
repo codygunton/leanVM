@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.RetainedObjects
 public import ProverAsm.Contract.Prove.ProveToOod
+import all ProverAsm.Contract.Prove.FirstCall
 import ProverAsm.Heavy
 
 /-!
@@ -12,10 +13,11 @@ for a call after an earlier one, with nothing asked of the call before but its s
 
 - `KeptState`: what an earlier call must leave, and the caller must keep, for the memory `M`;
 - **`LegalCall.later`**, **`KeptState.execOnlyAt`**, `KeptState.mem_off`: the three premises, from `KeptState`, the earlier call's own premises (for the linked file's facts only), and the
-  caller's part of the new call;
+  caller's part of the new call: `ProveInput`, as at a first call, and its objects off the bytes that the process keeps (`KeptByte`);
+- `KeptState.off_block`: a live block that has none of the kept memory is off these bytes. So the caller's input and buffer can be in its own `malloc` blocks;
 - `RetainedAt.keys_off`: the clause `keys` at the build's end and after the trace's drop.
 
-**Open**: `KeptState` at Prove's return, from 2658 on; and `EntryHyp` of a later call from the caller's part alone, which `entryHyp_first` gives for a first call only.
+**Open**: `KeptState` at Prove's return, from 2658 on.
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
@@ -50,9 +52,10 @@ structure KeptState [Host] (σ : RtState) (tb : BitVec 64) (off : Nat) (M : BitV
   keys : ∀ p, M p → ¬ InRange (keysCell tb) 24 p
   objects : (∀ q, M q → ¬ InRegions execOnly.readOnly q) ∧ ∀ q, SrcByte σ m q → ¬ InRegions execOnly.readOnly q
 
-/-- **The bytes that the objects of a call must be off**: the kept memory, the image with the dispatcher's thread-locals, and the live heap blocks. -/
-def KeptByte [Host] (σ : RtState) (tb : BitVec 64) (M : BitVec 64 → Prop) (q : BitVec 64) : Prop :=
-  M q ∨ InRegions ((proveImageAll.fixed ++ proveImageAll.writable) ++ proveImageAll.cells tb) q ∨ ∃ b ∈ σ.live, InRange b.1 b.2 q
+/-- **The bytes that the process keeps between two calls**, which the objects of a call must be off: the kept memory `M` (with `TABLES`' buffers and the pool) and `TABLE`, each with
+the live blocks that have a byte of it, and the image with the dispatcher's thread-locals. Another live block, such as the caller's own, is not one of them. -/
+def KeptByte [Host] (σ : RtState) (tb : BitVec 64) (M : BitVec 64 → Prop) (t : Option GPowHdr) (q : BitVec 64) : Prop :=
+  HeldMem σ (fun p ↦ M p ∨ TableMem t p) q ∨ InRegions ((proveImageAll.fixed ++ proveImageAll.writable) ++ proveImageAll.cells tb) q
 
 end
 
@@ -61,42 +64,55 @@ public section
 section
 variable [Host] {b b' : ProverX64V3Clmul.Shim.Ctx} {x x' : ProverAsm.Statement.Input} {R R' M M' : BitVec 64 → Prop} {tb cell : BitVec 64} {off : Nat} {t t' : Option GPowHdr}
 
-/-- **A later call is legal.** `I`: the earlier call, for the facts of the linked file. `h`: the state at the new entry `b'`. `hyp`, `hobj`, `hin`, `hlive`: the new call's own part, its
-objects off the kept bytes, its input data memory, and its stack off the heap. -/
+/-- **A live block that has none of the kept memory is off the bytes that the process keeps.** The caller's own blocks are such. -/
+theorem KeptState.off_block {σ : RtState} {m : MachineData} (h : KeptState σ tb off M t m) (hla : LiveApart σ m.dmem) {c : BitVec 64 × Nat} (hc : c ∈ σ.live)
+    (hn : ¬ Meets (fun p ↦ M p ∨ TableMem t p) c) : ∀ q, InRange c.1 c.2 q → ¬ KeptByte σ tb M t q := by
+  rintro q hq (hk | ⟨r, hr, hx⟩)
+  · exact free_off hla hc hn hq hk
+  · exact ((h.image r hr).2 q hx).2 c hc hq
+
+/-- **A later call is legal.** `I`: the earlier call, for the facts of the linked file. `h`: the state at the new entry `b'`. `hp`: Prove's code. `C`, `hobj`: the caller's part of the new
+call, with its objects off the bytes that the process keeps. They can be in live blocks of the caller's. -/
 theorem _root_.ProverAsm.Contract.Prove.EntryImage.LegalCall.later (I : LegalCall b x R tb cell off M t) (h : KeptState b'.σ₀ tb off M' t' b'.m0)
-    (hyp : ProverX64V3Clmul.Shim.EntryHyp b' x' R') (hobj : ∀ q, CallByte (ProverX64V3Clmul.Shim.frameSize + b'.S) 1 R' b'.buf b'.cap b'.m0 q → ¬ KeptByte b'.σ₀ tb M' q)
-    (hin : ∀ p, R' p → (b'.m0.dmem.get? p).isSome) (hlive : StackOffLive b'.σ₀ (b'.base - BitVec.ofNat 64 b'.S) (b'.S + ProverX64V3Clmul.Shim.frameSize + 8)) :
-    LegalCall b' x' R' tb cell off M' t' := by
+    (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b'.k) (C : ProveInput b' x' R')
+    (hobj : ∀ q, CallByte (ProverX64V3Clmul.Shim.frameSize + b'.S) 1 R' b'.buf b'.cap b'.m0 q → ¬ KeptByte b'.σ₀ tb M' t' q) :
+    LegalCall b' x' (InMem R' b'.m0.dmem) tb cell off M' t' := by
   obtain rfl := I.cellEq
   have off_ : ∀ r ∈ (proveImageAll.fixed ++ proveImageAll.writable) ++ proveImageAll.cells tb, Mapped b'.m0.dmem r.1 r.2 ∧
       ∀ q, InRange r.1 r.2 q → OffRun b'.σ₀ (ProverX64V3Clmul.Shim.frameSize + b'.S) 1 R' b'.buf b'.cap b'.m0 q := fun r hm ↦
-    ⟨(h.image r hm).1, fun q hq ↦ ⟨((h.image r hm).2 q hq).1, ((h.image r hm).2 q hq).2, fun hc ↦ hobj q hc (.inr (.inl ⟨r, hm, hq⟩))⟩⟩
-  have stat : ∀ q, InRegions (proveImageAll.writable ++ proveImageAll.cells tb) q → KeptByte b'.σ₀ tb M' q := fun q ⟨r, hm, hq⟩ ↦
-    .inr (.inl ⟨r, by simp only [List.mem_append] at hm ⊢; tauto, hq⟩)
+    ⟨(h.image r hm).1, fun q hq ↦ ⟨((h.image r hm).2 q hq).1, ((h.image r hm).2 q hq).2, fun hc ↦ hobj q hc (.inr ⟨r, hm, hq⟩)⟩⟩
+  have image : CallImage proveImageAll b'.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b'.S) 1 R' b'.buf b'.cap b'.m0 := ⟨I.image.link, h.file, h.loader, {
+    held := fun r hm ↦ off_ r (List.mem_append_left _ hm)
+    cells := fun r hm ↦ off_ r (List.mem_append_right _ hm)
+    cellsNoWrap := I.image.held.cellsNoWrap
+    cellsGot := I.image.held.cellsGot
+    cellsOff := I.image.held.cellsOff
+    cellsApart := I.image.held.cellsApart }⟩
+  have stat : ∀ {q}, StatByte tb q → InRegions ((proveImageAll.fixed ++ proveImageAll.writable) ++ proveImageAll.cells tb) q := fun hq ↦
+    let ⟨r, hm, hx⟩ := stat_image hq
+    ⟨r, by simp only [List.mem_append] at hm ⊢; tauto, hx⟩
   exact {
-    hyp := hyp
-    image := ⟨I.image.link, h.file, h.loader, {
-      held := fun r hm ↦ off_ r (List.mem_append_left _ hm)
-      cells := fun r hm ↦ off_ r (List.mem_append_right _ hm)
-      cellsNoWrap := I.image.held.cellsNoWrap
-      cellsGot := I.image.held.cellsGot
-      cellsOff := I.image.held.cellsOff
-      cellsApart := I.image.held.cellsApart }⟩
+    hyp := entryHyp_of_image hp image h.ready.tables (fun r hr ↦ ⟨gPow_live h.ready.tables hr, fun q hq hc ↦
+      hobj q hc (.inl (.inl (.inl (h.ready.tablesMem q ⟨r, hr, hq⟩))))⟩) I.hyp.statics.1.2.1.2 C
+    image := callImage_mapped image
     hole := h.hole
     ready := { h.ready with table := h.table, tableApart := h.tableApart }
     safe := h.safe
     mapped := h.map
     cellEq := rfl
-    inputHole := fun p hp ↦ hole_isSome h.hole (hin p hp)
-    apart := fun q hq hc ↦ hobj q hc (by
-      rcases hq with ((hq | hq) | hq) | ⟨c, hc, -, hq⟩
-      · exact .inl hq
-      · exact stat q (stat_image hq)
-      · exact (table_facts (tb := tb) h.table hq).elim (stat q) fun hq ↦ .inr (.inr hq)
-      · exact .inr (.inr ⟨c, hc, hq⟩))
+    inputHole := fun p hp ↦ hole_isSome h.hole hp.2
+    apart := fun q hq hc ↦ hobj q (hc.imp_left And.left) (by
+      rcases hq with ((hq | hq) | hq) | ⟨c, hc, ⟨p, (hp | hp) | hp, hin⟩, hq⟩
+      · exact .inl (.inl (.inl hq))
+      · exact .inr (stat hq)
+      · exact .inl (.inl (.inr hq))
+      · exact .inl (.inr ⟨c, hc, ⟨p, .inl hp, hin⟩, hq⟩)
+      · obtain ⟨r, hr, hx⟩ := stat hp
+        exact absurd hin (((h.image r hr).2 p hx).2 c hc)
+      · exact .inl (.inr ⟨c, hc, ⟨p, .inr hp, hin⟩, hq⟩))
     keys := h.keys
-    inputMapped := hin
-    live := hlive }
+    inputMapped := fun _ hp ↦ hp.2
+    live := C.live }
 
 /-- **The executor's read-only objects at the later entry.** `hx`: they were there at the earlier one. `hobj`: the new call's objects are off them. -/
 theorem KeptState.execOnlyAt {n unit n' unit' cap cap' : Nat} {σ σ' : RtState} {buf buf' : BitVec 64} {m m' : MachineData} (h : KeptState σ' tb off M' t' m')
@@ -156,6 +172,7 @@ end
 
 end ProverX64V3Clmul.Execute.ExecOnce
 
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.KeptState.off_block
 #guard_axioms ProverAsm.Contract.Prove.EntryImage.LegalCall.later
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.KeptState.execOnlyAt
 #guard_axioms ProverAsm.Contract.Prove.EntryImage.RetainedAt.keys_off
