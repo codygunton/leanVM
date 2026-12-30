@@ -78,6 +78,13 @@ def StartEnds [Host] (S : MachineState → Prop) (PR : ProgramRepr) (b : ProverX
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       StartPostK PR b.rt b.S (InRegions (startWrites tb)) tb b.σ₀ x m st.data) ∨ S st) ⟨m, Kraken.label! startLabel⟩
 
+/-- **`start`'s contract at that call, with what follows its return**: if from each state in which it can return the run comes to `Q`, then from its entry too. A set `Q` that is made from one given
+execution can say what this execution met inside the call; `StartEnds` forgets it at the return. -/
+def StartCont [Host] (Q : MachineState → Prop) (PR : ProgramRepr) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (x : Input) (R : BitVec 64 → Prop) : Prop :=
+  ∀ m, AtStart b m → StartPreK b.rt b.S (InRegions (startWrites tb)) tb b.σ₀ x R b.buf b.cap m →
+    (∀ r, r.pc = retOf m → rspOf r.data = rspOf m + 8#64 → StartPostK PR b.rt b.S (InRegions (startWrites tb)) tb b.σ₀ x m r.data → Eventually (step1 Host.exe) Q r) →
+    Eventually (step1 Host.exe) Q ⟨m, Kraken.label! startLabel⟩
+
 /-- What the cut after `start`'s call says: the output's two words are `0`, and `start`'s post-state since the call
 `m1`. -/
 def QLeaves [Host] (PR : ProgramRepr) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (x : Input) (m1 : MachineData)
@@ -280,19 +287,17 @@ theorem at_k (he : EntryBase b x R)
     cases hr
   p := hA.p
 
-/-- **From the entry to `start`'s return**: the cut after the call, with what `start` left since the call's state `m1`
-(`QLeaves`); or a stop of `start`. `hpath` to
-`hout`: what `startPreK_entry` asks beside the image. -/
-theorem entry_started {S : MachineState → Prop} {PR : ProgramRepr} (he : EntryHyp b x R)
+/-- **From the entry to `start`'s call**, with no contract of `start`: the call's state `m` has `start`'s precondition, and each return of it with `start`'s postcondition is the cut after the call. `hpath` to `hout`: what `startPreK_entry` asks
+beside the image. -/
+theorem to_start {PR : ProgramRepr} (he : EntryHyp b x R)
     (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
-    (hstart : StartEnds S PR b tb x R)
     (hpath : addrOf hrkPathError ≠ 0) (hh : HoleUnmapped b.m0.dmem) (hrnd : RandomStatics b.m0.dmem)
     (hstk : StackOffLive b.σ₀ (b.base - BitVec.ofNat 64 b.S) (b.S + frameSize + 8))
     (hout : ∀ q, InRegions (gPowBlocks b.m0.dmem) q → ¬ InRange b.outp 32 q) :
-    Eventually (step1 Host.exe) (fun st ↦ (∃ g m1, AtStart b m1 ∧ KeptRel (rtRel b.σ₀.own) b.m0.dmem m1.dmem ∧
-      At2 b.k b.m0 frameSize (outK b tb) NoH started (QLeaves PR b tb x m1) g st (rtRel b.σ₀.own)) ∨
-        S st) ⟨b.m0, Host.addrOf b.k⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ ∃ m, st = ⟨m, Kraken.label! startLabel⟩ ∧ AtStart b m ∧ StartPreK b.rt b.S (InRegions (startWrites tb)) tb b.σ₀ x R b.buf b.cap m ∧
+      ∀ r, r.pc = retOf m → rspOf r.data = rspOf m + 8#64 → StartPostK PR b.rt b.S (InRegions (startWrites tb)) tb b.σ₀ x m r.data → ∃ g m1, AtStart b m1 ∧ KeptRel (rtRel b.σ₀.own) b.m0.dmem m1.dmem ∧
+      At2 b.k b.m0 frameSize (outK b tb) NoH started (QLeaves PR b tb x m1) g r (rtRel b.σ₀.own)) ⟨b.m0, Host.addrOf b.k⟩ := by
   have he' := he.toEntryBase
   have hA := (entry_at he').toRel (rel := rtRel b.σ₀.own)
   refine At2.walk hp hA wEntry ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
@@ -390,52 +395,80 @@ theorem entry_started {S : MachineState → Prop} {PR : ProgramRepr} (he : Entry
   have hfx' : ∀ d, Fixed b.m0 frameSize (gC [] [] resS (entry.envAt b.k (gE b) b.m0) d) :=
     fun d ↦ ⟨fun r ↦ (gC_low _ d (by cases r <;> decide)).trans (hA.fixed.regs r), hA.fixed.ret,
       hA.fixed.base⟩
-  refine Eventually.bind (At2.callS (Stp := S) (H' := NoH)
-    (at_k he' himg rfl rfl rfl rfl hA) hm hpc
-    (Pc := (· = s1.data))
-    (Qc := StartPostK PR b.rt b.S (InRegions (startWrites tb)) tb b.σ₀ x)
-    (fun m e ↦ by subst e; exact hstart _ hat hpre) rfl rfl (σ := []) (res := []) (resM := resS) (p := 6)
+  have e1 : s1 = ⟨s1.data, Kraken.label! startLabel⟩ := by
+    obtain ⟨d, pc⟩ := s1
+    exact congrArg _ hpc.1
+  refine .done _ ⟨s1.data, e1, hat, hpre, fun r hr1 hr2 hr3 ↦ ⟨gC [] [] resS (entry.envAt b.k (gE b) b.m0) r.data, s1.data, hat, hk1, ?_⟩⟩
+  refine At2.call_result (H' := NoH)
+    (at_k he' himg rfl rfl rfl rfl hA) hm (Qc := StartPostK PR b.rt b.S (InRegions (startWrites tb)) tb b.σ₀ x) rfl (σ := []) (res := []) (resM := resS) (p := 6)
     (lim := [(0, 0, frameSize)]) (clim := [(0, 48, 344), (2, 16, 32)]) (cp := [])
     (Rc := fun a ↦ Rc b b.σ₀ (fun _ ↦ False) s1.data a ∨ InRegions (startWrites tb) a) (B := started)
     (P' := QLeaves PR b tb x s1.data)
-    (by heavy_decide) ?_) fun s2 h ↦ ?_
-  · intro s2 hq
-    obtain ⟨σ', hrp, hdf2, hout2, hpost, hlv⟩ := hq
-    rw [hrdi, hrdx] at hrp hpost
-    rw [hrdx] at hout2
-    rw [hrdi] at hlv
-    have hzero : ∀ o, (o = 16 ∨ o = 24) → WordAt (fun _ ↦ True) s2.data.dmem (at' b.outp o) 0 →
-        word s2.data.dmem ((entry.envAt b.k (gE b) b.m0).base 2 + BitVec.ofNat 64 o) = 0#64 :=
-      fun o _ hw ↦ by
-        rw [hb2]
-        have hmap : Mapped s2.data.dmem (b.outp + BitVec.ofNat 64 o) 8 := fun i hi ↦ by
-          rw [hw.2.1 i (by simp [leBytes]; omega)]
-          rfl
-        rw [word_eq hmap, natAt_wordOf hw]
-    refine ⟨callEff_k he' himg rfl rfl rfl hA hrp.1 hk1 hrsp1 (fun a h ↦ ?_),
-      fun _ hcd ↦ (List.not_mem_nil hcd).elim, fresh2_none (by decide),
-      fun _ hq ↦ (List.not_mem_nil hq).elim,
-      by rw [show started.bounds = [alignFactAt 0 344 16] from rfl]; exact align344 he' rfl (hfx' _),
-      fun a h ↦ .inl (covered_all (ex := exOf [] resS) (gC_gok _ _ _ _ _) (by heavy_decide)
-        (h.elim id False.elim)),
-      hdf2, hzero 16 (.inl rfl) hout2.1, hzero 24 (.inr rfl) hout2.2, σ', hrp, hpost, hlv⟩
-    rcases h with h | h | h
-    · refine .inl ⟨(0, 48, 344), by simp, b.base, frameSize + 8, hb0, ?_⟩
-      unfold Ctx.res at h
-      rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega),
-        toNat_add_ofNat _ _ (by omega)] at h
-      dsimp only
-      constructor <;> omega
-    · refine .inl ⟨(2, 16, 32), by simp, b.outp, 32, base2 rfl hA.fixed b.m0 _, ?_⟩
-      unfold NoWrap at hnwo
-      rw [at', inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega),
-        toNat_add_ofNat _ _ (by omega)] at h
-      dsimp only
-      constructor <;> omega
-    · exact .inr h
-  · rcases h with h | h
-    · exact .done _ (.inl ⟨_, s1.data, hat, hk1, h⟩)
-    · exact .done _ (.inr h)
+    (by heavy_decide) (hr1.trans hpc.2) hr2 hr3 ?_
+  intro s2 hq
+  obtain ⟨σ', hrp, hdf2, hout2, hpost, hlv⟩ := hq
+  rw [hrdi, hrdx] at hrp hpost
+  rw [hrdx] at hout2
+  rw [hrdi] at hlv
+  have hzero : ∀ o, (o = 16 ∨ o = 24) → WordAt (fun _ ↦ True) s2.data.dmem (at' b.outp o) 0 →
+      word s2.data.dmem ((entry.envAt b.k (gE b) b.m0).base 2 + BitVec.ofNat 64 o) = 0#64 :=
+    fun o _ hw ↦ by
+      rw [hb2]
+      have hmap : Mapped s2.data.dmem (b.outp + BitVec.ofNat 64 o) 8 := fun i hi ↦ by
+        rw [hw.2.1 i (by simp [leBytes]; omega)]
+        rfl
+      rw [word_eq hmap, natAt_wordOf hw]
+  refine ⟨callEff_k he' himg rfl rfl rfl hA hrp.1 hk1 hrsp1 (fun a h ↦ ?_),
+    fun _ hcd ↦ (List.not_mem_nil hcd).elim, fresh2_none (by decide),
+    fun _ hq ↦ (List.not_mem_nil hq).elim,
+    by rw [show started.bounds = [alignFactAt 0 344 16] from rfl]; exact align344 he' rfl (hfx' _),
+    fun a h ↦ .inl (covered_all (ex := exOf [] resS) (gC_gok _ _ _ _ _) (by heavy_decide)
+      (h.elim id False.elim)),
+    hdf2, hzero 16 (.inl rfl) hout2.1, hzero 24 (.inr rfl) hout2.2, σ', hrp, hpost, hlv⟩
+  rcases h with h | h | h
+  · refine .inl ⟨(0, 48, 344), by simp, b.base, frameSize + 8, hb0, ?_⟩
+    unfold Ctx.res at h
+    rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega),
+      toNat_add_ofNat _ _ (by omega)] at h
+    dsimp only
+    constructor <;> omega
+  · refine .inl ⟨(2, 16, 32), by simp, b.outp, 32, base2 rfl hA.fixed b.m0 _, ?_⟩
+    unfold NoWrap at hnwo
+    rw [at', inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega),
+      toNat_add_ofNat _ _ (by omega)] at h
+    dsimp only
+    constructor <;> omega
+  · exact .inr h
+
+/-- **From the entry to what follows `start`'s return** (`hk`), with `start`'s contract in the form that has its continuation. -/
+theorem entry_started_cont {Q : MachineState → Prop} {PR : ProgramRepr} (he : EntryHyp b x R)
+    (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0)
+    (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
+    (hstart : StartCont Q PR b tb x R)
+    (hpath : addrOf hrkPathError ≠ 0) (hh : HoleUnmapped b.m0.dmem) (hrnd : RandomStatics b.m0.dmem)
+    (hstk : StackOffLive b.σ₀ (b.base - BitVec.ofNat 64 b.S) (b.S + frameSize + 8))
+    (hout : ∀ q, InRegions (gPowBlocks b.m0.dmem) q → ¬ InRange b.outp 32 q)
+    -- what follows `start`'s return
+    (hk : ∀ st, (∃ g m1, AtStart b m1 ∧ KeptRel (rtRel b.σ₀.own) b.m0.dmem m1.dmem ∧
+      At2 b.k b.m0 frameSize (outK b tb) NoH started (QLeaves PR b tb x m1) g st (rtRel b.σ₀.own)) → Eventually (step1 Host.exe) Q st) :
+    Eventually (step1 Host.exe) Q ⟨b.m0, Host.addrOf b.k⟩ :=
+  (to_start he himg hp hpath hh hrnd hstk hout).bind fun _ ⟨m, e, hat, hpre, h⟩ ↦ e ▸ hstart m hat hpre fun r h1 h2 h3 ↦ hk r (h r h1 h2 h3)
+
+/-- **From the entry to `start`'s return**: the cut after the call, with what `start` left since the call's state `m1`
+(`QLeaves`); or a stop of `start`. `hpath` to
+`hout`: what `startPreK_entry` asks beside the image. -/
+theorem entry_started {S : MachineState → Prop} {PR : ProgramRepr} (he : EntryHyp b x R)
+    (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0)
+    (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
+    (hstart : StartEnds S PR b tb x R)
+    (hpath : addrOf hrkPathError ≠ 0) (hh : HoleUnmapped b.m0.dmem) (hrnd : RandomStatics b.m0.dmem)
+    (hstk : StackOffLive b.σ₀ (b.base - BitVec.ofNat 64 b.S) (b.S + frameSize + 8))
+    (hout : ∀ q, InRegions (gPowBlocks b.m0.dmem) q → ¬ InRange b.outp 32 q) :
+    Eventually (step1 Host.exe) (fun st ↦ (∃ g m1, AtStart b m1 ∧ KeptRel (rtRel b.σ₀.own) b.m0.dmem m1.dmem ∧
+      At2 b.k b.m0 frameSize (outK b tb) NoH started (QLeaves PR b tb x m1) g st (rtRel b.σ₀.own)) ∨
+        S st) ⟨b.m0, Host.addrOf b.k⟩ := by
+  refine entry_started_cont he himg hp (fun m hat hpre hk ↦ (hstart m hat hpre).bind fun r h ↦ ?_) hpath hh hrnd hstk hout fun _ h ↦ .done _ (.inl h)
+  exact h.elim (fun h ↦ hk r h.1 h.2.1 h.2.2) fun h ↦ .done _ (.inr h)
 
 /-! ## The entry restarted at `start`'s return -/
 
@@ -1282,6 +1315,8 @@ end
 
 end
 
+#guard_axioms to_start
+#guard_axioms entry_started_cont
 #guard_axioms entry_started
 #guard_axioms prove_to_cpu_prove_blocks
 #guard_axioms prove_to_cpu_prove_in

@@ -145,8 +145,8 @@ theorem ProvePassesOf.first {ws : Bool} {md : ProverX64V3Clmul.Execute.SegRun.To
   leg_first h fun _ ⟨h1, q, hq, h⟩ ↦ ⟨h1, q, hq, h.imp_right fun ⟨m0, σ0, program, bl0, m1, y, es, a1, a2, a3, a4, a5, a6, a7, h⟩ ↦
     ⟨m0, σ0, program, bl0, m1, y, es, a1, a2, a3, a4, a5, a6, a7, CallsOnOf.first h⟩⟩
 
-/-- **`prove_passes_can` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
-theorem prove_passes_causes {ws : Bool} {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {Sp : MachineState → Prop} {X : MachineData → ProverAsm.Model.Shim.Program → WalkState GPow → List Emit → List MachineState → List MachineState → Prop} {W Et Ep Xr : MachineState → Prop} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} {Lc : LayoutEnds} (hLc : HasAlloc Lc) (hPg : ∀ e P, PagesOf e P → N e P)
+/-- **The chain of `prove_passes_causes` from `start`'s return `r`**: each path that has Prove's entry and then `r` goes on to it. No premise is on `start`. The other premises are those of `prove_passes_causes`. -/
+theorem passes_of_started {ws : Bool} {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {Sp : MachineState → Prop} {X : MachineData → ProverAsm.Model.Shim.Program → WalkState GPow → List Emit → List MachineState → List MachineState → Prop} {W Et Ep Xr : MachineState → Prop} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} {Lc : LayoutEnds} (hLc : HasAlloc Lc) (hPg : ∀ e P, PagesOf e P → N e P)
     -- How much is said of a stop in `segments::run`.
     (hmd : md.Ok x.adv)
     -- The ends of the two setups.
@@ -162,8 +162,6 @@ theorem prove_passes_causes {ws : Bool} {md : ProverX64V3Clmul.Execute.SegRun.To
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x)
     (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
-    -- The contract of `start` at the call that this run makes, with its stops `Sp`. `StartSpecAlloc` gives it for a failed allocation (`AllocAbort`).
-    (hstart : StartEnds Sp shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps)
     (hXr : ∀ q, ReturnK C₀ b tb x q → (∃ σ t', ReturnKept b tb cell off R M (InRegions execOnly.readOnly) t' σ q.data) → Xr q)
@@ -171,8 +169,10 @@ theorem prove_passes_causes {ws : Bool} {md : ProverX64V3Clmul.Execute.SegRun.To
       {es : List Emit}, AtProve b tb cell off (callMem tb M t) x σ0 program bl0 m0 → PublishStart b.rt tb off b.S x program bl0 x.rho σ0 (callMem tb M t m0.dmem) m0 →
       ExecLoaded (fun p ↦ callMine b.S m0 p ∨ HeldMem σ0 (callMem tb M t m0.dmem) p) σ0 m0 tb off → EntryBlocks b (sharedMem tb M t) (callMem tb M t m0.dmem) σ0 m0 →
       CallRestart shimRepr b tb cell off x R M t σ0 program bl0 ⟨m0, Kraken.label! cpuProveLabel⟩ → SerialRun x program m1 y es →
-      Can ⟨b.m0, Host.addrOf b.k⟩ D ⟨m0, Kraken.label! cpuProveLabel⟩ (fun L ↦ X m0 program y es L (D ++ [⟨m0, Kraken.label! cpuProveLabel⟩]))) :
-    Can ⟨b.m0, Host.addrOf b.k⟩ [] ⟨b.m0, Host.addrOf b.k⟩
+      Can ⟨b.m0, Host.addrOf b.k⟩ D ⟨m0, Kraken.label! cpuProveLabel⟩ (fun L ↦ X m0 program y es L (D ++ [⟨m0, Kraken.label! cpuProveLabel⟩])))
+    -- the state at `start`'s return
+    {r : MachineState} (hr : StartReturned shimRepr b tb x r) :
+    Can ⟨b.m0, Host.addrOf b.k⟩ [⟨b.m0, Host.addrOf b.k⟩] r
       (fun L ↦ ProvePassesWith namedLeg ws md W Et Ep Lc N Xr X Sp C₀ b tb cell off cd S k ks ke (sharedMem tb M t) (callMem tb M t) x Rp L [⟨b.m0, Host.addrOf b.k⟩]) := by
   have K := runCode hl hm hcd
   obtain ⟨_, hcp⟩ := K.cpuProve
@@ -187,12 +187,6 @@ theorem prove_passes_causes {ws : Bool} {md : ProverX64V3Clmul.Execute.SegRun.To
   obtain ⟨kd, hkd⟩ := isa_placed hl 31 rfl
   obtain ⟨kh, hkh⟩ := isa_placed hl 19 rfl
   obtain rfl := I.cellEq
-  refine .next (entry_started I.hyp I.image hp hstart L.path I.hole I.ready.random I.live fun q hq hx ↦
-    I.apart q (.inl (.inl (.inl (I.ready.tablesMem q hq)))) (.inr (.inl hx))) fun r hr _ _ ↦ ?_
-  rcases hr with hr | hr
-  swap
-  · exact .pure fun _ hL ↦ ⟨r, hL, .inl hr⟩
-  replace hr : StartReturned shimRepr b tb x r := hr
   -- `start` returns the witness in blocks that `owned` names
   refine .next (started_to_ends (C := C₀) (G := fun PR l ↦ ∃ Lw : List HeapBlock, PR = owned Lw ∧ ∀ c ∈ Lw, c ∈ l) I.hyp (ObjectsAt.extra hxo) I.image I.hole I.ready I.safe I.mapped rfl
     I.inputHole I.apart hp I.keys I.inputMapped (fun _ _ _ _ h ha ↦ by
@@ -292,6 +286,41 @@ theorem prove_passes_causes {ws : Bool} {md : ProverX64V3Clmul.Execute.SegRun.To
   replace hcall : RunCall b.rt tb off S ks x program m c := hcall
   refine Can.mono ?_ fun _ hL h ↦ ⟨q, hL, .inr ⟨c, hcall, hqe, h⟩⟩
   exact hthr (fun L D ↦ ReturnedOnOf namedLeg md Et Ep Lc Block N b tb off cd S k ke (callMem tb M t) x Rp program y es bl0 σ0 m0 m L D) _ fun _ _ h ↦ back h
+
+/-- **`prove_passes_can` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
+theorem prove_passes_causes {ws : Bool} {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {Sp : MachineState → Prop} {X : MachineData → ProverAsm.Model.Shim.Program → WalkState GPow → List Emit → List MachineState → List MachineState → Prop} {W Et Ep Xr : MachineState → Prop} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} {Lc : LayoutEnds} (hLc : HasAlloc Lc) (hPg : ∀ e P, PagesOf e P → N e P)
+    -- How much is said of a stop in `segments::run`.
+    (hmd : md.Ok x.adv)
+    -- The ends of the two setups.
+    (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st) (hN : SetupsEnd Et Ep b.rt tb off)
+    -- The placed code.
+    (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
+    -- The linked file, and the executor's read-only objects at the entry.
+    (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
+    -- The library and the stacks. `hge`: `DBG_PROF` is not set.
+    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    -- The state at the call, with the input. `hMx`: the memory of an earlier call.
+    (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x)
+    (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    -- The contract of `start` at the call that this run makes, with its stops `Sp`. `StartSpecAlloc` gives it for a failed allocation (`AllocAbort`).
+    (hstart : StartEnds Sp shimRepr b tb x R)
+    -- The statement's executor halts, with the facts on its replay.
+    (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps)
+    (hXr : ∀ q, ReturnK C₀ b tb x q → (∃ σ t', ReturnKept b tb cell off R M (InRegions execOnly.readOnly) t' σ q.data) → Xr q)
+    (hX : ∀ {D : List MachineState} {σ0 : RtState} {program : ProverAsm.Model.Shim.Program} {bl0 : List HeapBlock} {m0 : MachineData} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow}
+      {es : List Emit}, AtProve b tb cell off (callMem tb M t) x σ0 program bl0 m0 → PublishStart b.rt tb off b.S x program bl0 x.rho σ0 (callMem tb M t m0.dmem) m0 →
+      ExecLoaded (fun p ↦ callMine b.S m0 p ∨ HeldMem σ0 (callMem tb M t m0.dmem) p) σ0 m0 tb off → EntryBlocks b (sharedMem tb M t) (callMem tb M t m0.dmem) σ0 m0 →
+      CallRestart shimRepr b tb cell off x R M t σ0 program bl0 ⟨m0, Kraken.label! cpuProveLabel⟩ → SerialRun x program m1 y es →
+      Can ⟨b.m0, Host.addrOf b.k⟩ D ⟨m0, Kraken.label! cpuProveLabel⟩ (fun L ↦ X m0 program y es L (D ++ [⟨m0, Kraken.label! cpuProveLabel⟩]))) :
+    Can ⟨b.m0, Host.addrOf b.k⟩ [] ⟨b.m0, Host.addrOf b.k⟩
+      (fun L ↦ ProvePassesWith namedLeg ws md W Et Ep Lc N Xr X Sp C₀ b tb cell off cd S k ks ke (sharedMem tb M t) (callMem tb M t) x Rp L [⟨b.m0, Host.addrOf b.k⟩]) := by
+  refine .next (entry_started I.hyp I.image hp hstart L.path I.hole I.ready.random I.live fun q hq hx ↦
+    I.apart q (.inl (.inl (.inl (I.ready.tablesMem q hq)))) (.inr (.inl hx))) fun r hr _ _ ↦ ?_
+  rcases hr with hr | hr
+  · exact passes_of_started hLc hPg hmd hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hex Rp hparts hXr hX hr
+  · exact .pure fun _ hL ↦ ⟨r, hL, .inl hr⟩
 
 /-- **`prove_steps_of`, with every pass of `segments::run`** (`CallsOn`), and with `X` on the same path. The premises are those of `prove_steps_of`, and `hX`: from
 `cpu::prove`'s call, with what is known there (`CallRestart` too), each path goes on to one with `X`. `hXr`: what follows from an early return that keeps the process (`ReturnKept`). The two setups end in `Et` and `Ep` only (`hN`); `W`: any set with the stop entries and these ends. `N`: page counts
@@ -407,6 +436,7 @@ theorem prove_passes_first
 
 end
 
+#guard_axioms passes_of_started
 #guard_axioms prove_passes_can
 #guard_axioms prove_passes_causes
 #guard_axioms prove_passes_stops
