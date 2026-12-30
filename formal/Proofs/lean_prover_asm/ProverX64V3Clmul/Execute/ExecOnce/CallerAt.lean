@@ -119,9 +119,9 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {M : BitVec 64 → Prop} {σ σ1
   {t : Option GPowHdr} {a : BuildArgs} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock}
 
 /-- **The caller's blocks at a state `m'` after the build's start `m1`.** `E`: `cpu::prove`'s entry `m`; `hb`: the start. -/
-theorem _root_.ProverAsm.Contract.Prove.EntryBlocks.kept (E : EntryBlocks b (Hm b.m0.dmem) (Hm m.dmem) σ m)
-    (hb : BlocksFrom (OwnBlocks σ (Hm m.dmem)) m σ1 M a m1) (Y : StaysAt S σ1 M tb (buildFreed a m1) m1 σ' T pool wp sc m') :
-    CallerKept b (Hm b.m0.dmem) σ' m' := fun c hc hn ↦ by
+theorem _root_.ProverAsm.Contract.Prove.EntryBlocks.kept {H H' : BitVec 64 → Prop} (E : EntryBlocks b H H' σ m)
+    (hb : BlocksFrom (OwnBlocks σ H') m σ1 M a m1) (Y : StaysAt S σ1 M tb (buildFreed a m1) m1 σ' T pool wp sc m') :
+    CallerKept b H σ' m' := fun c hc hn ↦ by
   obtain ⟨h1, h2, h3⟩ := E c hc
   obtain ⟨k1, k2, k3⟩ := hb c ⟨h1, h2 hn⟩
   obtain ⟨j1, j2⟩ := Y.block c k1 k2 fun q hq ↦ (k3 q hq).1

@@ -236,23 +236,23 @@ variable [Host] {Block : Type} {rt : Runtime} {tb : BitVec 64} {off S Sc So : Na
 /-- **From `cpu::prove`'s call through one or two calls of `execute_once` to `prove_execution`'s entry.** The premises are those of
 `publish_to_execution_blocks`, with no contract of `execute_once`. `c`: the
 first call. From each return `r` of it with its postcondition, for the runtime `σ1` and the heap `H1` that it left: `prove_execution`'s entry for the published run; or, where the result is `None`, the second call `c2` with its precondition for the same `σ1` and `H1`, and from
-each return of `c2` with its postcondition `prove_execution`'s entry. -/
-theorem publish_through_second {k k' : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
+each return of `c2` with its postcondition `prove_execution`'s entry. `N`: the page counts that `execute_once`'s contract allows for the run. -/
+theorem publish_through_second {N : Execution (EntryTypes RunTrace Block) → Nat → Prop} {k k' : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
     (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k') (h : PublishStart rt tb off S x program bl ρ σ0 H0 m0)
     (hsh : SharedCall shimRepr tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 S σ0 program bl m0) (hb : TablesBuilt m0.dmem)
     (hmc : MemcpySpec Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun c ↦ ∃ w, AtWith k m0 w ∧ AtFirstOnce k' w.data c ∧
       ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 (shimRepr.only (· = program)) rt So σ0 H0 x program bl true c.data ∧
       ∀ r : MachineState, r.pc = retOf c.data → rspOf r.data = rspOf c.data + 8#64 →
-        ∀ σ1 H1, OnceLeft (publishVocab tb off σ0 m0 m0.dmem) (oneRun e ks) (pagedRepr Block) rt So σ0 H0 program true c.data r.data σ1 H1 →
+        ∀ σ1 H1, OnceLeft (publishVocab tb off σ0 m0 m0.dmem) (oneRun e ks) (pagedReprOf Block N) rt So σ0 H0 program true c.data r.data σ1 H1 →
         Eventually (step1 Host.exe) (fun c2 ↦
-          (fieldOf r.data.dmem (reg c.data .rdi) 0 ≠ 2 ^ 64 - 1 ∧ (∃ (C : Callees (EntryTypes RunTrace Block)) (P : Nat), e.mem.pages ≤ P ∧ (∀ p w i, C.executeWith p w i = (.ok (withPages e P), ks)) ∧
+          (fieldOf r.data.dmem (reg c.data .rdi) 0 ≠ 2 ^ 64 - 1 ∧ (∃ (C : Callees (EntryTypes RunTrace Block)) (P : Nat), N e P ∧ (∀ p w i, C.executeWith p w i = (.ok (withPages e P), ks)) ∧
             AtExecutionWith (OwnBlocks σ0 H0) C (runRepr Block) rt tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 σ0 m0 S Sc x program bl ρ c2 ∧ TablesBuilt c2.data.dmem)) ∨
           fieldOf r.data.dmem (reg c.data .rdi) 0 = 2 ^ 64 - 1 ∧ c2.pc = Kraken.label! executeOnceLabel ∧
             ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 (shimRepr.only (· = program)) rt So σ1 H1 x program bl false c2.data ∧
             ∀ r2 : MachineState, r2.pc = retOf c2.data → rspOf r2.data = rspOf c2.data + 8#64 →
-              ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (oneRun e ks) (pagedRepr Block) rt So σ1 H1 program false c2.data r2.data →
-              Eventually (step1 Host.exe) (fun st ↦ (∃ (C : Callees (EntryTypes RunTrace Block)) (P : Nat), e.mem.pages ≤ P ∧ (∀ p w i, C.executeWith p w i = (.ok (withPages e P), ks)) ∧
+              ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (oneRun e ks) (pagedReprOf Block N) rt So σ1 H1 program false c2.data r2.data →
+              Eventually (step1 Host.exe) (fun st ↦ (∃ (C : Callees (EntryTypes RunTrace Block)) (P : Nat), N e P ∧ (∀ p w i, C.executeWith p w i = (.ok (withPages e P), ks)) ∧
             AtExecutionWith (OwnBlocks σ0 H0) C (runRepr Block) rt tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 σ0 m0 S Sc x program bl ρ st ∧ TablesBuilt st.data.dmem)) r2) r)
       ⟨m0, Kraken.label! cpuProveLabel⟩ := by
   obtain ⟨C0, hC0, hrun⟩ := callees_one e ks
@@ -266,15 +266,15 @@ theorem publish_through_second {k k' : Nat} (hp : Placed ProverX64V3Clmul.Prove.
     obtain ⟨g1, wbl, g2, g3⟩ := h.inputs
     exact ⟨g1, wbl, g2, g3⟩
   have fin : ∀ {st : MachineState}, (∃ P ebl kbl, CpuProve.AtReturn k S m0
-      (fun m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn (publishVocab tb off σ0 m0 m0.dmem) (pagedRepr Block) rt Sc (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) ebl kbl st ∧
-      (pageRepr Block P).execAt st.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (step1 Host.exe) (fun st ↦ (∀ b ∈ bl, b ∉ ebl ++ kbl) →
+      (fun m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn (publishVocab tb off σ0 m0 m0.dmem) (pagedReprOf Block N) rt Sc (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) ebl kbl st ∧
+      (pageReprOf Block N P).execAt st.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (step1 Host.exe) (fun st ↦ (∀ b ∈ bl, b ∉ ebl ++ kbl) →
         ∃ C : Callees (EntryTypes RunTrace Block), (∀ p w i, C.executeWith p w i = (.ok (withPages e P), ks)) ∧
           AtExecutionWith (OwnBlocks σ0 H0) C (runRepr Block) rt tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 σ0 m0 S Sc x program bl ρ st ∧ TablesBuilt st.data.dmem) st) →
-      Eventually (step1 Host.exe) (fun st ↦ (∃ (C : Callees (EntryTypes RunTrace Block)) (P : Nat), e.mem.pages ≤ P ∧ (∀ p w i, C.executeWith p w i = (.ok (withPages e P), ks)) ∧
+      Eventually (step1 Host.exe) (fun st ↦ (∃ (C : Callees (EntryTypes RunTrace Block)) (P : Nat), N e P ∧ (∀ p w i, C.executeWith p w i = (.ok (withPages e P), ks)) ∧
             AtExecutionWith (OwnBlocks σ0 H0) C (runRepr Block) rt tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 σ0 m0 S Sc x program bl ρ st ∧ TablesBuilt st.data.dmem)) st := fun ⟨P, ebl, kbl, g1, g2, g3⟩ ↦ by
-    obtain ⟨-, hP, hnew⟩ := h.published hS g1 g2
+    obtain ⟨-, hP, hnew⟩ := h.published_of (N := N) hS g1 g2
     exact g3.mono fun _ hx ↦ let ⟨C, hx⟩ := hx hnew; ⟨C, P, hP, hx⟩
-  refine (to_second_once (Z := callMine S m0) (XR := pagedRepr Block) (XR' := pageRepr Block) (V := publishVocab tb off σ0 m0 m0.dmem)
+  refine (to_second_once (Z := callMine S m0) (XR := pagedReprOf Block N) (XR' := pageReprOf Block N) (V := publishVocab tb off σ0 m0 m0.dmem)
     (Stp' := fun P ebl kbl st ↦ (∀ b ∈ bl, b ∉ ebl ++ kbl) → ∃ C : Callees (EntryTypes RunTrace Block), (∀ p w i, C.executeWith p w i = (.ok (withPages e P), ks)) ∧
       AtExecutionWith (OwnBlocks σ0 H0) C (runRepr Block) rt tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 σ0 m0 S Sc x program bl ρ st ∧ TablesBuilt st.data.dmem)
     hp hpw h.rate hpre ⟨tabled_start h.shared.1, h.shared.2⟩ hin hsh.hole (fun q hq ↦ hsh.live q (.inl hq)) (fun _ ↦ .inl) (fun _ ↦ .inr) (hC0 program _ _) (hrun x program)
