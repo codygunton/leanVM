@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Runtime.X64.PoolInit.TurnAttrWalks
 public import ProverAsm.Runtime.X64.PoolInit.TurnFirst
+public import ProverAsm.Runtime.X64.PoolInit.CallRefused
 
 /-!
 # The new thread's attributes (x86-64)
@@ -13,6 +14,7 @@ power of two (`round_le`).
 
 `Given`: what the turn prepared for the thread; `AttrAt`: the turn between two calls of this stretch. `RefusedTwice`:
 the C library refused the rounded size too, and the code prints an error and aborts (a premise about pinned code).
+`RefusedTwiceBy`: the same, asked only where this run's second call of `pthread_attr_setstacksize` returned an error.
 -/
 
 namespace ProverAsm.Runtime.X64.PoolInit
@@ -20,6 +22,7 @@ namespace ProverAsm.Runtime.X64.PoolInit
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Runtime.Hrk
 open ProverAsm.Runtime.Topo ProverAsm.Runtime.Spawn
 open ProverX64V3Clmul.Pool.ParallelPoolClosure02
+open ProverX64V3Clmul.DispKit (eventually_runsBy)
 
 @[expose] public section
 
@@ -87,14 +90,21 @@ def RefusedTwice : Prop :=
     AttrAt rt Sc σ c P tb off T m p wp i tbs t s f pk nm e l v x σ1 R st.data → StdVals 2 tb st.data.dmem →
     A.Init st.data.dmem (fb m + BitVec.ofNat 64 248) → Eventually (step1 Host.exe) E st
 
-/-- **What this stretch takes**: the C library's calls (external), the image's facts, and `RefusedTwice`. -/
+/-- **`RefusedTwice` where the call that refused is known**: the run made the second call of `pthread_attr_setstacksize`, which returns to `482`, and it returned an error. -/
+def RefusedTwiceBy : Prop :=
+  ∀ i tbs t s f pk nm e l v x σ1 R st, st.pc = Host.addrOf (k + 700) → rspOf st.data = fb m + 8#64 →
+    AttrAt rt Sc σ c P tb off T m p wp i tbs t s f pk nm e l v x σ1 R st.data → StdVals 2 tb st.data.dmem →
+    A.Init st.data.dmem (fb m + BitVec.ofNat 64 248) → CallRefused E "pthread_attr_setstacksize" (Host.addrOf (k + 482)) st →
+    Eventually (step1 Host.exe) E st
+
+/-- **What this stretch takes**: the C library's calls (external), the image's facts, and `RefusedTwiceBy`. -/
 structure AttrHyps : Prop where
   placed : NativeRustcX64.Placed code k
   libc : SpawnLibc rt A Sc
   slots : ∀ l ∈ ["pthread_attr_setstacksize", "dlsym", "sysconf", "pthread_create"], SlotRead Sc σ c P tb m l
   dlName : ReadOnly Sc σ c P tb m (addrOf minStackNameLabel, 23)
   dlBytes : BytesAt m.dmem (addrOf minStackNameLabel) minStackName
-  refused : RefusedTwice k rt Sc σ c P tb off T m p wp A E
+  refused : RefusedTwiceBy k rt Sc σ c P tb off T m p wp A E
   sites : ∀ j ∈ [646, 657, 694], RefusalSite k E j
 
 end Hyps
@@ -438,24 +448,26 @@ theorem ask_size (H : AttrHyps k rt Sc σ c P tb off T m p wp A E) (h : ClosureP
     simp only [List.mem_singleton] at hlf
     subst hlf
     obtain ⟨e1, e2, e3, e4⟩ := tA8_regs
-    refine Eventually.bind (setsz hh5.2.2.1 hh5.2.2.2 ((hh5.1.regs _ _ e1).trans (ptr0_eval env8 0)) (hh5.1.regs _ _ e2)
+    by_cases hE5 : E st5
+    · exact .done _ (.inl hE5)
+    refine Eventually.bind (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (setsz hh5.2.2.1 hh5.2.2.2 ((hh5.1.regs _ _ e1).trans (ptr0_eval env8 0)) (hh5.1.regs _ _ e2)
       (hh5.1.regs _ _ e3) (vals_same hs hso5 (fun _ _ ↦ not_inBlks_nil) hv4) (A.init_frame _ _ _ hI4 hb5)
-      (ha5 ((hh5.1.regs _ _ (tA8_keep _ (by simp) .r13 (by simp))).trans a4.r13)))
-      fun st6 ⟨hpc6, hr6, hsv6, hv6, hres6, σ6, R6, a6⟩ ↦ ?_
+      (ha5 ((hh5.1.regs _ _ (tA8_keep _ (by simp) .r13 (by simp))).trans a4.r13))))
+      fun st6 ⟨⟨hpc6, hr6, hsv6, hv6, hres6, σ6, R6, a6⟩, hrun6⟩ ↦ ?_
     have h156 : reg st6.data .r15 = fb m + BitVec.ofNat 64 248 := (hsv6 .r15 rfl).trans (hh5.1.regs _ _ e4)
     have hround : (roundS.eval env8).toNat =
         ((reg st4.data .rax + maxS.eval env - 1#64) &&& -reg st4.data .rax).toNat := by
       show (BinOp.apply .and .W64 (BinOp.apply .sub .W64 (BinOp.apply .add .W64 (reg st4.data .rax) (maxS.eval env))
         (BitVec.ofNat 64 1)) (UnOp.apply .neg .W64 (reg st4.data .rax))).toNat = _
       simp only [BinOp.apply, UnOp.apply, low_W64, ext_W64]
-    refine Eventually.bind (attr_walk (x' := BitVec.ofNat 64 (i + 1)) H.placed h hs hpc6 a6 tA9
+    refine Eventually.bind (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (attr_walk (x' := BitVec.ofNat 64 (i + 1)) H.placed h hs hpc6 a6 tA9
       (env := Env.ofMachine st6.data [(fb m, 744)] (fun _ ↦ reg st6.data .rax) 0) (Us := []) (Rs := []) rfl rfl
       (fun _ ↦ rfl) (fun r _ h ↦ h) nofun .nil nofun
       (match_ofMachine ⟨rfl, trivial⟩ ⟨hr6.trans (rsp8 rfl).symm, rfl, trivial⟩ trivial trivial trivial) (by
         intro lf hlf
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
         rcases hlf with rfl | rfl <;> trivial) rfl tA9_ok
-        fun S hS r hr ↦ tA9_keep S hS r (List.mem_cons_of_mem _ hr)) fun st7 ⟨lf, hlf, hh7, ha7, hb7, hso7⟩ ↦ ?_
+        fun S hS r hr ↦ tA9_keep S hS r (List.mem_cons_of_mem _ hr))) fun st7 ⟨⟨lf, hlf, hh7, ha7, hb7, hso7⟩, hrun7⟩ ↦ ?_
     have hv7 := vals_same hs hso7 (fun _ _ ↦ not_inBlks_nil) hv6
     obtain ⟨d1, d2, d3⟩ := tA9_regs
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
@@ -467,7 +479,8 @@ theorem ask_size (H : AttrHyps k rt Sc σ c P tb off T m p wp A E) (h : ClosureP
       have hI6 := hres6.elim (fun h' ↦ absurd h'.1 hc) (·.2)
       exact (H.refused _ _ _ _ _ _ _ _ _ _ _ _ _ _ hh7.2.2 ((hh7.1.regs _ _ d1).trans (rsp8 rfl))
         (ha7 ((hh7.1.regs _ _ (tA9_keep _ (by simp) .r13 (by simp))).trans a6.r13)) hv7
-        (A.init_frame _ _ _ hI6 hb7)).mono fun _ h ↦ .inl h
+        (A.init_frame _ _ _ hI6 hb7) ⟨st5, hE5, hh5.2.2.1, hh5.2.2.2, st6, ⟨hpc6.trans hh5.2.2.2.symm,
+          hr6.trans (congrArg (· + 8#64) ((hh5.1.regs _ _ e1).trans (ptr0_eval env8 0)).symm), hc⟩, hrun6, hrun7⟩).mono fun _ h ↦ .inl h
     · have hc : (!CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (reg st6.data .rax) (reg st6.data .rax))
         (BitVec.ofNat 64 0)) = false := hh7.2.1.1
       rw [test32, Bool.not_eq_false', decide_eq_true_eq] at hc
