@@ -43,7 +43,7 @@ theorem once_through {Stp Cs : MachineState → Prop} {Block : Type} {tb : BitVe
       SegThrough Stp off c (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
         ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
           program true m st'.data) q) ⟨m, Kraken.label! executeOnceLabel⟩ :=
-  (once_finish hpl hkm hcode hc2 hx hps hs loaded hsp hv hser hRC hdk henv h1 h2 h3 hcs hca hst hset j1 h).mono fun _ h ↦ h.imp_right fun ⟨c, h1, h2, h3⟩ ↦ ⟨c, h1, h2, h3.through⟩
+  (once_finish hpl hkm hcode hc2 hx hps hs loaded hsp hv hser hRC hdk henv h1 h2 h3 hcs hca hst hset j1 h).mono fun _ h ↦ h.imp_right fun ⟨c, h1, h2, h3⟩ ↦ ⟨c, h1, h2, (h3.bind fun _ ⟨a1, a2, a3⟩ ↦ .done _ (.inl ⟨a1, a2, a3.paged⟩)).through⟩
 
 end
 

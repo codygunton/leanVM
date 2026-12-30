@@ -139,7 +139,7 @@ theorem once_way {Stp Cs : MachineState → Prop} {Way : SegRun.Top.Ctx → (Mac
       x program bl true m) :
     Eventually (step1 Host.exe) (fun q ↦ Stp q ∨ ∃ c, RunCall (rt.withBudget Sl) tb off S ks x program m c ∧ q = ⟨c.m0, Host.addrOf c.k⟩ ∧
       Way c (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
-        ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
+        ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
           program true m st'.data) q) ⟨m, Kraken.label! executeOnceLabel⟩ := by
   have hR := hRC.withBudget
   have e1 : SegRun.workerFrame = 2096 := rfl
@@ -196,7 +196,7 @@ theorem once_way {Stp Cs : MachineState → Prop} {Way : SegRun.Top.Ctx → (Mac
   obtain ⟨c, ⟨hcall, hc0⟩, hthr⟩ := back_seg_way (Way := Way) (@hbind) (Block := Block) hpl h hsp hv hl.once hP hl.labs hser hout htop h2' hlv hlb b1 hc (lone.free.up (by omega)) lone.free (by omega) hdk hkr hkm
     (X := fun c d ↦ RunCall (rt.withBudget Sl) tb off S ks x program m c ∧ c.m0 = d) (fun R H1 r1 bl t k1 k2 k3 k4 k5 ↦
       seg_call_way hps hc2 hx loaded hsp hv hser hRC hdk h1 h2 h3 (@hway) k1 k2 k3 (fun q hq ↦ entryWr_heap h hq) k4 k5 (est ▸ hrun))
-  refine .inr ⟨c, hcall, ?_, hbind hthr fun _ ⟨a1, a2, a3⟩ ↦ .done _ (.inl ⟨a1, a2, a3.paged⟩)⟩
+  refine .inr ⟨c, hcall, ?_, hthr⟩
   rw [hc0, hcall.k, est, hps.label (l := segRunLabel) (j := 0) rfl]
   rfl
 

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Contract.Prove.Handoff.Window118
+public import ProverX64V3Clmul.Runtime.SetupStopIn
 public import ProverX64V3Clmul.Shim.ProveExec.RangeExit
 import ProverAsm.Heavy
 
@@ -14,7 +15,8 @@ blocks `Bs`, which no call shares, have the bytes of `cpu::prove`'s entry.
 
 - `errPost_shared`: such an exit keeps the shared memory `H`: its state, and each of its bytes (`SharedStep`, from `H` to `H`), for each names of it;
   **`LateLeft.shared`**: so it is a return as `cpu::prove`'s walk takes it (`cpu_prove_shared_mid_or`).
-- `IsLateError.model`, `lateCallees_fits`: the error is the one that the model gives for the run (`proveExecBytes`), whose `layout_of` is the model's layout.
+- `IsLateError.model`, `lateCallees_fits`: the error is the one that the model gives for the run (`proveExecBytes`), whose `layout_of` is the model's layout;
+- **the model decides**: `FrontErr` gives `LateResult` (`frontErr_result`), and the build's start gives `¬ LateResult` (`no_result_at118`).
 -/
 
 namespace ProverAsm.Contract.Prove.Handoff
@@ -25,6 +27,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Prove.PlacedCode (RunCode)
 open ProverAsm.Model.End (HeapBlock fieldOf)
 open ProverX64V3Clmul.Shim.ProveExec (hF At69 headRepr_run headPre_of head_spec range_exit ErrPost all_sub)
+open ProverX64V3Clmul.DispKit (Runs eventually_runsBy)
 open ProverX64V3Clmul.KeccakGkr (InBlocks)
 open NativeRustc.ElfWitness (Sizes FlatSec)
 
@@ -215,13 +218,45 @@ theorem lateCallees_fits {rt : Runtime} {S ρ : Nat} {σ : RtState} {x : ProverA
   rw [h1, h2, h3]
   rfl
 
+/-- **Where the run `e` has no unconstrained read, the model's input error is a stack that is too large**, for the layout of the program's length, the memory's length and the row counts. -/
+theorem lateResult_iff {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks} {x : ProverAsm.Statement.Input} (hu : e.unconstrainedReads = []) :
+    LateResult (lateCallees e ks) x program e ks ↔ LeanVM.Parameters.Whir.maxLogStack < (ProverAsm.Model.Layout.layoutOf program.decoded.prog.length.log2 e.mem.len.log2
+      (Vector.ofFn fun i : Fin 6 ↦ (ProverX64V3Clmul.Shim.ProveExec.rowCounts e.trace).getD i.val 0)).shape.mu := by
+  refine ⟨fun ⟨_, _, h⟩ ↦ h.elim (fun h ↦ absurd hu h.1) fun h ↦ h.2.1, fun h ↦ ?_⟩
+  have hlt : LeanVM.Parameters.Whir.maxLogStack < ((lateCallees e ks).layoutOf ((lateCallees e ks).logBytecode program) ((lateCallees e ks).logMemLen e.mem) ((lateCallees e ks).rowCounts e.trace)).shape.mu := h
+  exact ⟨_, by simp only [proveExecBytes, ProverAsm.Model.Orch.proveExecution, hu, hlt]; rfl, .inr ⟨hu, hlt, rfl⟩⟩
+
+/-- **An end with an error before the build (`FrontErr`) is one that the model gives**, for the run `e` whose memory the code has in `P` pages. -/
+theorem frontErr_result {H : HoldSet} {C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block)} {rt : Runtime} {S S' k ρ P : Nat} {σ σ' : RtState}
+    {ks ks' : ProverAsm.Model.Orch.Blocks} {bl ebl kbl ebl' kbl' : List HeapBlock} {st : MachineState} {x : ProverAsm.Statement.Input}
+    (h : FrontErr H C rt S' k σ' x program (withPages e P) ks ebl' kbl' ρ mx st)
+    (hp : ProveExecutionFreedPre ProverAsm.Model.End.Repr.shimRepr (runRepr Block) rt (S + ProverX64V3Clmul.Shim.ProveExec.hF.P + 8) σ x program bl (withPages e P) ks ebl kbl ρ mx) :
+    LateResult (lateCallees e ks') x program e ks' := by
+  have hC := lateCallees_fits (ks' := ks') hp
+  by_cases hu : e.unconstrainedReads = []
+  · obtain ⟨h, -⟩ | ⟨-, d, hA, _, ⟨_, hE⟩, -⟩ := h
+    · exact absurd hu h
+    · exact IsLateError.result (e := withPages e P) (.inr ⟨hu, d, hA, hE.2.2.2.2.2.2.2.2.1, rfl⟩) hC x ks'
+  · exact IsLateError.result (e := withPages e P) (.inl ⟨hu, rfl⟩) hC x ks'
+
+/-- **At the build's start (118) the model gives no input error**: the code has tested the number of unconstrained reads and the size of the layout's stack. -/
+theorem no_result_at118 {cold : Option Nat} {rt : Runtime} {S S' ρ T P : Nat} {σ σ0 σ1 : RtState} {H : HoldSet} {m d m1 : MachineData} {pool wp cell tb : BitVec 64} {sc : Scratches}
+    {x : ProverAsm.Statement.Input} {bl ebl kbl : List HeapBlock} {ks ks' : ProverAsm.Model.Orch.Blocks} (h : At118At cold rt H m S' σ0 T pool wp cell tb sc mx d σ1 m1)
+    (hp : ProveExecutionFreedPre ProverAsm.Model.End.Repr.shimRepr (runRepr Block) rt (S + ProverX64V3Clmul.Shim.ProveExec.hF.P + 8) σ x program bl (withPages e P) ks ebl kbl ρ mx) :
+    ¬ LateResult (lateCallees e ks') x program e ks' := fun ⟨_, _, h'⟩ ↦ by
+  obtain ⟨a, _, hh, hlen, -⟩ := headPre_of (headRepr_run Block) hp
+  have hu : e.unconstrainedReads = [] := List.length_eq_zero_iff.mp (hlen.symm.trans (hh.at_.urLen.symm.trans h.reads))
+  refine h'.elim (fun h ↦ h.1 hu) fun ⟨_, hlt, _⟩ ↦ ?_
+  obtain ⟨_, -, -, -, -, -, -, -, -, -, hmu⟩ := id h.layout
+  exact absurd hmu (Nat.not_le.2 (Nat.lt_of_lt_of_eq hlt (lateCallees_fits (ks' := ks') hp d h.head)))
+
 end
 
 section
 variable [Host] {Block : Type} {b : ProverX64V3Clmul.Shim.Ctx} {C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block)} {tb cell : BitVec 64} {off Sw So cd : Nat}
   {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr}
 
-/-- **From `prove_execution`'s entry `mx` in a call of Prove**, for the runtime `σ1`, the shared memory `H` and the run there, to the build's start with its facts, or to the return with an input error (`LateError`), or to a stop inside `layout_of`. The premises are
+/-- **From `prove_execution`'s entry `mx` in a call of Prove**, for the runtime `σ1`, the shared memory `H` and the run there, to the build's start with its facts, or to the return with an input error (`LateError`), or to a stop inside `layout_of`, called from a state `d` at directive 69 that this run comes to. The premises are
 those of `prove_execution_retained_blocks`. -/
 theorem execution_late_error {Bs : HeapBlock → Prop} (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
@@ -235,7 +270,7 @@ theorem execution_late_error {Bs : HeapBlock → Prop} (K : RunCode cd) (L : Bui
         (st'.pc = Host.addrOf (cd + 118) ∧ ∃ d σ', At69 mx d ∧
           At118At cold b.rt (warmHold σ1 tb T pool wp sc mx.dmem) mx (execStack b + 8) σ1 T pool wp cell tb sc mx d σ' st'.data) ∨
         LateError Bs m b.rt (b.S - 1024) σ1 H e ebl kbl mx st' ∨
-        ∃ d, At69 mx d ∧ LayoutStopIn b.rt (execStack b) cd d st') ⟨mx, Host.addrOf cd⟩ := by
+        ∃ d, At69 mx d ∧ Runs Host.exe ⟨mx, Host.addrOf cd⟩ ⟨d, Host.addrOf (cd + 69)⟩ ∧ LayoutStopIn b.rt (execStack b) cd d st') ⟨mx, Host.addrOf cd⟩ := by
   have h1 := B.build
   have h2 := B.layout
   have hP : ProverX64V3Clmul.Shim.ProveExec.hF.P = 2936 := rfl
@@ -286,7 +321,7 @@ theorem execution_late_error {Bs : HeapBlock → Prop} (K : RunCode cd) (L : Bui
         exact List.mem_append_right _ (hF f hf))) hq hx ▸ hf)
     · obtain ⟨i, hi, rfl⟩ := range_offset hq
       exact isNone_not_some hx ((hla.2.2 c j1).1 i hi)
-  refine (head_spec K.main hp2 B.df (by omega) hlib.2.2.2.2.2.2.2.2.1 hH).bind fun s hs ↦ ?_
+  refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (head_spec K.main hp2 B.df (by omega) hlib.2.2.2.2.2.2.2.2.1 hH)).bind fun s ⟨hs, hr⟩ ↦ ?_
   rcases hs with ⟨h0, hpc, hA⟩ | ⟨hu, hpc, hrsp, σ', hE, g0, g1, g2, -, hur⟩
   · obtain ⟨d, pc⟩ := s
     obtain rfl : pc = _ := hpc
@@ -297,7 +332,7 @@ theorem execution_late_error {Bs : HeapBlock → Prop} (K : RunCode cd) (L : Bui
     · have hlt := hE.2.2.2.2.2.2.2.2.1
       exact (range_exit K.main hp2 hp3 hp4 B.df (by omega) hlib.2.2.2.2.2.2.2.2.1 hH hA (hA.layoutPre hH hL) h0 ⟨σ', bs, hE⟩ hpc).mono fun s2 ⟨k1, k2, σ2, k3, k4, _⟩ ↦
         .inr (.inl (left (rbl := []) k1 k2 (.inr ⟨hu, d, hA, hlt, rfl⟩) ⟨k4, rfl⟩ List.nodup_nil (fun _ hc ↦ absurd hc List.not_mem_nil) (fun hx ↦ absurd hu hx) k3))
-    · exact .done _ (.inr (.inr ⟨d, hA, hs'⟩))
+    · exact .done _ (.inr (.inr ⟨d, hA, hr, hs'⟩))
   · have hne : e.unconstrainedReads ≠ [] := fun h ↦ hu (by rw [hlen, h]; rfl)
     have hug : ∀ c ∈ a.ur, c ∈ a.given Bf mx.dmem (reg mx .rdx) := fun c hc ↦ List.mem_append_left _ (List.mem_append_right _ hc)
     have hun : a.ur.Nodup := hH.run.nodup.sublist ((List.sublist_append_right _ _).trans (List.sublist_append_left _ _))
@@ -328,6 +363,9 @@ end ProverAsm.Contract.Prove.Handoff
 #guard_axioms ProverAsm.Contract.Prove.Handoff.errPost_shared
 #guard_axioms ProverAsm.Contract.Prove.Handoff.LateLeft.shared
 #guard_axioms ProverAsm.Contract.Prove.Handoff.lateCallees_runs
+#guard_axioms ProverAsm.Contract.Prove.Handoff.lateResult_iff
+#guard_axioms ProverAsm.Contract.Prove.Handoff.frontErr_result
+#guard_axioms ProverAsm.Contract.Prove.Handoff.no_result_at118
 #guard_axioms ProverAsm.Contract.Prove.Handoff.lateCallees_fits
 #guard_axioms ProverAsm.Contract.Prove.Handoff.IsLateError.model
 #guard_axioms ProverAsm.Contract.Prove.Handoff.execution_late_error
