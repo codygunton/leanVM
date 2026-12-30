@@ -139,7 +139,7 @@ theorem ins_dropt (h : SHyp c) (hdrop : OptRHintVecDropSpec c.rt c.S) {g : Nat �
       ⟨hpre, hdf, by rw [hrdi]; exact hobjs, by rw [hrdi]; exact hgot, by rw [hfree]; rfl,
         List.nodup_nil, fun _ hb ↦ (List.not_mem_nil hb).elim, fun _ hb ↦ (List.not_mem_nil hb).elim,
         by rw [hreads]; exact fun _ hr ↦ (List.not_mem_nil hr).elim⟩⟩,
-      fun m' ⟨⟨σ', hrp, hlive, hdf'⟩, hH⟩ ↦ ⟨hdf', hH, σ', ?_, ?_, ?_⟩⟩
+      fun m' ⟨⟨σ', hrp, hlive, hdf'⟩, hH⟩ ↦ ⟨hdf', hH, σ', ?_, ?_, ?_, fun _ hb ↦ (List.not_mem_nil hb).elim⟩⟩
     · exact hrp
     · intro b hb; rw [hlive] at hb; exact hb
     · intro b hb _; rw [hlive]; exact hb

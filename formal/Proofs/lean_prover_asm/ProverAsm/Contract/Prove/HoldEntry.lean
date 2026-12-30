@@ -171,13 +171,13 @@ theorem todo_base (K : HoldEntry b H R) (hc : c = b.watch H Q) {r : RtState} (h 
   · exact .inr (K.held.isNone hx.1 hx.2)
   · exact .inr hx
 
-theorem rt_base (K : HoldEntry b H R) (hc : c = b.watch H Q) (h : Rt c todo dh d) : Rt b todo dh d := by
-  obtain ⟨σ, hn, ht⟩ := h
+theorem rt_base {O : HeapBlock → Prop} (K : HoldEntry b H R) (hc : c = b.watch H Q) (h : Rt c todo dh d O) : Rt b todo dh d O := by
+  obtain ⟨σ, hn, ht, hO⟩ := h
   obtain ⟨r, rfl, hr, -⟩ := rtNow_base K hc hn
-  exact ⟨r, hr, todo_base K hc ht⟩
+  exact ⟨r, hr, todo_base K hc ht, fun l hl ↦ hO l (by simpa using hl)⟩
 
 /-- The held bytes of the hole are as at the entry. -/
-theorem rt_held (K : HoldEntry b H R) (hc : c = b.watch H Q) (h : Rt c todo dh d) :
+theorem rt_held {O : HeapBlock → Prop} (K : HoldEntry b H R) (hc : c = b.watch H Q) (h : Rt c todo dh d O) :
     ∀ q, H.F q → InHole q → d.get? q = b.m0.dmem.get? q := fun q hq hh ↦ by
   obtain ⟨σ, hn, -⟩ := h
   obtain ⟨-, -, -, -, hN⟩ := rtNow_base K hc hn
@@ -188,7 +188,7 @@ variable {PR : ProgramRepr} {r : Run}
 theorem runOk_base (K : HoldEntry b H R) (hc : c = b.watch H Q) (hr : RunOk PR c x r)
     (h : Rt c (r.elems 0 ++ r.wb ++ r.bl) dh d) : RunOk PR b x r := by
   have hf : ∀ l ∈ r.bl ++ wBlocks r.dh r.wptr r.wlen r.wcap, FreshB b l := fun l hl ↦ by
-    obtain ⟨σ, -, -, h2⟩ := rt_base K hc h
+    obtain ⟨σ, -, ⟨-, h2⟩, -⟩ := rt_base K hc h
     rw [wBlocks_eq] at hl
     exact (h2 l (List.mem_append.mpr (List.mem_append.mp hl).symm)).2.1
   subst hc
@@ -442,7 +442,7 @@ theorem prove_call (he : EntryBase c x R) (hr : RunOk PR c x r)
   obtain ⟨σ, hn1, ht1, hF1, hQ⟩ : ∃ σ, RtNow c σ s1.data.dmem ∧ TodoOk c σ
     (r.elems 0 ++ r.wb ++ r.bl) r.dh s1.data.dmem ∧
       Held H σ s1.data.dmem ∧ Q σ.live := by
-    obtain ⟨⟨σw, hnw, htw⟩, -, -⟩ := leaf_rt (K.hyp he) rfl hAw hm (lim := [(0, 0, 8)]) (by heavy_decide) (by rfl)
+    obtain ⟨⟨σw, hnw, htw, -⟩, -, -⟩ := leaf_rt (K.hyp he) rfl hAw hm (lim := [(0, 0, 8)]) (by heavy_decide) (by rfl)
       hrw
     obtain ⟨σ, rfl, hn, hX, hh⟩ := rtNow_base K rfl hnw
     exact ⟨σ, hn, todo_base K rfl htw, held_call K he hA hsame hn hX.1 hh, hX.2⟩
@@ -590,11 +590,14 @@ theorem bad_base (K : HoldEntry b H R) (hc : c = b.watch H Q) {g : Nat → BitVe
   subst hc
   exact ⟨hrt, hp.df, hp.wptr, hp.wlen, hp.wcap, hp.prog, hp.len, hp.fpc, hp.lt, hp.status, hp.bytes⟩
 
-/-- **From `start`'s success to the call of `cpu::prove`, with `H` held there**, or to the second drop loop with a bad input, for any end `E` that follows from there. -/
+/-- **From `start`'s success to the call of `cpu::prove`, with `H` held there**, or to the second drop loop with a bad input, for any end `E` that follows from there. The blocks that `start` returned are
+among those that this loop gives back. -/
 theorem startOk_ends {E : MachineState → Prop} (hc : c = b.watch H Q) (he0 : EntryBase b x R) (K : HoldEntry b H R)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
-    (hbad : ∀ {r g s}, RunOk PR b x r → At2 c.k c.m0 frameSize c.Out NoH (lEntry L2 true) (PEntry C c x r true) g s (rtRel c.σ₀.own) →
-      Eventually (step1 Host.exe) E s) {g : Nat → BitVec 64} {s : MachineState}
+    {g : Nat → BitVec 64} {s : MachineState} (hbad : ∀ {r g s'}, RunOk PR b x r →
+      (∀ l ∈ programBlocks s.data.dmem c.res ++ wBlocks s.data.dmem (fieldOf s.data.dmem c.res 28) (fieldOf s.data.dmem c.res 29) (fieldOf s.data.dmem c.res 27),
+        l ∈ r.elems 0 ++ r.wb ++ r.bl) → At2 c.k c.m0 frameSize c.Out NoH (lEntry L2 true) (PEntry C c x r.any true) g s' (rtRel c.σ₀.own) →
+      Eventually (step1 Host.exe) E s')
     (hA : At2 c.k c.m0 frameSize c.Out NoH startOk (QStartOk PR c x) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (fun st ↦ AtCpuProve H Q PR b x st ∨ E st) s := by
   obtain ⟨r, hr, hrt, hdf, hg66, hg67, hd, hso⟩ := hA.p
@@ -614,6 +617,10 @@ theorem startOk_ends {E : MachineState → Prop} (hc : c = b.watch H Q) (he0 : E
     rw [eval_cmp0, out_buf he rfl rfl rfl hA, Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff,
       ← BitVec.toNat_inj]
     simp
+  have hbl : ∀ l ∈ programBlocks s.data.dmem c.res ++ wBlocks s.data.dmem (fieldOf s.data.dmem c.res 28) (fieldOf s.data.dmem c.res 29) (fieldOf s.data.dmem c.res 27),
+      l ∈ r.elems 0 ++ r.wb ++ r.bl := by
+    rw [Std.ExtHashMap.ext_getElem? (m₁ := s.data.dmem) (m₂ := r.dh) (fun p ↦ hd p), ← hr.pbl, hso.wptr, hso.wlen, hso.wcap, wBlocks_eq]
+    exact fun l hl ↦ List.mem_append.mpr (List.mem_append.mp hl).symm
   -- A bad input: the second drop loop, the status `1`.
   have toBad : ∀ {S : SState} {s1 : MachineState}, Match (startOk.envAt c.k g s.data) S s1.data →
       s1.pc = Host.addrOf (c.k + (lEntry L2 true).i) →
@@ -625,7 +632,7 @@ theorem startOk_ends {E : MachineState → Prop} (hc : c = b.watch H Q) (he0 : E
     intro S s1 hm hpc hok hcv hW
     obtain ⟨hgw, -, -, -⟩ := start_ghosts he hr hso (σ := sigBad)
       (fun _ _ h ↦ lookup_append_of h) rfl rfl hA hg66 hg67 hd
-    exact (hbad hrb (to_entry he rfl hA hrt (fun _ _ _ _ ↦ rfl) hdf hm hpc hok rfl hcv (by rw [hW]; exact hgw)
+    exact (hbad hrb hbl (to_entry he rfl hA hrt (fun _ _ _ _ ↦ rfl) hdf hm hpc hok rfl hcv (by rw [hW]; exact hgw)
       (by rw [hW]; rfl) fun bs h ↦ by rw [hW] at h; cases h)).mono fun _ ↦ .inr
   -- The call of `cpu::prove`.
   have toCall : ∀ {S : SState} {s1 : MachineState}, Match (startOk.envAt c.k g s.data) S s1.data →
@@ -688,8 +695,10 @@ theorem startOk_ends {E : MachineState → Prop} (hc : c = b.watch H Q) (he0 : E
 (`hbad`), for any end `E` that follows from there. -/
 theorem started_ends {E : MachineState → Prop} (hc : c = b.watch H Q) (he0 : EntryBase b x R) (K : HoldEntry b H R)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
-    (hbad : ∀ {r g s}, RunOk PR b x r → At2 c.k c.m0 frameSize c.Out NoH (lEntry L2 true) (PEntry C c x r true) g s (rtRel c.σ₀.own) →
-      Eventually (step1 Host.exe) E s) (hfail : ∀ {s σ}, EntryReturn C b x s → RtNow c σ s.data.dmem → E s) {g : Nat → BitVec 64} {s : MachineState}
+    {g : Nat → BitVec 64} {s : MachineState} (hbad : ∀ {r g s'}, RunOk PR b x r →
+      (∀ l ∈ programBlocks s.data.dmem c.res ++ wBlocks s.data.dmem (fieldOf s.data.dmem c.res 28) (fieldOf s.data.dmem c.res 29) (fieldOf s.data.dmem c.res 27),
+        l ∈ r.elems 0 ++ r.wb ++ r.bl) → At2 c.k c.m0 frameSize c.Out NoH (lEntry L2 true) (PEntry C c x r.any true) g s' (rtRel c.σ₀.own) →
+      Eventually (step1 Host.exe) E s') (hfail : ∀ {s' σ}, fieldOf s.data.dmem c.res 0 = 2 ^ 64 - 1 → EntryReturn C b x s' → RtNow c σ s'.data.dmem → E s')
     (hA : At2 c.k c.m0 frameSize c.Out NoH started (QStarted PR c x) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (fun st ↦ (AtCpuProve H Q PR b x st ∧ fieldOf s.data.dmem c.res 0 ≠ 2 ^ 64 - 1) ∨
       E st) s := by
@@ -725,12 +734,12 @@ theorem started_ends {E : MachineState → Prop} (hc : c = b.watch H Q) (he0 : E
         unfold fieldOf Ctx.res
         rw [addr_add]
       have hAb := at_base (P' := fun _ _ ↦ True) hc hA rfl (rt_held K hc (todo := []) (dh := s.data.dmem)
-        ⟨σ', hn2, List.nodup_nil, fun _ h ↦ by cases h⟩) trivial
+        ⟨σ', hn2, ⟨List.nodup_nil, fun _ h ↦ by cases h⟩, fun _ _ ↦ .inr trivial⟩) trivial
       have hm0' := hm
       rw [show c.k = b.k by rw [hc]; rfl] at hm hpc h4
-      have hn := (leaf_rt he rfl hA hm0' (lim := []) (by heavy_decide) rfl (todo := []) (dh := s.data.dmem) ⟨σ', hn2, List.nodup_nil, fun _ h ↦ by cases h⟩).1
+      have hn := (leaf_rt he rfl hA hm0' (lim := []) (by heavy_decide) rfl (todo := []) (dh := s.data.dmem) ⟨σ', hn2, ⟨List.nodup_nil, fun _ h ↦ by cases h⟩, fun _ _ ↦ .inr trivial⟩).1
       obtain ⟨σe, hne, -⟩ := hn
-      refine .done _ (.inr (hfail (exit_with he0 hAb rfl rfl rfl (by decide) hm hdf hpc (by heavy_decide)
+      refine .done _ (.inr (hfail h0 (exit_with he0 hAb rfl rfl rfl (by decide) hm hdf hpc (by heavy_decide)
         (L := 0) (F := 0) hg66 hg67 (by decide) fun hout _ ↦ entryPost_err henc hmf
           ⟨hI, hH, hAr, hNB, hNL, hS, hE, hV⟩ hs ?_ hout) hne))
       show (s1.data.regs.get64 .rax).toNat % 2 ^ 32 = st
@@ -774,14 +783,15 @@ theorem started_ends {E : MachineState → Prop} (hc : c = b.watch H Q) (he0 : E
       (by rw [gOf_nil]; exact align344 he rfl hA.fixed)
       fun hrt' hdf' _ ↦ ⟨r, hr, hrt', hdf', hg66, hg67, hd, hso⟩
     rw [gOf_nil] at hstep
-    exact (startOk_ends hc he0 K hp hbad hstep).mono fun _ h ↦ h.imp_left fun h ↦ ⟨h, h0⟩
+    exact (startOk_ends hc he0 K hp (fun hr hl ↦ hbad hr (by
+      rwa [Std.ExtHashMap.ext_getElem? (m₁ := s1.data.dmem) (m₂ := s.data.dmem) (fun p ↦ hsame p not_inLim_nil)] at hl)) hstep).mono fun _ h ↦ h.imp_left fun h ↦ ⟨h, h0⟩
 
 /-- **`started_final` with `H` held** at the call of `cpu::prove`, which is not reached if `start` failed. The other end is the return: nothing allocates after `start`. -/
 theorem started_held (hc : c = b.watch H Q) (G : HeldStarted PR b H x R) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH started (QStarted PR c x) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (fun st ↦ (AtCpuProve H Q PR b x st ∧ fieldOf s.data.dmem c.res 0 ≠ 2 ^ 64 - 1) ∨
       EntryReturn C b x st) s :=
-  started_ends hc G.he G.off G.hp (fun hr hB ↦ (entry2_ended G.he hr G.hp G.hfree G.hdrop (bad_base G.off hc hB)).mono fun _ h ↦ h.1) (fun h _ ↦ h) hA
+  started_ends hc G.he G.off G.hp (fun hr _ hB ↦ (entry2_ended G.he hr G.hp G.hfree G.hdrop (bad_base G.off hc hB)).mono fun _ h ↦ h.1) (fun _ h _ ↦ h) hA
 
 end
 

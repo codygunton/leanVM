@@ -34,8 +34,8 @@ variable [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : C
 
 /-- A column's capacity word, its test against `0`. -/
 theorem col_cap0 (hr : RunOk PR c x r) {A : Cut2} (hA7 : A.rs[7]? = some (46, 24)) {i j : Nat}
-    {todo : List HeapBlock} {g : Nat → BitVec 64} {s : MachineState}
-    (hrt : Rt c todo r.dh s.data.dmem) (hcb : r.colsB i ⊆ todo) (hi : i < r.wlen)
+    {O : HeapBlock → Prop} {todo : List HeapBlock} {g : Nat → BitVec 64} {s : MachineState}
+    (hrt : Rt c todo r.dh s.data.dmem O) (hcb : r.colsB i ⊆ todo) (hi : i < r.wlen)
     (hcol : ColAt r i j g) :
     (SBool.cmp .eq .W64 (.load 7 0 8) (.lit 0)).eval (A.envAt c.k g s.data) =
       (BitVec.ofNat 64 (fieldOf r.dh (r.colA i j) 0) == 0#64) := by

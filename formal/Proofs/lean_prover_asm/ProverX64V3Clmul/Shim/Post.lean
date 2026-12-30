@@ -74,9 +74,9 @@ theorem GW.mono {r : Run} {L F : Nat} {g g' : Nat → BitVec 64} (h : GW r L F g
 theorem Rt.dh [Kraken.Labels] {c : Ctx} {todo : List HeapBlock} {dh dh' d : DataMem} (h : Rt c todo dh d)
     (ha : ∀ b ∈ todo, ∀ i < b.2, dh.get? (b.1 + BitVec.ofNat 64 i) = dh'.get? (b.1 + BitVec.ofNat 64 i)) :
     Rt c todo dh' d :=
-  let ⟨σ, hn, ht⟩ := h
-  ⟨σ, hn, ht.1, fun b hb ↦ let ⟨h1, h2, h3, h4⟩ := ht.2 b hb
-    ⟨h1, h2, fun i hi ↦ (h3 i hi).trans (ha b hb i hi), h4⟩⟩
+  let ⟨σ, hn, ht, hO⟩ := h
+  ⟨σ, hn, ⟨ht.1, fun b hb ↦ let ⟨h1, h2, h3, h4⟩ := ht.2 b hb
+    ⟨h1, h2, fun i hi ↦ (h3 i hi).trans (ha b hb i hi), h4⟩⟩, hO⟩
 
 /-- **The facts past `cpu::prove`**: the runtime with the blocks `pend` then the witness's and the
 program's to give back, in `dp` (the memory right after the call, which agrees with `start`'s on the
@@ -108,7 +108,8 @@ theorem resF_congr {g g' : Nat → BitVec 64} (hg : ∀ j, 70 ≤ j → j < 83 �
 
 /-- **At a drop loop's entry**: a leaf of a cut past `start` at the loop's entry, the blocks of the
 witness and the program left to give back, as in `dp`, which agrees with `start`'s memory on them;
-the status (`29`, the second loop's) the entry's, the buffer's bytes the entry's. -/
+the status (`29`, the second loop's) the entry's, the buffer's bytes the entry's. Nothing is said of the other live blocks
+(`Run.any`). -/
 theorem to_entry (he : EntryBase c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {L : LoopIdx}
     {st : Bool} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {s : MachineState} (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) {dp : DataMem}
@@ -123,7 +124,7 @@ theorem to_entry (he : EntryBase c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs) 
     (hst : if st then (gOf σ (A.envAt c.k g s.data) 29).toNat % 2 ^ 32 = (r.W C c x).status
       else (r.W C c x).status = 0)
     (hbytes : ∀ bs, (r.W C c x).bytes = some bs → bs.length ≤ c.cap ∧ BytesAt s.data.dmem c.buf bs) :
-    At2 c.k c.m0 frameSize c.Out NoH (lEntry L st) (PEntry C c x r st)
+    At2 c.k c.m0 frameSize c.Out NoH (lEntry L st) (PEntry C c x r.any st)
       (gOf σ (A.envAt c.k g s.data)) s1 (rtRel c.σ₀.own) := by
   refine next_edge he hrs hA (Rt.dh hrt hag) hdf hm hpc hok hlim hcv
     (fresh2_none (by simp [lEntry, mk, baseRs])) (fun _ hq ↦ (List.not_mem_nil hq).elim)

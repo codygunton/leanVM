@@ -131,7 +131,7 @@ theorem fits_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
   obtain ⟨hrt1, hk1, hsame⟩ := leaf_rt he rfl hA hm (lim := [(0, 0, 8)]) (by heavy_decide) (by rfl)
     hp.rt
   have hrt1' := hrt1
-  obtain ⟨σ, hn1, ht1⟩ := hrt1
+  obtain ⟨σ, hn1, ht1, -⟩ := hrt1
   have hrsp1 : rspOf s1.data = c.base := by
     rw [show c.base = c.base + BitVec.ofNat 64 0 by simp]
     exact leaf_ptr0 hA0 hA.fixed hm (by heavy_decide)
@@ -280,7 +280,7 @@ theorem copied_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     have hrb' : rb = [(BitVec.ofNat 64 (resF g 2), 1 * resF g 1)] := by
       rw [hrb]; simp [vecBlock, h1]
     rw [hrb'] at hrt
-    refine (free_call H.he H.hfree (B := lEntry L1 false) (P' := PEntry C c x r false) rfl rfl hA hrt
+    refine (free_call H.he H.hfree (B := lEntry L1 false) (P' := PEntry C c x r.any false) rfl rfl hA hrt
       hp.df hm hpc rfl (lim := [(0, 0, 8)]) (by heavy_decide) (by rfl) (by heavy_decide)
       List.mem_cons_self ?_ (sg := []) (by heavy_decide) (by heavy_decide)
       (fun r' bb n h6 hr' ↦ absurd (regions_lt hr') (by simp [afterMemcpy, mk, baseRs]; omega))
@@ -293,7 +293,7 @@ theorem copied_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
       rw [List.singleton_append, List.erase_cons_head] at hrt2
       exact ⟨Rt.dh hrt2 hp.agree, hdf, hgw.wptr, hgw.wlen, hgw.wcap, hgw.prog, hgw.len, hgw.fpc,
         hgw.lt, hst, fun bs' h ↦ by
-          rw [hW] at h
+          rw [show r.any.W C c x = _ from hW] at h
           cases h
           exact ⟨hle, hb bs hle hbuf⟩⟩
 

@@ -258,7 +258,8 @@ theorem dropS_step (h : SHyp c) (hp : Placed code c.k) (hdrop : F192VecVecDropSp
       (List.nodup_append.mp (List.nodup_append.mp hnd).2.1).2.1, hlive, ?_,
       by rw [hR]; exact hreads⟩, fun m' ⟨⟨σ', hrp, hlv, hdf'⟩, hH⟩ ↦ ⟨hdf', hH, σ', hrp,
       fun b hb ↦ mem_of_mem_eraseAll (by rw [hlv] at hb; exact hb),
-      fun b hb hn ↦ by rw [hlv]; exact KeccakGkr.mem_eraseAll hb hn⟩⟩
+      fun b hb hn ↦ by rw [hlv]; exact KeccakGkr.mem_eraseAll hb hn,
+      fun b hb ↦ by rw [hlv]; exact not_mem_eraseAll (live_nodup hn.2.1) hb⟩⟩
     · exact callerObjs_frame h hn hk hrsp fun q hq ↦ ⟨272, 24, by
         simp only [List.mem_singleton] at hq; rw [hq], by omega, by omega, by omega⟩
     · intro q hq

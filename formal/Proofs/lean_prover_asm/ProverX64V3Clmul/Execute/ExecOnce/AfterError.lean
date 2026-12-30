@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Contract.Prove.HoldReturn
+public import ProverAsm.Contract.Prove.HeapLeft
 public import ProverX64V3Clmul.Execute.ExecOnce.LaterCall
 public import ProverX64V3Clmul.Execute.ExecOnce.ExecAtCpu
 public import ProverX64V3Clmul.Execute.ExecOnce.ProvePackets
@@ -11,7 +12,7 @@ public import ProverAsm.Contract.Prove.PublishCaller
 public import ProverX64V3Clmul.Shim.StartK.OrStop
 import all ProverAsm.Contract.Prove.FirstCall
 import ProverX64V3Clmul.Execute.ExecOnce.ExecPlacedOf
-import ProverX64V3Clmul.Shim.Drop.Prog.Spec
+import ProverX64V3Clmul.Shim.Drop.Prog.To
 import ProverAsm.Contract.Prove.ReadyVocab
 import ProverAsm.Heavy
 
@@ -25,6 +26,8 @@ the state:
 - `CallerKeeps`, **`KeptState.keep`**: the caller's own steps between two calls, which leave the bytes that the process keeps alone, keep it. It holds for any call. `KeptState.here`,
   `CallerKeeps.free`, `CallerKeeps.malloc`, `CallerKeeps.write`: a caller that frees blocks of its own, allocates and writes its own memory is such, by the contracts of the C library;
 - `CallerInput`: what the caller gives of the next call. The state of the runtime is not in it: `CallerKeeps` has that;
+- **`prove_error_leaks_nothing`**: the same path, and at the error return the live blocks are those of the call and what the process builds once (`OnlyTables`). `CallerKeeps.tables`: the caller's
+  steps leave `TABLES` built or not built;
 - **`prove_after_error`**: from a legal call to `cpu::prove`'s call, or to an allocation failure, or to an error return after which each call is legal whose caller gives its own part.
 -/
 
@@ -169,6 +172,12 @@ theorem CallerKeeps.call (k : CallerKeeps rt σ tb M t m σ1 m1) (h : KeptState 
     hole := fun p hp ↦ hh p hp (k.hole p hp)
     rt := ⟨i, l, g⟩ }
 
+/-- The caller's steps leave `TABLES`' 56 bytes, so its list of buffers. -/
+theorem CallerKeeps.tables (k : CallerKeeps rt σ tb M t m σ1 m1) : gPowBlocks m1.dmem = gPowBlocks m.dmem :=
+  gPowBlocks_same fun _ hi ↦ k.quiet.same _ (.inl (.inr (by
+    obtain ⟨r, hm, hx⟩ := stat_image (written_stat (tb := tb) (tables_written hi))
+    exact ⟨r, by simp only [List.mem_append] at hm ⊢; tauto, hx⟩)))
+
 /-- **The caller frees a block of its own**, one with no kept byte, or the null pointer: what `free`'s contract says of the call from `m1` to `m2`. Its other blocks stay live. -/
 theorem CallerKeeps.free (k : CallerKeeps rt σ tb M t m σ1 m1) (h : KeptState σ tb off M t m) (hla : LiveApart σ m.dmem) (hp : FreePost rt S σ1 n m1 m2)
     (hs : ∀ q, KeptByte σ tb M t q ∨ InRegions execOnly.readOnly q → ¬ scratch m1 S q)
@@ -302,6 +311,50 @@ theorem _root_.ProverAsm.Contract.Prove.ReturnKept.state {t' : Option GPowHdr} (
 
 end
 
+/-- **An error return leaves no block of the call's behind.** `prove_after_error` with one more fact (`OnlyTables`): at the return, the live blocks are those that were live at the call, each once
+and none more, and, if this call built `TABLES`, its buffers. `TABLES` is built once in the process, so a later call adds nothing. This is for each refusal before `cpu::prove`'s call: `start` refuses
+the input, wherever it is in its work, or the rate or the buffer is bad. It says nothing of a refusal by `cpu::prove`. -/
+theorem prove_error_leaks_nothing [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R M : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw So : Nat} {t : Option GPowHdr} {Block : Type}
+    {C₀ : Callees (EntryTypes RunTrace Block)} (hl : ListPlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (B : ProveLibrary b.rt b.S Sw So tb cell off)
+    (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (I : LegalCall b x R tb cell off M t) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
+    (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hlk : ExecLink) (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb) :
+    Eventually (step1 Host.exe) (fun st ↦ RunsBy Host.exe (CallsCpuProve b tb cell off (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st ∧
+      (CallsCpuProve b tb cell off (callMem tb M t) x st ∨ AllocAbort st ∨ (ReturnK C₀ b tb x st ∧
+      ∃ σ t', RtAt b.rt σ st.data.dmem ∧ (∀ q, σ.own q → b.σ₀.own q ∨ (b.m0.dmem.get? q).isNone) ∧ KeptState σ tb off (withTables M st.data.dmem) t' st.data ∧
+        (∀ c ∈ b.σ₀.live, c ∈ σ.live ∧ ((∃ q, InRange c.1 c.2 q ∧ CallByte (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0 q) →
+          ∀ q, InRange c.1 c.2 q → ¬ KeptByte σ tb (withTables M st.data.dmem) t' q ∧ ¬ InRegions execOnly.readOnly q)) ∧
+        (∀ c ∈ σ.live, c ∈ b.σ₀.live ∨ ∀ q, InRange c.1 c.2 q → b.σ₀.own q ∨ (b.m0.dmem.get? q).isNone) ∧
+        OnlyTables b.σ₀.live σ.live b.m0.dmem st.data.dmem ∧
+        ∀ (b' : ProverX64V3Clmul.Shim.Ctx) (x' : ProverAsm.Statement.Input) (R' : BitVec 64 → Prop), b'.rt = b.rt →
+        CallerKeeps b.rt σ tb (withTables M st.data.dmem) t' st.data b'.σ₀ b'.m0 → Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b'.k → CallerInput b' x' R' →
+        (∀ q, CallByte (ProverX64V3Clmul.Shim.frameSize + b'.S) 1 R' b'.buf b'.cap b'.m0 q →
+          ¬ KeptByte σ tb (withTables M st.data.dmem) t' q ∧ ¬ InRegions execOnly.readOnly q) →
+        ∃ t'', LegalCall b' x' (InMem R' b'.m0.dmem) tb cell off (withTables M st.data.dmem) t'' ∧
+          ExecOnlyAt b'.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b'.S) 1 (InMem R' b'.m0.dmem) b'.buf b'.cap b'.m0 ∧
+          ∀ q, withTables M st.data.dmem q → ¬ InRegions execOnly.readOnly q))) ⟨b.m0, Host.addrOf b.k⟩ := by
+  refine (eventually_runsBy (R := CallsCpuProve b tb cell off (callMem tb M t) x) (fun _ ↦ .inl) ?_).mono fun _ h ↦ h.symm
+  have b1 := B.build
+  have b2 := B.once
+  have hlib' := contracts_up B.contracts.1 (show b.rt.budget ≤ b.S by omega)
+  have hlib0 := contracts_up B.contracts.1 (Nat.le_refl _)
+  obtain ⟨kd, hkd⟩ := isa_placed hl 31 rfl
+  obtain ⟨kh, hkh⟩ := isa_placed hl 19 rfl
+  obtain ⟨-, -, c3⟩ := execCode_of_listPlaced hl
+  obtain rfl := I.cellEq
+  refine (prove_to_return (C := C₀) I.hyp (ObjectsAt.extra hxo) I.image I.hole I.ready I.safe I.mapped rfl I.inputHole I.apart hp
+    (fun m _ hm ↦ (hstart _ _ _ _ _ m hm).mono fun _ h ↦ h.imp_right fun h ↦ h.resolve_right id) hpath I.keys I.inputMapped I.live
+    hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1 fun rt O hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_to (S := b.S) shimRepr hkd hkh B.df hf (by omega) O).mono fun st h ↦
+      h.imp ?_ (Or.imp_right ?_)
+  · rintro ⟨hpc, hok, σ, program, bl, a1, a2, a3, a4, a5, a6, a7, a8⟩
+    exact ⟨hpc, hok, σ, program, bl, ⟨a1, a2, a3, callerPlaces_of I.hyp.toEntryBase a6 a5⟩, ExecLoaded.at_call_of hxo I.ready.table hMx a8 a3 hlk c3, a4.2,
+      fun hρ ↦ publish_start a2 a3 a7 hρ hpath⟩
+  rintro ⟨h1, σ, t', hk⟩
+  have hK := hk.state I hxo hMx
+  refine ⟨h1, σ, t', ⟨hk.inv, hk.live, hk.got⟩, hk.fresh, hK, fun c hc ↦ ⟨hk.blocks c hc, fun hq q hx ↦ ⟨hK.off_block hk.live (hk.blocks c hc) (hk.callers c hc hq) q hx,
+    hK.objects.2 q (.inr (.inr ⟨c, hk.blocks c hc, hx⟩))⟩⟩, hk.new, hk.tables I.hyp.rt.2.2.1 I.ready.tables, fun b' x' R' hrt k hp' C hobj ↦ ?_⟩
+  obtain ⟨t'', hK', hs⟩ := hK.keep hk.live hk.got k
+  exact ⟨t'', I.later hK' hp' (C.toProve (hrt ▸ k.rt) k.hole) fun q hq hx ↦ (hobj q hq).1 (hs q hx), hK'.execOnlyAt hxo fun q hq ↦ (hobj q (hq.imp_left And.left)).2, hK'.mem_off⟩
+
 /-- **A call after an error return.** `I` to `hMx`: the first call is legal (it can be a later one itself). `st` is a state that its run reaches, without `cpu::prove`'s call before it
 (`RunsBy`), which says nothing where the arguments fail `ArgsOk`. It is one of three:
 
@@ -329,29 +382,9 @@ theorem prove_after_error [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.
           ¬ KeptByte σ tb (withTables M st.data.dmem) t' q ∧ ¬ InRegions execOnly.readOnly q) →
         ∃ t'', LegalCall b' x' (InMem R' b'.m0.dmem) tb cell off (withTables M st.data.dmem) t'' ∧
           ExecOnlyAt b'.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b'.S) 1 (InMem R' b'.m0.dmem) b'.buf b'.cap b'.m0 ∧
-          ∀ q, withTables M st.data.dmem q → ¬ InRegions execOnly.readOnly q))) ⟨b.m0, Host.addrOf b.k⟩ := by
-  refine (eventually_runsBy (R := CallsCpuProve b tb cell off (callMem tb M t) x) (fun _ ↦ .inl) ?_).mono fun _ h ↦ h.symm
-  have b1 := B.build
-  have b2 := B.once
-  have hlib' := contracts_up B.contracts.1 (show b.rt.budget ≤ b.S by omega)
-  have hlib0 := contracts_up B.contracts.1 (Nat.le_refl _)
-  obtain ⟨kd, hkd⟩ := isa_placed hl 31 rfl
-  obtain ⟨kh, hkh⟩ := isa_placed hl 19 rfl
-  obtain ⟨-, -, c3⟩ := execCode_of_listPlaced hl
-  obtain rfl := I.cellEq
-  refine (prove_to_return (C := C₀) I.hyp (ObjectsAt.extra hxo) I.image I.hole I.ready I.safe I.mapped rfl I.inputHole I.apart hp
-    (fun m _ hm ↦ (hstart _ _ _ _ _ m hm).mono fun _ h ↦ h.imp_right fun h ↦ h.resolve_right id) hpath I.keys I.inputMapped I.live
-    hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1 fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh B.df hf (by omega)).mono fun st h ↦
-      h.imp ?_ (Or.imp_right ?_)
-  · rintro ⟨hpc, hok, σ, program, bl, a1, a2, a3, a4, a5, a6, a7, a8⟩
-    exact ⟨hpc, hok, σ, program, bl, ⟨a1, a2, a3, callerPlaces_of I.hyp.toEntryBase a6 a5⟩, ExecLoaded.at_call_of hxo I.ready.table hMx a8 a3 hlk c3, a4.2,
-      fun hρ ↦ publish_start a2 a3 a7 hρ hpath⟩
-  rintro ⟨h1, σ, t', hk⟩
-  have hK := hk.state I hxo hMx
-  refine ⟨h1, σ, t', ⟨hk.inv, hk.live, hk.got⟩, hk.fresh, hK, fun c hc ↦ ⟨hk.blocks c hc, fun hq q hx ↦ ⟨hK.off_block hk.live (hk.blocks c hc) (hk.callers c hc hq) q hx,
-    hK.objects.2 q (.inr (.inr ⟨c, hk.blocks c hc, hx⟩))⟩⟩, hk.new, fun b' x' R' hrt k hp' C hobj ↦ ?_⟩
-  obtain ⟨t'', hK', hs⟩ := hK.keep hk.live hk.got k
-  exact ⟨t'', I.later hK' hp' (C.toProve (hrt ▸ k.rt) k.hole) fun q hq hx ↦ (hobj q hq).1 (hs q hx), hK'.execOnlyAt hxo fun q hq ↦ (hobj q (hq.imp_left And.left)).2, hK'.mem_off⟩
+          ∀ q, withTables M st.data.dmem q → ¬ InRegions execOnly.readOnly q))) ⟨b.m0, Host.addrOf b.k⟩ :=
+  (prove_error_leaks_nothing hl hp B hpath I hxo hMx hlk hstart).mono fun _ h ↦ ⟨h.1, h.2.imp_right (Or.imp_right fun ⟨h0, σ, t', h1, h2, h3, h4, h5, _, h6⟩ ↦
+    ⟨h0, σ, t', h1, h2, h3, h4, h5, h6⟩)⟩
 
 end
 
@@ -363,4 +396,5 @@ end ProverX64V3Clmul.Execute.ExecOnce
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.CallerKeeps.write
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.CallsCpuProve.published
 #guard_axioms ProverAsm.Contract.Prove.ReturnKept.state
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_error_leaks_nothing
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_after_error

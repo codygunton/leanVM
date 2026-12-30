@@ -251,7 +251,7 @@ theorem prove_back {E Stp : MachineState → Prop} (H : Hyp PR c x R r) {P : (Na
       fun _ hq ↦ (List.not_mem_nil hq).elim,
       fun a h ↦ .inl (covered_all (ex := exOf [] resM13) (gC_gok _ _ _ _ _) (by heavy_decide)
         (h.elim id False.elim)),
-      s2.data.dmem, bl, ⟨σ', hn2, todo_owned hn1 hk1 ht1 hO fun b hb ↦ (hto.2 b hb).1⟩, hdf2,
+      s2.data.dmem, bl, ⟨σ', hn2, todo_owned hn1 hk1 ht1 hO fun b hb ↦ (hto.2 b hb).1, fun _ _ ↦ .inr trivial⟩, hdf2,
       hgw.mono (fun j hj ↦ hg' _ j (by omega)) ((hg' _ 66 (by omega)).trans hgw.len)
         ((hg' _ 67 (by omega)).trans hgw.fpc) hgw.lt,
       fun b hb i hi ↦ (hto.2 b hb).2.2.1 i hi, hrate, hbuf, (hg' _ 22 (by omega)).trans houtp,
@@ -296,7 +296,7 @@ theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuProveSpec PR C c.rt c.S x)
   have hfs : frameSize = 912 := rfl
   obtain ⟨hrt1, hk1, hsame⟩ := leaf_rt he rfl hA hm (lim := [(0, 0, 8)]) (by heavy_decide) (by rfl)
     hp.rt
-  obtain ⟨σ, hn1, ht1⟩ := hrt1
+  obtain ⟨σ, hn1, ht1, -⟩ := hrt1
   have hb0 : (callProve.envAt c.k g s.data).regions[0]? = some (c.base, frameSize + 8) :=
     base0 hA0 hA.fixed s.data _
   have hrsp1 : rspOf s1.data = c.base := by

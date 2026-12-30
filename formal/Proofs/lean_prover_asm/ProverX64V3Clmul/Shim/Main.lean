@@ -310,7 +310,7 @@ theorem entry_final (G : Hyps PR C c x R) :
   have hbt := Ctx.base_toNat he
   obtain ⟨hstk, hinv, hla, -, hgot, -⟩ := G.he.rt
   have hn0 : RtNow c c.σ₀ c.m0.dmem := ⟨hinv, hla, hgot, fun _ h ↦ .inl h⟩
-  have hrt0 : Rt c [] c.m0.dmem c.m0.dmem := ⟨c.σ₀, hn0, List.nodup_nil, fun _ h ↦ by cases h⟩
+  have hrt0 : Rt c [] c.m0.dmem c.m0.dmem := ⟨c.σ₀, hn0, ⟨List.nodup_nil, fun _ h ↦ by cases h⟩, fun _ _ ↦ .inr trivial⟩
   obtain ⟨-, hk1, hsame⟩ := leaf_rt he rfl hA hm (lim := [(0, 0, frameSize)]) (by heavy_decide)
     rfl hrt0
   have hb0 : (entry.envAt c.k (gE c) c.m0).regions[0]? = some (c.base, frameSize + 8) :=

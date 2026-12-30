@@ -420,11 +420,24 @@ def PC63 (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ prog : List Op, c.A.instructions.mapM decodeOp = .ok prog ∧
     OpsJ c d g c.A.instructions.length prog
 
+/-- **The instructions decoded**, whichever blocks `start` owns: `PC63` without `SBase`. -/
+def PC63F (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ prog : List Op, c.A.instructions.mapM decodeOp = .ok prog ∧
+    (c.A.instructions.take c.A.instructions.length).mapM decodeOp = .ok prog ∧ prog.length = c.A.instructions.length ∧
+    NamesVec c d.dmem g c.A.names ∧ GA c 8 8 g ∧
+    (g 33).toNat = c.A.instructions.length ∧ 48 * c.A.instructions.length + 8 ≤ 2 ^ 63 ∧
+    OpsVec d.dmem g prog ∧ OpsPL c d.dmem g
+
 end
 
 
 section
 variable [Host] {c : SC}
+
+/-- `PC63` is `PC63F` and `SBase` with the names' and the instructions' blocks. -/
+theorem PC63.facts {g : Nat → BitVec 64} {d : MachineData} (h : PC63 c g d) : PC63F c g d ∧ SBase c (nameOpBlocks g) d :=
+  let ⟨prog, hmp, h1, h2, hb, hr⟩ := h
+  ⟨⟨prog, hmp, h1, h2, hr⟩, hb⟩
 
 /-- The instructions' loop's facts under ghosts that agree below `120`. -/
 theorem OpsJ.congr {d : MachineData} {g g' : Nat → BitVec 64} {j : Nat} {ps : List Op}

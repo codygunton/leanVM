@@ -12,8 +12,8 @@ public meta import ProverX64V3Clmul.Shim.Contracts
 `LF`: the facts at the cuts of the two drop loops (the first after the proof's bytes are copied,
 `st = false`; the second with a status, `st = true`), with the blocks `todo` still to give back.
 
-- `dropped_final1`, `dropped_ended2`: after the program's drop, the return (`Final`), the second loop's with the runtime's state there (`Ended`);
-- `wfreed_step`: the program's drop (`ProgramDropSpec`);
+- `dropped_final1`, `dropped_ended2`: after the program's drop, the return (`Final`), the second loop's with the runtime's state there (`EndedIn`, so `Ended`);
+- `wfreed_step`: the program's drop (`ProgramDropTo`, from `ProgramDropSpec` if nothing is said of the live blocks);
 - `done_step`: `free` of the witness's buffer.
 -/
 
@@ -28,13 +28,14 @@ open ProverAsm.Statement LeanVM LeanVM.Prover ProverAsm.Model.Orch
 
 variable {Trace Block : Type}
 
-/-- **The facts at the drop loops' cuts**: the runtime with the blocks `todo` to give back, the
+/-- **The facts at the drop loops' cuts**: the runtime with the blocks `todo` to give back, each other live block one of
+the run's `only`, the
 direction flag clear, the witness's `Vec` (ghosts 21, 24, 25) and the program's bytes (100 to 126)
 the run's, the output's words (66, 67) and the status (29, or `0` in the first loop) and the
 buffer's bytes `W`'s. -/
 structure LF [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run)
     (st : Bool) (todo : List HeapBlock) (g : Nat → BitVec 64) (d : MachineData) : Prop where
-  rt : Rt c todo r.dh d.dmem
+  rt : Rt c todo r.dh d.dmem r.only
   df : d.df = false
   wptr : g 21 = BitVec.ofNat 64 r.wptr
   wlen : g 24 = BitVec.ofNat 64 r.wlen
@@ -53,6 +54,25 @@ def Reported (W : ProverAsm.Model.Shim.Written) (outp : BitVec 64) (m : MachineD
 /-- **The entry's return with the runtime's state there**, nothing left to give back, and with the run's writes reported. -/
 def Ended [Host] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run) (st : MachineState) : Prop :=
   EntryReturn C c x st ∧ (∃ σ, RtNow c σ st.data.dmem) ∧ Reported (r.W C c x) c.outp st.data
+
+/-- **The entry's return, where each live block is one of the run's `only`**: the run's own blocks are given back, all of them. -/
+def EndedIn [Host] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run) (st : MachineState) : Prop :=
+  EntryReturn C c x st ∧ (∃ σ, RtNow c σ st.data.dmem ∧ ∀ b ∈ σ.live, r.only b) ∧ Reported (r.W C c x) c.outp st.data
+
+theorem EndedIn.ended [Host] {C : Callees (EntryTypes Trace Block)} {c : Ctx} {x : Input} {r : Run} {st : MachineState} (h : EndedIn C c x r st) :
+    Ended C c x r st := ⟨h.1, let ⟨σ, hn, _⟩ := h.2.1; ⟨σ, hn⟩, h.2.2⟩
+
+/-- **The program's drop, where each live block after it was live before and is none of the program's, or is one of `O`**. -/
+def ProgramDropTo [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (O : HeapBlock → Prop) : Prop :=
+  ∀ σ p bl, Spec (Kraken.label! dropProgramLabel) (ProgramDropPre PR rt S σ p bl)
+    (fun m m' ↦ (∃ σ', RtPostRel rt S σ σ' (fun a ↦ ∃ b ∈ bl, InRange b.1 b.2 a)
+      (fun a ↦ ∃ b ∈ bl, InRange b.1 b.2 a) m m' ∧ ∀ b ∈ σ'.live, (b ∈ σ.live ∧ b ∉ bl) ∨ O b) ∧
+      m'.df = false)
+
+/-- With nothing asked of the live blocks it is `ProgramDropSpec`. -/
+theorem ProgramDropSpec.any [Host] {PR : ProgramRepr} {rt : Runtime} {S : Nat}
+    (h : ProgramDropSpec PR rt S) : ProgramDropTo PR rt S fun _ ↦ True := fun σ p bl m hm ↦
+  (h σ p bl m hm).mono fun _ ⟨h1, h2, ⟨σ', h3⟩, h4⟩ ↦ ⟨h1, h2, ⟨σ', h3, fun _ _ ↦ .inr trivial⟩, h4⟩
 
 /-- It is an end of the entry. -/
 theorem Ended.final [Host] {C : Callees (EntryTypes Trace Block)} {c : Ctx} {x : Input} {r : Run} {st : MachineState} (h : Ended C c x r st) : Final C c x st := .inl h.1
@@ -81,9 +101,9 @@ theorem dropped_final1 (he : EntryBase c x R) (hr : RunOk PR c x r)
 runtime's state. -/
 theorem dropped_ended2 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k) {g : Nat → BitVec 64}
-    {st : MachineState} {todo : List HeapBlock}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH (lDropped L2 true) (LF C c x r true todo) g st (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Ended C c x r) st := by
+    {st : MachineState}
+    (hA : At2 c.k c.m0 frameSize c.Out NoH (lDropped L2 true) (LF C c x r true []) g st (rtRel c.σ₀.own)) :
+    Eventually (step1 Host.exe) (EndedIn C c x r) st := by
   refine At2.walk hp hA wDropped2 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
   have hst : status st'.data = (r.W C c x).status := by
     have hs := hA.p.status
@@ -94,7 +114,7 @@ theorem dropped_ended2 (he : EntryBase c x R) (hr : RunOk PR c x r)
     show (ext .W32 (low .W32 (g 29))).toNat % 2 ^ 32 = _
     simp [ext, low, BitVec.toNat_setWidth]
   exact ⟨exit_final he hr hA rfl rfl rfl (by decide) hm hA.p.df hpc (by heavy_decide) hA.p.len hA.p.fpc hA.p.lt hst fun bs h ↦ (hA.p.bytes bs h).2,
-    let ⟨σ, hn, _⟩ := (leaf_rt he rfl hA hm (lim := []) (by heavy_decide) rfl hA.p.rt).1; ⟨σ, hn⟩,
+    let ⟨σ, hn, _, hO⟩ := (leaf_rt he rfl hA hm (lim := []) (by heavy_decide) rfl hA.p.rt).1; ⟨σ, hn, fun b hb ↦ (hO b hb).resolve_left List.not_mem_nil⟩,
     hst, (exit_wrote hA rfl (by decide) hm (by heavy_decide) hA.p.len hA.p.fpc hA.p.lt).1⟩
 
 /-- **The frame's known words**: the bytes at the frame's offset `off + i` of a cut whose words
@@ -258,9 +278,9 @@ theorem hintsJtAt_congr {d d' : DataMem} (h : HintsJtAt d)
   exact hb i (by simpa using hi)
 
 /-- **The program's drop**: from `lWfreed`'s leaf at the call of the drop glue, its contract
-(`ProgramDropSpec`), to `lDropped`, the runtime with nothing left to give back. -/
+(`ProgramDropTo`), to `lDropped`, the runtime with nothing left to give back. -/
 theorem wfreed_call (he : EntryBase c x R) (hr : RunOk PR c x r)
-    (hdrop : ProgramDropSpec PR c.rt c.S) {L : LoopIdx} {st : Bool} {g : Nat → BitVec 64}
+    (hdrop : ProgramDropTo PR c.rt c.S r.only) {L : LoopIdx} {st : Bool} {g : Nat → BitVec 64}
     {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lWfreed L st) (LF C c x r st r.bl) g s (rtRel c.σ₀.own))
     {S : SState} {s1 : MachineState} (hm : Match ((lWfreed L st).envAt c.k g s.data) S s1.data)
@@ -279,7 +299,7 @@ theorem wfreed_call (he : EntryBase c x R) (hr : RunOk PR c x r)
   have h0 : ((lWfreed L st).envAt c.k g s.data).regions[0]? = some (c.base, frameSize + 8) :=
     base0 hA0 hA.fixed s.data _
   obtain ⟨hrt1, hk1, hsame⟩ := leaf_rt he hrs hA hm hw (by rfl) hA.p.rt
-  obtain ⟨σ, hn1, ht1⟩ := hrt1
+  obtain ⟨σ, hn1, ht1, hO1⟩ := hrt1
   have hrsp1 : rspOf s1.data = c.base := by
     rw [show c.base = c.base + BitVec.ofNat 64 0 by simp]
     exact leaf_ptr0 hA0 hA.fixed hm hrsp
@@ -359,7 +379,7 @@ theorem wfreed_call (he : EntryBase c x R) (hr : RunOk PR c x r)
   refine Eventually.mono (At2.call hA hm hpc (hdrop σ r.program r.bl) hpre hdi (σ := [])
     (res := []) (resM := []) (p := 6) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
     (Rc := Rc c σ (fun a ↦ ∃ b ∈ r.bl, InRange b.1 b.2 a) s1.data) hok ?_) fun s2 h ↦ ⟨_, h⟩
-  intro s2 ⟨⟨σ', hpost⟩, hdf2⟩
+  intro s2 ⟨⟨σ', hpost, hO2⟩, hdf2⟩
   have hfreshG : ∀ a, (∃ b ∈ r.bl, InRange b.1 b.2 a) → c.Fresh a := fun a ⟨b, hb, hin⟩ ↦ by
     obtain ⟨hl, hf, -⟩ := ht1.2 b (by simpa using hb)
     obtain ⟨j, hj, rfl⟩ := inRange_exists (hn1.2.1.2.2 b hl).2.1 hin
@@ -372,7 +392,7 @@ theorem wfreed_call (he : EntryBase c x R) (hr : RunOk PR c x r)
     ?_⟩
   have hp := hA.p
   have hrtn := rtNow_post hpost hn1.2.2.2 hk1 fun a _ h _ _ ↦ hfreshG a h
-  refine ⟨⟨σ', hrtn, List.nodup_nil, fun b hb ↦ by cases hb⟩, hdf2, hp.wptr, hp.wlen, hp.wcap,
+  refine ⟨⟨σ', hrtn, ⟨List.nodup_nil, fun b hb ↦ by cases hb⟩, fun b hb ↦ .inr ((hO2 b hb).elim (fun h ↦ (hO1 b h.1).resolve_left h.2) id)⟩, hdf2, hp.wptr, hp.wlen, hp.wcap,
     hp.prog, hp.len, hp.fpc, hp.lt, hp.status, fun bs hbs ↦ ?_⟩
   obtain ⟨hlen, hb⟩ := hp.bytes bs hbs
   refine ⟨hlen, buf_post he hpost hn1.2.2.2 hk1 hrsp1 (fun i hi hG ↦ ?_) hlen
@@ -382,7 +402,7 @@ theorem wfreed_call (he : EntryBase c x R) (hr : RunOk PR c x r)
 /-- **The first loop's program drop**, then the return. -/
 theorem wfreed_final1 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k)
-    (hdrop : ProgramDropSpec PR c.rt c.S) {g : Nat → BitVec 64} {s : MachineState}
+    (hdrop : ProgramDropTo PR c.rt c.S r.only) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lWfreed L1 false) (LF C c x r false r.bl) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s := by
   refine At2.walk hp hA wWfreed1 ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
@@ -393,9 +413,9 @@ theorem wfreed_final1 (he : EntryBase c x R) (hr : RunOk PR c x r)
 /-- **The second loop's program drop**, then the return. -/
 theorem wfreed_ended2 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k)
-    (hdrop : ProgramDropSpec PR c.rt c.S) {g : Nat → BitVec 64} {s : MachineState}
+    (hdrop : ProgramDropTo PR c.rt c.S r.only) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lWfreed L2 true) (LF C c x r true r.bl) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Ended C c x r) s := by
+    Eventually (step1 Host.exe) (EndedIn C c x r) s := by
   refine At2.walk hp hA wWfreed2 ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   exact (wfreed_call he hr hdrop hA hm hpc rfl (by heavy_decide) (by heavy_decide)
     (by heavy_decide) (by heavy_decide) (by heavy_decide)).bind fun _ ⟨_, h⟩ ↦

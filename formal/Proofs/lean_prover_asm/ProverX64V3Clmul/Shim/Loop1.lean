@@ -137,13 +137,15 @@ theorem head1 (he : EntryBase c x R) (hr : RunOk PR c x r)
           (by heavy_decide) (by heavy_decide) (by heavy_decide) (by heavy_decide)).bind
           fun _ h ↦ KN _ _ h, trivial⟩
 
-/-- **The first drop loop**: from its entry to the return. -/
-theorem entry1 (he : EntryBase c x R) (hr : RunOk PR c x r)
+/-- **The first drop loop**: from its entry to the return. Nothing is said of the live blocks (`Run.any`). -/
+theorem entry1 (he : EntryBase c x R) (hr0 : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k) (hfree : FreeSpec c.rt c.S)
-    (hdrop : ProgramDropSpec PR c.rt c.S) {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH (lEntry L1 false) (PEntry C c x r false) g s (rtRel c.σ₀.own)) :
+    (hdrop0 : ProgramDropSpec PR c.rt c.S) {g : Nat → BitVec 64} {s : MachineState}
+    (hA : At2 c.k c.m0 frameSize c.Out NoH (lEntry L1 false) (PEntry C c x r.any false) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s :=
-  have KD : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH (lDone L1 false) (PDone C c x r false) g s (rtRel c.σ₀.own) →
+  have hr := hr0.only fun _ ↦ True
+  have hdrop := hdrop0.any
+  have KD : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH (lDone L1 false) (PDone C c x r.any false) g s (rtRel c.σ₀.own) →
       Eventually (step1 Host.exe) (Final C c x) s :=
     fun _ _ h ↦ done_final1 he hr hp hfree hdrop h
   At2.walk hp hA wEntry1 ⟨trivial, trivial, trivial⟩

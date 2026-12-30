@@ -240,7 +240,8 @@ theorem dhErr_step (h : SHyp c) (hp : Placed code c.k) (hdrop : RHintVecDropSpec
       fun b hb' i hi ↦ ⟨fun q hq hin ↦ ?_, fun hs ↦ scratchRet_not_fresh h hrsp hs (hfr b hb' i hi)⟩,
       fun r hr ↦ ?_⟩, fun m' ⟨⟨σ', hrp, hlive, hdf'⟩, hH⟩ ↦ ⟨hdf', hH, σ', hrp,
         fun b hb' ↦ mem_of_mem_eraseAll (by rw [hlive] at hb'; exact hb'),
-        fun b hb' hn' ↦ by rw [hlive]; exact KeccakGkr.mem_eraseAll hb' hn'⟩⟩
+        fun b hb' hn' ↦ by rw [hlive]; exact KeccakGkr.mem_eraseAll hb' hn',
+        fun b hb' ↦ by rw [hlive]; exact not_mem_eraseAll (live_nodup hn.2.1) hb'⟩⟩
     · -- The hints' tags.
       rw [hrdi, f2, h76] at hj
       have hj' : j < (g 74).toNat := by omega

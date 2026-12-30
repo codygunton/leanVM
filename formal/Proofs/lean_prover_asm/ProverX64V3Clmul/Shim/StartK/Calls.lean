@@ -108,7 +108,7 @@ not data memory, and hands out the blocks `new` (fresh before, live after, nonem
 `start` owns those before and `new`. -/
 theorem base_call (h : SHyp c) {σ σ' : RtState} {W T : BitVec 64 → Prop} {d1 d2 : MachineData}
     {todo new : List HeapBlock} (hn : RtNow c.rc σ d1.dmem)
-    (ht : TodoOk c.rc σ todo d1.dmem d1.dmem) (hlv : LiveFrom c σ) (hth : SameThreads c.σ₀ σ)
+    (ht : TodoOk c.rc σ todo d1.dmem d1.dmem) (hlv : LiveFrom c todo σ) (hth : SameThreads c.σ₀ σ)
     (hin : ∀ p, c.R p → (c.m0.dmem.get? p).isSome → d1.dmem.get? p = c.m0.dmem.get? p)
     (hk : KeptRel (rtRel c.σ₀.own) c.m0.dmem d1.dmem) (hrsp : rspOf d1 = c.base) (hpost : RtPost c.rt c.S σ σ' W d1 d2)
     (hdf : d2.df = false) (hW : ∀ a, W a → InFrame c a ∨ T a) (hT : ∀ a, T a → c.rc.Fresh a)
@@ -150,8 +150,8 @@ theorem base_call (h : SHyp c) {σ σ' : RtState} {W T : BitVec 64 → Prop} {d1
     · refine ⟨?_, hfresh b hb, fun _ _ ↦ rfl, (hnew b hb).1⟩
       exact hlive.mem_iff.mpr (List.mem_append_left _ hb)
   · rcases List.mem_append.mp (hlive.mem_iff.mp hb) with hb | hb
-    · exact .inr (hfresh b hb)
-    · exact hlv.2 b hb
+    · exact .inr ⟨hfresh b hb, List.mem_append_right _ hb⟩
+    · exact (hlv.2 b hb).imp_right (And.imp_right (List.mem_append_left _))
   · rw [call_R h hn hk hrsp hpost hW hT hp hm]
     exact hin p hp hm
 

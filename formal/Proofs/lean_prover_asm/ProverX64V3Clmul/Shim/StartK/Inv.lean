@@ -160,9 +160,9 @@ section
 variable [Kraken.Labels]
 
 /-- **The live blocks from the entry's**: every block live at the entry still live, every live
-block live at the entry or fresh (`Program::new`'s precondition reads the live set). -/
-def LiveFrom (c : SC) (σ : RtState) : Prop :=
-  (∀ b ∈ c.σ₀.live, b ∈ σ.live) ∧ ∀ b ∈ σ.live, b ∈ c.σ₀.live ∨ ProverX64V3Clmul.Shim.FreshB c.rc b
+block live at the entry, or fresh (`Program::new`'s precondition reads the live set) and one of `T`. -/
+def LiveFrom (c : SC) (T : List HeapBlock) (σ : RtState) : Prop :=
+  (∀ b ∈ c.σ₀.live, b ∈ σ.live) ∧ ∀ b ∈ σ.live, b ∈ c.σ₀.live ∨ ProverX64V3Clmul.Shim.FreshB c.rc b ∧ b ∈ T
 
 /-- **The random statics since the entry**: `KEYS` and what `hashmap_random_keys` writes data memory, its statics valid,
 what it only reads as at the entry; and where the thread had its keys at the entry, it has them and the statics are
@@ -188,22 +188,22 @@ def SBaseOn (c : SC) (rs : List (BitVec 64 × Nat)) (L : RtState → Prop) (todo
     HoleKept c.m0 d ∧ StKept c rs d.dmem
 
 /-- **Every cut past phase A up to `Program::new`**: `SBaseOn` with the live set from the entry's
-(`LiveFrom`) and all the statics as at the entry (`staticsIn`, `TABLES` and its buffers among them,
+(`LiveFrom`: the others are those that `start` owns) and all the statics as at the entry (`staticsIn`, `TABLES` and its buffers among them,
 which the statics memory holds; `Program::new`'s `g_pow` may build `TABLES`). -/
 abbrev SBase (c : SC) (todo : List HeapBlock) (d : MachineData) : Prop :=
-  SBaseOn c (staticsIn c.m0.dmem) (LiveFrom c) todo d
+  SBaseOn c (staticsIn c.m0.dmem) (LiveFrom c todo) todo d
 
-/-- **The runtime's states after `Program::new`**, its memory `d`: the live set from the entry's (`LiveFrom`), `TABLES`
+/-- **The runtime's states after `Program::new`**, its memory `d`: the live set from the entry's (`LiveFrom`: the others are `todo` and `TABLES`' buffers), `TABLES`
 built or not, its 56 bytes the entry's if it was built then (`TabSince`), its buffers its buffers at the entry or not live
 then. -/
-def LiveTab (c : SC) (d : DataMem) (σ : RtState) : Prop :=
-  LiveFrom c σ ∧ Build.X64.GPowTablesAt σ d ∧ ProgramNew.TabSince c.m0.dmem d ∧
+def LiveTab (c : SC) (todo : List HeapBlock) (d : DataMem) (σ : RtState) : Prop :=
+  LiveFrom c (todo ++ Build.X64.gPowBlocks d) σ ∧ Build.X64.GPowTablesAt σ d ∧ ProgramNew.TabSince c.m0.dmem d ∧
     ∀ b ∈ Build.X64.gPowBlocks d, b ∈ Build.X64.gPowBlocks c.m0.dmem ∨ b ∉ c.σ₀.live
 
 /-- **A cut past `Program::new`**: `SBaseOn` with `TABLES`' buffers at the entry kept (`g_pow` may have built
 `TABLES`) and `LiveTab`. -/
 abbrev SBaseP (c : SC) (todo : List HeapBlock) (d : MachineData) : Prop :=
-  SBaseOn c (Build.X64.gPowBlocks c.m0.dmem) (LiveTab c d.dmem) todo d
+  SBaseOn c (Build.X64.gPowBlocks c.m0.dmem) (LiveTab c todo d.dmem) todo d
 
 /-- The names' `Vec<&str>` (ghosts `30` to `32`) holds `names`, its capacity the names' count,
 each name's bytes in the input's areas and data memory at the entry (`from_utf8` gives slices of

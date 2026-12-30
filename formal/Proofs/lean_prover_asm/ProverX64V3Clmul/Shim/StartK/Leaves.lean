@@ -38,49 +38,56 @@ theorem tables_not_own (h : SHyp c) {σ : RtState} {d : DataMem} (hn : RtNow c.r
   fun _ hi ho ↦ (static_byte h tables_static hi).2.1 (hn.2.2.2 _ ho)
 
 /-- **`LiveTab` before `Program::new`**: `TABLES` as at the entry. -/
-theorem liveTab_of (h : SHyp c) {σ : RtState} {d : DataMem} (hn : RtNow c.rc σ d) (hlf : LiveFrom c σ)
-    (hag : StKept c (staticsIn c.m0.dmem) d) : LiveTab c d σ := by
+theorem liveTab_of (h : SHyp c) {σ : RtState} {d : DataMem} (hn : RtNow c.rc σ d) {T : List HeapBlock} (hlf : LiveFrom c T σ)
+    (hag : StKept c (staticsIn c.m0.dmem) d) : LiveTab c T d σ := by
   have hT : ∀ i < 56, d.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) =
       c.m0.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) := fun i hi ↦ hag.1 _ tables_static i hi
   have h0 : GPowTablesAt c.σ₀ c.m0.dmem := (h.statics.2.1 c.m0.dmem fun _ _ _ _ ↦ rfl).1
-  refine ⟨hlf, ?_, .inl hT, fun b hb ↦ .inl (ProgramNew.gPowBlocks_frame hT ▸ hb)⟩
+  refine ⟨⟨hlf.1, fun b hb ↦ (hlf.2 b hb).imp_right (And.imp_right (List.mem_append_left _))⟩, ?_, .inl hT, fun b hb ↦ .inl (ProgramNew.gPowBlocks_frame hT ▸ hb)⟩
   refine ProgramNew.Iv.GPowTablesAt.relive (ProgramNew.gPowTablesAt_frame h0 hT fun b hb i hi ↦
     hag.1 b (tabBlocks_static b hb) i hi) (tables_not_own h hn) fun b hb ↦ ?_
   rw [ProgramNew.gPowBlocks_frame hT] at hb
   exact hlf.1 b (ProgramNew.gPowBlocks_live h0 hb)
 
 /-- **`LiveTab` in memory that keeps `TABLES`**, its 56 bytes and its buffers. -/
-theorem LiveTab.same {σ : RtState} {d d' : DataMem} (hl : LiveTab c d σ)
+theorem LiveTab.same {σ : RtState} {T : List HeapBlock} {d d' : DataMem} (hl : LiveTab c T d σ)
     (hT : ∀ i < 56, d'.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) =
       d.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i))
     (hb : ∀ b ∈ gPowBlocks d, ∀ i < b.2, d'.get? (b.1 + BitVec.ofNat 64 i) = d.get? (b.1 + BitVec.ofNat 64 i)) :
-    LiveTab c d' σ :=
-  ⟨hl.1, ProgramNew.gPowTablesAt_frame hl.2.1 hT hb, hl.2.2.1.trans (.inl hT), fun b hb' ↦
+    LiveTab c T d' σ :=
+  ⟨by rw [ProgramNew.gPowBlocks_frame hT]; exact hl.1, ProgramNew.gPowTablesAt_frame hl.2.1 hT hb, hl.2.2.1.trans (.inl hT), fun b hb' ↦
     hl.2.2.2 b (ProgramNew.gPowBlocks_frame hT ▸ hb')⟩
 
 /-- **`LiveTab` across a call that gives back blocks**, none of `TABLES`' buffers, and keeps `TABLES`. -/
-theorem LiveTab.gives (h : SHyp c) {σ σ' : RtState} {G : List HeapBlock} {d d' : DataMem} (hl : LiveTab c d σ)
+theorem LiveTab.gives (h : SHyp c) {σ σ' : RtState} {G T T' : List HeapBlock} {d d' : DataMem} (hl : LiveTab c T d σ)
     (hl1 : ∀ b ∈ σ'.live, b ∈ σ.live) (hl2 : ∀ b ∈ σ.live, b ∉ G → b ∈ σ'.live) (hG : ∀ b ∈ G, b ∉ c.σ₀.live)
-    (hGT : ∀ b ∈ G, b ∉ gPowBlocks d) (hn : RtNow c.rc σ' d')
+    (hl3 : ∀ b ∈ G, b ∉ σ'.live) (hTT : ∀ b ∈ T, b ∈ G ∨ b ∈ T') (hGT : ∀ b ∈ G, b ∉ gPowBlocks d) (hn : RtNow c.rc σ' d')
     (hT : ∀ i < 56, d'.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) =
       d.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i))
     (hb : ∀ b ∈ gPowBlocks d, ∀ i < b.2, d'.get? (b.1 + BitVec.ofNat 64 i) = d.get? (b.1 + BitVec.ofNat 64 i)) :
-    LiveTab c d' σ' := by
+    LiveTab c T' d' σ' := by
   have hs := hl.same hT hb
-  refine ⟨hl.1.gives hl1 hl2 hG, ProgramNew.Iv.GPowTablesAt.relive hs.2.1 (tables_not_own h hn) fun b hb' ↦ ?_, hs.2.2.1,
+  refine ⟨by
+    rw [ProgramNew.gPowBlocks_frame hT]
+    exact hl.1.gives hl1 hl2 hG hl3 fun b hb ↦ (List.mem_append.mp hb).elim
+      (fun h ↦ (hTT b h).imp_right (List.mem_append_left _)) fun h ↦ .inr (List.mem_append_right _ h),
+    ProgramNew.Iv.GPowTablesAt.relive hs.2.1 (tables_not_own h hn) fun b hb' ↦ ?_, hs.2.2.1,
     hs.2.2.2⟩
   rw [ProgramNew.gPowBlocks_frame hT] at hb'
   exact hl2 b (ProgramNew.gPowBlocks_live hl.2.1 hb') fun hg ↦ hGT b hg hb'
 
 /-- **What `start` leaves at a return**, the runtime at `σ'` there: `TABLES` by `LiveTab`, its buffers at the entry and the
-random statics by `StKept`; on a success (`hok`) `TABLES` is built and none of its buffers is a block of the caller's. -/
+random statics by `StKept`; the blocks `T` that `start` still owns are none on a failure and the program's and the witness's on a success (`hT`);
+on a success (`hok`) `TABLES` is built and none of its buffers is a block of the caller's. -/
 theorem leaves_of (h : SHyp c) {σ' : RtState} {m' : MachineData} (hn : RtNow c.rc σ' m'.dmem)
-    (hl : LiveTab c m'.dmem σ') (hst : StKept c (gPowBlocks c.m0.dmem) m'.dmem) (hhole : HoleKept c.m0 m')
+    {T : List HeapBlock} (hl : LiveTab c T m'.dmem σ') (hst : StKept c (gPowBlocks c.m0.dmem) m'.dmem) (hhole : HoleKept c.m0 m')
+    (hT : ∀ b ∈ T, fieldOf m'.dmem c.res 0 ≠ 2 ^ 64 - 1 ∧ b ∈ startBlocks m'.dmem c.res)
     (hok : fieldOf m'.dmem c.res 0 ≠ 2 ^ 64 - 1 → WordAt m'.dmem (ProgramNew.tablesRegion.1 + 48#64) 4 0 ∧
       ∀ b ∈ gPowBlocks m'.dmem, b ∉ startBlocks m'.dmem c.res) :
     StartLeaves (c.S + fsz) c.tb c.σ₀ σ' c.res c.m0 m' := by
   obtain ⟨⟨hk, hnew⟩, htab, hs, hfr⟩ := hl
-  refine ⟨hk, hnew, ⟨htab, fun h0 ↦ ?_, fun h3 ↦ ?_⟩, hok, hst.2.2.1, fun hd ↦ (hst.2.2.2.2 hd).2, hhole⟩
+  refine ⟨hk, fun b hb ↦ (hnew b hb).imp_right (And.imp_right fun h ↦ (List.mem_append.mp h).elim
+    (fun h ↦ .inr (hT b h)) .inl), ⟨htab, fun h0 ↦ ?_, fun h3 ↦ ?_⟩, hok, hst.2.2.1, fun hd ↦ (hst.2.2.2.2 hd).2, hhole⟩
   · refine fun r hr i hi ↦ ?_
     rcases List.mem_cons.mp hr with rfl | hr
     · rcases hs with hs | ⟨h3, -⟩
@@ -101,7 +108,7 @@ theorem leaves_of (h : SHyp c) {σ' : RtState} {m' : MachineData} (hn : RtNow c.
           rw [this]
           decide
         simp [gPowBlocks, hw] at hb'
-      have hf := (hnew b hbl).resolve_left hb0
+      have hf := ((hnew b hbl).resolve_left hb0).1
       obtain ⟨hm, hnw, -⟩ := hn.2.1.2.2 b hbl
       exact ⟨hbl, hb0, hm, hnw, fun i hi ↦ ⟨(hf i hi).elim .inl fun h ↦ .inr (.inl h), hn.2.1.1 b hbl i hi,
         fun hx ↦ stack_not_fresh h ((stack_scratch h).mpr hx) (hf i hi)⟩⟩

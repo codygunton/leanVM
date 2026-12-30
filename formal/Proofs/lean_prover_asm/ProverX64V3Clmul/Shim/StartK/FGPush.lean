@@ -38,7 +38,8 @@ open ProverX64V3Clmul.Prove.LeanvmProverPinStart (code)
 theorem SBase.perm [Kraken.Labels] {c : SC} {todo todo' : List HeapBlock} {d : MachineData}
     (hp : todo.Perm todo') (h : SBase c todo d) : SBase c todo' d := by
   obtain ⟨hdf, ⟨σ, hn, ht, hlf⟩, hr, hk, hag⟩ := h
-  exact ⟨hdf, ⟨σ, hn, ⟨hp.nodup_iff.mp ht.1, fun b hb ↦ ht.2 b (hp.mem_iff.mpr hb)⟩, hlf⟩, hr, hk,
+  exact ⟨hdf, ⟨σ, hn, ⟨hp.nodup_iff.mp ht.1, fun b hb ↦ ht.2 b (hp.mem_iff.mpr hb)⟩,
+    ⟨hlf.1.1, fun b hb ↦ (hlf.1.2 b hb).imp_right (And.imp_right hp.mem_iff.mp)⟩, hlf.2⟩, hr, hk,
     hag⟩
 
 /-- **A list's blocks with one hint more**: the first `len` hints' blocks as in `d` (their bytes

@@ -302,7 +302,7 @@ theorem entry_started {S : MachineState → Prop} {PR : ProgramRepr} (he : Entry
   have hbt := Ctx.base_toNat he'
   obtain ⟨-, hinv, hla, -, hgot, -⟩ := he.rt
   have hn0 : RtNow b b.σ₀ b.m0.dmem := ⟨hinv, hla, hgot, fun _ h ↦ .inl h⟩
-  have hrt0 : Rt b [] b.m0.dmem b.m0.dmem := ⟨b.σ₀, hn0, List.nodup_nil, fun _ h ↦ by cases h⟩
+  have hrt0 : Rt b [] b.m0.dmem b.m0.dmem := ⟨b.σ₀, hn0, ⟨List.nodup_nil, fun _ h ↦ by cases h⟩, fun _ _ ↦ .inr trivial⟩
   obtain ⟨-, hk1, hsame⟩ := leaf_rt he' rfl hA hm (lim := [(0, 0, frameSize)]) (by heavy_decide)
     rfl hrt0
   have hb0 : (entry.envAt b.k (gE b) b.m0).regions[0]? = some (b.base, frameSize + 8) :=
@@ -507,7 +507,7 @@ theorem new_byte (Z : Restart b tb σ' L m1 m d) (hc : c ∈ σ'.live) (hn : c �
   refine .inr (Option.isNone_iff_eq_none.mpr (Classical.byContradiction fun h ↦ ?_))
   have h1 : (b.m0.dmem.get? q).isSome := Option.isSome_iff_ne_none.mpr h
   obtain ⟨i, hi, rfl⟩ := range_offset hq
-  exact ((Z.leaves.2.1 c hc).resolve_left hn i hi).elim h2 fun h ↦ none_some h (Z.old h1 h2).1
+  exact (((Z.leaves.2.1 c hc).resolve_left hn).1 i hi).elim h2 fun h ↦ none_some h (Z.old h1 h2).1
 
 /-- A byte of `L` is none of the entry's objects, so it is not in the restarted memory. -/
 theorem gone' (Z : Restart b tb σ' L m1 m d) (he : EntryBase b x R) (hq : InRegions L q) : (d.get? q).isNone :=
@@ -666,25 +666,28 @@ end Restart
 /-! ## The restart at the cut after the call -/
 
 /-- **The blocks that a success of `start` makes for its caller**, or none after a failure: they are new, and none is a
-buffer of `TABLES`; and `StartPost` holds from any state where they are not data memory. -/
+buffer of `TABLES`; each other new block is such a buffer; and `StartPost` holds from any state where they are not data memory. -/
 theorem post_blocks {PR : ProgramRepr} {outp res : BitVec 64} {S : Nat} {σ σ' : RtState} {m1 m : MachineData}
     (hp : StartPost PR x outp res σ m1 σ' m.dmem) (hl : StartLeaves S tb σ σ' res m1 m) :
     ∃ L : List HeapBlock, (∀ c ∈ L, c ∈ σ'.live ∧ ∀ i < c.2, σ.own (c.1 + BitVec.ofNat 64 i) ∨
         (m1.dmem.get? (c.1 + BitVec.ofNat 64 i)).isNone) ∧ (∀ c ∈ gPowBlocks m.dmem, c ∉ L) ∧
+      (∀ c ∈ L, fieldOf m.dmem res 0 ≠ 2 ^ 64 - 1 ∧ c ∈ startBlocks m.dmem res) ∧ (∀ c ∈ σ'.live, c ∈ σ.live ∨ c ∈ gPowBlocks m.dmem ∨ c ∈ L) ∧
       ∀ (σ1 : RtState) (m2 : MachineData), (∀ c ∈ L, ∀ i < c.2, (m2.dmem.get? (c.1 + BitVec.ofNat 64 i)).isNone) →
         StartPost PR x outp res σ1 m2 σ' m.dmem := by
   obtain ⟨A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, h7⟩ := hp
   rcases hs : ProverAsm.Model.Shim.start (ProverAsm.Model.Shim.Header.ofInput x A pI pH pA pNB pNL pS pE pV)
     (ProverAsm.Model.Shim.Contents.ofAreas A) o with s | ⟨p, o'⟩
   · simp only [hs] at h7
-    refine ⟨[], fun _ h ↦ (by cases h), fun _ _ h ↦ (by cases h), fun σ1 m2 _ ↦
+    refine ⟨[], fun _ h ↦ (by cases h), fun _ _ h ↦ (by cases h), fun _ h ↦ (by cases h),
+      fun c hc ↦ (hl.2.1 c hc).imp_right fun h ↦ h.2.imp_right fun h' ↦ absurd h7.1 h'.1, fun σ1 m2 _ ↦
       ⟨A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, ?_⟩⟩
     simp only [hs]
     exact h7
   · simp only [hs] at h7
     obtain ⟨e1, p', bl, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12⟩ := h7
     have hbl : bl = programBlocks m.dmem res := e3.2.2
-    refine ⟨startBlocks m.dmem res, fun c hc ↦ ?_, (hl.2.2.2.1 e1).2, fun σ1 m2 hg ↦
+    refine ⟨startBlocks m.dmem res, fun c hc ↦ ?_, (hl.2.2.2.1 e1).2, fun _ hc ↦ ⟨e1, hc⟩,
+      fun c hc ↦ (hl.2.1 c hc).imp_right fun h ↦ h.2.imp_right And.right, fun σ1 m2 hg ↦
       ⟨A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, ?_⟩⟩
     · have := e12 c (by rw [hbl]; exact hc)
       exact ⟨this.2.1, this.2.2⟩
@@ -863,6 +866,9 @@ structure Restarted (PR : ProgramRepr) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell 
   apart : ∀ q, HeldMem (σ'.without L) (sharedMem tb (withTables M d) t) q → ¬ CallByte (frameSize + b.S) 1 R b.buf b.cap b.m0 q
   hole : HoleUnmapped d
   blocks : ∀ c ∈ b.σ₀.live, ¬ Meets (sharedMem tb M t) c → ¬ Meets (sharedMem tb (withTables M d) t) c
+  given : ∀ c ∈ L, fieldOf m.dmem b.res 0 ≠ 2 ^ 64 - 1 ∧ c ∈ startBlocks m.dmem b.res
+  named : ∀ c ∈ (σ'.without L).live, c ∈ b.σ₀.live ∨ c ∈ gPowBlocks d
+  tabs : gPowBlocks d = gPowBlocks b.m0.dmem ∨ gPowBlocks b.m0.dmem = [] ∧ ∀ c ∈ gPowBlocks d, c ∉ b.σ₀.live
 
 /-- **At `start`'s return** in the run of Prove from its entry `b`: the cut after the call, with what `start` left since the call's state `m1` (`QLeaves`: `StartPost` for the
 representation `PR`, and what `start` wrote). -/
@@ -887,7 +893,7 @@ theorem restarted {PR : ProgramRepr} {cell : BitVec 64} {M : BitVec 64 → Prop}
     (hpost : RtPostW b.rt b.S b.σ₀ σ' (fun p ↦ InRange b.res 296 p ∨ InRange (at' b.outp 16) 16 p ∨ InRegions (startWrites tb) p) m1 m)
     (hsp : StartPost PR x b.outp b.res b.σ₀ m1 σ' m.dmem) (hlv : StartLeaves b.S tb b.σ₀ σ' b.res m1 m) :
     ∃ L d, Restarted PR b tb cell off x R M t σ' m1 m L d := by
-  obtain ⟨L, hL, hTL, hsp'⟩ := post_blocks hsp hlv
+  obtain ⟨L, hL, hTL, hLs, hLn, hsp'⟩ := post_blocks hsp hlv
   obtain ⟨d, d1, d2, d3⟩ := exists_mem (EntryObj b) (InRegions L) b.m0.dmem m.dmem
   have Z : Restart b tb σ' L m1 m d := ⟨hat, hk1, hpost, hlv, hL, hTL, d1, d2, d3⟩
   have S := Z.step he' hla
@@ -906,12 +912,15 @@ theorem restarted {PR : ProgramRepr} {cell : BitVec 64} {M : BitVec 64 → Prop}
   have hsameT : ∀ {ds : List (BitVec 64 × Nat)}, ProverX64V3Clmul.Shim.AgreeOn m1.dmem m.dmem
       (ProgramNew.tablesRegion :: ds) → gPowBlocks m.dmem = gPowBlocks m1.dmem := fun h ↦
     gPowBlocks_same fun i hi ↦ h _ List.mem_cons_self i hi
-  have hbuf : gPowBlocks d = gPowBlocks b.m0.dmem ∨ ∀ c ∈ gPowBlocks d, c ∉ b.σ₀.live := by
+  have htabs : gPowBlocks d = gPowBlocks b.m0.dmem ∨ gPowBlocks b.m0.dmem = [] ∧ ∀ c ∈ gPowBlocks d, c ∉ b.σ₀.live := by
     rw [hgb, ← hgb1]
     obtain ⟨-, -, -, -, hst⟩ := hr.tables
     rcases hst with h3 | ⟨h0, -⟩
-    · exact (hlv.2.2.1.2.2 (word1 3 h3)).imp hsameT fun h c hc ↦ (h.2 c hc).2.1
+    · exact (hlv.2.2.1.2.2 (word1 3 h3)).imp hsameT fun h ↦ ⟨by
+        unfold gPowBlocks
+        exact if_neg (by rw [(word1 3 h3).2]; decide), fun c hc ↦ (h.2 c hc).2.1⟩
     · exact .inl (hsameT (hlv.2.2.1.2.1 (word1 0 h0)))
+  have hbuf := htabs.imp_right And.right
   have hbl : ∀ c ∈ gPowBlocks d, c ∈ (σ'.without L).live := fun c hc ↦ by
     rw [hgb] at hc
     exact mem_without.mpr ⟨ProverX64V3Clmul.Shim.ProgramNew.gPowBlocks_live hlv.2.2.1.1 hc, hTL c hc⟩
@@ -998,7 +1007,9 @@ theorem restarted {PR : ProgramRepr} {cell : BitVec 64} {M : BitVec 64 → Prop}
         exact .inl (.inl (hr.tablesMem p h))
       · obtain ⟨c', hc', hy⟩ := h
         exact absurd hc0 (EntryImage.live_eq S.apart (hbl c' hc') hc hy hx' ▸ hn c' hc')
-  refine ⟨L, d, Z, hsp', S, hT56, he1, himg1, hr1, hs1, hm1, hcall1, (Z.hole he' hh).2, fun c hc hn ⟨q, hq, hx⟩ ↦ ?_⟩
+  refine ⟨L, d, Z, hsp', S, hT56, he1, himg1, hr1, hs1, hm1, hcall1, (Z.hole he' hh).2, fun c hc hn ⟨q, hq, hx⟩ ↦ ?_, hLs, fun c hc ↦
+    let ⟨h1, h2⟩ := mem_without.mp hc
+    (hLn c h1).imp_right fun h ↦ hgb ▸ h.resolve_right h2, htabs⟩
   -- a new buffer of `TABLES` is none of the entry's blocks
   rcases hq with ((hq | hq) | hq) | hq
   · exact hn ⟨q, .inl (.inl hq), hx⟩
@@ -1071,7 +1082,8 @@ theorem started_to_call {Trace Block : Type} {PR : ProgramRepr} {C : Callees (En
     · exact Fragment.not_apart (hla.2.2 c hc0).2.1 (he.noWrap _ objs_stack) hq hs' (hstk c hc0)
     · have h := obj_byte he' (.inl hs')
       exact (Z.new_byte hc hc0 hq).elim h.2 fun hn ↦ none_some hn h.1
-  have hcut := Z.cut (Q := fun l ↦ OffFrame b l ∧ G PR' l ∧ (∀ c ∈ b.σ₀.live, c ∈ l) ∧ NewOrOld (b.restart d (σ'.without L)) l) he' himg hla hh hA hsp' K ⟨hoff, hG, hlv.1, fun c hc ↦ (Classical.em (c ∈ L)).symm.imp
+  have hcut := Z.cut (Q := fun l ↦ OffFrame b l ∧ G PR' l ∧ (∀ c ∈ b.σ₀.live, c ∈ l) ∧ NewOrOld (b.restart d (σ'.without L)) l) he' himg hla hh hA hsp' K
+    ⟨hoff, hG, hlv.1, fun c hc ↦ (Classical.em (c ∈ L)).symm.imp
     (fun hL ↦ mem_without.mpr ⟨hc, hL⟩) fun hL _ hi ↦ .inr (Z.gone' he' ⟨c, hL, inRange_offset hi⟩)⟩
   refine (started_held (C := C) (PR := PR') rfl ⟨he1, K, hp, hfree, hdrop⟩
     (at_watch hcut rfl hcut.p.hole (hcut.p.watch K))).mono fun st' h ↦ ?_
@@ -1170,7 +1182,8 @@ theorem prove_to_cpu_prove_blocks {S : MachineState → Prop} {Trace Block : Typ
         AtSlots b st.data ∧ ProgramApart bl st.data ∧ ExtraKept X b.m0.dmem b.S σ st.data ∧
         EntryBlocks b (sharedMem tb M t) (sharedMem tb (withTables M st.data.dmem) t) σ st.data) ∨ ReturnK C b tb x st ∨ S st)
       ⟨b.m0, Host.addrOf b.k⟩ :=
-  (prove_to_cpu_call he hX himg hh hr hs hm hcw hR hcall hp hstart hpath hkeys hRm hsw hstk hfree).mono fun _ ↦ Or.imp_left fun ⟨hpc, PR', σ, program, bl, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, _⟩ ↦ ⟨hpc, PR', σ, program, bl, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9⟩
+  (prove_to_cpu_call he hX himg hh hr hs hm hcw hR hcall hp hstart hpath hkeys hRm hsw hstk hfree).mono fun _ ↦ Or.imp_left fun ⟨hpc, PR', σ, program, bl, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, _⟩ ↦
+    ⟨hpc, PR', σ, program, bl, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9⟩
 
 /-- **`prove_to_cpu_prove_kept`, in a representation that `start`'s return selects**: `PR'`, with `G` of it and of the live blocks there. `G` holds at `cpu::prove`'s call also. So a fact
 of the blocks that `start` returned, which `PR` does not name, gets to that call. -/

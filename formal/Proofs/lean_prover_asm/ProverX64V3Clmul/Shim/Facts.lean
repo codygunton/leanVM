@@ -46,8 +46,12 @@ structure Run where
   wptr : Nat
   wlen : Nat
   wcap : Nat
+  only : HeapBlock → Prop
 
 namespace Run
+
+/-- The run with nothing said of the live blocks. -/
+def any (r : Run) : Run := { r with only := fun _ ↦ True }
 
 /-- The header `start` decodes. -/
 def hd (x : Input) (r : Run) : ProverAsm.Model.Shim.Header :=
@@ -96,6 +100,12 @@ structure RunOk [Kraken.Labels] (PR : ProgramRepr) (c : Ctx) (x : Input) (r : Ru
   shape : WitnessShape r.dh r.wptr r.wlen
   fresh : ∀ b ∈ r.bl ++ wBlocks r.dh r.wptr r.wlen r.wcap, FreshB c b
   nodup : (r.bl ++ wBlocks r.dh r.wptr r.wlen r.wcap).Nodup
+
+/-- `RunOk` says nothing of `Run.only`. -/
+theorem RunOk.only [Kraken.Labels] {PR : ProgramRepr} {c : Ctx} {x : Input} {r : Run} (hr : RunOk PR c x r)
+    (O : HeapBlock → Prop) : RunOk PR c x { r with only := O } :=
+  ⟨hr.encodes, hr.mainFrame, hr.areas, hr.start, hr.pbytes, hr.prog, hr.pslot, hr.pok, hr.pbl, hr.witness, hr.wlen, hr.wcap,
+    hr.wptrLt, hr.shape, hr.fresh, hr.nodup⟩
 
 /-- **The run's program at `a`**: its 216 bytes there, in memory that agrees with `start`'s on its
 blocks. -/

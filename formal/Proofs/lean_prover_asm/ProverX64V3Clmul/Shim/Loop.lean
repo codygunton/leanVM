@@ -122,7 +122,7 @@ variable [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : C
 
 /-- The drop loops' facts across an edge that keeps the ghosts below `40` and from `47`. -/
 theorem LF.mono {st : Bool} {todo todo' : List HeapBlock} {g g' : Nat → BitVec 64}
-    {d d' : MachineData} (h : LF C c x r st todo g d) (hrt : Rt c todo' r.dh d'.dmem)
+    {d d' : MachineData} (h : LF C c x r st todo g d) (hrt : Rt c todo' r.dh d'.dmem r.only)
     (hdf : d'.df = false)
     (hb : ∀ bs, bs.length ≤ c.cap → BytesAt d.dmem c.buf bs → BytesAt d'.dmem c.buf bs)
     (hg : ∀ j, (j < 40 ∨ 47 ≤ j) → g' j = g j) : LF C c x r st todo' g' d' where
@@ -154,16 +154,16 @@ theorem gOf_out [Kraken.Labels] {σ : List (Nat × Sym)} (hσ : σ.all (fun q �
   rfl
 
 /-- The bytes of a block still to give back are `start`'s. -/
-theorem Rt.bytes {todo : List HeapBlock} {dh d : DataMem} (h : Rt c todo dh d) {b : HeapBlock}
+theorem Rt.bytes {O : HeapBlock → Prop} {todo : List HeapBlock} {dh d : DataMem} (h : Rt c todo dh d O) {b : HeapBlock}
     (hb : b ∈ todo) {o : Nat} (ho : o < b.2) :
     d.get? (b.1 + BitVec.ofNat 64 o) = dh.get? (b.1 + BitVec.ofNat 64 o) :=
-  let ⟨_, _, ht⟩ := h
+  let ⟨_, _, ht, _⟩ := h
   (ht.2 b hb).2.2.1 o ho
 
 /-- A block still to give back does not wrap around. -/
-theorem Rt.noWrap {todo : List HeapBlock} {dh d : DataMem} (h : Rt c todo dh d) {b : HeapBlock}
+theorem Rt.noWrap {O : HeapBlock → Prop} {todo : List HeapBlock} {dh d : DataMem} (h : Rt c todo dh d O) {b : HeapBlock}
     (hb : b ∈ todo) : NoWrap b.1 b.2 :=
-  let ⟨_, hn, ht⟩ := h
+  let ⟨_, hn, ht, _⟩ := h
   (hn.2.1.2.2 b (ht.2 b hb).1).2.1
 
 /-- An 8-byte load is the word `wordOf` reads. -/
@@ -175,7 +175,7 @@ theorem load8 [Kraken.Labels] (env : Env) (r off : Nat) :
   rw [addr_add]
 
 /-- The 8 bytes at `b + o` of a block still to give back, `o + 8` within it, are `start`'s. -/
-theorem Rt.word {todo : List HeapBlock} {dh d : DataMem} (h : Rt c todo dh d) {b : HeapBlock}
+theorem Rt.word {O : HeapBlock → Prop} {todo : List HeapBlock} {dh d : DataMem} (h : Rt c todo dh d O) {b : HeapBlock}
     (hb : b ∈ todo) {o : Nat} (ho : o + 8 ≤ b.2) :
     wordOf d (b.1 + BitVec.ofNat 64 o) 8 = wordOf dh (b.1 + BitVec.ofNat 64 o) 8 :=
   wordOf_congr fun t ht ↦ by rw [addr_add, h.bytes hb (by omega)]
@@ -193,8 +193,8 @@ theorem RunOk.ccap_ne (hr : RunOk PR c x r) {i j : Nat} (hi : i < r.wlen) (hj : 
   omega
 
 /-- **The element's words**: word `k` of element `i`, its buffer still to give back. -/
-theorem elem_load (hr : RunOk PR c x r) {todo : List HeapBlock} {d : MachineData}
-    (hrt : Rt c todo r.dh d.dmem) (hwb : r.wb ⊆ todo) {i : Nat} (hi : i < r.wlen) {env : Env}
+theorem elem_load (hr : RunOk PR c x r) {O : HeapBlock → Prop} {todo : List HeapBlock} {d : MachineData}
+    (hrt : Rt c todo r.dh d.dmem O) (hwb : r.wb ⊆ todo) {i : Nat} (hi : i < r.wlen) {env : Env}
     (hmem : env.mem0 = d.dmem) (hbase : env.base 6 = r.elem i) {k off : Nat} (hoff : off = 8 * k)
     (hk : k < 6) : env.load 6 off 8 = BitVec.ofNat 64 (r.ef i k) := by
   subst hoff
@@ -207,8 +207,8 @@ theorem elem_load (hr : RunOk PR c x r) {todo : List HeapBlock} {d : MachineData
 
 /-- **The column's words**: word `k` of column `j` of element `i`, the columns' buffer still to
 give back. -/
-theorem col_load (hr : RunOk PR c x r) {todo : List HeapBlock} {d : MachineData}
-    (hrt : Rt c todo r.dh d.dmem) {i j : Nat} (hi : i < r.wlen) (hj : j < r.nc i)
+theorem col_load (hr : RunOk PR c x r) {O : HeapBlock → Prop} {todo : List HeapBlock} {d : MachineData}
+    (hrt : Rt c todo r.dh d.dmem O) {i j : Nat} (hi : i < r.wlen) (hj : j < r.nc i)
     (hcb : r.colsB i ⊆ todo) {env : Env} (hmem : env.mem0 = d.dmem)
     (hbase : env.base 7 = r.colA i j) {k off : Nat} (hoff : off = 8 * k) (hk : k < 3) :
     env.load 7 off 8 = BitVec.ofNat 64 (fieldOf r.dh (r.colA i j) k) := by

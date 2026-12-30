@@ -33,8 +33,8 @@ variable [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : C
 
 /-- The columns' buffer's capacity word, its test against `0`. -/
 theorem ccap_test (hr : RunOk PR c x r) {A : Cut2} (hA6 : A.rs[6]? = some (41, 48)) {i : Nat}
-    {todo : List HeapBlock} {g : Nat → BitVec 64} {s : MachineState}
-    (hrt : Rt c todo r.dh s.data.dmem) (hwb : r.wb ⊆ todo) (hi : i < r.wlen)
+    {O : HeapBlock → Prop} {todo : List HeapBlock} {g : Nat → BitVec 64} {s : MachineState}
+    (hrt : Rt c todo r.dh s.data.dmem O) (hwb : r.wb ⊆ todo) (hi : i < r.wlen)
     (h41 : g 41 = r.elem i) :
     (SBool.cmp .eq .W64 (.load 6 24 8) (.lit 0)).eval (A.envAt c.k g s.data) =
       (BitVec.ofNat 64 (r.ef i 3) == 0#64) := by

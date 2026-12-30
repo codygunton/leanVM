@@ -157,10 +157,10 @@ theorem run_of {σ σ' : RtState} {m1 : MachineData} {d : DataMem} (hn1 : ∀ a,
     ⟨hown.1, fun b hb ↦ ⟨(hown.2 b hb).2.1, hfresh b hb, fun _ _ ↦ rfl, (hown.2 b hb).1⟩⟩
   rw [← hperm.witness] at hslice hwlen
   refine ⟨⟨A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, p', bl, bs, d, fieldOf d c.res 28,
-    fieldOf d c.res 29, fieldOf d c.res 27⟩, ⟨henc, hmf, hareas, ⟨program, ?_, hperm⟩, hbl, hprog, hbs, hpok,
+    fieldOf d c.res 29, fieldOf d c.res 27, fun _ ↦ True⟩, ⟨henc, hmf, hareas, ⟨program, ?_, hperm⟩, hbl, hprog, hbs, hpok,
       hpbl, hslice, hwlen,
     ⟨hle, hcap⟩, LibcWitness.wordOf_lt _ _, hshape, hfresh, hown.1⟩,
-    ⟨σ', hn2, TodoOk.perm ?_ htodo⟩, rfl, ⟨hbs, rfl, rfl, rfl, h30, hpub⟩⟩
+    ⟨σ', hn2, TodoOk.perm ?_ htodo, fun _ _ ↦ .inr trivial⟩, rfl, ⟨hbs, rfl, rfl, rfl, h30, hpub⟩⟩
   · show startRun (ProverAsm.Model.Shim.Header.ofInput x A pI pH pA pNB pNL pS pE pV)
       (ProverAsm.Model.Shim.Contents.ofAreas A) o = .ok program
     simp [startRun, StateT.run', hs]

@@ -32,8 +32,8 @@ direction flag and the buffer's bytes. -/
 theorem free_call (he : EntryBase c x R) (hfree : FreeSpec c.rt c.S) {A B : Cut2}
     (hrs : A.rs.take 6 = baseRs) (hlab : A.labels = labsIdx)
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) {todo : List HeapBlock} {dh : DataMem}
-    (hrt : Rt c todo dh s.data.dmem) (hdf : s.data.df = false) {S : SState} {s1 : MachineState}
+    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) {O : HeapBlock → Prop} {todo : List HeapBlock} {dh : DataMem}
+    (hrt : Rt c todo dh s.data.dmem O) (hdf : s.data.df = false) {S : SState} {s1 : MachineState}
     (hm : Match (A.envAt c.k g s.data) S s1.data) {i : Nat}
     (hpc : Stop.Ok (A.envAt c.k g s.data) c.k s1 (.call "free" i)) (hi : B.i = i)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin S lim = true) (hlim : limOk A lim = true)
@@ -48,13 +48,13 @@ theorem free_call (he : EntryBase c x R) (hfree : FreeSpec c.rt c.S) {A B : Cut2
       (B.envAt c.k (gOf sg (A.envAt c.k g s.data)) d).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hbd : ∀ d, ∀ q ∈ B.bounds,
       (q.1.eval (B.envAt c.k (gOf sg (A.envAt c.k g s.data)) d)).toNat < q.2)
-    (hP : ∀ s2 : MachineState, Rt c (todo.erase b) dh s2.data.dmem → s2.data.df = false →
+    (hP : ∀ s2 : MachineState, Rt c (todo.erase b) dh s2.data.dmem O → s2.data.df = false →
       (∀ bs, bs.length ≤ c.cap → BytesAt s.data.dmem c.buf bs → BytesAt s2.data.dmem c.buf bs) →
       P' (gOf sg (A.envAt c.k g s.data)) s2.data) :
     Eventually (step1 Host.exe)
       (fun s2 ↦ At2 c.k c.m0 frameSize c.Out NoH B P' (gOf sg (A.envAt c.k g s.data)) s2 (rtRel c.σ₀.own)) s1 := by
   obtain ⟨hrt1, hk1, hsame⟩ := leaf_rt he hrs hA hm hw hlim hrt
-  obtain ⟨σ, hn1, ht1⟩ := hrt1
+  obtain ⟨σ, hn1, ht1, hO1⟩ := hrt1
   have hA0 : A.rs[0]? = some (17, frameSize + 8) := by
     rw [← List.getElem?_take_of_lt (show 0 < 6 by decide), hrs]; rfl
   have hrsp1 : rspOf s1.data = c.base := by
@@ -104,7 +104,7 @@ theorem free_call (he : EntryBase c x R) (hfree : FreeSpec c.rt c.S) {A B : Cut2
   · rw [hgC s2.data]
     exact hbd s2.data
   · rw [hgC s2.data]
-    refine hP s2 (rt_free hn1 ht1 hk1 (fun a h ↦ ?_) hb hrdi hpost') hdf2 fun bs hlen hbs ↦ ?_
+    refine hP s2 (rt_free hn1 ht1 hO1 hk1 (fun a h ↦ ?_) hb hrdi hpost') hdf2 fun bs hlen hbs ↦ ?_
     · unfold scratch at h
       rw [hrsp1] at h
       exact below_not_fresh he h
@@ -127,8 +127,8 @@ theorem eval_eq0 [Kraken.Labels] (env : Env) (j : Nat) :
 from the runtime, the direction flag and the buffer's bytes. -/
 theorem next_edge (he : EntryBase c x R) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) {todo : List HeapBlock} {dh : DataMem}
-    (hrt : Rt c todo dh s.data.dmem) (hdf : s.data.df = false) {S : SState} {s1 : MachineState}
+    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) {O : HeapBlock → Prop} {todo : List HeapBlock} {dh : DataMem}
+    (hrt : Rt c todo dh s.data.dmem O) (hdf : s.data.df = false) {S : SState} {s1 : MachineState}
     (hm : Match (A.envAt c.k g s.data) S s1.data) (hpc : s1.pc = Host.addrOf (c.k + B.i))
     {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
     (hok : edgeOk2 σ A B p S lim = true) (hlim : limOk A lim = true)
@@ -138,7 +138,7 @@ theorem next_edge (he : EntryBase c x R) {A B : Cut2} (hrs : A.rs.take 6 = baseR
       (B.envAt c.k (gOf σ (A.envAt c.k g s.data)) s1.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hbd : ∀ q ∈ B.bounds,
       (q.1.eval (B.envAt c.k (gOf σ (A.envAt c.k g s.data)) s1.data)).toNat < q.2)
-    (hP : Rt c todo dh s1.data.dmem → s1.data.df = false →
+    (hP : Rt c todo dh s1.data.dmem O → s1.data.df = false →
       (∀ bs, bs.length ≤ c.cap → BytesAt s.data.dmem c.buf bs → BytesAt s1.data.dmem c.buf bs) →
       P' (gOf σ (A.envAt c.k g s.data)) s1.data) :
     At2 c.k c.m0 frameSize c.Out NoH B P' (gOf σ (A.envAt c.k g s.data)) s1 (rtRel c.σ₀.own) := by

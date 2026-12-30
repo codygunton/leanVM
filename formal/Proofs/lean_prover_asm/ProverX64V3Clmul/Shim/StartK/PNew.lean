@@ -137,7 +137,7 @@ theorem h743_final (h : SHyp c) (hp : Placed code c.k) : Ends c h743 (P743 c) :=
   suffices hr : StartRes c o σ' st'.data.dmem from
     exit_final h hA hrs rfl (by decide +kernel) hb.1 hm hpc (lim := [])
       (by decide +kernel) (by decide) hn1 hth (startPost_of h hr)
-      (leaves_of h hn1 (hlf1.same (fun _ _ ↦ hsame _ (hno _)) fun _ _ _ _ ↦ hsame _ (hno _)) hag1 hhole1
+      (leaves_of h hn1 (hlf1.same (fun _ _ ↦ hsame _ (hno _)) fun _ _ _ _ ↦ hsame _ (hno _)) hag1 hhole1 (fun _ hb ↦ absurd hb List.not_mem_nil)
         fun hne ↦ absurd (hr.niche hcons) hne)
   unfold StartRes
   rw [hcons]
@@ -570,11 +570,12 @@ theorem hPN_final (h : SHyp c) (hp : Placed code c.k)
   -- `TABLES` and the live blocks after the call.
   have hgb : Build.X64.gPowBlocks s1.data.dmem = Build.X64.gPowBlocks c.m0.dmem :=
     gPowBlocks_congr (hag1.1 _ (List.mem_append_left _ tablesRegion_mem))
-  have hLT : (∀ b ∈ c.σ₀.live, b ∈ σ'.live) → LiveTab c s2.data.dmem σ' := fun hk0 ↦
+  have hLT : ∀ {T : List HeapBlock}, (∀ b ∈ c.σ₀.live, b ∈ σ'.live) → (∀ b ∈ cbl ++ wbl, b ∈ σ'.live → b ∈ T) →
+      ProgramNew.NewLiveIn σ σ' s2.data.dmem T → LiveTab c T s2.data.dmem σ' := fun hk0 hold hnl ↦
     ⟨⟨hk0, fun b hb' ↦ by
         by_cases hbo : b ∈ σ.live
-        · exact hlf1.2 b hbo
-        · exact .inr fun i hi ↦ fresh_of_new hn1 hk1 (hnb2 b hb' hbo i hi)⟩, htab2,
+        · exact (hlf1.2 b hbo).imp_right (And.imp_right fun h' ↦ List.mem_append_left _ (hold b h' hb'))
+        · exact .inr ⟨fun i hi ↦ fresh_of_new hn1 hk1 (hnb2 b hb' hbo i hi), List.mem_append.mpr (hnl b hb' hbo)⟩⟩, htab2,
       ProgramNew.TabSince.trans (.inl (hag1.1 _ (List.mem_append_left _ tablesRegion_mem))) hsn2, fun b hb' ↦
         (hfr2 b hb').imp (fun h' ↦ by rwa [hgb] at h') fun h' h0 ↦ h' (hlf1.1 b h0)⟩
   have hoT : ∀ b ∈ cbl ++ wbl, b ∉ Build.X64.gPowBlocks s2.data.dmem := fun b hb' hT ↦ by
@@ -586,7 +587,7 @@ theorem hPN_final (h : SHyp c) (hp : Placed code c.k)
   cases hpe : ProgramNew.programNewE prog with
   | error e =>
     rw [hpe] at hcase
-    obtain ⟨hrp, hown, hniche, -, -, hkeep, -⟩ := hcase
+    obtain ⟨hrp, hown, hniche, -, hgone, hkeep, hnl⟩ := hcase
     obtain ⟨hce, hn2, hth2, hst2, hR2, hH, hwv2, hWB2, hwk⟩ := hcommon hrp (fun _ h ↦ h) hown fun a ha ↦ by
       rcases ha with (hf | hf | ht) | hc
       · exact .inl (.inl hf)
@@ -598,7 +599,9 @@ theorem hPN_final (h : SHyp c) (hp : Placed code c.k)
     rw [hpe]
     refine ⟨hniche, ?_⟩
     rw [hWB2]
-    refine ⟨⟨hdf2, ⟨σ', hn2, ⟨hwnd, fun b hb' ↦ ?_⟩, hLT fun b hb' ↦ hkeep b (hlf1.1 b hb') fun hc ↦ ?_, hth2⟩, hR2, hH,
+    refine ⟨⟨hdf2, ⟨σ', hn2, ⟨hwnd, fun b hb' ↦ ?_⟩, hLT (fun b hb' ↦ hkeep b (hlf1.1 b hb') fun hc ↦ ?_)
+        (fun b hb' hl ↦ (List.mem_append.mp hb').resolve_left fun hc ↦ hgone b hc hl)
+        fun b hl hn ↦ (hnl b hl hn).imp_left fun h' ↦ absurd h' List.not_mem_nil, hth2⟩, hR2, hH,
       hst2⟩, fun b hb' ↦ hoT b (List.mem_append_right _ hb')⟩
     swap
     · obtain ⟨-, hf, hpos⟩ := htodo b (List.mem_append_left _ hc)
@@ -607,7 +610,7 @@ theorem hPN_final (h : SHyp c) (hp : Placed code c.k)
     exact ⟨hkeep b hl (hwnc b hb'), hfr, fun _ _ ↦ rfl, hpos⟩
   | ok stacked =>
     rw [hpe] at hcase
-    obtain ⟨hrp, hne, hw0, bs, nbl, hlenb, hbs, htake, hnbl, hst, hown, hkeepL, -, hnbT⟩ := hcase
+    obtain ⟨hrp, hne, hw0, bs, nbl, hlenb, hbs, htake, hnbl, hst, hown, hkeepL, hnl, hnbT⟩ := hcase
     obtain ⟨hce, hn2, hth2, hst2, hR2, hH, hwv2, hWB2, hwk⟩ := hcommon (hrp.1.give fun _ ↦ False) (fun _ h ↦ h.elim)
       (fun p hp ↦ (hrp.2 p hp).elim .inl fun h' ↦ .inr (.inl h')) fun a ha ↦ by
       rcases ha with hf | hf | ht
@@ -667,7 +670,10 @@ theorem hPN_final (h : SHyp c) (hp : Placed code c.k)
         rw [← List.append_assoc]
         exact List.perm_append_comm.append_right _
       exact hp.nodup_iff.mpr h1
-    refine ⟨⟨hdf2, ⟨σ', hn2, ⟨hnd, fun b hb' ↦ ?_⟩, hLT fun b hb' ↦ hkeepL b (hlf1.1 b hb'), hth2⟩, hR2, hH, hst2⟩, hw0,
+    refine ⟨⟨hdf2, ⟨σ', hn2, ⟨hnd, fun b hb' ↦ ?_⟩, hLT (fun b hb' ↦ hkeepL b (hlf1.1 b hb'))
+      (fun b hb' _ ↦ (List.mem_append.mp hb').elim (fun h' ↦ List.mem_append_left _ (List.mem_append_left _ h'))
+        (List.mem_append_right _))
+      fun b hl hn ↦ (hnl b hl hn).imp_left fun h' ↦ List.mem_append_left _ (List.mem_append_right _ h'), hth2⟩, hR2, hH, hst2⟩, hw0,
       fun b hb' ↦ ?_⟩
     swap
     · rcases List.mem_append.mp hb' with hb' | hb'
@@ -736,7 +742,7 @@ theorem h694_final (h : SHyp c) (hp : Placed code c.k)
             (fieldOf s.data.dmem (c.base + BitVec.ofNat 64 24) 2)
             (fieldOf s.data.dmem (c.base + BitVec.ofNat 64 24) 0) := by
         rw [hfw 0 (by omega), hfw 1 (by omega), hfw 2 (by omega)]
-      refine (give_callL h hrs rfl rfl hA (LiveTab c) hb hm hpc (B := h743) rfl (lim := [(0, 0, 8), (1, 0, 12)])
+      refine (give_callL h hrs rfl rfl hA (LiveTab c []) hb hm hpc (B := h743) rfl (lim := [(0, 0, 8), (1, 0, 12)])
         (by decide +kernel) (by decide +kernel) (by decide +kernel) (sg := []) (by decide +kernel)
         (by decide +kernel) (by decide +kernel) (fun _ _ hq ↦ (List.not_mem_nil hq).elim)
         (fun _ _ hq ↦ (List.not_mem_nil hq).elim)
@@ -753,11 +759,11 @@ theorem h694_final (h : SHyp c) (hp : Placed code c.k)
             · exact .inl ⟨rfl, by simp only; omega⟩)
           hrdi σ hn ht hpre hdf hk hrsp hsame)
         (fun s2 hb2 _ _ ↦ ⟨o, start_bad hlead hpe, hb2⟩) tabBlocks_static
-        (fun σ σ' d' hl h1 h2 h3 hn' hS hF ↦ hl.gives h h1 h2 h3 hwT hn' (hS _ tables_static) fun b hb' ↦ by
+        (fun σ σ' d' hl h1 h2 h3 h4 hn' hS hF ↦ hl.gives h h1 h2 h3 h4 (fun b hb' ↦ .inl hb') hwT hn' (hS _ tables_static) fun b hb' ↦ by
           have hbl := ProgramNew.gPowBlocks_live hl.2.1 hb'
           rcases hl.2.2.2 b hb' with h0 | h0
           · exact hS b (tabBlocks_static b h0)
-          · exact hF b hbl (fun hg ↦ hwT b hg hb') ((hl.1.2 b hbl).resolve_left h0))).bind fun s2 h2 ↦ h743_final h hp _ s2 h2
+          · exact hF b hbl (fun hg ↦ hwT b hg hb') ((hl.1.2 b hbl).resolve_left h0).1)).bind fun s2 h2 ↦ h743_final h hp _ s2 h2
   · -- Not the niche: the program copied into `res`, the return.
     have hn : fieldOf s.data.dmem c.slotA 0 ≠ 2 ^ 64 - 1 := by
       have e := cmpEq_false hc.1
@@ -811,14 +817,20 @@ theorem h694_final (h : SHyp c) (hp : Placed code c.k)
           s.data.dmem.get? (b.1 + BitVec.ofNat 64 i) := fun b hb' i hi ↦ by
         rcases htf b hb' with h0 | h0
         · exact hstat b (tabBlocks_static b h0) i hi
-        · have hfb := (hlf1.2 b (ProgramNew.gPowBlocks_live htab hb')).resolve_left h0
+        · have hfb := ((hlf1.2 b (ProgramNew.gPowBlocks_live htab hb')).resolve_left h0).1
           exact hsame _ (fresh_not_lim h hrs hA.fixed (by decide +kernel) (hfb i hi))
       have hT1 := hstat _ tables_static
       have hgb : Build.X64.gPowBlocks s1.data.dmem = Build.X64.gPowBlocks s.data.dmem := ProgramNew.gPowBlocks_frame hT1
       suffices hr : StartRes c o σ' s1.data.dmem from
         .done _ (exit_final h hA hrs rfl (by decide +kernel) hb.1 hm hpc (lim := [(1, 0, 296)])
           (by decide +kernel) (by decide) hn1 hth (startPost_of h hr)
-          (leaves_of h hn1 (LiveTab.same ⟨hlf1, htab, hsn, htf⟩ hT1 hbT) hag1 hhole1 fun _ ↦
+          (leaves_of h hn1 (LiveTab.same ⟨hlf1, htab, hsn, htf⟩ hT1 hbT) hag1 hhole1
+            (fun b hb' ↦ ⟨by rw [hf0]; exact hne, by
+              unfold startBlocks
+              rw [f27, f28, f29, ← hprog1.2.2]
+              show b ∈ bl ++ wBlocks s1.data.dmem (g 53).toNat (g 54).toNat (g 52).toNat
+              rw [hWB]
+              exact hb'⟩) fun _ ↦
             ⟨wordAt_same hw0 fun i hi ↦ by
                 rw [show (48#64 : BitVec 64) = BitVec.ofNat 64 48 from rfl, Repr.addr_add]
                 exact hT1 _ (by show 48 + i < 56; omega),

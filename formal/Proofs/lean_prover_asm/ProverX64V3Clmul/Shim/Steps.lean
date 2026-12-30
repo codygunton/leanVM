@@ -171,8 +171,8 @@ theorem alias_col {B : Cut2} (h7 : B.rs[7]? = some (46, 24)) {g : Nat → BitVec
   exact h
 
 /-- The blocks still to give back hold no block twice. -/
-theorem Rt.nodup {todo : List HeapBlock} {dh d : DataMem} (h : Rt c todo dh d) : todo.Nodup :=
-  let ⟨_, _, ht⟩ := h
+theorem Rt.nodup {O : HeapBlock → Prop} {todo : List HeapBlock} {dh d : DataMem} (h : Rt c todo dh d O) : todo.Nodup :=
+  let ⟨_, _, ht, _⟩ := h
   ht.1
 
 theorem ne_of_nodup {l1 l2 : List HeapBlock} (h : (l1 ++ l2).Nodup) {a b : HeapBlock} (ha : a ∈ l1)
@@ -219,11 +219,11 @@ theorem fresh2_elem (he : EntryBase c x R) (hr : RunOk PR c x r) {A B : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out H A P g s (rtRel c.σ₀.own))
     (hb6 : ∀ r < 6, (B.regions g')[r]? = (A.envAt c.k g s.data).regions[r]?)
-    (hlen : B.rs.length = 7) (hborn : 6 ∈ B.born) {todo : List HeapBlock} {d : MachineData}
-    (hrt : Rt c todo r.dh d.dmem) (hwb : r.wblk ∈ todo) {i : Nat} (hi : i < r.wlen)
+    (hlen : B.rs.length = 7) (hborn : 6 ∈ B.born) {O : HeapBlock → Prop} {todo : List HeapBlock} {d : MachineData}
+    (hrt : Rt c todo r.dh d.dmem O) (hwb : r.wblk ∈ todo) {i : Nat} (hi : i < r.wlen)
     (h6 : (B.regions g')[6]? = some (r.elem i, 48)) {p : Nat} (hp : 6 ≤ p) :
     Fresh2 c.m0 d c.Out B g' p := by
-  obtain ⟨σ, hn, ht⟩ := hrt
+  obtain ⟨σ, hn, ht, -⟩ := hrt
   have := hr.wcap.1
   refine fresh2_blk he hrs hlab hA hb6 (fun r h1 h2 ↦ by rw [show r = 6 by omega]; exact hborn) hn ht
     (fun _ ↦ (r.wblk, 48 * i)) (fun r' h b n hb ↦ ?_) (fun r1 r2 _ _ h1 h2 hne ↦ by omega) hp
@@ -240,12 +240,12 @@ theorem fresh2_col (he : EntryBase c x R) (hr : RunOk PR c x r) {A B : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out H A P g s (rtRel c.σ₀.own))
     (hb6 : ∀ r < 6, (B.regions g')[r]? = (A.envAt c.k g s.data).regions[r]?)
-    (hlen : B.rs.length = 8) (hborn : 6 ∈ B.born ∧ 7 ∈ B.born) {todo : List HeapBlock}
-    {d : MachineData} (hrt : Rt c todo r.dh d.dmem) {i j : Nat} (hwb : r.wblk ∈ todo)
+    (hlen : B.rs.length = 8) (hborn : 6 ∈ B.born ∧ 7 ∈ B.born) {O : HeapBlock → Prop} {todo : List HeapBlock}
+    {d : MachineData} (hrt : Rt c todo r.dh d.dmem O) {i j : Nat} (hwb : r.wblk ∈ todo)
     (hcb : r.cblk i ∈ todo) (hne : r.wblk ≠ r.cblk i) (hi : i < r.wlen) (hj : j < r.nc i)
     (h6 : (B.regions g')[6]? = some (r.elem i, 48)) (h7 : (B.regions g')[7]? = some (r.colA i j, 24))
     {p : Nat} (hp : 6 ≤ p) : Fresh2 c.m0 d c.Out B g' p := by
-  obtain ⟨σ, hn, ht⟩ := hrt
+  obtain ⟨σ, hn, ht, -⟩ := hrt
   have := hr.wcap.1
   have hsh := hr.shape i hi
   simp only [Run.nc, Run.ef, Run.elem] at hj hsh
@@ -273,7 +273,7 @@ theorem fresh2_col (he : EntryBase c x R) (hr : RunOk PR c x r) {A B : Cut2}
     · exact absurd rfl hne'
 
 /-- A byte of a region in a block still to give back is in that block. -/
-theorem inRange_blk {todo : List HeapBlock} {dh d : DataMem} (h : Rt c todo dh d) {b : HeapBlock}
+theorem inRange_blk {O : HeapBlock → Prop} {todo : List HeapBlock} {dh d : DataMem} (h : Rt c todo dh d O) {b : HeapBlock}
     (hb : b ∈ todo) {o : Nat} (ho : o < b.2) : InRange b.1 b.2 (b.1 + BitVec.ofNat 64 o) :=
   inRange_of (h.noWrap hb) ho
 

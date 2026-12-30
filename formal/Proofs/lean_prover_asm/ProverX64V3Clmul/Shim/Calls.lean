@@ -115,8 +115,8 @@ theorem leaf_rt (he : EntryBase c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 c.k c.m0 frameSize c.Out H A P g st (rtRel c.σ₀.own))
     {S : SState} {st1 : MachineState} (hm : Match (A.envAt c.k g st.data) S st1.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin S lim = true) (hlim : limOk A lim = true)
-    {todo : List HeapBlock} {dh : DataMem} (hrt : Rt c todo dh st.data.dmem) :
-    Rt c todo dh st1.data.dmem ∧ KeptRel (rtRel c.σ₀.own) c.m0.dmem st1.data.dmem ∧
+    {O : HeapBlock → Prop} {todo : List HeapBlock} {dh : DataMem} (hrt : Rt c todo dh st.data.dmem O) :
+    Rt c todo dh st1.data.dmem O ∧ KeptRel (rtRel c.σ₀.own) c.m0.dmem st1.data.dmem ∧
       ∀ a, ¬ InLim (A.envAt c.k g st.data) lim a → st1.data.dmem.get? a = st.data.dmem.get? a := by
   have hk := hm.kept_ro hA.wf
   have hso := hm.sameOutside_within hA.wf hw

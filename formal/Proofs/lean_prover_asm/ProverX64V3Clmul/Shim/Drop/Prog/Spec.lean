@@ -105,14 +105,15 @@ theorem prog_spec (hp : Placed ProverX64V3Clmul.Isa.ProgramProgramProgram.code k
   · simp only [h0, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b0_next] at hpc1
     exact C.s_b1 T h13 h0 hpc1 rest
 
-/-- **`drop_glue::<isa::program::Program>` meets `ProgramDropSpec`**, using the hint map's drop's
-code and `free`'s contract (`FreeSpec`, its stack `Sf`, `176` bytes below the drop's callees' `S`:
-the drop's frame, `80` bytes, and the hint map drop's, `96`). -/
-theorem programDrop_spec (PR : ProverAsm.Model.End.ProgramRepr)
+/-- **The program's drop, with the live blocks after it**: the blocks that were live, without the program's. -/
+theorem programDrop_live (PR : ProverAsm.Model.End.ProgramRepr)
     (hp : Placed ProverX64V3Clmul.Isa.ProgramProgramProgram.code k)
-    (hph : Placed Isa.IsaRHintHashMap.code kh) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hS : Sf + 176 ≤ S) :
-    ProgramDropSpec PR rt S := by
-  intro σ p bl m hpre
+    (hph : Placed Isa.IsaRHintHashMap.code kh) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hS : Sf + 176 ≤ S)
+    (σ : RtState) (p : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) :
+    Spec (Kraken.label! dropProgramLabel) (ProgramDropPre PR rt S σ p bl)
+      (fun m m' ↦ (∃ σ', RtPostRel rt S σ σ' (fun a ↦ ∃ b ∈ bl, InRange b.1 b.2 a)
+        (fun a ↦ ∃ b ∈ bl, InRange b.1 b.2 a) m m' ∧ σ'.live = eraseAll bl σ.live) ∧ m'.df = false) := by
+  intro m hpre
   obtain ⟨hrt, hdf, ⟨-, hok, hbl⟩, hnd, hlive, hco, hjt, hap, hga, hgj, hbk⟩ := hpre
   rw [hbl] at hnd hlive hbk
   have hS80 : S - 80 + pF.P + 8 = S := by show S - 80 + 72 + 8 = S; omega
@@ -131,10 +132,19 @@ theorem programDrop_spec (PR : ProverAsm.Model.End.ProgramRepr)
       · exact (hbk b hb i hi).1
       · exact (hbk b hb i hi).2.1
   have h := prog_spec (S := S - 80) hp hph hdk hfree (by omega) (reg m .rdi) σ m ⟨V, rfl, hok, hjt⟩
-  refine h.mono fun st ⟨h1, h2, ⟨σ', hpost, _, hdf'⟩, _⟩ ↦ ⟨h1, h2, ⟨σ', ?_⟩, hdf'⟩
+  refine h.mono fun st ⟨h1, h2, ⟨σ', hpost, hlv, hdf'⟩, _⟩ ↦ ⟨h1, h2, ⟨σ', ?_, by rw [hbl]; exact hlv⟩, hdf'⟩
   rw [hS80] at hpost
   rw [hbl]
   exact hpost
+
+/-- **`drop_glue::<isa::program::Program>` meets `ProgramDropSpec`**, using the hint map's drop's
+code and `free`'s contract (`FreeSpec`, its stack `Sf`, `176` bytes below the drop's callees' `S`:
+the drop's frame, `80` bytes, and the hint map drop's, `96`). -/
+theorem programDrop_spec (PR : ProverAsm.Model.End.ProgramRepr)
+    (hp : Placed ProverX64V3Clmul.Isa.ProgramProgramProgram.code k)
+    (hph : Placed Isa.IsaRHintHashMap.code kh) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hS : Sf + 176 ≤ S) :
+    ProgramDropSpec PR rt S := fun σ p bl m hm ↦
+  (programDrop_live PR hp hph hdk hfree hS σ p bl m hm).mono fun _ ⟨h1, h2, ⟨σ', h3, _⟩, h4⟩ ↦ ⟨h1, h2, ⟨σ', h3⟩, h4⟩
 
 end
 

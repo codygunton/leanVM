@@ -244,14 +244,16 @@ def startBlocks (d : DataMem) (res : BitVec 64) : List HeapBlock :=
   programBlocks d res ++ wBlocks d (fieldOf d res 28) (fieldOf d res 29) (fieldOf d res 27)
 
 /-- **What `start` leaves for the calls after it**: every live block live, each new one handed out by the call (each byte
-the runtime's or not data memory at the call); `TABLES` (`TablesLeft`), after a success (word `0` of the slot
+the runtime's or not data memory at the call) and named: a buffer of `TABLES`, or after a success a block of the program or of the witness (`startBlocks`). So a failure leaves no other block.
+`TABLES` (`TablesLeft`), after a success (word `0` of the slot
 `res` is not the niche) built, and its two buffers, which outlive the call, none of the blocks the caller drops
 (`startBlocks`); the random statics valid, and unchanged where the
 thread had its keys at the call (`KeysDrawn`); the hole left alone. -/
 def StartLeaves [Kraken.Labels] (S : Nat) (tb : BitVec 64) (σ σ' : RtState) (res : BitVec 64) (m m' : MachineData) : Prop :=
   KeepsLive σ σ' ∧
-    (∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ i < b.2,
+    (∀ b ∈ σ'.live, b ∈ σ.live ∨ (∀ i < b.2,
       σ.own (b.1 + BitVec.ofNat 64 i) ∨ (m.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone) ∧
+      (b ∈ Build.X64.gPowBlocks m'.dmem ∨ fieldOf m'.dmem res 0 ≠ 2 ^ 64 - 1 ∧ b ∈ startBlocks m'.dmem res)) ∧
     TablesLeft S σ σ' m m' ∧
     (fieldOf m'.dmem res 0 ≠ 2 ^ 64 - 1 → WordAt m'.dmem (tablesRegion.1 + 48#64) 4 0 ∧
       ∀ b ∈ Build.X64.gPowBlocks m'.dmem, b ∉ startBlocks m'.dmem res) ∧

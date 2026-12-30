@@ -80,7 +80,7 @@ theorem retS_final (h : SHyp c) (hp : Placed code c.k) : Ends c retS (PRet c) :=
   suffices hr : StartRes c o σ' st'.data.dmem from
     exit_final h hA hrs rfl (by decide +kernel) hb.1 hm hpc (lim := [(1, 0, 12)])
       (by decide +kernel) (by decide) hn1 hth (startPost_of h hr)
-      (leaves_of h hn1 (liveTab_of h hn1 hlf1 hag1) ⟨fun r hr ↦ hag1.1 r (tabBlocks_static r hr), hag1.2⟩ hhole1
+      (leaves_of h hn1 (liveTab_of h hn1 hlf1 hag1) ⟨fun r hr ↦ hag1.1 r (tabBlocks_static r hr), hag1.2⟩ hhole1 (fun _ hb ↦ absurd hb List.not_mem_nil)
         fun hne ↦ absurd (hr.niche hcons) hne)
   unfold StartRes
   rw [hcons]
@@ -130,7 +130,7 @@ theorem free_gives (h : SHyp c) {σ : RtState} {todo : List HeapBlock}
   obtain ⟨hmb, hnwb, hne⟩ := hn.2.1.2.2 b hlb
   refine ⟨⟨⟨hpre, .inr ⟨by rw [hrdi]; exact hlb, by rw [hrdi]; exact hmb, by rw [hrdi]; exact hnwb,
     fun i hi hs ↦ by rw [hrdi] at hs; exact scratchRet_not_fresh h hrsp hs (hfb i hi)⟩⟩, hdf⟩,
-    fun m' ⟨hp, hd⟩ ↦ ⟨hd, hp.elim fun _ h ↦ h.2, gives_free hrdi hne.1 hp⟩⟩
+    fun m' ⟨hp, hd⟩ ↦ ⟨hd, hp.elim fun _ h ↦ h.2, gives_free hrdi hne.1 (live_nodup hn.2.1) hp⟩⟩
 
 /-- **`errNames`**: the names' buffer freed, the status's return. -/
 theorem errNames_final (h : SHyp c) (hp : Placed code c.k) (hfree : FreeSpec c.rt c.S) :
@@ -264,7 +264,8 @@ theorem hintsDrop_pc (h : SHyp c) (hfits : Drop.Hints.hF.P + 8 ≤ c.S) {A : Cut
       hndG, ?_⟩, hrdi, hHB.symm, hok1, hjt⟩,
     fun m' ⟨⟨σ', hrp, hlive, hdf'⟩, hH⟩ ↦ ⟨hdf', hH, σ', by rw [hS] at hrp; exact hrp,
       fun b hb ↦ mem_of_mem_eraseAll (by rw [hlive] at hb; exact hb),
-      fun b hb hn ↦ by rw [hlive]; exact KeccakGkr.mem_eraseAll hb hn⟩⟩
+      fun b hb hn ↦ by rw [hlive]; exact KeccakGkr.mem_eraseAll hb hn,
+      fun b hb ↦ by rw [hlive]; exact not_mem_eraseAll (live_nodup hn.2.1) hb⟩⟩
   · intro q hq
     simp only [Drop.Hints.objs, List.mem_cons, List.mem_nil_iff, or_false] at hq
     rcases hq with rfl | rfl
@@ -408,7 +409,8 @@ theorem witDropAt_pc (h : SHyp c) {wa : BitVec 64} {o : Nat} (hwa : wa = c.base 
     fun b hb ↦ ⟨(ht.2 b (hG b hb)).1, (ht.2 b (hG b hb)).2.2.2⟩,
     ?_, by rw [hR]; exact hwreads⟩, fun m' ⟨⟨σ', hrp, hlive, hdf'⟩, hH⟩ ↦ ⟨hdf', hH, σ', hrp,
     fun b hb ↦ mem_of_mem_eraseAll (by rw [hlive] at hb; exact hb),
-    fun b hb hn ↦ by rw [hlive]; exact KeccakGkr.mem_eraseAll hb hn⟩⟩
+    fun b hb hn ↦ by rw [hlive]; exact KeccakGkr.mem_eraseAll hb hn,
+    fun b hb ↦ by rw [hlive]; exact not_mem_eraseAll (live_nodup hn.2.1) hb⟩⟩
   · exact callerObjs_frame h hn hk hrsp fun q hq ↦ ⟨o, 24, by
       simp only [List.mem_singleton] at hq; rw [hq], by omega, by omega, by omega⟩
   · intro q hq

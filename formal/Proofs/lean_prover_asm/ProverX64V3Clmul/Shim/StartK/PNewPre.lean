@@ -125,7 +125,7 @@ theorem fresh_apart {σ : RtState} {d : DataMem} (hn : RtNow c.rc σ d) {b : Hea
 entry by `TailPre`'s `StackOffLive`, the others fresh. -/
 theorem stackOffLive_call (h : SHyp c)
     (hB0 : StackOffLive c.σ₀ (rspOf c.m0 - BitVec.ofNat 64 (c.S + fsz)) (c.S + fsz + 8))
-    {σ : RtState} {d : MachineData} (hn : RtNow c.rc σ d.dmem) (hlf : LiveFrom c σ)
+    {σ : RtState} {d : MachineData} (hn : RtNow c.rc σ d.dmem) {T : List HeapBlock} (hlf : LiveFrom c T σ)
     (hrsp : rspOf d = c.base) :
     StackOffLive σ (rspOf d - BitVec.ofNat 64 c.S) (c.S + 8) := by
   have := h.rsp
@@ -133,7 +133,7 @@ theorem stackOffLive_call (h : SHyp c)
   have hl := low_toNat h
   rw [hrsp]
   intro b hb
-  rcases hlf.2 b hb with hb0 | hf
+  rcases hlf.2 b hb with hb0 | ⟨hf, -⟩
   · have := hB0 b hb0
     unfold Apart at this ⊢
     rw [← low_eq h, hl] at this
@@ -155,7 +155,7 @@ theorem live_pairwise {σ : RtState} {d : DataMem} (hn : RtNow c.rc σ d) {bl : 
 through the restriction to their blocks `cbl` (`start`'s), fewer than `2 ^ 56` instructions; the
 statics from `StartPreK`'s `StartStatics` and `TailPre`. -/
 theorem programNew_pre (h : SHyp c)
-    {σ : RtState} {d : MachineData} (hn : RtNow c.rc σ d.dmem) (hlf : LiveFrom c σ)
+    {σ : RtState} {d : MachineData} (hn : RtNow c.rc σ d.dmem) {T : List HeapBlock} (hlf : LiveFrom c T σ)
     (hk : KeptRel (rtRel c.σ₀.own) c.m0.dmem d.dmem) (hrsp : rspOf d = c.base) (hdf : d.df = false)
     (hag : StKept c (staticsIn c.m0.dmem) d.dmem) {cbl : List HeapBlock}
     (hcbl : TodoOk c.rc σ cbl d.dmem d.dmem) (hrdi : reg d .rdi = c.base + BitVec.ofNat 64 616)
@@ -302,7 +302,7 @@ theorem programNew_pre (h : SHyp c)
     · simp only [List.mem_singleton] at hr
       subst hr
       exact static_not_objs h hTr hobj p hin
-    · rcases hlf.2 b hb with hb0 | hfr
+    · rcases hlf.2 b hb with hb0 | ⟨hfr, -⟩
       · exact hC b hb0
       · exact fresh_apart hn hb hfr hTnw.1 (by show 0 < 56; decide) fun i hi ↦
           (static_byte h hTr hi).2.1

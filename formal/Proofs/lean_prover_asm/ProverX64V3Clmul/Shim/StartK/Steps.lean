@@ -290,11 +290,18 @@ theorem mem_of_mem_eraseAll {b : HeapBlock} :
   | [], _, h => h
   | _ :: ds, _, h => List.mem_of_mem_erase (mem_of_mem_eraseAll (ds := ds) h)
 
+/-- A block that was given back is live no more: the live blocks are pairwise different. -/
+theorem not_mem_eraseAll {b : HeapBlock} : ∀ {ds l : List HeapBlock}, l.Nodup → b ∈ ds → b ∉ ProverX64V3Clmul.KeccakGkr.eraseAll ds l
+  | d :: ds, l, hn, hb, h => by
+    rcases List.mem_cons.mp hb with rfl | hb
+    · exact hn.not_mem_erase (mem_of_mem_eraseAll (ds := ds) h)
+    · exact not_mem_eraseAll (ds := ds) (hn.erase d) hb h
+
 /-- **A call that gives the blocks `G` back** to the runtime, from `σ` to `σ'`: its `RtPostFree`
 of them, the live blocks those of `σ` but `G`. -/
 def Gives (c : SC) (σ σ' : RtState) (G : List HeapBlock) (m m' : MachineData) : Prop :=
   RtPostFree c.rt c.S σ σ' (ProverX64V3Clmul.KeccakGkr.InBlocks G) m m' ∧
-    (∀ b ∈ σ'.live, b ∈ σ.live) ∧ ∀ b ∈ σ.live, b ∉ G → b ∈ σ'.live
+    (∀ b ∈ σ'.live, b ∈ σ.live) ∧ (∀ b ∈ σ.live, b ∉ G → b ∈ σ'.live) ∧ ∀ b ∈ G, b ∉ σ'.live
 
 /-- **The runtime after a call that gives back blocks `G` of `todo`**: the blocks `todo'`, of
 `todo` but `G`, still owned, `LiveFrom`; the other blocks' bytes kept. -/
@@ -308,7 +315,7 @@ theorem give_live (h : SHyp c) {σ σ' : RtState} {todo todo' G : List HeapBlock
     (RtNow c.rc σ' m'.dmem ∧ TodoOk c.rc σ' todo' m'.dmem m'.dmem ∧ L σ') ∧
     ∀ b ∈ todo, b ∉ G → ∀ i < b.2,
       m'.dmem.get? (b.1 + BitVec.ofNat 64 i) = m.dmem.get? (b.1 + BitVec.ofNat 64 i) := by
-  obtain ⟨⟨-, hinv, hla, hso, hown, hgot, -⟩, hl1, hl2⟩ := hpost
+  obtain ⟨⟨-, hinv, hla, hso, hown, hgot, -⟩, hl1, hl2, -⟩ := hpost
   have hkeep : ∀ b ∈ todo, b ∉ G → ∀ i < b.2,
       m'.dmem.get? (b.1 + BitVec.ofNat 64 i) = m.dmem.get? (b.1 + BitVec.ofNat 64 i) := by
     intro b hb hbG i hi
@@ -339,25 +346,29 @@ theorem give_live (h : SHyp c) {σ σ' : RtState} {todo todo' G : List HeapBlock
     exact fresh_not_live0 h hfg hposg hb0
 
 /-- **The live set from the entry's** after a call that gives back blocks `G`, none live at the
-entry. -/
-theorem LiveFrom.gives {σ σ' : RtState} {G : List HeapBlock} (hlf : LiveFrom c σ)
+entry: the others are those of `T` that were not given back. -/
+theorem LiveFrom.gives {σ σ' : RtState} {G T T' : List HeapBlock} (hlf : LiveFrom c T σ)
     (hl1 : ∀ b ∈ σ'.live, b ∈ σ.live) (hl2 : ∀ b ∈ σ.live, b ∉ G → b ∈ σ'.live)
-    (hG : ∀ b ∈ G, b ∉ c.σ₀.live) : LiveFrom c σ' :=
-  ⟨fun b0 hb0 ↦ hl2 b0 (hlf.1 b0 hb0) fun hg ↦ hG b0 hg hb0, fun b' hb' ↦ hlf.2 b' (hl1 b' hb')⟩
+    (hG : ∀ b ∈ G, b ∉ c.σ₀.live) (hl3 : ∀ b ∈ G, b ∉ σ'.live) (hT : ∀ b ∈ T, b ∈ G ∨ b ∈ T') : LiveFrom c T' σ' :=
+  ⟨fun b0 hb0 ↦ hl2 b0 (hlf.1 b0 hb0) fun hg ↦ hG b0 hg hb0, fun b' hb' ↦ (hlf.2 b' (hl1 b' hb')).imp_right
+    (And.imp_right fun h ↦ (hT b' h).resolve_left fun hg ↦ hl3 b' hg hb')⟩
 
 /-- `free`'s return as a call that gives its block back. -/
 theorem gives_free {σ : RtState} {b : HeapBlock} {m m' : MachineData}
-    (hrdi : reg m .rdi = b.1) (hne : b.1 ≠ 0)
+    (hrdi : reg m .rdi = b.1) (hne : b.1 ≠ 0) (hnd : σ.live.Nodup)
     (hpost : FreePost c.rt c.S σ b.2 m m') : ∃ σ', Gives c σ σ' [b] m m' := by
   obtain ⟨σ', h0 | ⟨-, hrp, hlive⟩, -⟩ := hpost
   · exact absurd (hrdi ▸ h0.1) hne
   rw [hrdi] at hrp hlive
   refine ⟨σ', RtPostFree.mono_rt hrp fun a ha ↦ ⟨b, List.mem_singleton_self _, ha⟩,
-    fun b' hb' ↦ ?_, fun b' hb' hn ↦ ?_⟩
+    fun b' hb' ↦ ?_, fun b' hb' hn ↦ ?_, fun b' hb' ↦ ?_⟩
   · rw [hlive] at hb'
     exact List.mem_of_mem_erase hb'
   · rw [hlive]
     exact (List.mem_erase_of_ne fun he ↦ hn (List.mem_singleton.mpr he)).mpr hb'
+  · obtain rfl := List.mem_singleton.mp hb'
+    rw [hlive]
+    exact hnd.not_mem_erase
 
 /-- **A call that gives back blocks `G` of `todo`**, the runtime's states `L` at the leaf's cut and `L'` after the call (which
 may speak of the memory; the call keeps the statics and the fresh live blocks but `G`), from a leaf of `A` (writing `lim`, `limOk`)
@@ -397,7 +408,7 @@ theorem give_callL (h : SHyp c) {A B : Cut2}
       P' (gOf sg (A.envAt c.k g s.data)) s2.data)
     (hrsS : ∀ r ∈ rs, r ∈ staticsIn c.m0.dmem)
     (hL : ∀ (σ σ' : RtState) (d' : DataMem), L σ → (∀ b ∈ σ'.live, b ∈ σ.live) →
-      (∀ b ∈ σ.live, b ∉ G → b ∈ σ'.live) → (∀ b ∈ G, b ∉ c.σ₀.live) → RtNow c.rc σ' d' →
+      (∀ b ∈ σ.live, b ∉ G → b ∈ σ'.live) → (∀ b ∈ G, b ∉ c.σ₀.live) → (∀ b ∈ G, b ∉ σ'.live) → RtNow c.rc σ' d' →
       (∀ r ∈ staticsIn c.m0.dmem, ∀ i < r.2,
         d'.get? (r.1 + BitVec.ofNat 64 i) = s.data.dmem.get? (r.1 + BitVec.ofNat 64 i)) →
       (∀ b ∈ σ.live, b ∉ G → ProverX64V3Clmul.Shim.FreshB c.rc b → ∀ i < b.2,
@@ -430,7 +441,7 @@ theorem give_callL (h : SHyp c) {A B : Cut2}
     exact below_not_fresh h hs
   obtain ⟨hrt2, hkeep⟩ := give_live h hn1 ht1 (L := fun _ ↦ True) trivial (fun _ _ _ _ ↦ trivial) hk1 hscr hG hgv hnd hsub
   have hlf2 : L' s2.data.dmem σ' := by
-    refine hL σ σ' s2.data.dmem hlf1 hgv.2.1 hgv.2.2 (fun b hb hb0 ↦ ?_) hrt2.1 (fun r hr i hi ↦ ?_)
+    refine hL σ σ' s2.data.dmem hlf1 hgv.2.1 hgv.2.2.1 (fun b hb hb0 ↦ ?_) hgv.2.2.2 hrt2.1 (fun r hr i hi ↦ ?_)
       fun b hb hbG hf i hi ↦ ?_
     · obtain ⟨-, hf, -, hpos⟩ := ht1.2 b (hG b hb)
       exact fresh_not_live0 h hf hpos hb0
@@ -510,7 +521,7 @@ theorem give_call (h : SHyp c) {A B : Cut2}
     (hrs : A.rs.take 6 = baseRs) (hlab : A.labels = labsIdx) (hA6 : A.rs.length = 6)
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
     (hA : AtS c A P g s) {todo todo' G : List HeapBlock} {rs : List (BitVec 64 × Nat)}
-    {L : RtState → Prop} (hb0 : SBaseOn c rs L todo s.data) {S : SState}
+    (hb0 : SBaseOn c rs (LiveFrom c todo) todo s.data) {S : SState}
     {s1 : MachineState} (hm : Match (A.envAt c.k g s.data) S s1.data) {i : Nat} {l : Label}
     (hpc : Stop.Ok (A.envAt c.k g s.data) c.k s1 (.call l i)) (hi : B.i = i)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin S lim = true) (hlim : limOk A lim = true)
@@ -531,19 +542,19 @@ theorem give_call (h : SHyp c) {A B : Cut2}
       (∀ a, ¬ InLim (A.envAt c.k g s.data) lim a → s1.data.dmem.get? a = s.data.dmem.get? a) →
       Pc σ s1.data ∧ ∀ m', Qc σ s1.data m' →
         m'.df = false ∧ HoleKept s1.data m' ∧ ∃ σ', Gives c σ σ' G s1.data m')
-    (hP : ∀ s2 : MachineState, SBaseOn c rs L todo' s2.data →
+    (hP : ∀ s2 : MachineState, SBaseOn c rs (LiveFrom c todo') todo' s2.data →
       (∀ b ∈ todo, b ∉ G → ∀ j < b.2,
         s2.data.dmem.get? (b.1 + BitVec.ofNat 64 j) = s.data.dmem.get? (b.1 + BitVec.ofNat 64 j)) →
       (∀ a, c.Held a → ¬ InLim (A.envAt c.k g s.data) lim a →
         s2.data.dmem.get? a = s.data.dmem.get? a) →
       P' (gOf sg (A.envAt c.k g s.data)) s2.data)
     (hrsS : ∀ r ∈ rs, r ∈ staticsIn c.m0.dmem := by intro _ hr; exact hr)
-    (hL : ∀ σ σ', L σ → (∀ b ∈ σ'.live, b ∈ σ.live) → (∀ b ∈ σ.live, b ∉ G → b ∈ σ'.live) →
-      (∀ b ∈ G, b ∉ c.σ₀.live) → L σ' := by exact fun _ _ ↦ LiveFrom.gives) :
+    (hall : ∀ b ∈ todo, b ∈ G ∨ b ∈ todo' := by
+      intro b hb; simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false, false_or] at hb ⊢; revert hb; clear * -; tauto) :
     Eventually (step1 Host.exe)
       (fun s2 ↦ AtS c B P' (gOf sg (A.envAt c.k g s.data)) s2) s1 :=
-  give_callL h hrs hlab hA6 hA (fun _ ↦ L) hb0 hm hpc hi hw hlim hrsp hok hcv hBlen hal hbd hG hnd hsub hspec hPc hP hrsS
-    fun σ σ' _ h1 h2 h3 h4 _ _ _ ↦ hL σ σ' h1 h2 h3 h4
+  give_callL h hrs hlab hA6 hA (fun _ ↦ LiveFrom c todo') hb0 hm hpc hi hw hlim hrsp hok hcv hBlen hal hbd hG hnd hsub hspec hPc hP hrsS
+    fun _ _ _ h1 h2 h3 h4 h5 _ _ _ ↦ h1.gives h2 h3 h4 h5 hall
 
 end
 

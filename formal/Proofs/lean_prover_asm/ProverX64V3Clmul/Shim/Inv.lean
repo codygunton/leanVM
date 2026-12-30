@@ -71,9 +71,10 @@ def TodoOk (c : Ctx) (σ : RtState) (todo : List HeapBlock) (dh d : DataMem) : P
   todo.Nodup ∧ ∀ b ∈ todo, b ∈ σ.live ∧ FreshB c b ∧
     (∀ i < b.2, d.get? (b.1 + BitVec.ofNat 64 i) = dh.get? (b.1 + BitVec.ofNat 64 i)) ∧ 0 < b.2
 
-/-- **The runtime along the entry**: some state, the blocks `todo` to give back. -/
-def Rt [Kraken.Labels] (c : Ctx) (todo : List HeapBlock) (dh d : DataMem) : Prop :=
-  ∃ σ, RtNow c σ d ∧ TodoOk c σ todo dh d
+/-- **The runtime along the entry**: some state, the blocks `todo` to give back; each other live block is one of `O`,
+which says nothing if it is not given. -/
+def Rt [Kraken.Labels] (c : Ctx) (todo : List HeapBlock) (dh d : DataMem) (O : HeapBlock → Prop := fun _ ↦ True) : Prop :=
+  ∃ σ, RtNow c σ d ∧ TodoOk c σ todo dh d ∧ ∀ b ∈ σ.live, b ∈ todo ∨ O b
 
 section
 variable [Kraken.Labels] {c : Ctx}
@@ -115,10 +116,10 @@ theorem TodoOk.frame {σ : RtState} {todo : List HeapBlock} {dh d d' : DataMem}
   rw [← hd i hi]
   exact Classical.byContradiction fun hne ↦ (hs _ hne).1 (hf i hi)
 
-theorem Rt.frame {todo : List HeapBlock} {dh d d' : DataMem} (h : Rt c todo dh d)
-    (hk : Kept d d') (hs : CalmDiff c d d') : Rt c todo dh d' :=
-  let ⟨σ, hn, ht⟩ := h
-  ⟨σ, hn.frame hk hs, ht.frame hs⟩
+theorem Rt.frame {O : HeapBlock → Prop} {todo : List HeapBlock} {dh d d' : DataMem} (h : Rt c todo dh d O)
+    (hk : Kept d d') (hs : CalmDiff c d d') : Rt c todo dh d' O :=
+  let ⟨σ, hn, ht, hO⟩ := h
+  ⟨σ, hn.frame hk hs, ht.frame hs, hO⟩
 
 omit [Kraken.Labels] in
 theorem TodoOk.sub {σ : RtState} {todo todo' : List HeapBlock} {dh d : DataMem}
@@ -128,8 +129,8 @@ theorem TodoOk.sub {σ : RtState} {todo todo' : List HeapBlock} {dh d : DataMem}
 
 theorem Rt.sub {todo todo' : List HeapBlock} {dh d : DataMem} (h : Rt c todo dh d)
     (hn : todo'.Nodup) (hsub : ∀ b ∈ todo', b ∈ todo) : Rt c todo' dh d :=
-  let ⟨σ, hr, ht⟩ := h
-  ⟨σ, hr, ht.sub hn hsub⟩
+  let ⟨σ, hr, ht, _⟩ := h
+  ⟨σ, hr, ht.sub hn hsub, fun _ _ ↦ .inr trivial⟩
 
 omit [Kraken.Labels] in
 /-- Two live blocks, distinct, share no byte. -/
@@ -146,6 +147,15 @@ theorem live_apart {σ : RtState} {d : DataMem} (h : LiveApart σ d) {b b' : Hea
   have := congrArg BitVec.toNat he
   rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)] at this
   omega
+
+omit [Kraken.Labels] in
+/-- The live blocks are pairwise different: each has a byte. -/
+theorem live_nodup {σ : RtState} {d : DataMem} (h : LiveApart σ d) : σ.live.Nodup :=
+  h.2.1.imp_of_mem fun {b b'} hb _ ha e ↦ by
+    subst e
+    have := (h.2.2 b hb).2.2.2.2.1
+    unfold Apart at ha
+    omega
 
 omit [Kraken.Labels] in
 /-- A byte of `n` from `a`, not wrapping around, is `a` plus an offset below `n`. -/
@@ -167,18 +177,18 @@ theorem inRange_of {a : BitVec 64} {n j : Nat} (hnw : NoWrap a n) (hj : j < n) :
 
 /-- **`free` of a block to give back**: from the runtime at `σ` in `m` (`RtNow`, `TodoOk`, the
 callees' stack calm and the entry's data memory kept), `free` of `b`'s address returns with the
-runtime giving back the rest. -/
-theorem rt_free {σ : RtState} {todo : List HeapBlock} {dh : DataMem} {m m' : MachineData}
-    (hn : RtNow c σ m.dmem) (ht : TodoOk c σ todo dh m.dmem) (hk : KeptRel (rtRel c.σ₀.own) c.m0.dmem m.dmem)
+runtime giving back the rest: `b` is live no more. -/
+theorem rt_free {O : HeapBlock → Prop} {σ : RtState} {todo : List HeapBlock} {dh : DataMem} {m m' : MachineData}
+    (hn : RtNow c σ m.dmem) (ht : TodoOk c σ todo dh m.dmem) (hO : ∀ b ∈ σ.live, b ∈ todo ∨ O b) (hk : KeptRel (rtRel c.σ₀.own) c.m0.dmem m.dmem)
     (hscr : ∀ a, scratch m c.S a → ¬ c.Fresh a) {b : HeapBlock} (hb : b ∈ todo)
     (hrdi : reg m .rdi = b.1) (hpost : FreePost c.rt c.S σ b.2 m m') :
-    Rt c (todo.erase b) dh m'.dmem := by
+    Rt c (todo.erase b) dh m'.dmem O := by
   obtain ⟨hlb, hfb, -⟩ := ht.2 b hb
   obtain ⟨hmb, hnwb, hne0⟩ := hn.2.1.2.2 b hlb
   obtain ⟨σ', h | ⟨-, ⟨-, hinv, hla, hso, hown, hgot, -⟩, hlive⟩⟩ := hpost
   · exact absurd (hrdi ▸ h.1) hne0.1
   rw [hrdi] at hso hown hlive
-  refine ⟨σ', ⟨hinv, hla, hgot, fun a ha ↦ ?_⟩, ht.1.erase b, fun b' hb' ↦ ?_⟩
+  refine ⟨σ', ⟨hinv, hla, hgot, fun a ha ↦ ?_⟩, ⟨ht.1.erase b, fun b' hb' ↦ ?_⟩, fun b' hb' ↦ ?_⟩
   · rcases hown a ha with h | h | h
     · exact hn.2.2.2 a h
     · exact hk.isNoneRt h
@@ -200,6 +210,9 @@ theorem rt_free {σ : RtState} {todo : List HeapBlock} {dh : DataMem} {m m' : Ma
     · have := (hn.2.1.2.2 b' hl').1 i hi
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
+  · rw [hlive] at hb'
+    obtain ⟨hne, hl⟩ := (List.Nodup.mem_erase_iff (live_nodup hn.2.1)).mp hb'
+    exact (hO b' hl).imp_left (List.mem_erase_of_ne hne).mpr
 
 end
 
