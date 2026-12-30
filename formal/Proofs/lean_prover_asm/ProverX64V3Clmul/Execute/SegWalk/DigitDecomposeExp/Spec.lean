@@ -29,6 +29,9 @@ open ProverX64V3Clmul.Execute.SegmentsSegment (code)
 open ProverX64V3Clmul.Execute.SegWalk.ObsKit (bitsTag bitsOff)
 open ProverX64V3Clmul.Execute.SegWalk.DigitDecomposeExp.Obs (DHint fs startTag)
 open LeanVM.Prover (Exec.BitsDest)
+open ProverAsm.Model.Execute (cellAt inK)
+open ProverAsm.Model.Segments (SegMem)
+open ProverAsm.Model.Hints (GPow)
 
 public section
 
@@ -64,9 +67,26 @@ theorem opre (H : HandlerPre c) (hl2 : HintLocals2 c.m0.dmem c.R c.prog c.pc)
     · exact ⟨hst, by dsimp only; omega, by dsimp only; omega⟩
   nLe := by decide
 
+/-- **The start uses the room of one look at most.** -/
+theorem startOf_room {fp st n r : Nat} {s s1 : SegMem GPow} (h : Room ρ s (n + 1) r) (hs : startOf fp start startCell s = .ok (st, s1)) : Room ρ s1 n r := by
+  cases startCell with
+  | none =>
+    simp only [startOf, pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hs
+    exact hs.2 ▸ h.mono (Nat.le_succ n) (Nat.le_refl r)
+  | some cs =>
+    unfold startOf at hs
+    rcases hc : cellAt fp cs with f | c
+    · simp [hc, bind, Except.bind] at hs
+    · rcases hk : inK (s.observe c).1.word with f | x
+      · simp [hc, hk, bind, Except.bind] at hs
+      · rcases hd : LeanVM.Prover.Exec.boundedDlog x 7 with _ | m
+        · simp [hc, hk, hd, bind, Except.bind, throw, throwThe, MonadExceptOf.throw] at hs
+        · simp [hc, hk, hd, bind, Except.bind, pure, Except.pure] at hs
+          exact hs.2 ▸ h.uses (j := 0) (.observe s c)
+
 /-- **`DigitDecomposeExp`'s contract**, its code placed at `k`: from its entry (directive 347),
 `PutEach.HSpec` of `digitDecomposeExpM`. -/
-theorem spec (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S) (hO : OverE ρ c.rt c.S)
+theorem spec (hp : On ρ k c) (hroom : Room ρ c.s 4 1) (hE : ExecErrorNewE ρ c.rt c.S) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S)
     (hSp : SpreadE ρ c.rt c.S) (hHB : HeapBaseE ρ c.rt c.S) (hcs : CacheSound c.s) (hD : BoundedDlogE ρ c.rt c.S) (H : HandlerPre c) (hl2 : HintLocals2 c.m0.dmem c.R c.prog c.pc)
@@ -86,11 +106,11 @@ theorem spec (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S) (hO : OverE ρ c.
   · exact .done _ (.inr (.inl ⟨9593, by decide, hpc, _, _, c.s, dde_cell_err hge, rfl, hEo,
       fun _ ↦ hR⟩))
   · have T : Obs.TCtx ρ k c y :=
-      ⟨hp, hE, hO, hG, hSp, hHB, hcs, hD, HO, ht, hnb, hdb, hsc⟩
+      ⟨hp, hE, hO, hG, hSp, hHB, hcs, hD, HO, ht, hnb, hdb, hsc, hroom⟩
     exact Obs.front_run T (fun _ h ↦ h)
       (fun n st hk hdl hn hS ↦ Start.start_run T (fun _ h ↦ h) hk hdl hn
         (fun st0 s1 st' hs hown hrows hst0 hB ↦
-          Bits.bits_run T ((dde_afterN T.ht hk hdl).trans (afterN_start hs)) hown hrows hn
+          Bits.bits_run T ((dde_afterN T.ht hk hdl).trans (afterN_start hs)) hown (startOf_room hroom.look hs) hrows hn
             hst0 hB) hS) hA
   · exact .done _ (.inr (.inr hst))
 

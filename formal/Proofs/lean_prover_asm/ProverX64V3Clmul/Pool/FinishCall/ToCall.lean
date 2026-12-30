@@ -19,7 +19,7 @@ off everything they read, `steps` at its start and the frame's word that holds t
 
 namespace ProverX64V3Clmul.Pool.FinishCall
 
-open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFew)
 open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier
@@ -388,8 +388,8 @@ theorem call_step (hp : Placed code k) {rows it : BitVec 64} {Sa : Nat} (h : Res
 
 /-- **`finish` from its passes to `RowSet::append`'s entry** (`L731`, `4567`): `IN_TASK` cleared, the steps loop, the
 parts and the call; or a stop. -/
-theorem to_call {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed code k) (hdk : DfKept) {rows it : BitVec 64} {Sa : Nat} (h : RestPre rt C it Sa rows)
-    (hres : ReserveStopFor Stp coreReserveSym 200 8 rt C.Sr) (hcpy : MemcpySpec C.Sm) (halloc : RustAllocSpec rt Sa)
+theorem to_call {Stp : MachineState → Prop} [AllocEnds Stp] {few : Nat → Prop} (hp : Placed code k) (hdk : DfKept) {rows it : BitVec 64} {Sa : Nat} (h : RestPre rt C it Sa rows)
+    (hres : ReserveStopFew Stp few coreReserveSym 200 8 rt C.Sr) (hfew : ∀ j < C.L, few (C.len0 + lanesLen C.nl (j + 1))) (hcpy : MemcpySpec C.Sm) (halloc : RustAllocSpec rt Sa)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 4567)) (hrsp : reg st.data .rsp = C.R)
     (hrax : reg st.data .rax = it) (hdf : st.data.df = false) (hd : st.data.dmem = C.d0) :
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ (st'.pc = Kraken.label! rowSetAppendL ∧
@@ -410,7 +410,7 @@ theorem to_call {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed code 
     exact (call_step hp h hk1 hs1 (σ := C.σ0) (hh := C.h0) (pp := BitVec.ofNat 64 8) hpc1 (by rw [e1, e2, hd1]; exact hs) (fun h' ↦ absurd hL0 h') (fun _ ↦ rfl) hrsp1 hdf1
       hrbx1).mono fun s ⟨g1, g2, g3⟩ ↦ .inr ⟨g1, g2, d1, _, _, _, _, hk1, hs1, hz1, .inl rfl, g3⟩
   · -- The steps loop and the parts.
-    refine Eventually.bind (steps_loop (Stp := Stp) hp hfix1 hres hcpy C.L 0 st1 (Nat.zero_add _) hL0 hat) fun st2 h2 ↦ ?_
+    refine Eventually.bind (steps_loop (Stp := Stp) hp hfix1 hres hfew hcpy C.L 0 st1 (Nat.zero_add _) hL0 hat) fun st2 h2 ↦ ?_
     rcases h2 with hs2 | hd2
     · exact .done _ (.inl hs2)
     have pf1 : PFix (C.at d1) Sa := by

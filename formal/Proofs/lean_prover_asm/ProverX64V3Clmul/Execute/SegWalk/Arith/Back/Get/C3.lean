@@ -101,6 +101,7 @@ theorem from_CV (Y : r.Run ρ) (hp : Placed code k) {align : Nat}
   -- `grow_one`'s pushes
   have toGrow : ∀ {st1 : MachineState} {S : SState},
       Match (CV.envAt k g st.data) S st1.data →
+      t.seg.events.size = h1.x.events.cap.toNat →
       Stop.Ok (CV.envAt k g st.data) k st1
         (.call ProverAsm.Statement.RawVec.eventGrowOneSym CG0.i) →
       callOk2 (σc ++ [(66, .load 1 16 8)]) [] [] CV CG0 2 S (limR ++ limCL) climC [] = true →
@@ -108,8 +109,8 @@ theorem from_CV (Y : r.Run ρ) (hp : Placed code k) {align : Nat}
       S.reg .r12 = some (.var 12) → S.reg .rbp = some (.var 7) → S.reg .r15 = some (.var 15) →
       (s1 r ha).observe r.ac = (cl, t.event (.unwritten r.ac)) →
       Eventually ρ.tr (TG ρ k r ha) st1 := by
-    intro st1 S hm hpc hok hrsp hrdi h12 hbp h15 hev
-    refine AtP.callGrow Y hG P hA CV_ok CG0_ok hg M hm hpc hok ⟨rfl, rfl, rfl, rfl⟩
+    intro st1 S hm hfe hpc hok hrsp hrdi h12 hbp h15 hev
+    refine AtP.callGrow Y hG P hA CV_ok CG0_ok hg M ((Y.room.uses (n := 1) (k := 1) (r := 1) (j := 0) (.observe r.s (kc r ha))).uses (n := 1) (k := 0) (r := 1) (j := 0) (.slot (s1 r ha) r.ac)) (hfe ▸ hcap) hm hpc hok ⟨rfl, rfl, rfl, rfl⟩
       (by decide) hrsp h12 hbp h15 hrdi rfl (fun st2 hB ↦ ?_) fun st2 h ↦ .done _ (.inr (.inr h))
     obtain ⟨hg2, M2, hroom⟩ := hB.p
     refine hCG0 hev (hB.withQ ⟨⟨hg2, M2, hroom, ?_⟩,
@@ -133,9 +134,9 @@ theorem from_CV (Y : r.Run ρ) (hp : Placed code k) {align : Nat}
         h12 hbp h15
   · obtain ⟨hne, ho, hu⟩ := hc'
     exact toCG0 hm hpc ok_CV_CG0.1 hne (obs_event (.inl hu) ho)
-  · obtain ⟨-, ho, hu⟩ := hc'
+  · obtain ⟨hfe, ho, hu⟩ := hc'
     have hk := call_keep wCV.S2 (by simp)
-    exact toGrow hm hpc ok_CV_CG0c.1 ok_CV_CG0c.2.2.1 ok_CV_CG0c.2.2.2.1 hk.1 hk.2.1 hk.2.2
+    exact toGrow hm hfe hpc ok_CV_CG0c.1 ok_CV_CG0c.2.2.1 ok_CV_CG0c.2.2.2.1 hk.1 hk.2.1 hk.2.2
       (obs_event (.inl hu) ho)
   · -- written: kept
     obtain ⟨hnl, hnu⟩ := hc'
@@ -155,21 +156,21 @@ theorem from_CV (Y : r.Run ρ) (hp : Placed code k) {align : Nat}
     have hin : inRange t.seg.next r.ac = false := by
       rw [inRange_eq]; simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
     exact toCG0 hm hpc ok_CV_CG0.2 hne (obs_event (.inr ⟨hl, hin⟩) ho)
-  · obtain ⟨-, hb1, ho, hl, -⟩ := hc'
+  · obtain ⟨hfe, hb1, ho, hl, -⟩ := hc'
     have hin : inRange t.seg.next r.ac = false := by
       rw [inRange_eq]; simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
     have hk := call_keep wCV.S6 (by simp)
-    exact toGrow hm hpc ok_CV_CG0c.2.1 ok_CV_CG0c.2.2.2.2.1 ok_CV_CG0c.2.2.2.2.2 hk.1 hk.2.1 hk.2.2
+    exact toGrow hm hfe hpc ok_CV_CG0c.2.1 ok_CV_CG0c.2.2.2.2.1 ok_CV_CG0c.2.2.2.2.2 hk.1 hk.2.1 hk.2.2
       (obs_event (.inr ⟨hl, hin⟩) ho)
   · obtain ⟨hne, hp2, -, ho, hl, -⟩ := hc'
     have hin : inRange t.seg.next r.ac = false := by
       rw [inRange_eq]; simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
     exact toCG0 hm hpc ok_CV_CG0.2 hne (obs_event (.inr ⟨hl, hin⟩) ho)
-  · obtain ⟨-, hp2, -, ho, hl, -⟩ := hc'
+  · obtain ⟨hfe, hp2, -, ho, hl, -⟩ := hc'
     have hin : inRange t.seg.next r.ac = false := by
       rw [inRange_eq]; simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
     have hk := call_keep wCV.S6 (by simp)
-    exact toGrow hm hpc ok_CV_CG0c.2.1 ok_CV_CG0c.2.2.2.2.1 ok_CV_CG0c.2.2.2.2.2 hk.1 hk.2.1 hk.2.2
+    exact toGrow hm hfe hpc ok_CV_CG0c.2.1 ok_CV_CG0c.2.2.2.2.1 ok_CV_CG0c.2.2.2.2.2 hk.1 hk.2.1 hk.2.2
       (obs_event (.inr ⟨hl, hin⟩) ho)
   · -- linked, in the next segment's first frame: given up on
     obtain ⟨hp2, hp1, ho, hl, -⟩ := hc'

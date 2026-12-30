@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.WriteUses
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Cuts
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Model
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Emit
@@ -82,8 +83,8 @@ theorem kout_err {r : Run}
 theorem WriteSpec.mono {place : Bool} {exits : List Nat}
     (h : WriteSpec ρ k c la hk ks place exits) (hsub : ∀ e ∈ exits, e ∈ errExits) :
     WriteSpec ρ k c la hk ks place errExits :=
-  fun mo tail b8 cap out x flags lanes w s base m hpl P sd hB ↦
-    (h mo tail b8 cap out x flags lanes w s base m hpl P sd hB).monoR fun _ h ↦
+  fun mo tail b8 cap out x flags lanes w s base m hpl P sd hB hrm ↦
+    (h mo tail b8 cap out x flags lanes w s base m hpl P sd hB hrm).monoR fun _ h ↦
       h.imp_right (Or.imp_left fun ⟨f, hf, hE⟩ ↦ ⟨f, hf, hE.mono hsub⟩)
 
 /-- **The write for the op's flags**: the unplaced or the placed one. -/
@@ -121,7 +122,7 @@ context's). -/
 theorem spec_out (Pc : Pieces ρ k c la hk ks) {plan : Plan} {r : Run} {mo : Vector Nat 4}
     {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags}
     (P : Pre c mo tail b8 cap out x flags la hk ks) (sd : Side c) (hfp : r.fp = c.fp)
-    (hpc : r.pc = c.pc) :
+    (hpc : r.pc = c.pc) (hrm : Room ρ c.s 6 64) :
     Eventually ρ.tr (KOut ρ k c la hk ks r
       (fun prog ↦ runOpE (M := SegMem GPow) plan prog ks r (.keccak mo tail b8 cap out x flags) c.s)
       (runOpS (M := SegMem GPow) plan ks r (.keccak mo tail b8 cap out x flags) c.s))
@@ -138,15 +139,16 @@ theorem spec_out (Pc : Pieces ρ k c la hk ks) {plan : Plan} {r : Run} {mo : Vec
   rw [hce, ok_bind']
   obtain ⟨d1, a1⟩ := st1
   obtain rfl : a1 = _ := hpc1
-  refine (Pc.reads mo tail b8 cap out x flags cells d1 P sd hce hC).bindR fun st2 h2 ↦ ?_
+  refine (Pc.reads mo tail b8 cap out x flags cells d1 P sd hce hC (hrm.mono (by decide) (by decide))).bindR fun st2 h2 ↦ ?_
   rcases h2 with ⟨hpc2, reads, s, hrd, hR⟩ | ⟨f, hrd, hE⟩ | hs
   rotate_left
   · exact .done _ (kout_err (by rw [hrd, error_bind']) (hE.mono (by decide)))
   · exact .done _ (.inr (.inr hs))
   rw [hrd, ok_bind']
+  have hrs : Room ρ s 6 47 := hrm.uses (n := 6) (k := 0) (r := 47) (j := 17) (reads_uses hce hrd)
   obtain ⟨d2, a2⟩ := st2
   obtain rfl : a2 = _ := hpc2
-  refine (Pc.input mo tail b8 cap out x flags reads _ s d2 P sd hR).bindR fun st3 h3 ↦ ?_
+  refine (Pc.input mo tail b8 cap out x flags reads _ s d2 P sd hR (hrs.mono (by decide) (by decide))).bindR fun st3 h3 ↦ ?_
   rcases h3 with ⟨hpc3, lanes, hin, hL⟩ | ⟨hin, hE⟩ | hs
   rotate_left
   · exact .done _ (kout_err (tailE_none hin) (hE.mono (by decide)))
@@ -158,7 +160,7 @@ theorem spec_out (Pc : Pieces ρ k c la hk ks) {plan : Plan} {r : Run} {mo : Vec
   obtain ⟨hpc4, hF⟩ := h4
   obtain ⟨d4, a4⟩ := st4
   obtain rfl : a4 = _ := hpc4
-  refine (Pc.base mo tail b8 cap out x flags lanes _ s d4 P sd hF).bindR fun st5 h5 ↦ ?_
+  refine (Pc.base mo tail b8 cap out x flags lanes _ s d4 P sd hF (hrs.mono (by decide) (by decide))).bindR fun st5 h5 ↦ ?_
   rcases h5 with ⟨hpc5, base, hb, hB⟩ | ⟨f, hb, hE⟩ | hs
   rotate_left
   · exact .done _ (kout_err (by rw [hb, error_bind']) (hE.mono (by decide)))
@@ -166,7 +168,7 @@ theorem spec_out (Pc : Pieces ρ k c la hk ks) {plan : Plan} {r : Run} {mo : Vec
   rw [hb, ok_bind']
   obtain ⟨d5, a5⟩ := st5
   obtain rfl : a5 = _ := hpc5
-  refine (Pc.write flags mo tail b8 cap out x flags lanes _ s base d5 rfl P sd hB).bindR
+  refine (Pc.write flags mo tail b8 cap out x flags lanes _ s base d5 rfl P sd hB (hrs.mono (by decide) (by decide))).bindR
     fun st6 h6 ↦ ?_
   rcases h6 with ⟨hpc6, pl, s', hw, hRP⟩ | ⟨f, hw, hE⟩ | hs
   rotate_left
@@ -178,7 +180,8 @@ theorem spec_out (Pc : Pieces ρ k c la hk ks) {plan : Plan} {r : Run} {mo : Vec
   rw [hwS, ok_bind']
   obtain ⟨d6, a6⟩ := st6
   obtain rfl : a6 = _ := hpc6
-  refine (Pc.row mo tail b8 cap out x flags lanes _ s' d6 P sd hRP).monoR fun st7 h7 ↦ ?_
+  refine (Pc.row mo tail b8 cap out x flags lanes _ s' d6 P sd hRP
+    ((hrs.uses (n := 3) (k := 3) (r := 34) (j := 13) (write_uses hB.baseLt hwS)).mono (by decide) (by decide))).monoR fun st7 h7 ↦ ?_
   rcases h7 with ⟨hpc7, hN⟩ | hs
   · refine .inl ⟨hpc7, { r with pc := r.pc + 1 }, ks.push lanes, s'.row 5,
       ⟨readCountsN cells (segCnt c.s) ++ readCountsN (outsOf base flags) (segCnt s),
@@ -196,9 +199,9 @@ context's). -/
 theorem spec (Pc : Pieces ρ k c la hk ks) {plan : Plan} {r : Run} {mo : Vector Nat 4}
     {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags}
     (P : Pre c mo tail b8 cap out x flags la hk ks) (sd : Side c) (hfp : r.fp = c.fp)
-    (hpc : r.pc = c.pc) :
+    (hpc : r.pc = c.pc) (hrm : Room ρ c.s 6 64) :
     Spec ρ k c la hk plan ks r mo tail b8 cap out x flags :=
-  (spec_out Pc P sd hfp hpc).monoR fun _ h ↦
+  (spec_out Pc P sd hfp hpc hrm).monoR fun _ h ↦
     h.imp_left fun ⟨hpc', r', ks', s', _, hE, hN, _⟩ ↦ ⟨hpc', r', ks', s', _, hE, hN⟩
 
 end

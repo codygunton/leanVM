@@ -51,7 +51,7 @@ theorem pop_run (hp : WOn ρ k c rd sp) (hE : ExecErrorNewE ρ c.rt c.S) (hO : O
       c.rt c.S) (hSp : SpreadE ρ c.rt c.S)
     (hpop : PopE ρ) (hps : Pop.popFrame + 8 ≤ c.S) (hfail : PopFailE ρ c.rt c.S)
     (H : WitnessPre c rd r sp es) (hsid : c.sid < r.streams.size) (Q : PopCode) (L : LoopCode) (hLi : L.i = Q.hd)
-    (hsr : SegMem.SameRanges c.s s0) (hl : len < 2 ^ 32) {F : BitVec 64 → Prop}
+    (hsr : SegMem.SameRanges c.s s0) (hroom : Room ρ s0 1 1) (hl : len < 2 ^ 32) {F : BitVec 64 → Prop}
     (hF : ∀ p, fw c p → F p)
     (hD : ∀ g d p, c.sid < r.streams.size → GhR c sp g →
       InLim (Q.popRet.envAt k g d) Q.popRet.dirty p →
@@ -82,7 +82,7 @@ theorem pop_run (hp : WOn ρ k c rd sp) (hE : ExecErrorNewE ρ c.rt c.S) (hO : O
   | ok p =>
     obtain ⟨vs, st0⟩ := p
     exact (pop_ok hp hpop hps H Q ho hl hA hmod hm2 hL hpc2).bindR fun st3 h3 ↦ h3.elim
-      (fun hA3 ↦ (ok_next hp hO hG hSp H Q L hLi hsr hl hF (fun g d p hg ↦ hD g d p hsid hg)
+      (fun hA3 ↦ (ok_next hp hO hG hSp H Q L hLi hsr hroom hl hF (fun g d p hg ↦ hD g d p hsid hg)
         hA3).monoR fun _ h ↦ h.elim .inl fun h ↦ .inr (.inr h))
       fun h ↦ .done _ (.inr (.inr h))
   | error f =>

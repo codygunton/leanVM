@@ -521,7 +521,7 @@ theorem mal_step_gen {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} {i0
     (h : MLoopAt .id i0 k rt S m0 K X j st) {w : BitVec 64} (hw : reg st.data .r12 = w) :
     Eventually (step1 Host.exe) (fun st' ↦ ((if j + 1 = chunksOf X.E then MEndAt .id iL k rt S m0 K X st'
       else MLoopAt .id i0 k rt S m0 K X (j + 1) st') ∧ reg st'.data .r12 = w) ∨ Stp st') st :=
-  mal_stepR (Stp := Stp) RegRen.id_abi hp (WalkAs.of_run hmw) hL (WalkAs.of_run hpw) hLs (fun h1 h2 h3 h4 ↦ fail_stop (Stp := Stp) hfw rfl hfl hp1 h1 h2 h3 h4) hcb64 hcbPos
+  mal_stepR (Stp := Stp) RegRen.id_abi hp (WalkAs.of_run hmw) hL (WalkAs.of_run hpw) hLs (fun h1 h2 h3 h4 ↦ fail_stop (Stp := Stp) hfw rfl ⟨_, rfl, by decide⟩ hfl hp1 h1 h2 h3 h4) hcb64 hcbPos
     hmal hy hx h hw
 
 /-- `mal_loopR`, no register renamed, from the walks. -/
@@ -536,7 +536,7 @@ theorem mal_loop_gen {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} {i0
     (hy : RHyp S X.F K X.hb) (hx : RFacts T X) :
     ∀ n j, chunksOf X.E - j = n → ∀ st, MLoopAt .id i0 k rt S m0 K X j st → ∀ {w : BitVec 64}, reg st.data .r12 = w →
       Eventually (step1 Host.exe) (fun st' ↦ (MEndAt .id iL k rt S m0 K X st' ∧ reg st'.data .r12 = w) ∨ Stp st') st :=
-  mal_loopR (Stp := Stp) RegRen.id_abi hp (WalkAs.of_run hmw) hL (WalkAs.of_run hpw) hLs (fun h1 h2 h3 h4 ↦ fail_stop (Stp := Stp) hfw rfl hfl hp1 h1 h2 h3 h4) hcb64 hcbPos
+  mal_loopR (Stp := Stp) RegRen.id_abi hp (WalkAs.of_run hmw) hL (WalkAs.of_run hpw) hLs (fun h1 h2 h3 h4 ↦ fail_stop (Stp := Stp) hfw rfl ⟨_, rfl, by decide⟩ hfl hp1 h1 h2 h3 h4) hcb64 hcbPos
     hmal hy hx
 
 end

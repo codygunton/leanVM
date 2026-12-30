@@ -145,7 +145,9 @@ theorem stored_next (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ (pctx X)) (hp : Pla
     obtain ⟨hm, hc, hpc⟩ := hl
     have c1 := hc.1; have c2 := hc.2.1
     dsimp only at c1 c2
-    rw [eF] at c2
+    rw [eRoom] at c1; rw [eF] at c2
+    have hfull : (s2 X).seg.events.size = h2.x.events.cap.toNat := by simpa using c1
+    have hfit := hI.room.eventsFit (n := 0) Arith.Put.s2_events hfull.symm
     have hnown : X.s.own X.t = false := by simpa using c2
     obtain ⟨-, hlim, hcovC, hrsp1, hrdi⟩ := ok_TGc
     have hr1 : rspOf st'.data = X.c.R - 8#64 := by
@@ -185,7 +187,7 @@ theorem stored_next (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ (pctx X)) (hp : Pla
     refine Eventually.bindR (At2.callSR hA (Stp := ρ.Stp) (B := grow) (σ := σG wT.S2) (res := [])
       (resM := []) (p := 2) (cp := []) (H' := Hn X) (P' := BG X) (Rc := RcIns E (pctx X))
       hm hpc (growVec_seg .events hG σ2' X.c.sa h2' (s2 X) X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh tb2')
-      ⟨⟨hPc, hrdi1⟩, hI.growIn (H.on.held.disj.1 _ List.mem_cons_self) hr1 .events hrdi1 hPc.toSegOn hs.g⟩ rfl ok_TGc.1 ?_) ?_
+      ⟨⟨hPc, hrdi1⟩, hI.growIn (H.on.held.disj.1 _ List.mem_cons_self) hr1 .events hrdi1 hPc.toSegOn hs.g hfit⟩ rfl ok_TGc.1 ?_) ?_
     · intro st2 hq
       obtain ⟨hsv, hdf2, ⟨σ3, h3, tb3, hs3, y, rfl, -, hlt⟩, hchg⟩ := hpost hq
       have hv : GOk (σG wT.S2) (exOf [] []) E (gC (σG wT.S2) [] [] E st2.data) :=

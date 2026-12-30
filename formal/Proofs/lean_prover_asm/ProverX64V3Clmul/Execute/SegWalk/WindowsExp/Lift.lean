@@ -64,7 +64,7 @@ theorem hintOk (hR : ρ.Ok) (hF : ρ.Full) (hE : ExecErrorNewE ρ rt (S - (walkF
       rt (S - (walkFrame + 8)))
     (hSp : SpreadE ρ rt (S - (walkFrame + 8))) (hHB : HeapBaseE ρ rt (S - (walkFrame + 8))) :
     Loop.HintOk ρ K LK rt S 12 := by
-  intro k hpl c s i n hp sp h sid m hIs htag P hI
+  intro k hpl c s i n hp sp h sid m hIs htag P hI hroom
   obtain ⟨-, -, hrt, hS⟩ := hIs
   obtain ⟨value, dest, pos, start, width, count, rfl⟩ :
       ∃ value dest pos start width count, h = .windowsExp value dest pos start width count := by
@@ -83,7 +83,8 @@ theorem hintOk (hR : ρ.Ok) (hF : ρ.Full) (hE : ExecErrorNewE ρ rt (S - (walkF
   show Eventually ρ.tr _ (⟨m, Host.addrOf (k + 423)⟩ : MachineState)
   exact hint_post_hspec hR hI hpl P (fw_keep hnw s (hintAddr hp i) sid m)
     (windowsExp_step _ _ _ _ _ _ _ _ _) (fun _ hs' ↦ windowsExpM_keeps hs')
-    (spec ⟨hpl, hR, hF, hI.hctx _ _, hI.at P.hintReads.2⟩ hE hO hG hSp hHB hI.cache P.toHandler P.locals2 hh hwf.2 hwf.1)
+    (spec ⟨hpl, hR, hF, hI.hctx hroom _ _, hI.at P.hintReads.2⟩
+      (hroom.mono (Nat.le_trans (by decide : 3 ≤ 6) (Nat.le_add_left 6 _)) (by decide)) hE hO hG hSp hHB hI.cache P.toHandler P.locals2 hh hwf.2 hwf.1)
 
 end
 

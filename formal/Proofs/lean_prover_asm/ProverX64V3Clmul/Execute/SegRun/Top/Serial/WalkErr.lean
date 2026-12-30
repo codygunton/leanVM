@@ -191,14 +191,14 @@ theorem two_err (G : Lib c) {s y t : WalkState GPow} {mk : Nat} {ent : BitVec 64
     (hA : At2 c.k c.m0 frameSize (Out c) NoH w3 (AfterWalk c (itOf c) t es (.at y.2.1.pc mk 2) σ bl
       (fb ++ [(g 65, 8 * t.2.1.streams.size)]) tb lim d) g st c.rel)
     (hw : ProverAsm.Model.Execute.walk c.plan (.at y.2.1.pc mk 2) t.2.2 t.1 t.2.1 = .error e) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtRet c st' ∧ NoReady c s) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtRet c st' ∧ PassEnds c s) st := by
   have hwk : Walk (execInterp c.plan) (.at y.2.1.pc mk 2) t (.error e) := walk_error hw
   have hI := hO.it1
   have hprep : prep (execDriver c.plan) c.threads y (.exit (.err e)) :=
     (prep_eq (execDriver c.plan) c.threads hI.mark _).mpr
       (walkThen_ok hI.walk2 (kAt1_go (Nat.not_lt.mpr hsm) (walkThen_err hwk)))
   have hrun := hO.cont _ (Loops.err hI.walk1 (body_of_exit hprep))
-  refine Eventually.mono ?_ fun _ h ↦ ⟨h, .of_exit hI.walk1 hprep⟩
+  refine Eventually.mono ?_ fun _ h ↦ ⟨h, .of_exit hI.walk1 hprep nofun⟩
   obtain ⟨e0, esp, ecx, eax, e14, hS⟩ := t3_err
   have h0 : (w3.envAt c.k g st.data).base 0 = c.R - 8#64 := (sc_at hA (C := w3) rfl).2
   have ha : (⟨0, 1032, 8, .var 103⟩ : Write) ∈ w3.words := List.mem_append_right _ (List.mem_append_right _ (by simp))

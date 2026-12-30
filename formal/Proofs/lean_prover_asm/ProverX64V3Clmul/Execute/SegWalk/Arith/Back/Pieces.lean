@@ -138,7 +138,7 @@ def ObsCSpec [Host] (ρ : RunCfg) (k : Nat) (c : OpCtx) : Prop :=
 under `ObsAPre`: `reads`' entry if both or neither are written, at the machine they leave;
 `get(k)`'s entry (7713) if exactly one is; or a stop entry. -/
 def ObsABSpec [Host] (ρ : RunCfg) (k : Nat) (c : OpCtx) : Prop :=
-  ∀ aa ab ac s m (e : Nat), OpPre c → ArithFrame c → SegMem.SameRanges c.s s → ObsAPre c aa ab ac s m →
+  ∀ aa ab ac s m (e : Nat), OpPre c → ArithFrame c → SegMem.SameRanges c.s s → Room ρ s 2 1 → ObsAPre c aa ab ac s m →
     (e = 6275 ∧ inRange s.seg.own.1 aa ∨ e = 6287 ∧ ¬ inRange s.seg.own.1 aa) →
     Eventually ρ.tr
       (fun st ↦
@@ -153,7 +153,7 @@ def ObsABSpec [Host] (ρ : RunCfg) (k : Nat) (c : OpCtx) : Prop :=
 (10497) if `k`'s word is zero, at the machine `get(k)` leaves; else the quotient's entry (8641)
 with `k`'s and `c`'s words, at the machine `get(c)` leaves; or a stop entry. -/
 def GetSpec [Host] (ρ : RunCfg) (k : Nat) (c : OpCtx) : Prop :=
-  ∀ aa ab ac s ha m, OpPre c → ArithFrame c → SegMem.SameRanges c.s s → KPre c aa ab ac s ha m →
+  ∀ aa ab ac s ha m, OpPre c → ArithFrame c → SegMem.SameRanges c.s s → Room ρ s 2 1 → KPre c aa ab ac s ha m →
     Eventually ρ.tr
       (fun st ↦
         (st.pc = Host.addrOf (k + 10497) ∧ (s.observe (cellK ha aa ab)).1.word = 0 ∧
@@ -179,7 +179,7 @@ def InvSpec [Host] (ρ : RunCfg) (k : Nat) (c : OpCtx) : Prop :=
 `spread` at 9570): from 8805 under `BPutPre`: `reads`' entry (8895) at `s.put t v`, or a stop
 entry. -/
 def PutBSpec [Host] (ρ : RunCfg) (k : Nat) (c : OpCtx) : Prop :=
-  ∀ aa ab ac s t v m, OpPre c → ArithFrame c → SegMem.SameRanges c.s s → BPutPre c aa ab ac s t v m →
+  ∀ aa ab ac s t v m, OpPre c → ArithFrame c → SegMem.SameRanges c.s s → Room ρ s 1 1 → BPutPre c aa ab ac s t v m →
     Eventually ρ.tr
       (fun st ↦
         (st.pc = Host.addrOf (k + 8895) ∧ ReadsPre c false aa ab ac (s.put t v) st.data) ∨
@@ -189,7 +189,7 @@ def PutBSpec [Host] (ρ : RunCfg) (k : Nat) (c : OpCtx) : Prop :=
 /-- **(g) the zero's error** (`ExecError::new` at 10504 with `BackSolveThroughZero`'s tag `4`):
 from 10497 under `ZeroPre`: the back-solve's error exit (9807) with the fault, or a stop entry. -/
 def ZeroSpec [Host] (ρ : RunCfg) (k : Nat) (c : OpCtx) : Prop :=
-  ∀ ac s m, OpPre c → ArithFrame c → SegMem.SameRanges c.s s → ZeroPre c ac s m →
+  ∀ ac s m, OpPre c → ArithFrame c → SegMem.SameRanges c.s s → Room ρ s 1 1 → ZeroPre c ac s m →
     Eventually ρ.tr
       (fun st ↦
         (st.pc = Host.addrOf (k + 9807) ∧

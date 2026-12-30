@@ -140,8 +140,8 @@ theorem over_tag2 (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (B : r.BPre a3) (
   refine At2.walkE hR hp hA (hA.cut_over hR hI) wOver2 ⟨trivial, rfl, trivial⟩ ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩
   · obtain ⟨hm, hc, hpc⟩ := hl
     exact pend _ _ (RowKit.RC.over_pend B rO hA hm hc hpc ok2_overPend mo0)
-  · obtain ⟨hm, -, hpc⟩ := hl
-    refine (RowKit.RC.over_grow hF hI B hG rO hA hm hpc cg cw cc ch crd crs mo1).bindR fun st2 h2 ↦ ?_
+  · obtain ⟨hm, hc, hpc⟩ := hl
+    refine (RowKit.RC.over_grow hF hI B hG rO hA hm hc hpc cg cw cc ch crd crs mo1).bindR fun st2 h2 ↦ ?_
     rcases h2 with h2 | h2
     · exact pend _ _ h2
     · exact .done _ (.inr h2)

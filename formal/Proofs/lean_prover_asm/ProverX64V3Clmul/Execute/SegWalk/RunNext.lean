@@ -23,7 +23,8 @@ theorem HIn.next (h : HIn E z) (hrt : z'.rt = z.rt) (hS : z'.S = z.S) (hsa : z'.
     (hn : z'.n = z.n) (hgh : z'.gh = z.gh) (hR : z'.R = z.R) (hpr : z'.prog = z.prog) (hg : z'.s.mem.g = z.s.mem.g)
     (hown : z'.s.seg.own = z.s.seg.own) (hrd : segReads z'.s.seg = segReads z.s.seg) (he : ∀ e ∈ emptyCtrls z'.h, e ∈ emptyCtrls z.h)
     (hsi : ∀ d : DataMem, (∀ q, ¬ InRange (frameReg z.R).1 (frameReg z.R).2 q → d.get? q = z'.m0.dmem.get? q) →
-      ∀ q, sitesFoot d (BitVec.ofNat 64 z.prog) q → sitesFoot z.m0.dmem (BitVec.ofNat 64 z.prog) q) : HIn E z' where
+      ∀ q, sitesFoot d (BitVec.ofNat 64 z.prog) q → sitesFoot z.m0.dmem (BitVec.ofNat 64 z.prog) q) (hroom : Room E z'.s 1 1) : HIn E z' where
+  room := hroom
   rt := hrt.trans h.rt
   frame := by rw [hR]; exact h.frame
   below := by rw [hR, hS]; exact h.below
@@ -47,6 +48,9 @@ theorem HIn.next (h : HIn E z) (hrt : z'.rt = z.rt) (hS : z'.S = z.S) (hsa : z'.
   sites := by
     rw [hR, hpr]
     exact fun d hd e q hq ↦ h.sites z.m0.dmem (fun _ _ ↦ rfl) e q (hsi d hd q hq)
+  short := by
+    rw [hR, hpr]
+    exact fun d hd ↦ (h.short z.m0.dmem fun _ _ ↦ rfl).mono (hsi d hd)
   paged k hk := by rw [hn]; exact h.paged k (by unfold segOwn at hk ⊢; rwa [← hown])
 
 end

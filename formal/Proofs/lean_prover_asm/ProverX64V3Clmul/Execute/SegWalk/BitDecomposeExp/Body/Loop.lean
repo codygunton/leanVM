@@ -100,7 +100,7 @@ theorem kept_word {R : BitVec 64} (hN : 8 ≤ R.toNat ∧ R.toNat + 2800 ≤ 2 ^
 hint loop's next hint with `HandlerNext`, or a stop entry. -/
 theorem iter_head (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
-      c.rt c.S) (hSp : SpreadE ρ c.rt c.S) (H : PieceCore c) (hsr : SegMem.SameRanges c.s s1)
+      c.rt c.S) (hSp : SpreadE ρ c.rt c.S) (H : PieceCore c) (hsr : SegMem.SameRanges c.s s1) (hr1 : Room ρ s1 1 1)
     (hnb : nbits < 81) (hbb : bb + nbits ≤ maxCells) (hn : n < 2 ^ 128) (hj : j < nbits)
     {st : MachineState} (hA : HeadAt k c s1 bb nbits n j st) :
     Eventually ρ.tr (fun st' ↦ (j + 1 < nbits ∧ HeadAt k c s1 bb nbits n (j + 1) st') ∨
@@ -108,7 +108,7 @@ theorem iter_head (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
         HandlerNext c (fw c) kept (putEachSeg s1 bb (bitF n) nbits) st'.data) ∨ ρ.Stp st') st := by
   have hown := hsr.1
   obtain ⟨σ', h', tb', hs⟩ := hA.step
-  have hx := hp.at H.sites hs (hsr.trans (putEachSeg_ranges j))
+  have hx := hp.at H.sites hs (hsr.trans (putEachSeg_ranges j)) (hr1.uses (n := 1) (r := 1) (j := 0) (putEachSeg_uses s1 _ (by omega)))
   let X : PCtx := ⟨c.at σ' h' (putEachSeg s1 bb (bitF n) j) tb' st.data, bb + j, bitF n j,
     loopEx nbits bb n j⟩
   have HX : HFrame X.d := HFrame.at H.toHFrame hs hA.rsp hA.df ((PutEach.putEachSeg_own j).trans hown)
@@ -150,7 +150,7 @@ theorem iter_head (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
 `HandlerNext` to `putEachSeg s1 bb (bitF n) nbits`, or a stop entry. -/
 theorem loop_run (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
-      c.rt c.S) (hSp : SpreadE ρ c.rt c.S) (H : PieceCore c) (hsr : SegMem.SameRanges c.s s1)
+      c.rt c.S) (hSp : SpreadE ρ c.rt c.S) (H : PieceCore c) (hsr : SegMem.SameRanges c.s s1) (hr1 : Room ρ s1 1 1)
     (hnb : nbits < 81) (hbb : bb + nbits ≤ maxCells) (hn : n < 2 ^ 128) (hn0 : 0 < nbits)
     {st : MachineState} (h0 : HeadAt k c s1 bb nbits n 0 st) :
     Eventually ρ.tr (fun st' ↦ (st'.pc = Host.addrOf (k + 250) ∧
@@ -160,7 +160,7 @@ theorem loop_run (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
         HandlerNext c (fw c) kept (putEachSeg s1 bb (bitF n) nbits) st.data))
     (fun j hj st hP ↦ by
       rcases hP with ⟨-, hH⟩ | ⟨heq, -⟩
-      · exact (iter_head hp hO hG hSp H hsr hnb hbb hn hj hH).monoR fun st' h ↦ by
+      · exact (iter_head hp hO hG hSp H hsr hr1 hnb hbb hn hj hH).monoR fun st' h ↦ by
           rcases h with h | h | h
           · exact .inl (.inl h)
           · exact .inl (.inr h)

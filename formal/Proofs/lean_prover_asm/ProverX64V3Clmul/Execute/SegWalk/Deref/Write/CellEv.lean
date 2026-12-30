@@ -212,14 +212,14 @@ theorem ev_run (hR : E.Ok) (hF : E.Full) (hI : HIn E (pctx W)) (hp : Placed code
     exact .done _ (.inl ⟨⟨g3, hD⟩, ownRegs_of_loads (A := evSl) (rest := [(23, 32)]) rfl hg2
       hst2 rfl hm4 ok_rcx.2.1 ok_rcx.2.2.1⟩)
   refine At2.walkE hR hp hA (PutKit.cut0 (X := px W) hR hI shS hA.p.1 _) wCV ⟨trivial, retOk_of (A := evS) rfl, trivial⟩
-    ⟨fun st1 ⟨hm, hcd, hpc⟩ ↦ ?_, fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+    ⟨fun st1 ⟨hm, hcd, hpc⟩ ↦ ?_, fun st1 ⟨hm, hcd, hpc⟩ ↦ ?_, trivial⟩
   · have h : (!CmpOp.apply .eq .W64 ((Sym.load 1 16 8).eval (evS.envAt k g st.data))
         ((Sym.load 1 0 8).eval (evS.envAt k g st.data))) = true := hcd.1
     obtain ⟨g1, hB⟩ := PutKit.room_leafE (hbo := rfl) HL shS shR rfl hA rfl ok_V.1 ok_V.2.1 hm
       (by simpa using h) hpc
     exact fromR hB
-  · refine (PutKit.grow_leafE (hbo := rfl) hF hI hG HL shS rfl shR rfl hA rfl ok_Vc.1 ok_Vc.2.1
-      ok_Vc.2.2.1 ok_Vc.2.2.2.1 ok_Vc.2.2.2.2 hm hpc).bindR fun st2 h ↦ ?_
+  · refine (PutKit.grow_leafE (hbo := rfl) hF hI hI.room hG HL shS rfl shR rfl hA rfl ok_Vc.1 ok_Vc.2.1
+      ok_Vc.2.2.1 ok_Vc.2.2.2.1 ok_Vc.2.2.2.2 hm (PutKit.full_of hcd.1) hpc).bindR fun st2 h ↦ ?_
     rcases h with ⟨g1, hB⟩ | h
     · exact fromR hB
     · exact .done _ (.inr h)

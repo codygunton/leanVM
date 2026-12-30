@@ -504,7 +504,7 @@ theorem stored_next {E : RunCfg} (hR : E.Ok) (hF : E.Full) (hI : HIn E X.d) (hp 
   · have h := hb _ _ hk
     simp only [Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at h
     exact (grow_leaf hF hI hG H hC.stored hC.storedB hC.ret hC.retA hA h.1 h38 hok hlim hcov hrsp hrdi
-      hm hpc).bindR fun st'' h ↦ h.elim (fromRet st'') fun h ↦ .done _ (.inr h)
+      hm h.2 hpc).bindR fun st'' h ↦ h.elim (fromRet st'') fun h ↦ .done _ (.inr h)
 
 /-- **After `spread`**: to `exit`. -/
 theorem spread_exit {E : RunCfg} (hR : E.Ok) (hI : HIn E X.d) (hp : Placed code k) (H : LPre X fr os) (hC : C.Ok os)

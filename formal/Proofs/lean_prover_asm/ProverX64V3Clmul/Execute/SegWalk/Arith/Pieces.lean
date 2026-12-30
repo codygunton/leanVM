@@ -39,7 +39,7 @@ entry (8895) at the machine `backRun` leaves, the back-solve's error exit (`.LBB
 with its fault, or a stop entry. -/
 def BackSpec [Host] (ρ : RunCfg) (k : Nat) (c : OpCtx) (isXor : Bool) : Prop :=
   ∀ aa ab ac m, OpPre c → ArithFrame c → aa < maxCells → ab < maxCells → ac < maxCells →
-    BackPre c isXor aa ab ac m → CountsFit 3 c.s →
+    BackPre c isXor aa ab ac m → CountsFit 3 c.s → Room ρ c.s 6 4 →
     Eventually ρ.tr
       (fun st ↦
         (st.pc = Host.addrOf (k + 8895) ∧ ∃ s1, backRun isXor aa ab ac c.s = .ok ((), s1) ∧
@@ -51,7 +51,7 @@ def BackSpec [Host] (ρ : RunCfg) (k : Nat) (c : OpCtx) (isXor : Bool) : Prop :=
 /-- **`reads`' contract**: from 8895 under `ReadsPre`, the machine of the entry's ranges, `put`'s entry (9167) with `read a`,
 `read b` done and their sum (`XOR`) or product (`MUL`) to put, or a stop entry. -/
 def ReadsSpec [Host] (ρ : RunCfg) (k : Nat) (c : OpCtx) (isXor : Bool) : Prop :=
-  ∀ aa ab ac s m, OpPre c → SegMem.SameRanges c.s s → ReadsPre c isXor aa ab ac s m →
+  ∀ aa ab ac s m, OpPre c → SegMem.SameRanges c.s s → aa < maxCells → Room ρ s 1 2 → ReadsPre c isXor aa ab ac s m →
     Eventually ρ.tr
       (fun st ↦ (st.pc = Host.addrOf (k + 9167) ∧
         PutPre c isXor ac (cnts2 s aa ab) (readsOut s aa ab).2.2
@@ -61,7 +61,7 @@ def ReadsSpec [Host] (ρ : RunCfg) (k : Nat) (c : OpCtx) (isXor : Bool) : Prop :
 /-- **`put`'s contract**: from 9167 under `PutPre`, `row`'s entry (9257) with `put(c, v)` done,
 or a stop entry. -/
 def PutSpec [Host] (ρ : RunCfg) (k : Nat) (c : OpCtx) (isXor : Bool) : Prop :=
-  ∀ ac ks s v m, OpPre c → SegMem.SameRanges c.s s → PutPre c isXor ac ks s v m →
+  ∀ ac ks s v m, OpPre c → SegMem.SameRanges c.s s → Room ρ s 1 1 → PutPre c isXor ac ks s v m →
     Eventually ρ.tr
       (fun st ↦ (st.pc = Host.addrOf (k + 9257) ∧ RowPre c isXor ac ks (s.put ac v) st.data) ∨
         ρ.Stp st)
@@ -75,7 +75,7 @@ count and the bytecode count. The table's rows below `2^32`: the code stores a
 fixup's row as a `u32`. -/
 def RowSpec [Host] (ρ : RunCfg) (k : Nat) (c : OpCtx) (isXor : Bool) : Prop :=
   OpPre c → c.pc + 1 < 2 ^ 32 → c.s.seg.rows (if isXor then 0 else 1) < 2 ^ 32 →
-    c.cnt < 2 ^ 32 → ∀ ac ks s m, SegMem.SameRanges c.s s → RowPre c isXor ac ks s m →
+    c.cnt < 2 ^ 32 → ∀ ac ks s m, SegMem.SameRanges c.s s → Room ρ s 1 2 → RowPre c isXor ac ks s m →
     Eventually ρ.tr
       (fun st ↦ (st.pc = Host.addrOf (k + 9534) ∧
         OpNext c (fw c) (rowOut isXor s ac) (c.pc + 1) c.fp (if isXor then 0 else 1)

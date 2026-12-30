@@ -311,7 +311,7 @@ theorem steps_start (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) (h 
 /-- **From the return of the walk to iteration 2** (373): `predict`'s loop (704), the epilogue, or the loop's head, or a failed allocation. -/
 theorem two_any (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) {s : WalkState GPow}
     {es' : List ProverAsm.Model.Trace.Emit} (hsh : Short c s) (h : Two373 c s es' st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ X σ g, X.s = s ∧ PredAt704 c X 0 [] σ g st') ∨ (AtRet c st' ∧ NoReady c s) ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ X σ g, X.s = s ∧ PredAt704 c X 0 [] σ g st') ∨ (AtRet c st' ∧ PassEnds c s) ∨
       (AtHead c s st' ∧ NoReady c s) ∨ AllocAbort st') st := by
   refine (two_back G h).bind fun st1 h1 ↦ ?_
   rcases h1 with ⟨y, t, u, mk, e, sm, g1, bl, tb, σ1, fb, hT, hF, hcu, hH⟩ | h1 | h1
@@ -332,7 +332,7 @@ theorem two_pred (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) {s y0 
     (hready : prep (execDriver (T := GPow) c.plan) c.threads y0 (.ready q n v)) (h : Two373 c s es' st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ X σ g, X.s = s ∧ X.y = y0 ∧ PredAt704 c X 0 [] σ g st') ∨ AllocAbort st') st := by
   refine (two_any G hres (short_of_ready hwf hready) h).mono fun st1 h1 ↦ ?_
-  rcases h1 with ⟨X, σ, g, hs, h1⟩ | ⟨-, hn⟩ | ⟨-, hn⟩ | h1
+  rcases h1 with ⟨X, σ, g, hs, h1⟩ | ⟨-, hn, -⟩ | ⟨-, hn⟩ | h1
   · subst hs
     exact .inl ⟨X, σ, g, rfl, by cases h1.model.walk.det hwf; rfl, h1⟩
   · exact absurd hready (hn _ _ _ _ hwf)

@@ -283,7 +283,7 @@ theorem seg_call_fr (H : r.Hyp ρ k) {A B : Cut2} {Q Q' : (Nat → BitVec 64) �
     (hpown : ∀ m, (post m).seg.own = sc.seg.own)
     (hsp : ∀ σ h tb m, SegCallPre r.c.rt r.c.S σ r.c.sa h sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh
         tb m → reg m .rdi = r.c.sa + BitVec.ofNat 64 off → rspOf m = r.c.R - 8#64 →
-      (∀ e ∈ emptyCtrls h, e ∈ emptyCtrls r.h) → sc.mem.g = r.s.mem.g → Eventually ρ.tr (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      (∀ e ∈ emptyCtrls h, e ∈ emptyCtrls r.h) → sc.mem.g = r.s.mem.g → X h → Eventually ρ.tr (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
         SegCallPost r.c.rt r.c.S σ r.c.sa h sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tb (post m)
           (fun _ ↦ False) (ret h m) m st.data) ∨ ρ.Stp st) ⟨m, Kraken.Labels.label! l⟩)
     (hfr : ∀ g' d2, Gh r.c r.isXor r.aa r.ab r.ac g' →
@@ -317,10 +317,10 @@ theorem seg_call_fr (H : r.Hyp ρ k) {A B : Cut2} {Q Q' : (Nat → BitVec 64) �
       obtain ⟨rfl, rfl⟩ := hb
       exact inRange_nat (by rw [e8] at h1 ⊢; omega) (by rw [e8] at h2 ⊢; omega))
   have hdf1 : st1.data.df = false := hm.df.trans hdf
-  have hS' : r.Seg sc (fun h ↦ (∀ e ∈ emptyCtrls h, e ∈ emptyCtrls r.h) ∧ sc.mem.g = r.s.mem.g) st.data := by
-    obtain ⟨hown, σc, hc, tbc, hs, -⟩ := hS
-    exact ⟨hown, σc, hc, tbc, hs, hs.empty, hs.g⟩
-  obtain ⟨σ2, h2, tb2, ⟨he2, hg2'⟩, hPc, hpost⟩ := Seg.call H.full H.hin P hS' hA.kept hr hdf hr1 hdf1 hk1 hw1
+  have hS' : r.Seg sc (fun h ↦ (∀ e ∈ emptyCtrls h, e ∈ emptyCtrls r.h) ∧ sc.mem.g = r.s.mem.g ∧ X h) st.data := by
+    obtain ⟨hown, σc, hc, tbc, hs, hX⟩ := hS
+    exact ⟨hown, σc, hc, tbc, hs, hs.empty, hs.g, hX⟩
+  obtain ⟨σ2, h2, tb2, ⟨he2, hg2', hX2⟩, hPc, hpost⟩ := Seg.call H.full H.hin P hS' hA.kept hr hdf hr1 hdf1 hk1 hw1
   have hrdi1 : reg st1.data .rdi = r.c.sa + BitVec.ofNat 64 off := by
     show st1.data.regs.get64 .rdi = _
     rw [hm.regs .rdi _ hrdi]
@@ -334,7 +334,7 @@ theorem seg_call_fr (H : r.Hyp ρ k) {A B : Cut2} {Q Q' : (Nat → BitVec 64) �
       reg m .rdi = r.c.sa + BitVec.ofNat 64 off ∧ rspOf m = r.c.R - 8#64)
     (Qc := fun m m' ↦ SegCallPost r.c.rt r.c.S σ2 r.c.sa h2 sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh
       tb2 (post m) (fun _ ↦ False) (ret h2 m) m m' ∧ rspOf m' = rspOf m + 8#64)
-    hm hpc (fun m hm' ↦ (hsp σ2 h2 tb2 m hm'.1 hm'.2.1 hm'.2.2 he2 hg2').monoR fun _ h ↦
+    hm hpc (fun m hm' ↦ (hsp σ2 h2 tb2 m hm'.1 hm'.2.1 hm'.2.2 he2 hg2' hX2).monoR fun _ h ↦
       h.imp (fun ⟨e1, e2, e3⟩ ↦ ⟨e1, e2, e3, e2⟩) id) ⟨hPc, hrdi1, hr1⟩ rfl hok ?_) ?_
   · intro st2 ⟨hq, hrsp2⟩
     have hr2 : rspOf st2.data = r.c.R := by
@@ -391,7 +391,7 @@ theorem seg_call (H : r.Hyp ρ k) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → M
     (hpown : ∀ m, (post m).seg.own = sc.seg.own)
     (hsp : ∀ σ h tb m, SegCallPre r.c.rt r.c.S σ r.c.sa h sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh
         tb m → reg m .rdi = r.c.sa + BitVec.ofNat 64 off → rspOf m = r.c.R - 8#64 →
-      (∀ e ∈ emptyCtrls h, e ∈ emptyCtrls r.h) → sc.mem.g = r.s.mem.g → Eventually ρ.tr (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      (∀ e ∈ emptyCtrls h, e ∈ emptyCtrls r.h) → sc.mem.g = r.s.mem.g → X h → Eventually ρ.tr (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
         SegCallPost r.c.rt r.c.S σ r.c.sa h sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tb (post m)
           (fun _ ↦ False) (ret h m) m st.data) ∨ ρ.Stp st) ⟨m, Kraken.Labels.label! l⟩)
     (hQ : ∀ g' d2, Gh r.c r.isXor r.aa r.ab r.ac g' →
@@ -428,7 +428,7 @@ theorem over_call (H : r.Hyp ρ k) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → 
       h'.x.over.key i = u32Arg m .rsi ∧ reg m' .rax = bucketAt h'.x.overCtrl i + 8#64 ∧
       CellAt m'.dmem (reg m' .rax) (sc.over (u32Arg m .rsi)).1)
     (fun m ↦ (ProverX64V3Clmul.Execute.SegWalk.ReadK.over_fields sc _).2.1)
-    (fun σ h tb m hPc hrdi' hr he hg ↦ by
+    (fun σ h tb m hPc hrdi' hr he hg _ ↦ by
       have e : reg m .rdi = r.c.sa := by
         rw [hrdi', show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
       have hsp := H.over σ h sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tb m
@@ -443,7 +443,7 @@ theorem over_call (H : r.Hyp ρ k) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → 
     by rw [hx']; exact hcell⟩
 
 /-- **The pending counts' `grow_one` from a cut** (RDI the segment's `48`): the machine at `B`
-on its segment as before, in tables whose pending counts have room, or a stop entry. -/
+on its segment as before, in tables whose pending counts have room, or a stop entry. `hfit`: the new layout is valid, if the run needs it. -/
 theorem grow_call (H : r.Hyp ρ k) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState} (hA : r.At k A Q g st)
     (hArs : A.rs = rsFS ++ []) (hAb : A.born = []) (hBrs : B.rs = rsFS ++ [])
@@ -455,14 +455,15 @@ theorem grow_call (H : r.Hyp ρ k) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → 
     (hcov : (A.dirty ++ limR ++ climS).all (covered [] (exOf [] []) A B) = true)
     (hrsp : S.reg .rsp = some (.ptr 0 0)) (hrdi : S.reg .rdi = some (.ptr 1 48))
     {sc : SegMem GPow} {X : SegHdrs → Prop} (hS : r.Seg sc X st.data)
+    (hfit : ∀ h, X h → AnyStop ρ ∨ ProverX64V3Clmul.Runtime.GrowFits 8 h.x.pending)
     (hQ : ∀ g' d2, Gh r.c r.isXor r.aa r.ab r.ac g' → (∀ j, g' j = g j) →
       r.Seg sc (fun h ↦ sc.seg.pending.size < h.x.pending.cap.toNat) d2 → Q' g' d2) :
     Eventually ρ.tr (fun st2 ↦ (∃ g', r.At k B Q' g' st2) ∨ ρ.Stp st2) st1 :=
   seg_call H hA hArs hAb hBrs hBb hBal hArsp hm hpc hok hcov hrsp (off := 48) hrdi (by decide) hS
     (post := fun _ ↦ sc) (ret := fun h0 _ h' _ ↦ GrownVec .pending h0 sc.seg h')
     (fun _ ↦ rfl)
-    (fun σ h tb m hPc hrdi' hr _ hg ↦ growVec_seg .pending H.grow σ r.c.sa h sc r.c.pg r.c.pgt r.c.ga r.c.n
-      r.c.gh tb m ⟨⟨hPc, hrdi'⟩, H.hin.growIn (H.pre.on.held.disj.1 _ List.mem_cons_self) hr .pending hrdi' hPc.toSegOn hg⟩)
+    (fun σ h tb m hPc hrdi' hr _ hg hX ↦ growVec_seg .pending H.grow σ r.c.sa h sc r.c.pg r.c.pgt r.c.ga r.c.n
+      r.c.gh tb m ⟨⟨hPc, hrdi'⟩, H.hin.growIn (H.pre.on.held.disj.1 _ List.mem_cons_self) hr .pending hrdi' hPc.toSegOn hg (hfit h hX)⟩)
     fun g' d2 hg' hkeep _ hS' ↦ hQ g' d2 hg' (fun j ↦ hkeep j rfl) (by
       obtain ⟨hown, σ3, h3, tb3, hs3, h0, y, rfl, -, hlt⟩ := hS'
       exact ⟨hown, σ3, _, tb3, hs3, by simpa [SegVec.setHdr, SegVec.len] using hlt⟩)

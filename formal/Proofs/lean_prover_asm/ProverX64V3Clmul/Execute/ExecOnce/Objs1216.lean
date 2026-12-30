@@ -104,7 +104,7 @@ variable [Kraken.Labels] {u n : Nat} {h : GPowHdr} {pt : VecHdr} {pg : Nat → B
   {R : BitVec 64 → Prop} {K : HeldLaws}
 
 /-- **The walk's first state in memory**, for the kit with the shared reads `R`. `hR`: they have the program's bytes;
-`hE`: each stream's entries lie in them; `hK`: what the kit says of no row and no lane; `hv`: the caller's `Vec<Lanes>`
+`hsh`: the names are short; `hE`: each stream's entries lie in the reads; `hK`: what the kit says of no row and no lane; `hv`: the caller's `Vec<Lanes>`
 is empty; `hpt`, `hvf`: the page table's, the counts' and the caller's buffers as the build reads them. -/
 theorem objs_start (hs : MemS c u h pt pg ((n - 1) / 65536 + 1) n (pubCells v0 v1) d) (hn : 2 ≤ n)
     (hu : u < ProverAsm.Model.Hints.maxIndex) (hcap : 8 * pt.cap.toNat < 2 ^ 63)
@@ -113,7 +113,7 @@ theorem objs_start (hs : MemS c u h pt pg ((n - 1) / 65536 + 1) n (pubCells v0 v
     (hrun : SegRun.RunAt d (runA c) H.s (entAt d H.s.ptr) ⟨BitVec.ofNat 64 nc, g 168⟩ nc (startRun x mf))
     (hprof : RunW c g d) (hrows : WalkMem.RowSetAt d (runA c + 48#64) noRows)
     (hlen : (modelAt x x.T).2.1.length = ss.length)
-    (hS : StrsAt c d H.s.ptr ss) (hR : ∀ p, ProgIn c p → R p) (hnc : nc < 2 ^ 64)
+    (hS : StrsAt c d H.s.ptr ss) (hsh : ∀ i (hi : i < ss.length), ss[i].1.utf8ByteSize < 2 ^ 32) (hR : ∀ p, ProgIn c p → R p) (hnc : nc < 2 ^ 64)
     (hE : ∀ i (hi : i < (modelAt x x.T).2.1.length),
       (fixedKit R K).Entries d (entAt d H.s.ptr i) (modelAt x x.T).2.1[i])
     (hv : VecHdrAt d c.vec hk 0)
@@ -126,7 +126,7 @@ theorem objs_start (hs : MemS c u h pt pg ((n - 1) / 65536 + 1) n (pubCells v0 v
     · have hi' : i < (modelAt x x.T).2.1.length := by simpa [startRun] using hi
       refine ⟨hE i hi', ?_⟩
       obtain ⟨⟨q, ⟨w0, w8, -⟩, hok⟩, -⟩ := hS i (hlen ▸ hi')
-      refine ⟨q.toNat, _, w0, w8, hok.2.1, ?_, fun j hj ↦ ?_⟩
+      refine ⟨q.toNat, _, w0, w8, hsh i (hlen ▸ hi'), ?_, fun j hj ↦ ?_⟩
       · rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
         exact hok.1
       · rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]

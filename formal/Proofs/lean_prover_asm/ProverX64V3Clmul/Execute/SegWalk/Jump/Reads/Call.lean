@@ -123,7 +123,7 @@ theorem outOk_frame {z : HCtx} (Z : HFrame z) {d1 : MachineData}
 /-- **`ReadKSpec` for one cell `a` and result `out`**: the machine after it is `read a`'s, its
 own writes the result's 72 bytes. -/
 theorem readK_spec (hR : E.Ok) (hI : HIn E r.ctx) (hK : ReadKE E r.c.rt r.c.S) {σc : RtState} {hc : SegHdrs} {sc : SegMem GPow}
-    {tbc : Option GPowHdr} (hsr : SegMem.SameRanges r.s sc) (hg : sc.mem.g = r.s.mem.g) (he : ∀ e ∈ emptyCtrls hc, e ∈ emptyCtrls r.h)
+    {tbc : Option GPowHdr} (hsr : SegMem.SameRanges r.s sc) (hroom : Room E sc 1 1) (hg : sc.mem.g = r.s.mem.g) (he : ∀ e ∈ emptyCtrls hc, e ∈ emptyCtrls r.h)
     (a : Nat) (out : BitVec 64) (hout : ∀ p, InRange out faultBytes p → InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p) :
     E.SpecStop (Kraken.label! readKLabel)
       (fun m ↦ (SegCallPre r.c.rt r.c.S σc r.c.sa hc sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc m ∧
@@ -136,7 +136,7 @@ theorem readK_spec (hR : E.Ok) (hI : HIn E r.ctx) (hK : ReadKE E r.c.rt r.c.S) {
   intro m ⟨hpre, hrsi, ha, hrdi, hr⟩
   have h := hK σc hc sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc m (by
     beta_reduce; rw [hrsi, hrdi]; rw [hrdi] at hpre
-    exact ⟨hpre, hI.segIn hr hsr.1 hsr.reads hg he, fun d q hq ↦ hR.stk d q (hI.frame q (hout q hq))⟩)
+    exact ⟨hpre, hI.segIn hr hsr.1 hsr.reads hg he, fun d q hq ↦ hR.stk d q (hI.frame q (hout q hq)), hroom⟩)
   refine h.monoR fun st hst ↦ hst.imp_left fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, ?_⟩
   dsimp only at h3
   rw [hrsi, ha, hrdi] at h3
@@ -151,7 +151,7 @@ theorem read_call (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (hK : ReadKE E r.
     (hrsp : A.S.reg .rsp = some (.ptr 0 8)) {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : r.At k A Q g st)
     {σc : RtState} {hc : SegHdrs} {sc : SegMem GPow} {tbc : Option GPowHdr}
-    (hS : r.Seg σc hc sc tbc st.data) (hsr : SegMem.SameRanges r.s sc) {S : SState} {st1 : MachineState}
+    (hS : r.Seg σc hc sc tbc st.data) (hsr : SegMem.SameRanges r.s sc) (hroom : Room E sc 1 1) {S : SState} {st1 : MachineState}
     (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call readKLabel B.i))
     {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)} {o v a : Nat}
@@ -204,7 +204,7 @@ theorem read_call (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (hK : ReadKE E r.
   refine RowKit.RC.callSegW (W' := fun _ ↦ InRange (r.c.R + BitVec.ofNat 64 o) faultBytes) hF hI P hrs hrsp hA hS
     hm hpc rfl hok hrsp1 hl (fun a' ha' ↦ by rw [hhi] at ha'; obtain ⟨_, hq, _⟩ := ha'; cases hq)
     rfl rfl ?_ rfl (fun _ h ↦ h)
-    (readK_spec hR hI hK hsr hS.step.g hS.step.empty a (r.c.R + BitVec.ofNat 64 o) (σc := σc) (hc := hc) (sc := sc) (tbc := tbc)
+    (readK_spec hR hI hK hsr hroom hS.step.g hS.step.empty a (r.c.R + BitVec.ofNat 64 o) (σc := σc) (hc := hc) (sc := sc) (tbc := tbc)
       fun p hp ↦ (hW p hp).1)
     hW (fun a' ha' ↦ ?_) (fun hPc hr ↦ ⟨⟨hPc, by rw [hrdi1]; exact hout, hnb, by rw [ha1]; exact hcnt⟩,
       hrsi1, ha1, hrdi1, hr⟩)

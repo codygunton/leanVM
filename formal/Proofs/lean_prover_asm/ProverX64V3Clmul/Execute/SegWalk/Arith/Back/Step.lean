@@ -650,11 +650,11 @@ theorem MulMid.over (hFu : ρ.Full) (hIn : HIn ρ c.toHCtx) (hsr : SegMem.SameRa
     hap _ _ ((List.pairwise_cons.1 hH2.disj.2).1 _ (by simp [hb])), σ2, h2, tb2, hinv, hla, hH2, hg, b, hb, o, ho, hrax.trans heq⟩
 
 /-- **`grow_one<Event>` from a cut** (RDI the segment, its events' `RawVecInner`): it returns with
-`GrowRet`, or it stops. -/
+`GrowRet`, or it stops. `hcap`: the events' `Vec` is full; `hroom`: the segment's lists have room. -/
 theorem MulMid.grow {align : Nat} (hFu : ρ.Full) (hIn : HIn ρ c.toHCtx)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32
       align c.rt c.S)
-    (H : OpPre c) (M : MulMid c aa ab ac s m)
+    (hroom : Room ρ s 1 1) (H : OpPre c) (M : MulMid c aa ab ac s m) (hcap : WordAt m.dmem c.sa 8 s.seg.events.size)
     (hk : Kept m.dmem m1.dmem) (hs : SameOutside m.dmem m1.dmem (backW c))
     (hr1 : rspOf m1 = c.R - 8#64) (hdf1 : m1.df = false) (h12 : reg m1 .r12 = reg m .r12)
     (hbp : reg m1 .rbp = reg m .rbp) (h15 : reg m1 .r15 = reg m .r15) (hrdi : reg m1 .rdi = c.sa) :
@@ -669,7 +669,8 @@ theorem MulMid.grow {align : Nat} (hFu : ρ.Full) (hIn : HIn ρ c.toHCtx)
       (fun p hp ↦ hs p fun hb ↦ hp (backW_frame H hb))
   refine (growVec_seg .events hG σ1 c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 m1
     ⟨⟨hpre, by rw [hrdi]; exact (BitVec.add_zero _).symm⟩, hIn.growIn (hOn.held.disj.1 _ List.mem_cons_self) hr1 .events
-      (by rw [hrdi]; exact (BitVec.add_zero _).symm) hpre.toSegOn hw.1.g⟩).monoR
+      (by rw [hrdi]; exact (BitVec.add_zero _).symm) hpre.toSegOn hw.1.g
+        (hroom.eventsFit (n := 0) rfl (hOn.held.full.seg.events.1.2.symm.trans hcap.2))⟩).monoR
     fun st hst ↦ hst.imp (fun ⟨hpc, hrsp2, hpost⟩ ↦ ⟨hpc, hrsp2, ?_⟩) id
   obtain ⟨M2, hsv, hsame, σ2, h2, tb2, hH2, -, -, y, rfl, -, hlt⟩ :=
     MulMid.call hFu hIn H M hw hk hs hr1 hdf1 h12 hbp h15 hpost hrsp2 (Keeps.refl s)

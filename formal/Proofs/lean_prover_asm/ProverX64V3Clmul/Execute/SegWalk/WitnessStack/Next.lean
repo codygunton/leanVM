@@ -157,7 +157,7 @@ entry. -/
 theorem ok_next (hp : WOn ρ k c rd sp) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadE ρ c.rt c.S) (H : WitnessPre c rd r sp es) (Q : PopCode)
-    (L : LoopCode) (hLi : L.i = Q.hd) (hsr : SegMem.SameRanges c.s s0) (hl : len < 2 ^ 32)
+    (L : LoopCode) (hLi : L.i = Q.hd) (hsr : SegMem.SameRanges c.s s0) (hroom : Room ρ s0 1 1) (hl : len < 2 ^ 32)
     {F : BitVec 64 → Prop} (hF : ∀ p, fw c p → F p)
     (hD : ∀ g d p, GhR c sp g → InLim (Q.popRet.envAt k g d) Q.popRet.dirty p →
       InRange (frameReg c.R).1 (frameReg c.R).2 p → F p)
@@ -353,7 +353,7 @@ theorem ok_next (hp : WOn ρ k c rd sp) (hO : OverE ρ c.rt c.S)
     exact hA.fixed.regs .r15
   obtain ⟨Ps, hPs, hPb⟩ := hp.sitesOff
   have hPw : ∀ p, Ps p → ¬ (c.W p ∨ nextBytes sp c.sid p) := fun p h ↦ fun hw ↦ hw.elim (hPs.w p h) fun hn ↦ hPb p h (next_blk H hsid hn)
-  refine (loop_run L (c := c.at σ1 h1 s0 tb1 st1.data) (hp.toOn.atW hPs hPw hsT hsr) hO hG hSp Hc ⟨Ps, hPs.at HF hPw hsT hr' ho⟩ (fun j hj d q hq ↦ by
+  refine (loop_run L (c := c.at σ1 h1 s0 tb1 st1.data) (hp.toOn.atW hPs hPw hsT hsr hroom) hO hG hSp Hc ⟨Ps, hPs.at HF hPw hsT hr' ho⟩ (fun j hj d q hq ↦ by
     obtain ⟨i, hi, rfl⟩ := byte_of hq
     exact hp.shared d _ ((hvals j hj).2 i hi)) V hn0 H0).monoR
     fun st2 h ↦ h.imp (fun ⟨hpc2, LE⟩ ↦ ?_) id

@@ -489,12 +489,13 @@ theorem PieceCore.sitesRead (H : PieceCore c) {E : RunCfg} (hI : HIn E c) {S : N
     {s' : SegMem GPow} {tb' : Option GPowHdr} {ef : List Region} {m m' : MachineData}
     (hs : OpStep c.rt S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W [] σ' h' s' tb' ef c.m0 m)
     (hd : ∀ p, ¬ InRange (frameReg c.R).1 (frameReg c.R).2 p → m'.dmem.get? p = m.dmem.get? p) :
-    Reads E (sitesFoot m'.dmem (BitVec.ofNat 64 c.prog)) := by
+    Reads E (sitesFoot m'.dmem (BitVec.ofNat 64 c.prog)) ∧ Short E (sitesFoot m'.dmem (BitVec.ofNat 64 c.prog)) := by
   obtain ⟨P, hP⟩ := H.sites
-  exact fun e q hq ↦ hI.sites c.m0.dmem (fun _ _ ↦ rfl) e q (sitesFoot_of_agree (fun q hq ↦ by
+  have hsub : ∀ q, sitesFoot m'.dmem (BitVec.ofNat 64 c.prog) q → sitesFoot c.m0.dmem (BitVec.ofNat 64 c.prog) q := fun q hq ↦ sitesFoot_of_agree (fun q hq ↦ by
     have hp := hP.foot _ (fun _ _ ↦ rfl) q hq
     exact (hd q fun hin ↦ hP.w q hp (.inr hin)).trans
-      (hs.keeps0 (hP.mapped q hp) (hP.notOwned q hp) (hP.seg q hp) (hP.table q hp) (hP.w q hp))) hq)
+      (hs.keeps0 (hP.mapped q hp) (hP.notOwned q hp) (hP.seg q hp) (hP.table q hp) (hP.w q hp))) hq
+  exact ⟨fun e q hq ↦ hI.sites c.m0.dmem (fun _ _ ↦ rfl) e q (hsub q hq), (hI.short c.m0.dmem fun _ _ ↦ rfl).mono hsub⟩
 
 /-- **The call of `ExecError::new` at the call's state**, the machine stepped: from a cut `A`
 (region 0 the frame, its regions data memory at the entry, none born), the call leaf `S` at `st1`
@@ -532,7 +533,7 @@ theorem err_callCore {E : RunCfg} (hR : E.Ok) (hF : E.Full) (hI : HIn E c) (hE :
     (hsites : SitesAt st1.data.dmem (BitVec.ofNat 64 c.prog) ∧
       SitesOff σ1 st1.data c.S (BitVec.ofNat 64 c.prog))
     (hcon : ErrConstsAt σ1 st1.data c.S) (hk01 : Kept c.m0.dmem st1.data.dmem)
-    (hsr : Reads E (sitesFoot st1.data.dmem (BitVec.ofNat 64 c.prog)))
+    (hsr : Reads E (sitesFoot st1.data.dmem (BitVec.ofNat 64 c.prog)) ∧ Short E (sitesFoot st1.data.dmem (BitVec.ofNat 64 c.prog)))
     (hfault : FaultAt st1.data.dmem (c.R + BitVec.ofNat 64 fo) tag ef)
     (hBp : B.rs.length ≤ p) (hBal : B.aliases = [])
     (hBbd : ∀ d : MachineData, ∀ q ∈ B.bounds,
@@ -616,8 +617,8 @@ theorem err_callCore {E : RunCfg} (hR : E.Ok) (hF : E.Full) (hI : HIn E c) (hE :
       rw [eE, eF]
       omega
   have hin : ErrIn E σ1 c.S st1.data := ⟨hI.onStk hr1, fun d q hq ↦ hR.stk d q (hI.frame q (inE q (by rwa [hrdi1] at hq))),
-    fun d q hq ↦ (hR.stk d q (hI.frame q (inF q (by rwa [hrcx1] at hq)))).1, by rw [hrsi]; exact hsr, hI.errConsts,
-    SegOn.thaw (hs1.g ▸ hI.frozen) hPc.toSegOn fun _ h ↦ h.elim⟩
+    fun d q hq ↦ (hR.stk d q (hI.frame q (inF q (by rwa [hrcx1] at hq)))).1, by rw [hrsi]; exact hsr.1, hI.errConsts,
+    SegOn.thaw (hs1.g ▸ hI.frozen) hPc.toSegOn fun _ h ↦ h.elim, by rw [hrsi]; exact hsr.2⟩
   refine Eventually.bindR (At2.callSR hA (Stp := E.Stp) (B := B) (σ := []) (res := [])
     (resM := errResAt eo gc gp) (p := p) (cp := []) (H' := NoH) (P' := PErrAt c eo gc s1 tag Q)
     (Rc := FrameAddress.RcIns (A.envAt k g st.data) c) hm hpc (hE σ1) ⟨key, hin⟩ hBi hok ?_)

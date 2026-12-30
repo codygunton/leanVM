@@ -206,13 +206,14 @@ theorem Body0.segIn (P : c.Pre) (B : Body0 c σ1 h1 s1 tb1 st) (hs : SegMem.Same
 /-- **What `grow_one` on a `Vec` of the segment takes** from the body. -/
 theorem Body0.growIn (P : c.Pre) (B : Body0 c σ1 h1 s1 tb1 st) {m1 : MachineData} (hr : rspOf m1 = c.R - 80#64)
     (v : SegVec) (hrdi : reg m1 .rdi = c.sa + BitVec.ofNat 64 v.off)
-    (O : SegOn c.rt c.T σ1 c.sa h1 s1 c.pg c.pgt c.ga c.n c.gh tb1 m1) : GrowIn c.E σ1 c.T v.size (v.hdr h1.x) m1 :=
+    (O : SegOn c.rt c.T σ1 c.sa h1 s1 c.pg c.pgt c.ga c.n c.gh tb1 m1)
+    (hfit : AnyStop c.E ∨ ProverX64V3Clmul.Runtime.GrowFits v.size (v.hdr h1.x)) : GrowIn c.E σ1 c.T v.size (v.hdr h1.x) m1 :=
   have hw : ∀ q, InRange (reg m1 .rdi) 16 q → InRange c.sa segBytes q := fun q hq ↦
     inRange_of_off (B.on.held.disj.1 _ List.mem_cons_self) (o := v.off) (k := 16) (by have := v.off_le; unfold segBytes; omega)
       (by rwa [hrdi] at hq)
   ⟨P.onStk hr, fun d q hq ↦ P.acc.seg.seg d q (hw q hq), SegOn.thaw (B.step.g ▸ P.acc.seg.frozen) O fun q hq ↦
     hq.elim (fun hq ↦ .inl (hw q hq)) fun ⟨b, hb, hin⟩ ↦
-      .inr ⟨b, by rw [SegVec.blocks_split v h1]; exact List.mem_append_left _ (List.mem_append_right _ hb), hin⟩⟩
+      .inr ⟨b, by rw [SegVec.blocks_split v h1]; exact List.mem_append_left _ (List.mem_append_right _ hb), hin⟩, hfit⟩
 
 /-- **What the cache's insert takes** from the body. -/
 theorem Body0.cacheIn (P : c.Pre) (B : Body0 c σ1 h1 s1 tb1 st) {m1 : MachineData} (hr : rspOf m1 = c.R - 80#64)

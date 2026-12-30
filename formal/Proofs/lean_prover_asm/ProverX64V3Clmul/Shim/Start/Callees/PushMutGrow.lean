@@ -494,7 +494,7 @@ abbrev Goal (Stp : MachineState → Prop) (size align : Nat) (rt : Runtime) (S :
 /-! ## The bytes of the run -/
 
 /-- **The walks' first three regions are the run's**: the frame, the `Vec`, the element, which the code only reads. -/
-theorem base_in {E : RunCfg} (hE : E.Ok) (hS : 32 ≤ S) (hst : StackOk m0 S) (hI : PushIn E σ S size h m0) (d : DataMem) {j : Nat} {b : BitVec 64} {n : Nat}
+theorem base_in {E : RunCfg} (hE : E.Ok) (hS : 32 ≤ S) (hst : StackOk m0 S) (hI : PushIn E σ S size h len m0) (d : DataMem) {j : Nat} {b : BitVec 64} {n : Nat}
     (hb : [(rspOf m0 - BitVec.ofNat 64 32, 40), (reg m0 .rdi, 24), (reg m0 .rsi, size)][j]? = some (b, n)) {i : Nat} (hi : i < n) :
     E.Rd d (b + BitVec.ofNat 64 i) ∧ (j ≠ 2 → E.Wr d (b + BitVec.ofNat 64 i)) := by
   match j with
@@ -519,7 +519,7 @@ theorem base_in {E : RunCfg} (hE : E.Ok) (hS : 32 ≤ S) (hst : StackOk m0 S) (h
   | j + 3 => simp at hb
 
 /-- The entry cut's regions are the run's. -/
-theorem entry_in {E : RunCfg} (hE : E.Ok) (hS : 32 ≤ S) (hst : StackOk m0 S) (hI : PushIn E σ S size h m0) :
+theorem entry_in {E : RunCfg} (hE : E.Ok) (hS : 32 ≤ S) (hst : StackOk m0 S) (hI : PushIn E σ S size h len m0) :
     (entry size).In (E.Rd m0.dmem) (E.Wr m0.dmem) (g0 32 m0) := by
   intro j b n hb i hi
   have hb' : (envE 0 size m0).regions[j]? = some (b, n) := hb
@@ -567,7 +567,7 @@ theorem scratchRet_callee {Sg : Nat} (hst : StackOk m0 S) (hS : Sg + 32 ≤ S) {
 memory `m1`, `push_mut_gen`'s slot and return; or a stop entry in `grow_one`. -/
 theorem full_run {E : RunCfg} (hE : E.Ok) (hF : E.Full) {c : Copy} (hc : c.Ok) (hg : c.GrowOk) (hp : Placed c.code k) {align Sg : Nat}
     (hgrow : GrowOneE E c.grow c.size align E.rt Sg) (hS : Sg + 32 ≤ S)
-    (hpre : PushPre c.size E.rt S σ h len e m0) (hI : PushIn E σ S c.size h m0) (hfull : len = h.cap.toNat) :
+    (hpre : PushPre c.size E.rt S σ h len e m0) (hI : PushIn E σ S c.size h len m0) (hfull : len = h.cap.toNat) :
     Eventually E.tr (Goal E.Stp c.size align E.rt S σ h len e m0) ⟨m0, Host.addrOf k⟩ := by
   have F := pf_of hpre
   have hS32 : 32 ≤ S := by omega
@@ -695,7 +695,8 @@ theorem full_run {E : RunCfg} (hE : E.Ok) (hF : E.Full) {c : Copy} (hc : c.Ok) (
         · exact .inr (.inl (scratchRet_callee hst hS hrsp1 (scratchRet_of hq)))
         · exact .inr (.inr (.inl (.inl (by rw [hrdi1] at hq; exact Nat.lt_of_lt_of_le hq (by decide)))))
         · exact .inr (.inr (.inl (.inr hq)))
-        · exact .inr (.inr (.inr (unm_of_kept hk1 hq))) }
+        · exact .inr (.inr (.inr (unm_of_kept hk1 hq)))
+      fit := hI.fit.imp_right fun h ↦ h hfull }
   -- the call, to `post` or a stop entry
   set old := h.block c.size with hold
   have hent : ∀ r b n, V.regions[r]? = some (b, n) → ∀ i < n,
@@ -1027,7 +1028,7 @@ theorem full_run {E : RunCfg} (hE : E.Ok) (hF : E.Full) {c : Copy} (hc : c.Ok) (
 of stack above `grow_one`'s: with room, `slot_exit` from the entry's leaf; full, `full_run`. -/
 theorem push_grow_gen {E : RunCfg} (hE : E.Ok) (hF : E.Full) {c : Copy} (hc : c.Ok) (hg : c.GrowOk) (hp : Placed c.code k) {align Sg : Nat}
     (hgrow : GrowOneE E c.grow c.size align E.rt Sg) (hS : Sg + 32 ≤ S) (σ : RtState) (h : VecHdr) (len : Nat) (e : List UInt8) :
-    E.SpecStop (Kraken.label! c.sym) (fun m ↦ PushPre c.size E.rt S σ h len e m ∧ PushIn E σ S c.size h m) (PushPost c.size align E.rt S σ h len e) := by
+    E.SpecStop (Kraken.label! c.sym) (fun m ↦ PushPre c.size E.rt S σ h len e m ∧ PushIn E σ S c.size h len m) (PushPost c.size align E.rt S σ h len e) := by
   intro m0 ⟨hpre, hI⟩
   have hS32 : 32 ≤ S := by omega
   rw [show Kraken.label! c.sym = Host.addrOf k from hp.label (j := 0) hc.sym]

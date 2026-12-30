@@ -1553,7 +1553,12 @@ theorem head_spec {Stp : MachineState → Prop} [AllocEnds Stp] {k : Nat} (hp : 
     have hpre := grow_pre hy hl1 hrsp1 hrdi1 hdf1 hcap1 hptr1
     have hpc1 : pc = Kraken.label! eventGrowOneSym := hpc'
     subst hpc1
-    refine Eventually.bind (hgrow σ hv d hpre) fun st2 h2 ↦ ?_
+    have hfit : ProverX64V3Clmul.Runtime.GrowFits 32 hv := by
+      have h1 := Q.idx_lt hpP hcn
+      have h2 := hy.fit.tasks
+      unfold ProverX64V3Clmul.Runtime.GrowFits
+      omega
+    refine Eventually.bind (hgrow σ hv d hpre hfit) fun st2 h2 ↦ ?_
     rcases h2 with ⟨hpc2, hrsp2, hpost⟩ | hstop
     · obtain ⟨σ', h', hl2, hraw, hcap', hfw, hmw, ⟨hsv, -⟩, hdf2⟩ := grow_post hy hl1 hrsp1 hrdi1 hpost
       have hrsp2' : reg st2.data .rsp = F := by
@@ -1678,7 +1683,7 @@ theorem tasks_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0
     (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) {sf : BitVec 64} {st : MachineState}
     (h : TEntry k rt S m0 F K Z B Q start sf st) :
     Eventually (step1 Host.exe) (fun st' ↦ TEnd k rt S m0 F K Z B Q start st' ∨ AtStop st') st :=
-  tasks_spec_in (Stp := AtStop) hp hy hgrow h
+  tasks_spec_in (Stp := AtStop) hp hy hgrow.stop h
 end
 
 end

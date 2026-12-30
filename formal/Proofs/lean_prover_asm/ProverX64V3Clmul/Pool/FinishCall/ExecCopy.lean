@@ -163,6 +163,9 @@ theorem kE_eq : run code cjt copyCuts 4967 scanFr = some
     [⟨[], kE.S0, .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" 4971⟩] := by
   rw [kE]
 
+/-- The failed allocation's alignment is in R14, as at the head of the copy. -/
+theorem kE_S : kE.S0.reg .rdi = some (.reg .r14) ∧ kA.S0.reg .r14 = some (.reg .r14) := by decide +kernel
+
 /-! ## The scalar copy -/
 
 /-- Past the remainder, from `L629`'s start index RCX: fewer than four outputs left. -/

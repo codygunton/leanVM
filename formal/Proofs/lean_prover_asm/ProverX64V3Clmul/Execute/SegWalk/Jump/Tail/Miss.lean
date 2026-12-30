@@ -40,12 +40,12 @@ theorem miss_spec (hp : Placed code k) (hR : E.Ok) (hF : E.Full) (hI : HIn E c.t
     (hok : ErrCall.CallOk 32 i ret 528 S)
     (htag : ∀ j < 4, findWrite 0 (536 + j) S.mem = some (.lit 3, j))
     (hX : ErrCall.ExitOk 32 ret 9580) : MissSpec E k c i := by
-  intro s m H hr A
+  intro s m H hr hroom A
   obtain ⟨σ', h', tb', rs', hs, hra, hOn, hFr, hlk, hro, -⟩ := A.step
   set z : HCtx := ErrCall.zctx c σ' h' s tb' m with hz
   have HZ : HFrame z := ⟨A.rsp, hOn, A.align, hFr, hlk, ownPaged_of_own H.ownPaged A.own⟩
   have hA := ErrCall.entry_at (k := k) (fb := 32) (i := i) (ret := ret) HZ A.df A.progW (A.pcW H)
-  have hIz : HIn E z := hI.of_rowStep hRd hs hr
+  have hIz : HIn E z := hI.of_rowStep hRd hs hr hroom
   refine At2.walkE hR hp hA (hIz.cut hR ((CellsKit.regions_rs' rfl).trans (by rw [(ErrCall.gZ_gh HZ).base])) _) hw ⟨rfl, trivial⟩ ⟨fun st1 hl ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc1⟩ := hl
   -- The tag `3` the walk stores at `528(%rsp)`.

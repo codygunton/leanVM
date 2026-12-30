@@ -334,7 +334,7 @@ theorem callocC_step (hp : Placed code k) (he : c.Entry) {ρ : RunCfg} (hρ : On
   have h9 : E.base 9 = c.E.pr := (seg_base hrs g st.data (by decide) rfl).trans hg.pr
   refine At2.walkE hρ.ok hp hA (hρ.cut16 he hA rfl rfl (by decide) hg hhi) wCallocC ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
-  · exact (stop_leaf he hρ hp (B := callocC) rfl hA hm rC (by decide) hpc).monoR fun _ h ↦ .inl (.inr h)
+  · exact (stop_leaf he hρ hp (B := callocC) rfl hA hm rC ok_abort.2.2.2 (by decide) hpc).monoR fun _ h ↦ .inl (.inr h)
   have hm : Match E wCallocC.S1 st'.data := hm
   have hpc : st'.pc = Host.addrOf (k + atW.i) := hpc
   have h133 : g 133 ≠ 0 := by

@@ -174,7 +174,7 @@ theorem over_call_fr (H : r.Hyp ρ k) {A B : Cut2} {Q Q' : (Nat → BitVec 64) �
       h'.x.over.key i = u32Arg m .rsi ∧ reg m' .rax = bucketAt h'.x.overCtrl i + 8#64 ∧
       CellAt m'.dmem (reg m' .rax) (sc.over (u32Arg m .rsi)).1)
     (fun m ↦ (ProverX64V3Clmul.Execute.SegWalk.ReadK.over_fields sc _).2.1)
-    (fun σ h tb m hPc hrdi' hr he hg ↦ by
+    (fun σ h tb m hPc hrdi' hr he hg _ ↦ by
       have e : reg m .rdi = r.c.sa := by
         rw [hrdi', show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
       have hsp := H.over σ h sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tb m

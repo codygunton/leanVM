@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.Deref.Uses
 public import ProverX64V3Clmul.Execute.SegWalk.Deref.Write.PowRun
 public import ProverX64V3Clmul.Execute.SegWalk.Deref.Write.PutStart
 public import ProverX64V3Clmul.Execute.SegWalk.Deref.Write.Keep
@@ -141,7 +142,7 @@ theorem pow_tail (hR : E.Ok) (hF : E.Full) (hI : HIn E W.c.toHCtx) (hop : OpPre 
     (hvals : σEP S0 = [(31, .lit 0), (32, .lit 0), (47, PutKit.usedT (.var 63))])
     (hC : (putCuts P).Ok []) (Wk : WalksL (putCuts P) jt 63 (.reg .rdx) (.reg .rcx) (.reg .rax))
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k W.m 8 (Out (pctx W)) NoH B (POut W j) g st) :
+    (hA : At2 k W.m 8 (Out (pctx W)) NoH B (POut W j) g st) (hroom : Room E W.s 1 1) :
     Eventually E.tr
       (fun st' ↦ (st'.pc = Host.addrOf (k + 8317) ∧
         BumpsPre W.c W.a2 W.a3 (powPut W.s j W.a2) st'.data) ∨ E.Stp st') st := by
@@ -217,7 +218,7 @@ theorem pow_tail (hR : E.Ok) (hF : E.Full) (hI : HIn E W.c.toHCtx) (hop : OpPre 
     rw [← hBi, ← hA.pc]
     rfl
   rw [hst]
-  have hIX : HIn E X.d := M1.hin hop hI hst'
+  have hIX : HIn E X.d := M1.hin hop hI hst' (hroom.same (powOf_uses _ _))
   refine (put_runW hR hF hIX hp hO hG hSp HL S hr hw hok hcov hvals hC Wk).bindR fun st' h ↦ ?_
   rcases h with ⟨g', hE⟩ | h
   · obtain ⟨hg', hdf', σ3, h3, tb3, hs3, -⟩ := hE.p
@@ -275,22 +276,23 @@ entry (`cellEnt`) with the entry's facts; or a stop entry. -/
 theorem ent_write (hR : E.Ok) (hF : E.Full) (hI : HIn E W.c.toHCtx) (hop : OpPre W.c) (hp : Placed code k) (hCi : CacheInsertE E W.c.rt W.c.S)
     (hO : OverE E W.c.rt W.c.S)
     (hG : GrowOneE E ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
-      W.c.rt W.c.S) (hSp : SpreadE E W.c.rt W.c.S) (H : WPre W) (hpc2 : W.c.pc + 2 < 2 ^ 32) :
+      W.c.rt W.c.S) (hSp : SpreadE E W.c.rt W.c.S) (H : WPre W) (hpc2 : W.c.pc + 2 < 2 ^ 32)
+    (hroom : Room E W.s 1 1) :
     Eventually E.tr
       (fun st ↦ (st.pc = Host.addrOf (k + 8317) ∧
           BumpsPre W.c W.a2 W.a3 (writeOf W.mode W.c.pc W.c.fp W.s W.a2 W.a3) st.data) ∨
         (W.mode = .cell ∧ AtW k W cellEnt (PEnt W) st) ∨ E.Stp st)
       ⟨W.m, Host.addrOf (k + 6503)⟩ := by
-  refine (ent_run hR hF (H.pre.toMid.hin hop hI H.step) hp H.pre.toMid.cache hCi H hpc2).bindR fun st h ↦ ?_
+  refine (ent_run hR hF (H.pre.toMid.hin hop hI H.step hroom) hp H.pre.toMid.cache hCi H hpc2).bindR fun st h ↦ ?_
   rcases h with ⟨hm, g, hA⟩ | ⟨hm, g, hA⟩ | h | h
   · rw [hm, writeOf_pc]
     exact (pow_tail hR hF hI hop hp hO hG hSp H pcOut_ok (P := pcIx) rfl (regs := []) (.inl rfl) Pc.wS
-      Pc.ok_SE.1 Pc.ok_SE.2 Pc.ok_E_vals Pc.cuts_ok Pc.walks hA).monoR
+      Pc.ok_SE.1 Pc.ok_SE.2 Pc.ok_E_vals Pc.cuts_ok Pc.walks hA hroom).monoR
       fun _ h ↦ h.imp_right .inr
   · rw [hm, writeOf_fp]
     exact (pow_tail hR hF hI hop hp hO hG hSp H fpOut_ok.1 (P := fpIx) rfl (regs := [(.rsi, .var 63)])
       (.inr ⟨rfl, fpOut_ok.2⟩) Fp.wS Fp.ok_SE.1 Fp.ok_SE.2 Fp.ok_E_vals Fp.cuts_ok Fp.walks
-      hA).monoR fun _ h ↦ h.imp_right .inr
+      hA hroom).monoR fun _ h ↦ h.imp_right .inr
   · exact .done _ (.inr (.inl h))
   · exact .done _ (.inr (.inr h))
 

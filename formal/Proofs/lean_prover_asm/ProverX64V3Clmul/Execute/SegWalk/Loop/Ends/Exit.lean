@@ -680,7 +680,7 @@ theorem exit_main (hpl : NativeRustcX64.Placed SegmentsSegment.code k) (hlaws : 
   have hret2 : WordAt st2.data.dmem (c.slot 2792) 8 (retOf c.m0).toBitVec.toNat :=
     hslot2 (by omega) (by decide) hss.2.2.2.2.2.2
   refine .done _ (.inl ⟨?_, ?_, s.σ, .ok (b, xOf a s), xOf a s, heapBlocks s.hs s.hc s.h s.rs s.lb, [],
-    tableNew a.tb0 s.tb, s.tb, rel _ hw, hRt, hdf3, hown',
+    tableNew a.tb0 s.tb, s.tb, rel.2 _ hw, hRt, hdf3, hown',
     ⟨⟨s.hs, s.ent, s.hc, s.pcs, hrunAt, hT.2.1, hent3⟩, ⟨s.h.x, hseg.seg⟩,
       c.LK.lanes_hdr _ _ _ _ hlanes3, hheap, hseg.pages, hseg.g⟩,
     by simpa using hswap, ?_, hdisj.2, by simpa using hhand, fun tb htb ↦ ?_,

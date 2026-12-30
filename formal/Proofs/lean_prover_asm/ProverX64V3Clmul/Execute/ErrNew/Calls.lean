@@ -267,6 +267,15 @@ theorem fmt_step (hp : Placed code k) (hE : E.Ok) (hpre : Pre E rt S σ0 m0) (hS
     · have h := (errConst_facts hpre strWriteVt_mem).2
       rw [strWriteVtBytes_length] at h
       exact hro h hp
+  have hsh : AnyStop E ∨ ∀ ps sl : Nat, WordAt st1.data.dmem (reg st1.data .rdx) 8 ps → WordAt st1.data.dmem (BitVec.ofNat 64 ps + 8#64) 8 sl → sl < 2 ^ 59 := by
+    refine (NameOk.short hpre hname).imp_right fun h ps sl r1 r4 ↦ ?_
+    rw [hrdx] at r1
+    have u1 := w64
+    rw [e48] at u1
+    obtain rfl := LoopEnv.wordAt_unique r1 u1
+    rw [ofNat_toNat', addr_add2] at r4
+    obtain rfl := LoopEnv.wordAt_unique r4 w56
+    exact h
   have hscr : ∀ {q : BitVec 64}, (rspOf m0).toNat - S ≤ q.toNat → q.toNat < (rspOf m0).toNat → scratch m0 S q := fun h h' ↦ by
     unfold scratch
     rw [X64.FinishGrow.inRange_nat (by unfold NoWrap; rw [rsp_sub hst.1]; omega), rsp_sub hst.1]
@@ -294,7 +303,7 @@ theorem fmt_step (hp : Placed code k) (hE : E.Ok) (hpre : Pre E rt S σ0 m0) (hS
       · exact .inr (.inl (hcal hq))
       · exact (hk1.isNoneRt hq).elim .inl fun h ↦ .inr (.inr (.inr h))
   refine Eventually.bindR (At2.callSR (Stp := Stp) hA hm hpc (hfmt σ0)
-    ⟨⟨hpre1, ⟨by rw [hrdi]; exact hfrE (by decide) (by decide), hrd, hT⟩⟩, fun q hq ↦ hpre.acc.stk _ (scr_callee hpre hS hrsp hq)⟩ rfl (σ := [])
+    ⟨⟨hpre1, ⟨by rw [hrdi]; exact hfrE (by decide) (by decide), hrd, hT, hsh⟩⟩, fun q hq ↦ hpre.acc.stk _ (scr_callee hpre hS hrsp hq)⟩ rfl (σ := [])
     (res := []) (resM := [(0, 24, 27), (0, 32, 28), (0, 40, 29)]) (p := 4) (lim := [(0, 0, 96)])
     (clim := [(0, 24, 48)]) (cp := [])
     (Rc := fun a ↦ σ0.own a ∨ scratch st1.data S' a ∨ (st1.data.dmem.get? a).isNone)
@@ -428,14 +437,14 @@ theorem mal_step (hp : Placed code k) (hE : E.Ok) (hpre : Pre E rt S σ0 m0) (hS
         fun h ↦ h.elim (fun h ↦ .inr h.1) (fun h ↦ .inl (List.mem_singleton.mp h))⟩
 
 /-- **After `malloc`**: `handle_error` on a null result, a stop entry; else `memcpy` (`mcp`). -/
-theorem malRet_step (hstp : ∀ st, ProverAsm.Statement.AtAllocFailure st → Stp st) (hp : Placed code k) (hE : E.Ok) (hpre : Pre E rt S σ0 m0) (hS : 144 ≤ S)
+theorem malRet_step (hstp : ∀ st, ProverAsm.Statement.AtAllocFailure st → ProverAsm.Runtime.AbortStop st → Stp st) (hp : Placed code k) (hE : E.Ok) (hpre : Pre E rt S σ0 m0) (hS : 144 ≤ S)
     (hnext : Reach Stp E rt S σ0 m0 k mcp (McpP rt σ0 S m0)) :
     Reach Stp E rt S σ0 m0 k malRet (MalRetP rt σ0 S m0) := by
   intro g st hA
   obtain ⟨hdf, hname, hne, hres⟩ := hA.p
   have h0 := mk_h0 hA
   refine At2.walkE hE hp hA (cut_in hE hpre hS (mk_regions hA) (by decide) (by decide) (by decide) _ more0) (cuts := [91]) (jt := jumpTable code) wMalRet ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (hstp _ ⟨_, by decide, hpc.1⟩)),
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (hstp _ ⟨_, by decide, hpc.1⟩ (.inr ⟨hpc.1, by rw [show reg st'.data .rdi = 1#64 from hm.regs .rdi (.lit 1) rfl]; decide⟩))),
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   have h26 : g 26 ≠ 0 := fun h ↦
     absurd ((cZero_spec (x := .var 26) hc.1).trans (decide_eq_true h)) Bool.false_ne_true
