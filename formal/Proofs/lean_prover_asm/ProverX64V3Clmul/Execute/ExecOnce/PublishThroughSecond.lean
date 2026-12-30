@@ -1,17 +1,21 @@
 module
 
-public import ProverX64V3Clmul.Execute.ExecOnce.PublishThroughOnce
+public import ProverAsm.Contract.Prove.PublishToExecution
+public import ProverX64V3Clmul.Execute.ExecOnce.SeedOwn
 public import ProverX64V3Clmul.Shim.ExecuteWithSecond
-import all ProverX64V3Clmul.Execute.ExecOnce.PublishThroughOnce
+public import ProverX64V3Clmul.Shim.CpuProveCalls
 import ProverAsm.Heavy
 
 /-!
 # The published run through the second call of `execute_once` (x86-64)
 
-`publish_through_once` takes the second call of `execute_once` as a contract, and names no state of it. Here it is a cut: after a first result `None` the run comes to the second call, and from each
-return of that call to `prove_execution`'s entry.
+`publish_to_execution_blocks` takes the run from `cpu::prove`'s call to `prove_execution`'s entry, with `execute_once`'s contract as a premise, and names no state of `execute_once`. Here its calls are
+cuts: the run comes to the first call; from *each return of this call* with its postcondition it goes on to `prove_execution`'s entry with the published run, or, after a first result `None`, to
+the second call, and from each return of that call to `prove_execution`'s entry.
 
-- `to_second_once`: `to_first_once` with this cut; **`publish_through_second`**: `publish_through_once` with it.
+- `with_in`: at `cpu::prove`'s call of `execute_with`, `execute_with`'s precondition at the runtime itself (`In`), and from its postcondition what the walk of `cpu::prove` takes;
+- `AtFirstOnce.own`: the first call has its precondition at the state `σ0` of the runtime and the shared memory `H0` of `cpu::prove`'s call, for each representation `PR` of the program;
+- `to_second_once`: `cpu_prove_shared_mid` with these cuts; **`publish_through_second`**: the published run with them.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
@@ -31,8 +35,125 @@ variable [Host] {Trace Block : Type} {V : ExecVocab} {PR : ProgramRepr} {C : Cal
   {XR : ExecRepr Trace Block} {rt : Runtime} {Z : BitVec 64 → Prop} {σ0 : RtState} {H0 : BitVec 64 → Prop}
   {m0 : MachineData} {S Sc So kp kw : Nat} {x : Input} {e : Execution (EntryTypes Trace Block)} {ks : Blocks} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {w c : MachineState}
 
-/-- **`to_first_once`, cut also at the second call.** From each return `r` of the first call with its postcondition, for
-the runtime `σ1` and the heap `H1` that it left: directive 23 with `SharedReturn`; or, where the result is `None`, the second call
+/-- `cpu::prove`'s precondition at the runtime of its walk. -/
+private theorem seg_pre {ρ : Nat} (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0)
+    (hsh : SharedAt V S σ0 H0 [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)] m0)
+    (hin : InputsOff PR H0 (fun _ ↦ False) S σ0 program bl m0) (hu : HoleUnmapped m0.dmem) (_hl : ∀ q, scratchRet m0 S q → ∀ b ∈ σ0.live, ¬ InRange b.1 b.2 q)
+    (hZ : ∀ q, scratchRet m0 S q → Z q)
+    (hO : ∀ q, (∃ o ∈ [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)], InRange o.1 o.2 q) → Z q) :
+    GotSlots (view σ0 H0 (outKept σ0 m0 H0)) m0.dmem ∧ CallerObjs (segSt Z (view σ0 H0 (outKept σ0 m0 H0)) m0 (view σ0 H0 (outKept σ0 m0 H0))) m0 S [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)] ∧
+      CpuProvePreGot PR (segRt (sharedRt rt V.Sh (outKept σ0 m0 H0) (SrcByte σ0 m0)) Z (view σ0 H0 (outKept σ0 m0 H0)) m0) S
+        (segSt Z (view σ0 H0 (outKept σ0 m0 H0)) m0 (view σ0 H0 (outKept σ0 m0 H0))) x program bl ρ m0 := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, -, h8, h9, h10, h11, h12⟩ := hpre
+  obtain ⟨hbl, wbl, hw, hw'⟩ := hin
+  have hx0 : Fixed (outKept σ0 m0 H0) (SrcByte σ0 m0) σ0 m0.dmem :=
+    ⟨fun p hp ↦ ⟨(V.Sh.off hsh.1 p hp.1).1, (V.Sh.off hsh.1 p hp.1).2.1, (V.Sh.off hsh.1 p hp.1).2.2, hp.2⟩,
+      fun b hb _ hin ↦ .inr (.inr ⟨b, hb, hin⟩)⟩
+  have hv := rtPre_view h1 hsh.1 hx0 fun p hp ↦ (hsh.2 p (hp.elim id fun hp ↦ .inl hp.1)).1
+  have hg := hv.2.2.2.2.1
+  have hobj : CallerObjs (view σ0 H0 (outKept σ0 m0 H0)) m0 S [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)] :=
+    callerObjs_view h11 fun p hp ↦ (hsh.2 p (hp.elim id fun hp ↦ .inl hp.1)).2
+  have hobj' := callerObjs_seg hobj hu hO
+  have hpre' : CpuProvePreGot PR (segRt (sharedRt rt V.Sh (outKept σ0 m0 H0) (SrcByte σ0 m0)) Z (view σ0 H0 (outKept σ0 m0 H0)) m0) S
+      (segSt Z (view σ0 H0 (outKept σ0 m0 H0)) m0 (view σ0 H0 (outKept σ0 m0 H0))) x program bl ρ m0 :=
+    ⟨rtPre_seg hv hu hZ, h2, h3, fun b hb ↦ mem_seg.mpr (mem_view.mpr ⟨h4 b hb, hbl b hb⟩), h5, h6,
+      ⟨wbl, hw, fun b hb ↦ ⟨mem_seg.mpr (mem_view.mpr ⟨(hw' b hb).1, (hw' b hb).2.1⟩), fun i hi ↦ ((hw' b hb).2.2 i hi).1⟩⟩, h8, h9, h10, hobj', h12⟩
+  exact ⟨hg, hobj', hpre'⟩
+
+/-- The runtime's state and the shared memory at a call from the walk's runtime. -/
+private theorem call_state {σ : RtState} {m : MachineData} (hu : HoleUnmapped m0.dmem) (hg0 : GotSlots (view σ0 H0 (outKept σ0 m0 H0)) m0.dmem)
+    (h1 : RtPre (segRt (sharedRt rt V.Sh (outKept σ0 m0 H0) (SrcByte σ0 m0)) Z (view σ0 H0 (outKept σ0 m0 H0)) m0) Sc σ m)
+    (hK : CpuProve.FromEntry (segSt Z (view σ0 H0 (outKept σ0 m0 H0)) m0 (view σ0 H0 (outKept σ0 m0 H0))) m0 σ m) :
+    ∃ r H, RtPre rt Sc r m ∧ V.Sh.At r m.dmem H ∧ Fixed (outKept σ0 m0 H0) (SrcByte σ0 m0) r m.dmem ∧ (∀ p, HeldMem r H p ∨ outKept σ0 m0 H0 p → ¬ scratchRet m Sc p) ∧
+      SegHeld Z (view σ0 H0 (outKept σ0 m0 H0)) m0 Sc (view r H (outKept σ0 m0 H0)) m ∧ RunSeg Z (view σ0 H0 (outKept σ0 m0 H0)) m0 (view r H (outKept σ0 m0 H0)) m := by
+  obtain ⟨r1, -, hr1, hH1, hs1⟩ := rtPre_unseg hu hg0 h1 hK.1 hK.2
+  obtain ⟨r, H, rfl, hr, hs, hx, hst⟩ := rtPre_unview hr1
+  exact ⟨r, H, hr, hs, hx, hst, hH1, hs1⟩
+
+/-- **At `cpu::prove`'s call of `execute_with`**, in the state `σ0` of the runtime and with the shared memory `H0` of `cpu::prove`'s call: `execute_with`'s precondition at the runtime itself, and
+from its postcondition what the walk of `cpu::prove` takes. -/
+theorem with_in (hw : AtWith kp m0 w) (hρ : 1 ≤ (reg m0 .r9).toNat ∧ (reg m0 .r9).toNat ≤ 4) (hpre : CpuProvePreGot PR rt S σ0 x program bl (reg m0 .r9).toNat m0)
+    (hsh : SharedAt V S σ0 H0 [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)] m0)
+    (hin : InputsOff PR H0 (fun _ ↦ False) S σ0 program bl m0) (hu : HoleUnmapped m0.dmem) (hl : ∀ q, scratchRet m0 S q → ∀ b ∈ σ0.live, ¬ InRange b.1 b.2 q)
+    (hZ : ∀ q, scratchRet m0 S q → Z q)
+    (hO : ∀ q, (∃ o ∈ [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)], InRange o.1 o.2 q) → Z q) (hS : Sc + 1024 ≤ S) :
+    ExecuteWith.In V (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 PR rt Sc σ0 H0 x program bl w.data ∧
+      ∀ {Trace Block : Type} {C : Callees (EntryTypes Trace Block)} {XR : ExecRepr Trace Block} {e : Execution (EntryTypes Trace Block)} {ks : Blocks} (st : MachineState),
+        C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) → ExecuteWithSharedPost V C XR rt Sc σ0 H0 x program w.data st.data →
+        CpuProve.ExecuteWithPostB ((fun bl m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn V XR rt Sc (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) bl w.data st.data) C XR
+          (segRt (sharedRt rt V.Sh (outKept σ0 m0 H0) (SrcByte σ0 m0)) Z (view σ0 H0 (outKept σ0 m0 H0)) m0) Sc (segSt Z (view σ0 H0 (outKept σ0 m0 H0)) m0 (view σ0 H0 (outKept σ0 m0 H0))) x program w.data st.data := by
+  obtain ⟨hg0, -, hpre'⟩ := seg_pre hpre hsh hin hu hl hZ hO
+  -- the state at the call is the entry's: a runtime that keeps it, and names that hold the memory fixed, have the same call
+  have hpin : CpuProvePreGot PR (rt.watch (· = σ0)) S σ0 x program bl (reg m0 .r9).toNat m0 := by
+    obtain ⟨g1, g2⟩ := hpre
+    exact ⟨rtPre_watch.2 ⟨g1, rfl⟩, g2⟩
+  obtain ⟨-, -, hpin'⟩ := seg_pre (V := V.pin H0) hpin ⟨⟨hsh.1, rfl⟩, hsh.2⟩ hin hu hl hZ hO
+  obtain ⟨C0, -⟩ := callees_one (Block := Unit)
+    ⟨({ cells := fun _ ↦ ProverAsm.Model.Execute.Cell.unwritten, pages := 0, len := 0 } : ProverAsm.Model.Execute.Memory), 0, 0, [], (⟨⟨#[], #[], #[], #[], #[], #[]⟩, #[], 0⟩ : RunTrace)⟩ ⟨[]⟩
+  have hP := AtWith.pre (Sc := Sc) C0 hw hS hpin' hρ
+  obtain ⟨r, H, hrw, ⟨hs, hHe⟩, hx, hst, hH1, hs1⟩ := call_state (V := V.pin H0) hu hg0 hP.1.1 hP.2.1
+  obtain ⟨hr, hre⟩ := rtPre_watch.1 hrw
+  have hre : r = σ0 := hre
+  have hHe : H = H0 := hHe
+  subst hre hHe
+  clear hP hpin' hpin hrw
+  obtain ⟨⟨h1, h2, h3, h4, h5, h6, ⟨wbl, h7, h7'⟩, h8, h9, h10, h11, h12, h13⟩, hK, hcall⟩ := AtWith.pre (Sc := Sc) C0 hw hS hpre' hρ
+  have hn := call_not_src hpre.1 hS hcall hl
+  generalize w.data = m at *
+  have hr1 := rtPre_view hr hs hx hst
+  obtain ⟨hc1, hL1⟩ := callerObjs_unseg h12
+  have hobj : ∀ {o : HeapBlock}, o ∈ _ → ∀ {q}, InRange o.1 o.2 q → (m.dmem.get? q).isSome ∧ ¬ SegKeep Z (view r H (outKept r m0 H)) m0 q :=
+    fun ho _ hx ↦ ⟨callerObjs_some hc1 ho hx, fun hq ↦ hL1.range ho _ hq hx⟩
+  have sub : ∀ o ∈ [(reg m .rdi, 296), (reg m .r9, 24)], o ∈ [(reg m .rdi, 296), (reg m .rsi, 216), (reg m .r8, 48), (reg m .r9, 24)] := fun o ho ↦ by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ho ⊢
+    exact ho.imp id fun h ↦ .inr (.inr h)
+  have h14 : SegCall Z (view r H (outKept r m0 H)) m0 Sc [(reg m .rdi, 296), (reg m .r9, 24)] (view r H (outKept r m0 H)) m := ⟨hs1, segCall_mine hr1 hH1 hL1 sub h13.1.got⟩
+  have hrd : SegReads Z (view r H (outKept r m0 H)) m0 [(reg m .rsi, 216), (reg m .r8, 48)] := fun q ⟨o, ho, hq⟩ ↦ by
+    refine (byte_cases Z (view r H (outKept r m0 H)) m0 q).imp_right fun h ↦ h.resolve_right fun h ↦ hL1.range (b := o) ?_ q h hq
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ho ⊢
+    rcases ho with rfl | rfl <;> simp
+  obtain ⟨hc, hL⟩ := callerObjs_unview hc1
+  have hb : ∀ b ∈ bl, b ∈ r.live ∧ ¬ Meets H b := fun b hb ↦ mem_view.mp (mem_seg.mp (h4 b hb))
+  have hw : ∀ b ∈ wbl, b ∈ r.live ∧ ¬ Meets H b := fun b hb ↦ mem_view.mp (mem_seg.mp (h7' b hb).1)
+  have hsh1 : SharedAt V Sc r H [(reg m .rdi, 296), (reg m .rsi, 216), (reg m .r8, 48), (reg m .r9, 24)] m := ⟨hs, fun p hp ↦ ⟨hst p (.inl hp), hL p hp⟩⟩
+  have hun := h14.unview hx
+  refine ⟨⟨⟨hr, h2, h3, fun b h ↦ (hb b h).1, h5, h6, ⟨wbl, h7, fun b hb ↦ ⟨(hw b hb).1, (h7' b hb).2⟩⟩, h8, h9, h10, h11, hc, h13⟩, hsh1,
+    ⟨fun b h ↦ (hb b h).2, wbl, h7, fun b hb ↦ ⟨(hw b hb).1, (hw b hb).2, (h7' b hb).2⟩⟩, hun, fun q hq ↦ (hrd q hq).imp_left heapByte_unview,
+    fun q hq ↦ heapByte_unview (hs1.own q (.inr (.inl hq))).heap, hn⟩, fun {_ _ C XR e ks} st hC ⟨σ', H', hS, ebl, kbl, e4, ⟨e5, e6⟩, e7⟩ ↦ ?_⟩
+  have hS0 : SharedStep V rt Sc r σ' H H' (fun p ↦ InRange (reg m .rdi) 296 p ∨ InRange (reg m .r9) 24 p)
+      (fun b ↦ b ∈ ([] : List HeapBlock) ∨ V.frees r m.dmem H b) m st.data := by
+    simpa only [List.not_mem_nil, false_or] using hS
+  have nof : ∀ {G : HeapBlock → Prop} (b : HeapBlock), b ∈ ([] : List HeapBlock) → G b := fun _ hb ↦ absurd hb List.not_mem_nil
+  have hpost := hS0.toPost hs (hS0.fixed hs nof hun.1 hx) nof
+  have eF : ProverX64V3Clmul.KeccakGkr.InBlocks ([] : List HeapBlock) = fun _ ↦ False := funext fun p ↦ propext ⟨fun ⟨_, hb, _⟩ ↦ absurd hb List.not_mem_nil, False.elim⟩
+  rw [eF] at hpost
+  rw [hC] at e4 e7
+  obtain ⟨e8, e9, e10⟩ := e7
+  have hO : Owned (view r H (outKept r m0 H)) m (view σ' H' (outKept r m0 H)) (ebl ++ kbl) :=
+    ⟨e5, fun b hb ↦ ⟨(e6 b hb).1, mem_view.mpr ⟨(e6 b hb).2.1, (e6 b hb).2.2.1⟩, fun i hi ↦ source_nil
+      (source_view (F := []) hs (by simpa only [List.not_mem_nil, false_or] using (e6 b hb).2.2.2 i hi))⟩⟩
+  refine ⟨segSt Z (view r H (outKept r m0 H)) m0 (view σ' H' (outKept r m0 H)),
+    rtPostW_seg ⟨hpost, fun p hp ↦ source_nil (hS0.ownView hs hp)⟩ hH1 hs1 (fun q hx ↦ ?_) (hS0.newLive hs nof) hS.hole, hS.df,
+    slotsKept_seg (hS0.slots hs hc1 nof sub) hc1 hL1 hH1 sub,
+    fun b hb ↦ mem_seg.mpr (hS0.keepsView hs hr.2.2.1 (fun _ hc ↦ absurd hc List.not_mem_nil) (mem_seg.mp hb) List.not_mem_nil), ebl, kbl,
+    ⟨r, H, σ', H', hr, hsh1, hc, hb, hun.1, hS, e4, ⟨e5, e6⟩, e8, e9, e10⟩, by rw [hC]; exact e4, owned_seg hO, by rw [hC]; exact ⟨e8, e9⟩⟩
+  rcases hx with hx | hx
+  · exact hobj (o := (reg m .rdi, 296)) (by simp) hx
+  · exact hobj (o := (reg m .r9, 24)) (by simp) hx
+
+
+/-- **The first call of `execute_once` has its precondition at `cpu::prove`'s own state** `σ0`, `H0`, for each `PR` that `cpu::prove`'s precondition has. -/
+theorem _root_.ProverX64V3Clmul.Shim.ExecuteWith.AtFirstOnce.own {ρ : Nat} (hc : AtFirstOnce kw w.data c) (hw : AtWith kp m0 w) (hρ : 1 ≤ ρ ∧ ρ ≤ 4) (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0)
+    (hsh : SharedAt V S σ0 H0 [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)] m0)
+    (hin : InputsOff PR H0 (fun _ ↦ False) S σ0 program bl m0) (hu : HoleUnmapped m0.dmem) (hl : ∀ q, scratchRet m0 S q → ∀ b ∈ σ0.live, ¬ InRange b.1 b.2 q)
+    (hZ : ∀ q, scratchRet m0 S q → Z q)
+    (hO : ∀ q, (∃ o ∈ [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)], InRange o.1 o.2 q) → Z q) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
+    ExecuteOncePre V (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 PR rt So σ0 H0 x program bl true c.data := by
+  obtain rfl : (reg m0 .r9).toNat = ρ := hpre.2.2.2.2.2.2.2.2.2.1
+  exact hc.pre hSo (with_in hw hρ hpre hsh hin hu hl hZ hO hS).1
+
+/-- **`cpu_prove_shared_mid`, cut at the calls of `execute_once`.** The run from `cpu::prove`'s call comes to `execute_with`'s first call of `execute_once`, at `c`. From each return `r` of it with
+its postcondition, for the runtime `σ1` and the heap `H1` that it left: directive 23 with `SharedReturn`; or, where the result is `None`, the second call
 `c2` with its precondition for the same `σ1` and `H1`, and directive 23 from each return of it with its postcondition. -/
 theorem to_second_once {ι : Type} {R : OnceRel Trace Block} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code kw) {ρ : Nat}
     (hρ : 1 ≤ ρ ∧ ρ ≤ 4) (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0)
@@ -112,7 +233,8 @@ section
 variable [Host] {Block : Type} {rt : Runtime} {tb : BitVec 64} {off S Sc So : Nat} {σs σ0 : RtState} {ms m0 : MachineData} {H0 : BitVec 64 → Prop} {x : ProverAsm.Statement.Input}
   {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat} {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks}
 
-/-- **From `cpu::prove`'s call through one or two calls of `execute_once` to `prove_execution`'s entry.** The premises are those of `publish_through_once`, with no contract of `execute_once`. `c`: the
+/-- **From `cpu::prove`'s call through one or two calls of `execute_once` to `prove_execution`'s entry.** The premises are those of
+`publish_to_execution_blocks`, with no contract of `execute_once`. `c`: the
 first call. From each return `r` of it with its postcondition, for the runtime `σ1` and the heap `H1` that it left: `prove_execution`'s entry for the published run; or, where the result is `None`, the second call `c2` with its precondition for the same `σ1` and `H1`, and from
 each return of `c2` with its postcondition `prove_execution`'s entry. -/
 theorem publish_through_second {k k' : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
@@ -187,5 +309,6 @@ end
 
 end ProverAsm.Contract.Prove.EntryImage
 
+#guard_axioms ProverX64V3Clmul.Shim.ExecuteWith.AtFirstOnce.own
 #guard_axioms ProverAsm.Contract.Prove.EntryImage.to_second_once
 #guard_axioms ProverAsm.Contract.Prove.EntryImage.publish_through_second
