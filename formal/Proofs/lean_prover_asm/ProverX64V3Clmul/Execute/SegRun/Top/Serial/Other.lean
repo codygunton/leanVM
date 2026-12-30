@@ -12,7 +12,8 @@ public import ProverX64V3Clmul.Runtime.FailStop
 /-!
 # `segments::run`'s serial part (x86-64): any pass
 
-- `head_any`: any pass from the loop's head (44) to the return of the walk to iteration 2 (373), or its end before that;
+- **`pass_walks`**: any pass from the loop's head (44) to its first call of `walk::<Mem>`, then to the calls to iterations 1 to 5, each from the state where the model's walk before it stops,
+  then to the dispatch (1873); or its end (`PassOver`). So the six calls of a pass come before its launch;
 - `pass_any`: any pass from the loop's head to the dispatch (1873), or its end: the loop's head or the epilogue (4843), where the pass has no dispatch, or a stop;
 - `pass_ready`: a pass that dispatches, to its dispatch;
 - `turns_serial`: `Turns.serial`, `pass_any` for each call of a family.
@@ -26,7 +27,7 @@ allocation-failure entry where this pass of the model gives an error (`PassErr`,
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Serial
 
 open NativeRustcX64 ProverAsm.Runtime
-open ProverAsm.Model.Execute (WalkState)
+open ProverAsm.Model.Execute (WalkState interpMark)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments
 open ProverX64V3Clmul.Runtime (AllocAbort FailStop)
@@ -47,6 +48,9 @@ def PassErr [Kraken.Labels] (c : Ctx) (s : WalkState GPow) (e : ProverAsm.Model.
 /-- **The stops of the pass from `s`**: a failed allocation, or an allocation-failure entry where the pass gives an error. -/
 def PassStop [Host] (c : Ctx) (s : WalkState GPow) : MachineState → Prop := FailStop (∃ e, PassErr c s e)
 
+/-- **The pass from `s` is over before a dispatch**: at the epilogue or at the loop's head (`A2.Leaves`), or in a stop. -/
+def PassOver [Host] (c : Ctx) (s : WalkState GPow) (st : MachineState) : Prop := A2.Leaves c s st ∨ PassStop c s st ∨ AllocAbort st
+
 end
 
 public section
@@ -64,72 +68,90 @@ theorem WalkFails.pass (W : WalkFails c) {stop : ProverAsm.Model.Segments.Stop} 
     (h : ∀ e, Walk (execInterp c.plan) stop x (.error e) → PassErr c s e) : WalkFrom c x (toExecStop stop) (PassStop c s) :=
   fun σ es bl tb m hm ↦ (W x _ hin σ es bl tb m hm).mono fun _ h' ↦ h'.imp_right fun h' ↦ h'.imp fun ⟨e, he⟩ ↦ ⟨e, h e (walk_error he)⟩
 
-/-- **Any pass from the loop's head** (44) to the return of the walk to iteration 2 (373), or to its end. -/
-theorem head_any (G : Lib c) (W : WalkFails c) (hz : SizesBy s) {es' : List ProverAsm.Model.Trace.Emit} {bl : List ProverAsm.Statement.TranscriptTier.Region}
-    {σ : RtState} {tb : Option ProverX64V3Clmul.Hints.GPowHdr} (h : Head c s es' bl σ tb st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Two373 c s es' st' ∨ A2.Leaves c s st' ∨ PassStop c s st') st := by
+/-- The walks up to a later state in the place of `Fin`. -/
+theorem A2.LaterWalks.fin {w : MachineState} {Out Fin Fin' : MachineState → Prop} {pc mk r k : Nat} (h : A2.LaterWalks c pc mk Out Fin r k x w) (hf : ∀ q, Fin q → Eventually (step1 Host.exe) (fun q ↦ Out q ∨ Fin' q) q) :
+    A2.LaterWalks c pc mk Out Fin' r k x w := by
+  induction r generalizing k x w with
+  | zero => exact Eventually.bind h fun q hq ↦ hq.elim (fun h ↦ .done _ (.inl h)) (hf q)
+  | succ r ih => exact Eventually.mono h fun q hq ↦ hq.imp_right fun ⟨x', h1, h2, h3⟩ ↦ ⟨x', h1, h2, ih h3⟩
+
+/-- **A pass from the loop's head with its calls of `walk::<Mem>`.** `hsh`: the streams are short (`ShortBy.short`). -/
+theorem pass_walks (J : JoinLib c) (W : WalkFails c) (hz : SizesBy s) (hsh : Short c s) (h : Face44 c s st) :
+    Eventually (step1 Host.exe) (fun v ↦ AtWalk c 56 s .first v ∧ Eventually (step1 Host.exe) (fun q ↦ PassOver c s q ∨ ∃ y mk, Walk (execInterp c.plan) .first s (.ok (true, y)) ∧
+      interpMark c.plan y.2.1.pc = some mk ∧ AtWalk c 98 y (.at y.2.1.pc mk 1) q ∧ A2.LaterWalks c y.2.1.pc mk (PassOver c s) (Face1873 c s) 4 1 y q) v) st := by
+  have G := J.lib
+  obtain ⟨es', bl, σ, tb, h⟩ := h
   have hcl : s.1.Clean := (going_of_pre h.pre).go.counts.2
-  refine (head_next G.placed G.pre G.layout (W.pass (stop := .first) (.first hz) fun _ he ↦ .inl he) G.pre.table.1 h).bind fun st1 h1 ↦ ?_
+  refine (head_cut G.placed G.pre G.layout (W.pass (stop := .first) (.first hz) fun _ he ↦ .inl he) G.pre.table.1 h).mono fun v ⟨a, hv⟩ ↦ ⟨a, hv.bind fun st1 h1 ↦ ?_⟩
   rcases h1 with h1 | ⟨it, g, hit, h1⟩
-  · exact .done _ (.inr (.inr h1))
+  · exact .done _ (.inl (.inr (.inl h1)))
   obtain rfl : it = itOf c := hit
   refine (w1_next G.placed G.layout h.cont h.contE hcl rfl h1).bind fun st2 h2 ↦ ?_
   rcases h2 with h2 | ⟨y, bl2, σ2, tb2, h2⟩
-  · exact .done _ (.inr (.inl ⟨.inl ⟨h2.1, h2.2.last⟩, h2.2.ready⟩))
+  · exact .done _ (.inl (.inl ⟨.inl ⟨h2.1, h2.2.last⟩, h2.2.ready⟩))
   have hwk := h2.walk
   have hwf := h.pre.planWF
   have hsy := (going_of_pre h.pre).go.streams.trans_eq (streams_reaches hwk.reaches).symm
   have hzy := hz.reaches hwk.reaches
-  refine (mark_next G.placed G.pre G.layout (fun mk hm ↦ W.pass (stop := .at y.2.1.pc mk 1) (.at_mark hwf hsy hm hzy) fun _ he ↦
-    .inr ⟨_, hwk, (prep_eq (execDriver c.plan) c.threads hm _).mpr (walkThen_err he)⟩) G.pre.table.1 h2).bind fun st3 h3 ↦ ?_
+  refine (mark_cut G.placed G.pre G.layout (fun mk hm ↦ W.pass (stop := .at y.2.1.pc mk 1) (.at_mark hwf hsy hm hzy) fun _ he ↦
+    .inr ⟨_, hwk, (prep_eq (execDriver c.plan) c.threads hm _).mpr (walkThen_err he)⟩) G.pre.table.1 h2).mono fun v1 ⟨mk, hmk, a1, hv1⟩ ↦
+      .inr ⟨y, mk, hwk, hmk, a1, Eventually.bind hv1 fun st3 h3 ↦ ?_⟩
+  -- from the return of the walk to iteration 1
   rcases h3 with h3 | h3
-  · exact .done _ (.inr (.inr h3))
+  · exact .done _ (.inl (.inr (.inl h3)))
   refine (w2_next G.placed G.pre G.layout h.cont h.contE hcl hwk rfl h3).bind fun st4 h4 ↦ ?_
   rcases h4 with h4 | h4
-  · exact .done _ (.inr (.inl ⟨.inl ⟨h4.1, h4.2.last⟩, h4.2.ready⟩))
+  · exact .done _ (.inl (.inl ⟨.inl ⟨h4.1, h4.2.last⟩, h4.2.ready⟩))
   refine (iter1_curs G h.cont h.contE hcl h4).bind fun st5 h5 ↦ ?_
   rcases h5 with h5 | h5
   swap
-  · exact .done _ (.inr (.inr (.inl h5)))
+  · exact .done _ (.inl (.inr (.inr h5)))
   refine (one_go G h5).bind fun st6 h6 ↦ ?_
   rcases h6 with h6 | h6 | h6
-  · obtain ⟨y1, t1, mk1, _, _, _, _, _, _, _, hO, -, -, hF⟩ := id h6
-    refine (two_walk G h6 (Stp := PassStop c s) fun y' t mk h1 hm h2 ↦ W.pass (stop := .at y'.2.1.pc mk 2)
-      (by cases Walk.det hwk h1; exact .at_mark hwf (hsy.trans_eq (streams_reaches h2.reaches).symm) hm (hzy.reaches h2.reaches)) fun e he ↦ ?_).mono fun _ h ↦
-      h.imp_right .inr
-    cases Walk.det hO.it1.walk1 h1
+  rotate_left
+  · exact .done _ (.inl (.inl ⟨.inr h6.1, h6.2⟩))
+  · exact .done _ (.inl (.inr (.inr h6)))
+  obtain ⟨y1, t1, mk1, _, _, _, _, _, _, _, hO, -, -, hF⟩ := id h6
+  refine (two_cut G h6 (Stp := PassStop c s) fun y' t mk h1 hm h2 ↦ W.pass (stop := .at y'.2.1.pc mk 2)
+    (by cases Walk.det hwk h1; exact .at_mark hwf (hsy.trans_eq (streams_reaches h2.reaches).symm) hm (hzy.reaches h2.reaches)) fun e he ↦ ?_).mono fun v2 ⟨y2, t, mk2, b1, b2, b3, a2, hv2⟩ ↦ ?_
+  · cases Walk.det hO.it1.walk1 h1
     obtain rfl : mk1 = mk := Option.some.inj (hO.it1.mark.symm.trans hm)
     cases Walk.det hO.it1.walk2 h2
     exact .inr ⟨_, h1, (prep_eq (execDriver c.plan) c.threads hm _).mpr
       (walkThen_ok h2 (kAt1_go (Nat.not_lt.mpr hF.small) (walkThen_err he)))⟩
-  · exact .done _ (.inr (.inl ⟨.inr h6.1, h6.2⟩))
-  · exact .done _ (.inr (.inr (.inl h6)))
+  cases Walk.det hwk b1
+  obtain rfl : mk = mk2 := Option.some.inj (hmk.symm.trans b2)
+  refine .inr ⟨t, b3, a2, Eventually.bind hv2 fun st7 h7 ↦ ?_⟩
+  -- from the return of the walk to iteration 2
+  rcases h7 with h7 | h7
+  swap
+  · exact .done _ (.inl (.inr (.inl h7)))
+  refine (two_any_walked G J.reserve hsh h7).bind fun st8 h8 ↦ ?_
+  rcases h8 with ⟨X, σ2, g2, rfl, hw1, hw2, h8⟩ | h8 | h8 | h8
+  · refine (Pred.predict_step G.placed G.pre G.layout G.free J.push J.inv h8).bind fun st9 h9 ↦ ?_
+    rcases h9 with ⟨p, own, σ3, h9⟩ | ⟨hq, σ3, h9⟩ | h9
+    · have e1 := h9.walk
+      cases Walk.det hwk e1
+      obtain rfl : mk = X.ms := Option.some.inj (hmk.symm.trans h8.model.mark)
+      cases Walk.det b3 hw1
+      have hms : p.stream = X.ms := by
+        have h := h9.mark
+        rw [h9.pc] at h
+        exact Option.some.inj (h.symm.trans hmk)
+      have h := A2.checks_cut G J.counts hz (Stp := PassStop c X.s) (fun k w _ h5 hr hin ↦ W.pass (stop := p.stop k) hin fun e he ↦ .inr ⟨_, h9.walk, hr.err h5 he⟩) h9
+      rw [h9.pc, hms] at h
+      exact h.mono fun _ ⟨a3, h3⟩ ↦ .inr ⟨X.u, hw2, a3, h3⟩
+    · exact .done _ (.inl (.inl ⟨.inr ⟨_, _, _, _, _, _, h8.model.walk, hq, h9⟩, .of_exit h8.model.walk hq⟩))
+    · exact .done _ (.inl (.inr (.inr h9)))
+  · exact .done _ (.inl (.inl ⟨.inl ⟨h8.1, h8.2.last⟩, h8.2.ready⟩))
+  · exact .done _ (.inl (.inl ⟨.inr h8.1, h8.2⟩))
+  · exact .done _ (.inl (.inr (.inr h8)))
 
 /-- **Any pass from the loop's head** (44) to the dispatch (1873), or to its end. `hsh`: the streams are short (`ShortBy.short`). -/
 theorem pass_any (J : JoinLib c) (W : WalkFails c) (hz : SizesBy s) (hsh : Short c s) (h : Face44 c s st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Face1873 c s st' ∨ A2.Leaves c s st' ∨ PassStop c s st') st := by
-  have G := J.lib
-  obtain ⟨es', bl, σ, tb, h⟩ := h
-  refine (head_any G W hz h).bind fun st1 h1 ↦ ?_
-  rcases h1 with h1 | h1
-  swap
-  · exact .done _ (.inr h1)
-  refine (two_any G J.reserve hsh h1).bind fun st2 h2 ↦ ?_
-  rcases h2 with ⟨X, σ2, g2, rfl, h2⟩ | h2 | h2 | h2
-  · refine (Pred.predict_step G.placed G.pre G.layout G.free J.push J.inv h2).bind fun st3 h3 ↦ ?_
-    rcases h3 with ⟨p, own, σ3, h3⟩ | ⟨hq, σ3, h3⟩ | h3
-    · refine (A2.checks_any G J.counts hz (Stp := PassStop c X.s) (fun k w _ h5 hr hin ↦ W.pass (stop := p.stop k) hin fun e he ↦
-        .inr ⟨_, h3.walk, hr.err h5 he⟩) h3).mono fun st4 h4 ↦ ?_
-      rcases h4 with h4 | h4 | h4 | h4
-      · exact .inl h4
-      · exact .inr (.inl h4)
-      · exact .inr (.inr h4)
-      · exact .inr (.inr (.inl h4))
-    · exact .done _ (.inr (.inl ⟨.inr ⟨_, _, _, _, _, _, h2.model.walk, hq, h3⟩, .of_exit h2.model.walk hq⟩))
-    · exact .done _ (.inr (.inr (.inl h3)))
-  · exact .done _ (.inr (.inl ⟨.inl ⟨h2.1, h2.2.last⟩, h2.2.ready⟩))
-  · exact .done _ (.inr (.inl ⟨.inr h2.1, h2.2⟩))
-  · exact .done _ (.inr (.inr (.inl h2)))
+    Eventually (step1 Host.exe) (fun st' ↦ Face1873 c s st' ∨ A2.Leaves c s st' ∨ PassStop c s st') st :=
+  (pass_walks J W hz hsh h).bind fun _ h ↦ h.2.bind fun _ h ↦ Or.elim h (fun h ↦ .done _ (.inr (h.imp_right fun h ↦ h.elim id .inl))) fun ⟨_, _, _, _, _, h⟩ ↦
+    h.all.mono fun _ h ↦ h.symm.imp_right fun h ↦ h.imp_right fun h ↦ h.elim id .inl
 
 /-- **A pass that dispatches**, from the loop's head (44) to the dispatch (1873), or to a failed allocation. `hw`, `hp`: the model's pass has its dispatch of `p`; then the
 other ends of a pass (`A2.Leaves`) and an error do not occur, and the machine's prediction is the model's. -/
@@ -165,7 +187,7 @@ theorem turns_serial {G : Ctx → Prop} {I : WalkState GPow → Prop} {Stop : Ma
 
 end
 
-#guard_axioms head_any
+#guard_axioms pass_walks
 #guard_axioms pass_any
 #guard_axioms pass_ready
 #guard_axioms turns_serial

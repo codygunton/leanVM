@@ -28,7 +28,7 @@ open ProverAsm.Layout.TableFill (Call ColdFill ColdPost FillPost)
 open ProverAsm.Layout.X64.Build.T ProverAsm.Layout.X64.Build.S3 ProverAsm.Layout.X64.Build.Disp
     ProverAsm.Layout.X64.Build.Back
 open ProverX64V3Clmul.Prove.CpuProveExecution (code)
-open ProverX64V3Clmul.DispKit (Runs Can)
+open ProverX64V3Clmul.DispKit (Runs Can LegRead namedLeg firstLeg leg_first)
 open LeanVM.Prover LeanVM.Semantics LeanVM.Extraction LeanVM
 open scoped List
 
@@ -50,12 +50,16 @@ def ColdDone [Host] (rt : Runtime) (Sf Si : Nat) (cell tb : BitVec 64) (off ret 
       TableFill.Entry ⟨rt, Sf, σ, 1, p, wp, cell, tb, sc, kindOf t, x, c.data, some n⟩ ∧ ColdFill ⟨rt, Sf, σ, 1, p, wp, cell, tb, sc, kindOf t, x, c.data, some n⟩ n ∧
       r.pc = retOf c.data ∧ rspOf r.data = rspOf c.data + 8#64 ∧ ColdPost ⟨rt, Sf, σ, 1, p, wp, cell, tb, sc, kindOf t, x, c.data, some n⟩ n Si (Disp.PlAt tb off) r.data
 
-/-- **The fills of `k` tables from table `t` on, in their order on the path `L` after the states `C`**: the call `c` of a table's fill (`Call`), its return `r` (`Done`), then the next table's.
+/-- **The fills of `k` tables from table `t` on, in their order after the states `C`**, each as `F` reads a next state: the call `c` of a table's fill (`Call`), its return `r` (`Done`), then the next table's.
 After the last return, `P` of the states so far. Or a stop (`Stp`) in the place of a call or of a return; then nothing is said of what comes after it. -/
-def FillsTo (L : List MachineState) (Call : Nat → MachineState → Prop) (Done : Nat → MachineState → MachineState → Prop) (Stp : MachineState → Prop) (P : List MachineState → Prop) :
+def FillsToOf (F : LegRead) (L : List MachineState) (Call : Nat → MachineState → Prop) (Done : Nat → MachineState → MachineState → Prop) (Stp : MachineState → Prop) (P : List MachineState → Prop) :
     Nat → Nat → List MachineState → Prop
   | 0, _, C => P C
-  | k + 1, t, C => ∃ c, C ++ [c] <+ L ∧ (Stp c ∨ Call t c ∧ ∃ r, C ++ [c] ++ [r] <+ L ∧ (Stp r ∨ Done t c r ∧ FillsTo L Call Done Stp P k (t + 1) (C ++ [c] ++ [r])))
+  | k + 1, t, C => ∃ c, F L Stp C c ∧ (Stp c ∨ Call t c ∧ ∃ r, F L Stp (C ++ [c]) r ∧ (Stp r ∨ Done t c r ∧ FillsToOf F L Call Done Stp P k (t + 1) (C ++ [c] ++ [r])))
+
+/-- **`FillsToOf` where each state is only named on the path `L`.** -/
+def FillsTo (L : List MachineState) (Call : Nat → MachineState → Prop) (Done : Nat → MachineState → MachineState → Prop) (Stp : MachineState → Prop) (P : List MachineState → Prop) :
+    Nat → Nat → List MachineState → Prop := FillsToOf namedLeg L Call Done Stp P
 
 end
 
@@ -68,12 +72,17 @@ variable {L : List MachineState} {Call Call' : Nat → MachineState → Prop} {D
 theorem FillsTo.anti (hP : ∀ {C D}, D <+ C → P C → P D) : ∀ {k t : Nat} {C D : List MachineState}, D <+ C → FillsTo L Call Done Stp P k t C → FillsTo L Call Done Stp P k t D
   | 0, _, _, _, hd, h => hP hd h
   | _ + 1, _, _, _, hd, ⟨c, h1, h2⟩ => ⟨c, (hd.append (.refl _)).trans h1, h2.imp_right fun ⟨h3, r, h4, h5⟩ ↦
-      ⟨h3, r, ((hd.append (.refl _)).append (.refl _)).trans h4, h5.imp_right fun ⟨h6, h7⟩ ↦ ⟨h6, h7.anti hP ((hd.append (.refl _)).append (.refl _))⟩⟩⟩
+      ⟨h3, r, ((hd.append (.refl _)).append (.refl _)).trans h4, h5.imp_right fun ⟨h6, h7⟩ ↦ ⟨h6, FillsTo.anti hP ((hd.append (.refl _)).append (.refl _)) h7⟩⟩⟩
 
 theorem FillsTo.map (h1 : ∀ t c, Call t c → Call' t c) (h2 : ∀ t c r, Done t c r → Done' t c r) (h3 : ∀ s, Stp s → Stp' s) (h4 : ∀ C, P C → P' C) :
     ∀ {k t : Nat} {C : List MachineState}, FillsTo L Call Done Stp P k t C → FillsTo L Call' Done' Stp' P' k t C
   | 0, _, _, h => h4 _ h
-  | _ + 1, _, _, ⟨c, k1, k2⟩ => ⟨c, k1, k2.imp (h3 c) fun ⟨k3, r, k4, k5⟩ ↦ ⟨h1 _ c k3, r, k4, k5.imp (h3 r) fun ⟨k6, k7⟩ ↦ ⟨h2 _ c r k6, k7.map h1 h2 h3 h4⟩⟩⟩
+  | _ + 1, _, _, ⟨c, k1, k2⟩ => ⟨c, k1, k2.imp (h3 c) fun ⟨k3, r, k4, k5⟩ ↦ ⟨h1 _ c k3, r, k4, k5.imp (h3 r) fun ⟨k6, k7⟩ ↦ ⟨h2 _ c r k6, FillsTo.map h1 h2 h3 h4 k7⟩⟩⟩
+
+/-- **The same with each leg up to its first stop.** -/
+theorem FillsTo.first (hP : ∀ C, P C → P' C) : ∀ {k t : Nat} {C : List MachineState}, FillsTo L Call Done Stp P k t C → FillsToOf firstLeg L Call Done Stp P' k t C
+  | 0, _, _, h => hP _ h
+  | _ + 1, _, _, h => leg_first h fun _ ⟨h1, h2⟩ ↦ ⟨h1, leg_first h2 fun _ ⟨h3, h4⟩ ↦ ⟨h3, FillsTo.first hP h4⟩⟩
 
 end
 
