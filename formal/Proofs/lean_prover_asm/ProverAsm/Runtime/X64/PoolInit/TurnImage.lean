@@ -22,9 +22,9 @@ open ProverX64V3Clmul.Pool.ParallelPoolClosure02
 contract has its own producer; `ids` is open; `cxa` is a named option: the C library has `__cxa_thread_atexit_impl`. -/
 structure TurnCallees [Host] (rt : Runtime) (Sc k : Nat) (A : Attrs) (E : MachineState → Prop) : Prop where
   placed : NativeRustcX64.Placed code k
-  ids : IdExhaustedStops E
+  ids : IdExhaustedAt k E
   alloc : ∀ st, AllocStop st → E st
-  sites : ∀ j ∈ [646, 657, 694], RefusalSite k E j
+  sites : ∀ j ∈ [646, 657, 694], RefusalSiteBy k E j
   stack : 16 ≤ Sc
   format : NameFormatSpec rt Sc
   getenv : Getenv0UnsetSpec rt Sc minStackKey
