@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Contract.Prove.ReadyStart
 public import ProverAsm.Contract.Prove.StartStaticsAt
+public import ProverAsm.Contract.Prove.HoldExtra
 public meta import ProverX64V3Clmul.Shim.Main
 import ProverX64V3Clmul.Shim.ProgramNew.Valid.Facts
 import ProverAsm.Heavy
@@ -25,7 +26,7 @@ entry on. The entry's walk is done in two parts:
    published.
 
 **`prove_to_cpu_prove_k`**: `cpu::prove`'s entry with `SharedCall`, for the same reference as before (Prove's entry),
-and `TABLES` built.
+and `TABLES` built. **`prove_to_cpu_prove_kept`** says it also of more bytes of the program, which the call keeps.
 
 **Open premises.** `StartSpecK`, the contract of `start`, whose proof is a package of its own. For the actual caller of
 Prove: `StackOffLive`, the stack off the live blocks; `hkeys`, that the ready state's memory has no byte of `KEYS`;
@@ -817,19 +818,10 @@ theorem tables_written [Kraken.Labels] {i : Nat} (hi : i < 56) :
     InRegions (startWrites tb) (addrOf gPowTablesLabel + BitVec.ofNat 64 i) :=
   ⟨_, List.mem_cons_self, inRange_offset hi⟩
 
-/-- **From Prove's entry through `start` to `cpu::prove`'s entry**, with `start`'s contract that names its statics. At
-`cpu::prove`'s entry: `CpuProvePreGot`; `SharedCall` for the ready state's memory with `TABLES`' buffers there, also
-those that this call built; and `TABLES` is built. Else the call returns with an error of the input, or an allocation
-fails (`FinalK`).
-
-`he` to `hcall` are the legal call's: `EntryHyp`; the loaded image; the hole; the ready state that the process or an
-earlier call left; its memory `M`, safe and data memory, with `TABLE`, built or not (`ReadyCall`). `hcall`: the shared
-memory and its blocks are off the call's objects. `hstart`: `start`'s contract. `hpath`: std's path error is not at the
-address `0`. `hkeys`, `hRm`: the ready state's memory has no byte of `KEYS`, and the input's areas are data
-memory. `hstk`: the call's stack is off the live blocks; so it is at `cpu::prove`'s entry, where the arguments are in
-the frame (`AtSlots`), the program apart from the other objects (`ProgramApart`). -/
-theorem prove_to_cpu_prove_k {Trace Block : Type} {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)}
+/-- **`prove_to_cpu_prove_k`, for more bytes `X` of the program**: they are at `cpu::prove`'s call as at Prove's entry (`ExtraKept`). `hX` is a fact of Prove's entry. -/
+theorem prove_to_cpu_prove_kept {Trace Block : Type} {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)}
     {cell : BitVec 64} {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} (he : EntryHyp b x R)
+    {X : BitVec 64 → Prop} (hX : ExtraAt X tb b.σ₀ (frameSize + b.S) 1 R b.buf b.cap b.m0)
     (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hh : HoleUnmapped b.m0.dmem)
     (hr : ReadyCall b.σ₀ tb cell off M t b.m0.dmem) (hs : MemSafe proveImageAll b.σ₀ M)
     (hm : ∀ p, M p → (b.m0.dmem.get? p).isSome)
@@ -845,7 +837,7 @@ theorem prove_to_cpu_prove_k {Trace Block : Type} {PR : ProgramRepr} {C : Callee
       ∃ σ program bl, StartProgram x program ∧ CpuProvePreGot PR b.rt b.S σ x program bl x.rho st.data ∧
         SharedCall PR tb cell off b.σ₀ b.m0 (sharedMem tb (withTables M st.data.dmem) t) b.S σ program bl st.data ∧
         ProverAsm.Runtime.WordAt st.data.dmem (addrOf gPowTablesLabel + 48#64) 4 0 ∧ OffFrame b σ.live ∧
-        AtSlots b st.data ∧ ProgramApart bl st.data) ∨ FinalK C b tb x st)
+        AtSlots b st.data ∧ ProgramApart bl st.data ∧ ExtraKept X b.m0.dmem b.S σ st.data) ∨ FinalK C b tb x st)
       ⟨b.m0, Host.addrOf b.k⟩ := by
   have he' := he.toEntryBase
   have hla := he.rt.2.2.1
@@ -969,7 +961,11 @@ theorem prove_to_cpu_prove_k {Trace Block : Type} {PR : ProgramRepr} {C : Callee
   -- the walk from the restarted entry
   have hh1 := (Z.hole he' hh).2
   have hV := readyVocab_entry himg1 hr1 hs1 hm1 S.apart he1.got hcw
-  have K : HoldEntry (b.restart d (σ'.without L)) _ R := sharedHold_entry himg1 hV hh1 he1 S.apart hR hcall1
+  have K0 : HoldEntry (b.restart d (σ'.without L)) _ R := sharedHold_entry himg1 hV hh1 he1 S.apart hR hcall1
+  obtain ⟨hX1, hXs⟩ := hX.restart S
+  have hX1 : ExtraAt X tb (b.restart d (σ'.without L)).σ₀ (frameSize + (b.restart d (σ'.without L)).S) 1 R (b.restart d (σ'.without L)).buf (b.restart d (σ'.without L)).cap
+      (b.restart d (σ'.without L)).m0 := hX1
+  have K := hX1.entry he1 hh1 K0
   have hoff : OffFrame b σ'.live := fun c hc q hq hs' ↦ by
     by_cases hc0 : c ∈ b.σ₀.live
     · exact Fragment.not_apart (hla.2.2 c hc0).2.1 (he.noWrap _ objs_stack) hq hs' (hstk c hc0)
@@ -981,6 +977,7 @@ theorem prove_to_cpu_prove_k {Trace Block : Type} {PR : ProgramRepr} {C : Callee
   rcases h with ⟨⟨hpc, σ, program, bl, h1, h2, hoff', hsl, hpa⟩, h0⟩ | h
   swap
   · exact .inr (Z.final he' hla h)
+  obtain ⟨h2, hXk⟩ := hX1.call hh1 K0 h2
   have hSC := sharedCall_of_held himg1 hV hh1 (fun q hq ↦ shared_fixed himg1 hs1 hr1.table hq) h2
     fun _ hq ↦ Ctx.OffStack.call he' hoff' hsl.rsp hsl.res hsl.prog hsl.pub hq
   -- `TABLES` at the call
@@ -1002,7 +999,8 @@ theorem prove_to_cpu_prove_k {Trace Block : Type} {PR : ProgramRepr} {C : Callee
     funext q
     unfold withTables
     rw [gPowBlocks_same hTs]
-  refine .inl ⟨hpc, σ, program, bl, h1, h2.1, ?_, ?_, hoff', ⟨hsl.rsp, hsl.res, hsl.prog, hsl.pub⟩, hpa⟩
+  refine .inl ⟨hpc, σ, program, bl, h1, h2.1, ?_, ?_, hoff', ⟨hsl.rsp, hsl.res, hsl.prog, hsl.pub⟩, hpa,
+    { hXk with same := fun q hq ↦ (hXk.same q hq).trans (hXs q hq) }⟩
   · rw [hM']
     exact { hSC with shared := ⟨ready_since hSC.shared.1 ht, hSC.shared.2⟩ }
   · refine hw0.of_agree fun i hi ↦ ?_
@@ -1014,11 +1012,45 @@ theorem prove_to_cpu_prove_k {Trace Block : Type} {PR : ProgramRepr} {C : Callee
     rw [e]
     exact (hTs _ (by omega)).trans (hT56 _ (by omega))
 
+/-- **From Prove's entry through `start` to `cpu::prove`'s entry**, with `start`'s contract that names its statics. At
+`cpu::prove`'s entry: `CpuProvePreGot`; `SharedCall` for the ready state's memory with `TABLES`' buffers there, also
+those that this call built; and `TABLES` is built. Else the call returns with an error of the input, or an allocation
+fails (`FinalK`).
+
+`he` to `hcall` are the legal call's: `EntryHyp`; the loaded image; the hole; the ready state that the process or an
+earlier call left; its memory `M`, safe and data memory, with `TABLE`, built or not (`ReadyCall`). `hcall`: the shared
+memory and its blocks are off the call's objects. `hstart`: `start`'s contract. `hpath`: std's path error is not at the
+address `0`. `hkeys`, `hRm`: the ready state's memory has no byte of `KEYS`, and the input's areas are data
+memory. `hstk`: the call's stack is off the live blocks; so it is at `cpu::prove`'s entry, where the arguments are in
+the frame (`AtSlots`), the program apart from the other objects (`ProgramApart`). -/
+theorem prove_to_cpu_prove_k {Trace Block : Type} {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)}
+    {cell : BitVec 64} {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} (he : EntryHyp b x R)
+    (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hh : HoleUnmapped b.m0.dmem)
+    (hr : ReadyCall b.σ₀ tb cell off M t b.m0.dmem) (hs : MemSafe proveImageAll b.σ₀ M)
+    (hm : ∀ p, M p → (b.m0.dmem.get? p).isSome)
+    (hcw : cell = tb + addrOf workerIdDtpoffLabel) (hR : ∀ p, R p → ¬ InHole p)
+    (hcall : ∀ q, HeldMem b.σ₀ (sharedMem tb M t) q → ¬ CallByte (frameSize + b.S) 1 R b.buf b.cap b.m0 q)
+    (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
+    (hstart : StartSpecK PR b.rt b.S (InRegions (startWrites tb)) tb)
+    (hpath : addrOf hrkPathError ≠ 0)
+    (hkeys : ∀ p, M p → ¬ InRange (keysCell tb) 24 p) (hRm : ∀ p, R p → (b.m0.dmem.get? p).isSome)
+    (hstk : StackOffLive b.σ₀ (b.base - BitVec.ofNat 64 b.S) (b.S + frameSize + 8)) (hfree : FreeSpec b.rt b.S)
+    (hdrop : ProgramDropSpec PR b.rt b.S) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Kraken.label! cpuProveLabel ∧
+      ∃ σ program bl, StartProgram x program ∧ CpuProvePreGot PR b.rt b.S σ x program bl x.rho st.data ∧
+        SharedCall PR tb cell off b.σ₀ b.m0 (sharedMem tb (withTables M st.data.dmem) t) b.S σ program bl st.data ∧
+        ProverAsm.Runtime.WordAt st.data.dmem (addrOf gPowTablesLabel + 48#64) 4 0 ∧ OffFrame b σ.live ∧
+        AtSlots b st.data ∧ ProgramApart bl st.data) ∨ FinalK C b tb x st)
+      ⟨b.m0, Host.addrOf b.k⟩ :=
+  (prove_to_cpu_prove_kept he .none himg hh hr hs hm hcw hR hcall hp hstart hpath hkeys hRm hstk hfree hdrop).mono fun _ h ↦
+    h.imp_left fun ⟨h0, σ, program, bl, h1, h2, h3, h4, h5, h6, h7, _⟩ ↦ ⟨h0, σ, program, bl, h1, h2, h3, h4, h5, h6, h7⟩
+
 end
 
 end
 
 #guard_axioms entry_started
+#guard_axioms prove_to_cpu_prove_kept
 #guard_axioms prove_to_cpu_prove_k
 
 end ProverAsm.Contract.Prove
