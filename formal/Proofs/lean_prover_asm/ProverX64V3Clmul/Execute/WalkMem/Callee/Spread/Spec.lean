@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.WalkMem.CalleesBare
 public import ProverX64V3Clmul.Runtime.FailStop
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.PagesBound
 public import ProverX64V3Clmul.Runtime.AllocAbort
@@ -33,11 +34,11 @@ open ProverAsm.Model.Hints (GPow)
 
 variable [Host]
 
-/-- **`Mem::spread`** (`MemSpreadSpec`), the table of `g`'s powers kept by a failed call too. -/
+/-- **`Mem::spread`** (`MemSpreadSpec`), the table of `g`'s powers kept by a failed call too. Such a call may stop at a capacity overflow only for a program with names. -/
 def MemSpreadKeepSpec (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ hm (x : Mem GPow) tb (v : LeanVM.Parameters.E), SpecOrFail (Kraken.label! memSpreadLabel)
     (fun m ↦ MemCallPre rt S σ (reg m .rsi) hm x tb m ∧ ErrArgs σ S (reg m .rsi) hm x tb v m)
-    (fun m ↦ ∃ e, x.spread (u32Arg m .rdx) v = .error e)
+    (fun m ↦ (∃ e, x.spread (u32Arg m .rdx) v = .error e) ∧ ¬ Bare m.dmem (reg m .rsi))
     (fun m m' ↦ match x.spread (u32Arg m .rdx) v with
       | .ok x' => MemCallPost rt S σ (reg m .rsi) hm x tb x' (InRange (reg m .rdi) errBytes) []
           (fun _ m' ↦ WordAt m'.dmem (reg m .rdi) 8 (2 ^ 64 - 1)) m m'
@@ -58,7 +59,7 @@ def Post (c : SCtx) (r : Except Fault (Mem GPow)) (st : MachineState) : Prop :=
     | .error _ => ∃ x' eb, x'.g = c.x0.g ∧ MemCallPost c.rt c.T c.σ0 c.ma c.hm0 c.x0 c.tb0 x'
         (InRange c.out errBytes) eb (fun hm' m' ↦ ∃ f pc, NewErrAt m'.dmem c.out f pc eb ∧
           WordAt c.m0.dmem (c.ma + 764#64) 4 pc ∧ (∀ i < 4, f i = some 0) ∧
-          ∀ b ∈ eb, b ∉ hm'.blocks x') c.m0 st.data) ∨ FailStop (∃ e, r = .error e) st
+          ∀ b ∈ eb, b ∉ hm'.blocks x') c.m0 st.data) ∨ FailStop ((∃ e, r = .error e) ∧ ¬ Bare c.m0.dmem c.ma) st
 
 /-- **The entry**: from `Mem::spread`'s first directive, the pop with the stack `[c]`, or a stop. -/
 def Entry (c : SCtx) (k : Nat) : Prop :=
@@ -87,7 +88,7 @@ variable [Host] {k : Nat}
 /-- **`MemSpreadSpec`** from the stronger contract. -/
 theorem MemSpreadKeepSpec.spread {rt : Runtime} {S : Nat} (h : MemSpreadKeepSpec rt S) : MemSpreadSpec rt S := by
   intro σ hm x tb v m hpre
-  refine (h σ hm x tb v m hpre).mono fun st hst ↦ hst.imp_left fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, ?_⟩
+  refine (h σ hm x tb v m hpre).mono fun st hst ↦ hst.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, ?_⟩) (·.imp And.left)
   cases he : x.spread (u32Arg m .rdx) v with
   | ok x' => simp only [he] at h3 ⊢; exact h3
   | error e =>

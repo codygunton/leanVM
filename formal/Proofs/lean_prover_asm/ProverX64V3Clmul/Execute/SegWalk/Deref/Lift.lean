@@ -207,7 +207,7 @@ theorem exits_ok (hR : ρ.Ok) (hpl : Placed code k) : ∀ e ∈ errExits, ExitOk
 stack, the program's length law: `OpPost`. -/
 theorem deref_post (hR : ρ.Ok) (hF : ρ.Full) (hpl : Placed code k) {o1 o2 o3 : Nat} {mode : DerefMode}
     (hC : Callees ρ c.rt c.hS) (PL : Jump.PlanLenLaw c.K c.LK)
-    (P : Loop.OpPre c s (.deref o1 o2 o3 mode) m) (M : OpModel s) (hI : LoopIn ρ c s m) :
+    (P : Loop.OpPre c s (.deref o1 o2 o3 mode) m) (M : OpModel s) (hI : LoopIn ρ c s m) (hroom : Room ρ s.mem 6 64) :
     Eventually ρ.tr (OpPost ρ c k s (.deref o1 o2 o3 mode) m)
       ⟨m, Host.addrOf (k + 4602)⟩ := by
   have h := P.on
@@ -230,8 +230,8 @@ theorem deref_post (hR : ρ.Ok) (hF : ρ.Full) (hpl : Placed code k) {o1 o2 o3 :
     unfold ProverAsm.Model.Hints.maxIndex at hle
     omega
   have hS : Spec ρ k (c.opc s m) c.plan s.ks s.r o1 o2 o3 mode :=
-    deref_spec hR hF hpl (hI.octx _ _) hI.cache hC.errNew hC.bumps hC.find hC.cacheInsert hC.event hC.spread hC.link
-      (P.toOp M) hfr hD M.fit hpc2 hrows M.cnt_lt rfl rfl
+    deref_spec hR hF hpl (hI.octx hroom _ _) hI.cache hC.errNew hC.bumps hC.find hC.cacheInsert hC.event hC.spread hC.link
+      (P.toOp M) hfr hD M.fit hpc2 hrows M.cnt_lt rfl rfl hroom
   refine hS.bindR fun st hst ↦
     op_post (fw := fw (c.opc s m)) (exits := errExits) (sc := []) hR hI P
       (fun p hw hk ↦ frameW_free (by decide) hnw hw hk) (by decide) (exits_ok hR hpl) (by decide) ?_
@@ -248,7 +248,7 @@ contracts (`Callees`) on the callees' stack below the walk's frame and its retur
 program's length law (`Jump.PlanLenLaw`). -/
 theorem deref_ok (hR : ρ.Ok) (hF : ρ.Full) {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat}
     (hC : Callees ρ rt (S - (walkFrame + 8))) (PL : Jump.PlanLenLaw K LK) : OpOk ρ K LK rt S 3 := by
-  intro k hpl c s op m hIs htag P M hI
+  intro k hpl c s op m hIs htag P M hI hroom _
   obtain ⟨hK, hLK, hrt, hS⟩ := hIs
   have hC' : Callees ρ c.rt c.hS := by
     subst hrt hS
@@ -260,7 +260,7 @@ theorem deref_ok (hR : ρ.Ok) (hF : ρ.Full) {K : WalkKit GPow} {LK : LoopKit} {
     cases op with
     | deref o1 o2 o3 mode => exact ⟨o1, o2, o3, mode, rfl⟩
     | _ => simp only [opTag] at htag; omega
-  exact deref_post hR hF hpl hC' PL' P M hI
+  exact deref_post hR hF hpl hC' PL' P M hI hroom
 
 end
 

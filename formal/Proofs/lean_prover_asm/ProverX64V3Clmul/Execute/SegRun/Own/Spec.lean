@@ -26,7 +26,7 @@ theorem own_specE (hp : Placed code k) {A : Type} (hR : ρ.Ok) {S : Nat} (hS : �
   intro σ p hc hd m0 ⟨hpre, hin⟩
   let c : Call A := ⟨ρ.rt, S, σ, p, hc, hd, m0⟩
   have he : Entry c := hpre
-  have hρ : On ρ c := ⟨hR.withStp fun _ h ↦ .inr h, fun st h ↦ hR.stop st h.1, rfl, hS, hin.stk, hin.out, hin.pred, hin.curs, hin.dcur, hin.low, hin.thaw⟩
+  have hρ : On ρ c := ⟨hR.withStp fun _ h ↦ .inr h, fun st h ↦ hR.stop st h.1 h.2, rfl, hS, hin.stk, hin.out, hin.pred, hin.curs, hin.dcur, hin.low, hin.thaw⟩
   exact own_run hp he hρ
 
 end

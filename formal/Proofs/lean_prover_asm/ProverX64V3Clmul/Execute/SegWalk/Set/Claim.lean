@@ -30,7 +30,7 @@ theorem claim [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W : BitVec 64 
     (hrows : c.s.seg.rows 2 < 2 ^ 32) (hcnt : c.cnt < 2 ^ 32)
     {bs : List (BitVec 64 × Nat)} {st : MachineState} (hs : Sim S tb R W (fun _ ↦ False) m ⟨c.m0, Host.addrOf (k + 4650)⟩ st (bs ++ H)) {stop : MachineState → Prop} :
     ∃ j, AllocGo rt S tb (fun q ↦ R q ∨ InWords H q) W m (fun _ _ ↦ True) stop (Stands S tb R W (fun _ ↦ False) H m (Done (claimCfgX rt S tb R W (fun _ ↦ False) H m) k c o v)) j bs st :=
-  ghost_alloc (set_spec hp (claim_ok hh) claim_full hI hC hpre hS hF hfit hpc1 hrows hcnt) bs st hs
+  ghost_alloc (set_spec hp (claim_ok hh) claim_full hI hC hpre (.inl fun _ h ↦ h) hS hF hfit hpc1 hrows hcnt) bs st hs
 
 end
 

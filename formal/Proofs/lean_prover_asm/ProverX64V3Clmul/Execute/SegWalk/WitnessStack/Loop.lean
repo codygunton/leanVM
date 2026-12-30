@@ -275,6 +275,7 @@ theorem iter_head (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
   have HX : HFrame X.d := HFrame.at H hs hA.rsp hA.df (putEachSeg_own j)
   have L : LoopAt X vs.length ptr j := loopAt_of Q H V hj hA hs
   have hpX : On ρ k X.d := hp.at hf hs (putEachSeg_ranges j)
+    (hp.hin.room.uses (n := 1) (r := 1) (j := 0) (putEachSeg_uses c.s _ (by have := V.bLt; omega)))
   have hst : st = ⟨st.data, Host.addrOf (k + Q.i)⟩ := by rw [← hA.pc]
   have hN := frame_num (X := X) HX
   rw [hst]

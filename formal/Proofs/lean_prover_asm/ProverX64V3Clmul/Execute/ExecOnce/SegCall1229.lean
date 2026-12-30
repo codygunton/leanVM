@@ -57,6 +57,8 @@ structure EntrySeg [Host] (c : Call) (cp : Compiled) (wit : List (String × List
   witSrc : WitSrc wb c.m0.dmem wit (witWe c)
   hints : HintsAt c c.m0.dmem cp lq
   prog : ProgSrc c c.m0.dmem cp ops
+  /-- The names of the plan's streams are short (`streamNames_lt`). -/
+  names : ∀ n ∈ (planNew cp wit).2.toList, n.utf8ByteSize < 2 ^ 32
 
 /-- **What `Plan::new`'s dispatch leaves**, its ghosts `g0`: the index table, in a block of the others `E'`, and the
 ghosts of the main frame, the instructions, the lists' buffer, number and capacity. -/
@@ -196,7 +198,10 @@ theorem segRunPre_at (hS : EntrySeg c cp wit wb hk lq ops) (hDs : DispSeg cp mf 
     a5.g66 a5.g70 (by omega) (fun b hb ↦ List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ hb)))
     (by rw [gh 32 (by decide)]; exact hDs.tab _ hG) (by rw [gh 32 (by decide)]; exact hDs.blk) hS.hints hS.prog hs0 hwf
     hins h0 h32 (by omega)
-  exact segRunPre_1229 hSS he hS.live hS.ro hS.image hS.loop hD hS.reads hS.lanes hv hS.vecForm a8 a1 a2 a4 hS.witOf hM
+  have hmo : modelAt (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp).T = planFold cp wit :=
+    modelAt_plan rfl rfl
+  exact segRunPre_1229 hSS he hS.live hS.ro hS.image hS.loop hD hS.reads hS.lanes hv hS.vecForm a8 a1 a2
+    (fun n hn ↦ hS.names n (by rw [hmo] at hn; exact hn)) a4 hS.witOf hM
     hA hDs.g30 hDs.g31 hmf (by omega) hu hd hrt hR
     (entries_call hS.witOf a2 hmem.1.2 hS.witSrc hsw) hPI hV
 

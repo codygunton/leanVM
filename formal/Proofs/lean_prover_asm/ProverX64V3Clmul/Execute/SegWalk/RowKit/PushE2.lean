@@ -179,9 +179,9 @@ theorem mret_pushed (P : r.Loc) (hTr : r.T = T) (W : DW T)
       by omega, hTa'.outer, hTa'.chunks, hcnt ▸ hTa'.count, hTa'.cap, hTa'.align.1, by rw [h48]; exact h48a⟩, h49⟩
 
 /-- **The chunks' `Vec` full**: the chunks' `grow_one`, to the new chunk's room, or a stop
-entry in it. -/
+entry in it. `hrl`: the table's rows are fewer than `2 ^ 32`, so the new layout is valid. -/
 theorem mret_grow {E : RunCfg} (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (P : r.Loc) (hTr : r.T = T) (W : DW T)
-    (hG : GrowOneE E T.chunksSym 24 8 r.c.rt r.c.S) {st1 : MachineState}
+    (hG : GrowOneE E T.chunksSym 24 8 r.c.rt r.c.S) (hrl : r.nR < 2 ^ 32) {st1 : MachineState}
     (hA : r.At k (mretCut T) r.qMret g st)
     (hm : Match ((mretCut T).envAt k g st.data) W.mret2 st1.data)
     (hc : CondsOk ((mretCut T).envAt k g st.data) [(fullC T, false), (nullC, false)])
@@ -228,6 +228,13 @@ theorem mret_grow {E : RunCfg} (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (P :
   rw [fullC_eval hlen hcap (by have := r.xT.outer.cap.isLt; change r.L < _; omega)
     r.xT.outer.cap.isLt] at hfc
   have hfull : r.L = r.xT.outer.cap.toNat := by simpa using hfc
+  have hfit : ProverX64V3Clmul.Runtime.GrowFits 24 r.xT.outer := by
+    have hcnt : r.xT.count = r.nR := ((hb.rows P).1.counts r.t r.Tok.ht).trans (by rw [r.sZ_rows])
+    have hL : r.L = (r.nR + chunkRows - 1) / chunkRows := hcnt ▸ hTa.nChunks
+    refine .of_lt (by decide) ?_
+    rw [← hfull, hL]
+    unfold chunkRows
+    omega
   have hrdi1 : reg st1.data .rdi = r.tA := by
     show st1.data.regs.get64 .rdi = _
     rw [hm.regs .rdi _ hrdi]
@@ -292,7 +299,7 @@ theorem mret_grow {E : RunCfg} (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (P :
     (fun _ ⟨y, hy, hin⟩ ↦ ⟨y, H1.mem_live (List.mem_append_left _ hy), hin⟩) h.1.2
   have hgi : GrowIn E σc r.c.S 24 r.xT.outer st1.data := ⟨hI.onStk hr1, fun d q hq ↦
     hR.stk d q (hI.frame q (BaseOk.tA_frame P (inR_mono (n := 16) (m := 32) (by decide) (by rwa [hrdi1] at hq)))), Push.thaw hI P hb H1 hr1 fun q hq ↦
-      hq.imp (fun hq ↦ BaseOk.tA_frame P (inR_mono (n := 16) (m := 32) (by decide) (by rwa [hrdi1] at hq))) fun ⟨y, hy, hin⟩ ↦ ⟨y, List.mem_append_left _ hy, hin⟩⟩
+      hq.imp (fun hq ↦ BaseOk.tA_frame P (inR_mono (n := 16) (m := 32) (by decide) (by rwa [hrdi1] at hq))) fun ⟨y, hy, hin⟩ ↦ ⟨y, List.mem_append_left _ hy, hin⟩, .inr hfit⟩
   refine callRt P (by rw [hrs]; rfl) hA hm hpc rfl hcall hspec ⟨hPc, hgi⟩ (fun m2 hq ↦ ?_) hcov
     W.hb_mretC (by rfl) rfl
     fun st2 hq ↦ ?_

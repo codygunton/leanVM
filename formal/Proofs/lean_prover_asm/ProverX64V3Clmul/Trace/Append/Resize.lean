@@ -310,8 +310,8 @@ theorem fail_stop {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} (hT : 
     rw [hrsp, fb_add8]
   have hpc0 : st.pc = Host.addrOf (k + 0) := hpc.trans (hp.label hT.lFail)
   refine walk_then hp hT.fail hwf.toWFRo ⟨rfl, trivial⟩ hpc0 hm0 ⟨?_, trivial⟩
-  rintro st' ⟨-, -, hpc', -⟩
-  exact .done _ (AllocEnds.alloc ⟨_, by simp [allocFailureEntries], hpc'⟩)
+  rintro st' ⟨hm1, -, hpc', -⟩
+  exact .done _ (AllocEnds.alloc (.of_raw hpc' (Eq.trans_ne (b := 4#64) (hm1.regs .rdi (.lit 4) rfl) (by decide))))
 
 end
 
@@ -1170,7 +1170,7 @@ def RStart (k : Nat) (X : RCtx) (st : MachineState) : Prop :=
 /-- At the reserve's call (`.LBB507_299`): RDI the chunks' `Vec`, RBX the `RowSet`, R12 the table's
 chunks, R15 the chunks to add; the start's memory. -/
 def RRsv (T : Tab) (X : RCtx) (st : MachineState) : Prop :=
-  st.pc = Kraken.label! T.lRsv ∧ X.c0 < chunksOf X.E ∧ reg st.data .rsp = X.F ∧
+  st.pc = Kraken.label! T.lRsv ∧ X.hc0.cap.toNat < chunksOf X.E ∧ reg st.data .rsp = X.F ∧
     st.data.df = false ∧ st.data.dmem = X.d0 ∧ reg st.data .rbx = X.sf ∧
     reg st.data .r12 = BitVec.ofNat 64 X.c0 ∧ reg st.data .r15 = BitVec.ofNat 64 (chunksOf X.E - X.c0) ∧
     reg st.data .rdi = X.hb
@@ -1342,9 +1342,10 @@ theorem rsz_head {k : Nat} (hT : T.RszOk) (hp : Placed T.seg k) {rt : Runtime} {
       (hm'.regs .r13 _ rfl).trans hCs, (hm'.regs .r12 _ rfl).trans htls⟩)))
     rw [e0] at hs; exact hs
   · -- More chunks, no room: the reserve.
-    rintro ⟨d, pc⟩ ⟨hm', ⟨-, hc2, -⟩, hpc'⟩
+    rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, hc2, -⟩, hpc'⟩
+    rw [c_ja] at hc1
     rw [c_or] at hc2
-    simp only [decide_eq_false_iff_not] at hc2
+    simp only [decide_eq_false_iff_not, decide_eq_true_eq] at hc1 hc2
     have hdm : d.dmem = st.data.dmem := hm'.dmem_eq_ro hwf rfl
     refine .done _ (.inr (.inl ⟨hpc', by omega, (hm'.regs .rsp _ rfl).trans (fb_add8 X.F),
       hm'.df.trans hdf, hdm.trans hd0, (hm'.regs .rbx _ rfl).trans hsfv, (hm'.regs .r12 _ rfl).trans hc0v,
@@ -1596,6 +1597,8 @@ theorem rsv_spec {Stp : MachineState → Prop} [AllocEnds Stp] {k k2 : Nat} (hT 
     {st : MachineState} (h : RRsv T X st) :
     Eventually (step1 Host.exe) (fun st' ↦ R72 k rt S m0 K X st' ∨ Stp st') st := by
   obtain ⟨hpc, hlt, hrsp, hdf, hd0, hrbx, hr12, hr15, hrdi⟩ := h
+  have hroom := hlt
+  replace hlt : X.c0 < chunksOf X.E := Nat.lt_of_le_of_lt hi.c0cap hlt
   have hF := hy.frame
   set C := chunksOf X.E with hC
   have hE64 : X.E < 2 ^ 64 := lt_of_wordAt hx.wend
@@ -1681,7 +1684,8 @@ theorem rsv_spec {Stp : MachineState → Prop} [AllocEnds Stp] {k k2 : Nat} (hT 
       exact (hi1.rs.hdrOk q (hdr_of_vec hin)).2.1
     · rw [hrdi1] at hin
       exact hy.gotHdr l hl i hi' (by unfold InRange at *; omega)
-  refine Eventually.bind (hres X.σ0 X.hc0 d1 hpre) fun st2 h2 ↦ ?_
+  refine Eventually.bind (hres X.σ0 X.hc0 d1 hpre (by rw [hrsi1, hrdx1]; omega)
+    (by rw [hrsi1, hrdx1]; unfold chunksOf at hC; omega)) fun st2 h2 ↦ ?_
   rcases h2 with ⟨hpc2, hrsp2, hpost⟩ | hstop
   · obtain ⟨σ', hc', hs2, hdf2, hsv⟩ :=
       AState.of_reserve hi1 hy hfr1 hrsp1 hrdi1 hrsi1 hrdx1 hx hpost
@@ -1769,7 +1773,7 @@ theorem resize_spec {k k1 k2 : Nat} (hT : T.RszOk) (hp : Placed T.seg k) (hp1 : 
     {st : MachineState} (h : RStart k X st) :
     Eventually (step1 Host.exe) (fun st' ↦ ADone k rt S m0 K X st' ∨ RZero k rt S m0 K X st' ∨
       AtStop st') st :=
-  resize_spec_in (Stp := AtStop) hT hp hp1 hp2 hmal hres hy hx hi h
+  resize_spec_in (Stp := AtStop) hT hp hp1 hp2 hmal hres.stop hy hx hi h
 end
 
 end

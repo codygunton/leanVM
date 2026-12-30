@@ -203,7 +203,7 @@ theorem kecCopyAs : CopyAs kecC kecTab kecCuts where
   rem := WalksAs.of_ren kWRem (by refine ⟨?_, ?_, ?_, trivial⟩ <;> leaf_as_ac) rfl
   s1 := WalksAs.of_ren kWS1 (by refine ⟨?_, ?_, ?_, trivial⟩ <;> leaf_as_ac) rfl
   s4 := WalksAs.of_ren kWS4 (by refine ⟨?_, ?_, trivial⟩ <;> leaf_as) rfl
-  fail2 := ⟨_, kWFail2, rfl⟩
+  fail2 := ⟨_, kWFail2, rfl, _, rfl, by decide⟩
   lFail2 := rfl
 
 omit [Host] in
@@ -235,7 +235,7 @@ theorem kecRszAs : RszAs kecTab kecLay where
 
 /-- A chunk's failed allocation ends at a stop. -/
 theorem kecFailStops {Stp : MachineState → Prop} [AllocEnds Stp] {k1 : Nat} (hp : Placed kecTab.fail k1) : FailStops Stp kecTab :=
-  fun h1 h2 h3 h4 ↦ fail_stop (Stp := Stp) kWFail rfl rfl hp h1 h2 h3 h4
+  fun h1 h2 h3 h4 ↦ fail_stop (Stp := Stp) kWFail rfl ⟨_, rfl, by decide⟩ rfl hp h1 h2 h3 h4
 
 /-- **The `KECCAK` table's resize and copy, to its job**, or a stop (`tab_to_jobR` at `kecLay`): from the resize's start
 (`.LBB507_546`), the function placed at `K0`, under `malloc`'s and `do_reserve_and_handle`'s contracts. -/

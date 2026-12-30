@@ -91,7 +91,7 @@ theorem handed_shift (H : OpPre c)
 /-- **`keccak_input`'s `Err`** (10478 to 10485): `{closure#20}` and the error exit, or a stop. -/
 theorem input_err (hpl : KOn ρ k c la) (H : OpPre c) (P : LanesPre c la hk ks)
     (hprog : WordAt c.m0.dmem (c.R + 88#64) 8 c.prog) (hF20 : KeccakFaultE ρ c.rt c.S)
-    (M : Mid c la hk s m) (hS : StepAt c hk s m σ1 h1 tb1) {st : MachineState}
+    (M : Mid c la hk s m) (hS : StepAt c hk s m σ1 h1 tb1) (hrm : Room ρ s 1 1) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 10478)) (A : AfterIn c σ1 m lIn st.data) {ci : Nat}
     (hci : ci < 17) (hcw : WordAt st.data.dmem (c.R + BitVec.ofNat 64 536) 8 ci) :
     Eventually ρ.tr
@@ -100,7 +100,7 @@ theorem input_err (hpl : KOn ρ k c la) (H : OpPre c) (P : LanesPre c la hk ks)
     A.r15 A.hole A.kept
   obtain ⟨hs0, hra, hOn, hF, -, hro, hbl, hap⟩ := hS'
   have hrsp : rspOf st.data = c.R := A.rsp
-  have hU := hpl.at_step H hs0 (fun _ h ↦ h) M'.ranges
+  have hU := hpl.at_step H hs0 (fun _ h ↦ h) M'.ranges hrm
   obtain ⟨hS8, htop, e8⟩ := nums H
   -- `{closure#20}`'s call (`wE`).
   set env := cE.envAt k (gI c.R la 0) st.data with henv
@@ -168,7 +168,8 @@ theorem input_err (hpl : KOn ρ k c la) (H : OpPre c) (P : LanesPre c la hk ks)
       by rw [hrsi4]; exact hsoff, hconsts⟩,
       ⟨hpl.hin.onStk hrsp4, by rw [hrdi4]; exact hpl.frame_range H (by decide) (by decide),
         fun d q hq ↦ (hpl.frame_range H (o := 2240 + 4 * ci) (n := 4) (by omega) (by decide) d q (by rw [← ha]; exact hq)).1,
-        by rw [hrsi4]; exact hU.hin.sites _ fun p hp ↦ hsF4 p hp, hU.hin.errConsts, hU.hin.thaw_off hCP.toSegOn rfl fun _ h ↦ h.elim⟩⟩
+        by rw [hrsi4]; exact hU.hin.sites _ fun p hp ↦ hsF4 p hp, hU.hin.errConsts, hU.hin.thaw_off hCP.toSegOn rfl fun _ h ↦ h.elim,
+        by rw [hrsi4]; exact hU.hin.short _ fun p hp ↦ hsF4 p hp⟩⟩
     (fun st5 hpc5 hrsp5 hQ ↦ ?_) fun st' h ↦ .done _ (.inr h)
   -- Back from `{closure#20}` (10485).
   obtain ⟨hdf5, σ5, eb, f, hrt5, hno5, hnew5, hf8, hls5, hha5, hhk5⟩ := hQ

@@ -14,8 +14,8 @@ public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Frame
 
 - `Under.walk`: a walk from a cut, given the cut's certificate; `Under.frame`, `Under.owns`: the frame's bytes
 - `KOn.later`: `HIn` at a later machine of the handler, from the run on the machine, the rows and `keccak_steps` (`OpStep`) that leads there;
-- `HIn.not_frozen_off`, `HIn.thaw_off`: bytes off the segment's machine are not frozen, and a call that writes only such bytes and the segment's freezes nothing;
-- `HIn.has_off`: a live block off the segment's machine is the run's.
+- `HBytes.not_frozen_off`, `HBytes.thaw_off`: bytes off the segment's machine are not frozen, and a call that writes only such bytes and the segment's freezes nothing;
+- `HBytes.has_off`: a live block off the segment's machine is the run's.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk
@@ -90,13 +90,13 @@ section
 variable [Kraken.Labels] {ρ : RunCfg} {z : HCtx} {σ : RtState} {hd : SegHdrs} {s : SegMem GPow} {tb : Option GPowHdr}
 
 /-- **A byte off the segment's machine is not frozen.** -/
-theorem HIn.not_frozen_off (h : HIn ρ z) {d : DataMem} (H : SegHeld σ d z.sa hd s z.pg z.pgt z.ga z.n z.gh tb) (hg : s.mem.g = z.s.mem.g) {q : BitVec 64}
+theorem HBytes.not_frozen_off (h : HBytes ρ z) {d : DataMem} (H : SegHeld σ d z.sa hd s z.pg z.pgt z.ga z.n z.gh tb) (hg : s.mem.g = z.s.mem.g) {q : BitVec 64}
     (hq : ¬ Foot z.sa hd s z.pg z.pgt z.ga z.n z.gh tb q) : ¬ ρ.Frozen d q := fun hf ↦
   (h.frozen σ d d tb H.table (fun _ _ ↦ rfl) q hf).elim (fun h ↦ hq (.inr (.inl h)))
     fun ⟨y, hy, h⟩ ↦ hq (.inl ⟨y, List.mem_append_right _ (by rw [hg]; exact hy), h⟩)
 
 /-- **A call at the handler's stack that writes, beside the segment's bytes, only bytes `X` off its machine** freezes nothing that it may write. -/
-theorem HIn.thaw_off (h : HIn ρ z) {rt : Runtime} {S : Nat} {m : MachineData} (O : SegOn rt S σ z.sa hd s z.pg z.pgt z.ga z.n z.gh tb m) (hg : s.mem.g = z.s.mem.g)
+theorem HBytes.thaw_off (h : HBytes ρ z) {rt : Runtime} {S : Nat} {m : MachineData} (O : SegOn rt S σ z.sa hd s z.pg z.pgt z.ga z.n z.gh tb m) (hg : s.mem.g = z.s.mem.g)
     {X : BitVec 64 → Prop} (hX : ∀ q, X q → ¬ Foot z.sa hd s z.pg z.pgt z.ga z.n z.gh tb q) : Thaw ρ σ S m X :=
   thaw_of h.frozen O.held.table fun q hq hw ↦ by
     have hf : Foot z.sa hd s z.pg z.pgt z.ga z.n z.gh tb q :=
@@ -123,7 +123,7 @@ theorem SegHeld.not_foot {d : DataMem} (H : SegHeld σ d z.sa hd s z.pg z.pgt z.
 end
 
 /-- **A live block off the segment's machine is the run's.** -/
-theorem HIn.has_off [Host] {ρ : RunCfg} {z : HCtx} (h : HIn ρ z) (hE : ρ.Ok) {σ : RtState} {hd : SegHdrs} {s : SegMem GPow} {tb : Option GPowHdr} {d : DataMem}
+theorem HBytes.has_off [Host] {ρ : RunCfg} {z : HCtx} (h : HBytes ρ z) (hE : ρ.Ok) {σ : RtState} {hd : SegHdrs} {s : SegMem GPow} {tb : Option GPowHdr} {d : DataMem}
     (hinv : z.rt.Inv σ d) (hla : LiveApart σ d) (H : SegHeld σ d z.sa hd s z.pg z.pgt z.ga z.n z.gh tb) (hg : s.mem.g = z.s.mem.g) {b : Region} (hb : b ∈ σ.live)
     (hoff : ∀ q, InRange b.1 b.2 q → ¬ Foot z.sa hd s z.pg z.pgt z.ga z.n z.gh tb q) : Has ρ d b.1 b.2 :=
   has_live hE (h.rt ▸ hinv) hla hb fun q hq ↦ h.not_frozen_off H hg (hoff q hq)
@@ -136,9 +136,9 @@ variable [Host] {ρ : RunCfg} {k : Nat} {c : OpCtx} {la : BitVec 64} {hk : VecHd
 theorem KOn.later (h : KOn ρ k c la) (hR : ReadsOff c.toHCtx ((la, 24) :: rowBlocks c.rs ++ hk.block lanesBytes)) {S : Nat} {σ1 : RtState} {h1 : SegHdrs}
     {s : SegMem GPow} {tb1 : Option GPowHdr} {rb' : List Region} {m : MachineData}
     (hs : OpStep c.rt S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb (fun p ↦ c.W p ∨ InRange la 24 p) (rowBlocks c.rs ++ hk.block lanesBytes) σ1 h1 s tb1 rb' c.m0 m)
-    (hr : SegMem.SameRanges c.s s) : Under ρ k (RowKit.pctx c σ1 h1 s tb1 m) := by
+    (hr : SegMem.SameRanges c.s s) (hrm : Room ρ s 1 1) : Under ρ k (RowKit.pctx c σ1 h1 s tb1 m) := by
   obtain ⟨P, hP, hPr⟩ := hR.sites
-  refine ⟨h.code, h.ok, h.full, h.hin.next rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl hs.g hr.1 hr.reads hs.empty fun d hd q hq ↦ ?_⟩
+  refine ⟨h.code, h.ok, h.full, h.hin.next rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl hs.g hr.1 hr.reads hs.empty (fun d hd q hq ↦ ?_) hrm⟩
   have hoff : ∀ p, ¬ InRegions ((la, 24) :: rowBlocks c.rs ++ hk.block lanesBytes) p →
       ¬ InRange la 24 p ∧ ¬ InRegions (rowBlocks c.rs ++ hk.block lanesBytes) p :=
     fun p hp ↦ ⟨fun h ↦ hp ⟨(la, 24), by simp, h⟩, fun ⟨b, hb, hin⟩ ↦ hp ⟨b, by
@@ -151,8 +151,8 @@ theorem KOn.later (h : KOn ρ k c la) (hR : ReadsOff c.toHCtx ((la, 24) :: rowBl
 /-- **The bytes of the segment's machine at a later state** (`KOn.later` for a step of the machine alone). -/
 theorem KOn.at_step (h : KOn ρ k c la) (H : OpPre c) {S : Nat} {W : BitVec 64 → Prop} {σ1 : RtState} {h1 : SegHdrs} {s : SegMem GPow} {tb1 : Option GPowHdr}
     {m : MachineData} (hs : SegStep c.rt S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb W σ1 h1 s tb1 c.m0 m)
-    (hW : ∀ p, W p → c.W p) (hr : SegMem.SameRanges c.s s) : Under ρ k (RowKit.pctx c σ1 h1 s tb1 m) :=
-  ⟨h.code, h.ok, h.full, h.hin.of_segStep H.toPieceCore (hs.mono hW) hr⟩
+    (hW : ∀ p, W p → c.W p) (hr : SegMem.SameRanges c.s s) (hrm : Room ρ s 1 1) : Under ρ k (RowKit.pctx c σ1 h1 s tb1 m) :=
+  ⟨h.code, h.ok, h.full, h.hin.of_segStep H.toPieceCore (hs.mono hW) hr hrm⟩
 
 /-- **A frame range of the handler is the run's.** -/
 theorem KOn.frame_range (h : KOn ρ k c la) (H : OpPre c) {o n : Nat} (hon : o + n ≤ 2800) (hn : 0 < n) : Owns ρ (InRange (c.R + BitVec.ofNat 64 o) n) :=

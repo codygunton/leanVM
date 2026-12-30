@@ -238,9 +238,9 @@ theorem from_O2 (B : r.BPre a) (hp : Under ρ k r.ctx)
   · obtain ⟨hm, hc, hpc⟩ := hl
     exact from_G B hp (RowKit.RC.over_pend B.toBLoc (o := 56) (fl := [(0, 32, 48)]) rO2 hA
       (Match.fixS hm) hc hpc hok mo0 (by decide) fl_ok) (Kq_gOf (by decide +kernel) hK)
-  · obtain ⟨hm, -, hpc⟩ := hl
+  · obtain ⟨hm, hc, hpc⟩ := hl
     refine (RowKit.RC.over_grow hp.full hp.hin B.toBLoc (o := 56) (fl := [(0, 32, 48)]) hG rO2 hA
-      (Match.fixS hm) hpc cg cw cc ch crd crs mo1 (by decide) fl_ok).bindR fun st2 h2 ↦ ?_
+      (Match.fixS hm) hc hpc cg cw cc ch crd crs mo1 (by decide) fl_ok).bindR fun st2 h2 ↦ ?_
     rcases h2 with h2 | h2
     · exact from_Gr B hp h2 (Kq_gC (by decide +kernel) hK)
     · exact .done _ (.inr (.inr h2))

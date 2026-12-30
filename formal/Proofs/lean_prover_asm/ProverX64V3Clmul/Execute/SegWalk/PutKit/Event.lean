@@ -88,8 +88,9 @@ theorem room_leafE (H : LPre X fr os) {A B : Cut2} (SA : Shape A [] os) (SB : Sh
     ⟨hg', hm.df.trans hdf, hstep⟩⟩
 
 /-- **The events' `Vec` full: `grow_one<Event>`**, a leaf from `A` (an event to push) at the call
-(RDI the events' `Vec`), the length its new ghost 38; at `B` after the call, or a stop entry. -/
-theorem grow_leafE {E : RunCfg} (hF : E.Full) (hI : HIn E X.d) (hG : GrowOneE E
+(RDI the events' `Vec`), the length its new ghost 38; at `B` after the call, or a stop entry. `hroom`: the lists of `b` have room; `hfull`: the
+leaf's test. -/
+theorem grow_leafE {E : RunCfg} (hF : E.Full) (hI : HIn E X.d) (hroom : Room E b 1 1) (hG : GrowOneE E
       ProverAsm.Statement.RawVec.eventGrowOneSym 32 8 X.d.rt X.d.S) (H : LPre X fr os)
     {A B : Cut2} (SA : Shape A [] os) (hAb : A.born = []) (SB : Shape B [] os)
     (hBa : B.aliases = []) {g : Nat → BitVec 64} {st : MachineState}
@@ -100,6 +101,7 @@ theorem grow_leafE {E : RunCfg} (hF : E.Full) (hI : HIn E X.d) (hG : GrowOneE E
     (hcov : (A.dirty ++ limCall ++ climSeg).all (covered [(38, a38)] [] A B) = true)
     (hrsp : S.reg .rsp = some (.ptr 0 0)) (hrdi : S.reg .rdi = some (.ptr 1 0))
     {st1 : MachineState} (hm : Match (A.envAt k g st.data) S st1.data)
+    (hfull : CmpOp.apply .eq .W64 ((Sym.load 1 16 8).eval (A.envAt k g st.data)) ((Sym.load 1 0 8).eval (A.envAt k g st.data)) = true)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1
       (.call ProverAsm.Statement.RawVec.eventGrowOneSym B.i)) :
     Eventually E.tr (fun st' ↦ AtP k X B (EG X fr b q) st' ∨ E.Stp st') st1 := by
@@ -113,6 +115,7 @@ theorem grow_leafE {E : RunCfg} (hF : E.Full) (hI : HIn E X.d) (hG : GrowOneE E
     show (A.envAt k g st.data).base 1 + BitVec.ofInt 64 0 = _
     rw [hb1]
     rfl
+  have hfit := hroom.eventsFit (n := 0) rfl (ev_full hs0.held hb1 rfl hfull)
   have hS := growVec_seg .events hG
   have hg' : Gh X (gC [(38, a38)] [] [] (A.envAt k g st.data) st1.data) :=
     hg.overC H.ex (lookup_none (ks := [38]) rfl (by decide)) (fun q hq ↦ by cases hq)
@@ -128,7 +131,7 @@ theorem grow_leafE {E : RunCfg} (hF : E.Full) (hI : HIn E X.d) (hG : GrowOneE E
       (fun h' _ ↦ GrownVec .events h2 b.seg h') m m')
     (P' := EG X fr b q)
     (fun σ2 h2 tb2 m hm' ↦ hS σ2 X.d.sa h2 b X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh tb2 m hm')
-    (fun σ2 h2 tb2 _ _ hpre hr ↦ ⟨⟨hpre, hrdi1⟩, hI.growIn hnwS hr .events hrdi1 hpre.toSegOn hs0.g⟩) ?_).monoR fun _ h ↦ h.imp (fun h ↦ ⟨_, h⟩) id
+    (fun σ2 h2 tb2 hq _ hpre hr ↦ ⟨⟨hpre, hrdi1⟩, hI.growIn hnwS hr .events hrdi1 hpre.toSegOn hs0.g (hq.1 ▸ hfit)⟩) ?_).monoR fun _ h ↦ h.imp (fun h ↦ ⟨_, h⟩) id
   rintro σ2 h2 tb2 d2 ⟨rfl, -⟩ hq
   refine ⟨b, _, hq, fun σ3 h3 tb3 hs3 hret hdf2 ↦ ⟨hg', SB.fresh, hg', hdf2,
     σ3, h3, tb3, hs3, ?_⟩⟩

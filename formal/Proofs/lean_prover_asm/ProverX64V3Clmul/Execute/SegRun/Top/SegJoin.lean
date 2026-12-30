@@ -10,9 +10,9 @@ import ProverAsm.Heavy
 - `LaunchedAt`: the launch, with its blocks and the outputs' array named; `launchedAt_of`: `AtLaunch` has them;
 - `EventsJoined`: the join: each output slot holds the model's segment, with its events, and the merge's cut (`AtRan`);
 - `WarmJoin`: a launch with the pool set up; `ColdJoin`: a launch that sets the pool up on its way: first to the setup's end (2028) or a stop of the setup, and from there to the join;
-- **`joins_of_launch`**: each launch is one of the two. The walks are `Prep.launch_joined`'s and `Prep.launch_joined_start`'s.
+- **`joins_of_launch_at`**: each launch is one of the two. The walks are `Prep.launch_joined_at`'s and `Prep.launch_joined_start_at`'s.
 
-The stops after the setup are those of a claim, `Prep.JoinStop`.
+The stops after the setup are those of a claim: each set `J` that the claims' runs have (`Prep.ClaimRuns`). `joins_of_launch`: `Prep.JoinStop`.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top
@@ -94,10 +94,13 @@ theorem EventsJoined.joined (h : EventsJoined c s t yp p n es ob st) : Joined c 
   obtain ⟨bl, own, σ, tb, h1, h2, h3, h4, -⟩ := h
   exact ⟨t, yp, p, n, es, bl, own, σ, tb, ob, h1, h2, h3, h4⟩
 
-/-- **A launch goes on to the join**, with the pool set up (`WarmJoin`) or with none (`ColdJoin`). `hset`: the setup's contract with its stops in `Setup`. -/
-theorem joins_of_launch (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
+/-- **`joins_of_launch` for each stop set `J`** of the claims (`hcl`, `hcl'`). -/
+theorem joins_of_launch_at {J : MachineState → Prop} (hJ : StopsOk J) (hcl : Prep.ClaimRuns J c S)
+    (hcl' : ∀ {I : Image} {P : PoolPlace} {σ σ1 : RtState} {line : BitVec 64 × Nat} {lv : List Region} {tb : Option GPowHdr} {d d1 : DataMem},
+      ColdStart I c P σ σ1 off line lv tb d d1 → Prep.ClaimRuns J (coldCtx c P σ1 (coldLines line) lv tb d1) S)
+    (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
     (hset : ∀ Si, PoolInitSpec c.rt Si (c.σ0.tls 0) off → PoolInitIn Setup c.rt Si (c.σ0.tls 0) off) (h : AtLaunch c s t yp p n st) :
-    WarmJoin Prep.JoinStop off S c s t yp p n st ∨ ColdJoin Prep.JoinStop Setup off c s t yp p n st := by
+    WarmJoin J off S c s t yp p n st ∨ ColdJoin J Setup off c s t yp p n st := by
   obtain ⟨es, bl, own, σ, tb, σ0, d0, lv0, bl0, it, bp, ob, hm, pg, hLa, hP, hr0, hF, hK, hbx, h112⟩ := h
   have hL := L0.join.lib.layout
   have L := Prep.LIn.of_launch hL (.of_entry L0.join.lib.pre) hLa hr0 hF hK h112
@@ -107,10 +110,9 @@ theorem joins_of_launch (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S)
   have hwit := hP.inTask
   have hN : LaunchedAt c s t yp p n es bl own σ tb ob st := ⟨σ0, d0, lv0, bl0, it, bp, hm, pg, hLa, hP, hr0, hF, hK, hbx, h112⟩
   obtain ⟨W, hE⟩ := F.env
-  obtain ⟨ks, hps⟩ := F.closure
   have so := L.sofar
   rcases hP.pool hr with ⟨P, l, A, h0, hh⟩ | ⟨I, off', line, C, hoff, hl⟩
-  · -- the pool is set up: `Prep.launch_joined` at the pool's place with the claims' stack
+  · -- the pool is set up: `Prep.launch_joined_at` at the pool's place with the claims' stack
     refine .inl ⟨es, bl, own, σ, tb, ob, hN, hclear, ?_⟩
     have ho : BitVec.ofNat 64 off = BitVec.ofNat 64 P.off := L0.finish.scr.trans hh.fit.symm
     have hcell : P.cell = c.σ0.tls 0 + addrOf workerIdDtpoffLabel := by
@@ -125,11 +127,11 @@ theorem joins_of_launch (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S)
       exact F.drain
     have ro : ∀ q, RoByte c q → QuietRo (site c { P with Sd := S + workerFrame, off := off } σ l st.data.dmem) q := fun q hq ↦ ro_quiet so A' hh' h0 L0.finish.ro hq
     refine ⟨⟨_, l, A', hh', h0, hcell, rfl, rfl⟩, fun h2 ↦ ready_not_uninit A'.ready h2, ?_⟩
-    refine (Prep.launch_joined L0.join.lib.placed hps L hs.counts AS hh'.wr (fun _ ↦ hh'.fit) rfl F.budget hdr ro (fun ctrl h1 h2 q hq ↦ (ro q (hls.ro ctrl h1 h2 q hq)).1)
-      (fun q hq ↦ A'.ctx.stat (.inl (.inl ?_))) hbx F.table F.claim).mono fun st' h ↦ h.imp_right fun h ↦ h.events hls
+    refine (Prep.launch_joined_at hJ hcl L0.join.lib.placed L hs.counts AS hh'.wr (fun _ ↦ hh'.fit) rfl F.budget hdr ro (fun ctrl h1 h2 q hq ↦ (ro q (hls.ro ctrl h1 h2 q hq)).1)
+      (fun q hq ↦ A'.ctx.stat (.inl (.inl ?_))) hbx).mono fun st' h ↦ h.imp_right fun h ↦ h.events hls
     rw [hE] at hq
     exact hq
-  · -- no pool: `Prep.launch_joined_start`
+  · -- no pool: `Prep.launch_joined_start_at`
     have ho : BitVec.ofNat 64 off = BitVec.ofNat 64 off' := L0.finish.scr.trans C.cold.loader.scratch.symm
     replace C := C.withOff ho
     have hwr : ∀ q, ColdWr (c.σ0.tls 0) c.threads off line q → c.E.writes c.m0 q := fun q hq ↦ hl q (hq.imp_right (Or.imp_right (Or.imp_left fun h ↦
@@ -153,14 +155,24 @@ theorem joins_of_launch (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S)
       · exact hwr q (.inr (.inl hq))
       · exact hwr q (.inr (.inr (.inl (by rw [scratchCell_obj C.cold.loader.scratch]; exact hq))))
       · exact hline q hq
-    exact (Prep.launch_joined_start hps hs.counts L0.finish.ro L0.join.lib.pre hE L0.join.lib.placed L (hset Si hinit) hSi C held F.room
+    exact (Prep.launch_joined_start_at hJ hcl' hs.counts L0.finish.ro L0.join.lib.pre hE L0.join.lib.placed L (hset Si hinit) hSi C held F.room
       (fun ctrl h1 h2 q hq ↦ hro q (hls.ro ctrl h1 h2 q hq)) hclear hwit hW hEl L0.finish.scr (fun _ _ _ _ h ↦ by rw [hE]; exact h.env_ok _) rfl F.budget F.drain
-      hbx F.table fun K ↦ (F.cold K).claim).mono fun _ h ↦ h.imp_right fun ⟨P, σ1, h2028, K, h⟩ ↦ ⟨P, σ1, h2028, K, h.mono fun _ h ↦ h.imp_right (·.events hls)⟩
+      hbx).mono fun _ h ↦ h.imp_right fun ⟨P, σ1, h2028, K, h⟩ ↦ ⟨P, σ1, h2028, K, h.mono fun _ h ↦ h.imp_right (·.events hls)⟩
+
+/-- **A launch goes on to the join**, with the pool set up (`WarmJoin`) or with none (`ColdJoin`). `hset`: the setup's contract with its stops in `Setup`. -/
+theorem joins_of_launch (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
+    (hset : ∀ Si, PoolInitSpec c.rt Si (c.σ0.tls 0) off → PoolInitIn Setup c.rt Si (c.σ0.tls 0) off) (h : AtLaunch c s t yp p n st) :
+    WarmJoin Prep.JoinStop off S c s t yp p n st ∨ ColdJoin Prep.JoinStop Setup off c s t yp p n st :=
+  joins_of_launch_at Prep.joinStop_ok F.runs (fun K ↦ (F.cold K).runs) L0 F hs hset h
 
 /-- Wider claims' stops. -/
 theorem WarmJoin.mono (hc : ∀ st, Claim st → Claim' st) (h : WarmJoin Claim off S c s t yp p n st) : WarmJoin Claim' off S c s t yp p n st := by
   obtain ⟨es, bl, own, σ, tb, ob, h1, h2, h3, h4, h⟩ := h
   exact ⟨es, bl, own, σ, tb, ob, h1, h2, h3, h4, h.mono fun _ h ↦ h.imp_left (hc _)⟩
+
+theorem ColdJoin.mono (hc : ∀ st, Claim st → Claim' st) (h : ColdJoin Claim Setup off c s t yp p n st) : ColdJoin Claim' Setup off c s t yp p n st := by
+  obtain ⟨es, bl, own, σ, tb, ob, h1, h2, I, line, h3, h4, h5, h⟩ := h
+  exact ⟨es, bl, own, σ, tb, ob, h1, h2, I, line, h3, h4, h5, h.mono fun _ h ↦ h.imp_right fun ⟨P, σ1, a, b, h⟩ ↦ ⟨P, σ1, a, b, h.mono fun _ h ↦ h.imp_left (hc _)⟩⟩
 
 /-- Wider claims' stops, and the setup's stops tied to the run from `s0`. -/
 theorem ColdJoin.tied {s0 : MachineState} (hc : ∀ st, Claim st → Claim' st) (hr : Runs Host.exe s0 st)
@@ -173,6 +185,7 @@ end
 
 #guard_axioms launchedAt_of
 #guard_axioms EventsJoined.joined
+#guard_axioms joins_of_launch_at
 #guard_axioms joins_of_launch
 #guard_axioms ColdJoin.tied
 

@@ -113,7 +113,7 @@ theorem wordAt_of_bytes {d : DataMem} {a x : BitVec 64} {n v : Nat}
 
 /-- **`back`'s contract for `XOR`**. -/
 theorem back_xor (hR : ρ.Ok) (hI : HIn ρ c.toHCtx) (hp : Placed code k) : BackSpec ρ k c true := by
-  intro aa ab ac m H hF haa hab hac hB hfit
+  intro aa ab ac m H hF haa hab hac hB hfit _
   have hmc : maxCells = 268435456 := rfl
   have hA := entry_at (k := k) H hB hac
   have hg := gB_gh hB

@@ -132,6 +132,8 @@ structure Ok [Kraken.Labels] [GPowTable T] [SharedGPowTable T] (j : SegJob T) (e
   few : min j.p.at2.cursors.length j.p.dcur.length < 2 ^ 60
   streams : j.plan.streams.size ≤ min j.s.2.1.streams.size (min j.p.at2.cursors.length j.p.dcur.length)
   stream : j.p.stream < min j.s.2.1.streams.size (min j.p.at2.cursors.length j.p.dcur.length)
+  /-- The streams' `Vec` is a live block, so the worker's copy of its streams fits. -/
+  copy : 40 * j.s.2.1.streams.size < 2 ^ 63
   owned : ∀ c < j.segs, ∀ k, j.p.Owns (j.bs.getD c 0) (j.bs.getD (c + 1) 0) k → k < pageCells * j.n
   kitRo : ∀ q, InRegions j.K.ro q → InRegions walkConsts q
   gBlocks : ∀ d d' ga g, (∀ p, j.K.reads p → d'.get? p = d.get? p) → j.K.gBlocks d' ga g = j.K.gBlocks d ga g
@@ -150,6 +152,13 @@ structure Ok [Kraken.Labels] [GPowTable T] [SharedGPowTable T] (j : SegJob T) (e
   /-- What a segment writes, no other segment writes, and no claim reads as shared data. -/
   wrApart : ∀ i < j.segs, ∀ i' < j.segs, i ≠ i' → ∀ q, j.Wr i (i + 1) q → ¬ j.Wr i' (i' + 1) q
   wrOff : ∀ q, j.Wr 0 j.segs q → ¬ j.Rd e q
+
+/-- **What a claim needs to stop only at a failed allocation**, at the job's dispatch memory `e`: the names that the program's sites give to the error texts are
+short, and each segment's walk has room for its lists (`walkRoom_init`). -/
+structure Narrow [Kraken.Labels] [GPowTable T] [SharedGPowTable T] (j : SegJob T) (e : DataMem) : Prop where
+  /-- The names in the program's sites. -/
+  short : ∀ prog, WordAt e (j.E.pl + 72#64) 8 prog → SegWalk.NoLong (sitesFoot e (BitVec.ofNat 64 prog))
+  walk : ∀ i, ProverAsm.Model.Segments.WalkRoom j.plan ((segMachine j.plan).init j.s j.p j.bs i)
 
 /-- **The effect of the claim `c`**, its blocks `bs`: each segment of its stretch ran, and its output owns its share of the blocks. -/
 def Ran [GPowTable T] [SharedGPowTable T] (j : SegJob T) (c : Claim) (bs : List Region) (d : DataMem) : Prop :=
@@ -310,10 +319,11 @@ private theorem gBlocks_ghost (hj : j.Ok e J) (hm : EntryAt j e J c m)
     (hg : ∀ q, AllocRd j.Sd (j.Rd0 e) (j.W c) m [] q ∨ AnyGot q ∨ InWords (j.F e) q → g.get? q = m.dmem.get? q) : j.K.gBlocks g j.E.ga j.s.1.g = j.F e :=
   hj.gBlocks e g _ _ fun _ hq ↦ ghost_same hm hg (.inl (.inl (.inr (.inl hq))))
 
-/-- **The claim's bytes are its run's.** -/
-theorem on_ghost (hj : j.Ok e J) (hS : rt.budget ≤ j.S) (hm : EntryAt j e J c m)
+/-- **The claim's bytes are its run's**, its stop set `P` named: every allocation failure, or the failed allocations and what these need (`Narrow`). -/
+theorem on_ghost (hj : j.Ok e J) (hS : rt.budget ≤ j.S) (hm : EntryAt j e J c m) {P : MachineState → Prop}
+    (hP : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → P st) (hN : (∀ st, AtAllocFailure st → P st) ∨ j.Narrow e)
     (hg : ∀ q, AllocRd j.Sd (j.Rd0 e) (j.W c) m [] q ∨ AnyGot q ∨ InWords (j.F e) q → g.get? q = m.dmem.get? q) :
-    On (onceCfg (tableCellZ j.Pages) (j.F e) rt j.Sd tb (j.Rd0 e) (j.W c) m)
+    On ({ onceCfg (tableCellZ j.Pages) (j.F e) rt j.Sd tb (j.Rd0 e) (j.W c) m with Stp := P } : RunCfg)
       (j.call (ghostRt rt j.Sd tb (j.Rd0 e) (j.W c) (tableCellZ j.Pages).B m) σ { m with dmem := g }) := by
   have hT := claimTable hj hm
   have hF := shared_off hj hm
@@ -328,21 +338,25 @@ theorem on_ghost (hj : j.Ok e J) (hS : rt.budget ≤ j.S) (hm : EntryAt j e J c 
       (onceCfg (tableCellZ j.Pages) (j.F e) rt j.Sd tb (j.Rd0 e) (j.W c) m).Wr d q := fun d q hq ↦
     ⟨.inl (.inl (.inr (.inl hq))), hT.not_hole q (.inl (.inr (.inl hq))), .inl hq⟩
   have hgb := gBlocks_ghost hj hm hg
-  refine { ok := hT.ok, full := once_full, rt := rfl, budget := hS, stk := fun q hq ↦ hq, reads := fun d q hq ↦ hrd d q (.inl (.inl hq)),
+  have hword : ∀ prog, WordAt g (j.E.pl + 72#64) 8 prog → WordAt e (j.E.pl + 72#64) 8 prog := fun prog hw ↦ hw.of_agree fun i hi ↦
+    (ghost_same hm hg (.inl (.inr (.inr (.inr (.inr (.inl (inRange_of_lt _ hi)))))))).symm
+  have hfoot : ∀ prog, WordAt g (j.E.pl + 72#64) 8 prog → ∀ q, sitesFoot g (BitVec.ofNat 64 prog) q → sitesFoot e (BitVec.ofNat 64 prog) q := fun prog hw q hq ↦
+    sitesFoot_back (fun q hq ↦ ghost_same hm hg (.inl (.inr (.inr (.inr (.inr (.inr (.inl ⟨prog, hword prog hw, hq⟩)))))))) hq
+  have hfull : (onceCfg (tableCellZ j.Pages) (j.F e) rt j.Sd tb (j.Rd0 e) (j.W c) m).Full := once_full
+  refine { ok := hT.okAt hP, full := ⟨hfull.kept⟩, rt := rfl, budget := hS, stk := fun q hq ↦ hq, reads := fun d q hq ↦ hrd d q (.inl (.inl hq)),
            shared := fun d q hq ↦ hrd d q (.inl (.inr (.inl hq))), own := fun d q hq ↦ hown d q ((hW q).mp hq), cells := fun cc h1 h2 k hk hr d q hq ↦ ?_,
            ro := fun d q hq ↦ hrd d q (.inr (.inl hq)), gtab := fun d q hq ↦ hrd d q (.inr (.inr (.inl hq))), gblocks := fun d q hq ↦ ?_,
-           prog := fun d q hq ↦ hrd d q (.inr (.inr (.inr (.inr (.inl hq))))), sites := fun prog hw d q hq ↦ ?_, frozen := fun σ1 d0 d tb1 ht hd q hq ↦ ?_,
-           gOff := fun q hq ↦ ?_, fits := ⟨hj.few, hj.streams, hj.stream⟩ }
+           prog := fun d q hq ↦ hrd d q (.inr (.inr (.inr (.inr (.inl hq))))), sites := fun prog hw d q hq ↦ ?_,
+           short := fun prog hw ↦ hN.imp_right fun hN ↦ (hN.short prog (hword prog hw)).mono (hfoot prog hw),
+           frozen := fun σ1 d0 d tb1 ht hd q hq ↦ ?_,
+           gOff := fun q hq ↦ ?_, fits := ⟨hj.few, hj.streams, hj.stream⟩, copy := hj.copy }
   · have h1' : c.start ≤ cc := hm.rsi ▸ h1
     have h2' : cc < c.stop := hm.rdx ▸ h2
     cases ho : segOwn (seg0 j.s j.p j.bs cc) k with
     | true => exact (hown d q (.inr ⟨cc, h1', h2', k, hk, ho, hq⟩)).1
     | false => exact hrd d q (.inl (.inr (.inr ⟨cc, Nat.zero_le _, Nat.lt_of_lt_of_le h2' hm.le, k, hk, hr, ho, hq⟩)))
   · exact .inr (.inl (hgb ▸ hq))
-  · have hw' : WordAt e (j.E.pl + 72#64) 8 prog := hw.of_agree fun i hi ↦
-      (ghost_same hm hg (.inl (.inr (.inr (.inr (.inr (.inl (inRange_of_lt _ hi)))))))).symm
-    exact hrd d q (.inr (.inr (.inr (.inr (.inr (.inl ⟨prog, hw', sitesFoot_back (fun q hq ↦
-      ghost_same hm hg (.inl (.inr (.inr (.inr (.inr (.inr (.inl ⟨prog, hw', hq⟩)))))))) hq⟩))))))
+  · exact hrd d q (.inr (.inr (.inr (.inr (.inr (.inl ⟨prog, hword prog hw, hfoot prog hw q hq⟩))))))
   · rcases hq with hq | ⟨h0, hq⟩
     · exact .inr (hgb ▸ hq)
     · have hV : ∀ q, InRange tableCell.a 4 q ∨ tableCell.V q → d.get? q = d0.get? q := fun q hq ↦ hd q (.inl (tableCell_all.mp hq))
@@ -362,13 +376,13 @@ theorem on_ghost (hj : j.Ok e J) (hS : rt.budget ≤ j.S) (hm : EntryAt j e J c 
 end
 
 /-- **The return of the worker's ghost run is a claim's** (`GhostRet`), the claim's blocks its outputs'. -/
-theorem ghostRet_of (hj : j.Ok e J) (hm : EntryAt j e J c m) {g : DataMem} {σ : RtState} {ρ : RunCfg} {G : Runtime} (hstp : ∀ st, ρ.Stp st → AtAllocFailure st)
+theorem ghostRet_of (hj : j.Ok e J) (hm : EntryAt j e J c m) {g : DataMem} {σ : RtState} {ρ : RunCfg} {G : Runtime}
     (hrt : RtAt G σ g) (hlive : σ.live = j.F e) (htab : DlogTableAt σ g none)
     (hg : ∀ q, AllocRd j.Sd (j.Rd0 e) (j.W c) m [] q ∨ AnyGot q ∨ InWords (j.F e) q → g.get? q = m.dmem.get? q) {st : MachineState}
-    (h : Q ρ (j.call G σ { m with dmem := g }) st) : AtAllocFailure st ∨ GhostRet G (j.F e) m (j.Ran c) st := by
+    (h : Q ρ (j.call G σ { m with dmem := g }) st) : ρ.Stp st ∨ GhostRet G (j.F e) m (j.Ran c) st := by
   rcases h with ⟨hpc, hsp, σ', bl, tb0, tb', h1, h2, -, hpost, hdf, -, hseg, hlv, -, hnew, -, hfr, hdis⟩ | h
   swap
-  · exact .inl (hstp _ h)
+  · exact .inl h
   obtain rfl : tb0 = none := by
     cases tb0 with
     | none => rfl
@@ -434,9 +448,12 @@ theorem ghostRet_of (hj : j.Ok e J) (hm : EntryAt j e J c m) {g : DataMem} {σ :
     · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
       exact inRange_of_lt _ (by omega)
 
-/-- **A claim's confined walk**, from the worker's run. `hcal`: the callees' contracts under the claim's run. -/
-theorem seg_go (hp : Placed code k) (hj : j.Ok e J) (hS : rt.budget ≤ j.S) (hm : EntryAt j e J c m) {stop : MachineState → Prop} (hst : ∀ st, AtAllocFailure st → stop st)
-    (hcal : Callees (onceCfg (tableCellZ j.Pages) (j.F e) rt j.Sd tb (j.Rd0 e) (j.W c) m) j.K (ghostRt rt j.Sd tb (j.Rd0 e) (j.W c) (tableCellZ j.Pages).B m) j.S) :
+/-- **A claim's confined walk**, from the worker's run, its stop set `P` named. `hcal`: the callees' contracts under the claim's run; `hst`: `P` reads the PC and the
+registers only. -/
+theorem seg_go (hp : Placed code k) (hj : j.Ok e J) (hS : rt.budget ≤ j.S) (hm : EntryAt j e J c m) {P stop : MachineState → Prop}
+    (hP : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → P st) (hN : (∀ st, AtAllocFailure st → P st) ∨ j.Narrow e)
+    (hst : ∀ s st : MachineState, st.pc = s.pc → st.data.regs = s.data.regs → P s → stop st)
+    (hcal : Callees ({ onceCfg (tableCellZ j.Pages) (j.F e) rt j.Sd tb (j.Rd0 e) (j.W c) m with Stp := P } : RunCfg) j.K (ghostRt rt j.Sd tb (j.Rd0 e) (j.W c) (tableCellZ j.Pages).B m) j.S) :
     ∃ N, OnceGo (tableCellZ j.Pages) rt j.Sd tb (j.Rd e) (j.W c) m stop (GoRet j.Sd (j.Rd e) (j.W c) m (j.Ran c)) N [] .closed
       ⟨m, Kraken.label! ExecuteRunClosure0.entryLabel⟩ := by
   have hR : RdF (j.Rd0 e) (j.F e) = j.Rd e := funext fun q ↦ propext ⟨fun h ↦ h.elim (·.1) fun h ↦ .inr (.inr (.inr (.inl h))), fun h ↦ by
@@ -444,11 +461,11 @@ theorem seg_go (hp : Placed code k) (hj : j.Ok e J) (hS : rt.budget ≤ j.S) (hm
     · exact .inr h'
     · exact .inl ⟨h, h'⟩⟩
   rw [← hR]
-  refine (claimTable hj hm).go rt hst hm.got.1 hj.got (fun b hb ↦ ?_) hj.gApart (shared_off hj hm) hj.gGot fun g σ hrt hlive htab hg hfull ↦ ?_
+  refine (claimTable hj hm).goAt rt hP hst hm.got.1 hj.got (fun b hb ↦ ?_) hj.gApart (shared_off hj hm) hj.gGot fun g σ hrt hlive htab hg hfull ↦ ?_
   · obtain ⟨h1, h2, h3, h4, h5⟩ := hj.gOk b hb
     exact ⟨fun i hi ↦ hm.mapped _ (hj.job _ (.inl (.inr (.inr (.inr (.inl ⟨b, hb, inRange_of_lt _ hi⟩)))))), h1, h2, h3, h4, h5⟩
-  · refine Eventually.monoR (worker_run hp (workerPre_ghost hj hm hrt hlive htab hg hfull) (fun i _ h2 ↦ hj.room i ?_) (on_ghost hj hS hm hg) hcal) fun st h ↦
-      ghostRet_of hj hm (fun _ h ↦ h) hrt hlive htab hg h
+  · refine Eventually.monoR (worker_run (ρ := { onceCfg (tableCellZ j.Pages) (j.F e) rt j.Sd tb (j.Rd0 e) (j.W c) m with Stp := P }) hp (workerPre_ghost hj hm hrt hlive htab hg hfull) (fun i _ h2 ↦ hj.room i ?_) (on_ghost hj hS hm hP hN hg) (hN.imp_right fun h : j.Narrow e ↦ h.walk) hcal) fun st h ↦
+      ghostRet_of hj hm hrt hlive htab hg h
     have h3 : i < (reg m .rdx).toNat := h2
     exact Nat.lt_of_lt_of_le (hm.rdx ▸ h3) hm.le
 
@@ -468,10 +485,13 @@ theorem ran_keep (hj : j.Ok e J) (hle : c.stop ≤ j.segs) {bs : List Region} {d
     simp only [SegRun.segOwn, seg0, ProverAsm.Model.Segments.segInit, ProverAsm.Model.Segments.inRange, Bool.or_eq_true, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq]
     exact hk
 
-/-- **Each claim of the segments' job has its confined walk** (see the module's docstring), with one bound for every memory `e'` that has the job's bytes as `e`. -/
-theorem seg_claims (hp : Placed code k) (hj : j.Ok e J) (hS : rt.budget ≤ j.S) {stop : MachineState → Prop} (hst : ∀ st, AtAllocFailure st → stop st)
+/-- **Each claim of the segments' job has its confined walk** (see the module's docstring), with one bound for every memory `e'` that has the job's bytes as `e`. The
+claims' stop set `P` is named: every allocation failure, or the failed allocations and what these need (`Narrow`). -/
+theorem seg_claims_at (hp : Placed code k) (hj : j.Ok e J) (hS : rt.budget ≤ j.S) {P stop : MachineState → Prop}
+    (hP : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → P st) (hN : (∀ st, AtAllocFailure st → P st) ∨ j.Narrow e)
+    (hst : ∀ s st : MachineState, st.pc = s.pc → st.data.regs = s.data.regs → P s → stop st)
     (hcal : ∀ tb c m, ClaimTable (j.F e) j.Sd (j.Rd0 e) (j.W c) j.Pages m m.dmem → (∀ q, InWords (j.F e) q → ¬ GBase j.Sd (j.Rd0 e) (j.W c) (tableCellZ j.Pages).B m q) →
-      Callees (onceCfg (tableCellZ j.Pages) (j.F e) rt j.Sd tb (j.Rd0 e) (j.W c) m) j.K (ghostRt rt j.Sd tb (j.Rd0 e) (j.W c) (tableCellZ j.Pages).B m) j.S)
+      Callees ({ onceCfg (tableCellZ j.Pages) (j.F e) rt j.Sd tb (j.Rd0 e) (j.W c) m with Stp := P } : RunCfg) j.K (ghostRt rt j.Sd tb (j.Rd0 e) (j.W c) (tableCellZ j.Pages).B m) j.S)
     {T' : Nat} {tbs : Nat → BitVec 64} {cell : BitVec 64} {job : Job} (hdata : job.data = j.E.env) (htasks : job.tasks = j.segs)
     (hentry : job.entry = Kraken.label! ExecuteRunClosure0.entryLabel) :
     ∃ N : Claim → Nat, ∀ e', (∀ q, j.Rd e q ∨ j.Wr 0 j.segs q → e'.get? q = e.get? q) →
@@ -481,14 +501,37 @@ theorem seg_claims (hp : Placed code k) (hj : j.Ok e J) (hS : rt.budget ≤ j.S)
   have hle : c.stop ≤ j.segs := htasks ▸ hc.2.1
   have hm : EntryAt j e J c m := ⟨hc.1, hle, a1.trans hdata, a2, a3, a4, a5, a6, a7, h2, h4, h5,
     fun q hq ↦ (h6 q hq).trans (he q (hq.imp_right (wr_sub (Nat.zero_le _) hle)))⟩
-  have hN : RdNum False (tbs c.worker) (j.Rd e) = j.Rd e := funext fun q ↦ propext ⟨fun h ↦ h.elim id fun h ↦ h.1.elim, .inl⟩
-  rw [hN, hentry]
-  obtain ⟨N, h⟩ := seg_go (rt := rt) (tb := tbs c.worker) hp hj hS hm hst (hcal _ c m (claimTable hj hm) (shared_off hj hm))
+  have hRd : RdNum False (tbs c.worker) (j.Rd e) = j.Rd e := funext fun q ↦ propext ⟨fun h ↦ h.elim id fun h ↦ h.1.elim, .inl⟩
+  rw [hRd, hentry]
+  obtain ⟨N, h⟩ := seg_go (rt := rt) (tb := tbs c.worker) hp hj hS hm hP hN hst (hcal _ c m (claimTable hj hm) (shared_off hj hm))
   refine ⟨N, h.stops (fun bs st h ↦ .inr ?_) N [] .closed _⟩
   obtain ⟨b1, b2, b3, b4, bl, d, b5, ⟨bl', b6, b7⟩, b8⟩ := h
   exact ⟨b1, b2, b3, b4, ran_keep hj hle ⟨bl', b5.trans b6, b7⟩ fun q hq ↦ b8 q (by
     rcases hq with hq | hq | hq
     exacts [.inl hq, .inr (.inl hq), .inr (.inr (.inr (.inr hq)))])⟩
+
+/-- **`seg_claims_at` for claims that may stop at each allocation failure's entry.** -/
+theorem seg_claims (hp : Placed code k) (hj : j.Ok e J) (hS : rt.budget ≤ j.S) {stop : MachineState → Prop} (hst : ∀ st, AtAllocFailure st → stop st)
+    (hcal : ∀ tb c m, ClaimTable (j.F e) j.Sd (j.Rd0 e) (j.W c) j.Pages m m.dmem → (∀ q, InWords (j.F e) q → ¬ GBase j.Sd (j.Rd0 e) (j.W c) (tableCellZ j.Pages).B m q) →
+      Callees (onceCfg (tableCellZ j.Pages) (j.F e) rt j.Sd tb (j.Rd0 e) (j.W c) m) j.K (ghostRt rt j.Sd tb (j.Rd0 e) (j.W c) (tableCellZ j.Pages).B m) j.S)
+    {T' : Nat} {tbs : Nat → BitVec 64} {cell : BitVec 64} {job : Job} (hdata : job.data = j.E.env) (htasks : job.tasks = j.segs)
+    (hentry : job.entry = Kraken.label! ExecuteRunClosure0.entryLabel) :
+    ∃ N : Claim → Nat, ∀ e', (∀ q, j.Rd e q ∨ j.Wr 0 j.segs q → e'.get? q = e.get? q) →
+      ClaimRunOnce (tableCellZ j.Pages) rt j.Sd T' tbs False job cell J (fun _ ↦ j.Rd e) j.W j.Ran N stop e' :=
+  seg_claims_at (P := AtAllocFailure) hp hj hS (fun _ h ↦ h.1) (.inl fun _ h ↦ h) (fun _ _ hpc _ ⟨l, hl, e⟩ ↦ hst _ ⟨l, hl, hpc.trans e⟩) hcal hdata htasks hentry
+
+/-- **`seg_claims_at` for claims that stop only at a failed allocation.** -/
+theorem seg_claims_abort (hp : Placed code k) (hj : j.Ok e J) (hS : rt.budget ≤ j.S) (hN : j.Narrow e) {stop : MachineState → Prop}
+    (hst : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → stop st)
+    (hcal : ∀ tb c m, ClaimTable (j.F e) j.Sd (j.Rd0 e) (j.W c) j.Pages m m.dmem → (∀ q, InWords (j.F e) q → ¬ GBase j.Sd (j.Rd0 e) (j.W c) (tableCellZ j.Pages).B m q) →
+      Callees ({ onceCfg (tableCellZ j.Pages) (j.F e) rt j.Sd tb (j.Rd0 e) (j.W c) m with Stp := ProverX64V3Clmul.Runtime.AllocAbort } : RunCfg) j.K
+        (ghostRt rt j.Sd tb (j.Rd0 e) (j.W c) (tableCellZ j.Pages).B m) j.S)
+    {T' : Nat} {tbs : Nat → BitVec 64} {cell : BitVec 64} {job : Job} (hdata : job.data = j.E.env) (htasks : job.tasks = j.segs)
+    (hentry : job.entry = Kraken.label! ExecuteRunClosure0.entryLabel) :
+    ∃ N : Claim → Nat, ∀ e', (∀ q, j.Rd e q ∨ j.Wr 0 j.segs q → e'.get? q = e.get? q) →
+      ClaimRunOnce (tableCellZ j.Pages) rt j.Sd T' tbs False job cell J (fun _ ↦ j.Rd e) j.W j.Ran N stop e' :=
+  seg_claims_at hp hj hS (fun _ h ↦ h) (.inr hN) (fun _ _ hpc hr ⟨⟨l, hl, e⟩, h⟩ ↦
+    hst _ ⟨⟨l, hl, hpc.trans e⟩, h.of_eq hpc (congrArg (·.get64 .rdi) hr)⟩) hcal hdata htasks hentry
 
 omit [GPowTable T] [SharedGPowTable T] [Host] in
 /-- A byte that a claim writes, one of its segments writes. -/
@@ -548,6 +591,7 @@ theorem _root_.ProverAsm.Runtime.OnceUse.congr {O : OnceCell} {T' n : Nat} {R W 
 end
 
 #guard_axioms seg_claims
+#guard_axioms seg_claims_abort
 #guard_axioms seg_use
 
 end ProverX64V3Clmul.Execute.SegRun.Worker

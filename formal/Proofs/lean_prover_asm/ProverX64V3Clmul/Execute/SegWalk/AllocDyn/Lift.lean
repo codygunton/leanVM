@@ -46,7 +46,7 @@ theorem hintOk (hR : E.Ok) (hF : E.Full) (hE : ExecErrorNewE E rt (S - (walkFram
     (hG : GrowOneE E ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       rt (S - (walkFrame + 8)))
     (hSp : SpreadE E rt (S - (walkFrame + 8))) (hFd : FindE E rt (S - (walkFrame + 8))) : Loop.HintOk E K LK rt S 3 := by
-  intro k hpl c s i n hp sp h sid m hIs htag P hL
+  intro k hpl c s i n hp sp h sid m hIs htag P hL hroom
   obtain ⟨-, -, hrt, hS⟩ := hIs
   obtain ⟨ptr, size, rfl⟩ : ∃ ptr size, h = .allocDyn ptr size := by
     cases h with
@@ -57,7 +57,7 @@ theorem hintOk (hR : E.Ok) (hF : E.Full) (hE : ExecErrorNewE E rt (S - (walkFram
     c.LK.hintAt_allocDyn _ _ _ _ P.hint.2
   have Pre : AllocKit.Pre (c.hctx s (hintAddr hp i) sid m) s.r.nextFree :=
     { P.toHandler with locals2 := P.locals2, nfW := P.on.held.nextFree }
-  have hOn : SegWalk.On E k (c.hctx s (hintAddr hp i) sid m) := ⟨hpl, hR, hF, hL.hctx _ _, hL.at P.hintReads.2⟩
+  have hOn : SegWalk.On E k (c.hctx s (hintAddr hp i) sid m) := ⟨hpl, hR, hF, hL.hctx hroom _ _, hL.at P.hintReads.2⟩
   show Eventually E.tr _ (⟨m, Host.addrOf (k + 557)⟩ : MachineState)
   refine AllocKit.hint_post_alloc hR hL P (exits := AllocKit.dynExits)
     (fun e he ↦ by simp only [AllocKit.dynExits, List.mem_cons, List.not_mem_nil, or_false] at he
@@ -69,7 +69,7 @@ theorem hintOk (hR : E.Ok) (hF : E.Full) (hE : ExecErrorNewE E rt (S - (walkFram
       · exact exit_9593 hR hpl
       · exact exit_9580 hR hpl)
     (AllocKit.dyn_step _ _ _ _ _) (fun _ _ h ↦ dynE_keeps h)
-    (dyn_spec hOn hE hI hL.cache hO hG hSp hFd Pre hh)
+    (dyn_spec hOn (hroom.mono (show 2 ≤ 1 + 6 by decide) (by decide)) hE hI hL.cache hO hG hSp hFd Pre hh)
 
 end
 

@@ -56,9 +56,9 @@ theorem On.walk {z : HCtx} (h : On ρ k z) {jt : List (Nat × Nat)} {cuts : List
     (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually ρ.tr R st') lv) : Eventually ρ.tr R st :=
   At2.walkE h.ok h.code hA hin hw hret cont
 
-/-- **The handler at a later machine**: a step from its entry, the segment's ranges kept. -/
+/-- **The handler at a later machine**: a step from its entry, the segment's ranges kept, room in its lists. -/
 theorem On.at {c : HCtx} (h : On ρ k c) (hf : ∃ P, SitesFoot c P) {S : Nat} {σ' : RtState} {h' : SegHdrs} {s' : SegMem GPow} {tb' : Option GPowHdr}
-    {m : MachineData} (hs : SegStep c.rt S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W σ' h' s' tb' c.m0 m) (hr : SegMem.SameRanges c.s s') :
+    {m : MachineData} (hs : SegStep c.rt S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W σ' h' s' tb' c.m0 m) (hr : SegMem.SameRanges c.s s') (hroom : Room ρ s' 1 1) :
     On ρ k (c.at σ' h' s' tb' m) where
   code := h.code
   ok := h.ok
@@ -66,10 +66,10 @@ theorem On.at {c : HCtx} (h : On ρ k c) (hf : ∃ P, SitesFoot c P) {S : Nat} {
   hint := h.hint
   hin := by
     obtain ⟨P, hP⟩ := hf
-    exact h.hin.next rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl hs.g hr.1 hr.reads hs.empty fun d hd q hq ↦
+    exact h.hin.next rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl hs.g hr.1 hr.reads hs.empty (fun d hd q hq ↦
       sitesFoot_of_agree (fun q hq ↦ by
         have hp := hP.foot _ (fun _ _ ↦ rfl) q hq
-        exact (hd q fun hin ↦ hP.w q hp (.inr hin)).trans (hP.step hP.w hs hp)) hq
+        exact (hd q fun hin ↦ hP.w q hp (.inr hin)).trans (hP.step hP.w hs hp)) hq) hroom
 
 /-- **A step from the handler's entry keeps the data memory mapped.** -/
 theorem On.kept {c : HCtx} (h : On ρ k c) (H : HFrame c) {S : Nat} {W : BitVec 64 → Prop} {σ' : RtState} {h' : SegHdrs} {s' : SegMem GPow} {tb' : Option GPowHdr}

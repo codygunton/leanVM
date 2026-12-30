@@ -629,7 +629,7 @@ theorem programIn_of {d : DataMem} {a : BitVec 64} {bs : List UInt8}
       have hb : b ∈ bl := by
         rw [hbl]
         exact List.mem_append_left _ (List.mem_append_right _ hb)
-      exact ⟨hbm b hb, fun q hq ↦ .inr ⟨b, hb, hq⟩⟩), hmf ▸ W 120 4 (by omega), slot_reads (by omega), ?_, ?_⟩
+      exact ⟨hbm b hb, fun q hq ↦ .inr ⟨b, hb, hq⟩⟩), hmf ▸ W 120 4 (by omega), slot_reads (by omega), ?_, ?_, h40 ▸ W 40 8 (by omega), h64 ▸ W 64 8 (by omega)⟩
   · have h0 : WordAt d a 8 (bsWord bs 0 8) := by
       have := W 0 8 (by omega); rw [add_zero'] at this; exact this
     have hr0 : ReadsIn (fun q ↦ InRange a 216 q ∨ InRegions bl q) a 24 := by

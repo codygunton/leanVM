@@ -130,7 +130,7 @@ theorem putOk (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
     exit_endG H.toHFrame hA (exit_conds H rfl rfl hg).1 rfl
       (fun r hr ↦ by simp only [kept, List.mem_singleton] at hr; subst hr; rfl) hdf
       (exit_conds H rfl rfl hg).2
-  refine (Put.put_run (hp.at H.sites hs1 (growPow_ranges _ _)) hO hG hSp L S).monoR fun st' h ↦ h.elim (fun ⟨g', hB⟩ ↦ .inl ⟨hB.pc, ?_⟩)
+  refine (Put.put_run (hp.at H.sites hs1 (growPow_ranges _ _) (hp.hin.room.uses (n := 1) (r := 1) (j := 0) (growPow_uses _ _))) hO hG hSp L S).monoR fun st' h ↦ h.elim (fun ⟨g', hB⟩ ↦ .inl ⟨hB.pc, ?_⟩)
     .inr
   obtain ⟨hg', hdf', hst⟩ := hB.p
   have E2 : HandlerEnd (putX c ptr cell σ1 h1 tb1 d).d (fw c) kept st'.data :=

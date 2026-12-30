@@ -62,7 +62,7 @@ theorem EvM.growCall [ObPin] (C : EvCallees F.c) (hp : Placed code F.c.k) (hL : 
     (hcov : ((evB i r).dirty ++ Serial.writable ++ [(3, 0, 768)]).all
       (covered [] (exOf [] memRes) (evB i r) (evJ r)) = true)
     (hk : k < 2 ^ 32) (hu : m.used ≤ k) (hx : reg st.data X = BitVec.ofNat 64 k) (hcur : EvCur F l.length st.data)
-    {R : MachineState → Prop} (hR : ∀ st', FailStop (Failed F.c F.p F.n F.yp) st' → R st')
+    {R : MachineState → Prop} (hR : ∀ st', FailStop (Failed F.c F.p F.n F.yp ∧ ¬ BareKit F.c.K) st' → R st')
     (kJ : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvM F (evJ r) [] (v :: l) m (m.grow k) g' st' →
       reg st'.data X = BitVec.ofNat 64 k → FrameC F.c st.data.dmem st'.data.dmem → EvCur F l.length st'.data →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
@@ -118,7 +118,7 @@ theorem growP_step [ObPin] (C : EvCallees F.c) (hp : Placed code F.c.k) (hL : La
     (h : EvS F (evB 3406 3411) (v :: l) m g st) (hput : EvPutOf F v m m k w) (hk : k < 2 ^ 32) (hu : m.used ≤ k)
     (hx : reg st.data .rbx = BitVec.ofNat 64 k) (w1 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 448) w)
     (w2 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 704) w) (hcur : EvCur F l.length st.data)
-    {R : MachineState → Prop} (hR : ∀ st', FailStop (Failed F.c F.p F.n F.yp) st' → R st')
+    {R : MachineState → Prop} (hR : ∀ st', FailStop (Failed F.c F.p F.n F.yp ∧ ¬ BareKit F.c.K) st' → R st')
     (kP : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvM F (evPg 3120 .rax) [] (v :: l) m (m.grow k) g' st' →
       k < (m.grow k).used → EvPutOf F v m (m.grow k) k w → PgAt k g' →
       reg st'.data .rcx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 k) → reg st'.data .rbx = BitVec.ofNat 64 k →
@@ -148,7 +148,7 @@ theorem growB_step [ObPin] (C : EvCallees F.c) (hp : Placed code F.c.k) (hL : La
     (h : EvS F (evB 3432 3437) (v :: l) m g st) (hput : EvPutOf F v m m k w) (hk : k < 2 ^ 32) (hu : m.used ≤ k)
     (hx : reg st.data .r12 = BitVec.ofNat 64 k) (w1 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 528) w)
     (w2 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 800) w) (hcur : EvCur F l.length st.data)
-    {R : MachineState → Prop} (hR : ∀ st', FailStop (Failed F.c F.p F.n F.yp) st' → R st')
+    {R : MachineState → Prop} (hR : ∀ st', FailStop (Failed F.c F.p F.n F.yp ∧ ¬ BareKit F.c.K) st' → R st')
     (kP : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvM F (evPg 3269 .rax) [] (v :: l) m (m.grow k) g' st' →
       k < (m.grow k).used → EvPutOf F v m (m.grow k) k w → PgAt k g' →
       reg st'.data .rcx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 k) → reg st'.data .r12 = BitVec.ofNat 64 k →
@@ -178,7 +178,7 @@ theorem growA_step [ObPin] (C : EvCallees F.c) (hp : Placed code F.c.k) (hL : La
     (h : EvS F (evB 3444 3449) (v :: l) m g st) (hput : EvPutOf F v m m k w) (hk : k < 2 ^ 32) (hu : m.used ≤ k)
     (hx : reg st.data .rbx = BitVec.ofNat 64 k) (w1 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 528) w)
     (w2 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 800) w) (hcur : EvCur F l.length st.data)
-    {R : MachineState → Prop} (hR : ∀ st', FailStop (Failed F.c F.p F.n F.yp) st' → R st')
+    {R : MachineState → Prop} (hR : ∀ st', FailStop (Failed F.c F.p F.n F.yp ∧ ¬ BareKit F.c.K) st' → R st')
     (kP : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvM F (evPg 3334 .rax) [] (v :: l) m (m.grow k) g' st' →
       k < (m.grow k).used → EvPutOf F v m (m.grow k) k w → PgAt k g' →
       reg st'.data .rcx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 k) → reg st'.data .rbx = BitVec.ofNat 64 k →

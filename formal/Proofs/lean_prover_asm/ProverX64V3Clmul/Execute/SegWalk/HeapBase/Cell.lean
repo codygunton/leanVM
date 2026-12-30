@@ -70,6 +70,7 @@ theorem grow237 (hp : Placed code k) (P : c.Pre)
     (hbp : reg st.data .rbp = (slotC c).word.c1.lane.toBitVec)
     (hbx : reg st.data .rbx = (slotC c).word.c2.lane.toBitVec)
     (hev : obsS c.s c.cell = (slotS c).event (.unwritten c.cell))
+    (hfull : (slotS c).seg.events.size = h1.x.events.cap.toNat)
     (hpc : st.pc = Host.addrOf (k + 237))
     (cont : ∀ st' : MachineState, ObsDone k c st' → Eventually c.E.tr (Goal c) st') :
     Eventually c.E.tr (Goal c) st := by
@@ -84,7 +85,8 @@ theorem grow237 (hp : Placed code k) (P : c.Pre)
   have hr12_1 : reg st1.data .r12 = c.sa := henv_reg_ptr hm1 henv_base1 r12G
   refine call_in (env := henv c.F c.sa c.out st.data [] [] (fun _ ↦ 0) _) hpc1
     (growVec_seg .events hG σ1 c.sa h1 (slotS c) c.pg c.pgt c.ga c.n c.gh tb1)
-    ⟨⟨hpre, hrdi1⟩, B.growIn P hr1 .events hrdi1 hpre.toSegOn⟩
+    ⟨⟨hpre, hrdi1⟩, B.growIn P hr1 .events hrdi1 hpre.toSegOn
+      (P.2.room.eventsFit (n := 0) (s' := slotS c) (congrArg Array.size (SegMem.slot_events c.s c.cell)) hfull.symm)⟩
     (fun st2 hpc2 hrsp2 hpost ↦ ?_) fun st' h ↦ .done _ (.inr h)
   have hkeep := fun {p} ↦ B.toBody0.ofCall_keeps P hr1 hk1 hw1 hpost (p := p)
   obtain ⟨σ2, h2, tb2, B2, hret, hsv⟩ := B.toBody0.ofCall P hr1 hk1 hw1 hout1 hpost
@@ -216,9 +218,10 @@ theorem cell60 (hp : Placed code k) (P : c.Pre)
     exact hrdx
   -- The events' `Vec` full (`S1`, at `237`).
   have full : ∀ {st' : MachineState}, Match env wCell.S1 st'.data →
-      obsS c.s c.cell = s1.event (.unwritten c.cell) →
+      obsS c.s c.cell = s1.event (.unwritten c.cell) → fullC.eval env = true →
       st'.pc = Host.addrOf (k + 237) → Eventually c.E.tr (Goal c) st' := by
-    intro st' hm' he hpc'
+    intro st' hm' he hf hpc'
+    rw [hF] at hf
     have hsave := hm'.wordAt_written (o := 28) (n := 4)
       (show env.regions[0]? = some (c.F, 88) from rfl) (by decide) wCell_save (by
         show (UnOp.apply .trunc .W32 (reg st.data .rdx)).toNat < _
@@ -228,7 +231,7 @@ theorem cell60 (hp : Placed code k) (P : c.Pre)
     exact grow237 hp P hG (B.quiet P hwf hm' q1 (henv_reg_ptr hm' henv_base1 r12_1)) hsave
       (henv_reg_ptr hm' henv_base1 rdi1) ((hm'.regs _ _ r15_1).trans w16)
       ((hm'.regs _ _ r13_1).trans l0) ((hm'.regs _ _ rbp_1).trans l8)
-      ((hm'.regs _ _ rbx_1).trans l16) he hpc' cont
+      ((hm'.regs _ _ rbx_1).trans l16) he (of_decide_eq_true hf) hpc' cont
   have hnr : ∀ {b : Bool}, (b = true → c.cell < s1.seg.next.1 ∨ s1.seg.next.2 ≤ c.cell) →
       b = true → inRange s1.seg.next c.cell = false := fun h hb ↦ by
     rw [inRange_iff]
@@ -249,9 +252,9 @@ theorem cell60 (hp : Placed code k) (P : c.Pre)
     rw [hO] at ho; rw [hU] at hu
     exact keep hm' (obs_keep (.inr ⟨ho, of_decide_eq_true hu⟩)) (.inr ⟨hpc', hk⟩)
   · -- Unwritten, not its own: the event, the `Vec` full.
-    obtain ⟨-, ho, hu, -⟩ := hc
+    obtain ⟨hf, ho, hu, -⟩ := hc
     rw [hO] at ho; rw [hU] at hu
-    exact full hm' (obs_event ho (.inl (of_decide_eq_true hu))) hpc'
+    exact full hm' (obs_event ho (.inl (of_decide_eq_true hu))) hf hpc'
   · obtain ⟨hf, ho, hu, -⟩ := hc
     rw [hO] at ho; rw [hU] at hu
     exact room hm' (obs_event ho (.inl (of_decide_eq_true hu))) hf hpc'
@@ -276,19 +279,19 @@ theorem cell60 (hp : Placed code k) (P : c.Pre)
       simpa using this
     exact aband hm' (obs_abandon (state_linked hl) (.inl ho)) (.inl ⟨hpc', hk'⟩)
   · -- Linked, not its own, below `next`: the event.
-    obtain ⟨-, hb, ho, hl, -, -⟩ := hc
+    obtain ⟨hf, hb, ho, hl, -, -⟩ := hc
     rw [hO] at ho; rw [hL] at hl
     exact full hm' (obs_event ho (.inr ⟨state_linked hl,
-      hnr (fun h ↦ .inl (of_decide_eq_true (by rw [← hBN]; exact h))) hb⟩)) hpc'
+      hnr (fun h ↦ .inl (of_decide_eq_true (by rw [← hBN]; exact h))) hb⟩)) hf hpc'
   · obtain ⟨hf, hb, ho, hl, -, -⟩ := hc
     rw [hO] at ho; rw [hL] at hl
     exact room hm' (obs_event ho (.inr ⟨state_linked hl,
       hnr (fun h ↦ .inl (of_decide_eq_true (by rw [← hBN]; exact h))) hb⟩)) hf hpc'
   · -- Linked, not its own, past `next`: the event.
-    obtain ⟨-, hq, -, ho, hl, -, -⟩ := hc
+    obtain ⟨hf, hq, -, ho, hl, -, -⟩ := hc
     rw [hO] at ho; rw [hL] at hl
     exact full hm' (obs_event ho (.inr ⟨state_linked hl,
-      hnr (fun h ↦ .inr (of_decide_eq_true (by rw [← hPN]; exact h))) hq⟩)) hpc'
+      hnr (fun h ↦ .inr (of_decide_eq_true (by rw [← hPN]; exact h))) hq⟩)) hf hpc'
   · obtain ⟨hf, hq, -, ho, hl, -, -⟩ := hc
     rw [hO] at ho; rw [hL] at hl
     exact room hm' (obs_event ho (.inr ⟨state_linked hl,

@@ -307,10 +307,10 @@ theorem ev_next (hp : Under ρ k X.d) (hG : GrowOneE ρ
       cases CmpOp.apply .eq .W64 _ _ <;> simp
     exact .done _ (.inl (room_leaf H (A := ev) (B := evR) ⟨rfl, rfl, rfl⟩ ⟨rfl, rfl, rfl⟩ rfl hA
       rfl ok_evRoom.1 ok_evRoom.2 hm hroom hpc))
-  · obtain ⟨hm, -, hpc⟩ := hl
+  · obtain ⟨hm, hcd, hpc⟩ := hl
     obtain ⟨hok, hlim, hcov, hrsp, hrdi⟩ := ok_evGrow
     refine (grow_leaf hp.full hp.hin hG H (A := ev) (B := evRet) ⟨rfl, rfl, rfl⟩ rfl ⟨rfl, rfl, rfl⟩ rfl hA rfl
-      hok hlim hcov hrsp hrdi hm hpc).bindR fun st2 h ↦ ?_
+      hok hlim hcov hrsp hrdi hm (PutKit.full_of hcd.1) hpc).bindR fun st2 h ↦ ?_
     rcases h with ⟨g2, h2⟩ | h
     · exact hp.walk h2 (PutKit.cut_rs hp.ok hp.hin rfl h2.p.1.1.base h2.p.1.1.sa _) wEvRet ⟨trivial, trivial⟩ ⟨fun _ hl ↦ .done _ (.inl
         (gret_leaf H (A := evRet) (B := evR) ⟨rfl, rfl, rfl⟩ ⟨rfl, rfl, rfl⟩ rfl h2

@@ -73,7 +73,7 @@ theorem bounded_dlog_E {E : RunCfg} (P : DlogPlaced) (hE : E.Ok) (hS : E.rt.budg
         exact .inl ⟨(O.held.table.2.2.2.2.2.2.2.1 b hb).1, List.not_mem_nil⟩)
     exact .inl ⟨hpc, hrsp, O.post_of_table (hok.2.2.1.1 _ (List.mem_cons_of_mem _ List.mem_cons_self)) hreg hemp D.rt hdf D.own htab A.step hsw hha
       ⟨rfl, D.tag, D.val⟩ A.hole⟩
-  · exact .inr (hE.stop st hstop.1)
+  · exact .inr (hE.stop st hstop.1 hstop.2)
 
 /-- **`bounded_dlog` on the segment's machine in a claim's run** (`ClaimTable`). -/
 theorem once_dlog_E {F : List Region} {rt : Runtime} {S0 : Nat} {tb : BitVec 64} {R W Z : BitVec 64 → Prop} {m0 : MachineData} {d0 : DataMem} (P : DlogPlaced)
@@ -81,9 +81,16 @@ theorem once_dlog_E {F : List Region} {rt : Runtime} {S0 : Nat} {tb : BitVec 64}
     BoundedDlogE (onceCfg (tableCellZ Z) F rt S0 tb R W m0) (onceCfg (tableCellZ Z) F rt S0 tb R W m0).rt S :=
   bounded_dlog_E P h.ok hS (h.run (by omega)) fun _ _ hi q hq hz ↦ GInv.base hi.1 q (.inr (.inr (.inr hz))) hq
 
+/-- **`once_dlog_E` with the claim's stop set `P` named.** -/
+theorem once_dlog_at {F : List Region} {rt : Runtime} {S0 : Nat} {tb : BitVec 64} {R W Z : BitVec 64 → Prop} {m0 : MachineData} {d0 : DataMem} (P : DlogPlaced)
+    (h : ClaimTable F S0 R W Z m0 d0) (hS : rt.budget + 3168 ≤ S) {Stp : MachineState → Prop} (hP : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Stp st) :
+    BoundedDlogE ({ onceCfg (tableCellZ Z) F rt S0 tb R W m0 with Stp := Stp } : RunCfg) (onceCfg (tableCellZ Z) F rt S0 tb R W m0).rt S :=
+  bounded_dlog_E P (h.okAt hP) hS (h.runAt (by omega) Stp) fun _ _ hi q hq hz ↦ GInv.base hi.1 q (.inr (.inr (.inr hz))) hq
+
 end
 
 #guard_axioms bounded_dlog_E
 #guard_axioms once_dlog_E
+#guard_axioms once_dlog_at
 
 end ProverX64V3Clmul.Execute.SegWalk

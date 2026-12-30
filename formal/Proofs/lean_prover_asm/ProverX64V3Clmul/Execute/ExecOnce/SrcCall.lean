@@ -44,8 +44,8 @@ omit [Kraken.Labels] in
 /-- **The program's ops and sites.** -/
 theorem progSrc_of (h : ProgramIn (ProgIn c) c.m0.dmem c.prog p) (hnw : NoWrap c.prog 216) :
     ∃ ops, ProgSrc c c.m0.dmem (p.decoded.compiled hs) ops := by
-  obtain ⟨⟨v, h1, -, h3, h4, h5⟩, -, -, -, hs, hsR⟩ := h
-  refine ⟨v.ptr, ?_, h1.2.1, h1.2.2.1, fun i hi ↦ h5 i hi, ⟨h3, h4⟩, hs, hsR⟩
+  obtain ⟨⟨v, h1, -, h3, h4, h5⟩, -, -, -, hs, hsR, hb⟩ := h
+  refine ⟨v.ptr, ?_, h1.2.1, h1.2.2.1, fun i hi ↦ h5 i hi, ⟨h3, h4⟩, hs, hsR, hb⟩
   unfold NoWrap at hnw ⊢
   rw [BitVec.toNat_add]
   have := Nat.mod_le (c.prog.toNat + (8#64 : BitVec 64).toNat) (2 ^ 64)

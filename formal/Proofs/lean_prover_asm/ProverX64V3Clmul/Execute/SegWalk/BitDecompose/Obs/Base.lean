@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.BitsRoom
 public import ProverX64V3Clmul.Execute.SegWalk.HintRun
 public import ProverX64V3Clmul.Execute.SegWalk.BitDecompose.Obs.Entry
 public import ProverX64V3Clmul.Execute.SegWalk.BitDecompose.Body.Loop
@@ -63,6 +64,8 @@ structure BCtx [Host] (ρ : RunCfg) (k : Nat) (c : HCtx) (value : Nat) (bits : E
   H : ObsKit.OPre c 24 (fsB value bits nbits)
   ht : c.fp + value < maxCells
   hnb : nbits ≤ 192
+  /-- Room for the value's look, a heap pointer's, and one event more. -/
+  hroom : Room ρ c.s 3 1
 
 end
 
@@ -197,7 +200,7 @@ private theorem hdirty : ∀ x ∈ dirtyRs, (x.1 = 0 ∧ x.2.2 ≤ 2808) ∨ (x.
 /-- **From the loop's head on entry**, `nbits > 0` bits from `bb`, the machine `s1`: the loop,
 then the next hint. -/
 theorem head_run (B : BCtx ρ k c value bits nbits) {s1 : SegMem GPow}
-    (hsr : SegMem.SameRanges c.s s1) {bb : Nat} (hbb : bb + nbits ≤ maxCells) (hn0 : 0 < nbits)
+    (hsr : SegMem.SameRanges c.s s1) (hr1 : Room ρ s1 1 1) {bb : Nat} (hbb : bb + nbits ≤ maxCells) (hn0 : 0 < nbits)
     {res : Except Fault (SegMem GPow)}
     (hres : res = .ok (putEachSeg s1 bb (Body.bitF (sl (X c value bits nbits)).1.word) nbits))
     {g : Nat → BitVec 64} {st : MachineState}
@@ -205,7 +208,7 @@ theorem head_run (B : BCtx ρ k c value bits nbits) {s1 : SegMem GPow}
       (fun _ ↦ True) g m ∧ OW (X c value bits nbits) g) g st)
     (h29 : g 29 = BitVec.ofNat 64 nbits) (h49 : g 49 = BitVec.ofNat 64 bb) :
     Eventually ρ.tr (Done ρ k c (fw c) res) st :=
-  (Body.loop_run B.hp B.hO B.hG B.hSp B.H.toPieceCore hsr B.hnb hbb hn0
+  (Body.loop_run B.hp B.hO B.hG B.hSp B.H.toPieceCore hsr hr1 B.hnb hbb hn0
     (head_at B.H.toHFrame hA h29 (by have := B.hnb; omega) h49
       (by unfold maxCells at hbb; omega))).monoR
     fun _ h ↦ h.elim (fun h ↦ .inl ⟨h.1, _, hres, h.2⟩) fun h ↦ .inr (.inr h)
@@ -213,7 +216,7 @@ theorem head_run (B : BCtx ρ k c value bits nbits) {s1 : SegMem GPow}
 /-- **From the hint read again after `heap_base`** (`reHB`), the heap's base `b`, the machine `s''`
 after `heap_base`: the next hint, or the loop. -/
 theorem reHB_run (B : BCtx ρ k c value bits nbits) {s'' : SegMem GPow}
-    (hsr : SegMem.SameRanges c.s s'') {b : Nat} (hbb : b + nbits ≤ maxCells)
+    (hsr : SegMem.SameRanges c.s s'') (hr1 : Room ρ s'' 1 1) {b : Nat} (hbb : b + nbits ≤ maxCells)
     {res : Except Fault (SegMem GPow)}
     (hres : res = .ok (putEachSeg s'' b (Body.bitF (sl (X c value bits nbits)).1.word) nbits))
     {g : Nat → BitVec 64} {st : MachineState}
@@ -248,7 +251,7 @@ theorem reHB_run (B : BCtx ρ k c value bits nbits) {s'' : SegMem GPow}
         (fun _ ↦ True) g m ∧ OW (X c value bits nbits) g) L rfl rfl ⟨rfl, rfl, rfl⟩ rfl hA
       (fun h ↦ h.1.1) hown (lookup_none (ks := [29, 49]) rfl (by decide)) ok_RH.1 ok_RH.2
       (by decide) hm hpc fun h ↦ ⟨h, hw.over ⟨rfl, rfl, rfl⟩ rfl⟩
-    refine head_run B hsr hbb hn0 hres hB h8 ?_
+    refine head_run B hsr hr1 hbb hn0 hres hB h8 ?_
     show (Sym.un .trunc .W32 (.var 49)).eval (reHB.envAt k g st.data) = _
     exact trunc_eval h49 (by unfold maxCells at hbb; omega)
 
@@ -304,7 +307,8 @@ theorem afterHB_run (B : BCtx ρ k c value (.heap p) nbits) (hp : c.fp + p < max
         (fun h ↦ h.1) hown (lookup_none (ks := [49]) rfl (by decide))
         (by rw [Body.gOf_none rfl]; exact ho.q) ok_BR.1 (by rw [List.append_nil]; exact ok_BR.2)
         (by decide) hm hpc fun h ↦ ⟨⟨h, hw.over ⟨rfl, rfl, rfl⟩ rfl⟩, ?_⟩
-      · exact reHB_run B (soAt_ranges.trans (ObsKit.heapBase_ranges hres)) hbb (res_ok B.ht (bits_heap_ok hp hres hbb)) hB
+      · exact reHB_run B (soAt_ranges.trans (ObsKit.heapBase_ranges hres))
+          (B.hroom.look.bitsBase (bits_heap_ok hp hres hbb)) hbb (res_ok B.ht (bits_heap_ok hp hres hbb)) hB
       · show (rg wAfterHB.S2 .rdx).eval (afterHB.envAt k g st.data) = _
         rw [ok_BR_rdx, bytes_eval, show (8 : Nat) * 4 = 32 from rfl]
         show BitVec.ofNat 64 ((g 27).toNat / 2 ^ 32 % 2 ^ 32) = _
@@ -429,7 +433,7 @@ theorem hintR_run (B : BCtx ρ k c value bits nbits) {g : Nat → BitVec 64} {st
     have hB := frame_edge (B := headO) (σ := σHS) (P' := OD (X c value (.stack b) nbits) fwRs) L rfl
       rfl ⟨rfl, rfl, rfl⟩ rfl hA (fun h ↦ h.1) so_own (lookup_none (ks := [29, 49]) rfl (by decide))
       ok_HH.1 ok_HH.2 (by decide) hm hpc fun h ↦ ⟨h, hw.over ⟨rfl, rfl, rfl⟩ rfl⟩
-    refine head_run B soAt_ranges hbb hn0 (res_ok B.ht (bits_stack_ok hbb)) hB h8 ?_
+    refine head_run B soAt_ranges (B.hroom.look.mono (by decide) (by decide)) hbb hn0 (res_ok B.ht (bits_stack_ok hbb)) hB h8 ?_
     show (Sym.un .trunc .W32 offH).eval (hintR.envAt k g st.data) = _
     refine trunc_eval ?_ (by unfold maxCells at hbb; omega)
     show BinOp.apply .add .W64 ((hintR.envAt k g st.data).vars 55)
@@ -453,7 +457,7 @@ theorem hintR_run (B : BCtx ρ k c value bits nbits) {g : Nat → BitVec 64} {st
       exact of_decide_eq_true h
     obtain ⟨hok, hlim, hcov, hrsp, hrdi, hrsi, hrdx⟩ := ok_HB
     refine (heapBase_leaf B.hp.ok B.hp.full B.hp.hin (B := afterHB) (cell := c.fp + q) B.hHB L (restA := [(50, 24)]) rfl rfl rfl
-      ⟨rfl, rfl, rfl⟩ rfl hA hA.p.1 so_own soAt_ranges (B.hcs.core soAt_core) (fun r b n hb hr i hi ↦ ?_) ⟨104, by decide, by decide⟩
+      ⟨rfl, rfl, rfl⟩ rfl hA hA.p.1 so_own soAt_ranges (B.hcs.core soAt_core) (B.hroom.look.mono (by decide) (by decide)) (fun r b n hb hr i hi ↦ ?_) ⟨104, by decide, by decide⟩
       (lookup_none (ks := [29]) rfl (by decide)) hok hlim hcov hrsp hrdi hrsi hrdx ?_ hm hpc
       (R := fun g' ↦ OW (X c value (.heap q) nbits) g' ∧ g' 29 = BitVec.ofNat 64 nbits)
       fun d2 ↦ ⟨hw.of_eq (ObsKit.gC_hb (by decide) (by decide) rfl)

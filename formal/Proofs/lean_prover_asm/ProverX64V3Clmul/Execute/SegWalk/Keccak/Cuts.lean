@@ -277,7 +277,7 @@ def ReadsSpec (ρ : RunCfg) (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
     Prop :=
   ∀ mo tail b8 cap out x flags cells m, Pre c mo tail b8 cap out x flags la hk ks → Side c →
     cellsE c.fp (keccakOffsets mo tail b8 cap out x) = .ok cells →
-    CellsDone c la hk out cells m →
+    CellsDone c la hk out cells m → Room ρ c.s 1 18 →
     Eventually ρ.tr
       (fun st ↦
         (st.pc = Host.addrOf (k + 5683) ∧ ∃ reads s,
@@ -292,7 +292,7 @@ def ReadsSpec (ρ : RunCfg) (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
 def InputSpec (ρ : RunCfg) (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState) :
     Prop :=
   ∀ mo tail b8 cap out x flags reads cs s m, Pre c mo tail b8 cap out x flags la hk ks → Side c →
-    ReadsDone c la hk out reads cs s m →
+    ReadsDone c la hk out reads cs s m → Room ρ s 1 1 →
     Eventually ρ.tr
       (fun st ↦
         (st.pc = Host.addrOf (k + 5769) ∧ ∃ lanes, keccakInputOf flags reads = some lanes ∧
@@ -315,7 +315,7 @@ def RoundsSpec (ρ : RunCfg) (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr
 def BaseSpec (ρ : RunCfg) (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState) :
     Prop :=
   ∀ mo tail b8 cap out x flags lanes w s m, Pre c mo tail b8 cap out x flags la hk ks → Side c →
-    Rounds c la hk ks lanes out w s (keccakF1600 lanes) m →
+    Rounds c la hk ks lanes out w s (keccakF1600 lanes) m → Room ρ s 1 1 →
     Eventually ρ.tr
       (fun st ↦
         (st.pc = Host.addrOf (k + 6768) ∧ ∃ base, cellAt c.fp out = .ok base ∧
@@ -334,7 +334,7 @@ def WriteSpec (ρ : RunCfg) (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
     (place : Bool) (exits : List Nat) : Prop :=
   ∀ mo tail b8 cap out x flags lanes w s base m, flags.place.isSome = place →
     Pre c mo tail b8 cap out x flags la hk ks → Side c →
-    BaseDone c la hk ks lanes out w s base m →
+    BaseDone c la hk ks lanes out w s base m → Room ρ s 4 14 →
     Eventually ρ.tr
       (fun st ↦
         (st.pc = Host.addrOf (k + 8143) ∧ ∃ pl s',
@@ -362,7 +362,7 @@ fields the row's words `v` (`kFields`), the pc advanced. -/
 def RowSpec (ρ : RunCfg) (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState) :
     Prop :=
   ∀ mo tail b8 cap out x flags lanes v s m, Pre c mo tail b8 cap out x flags la hk ks → Side c →
-    RowPre c la hk ks lanes v s m →
+    RowPre c la hk ks lanes v s m → Room ρ s 1 1 →
     Eventually ρ.tr
       (fun st ↦ (st.pc = Host.addrOf (k + 9534) ∧
           Next c (fw c) la hk ks (ks.push lanes) (s.row 5) (c.pc + 1) c.fp

@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.OnceReal
 public import ProverX64V3Clmul.Execute.ExecOnce.EntrySeed
+import ProverAsm.Model.Segments.PlanNames
 import ProverX64V3Clmul.Execute.ExecOnce.RunEnd.OncePost
 import ProverAsm.Contract.Prove.HoldShared
 import ProverAsm.Model.End.WitnessName
@@ -123,7 +124,7 @@ theorem entrySeg_blocks {wb : List Region} (h : ExecuteOncePre V Z σ0 m0 shimRe
   obtain ⟨ctrl, N, ops, -, hS⟩ := entrySeg_seed hP (entry_of_shared h hsp hv hO hP shimRepr_name).1
     ⟨fun b hb ↦ hlive b (mem_view.mp hb).1, fun b hb ↦ hvec b (mem_view.mp hb).1⟩ (entryRo_of h hC)
     (loopRo_of_shared h hCl) (segImage_of h hC) hq h.prog hws (witOf_slice rfl h.slice)
-    (fun b hb ↦ mem_view.mpr ⟨(h.buf b (hbk ▸ hb)).1, (h.buf b (hbk ▸ hb)).2.1⟩) hf hvk
+    (fun b hb ↦ mem_view.mpr ⟨(h.buf b (hbk ▸ hb)).1, (h.buf b (hbk ▸ hb)).2.1⟩) hf hvk (streamNames_lt hv hsp)
   exact ⟨hk, _, ops, hS⟩
 
 /-- **The image at the entry with the dispatch's `TOPOLOGY`** `w`. -/

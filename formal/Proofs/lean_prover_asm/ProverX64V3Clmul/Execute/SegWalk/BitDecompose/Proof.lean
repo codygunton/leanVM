@@ -26,7 +26,7 @@ public section
 
 /-- **`BitDecompose`'s contract** (`Spec`), its code placed at `k`. -/
 theorem spec [Host] {ρ : RunCfg} {k : Nat} {c : HCtx} {value : Nat} {bits : Exec.BitsDest} {nbits : Nat}
-    (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S) (hO : OverE ρ c.rt c.S)
+    (hp : On ρ k c) (hroom : Room ρ c.s 3 1) (hE : ExecErrorNewE ρ c.rt c.S) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S)
     (hSp : SpreadE ρ c.rt c.S) (hHB : HeapBaseE ρ c.rt c.S) (hcs : CacheSound c.s) (H : HandlerPre c)
@@ -36,7 +36,7 @@ theorem spec [Host] {ρ : RunCfg} {k : Nat} {c : HCtx} {value : Nat} {bits : Exe
   have HO := Obs.opre H hl2 hh
   refine (Obs.entry_run hp hE HO hnb).bindR fun st h ↦ ?_
   rcases h with ⟨ht, _, hA⟩ | h
-  · have B : Obs.BCtx ρ k c value bits nbits := ⟨hp, hE, hO, hG, hSp, hHB, hcs, HO, ht, hnb⟩
+  · have B : Obs.BCtx ρ k c value bits nbits := ⟨hp, hE, hO, hG, hSp, hHB, hcs, HO, ht, hnb, hroom⟩
     refine (Obs.obs_done hp hO hG (Obs.lpre HO ht) hA).bindR fun st2 h2 ↦ ?_
     rcases h2 with ⟨_, h2⟩ | h2
     · exact Obs.obs_run B h2

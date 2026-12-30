@@ -87,10 +87,12 @@ counts' `grow_one`'s contracts given. -/
 theorem reads_spec (hR : ρ.Ok) (hF : ρ.Full) {c : OpCtx} (hI : HIn ρ c.toHCtx) (hp : Placed code k) {isXor : Bool} (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ RC.pendGrowLabel 8 4 c.rt c.S) :
     ReadsSpec ρ k c isXor := by
-  intro aa ab ac s m H hsr hRd
+  intro aa ab ac s m H hsr haa hroom hRd
   obtain ⟨σ', h', tb', hs, hra, hon, hfr, hlk, hro⟩ := hRd.step
+  have r2 : Room ρ (s.read aa).2.2 1 1 := hroom.uses (n := 1) (k := 0) (r := 1) (j := 1) (.read s haa)
   have hg := RC.goal (k := k) (r := ⟨c, isXor, aa, ab, ac, s, m, σ', h', tb'⟩)
-    ⟨hR, hF, hI.of_segStep H.toPieceCore hs hsr, hp, RC.Pre.mk hRd hs hra hon hfr hlk hro, hO, hG⟩
+    ⟨hR, hF, hI.of_segStep H.toPieceCore hs hsr (hroom.mono (Nat.le_refl _) (by decide)), hp, RC.Pre.mk hRd hs hra hon hfr hlk hro,
+      by dsimp only; exact r2, hO, hG⟩
   -- `RC.mk`'s projections reduced by `dsimp`: a defeq check through them would reduce
   -- `readsOut` (`Prod.snd` of it) to whnf.
   unfold RC.Goal at hg

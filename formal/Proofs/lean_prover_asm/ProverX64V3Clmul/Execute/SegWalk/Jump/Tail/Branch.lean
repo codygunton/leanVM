@@ -132,18 +132,18 @@ theorem inc_eval {x : BitVec 64} {pc : Nat} (hx : x.toNat % 2 ^ 32 = pc) (h : pc
 /-- **The run's bytes after the row**: at a run from the handler's entry that also builds the rows' blocks `rb`, what `ExecError::new` reads off them. -/
 theorem _root_.ProverX64V3Clmul.Execute.SegWalk.HIn.of_rowStep {E : RunCfg} {z : HCtx} (hI : HIn E z) {rb : List Region} (hR : ReadsOff z rb) {S : Nat} {σ' : RtState}
     {h' : SegHdrs} {s' : SegMem GPow} {tb' : Option GPowHdr} {rb' : List Region} {m : MachineData}
-    (hs : OpStep z.rt S z.σ z.sa z.h z.s z.pg z.pgt z.ga z.n z.gh z.tb z.W rb σ' h' s' tb' rb' z.m0 m) (hr : SegMem.SameRanges z.s s') :
+    (hs : OpStep z.rt S z.σ z.sa z.h z.s z.pg z.pgt z.ga z.n z.gh z.tb z.W rb σ' h' s' tb' rb' z.m0 m) (hr : SegMem.SameRanges z.s s') (hroom : Room E s' 1 1) :
     HIn E { z with σ := σ', h := h', s := s', tb := tb', m0 := m } := by
   obtain ⟨P, hP, hPr⟩ := hR.sites
-  exact hI.next rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl hs.g hr.1 hr.reads hs.empty fun d hd q hq ↦ sitesFoot_of_agree (fun q hq ↦ by
+  exact hI.next rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl hs.g hr.1 hr.reads hs.empty (fun d hd q hq ↦ sitesFoot_of_agree (fun q hq ↦ by
     have hp := hP.foot _ (fun _ _ ↦ rfl) q hq
     exact (hd q fun hin ↦ hP.w q hp (.inr hin)).trans
-      (hs.keeps (hP.mapped q hp) (hP.notOwned q hp) (hP.seg q hp) (hP.table q hp) (hP.w q hp) (hPr q hp))) hq
+      (hs.keeps (hP.mapped q hp) (hP.notOwned q hp) (hP.seg q hp) (hP.table q hp) (hP.w q hp) (hPr q hp))) hq) hroom
 
 /-- **The branch** from 5153 under `Tail`: `c = 0` the back edge with `OpNext` at the row's
 machine and the pc's successor; `c ≠ 0` `jumpD`'s entry (5155) under `Tail`. -/
 theorem tail_branch {E : RunCfg} (hp : Placed code k) (hR : E.Ok) (hI : HIn E c.toHCtx) (hRd : ReadsOff c.toHCtx (rowBlocks c.rs)) (H : OpPre c)
-    (hr : SegMem.SameRanges c.s s) (hpcLt : c.pc + 1 < 2 ^ 32)
+    (hr : SegMem.SameRanges c.s s) (hroom : Room E s 1 1) (hpcLt : c.pc + 1 < 2 ^ 32)
     (T : Tail c cv d f s m) :
     Eventually E.tr
       (fun st ↦
@@ -167,7 +167,7 @@ theorem tail_branch {E : RunCfg} (hp : Placed code k) (hR : E.Ok) (hI : HIn E c.
     show (Tail.T.envAt k (ErrCall.gZ z) m).base 0 + BitVec.ofInt 64 8 = _
     rw [hb0]
     exact BitVec.sub_add_cancel _ _
-  refine At2.walkE hR hp hA ((hI.of_rowStep hRd hs hr : HIn E z).cut hR ((CellsKit.regions_rs' rfl).trans (by rw [(ErrCall.gZ_gh HZ).base]; rfl)) _) Tail.ok_T ⟨trivial, trivial, trivial⟩
+  refine At2.walkE hR hp hA ((hI.of_rowStep hRd hs hr hroom : HIn E z).cut hR ((CellsKit.regions_rs' rfl).trans (by rw [(ErrCall.gZ_gh HZ).base]; rfl)) _) Tail.ok_T ⟨trivial, trivial, trivial⟩
     ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩
   · -- `c = 0`: the back edge
     obtain ⟨hm, ⟨hc, -⟩, hpc1⟩ := hl
@@ -192,8 +192,8 @@ variable {plan : Plan} {ks : Array KeccakState} {r : Run}
 /-- **`tail`'s contract** from the taken branch's. -/
 theorem tail_spec {E : RunCfg} (hp : Placed code k) (hR : E.Ok) (hI : HIn E c.toHCtx) (hRd : ReadsOff c.toHCtx (rowBlocks c.rs))
     (hK : TakenSpec E k c plan ks r) : TailSpec E k c plan ks r := by
-  intro cv d f s m H hr hcs hplan hpcLt hpc hfp T
-  refine (tail_branch hp hR hI hRd H hr hpcLt T).bindR fun st h ↦ ?_
+  intro cv d f s m H hr hroom hcs hplan hpcLt hpc hfp T
+  refine (tail_branch hp hR hI hRd H hr hroom hpcLt T).bindR fun st h ↦ ?_
   rcases h with ⟨hcv, hpc1, hN⟩ | ⟨hcv, hpc1, T'⟩
   · refine .done _ (.inl ⟨hpc1, { r with pc := r.pc + 1 }, s, ?_, ?_⟩)
     · simp only [branchE, hcv, ne_eq, not_true_eq_false, ↓reduceIte]
@@ -205,7 +205,7 @@ theorem tail_spec {E : RunCfg} (hp : Placed code k) (hR : E.Ok) (hI : HIn E c.to
     subst hpc1
     have hB : branchE plan ks r cv d f s = takenE plan ks r d f s := by
       simp only [branchE, ne_eq, hcv, not_false_eq_true, ↓reduceIte]
-    refine (hK _ _ _ _ _ H hr hcs hplan hcv T').monoR fun st h ↦ ?_
+    refine (hK _ _ _ _ _ H hr hroom hcs hplan hcv T').monoR fun st h ↦ ?_
     rcases h with ⟨h1, r', s', hb, hN⟩ | ⟨h1, e, hb, hE⟩ | hs
     · exact .inl ⟨h1, r', s', hB.trans hb, hN⟩
     · exact .inr (.inl ⟨h1, e, hB.trans hb, hE⟩)
