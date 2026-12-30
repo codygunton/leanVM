@@ -13,8 +13,8 @@ public import ProverAsm.Runtime.X64.PoolInit.TurnAttr
 - `spawn_turn`: **one turn of the spawn loop** (`SpawnTurnOr`), from `TurnHyps`.
 
 Hypotheses of its own (`TailHyps`): `CreateCall`, `pthread_create`'s call, which `create_at` (`TurnCreate.lean`) proves from its
-contract and the worker's start; `CreateFails`, the path that prints an error and aborts where no thread was
-made.
+contract and the worker's start; `CreateFailsBy`, the path that prints an error and aborts where this run's
+`pthread_create` returned an error. `CreateFails`: the same without that fact.
 -/
 
 namespace ProverAsm.Runtime.X64.PoolInit
@@ -22,6 +22,7 @@ namespace ProverAsm.Runtime.X64.PoolInit
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Runtime.Hrk
 open ProverAsm.Runtime.Topo ProverAsm.Runtime.Spawn
 open ProverX64V3Clmul.Pool.ParallelPoolClosure02
+open ProverX64V3Clmul.DispKit (RunsBy eventually_runsBy)
 open ProverX64V3Clmul.KeccakGkr (not_isNone_of_isSome scratch_iff)
 
 @[expose] public section
@@ -75,10 +76,19 @@ def CreateFails : Prop :=
     AttrAt rt Sc σ c P tb off T m p wp i tbs t s f pk nm e l v x σ1 R st.data → StdVals 2 tb st.data.dmem →
     A.Init st.data.dmem (fb m + BitVec.ofNat 64 248) → Eventually (step1 Host.exe) E st
 
+/-- `CreateFails` from the states that have `Q`. -/
+def CreateFailsIf (Q : MachineState → Prop) : Prop :=
+  ∀ i tbs t s f pk nm e l v x σ1 R st, st.pc = Host.addrOf (k + 675) → rspOf st.data = fb m + 8#64 →
+    AttrAt rt Sc σ c P tb off T m p wp i tbs t s f pk nm e l v x σ1 R st.data → StdVals 2 tb st.data.dmem →
+    A.Init st.data.dmem (fb m + BitVec.ofNat 64 248) → Q st → Eventually (step1 Host.exe) E st
+
+/-- **`CreateFails` where the call that refused is known**: the run made the call of `pthread_create` that returns to `491`, and it returned an error. -/
+def CreateFailsBy : Prop := CreateFailsIf k rt Sc σ c P tb off T m p wp A E (CallRefused E "pthread_create" (Host.addrOf (k + 491)))
+
 /-- **What the end of a turn takes.** -/
 structure TailHyps : Prop where
   create : CreateCall k rt Sc σ c P tb off T m p wp A E
-  fails : CreateFails k rt Sc σ c P tb off T m p wp A E
+  fails : CreateFailsBy k rt Sc σ c P tb off T m p wp A E
   slots : ∀ l ∈ ["pthread_attr_destroy", "pthread_detach"], SlotRead Sc σ c P tb m l
 
 /-- **What a turn takes**, at every entry of the closure: its three parts' hypotheses. -/
@@ -391,25 +401,25 @@ theorem finish_turn (H : AttrHyps k rt Sc σ c P tb off T m p wp A E) (hsl : ∀
   exact (drop_refs H.placed h hs hnt (hpc4.trans hh3.2.2.2) (by rw [hr4, hr3])
     ((hsv4 .r14 rfl).trans (hh3.1.regs _ _ f3)) a4).mono fun st' h' ↦ .inl ⟨h'.1, σ4, h'.2⟩
 
-/-- From `491` with an error number to `675`. -/
-theorem no_thread (H : AttrHyps k rt Sc σ c P tb off T m p wp A E) (hF : CreateFails k rt Sc σ c P tb off T m p wp A E)
+/-- From `491` with an error number to `675`, with a fact `Q` that the run keeps. -/
+theorem no_thread_if {Q : MachineState → Prop} (H : AttrHyps k rt Sc σ c P tb off T m p wp A E) (hF : CreateFailsIf k rt Sc σ c P tb off T m p wp A E Q)
     (hsl : SlotRead Sc σ c P tb m "pthread_attr_destroy") (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P tb m)
     {st : MachineState} {s f nm e x : BitVec 64} {l : Nat} (hpc : st.pc = Host.addrOf (k + 491))
     (hr : rspOf st.data = fb m + 8#64) (h15 : reg st.data .r15 = fb m + BitVec.ofNat 64 248)
     (hI : A.Init st.data.dmem (fb m + BitVec.ofNat 64 248)) (h0 : (reg st.data .rax).setWidth 32 ≠ 0#32)
-    (a : AttrAt rt Sc σ c P tb off T m p wp i tbs t s f pk nm e l v x σ1 R st.data) (hv : StdVals 2 tb st.data.dmem) :
-    Eventually (step1 Host.exe) E st := by
+    (a : AttrAt rt Sc σ c P tb off T m p wp i tbs t s f pk nm e l v x σ1 R st.data) (hv : StdVals 2 tb st.data.dmem)
+    (hQ : ∀ st', RunsBy Host.exe (fun _ ↦ False) st st' → Q st') : Eventually (step1 Host.exe) E st := by
   let env1 : Env := { Env.ofMachine st.data [(fb m, 744), (gotAddr "pthread_attr_destroy", 8)]
     (fun _ ↦ reg st.data .rax) (Host.addrOf (k + 496)).toBitVec with roRegions := [1] }
-  refine Eventually.bind (turn_walk H.placed h hs hpc a.turn hv tC1 (env := env1) (Us := [])
+  refine Eventually.bind (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (turn_walk H.placed h hs hpc a.turn hv tC1 (env := env1) (Us := [])
     (Rs := [(gotAddr "pthread_attr_destroy", 8)]) rfl rfl (fun r h1 h2 ↦ ro_one (n := 1) h1 h2) nofun .nil
     (fun r hr ↦ by rw [List.mem_singleton] at hr; subst hr; exact hsl.1) (fun _ _ ↦ not_inBlks_nil)
     (slot_match hsl a.turn hr ⟨rfl, h15, trivial⟩) (by
       intro lf hlf
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
       rcases hlf with rfl | rfl <;> trivial) rfl tC1_ok
-      (L := [(24, t.toNat), (168, v)]) (by simp [attrOs]) a.words)
-    fun st1 ⟨lf, hlf, hh, hi1, hv1, hw1, hso1⟩ ↦ ?_
+      (L := [(24, t.toNat), (168, v)]) (by simp [attrOs]) a.words))
+    fun st1 ⟨⟨lf, hlf, hh, hi1, hv1, hw1, hso1⟩, hrun⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl
   · have hk : ∀ r ∈ [Reg64.r13, .rbx, .r12, .r14], reg st1.data r = reg st.data r := fun r hr ↦
@@ -417,11 +427,21 @@ theorem no_thread (H : AttrHyps k rt Sc σ c P tb off T m p wp A E) (hF : Create
     exact hF _ _ _ _ _ _ _ _ _ _ _ _ _ _ hh.2.2 ((hh.1.regs _ _ tC1_regs.1).trans (rsp8 rfl))
       ⟨hi1, hw1, a.given.keep fun q hq ↦ a.turn.blk_same h hs hso1 hq not_inBlks_nil, (hk .r12 (by simp)).trans a.r12,
         (hk .r13 (by simp)).trans a.r13, (hk .r14 (by simp)).trans a.r14, (hk .rbx (by simp)).trans a.rbx⟩ hv1
-      (A.init_frame _ _ _ hI (attr_bytes hh.1 rfl (statesOk_spec tC1_ok (by simp)).2))
+      (A.init_frame _ _ _ hI (attr_bytes hh.1 rfl (statesOk_spec tC1_ok (by simp)).2)) (hQ _ hrun)
   · have hc : (!CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (reg st.data .rax) (reg st.data .rax)) (BitVec.ofNat 64 0)) =
       false := hh.2.1.1
     rw [test32, Bool.not_eq_false', decide_eq_true_eq] at hc
     exact absurd hc h0
+
+/-- From `491` with an error number to `675`. -/
+theorem no_thread (H : AttrHyps k rt Sc σ c P tb off T m p wp A E) (hF : CreateFails k rt Sc σ c P tb off T m p wp A E)
+    (hsl : SlotRead Sc σ c P tb m "pthread_attr_destroy") (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P tb m)
+    {st : MachineState} {s f nm e x : BitVec 64} {l : Nat} (hpc : st.pc = Host.addrOf (k + 491))
+    (hr : rspOf st.data = fb m + 8#64) (h15 : reg st.data .r15 = fb m + BitVec.ofNat 64 248)
+    (hI : A.Init st.data.dmem (fb m + BitVec.ofNat 64 248)) (h0 : (reg st.data .rax).setWidth 32 ≠ 0#32)
+    (a : AttrAt rt Sc σ c P tb off T m p wp i tbs t s f pk nm e l v x σ1 R st.data) (hv : StdVals 2 tb st.data.dmem) :
+    Eventually (step1 Host.exe) E st :=
+  no_thread_if (Q := fun _ ↦ True) H (fun i tbs t s f pk nm e l v x σ1 R st h1 h2 h3 h4 h5 _ ↦ hF i tbs t s f pk nm e l v x σ1 R st h1 h2 h3 h4 h5) hsl h hs hpc hr h15 hI h0 a hv fun _ _ ↦ trivial
 
 /-- **One turn of the spawn loop**, from what its three parts take. -/
 theorem spawn_turn (H : TurnHyps rt Sc off k tb A E) : SpawnTurnOr rt Sc off k tb E := by
@@ -434,12 +454,15 @@ theorem spawn_turn (H : TurnHyps rt Sc off k tb A E) : SpawnTurnOr rt Sc off k t
   refine Eventually.bind (to_create H2 h hs h1) fun st2 h2 ↦ ?_
   rcases h2 with h2 | ⟨t, s, f, pk, nm, e, l, n, σ2, R2, h2⟩
   · exact .done _ (.inr h2)
-  refine Eventually.bind (H3.create i tbs t s f pk nm e l n σ2 R2 st2 hi1 hiT h2) fun st3 h3 ↦ ?_
+  by_cases hE2 : E st2
+  · exact .done _ (.inr hE2)
+  refine Eventually.bind (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (H3.create i tbs t s f pk nm e l n σ2 R2 st2 hi1 hiT h2)) fun st3 ⟨h3, hrun⟩ ↦ ?_
   rcases h3 with h3 | ⟨hpc3, hr3, h15, hI, ⟨h0, nt, hnt, σ3, R3, tbs', a, x, hx, hJ⟩ | ⟨h0, σ3, R3, a, hv3⟩⟩
   · exact .done _ (.inr h3)
   · exact (finish_turn H2 H3.slots h hs hnt hpc3 hr3 h15 hI h0 a hx hJ).mono fun _ h' ↦
       h'.imp_left fun ⟨h1, σ4, h4⟩ ↦ ⟨h1, σ4, tbs', h4⟩
-  · exact (no_thread H2 H3.fails (H3.slots _ (by simp)) h hs hpc3 hr3 h15 hI h0 a hv3).mono fun _ h ↦ .inr h
+  · exact (no_thread_if H2 H3.fails (H3.slots _ (by simp)) h hs hpc3 hr3 h15 hI h0 a hv3
+      fun _ hr' ↦ CallRefused.later ⟨st2, hE2, h2.pc, h2.ret, st3, ⟨hpc3.trans h2.ret.symm, hr3.trans (congrArg (· + 8#64) h2.rsp.symm), h0⟩, hrun, .refl _⟩ hr').mono fun _ h ↦ .inr h
 
 end Turn
 

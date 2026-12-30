@@ -8,7 +8,7 @@ public import ProverAsm.Runtime.X64.PoolInit.TurnFormat
 
 The image's facts that a turn reads follow from the setup's precondition (`SpawnImage`). So what is left of `TurnHyps` is
 the contracts of the functions the turn calls (`TurnCallees`) and three statements on the turn's end (`TurnOpen`):
-`CreateCall`, which `create_call` proves, and the ends of a refusal, `RefusedTwice` and `CreateFails`, which are open.
+`CreateCall`, which `create_call` proves, and the ends of a refusal, `RefusedTwiceBy` and `CreateFailsBy`, which are open.
 -/
 
 namespace ProverAsm.Runtime.X64.PoolInit
@@ -38,9 +38,9 @@ structure TurnCallees [Host] (rt : Runtime) (Sc k : Nat) (A : Attrs) (E : Machin
 /-- **What this module leaves of a turn's own code.** -/
 structure TurnOpen [Host] (k : Nat) (rt : Runtime) (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (off T : Nat)
     (m : MachineData) (p wp : BitVec 64) (A : Attrs) (E : MachineState → Prop) : Prop where
-  refused : RefusedTwice k rt Sc σ c P tb off T m p wp A E
+  refused : RefusedTwiceBy k rt Sc σ c P tb off T m p wp A E
   create : CreateCall k rt Sc σ c P tb off T m p wp A E
-  fails : CreateFails k rt Sc σ c P tb off T m p wp A E
+  fails : CreateFailsBy k rt Sc σ c P tb off T m p wp A E
 
 end
 
