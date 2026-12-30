@@ -72,13 +72,13 @@ theorem Back.own_same (hB : Back c σ σ' bl own own nb tb tb' d d') (hL : Layou
   · exact not_inRange_of_apart' ((List.pairwise_append.mp hd.2).2.2 r hr b hb)
       (hB.before.apart.2.2 r (hB.before.live_of_lv (List.mem_append_left own hr))).2.1 hnw hr' hin
 
-/-- **From 360 to the call of `walk::<Mem>` to iteration 2**, and from there to its return (373), or a stop of the walk. -/
-theorem two_cut [LanesPin] (G : Lib c) (h : One360 c s es' st) {Stp : MachineState → Prop} (hwalk : ∀ y t mk,
+/-- **`two_cut` with the return** of the walk to iteration 2. -/
+theorem two_cut_back [LanesPin] (G : Lib c) (h : One360 c s es' st) {Stp : MachineState → Prop} (hwalk : ∀ y t mk,
       Walk (execInterp c.plan) .first s (.ok (true, y)) → interpMark c.plan y.2.1.pc = some mk →
       Walk (execInterp c.plan) (.at y.2.1.pc mk 1) y (.ok (true, t)) → WalkFromPin c t (.at y.2.1.pc mk 2) Stp) :
     Eventually (step1 Host.exe) (fun w ↦ ∃ y t mk, Walk (execInterp c.plan) .first s (.ok (true, y)) ∧ interpMark c.plan y.2.1.pc = some mk ∧
       Walk (execInterp c.plan) (.at y.2.1.pc mk 1) y (.ok (true, t)) ∧ AtWalk c 373 t (.at y.2.1.pc mk 2) w ∧
-        Eventually (step1 Host.exe) (fun st' ↦ Two373 c s es' st' ∨ Stp st') w) st := by
+        Eventually (step1 Host.exe) (fun st' ↦ WalkBack c t (.at y.2.1.pc mk 2) w st' ∧ Two373 c s es' st' ∨ Stp st') w) st := by
   obtain ⟨y, t, mk, e, sm, g, bl, tb, σ, fb, hO, h65, hH, hF⟩ := h
   obtain ⟨hregs, hw, hlim, hS, hww, hok, hcv⟩ := two_leaf
   have hso := hH.core.sofar
@@ -91,13 +91,13 @@ theorem two_cut [LanesPin] (G : Lib c) (h : One360 c s es' st) {Stp : MachineSta
     rw [hAr]; rfl
   have hstop : StopAtE st1.data.dmem (Ctx.R c + 1744#64) (.at y.2.1.pc mk 2) := stop_written hm1 hww h0 hO.it1.ghosts.pc hO.it1.ghosts.mark hO.it1.ghosts.markLt (by decide)
   refine .done _ ⟨y, t, mk, hO.it1.walk1, hO.it1.mark, hO.it1.walk2, at_walk G.pre G.layout hA (fun _ _ ↦ by rw [hAr]) (hH.core.pre G.pre G.layout) hso hH.df hm1 hregs hw hlim hpc1 hstop,
-    (walk_call G.pre G.layout (hwalk _ _ _ hO.it1.walk1 hO.it1.mark hO.it1.walk2) G.pre.table.1 (i' := 373) (ret' := 0) (B := w3) rfl hH.baseG hA (fun _ _ ↦ by rw [hAr])
+    (walk_call_back G.pre G.layout (hwalk _ _ _ hO.it1.walk1 hO.it1.mark hO.it1.walk2) G.pre.table.1 (i' := 373) (ret' := 0) (B := w3) rfl hH.baseG hA (fun _ _ ↦ by rw [hAr])
     (hH.core.pre G.pre G.layout) hso (fun b hb hm ↦ ?_) hH.df hm1 hregs hw hlim (by decide) hH.core.site hpc1
     hstop
     (fun r b n hr h ↦ by
       rw [hAr, List.getElem?_eq_none (by rw [baseRegions_length]; exact hr)] at h
       cases h)
-    (σs := []) (res := []) (resM := resM3) (by decide) (by decide) hok hcv).mono fun st2 h ↦ h.imp_left fun h ↦ ?_⟩
+    (σs := []) (res := []) (resM := resM3) (by decide) (by decide) hok hcv).mono fun st2 h ↦ h.imp_left fun ⟨h, hb⟩ ↦ ⟨hb, ?_⟩⟩
   · exact not_apart_self (hH.core.pos (List.mem_append_right _ hb))
       ((List.pairwise_append.mp hH.core.apart.2).2.2 b hm b hb)
   · have gk : ∀ j, (exOf [] resM3).contains j = false →
@@ -114,6 +114,15 @@ theorem two_cut [LanesPin] (G : Lib c) (h : One360 c s es' st) {Stp : MachineSta
     · obtain ⟨b, hb, hin⟩ := hq
       exact (hW.back.own_same G.layout hH.core.apart q ⟨b, hb, hin⟩).trans
         (hl.out q (hso.live_safe (hso.live_of_lv (List.mem_append_right _ hb)) hin).2)
+
+/-- **From 360 to the call of `walk::<Mem>` to iteration 2**, and from there to its return (373), or a stop of the walk. -/
+theorem two_cut [LanesPin] (G : Lib c) (h : One360 c s es' st) {Stp : MachineState → Prop} (hwalk : ∀ y t mk,
+      Walk (execInterp c.plan) .first s (.ok (true, y)) → interpMark c.plan y.2.1.pc = some mk →
+      Walk (execInterp c.plan) (.at y.2.1.pc mk 1) y (.ok (true, t)) → WalkFromPin c t (.at y.2.1.pc mk 2) Stp) :
+    Eventually (step1 Host.exe) (fun w ↦ ∃ y t mk, Walk (execInterp c.plan) .first s (.ok (true, y)) ∧ interpMark c.plan y.2.1.pc = some mk ∧
+      Walk (execInterp c.plan) (.at y.2.1.pc mk 1) y (.ok (true, t)) ∧ AtWalk c 373 t (.at y.2.1.pc mk 2) w ∧
+        Eventually (step1 Host.exe) (fun st' ↦ Two373 c s es' st' ∨ Stp st') w) st :=
+  (two_cut_back G h hwalk).mono fun _ ⟨y, t, mk, e1, e2, e3, a, h⟩ ↦ ⟨y, t, mk, e1, e2, e3, a, h.mono fun _ h ↦ h.imp_left And.right⟩
 
 /-- **The walk to iteration 2** (360 to 373). -/
 theorem two_walk [LanesPin] (G : Lib c) (h : One360 c s es' st) {Stp : MachineState → Prop} (hwalk : ∀ y t mk,
