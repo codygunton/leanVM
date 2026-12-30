@@ -87,15 +87,12 @@ theorem joinedCut_of (L : CallLib c tls cell off Sd) (hs : LoopBy s) (hp : ∃ v
   subst e
   exact ⟨es, bl, own, σ, tb, ob, hA, hsi, hls, hob, fun s' w gs z hr hm hz ↦ finish_frame L.merge L.join.lib.placed L.join.lib.facts hA hs.sizes.links hob hr hm hsi hz⟩
 
-/-- **From the dispatch (1873) to the launch (2006), with the cuts after it**, or a failed allocation: for each pass that comes to the dispatch. -/
-theorem cuts_of_ready (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : SetupStops Stop c.rt tls off) (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
-    (h : Face1873 c s st) : Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ t yp p n, DispatchCuts Stop off c s t yp p n st') st := by
-  obtain ⟨t, yp, p, n, es, bl0, own0, σ0, tb, hR, hP⟩ := h
+/-- **From the launch (2006) on**: each launch of a pass has the cuts after it. -/
+theorem cuts_of_launch (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : SetupStops Stop c.rt tls off) (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
+    (h : AtLaunch c s t yp p n st) : DispatchCuts Stop off c s t yp p n st := by
+  refine ⟨h, ?_⟩
+  obtain ⟨es, bl, own, σ, tb, σ0, d0, lv0, bl0, it, bp, ob, hm, pg, hLa, hP1, hr, hF, hK, hbx, h112⟩ := h
   have hL := L0.join.lib.layout
-  refine (Prep.ready_toLaunch L0.join.lib.placed hL F.own L0.merge.alloc L0.merge.memcpy F.gpow hR hP).mono fun st1 h ↦ ?_
-  rcases h with h | ⟨bl, own, σ, it, bp, ob, hm, pg, hLa, hP1, hr, hF, hK, hbx, h112⟩
-  · exact .inl h
-  refine .inr ⟨t, yp, p, n, ⟨es, bl, own, σ, tb, _, _, _, _, it, bp, ob, hm, pg, hLa, hP1, hr, hF, hK, hbx, h112⟩, ?_⟩
   have L := Prep.LIn.of_launch hL (.of_entry L0.join.lib.pre) hLa hr hF hK h112
   have hr := L0.finish.reads
   rcases hP1.pool hr with ⟨P, l, A, e, hh⟩ | ⟨I, off', line, C, hoff, hl⟩
@@ -111,6 +108,16 @@ theorem cuts_of_ready (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : SetupSto
     · refine h.mono fun st' h ↦ h.imp (h1 _) fun h ↦ ⟨_, .inr ⟨I, P, σ, σ1, line, _, tb, _, _, K, rfl⟩, joinedCut_of (L0.cold K) hs ?_ h⟩
       obtain ⟨v, hv, e⟩ := hLa.pass
       exact ⟨v, ⟨hv.walk, hv.prep, hv.cont⟩, e⟩
+
+/-- **From the dispatch (1873) to the launch (2006), with the cuts after it**, or a failed allocation: for each pass that comes to the dispatch. -/
+theorem cuts_of_ready (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : SetupStops Stop c.rt tls off) (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
+    (h : Face1873 c s st) : Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ t yp p n, DispatchCuts Stop off c s t yp p n st') st := by
+  obtain ⟨t, yp, p, n, es, bl0, own0, σ0, tb, hR, hP⟩ := h
+  have hL := L0.join.lib.layout
+  refine (Prep.ready_toLaunch L0.join.lib.placed hL F.own L0.merge.alloc L0.merge.memcpy F.gpow hR hP).mono fun st1 h ↦ ?_
+  rcases h with h | ⟨bl, own, σ, it, bp, ob, hm, pg, hLa, hP1, hr, hF, hK, hbx, h112⟩
+  · exact .inl h
+  exact .inr ⟨t, yp, p, n, cuts_of_launch h1 h2 L0 F hs ⟨es, bl, own, σ, tb, _, _, _, _, it, bp, ob, hm, pg, hLa, hP1, hr, hF, hK, hbx, h112⟩⟩
 
 /-- **From `segments::run`'s entry to the launch of its first dispatch**, with the cuts after it (`DispatchCuts`); or to the epilogue, with no launch named before it; or to a failed
 allocation. `herr`: the model's run gives no error. -/

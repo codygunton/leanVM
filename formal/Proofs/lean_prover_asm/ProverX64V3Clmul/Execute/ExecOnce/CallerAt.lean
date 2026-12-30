@@ -47,7 +47,7 @@ open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Orch (Callees)
 open ProverAsm.Model.Trace (Emit)
 open NativeRustc.ElfWitness (Sizes FlatSec)
-open ProverX64V3Clmul.DispKit (Runs RunsBy SetupStopIn eventually_runsBy)
+open ProverX64V3Clmul.DispKit (Runs RunsBy SetupStopIn SetupStopOf SetupsEnd eventually_runsBy)
 open ProverX64V3Clmul.Execute.SegRun.Top.Prep (joinStop_ok)
 open ProverX64V3Clmul.Shim.StartK (StartSpecAlloc startWrites)
 open ProverX64V3Clmul.Runtime (AllocAbort)
@@ -88,7 +88,7 @@ def AtCallerKept [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (o
   blocks kept (`notMet`). It is not said that it did not meet that entry without them: that is in `PublishedEnd`;
 - `inside`: the run reached `cpu::prove`'s entry with the caller's blocks (`caller`, `called`), and is in that call at a failed allocation, or at a stop of a setup or of `segments::run`, in a
   call of `execute_once` (`in_`). -/
-inductive KeptEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S : Nat)
+inductive KeptEndOf [Host] (W Et Ep : MachineState → Prop) {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (st : MachineState) : Prop
   | build {σ program bl m} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} {P : Nat} {C : Callees (EntryTypes RunTrace Block)}
       {σ1 ebl kbl cold T pool wp sc} {mx : MachineData}
@@ -102,9 +102,14 @@ inductive KeptEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Blo
   | early (end_ : ReturnK C₀ b tb x st ∨ AllocAbort st) (notMet : RunsBy Host.exe (AtCallerKept b tb cell off Hm x) ⟨b.m0, Host.addrOf b.k⟩ st)
   | inside {σ program bl m} {y : WalkState GPow} {es : List Emit} (at_ : AtProve b tb cell off Hm x σ program bl m) (caller : EntryBlocks b (Hm b.m0.dmem) (Hm m.dmem) σ m)
       (called : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩)
-      (in_ : InOnce (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) b.rt (S + segRunFrame + frameSize) x
+      (in_ : InOnceOf W (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) b.rt (S + segRunFrame + frameSize) x
         (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m ⟨b.m0, Host.addrOf b.k⟩ st)
-      (stop : AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
+      (stop : AllocAbort st ∨ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopOf W (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
+
+/-- **`KeptEndOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+abbrev KeptEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S : Nat)
+    (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (st : MachineState) : Prop :=
+  KeptEndOf AtStop AtStop AtStop C₀ b tb cell off cd S Hm x Rp st
 
 end
 
@@ -124,7 +129,7 @@ theorem _root_.ProverAsm.Contract.Prove.EntryBlocks.kept (E : EntryBlocks b (Hm 
 
 /-- **The caller's own heap blocks on the build's run**, at 2656 and at 2658, with `KeptState`, for the cuts of the build with the caller's blocks (`RetainedWith`). `A`, `E`, `hl`: what `cpu::prove`'s entry
 `m` has (`AtCallerKept`). -/
-theorem _root_.ProverAsm.Contract.Prove.Handoff.RetainedWith.caller {k : Nat} {pi : BitVec 64} {hold : List (BitVec 64 × Nat)} {cut : MachineState}
+theorem _root_.ProverAsm.Contract.Prove.Handoff.RetainedWithOf.caller {k : Nat} {pi : BitVec 64} {hold : List (BitVec 64 × Nat)} {cut : MachineState}
     (h : RetainedWith (OwnBlocks σ (Hm m.dmem)) (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt S k σ1 tb off x pi hold a m1 cut) (A : AtProve b tb cell off Hm x σ program bl m)
     (E : EntryBlocks b (Hm b.m0.dmem) (Hm m.dmem) σ m) (hl : ExecLoaded (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m tb off) :
     CallerCuts b (Hm b.m0.dmem) S k tb off x pi hold a m1 cut := by
@@ -159,8 +164,8 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)}
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog}
 
-/-- **`leanvm_prover_prove` keeps the caller's own heap blocks** to the cuts at 2656 and 2658 of the build, or the run is at one of the other ends of `KeptEnd`. -/
-theorem prove_caller_kept
+/-- **`prove_caller_kept`, where the two setups end in `Et` and `Ep` only** (`hN`). `W`: any set with the stop entries and these ends. -/
+theorem prove_caller_kept_ends {W Et Ep : MachineState → Prop} (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st) (hN : SetupsEnd Et Ep b.rt tb off)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     -- The linked file, and the executor's read-only objects at the entry.
@@ -174,7 +179,7 @@ theorem prove_caller_kept
     (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (step1 Host.exe) (KeptEnd C₀ b tb cell off cd S (callMem tb M t) x Rp) ⟨b.m0, Host.addrOf b.k⟩ := by
+    Eventually (step1 Host.exe) (KeptEndOf W Et Ep C₀ b tb cell off cd S (callMem tb M t) x Rp) ⟨b.m0, Host.addrOf b.k⟩ := by
   have K := runCode hl hm hcd
   obtain ⟨_, hcp⟩ := K.cpuProve
   obtain ⟨_, hcw⟩ := K.executeWith
@@ -204,9 +209,9 @@ theorem prove_caller_kept
   obtain rfl : pc = _ := hpc
   have hr := hr.mono (R' := fun _ ↦ False) fun _ h ↦ h.elim
   obtain ⟨m1, y, es, hser, -⟩ := serialRun_of_execute hv A.made hex
-  have once := once_inside (G := fun st ↦ AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
-    (fun _ h ↦ h.elim (fun h ↦ ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h.1) fun h ↦ h.elim (·.setupStop.1) fun h ↦ joinStop_ok.1 _ h.1)
-    (once_tied (Block := Block) hpl hps hkm c1 c2 c3 hs hld A.made hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩)
+  have once := once_inside_of (G := fun st ↦ AllocAbort st ∨ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopOf W (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
+    (fun st h ↦ h.elim (fun h ↦ hW st (ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h.1)) fun h ↦ h.elim (·.ends.elim (hEt st) (hEp st)) fun h ↦ hW st (joinStop_ok.1 _ h.1))
+    (once_ends hW hEt hEp (Block := Block) hpl hps hkm c1 c2 c3 hs hld A.made hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩ hN)
   -- to `prove_execution`'s
   refine (untie hr ((publish_to_execution_blocks hcp hcw hs A.shared hb once hlib.1 (by omega) (by omega)).mono fun _ h ↦ h.symm)).bind fun st ⟨h, hrx⟩ ↦ ?_
   rcases h with ⟨h, hi⟩ | ⟨C, P, hP, hC, e1, e2⟩
@@ -219,10 +224,29 @@ theorem prove_caller_kept
   obtain rfl := Except.ok.inj he
   exact hrun.mono fun _ hx ↦ .build A hcb hser hP hC hrx e1 (hx.imp fun _ _ _ _ h ↦ h.caller A hcb hld)
 
+/-- **`leanvm_prover_prove` keeps the caller's own heap blocks** to the cuts at 2656 and 2658 of the build, or the run is at one of the other ends of `KeptEnd`. -/
+theorem prove_caller_kept
+    -- The placed code.
+    (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    -- The linked file, and the executor's read-only objects at the entry.
+    (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
+    -- The library and the stacks. `hge`: `DBG_PROF` is not set.
+    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    -- The state at the call, with the input. `hMx`: the memory of an earlier call.
+    (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    -- The contract of `start`.
+    (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+    -- The statement's executor halts, with the facts on its replay.
+    (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
+    Eventually (step1 Host.exe) (KeptEnd C₀ b tb cell off cd S (callMem tb M t) x Rp) ⟨b.m0, Host.addrOf b.k⟩ :=
+  prove_caller_kept_ends (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) .wide hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
+
 end
 
 end ProverX64V3Clmul.Execute.ExecOnce
 
 #guard_axioms ProverAsm.Contract.Prove.EntryBlocks.kept
-#guard_axioms ProverAsm.Contract.Prove.Handoff.RetainedWith.caller
+#guard_axioms ProverAsm.Contract.Prove.Handoff.RetainedWithOf.caller
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_caller_kept_ends
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_caller_kept
