@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.MemState
+public import ProverX64V3Clmul.Execute.GrowHoleAbort
 import all ProverX64V3Clmul.Execute.ExecOnce.Walks6
 import ProverX64V3Clmul.Execute.ExecOnce.LoopMove
 import ProverX64V3Clmul.Execute.ExecOnce.LoopNew
@@ -17,14 +18,14 @@ import ProverAsm.Heavy
 - `memGrow_pre`, `memGrow_ret`: `Mem::grow`'s precondition on the empty `Mem`, and what it leaves;
 - `c1070_step`: the call.
 
-`Mem::grow` itself is taken by its contract, `Grow.GrowHoleSpec`. No live block of the entry meets the function's frame:
+`Mem::grow` itself is taken by its contract, `Grow.GrowHoleAbortSpec`. No live block of the entry meets the function's frame:
 `c1070_step` asks for it (`hlive`), for `Grow.GrowPre.memLive`.
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverAsm.Statement.TranscriptTier (Region VecHdr InRegions LiveSwap)
 open ProverAsm.Model.Execute (Cell)
 open ProverX64V3Clmul.Execute.SegRun (Fr PagesAt CellAt cellAddr)
@@ -307,10 +308,10 @@ theorem ok_c1070F : callOk2 [] [] [(0, 1504, 170)] c1070 c1074 12 wk1070.S0 lim0
 /-- **1070's step**: `Mem::grow(n0 - 1)` returns with the pages (1074), or an allocation fails. `Sm` is the stack of its
 callees; `hlive`: no live block of the entry meets the frame. -/
 theorem c1070_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) {Sm : Nat} (hS : Sm + Grow.growFrame = c.S)
-    (hgrow : Grow.GrowHoleSpec c.rt Sm) (hlive : ∀ b ∈ c.σ.live, Apart b.1 b.2 c.fr.base (frameSize + 8))
+    (hgrow : Grow.GrowHoleAbortSpec c.rt Sm) (hlive : ∀ b ∈ c.σ.live, Apart b.1 b.2 c.fr.base (frameSize + 8))
     (hM : HeldM c bl M) (hnd : bl.Nodup) {n0 : Nat} (h36 : g 36 = BitVec.ofNat 64 n0) (h0 : 0 < n0) (hn0 : n0 < 2 ^ 63)
     (hA : AtD k c D c1070 (PGm c g0 bl M u h) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ ∃ g' pt pg, (∀ j, j ≠ 170 → g' j = g j) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ g' pt pg, (∀ j, j ≠ 170 → g' j = g j) ∧
       g' 170 = pt.ptr ∧
       AtD k c D c1074 (PMem c g0 bl M u h pt pg ((n0 - 1) / 65536 + 1) n0 (fun _ ↦ Cell.unwritten)) g' st') st := by
   have hP : PGm c g0 bl M u h g st.data := hA.p
@@ -352,7 +353,7 @@ theorem c1070_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) {Sm : Nat
   have hnd1 : (h.blocks (ProverAsm.Model.Hints.GPow.new u) ++ bl).Nodup :=
     List.nodup_append.mpr ⟨nodup_of_apart hP.disj.2 fun b hb ↦ rtNow_pos hrt (List.mem_append_left _ hb), hnd,
       fun a ha b hb e ↦ hP.fresh a ha (e ▸ hb)⟩
-  refine (hdr_call (o := 1496) (n := 768) (old := []) (Stp := AtAllocFailure) he hl (A := c1070) (B := c1074) (mA := [])
+  refine (hdr_call (o := 1496) (n := 768) (old := []) (Stp := AllocAbort) he hl (A := c1070) (B := c1074) (mA := [])
     rfl rfl rfl rfl rfl rfl rfl rfl (σ := []) (resM := [(0, 1504, 170)]) (by decide) (by decide) (by decide) hok
     (P' := fun g' d ↦ (∀ j, j ≠ 170 → g' j = g j) ∧ ∃ pt pg, g' 170 = pt.ptr ∧
       PMem c g0 bl M u h pt pg ((n0 - 1) / 65536 + 1) n0 (fun _ ↦ Cell.unwritten) g' d)

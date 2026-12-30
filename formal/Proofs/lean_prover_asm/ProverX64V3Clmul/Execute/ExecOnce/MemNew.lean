@@ -25,7 +25,7 @@ namespace ProverX64V3Clmul.Execute.ExecOnce
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement
 open ProverAsm.Statement.TranscriptTier (Region LiveSwap)
-open ProverX64V3Clmul.Shim (SpecOrAlloc)
+open ProverX64V3Clmul.Runtime (AllocAbort SpecOrAbort)
 open ProverX64V3Clmul.Execute.SegRun (Fr)
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
 open ProverX64V3Clmul.Hints (GPowHdr GPowAt GPowNewAllocSpec GPowNewPre GPowNewPost gpowNewFrame gpowNewLabel
@@ -170,11 +170,11 @@ theorem frame_call (he : Entry c) (hl : EoLabs c) {A B : Cut2} (hrsA : A.rs = rs
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i)) {R : List Region → MachineData → Prop}
     (hcall : ∀ σ', c.fr.RtNow σ' bl st1.data → rspOf st1.data = c.fr.base → c.fr.Keeps st1.data →
       st1.data.df = false → M st1.data.dmem → ∃ (Pc : MachineData → Prop) (Qc : MachineData → MachineData → Prop),
-        SpecOrAlloc (Kraken.label! l) Pc Qc ∧ Pc st1.data ∧ ∀ d2, Qc st1.data d2 → d2.df = false ∧ ∃ σ'' eb,
+        SpecOrAbort (Kraken.label! l) Pc Qc ∧ Pc st1.data ∧ ∀ d2, Qc st1.data d2 → d2.df = false ∧ ∃ σ'' eb,
           RtPost c.rt c.S σ' σ'' (InRange (c.fr.base + BitVec.ofNat 64 o) n) st1.data d2 ∧
           (∀ q, InRange (c.fr.base + BitVec.ofNat 64 o) n q → ¬ σ''.own q) ∧ LiveSwap σ' σ'' [] eb ∧
           (∀ b ∈ eb, Handed c.S σ' σ'' (fun _ ↦ False) st1.data d2 b.1 b.2) ∧ HoleKept st1.data d2 ∧ R eb d2) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ ∃ g' eb, (∀ j, g' j = g j) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ g' eb, (∀ j, g' j = g j) ∧
       AtD k c D B (fun g d ↦ PAft c g0 (eb ++ bl) M g d ∧ (∀ b ∈ eb, b ∉ bl) ∧ R eb d) g' st') st1 := by
   have hrs : A.rs = baseRs ++ [(52, 32), (156, 16)] := hrsA
   have hW := callOk2_within hok
@@ -192,7 +192,7 @@ theorem frame_call (he : Entry c) (hl : EoLabs c) {A B : Cut2} (hrsA : A.rs = rs
   have hgk : ∀ d2 j, gC [] [] [] (A.envAt k g st.data) d2 j = g j := fun d2 j ↦
     gC_gok [] [] [] (A.envAt k g st.data) d2 j rfl
   -- the blocks handed out are the return's
-  refine (At2.callS (Stp := AtAllocFailure) (B := B) (P' := fun g d ↦ ∃ eb, PAft c g0 (eb ++ bl) M g d ∧
+  refine (At2.callS (Stp := AllocAbort) (B := B) (P' := fun g d ↦ ∃ eb, PAft c g0 (eb ++ bl) M g d ∧
       (∀ b ∈ eb, b ∉ bl) ∧ R eb d)
     (H' := fun g a ↦ heap c g a ∨ D a) hA hm hpc hspec hPc rfl (σ := []) (res := []) (resM := []) (p := 12)
     (lim := lim0)
@@ -233,7 +233,7 @@ theorem c1026_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) {Sg : Nat
     (h30 : g 30 = BitVec.ofNat 64 mf) (h31 : g 31 = BitVec.ofNat 64 nc) (hmf : mf < 2 ^ 64) (hnc : nc + 2 < 2 ^ 64)
     (hu : max (nc + 2) mf < ProverAsm.Model.Hints.maxIndex)
     (hA : AtD k c D c1026 (PAft c g0 bl M) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ ∃ g' h, (∀ j, g' j = g j) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ g' h, (∀ j, g' j = g j) ∧
       AtD k c D c1052 (PGp c g0 bl M (max (nc + 2) mf) h) g' st') st := by
   have hP : PAft c g0 bl M g st.data := hA.p
   obtain ⟨hok, hcov⟩ := ok_c1026F
@@ -251,7 +251,7 @@ theorem c1026_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) {Sg : Nat
     hok hcov rsp hM hA hP hm hpc (R := fun eb d2 ↦ ∃ h : GPowHdr, eb = h.blocks (ProverAsm.Model.Hints.GPow.new
       (max (nc + 2) mf)) ∧ TranscriptTier.Disjoint (h.blocks (ProverAsm.Model.Hints.GPow.new (max (nc + 2) mf))) ∧
       GPowAt d2.dmem (c.fr.base + BitVec.ofNat 64 808) h (ProverAsm.Model.Hints.GPow.new (max (nc + 2) mf)))
-    fun σ' hrt1 hrsp1 hkm hdf1 hmem1 ↦ ⟨_, _, (hnew σ').orAlloc, ?_, fun d2 hq ↦ ?_⟩).mono fun st' h ↦ ?_
+    fun σ' hrt1 hrsp1 hkm hdf1 hmem1 ↦ ⟨_, _, hnew σ', ?_, fun d2 hq ↦ ?_⟩).mono fun st' h ↦ ?_
   · -- the precondition
     obtain ⟨w1, w2, w3, w4⟩ := win_safe he hrt1 hrsp1 hkm (o := 808) (n := 648) (by decide) (by decide) (by decide)
     obtain ⟨hs1, hs2, hs4, hsb⟩ := stack_facts he

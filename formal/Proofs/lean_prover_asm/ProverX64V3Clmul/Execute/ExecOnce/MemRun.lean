@@ -16,7 +16,7 @@ import ProverAsm.Heavy
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverAsm.Statement.TranscriptTier (Region VecHdr)
 open ProverAsm.Model.Execute (Cell)
 open ProverX64V3Clmul.Execute.SegRun (Fr)
@@ -78,14 +78,14 @@ theorem hintB_at (he : Entry c) (hro : HintRo c (· = c.m0.dmem)) {A : Cut2} {mo
 block meets the function's frame. -/
 theorem mem_run (hp : Placed code k) (he : Entry c) (hl : EoLabs c) {Sg Sm : Nat} (hSg : Sg + gpowNewFrame = c.S)
     (hSm : Sm + Grow.growFrame = c.S) (hnew : GPowNewAllocSpec c.rt Sg) (hcpy : MemcpySpec c.S)
-    (hgrow : Grow.GrowHoleSpec c.rt Sm) (hcal : CallocSpec c.rt c.S)
+    (hgrow : Grow.GrowHoleAbortSpec c.rt Sm) (hcal : CallocSpec c.rt c.S)
     (hlive : ∀ b ∈ c.σ.live, Apart b.1 b.2 c.fr.base (frameSize + 8)) (hro : HintRo c (· = c.m0.dmem))
     (hD : ∀ a n, c.fr.Area a n → ∀ i < n, ¬ D (a + BitVec.ofNat 64 i)) (hM : HeldM c bl M) (hnd : bl.Nodup)
     {mf nc : Nat} (h30 : g 30 = BitVec.ofNat 64 mf) (h31 : g 31 = BitVec.ofNat 64 nc)
     (h36 : g 36 = BitVec.ofNat 64 (max mf 2)) (hmf : mf < 2 ^ 32) (hnc : 4 * (nc + 2) < 2 ^ 64)
     (hu : max (nc + 2) mf < ProverAsm.Model.Hints.maxIndex) {v0 v1 : E} (hv0 : PubAt c v0 0) (hv1 : PubAt c v1 24)
     (hA : AtD k c D c1026 (PAft c g0 bl M) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ ∃ g' h pt pg, (∀ j < 163, g' j = g j) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ g' h pt pg, (∀ j < 163, g' j = g j) ∧
       AtD k c D c1153 (PMem c g0 (hsBlk nc (g' 168) ++ bl) (CntM (fun d ↦ M d ∧ HintB d) (g' 168) nc)
         (max (nc + 2) mf) h pt pg ((max mf 2 - 1) / 65536 + 1) (max mf 2) (pubCells v0 v1)) g' st' ∧
         g' 168 ≠ 0 ∧ (g' 168).toNat % 4 = 0) st := by

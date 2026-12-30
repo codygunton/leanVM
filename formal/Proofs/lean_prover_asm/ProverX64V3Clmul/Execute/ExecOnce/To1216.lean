@@ -18,7 +18,7 @@ import ProverAsm.Heavy
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverAsm.Statement.TranscriptTier (Region VecHdr)
 open ProverAsm.Model.Execute (noMark)
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
@@ -63,7 +63,7 @@ variable [Host] {k : Nat} {c : Call} {D : BitVec 64 → Prop} {g0 : Nat → BitV
 the dispatch's ghosts (the main frame, the instructions, the lists' buffer, the cells, the lists' number). -/
 theorem to_1216 (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hro : LoopRo c) (hfree : FreeSpec c.rt c.S)
     {Sg Sm : Nat} (hSg : Sg + gpowNewFrame = c.S) (hSm : Sm + Grow.growFrame = c.S)
-    (hnew : GPowNewAllocSpec c.rt Sg) (hcpy : MemcpySpec c.S) (hgrow : Grow.GrowHoleSpec c.rt Sm)
+    (hnew : GPowNewAllocSpec c.rt Sg) (hcpy : MemcpySpec c.S) (hgrow : Grow.GrowHoleAbortSpec c.rt Sm)
     (hcal : CallocSpec c.rt c.S) (henv : EnvLookupP c)
     (hlive : ∀ b ∈ c.σ.live, Apart b.1 b.2 c.fr.base (frameSize + 8)) (hhint : HintRo c (· = c.m0.dmem))
     (hD : ∀ a n, c.fr.Area a n → ∀ i < n, ¬ D (a + BitVec.ofNat 64 i)) {seg : Bool} (hs : SegArg c seg)
@@ -76,7 +76,7 @@ theorem to_1216 (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hro : LoopR
     (hnc : 4 * (nc + 2) < 2 ^ 64) (hu : max (nc + 2) mf < ProverAsm.Model.Hints.maxIndex) {v0 v1 : E}
     (hv0 : PubAt c v0 0) (hv1 : PubAt c v1 24) (h : At931 k c D g0 x E0 st) :
     Eventually (step1 Host.exe) (fun st' ↦
-      At1216 k c D g0 x lp L lq ln fs E' G mf nc v0 v1 seg st' ∨ AtAllocFailure st') st := by
+      At1216 k c D g0 x lp L lq ln fs E' G mf nc v0 v1 seg st' ∨ AllocAbort st') st := by
   refine (marks_1026 hp he hl hro hfree hG0 hids hlen hK hL hroom h34 h45 h).bind fun s1 h1 ↦ ?_
   obtain ⟨H, ss, ps, tm, hsv, g1, a1, a2, a3, a4, a5, a6, hM, hA1⟩ := h1
   have hP : PAft c g0 (blk1026 x H lp L E') (mem1026 c x H ss ps hsv lp L lq ln fs G) g1 s1.data := hA1.p

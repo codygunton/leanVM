@@ -25,13 +25,14 @@ or a stop in `Stp`. The call is that of the entry `m2`, which has the `TOPOLOGY`
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
-open ProverAsm.Statement (AtAllocFailure Input ValidInput)
+open ProverAsm.Statement (Input ValidInput)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverAsm.Statement.TranscriptTier (Region VecHdr InRegions)
 open ProverAsm.Contract.Prove
 open ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Model.Execute
 open ProverAsm.Model.End
-open ProverX64V3Clmul.DispKit (ColdStop SetupStops)
+open ProverX64V3Clmul.DispKit (ColdStop)
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
 open ProverX64V3Clmul.Execute.ExecOnce.PlanJob
 open ProverX64V3Clmul.Execute.SegWalk (ExecErrorNewAllocSpec)
@@ -182,7 +183,7 @@ theorem calls_of_shared {V : ExecVocab} {c0 : Call} {R : BitVec 64 → Prop} {M 
       (fun _ ↦ False) b1 g E (EoDone c0 program.decoded.prog.length program.decoded.hints ctrl N g E) ph)
     (hp : PlanDone k (onceCall V rt S σ H program m) program.decoded.prog.length program.decoded.hints M (fun _ ↦ False)
       b1 g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
       AtCalls k (onceCall V rt S σ H program m) (program.decoded.compiled program.decoded.hints)
         program.decoded.witness wb x.prog x.input.word0 x.input.word1 seg st') st := by
   obtain ⟨hwf, hEn⟩ := hsp.plan hv program.decoded.witness
@@ -214,7 +215,7 @@ theorem dispatch_of_entry {V : ExecVocab} (hpl : Placed code k)
     (h : ExecuteOncePre V Z σ0 m0 PR rt (S + frameSize) σ H x program bl seg m)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0)
     (hP : ProgramLaws PR) (hN : NameLaw PR) (hmf : program.decoded.mainFrame < maxCells)
-    (hnm : (program.decoded.witness.map (·.1)).Nodup) (hset : SetupStops Stp rt tb off) (hcs : ∀ st, Cs st → Stp st) (hst : StopsOk Cs)
+    (hnm : (program.decoded.witness.map (·.1)).Nodup) (hset : PlanJob.StartStops ProverX64V3Clmul.Runtime.AllocAbort Stp rt tb off ms) (hcs : ∀ st, Cs st → Stp st) (hst : StopsOk Cs)
     (hD : PlanSite Cs rt (onceCall V rt S σ H program m) σ tb cell off St Sp Sd)
     (hfmt : TwiceFormatSpec (plainRt rt V.Sh) S) (hnew : ExecErrorNewAllocSpec (plainRt rt V.Sh) S)
     (htls : TlsGetAddrSpec rt S tb) (L : OnceLib (plainRt rt V.Sh) S)
@@ -239,17 +240,18 @@ theorem dispatch_of_entry {V : ExecVocab} (hpl : Placed code k)
   have he2 : Entry2 (onceCall V rt S σ H program m) program.decoded.prog.length program.decoded.hints ctrl N :=
     Entry2.of_map hro hM (fun e he ↦ by
       simpa [ProverAsm.Model.Shim.Decoded.compiled] using hF.good.pcLt e he) hF.entries
+  have hone : ¬ (onceCall V rt S σ H program m).GivenTwice := by
+    rintro ⟨i, hi, j, hj, hE⟩
+    have hi' : i < (program.decoded.witness.map (·.1)).length := hi
+    have := (hnm.getElem?_inj (Nat.lt_trans hj hi')).mp hE
+    omega
   refine ⟨ctrl, N, hM, (head_run hpl he he1 he2 hidx L.bcmp L.df hfmt hnew L.calloc L.malloc (htls.plain _)
     hD.lone.plt).bind fun s1 a1 ↦ ?_⟩
   rcases a1 with ⟨g, a1⟩ | a1 | a1
   rotate_left
   · obtain ⟨-, -, e, -, hE, -⟩ := a1.err
-    rcases hE with ⟨-, hE⟩ | ⟨-, -, i, hi, j, hj, hE⟩
-    · exact absurd hE (Nat.not_le_of_lt hmf)
-    · have hi' : i < (program.decoded.witness.map (·.1)).length := hi
-      have := (hnm.getElem?_inj (Nat.lt_trans hj hi')).mp hE
-      omega
-  · exact .done _ (.inl (hset.alloc _ a1))
+    exact hE.elim (fun h ↦ absurd h.2 (Nat.not_le_of_lt hmf)) fun h ↦ absurd h.2.2 hone
+  · exact .done _ (.inl (hset.alloc _ (a1.abort hone hmf)))
   have hmap : ∀ q, (InRange (reg m .rsi) 216 q ∨ InRegions bl q) → (m.dmem.get? q).isSome := fun q hq ↦ by
     rcases hq with hq | ⟨b, hb, hq⟩
     · obtain ⟨j, hj, rfl⟩ := range_exists hq
@@ -279,7 +281,7 @@ theorem calls_of_entry (Q : MachineData → VecHdr → List Region → Prop) (hp
         EntrySeg (onceCall V rt S σ (HeldMem σ H) program { m with dmem := w })
           (program.decoded.compiled program.decoded.hints) program.decoded.witness wb hk lq ops)
     (hmf : program.decoded.mainFrame < maxCells) (hnm : (program.decoded.witness.map (·.1)).Nodup)
-    (hset : SetupStops Stp rt tb off) (hcs : ∀ st, Cs st → Stp st) (hst : StopsOk Cs)
+    (hset : PlanJob.StartStops ProverX64V3Clmul.Runtime.AllocAbort Stp rt tb off ms) (hcs : ∀ st, Cs st → Stp st) (hst : StopsOk Cs)
     (hD : PlanSite Cs rt (planCall tb cell off σs ms w0 rt S σ H program m h.histPre) σ tb cell off St Sp Sd)
     (hX : ∀ q, ImgRw tb q → H q ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q)
     (hXO : ∀ q, OwnThread tb cell off q → ImgRw tb q) (hI : ImageHere proveImage n σ tb off m)

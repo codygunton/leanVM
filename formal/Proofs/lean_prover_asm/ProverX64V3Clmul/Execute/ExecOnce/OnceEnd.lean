@@ -211,7 +211,7 @@ theorem seed_end (hpl : Placed code k) (hke : Placed ExecuteMem.code ke)
     exact hn ▸ witSrc_seed (c := onceCall V rt (S + segRunFrame) σ (HeldMem σ H) p { m with dmem := w }) (fun b hb ↦ by
       have hb : b ∈ elemsBlocks w (reg m .rdx) 0 p.decoded.witness.length := hn ▸ hb
       exact (h.rt.2.2.1.2.2 b (mem_view.mp (hel b (e ▸ hb))).1).2.1) rfl hsl
-  refine (seed_run hpl h hsp hv hO hCl hC hP hlive hvec (fun b hb ↦ ⟨hel b hb, hbuf ▸ List.not_mem_nil⟩) hws hmf hnm hset hcs hst hD hX hXO hI hfmt hnew htls L hte henv
+  refine (seed_run hpl h hsp hv hO hCl hC hP hlive hvec (fun b hb ↦ ⟨hel b hb, hbuf ▸ List.not_mem_nil⟩) hws hmf hnm (.of_setups hset.alloc hset) hcs hst hD hX hXO hI hfmt hnew htls L hte henv
     hvi).mono fun st a ↦ a.imp_right fun ⟨w, T, r, t, Hq, _, _, b1, hb, _, _, _, hc⟩ ↦ ⟨T, r, t, tables_same b1 hTa, ?_⟩
   rw [← hn] at hc
   exact endAt_of (c := callOf rt (S + segRunFrame) σ p m)

@@ -310,7 +310,7 @@ theorem once_known {Block : Type} {n St Sp Sd : Nat} {y : WalkState GPow} {es : 
       (witWe (onceCall V rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w })) := fun V w keep ↦
     witSrc_in (c := onceCall V rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }) (fun b hb ↦ (h.rt.2.2.1.2.2 b (hwb b hb).1).2.2.2.2.2)
       fun d' hd' ↦ hw d' fun b hb i hi ↦ (hd' b hb i hi).trans (keep _ fun hx ↦ (hwb b hb).2.1 ⟨_, hx, inRange_offset hi⟩)
-  refine (seed_run hpl h hsp hv hO hCl hC hP hlive hvec hwl hws hser.frame hnm hset hcs hst hD hX hXO hI hfmt hnew htls L hte henv hvi).bind fun st hst ↦ ?_
+  refine (seed_run hpl h hsp hv hO hCl hC hP hlive hvec hwl hws hser.frame hnm (.of_setups hset.alloc hset) hcs hst hD hX hXO hI hfmt hnew htls L hte henv hvi).bind fun st hst ↦ ?_
   rcases hst with hst | ⟨w, T, r, t, Hq, hout, hT, b1, -, h2, hlv, hlb, hc⟩
   · exact .done _ (.inr hst)
   cases seg with

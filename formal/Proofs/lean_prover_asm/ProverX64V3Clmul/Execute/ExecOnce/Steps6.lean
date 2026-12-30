@@ -2,7 +2,9 @@ module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.HeldStep
 public import ProverX64V3Clmul.Execute.ExecOnce.Walks4
+import all ProverX64V3Clmul.Execute.ExecOnce.Walks4
 public import Elf.X64.Sym.ReplaceLow
+public import ProverX64V3Clmul.Runtime.AllocAbort
 import ProverAsm.Heavy
 
 /-!
@@ -24,7 +26,7 @@ hints counted):
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverAsm.Statement.TranscriptTier (Region)
 open ProverX64V3Clmul.Execute.SegRun (Fr)
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
@@ -254,11 +256,11 @@ theorem al4_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hmal : Mal
 theorem hsRet_step (hp : Placed code k) (he : Entry c) (h43 : g0 43 = BitVec.ofNat 64 K) (hM : HeldM c bl M)
     (hA : AtD k c D hsRet (PHsRet c g0 bl M K) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtD k c D p451 (PHs c g0 bl M K) g' st') ∨
-      AtAllocFailure st') st := by
+      AllocAbort st') st := by
   have hP : PHsRet c g0 bl M K g st.data := hA.p
   have hrs : hsRet.rs = baseRs ++ [(52, 32), (156, 16)] := rfl
   refine At2.walk hp hA wk414 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ ↦ .done _ (.inr ⟨_, by decide, hpc.1⟩), fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+    ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ (.inr (.of_raw hpc.1 (by rw [show reg st'.data .rdi = 4#64 from hm.regs .rdi (.lit 4) (by decide +kernel)]; decide))), fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   have h53 : g 53 ≠ 0 := fun h0 ↦ by
     have := zE.symm.trans hc.1
     exact absurd h0 (of_decide_eq_false this)
@@ -292,7 +294,7 @@ theorem post_p451 (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hmal : Ma
     (h43 : g0 43 = BitVec.ofNat 64 K) (hf : 4 * K ≤ 2 ^ 63 - 4) (hM : HeldM c bl M)
     (hA : AtD k c D post (PAft c g0 bl M) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtD k c D p451 (PHs c g0 bl M K) g' st') ∨
-      AtAllocFailure st') st :=
+      AllocAbort st') st :=
   (post_step hp he h43 hf hM hA).bind fun _ ⟨_, h1⟩ ↦
     (al4_step hp he hl hmal h43 hf hM h1).bind fun _ h ↦ h.elim (fun h2 ↦ .done _ (.inl h2))
       fun ⟨_, h2⟩ ↦ hsRet_step hp he h43 hM h2

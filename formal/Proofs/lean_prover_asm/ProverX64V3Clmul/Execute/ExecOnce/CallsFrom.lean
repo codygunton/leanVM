@@ -22,7 +22,7 @@ import ProverAsm.Heavy
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverAsm.Statement.TranscriptTier (Region VecHdr VecHdrAt)
 open ProverAsm.Model.Execute
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
@@ -45,7 +45,7 @@ structure OnceLib [Host] (rt : Runtime) (S : Nat) : Prop where
   calloc : CallocSpec rt S
   memcpy : MemcpySpec S
   new : ∃ Sg, Sg + gpowNewFrame = S ∧ GPowNewAllocSpec rt Sg
-  grow : ∃ Sm, Sm + Grow.growFrame = S ∧ Grow.GrowHoleSpec rt Sm
+  grow : ∃ Sm, Sm + Grow.growFrame = S ∧ Grow.GrowHoleAbortSpec rt Sm
 
 /-- **The walk's state at the call**: the memory with the public input `v0`, `v1`, the run at the start of the main
 frame `mf` with the plan's streams, no Keccak step. -/
@@ -124,7 +124,7 @@ theorem calls_of_381 (hpl : Placed code k) (hS : EntrySeg c cp wit wb hk lq ops)
     (hx : PlanParts R c cp.prog.size cp.hints M (fun _ ↦ False) bl g E
       (EoDone c0 cp.prog.size cp.hints ctrl N g E) ph)
     (hP : PlanDone k c cp.prog.size cp.hints M (fun _ ↦ False) bl g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ AtCalls k c cp wit wb pr v0 v1 seg st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ AtCalls k c cp wit wb pr v0 v1 seg st') st := by
   have hF := (hx.mem _ hP.at'.p.mem).1
   have h30 : g 30 = BitVec.ofNat 64 c.mf := hmf0 ▸ hF.g30
   have h36 : g 36 = BitVec.ofNat 64 (max c.mf 2) := hmf0 ▸ hF.g36

@@ -30,7 +30,6 @@ open ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Model.Execute
 open ProverAsm.Model.End
 open ProverAsm.Model.End.Repr (shimRepr)
-open ProverX64V3Clmul.DispKit (SetupStops)
 open ProverX64V3Clmul.Execute.WalkMem (lanesBytes)
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
 open ProverX64V3Clmul.Execute.SegWalk (ExecErrorNewAllocSpec)
@@ -165,7 +164,7 @@ theorem seed_run {wb : List Region} (hpl : Placed code k)
     (hws : ∀ V w, (∀ q, ¬ HeldMem σ H q → w.get? q = m.dmem.get? q) →
       WitSrc wb w program.decoded.witness (witWe (onceCall V rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w })))
     (hmf : program.decoded.mainFrame < maxCells) (hnm : (program.decoded.witness.map (·.1)).Nodup)
-    (hset : SetupStops Stp rt tb off) (hcs : ∀ st, Cs st → Stp st) (hst : StopsOk Cs)
+    (hset : PlanJob.StartStops ProverX64V3Clmul.Runtime.AllocAbort Stp rt tb off ms) (hcs : ∀ st, Cs st → Stp st) (hst : StopsOk Cs)
     (hD : PlanSite Cs rt (planCall tb cell off σs ms w0 rt (S + segRunFrame) σ H program m h.histPre) σ tb cell off
       St Sp Sd)
     (hX : ∀ q, ImgRw tb q → H q ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q)

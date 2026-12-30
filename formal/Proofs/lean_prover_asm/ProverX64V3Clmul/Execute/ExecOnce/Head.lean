@@ -24,6 +24,7 @@ open ProverX64V3Clmul.Execute.SegWalk (ExecErrorNewAllocSpec)
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
 open ProverAsm.Model.Execute (RHint)
 open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 
 @[expose] public section
 
@@ -39,9 +40,22 @@ structure EarlyErr [Kraken.Labels] (c : Call) (st : MachineState) : Prop where
   df : st.data.df = false
   err : ∃ σ' bl e, c.fr.RtNow σ' bl st.data ∧ P0Err c e ∧ ErrOut c e st.data.dmem bl
 
+/-- **A stop before `Plan::new`'s dispatch**: a failed allocation; or, for a call that has an early error, any allocation failure's entry, for the contracts of
+`format_inner` and of `ExecError::new` say no more. -/
+def HeadStop [Kraken.Labels] (c : Call) (st : MachineState) : Prop :=
+  AllocAbort st ∨ (c.GivenTwice ∨ ProverAsm.Model.Execute.maxCells ≤ c.mf) ∧ AtAllocFailure st
+
 end
 
 public section
+
+theorem HeadStop.alloc [Kraken.Labels] {c : Call} {st : MachineState} (h : HeadStop c st) : AtAllocFailure st :=
+  h.elim (·.1) (·.2)
+
+/-- **With no early error each stop is a failed allocation.** -/
+theorem HeadStop.abort [Kraken.Labels] {c : Call} {st : MachineState} (h : HeadStop c st) (h1 : ¬ c.GivenTwice)
+    (h2 : c.mf < ProverAsm.Model.Execute.maxCells) : AllocAbort st :=
+  h.resolve_right fun h ↦ h.1.elim h1 (Nat.not_le.2 h2)
 
 variable [Host] {k : Nat} {c : Call} {nc : Nat} {hs : List (Nat × List RHint)} {ctrl : BitVec 64} {N : Nat}
 
@@ -49,11 +63,11 @@ variable [Host] {k : Nat} {c : Call} {nc : Nat} {hs : List (Nat × List RHint)} 
 theorem checks_run (hp : Placed code k) (he : Entry c) (hbcmp : BcmpSpec c.S) (hdk : DfKept)
     (hfmt : TwiceFormatSpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c entry (Pe c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c ok (POk c) g' st') ∨ (∃ g', AtC k c errNew (PE c) g' st') ∨
-      AtAllocFailure st') st := by
+      HeadStop c st') st := by
   -- the inner loop, from stream `j`
   have inner : ∀ n, ∀ g st, AtC k c headJ (PJ c) g st → 48 * (g 23).toNat - (g 26).toNat ≤ n →
       Eventually (step1 Host.exe) (fun st' ↦ ((∃ g', AtC k c ok (POk c) g' st') ∨ (∃ g', AtC k c errNew (PE c) g' st') ∨
-        AtAllocFailure st') ∨ ∃ g', AtC k c headI (PI c) g' st' ∧ (g' 23).toNat = (g 23).toNat + 1) st := by
+        HeadStop c st') ∨ ∃ g', AtC k c headI (PI c) g' st' ∧ (g' 23).toNat = (g 23).toNat + 1) st := by
     intro n
     induction n with
     | zero => exact fun g st hA hn ↦ absurd (PJ.jlt hA.p) (by omega)
@@ -62,7 +76,7 @@ theorem checks_run (hp : Placed code k) (he : Entry c) (hbcmp : BcmpSpec c.S) (h
       have hlt := PJ.jlt hA.p
       have next : ∀ g' st', AtC k c headJ (PJ c) g' st' → g' 23 = g 23 → (g' 26).toNat = (g 26).toNat + 48 →
           Eventually (step1 Host.exe) (fun st' ↦ ((∃ g', AtC k c ok (POk c) g' st') ∨
-            (∃ g', AtC k c errNew (PE c) g' st') ∨ AtAllocFailure st') ∨
+            (∃ g', AtC k c errNew (PE c) g' st') ∨ HeadStop c st') ∨
               ∃ g', AtC k c headI (PI c) g' st' ∧ (g' 23).toNat = (g 23).toNat + 1) st' := fun g' st' hA' h1 h2 ↦ by
         rw [← h1]
         exact ih g' st' hA' (by rw [h1, h2]; omega)
@@ -77,11 +91,11 @@ theorem checks_run (hp : Placed code k) (he : Entry c) (hbcmp : BcmpSpec c.S) (h
       · exact .done _ (.inr ⟨g2, h4, by rw [h5, h2]⟩)
       · exact next g2 s2 h4 (h5.trans h2) (by rw [h6, h3])
       · exact (fmt_step hp he h4).mono fun _ h ↦ .inl (.inr (.inl h))
-      · exact .done _ (.inl (.inr (.inr h)))
+      · exact .done _ (.inl (.inr (.inr (.inr ⟨.inl h.1, h.2⟩))))
   -- the outer loop, from stream `i`
   have outer : ∀ n, ∀ g st, AtC k c headI (PI c) g st → c.n - (g 23).toNat ≤ n →
       Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c ok (POk c) g' st') ∨ (∃ g', AtC k c errNew (PE c) g' st') ∨
-        AtAllocFailure st') st := by
+        HeadStop c st') st := by
     intro n
     induction n with
     | zero => exact fun g st hA hn ↦ absurd (PI.lt hA.p) (by omega)
@@ -102,11 +116,14 @@ theorem checks_run (hp : Placed code k) (he : Entry c) (hbcmp : BcmpSpec c.S) (h
 /-- **An early error**: `ExecError::new`, the error's word, the return. -/
 theorem err_run (hp : Placed code k) (he : Entry c) (hnew : ExecErrorNewAllocSpec c.rt c.S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtC k c errNew (PE c) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ EarlyErr c st' ∨ AtAllocFailure st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ EarlyErr c st' ∨ HeadStop c st') st := by
+  have herr : c.GivenTwice ∨ ProverAsm.Model.Execute.maxCells ≤ c.mf := by
+    obtain ⟨_, _, _, h⟩ := hA.p.rt
+    exact h.elim (fun h ↦ .inr h.2.1) fun h ↦ .inl h.2.2.1
   refine (errNew_step hp he hnew hA).bind fun s1 h ↦ ?_
   rcases h with ⟨g1, h1⟩ | h
   swap
-  · exact .done _ (.inr h)
+  · exact .done _ (.inr (.inr ⟨herr, h⟩))
   -- the result is apart from the frame, so the return's pops leave it
   have hap : ∀ {i}, i < 296 → ¬ InRange c.fr.base (frameSize + 8) (c.res + BitVec.ofNat 64 i) := fun hi h ↦
     Apart.not_inRange (Apart.symm' (he.ok.area_frame he.res)) he.res.2.1 he.ok.frame_clean.1 hi h
@@ -180,13 +197,13 @@ theorem hints_run (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc hs.leng
       · exact (grps _ t G g1 s1 h le_rfl).bind fun s2 ⟨G', b, g2, h2⟩ ↦ next G' b g2 s2 h2
   exact (grp0_step hp he he2 hA).bind fun s1 ⟨g1, h1⟩ ↦ items _ 0 0 0 g1 s1 h1 le_rfl
 
-/-- **From the entry to `Plan::new`'s dispatch** (`tlsC`), or an early error's return, or an allocation failure. -/
+/-- **From the entry to `Plan::new`'s dispatch** (`tlsC`), or an early error's return, or a stop (`HeadStop`). -/
 theorem head_run (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc hs.length) (he2 : Entry2 c nc hs ctrl N)
     (hidx : TlsIdx c) (hbcmp : BcmpSpec c.S) (hdk : DfKept) (hfmt : TwiceFormatSpec c.rt c.S)
     (hnew : ExecErrorNewAllocSpec c.rt c.S) (hcal : CallocSpec c.rt c.S) (hmal : MallocSpec c.rt c.S) {tb : BitVec 64}
     (htls : TlsGetAddrSpec c.rt c.S tb) (hplt : PltJmp "__tls_get_addr") :
     Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtC k c tlsC (PTls c nc hs ctrl N tb) g st) ∨ EarlyErr c st ∨
-      AtAllocFailure st) ⟨c.m0, Host.addrOf k⟩ := by
+      HeadStop c st) ⟨c.m0, Host.addrOf k⟩ := by
   refine (checks_run hp he hbcmp hdk hfmt (entry_at he)).bind fun s1 h ↦ ?_
   rcases h with ⟨g1, h1⟩ | ⟨g1, h1⟩ | h
   rotate_left
@@ -194,13 +211,13 @@ theorem head_run (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc hs.lengt
   · exact .done _ (.inr (.inr h))
   -- the index table and the events' buffer
   have hsz : ∀ g st, AtC k c sz (PSz c nc) g st → Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', AtC k c hloop (PHm c nc hs.length) g' st') ∨ AtAllocFailure st') st := fun g st h ↦ by
+      (∃ g', AtC k c hloop (PHm c nc hs.length) g' st') ∨ AllocAbort st') st := fun g st h ↦ by
     refine (sz_step hp he he1 h).bind fun s2 ⟨g2, h2⟩ ↦ (mal_step hp he he1 hmal h2).bind fun s3 h ↦ ?_
     rcases h with h | ⟨g3, h3⟩
     · exact .done _ (.inl h)
     · exact malRet_step hp he h3
   have hbuf : Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c hloop (PHm c nc hs.length) g' st') ∨
-      AtAllocFailure st') s1 := by
+      AllocAbort st') s1 := by
     refine (ok_step hp he he1 hcal h1).bind fun s2 h ↦ ?_
     rcases h with ⟨g2, h2⟩ | ⟨g2, h2⟩
     · exact hsz g2 s2 h2
@@ -209,12 +226,12 @@ theorem head_run (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc hs.lengt
     · exact hsz g3 s3 h3
     · exact .done _ (.inr h)
   have htlsC : ∀ g st, AtC k c p231 (P231 c nc hs ctrl N) g st → Eventually (step1 Host.exe) (fun st ↦
-      (∃ g, AtC k c tlsC (PTls c nc hs ctrl N tb) g st) ∨ EarlyErr c st ∨ AtAllocFailure st) st := fun g st h ↦
+      (∃ g, AtC k c tlsC (PTls c nc hs ctrl N tb) g st) ∨ EarlyErr c st ∨ HeadStop c st) st := fun g st h ↦
     (tls_step hp he htls hplt hidx h).mono fun _ h ↦ .inl h
   refine hbuf.bind fun s2 h ↦ ?_
   rcases h with ⟨g2, h2⟩ | h
   swap
-  · exact .done _ (.inr (.inr h))
+  · exact .done _ (.inr (.inr (.inl h)))
   refine (hloop_step hp he he2 h2).bind fun s3 h ↦ ?_
   rcases h with ⟨g3, h3⟩ | ⟨g3, h3⟩
   swap
@@ -222,7 +239,7 @@ theorem head_run (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc hs.lengt
   refine (hints_run hp he he1 he2 hmal h3).bind fun s4 ⟨g4, h4⟩ ↦ (mr2_step hp he h4).bind fun s5 h ↦ ?_
   rcases h with ⟨g5, h5⟩ | h
   · exact htlsC g5 s5 h5
-  · exact .done _ (.inr (.inr h))
+  · exact .done _ (.inr (.inr (.inl h)))
 
 end
 

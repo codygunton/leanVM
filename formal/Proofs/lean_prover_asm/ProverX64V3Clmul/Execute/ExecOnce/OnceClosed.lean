@@ -88,7 +88,7 @@ theorem once_closed_in {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km 
       rw [List.map_map]
       exact fun b hb ↦ List.mem_map.2 ⟨b, hb, rfl⟩) (fun f hf ↦ by
       obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hf
-      exact h.walk b hb) hdk (by omega)) hset.alloc seed_sizes
+      exact h.walk b hb) hdk (by omega)) (fun st h ↦ hcs st (hca st h)) seed_sizes
 
 /-- **`once_closed_in` with the stops in one set** `Stp`: `j1`, `j2`, `hst`: the stops of a dispatch and of the pool's setup are the caller's. -/
 theorem once_closed {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}

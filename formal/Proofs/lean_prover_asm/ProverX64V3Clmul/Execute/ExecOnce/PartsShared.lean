@@ -164,13 +164,13 @@ theorem to_931_shared {V : ExecVocab} {Z : BitVec 64 → Prop} {σ0 σ : RtState
   rcases h1 with ⟨g, h1⟩ | h1 | h1
   rotate_left
   · exact .done _ (.inr (.inl h1))
-  · exact .done _ (.inr (.inr (hStp _ h1)))
+  · exact .done _ (.inr (.inr (hStp _ h1.alloc)))
   refine (hdisp ctrl N g s1 h1).bind fun s2 h2 ↦ ?_
   rcases h2 with h2 | ⟨D, M, bl', g', E, ph, h2, h3⟩
   · exact .done _ (.inr (.inr h2))
   exact (plan_run hp he hl (loopRo_of_shared h hCl) (namesOk_of_shared h hP) hrh hbcmp hdk hgs hgu
     (hfree.shared V.Sh _ _) (hmal.plain V.Sh) hcnt hT program.decoded.witness h2 h3).mono fun _ h4 ↦
-      h4.elim (fun ⟨pn, hp', h4⟩ ↦ .inl ⟨D, g', E, ph, pn, hp', h4⟩) fun h4 ↦ .inr (.inr (hStp _ h4))
+      h4.elim (fun ⟨pn, hp', h4⟩ ↦ .inl ⟨D, g', E, ph, pn, hp', h4⟩) fun h4 ↦ .inr (.inr (hStp _ h4.1))
 
 #guard_axioms growOnes_shared
 #guard_axioms to_931_shared

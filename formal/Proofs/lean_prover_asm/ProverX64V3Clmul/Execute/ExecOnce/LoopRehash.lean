@@ -17,7 +17,7 @@ import ProverAsm.Heavy
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverAsm.Statement.TranscriptTier (Region InRegions VecHdr BlocksLive NotOwned stackRegion LiveSwap)
 open ProverX64V3Clmul.Execute.SegRun (Fr)
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
@@ -333,7 +333,7 @@ variable [Host] {k : Nat} {c : Call} {D : BitVec 64 → Prop} {bl0 : List Region
 theorem c612_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hrh : StrRehashSpec c.rt c.S)
     (hS : StrA c bl0 M0 h ss ps tm) (hR : RhOk c M0) (hA : AtNew k c D c612 g0 g1 bl0 M0 e p s v h ss ps g st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ h', Grown c bl0 M0 h h' ss ps tm ∧
-      AtSrch k c D g0 g1 bl0 M0 e p s v h' ss ps st') ∨ AtAllocFailure st') st := by
+      AtSrch k c D g0 g1 bl0 M0 e p s v h' ss ps st') ∨ AllocAbort st') st := by
   have hP := hA.at'.p
   have hrs : c612.rs = baseRs ++ [(52, 32), (156, 16)] := rfl
   obtain ⟨hk0, hk1, hk2⟩ := ok_c612
@@ -390,7 +390,7 @@ theorem c612_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hrh : Str
       (P' := fun g' d ↦ ∃ h', Grown c bl0 M0 h h' ss ps tm ∧ NewG g1 e p s v g' ∧ StrG h' ss.length g' ∧
         PAft c g0 (h'.blocks ++ bl0) (StrM c M0 h' ss ps) g' d)
       hA.at' (fun a h ↦ .inl h) hm hpc hrsp1 (old := HashTable.block 24 h.ctrl h.t.mask) (fun _ hb ↦ mem_t hb) hrt1
-      (fun r b sz h12 hr ↦ ?_) (Stp := AtAllocFailure)
+      (fun r b sz h12 hr ↦ ?_) (Stp := AllocAbort)
       (Qc := StrRehashPost (NameByte c) c.rt c.S σ' h.ctrl h.t tm)
       (hrh (NameByte c) σ' h.ctrl h.t tm) hpre fun d2 hq ↦ ?_).bind
       fun st2 hr2 ↦ ?_

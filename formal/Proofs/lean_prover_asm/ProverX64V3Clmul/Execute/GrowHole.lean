@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.GrowHoleAbort
 public import ProverX64V3Clmul.Execute.GrowOneCore
 public import ProverX64V3Clmul.Execute.Holed
 import ProverAsm.Heavy
@@ -9,8 +10,8 @@ import ProverAsm.Heavy
 
 - `GrowPre.holed`, `GrowPost.unholed`: `Mem::grow`'s precondition at the runtime `rt.holed H` that also owns the unmapped
   bytes `H`, and its postcondition back at `rt`, `H` unmapped still;
-- `growHole_of_holed`: `GrowHoleSpec` from `GrowSpec` at every such runtime;
-- `growHole_spec_alloc`: `GrowHoleSpec` from the allocator's contracts.
+- `growHole_of_holed`: `GrowHoleAbortSpec` from `GrowSpec` at every such runtime;
+- `growHole_spec_alloc`: `GrowHoleAbortSpec` from the allocator's contracts.
 -/
 
 namespace ProverX64V3Clmul.Execute.Grow
@@ -63,11 +64,11 @@ section
 variable [Host] {rt : Runtime} {S : Nat}
 
 /-- **`Mem::grow` leaves the hole alone**, if it meets its contract at each runtime that also owns bytes of the hole. -/
-theorem growHole_of_holed (hg : ∀ H, (∀ p, H p → InHole p) → GrowSpec (rt.holed H) S) : GrowHoleSpec rt S := by
+theorem growHole_of_holed (hg : ∀ H, (∀ p, H p → InHole p) → GrowSpec (rt.holed H) S) : GrowHoleAbortSpec rt S := by
   intro σ h len m hpre
   have hH : ∀ p, (InHole p ∧ m.dmem.get? p = none) → m.dmem.get? p = none := fun _ hp ↦ hp.2
   refine (hg _ (fun _ hp ↦ hp.1) (σ.holed _) h len m (hpre.holed hH)).mono fun st hs ↦
-    hs.imp (fun ⟨h1, h2, h3⟩ ↦ ?_) fun h ↦ h.1
+    hs.imp_left fun ⟨h1, h2, h3⟩ ↦ ?_
   obtain ⟨hq, hH'⟩ := h3.unholed hH
   exact ⟨h1, h2, hq, fun p hp hn ↦ Option.isNone_iff_eq_none.mpr (hH' p ⟨hp, Option.isNone_iff_eq_none.mp hn⟩)⟩
 
@@ -75,7 +76,7 @@ theorem growHole_of_holed (hg : ∀ H, (∀ p, H p → InHole p) → GrowSpec (r
 theorem growHole_spec_alloc {k kg kf Sr : Nat} (hp : Placed ProverX64V3Clmul.Execute.MemGrow.code k)
     (hpg : Placed ProverX64V3Clmul.Execute.ExecuteCellGrowOne.code kg)
     (hpf : Placed ProverX64V3Clmul.Runtime.FinishGrowCore.code kf) (hcalloc : CallocSpec rt S)
-    (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 128 ≤ S) : GrowHoleSpec rt S :=
+    (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 128 ≤ S) : GrowHoleAbortSpec rt S :=
   growHole_of_holed fun _ hI ↦
     GrowOne.grow_spec_alloc hp hpg hpf (hcalloc.holed hI) (hmal.holed hI) (hre.holed hI) hS
 

@@ -17,7 +17,7 @@ import ProverAsm.Heavy
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverAsm.Statement.TranscriptTier (Region VecHdr)
 open ProverAsm.Model.Execute (RenState renameStep renumberStep noMark)
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
@@ -278,7 +278,7 @@ theorem part_names (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hrh : St
     (hbcmp : BcmpSpec c.S) (hdk : DfKept) (hgs : GrowOneSpecForAlloc blockGrowOneSym 40 8 c.rt c.S)
     (hgp : GrowOneSpecForAlloc usizeGrowOneSym 8 8 c.rt c.S) (hfree : FreeSpec c.rt c.S) (hmal : MallocSpec c.rt c.S)
     (hx : PartsH c g0 x) (ht : t < x.T) (hA : At492 k c D g0 x t st) :
-    Eventually (step1 Host.exe) (fun st' ↦ At800 k c D g0 x t st' ∨ AtAllocFailure st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ At800 k c D g0 x t st' ∨ AllocAbort st') st := by
   obtain ⟨H, ss, ps, tm, hsv, g, hS, hst, hG, hH, h71, hA⟩ := hA
   -- the part's blocks first
   have hbl : RemBlk x.ph x.T t ++ x.E = (x.ph t).names.block 24 ++
@@ -547,7 +547,7 @@ theorem parts_loop (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hrh : St
     (hgp : GrowOneSpecForAlloc usizeGrowOneSym 8 8 c.rt c.S) (hfree : FreeSpec c.rt c.S) (hmal : MallocSpec c.rt c.S)
     (hx : PartsH c g0 x) : ∀ (r t : Nat) (st : MachineState), t < x.T → x.T ≤ t + r → At492 k c D g0 x t st →
       Eventually (step1 Host.exe) (fun st' ↦ AtDone k c D c925 g0 x x.T (fun _ ↦ True) st' ∨
-        AtAllocFailure st') st := by
+        AllocAbort st') st := by
   intro r
   induction r with
   | zero => exact fun t st h1 h2 _ ↦ absurd h1 (by omega)

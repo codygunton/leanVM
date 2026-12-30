@@ -316,6 +316,44 @@ theorem plan_inline (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs c
     have hs : x ∈ initKr := (show ∀ x ∈ ([.rbx, .rbp, .r13] : List Reg64), x ∈ initKr by simp [initKr]) x hx
     exact (hrg1 x hx).trans (h.regs x hs)
 
+/-- **The dispatch with the runtime set up**, from the two places where `plan_enter` ends (371 or the lock) to 381, or a stop of a claim, which is in `Cs` (`StopsOk`). -/
+theorem plan_ready (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) {Cs : MachineState → Prop} (hS : 8 ≤ c.S)
+    (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st) (R0 : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem)
+    (E : Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T) (hHq : ∀ q, H q → Hq q)
+    (hrt : c.fr.RtNow (plainView r Hq) (eoBlks g hs bl) st.data) (hk : c.fr.Keeps st.data) (hH : EoHints c nc hs ctrl N (hintPtr c ctrl N))
+    (hM : HintMapAt R c.m0.dmem c.prog hs ctrl N) (hG : EoGot c nc hs (hintPtr c ctrl N)) (hro : EoPlanRo c) (hvt : EoVt c) (hSd : Sd + drainFrame ≤ c.S)
+    (hbud : rt.budget ≤ Sd + drainFrame) (hst : StopsOk Cs) (hd : DrainSpecMachine rt Sd cell off) (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFn rt Sd tb' Cs)
+    (hs1 : (s.pc = Host.addrOf (k + 371) ∧ HeadS c tb d1 s.data) ∨
+      ∃ p wp sc M t, AtLock k c tb cell off σs ms ((hs.length + 1023) / 1024) T r1 H1 d1 p wp sc M t s) :
+    Eventually (step1 Host.exe) (fun st' ↦ Cs st' ∨
+      At381 k rt c tb off (readyVocab tb cell off σs ms) (eoPlan c g hs.length) (eoLists nc hs) R r H st.data st') s := by
+  rcases hs1 with ⟨hpc, h⟩ | ⟨p, wp, sc, M, t, A⟩
+  · exact plan_inline hp' he he2 hS hA R0 E hHq hrt hk hH hM hG hro (by omega) hL (hcl tb) hpc h
+  have ag := eo_agree he R0 E A.st hHq hrt hk
+  have hSl : ∀ q, (eoPlan c g hs.length).Slots 0 (eoPlan c g hs.length).tasks q → ¬ H1 q ∧ ¬ OnStk c q := fun q hq ↦ by
+    have hin := slot_in hq
+    obtain ⟨a1, a2, a3, a4, -⟩ := block_free he hHq hrt (mem_chBlk (pos_of_in hin)) hin
+    exact ⟨(quiet_byte R0 E A.st a1 a2 a3 a4).2.2.2, a4⟩
+  refine (plan_lock hp' he he2 hA R0 E hHq hrt hk hH hG hro hvt hSd hbud hst hd hcl A).bind fun s2 h2 ↦ ?_
+  rcases h2 with h2 | ⟨σ1, l1, X⟩
+  · exact .done _ (.inl h2)
+  refine (clear_run hp' he hS E.real (site_378 he hA E A hSd (fun q hq ↦ (hSl q hq).2) X)).mono fun s3 ⟨a1, a2, a3, a4, a5, a6⟩ ↦ .inr ⟨a1, a2, a3, fun x hx ↦ (a4 x hx).trans ?_, ?_⟩
+  · show d1.regs.get64 x = st.data.regs.get64 x
+    rw [E.regs]
+  · obtain ⟨m1, m2⟩ := env_mem he he2 hA hrt hH hG hro ag
+    have hJ : ∀ q, planJ s.data.dmem (eoPlan c g hs.length) (eoLists nc hs) (hintPtr c ctrl N) q → ¬ H1 q := by
+      intro q hq
+      rcases hq with hq | hq
+      · rcases m2 q hq with ⟨o, h1, h2, rfl⟩ | hq | ⟨a, n, ha, -, hq⟩
+        · exact (E.real.stk _ (he.ok.frame_scratch (ProverAsm.Runtime.inRange_add (show o < frameSize + 8 by have : frameSize = 2896 := rfl; omega)))).2.2.1
+        · obtain ⟨a1, a2, a3, a4, -⟩ := block_free he hHq hrt (mem_evBlk (pos_of_in hq)) hq
+          exact (quiet_byte R0 E A.st a1 a2 a3 a4).2.2.2
+        · obtain ⟨a1, a2, a3, a4⟩ := area_free he hHq hrt hk ha hq
+          exact (quiet_byte R0 E A.st a1 a2 a3 a4).2.2.2
+      · exact (hSl q hq).1
+    obtain ⟨H2, bs, ph, D⟩ := site_done he E.real A hSd X hJ (plan_slot_in m1.slotsNW) a6 a5
+    exact ⟨r1, H1, d1, T, _, _, σ1, H2, bs, ph, E, fun q hq ↦ names_in he hA hH hM ag hq, D⟩
+
 /-- **`Plan::new`'s dispatch** (244 to 381) at the real runtime, or a stop in `Stp`: a stop of the two setups (`hset`), or of a
 claim, which is in `Cs` (`StopsOk`). -/
 theorem plan_381 (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) (hdk : DfKept) {St Sp : Nat}
@@ -329,35 +367,12 @@ theorem plan_381 (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl
       At381 k rt c tb off (readyVocab tb cell off σs ms) (eoPlan c g hs.length) (eoLists nc hs) R r H st.data st') st := by
   have hS : 8 ≤ c.S := by omega
   refine (plan_enter hset hp' he he2 hvn hdk hSt hSp htopo hpool hA R0).bind fun s1 h1 ↦ ?_
-  rcases h1 with h1 | ⟨r1, H1, d1, T, E, ⟨hpc, h⟩ | ⟨p, wp, sc, M, t, A⟩⟩
+  rcases h1 with h1 | ⟨r1, H1, d1, T, E, h1⟩
   · exact .done _ (.inl h1)
-  · exact (plan_inline hp' he he2 hS hA R0 E hHq hrt hk hH hM hG hro (by omega) hL (hcl tb) hpc h).mono fun _ h' ↦ h'.imp_left (hcs _)
-  have ag := eo_agree he R0 E A.st hHq hrt hk
-  have hSl : ∀ q, (eoPlan c g hs.length).Slots 0 (eoPlan c g hs.length).tasks q → ¬ H1 q ∧ ¬ OnStk c q := fun q hq ↦ by
-    have hin := slot_in hq
-    obtain ⟨a1, a2, a3, a4, -⟩ := block_free he hHq hrt (mem_chBlk (pos_of_in hin)) hin
-    exact ⟨(quiet_byte R0 E A.st a1 a2 a3 a4).2.2.2, a4⟩
-  refine (plan_lock hp' he he2 hA R0 E hHq hrt hk hH hG hro hvt hSd hbud hst hd hcl A).bind fun s2 h2 ↦ ?_
-  rcases h2 with h2 | ⟨σ1, l1, X⟩
-  · exact .done _ (.inl (hcs _ h2))
-  refine (clear_run hp' he hS E.real (site_378 he hA E A hSd (fun q hq ↦ (hSl q hq).2) X)).mono fun s3 ⟨a1, a2, a3, a4, a5, a6⟩ ↦ .inr ⟨a1, a2, a3, fun x hx ↦ (a4 x hx).trans ?_, ?_⟩
-  · show d1.regs.get64 x = st.data.regs.get64 x
-    rw [E.regs]
-  · obtain ⟨m1, m2⟩ := env_mem he he2 hA hrt hH hG hro ag
-    have hJ : ∀ q, planJ s1.data.dmem (eoPlan c g hs.length) (eoLists nc hs) (hintPtr c ctrl N) q → ¬ H1 q := by
-      intro q hq
-      rcases hq with hq | hq
-      · rcases m2 q hq with ⟨o, h1, h2, rfl⟩ | hq | ⟨a, n, ha, -, hq⟩
-        · exact (E.real.stk _ (he.ok.frame_scratch (ProverAsm.Runtime.inRange_add (show o < frameSize + 8 by have : frameSize = 2896 := rfl; omega)))).2.2.1
-        · obtain ⟨a1, a2, a3, a4, -⟩ := block_free he hHq hrt (mem_evBlk (pos_of_in hq)) hq
-          exact (quiet_byte R0 E A.st a1 a2 a3 a4).2.2.2
-        · obtain ⟨a1, a2, a3, a4⟩ := area_free he hHq hrt hk ha hq
-          exact (quiet_byte R0 E A.st a1 a2 a3 a4).2.2.2
-      · exact (hSl q hq).1
-    obtain ⟨H2, bs, ph, D⟩ := site_done he E.real A hSd X hJ (plan_slot_in m1.slotsNW) a6 a5
-    exact ⟨r1, H1, d1, T, _, _, σ1, H2, bs, ph, E, fun q hq ↦ names_in he hA hH hM ag hq, D⟩
+  · exact (plan_ready hp' he he2 hS hA R0 E hHq hrt hk hH hM hG hro hvt hSd hbud hst hd hL hcl h1).mono fun _ h ↦ h.imp_left (hcs _)
 end
 
+#guard_axioms plan_ready
 #guard_axioms plan_381
 
 end

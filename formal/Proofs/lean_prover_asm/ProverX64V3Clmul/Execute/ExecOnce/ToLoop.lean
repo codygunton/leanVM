@@ -24,6 +24,7 @@ namespace ProverX64V3Clmul.Execute.ExecOnce
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement (AtAllocFailure Input ValidInput)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverAsm.Statement.TranscriptTier (Region)
 open ProverAsm.Model.End ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Model.Execute (RHint)
@@ -75,7 +76,7 @@ variable [Host] {Stp : MachineState → Prop} {k : Nat} {c : Call} {nc : Nat} {h
 theorem done_loop (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hmal : MallocSpec c.rt c.S)
     (hK : 4 * hintCount nc hs ≤ 2 ^ 63 - 4) (hT : hs.length < 2 ^ 63) {D : BitVec 64 → Prop} {bl : List Region}
     {g : Nat → BitVec 64} {st : MachineState} (h : PlanDone k c nc hs (M g) D bl g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtLoop k c nc hs M st' ∨ AtAllocFailure st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtLoop k c nc hs M st' ∨ AllocAbort st') st := by
   refine (post_p451 hp he hl hmal h.hints hK h.held h.at').bind fun s1 h1 ↦ ?_
   rcases h1 with ⟨g1, h1⟩ | h1
   swap
@@ -94,11 +95,11 @@ theorem to_loop (hStp : ∀ st, AtAllocFailure st → Stp st) (hp : Placed code 
   rcases h with ⟨g, h⟩ | h | h
   rotate_left
   · exact .done _ (.inr (.inl h))
-  · exact .done _ (.inr (.inr (hStp _ h)))
+  · exact .done _ (.inr (.inr (hStp _ h.alloc)))
   refine (hdisp g s1 h).bind fun s2 h ↦ ?_
   rcases h with h | ⟨D, bl, g', h⟩
   · exact .done _ (.inr (.inr h))
-  · exact (done_loop hp he hl hmal hK hT h).mono fun _ h ↦ h.imp_right fun h ↦ .inr (hStp _ h)
+  · exact (done_loop hp he hl hmal hK hT h).mono fun _ h ↦ h.imp_right fun h ↦ .inr (hStp _ h.1)
 
 /-- **From the shared contract's precondition to the loop over the parts.** -/
 theorem to_loop_shared {V : ExecVocab} {Z : BitVec 64 → Prop} {σ0 σ : RtState} {m0 m : MachineData} {PR : ProgramRepr}

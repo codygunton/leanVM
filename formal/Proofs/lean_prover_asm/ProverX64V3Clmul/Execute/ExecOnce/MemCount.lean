@@ -20,7 +20,7 @@ import ProverAsm.Heavy
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverAsm.Statement.TranscriptTier (Region VecHdr)
 open ProverAsm.Model.Execute (Cell)
 open ProverX64V3Clmul.Execute.SegRun (Fr)
@@ -195,12 +195,12 @@ theorem c1137_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hcal : C
 /-- **1145's step**: null, an allocation failed; else to 1153. -/
 theorem c1145_step (hp : Placed code k) (he : Entry c) (hM : HeldM c bl M)
     (hA : AtD k c D c1145 (PCntR c g0 bl M u h pt pg n used cells nc) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ ∃ g', (∀ j, g' j = g j) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ g', (∀ j, g' j = g j) ∧
       AtD k c D c1153 (PMem c g0 (hsBlk nc (g' 168) ++ bl) (CntM M (g' 168) nc) u h pt pg n used cells) g' st' ∧
         g' 168 ≠ 0 ∧ (g' 168).toNat % 4 = 0) st := by
   have hP : PCntR c g0 bl M u h pt pg n used cells nc g st.data := hA.p
   refine At2.walk hp hA wk1145 ⟨trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨_, _, hpc⟩ ↦ .done _ (.inl ⟨_, by decide, hpc.1⟩), trivial⟩
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, _, hpc⟩ ↦ .done _ (.inl (.of_raw hpc.1 (by rw [show reg st'.data .rdi = 4#64 from hm.regs .rdi (.lit 4) (by decide +kernel)]; decide))), trivial⟩
   have h168 : g 168 ≠ 0 := fun h0 ↦ by
     have h1 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 168) (.var 168)) (.lit 0)).eval
         (c1145.envAt k g st.data) = false := by
@@ -229,7 +229,7 @@ theorem c1145_step (hp : Placed code k) (he : Entry c) (hM : HeldM c bl M)
 theorem count_run (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hcal : CallocSpec c.rt c.S)
     (hM : HeldM c bl M) (h31 : g 31 = BitVec.ofNat 64 nc) (hnc : 4 * nc < 2 ^ 64)
     (hA : AtD k c D c1137 (PMem c g0 bl M u h pt pg n used cells) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ ∃ g', (∀ j < 163, g' j = g j) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ g', (∀ j < 163, g' j = g j) ∧
       AtD k c D c1153 (PMem c g0 (hsBlk nc (g' 168) ++ bl) (CntM M (g' 168) nc) u h pt pg n used cells) g' st' ∧
         g' 168 ≠ 0 ∧ (g' 168).toNat % 4 = 0) st :=
   (c1137_step hp he hl hcal hM h31 hnc hA).bind fun _ hh ↦ hh.elim (fun hh ↦ .done _ (.inr hh)) fun ⟨_, k1, h1⟩ ↦

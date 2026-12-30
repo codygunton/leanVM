@@ -18,7 +18,7 @@ of `grow_one`); `RhOk` (the pool `reserve_rehash` reads), `WitOk` (the witness's
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverAsm.Statement.TranscriptTier (Region)
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
 
@@ -76,7 +76,7 @@ theorem new_name (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hrh : StrR
     (hS : StrA c bl0 M0 h ss ps tm) (h32 : ss.length + 1 < 2 ^ 32) (hs : tm s = none) (H : NmH c bl0 M0 X o e p s)
     (hXi : Xi ∈ bl0) (h72 : g1 72 = Xi.1) (h74 : g1 74 = BitVec.ofNat 64 j) (hj : 4 * j + 4 ≤ Xi.2)
     (hA : AtNew k c D c612 g0 g1 bl0 M0 e p s v h ss ps g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ At586 k c D g0 g1 bl0 M0 e s v ss ps tm we Xi j st' ∨ AtAllocFailure st')
+    Eventually (step1 Host.exe) (fun st' ↦ At586 k c D g0 g1 bl0 M0 e s v ss ps tm we Xi j st' ∨ AllocAbort st')
       st := by
   refine (c612_step hp he hl hrh hS hR hA).bind fun st1 h1 ↦ h1.elim (fun ⟨h', hG, hA⟩ ↦ ?_) fun h1 ↦ .done _ (.inr h1)
   obtain ⟨-, -, hS', hroom⟩ := hG
