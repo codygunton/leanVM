@@ -58,9 +58,9 @@ def SegRunIn [Host] (Stp : MachineState → Prop) (V : ExecVocab) (rt : Runtime)
         ∀ q, HeldMem r H q → ¬ scratchRet m (S + segRunFrame) q ∧ ¬ WalkW m bl q)
       (SegRunPostShared (fixedKit R rowsHeld) V rt S r H plan prog T s [] bl)
 
-/-- **`walk::<Mem>`'s contract as `execute_once` calls it**: from the state `x`, with no stop, it returns with its postcondition or the run ends in `Stp`. -/
-def WalkMemIn [Host] (Stp : MachineState → Prop) (K : WalkMem.MemWalkKit) (rt : Runtime) (S : Nat) (x : WalkState GPow) : Prop :=
-  ∀ σ plan prog es bl tb, EntryImage.SpecOrStop Stp (Kraken.label! ProverX64V3Clmul.Execute.ExecuteMem.entryLabel)
+/-- **`walk::<Mem>`'s contract as `execute_once` calls it**: from the state `x` of the plan `plan`, with no stop, it returns with its postcondition or the run ends in `Stp`. -/
+def WalkMemIn [Host] (Stp : MachineState → Prop) (K : WalkMem.MemWalkKit) (rt : Runtime) (S : Nat) (plan : Plan) (x : WalkState GPow) : Prop :=
+  ∀ σ prog es bl tb, EntryImage.SpecOrStop Stp (Kraken.label! ProverX64V3Clmul.Execute.ExecuteMem.entryLabel)
     (WalkMem.WalkMemPre K rt S σ plan prog x es .never bl tb) (WalkMem.WalkMemPost K rt S σ plan prog x es .never bl)
 
 /-- The results of a call for the run `e`, as the machine leaves it: with some pages, at least the model's. -/
@@ -215,7 +215,7 @@ theorem back_walk {Block : Type} {y : WalkState GPow} {es : List Emit} {m1 : Pro
     (hc : RealCall k (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w })
       (program.decoded.compiled program.decoded.hints) program.decoded.witness wb x.prog x.input.word0 x.input.word1 rt S T (HeapByte Z σ0 m0)
       (CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t st.data) false r Hq t st)
-    (hfree : FreeSpec rt (S + segRunFrame)) (hwalk : ∀ R, WalkMemIn Stp (fixedKit R rowsHeld) rt (S + 2448)
+    (hfree : FreeSpec rt (S + segRunFrame)) (hwalk : ∀ R, WalkMemIn Stp (fixedKit R rowsHeld) rt (S + 2448) (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       ExecuteOncePost (onceVocab tb cell off σs ms w0).whole (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) rt (S + segRunFrame + frameSize) σ H program false
@@ -233,7 +233,7 @@ theorem back_walk {Block : Type} {y : WalkState GPow} {es : List Emit} {m1 : Pro
       fun hx ↦ (wOwn_call he hlv hrt hd hb q hx).1 (.inr (.inl (.inl (hheld q hq))))⟩
   have est : st = ⟨st.data, Kraken.label! ProverX64V3Clmul.Execute.ExecuteMem.entryLabel⟩ := by rw [← hpc]
   rw [est]
-  refine ((hwalk _) r _ _ _ _ t st.data hpre).bind fun st2 hst ↦ ?_
+  refine ((hwalk _) r _ _ _ t st.data hpre).bind fun st2 hst ↦ ?_
   rcases hst with ⟨hpc2, hsp2, hpost⟩ | hst
   swap
   · exact .done _ (.inr hst)
@@ -290,7 +290,7 @@ theorem once_known {Block : Type} {n St Sp Sd : Nat} {y : WalkState GPow} {es : 
     (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km)
     (hseg : SegRunIn Stp (onceVocab tb cell off σs ms w0).whole rt S (HeapByte Z σ0 m0)
       fun T s r t m1 R bl ↦ s = seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1 ∧ NoWrap (reg m1 .rsi) 48 ∧
-        CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t m1 R bl) (hwalk : ∀ R, WalkMemIn Stp (fixedKit R rowsHeld) rt (S + 2448)
+        CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t m1 R bl) (hwalk : ∀ R, WalkMemIn Stp (fixedKit R rowsHeld) rt (S + 2448) (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ExecuteOncePost (onceVocab tb cell off σs ms w0).whole (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) rt (S + segRunFrame + frameSize) σ H program seg
