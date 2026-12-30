@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Runtime.X64.LoadedStatics
-public import ProverAsm.Runtime.X64.LoadedLayout
+public import ProverAsm.Runtime.X64.LoadedNames
 import ProverAsm.Heavy
 
 /-!
@@ -67,18 +67,19 @@ def indexOk (f : File) (adr : Label → Option Nat) (I : Image) : Bool :=
 
 /-- **The checks for the first call**, on the file `bs` and the layout: `firstOk`, `indexOk` and `placesOk` for Prove's
 image. -/
-def proverFirstOk (spec : X64ElfSpec) (lay : X64ElfLayout) (X : List (FlatSec Instr ConstExpr)) (bs : ByteArray)
+def proverFirstOk (spec : X64ElfSpec) (lay : X64ElfLayout) (P : List (FlatSec Instr ConstExpr)) (bs : ByteArray)
     (k size top : Nat) : Bool :=
-  placesOk (layoutAddr spec lay X) k size top proveImageAll execOnly &&
+  placesOk (layoutAddr spec lay P) k size top proveImageAll execOnly &&
     match NativeRustc.Binary.Elf64.parse bs with
-    | .ok f => firstOk f (layoutAddr spec lay X) k proveImageAll && indexOk f (layoutAddr spec lay X) proveImageAll
+    | .ok f => tlsBlock f == some k && firstOk f (layoutAddr spec lay P) k proveImageAll &&
+        indexOk f (layoutAddr spec lay P) proveImageAll
     | .error _ => false
 
 /-- **The process at its first call**, for the file `bs`: `FirstLoaded` for Prove's statics and thread-locals. -/
-def BytesFirst (spec : X64ElfSpec) (lay : X64ElfLayout) (X : List (FlatSec Instr ConstExpr)) (bs : ByteArray) (k : Nat)
+def BytesFirst (spec : X64ElfSpec) (lay : X64ElfLayout) (P : List (FlatSec Instr ConstExpr)) (bs : ByteArray) (k : Nat)
     (blk : BitVec 64) (d : DataMem) : Prop :=
-  ∀ f, NativeRustc.Binary.Elf64.parse bs = .ok f → FirstLoaded f (staticsAt (layoutAddr spec lay X) proveImageAll)
-    (cellsIn (layoutAddr spec lay X) k proveImageAll) blk d
+  ∀ f, NativeRustc.Binary.Elf64.parse bs = .ok f → FirstLoaded f (staticsAt (layoutAddr spec lay P) proveImageAll)
+    (cellsIn (layoutAddr spec lay P) k proveImageAll) blk d
 
 /-- **What stays for the process** at the entry `m` of a first call, for the image `I` and the further objects `J`:
 
@@ -215,26 +216,27 @@ theorem index_of_file [Kraken.Labels] {f : File} {d : DataMem} {adr : Label → 
 
 /-! ## The first call -/
 
-variable {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
+variable {spec : X64ElfSpec} {lay : X64ElfLayout} {P lib : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
 
 /-- **`ProcessAt`, the statics' first values and the empty `SCRATCH`**, from the checks on the file, the thread's block,
 the first bytes and what stays for the process. `hoff`: the layout's `@DTPOFF` of `SCRATCH`. -/
-theorem processAt_first (hX : lay.structuralOkExt spec X = true) {k size top off : Nat}
-    (h : proverFirstOk spec lay X bs k size top = true) (hoff : layoutAddr spec lay X scratchDtpoffLabel = some off)
+theorem processAt_first (hX : lay.structuralOkExt spec (P ++ lib) = true) {k size top off : Nat}
+    (h : proverFirstOk spec lay P bs k size top = true) (hoff : layoutAddr spec lay P scratchDtpoffLabel = some off)
     {blk : BitVec 64} (hB : BlockAt blk size top) {σ : RtState} {n unit cap : Nat} {R : BitVec 64 → Prop}
-    {buf : BitVec 64} {m : MachineData} (hld : BytesLoaded bs m.dmem) (hF : BytesFirst spec lay X bs k blk m.dmem) :
-    letI : Host := mkX64HostExt spec lay X hX
+    {buf : BitVec 64} {m : MachineData} (hld : BytesLoaded bs m.dmem) (hF : BytesFirst spec lay P bs k blk m.dmem) :
+    letI : Host := mkX64HostExt spec lay (P ++ lib) hX
     ProcessLeft proveImageAll execOnly σ (blk + BitVec.ofNat 64 k) n unit R buf cap m →
       ProcessAt proveImageAll execOnly σ (blk + BitVec.ofNat 64 k) off n unit R buf cap m ∧
         FirstState proveImageAll (blk + BitVec.ofNat 64 k) m.dmem ∧
         ScratchAt m.dmem (scratchCell (blk + BitVec.ofNat 64 k) off) scratchEmpty := by
-  let : Host := mkX64HostExt spec lay X hX
+  let : Host := mkX64HostExt spec lay (P ++ lib) hX
   intro L
-  have hadr := layoutAddr_host hX
+  have hadr := own_host hX
   obtain ⟨hp, h⟩ := Bool.and_eq_true_iff.mp h
   split at h
   · next f hf =>
     obtain ⟨h, hi⟩ := Bool.and_eq_true_iff.mp h
+    obtain ⟨-, h⟩ := Bool.and_eq_true_iff.mp h
     have hL := hF f hf
     have hi := index_of_file (hld f hf) hadr hi
     obtain ⟨c1, c2, c3, c4⟩ := cells_placed hadr rfl hB hp
