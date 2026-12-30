@@ -42,7 +42,7 @@ public section
 section
 variable [Host] {tb cell : BitVec 64} {off : Nat} {σs : RtState} {ms : MachineData} {w0 w : DataMem} {Z : BitVec 64 → Prop} {σ0 σ r : RtState} {m0 m : MachineData}
   {rt : Runtime} {S k T : Nat} {H Hq : BitVec 64 → Prop} {x : Input} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {seg : Bool} {Stp : MachineState → Prop}
-  {t : Option Hints.GPowHdr} {st : MachineState} {wb : List Region}
+  {t : Option Hints.GPowHdr} {st : MachineState} {wb : List Region} {D : (BitVec 64 → Prop) → List Region → Prop}
 
 /-- **`back_walk`, cut at the walk's return**: the call of `walk::<Mem>`, and from each return of it with its postcondition the return of `execute_once`. -/
 private theorem back_walk_through {Block : Type} {y : WalkState GPow} {es : List Emit} {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed code k)
@@ -55,8 +55,7 @@ private theorem back_walk_through {Block : Type} {y : WalkState GPow} {es : List
     (hlb : EoLabs (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
     (b1 : (callVocab tb cell off σs ms w0 σ H m h.histPre w).Sh.At r st.data.dmem Hq)
     (hc : RealCall k (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w })
-      (program.decoded.compiled program.decoded.hints) program.decoded.witness wb x.prog x.input.word0 x.input.word1 rt S T (HeapByte Z σ0 m0)
-      (CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t st.data) false r Hq t st)
+      (program.decoded.compiled program.decoded.hints) program.decoded.witness wb x.prog x.input.word0 x.input.word1 rt S T (HeapByte Z σ0 m0) D false r Hq t st)
     (hfree : FreeSpec rt (S + segRunFrame)) :
     st.pc = Kraken.label! ExecuteMem.entryLabel ∧ retOf st.data = Host.addrOf (k + 1250) ∧ ∃ (R : BitVec 64 → Prop) (bl' : List Region),
       WalkMemPre (fixedKit R rowsHeld) rt (S + 2448) r (onePlan program) x.prog (firstState x program) [] .never bl' t st.data ∧

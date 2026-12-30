@@ -79,6 +79,8 @@ structure Acc [Kraken.Labels] (c : Ctx) (a : Start) (s : LS) (eb : List Region) 
   g : s.mem.mem.g = a.x0.1.1.g
   /-- The program's sites are where they were at the entry (`Held.sites`: a step writes none of their bytes). -/
   sites : ∀ q, sitesFoot m.dmem (BitVec.ofNat 64 c.ph.program.toNat) q → sitesFoot c.m0.dmem (BitVec.ofNat 64 c.ph.program.toNat) q
+  /-- The streams' `Vec` is the entry's, the words of its names as there (`Step.names`). -/
+  names : (∃ es hc pcs, RunAt c.m0.dmem c.ra s.hs es hc pcs a.x0.2.1) ∧ SameNames s.hs c.m0.dmem m.dmem
 
 end
 

@@ -122,7 +122,7 @@ variable [Host] {ρ : RunCfg}
 for `arithOp isXor a b c'`, the op's state `OpModel`, the handler's callees' contracts on the
 callees' stack: `OpPost`. -/
 theorem arith_post (hR : ρ.Ok) (hF : ρ.Full) {k : Nat} (hpl : Placed code k) {c : Ctx} {s : LS} {isXor : Bool}
-    {a b c' : Nat} {m : MachineData} (hC : Callees ρ c.rt c.hS) (hI : LoopIn ρ c s m)
+    {a b c' : Nat} {m : MachineData} (hC : Callees ρ c.rt c.hS) (hI : LoopIn ρ c s m) (hroom : Room ρ s.mem 6 64)
     (P : Loop.OpPre c s (arithOp isXor a b c') m) (M : OpModel s) :
     Eventually ρ.tr (OpPost ρ c k s (arithOp isXor a b c') m)
       ⟨m, Host.addrOf (k + 4510)⟩ := by
@@ -142,7 +142,7 @@ theorem arith_post (hR : ρ.Ok) (hF : ρ.Full) {k : Nat} (hpl : Placed code k) {
       h.slot (w := (88, 8, c.ph.program.toNat)) (by simp [slotWords])⟩
   have hrows : s.mem.seg.rows (if isXor then 0 else 1) < 2 ^ 32 :=
     lt_of_le_of_lt (M.rows _) (lt_trans M.lim (by decide))
-  refine (arith_spec (r := s.r) hR hF (hI.octx _ _) hpl hC (P.toOp M) hA0 hfr M.pcNext hrows M.fit
+  refine (arith_spec (r := s.r) hR hF (hI.octx hroom _ _) hpl hC (P.toOp M) (hroom.mono (Nat.le_refl _) (by decide)) hA0 hfr M.pcNext hrows M.fit
     M.cnt_lt rfl rfl).bindR
     fun st hst ↦ op_post (fw := fw (c.opc s m)) (exits := errExits) hR hI P
       (fun p hw hk ↦ frameW_free (by decide) hnw hw hk) (by decide) (exits_ok hR hpl) (by decide) ?_
@@ -162,7 +162,7 @@ callees' contracts (`Callees`) on the callees' stack below the walk's frame and 
 theorem arith_ok {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat}
     (hR : ρ.Ok) (hF : ρ.Full) (hC : Callees ρ rt (S - (walkFrame + 8))) : OpOk ρ K LK rt S 0 ∧ OpOk ρ K LK rt S 1 := by
   have key : ∀ t, t = 0 ∨ t = 1 → OpOk ρ K LK rt S t := by
-    intro t ht k hpl c s op m hIs htag P M hI
+    intro t ht k hpl c s op m hIs htag P M hI hroom _
     obtain ⟨-, -, hrt, hS⟩ := hIs
     have hC' : Callees ρ c.rt c.hS := by
       subst hrt hS
@@ -174,7 +174,7 @@ theorem arith_ok {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat}
       | _ => simp only [opTag] at htag; omega
     have he : opEntry t = 4510 := by rcases ht with rfl | rfl <;> rfl
     rw [he]
-    exact arith_post hR hF hpl hC' hI P M
+    exact arith_post hR hF hpl hC' hI hroom P M
   exact ⟨key 0 (.inl rfl), key 1 (.inr rfl)⟩
 
 end

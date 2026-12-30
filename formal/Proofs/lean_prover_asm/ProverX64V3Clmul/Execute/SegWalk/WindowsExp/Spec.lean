@@ -158,7 +158,7 @@ theorem head0_of (HO : ObsKit.OPre c 32 (Obs.fs value dest pos start width count
 the next hint with the model's result. -/
 theorem loopK (T : Obs.TCtx ρ k c value dest pos start width count) (hw64 : width ≤ 64)
     (hwin : WinBound start width count) : Obs.LoopK ρ k c value dest pos start width count := by
-  intro bb s1 hres hsr hbb hn0 g st hA
+  intro bb s1 hres hsr hr1 hbb hn0 g st hA
   have hc32 : count < 2 ^ 32 := T.lt32 (o := 20) (v := count) (by simp [Obs.fs])
   have L : Loop.LCtx ρ k c s1 ⟨(sl (Obs.X c value dest pos start width count)).1.word, bb, count,
       start, width, pos⟩ :=
@@ -166,7 +166,7 @@ theorem loopK (T : Obs.TCtx ρ k c value dest pos start width count) (hw64 : wid
       posW := T.field (o := 8) (by simp [Obs.fs])
       startW := T.field (o := 12) (by simp [Obs.fs])
       widthW := T.field (o := 16) (by simp [Obs.fs])
-      cnt32 := hc32, w64 := hw64, win := hwin, cells := hbb, rng := hsr }
+      cnt32 := hc32, w64 := hw64, win := hwin, cells := hbb, rng := hsr, room := hr1 }
   refine (Loop.loop_run L hn0 (head0_of T.H hbb hc32 hA)).monoR fun st' h ↦ ?_
   rcases h with ⟨hpc, hN⟩ | h
   · exact .inl ⟨hpc, _, hres, hN⟩
@@ -174,7 +174,7 @@ theorem loopK (T : Obs.TCtx ρ k c value dest pos start width count) (hw64 : wid
 
 /-- **`WindowsExp`'s contract**, its code placed at `k`: from its entry (directive 423),
 `PutEach.HSpec` of `windowsExpM`, the windows in the word (`WinBound`) and `width ≤ 64`. -/
-theorem spec (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S) (hO : OverE ρ c.rt c.S)
+theorem spec (hp : On ρ k c) (hroom : Room ρ c.s 3 1) (hE : ExecErrorNewE ρ c.rt c.S) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S)
     (hSp : SpreadE ρ c.rt c.S) (hHB : HeapBaseE ρ c.rt c.S) (hcs : CacheSound c.s) (H : HandlerPre c)
@@ -187,7 +187,7 @@ theorem spec (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S) (hO : OverE ρ c.
   rcases h with ⟨hge, hpc, hEo, hR⟩ | ⟨ht, g, hA⟩ | hst
   · exact .done _ (.inr (.inl ⟨9593, by decide, hpc, _, _, c.s, we_cell_err hge, rfl, hEo,
       fun _ ↦ hR⟩))
-  · have T : Obs.TCtx ρ k c value dest pos start width count := ⟨hp, hE, hO, hG, hSp, hHB, hcs, HO, ht⟩
+  · have T : Obs.TCtx ρ k c value dest pos start width count := ⟨hp, hE, hO, hG, hSp, hHB, hcs, HO, ht, hroom⟩
     exact (Obs.obs_done hp hO hG (Obs.lpre HO ht) hA).bindR fun st' h' ↦
       h'.elim (fun ⟨_, hB⟩ ↦ Obs.obs_run T (loopK T hw64 hwin) hB) fun h ↦ .done _ (.inr (.inr h))
   · exact .done _ (.inr (.inr hst))

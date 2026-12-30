@@ -71,6 +71,8 @@ structure FaultIn [Kraken.Labels] (ρ : RunCfg) (σ : RtState) (S : Nat) (m : Ma
   consts : Reads ρ (InRegions errConstRegions)
   /-- No byte that the allocator may hand out is frozen. -/
   thaw : Thaw ρ σ S m fun _ ↦ False
+  /-- The names in the sites are short, if the run needs it. -/
+  short : Short ρ (sitesFoot m.dmem (reg m .rsi))
 
 /-- **`{closure#20}`'s contract under the run `ρ`** (`KeccakFaultSpec`). -/
 def KeccakFaultE [Host] (ρ : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
@@ -129,23 +131,25 @@ structure ShuntIn [Kraken.Labels] (ρ : RunCfg) (σ : RtState) (S : Nat) (env bp
   /-- No byte that the allocator may hand out is frozen. -/
   thaw : Thaw ρ σ S m fun p ↦ InRange (reg m .rdi + 16#64) 4 p ∨ InRange res errBytes p
 
-/-- **`next`'s contract under the run `ρ`** (`ShuntNextSpec`), the hole left alone. -/
+/-- **`next`'s contract under the run `ρ`** (`ShuntNextSpec`), the hole left alone; the names in the sites are short, if the run needs it. -/
 def ShuntNextE [Host] (ρ : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ (env bp res prog : BitVec 64) (pc base j n : Nat), ρ.SpecStop (Kraken.label! WalkMem.Callee.shuntNextLabel)
-    (fun m ↦ WalkMem.Callee.ShuntNextPre rt S σ env bp res prog pc base j n m ∧ ShuntIn ρ σ S env bp res prog m)
+    (fun m ↦ WalkMem.Callee.ShuntNextPre rt S σ env bp res prog pc base j n m ∧ ShuntIn ρ σ S env bp res prog m ∧ Short ρ (sitesFoot m.dmem prog))
     (fun m m' ↦ WalkMem.Callee.ShuntNextPost rt S σ res pc base j n m m' ∧ HoleKept m m')
 
-/-- **What `push_mut` on the `Vec` `h` of elements of `size` bytes takes** beside its block, which is live: its stack, the `Vec`, the element. -/
-structure PushIn [Kraken.Labels] (ρ : RunCfg) (σ : RtState) (S size : Nat) (h : VecHdr) (m : MachineData) : Prop where
+/-- **What `push_mut` on the `Vec` `h` of elements of `size` bytes takes** beside its block, which is live: its stack, the `Vec`, the element. `len`: its length. -/
+structure PushIn [Kraken.Labels] (ρ : RunCfg) (σ : RtState) (S size : Nat) (h : VecHdr) (len : Nat) (m : MachineData) : Prop where
   stk : ρ.OnStk S m
   hdr : Owns ρ (InRange (reg m .rdi) 24)
   elem : Reads ρ (InRange (reg m .rsi) size)
   /-- No byte that the call may write is frozen. -/
   thaw : Thaw ρ σ S m fun q ↦ InRange (reg m .rdi) 24 q ∨ InRegions (h.block size) q
+  /-- The new layout of a full `Vec` is valid, if the run needs it. -/
+  fit : AnyStop ρ ∨ (len = h.cap.toNat → ProverX64V3Clmul.Runtime.GrowFits size h)
 
 /-- **`Vec<Vec<Krow>>::push_mut`'s contract under the run `ρ`** (`KrowPushMutSpec`). -/
 def KrowPushMutE [Host] (ρ : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ h len e, ρ.SpecStop (Kraken.label! krowPushMutSym) (fun m ↦ PushPre 24 rt S σ h len e m ∧ PushIn ρ σ S 24 h m) (PushPost 24 8 rt S σ h len e)
+  ∀ σ h len e, ρ.SpecStop (Kraken.label! krowPushMutSym) (fun m ↦ PushPre 24 rt S σ h len e m ∧ PushIn ρ σ S 24 h len m) (PushPost 24 8 rt S σ h len e)
 
 /-- **The `KECCAK` handler's callees' contracts** on the run `ρ`, with `S` bytes of stack below a call from the loop. -/
 structure SegKeccakCallees [Host] (ρ : RunCfg) (rt : Runtime) (S : Nat) : Prop where

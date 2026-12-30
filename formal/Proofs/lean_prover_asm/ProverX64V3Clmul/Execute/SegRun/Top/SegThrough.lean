@@ -68,7 +68,7 @@ theorem after_join (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (R : Turns 
     have hb : body (execDriver c.plan) (segMachine c.plan) c.threads t (.cont w) := ⟨_, hpass.prep, _, hdw, rfl⟩
     exact passes hP R hkeep c w st2 hc (hkeep hc hpass.walk hb hs) h2
   · exact .done _ (.inl ⟨c, hc, h1⟩)
-  · exact .done _ (.inr (hst _ h1))
+  · exact .done _ (.inr (hst _ h1.atAlloc))
 
 /-- `segRun_cuts`, with the second bound that each pass keeps (`ShortBy`). -/
 private theorem cuts_short {S0 : Nat} (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : SetupStops Stop c.rt tls off) (L : CallLib c tls cell off Sd) (F : LaunchLib c off S)

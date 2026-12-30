@@ -257,7 +257,7 @@ theorem alloc1_step (hp : Placed code k) (he : c.Entry) {ρ : RunCfg} (hρ : On 
     fun hm ↦ hm.kept_ro hA.wf
   refine At2.walkE hρ.ok hp hA (hρ.cut15 he hA rfl rfl (by decide) hg hhi) wAlloc1 ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
-  · exact (stop_leaf he hρ hp (B := alloc1) rfl hA hm r0 (by decide) hpc).monoR fun _ h ↦ .inl (.inr h)
+  · exact (stop_leaf he hρ hp (B := alloc1) rfl hA hm r0 ok_abort.1 (by decide) hpc).monoR fun _ h ↦ .inl (.inr h)
   all_goals
     have h40 : g 40 ≠ 0 := fun h0' ↦ absurd ((nz_eval (E := E) (x := .var 40) (n := 0)
       (by show g 40 = _; rw [h0']; rfl) (by decide)).symm.trans hc.2.1) (by decide)

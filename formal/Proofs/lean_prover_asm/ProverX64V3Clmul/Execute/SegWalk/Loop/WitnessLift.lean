@@ -222,6 +222,7 @@ theorem witness_on {E : RunCfg} {k : Nat} (P : HintPre c s i n hp sp h sid m) (h
     exact hpr
   refine { hOn with
     shared := hL.reads
+    name := hL.names.imp_right fun h ↦ h sid hsid
     stream := ⟨_, (H.live _ hB).1, fun hb ↦ ?_, inB⟩
     sitesOff := ⟨_, P.on.sites_foot (hintAddr hp i) sid, fun p hp hin ↦ (H.sites.2 p hp).2.1 ⟨_, Ctx.mem_regions_block hB, inB p hin⟩⟩ }
   have := H.seg_block (mem_segRegions hb) hB

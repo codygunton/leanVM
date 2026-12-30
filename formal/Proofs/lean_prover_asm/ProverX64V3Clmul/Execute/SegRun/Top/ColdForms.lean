@@ -74,7 +74,7 @@ theorem ran_ends_ret {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat} {e
   rcases h1 with ⟨bl', own', σ', tb', hs, hA, ⟨P, l, hP, -⟩, hp', -⟩ | ⟨hf, _, _, _, _, hR, -⟩ | h1
   · exact .done _ (.inl ⟨bl', own', σ', tb', hs, hA, ⟨P, l, hP⟩, hp'⟩)
   · exact (Leave.ret_run hp E.layout hpre.table.1 hR).mono fun _ h2 ↦ .inr (.inl ⟨hf, h2⟩)
-  · exact .done _ (.inr (.inr h1))
+  · exact .done _ (.inr (.inr (h1.imp And.left)))
 
 end
 

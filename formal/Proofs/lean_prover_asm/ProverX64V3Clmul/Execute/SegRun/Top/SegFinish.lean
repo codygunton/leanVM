@@ -112,7 +112,7 @@ theorem join_through_finish (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (R
   replace hh1 := hh1.withPlace (Sd := Sd) ho
   refine (hA.finish_calls W.pre W.layout S hh1 (hA.finInput S hh1 F.ro W.kit (F.reads _) hls1) hls1 hp F.calls rfl rfl F.tls).bind fun st2 h2 ↦ ?_
   rcases h2 with h2 | ⟨es2, bl2, own2, σ2, tb2, D, hS, hls2⟩
-  · exact .done _ (.inr (hst _ h2))
+  · exact .done _ (.inr (hst _ h2.atAlloc))
   obtain ⟨_, _, hD, -⟩ := D.model
   have L := hP hc
   obtain ⟨v, hpass, rfl⟩ := D.pass

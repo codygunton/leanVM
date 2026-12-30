@@ -88,7 +88,7 @@ theorem hintOk (hR : E.Ok) (hF : E.Full) (hE : ExecErrorNewE E rt (S - (walkFram
     (hG : GrowOneE E ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       rt (S - (walkFrame + 8)))
     (hSp : SpreadE E rt (S - (walkFrame + 8))) : Loop.HintOk E K LK rt S 2 := by
-  intro k hpl c s i n hp sp h sid m hIs htag P hL
+  intro k hpl c s i n hp sp h sid m hIs htag P hL hroom
   obtain ⟨-, -, hrt, hS⟩ := hIs
   obtain ⟨ptr, size, rfl⟩ : ∃ ptr size, h = .alloc ptr size := by
     cases h with
@@ -99,7 +99,7 @@ theorem hintOk (hR : E.Ok) (hF : E.Full) (hE : ExecErrorNewE E rt (S - (walkFram
     (P.on.loop_ok _ (List.mem_append_left _ List.mem_cons_self)).2
   have hh : HintAt m.dmem (hintAddr hp i) ptr size := c.LK.hintAt_alloc _ _ _ _ P.hint.2
   have hnf : WordAt m.dmem (c.R + 524#64) 4 s.r.nextFree := P.on.held.nextFree
-  have hOn : SegWalk.On E k (c.hctx s (hintAddr hp i) sid m) := ⟨hpl, hR, hF, hL.hctx _ _, hL.at P.hintReads.2⟩
+  have hOn : SegWalk.On E k (c.hctx s (hintAddr hp i) sid m) := ⟨hpl, hR, hF, hL.hctx hroom _ _, hL.at P.hintReads.2⟩
   show Eventually E.tr _ (⟨m, Host.addrOf (k + 507)⟩ : MachineState)
   have hsp : Spec E k (c.hctx s (hintAddr hp i) sid m) ptr size s.r.nextFree :=
     spec hOn hE hI hL.cache hO hG hSp P.toHandler hh P.locals2 hnf

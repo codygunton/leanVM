@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.Deref.Uses
 public import ProverX64V3Clmul.Execute.SegWalk.Deref.Pieces
 public import ProverX64V3Clmul.Execute.SegWalk.Deref.Emit
 import ProverAsm.Heavy
@@ -41,7 +42,8 @@ theorem deref_of_pieces (hRd : ReadSpec E k c o1 o2 o3 mode) (hA : A2Spec E k c)
     (hW : WriteSpec E k c) (hB : BumpsSpec E k c) (hpre : OpPre c) (hfr : DerefFrame c)
     (hat : DerefAt c o1 o2 o3 mode) (hfit : CountsFit 3 c.s)
     (hpcLt2 : c.pc + 2 < 2 ^ 32)
-    (hrows : c.s.seg.rows 3 < 2 ^ 32) (hcnt : c.cnt < 2 ^ 32) (hpc : r.pc = c.pc) (hfp : r.fp = c.fp) :
+    (hrows : c.s.seg.rows 3 < 2 ^ 32) (hcnt : c.cnt < 2 ^ 32) (hpc : r.pc = c.pc) (hfp : r.fp = c.fp)
+    (hroom : Room E c.s 6 64) :
     Spec E k c plan ks r o1 o2 o3 mode := by
   have hstep := deref_read plan ks r o1 o2 o3 mode c.s
   rw [hfp] at hstep
@@ -51,33 +53,36 @@ theorem deref_of_pieces (hRd : ReadSpec E k c o1 o2 o3 mode) (hA : A2Spec E k c)
   · -- the read done: `a2`
     dsimp only at hpc1 hA2
     subst hpc1
+    have hr1 : Room E s1 6 63 := hroom.uses (n := 6) (k := 0) (r := 63) (j := 1) (readE_uses hrd)
     -- the model after the read
     have hrun : runOpS (M := SegMem GPow) plan ks r (.deref o1 o2 o3 mode) c.s =
         (a2Res (s1.gLogBelow pAddr maxCells) pAddr o2 p).bind (tailM ks r o3 mode) := by
       rw [hstep, hrd, ok_bind', contM_seg]
-    refine Eventually.bindR (hA _ _ _ _ _ _ d1 hA2) fun st h ↦ ?_
+    refine Eventually.bindR (hA _ _ _ _ _ _ d1 hA2 (hr1.mono (by decide) (by decide))) fun st h ↦ ?_
     obtain ⟨d2, pc2⟩ := st
     rcases h with ⟨hpc2, a2, s2, ha2, hA3⟩ | ⟨hpc2, f, ha2, hE⟩ | hs
     · -- `a2` done: `a3`
       dsimp only at hpc2 hA3
       subst hpc2
+      have hr2 : Room E s2 6 63 := hr1.same (a2Res_uses ha2)
       have hrun2 : runOpS (M := SegMem GPow) plan ks r (.deref o1 o2 o3 mode) c.s =
           (ProverAsm.Model.Execute.cellAt c.fp o3).bind fun a3 ↦
             .ok (({ r with pc := r.pc + 1 }, ks),
               bumpsRow (writeOf mode c.pc c.fp s2 a2 a3) a2 a3) := by
         rw [hrun, ha2, ok_bind', tailM_seg, hfp, hpc]
-      refine Eventually.bindR (h3 _ _ _ _ d2 hA3) fun st h ↦ ?_
+      refine Eventually.bindR (h3 _ _ _ _ d2 hA3 (hr2.mono (by decide) (by decide))) fun st h ↦ ?_
       obtain ⟨d3, pc3⟩ := st
       rcases h with ⟨hpc3, a3, ha3, hWP⟩ | ⟨hpc3, ha3, hE⟩ | hs
       · -- `a3` below `MAX_CELLS`: the write, then the bumps
         dsimp only at hpc3 hWP
         subst hpc3
-        refine Eventually.bindR (hW hpcLt2 _ _ _ _ d3 hWP) fun st h ↦ ?_
+        refine Eventually.bindR (hW hpcLt2 _ _ _ _ d3 hWP (hr2.mono (by decide) (by decide))) fun st h ↦ ?_
         rcases h with ⟨hpc4, hBP⟩ | hs
         · obtain ⟨d4, pc4⟩ := st
           dsimp only at hpc4 hBP
           subst hpc4
-          refine (hB hpre (Nat.lt_of_succ_lt hpcLt2) hrows hcnt hfit _ _ _ d4 hBP).monoR fun st h ↦ ?_
+          refine (hB hpre (Nat.lt_of_succ_lt hpcLt2) hrows hcnt hfit _ _ _ d4 hBP
+            ((hr2.uses (n := 5) (k := 1) (r := 61) (j := 2) (writeOf_uses _ mode _ _ hWP.a2Lt hWP.a3Lt)).mono (by decide) (by decide))).monoR fun st h ↦ ?_
           rcases h with ⟨hpc5, hN⟩ | hs
           · refine .inl ⟨hpc5, { r with pc := r.pc + 1 },
               bumpsRow (writeOf mode c.pc c.fp s2 a2 a3) a2 a3, a2, by rw [hrun2, ha3, ok_bind'], ?_,

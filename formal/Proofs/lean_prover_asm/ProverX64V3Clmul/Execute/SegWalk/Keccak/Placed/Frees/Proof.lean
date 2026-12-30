@@ -219,7 +219,7 @@ theorem callPre (H : OpPre c) (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' T m) {m
 pointer's `pv` (value `vp`), the block `(vp, sz)` of `T` when `vc` is not zero; the temporary
 blocks after it `T'`. -/
 theorem free_step (hp : KOn ρ k c la)
-    (hR : ReadsOff c.toHCtx ((la, 24) :: rowBlocks c.rs ++ hk.block lanesBytes)) (H : OpPre c) (hF : c.rt.budget ≤ c.S)
+    (hR : ReadsOff c.toHCtx ((la, 24) :: rowBlocks c.rs ++ hk.block lanesBytes)) (hrm : SegWalk.Room ρ s 1 1) (H : OpPre c) (hF : c.rt.budget ≤ c.S)
     (hr15 : reg c.m0 .r15 = (Kraken.label! "free").toBitVec) {i i' cv pv : Nat} {S0 S1 : SState}
     (hw : run code jtF [i'] i fT.S = some
       [⟨[(SBool.cmp .eq .W64 (.var cv) (.lit 0), true)], S0, .at i'⟩,
@@ -316,7 +316,7 @@ theorem free_step (hp : KOn ρ k c la)
     have hE : c.rt = ρ.rt := hp.hin.rt
     have hFn := hp.ok.free c.S (hE ▸ hF) σ1 sz
     rw [← hE] at hFn
-    obtain ⟨-, hstk, hnF, hkr⟩ := M.free_in hp hR SC.toSegOn hr1 hb
+    obtain ⟨-, hstk, hnF, hkr⟩ := M.free_in hp hR hrm SC.toSegOn hr1 hb
     refine NativeRustcX64.Sym.Cfg.call_leafSR (env := E) (Stp := ρ.Stp) (l := "free") ⟨hpc.1.trans ht, hpc.2⟩ (RowKit.specOrStop_of hFn)
       ⟨⟨SC.rt, by rw [hrdiv]; exact hlive, by rw [hrdiv]; exact hstk, hdf1, by rw [hrdiv]; exact hnF⟩, hp.hin.onStk hr1⟩
       (fun st2 hpc2 hrsp2 hq ↦ .done _ (.inl ⟨hpc2.trans rfl, ?_⟩)) fun st h ↦ .done _ (.inr h)
@@ -364,7 +364,7 @@ theorem from_pc {P : MachineState → Prop} {i : Nat} {Q : MachineData → Prop}
 /-- **The frees** (8125 to 8143): from `AtPut`, `free` of the three temporary blocks, to the
 row with `RowPre`. -/
 theorem frees_run (hp : KOn ρ k c la)
-    (hR : ReadsOff c.toHCtx ((la, 24) :: rowBlocks c.rs ++ hk.block lanesBytes)) (H : OpPre c) (hF : c.rt.budget ≤ c.S)
+    (hR : ReadsOff c.toHCtx ((la, 24) :: rowBlocks c.rs ++ hk.block lanesBytes)) (hrm : SegWalk.Room ρ s 1 1) (H : OpPre c) (hF : c.rt.budget ≤ c.S)
     (hr15 : reg c.m0 .r15 = (Kraken.label! "free").toBitVec) {cc : Fin 8} {m : MachineData}
     (hA : AtPut c la hk ks lanes cc v s m) :
     Eventually ρ.tr
@@ -405,19 +405,19 @@ theorem frees_run (hp : KOn ρ k c la)
     have := congrArg BitVec.toNat h
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn64] at this
     simp at this; omega
-  refine (free_step (i := 8125) (i' := 8131) (cv := 55) (pv := 54) hp hR H hF hr15 wF0 f0_skip
+  refine (free_step (i := 8125) (i' := 8131) (cv := 55) (pv := 54) hp hR hrm H hF hr15 wF0 f0_skip
     f0_call hn64 (vc := hv.cap) (vp := hv.ptr) (sz := 16 * hv.cap.toNat) (fun _ ↦ rfl)
     (fun _ ↦ rfl)
     (fun h ↦ by rw [hT, hblk1 h]; exact List.mem_append_right _ (List.mem_singleton_self _))
     (T' := [x, y])
     (fun h ↦ by rw [hT, hblk0 h]; rfl) (fun h ↦ by rw [hT, hblk1 h]; exact drop3 (hxz h) (hyz h))
     S0).bindR fun st h ↦ h.elim (fun ⟨hpc, S1⟩ ↦ from_pc (fun m S ↦ ?_) hpc S1) fun h ↦ .done _ (.inr h)
-  refine (free_step (i := 8131) (i' := 8137) (cv := 53) (pv := 52) hp hR H hF hr15 wF1 f1_skip
+  refine (free_step (i := 8131) (i' := 8137) (cv := 53) (pv := 52) hp hR hrm H hF hr15 wF1 f1_skip
     f1_call hn64 (vc := BitVec.ofNat 64 n) (vp := pp) (sz := 16 * n) (fun _ ↦ rfl)
     (fun _ ↦ rfl) (fun _ ↦ List.mem_cons_of_mem _ (List.mem_singleton_self _)) (T' := [x])
     (fun h ↦ absurd h hn0)
     (fun _ ↦ drop2 hxy) S).bindR fun st h ↦ h.elim (fun ⟨hpc, S2⟩ ↦ from_pc (fun m S ↦ ?_) hpc S2) fun h ↦ .done _ (.inr h)
-  refine (free_step (i := 8137) (i' := 8143) (cv := 51) (pv := 50) hp hR H hF hr15 wF2 f2_skip
+  refine (free_step (i := 8137) (i' := 8143) (cv := 51) (pv := 50) hp hR hrm H hF hr15 wF2 f2_skip
     f2_call hn64 (vc := 4#64) (vp := cp) (sz := 16) (fun _ ↦ rfl) (fun _ ↦ rfl)
     (fun _ ↦ List.mem_singleton_self _) (T' := []) (fun h ↦ absurd h (by decide)) (fun _ ↦ drop1 x) S).monoR
     fun st h ↦ h.imp_left fun ⟨hpc, _, _, _, _, M2, _, hrbx2, hrow2⟩ ↦

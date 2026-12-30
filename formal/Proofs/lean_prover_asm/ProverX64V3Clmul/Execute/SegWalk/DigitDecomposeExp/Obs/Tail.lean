@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.BitsRoom
 public import ProverX64V3Clmul.Execute.SegWalk.HintRun
 public import ProverX64V3Clmul.Execute.SegWalk.DigitDecomposeExp.Obs.Cell
 public import ProverX64V3Clmul.Execute.SegWalk.DigitDecomposeExp.Obs.Model
@@ -64,6 +65,8 @@ structure TCtx [Host] (ρ : RunCfg) (k : Nat) (c : HCtx) (y : DHint) : Prop wher
   hnb : y.nbits < 81
   hdb : y.digitBits ≤ 64
   hsc : ∀ cs, y.startCell = some cs → WordAt c.m0.dmem (c.q + 36#64) 4 cs
+  /-- Room for the looks at the value, the start cell and a heap pointer, and one event more. -/
+  hroom : Room ρ c.s 4 1
 
 /-- **The logarithm's lanes** in ghosts `18`, `19`. -/
 def NF (n : Nat) (g : Nat → BitVec 64) : Prop :=

@@ -39,7 +39,7 @@ variable [Host]
 
 /-- At the reserve's call (`.LBB507_191`, `mulTab.lRsv`): as `XRsv`, and RDI the header (set before the call, unlike `XOR`'s). -/
 @[expose] public def MRsv (Y : RszLay) (T : Tab) (X : RCtx) (st : MachineState) : Prop :=
-  st.pc = Kraken.label! T.lRsv ∧ X.c0 < chunksOf X.E ∧ reg (Y.r.view st.data) .rsp = X.F ∧
+  st.pc = Kraken.label! T.lRsv ∧ X.hc0.cap.toNat < chunksOf X.E ∧ reg (Y.r.view st.data) .rsp = X.F ∧
     st.data.df = false ∧ st.data.dmem = X.d0 ∧ reg (Y.r.view st.data) .rbx = X.sf ∧
     reg (Y.r.view st.data) .r12 = BitVec.ofNat 64 X.c0 ∧ reg (Y.r.view st.data) .r15 = BitVec.ofNat 64 (chunksOf X.E - X.c0) ∧
     reg (Y.r.view st.data) .rdi = X.hb
@@ -224,9 +224,10 @@ theorem tab_rsz_head {T : Tab} {Y : RszLay} (hR : RszAs T Y) {k : Nat} (hp : Pla
       fun hb ↦ (hm'.regs .r12 (.load 0 16 8) (by rw [hb]; rfl)).trans htls,
         .inl ⟨rfl, by omega, (hm'.regs .rbp _ rfl).trans hptrv, (hm'.regs .r13 _ rfl).trans hCs⟩⟩))
   · -- More chunks, no room: the reserve.
-    rintro ⟨d, pc⟩ ⟨hm', ⟨-, hc2, -⟩, hpc'⟩
+    rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, hc2, -⟩, hpc'⟩
+    rw [c_ja] at hc1
     rw [c_or] at hc2
-    simp only [decide_eq_false_iff_not] at hc2
+    simp only [decide_eq_false_iff_not, decide_eq_true_eq] at hc1 hc2
     have hdm : d.dmem = st.data.dmem := hm'.dmem_eq_ro hwf rfl
     refine .done _ (.inr (.inl ⟨hpc', by omega, (hm'.regs .rsp _ rfl).trans (fb_add8 X.F),
       hm'.df.trans hdf, hdm.trans hd0, (hm'.regs .rbx _ rfl).trans hsfv, (hm'.regs .r12 _ rfl).trans hc0v,
@@ -255,6 +256,8 @@ theorem tab_rsv {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} {Y : Rsz
     {st : MachineState} (h : MRsv Y T X st) :
     Eventually (step1 Host.exe) (fun st' ↦ MR72 Y k rt S m0 K X st' ∨ Stp st') st := by
   obtain ⟨hpc, hlt, hrsp, hdf, hd0, hrbx, hr12, hr15, hrdi⟩ := h
+  have hroom := hlt
+  replace hlt : X.c0 < chunksOf X.E := Nat.lt_of_le_of_lt hi.c0cap hlt
   have hF := hy.frame
   set C := chunksOf X.E with hC
   have hE64 : X.E < 2 ^ 64 := lt_of_wordAt hx.wend
@@ -347,7 +350,8 @@ theorem tab_rsv {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} {Y : Rsz
       exact (hi1.rs.hdrOk q (hdr_of_vec hin)).2.1
     · rw [hrdi1] at hin
       exact hy.gotHdr l hl i hi' (by unfold InRange at *; omega)
-  refine Eventually.bind (hres X.σ0 X.hc0 d1 hpre) fun st2 h2 ↦ ?_
+  refine Eventually.bind (hres X.σ0 X.hc0 d1 hpre (by rw [hrsi1, hrdx1]; omega)
+    (by rw [hrsi1, hrdx1]; unfold chunksOf at hC; omega)) fun st2 h2 ↦ ?_
   rcases h2 with ⟨hpc2, hrsp2, hpost⟩ | hstop
   · obtain ⟨σ', hc', hs2, hdf2, hsv⟩ :=
       AState.of_reserve hi1 hy (hd0 ▸ hm1.kept hwf) hfr1 hrsp1 hrdi1 hrsi1 hrdx1 hx (by omega) hpost

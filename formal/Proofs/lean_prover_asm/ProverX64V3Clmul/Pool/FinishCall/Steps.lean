@@ -26,7 +26,7 @@ appended, or a stop.
 
 namespace ProverX64V3Clmul.Pool.FinishCall
 
-open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFew)
 open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
@@ -688,14 +688,14 @@ theorem mem_of_mem_foldl_erase {α : Type} [BEq α] [LawfulBEq α] {b : α} :
 
 /-- **`steps` grown** (`L737`, `4601`, to `L733`, `4576`): `do_reserve_and_handle(steps, len, n)`
 makes room for output `j`'s lanes, or stops. -/
-theorem steps_reserve {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed code k) (h : SFix rt C)
-    (hres : ReserveStopFor Stp coreReserveSym 200 8 rt C.Sr) {j : Nat} (hj : j < C.L)
+theorem steps_reserve {Stp : MachineState → Prop} [AllocEnds Stp] {few : Nat → Prop} (hp : Placed code k) (h : SFix rt C)
+    (hres : ReserveStopFew Stp few coreReserveSym 200 8 rt C.Sr) (hfew : ∀ j < C.L, few (C.len0 + lanesLen C.nl (j + 1))) {j : Nat} (hj : j < C.L)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 4601)) (hrsp : reg st.data .rsp = C.R)
     (hr15 : reg st.data .r15 = outA C.base j) (hdf : st.data.df = false)
     (hr14 : reg st.data .r14 = BitVec.ofNat 64 (C.nl j)) (hr12 : reg st.data .r12 = C.ln j)
     (hrbx : reg st.data .rbx = BitVec.ofNat 64 (C.len0 + lanesLen C.nl j)) {σ : RtState} {hh : VecHdr}
     (hs : SMem rt C (C.len0 + lanesLen C.nl j) (C.B0 ++ lanesBytes C.d0 C.ln C.nl j) σ hh st.data.dmem)
-    (hn : 0 < C.nl j) :
+    (hn : 0 < C.nl j) (hcapn : hh.cap.toNat ≤ C.len0 + lanesLen C.nl (j + 1)) :
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       StepsMid k 4576 rt C j (C.B0 ++ lanesBytes C.d0 C.ln C.nl j) st') st := by
   have hF := h.frame
@@ -823,7 +823,13 @@ theorem steps_reserve {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed
       rw [List.mem_singleton] at hb
       subst hb
       exact (h.svOff q (hsv16 q hin)).1 (hs.own q ho)
-  refine call_leafS (env := env) (l := coreReserveSym) hpc1 (hres σ hh) hpre ?_ fun st' hs' ↦ .done _ (.inl hs')
+  have hnum : (reg st1.data .rsi).toNat + (reg st1.data .rdx).toNat = C.len0 + lanesLen C.nl (j + 1) := by
+    rw [hrsi, hrdx, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlen64, Nat.mod_eq_of_lt hnl64, lanesLen_succ]
+    omega
+  refine call_leafS (env := env) (l := coreReserveSym)
+    (P := fun m ↦ ReservePreFor 200 8 true rt C.Sr σ hh m ∧ hh.cap.toNat ≤ (reg m .rsi).toNat + (reg m .rdx).toNat ∧
+      few ((reg m .rsi).toNat + (reg m .rdx).toNat)) hpc1
+    (fun m hm ↦ hres σ hh m hm.1 hm.2.1 hm.2.2) ⟨hpre, hnum.symm ▸ hcapn, hnum.symm ▸ hfew j hj⟩ ?_ fun st' hs' ↦ .done _ (.inl hs')
   rintro st2 hpc2 hrsp2 ⟨σ', h', hrp, hrw, hP, h63', hal, hbl', hby, hlv, hmv, hno, hdj, -, hdf2⟩
   simp only [hrdi] at hrp hrw hno hdj
   obtain ⟨hsv, hinv, hla, hso, hown, hgs, hthr⟩ := hrp
@@ -995,8 +1001,8 @@ variable [Host] {k : Nat} {rt : Runtime} {C : SCtx}
 
 /-- **Output `j`'s step** (`L735`, `4591`): its lanes appended, growing `steps` when short, to the
 next output or past the last; or a stop. -/
-theorem steps_one {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed code k) (h : SFix rt C)
-    (hres : ReserveStopFor Stp coreReserveSym 200 8 rt C.Sr) (hcpy : MemcpySpec C.Sm) {j : Nat}
+theorem steps_one {Stp : MachineState → Prop} [AllocEnds Stp] {few : Nat → Prop} (hp : Placed code k) (h : SFix rt C)
+    (hres : ReserveStopFew Stp few coreReserveSym 200 8 rt C.Sr) (hfew : ∀ j < C.L, few (C.len0 + lanesLen C.nl (j + 1))) (hcpy : MemcpySpec C.Sm) {j : Nat}
     (hj : j < C.L) {st : MachineState} (hat : StepsAt k rt C j st) :
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ (j + 1 = C.L ∧ StepsDone k rt C st') ∨
       (j + 1 < C.L ∧ StepsAt k rt C (j + 1) st')) st := by
@@ -1079,11 +1085,11 @@ theorem steps_one {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed cod
     have hregs2 : ∀ r ∈ [Reg64.rbx, .rbp, .r13], reg st2.data r = reg st.data r :=
       fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm2.regs r v h) hk0 hr
     have hd2 := hd hm2 hmem0
-    refine Eventually.bind (steps_reserve (Stp := Stp) hp h hres hj hpc2
+    refine Eventually.bind (steps_reserve (Stp := Stp) hp h hres hfew hj hpc2
       ((hm2.regs .rsp _ hsp0).trans ((renv_rsp hrsp).symm.trans hrsp))
       ((hm2.regs .r15 _ hr150).trans (by show _ = _; exact (ProverX64V3Clmul.Trace.add_ofInt_zero _).trans rfl))
       (hm2.df.trans hdf) ((hm2.regs .r14 _ hr140).trans hnlv) ((hm2.regs .r12 _ hr120).trans hlnv)
-      ((hregs2 .rbx (by simp)).trans hrbx) (hd2 ▸ hs) (by omega)) fun st3 h3 ↦ ?_
+      ((hregs2 .rbx (by simp)).trans hrbx) (hd2 ▸ hs) (by omega) (by rw [lanesLen_succ]; omega)) fun st3 h3 ↦ ?_
     rcases h3 with hs3 | h3
     · exact .done _ (.inl hs3)
     have hn0 : 0 < C.nl j := by omega
@@ -1118,17 +1124,17 @@ theorem steps_one {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed cod
       fun st5 h5 ↦ .inr h5
 
 /-- **The steps loop** (`L735` to `L739`): from output `j`, every output's lanes appended, or a stop. -/
-theorem steps_loop {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed code k) (h : SFix rt C)
-    (hres : ReserveStopFor Stp coreReserveSym 200 8 rt C.Sr) (hcpy : MemcpySpec C.Sm) :
+theorem steps_loop {Stp : MachineState → Prop} [AllocEnds Stp] {few : Nat → Prop} (hp : Placed code k) (h : SFix rt C)
+    (hres : ReserveStopFew Stp few coreReserveSym 200 8 rt C.Sr) (hfew : ∀ j < C.L, few (C.len0 + lanesLen C.nl (j + 1))) (hcpy : MemcpySpec C.Sm) :
     ∀ n j (st : MachineState), j + n = C.L → 0 < n → StepsAt k rt C j st →
       Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ StepsDone k rt C st') st
   | 0, _, _, _, h0, _ => absurd h0 (Nat.lt_irrefl 0)
   | n + 1, j, st, hjn, _, hat => by
-    refine Eventually.bind (steps_one (Stp := Stp) hp h hres hcpy (by omega) hat) fun st' h' ↦ ?_
+    refine Eventually.bind (steps_one (Stp := Stp) hp h hres hfew hcpy (by omega) hat) fun st' h' ↦ ?_
     rcases h' with hs | ⟨-, hd⟩ | ⟨hlt, hat'⟩
     · exact .done _ (.inl hs)
     · exact .done _ (.inr hd)
-    · exact steps_loop (Stp := Stp) hp h hres hcpy n (j + 1) st' (by omega) (by omega) hat'
+    · exact steps_loop (Stp := Stp) hp h hres hfew hcpy n (j + 1) st' (by omega) (by omega) hat'
 
 end
 

@@ -176,7 +176,7 @@ theorem seed_end_of {cell : BitVec 64} {σs σ : RtState} {ms m : MachineData} {
         ∀ q, InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks m.dmem) q → st.data.dmem.get? q = m.dmem.get? q) ∧
       EndAtOf rt (callOf rt (S + segRunFrame) σ program m) wb (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
         x.prog (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)
-        (HeapByte Z σ0 m0) (CallShare tb cell off σs ms (EntryWr tb cell off σs ms m.dmem σ H m (· ∈ onceBuf m)) S T r t st.data) S T k ke ks seg r t st)
+        (HeapByte Z σ0 m0) (fun R bl ↦ CallShare tb cell off σs ms (EntryWr tb cell off σs ms m.dmem σ H m (· ∈ onceBuf m)) S T r t st.data R bl ∧ TightAt R (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams st.data) S T k ke ks seg r t st)
       ⟨m, Host.addrOf k⟩ := by
   have hnw := frame_noWrap (entry_of_shared h hsp hv hO shimRepr_laws shimRepr_name).1
   refine (seed_run hpl h hsp hv hO hCl hC shimRepr_laws hlive hvec
@@ -208,7 +208,7 @@ theorem seed_blocks {wb : List Region} {Sl Sw Sc k ks ke : Nat} {seg : Bool} {St
         (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
         x.prog (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)
         (DispatchWr σ tb P m.dmem T)
-        (CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 (EntryWr tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 m.dmem σ H m (· ∈ onceBuf m)) S T r t st.data)
+        (fun R bl ↦ CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 (EntryWr tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 m.dmem σ H m (· ∈ onceBuf m)) S T r t st.data R bl ∧ TightAt R (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams st.data)
         S T k ke ks seg r t st) ⟨m, Host.addrOf k⟩ := by
   have hR := hRC.withBudget
   have e1 : SegRun.workerFrame = 2096 := rfl
@@ -269,7 +269,7 @@ theorem seed_at_run {Sl Sw Sc k ks ke : Nat} {seg : Bool} {Stp Cs : MachineState
           (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
           x.prog (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)
           (DispatchWr σ tb P m.dmem T)
-          (CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 (EntryWr tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 m.dmem σ H m (· ∈ onceBuf m)) S T r t st.data)
+          (fun R bl ↦ CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 (EntryWr tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 m.dmem σ H m (· ∈ onceBuf m)) S T r t st.data R bl ∧ TightAt R (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams st.data)
           S T k ke ks seg r t st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨wb, hw, hwb⟩ := h.witness
   obtain ⟨P, hP⟩ := h.pool

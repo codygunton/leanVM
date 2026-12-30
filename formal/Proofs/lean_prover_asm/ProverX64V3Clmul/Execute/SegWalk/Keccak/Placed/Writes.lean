@@ -231,14 +231,14 @@ theorem PAt.has_temp {ρ : RunCfg} {k : Nat} (hp : Under ρ k (RowKit.pctx c σ1
 
 /-- **What `free` of a temporary block takes at a call** (`m1`, RSP `R - 8`): the block is live, off the callee's stack and not frozen; the run keeps the
 memory data. -/
-theorem PAt.free_in {ρ : RunCfg} {k : Nat} (hp : KOn ρ k c la) (hR : ReadsOff c.toHCtx ((la, 24) :: rowBlocks c.rs ++ hk.block lanesBytes))
+theorem PAt.free_in {ρ : RunCfg} {k : Nat} (hp : KOn ρ k c la) (hR : ReadsOff c.toHCtx ((la, 24) :: rowBlocks c.rs ++ hk.block lanesBytes)) (hrm : SegWalk.Room ρ s 1 1)
     (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' T m) {m1 : MachineData} (SC : SegOn c.rt c.S σ1 c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 m1)
     (hr1 : rspOf m1 = c.R - 8#64) {b : BitVec 64} {n : Nat} (hb : (b, n) ∈ T) :
     (b, n) ∈ σ1.live ∧ (∀ i < n, ¬ scratchRet m1 c.S (b + BitVec.ofNat 64 i)) ∧ (∀ a, InRange b n a → ¬ ρ.Frozen m1.dmem a) ∧
       ∀ {σ2 : RtState} {m2 : MachineData}, RtPostRel c.rt c.S σ1 σ2 (InRange b n) (InRange b n) m1 m2 → Kept m1.dmem m2.dmem := by
   have hbL : (b, n) ∈ (la, 24) :: hk'.block lanesBytes ++ T := List.mem_append_right _ hb
   have hlive := (M.live _ (List.mem_append_right _ hb)).1
-  refine ⟨hlive, fun i hi hs ↦ ?_, fun a ha ↦ (M.under hp hR).hin.not_frozen_off SC.held rfl fun hf ↦ M.T_not_foot ⟨_, hb, ha⟩ hf,
+  refine ⟨hlive, fun i hi hs ↦ ?_, fun a ha ↦ (M.under hp hR hrm).hin.not_frozen_off SC.held rfl fun hf ↦ M.T_not_foot ⟨_, hb, ha⟩ hf,
     fun h ↦ hp.full.kept (hp.hin.rt ▸ SC.rt.2.1) (hp.hin.rt ▸ h.2.1) h.2.2.1 (fun _ hq ↦ ⟨_, hlive, hq⟩) h.1.2⟩
   have hoff := M.off.stack _ hbL
   have hnwS := stack_noWrap SC.rt.1

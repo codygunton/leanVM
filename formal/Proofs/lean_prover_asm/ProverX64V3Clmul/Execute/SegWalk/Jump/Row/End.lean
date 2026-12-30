@@ -328,14 +328,14 @@ theorem tail_of_end (H : OpPre c) (hcn : c.cnt < 2 ^ 32) (hR : ∀ p, RoByte p �
 /-- **`row`'s contract** (`RowSpec`), the read-only data outside the rows' blocks: from 4868
 under `RowPre`, 5153 with `row(4)` done and the row pushed (`Tail`), or a stop entry. -/
 theorem row_spec {E : RunCfg} (hp : Placed code k) (hE : E.Ok) (hF : E.Full) (hI : HIn E c.toHCtx) (hC : RowKit.Callees E jumpT c.rt c.S) (H : OpPre c)
-    (hr : SegMem.SameRanges c.s s)
+    (hr : SegMem.SameRanges c.s s) (hroom : Room E s 1 1)
     (hR : ∀ p, RoByte p → ¬ InRegions (rowBlocks c.rs) p) (hrl : s.seg.rows 4 < 2 ^ 32)
     (hcn : c.cnt < 2 ^ 32)
     (M : RowPre c cv d f s m) :
     Eventually E.tr
       (fun st ↦ (st.pc = Host.addrOf (k + 5153) ∧ Tail c cv d f (s.row 4) st.data) ∨ E.Stp st)
       ⟨m, Host.addrOf (k + 4868)⟩ :=
-  (row_end (r := M.toMid.rc) hp hE hF hC (hI.of_segStep H.toPieceCore M.toMid.step.choose_spec.choose_spec.choose_spec.1 hr) rfl
+  (row_end (r := M.toMid.rc) hp hE hF hC (hI.of_segStep H.toPieceCore M.toMid.step.choose_spec.choose_spec.choose_spec.1 hr hroom) rfl
     (M.toMid.pre H) hrl).monoR fun st h ↦ by
     rcases h with ⟨g, hA⟩ | h
     · exact .inl ⟨hA.pc, tail_of_end H hcn hR M hA⟩

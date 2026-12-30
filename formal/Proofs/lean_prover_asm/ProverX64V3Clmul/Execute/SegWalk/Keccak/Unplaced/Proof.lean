@@ -26,10 +26,10 @@ variable [Host] {ρ : RunCfg} {k : Nat} {c : OpCtx} {la : BitVec 64} {hk : VecHd
 /-- **The unplaced write** (6768 to the row, 8143, or the error exit 10166). -/
 theorem unplaced_spec (hp : KOn ρ k c la) (Cl : SegKeccakCallees ρ c.rt c.S) :
     UnplacedSpec ρ k c la hk ks := by
-  intro mo tail b8 cap out x flags lanes w s base m hpl P sd B
+  intro mo tail b8 cap out x flags lanes w s base m hpl P sd B hrm
   have hOF := ofFrame_of P
   exact unplaced_of (entry_head hp hOF) (iter_ok hp Cl hOF) mo tail b8 cap out x flags lanes w s
-    base m hpl P sd B
+    base m hpl P sd B hrm
 
 end
 

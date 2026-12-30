@@ -435,7 +435,7 @@ theorem cnt_head {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed code
         hnotb it hitm h.itOwn,
         hfw (by decide) (by decide) h.wL, hfw (by decide) (by decide) h.wBase,
         hfw (by decide) (by decide) h.wIt⟩
-    refine (copy_spec (Stp := Stp) hp (hpc2.trans rfl) hrsp2' (Nat.pos_of_ne_zero hL0) hctx hfm2 hfnw
+    refine (copy_spec (Stp := Stp) hp (hpc2.trans rfl) hrsp2' ((hsv.1 .r14 rfl).trans (hm'.regs .r14 _ kH_S.2.2.2.2.2.2.2.2.1)) (Nat.pos_of_ne_zero hL0) hctx hfm2 hfnw
       (hfw (by decide) (by decide) h.wL) (hfw (by decide) (by decide) h.wBase) hL55).mono
       fun s hs ↦ hs.imp id fun ⟨hb0, hce⟩ hdfs ↦ ?_
     unfold CopyEnd at hce

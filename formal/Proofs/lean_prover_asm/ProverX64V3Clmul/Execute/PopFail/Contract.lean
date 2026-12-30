@@ -17,6 +17,7 @@ call it: `walk::<Mem>` in the program's own run, `walk::<Segment>` in a claim's.
   `Vec`'s length word, not the model's entry, with `len`), the stream's name (`StreamNameIn`), the three templates (`PopTemplatesAt`).
   `PopFailPre.entryLen`: the length word is the model entry's length;
 - `PopFailPost`, `PopFailHolePost`: the return, a fault with tag `5` that owns its message, and the hole left alone;
+- `PopShort`: the stream's name is short, if the run needs it; `StreamNameIn.few`: it is, where no long name is among the reads;
 - `PopFailE`: the contract under a run `E`, whose bytes `PopIn` gives; `PopFailHoleOk`: in the program's own run.
 -/
 
@@ -90,10 +91,13 @@ structure PopIn [Kraken.Labels] (E : RunCfg) (S : Nat) (σ : RtState) (rd : BitV
   /-- No byte that the allocator may hand out is frozen. -/
   thaw : Thaw E σ S m fun _ ↦ False
 
+/-- **The stream's name is short**, if the run needs it: the stream at RSI. -/
+def PopShort [Kraken.Labels] (E : RunCfg) (m : MachineData) : Prop := AnyStop E ∨ NameFew m.dmem (reg m .rsi)
+
 /-- **The pop's failure under the run `E`**: called on a stream whose model pop fails with `f`, it returns that fault, or stops. -/
 def PopFailE [Host] (E : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ (st : Stream) e len rd (f : Fault), st.pop len = .error f →
-    E.SpecStop (Kraken.label! popLabel) (fun m ↦ PopFailPre rt S σ st e len rd m ∧ PopIn E S σ rd m) (PopFailHolePost rt S σ f)
+    E.SpecStop (Kraken.label! popLabel) (fun m ↦ (PopFailPre rt S σ st e len rd m ∧ PopIn E S σ rd m) ∧ PopShort E m) (PopFailHolePost rt S σ f)
 
 /-- **The pop's failure in the program's own run.** -/
 def PopFailHoleOk [Host] (rt : Runtime) (S : Nat) : Prop :=
@@ -103,6 +107,12 @@ def PopFailHoleOk [Host] (rt : Runtime) (S : Nat) : Prop :=
 end
 
 public section
+
+/-- **A stream's name is short** where no long one is among the reads. -/
+theorem StreamNameIn.few {R : BitVec 64 → Prop} {d : DataMem} {a : BitVec 64} (h : StreamNameIn R d a) (hn : NoLong R) : NameFew d a := fun sl hw ↦ by
+  obtain ⟨q, sl', -, h8, -, hnw, hrd⟩ := h
+  obtain rfl : sl = sl' := hw.2.symm.trans h8.2
+  exact hn _ _ hnw hrd
 
 /-- **A stream's pop fails with a `Witness` fault.** -/
 theorem faultTag_pop {s : Stream} {len : Nat} {f : Fault} (h : s.pop len = .error f) : faultTag f = 5 := by

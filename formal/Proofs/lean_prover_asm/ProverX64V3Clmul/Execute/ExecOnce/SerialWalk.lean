@@ -212,7 +212,7 @@ theorem prove_to_walk
         simp only [runRoData, List.mem_cons, List.not_mem_nil, or_false] at hq
         rcases hq with rfl | rfl | rfl <;> exact A.loaded.align (by decide +kernel)
       refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (SegRun.Top.Serial.segRun_walk hks pools B.contracts.1 (by omega) (by omega)
-        (hw (fun _ ↦ False) fun _ h ↦ h.elim) hsh hpw)).mono fun st' ⟨⟨hpc, hret, σ, hw⟩, hr⟩ ↦ .walk A (hrun.trans hr) ?_
+        (hw (fun _ ↦ False) fun _ h ↦ h.elim) hsh.1 hpw)).mono fun st' ⟨⟨hpc, hret, σ, hw⟩, hr⟩ ↦ .walk A (hrun.trans hr) ?_
       obtain ⟨d', pc⟩ := st'
       obtain rfl : pc = Kraken.label! ExecuteMem.entryLabel := hpc
       have hc := serial_walk (W (by omega)) hser (.refl _) .first hw

@@ -574,6 +574,11 @@ theorem On.agree' (h : On c s m) (hrsp : rspOf m' = c.R) (hdf : m'.df = false)
   h.agree hrsp hdf hr15 hk hag (fun p hp ↦ hfr p (hp.elim .inl (.inr ∘ .inl)))
     (n := s.r.steps) (h.held.steps.of_agree fun _ hi ↦ hfr _ (.inr (.inr (inRange_off0 hi))))
 
+omit [Kraken.Labels] in
+/-- The names' words stay where memory agrees on the streams' block. -/
+theorem SameNames.of_block {hs : VecHdr} {d d' : DataMem} (h : ∀ p, InRegions (hs.block 40) p → d'.get? p = d.get? p) : SameNames hs d d' :=
+  fun _ hi _ hj ↦ h _ (LoopEnv.VecHdr.inBlock (size := 40) hi (by omega))
+
 /-- **Writes in the frame, the segment's bytes and the loop's blocks are a step** from `s` to a
 state `s'` of the same runtime, tables, blocks and taken parts. -/
 theorem Step.of_writes (h : On c s m) (hk : Kept m.dmem m'.dmem) {W : BitVec 64 → Prop}
@@ -581,7 +586,7 @@ theorem Step.of_writes (h : On c s m) (hk : Kept m.dmem m'.dmem) {W : BitVec 64 
     (hW : ∀ p, W p → c.inFrame p ∨ InRange c.sa segBytes p ∨ InRegions s.blocks p) {s' : LS}
     (hσ : s'.σ = s.σ) (hh : s'.h = s.h) (htb : s'.tb = s.tb) (hbl : s'.blocks = s.blocks)
     (hg : s'.mem.mem.g = s.mem.mem.g)
-    (htk : s'.hs = s.hs ∧ s'.ent = s.ent ∧ s'.hc = s.hc ∧ s'.pcs = s.pcs) :
+    (htk : s'.hs = s.hs ∧ s'.ent = s.ent ∧ s'.hc = s.hc ∧ s'.pcs = s.pcs) (hnm : SameNames s.hs m.dmem m'.dmem) :
     Step c s s' [] m m' := by
   have hfix : frameReg c.R ∈ c.fixedRegs ++ s.blocks := List.mem_append_left _ List.mem_cons_self
   have hseg : (c.sa, segBytes) ∈ segRegions c.sa c.ga c.pgt c.n c.pg s.h c.gh s.mem.mem.g :=
@@ -601,7 +606,7 @@ theorem Step.of_writes (h : On c s m) (hk : Kept m.dmem m'.dmem) {W : BitVec 64 
   have hnew : s'.h.blocks ++ s'.blocks ++ tableNew s.tb s'.tb ++ [] = s.h.blocks ++ s.blocks := by
     rw [hh, hbl, htb, tableNew_self, List.append_nil, List.append_nil]
   refine ⟨?_, fun b ↦ ?_, fun b hb ↦ .inl (hnew ▸ hb), fun _ ↦ htb, hg, fun e he ↦ hh ▸ he, htk,
-    HoleKept.of_sameOutside hs fun p hp ↦ ?_⟩
+    HoleKept.of_sameOutside hs fun p hp ↦ ?_, hnm⟩
   · rw [hσ]
     refine frame_mono' hfr (fun p hp ↦ ?_) fun _ h ↦ h.elim
     rcases hW p hp with hf | hf | hf

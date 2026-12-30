@@ -66,7 +66,7 @@ theorem hintOk (hR : E.Ok) (hF : E.Full) (hE : ExecErrorNewE E rt (S - (walkFram
     (hSp : SpreadE E rt (S - (walkFrame + 8)))
     (hpop : PopE E) (hps : Pop.popFrame + 8 ≤ S - (walkFrame + 8))
     (hfail : PopFailE E rt (S - (walkFrame + 8))) : Loop.HintOk E K LK rt S 7 := by
-  intro k hpl c s i n hp sp h sid m hIs htag P hL
+  intro k hpl c s i n hp sp h sid m hIs htag P hL hroom
   obtain ⟨-, -, hrt, hS⟩ := hIs
   obtain ⟨nm, ptr, lo, len, rfl⟩ : ∃ nm ptr lo len, h = .witnessHeap nm ptr lo len := by
     cases h with
@@ -77,11 +77,11 @@ theorem hintOk (hR : E.Ok) (hF : E.Full) (hE : ExecErrorNewE E rt (S - (walkFram
     (P.on.loop_ok _ (List.mem_append_left _ List.mem_cons_self)).2
   have hh : HintAt m.dmem (hintAddr hp i) ptr lo len :=
     c.LK.hintAt_witnessHeap _ _ _ _ _ _ P.hint.2
-  have hOn : SegWalk.On E k (c.hctx s (hintAddr hp i) sid m) := ⟨hpl, hR, hF, hL.hctx _ _, hL.at P.hintReads.2⟩
+  have hOn : SegWalk.On E k (c.hctx s (hintAddr hp i) sid m) := ⟨hpl, hR, hF, hL.hctx hroom _ _, hL.at P.hintReads.2⟩
   have hW : WitnessStack.WOn E k (c.hctx s (hintAddr hp i) sid m) c.K.reads s.hs.ptr := witness_on P hOn hL (P.stream rfl)
   show Eventually E.tr _ (⟨m, Host.addrOf (k + 582)⟩ : MachineState)
   have hsp : Spec E k (c.hctx s (hintAddr hp i) sid m) s.r s.hs.ptr s.ent ptr lo len :=
-    spec hW hE hL.cache hHB hO hG hSp hpop hps hfail P.toWitness (P.stream rfl) hh
+    spec hW (hroom.mono (Nat.le_trans (by decide : 2 ≤ 6) (Nat.le_add_left 6 _)) (by decide)) hE hL.cache hHB hO hG hSp hpop hps hfail P.toWitness (P.stream rfl) hh
   refine Eventually.bindR hsp fun st hst ↦
     hint_post hR hL P (fw := fw (c.hctx s (hintAddr hp i) sid m)) (kept := WitnessStack.kept)
       (by simp [WitnessStack.kept]) (fw_keep hnw s (hintAddr hp i) sid m)

@@ -79,8 +79,8 @@ def SeedOf [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks k
     EndAt b.rt (callOf b.rt (S + segRunFrame) σ0 program m) (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
       x.prog (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)
       (DispatchWr σ0 tb P m.dmem T)
-      (CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0
-        (EntryWr tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 m.dmem σ0 (Hm m0.dmem) m (· ∈ onceBuf m)) S T r t st.data)
+      (fun R bl ↦ CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0
+        (EntryWr tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 m.dmem σ0 (Hm m0.dmem) m (· ∈ onceBuf m)) S T r t st.data R bl ∧ TightAt R (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams st.data)
       S T k ke ks seg r t st
 
 /-- **The interpreter's call in that call of `execute_once`**: `OwnOnce` at `m`, the pool `P` that memory shows there, the run from `m` to `st`, and `SeedOf` at `st`. -/

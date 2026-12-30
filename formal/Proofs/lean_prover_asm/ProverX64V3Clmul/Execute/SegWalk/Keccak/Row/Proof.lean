@@ -64,7 +64,7 @@ theorem not_segW {σ : RtState} {d : DataMem} {sa : BitVec 64} {h : SegHdrs} {s 
 advanced. -/
 theorem row_spec {c : OpCtx} {la : BitVec 64} (hp : KOn ρ k c la) {hk : VecHdr}
     {ks : Array KeccakState} (hC : SegKeccakCallees ρ c.rt c.S) : RowSpec ρ k c la hk ks := by
-  intro mo tail b8 cap out x flags lanes v s m hpre hside M
+  intro mo tail b8 cap out x flags lanes v s m hpre hside M hrm
   obtain ⟨σ', h', tb', hk', hOS, hRA, hOn, hFr, hlk, hoff, hLS, hBL, hAr, hLoff, hLT, hNO⟩ :=
     M.step
   have HO := hpre.toOpPre
@@ -106,9 +106,9 @@ theorem row_spec {c : OpCtx} {la : BitVec 64} (hp : KOn ρ k c la) {hk : VecHdr}
       (fun _ ↦ 0) hregs (fun _ h ↦ by cases h)
       ⟨⟨r.σ, r.h, r.tb, P.seg, trivial⟩,
         (RC.loads (k := k) (B := tagCut keccakT) (more := []) rfl (RC.gE_gh P _) P.on.held).plen⟩
-  have hU : Under ρ k d.ctx := hp.later hpre.readsOff hOS M.ranges
-  refine (DC.row_runG hU.ok hU.full hU.hin Pd hU.code hTr keccakD keccakR hC.fixup hrl
-    (mid_run hU Pd hTr hC.budget hC.krowPushMut) hA).monoR fun st hst ↦ ?_
+  have hU : Under ρ k d.ctx := hp.later hpre.readsOff hOS M.ranges hrm
+  refine (DC.row_runG hU.ok hU.full hU.hin rfl Pd hU.code hTr keccakD keccakR hC.fixup hrl
+    (mid_run hU Pd hTr hrl hC.budget hC.krowPushMut) hA).monoR fun st hst ↦ ?_
   rcases hst with ⟨g, hE⟩ | hst
   swap
   · exact .inr hst

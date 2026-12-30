@@ -373,7 +373,7 @@ theorem spread_leafL {E : RunCfg} (hR : E.Ok) (hF : E.Full) (hI : HIn E X.d) (hS
     (Pc := fun σ2 h2 tb2 m ↦ (SegCallPre X.d.rt X.d.S σ2 (reg m .rdi) h2 (s3 X) X.d.pg X.d.pgt
       X.d.ga X.d.n X.d.gh tb2 m ∧ SpreadArgs σ2 m X.d.S (reg m .rdi) X.d.ga X.d.pgt X.d.n X.d.pg h2
         (s3 X) X.d.gh tb2 X.v) ∧ SegIn E X.d.S (reg m .rdi) h2 (s3 X) X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh m ∧
-        Reads E (InRange (reg m .rdx) 24))
+        Reads E (InRange (reg m .rdx) 24) ∧ Room E (s3 X) 1 1)
     (Qc := fun σ2 h2 tb2 m m' ↦ SegCallPost X.d.rt X.d.S σ2 (reg m .rdi) h2 (s3 X) X.d.pg X.d.pgt
       X.d.ga X.d.n X.d.gh tb2 ((s3 X).spread (u32Arg m .rsi) X.v) (fun _ ↦ False)
       (fun _ _ ↦ True) m m')
@@ -385,7 +385,7 @@ theorem spread_leafL {E : RunCfg} (hR : E.Ok) (hF : E.Full) (hI : HIn E X.d) (hS
       exact .of_frame (j := vo + 8) hFr hpre hr1 (by omega) (by omega)
         (by rw [hrdx1, FrameAddress.sub8_add _ (vo + 8) (by omega), Nat.add_sub_cancel])
         (by rw [hrdx1]; exact hval1) (ownPaged_of_own H.toHFrame.ownPaged s3_seg_own)⟩,
-      by rw [hrdi1]; exact hI.segIn hr1 s3_seg_own s3_ranges.reads hs0.g hs0.empty, fun d q hq ↦ ?_⟩
+      by rw [hrdi1]; exact hI.segIn hr1 s3_seg_own s3_ranges.reads hs0.g hs0.empty, fun d q hq ↦ ?_, s3_room H hI.room hw⟩
     rw [hrdx1] at hq
     exact (hR.stk d q (hI.frame q (hfs.2.2 q hq))).1
   · rintro σ2 h2 tb2 d2 rfl hq

@@ -160,8 +160,8 @@ theorem from_O2 (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ r.ctx) (B : r.BPre a) (
   · obtain ⟨hm, hc, hpc⟩ := hl
     exact from_G hR hI B hp (RowKit.RC.over_pend B (o := 168) (fl := [(0, 40, 41)]) rO2 hA hm hc hpc hok
       mo0 (by decide) fl_ok) (Kp_gOf (by decide) (by decide) (by decide) (by decide) hK)
-  · obtain ⟨hm, -, hpc⟩ := hl
-    refine (RowKit.RC.over_grow hF hI B (o := 168) (fl := [(0, 40, 41)]) hG rO2 hA hm hpc cg cw cc ch crd
+  · obtain ⟨hm, hc, hpc⟩ := hl
+    refine (RowKit.RC.over_grow hF hI B (o := 168) (fl := [(0, 40, 41)]) hG rO2 hA hm hc hpc cg cw cc ch crd
       crs mo1 (by decide) fl_ok).bindR fun st2 h2 ↦ ?_
     rcases h2 with h2 | h2
     · exact from_G hR hI B hp h2 (Kp_gC (by decide) (by decide) (by decide) (by decide) rfl hK)

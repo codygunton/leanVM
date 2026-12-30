@@ -181,7 +181,7 @@ theorem SInv.free_step {x : St} {tmp : List Region} {st : MachineState} (h : SIn
 
 /-- **The entry**: the pop with the stack `[c]`, or an allocation failure. -/
 theorem entry_step (P : c.Pre) (hE : c.E.Ok) (hp : Placed code k) (hS : c.E.rt.budget ≤ c.S) :
-    Eventually c.E.tr (fun st ↦ AtTop c k c.s [u32Arg c.m0 .rsi] st ∨ AtAllocFailure st)
+    Eventually c.E.tr (fun st ↦ AtTop c k c.s [u32Arg c.m0 .rsi] st ∨ AtAllocFailure st ∧ AbortStop st)
       ⟨c.m0, Host.addrOf (k + 0)⟩ := by
   have hgot : "malloc" ∈ runtimeSyms := by decide
   have I0 := P.sinv0
@@ -217,8 +217,8 @@ theorem entry_step (P : c.Pre) (hE : c.E.Ok) (hp : Placed code k) (hS : c.E.rt.b
   have hrsp2' : rspOf st2.data = c.F + 8#64 := by rw [hrsp2, hrsp1]
   have h142 : reg st2.data .r14 = c.sa := (hsv .r14 rfl).trans ((O.r14 rfl).trans senv_base1)
   have hfail : ∀ (env' : Env) (st' : MachineState) {i : Nat},
-      Stop.Ok env' k st' (.call allocErrLabel i) → AtAllocFailure st' :=
-    fun env' st' _ h ↦ ⟨_, by simp [allocFailureEntries, allocErrLabel], h.1⟩
+      Stop.Ok env' k st' (.call allocErrLabel i) → AtAllocFailure st' ∧ AbortStop st' :=
+    fun env' st' _ h ↦ ⟨⟨_, by simp [allocFailureEntries, allocErrLabel], h.1⟩, .inl ⟨_, by simp [abortEntries, allocErrLabel], h.1⟩⟩
   rcases hres with ⟨hp0, hl⟩ | ⟨hp0, hh, -, hl⟩
   · -- No memory: `handle_alloc_error`.
     have I2 : SInv c { (⟨c.σ, c.h, c.s, c.tb⟩ : St) with σ := σ' } [] st2.data :=

@@ -445,9 +445,9 @@ theorem hb_call (hp : WOn ρ k c rd sp) (hcs : CacheSound c.s) (hHB : HeapBaseE 
       · exact .inl hp
       · exact .inr (PutKit.slot_frame (X := X) HF hp)
       · exact .inr (hfr q hq p hin)
-  have hIn : SegIn ρ c.S (reg st1.data .rsi) h2 c.s c.pg c.pgt c.ga c.n c.gh st1.data ∧ Owns ρ (InRange (reg st1.data .rdi) faultBytes) ∧ CacheSound c.s := by
+  have hIn : SegIn ρ c.S (reg st1.data .rsi) h2 c.s c.pg c.pgt c.ga c.n c.gh st1.data ∧ Owns ρ (InRange (reg st1.data .rdi) faultBytes) ∧ CacheSound c.s ∧ Room ρ c.s 1 1 := by
     rw [hrsi1, hrdi1]
-    exact ⟨hp.hin.segIn hr1 rfl rfl hs1.g hs1.empty, fun d q hq ↦ hp.ok.stk d q (hp.hin.frame q (inO q hq)), hcs⟩
+    exact ⟨hp.hin.segIn hr1 rfl rfl hs1.g hs1.empty, fun d q hq ↦ hp.ok.stk d q (hp.hin.frame q (inO q hq)), hcs, hp.hin.room⟩
   refine Eventually.bindR (At2.callSR hA (Stp := ρ.Stp) (B := hbRet) (σ := []) (res := [])
     (resM := resHb) (p := 3) (cp := []) (H' := NoH) (P' := PHb c r sp ptr lo len)
     (Rc := WitnessStack.RcOut (hbCall.envAt k g st.data) c) (Qc := HbQ c σ2 h2 tb2) hm hpc

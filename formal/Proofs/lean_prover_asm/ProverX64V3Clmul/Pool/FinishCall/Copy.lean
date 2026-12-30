@@ -797,10 +797,10 @@ theorem copy_v16 (hp : Placed code k) (h : CopyCtx R it b base L d0) {st0 : Mach
         omega
 
 
-/-- **The copy** (`3860`, after `__rust_alloc`): a null block, to `handle_alloc_error` (a stop);
+/-- **The copy** (`3860`, after `__rust_alloc`, with the alignment in R14): a null block, to `handle_error` (a stop);
 else the `L ≥ 1` outputs' words copied to the block, by whichever loops `run` picks, to `L636`. -/
 theorem copy_spec {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3860))
-    (hrsp : reg st.data .rsp = R) (hL : 0 < L)
+    (hrsp : reg st.data .rsp = R) (hr14 : reg st.data .r14 = 8#64) (hL : 0 < L)
     (hctx : reg st.data .rax ≠ 0 → CopyCtx R it (reg st.data .rax) base L st.data.dmem)
     (hfm : Mapped st.data.dmem (R - 8#64) 2456) (hfnw : NoWrap (R - 8#64) 2456)
     (hwL : WordAt st.data.dmem (R + 16#64) 8 L) (hwB : WordAt st.data.dmem (R + 24#64) 8 base.toNat)
@@ -889,8 +889,10 @@ theorem copy_spec {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed cod
       show reg st1.data .rsp = R - 8#64 + BitVec.ofInt 64 8
       rw [hrsp' hm' hs0, show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.sub_add_cancel]
     refine walk_then hp kE_eq hwf1.toWFRo ⟨rfl, trivial⟩ hpc1 hm1 ⟨?_, trivial⟩
-    rintro st2 ⟨-, -, hpc2, -⟩
-    exact .done _ (.inl (AllocEnds.alloc ⟨_, by decide, hpc2⟩))
+    rintro st2 ⟨hm2, -, hpc2, -⟩
+    exact .done _ (.inl (AllocEnds.alloc (.of_raw hpc2
+      (Eq.trans_ne (b := 8#64)
+        ((hm2.regs .rdi _ kE_S.1).trans ((hm'.regs .r14 _ kE_S.2).trans hr14)) (by decide)))))
   · rintro st1 ⟨hm', ⟨hc1, hc2, -⟩, hpc1⟩
     rw [c_null] at hc2
     have hb0 : b ≠ 0 := of_decide_eq_false hc2

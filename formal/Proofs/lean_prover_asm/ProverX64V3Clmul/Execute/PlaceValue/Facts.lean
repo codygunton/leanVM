@@ -328,7 +328,7 @@ variable [Host]
 /-- **A call of `handle_error`**: an allocation failure. -/
 theorem handle_alloc {c : Call} (hE : c.E.Ok) {E : Env} {k : Nat} {st' : MachineState} {i : Nat}
     (hpc : Stop.Ok E k st' (.call handleErrorLabel i)) (hr : reg st'.data .rdi ≠ 0) : c.E.Stp st' ∧ Aborts st' :=
-  ⟨hE.stop _ ⟨handleErrorLabel, by simp [allocFailureEntries, handleErrorLabel], hpc.1⟩, hpc.1, hr⟩
+  ⟨hE.stop _ ⟨handleErrorLabel, by simp [allocFailureEntries, handleErrorLabel], hpc.1⟩ (.inr ⟨hpc.1, hr⟩), hpc.1, hr⟩
 
 end
 

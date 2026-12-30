@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.BitsRoom
 public import ProverX64V3Clmul.Execute.SegWalk.HintRun
 public import ProverX64V3Clmul.Execute.SegWalk.WindowsExp.Obs.Cell
 public import ProverX64V3Clmul.Execute.SegWalk.WindowsExp.Obs.Model
@@ -53,6 +54,8 @@ structure TCtx [Host] (ρ : RunCfg) (k : Nat) (c : HCtx) (value : Nat) (dest : E
   hcs : CacheSound c.s
   H : ObsKit.OPre c 32 (fs value dest pos start width count)
   ht : c.fp + value < maxCells
+  /-- Room for the value's look, a heap pointer's, and one event more. -/
+  hroom : Room ρ c.s 3 1
 
 /-- The windows' words, `g^window(i)` of the observed word. -/
 def winF (w : E) (start width : Nat) (i : Nat) : E :=
@@ -243,7 +246,7 @@ end TCtx
   ∀ (bb : Nat) (s1 : SegMem GPow),
     windowsExpM c.fp value dest pos start width count c.s =
       .ok (putEachSeg s1 (bb + pos) (winF (sl (X c value dest pos start width count)).1.word start width) count) →
-    SegMem.SameRanges c.s s1 → bb + pos + count ≤ maxCells → 0 < count →
+    SegMem.SameRanges c.s s1 → Room ρ s1 1 1 → bb + pos + count ≤ maxCells → 0 < count →
     ∀ (g : Nat → BitVec 64) (st : MachineState),
       At2 k c.m0 8 (Out c) NoH headO (fun g m ↦ PF (X c value dest pos start width count) fr s1 (fun _ ↦ True) g m ∧ OW (X c value dest pos start width count) g ∧
         g 49 = BitVec.ofNat 64 bb ∧ g 36 = BitVec.ofNat 64 count) g st →
@@ -254,7 +257,7 @@ end TCtx
 /-- **From `cnt`** (`count` in ghost 36, the bits' base `bb` in ghost 49): `count = 0`, the next
 hint; else the loop's head. -/
 theorem cnt_run (T : TCtx ρ k c value dest pos start width count) (kL : LoopK ρ k c value dest pos start width count)
-    {s1 : SegMem GPow} (hsr : SegMem.SameRanges c.s s1) {bb : Nat}
+    {s1 : SegMem GPow} (hsr : SegMem.SameRanges c.s s1) (hr1 : Room ρ s1 1 1) {bb : Nat}
     (hbb : bb + pos + count ≤ maxCells)
     (hres : RES = .ok (putEachSeg s1 (bb + pos) (winF (sl XX).1.word start width) count))
     {g : Nat → BitVec 64} {st : MachineState}
@@ -281,7 +284,7 @@ theorem cnt_run (T : TCtx ρ k c value dest pos start width count) (kL : LoopK �
     have h : cntZ.eval (cnt.envAt k g st.data) = false := hcd.1
     rw [hz] at h
     have hn0 : 0 < count := Nat.pos_of_ne_zero (of_decide_eq_false h)
-    exact kL bb s1 hres hsr hbb hn0 _ _ (frame_edge (B := headO) (σ := [])
+    exact kL bb s1 hres hsr hr1 hbb hn0 _ _ (frame_edge (B := headO) (σ := [])
       (P' := fun g m ↦ PF XX fr s1 (fun _ ↦ True) g m ∧ OW XX g ∧
         g 49 = BitVec.ofNat 64 bb ∧ g 36 = BitVec.ofNat 64 count) T.L rfl rfl
       ⟨rfl, rfl, rfl⟩ rfl hA (fun h ↦ h.1) hown (lookup_none (ks := []) rfl (by decide)) ok_cntH.1
@@ -293,7 +296,7 @@ theorem cnt_run (T : TCtx ρ k c value dest pos start width count) (kL : LoopK �
 /-- **From the hint read again after `heap_base`** (`reHB`), the heap's base `b` (ghost 49):
 `count`, then `cnt_run`. -/
 theorem reHB_run (T : TCtx ρ k c value dest pos start width count) (kL : LoopK ρ k c value dest pos start width count)
-    {s'' : SegMem GPow} (hsr : SegMem.SameRanges c.s s'') {b : Nat}
+    {s'' : SegMem GPow} (hsr : SegMem.SameRanges c.s s'') (hr1 : Room ρ s'' 1 1) {b : Nat}
     (hbb : b + pos + count ≤ maxCells)
     (hres : RES = .ok (putEachSeg s'' (b + pos) (winF (sl XX).1.word start width) count))
     {g : Nat → BitVec 64} {st : MachineState}
@@ -306,7 +309,7 @@ theorem reHB_run (T : TCtx ρ k c value dest pos start width count) (kL : LoopK 
   have h20 := hint_val T.H.toHandlerPre (B := reHB) rfl hdirty hA hg.base hg.sa ho.q
     (T.field (o := 20) (v := count) (by simp [fs])) (by decide)
   refine T.hp.walk hA (On.hintC hg ho.q T.hp rfl (by decide) _) wReHB ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
-  exact cnt_run T kL hsr hbb hres (frame_edge (B := cnt) (σ := [(36, .load 2 20 4)])
+  exact cnt_run T kL hsr hr1 hbb hres (frame_edge (B := cnt) (σ := [(36, .load 2 20 4)])
     (P' := fun g m ↦ PF XX fr s'' (fun _ ↦ True) g m ∧ OW XX g ∧
       g 49 = BitVec.ofNat 64 b ∧ g 36 = BitVec.ofNat 64 count) T.L rfl rfl
     ⟨rfl, rfl, rfl⟩ rfl hA (fun h ↦ h.1) hsr.1 (lookup_none (ks := [36]) rfl (by decide)) ok_reCnt.1
@@ -399,7 +402,7 @@ theorem hintT_run (T : TCtx ρ k c value dest pos start width count) (kL : LoopK
       have hbb : c.fp + b + nbOf pos count ≤ maxCells := Nat.le_of_not_lt (of_decide_eq_false hr)
       have h49 : gOf σCnt (hintT.envAt k g st.data) 49 = BitVec.ofNat 64 (c.fp + b) :=
         offS_eval h55 h28
-      exact cnt_run T kL soAt_ranges (run_le hbb) (hok _ _ (bits_stack_ok hbb))
+      exact cnt_run T kL soAt_ranges (T.hroom.look.mono (by decide) (by decide)) (run_le hbb) (hok _ _ (bits_stack_ok hbb))
         (frame_edge (B := cnt) (σ := σCnt) (P' := fun g m ↦
           PF (X c value (.stack b) pos start width count) fr
             (so (X c value (.stack b) pos start width count)) (fun _ ↦ True) g m ∧
@@ -442,7 +445,7 @@ theorem hintT_run (T : TCtx ρ k c value dest pos start width count) (kL : LoopK
         hw.of_eq (ObsKit.gC_hb (by decide) (by decide) rfl)
           (ObsKit.gC_hb (by decide) (by decide) rfl) (ObsKit.gC_hb (by decide) (by decide) rfl)
       refine (heapBase_leaf T.hp.ok T.hp.full T.hp.hin (B := afterHB) (cell := c.fp + q) T.hHB T.L (restA := [(50, 32)]) rfl
-        rfl rfl ⟨rfl, rfl, rfl⟩ rfl hA hP so_seg_own soAt_ranges (T.hcs.core soAt_core) (ObsKit.hint_mapped T.H.toHandlerPre rfl ho.q)
+        rfl rfl ⟨rfl, rfl, rfl⟩ rfl hA hP so_seg_own soAt_ranges (T.hcs.core soAt_core) (T.hroom.look.mono (by decide) (by decide)) (ObsKit.hint_mapped T.H.toHandlerPre rfl ho.q)
         ⟨104, by decide, by decide⟩ (lookup_none (ks := [35]) rfl (by decide)) hok' hlim hcov hrsp
         hrdi hrsi hrdx ?_ hm hpc
         (R := fun g' ↦ OW (X c value (.heap q) pos start width count) g' ∧
@@ -465,7 +468,7 @@ theorem hintT_run (T : TCtx ρ k c value dest pos start width count) (kL : LoopK
             so_seg_own so_rows (fun _ hb ↦ hres _ hb)
             (RR := OW (X c value (.heap q) pos start width count))
             (fun _ _ he hW ↦ hW.of_eq (he 24 (by decide)) (he 25 (by decide)) (he 26 (by decide)))
-            (fun b s'' _ _ hb _ _ hle hB ↦ reHB_run T kL (soAt_ranges.trans (bitsBaseS_ranges hb)) (run_le hle) (hok _ _ hb) hB) h2
+            (fun b s'' _ _ hb _ _ hle hB ↦ reHB_run T kL (soAt_ranges.trans (bitsBaseS_ranges hb)) (T.hroom.look.bitsBase hb) (run_le hle) (hok _ _ hb) hB) h2
         · exact .done _ (.inr (.inr h2))
 
 /-! ## From the observe done -/

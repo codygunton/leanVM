@@ -51,7 +51,7 @@ structure TailPre [Kraken.Labels] (c : OpCtx) (a2 a3 v32 : Nat) (s : SegMem GPow
 /-- **`put(a3, c2.word)`'s tail** (7133): the word `v` at `528(%rsp)`; the bumps' entry with
 `s.put a3 v`, or a stop entry. -/
 def PutA3Spec [Host] (ρ : RunCfg) (k : Nat) (c : OpCtx) : Prop :=
-  ∀ a2 a3 v32 s (v : E) m, TailPre c a2 a3 v32 s m → WordE m.dmem (c.R + 528#64) v →
+  ∀ a2 a3 v32 s (v : E) m, TailPre c a2 a3 v32 s m → Room ρ s 1 1 → WordE m.dmem (c.R + 528#64) v →
     Eventually ρ.tr
       (fun st ↦ (st.pc = Host.addrOf (k + 8317) ∧ BumpsPre c a2 a3 (s.put a3 v) st.data) ∨
         ρ.Stp st)
@@ -60,7 +60,7 @@ def PutA3Spec [Host] (ρ : RunCfg) (k : Nat) (c : OpCtx) : Prop :=
 /-- **`put(a2, c3.word)`'s tail** (7153): the word `v` at `192(%rsp)`; the bumps' entry with
 `s.put a2 v`, or a stop entry. -/
 def PutA2Spec [Host] (ρ : RunCfg) (k : Nat) (c : OpCtx) : Prop :=
-  ∀ a2 a3 v32 s (v : E) m, TailPre c a2 a3 v32 s m → WordE m.dmem (c.R + 192#64) v →
+  ∀ a2 a3 v32 s (v : E) m, TailPre c a2 a3 v32 s m → Room ρ s 1 1 → WordE m.dmem (c.R + 192#64) v →
     Eventually ρ.tr
       (fun st ↦ (st.pc = Host.addrOf (k + 8317) ∧ BumpsPre c a2 a3 (s.put a2 v) st.data) ∨
         ρ.Stp st)
@@ -68,7 +68,7 @@ def PutA2Spec [Host] (ρ : RunCfg) (k : Nat) (c : OpCtx) : Prop :=
 
 /-- **`link(a2, a3)`'s tail** (7194): the bumps' entry with `s.link a2 a3`, or a stop entry. -/
 def LinkTailSpec [Host] (ρ : RunCfg) (k : Nat) (c : OpCtx) : Prop :=
-  ∀ a2 a3 v32 s m, TailPre c a2 a3 v32 s m →
+  ∀ a2 a3 v32 s m, TailPre c a2 a3 v32 s m → Room ρ s 1 1 →
     Eventually ρ.tr
       (fun st ↦ (st.pc = Host.addrOf (k + 8317) ∧ BumpsPre c a2 a3 (s.link a2 a3) st.data) ∨
         ρ.Stp st)

@@ -213,7 +213,7 @@ theorem spec (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S)
       exact inRange_of_off hnw32 (by decide) h48))))
   have hsaved : ∀ r ∈ kept, reg m1 r = reg c.m0 r := fun r hr ↦ by
     simp only [kept, List.mem_singleton] at hr; subst hr; exact hr15'
-  refine (path_spec (c := c') (hp.at H.sites hs (.refl _)) hE hI hcs hO hG hSp H').monoR fun st h ↦ ?_
+  refine (path_spec (c := c') (hp.at H.sites hs (.refl _) hp.hin.room) hE hI hcs hO hG hSp H').monoR fun st h ↦ ?_
   rcases h with ⟨h1, h2, h3, h4, h5⟩ | ⟨h1, h2, h3⟩ | ⟨h1, h2, h3, h4⟩ | h
   · exact .inl ⟨h1, h2, h3, HandlerNext.of_step H.toHFrame hs hrsp1 rfl hsaved hkeep
       (fun _ h ↦ h) h4, h5⟩

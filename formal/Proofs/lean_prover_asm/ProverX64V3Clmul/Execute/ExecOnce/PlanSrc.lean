@@ -63,6 +63,18 @@ structure PlanSrc (R : BitVec 64 → Prop) (d : DataMem) (pl : BitVec 64) (cp : 
   sites : SegWalk.SitesAt d ph.program
   sitesR : ∀ q, SegWalk.sitesFoot d ph.program q → R q
 
+/-- **The bytes that the kit's shared plan reads**, of the plan's in `d`, are among `R`. The names of the hints are not. -/
+structure PlanReads (R : BitVec 64 → Prop) (d : DataMem) (pl : BitVec 64) (cp : Compiled) (ids : List Nat) (ph : PlanHdr) : Prop where
+  hdr : ReadsIn R (pl + 8#64) 72
+  ats : ReadsIn R ph.atp (4 * cp.prog.size)
+  lists : ReadsIn R ph.lists (32 * cp.hints.length)
+  hint : ∀ j (hj : j < cp.hints.length), ∀ i (hi : i < cp.hints[j].2.length), ReadsIn R (ph.lhp j + BitVec.ofNat 64 (40 * i)) 40 ∧
+    ∀ p, hintRefs d (ph.lhp j + BitVec.ofNat 64 (40 * i)) cp.hints[j].2[i] p → R p
+  ids : ReadsIn R ph.streams (4 * ids.length)
+  prog : ReadsIn R (ph.program + 8#64) 16
+  ops : ReadsIn R ph.ops (48 * cp.prog.size)
+  sites : ∀ q, SegWalk.sitesFoot d ph.program q → R q
+
 /-- **The lists of `plan`** are `cp`'s hints by the index table `at'`, each hint with its stream number of `ids`. -/
 structure PlanLists (cp : Compiled) (ids : List Nat) (mk : Nat → Option Nat) (at' : List Nat) (first : Nat → Nat)
     (plan : Plan) : Prop where
@@ -89,7 +101,19 @@ private theorem reads_in {R : BitVec 64 → Prop} {a : BitVec 64} {M o n : Nat} 
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   exact h _ (by omega)
 
-variable {R : BitVec 64 → Prop} {d d' : DataMem}
+variable {R T : BitVec 64 → Prop} {d d' : DataMem}
+
+/-- They are among the reads of the plan. -/
+theorem PlanSrc.reads {pl : BitVec 64} {cp : Compiled} {ids : List Nat} {mk : Nat → Option Nat} {at' : List Nat} {ph : PlanHdr}
+    (h : PlanSrc R d pl cp ids mk at' ph) : PlanReads R d pl cp ids ph where
+  hdr := h.hdr.2
+  ats := h.atsR.2
+  lists := h.listsR.2
+  hint j hj i hi := ⟨(h.hint j hj i hi).2.2.2.2.1, (h.hint j hj i hi).2.2.2.2.2.1⟩
+  ids := h.idsR.2
+  prog := h.progR.2
+  ops := h.opsR.2
+  sites := h.sitesR
 
 /-- A word inside a range of reads moves. -/
 private theorem word_in {a : BitVec 64} {M o n v : Nat} (h : WordAt d (a + BitVec.ofNat 64 o) n v) (hR : ReadsIn R a M)
@@ -143,24 +167,32 @@ private theorem word0 {a : BitVec 64} {n v : Nat} (h : WordAt d a n v)
     (hag : ∀ i < n, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) : WordAt d' a n v :=
   h.of_agree hag
 
-/-- **A hint moves**, its bytes among the reads. The name is not carried. -/
-theorem hintIn_move {a : BitVec 64} {h : RHint} (hh : HintIn R d a h) (hag : ∀ p, R p → d'.get? p = d.get? p) :
-    WordAt d' a 4 (hintTag h) ∧ hintFields d' a h ∧ Mapped d' a 40 ∧ NoWrap a 40 ∧ ReadsIn R a 40 ∧
-      ∀ p, hintRefs d' a h p → R p := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, -⟩ := hh
+/-- **A hint moves**, its bytes among the reads `T`. The name is not carried. -/
+theorem hintIn_move_at {a : BitVec 64} {h : RHint} (hh : HintIn R d a h) (hr : ReadsIn T a 40 ∧ ∀ p, hintRefs d a h p → T p)
+    (hag : ∀ p, T p → d'.get? p = d.get? p) :
+    WordAt d' a 4 (hintTag h) ∧ hintFields d' a h ∧ Mapped d' a 40 ∧ NoWrap a 40 ∧ ReadsIn T a 40 ∧
+      ∀ p, hintRefs d' a h p → T p := by
+  obtain ⟨h1, h2, h3, h4, -⟩ := hh
+  obtain ⟨h5, h6⟩ := hr
   have hg : ∀ i < 40, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i) := fun i hi ↦ hag _ (h5 i hi)
   exact ⟨word0 h1 fun i hi ↦ hg i (by omega), hintFields_move h2 hg fun p hp ↦ hag p (h6 p hp), mapped_move h3 hg, h4,
     h5, fun p hp ↦ h6 p (hintRefs_back hg hp)⟩
 
-/-- **The kit's shared plan**, in every memory `d'` that agrees with `d` on the reads. -/
-theorem PlanSrc.shared {pl : BitVec 64} {cp : Compiled} {ids : List Nat} {mk : Nat → Option Nat} {at' : List Nat}
-    {ph : PlanHdr} {plan : Plan} (h : PlanSrc R d pl cp ids mk at' ph) (hL : PlanLists cp ids mk at' ph.lfirst plan)
+/-- **A hint moves**, its bytes among the reads. The name is not carried. -/
+theorem hintIn_move {a : BitVec 64} {h : RHint} (hh : HintIn R d a h) (hag : ∀ p, R p → d'.get? p = d.get? p) :
+    WordAt d' a 4 (hintTag h) ∧ hintFields d' a h ∧ Mapped d' a 40 ∧ NoWrap a 40 ∧ ReadsIn R a 40 ∧
+      ∀ p, hintRefs d' a h p → R p :=
+  hintIn_move_at hh ⟨hh.2.2.2.2.1, hh.2.2.2.2.2.1⟩ hag
+
+/-- **The kit's shared plan for fewer reads `T`**, in every memory `d'` that agrees with `d` on them. -/
+theorem PlanSrc.shared_at {pl : BitVec 64} {cp : Compiled} {ids : List Nat} {mk : Nat → Option Nat} {at' : List Nat}
+    {ph : PlanHdr} {plan : Plan} (h : PlanSrc R d pl cp ids mk at' ph) (r : PlanReads T d pl cp ids ph) (hL : PlanLists cp ids mk at' ph.lfirst plan)
     (hn : 0 < cp.prog.size) (hf : cp.prog.size < 2 ^ 32) (hm : cp.prog.size + 2 < ProverAsm.Model.Hints.maxIndex)
-    (hag : ∀ p, R p → d'.get? p = d.get? p) : PlanShared R d' pl plan ph := by
+    (hag : ∀ p, T p → d'.get? p = d.get? p) : PlanShared T d' pl plan ph := by
   obtain ⟨prog, pmf, lists, streams⟩ := plan
   obtain rfl : prog = cp.prog := hL.prog
   have W : ∀ {o v : Nat}, o + 8 ≤ 72 → WordAt d (pl + 8#64 + BitVec.ofNat 64 o) 8 v →
-      WordAt d' (pl + 8#64 + BitVec.ofNat 64 o) 8 v := fun ho hw ↦ word_in hw h.hdr.2 ho hag
+      WordAt d' (pl + 8#64 + BitVec.ofNat 64 o) 8 v := fun ho hw ↦ word_in hw r.hdr ho hag
   have W' : ∀ {o v : Nat}, o + 8 ≤ 72 → WordAt d (pl + BitVec.ofNat 64 (8 + o)) 8 v →
       WordAt d' (pl + BitVec.ofNat 64 (8 + o)) 8 v := fun ho hw ↦ by
     rw [BitVec.ofNat_add, ← BitVec.add_assoc] at hw ⊢
@@ -184,8 +216,8 @@ theorem PlanSrc.shared {pl : BitVec 64} {cp : Compiled} {ids : List Nat} {mk : N
     have hi' : i < cp.hints[j].2.length := hlen j hj ▸ hi
     have := (h.list j hj).2.2.2.2.1
     exact ⟨hi', by omega, by rw [List.getElem_zip, List.getElem_take, List.getElem_drop]⟩
-  have hO : ∀ i (hi : i < cp.prog.size), ∀ k < 48, R (ph.ops + BitVec.ofNat 64 (48 * i) + BitVec.ofNat 64 k) :=
-    fun i hi k hk ↦ reads_in h.opsR.2 (by omega) k hk
+  have hO : ∀ i (hi : i < cp.prog.size), ∀ k < 48, T (ph.ops + BitVec.ofNat 64 (48 * i) + BitVec.ofNat 64 k) :=
+    fun i hi k hk ↦ reads_in r.ops (by omega) k hk
   refine
     { layout :=
         { atPtr := W' (o := 0) (by decide) h.atPtr
@@ -195,28 +227,28 @@ theorem PlanSrc.shared {pl : BitVec 64} {cp : Compiled} {ids : List Nat} {mk : N
           streamsPtr := W' (o := 48) (by decide) h.streamsPtr
           streamsLen := W' (o := 56) (by decide) h.streamsLen
           program := W' (o := 64) (by decide) h.program
-          opsPtr := word0 h.opsPtr fun i hi ↦ hag _ (h.progR.2 i (by omega))
+          opsPtr := word0 h.opsPtr fun i hi ↦ hag _ (r.prog i (by omega))
           opsLen := word0 h.opsLen fun i hi ↦ hag _ ?_
           atEntry := fun pc hpc ↦ ⟨?_, ?_⟩
           ops := fun i hi ↦ ?_
           nonempty := hn
           fits := hf }
-      sites := h.sites.of_foot fun q hq ↦ hag q (h.sitesR q hq)
-      sitesReads := fun q hq ↦ h.sitesR q (SegWalk.sitesFoot_of_agree (fun q hq ↦ hag q (h.sitesR q hq)) hq)
+      sites := h.sites.of_foot fun q hq ↦ hag q (r.sites q hq)
+      sitesReads := fun q hq ↦ r.sites q (SegWalk.sitesFoot_of_agree (fun q hq ↦ hag q (r.sites q hq)) hq)
       hints := fun pc l hl i hi ↦ ?_
       sids := fun pc l hl i hi ↦ ?_
       refs := fun pc l hl i hi p hp ↦ ?_
       ops := fun i (hi : i < cp.prog.size) ↦ ⟨noWrap_in h.opsR.1 (by omega), hO i hi⟩
-      ats := fun pc (hpc : pc < cp.prog.size) ↦ ⟨noWrap_in h.atsR.1 (by omega), reads_in h.atsR.2 (by omega)⟩
+      ats := fun pc (hpc : pc < cp.prog.size) ↦ ⟨noWrap_in h.atsR.1 (by omega), reads_in r.ats (by omega)⟩
       lists := fun i hi ↦ ?_
-      prog := h.progR
+      prog := ⟨h.progR.1, r.prog⟩
       size := hm
-      hdr := h.hdr }
-  · have := reads_in h.progR.2 (o := 8) (n := 8) (by decide) i hi
+      hdr := ⟨h.hdr.1, r.hdr⟩ }
+  · have := reads_in r.prog (o := 8) (n := 8) (by decide) i hi
     rwa [BitVec.add_assoc (ph.program)] at this
   · have hpc' : pc < cp.prog.size := hpc
     rw [h.atv]
-    exact word_in (h.ats pc hpc) h.atsR.2 (by omega) hag
+    exact word_in (h.ats pc hpc) r.ats (by omega) hag
   · dsimp only
     split
     · next hl => rw [h.atv]; exact hL.none pc hpc hl
@@ -227,11 +259,11 @@ theorem PlanSrc.shared {pl : BitVec 64} {cp : Compiled} {ids : List Nat} {mk : N
       have L' : ∀ {o n v : Nat}, o + n ≤ 32 → WordAt d (ph.lists + BitVec.ofNat 64 (32 * j + o)) n v →
           WordAt d' (ph.lists + BitVec.ofNat 64 (32 * j) + BitVec.ofNat 64 o) n v := fun ho hw ↦ by
         rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-        exact word_in hw h.listsR.2 (by omega) hag
+        exact word_in hw r.lists (by omega) hag
       refine ⟨by omega, by rw [h.nl]; omega, ?_⟩
       rw [hjs]
       refine
-        { ptr := word_in a1 h.listsR.2 (by omega) hag
+        { ptr := word_in a1 r.lists (by omega) hag
           len := ?_
           firstW := L' (o := 16) (by decide) a3
           fits := by rw [e2, hlen j hj, h.ns]; exact a5
@@ -247,9 +279,9 @@ theorem PlanSrc.shared {pl : BitVec 64} {cp : Compiled} {ids : List Nat} {mk : N
         have e' : l.hints[i] = (cp.hints[j].2[i], ids[ph.lfirst j + i]) := by
           rw [← e]
           congr 1
-        obtain ⟨b1, b2, b3, -⟩ := hintIn_move (h.hint j hj i hi') hag
+        obtain ⟨b1, b2, b3, -⟩ := hintIn_move_at (h.hint j hj i hi') (r.hint j hj i hi') hag
         rw [e']
-        exact ⟨b1, b2, b3, word_in (h.idsW _ hq) h.idsR.2 (by omega) hag⟩
+        exact ⟨b1, b2, b3, word_in (h.idsW _ hq) r.ids (by omega) hag⟩
   · obtain ⟨b1, b2, b3⟩ := h.op i hi
     have hg : ∀ k < 48, d'.get? (ph.ops + BitVec.ofNat 64 (48 * i) + BitVec.ofNat 64 k) =
         d.get? (ph.ops + BitVec.ofNat 64 (48 * i) + BitVec.ofNat 64 k) := fun k hk ↦ hag _ (hO i hi k hk)
@@ -257,12 +289,12 @@ theorem PlanSrc.shared {pl : BitVec 64} {cp : Compiled} {ids : List Nat} {mk : N
   · obtain ⟨j, hj, e1, e2, -⟩ := key pc l hl
     rw [show ph.atv pc - 1 = j by omega]
     obtain ⟨hi', -, -⟩ := fst j hj i (by rw [← e2]; exact hi)
-    obtain ⟨-, -, -, b4, b5, -⟩ := hintIn_move (h.hint j hj i hi') hag
+    obtain ⟨-, -, -, b4, b5, -⟩ := hintIn_move_at (h.hint j hj i hi') (r.hint j hj i hi') hag
     exact ⟨b4, b5⟩
   · obtain ⟨j, hj, e1, e2, -⟩ := key pc l hl
     rw [show ph.atv pc - 1 = j by omega]
     obtain ⟨-, hq, -⟩ := fst j hj i (by rw [← e2]; exact hi)
-    exact ⟨noWrap_in h.idsR.1 (by omega), reads_in h.idsR.2 (by omega)⟩
+    exact ⟨noWrap_in h.idsR.1 (by omega), reads_in r.ids (by omega)⟩
   · obtain ⟨j, hj, e1, e2, -⟩ := key pc l hl
     rw [show ph.atv pc - 1 = j by omega] at hp
     have hi0 : i < (cp.hints[j].2.zip ((ids.drop (ph.lfirst j)).take cp.hints[j].2.length)).length := by
@@ -273,10 +305,18 @@ theorem PlanSrc.shared {pl : BitVec 64} {cp : Compiled} {ids : List Nat} {mk : N
       rw [← e]
       congr 1
     rw [e'] at hp
-    exact (hintIn_move (h.hint j hj i hi') hag).2.2.2.2.2 p hp
+    exact (hintIn_move_at (h.hint j hj i hi') (r.hint j hj i hi') hag).2.2.2.2.2 p hp
   · rw [h.nl] at hi
-    exact ⟨noWrap_in h.listsR.1 (by omega), reads_in h.listsR.2 (by omega)⟩
+    exact ⟨noWrap_in h.listsR.1 (by omega), reads_in r.lists (by omega)⟩
 
+/-- **The kit's shared plan**, in every memory `d'` that agrees with `d` on the reads. -/
+theorem PlanSrc.shared {pl : BitVec 64} {cp : Compiled} {ids : List Nat} {mk : Nat → Option Nat} {at' : List Nat}
+    {ph : PlanHdr} {plan : Plan} (h : PlanSrc R d pl cp ids mk at' ph) (hL : PlanLists cp ids mk at' ph.lfirst plan)
+    (hn : 0 < cp.prog.size) (hf : cp.prog.size < 2 ^ 32) (hm : cp.prog.size + 2 < ProverAsm.Model.Hints.maxIndex)
+    (hag : ∀ p, R p → d'.get? p = d.get? p) : PlanShared R d' pl plan ph :=
+  h.shared_at h.reads hL hn hf hm hag
+
+#guard_axioms PlanSrc.shared_at
 #guard_axioms PlanSrc.shared
 
 end

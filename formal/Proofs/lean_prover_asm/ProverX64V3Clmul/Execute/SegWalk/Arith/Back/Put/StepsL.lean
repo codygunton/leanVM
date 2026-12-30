@@ -59,7 +59,7 @@ theorem afterSpread_exit (hR : ρ.Ok) (hI : HIn ρ (pctx X)) (hp : Placed code k
 /-- **The old state's test**: not linked, `put` done (`exit`); linked, `spread`, then
 `afterSpread`; or a stop entry in `spread`. -/
 theorem linked_next (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ (pctx X)) (hp : Placed code k) (hSp : SpreadE ρ X.c.rt X.c.S) (H : PPre X)
-    (htLt : X.t < 2 ^ 32) {g : Nat → BitVec 64} {st : MachineState}
+    (htLt : X.t < 2 ^ 32) (hcell : X.t < 2 ^ 28) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k X.m 8 (Out (pctx X)) (Hn X) linked (BL X) g st) :
     Eventually ρ.tr
       (fun st' ↦ AtB k X afterSpread (BX X) st' ∨ AtB k X exit (BX X) st' ∨ ρ.Stp st') st := by
@@ -195,7 +195,7 @@ theorem linked_next (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ (pctx X)) (hp : Pla
       (Pc := fun m ↦ (SegCallPre X.c.rt X.c.S σ2 (reg m .rdi) h2 (s3 X) X.c.pg X.c.pgt X.c.ga
         X.c.n X.c.gh tb2 m ∧ SpreadArgs σ2 m X.c.S (reg m .rdi) X.c.ga X.c.pgt X.c.n X.c.pg h2
           (s3 X) X.c.gh tb2 X.v) ∧ SegIn ρ X.c.S (reg m .rdi) h2 (s3 X) X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh m ∧
-          Reads ρ (InRange (reg m .rdx) 24))
+          Reads ρ (InRange (reg m .rdx) 24) ∧ Room ρ (s3 X) 1 1)
       (Qc := fun m m' ↦ SegCallPost X.c.rt X.c.S σ2 (reg m .rdi) h2 (s3 X) X.c.pg X.c.pgt
         X.c.ga X.c.n X.c.gh tb2 ((s3 X).spread (u32Arg m .rsi) X.v) (fun _ ↦ False)
         (fun _ _ ↦ True) m m') hm hpc
@@ -206,7 +206,7 @@ theorem linked_next (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ (pctx X)) (hp : Pla
         refine ⟨⟨hPc, .of_frame (j := 200) hFr hPc hr1 (by decide) (by decide)
           (by rw [hrdx1, sub8_add _ 200 (by decide)]) (by rw [hrdx1]; exact hwe)
           (ownPaged_of_own (ownPaged_of_own H.mid.ownPaged H.mid.own) hown3)⟩,
-          by rw [he0]; exact hI.segIn hr1 (Arith.Put.s3_ranges X).1 (Arith.Put.s3_ranges X).reads hs0.g hs0.empty, fun d q hq ↦ ?_⟩
+          by rw [he0]; exact hI.segIn hr1 (Arith.Put.s3_ranges X).1 (Arith.Put.s3_ranges X).reads hs0.g hs0.empty, fun d q hq ↦ ?_, Arith.Put.s3_room hI.room hcell hnw⟩
         rw [hrdx1] at hq
         exact (hR.stk d q (hI.frame q (hfs.2.2 q hq))).1)
       rfl ok_LS.1 ?_) ?_

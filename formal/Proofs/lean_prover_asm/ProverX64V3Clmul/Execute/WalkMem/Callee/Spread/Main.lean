@@ -30,7 +30,7 @@ variable [Host] {k : Nat}
 /-- **`Mem::spread` meets its contract**, the table of `g`'s powers kept. -/
 public theorem mem_spread_keep (hp : Placed code k) {rt : Runtime} {S : Nat}
     (hmal : MallocSpec rt S) (hfree : FreeSpec rt S) (hg : MemGrowSpec rt S)
-    (hc : MemConflictSpec rt S) (hgo : GrowOneAbortFor u32GrowOneLabel 4 4 rt S) :
+    (hc : MemConflictBareSpec rt S) (hgo : GrowOneAbortFor u32GrowOneLabel 4 4 rt S) :
     MemSpreadKeepSpec rt (S + 352) := by
   refine spread_of_pieces hp fun c hrt hS hP ↦ ?_
   subst hrt hS
@@ -40,7 +40,7 @@ public theorem mem_spread_keep (hp : Placed code k) {rt : Runtime} {S : Nat}
 /-- **`Mem::spread` meets `MemSpreadSpec`.** -/
 public theorem mem_spread_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
     (hmal : MallocSpec rt S) (hfree : FreeSpec rt S) (hg : MemGrowSpec rt S)
-    (hc : MemConflictSpec rt S) (hgo : GrowOneAbortFor u32GrowOneLabel 4 4 rt S) :
+    (hc : MemConflictBareSpec rt S) (hgo : GrowOneAbortFor u32GrowOneLabel 4 4 rt S) :
     MemSpreadSpec rt (S + 352) :=
   (mem_spread_keep hp hmal hfree hg hc hgo).spread
 

@@ -159,7 +159,7 @@ theorem spread_leaf (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ (pctx X)) (hSp : Sp
     (Pc := fun σ2 h2 tb2 m ↦ (SegCallPre X.c.rt X.c.S σ2 (reg m .rdi) h2 (s3 X) X.c.pg X.c.pgt
       X.c.ga X.c.n X.c.gh tb2 m ∧ SpreadArgs σ2 m X.c.S (reg m .rdi) X.c.ga X.c.pgt X.c.n X.c.pg h2
         (s3 X) X.c.gh tb2 X.v) ∧ SegIn ρ X.c.S (reg m .rdi) h2 (s3 X) X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh m ∧
-        Reads ρ (InRange (reg m .rdx) 24))
+        Reads ρ (InRange (reg m .rdx) 24) ∧ Room ρ (s3 X) 1 1)
     (Qc := fun σ2 h2 tb2 m m' ↦ SegCallPost X.c.rt X.c.S σ2 (reg m .rdi) h2 (s3 X) X.c.pg X.c.pgt
       X.c.ga X.c.n X.c.gh tb2 ((s3 X).spread (u32Arg m .rsi) X.v) (fun _ ↦ False)
       (fun _ _ ↦ True) m m')
@@ -170,7 +170,7 @@ theorem spread_leaf (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ (pctx X)) (hSp : Sp
       rw [hrdi1]
       exact .of_frame (j := 2056) hFr hpre hr1 (by decide) (by decide)
         (by rw [hrdx1, FrameAddress.sub8_add _ 2056 (by decide)]) (by rw [hrdx1]; exact hval1)
-        (ownPaged_of_own (ownPaged_of_own H.mid.ownPaged H.mid.own) s3_seg_own)⟩, by rw [hrdi1]; exact hI.segIn hr1 (s3_ranges X).1 (s3_ranges X).reads hs0.g hs0.empty, fun d q hq ↦ ?_⟩
+        (ownPaged_of_own (ownPaged_of_own H.mid.ownPaged H.mid.own) s3_seg_own)⟩, by rw [hrdi1]; exact hI.segIn hr1 (s3_ranges X).1 (s3_ranges X).reads hs0.g hs0.empty, fun d q hq ↦ ?_, s3_room hI.room hc hw⟩
     rw [hrdx1] at hq
     exact (hR.stk d q (hI.frame q (hfs.2.2 q hq))).1
   · rintro σ2 h2 tb2 d2 rfl hq

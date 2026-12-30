@@ -40,9 +40,11 @@ theorem modelOk_entry {c : Ctx} {a : Start} {s : LS} (hm : s.mem = ⟨a.x0.1.1, 
     {hs hc : VecHdr} {es : Nat → BitVec 64 × Nat} {pcs : Nat} (hrun : RunAt d ra hs es hc pcs a.x0.2.1)
     (hown : ∀ k, segOwn a.x0.2.2.1 k = true → k < pageCells * c.n) :
     ModelOk c a s where
-  rel r h := by
+  rel := by
     have hx : xOf a s = a.x0 := by unfold xOf; rw [hm, hr, hk]
-    rwa [hx] at h
+    unfold Rel
+    rw [hx]
+    exact ⟨.refl _, fun _ h ↦ h⟩
   own := by rw [hm]
   mem := by rw [hm, hr]; exact MemOk.start hcache hg
   rows t := by rw [hm, hf.1]; exact Nat.zero_le _
