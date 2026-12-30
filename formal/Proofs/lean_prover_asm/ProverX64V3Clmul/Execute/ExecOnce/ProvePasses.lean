@@ -15,12 +15,13 @@ import ProverAsm.Heavy
 # One run of Prove on one path, with every pass of `segments::run` (x86-64)
 
 `prove_steps` names the first dispatch of `segments::run` only. **`prove_passes`** has every pass of its loop, in the order of the model's passes, between the call of `segments::run` at the seed and
-the return of the first call of `execute_once` (`CallsOn`, `HeadsOn`): each head of the loop; from it the launch, the join and `finish`'s entry of the pass's dispatch, or the next head with no
-dispatch; and the epilogue after the last pass, or after a dispatch whose segments or merge fail. The number of passes is finite, by the steps of the run. All that comes before and after is as in
-`prove_steps`.
+the return of the first call of `execute_once` (`CallsOn`, `HeadsOn`): each head of the loop; from it the pass's calls of `walk::<Mem>` in their order (to the first mark, then to iterations 1 to
+5); then the launch, the join and `finish`'s entry of the pass's dispatch, or the next head with no dispatch; and the epilogue after the last pass, or after a dispatch whose segments or merge fail.
+The number of passes is finite, by the steps of the run. All that comes before and after is as in `prove_steps`.
 
-**Not said.** That no such state came before the one that is named; the walks inside a pass, but the first, whose place against the pass's launch is open; the fills' contracts are at the runtime that
-owns the hole's unmapped bytes (`BuildInCuts`).
+**`prove_passes_stops`** has in `l` every state of the run, and says that no leg of the chain passes one of its own stops: a stop that is named is the first of its leg (`firstLeg`).
+
+**Not said.** That no earlier state was at the pc of a named one; the returns of a pass's walks; the fills' contracts are at the runtime that owns the hole's unmapped bytes (`BuildInCuts`).
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
@@ -37,8 +38,8 @@ open ProverAsm.Model.Orch (Callees)
 open ProverAsm.Model.Trace (Emit)
 open ProverAsm.Statement.TranscriptTier (Region)
 open NativeRustc.ElfWitness (Sizes FlatSec)
-open ProverX64V3Clmul.DispKit (Runs OnPath Can SetupStops SetupStopIn setupStops_abort)
-open ProverX64V3Clmul.Execute.SegRun.Top (HeadsOn)
+open ProverX64V3Clmul.DispKit (LegRead namedLeg firstLeg leg_first Runs OnPath Steps Can SetupStops SetupStopIn setupStops_abort)
+open ProverX64V3Clmul.Execute.SegRun.Top (HeadsOnOf HeadsOnOf.first)
 open ProverX64V3Clmul.Execute.SegRun.Top.Prep (JoinStop joinStop_ok allocAbort_ok)
 open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Shim (cpuProveLabel)
@@ -51,26 +52,37 @@ open ProverX64V3Clmul.Shim.StartK (StartSpecAlloc startWrites)
 
 /-- **From `cpu::prove`'s call at `m0`, the last of `D`, on the path `L`**, in this order: the first call of `execute_once` at `m`, the call `c` of `segments::run` at the seed,
 all passes of its loop up to its epilogue (`HeadsOn`), and `ReturnedOn`. -/
-def CallsOn [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S k ks ke : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
+def CallsOnOf [Host] (F : LegRead) (ws : Bool) (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S k ks ke : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
     {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState)
     (m0 : MachineData) (L D : List MachineState) : Prop :=
   ∃ (m : MachineData) (bl : List HeapBlock), D ++ [⟨m, Kraken.label! executeOnceLabel⟩] <+ L ∧ OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl true m ∧
     SeedOn b tb off S k ks ke x program σ0 true m L (D ++ [⟨m, Kraken.label! executeOnceLabel⟩]) ∧ ReturnOn Block b tb off S Hm program y es σ0 m0 true m L (D ++ [⟨m, Kraken.label! executeOnceLabel⟩]) ∧
-    ∃ q, D ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [q] <+ L ∧ (WayStop b tb off q ∨ ∃ c, RunCall b.rt tb off S ks x program m c ∧ q = ⟨c.m0, Host.addrOf c.k⟩ ∧
-      HeadsOn (WayStop b tb off) off (fun D ↦ ReturnedOn Block b tb off cd S k ke Hm x Rp program y es bl0 σ0 m0 m L D) L c (D ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [q]))
+    ∃ q, F L (WayStop b tb off) (D ++ [⟨m, Kraken.label! executeOnceLabel⟩]) q ∧ (WayStop b tb off q ∨ ∃ c, RunCall b.rt tb off S ks x program m c ∧ q = ⟨c.m0, Host.addrOf c.k⟩ ∧
+      HeadsOnOf F ws (WayStop b tb off) off (fun D ↦ ReturnedOnOf F Block b tb off cd S k ke Hm x Rp program y es bl0 σ0 m0 m L D) L c (D ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [q]))
+
+/-- **`CallsOnOf` where each state is only named on the path**, and of the walks of a pass only the first. -/
+def CallsOn [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S k ks ke : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
+    {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState)
+    (m0 : MachineData) (L D : List MachineState) : Prop :=
+  CallsOnOf namedLeg false Block b tb off cd S k ks ke Hm x Rp program y es bl0 σ0 m0 L D
 
 /-- **From Prove's entry `b`, the last of `D`, on the path `L`**, for the statement's execution `ex` on the input and its replay `Rp`: `start`'s return, or one of its stops `Sp`; then `cpu::prove`'s
 call at `m0` on the `program` that `start` made, or Prove's return with an error of the input (`ReturnK`). There: what the call has (`AtProve`, `PublishStart`), the executor's
 image (`ExecLoaded`), `TABLES` built, the caller's blocks (`EntryBlocks`), and the program's serial run `y`, `es`. From it, for this one program and this one run, `CallsOn`. -/
-def ProvePasses [Host] {Block : Type} (Sp : MachineState → Prop) (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S k ks ke : Nat)
+def ProvePassesOf [Host] (F : LegRead) (ws : Bool) {Block : Type} (Sp : MachineState → Prop) (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S k ks ke : Nat)
     (H : BitVec 64 → Prop) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (L D : List MachineState) : Prop :=
-  ∃ r, D ++ [r] <+ L ∧ (Sp r ∨ StartReturned shimRepr b tb x r ∧
+  ∃ r, F L Sp D r ∧ (Sp r ∨ StartReturned shimRepr b tb x r ∧
     ∃ q, D ++ [r] ++ [q] <+ L ∧ (ReturnK C₀ b tb x q ∨ ∃ (m0 : MachineData) (σ0 : RtState) (program : ProverAsm.Model.Shim.Program) (bl0 : List HeapBlock)
         (m1 : ProverAsm.Model.Execute.Mem GPow) (y : WalkState GPow) (es : List Emit),
       q = ⟨m0, Kraken.label! cpuProveLabel⟩ ∧ AtProve b tb cell off Hm x σ0 program bl0 m0 ∧ PublishStart b.rt tb off b.S x program bl0 x.rho σ0 (Hm m0.dmem) m0 ∧
       ExecLoaded (fun p ↦ callMine b.S m0 p ∨ HeldMem σ0 (Hm m0.dmem) p) σ0 m0 tb off ∧ TablesBuilt m0.dmem ∧
       EntryBlocks b H (Hm m0.dmem) σ0 m0 ∧ SerialRun x program m1 y es ∧
-      CallsOn Block b tb off cd S k ks ke Hm x Rp program y es bl0 σ0 m0 L (D ++ [r] ++ [q])))
+      CallsOnOf F ws Block b tb off cd S k ks ke Hm x Rp program y es bl0 σ0 m0 L (D ++ [r] ++ [q])))
+
+/-- **`ProvePassesOf` where each state is only named on the path**, and of the walks of a pass only the first. -/
+def ProvePasses [Host] {Block : Type} (Sp : MachineState → Prop) (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S k ks ke : Nat)
+    (H : BitVec 64 → Prop) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (L D : List MachineState) : Prop :=
+  ProvePassesOf namedLeg false Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D
 
 end
 
@@ -80,8 +92,21 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)}
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog}
 
-/-- **`prove_steps_of`, with every pass of `segments::run`** (`CallsOn`). The premises are those of `prove_steps_of`. -/
-theorem prove_passes_of {Sp : MachineState → Prop}
+theorem CallsOnOf.first {ws : Bool} {Hm : DataMem → BitVec 64 → Prop} {Rp : ReplayFacts x.prog x.input ex} {program : ProverAsm.Model.Shim.Program} {y : WalkState GPow} {es : List Emit} {bl0 : List HeapBlock}
+    {σ0 : RtState} {m0 : MachineData} {L D : List MachineState} (h : CallsOnOf namedLeg ws Block b tb off cd S k ks ke Hm x Rp program y es bl0 σ0 m0 L D) :
+    CallsOnOf firstLeg ws Block b tb off cd S k ks ke Hm x Rp program y es bl0 σ0 m0 L D := by
+  obtain ⟨m, bl, a1, a2, a3, a4, h⟩ := h
+  exact ⟨m, bl, a1, a2, a3, a4, leg_first h fun _ ⟨c, h1, h2, h⟩ ↦ ⟨c, h1, h2, HeadsOnOf.first (fun _ ↦ ReturnedOn.first) h⟩⟩
+
+/-- **The chain of `ProvePassesOf`, each leg up to its first stop** (`firstLeg`): where a stop may stand in the place of the next state, no state of the leg before the one that is named is in the set of
+these stops. So a stop that is named is the first of its leg, and a leg that goes on met none. `SeedOn`, `ReturnOn` and `BuildOn`, which stand beside the chain, stay as they are. -/
+theorem ProvePassesOf.first {ws : Bool} {Sp : MachineState → Prop} {H : BitVec 64 → Prop} {Hm : DataMem → BitVec 64 → Prop} {Rp : ReplayFacts x.prog x.input ex} {L D : List MachineState}
+    (h : ProvePassesOf namedLeg ws Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D) : ProvePassesOf firstLeg ws Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D :=
+  leg_first h fun _ ⟨h1, q, hq, h⟩ ↦ ⟨h1, q, hq, h.imp_right fun ⟨m0, σ0, program, bl0, m1, y, es, a1, a2, a3, a4, a5, a6, a7, h⟩ ↦
+    ⟨m0, σ0, program, bl0, m1, y, es, a1, a2, a3, a4, a5, a6, a7, CallsOnOf.first h⟩⟩
+
+/-- **`prove_steps_of`, with every pass of `segments::run`** (`CallsOn`), as a fact of each path from Prove's entry. `ws`: with all calls of `walk::<Mem>` of each pass. The premises are those of `prove_steps_of`. -/
+theorem prove_passes_can {ws : Bool} {Sp : MachineState → Prop}
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -97,8 +122,7 @@ theorem prove_passes_of {Sp : MachineState → Prop}
     (hstart : StartEnds Sp shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ l, OnPath ⟨b.m0, Host.addrOf b.k⟩ l st ∧
-      ProvePasses Sp C₀ b tb cell off cd S k ks ke (sharedMem tb M t) (callMem tb M t) x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) [⟨b.m0, Host.addrOf b.k⟩]) ⟨b.m0, Host.addrOf b.k⟩ := by
+    Can ⟨b.m0, Host.addrOf b.k⟩ [] ⟨b.m0, Host.addrOf b.k⟩ (fun L ↦ ProvePassesOf namedLeg ws Sp C₀ b tb cell off cd S k ks ke (sharedMem tb M t) (callMem tb M t) x Rp L [⟨b.m0, Host.addrOf b.k⟩]) := by
   have K := runCode hl hm hcd
   obtain ⟨_, hcp⟩ := K.cpuProve
   obtain ⟨_, hcw⟩ := K.executeWith
@@ -113,8 +137,8 @@ theorem prove_passes_of {Sp : MachineState → Prop}
   obtain ⟨kh, hkh⟩ := isa_placed hl 19 rfl
   have hdrop := fun PR ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) PR hkd hkh B.df hlib0.2.2.2.2.2.2.2.2.1 (by omega)
   obtain rfl := I.cellEq
-  refine Can.path (P := fun L ↦ ProvePasses Sp C₀ b tb (tb + addrOf workerIdDtpoffLabel) off cd S k ks ke (sharedMem tb M t) (callMem tb M t) x Rp L [⟨b.m0, Host.addrOf b.k⟩]) (.next (entry_started I.hyp I.image hp hstart L.path I.hole I.ready.random I.live fun q hq hx ↦
-    I.apart q (.inl (.inl (.inl (I.ready.tablesMem q hq)))) (.inr (.inl hx))) fun r hr _ _ ↦ ?_)
+  refine .next (entry_started I.hyp I.image hp hstart L.path I.hole I.ready.random I.live fun q hq hx ↦
+    I.apart q (.inl (.inl (.inl (I.ready.tablesMem q hq)))) (.inr (.inl hx))) fun r hr _ _ ↦ ?_
   rcases hr with hr | hr
   swap
   · exact .pure fun _ hL ↦ ⟨r, hL, .inl hr⟩
@@ -142,7 +166,7 @@ theorem prove_passes_of {Sp : MachineState → Prop}
   have gone : ∀ {st : MachineState}, G st → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st → WayStop b tb off st := fun h hr ↦ h.resolve_right fun hn ↦ hn hr
   -- the return of the first call, and after it `prove_execution`'s entry
   have hso := publish_through_second hcp hcw hs a3' a4.2 (e := serialExec (Block := Block) program y es) (ks := ⟨y.2.2.toList⟩) (So := S + segRunFrame + frameSize) hlib.1 (by omega) (by omega)
-  refine Can.mono (P := fun L ↦ CallsOn Block b tb off cd S k ks ke (callMem tb M t) x Rp program y es bl0 σ0 m0 L ([⟨b.m0, Host.addrOf b.k⟩] ++ [r] ++ [⟨m0, Kraken.label! cpuProveLabel⟩])) ?_
+  refine Can.mono (P := fun L ↦ CallsOnOf namedLeg ws Block b tb off cd S k ks ke (callMem tb M t) x Rp program y es bl0 σ0 m0 L ([(⟨b.m0, Host.addrOf b.k⟩ : MachineState)] ++ [r] ++ [(⟨m0, Kraken.label! cpuProveLabel⟩ : MachineState)])) ?_
     fun _ hL h ↦ ⟨r, (List.sublist_append_left _ _).trans hL, .inr ⟨hr, _, hL, .inr ⟨m0, σ0, program, bl0, m1, y, es, rfl, hA, hs, hld, a4.2, a9, hser, h⟩⟩⟩
   refine .next hso fun st' ⟨w, hw, hc, _, hgo⟩ _ r2 ↦ ?_
   obtain ⟨m, pc⟩ := st'
@@ -209,7 +233,7 @@ theorem prove_passes_of {Sp : MachineState → Prop}
     refine Can.mono ?_ fun _ hL h ↦ ⟨e, hL, .inr ⟨he, h⟩⟩
     refine .next (w5 e he.1 he.2.1 he.2.2) fun r2 hr2 _ _ ↦ ?_
     exact (enter (g3 r2 hr2.1 hr2.2.1 hr2.2.2)).mono fun _ hL h ↦ ⟨r2, hL, hr2, h⟩
-  have way := once_passes (Block := Block) (Stp := G) (Sp := WayStop b tb off) (b0 := ⟨b.m0, Host.addrOf b.k⟩) (Cs := AllocAbort) (ks := ks) (S := S) (Sc := Sc) (rt := b.rt) (Sl := b.rt.budget) hpl hkm c1 c2' c3 hks hs hld a1 hv hser B.contracts B.df
+  have way := once_passes (ws := ws) (Block := Block) (Stp := G) (Sp := WayStop b tb off) (b0 := ⟨b.m0, Host.addrOf b.k⟩) (Cs := AllocAbort) (ks := ks) (S := S) (Sc := Sc) (rt := b.rt) (Sl := b.rt.budget) hpl hkm c1 c2' c3 hks hs hld a1 hv hser B.contracts B.df
     key h1 h2 h3 (fun _ h ↦ .inl (.inl (.inl h.1))) (fun _ h ↦ h) allocAbort_ok hset (fun _ h hr ↦ gone h hr) (fun _ h ↦ .inl (.inl h)) p1
   refine .next way fun q hq k0 k1 ↦ ?_
   rcases hq with hq | ⟨c, hcall, hqe, hthr⟩
@@ -217,6 +241,37 @@ theorem prove_passes_of {Sp : MachineState → Prop}
   replace hcall : RunCall b.rt tb off S ks x program m c := hcall
   refine Can.mono ?_ fun _ hL h ↦ ⟨q, hL, .inr ⟨c, hcall, hqe, h⟩⟩
   exact hthr (fun L D ↦ ReturnedOn Block b tb off cd S k ke (callMem tb M t) x Rp program y es bl0 σ0 m0 m L D) _ fun _ _ h ↦ back h
+
+/-- **`prove_steps_of`, with every pass of `segments::run`** (`CallsOn`). The premises are those of `prove_steps_of`. -/
+theorem prove_passes_of {Sp : MachineState → Prop}
+    (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
+    (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
+    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x)
+    (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    (hstart : StartEnds Sp shimRepr b tb x R)
+    (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
+    Eventually (step1 Host.exe) (fun st ↦ ∃ l, OnPath ⟨b.m0, Host.addrOf b.k⟩ l st ∧
+      ProvePasses Sp C₀ b tb cell off cd S k ks ke (sharedMem tb M t) (callMem tb M t) x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) [⟨b.m0, Host.addrOf b.k⟩]) ⟨b.m0, Host.addrOf b.k⟩ :=
+  (prove_passes_can hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts).path
+
+/-- **`prove_passes_of` with all states of the run, each leg up to its first stop.** `l` has every state of the run up to `st` (`Steps`). Where a stop may stand in the place of the next
+state, the run met none of these stops between the chain so far and the state that is named (`firstLeg`). Each pass has all its calls of `walk::<Mem>` in their order, before its launch. -/
+theorem prove_passes_stops {Sp : MachineState → Prop}
+    (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
+    (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
+    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x)
+    (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    (hstart : StartEnds Sp shimRepr b tb x R)
+    (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
+    Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
+      ProvePassesOf firstLeg true Sp C₀ b tb cell off cd S k ks ke (sharedMem tb M t) (callMem tb M t) x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) [⟨b.m0, Host.addrOf b.k⟩]) ⟨b.m0, Host.addrOf b.k⟩ :=
+  (prove_passes_can hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts).steps.mono fun _ ⟨l, h1, h2⟩ ↦ ⟨l, h1, ProvePassesOf.first h2⟩
 
 /-- **One run of Prove, pass by pass.** `prove_passes_of` with `start`'s contract in the form that is proved, whose only stop is a failed allocation (`StartSpecAlloc`). -/
 theorem prove_passes
@@ -261,6 +316,7 @@ theorem prove_passes_first
 end
 
 #guard_axioms prove_passes_of
+#guard_axioms prove_passes_stops
 #guard_axioms prove_passes
 #guard_axioms prove_passes_first
 

@@ -42,7 +42,7 @@ open ProverAsm.Contract.Prove.PlacedCode (RunCode)
 open ProverAsm.Model.End (HeapBlock)
 open ProverAsm.Model.End.Repr (shimRepr)
 open ProverX64V3Clmul.Shim.ProveExec (hF At69 LayoutPre headRepr_run prove_head)
-open ProverX64V3Clmul.DispKit (Runs Can)
+open ProverX64V3Clmul.DispKit (Runs Can LegRead namedLeg firstLeg first_or leg_first)
 open NativeRustc.ElfWitness (Sizes FlatSec)
 open ProverAsm.Layout.X64.Build.S4 (WarmCall ColdCall WarmDone ColdDone)
 open ProverX64V3Clmul.Runtime (holeRt)
@@ -52,26 +52,36 @@ open scoped List
 
 /-- **At the end `e` of the build (2656)**, the last of `C`, for the cut `w` at 1856: what the process keeps (`RetainedCut`), and after it the end `f` of the trace's drop (2658), or a failed
 allocation. -/
+def KeptOnOf [Host] (F : LegRead) (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input) (pi : BitVec 64) (hold : List (BitVec 64 × Nat))
+    (a : BuildArgs) (m : MachineData) (w e : MachineState) (L C : List MachineState) : Prop :=
+  RetainedCut rt S k σ M tb tlsOff x pi hold a m w.data e ∧ ∃ f, F L AllocationStop C f ∧ (AllocationStop f ∨ DropDone rt S k σ M tb tlsOff x pi hold a m w.data e f)
+
+/-- **`KeptOnOf` where each state is only named on the path.** -/
 def KeptOn [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input) (pi : BitVec 64) (hold : List (BitVec 64 × Nat))
     (a : BuildArgs) (m : MachineData) (w e : MachineState) (L C : List MachineState) : Prop :=
-  RetainedCut rt S k σ M tb tlsOff x pi hold a m w.data e ∧ ∃ f, C ++ [f] <+ L ∧ (AllocationStop f ∨ DropDone rt S k σ M tb tlsOff x pi hold a m w.data e f)
+  KeptOnOf namedLeg rt S k σ M tb tlsOff x pi hold a m w e L C
 
 /-- **The build from its start `m` at 118, the last of `D`, on the path `L`, in one chain** (`CutsFills`): the window (1856), the lanes' join (2009), the call and the return of each of the six fills,
 the end of the build (2656) and that of the trace's drop (2658). With a pool at 118, or with one thread: each fill with a pool. With no pool and two threads or more: each with no pool or with
 the one that this run set up before. The fills' contracts are at the runtime that also owns the hole's unmapped bytes. The first stop ends the chain. -/
-def BuildInCuts [Host] (rt : Runtime) (S Si k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
+def BuildInCutsOf [Host] (F : LegRead) (rt : Runtime) (S Si k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
     (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) (L D : List MachineState) : Prop :=
   let rt' := holeRt rt m.dmem
   let Win := fun d : MachineData ↦ ∃ σw, WindowAt rt S σ σw tb tlsOff a m d
   let Ks := fun d d' : MachineData ↦ ProverAsm.Statement.Commit.KsAt d'.dmem (stateBase d) (keccakInputsOf a.blocks (shape a).n).toList
-  CutsFills (BuildStop rt k tb tlsOff m) k Win Ks (WarmCall FailStop rt' (S - 8) (tb + addrOf workerIdDtpoffLabel) tb tlsOff (k + 2113) a)
-    (WarmDone rt' (S - 8) (tb + addrOf workerIdDtpoffLabel) tb tlsOff (k + 2113) a) FailStop (KeptOn rt S k σ M tb tlsOff x pi hold a m) L D ∨
+  CutsFillsOf F (BuildStop rt k tb tlsOff m) k Win Ks (WarmCall FailStop rt' (S - 8) (tb + addrOf workerIdDtpoffLabel) tb tlsOff (k + 2113) a)
+    (WarmDone rt' (S - 8) (tb + addrOf workerIdDtpoffLabel) tb tlsOff (k + 2113) a) FailStop (KeptOnOf F rt S k σ M tb tlsOff x pi hold a m) L D ∨
   (PoolUninit m.dmem ∧ ∃ n, 2 ≤ n ∧ TopologyAt n m.dmem ∧
     let Stp := ColdEndStop rt' Si tb tlsOff ⟨m, Host.addrOf (k + 118)⟩
-    CutsFills (BuildStop rt k tb tlsOff m) k Win Ks
+    CutsFillsOf F (BuildStop rt k tb tlsOff m) k Win Ks
       (fun t s ↦ ColdCall Stp rt' (S - 8) Si (tb + addrOf workerIdDtpoffLabel) tb tlsOff (k + 2113) a t n s ∨ WarmCall Stp rt' (S - 8) (tb + addrOf workerIdDtpoffLabel) tb tlsOff (k + 2113) a t s)
       (fun t s r ↦ ColdDone rt' (S - 8) Si (tb + addrOf workerIdDtpoffLabel) tb tlsOff (k + 2113) a t n s r ∨ WarmDone rt' (S - 8) (tb + addrOf workerIdDtpoffLabel) tb tlsOff (k + 2113) a t s r)
-      Stp (KeptOn rt S k σ M tb tlsOff x pi hold a m) L D)
+      Stp (KeptOnOf F rt S k σ M tb tlsOff x pi hold a m) L D)
+
+/-- **`BuildInCutsOf` where each state is only named on the path.** -/
+def BuildInCuts [Host] (rt : Runtime) (S Si k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
+    (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) (L D : List MachineState) : Prop :=
+  BuildInCutsOf namedLeg rt S Si k σ M tb tlsOff x pi hold a m L D
 
 /-- **`BuildInCuts` with the pool's part of the run at its state at 2656.** With a pool at 118, or with one thread: that pool, and at 2656 the runtime after one `DispatchRt` from it
 (`ProgressCut`). With no pool and two threads or more: `BuildInCuts`, whose `RetainedCut` has the pool that this run set up (`RetainedCut.pool`). -/
@@ -90,19 +100,26 @@ def BuildInPool [Host] (rt : Runtime) (S Si k : Nat) (σ : RtState) (M : BitVec 
 Then the build's start at 118, with its facts, the ready state with the memory `M` that the process keeps (`ReadyFrom`, `BuildFrom`), the blocks `Bs` as at `cpu::prove`'s
 call (`BlocksFrom`), `BuildOn` and `BuildInCuts`; or the error exit at 112
 (`FrontErr`), or a stop inside `layout_of`. `Z`, `σ0`, `m0`: `cpu::prove`'s call. -/
-def ExecutionIn [Host] {Block : Type} (Bs : HeapBlock → Prop) (cold : Option Nat) (C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block)) (Z : BitVec 64 → Prop) (σ0 : RtState)
+def ExecutionInOf [Host] (F : LegRead) {Block : Type} (Bs : HeapBlock → Prop) (cold : Option Nat) (C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block)) (Z : BitVec 64 → Prop) (σ0 : RtState)
     (m0 : MachineData) (rt : Runtime) (S Si k : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
     (program : ProverAsm.Model.Shim.Program) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks)
     (bl ebl kbl : List HeapBlock) (ρ : Nat) {κ : Nat} (img : MemoryImage κ) (steps : Array Step) (mx : MachineData) (L D : List MachineState) : Prop :=
   ∃ s, D ++ [s] <+ L ∧ (FrontErr (warmHold σ tb T pool wp sc mx.dmem) C rt S k σ x program e ks ebl kbl ρ mx s ∨
-    ∃ d, s = ⟨d, Host.addrOf (k + 69)⟩ ∧ At69 mx d ∧ ∃ s', D ++ [s] ++ [s'] <+ L ∧
+    ∃ d, s = ⟨d, Host.addrOf (k + 69)⟩ ∧ At69 mx d ∧ ∃ s', F L (LayoutStopIn rt S k d) (D ++ [s]) s' ∧
       (FrontErr (warmHold σ tb T pool wp sc mx.dmem) C rt S k σ x program e ks ebl kbl ρ mx s' ∨ LayoutStopIn rt S k d s' ∨
         ∃ (m1 : MachineData) (σ1 : RtState) (a : BuildArgs), s' = ⟨m1, Host.addrOf (k + 118)⟩ ∧
           At118At cold rt (warmHold σ tb T pool wp sc mx.dmem) mx (S + 8) σ T pool wp cell tb sc mx d σ1 m1 ∧
           Entry rt (S + 8) σ1 tb tlsOff x (reg mx .r8) img steps (bl ++ gPowBlocks m1.dmem) a m1 ∧ BuildRest (S + 8) σ1 tb tlsOff a m1 ∧ ProgramPowersAt σ1 m1.dmem ∧
           ∃ M t, ReadyFrom Z σ0 m0 σ1 tb tlsOff M m1 ∧ BuildFrom Z σ0 m0 (S + 8) σ1 tb M t a m1 ∧ BlocksFrom Bs m0 σ1 M a m1 ∧
             BuildOn rt (S + 8) Si k σ1 M tb tlsOff x (reg mx .r8) (bl ++ gPowBlocks m1.dmem) a m1 L (D ++ [s] ++ [s']) ∧
-            BuildInCuts rt (S + 8) Si k σ1 M tb tlsOff x (reg mx .r8) (bl ++ gPowBlocks m1.dmem) a m1 L (D ++ [s] ++ [s'])))
+            BuildInCutsOf F rt (S + 8) Si k σ1 M tb tlsOff x (reg mx .r8) (bl ++ gPowBlocks m1.dmem) a m1 L (D ++ [s] ++ [s'])))
+
+/-- **`ExecutionInOf` where each state is only named on the path.** -/
+def ExecutionIn [Host] {Block : Type} (Bs : HeapBlock → Prop) (cold : Option Nat) (C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block)) (Z : BitVec 64 → Prop) (σ0 : RtState)
+    (m0 : MachineData) (rt : Runtime) (S Si k : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
+    (program : ProverAsm.Model.Shim.Program) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks)
+    (bl ebl kbl : List HeapBlock) (ρ : Nat) {κ : Nat} (img : MemoryImage κ) (steps : Array Step) (mx : MachineData) (L D : List MachineState) : Prop :=
+  ExecutionInOf namedLeg Bs cold C Z σ0 m0 rt S Si k σ T pool wp cell tb sc tlsOff x program e ks bl ebl kbl ρ img steps mx L D
 
 end
 
@@ -119,6 +136,13 @@ theorem KeptOn.anti {w e : MachineState} {L C D : List MachineState} (hd : D <+ 
     KeptOn rt S k σ M tb tlsOff x pi hold a m w e L D := by
   obtain ⟨h1, f, h2, h3⟩ := h
   exact ⟨h1, f, (hd.append (.refl _)).trans h2, h3⟩
+
+theorem KeptOn.first {w e : MachineState} {L C : List MachineState} (h : KeptOn rt S k σ M tb tlsOff x pi hold a m w e L C) :
+    KeptOnOf firstLeg rt S k σ M tb tlsOff x pi hold a m w e L C := ⟨h.1, leg_first h.2 fun _ h ↦ h⟩
+
+/-- **The build's chain with each leg up to its first stop.** -/
+theorem BuildInCuts.first {L D : List MachineState} (h : BuildInCuts rt S Si k σ M tb tlsOff x pi hold a m L D) : BuildInCutsOf firstLeg rt S Si k σ M tb tlsOff x pi hold a m L D :=
+  h.imp (CutsFills.first fun _ _ _ ↦ KeptOn.first) fun ⟨h1, n, h2, h3, h⟩ ↦ ⟨h1, n, h2, h3, CutsFills.first (fun _ _ _ ↦ KeptOn.first) h⟩
 
 /-- `KeptOn` from `RetainedCut`: its last clause is the run to 2658. -/
 theorem kept_on {w e : MachineState} (h : RetainedCut rt S k σ M tb tlsOff x pi hold a m w.data e) :
@@ -367,10 +391,24 @@ theorem execution_inCuts {Bs : HeapBlock → Prop} (K : RunCode cd) (L : BuildRu
   · exact .pure fun _ hL ↦ ⟨_, (List.sublist_append_left _ _).trans hL, .inr ⟨d, rfl, hA, s', hL, .inl (.inr ⟨hpc, d, hA, he2⟩)⟩⟩
   · exact .pure fun _ hL ↦ ⟨_, (List.sublist_append_left _ _).trans hL, .inr ⟨d, rfl, hA, s', hL, .inr (.inl hs')⟩⟩
 
+/-- **`prove_execution`'s chain with each leg up to its first stop.** `BuildOn` in it stays as it is. -/
+theorem ExecutionIn.first {Bs : HeapBlock → Prop} {cold : Option Nat} {Z : BitVec 64 → Prop} {σ0 σ : RtState} {m0 mx : MachineData} {rt : Runtime} {S Si k T : Nat} {pool wp : BitVec 64} {sc : Scratches}
+    {program : ProverAsm.Model.Shim.Program} {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks} {bl ebl kbl : List HeapBlock}
+    {ρ κ : Nat} {img : MemoryImage κ} {steps : Array Step} {L D : List MachineState}
+    (h : ExecutionIn Bs cold C Z σ0 m0 rt S Si k σ T pool wp cell tb sc off x program e ks bl ebl kbl ρ img steps mx L D) :
+    ExecutionInOf firstLeg Bs cold C Z σ0 m0 rt S Si k σ T pool wp cell tb sc off x program e ks bl ebl kbl ρ img steps mx L D := by
+  obtain ⟨s, hs, h | ⟨d, h1, h2, s', hs', h⟩⟩ := h
+  · exact ⟨s, hs, .inl h⟩
+  refine ⟨s, hs, .inr ⟨d, h1, h2, ?_⟩⟩
+  rcases first_or (Stop := LayoutStopIn rt S k d) hs' with ⟨q, h3, h4⟩ | h3
+  · exact ⟨q, h3, .inr (.inl h4)⟩
+  exact ⟨s', h3, h.imp_right (.imp_right fun ⟨m1, σ1, a, a1, a2, a3, a4, a5, M, t, a6, a7, a8, a9, h⟩ ↦ ⟨m1, σ1, a, a1, a2, a3, a4, a5, M, t, a6, a7, a8, a9, BuildInCuts.first h⟩)⟩
+
 end
 
 #guard_axioms build_inPool
 #guard_axioms build_inCuts
 #guard_axioms execution_inCuts
+#guard_axioms ExecutionIn.first
 
 end ProverAsm.Contract.Prove.Handoff
