@@ -102,8 +102,8 @@ MODEL = "formal/Proofs/lean_prover_asm/ProverAsm/Model"
 
 class ProverAsmTargetsTests(unittest.TestCase):
     def test_a_model_change_builds_its_library(self):
-        self.assertEqual(targets(f"{MODEL}/Keccak/Lanes.lean"), ["ProverAsmModelKeccak"])
-        self.assertEqual(targets(f"{MODEL}/Ntt/Twiddles.lean", f"{MODEL}/Keccak/Check.lean", "README.md",
+        self.assertEqual(targets(f"{MODEL}/Keccak/Check.lean"), ["ProverAsmModelKeccak"])
+        self.assertEqual(targets(f"{MODEL}/Ntt/Check.lean", f"{MODEL}/Keccak/Check.lean", "README.md",
                                  "formal/Proofs/lean_prover_asm/README.md"),
                          ["ProverAsmModelKeccak", "ProverAsmModelNtt"])
 
@@ -115,13 +115,17 @@ class ProverAsmTargetsTests(unittest.TestCase):
                      "formal/Proofs/lean_prover_asm/ProverAsm/Transcript/X64.lean",
                      "formal/Proofs/lean_prover_asm/scripts/transcript_kat.txt",
                      f"{MODEL}/Keccak.lean",
+                     # models that a proof of the machine code imports
+                     f"{MODEL}/Keccak/Lanes.lean",
+                     f"{MODEL}/Ntt/Twiddles.lean",
                      "formal/Bridge/ProverAsm/Statement/Transcript/X64.lean",
                      "formal/Spec/Prover/Ntt.lean",
                      "formal/Proofs/common/Common/FieldLaws.lean",
                      "formal/tools/escape-scan.py",
                      ".github/workflows/prover-asm-proofs.yml",
                      "newdir/file"):
-            self.assertIsNone(targets(f"{MODEL}/Keccak/Lanes.lean", path), path)
+            self.assertIsNone(targets(path), path)
+            self.assertIsNone(targets(f"{MODEL}/Keccak/Check.lean", path), path)
         self.assertIsNone(targets())
         self.assertIsNone(affected.prover_asm_targets(None, DEPENDENTS, ROOT))
 
