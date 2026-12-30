@@ -104,7 +104,7 @@ theorem Call.midWords {B : Cut2} (hBr : B.rs = gaRs) (hBw : ∀ w ∈ mdW, w ∈
   have hr9 : reg c.m0 .r9 = c.a.sink.data := by
     obtain ⟨-, -, -, -, -, -, -, -, -, -, _, _, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, h, -⟩ := hp.pre
     exact h
-  obtain ⟨_, -, -, -, hrdx, -⟩ := hp.argRegions
+  obtain ⟨_, _, -, -, -, hrdx, -⟩ := hp.argRegions
   have W : ∀ {o : Nat} {v : Sym} {x : BitVec 64}, (⟨0, o, 8, v⟩ : Write) ∈ mdW → v.eval (B.envAt k g s.data) = x →
       WordAt s.data.dmem (c.fr o) 8 x.toNat := fun {o v x} hw hx =>
     ProverAsm.Bus.X64.wordAt_of_usizeAt (ProverAsm.Bus.X64.usizeAt_of_bytes fun i hi => by

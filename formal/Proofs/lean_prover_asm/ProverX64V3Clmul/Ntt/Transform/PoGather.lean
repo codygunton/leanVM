@@ -138,21 +138,20 @@ theorem Pre.window_apart (hp : Pre c) (hN : NttAt c.m0.dmem (reg c.m0 .rsi) ev t
         (c.a.src, 32) :: ((c.a.msgPtr, 8 * c.a.msg.length) :: (nttRegions (reg c.m0 .rsi) ev tb c.a.N ++
           tableRegions transformTables)) := by
     simp only [TransformArgs.regions, List.cons_append, List.nil_append]
-  obtain ⟨hall, hpw⟩ := hR
-  rw [hl] at hall hpw
-  obtain ⟨-, hpw1⟩ := List.pairwise_cons.mp hpw
-  obtain ⟨p1, hpw2⟩ := List.pairwise_cons.mp hpw1
-  obtain ⟨p2, -⟩ := List.pairwise_cons.mp hpw2
+  have nw : ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables, NoWrap r.1 r.2 :=
+    fun _ h => (hR.entry h).1.1
+  rw [hl] at nw
+  obtain ⟨pb, p2⟩ := window_split hR
   have mw : (c.a.w, 8 * (c.a.windowRows * c.a.numNtts)) ∈ (reg c.m0 .rdi, 48) :: (c.a.win, windowBytes) ::
       (c.a.w, 8 * (c.a.windowRows * c.a.numNtts)) :: (c.a.src, 32) :: ((c.a.msgPtr, 8 * c.a.msg.length) ::
         (nttRegions (reg c.m0 .rsi) ev tb c.a.N ++ tableRegions transformTables)) :=
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
   intro hin
   rcases hr with rfl | hr
-  · exact Fragment.not_apart (hall _ (List.mem_cons_of_mem _ List.mem_cons_self)).1.1 (hall _ mw).1.1 hin hq
-      (p1 _ List.mem_cons_self)
-  · exact Fragment.not_apart (hall _ mw).1.1 (hall r (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
-      (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr))))).1.1 hq hin (p2 r (List.mem_cons_of_mem _ hr))
+  · exact Fragment.not_apart (nw _ (List.mem_cons_of_mem _ List.mem_cons_self)) (nw _ mw) hin hq
+      (pb (c.a.win, windowBytes) (List.mem_cons_of_mem _ List.mem_cons_self))
+  · exact Fragment.not_apart (nw _ mw) (nw r (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+      (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr))))) hq hin (p2 r (List.mem_cons_of_mem _ hr))
 
 /-! ## The job's bytes at `drain`'s entry -/
 

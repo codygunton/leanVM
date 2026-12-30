@@ -6,7 +6,7 @@ public import ProverAsm.Contract.Commit.Merkle
 public import ProverAsm.Runtime.Fragment
 public import ProverAsm.Runtime.LibcWitness.Common
 public import ProverAsm.Runtime.DispatchRt
-public import ProverAsm.Commit.X64.RegionsRo
+public import ProverAsm.Commit.X64.CommitRegions
 public import Elf.X64.Sym.Cfg.RtKeep
 import Elf.X64.Sym.Cfg.RtPost
 
@@ -394,6 +394,11 @@ abbrev roK : List (BitVec 64 × Nat) :=
     ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
     [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]
 
+/-- The read-only data `CommitPre` keeps pairwise apart: the vtables and the round constants. -/
+abbrev roW : List (BitVec 64 × Nat) :=
+  ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
+    [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]
+
 /-- `roK` is part of `CommitPre`'s regions. -/
 theorem roK_rs {m0 : MachineData} {msg : List K} {r : BitVec 64 × Nat} (hr : r ∈ roK) :
     r ∈ (proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
@@ -403,20 +408,6 @@ theorem roK_rs {m0 : MachineData} {msg : List K} {r : BitVec 64 × Nat} (hr : r 
   simp only [roK, List.mem_append] at hr ⊢
   tauto
 
-omit [Kraken.Labels] in
-/-- In a pairwise list `(a :: res) ++ tb ++ vt ++ rc`, a member of `res` and one of `tb ++ vt ++ rc` are related. -/
-theorem pairwise_res {α : Type} {R : α → α → Prop} {a : α} {res tb vt rc : List α}
-    (h : (a :: res ++ tb ++ vt ++ rc).Pairwise R) {q r : α} (hq : q ∈ res) (hr : r ∈ tb ++ vt ++ rc) : R q r := by
-  obtain ⟨hX, -, hXr⟩ := List.pairwise_append.mp h
-  obtain ⟨hY, -, hYv⟩ := List.pairwise_append.mp hX
-  obtain ⟨-, -, hZt⟩ := List.pairwise_append.mp hY
-  have hqZ : q ∈ a :: res := List.mem_cons_of_mem _ hq
-  rcases List.mem_append.mp hr with hr | hr
-  · rcases List.mem_append.mp hr with hr | hr
-    · exact hZt q hqZ r hr
-    · exact hYv q (List.mem_append_left _ hqZ) r hr
-  · exact hXr q (List.mem_append_left _ (List.mem_append_left _ hqZ)) r hr
-
 /-- **The fragment writes none of its arguments' read-only bytes**: the message, the tables, the vtables and the
 round constants hold no byte it may write of the frame. -/
 theorem slotW_not {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
@@ -424,7 +415,7 @@ theorem slotW_not {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp ce
     (hS : 8 ≤ S) {r : BitVec 64 × Nat}
     (hr : r = (proveCommitLoc.msg m0, 8 * msg.length) ∨ r ∈ roK)
     {a : BitVec 64} (ha : InRange r.1 r.2 a) : ¬ SlotW m0 a := by
-  obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, hpw⟩, -, -, hapF, -⟩ := h
+  obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hapF, -⟩ := id h
   have hrs : r ∈ (proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
       ProverAsm.Statement.tableRegions commitTables ++
       ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
@@ -432,7 +423,7 @@ theorem slotW_not {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp ce
     rcases hr with rfl | hr
     · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self))
     · exact roK_rs hr
-  have hoff := (hreg r hrs).1
+  have hoff := (h.regionEntry hrs).1
   rintro (hb | hin)
   · -- the callees' return slot is on the stack
     have hstk := hRt.1
@@ -455,12 +446,8 @@ theorem slotW_not {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp ce
         ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
         [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] :=
       List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ hq)))
-    refine Fragment.not_apart hoff.1 (hreg q hq').1.1 ha hqa ?_
-    rcases hr with rfl | hr
-    · have hp2 := List.pairwise_cons.mp (List.pairwise_append.mp (List.pairwise_append.mp
-        (List.pairwise_append.mp hpw).1).1).1
-      exact hp2.1 q hq
-    · exact (pairwise_res hpw hq hr).symm
+    exact Fragment.not_apart hoff.1 (h.regionEntry hq').1.1 ha hqa
+      (ProverAsm.Commit.X64.Apart.symm (h.result_apart hq hr))
 
 /-! ## The bytes the pool reads -/
 

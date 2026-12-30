@@ -146,7 +146,7 @@ theorem call_mem (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     have hv' : v ∈ commitVtables ++ transformVtables := List.mem_append_right _ hv
     obtain ⟨h1, h2, h3, h4⟩ := vtable_start h hv' hq
     obtain ⟨-, r, hr, hrq⟩ := vtable_prot h hv' hq
-    have hreg := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r hr
+    have hreg := h.regionEntry hr
     exact ⟨callerByte_of hrt h8 hk hbuf h2 (gotApart_byte hreg.2.2 hrq)
       (fun hx => h1 (entry_scratch hstk hSr hd hx)) (fun hx => h4 (Nat.lt_of_lt_of_le hx (by decide)))
       fun hx => h3 (used_start hrt hx), fun he => (hR.inTask 2).vtables (Nat.le_refl 2) v hv (he ▸ hq)⟩

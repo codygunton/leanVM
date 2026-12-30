@@ -154,6 +154,11 @@ theorem regions_lend (h : Regions σ m S rs) (hoff : ∀ q, InRegions bs q → �
   ⟨fun r hr => ⟨(h.1 r hr).1, fun i hi ho => ho.elim ((h.1 r hr).2.1 i hi) fun hq =>
     hoff _ hq ⟨r, hr, inRange_add _ hi⟩, (h.1 r hr).2.2⟩, h.2⟩
 
+theorem regionsRo_lend {ts : List (BitVec 64 × Nat)} (h : RegionsRo σ m S rs ts)
+    (hoff : ∀ q, InRegions bs q → ¬ InRegions (rs ++ ts) q) : RegionsRo (lend σ bs) m S rs ts :=
+  h.of_entry fun r hr => ⟨(h.entry hr).1, fun i hi ho => ho.elim ((h.entry hr).2.1 i hi) fun hq =>
+    hoff _ hq ⟨r, hr, inRange_add _ hi⟩, (h.entry hr).2.2⟩
+
 omit [Kraken.Labels] in
 theorem rodata_lend (h : RodataSafe σ pool wp T m.dmem rs) (hoff : ∀ q, InRegions bs q → ¬ InRegions rs q) :
     RodataSafe (lend σ bs) pool wp T m.dmem rs := fun r hr =>
@@ -191,9 +196,9 @@ theorem commitPre_lend {L : MachineData → Prop} (h : CommitPre rt S σ T pool 
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
       (List.mem_append_right _ rc_oodRo))))
   refine ⟨hdf, hal, frame_lend hF hla hb, rtPre_lend hRt hb hs, poolReady_lend hP hla hb, hL, htab, hvt, hcl, hrc, hks,
-    hlen, hN6, hρ, hNρ, hnL, regions_lend hreg fun q hq ⟨r, hr, hin⟩ => ?_, hres, hfrm, hfa, hscr, hpan,
+    hlen, hN6, hρ, hNρ, hnL, regionsRo_lend hreg fun q hq ⟨r, hr, hin⟩ => ?_, hres, hfrm, hfa, hscr, hpan,
     rodata_lend hrod fun q hq ⟨r, hr, hin⟩ => ?_, hhole⟩
-  · rcases List.mem_append.mp hr with hr | hr
+  · rcases List.mem_append.mp (mem_tables_mid hr) with hr | hr
     · rcases List.mem_append.mp hr with hr | hr
       · rcases List.mem_append.mp hr with hr | hr
         · rcases List.mem_cons.mp hr with rfl | hr

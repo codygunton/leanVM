@@ -190,7 +190,7 @@ theorem Pre.regs_off (h : Pre c)
     (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) {Sc : Nat}
     (hSc : Sc + 624 ≤ c.S) {q : BitVec 64} (hq : InRegions c.regs q) :
     ¬ c.σ.own q ∧ ¬ InRange (rspOf c.m0 - BitVec.ofNat 64 fsz - BitVec.ofNat 64 Sc) Sc q := by
-  obtain ⟨ev, tb, -, hrdx, -, -, -, -, hr8, -, -, -, -, -, -, -, -, ⟨hall, -⟩, hSA⟩ := h.args
+  obtain ⟨ev, tb, -, hrdx, -, -, -, -, hr8, -, -, -, -, -, -, -, -, hR, hSA⟩ := h.args
   have hstk := h.stackOk
   have hS0 := hstk.1
   have hS1 := hstk.2.1
@@ -209,11 +209,11 @@ theorem Pre.regs_off (h : Pre c)
     unfold scratchRet
     rw [NativeRustcX64.Sym.inRange_iff (by rw [hlo]; omega), hlo]
     omega
-  -- a byte of one of `Regions`' regions
+  -- a byte of one of the precondition's regions
   have reg1 : ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables,
       InRange r.1 r.2 q →
       ¬ c.σ.own q ∧ ¬ InRange (rspOf c.m0 - BitVec.ofNat 64 fsz - BitVec.ofNat 64 Sc) Sc q := fun r hr hin => by
-    obtain ⟨hos, hno, -⟩ := hall r hr
+    obtain ⟨hos, hno, -⟩ := hR.entry hr
     refine ⟨fun ho => ?_, fun hs => Fragment.not_scratchRet_of_offStack hstk hos hin (low q hs).1⟩
     obtain ⟨i, hi, e⟩ := Fragment.off_of_inRange hos.1 hin
     rw [e] at ho
