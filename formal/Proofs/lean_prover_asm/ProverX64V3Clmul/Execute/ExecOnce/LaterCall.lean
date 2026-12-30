@@ -72,7 +72,8 @@ theorem KeptState.off_block {σ : RtState} {m : MachineData} (h : KeptState σ t
   · exact ((h.image r hr).2 q hx).2 c hc hq
 
 /-- **A later call is legal.** `I`: the earlier call, for the facts of the linked file. `h`: the state at the new entry `b'`. `hp`: Prove's code. `C`, `hobj`: the caller's part of the new
-call, with its objects off the bytes that the process keeps. They can be in live blocks of the caller's. -/
+call, with its objects off the bytes that the process keeps. They can be in live blocks of the caller's. Both calls are of the same thread (one `tb`): a call from another thread is not
+covered. -/
 theorem _root_.ProverAsm.Contract.Prove.EntryImage.LegalCall.later (I : LegalCall b x R tb cell off M t) (h : KeptState b'.σ₀ tb off M' t' b'.m0)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b'.k) (C : ProveInput b' x' R')
     (hobj : ∀ q, CallByte (ProverX64V3Clmul.Shim.frameSize + b'.S) 1 R' b'.buf b'.cap b'.m0 q → ¬ KeptByte b'.σ₀ tb M' t' q) :
