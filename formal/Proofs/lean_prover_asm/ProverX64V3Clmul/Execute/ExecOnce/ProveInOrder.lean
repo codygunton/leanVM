@@ -19,7 +19,7 @@ seed, launch and join. **`prove_inOrder`** says it (`prove_inOrder_of`: for any 
 
 1. `execute_with`'s first call of `execute_once`, at `m`;
 2. the call `c` of `segments::run` at the program's seed;
-3. the launch of its first dispatch, then the workers' join; or its epilogue with no dispatch;
+3. the launch of its first dispatch, then the workers' join; or its epilogue, with no launch named on the path;
 4. `execute_once`'s return to `m`'s caller, with its postcondition for the program's serial run;
 5. `prove_execution`'s entry with the published run, and from there `ExecutionOn`.
 
@@ -71,7 +71,7 @@ def BackOn [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64
     PublishedOn Block b tb (tb + addrOf workerIdDtpoffLabel) off cd S Hm x Rp program y es bl0 σ0 m0 L (D ++ [r]))
 
 /-- **From `cpu::prove`'s call at `m0`, the last of `D`, on the path `L`**, in this order: the first call of `execute_once` at `m`, the call `c` of `segments::run` at the seed, the launch `u` of
-its first dispatch and the workers' join `j`, and `BackOn`; or `segments::run`'s epilogue `u` with no dispatch, and `BackOn`. -/
+its first dispatch and the workers' join `j`, and `BackOn`; or `segments::run`'s epilogue `u`, with no launch named on the path, and `BackOn`. -/
 def WayOn [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S k ks ke : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
     {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState)
     (m0 : MachineData) (L D : List MachineState) : Prop :=

@@ -12,7 +12,7 @@ import ProverAsm.Heavy
 goes on from the join itself:
 
 - `after_join`: from the workers' join of a dispatch to the epilogue, over all later passes;
-- **`segRun_through`**: from the entry the launch of the first dispatch, *from it* the join, *from it* the return with `SegRunPostShared`; or the epilogue with no dispatch and from it the return;
+- **`segRun_through`**: from the entry the launch of the first dispatch, *from it* the join, *from it* the return with `SegRunPostShared`; or the epilogue, with no launch named before it, and from it the return;
   or a stop (`SegThrough`).
 -/
 
@@ -34,7 +34,7 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Serial
 @[expose] public section
 
 /-- **From the state `st` in the call `c` of `segments::run`**: the launch `u` of the first dispatch; from it the workers' join `j`, in the call `c'` that goes on after the dispatch; and from the
-join a state with `Q`. Or the epilogue with no dispatch, and from it a state with `Q`. Each part may end in `Stop` in the place of its next state. -/
+join a state with `Q`. Or the epilogue, with no launch named before it, and from it a state with `Q`. Each part may end in `Stop` in the place of its next state. -/
 def SegThrough [Host] (Stop : MachineState → Prop) (off : Nat) (c : Ctx) (Q : MachineState → Prop) (st : MachineState) : Prop :=
   Eventually (step1 Host.exe) (fun u ↦ Stop u ∨ (AtRet c u ∧ Eventually (step1 Host.exe) (fun r ↦ Q r ∨ Stop r) u) ∨
     ∃ s t yp p n, LoopBy s ∧ AtLaunch c s t yp p n u ∧ Eventually (step1 Host.exe) (fun j ↦ Stop j ∨
