@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 # The segments' dispatch from `Launch` (2006) to the merge's first cut (2131) (x86-64)
 
 - `launch_room`: the counts at the launch leave room for the segments' counts (`RoomIn`), from the counts at the loop's head (`CountsBy`);
-- `launch_joined`: from the launch, with the pool set up, to a stop (`JoinStop`) or to `JoinedAt`: `Merge.AtRan`, the pool there (`SiteIn`), the outputs at `ob` with the model's segments;
+- `launch_joined`: from the launch, with the pool set up, to a failed allocation (`AllocAbort`) or to `JoinedAt`: `Merge.AtRan`, the pool there (`SiteIn`), the outputs at `ob` with the model's segments;
 - `launch_joined_cold`: in a process with no pool, first to the pool set up in the call (2028) or a stop of the setup (`Stp`), then the same for the rebased call.
 
 Premises that are not facts of the launch: the callees' contracts under a claim's run (`ClaimCallees`), `TABLE`'s alignment (`hal`), the read-only data and the links' static
@@ -84,7 +84,7 @@ theorem launch_joined {ks : Nat} (hp : Placed ProverX64V3Clmul.Execute.SegmentsR
       ∀ q, InRange ctrl 16 q → (site c P σ l st.data.dmem).Still q)
     (hEr : ∀ q, c.E.reads (c.virt st.data.dmem) q → (site c P σ l st.data.dmem).Still q)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads)) (hal : (addrOf tableLabel).toNat % 8 = 0) (hcal : ClaimCallees c S) :
-    Eventually (step1 Host.exe) (fun st' ↦ JoinStop st' ∨ JoinedAt c s t yp p n es' bl own ob st.data.dmem st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ProverX64V3Clmul.Runtime.AllocAbort st' ∨ JoinedAt c s t yp p n es' bl own ob st.data.dmem st') st := by
   obtain ⟨v, hv, hyp⟩ := L.launch.pass
   have hR := launch_room hcnt hv hyp
   obtain ⟨hc, hd, ha, hpv, hs, hcv, ent, pcs, hH⟩ := L.hdrs
@@ -139,7 +139,7 @@ theorem lock_joined {ks : Nat} (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun
       ∀ q, InRange ctrl 16 q → (site c P σ l st.data.dmem).Still q) (hEr : ∀ q, c.E.reads (c.virt st.data.dmem) q → (site c P σ l st.data.dmem).Still q)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads)) (hal : (addrOf tableLabel).toNat % 8 = 0) (hcal : ClaimCallees c S)
     (hpc : st.pc = Host.addrOf (c.k + 2028)) :
-    Eventually (step1 Host.exe) (fun st' ↦ JoinStop st' ∨ JoinedAt c s t yp p n es' bl own ob st.data.dmem st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ProverX64V3Clmul.Runtime.AllocAbort st' ∨ JoinedAt c s t yp p n es' bl own ob st.data.dmem st') st := by
   obtain ⟨v, hv, hyp⟩ := L.launch.pass
   have hR := launch_room hcnt hv hyp
   obtain ⟨hc, hd, ha, hpv, hs, hcv, ent, pcs, hH⟩ := L.hdrs
@@ -281,7 +281,7 @@ theorem launch_joined_cold {Stp : MachineState → Prop} {ks : Nat} (hp : Placed
       SetupStep c (fun q ↦ PoolWrites tls c.threads q ∨ InRange (tls + addrOf inTaskDtpoffLabel) 1 q) σ st.data.dmem σ1 warm.data.dmem → ClaimCallees (c.rebase σ1 pn) S) :
     Eventually (step1 Host.exe) (fun warm ↦ Stp warm ∨ ∃ σ1 pn, (c.At 2028 warm ∧ (∀ b ∈ pn, b ∈ σ1.live ∧ b ∉ σ.live) ∧
       SetupStep c (fun q ↦ PoolWrites tls c.threads q ∨ InRange (tls + addrOf inTaskDtpoffLabel) 1 q) σ st.data.dmem σ1 warm.data.dmem) ∧
-      Eventually (step1 Host.exe) (fun st' ↦ JoinStop st' ∨ JoinedAt (c.rebase σ1 pn) s t yp p n es' bl own ob st.data.dmem st') warm) st := by
+      Eventually (step1 Host.exe) (fun st' ↦ ProverX64V3Clmul.Runtime.AllocAbort st' ∨ JoinedAt (c.rebase σ1 pn) s t yp p n es' bl own ob st.data.dmem st') warm) st := by
   refine (launch_setup hp L hinit hSi C held hsd hgr hit hwit hW hEl hok).mono fun st1 h ↦ h.imp_right fun ⟨σ1, pn, p', wp, h⟩ ↦
     ⟨σ1, pn, ⟨h.at', h.new, h.step⟩, ?_⟩
   exact (lock_joined (c := c.rebase σ1 pn) (P := coldPlace σ1 tls p' wp off Sd) (l := coldLines line) hp hps h.launch hcnt h.pool h.wr (fun _ ↦ C.cold.loader.scratch) h.wit hSd hbud hdr (fun q hq ↦ h.quiet q (hro q hq))

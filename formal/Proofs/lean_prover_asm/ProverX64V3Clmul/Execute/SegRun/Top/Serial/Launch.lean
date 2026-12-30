@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.WalkMem.BareKit
 public import ProverX64V3Clmul.Execute.SegRun.Top.RanNext
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Other
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.PassesAll
@@ -54,11 +55,11 @@ public section
 
 variable [Host] {G : Ctx → Prop} {I : WalkState GPow → Prop} {c : Ctx} {Stop : MachineState → Prop} {tls cell : BitVec 64} {off Sd : Nat}
 
-/-- **The passes, from the workers' joins.** `hI`: the invariant of the loop's head, `I`, has the loop's bounds, and the
+/-- **The passes, from the workers' joins.** `hne`: the model's run gives no error; `hsites`: the program has no functions and no lines, so no name is in an error's text; `hI`: the invariant of the loop's head, `I`, has the loop's bounds, and the
 streams are short. -/
-theorem turns_of_joins (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (J : Joins G I Stop) (hI : ∀ s, I s → LoopBy s ∧ ShortBy s)
-    (hst : ∀ st, AtAllocFailure st → Stop st) : Turns G I Stop where
-  serial hc hs h := turns_serial (fun h ↦ (hG h).join) (fun h ↦ (hG h).walk) (fun h ↦ ⟨(hI _ h).1.sizes, (hI _ h).2⟩) (fun _ _ h ↦ hst _ (h.elim (·.1) (·.2))) hc hs h
+theorem turns_of_joins (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (J : Joins G I Stop) (hI : ∀ s, I s → LoopBy s ∧ ShortBy s) (hsites : ∀ {c}, G c → WalkMem.BareKit c.K)
+    (hne : ∀ {c}, G c → ∀ err, ¬ c.Run' c.x0 (.error err)) (hst : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Stop st) : Turns G I Stop where
+  serial hc hs h := turns_serial (fun h ↦ (hG h).join) (fun h ↦ (hG h).walk) (fun h ↦ ⟨(hI _ h).1.sizes, (hI _ h).2⟩) (fun hc hk h ↦ hst _ (h.abort fun ⟨_, he⟩ ↦ hne hc _ (he.run hk))) hc hs h
   launch {_ s _} hc hs h := (J hc hs h).bind fun st1 h1 ↦ by
     rcases h1 with h1 | ⟨c', hc', t, yp, p, n, es, bl, own, σ, tb, ob, hA, hsi, hls, hob⟩
     · exact .done _ (.inr (.inr h1))
@@ -67,14 +68,14 @@ theorem turns_of_joins (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (J : Jo
       rcases h2 with ⟨t, yp, p, n, h2⟩ | h2 | h2
       · exact .inl ⟨c', t, yp, p, n, hc', h2⟩
       · exact .inr (.inl ⟨c', hc', h2⟩)
-      · exact .inr (.inr (hst _ h2))
+      · exact .inr (.inr (hst _ (ProverX64V3Clmul.Runtime.FailStop.abort h2 fun h ↦ h (hsites hc'))))
 
 /-- **`segments::run`**, from its entry to its epilogue (4843) as a call of `G`, or to a stop. -/
-theorem segRun_joins {S0 : Nat} (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (J : Joins G I Stop) (hI : ∀ s, I s → LoopBy s ∧ ShortBy s)
-    (hkeep : ∀ {c}, G c → PassKeeps c I) (hst : ∀ st, AtAllocFailure st → Stop st)
+theorem segRun_joins {S0 : Nat} (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (J : Joins G I Stop) (hI : ∀ s, I s → LoopBy s ∧ ShortBy s) (hsites : ∀ {c}, G c → WalkMem.BareKit c.K)
+    (hkeep : ∀ {c}, G c → PassKeeps c I) (hne : ∀ {c}, G c → ∀ err, ¬ c.Run' c.x0 (.error err)) (hst : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Stop st)
     (hcG : G c) (hpre : StartPre c) (hc : Contracts c.rt S0 tls cell off) (hS : S0 ≤ c.S) (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) (h0 : I c.x0) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ c', G c' ∧ AtRet c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩ :=
-  segRun_all (fun h ↦ (hG h).join) (turns_of_joins hG J hI hst) hkeep hcG hpre (fun h ↦ (hG h).merge.memcpy) (fun h ↦ (hG h).drop) hc hS
+  segRun_all (fun h ↦ (hG h).join) (turns_of_joins hG J hI hsites hne hst) hkeep hcG hpre (fun h ↦ (hG h).merge.memcpy) (fun h ↦ (hG h).drop) hc hS
     (hG hcG).finish.tls.symm hpool h0
 
 end

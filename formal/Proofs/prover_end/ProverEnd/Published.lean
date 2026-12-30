@@ -48,13 +48,13 @@ theorem prove_published_of_execute
     (hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (hdk : DfKept) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (hrk : RandomStateSpec b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
     (hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (hSw : b.rt.budget + 51888 ≤ Sw)
-    -- The state at the call, with the input. `hMx`: the memory of an earlier call.
-    (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    -- The state at the call, with the input. `hMx`: the memory of an earlier call; `hf`: the hints look at few cells.
+    (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hf : ProverAsm.Model.Segments.eventsFit x.adv = true) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     Eventually (step1 Host.exe) (PublishedEnd C₀ b tb cell off cd (b.rt.budget + 5896) (callMem tb M t) x (replayFactsOf hex)) ⟨b.m0, Host.addrOf b.k⟩ := by
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibrary_of_stacks hRC hdk hS hSw
-  exact prove_published hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ (startSpec_of_library hl B hT0 hrk) hex (replayFactsOf hex) (replayParts_of_execute hex _)
+  exact prove_published hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hf hρ (startSpec_of_library hl B hT0 hrk) hex (replayFactsOf hex) (replayParts_of_execute hex _)
 
 end
 

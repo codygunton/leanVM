@@ -854,7 +854,7 @@ theorem push_only {S : Nat} {F : BitVec 64} (hF : FrameFit S F) {env : Env} {S' 
 
 /-- `raw_vec::handle_error`'s block (`.LBB507_691`) reaches the stop, RSP the frame's. -/
 theorem fail_stop {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} {L : Leaf} (hw : run T.fail (jumpTable T.fail) [] 0 frS = some [L])
-    (hL : L.stop = .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" 4)
+    (hL : L.stop = .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" 4) (hD : ∃ v, L.S.reg .rdi = some (.lit v) ∧ BitVec.ofNat 64 v ≠ 0)
     (hl : T.fail[0]? = some (.label T.lFail)) {k : Nat} (hp : Placed T.fail k) {F : BitVec 64}
     {st : MachineState} (hpc : st.pc = Kraken.label! T.lFail) (hrsp : reg st.data .rsp = F)
     (hmap : Mapped st.data.dmem (F - 8#64) 176) (hnw : NoWrap (F - 8#64) 176) :
@@ -867,10 +867,11 @@ theorem fail_stop {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} {L : L
     rw [hrsp, fb_add8]
   have hpc0 : st.pc = Host.addrOf (k + 0) := hpc.trans (hp.label hl)
   refine walk_then hp hw hwf.toWFRo ⟨by show L.stop.RetOk env k; rw [hL]; rfl, trivial⟩ hpc0 hm0 ⟨?_, trivial⟩
-  rintro st' ⟨-, -, hst⟩
+  rintro st' ⟨hm1, -, hst⟩
   rw [hL] at hst
   obtain ⟨hpc', -⟩ := hst
-  exact .done _ (AllocEnds.alloc ⟨_, by simp [allocFailureEntries], hpc'⟩)
+  obtain ⟨v, hv, h0⟩ := hD
+  exact .done _ (AllocEnds.alloc (.of_raw hpc' ((hm1.regs .rdi _ hv).trans_ne h0)))
 
 end
 

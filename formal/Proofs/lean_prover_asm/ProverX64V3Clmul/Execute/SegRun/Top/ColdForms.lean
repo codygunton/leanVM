@@ -39,10 +39,10 @@ theorem PoolRest.of_all {σ : RtState} {tb : Option GPowHdr} {lv : List Region} 
 
 /-- **`segRun_libs` with the stops in a set that has `ColdStop`.** -/
 theorem segRun_libs_cold {Stop : MachineState → Prop} {tls cell : BitVec 64} {off S S0 Sd : Nat} (L : CallLib c tls cell off Sd) (F : LaunchLib c off S)
-    (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : ∀ st, ColdStop st → Stop st) (hpre : Leave.StartPre c) (hc : Contracts c.rt S0 tls cell off) (hS : S0 ≤ c.S)
+    (hne : ∀ err, ¬ c.Run' c.x0 (.error err)) (h2 : ∀ st, ColdStop st → Stop st) (hpre : Leave.StartPre c) (hc : Contracts c.rt S0 tls cell off) (hS : S0 ≤ c.S)
     (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) (hx : LoopBy c.x0) (hx' : ShortBy c.x0) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ c', Calls c tls cell off Sd S c' ∧ AtRet c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩ :=
-  segRun_libs L F h1 (setupStops_cold h2) hpre hc hS hpool hx hx'
+  segRun_libs L F hne (setupStops_cold h2) hpre hc hS hpool hx hx'
 
 /-- **`segRun_of_libs` with the stops in a set that has `ColdStop`.** -/
 theorem segRun_of_libs_cold {Stp : MachineState → Prop} {rt : Runtime} {S Sr off Sd Sc : Nat} {σs : RtState} {ms : MachineData}
@@ -50,10 +50,12 @@ theorem segRun_of_libs_cold {Stp : MachineState → Prop} {rt : Runtime} {S Sr o
     {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {H0 : BitVec 64 → Prop}
     (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code k) (hal : ∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0)
     (hroom : drainFrame + 232 ≤ S + WalkMem.walkFrame) (hv : ProverAsm.Statement.ValidInput x) (hsp : ProverX64V3Clmul.Shim.StartProgram x program)
-    (h1 : ∀ st, Prep.JoinStop st → Stp st) (h2 : ∀ st, ColdStop st → Stp st) (hS : Sr ≤ S)
+    (hN : RunFits (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
+      (ProverX64V3Clmul.Execute.ExecOnce.seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1))
+    (h2 : ∀ st, ColdStop st → Stp st) (hS : Sr ≤ S)
     (hc : Contracts rt Sr tb (tb + addrOf workerIdDtpoffLabel) off)
     (hlib : OnceLibs rt S (tb + addrOf workerIdDtpoffLabel) off Sd Sc σs ms KE) : SegRunAtOnce Stp rt tb off S0 S x program σs H0 ms :=
-  segRun_of_libs hp hal hroom hv hsp h1 (setupStops_cold h2) hS hc hlib
+  segRun_of_libs hp hal hroom hv hsp hN (setupStops_cold h2) hS hc hlib
 
 /-- **`ran_ends` to the caller**: where the model's dispatch failed, `segments::run` returns with `SegRunPost`. `pin`: the fact of the outputs' array's address. The pool
 (`hsi`) and the links' table (`hls`) are known at the join. -/
@@ -68,7 +70,7 @@ theorem ran_ends_ret {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat} {e
         ∀ ob, WordAt st'.data.dmem (c.R + 24#64) 8 ob.toNat → pin ob) ∨
       (Failed c p n yp ∧ st'.pc = retOf c.m0 ∧ rspOf st'.data = rspOf c.m0 + 8#64 ∧
         SegRunPost c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.m0 st'.data) ∨
-      ProverX64V3Clmul.Runtime.FailStop (Failed c p n yp) st') st := by
+      ProverX64V3Clmul.Runtime.FailStop (Failed c p n yp ∧ ¬ WalkMem.BareKit c.K) st') st := by
   let _ : ObPin := ⟨pin, True⟩
   refine (ran_ends L hp E hpre hdrop hdc h hlk hpin hsi hls).bind fun st1 h1 ↦ ?_
   rcases h1 with ⟨bl', own', σ', tb', hs, hA, ⟨P, l, hP, -⟩, hp', -⟩ | ⟨hf, _, _, _, _, hR, -⟩ | h1

@@ -32,7 +32,7 @@ theorem once_of_execution [Host] {Block : Type} {rt : Runtime} {S : Nat} {tb : B
     (hfns : onceCode ++ segRunCode ++ extraCode ⊆ fns.map Prod.snd) (hplaced : ∀ f ∈ fns, ∃ k, Placed f.2 k)
     (hpl : Placed ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code k) (hps : Placed SegmentsRun.code ks) (hkm : Placed ExecuteMemMem.code km)
     (hs : PublishStart (rt.withBudget Sl) tb off S0 x program bl0 ρ σ0 H0 m0) (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
-    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x)
+    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) :
     ∃ m y es, SerialRun x program m y es ∧ y.1.unwrittenReads = #[] ∧
@@ -40,7 +40,7 @@ theorem once_of_execution [Host] {Block : Type} {rt : Runtime} {S : Nat} {tb : B
         (pagedRepr Block) (rt.withBudget Sl) tb off (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 := by
   obtain ⟨m, y, es, hser, hr⟩ := serialRun_of_execute hv hsp hex
   obtain ⟨c1, c2, c3⟩ := execCode_of_inventory hfns hplaced
-  exact ⟨m, y, es, hser, hr, once_closed_in hpl hps hkm c1 c2 c3 hs loaded hsp hv hser hRC hdk henv h1 h2 h3⟩
+  exact ⟨m, y, es, hser, hr, once_closed_in hpl hps hkm c1 c2 c3 hs loaded hsp hv hser hf hRC hdk henv h1 h2 h3⟩
 
 end
 

@@ -278,7 +278,7 @@ theorem entry_of_shared (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv
     · obtain ⟨ctrl, N, hM⟩ := hintMapAt_of hPI.2.1
       exact ⟨ctrl, N, Entry2.of_map hR hM (fun e he ↦ by
         simpa [ProverAsm.Model.Shim.Decoded.compiled] using hF.good.pcLt e he) hF.entries⟩
-  · have hq := hPI.2.2.2.2.2 q hq
+  · have hq := hPI.2.2.2.2.2.1 q hq
     refine area_of_bytes Nat.one_pos (by unfold NoWrap; have := q.isLt; omega) fun i hi ↦ ?_
     obtain rfl : i = 0 := by omega
     rw [show q + BitVec.ofNat 64 0 = q from BitVec.add_zero q]

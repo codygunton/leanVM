@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Model.End.Entry
+public import ProverX64V3Clmul.Execute.WalkMem.BareAt
 public import ProverX64V3Clmul.Execute.WalkMem.Fields
 public import ProverX64V3Clmul.Execute.SegWalk.Sites
 
@@ -108,14 +109,15 @@ def HintMapIn (R : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64)
 
 /-- **The `Program` at `a` holds `p`**, on the reads `R`: its ops (`VecIn` of `OpIn`, at `0`), its
 hint map iterating `p`'s hints in their order (`HintMapIn`), `main_frame` the `u32` at `120`, its
-sites (`SitesAt`) and their bytes among `R`. -/
+sites (`SitesAt`) and their bytes among `R`; it has no function ranges and no source lines (`BareAt`). -/
 def ProgramIn (R : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64)
     (p : ProverAsm.Model.Shim.Program) : Prop :=
   VecIn R d a 48 (OpIn d) p.decoded.prog ∧
     HintMapIn R d a p.decoded.hints ∧
     WordAt d (a + 120#64) 4 p.decoded.mainFrame ∧ ReadsIn R (a + 120#64) 4 ∧
     ProverX64V3Clmul.Execute.SegWalk.SitesAt d a ∧
-    ∀ q, ProverX64V3Clmul.Execute.SegWalk.sitesFoot d a q → R q
+    (∀ q, ProverX64V3Clmul.Execute.SegWalk.sitesFoot d a q → R q) ∧
+    ProverX64V3Clmul.Execute.WalkMem.BareAt d a
 
 /-- An `F192`'s three lanes at `a`. -/
 def LanesAt (d : DataMem) (a : BitVec 64) (v : E) : Prop :=

@@ -1,7 +1,7 @@
 module
 
 public import Bridge.ProverAsm.Statement.Prove
-public import ProverX64V3Clmul.Runtime.GrowthAlloc
+public import ProverX64V3Clmul.Runtime.StopAbort
 public import ProverX64V3Clmul.Pool.FinishCall.ToDrops
 public import ProverX64V3Clmul.Runtime.HoleDispatch
 public import ProverX64V3Clmul.Runtime.HoleClaims
@@ -18,7 +18,6 @@ unmapped: `HoleKept`.
 
 namespace ProverX64V3Clmul.Pool.FinishCall
 
-open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverAsm.Model.Trace (RowSet)
@@ -27,6 +26,14 @@ open ProverAsm.Model.Trace (RowSet)
 @[expose] public def FinG.holed (F : FinG) (d0 : DataMem) : FinG := { F with σ := withHole F.σ d0 }
 
 public section
+
+/-- The lanes of the first outputs are no more than all. -/
+theorem lanesLen_mono (nl : Nat → Nat) : ∀ {i L : Nat}, i ≤ L → lanesLen nl i ≤ lanesLen nl L
+  | _, 0, h => by rw [Nat.le_zero.1 h]
+  | i, L + 1, h => by
+    rcases Nat.lt_or_eq_of_le h with h | rfl
+    · exact Nat.le_trans (lanesLen_mono nl (Nat.lt_succ_iff.1 h)) (Nat.le_add_right _ _)
+    · exact Nat.le_refl _
 
 section
 variable [Host] {rt : Runtime} {d0 : DataMem} {S : Nat}
@@ -131,9 +138,10 @@ theorem finish_to_drops_hole [Host] {k kt kc ka kd ks kk ko kr kg kE kR kF : Nat
     (hmalSd : MallocSpec rt F.Sd) (hreSd : ReallocSpec rt F.Sd) (htls : TlsGetAddrSpec rt F.Sap (F.tbs 0))
     (hplt : PltJmp "__tls_get_addr") (hfree : FreeSpec rt F.Sap) {Sf : Nat} (hfreeO : FreeSpec rt Sf) (hSf : Sf + 80 ≤ F.Sap)
     (h : F.FinPre rt) (hx : F.FixPre sb) (hc : F.CntPre rs) (hpcs : F.SrcPcs) (e : F.FinEntry) (o : F.OutsHeap obl)
+    (hlen : F.len0 + lanesLen F.nl F.L < 2 ^ 52)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3625))
     (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false) (hmem : st.data.dmem = F.d) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ HoleKept st.data st'.data ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ HoleKept st.data st'.data ∧
       ∃ (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (m1 : DataMem) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat)
         (m2 : DataMem) (b : BitVec 64) (σ' : RtState) (pp : BitVec 64) (m : MachineData) (σE : RtState)
         (l : Nat → BitVec 64 × Nat), (F.holed F.d).FixOut (holeRt rt F.d) σ1 l1 m1 ∧
@@ -148,12 +156,13 @@ theorem finish_to_drops_hole [Host] {k kt kc ka kd ks kk ko kr kg kE kR kF : Nat
   have hsd : F.Sd + 128 ≤ F.Sap := h.stack.sd
   have hmal := malloc_hole (d0 := F.d) hmalSd
   have hre := realloc_hole (d0 := F.d) hreSd
-  have key := finish_to_drops (F := F.holed F.d) (rt := holeRt rt F.d) hp hpT hpC hpA hpD hpS hpK hpO hpRs hpG hdk
+  have key := finish_to_drops (Stp := AllocAbort) (few := (· < 2 ^ 52)) (F := F.holed F.d) (rt := holeRt rt F.d) hp hpT hpC hpA hpD hpS hpK hpO hpRs hpG hdk
     (claimDrains_hole hd) h208 hbud
-    (ProverX64V3Clmul.Runtime.reserve_core_allocFor hpR hpF hmal hre hSr (by decide) (by decide) (by decide)) hcpy (rust_alloc_hole halloc)
-    (ProverX64V3Clmul.Runtime.event_alloc hpE hpF hmal hre hsd)
+    (ProverX64V3Clmul.Runtime.reserve_core_few hpR hpF hmal hre hSr (by decide) (by decide) (by decide) (by decide))
+    (fun j hj ↦ Nat.lt_of_le_of_lt (Nat.add_le_add_left (lanesLen_mono F.nl hj) _) hlen) hcpy (rust_alloc_hole halloc)
+    (ProverX64V3Clmul.Runtime.event_abort hpE hpF hmal hre hsd).stop
     (hmal.up (by show F.Sd ≤ F.Sap; omega))
-    (ProverX64V3Clmul.Runtime.reserve_core_allocFor hpR hpF hmal hre hsd (by decide) (by decide) (by decide)) (tls_get_addr_hole htls) hplt
+    (ProverX64V3Clmul.Runtime.reserve_core_few hpR hpF hmal hre hsd (by decide) (by decide) (by decide) (by decide)) (tls_get_addr_hole htls) hplt
     (free_hole hfree) (free_hole hfreeO) hSf (FinG.FinPre.hole h) (FinG.FixPre.hole hx) (FinG.CntPre.hole hc) hpcs
     (FinG.FinEntry.hole e) (FinG.OutsHeap.hole o) hpc hrsp hdf hmem
   refine key.mono fun st' h' ↦ h'.imp_right ?_

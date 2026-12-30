@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.WalkMem.CalleesBare
 public import ProverX64V3Clmul.Runtime.FailStop
 public import ProverX64V3Clmul.Execute.WalkMem.CallHole
 
@@ -31,11 +32,12 @@ def MemLinkHoleSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
     (fun m m' ↦ MemCallPost rt S σ (reg m .rdi) hm x tb (x.link (u32Arg m .rsi) (u32Arg m .rdx))
       (fun _ ↦ False) [] (fun _ _ ↦ True) m m' ∧ HoleKept m m')
 
-/-- **`Mem::conflict`** (`MemConflictSpec`), the hole left alone. -/
+/-- **`Mem::conflict`** (`MemConflictSpec`), the hole left alone. Only a name of the program may stop it at a capacity overflow (`Bare`). -/
 def MemConflictHoleSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ hm (x : Mem GPow) tb (v : E), Shim.SpecOrAlloc (Kraken.label! memConflictLabel)
+  ∀ σ hm (x : Mem GPow) tb (v : E), SpecOrFail (Kraken.label! memConflictLabel)
     (fun m ↦ MemCallPre rt S σ (reg m .rsi) hm x tb m ∧ ErrArgs σ S (reg m .rsi) hm x tb v m ∧
       u32Arg m .rdx < x.used)
+    (fun m ↦ ¬ Bare m.dmem (reg m .rsi))
     (fun m m' ↦ (∃ eb, MemCallPost rt S σ (reg m .rsi) hm x tb x (InRange (reg m .rdi) errBytes) eb
         (fun hm' m' ↦ ∃ f pc, NewErrAt m'.dmem (reg m .rdi) f pc eb ∧
           WordAt m.dmem (reg m .rsi + 764#64) 4 pc ∧ (∀ i < 4, f i = some 0) ∧
@@ -47,7 +49,7 @@ def MemConflictHoleSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 def MemSpreadHoleSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ hm (x : Mem GPow) tb (v : E), SpecOrFail (Kraken.label! memSpreadLabel)
     (fun m ↦ MemCallPre rt S σ (reg m .rsi) hm x tb m ∧ ErrArgs σ S (reg m .rsi) hm x tb v m)
-    (fun m ↦ (x.spread (u32Arg m .rdx) v).toOption = none)
+    (fun m ↦ (x.spread (u32Arg m .rdx) v).toOption = none ∧ ¬ Bare m.dmem (reg m .rsi))
     (fun m m' ↦ (match x.spread (u32Arg m .rdx) v with
       | .ok x' => MemCallPost rt S σ (reg m .rsi) hm x tb x' (InRange (reg m .rdi) errBytes) []
           (fun _ m' ↦ WordAt m'.dmem (reg m .rdi) 8 (2 ^ 64 - 1)) m m'

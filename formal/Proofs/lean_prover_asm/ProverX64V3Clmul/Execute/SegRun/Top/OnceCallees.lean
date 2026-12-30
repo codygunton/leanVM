@@ -188,18 +188,20 @@ theorem onceLibs_of_contracts {σs : RtState} {ms : MachineData} {KE : (BitVec 6
       obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hf
       exact h.walk b hb) hdf hS
   exact ⟨.of_contracts J W hRC h.merge (h.finish hx) (h _ (by code)) hdf (by omega) (by omega) h2 (by unfold workerFrame; omega) h3 rfl hE.fit hE.roOff hE.reads,
-    .of_contracts hRC rfl (h _ (by code)) htab J.counts.own (gpowNew_of_contracts hRC h hS) (workerPlaced_of_codes h hx hal') h1 h2 h3 hE.env⟩
+    .of_contracts hRC rfl (h _ (by code)) htab J.counts.own (gpowNew_of_contracts hRC h hS) (workerPlaced_of_codes h hx hal') h1 h2 h3 hE.env (a1 ▸ WalkMem.fixedKit_bare R _) hE.fits.room⟩
 
 /-- **`segments::run`'s contract at `execute_once`'s calls**, with a pool, or with none and a dispatch that sets it up. `hv`, `hsp`: the run's input and program;
-`j1`, `j2`: the stops of a dispatch and of the pool's setup are the caller's. -/
+`hN`: the model's run gives no error and has room; `j2`: the stops of a failed allocation and of the pool's setup are the caller's. -/
 theorem segRun_once {Stp : MachineState → Prop} {S1 k : Nat} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {σ0 : RtState}
     {H0 : BitVec 64 → Prop} {m0 : MachineData} (hRC : RuntimeContracts rt S0 Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hp : Placed SegmentsRun.code k)
     (h : SegRunPlaced) (hx : ExtraPlaced) (hdf : DfKept) (hal : ∀ q ∈ ExecOnce.runRoData, (addrOf q.1).toNat % 16 = 0)
     (hal' : (addrOf ".LCPI195_0").toNat % 32 = 0) (htab : (addrOf Hints.tableLabel).toNat % 8 = 0) (h1 : S0 + 6128 ≤ Sc)
     (h2 : Sc + workerFrame ≤ Sw) (h3 : Sc + workerFrame + drainFrame + 232 ≤ S + walkFrame) (hv : ProverAsm.Statement.ValidInput x)
-    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (j1 : ∀ st, Prep.JoinStop st → Stp st) (j2 : DispKit.SetupStops Stp rt tb off) :
+    (hsp : ProverX64V3Clmul.Shim.StartProgram x program)
+    (hN : RunFits (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
+      (ProverX64V3Clmul.Execute.ExecOnce.seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) (j2 : DispKit.SetupStops Stp rt tb off) :
     ExecOnce.SegRunAtOnce Stp rt tb off S1 S x program σ0 H0 m0 :=
-  segRun_of_libs (KE := fun _ _ _ _ ↦ True) hp hal (by omega) hv hsp j1 j2 (show S0 ≤ S by
+  segRun_of_libs (KE := fun _ _ _ _ ↦ True) hp hal (by omega) hv hsp hN j2 (show S0 ≤ S by
     have h3 : Sc + 2096 + 128 + 232 ≤ S + 2688 := h3
     omega) hRC.1 (onceLibs_of_contracts hRC h hx hdf hal hal' htab h1 h2 h3)
 

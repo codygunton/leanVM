@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.FinFew
 public import ProverX64V3Clmul.Execute.SegRun.Top.FinObjs
 public import ProverX64V3Clmul.Execute.SegRun.Top.FinSite
 public import ProverX64V3Clmul.Execute.SegRun.Top.EnvNext
@@ -228,13 +229,13 @@ theorem AtFin.dropsDone (h : AtFin c s t yp p n es' bl own σ tb st)
       held := ⟨h1, buf, held, fw (o := 24) (kept _ (by decide)) wB, fw (o := 192) (kept _ (by decide)) wC,
         ecap.trans (R.len'.symm.trans R.len)⟩ }
 
-/-- **`finish`, from its first block to its end** (x86-64). From the cut `AtFin` (3625) the process ends at an allocation failure's entry (`AtAllocFailure`), or is at the tail's
+/-- **`finish`, from its first block to its end** (x86-64). From the cut `AtFin` (3625) the process ends at a failed allocation (`AllocAbort`), or is at the tail's
 start (`DropsDone`, 4690) with the dispatch merged, the pool ready for the next dispatch, and the links' table,
 where empty, at the static group.
 
-The premises: `S` is the pool at the cut; `hls` the links' table there; `I` the call's environment there (INPUT facts, `FinInput`); `hz` the callees' stacks; the placed code; the drain's
+The premises: `hks` bounds the run's Keccak states by its steps; `S` is the pool at the cut; `hls` the links' table there; `I` the call's environment there (INPUT facts, `FinInput`); `hz` the callees' stacks; the placed code; the drain's
 claims and the C library's contracts. -/
-theorem AtFin.finish_drops (h : AtFin c s t yp p n es' bl own σ tb st) (hpre : EntryPre c) (hLy : Layout c)
+theorem AtFin.finish_drops (h : AtFin c s t yp p n es' bl own σ tb st) (hks : yp.2.2.size ≤ yp.2.1.steps) (hpre : EntryPre c) (hLy : Layout c)
     (S : AtSite c P σ l0 tb (bl ++ own) st.data.dmem) (S0 : PoolHeld c P σ l0 st.data.dmem) (I : FinInput c P σ l0 tb st.data.dmem)
     (hls : ExecOnce.LinksStatic st.data.dmem c.ma) (hz : z.Fit (c.S + WalkMem.walkFrame) P.Sd)
     {kt kc ka kd ks kk ko kr kg kE kR kF : Nat} (hp : NativeRustcX64.Placed Execute.SegmentsRun.code c.k)
@@ -248,7 +249,7 @@ theorem AtFin.finish_drops (h : AtFin c s t yp p n es' bl own σ tb st) (hpre : 
     (hcpy : MemcpySpec z.Sm) (halloc : RustAllocSpec c.rt z.Sa) (hmalSd : MallocSpec c.rt P.Sd) (hreSd : ReallocSpec c.rt P.Sd)
     (htls : TlsGetAddrSpec c.rt z.Sap (P.tbs 0)) (hplt : PltJmp "__tls_get_addr") (hfree : FreeSpec c.rt z.Sap) {Sf : Nat} (hfreeO : FreeSpec c.rt Sf)
     (hSf : Sf + 80 ≤ z.Sap) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
       ∃ es2 bl' own' σ' tb', DropsDone c s t yp p n es2 bl' own' σ' tb' st' ∧ SiteIn c σ' tb' (bl' ++ own') st'.data.dmem ∧
         ExecOnce.LinksStatic st'.data.dmem c.ma) st := by
   have hdc := Leave.dispatchCounts_of_entry hpre
@@ -258,7 +259,8 @@ theorem AtFin.finish_drops (h : AtFin c s t yp p n es' bl own σ tb st) (hpre : 
     K.passOff
   have hpcs := h.srcPcs (F := finG c P σ l0 st.data.dmem obl fx z) rfl rfl hF.stack hF.rows
   refine (Pool.FinishCall.finish_to_drops_hole (F := finG c P σ l0 st.data.dmem obl fx z) hp hpT hpC hpA hpD hpS hpK hpO hpRs hpG hpE hpR hpF hdk hd h208 hbud
-    hSr hcpy halloc hmalSd hreSd htls hplt hfree hfreeO hSf hF hx hC hpcs e K.outsHeap h.base.at'.1 h.base.at'.2 h.base.df rfl).bind fun st1 h1 ↦ ?_
+    hSr hcpy halloc hmalSd hreSd htls hplt hfree hfreeO hSf hF hx hC hpcs e K.outsHeap
+    (Nat.lt_of_le_of_lt (h.few hks K) (by decide)) h.base.at'.1 h.base.at'.2 h.base.df rfl).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨hole, σ1, l1, m1, σ2, l2, m2, b, σ', pp, m, σE, l, a1, ⟨a2, a3⟩, a4, a5, a6, -, d1, dS, hh, a7, -, -, a8⟩
   · exact .done _ (.inl h1)
   have E : FinEndAt c (finG c P σ l0 st.data.dmem obl fx z) sb obl σ1 l1 m1 σ2 l2 m2 b σ' pp m d1 dS hh σE l st1.data.dmem :=

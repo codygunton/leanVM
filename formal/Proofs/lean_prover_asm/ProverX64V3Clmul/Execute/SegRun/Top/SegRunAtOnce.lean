@@ -25,14 +25,16 @@ variable [Host] {I : WalkState GPow → Prop} {Stp : MachineState → Prop} {rt 
   {program : ProverAsm.Model.Shim.Program} {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData}
   {KE : (BitVec 64 → Prop) → DataMem → BitVec 64 × Nat → Option (Array (List LeanVM.Parameters.E)) → Prop}
 
-/-- **`segments::run`'s contract at `execute_once`'s calls.** `hI`: the bounds that each pass keeps hold of the first state; the others as in `segRun_in`. -/
+/-- **`segments::run`'s contract at `execute_once`'s calls.** `hI`: the bounds that each pass keeps hold of the first state; `hN`: the model's run gives no error and has room; the others as in `segRun_in`. -/
 theorem segRun_atOnce (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code k) (hal : ∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0)
     (hS : drainFrame + 232 ≤ S + WalkMem.walkFrame) (hI : I (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness
-      program.decoded.mainFrame x.input.word0 x.input.word1)) (hrun : OnceRuns I Stp rt S (tb + addrOf workerIdDtpoffLabel) off σ0 m0 KE) :
+      program.decoded.mainFrame x.input.word0 x.input.word1)) (hN : RunFits (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
+      (ProverX64V3Clmul.Execute.ExecOnce.seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1))
+    (hrun : OnceRuns I Stp rt S (tb + addrOf workerIdDtpoffLabel) off σ0 m0 KE) :
     SegRunAtOnce Stp rt tb off S0 S x program σ0 H0 m0 := by
-  refine segRun_in hp hal hS (fun T s r t d R bl hD ↦ ?_) hrun
-  obtain ⟨rfl, hn, σ, H, bl', seg, m, h, hC⟩ := hD
-  exact ⟨hI, hn, _, hC, fun q hq ↦ entryWr_heap h hq⟩
+  refine segRun_in hp hal hS (fun plan T s r t d R bl hD ↦ ?_) hrun
+  obtain ⟨rfl, rfl, hn, σ, H, bl', seg, m, h, hC⟩ := hD
+  exact ⟨hI, hN, hn, _, hC, fun q hq ↦ entryWr_heap h hq⟩
 
 end
 

@@ -93,14 +93,14 @@ theorem prove_published_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : 
       -- The entropy.
       (_hrk : RandomStateSpec b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
       -- The input, and the statement's executor halts on it.
-      (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex),
+      (_hv : ProverAsm.Statement.ValidInput x) (_hf : ProverAsm.Model.Segments.eventsFit x.adv = true) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex),
       Eventually (step1 Host.exe) (PublishedEnd C₀ b tb cell off cd (b.rt.budget + 5896) (callMem tb M t) x (replayFactsOf hex)) ⟨b.m0, Host.addrOf b.k⟩ := by
   let : Host := mkX64HostExt spec lay X hX
-  intro b x R tb cell off Sw cd M t Block C₀ ex hp hcd hld P C hMx hRC hdk hge hS hSw hrk hv hρ hex
+  intro b x R tb cell off Sw cd M t Block C₀ ex hp hcd hld P C hMx hRC hdk hge hS hSw hrk hv hf hρ hex
   obtain ⟨f1, m1, f2, m2⟩ := proverFile_facts hX hok hld
   obtain ⟨h1, h2⟩ := objects_of_process m2 P
   exact prove_published_on_file hX (proverFile_layout hok) hp hcd f2 h1 (fun r hr c hc ↦ h2 r hr c (prove_sub_all.cells tb hc)) hRC hdk hge hrk hS hSw
-    (fun hl ↦ C.legal (callImage_of_process hl f1 m1 P)) hMx hv hρ hex
+    (fun hl ↦ C.legal (callImage_of_process hl f1 m1 P)) hMx hv hf hρ hex
 
 end
 

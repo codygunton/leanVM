@@ -127,7 +127,7 @@ theorem prove_published_first
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The first state of the process: the loaded image and the statics' first values. The input, the stack and the heap.
     (hI : LoadedImage entryImage b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (hP : ProcessStart b.σ₀ tb off b.m0.dmem)
-    (I : ProveInput b x R) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    (I : ProveInput b x R) (hv : ProverAsm.Statement.ValidInput x) (hf : ProverAsm.Model.Segments.eventsFit x.adv = true) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The contract of `start`.
     (hstart : StartSpecK shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
     -- The statement's executor halts, with the facts on its replay.
@@ -135,7 +135,7 @@ theorem prove_published_first
     Eventually (step1 Host.exe) (PublishedEnd C₀ b tb (tb + addrOf workerIdDtpoffLabel) off cd S
       (callMem tb (OwnThread tb (tb + addrOf workerIdDtpoffLabel) off) none) x Rp) ⟨b.m0, Host.addrOf b.k⟩ :=
   prove_published hl hm hp hcd L E hlk (execOnlyAt_first hI) B hge h1 h2 h3
-    (EntryImage.legalCall_first hp hg (hI.mono proveAll_sub_entry) hP I) ((execOnlyAt_first hI).first_off proveImage_statics hI.loader.scratch) hv hρ hstart hex Rp hparts
+    (EntryImage.legalCall_first hp hg (hI.mono proveAll_sub_entry) hP I) ((execOnlyAt_first hI).first_off proveImage_statics hI.loader.scratch) hv hf hρ hstart hex Rp hparts
 
 end
 

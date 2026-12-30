@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Execute.WalkMem.BareKit
+public import ProverAsm.Model.Segments.SegRoom
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.JoinCold
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.ToLaunch
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.Callees
@@ -46,6 +48,9 @@ structure LaunchLib [Host] (c : Ctx) (off S : Nat) : Prop where
   room : S + workerFrame + drainFrame + 232 ≤ c.S + walkFrame
   /-- The environment of `execute_once`'s call. -/
   env : ∃ W, c.E = topoEnv W
+  /-- The program has no functions and no lines, and each segment's walk has room. -/
+  bare : WalkMem.BareKit c.K
+  walkRoom : ∀ (x : WalkState GPow) (p : Prediction Arg) (bs : List Nat) (i : Nat), ProverAsm.Model.Segments.WalkRoom c.plan (ProverAsm.Model.Segments.segInit x p bs i)
 
 end
 
@@ -74,16 +79,17 @@ theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Prep.LIn.of_launch {σ0 : RtS
 theorem LaunchLib.budget (F : LaunchLib c off S) : c.rt.budget ≤ S := Nat.le_trans (Nat.le_add_right _ _) F.claimRoom
 
 /-- The contracts of a claim's callees. -/
-theorem LaunchLib.claim (F : LaunchLib c off S) : Prep.ClaimCallees c S := Prep.claim_callees F.code F.claimRoom
+theorem LaunchLib.claim (F : LaunchLib c off S) : Prep.ClaimCallees c S := Prep.claim_callees F.code F.claimRoom F.bare F.walkRoom
 
 /-- **From the runtime's contracts** at the C library's stack `S0` and the workers' `Sw`, where a claim's stack is between them. -/
 theorem LaunchLib.of_contracts {tls cell : BitVec 64} {S0 Sw : Nat} (hR : RuntimeContracts c.rt S0 Sw tls cell off) (htls : c.σ0.tls 0 = tls)
     (hps : ∃ ks, Placed ExecuteRunClosure0.code ks) (hal : (addrOf tableLabel).toNat % 8 = 0) (hown : Prep.OwnSpecA c.rt (c.S + walkFrame - ownFrame))
     (hnew : Prep.GPowNewSpecA c.rt (c.S + walkFrame - gpowNewFrame)) (code : Prep.WorkerPlaced) (h1 : S0 + 6128 ≤ S) (h2 : S + workerFrame ≤ Sw)
-    (h3 : S + workerFrame + drainFrame + 232 ≤ c.S + walkFrame) (hE : ∃ W, c.E = topoEnv W) : LaunchLib c off S := by
+    (h3 : S + workerFrame + drainFrame + 232 ≤ c.S + walkFrame) (hE : ∃ W, c.E = topoEnv W) (hb : WalkMem.BareKit c.K)
+    (hw : ∀ (x : WalkState GPow) (p : Prediction Arg) (bs : List Nat) (i : Nat), ProverAsm.Model.Segments.WalkRoom c.plan (ProverAsm.Model.Segments.segInit x p bs i)) : LaunchLib c off S := by
   subst htls
   obtain ⟨⟨⟨hbud, -⟩, rfl, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hpool, -, -⟩, hdr, -⟩ := hR
-  exact ⟨hps, hal, hown, hnew, ⟨S0, by omega, hpool⟩, hdr _ (by omega) h2, code, by omega, h3, hE⟩
+  exact ⟨hps, hal, hown, hnew, ⟨S0, by omega, hpool⟩, hdr _ (by omega) h2, code, by omega, h3, hE, hb, hw⟩
 
 /-- **It holds of the context after the pool's setup.** -/
 theorem LaunchLib.cold {I : Image} {P : PoolPlace} {σ1 : RtState} {line : BitVec 64 × Nat} {lv : List Region} {d d1 : DataMem} (F : LaunchLib c off S)
@@ -104,6 +110,8 @@ theorem LaunchLib.cold {I : Image} {P : PoolPlace} {σ1 : RtState} {line : BitVe
   claimRoom := F.claimRoom
   room := F.room
   env := ⟨_, rfl⟩
+  bare := F.bare
+  walkRoom := F.walkRoom
 
 section
 
@@ -121,7 +129,7 @@ theorem launch_warm (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs
     (hwit : WordAt st.data.dmem (c.R + BitVec.ofNat 64 64) 8 (itOf c).toNat) (hclear : WordAt st.data.dmem (itOf c) 1 0)
     (hls : ExecOnce.LinksStatic st.data.dmem c.ma)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (SegRun.outBytes * segmentCount n c.threads)) :
-    Eventually (step1 Host.exe) (fun st' ↦ Prep.JoinStop st' ∨ Joined c s st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ProverX64V3Clmul.Runtime.AllocAbort st' ∨ Joined c s st') st := by
   obtain ⟨W, hE⟩ := F.env
   obtain ⟨ks, hps⟩ := F.closure
   have so := L.sofar
@@ -152,7 +160,7 @@ theorem launch_cold (h2 : SetupStops Stop c.rt tls off) (L0 : CallLib c tls cell
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (SegRun.outBytes * segmentCount n c.threads)) :
     Eventually (step1 Host.exe) (fun warm ↦ Stop warm ∨ ∃ (P : PoolPlace) (σ1 : RtState), c.At 2028 warm ∧
       ColdStart I c P σ σ1 off line (bl ++ own) tb st.data.dmem warm.data.dmem ∧
-        Eventually (step1 Host.exe) (fun st' ↦ Prep.JoinStop st' ∨ Joined (coldCtx c P σ1 (coldLines line) (bl ++ own) tb warm.data.dmem) s st') warm) st := by
+        Eventually (step1 Host.exe) (fun st' ↦ ProverX64V3Clmul.Runtime.AllocAbort st' ∨ Joined (coldCtx c P σ1 (coldLines line) (bl ++ own) tb warm.data.dmem) s st') warm) st := by
   obtain ⟨W, hE⟩ := F.env
   obtain ⟨ks, hps⟩ := F.closure
   obtain ⟨Si, hSi, hinit⟩ := F.init
@@ -186,15 +194,15 @@ end
 /-- **A dispatch, from `Ready` (1873) to the workers' join (2131)**, or a stop. With the pool set up, the join is of the call `c`. Else the dispatch goes from its launch
 (2006) to the end of its setup (2028), or to a stop of the setup, which can occur only before 2028; from there on to the join, of the context that starts at 2028. -/
 theorem ready_joined {tls cell : BitVec 64} {Sd : Nat} (h2 : SetupStops Stop c.rt tls off) (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s) (h : Face1873 c s st) :
-    Eventually (step1 Host.exe) (fun st1 ↦ Prep.JoinStop st1 ∨ Joined c s st1 ∨ Stop st1 ∨
+    Eventually (step1 Host.exe) (fun st1 ↦ ProverX64V3Clmul.Runtime.AllocAbort st1 ∨ Joined c s st1 ∨ Stop st1 ∨
       ∃ (I : Image) (P : PoolPlace) (σ σ1 : RtState) (line : BitVec 64 × Nat) (lv : List Region) (tb : Option GPowHdr) (launch : MachineState),
         c.At 2006 launch ∧ c.At 2028 st1 ∧ ColdStart I c P σ σ1 off line lv tb launch.data.dmem st1.data.dmem ∧
-          Eventually (step1 Host.exe) (fun st' ↦ Prep.JoinStop st' ∨ Joined (coldCtx c P σ1 (coldLines line) lv tb st1.data.dmem) s st') st1) st := by
+          Eventually (step1 Host.exe) (fun st' ↦ ProverX64V3Clmul.Runtime.AllocAbort st' ∨ Joined (coldCtx c P σ1 (coldLines line) lv tb st1.data.dmem) s st') st1) st := by
   obtain ⟨t, yp, p, n, es, bl0, own0, σ0, tb, hR, hP⟩ := h
   have hL := L0.join.lib.layout
   refine (Prep.ready_toLaunch L0.join.lib.placed hL F.own L0.merge.alloc L0.merge.memcpy F.gpow hR hP).bind fun st1 h ↦ ?_
   rcases h with h | ⟨bl, own, σ, it, bp, ob, hm, pg, hLa, hP1, hr, hF, hK, hbx, h112⟩
-  · exact .done _ (.inl (.inl h.1))
+  · exact .done _ (.inl h)
   have L := Prep.LIn.of_launch hL (.of_entry L0.join.lib.pre) hLa hr hF hK h112
   have hr := L0.finish.reads
   rcases hP1.pool hr with ⟨P, l, A, e, hh⟩ | ⟨I, off', line, C, hoff, hl⟩
@@ -209,13 +217,20 @@ theorem ready_joined {tls cell : BitVec 64} {Sd : Nat} (h2 : SetupStops Stop c.r
 /-- **`Joins` for a family `G`** that has the context after each setup (`hcold`). -/
 theorem joins_of {tls cell : BitVec 64} {Sd : Nat} (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (hF : ∀ {c}, G c → LaunchLib c off S) (hI : ∀ s, I s → LoopBy s)
     (hcold : ∀ {c I P σ σ1 line lv tb d d1}, G c → ColdStart I c P σ σ1 off line lv tb d d1 → G (coldCtx c P σ1 (coldLines line) lv tb d1))
-    (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : ∀ {c}, G c → SetupStops Stop c.rt tls off) : Joins G I Stop := fun {c _ _} hc hs h ↦
+    (h2 : ∀ {c}, G c → SetupStops Stop c.rt tls off) : Joins G I Stop := fun {c _ _} hc hs h ↦
   (ready_joined (h2 hc) (hG hc) (hF hc) (hI _ hs) h).bind fun st1 h ↦ by
     rcases h with h | h | h | ⟨I, P, σ, σ1, line, lv, tb, launch, -, -, K, h⟩
-    · exact .done _ (.inl (h1 _ h))
+    · exact .done _ (.inl ((h2 hc).alloc _ h))
     · exact .done _ (.inr ⟨c, hc, h⟩)
     · exact .done _ (.inl h)
-    · exact h.mono fun st' h ↦ h.imp (h1 _) fun h ↦ ⟨_, hcold hc K, h⟩
+    · exact h.mono fun st' h ↦ h.imp ((h2 hc).alloc _) fun h ↦ ⟨_, hcold hc K, h⟩
+
+/-- **The model's run of a later start** gives no error, as the entry's. -/
+theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Later.noErr {e c : Ctx} (h : Later e c) (hne : ∀ err, ¬ e.Run' e.x0 (.error err)) (err : ProverAsm.Model.Execute.ExecError) :
+    ¬ c.Run' c.x0 (.error err) := by
+  show ¬ ProverAsm.Model.Segments.Loops (ProverAsm.Model.Segments.execDriver c.plan) (ProverAsm.Model.Segments.segMachine c.plan) c.threads c.x0 _
+  rw [h.plan, h.num, h.start]
+  exact hne err
 
 /-- **The loop head's bounds** hold again after each pass that goes on. -/
 theorem bounds_keep : PassKeeps c fun s ↦ LoopBy s ∧ ShortBy s := by
@@ -227,20 +242,21 @@ abbrev Calls (e : Ctx) (tls cell : BitVec 64) (off Sd S : Nat) (c : Ctx) : Prop 
 
 /-- **`Joins` for the calls that come of `e`**: these have the context after each setup. `hla`, `hbl`: facts of `e`'s start. -/
 theorem joins_libs {e : Ctx} {tls cell : BitVec 64} {Sd : Nat} (hla : LiveApart e.σ0 e.m0.dmem) (hbl : ∀ b ∈ e.bl0, b ∈ e.σ0.live) (hI : ∀ s, I s → LoopBy s)
-    (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : SetupStops Stop e.rt tls off) : Joins (Calls e tls cell off Sd S) I Stop :=
-  joins_of (·.2.1) (·.2.2) hI (fun h K ↦ ⟨K.later h.1 hla hbl, h.2.1.cold K, h.2.2.cold K⟩) h1 fun h ↦ h.1.rt ▸ h2
+    (h2 : SetupStops Stop e.rt tls off) : Joins (Calls e tls cell off Sd S) I Stop :=
+  joins_of (·.2.1) (·.2.2) hI (fun h K ↦ ⟨K.later h.1 hla hbl, h.2.1.cold K, h.2.2.cold K⟩) fun h ↦ h.1.rt ▸ h2
 
 /-- **`segments::run`**, from its entry to its epilogue (4843), or to a stop, whatever the state of the process's pool: from what one call takes. The call `c'` that returns
 is `c`, or `c` from the end of the pool's setup on (`Later c c'`): the same code, plan, program, threads and start `x0`, `es0` of the model's run, and `c`'s registers and
 return address, so `AtRet c'` is about `c`'s result and `c`'s run. Of the runtime where `c'` starts: `Later.move` (it and memory changed only as `c` may change them),
 `Later.main`, `Later.blocks` (the objects' blocks), `Later.table` and `Later.tableAt` (`TABLE`). -/
-theorem segRun_libs {tls cell : BitVec 64} {S0 Sd : Nat} (L : CallLib c tls cell off Sd) (F : LaunchLib c off S) (h1 : ∀ st, Prep.JoinStop st → Stop st)
+theorem segRun_libs {tls cell : BitVec 64} {S0 Sd : Nat} (L : CallLib c tls cell off Sd) (F : LaunchLib c off S)
+    (hne : ∀ err, ¬ c.Run' c.x0 (.error err))
     (h2 : SetupStops Stop c.rt tls off) (hpre : Leave.StartPre c) (hc : Contracts c.rt S0 tls cell off) (hS : S0 ≤ c.S)
     (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) (hx : LoopBy c.x0) (hx' : ShortBy c.x0) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ c', Calls c tls cell off Sd S c' ∧ AtRet c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩ :=
   have so := Leave.Sofar.entry hpre
-  segRun_joins (·.2.1) (joins_libs (I := fun s ↦ LoopBy s ∧ ShortBy s) so.apart (fun _ hb ↦ so.live_of_lv hb) (fun _ h ↦ h.1) h1 h2) (fun _ h ↦ h)
-    (fun _ ↦ bounds_keep) (fun st h ↦ h1 st (.inl h)) ⟨.refl hpre.table.1, L, F⟩ hpre hc hS hpool ⟨hx, hx'⟩
+  segRun_joins (·.2.1) (joins_libs (I := fun s ↦ LoopBy s ∧ ShortBy s) so.apart (fun _ hb ↦ so.live_of_lv hb) (fun _ h ↦ h.1) h2) (fun _ h ↦ h)
+    (·.2.2.bare) (fun _ ↦ bounds_keep) (fun h ↦ h.1.noErr hne) h2.alloc ⟨.refl hpre.table.1, L, F⟩ hpre hc hS hpool ⟨hx, hx'⟩
 
 end
 

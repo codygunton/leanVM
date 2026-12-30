@@ -62,6 +62,7 @@ structure PlanSrc (R : BitVec 64 → Prop) (d : DataMem) (pl : BitVec 64) (cp : 
   opsR : NoWrap ph.ops (48 * cp.prog.size) ∧ ReadsIn R ph.ops (48 * cp.prog.size)
   sites : SegWalk.SitesAt d ph.program
   sitesR : ∀ q, SegWalk.sitesFoot d ph.program q → R q
+  bare : BareAt d ph.program
 
 /-- **The lists of `plan`** are `cp`'s hints by the index table `at'`, each hint with its stream number of `ids`. -/
 structure PlanLists (cp : Compiled) (ids : List Nat) (mk : Nat → Option Nat) (at' : List Nat) (first : Nat → Nat)
@@ -203,6 +204,7 @@ theorem PlanSrc.shared {pl : BitVec 64} {cp : Compiled} {ids : List Nat} {mk : N
           fits := hf }
       sites := h.sites.of_foot fun q hq ↦ hag q (h.sitesR q hq)
       sitesReads := fun q hq ↦ h.sitesR q (SegWalk.sitesFoot_of_agree (fun q hq ↦ hag q (h.sitesR q hq)) hq)
+      bare := h.bare.of_foot fun q hq ↦ hag q (h.sitesR q hq)
       hints := fun pc l hl i hi ↦ ?_
       sids := fun pc l hl i hi ↦ ?_
       refs := fun pc l hl i hi p hp ↦ ?_

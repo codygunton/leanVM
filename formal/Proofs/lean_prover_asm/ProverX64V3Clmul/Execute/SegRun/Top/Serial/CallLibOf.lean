@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.WalkMem.BareKit
 public import ProverX64V3Clmul.Execute.SegRun.Top.MergeLibPlaced
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Joins
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.WalkFromMem
@@ -39,10 +40,10 @@ theorem CallLib.of_contracts (J : JoinLib c) (W : WalkMemSpecIn c.K c.rt c.S) (h
 /-- **`segments::run`**, from its entry to its epilogue (4843), or to a stop: with a pool, or with none and one dispatch that sets it up.
 The call `c'` that returns is the same call (`Later c c'`, see `segRun_libs`). -/
 theorem segRun_of_contracts {S : Nat} {Stop : MachineState → Prop} (L : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hR : RuntimeContracts c.rt S0 Sw tls cell off)
-    (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : SetupStops Stop c.rt tls off) (hS : S0 ≤ c.S) (hpre : Leave.StartPre c)
+    (hne : ∀ err, ¬ c.Run' c.x0 (.error err)) (h2 : SetupStops Stop c.rt tls off) (hS : S0 ≤ c.S) (hpre : Leave.StartPre c)
     (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) (hx : LoopBy c.x0) (hx' : ShortBy c.x0) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ c', Calls c tls cell off Sd S c' ∧ AtRet c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩ :=
-  segRun_libs L F h1 h2 hpre hR.1 hS hpool hx hx'
+  segRun_libs L F hne h2 hpre hR.1 hS hpool hx hx'
 
 end
 

@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Held
 public import ProverX64V3Clmul.Execute.SegWalk.ErrCallees
+public import ProverX64V3Clmul.Execute.WalkMem.CalleesBare
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Closure20
 public import Bridge.ProverX64V3Clmul.Code.Execute.MemConflict
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.MemConflict
@@ -18,7 +19,7 @@ cell below `used`, else `Cell::UNWRITTEN`'s, a bounds check on the page table); 
 `add $72, %rsp`; `ret`.
 
 `memConflict_spec`: from `ExecError::new`'s contract with `S` bytes of stack, `Mem::conflict` meets
-`MemConflictSpec` with `S + 80`. The walks: `wEnt` from the entry to the `cmov` (directive 21), the
+`MemConflictBareSpec` with `S + 80`. The walks: `wEnt` from the entry to the `cmov` (directive 21), the
 cell's address computed (the path past `used` is refuted by `cell < used`; the bounds check's panic
 is a stop); `wMid` from there to the call, the cell (a region at the `cmov`'s value) read;
 `wRet` from the return.
@@ -142,9 +143,9 @@ end
 section
 variable [Host] {k : Nat}
 
-/-- **`Mem::conflict` meets `MemConflictSpec`**, from `ExecError::new`'s contract. -/
+/-- **`Mem::conflict` meets `MemConflictBareSpec`**, from `ExecError::new`'s contract. -/
 public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
-    (he : ExecErrorNewAllocSpec rt S) : MemConflictSpec rt (S + 80) := by
+    (he : ExecErrorNewBareSpec rt S) : MemConflictBareSpec rt (S + 80) := by
   intro σ hm x tb v m hpre
   obtain ⟨P, hargs, hc⟩ := hpre
   change Eventually _ _ ({ data := m, pc := Kraken.label! entryLabel } : MachineState)
@@ -467,8 +468,11 @@ public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
       omega
     · rw [hrsi']
       exact (hppS _ fun q hq ↦ hs2 q fun h ↦ (hR q hq).2.2.2.2.1 (hin q h)).1
-  refine call_leafS (env := env2) (Stp := AtAllocFailure) hpc2 (he σ) hpre2
-    (fun st3 hpc3 hrsp3 hQ ↦ ?_) (fun st h ↦ .done _ (.inr h))
+  have hbare (hb : Bare m.dmem ma) : BareAt st2.data.dmem (reg st2.data .rsi) := by
+    rw [hrsi']
+    exact (hb pp hppW).of_foot fun q hq ↦ hs2 q fun h ↦ (hR q ((hppS m.dmem fun _ _ ↦ rfl).2 q hq)).2.2.2.2.1 (hin q h)
+  refine (SpecOrFail.at (he σ) st2.data).leaf (env := env2) hpc2 hpre2
+    (fun st3 hpc3 hrsp3 hQ ↦ ?_) (fun st h ↦ .done _ (.inr (h.imp fun h0 hb ↦ h0 (hbare hb))))
   obtain ⟨hdf3, σ', eb, hpost, hno', hnew, hswap, hhand, -⟩ := hQ
   /- The return. -/
   let env3 : Env := frameEnv m st3.data 80 []

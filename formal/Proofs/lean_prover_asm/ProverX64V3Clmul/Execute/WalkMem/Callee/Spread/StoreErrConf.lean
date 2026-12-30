@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.StoreOkLook
 # `Mem::spread` (x86-64): the call of `Mem::conflict`
 
 `conf_step`: from the call of `Mem::conflict(frame + 200, self, p, v)` (`ConfAt`), `p < used`,
-`MemConflictSpec` (its arguments `SInv.errArgs`; its `TABLE` kept by the `Once` word), the run's
+`MemConflictBareSpec` (its arguments `SInv.errArgs`; its `TABLE` kept by the `Once` word), the run's
 invariant with the error's block `eb` (`SInv.callPost`): back at `196` (`AtConf`) with the error
 (`NewErrAt`) at the frame's `200`.
 
@@ -55,10 +55,10 @@ variable [Host] {c : SCtx} {k : Nat}
 
 /-- **The call of `Mem::conflict`**: back at `196` with the error at the frame's `200`, or a
 stop. -/
-theorem conf_step (hP : c.Pre) (hconf : MemConflictSpec c.rt c.S) {x : Mem GPow} {todo : List Nat}
+theorem conf_step (hP : c.Pre) (hconf : MemConflictBareSpec c.rt c.S) {x : Mem GPow} {todo : List Nat}
     {p : Nat} {ps0 : List Nat} {st : MachineState} (h : ConfAt c k x todo p ps0 st)
     (hlt : p < x.used) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtConf c k st' ∨ AtAllocFailure st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtConf c k st' ∨ ProverX64V3Clmul.Runtime.FailStop (¬ Bare c.m0.dmem c.ma) st') st := by
   obtain ⟨hpc, hret, s, th, mh, ps, i, m0, rfl, hrest, E, h14, I, hrsp, hr12, hr15, hA, hT, hrdi,
     hrsi, hrdx, hrcx, hkr⟩ := h
   have hF0 := hP.F_toNat
@@ -100,7 +100,7 @@ theorem conf_step (hP : c.Pre) (hconf : MemConflictSpec c.rt c.S) {x : Mem GPow}
   have hst : st = { data := st.data, pc := Kraken.label! memConflictLabel } := by rw [← hpc]
   rw [hst]
   refine Eventually.bind (hconf s.σ s.hm s.x s.tb c.v st.data hpre) fun st2 h2 ↦
-    h2.elim (fun ⟨hpc2, hrsp2, eb, hpost⟩ ↦ ?_) fun hs ↦ .done _ (.inr hs)
+    h2.elim (fun ⟨hpc2, hrsp2, eb, hpost⟩ ↦ ?_) fun hs ↦ .done _ (.inr (hs.imp fun h0 hb ↦ h0 (by rw [hrsi]; exact I.bare hP hb)))
   rw [hrsi, hrdi] at hpost
   have hWc : ∀ q, InRange (c.F + 200#64) errBytes q → scratch c.m0 c.T q := fun q hq ↦
     hP.frame_scratch (o := 200) (by decide) hq

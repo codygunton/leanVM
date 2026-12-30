@@ -91,7 +91,7 @@ theorem launch_joined_start {Stp : MachineState → Prop} {ks : Nat} {W : BitVec
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads)) (hal : (addrOf tableLabel).toNat % 8 = 0)
     (hcal : ∀ {P σ1 d1}, ColdStart I c P σ σ1 off line (bl ++ own) tb st.data.dmem d1 → ClaimCallees (coldCtx c P σ1 (coldLines line) (bl ++ own) tb d1) S) :
     Eventually (step1 Host.exe) (fun warm ↦ Stp warm ∨ ∃ P σ1, c.At 2028 warm ∧ ColdStart I c P σ σ1 off line (bl ++ own) tb st.data.dmem warm.data.dmem ∧
-      Eventually (step1 Host.exe) (fun st' ↦ JoinStop st' ∨
+      Eventually (step1 Host.exe) (fun st' ↦ ProverX64V3Clmul.Runtime.AllocAbort st' ∨
         JoinedAt (coldCtx c P σ1 (coldLines line) (bl ++ own) tb warm.data.dmem) s t yp p n es' bl own ob st.data.dmem st') warm) st := by
   have hw : ∀ {q}, c.E.writes c.m0 q → W q := fun h ↦ by rwa [hE] at h
   refine (launch_setup hp L hinit hSi C held hsd hgr hit hwit hW hEl hok).mono fun st1 h ↦ h.imp_right fun ⟨σ1, pn, p', wp, h⟩ ↦ ?_
