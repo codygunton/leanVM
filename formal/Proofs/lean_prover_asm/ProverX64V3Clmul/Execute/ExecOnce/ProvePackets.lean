@@ -11,10 +11,11 @@ import ProverX64V3Clmul.Shim.Drop.Prog.Spec
 import ProverAsm.Heavy
 
 /-!
-# From `leanvm_prover_prove`'s entry to the end of its build, for the published run (x86-64)
+# From `leanvm_prover_prove`'s entry to `prove_execution`'s entry and the cuts of its build, for the published run (x86-64)
 
-**`prove_published`**: a legal call of Prove, on an input for which the statement's executor halts, runs from its entry to the cuts of its build for the run that
-`execute_once` publishes: the serial run, in memory with at least its pages; or to one of the other ends of `PublishedEnd`. `prove_to_packets` takes `execute_once`'s contract at each call, and that `execute_with` returns a run of
+**`prove_published`**: a legal call of Prove, on an input for which the statement's executor halts, runs from its entry to `prove_execution`'s entry for the run that
+`execute_once` publishes: the serial run, in memory with at least its pages. From there it runs to a cut of the build, to an error before the build (`FrontErr`), or to a stop. Or the call
+ends before `prove_execution`'s entry, in one of the other ends of `PublishedEnd`. The theorem does not say that the build finishes. `prove_to_packets` takes `execute_once`'s contract at each call, and that `execute_with` returns a run of
 the input's program (`RunsProg`). Here the contract is proved at the one call that the run reaches (`once_closed_in`), and `runsProg_of_serial` gives `RunsProg`.
 
 **Open**: at Prove's entry, the linked and loaded program (`LegalCall.image`, `ExecOnlyAt`, `ExecLink`, `ProveLink`, `LayoutSecs`, the placed code) and, for a later call, that the
@@ -46,7 +47,8 @@ public section
 /-- **The ends of the run** from Prove's entry `b`:
 
 - `build`: this call reached `prove_execution`'s entry `mx` (`runs`) with the published run. One `program` is in all clauses: `start` made it (`at_`), its serial run is `y`, `es`, the
-  callees `C` return that run with `P` pages (`gives`), and `AtExecution` is for `C` and it. From `mx`: the cuts of the build, `FrontErr` or a stop, for the same run (`run`);
+  callees `C` return that run with `P` pages (`gives`), and `AtExecution` is for `C` and it. From `mx`, for the same run (`run`): a cut of the build, `FrontErr`, or a stop. It is the
+  arrival at `mx` that the clause gives, not the end of the build;
 - `returned`: `cpu::prove` returned to Prove. The clause gives the state there. It does not say why the call returned, nor that a run was published;
 - `final`: Prove's return with an error of the input before `cpu::prove`'s call, or a failed allocation;
 - `claim`: a state where an allocation failed or at `resume_unwind`. The clause does not say which call reached it;
@@ -90,7 +92,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)}
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog}
 
-/-- **`leanvm_prover_prove` from its entry to the cuts of its build, for the published run.** -/
+/-- **`leanvm_prover_prove` from its entry to `prove_execution`'s entry and the cuts of its build**, for the published run, or to one of the other ends of `PublishedEnd`. -/
 theorem prove_published
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
