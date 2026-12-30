@@ -136,26 +136,16 @@ def EntryReturn (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (st
   st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ SavedOff c.σ₀.own c.m0 st.data ∧ st.data.df = false ∧ EntryPost C x c.outp c.buf c.cap st.data ∧
     SameOutside c.m0.dmem st.data.dmem fun a ↦ OutRegion c.outp c.buf c.cap 1 a ∨ c.Stack a ∨ c.σ₀.own a ∨ Unm c.m0 a
 
-/-- **The return**: a `ret` leaf of a cut `A` past `start` (writing nothing) is the entry's end,
-given the direction flag clear at the cut, and `EntryPost` from the output's words `L` and `F`
-(ghosts `66` and `67`) and the memory the cut's. -/
-theorem exit_with (he : EntryBase c x R) {A : Cut2}
+/-- **The output's words at a `ret` leaf** of a cut `A` past `start`: `L` and `F` (ghosts `66` and `67`), and the memory the cut's. -/
+theorem exit_wrote {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g st (rtRel c.σ₀.own)) (hA0 : A.rs[0]? = some (17, frameSize + 8))
-    (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) (hdirty : A.dirty = dirty0)
-    (hw : ∀ w ∈ outW, w ∈ A.words) {S : SState} {a : Sym}
-    (hm : Match (A.envAt c.k g st.data) S st'.data) (hdf : st.data.df = false)
-    (hpc : st'.pc = Int64.ofBitVec (a.eval (A.envAt c.k g st.data)))
-    (hok : exitOk frameSize A.toCut S a [] = true) {L F : Nat}
+    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g st (rtRel c.σ₀.own)) (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32))
+    (hw : ∀ w ∈ outW, w ∈ A.words) {S : SState}
+    (hm : Match (A.envAt c.k g st.data) S st'.data)
+    (hwl : writesWithin S [] = true) {L F : Nat}
     (h66 : g 66 = BitVec.ofNat 64 L) (h67 : g 67 = BitVec.ofNat 64 F)
-    (hlt : L < 2 ^ 64 ∧ F < 2 ^ 64)
-    (hpost : OutputWritten st'.data.dmem c.outp L F →
-      (∀ p, st'.data.dmem.get? p = st.data.dmem.get? p) → EntryPost C x c.outp c.buf c.cap st'.data) :
-    EntryReturn C c x st' := by
-  obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc hok
-  have hwl : writesWithin S [] = true := by
-    simp only [exitOk, Bool.and_eq_true] at hok
-    exact hok.2
+    (hlt : L < 2 ^ 64 ∧ F < 2 ^ 64) :
+    OutputWritten st'.data.dmem c.outp L F ∧ ∀ p, st'.data.dmem.get? p = st.data.dmem.get? p := by
   have hsame : ∀ p, st'.data.dmem.get? p = st.data.dmem.get? p := fun p ↦
     (hm.sameOutside_within hA.wf hwl) p not_inLim_nil
   have hknown : ∀ w ∈ outW, ∀ i < w.n, st'.data.dmem.get?
@@ -177,6 +167,29 @@ theorem exit_with (he : EntryBase c x R) {A : Cut2}
       rw [this]
       show some (byteOf (g 67) i) = _
       rw [h67]
+  exact ⟨hout, hsame⟩
+
+/-- **The return**: a `ret` leaf of a cut `A` past `start` (writing nothing) is the entry's end,
+given the direction flag clear at the cut, and `EntryPost` from the output's words `L` and `F`
+(ghosts `66` and `67`) and the memory the cut's. -/
+theorem exit_with (he : EntryBase c x R) {A : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g st (rtRel c.σ₀.own)) (hA0 : A.rs[0]? = some (17, frameSize + 8))
+    (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) (hdirty : A.dirty = dirty0)
+    (hw : ∀ w ∈ outW, w ∈ A.words) {S : SState} {a : Sym}
+    (hm : Match (A.envAt c.k g st.data) S st'.data) (hdf : st.data.df = false)
+    (hpc : st'.pc = Int64.ofBitVec (a.eval (A.envAt c.k g st.data)))
+    (hok : exitOk frameSize A.toCut S a [] = true) {L F : Nat}
+    (h66 : g 66 = BitVec.ofNat 64 L) (h67 : g 67 = BitVec.ofNat 64 F)
+    (hlt : L < 2 ^ 64 ∧ F < 2 ^ 64)
+    (hpost : OutputWritten st'.data.dmem c.outp L F →
+      (∀ p, st'.data.dmem.get? p = st.data.dmem.get? p) → EntryPost C x c.outp c.buf c.cap st'.data) :
+    EntryReturn C c x st' := by
+  obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc hok
+  have hwl : writesWithin S [] = true := by
+    simp only [exitOk, Bool.and_eq_true] at hok
+    exact hok.2
+  obtain ⟨hout, hsame⟩ := exit_wrote hA hA2 hw hm hwl h66 h67 hlt
   refine ⟨h1, h2, ⟨h3.regs, h3.kept.off⟩, hm.df.trans hdf, hpost hout hsame, h4.mono fun q hq ↦ ?_⟩
   rcases hq with hq | hq | hq | hq
   · rw [hdirty, List.append_nil] at hq

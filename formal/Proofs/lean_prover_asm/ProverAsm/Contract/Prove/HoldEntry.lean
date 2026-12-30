@@ -268,13 +268,25 @@ def CodeSame (b : Ctx) (d : DataMem) : Prop :=
   ∀ q, (b.m0.dmem.get? q).isSome → ¬ b.σ₀.own q → ¬ InRange (b.base - BitVec.ofNat 64 b.S) (b.S + frameSize + 8) q → ¬ InRange b.outp 32 q → ¬ InRange b.buf b.cap q →
     d.get? q = b.m0.dmem.get? q
 
+/-- Each live block is one of the entry's, or made of bytes that were the runtime's or unmapped there. -/
+def NewOrOld (b : Ctx) (l : List HeapBlock) : Prop := ∀ c ∈ l, c ∈ b.σ₀.live ∨ FreshB b c
+
+/-- **Prove's own frame at the call of `cpu::prove`** at `st`, from the entry `b`: the cut before the call, the leaf to the call, and the runtime at `σ` with the blocks that Prove gives back later.
+`prove_back` goes on from it at the call's return. -/
+def CallFrame (PR : ProgramRepr) (b : Ctx) (x : Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (st : MachineState) : Prop :=
+  ∃ (r : Run) (g : Nat → BitVec 64) (s : MachineState), program = r.program ∧ bl = r.bl ∧ RunOk PR b x r ∧
+    At2 b.k b.m0 frameSize b.Out NoH callProve (fun _ _ ↦ True) g s (rtRel b.σ₀.own) ∧ GW r 0 0 g ∧ x.rho < 2 ^ 32 ∧ ¬ (b.cap ≠ 0 ∧ b.buf.toNat = 0) ∧ g 22 = b.outp ∧
+    Match (callProve.envAt b.k g s.data) wCallProve.S0 st.data ∧ Stop.Ok (callProve.envAt b.k g s.data) b.k st (.call cpuProveLabel afterProve.i) ∧
+    RtNow b σ st.data.dmem ∧ TodoOk b σ (r.elems 0 ++ r.wb ++ r.bl) r.dh st.data.dmem
+
 /-- **At the call of `cpu::prove`**, with `H` held: the arguments that passed (`ArgsOk`); `CpuProveHeldPre`, for a program that `start` made from the input;
-`Q` of the live blocks; where the arguments are; that the program is apart from the other objects; and which bytes are as at the entry. -/
+`Q` of the live blocks; where the arguments are; that the program is apart from the other objects; which bytes are as at the entry; and Prove's own
+frame (`CallFrame`). No end of a theorem has this predicate: `ExecOnce.AtCpuProve`, `CallsCpuProve` and `AtCallerKept` do not ask for the frame. -/
 def AtCpuProve (H : HoldSet) (Q : List HeapBlock → Prop) (PR : ProgramRepr) (b : Ctx) (x : Input) (st : MachineState) :
     Prop :=
   st.pc = Kraken.label! cpuProveLabel ∧ ArgsOk b x ∧ ∃ σ program bl, StartProgram x program ∧
     CpuProveHeldPre H PR b.rt b.S σ x program bl x.rho st.data ∧ Q σ.live ∧ AtSlots b st.data ∧
-    ProgramApart bl st.data ∧ CodeSame b st.data.dmem
+    ProgramApart bl st.data ∧ CodeSame b st.data.dmem ∧ CallFrame PR b x σ program bl st
 
 /-- `QStarted` with what `H` says of the live blocks and of the hole, at `start`'s call and at its return. -/
 def QStartedLive (PR : ProgramRepr) (b : Ctx) (H : HoldSet) (Q : List HeapBlock → Prop) (x : Input)
@@ -552,7 +564,8 @@ theorem prove_call (he : EntryBase c x R) (hr : RunOk PR c x r)
   exact .done _ ⟨hpc.1, ⟨hp.rate, hp.buf⟩, σ, r.program, r.bl, ⟨r.A, r.pI, r.pH, r.pA, r.pNB, r.pNL, r.pS, r.pE, r.pV, r.o,
     hr.encodes, hr.mainFrame, hr.areas, hr.start⟩, ⟨hpre, hat, hoff, fun b hb ↦ hvis b (by simp [hb]), _, hwitn,
       fun b hb ↦ ⟨⟨(ht1.2 b (List.mem_append_left _ hb)).1, hvis b (List.mem_append_left _ hb)⟩,
-        hfresh b (List.mem_append_left _ hb)⟩⟩, hQ, ⟨hpc.2, hrsp1, hrdi, hrsi, hr8⟩, programApart_call he hr hrdi hrsi hr8, code_same he hA hsame⟩
+        hfresh b (List.mem_append_left _ hb)⟩⟩, hQ, ⟨hpc.2, hrsp1, hrdi, hrsi, hr8⟩, programApart_call he hr hrdi hrsi hr8, code_same he hA hsame,
+    r, g, s, rfl, rfl, hr, { hA with p := trivial }, hp.gw, hp.rate, hp.buf, hp.outp, hm, hpc, hn1, ht1⟩
 
 /-- **At the call of `cpu::prove`**, from the watched entry. -/
 theorem prove_watched (hc : c = b.watch H Q) (he0 : EntryBase b x R) (K : HoldEntry b H R)

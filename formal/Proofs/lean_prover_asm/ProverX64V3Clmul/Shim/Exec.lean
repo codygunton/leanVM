@@ -90,10 +90,10 @@ theorem msb_var [Kraken.Labels] {env : Env} {g : Nat → BitVec 64} (hv : env.va
     exact Bool.eq_false_iff.mpr fun h' ↦ h ((msb_iff _).mp h')
 
 /-- **Past `Execution`'s site, and a `Witness` fault's `String`**: the status. -/
-theorem afterWit_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
+theorem afterWit_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH afterWit (QWit C c x r dp rb) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Final C c x) s := by
+    Eventually (step1 Host.exe) (Ended C c x r) s := by
   obtain ⟨e, hres, h5, hp⟩ := hA.p
   have h0 := (exec_res hp hres).1
   have hW := hp.W_err hres
@@ -111,10 +111,10 @@ theorem afterWit_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
           rw [faultStatus_eq, h5]; rfl)
 
 /-- **Past `Execution`'s site**: a `Witness` fault's `String` given back, the fault's status. -/
-theorem faultStr_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
+theorem faultStr_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH faultStr (QFault C c x r dp rb) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Final C c x) s := by
+    Eventually (step1 Host.exe) (Ended C c x r) s := by
   obtain ⟨e, hres, hp, h49⟩ := hA.p
   have h0 := (exec_res hp hres).1
   have hW := hp.W_err hres
@@ -186,15 +186,15 @@ theorem faultStr_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
       hp' hm hpc rfl (lim := [(0, 0, 8)]) (by heavy_decide) (by rfl) (by heavy_decide) ?_
       (sg := []) (by heavy_decide) (by heavy_decide) (fun _ _ _ _ _ _ _ ↦ rfl) hp.gw.len
       hp.gw.fpc hp.gw.lt (fun _ h ↦ by cases h) rfl fun _ hp2 ↦ ⟨e, hres, h5', hp2⟩).bind
-      fun _ h ↦ afterWit_final H h
+      fun _ h ↦ afterWit_ended H h
     refine (hm.regs .rdi (.var 75) (by heavy_decide)).trans ?_
     simp [resF, eval_var]
 
 /-- **Past `Execution`'s site's `free`**: to `faultStr`. -/
-theorem afterSite_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
+theorem afterSite_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH afterSite (QFault C c x r dp rb) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Final C c x) s := by
+    Eventually (step1 Host.exe) (Ended C c x r) s := by
   obtain ⟨e, hres, hp, h49⟩ := hA.p
   refine At2.walk H.hp hA wAfterSite ⟨trivial, trivial⟩ ⟨fun _ ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have h := PF.next H.he (B := faultStr) rfl rfl rfl hA hp hm hpc (σ := []) (lim := [])
@@ -202,13 +202,13 @@ theorem afterSite_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock
     (fun _ _ _ _ _ _ _ ↦ rfl) hp.gw.len hp.gw.fpc hp.gw.lt (fun _ h ↦ by cases h)
     (fun _ h ↦ by cases h) (P' := QFault C c x r dp rb) fun hp' ↦ ⟨e, hres, hp', h49⟩
   rw [gOf_nil] at h
-  exact faultStr_final H h
+  exact faultStr_ended H h
 
 /-- **`Execution`'s block**: its site's `String` given back (or none), the `pc` written. -/
-theorem t177_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
+theorem t177_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (target 177) (QTarget C c x r 1 dp rb) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Final C c x) s := by
+    Eventually (step1 Host.exe) (Ended C c x r) s := by
   obtain ⟨hp, hnok, hj, -⟩ := hA.p
   obtain ⟨e, hres⟩ : ∃ e, r.cpu C x = .error (.execution e) := by
     revert hj hnok
@@ -247,7 +247,7 @@ theorem t177_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
       simpa using this
     have hp' := hp.repend (pend' := if faultIdx e.fault = 5 then vecBlock 1 (resF g 4) (resF g 5)
       else []) (by rw [hrb, hz]; simp [vecBlock])
-    refine faultStr_final H (PF.next H.he (B := faultStr) rfl rfl rfl hA hp' hm hpc (σ := sigX)
+    refine faultStr_ended H (PF.next H.he (B := faultStr) rfl rfl rfl hA hp' hm hpc (σ := sigX)
       (lim := [(2, 24, 32)]) (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) rfl
       (by heavy_decide) hk h66 h67 ⟨by decide, by omega⟩ (fun _ h ↦ by cases h)
       (fun _ h ↦ by cases h) (P' := QFault C c x r dp rb) fun hp2 ↦
@@ -265,7 +265,7 @@ theorem t177_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
       hA hp' hm hpc rfl (lim := [(0, 0, 8), (2, 24, 32)]) (by heavy_decide) (by rfl)
       (by heavy_decide) ?_ (sg := sigX) (by heavy_decide) (by heavy_decide) hk h66 h67
       ⟨by decide, by omega⟩ (fun _ h ↦ by cases h) rfl fun _ hp2 ↦
-        ⟨e, hres, hp2.repend hX, h49⟩).bind fun _ h ↦ afterSite_final H h
+        ⟨e, hres, hp2.repend hX, h49⟩).bind fun _ h ↦ afterSite_ended H h
     refine (hm.regs .rdi (.var 71) (by heavy_decide)).trans ?_
     simp [resF, eval_var]
 
