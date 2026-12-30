@@ -106,7 +106,7 @@ omit [Kraken.Labels] in
 theorem sinkGroup_mem : sinkGroup ∈ proveImageAll.groups := List.mem_append_right _ List.mem_cons_self
 
 omit [Kraken.Labels] in
-/-- No two of the sink's tables have the same bytes, so the linker keeps them apart. -/
+/-- No two of the sink's tables have the same bytes, so `GroupApart` asks that they are apart. -/
 theorem absorb_bytes : absorbTables.Pairwise fun t t' ↦ t.2 ≠ t'.2 := by decide +kernel
 
 omit [Kraken.Labels] in
