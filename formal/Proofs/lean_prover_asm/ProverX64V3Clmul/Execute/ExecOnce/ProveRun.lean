@@ -227,7 +227,7 @@ theorem run_passes_of_started_in {μ : ChainKind} {md : ProverX64V3Clmul.Execute
     -- How much is said of a stop in `segments::run`.
     {Lc : LayoutEnds} (hLc : HasAlloc Lc) (hmd : md.Ok x.adv)
     -- The ends of the two setups.
-    (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st) (hN : SetupsEnd Et Ep b.rt tb off)
+    (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st) (hN : PoolUninit b.m0.dmem → SetupsEnd Et Ep b.rt tb off)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -266,7 +266,10 @@ theorem run_passes_of_started_in {μ : ChainKind} {md : ProverX64V3Clmul.Execute
   · intro D σ0 program bl0 m0 m1 y es A hs hld hE hR hser
     obtain ⟨σ', m1', m', L', d, Z, hM, hup, hnew, hfr⟩ := hR
     have hu : (serialExec (Block := Block) program y es).unconstrainedReads = [] := Array.toList_eq_nil_iff.2 (hser.noted_nil hv A.made hex)
-    have once := once_mode (md := md) hW hEt hEp (Block := Block) hpl hks hkm c1 c2 c3 hs hld A.made hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩ hmd hN
+    have hN0 : PoolUninit m0.dmem → SetupsEnd Et Ep b.rt tb off := fun hu ↦ hN (Classical.byContradiction fun hn ↦ by
+      obtain ⟨_, _, h, -⟩ := vocab_iff.1 A.shared.shared.1
+      exact (h.thr.2 hn).2 hu)
+    have once := once_mode (md := md) hW hEt hEp (Block := Block) hpl hks hkm c1 c2 c3 hs hld A.made hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩ hmd hN0
     have hcpu := publish_late_error_causes hLc K L E B hcp hcw A hs once hlib.1 (by omega) fun P hP C hC ↦ runsProg_of_serial hv A.made hser hex Rp hparts hP (hC _ _ _)
     have hret := late_from_call I hxo L.path hp hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1
       (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh B.df hf (by omega)) hlib'.1 hρ Z hM hup hnew hfr A hs hld hE (hcpu.mono fun _ h ↦ or_left_comm.1 h)
@@ -285,7 +288,7 @@ theorem run_passes_of_started {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}
     -- How much is said of a stop in `segments::run`.
     {Lc : LayoutEnds} (hLc : HasAlloc Lc) (hmd : md.Ok x.adv)
     -- The ends of the two setups.
-    (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st) (hN : SetupsEnd Et Ep b.rt tb off)
+    (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st) (hN : PoolUninit b.m0.dmem → SetupsEnd Et Ep b.rt tb off)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -332,7 +335,7 @@ theorem run_of_started {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et 
     -- How much is said of a stop in `segments::run`.
     {Lc : LayoutEnds} (hLc : HasAlloc Lc) (hmd : md.Ok x.adv)
     -- The ends of the two setups.
-    (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st) (hN : SetupsEnd Et Ep b.rt tb off)
+    (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st) (hN : PoolUninit b.m0.dmem → SetupsEnd Et Ep b.rt tb off)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -358,7 +361,7 @@ theorem prove_run_causes_each {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}
     -- How much is said of a stop in `segments::run`.
     {Lc : LayoutEnds} (hLc : HasAlloc Lc) (hmd : md.Ok x.adv)
     -- The ends of the two setups.
-    (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st) (hN : SetupsEnd Et Ep b.rt tb off)
+    (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st) (hN : PoolUninit b.m0.dmem → SetupsEnd Et Ep b.rt tb off)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -389,7 +392,7 @@ theorem prove_run_causes {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W E
     -- How much is said of a stop in `segments::run`.
     {Lc : LayoutEnds} (hLc : HasAlloc Lc) (hmd : md.Ok x.adv)
     -- The ends of the two setups.
-    (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st) (hN : SetupsEnd Et Ep b.rt tb off)
+    (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st) (hN : PoolUninit b.m0.dmem → SetupsEnd Et Ep b.rt tb off)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -413,7 +416,7 @@ theorem prove_run_ends {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et 
     -- How much is said of a stop in `segments::run`.
     (hmd : md.Ok x.adv)
     -- The ends of the two setups.
-    (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st) (hN : SetupsEnd Et Ep b.rt tb off)
+    (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st) (hN : PoolUninit b.m0.dmem → SetupsEnd Et Ep b.rt tb off)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -449,7 +452,7 @@ theorem prove_run
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut .any AtStop AtStop AtStop LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
-  prove_run_ends (md := .any) trivial (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) .wide hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
+  prove_run_ends (md := .any) trivial (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ ↦ .wide) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
 
 /-- **`prove_run` with the narrow end in `layout_of`**: a stop inside `prove_execution`'s call of `layout_of` is at the entry of a failed allocation (`AllocCause`). The list has
 no other label for that call, so none of a panic of `layout_of`, of `verifier::layout::tables` or of another callee. `AllocAbort` speaks of addresses of labels. That no overflow's or panic's entry has the address of a failed allocation's entry is not proved and not a premise here.
@@ -470,7 +473,7 @@ theorem prove_run_alloc
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut .any AtStop AtStop AtStop AllocCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
-  prove_run_causes (md := .any) hasAlloc_alloc trivial (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) .wide hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
+  prove_run_causes (md := .any) hasAlloc_alloc trivial (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ ↦ .wide) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
 
 /-- **`prove_run` with named ends of the two setups**: a stop inside `TOPOLOGY`'s setup is itself in `Et`, one inside `POOL`'s in `Ep`. An end need not be a stop entry. `hT`, `hP`: the setups' contracts
 with these ends, at the library's stack. They are added to the trusted contracts of the library (`B`), not in their place. -/
@@ -492,7 +495,7 @@ theorem prove_run_setups {Et Ep : MachineState → Prop}
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut .any (fun st ↦ AtStop st ∨ Et st ∨ Ep st) Et Ep LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
-  prove_run_ends (md := .any) (W := fun st ↦ AtStop st ∨ Et st ∨ Ep st) trivial (fun _ ↦ .inl) (fun _ h ↦ .inr (.inl h)) (fun _ h ↦ .inr (.inr h)) (setupsEnd_of B.df hT hP) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
+  prove_run_ends (md := .any) (W := fun st ↦ AtStop st ∨ Et st ∨ Ep st) trivial (fun _ ↦ .inl) (fun _ h ↦ .inr (.inl h)) (fun _ h ↦ .inr (.inr h)) (fun _ ↦ setupsEnd_of B.df hT hP) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
 
 end
 

@@ -94,7 +94,7 @@ theorem claims_wide (F : LaunchLib c off S) : ∀ c', GoesOn c off c' → Prep.C
   · exact (F.cold K).runs
 
 /-- **From the launch (2006) on**: each launch of a pass has the cuts after it, for each stop set `J` of the claims (`hcl`). -/
-theorem cuts_of_launch_at {J : MachineState → Prop} (hJ : StopsOk J) (hcl : ∀ c', GoesOn c off c' → Prep.ClaimRuns J c' S) (h1 : ∀ st, J st → Stop st) (h2 : SetupStops Stop c.rt tls off) (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
+theorem cuts_of_launch_at {J : MachineState → Prop} (hJ : StopsOk J) (hcl : ∀ c', GoesOn c off c' → Prep.ClaimRuns J c' S) (h1 : ∀ st, J st → Stop st) (h2 : c.E.writes c.m0 (addrOf poolLabel) → SetupStops Stop c.rt tls off) (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
     (h : AtLaunch c s t yp p n st) : DispatchCuts Stop off c s t yp p n st := by
   refine ⟨h, ?_⟩
   obtain ⟨es, bl, own, σ, tb, σ0, d0, lv0, bl0, it, bp, ob, hm, pg, hLa, hP1, hr, hF, hK, hbx, h112⟩ := h
@@ -108,7 +108,7 @@ theorem cuts_of_launch_at {J : MachineState → Prop} (hJ : StopsOk J) (hcl : �
     replace C := C.withOff ho
     have hwr : ∀ q, ColdWr (c.σ0.tls 0) c.threads off line q → c.E.writes c.m0 q := fun q hq ↦ hl q (hq.imp_right (Or.imp_right (Or.imp_left fun h ↦
       scratchCell_off ho (c.σ0.tls 0) ▸ h)))
-    refine (launch_cold_at hJ (fun K ↦ hcl _ (.inr ⟨I, _, _, _, _, _, _, _, _, K, rfl⟩)) h2 L0 F hs L C hoff hwr hP1.inTask (hP1.clear hr) (hP1.links hr) hbx).bind fun st2 h ↦ ?_
+    refine (launch_cold_at hJ (fun K ↦ hcl _ (.inr ⟨I, _, _, _, _, _, _, _, _, K, rfl⟩)) (h2 (hwr _ (.inl (.inl (.inl (inRange_self (by decide))))))) L0 F hs L C hoff hwr hP1.inTask (hP1.clear hr) (hP1.links hr) hbx).bind fun st2 h ↦ ?_
     rcases h with h | ⟨P, σ1, -, K, h⟩
     · exact .done _ (.inl h)
     · refine h.mono fun st' h ↦ h.imp (h1 _) fun h ↦ ⟨_, .inr ⟨I, P, σ, σ1, line, _, tb, _, _, K, rfl⟩, joinedCut_of (L0.cold K) hs ?_ h⟩
@@ -118,10 +118,10 @@ theorem cuts_of_launch_at {J : MachineState → Prop} (hJ : StopsOk J) (hcl : �
 /-- **From the launch (2006) on**: each launch of a pass has the cuts after it. -/
 theorem cuts_of_launch (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : SetupStops Stop c.rt tls off) (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
     (h : AtLaunch c s t yp p n st) : DispatchCuts Stop off c s t yp p n st :=
-  cuts_of_launch_at Prep.joinStop_ok (claims_wide F) h1 h2 L0 F hs h
+  cuts_of_launch_at Prep.joinStop_ok (claims_wide F) h1 (fun _ ↦ h2) L0 F hs h
 
 /-- **From the dispatch (1873) to the launch (2006), with the cuts after it**, or a failed allocation: for each pass that comes to the dispatch, and each stop set `J` of the claims (`hcl`). -/
-theorem cuts_of_ready_at {J : MachineState → Prop} (hJ : StopsOk J) (hcl : ∀ c', GoesOn c off c' → Prep.ClaimRuns J c' S) (h1 : ∀ st, J st → Stop st) (h2 : SetupStops Stop c.rt tls off) (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
+theorem cuts_of_ready_at {J : MachineState → Prop} (hJ : StopsOk J) (hcl : ∀ c', GoesOn c off c' → Prep.ClaimRuns J c' S) (h1 : ∀ st, J st → Stop st) (h2 : c.E.writes c.m0 (addrOf poolLabel) → SetupStops Stop c.rt tls off) (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
     (h : Face1873 c s st) : Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ t yp p n, DispatchCuts Stop off c s t yp p n st') st := by
   obtain ⟨t, yp, p, n, es, bl0, own0, σ0, tb, hR, hP⟩ := h
   have hL := L0.join.lib.layout
@@ -131,13 +131,13 @@ theorem cuts_of_ready_at {J : MachineState → Prop} (hJ : StopsOk J) (hcl : ∀
   exact .inr ⟨t, yp, p, n, cuts_of_launch_at hJ hcl h1 h2 L0 F hs ⟨es, bl, own, σ, tb, _, _, _, _, it, bp, ob, hm, pg, hLa, hP1, hr, hF, hK, hbx, h112⟩⟩
 
 /-- **From the dispatch (1873) to the launch (2006), with the cuts after it**, or a failed allocation: for each pass that comes to the dispatch. -/
-theorem cuts_of_ready (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : SetupStops Stop c.rt tls off) (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
+theorem cuts_of_ready (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : c.E.writes c.m0 (addrOf poolLabel) → SetupStops Stop c.rt tls off) (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
     (h : Face1873 c s st) : Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ t yp p n, DispatchCuts Stop off c s t yp p n st') st :=
   cuts_of_ready_at Prep.joinStop_ok (claims_wide F) h1 h2 L0 F hs h
 
 /-- **From `segments::run`'s entry to the launch of its first dispatch**, with the cuts after it (`DispatchCuts`); or to the epilogue, with no launch named before it; or to a failed
 allocation. `herr`: the model's run gives no error. -/
-theorem segRun_cuts {S0 : Nat} (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : SetupStops Stop c.rt tls off) (L : CallLib c tls cell off Sd) (F : LaunchLib c off S)
+theorem segRun_cuts {S0 : Nat} (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : c.E.writes c.m0 (addrOf poolLabel) → SetupStops Stop c.rt tls off) (L : CallLib c tls cell off Sd) (F : LaunchLib c off S)
     (hpre : Leave.StartPre c) (hc : Contracts c.rt S0 tls cell off) (hS : S0 ≤ c.S) (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) (hx : LoopBy c.x0) (hx' : ShortBy c.x0)
     (herr : ∀ e, ¬ c.Run' c.x0 (.error e)) :
     Eventually (step1 Host.exe) (fun st ↦ AtRet c st ∨ AllocAbort st ∨ ∃ s t yp p n, LoopBy s ∧ DispatchCuts Stop off c s t yp p n st) ⟨c.m0, Host.addrOf c.k⟩ := by

@@ -127,7 +127,7 @@ theorem prove_to_segjoin_at {J : MachineState → Prop}
   obtain ⟨R', hK, hn⟩ := hc.2
   have hK : FewKit c.K := hK ▸ ⟨tightKit_bare R', hn⟩
   rcases joins_of_launch_at (Setup := fun st ↦ PoolStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) hJ
-    (hT c _ _ _ hK rfl rfl rfl L1 F).1 (fun K ↦ (hT (SegRun.Top.coldCtx c _ _ _ _ _ _) _ _ _ hK rfl rfl rfl (L1.cold K) (F.cold K)).1) L1 F hs (fun Si hS h ↦ by
+    (hT c _ _ _ hK rfl rfl rfl L1 F).1 (fun K ↦ (hT (SegRun.Top.coldCtx c _ _ _ _ _ _) _ _ _ hK rfl rfl rfl (L1.cold K) (F.cold K)).1) L1 F hs (fun _ Si hS h ↦ by
       rw [C.rt] at hS
       rw [C.rt, C.tls] at h ⊢
       exact poolInit_tied .wide B.df hS h) h with h | h

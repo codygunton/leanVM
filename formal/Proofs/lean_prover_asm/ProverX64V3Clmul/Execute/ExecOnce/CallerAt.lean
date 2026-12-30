@@ -211,7 +211,7 @@ theorem prove_caller_kept_ends {W Et Ep : MachineState → Prop} (hW : ∀ st, A
   obtain ⟨m1, y, es, hser, -⟩ := serialRun_of_execute hv A.made hex
   have once := once_inside_of (G := fun st ↦ AllocAbort st ∨ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopOf W (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
     (fun st h ↦ h.elim (fun h ↦ hW st (ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h.1)) fun h ↦ h.elim (·.ends.elim (hEt st) (hEp st)) fun h ↦ hW st (joinStop_ok.1 _ h.1))
-    (once_ends hW hEt hEp (Block := Block) hpl hps hkm c1 c2 c3 hs hld A.made hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩ hN)
+    (once_ends hW hEt hEp (Block := Block) hpl hps hkm c1 c2 c3 hs hld A.made hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩ (fun _ ↦ hN))
   -- to `prove_execution`'s
   refine (untie hr ((publish_to_execution_blocks hcp hcw hs A.shared hb once hlib.1 (by omega) (by omega)).mono fun _ h ↦ h.symm)).bind fun st ⟨h, hrx⟩ ↦ ?_
   rcases h with ⟨h, hi⟩ | ⟨C, P, hP, hC, e1, e2⟩

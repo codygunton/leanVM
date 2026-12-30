@@ -244,7 +244,7 @@ theorem prove_call_allocOnly
     · exact .stopped hm (.inr (.inl h))
   · -- it halts
     obtain ⟨Rp, hparts⟩ := hrep ex hx
-    refine (prove_run_causes (C₀ := noRun (Block := Block)) (md := .alloc) hasAlloc_alloc hfit (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) .wide hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hx Rp hparts).mono fun st ⟨l, hs, h⟩ ↦ ⟨l, hs, ?_⟩
+    refine (prove_run_causes (C₀ := noRun (Block := Block)) (md := .alloc) hasAlloc_alloc hfit (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ ↦ .wide) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hx Rp hparts).mono fun st ⟨l, hs, h⟩ ↦ ⟨l, hs, ?_⟩
     have last : ∀ {l' L' : List MachineState} {q : MachineState}, l' ++ [q] <+ L' → q ∈ L' := fun h ↦ h.subset (List.mem_append_right _ (List.mem_singleton_self _))
     cases h with
     | refused path _ back => exact early (last path) back

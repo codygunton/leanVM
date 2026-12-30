@@ -54,7 +54,7 @@ theorem seg_call_way {Stp : MachineState → Prop} {Way : SegRun.Top.Ctx → (Ma
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
-    (hway : ∀ {Sd S1 : Nat} {σs : RtState} {ms : MachineData} {H : BitVec 64 → Prop} {w : DataMem} (e : SegRun.Top.Ctx), e.k = ks → e.rt = rt.withBudget Sl → e.S = S → e.σ0.tls 0 = tb →
+    (hway : ∀ {Sd S1 : Nat} {σs : RtState} {ms : MachineData} {H : BitVec 64 → Prop} {w : DataMem} (e : SegRun.Top.Ctx), e.k = ks → e.rt = rt.withBudget Sl → e.S = S → e.σ0.tls 0 = tb → (PoolUninit ms.dmem → PoolUninit m2.dmem) →
       SegRun.Top.Serial.CallLib e (e.σ0.tls 0) (e.σ0.tls 0 + addrOf workerIdDtpoffLabel) off Sd → SegRun.Top.Serial.LaunchLib e off S1 →
       SegRun.Top.OnceEntry (fun s ↦ SegRun.Top.Serial.LoopBy s ∧ SegRun.Top.Serial.ShortBy s) (e.σ0.tls 0 + addrOf workerIdDtpoffLabel) off σs ms H e →
       (∀ q, Hints.TableMem e.tb0 q → HeldMem e.σ0 H q) → TablesKept w e.σ0 e.m0.dmem H → (∀ er, ¬ e.Run' e.x0 (.error er)) →
@@ -90,35 +90,13 @@ theorem seg_call_way {Stp : MachineState → Prop} {Way : SegRun.Top.Ctx → (Ma
   obtain ⟨W, -, hst, hcall, hrest, hro, hrd, -⟩ := pool_of_call (c := e0) (Sd := 0) (hC.sub hTi.sub) (fun W hW ↦ (hpre W hW).tight hTi) hG (by show 0 + drainFrame + 232 ≤ S + _; omega)
   have hL : SegRun.Top.Layout (e0.withW W) := .of_pre hst.toSegRunPre (fun q hq ↦ (hst.planOff q hq).2) hpl hC.here.noWrap.1 (.of_reads fun q hq ↦ .inr (.inl hq))
     ⟨hal _ (.head _), hal _ (.tail _ (.head _))⟩
-  have hpool : (∃ P l, PoolSite (e0.withW W) P r l t bl m.dmem ∧ P.tbs 0 = r.tls 0 ∧ P.off = off ∧ P.cell = r.tls 0 + addrOf workerIdDtpoffLabel ∧
-        ∀ q, W q → WarmW (e0.withW W) P l q) ∨
-      ∃ (J : Image) (line : BitVec 64 × Nat), ColdSite J (e0.withW W) r (r.tls 0) off line m.dmem ∧ ∀ q, W q → ColdW (e0.withW W) line q := by
-    rcases hcall with ⟨P, l, A, h0, h1, h2, -, hw⟩ | ⟨line, C, -, hw⟩
-    · refine .inl ⟨P, l, A, h0, h1, h2, fun q hq ↦ ?_⟩
-      rcases (hw q).1 hq with h | h | h | ⟨b, hb, h⟩
-      · exact .inl h
-      · exact .inr (.inl ⟨h.1, .inl h⟩)
-      · exact .inr (.inl ⟨h.1, .inr h.2⟩)
-      · obtain ⟨i, hi, hb⟩ := List.mem_flatMap.1 hb
-        refine .inr (.inr ⟨i, List.mem_range.1 hi, ?_⟩)
-        rcases List.mem_cons.1 hb with rfl | hb
-        · exact .inl h
-        · rw [List.mem_singleton.1 hb] at h
-          exact .inr h
-    · refine .inr ⟨_, line, C, fun q hq ↦ ?_⟩
-      rcases (hw q).1 hq with h | h | h | h
-      · exact .inl h
-      · exact .inr (.inr (.inl h))
-      · rw [scratchCell_obj C.cold.loader.scratch] at h
-        exact .inr (.inr (.inr (.inl h)))
-      · exact .inr (.inr (.inr (.inr h)))
   obtain ⟨hW, hT, M, hM⟩ := SegRun.Top.ready_start (e := e0.withW W) (H := H) hsh.1 hoff hC.here proveImage_statics hst.table.1
-    (hpool.imp_left fun ⟨P, l, A, h⟩ ↦ ⟨P, l, A.ready, h⟩)
+    (poolCall_entry hcall)
   have hE : SegRun.Top.OnceEntry (fun s ↦ SegRun.Top.Serial.LoopBy s ∧ SegRun.Top.Serial.ShortBy s) (r.tls 0 + addrOf workerIdDtpoffLabel) off σ2 m2 H (e0.withW W) :=
     ⟨hst, hL, ⟨SegRun.Top.loopBy_seed, .start hv hsp⟩, hrest, ⟨W, rfl⟩, hC.here.loader.scratch, hro, hrd, hW, M, hM⟩
   obtain ⟨L, F⟩ := SegRun.Top.onceLibs_of_contracts_at (A := fun _ ↦ True) (rt := rt.withBudget Sl) (S := S) (KE := fun _ _ _ _ ↦ True) hR hcode hx hdk hal hal' loaded.tableAt h1 h2 h3 R' H (e0.withW W) trivial rfl rfl rfl rfl rfl hks hE
   refine ⟨e0.withW W, ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hst, hL, ⟨Sc, L, F⟩, hr⟩, rfl⟩,
-    hbind (hway (e0.withW W) rfl rfl rfl rfl L F hE hT hsh.2 (fun e he ↦ ?_) ⟨⟨tightKit_bare R', hTi.few⟩, rfl, rfl⟩) fun _ hp ↦ .done _ (.inl ⟨hp.1, hp.2.1, SegRunPostShared.wide hTi.sub hp.2.2⟩)⟩
+    hbind (hway (e0.withW W) rfl rfl rfl rfl id L F hE hT hsh.2 (fun e he ↦ ?_) ⟨⟨tightKit_bare R', hTi.few⟩, rfl, rfl⟩) fun _ hp ↦ .done _ (.inl ⟨hp.1, hp.2.1, SegRunPostShared.wide hTi.sub hp.2.2⟩)⟩
   rw [show (e0.withW W).x0 = _ from seedState_start hser.start] at he
   exact run_no_error hv hsp hser he
 
@@ -133,8 +111,8 @@ theorem once_way {Stp Cs : MachineState → Prop} {Way : SegRun.Top.Ctx → (Mac
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
-    (hcs : ∀ st, Cs st → Stp st) (hca : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Cs st) (hst : StopsOk Cs) (hset : SetupStops Stp (rt.withBudget Sl) tb off)
-    (hway : ∀ {Sd S1 : Nat} {σs : RtState} {ms : MachineData} {H : BitVec 64 → Prop} {w : DataMem} (e : SegRun.Top.Ctx), e.k = ks → e.rt = rt.withBudget Sl → e.S = S → e.σ0.tls 0 = tb →
+    (hcs : ∀ st, Cs st → Stp st) (hca : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Cs st) (hst : StopsOk Cs) (hset : PoolUninit m0.dmem → SetupStops Stp (rt.withBudget Sl) tb off)
+    (hway : ∀ {Sd S1 : Nat} {σs : RtState} {ms : MachineData} {H : BitVec 64 → Prop} {w : DataMem} (e : SegRun.Top.Ctx), e.k = ks → e.rt = rt.withBudget Sl → e.S = S → e.σ0.tls 0 = tb → (PoolUninit ms.dmem → PoolUninit m0.dmem) →
       SegRun.Top.Serial.CallLib e (e.σ0.tls 0) (e.σ0.tls 0 + addrOf workerIdDtpoffLabel) off Sd → SegRun.Top.Serial.LaunchLib e off S1 →
       SegRun.Top.OnceEntry (fun s ↦ SegRun.Top.Serial.LoopBy s ∧ SegRun.Top.Serial.ShortBy s) (e.σ0.tls 0 + addrOf workerIdDtpoffLabel) off σs ms H e →
       (∀ q, Hints.TableMem e.tb0 q → HeldMem e.σ0 H q) → TablesKept w e.σ0 e.m0.dmem H → (∀ er, ¬ e.Run' e.x0 (.error er)) →
@@ -189,7 +167,7 @@ theorem once_way {Stp Cs : MachineState → Prop} {Way : SegRun.Top.Ctx → (Mac
     witSrc_in (c := onceCall V (rt.withBudget Sl) (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }) (fun b hb ↦ (h.rt.2.2.1.2.2 b (hwb b hb).1).2.2.2.2.2)
       fun d' hd' ↦ hw d' fun b hb i hi ↦ (hd' b hb i hi).trans (keep _ fun hx ↦ (hwb b hb).2.1 ⟨_, hx, inRange_offset hi⟩)
   have hk : Kraken.label! executeOnceLabel = Host.addrOf k := hpl.label (j := 0) rfl
-  have seed := seed_run hpl h hsp hv hl.once hl.loop hl.seg hP hlive hvec hwl hws hser.frame hnm (.of_setups hset.alloc hset) hcs hst
+  have seed := seed_run hpl h hsp hv hl.once hl.loop hl.seg hP hlive hvec hwl hws hser.frame hnm ⟨fun st h ↦ hcs st (hca st h), hset⟩ hcs hst
     ⟨s1, s2, s3, s4, s5, roomS, roomS, topo, pool, roomD, by omega, hR.2.1 (Sc + SegRun.workerFrame) (by omega) h2, lone, once_claim hcode (by omega) hca⟩ hX (fun q hq ↦ own_image hs.image.loader.scratch hq) hI (once_format hcode lone hroom) (once_errNew hcode lone hroom) (lone.tls.up (by omega))
     (once_lib hcode lone hbc hdk hroom) hl.errno (fun w _ h2 ↦ envLookup_call henv (entry_of_shared h2 hsp hv hl.once ProverAsm.Model.End.Repr.shimRepr_laws shimRepr_name).1 h2 hs.image hl.fixed loaded.key) (fun q hq hf ↦ hl.fixed q hf (h.run.2 q (.inr ⟨(reg m .r9, 24), by simp [onceWr], hq⟩)))
   rw [← hk] at seed

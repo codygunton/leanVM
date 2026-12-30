@@ -75,7 +75,7 @@ theorem segRun_closed_at {J Stp : MachineState → Prop} {tb : BitVec 64} {off S
     (hJ : SegRun.Top.ClaimStops J Stp)
     (hT : SegRun.Top.PlanStops J Stp (rt.withBudget Sl) off Sc (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1))
-    (hset : SetupStops Stp (rt.withBudget Sl) tb off) : SegRunAtOnce Stp (rt.withBudget Sl) tb off S0 S x program σ0 H0 m0 := by
+    (hset : PoolUninit m0.dmem → SetupStops Stp (rt.withBudget Sl) tb off) : SegRunAtOnce Stp (rt.withBudget Sl) tb off S0 S x program σ0 H0 m0 := by
   have pools : ∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0 := by
     intro q hq
     simp only [runRoData, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -94,7 +94,7 @@ theorem segRun_closed_tight {J Stp : MachineState → Prop} {tb : BitVec 64} {of
     (hJ : SegRun.Top.ClaimStops J Stp)
     (hT : SegRun.Top.KitStops SegRun.Top.FewKit J Stp (rt.withBudget Sl) off Sc (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1))
-    (hset : SetupStops Stp (rt.withBudget Sl) tb off) : SegRunAtTight Stp (rt.withBudget Sl) tb off S0 S x program σ0 H0 m0 := by
+    (hset : PoolUninit m0.dmem → SetupStops Stp (rt.withBudget Sl) tb off) : SegRunAtTight Stp (rt.withBudget Sl) tb off S0 S x program σ0 H0 m0 := by
   have pools : ∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0 := by
     intro q hq
     simp only [runRoData, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -110,7 +110,7 @@ theorem segRun_closed {Stp : MachineState → Prop} {tb : BitVec 64} {off S0 Sl 
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x)
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
-    (j1 : ∀ st, JoinStop st → Stp st) (hset : SetupStops Stp (rt.withBudget Sl) tb off) : SegRunAtOnce Stp (rt.withBudget Sl) tb off S0 S x program σ0 H0 m0 :=
+    (j1 : ∀ st, JoinStop st → Stp st) (hset : PoolUninit m0.dmem → SetupStops Stp (rt.withBudget Sl) tb off) : SegRunAtOnce Stp (rt.withBudget Sl) tb off S0 S x program σ0 H0 m0 :=
   segRun_closed_at hps h hx loaded hsp hv hRC hdk h1 h2 h3 (.wide j1) (.wide j1) hset
 
 /-- **`once_closed_seg` where the contract of `segments::run` is only for calls with few shared reads** (`SegRunAtTight`). -/
@@ -121,7 +121,7 @@ theorem once_closed_seg_tight {Stp Cs : MachineState → Prop} {Block : Type} {t
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
-    (hcs : ∀ st, Cs st → Stp st) (hca : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Cs st) (hst : StopsOk Cs) (hset : SetupStops Stp (rt.withBudget Sl) tb off)
+    (hcs : ∀ st, Cs st → Stp st) (hca : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Cs st) (hst : StopsOk Cs) (hset : PoolUninit m0.dmem → SetupStops Stp (rt.withBudget Sl) tb off)
     (hseg : SegRunAtTight Stp (rt.withBudget Sl) tb off S0 S x program σ0 H0 m0) :
     ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
       (pagedReprExact Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 := by
@@ -157,7 +157,7 @@ theorem once_closed_seg {Stp Cs : MachineState → Prop} {Block : Type} {tb : Bi
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
-    (hcs : ∀ st, Cs st → Stp st) (hca : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Cs st) (hst : StopsOk Cs) (hset : SetupStops Stp (rt.withBudget Sl) tb off)
+    (hcs : ∀ st, Cs st → Stp st) (hca : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Cs st) (hst : StopsOk Cs) (hset : PoolUninit m0.dmem → SetupStops Stp (rt.withBudget Sl) tb off)
     (hseg : SegRunAtOnce Stp (rt.withBudget Sl) tb off S0 S x program σ0 H0 m0) :
     ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
       (pagedReprExact Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 :=
@@ -174,8 +174,8 @@ theorem once_closed_in {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km 
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) :
     OnceStops (publishVocab tb off σ0 m0 m0.dmem) (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
       (pagedRepr Block) (rt.withBudget Sl) tb off (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 :=
-  fun _ _ hcs hca hst j1 hset ↦ (once_closed_seg hpl hkm hcode h hs loaded hsp hv hser hRC hdk henv h1 h2 h3 hcs (fun st h ↦ hca st h.1) hst hset
-    (segRun_closed hps h hx loaded hsp hv hRC hdk h1 h2 h3 j1 hset)).paged
+  fun _ _ hcs hca hst j1 hset ↦ (once_closed_seg hpl hkm hcode h hs loaded hsp hv hser hRC hdk henv h1 h2 h3 hcs (fun st h ↦ hca st h.1) hst (fun _ ↦ hset)
+    (segRun_closed hps h hx loaded hsp hv hRC hdk h1 h2 h3 j1 fun _ ↦ hset)).paged
 
 /-- **`once_closed_in` with the stops in one set** `Stp`: `j1`, `j2`, `hst`: the stops of a dispatch and of the pool's setup are the caller's. -/
 theorem once_closed {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}

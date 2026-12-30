@@ -86,14 +86,14 @@ theorem once_ends_exact {W Et Ep : MachineState → Prop} (hW : ∀ st, AtStop s
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (s0 : MachineState)
-    (hN : SetupsEnd Et Ep (rt.withBudget Sl) tb off) :
+    (hN : PoolUninit m0.dmem → SetupsEnd Et Ep (rt.withBudget Sl) tb off) :
     ExecuteOnceSharedIn (fun st ↦ (AllocAbort st ∨ SetupStopOf Et Ep (rt.withBudget Sl) tb off s0 st ∨ SegStopOf W (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S s0 st) ∨
       ¬ Runs Host.exe s0 st) (publishVocab tb off σ0 m0 m0.dmem) (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
       (pagedReprExact Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 := by
   let G (st : MachineState) : Prop := AllocAbort st ∨ SetupStopOf Et Ep (rt.withBudget Sl) tb off s0 st ∨ SegStopOf W (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S s0 st
-  have hset := setupStops_ends hN (rt := rt.withBudget Sl) (tb := tb) (off := off) (s0 := s0) (G := G) (fun _ h _ ↦ .inl h) fun _ h ↦ .inr (.inl h)
-  have hjoin := setupStops_ends hN (rt := rt.withBudget Sl) (tb := tb) (off := off) (s0 := s0) (G := fun st ↦ JoinStop st ∨ G st) (fun _ h _ ↦ .inr (.inl h)) fun _ h ↦ .inr (.inr (.inl h))
-  exact once_closed_seg hpl hkm hcode h hs loaded hsp hv hser hRC hdk henv h1 h2 h3 hset.alloc (fun _ h ↦ h) allocAbort_ok hset
+  have hset := fun hu ↦ setupStops_ends (hN hu) (rt := rt.withBudget Sl) (tb := tb) (off := off) (s0 := s0) (G := G) (fun _ h _ ↦ .inl h) fun _ h ↦ .inr (.inl h)
+  have hjoin := fun hu ↦ setupStops_ends (hN hu) (rt := rt.withBudget Sl) (tb := tb) (off := off) (s0 := s0) (G := fun st ↦ JoinStop st ∨ G st) (fun _ h _ ↦ .inr (.inl h)) fun _ h ↦ .inr (.inr (.inl h))
+  exact once_closed_seg hpl hkm hcode h hs loaded hsp hv hser hRC hdk henv h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ h ↦ h) allocAbort_ok hset
     (segRunIn_ends hW (segRun_closed hps h hx loaded hsp hv hRC hdk h1 h2 h3 (fun _ h ↦ .inl (.inl h)) hjoin) (fun _ h ↦ h)
       (fun st h ↦ h.elim (fun h ↦ hW st (allocAbort_ok.1 st h)) fun h ↦ h.elim (·.ends.elim (hEt st) (hEp st)) fun h ↦ hW st (joinStop_ok.1 st h.1)) fun _ h ↦ .inr (.inr h))
 
@@ -105,7 +105,7 @@ theorem once_ends {W Et Ep : MachineState → Prop} (hW : ∀ st, AtStop st → 
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (s0 : MachineState)
-    (hN : SetupsEnd Et Ep (rt.withBudget Sl) tb off) :
+    (hN : PoolUninit m0.dmem → SetupsEnd Et Ep (rt.withBudget Sl) tb off) :
     ExecuteOnceSharedIn (fun st ↦ (AllocAbort st ∨ SetupStopOf Et Ep (rt.withBudget Sl) tb off s0 st ∨ SegStopOf W (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S s0 st) ∨
       ¬ Runs Host.exe s0 st) (publishVocab tb off σ0 m0 m0.dmem) (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
       (pagedRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 :=
@@ -123,7 +123,7 @@ theorem once_tied_exact {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km
     ExecuteOnceSharedIn (fun st ↦ (AllocAbort st ∨ SetupStopIn (rt.withBudget Sl) tb off s0 st ∨ SegStopIn (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S s0 st) ∨
       ¬ Runs Host.exe s0 st) (publishVocab tb off σ0 m0 m0.dmem) (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
       (pagedReprExact Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 :=
-  once_ends_exact (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) hpl hps hkm hcode h hx hs loaded hsp hv hser hRC hdk henv h1 h2 h3 s0 .wide
+  once_ends_exact (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) hpl hps hkm hcode h hx hs loaded hsp hv hser hRC hdk henv h1 h2 h3 s0 fun _ ↦ .wide
 
 /-- **`once_tied_exact` with the lower bound alone** on the pages (`pagedRepr`). -/
 theorem once_tied {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}

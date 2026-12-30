@@ -352,7 +352,7 @@ private theorem run_two [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : R
 for every state of the pool and every count of threads. The setup of `POOL` ends in `Ep` only (`hE`). -/
 theorem packets_run_ends [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat}
     {x : ProverAsm.Statement.Input} {pi : BitVec 64} {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
-    {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) Si tb tlsOff) (K : RunCode k)
+    {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} {Ep : MachineState → Prop} (hE : PoolUninit m.dmem → ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) Si tb tlsOff) (K : RunCode k)
     (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m) :
     Eventually (step1 Host.exe) (PacketCutsOf Ep rt S k σ tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩ := by
@@ -362,7 +362,7 @@ theorem packets_run_ends [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : 
   have n6 := fun b hb ↦ fun h ↦ R.layout b hb (List.mem_append_right _ h)
   rcases F.dispatch with ⟨T, line, hT, ht, hc, ho⟩ | ⟨T, pool, wp, sc, htb, hoff, hT, hready, hplaces, hplaced, hs, hb⟩
   · by_cases h2 : 2 ≤ T
-    · exact run_two hE K F B hpow h2 hT ht hc ho R.link (R.window.image_reads F hc.once ht h2) n2 n3 n6 R.image
+    · exact run_two (hE hc.once) K F B hpow h2 hT ht hc ho R.link (R.window.image_reads F hc.once ht h2) n2 n3 n6 R.image
     · obtain ⟨-, -, -, -, -, -, h1⟩ := id ht
       obtain rfl : T = 1 := by omega
       exact run_one K F B hpow ht hc ho R.link n1
@@ -381,7 +381,7 @@ theorem packets_run [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtSta
     (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m) :
     Eventually (step1 Host.exe) (PacketCuts rt S k σ tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩ :=
-  packets_run_ends (fun _ ↦ .of_spec B.df (ProverX64V3Clmul.Runtime.pool_init_hole B.pool)) K F B hpow R
+  packets_run_ends (fun _ _ ↦ .of_spec B.df (ProverX64V3Clmul.Runtime.pool_init_hole B.pool)) K F B hpow R
 
 end
 

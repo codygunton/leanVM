@@ -148,7 +148,7 @@ theorem links_of_started
         ∃ (program : ProverAsm.Model.Shim.Program) (m : MachineData) (c : SegRun.Top.Ctx) (h : MachineState) (D : List MachineState) (n : Nat),
           ProverX64V3Clmul.Shim.StartProgram x program ∧ RunCall b.rt tb off S ks x program m c ∧ D ++ [⟨c.m0, Host.addrOf c.k⟩] ++ [h] <+ ⟨b.m0, Host.addrOf b.k⟩ :: l ∧ Face44 c c.x0 h ∧
           LinkedOn namedLeg false (WayStop b tb off) off (fun _ ↦ True) (⟨b.m0, Host.addrOf b.k⟩ :: l) n c c.x0 (D ++ [⟨c.m0, Host.addrOf c.k⟩] ++ [h]))) r := by
-  refine (passes_of_started hasAlloc_cause (ws := false) (Sp := fun _ ↦ False) (C₀ := C₀) (md := .any) (N := PagesFrom) (Xr := fun _ ↦ True) (X := fun _ _ _ _ _ _ ↦ True) (fun _ _ h ↦ h.1) trivial (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) .wide
+  refine (passes_of_started hasAlloc_cause (ws := false) (Sp := fun _ ↦ False) (C₀ := C₀) (md := .any) (N := PagesFrom) (Xr := fun _ ↦ True) (X := fun _ _ _ _ _ _ ↦ True) (fun _ _ h ↦ h.1) trivial (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ ↦ .wide)
     hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hex Rp hparts (fun _ _ _ ↦ trivial) (fun _ _ _ _ _ _ ↦ .pure fun _ _ ↦ trivial) hr [r] r ⟨h0, .refl _⟩ (.refl _)).mono fun st ⟨l, hl, _, h⟩ ↦ ⟨l, hl, ?_⟩
   exact (links_of_passes (h _ (.refl _)).passes).imp_left fun ⟨q, hq, h⟩ ↦ ⟨q, hq, h.resolve_left id⟩
 

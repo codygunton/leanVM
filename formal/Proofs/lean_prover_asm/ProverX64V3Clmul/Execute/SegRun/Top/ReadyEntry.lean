@@ -155,6 +155,32 @@ theorem held_of_ready {T Sf : Nat} {σ : RtState} {m : MachineData} {tb p wp : B
         exact hq
       · exact absurd h hT
 
+/-- **A dispatch at the call's entry writes `POOL` only if the pool was not set up at the start `ms`** of the shared memory. `C`, `K`, `hs`: as for `ready_start`. -/
+theorem writes_pool_cold (hR : ReadySharedAt (e.σ0.tls 0) cell off σs ms e.σ0 e.m0.dmem H) (K : ImageHere I (e.S + segRunFrame) e.σ0 (e.σ0.tls 0) off e.m0) (hs : HasStatics I)
+    (C : (∃ P l, PoolReady e.σ0 e.threads P.p P.wp P.cell ⟨P.tbs, P.off, l⟩ e.m0.dmem ∧ P.tbs 0 = e.σ0.tls 0 ∧ P.off = off ∧ P.cell = cell ∧
+        ∀ q, e.E.writes e.m0 q → WarmW e P l q) ∨
+      ∃ (J : Image) (line : BitVec 64 × Nat), ColdSite J e e.σ0 (e.σ0.tls 0) off line e.m0.dmem ∧ ∀ q, e.E.writes e.m0 q → ColdW e line q)
+    (hq : e.E.writes e.m0 (addrOf poolLabel)) : PoolUninit ms.dmem := by
+  refine Classical.byContradiction fun hu ↦ ?_
+  obtain ⟨⟨M, hr, -⟩, -, -, ht⟩ := hR
+  rcases C with ⟨P, l, hp, h0, h1, h2, hw⟩ | ⟨J, line, C, -⟩
+  swap
+  · exact (ht.2 hu).2 C.cold.once
+  rw [h2, h1] at hp
+  have hbuf : ∀ b ∈ gPowBlocks e.m0.dmem, b ∈ e.σ0.live := fun b hb ↦ (gPowBlocks_live hr.tables hb).1
+  have hS : Still (e.σ0.tls 0) e.m0.dmem (addrOf poolLabel) := .inr (.inl ⟨(poolLabel, 16), by decide +kernel, inRange_self (by decide)⟩)
+  have of : ¬ ProverAsm.Contract.Prove.EntryImage.PoolHeld e.σ0 e.threads P.p P.wp ⟨P.tbs, off, l⟩ e.m0.dmem (addrOf poolLabel) := fun h ↦ (held_of_ready hp h0 hr K hs h).2 hS
+  rcases hw _ hq with hq | ⟨hT, hq | hq⟩ | ⟨i, hi, hq⟩
+  · have hq : InRange (P.tbs 0 + addrOf inTaskDtpoffLabel) 1 (addrOf poolLabel) := hq
+    rw [h0] at hq
+    exact K.obj_still hs hbuf inTask_obj nofun (by decide +kernel) hq hS
+  · exact of (.inl hq)
+  · exact (lateMem_iff.1 hq).elim (fun h ↦ of (.inr (.inr (.inr ⟨hT, h⟩)))) fun ⟨s, hs', hq⟩ ↦
+      K.obj_still hs hbuf (start_obj s hs') (fun s' h he ↦ start_ready s hs' (Obj.static.inj he ▸ h)) nofun hq hS
+  · have hq : InScratch (scratchCell (P.tbs i) P.off) (l i) (addrOf poolLabel) := hq
+    rw [h1] at hq
+    exact of (.inr (.inl (Pool.FinishCall.inScratch_regions (sc := ⟨P.tbs, off, l⟩) hi hq)))
+
 /-- **The call at its entry has the caller's ready state.** `hsh`: the caller's shared memory; `C`: the pool that is there, and the environment's writes are its own bytes,
 or with no pool the setup's and what the pool takes; `K`, `hs`: the program's image. -/
 theorem ready_start (hsh : (readyVocab (e.σ0.tls 0) cell off σs ms).Sh.At e.σ0 e.m0.dmem H)

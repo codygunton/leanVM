@@ -283,7 +283,7 @@ theorem prove_steps_of_causes {Sp : MachineState → Prop} {W Et Ep : MachineSta
   have hA : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x σ0 program bl0 m0 := ⟨a1, a2', a3', callerPlaces_of I.hyp.toEntryBase a6 a5⟩
   obtain ⟨m1, y, es, hser, -⟩ := serialRun_of_execute hv a1 hex
   have hr0 := r0.trans r1
-  have once := once_ends hW hEt hEp (Block := Block) hpl hks hkm c1 c2' c3 hs hld a1 hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩ hN
+  have once := once_ends hW hEt hEp (Block := Block) hpl hks hkm c1 c2' c3 hs hld a1 hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩ (fun _ ↦ hN)
   -- the stops of `execute_once`'s way, in the run from Prove's entry
   let G (st : MachineState) : Prop := WayStopOf .any Et Ep b tb off st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st
   have gone : ∀ {st : MachineState}, G st → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st → WayStopOf .any Et Ep b tb off st := fun h hr ↦ h.resolve_right fun hn ↦ hn hr
@@ -297,7 +297,7 @@ theorem prove_steps_of_causes {Sp : MachineState → Prop} {W Et Ep : MachineSta
   obtain ⟨p1, p2⟩ := (hc.own hw hρ a2 ⟨tabled_start hs.shared.1, hs.shared.2⟩ a3.inputs a3.hole (fun q hq ↦ a3.live q (.inl hq)) (fun _ ↦ .inl) (fun _ ↦ .inr)
     (V := publishVocab tb off σ0 m0 m0.dmem) (Z := callMine b.S m0) (Sc := b.S - 1024) (So := S + segRunFrame + frameSize) (by omega) (by omega)).own hLw
   have A : OwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x program bl0 σ0 m0 bl0 true m := ⟨a1, a3', hr0, hs, hld, a4.2, p1, p2, r2⟩
-  refine ((seed_onPath_ends hN hl hm hpl hks hke L B hge h1 h2 h3 I hv hser A).and ((Can.next (once σ0 (callMem tb M t m0.dmem) program bl0 true m
+  refine ((seed_onPath_ends (fun _ ↦ hN) hl hm hpl hks hke L B hge h1 h2 h3 I hv hser A).and ((Can.next (once σ0 (callMem tb M t m0.dmem) program bl0 true m
     { p1 with prog := ProverAsm.Model.End.programAt_only.2 ⟨p1.prog, rfl⟩, inputs := p1.inputs })
     (P := fun L ↦ ReturnOnOf .any W Et Ep Block b tb off S (callMem tb M t) program y es σ0 m0 true m L
       ([] ++ [⟨b.m0, Host.addrOf b.k⟩] ++ [r] ++ [⟨m0, Kraken.label! cpuProveLabel⟩] ++ [⟨m, Kraken.label! executeOnceLabel⟩])) fun e he k0 k1 ↦ .pure fun _ hL ↦ ⟨e, hL, ?_⟩).and ?_)).mono
@@ -313,7 +313,7 @@ theorem prove_steps_of_causes {Sp : MachineState → Prop} {W Et Ep : MachineSta
     refine .next h fun e ⟨C, P, hP, hC, e1, e2⟩ _ _ ↦ ?_
     obtain ⟨mx, pc⟩ := e
     obtain rfl : pc = Host.addrOf cd := e1.1.trans (hcd.label (j := 0) rfl)
-    obtain ⟨σ1, _, _, ebl, kbl, cold, T, pool, wp, sc, hran, hrun⟩ := execution_inCuts_causes hLc (hN.hole B.df (Nat.le_add_right _ 8) (pool_at_build B)) (b0 := ⟨b.m0, Host.addrOf b.k⟩)
+    obtain ⟨σ1, _, _, ebl, kbl, cold, T, pool, wp, sc, hran, hrun⟩ := execution_inCuts_causes hLc (fun _ ↦ hN.hole B.df (Nat.le_add_right _ 8) (pool_at_build B)) (b0 := ⟨b.m0, Host.addrOf b.k⟩)
       K L E B hv (runsProg_of_serial hv a1 hser hex Rp hparts hP.1 (hC _ _ _)) hA e1 e2
     obtain ⟨he, rfl⟩ := Prod.mk.inj ((hC _ _ _).symm.trans hran)
     obtain rfl := Except.ok.inj he
@@ -345,7 +345,7 @@ theorem prove_steps_of_causes {Sp : MachineState → Prop} {W Et Ep : MachineSta
       false m2 := { g2 with prog := (ProverAsm.Model.End.programAt_only.1 g2.prog).1, inputs := g2.inputs }
     refine Can.mono ?_ fun _ hL h ↦ ⟨m2, σ1, H1, hL, ProverX64V3Clmul.Shim.ExecuteWith.OnceLeft.pagesTo hleft hPg, g2, h⟩
     refine .next (second_through (Block := Block) (Stp := G) (Cs := AllocAbort) (S := S) (Sc := Sc) (rt := b.rt) (Sl := b.rt.budget) hpl c1 c2' hs hld a1 hv hser B.contracts B.df
-      key h1 h2 h3 (fun _ h ↦ .inl (.inl (.inl h.1))) (fun _ h ↦ h) allocAbort_ok hset g2) fun w hw k0 k1 ↦ ?_
+      key h1 h2 h3 (fun _ h ↦ .inl (.inl (.inl h.1))) (fun _ h ↦ h) allocAbort_ok (fun _ ↦ hset) g2) fun w hw k0 k1 ↦ ?_
     rcases hw with hw | ⟨-, w1, w2, KW, σw, bl', tw, w3, w4, w5⟩
     · exact .pure fun _ hL ↦ ⟨w, hL, .inl (gone hw (k0.trans k1))⟩
     replace w1 : w.pc = Host.addrOf ke := w1.trans (hke.label (j := 0) ExecuteMem.entry_at)

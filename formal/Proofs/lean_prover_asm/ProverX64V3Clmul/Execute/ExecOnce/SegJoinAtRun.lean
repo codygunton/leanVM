@@ -151,7 +151,7 @@ theorem prove_to_segjoin_ends {Et Ep : MachineState → Prop} (hN : SetupsEnd Et
     have hr' : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st := ((A.runs.trans A.reach).trans C.runs).trans hr
     have at_ : FirstLaunch b tb off S k ks ke (callMem tb M _) x m c s st := ⟨⟨program, bl0, σ0, m0, bl, A, C, first⟩, hr, hs⟩
     have room : b.rt.budget + 6128 ≤ Sc' := C.rt ▸ F.claimRoom
-    rcases joins_of_launch (Setup := fun st ↦ PoolStopOf Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) L1 F hs (fun Si hS h ↦ by
+    rcases joins_of_launch (Setup := fun st ↦ PoolStopOf Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) L1 F hs (fun _ Si hS h ↦ by
         rw [C.rt] at hS
         rw [C.rt, C.tls] at h ⊢
         exact poolInit_tied hN B.df hS h) h.1 with h | h

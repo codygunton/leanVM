@@ -175,7 +175,7 @@ theorem once_tied_fault {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km
   have hjoin := setupStops_abort (rt := rt.withBudget Sl) (tb := tb) (off := off) (s0 := s0) (G := fun st ↦ JoinStop st ∨ G st) (fun _ h _ ↦ .inr (.inl h.1)) fun _ h ↦
     .inr (.inr (.inl h))
   have call := once_closed_seg_fault (L := False) (Block := Block) hpl hkm hcode h hs loaded hsp hv (.inl ⟨m1, hf⟩) hRC hdk henv h1 h2 h3 hset.alloc (fun _ h ↦ h) allocAbort_ok hset
-    fun R r H plan prog T s bl t m hm ↦ ((segRunIn_tied (segRun_closed hps h hx loaded hsp hv hRC hdk h1 h2 h3 (fun _ h ↦ .inl (.inl h)) hjoin) (fun _ h ↦ h)
+    fun R r H plan prog T s bl t m hm ↦ ((segRunIn_tied (segRun_closed hps h hx loaded hsp hv hRC hdk h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ ↦ hjoin)) (fun _ h ↦ h)
       (fun st h ↦ h.elim ProverX64V3Clmul.Shim.atStop_of_atAllocFailure fun h ↦ h.elim (·.setupStop.1) fun h ↦ joinStop_ok.1 _ h.1) fun _ h ↦ .inr (.inr h)) R r H plan prog T s bl t m hm).mono fun _ h ↦ h.imp_left fun h ↦ ⟨h.1, h.2.1, h.2.2, False.elim⟩
   intro σ H p bl seg m hm
   by_cases hr : Runs Host.exe s0 ⟨m, Kraken.label! executeOnceLabel⟩

@@ -64,7 +64,7 @@ theorem prove_run_each
     -- `r` is one execution from the entry, which goes on as long as the machine can step.
     {r : Nat → MachineState} (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) :
     ∃ n, Met r (RunOut .any AtStop AtStop AtStop LayoutCause C₀ b tb off cd S k ks ke M t x Rp) n :=
-  EachTrace.met (h0 ▸ prove_run_causes_each (md := .any) hasAlloc_cause trivial (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) .wide hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts) hr
+  EachTrace.met (h0 ▸ prove_run_causes_each (md := .any) hasAlloc_cause trivial (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ ↦ .wide) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts) hr
 
 /-- **`prove_run_allocOnly`, on each execution.** -/
 theorem prove_run_allocOnly_each
@@ -87,7 +87,7 @@ theorem prove_run_allocOnly_each
     -- `r` is one execution from the entry, which goes on as long as the machine can step.
     {r : Nat → MachineState} (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) :
     ∃ n, Met r (RunOut .alloc AtStop AtStop AtStop AllocCause C₀ b tb off cd S k ks ke M t x Rp) n :=
-  EachTrace.met (h0 ▸ prove_run_causes_each (md := .alloc) hasAlloc_alloc hfit (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) .wide hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts) hr
+  EachTrace.met (h0 ▸ prove_run_causes_each (md := .alloc) hasAlloc_alloc hfit (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ ↦ .wide) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts) hr
 
 end
 

@@ -73,7 +73,7 @@ theorem prove_run_pool_causes {E' : MachineState → Prop}
       RunOut md (fun st ↦ AtStop st ∨ OrUnmet E' ⟨b.m0, Host.addrOf b.k⟩ st) AtStop (OrUnmet E' ⟨b.m0, Host.addrOf b.k⟩) Lc C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∧
       ∀ q, RunStop md AtStop (OrUnmet E' ⟨b.m0, Host.addrOf b.k⟩) Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q →
         RunStop md AtStop E' Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q) ⟨b.m0, Host.addrOf b.k⟩ :=
-  (prove_run_causes hLc (md := md) (W := fun st ↦ AtStop st ∨ OrUnmet E' ⟨b.m0, Host.addrOf b.k⟩ st) hmd (fun _ ↦ .inl) (fun _ ↦ .inl) (fun _ ↦ .inr) ⟨fun _ _ _ h ↦ h, fun hS _ _ ↦ hP.up hS⟩
+  (prove_run_causes hLc (md := md) (W := fun st ↦ AtStop st ∨ OrUnmet E' ⟨b.m0, Host.addrOf b.k⟩ st) hmd (fun _ ↦ .inl) (fun _ ↦ .inl) (fun _ ↦ .inr) (fun _ ↦ ⟨fun _ _ _ h ↦ h, fun hS _ _ ↦ hP.up hS⟩)
     hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts).mono fun _ ⟨l, h, h'⟩ ↦ ⟨l, h, h', fun _ ↦ RunStop.met⟩
 
 variable {Sp S0 k0 k1 kl St lib : Nat} {A : Attrs} {K : PthreadKeys} {W : MachineState → Prop}

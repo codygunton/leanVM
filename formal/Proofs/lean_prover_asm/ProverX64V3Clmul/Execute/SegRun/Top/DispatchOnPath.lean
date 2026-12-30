@@ -95,7 +95,7 @@ theorem finish_onPath (L0 : CallLib c tls cell off Sd) (hs : LoopBy s) (h : Even
 
 /-- **From the launch through the join to `finish`'s entry, on one path.** `hset`: the setup's contract with its stops in `Setup`, tied to the path's start by `ht`. -/
 theorem dispatch_onPath_in {μ : ChainKind} (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
-    (hset : ∀ Si, c.rt.budget ≤ Si → PoolInitSpec c.rt Si (c.σ0.tls 0) off → PoolInitIn Setup c.rt Si (c.σ0.tls 0) off) (hc : ∀ st, Prep.JoinStop st → Claim st)
+    (hset : c.E.writes c.m0 (addrOf poolLabel) → ∀ Si, c.rt.budget ≤ Si → PoolInitSpec c.rt Si (c.σ0.tls 0) off → PoolInitIn Setup c.rt Si (c.σ0.tls 0) off) (hc : ∀ st, Prep.JoinStop st → Claim st)
     (ht : ∀ st, Runs Host.exe b st → Setup st → Setup' st) (h : AtLaunch c s t yp p n st) :
     CanIn μ b C st (fun L ↦ JoinOn Claim Setup' off S c s t yp p n st L (C ++ [st])) := by
   rcases joins_of_launch L0 F hs hset h with ⟨es, bl, own, σ, tb, ob, h1, h2, h3, h4, hj⟩ | ⟨es, bl, own, σ, tb, ob, h1, h2, I, line, h3, h4, h5, hw⟩
@@ -114,7 +114,7 @@ theorem dispatch_onPath_in {μ : ChainKind} (L0 : CallLib c tls cell off Sd) (F 
 
 /-- `dispatch_onPath_in` for some path (`Can`). -/
 theorem dispatch_onPath (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
-    (hset : ∀ Si, c.rt.budget ≤ Si → PoolInitSpec c.rt Si (c.σ0.tls 0) off → PoolInitIn Setup c.rt Si (c.σ0.tls 0) off) (hc : ∀ st, Prep.JoinStop st → Claim st)
+    (hset : c.E.writes c.m0 (addrOf poolLabel) → ∀ Si, c.rt.budget ≤ Si → PoolInitSpec c.rt Si (c.σ0.tls 0) off → PoolInitIn Setup c.rt Si (c.σ0.tls 0) off) (hc : ∀ st, Prep.JoinStop st → Claim st)
     (ht : ∀ st, Runs Host.exe b st → Setup st → Setup' st) (h : AtLaunch c s t yp p n st) :
     Can b C st (fun L ↦ JoinOn Claim Setup' off S c s t yp p n st L (C ++ [st])) :=
   dispatch_onPath_in (μ := .path) L0 F hs hset hc ht h

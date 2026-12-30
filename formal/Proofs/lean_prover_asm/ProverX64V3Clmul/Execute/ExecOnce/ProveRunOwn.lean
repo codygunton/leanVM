@@ -91,7 +91,7 @@ theorem prove_run_ends_on {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {Lc
     (hN : SetupsEnd (OrOff Et r) (OrOff Ep r) b.rt tb off) :
     ∃ n, Met r (fun L ↦ RunOut md (fun st ↦ AtStop st ∨ OrOff Et r st ∨ OrOff Ep r st) (OrOff Et r) (OrOff Ep r) Lc C₀ b tb off cd S k ks ke M t x Rp L ∧
       ∀ q ∈ L, RunStop md (OrOff Et r) (OrOff Ep r) Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q → RunStop md Et Ep Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q) n := by
-  have h := prove_run_causes_each (C₀ := C₀) (md := md) (W := fun st ↦ AtStop st ∨ OrOff Et r st ∨ OrOff Ep r st) hLc hmd (fun _ ↦ .inl) (fun _ h ↦ .inr (.inl h)) (fun _ h ↦ .inr (.inr h)) hN
+  have h := prove_run_causes_each (C₀ := C₀) (md := md) (W := fun st ↦ AtStop st ∨ OrOff Et r st ∨ OrOff Ep r st) hLc hmd (fun _ ↦ .inl) (fun _ h ↦ .inr (.inl h)) (fun _ h ↦ .inr (.inr h)) (fun _ ↦ hN)
     hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
   obtain ⟨n, h1, L', h2, h3⟩ := EachTrace.met (h0 ▸ h) hr
   refine ⟨n, h1, L', h2, h3, fun q hq h ↦ ?_⟩
