@@ -14,7 +14,7 @@ public import ProverAsm.Runtime.X64.LoadedLayout
   call's, and the call itself;
 - **the library's contracts** and the stacks; **the entropy**, `RandomStateSpec`; the input, and that the statement's executor halts on it.
 
-**Open on the file**: `hcl` (`CommitLink`) is false where the linker merged the shuffle tables of `run_layers`; `hp` and `hcd` say where two functions are. The code of `X` is not compared
+**Open on the file**: `hp` and `hcd` say where two functions are. The code of `X` is not compared
 with the file (`LoadedLayout.lean`).
 
 **Open on the library**: the premises contradict each other if `X` has no code at `malloc` (`PublishedOnFile.lean`).
@@ -78,8 +78,8 @@ theorem prove_published_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : 
     letI : Host := mkX64HostExt spec lay X hX
     ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw cd : Nat} {M : BitVec 64 → Prop}
       {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog}
-      -- Open on the file: the commitment's read-only objects are apart; the two places of code that the run names.
-      (_hcl : CommitLink) (_hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (_hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+      -- Open on the file: the two places of code that the run names.
+      (_hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (_hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
       -- The loader's rule.
       (_hld : BytesLoaded bs b.m0.dmem)
       -- The process and the call. `hMx`: the memory of an earlier call.
@@ -94,10 +94,10 @@ theorem prove_published_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : 
       (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (_hex : Exec.execute x.prog x.input x.adv = .ok ex),
       Eventually (step1 Host.exe) (PublishedEnd C₀ b tb cell off cd (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ := by
   let : Host := mkX64HostExt spec lay X hX
-  intro b x R tb cell off Sw cd M t Block C₀ ex hcl hp hcd hld P C hMx hRC hdk hge hS hSw hrk hv hρ hex
+  intro b x R tb cell off Sw cd M t Block C₀ ex hp hcd hld P C hMx hRC hdk hge hS hSw hrk hv hρ hex
   obtain ⟨f1, m1, f2, m2⟩ := proverFile_facts hX hok hld
   obtain ⟨h1, h2⟩ := objects_of_process m2 P
-  exact prove_published_on_file hX (proverFile_layout hok) hcl hp hcd f2 h1 (fun r hr c hc ↦ h2 r hr c (prove_sub_all.cells tb hc)) hRC hdk hge hrk hS hSw
+  exact prove_published_on_file hX (proverFile_layout hok) hp hcd f2 h1 (fun r hr c hc ↦ h2 r hr c (prove_sub_all.cells tb hc)) hRC hdk hge hrk hS hSw
     (fun hl ↦ C.legal (callImage_of_process hl f1 m1 P)) hMx hv hρ hex
 
 end

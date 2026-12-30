@@ -8,12 +8,11 @@ public import ProverAsm.Contract.Prove.ListsOfLayout
 # The published run on the host of a checked layout
 
 `prove_published_on_file` is `prove_published_of_execute` on `mkX64HostExt spec lay X hX`: the code and the data at the addresses of a layout. One evaluation, `proverLayoutOk`, stands for
-the premises on the linked file: `ListPlaced`, `MorePlaced`, `LayoutSecs`, `ExecLink`, `TABLES` not at `0`, `LinkOk` of `LegalCall.image`, all of `ProveLink` but `commit`, and the fields of
+the premises on the linked file: `ListPlaced`, `MorePlaced`, `LayoutSecs`, `ExecLink`, `TABLES` not at `0`, `LinkOk` of `LegalCall.image`, `BuildRunLink`, and the fields of
 `ExecOnlyAt` on linked addresses.
 
 **The premises that stay**:
 
-- `hcl`: `CommitLink`. It is false where the linker merged the shuffle tables of `run_layers`, until the precondition of the commitment is decided;
 - `hp`, `hcd`: where Prove's and `prove_execution`'s code is. `ListPlaced` gives that there is such a place;
 - `hfile`, `hheld`, `hcells`: the process has the bytes of `execOnly`, off the runtime, the heap, the call's objects and the dispatcher's thread-locals;
 - `I`: the process and the call, where `LinkOk` is given; `hMx`: the memory of an earlier call;
@@ -50,8 +49,8 @@ variable [Host] {σ : RtState} {tb buf : BitVec 64} {n unit cap : Nat} {R : BitV
 /-- `ExecLink`, from the facts on linked addresses. -/
 theorem execLink_of_facts (F : ProverAsm.Runtime.X64.LinkedFacts proveImageAll execOnly) : ExecLink := ⟨F.path, F.tableAt, F.tablePos⟩
 
-/-- `ProveLink`, from these facts and `CommitLink`. -/
-theorem proveLink_of_facts (F : ProverAsm.Runtime.X64.LinkedFacts proveImageAll execOnly) (h : CommitLink) : ProveLink := ⟨F.build, h, F.path, F.claim, F.gPow⟩
+/-- `BuildRunLink`, from these facts. -/
+theorem buildRunLink_of_facts (F : ProverAsm.Runtime.X64.LinkedFacts proveImageAll execOnly) : BuildRunLink := ⟨F.build, F.path⟩
 
 /-- `ExecOnlyAt`, from these facts and what it says of the process. -/
 theorem execOnlyAt_of_facts (F : ProverAsm.Runtime.X64.LinkedFacts proveImageAll execOnly) (hfile : FileAt execOnly m.dmem)
@@ -75,8 +74,6 @@ theorem prove_published_on_file {spec : X64ElfSpec} {lay : X64ElfLayout} {X : Li
     letI : Host := mkX64HostExt spec lay X hX
     ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw cd : Nat} {M : BitVec 64 → Prop}
       {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog}
-      -- The commitment's read-only objects are apart: open.
-      (_hcl : CommitLink)
       -- The two places of code that the run names.
       (_hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (_hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
       -- The process has the executor's own read-only objects.
@@ -95,9 +92,9 @@ theorem prove_published_on_file {spec : X64ElfSpec} {lay : X64ElfLayout} {X : Li
       (_hex : Exec.execute x.prog x.input x.adv = .ok ex),
       Eventually (step1 Host.exe) (PublishedEnd C₀ b tb cell off cd (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ := by
   let : Host := mkX64HostExt spec lay X hX
-  intro b x R tb cell off Sw cd M t Block C₀ ex hcl hp hcd hfile hheld hcells hRC hdk hge hrk hS hSw I hMx hv hρ hex
+  intro b x R tb cell off Sw cd M t Block C₀ ex hp hcd hfile hheld hcells hRC hdk hge hrk hS hSw I hMx hv hρ hex
   obtain ⟨hl, hm, F, sp, sq, sv, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11⟩ := ProverAsm.Runtime.X64.proverLayout_facts hX hlay
-  exact prove_published_of_execute hl hm hp hcd (proveLink_of_facts F hcl) ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11⟩ (execLink_of_facts F)
+  exact prove_published_of_execute hl hm hp hcd (buildRunLink_of_facts F) ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11⟩ (execLink_of_facts F)
     (execOnlyAt_of_facts F hfile hheld hcells) F.tables hRC hdk hge hrk hS hSw (I F.link) hMx hv hρ hex
 
 end

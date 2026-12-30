@@ -321,7 +321,7 @@ accesses. It says more than `ProveModel.known`, which names some program. -/
 
 /-- **`prove_execution` in a call of Prove, from its entry to the cuts of the build** (`PacketCuts`, with the window at 1856 in them), or to `FrontErr`, or to a stop. `e` and `ks` are what `execute_with` returned. The stacks
 of the build's library follow from `ProveLibrary`. `RunsProg` and `ValidInput` are the caller's. -/
-theorem prove_execution_packets (K : RunCode cd) (L : ProveLink) (E : LayoutSecs szs secs sp sq sv)
+theorem prove_execution_packets (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (hv : ProverAsm.Statement.ValidInput x) (hX : RunsProg C x program) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
     (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
