@@ -56,6 +56,7 @@ section
 variable [Host] {Trace Block : Type} {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {b : ProverX64V3Clmul.Shim.Ctx} {x : Input}
   {R F K P : BitVec 64 → Prop} {rt : Runtime} {L : List HeapBlock} {N : HeapBlock → Prop} {Sh : Shared} {r : Run}
 
+/-- `b.lent` keeps the entry's facts (`EntryBase`), if each lent block was live at the entry. -/
 theorem lent_base (he : EntryBase b x R) (O : LentOk b R F) (hL : ∀ c ∈ L, c ∈ b.σ₀.live) : EntryBase (b.lent rt F L) x R := by
   exact {
     input := he.input
@@ -78,6 +79,7 @@ theorem lent_base (he : EntryBase b x R) (O : LentOk b R F) (hL : ∀ c ∈ L, c
     got := ⟨fun l hl ↦ ⟨(he.got.1 l hl).1, (he.got.1 l hl).2.1, fun i hi hx ↦ hx.elim ((he.got.1 l hl).2.2 i hi) (O.got l hl i hi)⟩, fun c hc ↦ he.got.2.1 c (hL c hc), he.got.2.2⟩
     gotStack := he.gotStack }
 
+/-- A run's facts at `b` are its facts at `b.lent`. -/
 theorem runOk_lent (hr : RunOk PR b x r) : RunOk PR (b.lent rt F L) x r :=
   ⟨hr.encodes, hr.mainFrame, hr.areas, hr.start, hr.pbytes, hr.prog, hr.pslot, hr.pok, hr.pbl, hr.witness, hr.wlen, hr.wcap, hr.wptrLt, hr.shape,
     fun l hl i hi ↦ (hr.fresh l hl i hi).imp_left .inl, hr.nodup⟩
@@ -106,10 +108,12 @@ theorem at_lent (he : EntryBase b x R) (O : LentOk b R F) {Q : (Nat → BitVec 6
   · exact hA.outer j a n hr hn i hi (.inr ho)
 
 omit [Host] in
+/-- Holding the hole does not change the live blocks. -/
 @[simp] theorem holeSet_live (s : RtState) (d : DataMem) : (s.hold (holeSet d)).live = s.live := by
   simp [RtState.hold, holeSet]
 
 omit [Host] in
+/-- The hole is held at `s`, in `d'`, if it is unmapped in both memories, the live blocks are apart, and no thread has storage or a number at `s`. -/
 theorem hole_held {s : RtState} {d d' : DataMem} (h : HoleUnmapped d) (h' : HoleUnmapped d') (hl : LiveApart s d') (ht : s.tls = (fun _ ↦ 0) ∧ s.thr = fun _ ↦ 0) : Held (holeSet d) s d' where
   same q hq := (Option.isNone_iff_eq_none.mp (h' q hq)).trans (Option.isNone_iff_eq_none.mp (h q hq)).symm
   mapped _ hq hn := absurd hq hn
@@ -138,6 +142,7 @@ theorem rtNow_lent {S : Nat} {σ : RtState} {H : BitVec 64 → Prop} {m : Machin
   exact ⟨⟨_, (track_self (by rwa [holeSet_live])).symm, ⟨_, rfl, hv.2.1, hH.toHeld⟩, hN'⟩, liveApart_hold hv.2.2.1 hH.toHeld, gotSlots_hold hv.2.2.2.2.1 hH.got,
     fun q ho ↦ (ho.elim (hf q) fun hq ↦ .inl (hh q hq)).elim (·.imp_left .inl) fun h ↦ .inl (.inr h)⟩
 
+/-- The lent runtime has `free`'s contract if `rt` has it, at the same stack. -/
 theorem free_lent {S : Nat} {d : DataMem} (h : FreeSpec rt S) : FreeSpec (lentRt rt Sh K P N L d) S :=
   ((h.shared Sh K P).hold.watch fun _ _ hs hx c hc ↦ hx c (hs hc)).track L
 

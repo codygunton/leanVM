@@ -74,6 +74,7 @@ theorem FillsTo.anti (hP : ∀ {C D}, D <+ C → P C → P D) : ∀ {k t : Nat} 
   | _ + 1, _, _, _, hd, ⟨c, h1, h2⟩ => ⟨c, (hd.append (.refl _)).trans h1, h2.imp_right fun ⟨h3, r, h4, h5⟩ ↦
       ⟨h3, r, ((hd.append (.refl _)).append (.refl _)).trans h4, h5.imp_right fun ⟨h6, h7⟩ ↦ ⟨h6, FillsTo.anti hP ((hd.append (.refl _)).append (.refl _)) h7⟩⟩⟩
 
+/-- `FillsTo` with weaker facts at its calls, returns, stops and end. -/
 theorem FillsTo.map (h1 : ∀ t c, Call t c → Call' t c) (h2 : ∀ t c r, Done t c r → Done' t c r) (h3 : ∀ s, Stp s → Stp' s) (h4 : ∀ C, P C → P' C) :
     ∀ {k t : Nat} {C : List MachineState}, FillsTo L Call Done Stp P k t C → FillsTo L Call' Done' Stp' P' k t C
   | 0, _, _, h => h4 _ h

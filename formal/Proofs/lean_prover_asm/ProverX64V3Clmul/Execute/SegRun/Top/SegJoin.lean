@@ -80,10 +80,12 @@ public section
 variable [Host] {Claim Claim' Setup : MachineState → Prop} {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n off S Sd : Nat} {es : List Emit} {bl own : List Region}
   {σ : RtState} {tb : Option GPowHdr} {ob tls cell : BitVec 64} {d : DataMem} {st : MachineState}
 
+/-- At a launch there are events, blocks and a state of the runtime for which `LaunchedAt` holds. -/
 theorem launchedAt_of (h : AtLaunch c s t yp p n st) : ∃ es bl own σ tb ob, LaunchedAt c s t yp p n es bl own σ tb ob st := by
   obtain ⟨es, bl, own, σ, tb, σ0, d0, lv0, bl0, it, bp, ob, hm, pg, h⟩ := h
   exact ⟨es, bl, own, σ, tb, ob, σ0, d0, lv0, bl0, it, bp, hm, pg, h⟩
 
+/-- `JoinedAt` gives `EventsJoined`, if the step links are the static ones. -/
 theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Prep.JoinedAt.events (h : Prep.JoinedAt c s t yp p n es bl own ob d st) (hls : ExecOnce.LinksStatic d c.ma) :
     EventsJoined c s t yp p n es ob st := by
   obtain ⟨nb, σ', tb', h1, h2, hl, h3, h4, h5⟩ := h
