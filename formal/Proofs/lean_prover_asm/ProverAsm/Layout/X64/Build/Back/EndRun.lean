@@ -497,12 +497,16 @@ theorem last_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool
       (leaf_at (t := { e := { B := c2656 } }) rfl hs hlf) o2 hl
     (fun _ ↦ fresh2_none o1) fun _ hq ↦ absurd hq List.not_mem_nil⟩
 
-/-- **The committed stack in the `Witness`** at 2656, the `Vec` at `1824(%rsp)`: its capacity and its length are the
+/-- **The committed stack in the `Witness`**, the `Vec` at `1824(%rsp)`: its capacity and its length are the
 length in `Q`, its buffer is the one in `Q`. The two `Vec`s after it, of the reduction's words, have capacities 36 and
 27. -/
-@[expose] def StackAt (Q : BitVec 64 × BitVec 64) (m : MachineData) : Prop :=
+@[expose] def StackWords (Q : BitVec 64 × BitVec 64) (m : MachineData) : Prop :=
   frameWord m 1824 = Q.1.toNat ∧ frameWord m 1832 = Q.2.toNat ∧ frameWord m 1840 = Q.1.toNat ∧
     frameWord m 1848 = 36 ∧ frameWord m 1872 = 27
+
+/-- **`StackWords` at 2656, and no two heap blocks of the `Witness` share a byte.** -/
+@[expose] def StackAt (Q : BitVec 64 × BitVec 64) (m : MachineData) : Prop :=
+  StackWords Q m ∧ (witnessBlocks m.dmem (frameAt m 1824)).Pairwise BlockApart
 
 theorem end_stack (hA : AtT cd m0 c2656 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 []) g st) :
     StackAt Q st.data := by
@@ -516,11 +520,13 @@ theorem end_stack (hA : AtT cd m0 c2656 (EndM Q rt S σ0 T pool wp cell sc a cd 
     rw [hrsp]
     exact this.2
   subst hQ
-  exact ⟨wd (c := 1832) (v := .var 94) (by decide) (by decide +kernel),
+  refine ⟨⟨wd (c := 1832) (v := .var 94) (by decide) (by decide +kernel),
     wd (c := 1840) (v := .var 95) (by decide) (by decide +kernel),
     wd (c := 1848) (v := .var 94) (by decide) (by decide +kernel),
     wd (c := 1856) (v := .lit 36) (by decide) (by decide +kernel),
-    wd (c := 1880) (v := .lit 27) (by decide) (by decide +kernel)⟩
+    wd (c := 1880) (v := .lit 27) (by decide) (by decide +kernel)⟩, ?_⟩
+  rw [show frameAt st.data 1824 = frameAt m0 1824 from congrArg (off · 1824) hrsp]
+  exact end_apart hA
 
 /-- **2581 to 2624**: the windows' block and `g_powers`' go back, the `Witness` is written at `1824(%rsp)`. -/
 theorem end_2624 (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)

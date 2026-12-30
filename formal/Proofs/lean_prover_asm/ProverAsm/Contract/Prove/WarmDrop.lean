@@ -442,6 +442,18 @@ theorem _root_.ProverAsm.Contract.Prove.EntryImage.EndAt.drop {prog : LeanIsaPro
       rw [hgs]
       exact (E.msgOff q hq).2
     caps := ⟨(wd (by decide) (by decide)).trans E.caps.1, (wd (by decide) (by decide)).trans E.caps.2⟩
+    witness := by
+      have ew : proveBuildLoc.witness m = frameAt m1 1824 := by
+        show rspOf m + _ = rspOf m1 + _
+        rw [E.rsp]
+      have hw := drop_witness E t Z
+      have hwo := E.witnessOff
+      have how := E.owned
+      rw [ew] at hw hwo how
+      refine E.witness.of_same Z.rsp E.caps.1 E.caps.2 (fun i hi ↦ drop_frame E t Z (by decide) (by omega))
+        (fun b hb ↦ (drop_block E t Z (how b (List.mem_append_left _ (List.mem_append_left _ hb))) (hwo b hb).1 (hwo b hb).2).2) hw ?_
+      have h := layoutAt_move E.layoutAt hmv hbytes
+      rwa [hfr] at h
     witnessOff := fun b hb ↦ by
       rw [drop_witness E t Z] at hb
       exact ⟨List.not_mem_nil, fun q hq hx ↦ (E.witnessOff b hb).2 q hq ((hscr q).mp hx)⟩

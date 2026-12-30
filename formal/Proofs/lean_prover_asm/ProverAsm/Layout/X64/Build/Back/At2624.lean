@@ -38,7 +38,7 @@ variable [Host] {Q : BitVec 64 × BitVec 64} {rt₀ rt : Runtime} {S : Nat} {σ0
     -- the execution's 296 bytes are not moved yet
     (∀ i < 296, m.dmem.get? (proveBuildLoc.exec m0 + BitVec.ofNat 64 i) =
       m0.dmem.get? (proveBuildLoc.exec m0 + BitVec.ofNat 64 i)) ∧
-    StackAt Q m ∧
+    StackWords Q m ∧
     -- the runtime, and what is back of the caller's blocks (`fr`)
     ∃ fr l σ, (fr ++ remL a).Perm a.taken ∧ RtPre rt S σ m ∧
       PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ m ∧

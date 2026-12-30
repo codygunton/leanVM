@@ -551,7 +551,7 @@ open ProverX64V3Clmul
 
 /-- **`EndCut` with the memory that the process keeps**: at 2656 and at 2658, `RetainedAt` for the pool and the runtime of the packet there, from the start `m` with the runtime at
 `σ` and the ready state's memory `M`. The drop leaves this memory as it is. And the bytes that the image fixes are as at the start, and what stays
-(`StaysAt`). -/
+(`StaysAt`). `WitnessKept`: the whole `Witness`, for the witness `w` of the packet. -/
 def RetainedCut [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
     (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m cut : MachineData) (stop : MachineState) : Prop :=
   ∃ σb T pool wp sc chunk w, 0 < chunk ∧
@@ -560,6 +560,7 @@ def RetainedCut [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 
     let freed := traceBlocks stop.data.dmem (proveBuildLoc.trace m)
     freed = traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ∧
     PacketAt rt S σb tb tlsOff x pi a hold freed m cut T pool wp sc w stop.data ∧
+    WitnessKept a w stop.data ∧
     (ProgramPowersAt σb stop.data.dmem ∧ TablesBuilt stop.data.dmem) ∧
     LendOff σb S T pool wp (tb + addrOf workerIdDtpoffLabel) sc w.q.toList freed stop.data ∧
     Regions σb stop.data S ((proveBuildLoc.trace m, 224) :: freed) ∧
@@ -568,6 +569,7 @@ def RetainedCut [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 
     Eventually (step1 Host.exe) (fun ret ↦ AllocationStop ret ∨
       (ret.pc = Host.addrOf (k + 2658) ∧ ∃ σd, σd.live = freed.foldl List.erase σb.live ∧
         PacketAt rt S σd tb tlsOff x pi a hold [] m cut T pool wp sc w ret.data ∧
+        WitnessKept a w ret.data ∧
         (ProgramPowersAt σd ret.data.dmem ∧ TablesBuilt ret.data.dmem) ∧
         witnessBlocks ret.data.dmem (proveBuildLoc.witness m) = witnessBlocks stop.data.dmem (proveBuildLoc.witness m) ∧
         layoutBlocks a.layout ret.data.dmem (frameAt m 1896) = layoutBlocks a.layout stop.data.dmem (frameAt m 1896) ∧
@@ -596,9 +598,9 @@ variable [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : B
 /-- The end's cut without the clauses on the memory that is kept. -/
 theorem RetainedCut.endCut {cut : MachineData} {stop : MachineState} (h : RetainedCut rt S k σ M tb tlsOff x pi hold a m cut stop) :
     EndCut rt S k tb tlsOff x pi hold a m cut stop := by
-  obtain ⟨σb, T, pool, wp, sc, chunk, w, h1, h2, h3, h4, h5, h6, h7, h8, -, -, -, h9⟩ := h
+  obtain ⟨σb, T, pool, wp, sc, chunk, w, h1, h2, h3, h4, h5, -, h6, h7, h8, -, -, -, h9⟩ := h
   exact ⟨σb, T, pool, wp, sc, chunk, w, h1, h2, h3, h4, h5, h6, h7, h8, h9.mono fun _ hs ↦ hs.imp_right
-    fun ⟨p, σd, q1, q2, q3, q4, q5, q6, _⟩ ↦ ⟨p, σd, q1, q2, q3, q4, q5, q6⟩⟩
+    fun ⟨p, σd, q1, q2, _, q3, q4, q5, q6, _⟩ ↦ ⟨p, σd, q1, q2, q3, q4, q5, q6⟩⟩
 
 /-- **The cuts of `packets_run`** are these without the clauses on the memory that is kept. -/
 theorem RetainedCuts.packets {cut : MachineState} (h : RetainedCuts rt S k σ M tb tlsOff x pi hold a m cut) : PacketCuts rt S k σ tb tlsOff x pi hold a m cut :=
@@ -635,7 +637,7 @@ private theorem retained_of_build {rt₀ : Runtime} {σb : RtState} {cold : Opti
   refine ⟨σb, T, pool, wp, sc, chunk, w, h0, hbuild, ?_⟩
   dsimp only
   rw [e536]
-  refine ⟨t.at_, t.same.symm, P1, P2, t.lend, t.regions, R, E.state.image.same, Y, ?_⟩
+  refine ⟨t.at_, t.same.symm, P1, E.witness, P2, t.lend, t.regions, R, E.state.image.same, Y, ?_⟩
   have hret := E.toReturnReady t W htb R Y hcb.main hdrop (by omega)
   obtain ⟨st, pc⟩ := stop
   obtain rfl : pc = _ := hpc
@@ -644,7 +646,7 @@ private theorem retained_of_build {rt₀ : Runtime} {σb : RtState} {cold : Opti
   have e2 : frameAt m 1896 = frameAt ret.data 1896 := by
     unfold frameAt
     rw [hE2.rsp]
-  refine ⟨P3, P4, b1, ?_, b3, r1, r2, hE2.state.image.same, r3⟩
+  refine ⟨P3, hE2.witness, P4, b1, ?_, b3, r1, r2, hE2.state.image.same, r3⟩
   rw [← e2, ← hfr] at b2
   exact b2
 

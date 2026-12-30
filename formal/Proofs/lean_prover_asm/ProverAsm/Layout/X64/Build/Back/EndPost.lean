@@ -14,7 +14,7 @@ public import ProverAsm.Runtime.LibcWitness.Site
 From the facts `EndM … []` at the stop: every block of `a.taken` is back.
 
 - `end_word`: a word of the frame. `end_slots`: the slots that the caller reads later.
-- `end_blocks`, `fresh_post`: the blocks of the `Witness` are fresh, and no worker's lines.
+- `end_blocks`, `fresh_post`: the blocks of the `Witness` are fresh, and no worker's lines. `end_apart`: no two of them share a byte.
 - `end_trace`: the moved trace, its blocks live, apart, off the runtime.
 - `end_layout`: the layout moved into the `Witness`.
 -/
@@ -99,14 +99,10 @@ theorem end_slots (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBu
   · obtain rfl := List.mem_singleton.1 hs
     exact (hA.m.regs _ _ (show c2656.S.reg .rbp = some progS by decide +kernel)).trans (r .r12)
 
-/-- **The blocks of the `Witness`** are the model's buffers' and the words' arrays'. -/
-theorem end_blocks (hA : AtT cd m0 c2656 P g st) {n : Nat} {wins : Array Win} {b : Bufs} {ba : BufAddrs}
-    {d : MachineData} (hd : d = st.data)
-    (hn : n = (g 94).toNat) (hM : ModelAt a n wins b) (hb : WitMem σ0 m0 a [] g ba (bcF a (winsB a wins) b) σ d) :
-    ∀ x ∈ witnessBlocks st.data.dmem (frameAt m0 1824), x ∈ blocksW g ba (bcF a (winsB a wins) b) ∧ 0 < x.2 := by
-  subst hd
-  obtain ⟨l1, l2, l3, l4, l5, -, -, l6⟩ := model_len hM (winsB a wins)
-  have hst : 0 < stepsOf a := Nat.two_pow_pos _
+/-- **The blocks of the `Witness`**, one by one: the stack's buffer, the arrays of the words' `Vec`s, and each word's buffer. -/
+theorem end_blocks_eq (hA : AtT cd m0 c2656 P g st) {b : Bufs} {ba : BufAddrs} (hb : WitMem σ0 m0 a [] g ba b σ st.data) :
+    witnessBlocks st.data.dmem (frameAt m0 1824) = [(g 95, 8 * (g 94).toNat), (g 98, 864), (g 99, 648)] ++
+      (List.range 36).map (fun k ↦ (ba.words k, 8 * stepsOf a)) ++ (List.range 27).map (fun k ↦ (ba.inputs k, 8 * stepsOf a)) := by
   have e0 : wordOf st.data.dmem (frameAt m0 1824) 8 = (g 94).toNat := by
     have := (wit_word hA (k := 0) (v := .var 94) (by decide +kernel)).2
     rwa [off_zero] at this
@@ -127,35 +123,52 @@ theorem end_blocks (hA : AtT cd m0 c2656 P g st) {n : Nat} {wins : Array Win} {b
   have back : ∀ x : BitVec 64, BitVec.ofNat 64 x.toNat = x := fun x ↦ by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have vx : ∀ {x p : BitVec 64} {n : Nat}, VecX st.data.dmem x p n →
       ((BitVec.ofNat 64 (wordOf st.data.dmem (off x 8) 8), 8 * wordOf st.data.dmem x 8) : BitVec 64 × Nat) =
-          (p, 8 * n) := fun ⟨⟨_, _, h1, _⟩, h0⟩ ↦
-        by
+          (p, 8 * n) := fun ⟨⟨_, _, h1, _⟩, h0⟩ ↦ by
     rw [wordOf_usizeAt h1, wordOf_usizeAt h0, back]
-  intro x hx
-  simp only [witnessBlocks, vecBlock, e0, e8, e24, e32, e48, e56, back] at hx
-  rcases List.mem_append.1 hx with hx | hx
-  · rcases List.mem_append.1 hx with hx | hx
-    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-      rcases hx with rfl | rfl | rfl
-      · refine ⟨List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ ?_)), by show 0 < 8 * _; omega⟩
-        rw [hb.q, l1, hn]
-        exact List.mem_cons_self
-      · exact ⟨List.mem_cons_self, Nat.succ_pos _⟩
-      · exact ⟨List.mem_cons_of_mem _ List.mem_cons_self, Nat.succ_pos _⟩
-    · obtain ⟨k, hk, rfl⟩ := List.mem_map.1 hx
-      have hk : k < 36 := List.mem_range.1 hk
-      rw [vx (hb.words k hk)]
-      refine ⟨List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_cons_of_mem _
-          (List.mem_map.2 ⟨k, ?_, ?_⟩)))),
-        by show 0 < 8 * _; omega⟩
-      · exact List.mem_range.2 (by omega)
-      · rw [l3 k hk]
-  · obtain ⟨k, hk, rfl⟩ := List.mem_map.1 hx
-    have hk : k < 27 := List.mem_range.1 hk
-    rw [vx (hb.inputs k hk)]
-    refine ⟨List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_map.2 ⟨k, ?_, ?_⟩))), by
-        show 0 < 8 * _; omega⟩
-    · exact List.mem_range.2 (by omega)
-    · rw [l5 k hk]
+  simp only [witnessBlocks, vecBlock, e0, e8, e24, e32, e48, e56, back]
+  exact congrArg₂ (· ++ ·) (congrArg ([_, _, _] ++ ·) (List.map_congr_left fun k hk ↦ vx (hb.words k (List.mem_range.1 hk))))
+    (List.map_congr_left fun k hk ↦ vx (hb.inputs k (List.mem_range.1 hk)))
+
+omit [Host] in
+/-- The model's buffers' blocks, with the lengths of the build. -/
+theorem blocksW_eq {n : Nat} {wins : Array Win} {b : Bufs} {ba : BufAddrs} (hM : ModelAt a n wins b) (W : Array Win) :
+    blocksW g ba (bcF a W b) = [(g 98, 864), (g 99, 648)] ++ ((ba.q, 8 * n) :: (List.range 36).map (fun k ↦ (ba.words k, 8 * stepsOf a)) ++
+      (List.range 27).map (fun k ↦ (ba.inputs k, 8 * stepsOf a))) := by
+  obtain ⟨l1, l2, l3, l4, l5, -⟩ := model_len hM W
+  have e1 : (List.range 36).map (fun k ↦ (ba.words k, 8 * ((bcF a W b).words.getD k #[]).size)) = (List.range 36).map (fun k ↦ (ba.words k, 8 * stepsOf a)) :=
+    List.map_congr_left fun k hk ↦ by rw [l3 k (List.mem_range.1 hk)]
+  have e2 : (List.range 27).map (fun k ↦ (ba.inputs k, 8 * ((bcF a W b).inputs.getD k #[]).size)) = (List.range 27).map (fun k ↦ (ba.inputs k, 8 * stepsOf a)) :=
+    List.map_congr_left fun k hk ↦ by rw [l5 k (List.mem_range.1 hk)]
+  unfold blocksW BufAddrs.blocks
+  rw [l1, l2, l4, e1, e2]
+  rfl
+
+/-- **The blocks of the `Witness`** are the model's buffers' and the words' arrays', in another order. -/
+theorem end_blocks_perm (hA : AtT cd m0 c2656 P g st) {n : Nat} {wins : Array Win} {b : Bufs} {ba : BufAddrs} (hn : n = (g 94).toNat) (hM : ModelAt a n wins b)
+    (hb : WitMem σ0 m0 a [] g ba (bcF a (winsB a wins) b) σ st.data) :
+    (witnessBlocks st.data.dmem (frameAt m0 1824)).Perm (blocksW g ba (bcF a (winsB a wins) b)) := by
+  rw [end_blocks_eq hA hb, blocksW_eq hM, hb.q, hn, List.append_assoc]
+  exact (List.perm_middle (l₁ := [(g 98, 864), (g 99, 648)])).symm
+
+/-- **No two of the blocks of the `Witness` share a byte.** -/
+theorem end_apart (hA : AtT cd m0 c2656 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 []) g st) :
+    (witnessBlocks st.data.dmem (frameAt m0 1824)).Pairwise BlockApart := by
+  obtain ⟨_, _, _, -, HE, -⟩ := id hA.p
+  obtain ⟨wins, b, ba, hM, -, hb⟩ := HE.ex
+  exact ((end_blocks_perm hA rfl hM hb).pairwise_iff blockApart_symm).2 hb.apart
+
+/-- **The blocks of the `Witness`** are the model's buffers' and the words' arrays', and none is empty. -/
+theorem end_blocks (hA : AtT cd m0 c2656 P g st) {n : Nat} {wins : Array Win} {b : Bufs} {ba : BufAddrs}
+    {d : MachineData} (hd : d = st.data)
+    (hn : n = (g 94).toNat) (hM : ModelAt a n wins b) (hb : WitMem σ0 m0 a [] g ba (bcF a (winsB a wins) b) σ d) :
+    ∀ x ∈ witnessBlocks st.data.dmem (frameAt m0 1824), x ∈ blocksW g ba (bcF a (winsB a wins) b) ∧ 0 < x.2 := by
+  subst hd
+  obtain ⟨-, -, -, -, -, -, -, l6⟩ := model_len hM (winsB a wins)
+  have hst : 0 < stepsOf a := Nat.two_pow_pos _
+  refine fun x hx ↦ ⟨(end_blocks_perm hA hn hM hb).mem_iff.1 hx, ?_⟩
+  rw [end_blocks_eq hA hb] at hx
+  simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_map] at hx
+  rcases hx with ((rfl | rfl | rfl) | ⟨_, _, rfl⟩) | ⟨_, _, rfl⟩ <;> dsimp only <;> omega
 
 /-- A block of the build is fresh for the caller. -/
 theorem fresh_post (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
@@ -319,6 +332,7 @@ end
 
 #guard_axioms end_slots
 #guard_axioms end_blocks
+#guard_axioms end_apart
 #guard_axioms end_trace
 #guard_axioms end_layout
 

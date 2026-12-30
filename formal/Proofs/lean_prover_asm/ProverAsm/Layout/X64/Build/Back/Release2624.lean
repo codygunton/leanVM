@@ -27,9 +27,9 @@ set_option Elab.async false
 
 /-- **What the execution's move and its drop need at 2624.** `src`: its address. `remL a`: its pages, their `Vec`'s
 buffer, the unconstrained reads' buffer. The trace's blocks come after them. `Q`: the committed stack's length and
-buffer, in the `Witness` (`StackAt`). -/
+buffer, in the `Witness` (`StackWords`). -/
 def Exec2624 [Host] (rt : Runtime) (S : Nat) (a : BuildArgs) (Q : BitVec 64 × BitVec 64) (m : MachineData) : Prop :=
-  StackAt Q m ∧ ∃ σ src, RtPre rt S σ m ∧ m.df = false ∧ (Mapped m.dmem (rspOf m) 2208 ∧ NoWrap (rspOf m) 2208) ∧
+  StackWords Q m ∧ ∃ σ src, RtPre rt S σ m ∧ m.df = false ∧ (Mapped m.dmem (rspOf m) 2208 ∧ NoWrap (rspOf m) 2208) ∧
     (∀ q, InRange (rspOf m) 2208 q → ¬ σ.own q ∧ GotApart q 1) ∧
     -- the source
     ProverAsm.Runtime.WordAt m.dmem (rspOf m + 192#64) 8 src.toNat ∧

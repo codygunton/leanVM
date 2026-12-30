@@ -281,6 +281,7 @@ theorem EndAt.back (hd : σ0.tls 0 = tb) (hd1 : σ1.tls 0 = tb)
     msgFrame := E.msgFrame
     msgOff := E.msgOff
     caps := E.caps
+    witness := E.witness
     witnessOff := hwo
     layoutFree := hlf
     layoutAt := E.layoutAt
