@@ -36,7 +36,7 @@ structure LateFacts [Kraken.Labels] (rt : Runtime) (S : Nat) (m0 : MachineData) 
   image : ImageSource S σ T (tb + addrOf workerIdDtpoffLabel) sc m
 
 /-- **The build's end and the trace's drop with `LateFacts`**: at 2656 and at 2658 the packet, the memory that the process keeps, and `LateFacts`, for the witness `w` that the model
-builds. A run from 2656 that does not reach 2658 is at a failed allocation. -/
+builds; at 2658 also the image's fixed bytes as at the start, and what stays as it is (`StaysAt`). A run from 2656 that does not reach 2658 is at a failed allocation. -/
 def LateCut [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
     (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m cut : MachineData) (stop : MachineState) : Prop :=
   ∃ σb T pool wp sc chunk w, 0 < chunk ∧
@@ -49,7 +49,8 @@ def LateCut [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 → 
         PacketAt rt S σd tb tlsOff x pi a hold [] m cut T pool wp sc w ret.data ∧
         (ProgramPowersAt σd ret.data.dmem ∧ TablesBuilt ret.data.dmem) ∧
         RetainedAt σ M m σd tb tlsOff T pool wp sc ret.data ∧
-        LateFacts rt S m σd tb T pool wp sc w.q.toList ret.data)) stop
+        LateFacts rt S m σd tb T pool wp sc w.q.toList ret.data ∧
+        (∀ q, FixedByte q → ret.data.dmem.get? q = m.dmem.get? q) ∧ StaysAt S σ M tb (buildFreed a m) m σd T pool wp sc ret.data)) stop
 
 /-- **The cuts of the build's run with `LateFacts`** at its end and after the drop (`LateCut`). -/
 def LateCuts [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
@@ -87,7 +88,7 @@ theorem RetainedCut.late {stop : MachineState} (h : RetainedCut rt S k σ M tb t
   obtain ⟨σb, T, pool, wp, sc, chunk, w, h1, h2, -, -, P, -, -, -, K, hf, -, h⟩ := h
   have hb : ∃ chunk, 0 < chunk ∧ ProverAsm.Model.Witness.Columns.build chunk a.fill a.run a.stackLayout = some w := ⟨chunk, h1, h2⟩
   exact ⟨σb, T, pool, wp, sc, chunk, w, h1, h2, P, K, P.late K F R h8 hb hf, h.mono fun _ hs ↦ hs.imp_right
-    fun ⟨hpc, σd, _, P', hp, _, _, _, _, K', hf', _⟩ ↦ ⟨hpc, σd, P', hp, K', P'.late K' F R h8 hb hf'⟩⟩
+    fun ⟨hpc, σd, _, P', hp, _, _, _, _, K', hf', Y'⟩ ↦ ⟨hpc, σd, P', hp, K', P'.late K' F R h8 hb hf', hf', Y'⟩⟩
 
 /-- **`LateFacts` on the build's run**: each run with the cuts `RetainedCuts` has them at 2656 and at 2658. -/
 theorem RetainedCuts.late {st : MachineState} (h : RetainedCuts rt S k σ M tb tlsOff x pi hold a m st) (F : Entry rt S σ tb tlsOff x pi img steps hold a m)

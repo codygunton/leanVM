@@ -6,7 +6,7 @@ import ProverAsm.Heavy
 /-!
 # The build's run, continued from the trace's drop (2658)
 
-- `DropAt`: the state at 2658, with the packet, the memory that the process keeps, `LateFacts` and the model's witness;
+- `DropAt`: the state at 2658, with the packet, the memory that the process keeps, what stays as at 118, `LateFacts` and the model's witness;
 - `PastDrop`: a stop of the build, or an end `N` of the run, which reached such a state and went on from it;
 - `LateCuts.past`, **`fromEntry_past`**: a run with the cuts of the build goes on to `PastDrop`, if `N` is reached from each state with `DropAt`.
 -/
@@ -31,6 +31,8 @@ structure DropAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (M : Bi
   powers : ProgramPowersAt σd d.dmem ∧ TablesBuilt d.dmem
   retained : RetainedAt σ M m σd tb tlsOff T pool wp sc d
   late : LateFacts rt S m σd tb T pool wp sc w.q.toList d
+  fixed : ∀ q, FixedByte q → d.dmem.get? q = m.dmem.get? q
+  stays : StaysAt S σ M tb (buildFreed a m) m σd T pool wp sc d
 
 /-- **The build's run from `m`, continued from 2658**: a stop of the build, or the end `N` at `st`, where the run from
 `m` reached a state `d` at 2658 with `DropAt`, and `st` from `d`. -/
@@ -44,7 +46,7 @@ def PastDrop [Host] (N : RtState → Nat → BitVec 64 → BitVec 64 → Scratch
 def PastFrom [Host] (N : RtState → Nat → BitVec 64 → BitVec 64 → Scratches → ProverAsm.Model.Witness.Columns.StackWitness → MachineData → MachineState → Prop)
     (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (rt : Runtime) (S k : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat)
     (x : ProverAsm.Statement.Input) (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) (st : MachineState) : Prop :=
-  BuildRest S σ tb tlsOff a m ∧ ∃ M, ReadyFrom Z σ0 m0 σ tb tlsOff M m ∧ PastDrop N rt S k σ M tb tlsOff x pi hold a m st
+  BuildRest S σ tb tlsOff a m ∧ ∃ M t, ReadyFrom Z σ0 m0 σ tb tlsOff M m ∧ BuildFrom Z σ0 m0 S σ tb M t a m ∧ PastDrop N rt S k σ M tb tlsOff x pi hold a m st
 
 end
 
@@ -68,11 +70,11 @@ theorem LateCuts.past {σ : RtState} {M : BitVec 64 → Prop} {hold : List (BitV
   rcases h with h | ⟨-, σb, T, pool, wp, sc, chunk, w, h1, h2, -, -, -, h⟩
   · exact .done _ (.inl h)
   refine (reached h).bind fun ret ⟨h, r3⟩ ↦ ?_
-  rcases h with h | ⟨hpc, σd, P, hp, K, F⟩
+  rcases h with h | ⟨hpc, σd, P, hp, K, F, hf, Y⟩
   · exact .done _ (.inl (.inl h))
   obtain ⟨d, pc⟩ := ret
   obtain rfl : pc = _ := hpc
-  have D : DropAt rt S σ M tb tlsOff x pi hold a m st.data σd T pool wp sc w d := ⟨⟨chunk, h1, h2⟩, P, hp, K, F⟩
+  have D : DropAt rt S σ M tb tlsOff x pi hold a m st.data σd T pool wp sc w d := ⟨⟨chunk, h1, h2⟩, P, hp, K, F, hf, Y⟩
   exact (reached (hN D)).mono fun _ h ↦ .inr ⟨_, _, _, _, _, _, _, _, D, hr.trans (r1.trans (r2.trans r3)), h.2, h.1⟩
 
 /-- **From `prove_execution`'s cuts to the end `N`**: a state of `FromEntry` with `RetainedFrom` goes on to one with `PastFrom`. `hN` is asked at the states at 2658 of a run from a
@@ -90,8 +92,8 @@ theorem fromEntry_past {Block : Type} {cold : Option Nat} {C : ProverAsm.Model.O
       (PastFrom N Z σ0 m0 rt (S + 8) k · tb tlsOff x (reg mx .r8) · · ·)) st := by
   cases h with
   | build d m1 σ' a runs at_ entry cut =>
-    obtain ⟨⟨-, hr⟩, R, M, _, hM, -, hx⟩ := cut
-    exact ((hx.late entry R (Nat.le_add_left _ _)).past hr (hN entry R)).mono fun _ hx ↦ .build d m1 σ' a runs at_ entry ⟨R, M, hM, hx⟩
+    obtain ⟨⟨-, hr⟩, R, M, t, hM, hB, hx⟩ := cut
+    exact ((hx.late entry R (Nat.le_add_left _ _)).past hr (hN entry R)).mono fun _ hx ↦ .build d m1 σ' a runs at_ entry ⟨R, M, t, hM, hB, hx⟩
   | front err => exact .done _ (.front err)
   | layout d runs h69 stop => exact .done _ (.layout d runs h69 stop)
 
