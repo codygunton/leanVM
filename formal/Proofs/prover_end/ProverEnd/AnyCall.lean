@@ -15,6 +15,8 @@ Each state of the run is on the list `l`. `CallEnd` says what is on it: a return
 ends `frame` and `lost`. **`prove_any_call_closed`** has neither: for a fault too each path ends in a return, or at a named stop (`CallEndClosed.outcome`). The docstring of `AnyCall.lean` says what is not said. For the first call of a process, `legalCall_first` and `execOnlyAt_first` give the premises on its state.
 
 **Open**: the linked and loaded program, the library's contracts, the two bounds on the stacks, and `RandomStateSpec`, the contract of the random keys.
+**By reading the source, `RandomStateSpec` asks more than the pinned code gives**: it has no end for a refused request, and it speaks of states with other bytes at the constant `.LCPI1124_0`,
+where the code can panic. No theorem has a complete state for this. So this theorem does not cover a real process. `CallEnd` has no end for a stop where the random keys fail.
 -/
 
 namespace ProverEnd

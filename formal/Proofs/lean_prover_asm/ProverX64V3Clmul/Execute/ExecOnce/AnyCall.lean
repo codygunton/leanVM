@@ -32,6 +32,8 @@ the contract that says more of an error, which is not `SegStopIn`. So neither en
 - That a call returns: each run may be at a stop. That Prove returns with a proof: nothing is said after 2658. So status 0, 3 (the buffer is too small) and 19 (no nonce was found) do not occur in `returned`.
 - **In `prove_call`** `lost` is open for each fault, and `frame` for a main frame of `2^28` cells or more. `prove_call_closed` has neither.
 - What caused status 4: no refused request is tied to it.
+- **That the random keys can fail.** `hstart : StartSpecAlloc` says that `start` returns or stops at a failed allocation. By reading the source, the pinned code panics if the system refuses
+  the random bytes, so this premise asks too much, and `CallEnd` has no end for that panic. The theorem does not cover a real process.
 - That each stop is a failed allocation: a stop can be a capacity overflow, inside a setup or `segments::run` (`CallStop.setup`, `segment`), and for a run that fails at any allocation (`alloc`).
 - **An input that is not valid** (`ValidInput`). It is one with `2^30` instructions or more; or an instruction that does not decode; or a hint at a `pc` outside the program, two hint lists at one `pc`, or a
   hint of a shape that the compiler does not emit (`Hint.Shaped`); or two witness streams of one name. No theorem speaks of a call with it. The statement does not either: `ProveCorrect` has

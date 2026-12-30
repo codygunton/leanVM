@@ -9,9 +9,9 @@ public import ProverEnd.Published
 - `published_of_cold`: `prove_published_of_execute` takes `ColdPremises` (`ProverAsm/Witness/ColdCall.lean`) and `hrk`. So that list and `hrk` are all its premises.
 - `cold_run`: this at the state of `cold_premises`.
 
-**`hrk : RandomStateSpec` stays a premise. No theorem gives it for this host, and it is open whether it can hold there.** It asks a return from every state of its
-precondition, which does not have the bytes of the path's constant. So `cold_run` is conditional on it and
-does not show that the end theorem has an instance.
+**`hrk : RandomStateSpec` stays a premise, and by reading the source it asks more than the pinned code gives.** It asks a return from every state of its precondition, which does not fix the
+16 bytes of the path's constant (`.LCPI1124_0`). With other bytes there, and `getrandom` marked as not available, the pinned code can panic. No theorem has a complete state for this.
+So `cold_run` does not show that the end theorem has an instance.
 
 The host is a model: its library is not glibc and makes no thread, and `TOPOLOGY`'s setup stops there when it is fresh. The conclusion has stops among its ends. No cold start
 that succeeds is shown, and nothing is said of a real process.
