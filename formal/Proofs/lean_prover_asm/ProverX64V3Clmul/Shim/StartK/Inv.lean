@@ -1,0 +1,368 @@
+module
+
+public import ProverX64V3Clmul.Shim.StartK.Cuts
+public import ProverX64V3Clmul.Shim.StartK.Contract
+public import ProverX64V3Clmul.Shim.Inv
+public import ProverX64V3Clmul.Shim.ProgramNew.Post
+public import ProverX64V3Clmul.Shim.Start.Callees
+public import ProverX64V3Clmul.Shim.ProgramNew.Contract
+public import ProverX64V3Clmul.Shim.Drop.Hints.Spec
+public import ProverAsm.Model.Shim.StartSteps
+public import ProverAsm.Model.Shim.Main
+public import ProverAsm.Model.End.Repr
+
+/-!
+# `start`'s walk: its call, its callees and what its boundary cuts hold
+
+- `SC`: a call of `start`: its code at `k`, its entry state `m0`, the runtime `rt` at `σ₀` with
+  `S` bytes of stack for the callees below the frame, the input `x` in `R` with its areas `A` and
+  pointers, the output's buffer, the hasher `H` the hint map's contracts use;
+- `SHyp`: `StartPreK` at the entry with `S + fsz` bytes of stack, and the input's words spelled by
+  `A` and its pointers (`InputWith`, the body of `InputAt`);
+- `SBase`: what every cut past phase A holds: the direction flag clear, the runtime with the blocks
+  `start` owns (`Rt`, `Shim/Inv.lean`, on `SC.rc`), the input's areas as at the entry;
+- the boundary cuts' facts: `PGroup` (phase F's start), `PTail` (phase H's start), `PErrMap` and
+  `PErrWit` (the failures), each with an oracle prefix `o` and what `start` leads to on it
+  (`Leads`);
+- `Final`: the run's end `StartSpecK` asks: `start`'s return with `StartPostK`, or an allocation failure;
+- `EntryWalk`, `FGWalk`, `TailWalk`, `ErrWalk`: what each group of phases proves.
+
+A walk between boundary cuts is stated in continuation form: from `At2 … A (PA c) g s`, given
+`Eventually (step1 Host.exe) Q` from each cut it may reach, `Eventually (step1 Host.exe) Q s`, for
+any `Q`.
+-/
+
+namespace ProverX64V3Clmul.Shim.StartK
+
+open ProverX64V3Clmul.Shim.Start
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Statement
+open ProverAsm.Model.End ProverAsm.Model.End.Repr ProverAsm.Model.Shim ProverAsm.Model.Execute
+open ProverAsm.Runtime.HashTable (RawTable RawTableAtBy block)
+open ProverX64V3Clmul.Shim.Drop (Within)
+open LeanVM.Parameters (E)
+open ProverAsm.Statement.TranscriptTier (InRegions)
+
+@[expose] public section
+
+/-! ## The call -/
+
+/-- **A call of `start`**: its code at `k`, its entry state `m0`, the runtime `rt` at `σ₀`, `S`
+bytes of stack for its callees below its frame, the input `x` in `R` (its areas `A` and their
+pointers), the output's buffer `buf` of `cap` bytes, the hasher `H`, the statics memory `SM` its
+callees may write (`StartSMApart`), the thread's block of thread-local storage at `tb`. -/
+structure SC where
+  k : Nat
+  m0 : MachineData
+  rt : Runtime
+  S : Nat
+  σ₀ : RtState
+  x : Input
+  R : BitVec 64 → Prop
+  buf : BitVec 64
+  cap : Nat
+  H : Hasher
+  SM : BitVec 64 → Prop
+  tb : BitVec 64
+  A : Areas
+  pI : Nat
+  pH : Nat
+  pA : Nat
+  pNB : Nat
+  pNL : Nat
+  pS : Nat
+  pE : Nat
+  pV : Nat
+
+namespace SC
+
+/-- The result slot's address. -/
+def res (c : SC) : BitVec 64 := reg c.m0 .rdi
+
+/-- The input's address. -/
+def inp (c : SC) : BitVec 64 := reg c.m0 .rsi
+
+/-- The output's address. -/
+def outp (c : SC) : BitVec 64 := reg c.m0 .rdx
+
+/-- The frame's base: `fsz` below the entry's RSP. -/
+def base (c : SC) : BitVec 64 := rspOf c.m0 - BitVec.ofNat 64 fsz
+
+/-- The callees' stack, the `S` bytes below the frame. -/
+def Below (c : SC) (a : BitVec 64) : Prop := InRange (c.base - BitVec.ofNat 64 c.S) c.S a
+
+/-- The outer memory of `start`'s cuts: the runtime's at the entry, the callees' stack, the statics
+memory. -/
+def Out (c : SC) (a : BitVec 64) : Prop := c.σ₀.own a ∨ c.Below a ∨ c.SM a
+
+/-- The runtime's context (`Shim/Inv.lean`'s `Rt`, `RtNow`, `TodoOk` read its fields `m0`, `rt`,
+`S`, `σ₀`). -/
+def rc (c : SC) : Ctx := ⟨c.k, c.m0, c.rt, c.S, c.σ₀, c.buf, c.cap⟩
+
+/-- The model's header. -/
+def hd (c : SC) : Header := Header.ofInput c.x c.A c.pI c.pH c.pA c.pNB c.pNL c.pS c.pE c.pV
+
+/-- The model's contents. -/
+def ct (c : SC) : Contents := Contents.ofAreas c.A
+
+/-- The hint map's address, `608(%rsp)`. -/
+def mapA (c : SC) : BitVec 64 := c.base + BitVec.ofNat 64 (slot 608)
+
+/-- The witness's `Vec`'s address, `240(%rsp)`. -/
+def witA (c : SC) : BitVec 64 := c.base + BitVec.ofNat 64 (slot 240)
+
+end SC
+
+/-- An area's pointer as `start` keeps it: the input's, or the dangling `dflt` of an empty one. -/
+def areaPtr (p n dflt : Nat) : Nat := if n = 0 then dflt else p
+
+/-- **The input's words spelled by `A` and the pointers**: `InputAt`'s body for them. -/
+def InputWith (c : SC) : Prop :=
+  let d := c.m0.dmem; let A := c.A
+  Encodes c.x A ∧
+    WordsAt c.R d c.inp
+      ([c.pI, A.instructions.length, c.pH, A.hints.length, c.pA, A.armSizes.length,
+        c.pNB, (nameBytes A.names).length, c.pNL, A.names.length, c.pS, A.streams.length,
+        c.pE, A.entries.length, c.pV, A.values.length, c.x.adv.mainFrame] ++
+        publicInputWords c.x.input ++ [c.x.rho]) ∧
+    WordArea c.R d c.pI A.instructions.length A.instructions.flatten ∧
+    WordArea c.R d c.pH A.hints.length A.hints.flatten ∧
+    WordArea c.R d c.pA A.armSizes.length A.armSizes ∧
+    ByteArea c.R d c.pNB (nameBytes A.names) ∧
+    WordArea c.R d c.pNL A.names.length (A.names.map (·.toUTF8.size)) ∧
+    WordArea c.R d c.pS A.streams.length (A.streams.flatMap fun r ↦ [r.1, r.2]) ∧
+    WordArea c.R d c.pE A.entries.length A.entries ∧
+    WordArea c.R d c.pV A.values.length (A.values.flatMap limbWords)
+
+/-- `drop_glue::<HashMap<u32, Vec<RHint>>>`'s callees' stack within `S`: its frame and return
+address below. -/
+abbrev hintsDropS (S : Nat) : Nat := S - (Drop.Hints.hF.P + 8)
+
+/-- **`start`'s entry**: `StartPreK` with `S + fsz` bytes of stack (the frame and the callees'), and the input's words spelled by `A` and
+the pointers. -/
+structure SHyp [Host] (c : SC) : Prop where
+  pre : StartPreK c.rt (c.S + fsz) c.SM c.tb c.σ₀ c.x c.R c.buf c.cap c.m0
+  input : InputWith c
+
+/-- What `RandomState::new` needs at the entry. -/
+theorem SHyp.keys [Host] {c : SC} (h : SHyp c) : KeysPre c.SM c.tb c.σ₀ c.m0 (c.S + fsz) := h.pre.2.2.2.1
+
+/-- What phase H needs at the entry. -/
+theorem SHyp.tail [Host] {c : SC} (h : SHyp c) : TailPre c.SM c.σ₀ c.m0 (c.S + fsz) := h.pre.2.2.2.2.1
+
+/-- What `hashmap_random_keys` only reads is off the statics memory, the slot and the output's struct. -/
+theorem SHyp.reads [Host] {c : SC} (h : SHyp c) :
+    ∀ p, InRegions hrkReads p → ¬ c.SM p ∧ ¬ InRange c.res 296 p ∧ ¬ InRange c.outp 32 p := h.pre.2.2.2.2.2
+
+/-! ## What the cuts hold -/
+
+section
+variable [Kraken.Labels]
+
+/-- **The live blocks from the entry's**: every block live at the entry still live, every live
+block live at the entry or fresh (`Program::new`'s precondition reads the live set). -/
+def LiveFrom (c : SC) (σ : RtState) : Prop :=
+  (∀ b ∈ c.σ₀.live, b ∈ σ.live) ∧ ∀ b ∈ σ.live, b ∈ c.σ₀.live ∨ ProverX64V3Clmul.Shim.FreshB c.rc b
+
+/-- **The random statics since the entry**: `KEYS` and what `hashmap_random_keys` writes data memory, its statics valid,
+what it only reads as at the entry; and where the thread had its keys at the entry, it has them and the statics are
+unchanged. -/
+def HrkKept (c : SC) (d : DataMem) : Prop :=
+  (∀ r ∈ keysRegions c.tb, Mapped d r.1 r.2) ∧ RandomStatics d ∧ AgreeOn c.m0.dmem d hrkReads ∧
+    (KeysDrawn c.tb c.m0.dmem → KeysDrawn c.tb d ∧ AgreeOn c.m0.dmem d hrkWrites)
+
+/-- **The statics since the entry**: the regions `rs` unchanged, the random statics as `HrkKept` says. -/
+def StKept (c : SC) (rs : List (BitVec 64 × Nat)) (d : DataMem) : Prop := AgreeOn c.m0.dmem d rs ∧ HrkKept c d
+
+/-- **A cut past phase A, the statics `rs` kept and the runtime's states `L`**: the direction flag
+clear; the runtime at some `σ` with `L σ`, the entry's threads and the blocks `todo` that `start` owns; the input's
+areas' bytes that were data memory at the entry as they were; the hole left alone since the entry
+(`HoleKept`); the regions `rs` as at the entry and the random
+statics (`StKept`). -/
+def SBaseOn (c : SC) (rs : List (BitVec 64 × Nat)) (L : RtState → Prop) (todo : List HeapBlock)
+    (d : MachineData) : Prop :=
+  d.df = false ∧
+    (∃ σ, ProverX64V3Clmul.Shim.RtNow c.rc σ d.dmem ∧
+      ProverX64V3Clmul.Shim.TodoOk c.rc σ todo d.dmem d.dmem ∧ L σ ∧ SameThreads c.σ₀ σ) ∧
+    (∀ p, c.R p → (c.m0.dmem.get? p).isSome → d.dmem.get? p = c.m0.dmem.get? p) ∧
+    HoleKept c.m0 d ∧ StKept c rs d.dmem
+
+/-- **Every cut past phase A up to `Program::new`**: `SBaseOn` with the live set from the entry's
+(`LiveFrom`) and all the statics as at the entry (`staticsIn`, `TABLES` and its buffers among them,
+which the statics memory holds; `Program::new`'s `g_pow` may build `TABLES`). -/
+abbrev SBase (c : SC) (todo : List HeapBlock) (d : MachineData) : Prop :=
+  SBaseOn c (staticsIn c.m0.dmem) (LiveFrom c) todo d
+
+/-- **The runtime's states after `Program::new`**, its memory `d`: the live set from the entry's (`LiveFrom`), `TABLES`
+built or not, its 56 bytes the entry's if it was built then (`TabSince`), its buffers its buffers at the entry or not live
+then. -/
+def LiveTab (c : SC) (d : DataMem) (σ : RtState) : Prop :=
+  LiveFrom c σ ∧ Build.X64.GPowTablesAt σ d ∧ ProgramNew.TabSince c.m0.dmem d ∧
+    ∀ b ∈ Build.X64.gPowBlocks d, b ∈ Build.X64.gPowBlocks c.m0.dmem ∨ b ∉ c.σ₀.live
+
+/-- **A cut past `Program::new`**: `SBaseOn` with `TABLES`' buffers at the entry kept (`g_pow` may have built
+`TABLES`) and `LiveTab`. -/
+abbrev SBaseP (c : SC) (todo : List HeapBlock) (d : MachineData) : Prop :=
+  SBaseOn c (Build.X64.gPowBlocks c.m0.dmem) (LiveTab c d.dmem) todo d
+
+/-- The names' `Vec<&str>` (ghosts `30` to `32`) holds `names`, its capacity the names' count,
+each name's bytes in the input's areas and data memory at the entry (`from_utf8` gives slices of
+the names' bytes). -/
+def NamesVec (c : SC) (d : DataMem) (g : Nat → BitVec 64) (names : List String) : Prop :=
+  (g 32).toNat = names.length ∧ (g 30).toNat = c.A.names.length ∧ names.length ≤ (g 30).toNat ∧
+    16 * (g 30).toNat < 2 ^ 63 ∧ NamesAt d (g 31) names ∧
+    ∀ j (h : j < names.length), ∀ i < names[j].toUTF8.size,
+      c.R (BitVec.ofNat 64 (fieldOf d (g 31 + BitVec.ofNat 64 (16 * j)) 0) + BitVec.ofNat 64 i) ∧
+        (c.m0.dmem.get? (BitVec.ofNat 64 (fieldOf d (g 31 + BitVec.ofNat 64 (16 * j)) 0) +
+          BitVec.ofNat 64 i)).isSome
+
+/-- The instructions' `Vec<Op>` (ghosts `33` to `35`) holds `prog`, fewer than `2 ^ 32` of them
+(the instructions' `area` check; `Program::new`'s precondition reads it). -/
+def OpsVec (d : DataMem) (g : Nat → BitVec 64) (prog : List Op) : Prop :=
+  (g 35).toNat = prog.length ∧ VecBody d 48 8 (DecodeOp.OpAt d) (g 33).toNat (g 34).toNat prog ∧
+    prog.length < 2 ^ 32
+
+/-- The names' and the instructions' buffers. -/
+def nameOpBlocks (g : Nat → BitVec 64) : List HeapBlock :=
+  vecBlock 16 (g 30).toNat (g 31).toNat ++ vecBlock 48 (g 33).toNat (g 34).toNat
+
+/-- The areas' words `start` keeps (ghosts `36` to `43`, `50`, `51`): the stream records', value
+counts', values', arm sizes' and hint records' pointers (`areaPtr`) and counts. -/
+def AreasW (c : SC) (g : Nat → BitVec 64) : Prop :=
+  (g 36).toNat = areaPtr c.pS c.A.streams.length 8 ∧ (g 37).toNat = c.A.streams.length ∧
+    (g 38).toNat = areaPtr c.pE c.A.entries.length 8 ∧ (g 39).toNat = c.A.entries.length ∧
+    (g 40).toNat = areaPtr c.pV c.A.values.length 8 ∧ (g 41).toNat = c.A.values.length ∧
+    (g 42).toNat = areaPtr c.pA c.A.armSizes.length 8 ∧ (g 43).toNat = c.A.armSizes.length ∧
+    (g 50).toNat = c.A.hints.length ∧ (g 51).toNat = areaPtr c.pH c.A.hints.length 8
+
+/-- **At `group`** (phase F's start): for some oracle prefix `o`, the names `names`, the
+instructions `prog` and the count of lists `lists` (`checkPcs`'s), `start` leads to phase F's loop
+head on the empty map (`leads_group`), fewer than `2 ^ 32` instructions (the map's keys are `u32`); the names', the instructions' and the table's blocks
+`start`'s; the hint map an empty table (the static one, or one `reserve_rehash` grew) with room for
+`lists` entries, under the keys at `640(%rsp)`, its control bytes the static group when it is
+the empty singleton; the areas' words. -/
+def PGroup (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ (o : List Bool) (names : List String) (prog : List Op) (lists : Nat)
+    (t : RawTable UInt32 VecWords),
+    Leads (start c.hd c.ct) o (hintsAt names [] c.ct.hints c.ct.armSizes >>= restF c.hd c.ct names prog) ∧
+    checkPcs prog.length c.ct.hints none 0 [] = .ok (lists, []) ∧ prog.length < 2 ^ 32 ∧
+    SBase c (nameOpBlocks g ++ block 32 (g 44) t.mask) d ∧
+    NamesVec c d.dmem g names ∧ OpsVec d.dmem g prog ∧
+    RawTableAtBy 32 hintE d.dmem c.mapA (g 44) t ∧ t.Rep (c.H (g 48) (g 49)) (fun _ ↦ none) ∧
+    (t.mask = 0 → g 44 = (Kraken.label! emptyGroupLabel).toBitVec) ∧
+    lists ≤ t.growth ∧ AreasW c g
+
+/-- **The hint map at `a` holds the entries `byPc`** (its table at `a`, `RandomState`'s keys at
+`a + 32`): the table well formed (`HintsTableOk`, the drop's) and for some map `mp` (`Rep`), as many
+full buckets as entries, the entries' `pc`s distinct and below `2 ^ 32`, each full bucket's key a
+`pc` of `byPc` and its `Vec<RHint>` that `pc`'s list. -/
+def MapHolds (c : SC) (d : DataMem) (a : BitVec 64) (byPc : List (Nat × List RHint)) : Prop :=
+  ∃ (ctrl : BitVec 64) (t : RawTable UInt32 VecWords) (mp : UInt32 → Option VecWords),
+    RawTableAtBy 32 hintE d a ctrl t ∧
+    t.Rep (c.H (BitVec.ofNat 64 (fieldOf d a 4)) (BitVec.ofNat 64 (fieldOf d a 5))) mp ∧
+    HintsTableOk d a ∧ t.items = byPc.length ∧ (byPc.map (·.1)).Nodup ∧ (∀ e ∈ byPc, e.1 < 2 ^ 32) ∧
+    ∀ i ≤ t.mask, t.Full i → ∃ e ∈ byPc, (t.key i).toNat = e.1 ∧ (t.val i).2.2 = e.2.length ∧
+      VecBody d 40 8 (RHintAt d) (t.val i).1 (t.val i).2.1 e.2
+
+/-- The witness's `Vec` (ghosts `52` to `54`) holds `w`: its elements (`witnessElem` of
+`shimRepr`), within its capacity, their shape. -/
+def WitVec (d : DataMem) (g : Nat → BitVec 64) (w : List (String × List (List E))) : Prop :=
+  SliceAt 48 8 shimRepr.witnessElem d (g 53).toNat w ∧ (g 54).toNat = w.length ∧
+    (g 54).toNat ≤ (g 52).toNat ∧ (g 52).toNat < 2 ^ 63 ∧ WitnessShape d (g 53).toNat (g 54).toNat
+
+/-- **At `tail`** (phase H's start): for some oracle prefix `o`, the instructions `prog`, the hint
+map's entries `byPc`, the witness `w` and the value counts and values left `es`, `vs`, `start`
+leads to `restH`; the names', the instructions', the hint map's and the witness's blocks
+`start`'s; the instructions, the hint map holding `byPc`, the witness; the counts left. -/
+def PTail (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ (o : List Bool) (prog : List Op) (byPc : List (Nat × List RHint))
+    (w : List (String × List (List E))) (es : List Nat) (vs : List (List Nat)),
+    Leads (start c.hd c.ct) o (restH c.hd prog byPc (w, es, vs)) ∧
+    SBase c (nameOpBlocks g ++ ProverAsm.Model.End.hintsBlocks d.dmem c.mapA ++
+      wBlocks d.dmem (g 53).toNat (g 54).toNat (g 52).toNat) d ∧
+    (g 30).toNat = c.A.names.length ∧ 16 * (g 30).toNat < 2 ^ 63 ∧ OpsVec d.dmem g prog ∧
+    MapHolds c d.dmem c.mapA byPc ∧ WitVec d.dmem g w ∧
+    (g 39).toNat = es.length ∧ (g 41).toNat = vs.length
+
+/-- **At `errMap`** (a failure with the hint map): for some oracle prefix `o` and status `s` (R15,
+ghost `29`), `start` leads to `fail s`; the names', the instructions' and the hint map's blocks
+`start`'s; the hint map's table well formed. -/
+def PErrMap (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ (o : List Bool) (s : Nat), Leads (start c.hd c.ct) o (fail s) ∧ (g 29).toNat = s ∧ s < 2 ^ 32 ∧
+    SBase c (nameOpBlocks g ++ ProverAsm.Model.End.hintsBlocks d.dmem c.mapA) d ∧ HintsTableOk d.dmem c.mapA
+
+/-- **At `errWit`** (a failure with the witness): as `errMap`, and the witness's blocks `wbl`
+`start`'s, the ones its drop frees, covering what it reads. -/
+def PErrWit (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ (o : List Bool) (s : Nat) (wbl : List HeapBlock), Leads (start c.hd c.ct) o (fail s) ∧
+    (g 29).toNat = s ∧ s < 2 ^ 32 ∧ SBase c (nameOpBlocks g ++ ProverAsm.Model.End.hintsBlocks d.dmem c.mapA ++ wbl) d ∧
+    HintsTableOk d.dmem c.mapA ∧ WitnessVecOk d.dmem c.witA ∧
+    wbl.map (·.1) = witnessVecFree d.dmem c.witA ∧
+    ∀ r ∈ witnessVecReads d.dmem c.witA, ∃ b ∈ wbl, Within r.1 r.2 b.1 b.2
+
+/-- **At `errOps`** (a failure with the instructions' buffer): for some oracle prefix `o` and status
+`s` (R15, ghost `29`), `start` leads to `fail s`; the names' and the instructions' buffers
+`start`'s. -/
+def PErrOps (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ (o : List Bool) (s : Nat), Leads (start c.hd c.ct) o (fail s) ∧ (g 29).toNat = s ∧ s < 2 ^ 32 ∧
+    SBase c (nameOpBlocks g) d
+
+/-- **At `errNames`** (a failure with the names' buffer): for some oracle prefix `o` and status `s`
+(R15, ghost `29`), `start` leads to `fail s`; the names' buffer `start`'s. -/
+def PErrNames (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ (o : List Bool) (s : Nat), Leads (start c.hd c.ct) o (fail s) ∧ (g 29).toNat = s ∧ s < 2 ^ 32 ∧
+    SBase c (vecBlock 16 (g 30).toNat (g 31).toNat) d
+
+/-- **At the status's return** (`retS`): for some oracle prefix `o` and status `s` (R15, ghost
+`29`), `start` leads to `fail s`; `start` owns no block. -/
+def PRet (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ (o : List Bool) (s : Nat), Leads (start c.hd c.ct) o (fail s) ∧ (g 29).toNat = s ∧ s < 2 ^ 32 ∧
+    SBase c [] d
+
+end
+
+/-- **The run's end** `StartSpecK` asks of a call of `start` with `S + fsz` bytes of stack: the
+return with `StartPostK`, or an allocation failure. -/
+def Final [Host] (c : SC) (st : MachineState) : Prop :=
+  (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
+      StartPostK shimRepr c.rt (c.S + fsz) c.SM c.tb c.σ₀ c.x c.m0 st.data) ∨ AtAllocFailure st
+
+/-- **At a cut of `start`'s walk**, `At2` with its frame, outer memory and no heap part. -/
+abbrev AtS [Host] (c : SC) (A : Cut2) (P : (Nat → BitVec 64) → MachineData → Prop)
+    (g : Nat → BitVec 64) (s : MachineState) : Prop :=
+  At2 c.k c.m0 fsz c.Out (fun _ _ ↦ False) A P g s (rtRel c.σ₀.own)
+
+/-- **Phases F and G's walk** (`group` to `tail`, `errMap` or `errWit`), in continuation form: for
+any `Q`, given `Q` eventually from each cut the phases end at, `Q` eventually from `group`. -/
+def FGWalk [Host] (c : SC) : Prop :=
+  ∀ Q : MachineState → Prop,
+    (∀ g s, AtS c tail (PTail c) g s → Eventually (step1 Host.exe) Q s) →
+    (∀ g s, AtS c errMap (PErrMap c) g s → Eventually (step1 Host.exe) Q s) →
+    (∀ g s, AtS c errWit (PErrWit c) g s → Eventually (step1 Host.exe) Q s) →
+    ∀ g s, AtS c group (PGroup c) g s → Eventually (step1 Host.exe) Q s
+
+section
+variable [Host]
+
+/-- `Final` eventually from every machine at cut `A` with the facts `P`. -/
+abbrev Ends (c : SC) (A : Cut2) (P : (Nat → BitVec 64) → MachineData → Prop) : Prop :=
+  ∀ g s, AtS c A P g s → Eventually (step1 Host.exe) (Final c) s
+
+/-- **Phases A to E**: from the entry, given the boundary cuts' ends, the end. -/
+def EntryWalk (c : SC) : Prop :=
+  Ends c group (PGroup c) → Ends c errMap (PErrMap c) → Ends c errOps (PErrOps c) →
+    Ends c errNames (PErrNames c) →
+    Eventually (step1 Host.exe) (Final c) ⟨c.m0, Kraken.label! startLabel⟩
+
+/-- **Phase H**: from `tail`, given `errNames`' end, the end. -/
+def TailWalk (c : SC) : Prop := Ends c errNames (PErrNames c) → Ends c tail (PTail c)
+
+/-- **The failures**: from each failure cut, the end. -/
+def ErrWalk (c : SC) : Prop :=
+  Ends c errNames (PErrNames c) ∧ Ends c errOps (PErrOps c) ∧ Ends c errMap (PErrMap c) ∧
+    Ends c errWit (PErrWit c)
+
+end
+
+end
+
+end ProverX64V3Clmul.Shim.StartK
