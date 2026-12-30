@@ -105,11 +105,19 @@ abbrev sinkGroup : List (Label × List UInt8) × List (Label × Nat) :=
 omit [Kraken.Labels] in
 theorem sinkGroup_mem : sinkGroup ∈ proveImageAll.groups := List.mem_append_right _ List.mem_cons_self
 
-/-- The sink's tables are in the group. -/
-theorem absorb_sub {r : BitVec 64 × Nat} (hr : r ∈ ProverAsm.Statement.tableRegions absorbTables) :
-    r ∈ ProverAsm.Statement.tableRegions sinkGroup.1 := by
-  obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
-  exact List.mem_map.mpr ⟨t, List.mem_append_left _ ht, rfl⟩
+omit [Kraken.Labels] in
+/-- No two of the sink's tables have the same bytes, so the linker keeps them apart. -/
+theorem absorb_bytes : absorbTables.Pairwise fun t t' ↦ t.2 ≠ t'.2 := by decide +kernel
+
+omit [Kraken.Labels] in
+/-- No table of the sink has the bytes of one of `transform`'s. Three of `transform`'s have the same bytes. -/
+theorem absorb_transform_bytes : ∀ t ∈ absorbTables, ∀ t' ∈ transformTables, t.2 ≠ t'.2 := by decide +kernel
+
+/-- **The sink's tables and its two words are pairwise apart.** -/
+theorem LinkOk.sink_apart (h : LinkOk proveImageAll) :
+    (ProverAsm.Statement.tableRegions absorbTables ++ sinkGroup.2.map fun s : Label × Nat ↦
+      (addrOf s.1 + BitVec.ofNat 64 s.2, 8)).Pairwise fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1 r'.2 :=
+  (h.groups _ sinkGroup_mem).pairwise (List.sublist_append_left _ _) (List.Sublist.refl _) absorb_bytes
 
 /-- **The `call` slot of the sink's vtable is in nothing that the sink's code only reads.** -/
 theorem LinkOk.sinkVt_off (h : LinkOk proveImageAll) {q : BitVec 64} (hq : InRange commitSinkSlot.1 8 q) :
@@ -119,9 +127,9 @@ theorem LinkOk.sinkVt_off (h : LinkOk proveImageAll) {q : BitVec 64} (hq : InRan
     h.noWrap _ (List.mem_append_left _ hr)
   have hs : NoWrap commitSinkSlot.1 8 := nw (slot_fixed hf)
   have key : Apart r.1 r.2 commitSinkSlot.1 8 ∨ Apart commitSinkSlot.1 8 r.1 r.2 := by
-    obtain ⟨-, h2, h3⟩ := List.pairwise_append.mp (h.groups _ sinkGroup_mem)
+    obtain ⟨-, h2, h3⟩ := List.pairwise_append.mp h.sink_apart
     rcases List.mem_append.mp hr with hr | hr
-    · exact .inl (h3 r (absorb_sub hr) commitSinkSlot (List.mem_cons_of_mem _ List.mem_cons_self))
+    · exact .inl (h3 r hr commitSinkSlot (List.mem_cons_of_mem _ List.mem_cons_self))
     · rcases List.mem_cons.mp hr with rfl | hr
       · exact .inl ((List.pairwise_cons.mp h2).1 commitSinkSlot List.mem_cons_self)
       · obtain rfl := List.mem_singleton.mp hr
@@ -145,16 +153,13 @@ theorem LinkOk.tables_off (h : LinkOk proveImageAll) {r : BitVec 64 × Nat}
     rcases List.mem_append.mp hr with hr | hr
     · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
       refine ⟨table_fixed (transform_mem ht), ?_⟩
-      obtain ⟨h1, -, h3⟩ := List.pairwise_append.mp (h.groups _ sinkGroup_mem)
+      obtain ⟨h1, -, h3⟩ := h.groups _ sinkGroup_mem
       rcases List.mem_append.mp hr' with hr' | hr'
-      · have h1 : (ProverAsm.Statement.tableRegions absorbTables ++
-            ProverAsm.Statement.tableRegions transformTables).Pairwise fun r r' => Apart r.1 r.2 r'.1 r'.2 := by
-          unfold ProverAsm.Statement.tableRegions at h1 ⊢
-          rwa [List.map_append] at h1
-        obtain ⟨-, -, h4⟩ := List.pairwise_append.mp h1
-        exact .inr (h4 r' hr' _ (List.mem_map.mpr ⟨t, ht, rfl⟩))
+      · obtain ⟨-, -, h4⟩ := List.pairwise_append.mp h1
+        obtain ⟨t', ht', rfl⟩ := List.mem_map.mp hr'
+        exact .inr (h4 t' ht' t ht (absorb_transform_bytes t' ht' t ht))
       · rcases List.mem_cons.mp hr' with rfl | hr'
-        · exact .inl (h3 _ (List.mem_map.mpr ⟨t, List.mem_append_right _ ht, rfl⟩) claimOnceSlot List.mem_cons_self)
+        · exact .inl (h3 t (List.mem_append_right _ ht) _ List.mem_cons_self)
         · obtain rfl := List.mem_singleton.mp hr'
           exact .inl (h.gotOff _ (List.mem_append_left _ (htab (transform_mem ht))) _
             (List.mem_append_left _ errno_mem))
@@ -194,9 +199,7 @@ theorem imageAt_of (hl : LinkOk proveImageAll) (hf : FileAt proveImageAll m.dmem
     hl.noWrap _ (List.mem_append_left _ (table_fixed (absorb_mem ht))),
     hl.linkOff (table_fixed (absorb_mem ht))⟩
   slot := hl.linkOff (slot_fixed claim_mem)
-  apart := by
-    refine (hl.groups _ sinkGroup_mem).sublist (List.Sublist.append ?_ (List.Sublist.cons_cons _ (List.nil_sublist _)))
-    exact (List.sublist_append_left absorbTables transformTables).map _
+  apart := hl.sink_apart.sublist ((List.Sublist.refl _).append (.cons_cons _ (List.nil_sublist _)))
   sinkVt _ hq := hl.sinkVt_off hq
   inputs := fun _ hr _ hq => hl.tables_off hr hq
   errnoWrap := hl.noWrap _ (List.mem_append_left _ (got_fixed errno_mem))

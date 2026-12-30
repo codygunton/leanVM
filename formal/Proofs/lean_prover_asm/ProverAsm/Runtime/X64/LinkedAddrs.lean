@@ -10,13 +10,13 @@ import ProverAsm.Heavy
 On the host of a layout, `mkX64HostExt spec lay X hX`:
 
 - `Span spec lay X l n`: a section, checked or of `X`, begins with the label `l` and has at least `n` bytes;
-- `span_addr`, `span_noWrap`, `span_apart`: the label is at the section's address, its `n` bytes end below `2 ^ 64`, and
+- `section_addr`, `span_noWrap`, `span_off`: the label is at the section's address, its `n` bytes end below `2 ^ 64`, and
   the bytes of two labels are apart;
 - `regions_pairwise`, `regions_apart`: the same for lists of regions;
 - `linkOk_of_layout`: `LinkOk I`, from `Span` for each object of `I` and four facts on its lists (`ImageNames`).
 
-`Span` holds of a read-only table only where the table's section has all its bytes. Where the linker merged two tables,
-`linkOk_not_of_same` applies: `LinkOk I` is false if two tables of one group are at one address.
+`Span` holds of a read-only table only where the table's section has all its bytes. So `linkOk_of_layout` does not apply
+where the linker merged two tables of `I`, although `LinkOk I` can hold there (`GroupApart`).
 
 The premise `hX` reads no byte of the file. The alignments, and that an address is not `0`, are facts of the layout's
 numbers that `hX` does not have: they stay premises on `headAddr`.
@@ -192,21 +192,6 @@ theorem group_at (g : List (Label × List UInt8) × List (Label × Nat)) :
   simp only [groupRg, tableRegions, List.map_append, List.map_map]
   congr 1
   exact List.map_congr_left fun t _ ↦ (Rg.at_zero _ _).symm
-
-/-! ## Two tables at one address -/
-
-/-- **`LinkOk` is false where the linker merged two tables of a group.** -/
-theorem linkOk_not_of_same {I : Image} {g : List (Label × List UInt8) × List (Label × Nat)} (hg : g ∈ I.groups)
-    {t t' : Label × List UInt8} (hs : [t, t'].Sublist g.1) (h0 : 0 < t.2.length) (h0' : 0 < t'.2.length)
-    (he : addrOf t.1 = addrOf t'.1) : ¬ LinkOk I := fun h ↦ by
-  have hp := (h.groups g hg).sublist ((hs.map fun t ↦ ((Kraken.label! t.1).toBitVec, t.2.length)).trans
-    (List.sublist_append_left _ _))
-  have ha := (List.pairwise_cons.mp hp).1 _ List.mem_cons_self
-  unfold Apart at ha
-  change (addrOf t.1).toNat + t.2.length ≤ (addrOf t'.1).toNat ∨
-    (addrOf t'.1).toNat + t'.2.length ≤ (addrOf t.1).toNat at ha
-  rw [he] at ha
-  omega
 
 end
 
@@ -433,7 +418,8 @@ theorem linkOk_of_layout (hX : lay.structuralOkExt spec X = true) {I : Image} (N
       List.mem_append_left _ (List.mem_append_right _ hl')
     have := Rg.at_apart (fits m') (fits m) (span_off hX (hs _ m') (hs g m) (.inl (N.tls _ hl' g hg)))
     rwa [Rg.at_zero l] at this
-  · rw [group_at]
+  · refine .of_pairwise ?_
+    rw [group_at]
     exact List.pairwise_map.mpr ((N.groups g h).imp_of_mem fun hr hr' hne ↦
       Rg.at_apart (span_fits hX (hg g h _ hr)) (span_fits hX (hg g h _ hr'))
         (span_off hX (hg g h _ hr) (hg g h _ hr') hne))
@@ -444,6 +430,5 @@ end
 #guard_axioms regions_pairwise
 #guard_axioms regions_apart
 #guard_axioms linkOk_of_layout
-#guard_axioms linkOk_not_of_same
 
 end ProverAsm.Runtime.X64
