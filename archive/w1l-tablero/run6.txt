@@ -1,0 +1,249 @@
+options: skipKernelTC: off; proverAsm.kernelChecks: off; source: runner: only the modules this run compiled itself, not linked, copied or cached imports; no trace evidence
+run fgwalkp06-14, kernel type checking ON; heavy_decide = native_decide (proverAsm.kernelChecks off); tree e4b8980795efbc89254d264060236f52ce8aea11; check lane, not evidence
+03:56:44 END: 2 compiled, 1 failed, 0 blocked; 0 more taken from other runs; targets green 1 of 3; compiled above a failed module (sorry in the imports, NOT green): 1; red only by WARNINGS (errors in a root build): 0 
+RED      Elf.X64.SharedTablesOn 0.5s 0.08GB
+ABOVE A RED MODULE OnAxioms 0.8s 0.08GB
+green    Elf.X64.SharedTablesTest 10.3s 1.38GB
+
+### Elf.X64.SharedTablesOn rc 1 
+Proofs/elf/Elf/X64/SharedTablesOn.lean:54:10: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+Proofs/elf/Elf/X64/SharedTablesOn.lean:69:2: error: Invalid alternative name `cons₂`: Expected `cons_cons`
+Proofs/elf/Elf/X64/SharedTablesOn.lean:64:96: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+Proofs/elf/Elf/X64/SharedTablesOn.lean:65:23: warning: `List.Sublist.cons₂` has been deprecated: Use `List.Sublist.cons_cons` instead
+Proofs/elf/Elf/X64/SharedTablesOn.lean:67:17: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+Proofs/elf/Elf/X64/SharedTablesOn.lean:58:2: error: Alternative `cons_cons` has not been provided
+Proofs/elf/Elf/X64/SharedTablesOn.lean:100:6: error: Tactic `rfl` failed: The left-hand side
+  List.foldr insertByVaddr zs (t :: x :: xs)
+is not definitionally equal to the right-hand side
+  match List.foldr insertByVaddr zs (x :: xs) with
+  | [] => [t]
+  | x :: xs => if t.vaddr ≤ x.vaddr then t :: x :: xs else x :: insertByVaddr t xs
+
+case isTrue
+I C : Type
+zs : List (FlatSec I C)
+t x : FlatSec I C
+xs : List (FlatSec I C)
+h✝ : t.vaddr ≤ x.vaddr
+⊢ List.foldr insertByVaddr zs (t :: x :: xs) =
+    match List.foldr insertByVaddr zs (x :: xs) with
+    | [] => [t]
+    | x :: xs => if t.vaddr ≤ x.vaddr then t :: x :: xs else x :: insertByVaddr t xs
+Proofs/elf/Elf/X64/SharedTablesOn.lean:103:35: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  d ≥ 0
+  c ≥ 0
+  c - d ≥ 0
+  b ≥ 0
+  a ≥ 0
+  a - b ≥ 1
+where
+ a := ↑t.vaddr
+ b := ↑x.vaddr
+ c := ↑(FlatSec.vaddr ?m.61)
+ d := ↑(FlatSec.vaddr ?m.62)
+Proofs/elf/Elf/X64/SharedTablesOn.lean:132:13: error: Tactic `unfold` failed to unfold `insertByVaddr` in
+  (y :: ys).Sublist (List.foldr insertByVaddr zs (x :: xs))
+Proofs/elf/Elf/X64/SharedTablesOn.lean:162:10: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+Proofs/elf/Elf/X64/SharedTablesOn.lean:162:20: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+Proofs/elf/Elf/X64/SharedTablesOn.lean:164:10: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+Proofs/elf/Elf/X64/SharedTablesOn.lean:164:20: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+Proofs/elf/Elf/X64/SharedTablesOn.lean:181:99: warning: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+Proofs/elf/Elf/X64/SharedTablesOn.lean:202:44: warning: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+Proofs/elf/Elf/X64/SharedTablesOn.lean:213:65: error: unsolved goals
+spec : X64ElfSpec
+lay : X64ElfLayout
+h : spec.shareRodata = false
+hst : structuralOk spec lay = true
+⊢ (decide (lay.codeAddrs.length = spec.codeFns.length) && decide (lay.instrSizes.length = spec.codeFns.length) &&
+            decide (lay.rodataAddrs.length = spec.rodataSecs.length) &&
+          decide
+            ((flattenDirSizes
+                  (sortedSections
+                    { codeFns := spec.codeFns, rodataSecs := spec.rodataSecs, gotSyms := spec.gotSyms,
+                      hiddenSyms := spec.hiddenSyms, allowExt := spec.allowExt,
+                      shareRodata :=
+                        decide (lay.codeAddrs.length = spec.codeFns.length) &&
+                                  decide (lay.instrSizes.length = spec.codeFns.length) &&
+                                decide (lay.rodataAddrs.length = spec.rodataSecs.length) &&
+                              decide ((flattenDirSizes (sortedSections spec lay)).length ≤ 1048576) &&
+                            flatSecsOk
+                              { start := flatStartAddr (sortedSections spec lay),
+                                instrSize := fun i =>
+                                  max 1 ((NatTree.ofList (flattenDirSizes (sortedSections spec lay))).get i),
+                                instrSize_pos := ⋯,
+                                alignSize := fun i =>
+                                  max 1 ((NatTree.ofList (flattenDirSizes (sortedSections spec lay))).get i) }
+                              (sortedSections spec lay) 0 &&
+                          allDistinct (List.map labelKey (progLabels (flattenProg (↑0) (sortedSections spec lay)))) }
+                    lay)).length ≤
+              1048576) &&
+        flatSecsOk
+          {
+            start :=
+              flatStartAddr
+                (sortedSections
+                  { codeFns := spec.codeFns, rodataSecs := spec.rodataSecs, gotSyms := spec.gotSyms,
+                    hiddenSyms := spec.hiddenSyms, allowExt := spec.allowExt,
+                    shareRodata :=
+                      decide (lay.codeAddrs.length = spec.codeFns.length) &&
+                                decide (lay.instrSizes.length = spec.codeFns.length) &&
+                              decide (lay.rodataAddrs.length = spec.rodataSecs.length) &&
+                            decide ((flattenDirSizes (sortedSections spec lay)).length ≤ 1048576) &&
+                          flatSecsOk
+                            { start := flatStartAddr (sortedSections spec lay),
+                              instrSize := fun i =>
+                                max 1 ((NatTree.ofList (flattenDirSizes (sortedSections spec lay))).get i),
+                              instrSize_pos := ⋯,
+                              alignSize := fun i =>
+                                max 1 ((NatTree.ofList (flattenDirSizes (sortedSections spec lay))).get i) }
+                            (sortedSections spec lay) 0 &&
+                        allDistinct (List.map labelKey (progLabels (flattenProg (↑0) (sortedSections spec lay)))) }
+                  lay),
+            instrSize := fun i =>
+              max 1
+                ((NatTree.ofList
+                      (flattenDirSizes
+                        (sortedSections
+                          { codeFns := spec.codeFns, rodataSecs := spec.rodataSecs, gotSyms := spec.gotSyms,
+                            hiddenSyms := spec.hiddenSyms, allowExt := spec.allowExt,
+                            shareRodata :=
+                              decide (lay.codeAddrs.length = spec.codeFns.length) &&
+                                        decide (lay.instrSizes.length = spec.codeFns.length) &&
+                                      decide (lay.rodataAddrs.length = spec.rodataSecs.length) &&
+                                    decide ((flattenDirSizes (sortedSections spec lay)).length ≤ 1048576) &&
+                                  flatSecsOk
+                                    { start := flatStartAddr (sortedSections spec lay),
+                                      instrSize := fun i =>
+                                        max 1 ((NatTree.ofList (flattenDirSizes (sortedSections spec lay))).get i),
+                                      instrSize_pos := ⋯,
+                                      alignSize := fun i =>
+                                        max 1 ((NatTree.ofList (flattenDirSizes (sortedSections spec lay))).get i) }
+                                    (sortedSections spec lay) 0 &&
+                                allDistinct
+                                  (List.map labelKey (progLabels (flattenProg (↑0) (sortedSections spec lay)))) }
+                          lay))).get
+                  i),
+            instrSize_pos := ⋯,
+            alignSize := fun i =>
+              max 1
+                ((NatTree.ofList
+                      (flattenDirSizes
+                        (sortedSections
+                          { codeFns := spec.codeFns, rodataSecs := spec.rodataSecs, gotSyms := spec.gotSyms,
+                            hiddenSyms := spec.hiddenSyms, allowExt := spec.allowExt,
+                            shareRodata :=
+                              decide (lay.codeAddrs.length = spec.codeFns.length) &&
+                                        decide (lay.instrSizes.length = spec.codeFns.length) &&
+                                      decide (lay.rodataAddrs.length = spec.rodataSecs.length) &&
+                                    decide ((flattenDirSizes (sortedSections spec lay)).length ≤ 1048576) &&
+                                  flatSecsOk
+                                    { start := flatStartAddr (sortedSections spec lay),
+                                      instrSize := fun i =>
+                                        max 1 ((NatTree.ofList (flattenDirSizes (sortedSections spec lay))).get i),
+                                      instrSize_pos := ⋯,
+                                      alignSize := fun i =>
+                                        max 1 ((NatTree.ofList (flattenDirSizes (sortedSections spec lay))).get i) }
+                                    (sortedSections spec lay) 0 &&
+                                allDistinct
+                                  (List.map labelKey (progLabels (flattenProg (↑0) (sortedSections spec lay)))) }
+                          lay))).get
+                  i) }
+          (sortedSections
+            { codeFns := spec.codeFns, rodataSecs := spec.rodataSecs, gotSyms := spec.gotSyms,
+              hiddenSyms := spec.hiddenSyms, allowExt := spec.allowExt,
+              shareRodata :=
+                decide (lay.codeAddrs.length = spec.codeFns.length) &&
+                          decide (lay.instrSizes.length = spec.codeFns.length) &&
+                        decide (lay.rodataAddrs.length = spec.rodataSecs.length) &&
+                      decide ((flattenDirSizes (sortedSections spec lay)).length ≤ 1048576) &&
+                    flatSecsOk
+                      { start := flatStartAddr (sortedSections spec lay),
+                        instrSize := fun i =>
+                          max 1 ((NatTree.ofList (flattenDirSizes (sortedSections spec lay))).get i),
+                        instrSize_pos := ⋯,
+                        alignSize := fun i =>
+                          max 1 ((NatTree.ofList (flattenDirSizes (sortedSections spec lay))).get i) }
+                      (sortedSections spec lay) 0 &&
+                  allDistinct (List.map labelKey (progLabels (flattenProg (↑0) (sortedSections spec lay)))) }
+            lay)
+          0 &&
+      allDistinct
+        (List.map labelKey
+          (progLabels
+            (flattenProg (↑0)
+              (sortedSections
+                { codeFns := spec.codeFns, rodataSecs := spec.rodataSecs, gotSyms := spec.gotSyms,
+                  hiddenSyms := spec.hiddenSyms, allowExt := spec.allowExt,
+                  shareRodata :=
+                    decide (lay.codeAddrs.length = spec.codeFns.length) &&
+                              decide (lay.instrSizes.length = spec.codeFns.length) &&
+                            decide (lay.rodataAddrs.length = spec.rodataSecs.length) &&
+                          decide ((flattenDirSizes (sortedSections spec lay)).length ≤ 1048576) &&
+                        flatSecsOk
+                          { start := flatStartAddr (sortedSections spec lay),
+                            instrSize := fun i =>
+                              max 1 ((NatTree.ofList (flattenDirSizes (sortedSections spec lay))).get i),
+                            instrSize_pos := ⋯,
+                            alignSize := fun i =>
+                              max 1 ((NatTree.ofList (flattenDirSizes (sortedSections spec lay))).get i) }
+                          (sortedSections spec lay) 0 &&
+                      allDistinct (List.map labelKey (progLabels (flattenProg (↑0) (sortedSections spec lay)))) }
+                lay))))) =
+    (decide (lay.codeAddrs.length = spec.codeFns.length) && decide (lay.instrSizes.length = spec.codeFns.length) &&
+            decide (lay.rodataAddrs.length = spec.rodataSecs.length) &&
+          decide ((flattenDirSizes (sortedSections spec lay)).length ≤ 1048576) &&
+        flatSecsOk
+          { start := flatStartAddr (sortedSections spec lay),
+            instrSize := fun i => max 1 ((NatTree.ofList (flattenDirSizes (sortedSections spec lay))).get i),
+            instrSize_pos := ⋯,
+            alignSize := fun i => max 1 ((NatTree.ofList (flattenDirSizes (sortedSections spec lay))).get i) }
+          (sortedSections spec lay) 0 &&
+      allDistinct (List.map labelKey (progLabels (flattenProg (↑0) (sortedSections spec lay)))))
+Proofs/elf/Elf/X64/SharedTablesOn.lean:216:4: warning: This simp argument is unused:
+  X64ElfLayout.sortedSections_share h hst
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [X64ElfLayout.structuralOk, X64ElfLayout.flatProg, X64ElfLayout.flatLayout]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+
+### output of OnAxioms
+'NativeRustcX64.BinaryBridge.X64ElfLayout.sortedSections_share' depends on axioms: [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound]
+'NativeRustcX64.BinaryBridge.X64ElfLayout.structuralOk_share' depends on axioms: [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound]
+'NativeRustcX64.BinaryBridge.verifyX64Elf_share_eq' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+'NativeRustcX64.BinaryBridge.verifyX64Elf_share' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+

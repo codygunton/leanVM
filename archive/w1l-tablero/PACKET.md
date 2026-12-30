@@ -44,7 +44,15 @@ The checker gives it from acceptance. The contract side gives it from `TablesAt`
 
 Flag off is main's checker: `x/OffIsMain.lean` has a copy of main's text and proves `verifyX64Elf_eq`: the same result for each file and layout, with the same message.
 `structuralOk_layout`, `verifyX64Elf_layout` and `structuralOkExt_layout` keep their statements, for both values of the flag.
-Not proved: that flag ON accepts each disjoint layout that main accepts. A test checks one such layout.
+
+**Flag on refuses nothing that main accepts** (`src/elf/Elf/X64/SharedTablesOn.lean`, same axioms) [L], for all layouts:
+
+- `sortedSections_share`: if `structuralOk` passes with the flag off, the sections with the flag on are the same, in the same order. So the host's program and sizes are the same.
+- `structuralOk_share`: then `structuralOk` passes with the flag on.
+- `verifyX64Elf_share_eq`: then the verdict on each file is the same, with the same message. `verifyX64Elf_share`: an accepted file stays accepted.
+- If `structuralOk` refuses with the flag off, the flag can only add acceptance: that is the rule itself.
+- Tables of length zero, equal addresses and touching tables need no exception. `insertTable` and `insertByVaddr` both keep list order at an equal address, and a table that ends at or before the next one is not cut. No change of `checker.diff` was necessary.
+- `checkLinkedElfX64`: discovery does not read the flag, so it finds the same layout. [R]
 
 ## 4. Negative examples (`SharedTablesTest.lean`, `decide +kernel`) [L]
 
@@ -53,13 +61,17 @@ Not proved: that flag ON accepts each disjoint layout that main accepts. A test 
 - Tables in a writable segment. Refused.
 - A GOT slot over a table, also in the part after an inner table. Refused.
 - Each shared layout with the flag off. Refused.
+- Accepted with the flag off and on: a zero-length table before another at its address, at its end, two at one address, touching tables.
+- Accepted only with the flag: a zero-length table inside another, or after it in the list at its address.
 - Accepted with the flag: equal, inside, across, longer, all together, and disjoint.
 
 ## 5. The image `wave0.elf` (`x/RunImage.lean`) [X]
 
+**Execution, with the GOT target checks omitted. This is not a final acceptance of the image.**
+
 Inputs: `wave0.elf` sha256 `f5710578…4aa8e`, `layout.json` sha256 `2c98ea36…1f91d6`, read only. 718 functions, 751 tables, 34 GOT slots.
 
-| Check | Flag off | Flag on |
+| Execution, GOT target checks omitted | Flag off | Flag on |
 |---|---|---|
 | Tables and GOT slots alone, full `verifyX64Elf` | refused | **accepted** |
 | One byte of a shared table changed, `structuralOk` | – | refused |
@@ -92,16 +104,18 @@ No verdict changes: each specification below has the flag off (`x/SpecsOff.lean`
 - Runs 9 and 10 (`run2.txt`, `run3.txt`): the lemma file red.
 - Run 11 (`run4.txt`): 4 of 4 green: `SharedTables`, `SharedTablesTest`, `OffIsMain`, `ProverAsm.Witness.X64`.
 - Run 13 (`run5.txt`): 8 of 8 green: `SphincsAsm.{X64, Witness.X64}`, `XmssAsm.{X64, Witness.X64}`, `LibcWitness.Host`, `SeqHost`, `SpecsOff`, `RunImage`.
+- Run 14 (`run6.txt`): `SharedTablesTest` green with the new cases; the new lemma file red.
+- Run 15 (`run7.txt`): 2 of 2 green: `SharedTablesOn`, `OnAxioms`.
 - **Not built: `lean_vm_asm`** (the lane has no such package; run 12 did not start), the command-line tools, `MemLinks` and the modules above it. For the VM, `SpecsOff` checks the flag of its specification and [R] its proofs use only unchanged statements.
 
 ## 8. If approved
 
-1. Apply `checker.diff`; add the two files of `src/elf` and import them in `Elf/X64.lean`.
+1. Apply `checker.diff`; add the three new files of `src/elf` (`SharedTables`, `SharedTablesOn`, `SharedTablesTest`) and import them in `Elf/X64.lean`.
 2. Run the gates of `Proofs/elf`, `lean_sig_asm`, `lean_vm_asm` and `lean_prover_asm`, and the linked-ELF checks of the signatures and the VM on their real files.
 3. `TCB.md`: no line changes while each specification has the flag off. The first specification that sets it needs a line there: "read-only tables may share bytes that agree".
 
 ## 9. Own errors
 
 - Run 13 compiled 218 modules, more than the limit of about 60. I did not ask first. I counted only the dependents of the changed file, not the signature proofs that the lane had no build of. When I saw the number, the run had started; I asked to withdraw it, but the lane keeps a started run.
-- Three runs were red by faults in my lemma file (an ambiguous name, missing types, one extra line).
+- Four runs were red by faults in my lemma files (an ambiguous name, missing types, one extra line).
 - Run 12 asked for a package that the lane does not have.

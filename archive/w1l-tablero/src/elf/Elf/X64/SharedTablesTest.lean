@@ -77,6 +77,12 @@ private def lay (extra : List (Label × List UInt8 × Nat)) (got : List (Label �
   rodataAddrs := 0x20300 :: extra.map (·.2.2)
   gotAddrs := got
 
+/-- A table of no bytes at `ro_tbl`'s address, before it in the list. -/
+private def specFirst (share : Bool) : X64ElfSpec :=
+  { spec [] share with rodataSecs := [("first", []), ("ro_tbl", roAt 0 8)] }
+
+private def layFirst : X64ElfLayout := { lay [] with rodataAddrs := [0x20300, 0x20300] }
+
 private def structural (extra : List (Label × List UInt8 × Nat)) (share : Bool := true)
     (got : List (Label × Nat) := []) : Bool :=
   (lay extra got).structuralOk (spec extra share)
@@ -103,6 +109,21 @@ theorem accepts_shared :
 theorem refuses_without_flag :
     accepts exact false = false ∧ accepts contained false = false ∧ accepts crossing false = false ∧
     accepts longer false = false ∧ accepts all false = false ∧ accepts apart false = true := by
+  decide +kernel
+
+/-- Tables of no bytes and tables that touch: before `ro_tbl` in the list at its address, at its end, two at one
+address, and a table from its end. Accepted without the flag and with it. -/
+theorem accepts_empty_touching :
+    ∀ share, (layFirst.structuralOk (specFirst share) = true) ∧
+      accepts [("end", [], 0x20308)] share = true ∧
+      accepts [("end", [], 0x20308), ("end2", [], 0x20308), ("next", roAt 8 8, 0x20308)] share = true ∧
+      accepts apart share = true := by
+  decide +kernel
+
+/-- A table of no bytes after `ro_tbl` in the list at its address, or inside it: accepted only with the flag. -/
+theorem empty_inside :
+    (accepts [("same", [], 0x20300)] false = false ∧ accepts [("same", [], 0x20300)] = true) ∧
+    accepts [("in", [], 0x20304)] false = false ∧ accepts [("in", [], 0x20304)] = true := by
   decide +kernel
 
 /-- One byte that differs in the shared part: at the same address, inside, and across the end. The structural check

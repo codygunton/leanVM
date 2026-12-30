@@ -1,0 +1,14 @@
+options: skipKernelTC: off; proverAsm.kernelChecks: off; source: runner: only the modules this run compiled itself, not linked, copied or cached imports; no trace evidence
+run fgwalkp06-15, kernel type checking ON; heavy_decide = native_decide (proverAsm.kernelChecks off); tree 67083ae3aa007fd28b27831d1d5da24e44cde6f0; check lane, not evidence
+03:57:48 END: 2 compiled, 0 failed, 0 blocked; 0 more taken from other runs; targets green 2 of 2; red only by WARNINGS (errors in a root build): 0 
+green    Elf.X64.SharedTablesOn 0.5s 0.08GB
+green    OnAxioms 0.8s 0.08GB
+
+### output of OnAxioms
+'NativeRustcX64.BinaryBridge.X64ElfLayout.sortedSections_share' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'NativeRustcX64.BinaryBridge.X64ElfLayout.structuralOk_share' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NativeRustcX64.BinaryBridge.verifyX64Elf_share_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NativeRustcX64.BinaryBridge.verifyX64Elf_share' depends on axioms: [propext, Classical.choice, Quot.sound]
+
