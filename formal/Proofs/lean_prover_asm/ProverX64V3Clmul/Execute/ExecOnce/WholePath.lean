@@ -8,7 +8,7 @@ import ProverAsm.Heavy
 
 In `ProveInOrder` each clause may end at a stop, and the path goes on. So its text alone admits a path where one clause ends early and a later cut of another clause is there. **`ProveInOrder.whole`**:
 if no state that the path names is at a stop entry (`AtStop`), no clause ends early. The path then has, *in this order*: `start`'s return, `cpu::prove`'s call, the call of `execute_once`, the
-seed, the launch and the join (or the epilogue with no dispatch), `execute_once`'s return, `prove_execution`'s entry, 69, 118, 1856, 2009, 2656, 2658, and after 118 all six fills in their order.
+seed, the launch and the join (or the epilogue, with no launch named), `execute_once`'s return, `prove_execution`'s entry, 69, 118, 1856, 2009, 2656, 2658, and after 118 all six fills in their order.
 What is left are two ends with an error: Prove's return for a bad input (`ReturnK`), and `FrontErr`: `prove_execution`'s return for unconstrained reads, or its state at 112 after `layout_of`'s error.
 -/
 
@@ -134,8 +134,8 @@ theorem BackOn.whole {Block : Type} {Hm : DataMem → BitVec 64 → Prop} {x : P
   obtain ⟨mx, P, C, rfl, hP, -, e1, -, σ1, ebl, kbl, cold, T, pool, wp, sc, h⟩ := h.resolve_left fun h ↦ hn q (last_mem hq) h.1.atStop
   exact ⟨r, _, hq, r1, r2, r3, rfl, C, P, hP, e1, σ1, ebl, kbl, T, pool, wp, sc, executionOn_whole h hn⟩
 
-/-- **From `cpu::prove`'s call, with no early end**: the call of `execute_once` at `m`, the seed's call `c` of `segments::run`, its launch and join (or its epilogue with no dispatch), and from the last
-of these `BackOn.whole`. `J`: the join, if there was a dispatch. -/
+/-- **From `cpu::prove`'s call, with no early end**: the call of `execute_once` at `m`, the seed's call `c` of `segments::run`, its launch and join (or its epilogue, with no launch named), and from the last
+of these `BackOn.whole`. `J`: the join, if the path names a launch. -/
 theorem WayOn.whole {Block : Type} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input} {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} {program : ProverAsm.Model.Shim.Program}
     {y : WalkState GPow} {es : List Emit} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData} (h : WayOn Block b tb off cd S k ks ke Hm x Rp program y es bl0 σ0 m0 L D) (hn : NoStop L) :
     ∃ (m : MachineData) (c : SegRun.Top.Ctx) (u : MachineState) (J : List MachineState), RunCall b.rt tb off S ks x program m c ∧

@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 
 `once_tied` says that a call of `execute_once` returns with its postcondition, or stops. It names no state on the way. **`once_through`** says the way, for a call with segments: the run from the
 call comes to the call `c` of `segments::run` at the program's seed (`RunCall`), *from it* to the launch of its first dispatch, *from it* to the workers' join, and *from it* to
-`execute_once`'s return with its postcondition (`SegThrough`). With no dispatch the epilogue is in the place of launch and join.
+`execute_once`'s return with its postcondition (`SegThrough`). Or the epilogue is in the place of launch and join: then the way names no launch, which does not say that there was none.
 
 - `seg_call_through`: `segments::run`'s contract at one call of `execute_once`, with its way;
 - `back_seg_through`: `back_seg` for a contract with a way.

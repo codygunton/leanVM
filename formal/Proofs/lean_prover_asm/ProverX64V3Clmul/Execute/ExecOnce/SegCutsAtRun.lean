@@ -73,7 +73,7 @@ def SerialSeed [Host] (rt : Runtime) (S k ks ke : Nat) (x : Input) (program : Pr
       (fun _ ↦ False) (fun _ _ ↦ True) S T k ke ks false r t st
 
 /-- **The call of `execute_once` at `m` has come to one of its three ends here**, at `st`: at the call of `walk::<Mem>`, without segments; or in the call `c` of `segments::run`, at its
-epilogue with no dispatch, or at the launch of its first dispatch, with the cuts after it. -/
+epilogue, or at the launch of its first dispatch, with the cuts after it. -/
 def PastSeed [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat) (x : Input) (program : ProverAsm.Model.Shim.Program) (σ0 : RtState) (seg : Bool)
     (m : MachineData) (st : MachineState) : Prop :=
   (seg = false ∧ SerialSeed b.rt S k ks ke x program σ0 m st) ∨ (seg = true ∧ ∃ c, RunCall b.rt tb off S ks x program m c ∧ Runs Host.exe ⟨c.m0, Host.addrOf c.k⟩ st ∧
@@ -84,7 +84,7 @@ def PastSeed [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks
 
 - `cuts`: at the launch (2006) of the first dispatch of `segments::run`, the pass from `s`, with the cuts after it. The stops after the launch: those of a claim (`JoinStop`: a
   failed allocation, a capacity overflow, or a claim's panic raised again), or a stop inside a setup that this run calls;
-- `none`: `segments::run` is at its epilogue, with no dispatch; `serial`: `execute_once` was called without segments, and is at the call of `walk::<Mem>`, with its
+- `none`: `segments::run` is at its epilogue (that no launch came before is not said); `serial`: `execute_once` was called without segments, and is at the call of `walk::<Mem>`, with its
   precondition (`SerialSeed`);
 In these three, `first`: none of the three states (`PastSeed`) came before `st` in the run from `m`.
 
