@@ -8,7 +8,7 @@ public import ProverAsm.Runtime.X64.PoolInit.TurnTest
 
 - `keep_min`: directives `227` to `231`, the default or the parsed stack size kept in `MIN`;
 - `draw_id`: directives `231` to `Thread::new`'s call (`AtNew`): the thread's id drawn from the counter, the stack size
-  kept in the frame at `168`; or the ids are used up, and the machine stops (`IdExhaustedStops`).
+  kept in the frame at `168`; or the ids are used up, and the machine stops (`IdExhaustedAt`, which has the counter's value).
 
 **Open**: `IdExhaustedStops E`, the pinned function `ThreadId::new::exhausted` reaches `E`. It holds at once if `E` has the function's
 entry.
@@ -29,6 +29,15 @@ def idExhaustedLabel : Label := "_RNvNvMNtNtCs8ZKwes1zzDd_3std6thread2idNtB4_8Th
 whose text is not in the package. -/
 def IdExhaustedStops [Host] (E : MachineState → Prop) : Prop :=
   ∀ st : MachineState, st.pc = Kraken.label! idExhaustedLabel → 16 ≤ (rspOf st.data).toNat →
+    (rspOf st.data).toNat + 8 ≤ 2 ^ 64 → Mapped st.data.dmem (rspOf st.data - 16#64) 24 → Eventually (step1 Host.exe) E st
+
+/-- **The thread ids are used up**: the closure at `k` is at its call of the function, and std's counter of the thread ids holds the last value of its 8 bytes, `2 ^ 64 - 1`, which the code has just compared. -/
+def IdsUsedUp [Host] (k : Nat) (st : MachineState) : Prop :=
+  st.pc = Kraken.label! idExhaustedLabel ∧ retOf st.data = Host.addrOf (k + 630) ∧ WordAt st.data.dmem (addrOf threadIdCounterLabel) 8 18446744073709551615
+
+/-- **`IdExhaustedStops` with the counter's value.** -/
+def IdExhaustedAt [Host] (k : Nat) (E : MachineState → Prop) : Prop :=
+  ∀ st : MachineState, IdsUsedUp k st → 16 ≤ (rspOf st.data).toNat →
     (rspOf st.data).toNat + 8 ≤ 2 ^ 64 → Mapped st.data.dmem (rspOf st.data - 16#64) 24 → Eventually (step1 Host.exe) E st
 
 /-- **At `Thread::new`'s call**: the name at `656` of the frame, the stack size `v` at `168`, the next thread's number in
@@ -54,6 +63,8 @@ public section
 variable [Host] {k : Nat} {rt : Runtime} {Sc : Nat} {σ σ1 : RtState} {c P tb p wp : BitVec 64} {off T i v : Nat}
   {tbs : Nat → BitVec 64} {m : MachineData} {Bs R : List Topo.Blk} {L : List (Nat × Nat)}
   {D : BitVec 64 → Option UInt8}
+
+theorem IdExhaustedStops.at {E : MachineState → Prop} (h : IdExhaustedStops E) : IdExhaustedAt k E := fun st hu ↦ h st hu.1
 
 /-- **The least stack size kept.** -/
 theorem keep_min (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P tb m)
@@ -92,7 +103,7 @@ theorem keep_min (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ c 
       fun q hq ↦ (a.turn.blk_std h hs hso (fun b hb ↦ by rw [List.mem_singleton] at hb; subst hb; exact hmem) hq).trans (a.text q hq)⟩, hw8⟩
 
 /-- **The thread's id drawn**, to `Thread::new`'s call, or a stop. -/
-theorem draw_id (hp : NativeRustcX64.Placed code k) {E : MachineState → Prop} (hx : IdExhaustedStops E)
+theorem draw_id (hp : NativeRustcX64.Placed code k) {E : MachineState → Prop} (hx : IdExhaustedAt k E)
     (hSc : 16 ≤ Sc) (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P tb m)
     (hL : ∀ x ∈ L, x.1 ∈ nameOs) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 231))
     (hr : rspOf st.data = fb m + 8#64) (h14 : reg st.data .r14 = fb m + BitVec.ofNat 64 248)
@@ -120,6 +131,14 @@ theorem draw_id (hp : NativeRustcX64.Placed code k) {E : MachineState → Prop} 
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl
   · -- the ids used up
+    have hc : CmpOp.apply .eq .W64 (BitVec.ofNat 64 (wordOf st.data.dmem (addrOf threadIdCounterLabel) 8)) (BitVec.ofNat 64 18446744073709551615) = true := hh.2.1.1
+    rw [eq_apply, beq_iff_eq] at hc
+    have hcv : wordOf st.data.dmem (addrOf threadIdCounterLabel) 8 = 18446744073709551615 := by
+      have := congrArg BitVec.toNat hc
+      rwa [toNat_ofNat_lt (lt_two64 (w := 8) (by decide) (wordOf_lt_pow _ _ _)), toNat_ofNat_lt (by decide)] at this
+    have hcount : WordAt st1.data.dmem (addrOf threadIdCounterLabel) 8 18446744073709551615 := by
+      have := word_kept hh.1 (r := 1) (o := 0) (n := 8) rfl (by decide) wI2_counter (wz ⟨hmap, hcv⟩)
+      rwa [BitVec.add_zero] at this
     have hsp : rspOf st1.data = fb m + 8#64 := (hh.1.regs _ _ wI2_rsp).trans (rsp8 rfl)
     let e2 : Env := Env.ofMachine st1.data [(fb m, 744)] (fun _ ↦ 0) (Host.addrOf (k + 630)).toBitVec
     have hm2 : Match e2 frameS st1.data :=
@@ -128,14 +147,16 @@ theorem draw_id (hp : NativeRustcX64.Placed code k) {E : MachineState → Prop} 
       (fun r _ h ↦ h) nofun .nil nofun (fun _ _ ↦ not_inBlks_nil) hm2 (by
         intro lf hlf
         simp only [List.mem_singleton] at hlf
-        subst hlf; rfl) (os := []) rfl s628_ok (L := []) nofun nofun) fun st2 ⟨lf, hlf, hh2, hi2, _, _, _⟩ ↦ ?_
+        subst hlf; rfl) (os := []) rfl s628_ok (L := []) nofun nofun) fun st2 ⟨lf, hlf, hh2, hi2, _, _, hso2⟩ ↦ ?_
     simp only [List.mem_singleton] at hlf
     subst hlf
     have h1 := h.rtp.1.1
     have h2 := h.rtp.1.2.1
     have hsp2 : rspOf st2.data = fb m := (hh2.1.regs _ _ s628_rsp).trans (ptr0_eval e2 0)
     have ht := fb_toNat h.rtp
-    refine (hx _ hh2.2.2.1 (by rw [hsp2, ht]; omega) (by rw [hsp2, ht]; omega)
+    have hcount2 : WordAt st2.data.dmem (addrOf threadIdCounterLabel) 8 18446744073709551615 := hcount.of_agree fun j hj ↦ hso2 _ fun hc ↦
+      hc.elim (fun hc ↦ (hs.stdOff _ ⟨_, hmem, inRange_ofNat hj (by omega)⟩).1 (.inl hc.1)) not_inBlks_nil
+    refine (hx _ ⟨hh2.2.2.1, hh2.2.2.2, hcount2⟩ (by rw [hsp2, ht]; omega) (by rw [hsp2, ht]; omega)
       fun j hj ↦ (fun hq ↦ hi2.fr.off _ hq.2 hq.1) (stack_mine h.rtp ((sr_iff h.rtp).2 ?_))).mono fun _ h ↦ .inl h
     rw [hsp2, BitVec.toNat_add, ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (by rw [ht]; omega), ht, BitVec.toNat_ofNat]
     omega

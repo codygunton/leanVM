@@ -41,7 +41,7 @@ def NameCall : Prop :=
 structure FirstHalf : Prop where
   placed : NativeRustcX64.Placed code k
   alloc : ∀ st, AllocStop st → E st
-  ids : IdExhaustedStops E
+  ids : IdExhaustedAt k E
   stack : 16 ≤ Sc
   name : NameCall k rt Sc σ c P tb off T m p wp E
   getenv : Getenv0UnsetSpec rt Sc minStackKey

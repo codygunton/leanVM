@@ -368,27 +368,31 @@ theorem finish_turn (H : AttrHyps k rt Sc σ c P tb off T m p wp A E) (hsl : ∀
   have hI1 : A.Init st1.data.dmem (fb m + BitVec.ofNat 64 248) :=
     A.init_frame _ _ _ hI (attr_bytes hh.1 rfl (statesOk_spec tC1_ok (by simp)).2)
   have hfo := hi1.frame_out h hr1 (o := 248) (n := 56) (by decide) (by decide) (by decide)
-  refine Eventually.bind (Spec.apply (H.libc.attrDestroy σ1) hh.2.2.1 ⟨⟨(hi1.entry (take := []) h hs hr1).1, by
+  by_cases hE1 : E st1
+  · exact .done _ (.inr hE1)
+  refine Eventually.bind (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (Spec.apply (H.libc.attrDestroy σ1) hh.2.2.1 ⟨⟨(hi1.entry (take := []) h hs hr1).1, by
     rw [hdi1]; exact hfo.1, by rw [hdi1]; exact hfo.2, by rw [hdi1]; exact fb_al h (by decide) (by decide)⟩, by
-    rw [hdi1]; exact hI1⟩) fun st2 ⟨hpc2, hr2, σ2, ho2, hJ2⟩ ↦ ?_
+    rw [hdi1]; exact hI1⟩)) fun st2 ⟨⟨hpc2, hr2, σ2, ho2, hJ2⟩, hrun2⟩ ↦ ?_
   rw [hdi1] at ho2
   obtain ⟨⟨R2, a2⟩, hsv2, -⟩ := a1.call h hs hr1 ho2 fun _ hq ↦ hq
   have h152 : reg st2.data .r15 = fb m + BitVec.ofNat 64 248 := (hsv2 .r15 rfl).trans (hh.1.regs _ _ g4)
   -- its result
   let env2 : Env := { Env.ofMachine st2.data [(fb m, 744), (gotAddr "pthread_detach", 8)]
     (fun _ ↦ reg st2.data .rax) (Host.addrOf (k + 503)).toBitVec with roRegions := [1] }
-  refine Eventually.bind (turn_walk H.placed h hs (hpc2.trans hh.2.2.2) a2.turn a2.vals tC2 (env := env2) (Us := [])
+  refine Eventually.bind (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (turn_walk H.placed h hs (hpc2.trans hh.2.2.2) a2.turn a2.vals tC2 (env := env2) (Us := [])
     (Rs := [(gotAddr "pthread_detach", 8)]) rfl rfl r1 nofun .nil (ro1 hs2) (fun _ _ ↦ not_inBlks_nil)
     (slot_match hs2 a2.turn (by rw [hr2, hr1]) ⟨rfl, h152, trivial⟩) (by
       intro lf hlf
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
-      rcases hlf with rfl | rfl <;> trivial) rfl tC2_ok hos a2.words)
-    fun st3 ⟨lf, hlf, hh3, hi3, hv3, hw3, hso3⟩ ↦ ?_
+      rcases hlf with rfl | rfl <;> trivial) rfl tC2_ok hos a2.words))
+    fun st3 ⟨⟨lf, hlf, hh3, hi3, hv3, hw3, hso3⟩, hrun3⟩ ↦ ?_
   obtain ⟨f1, f2, f3⟩ := tC2_regs
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl
-  · exact (H.sites 694 (by simp) _ hh3.2.2 (site8 h.rtp
-      ((hh3.1.regs _ _ f1).trans (rsp8 rfl)) hi3.fr.off)).mono fun _ h ↦ .inr h
+  · have hc : (!CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (reg st2.data .rax) (reg st2.data .rax)) (BitVec.ofNat 64 0)) = true := hh3.2.1.1
+    rw [test32, Bool.not_eq_true', decide_eq_false_iff_not] at hc
+    exact (H.sites 694 (by simp) _ hh3.2.2 (site8 h.rtp ((hh3.1.regs _ _ f1).trans (rsp8 rfl)) hi3.fr.off)
+      (.inr (.inr ⟨rfl, st1, hE1, hh.2.2.1, hh.2.2.2, st2, ⟨hpc2, hr2, hc⟩, hrun2, hrun3⟩))).mono fun _ h ↦ .inr h
   have hn3 := fun q (hq : NewAt σ m σ2 st2.data.dmem q) ↦ got_walk h hs hso3 hq
   have a3 : TailAt rt Sc σ c P tb off T m p wp i tbs t pk nt σ2 R2 st3.data :=
     ⟨hi3, hv3, hw3, a2.thread.keep a2.turn hn3, a2.packet.keep a2.turn hn3, a2.apart,
