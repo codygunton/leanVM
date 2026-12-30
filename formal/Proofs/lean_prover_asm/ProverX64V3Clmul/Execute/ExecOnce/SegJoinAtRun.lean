@@ -37,7 +37,7 @@ open ProverAsm.Model.Orch (Callees)
 open ProverAsm.Model.Segments (Prediction Arg)
 open ProverAsm.Statement (Input ValidInput)
 open ProverAsm.Statement.TranscriptTier (InRegions)
-open ProverX64V3Clmul.DispKit (Runs RunsBy StopsIn PoolInitIn SetupStopIn callOrStop_tied eventually_runsBy)
+open ProverX64V3Clmul.DispKit (Runs RunsBy StopsIn EndsIn PoolInitIn SetupStopIn SetupStopOf SetupsEnd callOrStop_tied eventually_runsBy)
 open ProverX64V3Clmul.Execute.SegRun.Top (AtRet WarmJoin ColdJoin joins_of_launch)
 open ProverX64V3Clmul.Execute.SegRun.Top.Prep (JoinStop)
 open ProverX64V3Clmul.Execute.SegRun.Top.Serial (LoopBy)
@@ -56,11 +56,15 @@ inductive ClaimStop [Kraken.Labels] (st : MachineState) : Prop
   | overflow (pc : st.pc = Kraken.label! rawVecHandleErrorLabel) (rdi : reg st.data .rdi = 0)
   | unwind (pc : st.pc = Kraken.label! resumeUnwindLabel)
 
-/-- **A stop inside `POOL`'s setup** that the run from `s0` calls, for the setup's trusted contract at some stack. The contract permits each entry of `stopEntries`: a failed thread
-creation, and internal panics too. -/
-def PoolStopIn [Host] (rt : Runtime) (tb : BitVec 64) (off : Nat) (s0 st : MachineState) : Prop :=
-  ∃ Si, PoolInitSpec rt Si tb off ∧ ∃ σ T, StopsIn (Kraken.label! poolInitLabel) (PoolInitPre rt Si σ T tb off)
+/-- **An end inside `POOL`'s setup** that the run from `s0` calls: `st` itself is in `Ep`. The setup has its trusted contract at a stack of at least the library's. That contract
+permits each entry of `stopEntries`: a failed thread creation, and internal panics too. -/
+def PoolStopOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (tb : BitVec 64) (off : Nat) (s0 st : MachineState) : Prop :=
+  ∃ Si, rt.budget ≤ Si ∧ PoolInitSpec rt Si tb off ∧ ∃ σ T, EndsIn Ep (Kraken.label! poolInitLabel) (PoolInitPre rt Si σ T tb off)
     (fun m m' ↦ (∃ σ' p wp, PoolInitPost rt Si off σ T m m' σ' p wp) ∧ m'.df = false) s0 st
+
+/-- **`PoolStopOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+abbrev PoolStopIn [Host] (rt : Runtime) (tb : BitVec 64) (off : Nat) (s0 st : MachineState) : Prop :=
+  PoolStopOf AtStop rt tb off s0 st
 
 /-- **What the three arms share**: the call of `execute_once` at `m`, its call `c` of `segments::run`, and the run from there to a launch, at `st`, of the pass from `s`, with no state of
 `PastSeed` before `st` in the run from `m`. -/
@@ -73,14 +77,14 @@ structure FirstLaunch [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (o
 
 /-- **The ends of the run** from Prove's entry `b`: the three arms, by the pool's state at the call of `execute_once` and at the launch, with the join, or one of the other arms of `SegCutEnd`, word for word:
 `none`, `serial`, `inside`, `final`, `startup`. -/
-inductive SegJoinEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat)
+inductive SegJoinEndOf [Host] (Et Ep : MachineState → Prop) {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : Input) (st : MachineState) : Prop
   | kept {m : MachineData} {c : SegRun.Top.Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n Sc : Nat} (at_ : FirstLaunch b tb off S k ks ke Hm x m c s st)
       (pool : 2 ≤ c.threads → ¬ PoolUninit m.dmem) (room : b.rt.budget + 6128 ≤ Sc) (join : WarmJoin ClaimStop off Sc c s t yp p n st)
   | planned {m : MachineData} {c : SegRun.Top.Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n Sc : Nat} (at_ : FirstLaunch b tb off S k ks ke Hm x m c s st)
       (two : 2 ≤ c.threads) (pool : PoolUninit m.dmem) (room : b.rt.budget + 6128 ≤ Sc) (join : WarmJoin ClaimStop off Sc c s t yp p n st)
   | cold {m : MachineData} {c : SegRun.Top.Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat} (at_ : FirstLaunch b tb off S k ks ke Hm x m c s st)
-      (join : ColdJoin ClaimStop (PoolStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩) off c s t yp p n st)
+      (join : ColdJoin ClaimStop (PoolStopOf Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩) off c s t yp p n st)
   | none {program : ProverAsm.Model.Shim.Program} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData} {bl : List HeapBlock} {m : MachineData}
       {c : SegRun.Top.Ctx} (call : OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl true m) (at_ : RunCall b.rt tb off S ks x program m c)
       (runs : Runs Host.exe ⟨c.m0, Host.addrOf c.k⟩ st)
@@ -92,11 +96,16 @@ inductive SegJoinEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace 
   | inside {program : ProverAsm.Model.Shim.Program} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData} {bl : List HeapBlock} {seg : Bool}
       {m : MachineData} (call : OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl seg m)
       (early : RunsBy Host.exe (PastSeed b tb off S k ks ke x program σ0 seg m) ⟨m, Kraken.label! executeOnceLabel⟩ st)
-      (stop : AllocAbort st ∨ PoolUninit b.m0.dmem ∧ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st)
+      (stop : AllocAbort st ∨ PoolUninit b.m0.dmem ∧ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st)
   | final (end_ : ReturnK C₀ b tb x st)
       (early : RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) Hm x) ⟨b.m0, Host.addrOf b.k⟩ st)
   | startup (stop : AllocAbort st)
       (early : RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) Hm x) ⟨b.m0, Host.addrOf b.k⟩ st)
+
+/-- **`SegJoinEndOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+abbrev SegJoinEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat)
+    (Hm : DataMem → BitVec 64 → Prop) (x : Input) (st : MachineState) : Prop :=
+  SegJoinEndOf AtStop AtStop C₀ b tb off S k ks ke Hm x st
 
 end
 
@@ -110,13 +119,51 @@ theorem claimStop_of [Kraken.Labels] {st : MachineState} (h : JoinStop st) : Cla
     · exact .alloc (allocFailure_abort h fun hpc hr ↦ h0 ⟨hpc, hr⟩)
   · exact .unwind h
 
-/-- **`POOL`'s setup with its stops inside the run from `s0`.** -/
-theorem poolInit_tied [Host] {rt : Runtime} {tb : BitVec 64} {off Si : Nat} {s0 : MachineState} (hdk : DfKept) (h : PoolInitSpec rt Si tb off) :
-    PoolInitIn (fun st ↦ PoolStopIn rt tb off s0 st ∨ ¬ Runs Host.exe s0 st) rt Si tb off :=
-  fun σ T ↦ callOrStop_tied (PoolInitIn.of_spec hdk h σ T) fun _ h1 ↦ ⟨Si, h, σ, T, h1⟩
+/-- **`POOL`'s setup with its ends inside the run from `s0`.** -/
+theorem poolInit_tied [Host] {Et Ep : MachineState → Prop} {rt : Runtime} {tb : BitVec 64} {off Si : Nat} {s0 : MachineState} (hN : SetupsEnd Et Ep rt tb off) (hdk : DfKept)
+    (hS : rt.budget ≤ Si) (h : PoolInitSpec rt Si tb off) : PoolInitIn (fun st ↦ PoolStopOf Ep rt tb off s0 st ∨ ¬ Runs Host.exe s0 st) rt Si tb off :=
+  fun σ T ↦ callOrStop_tied (hN.pool hS h (.of_spec hdk h) σ T) fun _ h1 ↦ ⟨Si, hS, h, σ, T, h1⟩
 
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw S Sc cd k ks ke : Nat}
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog}
+
+/-- **`prove_to_segjoin`, where the two setups end in `Et` and `Ep` only** (`hN`). -/
+theorem prove_to_segjoin_ends {Et Ep : MachineState → Prop} (hN : SetupsEnd Et Ep b.rt tb off)
+    -- The placed code.
+    (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
+    -- The linked file, and the executor's read-only objects at the entry.
+    (L : BuildRunLink) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
+    -- The library and the stacks. `hge`: `DBG_PROF` is not set.
+    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    -- The state at the call, with the input. `hMx`: the memory of an earlier call.
+    (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    -- The contract of `start`.
+    (hstart : StartSpecAlloc shimRepr b.rt b.S (InRegions (startWrites tb)) tb)
+    -- The statement's executor halts.
+    (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
+    Eventually (step1 Host.exe) (SegJoinEndOf Et Ep C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ := by
+  refine (prove_to_segcuts_ends hN (C₀ := C₀) hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex).mono fun st h ↦ ?_
+  cases h with
+  | @cuts program bl0 σ0 m0 bl m c s t yp p n A C hr hs first h =>
+    obtain ⟨Sc', L1, F⟩ := C.libs
+    have hr' : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st := ((A.runs.trans A.reach).trans C.runs).trans hr
+    have at_ : FirstLaunch b tb off S k ks ke (callMem tb M _) x m c s st := ⟨⟨program, bl0, σ0, m0, bl, A, C, first⟩, hr, hs⟩
+    have room : b.rt.budget + 6128 ≤ Sc' := C.rt ▸ F.claimRoom
+    rcases joins_of_launch (Setup := fun st ↦ PoolStopOf Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) L1 F hs (fun Si hS h ↦ by
+        rw [C.rt] at hS
+        rw [C.rt, C.tls] at h ⊢
+        exact poolInit_tied hN B.df hS h) h.1 with h | h
+    · by_cases hu : 2 ≤ c.threads ∧ PoolUninit m.dmem
+      · exact .planned at_ hu.1 hu.2 room (h.mono fun _ ↦ claimStop_of)
+      · exact .kept at_ (fun h2 hx ↦ hu ⟨h2, hx⟩) room (h.mono fun _ ↦ claimStop_of)
+    · exact .cold at_ (h.tied (fun _ ↦ claimStop_of) hr')
+  | none A C hr first h => exact .none A C hr first h
+  | serial A first h => exact .serial A first h
+  | inside A early h => exact .inside A early h
+  | final h early => exact .final h early
+  | startup h early => exact .startup h early
 
 /-- **From `leanvm_prover_prove`'s entry to the completed events of the first dispatch**: one of the ends of `SegJoinEnd`. The premises are those of `prove_to_seed_own`. -/
 theorem prove_to_segjoin
@@ -134,31 +181,14 @@ theorem prove_to_segjoin
     (hstart : StartSpecAlloc shimRepr b.rt b.S (InRegions (startWrites tb)) tb)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    Eventually (step1 Host.exe) (SegJoinEnd C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ := by
-  refine (prove_to_segcuts (C₀ := C₀) hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex).mono fun st h ↦ ?_
-  cases h with
-  | @cuts program bl0 σ0 m0 bl m c s t yp p n A C hr hs first h =>
-    obtain ⟨Sc', L1, F⟩ := C.libs
-    have hr' : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st := ((A.runs.trans A.reach).trans C.runs).trans hr
-    have at_ : FirstLaunch b tb off S k ks ke (callMem tb M _) x m c s st := ⟨⟨program, bl0, σ0, m0, bl, A, C, first⟩, hr, hs⟩
-    have room : b.rt.budget + 6128 ≤ Sc' := C.rt ▸ F.claimRoom
-    rcases joins_of_launch (Setup := fun st ↦ PoolStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) L1 F hs (fun Si h ↦ by
-        rw [C.rt, C.tls] at h ⊢
-        exact poolInit_tied B.df h) h.1 with h | h
-    · by_cases hu : 2 ≤ c.threads ∧ PoolUninit m.dmem
-      · exact .planned at_ hu.1 hu.2 room (h.mono fun _ ↦ claimStop_of)
-      · exact .kept at_ (fun h2 hx ↦ hu ⟨h2, hx⟩) room (h.mono fun _ ↦ claimStop_of)
-    · exact .cold at_ (h.tied (fun _ ↦ claimStop_of) hr')
-  | none A C hr first h => exact .none A C hr first h
-  | serial A first h => exact .serial A first h
-  | inside A early h => exact .inside A early h
-  | final h early => exact .final h early
-  | startup h early => exact .startup h early
+    Eventually (step1 Host.exe) (SegJoinEnd C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=
+  prove_to_segjoin_ends .wide hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex
 
 end
 
 #guard_axioms claimStop_of
 #guard_axioms poolInit_tied
+#guard_axioms prove_to_segjoin_ends
 #guard_axioms prove_to_segjoin
 
 end ProverX64V3Clmul.Execute.ExecOnce

@@ -222,7 +222,7 @@ theorem seed_blocks {wb : List Region} {Sl Sw Sc k ks ke : Nat} {seg : Bool} {St
   have lone := ProverX64V3Clmul.Execute.loneLib_of_contracts hRC hdk
   have hl := loaded.image
   have hroom : (rt.withBudget Sl).budget + onceCallRoom ≤ S + segRunFrame := by omega
-  have roomS : Sl + 8 ≤ S + segRunFrame := by omega
+  have roomS : Sl ≤ Sl ∧ Sl + 8 ≤ S + segRunFrame := by omega
   have roomD : Sc + SegRun.workerFrame + drainFrame ≤ S + segRunFrame := by omega
   obtain ⟨hI, hX⟩ := call_image hs hl h
   have h : ExecuteOncePre (onceVocab tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 m.dmem).whole (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 shimRepr

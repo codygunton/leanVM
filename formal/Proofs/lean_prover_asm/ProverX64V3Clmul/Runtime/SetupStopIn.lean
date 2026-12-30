@@ -12,7 +12,9 @@ Here the stop is one of the run from a given state `s0`:
 
 - `RunsBy R a b`, `Runs a b`: a run from `a` to `b`, each state before `b` able to step, and none of them in `R`;
 - `StopsIn`: a stop inside a call that the run from `s0` makes: the call's precondition holds, and it has not returned with its postcondition;
-- `SetupStopIn`, `ColdStopIn`: `SetupStop` and `ColdStop` so (`SetupStopIn.setupStop`, `ColdStopIn.coldStop`).
+- `SetupStopOf Et Ep`: a stop in `Et` inside `TOPOLOGY`'s setup, or in `Ep` inside `POOL`'s. `SetupStopIn`: the case of any stop entry, which the trusted contracts allow;
+- `SetupStopIn`, `ColdStopIn`: `SetupStop` and `ColdStop` so (`SetupStopOf.setupStop`, `ColdStopIn.coldStop`);
+- `SetupsEnd Et Ep`: where the trusted contracts hold, the two setups stop in `Et` and in `Ep` only. For `AtStop` it is free (`SetupsEnd.wide`); for smaller sets it is a premise.
 
 A walk is for any stop set `Stp` that takes the setups' stops (`SetupStops`), as `ColdStop` does (`setupStops_cold`). For the run from `s0` take the stops wanted, or a
 state that this run does not reach (`setupStops_tied`): then no walk carries `s0`, and at the end the second part is gone (`eventually_tied`).
@@ -24,6 +26,7 @@ namespace ProverX64V3Clmul.DispKit
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 
 @[expose] public section
 
@@ -42,16 +45,29 @@ def Returned (Q : MachineData → MachineData → Prop) (m : MachineData) (st : 
 section
 variable [Host]
 
-/-- **A stop inside a call that the run from `s0` makes**: at the entry `e` the precondition `P` holds, and up to the stop the call has not returned. -/
-def StopsIn (e : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) (s0 st : MachineState) : Prop :=
-  AtStop st ∧ ∃ m, P m ∧ Runs Host.exe s0 ⟨m, e⟩ ∧ RunsBy Host.exe (Returned Q m) ⟨m, e⟩ st
+/-- **An end in `E` inside a call that the run from `s0` makes**: at the entry `e` the precondition `P` holds, and up to the end the call has not returned. -/
+def EndsIn (E : MachineState → Prop) (e : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) (s0 st : MachineState) : Prop :=
+  E st ∧ ∃ m, P m ∧ Runs Host.exe s0 ⟨m, e⟩ ∧ RunsBy Host.exe (Returned Q m) ⟨m, e⟩ st
 
-/-- **A stop inside a setup that the run from `s0` calls**: `TOPOLOGY`'s or `POOL`'s, with its trusted contract at a stack `S`. -/
-def SetupStopIn (rt : Runtime) (tb : BitVec 64) (off : Nat) (s0 st : MachineState) : Prop :=
-  (∃ S, TopologyInitSpec rt S tb ∧ ∃ σ, StopsIn (Kraken.label! topologyInitLabel) (TopoInitPre rt S (fun σ _ ↦ σ.tls 0 = tb) σ)
+/-- **A stop inside a call that the run from `s0` makes.** -/
+abbrev StopsIn (e : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) (s0 st : MachineState) : Prop := EndsIn AtStop e P Q s0 st
+
+/-- **An end inside a setup that the run from `s0` calls**: `st` itself is in `Et` for `TOPOLOGY`'s, in `Ep` for `POOL`'s. The setup has its trusted contract at a stack `S`, at least
+the library's `rt.budget`, and the entry has all that the contract asks. -/
+def SetupStopOf (Et Ep : MachineState → Prop) (rt : Runtime) (tb : BitVec 64) (off : Nat) (s0 st : MachineState) : Prop :=
+  (∃ S, rt.budget ≤ S ∧ TopologyInitSpec rt S tb ∧ ∃ σ, EndsIn Et (Kraken.label! topologyInitLabel) (TopoInitPre rt S (fun σ m ↦ TopoSetupIn S σ tb m) σ)
     (fun m m' ↦ (∃ σ' T, TopoInitPost rt S (InStatics (topoStatics tb)) σ m m' σ' T) ∧ m'.df = false) s0 st) ∨
-  ∃ S, PoolInitSpec rt S tb off ∧ ∃ σ T, StopsIn (Kraken.label! poolInitLabel) (PoolInitPre rt S σ T tb off)
+  ∃ S, rt.budget ≤ S ∧ PoolInitSpec rt S tb off ∧ ∃ σ T, EndsIn Ep (Kraken.label! poolInitLabel) (PoolInitPre rt S σ T tb off)
     (fun m m' ↦ (∃ σ' p wp, PoolInitPost rt S off σ T m m' σ' p wp) ∧ m'.df = false) s0 st
+
+/-- **A stop inside a setup that the run from `s0` calls**, at any stop entry. -/
+abbrev SetupStopIn (rt : Runtime) (tb : BitVec 64) (off : Nat) (s0 st : MachineState) : Prop := SetupStopOf AtStop AtStop rt tb off s0 st
+
+/-- **The two setups stop in `Et` and in `Ep` only**, at each stack of at least `rt.budget` where they have their trusted contracts, whose stops are any (`AtStop`). -/
+structure SetupsEnd (Et Ep : MachineState → Prop) (rt : Runtime) (tb : BitVec 64) (off : Nat) : Prop where
+  topo : ∀ {S : Nat} {Rd : RtState → MachineData → Prop}, rt.budget ≤ S → (∀ σ m, TopoInitPre rt S Rd σ m → TopoSetupIn S σ tb m) → TopologyInitSpec rt S tb →
+    TopoInitIn AtStop rt S Rd (InStatics (topoStatics tb)) → TopoInitIn Et rt S Rd (InStatics (topoStatics tb))
+  pool : ∀ {S : Nat}, rt.budget ≤ S → PoolInitSpec rt S tb off → PoolInitIn AtStop rt S tb off → PoolInitIn Ep rt S tb off
 
 /-- **The ends of the run from `s0` in a process with no pool** that are no return: an allocation failure that this run reaches, or a stop inside a setup that it calls. -/
 def ColdStopIn (rt : Runtime) (tb : BitVec 64) (off : Nat) (s0 st : MachineState) : Prop :=
@@ -61,9 +77,9 @@ def ColdStopIn (rt : Runtime) (tb : BitVec 64) (off : Nat) (s0 st : MachineState
 stops `AtStop` holds with the stops `Stp`. `alloc`: and the failed allocations of the walk that calls them, no capacity overflow among them. -/
 structure SetupStops (Stp : MachineState → Prop) (rt : Runtime) (tb : BitVec 64) (off : Nat) : Prop where
   alloc : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Stp st
-  topo : ∀ {S : Nat} {Rd : RtState → MachineData → Prop}, (∀ σ m, Rd σ m → σ.tls 0 = tb) → TopologyInitSpec rt S tb →
+  topo : ∀ {S : Nat} {Rd : RtState → MachineData → Prop}, rt.budget ≤ S → (∀ σ m, TopoInitPre rt S Rd σ m → TopoSetupIn S σ tb m) → TopologyInitSpec rt S tb →
     TopoInitIn AtStop rt S Rd (InStatics (topoStatics tb)) → TopoInitIn Stp rt S Rd (InStatics (topoStatics tb))
-  pool : ∀ {S : Nat}, PoolInitSpec rt S tb off → PoolInitIn AtStop rt S tb off → PoolInitIn Stp rt S tb off
+  pool : ∀ {S : Nat}, rt.budget ≤ S → PoolInitSpec rt S tb off → PoolInitIn AtStop rt S tb off → PoolInitIn Stp rt S tb off
 
 end
 
@@ -107,9 +123,16 @@ theorem eventually_tied {G : MachineState → Prop} (h : Eventually (step1 exe) 
 section
 variable [Host] {rt : Runtime} {tb : BitVec 64} {off : Nat} {s0 st : MachineState} {G : MachineState → Prop}
 
+/-- **The end itself is in one of the two sets.** -/
+theorem SetupStopOf.ends {Et Ep : MachineState → Prop} (h : SetupStopOf Et Ep rt tb off s0 st) : Et st ∨ Ep st :=
+  h.imp (fun ⟨_, _, _, _, h⟩ ↦ h.1) fun ⟨_, _, _, _, _, h⟩ ↦ h.1
+
+/-- **Any stop entry**: the trusted contracts say it. -/
+theorem SetupsEnd.wide : SetupsEnd AtStop AtStop rt tb off := ⟨fun _ _ _ h ↦ h, fun _ _ h ↦ h⟩
+
 /-- The tied stop is a `SetupStop`. -/
-theorem SetupStopIn.setupStop (h : SetupStopIn rt tb off s0 st) : SetupStop st := by
-  rcases h with ⟨_, -, _, h, m, -, -, hr⟩ | ⟨_, -, _, _, h, m, -, -, hr⟩
+theorem SetupStopOf.setupStop (h : SetupStopOf AtStop AtStop rt tb off s0 st) : SetupStop st := by
+  rcases h with ⟨_, -, -, _, h, m, -, -, hr⟩ | ⟨_, -, -, _, _, h, m, -, -, hr⟩
   · exact ⟨h, _, by simp, m, hr.runTo⟩
   · exact ⟨h, _, by simp, m, hr.runTo⟩
 
@@ -119,28 +142,32 @@ theorem ColdStopIn.coldStop (h : ColdStopIn rt tb off s0 st) : ColdStop st := h.
 /-- `ColdStop` takes the setups' stops. -/
 theorem setupStops_cold {Stp : MachineState → Prop} (h : ∀ st, ColdStop st → Stp st) : SetupStops Stp rt tb off where
   alloc st ha := h st (.inl ha.1)
-  topo _ _ hc σ m hm := (callOrStop_cold (by simp) (hc σ) m hm).mono fun _ h' ↦ h'.imp_right (h _)
-  pool _ hc σ T m hm := (callOrStop_cold (by simp) (hc σ T) m hm).mono fun _ h' ↦ h'.imp_right (h _)
+  topo _ _ _ hc σ m hm := (callOrStop_cold (by simp) (hc σ) m hm).mono fun _ h' ↦ h'.imp_right (h _)
+  pool _ _ hc σ T m hm := (callOrStop_cold (by simp) (hc σ T) m hm).mono fun _ h' ↦ h'.imp_right (h _)
 
 /-- **`POOL`'s setup, its stops in `Stp`**, from the trusted `PoolInitSpec`. -/
-theorem SetupStops.poolIn {Stp : MachineState → Prop} {S : Nat} (h : SetupStops Stp rt tb off) (hdk : DfKept) (hp : PoolInitSpec rt S tb off) :
-    PoolInitIn Stp rt S tb off := h.pool hp (.of_spec hdk hp)
+theorem SetupStops.poolIn {Stp : MachineState → Prop} {S : Nat} (h : SetupStops Stp rt tb off) (hS : rt.budget ≤ S) (hdk : DfKept)
+    (hp : PoolInitSpec rt S tb off) : PoolInitIn Stp rt S tb off := h.pool hS hp (.of_spec hdk hp)
 
-/-- A call's contract with its stops inside the run from `s0`, or at a state that this run does not reach. -/
-theorem callOrStop_tied {e : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} (h : CallOrStop AtStop e P Q)
-    (hG : ∀ st, StopsIn e P Q s0 st → G st) : CallOrStop (fun st ↦ G st ∨ ¬ Runs Host.exe s0 st) e P Q := fun m hm ↦ by
+/-- A call's contract with its ends inside the run from `s0`, or at a state that this run does not reach. -/
+theorem callOrStop_tied {E : MachineState → Prop} {e : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} (h : CallOrStop E e P Q)
+    (hG : ∀ st, EndsIn E e P Q s0 st → G st) : CallOrStop (fun st ↦ G st ∨ ¬ Runs Host.exe s0 st) e P Q := fun m hm ↦ by
   by_cases hr : Runs Host.exe s0 ⟨m, e⟩
   · exact (eventually_runsBy (R := Returned Q m) (fun _ h' ↦ .inl h') (h m hm)).mono fun st h1 ↦ h1.1.imp_right fun hs ↦
       .inl (hG st ⟨hs, m, hm, hr, h1.2⟩)
   · exact .done _ (.inr (.inr hr))
 
-/-- **The failed allocations and the setups' stops inside the run from `s0`**, or a state that this run does not reach. -/
-theorem setupStops_abort (ha : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Runs Host.exe s0 st → G st) (h : ∀ st, SetupStopIn rt tb off s0 st → G st) :
+/-- **The failed allocations and the setups' ends inside the run from `s0`**, or a state that this run does not reach, for the ends `Et` and `Ep` of the two setups. -/
+theorem setupStops_ends {Et Ep : MachineState → Prop} (hN : SetupsEnd Et Ep rt tb off) (ha : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Runs Host.exe s0 st → G st) (h : ∀ st, SetupStopOf Et Ep rt tb off s0 st → G st) :
     SetupStops (fun st ↦ G st ∨ ¬ Runs Host.exe s0 st) rt tb off where
   alloc st h1 := (Classical.em (Runs Host.exe s0 st)).imp_left (ha st h1)
-  topo hRd hs hc σ := callOrStop_tied (hc σ) fun st ⟨h1, m, ⟨p1, p2, p3, p4, p5, p6, p7, p8⟩, h2⟩ ↦
-    h st (.inl ⟨_, hs, σ, h1, m, ⟨p1, p2, p3, p4, p5, p6, p7, hRd σ m p8⟩, h2⟩)
-  pool hs hc σ T := callOrStop_tied (hc σ T) fun st h1 ↦ h st (.inr ⟨_, hs, σ, T, h1⟩)
+  topo hS hRd hs hc σ := callOrStop_tied (hN.topo hS hRd hs hc σ) fun st ⟨h1, m, hm, h2⟩ ↦
+    h st (.inl ⟨_, hS, hs, σ, h1, m, ⟨hm.1, hm.2.1, hm.2.2.1, hm.2.2.2.1, hm.2.2.2.2.1, hm.2.2.2.2.2.1, hm.2.2.2.2.2.2.1, hRd σ m hm⟩, h2⟩)
+  pool hS hs hc σ T := callOrStop_tied (hN.pool hS hs hc σ T) fun st h1 ↦ h st (.inr ⟨_, hS, hs, σ, T, h1⟩)
+
+/-- **The failed allocations and the setups' stops inside the run from `s0`**, or a state that this run does not reach. -/
+theorem setupStops_abort (ha : ∀ st, AllocAbort st → Runs Host.exe s0 st → G st) (h : ∀ st, SetupStopIn rt tb off s0 st → G st) :
+    SetupStops (fun st ↦ G st ∨ ¬ Runs Host.exe s0 st) rt tb off := setupStops_ends .wide ha h
 
 /-- **The setups' stops inside the run from `s0`**, or a state that this run does not reach. -/
 theorem setupStops_tied (h : ∀ st, ColdStopIn rt tb off s0 st → G st) : SetupStops (fun st ↦ G st ∨ ¬ Runs Host.exe s0 st) rt tb off :=
@@ -153,6 +180,7 @@ end
 #guard_axioms eventually_tied
 #guard_axioms ColdStopIn.coldStop
 #guard_axioms setupStops_cold
+#guard_axioms setupStops_ends
 #guard_axioms setupStops_abort
 #guard_axioms setupStops_tied
 

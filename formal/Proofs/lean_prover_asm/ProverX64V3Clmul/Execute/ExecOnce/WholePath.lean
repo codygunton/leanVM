@@ -79,9 +79,9 @@ theorem fillsOn_noStop {Call : Nat → MachineState → Prop} {Done : Nat → Ma
 
 variable [Host] {st : MachineState} {b : ProverX64V3Clmul.Shim.Ctx} {tb cell : BitVec 64} {off cd S k ks ke : Nat}
 
-theorem WayStop.atStop (h : WayStop b tb off st) : AtStop st := h.elim (joinStop_ok.1 st) (·.setupStop.1)
+theorem WayStopOf.atStop (h : WayStop b tb off st) : AtStop st := h.elim (joinStop_ok.1 st) (·.setupStop.1)
 
-theorem RunOnceStop.atStop {σ0 : RtState} {m0 : MachineData} (h : RunOnceStop b tb off S σ0 m0 st) : AtStop st :=
+theorem RunOnceStopOf.atStop {σ0 : RtState} {m0 : MachineData} (h : RunOnceStop b tb off S σ0 m0 st) : AtStop st :=
   h.elim (fun h ↦ atStop_of_atAllocFailure h.1) fun h ↦ h.elim (·.setupStop.1) fun h ↦ joinStop_ok.1 st h.1
 
 theorem allocationStop_atStop (h : AllocationStop st) : AtStop st := atStop_of_atAllocFailure h.1
@@ -121,7 +121,7 @@ theorem executionOn_whole {Block : Type} {Bs : HeapBlock → Prop} {cold : Optio
   · exact .inr ⟨d, m1, w, j, e, f, σ1, M, a, hf, h69, hE, w1, j1, e1, e2, h, .inr ⟨hu, n, h2, hT, fillsOn_noStop (fun q hq h ↦ hn q hq (coldEndStop_atStop h)) hF⟩⟩
 
 /-- **From a state in the call of `execute_once` at `m`, with no early end**: its return `r`, then `prove_execution`'s entry `q` with the published run, then `ExecutionWhole`. -/
-theorem BackOn.whole {Block : Type} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input} {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} {program : ProverAsm.Model.Shim.Program}
+theorem BackOnOf.whole {Block : Type} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input} {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} {program : ProverAsm.Model.Shim.Program}
     {y : WalkState GPow} {es : List Emit} {bl0 : List HeapBlock} {σ0 : RtState} {m0 m : MachineData} (h : BackOn Block b tb off cd S Hm x Rp program y es bl0 σ0 m0 m L D) (hn : NoStop L) :
     ∃ r q, D ++ [r] ++ [q] <+ L ∧ r.pc = retOf m ∧ rspOf r.data = rspOf m + 8#64 ∧
       ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) b.rt (S + segRunFrame + frameSize) σ0 (Hm m0.dmem) program true m r.data ∧
@@ -136,7 +136,7 @@ theorem BackOn.whole {Block : Type} {Hm : DataMem → BitVec 64 → Prop} {x : P
 
 /-- **From `cpu::prove`'s call, with no early end**: the call of `execute_once` at `m`, the seed's call `c` of `segments::run`, its launch and join (or its epilogue, with no launch named), and from the last
 of these `BackOn.whole`. `J`: the join, if the path names a launch. -/
-theorem WayOn.whole {Block : Type} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input} {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} {program : ProverAsm.Model.Shim.Program}
+theorem WayOnOf.whole {Block : Type} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input} {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} {program : ProverAsm.Model.Shim.Program}
     {y : WalkState GPow} {es : List Emit} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData} (h : WayOn Block b tb off cd S k ks ke Hm x Rp program y es bl0 σ0 m0 L D) (hn : NoStop L) :
     ∃ (m : MachineData) (c : SegRun.Top.Ctx) (u : MachineState) (J : List MachineState), RunCall b.rt tb off S ks x program m c ∧
       ((AtRet c u ∧ J = []) ∨ ∃ s t yp p n j c', AtLaunch c s t yp p n u ∧ GoesOn c off c' ∧ JoinedCut c' s t yp p n j ∧ J = [j]) ∧
