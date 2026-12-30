@@ -44,6 +44,8 @@ public import ProverX64V3Clmul.Pool.FillEq.Head
 public import ProverX64V3Clmul.Pool.GPowers.Trampoline
 public import ProverX64V3Clmul.Pool.Fixups.Claim
 public import ProverAsm.Runtime.ClaimIn
+public import ProverAsm.Layout.X64.Build.S2BScanA
+public import ProverAsm.Layout.X64.Build.D2.Site
 
 /-!
 # The bytecode counters (S5 and D5), 2382 to 2581 (x86-64): the facts
@@ -51,6 +53,7 @@ public import ProverAsm.Runtime.ClaimIn
 - `C5`: what holds at 2382 and stays: the model, the runtime, the buffers there (`dS`). `I5 m`: a later memory, with
   the first `m` slots of the window written.
 - `I5.move`: across writes of the frame, of `IN_TASK` and of a slot.
+- `mem_placed`: a column with a window is one of the layout's placements.
 -/
 
 namespace ProverAsm.Layout.X64.Build.Back
@@ -117,6 +120,20 @@ end
 public section
 
 /-! ## The window's length -/
+
+theorem mem_placed {pl : List (Option Placement)} {c : Nat} {q : Placement} (h : (c, q) ∈ placedOrder pl) :
+    pl.getD c none = some q := by
+  unfold placedOrder at h
+  rw [List.mem_mergeSort, List.mem_filterMap] at h
+  obtain ⟨⟨p, i⟩, h1, h2⟩ := h
+  obtain ⟨-, h3, h4⟩ := List.mem_zipIdx h1
+  cases p with
+  | none => cases h2
+  | some p =>
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h2)
+    simp only [Nat.sub_zero, Nat.zero_add] at h3 h4
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h3, ← h4]
+    rfl
 
 section
 variable [Host] {Q : BitVec 64 × BitVec 64} {rt₀ rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb
