@@ -9,7 +9,7 @@ import ProverAsm.Heavy
 # From `prove_execution`'s entry to the window and the end of its build
 
 - `entry_at118`: each state at 118 that the real run reaches has the build's start (`Entry`, `BuildRest`, `TABLES` built);
-- `from_entry`: from the entry through 118 to the cuts of the build, or to an error before it (`FrontErr`), or to a stop (`FromEntry`);
+- `from_entry`: from the entry through 69 and 118 to the cuts of the build, or to an error before it (`FrontErr`), or to a stop (`FromEntry`). `from_entry_causes` ends in `FromEntryOf`. There each state `d` at 69 that an end names is one that a possible run from the entry comes to, and from `d` one comes to the build's start, to the error exit or to the stop;
 - **`prove_execution_packets`**: the same at the call in Prove, from the caller's `ProveLibrary`, `BuildRunLink`, `AtProve` and `AtExecution`.
 
 **The caller owes**: these four; that the input is valid; that `execute_with` gives a run of the input's own program (`RunsProg`); that `TABLES` is built at the call; and in `AtProve`, the image
@@ -27,8 +27,8 @@ open ProverAsm.Statement.Commit (off)
 open ProverAsm.Contract.Prove.PlacedCode (RunCode)
 open ProverAsm.Model.End (HeapBlock)
 open ProverAsm.Model.End.Repr (shimRepr)
-open ProverX64V3Clmul.Shim.ProveExec (hF At69 LayoutPre headRepr_run)
-open ProverX64V3Clmul.DispKit (Runs)
+open ProverX64V3Clmul.Shim.ProveExec (hF At69 LayoutPre headRepr_run prove_head)
+open ProverX64V3Clmul.DispKit (Runs eventually_runsBy)
 open NativeRustc.ElfWitness (Sizes FlatSec)
 
 public section
@@ -248,6 +248,48 @@ theorem entry_at118
         obtain ⟨r, hr, hq⟩ := hq
         exact ⟨r, by simpa [Scratches.regions, coldScratch] using hr, hq⟩ }
 
+/-- **The error exit at 112 from the state `d` at 69**: the stack of the layout that `layout_of` made from `d` is too large. It is the second case of `FrontErr`, for this `d`. -/
+structure ErrAt112 (H : HoldSet) (rt : Runtime) (S k : Nat) (σ : RtState) (mx d : MachineData) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + 112)
+  at69 : At69 mx d
+  err : LayoutOfFragHeldErr H rt (S + 8) σ d st.data
+
+theorem ErrAt112.front {Block : Type} {H : HoldSet} {C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block)} {rt : Runtime} {S k : Nat} {σ : RtState}
+    {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks}
+    {ebl kbl : List HeapBlock} {ρ : Nat} {mx d : MachineData} {st : MachineState} (h : ErrAt112 H rt S k σ mx d st) : FrontErr H C rt S k σ x program e ks ebl kbl ρ mx st :=
+  .inr ⟨h.pc, d, h.at69, h.err⟩
+
+/-- **`FrontErr` at `st`, in the run from `prove_execution`'s entry `mx`**: where the run `e` has no unconstrained read, the exit is at 112, and a possible run from the entry comes to the
+state `d` at 69 that it speaks of, and from `d` to `st`. It is not said that the run which came to `st` is this one. -/
+structure FrontErrFrom {Block : Type} (H : HoldSet) (C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block)) (rt : Runtime) (S k : Nat) (σ : RtState)
+    (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks)
+    (ebl kbl : List HeapBlock) (ρ : Nat) (mx : MachineData) (st : MachineState) : Prop where
+  err : FrontErr H C rt S k σ x program e ks ebl kbl ρ mx st
+  from69 : e.unconstrainedReads = [] → ∃ d, Runs Host.exe ⟨mx, Host.addrOf k⟩ ⟨d, Host.addrOf (k + 69)⟩ ∧ Runs Host.exe ⟨d, Host.addrOf (k + 69)⟩ st ∧ ErrAt112 H rt S k σ mx d st
+
+/-- **A possible run from `prove_execution`'s entry `mx` comes to `d` at 69, and from `d` to the build's start `m1` at 118.** -/
+structure Through69 (k : Nat) (mx d m1 : MachineData) : Prop where
+  to69 : Runs Host.exe ⟨mx, Host.addrOf k⟩ ⟨d, Host.addrOf (k + 69)⟩
+  from69 : Runs Host.exe ⟨d, Host.addrOf (k + 69)⟩ ⟨m1, Host.addrOf (k + 118)⟩
+
+theorem Through69.runs {k : Nat} {mx d m1 : MachineData} (h : Through69 k mx d m1) : Runs Host.exe ⟨mx, Host.addrOf k⟩ ⟨m1, Host.addrOf (k + 118)⟩ := h.to69.trans h.from69
+
+/-- **`FromEntry` for any causes `Lc` of a stop in `layout_of`.** **Where the run from `prove_execution`'s entry `mx` ends**, for a property `Q` of the build's cuts:
+- `build`: a state with `Q`, for a build's start `m1` at 118 that a possible run from the entry comes to through the state `d` at 69 (`Through69`), with its arguments `a`;
+- `front`: an error before the build (`FrontErrFrom`);
+- `layout`: a stop inside the call of `layout_of` that a possible run makes from a state `d` at 69 (`LayoutStopOf Lc`): that call has not returned. -/
+inductive FromEntryOf (Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnds) {Block : Type} (cold : Option Nat) (C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block)) (rt : Runtime) (S k : Nat) (σ : RtState)
+    (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches) (tlsOff : Nat) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program)
+    (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks) (bl ebl kbl : List HeapBlock) (ρ : Nat)
+    {κ : Nat} (img : MemoryImage κ) (steps : Array Step) (mx : MachineData)
+    (Q : RtState → List (BitVec 64 × Nat) → BuildArgs → MachineData → MachineState → Prop) (st : MachineState) : Prop
+  | build (d m1 : MachineData) (σ1 : RtState) (a : BuildArgs) (runs : Through69 k mx d m1)
+      (at_ : At118At cold rt (warmHold σ tb T pool wp sc mx.dmem) mx (S + 8) σ T pool wp cell tb sc mx d σ1 m1)
+      (entry : Entry rt (S + 8) σ1 tb tlsOff x (reg mx .r8) img steps (bl ++ gPowBlocks m1.dmem) a m1)
+      (cut : Q σ1 (bl ++ gPowBlocks m1.dmem) a m1 st)
+  | front (err : FrontErrFrom (warmHold σ tb T pool wp sc mx.dmem) C rt S k σ x program e ks ebl kbl ρ mx st)
+  | layout (d : MachineData) (runs : Runs Host.exe ⟨mx, Host.addrOf k⟩ ⟨d, Host.addrOf (k + 69)⟩) (h69 : At69 mx d) (stop : LayoutStopOf Lc rt S k d st)
+
 /-- **Where the run from `prove_execution`'s entry `mx` ends**, for a property `Q` of the build's cuts:
 - `build`: a state with `Q`, for the build's start `m1` that this run reached at 118, with its arguments `a`;
 - `front`: an error before the build (`FrontErr`);
@@ -264,8 +306,58 @@ inductive FromEntry {Block : Type} (cold : Option Nat) (C : ProverAsm.Model.Orch
   | front (err : FrontErr (warmHold σ tb T pool wp sc mx.dmem) C rt S k σ x program e ks ebl kbl ρ mx st)
   | layout (d : MachineData) (runs : Runs Host.exe ⟨mx, Host.addrOf k⟩ ⟨d, Host.addrOf (k + 69)⟩) (h69 : At69 mx d) (stop : LayoutStopIn rt S k d st)
 
+/-- `FromEntryOf` gives `FromEntry`. -/
+theorem FromEntryOf.main {Block : Type} {cold : Option Nat} {C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block)} {rt : Runtime} {S k : Nat} {σ : RtState}
+    {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches} {tlsOff : Nat} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program}
+    {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks} {bl ebl kbl : List HeapBlock} {ρ : Nat}
+    {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {mx : MachineData}
+    {Q : RtState → List (BitVec 64 × Nat) → BuildArgs → MachineData → MachineState → Prop} {st : MachineState} (h : FromEntryOf ProverAsm.Contract.Prove.EntryImage.LayoutCause cold C rt S k σ T pool wp cell tb sc tlsOff x program e ks bl ebl kbl ρ img steps mx Q st) :
+    FromEntry cold C rt S k σ T pool wp cell tb sc tlsOff x program e ks bl ebl kbl ρ img steps mx Q st := by
+  cases h with
+  | build d m1 σ1 a runs at_ en cut => exact .build d m1 σ1 a runs.runs at_ en cut
+  | front err => exact .front err.err
+  | layout d runs h69 stop => exact .layout d runs h69 stop
+
 variable {C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block)} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)}
   {sp sq sv : FlatSec Instr ConstExpr} {Q : RtState → List (BitVec 64 × Nat) → BuildArgs → MachineData → MachineState → Prop}
+
+/-- **`from_entry` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
+theorem from_entry_causes {Z H : BitVec 64 → Prop} {σ0 σs : RtState} {m0 ms : MachineData} {n Sf Sl : Nat} {Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnds} (hLc : ProverAsm.Contract.Prove.EntryImage.HasAlloc Lc) (K : RunCode k)
+    (h : SharedEntry (runRepr Block) rt tb cell tlsOff σs ms Z σ0 m0 (S + hF.P + 8) σ H x program bl e ks ebl kbl ρ mx)
+    (himg : CallImage proveImageAll σ0 tb tlsOff n unit R buf cap m0) (hZ : ∀ q, Z q → ¬ InRegions proveImageAll.fixed q)
+    (hu : HoleUnmapped m0.dmem) (ht : ∃ nt < 2 ^ 64, TopologyAt nt mx.dmem) (hb : TablesBuilt mx.dmem) (hc : BuildLink)
+    (hpath : addrOf hrkPathError ≠ 0) (hdk : NativeRustcX64.DfKept) (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
+    (hlo : LayoutCall rt S Sl szs secs sp sq sv)
+    (hstk : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → ¬ scratchRet mx (S + hF.P + 8) q)
+    (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx)
+    (hrun : RunKnownAt x.prog img steps e program ks)
+    (hspan : ∀ g buf cap L inputs, (argsOf e g program ks buf cap L inputs).run.span < 2 ^ 60)
+    (hstack : program.stacked.map ProverAsm.Model.Shim.kOf = (bytecodeWords x.prog).toArray) (hρ : ρ = x.rho)
+    (hQ : ∀ σ1 hold a m1, Entry rt (S + 8) σ1 tb tlsOff x (reg mx .r8) img steps hold a m1 → BuildRest (S + 8) σ1 tb tlsOff a m1 →
+      ProgramPowersAt σ1 m1.dmem → (∀ b ∈ a.taken ++ traceBlocks m1.dmem (off (proveBuildLoc.exec m1) 56), b ∈ ebl ++ kbl) →
+      Eventually (step1 Host.exe) (Q σ1 hold a m1) ⟨m1, Host.addrOf (k + 118)⟩) :
+    ∃ cold T pool wp sc, WarmBaseAt cold σ mx tb tlsOff (S + hF.P + 8) 0 (fun _ ↦ False) 0 0 T pool wp cell sc ∧
+      Eventually (step1 Host.exe) (FromEntryOf Lc cold C rt S k σ T pool wp cell tb sc tlsOff x program e ks bl ebl kbl ρ img steps mx Q)
+        ⟨mx, Host.addrOf k⟩ := by
+  obtain ⟨cold, T, pool, wp, sc, W, hT, hpre, hpl, hG, hP⟩ := pool_shared h himg hZ hu hpath ht
+  have hK := h.coldCaller himg hZ fun r hr q hq ↦ ((image_stack W rfl r hr).2 q hq).2.1
+  obtain ⟨_, hp2⟩ := K.dropTrace
+  refine ⟨cold, T, pool, wp, sc, W, ?_⟩
+  refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (prove_head K.main hp2 hdk hSf hfree C (headRepr_run Block) hpre.1)).bind fun st ⟨hs, hd⟩ ↦ ?_
+  rcases hs with ⟨h0, hpc, hA⟩ | hs
+  swap
+  · exact .done _ (.front ⟨.inl hs, fun h ↦ absurd h hs.1⟩)
+  obtain ⟨d, pc⟩ := st
+  obtain rfl : pc = _ := hpc
+  refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (front_cut_alloc W hT hpre.1.1.1.2.2.1 K.main (headRepr_run Block) hlo hpre hL hM h0 hA
+    (powLens_of hrun hpre.1 hL hA))).bind fun st ⟨hs, hr⟩ ↦ ?_
+  rcases hs with ⟨hpc, σ1, h1⟩ | ⟨hpc, he⟩ | hs
+  · obtain ⟨m1, pc⟩ := st
+    obtain rfl : pc = _ := hpc
+    obtain ⟨a, he, hR, hpow, hfr⟩ := entry_at118 W hP hpl hG hT hb hc hpath hpre hstk hL hM hC hrun hspan h1 hstack hρ hK.late
+    exact (hQ _ _ a m1 he hR hpow hfr).mono fun _ hx ↦ .build d m1 σ1 a ⟨hd, hr⟩ h1 he hx
+  · exact .done _ (.front ⟨.inr ⟨hpc, d, hA, he⟩, fun _ ↦ ⟨d, hd, hr, hpc, hA, he⟩⟩)
+  · exact .done _ (.layout d hd hA (hs.to hLc))
 
 /-- **From `prove_execution`'s entry in `cpu::prove`'s run through 118 to the cuts `Q` of the build.** `hQ`: the build's run from a start at 118 that has `Entry`, `BuildRest` and
 `TABLES` built. The arrival at 118 is `front_run`'s. The other ends of the run are `FrontErr` and the stops of `layout_of` and of the build.
@@ -288,21 +380,9 @@ theorem from_entry {Z H : BitVec 64 → Prop} {σ0 σs : RtState} {m0 ms : Machi
       Eventually (step1 Host.exe) (Q σ1 hold a m1) ⟨m1, Host.addrOf (k + 118)⟩) :
     ∃ cold T pool wp sc, WarmBaseAt cold σ mx tb tlsOff (S + hF.P + 8) 0 (fun _ ↦ False) 0 0 T pool wp cell sc ∧
       Eventually (step1 Host.exe) (FromEntry cold C rt S k σ T pool wp cell tb sc tlsOff x program e ks bl ebl kbl ρ img steps mx Q)
-        ⟨mx, Host.addrOf k⟩ := by
-  obtain ⟨cold, T, pool, wp, sc, W, hT, hpre, hpl, hG, hP⟩ := pool_shared h himg hZ hu hpath ht
-  have hK := h.coldCaller himg hZ fun r hr q hq ↦ ((image_stack W rfl r hr).2 q hq).2.1
-  obtain ⟨_, hp2⟩ := K.dropTrace
-  refine ⟨cold, T, pool, wp, sc, W, ?_⟩
-  refine (untie (G := fun _ ↦ False) (.refl _) ((front_run (C := C) W hT hpre.1.1.1.2.2.1 K.main hp2 hdk hSf hfree (headRepr_run Block)
-    hlo hpre hL hM fun _ hA ↦ powLens_of hrun hpre.1 hL hA).mono fun _ hs ↦ .inr hs)).bind fun st ⟨hs, hr⟩ ↦ ?_
-  rcases hs with hs | ⟨hpc, d, σ1, h1⟩ | hs | ⟨d, hd, h, hs⟩
-  · exact hs.elim
-  · obtain ⟨m1, pc⟩ := st
-    obtain rfl : pc = _ := hpc
-    obtain ⟨a, he, hR, hpow, hfr⟩ := entry_at118 W hP hpl hG hT hb hc hpath hpre hstk hL hM hC hrun hspan h1 hstack hρ hK.late
-    exact (hQ _ _ a m1 he hR hpow hfr).mono fun _ hx ↦ .build d m1 σ1 a hr h1 he hx
-  · exact .done _ (.front hs)
-  · exact .done _ (.layout d hd h hs)
+        ⟨mx, Host.addrOf k⟩ :=
+  let ⟨cold, T, pool, wp, sc, W, h⟩ := from_entry_causes ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause K h himg hZ hu ht hb hc hpath hdk hSf hfree hlo hstk hL hM hC hrun hspan hstack hρ hQ
+  ⟨cold, T, pool, wp, sc, W, h.mono fun _ ↦ FromEntryOf.main⟩
 
 end
 
@@ -367,6 +447,7 @@ end
 
 #guard_axioms entry_at118
 #guard_axioms from_entry
+#guard_axioms from_entry_causes
 #guard_axioms prove_execution_packets
 
 end ProverAsm.Contract.Prove.Handoff

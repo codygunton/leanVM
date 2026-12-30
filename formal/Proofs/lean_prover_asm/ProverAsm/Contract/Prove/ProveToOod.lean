@@ -155,6 +155,40 @@ structure AtProveExecution [Host] {Block : Type} (C : Callees (EntryTypes RunTra
 /-- The stack of the callees of `prove_execution`, below its frame. -/
 abbrev execStack (b : ProverX64V3Clmul.Shim.Ctx) : Nat := b.S - 3968
 
+/-- **`ProveOodEnd` for any causes `Lc` of a stop in `layout_of`.** **The ends of the run** from Prove's entry `b`, with `prove_execution` at `cd`:
+
+- `ood`: the end of `ood_sample`, with the commitment to the witness of this run's build (`OodOf`);
+- `front`: an error of `prove_execution` before its build (`FrontErr`);
+- `stop`: a stop of `prove_execution`, by its stage (`ProveStopOf Lc`);
+- `ran`: `cpu::prove`'s return to Prove, after an error of `execute_with`;
+- `final`: Prove's return with an error of the input, or a failed allocation (`FinalK`). -/
+inductive ProveOodEndOf [Host] (Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnds) {Block : Type} (C : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx)
+    (tb cell : BitVec 64)
+    (off cd : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (st : MachineState) : Prop
+  | ood {σ program bl m σ1 e ks ebl kbl mx cold T pool wp sc}
+      (at_ : AtProveExecution C b tb cell off Hm x σ program bl m σ1 e ks ebl kbl mx cold T pool wp sc)
+      (pc : st.pc = Host.addrOf (cd + 3748))
+      (ood : OodOf cold b.rt (execStack b + 8) σ1 T pool wp cell tb off sc e program ks
+        (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
+        (publicInputDigest x.input) mx st.data)
+  | front {σ program bl m σ1 e ks ebl kbl mx cold T pool wp sc}
+      (at_ : AtProveExecution C b tb cell off Hm x σ program bl m σ1 e ks ebl kbl mx cold T pool wp sc)
+      (err : FrontErr (warmHold σ1 tb T pool wp sc mx.dmem) C b.rt (execStack b) cd σ1 x program e ks ebl kbl x.rho mx
+        st)
+  | stop {σ program bl m σ1 e ks ebl kbl mx cold T pool wp sc}
+      (at_ : AtProveExecution C b tb cell off Hm x σ program bl m σ1 e ks ebl kbl mx cold T pool wp sc)
+      (stop : ProveStopOf Lc b.rt (execStack b) (b.rt.budget + 8) tb off cd (BuiltAt cold b.rt (execStack b + 8) σ1 T pool wp
+        cell tb off sc e program ks
+        (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
+        (publicInputDigest x.input) mx) mx st)
+  | ran {σ program bl m} (at_ : AtProve b tb cell off Hm x σ program bl m) (pc : st.pc = retOf m)
+      (rsp : rspOf st.data = rspOf m + 8#64)
+      (post : ∃ σ' H', CallPost b.rt b.S σ σ' (fun p ↦ InRange (reg m .rdi) 296 p ∨
+          HeldMem σ (Hm m.dmem) p) (fun p ↦ False ∨ HeldMem σ (Hm m.dmem) p) m st.data ∧
+        st.data.df = false ∧
+        (readyVocab tb cell off b.σ₀ b.m0).Sh.At σ' st.data.dmem H')
+  | final (end_ : FinalK C b tb x st)
+
 /-- **The ends of the run** from Prove's entry `b`, with `prove_execution` at `cd`:
 
 - `ood`: the end of `ood_sample`, with the commitment to the witness of this run's build (`OodOf`);
@@ -189,6 +223,18 @@ inductive ProveOodEnd [Host] {Block : Type} (C : Callees (EntryTypes RunTrace Bl
         (readyVocab tb cell off b.σ₀ b.m0).Sh.At σ' st.data.dmem H')
   | final (end_ : FinalK C b tb x st)
 
+/-- `ProveOodEndOf` gives `ProveOodEnd`. -/
+theorem ProveOodEndOf.main [Host] {Block : Type} {C : Callees (EntryTypes RunTrace Block)} {b : ProverX64V3Clmul.Shim.Ctx}
+    {tb cell : BitVec 64}
+    {off cd : Nat} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input} {st : MachineState} (h : ProveOodEndOf ProverAsm.Contract.Prove.EntryImage.LayoutCause C b tb cell off cd Hm x st) :
+    ProveOodEnd C b tb cell off cd Hm x st := by
+  cases h with
+  | ood at_ pc ood => exact .ood at_ pc ood
+  | front at_ err => exact .front at_ err
+  | stop at_ stop => exact .stop at_ stop.main
+  | ran at_ pc rsp post => exact .ran at_ pc rsp post
+  | final end_ => exact .final end_
+
 section
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop}
     {tb cell : BitVec 64} {off Sw So cd : Nat}
@@ -202,14 +248,14 @@ private theorem isa_placed (h : ListPlaced) (i : Nat) {l : String} {F : Program}
   h (l, F) (List.mem_flatten.mpr ⟨ProverAsm.Statement.X64.isaFns, by simp [ProverAsm.Statement.X64.proverDirs],
     List.mem_of_getElem? hi⟩)
 
-/-- **From `prove_execution`'s entry in the call to the end of `ood_sample`.** -/
-theorem prove_execution_ends (K : RunCode cd) (L : ProveLink) (E : LayoutSecs szs secs sp sq sv)
+/-- **`prove_execution_ends` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
+theorem prove_execution_ends_causes {Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnds} (hLc : ProverAsm.Contract.Prove.EntryImage.HasAlloc Lc) (K : RunCode cd) (L : ProveLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibrary b.rt b.S Sw So tb cell off) (X : ProveModel C Rel x) {σ : RtState}
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} (A : AtProve b tb cell off Hm x σ
     program bl m)
     {st : MachineState} (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0
       (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st) (hb : TablesBuilt st.data.dmem) :
-    Eventually (step1 Host.exe) (ProveOodEnd C b tb cell off cd Hm x) st := by
+    Eventually (step1 Host.exe) (ProveOodEndOf Lc C b tb cell off cd Hm x) st := by
   obtain ⟨hpc, σ1, H, e, ks, ebl, kbl, hran, he, hc⟩ := h
   obtain ⟨mx, pc⟩ := st
   obtain rfl : pc = Host.addrOf cd := hpc.trans (K.main.label (j := 0) rfl)
@@ -231,7 +277,7 @@ theorem prove_execution_ends (K : RunCode cd) (L : ProveLink) (E : LayoutSecs sz
   have he' := he
   rw [hS] at he' hL hstk
   have hlib := contracts_up B.contracts.1 (Nat.le_refl _)
-  obtain ⟨cold, T, pool, wp, sc, hW, hrun'⟩ := prove_execution_to_ood_shared (C := C) K he' A.shared.image
+  obtain ⟨cold, T, pool, wp, sc, hW, hrun'⟩ := prove_execution_to_ood_shared_causes hLc (C := C) K he' A.shared.image
       A.shared.writes
     A.shared.hole ht hb L.build L.path B.df (by omega) hlib.2.2.2.2.2.2.2.2.1
     (LayoutCall.of_run K (LayoutLib.of_contracts B.contracts.1 (Nat.le_add_right _ 176)) E (by omega) (by omega) (by
@@ -247,6 +293,52 @@ theorem prove_execution_ends (K : RunCode cd) (L : ProveLink) (E : LayoutSecs sz
   · exact .ood hA hpc h
   · exact .front hA h
   · exact .stop hA h
+
+/-- **From `prove_execution`'s entry in the call to the end of `ood_sample`.** -/
+theorem prove_execution_ends (K : RunCode cd) (L : ProveLink) (E : LayoutSecs szs secs sp sq sv)
+    (B : ProveLibrary b.rt b.S Sw So tb cell off) (X : ProveModel C Rel x) {σ : RtState}
+    {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} (A : AtProve b tb cell off Hm x σ
+    program bl m)
+    {st : MachineState} (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0
+      (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st) (hb : TablesBuilt st.data.dmem) :
+    Eventually (step1 Host.exe) (ProveOodEnd C b tb cell off cd Hm x) st :=
+  (prove_execution_ends_causes ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause K L E B X A h hb).mono fun _ ↦ ProveOodEndOf.main
+
+/-- **`prove_to_ood` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
+theorem prove_to_ood_causes
+    -- The placed code.
+    {Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnds} (hLc : ProverAsm.Contract.Prove.EntryImage.HasAlloc Lc) (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
+    (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    -- The linked file.
+    (L : ProveLink) (E : LayoutSecs szs secs sp sq sv)
+    -- The library.
+    (B : ProveLibrary b.rt b.S Sw So tb cell off)
+    -- The state at the call, with the input.
+    (I : LegalCall b x R tb cell off M t)
+    -- The contracts of `start` and of `execute_once`, and the executor's model.
+    (hstart : StartSpecK shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+    (hone : ∀ σ program bl m, SharedCall shimRepr tb cell off b.σ₀ b.m0 (callMem tb M t m.dmem) b.S σ program bl m →
+      ExecuteOnceShared (readyVocab tb cell off b.σ₀ b.m0) shimRepr Rel (runRepr Block) b.rt So x
+        (fun p ↦ callMine b.S m p ∨ HeldMem σ (callMem tb M t m.dmem) p) σ m)
+    (X : ProveModel C Rel x) :
+    Eventually (step1 Host.exe) (ProveOodEndOf Lc C b tb cell off cd (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ := by
+  have K := runCode hl hm hcd
+  have h1 := B.build
+  have h2 := B.once
+  have hlib := contracts_up B.contracts.1 (show b.rt.budget ≤ b.S - 1024 by omega)
+  have hlib' := contracts_up B.contracts.1 (show b.rt.budget ≤ b.S by omega)
+  have hlib0 := contracts_up B.contracts.1 (Nat.le_refl _)
+  obtain ⟨kd, hkd⟩ := isa_placed hl 31 rfl
+  obtain ⟨kh, hkh⟩ := isa_placed hl 19 rfl
+  have hdrop := ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh B.df
+    hlib0.2.2.2.2.2.2.2.2.1 (by omega)
+  refine (prove_to_execution_run (C := C) (XR := runRepr Block) (Rel := Rel) (So := So) (Sc := b.S - 1024) K I.hyp
+    I.image I.hole I.ready I.safe I.mapped I.cellEq I.inputHole I.apart hp hstart L.path I.keys I.inputMapped I.live
+    hlib'.2.2.2.2.2.2.2.2.1 hdrop X.once hone hlib.1 hlib.2.2.2.2.2.2.2.2.1 (by omega) (by omega)).bind fun st h ↦ ?_
+  rcases h with ⟨σ, program, bl, m, a1, a2, a3, a4, h | ⟨r1, r2, r3⟩⟩ | h
+  · exact prove_execution_ends_causes hLc K L E B X ⟨a1, a2, a3, a4⟩ h.1 h.2
+  · exact .done _ (.ran ⟨a1, a2, a3, a4⟩ r1 r2 r3)
+  · exact .done _ (.final h)
 
 /-- **`leanvm_prover_prove` from its entry to the end of `ood_sample`**, for each legal call. The groups of premises are
 the table's in the module's text; `ProveOodEnd` has the ends. -/
@@ -266,24 +358,8 @@ theorem prove_to_ood
       ExecuteOnceShared (readyVocab tb cell off b.σ₀ b.m0) shimRepr Rel (runRepr Block) b.rt So x
         (fun p ↦ callMine b.S m p ∨ HeldMem σ (callMem tb M t m.dmem) p) σ m)
     (X : ProveModel C Rel x) :
-    Eventually (step1 Host.exe) (ProveOodEnd C b tb cell off cd (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ := by
-  have K := runCode hl hm hcd
-  have h1 := B.build
-  have h2 := B.once
-  have hlib := contracts_up B.contracts.1 (show b.rt.budget ≤ b.S - 1024 by omega)
-  have hlib' := contracts_up B.contracts.1 (show b.rt.budget ≤ b.S by omega)
-  have hlib0 := contracts_up B.contracts.1 (Nat.le_refl _)
-  obtain ⟨kd, hkd⟩ := isa_placed hl 31 rfl
-  obtain ⟨kh, hkh⟩ := isa_placed hl 19 rfl
-  have hdrop := ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh B.df
-    hlib0.2.2.2.2.2.2.2.2.1 (by omega)
-  refine (prove_to_execution_run (C := C) (XR := runRepr Block) (Rel := Rel) (So := So) (Sc := b.S - 1024) K I.hyp
-    I.image I.hole I.ready I.safe I.mapped I.cellEq I.inputHole I.apart hp hstart L.path I.keys I.inputMapped I.live
-    hlib'.2.2.2.2.2.2.2.2.1 hdrop X.once hone hlib.1 hlib.2.2.2.2.2.2.2.2.1 (by omega) (by omega)).bind fun st h ↦ ?_
-  rcases h with ⟨σ, program, bl, m, a1, a2, a3, a4, h | ⟨r1, r2, r3⟩⟩ | h
-  · exact prove_execution_ends K L E B X ⟨a1, a2, a3, a4⟩ h.1 h.2
-  · exact .done _ (.ran ⟨a1, a2, a3, a4⟩ r1 r2 r3)
-  · exact .done _ (.final h)
+    Eventually (step1 Host.exe) (ProveOodEnd C b tb cell off cd (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=
+  (prove_to_ood_causes ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause hl hm hp hcd L E B I hstart hone X).mono fun _ ↦ ProveOodEndOf.main
 
 /-- **The first call in a process is legal.** -/
 theorem legalCall_first (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
@@ -304,6 +380,33 @@ theorem legalCall_first (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.co
   keys := keys_off_first hI
   inputMapped _ hp := hp.2
   live := I.live
+
+/-- **`prove_to_ood_first` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
+theorem prove_to_ood_first_causes
+    -- The placed code.
+    {Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnds} (hLc : ProverAsm.Contract.Prove.EntryImage.HasAlloc Lc) (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
+    (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    -- The linked file.
+    (L : ProveLink) (E : LayoutSecs szs secs sp sq sv)
+    -- The library.
+    (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
+    -- The first state of the process.
+    (hI : LoadedImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0)
+    (hP : ProcessStart b.σ₀ tb off b.m0.dmem)
+    -- The input.
+    (I : ProveInput b x R)
+    -- The contracts of `start` and of `execute_once`, and the executor's model.
+    (hstart : StartSpecK shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+    (hone : ∀ σ program bl m, SharedCall shimRepr tb (tb + addrOf workerIdDtpoffLabel) off b.σ₀ b.m0
+    (callMem tb (OwnThread tb (tb + addrOf workerIdDtpoffLabel) off) none m.dmem) b.S σ program bl m →
+      ExecuteOnceShared (readyVocab tb (tb + addrOf workerIdDtpoffLabel) off b.σ₀ b.m0) shimRepr Rel (runRepr Block)
+          b.rt So x
+        (fun p ↦ callMine b.S m p ∨ HeldMem σ (callMem tb (OwnThread tb (tb + addrOf workerIdDtpoffLabel) off) none
+            m.dmem) p) σ m)
+    (X : ProveModel C Rel x) :
+    Eventually (step1 Host.exe) (ProveOodEndOf Lc C b tb (tb + addrOf workerIdDtpoffLabel) off cd
+        (callMem tb (OwnThread tb (tb + addrOf workerIdDtpoffLabel) off) none) x) ⟨b.m0, Host.addrOf b.k⟩ :=
+  prove_to_ood_causes hLc hl hm hp hcd L E B (legalCall_first hp L.gPow hI hP I) hstart hone X
 
 /-- **The first call of `leanvm_prover_prove` in a process, from its entry to the end of `ood_sample`**
 (`prove_to_ood`). Its state is given by the loaded image and the process's start. -/
@@ -331,15 +434,18 @@ theorem prove_to_ood_first
     (X : ProveModel C Rel x) :
     Eventually (step1 Host.exe) (ProveOodEnd C b tb (tb + addrOf workerIdDtpoffLabel) off cd
         (callMem tb (OwnThread tb (tb + addrOf workerIdDtpoffLabel) off) none) x) ⟨b.m0, Host.addrOf b.k⟩ :=
-  prove_to_ood hl hm hp hcd L E B (legalCall_first hp L.gPow hI hP I) hstart hone X
+  (prove_to_ood_first_causes ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause hl hm hp hcd L E B hI hP I hstart hone X).mono fun _ ↦ ProveOodEndOf.main
 
 end
 
 end
 
 #guard_axioms prove_execution_ends
+#guard_axioms prove_execution_ends_causes
 #guard_axioms prove_to_ood
+#guard_axioms prove_to_ood_causes
 #guard_axioms legalCall_first
 #guard_axioms prove_to_ood_first
+#guard_axioms prove_to_ood_first_causes
 
 end ProverAsm.Contract.Prove.EntryImage

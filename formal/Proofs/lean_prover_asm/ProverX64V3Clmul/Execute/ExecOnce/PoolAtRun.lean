@@ -83,6 +83,16 @@ def PoolThroughBuild [Host] (rt : Runtime) (k : Nat) (σ : RtState) (tb : BitVec
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 2656) ∧ ∃ σ' T p wp sc, sc.tbs 0 = tb ∧ sc.off = off ∧ PoolReady σ' T p wp cell sc st.data.dmem ∧
       PoolPlacement σ' T p wp cell sc st.data.dmem ∧ ProverAsm.Runtime.WordAt st.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 0) ∨ BuildStop rt k tb off m st) ⟨m, Host.addrOf (k + 118)⟩)
 
+/-- **`AtBuildStart` for any causes `Lc` of a stop in `layout_of`.** **The state `st` of a run that was at `prove_execution`'s entry `mx`**: `st` is the build's start `m` at 118. There the
+build's precondition holds (`Entry`: the arguments `a` are in memory, and they are those of the execution with the memory `img` and the steps `steps`), with the pool's state; and from it the six fills and the pool to 2656; or an error
+of the input before the build (`FrontErrFrom`); or a stop inside `layout_of` (`LayoutStopOf Lc`). -/
+def AtBuildStartOf [Host] (Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnds) {Block : Type} (C : Callees (EntryTypes RunTrace Block)) (rt : Runtime) (S k : Nat) (tb : BitVec 64) (off : Nat) (x : ProverAsm.Statement.Input)
+    {κ : Nat} (img : MemoryImage κ) (steps : Array Step) (mx : MachineData) (st : MachineState) : Prop :=
+  (∃ (m : MachineData) (σ : RtState) (hold : List (BitVec 64 × Nat)) (a : BuildArgs), st = ⟨m, Host.addrOf (k + 118)⟩ ∧ Runs Host.exe ⟨mx, Host.addrOf k⟩ st ∧
+    Handoff.Entry rt (S + 8) σ tb off x (reg mx .r8) img steps hold a m ∧ BuildDispatchAt rt (S + 8) σ tb off hold (buildCallers (reg mx .r8) hold a m) m ∧ SixFills rt (S + 8) (rt.budget + 8) k tb off a m ∧ PoolThroughBuild rt k σ tb off a m) ∨
+  (∃ H σ program e ks ebl kbl, FrontErrFrom H C rt S k σ x program e ks ebl kbl x.rho mx st) ∨
+  ∃ d, Runs Host.exe ⟨mx, Host.addrOf k⟩ ⟨d, Host.addrOf (k + 69)⟩ ∧ LayoutStopOf Lc rt S k d st
+
 /-- **The state `st` of a run that was at `prove_execution`'s entry `mx`**: `st` is the build's start `m` at 118. There the
 build's precondition holds (`Entry`: the arguments `a` are in memory, and they are those of the execution with the memory `img` and the steps `steps`), with the pool's state; and from it the six fills and the pool to 2656; or an error
 of the input before the build (`FrontErr`); or a stop inside `layout_of` (`LayoutStopIn`). -/
@@ -93,9 +103,66 @@ def AtBuildStart [Host] {Block : Type} (C : Callees (EntryTypes RunTrace Block))
   (∃ H σ program e ks ebl kbl, FrontErr H C rt S k σ x program e ks ebl kbl x.rho mx st) ∨
   ∃ d, Runs Host.exe ⟨mx, Host.addrOf k⟩ ⟨d, Host.addrOf (k + 69)⟩ ∧ LayoutStopIn rt S k d st
 
+/-- `AtBuildStartOf` gives `AtBuildStart`. -/
+theorem AtBuildStartOf.main [Host] {Block : Type} {C : Callees (EntryTypes RunTrace Block)} {rt : Runtime} {S k : Nat} {tb : BitVec 64} {off : Nat} {x : ProverAsm.Statement.Input}
+    {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {mx : MachineData} {st : MachineState} (h : AtBuildStartOf ProverAsm.Contract.Prove.EntryImage.LayoutCause C rt S k tb off x img steps mx st) :
+    AtBuildStart C rt S k tb off x img steps mx st :=
+  h.imp_right (Or.imp_left fun ⟨H, σ, program, e, ks, ebl, kbl, h⟩ ↦ ⟨H, σ, program, e, ks, ebl, kbl, h.err⟩)
+
 end
 
 public section
+
+/-- **`pool_at_run` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
+theorem pool_at_run_causes [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw S Sc cd : Nat}
+    {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)}
+    {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog}
+    -- The placed code.
+    {Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnds} (hLc : ProverAsm.Contract.Prove.EntryImage.HasAlloc Lc) (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    -- The linked file, and the executor's read-only objects at the entry.
+    (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
+    -- The library and the stacks. `hge`: `DBG_PROF` is not set.
+    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    -- The state at the call, with the input. `M`, `t`: what earlier calls left.
+    (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    -- The contract of `start`.
+    (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+    -- The statement's executor halts, with the facts on its replay.
+    (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
+    (∀ S', b.rt.budget ≤ S' → S' ≤ Sw → PoolParts b.rt S' Sw tb cell off) ∧
+      Eventually (step1 Host.exe) (fun st ↦
+        (∃ (mx : MachineData) (C : Callees (EntryTypes RunTrace Block)), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨mx, Host.addrOf cd⟩ ∧ AtBuildStartOf Lc C b.rt (execStack b) cd tb off x ex.memory Rp.steps mx st) ∨
+        ReturnK C₀ b tb x st ∨ AllocAbort st ∨
+        ∃ σ m, Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ ∧
+          (SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)) ⟨b.m0, Host.addrOf b.k⟩ := by
+  have pl {σ : RtState} {T : Nat} {p wp cell : BitVec 64} {sc : Scratches} {d : DataMem} (h : PoolPlacementAt σ T p wp cell sc d) : PoolPlacement σ T p wp cell sc d := ⟨h.1, h.2.1, h.2.2.1, h.2.2.2⟩
+  have warm {Stp : MachineState → Prop} {rt : Runtime} {Sf ret t : Nat} {cell : BitVec 64} {a : BuildArgs} {s : MachineState} (h : WarmCall Stp rt Sf cell tb off ret a t s) :
+      FillReturns Stp rt Sf cell tb off ret a t s := by
+    obtain ⟨v, a1, a2, a3, σ, T, p, wp, sc, y, a4, a5, a6, a9, a7, a8⟩ := h
+    exact ⟨v, a1, a2, a3, σ, T, p, wp, sc, y, a4, a5, a6, a9, ⟨a7.scratch, a7.starts, a7.tables, a7.buffers⟩,
+      a8.mono fun _ h ↦ h.imp_left fun ⟨b1, b2, σ', l, b3, b4, b5⟩ ↦ ⟨b1, b2, σ', l, b3, ⟨b4.scratch, b4.starts, b4.tables, b4.buffers⟩, b5⟩⟩
+  refine ⟨fun _ h1 h2 ↦ poolParts_of_library hl B h1 h2, (prove_to_published_entry_called (Block := Block) (C₀ := C₀)
+    hl hm hp hcd L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex).bind fun st h ↦ ?_⟩
+  rcases h with ⟨⟨σ, program, bl, m, m1, y, es, P, C, A, -, hser, hP, hC, e1, e2⟩, hr⟩ | h
+  swap
+  · exact .done _ (.inr h)
+  · obtain ⟨mx, pc⟩ := st
+    obtain rfl : pc = Host.addrOf cd := e1.1.trans (hcd.label (j := 0) rfl)
+    obtain rfl := I.cellEq
+    -- from `prove_execution`'s entry, where this run is, to 118
+    obtain ⟨σ1, ebl, kbl, cold, T, pool, wp, sc, h⟩ := poolItem_from_causes hLc (runCode hl hm hcd) L E B hv hex hparts A hser hP hC hr e1 e2
+    refine h.mono fun s hs ↦ .inl ⟨mx, C, hr, ?_⟩
+    cases hs with
+    | front h => exact .inr (.inl ⟨_, _, _, _, _, _, _, h⟩)
+    | layout d h _ hs => exact .inr (.inr ⟨d, h, hs⟩)
+    | build d m1 σ' a r _ en q =>
+      obtain ⟨q1, q2, q3⟩ := q
+      refine .inl ⟨m1, σ', _, a, q2.state, q2.state ▸ r.runs, en, q1, ?_, ?_⟩
+      · exact q3.imp (fun h t ht ↦ (h t ht).mono fun _ h ↦ h.imp_left warm) fun ⟨h1, n, h2, h3, h⟩ ↦ ⟨h1, n, h2, h3, fun t ht ↦ (h t ht).mono fun _ h ↦ h.imp_left (·.imp_right warm)⟩
+      · refine q2.progress.imp (fun ⟨T, p, wp, sc, c1, c2, c3, c4, c5⟩ ↦ ⟨T, p, wp, sc, c1, c2, c3.1.2.2.2.2.1, pl c4, c5.mono fun _ h ↦
+          h.imp_left fun ⟨d1, σ', l, d2, d3, d4⟩ ↦ ⟨d1, σ', l, d2, pl d3, d4⟩⟩) fun ⟨c1, c2, c3⟩ ↦ ⟨c1, c2, c3.mono fun _ h ↦
+          h.imp_left fun ⟨d1, σ', T, p, wp, sc, d2, d3, d4, d5, d6⟩ ↦ ⟨d1, σ', T, p, wp, sc, d2, d3, d4, pl d5, d6⟩⟩
 
 /-- **The pool in a legal call of Prove**, the first of a process or a later one: the parts that hold for each call (`PoolParts`), at each stack `S'` from the library's budget to a worker's; and the run from
 Prove's entry comes to a state `st` which is the build's start, through `prove_execution`'s entry `mx` (`AtBuildStart`), or an end before it: Prove has returned (`ReturnK`: an error of the input), or the
@@ -120,37 +187,13 @@ theorem pool_at_run [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statem
       Eventually (step1 Host.exe) (fun st ↦
         (∃ (mx : MachineData) (C : Callees (EntryTypes RunTrace Block)), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨mx, Host.addrOf cd⟩ ∧ AtBuildStart C b.rt (execStack b) cd tb off x ex.memory Rp.steps mx st) ∨
         ReturnK C₀ b tb x st ∨ AllocAbort st ∨
-        ∃ σ m, SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ := by
-  have pl {σ : RtState} {T : Nat} {p wp cell : BitVec 64} {sc : Scratches} {d : DataMem} (h : PoolPlacementAt σ T p wp cell sc d) : PoolPlacement σ T p wp cell sc d := ⟨h.1, h.2.1, h.2.2.1, h.2.2.2⟩
-  have warm {Stp : MachineState → Prop} {rt : Runtime} {Sf ret t : Nat} {cell : BitVec 64} {a : BuildArgs} {s : MachineState} (h : WarmCall Stp rt Sf cell tb off ret a t s) :
-      FillReturns Stp rt Sf cell tb off ret a t s := by
-    obtain ⟨v, a1, a2, a3, σ, T, p, wp, sc, y, a4, a5, a6, a9, a7, a8⟩ := h
-    exact ⟨v, a1, a2, a3, σ, T, p, wp, sc, y, a4, a5, a6, a9, ⟨a7.scratch, a7.starts, a7.tables, a7.buffers⟩,
-      a8.mono fun _ h ↦ h.imp_left fun ⟨b1, b2, σ', l, b3, b4, b5⟩ ↦ ⟨b1, b2, σ', l, b3, ⟨b4.scratch, b4.starts, b4.tables, b4.buffers⟩, b5⟩⟩
-  refine ⟨fun _ h1 h2 ↦ poolParts_of_library hl B h1 h2, (prove_to_published_entry (Block := Block) (C₀ := C₀)
-    hl hm hp hcd L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex).bind fun st h ↦ ?_⟩
-  rcases h with ⟨⟨σ, program, bl, m, m1, y, es, P, C, A, -, hser, hP, hC, e1, e2⟩, hr⟩ | h
-  swap
-  · exact .done _ (.inr h)
-  · obtain ⟨mx, pc⟩ := st
-    obtain rfl : pc = Host.addrOf cd := e1.1.trans (hcd.label (j := 0) rfl)
-    obtain rfl := I.cellEq
-    -- from `prove_execution`'s entry, where this run is, to 118
-    obtain ⟨σ1, ebl, kbl, cold, T, pool, wp, sc, h⟩ := poolItem_from (runCode hl hm hcd) L E B hv hex hparts A hser hP hC hr e1 e2
-    refine h.mono fun s hs ↦ .inl ⟨mx, C, hr, ?_⟩
-    cases hs with
-    | front h => exact .inr (.inl ⟨_, _, _, _, _, _, _, h⟩)
-    | layout d h _ hs => exact .inr (.inr ⟨d, h, hs⟩)
-    | build d m1 σ' a r _ en q =>
-      obtain ⟨q1, q2, q3⟩ := q
-      refine .inl ⟨m1, σ', _, a, q2.state, q2.state ▸ r, en, q1, ?_, ?_⟩
-      · exact q3.imp (fun h t ht ↦ (h t ht).mono fun _ h ↦ h.imp_left warm) fun ⟨h1, n, h2, h3, h⟩ ↦ ⟨h1, n, h2, h3, fun t ht ↦ (h t ht).mono fun _ h ↦ h.imp_left (·.imp_right warm)⟩
-      · refine q2.progress.imp (fun ⟨T, p, wp, sc, c1, c2, c3, c4, c5⟩ ↦ ⟨T, p, wp, sc, c1, c2, c3.1.2.2.2.2.1, pl c4, c5.mono fun _ h ↦
-          h.imp_left fun ⟨d1, σ', l, d2, d3, d4⟩ ↦ ⟨d1, σ', l, d2, pl d3, d4⟩⟩) fun ⟨c1, c2, c3⟩ ↦ ⟨c1, c2, c3.mono fun _ h ↦
-          h.imp_left fun ⟨d1, σ', T, p, wp, sc, d2, d3, d4, d5, d6⟩ ↦ ⟨d1, σ', T, p, wp, sc, d2, d3, d4, pl d5, d6⟩⟩
+        ∃ σ m, SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ :=
+  let ⟨h0, h⟩ := pool_at_run_causes ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
+  ⟨h0, h.mono fun _ ↦ (Or.imp (fun ⟨mx, C, r, h⟩ ↦ ⟨mx, C, r, h.main⟩) (Or.imp_right (Or.imp_right fun ⟨σ, m, _, h⟩ ↦ ⟨σ, m, h⟩)))⟩
 
 end
 
 end ProverX64V3Clmul.Execute.ExecOnce
 
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.pool_at_run
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.pool_at_run_causes

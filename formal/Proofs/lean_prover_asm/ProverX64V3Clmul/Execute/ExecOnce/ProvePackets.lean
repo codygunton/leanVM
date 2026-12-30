@@ -244,7 +244,32 @@ theorem prove_published_ends {W Et Ep E : MachineState → Prop} (hW : ∀ st, A
   · exact .done _ (.inl <| h.elim (.claim hin <| .inl ·) (Or.elim · (.setup hin) (.claim hin <| .inr ·)))
 
 /-- **`leanvm_prover_prove` from its entry to `prove_execution`'s entry, with the published run there**; or to an end before it. The state `st` of this run is that entry, or that end. The premises are those
-of `prove_published` that are used up to there. -/
+of `prove_published` that are used up to there. In the last case a possible run from the entry comes to `cpu::prove`'s call `m`. -/
+theorem prove_to_published_entry_called
+    -- The placed code.
+    (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    -- The linked file, and the executor's read-only objects at the entry.
+    (L : BuildRunLink) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
+    -- The library and the stacks. `hge`: `DBG_PROF` is not set.
+    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    -- The state at the call, with the input. `hMx`: the memory of an earlier call.
+    (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    -- The contract of `start`.
+    (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+    -- The statement's executor halts.
+    (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
+    Eventually (step1 Host.exe) (fun st ↦
+      (AtPublishedEntry Block b tb cell off (callMem tb M t) x st ∧ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) ∨ ReturnK C₀ b tb x st ∨ AllocAbort st ∨
+      ∃ σ m, Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ ∧
+        (SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)) ⟨b.m0, Host.addrOf b.k⟩ :=
+  (prove_to_published_entry_ends (E := fun _ ↦ False) (Block := Block) (C₀ := C₀) (S := S) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) .wide hl hm hp hcd L hlk hxo B hge h1 h2 h3 I hMx hv hρ
+    (fun m _ ↦ hstart _ _ _ _ _ m) hex).mono fun _ ⟨h, hr⟩ ↦ h.elim (fun h ↦ .inl ⟨h, hr.mono fun _ h ↦ h.elim⟩) fun h ↦ .inr <| h.elim
+      (fun ⟨h, _⟩ ↦ h.elim .inl fun h ↦ h.elim (.inr ∘ .inl) False.elim)
+      fun ⟨σ, _, _, m, _, _, hi, h⟩ ↦ .inr (h.imp_right fun h ↦ ⟨σ, m, hi.called, h⟩)
+
+/-- **`leanvm_prover_prove` from its entry to `prove_execution`'s entry, with the published run there**; or to an end before it. The state `st` of this run is that entry, or that end. The premises are those
+of `prove_published` that are used up to there. `prove_to_published_entry_called` says more of the last case. -/
 theorem prove_to_published_entry
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
@@ -262,10 +287,8 @@ theorem prove_to_published_entry
     Eventually (step1 Host.exe) (fun st ↦
       (AtPublishedEntry Block b tb cell off (callMem tb M t) x st ∧ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) ∨ ReturnK C₀ b tb x st ∨ AllocAbort st ∨
       ∃ σ m, SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ :=
-  (prove_to_published_entry_ends (E := fun _ ↦ False) (Block := Block) (C₀ := C₀) (S := S) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) .wide hl hm hp hcd L hlk hxo B hge h1 h2 h3 I hMx hv hρ
-    (fun m _ ↦ hstart _ _ _ _ _ m) hex).mono fun _ ⟨h, hr⟩ ↦ h.elim (fun h ↦ .inl ⟨h, hr.mono fun _ h ↦ h.elim⟩) fun h ↦ .inr <| h.elim
-      (fun ⟨h, _⟩ ↦ h.elim .inl fun h ↦ h.elim (.inr ∘ .inl) False.elim)
-      fun ⟨σ, _, _, m, _, _, _, h⟩ ↦ .inr (h.imp_right fun h ↦ ⟨σ, m, h⟩)
+  (prove_to_published_entry_called hl hm hp hcd L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex).mono fun _ h ↦
+    h.imp_right (Or.imp_right (Or.imp_right fun ⟨σ, m, _, h⟩ ↦ ⟨σ, m, h⟩))
 
 /-- **`prove_published`, where this run's one call of `start` may also end in `E`**, before `cpu::prove`'s entry. `hstart` is asked at that call only. -/
 theorem prove_published_or {E : MachineState → Prop}
@@ -334,6 +357,7 @@ end
 end ProverX64V3Clmul.Execute.ExecOnce
 
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_to_published_entry_ends
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_to_published_entry_called
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_to_published_entry
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_published_or
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_published

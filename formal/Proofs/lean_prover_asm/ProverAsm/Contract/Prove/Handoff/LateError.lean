@@ -267,7 +267,7 @@ theorem execution_late_error_causes {Bs : HeapBlock → Prop} {Lc : LayoutEnds} 
     (hc : ProverX64V3Clmul.Shim.CpuProve.AtCall (fun d ↦ ∃ T, TopologyAt T d) m bl (ebl ++ kbl) mx) (hkb : BlocksAt Bs m (b.S - 1024) σ1 H (ebl ++ kbl) mx) :
     ∃ (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
       Eventually (step1 Host.exe) (fun st' ↦
-        (st'.pc = Host.addrOf (cd + 118) ∧ ∃ d σ', At69 mx d ∧
+        (st'.pc = Host.addrOf (cd + 118) ∧ ∃ d σ', At69 mx d ∧ Runs Host.exe ⟨mx, Host.addrOf cd⟩ ⟨d, Host.addrOf (cd + 69)⟩ ∧
           At118At cold b.rt (warmHold σ1 tb T pool wp sc mx.dmem) mx (execStack b + 8) σ1 T pool wp cell tb sc mx d σ' st'.data) ∨
         LateError Bs m b.rt (b.S - 1024) σ1 H e ebl kbl mx st' ∨
         ∃ d, At69 mx d ∧ Runs Host.exe ⟨mx, Host.addrOf cd⟩ ⟨d, Host.addrOf (cd + 69)⟩ ∧ LayoutStopOf Lc b.rt (execStack b) cd d st') ⟨mx, Host.addrOf cd⟩ := by
@@ -328,7 +328,7 @@ theorem execution_late_error_causes {Bs : HeapBlock → Prop} {Lc : LayoutEnds} 
     have hu : e.unconstrainedReads = [] := List.length_eq_zero_iff.mp (hlen.symm.trans h0)
     refine (front_cut_alloc W hT hpre.1.1.1.2.2.1 K.main (headRepr_run Block) hlo hpre hL hM hu hA (powLens_of hrun hpre.1 hL hA)).bind fun s' hs' ↦ ?_
     rcases hs' with ⟨hpc, σ', h1'⟩ | ⟨hpc, σ', ⟨bs, hE⟩, -⟩ | hs'
-    · exact .done _ (.inl ⟨hpc, d, σ', hA, h1'⟩)
+    · exact .done _ (.inl ⟨hpc, d, σ', hA, hr, h1'⟩)
     · have hlt := hE.2.2.2.2.2.2.2.2.1
       exact (range_exit K.main hp2 hp3 hp4 B.df (by omega) hlib.2.2.2.2.2.2.2.2.1 hH hA (hA.layoutPre hH hL) h0 ⟨σ', bs, hE⟩ hpc).mono fun s2 ⟨k1, k2, σ2, k3, k4, _⟩ ↦
         .inr (.inl (left (rbl := []) k1 k2 (.inr ⟨hu, d, hA, hlt, rfl⟩) ⟨k4, rfl⟩ List.nodup_nil (fun _ hc ↦ absurd hc List.not_mem_nil) (fun hx ↦ absurd hu hx) k3))
@@ -369,7 +369,8 @@ theorem execution_late_error {Bs : HeapBlock → Prop} (K : RunCode cd) (L : Bui
           At118At cold b.rt (warmHold σ1 tb T pool wp sc mx.dmem) mx (execStack b + 8) σ1 T pool wp cell tb sc mx d σ' st'.data) ∨
         LateError Bs m b.rt (b.S - 1024) σ1 H e ebl kbl mx st' ∨
         ∃ d, At69 mx d ∧ Runs Host.exe ⟨mx, Host.addrOf cd⟩ ⟨d, Host.addrOf (cd + 69)⟩ ∧ LayoutStopIn b.rt (execStack b) cd d st') ⟨mx, Host.addrOf cd⟩ :=
-  execution_late_error_causes hasAlloc_cause K L E B hX A hran he hc hkb
+  let ⟨cold, T, pool, wp, sc, h⟩ := execution_late_error_causes ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause K L E B hX A hran he hc hkb
+  ⟨cold, T, pool, wp, sc, h.mono fun _ ↦ (Or.imp_left fun ⟨hpc, d, σ', hA, _, h⟩ ↦ ⟨hpc, d, σ', hA, h⟩)⟩
 
 end
 

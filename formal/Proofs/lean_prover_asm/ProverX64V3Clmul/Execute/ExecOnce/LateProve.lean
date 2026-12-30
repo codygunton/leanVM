@@ -87,6 +87,33 @@ open Classical in
 noncomputable def callerList [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (M : BitVec 64 → Prop) (t : Option GPowHdr) : List HeapBlock :=
   b.σ₀.live.filter fun c ↦ decide (¬ Meets (sharedMem tb M t) c)
 
+/-- **`LateEnd` for any causes `Lc` of a stop in `layout_of`.** **The ends of a call of Prove from `b`** for the input `x`, with `prove_execution` at `cd`:
+
+- `start`: the start of the build of `prove_execution`, with its entry and a state at 69 that a possible run from `b` comes to (`AtBuildStartFrom`): the input has no error;
+- `returned`: **Prove's return with an input error that `prove_execution` finds.** `made`, `serial`: the program that `start` made from the input, and its run by the model's executor. `error`: the model's
+  `prove_execution` gives unconstrained reads or a stack that is too large for that run. `ret`: the return, with the model's status. `status`: 17 or 18, by the run's reads; where the statement's executor halts the run has no unwritten read, and it is 18. `state`: the process there. `later`: after the caller's own steps
+  (`CallerKeeps`) each new call `b'` of this thread is legal, with the premises `ExecOnlyAt` and `hMx` of `prove_published`, if the caller gives its own part (as after an early error);
+- `early`: the return with an error that Prove finds before `cpu::prove`'s call, or a failed allocation of `start`;
+- `inside`: a failed allocation in `cpu::prove`, or a stop inside the setup of the pool or of a segment;
+- `layout`: a stop inside `prove_execution`'s call of `layout_of`, from a state `d` at 69 that a possible run from `b` comes to (`LayoutStopOf Lc`). -/
+inductive LateEndOf [Host] (Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnds) {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S : Nat) (M : BitVec 64 → Prop) (t : Option GPowHdr)
+    (x : ProverAsm.Statement.Input) (st : MachineState) : Prop
+  | start (at_ : AtBuildStartFrom b tb cd ⟨b.m0, Host.addrOf b.k⟩ st)
+  | returned {program : ProverAsm.Model.Shim.Program} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} {σ : RtState} {M' : BitVec 64 → Prop} {t' : Option GPowHdr}
+      (made : ProverX64V3Clmul.Shim.StartProgram x program) (serial : SerialRun x program m1 y es)
+      (error : LateResult (Block := Block) (lateCallees (serialExec program y es) ⟨y.2.2.toList⟩) x program (serialExec program y es) ⟨y.2.2.toList⟩)
+      (ret : LateReturn (Block := Block) (lateCallees (serialExec program y es) ⟨y.2.2.toList⟩) b tb M t x st)
+      (status : LateStatus (Block := Block) (serialExec program y es) program b.outp st.data) (state : LateKept b tb off M t σ M' t' st.data)
+      (later : ∀ (b' : ProverX64V3Clmul.Shim.Ctx) (x' : ProverAsm.Statement.Input) (R' : BitVec 64 → Prop), b'.rt = b.rt → CallerKeeps b.rt σ tb M' t' st.data b'.σ₀ b'.m0 →
+        Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b'.k → CallerInput b' x' R' →
+        (∀ q, CallByte (ProverX64V3Clmul.Shim.frameSize + b'.S) 1 R' b'.buf b'.cap b'.m0 q → ¬ KeptByte σ tb M' t' q ∧ ¬ InRegions execOnly.readOnly q) →
+        ∃ t'', LegalCall b' x' (InMem R' b'.m0.dmem) tb (tb + addrOf workerIdDtpoffLabel) off M' t'' ∧
+          ExecOnlyAt b'.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b'.S) 1 (InMem R' b'.m0.dmem) b'.buf b'.cap b'.m0 ∧ ∀ q, M' q → ¬ InRegions execOnly.readOnly q)
+  | early (end_ : ReturnK C₀ b tb x st ∨ AllocAbort st)
+  | inside {σ : RtState} {m : MachineData} (called : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩)
+      (stop : AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
+  | layout {d : MachineData} (called : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨d, Host.addrOf (cd + 69)⟩) (stop : LayoutStopOf Lc b.rt (execStack b) cd d st)
+
 /-- **The ends of a call of Prove from `b`** for the input `x`, with `prove_execution` at `cd`:
 
 - `start`: the start of the build of `prove_execution`: the input has no error;
@@ -113,6 +140,17 @@ inductive LateEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Blo
   | inside {σ : RtState} {m : MachineData} (called : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩)
       (stop : AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
   | layout {d : MachineData} (stop : LayoutStopIn b.rt (execStack b) cd d st)
+
+/-- `LateEndOf` gives `LateEnd`. -/
+theorem LateEndOf.main [Host] {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {b : ProverX64V3Clmul.Shim.Ctx} {tb : BitVec 64} {off cd S : Nat} {M : BitVec 64 → Prop} {t : Option GPowHdr}
+    {x : ProverAsm.Statement.Input} {st : MachineState} (h : LateEndOf ProverAsm.Contract.Prove.EntryImage.LayoutCause C₀ b tb off cd S M t x st) :
+    LateEnd C₀ b tb off cd S M t x st := by
+  cases h with
+  | start at_ => exact .start at_.start
+  | returned made serial error ret status state later => exact .returned made serial error ret status state later
+  | early end_ => exact .early end_
+  | inside called stop => exact .inside called stop
+  | layout _ stop => exact .layout stop
 
 end
 
@@ -465,11 +503,10 @@ theorem late_from_call {st : MachineState} {G : MachineState → Prop} {σ σ' :
   subst hr
   exact ⟨hres, e1, late_status hρ hrate hbuf hres hw, e2⟩
 
-/-- **Each legal call of Prove with a valid input on which the statement's executor halts comes to the build, or to an end of `LateEnd`**: a stack that is too large is reported by Prove's return with
-status 18, and a later call is legal on the conditions of `later`. The premises are those of `prove_caller_kept`. One of them is `hex`, so the run has no unwritten read: an input that gives status 17 does not have these premises. -/
-theorem prove_late_error
+/-- **`prove_late_error` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
+theorem prove_late_error_causes
     -- The placed code.
-    (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    {Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnds} (hLc : ProverAsm.Contract.Prove.EntryImage.HasAlloc Lc) (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     -- The linked file, and the executor's read-only objects at the entry.
     (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
@@ -481,7 +518,7 @@ theorem prove_late_error
     (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (step1 Host.exe) (LateEnd C₀ b tb off cd S M t x) ⟨b.m0, Host.addrOf b.k⟩ := by
+    Eventually (step1 Host.exe) (LateEndOf Lc C₀ b tb off cd S M t x) ⟨b.m0, Host.addrOf b.k⟩ := by
   have K := runCode hl hm hcd
   obtain ⟨_, hcp⟩ := K.cpuProve
   obtain ⟨_, hcw⟩ := K.executeWith
@@ -514,21 +551,40 @@ theorem prove_late_error
   have once := once_inside (G := fun st ↦ AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
     (fun _ h ↦ h.elim (fun h ↦ ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h.1) fun h ↦ h.elim (·.setupStop.1) fun h ↦ joinStop_ok.1 _ h.1)
     (once_tied (Block := Block) hpl hps hkm c1 c2 c3 hs hld A.made hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩)
-  have hcpu := publish_late_error K L E B hcp hcw A hs once hlib.1 (by omega) fun P hP C hC ↦ runsProg_of_serial hv A.made hser hex Rp hparts hP (hC _ _ _)
+  have hcpu := publish_late_error_causes hLc K L E B hcp hcw A hs once hlib.1 (by omega) fun P hP C hC ↦ runsProg_of_serial hv A.made hser hex Rp hparts hP (hC _ _ _)
   have hret := late_from_call I hxo L.path hp hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1
     (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh B.df hf (by omega)) hlib'.1 hρ Z hM hup hnew hfr A hs hld a9
     (hcpu.mono fun _ h ↦ (or_left_comm.1 h))
   refine (untie (G := fun st ↦ (AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st) ∧
       InOnce (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) b.rt (S + segRunFrame + frameSize) x
-        (fun p ↦ callMine b.S m p ∨ HeldMem σ (sharedMem tb (withTables M m.dmem) t) p) σ m ⟨b.m0, Host.addrOf b.k⟩ st) (P := LateEnd C₀ b tb off cd S M t x)
+        (fun p ↦ callMine b.S m p ∨ HeldMem σ (sharedMem tb (withTables M m.dmem) t) p) σ m ⟨b.m0, Host.addrOf b.k⟩ st) (P := LateEndOf Lc C₀ b tb off cd S M t x)
     hr (hret.mono fun _ h ↦ ?_)).mono fun _ hx ↦ hx.1.elim (fun h ↦ .inside hr h.1) id
   rcases h with ⟨k1, k2, k4, σe, M', t', k3⟩ | h | h | h
   · refine .inr (.returned A.made hser k1 k2 k4 k3 fun b' x' R' hrt k hp' C hobj ↦ ?_)
     obtain ⟨t'', hK', hs⟩ := k3.kept.keep k3.rt.2.1 k3.rt.2.2 k
     exact ⟨t'', I.later hK' hp' (C.toProve (hrt ▸ k.rt) k.hole) fun q hq hx ↦ (hobj q hq).1 (hs q hx), hK'.execOnlyAt hxo fun q hq ↦ (hobj q (hq.imp_left And.left)).2, hK'.mem_off⟩
-  · exact .inr (.start h.1)
-  · exact .inr (let ⟨_, _, h⟩ := h; .layout h)
+  · exact .inr (.start (h.1.after hr))
+  · exact .inr (let ⟨_, h1, h⟩ := h; .layout (hr.trans h1) h)
   · exact .inl h
+
+/-- **Each legal call of Prove with a valid input on which the statement's executor halts comes to the build, or to an end of `LateEnd`**: a stack that is too large is reported by Prove's return with
+status 18, and a later call is legal on the conditions of `later`. The premises are those of `prove_caller_kept`. One of them is `hex`, so the run has no unwritten read: an input that gives status 17 does not have these premises. -/
+theorem prove_late_error
+    -- The placed code.
+    (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    -- The linked file, and the executor's read-only objects at the entry.
+    (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
+    -- The library and the stacks. `hge`: `DBG_PROF` is not set.
+    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    -- The state at the call, with the input. `hMx`: the memory of an earlier call.
+    (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    -- The contract of `start`.
+    (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+    -- The statement's executor halts, with the facts on its replay.
+    (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
+    Eventually (step1 Host.exe) (LateEnd C₀ b tb off cd S M t x) ⟨b.m0, Host.addrOf b.k⟩ :=
+  (prove_late_error_causes ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts).mono fun _ ↦ LateEndOf.main
 
 /-- **The status by number**, to compare with `cpu::prove_execution` and `status` of the Rust: at each end of `prove_late_error`, Prove has returned for the program that `start` made and its run `y`, `es`
 by the model's executor, with 17 if a read of the run was never written, and with 18 if each was and the stack is too large, and with no length and no `pc` (`prove_late_error` has these ends only for inputs on which
@@ -562,4 +618,5 @@ end ProverX64V3Clmul.Execute.ExecOnce
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.late_status
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.return_from_call
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_late_error
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_late_error_causes
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.LateEnd.status

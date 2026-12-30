@@ -29,10 +29,21 @@ open NativeRustc.ElfWitness (Sizes FlatSec)
 
 @[expose] public section
 
+/-- **The start of the build** at `st`: directive 118, with the layout and the pool. A possible run from `s0` comes to `prove_execution`'s entry `mx`, and from `mx` to the state `d` at 69, before its call of `layout_of`. -/
+def AtBuildStartFrom [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (cd : Nat) (s0 st : MachineState) : Prop :=
+  st.pc = Host.addrOf (cd + 118) ∧ ∃ mx σ1 cold T pool wp sc d σ', Runs Host.exe s0 ⟨mx, Host.addrOf cd⟩ ∧ Runs Host.exe ⟨mx, Host.addrOf cd⟩ ⟨d, Host.addrOf (cd + 69)⟩ ∧ At69 mx d ∧
+    At118At cold b.rt (warmHold σ1 tb T pool wp sc mx.dmem) mx (execStack b + 8) σ1 T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc mx d σ' st.data
+
 /-- **The start of the build** at `st`, in the run from `prove_execution`'s entry `mx` in the call of `cpu::prove` from `m`: directive 118, with the layout and the pool. -/
 def AtBuildStart [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (cd : Nat) (st : MachineState) : Prop :=
   st.pc = Host.addrOf (cd + 118) ∧ ∃ mx σ1 cold T pool wp sc d σ', At69 mx d ∧
     At118At cold b.rt (warmHold σ1 tb T pool wp sc mx.dmem) mx (execStack b + 8) σ1 T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc mx d σ' st.data
+
+/-- `AtBuildStartFrom` gives `AtBuildStart`. -/
+theorem AtBuildStartFrom.start [Host] {b : ProverX64V3Clmul.Shim.Ctx} {tb : BitVec 64} {cd : Nat} {s0 st : MachineState} (h : AtBuildStartFrom b tb cd s0 st) :
+    AtBuildStart b tb cd st :=
+  let ⟨hpc, mx, σ1, cold, T, pool, wp, sc, d, σ', _, _, h⟩ := h
+  ⟨hpc, mx, σ1, cold, T, pool, wp, sc, d, σ', h⟩
 
 /-- **`cpu::prove` returned with an input error** at `st`, from its entry `m` with the runtime at `σ` and the shared memory `H0`, for the run `e` with the lanes `ks`. `V`: the names of the shared memory. -/
 def CpuLateReturn [Host] {Block : Type} (V : ExecVocab) (rt : Runtime) (S : Nat) (σ : RtState) (H0 : BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program)
@@ -46,6 +57,11 @@ public section
 variable [Host] {Block : Type} {b : ProverX64V3Clmul.Shim.Ctx} {tb : BitVec 64} {off Sw Sp So cd k k' : Nat} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input} {szs : Sizes}
   {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr}
 
+/-- The build's start in a run that begins earlier. -/
+theorem AtBuildStartFrom.after {s s0 st : MachineState} (h : AtBuildStartFrom b tb cd s0 st) (hr : Runs Host.exe s s0) : AtBuildStartFrom b tb cd s st := by
+  obtain ⟨hpc, mx, σ1, cold, T, pool, wp, sc, d, σ', h1, h⟩ := h
+  exact ⟨hpc, mx, σ1, cold, T, pool, wp, sc, d, σ', hr.trans h1, h⟩
+
 /-- **`publish_late_error` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
 theorem publish_late_error_causes {Lc : LayoutEnds} (hLc : HasAlloc Lc) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k')
@@ -57,7 +73,7 @@ theorem publish_late_error_causes {Lc : LayoutEnds} (hLc : HasAlloc Lc) (K : Run
     (hmc : MemcpySpec (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024) {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
     (hX : ∀ P, e.mem.pages ≤ P → ∀ C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block), (∀ p w i, C.executeWith p w i = (.ok (withPages e P), ks)) →
       RunsProgAt C x program img steps) :
-    Eventually (step1 Host.exe) (fun st ↦ (AtBuildStart b tb cd st ∧ ¬ LateResult (lateCallees e ks) x program e ks) ∨ CpuLateReturn (publishVocab tb off σ m m.dmem) b.rt b.S σ (Hm m.dmem) x program e ks m st ∨
+    Eventually (step1 Host.exe) (fun st ↦ (AtBuildStartFrom b tb cd ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ st ∧ ¬ LateResult (lateCallees e ks) x program e ks) ∨ CpuLateReturn (publishVocab tb off σ m m.dmem) b.rt b.S σ (Hm m.dmem) x program e ks m st ∨
         (∃ d, Runs Host.exe ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ ⟨d, Host.addrOf (cd + 69)⟩ ∧ LayoutStopOf Lc b.rt (execStack b) cd d st) ∨ Stp st)
       ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ := by
   have hsh := A.shared
@@ -76,7 +92,7 @@ theorem publish_late_error_causes {Lc : LayoutEnds} (hLc : HasAlloc Lc) (K : Run
   -- in the walk also each state that the run does not come to
   refine (untie (G := fun _ ↦ False) (.refl _) ?_).mono fun _ h ↦ h.1.resolve_left id
   refine Eventually.bind (cpu_prove_shared_mid_or (G := LateResult (lateCallees e ks) x program e ks) (Z := callMine b.S m) (Stp := Stp) (XR := pagedRepr Block) (XR' := pageRepr Block) (V := publishVocab tb off σ m m.dmem) (C := lateCallees e ks)
-    (Stp' := fun _ _ _ st ↦ ((AtBuildStart b tb cd st ∧ ¬ LateResult (lateCallees e ks) x program e ks) ∨
+    (Stp' := fun _ _ _ st ↦ ((AtBuildStartFrom b tb cd ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ st ∧ ¬ LateResult (lateCallees e ks) x program e ks) ∨
         ∃ d, Runs Host.exe ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ ⟨d, Host.addrOf (cd + 69)⟩ ∧ LayoutStopOf Lc b.rt (execStack b) cd d st) ∨
       ¬ Runs Host.exe ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ st)
     hp h.rate hpre ⟨tabled_start h.shared.1, h.shared.2⟩ hin hsh.hole (fun q hq ↦ hsh.live q (.inl hq)) (fun _ ↦ .inl) (fun _ ↦ .inr) (fun _ ↦ rfl)
@@ -115,8 +131,8 @@ theorem publish_late_error_causes {Lc : LayoutEnds} (hLc : HasAlloc Lc) (K : Run
       omega
     rw [e1] at hE1
     have hfit : FitsLayout (lateCallees e ks) program (withPages e P) mx := lateCallees_fits hE1
-    rcases hst with ⟨hpc, d, σ', hA, h1⟩ | ⟨k1, k2, err, σ', F, rbl, hL, -⟩ | ⟨d, hA, hd, hs⟩
-    · exact .inr (.inl (.inl ⟨⟨hpc, mx, σ1, cold, T, pool, wp, sc, d, σ', hA, h1⟩, no_result_at118 h1 hE1⟩))
+    rcases hst with ⟨hpc, d, σ', hA, hd, h1⟩ | ⟨k1, k2, err, σ', F, rbl, hL, -⟩ | ⟨d, hA, hd, hs⟩
+    · exact .inr (.inl (.inl ⟨⟨hpc, mx, σ1, cold, T, pool, wp, sc, d, σ', hr, hd, hA, h1⟩, no_result_at118 h1 hE1⟩))
     · have hres : LateResult (lateCallees e ks) x program e ks := hL.late.result hfit x ks
       exact .inl ⟨k1, k2, hL.shared g2 (fun c hc ↦ g3 c (by rw [List.append_assoc]; exact List.mem_append_right _ hc)) (fun h ↦ h) (hL.late.model hfit x.prog x.input ks x.rho), hres⟩
     · exact .inr (.inl (.inr ⟨d, hr.trans hd, hs⟩))
@@ -138,7 +154,7 @@ theorem publish_late_error (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs s
     Eventually (step1 Host.exe) (fun st ↦ (AtBuildStart b tb cd st ∧ ¬ LateResult (lateCallees e ks) x program e ks) ∨ CpuLateReturn (publishVocab tb off σ m m.dmem) b.rt b.S σ (Hm m.dmem) x program e ks m st ∨
         (∃ d, Runs Host.exe ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ ⟨d, Host.addrOf (cd + 69)⟩ ∧ LayoutStopIn b.rt (execStack b) cd d st) ∨ Stp st)
       ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ :=
-  publish_late_error_causes hasAlloc_cause K L E B hp hpw A h hone hmc hSo hX
+  (publish_late_error_causes ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause K L E B hp hpw A h hone hmc hSo hX).mono fun _ ↦ (Or.imp_left fun h ↦ ⟨h.1.start, h.2⟩)
 
 end
 
