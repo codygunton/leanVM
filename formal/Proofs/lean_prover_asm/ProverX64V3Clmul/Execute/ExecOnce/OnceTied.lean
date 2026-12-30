@@ -12,7 +12,7 @@ import ProverAsm.Heavy
 - a failed allocation (`AllocAbort`), anywhere;
 - a stop inside a setup of the pool that this run calls (`SetupStopIn`);
 - a stop inside a call of `segments::run` that this run makes (`SegStopIn`). It may be a capacity overflow: a segment's claim grows its vector of events with no bound below
-  `2^57` entries. Only here can `resume_unwind` be a stop.
+  `2^57` entries. Here `resume_unwind` can be a stop. It can also be one inside a setup, as `SetupStopIn` allows each stop entry there.
 
 So the plan, the walk with no segments, and the code after the interpreter stop only at a failed allocation, or inside a setup.
 -/

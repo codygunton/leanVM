@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Contract.Prove.Handoff.FromEntry
 public import ProverAsm.Contract.Prove.Handoff.Retained
+public import ProverAsm.Contract.Prove.Handoff.RunsProgAt
 import ProverAsm.Contract.Prove.Handoff.RetainedAll
 import ProverAsm.Contract.Prove.ReadyVocab
 import ProverAsm.Contract.Prove.ReadyNames
@@ -33,6 +34,7 @@ open ProverAsm.Statement.Build.X64 (gPowBlocks)
 open ProverAsm.Model.End (HeapBlock)
 open ProverAsm.Model.End.Repr (shimRepr)
 open ProverX64V3Clmul.Shim.ProveExec (hF headPre_of headRepr_run scratch_ret frame_in)
+open ProverX64V3Clmul.DispKit (Runs)
 open LeanVM LeanVM.Prover
 
 @[expose] public section
@@ -255,15 +257,16 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Prove.PlacedCode (RunCode)
 open ProverAsm.Model.End (HeapBlock)
 open ProverX64V3Clmul.Shim.ProveExec (hF)
+open ProverX64V3Clmul.DispKit (Runs eventually_runsBy)
 open NativeRustc.ElfWitness (Sizes FlatSec)
 
 @[expose] public section
 
 /-- **`PacketCuts`, and `RetainedCuts` for the memory `M` of the ready state at the build's start `m`** (`ReadyFrom`, from `cpu::prove`'s entry `m0`), with what
-the build uses there beside `Entry` (`BuildRest`), and what else the run from `m0` gives there (`BuildFrom`), for `TABLE`'s blocks `t`. -/
+the build uses there beside `Entry` (`BuildRest`), and what else the run from `m0` gives there (`BuildFrom`), for `TABLE`'s blocks `t`. `cut` is reached from `m`. -/
 def RetainedFrom [Host] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (rt : Runtime) (S k : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat)
     (x : ProverAsm.Statement.Input) (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) (cut : MachineState) : Prop :=
-  PacketCuts rt S k σ tb tlsOff x pi hold a m cut ∧ BuildRest S σ tb tlsOff a m ∧
+  (PacketCuts rt S k σ tb tlsOff x pi hold a m cut ∧ Runs Host.exe ⟨m, Host.addrOf (k + 118)⟩ cut) ∧ BuildRest S σ tb tlsOff a m ∧
     ∃ M t, ReadyFrom Z σ0 m0 σ tb tlsOff M m ∧ BuildFrom Z σ0 m0 S σ tb M t a m ∧ RetainedCuts rt S k σ M tb tlsOff x pi hold a m cut
 
 end
@@ -273,6 +276,10 @@ public section
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {tb cell : BitVec 64} {off Sw So cd : Nat}
   {Hm : DataMem → BitVec 64 → Prop} {Block : Type} {C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block)}
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr}
+
+/-- A run that surely ends in `N` reaches the state where it ends. -/
+theorem reached {N : MachineState → Prop} {s : MachineState} (h : Eventually (step1 Host.exe) N s) :
+    Eventually (step1 Host.exe) (fun st ↦ N st ∧ Runs Host.exe s st) s := eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) h
 
 /-- **`prove_execution` in a call of Prove, from its entry to the cuts of the build, with the memory that the process keeps** (`RetainedFrom`), or to `FrontErr`, or to a stop. The
 premises are those of `prove_execution_packets`, with the memory `img` and the steps `steps` of the run given (`RunsProgAt`). The memory's bytes come from `cpu::prove`'s entry `m` with the runtime at `σ`. -/
@@ -311,7 +318,7 @@ theorem prove_execution_retained (K : RunCode cd) (L : BuildRunLink) (E : Layout
     ColdLibs.of_contracts B.contracts B.df (by omega) B.worker
   -- the image at the build's start, and the cuts for the memory of a ready state there, if there is one
   obtain ⟨cold, T, pool, wp, sc, -, hrun'⟩ := from_entry (C := C) (Q := fun σ' hold a m1 st ↦ BuildRest (execStack b + 8) σ' tb off a m1 ∧
-      PacketCuts b.rt (execStack b + 8) cd σ' tb off x (reg mx .r8) hold a m1 st ∧
+      (PacketCuts b.rt (execStack b + 8) cd σ' tb off x (reg mx .r8) hold a m1 st ∧ Runs Host.exe ⟨m1, Host.addrOf (cd + 118)⟩ st) ∧
       (∀ q ∈ buildFreed a m1, q ∈ ebl ++ kbl) ∧
       ((∃ M t, ReadyFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m σ' tb off M m1 ∧ BuildFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m (execStack b + 8) σ' tb M t a m1) →
         ∃ M t, ReadyFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m σ' tb off M m1 ∧ BuildFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m (execStack b + 8) σ' tb M t a m1 ∧
@@ -321,8 +328,8 @@ theorem prove_execution_retained (K : RunCode cd) (L : BuildRunLink) (E : Layout
     hstk hL hM hC hrun hspan (A.made.stacked hv) rfl fun σ' hold a m1 F R hpow hfr ↦ by
       by_cases hg : ∃ M t, ReadyFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m σ' tb off M m1 ∧ BuildFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m (execStack b + 8) σ' tb M t a m1
       · obtain ⟨M, t, hM, hB'⟩ := id hg
-        exact (packets_retained_all K F hB hpow R hM.ready hM.safe).mono fun _ hx ↦ ⟨R, hx.packets, hfr, fun _ ↦ ⟨M, t, hM, hB', hx⟩⟩
-      · exact (packets_run K F hB hpow R).mono fun _ hx ↦ ⟨R, hx, hfr, fun h ↦ absurd h hg⟩
+        exact (reached (packets_retained_all K F hB hpow R hM.ready hM.safe)).mono fun _ hx ↦ ⟨R, ⟨hx.1.packets, hx.2⟩, hfr, fun _ ↦ ⟨M, t, hM, hB', hx.1⟩⟩
+      · exact (reached (packets_run K F hB hpow R)).mono fun _ hx ↦ ⟨R, hx, hfr, fun h ↦ absurd h hg⟩
   refine ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, hrun'.mono fun st hx ↦ ?_⟩
   cases hx with
   | build d m1 σ' a runs at_ entry cut =>

@@ -10,6 +10,7 @@ public import ProverAsm.Contract.Prove.ProveToOod
 import ProverAsm.Contract.Prove.ColdEnv
 import ProverAsm.Contract.Prove.Handoff.FromProve
 import ProverX64V3Clmul.Execute.ExecOnce.ExecPlacedOf
+import ProverX64V3Clmul.Execute.SegRun.Top.Prep.JoinStopLeast
 import ProverX64V3Clmul.Shim.Drop.Prog.Spec
 import ProverAsm.Heavy
 
@@ -19,8 +20,11 @@ import ProverAsm.Heavy
 - `OwnOnce`: a call of `execute_once` in the run from Prove's entry, with its precondition; the runtime's state and the shared memory are those of `cpu::prove`'s call, and the
   elements' own blocks are live, have no shared byte and are none of the lanes' buffer;
 - `prove_to_own`: a legal call of Prove reaches `OwnOnce`, or `FinalK`: a return of Prove, or a failed allocation;
-- **`prove_to_seed_own`**: it reaches the interpreter's call in that call (`EndAt`), or `FinalK`, a claim's stop or a stop of the pool's setup. Each premise is one of Prove's
-  entry, as `prove_published` takes them. Those on the replay are not needed.
+- `SeedOwnEnd`: the ends of the run up to the interpreter's call in that call, each at its place: the interpreter's call (`AtSeedOwn`); before any such call of `execute_once`, Prove's
+  return or a failed allocation; inside the call, before the interpreter's, a failed allocation or a stop of a setup of the pool;
+- **`prove_to_seed_own`**: a legal call of Prove reaches one of them. Each premise is one of Prove's entry, as `prove_published` takes them. Those on the replay are not needed.
+
+`resume_unwind` can be a stop only inside a setup, as `SetupStopIn` allows each stop entry there.
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
@@ -34,8 +38,9 @@ open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Model.Execute (planNew)
 open ProverAsm.Model.Orch (Callees)
 open ProverAsm.Statement.Build.X64 (gPowTablesLabel gPowBlocks GPowTablesAt)
-open ProverX64V3Clmul.DispKit (Runs ColdStopIn eventually_runsBy setupStops_tied)
-open ProverX64V3Clmul.Execute.SegRun.Top.Prep (JoinStop joinStop_ok)
+open ProverX64V3Clmul.DispKit (Runs RunsBy SetupStopIn eventually_runsBy setupStops_abort)
+open ProverX64V3Clmul.Execute.SegRun.Top.Prep (allocAbort_ok)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Shim (cpuProveLabel)
 open ProverX64V3Clmul.Shim.StartK (StartSpecK startWrites)
 
@@ -46,7 +51,8 @@ open ProverX64V3Clmul.Shim.StartK (StartSpecK startWrites)
 - `made`, `shared`, `runs`: `start` made `program`, and the run reached `cpu::prove`'s call at `m0`, with the shared memory there;
 - `start`, `loaded`, `built`: that call's start, the executor's image there, and `isa::g_pow`'s `TABLES` built;
 - `pre`: `execute_once`'s precondition at `m`, in the state `σ0` of the runtime and with the shared memory of `cpu::prove`'s call;
-- `own`: the elements' own blocks. -/
+- `own`: the elements' own blocks;
+- `reach`: the run from `cpu::prove`'s call reached `execute_once` at `m`. -/
 structure OwnOnce [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off So : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
     (program : ProverAsm.Model.Shim.Program) (bl0 : List HeapBlock) (σ0 : RtState) (m0 : MachineData) (bl : List HeapBlock) (seg : Bool) (m : MachineData) : Prop where
   made : ProverX64V3Clmul.Shim.StartProgram x program
@@ -57,21 +63,50 @@ structure OwnOnce [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S
   built : TablesBuilt m0.dmem
   pre : ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine b.S m0 q ∨ HeldMem σ0 (Hm m0.dmem) q) σ0 m0 shimRepr b.rt So σ0 (Hm m0.dmem) x program bl seg m
   own : ∀ b ∈ elemsBlocks m.dmem (reg m .rdx) 0 program.decoded.witness.length, b ∈ σ0.live ∧ ¬ Meets (Hm m0.dmem) b ∧ b ∉ onceBuf m
+  reach : Runs Host.exe ⟨m0, Kraken.label! cpuProveLabel⟩ ⟨m, Kraken.label! executeOnceLabel⟩
 
-/-- **The interpreter's call in that call of `execute_once`**: `OwnOnce` at `m`, the pool `P` that memory shows there, and `EndAt` at `st`. -/
+/-- **The state `st` is at such a call of `execute_once`.** -/
+def AtOwnOnce [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off So : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (st : MachineState) : Prop :=
+  st.pc = Kraken.label! executeOnceLabel ∧ ∃ program bl0 σ0 m0 bl seg, OwnOnce b tb off So Hm x program bl0 σ0 m0 bl seg st.data
+
+/-- **The interpreter's call at `st`** for the call of `execute_once` at `m`, with the pool `P` that memory shows at `m`: `EndAt`, and `TABLES` as at `m`. -/
+def SeedOf [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
+    (program : ProverAsm.Model.Shim.Program) (σ0 : RtState) (m0 : MachineData) (seg : Bool) (m : MachineData) (P : PoolSt) (st : MachineState) : Prop :=
+  ∃ (T : Nat) (r : RtState) (t : Option Hints.GPowHdr),
+    (GPowTablesAt r st.data.dmem ∧ ProverAsm.Runtime.WordAt st.data.dmem (addrOf gPowTablesLabel + 48#64) 4 0 ∧
+      ∀ q, InRange (addrOf gPowTablesLabel) 56 q ∨ ProverAsm.Statement.TranscriptTier.InRegions (gPowBlocks m.dmem) q → st.data.dmem.get? q = m.dmem.get? q) ∧
+    EndAt b.rt (callOf b.rt (S + segRunFrame) σ0 program m) (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
+      x.prog (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)
+      (DispatchWr σ0 tb P m.dmem T)
+      (CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0
+        (EntryWr tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 m.dmem σ0 (Hm m0.dmem) m (· ∈ onceBuf m)) S T r t st.data)
+      S T k ke ks seg r t st
+
+/-- **The interpreter's call in that call of `execute_once`**: `OwnOnce` at `m`, the pool `P` that memory shows there, the run from `m` to `st`, and `SeedOf` at `st`. -/
 def AtSeedOwn [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
     (st : MachineState) : Prop :=
   ∃ (program : ProverAsm.Model.Shim.Program) (bl0 : List HeapBlock) (σ0 : RtState) (m0 : MachineData) (bl : List HeapBlock) (seg : Bool) (m : MachineData) (P : PoolSt),
     OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl seg m ∧ P.At σ0 tb (tb + addrOf workerIdDtpoffLabel) off m.dmem ∧
-    ∃ (T : Nat) (r : RtState) (t : Option Hints.GPowHdr),
-      (GPowTablesAt r st.data.dmem ∧ ProverAsm.Runtime.WordAt st.data.dmem (addrOf gPowTablesLabel + 48#64) 4 0 ∧
-        ∀ q, InRange (addrOf gPowTablesLabel) 56 q ∨ ProverAsm.Statement.TranscriptTier.InRegions (gPowBlocks m.dmem) q → st.data.dmem.get? q = m.dmem.get? q) ∧
-      EndAt b.rt (callOf b.rt (S + segRunFrame) σ0 program m) (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
-        x.prog (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)
-        (DispatchWr σ0 tb P m.dmem T)
-        (CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0
-          (EntryWr tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 m.dmem σ0 (Hm m0.dmem) m (· ∈ onceBuf m)) S T r t st.data)
-        S T k ke ks seg r t st
+    Runs Host.exe ⟨m, Kraken.label! executeOnceLabel⟩ st ∧ SeedOf b tb off S k ks ke Hm x program σ0 m0 seg m P st
+
+/-- **The ends of the run** from Prove's entry `b` up to the interpreter's call in `execute_once`:
+
+- `seed`: the interpreter's call, in the call of `execute_once` that this run reached;
+- `final`: Prove returned, and up to there this run met no call of `execute_once` with `OwnOnce`;
+- `startup`: an allocation failed, and up to there this run met no such call;
+- `inside`: this run reached such a call at `m` and `st` from `m`, and met no interpreter's call (`SeedOf`) in between. `st` is a failed allocation, or a stop of a setup of the pool
+  that this run calls. The latter only if there is no pool at Prove's entry. -/
+inductive SeedOwnEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat)
+    (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (st : MachineState) : Prop
+  | seed (at_ : AtSeedOwn b tb off S k ks ke Hm x st)
+  | final (end_ : FinalK C₀ b tb x st) (returned : ¬ ProverAsm.Statement.AtAllocFailure st)
+      (early : RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) Hm x) ⟨b.m0, Host.addrOf b.k⟩ st)
+  | startup (stop : ProverAsm.Statement.AtAllocFailure st)
+      (early : RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) Hm x) ⟨b.m0, Host.addrOf b.k⟩ st)
+  | inside {program : ProverAsm.Model.Shim.Program} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData} {bl : List HeapBlock} {seg : Bool} {m : MachineData} {P : PoolSt}
+      (call : OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl seg m)
+      (early : RunsBy Host.exe (SeedOf b tb off S k ks ke Hm x program σ0 m0 seg m P) ⟨m, Kraken.label! executeOnceLabel⟩ st)
+      (stop : AllocAbort st ∨ PoolUninit b.m0.dmem ∧ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st)
 
 end
 
@@ -93,8 +128,7 @@ theorem prove_to_own
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The contract of `start`.
     (hstart : StartSpecK shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Kraken.label! executeOnceLabel ∧ ∃ program bl0 σ0 m0 bl seg,
-      OwnOnce b tb off So (callMem tb M t) x program bl0 σ0 m0 bl seg st.data) ∨ FinalK C₀ b tb x st) ⟨b.m0, Host.addrOf b.k⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ AtOwnOnce b tb off So (callMem tb M t) x st ∨ FinalK C₀ b tb x st) ⟨b.m0, Host.addrOf b.k⟩ := by
   have K := runCode hl hm hcd
   obtain ⟨_, hcp⟩ := K.cpuProve
   obtain ⟨_, hcw⟩ := K.executeWith
@@ -123,13 +157,21 @@ theorem prove_to_own
   have a3' : SharedCall shimRepr tb (tb + addrOf workerIdDtpoffLabel) off b.σ₀ b.m0 (callMem tb M t m0.dmem) b.S σ0 program bl0 m0 := { a3 with inputs := inputsOff_owned a3.inputs }
   have hs : PublishStart b.rt tb off b.S x program bl0 x.rho σ0 (callMem tb M t m0.dmem) m0 := publish_start a2' a3' a7 hρ L.path
   have hld := ExecLoaded.at_call_of hxo I.ready.table hMx a8 a3 hlk c3
-  refine (once_of_prove (V := publishVocab tb off σ0 m0 m0.dmem) (Sc := b.S - 1024) (So := So) hcp hcw hρ a2 ⟨tabled_start hs.shared.1, hs.shared.2⟩ a3.inputs a3.hole
-    (fun q hq ↦ a3.live q (.inl hq)) hlib.1 (by omega) (by omega)).mono fun st' ⟨h0, bl, seg, h1⟩ ↦ .inl ⟨h0, program, bl0, σ0, m0, bl, seg, ?_⟩
+  refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (once_of_prove (V := publishVocab tb off σ0 m0 m0.dmem) (Sc := b.S - 1024) (So := So) hcp hcw hρ a2 ⟨tabled_start hs.shared.1, hs.shared.2⟩ a3.inputs a3.hole
+    (fun q hq ↦ a3.live q (.inl hq)) hlib.1 (by omega) (by omega))).mono fun st' ⟨⟨h0, bl, seg, h1⟩, hr'⟩ ↦ .inl ⟨h0, program, bl0, σ0, m0, bl, seg, ?_⟩
   obtain ⟨h2, h3⟩ := h1.own hLw
-  exact ⟨a1, a3', hr, hs, hld, a4.2, h2, h3⟩
+  obtain ⟨m, pc⟩ := st'
+  obtain rfl : pc = _ := h0
+  exact ⟨a1, a3', hr, hs, hld, a4.2, h2, h3, hr'⟩
 
-/-- **`leanvm_prover_prove` from its entry to the interpreter's call in `execute_once`**, in this run; or to `FinalK` (Prove returned, or an allocation failed), a claim's
-stop, or a stop of the pool's setup. No premise is on a state past Prove's entry. -/
+/-- **A pool that is set up at Prove's entry is set up at `cpu::prove`'s call.** -/
+theorem OwnOnce.warm {Hm : DataMem → BitVec 64 → Prop} {program : ProverAsm.Model.Shim.Program} {bl0 bl : List HeapBlock} {σ0 : RtState} {m0 m : MachineData} {seg : Bool}
+    (A : OwnOnce b tb off So Hm x program bl0 σ0 m0 bl seg m) (hu : ¬ PoolUninit b.m0.dmem) : ¬ PoolUninit m0.dmem := by
+  obtain ⟨M, t, h, -⟩ := vocab_iff.1 A.shared.shared.1
+  exact (h.thr.2 hu).2
+
+/-- **`leanvm_prover_prove` from its entry to the interpreter's call in `execute_once`**, or to one of the other ends of `SeedOwnEnd`. No premise is on a
+state past Prove's entry. -/
 theorem prove_to_seed_own
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
@@ -146,8 +188,7 @@ theorem prove_to_seed_own
     (hstart : StartSpecK shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    Eventually (step1 Host.exe) (fun st ↦ (AtSeedOwn b tb off S k ks ke (callMem tb M t) x st ∨ JoinStop st ∨ ColdStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨
-      FinalK C₀ b tb x st) ∧ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ := by
+    Eventually (step1 Host.exe) (SeedOwnEnd C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ := by
   obtain ⟨c1, -, -⟩ := execCode_of_listPlaced hl
   obtain ⟨-, -, -, ⟨_, hvar⟩, ⟨_, hget⟩⟩ := execFns_of_listPlaced hl hm
   have e1 : SegRun.workerFrame = 2096 := rfl
@@ -160,27 +201,34 @@ theorem prove_to_seed_own
   have hlock : (envLockLabel, 12) ∈ proveImageAll.statics := by decide +kernel
   have hnw : NoWrap (addrOf envLockLabel) 12 := (I.image.imageLink L.path).link.noWrap _ (List.mem_append_right _ (List.mem_map.2 ⟨_, hlock, rfl⟩))
   have henv : EnvLookupSite b.rt (S + segRunFrame) off := .of_getenv hvar hget hge hlib0.1 (by omega) hnw
-  refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) run).bind fun st ⟨h, hr⟩ ↦ ?_
+  refine (eventually_runsBy (R := AtOwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x) (fun _ h ↦ .inl h) run).bind fun st ⟨h, hr⟩ ↦ ?_
   rcases h with ⟨hpc, program, bl0, σ0, m0, bl, seg, A⟩ | h
   swap
-  · exact .done _ ⟨.inr (.inr (.inr h)), hr⟩
+  · by_cases ha : ProverAsm.Statement.AtAllocFailure st
+    · exact .done _ (.startup ha hr)
+    · exact .done _ (.final h ha hr)
   obtain ⟨m, pc⟩ := st
-  obtain rfl : pc = Host.addrOf k := hpc.trans (hpl.label (j := 0) rfl)
+  have hk : Kraken.label! executeOnceLabel = Host.addrOf k := hpl.label (j := 0) rfl
+  obtain rfl : pc = Kraken.label! executeOnceLabel := hpc
+  have hr : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! executeOnceLabel⟩ := hr.mono fun _ h ↦ h.elim
   obtain ⟨m1, y, es, hser, -⟩ := serialRun_of_execute hv A.made hex
   have hs : PublishStart (b.rt.withBudget b.rt.budget) tb off b.S x program bl0 x.rho σ0 (callMem tb M t m0.dmem) m0 := A.start
-  obtain ⟨P, hP, seed⟩ := seed_at_run_elems (rt := b.rt) (Sl := b.rt.budget) (S := S) (Cs := JoinStop)
-    (Stp := fun st ↦ (JoinStop st ∨ ColdStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st) ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) hpl hks hke c1 hs A.loaded A.built A.made hv
-    hser.frame B.contracts B.df henv h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ h ↦ .inl h.1) joinStop_ok
-    (.of_setups (fun _ h ↦ .inl (.inl (.inl h.1))) (setupStops_tied fun _ h ↦ .inr h)) A.pre A.own
-  refine (untie hr seed).mono fun st' ⟨h, hr'⟩ ↦ ⟨?_, hr'⟩
-  rcases h with (h | h) | h
-  · exact .inr (.inl h)
-  · exact .inr (.inr (.inl h))
-  · exact .inl ⟨program, bl0, σ0, m0, bl, seg, m, P, A, hP, h⟩
+  let G (st : MachineState) : Prop := AllocAbort st ∨ PoolUninit b.m0.dmem ∧ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st
+  obtain ⟨P, hP, seed⟩ := seed_at_run_elems (rt := b.rt) (Sl := b.rt.budget) (S := S) (Cs := AllocAbort)
+    (Stp := fun st ↦ G st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) hpl hks hke c1 hs A.loaded A.built A.made hv
+    hser.frame B.contracts B.df henv h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ h ↦ h) allocAbort_ok
+    ⟨fun _ h ↦ .inl (.inl h), fun hu ↦ setupStops_abort (fun _ h _ ↦ .inl h) fun _ h ↦ .inr ⟨Classical.byContradiction fun hn ↦ A.warm hn hu, h⟩⟩ A.pre A.own
+  rw [← hk] at seed
+  refine (eventually_runsBy (R := SeedOf b tb off S k ks ke (callMem tb M t) x program σ0 m0 seg m P) (fun _ h ↦ .inr h) seed).mono fun st' ⟨h, hr'⟩ ↦ ?_
+  have hrs : Runs Host.exe ⟨m, Kraken.label! executeOnceLabel⟩ st' := hr'.mono fun _ h ↦ h.elim
+  rcases h with h | h
+  · exact .inside A hr' (h.resolve_right fun hn ↦ hn (hr.trans hrs))
+  · exact .seed ⟨program, bl0, σ0, m0, bl, seg, m, P, A, hP, hrs, h⟩
 
 end
 
 #guard_axioms prove_to_own
+#guard_axioms OwnOnce.warm
 #guard_axioms prove_to_seed_own
 
 end ProverX64V3Clmul.Execute.ExecOnce
