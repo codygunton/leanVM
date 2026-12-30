@@ -226,7 +226,7 @@ theorem Hp.step {Ls : List (BitVec 64 × Nat)} {m m' : MachineData} {env : Env} 
     (H : Hp c 16 X Ls dr m0 σ m) (hm : Match env S m')
     (hwf : env.WFRo) (h0 : env.mem0 = m.dmem) (hd : env.df = m.df)
     (hb : env.regions[0]? = some (c.base, 74480)) (hwi : ProverX64V3Clmul.Trace.writesIn [0] S = true)
-    {ws dr' : List (Nat × Nat)} (hko : keepsOff 0 74480 ws S.mem = true) (hlow : (0, 16) ∈ dr')
+    {ws dr' : List (Nat × Nat)} (hko : keepsBy 0 74480 ws S.mem = true) (hlow : (0, 16) ∈ dr')
     (hws : ∀ ab ∈ ws, ab ∈ dr') {r' : Nat} (hsp : S.reg .rsp = some (.ptr 0 (r' : Int))) :
     Hp c r' X Ls dr' m σ m' ∧ ∀ q, ¬ InRange c.base 74480 q → m'.dmem.get? q = m.dmem.get? q :=
   ⟨⟨H.rebase.ls.walk hm hwf h0 hd hb hwi hko (fun ab hab ↦ List.mem_singleton.mp hab ▸ hlow) hws hsp, H.live, H.offX⟩,

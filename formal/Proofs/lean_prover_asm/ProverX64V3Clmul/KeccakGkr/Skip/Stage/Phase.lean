@@ -3,12 +3,10 @@ module
 public import ProverX64V3Clmul.KeccakGkr.Skip.Stage.Keep
 
 /-!
-# The staging's phases: a chain, then `run_group` (x86-64)
+# The staging's ends, and what it keeps (x86-64)
 
-- `phase90`, `phase127`: a chain of the staging whose end is checked (`check90`, `check127`) takes
-  the machine to `b90` (or `b127`) at a template holding what the next step reads (`End90`,
-  `End127`).
-- `skept_slay`, `skept_lay`: a chain and `run_group` keep memory as `StageSpec` says (`SKept`): the
+- `End90`, `End127`: a template at `b90` (or `b127`) that holds what the next step reads.
+- `skept_slay`, `skept_lay`: the staging and `run_group` keep memory as `StageSpec` says (`SKept`): the
   frame's words a task keeps and the weights' headers are words both templates hold
   (`same_word`); the read-only regions are kept; the rest is outside the regions.
 - `var_bytes`, `lit_wordAt`: a template's words as memory.
@@ -22,41 +20,23 @@ open ProverAsm.Model.KeccakGkr.Clmul
 
 @[expose] public section
 
-/-- **A chain's end at `b90`** for group `half` of `(r, zs)`, from `T`. -/
+/-- The first template has the frame's words a task keeps and the weights' headers, whole words, their values closed. -/
+def StartOk (T : CutT) : Prop :=
+  (∀ o ∈ kwOffs, ∃ w ∈ T.words, w.r = 0 ∧ w.off = o ∧ w.n = 8 ∧ closedB w.v = true ∧ w ∈ keepW T) ∧
+    ∀ u < 12, ∃ w ∈ T.words, w.r = 1 ∧ w.off = 30016 + 8 * u ∧ w.n = 8 ∧ closedB w.v = true ∧ w ∈ hdrW T
+
+/-- **The staging's end at `b90`** for group `half` of `(r, zs)`, from `T`. -/
 def End90 (T Te : CutT) (r zs half : Nat) : Prop :=
-  startOk T = true ∧ Te.regs.lookup .r14 = some (.label jt0) ∧ Te.regs.lookup .r10 = some (.lit half) ∧
+  StartOk T ∧ Te.regs.lookup .r14 = some (.label jt0) ∧ Te.regs.lookup .r10 = some (.lit half) ∧
     (Te.regs.lookup .rax).bind lowByte = some (if half = 0 then 1 else 0) ∧
     ∀ w ∈ need90 T r zs half, w ∈ Te.words
 
-/-- **The last chain's end at `b127`**, from `T`. -/
-def End127 (T Te : CutT) : Prop := startOk T = true ∧ ∀ w ∈ need127 T, w ∈ Te.words
+/-- **The staging's end at `b127`**, from `T`. -/
+def End127 (T Te : CutT) : Prop := StartOk T ∧ ∀ w ∈ need127 T, w ∈ Te.words
 
 end
 
 public section
-
-theorem check90_spec {T : CutT} {i : Nat} {plan : List SStep} {r zs half : Nat}
-    (h : check90 T i plan r zs half = true) :
-    ∃ Te, chainS T i plan = some (Te, b90Offset) ∧ End90 T Te r zs half := by
-  unfold check90 at h
-  split at h
-  · rename_i Te ie hc
-    simp only [Bool.and_eq_true, beq_iff_eq] at h
-    obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := h
-    subst h2
-    exact ⟨Te, hc, h1, h3, h4, h5, subWords_sound _ _ h6⟩
-  · cases h
-
-theorem check127_spec {T : CutT} {i : Nat} {plan : List SStep} (h : check127 T i plan = true) :
-    ∃ Te, chainS T i plan = some (Te, b127Offset) ∧ End127 T Te := by
-  unfold check127 at h
-  split at h
-  · rename_i Te ie hc
-    simp only [Bool.and_eq_true, beq_iff_eq] at h
-    obtain ⟨⟨h1, h2⟩, h3⟩ := h
-    subst h2
-    exact ⟨Te, hc, h1, subWords_sound _ _ h3⟩
-  · cases h
 
 /-- The frame's words a task keeps cover `StageKeep`. -/
 theorem kw_cover : ∀ p ∈ [(16, 8), (240, 16), (464, 32), (528, 16), (3680, 64)], ∀ t < p.2,
@@ -130,34 +110,16 @@ end
 section
 variable [Host]
 
-omit [Host] in
-theorem startOk_spec {T : CutT} (h : startOk T = true) :
-    (∀ o ∈ kwOffs, ∃ w ∈ T.words, w.r = 0 ∧ w.off = o ∧ w.n = 8 ∧ closedB w.v = true ∧ w ∈ keepW T) ∧
-    (∀ u < 12, ∃ w ∈ T.words, w.r = 1 ∧ w.off = 30016 + 8 * u ∧ w.n = 8 ∧ closedB w.v = true ∧
-      w ∈ hdrW T) := by
-  simp only [startOk, Bool.and_eq_true, List.all_eq_true, List.any_eq_true, beq_iff_eq,
-    List.mem_range, List.mem_append] at h
-  obtain ⟨⟨h1, h2⟩, h3⟩ := h
-  refine ⟨fun o ho ↦ ?_, fun u hu ↦ ?_⟩
-  · obtain ⟨w, hw, hwo⟩ := h1 o ho
-    have hw' := List.mem_filter.mp hw
-    simp only [Bool.and_eq_true, beq_iff_eq] at hw'
-    exact ⟨w, hw'.1, hw'.2.1.1, hwo, hw'.2.1.2, h3 w (.inl hw), hw⟩
-  · obtain ⟨w, hw, hwo, hwn⟩ := h2 u hu
-    have hw' := List.mem_filter.mp hw
-    simp only [Bool.and_eq_true, beq_iff_eq] at hw'
-    exact ⟨w, hw'.1, hw'.2.1, hwo, hwn, h3 w (.inr hw), hw⟩
-
-/-- **A chain keeps memory as `StageSpec` says**: the frame's words a task keeps and the weights'
+/-- **The staging keeps memory as `StageSpec` says**: the frame's words a task keeps and the weights'
 headers are words of both templates, the read-only regions are kept, the rest is outside. -/
 theorem skept_slay {G : Geo} {pk : ℕ → ℕ → ℕ → BitVec 64} {m m' : MachineData} {T Te : CutT}
     (hFN : (G.F - 8#64).toNat + 33896 ≤ 2 ^ 64) (hFal : G.F.toNat % 32 = 0)
     (hrsp : reg m .rsp = G.F) (hr15 : reg m .r15 = G.box)
     (hA0 : AtCut slay T (Vread m.dmem G pk) m) (hA : AtCut slay Te (Vread m.dmem G pk) m')
-    (hk : Keeps slay (Vread m.dmem G pk) m m') (hst : startOk T = true)
+    (hk : Keeps slay (Vread m.dmem G pk) m m') (hst : StartOk T)
     (hsub : ∀ w ∈ keepW T ++ hdrW T, w ∈ Te.words) : SKept G.F G.box m.dmem m'.dmem := by
   intro p hbox hfr
-  obtain ⟨hkw, hhd⟩ := startOk_spec hst
+  obtain ⟨hkw, hhd⟩ := hst
   obtain ⟨hfb1, hfb2⟩ := frame_base hFN hFal
   have hb0 : (slay.env m (Vread m.dmem G pk)).base 0 = G.F := (slay_base0 _ _).trans hrsp
   have hb1 : (slay.env m (Vread m.dmem G pk)).base 1 = G.box := (slay_base1 _ _).trans hr15
@@ -284,35 +246,6 @@ theorem skept_lay {G : Geo} {m m' : MachineData} {half : Nat} {V : Nat → BitVe
       exact absurd (by unfold InRange; rw [add_sub_cancel_left, BitVec.toNat_ofNat,
         Nat.mod_eq_of_lt (by omega)]; exact ht) hbox
   · exact hk.2.1 p fun r b n hb hc ↦ hin ⟨r, b, n, hb, hc⟩
-
-end
-
-section
-variable [Host] {G : Geo} {pk : ℕ → ℕ → ℕ → BitVec 64}
-
-/-- **A chain to `b90`**, its end checked: the machine at `b90` at a template holding what the next
-step reads. -/
-theorem phase90 {k : Nat} (hp : Placed code k) {T : CutT} {i : Nat}
-    {plan : List SStep} {r zs half : Nat} (hc : check90 T i plan r zs half = true)
-    {block : ℕ → BitVec 64} (st : MachineState) (hpc : st.pc = Host.addrOf (k + i))
-    (hA : AtCut slay T (Vread st.data.dmem G pk) st.data)
-    (hE : EmbV (Vread st.data.dmem G pk) block plan) (hB : BlockAt (Vread st.data.dmem G pk) block st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b90Offset) ∧
-      ∃ Te, End90 T Te r zs half ∧ AtCut slay Te (Vread st.data.dmem G pk) st'.data ∧
-        Keeps slay (Vread st.data.dmem G pk) st.data st'.data) st :=
-  let ⟨Te, hch, hend⟩ := check90_spec hc
-  (stage_ok hp plan T i st hch hE hpc hA hB).mono fun _ ⟨h1, h2, h3⟩ ↦ ⟨h1, Te, hend, h2, h3⟩
-
-/-- **The last chain**, to `b127`. -/
-theorem phase127 {k : Nat} (hp : Placed code k) {T : CutT} {i : Nat} {plan : List SStep}
-    (hc : check127 T i plan = true) {block : ℕ → BitVec 64} (st : MachineState)
-    (hpc : st.pc = Host.addrOf (k + i)) (hA : AtCut slay T (Vread st.data.dmem G pk) st.data)
-    (hE : EmbV (Vread st.data.dmem G pk) block plan) (hB : BlockAt (Vread st.data.dmem G pk) block st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b127Offset) ∧
-      ∃ Te, End127 T Te ∧ AtCut slay Te (Vread st.data.dmem G pk) st'.data ∧
-        Keeps slay (Vread st.data.dmem G pk) st.data st'.data) st :=
-  let ⟨Te, hch, hend⟩ := check127_spec hc
-  (stage_ok hp plan T i st hch hE hpc hA hB).mono fun _ ⟨h1, h2, h3⟩ ↦ ⟨h1, Te, hend, h2, h3⟩
 
 end
 

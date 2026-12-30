@@ -77,14 +77,14 @@ abbrev nxS : Sym := .bin .add .W64 (.lit 56) (.reg .rdx)
       keepR [.rbx, .r13, .r15] lf.S && decide (lf.S.reg .r14 = some (.ptr 1 0)) &&
       decide (lf.S.reg .rdi = some (.load 2 8 8)) && decide (lf.S.reg .r12 = some (.load 1 0 8)) &&
       wroteAt 0 48 8 (.load 1 16 8) lf.S.mem && wroteAt 0 80 8 (.load 1 24 8) lf.S.mem &&
-      keepsOff 0 74480 [(0, 16), (48, 56), (80, 88)] lf.S.mem)
+      keepsBy 0 74480 [(0, 16), (48, 56), (80, 88)] lf.S.mem)
 
 /-- A walk to the free of a weight vector, whose header is at offset `o` of the box's headers. -/
 @[expose] def okHdr (o r : Nat) (rs : List Reg64) (ex : SState → Bool) (lf : Leaf) : Bool :=
   decide ((capC 1 o, true) ∈ lf.conds) && decide (lf.stop = .at r) ||
     (decide (lf.stop = .call "free" r) && writesIn [0] lf.S && decide (lf.S.reg .rsp = some (.ptr 0 8)) &&
       keepR rs lf.S && decide (lf.S.reg .r12 = some (.ptr 1 (-30016))) &&
-      decide (lf.S.reg .rdi = some (.load 1 (o + 8) 8)) && keepsOff 0 74480 [(0, 16)] lf.S.mem && ex lf.S)
+      decide (lf.S.reg .rdi = some (.load 1 (o + 8) 8)) && keepsBy 0 74480 [(0, 16)] lf.S.mem && ex lf.S)
 
 @[expose] def okMC : Leaf → Bool := okHdr 24 2733 [.rbx, .r13, .r14, .r15] fun _ ↦ true
 @[expose] def okMD : Leaf → Bool := okHdr 48 2740 [.r13, .r14, .r15] fun S ↦ decide (S.reg .rbx = some (.label "free"))
@@ -92,7 +92,7 @@ abbrev nxS : Sym := .bin .add .W64 (.lit 56) (.reg .rdx)
 @[expose] def okME (lf : Leaf) : Bool :=
   decide (lf.stop = .callAt (.reg .rbx) 2744) && writesIn [0] lf.S && decide (lf.S.reg .rsp = some (.ptr 0 8)) &&
     keepR [.rbx, .r13, .r14, .r15] lf.S && decide (lf.S.reg .rdi = some (.reg .r12)) &&
-    keepsOff 0 74480 [(0, 16)] lf.S.mem
+    keepsBy 0 74480 [(0, 16)] lf.S.mem
 
 @[expose] def okMF (lf : Leaf) : Bool :=
   decide (lf.stop = .at 2750) && decide (lf.S.mem = []) && decide (lf.S.reg .rsp = some (.ptr 0 16)) &&
@@ -113,7 +113,7 @@ abbrev nxS : Sym := .bin .add .W64 (.lit 56) (.reg .rdx)
   decide ((zC .r15, true) ∈ lf.conds) && decide (lf.stop = .at 2709) ||
     (decide (lf.stop = .callAt (.reg .r8) 2771) && writesIn [0] lf.S && decide (lf.S.reg .rsp = some (.ptr 0 8)) &&
       keepR [.r13, .r14, .rdi] lf.S && decide (lf.S.reg .rbx = some (.load 0 176 8)) &&
-      keepsOff 0 74480 [(0, 16)] lf.S.mem)
+      keepsBy 0 74480 [(0, 16)] lf.S.mem)
 
 @[expose] def okMI (lf : Leaf) : Bool :=
   decide (lf.stop = .at 2709) && decide (lf.S.mem = []) && keepR [.rsp, .rbx, .r13, .r14] lf.S

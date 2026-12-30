@@ -5,14 +5,12 @@ import ProverAsm.Heavy
 public meta import ProverX64V3Clmul.KeccakGkr.Skip.Stage.Read
 
 /-!
-# What the staging's chains establish, and `run_group`'s template read off (x86-64)
+# What the staging establishes, and `run_group`'s template read off (x86-64)
 
-- `subWords`: the words a chain's last template must hold, checked by one merge of two ordered
-  lists (`subWords_sound`).
 - `lowByte`: a register's low byte, from a literal or a byte merged into a value.
 - `bchain`: the value of eight bytes stored one at a time, as the executor builds it, and its bytes
   (`bchain_byte`).
-- `same_word`: a word two templates both hold, across what a chain keeps, is kept.
+- `same_word`: a word two templates both hold, across what the staging keeps, is kept.
 - `atCut_T90`: the machine is at `run_group`'s template `T90 half`, its variables read off (`Vlay`).
 -/
 
@@ -22,13 +20,6 @@ open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.KeccakGkr.SkipClmulSkipB
 open ProverAsm.Runtime (WordAt wordOf addrOf)
 
 @[expose] public section
-
-/-- The words `es` are all in `ws`, both in order (`wordLe`). -/
-def subWords : List Write → List Write → Bool
-  | [], _ => true
-  | _ :: _, [] => false
-  | e :: es, w :: ws => if e == w then subWords es ws else subWords (e :: es) ws
-termination_by es ws => es.length + ws.length
 
 /-- A register's low byte, when it is known. -/
 def lowByte : Sym → Option Nat
@@ -48,20 +39,6 @@ def Vlay [Kraken.Labels] (d : DataMem) (G : Geo) (rax : BitVec 64) (i : Nat) : B
 end
 
 public section
-
-theorem subWords_sound : ∀ (es ws : List Write), subWords es ws = true → ∀ e ∈ es, e ∈ ws
-  | [], _, _, _, he => absurd he List.not_mem_nil
-  | _ :: _, [], h, _, _ => by simp [subWords] at h
-  | e :: es, w :: ws, h, x, hx => by
-    unfold subWords at h
-    split at h
-    · rename_i hew
-      have hew : e = w := by simpa using hew
-      rcases List.mem_cons.mp hx with rfl | hx
-      · exact hew ▸ List.mem_cons_self
-      · exact List.mem_cons_of_mem _ (subWords_sound es ws h x hx)
-    · exact List.mem_cons_of_mem _ (subWords_sound (e :: es) ws h x hx)
-termination_by es ws => es.length + ws.length
 
 section
 variable [Kraken.Labels] {env : Env}
@@ -145,7 +122,7 @@ theorem bchain_byte : ∀ (l : List Sym), (∀ x ∈ l, (x.eval env).toNat < 256
       rfl
 
 
-/-- **A word both templates hold is kept** across what a chain keeps. -/
+/-- **A word both templates hold is kept** across what the staging keeps. -/
 theorem same_word {L : Layout} {T T' : CutT} {V : Nat → BitVec 64} {m m' : MachineData}
     (hA : AtCut L T V m) (hA' : AtCut L T' V m') (hat : L.at m' V = L.at m V) {w : Write}
     (hw : w ∈ T.words) (hw' : w ∈ T'.words) (hc : closedB w.v = true) {i : Nat} (hi : i < w.n) :

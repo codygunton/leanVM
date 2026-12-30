@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Skip.Calls
 public import ProverX64V3Clmul.KeccakGkr.Skip.InitCall
+public import ProverX64V3Clmul.KeccakGkr.ProveLayer.KeepsBy
 public import ProverX64V3Clmul.KeccakGkr.ProveLayer.SkipSite
 import ProverAsm.Heavy
 
@@ -99,7 +100,7 @@ theorem LSt.writes (h : LSt c r X dr m0 σ m) {r' : Nat} {dr' : List (Nat × Nat
 theorem LSt.walk (h : LSt c r X dr m0 σ m) {env : Env} {S : SState} (hm : Match env S m')
     (hwf : env.WFRo) (h0 : env.mem0 = m.dmem) (hd : env.df = m.df)
     (hb : env.regions[0]? = some (c.base, 74480)) (hwi : writesIn [0] S = true) {ws dr' : List (Nat × Nat)}
-    (hko : keepsOff 0 74480 ws S.mem = true) (hsub : ∀ ab ∈ dr, ab ∈ dr') (hws : ∀ ab ∈ ws, ab ∈ dr')
+    (hko : keepsBy 0 74480 ws S.mem = true) (hsub : ∀ ab ∈ dr, ab ∈ dr') (hws : ∀ ab ∈ ws, ab ∈ dr')
     {r' : Nat} (hsp : S.reg .rsp = some (.ptr 0 (r' : Int))) : LSt c r' X dr' m0 σ m' := by
   refine h.writes hsub ((hm.regs .rsp _ hsp).trans ?_) (hm.df.trans (hd.trans h.df))
     (h0 ▸ hm.kept_ro hwf) (fun q hq ↦ ?_) fun j hj ho ↦ ?_
@@ -109,7 +110,7 @@ theorem LSt.walk (h : LSt c r X dr m0 σ m) {env : Env} {S : SState} (hm : Match
     rw [List.mem_singleton] at hr; subst hr; rw [hb] at hb'; cases hb'; exact hq hin
   · have := hm.mem 0 c.base 74480 hb j hj
     unfold memByte at this
-    rw [keepsOff_none hko hj fun ab hab ↦ ho ab (hws ab hab), h0] at this
+    rw [keepsBy_none hko hj fun ab hab ↦ ho ab (hws ab hab), h0] at this
     exact this
 
 /-- **A callee's precondition on the runtime**, at its entry. -/

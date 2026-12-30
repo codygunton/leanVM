@@ -46,7 +46,7 @@ abbrev endS : Sym := .bin .add .W64 (.reg .r13) (.load 0 176 8)
 @[expose] def okPA (lf : Leaf) : Bool :=
   decide (lf.stop = .call "calloc" 2700) && writesIn [0] lf.S && decide (lf.S.reg .rsp = some (.ptr 0 8)) &&
     keepR [.r12, .r13] lf.S && decide (lf.S.reg .rdi = some (.lit 3640)) && decide (lf.S.reg .rsi = some (.lit 1)) &&
-    wroteAt 0 176 8 endS lf.S.mem && keepsOff 0 74480 [(0, 16), (176, 184), (11472, 11504)] lf.S.mem
+    wroteAt 0 176 8 endS lf.S.mem && keepsBy 0 74480 [(0, 16), (176, 184), (11472, 11504)] lf.S.mem
 
 @[expose] def okPB (lf : Leaf) : Bool :=
   decide (lf.stop = .call hErr 10556) ||
@@ -61,7 +61,7 @@ abbrev capT : SBool := .cmp .eq .W64 (.load 0 112 8) (.lit 0)
 @[expose] def okPC (lf : Leaf) : Bool :=
   decide ((capT, true) ∈ lf.conds) && decide (lf.stop = .at 2778) ||
     (decide (lf.stop = .call "free" 2778) && writesIn [0] lf.S && decide (lf.S.reg .rsp = some (.ptr 0 8)) &&
-      keepR [.r13] lf.S && decide (lf.S.reg .rdi = some (.load 0 208 8)) && keepsOff 0 74480 [(0, 16)] lf.S.mem)
+      keepR [.r13] lf.S && decide (lf.S.reg .rdi = some (.load 0 208 8)) && keepsBy 0 74480 [(0, 16)] lf.S.mem)
 
 theorem okPA_run : ∃ lv, run code jumpTargets pyCuts 2689 pyA = some lv ∧ lv.all okPA = true :=
   ⟨_, kpyA, by heavy_decide⟩

@@ -90,7 +90,7 @@ abbrev hErr : Label := "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error"
       wroteAt 0 49888 8 (.ptr 0 1104) lf.S.mem && wroteAt 0 49896 8 (.ptr 0 2448) lf.S.mem &&
       wroteAt 0 1264 8 (.load 0 360 8) lf.S.mem && wroteAt 0 1272 8 (.reg .r13) lf.S.mem &&
       wroteAt 0 3024 8 (.ptr 0 1264) lf.S.mem && wroteAt 0 3040 8 (.reg .r14) lf.S.mem &&
-      keepsOff 0 74480 [(1024, 1032), (1264, 1280), (1800, 1808), (3024, 3048), (49872, 49904)] lf.S.mem)
+      keepsBy 0 74480 [(1024, 1032), (1264, 1280), (1800, 1808), (3024, 3048), (49872, 49904)] lf.S.mem)
 
 @[expose] def okSB (lf : Leaf) : Bool :=
   decide (lf.stop = .call hErr 2473) ||
@@ -98,21 +98,21 @@ abbrev hErr : Label := "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error"
       decide (lf.S.reg .rsp = some (.ptr 0 16)) && keepR [.rbx] lf.S && decide (lf.S.reg .r12 = some thrS) &&
       decide (lf.S.reg .r14 = some (.load 1 0 8)) && decide (lf.S.reg .r15 = some (.load 1 8 8)) &&
       decide (lf.S.reg .rdx = some bytS) && wroteAt 0 176 8 bytS lf.S.mem &&
-      keepsOff 0 74480 [(176, 184)] lf.S.mem)
+      keepsBy 0 74480 [(176, 184)] lf.S.mem)
 
 @[expose] def okSC (lf : Leaf) : Bool :=
   decide ((zC .rdx, true) ∈ lf.conds) && decide (lf.stop = .at 2498) ||
     (decide (lf.stop = .call "posix_memalign" 2482) && writesIn [0] lf.S &&
       decide (lf.S.reg .rsp = some (.ptr 0 8)) && keepR [.rbx, .r12, .r14, .r15, .rdx] lf.S &&
       decide (lf.S.reg .rdi = some (.ptr 0 11472)) && decide (lf.S.reg .rsi = some (.lit 128)) &&
-      keepsOff 0 74480 [(8, 16), (11472, 11480)] lf.S.mem)
+      keepsBy 0 74480 [(8, 16), (11472, 11480)] lf.S.mem)
 
 @[expose] def okSD (lf : Leaf) : Bool :=
   decide (lf.stop = .call hErr 2473) ||
     (decide (lf.stop = .at 2498) && decide ((paC, false) ∈ lf.conds) && writesIn [0] lf.S &&
       decide (lf.S.reg .rsp = some (.ptr 0 16)) && keepR [.rbx, .r12, .r14, .r15] lf.S &&
       wroteAt 0 112 8 (.reg .r12) lf.S.mem && wroteAt 0 208 8 (.load 0 11472 8) lf.S.mem &&
-      keepsOff 0 74480 [(112, 120), (208, 216)] lf.S.mem)
+      keepsBy 0 74480 [(112, 120), (208, 216)] lf.S.mem)
 
 theorem okSA_run : ∃ lv, run code jumpTargets (2454 :: coldCuts) 2425 suA = some lv ∧ lv.all okSA = true :=
   ⟨_, ksuA, by heavy_decide⟩
@@ -237,10 +237,10 @@ theorem alloc_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hpm : 
         refine List.all_eq_true.mpr fun i hi ↦ ?_
         have := List.all_eq_true.mp hko i hi
         simp only [Bool.or_eq_true, List.any_cons, List.any_nil, Bool.or_false, decide_eq_true_eq] at this ⊢
-        rcases this with (h | h) | h
-        · exact .inl (.inl (by omega))
-        · exact .inl (.inr h)
-        · exact .inr h) (by simp) (fun _ h ↦ h) (r' := 8) hsp
+        rcases this with h | h | h
+        · exact .inl h
+        · exact .inr (.inl (by omega))
+        · exact .inr (.inr h)) (by simp) (fun _ h ↦ h) (r' := 8) hsp
   have hdi1 : reg st1.data .rdi = c.base + BitVec.ofNat 64 11472 := (hm1.regs .rdi _ hdi).trans
     (congrArg (c.base + ·) (show BitVec.ofInt 64 11472 = BitVec.ofNat 64 11472 by decide))
   have hsi1 : reg st1.data .rsi = 128#64 := hm1.regs .rsi _ hsi

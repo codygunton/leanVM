@@ -45,7 +45,7 @@ def okTB (lf : Leaf) : Bool :=
     decide (lf.S.reg .rbx = some (.ptr 1 0)) &&
     (List.range 16).all (fun q ↦ (List.range 3).all fun t ↦
       wroteAt 1 (24 * binP q + 8 * t) 8 (.load 0 (4944 + 24 * q + 8 * t) 8) lf.S.mem) &&
-    keepsOff 1 1944 ((List.range 16).map fun q ↦ (24 * binP q, 24 * binP q + 24)) lf.S.mem
+    keepsBy 1 1944 ((List.range 16).map fun q ↦ (24 * binP q, 24 * binP q + 24)) lf.S.mem
 
 /-- A free of the pointer in the frame's word `p`, unless the capacity in the word `o` is zero. -/
 def okFr (o p r : Nat) (rs : List Reg64) (lf : Leaf) : Bool :=
@@ -53,11 +53,11 @@ def okFr (o p r : Nat) (rs : List Reg64) (lf : Leaf) : Bool :=
       decide (lf.S.reg .rsp = some (.ptr 0 16)) && keepR rs lf.S ||
     (decide ((capC 0 o, false) ∈ lf.conds) && decide (lf.stop = .call "free" r) && writesIn [0] lf.S &&
       decide (lf.S.reg .rsp = some (.ptr 0 8)) && keepR rs lf.S && decide (lf.S.reg .rdi = some (.load 0 p 8)) &&
-      keepsOff 0 74480 [(0, 16)] lf.S.mem)
+      keepsBy 0 74480 [(0, 16)] lf.S.mem)
 
 def okTD (lf : Leaf) : Bool :=
   decide (lf.stop = .call "free" 2948) && writesIn [0] lf.S && decide (lf.S.reg .rsp = some (.ptr 0 8)) &&
-    keepR [.rbx] lf.S && decide (lf.S.reg .rdi = some (.reg .r13)) && keepsOff 0 74480 [(0, 16)] lf.S.mem
+    keepR [.rbx] lf.S && decide (lf.S.reg .rdi = some (.reg .r13)) && keepsBy 0 74480 [(0, 16)] lf.S.mem
 
 end
 
@@ -221,7 +221,7 @@ theorem bin_run (hp : Placed code k) {Z : BitVec 64} {bin : ℕ → F192} {st : 
     have h1 := mixP_lt i hi
     have := hm1.mem 1 Z 1944 rfl (24 * mixP i + j) (by omega)
     unfold memByte at this
-    rw [keepsOff_none hko (by omega) fun ab hab ↦ ?_] at this
+    rw [keepsBy_none hko (by omega) fun ab hab ↦ ?_] at this
     · rw [add_add_ofNat]; exact this
     · obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hab
       have := mix_bin i hi q (List.mem_range.mp hq)

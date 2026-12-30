@@ -6,24 +6,17 @@ public meta import ProverX64V3Clmul.KeccakGkr.Skip.Stage.Chain
 public meta import ProverX64V3Clmul.KeccakGkr.Skip.RunGroup.Templates
 
 /-!
-# The staging's templates and plans (x86-64)
+# The staging's templates (x86-64)
 
-The staging is walked in chains (`runStage`), each from a template the machine is put at from what
-is known of it (`T51` at `b51`, `T124 r zs half` at `b124` after `run_group`), to `b90` (the next
-`run_group`) or `b127`:
+The machine is put at a template from what is known of it: `T51` at `b51`, `T124 r zs half` at `b124` after `run_group`. From there the staging goes to `b90` (the next `run_group`) or `b127`:
 
-- from `b51`: to `b53`, then the first slice group's staging (`groupPlan 0 0`);
+- from `b51`: the first slice group's staging;
 - from `b124` after group `0` of `(r, zs)`: back to `b90` for group `1`;
-- from `b124` after group `1`: to `b53` (the next slice group, through `b52` for the next row) and
-  its staging, or, after the last, to `b127`.
+- from `b124` after group `1`: the next slice group's staging (`nextGroup`), or, after the last, `b127`.
 
-A slice group's staging (`groupPlan r zs`) is the walk to the embedding loop (`b57`) and its 20
-bodies, position `x` and slice `s` in the code's order, the last one on through the bound checks
-and the weights' loads to `b90`.
+A slice group's staging is 20 bodies of the embedding loop, for position `x = k / 4` of the row and slice `s = k % 4` (`embPos`), then the row's weights.
 
-A template knows: RSP and R15 (the frame and the box), the frame's words but the ones the code
-reads as constants (`frameLits`), the box's words with the weights' headers, the weights, the
-constants. The words are their variables but where `frameLits` says.
+A template knows: RSP and R15 (the frame and the box), the frame's words but the ones the code reads as constants (`frameLits`), the box's words with the weights' headers, the weights, the constants. The words are their variables but where `frameLits` says.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Skip.Stage
@@ -87,30 +80,9 @@ def T124 (r zs half : Nat) : CutT :=
 row, slice `4 zs + k mod 4`. -/
 def embPos (r zs k : Nat) : Nat := 320 * r + 4 * zs + 64 * (k / 4) + k % 4
 
-/-- **A slice group's staging**: to the embedding loop, then its 20 bodies. -/
-def groupPlan (r zs : Nat) : List SStep :=
-  .at :: (List.range 20).map fun k ↦ .emb (embPos r zs k) (k / 4) (k % 4)
-
 /-- The slice group after `(r, zs)`, if any. -/
 def nextGroup (r zs : Nat) : Option (Nat × Nat) :=
   if zs + 1 < 16 then some (r, zs + 1) else if r + 1 < 5 then some (r + 1, 0) else none
-
-/-- The plan from `b124` after group `half` of `(r, zs)`. -/
-def planAfter (r zs half : Nat) : List SStep :=
-  if half = 0 then [.at] else
-  match nextGroup r zs with
-  | some (r', zs') => .at :: groupPlan r' zs'
-  | none => [.at]
-
-/-- The jumps between `b51` and `b127`. -/
-def jtS : List (Nat × Nat) := (jumpTable code).filter fun p ↦ b51Offset ≤ p.1 ∧ p.1 < b127Offset
-
-/-- The cuts: the slice group's head, the embedding's body, `run_group`, the reductions. -/
-def cutsS : List Nat := [b53Offset, b57Offset, b90Offset, b127Offset]
-
-/-- The staging's chain from template `T` at `i`. -/
-def chainS (T : CutT) (i : Nat) (ss : List SStep) : Option (CutT × Nat) :=
-  runStage code jtS cutsS T i ss
 
 end
 

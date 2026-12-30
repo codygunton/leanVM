@@ -1,17 +1,7 @@
 module
 
+public import ProverX64V3Clmul.KeccakGkr.Skip.Stage.Decide.All
 public import ProverX64V3Clmul.KeccakGkr.Skip.Stage.Glue
-public import ProverX64V3Clmul.KeccakGkr.Skip.Stage.Decide.Init
-public import ProverX64V3Clmul.KeccakGkr.Skip.Stage.Decide.R00
-public import ProverX64V3Clmul.KeccakGkr.Skip.Stage.Decide.R01
-public import ProverX64V3Clmul.KeccakGkr.Skip.Stage.Decide.R10
-public import ProverX64V3Clmul.KeccakGkr.Skip.Stage.Decide.R11
-public import ProverX64V3Clmul.KeccakGkr.Skip.Stage.Decide.R20
-public import ProverX64V3Clmul.KeccakGkr.Skip.Stage.Decide.R21
-public import ProverX64V3Clmul.KeccakGkr.Skip.Stage.Decide.R30
-public import ProverX64V3Clmul.KeccakGkr.Skip.Stage.Decide.R31
-public import ProverX64V3Clmul.KeccakGkr.Skip.Stage.Decide.R40
-public import ProverX64V3Clmul.KeccakGkr.Skip.Stage.Decide.R41
 
 /-!
 # `SkipBlock::run` from `b51` to `b127` (x86-64)
@@ -19,9 +9,9 @@ public import ProverX64V3Clmul.KeccakGkr.Skip.Stage.Decide.R41
 The staging's 80 slice groups `g` (row `g / 16`, slice group `g % 16`), in order. The model's state
 before slice group `g` is `pre g`, `SkipBlock::run`'s first `g` slice groups (`run_eq_pre`). At the
 prologue of group `0` of slice group `g`, the box's sums are `pre g`'s (`At90`); `two_groups` runs
-both of its `run_group`s to `b124` at `pre (g + 1)`'s, and a chain goes on to the next slice group's
+both of its `run_group`s to `b124` at `pre (g + 1)`'s, and the staging goes on to the next slice group's
 prologue (`chain_next`) or, after the last, to `b127` (`chain_last`). `chain_init` is the first
-chain, from `b51`. `stageSpec`: `StageSpec k`.
+staging, from `b51`. `stageSpec`: `StageSpec k`.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Skip.Stage
@@ -89,38 +79,7 @@ theorem run_eq_pre (sb : SkipBlock) (block : ℕ → BitVec 64) : sb.run embedR 
         hrow r 16 le_rfl, show 16 * (r + 1) = 16 * r + 16 by ring]
   rw [SkipBlock.run, hrun 5]
 
-/-! ## The decided chains -/
-
-theorem groupOk_of {r : ℕ} (h0 : (List.range 8).all (fun i ↦ groupOk r (0 + i)) = true)
-    (h1 : (List.range 8).all (fun i ↦ groupOk r (8 + i)) = true) : ∀ zs < 16, groupOk r zs = true := by
-  intro zs hzs
-  rcases (show zs < 8 ∨ 8 ≤ zs by omega) with h | h
-  · have := List.all_eq_true.mp h0 zs (List.mem_range.mpr h)
-    rwa [Nat.zero_add] at this
-  · have := List.all_eq_true.mp h1 (zs - 8) (List.mem_range.mpr (by omega))
-    rwa [show 8 + (zs - 8) = zs by omega] at this
-
-/-- **Every slice group's chains check.** -/
-theorem groupOk_all : ∀ r < 5, ∀ zs < 16, groupOk r zs = true := by
-  intro r hr
-  interval_cases r
-  exacts [groupOk_of groupOk_00 groupOk_01, groupOk_of groupOk_10 groupOk_11,
-    groupOk_of groupOk_20 groupOk_21, groupOk_of groupOk_30 groupOk_31, groupOk_of groupOk_40 groupOk_41]
-
-theorem groupOk_mid {r zs : ℕ} (h : groupOk r zs = true) :
-    check90 (T124 r zs 0) b124Offset [.at] r zs 1 = true := by
-  simp only [groupOk, Bool.and_eq_true] at h
-  exact h.1
-
-theorem groupOk_next {r zs r' zs' : ℕ} (h : groupOk r zs = true) (hn : nextGroup r zs = some (r', zs')) :
-    check90 (T124 r zs 1) b124Offset (.at :: groupPlan r' zs') r' zs' 0 = true := by
-  simp only [groupOk, Bool.and_eq_true, hn] at h
-  simpa [planAfter, hn] using h.2
-
-theorem groupOk_last {r zs : ℕ} (h : groupOk r zs = true) (hn : nextGroup r zs = none) :
-    check127 (T124 r zs 1) b124Offset [.at] = true := by
-  simp only [groupOk, Bool.and_eq_true, hn] at h
-  simpa [planAfter, hn] using h.2
+/-! ## The slice groups' order -/
 
 theorem nextGroup_eq {g : ℕ} (hg : g + 1 < 80) :
     nextGroup (g / 16) (g % 16) = some ((g + 1) / 16, (g + 1) % 16) := by
@@ -137,7 +96,7 @@ theorem nextGroup_bound {r zs r' zs' : ℕ} (hr : r < 5) (hzs : zs < 16)
   unfold nextGroup at hn
   split_ifs at hn <;> cases hn <;> omega
 
-/-! ## The chains -/
+/-! ## The staging between the `run_group`s -/
 
 /-- A word of zero bytes. -/
 theorem rd_zero {d : DataMem} {a : BitVec 64} (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some 0) :
@@ -149,41 +108,18 @@ theorem rd_zero {d : DataMem} {a : BitVec 64} (h : ∀ i < 8, d.get? (a + BitVec
   rw [rd, this]
   rfl
 
-/-- A slice group's plan: its embeddings' packs are the variables `staged` says. -/
-theorem embV_plan {V : Nat → BitVec 64} {block : ℕ → BitVec 64} {r zs : ℕ} (hr5 : r < 5) (hzs : zs < 16)
-    (hV : ∀ x < 5, ∀ q < 32, ∀ s < 4, V (packVar x q s) = staged embedR block r zs x q s) :
-    EmbV V block (.at :: groupPlan r zs) := by
-  intro s hs
-  simp only [groupPlan, List.mem_cons, List.mem_map, List.mem_range] at hs
-  rcases hs with rfl | rfl | ⟨kk, hk, rfl⟩
-  · trivial
-  · trivial
-  · refine ⟨by unfold embPos; omega, by omega, by omega, fun q hq ↦ ?_⟩
-    rw [hV _ (by omega) q hq _ (by omega)]
-    show (embedR (words block (rowPositions r (4 * zs) (kk / 4) + kk % 4)) q).setWidth 64 =
-      (embedR (words block (embPos r zs kk)) q).setWidth 64
-    rw [show rowPositions r (4 * zs) (kk / 4) + kk % 4 = embPos r zs kk by
-      unfold rowPositions embPos; omega]
-
-theorem embV_at {V : Nat → BitVec 64} {block : ℕ → BitVec 64} : EmbV V block [.at] := by
-  intro s hs
-  rw [List.mem_singleton] at hs
-  subst hs
-  trivial
-
 section
 variable [Host] {k : Nat} {m0 : MachineData} {F box blk : BitVec 64} {wb : ℕ → BitVec 64}
   {sb : SkipBlock} {block : ℕ → BitVec 64}
 
-/-- **A chain to `b90`**: from a template read off the machine, the prologue of group `half` of
-`(r, zs)`, given what the chain's start read. -/
-theorem chain_to90 (hp : Placed code k) (hin : StageIn m0 F box blk wb sb block) {T : CutT} {i : Nat}
-    {plan : List SStep} {r zs half : Nat} (hc : check90 T i plan r zs half = true) (hr5 : r < 5)
-    (hzs : zs < 16) {pk : ℕ → ℕ → ℕ → BitVec 64} (st : MachineState)
-    (hpc : st.pc = Host.addrOf (k + i)) (hrsp : reg st.data .rsp = F) (hr15 : reg st.data .r15 = box)
+/-- **At `b90`**: from the template the staging started at and the one it ended at, the prologue of group `half` of
+`(r, zs)`, given what the start read. -/
+theorem chain_to90 (hin : StageIn m0 F box blk wb sb block) {T : CutT} {r zs half : Nat} (hr5 : r < 5)
+    (hzs : zs < 16) {pk : ℕ → ℕ → ℕ → BitVec 64} (st : MachineState) (hrsp : reg st.data .rsp = F) (hr15 : reg st.data .r15 = box)
     (hkept : KeptFrom F box m0 st.data)
     (hA : AtCut slay T (Vread st.data.dmem (geoOf F box blk wb) pk) st.data)
-    (hE : EmbV (Vread st.data.dmem (geoOf F box blk wb) pk) block plan) {A : ℕ → ℕ → Ymm}
+    (hway : Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b90Offset) ∧ ∃ Te, End90 T Te r zs half ∧ AtCut slay Te (Vread st.data.dmem (geoOf F box blk wb) pk) st'.data ∧
+      Keeps slay (Vread st.data.dmem (geoOf F box blk wb) pk) st.data st'.data) st) {A : ℕ → ℕ → Ymm}
     (hacc : ∀ p < 130, ∀ kk < 4, ∀ s : Fin 4,
       Vread st.data.dmem (geoOf F box blk wb) pk (788 + (16 * p + 4 * kk + s)) = A p kk s)
     (hpk : ∀ x < 5, ∀ q < 32, ∀ s < 4, Vread st.data.dmem (geoOf F box blk wb) pk
@@ -192,7 +128,7 @@ theorem chain_to90 (hp : Placed code k) (hin : StageIn m0 F box blk wb sb block)
       (if half == 0 then wVar kk (posOf r zs x + j) else (wStackOff x kk + 8 * j) / 8) =
         wload sb.weights r zs x kk j) :
     Eventually (step1 Host.exe) (At90 k m0 F box sb.weights embedR block r zs half A) st := by
-  refine (phase90 hp hc st hpc hA hE (blockAt_of hin hkept.1 pk)).mono
+  refine hway.mono
     fun st' ⟨hpc', Te, hend, hA', hk⟩ ↦ ?_
   have hsk := skept_slay (G := geoOf F box blk wb) hin.frN hin.frAl hrsp hr15 hA hA' hk hend.1
     fun w hw ↦ mem_need90 hend.2.2.2.2 (by
@@ -201,17 +137,17 @@ theorem chain_to90 (hp : Placed code k) (hin : StageIn m0 F box blk wb sb block)
   exact at90_of_end hend hA' hk hpc' hrsp hr15 hr5 hzs hacc hpk hstk
     (hkept.trans hsk hk.2.2.2.1 hk.2.2.2.2.2 hk.2.2.2.2.1)
 
-/-- **The last chain**, to `b127`. -/
-theorem chain_to127 (hp : Placed code k) (hin : StageIn m0 F box blk wb sb block) {T : CutT} {i : Nat}
-    {plan : List SStep} (hc : check127 T i plan = true) {pk : ℕ → ℕ → ℕ → BitVec 64}
-    (st : MachineState) (hpc : st.pc = Host.addrOf (k + i)) (hrsp : reg st.data .rsp = F)
+/-- **At `b127`**, from the same. -/
+theorem chain_to127 (hin : StageIn m0 F box blk wb sb block) {T : CutT} {pk : ℕ → ℕ → ℕ → BitVec 64}
+    (st : MachineState) (hrsp : reg st.data .rsp = F)
     (hr15 : reg st.data .r15 = box) (hkept : KeptFrom F box m0 st.data)
     (hA : AtCut slay T (Vread st.data.dmem (geoOf F box blk wb) pk) st.data)
-    (hE : EmbV (Vread st.data.dmem (geoOf F box blk wb) pk) block plan) {A : ℕ → ℕ → Ymm}
+    (hway : Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b127Offset) ∧ ∃ Te, End127 T Te ∧ AtCut slay Te (Vread st.data.dmem (geoOf F box blk wb) pk) st'.data ∧
+      Keeps slay (Vread st.data.dmem (geoOf F box blk wb) pk) st.data st'.data) st) {A : ℕ → ℕ → Ymm}
     (hacc : ∀ p < 130, ∀ kk < 4, ∀ s : Fin 4,
       Vread st.data.dmem (geoOf F box blk wb) pk (788 + (16 * p + 4 * kk + s)) = A p kk s) :
     Eventually (step1 Host.exe) (Done127 k m0 F box A) st := by
-  refine (phase127 hp hc st hpc hA hE (blockAt_of hin hkept.1 pk)).mono
+  refine hway.mono
     fun st' ⟨hpc', Te, hend, hA', hk⟩ ↦ ?_
   have hsk := skept_slay (G := geoOf F box blk wb) hin.frN hin.frAl hrsp hr15 hA hA' hk hend.1
     fun w hw ↦ mem_need127 hend.2 (by
@@ -232,14 +168,23 @@ theorem acc_of124 {r zs half : Nat} {A : ℕ → ℕ → Ymm} {st : MachineState
   rw [Vread_box (by omega), show 8 * (16 * p + 4 * kk + s) = 128 * p + 32 * kk + 8 * s by omega]
   exact rd_of_wordAt (h.acc p hp kk hkk s)
 
+omit [Host] in
+/-- The packs' variables are the block's embeddings, by their value. -/
+theorem packsV_of {d : DataMem} {r zs : Nat} : PacksV (Vread d (geoOf F box blk wb) (staged embedR block r zs)) block r zs := by
+  intro x hx s hs q hq
+  rw [Vread_pack hx hq hs]
+  show (embedR (words block (rowPositions r (4 * zs) x + s)) q).setWidth 64 = (embedR (words block (embPos r zs (4 * x + s))) q).setWidth 64
+  rw [show rowPositions r (4 * zs) x + s = embPos r zs (4 * x + s) by unfold rowPositions embPos; omega]
+
 /-- **From group `0` to group `1`** of slice group `(r, zs)`. -/
 theorem chain_mid (hp : Placed code k) (hin : StageIn m0 F box blk wb sb block) {r zs : Nat}
     (hr5 : r < 5) (hzs : zs < 16) {A : ℕ → ℕ → Ymm} (st : MachineState)
     (h : At124 k m0 F box sb.weights embedR block r zs 0 A st) :
     Eventually (step1 Host.exe) (At90 k m0 F box sb.weights embedR block r zs 1 A) st := by
   let pk : ℕ → ℕ → ℕ → BitVec 64 := fun _ _ _ ↦ 0
-  refine chain_to90 hp hin (groupOk_mid (groupOk_all r hr5 zs hzs)) hr5 hzs (pk := pk) st h.pc h.rsp
-    h.r15 h.kept (atCut_T124 hin hr5 hzs (by decide) h pk) embV_at (acc_of124 h pk)
+  have hA := atCut_T124 hin hr5 hzs (by decide) h pk
+  refine chain_to90 hin hr5 hzs (pk := pk) st h.rsp h.r15 h.kept hA
+    (mid_ok hp (midB_all r hr5 zs hzs) (startOk_std (lits124_ok (by decide))) N124_sub baseR_124 (oldW_std (lits124_ok (by decide))) h.pc hA) (acc_of124 h pk)
     (fun x hx q hq s hs ↦ ?_) fun x hx kk hkk j ↦ ?_
   · show Vread _ _ pk (788 + packOff x q s / 8) = _
     rw [Vread_box (by unfold packOff; omega),
@@ -279,28 +224,39 @@ theorem chain_next (hp : Placed code k) (hin : StageIn m0 F box blk wb sb block)
     Eventually (step1 Host.exe) (At90 k m0 F box sb.weights embedR block r' zs' 0 A) st := by
   obtain ⟨hr5', hzs'⟩ := nextGroup_bound hr5 hzs hn
   let pk := staged embedR block r' zs'
-  exact chain_to90 hp hin (groupOk_next (groupOk_all r hr5 zs hzs) hn) hr5' hzs' (pk := pk) st h.pc
-    h.rsp h.r15 h.kept (atCut_T124 hin hr5 hzs (by decide) h pk)
-    (embV_plan hr5' hzs' fun x hx q hq s hs ↦ Vread_pack hx hq hs) (acc_of124 h pk)
+  have hA := atCut_T124 hin hr5 hzs (by decide) h pk
+  have hhead := headB_all r hr5 zs hzs
+  simp only [nextHeadB, hn] at hhead
+  exact chain_to90 hin hr5' hzs' (pk := pk) st h.rsp h.r15 h.kept hA
+    (fresh_ok hp bodiesOk hr5' hzs' hhead (startOk_std (lits124_ok (by decide))) hdrL_hdrW N124_sub baseR_124 rfl (freshW_std (lits124_ok (by decide)) hr5' hzs') packsV_of
+      (by rw [← b124_eq]; exact h.pc) (blockAt_of hin h.kept.1 pk) hA) (acc_of124 h pk)
     (fresh_pk pk rfl fun _ _ _ _ _ _ ↦ rfl) (fresh_stk hin h.kept.1 pk hr5' hzs' rfl)
 
 /-- **After the last slice group**, `b127`. -/
 theorem chain_last (hp : Placed code k) (hin : StageIn m0 F box blk wb sb block) {r zs : Nat}
     (hr5 : r < 5) (hzs : zs < 16) (hn : nextGroup r zs = none) {A : ℕ → ℕ → Ymm} (st : MachineState)
     (h : At124 k m0 F box sb.weights embedR block r zs 1 A st) :
-    Eventually (step1 Host.exe) (Done127 k m0 F box A) st :=
-  chain_to127 hp hin (groupOk_last (groupOk_all r hr5 zs hzs) hn) (pk := fun _ _ _ ↦ 0) st h.pc h.rsp
-    h.r15 h.kept (atCut_T124 hin hr5 hzs (by decide) h _) embV_at (acc_of124 h _)
+    Eventually (step1 Host.exe) (Done127 k m0 F box A) st := by
+  obtain ⟨rfl, rfl⟩ : r = 4 ∧ zs = 15 := by
+    unfold nextGroup at hn
+    split_ifs at hn
+    omega
+  have hA := atCut_T124 hin hr5 hzs (by decide) h fun _ _ _ ↦ 0
+  exact chain_to127 hin st h.rsp h.r15 h.kept hA
+    (end_ok hp endB_ok (startOk_std (lits124_ok (by decide))) N124_sub baseR_124 (oldW_std (lits124_ok (by decide))) h.pc hA) (acc_of124 h _)
 
-/-- **The first chain**, from `b51` to the first slice group's prologue, the sums zero. -/
+/-- **The first staging**, from `b51` to the first slice group's prologue, the sums zero. -/
 theorem chain_init (hp : Placed code k) {st : MachineState} (hin : StageIn st.data F box blk wb sb block)
     (hpc : st.pc = Host.addrOf (k + b51Offset)) :
     Eventually (step1 Host.exe) (At90 k st.data F box sb.weights embedR block 0 0 0
       (pre sb block 0).acc) st := by
   let pk := staged embedR block 0 0
-  refine chain_to90 hp hin check90_init (by decide) (by decide) (pk := pk) st hpc hin.rsp hin.r15
-    ⟨SKept.refl _ _ _, fun _ h ↦ h, rfl, hin.df⟩ (atCut_T51 hin pk)
-    (embV_plan (by decide) (by decide) fun x hx q hq s hs ↦ Vread_pack hx hq hs)
+  have hA := atCut_T51 hin pk
+  have hl : ∀ w ∈ ([] : List Write), LitOk w := fun w hw ↦ absurd hw List.not_mem_nil
+  refine chain_to90 hin (by decide) (by decide) (pk := pk) st hin.rsp hin.r15
+    ⟨SKept.refl _ _ _, fun _ h ↦ h, rfl, hin.df⟩ hA
+    (fresh_ok hp bodiesOk (by decide) (by decide) headB_51 (startOk_std hl) hdrL_hdrW N51_sub regs_51 rfl (freshW_std hl (by decide) (by decide)) packsV_of
+      (by rw [← b51_eq]; exact hpc) (blockAt_of hin (SKept.refl _ _ _) pk) hA)
     (fun p hp kk hkk s ↦ ?_) (fresh_pk pk rfl fun _ _ _ _ _ _ ↦ rfl)
     (fresh_stk hin (SKept.refl _ _ _) pk (by decide) (by decide) rfl)
   rw [Vread_box (by omega)]
@@ -354,5 +310,7 @@ theorem stageSpec (hp : Placed code k) : StageSpec k := by
 end
 
 end
+
+#guard_axioms stageSpec
 
 end ProverX64V3Clmul.KeccakGkr.Skip.Stage

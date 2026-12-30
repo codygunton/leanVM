@@ -3,12 +3,12 @@ module
 public import ProverX64V3Clmul.KeccakGkr.Skip.Stage.Step
 
 /-!
-# The staging's chains between the `run_group`s (x86-64)
+# The staging between the `run_group`s (x86-64)
 
-`at90_of_end`: at the end of a chain to `b90` (`End90`), the machine is at the prologue of the next
-group (`At90`), given the values the chain's start read (`V`): the sums, and the packs and the
+`at90_of_end`: at the staging's end at `b90` (`End90`), the machine is at the prologue of the next
+group (`At90`), given the values the staging's start read (`V`): the sums, and the packs and the
 row's weights (a new slice group's from the block and the weights, else the box's and the
-frame's). `atCut_T124`, `atCut_T51`: the machine is at the chains' first templates, its variables
+frame's). `atCut_T124`, `atCut_T51`: the machine is at the staging's first templates, its variables
 read off.
 -/
 
@@ -20,7 +20,7 @@ open ProverAsm.Model.KeccakGkr.Clmul
 
 public section
 
-/-- A word of `need90` is a word of the chain's end. -/
+/-- A word of `need90` is a word of the staging's end. -/
 theorem mem_need90 {T Te : CutT} {r zs half : Nat} (h : ∀ w ∈ need90 T r zs half, w ∈ Te.words)
     {w : Write} (hw : w ∈ litW90 r zs half ∨ w ∈ keepW T ∨ w ∈ hdrW T ∨ w ∈ accW ∨
       w ∈ packW (half == 0) ∨ w ∈ stackW (half == 0) r zs) : w ∈ Te.words := by
@@ -51,7 +51,7 @@ theorem var_wordAt {L : Layout} {T : CutT} {V : Nat → BitVec 64} {m : MachineD
     {r o v : Nat} (hw : (⟨r, o, 8, .var v⟩ : Write) ∈ T.words) :
     WordAt m.dmem ((L.env m V).base r + BitVec.ofNat 64 o) 8 (V v).toNat := h.wordAt hw
 
-/-- The sums of the chain's end, the values the start read. -/
+/-- The sums of the staging's end, the values the start read. -/
 theorem accW_of {T : CutT} {V : Nat → BitVec 64} {m : MachineData} (h : AtCut slay T V m)
     (hw : ∀ w ∈ accW, w ∈ T.words) {A : ℕ → ℕ → Ymm}
     (hA : ∀ p < 130, ∀ k < 4, ∀ s : Fin 4, V (788 + (16 * p + 4 * k + s)) = A p k s) :
@@ -70,8 +70,8 @@ variable [Host] {k : Nat}
 
 theorem jtAddr0 : jtAddr 0 = (Kraken.Labels.label! jt0).toBitVec := rfl
 
-/-- **At the end of a chain to `b90`**, the prologue of group `half` of `(r, zs)`, from the values
-`V` the chain's start read. -/
+/-- **At the staging's end at `b90`**, the prologue of group `half` of `(r, zs)`, from the values
+`V` the staging's start read. -/
 theorem at90_of_end {m0 : MachineData} {F box : BitVec 64} {weights : ℕ → Array (BitVec 64)}
     {block : ℕ → BitVec 64} {T Te : CutT} {r zs half : Nat} {V : Nat → BitVec 64}
     {st st' : MachineState} (hend : End90 T Te r zs half)

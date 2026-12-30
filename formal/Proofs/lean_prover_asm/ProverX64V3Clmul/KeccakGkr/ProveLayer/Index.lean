@@ -67,7 +67,7 @@ structure IndexConsts [Kraken.Labels] (X : BitVec 64 → Prop) (d : DataMem) : P
 def okIA (lf : Leaf) : Bool :=
   decide (lf.stop = .call "calloc" 2787) && writesIn [0] lf.S && decide (lf.S.reg .rsp = some (.ptr 0 8)) &&
     keepR [.r13] lf.S && decide (lf.S.reg .rdi = some (.lit 1944)) && decide (lf.S.reg .rsi = some (.lit 1)) &&
-    keepsOff 0 74480 [(0, 16)] lf.S.mem
+    keepsBy 0 74480 [(0, 16)] lf.S.mem
 
 def okIB (lf : Leaf) : Bool :=
   decide (lf.stop = .call hErr 10561) ||
@@ -79,7 +79,7 @@ def okIC (lf : Leaf) : Bool :=
     keepR [.rbx, .r13] lf.S && decide (lf.S.reg .rdi = some (.ptr 0 11488)) && decide (lf.S.reg .rsi = some (.ptr 0 49872)) &&
     decide (lf.S.reg .rdx = some (.lit 520)) &&
     (List.range 65).all (fun i ↦ wroteAt 0 (49872 + 8 * i) 8 (.lit (mixP i)) lf.S.mem) &&
-    keepsOff 0 74480 [(0, 16), (49872, 50392)] lf.S.mem
+    keepsBy 0 74480 [(0, 16), (49872, 50392)] lf.S.mem
 
 def okID (lf : Leaf) : Bool :=
   decide (lf.stop = .at 2863) && writesIn [0] lf.S && decide (lf.S.reg .rsp = some (.ptr 0 16)) &&
@@ -87,7 +87,7 @@ def okID (lf : Leaf) : Bool :=
     decide (lf.S.reg .rsi = some (.bin .add .W64 (.bin .shl .W64 (.load 0 5344 8) (.lit 11))
       (.bin .mul .W64 (.bin .shl .W64 (.load 0 5344 8) (.lit 11)) (.lit 2)))) &&
     decide (lf.S.reg .r9 = some (.lit 0)) && wroteAt 0 48 8 (.bin .add .W64 (.load 0 5336 8) (.lit 16)) lf.S.mem &&
-    wroteAt 0 80 8 (.load 0 5336 8) lf.S.mem && keepsOff 0 74480 [(48, 56), (80, 88), (12008, 12016)] lf.S.mem
+    wroteAt 0 80 8 (.load 0 5336 8) lf.S.mem && keepsBy 0 74480 [(48, 56), (80, 88), (12008, 12016)] lf.S.mem
 
 /-- The instruction at `2790`, and the same one with a sum. -/
 abbrev leaAt : Kraken.X64.Operation .W64 :=

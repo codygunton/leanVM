@@ -64,7 +64,7 @@ sym_walk ktbA := run code jumpTargets (tbCuts.erase 2778) 2778 suD
 @[expose] def okTA (lf : Leaf) : Bool :=
   decide (lf.stop = .call PolyEvalNew.entryLabel 2784) && writesIn [0] lf.S && decide (lf.S.reg .rsp = some (.ptr 0 8)) &&
     keepR [.r13] lf.S && decide (lf.S.reg .rdi = some (.ptr 0 5328)) && decide (lf.S.reg .rsi = some (.ptr 0 2000)) &&
-    decide (lf.S.reg .rdx = some (.lit 56)) && keepsOff 0 74480 [(0, 16)] lf.S.mem
+    decide (lf.S.reg .rdx = some (.lit 56)) && keepsBy 0 74480 [(0, 16)] lf.S.mem
 
 theorem okTA_run : ∃ lv, run code jumpTargets (tbCuts.erase 2778) 2778 suD = some lv ∧ lv.all okTA = true :=
   ⟨_, ktbA, by heavy_decide⟩

@@ -84,10 +84,6 @@ def packH (hA hB : List Sym × List Sym) (q : Nat) : Sym :=
 def blockLanes (p : Nat) (hi : Bool) : List Sym :=
   mkLanes 4 fun t ↦ .load 5 (64 * p + (if hi then 32 else 0) + 8 * t) 8
 
-/-- Pack `q` of position `p`, as the walks check it. -/
-def packAt (p q : Nat) : Sym :=
-  packH (embHalfS (blockLanes p false)) (embHalfS (blockLanes p true)) q
-
 end
 
 /-! ## The constants -/
@@ -247,18 +243,6 @@ theorem vecOk_embHalf {words : ℕ → BitVec 64} {half : ℕ} {A : List Sym}
       (vecOk_andL (vecOk_m00ff env) (hlk 2 0 (by decide)))
   exact ⟨vecOk_unpack false hlow hhigh, vecOk_unpack true hlow hhigh⟩
 
-/-- The block's words as lanes. -/
-theorem vecOk_blockLanes {block : ℕ → BitVec 64} {p : Nat} {hi : Bool}
-    (hb : ∀ t < 8, (Sym.load 5 (64 * p + 8 * t) 8).eval env = block (8 * p + t)) :
-    VecOk env (blockLanes p hi) (load4 (words block p) (if hi then 4 else 0)) := by
-  refine VecOk.mkLanes 4 rfl fun j hj ↦ ?_
-  rw [lane64_eq_lane, load4, ProverAsm.Lanes.lane_ofLanes .W256 .W64 _ _ j (by simpa using hj)]
-  have := hb ((if hi then 4 else 0) + j) (by cases hi <;> simp <;> omega)
-  simp only [words]
-  rw [← this]
-  congr 2
-  cases hi <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> ring
-
 /-- Dword `k < 4` of lanes that hold a 256-bit `x`, zero-extended. -/
 theorem eval_dword_of {ls : List Sym} {n : Nat} {x : BitVec n} (hx : VecOk env ls x) (hn : 128 ≤ n)
     {k : Nat} (hk : k < 4) :
@@ -334,14 +318,6 @@ theorem packH_eval {HA HB : List Sym × List Sym} {words : ℕ → BitVec 64} {q
   have := eval_dword_of hreg (by decide) (k := q % 4) (Nat.mod_lt _ (by decide))
   unfold packH embedR
   exact this
-
-/-- **Pack `q` of position `p` is `avx2::embed`'s**, on words that are the block's. -/
-theorem packAt_eval {block : ℕ → BitVec 64} {p q : Nat} (hq : q < 32)
-    (hb : ∀ t < 8, (Sym.load 5 (64 * p + 8 * t) 8).eval env = block (8 * p + t)) :
-    (packAt p q).eval env = (embedR (words block p) q).setWidth 64 := by
-  obtain ⟨hA1, hA2⟩ := vecOk_embHalf (half := 0) (vecOk_blockLanes (hi := false) hb)
-  obtain ⟨hB1, hB2⟩ := vecOk_embHalf (half := 1) (vecOk_blockLanes (hi := true) hb)
-  exact packH_eval hq hA1 hA2 hB1 hB2
 
 end
 

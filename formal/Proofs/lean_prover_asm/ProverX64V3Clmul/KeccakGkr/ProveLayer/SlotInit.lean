@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Skip.Fresh
+public import ProverX64V3Clmul.KeccakGkr.ProveLayer.KeepsBy
 public import ProverX64V3Clmul.KeccakGkr.ProveLayer.SkipSite
 import ProverAsm.Heavy
 
@@ -103,7 +104,7 @@ abbrev e1C : SBool := .not (.cmp .eq .W64 (.reg .rax) (.bin .sub .W64 (.reg .rdx
     wroteAt 0 1152 8 (.ptr 0 11472) lf.S.mem && wroteAt 0 1160 8 (.ptr 0 3024) lf.S.mem &&
     wroteAt 0 11472 8 (.reg .r13) lf.S.mem && wroteAt 0 11480 8 (.lit 1) lf.S.mem &&
     wroteAt 0 11488 8 (.reg .r12) lf.S.mem &&
-    keepsOff 0 74480 [(1152, 1168), (5328, 5352), (11472, 11496)] lf.S.mem
+    keepsBy 0 74480 [(1152, 1168), (5328, 5352), (11472, 11496)] lf.S.mem
 
 theorem okA_run : ∃ lv, run code jumpTargets initCuts 2498 siFr = some lv ∧ lv.all okA = true :=
   ⟨_, kiA, by heavy_decide⟩
@@ -615,7 +616,7 @@ theorem slot_init (hp : Placed code k) {st : MachineState} (hs : SlotStart b p T
     · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hin
       have := hm'.mem 0 b 74480 hb0 j hj
       unfold memByte at this
-      rw [keepsOff_none hoff hj fun ab hab ↦ hq' ab hab j rfl] at this
+      rw [keepsBy_none hoff hj fun ab hab ↦ hq' ab hab j rfl] at this
       exact this.trans (hu.same _ hq)
     · exact (hout q hin).trans (hu.same q hq)
 

@@ -8,7 +8,7 @@ public meta import ProverX64V3Clmul.KeccakGkr.Skip.Stage.Templates
 /-!
 # A machine at the staging's templates, from what is known of it (x86-64)
 
-Each chain of the staging starts at a template read off the machine (`Vread`): the frame's, the
+Each way of the staging starts at a template read off the machine (`Vread`): the frame's, the
 box's and the weights' words their variables, the variables those words' values. `atCut_stdT`:
 the machine is at `stdT regs lits` when the regions are where `Geo` says (`GeoOk`), the registers
 hold and the literal words hold. `atCut_T90` does the same for `run_group`'s prologue template
