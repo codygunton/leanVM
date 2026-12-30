@@ -1,6 +1,7 @@
 module
 
 public import Elf.X64.Linear
+public import Elf.X64.TlsDrop
 
 /-!
 # The size of a `ud2` in an accepted layout
@@ -160,6 +161,13 @@ private theorem of_check {ε α β : Type} {c : Prop} [Decidable c] {e : ε} {f 
   · cases h
   · exact h
 
+/-- As `of_check`, for a check on a Boolean, with what it checked. -/
+private theorem of_checkB {ε α β : Type} {c : Bool} {e : ε} {f : α → Except ε β} {x : Except ε β} {b : β}
+    (h : (if (!c) = true then throw e >>= f else x) = .ok b) : c = true ∧ x = .ok b := by
+  cases c with
+  | true => exact ⟨rfl, h⟩
+  | false => cases h
+
 /-- What holds for the element of each round of a `for` loop that ends without an error. -/
 private theorem forIn_all {ε α : Type} {f : α → PUnit → Except ε (ForInStep PUnit.{1})} {P : α → Prop}
     (hf : ∀ x u r, f x u = .ok r → P x ∧ ∃ v, r = .yield v) :
@@ -178,25 +186,26 @@ private theorem forIn_all {ε α : Type} {f : α → PUnit → Except ε (ForInS
 the layout. -/
 private theorem verifyX64ElfBytes_match {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64ElfLayout}
     (h : verifyX64ElfBytes spec elfBytes lay = .ok ()) :
-    ∀ x ∈ (spec.codeFns.zip lay.codeAddrs).zip lay.instrSizes, ∃ slice lk,
-      matchX64Program slice x.1.2 x.1.1.2 lk spec.allowExt = .ok x.2 := by
+    ∀ x ∈ (spec.codeFns.zip lay.codeAddrs).zip lay.instrSizes, ∃ slice lk ae G,
+      Alike x.1.1.2 G ∧ matchX64Program slice x.1.2 G lk ae = .ok x.2 := by
   unfold verifyX64ElfBytes at h
   obtain ⟨elf, -, h⟩ := bind_ok h
   have h := of_check (of_check (of_check h))
   obtain ⟨_, -, h⟩ := bind_ok h
+  have h := of_check h
   obtain ⟨_, h, -⟩ := bind_ok h
   refine forIn_all (fun x u r hx => ?_) _ _ _ h
   obtain ⟨⟨⟨name, prog⟩, vaddr⟩, szs⟩ := x
   have hx := of_check (of_check (of_check hx))
   split at hx
-  · next slice _ =>
+  · obtain ⟨hr, hx⟩ := of_checkB hx
     obtain ⟨dec, hm, hx⟩ := bind_ok hx
     split at hx
     · obtain ⟨_, ht, -⟩ := bind_ok hx; cases ht
     · next hne =>
       simp only [bne_iff_ne, ne_eq, Decidable.not_not] at hne
       simp only [pure, Except.pure, Except.ok.injEq] at hx
-      exact ⟨⟨slice, _, by rw [hm, hne]⟩, _, hx.symm⟩
+      exact ⟨⟨_, _, _, _, Alike.sites (List.all_eq_true.mp hr), by rw [hm, hne]⟩, _, hx.symm⟩
   · obtain ⟨_, ht, -⟩ := bind_ok hx; cases ht
 
 private theorem codeOffset_succ (F : _root_.Program) (szs : List Nat) {j n : Nat} (hj : j < F.length)
@@ -214,27 +223,27 @@ private theorem ofNat_add_two (a : Nat) : Int64.ofNat (a + 2) = Int64.ofNat a + 
 /-- An accepted ELF's code function `i` matches its program with exactly its sizes in the layout. -/
 private theorem verifyX64Elf_match {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64ElfLayout}
     (hok : verifyX64Elf spec elfBytes lay = .ok ()) {i : Nat} (hi : i < spec.codeFns.length) :
-    ∃ slice lk, matchX64Program slice (lay.codeAddrs.getD i 0) spec.codeFns[i].2 lk spec.allowExt =
+    ∃ slice lk ae G, Alike spec.codeFns[i].2 G ∧ matchX64Program slice (lay.codeAddrs.getD i 0) G lk ae =
       .ok (lay.instrSizes.getD i []) := by
   have hst' := verifyX64Elf_structuralOk hok
   simp only [X64ElfLayout.structuralOk, Bool.and_eq_true, decide_eq_true_eq] at hst'
   obtain ⟨⟨⟨⟨⟨hlenC, hlenS⟩, _⟩, _⟩, _⟩, _⟩ := hst'
   have hiZ : i < ((spec.codeFns.zip lay.codeAddrs).zip lay.instrSizes).length := by
     simp [hlenC, hlenS, hi]
-  obtain ⟨slice, lk, hm⟩ := verifyX64ElfBytes_match (verifyX64Elf_bytes hok) _ (List.getElem_mem hiZ)
-  simp only [List.getElem_zip] at hm
+  obtain ⟨slice, lk, ae, G, ha, hm⟩ := verifyX64ElfBytes_match (verifyX64Elf_bytes hok) _ (List.getElem_mem hiZ)
+  simp only [List.getElem_zip] at ha hm
   have hgetC : lay.codeAddrs.getD i 0 = lay.codeAddrs[i] := by
     simp [List.getD, show i < lay.codeAddrs.length by omega]
   have hgetS : lay.instrSizes.getD i [] = lay.instrSizes[i] := by
     simp [List.getD, show i < lay.instrSizes.length by omega]
-  exact ⟨slice, lk, by rw [hgetC, hgetS]; exact hm⟩
+  exact ⟨slice, lk, ae, G, ha, by rw [hgetC, hgetS]; exact hm⟩
 
 /-- On any `Host` that places a program `F` at `k` with the addresses of `codeOffset` under sizes `szs`
 that `matchX64Program` returned, each `ud2` directive `j` of `F` ends 2 bytes after it starts. -/
 private theorem addrOf_ud2 [Host] {F : _root_.Program} {k a : Nat} {szs : List Nat}
     (haddr : ∀ j ≤ F.length, Host.addrOf (k + j) = Int64.ofNat (a + codeOffset F szs j))
     {slice : ByteArray} {lk : _root_.Label → Option Nat} {ae : _root_.Label → Bool}
-    (hm : matchX64Program slice a F lk ae = .ok szs) {j : Nat}
+    {G : _root_.Program} (hG : Alike F G) (hm : matchX64Program slice a G lk ae = .ok szs) {j : Nat}
     (hj : F[j]? = some (Directive.instr (Instr.regular .W64 .W64 Kraken.X64.Operation.ud2) : _root_.Directive)) :
     Host.addrOf (k + j + 1) = Host.addrOf (k + j) + 2 := by
   have hjF : j < F.length := by
@@ -242,7 +251,8 @@ private theorem addrOf_ud2 [Host] {F : _root_.Program} {k a : Nat} {szs : List N
     · exact h
     · rw [List.getElem?_eq_none h] at hj
       cases hj
-  have h2 := matchX64Program_ud2 hm hj
+  have h2 := matchX64Program_ud2 hm ((hG.ud2 hj).trans hj)
+  rw [sizeList_congr F G szs hG.sized] at h2
   have hd : F[j] = Directive.instr (Instr.regular .W64 .W64 Kraken.X64.Operation.ud2) := by
     rw [List.getElem?_eq_getElem hjF, Option.some.injEq] at hj
     exact hj
@@ -266,8 +276,8 @@ theorem verifyX64Elf_ud2Size {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X
         Host.addrOf (k + j + 1) = Host.addrOf (k + j) + 2 := by
   letI : Host := mkX64Host spec lay (verifyX64Elf_structuralOk hok)
   obtain ⟨k, hP, haddr⟩ := X64ElfLayout.structuralOk_addrOf spec lay (verifyX64Elf_structuralOk hok) hi
-  obtain ⟨slice, lk, hm⟩ := verifyX64Elf_match hok hi
-  exact ⟨k, hP, haddr, fun _ hj => addrOf_ud2 haddr hm hj⟩
+  obtain ⟨slice, lk, ae, G, ha, hm⟩ := verifyX64Elf_match hok hi
+  exact ⟨k, hP, haddr, fun _ hj => addrOf_ud2 haddr ha hm hj⟩
 
 end
 
