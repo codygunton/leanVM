@@ -7,7 +7,7 @@ import ProverAsm.Heavy
 /-!
 # `execute_once` with segments, from its call through all passes of `segments::run` to its return (x86-64)
 
-**`once_passes`**: `once_way` on the way `SegWay`: the run from the call comes to the call of `segments::run` at the program's seed, from it through all passes to the epilogue, and from there to
+**`once_passes`**: `once_way` on the way `SegWayOf`: the run from the call comes to the call of `segments::run` at the program's seed, from it through all passes to the epilogue, and from there to
 `execute_once`'s return.
 -/
 
@@ -22,7 +22,7 @@ open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverX64V3Clmul.DispKit (Runs SetupStops)
 open ProverX64V3Clmul.Execute.SegRun.Top.Prep (JoinStop)
-open ProverX64V3Clmul.Execute.SegRun.Top (SegWay segRun_way)
+open ProverX64V3Clmul.Execute.SegRun.Top (SegWayOf SegWayOf.bind segRun_way)
 
 public section
 
@@ -30,7 +30,7 @@ variable [Host] {rt : Runtime}
 
 /-- **`execute_once` with segments, in the published run's call of `cpu::prove`, on its way.** From the call at `m`: a stop, or the call `c` of `segments::run` at the program's seed, and from it
 through all its passes to `execute_once`'s return with its postcondition. The premises are those of `once_closed_in`, with the two stop sets `Stp` and `Cs`. -/
-theorem once_passes {Stp Sp Cs : MachineState → Prop} {b0 : MachineState} {Block : Type} {tb : BitVec 64} {off S S0 Sl Sw Sc k ks km : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
+theorem once_passes {ws : Bool} {Stp Sp Cs : MachineState → Prop} {b0 : MachineState} {Block : Type} {tb : BitVec 64} {off S S0 Sl Sw Sc k ks km : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
     {bl0 : List ProverAsm.Model.End.HeapBlock} {ρ : Nat} {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData} {y : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit}
     {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code k) (hkm : Placed ExecuteMemMem.code km) (hcode : OnceCode) (hc2 : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced) (hps : Placed SegmentsRun.code ks)
     (hs : PublishStart (rt.withBudget Sl) tb off S0 x program bl0 ρ σ0 H0 m0) (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
@@ -42,10 +42,10 @@ theorem once_passes {Stp Sp Cs : MachineState → Prop} {b0 : MachineState} {Blo
     (h : ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 shimRepr (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
       x program bl true m) :
     Eventually (step1 Host.exe) (fun q ↦ Stp q ∨ ∃ c, RunCall (rt.withBudget Sl) tb off S ks x program m c ∧ q = ⟨c.m0, Host.addrOf c.k⟩ ∧
-      SegWay b0 Stp Sp off c (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+      SegWayOf ws b0 Stp Sp off c (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
         ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
           program true m st'.data) q) ⟨m, Kraken.label! executeOnceLabel⟩ :=
-  once_way (Way := SegWay b0 Stp Sp off) (fun h ↦ h.bind) hpl hkm hcode hc2 hx hps hs loaded hsp hv hser hRC hdk henv h1 h2 h3 hcs hca hst hset
+  once_way (Way := SegWayOf ws b0 Stp Sp off) (fun h ↦ SegWayOf.bind h) hpl hkm hcode hc2 hx hps hs loaded hsp hv hser hRC hdk henv h1 h2 h3 hcs hca hst hset
     (fun e a1 a2 a3 a4 L F hE hT hk _ ↦ segRun_way hstp j1 (by rw [a2, a4]; exact hset) L F (a1 ▸ hps) (by rw [a2, a4]; exact hRC.withBudget.1) (show Sl ≤ e.S by rw [a3]; have e1 : WalkMem.walkFrame = 2688 := rfl; have e2 : SegRun.workerFrame = 2096 := rfl; omega) hE hT hk) h
 
 end
