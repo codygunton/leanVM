@@ -19,7 +19,10 @@ size of the block): `tb = blk + k`.
 `S` and `T` are only the image's own statics and thread-locals. Other writable memory of the file has other writers
 before the call: the C run-time's start code, and `std`'s start function, which stores the program's arguments where a
 build keeps it. The rule is false at a later call, and where the program itself has used this copy of `std`: that can
-draw the random keys, take a number of `ThreadId`'s `COUNTER`, or set a thread-local.
+draw the random keys, take a number of `ThreadId`'s `COUNTER`, or set a thread-local, and a first thread sets `MIN` and
+`DLSYM`. The run needs less there than the rule says: `StdUsable` takes the values after a first thread too.
+
+The addresses are the file's, so the load base is 0, as in `FileLoaded`, which says what is open there.
 -/
 
 namespace ProverAsm.Runtime.X64

@@ -18,7 +18,8 @@ is the code of other files, the C library's among them, which the contracts of `
   gives on the host.
 - `offFile f s`: the section is off the pages of the file's segments. The check asks it of `lib`, so that no part of
   `lib` stands where the file has bytes.
-- `LibraryLoaded code adr lib`: **the premise on `lib`**: the process has this code there. No check here reads a library.
+- **Nothing here compares `lib` with a library's file.** The contracts of `RuntimeContracts` speak of a model of the
+  library: that the installed library does what they say is trust, and no premise states it.
 - **One pair is accepted that is not in the file** (`tlsLea`, `tlsCall`): `leaq x@TLSLD(%rip), %rdi; callq
   __tls_get_addr@PLT`, one directly after the other, where the linker put `movq %fs:0, %rax` in their 12 bytes. The
   checker refuses it. That the call's contract is what this instruction does is a premise on the process, open: no
@@ -118,13 +119,6 @@ def proverRunOk (spec : X64ElfSpec) (lay : X64ElfLayout) (P lib : List (FlatSec 
     | .ok f => imagesOk spec lay (P ++ lib) f && (f.ehdr.eMachine == EM_X86_64 && f.hasNonExecStack &&
         codeFileOk f (layoutAddr spec lay (P ++ lib)) (lay.rawSectionsExt spec P) && lib.all (offFile f))
     | .error _ => false
-
-/-- **The code of the other files is in the process**, a premise: `code` is the process's code memory, and each section of
-`lib` with an instruction is there, with the addresses `adr`. No check here compares a library's file, and no theorem
-uses this premise: it says what the contracts of `lib` are about. -/
-def LibraryLoaded (code : Nat → Option UInt8) (adr : Label → Option Nat) (lib : List (FlatSec Instr ConstExpr)) : Prop :=
-  ∀ s ∈ lib, hasCode s = true → ∃ bs : ByteArray, bs.size = s.byteLen ∧
-    (∀ i, (h : i < bs.size) → code (s.vaddr + i) = some bs[i]) ∧ codeIn bs s.vaddr adr s.prog s.dirSizes 0 false = true
 
 end
 
