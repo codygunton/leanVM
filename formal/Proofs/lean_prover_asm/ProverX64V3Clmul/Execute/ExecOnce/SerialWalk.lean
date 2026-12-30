@@ -38,7 +38,7 @@ open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Orch (Callees)
 open ProverAsm.Model.Segments (Walk Reaches execInterp toExecStop walk_walk)
 open ProverAsm.Statement.TranscriptTier (Region)
-open ProverX64V3Clmul.DispKit (Runs RunsBy SetupStopIn eventually_runsBy)
+open ProverX64V3Clmul.DispKit (Runs RunsBy SetupStopIn SetupStopOf SetupsEnd eventually_runsBy)
 open ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Shim.StartK (StartSpecAlloc startWrites)
@@ -79,7 +79,7 @@ def AtFirstWalk [Host] (rt : Runtime) (S k ks ke : Nat) (x : ProverAsm.Statement
 
 - `walk`: that call, in the call of `execute_once` at `m` that this run reached (`AtFirstWalk`);
 - `final`, `startup`, `inside`: those of `SeedOwnEnd`, each before the interpreter's call. From there to the walk there is no stop. -/
-inductive FirstWalkEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat)
+inductive FirstWalkEndOf [Host] (Et Ep : MachineState → Prop) {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (st : MachineState) : Prop
   | walk {program : ProverAsm.Model.Shim.Program} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData} {bl : List HeapBlock} {seg : Bool} {m : MachineData}
       (call : OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl seg m) (runs : Runs Host.exe ⟨m, Kraken.label! executeOnceLabel⟩ st)
@@ -92,7 +92,12 @@ inductive FirstWalkEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrac
       (call : OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl seg m)
       (pool : P.At σ0 tb (tb + addrOf workerIdDtpoffLabel) off m.dmem)
       (early : RunsBy Host.exe (fun s ↦ ∃ P' : PoolSt, P'.At σ0 tb (tb + addrOf workerIdDtpoffLabel) off m.dmem ∧ SeedOf b tb off S k ks ke Hm x program σ0 m0 seg m P' s) ⟨m, Kraken.label! executeOnceLabel⟩ st)
-      (stop : AllocAbort st ∨ PoolUninit b.m0.dmem ∧ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st)
+      (stop : AllocAbort st ∨ PoolUninit b.m0.dmem ∧ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st)
+
+/-- **`FirstWalkEndOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+abbrev FirstWalkEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat)
+    (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (st : MachineState) : Prop :=
+  FirstWalkEndOf AtStop AtStop C₀ b tb off S k ks ke Hm x st
 
 end
 
@@ -154,9 +159,8 @@ theorem serial_walk {K : MemWalkKit} {rt : Runtime} {S : Nat} (W : WalkMemSpecIn
 variable {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw S Sc cd k ks ke : Nat}
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog}
 
-/-- **`leanvm_prover_prove` from its entry to the first call of `walk::<Mem>` in `execute_once`**, and from there to that call's return; or to one of the ends before it. The premises are
-those of `prove_to_seed_own`. -/
-theorem prove_to_walk
+/-- **`prove_to_walk`, where the two setups end in `Et` and `Ep` only** (`hN`). -/
+theorem prove_to_walk_ends {Et Ep : MachineState → Prop} (hN : SetupsEnd Et Ep b.rt tb off)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -172,14 +176,14 @@ theorem prove_to_walk
     (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    Eventually (step1 Host.exe) (FirstWalkEnd C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ := by
+    Eventually (step1 Host.exe) (FirstWalkEndOf Et Ep C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ := by
   obtain ⟨-, c2, -⟩ := execCode_of_listPlaced hl
   have e1 : SegRun.workerFrame = 2096 := rfl
   have e2 : WalkMem.walkFrame = 2688 := rfl
   have e3 : drainFrame = 128 := rfl
   obtain rfl := I.cellEq
   have le : Kraken.label! ExecuteMem.entryLabel = Host.addrOf ke := hke.label (j := 0) ExecuteMem.entry_at
-  refine (prove_to_seed_own (C₀ := C₀) hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex).bind fun st h ↦ ?_
+  refine (prove_to_seed_own_ends hN (C₀ := C₀) hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex).bind fun st h ↦ ?_
   cases h with
   | final a1 a2 => exact .done _ (.final a1 a2)
   | startup a1 a2 => exact .done _ (.startup a1 a2)
@@ -219,6 +223,27 @@ theorem prove_to_walk
       refine ⟨le, hret, _, σ, bl', t', ?_, hc⟩
       rfl
 
+/-- **`leanvm_prover_prove` from its entry to the first call of `walk::<Mem>` in `execute_once`**, and from there to that call's return; or to one of the ends before it. The premises are
+those of `prove_to_seed_own`. -/
+theorem prove_to_walk
+    -- The placed code.
+    (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
+    -- The linked file, and the executor's read-only objects at the entry.
+    (L : BuildRunLink) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
+    -- The library and the stacks. `hge`: `DBG_PROF` is not set.
+    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    -- The state at the call, with the input. `hMx`: the memory of an earlier call.
+    (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x)
+    (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    -- The contract of `start`.
+    (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+    -- The statement's executor halts.
+    (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
+    Eventually (step1 Host.exe) (FirstWalkEnd C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=
+  prove_to_walk_ends .wide hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex
+
 end
 
 end ProverX64V3Clmul.Execute.ExecOnce
@@ -226,4 +251,5 @@ end ProverX64V3Clmul.Execute.ExecOnce
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.walkIn_reached
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.walk_ok_reached
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.serial_walk
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_to_walk_ends
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_to_walk

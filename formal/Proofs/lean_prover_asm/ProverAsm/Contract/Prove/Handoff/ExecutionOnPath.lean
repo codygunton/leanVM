@@ -61,34 +61,48 @@ def DropDone [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 →
 
 /-- **The build's cuts after its start `m` at 118, in their order**: the window `w` (1856), the join `j` of the lanes' fill (2009), the end `e` of the build (2656), the end `f` of the
 trace's drop (2658). The first stop ends the list. -/
-def CutsOn [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
+def CutsOnOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
     (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) (L D : List MachineState) : Prop :=
-  ∃ w, D ++ [w] <+ L ∧ (BuildStop rt k tb tlsOff m w ∨ (w.pc = Host.addrOf (k + 1856) ∧ ∃ σw, WindowAt rt S σ σw tb tlsOff a m w.data) ∧
-    ∃ j, D ++ [w] ++ [j] <+ L ∧ (BuildStop rt k tb tlsOff m j ∨ (j.pc = Host.addrOf (k + 2009) ∧
+  ∃ w, D ++ [w] <+ L ∧ (BuildStopOf Ep rt k tb tlsOff m w ∨ (w.pc = Host.addrOf (k + 1856) ∧ ∃ σw, WindowAt rt S σ σw tb tlsOff a m w.data) ∧
+    ∃ j, D ++ [w] ++ [j] <+ L ∧ (BuildStopOf Ep rt k tb tlsOff m j ∨ (j.pc = Host.addrOf (k + 2009) ∧
         ProverAsm.Statement.Commit.KsAt j.data.dmem (stateBase w.data) (keccakInputsOf a.blocks (shape a).n).toList) ∧
-      ∃ e, D ++ [w] ++ [j] ++ [e] <+ L ∧ (BuildStop rt k tb tlsOff m e ∨ (e.pc = Host.addrOf (k + 2656) ∧ RetainedCut rt S k σ M tb tlsOff x pi hold a m w.data e) ∧
+      ∃ e, D ++ [w] ++ [j] ++ [e] <+ L ∧ (BuildStopOf Ep rt k tb tlsOff m e ∨ (e.pc = Host.addrOf (k + 2656) ∧ RetainedCut rt S k σ M tb tlsOff x pi hold a m w.data e) ∧
         ∃ f, D ++ [w] ++ [j] ++ [e] ++ [f] <+ L ∧ (AllocationStop f ∨ DropDone rt S k σ M tb tlsOff x pi hold a m w.data e f))))
 
+/-- **`CutsOnOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+abbrev CutsOn [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
+    (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) (L D : List MachineState) : Prop :=
+  CutsOnOf AtStop rt S k σ M tb tlsOff x pi hold a m L D
+
 /-- **The pool after the build** at a state after 118: `ProgressRun` with this state in the place of the run to it. -/
-def PoolOn [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat) (a : BuildArgs) (m : MachineData) (L D : List MachineState) : Prop :=
+def PoolOnOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (S k : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat) (a : BuildArgs) (m : MachineData) (L D : List MachineState) : Prop :=
   ∃ p, D ++ [p] <+ L ∧
     ((∃ T pool wp sc, sc.tbs 0 = tb ∧ sc.off = tlsOff ∧ BuildPreHeld rt S σ T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc proveBuildLoc (onFoot a m) m ∧
         PoolPlacementAt σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc m.dmem ∧ ProgressCut rt k σ T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc (onFoot a m) m p) ∨
-      (PoolUninit m.dmem ∧ (∃ T, 2 ≤ T ∧ TopologyAt T m.dmem) ∧ PoolCut rt k tb tlsOff m p))
+      (PoolUninit m.dmem ∧ (∃ T, 2 ≤ T ∧ TopologyAt T m.dmem) ∧ PoolCutOf Ep rt k tb tlsOff m p))
+
+/-- **`PoolOnOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+abbrev PoolOn [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat) (a : BuildArgs) (m : MachineData) (L D : List MachineState) : Prop :=
+  PoolOnOf AtStop rt S k σ tb tlsOff a m L D
 
 /-- **The build from its start `m` at 118, on the path `L`**: its cuts, the six fills in their order with a pool's setup on a stack `Si`, and the pool after it. All three start at the same
 state, and are on the same path. This does not say where a fill is against the cuts. -/
-structure BuildOn [Host] (rt : Runtime) (S Si k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
+structure BuildOnOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (S Si k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
     (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) (L D : List MachineState) : Prop where
-  cuts : CutsOn rt S k σ M tb tlsOff x pi hold a m L D
-  fills : FillsInOrder rt S Si k tb tlsOff a m L D
-  pool : PoolOn rt S k σ tb tlsOff a m L D
+  cuts : CutsOnOf Ep rt S k σ M tb tlsOff x pi hold a m L D
+  fills : FillsInOrderOf Ep rt S Si k tb tlsOff a m L D
+  pool : PoolOnOf Ep rt S k σ tb tlsOff a m L D
+
+/-- **`BuildOnOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+abbrev BuildOn [Host] (rt : Runtime) (S Si k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
+    (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) (L D : List MachineState) : Prop :=
+  BuildOnOf AtStop rt S Si k σ M tb tlsOff x pi hold a m L D
 
 /-- **`prove_execution` from its entry `mx` on the path `L`**, after the states `D`, `mx`'s the last. First the state at 69, or the return of a run with unconstrained reads (`FrontErr`).
 Then the build's start at 118, with its facts, the ready state with the memory `M` that the process keeps (`ReadyFrom`, `BuildFrom`), the blocks `Bs` as at `cpu::prove`'s
 call (`BlocksFrom`), and `BuildOn`; or the error exit at 112
 (`FrontErr`), or a stop inside `layout_of`. `Z`, `σ0`, `m0`: `cpu::prove`'s call. -/
-def ExecutionOn [Host] {Block : Type} (Bs : HeapBlock → Prop) (cold : Option Nat) (C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block)) (Z : BitVec 64 → Prop) (σ0 : RtState)
+def ExecutionOnOf [Host] (Ep : MachineState → Prop) {Block : Type} (Bs : HeapBlock → Prop) (cold : Option Nat) (C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block)) (Z : BitVec 64 → Prop) (σ0 : RtState)
     (m0 : MachineData) (rt : Runtime) (S Si k : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
     (program : ProverAsm.Model.Shim.Program) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks)
     (bl ebl kbl : List HeapBlock) (ρ : Nat) {κ : Nat} (img : MemoryImage κ) (steps : Array Step) (mx : MachineData) (L D : List MachineState) : Prop :=
@@ -99,7 +113,14 @@ def ExecutionOn [Host] {Block : Type} (Bs : HeapBlock → Prop) (cold : Option N
           At118At cold rt (warmHold σ tb T pool wp sc mx.dmem) mx (S + 8) σ T pool wp cell tb sc mx d σ1 m1 ∧
           Entry rt (S + 8) σ1 tb tlsOff x (reg mx .r8) img steps (bl ++ gPowBlocks m1.dmem) a m1 ∧ BuildRest (S + 8) σ1 tb tlsOff a m1 ∧ ProgramPowersAt σ1 m1.dmem ∧
           ∃ M t, ReadyFrom Z σ0 m0 σ1 tb tlsOff M m1 ∧ BuildFrom Z σ0 m0 (S + 8) σ1 tb M t a m1 ∧ BlocksFrom Bs m0 σ1 M a m1 ∧
-            BuildOn rt (S + 8) Si k σ1 M tb tlsOff x (reg mx .r8) (bl ++ gPowBlocks m1.dmem) a m1 L (D ++ [s] ++ [s'])))
+            BuildOnOf Ep rt (S + 8) Si k σ1 M tb tlsOff x (reg mx .r8) (bl ++ gPowBlocks m1.dmem) a m1 L (D ++ [s] ++ [s'])))
+
+/-- **`ExecutionOnOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+abbrev ExecutionOn [Host] {Block : Type} (Bs : HeapBlock → Prop) (cold : Option Nat) (C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block)) (Z : BitVec 64 → Prop) (σ0 : RtState)
+    (m0 : MachineData) (rt : Runtime) (S Si k : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
+    (program : ProverAsm.Model.Shim.Program) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks)
+    (bl ebl kbl : List HeapBlock) (ρ : Nat) {κ : Nat} (img : MemoryImage κ) (steps : Array Step) (mx : MachineData) (L D : List MachineState) : Prop :=
+  ExecutionOnOf AtStop Bs cold C Z σ0 m0 rt S Si k σ T pool wp cell tb sc tlsOff x program e ks bl ebl kbl ρ img steps mx L D
 
 end
 
@@ -107,14 +128,14 @@ public section
 
 variable [Host] {b0 : MachineState} {C0 : List MachineState}
 
-/-- **The build from its start at 118 on one path.** -/
-theorem build_onPath {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat} {x : ProverAsm.Statement.Input} {pi : BitVec 64}
-    {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} {M : BitVec 64 → Prop} (K : RunCode k)
+/-- **The build from its start at 118 on one path.** The setup of `POOL` ends in `Ep` only (`hE`). -/
+theorem build_onPath_ends {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat} {x : ProverAsm.Statement.Input} {pi : BitVec 64}
+    {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} {M : BitVec 64 → Prop} {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) Si tb tlsOff) (K : RunCode k)
     (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff) (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m)
     (hR : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) tlsOff M m.dmem) (hS : MemSafe proveImageAll σ M) :
-    Can b0 C0 ⟨m, Host.addrOf (k + 118)⟩ (fun L ↦ BuildOn rt S Si k σ M tb tlsOff x pi hold a m L (C0 ++ [⟨m, Host.addrOf (k + 118)⟩])) := by
-  have cuts : Can b0 C0 ⟨m, Host.addrOf (k + 118)⟩ (fun L ↦ CutsOn rt S k σ M tb tlsOff x pi hold a m L (C0 ++ [⟨m, Host.addrOf (k + 118)⟩])) := by
-    refine .next (packets_retained_all K F B hpow R hR hS) fun w hw _ _ ↦ ?_
+    Can b0 C0 ⟨m, Host.addrOf (k + 118)⟩ (fun L ↦ BuildOnOf Ep rt S Si k σ M tb tlsOff x pi hold a m L (C0 ++ [⟨m, Host.addrOf (k + 118)⟩])) := by
+  have cuts : Can b0 C0 ⟨m, Host.addrOf (k + 118)⟩ (fun L ↦ CutsOnOf Ep rt S k σ M tb tlsOff x pi hold a m L (C0 ++ [⟨m, Host.addrOf (k + 118)⟩])) := by
+    refine .next (packets_retained_all_ends hE K F B hpow R hR hS) fun w hw _ _ ↦ ?_
     rcases hw with hw | ⟨p1, σw, hwin, hj⟩
     · exact .pure fun _ hL ↦ ⟨w, hL, .inl hw⟩
     refine .next hj fun j hj _ _ ↦ ?_
@@ -130,18 +151,26 @@ theorem build_onPath {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {t
     have hL2 := (List.sublist_append_left _ _).trans hL1
     refine ⟨w, (List.sublist_append_left _ _).trans hL2, .inr ⟨⟨p1, σw, hwin⟩, j, hL2, .inr ⟨⟨p2, hks⟩, e, hL1, .inr ⟨⟨p3, he⟩, f, hL, hf.imp_right fun ⟨q1, σd, q2, q3, q4⟩ ↦
       ⟨σb, T, pool, wp, sc, chunk, wt, h1, h2, h3, h5, h5w, h9, q1, σd, q2, q3, q4⟩⟩⟩⟩⟩
-  have pool : Can b0 C0 ⟨m, Host.addrOf (k + 118)⟩ (fun L ↦ PoolOn rt S k σ tb tlsOff a m L (C0 ++ [⟨m, Host.addrOf (k + 118)⟩])) := by
-    rcases progress_run K F B hpow R with ⟨T, pool, wp, sc, h1, h2, h3, h4, h⟩ | ⟨h1, h2, h⟩
+  have pool : Can b0 C0 ⟨m, Host.addrOf (k + 118)⟩ (fun L ↦ PoolOnOf Ep rt S k σ tb tlsOff a m L (C0 ++ [⟨m, Host.addrOf (k + 118)⟩])) := by
+    rcases progress_run_ends hE K F B hpow R with ⟨T, pool, wp, sc, h1, h2, h3, h4, h⟩ | ⟨h1, h2, h⟩
     · exact .next h fun p hp _ _ ↦ .pure fun _ hL ↦ ⟨p, hL, .inl ⟨T, pool, wp, sc, h1, h2, h3, h4, hp⟩⟩
     · exact .next h fun p hp _ _ ↦ .pure fun _ hL ↦ ⟨p, hL, .inr ⟨h1, h2, hp⟩⟩
-  exact (cuts.and ((fillsInOrder_run K F B hpow R).and pool)).mono fun _ _ ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3⟩
+  exact (cuts.and ((fillsInOrder_run_ends hE K F B hpow R).and pool)).mono fun _ _ ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3⟩
+
+/-- **The build from its start at 118 on one path.** -/
+theorem build_onPath {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat} {x : ProverAsm.Statement.Input} {pi : BitVec 64}
+    {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} {M : BitVec 64 → Prop} (K : RunCode k)
+    (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff) (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m)
+    (hR : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) tlsOff M m.dmem) (hS : MemSafe proveImageAll σ M) :
+    Can b0 C0 ⟨m, Host.addrOf (k + 118)⟩ (fun L ↦ BuildOn rt S Si k σ M tb tlsOff x pi hold a m L (C0 ++ [⟨m, Host.addrOf (k + 118)⟩])) :=
+  build_onPath_ends (fun _ ↦ .of_spec B.df (ProverX64V3Clmul.Runtime.pool_init_hole B.pool)) K F B hpow R hR hS
 
 variable {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {tb cell : BitVec 64} {off Sw So cd : Nat}
   {Hm : DataMem → BitVec 64 → Prop} {Block : Type} {C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block)}
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr}
 
-/-- **`prove_execution` in a call of Prove, from its entry on one path** (`ExecutionOn`). The premises are those of `prove_execution_retained_blocks`. -/
-theorem execution_onPath {Bs : HeapBlock → Prop} (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+/-- **`prove_execution` in a call of Prove, from its entry on one path** (`ExecutionOn`). The premises are those of `prove_execution_retained_blocks`. The setup of `POOL` ends in `Ep` only (`hN`). -/
+theorem execution_onPath_ends {Bs : HeapBlock → Prop} {Ep : MachineState → Prop} (hN : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt b.rt d) (b.rt.budget + 8) tb off) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
     (h : AtExecutionWith Bs C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
@@ -149,7 +178,7 @@ theorem execution_onPath {Bs : HeapBlock → Prop} (K : RunCode cd) (L : BuildRu
     ∃ (σ1 : RtState) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks) (ebl kbl : List HeapBlock)
       (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
       C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
-      Can b0 C0 st (fun L ↦ ExecutionOn Bs cold C (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b) (b.rt.budget + 8) cd σ1 T pool wp cell tb sc off x program e ks
+      Can b0 C0 st (fun L ↦ ExecutionOnOf Ep Bs cold C (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b) (b.rt.budget + 8) cd σ1 T pool wp cell tb sc off x program e ks
         bl ebl kbl x.rho img steps st.data L (C0 ++ [st])) := by
   obtain ⟨hpc, σ1, H, e, ks, ebl, kbl, hran, he, hc, hkb⟩ := h
   obtain ⟨mx, pc⟩ := st
@@ -191,10 +220,23 @@ theorem execution_onPath {Bs : HeapBlock → Prop} (K : RunCode cd) (L : BuildRu
     obtain rfl : pc = _ := hpc
     obtain ⟨a, hE, hR, hpow, hfr⟩ := entry_at118 W hP hpl hG hT hb L.build L.path hpre hstk hL hM hC hrun hspan h1' (A.made.stacked hv) rfl hK.late
     obtain ⟨M, t, hMr, hB', hBl⟩ := he'.build118 A.shared.image A.shared.writes h1' hR.image hfr hkb
-    exact (build_onPath K hE hB hpow hR hMr.ready hMr.safe).mono fun _ hL h ↦ ⟨_, (List.sublist_append_left _ _).trans hL, .inr ⟨d, rfl, hA, _, hL,
+    exact (build_onPath_ends hN K hE hB hpow hR hMr.ready hMr.safe).mono fun _ hL h ↦ ⟨_, (List.sublist_append_left _ _).trans hL, .inr ⟨d, rfl, hA, _, hL,
       .inr (.inr ⟨m1, σ', a, rfl, h1', hE, hR, hpow, M, t, hMr, hB', hBl, h⟩)⟩⟩
   · exact .pure fun _ hL ↦ ⟨_, (List.sublist_append_left _ _).trans hL, .inr ⟨d, rfl, hA, s', hL, .inl (.inr ⟨hpc, d, hA, he2⟩)⟩⟩
   · exact .pure fun _ hL ↦ ⟨_, (List.sublist_append_left _ _).trans hL, .inr ⟨d, rfl, hA, s', hL, .inr (.inl hs')⟩⟩
+
+/-- **`prove_execution` in a call of Prove, from its entry on one path** (`ExecutionOn`). The premises are those of `prove_execution_retained_blocks`. -/
+theorem execution_onPath {Bs : HeapBlock → Prop} (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+    (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
+    (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
+    (h : AtExecutionWith Bs C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
+    (hb : TablesBuilt st.data.dmem) :
+    ∃ (σ1 : RtState) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks) (ebl kbl : List HeapBlock)
+      (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
+      C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
+      Can b0 C0 st (fun L ↦ ExecutionOn Bs cold C (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b) (b.rt.budget + 8) cd σ1 T pool wp cell tb sc off x program e ks
+        bl ebl kbl x.rho img steps st.data L (C0 ++ [st])) :=
+  execution_onPath_ends (fun _ ↦ .of_spec B.df (ProverX64V3Clmul.Runtime.pool_init_hole (pool_at_build B))) K L E B hv hX A h hb
 
 end
 

@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 
 - **`KeptState.at_cut`**: `KeptState` at 2656 and at 2658, for the memory that the process keeps there, from the clauses that `PublishedEnd.build` has: `loaded`, `ReadyFrom`, `BuildFrom`,
   `BuildRest`, and in the cut `PacketAt`, `RetainedAt`, `FixedByte` and `StaysAt`;
-- `KeptCuts`, **`RetainedFrom.kept`**: so it holds at 2656 and at 2658 of each run with the cuts of `PublishedEnd.build`.
+- `KeptCuts`, **`RetainedFromOf.kept`**: so it holds at 2656 and at 2658 of each run with the cuts of `PublishedEnd.build`.
 
 The executor's objects and `TABLE` are none of `prove_execution`'s bytes: `StaysAt` keeps them over the build and the drop, `BuildFrom` from `cpu::prove`'s entry to the build's start.
 
@@ -135,7 +135,7 @@ theorem KeptState.at_cut {R : BitVec 64 → Prop} {buf : BitVec 64} {n unit cap 
     objects := K.objects_off hr hl }⟩
 
 /-- **`KeptState` on the build's run**, at 2656 and at 2658, for the cuts that `PublishedEnd.build` has. -/
-theorem _root_.ProverAsm.Contract.Prove.Handoff.RetainedFrom.kept {R : BitVec 64 → Prop} {buf : BitVec 64} {n unit cap : Nat} {rt : Runtime} {k : Nat} {x : ProverAsm.Statement.Input}
+theorem _root_.ProverAsm.Contract.Prove.Handoff.RetainedFromOf.kept {R : BitVec 64 → Prop} {buf : BitVec 64} {n unit cap : Nat} {rt : Runtime} {k : Nat} {x : ProverAsm.Statement.Input}
     {pi : BitVec 64} {hold : List (BitVec 64 × Nat)} {cut : MachineState} (h : RetainedFrom Z σ m rt S k σ1 tb off x pi hold a m1 cut) (hl : ExecLoaded Z σ m tb off)
     (hI : CallImage proveImageAll σ tb off n unit R buf cap m) : KeptCuts rt S k tb off x pi hold a m1 cut := by
   obtain ⟨-, B, M, t, hr, hb, h⟩ := h
@@ -154,4 +154,4 @@ end ProverX64V3Clmul.Execute.ExecOnce
 
 #guard_axioms ProverAsm.Contract.Prove.EntryImage.StaysAt.table
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.KeptState.at_cut
-#guard_axioms ProverAsm.Contract.Prove.Handoff.RetainedFrom.kept
+#guard_axioms ProverAsm.Contract.Prove.Handoff.RetainedFromOf.kept

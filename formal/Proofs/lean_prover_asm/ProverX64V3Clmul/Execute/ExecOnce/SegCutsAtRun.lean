@@ -35,8 +35,8 @@ open ProverAsm.Model.Orch (Callees)
 open ProverAsm.Model.Segments (Prediction Arg)
 open ProverAsm.Statement (Input ValidInput)
 open ProverAsm.Statement.TranscriptTier (Region InRegions)
-open ProverX64V3Clmul.DispKit (Runs RunsBy SetupStops SetupStopIn eventually_runsBy setupStops_abort)
-open ProverX64V3Clmul.Execute.SegRun.Top (AtRet DispatchCuts segRun_cuts loopBy_seed pool_of_call joinLib_of_contracts workerPlaced_of_codes gpowNew_of_contracts)
+open ProverX64V3Clmul.DispKit (Runs RunsBy SetupStops SetupStopIn SetupStopOf SetupsEnd eventually_runsBy setupStops_ends)
+open ProverX64V3Clmul.Execute.SegRun.Top (AtRet AtLaunch DispatchCuts segRun_cuts cuts_of_launch loopBy_seed pool_of_call joinLib_of_contracts workerPlaced_of_codes gpowNew_of_contracts)
 open ProverX64V3Clmul.Execute.SegRun.Top.Prep (JoinStop allocAbort_ok)
 open ProverX64V3Clmul.Execute.SegRun.Top.Serial (LoopBy ShortBy CallLib LaunchLib lib_of_entry)
 open ProverX64V3Clmul.Execute.WalkMem (fixedKit rowsHeld)
@@ -73,12 +73,11 @@ def SerialSeed [Host] (rt : Runtime) (S k ks ke : Nat) (x : Input) (program : Pr
       (fun _ ↦ False) (fun _ _ ↦ True) S T k ke ks false r t st
 
 /-- **The call of `execute_once` at `m` has come to one of its three ends here**, at `st`: at the call of `walk::<Mem>`, without segments; or in the call `c` of `segments::run`, at its
-epilogue, or at the launch of its first dispatch, with the cuts after it. -/
+epilogue, or at the launch of a dispatch. The third has no clause on what comes after the launch: each launch has its cuts (`cuts_of_launch`). -/
 def PastSeed [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat) (x : Input) (program : ProverAsm.Model.Shim.Program) (σ0 : RtState) (seg : Bool)
     (m : MachineData) (st : MachineState) : Prop :=
   (seg = false ∧ SerialSeed b.rt S k ks ke x program σ0 m st) ∨ (seg = true ∧ ∃ c, RunCall b.rt tb off S ks x program m c ∧ Runs Host.exe ⟨c.m0, Host.addrOf c.k⟩ st ∧
-    (AtRet c st ∨ ∃ s t yp p n, LoopBy s ∧
-      DispatchCuts (fun st ↦ JoinStop st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st) off c s t yp p n st))
+    (AtRet c st ∨ ∃ s t yp p n, LoopBy s ∧ AtLaunch c s t yp p n st))
 
 /-- **The ends of the run** from Prove's entry `b`, for each call of `execute_once` that it reaches:
 
@@ -91,13 +90,13 @@ In these three, `first`: none of the three states (`PastSeed`) came before `st` 
 - `inside`: this run reached such a call at `m`, and none of the three states above (`PastSeed`) between `m` and `st`: a failed allocation (RDI not `0`), or a stop inside a setup, with
   no pool at Prove's entry;
 - `final`: Prove returned with an error of the input or no value; `startup`: a failed allocation (RDI not `0`). In both, this run met no call of `execute_once` (`AtOwnOnce`). -/
-inductive SegCutEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat)
+inductive SegCutEndOf [Host] (Et Ep : MachineState → Prop) {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : Input) (st : MachineState) : Prop
   | cuts {program : ProverAsm.Model.Shim.Program} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData} {bl : List HeapBlock} {m : MachineData} {c : SegRun.Top.Ctx}
       {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat} (call : OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl true m)
       (at_ : RunCall b.rt tb off S ks x program m c) (runs : Runs Host.exe ⟨c.m0, Host.addrOf c.k⟩ st) (bounds : LoopBy s)
       (first : RunsBy Host.exe (PastSeed b tb off S k ks ke x program σ0 true m) ⟨m, Kraken.label! executeOnceLabel⟩ st)
-      (cuts : DispatchCuts (fun st ↦ JoinStop st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st) off c s t yp p n st)
+      (cuts : DispatchCuts (fun st ↦ JoinStop st ∨ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st) off c s t yp p n st)
   | none {program : ProverAsm.Model.Shim.Program} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData} {bl : List HeapBlock} {m : MachineData} {c : SegRun.Top.Ctx}
       (call : OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl true m) (at_ : RunCall b.rt tb off S ks x program m c)
       (runs : Runs Host.exe ⟨c.m0, Host.addrOf c.k⟩ st)
@@ -109,11 +108,16 @@ inductive SegCutEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace B
   | inside {program : ProverAsm.Model.Shim.Program} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData} {bl : List HeapBlock} {seg : Bool} {m : MachineData}
       (call : OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl seg m)
       (early : RunsBy Host.exe (PastSeed b tb off S k ks ke x program σ0 seg m) ⟨m, Kraken.label! executeOnceLabel⟩ st)
-      (stop : AllocAbort st ∨ PoolUninit b.m0.dmem ∧ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st)
+      (stop : AllocAbort st ∨ PoolUninit b.m0.dmem ∧ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st)
   | final (end_ : ReturnK C₀ b tb x st)
       (early : RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) Hm x) ⟨b.m0, Host.addrOf b.k⟩ st)
   | startup (stop : AllocAbort st)
       (early : RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) Hm x) ⟨b.m0, Host.addrOf b.k⟩ st)
+
+/-- **`SegCutEndOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+abbrev SegCutEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat)
+    (Hm : DataMem → BitVec 64 → Prop) (x : Input) (st : MachineState) : Prop :=
+  SegCutEndOf AtStop AtStop C₀ b tb off S k ks ke Hm x st
 
 end
 
@@ -162,7 +166,7 @@ theorem seed_heap {Sl Sw Sc k ks ke : Nat} {seg : Bool} {Stp Cs : MachineState �
   have lone := ProverX64V3Clmul.Execute.loneLib_of_contracts hRC hdk
   have hl := loaded.image
   have hroom : (rt.withBudget Sl).budget + onceCallRoom ≤ S + segRunFrame := by omega
-  have roomS : Sl + 8 ≤ S + segRunFrame := by omega
+  have roomS : Sl ≤ Sl ∧ Sl + 8 ≤ S + segRunFrame := by omega
   have roomD : Sc + SegRun.workerFrame + drainFrame ≤ S + segRunFrame := by omega
   obtain ⟨hI, hX⟩ := call_image hs hl h
   have h : ExecuteOncePre (onceVocab tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 m.dmem).whole (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 shimRepr
@@ -244,9 +248,8 @@ end
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw S Sc cd k ks ke : Nat}
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog}
 
-/-- **`leanvm_prover_prove` from its entry to the first dispatch of `segments::run`, with its cuts**, or to one of the other ends of `SegCutEnd`. The premises are those of
-`prove_to_seed_own`. -/
-theorem prove_to_segcuts
+/-- **`prove_to_segcuts`, where the two setups end in `Et` and `Ep` only** (`hN`). -/
+theorem prove_to_segcuts_ends {Et Ep : MachineState → Prop} (hN : SetupsEnd Et Ep b.rt tb off)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -261,7 +264,7 @@ theorem prove_to_segcuts
     (hstart : StartSpecAlloc shimRepr b.rt b.S (InRegions (startWrites tb)) tb)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    Eventually (step1 Host.exe) (SegCutEnd C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ := by
+    Eventually (step1 Host.exe) (SegCutEndOf Et Ep C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ := by
   obtain ⟨c1, c2, c3⟩ := execCode_of_listPlaced hl
   obtain ⟨-, -, -, ⟨_, hvar⟩, ⟨_, hget⟩⟩ := execFns_of_listPlaced hl hm
   have e1 : SegRun.workerFrame = 2096 := rfl
@@ -285,11 +288,11 @@ theorem prove_to_segcuts
   have hr : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! executeOnceLabel⟩ := hr.mono fun _ h ↦ h.elim
   obtain ⟨m1, y, es, hser, -⟩ := serialRun_of_execute hv A.made hex
   have hs : PublishStart (b.rt.withBudget b.rt.budget) tb off b.S x program bl0 x.rho σ0 (callMem tb M t m0.dmem) m0 := A.start
-  let G (st : MachineState) : Prop := AllocAbort st ∨ PoolUninit b.m0.dmem ∧ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st
+  let G (st : MachineState) : Prop := AllocAbort st ∨ PoolUninit b.m0.dmem ∧ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st
   obtain ⟨Gw, hGw, wb, hw, seed⟩ := seed_heap (rt := b.rt) (Sl := b.rt.budget) (S := S) (Cs := AllocAbort)
     (Stp := fun st ↦ G st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) hpl hks hke c1 hs A.loaded A.built A.made hv
     hser.frame B.contracts B.df henv h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ h ↦ h) allocAbort_ok
-    ⟨fun _ h ↦ .inl (.inl h), fun hu ↦ setupStops_abort (fun _ h _ ↦ .inl h) fun _ h ↦ .inr ⟨Classical.byContradiction fun hn ↦ A.warm hn hu, h⟩⟩ A.pre
+    ⟨fun _ h ↦ .inl (.inl h), fun hu ↦ setupStops_ends hN (fun _ h _ ↦ .inl h) fun _ h ↦ .inr ⟨Classical.byContradiction fun hn ↦ A.warm hn hu, h⟩⟩ A.pre
   rw [← hk] at seed
   -- from `execute_once`'s call to a stop, or to one of its three ends
   have whole : Eventually (step1 Host.exe) (fun st ↦ G st ∨ PastSeed b tb off S k ks ke x program σ0 seg m st) ⟨m, Kraken.label! executeOnceLabel⟩ := by
@@ -301,24 +304,49 @@ theorem prove_to_segcuts
       exact .done _ (.inr (.inl ⟨rfl, wb, T, r, t', hw, h⟩))
     | true =>
       obtain ⟨c, hc, rfl, hcut⟩ := call_cuts (rt := b.rt) (Sl := b.rt.budget)
-        (Stop := fun st ↦ (JoinStop st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st) ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) hks c2 c3 A.loaded A.made hv hser
-        B.contracts B.df h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (setupStops_abort (fun _ h _ ↦ .inl (.inl h.1)) fun _ h ↦ .inr h) hGw hrs h
+        (Stop := fun st ↦ (JoinStop st ∨ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st) ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) hks c2 c3 A.loaded A.made hv hser
+        B.contracts B.df h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (setupStops_ends hN (fun _ h _ ↦ .inl (.inl h.1)) fun _ h ↦ .inr h) hGw hrs h
       refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) hcut).mono fun st2 ⟨h, hr2⟩ ↦ ?_
       rcases h with h | h | ⟨s, t1, yp, p, n, hb, h⟩
       · exact .inr (.inr ⟨rfl, c, hc, hr2, .inl h⟩)
       · exact .inl (.inl h)
-      · exact .inr (.inr ⟨rfl, c, hc, hr2, .inr ⟨s, t1, yp, p, n, hb, h.tied ((hr.trans hrs).trans hr2)⟩⟩)
+      · exact .inr (.inr ⟨rfl, c, hc, hr2, .inr ⟨s, t1, yp, p, n, hb, h.1⟩⟩)
   refine (eventually_runsBy (R := PastSeed b tb off S k ks ke x program σ0 seg m) (fun _ h ↦ .inr h) whole).mono fun st' ⟨h, hrs⟩ ↦ ?_
   rcases h with h | ⟨rfl, hpc⟩ | ⟨rfl, c, hc, hr2, h | ⟨s, t1, yp, p, n, hb, h⟩⟩
   · exact .inside A hrs h
   · exact .serial A hrs hpc
   · exact .none A hc hr2 hrs h
-  · exact .cuts A hc hr2 hb hrs h
+  · obtain ⟨_, L1, F⟩ := hc.libs
+    refine .cuts A hc hr2 hb hrs ((cuts_of_launch (Stop := fun st ↦ (JoinStop st ∨ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st) ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st)
+      (fun _ h ↦ .inl (.inl h)) ?_ L1 F hb h).tied (((A.runs.trans A.reach).trans hc.runs).trans hr2))
+    rw [hc.rt]
+    exact setupStops_ends hN (fun _ h _ ↦ .inl (.inl h.1)) fun _ h ↦ .inr h
+
+/-- **`leanvm_prover_prove` from its entry to the first dispatch of `segments::run`, with its cuts**, or to one of the other ends of `SegCutEnd`. The premises are those of
+`prove_to_seed_own`. -/
+theorem prove_to_segcuts
+    -- The placed code.
+    (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
+    -- The linked file, and the executor's read-only objects at the entry.
+    (L : BuildRunLink) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
+    -- The library and the stacks. `hge`: `DBG_PROF` is not set.
+    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    -- The state at the call, with the input. `hMx`: the memory of an earlier call.
+    (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    -- The contract of `start`.
+    (hstart : StartSpecAlloc shimRepr b.rt b.S (InRegions (startWrites tb)) tb)
+    -- The statement's executor halts.
+    (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
+    Eventually (step1 Host.exe) (SegCutEnd C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=
+  prove_to_segcuts_ends .wide hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex
 
 end
 
 #guard_axioms seed_heap
 #guard_axioms call_cuts
+#guard_axioms prove_to_segcuts_ends
 #guard_axioms prove_to_segcuts
 
 end ProverX64V3Clmul.Execute.ExecOnce

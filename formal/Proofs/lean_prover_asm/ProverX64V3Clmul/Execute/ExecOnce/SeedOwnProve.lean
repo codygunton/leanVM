@@ -39,7 +39,7 @@ open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Model.Execute (planNew)
 open ProverAsm.Model.Orch (Callees)
 open ProverAsm.Statement.Build.X64 (gPowTablesLabel gPowBlocks GPowTablesAt)
-open ProverX64V3Clmul.DispKit (Runs RunsBy SetupStopIn eventually_runsBy setupStops_abort)
+open ProverX64V3Clmul.DispKit (Runs RunsBy SetupStopIn SetupStopOf SetupsEnd eventually_runsBy setupStops_ends)
 open ProverX64V3Clmul.Execute.SegRun.Top.Prep (allocAbort_ok)
 open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Shim (cpuProveLabel)
@@ -97,7 +97,7 @@ def AtSeedOwn [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k k
 - `startup`: a failed allocation of `start`, no capacity overflow (`AllocAbort`), and up to there this run met no such call;
 - `inside`: this run reached such a call at `m` and `st` from `m`, and met no interpreter's call (`SeedOf`) in between, for the pool `P` or any other that memory shows at `m`. `st` is a
   failed allocation, no capacity overflow (`AllocAbort`), or a stop of a setup of the pool that this run calls. The latter only if there is no pool at Prove's entry. -/
-inductive SeedOwnEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat)
+inductive SeedOwnEndOf [Host] (Et Ep : MachineState → Prop) {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (st : MachineState) : Prop
   | seed (at_ : AtSeedOwn b tb off S k ks ke Hm x st)
   | final (end_ : ReturnK C₀ b tb x st)
@@ -108,7 +108,12 @@ inductive SeedOwnEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace 
       (call : OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl seg m)
       (pool : P.At σ0 tb (tb + addrOf workerIdDtpoffLabel) off m.dmem)
       (early : RunsBy Host.exe (fun s ↦ ∃ P' : PoolSt, P'.At σ0 tb (tb + addrOf workerIdDtpoffLabel) off m.dmem ∧ SeedOf b tb off S k ks ke Hm x program σ0 m0 seg m P' s) ⟨m, Kraken.label! executeOnceLabel⟩ st)
-      (stop : AllocAbort st ∨ PoolUninit b.m0.dmem ∧ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st)
+      (stop : AllocAbort st ∨ PoolUninit b.m0.dmem ∧ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st)
+
+/-- **`SeedOwnEndOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+abbrev SeedOwnEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat)
+    (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (st : MachineState) : Prop :=
+  SeedOwnEndOf AtStop AtStop C₀ b tb off S k ks ke Hm x st
 
 end
 
@@ -172,9 +177,8 @@ theorem OwnOnce.warm {Hm : DataMem → BitVec 64 → Prop} {program : ProverAsm.
   obtain ⟨M, t, h, -⟩ := vocab_iff.1 A.shared.shared.1
   exact (h.thr.2 hu).2
 
-/-- **`leanvm_prover_prove` from its entry to the interpreter's call in `execute_once`**, or to one of the other ends of `SeedOwnEnd`. No premise is on a
-state past Prove's entry. -/
-theorem prove_to_seed_own
+/-- **`prove_to_seed_own`, where the two setups end in `Et` and `Ep` only** (`hN`). -/
+theorem prove_to_seed_own_ends {Et Ep : MachineState → Prop} (hN : SetupsEnd Et Ep b.rt tb off)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -190,7 +194,7 @@ theorem prove_to_seed_own
     (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    Eventually (step1 Host.exe) (SeedOwnEnd C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ := by
+    Eventually (step1 Host.exe) (SeedOwnEndOf Et Ep C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ := by
   obtain ⟨c1, -, -⟩ := execCode_of_listPlaced hl
   obtain ⟨-, -, -, ⟨_, hvar⟩, ⟨_, hget⟩⟩ := execFns_of_listPlaced hl hm
   have e1 : SegRun.workerFrame = 2096 := rfl
@@ -214,11 +218,11 @@ theorem prove_to_seed_own
   have hr : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! executeOnceLabel⟩ := hr.mono fun _ h ↦ h.elim
   obtain ⟨m1, y, es, hser, -⟩ := serialRun_of_execute hv A.made hex
   have hs : PublishStart (b.rt.withBudget b.rt.budget) tb off b.S x program bl0 x.rho σ0 (callMem tb M t m0.dmem) m0 := A.start
-  let G (st : MachineState) : Prop := AllocAbort st ∨ PoolUninit b.m0.dmem ∧ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st
+  let G (st : MachineState) : Prop := AllocAbort st ∨ PoolUninit b.m0.dmem ∧ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st
   obtain ⟨P, hP, seed⟩ := seed_at_run_elems (rt := b.rt) (Sl := b.rt.budget) (S := S) (Cs := AllocAbort)
     (Stp := fun st ↦ G st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) hpl hks hke c1 hs A.loaded A.built A.made hv
     hser.frame B.contracts B.df henv h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ h ↦ h) allocAbort_ok
-    ⟨fun _ h ↦ .inl (.inl h), fun hu ↦ setupStops_abort (fun _ h _ ↦ .inl h) fun _ h ↦ .inr ⟨Classical.byContradiction fun hn ↦ A.warm hn hu, h⟩⟩ A.pre A.own
+    ⟨fun _ h ↦ .inl (.inl h), fun hu ↦ setupStops_ends hN (fun _ h _ ↦ .inl h) fun _ h ↦ .inr ⟨Classical.byContradiction fun hn ↦ A.warm hn hu, h⟩⟩ A.pre A.own
   rw [← hk] at seed
   refine (eventually_runsBy (R := fun s ↦ ∃ P' : PoolSt, P'.At σ0 tb (tb + addrOf workerIdDtpoffLabel) off m.dmem ∧ SeedOf b tb off S k ks ke (callMem tb M t) x program σ0 m0 seg m P' s)
     (fun _ h ↦ .inr h) (seed.mono fun _ h ↦ h.imp_right fun h ↦ ⟨P, hP, h⟩)).mono fun st' ⟨h, hr'⟩ ↦ ?_
@@ -227,10 +231,32 @@ theorem prove_to_seed_own
   · exact .inside A hP hr' (h.resolve_right fun hn ↦ hn (hr.trans hrs))
   · exact .seed ⟨program, bl0, σ0, m0, bl, seg, m, P', A, hP', hrs, h⟩
 
+/-- **`leanvm_prover_prove` from its entry to the interpreter's call in `execute_once`**, or to one of the other ends of `SeedOwnEnd`. No premise is on a
+state past Prove's entry. -/
+theorem prove_to_seed_own
+    -- The placed code.
+    (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
+    -- The linked file, and the executor's read-only objects at the entry.
+    (L : BuildRunLink) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
+    -- The library and the stacks. `hge`: `DBG_PROF` is not set.
+    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    -- The state at the call, with the input. `hMx`: the memory of an earlier call.
+    (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x)
+    (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    -- The contract of `start`.
+    (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+    -- The statement's executor halts.
+    (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
+    Eventually (step1 Host.exe) (SeedOwnEnd C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=
+  prove_to_seed_own_ends .wide hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex
+
 end
 
 #guard_axioms prove_to_own
 #guard_axioms OwnOnce.warm
+#guard_axioms prove_to_seed_own_ends
 #guard_axioms prove_to_seed_own
 
 end ProverX64V3Clmul.Execute.ExecOnce

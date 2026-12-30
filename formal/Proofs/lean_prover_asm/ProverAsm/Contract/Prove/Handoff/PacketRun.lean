@@ -158,7 +158,7 @@ private theorem end_of_build [Host] {rt rt₀ : Runtime} {S Sr Sd S2 Sm Si k : N
   exact b2
 
 /-- The run where the pool is set up at 118. -/
-private theorem run_warm [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat}
+private theorem run_warm [Host] {Ep : MachineState → Prop} {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat}
     {x : ProverAsm.Statement.Input} {pi : BitVec 64} {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
     {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} (K : RunCode k)
     (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff)
@@ -186,7 +186,7 @@ private theorem run_warm [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : 
     (n6 : ∀ b ∈ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m),
       b ∉ traceBlocks m.dmem (off (proveBuildLoc.exec m) 56))
     (n8 : WideImage S σ tb tlsOff m) :
-    Eventually (step1 Host.exe) (PacketCuts rt S k σ tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩ := by
+    Eventually (step1 Host.exe) (PacketCutsOf Ep rt S k σ tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩ := by
   have W : WarmStart rt S σ tb tlsOff x.prog img steps a T pool wp sc m := F.startAt (cold := none) (by have := B.si; omega) hl hpow htb hoff hready hplaces
     ⟨hplaced.1, hplaced.2.1, hplaced.2.2.1, hplaced.2.2.2⟩ hs hb n1 n2 n3 n4 n5 n8
   obtain ⟨kt, kj, kR, kL, kn, kc, km, kr, kf, kb, kl, hcb, hcs⟩ := K.build
@@ -234,7 +234,7 @@ private theorem run_warm [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : 
   exact end_of_build K B F hpow W hpc E t htb hoff hT hw.stackLe
 
 /-- The run with no pool and one thread: its start is one with a pool of one thread. -/
-private theorem run_one [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat}
+private theorem run_one [Host] {Ep : MachineState → Prop} {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat}
     {x : ProverAsm.Statement.Input} {pi : BitVec 64} {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
     {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} (K : RunCode k)
     (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff)
@@ -250,16 +250,16 @@ private theorem run_one [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : R
     (n3 : RegionsApart (layoutBlocks a.layout m.dmem (proveBuildLoc.layout m)) a.taken)
     (n6 : ∀ b ∈ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m), b ∉ traceBlocks m.dmem (off (proveBuildLoc.exec m) 56))
     (n8 : WideImage S σ tb tlsOff m) :
-    Eventually (step1 Host.exe) (PacketCuts rt S k σ tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩ := by
+    Eventually (step1 Host.exe) (PacketCutsOf Ep rt S k σ tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩ := by
   have W := (F.coldStart (by have := B.si; omega) hpow hl ht hc ho n1 n2 n3 n8).one F.link
   exact run_warm K F B hpow rfl rfl (by decide) W.ready W.places
     ⟨W.placed.scratch, W.placed.starts, W.placed.tables, W.placed.buffers⟩ (scratchPre_cold ho) blocksOffPool_one hl n1 n2 n3
     W.tlsOffImage W.thread n6 n8
 
-/-- The run with no pool and two threads or more. -/
+/-- The run with no pool and two threads or more. The setup of `POOL` ends in `Ep` only (`hE`). -/
 private theorem run_two [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat}
     {x : ProverAsm.Statement.Input} {pi : BitVec 64} {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
-    {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} (K : RunCode k)
+    {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) Si tb tlsOff) (K : RunCode k)
     (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : ProgramPowersAt σ m.dmem)
     {T : Nat} {line : BitVec 64 × Nat} (h2 : 2 ≤ T) (hT : T < 2 ^ 64) (ht : TopologyAt T m.dmem)
@@ -274,15 +274,15 @@ private theorem run_two [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : R
     (n3 : RegionsApart (layoutBlocks a.layout m.dmem (proveBuildLoc.layout m)) a.taken)
     (n6 : ∀ b ∈ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m), b ∉ traceBlocks m.dmem (off (proveBuildLoc.exec m) 56))
     (n8 : WideImage S σ tb tlsOff m) :
-    Eventually (step1 Host.exe) (PacketCuts rt S k σ tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩ := by
+    Eventually (step1 Host.exe) (PacketCutsOf Ep rt S k σ tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩ := by
   have W := F.coldStart (by have := B.si; omega) hpow hl ht hc ho (fun q hq ↦ n1 q (warmList_image hq)) n2 n3 n8
   obtain ⟨kt, kj, kR, kL, kn, kc, km, kr, kf, kb, kl, hcb, hcs⟩ := K.build
   obtain ⟨ka, hka⟩ := K.alloc
   have hfc := K.fills
-  have E := coldCx_env W F.args.lanesHeld F.spanBound F.link n1 F.imageOffFrame hc hT B hcb hfc hcs
+  have E := coldCx_env_ends hE W F.args.lanesHeld F.spanBound F.link n1 F.imageOffFrame hc hT B hcb hfc hcs
   -- a stop of the run is one of the build's
-  have hstop : ∀ {e}, ColdEndStop (ProverX64V3Clmul.Runtime.holeRt rt m.dmem) Si tb tlsOff ⟨m, Host.addrOf (k + 118)⟩ e →
-      BuildStop rt k tb tlsOff m e := fun he ↦
+  have hstop : ∀ {e}, ColdEndStopOf Ep (ProverX64V3Clmul.Runtime.holeRt rt m.dmem) Si tb tlsOff ⟨m, Host.addrOf (k + 118)⟩ e →
+      BuildStopOf Ep rt k tb tlsOff m e := fun he ↦
     he.imp (·.failure) fun he ↦ ⟨hc.once, ⟨T, h2, ht⟩, Si, B.pool, he⟩
   -- the parts of the entry that the end needs, with the hole owned
   have hsub : ∀ {rs : List (BitVec 64 × Nat)},
@@ -326,7 +326,7 @@ private theorem run_two [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : R
     offPool := blocksOffPool_one }
   have hkeep : Keeps (ProverX64V3Clmul.Runtime.withHole σ m.dmem) 1 0#64 0#64 (coldScratch tb tlsOff line) a hold m :=
     ⟨fun b hbm ↦ F.owned b (List.mem_append_right _ hbm), F.holdOff, fun q hq hx ↦ hs q hq (inRegions_sub hx hsH), blocksOffPool_one⟩
-  refine (coldCx_run W F.args.lanesHeld F.spanBound F.link n1 F.imageOffFrame hc hT F.dispatcher B hcb hka hfc hcs).mono
+  refine (coldCx_run_ends hE W F.args.lanesHeld F.spanBound F.link n1 F.imageOffFrame hc hT F.dispatcher B hcb hka hfc hcs).mono
     fun cut hx ↦ ?_
   rcases hx with hx | ⟨hpc, hw, hx⟩
   · exact .inl (hstop hx)
@@ -343,26 +343,26 @@ private theorem run_two [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : R
   refine hx.mono fun stop ⟨hpc, hE⟩ ↦ .inr ⟨hpc, ?_⟩
   obtain ⟨-, -, -, -, -, -, -, -, -, -, hQ⟩ := id hE
   obtain ⟨σb, T', pool, wp, sc, w, hEnd, t, htb, hoff, rfl, -⟩ := Cx.Ended.back (rt := rt) (σ := σ)
-    (c := { coldCx rt S Si tlsOff T k σ tb 0#64 0#64 line x.prog img steps a m with
-      Stp := ColdEndStop (ProverX64V3Clmul.Runtime.holeRt rt m.dmem) Si tb tlsOff ⟨m, Host.addrOf (k + 118)⟩ }) rfl rfl E.start n1 F.dispatcher
+    (c := { coldCxOf Ep rt S Si tlsOff T k σ tb 0#64 0#64 line x.prog img steps a m with
+      Stp := ColdEndStopOf Ep (ProverX64V3Clmul.Runtime.holeRt rt m.dmem) Si tb tlsOff ⟨m, Host.addrOf (k + 118)⟩ }) rfl rfl E.start n1 F.dispatcher
     hseed (fun q hq ↦ (F.seedOff q hq).2.2.2.1) (F.rate.1 ▸ F.rate.2) hkeep n6 hQ hE
   exact end_of_build K B F hpow W hpc hEnd t htb hoff hT hle
 
 /-- **The build's run and the trace's drop**: from 118 through the window (1856), the `KECCAK` state (2009) and the build's end (2656) to the drop's return (2658), or to a stop,
-for every state of the pool and every count of threads. -/
-theorem packets_run [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat}
+for every state of the pool and every count of threads. The setup of `POOL` ends in `Ep` only (`hE`). -/
+theorem packets_run_ends [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat}
     {x : ProverAsm.Statement.Input} {pi : BitVec 64} {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
-    {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} (K : RunCode k)
+    {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) Si tb tlsOff) (K : RunCode k)
     (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m) :
-    Eventually (step1 Host.exe) (PacketCuts rt S k σ tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩ := by
+    Eventually (step1 Host.exe) (PacketCutsOf Ep rt S k σ tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩ := by
   have n1 := R.window.warm_reads F
   have n2 := R.window.tables_reads F
   have n3 := R.window.layout_taken F
   have n6 := fun b hb ↦ fun h ↦ R.layout b hb (List.mem_append_right _ h)
   rcases F.dispatch with ⟨T, line, hT, ht, hc, ho⟩ | ⟨T, pool, wp, sc, htb, hoff, hT, hready, hplaces, hplaced, hs, hb⟩
   · by_cases h2 : 2 ≤ T
-    · exact run_two K F B hpow h2 hT ht hc ho R.link (R.window.image_reads F hc.once ht h2) n2 n3 n6 R.image
+    · exact run_two hE K F B hpow h2 hT ht hc ho R.link (R.window.image_reads F hc.once ht h2) n2 n3 n6 R.image
     · obtain ⟨-, -, -, -, -, -, h1⟩ := id ht
       obtain rfl : T = 1 := by omega
       exact run_one K F B hpow ht hc ho R.link n1
@@ -372,6 +372,16 @@ theorem packets_run [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtSta
       exact .inl (.inr F.programOwned))))
     exact run_warm K F B hpow htb hoff hT hready hplaces hplaced hs hb R.link
       n1 n2 n3 h4 h5 n6 R.image
+
+/-- **The build's run and the trace's drop**: from 118 through the window (1856), the `KECCAK` state (2009) and the build's end (2656) to the drop's return (2658), or to a stop,
+for every state of the pool and every count of threads. -/
+theorem packets_run [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat}
+    {x : ProverAsm.Statement.Input} {pi : BitVec 64} {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
+    {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} (K : RunCode k)
+    (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff)
+    (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m) :
+    Eventually (step1 Host.exe) (PacketCuts rt S k σ tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩ :=
+  packets_run_ends (fun _ ↦ .of_spec B.df (ProverX64V3Clmul.Runtime.pool_init_hole B.pool)) K F B hpow R
 
 end
 
