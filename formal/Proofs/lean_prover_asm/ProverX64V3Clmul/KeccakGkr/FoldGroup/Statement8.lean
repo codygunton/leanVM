@@ -23,7 +23,7 @@ theorem foldGroupSpecR8 [Host] {tr : MachineState → (MachineState → Prop) �
 
 /-- **`fold_group::<8>`'s contract.** -/
 theorem foldGroupStatement8 [Host] (k S S' : Nat) : FoldGroupStatement 8 k S S' :=
-  fun _ hp _ hS hset ↦ foldGroupSpec_of (foldGroupSpecR8 hp hS (.of_spec hset))
+  fun _ hp hS hset ↦ foldGroupSpec_of (foldGroupSpecR8 hp hS (.of_spec hset))
 
 end
 

@@ -115,7 +115,7 @@ theorem LSt.then {dr : List (Nat × Nat)} {m0 m : MachineData} {r r' : Nat} {X' 
 
 /-- **From the dispatch's end to the end of the skip phase** (`2689` to `2952`), or a stop. -/
 theorem tail_run (hp : Placed code k) (hpn : Placed PolyEvalNew.code kn)
-    (hpp : Placed ProverX64V3Clmul.Field.FieldPowers.code kp) (hdk : DfKept) {Sp : Nat} (hSp : Sp + 6760 ≤ c.S)
+    (hpp : Placed ProverX64V3Clmul.Field.FieldPowers.code kp) {Sp : Nat} (hSp : Sp + 6760 ≤ c.S)
     (hmal : MallocSpec c.rt Sp) (hca : CallocSpec c.rt Sp) (hfree : FreeSpec c.rt Sp) (hset : MemsetSpec Sp)
     (hmove : MemmoveSpec Sp) (hmc : MemcpySpec Sp)
     {pl : ℕ → Option Place} {tv : ℕ → ℕ → ℕ → BitVec 64} {p G : BitVec 64} {T gcap : Nat} (hT1 : 1 ≤ T) (hT64 : T < 2 ^ 57)
@@ -151,7 +151,7 @@ theorem tail_run (hp : Placed code k) (hpn : Placed PolyEvalNew.code kn)
       · exact ⟨fun h ↦ h.2 hq, hGs q hq⟩)
   have hk1 : ∀ q, OffG X G (24 * gcap) q → st1.data.dmem.get? q = st.data.dmem.get? q := fun q hq ↦ (L1.keep q hq.1).1
   -- the tables
-  refine Eventually.bind (table_run hp hpn hpp hdk hSp hmal hset hmove hfree pc1 Hp1 (W.evalC.keep fun q hq ↦ hk1 q (hq.elim (W.evalC.oneX q) (W.evalC.spillX q)))
+  refine Eventually.bind (table_run hp hpn hpp hSp hmal hset hmove hfree pc1 Hp1 (W.evalC.keep fun q hq ↦ hk1 q (hq.elim (W.evalC.oneX q) (W.evalC.spillX q)))
     (L1.f192 (by decide) (fun i hi ab hab ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hab
       rcases hab with rfl | rfl | rfl | rfl | rfl <;> simp only <;> omega) W.sAt)) fun st2 h2 ↦ ?_

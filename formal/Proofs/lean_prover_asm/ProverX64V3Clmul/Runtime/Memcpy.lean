@@ -1,5 +1,6 @@
 module
 
+import ProverX64V3Clmul.Runtime.DfRun
 public import ProverX64V3Clmul.Runtime.Common
 public import NativeRustcX64.KeccakF.Bytes
 public import ProverX64V3Clmul.Calib.Run
@@ -147,7 +148,7 @@ variable [Host] {k : Nat}
 set_option maxHeartbeats 4000000 in
 /-- **From `.LLeanvmProverPinStringOf_3` to the function's return**, using `memcpy`'s contract
 (`MemcpySpec`). -/
-theorem copy_out (hp : Placed code k) (hdk : DfKept) {S : Nat} (hcpy : MemcpySpec S)
+theorem copy_out (hp : Placed code k) {S : Nat} (hcpy : MemcpySpec S)
     {buf rbx0 r140 r150 ra : BitVec 64} {m : MachineData} (h : CopyPre S buf rbx0 r140 r150 ra m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Int64.ofBitVec ra ∧
       rspOf st.data = rspOf m + 80#64 ∧ CopyPost S buf rbx0 r140 r150 m st.data)
@@ -205,7 +206,7 @@ theorem copy_out (hp : Placed code k) (hdk : DfKept) {S : Nat} (hcpy : MemcpySpe
     (show KeccakF.WordAt m.dmem (rspOf m - 8#64 + BitVec.ofNat 64 40) buf by
       rw [show rspOf m - 8#64 + BitVec.ofNat 64 40 = rspOf m + 32#64 by bv_omega]; exact hbuf)
   have hk6 : b6.IsInfixAt Host.prog (k + b6Offset) := b6_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine df_then hdk (exec_then (R := fun st ↦ Match env call.out st.data ∧
+  refine hm.df_then (exec_then (R := fun st ↦ Match env call.out st.data ∧
       PcOk env call.exit (Host.addrOf (k + b6Offset + b6.length)) st) hk6 call.run hwf
     (fun _ _ ↦ rfl) hm fun st h1 h2 ↦ .done _ ⟨h1, h2⟩) fun st ⟨hm1, hpc⟩ hdf1 ↦ ?_
   rw [call_exit] at hpc

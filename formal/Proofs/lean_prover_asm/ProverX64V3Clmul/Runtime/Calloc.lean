@@ -1,5 +1,6 @@
 module
 
+import ProverX64V3Clmul.Runtime.DfRun
 public import ProverX64V3Clmul.Runtime.Common
 public import NativeRustcX64.KeccakF.Bytes
 public import ProverX64V3Clmul.Calib.Run
@@ -135,7 +136,7 @@ variable [Host] {k : Nat}
 
 set_option maxHeartbeats 1000000 in
 /-- **The padding meets its contract**, using `calloc`'s (`CallocSpec`). -/
-theorem padding_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat}
+theorem padding_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
     (hcal : CallocSpec rt S) (σ : RtState) :
     SpecOrStop (Kraken.label! entryLabel) (PadPre rt S σ) (PadPost rt S σ) := by
   intro m ⟨hrt, hdf, hom, honw, hoap, hgot, hono⟩
@@ -195,7 +196,7 @@ theorem padding_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat
       List.getElem?_cons_zero, Option.map_some, Option.getD_some, Nat.zero_add, Sym.eval]
       using hgot.byte hgl hi
   have hk0 : b0.IsInfixAt Host.prog (k + b0Offset) := b0_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine df_then hdk (exec_then (R := fun st ↦ Match env head.out st.data ∧
+  refine hm.df_then (exec_then (R := fun st ↦ Match env head.out st.data ∧
       PcOk env head.exit (Host.addrOf (k + b0Offset + b0.length)) st) hk0 head.run hwf
     (fun _ _ ↦ rfl) hm fun st h1 h2 ↦ .done _ ⟨h1, h2⟩) fun st ⟨hm1, hpc⟩ hdf1 ↦ ?_
   rw [head_exit] at hpc

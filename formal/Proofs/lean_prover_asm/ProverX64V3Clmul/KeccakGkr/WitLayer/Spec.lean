@@ -1,5 +1,6 @@
 module
 
+import ProverX64V3Clmul.Runtime.DfRun
 public import ProverX64V3Clmul.KeccakGkr.WitLayer.Exec
 public import ProverX64V3Clmul.KeccakGkr.Skip.Contract
 public import ProverAsm.Runtime.LibcWitness.Heap
@@ -465,7 +466,7 @@ theorem wit_region {S : Nat} {w : BitVec 64} {V : WitV} {m0 : MachineData} {d1 :
   fenv_wf C.stack C.hS (hd ▸ C.kept) hn hnw (hd ▸ hm) fun i hi h ↦ C.apart _ h (hfp i hi)
 
 /-- **The found extent `i`** (directive 20): the block's bounds checked, then its address returned. -/
-theorem found_step (hp : Placed code k) (hdk : DfKept) {S : Nat} {w : BitVec 64} {V : WitV}
+theorem found_step (hp : Placed code k) {S : Nat} {w : BitVec 64} {V : WitV}
     {m0 : MachineData} {d1 : DataMem} (C : Call S w V m0 d1) {i : Nat} (hi : i < V.exts.length)
     (hext : V.extOf (reg m0 .rdx).toNat = some V.exts[i]) (hg : (reg m0 .rdx).toNat < V.written)
     {st : MachineState} (U : Cur m0 d1 st) (hpc : st.pc = Host.addrOf (k + 20))
@@ -489,7 +490,7 @@ theorem found_step (hp : Placed code k) (hdk : DfKept) {S : Nat} {w : BitVec 64}
       rw [U.rsp, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
     · show reg st.data .rcx = (V.extsPtr + BitVec.ofNat 64 (40 * i)) + BitVec.ofInt 64 0
       rw [hrcx, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-  refine Eventually.bind (walk_df hp hdk wFound hwf.toWFRo (fun lf hlf ↦ by
+  refine Eventually.bind (walk_keeps_df hp wFound hwf.toWFRo (fun lf hlf ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
     rcases hlf with rfl | rfl | rfl <;> trivial) hpc hm) fun st' ⟨lf, hlf, hh, hdf⟩ ↦ ?_
   obtain ⟨hrsp0, hmem0, hrsp1, hmem1, hrsp2, hmem2, hrax, hsv⟩ := found_ok
@@ -530,7 +531,7 @@ theorem found_step (hp : Placed code k) (hdk : DfKept) {S : Nat} {w : BitVec 64}
 
 /-- **The padding** (directive 34, `g ≥ written`): `None` panics; else the block's bounds checked,
 then its address returned. -/
-theorem pad_step (hp : Placed code k) (hdk : DfKept) {S : Nat} {w : BitVec 64} {V : WitV}
+theorem pad_step (hp : Placed code k) {S : Nat} {w : BitVec 64} {V : WitV}
     {m0 : MachineData} {d1 : DataMem} (C : Call S w V m0 d1)
     (hg : ¬ (reg m0 .rdx).toNat < V.written) {st : MachineState} (U : Cur m0 d1 st)
     (hpc : st.pc = Host.addrOf (k + 34)) (hrdi : reg st.data .rdi = w) :
@@ -545,7 +546,7 @@ theorem pad_step (hp : Placed code k) (hdk : DfKept) {S : Nat} {w : BitVec 64} {
       rw [U.rsp, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
     · show reg st.data .rdi = w + BitVec.ofInt 64 0
       rw [hrdi, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-  refine Eventually.bind (walk_df hp hdk wPad hwf.toWFRo (fun lf hlf ↦ by
+  refine Eventually.bind (walk_keeps_df hp wPad hwf.toWFRo (fun lf hlf ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
     rcases hlf with rfl | rfl | rfl | rfl <;> trivial) hpc hm) fun st' ⟨lf, hlf, hh, hdf⟩ ↦ ?_
   obtain ⟨hrsp0, hmem0, hrsp1, hmem1, hrsp2, hmem2, hrsp3, hmem3, hrax, hsv⟩ := pad_ok
@@ -619,7 +620,7 @@ theorem rcx_alias {x b : BitVec 64} (h : x + 40#64 = b) : x = b + BitVec.ofInt 6
   simp
 
 /-- **The search's head** (`wTest`): no extent left panics; else on to the extent's load. -/
-theorem test_step (hp : Placed code k) (hdk : DfKept) {S : Nat} {w : BitVec 64} {V : WitV}
+theorem test_step (hp : Placed code k) {S : Nat} {w : BitVec 64} {V : WitV}
     {m0 : MachineData} {d1 : DataMem} (C : Call S w V m0 d1) {i : Nat} {st : MachineState}
     (T : Srch k 10 V m0 d1 i st)
     (cont : i < V.exts.length → ∀ st', Srch k 13 V m0 d1 i st' →
@@ -633,7 +634,7 @@ theorem test_step (hp : Placed code k) (hdk : DfKept) {S : Nat} {w : BitVec 64} 
       show rspOf st.data = stackBelow m0 8 + BitVec.ofInt 64 0
       rw [T.rsp, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero], trivial⟩
       trivial trivial trivial
-  refine Eventually.bind (walk_df hp hdk wTest hwf.toWFRo (fun lf hlf ↦ by
+  refine Eventually.bind (walk_keeps_df hp wTest hwf.toWFRo (fun lf hlf ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
     rcases hlf with rfl | rfl <;> trivial) T.pc hm) fun st' ⟨lf, hlf, hh, hdf⟩ ↦ ?_
   obtain ⟨hrsp, hmem, hkeep⟩ := test_ok
@@ -673,7 +674,7 @@ theorem test_step (hp : Placed code k) (hdk : DfKept) {S : Nat} {w : BitVec 64} 
 
 /-- **The search**, from extent `i` on: an extent that ends after `g` is found (`found_step`), none
 left panics. -/
-theorem search_step (hp : Placed code k) (hdk : DfKept) {S : Nat} {w : BitVec 64} {V : WitV}
+theorem search_step (hp : Placed code k) {S : Nat} {w : BitVec 64} {V : WitV}
     {m0 : MachineData} {d1 : DataMem} (C : Call S w V m0 d1) (hg : (reg m0 .rdx).toNat < V.written) :
     ∀ e i (st : MachineState), V.exts.length - i = e → Srch k 10 V m0 d1 i st →
       Eventually (step1 Host.exe) (Goal S w V m0) st := by
@@ -682,10 +683,10 @@ theorem search_step (hp : Placed code k) (hdk : DfKept) {S : Nat} {w : BitVec 64
   induction e with
   | zero =>
     intro i st he T
-    exact test_step hp hdk C T fun hi ↦ by omega
+    exact test_step hp C T fun hi ↦ by omega
   | succ e ih =>
     intro i st he T
-    refine test_step hp hdk C T fun hi st1 L ↦ ?_
+    refine test_step hp C T fun hi st1 L ↦ ?_
     obtain ⟨⟨e8, e16, e24, e32⟩, hok⟩ := hx i hi
     let ex := V.exts[i]
     have hnw : NoWrap (V.extsPtr + BitVec.ofNat 64 (40 * i)) 40 := by
@@ -713,7 +714,7 @@ theorem search_step (hp : Placed code k) (hdk : DfKept) {S : Nat} {w : BitVec 64
     have hlt : ((reg m0 .rdx).ult (BitVec.ofNat 64 (ex.first + ex.count))) =
         decide ((reg m0 .rdx).toNat < ex.first + ex.count) := by
       rw [BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hok.1]
-    refine Eventually.bind (walk_df hp hdk wLoad hwf.toWFRo (fun lf hlf ↦ by
+    refine Eventually.bind (walk_keeps_df hp wLoad hwf.toWFRo (fun lf hlf ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
       rcases hlf with rfl | rfl <;> trivial) L.pc hm) fun st2 ⟨lf, hlf, hh, hdf⟩ ↦ ?_
     obtain ⟨hrsp, hmem, hkeep, hrcx, hrax, hrdi, hr8⟩ := load_ok
@@ -758,7 +759,7 @@ theorem search_step (hp : Placed code k) (hdk : DfKept) {S : Nat} {w : BitVec 64
           rw [← hrdx, ← hend]; exact hc
         rw [hlt] at h2
         simpa using h2
-      refine found_step hp hdk C hi (extOf_eq hi hgt L.before) hg
+      refine found_step hp C hi (extOf_eq hi hgt L.before) hg
         ⟨rsp_ptr0 hm' hrsp, hmem', hdf.trans L.df, ?_, ?_, fun r hr ↦ ?_⟩ hpc' ?_ ?_ ?_
       · rw [hk .rsi (by simp)]; exact L.rsi
       · rw [hk .rdx (by simp)]; exact L.rdx
@@ -772,7 +773,7 @@ theorem search_step (hp : Placed code k) (hdk : DfKept) {S : Nat} {w : BitVec 64
         exact hcount
 
 /-- **`Witness::layer` meets its contract**, for any bound on `g`, with `16` bytes of stack. -/
-theorem layer_spec (hp : Placed code k) (hdk : DfKept) {S : Nat} (hS : 16 ≤ S) (w : BitVec 64)
+theorem layer_spec (hp : Placed code k) {S : Nat} (hS : 16 ≤ S) (w : BitVec 64)
     (V : WitV) (bound : Nat) :
     Skip.LayerSpec S w (WitAt w V) (WitFp w V) bound (blocksOf V) := by
   rintro m0 ⟨hst, hrdi, -, hW, hap, hdf⟩
@@ -790,7 +791,7 @@ theorem layer_spec (hp : Placed code k) (hdk : DfKept) {S : Nat} (hS : 16 ≤ S)
       rw [show BitVec.ofInt 64 8 = BitVec.ofNat 64 8 from rfl, BitVec.sub_add_cancel]
     · show reg m0 .rdi = w + BitVec.ofInt 64 0
       rw [hrdi, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-  refine (walk_df hp hdk wEntry hwf.toWFRo (fun lf hlf ↦ by
+  refine (walk_keeps_df hp wEntry hwf.toWFRo (fun lf hlf ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
     rcases hlf with rfl | rfl <;> trivial) rfl hm).bind fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
   obtain ⟨hrsp0, hmem0, hrdi0, hk0, hrsp1, hmem1, hk1, hrcx1, hrax1⟩ := entry_ok
@@ -837,7 +838,7 @@ theorem layer_spec (hp : Placed code k) (hdk : DfKept) {S : Nat} (hS : 16 ≤ S)
         rw [← hwr]; exact hc
       rw [BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hW.2.2.2.2.2.1] at h2
       simpa using h2
-    exact pad_step hp hdk (hcall hm1 hmem0) hg (hcur hm1 hrsp0 hk0) hpc1 (by
+    exact pad_step hp (hcall hm1 hmem0) hg (hcur hm1 hrsp0 hk0) hpc1 (by
       show st1.data.regs.get64 .rdi = _
       rw [hm1.regs .rdi _ hrdi0]
       show w + BitVec.ofInt 64 0 = w
@@ -852,7 +853,7 @@ theorem layer_spec (hp : Placed code k) (hdk : DfKept) {S : Nat} (hS : 16 ≤ S)
     have hptr : env.load 1 8 8 = V.extsPtr := KeccakF.load_of_wordAt hW.2.2.1
     have hlen : env.load 1 16 8 = BitVec.ofNat 64 V.exts.length := KeccakF.load_of_wordAt hW.2.2.2.1
     have hn : 40 * V.exts.length < 2 ^ 64 := hW.2.2.2.2.2.2.1
-    refine search_step hp hdk (hcall hm1 hmem1) hg _ 0 st1 rfl
+    refine search_step hp (hcall hm1 hmem1) hg _ 0 st1 rfl
       ⟨hcur hm1 hrsp1 hk1, hpc1, ?_, ?_, Nat.zero_le _, fun j hj ↦ absurd hj (Nat.not_lt_zero _)⟩
     · show st1.data.regs.get64 .rcx + 40#64 = _
       rw [hm1.regs .rcx _ hrcx1]
