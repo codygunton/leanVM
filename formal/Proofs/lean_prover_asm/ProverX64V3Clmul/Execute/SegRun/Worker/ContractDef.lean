@@ -26,10 +26,10 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier LeanVM.
 @[expose] public section
 
 /-- **A stream's name at `a`, on the reads `reads`**: the `&str` in the stream's first 16 bytes (the
-pointer `q` at `0`, the length `sl` at `8`, below `2 ^ 63`), its `sl` bytes not wrapping and
-read. `Stream::pop`'s failing paths format it (`PopFailPre`). -/
+pointer `q` at `0`, the length `sl` at `8`, below `2 ^ 32`: a hint's name is of the input's names), its
+`sl` bytes not wrapping and read. `Stream::pop`'s failing paths format it (`PopFailPre`). -/
 def StreamNameIn (reads : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) : Prop :=
-  ∃ q sl : Nat, WordAt d a 8 q ∧ WordAt d (a + 8#64) 8 sl ∧ sl < 2 ^ 63 ∧
+  ∃ q sl : Nat, WordAt d a 8 q ∧ WordAt d (a + 8#64) 8 sl ∧ sl < 2 ^ 32 ∧
     NoWrap (BitVec.ofNat 64 q) sl ∧ ∀ j < sl, reads (BitVec.ofNat 64 q + BitVec.ofNat 64 j)
 
 end

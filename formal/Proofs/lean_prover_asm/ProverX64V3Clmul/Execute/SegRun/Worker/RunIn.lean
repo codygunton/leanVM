@@ -52,11 +52,15 @@ structure On [Host] {T : Type} (ρ : RunCfg) (c : Call T) : Prop where
   gblocks : Reads ρ (InRegions (c.K.gBlocks c.m0.dmem c.E.ga c.s.1.g))
   prog : Reads ρ (InRange (c.E.pl + 72#64) 8)
   sites : ∀ prog, WordAt c.m0.dmem (c.E.pl + 72#64) 8 prog → Reads ρ (SegWalk.sitesFoot c.m0.dmem (BitVec.ofNat 64 prog))
+  /-- The names in the sites are short, if the run needs it. -/
+  short : ∀ prog, WordAt c.m0.dmem (c.E.pl + 72#64) 8 prog → SegWalk.Short ρ (SegWalk.sitesFoot c.m0.dmem (BitVec.ofNat 64 prog))
   /-- Frozen bytes are the g-power table's blocks, or `bounded_dlog`'s table once it is published. -/
   frozen : FrozenIsTable ρ (InRegions (c.K.gBlocks c.m0.dmem c.E.ga c.s.1.g))
   /-- The g-power table's blocks are off the worker's stack and what it writes. -/
   gOff : ∀ q, InRegions (c.K.gBlocks c.m0.dmem c.E.ga c.s.1.g) q → ¬ scratchRet c.m0 (c.S + workerFrame) q ∧ ¬ c.W q
   fits : Fits c
+  /-- The streams' `Vec` is a live block (`LiveMapped`), so the copy of its streams fits. -/
+  copy : 40 * c.s.2.1.streams.size < 2 ^ 63
 
 /-! ## The callees -/
 

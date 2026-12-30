@@ -33,7 +33,7 @@ theorem p08AppendCountFixup [Host] : P08AppendCountFixup := by
     rfl).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨hpc1, σ1, l1, m1, σ2, l2, m2, b, σ', pp, hO, hC, hret, -, hA⟩
   · exact .done _ (.inl h1)
-  refine (append_whole_in (Stp := AtStop) hpA hpD hpS hpK hd hgrow hmal hres24 htls hplt hfree (Nat.le_trans (by decide) h208)
+  refine (append_whole_in (Stp := AtStop) hpA hpD hpS hpK hd hgrow.stop hmal hres24.stop htls hplt hfree (Nat.le_trans (by decide) h208)
     (hbud.trans (Nat.le_add_right _ _)) hA hpc1).bind fun st2 h2 ↦ ?_
   rcases h2 with h2 | ⟨σE, l, hr⟩
   · exact .done _ (.inl h2)

@@ -239,7 +239,7 @@ theorem step_next (K : KOk ρ k q) {A : Cut2} (hrs : A.rs = rs0 ++ [(28, 8), (47
     rwa [e] at h
   have wr := pwW hrs hA hm hck (o := 528) (v := .var 46) (by decide) (l64 _)
   rw [show (Sym.eval E (.var 46)).toNat = 2 ^ 64 - 1 by show (g 46).toNat = _; rw [h46]; exact ones_toNat] at wr
-  refine next_call (q := q) K.placed K.op K.readsOff K.callees.shuntNext K.loc (A := A)
+  refine next_call (q := q) K.placed K.op K.readsOff K.under.hin.room K.callees.shuntNext K.loc (A := A)
     (B := loopCut (j + 1)) (more := [(47, 16)]) hrs hr15A hA h28
     (fun p hp ↦ by rw [List.mem_singleton.1 hp]; exact List.mem_singleton_self _)
     (h4_47 hrs hg (List.mem_singleton_self _)) S0 hm hpc rfl hck (fun x hx ↦ hx)
@@ -444,7 +444,7 @@ theorem n1_run (K : KOk ρ k q)
     show (st1.data.regs.get64 .rdi).toNat = _
     rw [hm.regs .rdi _ (pre_reg (v := .lit 16) chk_n1 (by simp))]
     rfl
-  refine (malloc_call (q := q) K.placed K.readsOff K.op K.callees.budget K.loc (A := n1) (B := mret1) (more := [])
+  refine (malloc_call (q := q) K.placed K.readsOff K.under.hin.room K.op K.callees.budget K.loc (A := n1) (B := mret1) (more := [])
     rfl rfl hA h28 (fun _ h ↦ by cases h) (h4_none hrs hg) S0 hm hpc rfl chk_n1 limF_sub
     (pre_reg chk_n1 (by simp)) rfl (by decide) hrdi (Q' := QM1 q) fun st2 h ↦ ?_).bindR
     fun st2 h ↦ h.elim (hM _ _) fun h ↦ .done _ (.inr (.inr h))
@@ -512,7 +512,7 @@ theorem e_run (K : KOk ρ k q)
   have wr := pwW hrs hA hm chk_e (o := 528) (v := .lit (2 ^ 64 - 1)) (by decide) (l64 _)
   rw [show ((Sym.lit (2 ^ 64 - 1)).eval E).toNat = 2 ^ 64 - 1 from
     toNat_ofNat_lt (Nat.sub_lt (Nat.two_pow_pos 64) Nat.one_pos)] at wr
-  refine (next_call (q := q) K.placed K.op K.readsOff K.callees.shuntNext K.loc (A := entry) (B := n1)
+  refine (next_call (q := q) K.placed K.op K.readsOff K.under.hin.room K.callees.shuntNext K.loc (A := entry) (B := n1)
     (more := []) rfl rfl hA h28 (fun _ h ↦ by cases h) (h4_none hrs hg) S0 hm hpc rfl chk_e
     limF_sub (pre_reg chk_e (by simp)) (by decide) rfl rfl rfl rfl rfl (by decide) (by decide)
     hrdi w0 w8 wj wn w24 wb wr (Q' := QN1 q) fun st2 hN ↦ ?_).bindR

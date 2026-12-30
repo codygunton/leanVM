@@ -176,6 +176,20 @@ theorem NameOk.facts (hpre : Pre E rt S σ0 m0) {a len : BitVec 64} (h : NameOk 
     rw [hsl64]
     exact ⟨hlt, hnw, hro⟩
 
+/-- **A name is short**, if the run needs it: its bytes are among the sites'. -/
+theorem NameOk.short (hpre : Pre E rt S σ0 m0) {a len : BitVec 64} (h : NameOk m0 a len) : AnyStop E ∨ len.toNat < 2 ^ 59 := by
+  refine hpre.acc.short.imp_right fun hs ↦ ?_
+  rcases h with ⟨-, rfl⟩ | ⟨fp, fl, i, sp, sl, hfns, hi, hsp, hsl, rfl, rfl⟩
+  · decide
+  · obtain ⟨fp', fl', lp, ll, hfp, hfl, hlp, hll, -, -, -, -, -, -, hn⟩ := hpre.pre.2.2.2.2.2.2.2.1
+    obtain rfl := LoopEnv.wordAt_unique hfns.1 hfp
+    obtain rfl := LoopEnv.wordAt_unique hfns.2 hfl
+    obtain ⟨sp', sl', hsp', hsl', hlt, -, hnw⟩ := hn i hi
+    obtain rfl := LoopEnv.wordAt_unique hsp hsp'
+    obtain rfl := LoopEnv.wordAt_unique hsl hsl'
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    exact hs _ _ hnw fun j hj ↦ .inr ⟨fp, fl, lp, ll, hfp, hfl, hlp, hll, .inr (.inr ⟨i, hi, .inr (.inr ⟨sp, sl, hsp, hsl, j, hj, rfl⟩)⟩)⟩
+
 omit [Host] in
 /-- `x + 32 - 32`. -/
 theorem add_32_sub (x : BitVec 64) : x + 32#64 + BitVec.ofInt 64 (-32) = x := by

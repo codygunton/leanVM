@@ -89,7 +89,7 @@ theorem fw_num (H : OpPre c) {p : BitVec 64} (hp : fw c p) :
 walk storing the tag `4` at `528(%rsp)`. -/
 theorem zero_spec (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ c.toHCtx) (hp : Placed code k) (hE : ExecErrorNewE ρ c.rt c.S) :
     ZeroSpec ρ k c := by
-  intro ac s m H hAF hsr hZ
+  intro ac s m H hAF hsr hroom hZ
   have M := hZ.toMid
   obtain ⟨σ1, h1, tb1, hs0, hra, hOn, hFr, hlk, hro⟩ := M.step
   -- The words the path reads: the program (`88(%rsp)`), the pc (`12`), kept since the entry.
@@ -110,7 +110,7 @@ theorem zero_spec (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ c.toHCtx) (hp : Place
   obtain ⟨hok, hlim, hcov, hrsp, hrdi, hrcx, hrsi⟩ := Zero.ok_ZErr
   refine ErrCall.err_spec (i := 10497) (ret := 10505) (x := 9807) (o := 528)
     (t := faultTag .backSolveThroughZero) hR hF hp hE H (by decide) (fun _ ↦ dirty_fw H) M.toOpEnd hs0 hra
-    hOn hFr hlk hro (hI.of_segStep H.toPieceCore hs0 hsr) M.entry M.own (kw (o := 88) (by decide) (by decide) (by decide) hAF.2.2)
+    hOn hFr hlk hro (hI.of_segStep H.toPieceCore hs0 hsr hroom) M.entry M.own (kw (o := 88) (by decide) (by decide) (by decide) hAF.2.2)
     (kw (o := 12) (by decide) (by decide) (by decide) H.opLocals.pc32) (by decide) (by decide)
     (by decide) (by decide) Zero.wZ ⟨hok, hlim, hcov, hrsp, hrdi, hrcx, hrsi⟩
     (fun env d hreg _ _ hm ↦ ?_) (.inr ⟨_, _, _, Zero.wZE, Zero.ok_ZExit⟩) fun _ ↦ trivial

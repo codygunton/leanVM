@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.WalkMem.BareKit
 public import ProverX64V3Clmul.Runtime.FailStop
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.BcmpStep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.CountsOff
@@ -46,6 +47,8 @@ open ProverX64V3Clmul.Execute.WalkMem (walkFrame MemGrowHoleSpec)
 
 open ProverX64V3Clmul.Execute.SegRun.Args (ArgsSpec argsFrame)
 
+open ProverX64V3Clmul.Execute.WalkMem (BareKit)
+
 @[expose] public section
 
 /-- **`Mid` as the second half takes it** (2767): the machine at the template `cLinks0`, the held cells' ends (`HeldW`)
@@ -78,7 +81,7 @@ structure Callees [Host] (c : Ctx) : Prop where
 where the model's dispatch fails it may be a capacity overflow, of a conflict's message. -/
 def FailOrStop [ObPin] [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (st : MachineState) : Prop :=
-  FailStop (Failed c p n yp) st ∨ ∃ bl own σ tb, Fail c s t yp p n es' bl own σ tb st
+  FailStop (Failed c p n yp ∧ ¬ BareKit c.K) st ∨ ∃ bl own σ tb, Fail c s t yp p n es' bl own σ tb st
 
 /-- **The segments' run returned** (2131): what the join of the workers hands to the merge: `Ran`, the outputs' bytes in
 RBX, what the outputs hold (`RanSegs`, `RanKeep`, `RanCounts`) and the counts of the serial state at the pass's head

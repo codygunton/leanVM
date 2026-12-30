@@ -213,7 +213,7 @@ start. -/
 theorem put0_run (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadE ρ c.rt c.S) (H : HFrame c) (hf : ∃ P, SitesFoot c P)
-    (hsr : SegMem.SameRanges c.s s1) (hbl : b + len ≤ maxCells) (hl : len < 2 ^ 32) {st : MachineState}
+    (hsr : SegMem.SameRanges c.s s1) (hr1 : Room ρ s1 1 1) (hbl : b + len ≤ maxCells) (hl : len < 2 ^ 32) {st : MachineState}
     (L : LimbAt k c s1 b len w 0 st) :
     Eventually ρ.tr (PutOut ρ k c s1 b len w 0) st := by
   have hown := hsr.1
@@ -225,7 +225,7 @@ theorem put0_run (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
   have hownj : (putEachSeg s1 b (limb w) 0).seg.own = c.s.seg.own :=
     (PutEach.putEachSeg_own 0).trans hown
   let X := piece c σ' h' (putEachSeg s1 b (limb w) 0) tb' d b len w 0
-  have hx : On ρ k X.d := hp.at hf hs (hsr.trans (putEachSeg_ranges 0))
+  have hx : On ρ k X.d := hp.at hf hs (hsr.trans (putEachSeg_ranges 0)) (hr1.uses (n := 1) (r := 1) (j := 0) (putEachSeg_uses s1 _ (by omega)))
   have hex : ExOk X := limbEx_ok rfl
   have hA := PutKit.start_at (k := k) (X := X) HX hex Put0.start_shape
     (fun p hp ↦ by
@@ -289,7 +289,7 @@ start. -/
 theorem put1_run (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadE ρ c.rt c.S) (H : HFrame c) (hf : ∃ P, SitesFoot c P)
-    (hsr : SegMem.SameRanges c.s s1) (hbl : b + len ≤ maxCells) (hl : len < 2 ^ 32) (h1 : 1 ≤ len) {st : MachineState}
+    (hsr : SegMem.SameRanges c.s s1) (hr1 : Room ρ s1 1 1) (hbl : b + len ≤ maxCells) (hl : len < 2 ^ 32) (h1 : 1 ≤ len) {st : MachineState}
     (L : LimbAt k c s1 b len w 1 st) :
     Eventually ρ.tr (PutOut ρ k c s1 b len w 1) st := by
   have hown := hsr.1
@@ -301,7 +301,7 @@ theorem put1_run (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
   have hownj : (putEachSeg s1 b (limb w) 1).seg.own = c.s.seg.own :=
     (PutEach.putEachSeg_own 1).trans hown
   let X := piece c σ' h' (putEachSeg s1 b (limb w) 1) tb' d b len w 1
-  have hx : On ρ k X.d := hp.at hf hs (hsr.trans (putEachSeg_ranges 1))
+  have hx : On ρ k X.d := hp.at hf hs (hsr.trans (putEachSeg_ranges 1)) (hr1.uses (n := 1) (r := 1) (j := 0) (putEachSeg_uses s1 _ (by omega)))
   have hex : ExOk X := limbEx_ok rfl
   have hA := PutKit.start_at (k := k) (X := X) HX hex Put1.start_shape
     (fun p hp ↦ by
@@ -372,7 +372,7 @@ theorem put1_run (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
 theorem put2_run (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadE ρ c.rt c.S) (H : HFrame c) (hf : ∃ P, SitesFoot c P)
-    (hsr : SegMem.SameRanges c.s s1) (hbl : b + len ≤ maxCells) (hl : len < 2 ^ 32) (hlen : len ≤ 3) (h2 : 2 ≤ len) {st : MachineState}
+    (hsr : SegMem.SameRanges c.s s1) (hr1 : Room ρ s1 1 1) (hbl : b + len ≤ maxCells) (hl : len < 2 ^ 32) (hlen : len ≤ 3) (h2 : 2 ≤ len) {st : MachineState}
     (L : LimbAt k c s1 b len w 2 st) :
     Eventually ρ.tr (LimbsDone ρ k c s1 b len w) st := by
   have hown := hsr.1
@@ -384,7 +384,7 @@ theorem put2_run (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
   have hownj : (putEachSeg s1 b (limb w) 2).seg.own = c.s.seg.own :=
     (PutEach.putEachSeg_own 2).trans hown
   let X := piece c σ' h' (putEachSeg s1 b (limb w) 2) tb' d b len w 2
-  have hx : On ρ k X.d := hp.at hf hs (hsr.trans (putEachSeg_ranges 2))
+  have hx : On ρ k X.d := hp.at hf hs (hsr.trans (putEachSeg_ranges 2)) (hr1.uses (n := 1) (r := 1) (j := 0) (putEachSeg_uses s1 _ (by omega)))
   have hex : ExOk X := limbEx_ok rfl
   have hA := PutKit.start_at (k := k) (X := X) HX hex Put2.start_shape
     (fun p hp ↦ by
@@ -473,16 +473,16 @@ theorem put2_run (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
 theorem limbs_run (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadE ρ c.rt c.S) (H : HFrame c) (hf : ∃ P, SitesFoot c P)
-    (hsr : SegMem.SameRanges c.s s1) (hbl : b + len ≤ maxCells) (hl : len < 2 ^ 32) (hlen : len ≤ 3) {st : MachineState}
+    (hsr : SegMem.SameRanges c.s s1) (hr1 : Room ρ s1 1 1) (hbl : b + len ≤ maxCells) (hl : len < 2 ^ 32) (hlen : len ≤ 3) {st : MachineState}
     (L : LimbAt k c s1 b len w 0 st) :
     Eventually ρ.tr (LimbsDone ρ k c s1 b len w) st := by
-  refine (put0_run hp hO hG hSp H hf hsr hbl hl L).bindR fun st1 h1 ↦ ?_
+  refine (put0_run hp hO hG hSp H hf hsr hr1 hbl hl L).bindR fun st1 h1 ↦ ?_
   rcases h1 with h | ⟨hj1, L1⟩
   · exact .done _ h
-  · refine (put1_run hp hO hG hSp H hf hsr hbl hl hj1 L1).bindR fun st2 h2 ↦ ?_
+  · refine (put1_run hp hO hG hSp H hf hsr hr1 hbl hl hj1 L1).bindR fun st2 h2 ↦ ?_
     rcases h2 with h | ⟨hj2, L2⟩
     · exact .done _ h
-    · exact put2_run hp hO hG hSp H hf hsr hbl hl hlen hj2 L2
+    · exact put2_run hp hO hG hSp H hf hsr hr1 hbl hl hlen hj2 L2
 
 end
 

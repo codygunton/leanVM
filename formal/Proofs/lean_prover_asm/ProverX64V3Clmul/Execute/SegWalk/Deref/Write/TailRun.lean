@@ -92,7 +92,7 @@ entry (8317) with `BumpsPre`, or a stop entry; the copy's walks' facts given. -/
 theorem tail_run (hR : ρ.Ok) (hF : ρ.Full) (hp : Placed code k) (hI : HIn ρ c.toHCtx) (hop : OpPre c) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadE ρ c.rt c.S) {a2 a3 v32 : Nat} {s : SegMem GPow} {v : E}
-    {m : MachineData} (T : TailPre c a2 a3 v32 s m) {P : TailIx} {regs : List (Reg64 × Sym)}
+    {m : MachineData} (T : TailPre c a2 a3 v32 s m) (hroom : Room ρ s 1 1) {P : TailIx} {regs : List (Reg64 × Sym)}
     {t : Nat}
     (hcg : (P.cg = 56 ∧ t = a3 ∧ regs = [(.r9, .un .trunc .W32 (.var 56))]) ∨
       (P.cg = 63 ∧ t = a2 ∧ regs = []))
@@ -231,7 +231,7 @@ theorem tail_run (hR : ρ.Ok) (hF : ρ.Full) (hp : Placed code k) (hI : HIn ρ c
           exact toNat_ofNat_of_wordAt hS.pages.2 le_rfl)
   -- `ensure(t)`, to `ens`.
   have hu : X.d.s.seg.used < 2 ^ 64 := FrameAddress.wordAt_lt HX.on.held.full.seg.used
-  have hIX : HIn ρ X.d := M.hin hop hI hst'
+  have hIX : HIn ρ X.d := M.hin hop hI hst' hroom
   have hEns : Eventually ρ.tr (AtP k X (tailCuts P regs).ens (PN X frT))
       ⟨X.d.m0, Host.addrOf (k + (tailStart P regs).i)⟩ := by
     refine At2.walkE hR hp hA0 (PutKit.cut_rs hR hIX rfl hg0.base hg0.sa _) hw ⟨trivial, trivial⟩ ⟨fun st' hl ↦ ?_, trivial⟩
@@ -312,14 +312,14 @@ theorem tail_run (hR : ρ.Ok) (hF : ρ.Full) (hp : Placed code k) (hI : HIn ρ c
 theorem putA3_spec (hR : ρ.Ok) (hF : ρ.Full) (hp : Placed code k) (hI : HIn ρ c.toHCtx) (hop : OpPre c) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadE ρ c.rt c.S) : PutA3Spec ρ k c :=
-  fun _ _ _ _ _ _ T hv ↦ tail_run hR hF hp hI hop hO hG hSp T (P := a3Ix) (.inl ⟨rfl, rfl, rfl⟩) hv TA3.wS
+  fun _ _ _ _ _ _ T hroom hv ↦ tail_run hR hF hp hI hop hO hG hSp T hroom (P := a3Ix) (.inl ⟨rfl, rfl, rfl⟩) hv TA3.wS
     TA3.ok_SE.1 TA3.ok_SE.2 TA3.ok_E_vals TA3.cuts_ok TA3.walks
 
 /-- **`put(a2, c3.word)`'s tail** (7153). -/
 theorem putA2_spec (hR : ρ.Ok) (hF : ρ.Full) (hp : Placed code k) (hI : HIn ρ c.toHCtx) (hop : OpPre c) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadE ρ c.rt c.S) : PutA2Spec ρ k c :=
-  fun _ _ _ _ _ _ T hv ↦ tail_run hR hF hp hI hop hO hG hSp T (P := a2Ix) (.inr ⟨rfl, rfl, rfl⟩) hv TA2.wS
+  fun _ _ _ _ _ _ T hroom hv ↦ tail_run hR hF hp hI hop hO hG hSp T hroom (P := a2Ix) (.inr ⟨rfl, rfl, rfl⟩) hv TA2.wS
     TA2.ok_SE.1 TA2.ok_SE.2 TA2.ok_E_vals TA2.cuts_ok TA2.walks
 
 end

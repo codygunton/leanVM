@@ -98,6 +98,10 @@ theorem val_word {B : Cut2} {rest : List (Nat × Nat)} (hrs : B.rs = rs ++ rest)
     rwa [FrameAddress.sub8_add _ 216 (by decide), show (216 - 8 : Nat) = 192 + 16 from rfl,
       BitVec.ofNat_add, ← BitVec.add_assoc] at this
 
+/-- The machine before `spread` has the room that the machine before the `put` has. -/
+theorem s3_room (hr : Room ρ X.s 1 1) (hc : X.t < 2 ^ 28) (hw : (cx X).state ≠ .written) : Room ρ (s3 X) 1 1 :=
+  hr.uses (ProverAsm.Model.Segments.Uses.stored X.s hc X.v hw)
+
 /-- **A linked cell: `Segment::spread`**, a leaf of `wL`, to `afterSpread`, or a stop entry. -/
 theorem spread_leaf (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ (pctx X)) (hSp : SpreadE ρ X.c.rt X.c.S) (H : PPre X) (ht : X.t = X.ac)
     {g : Nat → BitVec 64} {st : MachineState}
@@ -169,7 +173,7 @@ theorem spread_leaf (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ (pctx X)) (hSp : Sp
     (Pc := fun σ2 h2 tb2 m ↦ (SegCallPre X.c.rt X.c.S σ2 (reg m .rdi) h2 (s3 X) X.c.pg X.c.pgt
       X.c.ga X.c.n X.c.gh tb2 m ∧ SpreadArgs σ2 m X.c.S (reg m .rdi) X.c.ga X.c.pgt X.c.n X.c.pg h2
         (s3 X) X.c.gh tb2 X.v) ∧ SegIn ρ X.c.S (reg m .rdi) h2 (s3 X) X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh m ∧
-        Reads ρ (InRange (reg m .rdx) 24))
+        Reads ρ (InRange (reg m .rdx) 24) ∧ Room ρ (s3 X) 1 1)
     (Qc := fun σ2 h2 tb2 m m' ↦ SegCallPost X.c.rt X.c.S σ2 (reg m .rdi) h2 (s3 X) X.c.pg X.c.pgt
       X.c.ga X.c.n X.c.gh tb2 ((s3 X).spread (u32Arg m .rsi) X.v) (fun _ ↦ False)
       (fun _ _ ↦ True) m m')
@@ -181,7 +185,7 @@ theorem spread_leaf (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ (pctx X)) (hSp : Sp
       exact .of_frame (j := 200) hFr hpre hr1 (by decide) (by decide)
         (by rw [hrdx1, FrameAddress.sub8_add _ 200 (by decide)]) (by rw [hrdx1]; exact hval1)
         (ownPaged_of_own (ownPaged_of_own H.mid.ownPaged H.mid.own) s3_seg_own)⟩,
-      by rw [hrdi1]; exact hI.segIn hr1 s3_seg_own s3_ranges.reads hs0.g hs0.empty, fun d q hq ↦ ?_⟩
+      by rw [hrdi1]; exact hI.segIn hr1 s3_seg_own s3_ranges.reads hs0.g hs0.empty, fun d q hq ↦ ?_, s3_room hI.room hc hw⟩
     rw [hrdx1] at hq
     exact (hR.stk d q (hI.frame q (hfs.2.2 q hq))).1
   · rintro σ2 h2 tb2 d2 rfl hq

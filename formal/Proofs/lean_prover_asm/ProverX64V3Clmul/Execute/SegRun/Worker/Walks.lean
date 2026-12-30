@@ -98,8 +98,8 @@ sym_walk wOutW := run code (jumpTable code) cuts outW.i outW.S
 
 sym_walk wFin := run code (jumpTable code) cuts fin.i fin.S
 
-/-- The state of a stop call's walk: RSP 8 into the 8 bytes below it. -/
-@[expose] public def stopS : SState := init [8] [(.rsp, .ptr 0 8)]
+/-- The state of a stop call's walk: RSP 8 into the 8 bytes below it, RDI the error's alignment (ghost 0). -/
+@[expose] public def stopS : SState := init [8] [(.rsp, .ptr 0 8), (.rdi, .var 0)]
 
 sym_walk wStop638 := run code (jumpTable code) [] 638 stopS
 sym_walk wStop644 := run code (jumpTable code) [] 644 stopS
@@ -382,6 +382,27 @@ theorem ok_loop1 :
     (∀ i < 8, findWrite 17 i wOne1.S1.mem = some (oneW, i)) ∧
     σWords alloc2 wVec1.S2 = σAlloc2 ∧ σWords alloc2 wOne1.S1 = σAlloc2 ∧
     writesWithin wVec1.S2 (limW 64) = true ∧ writesWithin wOne1.S1 (limW 8) = true := by
+  decide +kernel
+
+/-- A register's value is a literal other than 0. -/
+def nzLit : Option Sym → Bool
+  | some (.lit v) => BitVec.ofNat 64 v != 0#64
+  | _ => false
+
+theorem nzLit_eq {o : Option Sym} (h : nzLit o = true) : ∃ v : Nat, o = some (.lit v) ∧ BitVec.ofNat 64 v ≠ 0#64 := by
+  unfold nzLit at h
+  split at h
+  · exact ⟨_, rfl, bne_iff_ne.mp h⟩
+  · cases h
+
+/-- The calls of `handle_error` keep RDI. -/
+theorem ok_stop : wStop644.S0.reg .rdi = some (.var 0) ∧ wStop663.S0.reg .rdi = some (.var 0) ∧ wStop668.S0.reg .rdi = some (.var 0) ∧
+    wStop676.S0.reg .rdi = some (.var 0) := by
+  decide +kernel
+
+/-- **RDI at the calls of `handle_error` after a null pointer**: the alignment, not 0, so the error is a failed allocation (0 is a capacity overflow). -/
+theorem ok_abort : nzLit (wAlloc1.S0.reg .rdi) = true ∧ nzLit (wAlloc2.S0.reg .rdi) = true ∧ nzLit (wMallocS.S0.reg .rdi) = true ∧
+    nzLit (wCallocC.S0.reg .rdi) = true := by
   decide +kernel
 
 /-- RSP at `alloc2`'s stop call. -/

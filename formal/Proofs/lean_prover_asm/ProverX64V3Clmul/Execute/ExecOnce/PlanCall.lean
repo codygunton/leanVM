@@ -44,6 +44,7 @@ structure ProgSrc (c : Call) (d0 : DataMem) (cp : Compiled) (ops : BitVec 64) : 
   opsR : NoWrap ops (48 * cp.prog.size) ∧ ReadsIn (ProgIn c) ops (48 * cp.prog.size)
   sites : SegWalk.SitesAt d0 c.prog
   sitesR : ∀ q, SegWalk.sitesFoot d0 c.prog q → ProgIn c q
+  bare : BareAt d0 c.prog
 
 /-- **The lists' hints in the entry's memory `d0`**: list `j`'s at `lq j`, all bytes the program's. -/
 def HintsAt (c : Call) (d0 : DataMem) (cp : Compiled) (lq : Nat → BitVec 64) : Prop :=
@@ -173,7 +174,8 @@ theorem planSrc_call (hw : WitOf c x.wit x.we) (hP : PSt c x x.T H ss ps hsv) (h
           SegWalk.Kit.opFields_frame b3 hg⟩
       opsR := ⟨hO.opsR.1, fun i hi ↦ hpr _ (hO.opsR.2 i hi)⟩
       sites := hO.sites.of_foot fun q hq ↦ hs0 q (hO.sitesR q hq)
-      sitesR := fun q hq ↦ hpr q (hO.sitesR q (SegWalk.sitesFoot_of_agree (fun q hq ↦ hs0 q (hO.sitesR q hq)) hq)) }
+      sitesR := fun q hq ↦ hpr q (hO.sitesR q (SegWalk.sitesFoot_of_agree (fun q hq ↦ hs0 q (hO.sitesR q hq)) hq))
+      bare := hO.bare.of_foot fun q hq ↦ hs0 q (hO.sitesR q hq) }
 
 #guard_axioms planSrc_call
 

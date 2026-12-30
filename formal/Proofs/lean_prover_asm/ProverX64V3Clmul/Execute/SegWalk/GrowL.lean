@@ -25,6 +25,8 @@ structure GrowInL [Kraken.Labels] (E : RunCfg) (σ : RtState) (S size : Nat) (h 
   stk : E.OnStk S m
   hdr : ∀ q, InRange (reg m .rdi) 16 q → HdrAcc E σ (h.block size) q
   thaw : Thaw E σ S m fun q ↦ InRange (reg m .rdi) 16 q ∨ InRegions (h.block size) q
+  /-- The new layout is valid, if the run needs it: then a failed allocation is the only stop. -/
+  fit : AnyStop E ∨ ProverX64V3Clmul.Runtime.GrowFits size h
 
 /-- **The contract of `grow_one`'s copy `sym` under the run `E`** (`GrowOneSpecFor`, `GrowInL`). -/
 def GrowOneL [Host] (E : RunCfg) (sym : Label) (size align : Nat) (rt : Runtime) (S : Nat) : Prop :=
@@ -35,7 +37,7 @@ end
 public section
 
 theorem GrowIn.toL [Kraken.Labels] {E : RunCfg} {σ : RtState} {S size : Nat} {h : VecHdr} {m : MachineData} (H : GrowIn E σ S size h m) :
-    GrowInL E σ S size h m := ⟨H.stk, fun q hq ↦ .inl fun d ↦ H.hdr d q hq, H.thaw⟩
+    GrowInL E σ S size h m := ⟨H.stk, fun q hq ↦ .inl fun d ↦ H.hdr d q hq, H.thaw, H.fit⟩
 
 theorem GrowOneL.toE [Host] {E : RunCfg} {sym : Label} {size align : Nat} {rt : Runtime} {S : Nat} (H : GrowOneL E sym size align rt S) :
     GrowOneE E sym size align rt S := fun σ h m hm ↦ H σ h m ⟨hm.1, hm.2.toL⟩

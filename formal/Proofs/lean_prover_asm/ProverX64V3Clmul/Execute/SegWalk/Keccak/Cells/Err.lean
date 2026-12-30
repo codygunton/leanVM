@@ -73,7 +73,7 @@ theorem site1 (hp : KOn ρ k c la) (hE : ExecErrorNewE ρ c.rt c.S)
   have H := P.toOpPre
   obtain ⟨σ1, h1, tb1, A⟩ := hpre.1.atL P
   have HZ := A.hframe H
-  have hU := A.under hp P.readsOff
+  have hU := A.under hp P.readsOff hp.hin.room
   have hg := CellsKit.gE_gh HZ 0
   have hA := ErrKit.entry_at (k := k) HZ (xo := 48) (x := 0) (ws := [])
     (fun h ↦ by cases h) (fun h ↦ by cases h) (fun h ↦ by cases h) (fun h ↦ by cases h)
@@ -111,7 +111,7 @@ theorem site2 (hp : KOn ρ k c la) (hE : ExecErrorNewE ρ c.rt c.S)
   have H := P.toOpPre
   obtain ⟨σ1, h1, tb1, A⟩ := hpre.1.atL P
   have HZ := A.hframe H
-  have hU := A.under hp P.readsOff
+  have hU := A.under hp P.readsOff hp.hin.room
   have hg := CellsKit.gE_gh HZ 0
   have hA := ErrKit.entry_at (k := k) HZ (xo := 48) (x := 0) (ws := [])
     (fun h ↦ by cases h) (fun h ↦ by cases h) (fun h ↦ by cases h) (fun h ↦ by cases h)

@@ -79,6 +79,7 @@ theorem from_CB (Y : r.Run ρ) (hp : Placed code k) {align : Nat}
   -- `grow_one`'s pushes.
   have toGrow : ∀ {st1 : MachineState} {S : SState},
       Match (CB.envAt k g st.data) S st1.data →
+      t.seg.events.size = h1.x.events.cap.toNat →
       Stop.Ok (CB.envAt k g st.data) k st1
         (.call ProverAsm.Statement.RawVec.eventGrowOneSym GB0.i) →
       callOk2 [(66, .load 1 16 8)] [] [] CB GB0 2 S limR climC [] = true →
@@ -86,8 +87,8 @@ theorem from_CB (Y : r.Run ρ) (hp : Placed code k) {align : Nat}
       S.reg .r12 = some (.var 12) → S.reg .rbp = some (.var 7) → S.reg .r15 = some (.var 15) →
       EvB r →
       Eventually ρ.tr (TX ρ k r) st1 := by
-    intro st1 S hm hpc hok hrsp hrdi h12 hbp h15 hev
-    refine AtP.callGrow Y hG P hA CB_ok GB0_ok hg M hm hpc hok ⟨rfl, rfl, rfl, rfl⟩
+    intro st1 S hm hfe hpc hok hrsp hrdi h12 hbp h15 hev
+    refine AtP.callGrow Y hG P hA CB_ok GB0_ok hg M ((Y.room.uses (n := 1) (k := 1) (r := 1) (j := 0) (.observe r.s r.aa)).uses (n := 1) (k := 0) (r := 1) (j := 0) (.slot (sA r) r.ab)) (hfe ▸ hcap) hm hpc hok ⟨rfl, rfl, rfl, rfl⟩
       (by decide) hrsp h12 hbp h15 hrdi rfl (fun st2 hB ↦ ?_) fun st2 h ↦ .done _ (.inr (.inr h))
     obtain ⟨hg2, M2, hroom⟩ := hB.p
     refine hGB0 hev (hB.withQ ⟨⟨hg2, M2, hroom, ?_⟩, ?_⟩)
@@ -135,9 +136,9 @@ theorem from_CB (Y : r.Run ρ) (hp : Placed code k) {align : Nat}
   · obtain ⟨hne, ho, hu⟩ := hc
     exact toGA0 hm hpc ok_CB_GB0.1 wr_none.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hne
       ⟨obs_event (.inl hu) ho, by rw [hu]; decide⟩
-  · obtain ⟨-, ho, hu⟩ := hc
+  · obtain ⟨hfe, ho, hu⟩ := hc
     have hk := call_keep wCB.S2 (by simp)
-    exact toGrow hm hpc ok_CB_GB0c.1 ok_CB_GB0c.2.2.1 ok_CB_GB0c.2.2.2 hk.1 hk.2.1 hk.2.2
+    exact toGrow hm hfe hpc ok_CB_GB0c.1 ok_CB_GB0c.2.2.1 ok_CB_GB0c.2.2.2 hk.1 hk.2.1 hk.2.2
       ⟨obs_event (.inl hu) ho, by rw [hu]; decide⟩
   · obtain ⟨ha, hnl, hnu⟩ := hc
     have hw : cl.state = .written := by cases h : cl.state <;> simp_all
@@ -158,22 +159,22 @@ theorem from_CB (Y : r.Run ρ) (hp : Placed code k) {align : Nat}
       rw [inRange_eq]; simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
     exact toGA0 hm hpc ok_CB_GB0.1 wr_none.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hne
       ⟨obs_event (.inr ⟨hl, hin⟩) ho, by rw [hl]; decide⟩
-  · obtain ⟨-, hb1, ho, hl, -⟩ := hc
+  · obtain ⟨hfe, hb1, ho, hl, -⟩ := hc
     have hin : inRange t.seg.next r.ab = false := by
       rw [inRange_eq]; simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
     have hk := call_keep wCB.S2 (by simp)
-    exact toGrow hm hpc ok_CB_GB0c.1 ok_CB_GB0c.2.2.1 ok_CB_GB0c.2.2.2 hk.1 hk.2.1 hk.2.2
+    exact toGrow hm hfe hpc ok_CB_GB0c.1 ok_CB_GB0c.2.2.1 ok_CB_GB0c.2.2.2 hk.1 hk.2.1 hk.2.2
       ⟨obs_event (.inr ⟨hl, hin⟩) ho, by rw [hl]; decide⟩
   · obtain ⟨hne, hp2, -, ho, hl, -⟩ := hc
     have hin : inRange t.seg.next r.ab = false := by
       rw [inRange_eq]; simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
     exact toGA0 hm hpc ok_CB_GB0.1 wr_none.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hne
       ⟨obs_event (.inr ⟨hl, hin⟩) ho, by rw [hl]; decide⟩
-  · obtain ⟨-, hp2, -, ho, hl, -⟩ := hc
+  · obtain ⟨hfe, hp2, -, ho, hl, -⟩ := hc
     have hin : inRange t.seg.next r.ab = false := by
       rw [inRange_eq]; simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
     have hk := call_keep wCB.S2 (by simp)
-    exact toGrow hm hpc ok_CB_GB0c.1 ok_CB_GB0c.2.2.1 ok_CB_GB0c.2.2.2 hk.1 hk.2.1 hk.2.2
+    exact toGrow hm hfe hpc ok_CB_GB0c.1 ok_CB_GB0c.2.2.1 ok_CB_GB0c.2.2.2 hk.1 hk.2.1 hk.2.2
       ⟨obs_event (.inr ⟨hl, hin⟩) ho, by rw [hl]; decide⟩
   · obtain ⟨ha, hp2, hb1, ho, hl, -⟩ := hc
     have hin : inRange t.seg.next r.ab = true := by

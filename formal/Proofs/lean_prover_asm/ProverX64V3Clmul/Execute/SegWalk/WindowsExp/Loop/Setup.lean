@@ -101,6 +101,7 @@ structure LCtx [Host] (ρ : RunCfg) (k : Nat) (c : HCtx) (s1 : SegMem GPow) (V :
   win : WinBound V.start V.width V.count
   cells : V.bb + V.pos + V.count ≤ maxCells
   rng : SegMem.SameRanges c.s s1
+  room : Room ρ s1 1 1
 
 /-- **At the loop's head after `i` windows**, over the handler's context `c`, the machine `s1` at
 the loop's entry: RSP `R`, RBP the word's third lane, R15 the entry's; the segment at `0(%rsp)`,

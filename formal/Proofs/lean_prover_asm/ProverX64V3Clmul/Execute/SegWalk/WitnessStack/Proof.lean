@@ -42,7 +42,7 @@ theorem spec (hp : WOn ρ k c rd sp) (hE : ExecErrorNewE ρ c.rt c.S) (hO : Over
   refine hp.walk hA (hp.cut3 hg.toGhR rfl rfl _) wEntry ⟨trivial, rfl, trivial⟩ ⟨fun st1 hl1 ↦ ?_, fun st1 hl1 ↦ ?_, trivial⟩
   · -- `b + len ≤ MAX_CELLS`: `chk`, then the pop
     obtain ⟨hm, hc, hpc⟩ := hl1
-    refine (pop_run hp hE hO hG hSp hpop hps hfail H hsid popCode loopCode rfl (.refl _) hl
+    refine (pop_run hp hE hO hG hSp hpop hps hfail H hsid popCode loopCode rfl (.refl _) hp.hin.room hl
       (F := fw c) (fun _ h ↦ h)
       (fun _ _ _ hsid hg h hp ↦ dirty_fw H rfl (Or.inr ⟨rfl, hsid⟩) rfl hg h hp)
       (chk_at H hh hm hpc hc.1)).bindR fun st2 h2 ↦ ?_

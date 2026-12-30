@@ -428,10 +428,10 @@ the start's steps, given the heap's and the shared reads' laws. -/
 theorem entry_piece [Host] {Er : RunCfg} {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S k : Nat}
     (hR : Er.Ok) (HL : HeapLaws K LK) (SL : SharedLaws K LK) (hpl : NativeRustcX64.Placed SegmentsSegment.code k) :
     EntryOk Er K LK rt S k := by
-  intro hS σ plan x stop pg pgt ga n bl m P hW hM
+  intro hS σ plan x stop pg pgt ga n bl m P hW hM hroom
   obtain ⟨E⟩ := Opened.exists_of P HL SL
   have hwf := E.env_wf (rt := rt) (stop := stop) P hS
-  have hCI : CallIn Er (E.c rt stop) ⟨σ, x, bl, E.tb⟩ := ⟨hW, E.planAt.program, E.gBlocks, P.ownPaged, hM⟩
+  have hCI : CallIn Er (E.c rt stop) ⟨σ, x, bl, E.tb⟩ := ⟨hW, E.planAt.program, E.gBlocks, P.ownPaged, hM, hroom⟩
   have hsh : ∀ {b : BitVec 64} {w : Nat}, (∀ i < w, K.reads (b + BitVec.ofNat 64 i)) → ∀ q, InRange b w q → Er.Rd m.dmem q := fun {b w} h q hq ↦ by
     have e : q = b + BitVec.ofNat 64 (q - b).toNat := by
       rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]

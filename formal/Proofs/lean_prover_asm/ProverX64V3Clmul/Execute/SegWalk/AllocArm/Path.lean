@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.AllocArm.Obs
 public import ProverX64V3Clmul.Execute.SegWalk.AllocDyn.Path
 public import ProverX64V3Clmul.Execute.SegWalk.GLog.AllocArm.Spec
 public import ProverX64V3Clmul.Execute.SegWalk.Callee.CacheInsert.Contract
+import ProverX64V3Clmul.Execute.SegWalk.ModelUses
 import Mathlib.Tactic.IntervalCases
 import ProverAsm.Heavy
 
@@ -481,7 +482,7 @@ variable [Host] {ρ : RunCfg} {k : Nat} {c : HCtx} {ptr sel nf : Nat} {sizes : L
 below `MAX_CELLS`, then `sizes[e]` and the allocation path (`Alloc.path_spec`) to the next hint or
 its error exits, or `NotAGPower` past the sizes to 9874; no logarithm, `NotAGPower` to 9580; or a
 stop entry. -/
-theorem glog_run (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S)
+theorem glog_run (hp : On ρ k c) (hroom : Room ρ c.s 2 1) (hE : ExecErrorNewE ρ c.rt c.S)
     (hI : CacheInsertE ρ c.rt c.S) (hcs : CacheSound c.s) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadE ρ c.rt c.S) (hF : FindE ρ c.rt c.S) (H : Pre c nf) (hh : ArmAt c ptr sel sizes)
@@ -503,6 +504,8 @@ theorem glog_run (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S)
   have hsr1 : SegMem.SameRanges c.s (GetKit.so (X c ptr sel)) := SegMem.observe_ranges _ _
   have hcs1 : CacheSound (GetKit.so (X c ptr sel)) := hcs.core (SegMem.observe_core _ _)
   have hown1 := hsr1.1
+  have hroom1 : Room ρ (GetKit.so (X c ptr sel)) 1 1 :=
+    hroom.uses (n := 1) (k := 1) (r := 1) (j := 0) (ProverAsm.Model.Segments.Uses.observe c.s (c.fp + sel))
   have hrows1 : (GetKit.so (X c ptr sel)).seg.rows = c.s.seg.rows :=
     (Arith.Back.keeps_observe c.s (c.fp + sel)).2
   have HZ : HFrame (c.at σ1 h1 (GetKit.so (X c ptr sel)) tb1 d) := HFrame.at HF hs1 hr1 hdf hown1
@@ -538,7 +541,7 @@ theorem glog_run (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S)
     rw [Arith.Put.u32v_eval h60 hptr]
     unfold Sym.byteOf
     rw [toNat_ofNat_lt (by omega), Nat.pow_mul]
-  refine (GLog.AllocArm.spec hp.code hp.ok hp.full (hp.at H.sites hs1 hsr1).hin hF hI hcs1 HZ ⟨hloc.seg, hloc.cache, HZ.on.held.full.g⟩
+  refine (GLog.AllocArm.spec hp.code hp.ok hp.full (hp.at H.sites hs1 hsr1 hroom1).hin hF hI hcs1 HZ ⟨hloc.seg, hloc.cache, HZ.on.held.full.g⟩
     (x := x) hx).bindR fun st2 h2 ↦ ?_
   rcases st2 with ⟨d2, pc2⟩
   rcases h2 with ⟨hpc2, e, s', hgl, hres, hend⟩ | ⟨hpc2, hnone, hend⟩ | h2
@@ -550,6 +553,10 @@ theorem glog_run (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S)
       rw [hgl] at this
       exact hsr1.trans this
     have hown2 := hsr2.1
+    have hroom2 : Room ρ s' 1 1 := by
+      have := hroom1.uses (n := 1) (k := 0) (r := 1) (j := 0) (gLogBelow_uses (GetKit.so (X c ptr sel)) x maxCells)
+      rw [hgl] at this
+      exact this
     have hcs2 : CacheSound s' := by
       have := hcs1.gLogBelow HI1 x (b := maxCells) (by unfold ProverAsm.Model.Hints.maxIndex maxCells; decide)
       rw [hgl] at this
@@ -563,7 +570,7 @@ theorem glog_run (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S)
       AllocDyn.after_copy H hs1 hown1 (AllocDyn.dw_copy HF).1 (AllocDyn.dw_copy HF).2 E1
         (cp := GLog.allocArm) (fun _ _ h ↦ h)
         (by simp [GLog.allocArm]) hend hown2
-    have hpZ := hp.at H.sites hs12 hsr2
+    have hpZ := hp.at H.sites hs12 hsr2 hroom2
     obtain rfl : pc2 = _ := hpc2
     have hrbp : reg d2 .rbp = BitVec.ofNat 64 e := hres
     -- The hint and the sizes, as at the entry.
@@ -753,7 +760,7 @@ theorem glog_run (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S)
       have harm3 : AllocKit.armE c.s c.fp nf ptr sel sizes =
           AllocKit.allocE s' c.fp nf ptr sizes[e] := by
         rw [harm2, List.getElem?_eq_getElem hlt']
-      refine (Alloc.path_spec (c := c.at σ2 h2 s' tb2 d3) (hp.at H.sites hs13 hsr2) hE hI hcs2 hO hG hSp PP).monoR
+      refine (Alloc.path_spec (c := c.at σ2 h2 s' tb2 d3) (hp.at H.sites hs13 hsr2 hroom2) hE hI hcs2 hO hG hSp PP).monoR
         fun st4 h4 ↦ ?_
       rcases h4 with ⟨hpc4, hfp, hnf, hN, hNF⟩ | ⟨hpc4, hfp, hEO⟩ | ⟨hpc4, hfp, hnf, hEO⟩ | h4
       · refine .inl ⟨hpc4, nf + sizes[e], _, ?_, HandlerNext.of_step HF hs13 hr3 hown2 hsaved3
@@ -790,6 +797,10 @@ theorem glog_run (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S)
       rw [hq] at this
       exact hsr1.trans this
     have hown2 := hsr2.1
+    have hroom2 : Room ρ s2 1 1 := by
+      have := hroom1.uses (n := 1) (k := 0) (r := 1) (j := 0) (gLogBelow_uses (GetKit.so (X c ptr sel)) x maxCells)
+      rw [hq] at this
+      exact this
     have hrows2 : s2.seg.rows = c.s.seg.rows := by
       have := gLogBelow_rows (GetKit.so (X c ptr sel)) x maxCells
       rw [hq] at this
@@ -798,7 +809,7 @@ theorem glog_run (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S)
       AllocDyn.after_copy H hs1 hown1 (AllocDyn.dw_copy HF).1 (AllocDyn.dw_copy HF).2 E1
         (cp := GLog.allocArm) (fun _ _ h ↦ h)
         (by simp [GLog.allocArm]) hend hown2
-    have hpZ := hp.at H.sites hs12 hsr2
+    have hpZ := hp.at H.sites hs12 hsr2 hroom2
     obtain rfl : pc2 = _ := hpc2
     have hM := AllocDyn.rs_at (k := k) (ptr := 0) (size := 0) PC.toHFrame PC.locals L2 (B := miss)
       rfl rfl rfl rfl rfl rfl rfl rfl
@@ -823,14 +834,14 @@ theorem glog_run (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S)
   · exact .done _ (.inr (.inr h2))
 
 /-- **`AllocArm`'s contract** (`AllocKit.ArmSpec`). -/
-theorem arm_spec (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S)
+theorem arm_spec (hp : On ρ k c) (hroom : Room ρ c.s 2 1) (hE : ExecErrorNewE ρ c.rt c.S)
     (hI : CacheInsertE ρ c.rt c.S) (hcs : CacheSound c.s) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadE ρ c.rt c.S) (hF : FindE ρ c.rt c.S) (H : Pre c nf) (hh : ArmAt c ptr sel sizes)
     (hrd : ∀ p : BitVec 64, WordAt c.m0.dmem (c.q + 24#64) 8 p.toNat → Reads ρ (InRange p (4 * sizes.length))) :
     AllocKit.ArmSpec ρ k c ptr sel nf sizes :=
   (to_glog hp hE hO hG H hh).bindR fun _ h ↦ h.elim (fun h ↦ .done _ h)
-    fun ⟨hlt, hk1, hk2, hA⟩ ↦ glog_run hp hE hI hcs hO hG hSp hF H hh hrd hlt hk1 hk2 hA
+    fun ⟨hlt, hk1, hk2, hA⟩ ↦ glog_run hp hroom hE hI hcs hO hG hSp hF H hh hrd hlt hk1 hk2 hA
 
 #guard_axioms arm_spec
 

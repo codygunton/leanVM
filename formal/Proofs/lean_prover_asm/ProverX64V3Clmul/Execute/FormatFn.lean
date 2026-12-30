@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegWalk.RunIn
 public import ProverX64V3Clmul.Execute.SegWalk.Callees
 public import ProverAsm.Runtime.X64.FormatConfined
+public import ProverAsm.Runtime.X64.Fmt.Decimal
 public import ProverX64V3Clmul.Runtime.Ghost.Fns
 
 /-!
@@ -35,9 +36,20 @@ structure FmtIn [Kraken.Labels] (E : RunCfg) (S : Nat) (σ : RtState) (ps : List
   /-- No byte that the call may write becomes frozen. -/
   thaw : Thaw E σ S m fun q ↦ InRange (reg m .rdi) 24 q ∨ scratchRet m S q
 
-/-- **`format_inner`'s contract under the run `E`**, for any template. -/
+/-- An argument's text has at most this many bytes. -/
+def _root_.ProverAsm.Runtime.FmtArg.maxLen : FmtArg → Nat
+  | .str _ _ n => n
+  | .string _ _ n => n
+  | .u32 _ => 20
+  | .usize _ => 20
+
+/-- **The template and the text are short**, so no capacity that `format_inner` computes overflows. -/
+def FmtShort (ps : List FmtPiece) (ts : List (List UInt8)) : Prop := (fmtTemplate ps).length ≤ 2 ^ 60 ∧ (fmtText ps ts).length ≤ 2 ^ 60
+
+/-- **`format_inner`'s contract under the run `E`**, for any template. The text is short, if the run needs it. -/
 def FormatInnerFn [Host] (E : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ ps xs ts, SpecOrAllocR E.tr (Kraken.label! fmtInnerLabel) (fun m ↦ FormatInnerPre rt S σ ps xs ts m ∧ FmtIn E S σ ps xs m)
+  ∀ σ ps xs ts, E.SpecStop (Kraken.label! fmtInnerLabel)
+    (fun m ↦ (FormatInnerPre rt S σ ps xs ts m ∧ FmtIn E S σ ps xs m) ∧ (AnyStop E ∨ FmtShort ps ts))
     (FormatInnerPost rt S σ (fmtText ps ts))
 
 /-- A region that `format_inner` reads on `ExecError::new`'s template (`SiteFormatPre`): the template, the two arguments, the `&str` and its bytes, the `u32`,
@@ -53,6 +65,8 @@ structure SiteIn [Kraken.Labels] (E : RunCfg) (S : Nat) (σ : RtState) (m : Mach
   rd : ∀ r, SiteReg m r → Reads E (InRange r.1 r.2)
   /-- No byte that the call may write becomes frozen. -/
   thaw : Thaw E σ S m fun q ↦ InRange (reg m .rdi) 24 q ∨ scratchRet m S q
+  /-- The name is short, if the run needs it. -/
+  short : AnyStop E ∨ ∀ ps sl : Nat, WordAt m.dmem (reg m .rdx) 8 ps → WordAt m.dmem (BitVec.ofNat 64 ps + 8#64) 8 sl → sl < 2 ^ 59
 
 end
 
@@ -62,9 +76,47 @@ public section
 theorem RdLive.at [Host] {E : RunCfg} (hE : E.Ok) {σ : RtState} {q : BitVec 64} (h : RdLive E σ q) {d : DataMem} (hinv : E.rt.Inv σ d) (hla : LiveApart σ d) :
     E.Rd d q := h.elim (fun h ↦ h d) fun h ↦ (hE.live σ d hinv hla q h).1
 
-/-- `format_inner`'s contract, in the program's own run, which may stop at any stop entry. -/
-theorem FormatInnerFn.of_seq [Host] {rt : Runtime} {S : Nat} (h : FormatInnerSpec rt S) : FormatInnerFn (seqStopCfg rt) rt S :=
-  fun σ ps xs ts m hm ↦ h σ ps xs ts m hm.1
+/-- A text is the literals, at most the template's length, and the arguments' texts. -/
+theorem fmtText_le : ∀ (ps : List FmtPiece) (ts : List (List UInt8)), (fmtText ps ts).length ≤ (fmtTemplate ps).length + (ts.map List.length).sum
+  | [], _ => Nat.zero_le _
+  | .lit bs :: ps, ts => by
+    have h := fmtText_le ps ts
+    simp only [fmtText, fmtTemplate, List.length_append, List.length_cons]
+    omega
+  | .arg :: ps, t :: ts => by
+    have h := fmtText_le ps ts
+    simp only [fmtText, fmtTemplate, List.length_append, List.length_cons, List.map_cons, List.sum_cons]
+    omega
+  | .arg :: _, [] => Nat.zero_le _
+
+/-- A word of at most 8 bytes. -/
+private theorem word_lt {d : DataMem} {a : BitVec 64} {n v : Nat} (h : WordAt d a n v) (hn : n ≤ 8) : v < 2 ^ 64 := by
+  rw [← h.2]
+  exact Nat.lt_of_lt_of_le (wordOf_lt_pow _ _ _) (Nat.le_trans (Nat.pow_le_pow_right (by decide) hn) (by decide))
+
+/-- An argument's text is not longer than its bound. -/
+theorem _root_.ProverAsm.Runtime.FmtArg.TextAt.le_max {d : DataMem} : ∀ {x : FmtArg} {t : List UInt8}, x.TextAt d t → t.length ≤ x.maxLen
+  | .str _ _ _, _, h => Nat.le_of_eq h.2.2.1
+  | .string _ _ _, _, h => Nat.le_of_eq h.2.2.1
+  | .u32 _, _, ⟨_, h, e⟩ => e ▸ ProverAsm.Runtime.X64.Fmt.Num.text_len (word_lt h (by decide))
+  | .usize _, _, ⟨_, h, e⟩ => e ▸ ProverAsm.Runtime.X64.Fmt.Num.text_len (word_lt h (by decide))
+
+/-- The arguments' texts together. -/
+theorem fmtArgs_len [Kraken.Labels] {d : DataMem} : ∀ (xs : List FmtArg) (ts : List (List UInt8)) (a : BitVec 64), FmtArgsAt d a xs ts →
+    (ts.map List.length).sum ≤ (xs.map FmtArg.maxLen).sum
+  | [], [], _, _ => Nat.le_refl _
+  | _ :: xs, _ :: ts, _, h => by
+    have h1 := FmtArg.TextAt.le_max h.2.2.1
+    have h2 := fmtArgs_len xs ts _ h.2.2.2
+    simp only [List.map_cons, List.sum_cons]
+    omega
+  | [], _ :: _, _, h => h.elim
+  | _ :: _, [], _, h => h.elim
+
+/-- **The text is short** where the template and the arguments' bounds are together. -/
+theorem FmtShort.of_args [Kraken.Labels] {d : DataMem} {a : BitVec 64} {ps : List FmtPiece} {xs : List FmtArg} {ts : List (List UInt8)} (h : FmtArgsAt d a xs ts)
+    (hb : (fmtTemplate ps).length + (xs.map FmtArg.maxLen).sum ≤ 2 ^ 60) : FmtShort ps ts :=
+  ⟨by omega, Nat.le_trans (fmtText_le ps ts) (Nat.le_trans (Nat.add_le_add_left (fmtArgs_len xs ts a h) _) hb)⟩
 
 end
 

@@ -35,7 +35,7 @@ variable [Host] {ρ : RunCfg} {k : Nat} {r : DC} {g : Nat → BitVec 64} {st : M
 
 /-- **After `malloc`, `push_mut`**: the chunk's header staged and pushed onto the chunks' `Vec`;
 at `push_mut`'s return (`pmCut`) table `5` before the row's push (`qPm`), or a stop entry. -/
-theorem mret_pm (hU : Under ρ k r.ctx) (P : r.Loc) (hTr : r.T = keccakT) (hPM : KrowPushMutE ρ r.c.rt r.c.S)
+theorem mret_pm (hU : Under ρ k r.ctx) (P : r.Loc) (hTr : r.T = keccakT) (hrl : r.nR < 2 ^ 32) (hPM : KrowPushMutE ρ r.c.rt r.c.S)
     {st1 : MachineState} (hA : r.At k (mretCut keccakT) r.qMret g st)
     (hm : Match ((mretCut keccakT).envAt k g st.data) wMret.S1 st1.data)
     (hc : CondsOk ((mretCut keccakT).envAt k g st.data) [(nullC, false)])
@@ -196,12 +196,19 @@ theorem mret_pm (hU : Under ρ k r.ctx) (P : r.Loc) (hTr : r.T = keccakT) (hPM :
     · rw [hrsi1] at hin
       exact (hb.frameOk P).got l hl i hi (hXfr _ hin)
   -- what `push_mut` takes of the run
-  have hIn : PushIn ρ σc r.c.S 24 r.xT.outer st1.data :=
+  have hIn : PushIn ρ σc r.c.S 24 r.xT.outer r.L st1.data :=
     { stk := hU.hin.onStk hr1
       hdr := fun d q hq ↦ hU.ok.stk d q (hU.hin.frame q (BaseOk.tA_frame P (inR_mono (n := 24) (m := 32) (by decide) (by rwa [hrdi1] at hq))))
       elem := fun d q hq ↦ (hU.ok.stk d q (hU.hin.frame q (hXfr q (by rwa [hrsi1] at hq)))).1
       thaw := Push.thaw hU.hin P hb H1 hr1 fun q hq ↦
-        hq.imp (fun hq ↦ BaseOk.tA_frame P (inR_mono (n := 24) (m := 32) (by decide) (by rwa [hrdi1] at hq))) fun ⟨y, hy, hin⟩ ↦ ⟨y, hblk y hy, hin⟩ }
+        hq.imp (fun hq ↦ BaseOk.tA_frame P (inR_mono (n := 24) (m := 32) (by decide) (by rwa [hrdi1] at hq))) fun ⟨y, hy, hin⟩ ↦ ⟨y, hblk y hy, hin⟩
+      fit := .inr fun hfull ↦ by
+        have hcnt : r.xT.count = r.nR := ((hb.rows P).1.counts r.t r.Tok.ht).trans (by rw [r.sZ_rows])
+        have hL : r.L = (r.nR + chunkRows - 1) / chunkRows := hcnt ▸ hTa.nChunks
+        refine .of_lt (by decide) ?_
+        rw [← hfull, hL]
+        unfold chunkRows
+        omega }
   have hkg : ∀ {σ' : RtState} {G : BitVec 64 → Prop} {m2 : MachineData}, RtPostRel r.c.rt r.c.S σc σ' G (InRegions (r.xT.outer.block 24)) st1.data m2 →
       Kept st1.data.dmem m2.dmem := fun h ↦ hU.full.kept (hU.hin.rt ▸ hRP.2.1) (hU.hin.rt ▸ h.2.1) h.2.2.1 (G := InRegions (r.xT.outer.block 24))
     (fun _ ⟨y, hy, hin⟩ ↦ ⟨y, H1.mem_live (hblk y hy), hin⟩) h.1.2
@@ -352,7 +359,7 @@ theorem pm_hdr (P : r.Loc) (hTr : r.T = keccakT) {st' : MachineState}
 
 /-- **The drain's end to the last chunk's header**, the row's index a multiple of `2^14` or not,
 or a stop entry (`malloc` or `push_mut`). -/
-theorem mid_run (hU : Under ρ k r.ctx) (P : r.Loc) (hTr : r.T = keccakT)
+theorem mid_run (hU : Under ρ k r.ctx) (P : r.Loc) (hTr : r.T = keccakT) (hrl : r.nR < 2 ^ 32)
     (hM : r.c.rt.budget ≤ r.c.S) (hPM : KrowPushMutE ρ r.c.rt r.c.S)
     (g : Nat → BitVec 64) (st : MachineState) (hA : r.At k (drainedCut keccakT) r.qDrained g st) :
     Eventually ρ.tr
@@ -370,7 +377,7 @@ theorem mid_run (hU : Under ρ k r.ctx) (P : r.Loc) (hTr : r.T = keccakT)
     · obtain ⟨hm, -, hpc⟩ := hl
       exact (mret_stop hU hS hm hpc).monoR fun _ h ↦ .inr h
     · obtain ⟨hm, hc, hpc⟩ := hl
-      refine (mret_pm hU P hTr hPM hS hm hc hpc).bindR fun st2 h2 ↦ ?_
+      refine (mret_pm hU P hTr hrl hPM hS hm hc hpc).bindR fun st2 h2 ↦ ?_
       rcases h2 with h2 | h2
       · exact pm _ _ h2
       · exact .done _ (.inr h2)

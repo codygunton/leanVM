@@ -13,7 +13,8 @@ import ProverAsm.Heavy
 - the atomic load of the cell's word, from each value that the word may have. Where the word is COMPLETE, the claim gets the published value (`Came`): the ghost
   memory takes the cell's bytes and the value's blocks, wherever they are, as live blocks that the claim may only read. Else the ghost memory is as before;
 - the call of `Once::call`, as one step from its entry to its return: the claim runs the initializer, whose run (`ClaimStep` in the mode of the open call) is part of
-  the step, and publishes its blocks (`GPub`); or another claim has published (`GDone`); or the initializer stops at an allocation failure.
+  the step, and publishes its blocks (`GPub`); or another claim has published (`GDone`); or the initializer stops at a failed allocation
+  (`AtAllocFailure` and `AbortStop`), so not at a capacity overflow of `raw_vec::handle_error`.
 
 **`once_go`**: a run under `OnceStep` to `Q` is the claim's walk `OnceGo` in the machine, to the states that a state of `Q` stands for (`OEnds`).
 -/
@@ -113,7 +114,7 @@ inductive OnceStep [Host] (O : OnceCell) (F : List (BitVec 64 × Nat)) (rt : Run
           (WordAt dv O.a 4 0 → ∀ hs d', Came O S tb R W m (fun _ ↦ False) g.data.dmem d' hs → mid ⟨{ g'.data with dmem := d' }, g'.pc⟩))
   | call (closed : ¬ WordAt g.data.dmem O.a 4 0) {S' : Nat} {f : Int64} (entry : GEntry O rt S S' R W m f g)
       (begin : ∀ g1, GBegun O S' f g g1 →
-        Eventually (ClaimStep rt S tb (fun q ↦ R q ∨ O.V q) (fun q ↦ W q ∨ O.V q) (fun q ↦ InRange O.a 4 q ∨ O.Z q) F m) (fun g2 ↦ (AtAllocFailure g2 ∧ mid g2) ∨
+        Eventually (ClaimStep rt S tb (fun q ↦ R q ∨ O.V q) (fun q ↦ W q ∨ O.V q) (fun q ↦ InRange O.a 4 q ∨ O.Z q) F m) (fun g2 ↦ (AtAllocFailure g2 ∧ AbortStop g2 ∧ mid g2) ∨
           ∃ hs, GRet O F S tb R W m g g1 g2 hs ∧ ∀ g3, GPub O S' g g2 g3 hs → mid g3) g1)
       (done : ∀ hs g3, GDone O S S' tb R W m g g3 hs → mid g3)
 
@@ -452,8 +453,14 @@ public section
 variable [Host] {O : OnceCell} {F : List (BitVec 64 × Nat)} {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W : BitVec 64 → Prop} {m : MachineData}
   {stop : MachineState → Prop}
 
+/-- A failed allocation is one in each state with the same PC and RDI. -/
+theorem AbortStop.of_eq {s st : MachineState} (hpc : st.pc = s.pc) (hr : reg st.data .rdi = reg s.data .rdi) (h : AbortStop s) : AbortStop st := by
+  unfold AbortStop at h ⊢
+  rw [hpc, hr]
+  exact h
+
 /-- **A claim's ghost run that uses the cell is its walk in the machine** (see the module's docstring). -/
-theorem once_go (hO : O.Ok S R W m) (hst : ∀ st, AtAllocFailure st → stop st) {Q : MachineState → Prop} {g : MachineState}
+theorem once_go (hO : O.Ok S R W m) (hst : ∀ st, AtAllocFailure st → AbortStop st → stop st) {Q : MachineState → Prop} {g : MachineState}
     (h : Eventually (OnceStep O F rt S tb R W m) Q g) : ∀ (bs : List (BitVec 64 × Nat)) (md : OnceMode) (st : MachineState), md.open? = none →
       OSim O F S tb R W m md g st bs → ∃ k, OnceGo O rt S tb (RdF R F) W m stop (OEnds S tb O F R W m Q) k bs md st := by
   have hE : ∀ bs st d', OEnds S tb O F R W m Q bs st → (∀ q, AllocRd S (RdF R F) W m bs q → d'.get? q = st.data.dmem.get? q) →
@@ -572,10 +579,10 @@ theorem once_go (hO : O.Ok S R W m) (hst : ∀ st, AtAllocFailure st → stop st
           have b := begin _ gb
           rw [← O.wr_run (W := W) ⟨S', st.data, x.1.data⟩, ← O.rg_run (R := R) ⟨S', st.data, x.1.data⟩] at b
           refine once_run hO hE (md := .run ⟨S', st.data, x.1.data⟩) b (fun g2 bs2 st2 hq os2 ↦ ?_) bs x.2 os1
-          rcases hq with ⟨⟨l, hl, he⟩, -⟩ | ⟨hs', hr, hpub⟩
+          rcases hq with ⟨⟨l, hl, he⟩, ha, -⟩ | ⟨hs', hr, hpub⟩
           · refine ⟨0, ?_⟩
             rw [OnceGo]
-            exact .done _ (.inl (hst _ ⟨l, hl, os2.sim.pc.trans he⟩))
+            exact .done _ (.inl (hst _ ⟨l, hl, os2.sim.pc.trans he⟩ (ha.of_eq os2.sim.pc (by rw [os2.sim.data]))))
           · obtain ⟨K3, hK3⟩ := all MachineState state_bdd (fun a ↦ OncePub O S (RdF R F) W m bs2 hs' ⟨S', st.data, x.1.data⟩ st2 a)
               (fun a ↦ (bs2.filter fun b ↦ decide (b ∉ hs'), .seen hs', a)) fun a ha ↦ by
                 obtain ⟨d3, gp, os3⟩ := hs.pub hO entry hb os2 hr ha

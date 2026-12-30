@@ -28,9 +28,9 @@ sym_walk wAllocErrK := run code [(10708, 10659)] [] 10706 stT.S
 public section
 
 /-- **A `Krow` chunk's `malloc` fails.** -/
-theorem allocErrK_walk : ∃ l S' j, l ∈ allocFailureEntries ∧
+theorem allocErrK_walk : ∃ l S' j, l ∈ allocFailureEntries ∧ (l = ProverAsm.Runtime.rawVecHandleErrorLabel ∧ ∃ v : Nat, S'.reg .rdi = some (.lit v) ∧ BitVec.ofNat 64 v ≠ 0#64) ∧
     run code [(10708, 10659)] [] 10706 stT.S = some [⟨[], S', .call l j⟩] :=
-  ⟨_, _, _, by simp [allocFailureEntries], wAllocErrK⟩
+  ⟨_, _, _, by simp [allocFailureEntries, ProverAsm.Runtime.rawVecHandleErrorLabel], ⟨rfl, _, rfl, by decide⟩, wAllocErrK⟩
 
 end
 

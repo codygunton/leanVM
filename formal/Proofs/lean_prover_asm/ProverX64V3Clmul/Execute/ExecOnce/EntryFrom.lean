@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.SegCall1229
+import ProverAsm.Model.Segments.PlanNames
 public import ProverX64V3Clmul.Execute.ExecOnce.SrcCall
 public import ProverX64V3Clmul.Execute.ExecOnce.PartsShared
 public import ProverX64V3Clmul.Execute.ExecOnce.EntryShared
@@ -150,7 +151,8 @@ theorem entrySeg_at (h : ExecuteOncePre V Z σ0 m0 PR rt (S + frameSize) σ H x 
     witOf := hwo
     witSrc := hws
     hints := hintsAt_of hM
-    prog := hops }⟩
+    prog := hops
+    names := ProverAsm.Model.End.streamNames_lt hv hsp }⟩
   · rw [hb]
     rcases List.mem_append.mp hb' with hb' | hb'
     · exact ⟨mem_view.mpr ⟨h.blLive b hb', h.inputs.1 b hb'⟩, hnb b (h.blLive b hb') fun i hi o ho ↦

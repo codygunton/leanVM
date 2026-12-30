@@ -914,7 +914,8 @@ theorem copy_case {E : RunCfg} (hE : E.Walks) (hp : Placed code k) (h : ShuntNex
 
 /-- **Past `MAX_CELLS`**: `ExecError::new` into the frame, then the copy (`copy_case`). -/
 theorem err_case {E : RunCfg} (hE : E.Walks) (hp : Placed code k) (he : ExecErrorNewE E E.rt S)
-    (h : ShuntNextPre E.rt (S + 224) σ ep bp res prog pc base j n m) (hI : ShuntIn E σ (S + 224) ep bp res prog m) {st1 : MachineState}
+    (h : ShuntNextPre E.rt (S + 224) σ ep bp res prog pc base j n m) (hI : ShuntIn E σ (S + 224) ep bp res prog m)
+    (hsh : SegWalk.Short E (sitesFoot m.dmem prog)) {st1 : MachineState}
     (hm1 : Match (entEnv k m ep bp) wEnt.S1 st1.data) (hjn : j < n) (hpast : 2 ^ 28 ≤ base + j)
     (hpc1 : (Stop.call execErrorNewLabel 38).Ok (entEnv k m ep bp) k st1) :
     Eventually E.tr (ShuntDone E S σ res pc base j n m) st1 := by
@@ -994,14 +995,16 @@ theorem err_case {E : RunCfg} (hE : E.Walks) (hp : Placed code k) (he : ExecErro
     have hoN : (stackBelow m shuntFrame + BitVec.ofNat 64 o).toNat = (rspOf m).toNat - 224 + o := frame_off (by omega) htop (by omega)
     rw [inR (by rw [hoN]; omega), hoN] at hq
     exact hscr.2 (by omega)
+  have hsub : ∀ q, sitesFoot st1.data.dmem (reg st1.data .rsi) q → sitesFoot m.dmem prog q := fun q hq ↦ by
+    rw [hrsi] at hq
+    exact sitesFoot_of_agree (fun p hp ↦ hs1 p fun h ↦
+      h.elim (fun h ↦ (hso p hp).2 (hscr.2 (by have := hfr.1 h; omega))) (hsx p hp)) hq
   have hErr : ErrIn E σ S st1.data :=
     { stk := fun q hq ↦ hI.stk q (hsr1 q hq)
       out := fun d q hq ↦ hE.stk d q (hI.stk q (hin 16 errBytes q (by decide) (hrdi ▸ hq)))
       fault := fun d q hq ↦ (hE.stk d q (hI.stk q (hin 120 faultBytes q (by decide) (hrcx ▸ hq)))).1
-      sites := fun d q hq ↦ hI.sites d q (by
-        rw [hrsi] at hq
-        exact sitesFoot_of_agree (fun p hp ↦ hs1 p fun h ↦
-          h.elim (fun h ↦ (hso p hp).2 (hscr.2 (by have := hfr.1 h; omega))) (hsx p hp)) hq)
+      sites := fun d q hq ↦ hI.sites d q (hsub q hq)
+      short := hsh.mono hsub
       consts := hI.consts
       thaw := hI.thaw.call (hs1.mono fun q hq ↦ .inr (hq.elim
           (fun h ↦ .inl ((KeccakGkr.scratch_iff hT).2 (by have := hfr.1 h; omega))) fun h ↦ .inr (.inl (.inl h)))) fun q hq ↦
@@ -1023,7 +1026,8 @@ end
 /-- **`next`'s run** on any run `E`: it calls `ExecError::new` only for a cell past `MAX_CELLS`. -/
 public theorem shuntNext_run [Host] {k : Nat} {E : RunCfg} (hE : E.Walks) (hp : Placed code k) {S : Nat} {σ : RtState} {ep bp res prog : BitVec 64}
     {pc base j n : Nat} {m : MachineData} (he : j < n ∧ 2 ^ 28 ≤ base + j → ExecErrorNewE E E.rt S)
-    (h : ShuntNextPre E.rt (S + 224) σ ep bp res prog pc base j n m) (hI : ShuntIn E σ (S + 224) ep bp res prog m) :
+    (h : ShuntNextPre E.rt (S + 224) σ ep bp res prog pc base j n m) (hI : ShuntIn E σ (S + 224) ep bp res prog m)
+    (hsh : j < n ∧ 2 ^ 28 ≤ base + j → SegWalk.Short E (sitesFoot m.dmem prog)) :
     Eventually E.tr (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ShuntNextPost E.rt (S + 224) σ res pc base j n m st.data ∧
       HoleKept m st.data) ∨ E.Stp st) ⟨m, Kraken.label! shuntNextLabel⟩ := by
   change Eventually _ _ ({ data := m, pc := Kraken.label! entryLabel } : MachineState)
@@ -1066,14 +1070,15 @@ public theorem shuntNext_run [Host] {k : Nat} {E : RunCfg} (hE : E.Walks) (hp : 
   · rintro st ⟨hm, ⟨hc, hc', -⟩, hpc⟩
     have hjn : j < n := by simpa using hr.symm.trans hc'
     have hpast : 2 ^ 28 ≤ base + j := of_decide_eq_true (hq.symm.trans hc)
-    exact err_case hE hp (he ⟨hjn, hpast⟩) h hI hm hjn hpast hpc
+    exact err_case hE hp (he ⟨hjn, hpast⟩) h hI (hsh ⟨hjn, hpast⟩) hm hjn hpast hpc
   · rintro st ⟨hm, ⟨hc, hc', -⟩, hpc⟩
     have hd := some_case h hm (by simpa using hr.symm.trans hc') (by simpa using hq.symm.trans hc) hpc
     exact .done _ (.inl ⟨hd.1, hd.2.1, hd.2.2, ent_hole h hm some_writes⟩)
 
 /-- **`next` meets `ShuntNextE`** on any run `E`, from `ExecError::new`'s contract on it: `ShuntNextSpec`, and the hole left alone. -/
 public theorem shuntNext_E [Host] {k : Nat} {E : RunCfg} (hE : E.Walks) (hp : Placed code k) {S : Nat}
-    (he : ExecErrorNewE E E.rt S) : ShuntNextE E E.rt (S + 224) := fun _ _ _ _ _ _ _ _ _ _ ⟨h, hI⟩ ↦ shuntNext_run hE hp (fun _ ↦ he) h hI
+    (he : ExecErrorNewE E E.rt S) : ShuntNextE E E.rt (S + 224) := fun _ _ _ _ _ _ _ _ _ _ ⟨h, hI, hsh⟩ ↦
+  shuntNext_run hE hp (fun _ ↦ he) h hI fun _ ↦ hsh
 
 /-- **`next`'s sequential contract** (`ShuntNextSpec`): the program's own run, which stops only in `ExecError::new`, so for a cell past `MAX_CELLS`. -/
 public theorem shuntNext_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S : Nat}
@@ -1081,7 +1086,7 @@ public theorem shuntNext_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtim
   (shuntNext_run (E := { seqStopCfg rt with Stp := ProverX64V3Clmul.Runtime.FailStop (j < n ∧ 2 ^ 28 ≤ base + j) }) ⟨(seqStop_walks rt).run, (seqStop_walks rt).stk⟩ hp
     (fun hF σ m h ↦ (he σ m h.1).mono fun _ h ↦ h.imp_right fun h ↦ .inr ⟨hF, h⟩) h ⟨fun _ _ ↦ trivial, fun _ _ _ ↦ ⟨trivial, trivial⟩,
     fun _ _ _ ↦ ⟨trivial, trivial⟩, fun _ _ _ ↦ trivial, fun _ _ _ ↦ trivial, fun _ _ _ ↦ trivial, fun _ _ _ ↦ trivial,
-    fun _ _ _ _ h ↦ h⟩).mono fun _ h ↦ h.imp_left fun h ↦ ⟨h.1, h.2.1, h.2.2.1⟩
+    fun _ _ _ _ h ↦ h⟩ fun hF ↦ .inl fun _ h ↦ .inr ⟨hF, h⟩).mono fun _ h ↦ h.imp_left fun h ↦ ⟨h.1, h.2.1, h.2.2.1⟩
 
 #guard_axioms shuntNext_E
 #guard_axioms shuntNext_spec

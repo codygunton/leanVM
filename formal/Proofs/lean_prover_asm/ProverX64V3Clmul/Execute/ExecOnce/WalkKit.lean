@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Execute.WalkMem.Contract
+public import ProverX64V3Clmul.Execute.WalkMem.BareKit
 
 /-!
 # The walk's kit at fixed shared reads
@@ -51,6 +51,7 @@ structure PlanShared (R : BitVec 64 → Prop) (d : DataMem) (pl : BitVec 64) (pl
   layout : PlanAt hintFields opFields d pl ph plan
   sites : SegWalk.SitesAt d ph.program
   sitesReads : ∀ q, SegWalk.sitesFoot d ph.program q → R q
+  bare : BareAt d ph.program
   hints : ∀ pc l, plan.lists pc = some l →
     ∀ i < l.hints.length, NoWrap (ph.lhp (ph.atv pc - 1) + BitVec.ofNat 64 (40 * i)) 40 ∧
       ∀ j < 40, R (ph.lhp (ph.atv pc - 1) + BitVec.ofNat 64 (40 * i) + BitVec.ofNat 64 j)
@@ -97,6 +98,9 @@ def fixedKit (R : BitVec 64 → Prop) (H : HeldLaws) : MemWalkKit where
   held_move := H.move
   held_lanes_append := H.lanes
   held_append := H.rows
+
+/-- **Its plans are of programs without functions and lines.** -/
+theorem fixedKit_bare (R : BitVec 64 → Prop) (H : HeldLaws) : BareKit (fixedKit R H) := fun d _ _ _ _ h ↦ (h d fun _ _ ↦ rfl).bare
 
 theorem fixedKit_reads (R : BitVec 64 → Prop) (H : HeldLaws) : (fixedKit R H).reads = R := rfl
 

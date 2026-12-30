@@ -147,7 +147,7 @@ theorem segRunPre_1229 {Ev : DispatchEnv} {rt : Runtime} {S threads : Nat} {plan
     (hQ : EntryReadsOf c wb (hk.block lanesBytes)) (hlan : ∀ b ∈ hk.block lanesBytes, b ∈ c.σ.live)
     (hv : VecHdrAt d.dmem c.vec hk 0) (hkf : hk.ptr ≠ 0 ∧ hk.ptr.toNat % 8 = 0)
     (h168 : g 168 ≠ 0 ∧ (g 168).toNat % 4 = 0) (hstr : StrOk c H ss ps tm) (hst : PSt c x x.T H ss ps hsv)
-    (hG : StrG H ss.length g) (hw : WitOf c x.wit x.we)
+    (hsh : ∀ n ∈ (modelAt x x.T).1, n.utf8ByteSize < 2 ^ 32) (hG : StrG H ss.length g) (hw : WitOf c x.wit x.we)
     (hM : HeldM c (hsBlk nc (g 168) ++ blk1026 x H lp L E')
       (CntM (fun d ↦ mem1026 c x H ss ps hsv lp L lq ln fs G d ∧ HintB d) (g 168) nc))
     (hA : AtD k c D c1216 (PMem c g0 (hsBlk nc (g 168) ++ blk1026 x H lp L E')
@@ -175,7 +175,7 @@ theorem segRunPre_1229 {Ev : DispatchEnv} {rt : Runtime} {S threads : Nat} {plan
   have hB := callBlks_1229 (c := c) blk_perm hPM.nd hlan
   have hobj := objs_call hro hd hC hstr hst hG hw hrt
     (fun X hX ↦ hB.sub X (List.mem_append_left _ (List.mem_append_right _ hX))) hPM.ptCap hPM.ptForm ⟨h168, hkf⟩
-    g30 g31 hmf hnc hu
+    g30 g31 hmf hnc hu hsh
     (fun _ hp ↦ eoReadsOf_program hp) hEn hv (rowsHeld_call hC.rows hv)
   have hdis := (List.nodup_append.mp (blk_perm.nodup_iff.mpr hPM.nd)).2.2
   have hreads := reads_call he hE hO hQ hrt hd hB (pb := planBufs x lp L E') (fun b hb ↦

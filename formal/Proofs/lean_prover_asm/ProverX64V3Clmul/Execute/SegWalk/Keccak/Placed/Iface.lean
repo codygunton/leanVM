@@ -122,7 +122,7 @@ prior words' block, then `place_value`. -/
 def PriorSpec (ρ : RunCfg) (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState) :
     Prop :=
   ∀ mo tail b8 cap out x flags lanes cc base w s m, Pre c mo tail b8 cap out x flags la hk ks →
-    Side c → flags.place = some cc → AtCells c la hk ks lanes cc base w s m →
+    Side c → flags.place = some cc → AtCells c la hk ks lanes cc base w s m → SegWalk.Room ρ s 4 1 →
     Eventually ρ.tr
       (fun st ↦ (st.pc = Host.addrOf (k + 7929) ∧ AtPlaced c la hk ks lanes cc base w s st.data) ∨
         ρ.Stp st)
@@ -133,6 +133,7 @@ def PutSpec (ρ : RunCfg) (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (
     Prop :=
   ∀ mo tail b8 cap out x flags lanes cc base w s m, Pre c mo tail b8 cap out x flags la hk ks →
     Side c → flags.place = some cc → AtPlaced c la hk ks lanes cc base w s m →
+    SegWalk.Room ρ (getRun (outs cc base) s).2 1 4 →
     Eventually ρ.tr
       (fun st ↦ (st.pc = Host.addrOf (k + 8125) ∧
           AtPut c la hk ks lanes cc

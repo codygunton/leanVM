@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Callee.Spread.Env
-public import ProverX64V3Clmul.Execute.SegWalk.Callee.Spread.Model
+public import ProverX64V3Clmul.Execute.SegWalk.Callee.Spread.Fine
 
 /-!
 # `Segment::spread` (x86-64): the loop's states
@@ -101,7 +101,7 @@ structure Pieces (c : SCtx) (k : Nat) (Stp Fin : MachineState → Prop) (s' : Se
   pop : ∀ s p todo st, AtTop c k s (p :: todo) st →
     Eventually c.E.tr
       (fun st' ↦ AtElem c k (s.clearLinks p) todo (s.seg.links p) st' ∨ Stp st') st
-  store : ∀ s todo p rest st, AtElem c k s todo (p :: rest) st →
+  store : ∀ s todo p rest st, Fine c.E s todo (p :: rest) → AtElem c k s todo (p :: rest) st →
     Eventually c.E.tr (fun st' ↦ AtElem c k (s.store p c.v).2
       (if (s.store p c.v).1 then p :: todo else todo) rest st' ∨ Stp st') st
   free : ∀ s todo st, AtElem c k s todo [] st →
@@ -115,41 +115,41 @@ variable [Host] {c : SCtx} {k : Nat} {Stp Fin : MachineState → Prop} {s' : Seg
 
 /-- **A pass's cells**: from the links `rest` left, the free with the model's `spreadTo`. -/
 theorem pass_run (P : Pieces c k Stp Fin s') : ∀ (rest todo : List Nat) (s : SegMem GPow) st,
-    AtElem c k s todo rest st → Eventually c.E.tr (fun st' ↦
+    Fine c.E s todo rest → AtElem c k s todo rest st → Eventually c.E.tr (fun st' ↦
       AtElem c k (spreadTo c.v rest (todo, s)).2 (spreadTo c.v rest (todo, s)).1 [] st' ∨ Stp st') st
-  | [], _, _, _, h => .done _ (.inl h)
-  | p :: rest, todo, s, st, h => (P.store s todo p rest st h).bindR fun st1 h1 ↦
-      h1.elim (fun h1 ↦ by rw [SegMem.spreadTo_cons]; exact pass_run P rest _ _ st1 h1)
+  | [], _, _, _, _, h => .done _ (.inl h)
+  | p :: rest, todo, s, st, hJ, h => (P.store s todo p rest st hJ h).bindR fun st1 h1 ↦
+      h1.elim (fun h1 ↦ by rw [SegMem.spreadTo_cons]; exact pass_run P rest _ _ st1 (hJ.store _) h1)
         fun hs ↦ .done _ (.inr hs)
 
 /-- **The loop from the pop**, given the loop from the head of what the pass leaves. -/
 theorem top_run (P : Pieces c k Stp Fin s') {p : Nat} {todo : List Nat} {s : SegMem GPow}
-    (hrec : ∀ st, AtHead c k (spreadTo c.v (s.seg.links p) (todo, s.clearLinks p)).2
+    (hJ : Fine c.E s (p :: todo) []) (hrec : ∀ st, AtHead c k (spreadTo c.v (s.seg.links p) (todo, s.clearLinks p)).2
       (spreadTo c.v (s.seg.links p) (todo, s.clearLinks p)).1 st →
       Eventually c.E.tr (fun st' ↦ Fin st' ∨ Stp st') st) :
     ∀ st, AtTop c k s (p :: todo) st → Eventually c.E.tr (fun st' ↦ Fin st' ∨ Stp st') st :=
   fun st h ↦ (P.pop s p todo st h).bindR fun st1 h1 ↦ h1.elim (fun h1 ↦
-    (pass_run P _ _ _ st1 h1).bindR fun st2 h2 ↦ h2.elim (fun h2 ↦
+    (pass_run P _ _ _ st1 hJ.pop h1).bindR fun st2 h2 ↦ h2.elim (fun h2 ↦
       (P.free _ _ st2 h2).bindR fun st3 h3 ↦ h3.elim (hrec st3) fun hs ↦ .done _ (.inr hs))
       fun hs ↦ .done _ (.inr hs)) fun hs ↦ .done _ (.inr hs)
 
 /-- **The loop from the head**, the model's loop ending in `s'`. -/
 theorem head_run (P : Pieces c k Stp Fin s') {todo : List Nat} {s : SegMem GPow}
     (h : SpreadsTo c.v todo s s') :
-    ∀ st, AtHead c k s todo st → Eventually c.E.tr (fun st' ↦ Fin st' ∨ Stp st') st := by
+    Fine c.E s todo [] → ∀ st, AtHead c k s todo st → Eventually c.E.tr (fun st' ↦ Fin st' ∨ Stp st') st := by
   induction h with
-  | done s => exact fun st h ↦ P.done st h
+  | done s => exact fun _ st h ↦ P.done st h
   | step _ ih =>
-    exact fun st h ↦ (P.top _ _ _ st h).bindR fun st1 h1 ↦
-      h1.elim (top_run P (ih P) st1) fun hs ↦ .done _ (.inr hs)
+    exact fun hJ st h ↦ (P.top _ _ _ st h).bindR fun st1 h1 ↦
+      h1.elim (top_run P hJ (ih P (hJ.pop.pass _)) st1) fun hs ↦ .done _ (.inr hs)
 
 /-- **The loop from the pop**, the model's loop ending in `s'`. -/
 theorem loop_run (P : Pieces c k Stp Fin s') {p : Nat} {todo : List Nat} {s : SegMem GPow}
-    (h : SpreadsTo c.v (p :: todo) s s') :
+    (h : SpreadsTo c.v (p :: todo) s s') (hJ : Fine c.E s (p :: todo) []) :
     ∀ st, AtTop c k s (p :: todo) st →
       Eventually c.E.tr (fun st' ↦ Fin st' ∨ Stp st') st := by
   cases h with
-  | step h => exact top_run P (head_run P h)
+  | step h => exact top_run P hJ (head_run P h (hJ.pop.pass _))
 
 end
 

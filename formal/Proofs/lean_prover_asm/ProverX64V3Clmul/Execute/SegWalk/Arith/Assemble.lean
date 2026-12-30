@@ -116,6 +116,13 @@ theorem readsOut_ranges (s : SegMem GPow) (aa ab : Nat) : SegMem.SameRanges s (r
   exact (SegMem.read_ranges s aa).trans (SegMem.read_ranges (s.read aa).2.2 ab)
 
 omit [Host] in
+/-- The two reads use two counts. -/
+theorem readsOut_uses {s : SegMem GPow} {aa ab : Nat} (ha : aa < maxCells) (hb : ab < maxCells) : ProverAsm.Model.Segments.Uses 0 2 s (readsOut s aa ab).2.2 := by
+  unfold readsOut
+  dsimp only
+  exact (ProverAsm.Model.Segments.Uses.read s ha).trans (.read _ hb)
+
+omit [Host] in
 /-- The back-solve keeps the ranges. -/
 theorem backRun_ranges {isXor : Bool} {aa ab ac : Nat} {s s1 : SegMem GPow} (h : backRun isXor aa ab ac s = .ok ((), s1)) : SegMem.SameRanges s s1 := by
   have hP := SegMem.ranges_preserves s
@@ -134,7 +141,7 @@ theorem backRun_ranges {isXor : Bool} {aa ab ac : Nat} {s s1 : SegMem GPow} (h :
 
 /-- **The handler's contract from its pieces'.** -/
 theorem arith_of_pieces (hC : CellsSpec ρ k c isXor a b c') (hB : BackSpec ρ k c isXor)
-    (hR : ReadsSpec ρ k c isXor) (hP : PutSpec ρ k c isXor) (hW : RowSpec ρ k c isXor)
+    (hR : ReadsSpec ρ k c isXor) (hP : PutSpec ρ k c isXor) (hW : RowSpec ρ k c isXor) (hroom : Room ρ c.s 6 4)
     (hpre : OpPre c) (hfr : ArithFrame c) (hpcLt : c.pc + 1 < 2 ^ 32)
     (hrows : c.s.seg.rows (if isXor then 0 else 1) < 2 ^ 32) (hfit : CountsFit 3 c.s)
     (hcnt : c.cnt < 2 ^ 32) (hpc : r.pc = c.pc) (hfp : r.fp = c.fp) :
@@ -151,24 +158,27 @@ theorem arith_of_pieces (hC : CellsSpec ρ k c isXor a b c') (hB : BackSpec ρ k
         arithRun isXor r (c.fp + a) (c.fp + b) (c.fp + c') c.s := by
       rw [hstep]
       simp only [hok.1, hok.2.1, hok.2.2, and_self, ↓reduceIte]
-    refine Eventually.bindR (hB _ _ _ d hpre hfr hok.1 hok.2.1 hok.2.2 hBP hfit) fun st h ↦ ?_
+    refine Eventually.bindR (hB _ _ _ d hpre hfr hok.1 hok.2.1 hok.2.2 hBP hfit hroom) fun st h ↦ ?_
     rcases h with ⟨hpc2, s1, hb, hRP⟩ | ⟨hpc2, f, hb, hE⟩ | hs
     · -- `reads`, `put`, `row`
       obtain ⟨d2, pc2⟩ := st
       dsimp only at hpc2 hRP
       subst hpc2
-      refine Eventually.bindR (hR _ _ _ _ d2 hpre (backRun_ranges hb) hRP) fun st h ↦ ?_
+      have r1 := hroom.uses (n := 1) (k := 5) (r := 4) (j := 0) (Back.backRun_uses hok.1 hok.2.1 hb)
+      have r2 := r1.uses (n := 1) (k := 0) (r := 2) (j := 2) (readsOut_uses hok.1 hok.2.1)
+      refine Eventually.bindR (hR _ _ _ _ d2 hpre (backRun_ranges hb) hok.1 (r1.mono (Nat.le_refl _) (by decide)) hRP) fun st h ↦ ?_
       rcases h with ⟨hpc3, hPP⟩ | hs
       · obtain ⟨d3, pc3⟩ := st
         have hr3 := (backRun_ranges hb).trans (readsOut_ranges s1 (c.fp + a) (c.fp + b))
         dsimp only at hpc3 hPP
         subst hpc3
-        refine Eventually.bindR (hP _ _ _ _ d3 hpre hr3 hPP) fun st h ↦ ?_
+        have r4 := r2.uses (n := 1) (k := 0) (r := 2) (j := 0) (.put _ hok.2.2 (arithVal isXor (readsOut s1 (c.fp + a) (c.fp + b)).1 (readsOut s1 (c.fp + a) (c.fp + b)).2.1))
+        refine Eventually.bindR (hP _ _ _ _ d3 hpre hr3 (r2.mono (Nat.le_refl _) (by decide)) hPP) fun st h ↦ ?_
         rcases h with ⟨hpc4, hRwP⟩ | hs
         · obtain ⟨d4, pc4⟩ := st
           dsimp only at hpc4 hRwP
           subst hpc4
-          refine (hW hpre hpcLt hrows hcnt _ _ _ d4 (hr3.trans (SegMem.put_ranges _ _ _)) hRwP).monoR fun st h ↦ ?_
+          refine (hW hpre hpcLt hrows hcnt _ _ _ d4 (hr3.trans (SegMem.put_ranges _ _ _)) r4 hRwP).monoR fun st h ↦ ?_
           rcases h with ⟨hpc5, hN⟩ | hs
           · refine .inl ⟨hpc5, { r with pc := r.pc + 1 }, rowOut isXor
               ((readsOut s1 (c.fp + a) (c.fp + b)).2.2.put (c.fp + c')
@@ -197,21 +207,21 @@ theorem arith_of_pieces (hC : CellsSpec ρ k c isXor a b c') (hB : BackSpec ρ k
 
 /-- **The handler's contract**, its code placed at `k`, under its callees' contracts (`Callees`,
 at the handler's callees' stack `c.S`). -/
-theorem arith_spec (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ c.toHCtx) (hp : Placed SegmentsSegment.code k) (hC : Callees ρ c.rt c.S) (hpre : OpPre c)
+theorem arith_spec (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ c.toHCtx) (hp : Placed SegmentsSegment.code k) (hC : Callees ρ c.rt c.S) (hpre : OpPre c) (hroom : Room ρ c.s 6 4)
     (hA0 : ArithAt c isXor a b c') (hfr : ArithFrame c) (hpcLt : c.pc + 1 < 2 ^ 32)
     (hrows : c.s.seg.rows (if isXor then 0 else 1) < 2 ^ 32) (hfit : CountsFit 3 c.s)
     (hcnt : c.cnt < 2 ^ 32) (hpc : r.pc = c.pc) (hfp : r.fp = c.fp) :
     Spec ρ k c isXor r a b c' := by
   have hB : BackSpec ρ k c isXor := by
     cases isXor
-    · exact Back.back_mul_of_pieces (Back.ObsC.obsC_spec hR hF hI hp hC.over hC.event)
+    · exact Back.back_mul_of_pieces (Back.ObsC.obsC_spec hR hF hI hp hC.over hC.event (hroom.mono (by decide) (by decide)))
         (Back.ObsAB.obs_ab_spec hR hF hI hp hC.over hC.event) (Back.Get.get_spec hR hF hI hp hC.over hC.event)
         (Back.Inv.inv_spec hR hI hp hC.inv hC.invStack)
         (Back.Put.put_bspec hR hF hI hp hC.over hC.event hC.spread) (Back.zero_spec hR hF hI hp hC.errNew)
     · exact Back.back_xor hR hI hp
   exact arith_of_pieces (Cells.cells_spec hR hF hI hp hC.errNew hpre hA0) hB
     (Reads.reads_spec hR hF hI hp hC.over hC.pend) (Put.put_spec hR hF hI hp hC.over hC.event hC.spread)
-    (Row.row_spec hR hF hI hp hC.toCallees) hpre hfr hpcLt hrows hfit hcnt
+    (Row.row_spec hR hF hI hp hC.toCallees) hroom hpre hfr hpcLt hrows hfit hcnt
     hpc hfp
 
 end

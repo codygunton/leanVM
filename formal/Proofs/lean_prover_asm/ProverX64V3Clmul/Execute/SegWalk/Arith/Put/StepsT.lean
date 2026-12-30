@@ -128,12 +128,13 @@ theorem room_leaf (H : PPre X) {g : Nat → BitVec 64} {st : MachineState}
       (by rw [List.append_nil] at ha; exact ha.elim id False.elim)))
     ⟨hg', hm.df.trans hdf, hstep⟩⟩
 
-/-- **The events' `Vec` full: `grow_one<Event>`**, a leaf of `wT`, to `grow`, or a stop entry. -/
+/-- **The events' `Vec` full: `grow_one<Event>`**, a leaf of `wT`, to `grow`, or a stop entry. `hfull`: the leaf's test. -/
 theorem grow_leaf (hF : ρ.Full) (hI : HIn ρ (pctx X)) (hG : GrowOneE ρ
       ProverAsm.Statement.RawVec.eventGrowOneSym 32 8 X.c.rt X.c.S) (H : PPre X)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k X.m 8 (Out (pctx X)) NoH stored (PT X) g st) (hown : X.s.own X.t = false)
     {st1 : MachineState} (hm : Match (stored.envAt k g st.data) wT.S2 st1.data)
+    (hfull : CmpOp.apply .eq .W64 ((Sym.load 1 16 8).eval (stored.envAt k g st.data)) ((Sym.load 1 0 8).eval (stored.envAt k g st.data)) = true)
     (hpc : Stop.Ok (stored.envAt k g st.data) k st1
       (.call ProverAsm.Statement.RawVec.eventGrowOneSym 9241)) :
     Eventually ρ.tr (fun st' ↦ AtP k X grow (PG X) st' ∨ ρ.Stp st') st1 := by
@@ -148,6 +149,13 @@ theorem grow_leaf (hF : ρ.Full) (hI : HIn ρ (pctx X)) (hG : GrowOneE ρ
     show (stored.envAt k g st.data).base 1 + BitVec.ofInt 64 0 = _
     rw [hb1]
     rfl
+  have hcap : h0.x.events.cap.toNat = (s2 X).seg.events.size := by
+    obtain ⟨ecap, -, elen, hle⟩ := ev_words hs0.held hb1 rfl
+    rw [elen, ecap, eq64_eval, decide_eq_true_iff] at hfull
+    have e := congrArg BitVec.toNat hfull
+    rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt hle h0.x.events.cap.isLt), Nat.mod_eq_of_lt h0.x.events.cap.isLt] at e
+    exact e.symm
+  have hfit := hI.room.eventsFit (n := 0) s2_events hcap
   have hS := growVec_seg .events hG
   have hg' : Gh X (gC (σG wT.S2) [] [] (stored.envAt k g st.data) st1.data) :=
     hg.over (lookup_none (ks := [38]) rfl (by simp [keptGh]))
@@ -161,7 +169,7 @@ theorem grow_leaf (hF : ρ.Full) (hI : HIn ρ (pctx X)) (hG : GrowOneE ρ
       X.c.n X.c.gh tb2 (s2 X) (fun _ ↦ False) (fun h' _ ↦ GrownVec .events h2 (s2 X).seg h') m m')
     (P' := PG X)
     (fun σ2 h2 tb2 m hm' ↦ hS σ2 X.c.sa h2 (s2 X) X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh tb2 m hm')
-    (fun σ2 h2 tb2 _ _ hpre hr ↦ ⟨⟨hpre, hrdi1⟩, hI.growIn (H.on.held.disj.1 _ List.mem_cons_self) hr .events hrdi1 hpre.toSegOn hs0.g⟩) ?_).monoR fun _ h ↦ h.imp (fun h ↦ ⟨_, h⟩) id
+    (fun σ2 h2 tb2 hq _ hpre hr ↦ ⟨⟨hpre, hrdi1⟩, hI.growIn (H.on.held.disj.1 _ List.mem_cons_self) hr .events hrdi1 hpre.toSegOn hs0.g (hq.1 ▸ hfit)⟩) ?_).monoR fun _ h ↦ h.imp (fun h ↦ ⟨_, h⟩) id
   rintro σ2 h2 tb2 d2 ⟨rfl, -⟩ hq
   refine ⟨s2 X, _, hq, fun σ3 h3 tb3 hs3 hret hdf2 ↦ ⟨hg', fresh2_none (by decide), hg', hdf2,
     σ3, h3, tb3, hs3, ?_⟩⟩
@@ -390,7 +398,8 @@ theorem stored_next (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ (pctx X)) (hp : Pla
     have hown : X.s.own X.t = false := by simpa using hcd.2
     exact fromGrow st' (room_leaf H hA hown hm hcd.1 hpc)
   · have hown : X.s.own X.t = false := by simpa using hcd.2
-    exact (grow_leaf hF hI hG H hA hown hm hpc).bindR fun st'' h ↦
+    simp only [SBool.eval, Bool.not_eq_eq_eq_not, Bool.not_false] at hcd
+    exact (grow_leaf hF hI hG H hA hown hm hcd.1 hpc).bindR fun st'' h ↦
       h.elim (fromGrow st'') fun h ↦ .done _ (.inr h)
 
 end

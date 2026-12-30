@@ -21,7 +21,6 @@ open ProverAsm.Runtime.X64.Fmt
 open ProverX64V3Clmul.Execute.SegWalk
 open ProverX64V3Clmul.Execute.SegRun (StreamAt)
 open ProverX64V3Clmul.Execute.ErrNew (ofNat_toNat' lt8 wordAt_wr load_of)
-open ProverAsm.Statement (AtAllocFailure)
 open ProverX64V3Clmul.Execute.StreamPop
 open ProverAsm.Model.Execute (Stream Fault)
 
@@ -141,7 +140,7 @@ theorem fmt_pre (he : Entry E rt S σ0 m0) (hS : Sr + fsz ≤ S)
   have hs := he.rt.1
   have hs0 := hs.1
   have hs1 := hs.2.1
-  obtain ⟨hdf, hrt, -, -, -⟩ := hA.p
+  obtain ⟨hdf, hrt, -⟩ := hA.p
   have hk1 := hA.kept.trans (hm.kept_ro hA.wf)
   have hd := rsp_leaf hA h0 hm hrsp
   have hrt1 := rtIn_leaf he.rt hF (fun _ h ↦ h) hA h0 hb (W := []) (fun _ h ↦ by cases h) hm hw hl hrt
@@ -297,10 +296,17 @@ section
 variable [Host] {k : Nat} {E : RunCfg} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData} {g : Nat → BitVec 64}
   {st : MachineState}
 
+omit [Host] in
+/-- The name `n` and at most three numbers in a template of at most 200 bytes. -/
+theorem len_ok {ps : List FmtPiece} {xs : List FmtArg} {p q n : Nat} (hp : (fmtTemplate ps).length ≤ 200) (hx : (xs.map FmtArg.maxLen).sum ≤ 200) (hn : n < 2 ^ 59) :
+    (fmtTemplate ps).length + ((FmtArg.str p q n :: xs).map FmtArg.maxLen).sum ≤ 2 ^ 60 := by
+  simp only [List.map_cons, List.sum_cons, show (FmtArg.str p q n).maxLen = n from rfl]
+  exact Nat.le_trans (Nat.add_le_add hp (Nat.add_le_add (Nat.le_of_lt hn) hx)) (by decide)
+
 /-- **No entries.** -/
 theorem none_step (hp : Placed code k) (he : Entry E rt S σ0 m0) (hS : Sr + fsz ≤ S) (hE : E.Ok) (hfmt : FormatInnerFn E rt Sr)
     (hA : AtP k m0 σ0 S noneC (NameP E rt S σ0 m0) g st) :
-    Eventually E.tr (Done rt S σ0 m0) st := by
+    Eventually E.tr (Done E rt S σ0 m0) st := by
   have hF : fsz ≤ S := by omega
   refine At2.walkE hE hp hA (body_in hE he hF hA rfl rfl (fun _ _ _ h ↦ by cases h) ⟨hA.p.2.1.1.1.1, hA.p.2.1.1.1.2.1⟩) (cuts := []) (jt := jumpTable code) wNone ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hr0 := reg0 hA (F := fsz) rfl
@@ -309,7 +315,7 @@ theorem none_step (hp : Placed code k) (he : Entry E rt S σ0 m0) (hS : Sr + fsz
   have hrdx : reg st1.data .rdx = fr m0 32 := (hm.regs .rdx (.ptr 0 32) rfl).trans (hp0 32)
   have hd := rsp_leaf hA rfl hm rfl
   have hk1 := hA.kept.trans (hm.kept_ro hA.wf)
-  obtain ⟨-, -, -, hnw, hro⟩ := hA.p
+  obtain ⟨-, -, -, hnw, hro, hsn⟩ := hA.p
   have wd : ∀ {o : Nat} {v : Sym}, o + 8 ≤ 312 →
       (∀ i < 8, findWrite 0 (o + i) (wNone.S0.mem ++ wNone.S0.known) = some (v, i)) →
       WordAt st1.data.dmem (fr m0 o) 8 (v.eval (noneC.envAt k g st.data)).toNat := fun ho hw ↦
@@ -329,7 +335,8 @@ theorem none_step (hp : Placed code k) (he : Entry E rt S σ0 m0) (hS : Sr + fsz
         rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, fr_add]; exact w40⟩, ht, trivial⟩
       (by rw [List.flatMap_singleton]; exact hrd)
   refine Eventually.bindR (fmt_call (B := postN) he hS hE hfmt hA rfl rfl rfl hm (o := 152) (by decide) hpc rfl rfl hrdi
-    (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl (by decide +kernel) hpre) fun st2 h ↦ ?_
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl (by decide +kernel) hpre
+    (.inr (len_ok (by decide +kernel) (Nat.le_of_ble_eq_true rfl) hsn))) fun st2 h ↦ ?_
   rcases h with ⟨g2, hB⟩ | h
   · refine At2.walkE hE hp hB (post_in hE he hF hB rfl _) (cuts := []) (jt := jumpTable code) wPostN ⟨trivial, trivial⟩
       ⟨fun st3 ⟨hm3, _, hpc3⟩ ↦ .done _ ?_, trivial⟩
@@ -339,7 +346,7 @@ theorem none_step (hp : Placed code k) (he : Entry E rt S σ0 m0) (hS : Sr + fsz
 /-- **The cursor past the entries.** -/
 theorem exh_step (hp : Placed code k) (he : Entry E rt S σ0 m0) (hS : Sr + fsz ≤ S) (hE : E.Ok) (hfmt : FormatInnerFn E rt Sr)
     (hA : AtP k m0 σ0 S exhC (NameP E rt S σ0 m0) g st) :
-    Eventually E.tr (Done rt S σ0 m0) st := by
+    Eventually E.tr (Done E rt S σ0 m0) st := by
   have hF : fsz ≤ S := by omega
   refine At2.walkE hE hp hA (body_in hE he hF hA rfl rfl (fun _ _ _ h ↦ by cases h) ⟨hA.p.2.1.1.1.1, hA.p.2.1.1.1.2.1⟩) (cuts := []) (jt := jumpTable code) wExh ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hr0 := reg0 hA (F := fsz) rfl
@@ -348,7 +355,7 @@ theorem exh_step (hp : Placed code k) (he : Entry E rt S σ0 m0) (hS : Sr + fsz 
   have hrdx : reg st1.data .rdx = fr m0 32 := (hm.regs .rdx (.ptr 0 32) rfl).trans (hp0 32)
   have hd := rsp_leaf hA rfl hm rfl
   have hk1 := hA.kept.trans (hm.kept_ro hA.wf)
-  obtain ⟨-, -, -, hnw, hro⟩ := hA.p
+  obtain ⟨-, -, -, hnw, hro, hsn⟩ := hA.p
   have wd : ∀ {o : Nat} {v : Sym}, o + 8 ≤ 312 →
       (∀ i < 8, findWrite 0 (o + i) (wExh.S0.mem ++ wExh.S0.known) = some (v, i)) →
       WordAt st1.data.dmem (fr m0 o) 8 (v.eval (exhC.envAt k g st.data)).toNat := fun ho hw ↦
@@ -396,7 +403,8 @@ theorem exh_step (hp : Placed code k) (he : Entry E rt S σ0 m0) (hS : Sr + fsz 
             List.mem_singleton, ofNat_toNat'] at hr
           exact hr ▸ r16)
   refine Eventually.bindR (fmt_call (B := postE) he hS hE hfmt hA rfl rfl rfl hm (o := 224) (by decide) hpc rfl rfl hrdi
-    (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl (by decide +kernel) hpre) fun st2 h ↦ ?_
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl (by decide +kernel) hpre
+    (.inr (len_ok (by decide +kernel) (Nat.le_of_ble_eq_true rfl) hsn))) fun st2 h ↦ ?_
   rcases h with ⟨g2, hB⟩ | h
   · refine At2.walkE hE hp hB (post_in hE he hF hB rfl _) (cuts := []) (jt := jumpTable code) wPostE ⟨trivial, trivial⟩
       ⟨fun st3 ⟨hm3, _, hpc3⟩ ↦ .done _ ?_, trivial⟩
@@ -408,7 +416,7 @@ theorem len_step (hp : Placed code k) (he : Entry E rt S σ0 m0) (hS : Sr + fsz 
     (hA : AtP k m0 σ0 S lenC (NameP E rt S σ0 m0) g st)
     (hne : (lenC.envAt k g st.data).load 3 16 8 ≠ lenS.eval (lenC.envAt k g st.data))
     (hvE : ∀ i < 24, RdLive E σ0 (g 20 + BitVec.ofNat 64 i)) :
-    Eventually E.tr (Done rt S σ0 m0) st := by
+    Eventually E.tr (Done E rt S σ0 m0) st := by
   have hF : fsz ≤ S := by omega
   refine At2.walkE hE hp hA (body_in hE he hF hA (more := [(g 20, 24)]) rfl rfl (fun r b n h ↦ by
     match r, h with
@@ -421,7 +429,7 @@ theorem len_step (hp : Placed code k) (he : Entry E rt S σ0 m0) (hS : Sr + fsz 
     have hrdx : reg st1.data .rdx = fr m0 32 := (hm.regs .rdx (.ptr 0 32) rfl).trans (hp0 32)
     have hd := rsp_leaf hA rfl hm rfl
     have hk1 := hA.kept.trans (hm.kept_ro hA.wf)
-    obtain ⟨-, -, -, hnw, hro⟩ := hA.p
+    obtain ⟨-, -, -, hnw, hro, hsn⟩ := hA.p
     have hp2 : (Sym.ptr 2 32).eval (lenC.envAt k g st.data) = reg m0 .rsi + BitVec.ofNat 64 32 := by
       show (lenC.envAt k g st.data).base 2 + BitVec.ofInt 64 ((32 : Nat) : Int) = _
       rw [show (lenC.envAt k g st.data).base 2 = g 4 from rfl, show g 4 = reg m0 .rsi from hA.fixed.regs .rsi,
@@ -493,7 +501,8 @@ theorem len_step (hp : Placed code k) (he : Entry E rt S σ0 m0) (hS : Sr + fsz 
               List.mem_singleton, ofNat_toNat'] at hr
             exact hr ▸ r28)
     refine Eventually.bindR (fmt_call (B := postL) he hS hE hfmt hA rfl rfl rfl hm (o := 120) (by decide) hpc rfl rfl hrdi
-      (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl (by decide +kernel) hpre) fun st2 h ↦ ?_
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl (by decide +kernel) hpre
+      (.inr (len_ok (by decide +kernel) (Nat.le_of_ble_eq_true rfl) hsn))) fun st2 h ↦ ?_
     rcases h with ⟨g2, hB⟩ | h
     · refine At2.walkE hE hp hB (post_in hE he hF hB rfl _) (cuts := [113]) (jt := jumpTable code) wPostL ⟨trivial, trivial⟩
         ⟨fun st3 ⟨hm3, _, hpc3⟩ ↦ ?_, trivial⟩
@@ -566,7 +575,7 @@ theorem name_leaf (he : Entry E rt S σ0 m0) (hF : fsz ≤ S) {Sy : SState} {st1
   refine ⟨hm.df.trans he.df, rtIn_leaf he.rt hF (fun _ h ↦ h) hA rfl rfl (W := []) (fun _ h ↦ by cases h) hm hw
     hl ⟨⟨⟨he.rt.2.1, he.rt.2.2.1, he.rt.2.2.2.2.1⟩, rfl, rfl⟩, fun _ h ↦ .inl h⟩,
     HoleKept.of_sameOutside (hm.sameOutside_within hA.wf hw) fun p h ↦ mapped_of_not_out
-      (lim_ok he.rt hF hA rfl rfl (W := []) (fun _ h ↦ by cases h) hl h).1, ?_, ?_⟩
+      (lim_ok he.rt hF hA rfl rfl (W := []) (fun _ h ↦ by cases h) hl h).1, ?_, ?_, by rw [e2, l8, hsl64]; omega⟩
   · rw [e1, e2, l0, l8, hsl64]
     exact hqnw
   · rw [e1, e2, l0, l8, hsl64]
@@ -698,7 +707,7 @@ theorem entry_step (hp : Placed code k) {Sr : Nat} (hE : E.Ok) (hfmt : FormatInn
     (hvec : n < len → p ≠ 0 → WordAt m0.dmem (p + BitVec.ofNat 64 (24 * n) + BitVec.ofNat 64 16) 8 v ∧
       NoWrap (p + BitVec.ofNat 64 (24 * n)) 24 ∧ Apart (reg m0 .rdi) 72 (p + BitVec.ofNat 64 (24 * n)) 24 ∧
       (∀ i < 24, RoByte E σ0 S m0 (p + BitVec.ofNat 64 (24 * n) + BitVec.ofNat 64 i)) ∧ v ≠ u32Arg m0 .rdx) :
-    Eventually E.tr (Done rt S σ0 m0) ⟨m0, Host.addrOf k⟩ := by
+    Eventually E.tr (Done E rt S σ0 m0) ⟨m0, Host.addrOf k⟩ := by
   have hF : fsz ≤ S := by omega
   have hA := entry_at (k := k) he hF
   have l16 : (E0 k m0).load 2 16 8 = p := by rw [e0_load (by decide) hp16, ofNat_toNat']
@@ -744,7 +753,7 @@ public theorem popFail_E (hp : Placed code k) {Sr : Nat} (hE : E.Ok) (hfmt : For
   refine Eventually.monoR (entry_step (n := stm.next) (len := e.2) (p := e.1)
     (v := match stm.entries with | some ents => (ents[stm.next]?.map List.length).getD 0 | none => 0)
     hp hE hfmt (Nat.le_refl _) he hstm.entries hstm.len hstm.next fun hlt hnz ↦ ?_) fun _ h ↦
-      h.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3 f hf5⟩) (hE.stop _)
+      h.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3 f hf5⟩) id
   obtain ⟨ents, hents⟩ : ∃ ents, stm.entries = some ents := by
     have := hstm.present
     rw [show (e.1 != 0) = true from bne_iff_ne.mpr hnz] at this
@@ -758,7 +767,7 @@ public theorem popFail_E (hp : Placed code k) {Sr : Nat} (hE : E.Ok) (hfmt : For
 /-- **In the program's own run**, given `format_inner`'s contract. -/
 public theorem popFailHole_spec (hp : Placed code k) {Sr : Nat} (hC : (seqCfg rt).Ok) (hfmt : FormatInnerSpec rt Sr) :
     PopFailHoleOk rt (Sr + 304) := fun σ stm e len rd f hpop m hm ↦
-  Eventually.mono (popFail_E (E := seqCfg rt) hp hC (fun σ ps xs ts m h ↦ hfmt σ ps xs ts m h.1) σ stm e len rd f hpop m
+  Eventually.mono (popFail_E (E := seqCfg rt) hp hC (fun σ ps xs ts m h ↦ hfmt σ ps xs ts m h.1.1) σ stm e len rd f hpop m
     ⟨hm, fun _ _ ↦ trivial, fun _ _ _ ↦ ⟨trivial, trivial⟩, fun _ _ ↦ .inl fun _ ↦ trivial, fun _ _ _ ↦ trivial, fun _ _ _ _ h ↦ h⟩) fun _ h ↦ h
 
 end

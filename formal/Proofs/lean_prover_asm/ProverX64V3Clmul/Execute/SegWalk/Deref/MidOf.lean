@@ -98,10 +98,11 @@ theorem kept_word {l : List (Nat × Nat)} (hl : ∀ q ∈ l, 0 < q.2 ∧ q.1 + q
 
 variable [Host] {s s' : SegMem GPow} {m m' : MachineData}
 
-/-- **The piece's bytes are the run's**, from the handler's entry. -/
+/-- **What the piece takes of the run**, from the handler's entry; `hroom`: the segment's lists have room. -/
 theorem Mid.hin {E : RunCfg} (M : Mid c s m) (H : OpPre c) (hI : HIn E c.toHCtx) {σ1 : RtState} {h1 : SegHdrs} {tb1 : Option GPowHdr}
-    (hs : SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W σ1 h1 s tb1 c.m0 m) : HIn E (RowKit.pctx c σ1 h1 s tb1 m) :=
-  hI.of_segStep H.toPieceCore hs M.ranges
+    (hs : SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W σ1 h1 s tb1 c.m0 m)
+    (hroom : Room E s 1 1) : HIn E (RowKit.pctx c σ1 h1 s tb1 m) :=
+  hI.of_segStep H.toPieceCore hs M.ranges hroom
 
 /-- **The frame's place at a `Mid`**, as numbers. -/
 theorem Mid.nums (M : Mid c s m) : 8 ≤ c.R.toNat ∧ c.R.toNat + 2800 ≤ 2 ^ 64 := by

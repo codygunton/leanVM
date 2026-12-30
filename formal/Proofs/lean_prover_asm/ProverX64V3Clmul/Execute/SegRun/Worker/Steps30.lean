@@ -517,6 +517,7 @@ theorem atW_words_le : ∀ w ∈ atW.words, w.r = 0 → w.off + w.n ≤ frameSiz
 /-- **`walk::<Segment>`'s call** (`atW`, node 30): by its contract, to `postWalk` with the walk's
 end in the frame's objects (`PpW`), or a stop. -/
 theorem atW_step (hp : Placed code k) (he : c.Entry) {ρ : RunCfg} (hρ : On ρ c) (hroom : WorkerRoom c.plan c.s c.p c.bs c.m0)
+    (hlists : SegWalk.AnyStop ρ ∨ ∀ cc, ProverAsm.Model.Segments.WalkRoom c.plan (c.x0 cc))
     (hwalk : SegWalkE ρ c.K c.rt c.S)
     (hgb : ∀ d d' ga g, (∀ p, c.K.reads p → d'.get? p = d.get? p) →
       c.K.gBlocks d' ga g = c.K.gBlocks d ga g)
@@ -620,7 +621,8 @@ theorem atW_step (hp : Placed code k) (he : c.Entry) {ρ : RunCfg} (hρ : On ρ 
         segConsts := fun d q ⟨r, hr, h⟩ ↦ hρ.ro d q ⟨r, List.mem_append_left _ (List.mem_append_right _ hr), h⟩
         jt := fun d q ⟨r, hr, h⟩ ↦ hρ.ro d q ⟨r, List.mem_append_right _ hr, h⟩
         prog := by rw [hrsi]; exact hρ.prog
-        sites := fun prog hw ↦ sites_in he hρ hhi hmid1 (hrsi ▸ hw)
+        sites := fun prog hw ↦ (sites_in he hρ hhi hmid1 (hrsi ▸ hw)).1
+        short := fun prog hw ↦ (sites_in he hρ hhi hmid1 (hrsi ▸ hw)).2
         frozen := by rw [x0_g, hgb _ _ _ _ fun p hp ↦ hmid1.same_ro hhi (reads_safe he hp)]; exact hρ.frozen }
   have hmodel : WalkModel c.plan (c.p.stop (c.kb cc)) (c.x0 cc) := by
     have hsz : (c.x0 cc).2.1.streams.size = min c.s.2.1.streams.size (min c.p.at2.cursors.length c.p.dcur.length) := by
@@ -661,7 +663,7 @@ theorem atW_step (hp : Placed code k) (he : c.Entry) {ρ : RunCfg} (hρ : On ρ 
     refine ⟨_, hq, c.fr.base, frameSize + 8, h0, ?_, ?_⟩ <;>
       simp only <;> rw [fw_toNat he ho] <;> omega
   refine (At2.callSR (B := postWalk) (P' := PpW c) (H' := heap c 31) hA hm hpc'
-    hspec ⟨hpre, hin, hmodel⟩ rfl (σ := []) (res := []) (resM := walkRes) (p := 16) (lim := lim0)
+    hspec ⟨hpre, hin, hmodel, hlists.imp_right fun h ↦ h cc⟩ rfl (σ := []) (res := []) (resM := walkRes) (p := 16) (lim := lim0)
     (clim := walkLim) (cp := []) (Rc := Rc) hok fun st2 hpost ↦ ?_).monoR fun st2 h ↦
       h.elim (fun h ↦ .inr ⟨31, _, h, μ_lt (by decide) (by decide) (by decide) (by decide)
         (by decide) (gW_low _ _ (by decide))⟩) fun h ↦ .inl (.inr h)

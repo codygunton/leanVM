@@ -131,6 +131,21 @@ theorem copy_le {E : Env} {x : Sym} {n : Nat} (h : x.eval E = BitVec.ofNat 64 n)
   rw [u, q] at hc
   exact absurd hc (by decide)
 
+omit [GPowTable T] [SharedGPowTable T] in
+/-- The streams' copy's size check passes for `n ≤ ⌊(2 ^ 63 - 1) / 40⌋` streams, so the code makes no capacity overflow. -/
+theorem copy_fits {E : Env} {x : Sym} {n : Nat} (h : x.eval E = BitVec.ofNat 64 n) (hn : n ≤ 230584300921369395)
+    (hc : (SBool.and (SBool.not (SBool.cmp .ult .W64 x (.lit 230584300921369395)))
+      (SBool.not (SBool.cmp .eq .W64 x (.lit 230584300921369395)))).eval E = true) : False := by
+  simp only [SBool.eval, CmpOp.apply, Sym.eval, low_W64, h] at hc
+  have e : (BitVec.ofNat 64 n).toNat = n := by rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
+  rcases Nat.lt_or_eq_of_le hn with hlt | rfl
+  · have u : (BitVec.ofNat 64 n).ult 230584300921369395#64 = true := by
+      simp only [BitVec.ult, e, decide_eq_true_iff]
+      exact hlt
+    rw [u] at hc
+    exact absurd hc (by simp)
+  · exact absurd hc (by decide)
+
 /-- **`par_lo`**, as the leaf whose test of its tag is `b` reads it. -/
 theorem plo_val (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Region}
     {xb : List Region} {F : Nat → Cell} {d : MachineData} (h : Mid c cc σ' bl xb F d)
@@ -222,7 +237,7 @@ theorem postOwn_step (hp : Placed code k) (he : c.Entry) {ρ : RunCfg} (hρ : On
   obtain ⟨hpg, hsp, -⟩ := hR'
   have hbg : BaseG c g := base_of rfl rfl he hA
   obtain ⟨hokM0, hokM1, hokN0, hokN1, -⟩ := ok_streams
-  obtain ⟨rsp2, rsp5, rdi2, rdi5, r0, r3, -⟩ := ok_streams_regs
+  obtain ⟨rsp2, rsp5, rdi2, rdi5, -⟩ := ok_streams_regs
   set E := postOwn.envAt k g st.data with hE
   have h0 := region0 (B := postOwn) rfl hA
   have hrs : postOwn.rs.take 16 = segRs := rfl
@@ -236,6 +251,7 @@ theorem postOwn_step (hp : Placed code k) (he : c.Entry) {ρ : RunCfg} (hρ : On
   have hsz : c.s.2.1.streams.size < 2 ^ 64 := wordAt_lt8 he.streams.2.2.1
   have hn64 : c.nn < 2 ^ 64 := Nat.lt_trans hpg.nlt (by decide)
   have hns : nsS.eval E = BitVec.ofNat 64 c.ns := ns_eval hpg.n l13 hsz hn64
+  have hfit : c.ns ≤ 230584300921369395 := Nat.le_trans (Nat.min_le_left _ _) (by have := hρ.copy; omega)
   have hns64 : c.ns < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.min_le_left _ _) hsz
   have hk : ∀ {d : MachineData} {S : SState}, Match E S d → Kept st.data.dmem d.dmem :=
     fun hm ↦ hm.kept_ro hA.wf
@@ -420,16 +436,14 @@ theorem postOwn_step (hp : Placed code k) (he : c.Entry) {ρ : RunCfg} (hρ : On
   have nzE := fun {b : Bool} (h : (SBool.cmp .eq .W64 (.bin .and .W64 nsS nsS) (.lit 0)).eval E = b) ↦
     (nz_eval (E := E) hns hns64).symm.trans h
   refine At2.walkE hρ.ok hp hA (hρ.cut16 he hA rfl rfl (by decide) hg hhi) wPostOwn ⟨trivial, trivial, rfl, trivial, trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_,
-      fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
-  · exact (stop_leaf he hρ hp (B := postOwn) rfl hA hm r0 (by decide) hpc).monoR fun _ h ↦ .inl (.inr h)
+    ⟨fun st' ⟨_, hc, _⟩ ↦ (copy_fits hns hfit hc.1).elim, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_,
+      fun st' ⟨_, hc, _⟩ ↦ (copy_fits hns hfit hc.1).elim, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · exact .done _ (.inr ⟨28, _, toCnt ploNone wPostOwn.S1 st' (plo_val he hmid hhi rfl h12 hc.2.2.1)
       rfl hm hpc hokN0 (of_decide_eq_true (nzE hc.1)), μ28 _ (gOf_keep rfl E 26 (by decide))⟩)
   · exact (toMal ploNone wPostOwn.S2 st1 (plo_val he hmid hhi rfl h12 hc.2.2.1) rfl hm hpc hokM0
       rsp2 rdi2 (of_decide_eq_false (nzE hc.1)) (copy_le hns hns64 hc.2.1)).monoR fun st2 h ↦
         .inr ⟨26, _, h, μ_lt (by decide) (by decide) (by decide) (by decide) (by decide)
           (gC_keep rfl rfl E st2.data 26 (by decide))⟩
-  · exact (stop_leaf he hρ hp (B := postOwn) rfl hA hm r3 (by decide) hpc).monoR fun _ h ↦ .inl (.inr h)
   · exact .done _ (.inr ⟨28, _, toCnt ploSome wPostOwn.S4 st' (plo_val he hmid hhi rfl h12 hc.2.2.1)
       rfl hm hpc hokN1 (of_decide_eq_true (nzE hc.1)), μ28 _ (gOf_keep rfl E 26 (by decide))⟩)
   · exact (toMal ploSome wPostOwn.S5 st1 (plo_val he hmid hhi rfl h12 hc.2.2.1) rfl hm hpc hokM1

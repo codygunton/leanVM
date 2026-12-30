@@ -211,9 +211,9 @@ theorem rowPre_of {ks : Nat × Nat} (H : PPre X) (ht : X.t = X.ac) (hnb : X.s.se
 theorem put_spec (hR : ρ.Ok) (hF : ρ.Full) {c : OpCtx} (hI : HIn ρ c.toHCtx) (hp : Placed code k) {isXor : Bool} (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadE ρ c.rt c.S) : PutSpec ρ k c isXor := by
-  intro ac ks s v m Hop hsr hpre
+  intro ac ks s v m Hop hsr hroom hpre
   obtain ⟨σ1, h1, tb1, H⟩ := exists_ppre (t := ac) (v := v) hpre.toMid
-  exact (put_run (X := ⟨c, isXor, ac, ac, s, v, m, σ1, h1, tb1⟩) hR hF (hI.of_segStep Hop.toPieceCore H.step hsr) hp hO hG hSp H rfl hpre.val
+  exact (put_run (X := ⟨c, isXor, ac, ac, s, v, m, σ1, h1, tb1⟩) hR hF (hI.of_segStep Hop.toPieceCore H.step hsr hroom) hp hO hG hSp H rfl hpre.val
     hpre.rsi).monoR fun _ h ↦ h.imp (fun ⟨_, hA⟩ ↦ ⟨hA.pc, rowPre_of H rfl hpre.nbump hpre.fit hpre.cnts hA⟩) id
 
 end

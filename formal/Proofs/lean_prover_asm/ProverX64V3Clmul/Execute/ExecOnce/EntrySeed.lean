@@ -200,7 +200,8 @@ variable [Host] {c : Call} {p : ProverAsm.Model.Shim.Program} {pb : List Region}
 theorem entrySeg_seed {wb : List Region} {hk : VecHdr} (hP : ProgramLaws shimRepr) (he : Entry c) (hlv : EntryLive c) (hro : EntryRo c) (hlo : LoopRo c)
     (hI : SegRunImage c.m0.dmem) (hq : EntryReadsOf c wb (hk.block lanesBytes)) (hprog : shimRepr.programAt c.m0.dmem c.prog p pb)
     (h1 : WitSrc wb c.m0.dmem p.decoded.witness (witWe c)) (h2 : WitOf c p.decoded.witness (witWe c))
-    (hbl : ∀ b ∈ hk.block lanesBytes, b ∈ c.σ.live) (hf : hk.ptr ≠ 0 ∧ hk.ptr.toNat % 8 = 0) (hvec : VecHdrAt c.m0.dmem c.vec hk 0) :
+    (hbl : ∀ b ∈ hk.block lanesBytes, b ∈ c.σ.live) (hf : hk.ptr ≠ 0 ∧ hk.ptr.toNat % 8 = 0) (hvec : VecHdrAt c.m0.dmem c.vec hk 0)
+    (hsh : ∀ n ∈ (planNew (p.decoded.compiled p.decoded.hints) p.decoded.witness).2.toList, n.utf8ByteSize < 2 ^ 32) :
     ∃ ctrl N ops, HintMapAt (ProgIn c) c.m0.dmem c.prog p.decoded.hints ctrl N ∧
       EntrySeg c (p.decoded.compiled p.decoded.hints) p.decoded.witness wb hk (PlanJob.hintPtr c ctrl N) ops := by
   obtain rfl : pb = programBlocks c.m0.dmem c.prog := hprog.2.2
@@ -222,7 +223,8 @@ theorem entrySeg_seed {wb : List Region} {hk : VecHdr} (hP : ProgramLaws shimRep
     witOf := h2
     witSrc := h1
     hints := hintsAt_of hM
-    prog := hops }⟩
+    prog := hops
+    names := hsh }⟩
 
 end
 

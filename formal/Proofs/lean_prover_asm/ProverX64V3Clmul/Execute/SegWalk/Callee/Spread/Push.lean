@@ -83,11 +83,11 @@ theorem stackPre (P : c.Pre) (I : SInv c x (th.block 4 ++ mh.block 4) m) (hr : r
   · exact P.call.rt.2.2.2.2.2 l hl i hi (scratchRet_of_scratch' (P.frame_scratch (hdr_frame P hq)))
 
 /-- **What `grow_one` on the stack takes.** -/
-theorem stackIn (P : c.Pre) (I : SInv c x (th.block 4 ++ mh.block 4) m) (hr : rspOf m = c.F) (hdi : reg m .rdi = c.F + 40#64) :
-    GrowIn c.E x.σ c.S 4 th m := by
+theorem stackIn (P : c.Pre) (I : SInv c x (th.block 4 ++ mh.block 4) m) (hr : rspOf m = c.F) (hdi : reg m .rdi = c.F + 40#64)
+    (hfit : AnyStop c.E ∨ ProverX64V3Clmul.Runtime.GrowFits 4 th) : GrowIn c.E x.σ c.S 4 th m := by
   have hfr : ∀ {q}, InRange (reg m .rdi) 16 q → scratchRet c.m0 c.T q := fun hq ↦
     scratchRet_of_scratch' (P.frame_scratch (hdr_frame P (by rwa [hdi] at hq)))
-  refine ⟨(I.segIn P hr).stk, fun d q hq ↦ P.stkE (hfr hq) d, thaw_of P.acc.seg.frozen I.held.table fun q hq hw ↦ ?_⟩
+  refine ⟨(I.segIn P hr).stk, fun d q hq ↦ P.stkE (hfr hq) d, thaw_of P.acc.seg.frozen I.held.table fun q hq hw ↦ ?_, hfit⟩
   have hf : Foot c.sa x.h x.s c.pg c.pgt c.ga c.n c.gh x.tb q := hq.elim (fun ht ↦ .inr (.inl ht))
     fun ⟨b, hb, hq⟩ ↦ .inl ⟨b, mem_segRegions_iff.2 (.inl (.inr (I.g ▸ hb))), hq⟩
   obtain ⟨h1, h2, h3⟩ := (I.onTop P).foot hf
@@ -238,6 +238,7 @@ theorem push_step (P : c.Pre) (hE : c.E.Ok) (hp : Placed code k) {x : St} {th mh
 
 /-- **After a store** (`222`): a cell that was linked pushed. -/
 theorem link_step (P : c.Pre) (hE : c.E.Ok) (hp : Placed code k) (hG : GrowOneE c.E u32GrowOneLabel 4 4 c.rt c.S)
+    (hfit : ∀ {hd : VecHdr}, todo.length = hd.cap.toNat → AnyStop c.E ∨ ProverX64V3Clmul.Runtime.GrowFits 4 hd)
     {z : CellState} {st : MachineState} (h : AtLink c k s todo rest p z st) :
     Eventually c.E.tr (fun st' ↦
       AtNext c k s (if decide (z = .linked) then p :: todo else todo) rest st' ∨ c.E.Stp st') st := by
@@ -304,7 +305,7 @@ theorem link_step (P : c.Pre) (hE : c.E.Ok) (hp : Placed code k) (hG : GrowOneE 
   have hs1 : StackAt c th todo st1.data.dmem := E.stack.keep
     (fun o n ho h ↦ k1 o n (by omega) (by unfold frameBytes; omega) h) fun q ⟨b, hb, hq⟩ ↦
       E.inv.leafF_blk P hwf h0 rfl O rfl ⟨b, List.mem_append_left _ hb, hq⟩
-  refine call_in (env := env) hpc1 (hG x.σ th) ⟨stackPre P I1 hrsp1 hs1 hrdi1, stackIn P I1 hrsp1 hrdi1⟩
+  refine call_in (env := env) hpc1 (hG x.σ th) ⟨stackPre P I1 hrsp1 hs1 hrdi1, stackIn P I1 hrsp1 hrdi1 (hfit hfull)⟩
     (fun st2 hpc2 hrsp2 hpost ↦ ?_) fun st' h' ↦ .done _ (.inr h')
   obtain ⟨σ', th', I2, hsv, hs2, hlt2, hfr, hmh⟩ := I1.grown P hrsp1 hs1 hrdi1 hfull hpost
   have k2 : ∀ o n, 8 ≤ o → o + 8 ≤ frameBytes → (o + 8 ≤ 40 ∨ 56 ≤ o) → fw c st.data.dmem o n →

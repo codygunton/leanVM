@@ -42,7 +42,7 @@ variable [Kraken.Labels] {c : Call} {x : PCx} {H : StrHdr} {ss : List StrE} {ps 
   {pg : Nat → BitVec 64} {d0 d : MachineData} {σ' : RtState} {bl : List Region} {R : BitVec 64 → Prop} {K : HeldLaws}
   {hk : VecHdr}
 
-/-- **The walk's objects at the call.** `hbl`: the streams' buffer is a block of the function's; `hR`: the kit's shared
+/-- **The walk's objects at the call.** `hbl`: the streams' buffer is a block of the function's; `hsh`: their names are short; `hR`: the kit's shared
 reads have the program's bytes; `hE`: each stream's entries lie in them; `hv`: the caller's `Vec<Lanes>` is empty; `hK`:
 what the kit says of no row and no lane; `hpt`, `hvf`: the page table's, the counts' and the lanes' buffers are aligned and
 not null. -/
@@ -53,7 +53,7 @@ theorem objs_call (hro : LoopRo c) (hd : SegIn c d0 d)
     (hpt : pt.ptr ≠ 0 ∧ pt.ptr.toNat % 8 = 0) (hvf : WalkMem.VecsForm ⟨BitVec.ofNat 64 nc, g 168⟩ hk)
     (h30 : g 30 = BitVec.ofNat 64 mf) (h31 : g 31 = BitVec.ofNat 64 nc) (hmf : mf < 2 ^ 32)
     (hnc : 4 * (nc + 2) < 2 ^ 64) (hu : max (nc + 2) mf < ProverAsm.Model.Hints.maxIndex)
-    (hR : ∀ p, ProgIn c p → R p)
+    (hsh : ∀ n ∈ (modelAt x x.T).1, n.utf8ByteSize < 2 ^ 32) (hR : ∀ p, ProgIn c p → R p)
     (hE : ∀ i (hi : i < (modelAt x x.T).2.1.length),
       (fixedKit R K).Entries d.dmem (entAt d.dmem H.s.ptr i) (modelAt x x.T).2.1[i])
     (hv : VecHdrAt d.dmem c.vec hk 0)
@@ -70,10 +70,13 @@ theorem objs_call (hro : LoopRo c) (hd : SegIn c d0 d)
     rw [addr_add]
     exact ProverX64V3Clmul.Hints.inRange_off0 (by show _ < 40 * H.s.cap.toNat; omega)
   have hrun := runAt_start hC.run hG hO.sLe hO.lt32 hw hP hstr hm h30 hmf h31 (by omega) hz
+  obtain ⟨_, _, e⟩ := hP.mod
+  have hsh' : ∀ i (hi : i < ss.length), ss[i].1.utf8ByteSize < 2 ^ 32 := fun i hi ↦
+    hsh _ (by rw [← e]; exact List.mem_map_of_mem (List.getElem_mem hi))
   rw [hd.rdx, hd.rcx, hd.r8]
   exact objs_start hC.s (Nat.le_max_right _ _) hu hcap hpt hvf
     (fun i hi ↦ (hsrc.grp i (by rwa [List.length_replicate] at hi)).trans (hro.grpB i hi)) hro.grpAl hrun hC.run hC.rows
-    (streamsAt hw hP hstr hm).1 hstr hR (by omega) hE hv hK
+    (streamsAt hw hP hstr hm).1 hstr hsh' hR (by omega) hE hv hK
 
 #guard_axioms objs_call
 

@@ -52,7 +52,8 @@ section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m : MachineData}
 
 theorem formatInnerPre_of_site (h : SiteFormatPre rt S σ m) :
-    ∃ args ts, FormatInnerPre rt S σ linePieces args ts m ∧ ∀ r ∈ fmtRegs linePieces args m, SiteReg m r := by
+    ∃ args ts, FormatInnerPre rt S σ linePieces args ts m ∧ (∀ r ∈ fmtRegs linePieces args m, SiteReg m r) ∧
+      ((∀ ps sl : Nat, WordAt m.dmem (reg m .rdx) 8 ps → WordAt m.dmem (BitVec.ofNat 64 ps + 8#64) 8 sl → sl < 2 ^ 59) → SegWalk.FmtShort linePieces ts) := by
   unfold SiteFormatPre at h
   dsimp only at h
   obtain ⟨ps, pn, q, sl, hrt, hdf, -, hev, hsi, heb, w0, w8, w16, w24, hq, hsl, -,
@@ -69,12 +70,18 @@ theorem formatInnerPre_of_site (h : SiteFormatPre rt S σ m) :
   obtain ⟨t1, h1⟩ := FmtArg.exists_textAt_u32 (hr (BitVec.ofNat 64 pn, 4) (by simp)).1
   refine ⟨[.str ps q sl, .u32 pn], [t0, t1], ⟨hrt, hdf, hev, linePieces_ok, by rw [fmtTemplate_line]; decide, rfl, ht,
     ⟨w0, ⟨_, List.mem_cons_self, w8⟩, ⟨hq, hsl, hl0, hb0⟩, w16, ⟨_, List.mem_cons_self, w24'⟩, h1, trivial⟩,
-    heb.fmtConsts, ⟨o1, o2, fun p hp ↦ o3 p ⟨_, List.mem_singleton_self _, hp⟩, o4, o5⟩, ?_⟩, fun r h ↦ ?_⟩
+    heb.fmtConsts, ⟨o1, o2, fun p hp ↦ o3 p ⟨_, List.mem_singleton_self _, hp⟩, o4, o5⟩, ?_⟩, fun r h ↦ ?_, fun hs ↦
+    SegWalk.FmtShort.of_args (d := m.dmem) (a := reg m .rdx) (xs := [.str ps q sl, .u32 pn])
+      ⟨w0, ⟨_, List.mem_cons_self, w8⟩, ⟨hq, hsl, hl0, hb0⟩, w16, ⟨_, List.mem_cons_self, w24'⟩, h1, trivial⟩ ?_⟩
   · rw [fmtTemplate_line]
     exact fun r hm ↦ hr r hm
   · unfold fmtRegs at h
     rw [fmtTemplate_line] at h
     exact ⟨ps, pn, q, sl, w0, w16, hq, hsl, h⟩
+  · have hlt := hs ps sl w0 hsl
+    have e : (fmtTemplate linePieces).length = 13 := by rw [fmtTemplate_line]; rfl
+    simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, FmtArg.maxLen, e]
+    omega
 
 theorem formatInnerPre_of_twice (h : TwiceFormatPre rt S σ m) :
     ∃ args ts, FormatInnerPre rt S σ twicePieces args ts m := by

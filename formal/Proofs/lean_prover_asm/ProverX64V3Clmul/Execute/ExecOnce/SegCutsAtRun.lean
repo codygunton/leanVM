@@ -58,6 +58,8 @@ structure RunCall [Host] (rt : Runtime) (tb : BitVec 64) (off S ks : Nat) (x : I
   prog : c.prog = x.prog
   seed : c.x0 = seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1
   emits : c.es0 = []
+  /-- What the callees share is that of `execute_once`'s call, with its paths and its rows. -/
+  kit : ∃ R, c.K = fixedKit R rowsHeld
   pre : SegRun.Top.Leave.StartPre c
   layout : SegRun.Top.Layout c
   /-- The callees' contracts at this call, for a claim's stack `Sc`: what each pass takes (`cuts_of_ready`, `segRun_libs`). -/
@@ -235,7 +237,7 @@ theorem call_cuts {Stop : MachineState → Prop} {Sl Sw Sc k ks ke T : Nat} {G Z
     (workerPlaced_of_codes hcode hx hal') h1 h2 h3 ⟨W, rfl⟩
   obtain ⟨d, pc⟩ := st
   obtain rfl : pc = Host.addrOf ks := hpc
-  refine ⟨e0.withW W, ⟨rfl, rfl, rfl, ht, rfl, rfl, rfl, rfl, hst, B.layout, ⟨Sc, L, F⟩, hr⟩, rfl, segRun_cuts j1 j2 L F hst hR.1 hS' hpool loopBy_seed (.start hv hsp) fun e he ↦ ?_⟩
+  refine ⟨e0.withW W, ⟨rfl, rfl, rfl, ht, rfl, rfl, rfl, rfl, ⟨_, rfl⟩, hst, B.layout, ⟨Sc, L, F⟩, hr⟩, rfl, segRun_cuts j1 j2 L F hst hR.1 hS' hpool loopBy_seed (.start hv hsp) fun e he ↦ ?_⟩
   rw [show (e0.withW W).x0 = _ from seedState_start hser.start] at he
   exact run_no_error hv hsp hser he
 

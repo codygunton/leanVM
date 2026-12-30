@@ -51,7 +51,7 @@ theorem opre (H : HandlerPre c) (hl2 : HintLocals2 c.m0.dmem c.R c.prog c.pc)
 
 /-- **`BitDecomposeExp`'s contract**, its code placed at `k`: from its entry (directive 1039),
 `PutEach.HSpec` of `bitDecomposeExpM`. -/
-theorem spec (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S) (hO : OverE ρ c.rt c.S)
+theorem spec (hp : On ρ k c) (hroom : Room ρ c.s 3 1) (hE : ExecErrorNewE ρ c.rt c.S) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S)
     (hSp : SpreadE ρ c.rt c.S) (hHB : HeapBaseE ρ c.rt c.S) (hcs : CacheSound c.s) (hD : BoundedDlogE ρ c.rt c.S) (H : HandlerPre c) (hl2 : HintLocals2 c.m0.dmem c.R c.prog c.pc)
@@ -62,7 +62,7 @@ theorem spec (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S) (hO : OverE ρ c.
   rcases h with ⟨hge, hpc, hEo, hR⟩ | ⟨ht, g, hA⟩ | hst
   · exact .done _ (.inr (.inl ⟨9593, by decide, hpc, _, _, c.s, bde_cell_err hge, rfl, hEo,
       fun _ ↦ hR⟩))
-  · have T : TCtx ρ k c value bits nbits := ⟨hp, hE, hO, hG, hSp, hHB, hcs, hD, HO, ht, hnb⟩
+  · have T : TCtx ρ k c value bits nbits := ⟨hp, hE, hO, hG, hSp, hHB, hcs, hD, HO, ht, hnb, hroom⟩
     exact (obs_done hp hO hG (lpre HO ht) hA).bindR fun st' h' ↦
       h'.elim (fun ⟨_, hB⟩ ↦ obs_run T hB) fun h ↦ .done _ (.inr (.inr h))
   · exact .done _ (.inr (.inr hst))
