@@ -250,7 +250,7 @@ theorem prove_call_allocOnly_or {E' : MachineState → Prop}
     · exact .inr ⟨st, hm, h⟩
   · -- it halts
     obtain ⟨Rp, hparts⟩ := hrep ex hx
-    refine (prove_run_causes_or (E' := E') (C₀ := noRun (Block := Block)) (md := .alloc) hasAlloc_alloc hfit (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) .wide hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hx Rp hparts).mono fun st ⟨l, hs, h⟩ ↦ ⟨l, hs, ?_⟩
+    refine (prove_run_causes_or (E' := E') (C₀ := noRun (Block := Block)) (md := .alloc) hasAlloc_alloc hfit (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ ↦ .wide) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hx Rp hparts).mono fun st ⟨l, hs, h⟩ ↦ ⟨l, hs, ?_⟩
     rcases h with h | ⟨q, hq, h⟩
     swap
     · exact .inr ⟨q, List.mem_cons_of_mem _ hq, h⟩
