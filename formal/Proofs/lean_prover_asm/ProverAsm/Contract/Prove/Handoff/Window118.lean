@@ -260,7 +260,7 @@ theorem prove_execution_retained (K : RunCode cd) (L : BuildRunLink) (E : Layout
   | build d m1 σ' a runs at_ entry cut =>
     exact .build d m1 σ' a runs at_ entry ⟨cut.2.1, cut.1, cut.2.2 (he'.ready118 A.shared.image A.shared.writes at_ cut.1.image)⟩
   | front err => exact .front err
-  | layout d h69 stop => exact .layout d h69 stop
+  | layout d runs h69 stop => exact .layout d runs h69 stop
 
 end
 

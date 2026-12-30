@@ -177,14 +177,13 @@ theorem mu_load (h : LayoutOfFragPre rt S σ0 proveLayoutOfLoc m0) {g : Nat → 
   exact ProverAsm.Commit.X64.Absorb.wordAt_of_usizeAt hmu (by decide) (by simpa using hmu.1)
 
 /-- **From `layout_of`'s return to the fragment's exits**: the `Ok` exit (118) with `LayoutOfFragOk`, or the
-`Err` exit (112) with `LayoutOfFragErr`. -/
+`Err` exit (112) with `LayoutOfFragErr`. No stop is on the way. -/
 theorem cL_exit (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 proveLayoutOfLoc m0)
     (hS8 : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutL S σ0 m0) (fun _ _ => False) cL (PL rt S σ0 m0) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
       (st'.pc = Host.addrOf (k + 118) ∧ LayoutOfFragOk rt S σ0 proveLayoutOfLoc m0 st'.data) ∨
-      (st'.pc = Host.addrOf (k + 112) ∧ LayoutOfFragErr rt S σ0 proveLayoutOfLoc m0 st'.data) ∨
-      AtStop st') st := by
+      (st'.pc = Host.addrOf (k + 112) ∧ LayoutOfFragErr rt S σ0 proveLayoutOfLoc m0 st'.data)) st := by
   obtain ⟨hpow, hmow, h21, h23, h18, h19, h20, -⟩ := hA.p
   have hF := h.2.2.1
   have h8 := hF.low
@@ -218,7 +217,7 @@ theorem cL_exit (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 proveLayoutOf
       rw [hb3]
       exact BitVec.add_zero _
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wL ⟨trivial, trivial, trivial⟩
-    ⟨fun st' hl => .done _ (.inl ?_), fun st' hl => .done _ (.inr (.inl ?_)), trivial⟩
+    ⟨fun st' hl => .done _ (.inl ?_), fun st' hl => .done _ (.inr ?_), trivial⟩
   · -- `mu < 31`: the `Ok` exit
     obtain ⟨hm, ⟨hc, -⟩, hpc⟩ := hl
     obtain ⟨hbx, hbp, h12, h13, h14, -⟩ := hregs _ st' List.mem_cons_self hm

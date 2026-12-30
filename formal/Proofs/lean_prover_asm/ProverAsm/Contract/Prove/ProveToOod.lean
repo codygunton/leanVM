@@ -177,7 +177,7 @@ inductive ProveOodEnd [Host] {Block : Type} (C : Callees (EntryTypes RunTrace Bl
         st)
   | stop {σ program bl m σ1 e ks ebl kbl mx cold T pool wp sc}
       (at_ : AtProveExecution C b tb cell off Hm x σ program bl m σ1 e ks ebl kbl mx cold T pool wp sc)
-      (stop : ProveStop b.rt (b.rt.budget + 8) tb off cd (BuiltAt cold b.rt (execStack b + 8) σ1 T pool wp
+      (stop : ProveStop b.rt (execStack b) (b.rt.budget + 8) tb off cd (BuiltAt cold b.rt (execStack b + 8) σ1 T pool wp
         cell tb off sc e program ks
         (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
         (publicInputDigest x.input) mx) mx st)

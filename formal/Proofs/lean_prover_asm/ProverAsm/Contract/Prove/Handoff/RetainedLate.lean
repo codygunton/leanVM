@@ -54,9 +54,9 @@ def LateCut [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 → 
 /-- **The cuts of the build's run with `LateFacts`** at its end and after the drop (`LateCut`). -/
 def LateCuts [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
     (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) (cut : MachineState) : Prop :=
-  BuildStop k m cut ∨ (cut.pc = Host.addrOf (k + 1856) ∧
-    Eventually (step1 Host.exe) (fun joined ↦ BuildStop k m joined ∨ (joined.pc = Host.addrOf (k + 2009) ∧
-      Eventually (step1 Host.exe) (fun stop ↦ BuildStop k m stop ∨
+  BuildStop rt k tb tlsOff m cut ∨ (cut.pc = Host.addrOf (k + 1856) ∧
+    Eventually (step1 Host.exe) (fun joined ↦ BuildStop rt k tb tlsOff m joined ∨ (joined.pc = Host.addrOf (k + 2009) ∧
+      Eventually (step1 Host.exe) (fun stop ↦ BuildStop rt k tb tlsOff m stop ∨
         (stop.pc = Host.addrOf (k + 2656) ∧ LateCut rt S k σ M tb tlsOff x pi hold a m cut.data stop)) joined)) cut)
 
 /-- **`RetainedFrom` with `LateCuts`**, for the same memory `M` of the ready state at the build's start `m`. -/
@@ -120,7 +120,7 @@ theorem prove_execution_late (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs
     obtain ⟨-, R, M, hM, hx⟩ := cut
     exact .build d m1 σ' a runs at_ entry ⟨R, M, hM, hx, hx.late entry R (Nat.le_add_left _ _)⟩
   | front err => exact .front err
-  | layout d h69 stop => exact .layout d h69 stop
+  | layout d runs h69 stop => exact .layout d runs h69 stop
 
 end
 

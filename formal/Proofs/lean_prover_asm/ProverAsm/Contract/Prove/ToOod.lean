@@ -3,6 +3,7 @@ module
 public import ProverAsm.Contract.Prove.SharedBase
 public import ProverAsm.Contract.Prove.EndLink
 public import ProverAsm.Contract.Prove.RunPlaced
+public import ProverAsm.Contract.Prove.RunSizesOf
 public import ProverAsm.Contract.Prove.WarmRestart
 import ProverAsm.Heavy
 
@@ -40,13 +41,15 @@ open LeanVM LeanVM.Prover LeanVM.Parameters LeanVM.Semantics LeanVM.Extraction
 
 /-- **The stops of the run from the entry `mx`** (the state `s`), by their stage. `B` says what a state at 2656 has.
 
-- `layout`: a stop in the call of `layout_of`, after 69. Its contract says no more of it.
+- `layout`: a stop inside the call of `layout_of` that this run makes from its state `d` at 69 (`LayoutStopIn`), with `S`
+bytes of stack for it. Its contract says no more of it.
 - `build`: from 118 to 2656, only a failed `Vec` allocation, or a stop inside the pool's setup that this run calls.
 - `commit`: a stop after the build, from a state at 2656 with `B`. The contracts of the commitment and of `ood_sample`
 say no more of it. -/
-inductive ProveStop [Host] (rt : Runtime) (Si : Nat) (tb : BitVec 64) (off k : Nat) (B : MachineData → Prop)
+inductive ProveStop [Host] (rt : Runtime) (S Si : Nat) (tb : BitVec 64) (off k : Nat) (B : MachineData → Prop)
     (mx : MachineData) (st : MachineState) : Prop
-  | layout (d : MachineData) (h69 : At69 mx d) (stop : AtStop st)
+  | layout (d : MachineData) (runs : Runs Host.exe ⟨mx, Host.addrOf k⟩ ⟨d, Host.addrOf (k + 69)⟩) (h69 : At69 mx d)
+      (stop : LayoutStopIn rt S k d st)
   | build (m1 : MachineData) (runs : Runs Host.exe ⟨mx, Host.addrOf k⟩ ⟨m1, Host.addrOf (k + 118)⟩)
       (stop : ColdEndStop (holeRt rt m1.dmem) Si tb off ⟨m1, Host.addrOf (k + 118)⟩ st)
   | commit (m2 : MachineData) (built : B m2) (stop : AtStop st)
@@ -193,11 +196,12 @@ theorem prove_execution_to_build {Sf Sl Sr Sd S2 Sm Si : Nat} (K : RunCode k)
         (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
         (publicInputDigest x.input) mx st.data) ∨
       FrontErr Hw C rt S k σ x program e ks ebl kbl ρ mx st ∨
-      ProveStop rt Si tb off k (fun _ ↦ False) mx st) ⟨mx, Host.addrOf k⟩ := by
+      ProveStop rt S Si tb off k (fun _ ↦ False) mx st) ⟨mx, Host.addrOf k⟩ := by
   obtain ⟨_, hp2⟩ := K.dropTrace
   have hla : LiveApart σ mx.dmem := h.1.1.1.2.2.1
   refine (untie (G := fun _ ↦ False) (.refl _) ((front_run (C := C) W hT hla K.main hp2 hdk hSf hfree
-    (headRepr_run Block) hlo h hL hM).mono fun _ hs ↦ .inr hs)).bind fun st ⟨hs, hr⟩ ↦ ?_
+    (headRepr_run Block) hlo h hL hM fun _ hA ↦ powLens_of hrun h.1 hL hA).mono fun _ hs ↦ .inr hs)).bind
+    fun st ⟨hs, hr⟩ ↦ ?_
   rcases hs with hs | ⟨hpc, d, σ1, h1⟩ | hs | hs
   · exact hs.elim
   · obtain ⟨m1, pc⟩ := st
@@ -205,7 +209,7 @@ theorem prove_execution_to_build {Sf Sl Sr Sd S2 Sm Si : Nat} (K : RunCode k)
     exact (h1.to_built K W hP0 hpl hG hT hb hbl hpath B hc hw h hstk hL hM hC hrun hspan).mono fun _ hx ↦
       hx.imp_right fun hx ↦ .inr (.build m1 hr hx)
   · exact .done _ (.inr (.inl hs))
-  · exact .done _ (.inr (.inr (let ⟨⟨d, h⟩, hs⟩ := hs; .layout d h hs)))
+  · exact .done _ (.inr (.inr (let ⟨d, hd, h, hs⟩ := hs; .layout d hd h hs)))
 
 /-- **`prove_execution` from its entry to the end of `ood_sample` (3748)**, for each pool state at the entry: the
 premises of `prove_execution_to_build`, and the commitment's `hR`, `hSw`, `hS` and `hbc`. -/
@@ -229,7 +233,7 @@ theorem prove_execution_to_ood {Sf Sl Sr Sd S2 Sm Si S0 Sw : Nat} (K : RunCode k
         (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
         (publicInputDigest x.input) mx st.data) ∨
       FrontErr Hw C rt S k σ x program e ks ebl kbl ρ mx st ∨
-      ProveStop rt Si tb off k (BuiltAt cold rt (S + 8) σ T pool wp cell tb off sc e program ks
+      ProveStop rt S Si tb off k (BuiltAt cold rt (S + 8) σ T pool wp cell tb off sc e program ks
         (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
         (publicInputDigest x.input) mx) mx st) ⟨mx, Host.addrOf k⟩ := by
   refine (prove_execution_to_build (C := C) K W hP0 hpl hG hT hb hbl hpath hdk hSf hfree hlo B hc hw h hstk hL hM hC
@@ -245,7 +249,7 @@ theorem prove_execution_to_ood {Sf Sl Sr Sd S2 Sm Si S0 Sw : Nat} (K : RunCode k
   · exact .done _ (.inr (.inl hs))
   · refine .done _ (.inr (.inr ?_))
     cases hs with
-    | layout d h hs => exact .layout d h hs
+    | layout d hd h hs => exact .layout d hd h hs
     | build m1 h hs => exact .build m1 h hs
     | commit _ h _ => exact h.elim
 
@@ -275,7 +279,7 @@ theorem prove_execution_to_ood_shared {Z H : BitVec 64 → Prop} {σ0 σs : RtSt
           (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
           (publicInputDigest x.input) mx st.data) ∨
         FrontErr (warmHold σ tb T pool wp sc mx.dmem) C rt S k σ x program e ks ebl kbl ρ mx st ∨
-        ProveStop rt Si tb off k (BuiltAt cold rt (S + 8) σ T pool wp cell tb off sc e program ks
+        ProveStop rt S Si tb off k (BuiltAt cold rt (S + 8) σ T pool wp cell tb off sc e program ks
           (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
           (publicInputDigest x.input) mx) mx st) ⟨mx, Host.addrOf k⟩ := by
   obtain ⟨cold, T, pool, wp, sc, hW, hT, hpre, hpl, hG, hP⟩ := pool_shared h himg hZ hu hpath ht

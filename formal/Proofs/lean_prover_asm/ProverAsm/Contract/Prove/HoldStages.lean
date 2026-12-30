@@ -11,14 +11,15 @@ import ProverAsm.Heavy
 Both are the stage's theorem at the runtime `rt.hold H`, with its conclusion at `rt` and `H` held at the end.
 
 - `dropTrace_held` (the call before directive 2658): `drop_glue::<Trace>`.
-- `layoutOfFrag_held` (directives 69 to 118): `layout_of` and the check of the stack's size. The premise on `layout_of`
-  is its contract at `rt.hold H`.
+- `layoutOfFrag_held` (directives 69 to 118): `layout_of` and the check of the stack's size, for any stop set `Stp`. The
+  premise on `layout_of` is its contract at `rt.hold H` for the one call of this stretch.
 -/
 
 namespace ProverAsm.Contract.Prove
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Layout ProverAsm.Contract.Bus.Callees
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 LeanVM.Parameters LeanVM.Semantics LeanVM.Prover
+open ProverAsm.Layout.X64.Frag (PowLens LayoutCalled layoutOfFrag_in)
 
 @[expose] public section
 
@@ -165,20 +166,26 @@ end
 section
 variable [Host] {rt : Runtime} {H : HoldSet} {S Sl k : Nat}
 
-/-- **The `layout_of` fragment holds the bytes `F`** (`layoutOfFrag_spec` at `rt.hold H`): its `Ok` exit is
-`LayoutOfFragOk` at `rt` with `H` held. So is the exit on the error's path. -/
+/-- **The `layout_of` fragment holds the bytes `F`** (`layoutOfFrag_in` at `rt.hold H`): its `Ok` exit is
+`LayoutOfFragOk` at `rt` with `H` held. So is the exit on the error's path. `hlo`: `layout_of`'s contract at the
+fragment's call, with its stops in `Stp`; `hstop`: with a length that is no power of two, each stop is in `Stp`. -/
 theorem layoutOfFrag_held (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hS : Sl + 8 ≤ S)
-    (hlo : LayoutOfSpec (rt.hold H) Sl) {σ : RtState} {m : MachineData}
+    {Stp : MachineState → Prop} {σ : RtState} {m : MachineData}
+    (hlo : ∀ m', LayoutOfPre (rt.hold H) Sl (σ.hold H) (proveLayoutOfLoc.progLen m).log2
+        (proveLayoutOfLoc.memLen m).log2 (proveLayoutOfLoc.rows m) m' ∧ LayoutCalled k m m' →
+      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m' ∧ rspOf st.data = rspOf m' + 8#64 ∧
+        LayoutOfPost (rt.hold H) Sl (σ.hold H) (proveLayoutOfLoc.progLen m).log2 (proveLayoutOfLoc.memLen m).log2
+          (proveLayoutOfLoc.rows m) m' st.data) ∨ Stp st) ⟨m', Kraken.label! layoutOfLabel⟩)
+    (hstop : ¬ PowLens m → ∀ st, AtStop st → Stp st)
     (h : LayoutOfFragPre rt S σ proveLayoutOfLoc m) (hF : HeldAt H S σ m)
     (hfr : ∀ i < 2888 + 8, ¬ H.F (off (rspOf m - BitVec.ofNat 64 8) i))
     (hrg : ∀ r ∈ [(frameAt m 2432, 208), (frameAt m 480, 48), (reg m .r14, 16)] ++ proveLayoutOfLoc.reads m,
       ∀ i < r.2, ¬ H.F (off r.1 i)) :
     Eventually (step1 Host.exe) (fun st ↦
       (st.pc = Host.addrOf (k + 118) ∧ LayoutOfFragHeldOk H rt S σ m st.data) ∨
-      (st.pc = Host.addrOf (k + 112) ∧ LayoutOfFragHeldErr H rt S σ m st.data) ∨ AtStop st)
+      (st.pc = Host.addrOf (k + 112) ∧ LayoutOfFragHeldErr H rt S σ m st.data) ∨ Stp st)
       ⟨m, Host.addrOf (k + 69)⟩ := by
-  refine (ProverAsm.Layout.X64.Frag.layoutOfFrag_spec hp (rt.hold H) S Sl hS hlo (σ.hold H) m
-    (layoutOfFragPre_hold h hF hfr hrg)).mono fun st hs ↦ ?_
+  refine (layoutOfFrag_in hp hS (layoutOfFragPre_hold h hF hfr hrg) hlo hstop).mono fun st hs ↦ ?_
   rcases hs with ⟨hpc, σ', bs, h1, hng, hth, h2, h3, h4, h5, h6, h7, h8⟩ | ⟨hpc, σ', bs, h1, hng, hth, hr⟩ | hs
   · obtain ⟨r, rfl, h1, hH⟩ := fragRt_unhold h1 hF
     exact .inl ⟨hpc, r, ⟨bs, h1, noGift_unhold hng hF hH, hth, h2, h3, h4, h5, fun b hb ↦ fresh_unhold (h6 b hb) hH,

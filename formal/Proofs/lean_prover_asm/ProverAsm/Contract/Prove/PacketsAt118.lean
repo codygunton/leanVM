@@ -102,7 +102,7 @@ theorem packets_at_execution (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs
         let ⟨M, hR⟩ := he'.ready118 A.shared.image A.shared.writes at_ R.image
         ⟨M, hR, packets_retained_all K entry hB hpow R hR.ready hR.safe⟩ }
   | front err => exact .front err
-  | layout d h69 stop => exact .layout d h69 stop
+  | layout d runs h69 stop => exact .layout d runs h69 stop
 
 end
 

@@ -88,7 +88,7 @@ theorem window_run [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtStat
   obtain ⟨ka, hka⟩ := K.alloc
   have warm : ∀ {T : Nat} {pool wp : BitVec 64} {sc : Scratches}, sc.tbs 0 = tb → sc.off = tlsOff → T < 2 ^ 64 →
       WarmStart rt S σ tb tlsOff x.prog img steps a T pool wp sc m → Eventually (step1 Host.exe) (fun st ↦
-      (st.pc = Host.addrOf (k + 1856) ∧ ∃ σw, WindowAt rt S σ σw tb tlsOff a m st.data) ∨ BuildStop k m st)
+      (st.pc = Host.addrOf (k + 1856) ∧ ∃ σw, WindowAt rt S σ σw tb tlsOff a m st.data) ∨ BuildStop rt k tb tlsOff m st)
       ⟨m, Host.addrOf (k + 118)⟩ := fun htb hoff hT W ↦
     (W.window F.args.lanesHeld F.spanBound hcb.main hcb.gPowers hcb.padTail hka hcs B.pad B.malloc B.calloc B.realloc B.aligned
       B.free B.memset B.tls B.plt B.drain (by omega) (by omega)).mono fun cut hx ↦ by
@@ -109,8 +109,7 @@ theorem window_run [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtStat
     · refine .inr ?_
       rcases hx with hx | hx
       · exact .inl hx.failure
-      · obtain ⟨h1, s, r1, r2⟩ := hx.run
-        exact .inr ⟨hc.once, ⟨T, h2, ht⟩, h1, s, r1, r2⟩
+      · exact .inr ⟨hc.once, ⟨T, h2, ht⟩, Si, B.pool, hx⟩
     · refine .inl ⟨hpc, ?_⟩
       rcases Cx.Window.back (rt := rt) (σ0 := σ) rfl rfl hw with ⟨σw, w⟩ | ⟨σw, rt₀, σ1, p, wp, sc, i, m1, w, hB, hr, htb,
         hoff, hn⟩

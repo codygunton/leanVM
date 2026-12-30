@@ -38,6 +38,7 @@ open ProverAsm.Bus.X64.LayoutTables (LayoutLinked inPrefixLabel)
 open ProverAsm.Bus.X64.LayoutTables (PlacedT)
 open ProverAsm.Bus.X64.LayoutOf.Tail.End (PlacedL layoutOf_spec)
 open ProverX64V3Clmul.Shim.ProveExec (hF At69 HeadPre RunMem)
+open ProverAsm.Layout.X64.Frag (PowLens)
 
 @[expose] public section
 
@@ -155,31 +156,32 @@ theorem layoutOf_placed (D : LayoutCall rt S Sr l secs p q v) : LayoutOfFormatSp
       E.headLen E.writeLen)
     L.malloc L.calloc L.realloc L.free L.memset L.memcpy L.memmove hr h1 h2 h3
 
-/-- **From directive 69 through `layout_of` to 118 or 112**, with the set `H` held, or to a stop entry. As `layout_cut`,
-with no contract of `layout_of` as a premise. -/
+/-- **From directive 69 through `layout_of` to 118 or 112**, with the set `H` held, or to a stop inside the call. As
+`layout_cut`, with no contract of `layout_of` as a premise. -/
 theorem layout_cut_placed {H : HoldSet} {a : RunMem} {B : BitVec 64 → Nat}
-    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (D : LayoutCall rt S Sr l secs p q v)
+    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (D : LayoutCall rt S Sr l secs p q v) (hw : PowLens d)
     (hh : HeadPre rt S σ a B mx) (hA : At69 mx d) (hpre : LayoutOfFragPre rt (S + 8) σ proveLayoutOfLoc d)
     (hH : HeldAt H (S + hF.P + 8) σ mx) (hI : HoldsImage layoutImage H) (hE : HoldsImage formatImage H)
     (hobj : ∀ o ∈ cutObjs mx, ∀ q, InRange o.1 o.2 q → ¬ H.F q) :
     Eventually (step1 Host.exe) (fun st ↦
       (st.pc = Host.addrOf (k + 118) ∧ LayoutOfFragHeldOk H rt (S + 8) σ d st.data) ∨
-      (st.pc = Host.addrOf (k + 112) ∧ LayoutOfFragHeldErr H rt (S + 8) σ d st.data) ∨ AtStop st)
+      (st.pc = Host.addrOf (k + 112) ∧ LayoutOfFragHeldErr H rt (S + 8) σ d st.data) ∨ LayoutStopIn rt S k d st)
       ⟨d, Host.addrOf (k + 69)⟩ :=
-  layout_cut hp (Nat.le_refl _) (layoutOf_placed D) hh hA hpre hH hI hE hobj
+  layout_cut hp (Nat.le_refl _) (layoutOf_placed D) hw hh hA hpre hH hI hE hobj
 
 /-- **The same stretch for a call that knows only the loaded image.** As `layout_cut_image`, with no contract of
 `layout_of` as a premise. -/
 theorem layout_cut_image_placed {J : Image} {a : RunMem} {B : BitVec 64 → Nat} {tb : BitVec 64} {off : Nat}
-    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (D : LayoutCall rt S Sr l secs p q v)
+    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (D : LayoutCall rt S Sr l secs p q v) (hw : PowLens d)
     (hh : HeadPre rt S σ a B mx) (hA : At69 mx d) (hpre : LayoutOfFragPre rt (S + 8) σ proveLayoutOfLoc d)
     (hl : layoutImage.Sub J) (hf : formatImage.Sub J) (hI : ImageHere J (S + hF.P + 8) σ tb off mx)
     (hobj : ∀ o ∈ cutObjs mx, ∀ q, InRange o.1 o.2 q → ¬ InRegions (imageRegions J tb) q) :
     Eventually (step1 Host.exe) (fun st ↦
       (st.pc = Host.addrOf (k + 118) ∧ LayoutOfFragOk rt (S + 8) σ proveLayoutOfLoc d st.data) ∨
-      (st.pc = Host.addrOf (k + 112) ∧ LayoutOfFragErr rt (S + 8) σ proveLayoutOfLoc d st.data) ∨ AtStop st)
+      (st.pc = Host.addrOf (k + 112) ∧ LayoutOfFragErr rt (S + 8) σ proveLayoutOfLoc d st.data) ∨
+      LayoutStopIn rt S k d st)
       ⟨d, Host.addrOf (k + 69)⟩ :=
-  layout_cut_image hp (Nat.le_refl _) (layoutOf_placed D) hh hA hpre hl hf hI hobj
+  layout_cut_image hp (Nat.le_refl _) (layoutOf_placed D) hw hh hA hpre hl hf hI hobj
 
 end
 

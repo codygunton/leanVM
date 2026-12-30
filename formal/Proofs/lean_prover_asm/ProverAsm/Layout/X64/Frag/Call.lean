@@ -16,6 +16,9 @@ runtime as at the start (the walk writes only frame slots), the `Layout`'s slot 
 callee's stack. After `layout_of` the cut is `cL` with `PL`: the lengths, the ghosts, the runtime after the call
 owning nothing new but what was unmapped, its blocks handed out from the start, and the
 model's layout at `2432(%rsp)` (`LayoutIn`).
+
+`start_call` is for any stop set `Stp`: `layout_of`'s contract at this call (`LayoutCalled`) has its stops in `Stp`. The
+run stops at `panic_fmt` only for a length that is no power of two (`PowLens`).
 -/
 
 namespace ProverAsm.Layout.X64.Frag
@@ -54,6 +57,25 @@ def PL (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (g : Nat → 
 
 end
 
+/-- **Both lengths that the fragment reads at `d` are powers of two**: the program's and the memory's. -/
+def PowLens (d : MachineData) : Prop :=
+  proveLayoutOfLoc.progLen d = 2 ^ (proveLayoutOfLoc.progLen d).log2 ∧
+    proveLayoutOfLoc.memLen d = 2 ^ (proveLayoutOfLoc.memLen d).log2
+
+/-- **`layout_of`'s entry state `m` is that of the fragment's call** (103), from the fragment's start `d` in
+`prove_execution`'s code placed at `k`: the return address is 104, and its slot is just below the frame of `d`. -/
+def LayoutCalled [Host] (k : Nat) (d m : MachineData) : Prop :=
+  retOf m = Host.addrOf (k + 104) ∧ rspOf m = rspOf d - 8#64
+
+/-- The `popcnt` of a power of two is `1`. -/
+theorem popcnt_of_pow {n : Nat} (h : n < 2 ^ 64) (hp : n = 2 ^ n.log2) :
+    CmpOp.apply .eq .W32 (UnOp.apply .popcnt .W64 (BitVec.ofNat 64 n)) (BitVec.ofNat 64 1) = true := by
+  have key : ∀ j < 64, CmpOp.apply .eq .W32 (UnOp.apply .popcnt .W64 (BitVec.ofNat 64 (2 ^ j))) (BitVec.ofNat 64 1) =
+      true := by decide +kernel
+  have hl : n.log2 < 64 := (Nat.pow_lt_pow_iff_right (a := 2) (by decide)).mp (hp ▸ h)
+  rw [hp]
+  exact key _ hl
+
 section
 variable [Host] {k : Nat}
 
@@ -77,13 +99,20 @@ theorem stop_leaf (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → P
 variable {rt : Runtime} {S Sl : Nat} {σ0 : RtState}
   {m0 : MachineData}
 
-/-- **From the start to `layout_of`'s return**: from `c0`, `layout_of`'s contract (with `Sl + 8 ≤ S` bytes of
-stack) returns at `cL` with `PL`, or the run stops. -/
-theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 proveLayoutOfLoc m0)
-    (hSl : Sl + 8 ≤ S) (hlo : LayoutOfSpec rt Sl) {st : MachineState}
+/-- **From the start to `layout_of`'s return**: from `c0`, `layout_of`'s contract at this call (`hlo`, with
+`Sl + 8 ≤ S` bytes of stack and its stops in `Stp`) returns at `cL` with `PL`, or the run is in `Stp`. `hstop`: with a
+length that is no power of two, each stop is in `Stp`. -/
+theorem start_call {Stp : MachineState → Prop} (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 proveLayoutOfLoc m0)
+    (hSl : Sl + 8 ≤ S)
+    (hlo : ∀ m, LayoutOfPre rt Sl σ0 (proveLayoutOfLoc.progLen m0).log2 (proveLayoutOfLoc.memLen m0).log2
+        (proveLayoutOfLoc.rows m0) m ∧ LayoutCalled k m0 m →
+      Eventually (step1 Host.exe) (fun st => (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+        LayoutOfPost rt Sl σ0 (proveLayoutOfLoc.progLen m0).log2 (proveLayoutOfLoc.memLen m0).log2
+          (proveLayoutOfLoc.rows m0) m st.data) ∨ Stp st) ⟨m, Kraken.label! layoutOfLabel⟩)
+    (hstop : ¬ PowLens m0 → ∀ st, AtStop st → Stp st) {st : MachineState}
     (hA : At2 k m0 8 (OutL S σ0 m0) (fun _ _ => False) c0 (P0 m0) (startG m0) st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g, At2 k m0 8 (OutL S σ0 m0) (fun _ _ => False) cL
-      (PL rt S σ0 m0) g st2 (rtRel σ0.own)) ∨ AtStop st2) st := by
+      (PL rt S σ0 m0) g st2 (rtRel σ0.own)) ∨ Stp st2) st := by
   obtain ⟨d, pc⟩ := st
   have hd : m0 = d := hA.p.symm
   subst hd
@@ -94,11 +123,6 @@ theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 proveLayou
   have hrs0 : c0.rs[0]? = some (17, 2888 + 8) := rfl
   have h0 : (c0.envAt k (startG m0) m0).regions[0]? = some (Fragment.fragBase m0, 2888 + 8) :=
     Fragment.region0 hA hrs0 m0
-  refine At2.walk (cuts := cuts) (jt := jt) hp hA w0 ⟨trivial, trivial, rfl, trivial⟩ ?_
-  obtain ⟨r0, r1⟩ := w0_stops
-  refine ⟨fun s h => (stop_leaf hp hA hrs0 h.1 r0 h.2.2).mono fun _ h => .inr h,
-    fun s h => (stop_leaf hp hA hrs0 h.1 r1 h.2.2).mono fun _ h => .inr h, fun st1 hl => ?_, trivial⟩
-  obtain ⟨hm, ⟨hcm, hcp, -⟩, hpc, hret⟩ := hl
   -- the environment at the start: the regions, the lengths
   set env := c0.envAt k (startG m0) m0 with henv
   have hr1 : env.regions[1]? = some (off (reg m0 .rsi) 16, 8) := by rw [henv, c0_env_regions]; rfl
@@ -119,6 +143,22 @@ theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 proveLayou
     rfl
   have hpl : proveLayoutOfLoc.progLen m0 < 2 ^ 64 := ProverAsm.Runtime.LibcWitness.wordOf_lt _ _
   have hml : proveLayoutOfLoc.memLen m0 < 2 ^ 64 := ProverAsm.Runtime.LibcWitness.wordOf_lt _ _
+  refine At2.walk (cuts := cuts) (jt := jt) hp hA w0 ⟨trivial, trivial, rfl, trivial⟩ ?_
+  obtain ⟨r0, r1⟩ := w0_stops
+  refine ⟨fun s h => (stop_leaf hp hA hrs0 h.1 r0 h.2.2).mono fun _ hs => .inr (hstop (fun hw => ?_) _ hs),
+    fun s h => (stop_leaf hp hA hrs0 h.1 r1 h.2.2).mono fun _ hs => .inr (hstop (fun hw => ?_) _ hs),
+    fun st1 hl => ?_, trivial⟩
+  · have hc := h.2.1.1
+    have hp1 := popcnt_of_pow hpl hw.1
+    rw [← hprog] at hp1
+    simp only [SBool.eval, Bool.not_eq_true'] at hc
+    exact absurd (hp1.symm.trans hc) (by decide)
+  · have hc := h.2.1.1
+    have hp1 := popcnt_of_pow hml hw.2
+    rw [← hmemL] at hp1
+    simp only [SBool.eval, Bool.not_eq_true'] at hc
+    exact absurd (hp1.symm.trans hc) (by decide)
+  obtain ⟨hm, ⟨hcm, hcp, -⟩, hpc, hret⟩ := hl
   -- the lengths are powers of two, their `tzcnt` their `log2`
   have hpp : CmpOp.apply .eq .W32 (UnOp.apply .popcnt .W64 (BitVec.ofNat 64 (proveLayoutOfLoc.progLen m0)))
       (BitVec.ofNat 64 1) = true := by
@@ -218,7 +258,7 @@ theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 proveLayou
   refine (At2.callS (σ := σL) (res := []) (resM := []) (p := 4) (lim := limL) (clim := [(0, 2440, 2648)])
     (cp := []) (Rc := fun a => σ0.own a ∨ scratch st1.data Sl a ∨ (st1.data.dmem.get? a).isNone)
     (H' := fun _ _ => False) (P' := PL rt S σ0 m0)
-    hA hm ⟨hpc, hret⟩ (hlo σ0 _ _ _) hpre rfl hok fun st2 hq => ?_).mono fun _ h => h.imp_left fun h => ⟨_, h⟩
+    hA hm ⟨hpc, hret⟩ hlo ⟨hpre, hret, hrsp⟩ rfl hok fun st2 hq => ?_).mono fun _ h => h.imp_left fun h => ⟨_, h⟩
   obtain ⟨σ', bs, hpost, hng, hkl, hfresh, hin⟩ := hq
   rw [hrdi] at hpost hin
   refine ⟨CallEff.of_rt_in hpost hk1.toRel (fun a ha => .inl ha) (fun a ha => .inl (outL_own h hS8 ha))

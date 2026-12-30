@@ -39,10 +39,10 @@ def ProgressCut [Host] (rt : Runtime) (k : Nat) (σ : RtState) (T : Nat) (pool w
     ProverAsm.Runtime.WordAt st.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 0) ∨ AtStop st
 
 /-- **The pool after a build that sets it up**: at 2656 a pool that is ready, with its placement, and `IN_TASK` clear; or a stop of the build. -/
-def PoolCut [Host] (k : Nat) (tb : BitVec 64) (tlsOff : Nat) (m : MachineData) (st : MachineState) : Prop :=
+def PoolCut [Host] (rt : Runtime) (k : Nat) (tb : BitVec 64) (tlsOff : Nat) (m : MachineData) (st : MachineState) : Prop :=
   (st.pc = Host.addrOf (k + 2656) ∧ ∃ σ' T pool wp sc, sc.tbs 0 = tb ∧ sc.off = tlsOff ∧ PoolReady σ' T pool wp (tb + addrOf workerIdDtpoffLabel) sc st.data.dmem ∧
     PoolPlacementAt σ' T pool wp (tb + addrOf workerIdDtpoffLabel) sc st.data.dmem ∧
-    ProverAsm.Runtime.WordAt st.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 0) ∨ BuildStop k m st
+    ProverAsm.Runtime.WordAt st.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 0) ∨ BuildStop rt k tb tlsOff m st
 
 /-- **The pool's part of the build's run from the start `m`**: with a pool that is there, or with one thread, `ProgressCut` for that pool, whose start has `BuildPreHeld` and the
 placement; with no pool and two threads or more, `PoolCut`. -/
@@ -50,7 +50,7 @@ def ProgressRun [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (tb : BitVec 64
   (∃ T pool wp sc, sc.tbs 0 = tb ∧ sc.off = tlsOff ∧ BuildPreHeld rt S σ T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc proveBuildLoc (onFoot a m) m ∧
     PoolPlacementAt σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc m.dmem ∧
     Eventually (step1 Host.exe) (ProgressCut rt k σ T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc (onFoot a m) m) ⟨m, Host.addrOf (k + 118)⟩) ∨
-  (PoolUninit m.dmem ∧ (∃ T, 2 ≤ T ∧ TopologyAt T m.dmem) ∧ Eventually (step1 Host.exe) (PoolCut k tb tlsOff m) ⟨m, Host.addrOf (k + 118)⟩)
+  (PoolUninit m.dmem ∧ (∃ T, 2 ≤ T ∧ TopologyAt T m.dmem) ∧ Eventually (step1 Host.exe) (PoolCut rt k tb tlsOff m) ⟨m, Host.addrOf (k + 118)⟩)
 
 /-- **The build's start `m` at 118 with the pool's part of its run**: `st` is that state. -/
 structure ProgressStart [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input) (pi : BitVec 64)
@@ -153,7 +153,7 @@ theorem progress_at_execution (K : RunCode cd) (L : BuildRunLink) (E : LayoutSec
     exact .build d m1 σ' a runs at_ entry
       { state := cut.state, entry := entry, rest := cut.rest, powers := cut.powers, progress := progress_run K entry hB cut.powers cut.rest }
   | front err => exact .front err
-  | layout d h69 stop => exact .layout d h69 stop
+  | layout d runs h69 stop => exact .layout d runs h69 stop
 
 end
 

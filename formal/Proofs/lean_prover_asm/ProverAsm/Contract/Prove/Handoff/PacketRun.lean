@@ -282,11 +282,8 @@ private theorem run_two [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : R
   have E := coldCx_env W F.args.lanesHeld F.spanBound F.link n1 F.imageOffFrame hc hT B hcb hfc hcs
   -- a stop of the run is one of the build's
   have hstop : ∀ {e}, ColdEndStop (ProverX64V3Clmul.Runtime.holeRt rt m.dmem) Si tb tlsOff ⟨m, Host.addrOf (k + 118)⟩ e →
-      BuildStop k m e := fun {e} he ↦ by
-    rcases he with he | he
-    · exact .inl he.failure
-    · obtain ⟨h1, s, r1, r2⟩ := he.run
-      exact .inr ⟨hc.once, ⟨T, h2, ht⟩, h1, s, r1, r2⟩
+      BuildStop rt k tb tlsOff m e := fun he ↦
+    he.imp (·.failure) fun he ↦ ⟨hc.once, ⟨T, h2, ht⟩, Si, B.pool, he⟩
   -- the parts of the entry that the end needs, with the hole owned
   have hsub : ∀ {rs : List (BitVec 64 × Nat)},
       (∀ r ∈ rs, r ∈ hold ++ [(proveBuildLoc.program m + 184#64, 32), (pi, 48)]) →

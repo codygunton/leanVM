@@ -5,13 +5,16 @@ public import ProverAsm.Contract.Prove.HoldStages
 public import ProverAsm.Contract.Prove.ImageHere
 public import ProverX64V3Clmul.Shim.ProveExec.Link
 public import ProverX64V3Clmul.Shim.ProveExec.Seg
+public import ProverX64V3Clmul.Runtime.SetupStopIn
 import ProverAsm.Heavy
 
 /-!
 # `prove_execution` from directive 69 to 118: the call of `layout_of`
 
 `layout_cut` is the stretch from the state at 69 (`At69`) through `layout_of` to 118, or to 112 when the stack is too
-large. A set `H` of bytes stays held. Its one contract premise is `LayoutOfFormatSpec`. There are two uses:
+large. A set `H` of bytes stays held. Its one contract premise is `LayoutOfFormatSpec`. A stop of the stretch is inside
+the call of `layout_of` that this run makes (`LayoutStopIn`): the stretch's one other stop, a panic before the call, is
+for a length that is no power of two (`PowLens`). There are two uses:
 
 - the warm route: `front_cut` in `Assembly.lean` takes the warm set as `H` and makes `At118At` from the end;
 - a call that knows only the loaded image: `layout_cut_image` takes the image's fixed bytes as `H`, and its end does not
@@ -25,8 +28,21 @@ namespace ProverAsm.Contract.Prove.EntryImage
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Layout ProverAsm.Contract.Bus.Callees
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverX64V3Clmul.Shim.ProveExec (hF At69 HeadPre RunMem)
+open ProverAsm.Layout.X64.Frag (PowLens LayoutCalled)
+open ProverX64V3Clmul.DispKit (StopsIn callOrStop_tied eventually_tied)
 
 @[expose] public section
+
+/-- **A stop inside the call of `layout_of`** that the run from directive 69 makes, for the state `d` there, with `S`
+bytes of stack for the callee. From `d` the run reaches `layout_of`'s entry, by the call in this stretch
+(`LayoutCalled`), with the callee's precondition for the counts at `d`; from there it reaches the stop `st`, and the
+call has not returned with its postcondition. -/
+def LayoutStopIn [Host] (rt : Runtime) (S k : Nat) (d : MachineData) (st : MachineState) : Prop :=
+  ∃ σ, StopsIn (Kraken.label! layoutOfLabel)
+    (fun m ↦ LayoutOfFormatPre rt S σ (proveLayoutOfLoc.progLen d).log2 (proveLayoutOfLoc.memLen d).log2
+      (proveLayoutOfLoc.rows d) m ∧ LayoutCalled k d m)
+    (LayoutOfPost rt S σ (proveLayoutOfLoc.progLen d).log2 (proveLayoutOfLoc.memLen d).log2 (proveLayoutOfLoc.rows d))
+    ⟨d, Host.addrOf (k + 69)⟩ st
 
 /-- **The bytes of the caller in the stretch**, at `prove_execution`'s entry `mx`: the result's first 16 bytes, the
 length of the program, and the execution's bytes from 24 to 248. -/
@@ -74,21 +90,43 @@ theorem heldAt_69 {H : HoldSet} {Sc : Nat} {a : ProverX64V3Clmul.Shim.ProveExec.
   rw [NativeRustcX64.Sym.inRange_iff (by omega)]
   omega
 
-/-- **From directive 69 through `layout_of` to 118 or 112**, with the set `H` held, or to a stop entry.
+/-- **One call of `layout_of` at a runtime that holds both images**, for any stop set `Stp`, from the same call at `rt`
+with the constants that the code reads. -/
+theorem layoutOf_held {H : HoldSet} {Stp : MachineState → Prop} {logBc logMem : Nat} {rows : Vector Nat 6}
+    (hI : HoldsImage layoutImage H) (hE : HoldsImage formatImage H)
+    (hpre : LayoutOfPre (rt.hold H) S σ logBc logMem rows m)
+    (h : ∀ r, LayoutOfFormatPre rt S r logBc logMem rows m → Eventually (step1 Host.exe) (fun st ↦
+      (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ LayoutOfPost rt S r logBc logMem rows m st.data) ∨ Stp st)
+      ⟨m, Kraken.label! layoutOfLabel⟩) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      LayoutOfPost (rt.hold H) S σ logBc logMem rows m st.data) ∨ Stp st) ⟨m, Kraken.label! layoutOfLabel⟩ := by
+  obtain ⟨hrt, h1, h2, h3, h4, ⟨h5, h5'⟩, h6⟩ := hpre
+  obtain ⟨r, rfl, hrt, hF⟩ := hrt.unhold
+  have hoff : ∀ a ∈ [(reg m .rdi, 208), (reg m .rcx, 48)], ∀ q, InRange a.1 a.2 q → ¬ H.F q := fun a ha q hq hf ↦ by
+    obtain ⟨i, hi, rfl⟩ := range_offset hq
+    exact (h5 a ha).2.1 i hi (.inr hf)
+  exact (h r ⟨⟨⟨hrt, h1, h2, h3, h4, ⟨fun a ha ↦ ⟨(h5 a ha).1, fun i hi hx ↦
+    (h5 a ha).2.1 i hi (.inl hx), (h5 a ha).2.2⟩, h5'⟩, h6⟩, hI.read hF hoff⟩, hE.read hF hoff⟩).mono fun _ hs ↦
+      hs.imp_left fun ⟨a, b, hp⟩ ↦ ⟨a, b, layoutOfPost_hold hp hF (hoff _ List.mem_cons_self)⟩
+
+/-- **From directive 69 through `layout_of` to 118 or 112**, with the set `H` held, or to a stop inside the call of
+`layout_of` (`LayoutStopIn`).
 
 - `hlo`: `layout_of`'s contract, the one premise on the code of a callee;
+- `hw`: the two lengths that the stretch reads are powers of two;
 - `hh`, `hA`: the entry `mx` of `prove_execution` and the state `d` at 69;
 - `hpre`: the stretch's precondition at 69 (`At69.layoutPre` gives it from the entry);
 - `hH`, `hI`, `hF`, `hobj`: `H` is held at the entry, it has the image's bytes that `layout_of` reads, and no byte of
   `cutObjs`. -/
 theorem layout_cut {H : HoldSet} {a : RunMem} {B : BitVec 64 → Nat}
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hSl : Sl ≤ S) (hlo : LayoutOfFormatSpec rt Sl)
+    (hw : PowLens d)
     (hh : HeadPre rt S σ a B mx) (hA : At69 mx d) (hpre : LayoutOfFragPre rt (S + 8) σ proveLayoutOfLoc d)
     (hH : HeldAt H (S + hF.P + 8) σ mx) (hI : HoldsImage layoutImage H) (hE : HoldsImage formatImage H)
     (hobj : ∀ o ∈ cutObjs mx, ∀ q, InRange o.1 o.2 q → ¬ H.F q) :
     Eventually (step1 Host.exe) (fun st ↦
       (st.pc = Host.addrOf (k + 118) ∧ LayoutOfFragHeldOk H rt (S + 8) σ d st.data) ∨
-      (st.pc = Host.addrOf (k + 112) ∧ LayoutOfFragHeldErr H rt (S + 8) σ d st.data) ∨ AtStop st)
+      (st.pc = Host.addrOf (k + 112) ∧ LayoutOfFragHeldErr H rt (S + 8) σ d st.data) ∨ LayoutStopIn rt Sl k d st)
       ⟨d, Host.addrOf (k + 69)⟩ := by
   have hstk : ∀ {q}, Fragment.InFrag d 2888 q → ¬ H.F q := fun hq hf ↦
     hH.stack _ hf (hA.stack hh rfl (Nat.zero_le _) (.inr hq))
@@ -96,8 +134,13 @@ theorem layout_cut {H : HoldSet} {a : RunMem} {B : BitVec 64 → Nat}
     show BitVec.ofNat 64 (wordOf d.dmem (rspOf d + BitVec.ofNat 64 192) 8) = _
     rw [hA.exec, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have hsi : reg d .rsi = reg mx .rsi := hA.args .rsi (by simp)
-  refine layoutOfFrag_held hp (by omega) (layoutOfSpec_format hlo hI hE) hpre (heldAt_69 hh hH hA)
-    (fun i hi ↦ hstk (inRange_offset hi)) fun r hr i hi hf ↦ ?_
+  refine (eventually_tied (G := LayoutStopIn rt Sl k d) ((layoutOfFrag_held hp (by omega)
+    (Stp := fun st ↦ LayoutStopIn rt Sl k d st ∨ ¬ ProverX64V3Clmul.DispKit.Runs Host.exe ⟨d, Host.addrOf (k + 69)⟩ st)
+    (fun m' hm ↦ layoutOf_held hI hE hm.1 fun r hr ↦
+      callOrStop_tied (fun m hm ↦ hlo r _ _ _ m hm.1) (fun _ hs ↦ ⟨r, hs⟩) m' ⟨hr, hm.2⟩)
+    (fun h ↦ absurd hw h) hpre (heldAt_69 hh hH hA)
+    (fun i hi ↦ hstk (inRange_offset hi)) fun r hr i hi hf ↦ ?_).mono fun _ hs ↦ or_assoc.mpr hs)).mono
+    fun _ hs ↦ or_assoc.mp hs
   have hr' : r = (frameAt d 2432, 208) ∨ r = (frameAt d 480, 48) ∨ r = (reg d .r14, 16) ∨
       r = (Statement.Commit.off (reg d .rsi) 16, 8) ∨ r = (Statement.Commit.off (execAt d) 24, 224) := by
     simpa [proveLayoutOfLoc, execReads] using hr
@@ -118,12 +161,14 @@ theorem layout_cut {H : HoldSet} {a : RunMem} {B : BitVec 64 → Nat}
 set, so no premise and no end speaks of one. `J` is any image that lists the objects `layout_of` reads. -/
 theorem layout_cut_image {J : Image} {a : RunMem} {B : BitVec 64 → Nat} {tb : BitVec 64} {off : Nat}
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hSl : Sl ≤ S) (hlo : LayoutOfFormatSpec rt Sl)
+    (hw : PowLens d)
     (hh : HeadPre rt S σ a B mx) (hA : At69 mx d) (hpre : LayoutOfFragPre rt (S + 8) σ proveLayoutOfLoc d)
     (hl : layoutImage.Sub J) (hf : formatImage.Sub J) (hI : ImageHere J (S + hF.P + 8) σ tb off mx)
     (hobj : ∀ o ∈ cutObjs mx, ∀ q, InRange o.1 o.2 q → ¬ InRegions (imageRegions J tb) q) :
     Eventually (step1 Host.exe) (fun st ↦
       (st.pc = Host.addrOf (k + 118) ∧ LayoutOfFragOk rt (S + 8) σ proveLayoutOfLoc d st.data) ∨
-      (st.pc = Host.addrOf (k + 112) ∧ LayoutOfFragErr rt (S + 8) σ proveLayoutOfLoc d st.data) ∨ AtStop st)
+      (st.pc = Host.addrOf (k + 112) ∧ LayoutOfFragErr rt (S + 8) σ proveLayoutOfLoc d st.data) ∨
+      LayoutStopIn rt Sl k d st)
       ⟨d, Host.addrOf (k + 69)⟩ := by
   have byte : ∀ {q}, InRegions J.fixed q → InRegions (imageRegions J tb) q ∧
       (mx.dmem.get? q).isSome ∧ ¬ σ.own q ∧ GotApart q 1 ∧ ¬ scratchRet mx (S + hF.P + 8) q ∧
@@ -146,7 +191,7 @@ theorem layout_cut_image {J : Image} {a : RunMem} {B : BitVec 64 → Nat} {tb : 
     held := fun r hr q hq ↦ by
       have hx : InRegions J.fixed q := ⟨r, hs.fixed hr, hq⟩
       exact ⟨hx, hole_isSome hI.hole (byte hx).2.1⟩ }
-  refine (layout_cut hp hSl hlo hh hA hpre hH (holds hl) (holds hf)
+  refine (layout_cut hp hSl hlo hw hh hA hpre hH (holds hl) (holds hf)
     fun o ho q hq hf ↦ hobj o ho q hq (byte hf).1).mono fun st hs ↦ ?_
   rcases hs with ⟨hpc, σ1, hok, -⟩ | ⟨hpc, σ1, ⟨bs, he⟩, -⟩ | hs
   · exact .inl ⟨hpc, σ1, hok⟩
@@ -155,6 +200,7 @@ theorem layout_cut_image {J : Image} {a : RunMem} {B : BitVec 64 → Nat} {tb : 
 
 end
 
+#guard_axioms layoutOf_held
 #guard_axioms layout_cut
 #guard_axioms layout_cut_image
 

@@ -35,7 +35,7 @@ structure DropAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (M : Bi
 def PastDrop [Host] (N : RtState → Nat → BitVec 64 → BitVec 64 → Scratches → ProverAsm.Model.Witness.Columns.StackWitness → MachineData → MachineState → Prop)
     (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input) (pi : BitVec 64)
     (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) (st : MachineState) : Prop :=
-  BuildStop k m st ∨ ∃ cut σd T pool wp sc w d, DropAt rt S σ M tb tlsOff x pi hold a m cut σd T pool wp sc w d ∧ N σd T pool wp sc w d st
+  BuildStop rt k tb tlsOff m st ∨ ∃ cut σd T pool wp sc w d, DropAt rt S σ M tb tlsOff x pi hold a m cut σd T pool wp sc w d ∧ N σd T pool wp sc w d st
 
 /-- **`RetainedFrom` with the run continued from 2658.** -/
 def PastFrom [Host] (N : RtState → Nat → BitVec 64 → BitVec 64 → Scratches → ProverAsm.Model.Witness.Columns.StackWitness → MachineData → MachineState → Prop)
@@ -90,7 +90,7 @@ theorem fromEntry_past {Block : Type} {cold : Option Nat} {C : ProverAsm.Model.O
     obtain ⟨-, R, M, hM, hx⟩ := cut
     exact ((hx.late entry R (Nat.le_add_left _ _)).past (hN entry R)).mono fun _ hx ↦ .build d m1 σ' a runs at_ entry ⟨R, M, hM, hx⟩
   | front err => exact .done _ (.front err)
-  | layout d h69 stop => exact .done _ (.layout d h69 stop)
+  | layout d runs h69 stop => exact .done _ (.layout d runs h69 stop)
 
 end
 

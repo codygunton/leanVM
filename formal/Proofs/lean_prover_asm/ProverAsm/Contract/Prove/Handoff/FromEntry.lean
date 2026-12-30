@@ -250,7 +250,7 @@ theorem entry_at118
 /-- **Where the run from `prove_execution`'s entry `mx` ends**, for a property `Q` of the build's cuts:
 - `build`: a state with `Q`, for the build's start `m1` that this run reached at 118, with its arguments `a`;
 - `front`: an error before the build (`FrontErr`);
-- `layout`: a stop of the call of `layout_of`. -/
+- `layout`: a stop inside the call of `layout_of` that this run makes from its state `d` at 69 (`LayoutStopIn`): that call has not returned. -/
 inductive FromEntry {Block : Type} (cold : Option Nat) (C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block)) (rt : Runtime) (S k : Nat) (σ : RtState)
     (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches) (tlsOff : Nat) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program)
     (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks) (bl ebl kbl : List HeapBlock) (ρ : Nat)
@@ -261,7 +261,7 @@ inductive FromEntry {Block : Type} (cold : Option Nat) (C : ProverAsm.Model.Orch
       (entry : Entry rt (S + 8) σ1 tb tlsOff x (reg mx .r8) img steps (bl ++ gPowBlocks m1.dmem) a m1)
       (cut : Q σ1 (bl ++ gPowBlocks m1.dmem) a m1 st)
   | front (err : FrontErr (warmHold σ tb T pool wp sc mx.dmem) C rt S k σ x program e ks ebl kbl ρ mx st)
-  | layout (d : MachineData) (h69 : At69 mx d) (stop : AtStop st)
+  | layout (d : MachineData) (runs : Runs Host.exe ⟨mx, Host.addrOf k⟩ ⟨d, Host.addrOf (k + 69)⟩) (h69 : At69 mx d) (stop : LayoutStopIn rt S k d st)
 
 variable {C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block)} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)}
   {sp sq sv : FlatSec Instr ConstExpr} {Q : RtState → List (BitVec 64 × Nat) → BuildArgs → MachineData → MachineState → Prop}
@@ -292,15 +292,15 @@ theorem from_entry {Z H : BitVec 64 → Prop} {σ0 σs : RtState} {m0 ms : Machi
   obtain ⟨_, hp2⟩ := K.dropTrace
   refine ⟨cold, T, pool, wp, sc, W, ?_⟩
   refine (untie (G := fun _ ↦ False) (.refl _) ((front_run (C := C) W hT hpre.1.1.1.2.2.1 K.main hp2 hdk hSf hfree (headRepr_run Block)
-    hlo hpre hL hM).mono fun _ hs ↦ .inr hs)).bind fun st ⟨hs, hr⟩ ↦ ?_
-  rcases hs with hs | ⟨hpc, d, σ1, h1⟩ | hs | ⟨⟨d, h⟩, hs⟩
+    hlo hpre hL hM fun _ hA ↦ powLens_of hrun hpre.1 hL hA).mono fun _ hs ↦ .inr hs)).bind fun st ⟨hs, hr⟩ ↦ ?_
+  rcases hs with hs | ⟨hpc, d, σ1, h1⟩ | hs | ⟨d, hd, h, hs⟩
   · exact hs.elim
   · obtain ⟨m1, pc⟩ := st
     obtain rfl : pc = _ := hpc
     obtain ⟨a, he, hR, hpow⟩ := entry_at118 W hP hpl hG hT hb hc hpath hpre hstk hL hM hC hrun hspan h1 hstack hρ hK.late
     exact (hQ _ _ a m1 he hR hpow).mono fun _ hx ↦ .build d m1 σ1 a hr h1 he hx
   · exact .done _ (.front hs)
-  · exact .done _ (.layout d h hs)
+  · exact .done _ (.layout d hd h hs)
 
 end
 
