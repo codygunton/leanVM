@@ -769,7 +769,7 @@ contract (`StageSpec`), Closure1's run on every claim (`Closure1Run`). -/
 @[expose] def Closure1RunStatement [Host] (k : Nat) (rt : Runtime) (S S' : Nat) (tbs : Nat → BitVec 64)
     (off : Nat) (E : SkipEnv) (M : SkipModel) (vt : BitVec 64) (WitInv : DataMem → Prop)
     (WitFp Keep : BitVec 64 → Prop) : Prop :=
-  Placed SkipClmulSkipBlockClosure1.code k → DfKept → closure1Frame + S' ≤ S →
+  Placed SkipClmulSkipBlockClosure1.code k → closure1Frame + S' ≤ S →
     MallocSpec rt S' → CallocSpec rt S' → PosixMemalignSpec rt S' →
     MemsetSpec S' → MemcpySpec S' → TlsGetAddrSpec rt S' (tbs 0) →
     PltJmp "__tls_get_addr" →
@@ -785,8 +785,8 @@ theorem closure1_contract_of_run [Host] {k : Nat} {rt : Runtime} {S S' : Nat}
     {WitInv : DataMem → Prop} {WitFp Keep : BitVec 64 → Prop}
     (hrun : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitFp Keep) (hstg : StageSpec k) :
     Closure1Statement k rt S S' tbs off E M vt WitInv WitFp Keep :=
-  fun hp hdk hS hmal hca hpm hms hmc htls hplt hcell htlsL hlay hwfr Ready ↦
-    closure1_effect (hrun hp hdk hS hmal hca hpm hms hmc htls hplt hcell htlsL hlay hwfr hstg Ready)
+  fun hp hS hmal hca hpm hms hmc htls hplt hcell htlsL hlay hwfr Ready ↦
+    closure1_effect (hrun hp hS hmal hca hpm hms hmc htls hplt hcell htlsL hlay hwfr hstg Ready)
 
 end
 
