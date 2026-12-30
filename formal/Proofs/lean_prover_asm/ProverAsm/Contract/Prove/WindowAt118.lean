@@ -81,7 +81,7 @@ theorem window_at_execution (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs 
     (Q := fun σ' hold a m1 ↦ WindowStart b.rt (execStack b + 8) cd σ' tb off x (reg mx .r8) img steps hold a m1) K he' A.shared.image A.shared.writes A.shared.hole ht hb L.build L.path B.df (by omega)
     hlib.2.2.2.2.2.2.2.2.1 (LayoutCall.of_run K (LayoutLib.of_contracts B.contracts.1 (Nat.le_add_right _ 176)) E (by omega) (by omega) (by omega) (by omega))
     hstk hL hM hC hrun hspan (A.made.stacked hv) rfl
-    fun _ _ _ _ F R hpow ↦ .done _ { state := rfl, entry := F, rest := R, powers := hpow, window := window_run K F hB hpow R.window }
+    fun _ _ _ _ F R hpow _ ↦ .done _ { state := rfl, entry := F, rest := R, powers := hpow, window := window_run K F hB hpow R.window }
   exact ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, κ, img, steps, hran, hrun'⟩
 
 end

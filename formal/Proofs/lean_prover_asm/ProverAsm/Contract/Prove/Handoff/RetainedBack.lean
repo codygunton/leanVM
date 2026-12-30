@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 The run with no pool at the start is with the runtime that owns the hole.
 
 - `ReadyAt.unhole`, `RetainedAt.unhole`: the ready state, and where its memory comes from, with that runtime are those with the caller's;
-- **`Cx.Ended.backReady`**: `Cx.Ended.back` with `RetainedAt` for the same runtime, pool and scratches, for two threads or more.
+- **`Cx.Ended.backReady`**: `Cx.Ended.back` with `RetainedAt` and `StaysAt` for the same runtime, pool and scratches, for two threads or more.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
@@ -66,14 +66,26 @@ theorem RetainedAt.unhole (h : RetainedAt (withHole σ m0.dmem) M m0 (withHole �
   back q hq := srcByte_unhole (h.back q (hq.imp_left .inl))
   src q hq := (h.src q hq).imp_right srcByte_unhole
 
+/-- What stays, from a start with the hole owned, stays from the start. -/
+theorem StaysAt.unhole {S : Nat} {freed : List (BitVec 64 × Nat)} (h : StaysAt S (withHole σ m0.dmem) M tb freed m0 (withHole σ' d0) T pool wp sc m) :
+    StaysAt S σ M tb freed m0 σ' T pool wp sc m where
+  byte q hm ho := h.byte q hm ⟨fun hx ↦ hx.elim ho.1 fun hx ↦ isNone_not_some hx.2 hm, ho.2⟩
+  block := h.block
+  warm q hq := by
+    rcases h.warm q hq with h | (h | h) | h
+    · exact .inl h
+    · exact .inr (.inl h)
+    · exact .inr (.inr (.inl h.2))
+    · exact .inr (.inr h)
+
 end
 
 section
 variable [Host] {rt : Runtime} {c : Cx} {σ : RtState} {iv pi : LeanVM.Protocol.Digest256} {w : BitVec 64} {Q : BitVec 64 × BitVec 64} {hold : List (BitVec 64 × Nat)}
   {M : BitVec 64 → Prop}
 
-/-- **The end of the joined run, from the build's own start, with the memory that the process keeps**: `Cx.Ended.back`, and `RetainedAt` for the same runtime `σ'`, pool and
-scratches. `h2`, `hT`: the threads detected are two or more, below `2 ^ 64`. `hR`: the ready state at the start, with the caller's runtime `σ` and the memory `M`. -/
+/-- **The end of the joined run, from the build's own start, with the memory that the process keeps**: `Cx.Ended.back`, and `RetainedAt` and `StaysAt` for the same runtime `σ'`,
+pool and scratches. `h2`, `hT`: the threads detected are two or more, below `2 ^ 64`. `hR`: the ready state at the start, with the caller's runtime `σ` and the memory `M`. -/
 theorem Cx.Ended.backReady (hrt : c.rt = holeRt rt c.m0.dmem) (hσ : c.σ0 = withHole σ c.m0.dmem)
     (F : WarmStartAt (some c.n) c.rt c.S c.σ0 c.tb c.off c.prog c.img c.steps c.a 1 c.pool c.wp0 c.sc0 c.m0)
     (hreads : RegionsApart (imageList c.tb) (buildReads proveBuildLoc c.m0)) (hd : c.σ0.tls 0 = c.tb)
@@ -88,7 +100,8 @@ theorem Cx.Ended.backReady (hrt : c.rt = holeRt rt c.m0.dmem) (hσ : c.σ0 = wit
     ∃ σ' T p wp sc W, EndAt rt c.S σ σ' T p wp c.tb c.off sc c.a W Q iv pi w hold
         (traceBlocks m'.dmem (frameAt m' 536)) c.m0 m' ∧
       TraceEnd c.S σ' T p wp c.cell sc c.a W.q.toList (traceBlocks m'.dmem (frameAt m' 536)) c.m0 m' ∧
-      sc.tbs 0 = c.tb ∧ sc.off = c.off ∧ T = c.n ∧ RetainedAt σ M c.m0 σ' c.tb c.off T p wp sc m' := by
+      sc.tbs 0 = c.tb ∧ sc.off = c.off ∧ T = c.n ∧ RetainedAt σ M c.m0 σ' c.tb c.off T p wp sc m' ∧
+      StaysAt c.S σ M c.tb (buildFreed c.a c.m0) c.m0 σ' T p wp sc m' := by
   obtain ⟨rt₀, σ1, T, p, wp, sc, a1, m1, St, hB, -⟩ := E
   obtain ⟨a2, gone, ha, ⟨i, rfl⟩, hg, -, W1, K⟩ := St.kept
   have hr := St.regs
@@ -103,12 +116,13 @@ theorem Cx.Ended.backReady (hrt : c.rt = holeRt rt c.m0.dmem) (hσ : c.σ0 = wit
       rw [K.layout, K.trace]
       rcases ha with rfl | rfl <;> exact hlt)
   have R := K.retained F W1 (by rw [St.count]; exact hT) (by rw [St.count]; exact h2) hR hE fun q hq _ ↦ hU q hq
+  have Y := K.stays F W1 hg ha hr (by rw [St.count]; exact hT) (by rw [St.count]; exact h2) hR hE
   have E := EndAt.back F hreads K hg ha hr hd St.main hh E
   have D := D.back K ha
   rw [hrt, hσ] at E
-  rw [hσ] at R
+  rw [hσ] at R Y
   obtain ⟨σ', rfl, E2⟩ := E.unhole
-  exact ⟨σ', T, p, wp, _, w', E2, D.unhole, W1.tbs, St.off, St.count, R.unhole⟩
+  exact ⟨σ', T, p, wp, _, w', E2, D.unhole, W1.tbs, St.off, St.count, R.unhole, Y.unhole⟩
 
 end
 

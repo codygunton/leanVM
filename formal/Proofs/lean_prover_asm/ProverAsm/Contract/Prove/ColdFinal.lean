@@ -15,6 +15,7 @@ import ProverAsm.Heavy
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
+open ProverX64V3Clmul.Hints (tableLabel)
 open NativeRustcX64 NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Contract.Layout
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Build.X64
 open ProverAsm.Layout.X64.Build ProverAsm.Layout.X64.Build.T ProverAsm.Layout.X64.Build.S3
@@ -93,6 +94,14 @@ theorem StartKept.refl {rt : Runtime} {S : Nat} {σ : RtState} {tb : BitVec 64} 
     goneTables := G.tables
     same := fun _ _ ↦ rfl
     tables := fun _ _ ↦ rfl
+    table := fun q hq ↦ by
+      have ht : (Obj.static (tableLabel, ProverX64V3Clmul.Hints.tableBytes)).In proveImageAll ∧ ∀ o ∈ setupObjs, o ≠ .static (tableLabel, ProverX64V3Clmul.Hints.tableBytes) := by decide +kernel
+      have hn : ∀ o ∈ setupObjs, ¬ InRange (o.at tb).1 (o.at tb).2 q := fun o ho hx ↦ obj_disjoint F.link (setupObj_in setup_sub_proveAll ho) ht.1 (ht.2 o ho) hx hq
+      refine ⟨rfl, fun hx ↦ ?_, fun hx ↦ (regs hx).elim (hn _ scratch_obj) fun hx ↦ ?_⟩
+      · obtain ⟨o, ho, -, hin⟩ := shared_one hx
+        exact hn o ho hin
+      · obtain ⟨-, h⟩ := F.image _ (Obj.region (tb := tb) ht.1)
+        exact (h q hq).2 _ (G.live _ (List.mem_singleton_self _) (Nat.lt_of_le_of_lt (Nat.zero_le _) hx)) hx
     live := fun _ hb _ ↦ hb
     own := fun _ hq ↦ .inl hq
     caller := rfl

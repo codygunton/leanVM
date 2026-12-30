@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 
 - `entry_at118`: each state at 118 that the real run reaches has the build's start (`Entry`, `BuildRest`, `TABLES` built);
 - `from_entry`: from the entry through 118 to the cuts of the build, or to an error before it (`FrontErr`), or to a stop (`FromEntry`);
-- **`prove_execution_packets`**: the same at the call in Prove, from the caller's `ProveLibrary`, `ProveLink`, `AtProve` and `AtExecution`.
+- **`prove_execution_packets`**: the same at the call in Prove, from the caller's `ProveLibrary`, `BuildRunLink`, `AtProve` and `AtExecution`.
 
 **The caller owes**: these four; that the input is valid; that `execute_with` gives a run of the input's own program (`RunsProg`); that `TABLES` is built at the call; and in `AtProve`, the image
 `proveImageAll` at Prove's entry. Nothing here proves that a linked host has them.
@@ -60,7 +60,7 @@ variable [Host] {cold : Option Nat} {rt : Runtime} {S T k unit cap tlsOff : Nat}
 local notation "Hw" => warmHold σ tb T pool wp sc mx.dmem
 
 /-- **The build's start in the real run**: each state at 118 that the run from `prove_execution`'s entry reaches (`At118At`) has `Entry`, `BuildRest` and `TABLES` built. The
-blocks that the caller keeps are the program's and `TABLES`' buffers. -/
+blocks that the caller keeps are the program's and `TABLES`' buffers. Those that the build and the trace's drop free are the run's and the lanes'. -/
 theorem entry_at118
     (W : WarmBaseAt cold σ mx tb tlsOff (S + hF.P + 8) unit R buf cap T pool wp cell sc)
     (P : PoolPlaced σ T pool wp cell sc mx.dmem) (hpl : 2 ≤ T → PoolPlaces σ T pool wp cell sc mx.dmem)
@@ -75,7 +75,8 @@ theorem entry_at118
     (hstack : program.stacked.map ProverAsm.Model.Shim.kOf = (bytecodeWords x.prog).toArray) (hρ : ρ = x.rho)
     (hlate : RegionsApart (proveImage.writable ++ proveImage.cells tb) (lateObjs mx)) :
     ∃ a, Entry rt (S + 8) σ1 tb tlsOff x (reg mx .r8) img steps (bl ++ gPowBlocks m1.dmem) a m1 ∧
-      BuildRest (S + 8) σ1 tb tlsOff a m1 ∧ ProgramPowersAt σ1 m1.dmem := by
+      BuildRest (S + 8) σ1 tb tlsOff a m1 ∧ ProgramPowersAt σ1 m1.dmem ∧
+        ∀ b ∈ a.taken ++ traceBlocks m1.dmem (off (proveBuildLoc.exec m1) 56), b ∈ ebl ++ kbl := by
   have hX := headRepr_run Block
   obtain ⟨a, bs, C, A, -, hI, hh, hs⟩ := runIn_of_at118 h1 h hL hC hrun
   have F := h1.start_of W P hpl hT hb hc hpath h hstk C A hI
@@ -134,7 +135,7 @@ theorem entry_at118
         · exact (hbl r hr).2.1.shared q hx (late_shared hq)
         · exact (SF.buffer_in hr).1.shared q hx (late_shared hq)
     · exact seed.offPool r hr q hx hq
-  refine ⟨a, ?_, hrest, F.tables, ?_⟩
+  refine ⟨a, ?_, hrest, ⟨F.tables, ?_⟩, fun b hb ↦ A.perm.subset hb⟩
   swap
   · rcases F.tables.2.2.2.2 with h3 | ⟨h0, -⟩
     · exact absurd (h3.2.symm.trans F.built) (by decide)
@@ -283,7 +284,8 @@ theorem from_entry {Z H : BitVec 64 → Prop} {σ0 σs : RtState} {m0 ms : Machi
     (hspan : ∀ g buf cap L inputs, (argsOf e g program ks buf cap L inputs).run.span < 2 ^ 60)
     (hstack : program.stacked.map ProverAsm.Model.Shim.kOf = (bytecodeWords x.prog).toArray) (hρ : ρ = x.rho)
     (hQ : ∀ σ1 hold a m1, Entry rt (S + 8) σ1 tb tlsOff x (reg mx .r8) img steps hold a m1 → BuildRest (S + 8) σ1 tb tlsOff a m1 →
-      ProgramPowersAt σ1 m1.dmem → Eventually (step1 Host.exe) (Q σ1 hold a m1) ⟨m1, Host.addrOf (k + 118)⟩) :
+      ProgramPowersAt σ1 m1.dmem → (∀ b ∈ a.taken ++ traceBlocks m1.dmem (off (proveBuildLoc.exec m1) 56), b ∈ ebl ++ kbl) →
+      Eventually (step1 Host.exe) (Q σ1 hold a m1) ⟨m1, Host.addrOf (k + 118)⟩) :
     ∃ cold T pool wp sc, WarmBaseAt cold σ mx tb tlsOff (S + hF.P + 8) 0 (fun _ ↦ False) 0 0 T pool wp cell sc ∧
       Eventually (step1 Host.exe) (FromEntry cold C rt S k σ T pool wp cell tb sc tlsOff x program e ks bl ebl kbl ρ img steps mx Q)
         ⟨mx, Host.addrOf k⟩ := by
@@ -297,8 +299,8 @@ theorem from_entry {Z H : BitVec 64 → Prop} {σ0 σs : RtState} {m0 ms : Machi
   · exact hs.elim
   · obtain ⟨m1, pc⟩ := st
     obtain rfl : pc = _ := hpc
-    obtain ⟨a, he, hR, hpow⟩ := entry_at118 W hP hpl hG hT hb hc hpath hpre hstk hL hM hC hrun hspan h1 hstack hρ hK.late
-    exact (hQ _ _ a m1 he hR hpow).mono fun _ hx ↦ .build d m1 σ1 a hr h1 he hx
+    obtain ⟨a, he, hR, hpow, hfr⟩ := entry_at118 W hP hpl hG hT hb hc hpath hpre hstk hL hM hC hrun hspan h1 hstack hρ hK.late
+    exact (hQ _ _ a m1 he hR hpow hfr).mono fun _ hx ↦ .build d m1 σ1 a hr h1 he hx
   · exact .done _ (.front hs)
   · exact .done _ (.layout d hd h hs)
 
@@ -356,7 +358,7 @@ theorem prove_execution_packets (K : RunCode cd) (L : BuildRunLink) (E : LayoutS
     ColdLibs.of_contracts B.contracts B.df (by omega) B.worker
   obtain ⟨cold, T, pool, wp, sc, -, hrun'⟩ := from_entry (C := C) K he' A.shared.image A.shared.writes A.shared.hole ht hb L.build L.path B.df (by omega)
     hlib.2.2.2.2.2.2.2.2.1 (LayoutCall.of_run K (LayoutLib.of_contracts B.contracts.1 (Nat.le_add_right _ 176)) E (by omega) (by omega) (by omega) (by omega))
-    hstk hL hM hC hrun hspan (A.made.stacked hv) rfl fun σ' hold a m1 F R hpow ↦ packets_run K F hB hpow R
+    hstk hL hM hC hrun hspan (A.made.stacked hv) rfl fun σ' hold a m1 F R hpow _ ↦ packets_run K F hB hpow R
   exact ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, κ, img, steps, hran, hrun'⟩
 
 end

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Contract.Prove.ColdMoved
+public import ProverX64V3Clmul.Hints.Contract
 import ProverAsm.Contract.Prove.ImageAll
 import ProverAsm.Contract.Prove.ImageHere
 import ProverAsm.Contract.Prove.LeftHeld
@@ -29,6 +30,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Layout ProverAsm.Layout
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Build.X64 (gPowTablesLabel gPowBlocks GPowTablesAt)
 open ProverAsm.Contract.Bus.LayoutDrop (layoutBlocks)
+open ProverX64V3Clmul.Hints (tableLabel)
 open ProverAsm.Contract.Bus.Callees ProverAsm.Contract.Bus.Callees
 open NativeRustcX64.Sym.Cfg (Unm)
 open LeanVM.Prover LeanVM.Semantics LeanVM.Extraction LeanVM
@@ -46,6 +48,9 @@ private theorem writes_sub : Obj.static (poolLabel, 16) :: spawnObjs ⊆ setupOb
 
 private theorem kept_objs : ∀ o ∈ Obj.static (poolLabel, 16) :: spawnObjs,
     o ≠ .cell (inTaskDtpoffLabel, 1) ∧ o ≠ .static (gPowTablesLabel, 56) := by decide +kernel
+
+/-- `TABLE` is one of the image's statics, and none that a setup or a dispatch uses. -/
+private theorem table_obj : (Obj.static (tableLabel, ProverX64V3Clmul.Hints.tableBytes)).In proveImageAll ∧ ∀ o ∈ setupObjs, o ≠ .static (tableLabel, ProverX64V3Clmul.Hints.tableBytes) := by decide +kernel
 
 private theorem tables_in : (Obj.static (gPowTablesLabel, 56)).In proveImageAll :=
     warmStatics_prove _ (by simp [warmStatics])
@@ -74,7 +79,7 @@ structure SetupLeft (σ0 : RtState) (tb : BitVec 64) (off : Nat) (gone : List (B
     (InRange (scratchCell tb off) scratchCellBytes q ∨ InRange (tb + addrOf workerIdDtpoffLabel) 8 q) ∨ σ0.own q ∨ (m0.dmem.get? q).isNone ∨ InRegions gone q
 
 /-- **What the moved start keeps of the build's start** `m0`: its bytes off the runtime, the image and the blocks `gone`
-(`Firm`), `TABLES`, the live blocks, and the places of the caller's bytes. What a dispatch or the threads use there is
+(`Firm`), `TABLES`, `TABLE`, the live blocks, and the places of the caller's bytes. What a dispatch or the threads use there is
 off the bytes that are kept. `setup`: with two threads or more, what the setup leaves (`SetupLeft`). -/
 structure StartKept (S : Nat) (σ0 : RtState) (tb cell : BitVec 64) (gone : List (BitVec 64 × Nat)) (a : BuildArgs)
     (m0 : MachineData) (σ1 : RtState) (T : Nat) (p wp : BitVec 64) (sc : Scratches) (m1 : MachineData) : Prop where
@@ -83,6 +88,8 @@ structure StartKept (S : Nat) (σ0 : RtState) (tb cell : BitVec 64) (gone : List
   goneTables : RegionsApart gone (gPowBlocks m0.dmem)
   same : ∀ q, Firm σ0 tb gone m0 q → m1.dmem.get? q = m0.dmem.get? q
   tables : ∀ q, InRange (addrOf gPowTablesLabel) 56 q → m1.dmem.get? q = m0.dmem.get? q
+  table : ∀ q, InRange (addrOf tableLabel) ProverX64V3Clmul.Hints.tableBytes q → m1.dmem.get? q = m0.dmem.get? q ∧
+    ¬ Shared σ1 T p wp cell sc m1.dmem q ∧ ¬ InRegions (sc.regions T) q
   live : ∀ b ∈ σ0.live, b ∉ gone → b ∈ σ1.live
   own : ∀ q, σ1.own q → σ0.own q ∨ Unm m0 q ∨ InRegions gone q
   caller : callerRegions a m1 = callerRegions a m0
@@ -333,33 +340,32 @@ theorem WarmStartAt.moved (F : WarmStartAt (some n) rt S σ0 tb off prog img ste
     · exact .inr (.inl ⟨i, hi', .inr h⟩)
   have R := M.ready B su hl h2 hsi hi hS8 hS hst
   have hrt := M.runtime B su hl hsi hst F.runtime F.frame.got
-  have fixedClear : ∀ {q}, InRegions proveImageAll.fixed q → Clear σ tb off line m q := fun {q} ⟨r, hr, hq⟩ ↦ by
-    obtain ⟨h1, h3⟩ := F.image r (fixed_region (tb := tb) hr)
+  -- a byte of the image that is in no object of a setup or a dispatch
+  have idleClear : ∀ {r}, r ∈ imageList tb → ∀ {q}, InRange r.1 r.2 q → (∀ o ∈ setupObjs, ¬ InRange (o.at tb).1 (o.at tb).2 q) →
+      Clear σ tb off line m q := fun {r} hr {q} hq hn ↦ by
+    obtain ⟨h1, h3⟩ := F.image r hr
     have hm := BarFix.mapped h1 hq
     have ho := (h3 q hq).1
-    have hg := imgGone (fixed_region (tb := tb) hr) hq
+    have hg := imgGone hr hq
     exact ⟨B.kept q ho hg hm, fun hx ↦ not_loose hm ho hg (B.own q hx),
-      fun hx ↦ obj_fixed F.link (inAll List.mem_cons_self) hr hq (by rwa [scratchCell_obj B.cold.loader.scratch] at hx),
-      fun hx ↦ obj_fixed F.link (setupObj_in setup_sub_proveAll worker_obj) hr hq hx,
-      fun hx ↦ not_loose hm ho hg (B.line_start hx),
-      fun l hl' hx ↦ obj_fixed F.link (setupObj_in setup_sub_proveAll (start_obj l hl')) hr hq hx⟩
-  have fixedNot : ∀ {q}, InRegions proveImageAll.fixed q → ¬ Shared (movedRt σ0 σ σ' gone (lineBlock line)) n p wp
-      (tb + addrOf workerIdDtpoffLabel) (setUpScratches σ' off line) d' q := fun {q} hf hx ↦ by
-    have c := fixedClear hf
-    obtain ⟨r, hr, hq⟩ := hf
+      fun hx ↦ hn _ scratch_obj (by rwa [scratchCell_obj B.cold.loader.scratch] at hx), fun hx ↦ hn _ worker_obj hx,
+      fun hx ↦ not_loose hm ho hg (B.line_start hx), fun l hl' hx ↦ hn _ (start_obj l hl') hx⟩
+  have idleNot : ∀ {r}, r ∈ imageList tb → ∀ {q}, InRange r.1 r.2 q → (∀ o ∈ setupObjs, ¬ InRange (o.at tb).1 (o.at tb).2 q) →
+      ¬ Shared (movedRt σ0 σ σ' gone (lineBlock line)) n p wp (tb + addrOf workerIdDtpoffLabel) (setUpScratches σ' off line) d' q := fun {_} hr {q} hq hn hx ↦ by
+    have c := idleClear hr hq hn
     obtain ⟨c1, -, -⟩ := su.clear h2 c
     rcases (M.shared B su hl h2 hsi hst).mp hx with (h | h | h | h | h) | h
     · exact absurd (.inl h) c1
-    · exact obj_fixed F.link (o := .static (topologyLabel, 24)) (setupObj_in setup_sub_proveAll (by decide +kernel)) hr
-        hq
-        (Nat.lt_of_lt_of_le h (show topoBytes ≤ 24 by decide))
-    · exact obj_fixed F.link (o := .static (poolLabel, 16)) (setupObj_in setup_sub_proveAll (by decide +kernel)) hr hq
-        (Nat.lt_of_lt_of_le h (show poolStaticBytes ≤ 16 by decide))
+    · exact hn (.static (topologyLabel, 24)) (by decide +kernel) (Nat.lt_of_lt_of_le h (show topoBytes ≤ 24 by decide))
+    · exact hn (.static (poolLabel, 16)) (by decide +kernel) (Nat.lt_of_lt_of_le h (show poolStaticBytes ≤ 16 by decide))
     · exact absurd h c.word
-    · exact obj_fixed F.link (o := .static (globalPanicCountLabel, 8)) (setupObj_in setup_sub_proveAll (by
-        decide +kernel))
-        hr hq h
+    · exact hn (.static (globalPanicCountLabel, 8)) (by decide +kernel) h
     · exact absurd (.inr (.inr h)) c1
+  have fixedIdle : ∀ {r}, r ∈ proveImageAll.fixed → ∀ {q}, InRange r.1 r.2 q → ∀ o ∈ setupObjs, ¬ InRange (o.at tb).1 (o.at tb).2 q := fun hr _ hq _ ho ↦
+    obj_fixed F.link (setupObj_in setup_sub_proveAll ho) hr hq
+  have fixedClear : ∀ {q}, InRegions proveImageAll.fixed q → Clear σ tb off line m q := fun {_} ⟨_, hr, hq⟩ ↦ idleClear (fixed_region (tb := tb) hr) hq (fixedIdle hr hq)
+  have tableIdle : ∀ {q}, InRange (addrOf tableLabel) ProverX64V3Clmul.Hints.tableBytes q → ∀ o ∈ setupObjs, ¬ InRange (o.at tb).1 (o.at tb).2 q := fun hq o ho hx ↦
+    obj_disjoint F.link (setupObj_in setup_sub_proveAll ho) table_obj.1 (table_obj.2 o ho) hx hq
   refine ⟨{
     rows := F.rows
     counters := F.counters
@@ -478,12 +484,18 @@ theorem WarmStartAt.moved (F : WarmStartAt (some n) rt S σ0 tb off prog img ste
     goneTables := hG.tables
     same := fun q hq ↦ M.same_firm B hq
     tables := tabOld
+    table := fun q hq ↦
+      have hr := Obj.region (tb := tb) table_obj.1
+      ⟨imgOld hr hq fun o ho ↦ tableIdle hq o ((List.mem_cons.mp ho).elim (fun h ↦ h ▸ scratch_obj) fun h ↦ writes_sub h), idleNot hr hq (tableIdle hq),
+        (su.clear h2 (idleClear hr hq (tableIdle hq))).2.1⟩
     live := liveKeep
     own := fun q hq ↦ movedRt_own B su hq
     caller := eCaller
     trace := by rw [eExec]; exact eTrace
     fresh := fun b hb ↦ movedRt_live B su hb
-    fixed := fun q hq ↦ ⟨let ⟨r, hr, hx⟩ := hq; fixOld r hr q hx, fixedNot hq, (su.clear h2 (fixedClear hq)).2.1⟩
+    fixed := fun q hq ↦
+      let ⟨r, hr, hx⟩ := id hq
+      ⟨fixOld r hr q hx, idleNot (fixed_region (tb := tb) hr) hx (fixedIdle hr hx), (su.clear h2 (fixedClear hq)).2.1⟩
     off := fun q hq ↦ ⟨(clearNot (hq.clear B)).resolve_right hq.image, (su.clear h2 (hq.clear B)).2.1⟩ }⟩
   · by_cases h0 : b ∈ σ0.live
     · exact F.frame.live b h0

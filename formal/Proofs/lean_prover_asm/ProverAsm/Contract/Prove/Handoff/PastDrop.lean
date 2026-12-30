@@ -87,7 +87,7 @@ theorem fromEntry_past {Block : Type} {cold : Option Nat} {C : ProverAsm.Model.O
       (PastFrom N Z σ0 m0 rt (S + 8) k · tb tlsOff x (reg mx .r8) · · ·)) st := by
   cases h with
   | build d m1 σ' a runs at_ entry cut =>
-    obtain ⟨-, R, M, hM, hx⟩ := cut
+    obtain ⟨-, R, M, _, hM, -, hx⟩ := cut
     exact ((hx.late entry R (Nat.le_add_left _ _)).past (hN entry R)).mono fun _ hx ↦ .build d m1 σ' a runs at_ entry ⟨R, M, hM, hx⟩
   | front err => exact .done _ (.front err)
   | layout d runs h69 stop => exact .done _ (.layout d runs h69 stop)

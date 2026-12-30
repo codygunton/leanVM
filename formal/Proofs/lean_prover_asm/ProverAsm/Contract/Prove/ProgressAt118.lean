@@ -12,7 +12,7 @@ import ProverAsm.Heavy
 `PacketCuts` says what the build leaves for the commitment. Here is what it does to the pool: from the start `m` at 118 to 2656 the run is one `DispatchRt` with the blocks that the
 build frees, the pool's placement is kept, and `IN_TASK` is clear. It says nothing of the witness.
 
-- `ProgressCut`: these three clauses at 2656, or a stop; `PoolCut`: for a run that sets the pool up, the pool that is there at 2656, or a stop;
+- `ProgressCut`: these three clauses at 2656, or a failed allocation; `PoolCut`: for a run that sets the pool up, the pool that is there at 2656, or a stop;
 - `progress_run`: for each state at 118 with the facts of the build's start;
 - **`progress_at_execution`**: `prove_execution` in a call of Prove, from its entry to such a state at 118, or to `FrontErr`, or to a stop of `layout_of`.
 
@@ -31,12 +31,12 @@ open NativeRustc.ElfWitness (Sizes FlatSec)
 @[expose] public section
 
 /-- **The pool after the build** from the start `m` with the pool at `pool`: at 2656 the runtime after one `DispatchRt` with the blocks `a.taken` freed, the pool's placement with the
-scratches' new lines, and `IN_TASK` clear; or a stop. -/
+scratches' new lines, and `IN_TASK` clear; or a failed allocation. -/
 def ProgressCut [Host] (rt : Runtime) (k : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches) (a : BuildArgs) (m : MachineData)
     (st : MachineState) : Prop :=
   (st.pc = Host.addrOf (k + 2656) ∧ ∃ σ' lines, DispatchRt rt σ σ' pool wp cell T sc a.taken lines m st.data ∧
     PoolPlacementAt σ' T pool wp cell { sc with lines := lines } st.data.dmem ∧
-    ProverAsm.Runtime.WordAt st.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 0) ∨ AtStop st
+    ProverAsm.Runtime.WordAt st.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 0) ∨ AllocationStop st
 
 /-- **The pool after a build that sets it up**: at 2656 a pool that is ready, with its placement, and `IN_TASK` clear; or a stop of the build. -/
 def PoolCut [Host] (rt : Runtime) (k : Nat) (tb : BitVec 64) (tlsOff : Nat) (m : MachineData) (st : MachineState) : Prop :=
@@ -81,13 +81,13 @@ private theorem progress_warm {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : Rt
     hcb.counters hcb.memory K.fills B.pad B.malloc B.calloc B.realloc B.aligned B.free B.memset B.tls B.plt B.drain B.budget
     B.claim B.copyM B.linear (htb.symm ▸ B.lone) B.memcpy B.memcpyM B.mem B.fillB B.fillS B.fillD B.fillL).bind fun cut hx ↦ ?_
   rcases hx with hx | ⟨-, -, hx⟩
-  · exact .done _ (.inr hx.atStop)
+  · exact .done _ (.inr hx.failure)
   refine hx.bind fun joined hx ↦ ?_
   rcases hx with hx | ⟨-, -, hx⟩
-  · exact .done _ (.inr hx.atStop)
+  · exact .done _ (.inr hx.failure)
   refine hx.bind fun mid hx ↦ ?_
   rcases hx with hx | ⟨-, -, hx⟩
-  · exact .done _ (.inr hx.atStop)
+  · exact .done _ (.inr hx.failure)
   refine hx.mono fun stop ⟨hpc, hE, _⟩ ↦ .inl ⟨hpc, ?_⟩
   obtain ⟨σ', lines, _, -, -, -, -, -, hD, -, hit, -, hs, -⟩ := BuildPostRtTabs.toEnd hE.1
   have h := ProverAsm.Layout.X64.Build.Back.placed_of_build W.buildPre hp hD hs

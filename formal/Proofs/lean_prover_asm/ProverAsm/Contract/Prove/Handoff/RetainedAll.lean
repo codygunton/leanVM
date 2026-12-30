@@ -122,11 +122,11 @@ private theorem retained_two [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {�
   · exact .done _ (.inl (hstop hx))
   refine hx.mono fun stop ⟨hpc, hE⟩ ↦ .inr ⟨hpc, ?_⟩
   obtain ⟨-, -, -, -, -, -, -, -, -, -, hQ⟩ := id hE
-  obtain ⟨σb, T', pool, wp, sc, w, hEnd, t, htb, hoff, rfl, hK⟩ := Cx.Ended.backReady (rt := rt) (σ := σ)
+  obtain ⟨σb, T', pool, wp, sc, w, hEnd, t, htb, hoff, rfl, hK, hY⟩ := Cx.Ended.backReady (rt := rt) (σ := σ)
     (c := { coldCx rt S Si tlsOff T k σ tb 0#64 0#64 line x.prog img steps a m with
       Stp := ColdEndStop (ProverX64V3Clmul.Runtime.holeRt rt m.dmem) Si tb tlsOff ⟨m, Host.addrOf (k + 118)⟩ }) rfl rfl E.start n1 F.dispatcher
     hseed (fun q hq ↦ (F.seedOff q hq).2.2.2.1) (F.rate.1 ▸ F.rate.2) hkeep n6 h2 hT hR hQ hE
-  exact retained_of_build K B F hpow W hpc hEnd t hK htb hoff hT hle
+  exact retained_of_build K B F hpow W hpc hEnd t hK hY htb hoff hT hle
 
 /-- **The build's run and the trace's drop, with the memory that the process keeps**, for every state of the pool and every count of threads: `packets_run`, and at 2656 and at 2658
 the ready state with the memory `WarmMem` of the packet's pool, whose bytes were in `M`, or the runtime's, unmapped or in a live block at 118. -/
