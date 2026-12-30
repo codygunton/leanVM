@@ -13,6 +13,7 @@ import ProverAsm.Heavy
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Runtime
@@ -34,7 +35,7 @@ open ProverX64V3Clmul.Shim.StartK (StartSpecAlloc startWrites)
 @[expose] public section
 
 /-- **`FirstLaunch`, the call with few shared reads** (`RunCallTight`). -/
-structure FirstLaunchTight [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : Input) (m : MachineData)
+structure FirstLaunchTight [CallShape] [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : Input) (m : MachineData)
     (c : SegRun.Top.Ctx) (s : WalkState GPow) (st : MachineState) : Prop where
   call : ∃ program bl0 σ0 m0 bl, OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl true m ∧ RunCallTight b.rt tb off S ks x program m c ∧
     RunsBy Host.exe (PastSeedTight b tb off S k ks ke x program σ0 true m) ⟨m, Kraken.label! executeOnceLabel⟩ st
@@ -43,7 +44,7 @@ structure FirstLaunchTight [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 6
 
 /-- **The ends of the run** from Prove's entry `b`, as `SegJoinEnd`, with the stops of the claims in `Claim`, and the call with few shared reads. "None came before" is said of the states with
 such a call (`PastSeedTight`), so these are not ends of `SegJoinEnd`. -/
-inductive SegJoinEndIn [Host] (Claim : MachineState → Prop) {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx)
+inductive SegJoinEndIn [CallShape] [Host] (Claim : MachineState → Prop) {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx)
     (tb : BitVec 64) (off S k ks ke : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : Input) (st : MachineState) : Prop
   | kept {m : MachineData} {c : SegRun.Top.Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n Sc : Nat} (at_ : FirstLaunchTight b tb off S k ks ke Hm x m c s st)
       (pool : 2 ≤ c.threads → ¬ PoolUninit m.dmem) (room : b.rt.budget + 6128 ≤ Sc) (join : WarmJoin Claim off Sc c s t yp p n st)

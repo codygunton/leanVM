@@ -19,6 +19,7 @@ It stands beside `prove_pages` and has its premises, with the place of `cpu::pro
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
@@ -44,7 +45,7 @@ public section
   in `P` pages, the serial run's number or one more, and that only if its cells fill its pages. From `st`, if each read of the run was written, 69 (`layout`); and `prove_execution`'s entry `mx`, and
   from there the build's start with its cuts, `FrontErr` or a stop (`build`);
 - `early`, `inside`: the ends before it, as in `PagesEnd`. -/
-inductive PublicationEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off kp cd S : Nat)
+inductive PublicationEnd [CallShape] [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off kp cd S : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (st : MachineState) : Prop
   | published {σ program bl m} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} {P : Nat} {ebl kbl σ1 H1}
       (at_ : AtProve b tb cell off Hm x σ program bl m) (serial : SerialRun x program m1 y es)
@@ -62,7 +63,7 @@ inductive PublicationEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTr
   | early (end_ : ReturnK C₀ b tb x st ∨ AllocAbort st) (notMet : RunsBy Host.exe (AtCpuProve b tb cell off Hm x) ⟨b.m0, Host.addrOf b.k⟩ st)
   | inside {σ program bl m} {y : WalkState GPow} {es : List Emit} (at_ : AtProve b tb cell off Hm x σ program bl m)
       (called : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩)
-      (in_ : InOnce (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) b.rt (S + segRunFrame + frameSize) x
+      (in_ : InOnce (publishVocab tb off σ m m.dmem) (callRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) b.rt (S + segRunFrame + frameSize) x
         (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m ⟨b.m0, Host.addrOf b.k⟩ st)
       (stop : AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
 

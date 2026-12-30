@@ -19,6 +19,7 @@ import ProverAsm.Heavy
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
@@ -26,7 +27,6 @@ open ProverAsm.Commit.X64.Ood.Entry (OodStart startLoc)
 open ProverAsm.Commit.X64.Keep (ImageSource)
 open ProverAsm.Layout.X64.Build.S4 (FillsTo)
 open ProverAsm.Model.End (HeapBlock EntryTypes ReplayFacts)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Orch (Callees)
@@ -40,7 +40,7 @@ open scoped List
 
 /-- **The state `f` at 2658 with all that the next stage gets, and the states that this names on the path `L`**, after the states `D`: `prove_execution`'s entry `mx` with the published run, the build's
 start `m1` (118) with the arguments `a`, the window `w` (1856), the build's end `e` (2656) and `f`, in this order. The other names are as in `CommitReady`. `M`: the memory that the process keeps. -/
-def CommitReadyOn [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (H : BitVec 64 → Prop) (tb : BitVec 64) (off cd : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
+def CommitReadyOn [CallShape] [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (H : BitVec 64 → Prop) (tb : BitVec 64) (off cd : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
     {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState) (m0 : MachineData)
     (D L : List MachineState) (f : MachineState) : Prop :=
   ∃ (P : Nat) (C : Callees (EntryTypes RunTrace Block)) (mx : MachineData) (σ1 : RtState) (M : BitVec 64 → Prop) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m1 : MachineData) (w e : MachineState),
@@ -64,21 +64,21 @@ variable [Host] {Block : Type} {b : ProverX64V3Clmul.Shim.Ctx} {H : BitVec 64 �
   {bl0 : List HeapBlock} {σ0 : RtState} {m0 m : MachineData} {D D' L : List MachineState} {f : MachineState} {W Et Ep Stop : MachineState → Prop} {End : List MachineState → Prop}
 
 /-- Fewer states before. -/
-theorem CommitReadyOn.anti (h : CommitReadyOn Block b H tb off cd Hm x Rp program y es bl0 σ0 m0 D' L f) (hD : D <+ D') : CommitReadyOn Block b H tb off cd Hm x Rp program y es bl0 σ0 m0 D L f := by
+theorem CommitReadyOn.anti [CallShape] (h : CommitReadyOn Block b H tb off cd Hm x Rp program y es bl0 σ0 m0 D' L f) (hD : D <+ D') : CommitReadyOn Block b H tb off cd Hm x Rp program y es bl0 σ0 m0 D L f := by
   obtain ⟨P, C, mx, σ1, M, hold, a, m1, w, e, hp, h⟩ := h
   exact ⟨P, C, mx, σ1, M, hold, a, m1, w, e, ((((hD.append_right _).append_right _).append_right _).append_right _ |>.append_right _).trans hp, h⟩
 
-theorem CommitReadyOn.mem (h : CommitReadyOn Block b H tb off cd Hm x Rp program y es bl0 σ0 m0 D L f) : f ∈ L := by
+theorem CommitReadyOn.mem [CallShape] (h : CommitReadyOn Block b H tb off cd Hm x Rp program y es bl0 σ0 m0 D L f) : f ∈ L := by
   obtain ⟨_, _, _, _, _, _, _, _, _, _, hp, -⟩ := h
   exact hp.subset (List.mem_append_right _ (List.mem_singleton_self f))
 
 /-- **`CommitReady`**, without the path. -/
-theorem CommitReadyOn.ready (h : CommitReadyOn Block b H tb off cd Hm x Rp program y es bl0 σ0 m0 D L f) : CommitReady Block b H tb off cd Hm x Rp program y es bl0 σ0 m0 f := by
+theorem CommitReadyOn.ready [CallShape] (h : CommitReadyOn Block b H tb off cd Hm x Rp program y es bl0 σ0 m0 D L f) : CommitReady Block b H tb off cd Hm x Rp program y es bl0 σ0 m0 f := by
   obtain ⟨P, C, mx, σ1, _, hold, a, m1, w, _, -, h1, h2, h3, h4, -, -, -, -, h5⟩ := h
   exact ⟨P, C, mx, σ1, hold, a, m1, w.data, h1, h2, h3, h4, h5⟩
 
 /-- **`CommitPre` at 2658**, with `ood_sample`'s start and the image there, for the witness that the model builds from the arguments `a`; and `a` is what the build's start `m1` on the path has. -/
-theorem CommitReadyOn.commitPre (h : CommitReadyOn Block b H tb off cd Hm x Rp program y es bl0 σ0 m0 D L f) (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8)) :
+theorem CommitReadyOn.commitPre_on [CallShape] (h : CommitReadyOn Block b H tb off cd Hm x Rp program y es bl0 σ0 m0 D L f) (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8)) :
     f.pc = Host.addrOf (cd + 2658) ∧ ∃ (mx m1 : MachineData) (σ1 : RtState) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches)
         (v : ProverAsm.Model.Witness.Columns.StackWitness) (chunk : Nat),
       D ++ [⟨mx, Host.addrOf cd⟩] ++ [⟨m1, Host.addrOf (cd + 118)⟩] ++ [f] <+ L ∧
@@ -91,6 +91,17 @@ theorem CommitReadyOn.commitPre (h : CommitReadyOn Block b H tb off cd Hm x Rp p
   obtain ⟨chunk, h0, hb⟩ := h.built
   refine ⟨h.pc, mx, m1, σ1, hold, a, σ, T, pool, wp, sc, v, chunk, .trans ?_ hp, F, F.rows, h0, hb, h.commitPre F h8 hc hw, h.oodStart F h8, h.imageSource F h8⟩
   exact ((List.sublist_append_left _ _).trans (List.sublist_append_left _ _)).append_right _
+
+/-- **`commitPre_on` for the C entry's program** (`shimRepr`). -/
+theorem CommitReadyOn.commitPre (h : CommitReadyOn Block b H tb off cd Hm x Rp program y es bl0 σ0 m0 D L f) (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8)) :
+    f.pc = Host.addrOf (cd + 2658) ∧ ∃ (mx m1 : MachineData) (σ1 : RtState) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches)
+        (v : ProverAsm.Model.Witness.Columns.StackWitness) (chunk : Nat),
+      D ++ [⟨mx, Host.addrOf cd⟩] ++ [⟨m1, Host.addrOf (cd + 118)⟩] ++ [f] <+ L ∧
+      ProverAsm.Contract.Prove.Handoff.Entry b.rt (execStack b + 8) σ1 tb off x (reg mx .r8) ex.memory Rp.steps hold a m1 ∧ RunRows x.prog ex.memory Rp.steps a ∧
+      0 < chunk ∧ ProverAsm.Model.Witness.Columns.build chunk a.fill a.run a.stackLayout = some v ∧
+      CommitPre b.rt (execStack b + 8) σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc startLoc v.q.toList f.data ∧
+      OodStart (execStack b + 8) σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc v.q.toList f.data ∧ ImageSource (execStack b + 8) σ T (tb + addrOf workerIdDtpoffLabel) sc f.data :=
+  CommitReadyOn.commitPre_on h hc hw
 
 /-! ## The passes, with the states before them kept -/
 
@@ -152,7 +163,7 @@ theorem fillsTo_after {Call : Nat → MachineState → Prop} {Done : Nat → Mac
 /-! ## The steps of `prove_run` -/
 
 /-- **The steps from `prove_execution`'s entry with no error end at 2658**, with their states on the path. -/
-theorem EntryWhole.readyOn (h : EntryWhole Ep False H Block PagesOf b tb off cd Hm x Rp program y es bl0 σ0 m0 L D) (hv : ProverAsm.Statement.ValidInput x) (made : ProverX64V3Clmul.Shim.StartProgram x program)
+theorem EntryWhole.readyOn [CallShape] (h : EntryWhole Ep False H Block PagesOf b tb off cd Hm x Rp program y es bl0 σ0 m0 L D) (hv : ProverAsm.Statement.ValidInput x) (made : ProverX64V3Clmul.Shim.StartProgram x program)
     (hser : SerialRun x program m1 y es) : ∃ f, CommitReadyOn Block b H tb off cd Hm x Rp program y es bl0 σ0 m0 D L f := by
   obtain ⟨⟨mx, _⟩, -, rfl, C, P, hP, hC, e1, σ1, _, _, _, _, _, _, h⟩ := h
   rcases h with ⟨_, -, h | ⟨-, _, -, h⟩⟩ | ⟨d, m2, σ, M, a, -, -, hE, w, j, -, h1, h2, -, -, h⟩
@@ -164,7 +175,7 @@ theorem EntryWhole.readyOn (h : EntryWhole Ep False H Block PagesOf b tb off cd 
   refine ⟨f, P, C, mx, σ, M, _, a, m2, w, e, (List.Sublist.append_right (List.Sublist.append_right (.trans ?_ hA) _) _).trans hf, hser.pages_cases hv made hP.1 hP.2, hC, e1, hE, h1, h2, h3, h4, h5⟩
   exact ((one.append_right _).append_right _).trans one
 
-theorem ReturnedWhole.readyOn (h : ReturnedWhole Ep False H Block PagesOf b tb off cd S k ke Hm x Rp program y es bl0 σ0 m0 m L D) (hv : ProverAsm.Statement.ValidInput x)
+theorem ReturnedWhole.readyOn [CallShape] (h : ReturnedWhole Ep False H Block PagesOf b tb off cd S k ke Hm x Rp program y es bl0 σ0 m0 m L D) (hv : ProverAsm.Statement.ValidInput x)
     (made : ProverX64V3Clmul.Shim.StartProgram x program) (hser : SerialRun x program m1 y es) : ∃ f, CommitReadyOn Block b H tb off cd Hm x Rp program y es bl0 σ0 m0 D L f := by
   have one : ∀ {A : List MachineState} {q : MachineState}, A <+ A ++ [q] := List.sublist_append_left _ _
   obtain ⟨_, -, -, -, -, ⟨-, h⟩ | ⟨-, _, _, _, _, _, _, -, -, -, -, -, -, -, -, -, h⟩⟩ := h
@@ -172,7 +183,7 @@ theorem ReturnedWhole.readyOn (h : ReturnedWhole Ep False H Block PagesOf b tb o
   · exact (h.readyOn hv made hser).imp fun _ h ↦ h.anti (one.trans (one.trans (one.trans (one.trans one))))
 
 /-- **The steps of `RunOut.built` end at 2658**, with the states of `CommitReady` on the path, after the states `D` up to the call of `segments::run`. It takes the fields of that case. -/
-theorem readyOn_of_steps {c : SegRun.Top.Ctx} (steps : HeadsOnOf namedLeg true (fun _ ↦ False) off (ReturnedWhole Ep False H Block PagesOf b tb off cd S k ke Hm x Rp program y es bl0 σ0 m0 m L) L c D)
+theorem readyOn_of_steps [CallShape] {c : SegRun.Top.Ctx} (steps : HeadsOnOf namedLeg true (fun _ ↦ False) off (ReturnedWhole Ep False H Block PagesOf b tb off cd S k ke Hm x Rp program y es bl0 σ0 m0 m L) L c D)
     (hv : ProverAsm.Statement.ValidInput x) (made : ProverX64V3Clmul.Shim.StartProgram x program) (hser : SerialRun x program m1 y es) :
     ∃ f, CommitReadyOn Block b H tb off cd Hm x Rp program y es bl0 σ0 m0 D L f := by
   obtain ⟨_, -, -, _, h⟩ := steps
@@ -181,11 +192,11 @@ theorem readyOn_of_steps {c : SegRun.Top.Ctx} (steps : HeadsOnOf namedLeg true (
 
 /-- **The end of `prove_run`, with its states on the path**: `f` at 2658 (`CommitReadyOn`), after Prove's entry, `start`'s return `r`, `cpu::prove`'s call at `m0`, the first call of `execute_once` at `m` and
 its call `c` of `segments::run`; or a state of the path is at Prove's return address, or at a stop. -/
-theorem RunOut.readyOn {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {C₀ : Callees (EntryTypes RunTrace Block)} {M : BitVec 64 → Prop} {t : Option Hints.GPowHdr} (h : RunOut md W Et Ep C₀ b tb off cd S k ks ke M t x Rp L)
+theorem RunOut.readyOn [CallShape] {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {C₀ : Callees (EntryTypes RunTrace Block)} {M : BitVec 64 → Prop} {t : Option Hints.GPowHdr} (h : RunOut md W Et Ep C₀ b tb off cd S k ks ke M t x Rp L)
     (hv : ProverAsm.Statement.ValidInput x) :
     (∃ (r : MachineState) (program : ProverAsm.Model.Shim.Program) (m1 : ProverAsm.Model.Execute.Mem GPow) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState) (m0 m : MachineData)
         (c : SegRun.Top.Ctx) (f : MachineState),
-      StartReturned shimRepr b tb x r ∧ AtProve b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x σ0 program bl0 m0 ∧ ProverX64V3Clmul.Shim.StartProgram x program ∧
+      StartReturned callRepr b tb x r ∧ AtProve b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x σ0 program bl0 m0 ∧ ProverX64V3Clmul.Shim.StartProgram x program ∧
       SerialRun x program m1 y es ∧ ¬ StackTooLarge Block program y es ∧ RunCall b.rt tb off S ks x program m c ∧
       CommitReadyOn Block b (sharedMem tb M t) tb off cd (callMem tb M t) x Rp program y es bl0 σ0 m0
         ([⟨b.m0, Host.addrOf b.k⟩] ++ [r] ++ [⟨m0, Kraken.label! cpuProveLabel⟩] ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [⟨c.m0, Host.addrOf c.k⟩]) L f) ∨

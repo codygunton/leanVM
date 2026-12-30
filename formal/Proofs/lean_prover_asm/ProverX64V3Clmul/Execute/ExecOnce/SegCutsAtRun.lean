@@ -25,12 +25,13 @@ import ProverAsm.Heavy
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape callRepr callRepr_laws callRepr_name)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Runtime
 open ProverAsm.Contract.Prove.PlacedCode (ListPlaced MorePlaced)
 open ProverAsm.Model.End (HeapBlock EntryTypes shimRepr_name)
-open ProverAsm.Model.End.Repr (shimRepr shimRepr_laws)
+open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Model.Execute (Plan WalkState planNew maxCells)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Orch (Callees)
@@ -66,26 +67,26 @@ structure RunCall [Host] (rt : Runtime) (tb : BitVec 64) (off S ks : Nat) (x : I
   runs : Runs Host.exe ⟨m, Kraken.label! executeOnceLabel⟩ ⟨c.m0, Host.addrOf c.k⟩
 
 /-- **`RunCall`, and few shared reads**: the kit is without names, its reads `R` are some of those of `execute_once`'s call, and no `2 ^ 59` consecutive bytes are all in `R`. -/
-def RunCallTight [Host] (rt : Runtime) (tb : BitVec 64) (off S ks : Nat) (x : Input) (program : ProverAsm.Model.Shim.Program) (m : MachineData) (c : SegRun.Top.Ctx) : Prop :=
+def RunCallTight [WalkMem.SitesLaw] [Host] (rt : Runtime) (tb : BitVec 64) (off S ks : Nat) (x : Input) (program : ProverAsm.Model.Shim.Program) (m : MachineData) (c : SegRun.Top.Ctx) : Prop :=
   RunCall rt tb off S ks x program m c ∧ ∃ R, c.K = tightKit R ∧ SegWalk.NoLong R
 
 /-- **At the call of `walk::<Mem>`** in the call of `execute_once` at `m`, without segments, in the runtime's state `σ0`: the arguments, the return address (directive 1250), and
 `walk::<Mem>`'s precondition at the seed of the program's run (`EndAtOf`), the witness read in blocks `wb` that hold it. -/
-def SerialSeed [Host] (rt : Runtime) (S k ks ke : Nat) (x : Input) (program : ProverAsm.Model.Shim.Program) (σ0 : RtState) (m : MachineData) (st : MachineState) : Prop :=
-  ∃ (wb : List HeapBlock) (T : Nat) (r : RtState) (t : Option Hints.GPowHdr), WitnessIn shimRepr m.dmem (reg m .rdx).toNat program.decoded.witness wb ∧
+def SerialSeed [CallShape] [Host] (rt : Runtime) (S k ks ke : Nat) (x : Input) (program : ProverAsm.Model.Shim.Program) (σ0 : RtState) (m : MachineData) (st : MachineState) : Prop :=
+  ∃ (wb : List HeapBlock) (T : Nat) (r : RtState) (t : Option Hints.GPowHdr), WitnessIn callRepr m.dmem (reg m .rdx).toNat program.decoded.witness wb ∧
     EndAtOf rt (callOf rt (S + segRunFrame) σ0 program m) wb (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)
       (fun _ ↦ False) (fun _ _ ↦ True) S T k ke ks false r t st
 
 /-- **The call of `execute_once` at `m` has come to one of its three ends here**, at `st`: at the call of `walk::<Mem>`, without segments; or in the call `c` of `segments::run`, at its
 epilogue, or at the launch of a dispatch. The third has no clause on what comes after the launch: each launch has its cuts (`cuts_of_launch`). -/
-def PastSeed [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat) (x : Input) (program : ProverAsm.Model.Shim.Program) (σ0 : RtState) (seg : Bool)
+def PastSeed [CallShape] [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat) (x : Input) (program : ProverAsm.Model.Shim.Program) (σ0 : RtState) (seg : Bool)
     (m : MachineData) (st : MachineState) : Prop :=
   (seg = false ∧ SerialSeed b.rt S k ks ke x program σ0 m st) ∨ (seg = true ∧ ∃ c, RunCall b.rt tb off S ks x program m c ∧ Runs Host.exe ⟨c.m0, Host.addrOf c.k⟩ st ∧
     (AtRet c st ∨ ∃ s t yp p n, LoopBy s ∧ AtLaunch c s t yp p n st))
 
 /-- **`PastSeed`, the call with few shared reads** (`RunCallTight`). -/
-def PastSeedTight [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat) (x : Input) (program : ProverAsm.Model.Shim.Program) (σ0 : RtState) (seg : Bool)
+def PastSeedTight [CallShape] [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat) (x : Input) (program : ProverAsm.Model.Shim.Program) (σ0 : RtState) (seg : Bool)
     (m : MachineData) (st : MachineState) : Prop :=
   (seg = false ∧ SerialSeed b.rt S k ks ke x program σ0 m st) ∨ (seg = true ∧ ∃ c, RunCallTight b.rt tb off S ks x program m c ∧ Runs Host.exe ⟨c.m0, Host.addrOf c.k⟩ st ∧
     (AtRet c st ∨ ∃ s t yp p n, LoopBy s ∧ AtLaunch c s t yp p n st))
@@ -101,7 +102,7 @@ In these three, `first`: none of the three states (`PastSeed`) came before `st` 
 - `inside`: this run reached such a call at `m`, and none of the three states above (`PastSeed`) between `m` and `st`: a failed allocation (RDI not `0`), or a stop inside a setup, with
   no pool at Prove's entry;
 - `final`: Prove returned with an error of the input or no value; `startup`: a failed allocation (RDI not `0`). In both, this run met no call of `execute_once` (`AtOwnOnce`). -/
-inductive SegCutEndOf [Host] (Et Ep : MachineState → Prop) {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat)
+inductive SegCutEndOf [CallShape] [Host] (Et Ep : MachineState → Prop) {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : Input) (st : MachineState) : Prop
   | cuts {program : ProverAsm.Model.Shim.Program} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData} {bl : List HeapBlock} {m : MachineData} {c : SegRun.Top.Ctx}
       {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat} (call : OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl true m)
@@ -126,7 +127,7 @@ inductive SegCutEndOf [Host] (Et Ep : MachineState → Prop) {Block : Type} (C�
       (early : RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) Hm x) ⟨b.m0, Host.addrOf b.k⟩ st)
 
 /-- **`SegCutEndOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
-abbrev SegCutEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat)
+abbrev SegCutEnd [CallShape] [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : Input) (st : MachineState) : Prop :=
   SegCutEndOf AtStop AtStop C₀ b tb off S k ks ke Hm x st
 
@@ -140,7 +141,7 @@ variable [Host] {rt : Runtime} {tb : BitVec 64} {off S0 S : Nat} {x : Input} {pr
 
 /-- **`seed_at_run` before its last step**: the interpreter's precondition holds for each write set of heap bytes (`HeapByte`), not only for those of the pool at `m`. So it holds for the
 write set of a pool that `Plan::new` set up on the way. -/
-theorem seed_heap {Sl Sw Sc k ks ke : Nat} {seg : Bool} {Stp Cs : MachineState → Prop} (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks)
+theorem seed_heap [CallShape] {Sl Sw Sc k ks ke : Nat} {seg : Bool} {Stp Cs : MachineState → Prop} (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks)
     (hke : Placed ExecuteMem.code ke) (hcode : OnceCode)
     (hs : PublishStart (rt.withBudget Sl) tb off S0 x program bl0 ρ σ0 H0 m0) (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
     (hb : TablesBuilt m0.dmem) (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hmf : program.decoded.mainFrame < maxCells)
@@ -148,10 +149,10 @@ theorem seed_heap {Sl Sw Sc k ks ke : Nat} {seg : Bool} {Stp Cs : MachineState �
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (hcs : ∀ st, Cs st → Stp st) (hca : ∀ st, AllocAbort st → Cs st) (hst : StopsOk Cs) (hset : PlanJob.StartStops AllocAbort Stp (rt.withBudget Sl) tb off m0)
     {σ : RtState} {H : BitVec 64 → Prop} {bl : List HeapBlock} {m : MachineData}
-    (h : ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 shimRepr (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
+    (h : ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 callRepr (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
       x program bl seg m) :
     ∃ G : BitVec 64 → Prop, (∀ q, G q → HeapByte (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 q) ∧
-      ∃ wb : List HeapBlock, WitnessIn shimRepr m.dmem (reg m .rdx).toNat program.decoded.witness wb ∧
+      ∃ wb : List HeapBlock, WitnessIn callRepr m.dmem (reg m .rdx).toNat program.decoded.witness wb ∧
       Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ (T : Nat) (r : RtState) (t : Option Hints.GPowHdr),
         EndAtOf (rt.withBudget Sl) (callOf (rt.withBudget Sl) (S + segRunFrame) σ program m) wb
           (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
@@ -182,7 +183,7 @@ theorem seed_heap {Sl Sw Sc k ks ke : Nat} {seg : Bool} {Stp Cs : MachineState �
   have roomS : Sl ≤ Sl ∧ Sl + 8 ≤ S + segRunFrame := by omega
   have roomD : Sc + SegRun.workerFrame + drainFrame ≤ S + segRunFrame := by omega
   obtain ⟨hI, hX⟩ := call_image hs hl h
-  have h : ExecuteOncePre (onceVocab tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 m.dmem).whole (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 shimRepr
+  have h : ExecuteOncePre (onceVocab tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 m.dmem).whole (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 callRepr
       (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H x program bl seg m := { h with shared := ⟨tabled_start h.shared.1.1, h.shared.2⟩ }
   -- a live block has no byte of the call's stack and of the lanes' `Vec`
   have live : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → ¬ (scratchRet m (S + segRunFrame + frameSize) q ∨ InRange (reg m .r9) 24 q) := fun b hb q hq hx ↦
@@ -200,11 +201,11 @@ theorem seed_heap {Sl Sw Sc k ks ke : Nat} {seg : Bool} {Stp Cs : MachineState �
     ⟨s1, s2, s3, s4, s5, roomS, roomS, topo, pool, roomD, by omega, drain, lone, once_claim hcode (by omega) hca⟩ hX
     (fun q hq ↦ own_image hs.image.loader.scratch hq) hI (once_format hcode lone hroom) (once_errNew hcode lone hroom) (lone.tls.up (by omega))
     (once_lib hcode lone hbc hdk hroom) hl.errno
-    (fun w _ h2 ↦ envLookup_call henv (entry_of_shared h2 hsp hv hl.once shimRepr_laws shimRepr_name).1 h2 hs.image hl.fixed loaded.key)
+    (fun w _ h2 ↦ envLookup_call henv (entry_of_shared h2 hsp hv hl.once callRepr_laws callRepr_name).1 h2 hs.image hl.fixed loaded.key)
     (fun q hq hf ↦ hl.fixed q hf (h.run.2 q (.inr ⟨(reg m .r9, 24), by simp [onceWr], hq⟩)))).mono fun st a ↦ a.imp_right fun ⟨T, r, t, _, he⟩ ↦ ⟨T, r, t, he⟩⟩
 
 /-- **From the call of `segments::run` at `st` to its first dispatch, with its cuts.** `h`: the interpreter's precondition there (`seed_heap`). The call has few shared reads. -/
-theorem call_cuts_tight {Stop : MachineState → Prop} {Sl Sw Sc k ks ke T : Nat} {G Z : BitVec 64 → Prop} {wb : List Region} {m m2 : MachineData} {σ r : RtState}
+theorem call_cuts_tight [WalkMem.SitesLaw] {Stop : MachineState → Prop} {Sl Sw Sc k ks ke T : Nat} {G Z : BitVec 64 → Prop} {wb : List Region} {m m2 : MachineData} {σ r : RtState}
     {t : Option Hints.GPowHdr} {st : MachineState} {y : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit} {m1 : ProverAsm.Model.Execute.Mem GPow} {σ2 : RtState}
     (hks : Placed SegmentsRun.code ks) (hcode : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced) (loaded : ExecLoaded Z σ2 m2 tb off)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
@@ -258,7 +259,7 @@ theorem call_cuts_tight {Stop : MachineState → Prop} {Sl Sw Sc k ks ke T : Nat
 
 
 /-- `call_cuts_tight` for the call alone. -/
-theorem call_cuts {Stop : MachineState → Prop} {Sl Sw Sc k ks ke T : Nat} {G Z : BitVec 64 → Prop} {wb : List Region} {m m2 : MachineData} {σ r : RtState}
+theorem call_cuts [WalkMem.SitesLaw] {Stop : MachineState → Prop} {Sl Sw Sc k ks ke T : Nat} {G Z : BitVec 64 → Prop} {wb : List Region} {m m2 : MachineData} {σ r : RtState}
     {t : Option Hints.GPowHdr} {st : MachineState} {y : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit} {m1 : ProverAsm.Model.Execute.Mem GPow} {σ2 : RtState}
     (hks : Placed SegmentsRun.code ks) (hcode : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced) (loaded : ExecLoaded Z σ2 m2 tb off)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)

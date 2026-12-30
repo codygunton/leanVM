@@ -28,12 +28,12 @@ has `cpu::prove`'s place and state where the C entry's context has Prove's.
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Prove.PlacedCode (ListPlaced MorePlaced runCode)
 open ProverAsm.Model.End (HeapBlock EntryTypes ReplayFacts)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Orch (Callees)
@@ -47,12 +47,12 @@ open ProverX64V3Clmul.Shim (CpuProvePreGot ProgramApart StartProgram)
 @[expose] public section
 
 /-- **A call of `cpu::prove` from the state `m`** by any caller, with `S` bytes of stack and the runtime at `σ`: the program, the witness, the public input and the rate of `x` are its arguments. `H`: the memory that the process's calls share. -/
-structure ProgramCall [Host] (rt : Runtime) (S : Nat) (σ : RtState) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (tb : BitVec 64) (off : Nat)
+structure ProgramCall [CallShape] [Host] (rt : Runtime) (S : Nat) (σ : RtState) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (tb : BitVec 64) (off : Nat)
     (H : BitVec 64 → Prop) (m : MachineData) : Prop where
   /-- `cpu::prove`'s precondition: among it, the `Program` at RSI holds `program` in the blocks `bl`. -/
-  pre : CpuProvePreGot shimRepr rt S σ x program bl x.rho m
+  pre : CpuProvePreGot callRepr rt S σ x program bl x.rho m
   /-- The shared memory's state at this call, and the prover's image, off the stack and the objects. -/
-  shared : SharedCall shimRepr tb (tb + addrOf workerIdDtpoffLabel) off σ m H S σ program bl m
+  shared : SharedCall callRepr tb (tb + addrOf workerIdDtpoffLabel) off σ m H S σ program bl m
   /-- The result, the program and the public input are apart. -/
   apart : ProgramApart bl m
   /-- The executor's image, off all that the call may write. -/
@@ -71,7 +71,7 @@ def progCtx (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) 
   cap := 0
 
 /-- **The ends of a run through `cpu::prove`'s entry**, from the context `b`: `PublishedEndOf` without the ends before that entry (`final`, `startup`). -/
-inductive ProgramEndOf [Host] (W Et Ep : MachineState → Prop) (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S : Nat)
+inductive ProgramEndOf [CallShape] [Host] (W Et Ep : MachineState → Prop) (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (st : MachineState) : Prop
   | build {σ program bl m} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} {P : Nat} {C : Callees (EntryTypes RunTrace Block)}
       {σ1 ebl kbl cold T pool wp sc} {mx : MachineData}
@@ -89,7 +89,7 @@ inductive ProgramEndOf [Host] (W Et Ep : MachineState → Prop) (Block : Type) (
       (stop : SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st)
 
 /-- **The ends where each stop is any stop entry**, as the trusted contracts allow. -/
-abbrev ProgramEnd [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S : Nat)
+abbrev ProgramEnd [CallShape] [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (st : MachineState) : Prop :=
   ProgramEndOf AtStop AtStop AtStop Block b tb cell off cd S Hm x Rp st
 
@@ -102,7 +102,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {x : ProverAsm.Statement
   {H : BitVec 64 → Prop} {m : MachineData}
 
 /-- The places of the call's objects. -/
-theorem ProgramCall.places (h : ProgramCall rt S σ x program bl tb off H m) : CallerPlaces S σ m := by
+theorem ProgramCall.places [CallShape] (h : ProgramCall rt S σ x program bl tb off H m) : CallerPlaces S σ m := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hg, -⟩ := id h.pre
   have hl := h.shared.live
   have ha := h.apart
@@ -116,7 +116,7 @@ theorem ProgramCall.places (h : ProgramCall rt S σ x program bl tb off H m) : C
       fun hx ↦ hl q (.inr ⟨(reg m .r8, 48), .tail _ (.tail _ (.head _)), hx⟩) b hb hq⟩ }
 
 /-- **The state of `prove_published`'s proof at `cpu::prove`'s entry**, with this call's own state as the start. -/
-theorem ProgramCall.atProve (h : ProgramCall rt S σ x program bl tb off H m) (hM : StartProgram x program) (k : Nat) :
+theorem ProgramCall.atProve [CallShape] (h : ProgramCall rt S σ x program bl tb off H m) (hM : StartProgram x program) (k : Nat) :
     AtProve (progCtx k rt S σ m) tb (tb + addrOf workerIdDtpoffLabel) off (fun _ ↦ H) x σ program bl m :=
   ⟨hM, h.pre, h.shared, h.places⟩
 
@@ -126,7 +126,7 @@ section
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {tb cell : BitVec 64} {off : Nat} {Hm : DataMem → BitVec 64 → Prop}
 
 /-- **Prove's own call is a `ProgramCall`** on a program that `start` made: where the run of Prove is at `cpu::prove`'s entry, the state has it, with the runtime and the shared memory of that state. -/
-theorem programCall_of_prove (hc : cell = tb + addrOf workerIdDtpoffLabel) {st : MachineState} (h : AtCpuProve b tb cell off Hm x st) :
+theorem programCall_of_prove [CallShape] (hc : cell = tb + addrOf workerIdDtpoffLabel) {st : MachineState} (h : AtCpuProve b tb cell off Hm x st) :
     ∃ σ program bl, StartProgram x program ∧ ProgramCall b.rt b.S σ x program bl tb off (Hm st.data.dmem) st.data := by
   subst hc
   obtain ⟨-, σ, program, bl, A, -, hl, ht⟩ := h
@@ -156,7 +156,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog}
 
 /-- **From `cpu::prove`'s entry `m`, which the run from `b` has reached, to the ends.** The premises are `prove_published_ends`'s that the code after that entry uses. -/
-theorem cpu_prove_ends {W Et Ep : MachineState → Prop} (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st)
+theorem cpu_prove_ends [CallShape] {W Et Ep : MachineState → Prop} (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st)
     -- The ends of the two setups.
     (hN : SetupsEnd Et Ep b.rt tb off)
     -- The placed code and the linked file.
@@ -187,7 +187,7 @@ theorem cpu_prove_ends {W Et Ep : MachineState → Prop} (hW : ∀ st, AtStop st
     (once_ends hW hEt hEp (Block := Block) hpl hps hkm c1 c2 c3 hs hld A.made hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩ hN)
   have front : Eventually (step1 Host.exe) (fun st ↦ AtPublishedEntry Block b tb (tb + addrOf workerIdDtpoffLabel) off Hm x st ∨
       (AllocAbort st ∨ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopOf W (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st) ∧
-        InOnceOf W (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) b.rt (S + segRunFrame + frameSize) x
+        InOnceOf W (publishVocab tb off σ m m.dmem) (callRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) b.rt (S + segRunFrame + frameSize) x
           (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m ⟨b.m0, Host.addrOf b.k⟩ st) ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ :=
     (untie hr' ((publish_to_execution hcp hcw hs A.shared hb once hlib.1 (by omega) (by omega)).mono fun _ h ↦ h.symm)).mono fun _ ⟨h, _⟩ ↦
       h.symm.imp_left fun ⟨C, P, hP, hC, e1, e2⟩ ↦ ⟨σ, program, bl, m, m1, y, es, P, C, A, hld, hser, hP, hC, e1, e2⟩
@@ -197,7 +197,7 @@ theorem cpu_prove_ends {W Et Ep : MachineState → Prop} (hW : ∀ st, AtStop st
   rcases h with ⟨σ, program, bl, m, m1, y, es, P, C, A, hld, hser, hP, hC, e1, e2⟩ | ⟨h, hi⟩
   · obtain ⟨mx, pc⟩ := st
     obtain rfl : pc = Host.addrOf cd := e1.1.trans (hcd.label (j := 0) rfl)
-    obtain ⟨_, _, _, _, _, _, _, _, _, _, hran, hrun⟩ := prove_execution_retained_ends (hN.hole B.df (Nat.le_add_right _ 8) (pool_at_build B)) K L Es B hv (runsProg_of_serial hv A.made hser hex Rp hparts hP (hC _ _ _)) A e1 e2
+    obtain ⟨_, _, _, _, _, _, _, _, _, _, hran, hrun⟩ := prove_execution_retained_ends_on (hN.hole B.df (Nat.le_add_right _ 8) (pool_at_build B)) K L Es B hv (runsProg_of_serial hv A.made hser hex Rp hparts hP (hC _ _ _)) A e1 e2
     obtain ⟨he, rfl⟩ := Prod.mk.inj ((hC _ _ _).symm.trans hran)
     obtain rfl := Except.ok.inj he
     exact hrun.mono fun _ hx ↦ .build A hld hser hP hC (hr.mono fun _ h ↦ h.elim) e1 e2 hx
@@ -211,7 +211,7 @@ variable [Host] {rt : Runtime} {T k : Nat} {σ : RtState} {x : ProverAsm.Stateme
   {H : BitVec 64 → Prop} {m : MachineData} {Block : Type} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog}
 
 /-- **`cpu::prove` from its entry, for any caller that has the program in memory**, to `prove_execution`'s entry and the cuts of its build for the published run, or to a stop. `T`: the stack below the call. -/
-theorem prove_from_program
+theorem prove_from_program_on [CallShape]
     -- The placed code: `cpu::prove` at `k`, `prove_execution` at `cd`.
     (hl : ListPlaced) (hm : MorePlaced) (hk : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     -- The linked file.
@@ -228,6 +228,22 @@ theorem prove_from_program
   have h := cpu_prove_ends (b := progCtx k rt T σ m) (Hm := fun _ ↦ H) (Block := Block) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) .wide hl hm hcd L E B hge h1 h2 h3 (I.atProve hM k)
     (publish_start I.pre I.shared I.apart hρ L.path) I.loaded I.tables (hpc ▸ .refl _) hv hex Rp hparts
   rwa [hpc] at h
+
+/-- **`prove_from_program_on` for the C entry's program** (`shimRepr`). -/
+theorem prove_from_program
+    -- The placed code: `cpu::prove` at `k`, `prove_execution` at `cd`.
+    (hl : ListPlaced) (hm : MorePlaced) (hk : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    -- The linked file.
+    (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+    -- The library and the stacks. `hge`: `DBG_PROF` is not set.
+    (B : ProveLibrary rt T Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec rt rt.budget)
+    (h1 : rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    -- The state at the call, and the program is the input's.
+    (I : ProgramCall rt T σ x program bl tb off H m) (hM : StartProgram x program) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    -- The statement's executor halts, with the facts on its replay.
+    (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
+    Eventually (step1 Host.exe) (ProgramEnd Block (progCtx k rt T σ m) tb (tb + addrOf workerIdDtpoffLabel) off cd S (fun _ ↦ H) x Rp) ⟨m, Host.addrOf k⟩ :=
+  prove_from_program_on hl hm hk hcd L E B hge h1 h2 h3 I hM hv hρ hex Rp hparts
 
 end
 

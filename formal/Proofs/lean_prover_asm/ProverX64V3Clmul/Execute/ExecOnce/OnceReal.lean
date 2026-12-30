@@ -193,7 +193,7 @@ theorem RealCall.monoD {k : Nat} {c : Call} {cp : Compiled} {wit : List (String 
 /-- **The callee's precondition at the real runtime**, and the shared memory there. `hro`: the pool's dispatches write
 none of the read-only regions (`W`: any set that holds what the function may write, `hEW`), and these are off the GOT slots; `hlive`: no live block of the entry on the stack; `hI`, `hfix`: the image at the entry `m2`, its fixed bytes none of the walk's runtime; `hvec`: nor of the caller's
 `Vec<Lanes>`. -/
-theorem calls_real {h0 : HistPre ((readyVocab tb cell off σs ms).tabled w0).whole σ H m F0} {S T k : Nat}
+theorem calls_real [WalkMem.SitesLaw] {h0 : HistPre ((readyVocab tb cell off σs ms).tabled w0).whole σ H m F0} {S T k : Nat}
     {program : ProverAsm.Model.Shim.Program} {cp : Compiled} {wit : List (String × List (List E))} {wb : List Region}
     {pr : LeanVM.Semantics.LeanIsaProgram} {v0 v1 : E} {seg : Bool} {st : MachineState} (hT : TopologyAt T w)
     (hro : ∀ p, InRegions segRunImageRegions p → ¬ W p ∧ ¬ InRange (addrOf topologyLabel) topoBytes p)

@@ -135,7 +135,7 @@ variable [Host] {k : Nat} {c : Call} {D : BitVec 64 → Prop} {g0 g1 : Nat → B
 /-- **`segments::run`'s precondition at a call from 1216**, for each state `d` that keeps what the call takes (`SegIn`):
 the real runtime, `TABLE` and the pool's environment are given there; few of the shared reads are enough, for an entry with few bytes (`EntryTight`). The stop's 24 bytes, from `88`, are none of what
 the run writes or of the call's stack. -/
-theorem segRunPre_at (hS : EntrySeg c cp wit wb hk lq ops) (hDs : DispSeg cp mf lp E' G g0)
+theorem segRunPre_at [WalkMem.SitesLaw] (hS : EntrySeg c cp wit wb hk lq ops) (hDs : DispSeg cp mf lp E' G g0)
     (hD : ∀ a n, c.fr.Area a n → ∀ i < n, ¬ D (a + BitVec.ofNat 64 i))
     (hwf : PlanWF (planNew cp wit).1)
     (hins : InsMatch (planNew cp wit).1 pr) (hK : 4 * (hmFold cp.prog.size cp.hints cp.hints.length).2.2 < 2 ^ 64)
@@ -272,7 +272,7 @@ private theorem planBlk_of' {nc L K : Nat} {g0 g : Nat → BitVec 64} {lp hp : B
   h.g32 ▸ planBlk_of h.g31 h0 h1 h.g34 h.g35 h2 h.g69 h3 h.g70
 
 /-- **From 1216 to `segments::run`**, its precondition there. -/
-theorem to_segRun (hpl : Placed code k) (hS : EntrySeg c cp wit wb hk lq ops)
+theorem to_segRun [WalkMem.SitesLaw] (hpl : Placed code k) (hS : EntrySeg c cp wit wb hk lq ops)
     (hDs : DispSeg cp mf lp [(g0 32, 4 * cp.prog.size)] G g0)
     (hnp : ∀ e ∈ cp.hints, ∀ x ∈ e.2, x.isPrint = false) (hwf : PlanWF (planNew cp wit).1)
     (hins : InsMatch (planNew cp wit).1 pr) (hK : 4 * (hmFold cp.prog.size cp.hints cp.hints.length).2.2 < 2 ^ 64)
@@ -337,6 +337,7 @@ theorem to_walkMem (hpl : Placed code k) (hS : EntrySeg c cp wit wb hk lq ops)
   obtain ⟨H, ss, ps, tm, hsv, g, hh, pt, pg, -, -, -, -, a5, hM, a7, -, hA⟩ := id h
   have hG := planGhosts hDs a5 hA.p
   refine (to_walk hpl hS.entry (BitVec.eq_of_toNat_eq a7) hM hA).mono fun st' ⟨hpc, hd, ⟨h9, hw⟩, st1, g', hg', hA1, hd1, hm1⟩ ↦ ?_
+  let _ := WalkMem.bareSites
   obtain ⟨σ', bl, h1, hk', h2, h4, h5, -, ⟨B0, Fo, b1, b2, b3, b4, b5⟩, h3⟩ := segRunPre_at hS hDs (fun _ _ _ _ _ ↦ id) hwf hins hK hmf h0 h32 hu h hd
   refine ⟨hpc, hd, h9, σ', bl, h1, hk', h2, h5, ⟨g', _, st1, B0, Fo, _, _, _, _, hA1, hm1, hd1, b1, b2, b3, b4, b5,
     planBlk_of' (hG.of hg') h0 (by omega) hL (Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_left _ (by decide : 0 < 4)) hK)⟩,

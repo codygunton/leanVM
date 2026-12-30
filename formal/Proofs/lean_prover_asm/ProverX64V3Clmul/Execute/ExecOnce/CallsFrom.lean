@@ -56,7 +56,7 @@ def seedState (cp : Compiled) (wit : List (String × List (List E))) (mf : Nat) 
 /-- **At the interpreter's call**, the return address after it. `pb`: the plan's buffers; `σ'`, `bl`: the walk's runtime
 and the blocks that the callee owns; the walk's state behind the call (`CallBack`), for the caller's `Vec` `hk`. For each real runtime `r` behind `σ'` (`RtOpen`) and each environment of the pool
 (`PoolIn`) the callee's precondition holds. At `segments::run`, few of the shared reads are enough, for an entry with few bytes (`EntryTight`). -/
-def AtCalls [Host] (k : Nat) (c : Call) (cp : Compiled) (wit : List (String × List (List E))) (wb : List Region)
+def AtCalls [WalkMem.SitesLaw] [Host] (k : Nat) (c : Call) (cp : Compiled) (wit : List (String × List (List E))) (wb : List Region)
     (pr : LeanVM.Semantics.LeanIsaProgram) (v0 v1 : E) (seg : Bool) (st : MachineState) : Prop :=
   ∃ (d0 : MachineData) (pb : List Region) (σ' : RtState) (bl : List Region),
     SegIn c d0 st.data ∧ RtPre c.rt c.S σ' st.data ∧ CallKeep c wb pb σ' st.data ∧ (∀ a, WalkW st.data bl a → ¬ σ'.own a) ∧
@@ -113,7 +113,7 @@ private theorem callState_seed [Kraken.Labels] {F : DataMem → Prop} {pn : Nat 
 
 /-- **From the dispatch's end to the interpreter's call.** `hx`, `hP`: the state at 381, its events and its table named
 by the call `c0` (`EoDone`); `hev`: the lists that the events hold have their hints at `lq`. -/
-theorem calls_of_381 (hpl : Placed code k) (hS : EntrySeg c cp wit wb hk lq ops) (hl : EoLabs c)
+theorem calls_of_381 [WalkMem.SitesLaw] (hpl : Placed code k) (hS : EntrySeg c cp wit wb hk lq ops) (hl : EoLabs c)
     (hN : NamesOk c cp.hints R) (L : OnceLib c.rt c.S) (hhint : HintRo c (· = c.m0.dmem)) (henv : EnvLookupP c)
     (hsa : SegArg c seg) (hnp : ∀ e ∈ cp.hints, ∀ x ∈ e.2, x.isPrint = false) (hwf : PlanWF (planNew cp wit).1)
     (hins : InsMatch (planNew cp wit).1 pr) (hcnt : (cp.hints.flatMap (·.2)).length < 2 ^ 32)

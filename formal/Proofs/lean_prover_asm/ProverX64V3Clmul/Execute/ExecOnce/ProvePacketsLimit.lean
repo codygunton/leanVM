@@ -21,6 +21,7 @@ needs `eventsFit x.adv = false`, so some instruction's hints look at more than `
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
@@ -41,7 +42,7 @@ open ProverX64V3Clmul.Runtime (AllocAbort)
 public section
 
 /-- **The ends of the run**, as `PublishedEndOf`, but for a stop inside `segments::run` in `claim`: it needs that `eventsFit x.adv` is false. -/
-inductive PublishedEndLimit [Host] (W Et Ep : MachineState → Prop) {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S : Nat)
+inductive PublishedEndLimit [CallShape] [Host] (W Et Ep : MachineState → Prop) {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (st : MachineState) : Prop
   | build {σ program bl m} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} {P : Nat} {C : Callees (EntryTypes RunTrace Block)}
       {σ1 ebl kbl cold T pool wp sc} {mx : MachineData}
@@ -68,7 +69,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog}
 
 /-- **They are ends of `PublishedEndOf`.** -/
-theorem PublishedEndLimit.wide {W Et Ep : MachineState → Prop} {S : Nat} {Hm : DataMem → BitVec 64 → Prop} {Rp : ReplayFacts x.prog x.input ex} {st : MachineState}
+theorem PublishedEndLimit.wide [CallShape] {W Et Ep : MachineState → Prop} {S : Nat} {Hm : DataMem → BitVec 64 → Prop} {Rp : ReplayFacts x.prog x.input ex} {st : MachineState}
     (h : PublishedEndLimit W Et Ep C₀ b tb cell off cd S Hm x Rp st) : PublishedEndOf W Et Ep C₀ b tb cell off cd S Hm x Rp st := by
   cases h with
   | build at_ loaded serial pages gives runs entry tables run => exact .build at_ loaded serial pages gives runs entry tables run

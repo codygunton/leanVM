@@ -20,9 +20,9 @@ the second call, and from each return of that call to `prove_execution`'s entry.
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Prove ProverAsm.Contract.Layout ProverAsm.Model.End ProverAsm.Statement
 open ProverAsm.Statement.Build.X64 (gPowTablesLabel)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverX64V3Clmul.Shim
 open LeanVM LeanVM.Prover ProverAsm.Model.Orch
 open ProverX64V3Clmul.Shim.CpuProve (AtWith with_called)
@@ -237,19 +237,19 @@ variable [Host] {Block : Type} {rt : Runtime} {tb : BitVec 64} {off S Sc So : Na
 `publish_to_execution_blocks`, with no contract of `execute_once`. `c`: the
 first call. From each return `r` of it with its postcondition, for the runtime `σ1` and the heap `H1` that it left: `prove_execution`'s entry for the published run; or, where the result is `None`, the second call `c2` with its precondition for the same `σ1` and `H1`, and from
 each return of `c2` with its postcondition `prove_execution`'s entry. `N`: the page counts that `execute_once`'s contract allows for the run. -/
-theorem publish_through_second {N : Execution (EntryTypes RunTrace Block) → Nat → Prop} {k k' : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
+theorem publish_through_second [CallShape] {N : Execution (EntryTypes RunTrace Block) → Nat → Prop} {k k' : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
     (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k') (h : PublishStart rt tb off S x program bl ρ σ0 H0 m0)
-    (hsh : SharedCall shimRepr tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 S σ0 program bl m0) (hb : TablesBuilt m0.dmem)
+    (hsh : SharedCall callRepr tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 S σ0 program bl m0) (hb : TablesBuilt m0.dmem)
     (hmc : MemcpySpec Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun c ↦ ∃ w, AtWith k m0 w ∧ AtFirstOnce k' w.data c ∧
-      ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 (shimRepr.only (· = program)) rt So σ0 H0 x program bl true c.data ∧
+      ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 (callRepr.only (· = program)) rt So σ0 H0 x program bl true c.data ∧
       ∀ r : MachineState, r.pc = retOf c.data → rspOf r.data = rspOf c.data + 8#64 →
         ∀ σ1 H1, OnceLeft (publishVocab tb off σ0 m0 m0.dmem) (oneRun e ks) (pagedReprOf Block N) rt So σ0 H0 program true c.data r.data σ1 H1 →
         Eventually (step1 Host.exe) (fun c2 ↦
           (fieldOf r.data.dmem (reg c.data .rdi) 0 ≠ 2 ^ 64 - 1 ∧ (∃ (C : Callees (EntryTypes RunTrace Block)) (P : Nat), N e P ∧ (∀ p w i, C.executeWith p w i = (.ok (withPages e P), ks)) ∧
             AtExecutionWith (OwnBlocks σ0 H0) C (runRepr Block) rt tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 σ0 m0 S Sc x program bl ρ c2 ∧ TablesBuilt c2.data.dmem)) ∨
           fieldOf r.data.dmem (reg c.data .rdi) 0 = 2 ^ 64 - 1 ∧ c2.pc = Kraken.label! executeOnceLabel ∧
-            ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 (shimRepr.only (· = program)) rt So σ1 H1 x program bl false c2.data ∧
+            ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 (callRepr.only (· = program)) rt So σ1 H1 x program bl false c2.data ∧
             ∀ r2 : MachineState, r2.pc = retOf c2.data → rspOf r2.data = rspOf c2.data + 8#64 →
               ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (oneRun e ks) (pagedReprOf Block N) rt So σ1 H1 program false c2.data r2.data →
               Eventually (step1 Host.exe) (fun st ↦ (∃ (C : Callees (EntryTypes RunTrace Block)) (P : Nat), N e P ∧ (∀ p w i, C.executeWith p w i = (.ok (withPages e P), ks)) ∧
@@ -259,10 +259,10 @@ theorem publish_through_second {N : Execution (EntryTypes RunTrace Block) → Na
   have hthr : ThreadsStep σs σ0 ms m0 := by
     obtain ⟨_, _, hv, -⟩ := vocab_iff.1 hsh.shared.1
     exact hv.thr
-  have hpre : CpuProvePreGot (shimRepr.only (· = program)) rt S σ0 x program bl ρ m0 := by
+  have hpre : CpuProvePreGot (callRepr.only (· = program)) rt S σ0 x program bl ρ m0 := by
     obtain ⟨g1, g2, g3, g4⟩ := h.pre
     exact ⟨g1, g2, ProverAsm.Model.End.programAt_only.2 ⟨g3, rfl⟩, g4⟩
-  have hin : InputsOff (shimRepr.only (· = program)) H0 (fun _ ↦ False) S σ0 program bl m0 := by
+  have hin : InputsOff (callRepr.only (· = program)) H0 (fun _ ↦ False) S σ0 program bl m0 := by
     obtain ⟨g1, wbl, g2, g3⟩ := h.inputs
     exact ⟨g1, wbl, g2, g3⟩
   have fin : ∀ {st : MachineState}, (∃ P ebl kbl, CpuProve.AtReturn k S m0

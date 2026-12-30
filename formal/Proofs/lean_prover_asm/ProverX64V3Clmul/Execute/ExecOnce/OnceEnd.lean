@@ -21,6 +21,7 @@ import ProverAsm.Heavy
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape callRepr callRepr_name)
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Statement (Input ValidInput)
 open ProverAsm.Statement.TranscriptTier (Region VecHdr VecHdrAt InRegions)
@@ -29,7 +30,6 @@ open ProverAsm.Contract.Prove
 open ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Model.Execute
 open ProverAsm.Model.End
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverX64V3Clmul.DispKit (SetupStops)
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
 open ProverX64V3Clmul.Execute.SegWalk (ExecErrorNewAllocSpec)
@@ -156,12 +156,12 @@ theorem tables_same {h0 : HistPre (onceVocab tb cell off σs ms m.dmem).whole σ
 
 /-- **From the entry of `execute_once` to the interpreter's call**, or a stop, in the caller's terms; the plan matches
 the statement's program, and `TABLES` are kept. -/
-theorem seed_end (hpl : Placed code k) (hke : Placed ExecuteMem.code ke)
+theorem seed_end [CallShape] (hpl : Placed code k) (hke : Placed ExecuteMem.code ke)
     (hks : Placed SegmentsRun.code ks)
-    (h : ExecuteOncePre (onceVocab tb cell off σs ms m.dmem).whole Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ H
+    (h : ExecuteOncePre (onceVocab tb cell off σs ms m.dmem).whole Z σ0 m0 callRepr rt (S + segRunFrame + frameSize) σ H
       x p bl seg m)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x p) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0)
-    (hCl : LoopConsts Z σ0 m0) (hC : SegConsts Z σ0 m0) (hP : ProgramLaws shimRepr)
+    (hCl : LoopConsts Z σ0 m0) (hC : SegConsts Z σ0 m0) (hP : ProgramLaws callRepr)
     (hlive : StackOffLive σ (rspOf m - BitVec.ofNat 64 (S + segRunFrame + frameSize)) (S + segRunFrame + frameSize + 8))
     (hvec : ∀ b ∈ σ.live, Apart b.1 b.2 (reg m .r9) 24) (hcap : VecHdrAt m.dmem (reg m .r9) ⟨0, 8⟩ 0)
     (hel : ∀ b ∈ elemsBlocks m.dmem (reg m .rdx) 0 p.decoded.witness.length,
@@ -177,7 +177,7 @@ theorem seed_end (hpl : Placed code k) (hke : Placed ExecuteMem.code ke)
     (htls : TlsGetAddrSpec rt (S + segRunFrame) tb) (L : ∀ Sh, OnceLib (plainRt rt Sh) (S + segRunFrame))
     (hte : Apart (addrOf Hints.tableLabel) Hints.tableBytes (gotAddr "__errno_location") 8)
     (henv : ∀ w, SameOutside m.dmem w InTopo →
-      ExecuteOncePre (callVocab tb cell off σs ms m.dmem σ H m h.histPre w) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x p bl seg { m with dmem := w } →
+      ExecuteOncePre (callVocab tb cell off σs ms m.dmem σ H m h.histPre w) Z σ0 m0 callRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x p bl seg { m with dmem := w } →
       EnvLookupP (onceCall (callVocab tb cell off σs ms m.dmem σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) p { m with dmem := w }))
     (hvi : ∀ q, InRange (reg m .r9) 24 q → ¬ InRegions proveImage.fixed q) :
     Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ (T : Nat) (r : RtState) (t : Option Hints.GPowHdr),
@@ -188,7 +188,7 @@ theorem seed_end (hpl : Placed code k) (hke : Placed ExecuteMem.code ke)
         x.prog (seedState (p.decoded.compiled p.decoded.hints) p.decoded.witness p.decoded.mainFrame x.input.word0
           x.input.word1) (HeapByte Z σ0 m0) (fun R bl ↦ CallShare tb cell off σs ms (EntryWr tb cell off σs ms m.dmem σ H m (· ∈ onceBuf m)) S T r t st.data R bl ∧ TightAt R (planNew (p.decoded.compiled p.decoded.hints) p.decoded.witness).1 x.prog (planNew (p.decoded.compiled p.decoded.hints) p.decoded.witness).1.streams st.data) S T k ke ks
         seg r t st) ⟨m, Host.addrOf k⟩ := by
-  have hnw := frame_noWrap (entry_of_shared h hsp hv hO hP shimRepr_name).1
+  have hnw := frame_noWrap (entry_of_shared h hsp hv hO hP callRepr_name).1
   have hn : (p.decoded.witness.map (·.1)).length = p.decoded.witness.length := List.length_map _
   have hbuf : onceBuf m = [] := (onceBuf_hdr hcap).symm.trans (by simp [VecHdr.block])
   have hws : ∀ V w, (∀ q, ¬ HeldMem σ H q → w.get? q = m.dmem.get? q) → WitSrc (elemsBlocks m.dmem (reg m .rdx) 0 p.decoded.witness.length) w
@@ -198,15 +198,15 @@ theorem seed_end (hpl : Placed code k) (hke : Placed ExecuteMem.code ke)
         w.get? (b.1 + BitVec.ofNat 64 j) = m.dmem.get? (b.1 + BitVec.ofNat 64 j) := fun i hi b hb j hj ↦ by
       refine keep _ fun hx ↦ ?_
       rcases List.mem_cons.mp hb with rfl | hb
-      · exact (names_of (h.preVocab hX) shimRepr_name hi).1.1.2.2.2 j hj (.inr (.inl (.inl hx)))
+      · exact (names_of (h.preVocab hX) callRepr_name hi).1.1.2.2.2 j hj (.inr (.inl (.inl hx)))
       · have hb' := hel b (List.mem_flatMap.mpr ⟨i, List.mem_range'_1.mpr ⟨Nat.zero_le _, by omega⟩, hb⟩)
         exact (mem_view.mp hb').2 ⟨_, hx, inRange_add hj⟩
     have e := elems_same h.slice hlen
-    have hsl : ProverAsm.Statement.SliceAt 48 8 shimRepr.witnessElem w (reg m .rdx).toNat p.decoded.witness := ⟨h.slice.1, h.slice.2.1, h.slice.2.2.1, fun i hi ↦ by
+    have hsl : ProverAsm.Statement.SliceAt 48 8 callRepr.witnessElem w (reg m .rdx).toNat p.decoded.witness := ⟨h.slice.1, h.slice.2.1, h.slice.2.2.1, fun i hi ↦ by
       have h1 := h.slice.2.2.2 i hi
       have h2 := hlen i hi
       rw [BitVec.ofNat_add, BitVec.ofNat_toNat, BitVec.setWidth_eq] at h1 ⊢
-      exact shimRepr.witnessElem_frame h1 (h2 _ (List.mem_cons_self ..)) fun b hb ↦ h2 b (List.mem_cons_of_mem _ hb)⟩
+      exact callRepr.witnessElem_frame h1 (h2 _ (List.mem_cons_self ..)) fun b hb ↦ h2 b (List.mem_cons_of_mem _ hb)⟩
     rw [← e]
     exact hn ▸ witSrc_seed (c := onceCall V rt (S + segRunFrame) σ (HeldMem σ H) p { m with dmem := w }) (fun b hb ↦ by
       have hb : b ∈ elemsBlocks w (reg m .rdx) 0 p.decoded.witness.length := hn ▸ hb

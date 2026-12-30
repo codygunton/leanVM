@@ -16,12 +16,12 @@ for the second call, which is made where the first one left them.
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape callRepr callRepr_name)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Statement (Input ValidInput)
 open ProverAsm.Statement.TranscriptTier (Region InRegions VecHdr VecHdrAt)
 open ProverAsm.Model.End
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Model.Execute (WalkState Plan)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Orch (Blocks Execution)
@@ -42,7 +42,7 @@ variable [Host] {rt : Runtime}
 
 /-- **`execute_once` without segments, in the published run's call of `cpu::prove`, on its way.** From the call at `m`: a stop, or the call `w` of `walk::<Mem>` at the program's seed with no stop
 (`WalkCall`), and from each return of it with its postcondition the return of `execute_once` with its own. The premises are those of `once_closed_seg`. -/
-theorem second_through {Stp Cs : MachineState → Prop} {Block : Type} {tb : BitVec 64} {off S S0 Sl Sw Sc k : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
+theorem second_through [CallShape] {Stp Cs : MachineState → Prop} {Block : Type} {tb : BitVec 64} {off S S0 Sl Sw Sc k : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
     {bl0 : List ProverAsm.Model.End.HeapBlock} {ρ : Nat} {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData} {y : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit}
     {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code k) (hcode : OnceCode) (hc2 : SegRun.Top.SegRunPlaced)
     (hs : PublishStart (rt.withBudget Sl) tb off S0 x program bl0 ρ σ0 H0 m0) (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
@@ -51,7 +51,7 @@ theorem second_through {Stp Cs : MachineState → Prop} {Block : Type} {tb : Bit
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (hcs : ∀ st, Cs st → Stp st) (hca : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Cs st) (hst : StopsOk Cs) (hset : SetupStops Stp (rt.withBudget Sl) tb off)
     {σ : RtState} {H : BitVec 64 → Prop} {bl : List HeapBlock} {m : MachineData}
-    (h : ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 shimRepr (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
+    (h : ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 callRepr (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
       x program bl false m) :
     Eventually (step1 Host.exe) (fun w ↦ Stp w ∨ (Runs Host.exe ⟨m, Kraken.label! executeOnceLabel⟩ w ∧ w.pc = Kraken.label! ExecuteMem.entryLabel ∧ retOf w.data = Host.addrOf (k + 1250) ∧
       ∃ (K : WalkMem.MemWalkKit) (r : RtState) (bl' : List Region) (t : Option Hints.GPowHdr), K.Held = rowsHeld.Held ∧
@@ -74,7 +74,7 @@ theorem second_through {Stp Cs : MachineState → Prop} {Block : Type} {tb : Bit
   have hroom : (rt.withBudget Sl).budget + onceCallRoom ≤ S + segRunFrame := by omega
   have roomS : Sl ≤ Sl ∧ Sl + 8 ≤ S + segRunFrame := by omega
   have roomD : Sc + SegRun.workerFrame + drainFrame ≤ S + segRunFrame := by omega
-  have hP := ProverAsm.Model.End.Repr.shimRepr_laws
+  have hP := ProverAsm.Model.End.Repr.callRepr_laws
   obtain ⟨hI, hX⟩ := call_image hs hl h
   -- a live block has no byte of the call's stack and of the lanes' `Vec`
   have live : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → ¬ (scratchRet m (S + segRunFrame + frameSize) q ∨ InRange (reg m .r9) 24 q) := fun b hb q hq hx ↦
@@ -102,7 +102,7 @@ theorem second_through {Stp Cs : MachineState → Prop} {Block : Type} {tb : Bit
   have hk : Kraken.label! executeOnceLabel = Host.addrOf k := hpl.label (j := 0) rfl
   have seed := seed_run hpl h hsp hv hl.once hl.loop hl.seg hP hlive hvec hwl hws hser.frame hnm (.of_setups hset.alloc hset) hcs hst
     ⟨s1, s2, s3, s4, s5, roomS, roomS, topo, pool, roomD, by omega, hR.2.1 (Sc + SegRun.workerFrame) (by omega) h2, lone, once_claim hcode (by omega) hca⟩ hX (fun q hq ↦ own_image hs.image.loader.scratch hq) hI (once_format hcode lone hroom) (once_errNew hcode lone hroom) (lone.tls.up (by omega))
-    (once_lib hcode lone hbc hdk hroom) hl.errno (fun w _ h2 ↦ envLookup_call henv (entry_of_shared h2 hsp hv hl.once ProverAsm.Model.End.Repr.shimRepr_laws shimRepr_name).1 h2 hs.image hl.fixed loaded.key) (fun q hq hf ↦ hl.fixed q hf (h.run.2 q (.inr ⟨(reg m .r9, 24), by simp [onceWr], hq⟩)))
+    (once_lib hcode lone hbc hdk hroom) hl.errno (fun w _ h2 ↦ envLookup_call henv (entry_of_shared h2 hsp hv hl.once ProverAsm.Model.End.Repr.callRepr_laws callRepr_name).1 h2 hs.image hl.fixed loaded.key) (fun q hq hf ↦ hl.fixed q hf (h.run.2 q (.inr ⟨(reg m .r9, 24), by simp [onceWr], hq⟩)))
   rw [← hk] at seed
   refine (ProverX64V3Clmul.DispKit.eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) seed).mono fun st ⟨hst, hrun⟩ ↦ ?_
   rcases hst with hst | ⟨w, T, r, t, Hq, hout, hT, b1, -, h2', hlv, hlb, hc⟩

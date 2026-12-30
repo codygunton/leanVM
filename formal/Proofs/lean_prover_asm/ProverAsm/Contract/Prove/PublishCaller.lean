@@ -14,10 +14,10 @@ that `cpu::prove` takes.
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Statement.Commit.X64 (InRegions)
 open ProverAsm.Model.End (HeapBlock ProgramRepr)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverX64V3Clmul.Shim (ProgramApart CpuProvePreGot)
 
 public section
@@ -31,7 +31,7 @@ theorem vocab_restart (h : (readyVocab tb cell off σs ms).Sh.At σ m.dmem H) : 
   exact vocab_iff.2 ⟨M, t, { hv with thr := ThreadsStep.refl }, hH⟩
 
 /-- **The published run's start at Prove's call of `cpu::prove`.** `hpath`: the linker places `hashmap_random_keys`' path string at an address other than `0`. -/
-theorem publish_start (hpre : CpuProvePreGot shimRepr rt S σ x program bl ρ m) (h : SharedCall shimRepr tb (tb + addrOf workerIdDtpoffLabel) off σs ms H S σ program bl m)
+theorem publish_start [CallShape] (hpre : CpuProvePreGot callRepr rt S σ x program bl ρ m) (h : SharedCall callRepr tb (tb + addrOf workerIdDtpoffLabel) off σs ms H S σ program bl m)
     (ha : ProgramApart bl m) (hρ : 1 ≤ ρ ∧ ρ ≤ 4) (hpath : addrOf hrkPathError ≠ 0) :
     PublishStart rt tb off S x program bl ρ σ H m := by
   obtain ⟨hrt, -, -, -, -, -, -, -, -, -, hobj, hgot, -⟩ := id hpre

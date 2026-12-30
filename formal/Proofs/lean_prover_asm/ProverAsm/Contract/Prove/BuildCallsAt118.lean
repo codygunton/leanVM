@@ -17,6 +17,7 @@ steps: the run gives these.
 
 namespace ProverAsm.Contract.Prove.Handoff
 
+open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Extraction LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
@@ -107,7 +108,7 @@ variable {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {tb cel
 
 /-- **`prove_execution` in a call of Prove, from its entry to the build's start at 118 with the pool's part of the run from there to 2656 and its calls of the fills** (`FillStart`), or to
 `FrontErr`, or to a stop of `layout_of`. `e` and `ks` are what `execute_with` returned, a run with the memory `img` and the steps `steps`. -/
-theorem fills_at_execution (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+theorem fills_at_execution_on [CallShape] (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
     (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
@@ -117,7 +118,7 @@ theorem fills_at_execution (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs s
       C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
       Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
         fun σ' hold a m1 ↦ FillStart b.rt (execStack b + 8) (b.rt.budget + 8) cd σ' tb off x (reg st.data .r8) img steps hold a m1) st := by
-  obtain ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, hr⟩ := progress_at_execution K L E B hv hX A h hb
+  obtain ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, hr⟩ := progress_at_execution_on K L E B hv hX A h hb
   have hcell : cell = tb + addrOf workerIdDtpoffLabel := B.contracts.1.2.1
   subst hcell
   have h1 := B.build
@@ -129,6 +130,19 @@ theorem fills_at_execution (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs s
     exact .build d m1 σ' a runs at_ entry { start := cut, fills := fillCalls_run K entry hB cut.powers cut.rest }
   | front err => exact .front err
   | layout d runs h69 stop => exact .layout d runs h69 stop
+
+/-- **`fills_at_execution_on` for the C entry's program** (`shimRepr`). -/
+theorem fills_at_execution (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+    (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
+    (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
+    (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
+    (hb : TablesBuilt st.data.dmem) :
+    ∃ (σ1 : RtState) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks) (ebl kbl : List HeapBlock)
+      (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
+      C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
+      Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
+        fun σ' hold a m1 ↦ FillStart b.rt (execStack b + 8) (b.rt.budget + 8) cd σ' tb off x (reg st.data .r8) img steps hold a m1) st :=
+  fills_at_execution_on K L E B hv hX A h hb
 
 end
 

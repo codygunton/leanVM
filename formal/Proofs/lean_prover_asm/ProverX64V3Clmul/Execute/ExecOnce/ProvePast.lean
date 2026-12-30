@@ -13,6 +13,7 @@ import ProverAsm.Heavy
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
@@ -28,7 +29,7 @@ public section
 
 /-- **The ends of the run** from Prove's entry `b`, for an end `N` of the run from 2658. `build` is `PublishedEnd.build` with `PastFrom` in the place of the cuts; the others are those of
 `PublishedEnd`. -/
-inductive PastEnd [Host] {Block : Type} (N : RtState → Nat → BitVec 64 → BitVec 64 → Scratches → ProverAsm.Model.Witness.Columns.StackWitness → MachineData → MachineState → Prop)
+inductive PastEnd [CallShape] [Host] {Block : Type} (N : RtState → Nat → BitVec 64 → BitVec 64 → Scratches → ProverAsm.Model.Witness.Columns.StackWitness → MachineData → MachineState → Prop)
     (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (st : MachineState) : Prop
   | build {σ program bl m} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} {P : Nat} {C : Callees (EntryTypes RunTrace Block)}
@@ -51,7 +52,7 @@ inductive PastEnd [Host] {Block : Type} (N : RtState → Nat → BitVec 64 → B
       (stop : SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st)
 
 /-- **From `PublishedEnd` to `PastEnd`.** `hN`: `N` is reached from each state at 2658 of a build's run from a start `m` at 118 with `Entry` and `BuildRest`. -/
-theorem PublishedEnd.past [Host] {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {b : ProverX64V3Clmul.Shim.Ctx} {tb cell : BitVec 64} {off cd S : Nat}
+theorem PublishedEnd.past [CallShape] [Host] {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {b : ProverX64V3Clmul.Shim.Ctx} {tb cell : BitVec 64} {off cd S : Nat}
     {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input} {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} {st : MachineState}
     {N : RtState → Nat → BitVec 64 → BitVec 64 → Scratches → ProverAsm.Model.Witness.Columns.StackWitness → MachineData → MachineState → Prop}
     (h : PublishedEnd C₀ b tb cell off cd S Hm x Rp st)

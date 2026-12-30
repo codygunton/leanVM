@@ -12,6 +12,7 @@ import ProverAsm.Heavy
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Contract.Layout (TablesBuilt)
 open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
@@ -20,7 +21,6 @@ open ProverAsm.Statement.Build.X64 (gPowTablesLabel gPowBlocks GPowTablesAt)
 open ProverAsm.Statement.TranscriptTier (Region InRegions)
 open ProverAsm.Model.Execute (Plan WalkState planNew maxCells Compiled)
 open ProverAsm.Model.End (HeapBlock ProgramRepr shimRepr_name elemsBlocks elemBlocks programBlocks)
-open ProverAsm.Model.End.Repr (shimRepr shimRepr_laws)
 open ProverX64V3Clmul.Execute.SegRun.Top.Prep (allocAbort_ok)
 open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Execute.WalkMem (fixedKit rowsHeld WalkMemPre)
@@ -33,7 +33,7 @@ variable [Host] {rt : Runtime} {tb : BitVec 64} {off S0 S : Nat} {x : Input} {pr
   {H0 : BitVec 64 → Prop} {m0 : MachineData}
 
 /-- **`seed_at_run` for a pool that is set up at the entry of `cpu::prove`** (`hu`): the interpreter's call, or a failed allocation. -/
-theorem seed_ready {Sl Sw Sc k ks ke : Nat} {seg : Bool} (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks)
+theorem seed_ready [CallShape] {Sl Sw Sc k ks ke : Nat} {seg : Bool} (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks)
     (hke : Placed ExecuteMem.code ke) (hcode : OnceCode)
     (hs : PublishStart (rt.withBudget Sl) tb off S0 x program bl0 ρ σ0 H0 m0) (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
     (hb : TablesBuilt m0.dmem) (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hmf : program.decoded.mainFrame < maxCells)
@@ -41,9 +41,9 @@ theorem seed_ready {Sl Sw Sc k ks ke : Nat} {seg : Bool} (hpl : Placed ExecuteEx
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (hu : ¬ PoolUninit m0.dmem)
     {σ : RtState} {H : BitVec 64 → Prop} {bl : List HeapBlock} {m : MachineData}
-    (h : ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 shimRepr (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
+    (h : ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 callRepr (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
       x program bl seg m) :
-    ∃ (wb : List HeapBlock) (P : PoolSt), WitnessIn shimRepr m.dmem (reg m .rdx).toNat program.decoded.witness wb ∧
+    ∃ (wb : List HeapBlock) (P : PoolSt), WitnessIn callRepr m.dmem (reg m .rdx).toNat program.decoded.witness wb ∧
       (∀ b ∈ wb, b ∈ σ.live ∧ ¬ Meets H b ∧ b ∉ onceBuf m) ∧ P.At σ tb (tb + addrOf workerIdDtpoffLabel) off m.dmem ∧
       Eventually (step1 Host.exe) (fun st ↦ AllocAbort st ∨ ∃ (T : Nat) (r : RtState) (t : Option Hints.GPowHdr),
         (GPowTablesAt r st.data.dmem ∧ ProverAsm.Runtime.WordAt st.data.dmem (addrOf gPowTablesLabel + 48#64) 4 0 ∧

@@ -468,7 +468,7 @@ public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
       omega
     · rw [hrsi']
       exact (hppS _ fun q hq ↦ hs2 q fun h ↦ (hR q hq).2.2.2.2.1 (hin q h)).1
-  have hbare (hb : Bare m.dmem ma) : BareAt st2.data.dmem (reg st2.data .rsi) := by
+  have hbare (hb : Bare m.dmem ma) : SitesShort st2.data.dmem (reg st2.data .rsi) := by
     rw [hrsi']
     exact (hb pp hppW).of_foot fun q hq ↦ hs2 q fun h ↦ (hR q ((hppS m.dmem fun _ _ ↦ rfl).2 q hq)).2.2.2.2.1 (hin q h)
   refine (SpecOrFail.at (he σ) st2.data).leaf (env := env2) hpc2 hpre2

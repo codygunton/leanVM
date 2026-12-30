@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Model.End.CallShape
 public import ProverAsm.Contract.Prove.HoldShared
 public import ProverAsm.Contract.Prove.TablesKept
 public import ProverX64V3Clmul.Shim.CpuProveShared
@@ -24,10 +25,10 @@ for each pool state: with no pool at its entry, the build sets one up.
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Prove ProverAsm.Model.End
 open ProverAsm.Statement.Commit.X64 (InRegions)
 open ProverX64V3Clmul.Hints (GPowHdr)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Statement (AtAllocFailure)
 open ProverX64V3Clmul.Shim
 open ProverAsm.Contract.Layout (TablesBuilt)
@@ -43,7 +44,7 @@ def callMine (S : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
     the
 run `e` and the lanes `ks`, and `SharedEntry` holds. `TOPOLOGY` is detected, since `execute_with` gave a run, and the
 arguments are where `cpu::prove`'s code puts them (`AtCall`). -/
-def AtExecution [Host] {Trace Block : Type} (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block)
+def AtExecution [CallShape] [Host] {Trace Block : Type} (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block)
     (rt : Runtime) (tb cell : BitVec 64) (off : Nat) (σs : RtState) (ms : MachineData) (H0 : BitVec 64 → Prop)
     (σ0 : RtState) (m0 : MachineData) (S Sc : Nat) (x : ProverAsm.Statement.Input)
     (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (ρ : Nat) (st : MachineState) : Prop :=
@@ -62,12 +63,12 @@ theorem SharedCall.writes {PR : ProgramRepr} (h : SharedCall PR tb cell off σs 
     ∀ q, callMine S m0 q ∨ HeldMem σ0 H0 q → ¬ InRegions proveImageAll.fixed q := h.off
 
 /-- **`prove_execution`'s precondition at the runtime of `cpu::prove`'s walk gives `SharedEntry`.** -/
-theorem sharedEntry_of_seg {V : ExecVocab}
+theorem sharedEntry_of_seg [CallShape] {V : ExecVocab}
     (hV : ∀ {σ d H}, V.Sh.At σ d H → (readyVocab tb cell off σs ms).Sh.At σ d H) {Z : BitVec 64 → Prop} {σ : RtState}
     {m : MachineData}
     {e : Execution (EntryTypes Trace Block)} {ks : Blocks} {ebl kbl : List HeapBlock} (hu : HoleUnmapped m0.dmem)
     (hg : GotSlots (view σ0 H0 (outKept σ0 m0 H0)) m0.dmem)
-    (h : ProveExecutionFreedPre shimRepr XR (segRt (sharedRt rt V.Sh (outKept σ0 m0 H0)
+    (h : ProveExecutionFreedPre callRepr XR (segRt (sharedRt rt V.Sh (outKept σ0 m0 H0)
         (SrcByte σ0 m0)) Z (view σ0 H0 (outKept σ0 m0 H0)) m0) S σ x program bl e ks ebl kbl ρ m)
     (hk : CpuProve.FromEntry (segSt Z (view σ0 H0 (outKept σ0 m0 H0)) m0 (view σ0 H0 (outKept σ0 m0 H0))) m0 σ m) :
     ∃ r H, SharedEntry XR rt tb cell off σs ms (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 S r H x program bl e ks ebl kbl ρ
@@ -93,15 +94,15 @@ theorem sharedEntry_of_seg {V : ExecVocab}
 /-- **From `cpu::prove`'s entry `m0` to `prove_execution`'s**, for names `V` of the shared memory whose state gives the
 pinned prover's (`hV`) and a fact `J` of the memory (`hJ`), which holds at the end. Else `cpu::prove` returns, or
 the run ends in `Stp`, where `execute_once`'s contract may end. -/
-theorem cpu_prove_to_execution_of {Stp : MachineState → Prop} {V : ExecVocab} {J : DataMem → Prop}
+theorem cpu_prove_to_execution_of [CallShape] {Stp : MachineState → Prop} {V : ExecVocab} {J : DataMem → Prop}
     (hV : ∀ {σ d H}, V.Sh.At σ d H → (readyVocab tb cell off σs ms).Sh.At σ d H) (hJ : ∀ {σ d H}, V.Sh.At σ d H → J d)
     (hshV : SharedAt V S σ0 H0 [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)] m0) {k k' So : Nat}
     {R : OnceRel Trace Block}
     (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
     (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k')
-    (hpre : CpuProvePreGot shimRepr rt S σ0 x program bl ρ m0)
-    (hsh : SharedCall shimRepr tb cell off σs ms H0 S σ0 program bl m0) (hrun : ∀ program, OnceRuns C R x program)
-    (hone : ExecuteOnceSharedIn Stp V shimRepr R XR rt So x
+    (hpre : CpuProvePreGot callRepr rt S σ0 x program bl ρ m0)
+    (hsh : SharedCall callRepr tb cell off σs ms H0 S σ0 program bl m0) (hrun : ∀ program, OnceRuns C R x program)
+    (hone : ExecuteOnceSharedIn Stp V callRepr R XR rt So x
       (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0)
     (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦
@@ -127,12 +128,12 @@ theorem cpu_prove_to_execution_of {Stp : MachineState → Prop} {V : ExecVocab} 
 
 /-- **From `cpu::prove`'s entry `m0` to `prove_execution`'s.** Else `cpu::prove` returns, or the run ends in `Stp`,
 where `execute_once`'s contract may end. -/
-theorem cpu_prove_to_execution {Stp : MachineState → Prop} {k k' So : Nat} {R : OnceRel Trace Block}
+theorem cpu_prove_to_execution [CallShape] {Stp : MachineState → Prop} {k k' So : Nat} {R : OnceRel Trace Block}
     (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
     (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k')
-    (hpre : CpuProvePreGot shimRepr rt S σ0 x program bl ρ m0)
-    (hsh : SharedCall shimRepr tb cell off σs ms H0 S σ0 program bl m0) (hrun : ∀ program, OnceRuns C R x program)
-    (hone : ExecuteOnceSharedIn Stp (readyVocab tb cell off σs ms) shimRepr R XR rt So x
+    (hpre : CpuProvePreGot callRepr rt S σ0 x program bl ρ m0)
+    (hsh : SharedCall callRepr tb cell off σs ms H0 S σ0 program bl m0) (hrun : ∀ program, OnceRuns C R x program)
+    (hone : ExecuteOnceSharedIn Stp (readyVocab tb cell off σs ms) callRepr R XR rt So x
       (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0)
     (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦
@@ -149,12 +150,12 @@ theorem cpu_prove_to_execution {Stp : MachineState → Prop} {k k' So : Nat} {R 
     hS).mono fun _ h ↦ h.imp_left And.left
 
 /-- **`cpu_prove_to_execution` with `TABLES` built** at both ends. -/
-theorem cpu_prove_to_execution_built {Stp : MachineState → Prop} {k k' So : Nat} {R : OnceRel Trace Block}
+theorem cpu_prove_to_execution_built [CallShape] {Stp : MachineState → Prop} {k k' So : Nat} {R : OnceRel Trace Block}
     (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
     (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k')
-    (hpre : CpuProvePreGot shimRepr rt S σ0 x program bl ρ m0)
-    (hsh : SharedCall shimRepr tb cell off σs ms H0 S σ0 program bl m0) (hrun : ∀ program, OnceRuns C R x program)
-    (hone : ExecuteOnceSharedIn Stp (readyVocab tb cell off σs ms) shimRepr R XR rt So x
+    (hpre : CpuProvePreGot callRepr rt S σ0 x program bl ρ m0)
+    (hsh : SharedCall callRepr tb cell off σs ms H0 S σ0 program bl m0) (hrun : ∀ program, OnceRuns C R x program)
+    (hone : ExecuteOnceSharedIn Stp (readyVocab tb cell off σs ms) callRepr R XR rt So x
       (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0)
     (hb : TablesBuilt m0.dmem) (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc) (hSo : So + 672 ≤ Sc)
     (hS : Sc + 1024 ≤ S) :

@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Model.End.CallShape
 public import ProverAsm.Contract.Prove.RunRepr
 public import ProverAsm.Model.Execute.EmitMatch
 import ProverAsm.Heavy
@@ -19,9 +20,10 @@ read from
 
 namespace ProverAsm.Contract.Prove
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Model.End ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Layout LeanVM LeanVM.Parameters LeanVM.Semantics ProverAsm.Contract.Bus.Callees
-open ProverAsm.Model.End.Repr (restrict restrict_eq shimRepr bsWord VecBody elemAddr)
+open ProverAsm.Model.End.Repr (restrict restrict_eq bsWord VecBody elemAddr)
 open ProverX64V3Clmul.Shim.DecodeOp (byteAt u32At u64At derefIdx)
 open NativeRustcX64.Sym (addr_add)
 open ProverAsm.Model.Orch (Execution Blocks)
@@ -144,11 +146,12 @@ theorem usizeAt_bsWord {d : DataMem} {a : BitVec 64} {bs : List UInt8} (hb : Byt
     ⟨fun i hi ↦ by rw [addr_add, hb (o + i) (by omega)]; rfl, rfl⟩ (ProverAsm.Runtime.wordOf_lt_pow _ _ 8)
 
 /-- **The program's instructions as the build reads them**, for a `Program` whose blocks do not wrap around. -/
-theorem progAt_of_programAt {d : DataMem} {a : BitVec 64} {p : ProverAsm.Model.Shim.Program} {bl : List HeapBlock}
-    (h : shimRepr.programAt d a p bl) (hn : ∀ b ∈ bl, NoWrap b.1 b.2) :
+theorem progAt_of_programAt [CallShape] {d : DataMem} {a : BitVec 64} {p : ProverAsm.Model.Shim.Program} {bl : List HeapBlock}
+    (h : callRepr.programAt d a p bl) (hn : ∀ b ∈ bl, NoWrap b.1 b.2) :
     ProgAt d a (p.decoded.prog.map ProverAsm.Model.Execute.Op.toTables).toArray ∧
       UsizeAt d (off a 16) p.decoded.prog.length := by
-  obtain ⟨⟨bs, hlen, hb, hbl, ⟨hsz, ⟨hle, h63, h0, h8, hops⟩, -⟩, -⟩, -, hblp⟩ := h
+  obtain ⟨⟨bs, hlen, hb, hp⟩, -, hblp⟩ := h
+  obtain ⟨hsz, hle, h63, h0, h8, hops⟩ := CallShape.prog hp
   have w : ∀ o, o + 8 ≤ 216 → UsizeAt d (off a o) (bsWord bs o 8) := fun o ho ↦ usizeAt_bsWord hb (by omega)
   have w16 := w 16 (by decide)
   rw [hsz] at w16
@@ -292,9 +295,9 @@ lanes'
 that they
 are read from, the arguments hold; and the blocks that the build frees, with the trace's, are the run's and the lanes'.
 -/
-theorem args_of_run {d : DataMem} {ea v pa la : BitVec 64} {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks}
+theorem args_of_run [CallShape] {d : DataMem} {ea v pa la : BitVec 64} {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks}
     {p : ProverAsm.Model.Shim.Program} {bl ebl kbl : List HeapBlock} {L : ProverAsm.Model.Layout.LayoutRs}
-    {Li : BitVec 64 → Prop} (hP : shimRepr.programAt d pa p bl) (hE : (runRepr Block).execAt d ea e ebl)
+    {Li : BitVec 64 → Prop} (hP : callRepr.programAt d pa p bl) (hE : (runRepr Block).execAt d ea e ebl)
     (hV : (runRepr Block).vecAt d v ks kbl) (hu : e.unconstrainedReads = []) (hbl : ∀ b ∈ bl, NoWrap b.1 b.2)
     (hea : NoWrap ea 296) (hv : Mapped d v 24)
     (hL : ∀ d', (∀ q, Li q → d'.get? q = d.get? q) → LayoutAt d' la L) :

@@ -26,6 +26,7 @@ The premises are those of `prove_published` and of `prove_published_first`, with
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
@@ -74,7 +75,7 @@ structure PoolBuildStart [Host] (rt : Runtime) (S Si k : Nat) (σ : RtState) (tb
 /-- **The pool's part of the build, at `prove_execution`'s entry with the published run**: for each state `mx` that the run from Prove's entry reaches there, with all that `PublishedEnd.build`
 says of it (one `program`, its serial run `y`, `es`, and callees `C` that return that run), the run from `mx` surely reaches the build's start at 118 with `PoolBuildStart`, or `FrontErr`,
 or a stop inside `layout_of`. The run in these three ends is the same serial run. -/
-def PoolItemFrom [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
+def PoolItemFrom [CallShape] [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
     {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) : Prop :=
   ∀ {σ program bl m} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} {P : Nat} {C : Callees (EntryTypes RunTrace Block)} {mx : MachineData},
     AtProve b tb cell off Hm x σ program bl m → SerialRun x program m1 y es → y.1.pages ≤ P →
@@ -89,7 +90,7 @@ def PoolItemFrom [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell 
 
 - `published`: the state `st` is one of the ends of `PublishedEnd`, each with all that it says there;
 - `item`: in its end `build` the run is at `prove_execution`'s entry `mx`, and from `mx` it has the pool's part of the build (`PoolItemFrom`). -/
-structure PoolItemEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S : Nat)
+structure PoolItemEnd [CallShape] [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (st : MachineState) : Prop where
   published : PublishedEnd C₀ b tb cell off cd S Hm x Rp st
   item : PoolItemFrom Block b tb cell off cd Hm x Rp
@@ -144,12 +145,12 @@ variable {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : Bi
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog} {Hm : DataMem → BitVec 64 → Prop} {st : MachineState}
 
 /-- **The pool's part of the build** at each arrival at `prove_execution`'s entry with the published run. -/
-theorem poolItem_from (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (B : ProveLibrary b.rt b.S Sw So tb cell off)
+theorem poolItem_from [CallShape] (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (B : ProveLibrary b.rt b.S Sw So tb cell off)
     (hv : ProverAsm.Statement.ValidInput x) (hex : Exec.execute x.prog x.input x.adv = .ok ex) {Rp : ReplayFacts x.prog x.input ex}
     (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) : PoolItemFrom Block b tb cell off cd Hm x Rp := by
   intro σ program bl m m1 y es P C mx at_ serial pages gives _ entry tables
   obtain ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, hr⟩ :=
-    fills_at_execution K L E B hv (runsProg_of_serial hv at_.made serial hex Rp hparts pages (gives _ _ _)) at_ entry tables
+    fills_at_execution_on K L E B hv (runsProg_of_serial hv at_.made serial hex Rp hparts pages (gives _ _ _)) at_ entry tables
   obtain ⟨he, rfl⟩ := Prod.mk.inj ((gives _ _ _).symm.trans hran)
   obtain rfl := Except.ok.inj he
   refine ⟨σ1, ebl, kbl, cold, T, pool, wp, sc, hr.mono fun s hs ↦ ?_⟩

@@ -31,11 +31,11 @@ import ProverAsm.Heavy
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Layout
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Build.X64 (gPowBlocks)
 open ProverAsm.Model.End (HeapBlock)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverX64V3Clmul.Shim.ProveExec (hF headPre_of headRepr_run scratch_ret frame_in)
 open ProverX64V3Clmul.DispKit (Runs)
 open LeanVM LeanVM.Prover
@@ -145,8 +145,8 @@ variable [Host] {Block : Type} {cold : Option Nat} {rt : Runtime} {Z : BitVec 64
   {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks} {ρ : Nat}
 
 /-- **The walk from `prove_execution`'s entry to 118 leaves the shared memory alone** (`Quiet`): bytes `X` of data memory that are not the runtime's and off the call's stack. -/
-theorem At118At.quiet_mem {X : BitVec 64 → Prop} (h1 : At118At cold rt HS me (S + 8) σ T pool wp cell tb sc mx d σ1 m1)
-    (h : ProveExecutionFreedPre shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
+theorem At118At.quiet_mem [CallShape] {X : BitVec 64 → Prop} (h1 : At118At cold rt HS me (S + 8) σ T pool wp cell tb sc mx d σ1 m1)
+    (h : ProveExecutionFreedPre callRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (hX : ∀ q, X q → (mx.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ¬ scratchRet mx (S + hF.P + 8) q) : Quiet σ σ1 mx.dmem m1.dmem X := by
   obtain ⟨_, _, hh, -, -⟩ := headPre_of (headRepr_run Block) h
   have hd : ∀ {q}, X q → (d.dmem.get? q).isSome := fun {q} hq ↦ by
@@ -167,7 +167,7 @@ theorem At118At.quiet_mem {X : BitVec 64 → Prop} (h1 : At118At cold rt HS me (
       · exact h }
 
 /-- **A byte that the call from `cpu::prove`'s entry `m0` may neither write nor give to the heap** is at 118 as at `m0`, and the heap neither has nor can get it. -/
-theorem SharedEntry.away118 {cell' : BitVec 64}
+theorem SharedEntry.away118 [CallShape] {cell' : BitVec 64}
     (h : SharedEntry (runRepr Block) rt tb cell' off σs ms Z σ0 m0 (S + hF.P + 8) σ H x program bl e ks ebl kbl ρ mx)
     (h1 : At118At cold rt HS me (S + 8) σ T pool wp cell tb sc mx d σ1 m1) {q : BitVec 64} (hn : ¬ HeapByte Z σ0 m0 q) :
     m1.dmem.get? q = m0.dmem.get? q ∧ ¬ SrcByte σ1 m1 q := by
@@ -183,14 +183,14 @@ theorem SharedEntry.away118 {cell' : BitVec 64}
   · exact (Q.new b hb).elim (fun hb ↦ hl b hb hx) fun hn ↦ hn ⟨q, rfl, hx⟩
 
 /-- **Where the heap at 118 comes from**: each byte that is the runtime's, unmapped or in a live block there was so at `cpu::prove`'s entry `m0`, or is one that the call may write. -/
-theorem SharedEntry.heap118 {cell' : BitVec 64}
+theorem SharedEntry.heap118 [CallShape] {cell' : BitVec 64}
     (h : SharedEntry (runRepr Block) rt tb cell' off σs ms Z σ0 m0 (S + hF.P + 8) σ H x program bl e ks ebl kbl ρ mx)
     (h1 : At118At cold rt HS me (S + 8) σ T pool wp cell tb sc mx d σ1 m1) : ∀ q, SrcByte σ1 m1 q → HeapByte Z σ0 m0 q := fun _ hq ↦
   by_contra fun hn ↦ (h.away118 h1 hn).2 hq
 
 /-- **The ready state at 118 in `cpu::prove`'s run from `m0`, with `TABLE`**, for each state that the walk from `prove_execution`'s entry reaches. `himg`, `hZ`: the image at `m0`, and
 that the call writes no byte that it fixes. `I`: the image at 118. -/
-theorem SharedEntry.table118
+theorem SharedEntry.table118 [CallShape]
     (h : SharedEntry (runRepr Block) rt tb (tb + addrOf workerIdDtpoffLabel) off σs ms Z σ0 m0 (S + hF.P + 8) σ H x program bl e ks ebl kbl ρ mx)
     (himg : CallImage proveImageAll σ0 tb off n unit R buf cap m0) (hZ : ∀ q, Z q → ¬ InRegions proveImageAll.fixed q)
     (h1 : At118At cold rt HS me (S + 8) σ T pool wp cell tb sc mx d σ1 m1) (I : WideImage S' σ1 tb off m1) :
@@ -215,7 +215,7 @@ theorem SharedEntry.table118
   · exact hM.2 ⟨r, hr, hx⟩
 
 /-- **The ready state at 118** in `cpu::prove`'s run. -/
-theorem SharedEntry.ready118
+theorem SharedEntry.ready118 [CallShape]
     (h : SharedEntry (runRepr Block) rt tb (tb + addrOf workerIdDtpoffLabel) off σs ms Z σ0 m0 (S + hF.P + 8) σ H x program bl e ks ebl kbl ρ mx)
     (himg : CallImage proveImageAll σ0 tb off n unit R buf cap m0) (hZ : ∀ q, Z q → ¬ InRegions proveImageAll.fixed q)
     (h1 : At118At cold rt HS me (S + 8) σ T pool wp cell tb sc mx d σ1 m1) (I : WideImage S' σ1 tb off m1) :
@@ -225,7 +225,7 @@ theorem SharedEntry.ready118
 
 /-- **The ready state at 118 with `BuildFrom`** in `cpu::prove`'s run. `hf`: the build and the trace's drop free blocks of the run and of the lanes only.
 `hk`: the blocks `Bs` at `prove_execution`'s entry. -/
-theorem SharedEntry.build118 {a : BuildArgs} {Bs : HeapBlock → Prop}
+theorem SharedEntry.build118 [CallShape] {a : BuildArgs} {Bs : HeapBlock → Prop}
     (h : SharedEntry (runRepr Block) rt tb (tb + addrOf workerIdDtpoffLabel) off σs ms Z σ0 m0 (S + hF.P + 8) σ H x program bl e ks ebl kbl ρ mx)
     (himg : CallImage proveImageAll σ0 tb off n unit R buf cap m0) (hZ : ∀ q, Z q → ¬ InRegions proveImageAll.fixed q)
     (h1 : At118At cold rt HS me (S + 8) σ T pool wp cell tb sc mx d σ1 m1) (I : WideImage S' σ1 tb off m1) (hf : ∀ b ∈ buildFreed a m1, b ∈ ebl ++ kbl)
@@ -268,6 +268,7 @@ end ProverAsm.Contract.Prove.EntryImage
 
 namespace ProverAsm.Contract.Prove.Handoff
 
+open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Extraction LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
@@ -321,7 +322,7 @@ theorem pool_at_build (B : ProveLibrary b.rt b.S Sw So tb cell off) : PoolInitSp
   exact h
 
 /-- **`prove_execution_retained`, with the blocks `Bs`** that `prove_execution`'s entry has as at `cpu::prove`'s (`RetainedWith`). The setup of `POOL` ends in `Ep` only (`hE`). -/
-theorem prove_execution_retained_blocks_ends {Bs : HeapBlock → Prop} {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt b.rt d) (b.rt.budget + 8) tb off) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+theorem prove_execution_retained_blocks_ends_on [CallShape] {Bs : HeapBlock → Prop} {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt b.rt d) (b.rt.budget + 8) tb off) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
     (h : AtExecutionWith Bs C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
@@ -378,7 +379,33 @@ theorem prove_execution_retained_blocks_ends {Bs : HeapBlock → Prop} {Ep : Mac
   | front err => exact .front err
   | layout d runs h69 stop => exact .layout d runs h69 stop
 
-/-- **`prove_execution_retained`, with the blocks `Bs`** that `prove_execution`'s entry has as at `cpu::prove`'s (`RetainedWith`). -/
+/-- **`prove_execution_retained_blocks_ends_on` for the C entry's program** (`shimRepr`). -/
+theorem prove_execution_retained_blocks_ends {Bs : HeapBlock → Prop} {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt b.rt d) (b.rt.budget + 8) tb off) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+    (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
+    (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
+    (h : AtExecutionWith Bs C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
+    (hb : TablesBuilt st.data.dmem) :
+    ∃ (σ1 : RtState) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks) (ebl kbl : List HeapBlock)
+      (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
+      C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
+      Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
+        (RetainedWithOf Ep Bs (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd · tb off x (reg st.data .r8) · · ·)) st :=
+  prove_execution_retained_blocks_ends_on hE K L E B hv hX A h hb
+
+/-- **`prove_execution_retained_on`, with the blocks `Bs`** that `prove_execution`'s entry has as at `cpu::prove`'s (`RetainedWith`). -/
+theorem prove_execution_retained_blocks_on [CallShape] {Bs : HeapBlock → Prop} (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+    (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
+    (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
+    (h : AtExecutionWith Bs C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
+    (hb : TablesBuilt st.data.dmem) :
+    ∃ (σ1 : RtState) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks) (ebl kbl : List HeapBlock)
+      (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
+      C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
+      Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
+        (RetainedWith Bs (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd · tb off x (reg st.data .r8) · · ·)) st :=
+  prove_execution_retained_blocks_ends_on (fun _ ↦ .of_spec B.df (ProverX64V3Clmul.Runtime.pool_init_hole (pool_at_build B))) K L E B hv hX A h hb
+
+/-- **`prove_execution_retained_blocks_on` for the C entry's program** (`shimRepr`). -/
 theorem prove_execution_retained_blocks {Bs : HeapBlock → Prop} (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
@@ -389,11 +416,11 @@ theorem prove_execution_retained_blocks {Bs : HeapBlock → Prop} (K : RunCode c
       C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
       Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
         (RetainedWith Bs (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd · tb off x (reg st.data .r8) · · ·)) st :=
-  prove_execution_retained_blocks_ends (fun _ ↦ .of_spec B.df (ProverX64V3Clmul.Runtime.pool_init_hole (pool_at_build B))) K L E B hv hX A h hb
+  prove_execution_retained_blocks_on K L E B hv hX A h hb
 
 /-- **`prove_execution` in a call of Prove, from its entry to the cuts of the build, with the memory that the process keeps** (`RetainedFrom`), or to `FrontErr`, or to a stop. The
-premises are those of `prove_execution_packets`, with the memory `img` and the steps `steps` of the run given (`RunsProgAt`). The memory's bytes come from `cpu::prove`'s entry `m` with the runtime at `σ`. The setup of `POOL` ends in `Ep` only (`hE`). -/
-theorem prove_execution_retained_ends {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt b.rt d) (b.rt.budget + 8) tb off) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+premises are those of `prove_execution_packets_on`, with the memory `img` and the steps `steps` of the run given (`RunsProgAt`). The memory's bytes come from `cpu::prove`'s entry `m` with the runtime at `σ`. The setup of `POOL` ends in `Ep` only (`hE`). -/
+theorem prove_execution_retained_ends_on [CallShape] {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt b.rt d) (b.rt.budget + 8) tb off) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
     (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
@@ -403,7 +430,7 @@ theorem prove_execution_retained_ends {Ep : MachineState → Prop} (hE : ∀ d, 
       C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
       Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
         (RetainedFromOf Ep (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd · tb off x (reg st.data .r8) · · ·)) st := by
-  obtain ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, hrun⟩ := prove_execution_retained_blocks_ends hE K L E B hv hX A h.none hb
+  obtain ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, hrun⟩ := prove_execution_retained_blocks_ends_on hE K L E B hv hX A h.none hb
   refine ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, hrun.mono fun st hx ↦ ?_⟩
   cases hx with
   | build d m1 σ' a runs at_ entry cut =>
@@ -412,8 +439,34 @@ theorem prove_execution_retained_ends {Ep : MachineState → Prop} (hE : ∀ d, 
   | front err => exact .front err
   | layout d runs h69 stop => exact .layout d runs h69 stop
 
+/-- **`prove_execution_retained_ends_on` for the C entry's program** (`shimRepr`). -/
+theorem prove_execution_retained_ends {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt b.rt d) (b.rt.budget + 8) tb off) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+    (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
+    (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
+    (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
+    (hb : TablesBuilt st.data.dmem) :
+    ∃ (σ1 : RtState) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks) (ebl kbl : List HeapBlock)
+      (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
+      C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
+      Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
+        (RetainedFromOf Ep (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd · tb off x (reg st.data .r8) · · ·)) st :=
+  prove_execution_retained_ends_on hE K L E B hv hX A h hb
+
 /-- **`prove_execution` in a call of Prove, from its entry to the cuts of the build, with the memory that the process keeps** (`RetainedFrom`), or to `FrontErr`, or to a stop. The
-premises are those of `prove_execution_packets`, with the memory `img` and the steps `steps` of the run given (`RunsProgAt`). The memory's bytes come from `cpu::prove`'s entry `m` with the runtime at `σ`. -/
+premises are those of `prove_execution_packets_on`, with the memory `img` and the steps `steps` of the run given (`RunsProgAt`). The memory's bytes come from `cpu::prove`'s entry `m` with the runtime at `σ`. -/
+theorem prove_execution_retained_on [CallShape] (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+    (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
+    (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
+    (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
+    (hb : TablesBuilt st.data.dmem) :
+    ∃ (σ1 : RtState) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks) (ebl kbl : List HeapBlock)
+      (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
+      C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
+      Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
+        (RetainedFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd · tb off x (reg st.data .r8) · · ·)) st :=
+  prove_execution_retained_ends_on (fun _ ↦ .of_spec B.df (ProverX64V3Clmul.Runtime.pool_init_hole (pool_at_build B))) K L E B hv hX A h hb
+
+/-- **`prove_execution_retained_on` for the C entry's program** (`shimRepr`). -/
 theorem prove_execution_retained (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
@@ -424,7 +477,7 @@ theorem prove_execution_retained (K : RunCode cd) (L : BuildRunLink) (E : Layout
       C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
       Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
         (RetainedFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd · tb off x (reg st.data .r8) · · ·)) st :=
-  prove_execution_retained_ends (fun _ ↦ .of_spec B.df (ProverX64V3Clmul.Runtime.pool_init_hole (pool_at_build B))) K L E B hv hX A h hb
+  prove_execution_retained_on K L E B hv hX A h hb
 
 end
 

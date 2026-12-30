@@ -3,16 +3,15 @@ module
 public import ProverAsm.Model.End.InputSums
 public import ProverX64V3Clmul.Execute.ExecOnce.TightReads
 public import ProverX64V3Clmul.Execute.SegWalk.ShortNames
-public import ProverX64V3Clmul.Execute.WalkMem.BareAt
+public import ProverX64V3Clmul.Execute.WalkMem.SitesShort
 import ProverX64V3Clmul.Execute.SegWalk.Covered
-import ProverX64V3Clmul.Execute.WalkMem.BareFoot
 import ProverAsm.Runtime.Ranges
 import ProverAsm.Heavy
 
 /-!
 # The bytes that the walks read are few (x86-64)
 
-`tight_noLong`: `TightReads` has fewer than `2 ^ 59` bytes, so it has no long name, for a program without functions and lines (`BareAt`) and with the sums that a valid input gives
+`tight_noLong`: `TightReads` has fewer than `2 ^ 59` bytes, so it has no long name, for a program whose functions and lines have few bytes (`SitesShort`) and with the sums that a valid input gives
 (`ProverAsm.Model.End.InputSums`).
 -/
 
@@ -51,7 +50,7 @@ private theorem hint_covered {d : DataMem} {a : BitVec 64} {h : RHint} (hh : hin
 
 /-- **No long name is among the bytes that the walks read.** -/
 theorem tight_noLong {R : BitVec 64 → Prop} {d : DataMem} {pl : BitVec 64} {cp : Compiled} {ids : List Nat} {mk : Nat → Option Nat} {at' : List Nat} {ph : PlanHdr}
-    {nr er : List Region} (h : PlanSrc R d pl cp ids mk at' ph) (hb : BareAt d ph.program) (size : cp.prog.size < 2 ^ 30) (lists : cp.hints.length < 2 ^ 32)
+    {nr er : List Region} (h : PlanSrc R d pl cp ids mk at' ph) (hb : SitesShort d ph.program) (size : cp.prog.size < 2 ^ 30) (lists : cp.hints.length < 2 ^ 32)
     (hints : (cp.hints.map (·.2.length)).sum ≤ 2 ^ 32) (arms : (cp.hints.map fun e ↦ (e.2.map armLen).sum).sum ≤ 2 ^ 32) (hids : ids.length ≤ 2 ^ 32)
     (names : (nr.map (·.2)).sum ≤ 2 ^ 32) (entries : (er.map (·.2)).sum ≤ 2 ^ 38) : NoLong (TightReads d pl cp ids ph nr er) := by
   have hH : Covered (fun p ↦ ∃ j, ∃ hj : j < cp.hints.length, ∃ i, ∃ hi : i < cp.hints[j].2.length, InRange (ph.lhp j + BitVec.ofNat 64 (40 * i)) 40 p ∨
@@ -63,11 +62,8 @@ theorem tight_noLong {R : BitVec 64 → Prop} {d : DataMem} {pl : BitVec 64} {cp
       hintRefs d (ph.lhp j + BitVec.ofNat 64 (40 * i)) x p) fun i hi ↦ hint_covered (h.hint j hj i hi).2.1
     rw [sum_two (fun _ ↦ 1)] at this
     simpa using this
-  have hS : Covered (SegWalk.sitesFoot d ph.program) 40 := (Covered.range (ph.program + 32#64) 40).mono (fun q hq ↦ by
-    obtain ⟨j, hj, rfl⟩ := hb.foot hq
-    exact inRange_add hj) (Nat.le_refl _)
   refine Covered.noLong ((Covered.range _ _).or ((Covered.range _ _).or ((Covered.range _ _).or (hH.or ((Covered.range _ _).or ((Covered.range _ _).or
-    ((Covered.range _ _).or (hS.or ((Covered.regions nr).or (Covered.regions er)))))))))) ?_
+    ((Covered.range _ _).or (hb.or ((Covered.regions nr).or (Covered.regions er)))))))))) ?_
   omega
 
 end

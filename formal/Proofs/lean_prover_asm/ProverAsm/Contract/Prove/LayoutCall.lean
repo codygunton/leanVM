@@ -18,10 +18,10 @@ Nothing here is on the state after the stretch (118) or imports it.
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Layout ProverAsm.Contract.Bus.Callees
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.End (HeapBlock fieldOf EntryTypes)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverX64V3Clmul.Shim.ProveExec (hF At69 LayoutPre headPre_of headRepr_run scratch_ret frame_in)
 open ProverAsm.Model.Orch (Execution Blocks)
 
@@ -34,7 +34,7 @@ open ProverAsm.Model.Orch (Execution Blocks)
 - `progLen`, `memLen`, `rows`: the counts that it reads are those of the program and of the run `e`;
 - `prog`, `exec`, `lanes`: the program, the run and the lanes `ks` in their blocks `bl`, `ebl`, `kbl`, all live, the run's each listed once;
 - `state`: the shared memory's state. -/
-structure AtLayoutCall [Host] {Block : Type} (rt : Runtime) (V : ExecVocab) (S : Nat) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock)
+structure AtLayoutCall [CallShape] [Host] {Block : Type} (rt : Runtime) (V : ExecVocab) (S : Nat) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock)
     (e : Execution (EntryTypes RunTrace Block)) (ks : Blocks) (ebl kbl : List HeapBlock) (m0 : MachineData) (σ : RtState) (H : BitVec 64 → Prop) (d : MachineData) : Prop where
   rsi : reg d .rsi = reg m0 .rsi
   r8 : reg d .r8 = reg m0 .r8
@@ -43,7 +43,7 @@ structure AtLayoutCall [Host] {Block : Type} (rt : Runtime) (V : ExecVocab) (S :
   progLen : proveLayoutOfLoc.progLen d = program.decoded.prog.length
   memLen : proveLayoutOfLoc.memLen d = e.mem.len
   rows : ∀ i : Fin 6, (proveLayoutOfLoc.rows d)[i] = (ProverX64V3Clmul.Shim.ProveExec.rowCounts e.trace).getD i.val 0
-  prog : shimRepr.programAt d.dmem (reg d .rsi) program bl
+  prog : callRepr.programAt d.dmem (reg d .rsi) program bl
   exec : (runRepr Block).execAt d.dmem (ProverAsm.Contract.Layout.execAt d) e ebl
   lanes : (runRepr Block).vecAt d.dmem (reg d .rcx) ks kbl
   wrap : NoWrap (ProverAsm.Contract.Layout.execAt d) 296 ∧ NoWrap (reg d .rcx) 24
@@ -59,7 +59,7 @@ variable [Host] {Block : Type} {rt : Runtime} {V : ExecVocab} {tb : BitVec 64} {
   {bl ebl kbl : List HeapBlock} {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks} {ρ : Nat} {σ0 σ : RtState} {H0 H : BitVec 64 → Prop} {m0 mx d : MachineData}
 
 /-- **The state at 69 from `prove_execution`'s entry.** -/
-theorem ExecEntry.layoutCall (E : ExecEntry rt V tb off (Sl + hF.P + 8) x program bl e ks ebl kbl ρ σ H mx) (ha : ExecutionArgs m0 mx) (hA : At69 mx d) (hn : (ebl ++ kbl).Nodup) :
+theorem ExecEntry.layoutCall [CallShape] (E : ExecEntry rt V tb off (Sl + hF.P + 8) x program bl e ks ebl kbl ρ σ H mx) (ha : ExecutionArgs m0 mx) (hA : At69 mx d) (hn : (ebl ++ kbl).Nodup) :
     AtLayoutCall rt V Sl program bl e ks ebl kbl m0 σ H d := by
   obtain ⟨⟨hrt, -, hprog, hex, hvec, hlive, -, -, -, -, -, hobj⟩, -⟩ := id E.pre
   rw [List.append_assoc] at hlive
@@ -77,7 +77,7 @@ theorem ExecEntry.layoutCall (E : ExecEntry rt V tb off (Sl + hF.P + 8) x progra
   have offB : ∀ b ∈ bl ++ (ebl ++ kbl), ∀ q, InRange b.1 b.2 q → d.dmem.get? q = mx.dmem.get? q := fun b hb q hq ↦ E.same69 hA (E.stack b (hlive b hb) q hq)
   obtain ⟨hr, hl⟩ := run_move hex hvec (fun q hq ↦ hq.elim (off_ (reg mx .rdx, 296) (by simp) q) (off_ (reg mx .rcx, 24) (by simp) q))
     fun b hb q hq ↦ offB b (List.mem_append_right _ hb) q hq
-  have hp : shimRepr.programAt d.dmem (reg mx .rsi) program bl := ProverAsm.Model.End.ProgramRepr.programAt_copy hprog
+  have hp : callRepr.programAt d.dmem (reg mx .rsi) program bl := ProverAsm.Model.End.ProgramRepr.programAt_copy hprog
     (fun i hi ↦ off_ (reg mx .rsi, 216) (by simp) _ (inRange_offset hi)) fun b hb i hi ↦ offB b (List.mem_append_left _ hb) _ (inRange_offset hi)
   have hpa := progAt_of_programAt hp fun b hb ↦ (hrt.2.2.1.2.2 b (hlive b (List.mem_append_left _ hb))).2.1
   exact {
@@ -111,9 +111,9 @@ theorem ExecEntry.layoutCall (E : ExecEntry rt V tb off (Sl + hF.P + 8) x progra
 
 /-- **`cpu::prove` reaches `layout_of`'s stretch** (69), for a run with no unwritten reads, or the run ends in `Stp`. The premises are `publish_run`'s; `Sl` bytes of the stack are for
 the callee. `once` is `execute_once`'s contract in this call. -/
-theorem layout_call {k kx ke : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hpx : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code kx)
+theorem layout_call [CallShape] {k kx ke : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hpx : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code kx)
     (hpe : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (h : PublishStart rt tb off S x program bl ρ σ0 H0 m0) {Stp : MachineState → Prop}
-    (once : ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (shimRepr.only (· = program)) (oneRun e ks) (pagedRepr Block) rt So x
+    (once : ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (callRepr.only (· = program)) (oneRun e ks) (pagedRepr Block) rt So x
       (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0)
     (hu : e.unconstrainedReads = []) (hpl : program.decoded.prog.length.log2 ≤ 31) (hml : e.mem.len.log2 ≤ 32)
     (hrl : ∀ n ∈ ProverX64V3Clmul.Shim.ProveExec.rowCounts e.trace, n ≤ 2 ^ 30) (hdk : NativeRustcX64.DfKept) (hmc : MemcpySpec Sc) (hSo : So + 672 ≤ Sc)

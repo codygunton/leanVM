@@ -7,10 +7,10 @@ public import ProverX64V3Clmul.Runtime.FailStop
 import ProverAsm.Heavy
 
 /-!
-# The error's calls on a program without functions and lines (x86-64)
+# The error's calls on a program whose functions and lines have few bytes (x86-64)
 
 `ExecError::new` puts a name of the program into the error's text, so a long name may give a capacity overflow. `ExecErrorNewBareSpec`, `MemConflictBareSpec`: only a program
-with names may stop the call there; each other stop is a failed allocation.
+with long names or many lines may stop the call there; each other stop is a failed allocation.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem
@@ -25,12 +25,12 @@ open ProverX64V3Clmul.Execute.SegWalk (u32Arg errBytes NewErrAt ErrNewPre ErrNew
 
 @[expose] public section
 
-/-- **`ExecError::new`** (`ExecErrorNewAllocSpec`): only names of the program at RSI may stop it at a capacity overflow. -/
+/-- **`ExecError::new`** (`ExecErrorNewAllocSpec`): only a program at RSI with long names or many lines may stop it at a capacity overflow. -/
 def ExecErrorNewBareSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, SpecOrFail (Kraken.label! execErrorNewLabel) (ErrNewPre rt S σ) (fun m ↦ ¬ BareAt m.dmem (reg m .rsi))
+  ∀ σ, SpecOrFail (Kraken.label! execErrorNewLabel) (ErrNewPre rt S σ) (fun m ↦ ¬ SitesShort m.dmem (reg m .rsi))
     (fun m m' ↦ ErrNewPost rt S σ (fun i ↦ m.dmem.get? (reg m .rcx + BitVec.ofNat 64 i)) m m')
 
-/-- **`Mem::conflict`** (`MemConflictSpec`): only names of the `Mem`'s program may stop it at a capacity overflow. -/
+/-- **`Mem::conflict`** (`MemConflictSpec`): only a program with long names or many lines may stop it at a capacity overflow. -/
 def MemConflictBareSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ hm (x : Mem GPow) tb (v : E), SpecOrFail (Kraken.label! memConflictLabel)
     (fun m ↦ MemCallPre rt S σ (reg m .rsi) hm x tb m ∧ ErrArgs σ S (reg m .rsi) hm x tb v m ∧
