@@ -656,8 +656,10 @@ variable [Host] {V : ExecVocab} {Z : BitVec 64 → Prop} {σz : RtState} {mz : M
   {S Sc : Nat} {σ0 : RtState} {H0 : BitVec 64 → Prop} {x : Input} {program : ProverAsm.Model.Shim.Program}
   {bl : List HeapBlock} {m0 : MachineData} {k : Nat}
 
+/-- At the first call of `execute_once` the program counter is at its label. -/
 theorem AtFirstOnce.pc {st1 : MachineState} (h : AtFirstOnce k m0 st1) : st1.pc = Kraken.label! executeOnceLabel := h.2.1
 
+/-- The first call of `execute_once` returns to the cut after it. -/
 theorem AtFirstOnce.ret {st1 : MachineState} (h : AtFirstOnce k m0 st1) : retOf st1.data = Host.addrOf (k + after1.i) := h.2.2
 
 /-- **From `execute_with`'s entry to its first call of `execute_once`.** -/
@@ -763,6 +765,7 @@ private theorem first_once {st1 : MachineState} (hS : Sc + frameSize ≤ S) (H :
     · exact .inr (.inl h)
   · exact hP
 
+/-- At the first call of `execute_once` its precondition holds, if its stack fits in `S`. -/
 theorem AtFirstOnce.pre {st1 : MachineState} (h : AtFirstOnce k m0 st1) (hS : Sc + frameSize ≤ S) (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) :
     ExecuteOncePre V Z σz mz PR rt Sc σ0 H0 x program bl true st1.data := by
   exact (first_once (Trace := Unit) (Block := Unit) (R := fun _ _ _ _ ↦ False) (XR := noRepr) hS H h).1
@@ -774,6 +777,7 @@ theorem AtFirstOnce.back_left {σ1 : RtState} {H1 : BitVec 64 → Prop} {st1 st2
     ∃ g', At2 k m0 frameSize (Out V H0 σ0 S m0) NoH after1 (OnceAt V Z σz mz XR rt σ0 H0 m0 (R program true) 328 σ1 H1) g' st2 (rtRel (Rl V H0 σ0 m0)) :=
   (first_once hS H h).2 st2 σ1 H1 h1 h2 h3
 
+/-- After a return of the first call of `execute_once` with its postcondition, the run is at the cut after it. -/
 theorem AtFirstOnce.back {st1 st2 : MachineState} (h : AtFirstOnce k m0 st1) (hS : Sc + frameSize ≤ S) (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) (h1 : st2.pc = retOf st1.data)
     (h2 : rspOf st2.data = rspOf st1.data + 8#64) (h3 : ExecuteOncePost V R XR rt Sc σ0 H0 program true st1.data st2.data) :
     ∃ g', At2 k m0 frameSize (Out V H0 σ0 S m0) NoH after1 (OnceP V Z σz mz XR rt σ0 H0 m0 (R program true) 328) g' st2 (rtRel (Rl V H0 σ0 m0)) :=

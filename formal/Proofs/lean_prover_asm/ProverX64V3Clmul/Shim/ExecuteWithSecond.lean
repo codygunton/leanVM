@@ -37,6 +37,7 @@ theorem AtFirstOnce.slot {st1 : MachineState} (h : AtFirstOnce k m0 st1) : reg s
   rw [base0 (entry_regions m0)]
   rfl
 
+/-- At the second call of `execute_once` the program counter is at its label. -/
 theorem AtSecondOnce.pc {σ1 : RtState} {H1 : BitVec 64 → Prop} {st1 : MachineState} (h : AtSecondOnce V Z σz mz PR R XR rt S Sc σ0 H0 x program bl m0 k σ1 H1 st1) : st1.pc = Kraken.label! executeOnceLabel := by
   obtain ⟨_, -, h, -⟩ := h
   exact h

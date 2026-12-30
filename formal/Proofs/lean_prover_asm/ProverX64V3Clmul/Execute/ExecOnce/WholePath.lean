@@ -79,22 +79,28 @@ theorem fillsOn_noStop {Call : Nat → MachineState → Prop} {Done : Nat → Ma
 
 variable [Host] {st : MachineState} {b : ProverX64V3Clmul.Shim.Ctx} {tb cell : BitVec 64} {off cd S k ks ke : Nat}
 
+/-- A `WayStop` is a stop entry. -/
 theorem WayStopOf.atStop (h : WayStop b tb off st) : AtStop st := h.elim (joinStop_ok.1 st) (·.setupStop.1)
 
+/-- A `RunOnceStop` is a stop entry. -/
 theorem RunOnceStopOf.atStop {σ0 : RtState} {m0 : MachineData} (h : RunOnceStop b tb off S σ0 m0 st) : AtStop st :=
   h.elim (fun h ↦ atStop_of_atAllocFailure h.1) fun h ↦ h.elim (·.setupStop.1) fun h ↦ joinStop_ok.1 st h.1
 
+/-- A stop at a failed allocation is a stop entry. -/
 theorem allocationStop_atStop (h : AllocationStop st) : AtStop st := atStop_of_atAllocFailure h.1
 
+/-- A stop of the build is a stop entry. -/
 theorem buildStop_atStop {rt : Runtime} {m : MachineData} (h : BuildStop rt k tb off m st) : AtStop st := by
   rcases h with h | ⟨-, -, _, -, _, _, h⟩
   · exact allocationStop_atStop h
   · exact h.1
 
+/-- A stop inside `layout_of` is a stop entry. -/
 theorem layoutStopIn_atStop {rt : Runtime} {d : MachineData} (h : LayoutStopIn rt S k d st) : AtStop st := by
   obtain ⟨_, h, -⟩ := h
   exact h.1
 
+/-- A `ColdEndStop` is a stop entry. -/
 theorem coldEndStop_atStop {rt : Runtime} {Si : Nat} {s : MachineState} (h : ColdEndStop rt Si tb off s st) : AtStop st := by
   rcases h with h | ⟨_, _, h⟩
   · exact h.atStop
