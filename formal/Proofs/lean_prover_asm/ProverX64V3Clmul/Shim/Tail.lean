@@ -46,9 +46,16 @@ structure LF [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x
   status : if st then (g 29).toNat % 2 ^ 32 = (r.W C c x).status else (r.W C c x).status = 0
   bytes : ∀ bs, (r.W C c x).bytes = some bs → bs.length ≤ c.cap ∧ BytesAt d.dmem c.buf bs
 
-/-- **The entry's return with the runtime's state there**, nothing left to give back. -/
-def Ended [Host] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (st : MachineState) : Prop :=
-  EntryReturn C c x st ∧ ∃ σ, RtNow c σ st.data.dmem
+/-- **What the entry reports** at `m`: the status, the output's length and the fault's `pc` that `W` names. -/
+def Reported (W : ProverAsm.Model.Shim.Written) (outp : BitVec 64) (m : MachineData) : Prop :=
+  status m = W.status ∧ OutputWritten m.dmem outp W.length W.faultPc
+
+/-- **The entry's return with the runtime's state there**, nothing left to give back, and with the run's writes reported. -/
+def Ended [Host] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run) (st : MachineState) : Prop :=
+  EntryReturn C c x st ∧ (∃ σ, RtNow c σ st.data.dmem) ∧ Reported (r.W C c x) c.outp st.data
+
+/-- It is an end of the entry. -/
+theorem Ended.final [Host] {C : Callees (EntryTypes Trace Block)} {c : Ctx} {x : Input} {r : Run} {st : MachineState} (h : Ended C c x r st) : Final C c x st := .inl h.1
 
 section
 variable [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : Ctx} {x : Input}
@@ -76,18 +83,19 @@ theorem dropped_ended2 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k) {g : Nat → BitVec 64}
     {st : MachineState} {todo : List HeapBlock}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lDropped L2 true) (LF C c x r true todo) g st (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Ended C c x) st := by
+    Eventually (step1 Host.exe) (Ended C c x r) st := by
   refine At2.walk hp hA wDropped2 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
-  refine ⟨?_, let ⟨σ, hn, _⟩ := (leaf_rt he rfl hA hm (lim := []) (by heavy_decide) rfl hA.p.rt).1; ⟨σ, hn⟩⟩
-  refine exit_final he hr hA rfl rfl rfl (by decide) hm hA.p.df hpc (by heavy_decide) hA.p.len
-    hA.p.fpc hA.p.lt ?_ fun bs h ↦ (hA.p.bytes bs h).2
-  have hs := hA.p.status
-  simp only [ite_true] at hs
-  rw [← hs]
-  show (st'.data.regs.get64 .rax).toNat % 2 ^ 32 = _
-  rw [hm.regs .rax (.un .trunc .W32 (.var 29)) (by heavy_decide)]
-  show (ext .W32 (low .W32 (g 29))).toNat % 2 ^ 32 = _
-  simp [ext, low, BitVec.toNat_setWidth]
+  have hst : status st'.data = (r.W C c x).status := by
+    have hs := hA.p.status
+    simp only [ite_true] at hs
+    rw [← hs]
+    show (st'.data.regs.get64 .rax).toNat % 2 ^ 32 = _
+    rw [hm.regs .rax (.un .trunc .W32 (.var 29)) (by heavy_decide)]
+    show (ext .W32 (low .W32 (g 29))).toNat % 2 ^ 32 = _
+    simp [ext, low, BitVec.toNat_setWidth]
+  exact ⟨exit_final he hr hA rfl rfl rfl (by decide) hm hA.p.df hpc (by heavy_decide) hA.p.len hA.p.fpc hA.p.lt hst fun bs h ↦ (hA.p.bytes bs h).2,
+    let ⟨σ, hn, _⟩ := (leaf_rt he rfl hA hm (lim := []) (by heavy_decide) rfl hA.p.rt).1; ⟨σ, hn⟩,
+    hst, (exit_wrote hA rfl (by decide) hm (by heavy_decide) hA.p.len hA.p.fpc hA.p.lt).1⟩
 
 /-- **The frame's known words**: the bytes at the frame's offset `off + i` of a cut whose words
 are ghosts `g0, g0 + 1, …` from `off`. -/
@@ -387,7 +395,7 @@ theorem wfreed_ended2 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k)
     (hdrop : ProgramDropSpec PR c.rt c.S) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lWfreed L2 true) (LF C c x r true r.bl) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Ended C c x) s := by
+    Eventually (step1 Host.exe) (Ended C c x r) s := by
   refine At2.walk hp hA wWfreed2 ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   exact (wfreed_call he hr hdrop hA hm hpc rfl (by heavy_decide) (by heavy_decide)
     (by heavy_decide) (by heavy_decide) (by heavy_decide)).bind fun _ ⟨_, h⟩ ↦

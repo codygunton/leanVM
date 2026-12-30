@@ -302,7 +302,7 @@ theorem post_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH afterProve (PF C c x r dp rb rb 0 0) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s :=
-  afterProve_final H (fun _ _ h ↦ okPath_final H (fun _ _ h ↦ fits_final H
+  afterProve_final (fun _ h ↦ h.final) H (fun _ _ h ↦ okPath_final H (fun _ _ h ↦ fits_final H
     (fun _ _ h ↦ copied_final H h) h) h) hA
 
 end

@@ -100,7 +100,7 @@ theorem done_ended2 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k) (hfree : FreeSpec c.rt c.S)
     (hdrop : ProgramDropSpec PR c.rt c.S) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lDone L2 true) (LF C c x r true (r.wb ++ r.bl)) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Ended C c x) s := by
+    Eventually (step1 Host.exe) (Ended C c x r) s := by
   have hp' := hA.p
   refine At2.walk hp hA wDone2 ⟨trivial, rfl, trivial⟩
     ⟨fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
