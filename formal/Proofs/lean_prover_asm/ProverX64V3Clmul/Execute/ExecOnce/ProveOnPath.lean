@@ -62,7 +62,7 @@ open scoped List
 @[expose] public section
 
 /-- **From the call `c` of `segments::run`, the last of `D`, on the path `L`**: the launch `u` of its first dispatch, the pass from `s`, then the join and `finish` (`JoinOn`); or its epilogue
-with no dispatch; or a failed allocation. -/
+with no launch named on the path; or a failed allocation. -/
 def PassOn [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (c : SegRun.Top.Ctx) (L D : List MachineState) : Prop :=
   ∃ u, D ++ [u] <+ L ∧ (AtRet c u ∨ AllocAbort u ∨ ∃ s t yp p n Sc, LoopBy s ∧ b.rt.budget + 6128 ≤ Sc ∧ AtLaunch c s t yp p n u ∧
     JoinOn ClaimStop (PoolStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩) off Sc c s t yp p n u L (D ++ [u]))

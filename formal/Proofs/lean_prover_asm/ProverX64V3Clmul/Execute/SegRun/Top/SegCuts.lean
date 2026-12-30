@@ -112,7 +112,7 @@ theorem cuts_of_ready (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : SetupSto
       obtain ⟨v, hv, e⟩ := hLa.pass
       exact ⟨v, ⟨hv.walk, hv.prep, hv.cont⟩, e⟩
 
-/-- **From `segments::run`'s entry to the launch of its first dispatch**, with the cuts after it (`DispatchCuts`); or to the epilogue with no dispatch; or to a failed
+/-- **From `segments::run`'s entry to the launch of its first dispatch**, with the cuts after it (`DispatchCuts`); or to the epilogue, with no launch named before it; or to a failed
 allocation. `herr`: the model's run gives no error. -/
 theorem segRun_cuts {S0 : Nat} (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : SetupStops Stop c.rt tls off) (L : CallLib c tls cell off Sd) (F : LaunchLib c off S)
     (hpre : Leave.StartPre c) (hc : Contracts c.rt S0 tls cell off) (hS : S0 ≤ c.S) (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) (hx : LoopBy c.x0) (hx' : ShortBy c.x0)
