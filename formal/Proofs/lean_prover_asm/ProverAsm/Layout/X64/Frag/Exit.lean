@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.Leg
 public import ProverAsm.Layout.X64.Frag.Call
 public import ProverAsm.Commit.X64.Absorb.ABuilder
 public import ProverAsm.Bus.X64.Coarsen.Facts
@@ -177,11 +178,11 @@ theorem mu_load (h : LayoutOfFragPre rt S σ0 proveLayoutOfLoc m0) {g : Nat → 
   exact ProverAsm.Commit.X64.Absorb.wordAt_of_usizeAt hmu (by decide) (by simpa using hmu.1)
 
 /-- **From `layout_of`'s return to the fragment's exits**: the `Ok` exit (118) with `LayoutOfFragOk`, or the
-`Err` exit (112) with `LayoutOfFragErr`. No stop is on the way. -/
-theorem cL_exit (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 proveLayoutOfLoc m0)
+`Err` exit (112) with `LayoutOfFragErr`. No stop is on the way. For any step relation with this walk. -/
+theorem cL_exit_in {tr : MachineState → (MachineState → Prop) → Prop} (hW : Walks tr code k jt cuts cL) (h : LayoutOfFragPre rt S σ0 proveLayoutOfLoc m0)
     (hS8 : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutL S σ0 m0) (fun _ _ => False) cL (PL rt S σ0 m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually tr (fun st' =>
       (st'.pc = Host.addrOf (k + 118) ∧ LayoutOfFragOk rt S σ0 proveLayoutOfLoc m0 st'.data) ∨
       (st'.pc = Host.addrOf (k + 112) ∧ LayoutOfFragErr rt S σ0 proveLayoutOfLoc m0 st'.data)) st := by
   obtain ⟨hpow, hmow, h21, h23, h18, h19, h20, -⟩ := hA.p
@@ -216,7 +217,7 @@ theorem cL_exit (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 proveLayoutOf
       show env.base 3 + BitVec.ofInt 64 0 = _
       rw [hb3]
       exact BitVec.add_zero _
-  refine At2.walk (cuts := cuts) (jt := jt) hp hA wL ⟨trivial, trivial, trivial⟩
+  refine At2.walkW (cuts := cuts) (jt := jt) hW hA wL ⟨trivial, trivial, trivial⟩
     ⟨fun st' hl => .done _ (.inl ?_), fun st' hl => .done _ (.inr ?_), trivial⟩
   · -- `mu < 31`: the `Ok` exit
     obtain ⟨hm, ⟨hc, -⟩, hpc⟩ := hl
@@ -288,6 +289,15 @@ theorem cL_exit (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 proveLayoutOf
     · exact hbx
     · exact h14
     · exact h15
+
+/-- **`cL_exit_in`** by the machine's steps. -/
+theorem cL_exit (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 proveLayoutOfLoc m0)
+    (hS8 : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 (OutL S σ0 m0) (fun _ _ => False) cL (PL rt S σ0 m0) g st (rtRel σ0.own)) :
+    Eventually (step1 Host.exe) (fun st' =>
+      (st'.pc = Host.addrOf (k + 118) ∧ LayoutOfFragOk rt S σ0 proveLayoutOfLoc m0 st'.data) ∨
+      (st'.pc = Host.addrOf (k + 112) ∧ LayoutOfFragErr rt S σ0 proveLayoutOfLoc m0 st'.data)) st :=
+  cL_exit_in (walks_exe hp) h hS8 hA
 
 end
 
