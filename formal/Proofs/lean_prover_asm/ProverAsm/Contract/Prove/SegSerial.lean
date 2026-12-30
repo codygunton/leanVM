@@ -2,8 +2,8 @@ module
 
 public import ProverAsm.Contract.Prove.ReplayRowsOf
 public import ProverAsm.Model.Segments.SameRun
+public import ProverAsm.Model.Segments.PagesAbove
 public import ProverAsm.Model.Segments.Stale.Runs
-import ProverAsm.Model.Segments.PagesAbove
 import ProverAsm.Heavy
 
 /-!
@@ -15,6 +15,7 @@ From the serial walk of `execute_once` (`SerialRun`), with unwritten reads or wi
   least the serial walk's;
 - **`run_pages`**: these pages are at most one more than the covered cells fill, whatever the threads. `SerialRun.pages_cases`: so they are the serial walk's, or one more, and that only if the
   cells fill their last page;
+- **`run_pages_exact`**: they are the serial walk's, if each marked state of the serial run has the final `used` strictly above its `next_free` (`GrowsAfterMarks`);
 - **`run_no_error`**: `segments::run` does not return an error; `walk_no_error`: nor does the serial walk.
 
 Past an unwritten read the statement's executor fails, so the proofs go by the walk itself (`Stale.loops_alike`, `Stale.loops_halts`).
@@ -100,6 +101,29 @@ theorem run_pages (hv : ValidInput x) (hsp : ProverX64V3Clmul.Shim.StartProgram 
     obtain ⟨rows, hrows, -⟩ := hrun
     exact ProverAsm.Model.Segments.loops_pages hsz x.prog C hrows hG hI hR hF
 
+/-- **Each run on this input has the serial walk's pages**, whatever the threads, if the walk covers a cell after each state at a marked pc. -/
+theorem run_pages_exact (hv : ValidInput x) (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (h : SerialRun x program m y es)
+    (hg : ProverAsm.Model.Segments.GrowsAfterMarks (onePlan program) (m, run0 (onePlan program), #[]) y)
+    {threads : Nat} {segments : Bool} (h' : RunSteps GPow (onePlan program) x.prog threads segments (x.input.word0, x.input.word1) y' es') : y'.1.pages = y.1.pages := by
+  obtain ⟨hsz, hG, hI, hR, ⟨C⟩⟩ := h.good hv hsp
+  obtain ⟨hS, -, h1, -⟩ := run_same hv hsp h h'
+  have hW := ProverAsm.Model.Segments.walk_reaches h.walk
+  have hcov : y.1.used ≤ y.1.pages * page := (ProverAsm.Model.Segments.Stale.reaches_good hW hG).cover
+  refine Nat.le_antisymm ?_ h1
+  obtain ⟨m', hm', hrun⟩ := h'
+  obtain rfl : m = m' := Except.ok.inj (h.start.symm.trans hm')
+  cases segments with
+  | false =>
+    obtain ⟨⟨b, hw⟩, -⟩ := hrun
+    have hN := ProverAsm.Model.Segments.walk_never (onePlan program) #[] m (run0 (onePlan program))
+    rw [hw] at hN
+    cases ProverAsm.Model.Segments.Walk.det hN h.walk
+    exact le_rfl
+  | true =>
+    obtain ⟨rows, hrows, -⟩ := hrun
+    have hu : 0 < y.1.used := ProverAsm.Model.Segments.reaches_used hW (ProverAsm.Model.Segments.startMem_used h.start)
+    exact (ProverAsm.Model.Segments.loops_tight hsz x.prog C hrows hG hI hR (ProverAsm.Model.Segments.startMem_filled h.start) (hS.used ▸ hu) fun t ht hm ↦ hS.used ▸ hg t ht hm).le (hS.used ▸ hcov)
+
 /-- **Which page counts these are**: the serial walk's, or one more, and that only if the covered cells fill their last page. -/
 theorem SerialRun.pages_cases (hv : ValidInput x) (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (h : SerialRun x program m y es) {P : Nat} (h1 : y.1.pages ≤ P)
     (h2 : P ≤ y.1.used / page + 1) : P = y.1.pages ∨ P = y.1.pages + 1 ∧ y.1.used = y.1.pages * page := by
@@ -125,5 +149,6 @@ end ProverAsm.Contract.Prove
 
 #guard_axioms ProverAsm.Contract.Prove.run_same
 #guard_axioms ProverAsm.Contract.Prove.run_pages
+#guard_axioms ProverAsm.Contract.Prove.run_pages_exact
 #guard_axioms ProverAsm.Contract.Prove.SerialRun.pages_cases
 #guard_axioms ProverAsm.Contract.Prove.run_no_error
