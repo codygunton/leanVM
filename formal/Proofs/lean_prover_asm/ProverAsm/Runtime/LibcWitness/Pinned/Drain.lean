@@ -54,7 +54,8 @@ theorem drain_code (hp : NativeRustcX64.Placed (libcOf N) k) (hno : (libcOf N).a
   · exact .inl h
   · exact .inr ⟨h1, h2, ⟨0, by decide, h3⟩, _, h5 _ _ (Late.refl h4)⟩
 
-/-- **All of the runtime's contracts beside the pinned code**, from the contracts of the two setups. -/
+/-- **All of the runtime's contracts beside the pinned code**, from the contracts of the two setups. A witness only: `drain` is run by one thread, so this may
+not supply `RuntimeContracts` to a theorem about the real process. -/
 theorem runtime_of_setups (hp : NativeRustcX64.Placed (libcOf N) k) (hno : (libcOf N).all noZmmsDf = true)
     (hc : NativeRustcX64.Placed Common.Memcpy.code kc) (hs : NativeRustcX64.Placed Common.Memset.code ks)
     (ho : NativeRustcX64.Placed OnceCall.code ko) (hd : NativeRustcX64.Placed ParallelDrain.code kd)
