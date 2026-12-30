@@ -8,7 +8,8 @@ import ProverAsm.Heavy
 # How long a segment's other lists get
 
 `segLists`: in each state that a segment's walk reaches, a cell's links have at most two entries for each step (`SegMem.Le`), and the fixups and pending counts together at most
-thirty: only an instruction advances access counts (`BumpCosts`), a `KECCAK` for its seventeen reads and thirteen writes at most.
+thirty: only an instruction advances access counts (`BumpCosts`), a `KECCAK` for its seventeen reads and thirteen writes at most. `segLanes`: the `KECCAK` steps' lanes are at most
+the steps, as a step pushes one at most (`walkStepM_lanes`).
 -/
 
 namespace ProverAsm.Model.Execute
@@ -198,6 +199,49 @@ theorem walkStepM {plan : Plan} {ks : Array KeccakState} {m : M} {r : Run} {y : 
       exact .bind (hC.gGrowS _) (Nat.zero_le _) fun _ ↦ hC.runOpS _ _ _ _
 
 end BumpCosts
+
+/-! ## The lanes -/
+
+/-- The result of `x`, where it succeeds, is in `Q`. -/
+private def Out {α : Type} (Q : α → Prop) (x : MachineM M α) : Prop := ∀ m a m', x m = .ok (a, m') → Q a
+
+private theorem Out.pure {α : Type} {Q : α → Prop} {a : α} (h : Q a) : Out Q (Pure.pure a : MachineM M α) := by
+  intro m _ m' e; cases e; exact h
+
+private theorem Out.throw {α : Type} {Q : α → Prop} (e : Fault) : Out Q (MonadExcept.throw e : MachineM M α) := by
+  intro _ _ _ h; cases h
+
+private theorem Out.bind {α β : Type} {Q : β → Prop} {x : MachineM M α} {f : α → MachineM M β} (hf : ∀ a, Out Q (f a)) : Out Q (x >>= f) := by
+  intro m b m' h
+  rw [MachineM.bind_apply] at h
+  cases hxm : x m with
+  | error => rw [hxm] at h; cases h
+  | ok p => rw [hxm] at h; exact hf p.1 p.2 b m' h
+
+/-- **An instruction pushes one step's lanes at most.** -/
+private theorem runOpS_lanes [Machine M] (plan : Plan) (ks : Array KeccakState) (r : Run) (op : Op) :
+    Out (fun a ↦ a.2.size ≤ ks.size + 1) (runOpS plan ks r op : MachineM M (Run × Array KeccakState)) := by
+  cases op <;> dsimp only [runOpS] <;>
+    repeat' first
+      | split
+      | with_reducible exact Out.throw _
+      | with_reducible exact Out.pure (Nat.le_succ _)
+      | with_reducible exact Out.pure (Nat.le_of_eq (Array.size_push _))
+      | with_reducible refine Out.bind fun _ ↦ ?_
+
+/-- **A pass of the loop pushes one step's lanes at most.** -/
+theorem walkStepM_lanes [Machine M] {plan : Plan} {ks : Array KeccakState} {m : M} {r : Run} {y : M × Run × Array KeccakState}
+    (hy : walkStepM plan ks m r = .ok y) : y.2.2.size ≤ ks.size + 1 := by
+  unfold walkStepM at hy
+  split at hy
+  · cases hy
+  · split at hy
+    · cases hy
+    · rename_i r' ks' m' heq
+      cases hy
+      refine (?_ : Out (fun a : Run × Array KeccakState ↦ a.2.size ≤ ks.size + 1) (stepAtS plan ks r : MachineM M (Run × Array KeccakState))) m (r', ks') m' heq
+      unfold stepAtS
+      exact .bind fun _ ↦ .bind fun _ ↦ runOpS_lanes _ _ _ _
 
 end
 
@@ -396,8 +440,25 @@ theorem segLists {plan : Plan} {si : WalkState T} {p : Prediction Arg} {bs : Lis
       rw [h5]
       exact h7.trans (by rw [Nat.mul_add]; exact Nat.add_le_add_right h2 30)
 
+/-- **The lanes in each state of a segment's walk**: at most one for each step. -/
+theorem segLanes {plan : Plan} {si : WalkState T} {p : Prediction Arg} {bs : List Nat} {c : Nat} {t : WalkState T × SegOut}
+    (h : Reaches (segInterp (T := T) plan) (segInit si p bs c) t) : t.2.2.2.size ≤ t.2.1.steps := by
+  suffices ∀ x : WalkState T × SegOut, Reaches (segInterp (T := T) plan) x t → x.2.2.2.size ≤ x.2.1.steps → t.2.2.2.size ≤ t.2.1.steps from
+    this _ h (Nat.zero_le _)
+  clear h
+  intro x h
+  induction h with
+  | refl => exact id
+  | step _ hst _ ih =>
+    intro h1
+    obtain ⟨y', hw, -, -⟩ := segStep_eq hst
+    have h2 := (walkStepM_steps hw).1
+    have h3 := Execute.walkStepM_lanes hw
+    exact ih (by rw [h2]; exact h3.trans (Nat.add_le_add_right h1 1))
+
 end
 
 end ProverAsm.Model.Segments
 
 #guard_axioms ProverAsm.Model.Segments.segLists
+#guard_axioms ProverAsm.Model.Segments.segLanes
