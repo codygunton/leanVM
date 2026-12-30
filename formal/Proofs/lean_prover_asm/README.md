@@ -6,7 +6,7 @@
 
 In this tree the source is gone: `crates/fiat_shamir_prover/src/state.rs` is #1205's split of the prover's state, and this tree's crate, `crates/prover/fiat_shamir_prover`, has no such file. The committed `formal/Bridge/rustc/asm/transcript-*.s`, whose hashes `SHA256SUMS-transcript` pins and `ingest/faithful.sh` checks, and the committed known answers `scripts/transcript_kat.txt` are what the proofs and the checks read. `build-transcript.sh`, `scripts/transcript-kat.sh` and the `pin` part of `run/test-gates-mutation-transcript.sh` cannot run, and neither `formal/check-all.sh lean_prover_asm` nor CI runs them (`formal/check-all.sh` says why). Below, a mention of `state.rs` or of those scripts describes the build as #1205 made it.
 
-The transcript is the first block of the package. Each block has a directory `Transcript/` in every library. The package also holds proofs on the pinned build of the whole prover: "The pinned prover's commitment", below. Every other section is about the transcript's four entry points.
+The transcript is the first block of the package. Each block has a directory `Transcript/` in every library. The package also holds proofs on the pinned build of the whole prover: "The pinned prover's run" and "The pinned prover's commitment", below. Every other section is about the transcript's four entry points.
 
 ## The entry points
 
@@ -133,7 +133,7 @@ From the repository root:
 formal/check-all.sh lean_prover_asm
 ```
 
-It runs the scanners, `formal/Bridge/rustc/build-transcript.sh --check`, the builds of `formal/Bridge` and of the package with the witnesses and the executables, `formal/tools/fast-check.sh` (no executable reaches the statement's slow Keccak), `ingest/aligns.sh --check`, `ingest/shared.sh`, `ingest/faithful.sh`, `run/test-gates-mutation-transcript.sh`, `run/prover-check.sh` (the known answers and the axioms of the end theorems and the witnesses), `run/empirical-check.sh` (the pinned assembly run on the known answers, skipping the runs the machine cannot make), the axiom footprint of every module, and `formal/tools/kernel-replay.sh` on `formal/Bridge` and the package. It needs `rustup`, `cargo`, `clang` with the two musl targets and `llvm-readelf`; the empirical check also an LLVM linker (`ld.lld`, or the toolchain's `rust-lld`) and, for its emulated runs, `python3` with `unicorn`.
+It runs the scanners, the builds of `formal/Bridge` and of the package with the witnesses and the executables, `formal/tools/fast-check.sh` (no executable reaches the statement's slow Keccak), `ingest/aligns.sh --check`, `ingest/shared.sh`, `ingest/faithful.sh`, `run/test-gates-mutation-transcript.sh` without its `pin` part, `run/prover-check.sh` (the known answers and the axioms of the end theorems and the witnesses), `run/empirical-check.sh` (the pinned assembly run on the known answers, skipping the runs the machine cannot make), the axiom footprint of every module, and `formal/tools/kernel-replay.sh` on `formal/Bridge` and the package. It needs `rustup`, `cargo`, `clang` with the two musl targets and `llvm-readelf`; the empirical check also an LLVM linker (`ld.lld`, or the toolchain's `rust-lld`) and, for its emulated runs, `python3` with `unicorn`.
 
 From `formal/Proofs/lean_prover_asm`:
 
@@ -143,14 +143,62 @@ scripts/place-gen.py                     # writes ProverAsm/Witness/Place/, whic
 lake build                               # every library, the witnesses among them, with warnings as errors
 run/prover-check.sh                      # the known answers, then the axioms of the end theorems and the witnesses
 run/axioms.sh                            # the axiom footprint of every checked declaration (--kernel: of the kernel-mode build)
-run/test-gates-mutation-transcript.sh    # each gate fails on a real change (parts: pin, compare, shared, aligns, place, kat, statement)
+run/test-gates-mutation-transcript.sh compare shared aligns place kat statement  # each gate fails on a real change (the part `pin` needs the source that is not in this tree)
 run/empirical-check.sh                   # the pinned assembly, linked with run/replay-kat.c, reproduces the known answers (--strict: no run skipped)
-scripts/transcript-kat.sh --check        # scripts/transcript_kat.txt is what crates/fiat_shamir_prover prints
 ```
 
 `.github/workflows/prover-asm-proofs.yml` runs the same checks in one job, `lean-prover-asm-formalization` of `lean.yml`, with `run/empirical-check.sh --strict` (x86-64 on the runner's processor, both architectures under Unicorn), and the kernel replay on scheduled and manual runs only.
 
 The package requires `formal/Proofs/lean_sig_asm`, `formal/Proofs/elf`, `formal/Proofs/fast`, `formal/Bridge` and `formal/Spec` by path, and Kraken and Mathlib at the commits `formal/Proofs/lean_sig_asm` pins.
+
+## The pinned prover's run
+
+These theorems follow one call of `leanvm_prover_prove` ("Prove") in the pinned x86-64 build of the whole prover (`formal/Bridge/rustc_prover`, one CPU tier, `x86v3clmul`), from its entry. Most of them say that every execution from the entry reaches one of the ends that they name. The first two rows say the most; the others are parts of them, or go on from them. **What they do not say** is the next section. A number, such as 2658, is a directive number of the ingested `prove_execution`. The modules are under `ProverX64V3Clmul/Execute/ExecOnce/`, unless the table gives another path.
+
+| Theorem | Module | What it says of the run |
+| --- | --- | --- |
+| `prove_any_call` | `formal/Proofs/prover_end/ProverEnd/AnyCall.lean` | A legal call with any valid input, at any rate below `2^32`, comes to an end that `CallEnd` lists: a return with an error of the input, 2658 with all steps before it, a stop, or one of two open ends. The statuses are 16 (a rate that is not taken), 17 (a cell that was never written is read), 18 (the stack of the run's layout is too large), 32 to 41 (a fault), and 4 (from `start`; no refused request is tied to it). Each such return is one that the statement allows (`CallEnd.outcome`). The two open ends, `frame` and `lost`, are for faults only. |
+| `prove_run` | `ProveRun.lean` | For an input on which the statement's executor halts, one path from the entry and one of four ends (`RunOut`): refused before `cpu::prove`, status 18, 2658 with all steps in order, or the first listed stop. After a return the caller's next call is legal, if the caller does its part. `prove_run_setups` also names the ends of the pool's two setups. |
+| `prove_published`, `prove_published_first` | `ProvePackets.lean`, `ProveFirst.lean` | The part of that run up to `prove_execution`'s entry has the execution that `execute_once` published, which is the serial one (`PublishedEnd`). `_first`: for the first call of a process, from the loaded image and the process's start |
+| `prove_passes`, `prove_links` | `ProvePasses.lean`, `LinksAtRun.lean` | The path has each pass of `segments::run` in order. At each pass the lists of linked cells are bounded by the steps. |
+| `finishFrame`, `finish_at_join`, `finish_at_dispatch` | `ProverX64V3Clmul/Execute/SegRun/Top/FinishFrameOf.lean` | From the join of a pass's segments (2131), the run comes to `finish` (3625) with all that it asks, or to a refused allocation. At each dispatch of the run the premises on the state hold. |
+| `pool_at_run` | `PoolAtRun.lean` | The thread pool in the run: from the build's start (118), the six fills of the tables with their returns, and the pool ready at 2656. At a first call with two threads or more it says only that some pool is ready there. |
+| `prove_witness_kept`, `prove_caller_kept` | `ProveWitness.lean`, `CallerAt.lean` | At 2656 and at 2658 the memory holds the witness that the model builds, and the caller's own heap blocks are as at the entry but for the output |
+| `AtCommit.lateState`, `CommitReady.commitPre` | `Handover.lean` | What the state at 2658 gives to the commitment. `CommitReady.commitPre` gives its precondition, `CommitPre`, but takes `CommitLink`, which is false for our linked test file (see below). `AtCommit.lateState` does not take it. |
+| `prove_reads_unwritten`, `prove_late_error`, `prove_after_error` | `UnwrittenProve.lean`, `LateProve.lean`, `AfterError.lean` | The returns with an error one by one: status 17, status 18, and the errors found before `cpu::prove`; each with the caller's next call |
+| `prove_to_ood`, `prove_to_ood_first` | `ProverAsm/Contract/Prove/ProveToOod.lean` | The run goes on through the commitment to the end of `ood_sample` (3748). These two assume more: `execute_once`'s contract, what the executor's model gives, and `CommitLink`. |
+| `prove_from_program_of_execute` | `formal/Proofs/prover_end/ProverEnd/FromProgram.lean` | The run from `cpu::prove`'s entry, for any caller that has the program in memory (`ProgramCall`). Only Prove's own call is shown to be such a caller. |
+| `prove_any_call_on_loaded`, `prove_run_on_loaded`, `prove_published_on_loaded` | `AnyCallOnLoaded.lean`, `RunOnLoaded.lean`, `PublishedOnLoaded.lean` in `formal/Proofs/prover_end/ProverEnd/` | The same three for a file that passes the check `proverFileOk` and that the loader has loaded (`BytesLoaded`). No layout is shown to pass it. |
+
+No theorem proves these premises of a running program. The rows above take them:
+
+- **the placed code and the linked file**: `ListPlaced`, `MorePlaced` and `Placed` (the functions are in memory), `BuildRunLink`, `LayoutSecs`, `ExecLink` and `ExecOnlyAt`. The rows on a loaded file have checks of a layout and a file in the place of most of them, and no layout is shown to pass these checks;
+- **the contracts of the library** (`RuntimeContracts`, with the stacks in `ProveLibrary`): those of the C library, of the two setups `OnceLock<Topology>::initialize` and `OnceLock<&Pool>::initialize` (`TopologyInitSpec`, `PoolInitSpec`), and of `drain` (`DrainSpec`). [`TCB-runtime.md`](TCB-runtime.md) explains them. Also `DfKept` (each function of the library keeps the direction flag clear) and `GetenvDbgProfSpec` (`DBG_PROF` is not set);
+- **`RandomStateSpec`**, the contract of `RandomState::new`'s random keys. `start`'s contract, which the rows take as `StartSpecAlloc` or `StartSpecK`, follows from it and from premises of the two groups above (`startSpec_of_library`);
+- **the state at the call**: `LegalCall`, or for a first call `LoadedImage`, `ProcessStart` and `ProveInput`. After a return with an error the theorems give `LegalCall` for the next call, if the caller does its part (`CallerKeeps`, `CallerInput`);
+- **the input**: `ValidInput`. Most rows also take that the statement's executor halts: `Exec.execute` gives a result on the input. `prove_any_call`, `prove_any_call_on_loaded`, `prove_after_error`, `prove_reads_unwritten` and `prove_to_ood` do not (the last one takes `ProveModel`). The facts on its replay (`ReplayFacts`, `ReplayParts`) follow from it, and the theorems of `formal/Proofs/prover_end` do not take them (`prove_published_of_execute` in `ProverEnd/Published.lean`);
+- for `prove_to_ood` also `ExecuteOnceShared`, `ProveModel` and `ProveLink`. The rows that end at 2658 do not take the first two: they prove `execute_once`'s contract at the one call that the run makes.
+
+### What these theorems do not say
+
+- **No theorem shows a return with a proof.** From Prove's entry nothing is proved after 2658, but for `prove_to_ood` and `prove_to_ood_first`, which reach 3748 under more premises. Nothing is proved after 3748: not the rest of `prove_execution`, not the proof's bytes, not the statuses 0, 3 and 19.
+- **After 2658 these theorems say nothing of a linked file like ours.** `CommitLink` asks that the commitment's read-only tables are apart. In our linked test file the linker gave equal tables one address (`.LCPI635_0` and `.LCPI636_0`), so `CommitLink` is false there, and `CommitPre` with it (`commitLink_not`, `commitPre_not`). For such a file `CommitReady.commitPre`, `prove_to_ood` and `prove_to_ood_first` say nothing.
+- **No theorem shows that a real process meets the premises.** The witnesses of this package are states and hosts that we made. `cold_premises` (`ProverAsm/Witness/ColdCall.lean`) shows on one model host that the premises of `prove_published_of_execute` hold together, but not `RandomStateSpec`. So no premise list with it is shown to be possible. The theorems hold for a process only if its file, loader, libraries and caller meet the premises.
+- **An end can be a stop.** A run can end at a failed allocation, inside a setup of the pool, or at a stop entry inside `segments::run`, and that one can be a capacity overflow (`SegStopIn`). No theorem excludes these ends for an input, or bounds the memory that the run needs. So no theorem says that a call returns. `AllocAbort` says that an allocation failed, not why.
+- **Faults are not covered in full.** The two open ends of `prove_any_call` are a main frame of `2^28` cells or more (`frame`), and for each fault an end inside `execute_once` with a bad pointer (`lost`). Nothing is proved after them.
+- **An input that is not valid** (`ValidInput`) is only in `prove_after_error`, which says what holds if the call returns before `cpu::prove`, and in `prove_rate`, for a rate that is not taken. That such an input is refused is not proved.
+
+### Where to start
+
+Read the run in its order. Each module begins with a text that says what it proves and what it leaves open:
+
+1. `start`: `ProverX64V3Clmul/Shim/StartK/Spec.lean` (`start_spec_of_contracts`), and from Prove's entry through it to `cpu::prove`, `ProverAsm/Contract/Prove/HoldStarted.lean`.
+2. The seed, which is the state at the interpreter's call: `SeedOwnProve.lean`.
+3. `segments::run`, the interpreter: `SegCutsAtRun.lean` and `SegJoinAtRun.lean`.
+4. `execute_once`, the call around it: `OnceTied.lean` (`once_tied`).
+5. The publication, which hands the execution to `prove_execution`: `ProvePackets.lean` (`prove_to_published_entry`, `prove_published`).
+6. The build of `prove_execution`: `ProverAsm/Contract/Prove/Handoff/Window118.lean` (`prove_execution_retained`).
+7. The run as one path: `ProveRun.lean` (`prove_run`), and for any valid input `AnyCall.lean` (`prove_call`).
 
 ## The pinned prover's commitment
 
@@ -168,7 +216,7 @@ A run goes to its end with the trusted postcondition, or to a stop entry (a pani
 - the code of the commitment and of `prove_execution` is placed (`CodePlaced commitCode`, `Placed`);
 - the runtime's contracts (`RuntimeContracts`), which [`TCB-runtime.md`](TCB-runtime.md) explains, and `BcmpSpecDf`: `bcmp` leaves the direction flag clear, which `RuntimeContracts` does not say;
 - for `commit_chain`, the contract of the trace's drop glue (`DropTraceSpec`);
-- the state at the start: `CommitPre`, the loaded image (`ImageSource`), and what the run reads later. No theorem shows that a call of the prover reaches this state, and the thread pool is set up there.
+- the state at the start: `CommitPre`, the loaded image (`ImageSource`), and what the run reads later. The theorems of the table above take this state as a premise, with the thread pool set up. `CommitPre` is false for a linked file with two of these tables at one address, as in our test file ("What these theorems do not say", above). `prove_to_ood` does not take the state, but takes `CommitLink`, which is false there too.
 
 `Once::call`'s contract, for the run of one thread, is proved from its pinned code (`OnceWalk.onceCall_spec`). On the pool's threads, `Once::call` is a step of the abstract machine, which is trusted.
 
