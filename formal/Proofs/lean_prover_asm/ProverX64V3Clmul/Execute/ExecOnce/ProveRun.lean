@@ -221,6 +221,151 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
     (_ : MachineData) (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (L D : List MachineState) : Prop :=
   ∃ f, D ++ [f] <+ L ∧ (¬ StackTooLarge Block program y es ∨ LateBack Block b tb off M t x program y es f ∨ RunStop md Et Ep Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd f)
 
+/-- **The ordered steps and the return with a late error, on one path**, from `start`'s return `r`. The premises are those of `prove_run_causes_or`, but none on `start`. -/
+theorem run_passes_of_started {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et Ep Sp : MachineState → Prop}
+    -- How much is said of a stop in `segments::run`.
+    {Lc : LayoutEnds} (hLc : HasAlloc Lc) (hmd : md.Ok x.adv)
+    -- The ends of the two setups.
+    (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st) (hN : SetupsEnd Et Ep b.rt tb off)
+    -- The placed code.
+    (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
+    -- The linked file, and the executor's read-only objects at the entry.
+    (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
+    -- The library and the stacks. `hge`: `DBG_PROF` is not set.
+    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    -- The state at the call, with the input. `hMx`: the memory of an earlier call.
+    (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    -- The statement's executor halts, with the facts on its replay.
+    (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps)
+    -- the state at `start`'s return
+    {r : MachineState} (hr : StartReturned shimRepr b tb x r) :
+    Can ⟨b.m0, Host.addrOf b.k⟩ [⟨b.m0, Host.addrOf b.k⟩] r (fun L ↦ ProvePassesWith namedLeg true md W Et Ep Lc PagesOf (EarlyBack C₀ b tb off M x) (LateOn md Et Ep Lc Block b tb off cd M t x) Sp C₀ b tb cell off cd S k ks ke (sharedMem tb M t)
+        (callMem tb M t) x Rp L [⟨b.m0, Host.addrOf b.k⟩]) := by
+  have K := runCode hl hm hcd
+  obtain ⟨_, hcp⟩ := K.cpuProve
+  obtain ⟨_, hcw⟩ := K.executeWith
+  obtain ⟨c1, c2, c3⟩ := execCode_of_listPlaced hl
+  obtain ⟨-, -, ⟨_, hkm⟩, hvar, hget⟩ := execFns_of_listPlaced hl hm
+  have b1 := B.build
+  have b2 := B.once
+  have b3 := B.layout
+  have hlib := contracts_up B.contracts.1 (show b.rt.budget ≤ b.S - 1024 by omega)
+  have hlib' := contracts_up B.contracts.1 (show b.rt.budget ≤ b.S by omega)
+  have hlib0 := contracts_up B.contracts.1 (Nat.le_refl _)
+  obtain ⟨kd, hkd⟩ := isa_placed hl 31 rfl
+  obtain ⟨kh, hkh⟩ := isa_placed hl 19 rfl
+  obtain rfl := I.cellEq
+  refine passes_of_started hLc (ws := true) (md := md) (C₀ := C₀) (Sp := Sp) (Xr := EarlyBack C₀ b tb off M x) (X := LateOn md Et Ep Lc Block b tb off cd M t x) (N := PagesOf) (fun _ _ h ↦ h) hmd hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ
+    hex Rp hparts ?_ ?_ hr
+  · rintro q h1 ⟨σ, t', hk⟩
+    have hK := hk.state I hxo hMx
+    exact ⟨h1, σ, t', ⟨hk.inv, hk.live, hk.got⟩, hk.fresh, hK, hk.blocks, hK.laterCalls I hxo hk.live hk.got⟩
+  · intro D σ0 program bl0 m0 m1 y es A hs hld hE hR hser
+    obtain ⟨σ', m1', m', L', d, Z, hM, hup, hnew, hfr⟩ := hR
+    have hu : (serialExec (Block := Block) program y es).unconstrainedReads = [] := Array.toList_eq_nil_iff.2 (hser.noted_nil hv A.made hex)
+    have once := once_mode (md := md) hW hEt hEp (Block := Block) hpl hks hkm c1 c2 c3 hs hld A.made hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩ hmd hN
+    have hcpu := publish_late_error_causes hLc K L E B hcp hcw A hs once hlib.1 (by omega) fun P hP C hC ↦ runsProg_of_serial hv A.made hser hex Rp hparts hP (hC _ _ _)
+    have hret := late_from_call I hxo L.path hp hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1
+      (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh B.df hf (by omega)) hlib'.1 hρ Z hM hup hnew hfr A hs hld hE (hcpu.mono fun _ h ↦ or_left_comm.1 h)
+    refine .next hret fun f hf k0 k1 ↦ .pure fun _ hL ↦ ⟨f, hL, ?_⟩
+    rcases hf with ⟨k1, k2, ⟨k4, k5⟩, σe, M', t', k3⟩ | h | ⟨_, h1, h⟩ | h
+    · exact .inr (.inl ⟨(lateResult_iff hu).1 k1, k2, (k4.resolve_left fun h ↦ h.1 hu).2.2, k5, σe, M', t', k3, k3.kept.laterCalls I hxo k3.rt.2.1 k3.rt.2.2⟩)
+    · exact .inl fun hs ↦ h.2 ((lateResult_iff hu).2 hs)
+    · exact .inr (.inr (.layout (k0.trans h1) h))
+    · rcases h.resolve_right fun hn ↦ hn (k0.trans k1) with h | h | h
+      · exact .inr (.inr (.alloc (.inl h)))
+      · exact .inr (.inr (.setup h))
+      · exact .inr (.inr (.segment (h.map fun _ h ↦ h.1)))
+
+/-- **What the states of a run up to `st` say**, with `ProvePassesWith` and `start`'s stop a failed allocation. -/
+theorem runOut_of_passes {Lc : LayoutEnds} {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et Ep : MachineState → Prop} {l : List MachineState} {st : MachineState} (hl : Steps ⟨b.m0, Host.addrOf b.k⟩ l st)
+    (hv : ProverAsm.Statement.ValidInput x) (hex : Exec.execute x.prog x.input x.adv = .ok ex) {Rp : ReplayFacts x.prog x.input ex}
+    (h : ProvePassesWith namedLeg true md W Et Ep Lc PagesOf (EarlyBack C₀ b tb off M x) (LateOn md Et Ep Lc Block b tb off cd M t x) AllocAbort C₀ b tb (tb + addrOf workerIdDtpoffLabel) off cd S k ks ke (sharedMem tb M t)
+        (callMem tb M t) x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) [⟨b.m0, Host.addrOf b.k⟩]) (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) :
+    RunOut md W Et Ep Lc C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) := by
+  have b1 := B.build
+  have b2 := B.once
+  have b3 := B.layout
+  by_cases hn : ∃ q ∈ (⟨b.m0, Host.addrOf b.k⟩ :: l : List MachineState), RunStop md Et Ep Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q
+  · obtain ⟨D, q, L', e, hq, hf⟩ := exists_first hn
+    exact .stopped (e ▸ List.mem_append_right _ List.mem_cons_self) hq e hf h.passes.first
+  replace hn : ∀ q ∈ (⟨b.m0, Host.addrOf b.k⟩ :: l : List MachineState), ¬ RunStop md Et Ep Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q := fun q hq h ↦ hn ⟨q, hq, h⟩
+  obtain ⟨r, q, hq, h1, h | ⟨program, y, es, bl0, σ0, m0, m, c, ⟨m1, hser⟩, ⟨f, hf, hX⟩, rfl, hA, hc, hpath, hsteps, hpass⟩⟩ := h.whole (fun q hq h ↦ hn q hq (.alloc (.inl h))) (fun _ hq ↦ (hl.onPath.mem hq).1) hn
+  · exact .refused hq h1 h.2
+  have hu : (serialExec (Block := Block) program y es).unconstrainedReads = [] := Array.toList_eq_nil_iff.2 (hser.noted_nil hv hA.made hex)
+  by_cases he : StackTooLarge Block program y es
+  · exact .late hf h1 rfl hA.made hser ((hX.resolve_left fun h ↦ h he).resolve_right (hn f (mem_last hf)))
+  · have hs := hsteps False fun h ↦ he ((lateResult_iff hu).1 (h (by omega)))
+    obtain ⟨_, -, -, _, h⟩ := id hs
+    obtain ⟨_, h⟩ := passesOn_end h
+    exact .built hpath h1 hA hA.made hser he hc hs hpass (h.ready hv hA.made hser)
+
+/-- **One call of Prove from `start`'s return `r`**, with no premise on `start`. -/
+theorem run_of_started {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et Ep : MachineState → Prop}
+    -- How much is said of a stop in `segments::run`.
+    {Lc : LayoutEnds} (hLc : HasAlloc Lc) (hmd : md.Ok x.adv)
+    -- The ends of the two setups.
+    (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st) (hN : SetupsEnd Et Ep b.rt tb off)
+    -- The placed code.
+    (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
+    -- The linked file, and the executor's read-only objects at the entry.
+    (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
+    -- The library and the stacks. `hge`: `DBG_PROF` is not set.
+    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    -- The state at the call, with the input. `hMx`: the memory of an earlier call.
+    (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    -- The statement's executor halts, with the facts on its replay.
+    (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps)
+    -- the state at `start`'s return
+    {r : MachineState} (hr : StartReturned shimRepr b tb x r) (h0 : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ r) :
+    Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut md W Et Ep Lc C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) r := by
+  obtain rfl := I.cellEq
+  refine (run_passes_of_started hLc (C₀ := C₀) (Sp := AllocAbort) hmd hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hex Rp hparts hr [r] r ⟨h0, .refl _⟩ (.refl _)).mono fun st ⟨l, hl, _, h⟩ ↦ ?_
+  obtain ⟨l', hl', hs⟩ := hl.steps
+  exact ⟨l', hl', runOut_of_passes hl' hv hex (h _ (.cons_cons _ hs)) B⟩
+
+/-- **`prove_run_or` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
+theorem prove_run_causes_or {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et Ep E' : MachineState → Prop}
+    -- How much is said of a stop in `segments::run`.
+    {Lc : LayoutEnds} (hLc : HasAlloc Lc) (hmd : md.Ok x.adv)
+    -- The ends of the two setups.
+    (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st) (hN : SetupsEnd Et Ep b.rt tb off)
+    -- The placed code.
+    (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
+    -- The linked file, and the executor's read-only objects at the entry.
+    (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
+    -- The library and the stacks. `hge`: `DBG_PROF` is not set.
+    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    -- The state at the call, with the input. `hMx`: the memory of an earlier call.
+    (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    -- The contract of `start` at the call that this run makes, with its stops: a failed allocation, or `E'`.
+    (hstart : StartEnds (fun st ↦ AllocAbort st ∨ E' st) shimRepr b tb x R)
+    -- The statement's executor halts, with the facts on its replay.
+    (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
+    Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ (RunOut md W Et Ep Lc C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∨ ∃ q ∈ l, E' q)) ⟨b.m0, Host.addrOf b.k⟩ := by
+  obtain rfl := I.cellEq
+  have hc : Can ⟨b.m0, Host.addrOf b.k⟩ [] ⟨b.m0, Host.addrOf b.k⟩ (fun L ↦ ProvePassesWith namedLeg true md W Et Ep Lc PagesOf (EarlyBack C₀ b tb off M x) (LateOn md Et Ep Lc Block b tb off cd M t x) (fun st ↦ AllocAbort st ∨ E' st) C₀ b tb (tb + addrOf workerIdDtpoffLabel) off cd S k ks ke (sharedMem tb M t)
+        (callMem tb M t) x Rp L [⟨b.m0, Host.addrOf b.k⟩]) := by
+    refine .next (entry_started I.hyp I.image hp hstart L.path I.hole I.ready.random I.live fun q hq hx ↦
+      I.apart q (.inl (.inl (.inl (I.ready.tablesMem q hq)))) (.inr (.inl hx))) fun r hr _ _ ↦ ?_
+    rcases hr with hr | hr
+    · exact run_passes_of_started hLc hmd hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hex Rp hparts hr
+    · exact .pure fun _ hL ↦ ⟨r, hL, .inl hr⟩
+  refine hc.steps.mono ?_
+  rintro st ⟨l, hl, h⟩
+  refine ⟨l, hl, ?_⟩
+  -- another end of `start`, or a path without one
+  by_cases hE : ∃ q ∈ l, E' q
+  · exact .inr hE
+  obtain ⟨r, hr, h⟩ := h
+  exact .inl (runOut_of_passes hl hv hex ⟨r, hr, h.imp_left fun h ↦ h.resolve_right fun h ↦ hE ⟨r, (List.cons_sublist_cons.1 hr).subset (List.mem_singleton_self r), h⟩⟩ B)
+
 /-- **`prove_run_ends` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
 theorem prove_run_causes {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et Ep : MachineState → Prop}
     -- How much is said of a stop in `segments::run`.
@@ -241,58 +386,32 @@ theorem prove_run_causes {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W E
     (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut md W Et Ep Lc C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ := by
-  have K := runCode hl hm hcd
-  obtain ⟨_, hcp⟩ := K.cpuProve
-  obtain ⟨_, hcw⟩ := K.executeWith
-  obtain ⟨c1, c2, c3⟩ := execCode_of_listPlaced hl
-  obtain ⟨-, -, ⟨_, hkm⟩, hvar, hget⟩ := execFns_of_listPlaced hl hm
-  have b1 := B.build
-  have b2 := B.once
-  have b3 := B.layout
-  have hlib := contracts_up B.contracts.1 (show b.rt.budget ≤ b.S - 1024 by omega)
-  have hlib' := contracts_up B.contracts.1 (show b.rt.budget ≤ b.S by omega)
-  have hlib0 := contracts_up B.contracts.1 (Nat.le_refl _)
-  obtain ⟨kd, hkd⟩ := isa_placed hl 31 rfl
-  obtain ⟨kh, hkh⟩ := isa_placed hl 19 rfl
-  obtain rfl := I.cellEq
-  -- the ordered steps, and the return with a late error, on one path
-  refine (prove_passes_causes hLc (ws := true) (md := md) (C₀ := C₀) (Sp := AllocAbort) (Xr := EarlyBack C₀ b tb off M x) (X := LateOn md Et Ep Lc Block b tb off cd M t x) (N := PagesOf) (fun _ _ h ↦ h) hmd hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ
-    (fun m _ hm ↦ (hstart _ _ _ _ _ m hm).mono fun _ h ↦ h.imp_right fun h ↦ h.resolve_right id) hex Rp hparts ?_ ?_).steps.mono ?_
-  · rintro q h1 ⟨σ, t', hk⟩
-    have hK := hk.state I hxo hMx
-    exact ⟨h1, σ, t', ⟨hk.inv, hk.live, hk.got⟩, hk.fresh, hK, hk.blocks, hK.laterCalls I hxo hk.live hk.got⟩
-  · intro D σ0 program bl0 m0 m1 y es A hs hld hE hR hser
-    obtain ⟨σ', m1', m', L', d, Z, hM, hup, hnew, hfr⟩ := hR
-    have hu : (serialExec (Block := Block) program y es).unconstrainedReads = [] := Array.toList_eq_nil_iff.2 (hser.noted_nil hv A.made hex)
-    have once := once_mode (md := md) hW hEt hEp (Block := Block) hpl hks hkm c1 c2 c3 hs hld A.made hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩ hmd hN
-    have hcpu := publish_late_error_causes hLc K L E B hcp hcw A hs once hlib.1 (by omega) fun P hP C hC ↦ runsProg_of_serial hv A.made hser hex Rp hparts hP (hC _ _ _)
-    have hret := late_from_call I hxo L.path hp hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1
-      (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh B.df hf (by omega)) hlib'.1 hρ Z hM hup hnew hfr A hs hld hE (hcpu.mono fun _ h ↦ or_left_comm.1 h)
-    refine .next hret fun f hf k0 k1 ↦ .pure fun _ hL ↦ ⟨f, hL, ?_⟩
-    rcases hf with ⟨k1, k2, ⟨k4, k5⟩, σe, M', t', k3⟩ | h | ⟨_, h1, h⟩ | h
-    · exact .inr (.inl ⟨(lateResult_iff hu).1 k1, k2, (k4.resolve_left fun h ↦ h.1 hu).2.2, k5, σe, M', t', k3, k3.kept.laterCalls I hxo k3.rt.2.1 k3.rt.2.2⟩)
-    · exact .inl fun hs ↦ h.2 ((lateResult_iff hu).2 hs)
-    · exact .inr (.inr (.layout (k0.trans h1) h))
-    · rcases h.resolve_right fun hn ↦ hn (k0.trans k1) with h | h | h
-      · exact .inr (.inr (.alloc (.inl h)))
-      · exact .inr (.inr (.setup h))
-      · exact .inr (.inr (.segment (h.map fun _ h ↦ h.1)))
-  rintro st ⟨l, hl, h⟩
-  refine ⟨l, hl, ?_⟩
-  by_cases hn : ∃ q ∈ (⟨b.m0, Host.addrOf b.k⟩ :: l : List MachineState), RunStop md Et Ep Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q
-  · obtain ⟨D, q, L', e, hq, hf⟩ := exists_first hn
-    exact .stopped (e ▸ List.mem_append_right _ List.mem_cons_self) hq e hf h.passes.first
-  replace hn : ∀ q ∈ (⟨b.m0, Host.addrOf b.k⟩ :: l : List MachineState), ¬ RunStop md Et Ep Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q := fun q hq h ↦ hn ⟨q, hq, h⟩
-  obtain ⟨r, q, hq, h1, h | ⟨program, y, es, bl0, σ0, m0, m, c, ⟨m1, hser⟩, ⟨f, hf, hX⟩, rfl, hA, hc, hpath, hsteps, hpass⟩⟩ := h.whole (fun q hq h ↦ hn q hq (.alloc (.inl h))) (fun _ hq ↦ (hl.onPath.mem hq).1) hn
-  · exact .refused hq h1 h.2
-  have hu : (serialExec (Block := Block) program y es).unconstrainedReads = [] := Array.toList_eq_nil_iff.2 (hser.noted_nil hv hA.made hex)
-  by_cases he : StackTooLarge Block program y es
-  · exact .late hf h1 rfl hA.made hser ((hX.resolve_left fun h ↦ h he).resolve_right (hn f (mem_last hf)))
-  · have hs := hsteps False fun h ↦ he ((lateResult_iff hu).1 (h (by omega)))
-    obtain ⟨_, -, -, _, h⟩ := id hs
-    obtain ⟨_, h⟩ := passesOn_end h
-    exact .built hpath h1 hA hA.made hser he hc hs hpass (h.ready hv hA.made hser)
+    Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut md W Et Ep Lc C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
+  (prove_run_causes_or (E' := fun _ ↦ False) hLc hmd hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ (fun m _ hm ↦ hstart _ _ _ _ _ m hm) hex Rp hparts).mono
+    fun _ ⟨l, hl, h⟩ ↦ ⟨l, hl, h.resolve_right fun ⟨_, _, h⟩ ↦ h⟩
+
+/-- **`prove_run_ends`, where this run's one call of `start` may also end in `E'`.** `hstart` is asked at that call only. The further end: a state in `E'` is on the path. -/
+theorem prove_run_or {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et Ep E' : MachineState → Prop}
+    -- How much is said of a stop in `segments::run`.
+    (hmd : md.Ok x.adv)
+    -- The ends of the two setups.
+    (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st) (hN : SetupsEnd Et Ep b.rt tb off)
+    -- The placed code.
+    (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
+    -- The linked file, and the executor's read-only objects at the entry.
+    (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
+    -- The library and the stacks. `hge`: `DBG_PROF` is not set.
+    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    -- The state at the call, with the input. `hMx`: the memory of an earlier call.
+    (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    -- The contract of `start` at the call that this run makes, with its stops: a failed allocation, or `E'`.
+    (hstart : StartEnds (fun st ↦ AllocAbort st ∨ E' st) shimRepr b tb x R)
+    -- The statement's executor halts, with the facts on its replay.
+    (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
+    Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ (RunOut md W Et Ep LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∨ ∃ q ∈ l, E' q)) ⟨b.m0, Host.addrOf b.k⟩ :=
+  prove_run_causes_or hasAlloc_cause hmd hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
 
 /-- **One call of Prove.** For a legal call, on an input for which the statement's executor halts, each run comes to a state for which `RunOut` holds of the list of all states of the run up to it (`Steps`):
 a return with an error, the end of the build, or its first listed stop. The premises are those of `prove_passes`. The two setups end in `Et` and `Ep` only (`hN`); `W`: any set with the stop entries and these ends. -/
@@ -316,7 +435,8 @@ theorem prove_run_ends {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et 
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut md W Et Ep LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
-  prove_run_causes hasAlloc_cause hmd hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
+  (prove_run_or (E' := fun _ ↦ False) hmd hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ (fun m _ hm ↦ hstart _ _ _ _ _ m hm) hex Rp hparts).mono
+    fun _ ⟨l, hl, h⟩ ↦ ⟨l, hl, h.resolve_right fun ⟨_, _, h⟩ ↦ h⟩
 
 /-- **One call of Prove.** For a legal call, on an input for which the statement's executor halts, each run comes to a state for which `RunOut` holds of the list of all states of the run up to it (`Steps`):
 a return with an error, the end of the build, or its first listed stop. The premises are those of `prove_passes`. -/
@@ -338,9 +458,8 @@ theorem prove_run
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut .any AtStop AtStop AtStop LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
   prove_run_ends (md := .any) trivial (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) .wide hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
 
-/-- **`prove_run` with the narrow end in `layout_of`**: a stop inside `prove_execution`'s call of `layout_of` is at the entry of a failed allocation (`AllocCause`). The list has
-no other label for that call, so none of a panic of `layout_of`, of `verifier::layout::tables` or of another callee. `AllocAbort` speaks of addresses of labels. That no overflow's or panic's entry has the address of a failed allocation's entry is not proved and not a premise here.
-`hstart` excludes a refused request for random bytes; coverage of a real process is not established. -/
+/-- **`prove_run` with the narrow end in `layout_of`**: a stop inside `prove_execution`'s call of `layout_of` is a failed allocation (`AllocCause`). No panic of `layout_of`, of
+`verifier::layout::tables` or of another callee is among the listed stops of that call. -/
 theorem prove_run_alloc
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
@@ -387,6 +506,9 @@ end ProverX64V3Clmul.Execute.ExecOnce
 
 #guard_axioms ProverAsm.Contract.Prove.SerialRun.noted_nil
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_run_ends
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.run_of_started
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_run_causes_or
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_run_or
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_run
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_run_causes
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_run_alloc
