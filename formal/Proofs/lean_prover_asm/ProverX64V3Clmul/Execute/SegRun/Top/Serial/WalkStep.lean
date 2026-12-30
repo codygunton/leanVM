@@ -15,6 +15,8 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.Call
 /-!
 # `segments::run`'s serial part (x86-64): a call of `walk::<Mem>` between two templates
 
+`AtWalk`: at the entry of `walk::<Mem>`, with its precondition; `at_walk`: the leaf of a walk at a template that calls it is there.
+
 `walk_call`: from the leaf of a walk at a template that calls `walk::<Mem>` with the objects, the
 result at body `1024` and the stop at `1744`, to the template at its return, with `Walked` (the
 objects at the model's state, `segments::run`'s precondition there), or the run stops. The callee
@@ -62,6 +64,11 @@ def WalkFrom [Host] (c : Ctx) (x : WalkState GPow) (stop : ProverAsm.Model.Execu
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       WalkMemPost c.K c.rt c.S σ c.plan c.prog x es stop bl m st.data) ∨ Stp st)
       ⟨m, Kraken.label! ProverX64V3Clmul.Execute.ExecuteMem.entryLabel⟩
+
+/-- **At the entry of `walk::<Mem>`, called from `x` to `stop`**, with its precondition. `i`: the directive after the call. -/
+def AtWalk [Host] (c : Ctx) (i : Nat) (x : WalkState GPow) (stop : ProverAsm.Model.Execute.Stop) (st : MachineState) : Prop :=
+  st.pc = Kraken.label! ExecuteMem.entryLabel ∧ retOf st.data = Host.addrOf (c.k + i) ∧
+    ∃ σ es bl tb, WalkMemPre c.K c.rt c.S σ c.plan c.prog x es stop bl tb st.data
 
 end
 
@@ -168,6 +175,47 @@ theorem walk_out (hL : Layout c)
         (hso.apart.2.2 b (hl b hb)).2.1 hin hq
     · exact (hso'.wOk a (.inr ⟨w, List.mem_append_left _ hw, hin⟩)).2.1 hq
 
+/-- **The call's registers and `segments::run`'s precondition at the leaf before a call of `walk::<Mem>`.** -/
+theorem leaf_call (hpre0 : EntryPre c) (hL : Layout c) {A : Cut2} {g : Nat → BitVec 64} {P : (Nat → BitVec 64) → MachineData → Prop} {st : MachineState}
+    (hA : At2 c.k c.m0 frameSize (Out c) NoH A P g st c.rel) (hAr : ∀ r < 13, (A.regions g)[r]? = (baseRegions c)[r]?)
+    (h : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads x es bl tb (c.virt st.data.dmem)) (hso : Sofar c σ (bl ++ own) tb st.data.dmem) (hdf : st.data.df = false)
+    {S : SState} {st1 : MachineState} (hm : Match (A.envAt c.k g st.data) S st1.data) (hregs : WalkRegs S) {lim0 : List (Nat × Nat × Nat)} (hw : writesWithin S lim0 = true)
+    (hlim0 : FrLim lim0) :
+    CallAt c st1.data ∧ SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads x es bl tb (c.virt st1.data.dmem) := by
+  have h0 : (A.regions g)[0]? = some (c.R - 8#64, 2456) := (hAr 0 (by decide)).trans rfl
+  have hl := leaf_of hA h0 hso hm hw hlim0
+  have hso1 := hl.sofar
+  have h1 := h.leaf hpre0 hL (fun _ ↦ Iff.rfl) hso hl
+  set E := A.envAt c.k g st.data
+  have hEr : ∀ r < 13, E.regions[r]? = (baseRegions c)[r]? := hAr
+  obtain ⟨s1, s2, s3, s4, s5, s6, s7⟩ := hregs
+  -- the call's registers
+  have ev : ∀ {r : Reg64} {k o : Nat} {b : Region}, S.reg r = some (.ptr k ((o : Nat) : Int)) →
+      k < 13 → (baseRegions c)[k]? = some b →
+      reg st1.data r = b.1 + BitVec.ofNat 64 o := fun {_ _ o _} hr hk hb ↦
+    (hm.regs _ _ hr).trans (eval_ptr ((hEr _ hk).trans hb) o)
+  have hz : ∀ a : BitVec 64, a + BitVec.ofNat 64 0 = a := fun a ↦ BitVec.add_zero a
+  have hc : CallAt c st1.data :=
+    { rsp := leaf_rsp h0 hm s1
+      rdi := (ev (o := 1032) s2 (by decide) rfl).trans (Merge.frame_add c 1024)
+      rsi := (ev (o := 0) s3 (by decide) rfl).trans (hz _)
+      rdx := (ev (o := 0) s4 (by decide) rfl).trans (hz _)
+      rcx := (ev (o := 0) s5 (by decide) rfl).trans (hz _)
+      r8 := (ev (o := 0) s6 (by decide) rfl).trans (hz _)
+      r9 := (ev (o := 1752) s7 (by decide) rfl).trans (Merge.frame_add c 1744)
+      df := hm.df.trans hdf }
+  exact ⟨hc, h1⟩
+
+/-- **The leaf before a call of `walk::<Mem>` is at the call** (`AtWalk`). The premises are among `walk_call`'s. -/
+theorem at_walk (hpre0 : EntryPre c) (hL : Layout c) {A : Cut2} {i' : Nat} {g : Nat → BitVec 64} {P : (Nat → BitVec 64) → MachineData → Prop} {st : MachineState}
+    (hA : At2 c.k c.m0 frameSize (Out c) NoH A P g st c.rel) (hAr : ∀ r < 13, (A.regions g)[r]? = (baseRegions c)[r]?)
+    (h : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads x es bl tb (c.virt st.data.dmem)) (hso : Sofar c σ (bl ++ own) tb st.data.dmem) (hdf : st.data.df = false)
+    {S : SState} {st1 : MachineState} (hm : Match (A.envAt c.k g st.data) S st1.data) (hregs : WalkRegs S) {lim0 : List (Nat × Nat × Nat)} (hw : writesWithin S lim0 = true)
+    (hlim0 : FrLim lim0) (hpc : Stop.Ok (A.envAt c.k g st.data) c.k st1 (.call ExecuteMem.entryLabel i')) (hstop : StopAtE st1.data.dmem (Ctx.R c + 1744#64) stop) :
+    AtWalk c i' x stop st1 :=
+  have ⟨hc, h1⟩ := leaf_call hpre0 hL hA hAr h hso hdf hm hregs hw hlim0
+  ⟨hpc.1, hpc.2, _, _, _, _, walkPre_of hc h1 hstop h1.cnts⟩
+
 /-- **A call of `walk::<Mem>` between two templates**: from the leaf `S` (its machine `st1`) of a walk
 at the template `A`, whose regions are the base's and windows static at the call (`hwin`), with the
 call's registers (`hregs`) and the stop in the frame (`hstop`), to the template `B`, which has no
@@ -203,25 +251,10 @@ theorem walk_call (hpre0 : EntryPre c) (hL : Layout c) {Stp : MachineState → P
   have h0 : (A.regions g)[0]? = some (c.R - 8#64, 2456) := (hAr 0 (by decide)).trans rfl
   have hl := leaf_of hA h0 hso hm hw hlim0
   have hso1 := hl.sofar
-  have h1 := h.leaf hpre0 hL (fun _ ↦ Iff.rfl) hso hl
   set E := A.envAt c.k g st.data
   have hEr : ∀ r < 13, E.regions[r]? = (baseRegions c)[r]? := hAr
-  obtain ⟨s1, s2, s3, s4, s5, s6, s7⟩ := hregs
-  -- the call's registers
-  have ev : ∀ {r : Reg64} {k o : Nat} {b : Region}, S.reg r = some (.ptr k ((o : Nat) : Int)) →
-      k < 13 → (baseRegions c)[k]? = some b →
-      reg st1.data r = b.1 + BitVec.ofNat 64 o := fun {_ _ o _} hr hk hb ↦
-    (hm.regs _ _ hr).trans (eval_ptr ((hEr _ hk).trans hb) o)
   have hz : ∀ a : BitVec 64, a + BitVec.ofNat 64 0 = a := fun a ↦ BitVec.add_zero a
-  have hc : CallAt c st1.data :=
-    { rsp := leaf_rsp h0 hm s1
-      rdi := (ev (o := 1032) s2 (by decide) rfl).trans (Merge.frame_add c 1024)
-      rsi := (ev (o := 0) s3 (by decide) rfl).trans (hz _)
-      rdx := (ev (o := 0) s4 (by decide) rfl).trans (hz _)
-      rcx := (ev (o := 0) s5 (by decide) rfl).trans (hz _)
-      r8 := (ev (o := 0) s6 (by decide) rfl).trans (hz _)
-      r9 := (ev (o := 1752) s7 (by decide) rfl).trans (Merge.frame_add c 1744)
-      df := hm.df.trans hdf }
+  obtain ⟨hc, h1⟩ := leaf_call hpre0 hL hA hAr h hso hdf hm hregs hw hlim0
   have hpre := walkPre_of hc h1 hstop h1.cnts
   have hi : B.i = i' := by rw [hBe]; rfl
   refine At2.callS (Stp := Stp) (B := B) (H' := NoH) hA hm hpc

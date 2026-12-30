@@ -28,8 +28,8 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Stateme
 open ProverAsm.Layout.X64.Build ProverAsm.Layout.X64.Build.Back ProverAsm.Layout.X64.Build.T
     ProverAsm.Layout.X64.Build.S3
 open ProverAsm.Layout.X64.Tables ProverAsm.Layout.TableFill
-open ProverAsm.Layout.X64.Build.S4 (WarmCall ColdCall WarmDone ColdDone FillsTo FillsTo.map)
-open ProverX64V3Clmul.DispKit (Runs Can)
+open ProverAsm.Layout.X64.Build.S4 (WarmCall ColdCall WarmDone ColdDone FillsTo FillsToOf FillsTo.map FillsTo.first)
+open ProverX64V3Clmul.DispKit (Runs Can LegRead namedLeg firstLeg leg_first)
 open ProverX64V3Clmul.Runtime
 open LeanVM.Prover LeanVM.Semantics LeanVM.Extraction LeanVM
 open scoped List
@@ -39,15 +39,24 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **The end `e` of the build (2656)** on the path `L`, after the states `C`, for the cut `w` at 1856, with the clause `K`; or a stop. -/
+def EndOnOf [Host] (F : LegRead) (G : MachineState → Prop) (k : Nat) (K : MachineState → MachineState → List MachineState → List MachineState → Prop) (w : MachineState) (L C : List MachineState) : Prop :=
+  ∃ e, F L G C e ∧ (G e ∨ e.pc = Host.addrOf (k + 2656) ∧ K w e L (C ++ [e]))
+
+/-- **`EndOnOf` where each state is only named on the path.** -/
 def EndOn [Host] (G : MachineState → Prop) (k : Nat) (K : MachineState → MachineState → List MachineState → List MachineState → Prop) (w : MachineState) (L C : List MachineState) : Prop :=
-  ∃ e, C ++ [e] <+ L ∧ (G e ∨ e.pc = Host.addrOf (k + 2656) ∧ K w e L (C ++ [e]))
+  EndOnOf namedLeg G k K w L C
 
 /-- **The build's cuts with the fills between them, on the path `L` after the states `D`**, in this order: the window `w` (1856, `Win`), the join `j` of the lanes (2009, `Ks`), the call and the return
 of each of the six fills (`Call`, `Done`), the end `e` of the build (2656) with `K`. The first stop ends the list. -/
+def CutsFillsOf [Host] (F : LegRead) (G : MachineState → Prop) (k : Nat) (Win : MachineData → Prop) (Ks : MachineData → MachineData → Prop) (Call : Nat → MachineState → Prop)
+    (Done : Nat → MachineState → MachineState → Prop) (Stp : MachineState → Prop) (K : MachineState → MachineState → List MachineState → List MachineState → Prop) (L D : List MachineState) : Prop :=
+  ∃ w, F L G D w ∧ (G w ∨ (w.pc = Host.addrOf (k + 1856) ∧ Win w.data) ∧
+    ∃ j, F L G (D ++ [w]) j ∧ (G j ∨ (j.pc = Host.addrOf (k + 2009) ∧ Ks w.data j.data) ∧ FillsToOf F L Call Done Stp (EndOnOf F G k K w L) 6 0 (D ++ [w] ++ [j])))
+
+/-- **`CutsFillsOf` where each state is only named on the path.** -/
 def CutsFills [Host] (G : MachineState → Prop) (k : Nat) (Win : MachineData → Prop) (Ks : MachineData → MachineData → Prop) (Call : Nat → MachineState → Prop)
     (Done : Nat → MachineState → MachineState → Prop) (Stp : MachineState → Prop) (K : MachineState → MachineState → List MachineState → List MachineState → Prop) (L D : List MachineState) : Prop :=
-  ∃ w, D ++ [w] <+ L ∧ (G w ∨ (w.pc = Host.addrOf (k + 1856) ∧ Win w.data) ∧
-    ∃ j, D ++ [w] ++ [j] <+ L ∧ (G j ∨ (j.pc = Host.addrOf (k + 2009) ∧ Ks w.data j.data) ∧ FillsTo L Call Done Stp (EndOn G k K w L) 6 0 (D ++ [w] ++ [j])))
+  CutsFillsOf namedLeg G k Win Ks Call Done Stp K L D
 
 end
 
@@ -58,6 +67,14 @@ variable [Host] {b s0 : MachineState} {C D : List MachineState} {G G' : MachineS
 theorem EndOn.anti {w : MachineState} (hK : ∀ w e L {C D}, D <+ C → K w e L C → K w e L D) (hd : D <+ C) (h : EndOn G k K w L C) : EndOn G k K w L D := by
   obtain ⟨e, h1, h2⟩ := h
   exact ⟨e, (hd.append (.refl _)).trans h1, h2.imp_right fun ⟨h3, h4⟩ ↦ ⟨h3, hK _ _ _ (hd.append (.refl _)) h4⟩⟩
+
+theorem EndOn.first {w : MachineState} (hK : ∀ w e C, K w e L C → K' w e L C) (h : EndOn G k K w L C) : EndOnOf firstLeg G k K' w L C :=
+  leg_first h fun _ ⟨h1, h2⟩ ↦ ⟨h1, hK _ _ _ h2⟩
+
+/-- **The same with each leg up to its first stop.** -/
+theorem CutsFills.first {Win : MachineData → Prop} {Ks : MachineData → MachineData → Prop} {Call : Nat → MachineState → Prop} {Done : Nat → MachineState → MachineState → Prop}
+    {Stp : MachineState → Prop} (hK : ∀ w e C, K w e L C → K' w e L C) (h : CutsFills G k Win Ks Call Done Stp K L D) : CutsFillsOf firstLeg G k Win Ks Call Done Stp K' L D :=
+  leg_first h fun _ ⟨h1, h2⟩ ↦ ⟨h1, leg_first h2 fun _ ⟨h3, h4⟩ ↦ ⟨h3, FillsTo.first (fun _ h ↦ EndOn.first hK h) h4⟩⟩
 
 theorem CutsFills.map {Win Win' : MachineData → Prop} {Ks Ks' : MachineData → MachineData → Prop} {Call Call' : Nat → MachineState → Prop} {Done Done' : Nat → MachineState → MachineState → Prop}
     {Stp Stp' : MachineState → Prop} (h : CutsFills G k Win Ks Call Done Stp K L D) (h0 : ∀ s, G s → G' s) (h1 : ∀ d, Win d → Win' d) (h2 : ∀ d d', Ks d d' → Ks' d d') (h3 : ∀ t c, Call t c → Call' t c)
@@ -144,7 +161,7 @@ theorem CutsFills.anti {Win : MachineData → Prop} {Ks : MachineData → Machin
     {Stp : MachineState → Prop} (hK : ∀ w e L {C D}, D <+ C → K w e L C → K w e L D) (hd : D <+ C) (h : CutsFills G k Win Ks Call Done Stp K L C) : CutsFills G k Win Ks Call Done Stp K L D := by
   obtain ⟨w, k1, k2⟩ := h
   have hd1 := hd.append (.refl [w])
-  refine ⟨w, hd1.trans k1, k2.imp_right fun ⟨k3, j, k5, k6⟩ ↦ ⟨k3, j, (hd1.append (.refl _)).trans k5, k6.imp_right fun ⟨k7, k9⟩ ↦ ⟨k7, k9.anti (fun hd h ↦ h.anti hK hd) (hd1.append (.refl _))⟩⟩⟩
+  refine ⟨w, hd1.trans k1, k2.imp_right fun ⟨k3, j, k5, k6⟩ ↦ ⟨k3, j, (hd1.append (.refl _)).trans k5, k6.imp_right fun ⟨k7, k9⟩ ↦ ⟨k7, FillsTo.anti (fun hd h ↦ EndOn.anti hK hd h) (hd1.append (.refl _)) k9⟩⟩⟩
 
 include E I hK hG hend
 
