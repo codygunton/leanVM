@@ -1,0 +1,18 @@
+options: skipKernelTC: off; proverAsm.kernelChecks: off; source: runner: only the modules this run compiled itself, not linked, copied or cached imports; no trace evidence
+run atranof-31, kernel type checking ON; heavy_decide = native_decide (proverAsm.kernelChecks off); tree a00e795481423d49e921aa21240e05a1f52ca445; check lane, not evidence
+03:37:37 END: 7 compiled, 1 failed, 0 blocked; 0 more taken from other runs; targets green 2 of 3; compiled above a failed module (sorry in the imports, NOT green): 0; red only by WARNINGS (errors in a root build): 0 
+RED      ProverX64V3Clmul.Shim.PoolEntry.FillInTask 1.3s 0.17GB
+green    ProverX64V3Clmul.Shim.PoolEntry.FillStatement 1.8s 0.23GB
+green    ProverX64V3Clmul.Shim.PoolEntry.FillPart 1.8s 0.24GB
+
+### ProverX64V3Clmul.Shim.PoolEntry.FillInTask rc 1 
+ProverX64V3Clmul/Shim/PoolEntry/FillInTask.lean:60:24: error(lean.unknownIdentifier): Unknown constant `BitVec.sub_eq_zero_iff_eq.mp`
+ProverX64V3Clmul/Shim/PoolEntry/FillInTask.lean:67:66: error(lean.unknownIdentifier): Unknown identifier `K`
+
+Note: It is not possible to treat `K` as an implicitly bound variable here because the `autoImplicit` option is set to `false`.
+ProverX64V3Clmul/Shim/PoolEntry/FillInTask.lean:68:26: error(lean.unknownIdentifier): Unknown identifier `K.toBytes`
+ProverX64V3Clmul/Shim/PoolEntry/FillInTask.lean:68:102: error(lean.unknownIdentifier): Unknown identifier `K.toBytes`
+ProverX64V3Clmul/Shim/PoolEntry/FillInTask.lean:71:25: error(lean.unknownIdentifier): Unknown identifier `K.toBytes`
+ProverX64V3Clmul/Shim/PoolEntry/FillInTask.lean:79:0: error: 'ProverX64V3Clmul.Shim.PoolEntry.tableFillPre_in_window' depends on axioms beyond the mode's (development): [sorryAx]
+ProverX64V3Clmul/Shim/PoolEntry/FillInTask.lean:80:0: error: 'ProverX64V3Clmul.Shim.PoolEntry.inTask_column' depends on axioms beyond the mode's (development): [sorryAx]
+

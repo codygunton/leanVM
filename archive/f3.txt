@@ -1,0 +1,10 @@
+options: skipKernelTC: off; proverAsm.kernelChecks: off; source: runner: only the modules this run compiled itself, not linked, copied or cached imports; no trace evidence
+run atranof-33, kernel type checking ON; heavy_decide = native_decide (proverAsm.kernelChecks off); tree 47c31878e4bc5f5b20a45fe3cf1057d12cc82fcc; check lane, not evidence
+03:42:14 END: 25 compiled, 1 failed, 0 blocked; 0 more taken from other runs; targets green 0 of 1; compiled above a failed module (sorry in the imports, NOT green): 0; red only by WARNINGS (errors in a root build): 0 
+RED      ProverX64V3Clmul.Shim.PoolEntry.Fill 2.0s 0.23GB
+
+### ProverX64V3Clmul.Shim.PoolEntry.Fill rc 1 
+ProverX64V3Clmul/Shim/PoolEntry/Fill.lean:60:66: error: unexpected token ','; expected term
+ProverX64V3Clmul/Shim/PoolEntry/Fill.lean:60:65: error: Invalid pattern
+ProverX64V3Clmul/Shim/PoolEntry/Fill.lean:82:0: error: 'ProverX64V3Clmul.Shim.PoolEntry.p05_tableFillReturn_entry' depends on axioms beyond the mode's (development): [sorryAx]
+

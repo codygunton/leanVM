@@ -1,0 +1,5 @@
+options: skipKernelTC: off; proverAsm.kernelChecks: off; source: runner: only the modules this run compiled itself, not linked, copied or cached imports; no trace evidence
+run atranof-34, kernel type checking ON; heavy_decide = native_decide (proverAsm.kernelChecks off); tree a8756a8cf5d81f19a3e6f0a225e736e1aa173012; check lane, not evidence
+03:43:36 END: 1 compiled, 0 failed, 0 blocked; 0 more taken from other runs; targets green 1 of 1; red only by WARNINGS (errors in a root build): 0 
+green    ProverX64V3Clmul.Shim.PoolEntry.Fill 2.0s 0.23GB
+
