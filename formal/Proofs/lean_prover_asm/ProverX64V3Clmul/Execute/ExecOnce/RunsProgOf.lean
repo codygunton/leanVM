@@ -3,12 +3,14 @@ module
 public import ProverX64V3Clmul.Execute.ExecOnce.OnceTotal
 public import ProverAsm.Contract.Prove.Handoff.FromEntry
 public import ProverAsm.Contract.Prove.ReplayRowsOf
+public import ProverAsm.Contract.Prove.PagedRepr
 import ProverAsm.Heavy
 
 /-!
 # The published run is a run of the input's program
 
-`execute_once` publishes the serial run (`serialExec`). `cpu::prove`'s run is stated for callees whose `execute_with` returns that run (`callees_one`). For these callees:
+`execute_once` publishes the serial run (`serialExec`), in memory with at least the serial run's pages (`withPages`, `P`): a dispatch reserves pages that no cell uses.
+`cpu::prove`'s run is stated for callees whose `execute_with` returns that run (`callees_one`). For these callees:
 
 - `serialExec_publishes`: the build's arguments hold what the serial run publishes, at every place of the heap;
 - **`runsProg_of_serial`**: `RunsProg`, that what `execute_with` returns has the rows and the counters of a run of `x.prog`, with fewer than `2^60` accesses.
@@ -30,12 +32,12 @@ open LeanVM.Semantics LeanVM.Prover
 
 public section
 
-variable {Block : Type} {x : Input} {program : ProverAsm.Model.Shim.Program} {m : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit}
+variable {Block : Type} {x : Input} {program : ProverAsm.Model.Shim.Program} {m : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} {P : Nat}
 
 /-- **The build's arguments of the published run hold what the serial run publishes.** -/
-theorem serialExec_publishes (g : RunPtrs) (buf : BitVec 64) (cap : Nat) (L : ProverAsm.Model.Layout.LayoutRs) (inputs : BitVec 64 → Prop) :
-    Publishes program y es y.1.pages (argsOf (serialExec (Block := Block) program y es) g program ⟨y.2.2.toList⟩ buf cap L inputs) where
-  pages := le_refl _
+theorem serialExec_publishes (hP : y.1.pages ≤ P) (g : RunPtrs) (buf : BitVec 64) (cap : Nat) (L : ProverAsm.Model.Layout.LayoutRs) (inputs : BitVec 64 → Prop) :
+    Publishes program y es P (argsOf (withPages (serialExec (Block := Block) program y es) P) g program ⟨y.2.2.toList⟩ buf cap L inputs) where
+  pages := hP
   mem := rfl
   memUsed := rfl
   trace := rfl
@@ -56,16 +58,17 @@ private theorem le_foldl_max {l : List Nat} {b v : Nat} (h : v ∈ l) : v ≤ l.
     · exact (le_max_right b v).trans (key l _)
     · exact ih h
 
-/-- **`RunsProg` for the published run.** `hC`: the callees' `execute_with` returns the serial run, as `callees_one` gives them. -/
+/-- **`RunsProg` for the published run.** `hC`: the callees' `execute_with` returns the serial run with `P` pages, as `callees_one` gives them. -/
 theorem runsProg_of_serial {C : Callees (EntryTypes RunTrace Block)} (hv : ValidInput x) (hsp : ProverX64V3Clmul.Shim.StartProgram x program)
     (hser : SerialRun x program m y es) {t : Execution x.prog} (hex : Exec.execute x.prog x.input x.adv = .ok t) (R : ReplayFacts x.prog x.input t)
     (hparts : ReplayParts x.prog x.input x.adv t R.steps)
-    (hC : C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok (serialExec program y es), ⟨y.2.2.toList⟩)) : RunsProg C x program := by
+    (hP : y.1.pages ≤ P)
+    (hC : C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok (withPages (serialExec program y es) P), ⟨y.2.2.toList⟩)) : RunsProg C x program := by
   intro e ks h
   obtain ⟨he, rfl⟩ := Prod.mk.inj (hC.symm.trans h)
   obtain rfl := Except.ok.inj he
   obtain ⟨-, hlen, -⟩ := prog_size hv hsp
-  refine ⟨⟨_, t.memory, R.steps, fun g buf cap L inputs ↦ ⟨rows_of_serial hv hsp hser (serialExec_publishes g buf cap L inputs) hex R hparts, ?_, ?_⟩⟩, fun g buf cap L inputs ↦ ?_⟩
+  refine ⟨⟨_, t.memory, R.steps, fun g buf cap L inputs ↦ ⟨rows_of_serial hv hsp hser (serialExec_publishes hP g buf cap L inputs) hex R hparts, ?_, ?_⟩⟩, fun g buf cap L inputs ↦ ?_⟩
   · show (bcCounts program y).size = _
     rw [Array.size_ofFn, hlen]
   · intro i hi
