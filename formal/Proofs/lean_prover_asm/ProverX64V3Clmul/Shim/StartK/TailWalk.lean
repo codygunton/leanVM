@@ -310,7 +310,7 @@ theorem h564_final (h : SHyp c) (hp : Placed code c.k) (hfree : FreeSpec c.rt c.
     (fun _ hq ↦ (List.not_mem_nil hq).elim) fun hb1 _ ↦ ⟨o, 1, hlead, rfl, by decide, hb1⟩)
 
 /-- **After the instructions' buffer's `free`**: the witness dropped, then `h564`. -/
-theorem h561_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64} (C : StartCallees c.rt c.S c.H c.SM tb) :
+theorem h561_final (h : SHyp c) (hp : Placed code c.k) (C : StartCalleesCore c.rt c.S c.H) :
     Ends c h561 (P561 c) := by
   intro g s hA
   obtain ⟨o, wbl, hlead, hb, hwok, hwfree, hwreads⟩ := hA.p
@@ -335,7 +335,7 @@ theorem h561_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64} (C : Sta
     fun s2 hb2 _ _ ↦ ⟨o, hlead, hb2⟩).bind fun s2 h2 ↦ h564_final h hp C.free _ s2 h2
 
 /-- **After the hint map's drop**: the instructions' buffer freed, then `h561`. -/
-theorem h557_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64} (C : StartCallees c.rt c.S c.H c.SM tb) :
+theorem h557_final (h : SHyp c) (hp : Placed code c.k) (C : StartCalleesCore c.rt c.S c.H) :
     Ends c h557 (P557 c) := by
   intro g s hA
   obtain ⟨o, wbl, hlead, hb, hwit⟩ := hA.p
@@ -393,7 +393,7 @@ theorem h557_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64} (C : Sta
 
 /-- **Phase H's start**: the counts' and `main`'s frame's checks; a failure to `errWit` or, through
 the hint map's drop, `h557`; else `h649`, from which the end is given. -/
-theorem tail_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64} (C : StartCallees c.rt c.S c.H c.SM tb)
+theorem tail_final (h : SHyp c) (hp : Placed code c.k) (C : StartCalleesCore c.rt c.S c.H)
     (hD : (rspOf c.m0).toNat % 16 = 8) (hPN : Ends c h649 (P649 c)) : Ends c tail (PTail c) := by
   intro g s hA
   obtain ⟨o, prog, byPc, w, es, vs, hlead, hb, h30, h30lt, hops, hmap, hwv, h39, h41⟩ := hA.p
@@ -791,7 +791,7 @@ theorem h649_final (h : SHyp c) (hp : Placed code c.k) (hfree : FreeSpec c.rt c.
       exact hpi j hj
 
 /-- **Phase H**, given the end from `h669` (`Program::new` and the return, `tailWalk`). -/
-theorem tailWalk_of (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64} (C : StartCallees c.rt c.S c.H c.SM tb)
+theorem tailWalk_of (h : SHyp c) (hp : Placed code c.k) (C : StartCalleesCore c.rt c.S c.H)
     (hD : (rspOf c.m0).toNat % 16 = 8) (hN : Ends c h669 (P669 c)) : TailWalk c :=
   fun _ ↦ tail_final h hp C hD (h649_final h hp C.free hD hN)
 

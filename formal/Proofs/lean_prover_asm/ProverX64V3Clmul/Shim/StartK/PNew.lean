@@ -15,10 +15,10 @@ From `h669` (`.LBB19_133`, before `Program::new`): the compiled program built in
 (`480(%rsp)`), `Program::new` called on it, its program copied into the slot and returned, or its
 failure (`BAD_PROGRAM`) after the witness's drop. `tailWalk` proves `TailWalk` for a call
 that meets `SHyp`. `Program::new` stops only at a failed allocation (`AllocStop`), which `Final` admits
-(`AllocStop.atAllocFailure`).
+(`allocAbort_of_stop`).
 
 The premises of `tailWalk`: `SHyp` (the entry), `start`'s code placed, and the callees' contracts
-(`StartCallees`), of which it reads `programNew`, `witnessVecDrop` and those of `tailWalk_of`.
+(`StartCalleesCore`), of which it reads `programNew`, `witnessVecDrop` and those of `tailWalk_of`.
 -/
 
 namespace ProverX64V3Clmul.Shim.StartK
@@ -43,11 +43,9 @@ set_option Elab.async false
 
 /-! ## The stop of `Program::new` -/
 
-/-- **A failed allocation's stop is the end statement's allocation failure**: both labels of `AllocStop` are entries
-of `allocFailureEntries`. -/
-theorem AllocStop.atAllocFailure [Kraken.Labels] {st : MachineState} (h : AllocStop st) : AtAllocFailure st :=
-  h.elim (fun h ↦ ⟨_, by simp [allocFailureEntries, handleAllocErrorLabel], h⟩)
-    fun h ↦ ⟨_, by simp [allocFailureEntries, rawVecHandleErrorLabel], h.1⟩
+/-- **A failed allocation's stop is `AllocAbort`**: `handle_alloc_error`, or `raw_vec::handle_error` with RDI not `0`, so with no capacity overflow. -/
+theorem allocAbort_of_stop [Kraken.Labels] {st : MachineState} (h : AllocStop st) : ProverX64V3Clmul.Runtime.AllocAbort st :=
+  h.elim .of_alloc fun h ↦ .of_raw h.1 h.2
 
 /-! ## The walks past the checks -/
 
@@ -260,8 +258,8 @@ variable [Host] {c : SC}
 
 /-- **693**: `Program::new` called on the compiled program at `480(%rsp)`; its return at 694
 (or a stop). -/
-theorem hPN_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64}
-    (C : StartCallees c.rt c.S c.H c.SM tb)
+theorem hPN_final (h : SHyp c) (hp : Placed code c.k)
+    (C : StartCalleesCore c.rt c.S c.H)
     (h694e : Ends c h694 (P694 c)) : Ends c hPN (P669 c) := by
   have hTE := h.tail
   have hD := hTE.1
@@ -464,8 +462,8 @@ theorem hPN_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64}
       obtain ⟨k, hk, he⟩ := ProverX64V3Clmul.Shim.inRange_exists (hn1.2.1.2.2 b' hbl'.1).2.1 hx
       exact live_apart hn1.2.1 hbw.1 hbl'.1 hne hj hk he
   have hspec := fun m hm ↦ (C.programNew σ cbs prog hs cbl m hm).mono fun _ hq ↦
-    hq.imp_right AllocStop.atAllocFailure
-  refine (At2.callS (Stp := AtAllocFailure) hA hm hpc
+    hq.imp_right allocAbort_of_stop
+  refine (At2.callS (Stp := ProverX64V3Clmul.Runtime.AllocAbort) hA hm hpc
     (Pc := ProgramNew.ProgramNewPre c.rt c.S σ cbs prog hs cbl)
     (Qc := ProgramNew.ProgramNewPostTab c.rt c.S σ cbs prog cbl)
     hspec hpre (B := h694) rfl (σ := []) (res := [])
@@ -693,8 +691,8 @@ variable [Host] {c : SC}
 
 /-- **694**: the slot's niche word, then the witness's drop and `BAD_PROGRAM`; else the program
 copied into `res` and the return, the run's end. -/
-theorem h694_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64}
-    (C : StartCallees c.rt c.S c.H c.SM tb) : Ends c h694 (P694 c) := by
+theorem h694_final (h : SHyp c) (hp : Placed code c.k)
+    (C : StartCalleesCore c.rt c.S c.H) : Ends c h694 (P694 c) := by
   intro g s hA
   obtain ⟨o, prog, byPc, w, hlead, hwv, hpi, hcase⟩ := hA.p
   have hrs : h694.rs.take 6 = baseRs := rfl
@@ -868,7 +866,7 @@ variable [Host] {c : SC}
 
 /-- **Phase H**: from `tail` to the run's end. What `Program::new`'s precondition reads of the entry is
 `SHyp.tail`. -/
-theorem tailWalk (h : SHyp c) (hp : Placed code c.k) (C : StartCallees c.rt c.S c.H c.SM c.tb) :
+theorem tailWalk (h : SHyp c) (hp : Placed code c.k) (C : StartCalleesCore c.rt c.S c.H) :
     TailWalk c :=
   tailWalk_of h hp C h.tail.1 (h669_final h hp (hPN_final h hp C (h694_final h hp C)))
 

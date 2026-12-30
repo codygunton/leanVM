@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.ExecOnce.SeedOwnProve
 public import ProverX64V3Clmul.Execute.SegRun.Top.OnceCallees
 public import ProverX64V3Clmul.Execute.SegRun.Top.SegCuts
+public import ProverX64V3Clmul.Shim.StartK.OrStop
 import ProverAsm.Contract.Prove.SegSerial
 import ProverX64V3Clmul.Execute.ExecOnce.ExecPlacedOf
 import ProverX64V3Clmul.Execute.ExecOnce.OnceClosed
@@ -41,7 +42,7 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Serial (LoopBy ShortBy CallLib LaunchLi
 open ProverX64V3Clmul.Execute.WalkMem (fixedKit rowsHeld)
 open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Shim (cpuProveLabel WitnessIn)
-open ProverX64V3Clmul.Shim.StartK (StartSpecK startWrites)
+open ProverX64V3Clmul.Shim.StartK (StartSpecAlloc startWrites)
 
 @[expose] public section
 
@@ -89,7 +90,7 @@ In these three, `first`: none of the three states (`PastSeed`) came before `st` 
 
 - `inside`: this run reached such a call at `m`, and none of the three states above (`PastSeed`) between `m` and `st`: a failed allocation (RDI not `0`), or a stop inside a setup, with
   no pool at Prove's entry;
-- `final`: Prove returned; `startup`: a failed allocation or a capacity overflow. In both, this run met no call of `execute_once` (`AtOwnOnce`). -/
+- `final`: Prove returned with an error of the input or no value; `startup`: a failed allocation (RDI not `0`). In both, this run met no call of `execute_once` (`AtOwnOnce`). -/
 inductive SegCutEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : Input) (st : MachineState) : Prop
   | cuts {program : ProverAsm.Model.Shim.Program} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData} {bl : List HeapBlock} {m : MachineData} {c : SegRun.Top.Ctx}
@@ -109,9 +110,9 @@ inductive SegCutEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace B
       (call : OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl seg m)
       (early : RunsBy Host.exe (PastSeed b tb off S k ks ke x program σ0 seg m) ⟨m, Kraken.label! executeOnceLabel⟩ st)
       (stop : AllocAbort st ∨ PoolUninit b.m0.dmem ∧ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st)
-  | final (end_ : FinalK C₀ b tb x st) (returned : ¬ ProverAsm.Statement.AtAllocFailure st)
+  | final (end_ : ReturnK C₀ b tb x st)
       (early : RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) Hm x) ⟨b.m0, Host.addrOf b.k⟩ st)
-  | startup (stop : ProverAsm.Statement.AtAllocFailure st)
+  | startup (stop : AllocAbort st)
       (early : RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) Hm x) ⟨b.m0, Host.addrOf b.k⟩ st)
 
 end
@@ -257,7 +258,7 @@ theorem prove_to_segcuts
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The contract of `start`.
-    (hstart : StartSpecK shimRepr b.rt b.S (InRegions (startWrites tb)) tb)
+    (hstart : StartSpecAlloc shimRepr b.rt b.S (InRegions (startWrites tb)) tb)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     Eventually (step1 Host.exe) (SegCutEnd C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ := by
@@ -268,17 +269,16 @@ theorem prove_to_segcuts
   have e3 : segRunFrame = 5136 := rfl
   have e4 : drainFrame = 128 := rfl
   have hlib0 := contracts_up B.contracts.1 (Nat.le_refl _)
-  have run := prove_to_own (C₀ := C₀) hl hm hp hcd L hlk hxo B I hMx hρ hstart
+  have run := prove_to_own (C₀ := C₀) hl hm hp hcd L hlk hxo B I hMx hρ (Sp := AllocAbort) fun m _ hm ↦ (hstart _ _ _ _ _ m hm).mono fun _ h ↦ h.imp_right fun h ↦ h.resolve_right id
   obtain rfl := I.cellEq
   have hlock : (envLockLabel, 12) ∈ proveImageAll.statics := by decide +kernel
   have hnw : NoWrap (addrOf envLockLabel) 12 := (I.image.imageLink L.path).link.noWrap _ (List.mem_append_right _ (List.mem_map.2 ⟨_, hlock, rfl⟩))
   have henv : EnvLookupSite b.rt (S + segRunFrame) off := .of_getenv hvar hget hge hlib0.1 (by omega) hnw
   refine (eventually_runsBy (R := AtOwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x) (fun _ h ↦ .inl h) run).bind fun st ⟨h, hr⟩ ↦ ?_
-  rcases h with ⟨hpc, program, bl0, σ0, m0, bl, seg, A⟩ | h
-  swap
-  · by_cases ha : ProverAsm.Statement.AtAllocFailure st
-    · exact .done _ (.startup ha hr)
-    · exact .done _ (.final h ha hr)
+  rcases h with ⟨hpc, program, bl0, σ0, m0, bl, seg, A⟩ | h | h
+  rotate_left
+  · exact .done _ (.final h hr)
+  · exact .done _ (.startup h hr)
   obtain ⟨m, pc⟩ := st
   have hk : Kraken.label! executeOnceLabel = Host.addrOf k := hpl.label (j := 0) rfl
   obtain rfl : pc = Kraken.label! executeOnceLabel := hpc

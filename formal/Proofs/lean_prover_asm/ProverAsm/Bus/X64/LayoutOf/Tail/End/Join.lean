@@ -9,6 +9,7 @@ public import ProverAsm.Bus.X64.LayoutOf.Tail.SegJ
 public import ProverAsm.Bus.X64.LayoutOf.Tail.SegC3
 public import ProverAsm.Bus.X64.LayoutOf.Tail.SegE6
 public import ProverAsm.Bus.X64.LayoutOf.Body.SegBEnd
+public import ProverAsm.Contract.Prove.LayoutStops
 import ProverAsm.Heavy
 
 /-!
@@ -159,12 +160,12 @@ theorem layoutOf_run (hp : Placed code k) (hS : Sc + 912 ≤ S) (hst : ∀ st, A
   · exact .done _ (.inr h14)
   exact end_run e C.free hrows htau hkap h14
 
-/-- **`layout_of` meets `LayoutOfFormatSpec`**, from the contracts of its callees. -/
-theorem layoutOf_format (hp : Placed code k) (hS : Sc + 912 ≤ S) (C : CalL AtStop rt Sc) :
-    LayoutOfFormatSpec rt S := by
+/-- **`layout_of` meets `LayoutOfFormatTo Stp`**, from the contracts of its callees with the stops `Stp`. -/
+theorem layoutOf_format (hp : Placed code k) (hS : Sc + 912 ≤ S) (hst : ∀ st, AllocStop st → Stp st)
+    (C : CalL Stp rt Sc) : LayoutOfFormatTo Stp rt S := by
   intro σ logBc logMem rows m hpre
   rw [show Kraken.label! layoutOfLabel = Host.addrOf (k + 0) from hp.label (by decide +kernel), Nat.add_zero]
-  exact layoutOf_run hp hS (fun _ ↦ AllocStop.atStop) C hpre
+  exact layoutOf_run hp hS hst C hpre
 
 end
 

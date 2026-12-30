@@ -16,7 +16,7 @@ public import ProverAsm.Runtime.X64.GrowOneCopies
 /-!
 # The contracts of `start`'s callees
 
-`StartCallees`: each contract is a field. The failures' walk takes only the ones that it uses.
+`StartCallees`: each contract is a field; `StartCalleesCore` has all but the one of `RandomState::new`, which only phase D uses. The failures' walk takes only the ones that it uses.
 -/
 
 namespace ProverX64V3Clmul.Shim.StartK
@@ -26,10 +26,8 @@ open ProverX64V3Clmul.Shim.Start
 
 @[expose] public section
 
-/-- **`start`'s callees' contracts**, with `S` bytes of stack, for the hasher `H`, the statics
-memory `SM`, the thread's block of thread-local storage `tb`. -/
-structure StartCallees [Host] (rt : Runtime) (S : Nat) (H : Hasher) (SM : BitVec 64 → Prop)
-    (tb : BitVec 64) : Prop where
+/-- **The contracts of `start`'s callees but `RandomState::new`**, with `S` bytes of stack, for the hasher `H`. -/
+structure StartCalleesCore [Host] (rt : Runtime) (S : Nat) (H : Hasher) : Prop where
   /-- The pin's `finish_grow`, for the names' `Vec<&str>` (`vec_with` inlined). -/
   finishGrow : ProverAsm.Runtime.X64.FinishGrow.FgSpec ProverAsm.Runtime.X64.GrowOneCopies.pinFgSym rt S 16
   /-- `vec_with::<Op>`, also the witness's (an identical copy). -/
@@ -40,7 +38,6 @@ structure StartCallees [Host] (rt : Runtime) (S : Nat) (H : Hasher) (SM : BitVec
   decodeOpAt : ∃ kd, Placed ProverX64V3Clmul.Prove.LeanvmProverPinDecodeOp.code kd ∧
     Kraken.label! "_RNvCs4d0hOShpCcT_17leanvm_prover_pin9decode_op" = Host.addrOf kd
   fromUtf8 : FromUtf8Spec S
-  randomState : RandomStateSpec rt S SM tb
   rehash : HintsRehashSpec H rt S
   insert : HintsInsertSpec H rt S
   decodeHint : DecodeHintSpec rt S
@@ -58,6 +55,12 @@ structure StartCallees [Host] (rt : Runtime) (S : Nat) (H : Hasher) (SM : BitVec
   /-- `Program::new`, with `TABLES`' history at the return. -/
   programNew : ProgramNew.ProgramNewAllocSpec rt S
   free : FreeSpec rt S
+
+/-- **`start`'s callees' contracts**, with `S` bytes of stack, for the hasher `H`, the statics
+memory `SM`, the thread's block of thread-local storage `tb`. -/
+structure StartCallees [Host] (rt : Runtime) (S : Nat) (H : Hasher) (SM : BitVec 64 → Prop)
+    (tb : BitVec 64) : Prop extends StartCalleesCore rt S H where
+  randomState : RandomStateSpec rt S SM tb
 
 end
 

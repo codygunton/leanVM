@@ -46,9 +46,9 @@ structure LF [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x
   status : if st then (g 29).toNat % 2 ^ 32 = (r.W C c x).status else (r.W C c x).status = 0
   bytes : ∀ bs, (r.W C c x).bytes = some bs → bs.length ≤ c.cap ∧ BytesAt d.dmem c.buf bs
 
-/-- **The entry's end with the runtime's state there**, nothing left to give back. -/
+/-- **The entry's return with the runtime's state there**, nothing left to give back. -/
 def Ended [Host] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (st : MachineState) : Prop :=
-  Final C c x st ∧ ∃ σ, RtNow c σ st.data.dmem
+  EntryReturn C c x st ∧ ∃ σ, RtNow c σ st.data.dmem
 
 section
 variable [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : Ctx} {x : Input}
@@ -60,7 +60,7 @@ theorem dropped_final1 (he : EntryBase c x R) (hr : RunOk PR c x r)
     {st : MachineState} {todo : List HeapBlock}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lDropped L1 false) (LF C c x r false todo) g st (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) st := by
-  refine At2.walk hp hA wDropped1 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
+  refine At2.walk hp hA wDropped1 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ (.inl ?_), trivial⟩
   refine exit_final he hr hA rfl rfl rfl (by decide) hm hA.p.df hpc (by heavy_decide) hA.p.len
     hA.p.fpc hA.p.lt ?_ fun bs h ↦ (hA.p.bytes bs h).2
   have hs := hA.p.status

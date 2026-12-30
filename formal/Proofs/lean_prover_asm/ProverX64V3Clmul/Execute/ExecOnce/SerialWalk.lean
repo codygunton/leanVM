@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.ExecOnce.FirstWalk
 public import ProverX64V3Clmul.Execute.ExecOnce.SeedOwnProve
 public import ProverX64V3Clmul.Execute.WalkMem.General
+public import ProverX64V3Clmul.Shim.StartK.OrStop
 import ProverX64V3Clmul.Execute.ExecOnce.ExecPlacedOf
 import ProverX64V3Clmul.Execute.ExecOnce.OnceClosed
 import ProverAsm.Heavy
@@ -40,7 +41,7 @@ open ProverAsm.Statement.TranscriptTier (Region)
 open ProverX64V3Clmul.DispKit (Runs RunsBy SetupStopIn eventually_runsBy)
 open ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Runtime (AllocAbort)
-open ProverX64V3Clmul.Shim.StartK (StartSpecK startWrites)
+open ProverX64V3Clmul.Shim.StartK (StartSpecAlloc startWrites)
 
 @[expose] public section
 
@@ -83,9 +84,9 @@ inductive FirstWalkEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrac
   | walk {program : ProverAsm.Model.Shim.Program} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData} {bl : List HeapBlock} {seg : Bool} {m : MachineData}
       (call : OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl seg m) (runs : Runs Host.exe ⟨m, Kraken.label! executeOnceLabel⟩ st)
       (at_ : AtFirstWalk b.rt S k ks ke x program seg st)
-  | final (end_ : FinalK C₀ b tb x st) (returned : ¬ ProverAsm.Statement.AtAllocFailure st)
+  | final (end_ : ReturnK C₀ b tb x st)
       (early : RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) Hm x) ⟨b.m0, Host.addrOf b.k⟩ st)
-  | startup (stop : ProverAsm.Statement.AtAllocFailure st)
+  | startup (stop : AllocAbort st)
       (early : RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) Hm x) ⟨b.m0, Host.addrOf b.k⟩ st)
   | inside {program : ProverAsm.Model.Shim.Program} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData} {bl : List HeapBlock} {seg : Bool} {m : MachineData} {P : PoolSt}
       (call : OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl seg m)
@@ -168,7 +169,7 @@ theorem prove_to_walk
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x)
     (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The contract of `start`.
-    (hstart : StartSpecK shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+    (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     Eventually (step1 Host.exe) (FirstWalkEnd C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ := by
@@ -180,7 +181,7 @@ theorem prove_to_walk
   have le : Kraken.label! ExecuteMem.entryLabel = Host.addrOf ke := hke.label (j := 0) ExecuteMem.entry_at
   refine (prove_to_seed_own (C₀ := C₀) hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex).bind fun st h ↦ ?_
   cases h with
-  | final a1 a2 a3 => exact .done _ (.final a1 a2 a3)
+  | final a1 a2 => exact .done _ (.final a1 a2)
   | startup a1 a2 => exact .done _ (.startup a1 a2)
   | inside a1 a2 a3 a4 => exact .done _ (.inside a1 a2 a3 a4)
   | seed h =>

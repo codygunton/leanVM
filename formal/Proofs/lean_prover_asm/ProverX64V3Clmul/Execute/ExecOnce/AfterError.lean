@@ -8,6 +8,7 @@ public import ProverX64V3Clmul.Runtime.SetupStopIn
 public import ProverAsm.Contract.Prove.CallerPlaces
 public import ProverAsm.Contract.Prove.ProveToOod
 public import ProverAsm.Contract.Prove.PublishCaller
+public import ProverX64V3Clmul.Shim.StartK.OrStop
 import all ProverAsm.Contract.Prove.FirstCall
 import ProverX64V3Clmul.Execute.ExecOnce.ExecPlacedOf
 import ProverX64V3Clmul.Shim.Drop.Prog.Spec
@@ -33,14 +34,14 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
 open ProverAsm.Contract.Layout (TablesBuilt)
 open ProverAsm.Contract.Prove.PlacedCode (ListPlaced)
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverAsm.Model.End (EntryTypes)
 open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Model.Orch (Callees)
 open ProverAsm.Statement.Build.X64 (gPowBlocks)
 open ProverX64V3Clmul.Hints (GPowHdr DlogTableAt TableMem)
 open ProverX64V3Clmul.DispKit (Runs RunsBy eventually_runsBy)
-open ProverX64V3Clmul.Shim.StartK (StartSpecK keysCell startWrites)
+open ProverX64V3Clmul.Shim.StartK (StartSpecAlloc keysCell startWrites)
 
 @[expose] public section
 
@@ -79,9 +80,10 @@ structure CallerInput [Host] (b : ProverX64V3Clmul.Shim.Ctx) (x : ProverAsm.Stat
   live : StackOffLive b.σ₀ (b.base - BitVec.ofNat 64 b.S) (b.S + ProverX64V3Clmul.Shim.frameSize + 8)
 
 /-- **`cpu::prove`'s entry in Prove's call**, for any rate: the state `st` is that entry on a program that `start` made, with what the call has there (`AtProve`), the executor's image
-(`ExecLoaded`) and `TABLES` built, and `PublishStart` if the rate is one of the four. It does not say that the rate is good. -/
+(`ExecLoaded`) and `TABLES` built, and `PublishStart` if the rate is one of the four. Prove checks only that the rate is a `u32` and the buffer is there (`ArgsOk`), so its run gets here also with
+another rate, such as `9`: `cpu::prove` refuses that one. -/
 def CallsCpuProve [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (st : MachineState) : Prop :=
-  st.pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧ ∃ σ program bl, AtProve b tb cell off Hm x σ program bl st.data ∧
+  st.pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧ ArgsOk b x ∧ ∃ σ program bl, AtProve b tb cell off Hm x σ program bl st.data ∧
     ExecLoaded (fun p ↦ callMine b.S st.data p ∨ HeldMem σ (Hm st.data.dmem) p) σ st.data tb off ∧ TablesBuilt st.data.dmem ∧
     (1 ≤ x.rho ∧ x.rho ≤ 4 → PublishStart b.rt tb off b.S x program bl x.rho σ (Hm st.data.dmem) st.data)
 
@@ -104,7 +106,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
 
 /-- With a good rate, it is the entry from which the published run goes on (`AtCpuProve`). -/
 theorem CallsCpuProve.published {Hm : DataMem → BitVec 64 → Prop} {st : MachineState} (h : CallsCpuProve b tb cell off Hm x st) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) : AtCpuProve b tb cell off Hm x st :=
-  let ⟨h0, σ, program, bl, h1, h2, h3, h4⟩ := h
+  let ⟨h0, _, σ, program, bl, h1, h2, h3, h4⟩ := h
   ⟨h0, σ, program, bl, h1, h4 hρ, h2, h3⟩
 
 /-- **`ProveInput` from the caller's part and the runtime's state.** -/
@@ -301,11 +303,10 @@ theorem _root_.ProverAsm.Contract.Prove.ReturnKept.state {t' : Option GPowHdr} (
 end
 
 /-- **A call after an error return.** `I` to `hMx`: the first call is legal (it can be a later one itself). `st` is a state that its run reaches, without `cpu::prove`'s call before it
-(`RunsBy`). It is one of three:
+(`RunsBy`), which says nothing where the arguments fail `ArgsOk`. It is one of three:
 
 - `cpu::prove`'s call, with its facts (`CallsCpuProve`);
-- `AtAllocFailure`: an allocation failure of Prove's own code or of `start`. The state is one of the entries where a failed allocation or a capacity overflow ends the run; the end does not say
-  which of the two it is;
+- `AllocAbort`: a failed allocation of `start`, no capacity overflow. Prove's own code allocates nothing before `cpu::prove`'s call;
 - the return, with an error of the input. The runtime is at `σ` (`RtAt`), owns only what it owned at the call or what was unmapped there, and the process is in `KeptState`.
   Each block that was live at the call is live, and one that holds a byte of the call's own objects has no kept byte, so the caller may free it (`CallerKeeps.free`). Each other live block,
   such as a buffer of `TABLES` that this call built, was the runtime's or unmapped at the call: it is off the caller's stack and its other memory.
@@ -315,9 +316,9 @@ end
 theorem prove_after_error [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R M : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw So : Nat} {t : Option GPowHdr} {Block : Type}
     {C₀ : Callees (EntryTypes RunTrace Block)} (hl : ListPlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (B : ProveLibrary b.rt b.S Sw So tb cell off)
     (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (I : LegalCall b x R tb cell off M t) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
-    (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hlk : ExecLink) (hstart : StartSpecK shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb) :
+    (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hlk : ExecLink) (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb) :
     Eventually (step1 Host.exe) (fun st ↦ RunsBy Host.exe (CallsCpuProve b tb cell off (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st ∧
-      (CallsCpuProve b tb cell off (callMem tb M t) x st ∨ AtAllocFailure st ∨ (st.pc = retOf b.m0 ∧ FinalK C₀ b tb x st ∧
+      (CallsCpuProve b tb cell off (callMem tb M t) x st ∨ AllocAbort st ∨ (ReturnK C₀ b tb x st ∧
       ∃ σ t', RtAt b.rt σ st.data.dmem ∧ (∀ q, σ.own q → b.σ₀.own q ∨ (b.m0.dmem.get? q).isNone) ∧ KeptState σ tb off (withTables M st.data.dmem) t' st.data ∧
         (∀ c ∈ b.σ₀.live, c ∈ σ.live ∧ ((∃ q, InRange c.1 c.2 q ∧ CallByte (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0 q) →
           ∀ q, InRange c.1 c.2 q → ¬ KeptByte σ tb (withTables M st.data.dmem) t' q ∧ ¬ InRegions execOnly.readOnly q)) ∧
@@ -338,15 +339,16 @@ theorem prove_after_error [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.
   obtain ⟨kh, hkh⟩ := isa_placed hl 19 rfl
   obtain ⟨-, -, c3⟩ := execCode_of_listPlaced hl
   obtain rfl := I.cellEq
-  refine (prove_to_return (C := C₀) I.hyp (ObjectsAt.extra hxo) I.image I.hole I.ready I.safe I.mapped rfl I.inputHole I.apart hp hstart hpath I.keys I.inputMapped I.live
+  refine (prove_to_return (C := C₀) I.hyp (ObjectsAt.extra hxo) I.image I.hole I.ready I.safe I.mapped rfl I.inputHole I.apart hp
+    (fun m _ hm ↦ (hstart _ _ _ _ _ m hm).mono fun _ h ↦ h.imp_right fun h ↦ h.resolve_right id) hpath I.keys I.inputMapped I.live
     hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1 fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh B.df hf (by omega)).mono fun st h ↦
       h.imp ?_ (Or.imp_right ?_)
-  · rintro ⟨hpc, σ, program, bl, a1, a2, a3, a4, a5, a6, a7, a8⟩
-    exact ⟨hpc, σ, program, bl, ⟨a1, a2, a3, callerPlaces_of I.hyp.toEntryBase a6 a5⟩, ExecLoaded.at_call_of hxo I.ready.table hMx a8 a3 hlk c3, a4.2,
+  · rintro ⟨hpc, hok, σ, program, bl, a1, a2, a3, a4, a5, a6, a7, a8⟩
+    exact ⟨hpc, hok, σ, program, bl, ⟨a1, a2, a3, callerPlaces_of I.hyp.toEntryBase a6 a5⟩, ExecLoaded.at_call_of hxo I.ready.table hMx a8 a3 hlk c3, a4.2,
       fun hρ ↦ publish_start a2 a3 a7 hρ hpath⟩
-  rintro ⟨h1, h2, σ, t', hk⟩
+  rintro ⟨h1, σ, t', hk⟩
   have hK := hk.state I hxo hMx
-  refine ⟨h1, h2, σ, t', ⟨hk.inv, hk.live, hk.got⟩, hk.fresh, hK, fun c hc ↦ ⟨hk.blocks c hc, fun hq q hx ↦ ⟨hK.off_block hk.live (hk.blocks c hc) (hk.callers c hc hq) q hx,
+  refine ⟨h1, σ, t', ⟨hk.inv, hk.live, hk.got⟩, hk.fresh, hK, fun c hc ↦ ⟨hk.blocks c hc, fun hq q hx ↦ ⟨hK.off_block hk.live (hk.blocks c hc) (hk.callers c hc hq) q hx,
     hK.objects.2 q (.inr (.inr ⟨c, hk.blocks c hc, hx⟩))⟩⟩, hk.new, fun b' x' R' hrt k hp' C hobj ↦ ?_⟩
   obtain ⟨t'', hK', hs⟩ := hK.keep hk.live hk.got k
   exact ⟨t'', I.later hK' hp' (C.toProve (hrt ▸ k.rt) k.hole) fun q hq hx ↦ (hobj q hq).1 (hs q hx), hK'.execOnlyAt hxo fun q hq ↦ (hobj q (hq.imp_left And.left)).2, hK'.mem_off⟩

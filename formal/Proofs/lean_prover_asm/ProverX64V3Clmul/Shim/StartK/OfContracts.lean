@@ -20,6 +20,7 @@ import ProverAsm.Heavy
 
 - `programNew_of_contracts`: `Program::new`'s contract with `TABLES`' history (`ProgramNewAllocSpec`), from the placed
   code (`StartPlaced`), `RuntimeContracts rt S0 Sw tb cell off`, `DfKept` and `TABLES` not at address `0`.
+- `startCalleesCore_of_contracts`: every field of `StartCalleesCore` from the same premises.
 - `startCallees_of_contracts`: every field of `StartCallees` from the same premises and `RandomStateSpec`.
 
 The callees' stack `S` is at least `S0 + 10608`. `Program::new` sets this bound: its frame's `544` bytes, then the frames
@@ -74,12 +75,12 @@ theorem programNew_of_contracts (hp : StartPlaced) (hdk : DfKept) (h : RuntimeCo
     hpn hpg hpc hpu hpf hpd hpm hps hpq hpa hpI hpC hpF hpr hpG hpD hph hpp hdk h (by omega) (by omega)
     (by omega) (by omega) (by omega) (by omega)).alloc hT0
 
-/-- **`start`'s callees meet their contracts**, for the hasher `sipU32`: from their code and the runtime's contracts at
-`S0`; the contract of `RandomState::new`'s keys is a premise. -/
-theorem startCallees_of_contracts {SM : BitVec 64 → Prop} (hp : StartPlaced) (hdk : DfKept)
+/-- **`start`'s callees but `RandomState::new` meet their contracts**, for the hasher `sipU32`: from their code and the runtime's
+contracts at `S0`. -/
+theorem startCalleesCore_of_contracts (hp : StartPlaced) (hdk : DfKept)
     (h : RuntimeContracts rt S0 Sw tb cell off)
-    (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) (hS : S0 + 10608 ≤ S)
-    (hrk : RandomStateSpec rt S SM tb) : StartCallees rt S ProverAsm.Model.SipHash.sipU32 SM tb := by
+    (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) (hS : S0 + 10608 ≤ S) :
+    StartCalleesCore rt S ProverAsm.Model.SipHash.sipU32 := by
   have hpn := programNew_of_contracts hp hdk h hT0 hS
   obtain ⟨⟨-, -, hcpy, -, hset, -, hmal, -, hre, -, hfree, -⟩, -⟩ := h
   obtain ⟨_, hfg3⟩ := hp.finishGrow
@@ -114,7 +115,6 @@ theorem startCallees_of_contracts {SM : BitVec 64 → Prop} (hp : StartPlaced) (
       vecF192 := Callees.VecWith.f192Vec_spec hvf (hfg 24) (by omega)
       decodeOpAt := ⟨kd, hdo, hdo.label (j := 0) rfl⟩
       fromUtf8 := FromUtf8.fromUtf8_spec hu8
-      randomState := hrk
       rehash := HintsRehash.hintsRehash_spec hrh hmal hset (by omega)
       insert := Insert.hintsInsert_spec hin (by show 88 ≤ S; omega)
       decodeHint := decode_hint_libc hb7 hso hfg3 hvu hdh hmal hre hfree hcpy (by omega)
@@ -131,6 +131,14 @@ theorem startCallees_of_contracts {SM : BitVec 64 → Prop} (hp : StartPlaced) (
       hintsDrop := Drop.Hints.hintsDrop_spec hhd hdk hfree (by show S0 ≤ S - (88 + 8); omega)
       programNew := hpn
       free := hfree.up (by omega) }
+
+/-- **`start`'s callees meet their contracts**: `startCalleesCore_of_contracts`, with the contract of `RandomState::new`'s keys, a
+premise. -/
+theorem startCallees_of_contracts {SM : BitVec 64 → Prop} (hp : StartPlaced) (hdk : DfKept)
+    (h : RuntimeContracts rt S0 Sw tb cell off)
+    (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) (hS : S0 + 10608 ≤ S)
+    (hrk : RandomStateSpec rt S SM tb) : StartCallees rt S ProverAsm.Model.SipHash.sipU32 SM tb :=
+  { startCalleesCore_of_contracts hp hdk h hT0 hS with randomState := hrk }
 
 end
 

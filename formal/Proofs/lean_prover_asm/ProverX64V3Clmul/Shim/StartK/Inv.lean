@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Shim.StartK.Cuts
 public import ProverX64V3Clmul.Shim.StartK.Contract
 public import ProverX64V3Clmul.Shim.Inv
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Shim.ProgramNew.Post
 public import ProverX64V3Clmul.Shim.Start.Callees
 public import ProverX64V3Clmul.Shim.ProgramNew.Contract
@@ -24,7 +25,7 @@ public import ProverAsm.Model.End.Repr
 - the boundary cuts' facts: `PGroup` (phase F's start), `PTail` (phase H's start), `PErrMap` and
   `PErrWit` (the failures), each with an oracle prefix `o` and what `start` leads to on it
   (`Leads`);
-- `Final`: the run's end `StartSpecK` asks: `start`'s return with `StartPostK`, or an allocation failure;
+- `Final`: the run's end: `start`'s return with `StartPostK`, or a failed allocation (`AllocAbort`), which is no capacity overflow;
 - `EntryWalk`, `FGWalk`, `TailWalk`, `ErrWalk`: what each group of phases proves.
 
 A walk between boundary cuts is stated in continuation form: from `At2 … A (PA c) g s`, given
@@ -320,11 +321,11 @@ def PRet (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 end
 
-/-- **The run's end** `StartSpecK` asks of a call of `start` with `S + fsz` bytes of stack: the
-return with `StartPostK`, or an allocation failure. -/
+/-- **The run's end** of a call of `start` with `S + fsz` bytes of stack: the return with `StartPostK`, as `StartSpecK` asks, or a failed allocation (`AllocAbort`). Only `Program::new` can stop:
+each other allocation of `start` gives a status back when it fails. -/
 def Final [Host] (c : SC) (st : MachineState) : Prop :=
   (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-      StartPostK shimRepr c.rt (c.S + fsz) c.SM c.tb c.σ₀ c.x c.m0 st.data) ∨ AtAllocFailure st
+      StartPostK shimRepr c.rt (c.S + fsz) c.SM c.tb c.σ₀ c.x c.m0 st.data) ∨ ProverX64V3Clmul.Runtime.AllocAbort st
 
 /-- **At a cut of `start`'s walk**, `At2` with its frame, outer memory and no heap part. -/
 abbrev AtS [Host] (c : SC) (A : Cut2) (P : (Nat → BitVec 64) → MachineData → Prop)

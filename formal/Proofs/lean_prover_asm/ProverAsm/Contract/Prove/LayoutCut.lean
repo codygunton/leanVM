@@ -1,20 +1,19 @@
 module
 
-public import ProverAsm.Contract.Prove.LayoutFormat
+public import ProverAsm.Contract.Prove.LayoutStops
 public import ProverAsm.Contract.Prove.HoldStages
 public import ProverAsm.Contract.Prove.ImageHere
 public import ProverX64V3Clmul.Shim.ProveExec.Link
 public import ProverX64V3Clmul.Shim.ProveExec.Seg
-public import ProverX64V3Clmul.Runtime.SetupStopIn
 import ProverAsm.Heavy
 
 /-!
 # `prove_execution` from directive 69 to 118: the call of `layout_of`
 
 `layout_cut` is the stretch from the state at 69 (`At69`) through `layout_of` to 118, or to 112 when the stack is too
-large. A set `H` of bytes stays held. Its one contract premise is `LayoutOfFormatSpec`. A stop of the stretch is inside
-the call of `layout_of` that this run makes (`LayoutStopIn`): the stretch's one other stop, a panic before the call, is
-for a length that is no power of two (`PowLens`). There are two uses:
+large. A set `H` of bytes stays held. Its one contract premise is `LayoutOfRun`. A stop of the stretch is inside the
+call of `layout_of` that this run makes, for a `LayoutCause` (`LayoutStopIn`): the stretch's one other stop, a panic
+before the call, is for a length that is no power of two (`PowLens`). There are two uses:
 
 - the warm route: `front_cut` in `Assembly.lean` takes the warm set as `H` and makes `At118At` from the end;
 - a call that knows only the loaded image: `layout_cut_image` takes the image's fixed bytes as `H`, and its end does not
@@ -29,20 +28,22 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Layout ProverAsm.Contra
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverX64V3Clmul.Shim.ProveExec (hF At69 HeadPre RunMem)
 open ProverAsm.Layout.X64.Frag (PowLens LayoutCalled)
-open ProverX64V3Clmul.DispKit (StopsIn callOrStop_tied eventually_tied)
+open ProverX64V3Clmul.DispKit (StopsIn eventually_tied)
 
 @[expose] public section
 
 /-- **A stop inside the call of `layout_of`** that the run from directive 69 makes, for the state `d` there, with `S`
 bytes of stack for the callee. From `d` the run reaches `layout_of`'s entry, by the call in this stretch
 (`LayoutCalled`), with the callee's precondition for the counts at `d`; from there it reaches the stop `st`, and the
-call has not returned with its postcondition. -/
+call has not returned with its postcondition. The cause (`LayoutCause`): an allocation failed, or the stop is inside a
+call of `tables` that the run reaches from directive 69. It is not stated that this same call of `layout_of` makes that
+call of `tables`. -/
 def LayoutStopIn [Host] (rt : Runtime) (S k : Nat) (d : MachineData) (st : MachineState) : Prop :=
   ∃ σ, StopsIn (Kraken.label! layoutOfLabel)
     (fun m ↦ LayoutOfFormatPre rt S σ (proveLayoutOfLoc.progLen d).log2 (proveLayoutOfLoc.memLen d).log2
       (proveLayoutOfLoc.rows d) m ∧ LayoutCalled k d m)
     (LayoutOfPost rt S σ (proveLayoutOfLoc.progLen d).log2 (proveLayoutOfLoc.memLen d).log2 (proveLayoutOfLoc.rows d))
-    ⟨d, Host.addrOf (k + 69)⟩ st
+    ⟨d, Host.addrOf (k + 69)⟩ st ∧ LayoutCause rt S ⟨d, Host.addrOf (k + 69)⟩ st
 
 /-- **The bytes of the caller in the stretch**, at `prove_execution`'s entry `mx`: the result's first 16 bytes, the
 length of the program, and the execution's bytes from 24 to 248. -/
@@ -119,7 +120,7 @@ theorem layoutOf_held {H : HoldSet} {Stp : MachineState → Prop} {logBc logMem 
 - `hH`, `hI`, `hF`, `hobj`: `H` is held at the entry, it has the image's bytes that `layout_of` reads, and no byte of
   `cutObjs`. -/
 theorem layout_cut {H : HoldSet} {a : RunMem} {B : BitVec 64 → Nat}
-    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hSl : Sl ≤ S) (hlo : LayoutOfFormatSpec rt Sl)
+    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hSl : Sl ≤ S) (hlo : LayoutOfRun rt Sl)
     (hw : PowLens d)
     (hh : HeadPre rt S σ a B mx) (hA : At69 mx d) (hpre : LayoutOfFragPre rt (S + 8) σ proveLayoutOfLoc d)
     (hH : HeldAt H (S + hF.P + 8) σ mx) (hI : HoldsImage layoutImage H) (hE : HoldsImage formatImage H)
@@ -137,7 +138,8 @@ theorem layout_cut {H : HoldSet} {a : RunMem} {B : BitVec 64 → Nat}
   refine (eventually_tied (G := LayoutStopIn rt Sl k d) ((layoutOfFrag_held hp (by omega)
     (Stp := fun st ↦ LayoutStopIn rt Sl k d st ∨ ¬ ProverX64V3Clmul.DispKit.Runs Host.exe ⟨d, Host.addrOf (k + 69)⟩ st)
     (fun m' hm ↦ layoutOf_held hI hE hm.1 fun r hr ↦
-      callOrStop_tied (fun m hm ↦ hlo r _ _ _ m hm.1) (fun _ hs ↦ ⟨r, hs⟩) m' ⟨hr, hm.2⟩)
+      callOrStop_cause (fun _ ↦ LayoutCause.atStop) (fun m hm ↦ hlo _ r _ _ _ m hm.1) (fun _ hs hc ↦ ⟨r, hs, hc⟩) m'
+        ⟨hr, hm.2⟩)
     (fun h ↦ absurd hw h) hpre (heldAt_69 hh hH hA)
     (fun i hi ↦ hstk (inRange_offset hi)) fun r hr i hi hf ↦ ?_).mono fun _ hs ↦ or_assoc.mpr hs)).mono
     fun _ hs ↦ or_assoc.mp hs
@@ -160,7 +162,7 @@ theorem layout_cut {H : HoldSet} {a : RunMem} {B : BitVec 64 → Nat}
 /-- **The same stretch for a call that knows only the loaded image** (`ImageHere`): the image's fixed bytes are the held
 set, so no premise and no end speaks of one. `J` is any image that lists the objects `layout_of` reads. -/
 theorem layout_cut_image {J : Image} {a : RunMem} {B : BitVec 64 → Nat} {tb : BitVec 64} {off : Nat}
-    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hSl : Sl ≤ S) (hlo : LayoutOfFormatSpec rt Sl)
+    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hSl : Sl ≤ S) (hlo : LayoutOfRun rt Sl)
     (hw : PowLens d)
     (hh : HeadPre rt S σ a B mx) (hA : At69 mx d) (hpre : LayoutOfFragPre rt (S + 8) σ proveLayoutOfLoc d)
     (hl : layoutImage.Sub J) (hf : formatImage.Sub J) (hI : ImageHere J (S + hF.P + 8) σ tb off mx)

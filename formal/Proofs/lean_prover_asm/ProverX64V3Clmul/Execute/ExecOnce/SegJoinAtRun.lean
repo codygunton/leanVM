@@ -42,7 +42,7 @@ open ProverX64V3Clmul.Execute.SegRun.Top (AtRet WarmJoin ColdJoin joins_of_launc
 open ProverX64V3Clmul.Execute.SegRun.Top.Prep (JoinStop)
 open ProverX64V3Clmul.Execute.SegRun.Top.Serial (LoopBy)
 open ProverX64V3Clmul.Runtime (AllocAbort)
-open ProverX64V3Clmul.Shim.StartK (StartSpecK startWrites)
+open ProverX64V3Clmul.Shim.StartK (StartSpecAlloc startWrites)
 
 @[expose] public section
 
@@ -93,9 +93,9 @@ inductive SegJoinEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace 
       {m : MachineData} (call : OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl seg m)
       (early : RunsBy Host.exe (PastSeed b tb off S k ks ke x program σ0 seg m) ⟨m, Kraken.label! executeOnceLabel⟩ st)
       (stop : AllocAbort st ∨ PoolUninit b.m0.dmem ∧ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st)
-  | final (end_ : FinalK C₀ b tb x st) (returned : ¬ ProverAsm.Statement.AtAllocFailure st)
+  | final (end_ : ReturnK C₀ b tb x st)
       (early : RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) Hm x) ⟨b.m0, Host.addrOf b.k⟩ st)
-  | startup (stop : ProverAsm.Statement.AtAllocFailure st)
+  | startup (stop : AllocAbort st)
       (early : RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) Hm x) ⟨b.m0, Host.addrOf b.k⟩ st)
 
 end
@@ -131,7 +131,7 @@ theorem prove_to_segjoin
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The contract of `start`.
-    (hstart : StartSpecK shimRepr b.rt b.S (InRegions (startWrites tb)) tb)
+    (hstart : StartSpecAlloc shimRepr b.rt b.S (InRegions (startWrites tb)) tb)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     Eventually (step1 Host.exe) (SegJoinEnd C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ := by
@@ -152,7 +152,7 @@ theorem prove_to_segjoin
   | none A C hr first h => exact .none A C hr first h
   | serial A first h => exact .serial A first h
   | inside A early h => exact .inside A early h
-  | final h ha early => exact .final h ha early
+  | final h early => exact .final h early
   | startup h early => exact .startup h early
 
 end

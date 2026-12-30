@@ -206,9 +206,9 @@ theorem started_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : Machine
         rw [wordOf_four]
         unfold fieldOf Ctx.res
         rw [addr_add]
-      refine .done _ (exit_with he hA rfl rfl rfl (by decide) hm hdf hpc (by heavy_decide)
+      refine .done _ (.inl (exit_with he hA rfl rfl rfl (by decide) hm hdf hpc (by heavy_decide)
         (L := 0) (F := 0) hg66 hg67 (by decide) fun hout _ ↦ entryPost_err henc hmf
-          ⟨hI, hH, hAr, hNB, hNL, hS, hE, hV⟩ hs ?_ hout)
+          ⟨hI, hH, hAr, hNB, hNL, hS, hE, hV⟩ hs ?_ hout))
       show (s1.data.regs.get64 .rax).toNat % 2 ^ 32 = st
       rw [hm.regs .rax (.load 0 56 4) (by heavy_decide), h4]
       show (BitVec.ofNat 64 (fieldOf s.data.dmem c.res 1 % 2 ^ 32)).toNat % 2 ^ 32 = st

@@ -3,6 +3,7 @@ module
 public import ProverAsm.Contract.Prove.Handoff.FromEntry
 public import ProverAsm.Contract.Prove.Handoff.Retained
 public import ProverAsm.Contract.Prove.Handoff.RunsProgAt
+public import ProverAsm.Contract.Prove.PublishToExecution
 import ProverAsm.Contract.Prove.Handoff.RetainedAll
 import ProverAsm.Contract.Prove.ReadyVocab
 import ProverAsm.Contract.Prove.ReadyNames
@@ -23,6 +24,8 @@ import ProverAsm.Heavy
 - **`SharedEntry.ready118`**: `ReadyFrom` at 118. The memory is that of the entry's shared state, without the statics;
 - `BuildFrom`, **`SharedEntry.build118`**: at 118 the bytes that the run from `cpu::prove`'s entry may not change are as there, `TABLE` is as `bounded_dlog` leaves it, off the ready
   state's memory, and none of its blocks is one that the build or the trace's drop frees;
+- `RetainedWith`, **`prove_execution_retained_blocks`**: the same with blocks that `prove_execution`'s entry has as at `cpu::prove`'s, such as the caller's own: they are so at 118, off the ready
+  state's memory, and the build and the trace's drop do not hand them back;
 - **`prove_execution_retained`**: `prove_execution_packets` with `RetainedCuts` for that memory. It has no condition on the state at 118.
 -/
 
@@ -69,6 +72,11 @@ structure BuildFrom [Kraken.Labels] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0
   tableOff : ∀ p, ProverX64V3Clmul.Hints.TableMem t p → (m.dmem.get? p).isSome ∧ ¬ σ.own p ∧ GotApart p 1
   apart : ∀ p, ProverX64V3Clmul.Hints.TableMem t p → ¬ M p ∧ ¬ StatByte tb p
   blocks : ∀ h, t = some h → ∀ b ∈ h.blocks ProverAsm.Model.Hints.babyTable, b ∉ buildFreed a m
+
+/-- **The blocks `Bs` at the build's start `m`**, for the ready state's memory `M`: each is live, the build and the trace's drop do not hand it back, and it has no byte of `M` and the bytes of
+`m0`. -/
+def BlocksFrom [Kraken.Labels] (Bs : HeapBlock → Prop) (m0 : MachineData) (σ : RtState) (M : BitVec 64 → Prop) (a : BuildArgs) (m : MachineData) : Prop :=
+  ∀ c, Bs c → c ∈ σ.live ∧ c ∉ buildFreed a m ∧ ∀ q, InRange c.1 c.2 q → ¬ M q ∧ m.dmem.get? q = m0.dmem.get? q
 
 end
 
@@ -186,7 +194,7 @@ theorem SharedEntry.table118
     (h : SharedEntry (runRepr Block) rt tb (tb + addrOf workerIdDtpoffLabel) off σs ms Z σ0 m0 (S + hF.P + 8) σ H x program bl e ks ebl kbl ρ mx)
     (himg : CallImage proveImageAll σ0 tb off n unit R buf cap m0) (hZ : ∀ q, Z q → ¬ InRegions proveImageAll.fixed q)
     (h1 : At118At cold rt HS me (S + 8) σ T pool wp cell tb sc mx d σ1 m1) (I : WideImage S' σ1 tb off m1) :
-    ∃ M t, ReadyFrom Z σ0 m0 σ1 tb off M m1 ∧ ProverX64V3Clmul.Hints.DlogTableAt σ1 m1.dmem t ∧
+    ∃ M t, ReadyFrom Z σ0 m0 σ1 tb off M m1 ∧ (∀ q, M q → H q) ∧ ProverX64V3Clmul.Hints.DlogTableAt σ1 m1.dmem t ∧
       (∀ p, ProverX64V3Clmul.Hints.TableMem t p → (m1.dmem.get? p).isSome ∧ ¬ σ1.own p ∧ GotApart p 1) ∧
       ∀ p, ProverX64V3Clmul.Hints.TableMem t p → H p ∧ ¬ M p ∧ ¬ StatByte tb p := by
   have hsh : (readyVocab tb (tb + addrOf workerIdDtpoffLabel) off σs ms).Sh.At σ mx.dmem H := h.2.1.1
@@ -199,7 +207,7 @@ theorem SharedEntry.table118
   obtain ⟨t', ht, he, ho⟩ := table_of_quiet hv.table hv.tableOff
     (h1.quiet_mem h.1 fun q hq ↦ ⟨(hv.tableOff q hq).1, (hv.tableOff q hq).2.1, (h.2.1.2 q (.inl (hT hq))).1⟩)
   refine ⟨_, t', ⟨hr.offStatics I.link I.loader.scratch (fun r hr q hx ↦ ((I.image r hr).2 q hx).2) (hr.workersOff fun q hM hx ↦ hv.apart q (.inl hM) (.inl hx)), fun q hM ↦
-    ⟨hq.own q (.inl hM.1), (hv.off q (.inl hM.1)).2.2, fun ⟨r, hr, hx⟩ ↦ ?_⟩, fun q hM ↦ hsrc q hM.1, h.heap118 h1⟩, ht, ho, fun q hq ↦
+    ⟨hq.own q (.inl hM.1), (hv.off q (.inl hM.1)).2.2, fun ⟨r, hr, hx⟩ ↦ ?_⟩, fun q hM ↦ hsrc q hM.1, h.heap118 h1⟩, fun q hM ↦ hin (.inl hM.1), ht, ho, fun q hq ↦
     have hq := (he q).1 hq
     ⟨hT hq, fun hM ↦ hv.apart q (.inl hM.1) hq, fun hs ↦ hv.apart q (.inr hs) hq⟩⟩
   rcases List.mem_append.mp hr with hr | hr
@@ -215,17 +223,19 @@ theorem SharedEntry.ready118
   let ⟨M, _, hM, _⟩ := h.table118 himg hZ h1 I
   ⟨M, hM⟩
 
-/-- **The ready state at 118 with `BuildFrom`** in `cpu::prove`'s run. `hf`: the build and the trace's drop free blocks of the run and of the lanes only. -/
-theorem SharedEntry.build118 {a : BuildArgs}
+/-- **The ready state at 118 with `BuildFrom`** in `cpu::prove`'s run. `hf`: the build and the trace's drop free blocks of the run and of the lanes only.
+`hk`: the blocks `Bs` at `prove_execution`'s entry. -/
+theorem SharedEntry.build118 {a : BuildArgs} {Bs : HeapBlock → Prop}
     (h : SharedEntry (runRepr Block) rt tb (tb + addrOf workerIdDtpoffLabel) off σs ms Z σ0 m0 (S + hF.P + 8) σ H x program bl e ks ebl kbl ρ mx)
     (himg : CallImage proveImageAll σ0 tb off n unit R buf cap m0) (hZ : ∀ q, Z q → ¬ InRegions proveImageAll.fixed q)
-    (h1 : At118At cold rt HS me (S + 8) σ T pool wp cell tb sc mx d σ1 m1) (I : WideImage S' σ1 tb off m1) (hf : ∀ b ∈ buildFreed a m1, b ∈ ebl ++ kbl) :
-    ∃ M t, ReadyFrom Z σ0 m0 σ1 tb off M m1 ∧ BuildFrom Z σ0 m0 (S + 8) σ1 tb M t a m1 := by
-  obtain ⟨M, t, hM, ht, ho, ha⟩ := h.table118 himg hZ h1 I
+    (h1 : At118At cold rt HS me (S + 8) σ T pool wp cell tb sc mx d σ1 m1) (I : WideImage S' σ1 tb off m1) (hf : ∀ b ∈ buildFreed a m1, b ∈ ebl ++ kbl)
+    (hk : BlocksAt Bs m0 (S + hF.P + 8) σ H (ebl ++ kbl) mx) :
+    ∃ M t, ReadyFrom Z σ0 m0 σ1 tb off M m1 ∧ BuildFrom Z σ0 m0 (S + 8) σ1 tb M t a m1 ∧ BlocksFrom Bs m0 σ1 M a m1 := by
+  obtain ⟨M, t, hM, hMH, ht, ho, ha⟩ := h.table118 himg hZ h1 I
   have hla : LiveApart σ1 m1.dmem := by
     obtain ⟨_, ⟨-, hr, -⟩, -⟩ := id h1.layout
     exact hr.2.1
-  refine ⟨M, t, hM, fun q hq ↦ (h.away118 h1 hq).1, fun q hq ↦ h.2.2.2.1.2 q (.inl ?_), ht, hla, ho, fun p hp ↦ (ha p hp).2, fun g hg b hb hx ↦ ?_⟩
+  refine ⟨M, t, hM, ⟨fun q hq ↦ (h.away118 h1 hq).1, fun q hq ↦ h.2.2.2.1.2 q (.inl ?_), ht, hla, ho, fun p hp ↦ (ha p hp).2, fun g hg b hb hx ↦ ?_⟩, fun c hc ↦ ?_⟩
   · obtain ⟨_, ⟨e, -⟩, -⟩ := id h1.layout
     have e1 : rspOf m1 - BitVec.ofNat 64 (S + 8) = rspOf mx - BitVec.ofNat 64 (S + hF.P + 8) := by
       rw [e, h1.head.rsp, show S + hF.P + 8 = hF.P + (S + 8) by omega, BitVec.ofNat_add hF.P]
@@ -239,6 +249,13 @@ theorem SharedEntry.build118 {a : BuildArgs}
     have hl : b ∈ σ1.live := (hT.2.2.1 b hb).1
     have h0 := inRange_self (a := b.1) (hla.2.2 b hl).2.2.2.2.1
     exact h.2.2.1 b (by rw [List.append_assoc]; exact List.mem_append_right _ (hf b hx)) ⟨_, (ha _ (.inr ⟨g, rfl, b, hb, h0⟩)).1, h0⟩
+  · obtain ⟨k1, k2, k3, k4⟩ := hk c hc
+    have hla0 : LiveApart σ mx.dmem := h.1.1.1.2.2.1
+    have Q := h1.quiet_mem (X := InRange c.1 c.2) h.1 fun q hq ↦ by
+      obtain ⟨i, hi, rfl⟩ := range_offset hq
+      exact ⟨(hla0.2.2 c k1).1 i hi, hla0.1 c k1 i hi, (k4 _ hq).1⟩
+    have h0 := inRange_self (a := c.1) (hla0.2.2 c k1).2.2.2.2.1
+    exact ⟨Q.keep c k1 ⟨_, h0, h0⟩, fun hx ↦ k3 (hf c hx), fun q hq ↦ ⟨fun hx ↦ k2 ⟨q, hMH q hx, hq⟩, (Q.same q hq).trans (k4 q hq).2⟩⟩
 
 end
 
@@ -269,6 +286,13 @@ def RetainedFrom [Host] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineDa
   (PacketCuts rt S k σ tb tlsOff x pi hold a m cut ∧ Runs Host.exe ⟨m, Host.addrOf (k + 118)⟩ cut) ∧ BuildRest S σ tb tlsOff a m ∧
     ∃ M t, ReadyFrom Z σ0 m0 σ tb tlsOff M m ∧ BuildFrom Z σ0 m0 S σ tb M t a m ∧ RetainedCuts rt S k σ M tb tlsOff x pi hold a m cut
 
+/-- **`RetainedFrom` with the blocks `Bs`** at the build's start (`BlocksFrom`), for the same memory `M`. -/
+def RetainedWith [Host] (Bs : HeapBlock → Prop) (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (rt : Runtime) (S k : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat)
+    (x : ProverAsm.Statement.Input) (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) (cut : MachineState) : Prop :=
+  (PacketCuts rt S k σ tb tlsOff x pi hold a m cut ∧ Runs Host.exe ⟨m, Host.addrOf (k + 118)⟩ cut) ∧ BuildRest S σ tb tlsOff a m ∧
+    ∃ M t, ReadyFrom Z σ0 m0 σ tb tlsOff M m ∧ BuildFrom Z σ0 m0 S σ tb M t a m ∧ BlocksFrom Bs m0 σ M a m ∧
+      RetainedCuts rt S k σ M tb tlsOff x pi hold a m cut
+
 end
 
 public section
@@ -281,19 +305,18 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
 theorem reached {N : MachineState → Prop} {s : MachineState} (h : Eventually (step1 Host.exe) N s) :
     Eventually (step1 Host.exe) (fun st ↦ N st ∧ Runs Host.exe s st) s := eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) h
 
-/-- **`prove_execution` in a call of Prove, from its entry to the cuts of the build, with the memory that the process keeps** (`RetainedFrom`), or to `FrontErr`, or to a stop. The
-premises are those of `prove_execution_packets`, with the memory `img` and the steps `steps` of the run given (`RunsProgAt`). The memory's bytes come from `cpu::prove`'s entry `m` with the runtime at `σ`. -/
-theorem prove_execution_retained (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+/-- **`prove_execution_retained`, with the blocks `Bs`** that `prove_execution`'s entry has as at `cpu::prove`'s (`RetainedWith`). -/
+theorem prove_execution_retained_blocks {Bs : HeapBlock → Prop} (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
-    (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
+    (h : AtExecutionWith Bs C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
     (hb : TablesBuilt st.data.dmem) :
     ∃ (σ1 : RtState) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks) (ebl kbl : List HeapBlock)
       (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
       C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
       Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
-        (RetainedFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd · tb off x (reg st.data .r8) · · ·)) st := by
-  obtain ⟨hpc, σ1, H, e, ks, ebl, kbl, hran, he, hc⟩ := h
+        (RetainedWith Bs (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd · tb off x (reg st.data .r8) · · ·)) st := by
+  obtain ⟨hpc, σ1, H, e, ks, ebl, kbl, hran, he, hc, hkb⟩ := h
   obtain ⟨mx, pc⟩ := st
   obtain rfl : pc = Host.addrOf cd := hpc.trans (K.main.label (j := 0) rfl)
   have h1 := B.build
@@ -310,7 +333,7 @@ theorem prove_execution_retained (K : RunCode cd) (L : BuildRunLink) (E : Layout
   obtain ⟨hL, hM, hC, hstk⟩ := he.caller A.pre hc (by omega) (by omega) A.places hz
   have ht := he.topology hc.known
   have he' := he
-  rw [hS] at he' hL hstk
+  rw [hS] at he' hL hstk hkb
   have hlib := contracts_up B.contracts.1 (Nat.le_refl _)
   have hcell : cell = tb + addrOf workerIdDtpoffLabel := B.contracts.1.2.1
   subst hcell
@@ -320,25 +343,50 @@ theorem prove_execution_retained (K : RunCode cd) (L : BuildRunLink) (E : Layout
   obtain ⟨cold, T, pool, wp, sc, -, hrun'⟩ := from_entry (C := C) (Q := fun σ' hold a m1 st ↦ BuildRest (execStack b + 8) σ' tb off a m1 ∧
       (PacketCuts b.rt (execStack b + 8) cd σ' tb off x (reg mx .r8) hold a m1 st ∧ Runs Host.exe ⟨m1, Host.addrOf (cd + 118)⟩ st) ∧
       (∀ q ∈ buildFreed a m1, q ∈ ebl ++ kbl) ∧
-      ((∃ M t, ReadyFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m σ' tb off M m1 ∧ BuildFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m (execStack b + 8) σ' tb M t a m1) →
-        ∃ M t, ReadyFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m σ' tb off M m1 ∧ BuildFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m (execStack b + 8) σ' tb M t a m1 ∧
+      ((∃ M t, ReadyFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m σ' tb off M m1 ∧
+          BuildFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m (execStack b + 8) σ' tb M t a m1 ∧ BlocksFrom Bs m σ' M a m1) →
+        ∃ M t, ReadyFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m σ' tb off M m1 ∧
+            BuildFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m (execStack b + 8) σ' tb M t a m1 ∧ BlocksFrom Bs m σ' M a m1 ∧
           RetainedCuts b.rt (execStack b + 8) cd σ' M tb off x (reg mx .r8) hold a m1 st))
     K he' A.shared.image A.shared.writes A.shared.hole ht hb L.build L.path B.df (by omega)
     hlib.2.2.2.2.2.2.2.2.1 (LayoutCall.of_run K (LayoutLib.of_contracts B.contracts.1 (Nat.le_add_right _ 176)) E (by omega) (by omega) (by omega) (by omega))
     hstk hL hM hC hrun hspan (A.made.stacked hv) rfl fun σ' hold a m1 F R hpow hfr ↦ by
-      by_cases hg : ∃ M t, ReadyFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m σ' tb off M m1 ∧ BuildFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m (execStack b + 8) σ' tb M t a m1
-      · obtain ⟨M, t, hM, hB'⟩ := id hg
-        exact (reached (packets_retained_all K F hB hpow R hM.ready hM.safe)).mono fun _ hx ↦ ⟨R, ⟨hx.1.packets, hx.2⟩, hfr, fun _ ↦ ⟨M, t, hM, hB', hx.1⟩⟩
+      by_cases hg : ∃ M t, ReadyFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m σ' tb off M m1 ∧
+          BuildFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m (execStack b + 8) σ' tb M t a m1 ∧ BlocksFrom Bs m σ' M a m1
+      · obtain ⟨M, t, hM, hB', hBl⟩ := id hg
+        exact (reached (packets_retained_all K F hB hpow R hM.ready hM.safe)).mono fun _ hx ↦ ⟨R, ⟨hx.1.packets, hx.2⟩, hfr, fun _ ↦ ⟨M, t, hM, hB', hBl, hx.1⟩⟩
       · exact (reached (packets_run K F hB hpow R)).mono fun _ hx ↦ ⟨R, hx, hfr, fun h ↦ absurd h hg⟩
   refine ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, hrun'.mono fun st hx ↦ ?_⟩
   cases hx with
   | build d m1 σ' a runs at_ entry cut =>
-    exact .build d m1 σ' a runs at_ entry ⟨cut.2.1, cut.1, cut.2.2.2 (he'.build118 A.shared.image A.shared.writes at_ cut.1.image cut.2.2.1)⟩
+    exact .build d m1 σ' a runs at_ entry ⟨cut.2.1, cut.1, cut.2.2.2 (he'.build118 A.shared.image A.shared.writes at_ cut.1.image cut.2.2.1 hkb)⟩
+  | front err => exact .front err
+  | layout d runs h69 stop => exact .layout d runs h69 stop
+
+/-- **`prove_execution` in a call of Prove, from its entry to the cuts of the build, with the memory that the process keeps** (`RetainedFrom`), or to `FrontErr`, or to a stop. The
+premises are those of `prove_execution_packets`, with the memory `img` and the steps `steps` of the run given (`RunsProgAt`). The memory's bytes come from `cpu::prove`'s entry `m` with the runtime at `σ`. -/
+theorem prove_execution_retained (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+    (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
+    (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
+    (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
+    (hb : TablesBuilt st.data.dmem) :
+    ∃ (σ1 : RtState) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks) (ebl kbl : List HeapBlock)
+      (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
+      C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
+      Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
+        (RetainedFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd · tb off x (reg st.data .r8) · · ·)) st := by
+  obtain ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, hrun⟩ := prove_execution_retained_blocks K L E B hv hX A h.none hb
+  refine ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, hrun.mono fun st hx ↦ ?_⟩
+  cases hx with
+  | build d m1 σ' a runs at_ entry cut =>
+    obtain ⟨h1, h2, M, t, h3, h4, -, h5⟩ := cut
+    exact .build d m1 σ' a runs at_ entry ⟨h1, h2, M, t, h3, h4, h5⟩
   | front err => exact .front err
   | layout d runs h69 stop => exact .layout d runs h69 stop
 
 end
 
+#guard_axioms prove_execution_retained_blocks
 #guard_axioms prove_execution_retained
 
 end ProverAsm.Contract.Prove.Handoff

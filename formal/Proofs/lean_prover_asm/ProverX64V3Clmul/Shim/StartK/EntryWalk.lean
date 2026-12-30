@@ -40,13 +40,14 @@ theorem phaseA (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
     stepA30 h hp hA fun g s hA ↦ stepA34 h hp hA k
 
 /-- **Phases A and B**: from the entry to phase C's start `c56`; the names' allocation refused,
-the run's end. -/
+the run's end, of which `Q` holds. -/
 theorem toC56 (h : SHyp c) (hp : Placed code c.k)
     (hfg : ProverAsm.Runtime.X64.FinishGrow.FgSpec ProverAsm.Runtime.X64.GrowOneCopies.pinFgSym c.rt c.S 16)
     (hu8 : FromUtf8Spec c.S) (hS : 88 ≤ c.S)
-    (kC : ∀ g s, AtS c c56 (PC56 c) g s → Eventually (step1 Host.exe) (Final c) s) :
-    Eventually (step1 Host.exe) (Final c) ⟨c.m0, Host.addrOf c.k⟩ :=
-  phaseA h hp (phaseB h hp hfg hu8 hS kC (retS_final h hp))
+    {Q : MachineState → Prop} (hF : ∀ st, Final c st → Q st)
+    (kC : ∀ g s, AtS c c56 (PC56 c) g s → Eventually (step1 Host.exe) Q s) :
+    Eventually (step1 Host.exe) Q ⟨c.m0, Host.addrOf c.k⟩ :=
+  phaseA h hp (phaseB h hp hfg hu8 hS kC fun g s hA ↦ (retS_final h hp g s hA).mono hF)
 
 end
 

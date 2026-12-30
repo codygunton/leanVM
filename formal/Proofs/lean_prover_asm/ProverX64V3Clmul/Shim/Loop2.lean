@@ -159,7 +159,7 @@ theorem entry2 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hdrop : ProgramDropSpec PR c.rt c.S) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lEntry L2 true) (PEntry C c x r true) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s :=
-  (entry2_ended he hr hp hfree hdrop hA).mono fun _ h ↦ h.1
+  (entry2_ended he hr hp hfree hdrop hA).mono fun _ h ↦ .inl h.1
 
 end
 
