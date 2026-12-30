@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.ExecOnce.SegJoinAtRun
 public import ProverX64V3Clmul.Execute.ExecOnce.ProveFirst
 public import ProverX64V3Clmul.Execute.ExecOnce.SerialWalk
 public import ProverX64V3Clmul.Execute.SegRun.Top.DispatchOnPath
+public import ProverX64V3Clmul.Execute.SegRun.Top.LimitStops
 public import ProverAsm.Contract.Prove.Handoff.ExecutionOnPath
 public import ProverAsm.Contract.Prove.StartedToCall
 public import ProverX64V3Clmul.Shim.StartK.OrStop
@@ -92,25 +93,25 @@ abbrev SeedOn [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k k
     (seg : Bool) (m : MachineData) (L D : List MachineState) : Prop :=
   SeedOnOf AtStop AtStop b tb off S k ks ke x program σ0 seg m L D
 
-/-- **The stops of `execute_once`** in the run from Prove's entry (`once_tied`). -/
-def RunOnceStopOf [Host] (W Et Ep : MachineState → Prop) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
-  AllocAbort st ∨ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopOf W (publishVocab tb off σ0 m0 m0.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st
+/-- **The stops of `execute_once`** in the run from Prove's entry (`once_tied`). `md`: how much is said of one in `segments::run`. -/
+def RunOnceStopOf [Host] (md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode) (W Et Ep : MachineState → Prop) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
+  AllocAbort st ∨ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ md.Stops (SegStopOf W (publishVocab tb off σ0 m0 m0.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩) st
 
 /-- **`RunOnceStopOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
 abbrev RunOnceStop [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
-  RunOnceStopOf AtStop AtStop AtStop b tb off S σ0 m0 st
+  RunOnceStopOf .any AtStop AtStop AtStop b tb off S σ0 m0 st
 
 /-- **From the call of `execute_once` at `m`, the last of `D`, on the path `L`**: its return `r`, with its postcondition for the program's serial run `y`, `es`: with segments that run or
 `None`, without them that run. Or one of its stops. -/
-def ReturnOnOf [Host] (W Et Ep : MachineState → Prop) (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S : Nat) (Hm : DataMem → BitVec 64 → Prop) (program : ProverAsm.Model.Shim.Program)
+def ReturnOnOf [Host] (md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode) (W Et Ep : MachineState → Prop) (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S : Nat) (Hm : DataMem → BitVec 64 → Prop) (program : ProverAsm.Model.Shim.Program)
     (y : WalkState GPow) (es : List Emit) (σ0 : RtState) (m0 : MachineData) (seg : Bool) (m : MachineData) (L D : List MachineState) : Prop :=
-  ∃ r, D ++ [r] <+ L ∧ (RunOnceStopOf W Et Ep b tb off S σ0 m0 r ∨ (r.pc = retOf m ∧ rspOf r.data = rspOf m + 8#64 ∧
+  ∃ r, D ++ [r] <+ L ∧ (RunOnceStopOf md W Et Ep b tb off S σ0 m0 r ∨ (r.pc = retOf m ∧ rspOf r.data = rspOf m + 8#64 ∧
     ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) b.rt (S + segRunFrame + frameSize) σ0 (Hm m0.dmem) program seg m r.data))
 
 /-- **`ReturnOnOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
 abbrev ReturnOn [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S : Nat) (Hm : DataMem → BitVec 64 → Prop) (program : ProverAsm.Model.Shim.Program)
     (y : WalkState GPow) (es : List Emit) (σ0 : RtState) (m0 : MachineData) (seg : Bool) (m : MachineData) (L D : List MachineState) : Prop :=
-  ReturnOnOf AtStop AtStop AtStop Block b tb off S Hm program y es σ0 m0 seg m L D
+  ReturnOnOf .any AtStop AtStop AtStop Block b tb off S Hm program y es σ0 m0 seg m L D
 
 /-- **From `cpu::prove`'s call at `m0`, the last of `D`, on the path `L`**: a call of `execute_once` at `m`, with what holds there (`OwnOnce`), and from it `SeedOn` and `ReturnOn`. The run
 surely reaches it. -/
@@ -118,7 +119,7 @@ def FirstOnceOnOf [Host] (W Et Ep : MachineState → Prop) (Block : Type) (b : P
     (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState) (m0 : MachineData) (L D : List MachineState) : Prop :=
   ∃ (m : MachineData) (bl : List HeapBlock) (seg : Bool), D ++ [⟨m, Kraken.label! executeOnceLabel⟩] <+ L ∧ OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl seg m ∧
     SeedOnOf Et Ep b tb off S k ks ke x program σ0 seg m L (D ++ [⟨m, Kraken.label! executeOnceLabel⟩]) ∧
-    ReturnOnOf W Et Ep Block b tb off S Hm program y es σ0 m0 seg m L (D ++ [⟨m, Kraken.label! executeOnceLabel⟩])
+    ReturnOnOf .any W Et Ep Block b tb off S Hm program y es σ0 m0 seg m L (D ++ [⟨m, Kraken.label! executeOnceLabel⟩])
 
 /-- **`FirstOnceOnOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
 abbrev FirstOnceOn [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
@@ -131,7 +132,7 @@ def PublishedOnOf [Host] (W Et Ep : MachineState → Prop) (Block : Type) (b : P
     {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState)
     (m0 : MachineData) (L D : List MachineState) : Prop :=
   ∃ q, D ++ [q] <+ L ∧
-    ((RunOnceStopOf W Et Ep b tb off S σ0 m0 q ∧ InOnceOf W (publishVocab tb off σ0 m0 m0.dmem) (shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) b.rt
+    ((RunOnceStopOf .any W Et Ep b tb off S σ0 m0 q ∧ InOnceOf W (publishVocab tb off σ0 m0 m0.dmem) (shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) b.rt
         (S + segRunFrame + frameSize) x (fun p ↦ callMine b.S m0 p ∨ HeldMem σ0 (Hm m0.dmem) p) σ0 m0 ⟨b.m0, Host.addrOf b.k⟩ q) ∨
       ∃ (mx : MachineData) (P : Nat) (C : Callees (EntryTypes RunTrace Block)), q = ⟨mx, Host.addrOf cd⟩ ∧ y.1.pages ≤ P ∧
         (∀ p w i, C.executeWith p w i = (.ok (withPages (serialExec program y es) P), ⟨y.2.2.toList⟩)) ∧
@@ -350,7 +351,7 @@ theorem prove_onPath_ends {W Et Ep : MachineState → Prop} (hW : ∀ st, AtStop
     obtain ⟨m, pc⟩ := st'
     obtain rfl : pc = _ := h0
     have A : OwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x program bl0 σ0 m0 bl seg m := ⟨a1, a3', hr0, hs, hld, a4.2, p1, p2, r2⟩
-    refine ((seed_onPath_ends hN hl hm hpl hks hke L B hge h1 h2 h3 I hv hser A).and (P' := fun L ↦ ReturnOnOf W Et Ep Block b tb off S (callMem tb M t) program y es σ0 m0 seg m L
+    refine ((seed_onPath_ends hN hl hm hpl hks hke L B hge h1 h2 h3 I hv hser A).and (P' := fun L ↦ ReturnOnOf .any W Et Ep Block b tb off S (callMem tb M t) program y es σ0 m0 seg m L
       ([] ++ [⟨b.m0, Host.addrOf b.k⟩] ++ [r] ++ [⟨m0, Kraken.label! cpuProveLabel⟩] ++ [⟨m, Kraken.label! executeOnceLabel⟩])) ?_).mono fun _ hL ⟨j1, j2⟩ ↦ ⟨m, bl, seg, hL, A, j1, j2⟩
     refine .next (once σ0 (callMem tb M t m0.dmem) program bl seg m { p1 with prog := ProverAsm.Model.End.programAt_only.2 ⟨p1.prog, rfl⟩, inputs := p1.inputs }) fun e he k0 k1 ↦ .pure fun _ hL ↦ ⟨e, hL, ?_⟩
     rcases he with he | he
@@ -359,7 +360,7 @@ theorem prove_onPath_ends {W Et Ep : MachineState → Prop} (hW : ∀ st, AtStop
   -- `prove_execution`'s entry
   have published : Can ⟨b.m0, Host.addrOf b.k⟩ ([] ++ [⟨b.m0, Host.addrOf b.k⟩] ++ [r]) ⟨m0, Kraken.label! cpuProveLabel⟩ (fun L ↦ PublishedOnOf W Et Ep Block b tb (tb + addrOf workerIdDtpoffLabel) off cd S
       (callMem tb M t) x Rp program y es bl0 σ0 m0 L ([⟨b.m0, Host.addrOf b.k⟩] ++ [r] ++ [⟨m0, Kraken.label! cpuProveLabel⟩])) := by
-    refine .next (publish_to_execution_blocks hcp hcw hs a3' a4.2 (once_inside_of (G := RunOnceStopOf W Et Ep b tb off S σ0 m0) (fun st h ↦ h.elim
+    refine .next (publish_to_execution_blocks hcp hcw hs a3' a4.2 (once_inside_of (G := RunOnceStopOf .any W Et Ep b tb off S σ0 m0) (fun st h ↦ h.elim
       (fun h ↦ hW st (ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h.1)) fun h ↦ h.elim (·.ends.elim (hEt st) (hEp st)) fun h ↦ hW st (joinStop_ok.1 _ h.1)) once) hlib.1 (by omega) (by omega)) fun e he k0 k1 ↦ ?_
     rcases he with ⟨C, P, hP, hC, e1, e2⟩ | he
     swap

@@ -143,8 +143,8 @@ theorem CommitReady.commitPre (h : CommitReady Block b H tb off cd Hm x Rp progr
 
 /-- **A path of `prove_run` with no stop and no return with an error of the input comes to the commitment's precondition** at 2658, for some stack `msg`. That it is the one that the model builds is in
 `CommitReady.commitPre`, not here. -/
-theorem RunOut.commitPre {W Et Ep : MachineState → Prop} {C₀ : Callees (EntryTypes RunTrace Block)} {M : BitVec 64 → Prop} {t : Option Hints.GPowHdr} {L : List MachineState}
-    (h : RunOut W Et Ep C₀ b tb off cd S k ks ke M t x Rp L) (hn : ∀ q ∈ L, ¬ RunStop Et Ep (ProverX64V3Clmul.DispKit.Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q)
+theorem RunOut.commitPre {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et Ep : MachineState → Prop} {C₀ : Callees (EntryTypes RunTrace Block)} {M : BitVec 64 → Prop} {t : Option Hints.GPowHdr} {L : List MachineState}
+    (h : RunOut md W Et Ep C₀ b tb off cd S k ks ke M t x Rp L) (hn : ∀ q ∈ L, ¬ RunStop md Et Ep (ProverX64V3Clmul.DispKit.Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q)
     (hr : ∀ q ∈ L, q.pc ≠ retOf b.m0) (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8)) :
     ∃ f ∈ L, f.pc = Host.addrOf (cd + 2658) ∧ ∃ σ T pool wp sc msg, CommitPre b.rt (execStack b + 8) σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc startLoc msg f.data := by
   cases h with

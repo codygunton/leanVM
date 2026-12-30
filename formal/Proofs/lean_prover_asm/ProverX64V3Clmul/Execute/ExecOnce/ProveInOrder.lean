@@ -58,19 +58,19 @@ open ProverX64V3Clmul.Shim.StartK (StartSpecAlloc startWrites)
 @[expose] public section
 
 /-- **The stops on the way**, as the path meets them: a failed allocation, a capacity overflow or `resume_unwind` of a claim (`JoinStop`), or a stop inside a setup of the run from Prove's entry. `ReturnOn` has the tight
-form of a stop of the same call (`SegStopIn`). -/
-def WayStopOf [Host] (Et Ep : MachineState → Prop) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (st : MachineState) : Prop :=
-  JoinStop st ∨ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st
+form of a stop of the same call (`SegStopIn`). `md`: how much is said of a stop of a claim. -/
+def WayStopOf [Host] (md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode) (Et Ep : MachineState → Prop) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (st : MachineState) : Prop :=
+  md.Stops JoinStop st ∨ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st
 
 /-- **`WayStopOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
 abbrev WayStop [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (st : MachineState) : Prop :=
-  WayStopOf AtStop AtStop b tb off st
+  WayStopOf .any AtStop AtStop b tb off st
 
 /-- **From a state in the call of `execute_once` at `m`, the last of `D`, on the path `L`**: this call's return `r`, with its postcondition; *after it* `prove_execution`'s entry (`PublishedOn`). -/
 def BackOnOf [Host] (W Et Ep : MachineState → Prop) (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
     {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState)
     (m0 m : MachineData) (L D : List MachineState) : Prop :=
-  ∃ r, D ++ [r] <+ L ∧ (WayStopOf Et Ep b tb off r ∨ (r.pc = retOf m ∧ rspOf r.data = rspOf m + 8#64 ∧
+  ∃ r, D ++ [r] <+ L ∧ (WayStopOf .any Et Ep b tb off r ∨ (r.pc = retOf m ∧ rspOf r.data = rspOf m + 8#64 ∧
       ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) b.rt (S + segRunFrame + frameSize) σ0 (Hm m0.dmem) program true m r.data) ∧
     PublishedOnOf W Et Ep Block b tb (tb + addrOf workerIdDtpoffLabel) off cd S Hm x Rp program y es bl0 σ0 m0 L (D ++ [r]))
 
@@ -86,11 +86,11 @@ def WayOnOf [Host] (W Et Ep : MachineState → Prop) (Block : Type) (b : ProverX
     {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState)
     (m0 : MachineData) (L D : List MachineState) : Prop :=
   ∃ (m : MachineData) (bl : List HeapBlock), D ++ [⟨m, Kraken.label! executeOnceLabel⟩] <+ L ∧ OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl true m ∧
-    SeedOnOf Et Ep b tb off S k ks ke x program σ0 true m L (D ++ [⟨m, Kraken.label! executeOnceLabel⟩]) ∧ ReturnOnOf W Et Ep Block b tb off S Hm program y es σ0 m0 true m L (D ++ [⟨m, Kraken.label! executeOnceLabel⟩]) ∧
-    ∃ q, D ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [q] <+ L ∧ (WayStopOf Et Ep b tb off q ∨ ∃ c, RunCall b.rt tb off S ks x program m c ∧ q = ⟨c.m0, Host.addrOf c.k⟩ ∧
-      ∃ u, D ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [q] ++ [u] <+ L ∧ (WayStopOf Et Ep b tb off u ∨
+    SeedOnOf Et Ep b tb off S k ks ke x program σ0 true m L (D ++ [⟨m, Kraken.label! executeOnceLabel⟩]) ∧ ReturnOnOf .any W Et Ep Block b tb off S Hm program y es σ0 m0 true m L (D ++ [⟨m, Kraken.label! executeOnceLabel⟩]) ∧
+    ∃ q, D ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [q] <+ L ∧ (WayStopOf .any Et Ep b tb off q ∨ ∃ c, RunCall b.rt tb off S ks x program m c ∧ q = ⟨c.m0, Host.addrOf c.k⟩ ∧
+      ∃ u, D ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [q] ++ [u] <+ L ∧ (WayStopOf .any Et Ep b tb off u ∨
         (AtRet c u ∧ BackOnOf W Et Ep Block b tb off cd S Hm x Rp program y es bl0 σ0 m0 m L (D ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [q] ++ [u])) ∨
-        ∃ s t yp p n, LoopBy s ∧ AtLaunch c s t yp p n u ∧ ∃ j, D ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [q] ++ [u] ++ [j] <+ L ∧ (WayStopOf Et Ep b tb off j ∨
+        ∃ s t yp p n, LoopBy s ∧ AtLaunch c s t yp p n u ∧ ∃ j, D ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [q] ++ [u] ++ [j] <+ L ∧ (WayStopOf .any Et Ep b tb off j ∨
           ∃ c', GoesOn c off c' ∧ JoinedCut c' s t yp p n j ∧ BackOnOf W Et Ep Block b tb off cd S Hm x Rp program y es bl0 σ0 m0 m L (D ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [q] ++ [u] ++ [j]))))
 
 /-- **`WayOnOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
@@ -184,10 +184,10 @@ theorem prove_inOrder_ends {W Et Ep : MachineState → Prop} (hW : ∀ st, AtSto
   have hr0 := r0.trans r1
   have once := once_ends hW hEt hEp (Block := Block) hpl hks hkm c1 c2 c3 hs hld a1 hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩ hN
   -- the stops of `execute_once`'s way, in the run from Prove's entry
-  let G (st : MachineState) : Prop := WayStopOf Et Ep b tb off st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st
-  have gone : ∀ {st : MachineState}, G st → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st → WayStopOf Et Ep b tb off st := fun h hr ↦ h.resolve_right fun hn ↦ hn hr
+  let G (st : MachineState) : Prop := WayStopOf .any Et Ep b tb off st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st
+  have gone : ∀ {st : MachineState}, G st → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st → WayStopOf .any Et Ep b tb off st := fun h hr ↦ h.resolve_right fun hn ↦ hn hr
   -- the return of the first call, and after it `prove_execution`'s entry
-  have hso := publish_through_once hcp hcw hs a3' a4.2 (once_inside_of (G := RunOnceStopOf W Et Ep b tb off S σ0 m0) (fun st h ↦ h.elim
+  have hso := publish_through_once hcp hcw hs a3' a4.2 (once_inside_of (G := RunOnceStopOf .any W Et Ep b tb off S σ0 m0) (fun st h ↦ h.elim
       (fun h ↦ hW st (ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h.1)) fun h ↦ h.elim (·.ends.elim (hEt st) (hEp st)) fun h ↦ hW st (joinStop_ok.1 _ h.1)) once) hlib.1 (by omega) (by omega)
   refine Can.mono (P := fun L ↦ WayOnOf W Et Ep Block b tb off cd S k ks ke (callMem tb M t) x Rp program y es bl0 σ0 m0 L ([⟨b.m0, Host.addrOf b.k⟩] ++ [r] ++ [⟨m0, Kraken.label! cpuProveLabel⟩])) ?_
     fun _ hL h ↦ ⟨r, (List.sublist_append_left _ _).trans hL, .inr ⟨hr, _, hL, .inr ⟨m0, σ0, program, bl0, m1, y, es, rfl, hA, hs, hld, a4.2, a9, hser, h⟩⟩⟩
@@ -199,7 +199,7 @@ theorem prove_inOrder_ends {W Et Ep : MachineState → Prop} (hW : ∀ st, AtSto
   have A : OwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x program bl0 σ0 m0 bl0 true m := ⟨a1, a3', hr0, hs, hld, a4.2, p1, p2, r2⟩
   refine ((seed_onPath_ends hN hl hm hpl hks hke L B hge h1 h2 h3 I hv hser A).and ((Can.next (once σ0 (callMem tb M t m0.dmem) program bl0 true m
     { p1 with prog := ProverAsm.Model.End.programAt_only.2 ⟨p1.prog, rfl⟩, inputs := p1.inputs })
-    (P := fun L ↦ ReturnOnOf W Et Ep Block b tb off S (callMem tb M t) program y es σ0 m0 true m L
+    (P := fun L ↦ ReturnOnOf .any W Et Ep Block b tb off S (callMem tb M t) program y es σ0 m0 true m L
       ([] ++ [⟨b.m0, Host.addrOf b.k⟩] ++ [r] ++ [⟨m0, Kraken.label! cpuProveLabel⟩] ++ [⟨m, Kraken.label! executeOnceLabel⟩])) fun e he k0 k1 ↦ .pure fun _ hL ↦ ⟨e, hL, ?_⟩).and ?_)).mono
       fun _ hL ⟨j1, j2, j3⟩ ↦ ⟨m, bl0, hL, A, j1, j2, j3⟩
   · rcases he with he | he

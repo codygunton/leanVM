@@ -58,6 +58,7 @@ theorem seg_call_way {Stp : MachineState → Prop} {Way : SegRun.Top.Ctx → (Ma
       SegRun.Top.Serial.CallLib e (e.σ0.tls 0) (e.σ0.tls 0 + addrOf workerIdDtpoffLabel) off Sd → SegRun.Top.Serial.LaunchLib e off S1 →
       SegRun.Top.OnceEntry (fun s ↦ SegRun.Top.Serial.LoopBy s ∧ SegRun.Top.Serial.ShortBy s) (e.σ0.tls 0 + addrOf workerIdDtpoffLabel) off σs ms H e →
       (∀ q, Hints.TableMem e.tb0 q → HeldMem e.σ0 H q) → TablesKept w e.σ0 e.m0.dmem H → (∀ er, ¬ e.Run' e.x0 (.error er)) →
+      SegRun.Top.FewKit e.K ∧ e.plan = (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 ∧ e.x0 = seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1 →
       Way e (fun r ↦ r.pc = retOf e.m0 ∧ rspOf r.data = rspOf e.m0 + 8#64 ∧ SegRunPostShared e.K ((readyVocab (e.σ0.tls 0) (e.σ0.tls 0 + addrOf workerIdDtpoffLabel) off σs ms).tabled w).whole e.rt e.S
         e.σ0 H e.plan e.prog e.threads e.x0 e.es0 e.bl0 e.m0 r.data) ⟨e.m0, Host.addrOf e.k⟩)
     {R H G' : BitVec 64 → Prop} {r : RtState} {bl : List Region} {t : Option Hints.GPowHdr} {m mo : MachineData}
@@ -117,7 +118,7 @@ theorem seg_call_way {Stp : MachineState → Prop} {Way : SegRun.Top.Ctx → (Ma
     ⟨hst, hL, ⟨SegRun.Top.loopBy_seed, .start hv hsp⟩, hrest, ⟨W, rfl⟩, hC.here.loader.scratch, hro, hrd, hW, M, hM⟩
   obtain ⟨L, F⟩ := SegRun.Top.onceLibs_of_contracts_at (A := fun _ ↦ True) (rt := rt.withBudget Sl) (S := S) (KE := fun _ _ _ _ ↦ True) hR hcode hx hdk hal hal' loaded.tableAt h1 h2 h3 R' H (e0.withW W) trivial rfl rfl rfl rfl rfl hks hE
   refine ⟨e0.withW W, ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hst, hL, ⟨Sc, L, F⟩, hr⟩, rfl⟩,
-    hbind (hway (e0.withW W) rfl rfl rfl rfl L F hE hT hsh.2 fun e he ↦ ?_) fun _ hp ↦ .done _ (.inl ⟨hp.1, hp.2.1, SegRunPostShared.wide hTi.sub hp.2.2⟩)⟩
+    hbind (hway (e0.withW W) rfl rfl rfl rfl L F hE hT hsh.2 (fun e he ↦ ?_) ⟨⟨tightKit_bare R', hTi.few⟩, rfl, rfl⟩) fun _ hp ↦ .done _ (.inl ⟨hp.1, hp.2.1, SegRunPostShared.wide hTi.sub hp.2.2⟩)⟩
   rw [show (e0.withW W).x0 = _ from seedState_start hser.start] at he
   exact run_no_error hv hsp hser he
 
@@ -137,6 +138,7 @@ theorem once_way {Stp Cs : MachineState → Prop} {Way : SegRun.Top.Ctx → (Mac
       SegRun.Top.Serial.CallLib e (e.σ0.tls 0) (e.σ0.tls 0 + addrOf workerIdDtpoffLabel) off Sd → SegRun.Top.Serial.LaunchLib e off S1 →
       SegRun.Top.OnceEntry (fun s ↦ SegRun.Top.Serial.LoopBy s ∧ SegRun.Top.Serial.ShortBy s) (e.σ0.tls 0 + addrOf workerIdDtpoffLabel) off σs ms H e →
       (∀ q, Hints.TableMem e.tb0 q → HeldMem e.σ0 H q) → TablesKept w e.σ0 e.m0.dmem H → (∀ er, ¬ e.Run' e.x0 (.error er)) →
+      SegRun.Top.FewKit e.K ∧ e.plan = (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 ∧ e.x0 = seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1 →
       Way e (fun r ↦ r.pc = retOf e.m0 ∧ rspOf r.data = rspOf e.m0 + 8#64 ∧ SegRunPostShared e.K ((readyVocab (e.σ0.tls 0) (e.σ0.tls 0 + addrOf workerIdDtpoffLabel) off σs ms).tabled w).whole e.rt e.S
         e.σ0 H e.plan e.prog e.threads e.x0 e.es0 e.bl0 e.m0 r.data) ⟨e.m0, Host.addrOf e.k⟩)
     {σ : RtState} {H : BitVec 64 → Prop} {bl : List HeapBlock} {m : MachineData}

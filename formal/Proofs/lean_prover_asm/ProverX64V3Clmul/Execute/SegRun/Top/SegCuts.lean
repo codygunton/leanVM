@@ -10,7 +10,7 @@ The walks to these cuts are those of `segRun_libs`. Here the cuts are statements
 
 - `AtLaunch`: the launch of the workers; `AtFinish`: `finish`'s entry, where the model's merge succeeds;
 - `JoinedCut`: the join, and from there `finish`'s entry or a failed allocation; `DispatchCuts`: the launch, and from there the join or a stop;
-- **`cuts_of_ready`**: each pass that comes to the dispatch (1873) has them. Up to the launch only an allocation fails;
+- **`cuts_of_ready`**: each pass that comes to the dispatch (1873) has them. Up to the launch only an allocation fails. `cuts_of_ready_at`: the same for each stop set of the claims;
 - **`segRun_cuts`**: from `segments::run`'s entry to the first dispatch, with these cuts, or to the epilogue without a dispatch, or a failed allocation.
 -/
 
@@ -87,8 +87,14 @@ theorem joinedCut_of (L : CallLib c tls cell off Sd) (hs : LoopBy s) (hp : ∃ v
   subst e
   exact ⟨es, bl, own, σ, tb, ob, hA, hsi, hls, hob, fun s' w gs z hr hm hz ↦ finish_frame L.merge L.join.lib.placed L.join.lib.facts hA hs.sizes.links hob hr hm hsi hz⟩
 
-/-- **From the launch (2006) on**: each launch of a pass has the cuts after it. -/
-theorem cuts_of_launch (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : SetupStops Stop c.rt tls off) (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
+/-- The claims of the call that goes on after a dispatch, with each allocation failure and `resume_unwind` as the stops. -/
+theorem claims_wide (F : LaunchLib c off S) : ∀ c', GoesOn c off c' → Prep.ClaimRuns Prep.JoinStop c' S := by
+  rintro _ (rfl | ⟨I, P, σ, σ1, line, lv, tb, d, d1, K, rfl⟩)
+  · exact F.runs
+  · exact (F.cold K).runs
+
+/-- **From the launch (2006) on**: each launch of a pass has the cuts after it, for each stop set `J` of the claims (`hcl`). -/
+theorem cuts_of_launch_at {J : MachineState → Prop} (hJ : StopsOk J) (hcl : ∀ c', GoesOn c off c' → Prep.ClaimRuns J c' S) (h1 : ∀ st, J st → Stop st) (h2 : SetupStops Stop c.rt tls off) (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
     (h : AtLaunch c s t yp p n st) : DispatchCuts Stop off c s t yp p n st := by
   refine ⟨h, ?_⟩
   obtain ⟨es, bl, own, σ, tb, σ0, d0, lv0, bl0, it, bp, ob, hm, pg, hLa, hP1, hr, hF, hK, hbx, h112⟩ := h
@@ -96,28 +102,38 @@ theorem cuts_of_launch (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : SetupSt
   have L := Prep.LIn.of_launch hL (.of_entry L0.join.lib.pre) hLa hr hF hK h112
   have hr := L0.finish.reads
   rcases hP1.pool hr with ⟨P, l, A, e, hh⟩ | ⟨I, off', line, C, hoff, hl⟩
-  · exact (launch_warm L0 F hs L A e hh hP1.inTask (hP1.clear hr) (hP1.links hr) hbx).mono fun st' h ↦
+  · exact (launch_warm_at hJ (hcl c (.inl rfl)) L0 F hs L A e hh hP1.inTask (hP1.clear hr) (hP1.links hr) hbx).mono fun st' h ↦
       h.imp (h1 _) fun h ↦ ⟨c, .inl rfl, joinedCut_of L0 hs hLa.pass h⟩
   · have ho : BitVec.ofNat 64 off = BitVec.ofNat 64 off' := L0.finish.scr.trans C.cold.loader.scratch.symm
     replace C := C.withOff ho
     have hwr : ∀ q, ColdWr (c.σ0.tls 0) c.threads off line q → c.E.writes c.m0 q := fun q hq ↦ hl q (hq.imp_right (Or.imp_right (Or.imp_left fun h ↦
       scratchCell_off ho (c.σ0.tls 0) ▸ h)))
-    refine (launch_cold h2 L0 F hs L C hoff hwr hP1.inTask (hP1.clear hr) (hP1.links hr) hbx).bind fun st2 h ↦ ?_
+    refine (launch_cold_at hJ (fun K ↦ hcl _ (.inr ⟨I, _, _, _, _, _, _, _, _, K, rfl⟩)) h2 L0 F hs L C hoff hwr hP1.inTask (hP1.clear hr) (hP1.links hr) hbx).bind fun st2 h ↦ ?_
     rcases h with h | ⟨P, σ1, -, K, h⟩
     · exact .done _ (.inl h)
     · refine h.mono fun st' h ↦ h.imp (h1 _) fun h ↦ ⟨_, .inr ⟨I, P, σ, σ1, line, _, tb, _, _, K, rfl⟩, joinedCut_of (L0.cold K) hs ?_ h⟩
       obtain ⟨v, hv, e⟩ := hLa.pass
       exact ⟨v, ⟨hv.walk, hv.prep, hv.cont⟩, e⟩
 
-/-- **From the dispatch (1873) to the launch (2006), with the cuts after it**, or a failed allocation: for each pass that comes to the dispatch. -/
-theorem cuts_of_ready (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : SetupStops Stop c.rt tls off) (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
+/-- **From the launch (2006) on**: each launch of a pass has the cuts after it. -/
+theorem cuts_of_launch (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : SetupStops Stop c.rt tls off) (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
+    (h : AtLaunch c s t yp p n st) : DispatchCuts Stop off c s t yp p n st :=
+  cuts_of_launch_at Prep.joinStop_ok (claims_wide F) h1 h2 L0 F hs h
+
+/-- **From the dispatch (1873) to the launch (2006), with the cuts after it**, or a failed allocation: for each pass that comes to the dispatch, and each stop set `J` of the claims (`hcl`). -/
+theorem cuts_of_ready_at {J : MachineState → Prop} (hJ : StopsOk J) (hcl : ∀ c', GoesOn c off c' → Prep.ClaimRuns J c' S) (h1 : ∀ st, J st → Stop st) (h2 : SetupStops Stop c.rt tls off) (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
     (h : Face1873 c s st) : Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ t yp p n, DispatchCuts Stop off c s t yp p n st') st := by
   obtain ⟨t, yp, p, n, es, bl0, own0, σ0, tb, hR, hP⟩ := h
   have hL := L0.join.lib.layout
   refine (Prep.ready_toLaunch L0.join.lib.placed hL F.own L0.merge.alloc L0.merge.memcpy F.gpow hR hP).mono fun st1 h ↦ ?_
   rcases h with h | ⟨bl, own, σ, it, bp, ob, hm, pg, hLa, hP1, hr, hF, hK, hbx, h112⟩
   · exact .inl h
-  exact .inr ⟨t, yp, p, n, cuts_of_launch h1 h2 L0 F hs ⟨es, bl, own, σ, tb, _, _, _, _, it, bp, ob, hm, pg, hLa, hP1, hr, hF, hK, hbx, h112⟩⟩
+  exact .inr ⟨t, yp, p, n, cuts_of_launch_at hJ hcl h1 h2 L0 F hs ⟨es, bl, own, σ, tb, _, _, _, _, it, bp, ob, hm, pg, hLa, hP1, hr, hF, hK, hbx, h112⟩⟩
+
+/-- **From the dispatch (1873) to the launch (2006), with the cuts after it**, or a failed allocation: for each pass that comes to the dispatch. -/
+theorem cuts_of_ready (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : SetupStops Stop c.rt tls off) (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
+    (h : Face1873 c s st) : Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ t yp p n, DispatchCuts Stop off c s t yp p n st') st :=
+  cuts_of_ready_at Prep.joinStop_ok (claims_wide F) h1 h2 L0 F hs h
 
 /-- **From `segments::run`'s entry to the launch of its first dispatch**, with the cuts after it (`DispatchCuts`); or to the epilogue, with no launch named before it; or to a failed
 allocation. `herr`: the model's run gives no error. -/

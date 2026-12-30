@@ -106,7 +106,7 @@ structure ErrorBack [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off
 overflow). `alloc`: an allocation failure's entry, by a capacity overflow too; `prove_call` uses it only for a run that fails. `setup`, `segment`: inside a setup of `TOPOLOGY` or `POOL`, or inside `segments::run`, in the
 call of `cpu::prove` at `m`. -/
 inductive CallStop [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S : Nat) (st : MachineState) : Prop
-  | run (h : RunStop AtStop AtStop (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd st)
+  | run (h : RunStop .any AtStop AtStop (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd st)
   | abort (h : AllocAbort st)
   | alloc (h : ProverAsm.Statement.AtAllocFailure st)
   | setup (h : SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st)

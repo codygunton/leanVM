@@ -23,8 +23,8 @@ public section
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {tb : BitVec 64} {off cd : Nat} {st : MachineState} {Et Ep : MachineState → Prop}
 
 /-- **A stop of this run has its pool's end in `Ep`.** -/
-theorem RunStop.met (h : RunStop Et (OrUnmet Ep ⟨b.m0, Host.addrOf b.k⟩) (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd st) :
-    RunStop Et Ep (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd st := by
+theorem RunStop.met {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} (h : RunStop md Et (OrUnmet Ep ⟨b.m0, Host.addrOf b.k⟩) (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd st) :
+    RunStop md Et Ep (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd st := by
   cases h with
   | alloc h => exact .alloc h
   | setup h => exact .setup h.met

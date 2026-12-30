@@ -116,6 +116,14 @@ def SegWayOf [Host] (ws : Bool) (b : MachineState) (Stop Stop' : MachineState �
 abbrev SegWay [Host] (b : MachineState) (Stop Stop' : MachineState → Prop) (off : Nat) (c : Ctx) (Q : MachineState → Prop) (st : MachineState) : Prop :=
   SegWayOf false b Stop Stop' off c Q st
 
+/-- **The stops of the call `c` are in `Stop`**: `J` has those of its claims; the others are a failed allocation, a stop of a pass's serial part, and one of the merge, which overflows a capacity only
+where the dispatch fails and `BareMerge` does not hold. -/
+structure PassStops [Host] (J Stop : MachineState → Prop) (c : Ctx) (S : Nat) : Prop where
+  claims : Prep.ClaimRuns J c S
+  alloc : ∀ {st}, AllocAbort st → Stop st
+  serial : ∀ {s : WalkState GPow} {st}, Cont c s → PassStop c s st → Stop st
+  merge : ∀ {p : Prediction Arg} {n : Nat} {yp : WalkState GPow} {st}, ProverX64V3Clmul.Runtime.FailStop (Failed c p n yp ∧ ¬ Merge.BareMerge c) st → Stop st
+
 end
 
 public section
@@ -220,7 +228,7 @@ theorem SegWay.bind {Q Q' : MachineState → Prop} (h : SegWay b Stop Stop' off 
 
 /-- **From the workers' join of a dispatch**: to `finish`'s entry, and from it to the next head, at the state that the model's pass gives; or, where the segments or their merge fail, to the
 epilogue of the model's last pass; or to a stop. The steps are those of `join_through_finish`, up to the next head. -/
-theorem join_to_head (L0 : CallLib c tls cell off Sd) (hst : ∀ st, ProverAsm.Statement.AtAllocFailure st → Stop st) (hs : LoopBy s) {es : List ProverAsm.Model.Trace.Emit} {bl own : List Region}
+theorem join_to_head {J : MachineState → Prop} (L0 : CallLib c tls cell off Sd) (hP : PassStops J Stop c S) (hs : LoopBy s) {es : List ProverAsm.Model.Trace.Emit} {bl own : List Region}
     {σ : RtState} {tb : Option ProverX64V3Clmul.Hints.GPowHdr} {ob : BitVec 64} (h : AtRan c s t yp p n es bl own σ tb st) (hsi : SiteIn c σ tb (bl ++ own) st.data.dmem)
     (hls : ExecOnce.LinksStatic st.data.dmem c.ma) (hob : WordAt st.data.dmem (c.R + 536#64) 8 ob.toNat) :
     Eventually (step1 Host.exe) (fun f ↦ Stop f ∨ (Failed c p n yp ∧ LastPass c s ∧ AtRet c f) ∨ (∃ es ob gs, AtFinish c s t yp p n es ob gs (topParts c) f) ∧
@@ -238,7 +246,7 @@ theorem join_to_head (L0 : CallLib c tls cell off Sd) (hst : ∀ st, ProverAsm.S
   · obtain ⟨v, hv, rfl⟩ := id h.ran.pass
     exact .inr (.inl ⟨hf, .of_body (o := .abort) hv.walk (body_of_ready hv.prep (Leave.failed_dispatch hf)) nofun, h1⟩)
   swap
-  · exact .inl (hst _ h1.atAlloc)
+  · exact .inl (hP.merge h1)
   refine .inr (.inr ⟨?_, ?_⟩)
   · -- `finish`'s entry, as `finish_frame` has it
     have hz : (topParts c).Fit (c.S + walkFrame) P.Sd := by
@@ -262,7 +270,10 @@ theorem join_to_head (L0 : CallLib c tls cell off Sd) (hst : ∀ st, ProverAsm.S
   replace hh1 := hh1.withPlace (Sd := Sd) ho
   refine (hA.finish_calls W.pre W.layout S hh1 (hA.finInput S hh1 F.ro W.kit (F.reads _) hls1) hls1 hp F.calls rfl rfl F.tls).bind fun st2 h2 ↦ ?_
   rcases h2 with h2 | ⟨es2, bl2, own2, σ2, tb2, D, hS, hls2⟩
-  · exact .done _ (.inl (hst _ h2.atAlloc))
+  · have hks : yp.2.2.size ≤ yp.2.1.steps := by
+      obtain ⟨v, hv, rfl⟩ := id hA.pass
+      exact ((hs.reaches hv.walk.reaches).sizes.reaches (ProverAsm.Model.Segments.prep_serial hv.prep)).ks
+    exact .done _ (.inl (hP.alloc (h2.abort fun h ↦ h hks)))
   obtain ⟨_, _, hD, -⟩ := D.model
   have L : PassLib c := .of_join L0.join L0.merge.memcpy L0.drop
   obtain ⟨v, hpass, rfl⟩ := D.pass
@@ -286,22 +297,24 @@ theorem walks_onPath {κ : Type} {Out Fn : MachineState → Prop} {Over Fin : κ
     · exact (ih a3).mono fun _ hL ⟨i, h⟩ ↦ ⟨i, q, hL, .inr ⟨x', a1, a2, h⟩⟩
 
 /-- **From the loop's head all passes are on the path**, in the order of the model's, and `End` from the epilogue on. `G`: the calls that can go on, which have the context after each setup of the
-pool (`hcold`). `hT`: a stop of `Stop` that the run from `b` reaches is one of `Stop'`; `hret`: `End` from each epilogue. -/
+pool (`hcold`). `J`, `hP`, `h2`: the stops of their claims, their other ones and those of the pool's setup. `hT`: a stop of `Stop` that the run from `b` reaches is one of `Stop'`; `hret`: `End` from each epilogue. -/
 theorem passes_onPath {ws : Bool} {End : List MachineState → List MachineState → Prop} (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (hF : ∀ {c}, G c → LaunchLib c off S)
-    (hcold : ∀ {c c'}, G c → GoesOn c off c' → G c') (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : ∀ {c}, G c → SetupStops Stop c.rt tls off) (hT : ∀ q, Stop q → Runs Host.exe b q → Stop' q)
+    (hcold : ∀ {c c'}, G c → GoesOn c off c' → G c') {J : MachineState → Prop} (hJ : StopsOk J) (hP : ∀ {c}, G c → PassStops J Stop c S) (h1 : ∀ st, J st → Stop st)
+    (h2 : ∀ {c}, G c → SetupStops Stop c.rt tls off) (hT : ∀ q, Stop q → Runs Host.exe b q → Stop' q)
     (hret : ∀ c q C, G c → AtRet c q → Can b C q (fun L ↦ End L (C ++ [q]))) (c : Ctx) (s : WalkState GPow) (st : MachineState) (C : List MachineState) (hc : G c)
     (hs : LoopBy s ∧ ShortBy s) (h : Face44 c s st) : Can b C st (fun L ↦ ∃ k, PassesOn namedLeg ws Stop' off (End L) L k c s (C ++ [st])) := by
   have L0 := hG hc
-  have hst : ∀ st, ProverAsm.Statement.AtAllocFailure st → Stop st := fun st h ↦ h1 st (.inl h)
+  have hcont : Cont c s := h.elim fun _ ⟨_, _, _, h⟩ ↦ h.cont
+  have hcl : ∀ c', GoesOn c off c' → Prep.ClaimRuns J c' S := fun _ h ↦ (hP (hcold hc h)).claims
   -- the pass is over with no dispatch
   have over : ∀ C q, PassOver c s q → Runs Host.exe b q → Can b C q (fun L ↦ ∃ k, OverOn Stop' (End L) (PassesOn namedLeg ws Stop' off (End L) L k) c s C q) := fun C q hq r0 ↦ by
     rcases hq with ⟨h' | ⟨y, w, es', bl, σ, tb, a1, a2, h'⟩, hr⟩ | hq | hq
     · exact (hret c q C hc h'.1).mono fun _ _ h ↦ ⟨0, .inr (.inl ⟨⟨hr, h'.2⟩, h'.1, h⟩)⟩
     · have hf : Face44 c w q := ⟨es', bl, σ, tb, h'⟩
       have hlt := pass_steps a1 (⟨_, a2, rfl⟩ : body (execDriver c.plan) (segMachine c.plan) c.threads y (.cont w))
-      exact (passes_onPath hG hF hcold h1 h2 hT hret c w q C hc (bounds_keep a1 ⟨_, a2, rfl⟩ hs) hf).mono fun _ _ ⟨k, h⟩ ↦ ⟨k, .inr (.inr ⟨y, w, a1, a2, hf, h⟩)⟩
-    · exact .pure fun _ _ ↦ ⟨0, .inl (hT q (hst _ (hq.elim (·.1) (·.2))) r0)⟩
-    · exact .pure fun _ _ ↦ ⟨0, .inl (hT q (hst _ hq.1) r0)⟩
+      exact (passes_onPath hG hF hcold hJ hP h1 h2 hT hret c w q C hc (bounds_keep a1 ⟨_, a2, rfl⟩ hs) hf).mono fun _ _ ⟨k, h⟩ ↦ ⟨k, .inr (.inr ⟨y, w, a1, a2, hf, h⟩)⟩
+    · exact .pure fun _ _ ↦ ⟨0, .inl (hT q ((hP hc).serial hcont hq) r0)⟩
+    · exact .pure fun _ _ ↦ ⟨0, .inl (hT q ((hP hc).alloc hq) r0)⟩
   -- the launch and what comes after it
   have launch : ∀ C q, (∃ t yp p n, DispatchCuts Stop off c s t yp p n q) → Runs Host.exe b q →
       Can b C q (fun L ↦ ∃ k, LaunchOn namedLeg Stop' off (End L) L (PassesOn namedLeg ws Stop' off (End L) L k) c s C q) := fun C q ⟨t, yp, p, n, a1, a2⟩ r1 ↦ by
@@ -317,7 +330,7 @@ theorem passes_onPath {ws : Bool} {End : List MachineState → List MachineState
     · exact .pure fun _ hL ↦ ⟨0, j, hL, .inl (hT j hj r3)⟩
     have hG' := hcold hc hc'
     obtain ⟨es, bl, own, σ, tb, ob, k1, k2, k3, k4, -⟩ := id hj
-    refine .next (join_to_head (hG hG') hst hs.1 k1 k2 k3 k4) fun f hf _ r5 ↦ ?_
+    refine .next (join_to_head (hG hG') (hP hG') hs.1 k1 k2 k3 k4) fun f hf _ r5 ↦ ?_
     replace r5 := r3.trans r5
     rcases hf with hf | ⟨b1, b2, b3⟩ | ⟨b1, b2⟩
     · exact .pure fun _ hL ↦ ⟨0, j, (List.sublist_append_left _ _).trans hL, .inr ⟨c', hc', hj, f, hL, .inl (hT f hf r5)⟩⟩
@@ -327,7 +340,7 @@ theorem passes_onPath {ws : Bool} {End : List MachineState → List MachineState
     · exact .pure fun _ hL ↦ ⟨0, j, ((List.sublist_append_left _ _).trans (List.sublist_append_left _ _)).trans hL,
         .inr ⟨c', hc', hj, f, (List.sublist_append_left _ _).trans hL, .inr (.inr ⟨b1, h, hL, .inl (hT h hh (r5.trans r7))⟩)⟩⟩
     have hlt := pass_steps d1 d2
-    exact (passes_onPath hG hF hcold h1 h2 hT hret c' w h _ hG' (bounds_keep d1 d2 hs) d3).mono fun _ hL ⟨k, hk⟩ ↦
+    exact (passes_onPath hG hF hcold hJ hP h1 h2 hT hret c' w h _ hG' (bounds_keep d1 d2 hs) d3).mono fun _ hL ⟨k, hk⟩ ↦
       ⟨k, j, ((List.sublist_append_left _ _).trans (List.sublist_append_left _ _)).trans hL,
         .inr ⟨c', hc', hj, f, (List.sublist_append_left _ _).trans hL, .inr (.inr ⟨b1, h, hL, .inr ⟨w, d1, d2, d3, hk⟩⟩)⟩⟩
   cases ws with
@@ -339,7 +352,7 @@ theorem passes_onPath {ws : Bool} {End : List MachineState → List MachineState
         LaunchOn namedLeg Stop' off (End L) L (PassesOn namedLeg false Stop' off (End L) L k) c s (C ++ [st]) q)) := by
       have ends : Eventually (step1 Host.exe) (fun q ↦ PassOver c s q ∨ ∃ t yp p n, DispatchCuts Stop off c s t yp p n q) st :=
         (pass_any L0.join L0.walk hs.1.sizes (ShortBy.short hs.2) h).bind fun q hq ↦ hq.elim
-          (fun hq ↦ (cuts_of_ready h1 (h2 hc) L0 (hF hc) hs.1 hq).mono fun _ h ↦ h.imp (fun h ↦ .inr (.inr h)) id) fun hq ↦ .done _ (.inl (hq.imp_right .inl))
+          (fun hq ↦ (cuts_of_ready_at hJ hcl h1 (h2 hc) L0 (hF hc) hs.1 hq).mono fun _ h ↦ h.imp (fun h ↦ .inr (.inr h)) id) fun hq ↦ .done _ (.inl (hq.imp_right .inl))
       refine .next ends fun q hq r0 r1 ↦ ?_
       rcases hq with hq | hq
       · exact (over _ q hq (r0.trans r1)).mono fun _ hL ⟨k, h⟩ ↦ ⟨k, q, hL, .inl h⟩
@@ -354,16 +367,16 @@ theorem passes_onPath {ws : Bool} {End : List MachineState → List MachineState
   rcases hq with hq | ⟨y, mk, b1, b2, b3, b4⟩
   · exact (over _ q hq r2).mono fun _ hL ⟨k, h⟩ ↦ ⟨k, v, (List.sublist_append_left _ _).trans hL, a, q, hL, .inl h⟩
   have b5 := b4.fin (Fin' := fun q ↦ ∃ t yp p n, DispatchCuts Stop off c s t yp p n q) fun q hq ↦
-    (cuts_of_ready h1 (h2 hc) L0 (hF hc) hs.1 hq).mono fun _ h ↦ h.imp (fun h ↦ .inr (.inr h)) id
+    (cuts_of_ready_at hJ hcl h1 (h2 hc) L0 (hF hc) hs.1 hq).mono fun _ h ↦ h.imp (fun h ↦ .inr (.inr h)) id
   exact (walks_onPath (Over := fun k L ↦ OverOn Stop' (End L) (PassesOn namedLeg true Stop' off (End L) L k) c s) (Fin := fun k L ↦ LaunchOn namedLeg Stop' off (End L) L (PassesOn namedLeg true Stop' off (End L) L k) c s)
     over launch b5).mono fun _ hL ⟨k, h⟩ ↦ ⟨k, v, (List.sublist_append_left _ _).trans hL, a, q, hL, .inr ⟨y, mk, b1, b2, b3, h⟩⟩
 termination_by maxSteps - s.2.1.steps
 decreasing_by all_goals omega
 
-/-- **`segments::run` from its entry through all its passes to its return** with `SegRunPostShared`. The premises are those of `segRun_finish` but its last, which this does not need, and `hT`: the
-stops in the run from `b`. -/
-theorem segRun_way {ws : Bool} {S0 : Nat} {σs : RtState} {ms : MachineData} {H : BitVec 64 → Prop} {w : DataMem} (hT : ∀ q, Stop q → Runs Host.exe b q → Stop' q) (h1 : ∀ st, Prep.JoinStop st → Stop st)
-    (h2 : SetupStops Stop e.rt (e.σ0.tls 0) off)
+/-- **`segments::run` from its entry through all its passes to its return** with `SegRunPostShared`. The premises are those of `segRun_finish` but its last, which this does not need; `hT`: the
+stops in the run from `b`; and in the place of the stops of a dispatch any set `J` of the claims' stops, with the other stops of the calls (`hP`). -/
+theorem segRun_way {ws : Bool} {S0 : Nat} {σs : RtState} {ms : MachineData} {H : BitVec 64 → Prop} {w : DataMem} (hT : ∀ q, Stop q → Runs Host.exe b q → Stop' q) {J : MachineState → Prop} (hJ : StopsOk J)
+    (hP : ∀ c, c.rt = e.rt → c.K = e.K → c.plan = e.plan → c.x0 = e.x0 → LaunchLib c off S → PassStops J Stop c S) (h1 : ∀ st, J st → Stop st) (h2 : SetupStops Stop e.rt (e.σ0.tls 0) off)
     (L : CallLib e (e.σ0.tls 0) cell off Sd) (F : LaunchLib e off S) (hp : Placed SegmentsRun.code e.k) (hc : Contracts e.rt S0 (e.σ0.tls 0) cell off) (hS : S0 ≤ e.S)
     (hE : OnceEntry (fun s ↦ LoopBy s ∧ ShortBy s) cell off σs ms H e) (hTb : ∀ q, TableMem e.tb0 q → HeldMem e.σ0 H q) (hk : TablesKept w e.σ0 e.m0.dmem H) :
     SegWayOf ws b Stop Stop' off e (fun r ↦ r.pc = retOf e.m0 ∧ rspOf r.data = rspOf e.m0 + 8#64 ∧
@@ -382,7 +395,7 @@ theorem segRun_way {ws : Bool} {S0 : Nat} {σs : RtState} {ms : MachineData} {H 
       (fun b hb ↦ (hE.pre.live b hb).1) hE.writes hTb hk)
   refine .next (segRun_head hp hE.pre hE.layout hc hS L.finish.tls.symm hE.pool) fun h ⟨σ, hh, _⟩ _ _ ↦ ?_
   have hf : Face44 e e.x0 h := ⟨[], e.bl0, σ, e.tb0, hh⟩
-  exact (passes_onPath (End := End) (fun h ↦ h.2.1) (fun h ↦ h.2.2) cold h1 (fun h ↦ by rw [hrt h]; exact h2) hT ret e e.x0 h _ hG0 hE.loop hf).mono fun _ hL hk ↦ ⟨h, hL, hf, hk⟩
+  exact (passes_onPath (End := End) (fun h ↦ h.2.1) (fun h ↦ h.2.2) cold hJ (fun h ↦ h.1.elim fun _ hr ↦ hP _ hr.from.rt hr.from.kit hr.from.plan hr.from.start h.2.2) h1 (fun h ↦ by rw [hrt h]; exact h2) hT ret e e.x0 h _ hG0 hE.loop hf).mono fun _ hL hk ↦ ⟨h, hL, hf, hk⟩
 
 end
 
