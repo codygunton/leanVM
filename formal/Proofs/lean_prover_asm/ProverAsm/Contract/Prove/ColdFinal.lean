@@ -88,6 +88,7 @@ theorem StartKept.refl {rt : Runtime} {S : Nat} {σ : RtState} {tb : BitVec 64} 
       exact .inr hq
   exact {
     goneLive := G.live
+    setup := fun h ↦ absurd h (by decide)
     goneCaller := G.caller
     goneTables := G.tables
     same := fun _ _ ↦ rfl

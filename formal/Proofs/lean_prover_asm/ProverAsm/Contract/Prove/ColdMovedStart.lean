@@ -64,9 +64,18 @@ structure GoneOk (S : Nat) (σ0 : RtState) (a : BuildArgs) (m0 : MachineData) (l
   caller : RegionsApart gone (frameRegion S m0 :: callerRegions a m0)
   tables : RegionsApart gone (gPowBlocks m0.dmem)
 
+/-- **What the pool's setup leaves at the moved start** `m1`: std's statics and those of the random keys are usable, and all that the pool, its threads and the scratches keep is the
+dispatcher's scratch or number, or was at the start `m0` the runtime's, unmapped or in one of the blocks `gone`. -/
+structure SetupLeft (σ0 : RtState) (tb : BitVec 64) (off : Nat) (gone : List (BitVec 64 × Nat)) (m0 : MachineData) (σ1 : RtState) (T : Nat) (p wp : BitVec 64)
+    (sc : Scratches) (m1 : MachineData) : Prop where
+  std : StdUsable tb m1.dmem
+  random : RandomStatics m1.dmem
+  src : ∀ q, PoolMem p wp T m1.dmem q ∨ InRegions (sc.regions T) q ∨ (∃ i < T, ThreadWord sc.tbs i q) ∨ 2 ≤ T ∧ LateOwn σ1 T sc.tbs q →
+    (InRange (scratchCell tb off) scratchCellBytes q ∨ InRange (tb + addrOf workerIdDtpoffLabel) 8 q) ∨ σ0.own q ∨ (m0.dmem.get? q).isNone ∨ InRegions gone q
+
 /-- **What the moved start keeps of the build's start** `m0`: its bytes off the runtime, the image and the blocks `gone`
 (`Firm`), `TABLES`, the live blocks, and the places of the caller's bytes. What a dispatch or the threads use there is
-off the bytes that are kept. -/
+off the bytes that are kept. `setup`: with two threads or more, what the setup leaves (`SetupLeft`). -/
 structure StartKept (S : Nat) (σ0 : RtState) (tb cell : BitVec 64) (gone : List (BitVec 64 × Nat)) (a : BuildArgs)
     (m0 : MachineData) (σ1 : RtState) (T : Nat) (p wp : BitVec 64) (sc : Scratches) (m1 : MachineData) : Prop where
   goneLive : ∀ b ∈ gone, 0 < b.2 → b ∈ σ0.live
@@ -83,6 +92,7 @@ structure StartKept (S : Nat) (σ0 : RtState) (tb cell : BitVec 64) (gone : List
   fixed : ∀ q, InRegions proveImageAll.fixed q → m1.dmem.get? q = m0.dmem.get? q ∧
     ¬ Shared σ1 T p wp cell sc m1.dmem q ∧ ¬ InRegions (sc.regions T) q
   off : ∀ q, Firm σ0 tb gone m0 q → ¬ Shared σ1 T p wp cell sc m1.dmem q ∧ ¬ InRegions (sc.regions T) q
+  setup : 2 ≤ T → SetupLeft σ0 tb sc.off gone m0 σ1 T p wp sc m1
 
 omit [Host] in
 /-- A block with a byte has a size. -/
@@ -141,6 +151,20 @@ theorem WarmStartAt.firm (F : WarmStartAt (some n) rt S σ0 tb off prog img step
       refine ⟨live_isSome hla hb hin, fun ho ↦ ?_, offLive hb hin, hline⟩
       obtain ⟨i, hi, rfl⟩ := range_offset hin
       exact hla.1 _ hb i hi ho
+
+/-- **The setup's result gives `SetupLeft` at the start with the pool put in place**, from the same facts as `WarmStartAt.moved`. -/
+theorem Moved.setupLeft (M : Moved σ0 tb off gone m0 e d') (B : BeforeSetup rt S σ0 tb off gone line m0 σ m)
+    (su : SetUp proveImage rt Si σ σ' tb off line n p wp m e) (hl : ImageLink proveImage tb) (hsi : ∀ q, scratchRet m Si q → scratchRet m0 S q)
+    (hi : ImageOffFrame S tb m0) (hS8 : 8 ≤ S) (hS : S ≤ (rspOf m0).toNat) (hst : ∀ q, scratchRet m0 S q ∨ Fragment.InFrag m0 2888 q → Firm σ0 tb gone m0 q) :
+    SetupLeft σ0 tb off gone m0 (movedRt σ0 σ σ' gone (lineBlock line)) n p wp (setUpScratches σ' off line) { m0 with dmem := d' } := by
+  have hin : ∀ o ∈ coldObjs, o ∈ setupObjs ∧ o ≠ .cell (inTaskDtpoffLabel, 1) := by decide +kernel
+  obtain ⟨v1, v2, -⟩ := cold_values (tb := tb) (d := e.dmem) (d' := d') fun o ho q hq ↦ M.obj B su hl hsi hi hS8 hS (hin o ho).1 (hin o ho).2 hq
+  refine ⟨v1 su.std, v2 su.random, fun q hq ↦ ?_⟩
+  have hpm := ProverX64V3Clmul.Runtime.poolMem_congr_of (p := p) (fun h2 q hq ↦ M.array B su hl h2 hsi hst hq) q
+  rcases su.src q (hq.imp_left hpm.mp) with h | h | ⟨h, -⟩
+  · exact .inl h
+  · exact .inr (B.line_start h)
+  · exact .inr (h.elim (B.own q) B.unm)
 
 /-- **The start with the pool put in place** is a `WarmStart`, and keeps the start's facts. -/
 theorem WarmStartAt.moved (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 pool wp0
@@ -449,6 +473,7 @@ theorem WarmStartAt.moved (F : WarmStartAt (some n) rt S σ0 tb off prog img ste
       · exact c1 (.inr (.inr (.inr ⟨h2, .inl ⟨i, h0, hi', .inr hq⟩⟩)))
     thread := fun _ ho q hq hx ↦ ?_ }, {
     goneLive := hG.live
+    setup := fun _ ↦ M.setupLeft B su hl hsi hi hS8 hS hst
     goneCaller := hG.caller
     goneTables := hG.tables
     same := fun q hq ↦ M.same_firm B hq
