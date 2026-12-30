@@ -137,6 +137,7 @@ variable {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 6
   {x : ProverAsm.Statement.Input} {pi : BitVec 64} {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
   {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} {M : BitVec 64 → Prop}
 
+/-- `KeptOn` for a shorter part of the path before it. -/
 theorem KeptOn.anti {w e : MachineState} {L C D : List MachineState} (hd : D <+ C) (h : KeptOn rt S k σ M tb tlsOff x pi hold a m w e L C) :
     KeptOn rt S k σ M tb tlsOff x pi hold a m w e L D := by
   obtain ⟨h1, f, h2, h3⟩ := h

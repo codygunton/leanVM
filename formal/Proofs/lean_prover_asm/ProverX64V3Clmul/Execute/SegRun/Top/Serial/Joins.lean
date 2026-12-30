@@ -54,6 +54,7 @@ public section
 variable [Host] {G : Ctx → Prop} {I : WalkState GPow → Prop} {Stop : MachineState → Prop} {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n off S : Nat}
   {es : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {σ : RtState} {tb : Option GPowHdr} {st : MachineState}
 
+/-- `JoinedAt` gives `Joined`, if the step links are the static ones. -/
 theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Prep.JoinedAt.joined {ob : BitVec 64} {d : DataMem} (h : Prep.JoinedAt c s t yp p n es bl own ob d st)
     (hls : ExecOnce.LinksStatic d c.ma) : Joined c s st := by
   obtain ⟨nb, σ', tb', h1, h2, hl, -, h3, -⟩ := h
@@ -71,6 +72,7 @@ theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Prep.LIn.of_launch {σ0 : RtS
   obtain rfl : bp' = bp := BitVec.eq_of_toNat_eq (h1.2.symm.trans h112.2)
   exact ⟨ob, bp', hF.env, hK.keep.out, h4, h3⟩
 
+/-- The launch's library gives that the runtime's budget is at most `S`. -/
 theorem LaunchLib.budget (F : LaunchLib c off S) : c.rt.budget ≤ S := Nat.le_trans (Nat.le_add_right _ _) F.claimRoom
 
 /-- The contracts of a claim's callees. -/

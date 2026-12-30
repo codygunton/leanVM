@@ -142,6 +142,7 @@ section
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R M : BitVec 64 → Prop} {tb cell : BitVec 64} {off : Nat} {t : Option GPowHdr}
   {σ' σ : RtState} {m1 m' mc : MachineData} {L : List HeapBlock} {d : DataMem} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {q : BitVec 64}
 
+/-- A block is one of the caller's exactly if it is live at the entry and has no byte of the shared memory. -/
 theorem mem_callerList {c : HeapBlock} : c ∈ callerList b tb M t ↔ c ∈ b.σ₀.live ∧ ¬ Meets (sharedMem tb M t) c := by
   classical
   simp [callerList]

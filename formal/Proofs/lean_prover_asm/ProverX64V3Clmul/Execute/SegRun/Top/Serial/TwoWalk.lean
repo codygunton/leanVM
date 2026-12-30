@@ -45,6 +45,7 @@ end
 
 public section
 
+/-- The checks of the leaf to the launch: its registers, its writes, the four words of the stop, and that it fits the next cut. -/
 theorem two_leaf : WalkRegs wZz.S0 ∧ writesWithin wZz.S0 limTw = true ∧ FrLim limTw ∧ stFree none zc.S = true ∧
     Ends.writesWords wZz.S0.mem [(0, 1752, 4, .lit 2), (0, 1756, 4, lo32 47),
       (0, 1760, 4, .un .trunc .W32 (.var 51)), (0, 1768, 8, .lit 2)] = true ∧

@@ -44,6 +44,7 @@ theorem head_leaf : WalkRegs wHead.S0 âˆ§ writesWithin wHead.S0 limHead = true â
       (covered [] (exOf [] resHead) head w1) = true := by
   decide +kernel
 
+/-- What the head's leaf writes is in the frame below the pushes. -/
 theorem limHead_fr : FrLim limHead := by decide
 
 end
