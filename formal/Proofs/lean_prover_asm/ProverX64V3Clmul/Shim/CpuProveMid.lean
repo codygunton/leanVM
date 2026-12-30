@@ -8,7 +8,7 @@ public import ProverX64V3Clmul.Shim.CpuProveFreed
 `cpu_prove_mid`: on a rate in `1..=4` and a run that `execute_with` gives, the call of `cpu::prove` reaches directive 23 with what `execute_with`'s contract says of its
 return (`Ex`), and from that state it goes on to `Stp'`, where the premise on `prove_execution`'s call ends. The run's blocks and the lanes' are the same at both. The steps
 after 23 may use a finer representation of the run, `XR' i`, where `i` is what the contract's `XR` leaves open (`hX`), and a runtime `rt'` with more in its invariant, which
-the return gives (`hR`).
+the return gives (`hR`). `cpu_prove_mid_or`: the same where the call of `prove_execution` may return; then `cpu::prove` returns.
 -/
 
 namespace ProverX64V3Clmul.Shim.CpuProve
@@ -32,8 +32,9 @@ end
 
 public section
 
-/-- **`cpu::prove` to directive 23, and from there to `Stp'`.** -/
-theorem cpu_prove_mid [Host] {Trace Block ι : Type} {k : Nat} (hp : Placed code k)
+/-- **`cpu::prove` to directive 23, and from there to its return, or to `Stp'`.** `hpe`: the call of `prove_execution` may return (`ProveExecutionFreedPost`). `G`: one more fact of that return, with
+which the runtime `rt'` of the later steps has the invariant of `rt` (`hR'`). -/
+theorem cpu_prove_mid_or [Host] {Trace Block ι : Type} {k : Nat} (hp : Placed code k)
     {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {XR : ExecRepr Trace Block}
     {rt : Runtime} {S Sc : Nat} {x : Input} {σ0 : RtState} {m0 : MachineData}
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat} (hρ : 1 ≤ ρ ∧ ρ ≤ 4)
@@ -42,12 +43,15 @@ theorem cpu_prove_mid [Host] {Trace Block ι : Type} {k : Nat} (hp : Placed code
     {Ex : List HeapBlock → MachineData → MachineData → List HeapBlock → List HeapBlock → Prop} {Stp : MachineState → Prop}
     {Stp' : ι → List HeapBlock → List HeapBlock → MachineState → Prop} {XR' : ι → ExecRepr Trace Block}
     (hX : ∀ {d a e bl}, XR.execAt d a e bl → ∃ i, (XR' i).execAt d a e bl) (hL : ∀ i {d p n ks}, XR.lanesAt d p n ks → (XR' i).lanesAt d p n ks)
-    {rt' : Runtime} (hR : ∀ {σ m d ebl kbl}, rt.Inv σ d.dmem → Ex bl m d ebl kbl → rt'.Inv σ d.dmem) (hex : ExecuteWithFromAnd S Ex Stp σ0 m0 PR C XR rt Sc x)
+    {rt' : Runtime} (hR : ∀ {σ m d ebl kbl}, rt.Inv σ d.dmem → Ex bl m d ebl kbl → rt'.Inv σ d.dmem) {G : Prop} (hR' : G → ∀ {σ d}, rt'.Inv σ d → rt.Inv σ d)
+    (hex : ExecuteWithFromAnd S Ex Stp σ0 m0 PR C XR rt Sc x)
     (hpe : ∀ i σ ebl kbl m, ProveExecutionFreedPre PR (XR' i) rt' Sc σ x program bl e ks ebl kbl ρ m ∧ FromEntry σ0 m0 σ m ∧ ExecutionCall σ0 S m0 σ (ebl ++ kbl) m →
-      Eventually (step1 Host.exe) (Stp' i ebl kbl) ⟨m, Kraken.label! proveExecutionLabel⟩)
+      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ProveExecutionFreedPost C rt' Sc σ x program e ks ebl kbl ρ m st.data ∧ G) ∨
+        Stp' i ebl kbl st) ⟨m, Kraken.label! proveExecutionLabel⟩)
     (hmc : MemcpySpec Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ i ebl kbl, AtReturn k S m0 (Ex bl) ebl kbl st ∧
-        (XR' i).execAt st.data.dmem (base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (step1 Host.exe) (Stp' i ebl kbl) st)
+        (XR' i).execAt st.data.dmem (base m0 + BitVec.ofNat 64 384) e ebl ∧
+        Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuProvePostM C rt S σ0 x program ρ m0 st.data ∧ G) ∨ Stp' i ebl kbl st) st)
       ⟨m0, Kraken.label! cpuProveLabel⟩ := by
   have hr9 : (reg m0 .r9).toNat = ρ := hpre.2.2.2.2.2.2.2.2.2.1
   subst hr9
@@ -81,17 +85,43 @@ theorem cpu_prove_mid [Host] {Trace Block ι : Type} {k : Nat} (hp : Placed code
   refine Eventually.bind (afterExec_step hp (fun _ _ _ h ↦ h) hmc hS' hpre hB) fun st1 ⟨g1, h1⟩ ↦ ?_
   refine Eventually.bind (afterCopy_step hp h1) fun st2 h2 ↦ ?_
   rcases h2 with ⟨g2, h2⟩ | ⟨g2, h2⟩
-  · refine (okRunFreed_step_and (G := False) (Stp := Stp' i ebl kbl) hp (fun _ _ _ h ↦ h)
-      (fun σ e' ks' ebl' kbl' hr hb m' hm ↦ ?_) hS' hpre h2).mono fun st3 h3 ↦
-      h3.elim (fun ⟨_, h⟩ ↦ h.p.2.elim) id
+  · refine Eventually.bind (okRunFreed_step_and (G := G) (Stp := Stp' i ebl kbl) hp (fun _ _ _ h ↦ h)
+      (fun σ e' ks' ebl' kbl' hr hb m' hm ↦ ?_) hS' hpre h2) fun st3 h3 ↦ ?_
+    swap
+    · rcases h3 with ⟨g3, h3⟩ | h3
+      · obtain ⟨⟨r1, σ2, r2, r3⟩, hG⟩ := h3.p
+        have h4 : At2 k m0 frameSize (Out σ0 S m0) NoH (tail 67) (FinP C rt σ0 m0 x program) g3 st3 (rtRel σ0.own) :=
+          ⟨h3.pc, h3.fixed, h3.wf, h3.m, h3.kept, h3.frame, h3.outer, h3.born, r1, σ2, ⟨hR' hG r2.1, r2.2⟩, r3⟩
+        exact (tail_step hp hpre (show frameSize ≤ S by omega) (.inl rfl) h4).mono fun _ h ↦ .inl ⟨h.1, h.2.1, h.2.2, hG⟩
+      · exact .done _ (.inr h3)
     obtain ⟨rfl, rfl⟩ := hb
     rw [hrun] at hr
     obtain ⟨he, rfl⟩ := Prod.ext_iff.1 hr
     cases he
-    exact (hpe i σ _ _ m' ⟨hm.1, hm.2.1, hm.2.2.1⟩).mono fun _ h ↦ .inr h
+    exact hpe i σ _ _ m' ⟨hm.1, hm.2.1, hm.2.2.1⟩
   · obtain ⟨-, e', he⟩ := h2.p
     have : (.ok e : Except (EntryTypes Trace Block).ExecError _) = .error e' := (congrArg Prod.fst hrun).symm.trans he
     cases this
+
+/-- **`cpu::prove` to directive 23, and from there to `Stp'`.** -/
+theorem cpu_prove_mid [Host] {Trace Block ι : Type} {k : Nat} (hp : Placed code k)
+    {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {XR : ExecRepr Trace Block}
+    {rt : Runtime} {S Sc : Nat} {x : Input} {σ0 : RtState} {m0 : MachineData}
+    {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat} (hρ : 1 ≤ ρ ∧ ρ ≤ 4)
+    (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) {e : Execution (EntryTypes Trace Block)} {ks : Blocks}
+    (hrun : C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks))
+    {Ex : List HeapBlock → MachineData → MachineData → List HeapBlock → List HeapBlock → Prop} {Stp : MachineState → Prop}
+    {Stp' : ι → List HeapBlock → List HeapBlock → MachineState → Prop} {XR' : ι → ExecRepr Trace Block}
+    (hX : ∀ {d a e bl}, XR.execAt d a e bl → ∃ i, (XR' i).execAt d a e bl) (hL : ∀ i {d p n ks}, XR.lanesAt d p n ks → (XR' i).lanesAt d p n ks)
+    {rt' : Runtime} (hR : ∀ {σ m d ebl kbl}, rt.Inv σ d.dmem → Ex bl m d ebl kbl → rt'.Inv σ d.dmem) (hex : ExecuteWithFromAnd S Ex Stp σ0 m0 PR C XR rt Sc x)
+    (hpe : ∀ i σ ebl kbl m, ProveExecutionFreedPre PR (XR' i) rt' Sc σ x program bl e ks ebl kbl ρ m ∧ FromEntry σ0 m0 σ m ∧ ExecutionCall σ0 S m0 σ (ebl ++ kbl) m →
+      Eventually (step1 Host.exe) (Stp' i ebl kbl) ⟨m, Kraken.label! proveExecutionLabel⟩)
+    (hmc : MemcpySpec Sc) (hS : Sc + 1024 ≤ S) :
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ i ebl kbl, AtReturn k S m0 (Ex bl) ebl kbl st ∧
+        (XR' i).execAt st.data.dmem (base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (step1 Host.exe) (Stp' i ebl kbl) st)
+      ⟨m0, Kraken.label! cpuProveLabel⟩ :=
+  (cpu_prove_mid_or hp hρ hpre hrun hX hL hR (G := False) (fun h ↦ h.elim) hex (fun i σ ebl kbl m h ↦ (hpe i σ ebl kbl m h).mono fun _ ↦ .inr) hmc hS).mono fun _ ↦
+    Or.imp_right fun ⟨i, ebl, kbl, h1, h2, h3⟩ ↦ ⟨i, ebl, kbl, h1, h2, h3.mono fun _ h ↦ h.elim (fun h ↦ h.2.2.2.elim) id⟩
 
 end
 
