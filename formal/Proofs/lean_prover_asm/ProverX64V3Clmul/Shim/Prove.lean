@@ -183,6 +183,105 @@ theorem frame_held (he : EntryBase c x R) {o n : Nat} (hon : o + n ≤ frameSize
   rw [addr_add]
   exact held_frame he (by omega)
 
+/-- **The call of `cpu::prove` at `s1`, and Prove's code after it.** `hA` to `hpc`: the cut before the call and the leaf to it; `hn1`, `ht1`: the runtime at the call, and the blocks that Prove gives back
+later; `hret`: this one call, which returns or ends in `Stp`; `KP`: the code after the return, to an end `E`. -/
+theorem prove_back {E Stp : MachineState → Prop} (H : Hyp PR c x R r) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s s1 : MachineState}
+    (hA : At2 c.k c.m0 frameSize c.Out NoH callProve P g s (rtRel c.σ₀.own)) (hgw : GW r 0 0 g) (hrate : x.rho < 2 ^ 32) (hbuf : ¬ (c.cap ≠ 0 ∧ c.buf.toNat = 0)) (houtp : g 22 = c.outp)
+    (hm : Match (callProve.envAt c.k g s.data) wCallProve.S0 s1.data) (hpc : Stop.Ok (callProve.envAt c.k g s.data) c.k s1 (.call cpuProveLabel afterProve.i))
+    {σ : RtState} (hn1 : RtNow c σ s1.data.dmem) (ht1 : TodoOk c σ (r.elems 0 ++ r.wb ++ r.bl) r.dh s1.data.dmem)
+    (KP : ∀ g s dp rb, At2 c.k c.m0 frameSize c.Out NoH afterProve (PF C c x r dp rb rb 0 0) g s (rtRel c.σ₀.own) → Eventually (step1 Host.exe) E s)
+    (hret : Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf s1.data ∧ rspOf st.data = rspOf s1.data + 8#64 ∧ CpuProvePostM C c.rt c.S σ x r.program x.rho s1.data st.data) ∨ Stp st) s1) :
+    Eventually (step1 Host.exe) (fun st ↦ E st ∨ Stp st) s1 := by
+  have he := H.he
+  have hA0 : callProve.rs[0]? = some (17, frameSize + 8) := rfl
+  have hfs : frameSize = 912 := rfl
+  have hk1 : KeptRel (rtRel c.σ₀.own) c.m0.dmem s1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hb0 : (callProve.envAt c.k g s.data).regions[0]? = some (c.base, frameSize + 8) := base0 hA0 hA.fixed s.data _
+  have hrsp1 : rspOf s1.data = c.base := by
+    rw [show c.base = c.base + BitVec.ofNat 64 0 by simp]
+    exact leaf_ptr0 hA0 hA.fixed hm (by heavy_decide)
+  have hrdi : reg s1.data .rdi = c.base + BitVec.ofNat 64 48 := leaf_ptr0 hA0 hA.fixed hm (by heavy_decide)
+  -- The ghosts past the call: the result's words (`70` on), the others the cut's.
+  have hg' : ∀ d j, (j < 70 ∨ 83 ≤ j) → gC [] [] resM13 (callProve.envAt c.k g s.data) d j = g j :=
+    fun d j hj ↦ by
+      simp only [gC, List.find?_nil, resM13_none hj]
+      rfl
+  have hscr : ∀ a, scratch s1.data c.S a → c.Below a := fun a h ↦ by
+    unfold scratch at h
+    rwa [hrsp1] at h
+  refine Eventually.bind (At2.callS (Stp := Stp) (H' := NoH) hA hm hpc
+    (Pc := fun m ↦ m = s1.data)
+    (Qc := CpuProvePostM C c.rt c.S σ x r.program x.rho)
+    (fun m hm1 ↦ by
+      subst hm1
+      have e : (⟨s1.data, Kraken.label! cpuProveLabel⟩ : MachineState) = s1 := by rw [← hpc.1]
+      rw [e]
+      exact hret) rfl rfl
+    (σ := []) (res := []) (resM := resM13) (p := 6) (lim := [(0, 0, 8)]) (clim := [(0, 48, 344)])
+    (cp := []) (Rc := Rc c σ (fun _ ↦ False) s1.data) (B := afterProve)
+    (P' := fun g' d ↦ ∃ dp rb, PF C c x r dp rb rb 0 0 g' d) (by heavy_decide) ?_) fun s2 h ↦ ?_
+  · intro s2 hq
+    obtain ⟨σ', ⟨hrp, hown'⟩, hdf2, hkl, bl, hres, hO⟩ := hq
+    rw [hrdi] at hrp hres
+    -- The slot's bytes are the frame's.
+    have hslot : ∀ a, InRange (c.base + BitVec.ofNat 64 48) 296 a → c.Held a :=
+      fun a h ↦ frame_held he (by decide) h
+    have hto : TodoOk c σ' (r.elems 0 ++ r.wb ++ r.bl) r.dh s2.data.dmem :=
+      todo_post he hn1 ht1 (W := InRange (c.base + BitVec.ofNat 64 48) 296)
+        (hrp.2.2.2.1.mono fun a h ↦ by
+          rcases h with h | h | h | h
+          · exact .inl h
+          · exact .inr (.inl (hscr a h))
+          · exact .inr (.inr (.inl h))
+          · exact .inr (.inr (.inr h)))
+        (fun b hb ↦ hkl b (ht1.2 b hb).1 (ht1.2 b hb).2.2.2)
+        fun b hb i hi h ↦ (hslot _ h).not_fresh ((ht1.2 b hb).2.1 i hi)
+    have hn2 : RtNow c σ' s2.data.dmem := rtNow_post hrp hn1.2.2.2 hk1 fun a ha _ hns hsome ↦ by
+      rcases hown' a ha with h | h
+      · exact absurd h hns
+      · rw [Option.isNone_iff_eq_none.mp h] at hsome
+        cases hsome
+    have hk2 : KeptRel (rtRel c.σ₀.own) c.m0.dmem s2.data.dmem := hk1.trans_rt hrp.keep (fun _ h ↦ h) hn1.2.2.2
+    refine ⟨callEff_rt he rfl rfl hA hrp hn1.2.2.2 hk1 hrsp1 (G := fun _ ↦ False)
+        (fun a h ↦ .inl ⟨(0, 48, 344), List.mem_singleton_self _, c.base, frameSize + 8, hb0, ?_⟩)
+        (fun _ h ↦ h.elim) (fun r' b n h6 hr' ↦ absurd (regions_lt hr') (by
+          show ¬ r' < 6
+          omega)),
+      fun _ hc ↦ (List.not_mem_nil hc).elim, fresh2_none (by decide), fun q hq ↦ ?_,
+      fun _ hq ↦ (List.not_mem_nil hq).elim,
+      fun a h ↦ .inl (covered_all (ex := exOf [] resM13) (gC_gok _ _ _ _ _) (by heavy_decide)
+        (h.elim id False.elim)),
+      s2.data.dmem, bl, ⟨σ', hn2, todo_owned hn1 hk1 ht1 hO fun b hb ↦ (hto.2 b hb).1⟩, hdf2,
+      hgw.mono (fun j hj ↦ hg' _ j (by omega)) ((hg' _ 66 (by omega)).trans hgw.len)
+        ((hg' _ 67 (by omega)).trans hgw.fpc) hgw.lt,
+      fun b hb i hi ↦ (hto.2 b hb).2.2.1 i hi, hrate, hbuf, (hg' _ 22 (by omega)).trans houtp,
+      resultAt_congr (fun k hk ↦ ?_) hres⟩
+    · have := he.rsp
+      have hbt := Ctx.base_toNat he
+      have hnw : (c.base + BitVec.ofNat 64 48).toNat = c.base.toNat + 48 :=
+        toNat_add_ofNat _ _ (by omega)
+      rw [inRange_iff (by omega), hnw] at h
+      dsimp only
+      omega
+    · simp only [afterProve, mk, List.mem_singleton] at hq
+      subst hq
+      exact alias_outA rfl ((hg' _ 22 (by omega)).trans houtp)
+        ((hg' _ _ (by decide)).trans (hA.fixed.regs .rsi))
+    · -- The result's word `k`: ghost `70 + k`, read after the call.
+      have hmap : Mapped s2.data.dmem (c.base + BitVec.ofNat 64 48 + BitVec.ofNat 64 (8 * k)) 8 :=
+        fun i hi ↦ by
+          rw [addr_add, addr_add]
+          exact hk2.getRt (held_frame he (by omega)).2.1 (held_frame he (by omega)).1
+      simp only [resF, gC, List.find?_nil, resM13_find hk, Env.base_eq hb0]
+      rw [show c.base + BitVec.ofNat 64 (48 + 8 * k) = c.base + BitVec.ofNat 64 48 +
+        BitVec.ofNat 64 (8 * k) from (addr_add _ _ _).symm, word_eq hmap, BitVec.toNat_ofNat,
+        Nat.mod_eq_of_lt (LibcWitness.wordOf_lt _ _)]
+      rfl
+  · rcases h with h | h
+    · obtain ⟨dp, rb, hp2⟩ := h.p
+      exact (KP _ _ dp rb { h with p := hp2 }).mono fun _ ↦ .inl
+    · exact .done _ (.inr h)
+
 /-- **The call of `cpu::prove`**: from `callProve`, its contract (`CpuProveSpec`), to `afterProve`
 with `PF` in the memory the call leaves (or an allocation failure), then the entry's end. -/
 theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuProveSpec PR C c.rt c.S x)
@@ -282,83 +381,10 @@ theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuProveSpec PR C c.rt c.S x)
         omega
       rw [hrdi, hrsi]
       exact ⟨hfg (by decide), hfg (by decide)⟩
-  -- The ghosts past the call: the result's words (`70` on), the others the cut's.
-  have hg' : ∀ d j, (j < 70 ∨ 83 ≤ j) → gC [] [] resM13 (callProve.envAt c.k g s.data) d j = g j :=
-    fun d j hj ↦ by
-      simp only [gC, List.find?_nil, resM13_none hj]
-      rfl
-  have hscr : ∀ a, scratch s1.data c.S a → c.Below a := fun a h ↦ by
-    unfold scratch at h
-    rwa [hrsp1] at h
-  refine Eventually.bind (At2.callS (Stp := AtAllocFailure) (H' := NoH) hA hm hpc
-    (Pc := CpuProvePreGot PR c.rt c.S σ x r.program r.bl x.rho)
-    (Qc := CpuProvePostM C c.rt c.S σ x r.program x.rho)
-    (hcpu σ r.program r.bl x.rho ⟨r.A, r.pI, r.pH, r.pA, r.pNB, r.pNL, r.pS, r.pE, r.pV, r.o,
-      hr.encodes, hr.mainFrame, hr.areas, hr.start⟩) hpre rfl
-    (σ := []) (res := []) (resM := resM13) (p := 6) (lim := [(0, 0, 8)]) (clim := [(0, 48, 344)])
-    (cp := []) (Rc := Rc c σ (fun _ ↦ False) s1.data) (B := afterProve)
-    (P' := fun g' d ↦ ∃ dp rb, PF C c x r dp rb rb 0 0 g' d) (by heavy_decide) ?_) fun s2 h ↦ ?_
-  · intro s2 hq
-    obtain ⟨σ', ⟨hrp, hown'⟩, hdf2, hkl, bl, hres, hO⟩ := hq
-    rw [hrdi] at hrp hres
-    -- The slot's bytes are the frame's.
-    have hslot : ∀ a, InRange (c.base + BitVec.ofNat 64 48) 296 a → c.Held a :=
-      fun a h ↦ frame_held he (by decide) h
-    have hto : TodoOk c σ' (r.elems 0 ++ r.wb ++ r.bl) r.dh s2.data.dmem :=
-      todo_post he hn1 ht1 (W := InRange (c.base + BitVec.ofNat 64 48) 296)
-        (hrp.2.2.2.1.mono fun a h ↦ by
-          rcases h with h | h | h | h
-          · exact .inl h
-          · exact .inr (.inl (hscr a h))
-          · exact .inr (.inr (.inl h))
-          · exact .inr (.inr (.inr h)))
-        (fun b hb ↦ hkl b (ht1.2 b hb).1 (ht1.2 b hb).2.2.2)
-        fun b hb i hi h ↦ (hslot _ h).not_fresh ((ht1.2 b hb).2.1 i hi)
-    have hn2 : RtNow c σ' s2.data.dmem := rtNow_post hrp hn1.2.2.2 hk1 fun a ha _ hns hsome ↦ by
-      rcases hown' a ha with h | h
-      · exact absurd h hns
-      · rw [Option.isNone_iff_eq_none.mp h] at hsome
-        cases hsome
-    have hk2 : KeptRel (rtRel c.σ₀.own) c.m0.dmem s2.data.dmem := hk1.trans_rt hrp.keep (fun _ h ↦ h) hn1.2.2.2
-    refine ⟨callEff_rt he rfl rfl hA hrp hn1.2.2.2 hk1 hrsp1 (G := fun _ ↦ False)
-        (fun a h ↦ .inl ⟨(0, 48, 344), List.mem_singleton_self _, c.base, frameSize + 8, hb0, ?_⟩)
-        (fun _ h ↦ h.elim) (fun r' b n h6 hr' ↦ absurd (regions_lt hr') (by
-          show ¬ r' < 6
-          omega)),
-      fun _ hc ↦ (List.not_mem_nil hc).elim, fresh2_none (by decide), fun q hq ↦ ?_,
-      fun _ hq ↦ (List.not_mem_nil hq).elim,
-      fun a h ↦ .inl (covered_all (ex := exOf [] resM13) (gC_gok _ _ _ _ _) (by heavy_decide)
-        (h.elim id False.elim)),
-      s2.data.dmem, bl, ⟨σ', hn2, todo_owned hn1 hk1 ht1 hO fun b hb ↦ (hto.2 b hb).1⟩, hdf2,
-      hp.gw.mono (fun j hj ↦ hg' _ j (by omega)) ((hg' _ 66 (by omega)).trans hp.gw.len)
-        ((hg' _ 67 (by omega)).trans hp.gw.fpc) hp.gw.lt,
-      fun b hb i hi ↦ (hto.2 b hb).2.2.1 i hi, hp.rate, hp.buf, (hg' _ 22 (by omega)).trans hp.outp,
-      resultAt_congr (fun k hk ↦ ?_) hres⟩
-    · have := he.rsp
-      have hbt := Ctx.base_toNat he
-      have hnw : (c.base + BitVec.ofNat 64 48).toNat = c.base.toNat + 48 :=
-        toNat_add_ofNat _ _ (by omega)
-      rw [inRange_iff (by omega), hnw] at h
-      dsimp only
-      omega
-    · simp only [afterProve, mk, List.mem_singleton] at hq
-      subst hq
-      exact alias_outA rfl ((hg' _ 22 (by omega)).trans hp.outp)
-        ((hg' _ _ (by decide)).trans (hA.fixed.regs .rsi))
-    · -- The result's word `k`: ghost `70 + k`, read after the call.
-      have hmap : Mapped s2.data.dmem (c.base + BitVec.ofNat 64 48 + BitVec.ofNat 64 (8 * k)) 8 :=
-        fun i hi ↦ by
-          rw [addr_add, addr_add]
-          exact hk2.getRt (held_frame he (by omega)).2.1 (held_frame he (by omega)).1
-      simp only [resF, gC, List.find?_nil, resM13_find hk, Env.base_eq hb0]
-      rw [show c.base + BitVec.ofNat 64 (48 + 8 * k) = c.base + BitVec.ofNat 64 48 +
-        BitVec.ofNat 64 (8 * k) from (addr_add _ _ _).symm, word_eq hmap, BitVec.toNat_ofNat,
-        Nat.mod_eq_of_lt (LibcWitness.wordOf_lt _ _)]
-      rfl
-  · rcases h with h | h
-    · obtain ⟨dp, rb, hp2⟩ := h.p
-      exact post_final H { h with p := hp2 }
-    · exact .done _ (.inr h)
+  refine (prove_back (Stp := AtAllocFailure) H hA hp.gw hp.rate hp.buf hp.outp hm hpc hn1 ht1 (fun _ _ _ _ ↦ post_final H) ?_).mono fun _ h ↦ h.elim id .inr
+  have h := hcpu σ r.program r.bl x.rho ⟨r.A, r.pI, r.pH, r.pA, r.pNB, r.pNL, r.pS, r.pE, r.pV, r.o, hr.encodes, hr.mainFrame, hr.areas, hr.start⟩ s1.data hpre
+  have e : s1.pc = Kraken.label! cpuProveLabel := hpc.1
+  rwa [← e] at h
 
 end
 

@@ -139,10 +139,10 @@ theorem long_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
   have hW := hp.W_ok hres
   simp only [hlt, ↓reduceIte] at hW
   exact At2.walk H.hp hA wAfterFree105 ⟨trivial, trivial⟩
-    ⟨fun _ ⟨hm, _, hpc⟩ ↦ PF.toL2 H rfl hA hp (by rw [hW]) (by rw [hW]) (by rw [hW]) hm hpc
+    ⟨fun _ ⟨hm, _, hpc⟩ ↦ (PF.toL2 H rfl hA hp (by rw [hW]) (by rw [hW]) (by rw [hW]) hm hpc
       (σ := [(29, .lit 3)]) (lim := []) (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) rfl
       (by heavy_decide) (fun j hj ↦ gOf_notin _ (by simpa using fun h ↦ hj h.symm))
-      (by rw [hW]; rfl), trivial⟩
+      (by rw [hW]; rfl)).mono fun _ h ↦ h.final, trivial⟩
 
 /-- **The proof's length written**: within the buffer to `fits`; else its buffer given back, the
 status `3`. -/
@@ -194,11 +194,11 @@ theorem okPath_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
       simpa using this
     simp only [hlt, ↓reduceIte] at hW
     have hp' := hp.repend (pend' := []) (by rw [hrb, h1]; rfl)
-    refine PF.toL2' H rfl hA hp' (by rw [hW]) hm hpc (σ := [(66, .var 73), (29, .lit 3)])
+    refine (PF.toL2' H rfl hA hp' (by rw [hW]) hm hpc (σ := [(66, .var 73), (29, .lit 3)])
       (lim := [(2, 16, 24)]) (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) rfl
       (by heavy_decide) (hp.gw.mono (fun j hj ↦ gOf_notin _ (by simp; omega))
         (by rw [hW]; exact h73) (by rw [hW]; exact (gOf_notin _ (by simp)).trans hp.gw.fpc)
-        (by rw [hW]; exact ⟨hlen, (by decide : (0 : Nat) < 2 ^ 64)⟩)) (by rw [hW]; rfl)
+        (by rw [hW]; exact ⟨hlen, (by decide : (0 : Nat) < 2 ^ 64)⟩)) (by rw [hW]; rfl)).mono fun _ h ↦ h.final
   · -- Longer: its buffer given back.
     have hlt : c.cap < bs.length := by
       have := hc.2.1
