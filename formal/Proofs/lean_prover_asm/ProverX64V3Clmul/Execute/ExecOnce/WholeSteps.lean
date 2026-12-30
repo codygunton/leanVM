@@ -28,6 +28,7 @@ What is left are the ends with an error: Prove's return for a bad input (`Return
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 LeanVM LeanVM.Protocol.Verifier LeanVM.Semantics LeanVM.Extraction LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
@@ -60,13 +61,13 @@ inductive RunStop [Host] (md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode) (Et 
   | alloc (h : AllocAbort st ∨ AllocationStop st ∨ FailStop st)
   /-- An end inside the setup of `TOPOLOGY` (in `Et`) or of `POOL` (in `Ep`), in a call of `execute_once`. -/
   | setup (h : SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st)
-  /-- An end in `Ep` inside the setup of `POOL`, in the build from its start `m` (118), which the run came to. -/
+  /-- An end in `Ep` inside the setup of `POOL`, in the build from its start `m` (118), which is in `At`. -/
   | pool {m : MachineData} {Si : Nat} (at_ : At ⟨m, Host.addrOf (cd + 118)⟩) (h : ProverAsm.Contract.Prove.EntryImage.PoolStopInOf Ep (holeRt b.rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ st)
   /-- The entry of a failed allocation or of a capacity overflow, or of `resume_unwind` (`JoinStop`). These are the stops that a dispatch of `segments::run` can have, but nothing here ties the state to a call
   of `segments::run`: any state of the run at such an entry is one.
   `md`: how much is said of it (`SegMode`). -/
   | segment (h : md.Stops JoinStop st)
-  /-- A stop inside `prove_execution`'s call of `layout_of`, from directive 69 at `d`, which the run came to. -/
+  /-- A stop inside `prove_execution`'s call of `layout_of`, from directive 69 at `d`, which is in `At`. -/
   | layout {d : MachineData} (at_ : At ⟨d, Host.addrOf (cd + 69)⟩) (h : LayoutStopOf Lc b.rt (execStack b) cd d st)
 
 /-- **The end `e` of the build (2656) and the end `f` of the trace's drop (2658)**, after the states `C`, for the cut `w` at 1856: what the process keeps at `e`, with a ready pool, and at `f`, with all that
@@ -101,7 +102,7 @@ def ExecutionInWhole [Host] (Ep : MachineState → Prop) (b : ProverX64V3Clmul.S
     BuildWhole Ep b H S Si k σ M tb off x (reg mx .r8) (bl ++ gPowBlocks m1.dmem) a m1 L (D ++ [⟨d, Host.addrOf (k + 69)⟩] ++ [⟨m1, Host.addrOf (k + 118)⟩])
 
 /-- **`prove_execution`'s entry `q` with the published run**, after the states `D`, and `ExecutionInWhole` from it. An end with an error is there only if `Er`. -/
-def EntryWhole [Host] (Ep : MachineState → Prop) (Er : Prop) (H : BitVec 64 → Prop) (Block : Type) (N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop)
+def EntryWhole [CallShape] [Host] (Ep : MachineState → Prop) (Er : Prop) (H : BitVec 64 → Prop) (Block : Type) (N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop)
     (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
     {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState)
     (m0 : MachineData) (L D : List MachineState) : Prop :=
@@ -113,7 +114,7 @@ def EntryWhole [Host] (Ep : MachineState → Prop) (Er : Prop) (H : BitVec 64 �
 
 /-- **From a state in the first call of `execute_once` at `m`, the last of `D`, with no early end**: its return `r` with its postcondition. If the result is not `None`: `EntryWhole`. If it is `None`:
 the second call at `m2` with its precondition for the runtime and the shared memory that the first call left (`OnceLeft`), its call `w` of `walk::<Mem>`, the walk's return `e`, the second call's return `r2`, each with what `SecondOn` says of it, and `EntryWhole`. -/
-def ReturnedWhole [Host] (Ep : MachineState → Prop) (Er : Prop) (H : BitVec 64 → Prop) (Block : Type) (N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop)
+def ReturnedWhole [CallShape] [Host] (Ep : MachineState → Prop) (Er : Prop) (H : BitVec 64 → Prop) (Block : Type) (N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop)
     (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S k ke : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
     {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState)
     (m0 m : MachineData) (L D : List MachineState) : Prop :=
@@ -123,7 +124,7 @@ def ReturnedWhole [Host] (Ep : MachineState → Prop) (Er : Prop) (H : BitVec 64
       fieldOf r.data.dmem (reg m .rdi) 0 = 2 ^ 64 - 1 ∧ ∃ (m2 : MachineData) (σ1 : RtState) (H1 : BitVec 64 → Prop) (w e r2 : MachineState),
         D ++ [r] ++ [⟨m2, Kraken.label! executeOnceLabel⟩] ++ [w] ++ [e] ++ [r2] <+ L ∧
         OnceLeft (publishVocab tb off σ0 m0 m0.dmem) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprOf Block N) b.rt (S + segRunFrame + frameSize) σ0 (Hm m0.dmem) program true m r.data σ1 H1 ∧
-        ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun p ↦ callMine b.S m0 p ∨ HeldMem σ0 (Hm m0.dmem) p) σ0 m0 shimRepr b.rt (S + segRunFrame + frameSize) σ1 H1 x program bl0 false m2 ∧
+        ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun p ↦ callMine b.S m0 p ∨ HeldMem σ0 (Hm m0.dmem) p) σ0 m0 callRepr b.rt (S + segRunFrame + frameSize) σ1 H1 x program bl0 false m2 ∧
         w.pc = Host.addrOf ke ∧ retOf w.data = Host.addrOf (k + 1250) ∧
         (∃ (K : WalkMem.MemWalkKit) (σ : RtState) (bl : List Region) (t : Option Hints.GPowHdr), K.Held = rowsHeld.Held ∧
           WalkCall K b.rt (S + 2448) σ (onePlan program) x.prog (firstState x program) [] .never bl t w ∧ e.pc = retOf w.data ∧ rspOf e.data = rspOf w.data + 8#64 ∧
@@ -223,7 +224,7 @@ variable {Block : Type} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Sta
 
 /-- **`prove_execution`'s entry with no early end.** `hEr`: what follows from an input error of the model for this run, where the call's stack has room for
 `prove_execution`. -/
-theorem EntryOnOf.whole (h : EntryOnOf namedLeg Ep Lc Block N b tb off cd Hm x Rp program y es bl0 σ0 m0 L D) (ha : ∀ q ∈ L, At q) (hn : ∀ q ∈ L, ¬ RunStop md Et Ep Lc At b tb off cd q)
+theorem EntryOnOf.whole_on [CallShape] (h : EntryOnOf namedLeg Ep Lc Block N b tb off cd Hm x Rp program y es bl0 σ0 m0 L D) (ha : ∀ q ∈ L, At q) (hn : ∀ q ∈ L, ¬ RunStop md Et Ep Lc At b tb off cd q)
     (A : AtProve b tb cell off Hm x σ0 program bl0 m0) (hl : ExecLoaded (fun p ↦ callMine b.S m0 p ∨ HeldMem σ0 (Hm m0.dmem) p) σ0 m0 tb off) (hE : EntryBlocks b H (Hm m0.dmem) σ0 m0)
     (hEr : (3968 ≤ b.S → LateResult (Block := Block) (lateCallees (serialExec program y es) ⟨y.2.2.toList⟩) x program (serialExec program y es) ⟨y.2.2.toList⟩) → Er) :
     EntryWhole Ep Er H Block N b tb off cd Hm x Rp program y es bl0 σ0 m0 L D := by
@@ -237,18 +238,32 @@ theorem EntryOnOf.whole (h : EntryOnOf namedLeg Ep Lc Block N b tb off cd Hm x R
   refine (executionIn_whole h ha hn hl A.shared.image hE).imp_left fun ⟨s, hs, h⟩ ↦ ⟨s, hs, ?_⟩
   exact h.imp (fun h ↦ ⟨late _ h, h⟩) fun ⟨h1, s', hs', h⟩ ↦ ⟨h1, s', hs', late _ h, h⟩
 
+/-- **`whole_on` for the C entry's program** (`shimRepr`). -/
+theorem EntryOnOf.whole (h : EntryOnOf namedLeg Ep Lc Block N b tb off cd Hm x Rp program y es bl0 σ0 m0 L D) (ha : ∀ q ∈ L, At q) (hn : ∀ q ∈ L, ¬ RunStop md Et Ep Lc At b tb off cd q)
+    (A : AtProve b tb cell off Hm x σ0 program bl0 m0) (hl : ExecLoaded (fun p ↦ callMine b.S m0 p ∨ HeldMem σ0 (Hm m0.dmem) p) σ0 m0 tb off) (hE : EntryBlocks b H (Hm m0.dmem) σ0 m0)
+    (hEr : (3968 ≤ b.S → LateResult (Block := Block) (lateCallees (serialExec program y es) ⟨y.2.2.toList⟩) x program (serialExec program y es) ⟨y.2.2.toList⟩) → Er) :
+    EntryWhole Ep Er H Block N b tb off cd Hm x Rp program y es bl0 σ0 m0 L D :=
+  EntryOnOf.whole_on h ha hn A hl hE hEr
+
 /-- **From a state in the first call of `execute_once` with no early end.** -/
-theorem ReturnedOnOf.whole (h : ReturnedOnOf namedLeg md Et Ep Lc Block N b tb off cd S k ke Hm x Rp program y es bl0 σ0 m0 m L D) (ha : ∀ q ∈ L, At q) (hn : ∀ q ∈ L, ¬ RunStop md Et Ep Lc At b tb off cd q)
+theorem ReturnedOnOf.whole_on [CallShape] (h : ReturnedOnOf namedLeg md Et Ep Lc Block N b tb off cd S k ke Hm x Rp program y es bl0 σ0 m0 m L D) (ha : ∀ q ∈ L, At q) (hn : ∀ q ∈ L, ¬ RunStop md Et Ep Lc At b tb off cd q)
     (A : AtProve b tb cell off Hm x σ0 program bl0 m0) (hl : ExecLoaded (fun p ↦ callMine b.S m0 p ∨ HeldMem σ0 (Hm m0.dmem) p) σ0 m0 tb off) (hE : EntryBlocks b H (Hm m0.dmem) σ0 m0)
     (hEr : (3968 ≤ b.S → LateResult (Block := Block) (lateCallees (serialExec program y es) ⟨y.2.2.toList⟩) x program (serialExec program y es) ⟨y.2.2.toList⟩) → Er) :
     ReturnedWhole Ep Er H Block N b tb off cd S k ke Hm x Rp program y es bl0 σ0 m0 m L D := by
   obtain ⟨r, hr, h⟩ := h
   obtain ⟨⟨r1, r2, r3⟩, h⟩ := h.resolve_left fun h ↦ hn r (mem_last hr) (.way h)
-  refine ⟨r, hr, r1, r2, r3, h.imp (fun h ↦ ⟨h.1, h.2.whole ha hn A hl hE hEr⟩) fun ⟨h0, h⟩ ↦ ⟨h0, ?_⟩⟩
+  refine ⟨r, hr, r1, r2, r3, h.imp (fun h ↦ ⟨h.1, h.2.whole_on ha hn A hl hE hEr⟩) fun ⟨h0, h⟩ ↦ ⟨h0, ?_⟩⟩
   obtain ⟨m2, σ1, H1, -, g0, g1, w, hw, h⟩ := h
   obtain ⟨⟨w1, w2⟩, K, σ, bl, t, w3, w4, e, he, h⟩ := h.resolve_left fun h ↦ hn w (mem_last hw) (.way h)
   obtain ⟨⟨e1, e2, e3⟩, r', hr', ⟨g2, g3, g4⟩, h⟩ := h.resolve_left fun h ↦ hn e (mem_last he) (.alloc (.inl h))
-  exact ⟨m2, σ1, H1, w, e, r', hr', g0, g1, w1, w2, ⟨K, σ, bl, t, w3, w4, e1, e2, e3⟩, g2, g3, g4, h.whole ha hn A hl hE hEr⟩
+  exact ⟨m2, σ1, H1, w, e, r', hr', g0, g1, w1, w2, ⟨K, σ, bl, t, w3, w4, e1, e2, e3⟩, g2, g3, g4, h.whole_on ha hn A hl hE hEr⟩
+
+/-- **`whole_on` for the C entry's program** (`shimRepr`). -/
+theorem ReturnedOnOf.whole (h : ReturnedOnOf namedLeg md Et Ep Lc Block N b tb off cd S k ke Hm x Rp program y es bl0 σ0 m0 m L D) (ha : ∀ q ∈ L, At q) (hn : ∀ q ∈ L, ¬ RunStop md Et Ep Lc At b tb off cd q)
+    (A : AtProve b tb cell off Hm x σ0 program bl0 m0) (hl : ExecLoaded (fun p ↦ callMine b.S m0 p ∨ HeldMem σ0 (Hm m0.dmem) p) σ0 m0 tb off) (hE : EntryBlocks b H (Hm m0.dmem) σ0 m0)
+    (hEr : (3968 ≤ b.S → LateResult (Block := Block) (lateCallees (serialExec program y es) ⟨y.2.2.toList⟩) x program (serialExec program y es) ⟨y.2.2.toList⟩) → Er) :
+    ReturnedWhole Ep Er H Block N b tb off cd S k ke Hm x Rp program y es bl0 σ0 m0 m L D :=
+  ReturnedOnOf.whole_on h ha hn A hl hE hEr
 
 end
 
@@ -275,12 +290,12 @@ theorem RunStop.allocOnly {Et Ep At : MachineState → Prop} {tb : BitVec 64} {o
   | segment h => exact .inl h
   | layout _ h => exact .inl (ProverAsm.Contract.Prove.EntryImage.LayoutStopAlloc.alloc h)
 
-/-- **A path of Prove with no stop has all its steps, in order** (`ProveSteps`). `ha`: the run came to each state of the path. `hn`: none is at a stop (`RunStop`). `Sp`: the stops of `start`. `Er`: what follows from an input error that the
+/-- **A path of Prove with no stop has all its steps, in order** (`ProveSteps`). `ha`: a run from `b` comes to each state of the path. `hn`: none is at a stop (`RunStop`). `Sp`: the stops of `start`. `Er`: what follows from an input error that the
 model gives for the run, where the call's stack has room for `prove_execution`. Else Prove returned with an error of the input. `J`: after the
 launch the join and `finish`'s entry (`FinishOr`), if the path names a launch. -/
-theorem ProveStepsOf.whole {Block : Type} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} {Sp : MachineState → Prop} {C₀ : Callees (EntryTypes RunTrace Block)} {H : BitVec 64 → Prop} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input}
+theorem ProveStepsOf.whole_on [CallShape] {Block : Type} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} {Sp : MachineState → Prop} {C₀ : Callees (EntryTypes RunTrace Block)} {H : BitVec 64 → Prop} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input}
     {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} (h : ProveStepsOf W Et Ep Lc N Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D) (hSp : ∀ q ∈ L, ¬ Sp q) (ha : ∀ q ∈ L, At q) (hn : ∀ q ∈ L, ¬ RunStop .any Et Ep Lc At b tb off cd q) :
-    ∃ r q, D ++ [r] ++ [q] <+ L ∧ StartReturned shimRepr b tb x r ∧ (ReturnK C₀ b tb x q ∨
+    ∃ r q, D ++ [r] ++ [q] <+ L ∧ StartReturned callRepr b tb x r ∧ (ReturnK C₀ b tb x q ∨
       ∃ (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState) (m0 m : MachineData) (c : SegRun.Top.Ctx) (u : MachineState) (J : List MachineState),
         q = ⟨m0, Kraken.label! cpuProveLabel⟩ ∧ AtProve b tb cell off Hm x σ0 program bl0 m0 ∧ RunCall b.rt tb off S ks x program m c ∧
         ((AtRet c u ∧ J = []) ∨ ∃ s t yp p n j c' f, AtLaunch c s t yp p n u ∧ GoesOn c off c' ∧ JoinedCut c' s t yp p n j ∧ FinishOr c' s t yp p n f ∧ J = [j] ++ [f]) ∧
@@ -292,18 +307,29 @@ theorem ProveStepsOf.whole {Block : Type} {N : ProverAsm.Model.Orch.Execution (E
   rintro ⟨m0, σ0, program, bl0, m1, y, es, rfl, hA, -, hl, -, hE, -, m, _, -, -, -, -, q, hq, h⟩
   obtain ⟨c, hc, rfl, u, hu, h⟩ := h.resolve_left fun h ↦ hn q (mem_last hq) (.way h)
   rcases h.resolve_left fun h ↦ hn u (mem_last hu) (.way h) with ⟨h1, h⟩ | ⟨s, t, yp, p, n, -, h1, j, hj, h⟩
-  · exact ⟨program, y, es, bl0, σ0, m0, m, c, u, [], rfl, hA, hc, .inl ⟨h1, rfl⟩, fun _ hEr ↦ by rw [List.append_nil]; exact h.whole ha hn hA hl hE hEr⟩
+  · exact ⟨program, y, es, bl0, σ0, m0, m, c, u, [], rfl, hA, hc, .inl ⟨h1, rfl⟩, fun _ hEr ↦ by rw [List.append_nil]; exact h.whole_on ha hn hA hl hE hEr⟩
   · obtain ⟨c', h2, h3, f, hf, h⟩ := h.resolve_left fun h ↦ hn j (mem_last hj) (.way h)
     obtain ⟨h4, h⟩ := h.resolve_left fun h ↦ hn f (mem_last hf) (.way h)
-    exact ⟨program, y, es, bl0, σ0, m0, m, c, u, [j] ++ [f], rfl, hA, hc, .inr ⟨s, t, yp, p, n, j, c', f, h1, h2, h3, h4, rfl⟩, fun _ hEr ↦ by rw [← List.append_assoc]; exact h.whole ha hn hA hl hE hEr⟩
+    exact ⟨program, y, es, bl0, σ0, m0, m, c, u, [j] ++ [f], rfl, hA, hc, .inr ⟨s, t, yp, p, n, j, c', f, h1, h2, h3, h4, rfl⟩, fun _ hEr ↦ by rw [← List.append_assoc]; exact h.whole_on ha hn hA hl hE hEr⟩
+
+/-- **`whole_on` for the C entry's program** (`shimRepr`). -/
+theorem ProveStepsOf.whole {Block : Type} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} {Sp : MachineState → Prop} {C₀ : Callees (EntryTypes RunTrace Block)} {H : BitVec 64 → Prop} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input}
+    {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} (h : ProveStepsOf W Et Ep Lc N Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D) (hSp : ∀ q ∈ L, ¬ Sp q) (ha : ∀ q ∈ L, At q) (hn : ∀ q ∈ L, ¬ RunStop .any Et Ep Lc At b tb off cd q) :
+    ∃ r q, D ++ [r] ++ [q] <+ L ∧ StartReturned shimRepr b tb x r ∧ (ReturnK C₀ b tb x q ∨
+      ∃ (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState) (m0 m : MachineData) (c : SegRun.Top.Ctx) (u : MachineState) (J : List MachineState),
+        q = ⟨m0, Kraken.label! cpuProveLabel⟩ ∧ AtProve b tb cell off Hm x σ0 program bl0 m0 ∧ RunCall b.rt tb off S ks x program m c ∧
+        ((AtRet c u ∧ J = []) ∨ ∃ s t yp p n j c' f, AtLaunch c s t yp p n u ∧ GoesOn c off c' ∧ JoinedCut c' s t yp p n j ∧ FinishOr c' s t yp p n f ∧ J = [j] ++ [f]) ∧
+        ∀ Er : Prop, ((3968 ≤ b.S → LateResult (Block := Block) (lateCallees (serialExec program y es) ⟨y.2.2.toList⟩) x program (serialExec program y es) ⟨y.2.2.toList⟩) → Er) → ReturnedWhole Ep Er H Block N b tb off cd S k ke Hm x Rp program y es bl0 σ0 m0 m L
+          (D ++ [r] ++ [q] ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [⟨c.m0, Host.addrOf c.k⟩] ++ [u] ++ J)) :=
+  ProveStepsOf.whole_on h hSp ha hn
 
 /-- **A path of Prove with no stop (`RunStop`) has every pass of `segments::run`, and all other steps, in order** (`ProvePasses`). The list of passes has no stop, and each pass of the model's run is in it: for
 each `n` where the model's run has its pass `n` at `s`, a state of the path is at the loop's head for `s`. `Er`: what follows from an input error that the model gives for the
 run, where the call's stack has room for `prove_execution`; the steps after `execute_once` have an end with an error only with it. -/
-theorem ProvePassesWith.whole {ws : Bool} {Block : Type} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop}
+theorem ProvePassesWith.whole_on [CallShape] {ws : Bool} {Block : Type} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop}
     {Xr : MachineState → Prop} {X : MachineData → ProverAsm.Model.Shim.Program → WalkState GPow → List Emit → List MachineState → List MachineState → Prop} {Sp : MachineState → Prop} {C₀ : Callees (EntryTypes RunTrace Block)} {H : BitVec 64 → Prop} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input}
     {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} (h : ProvePassesWith namedLeg ws md W Et Ep Lc N Xr X Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D) (hSp : ∀ q ∈ L, ¬ Sp q) (ha : ∀ q ∈ L, At q) (hn : ∀ q ∈ L, ¬ RunStop md Et Ep Lc At b tb off cd q) :
-    ∃ r q, D ++ [r] ++ [q] <+ L ∧ StartReturned shimRepr b tb x r ∧ ((ReturnK C₀ b tb x q ∧ Xr q) ∨
+    ∃ r q, D ++ [r] ++ [q] <+ L ∧ StartReturned callRepr b tb x r ∧ ((ReturnK C₀ b tb x q ∧ Xr q) ∨
       ∃ (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState) (m0 m : MachineData) (c : SegRun.Top.Ctx),
         (∃ m1, SerialRun x program m1 y es) ∧ X m0 program y es L (D ++ [r] ++ [q]) ∧
         q = ⟨m0, Kraken.label! cpuProveLabel⟩ ∧ AtProve b tb cell off Hm x σ0 program bl0 m0 ∧ RunCall b.rt tb off S ks x program m c ∧
@@ -318,11 +344,40 @@ theorem ProvePassesWith.whole {ws : Bool} {Block : Type} {N : ProverAsm.Model.Or
   rintro ⟨m0, σ0, program, bl0, m1, y, es, rfl, hA, -, hl, -, hE, hser, ⟨m, _, -, -, -, -, q, hq, h⟩, hX⟩
   obtain ⟨c, hc, rfl, h⟩ := h.resolve_left fun h ↦ hn q (mem_last hq) (.way h)
   have h' := fun (Er : Prop) hEr ↦ HeadsOnOf.map (End' := ReturnedWhole Ep Er H Block N b tb off cd S k ke Hm x Rp program y es bl0 σ0 m0 m L) (Stop' := fun _ ↦ False) (fun q hq h ↦ hn q hq (.way h))
-    (fun _ h ↦ ReturnedOnOf.whole h ha hn hA hl hE hEr) h
+    (fun _ h ↦ ReturnedOnOf.whole_on h ha hn hA hl hE hEr) h
   exact ⟨program, y, es, bl0, σ0, m0, m, c, ⟨_, hser⟩, hX, rfl, hA, hc, hq, h', fun _ _ hp ↦ HeadsOnOf.pass (h' True fun _ ↦ trivial) hp⟩
+
+/-- **`whole_on` for the C entry's program** (`shimRepr`). -/
+theorem ProvePassesWith.whole {ws : Bool} {Block : Type} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop}
+    {Xr : MachineState → Prop} {X : MachineData → ProverAsm.Model.Shim.Program → WalkState GPow → List Emit → List MachineState → List MachineState → Prop} {Sp : MachineState → Prop} {C₀ : Callees (EntryTypes RunTrace Block)} {H : BitVec 64 → Prop} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input}
+    {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} (h : ProvePassesWith namedLeg ws md W Et Ep Lc N Xr X Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D) (hSp : ∀ q ∈ L, ¬ Sp q) (ha : ∀ q ∈ L, At q) (hn : ∀ q ∈ L, ¬ RunStop md Et Ep Lc At b tb off cd q) :
+    ∃ r q, D ++ [r] ++ [q] <+ L ∧ StartReturned shimRepr b tb x r ∧ ((ReturnK C₀ b tb x q ∧ Xr q) ∨
+      ∃ (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState) (m0 m : MachineData) (c : SegRun.Top.Ctx),
+        (∃ m1, SerialRun x program m1 y es) ∧ X m0 program y es L (D ++ [r] ++ [q]) ∧
+        q = ⟨m0, Kraken.label! cpuProveLabel⟩ ∧ AtProve b tb cell off Hm x σ0 program bl0 m0 ∧ RunCall b.rt tb off S ks x program m c ∧
+        D ++ [r] ++ [q] ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [⟨c.m0, Host.addrOf c.k⟩] <+ L ∧
+        (∀ Er : Prop, ((3968 ≤ b.S → LateResult (Block := Block) (lateCallees (serialExec program y es) ⟨y.2.2.toList⟩) x program (serialExec program y es) ⟨y.2.2.toList⟩) → Er) →
+          HeadsOnOf namedLeg ws (fun _ ↦ False) off (ReturnedWhole Ep Er H Block N b tb off cd S k ke Hm x Rp program y es bl0 σ0 m0 m L) L c
+            (D ++ [r] ++ [q] ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [⟨c.m0, Host.addrOf c.k⟩])) ∧
+        ∀ (n : Nat) (s : WalkState GPow), PassHead c.plan c.threads c.x0 n s → ∃ c' st, st ∈ L ∧ Face44 c' s st) :=
+  ProvePassesWith.whole_on h hSp ha hn
 
 /-- **A path of Prove with no state at a stop entry has all its steps, in order** (`ProveSteps`). `Sp`: the stops of `start`, which are stop entries. Else Prove returned with an error of the input. `J`: after the
 launch the join and `finish`'s entry (`FinishOr`), if the path names a launch. -/
+theorem ProveSteps.whole_on [CallShape] {Block : Type} {Sp : MachineState → Prop} {C₀ : Callees (EntryTypes RunTrace Block)} {H : BitVec 64 → Prop} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input}
+    {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} (h : ProveSteps Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D) (hSp : ∀ st, Sp st → AtStop st) (hn : NoStop L) :
+    ∃ r q, D ++ [r] ++ [q] <+ L ∧ StartReturned callRepr b tb x r ∧ (ReturnK C₀ b tb x q ∨
+      ∃ (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState) (m0 m : MachineData) (c : SegRun.Top.Ctx) (u : MachineState) (J : List MachineState),
+        q = ⟨m0, Kraken.label! cpuProveLabel⟩ ∧ AtProve b tb cell off Hm x σ0 program bl0 m0 ∧ RunCall b.rt tb off S ks x program m c ∧
+        ((AtRet c u ∧ J = []) ∨ ∃ s t yp p n j c' f, AtLaunch c s t yp p n u ∧ GoesOn c off c' ∧ JoinedCut c' s t yp p n j ∧ FinishOr c' s t yp p n f ∧ J = [j] ++ [f]) ∧
+        ReturnedWhole AtStop True H Block PagesFrom b tb off cd S k ke Hm x Rp program y es bl0 σ0 m0 m L
+          (D ++ [r] ++ [q] ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [⟨c.m0, Host.addrOf c.k⟩] ++ [u] ++ J)) := by
+  obtain ⟨r, q, hq, h1, h⟩ := ProveStepsOf.whole_on h (fun q hq h ↦ hn q hq (hSp q h)) (At := fun _ ↦ True) (fun _ _ ↦ trivial) fun q hq h ↦ hn q hq h.atStop
+  refine ⟨r, q, hq, h1, h.imp_right ?_⟩
+  rintro ⟨program, y, es, bl0, σ0, m0, m, c, u, J, a1, a2, a3, a4, a5⟩
+  exact ⟨program, y, es, bl0, σ0, m0, m, c, u, J, a1, a2, a3, a4, a5 True fun _ ↦ trivial⟩
+
+/-- **`whole_on` for the C entry's program** (`shimRepr`). -/
 theorem ProveSteps.whole {Block : Type} {Sp : MachineState → Prop} {C₀ : Callees (EntryTypes RunTrace Block)} {H : BitVec 64 → Prop} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input}
     {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} (h : ProveSteps Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D) (hSp : ∀ st, Sp st → AtStop st) (hn : NoStop L) :
     ∃ r q, D ++ [r] ++ [q] <+ L ∧ StartReturned shimRepr b tb x r ∧ (ReturnK C₀ b tb x q ∨
@@ -330,14 +385,26 @@ theorem ProveSteps.whole {Block : Type} {Sp : MachineState → Prop} {C₀ : Cal
         q = ⟨m0, Kraken.label! cpuProveLabel⟩ ∧ AtProve b tb cell off Hm x σ0 program bl0 m0 ∧ RunCall b.rt tb off S ks x program m c ∧
         ((AtRet c u ∧ J = []) ∨ ∃ s t yp p n j c' f, AtLaunch c s t yp p n u ∧ GoesOn c off c' ∧ JoinedCut c' s t yp p n j ∧ FinishOr c' s t yp p n f ∧ J = [j] ++ [f]) ∧
         ReturnedWhole AtStop True H Block PagesFrom b tb off cd S k ke Hm x Rp program y es bl0 σ0 m0 m L
-          (D ++ [r] ++ [q] ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [⟨c.m0, Host.addrOf c.k⟩] ++ [u] ++ J)) := by
-  obtain ⟨r, q, hq, h1, h⟩ := ProveStepsOf.whole h (fun q hq h ↦ hn q hq (hSp q h)) (At := fun _ ↦ True) (fun _ _ ↦ trivial) fun q hq h ↦ hn q hq h.atStop
-  refine ⟨r, q, hq, h1, h.imp_right ?_⟩
-  rintro ⟨program, y, es, bl0, σ0, m0, m, c, u, J, a1, a2, a3, a4, a5⟩
-  exact ⟨program, y, es, bl0, σ0, m0, m, c, u, J, a1, a2, a3, a4, a5 True fun _ ↦ trivial⟩
+          (D ++ [r] ++ [q] ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [⟨c.m0, Host.addrOf c.k⟩] ++ [u] ++ J)) :=
+  ProveSteps.whole_on h hSp hn
 
 /-- **A path of Prove with no state at a stop entry has every pass of `segments::run`, and all other steps, in order** (`ProvePasses`). The list of passes has no stop, and each pass of the model's run is in it: for
 each `n` where the model's run has its pass `n` at `s`, a state of the path is at the loop's head for `s`. -/
+theorem ProvePasses.whole_on [CallShape] {Block : Type} {Sp : MachineState → Prop} {C₀ : Callees (EntryTypes RunTrace Block)} {H : BitVec 64 → Prop} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input}
+    {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} (h : ProvePasses Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D) (hSp : ∀ st, Sp st → AtStop st) (hn : NoStop L) :
+    ∃ r q, D ++ [r] ++ [q] <+ L ∧ StartReturned callRepr b tb x r ∧ (ReturnK C₀ b tb x q ∨
+      ∃ (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState) (m0 m : MachineData) (c : SegRun.Top.Ctx),
+        q = ⟨m0, Kraken.label! cpuProveLabel⟩ ∧ AtProve b tb cell off Hm x σ0 program bl0 m0 ∧ RunCall b.rt tb off S ks x program m c ∧
+        D ++ [r] ++ [q] ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [⟨c.m0, Host.addrOf c.k⟩] <+ L ∧
+        HeadsOn (fun _ ↦ False) off (ReturnedWhole AtStop True H Block PagesFrom b tb off cd S k ke Hm x Rp program y es bl0 σ0 m0 m L) L c
+          (D ++ [r] ++ [q] ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [⟨c.m0, Host.addrOf c.k⟩]) ∧
+        ∀ (n : Nat) (s : WalkState GPow), PassHead c.plan c.threads c.x0 n s → ∃ c' st, st ∈ L ∧ Face44 c' s st) := by
+  obtain ⟨r, q, hq, h1, h⟩ := (ProvePassesOf.extra h).whole_on (fun q hq h ↦ hn q hq (hSp q h)) (At := fun _ ↦ True) (fun _ _ ↦ trivial) fun q hq h ↦ hn q hq h.atStop
+  refine ⟨r, q, hq, h1, h.imp And.left ?_⟩
+  rintro ⟨program, y, es, bl0, σ0, m0, m, c, -, -, a1, a2, a3, a4, a5, a6⟩
+  exact ⟨program, y, es, bl0, σ0, m0, m, c, a1, a2, a3, a4, a5 True fun _ ↦ trivial, a6⟩
+
+/-- **`whole_on` for the C entry's program** (`shimRepr`). -/
 theorem ProvePasses.whole {Block : Type} {Sp : MachineState → Prop} {C₀ : Callees (EntryTypes RunTrace Block)} {H : BitVec 64 → Prop} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input}
     {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} (h : ProvePasses Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D) (hSp : ∀ st, Sp st → AtStop st) (hn : NoStop L) :
     ∃ r q, D ++ [r] ++ [q] <+ L ∧ StartReturned shimRepr b tb x r ∧ (ReturnK C₀ b tb x q ∨
@@ -346,11 +413,8 @@ theorem ProvePasses.whole {Block : Type} {Sp : MachineState → Prop} {C₀ : Ca
         D ++ [r] ++ [q] ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [⟨c.m0, Host.addrOf c.k⟩] <+ L ∧
         HeadsOn (fun _ ↦ False) off (ReturnedWhole AtStop True H Block PagesFrom b tb off cd S k ke Hm x Rp program y es bl0 σ0 m0 m L) L c
           (D ++ [r] ++ [q] ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [⟨c.m0, Host.addrOf c.k⟩]) ∧
-        ∀ (n : Nat) (s : WalkState GPow), PassHead c.plan c.threads c.x0 n s → ∃ c' st, st ∈ L ∧ Face44 c' s st) := by
-  obtain ⟨r, q, hq, h1, h⟩ := (ProvePassesOf.extra h).whole (fun q hq h ↦ hn q hq (hSp q h)) (At := fun _ ↦ True) (fun _ _ ↦ trivial) fun q hq h ↦ hn q hq h.atStop
-  refine ⟨r, q, hq, h1, h.imp And.left ?_⟩
-  rintro ⟨program, y, es, bl0, σ0, m0, m, c, -, -, a1, a2, a3, a4, a5, a6⟩
-  exact ⟨program, y, es, bl0, σ0, m0, m, c, a1, a2, a3, a4, a5 True fun _ ↦ trivial, a6⟩
+        ∀ (n : Nat) (s : WalkState GPow), PassHead c.plan c.threads c.x0 n s → ∃ c' st, st ∈ L ∧ Face44 c' s st) :=
+  ProvePasses.whole_on h hSp hn
 
 end
 

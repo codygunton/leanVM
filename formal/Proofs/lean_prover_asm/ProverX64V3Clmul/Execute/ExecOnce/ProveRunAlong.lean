@@ -17,8 +17,6 @@ import ProverAsm.Heavy
 An end inside `TOPOLOGY`'s setup is one of `TopoOwn`: it has its call on `e` in the same way, and the stop can be any stop entry.
 
 **Open**: the case `other`, and the premises of `prove_run_known`; the bound on the threads is asked at each entry of the setup on `e`.
-
-**Not said.** A stop inside `layout_of` names a call that a possible run from the entry to the stop makes; that `e` makes this call is not said. A failed allocation is said by the addresses of labels (`AllocAbort`). That no other stop entry has one of these addresses is not proved and not a premise.
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce

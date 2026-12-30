@@ -16,6 +16,7 @@ import ProverAsm.Heavy
 
 namespace ProverAsm.Contract.Prove.Handoff
 
+open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Extraction LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
@@ -48,7 +49,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr}
 
 /-- **One execution from `prove_execution`'s entry through `layout_of`'s call.** `hu`: the run that the callees return has no read of a cell that was never written. The other premises are those of `packets_at_execution`. -/
-theorem layout_at_execution (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+theorem layout_at_execution [CallShape] (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {t : Nat → MachineState} {i : Nat}
     (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho (t i))

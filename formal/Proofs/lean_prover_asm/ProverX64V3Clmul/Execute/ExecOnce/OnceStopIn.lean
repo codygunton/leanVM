@@ -3,11 +3,11 @@ module
 public import ProverX64V3Clmul.Execute.ExecOnce.OnceClosed
 
 /-!
-# The stops of `execute_once` in a run, each inside a call that the run makes (x86-64)
+# The stops of `execute_once` in the runs from a state, each inside a call (x86-64)
 
 `once_tied` gives the contract of `execute_once` with its stops. A failed allocation (`AllocAbort`) has no place in the run there.
 
-- `InOnce`: the state is inside such a call: the run from `s0` reached the call's entry with its precondition, and up to the state the call has not returned with its postcondition. The
+- `InOnce`: the state is inside such a call: a run from `s0` reaches the call's entry with its precondition, and from there the state, and on this way the call has not returned with its postcondition. The
   stack `S` is an argument, and the contract holds at it, so the call does return or stop;
 - `InOnceOf W`: the same where the contract's ends are in the set `W`;
 - **`once_inside`**, `once_inside_of`: the contract with the same stops, each of them `InOnce`.
@@ -24,7 +24,7 @@ open ProverX64V3Clmul.Shim
 section
 variable [Host] {Trace Block : Type}
 
-/-- **The state `st` is inside a call of `execute_once` that the run from `s0` makes**: at the call's entry `mc` its precondition holds, and up to `st` it has not returned with its
+/-- **A run from `s0` reaches the state `st` inside a call of `execute_once`**: at the call's entry `mc` its precondition holds, and on the way to `st` it has not returned with its
 postcondition. The two are those of `execute_once`'s contract at the stack `S`, which holds in this run
 with its ends in `W`. -/
 @[expose] public def InOnceOf (W : MachineState → Prop) (V : ExecVocab) (PR : ProverAsm.Model.End.ProgramRepr) (R : OnceRel Trace Block) (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (x : Input) (Z : BitVec 64 → Prop) (σ0 : RtState)

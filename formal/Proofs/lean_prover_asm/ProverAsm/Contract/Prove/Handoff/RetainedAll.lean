@@ -132,7 +132,7 @@ private theorem retained_two [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {�
 the ready state with the memory `WarmMem` of the packet's pool, whose bytes were in `M`, or the runtime's, unmapped or in a live block at 118. The setup of `POOL` ends in `Ep` only (`hE`). -/
 theorem packets_retained_all_ends [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat}
     {x : ProverAsm.Statement.Input} {pi : BitVec 64} {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
-    {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} {M : BitVec 64 → Prop} {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) Si tb tlsOff) (K : RunCode k)
+    {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} {M : BitVec 64 → Prop} {Ep : MachineState → Prop} (hE : PoolUninit m.dmem → ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) Si tb tlsOff) (K : RunCode k)
     (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m) (hR : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) tlsOff M m.dmem)
     (hS : MemSafe proveImageAll σ M) : Eventually (step1 Host.exe) (RetainedCutsOf Ep rt S k σ M tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩ := by
@@ -142,7 +142,7 @@ theorem packets_retained_all_ends [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Na
   obtain ⟨hu, T, h2, ht⟩ := hu
   rcases F.dispatch with ⟨T', line, hT, ht', hc, ho⟩ | ⟨T', pool, wp, sc, -, -, -, hready, -⟩
   · obtain rfl := topologyAt_unique ht ht'
-    exact retained_two hE K F B hpow h2 hT ht hc ho R.link (R.window.image_reads F hc.once ht h2) (R.window.tables_reads F) (R.window.layout_taken F)
+    exact retained_two (hE hu) K F B hpow h2 hT ht hc ho R.link (R.window.image_reads F hc.once ht h2) (R.window.tables_reads F) (R.window.layout_taken F)
       (fun b hb h ↦ R.layout b hb (List.mem_append_right _ h)) R.image hR
   · obtain rfl := topologyAt_unique ht hready.1.1
     exact absurd hu (ready_not_uninit hready h2)
@@ -155,10 +155,11 @@ theorem packets_retained_all [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {�
     (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m) (hR : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) tlsOff M m.dmem)
     (hS : MemSafe proveImageAll σ M) : Eventually (step1 Host.exe) (RetainedCuts rt S k σ M tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩ :=
-  packets_retained_all_ends (fun _ ↦ .of_spec B.df (ProverX64V3Clmul.Runtime.pool_init_hole B.pool)) K F B hpow R hR hS
+  packets_retained_all_ends (fun _ _ ↦ .of_spec B.df (ProverX64V3Clmul.Runtime.pool_init_hole B.pool)) K F B hpow R hR hS
 
 end
 
 #guard_axioms packets_retained_all
+#guard_axioms packets_retained_all_ends
 
 end ProverAsm.Contract.Prove.Handoff

@@ -367,8 +367,7 @@ def workerId : Label := "_RNvNCNKNvCsbEINLP2WzYj_8parallel9WORKER_ID0s_023___RUS
 bytes probed, `1088` more, and a call's return address. -/
 abbrev closure1Frame : Nat := 48 + 24 + 32 + 32768 + 1088 + 8
 
-/-- **What is to be proved of Closure1**: placed at `k` in a host whose steps keep the direction
-flag, with `S` bytes of stack for its frame and its callees' `S'`, the C library's contracts, the
+/-- **What is to be proved of Closure1**: placed at `k`, with `S` bytes of stack for its frame and its callees' `S'`, the C library's contracts, the
 loader's `__tls_get_addr` on the dispatcher's block `tbs 0` with `WORKER_ID` at
 `E.cell = tbs 0 + WORKER_ID@DTPOFF`, called through its procedure linkage table entry (`PltJmp`),
 and `Witness::layer`'s contract on the witness `E.wit` whose invariant reads only `WitFp`, Closure1
@@ -378,7 +377,7 @@ never reaches. -/
 def Closure1Statement [Host] (k : Nat) (rt : Runtime) (S S' : Nat) (tbs : Nat → BitVec 64)
     (off : Nat) (E : SkipEnv) (M : SkipModel) (vt : BitVec 64) (WitInv : DataMem → Prop)
     (WitFp Keep : BitVec 64 → Prop) : Prop :=
-  Placed SkipClmulSkipBlockClosure1.code k → DfKept → closure1Frame + S' ≤ S →
+  Placed SkipClmulSkipBlockClosure1.code k → closure1Frame + S' ≤ S →
     MallocSpec rt S' → CallocSpec rt S' → PosixMemalignSpec rt S' →
     MemsetSpec S' → MemcpySpec S' → TlsGetAddrSpec rt S' (tbs 0) →
     PltJmp "__tls_get_addr" →
@@ -394,7 +393,7 @@ end
 /-- **The shim on a claim, from Closure1's contract**: `Shim.shim_spec` with `Closure1Spec` the
 contract's pre- and postcondition on the claim `c`, from the runtime's state `σ` and the workers'
 scratches `lines`. -/
-public theorem shim_claim [Host] {k : Nat} (hp : Placed SkipClmulSkipBlockShim.code k) (hdk : DfKept)
+public theorem shim_claim [Host] {k : Nat} (hp : Placed SkipClmulSkipBlockShim.code k)
     {rt : Runtime} {S : Nat} {tbs : Nat → BitVec 64} {off : Nat} {E : SkipEnv} {M : SkipModel}
     {vt : BitVec 64} {WitInv : DataMem → Prop} {WitFp Keep : BitVec 64 → Prop}
     {Ready : Claim → DataMem → Prop}
@@ -409,6 +408,6 @@ public theorem shim_claim [Host] {k : Nat} (hp : Placed SkipClmulSkipBlockShim.c
       JobHeap σ' M.T tbs off lines' (skipHeap E M) m'.dmem
     SpecOrStop (Kraken.label! SkipClmulSkipBlockShim.entryLabel) (Shim.ShimPre k P Q w0 w1)
       (Shim.ShimPost k Q w0 w1) :=
-  Shim.shim_spec hp hdk (hc hcg c hcl σ lines) w0 w1
+  Shim.shim_spec hp (hc hcg c hcl σ lines) w0 w1
 
 end ProverX64V3Clmul.KeccakGkr.Skip

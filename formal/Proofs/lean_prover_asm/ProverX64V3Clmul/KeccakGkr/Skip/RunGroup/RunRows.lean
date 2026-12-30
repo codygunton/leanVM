@@ -40,7 +40,7 @@ end
 public section
 
 /-- The outputs of a group have different slots. -/
-private theorem slot_inj {half i j : ℕ} (hh : half < 2) (hi : i < 65) (hj : j < 65) (h : slot half i = slot half j) : i = j := by
+theorem slot_inj {half i j : ℕ} (hh : half < 2) (hi : i < 65) (hj : j < 65) (h : slot half i = slot half j) : i = j := by
   unfold slot at h
   split_ifs at h <;> omega
 

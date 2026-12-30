@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.JoinCold
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.ToLaunch
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.Callees
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.ColdLib
+public import ProverX64V3Clmul.Runtime.SetupsFrom
 import ProverX64V3Clmul.Execute.ExecOnce.CallPlaced
 import ProverAsm.Heavy
 
@@ -166,7 +167,7 @@ theorem launch_warm (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs
 /-- **`launch_cold` for each stop set `J`** of the claims (`hr`). -/
 theorem launch_cold_at {J : MachineState → Prop} (hJ : StopsOk J)
     (hr : ∀ {P σ1 d1}, ColdStart I c P σ σ1 off line (bl ++ own) tb st.data.dmem d1 → Prep.ClaimRuns J (coldCtx c P σ1 (coldLines line) (bl ++ own) tb d1) S)
-    (h2 : SetupStops Stop c.rt tls off) (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s) (L : Prep.LIn c s t yp p n es bl own σ tb ob pg r st)
+    (h2 : ProverX64V3Clmul.DispKit.PoolEnds Stop c.rt tls off) (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s) (L : Prep.LIn c s t yp p n es bl own σ tb ob pg r st)
     (C : ColdSite I c σ (c.σ0.tls 0) off line st.data.dmem) (hoff : ColdOff I c (c.σ0.tls 0) line tb (bl ++ own))
     (hwr : ∀ q, ColdWr (c.σ0.tls 0) c.threads off line q → c.E.writes c.m0 q)
     (hwit : WordAt st.data.dmem (c.R + BitVec.ofNat 64 64) 8 (itOf c).toNat) (hclear : WordAt st.data.dmem (itOf c) 1 0)
@@ -213,7 +214,7 @@ theorem launch_cold (h2 : SetupStops Stop c.rt tls off) (L0 : CallLib c tls cell
     Eventually (step1 Host.exe) (fun warm ↦ Stop warm ∨ ∃ (P : PoolPlace) (σ1 : RtState), c.At 2028 warm ∧
       ColdStart I c P σ σ1 off line (bl ++ own) tb st.data.dmem warm.data.dmem ∧
         Eventually (step1 Host.exe) (fun st' ↦ Prep.JoinStop st' ∨ Joined (coldCtx c P σ1 (coldLines line) (bl ++ own) tb warm.data.dmem) s st') warm) st :=
-  launch_cold_at Prep.joinStop_ok (fun K ↦ (F.cold K).runs) h2 L0 F hs L C hoff hwr hwit hclear hls hbx
+  launch_cold_at Prep.joinStop_ok (fun K ↦ (F.cold K).runs) h2.poolEnds L0 F hs L C hoff hwr hwit hclear hls hbx
 
 end
 
@@ -221,7 +222,7 @@ end
 theorem ready_joined_at {tls cell : BitVec 64} {Sd : Nat} {J : MachineState → Prop} (hJ : StopsOk J) (ha : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → J st) (hcl : Prep.ClaimRuns J c S)
     (hcl' : ∀ {I : Image} {P : PoolPlace} {σ σ1 : RtState} {line : BitVec 64 × Nat} {lv : List Region} {tb : Option GPowHdr} {d d1 : DataMem},
       ColdStart I c P σ σ1 off line lv tb d d1 → Prep.ClaimRuns J (coldCtx c P σ1 (coldLines line) lv tb d1) S)
-    (h2 : SetupStops Stop c.rt tls off) (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s) (h : Face1873 c s st) :
+    (h2 : c.E.writes c.m0 (addrOf poolLabel) → ProverX64V3Clmul.DispKit.PoolEnds Stop c.rt tls off) (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s) (h : Face1873 c s st) :
     Eventually (step1 Host.exe) (fun st1 ↦ J st1 ∨ Joined c s st1 ∨ Stop st1 ∨
       ∃ (I : Image) (P : PoolPlace) (σ σ1 : RtState) (line : BitVec 64 × Nat) (lv : List Region) (tb : Option GPowHdr) (launch : MachineState),
         c.At 2006 launch ∧ c.At 2028 st1 ∧ ColdStart I c P σ σ1 off line lv tb launch.data.dmem st1.data.dmem ∧
@@ -239,7 +240,7 @@ theorem ready_joined_at {tls cell : BitVec 64} {Sd : Nat} {J : MachineState → 
     replace C := C.withOff ho
     have hwr : ∀ q, ColdWr (c.σ0.tls 0) c.threads off line q → c.E.writes c.m0 q := fun q hq ↦ hl q (hq.imp_right (Or.imp_right (Or.imp_left fun h ↦
       scratchCell_off ho (c.σ0.tls 0) ▸ h)))
-    exact (launch_cold_at hJ hcl' h2 L0 F hs L C hoff hwr hP1.inTask (hP1.clear hr) (hP1.links hr) hbx).mono fun st' h ↦
+    exact (launch_cold_at hJ hcl' (h2 (hwr _ (.inl (.inl (.inl (inRange_self (by decide))))))) L0 F hs L C hoff hwr hP1.inTask (hP1.clear hr) (hP1.links hr) hbx).mono fun st' h ↦
       .inr (.inr (h.imp_right fun ⟨P, σ1, h2028, K, h⟩ ↦ ⟨I, P, σ, σ1, line, _, tb, st1, hLa.base.at', h2028, K, h⟩))
 
 /-- **A dispatch, from `Ready` (1873) to the workers' join (2131)**, or a stop. With the pool set up, the join is of the call `c`. Else the dispatch goes from its launch
@@ -249,13 +250,13 @@ theorem ready_joined {tls cell : BitVec 64} {Sd : Nat} (h2 : SetupStops Stop c.r
       ∃ (I : Image) (P : PoolPlace) (σ σ1 : RtState) (line : BitVec 64 × Nat) (lv : List Region) (tb : Option GPowHdr) (launch : MachineState),
         c.At 2006 launch ∧ c.At 2028 st1 ∧ ColdStart I c P σ σ1 off line lv tb launch.data.dmem st1.data.dmem ∧
           Eventually (step1 Host.exe) (fun st' ↦ Prep.JoinStop st' ∨ Joined (coldCtx c P σ1 (coldLines line) lv tb st1.data.dmem) s st') st1) st :=
-  ready_joined_at Prep.joinStop_ok (fun _ h ↦ .inl h.1) F.runs (fun K ↦ (F.cold K).runs) h2 L0 F hs h
+  ready_joined_at Prep.joinStop_ok (fun _ h ↦ .inl h.1) F.runs (fun K ↦ (F.cold K).runs) (fun _ ↦ h2.poolEnds) L0 F hs h
 
 /-- **`Joins` for a family `G`** that has the context after each setup (`hcold`), for each stop set `J` of the claims (`hr`). -/
 theorem joins_of_at {tls cell : BitVec 64} {Sd : Nat} {J : MachineState → Prop} (hJ : StopsOk J) (ha : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → J st)
     (hr : ∀ {c}, G c → Prep.ClaimRuns J c S) (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (hF : ∀ {c}, G c → LaunchLib c off S) (hI : ∀ s, I s → LoopBy s)
     (hcold : ∀ {c I P σ σ1 line lv tb d d1}, G c → ColdStart I c P σ σ1 off line lv tb d d1 → G (coldCtx c P σ1 (coldLines line) lv tb d1))
-    (h1 : ∀ st, J st → Stop st) (h2 : ∀ {c}, G c → SetupStops Stop c.rt tls off) : Joins G I Stop := fun {c _ _} hc hs h ↦
+    (h1 : ∀ st, J st → Stop st) (h2 : ∀ {c}, G c → c.E.writes c.m0 (addrOf poolLabel) → ProverX64V3Clmul.DispKit.PoolEnds Stop c.rt tls off) : Joins G I Stop := fun {c _ _} hc hs h ↦
   (ready_joined_at hJ ha (hr hc) (fun K ↦ hr (hcold hc K)) (h2 hc) (hG hc) (hF hc) (hI _ hs) h).bind fun st1 h ↦ by
     rcases h with h | h | h | ⟨I, P, σ, σ1, line, lv, tb, launch, -, -, K, h⟩
     · exact .done _ (.inl (h1 _ h))
@@ -267,7 +268,7 @@ theorem joins_of_at {tls cell : BitVec 64} {Sd : Nat} {J : MachineState → Prop
 theorem joins_of {tls cell : BitVec 64} {Sd : Nat} (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (hF : ∀ {c}, G c → LaunchLib c off S) (hI : ∀ s, I s → LoopBy s)
     (hcold : ∀ {c I P σ σ1 line lv tb d d1}, G c → ColdStart I c P σ σ1 off line lv tb d d1 → G (coldCtx c P σ1 (coldLines line) lv tb d1))
     (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : ∀ {c}, G c → SetupStops Stop c.rt tls off) : Joins G I Stop :=
-  joins_of_at Prep.joinStop_ok (fun _ h ↦ .inl h.1) (fun h ↦ (hF h).runs) hG hF hI hcold h1 h2
+  joins_of_at Prep.joinStop_ok (fun _ h ↦ .inl h.1) (fun h ↦ (hF h).runs) hG hF hI hcold h1 fun h _ ↦ (h2 h).poolEnds
 
 /-- **The loop head's bounds** hold again after each pass that goes on. -/
 theorem bounds_keep : PassKeeps c fun s ↦ LoopBy s ∧ ShortBy s := by

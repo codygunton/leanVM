@@ -35,7 +35,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog}
 
 /-- **`prove_published_of_execute` with the cause of the segments' internal stops.**
-Limit: the contract of `start` (`RandomStateSpec`) is a premise. It excludes a refused request for random bytes; by reading, no real process meets it for every state. -/
+Limit: the contract of `start` (`RandomStateSpec`) is a premise. It excludes a refused request for random bytes; coverage of a real process is not established. -/
 theorem prove_published_of_execute_limit
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)

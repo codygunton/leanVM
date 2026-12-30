@@ -44,7 +44,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : Input} {R : BitVec 64 → P
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog}
 
 /-- **`prove_to_segjoin` with the cause of the claims' internal stops.**
-Limit: the contract of `start` (`hstart`) is a premise. It excludes a refused request for random bytes; by reading, no real process meets it for every state. -/
+Limit: the contract of `start` (`hstart`) is a premise. It excludes a refused request for random bytes; coverage of a real process is not established. -/
 theorem prove_to_segjoin_limit
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)

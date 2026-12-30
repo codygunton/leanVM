@@ -117,5 +117,6 @@ end
 #guard_axioms runPlaces
 #guard_axioms callOnFile_of_loaded
 #guard_axioms callOnFile_first
+#guard_axioms listPlaced_of_file
 
 end ProverEnd

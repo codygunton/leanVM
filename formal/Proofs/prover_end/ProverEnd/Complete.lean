@@ -3,6 +3,7 @@ module
 public import Security.LeanVmCompleteness
 public import LeanVM.Protocol.ExperimentRpm
 public import LeanVM.Protocol.EndToEnd.Complete.Rpm
+import ProverAsm.Heavy
 
 /-!
 # The model's bytes are complete
@@ -99,5 +100,8 @@ theorem machineBytes_eq_proof {S : CompletenessChoice → Script Unit} (hS : Mod
   rw [hM c hc, hS c hc]
 
 end
+
+#guard_axioms machineBytes_eq_proof
+#guard_axioms modelCompleteness
 
 end ProverEnd

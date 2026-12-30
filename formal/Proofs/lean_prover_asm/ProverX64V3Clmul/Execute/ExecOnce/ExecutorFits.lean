@@ -12,12 +12,13 @@ import ProverAsm.Heavy
 /-!
 # The executor in the calls that Prove makes, for inputs within the limit of the events (x86-64)
 
-**`executor_fits`**: `executor_at_run` with the premise `eventsFit x.adv = true`: no instruction's hints look at more than `2 ^ 30 - 8` cells. Then no list of events overflows, and a stop inside `segments::run` is
-a failed allocation: no capacity overflow and no `resume_unwind` is an end of the run there.
+**`executor_fits`**: a legal call of Prove, on a valid input for which the statement's executor halts and with `eventsFit x.adv = true` (no instruction's hints look at more than `2 ^ 30 - 8` cells), comes to an end of each of four
+parts (`ExecutorFits`). No list of events overflows, so a stop inside `segments::run` is a failed allocation: no capacity overflow and no `resume_unwind` is an end of the run there.
 
-- `seed`, `walk`: as in `ExecutorAtRun`; they are before the first dispatch;
-- `join`: the first dispatch, where the workers stop only at a failed allocation. It says more of the call than the `join` of `ExecutorAtRun` (`FirstLaunchTight`): the call of `segments::run` has the kit
-  `tightKit R` for bytes `R` with `NoLong R`: the shared reads are few enough that each stream's name is short, and the plan is read without function names and line numbers;
+- `seed`: the first call of `segments::run` or of the interpreter, with the model's plan and first state;
+- `walk`: the end of the first walk. Both are before the first dispatch;
+- `join`: the first dispatch, from the launch of the workers to their join. The workers stop only at a failed allocation. The call of `segments::run` has the kit `tightKit R` for bytes `R` with `NoLong R` (`FirstLaunchTight`):
+  the shared reads are few enough that each stream's name is short, and the plan is read without function names and line numbers;
 - `run`: the whole call on one path (`RunOut`), with each pass, launch and join.
 
 The four parts are separate statements on the same run from Prove's entry. Nothing says that the states that `seed`, `walk` and `join` name are on the path of `run`; only `run` is one path.
@@ -27,6 +28,7 @@ The four parts are separate statements on the same run from Prove's entry. Nothi
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
@@ -52,7 +54,7 @@ open ProverX64V3Clmul.Shim.StartK (StartSpecAlloc startWrites)
 public section
 
 /-- **The parts of the executor, in the run from Prove's entry `b`, with a failed allocation as the only stop inside `segments::run`.** Each says that the run comes to one of its ends, and each end speaks of the state where the run is. -/
-structure ExecutorFits [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S k ks ke : Nat) (M : BitVec 64 → Prop)
+structure ExecutorFits [CallShape] [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S k ks ke : Nat) (M : BitVec 64 → Prop)
     (t : Option ProverX64V3Clmul.Hints.GPowHdr) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) : Prop where
   /-- The call of `segments::run` or of the interpreter. -/
   seed : Eventually (step1 Host.exe) (SeedOwnEnd C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩
@@ -60,7 +62,7 @@ structure ExecutorFits [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrac
   walk : Eventually (step1 Host.exe) (FirstWalkEnd C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩
   /-- The first dispatch, from its launch to its join, in a call of `segments::run` with few shared reads (`FirstLaunchTight`: `tightKit R`, `NoLong R`). "No launch came before" is said of the launches of such calls. -/
   join : Eventually (step1 Host.exe) (SegJoinEndIn AllocAbort C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩
-  /-- The whole call, on the list of all states of the run up to `st`. -/
+  /-- The whole call, on a list of all states of a run from the entry to `st`. -/
   run : Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut .alloc AtStop AtStop AtStop LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩
 
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw S Sc cd k ks ke : Nat}
@@ -68,7 +70,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog}
 
 /-- **The executor's parts in a legal call of Prove**, the first of a process or a later one, on a valid input for which the statement's executor halts.
-Limit: the contract of `start` (`hstart`) is a premise. It excludes a refused request for random bytes; by reading, no real process meets it for every state. -/
+Limit: the contract of `start` (`hstart`) is a premise. It excludes a refused request for random bytes; coverage of a real process is not established. -/
 theorem executor_fits
     -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
     (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)

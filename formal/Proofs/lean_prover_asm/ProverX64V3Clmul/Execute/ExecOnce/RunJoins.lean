@@ -17,6 +17,7 @@ that `RunOut.stopped` names.
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Runtime
@@ -28,7 +29,7 @@ open ProverX64V3Clmul.Execute.SegRun.Top (JoinsOn HeadsOnOf.joins)
 public section
 
 /-- **Each dispatch of the call is on the path, and at its join each output holds the model's segment**; or a state of the path is at Prove's return address, or at a stop. -/
-theorem RunOut.joins [Host] {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et Ep : MachineState → Prop} {Lc : LayoutEnds} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {b : ProverX64V3Clmul.Shim.Ctx}
+theorem RunOut.joins [CallShape] [Host] {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et Ep : MachineState → Prop} {Lc : LayoutEnds} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {b : ProverX64V3Clmul.Shim.Ctx}
     {tb : BitVec 64} {off cd S k ks ke : Nat} {M : BitVec 64 → Prop} {t : Option Hints.GPowHdr} {x : ProverAsm.Statement.Input} {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex}
     {L : List MachineState} (h : RunOut md W Et Ep Lc C₀ b tb off cd S k ks ke M t x Rp L) :
     (∃ (program : ProverAsm.Model.Shim.Program) (m : MachineData) (c : SegRun.Top.Ctx), ProverX64V3Clmul.Shim.StartProgram x program ∧ RunCall b.rt tb off S ks x program m c ∧

@@ -13,7 +13,6 @@ import ProverAsm.Heavy
 large), or to an end of the call of `layout_of` that `r` makes after 69 (`LayoutOwn`). In that last case `own` says: `r` is at the call's entry, later at a failed allocation, and never returns from the call.
 
 **Not said.** In `LayoutOwn`'s case `other` the call returned in `r`, and `r` is at a failed allocation that another run of the same call reaches before it returns. What comes after 118 is in `prove_run_own`; the two theorems are of the same execution, and each has its own places.
-An end inside a setup or inside `segments::run`, before `prove_execution`, names a call that a possible run makes (`SetupStopIn`, `SegStopIn`); that `r` makes this call is not said. A failed allocation is said by the addresses of labels (`AllocAbort`). That no other stop entry has one of these addresses is not proved and not a premise.
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce

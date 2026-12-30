@@ -1,0 +1,146 @@
+module
+
+public import ProverEnd.FromProgram
+public import ProverX64V3Clmul.Execute.ExecOnce.ProgramWarm
+public import ProverAsm.Model.End.CallerRepr
+import ProverX64V3Clmul.Execute.ExecOnce.ProveStacks
+
+/-!
+# A Rust caller's call of `cpu::prove` with `POOL` or `TOPOLOGY` set up, on each execution of it (x86-64)
+
+A Rust caller has a `Program` in memory, `POOL` is set up (`¬ PoolUninit`), and it calls `cpu::prove` on an input for which the statement's executor halts, with hints within the limit and a rate of 1 to 4. One modeled execution `e` of this call is given (`Trace`). Its states up to a place `n` have
+`prove_execution`'s entry, 118, 1856, 2656 and a state at 2658 that is ready for the commitment, in this order; or a return of `cpu::prove` with the error that the stack is too large; or a state at the entry of a failed allocation (`ProgramWarmEnd`). **No end is listed as a stop inside a setup.**
+
+- **`warm_execution_from_program_on`**: for each layout `shape` of the program;
+- **`warm_execution_from_caller`**: `callerShape`, a program with function ranges and source lines, as the compiler makes it. The aggregation's guest is such a program.
+
+**`set_execution_from_program_on`**, **`set_execution_from_caller`**: only `TOPOLOGY` is set at the entry (`TopologySet`), which a process with one thread can meet too. The ends are those of `program_run_set_trace` (`ProgramRunEnd`). None is listed inside `TOPOLOGY`'s setup. A stop inside `POOL`'s setup is listed, in a call that a possible run reaches: it is not said that
+`e` makes this call. `eventsFit` is no premise here: where it is false, a stop inside `segments::run` that is no failed allocation, a capacity overflow, is listed too.
+
+`callerShape` has limits: at most `2 ^ 32` functions, `2 ^ 32` source lines and `2 ^ 32` bytes in the functions' names.
+
+`SetupsSet` (both are set) gives the premise of either form (`SetupsSet.pool`, `SetupsSet.topo`). No instance picks the layout: `shimShape` is no instance in this file.
+
+**What is asked.** What `each_execution_from_program_on` asks of the caller (`ProgramCall`) and of the linked binary, and no theorem gives it for a Rust caller. Beside it: `POOL` is set up, the rate is 1 to 4, the hints fit (`eventsFit`) and the executor halts. That the caller has set the pool up is a premise here.
+The library's contracts stay whole, with those of the two setups. **Not said**: that the run calls neither setup, and all that `program_warm_trace` and `each_execution_from_program_on` do not say.
+-/
+
+namespace ProverEnd
+
+open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
+open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
+open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
+open ProverAsm.Contract.Prove.PlacedCode (ListPlaced MorePlaced)
+open ProverAsm.Model.End (HeapBlock)
+open ProverAsm.Model.End.Repr (CallShape callerShape shimShape)
+open NativeRustc.ElfWitness (Sizes FlatSec)
+open ProverX64V3Clmul.DispKit (Met Trace)
+open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
+open ProverX64V3Clmul.Shim (ProgramOf Spelled startProgram_iff)
+
+-- a witness in the imports has a concrete `Host`; this theorem is for every host
+set_option linter.concreteInstances false
+
+attribute [-instance] shimShape
+
+public section
+
+variable [Host] {rt : Runtime} {T k : Nat} {σ : RtState} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {tb : BitVec 64} {off Sw cd : Nat}
+  {H : BitVec 64 → Prop} {m : MachineData} {Block : Type} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {e : Nat → MachineState} {ex : Execution x.prog}
+
+/-- **Where each execution of a call of `cpu::prove` with the pool set up comes to**, for a caller that has the program in memory with the layout `shape`. `T`: the stack below the call. -/
+theorem warm_execution_from_program_on (shape : CallShape)
+    -- The pool was set up before this call.
+    (hpool : ¬ PoolUninit m.dmem)
+    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
+    (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
+    -- The placed code: `cpu::prove` at `k`, `prove_execution` at `cd`.
+    (hl : ListPlaced) (hm : MorePlaced) (hk : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    -- The linked file.
+    (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+    -- The library and the stacks. `hge`: `DBG_PROF` is not set.
+    (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (hge : GetenvDbgProfSpec rt rt.budget)
+    (hT : max (rt.budget + 128448) (2 * rt.budget + 9936) ≤ T) (hSw : rt.budget + 51888 ≤ Sw)
+    -- The state at the call, and the program is the input's.
+    (I : @ProgramCall shape _ rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    -- `e` is one execution from `cpu::prove`'s entry.
+    (ht : Trace e) (h0 : e 0 = ⟨m, Host.addrOf k⟩)
+    -- The statement's executor halts.
+    (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
+    ∃ n, Met e (@ProgramWarmEnd shape _ Block (progCtx k rt T σ m) tb off cd H x program bl) n := by
+  let := shape
+  obtain ⟨_, B, h1, h2, h3⟩ := proveLibrary_of_stacks hRC hdk hT hSw
+  exact program_warm_trace hpool hfit hl hm hk hcd L E B hge h1 h2 h3 I ((startProgram_iff hv).2 ⟨hsp, hP⟩) hv hρ ht h0 hex (replayFactsOf hex) (replayParts_of_execute hex _)
+
+/-- **The same for a program that the compiler made**, with function ranges and source lines. -/
+theorem warm_execution_from_caller
+    -- The pool was set up before this call.
+    (hpool : ¬ PoolUninit m.dmem)
+    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
+    (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
+    -- The placed code: `cpu::prove` at `k`, `prove_execution` at `cd`.
+    (hl : ListPlaced) (hm : MorePlaced) (hk : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    -- The linked file.
+    (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+    -- The library and the stacks. `hge`: `DBG_PROF` is not set.
+    (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (hge : GetenvDbgProfSpec rt rt.budget)
+    (hT : max (rt.budget + 128448) (2 * rt.budget + 9936) ≤ T) (hSw : rt.budget + 51888 ≤ Sw)
+    -- The state at the call, and the program is the input's.
+    (I : @ProgramCall callerShape _ rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    -- `e` is one execution from `cpu::prove`'s entry.
+    (ht : Trace e) (h0 : e 0 = ⟨m, Host.addrOf k⟩)
+    -- The statement's executor halts.
+    (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
+    ∃ n, Met e (@ProgramWarmEnd callerShape _ Block (progCtx k rt T σ m) tb off cd H x program bl) n :=
+  warm_execution_from_program_on callerShape hpool hfit hl hm hk hcd L E hRC hdk hge hT hSw I hP hsp hv hρ ht h0 hex
+
+/-- **Where each execution of a call of `cpu::prove` with `TOPOLOGY` set comes to**, for a caller that has the program in memory with the layout `shape`. `T`: the stack below the call. -/
+theorem set_execution_from_program_on (shape : CallShape)
+    -- `TOPOLOGY` is set at the entry. Nothing is asked of `POOL`.
+    (htopo : TopologySet m.dmem)
+    -- The placed code: `cpu::prove` at `k`, `prove_execution` at `cd`.
+    (hl : ListPlaced) (hm : MorePlaced) (hk : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    -- The linked file.
+    (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+    -- The library and the stacks. `hge`: `DBG_PROF` is not set.
+    (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (hge : GetenvDbgProfSpec rt rt.budget)
+    (hT : max (rt.budget + 128448) (2 * rt.budget + 9936) ≤ T) (hSw : rt.budget + 51888 ≤ Sw)
+    -- The state at the call, and the program is the input's.
+    (I : @ProgramCall shape _ rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    -- `e` is one execution from `cpu::prove`'s entry.
+    (ht : Trace e) (h0 : e 0 = ⟨m, Host.addrOf k⟩)
+    -- The statement's executor halts.
+    (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
+    ∃ n, Met e (@ProgramRunEnd shape _ true (fun _ ↦ False) AtStop Block (progCtx k rt T σ m) tb off cd (rt.budget + 5896) H x program bl) n := by
+  let := shape
+  obtain ⟨_, B, h1, h2, h3⟩ := proveLibrary_of_stacks hRC hdk hT hSw
+  exact program_run_set_trace htopo hl hm hk hcd L E B hge h1 h2 h3 I ((startProgram_iff hv).2 ⟨hsp, hP⟩) hv hρ ht h0 hex (replayFactsOf hex) (replayParts_of_execute hex _)
+
+/-- **The same for a program that the compiler made**, with function ranges and source lines. -/
+theorem set_execution_from_caller
+    -- `TOPOLOGY` is set at the entry. Nothing is asked of `POOL`.
+    (htopo : TopologySet m.dmem)
+    -- The placed code: `cpu::prove` at `k`, `prove_execution` at `cd`.
+    (hl : ListPlaced) (hm : MorePlaced) (hk : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    -- The linked file.
+    (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+    -- The library and the stacks. `hge`: `DBG_PROF` is not set.
+    (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (hge : GetenvDbgProfSpec rt rt.budget)
+    (hT : max (rt.budget + 128448) (2 * rt.budget + 9936) ≤ T) (hSw : rt.budget + 51888 ≤ Sw)
+    -- The state at the call, and the program is the input's.
+    (I : @ProgramCall callerShape _ rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    -- `e` is one execution from `cpu::prove`'s entry.
+    (ht : Trace e) (h0 : e 0 = ⟨m, Host.addrOf k⟩)
+    -- The statement's executor halts.
+    (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
+    ∃ n, Met e (@ProgramRunEnd callerShape _ true (fun _ ↦ False) AtStop Block (progCtx k rt T σ m) tb off cd (rt.budget + 5896) H x program bl) n :=
+  set_execution_from_program_on callerShape htopo hl hm hk hcd L E hRC hdk hge hT hSw I hP hsp hv hρ ht h0 hex
+
+end
+
+#guard_axioms warm_execution_from_program_on
+#guard_axioms warm_execution_from_caller
+#guard_axioms set_execution_from_program_on
+#guard_axioms set_execution_from_caller
+
+end ProverEnd

@@ -15,6 +15,7 @@ import ProverAsm.Heavy
 
 namespace ProverAsm.Contract.Prove
 
+open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Statement (AtAllocFailure)
 open ProverAsm.Contract.Prove.EntryImage
@@ -54,7 +55,7 @@ theorem eventually_guarded {P : MachineState → Prop} {s : MachineState} (exits
 /-- **`publish_run` with the guard.** `h` is its conclusion. The run goes from `cpu::prove`'s entry to directive 23 with the published run, or to a stop of `Stp`, with no `EarlyExit`
 before: no return of this call, no arrival at 23 or 67, no stop. From 23 it goes to 69 in the same way. **Or an `EarlyExit` came first**: this second end is exactly the open
 property, and nothing here excludes it. -/
-theorem publish_run_guarded {Block : Type} {rt : Runtime} {tb : BitVec 64} {off Sc kp ke ρ : Nat} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program}
+theorem publish_run_guarded [CallShape] {Block : Type} {rt : Runtime} {tb : BitVec 64} {off Sc kp ke ρ : Nat} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program}
     {bl : List HeapBlock} {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks} {σ0 : RtState} {m0 : MachineData} {Stp : MachineState → Prop} {s : MachineState}
     (h : Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ P ebl kbl σ H, e.mem.pages ≤ P ∧ AtPublished kp rt (publishVocab tb off σ0 m0 m0.dmem) bl (withPages e P) ks ebl kbl m0 σ H st ∧
       (e.unconstrainedReads = [] → Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (ke + 69) ∧ ∃ mx σ1 H1, ExecutionArgs m0 mx ∧

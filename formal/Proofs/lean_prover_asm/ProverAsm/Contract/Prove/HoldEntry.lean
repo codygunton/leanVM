@@ -788,5 +788,6 @@ end
 end
 
 #guard_axioms started_held
+#guard_axioms prove_watched
 
 end ProverAsm.Contract.Prove

@@ -195,7 +195,7 @@ end
 
 /-- **The six fills in their order on one path from the build's start at 118**, for every state of the pool and every count of threads there. The setup of `POOL` ends in `Ep` only (`hE`). -/
 theorem _root_.ProverAsm.Contract.Prove.Handoff.fillsInOrder_run_ends_in {μ : ChainKind} {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat} {x : ProverAsm.Statement.Input}
-    {pi : BitVec 64} {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) Si tb tlsOff) (K : ProverAsm.Contract.Prove.PlacedCode.RunCode k)
+    {pi : BitVec 64} {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} {Ep : MachineState → Prop} (hE : PoolUninit m.dmem → ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) Si tb tlsOff) (K : ProverAsm.Contract.Prove.PlacedCode.RunCode k)
     (F : Handoff.Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : Handoff.ProgramPowersAt σ m.dmem) (R : _root_.ProverAsm.Contract.Prove.EntryImage.BuildRest S σ tb tlsOff a m) :
     CanIn μ b C ⟨m, Host.addrOf (k + 118)⟩ (fun L ↦ FillsInOrderOf Ep rt S Si k tb tlsOff a m L (C ++ [⟨m, Host.addrOf (k + 118)⟩])) := by
@@ -208,7 +208,7 @@ theorem _root_.ProverAsm.Contract.Prove.Handoff.fillsInOrder_run_ends_in {μ : C
   rcases F.dispatch with ⟨T, line, hT, ht, hc, ho⟩ | ⟨T, pool, wp, sc, htb, hoff, hT, hready, hplaces, hplaced, hs, hb⟩
   · have W := F.coldStart h8 hpow R.link ht hc ho n1 n2 n3 R.image
     by_cases h2 : 2 ≤ T
-    · refine (((coldCx_env_ends hE (Si := Si) W F.args.lanesHeld F.spanBound F.link (R.window.image_reads F hc.once ht h2) F.imageOffFrame hc hT B hcb K.fills hcs).order_in (coldCx_fills_ends hE B K.fills)
+    · refine (((coldCx_env_ends (hE hc.once) (Si := Si) W F.args.lanesHeld F.spanBound F.link (R.window.image_reads F hc.once ht h2) F.imageOffFrame hc hT B hcb K.fills hcs).order_in (coldCx_fills_ends (hE hc.once) B K.fills)
         (coldCx_head B F.dispatcher hka hcs) (.refl _) (.refl _))).mono fun L _ hx ↦ .inr ⟨hc.once, T, h2, ht, ?_⟩
       exact FillsOn.map (fun _ _ h ↦ h.1.imp (coldCall_untie h.2) (warmCall_untie h.2)) (fun _ _ _ h ↦ h) (fun _ h ↦ h.1.resolve_right fun hn ↦ hn h.2) hx
     · obtain ⟨-, -, -, -, -, -, h1⟩ := id ht
@@ -223,7 +223,7 @@ theorem _root_.ProverAsm.Contract.Prove.Handoff.fillsInOrder_run_ends_in {μ : C
 
 /-- `fillsInOrder_run_ends_in` for some path (`Can`). -/
 theorem _root_.ProverAsm.Contract.Prove.Handoff.fillsInOrder_run_ends {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat} {x : ProverAsm.Statement.Input}
-    {pi : BitVec 64} {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) Si tb tlsOff) (K : ProverAsm.Contract.Prove.PlacedCode.RunCode k)
+    {pi : BitVec 64} {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} {Ep : MachineState → Prop} (hE : PoolUninit m.dmem → ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) Si tb tlsOff) (K : ProverAsm.Contract.Prove.PlacedCode.RunCode k)
     (F : Handoff.Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : Handoff.ProgramPowersAt σ m.dmem) (R : _root_.ProverAsm.Contract.Prove.EntryImage.BuildRest S σ tb tlsOff a m) :
     Can b C ⟨m, Host.addrOf (k + 118)⟩ (fun L ↦ FillsInOrderOf Ep rt S Si k tb tlsOff a m L (C ++ [⟨m, Host.addrOf (k + 118)⟩])) :=
@@ -235,7 +235,7 @@ theorem _root_.ProverAsm.Contract.Prove.Handoff.fillsInOrder_run_in {μ : ChainK
     (F : Handoff.Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : Handoff.ProgramPowersAt σ m.dmem) (R : _root_.ProverAsm.Contract.Prove.EntryImage.BuildRest S σ tb tlsOff a m) :
     CanIn μ b C ⟨m, Host.addrOf (k + 118)⟩ (fun L ↦ FillsInOrder rt S Si k tb tlsOff a m L (C ++ [⟨m, Host.addrOf (k + 118)⟩])) :=
-  ProverAsm.Contract.Prove.Handoff.fillsInOrder_run_ends_in (fun _ ↦ .of_spec B.df (ProverX64V3Clmul.Runtime.pool_init_hole B.pool)) K F B hpow R
+  ProverAsm.Contract.Prove.Handoff.fillsInOrder_run_ends_in (fun _ _ ↦ .of_spec B.df (ProverX64V3Clmul.Runtime.pool_init_hole B.pool)) K F B hpow R
 
 /-- `fillsInOrder_run_in` for some path (`Can`). -/
 theorem _root_.ProverAsm.Contract.Prove.Handoff.fillsInOrder_run {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat} {x : ProverAsm.Statement.Input}

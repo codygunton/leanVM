@@ -16,6 +16,7 @@ The walks take the stops of the pool's setup as `SetupStops`. Here a set that ha
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top
 
+open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Model.Execute (WalkState)
@@ -45,7 +46,7 @@ theorem segRun_libs_cold {Stop : MachineState → Prop} {tls cell : BitVec 64} {
   segRun_libs L F h1 (setupStops_cold h2) hpre hc hS hpool hx hx'
 
 /-- **`segRun_of_libs` with the stops in a set that has `ColdStop`.** -/
-theorem segRun_of_libs_cold {Stp : MachineState → Prop} {rt : Runtime} {S Sr off Sd Sc : Nat} {σs : RtState} {ms : MachineData}
+theorem segRun_of_libs_cold [CallShape] {Stp : MachineState → Prop} {rt : Runtime} {S Sr off Sd Sc : Nat} {σs : RtState} {ms : MachineData}
     {KE : (BitVec 64 → Prop) → DataMem → BitVec 64 × Nat → Option (Array (List LeanVM.Parameters.E)) → Prop} {tb : BitVec 64} {S0 k : Nat}
     {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {H0 : BitVec 64 → Prop}
     (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code k) (hal : ∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0)

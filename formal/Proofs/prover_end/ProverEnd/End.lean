@@ -3,6 +3,7 @@ module
 public import ProverEnd.Replay
 public import ProverEnd.StackTree
 public import LeanVM.Parameters.Whir
+import ProverAsm.Heavy
 
 /-!
 # B2.8: what `lean_vm` gives the prover's end theorem (draft)
@@ -65,5 +66,7 @@ theorem specSide {prog : LeanIsaProgram} {input : PublicInput} {adv : Exec.Advic
   exact accepts_opening_leanIsa hs hρ q hin (treesAgree_stackTree hμ ρ q hst n) sp
 
 end
+
+#guard_axioms specSide
 
 end ProverEnd

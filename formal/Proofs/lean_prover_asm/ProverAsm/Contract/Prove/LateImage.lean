@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Model.End.CallShape
 public import ProverAsm.Commit.X64.Ood.Entry.TraceOff
 public import ProverAsm.Contract.Prove.ImageStages
 public import ProverAsm.Contract.Prove.ImageTables
@@ -24,6 +25,7 @@ import ProverAsm.Heavy
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Statement.Commit.X64
 open ProverAsm.Commit.X64.Ood.Entry
@@ -32,7 +34,6 @@ open ProverAsm.Contract.Transcript
 open ProverAsm.Layout.X64.Committed (sizeConsts SizePre)
 open ProverAsm.Statement.Transcript (digestSize)
 open ProverAsm.Model.End (HeapBlock fieldOf)
-open ProverAsm.Model.End.Repr (shimRepr)
 open LeanVM LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Semantics
 
 set_option Elab.async false
@@ -234,11 +235,11 @@ theorem pi_bytes {d : DataMem} {w : BitVec 64} {p : PublicInput} (hm : Mapped d 
 
 omit [Kraken.Labels] in
 /-- **The IV** in a program's 216 bytes. -/
-theorem iv_bytes {d : DataMem} {a : BitVec 64} {p : ProverAsm.Model.Shim.Program} {bl : List HeapBlock}
-    (h : shimRepr.programAt d a p bl) : BytesAt d (a + 184#64) (KeccakHash.digestBytes
+theorem iv_bytes [CallShape] {d : DataMem} {a : BitVec 64} {p : ProverAsm.Model.Shim.Program} {bl : List HeapBlock}
+    (h : callRepr.programAt d a p bl) : BytesAt d (a + 184#64) (KeccakHash.digestBytes
       (LeanVM.Protocol.Verifier.fiatShamirIv (p.stacked.map ProverAsm.Model.Shim.kOf).toList)) := by
   obtain ⟨⟨bs, hlen, hb, hp⟩, -⟩ := h
-  have hd : bs.drop 184 = _ := hp.2.2.2.2.2.2.2.2
+  have hd : bs.drop 184 = _ := CallShape.iv hp
   rw [← hd]
   intro i hi
   rw [List.length_drop] at hi

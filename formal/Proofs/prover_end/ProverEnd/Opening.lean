@@ -4,6 +4,7 @@ public import Bridge.ProverAsm.Statement.Whir.Follows
 public import LeanVM.Protocol.Whir.Complete.OpeningProof
 public import LeanVM.Protocol.EndToEnd.Complete.Ring
 public import LeanVM.Prover.Assemble
+import ProverAsm.Heavy
 
 /-!
 # The opening's `Accepts` guard, from `lean_vm`'s completeness
@@ -290,5 +291,14 @@ theorem accepts_opening_leanIsa {prog : LeanIsaProgram} {s : Sizes} {ρ : Nat}
       rwa [hin.ood] at this
 
 end
+
+#guard_axioms accepts_of_follows
+#guard_axioms accepts_opening
+#guard_axioms accepts_opening_leanIsa
+#guard_axioms buildTreeM_height_word
+#guard_axioms follows_of_corr
+#guard_axioms follows_opening
+#guard_axioms restClaims_eq
+#guard_axioms treesAgree_getElem?
 
 end ProverEnd

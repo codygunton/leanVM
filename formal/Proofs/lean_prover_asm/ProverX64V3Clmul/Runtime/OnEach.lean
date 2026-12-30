@@ -15,7 +15,7 @@ said of the trace itself:
 - **`EachTrace b P`**: each trace from `b` comes to a state up to which its own states have `P`; `EachTrace.steps`: so each run comes to a state for which there is a list of its states with `P`;
 - `CanEach`: the chain for each trace, with the rules of `Can`;
 - **`CanIn μ`**: the chain for the kind `μ`: `Can` for `path`, `CanEach` for `each`. A theorem on `CanIn μ` holds for both; `CanIn.each`: the end for each trace;
-- `OnEach.along`: the same for one given trace.
+- `OnEach.along`, `OnEach.endless`: the same for one given trace.
 
 **How the places are.** The states that `P` names stand in the trace in that order; two names may be the same state of the trace, and then the two states are equal.
 -/
@@ -196,6 +196,18 @@ theorem OnEach.along {r : List MachineState} {c : MachineState} (h : OnEach R T 
       simp only [List.append_assoc, List.singleton_append] at h
       exact h.imp_left fun ⟨r1, r2, q, e, k1, k2⟩ ↦ ⟨d :: r1, r2, q, by rw [e]; rfl, ⟨hr.1, k1⟩, k2⟩
 
+/-- **For one endless trace `f`**: some part of it from its start on has `R`. -/
+theorem OnEach.endless {f : Nat → MachineState} (h : OnEach R T (f 0)) (hf : ∀ n, StepTo Host.exe (f n) (f (n + 1))) : ∃ n, R (T ++ (List.range n).map fun i ↦ f (i + 1)) (f n) := by
+  generalize e : f 0 = s at h
+  induction h generalizing f with
+  | done h => exact ⟨0, by simpa [e] using h⟩
+  | step mid h1 _ ih =>
+    subst e
+    obtain ⟨n, h⟩ := ih (f 1) (hf 0 mid h1) (f := fun n ↦ f (n + 1)) (fun n ↦ hf (n + 1)) rfl
+    refine ⟨n + 1, ?_⟩
+    rw [List.range_succ_eq_map, List.map_cons, List.map_map]
+    simpa [Function.comp_def, List.append_assoc] using h
+
 end
 
 /-! ## The chain for each trace -/
@@ -292,5 +304,6 @@ end
 #guard_axioms CanIn.next
 #guard_axioms CanIn.each
 #guard_axioms OnEach.along
+#guard_axioms OnEach.endless
 
 end ProverX64V3Clmul.DispKit

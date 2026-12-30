@@ -45,7 +45,7 @@ theorem prove_any_call_of_call (W : RunPlaces b.k cd k ks ke) (F : CallOnFile b 
   exact prove_any_call F.list F.more W.prove W.execution W.once W.segments W.walk F.link E F.exec F.objects F.tables hRC hdk hge hrk hS hSw F.legal F.apart hv hrate
 
 /-- **`prove_any_call_closed` for a call on a file.**
-Limit: the contract of `start` (`RandomStateSpec`) is a premise. It excludes a refused request for random bytes; by reading, no real process meets it for every state. -/
+Limit: the contract of `start` (`RandomStateSpec`) is a premise. It excludes a refused request for random bytes; coverage of a real process is not established. -/
 theorem prove_any_call_closed_of_call (W : RunPlaces b.k cd k ks ke) (F : CallOnFile b x R tb cell off M t)
     (hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (hdk : DfKept) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (hSw : b.rt.budget + 51888 ≤ Sw)
@@ -116,7 +116,7 @@ theorem prove_any_call_on_loaded_first {spec : X64ElfSpec} {lay : X64ElfLayout} 
   exact prove_any_call_of_call (hk ▸ hW) (callOnFile_first hX hok (hk ▸ hW.prove) hld P hF hP I) hRC hdk hge hS hSw hrk hv hrate
 
 /-- **`prove_any_call_on_loaded` with no open end** (`CallEndClosed`).
-Limit: the contract of `start` (`RandomStateSpec`) is a premise. It excludes a refused request for random bytes; by reading, no real process meets it for every state. -/
+Limit: the contract of `start` (`RandomStateSpec`) is a premise. It excludes a refused request for random bytes; coverage of a real process is not established. -/
 theorem prove_any_call_closed_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file.
     (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) :
@@ -146,7 +146,7 @@ theorem prove_any_call_closed_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout}
   exact prove_any_call_closed_of_call (hk ▸ hW) (callOnFile_of_loaded hX hok hld P C hMx) hRC hdk hge hS hSw hrk hv hrate
 
 /-- **`prove_any_call_on_loaded_first` with no open end** (`CallEndClosed`).
-Limit: the contract of `start` (`RandomStateSpec`) is a premise. It excludes a refused request for random bytes; by reading, no real process meets it for every state. -/
+Limit: the contract of `start` (`RandomStateSpec`) is a premise. It excludes a refused request for random bytes; coverage of a real process is not established. -/
 theorem prove_any_call_closed_on_loaded_first {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file.
     (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) :

@@ -109,10 +109,10 @@ theorem HeadPre.written (h : HeadPre rt S σ a B m) {b : Bool} {S' : SState} {d 
 theorem eLoad (o : Nat) : (eEnv m).load 1 o 8 = BitVec.ofNat 64 (wordOf m.dmem (off (reg m .rdx) o) 8) :=
   load_rest (r := 0) rfl
 
-/-- **The head of `cpu::prove_execution` on a run without unconstrained reads**: directive 69. It calls no function. -/
-theorem head_ok {k : Nat} (hp : Placed pe k) (hdk : DfKept) (h : HeadPre rt S σ a B m) (hu : a.urLen = 0) :
+/-- **The head of `cpu::prove_execution` on a run without unconstrained reads**: directive 69. It calls no function. `hin`, `hl`: the block's 15 directives and the target's label are placed. -/
+theorem head_ok_of {k : Nat} (hin : (sl pe 0 15).IsInfixAt Host.prog (k + 0)) (hl : Kraken.label! ".LCpuProveExecution_13" = Host.addrOf (k + 69)) (hdk : DfKept) (h : HeadPre rt S σ a B m) (hu : a.urLen = 0) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 69) ∧ At69 m st.data) ⟨m, Host.addrOf k⟩ := by
-  have hl := pe_len
+  have hlp := pe_len
   have hwf := h.env_wf
   have hr0 : (eEnv m).regions[0]? = some (frm hF m) := rfl
   obtain ⟨S1, x1, hx1, ⟨rfl, ⟨hsv1, hwr1, hslE1, hslU1⟩, hrsp1, h141, h151, hsame1⟩, -⟩ := xEntry
@@ -125,7 +125,7 @@ theorem head_ok {k : Nat} (hp : Placed pe k) (hdk : DfKept) (h : HeadPre rt S σ
   have l48 : (eEnv m).load 1 48 8 = BitVec.ofNat 64 a.urLen := by rw [eLoad, h.at_.urLen]
   refine df_then hdk (exec_at (R := fun st ↦ Match (eEnv m) S1 st.data ∧ PcOk (eEnv m)
       (.cond (tz 48) ".LCpuProveExecution_13") (Host.addrOf (k + 0 + (sl pe 0 15).length)) st)
-    (sl_in hp (by omega) (by decide)) hx1 hwf (fun _ h ↦ by cases h) rfl hm0 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
+    hin hx1 hwf (fun _ h ↦ by cases h) rfl hm0 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
     fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
   simp only [PcOk] at hpc1
   rw [tz_eval l48 hlen, sl_len (by omega)] at hpc1
@@ -133,7 +133,7 @@ theorem head_ok {k : Nat} (hp : Placed pe k) (hdk : DfKept) (h : HeadPre rt S σ
   have ersp : rspOf st1.data = rspOf m - BitVec.ofNat 64 hF.P := (hm1.regs _ _ hrsp1).trans frm8
   have hw : ∀ o, rspOf st1.data + BitVec.ofNat 64 o = stackBelow m (hF.P + 8) + BitVec.ofNat 64 (8 + o) := fun o ↦ by
     rw [ersp, ← frm8 (F := hF), show BitVec.ofInt 64 8 = BitVec.ofNat 64 8 from rfl, add_add_ofNat]
-  refine .done _ ⟨hpc1.trans (hp.label pe_labels.2.2.2.2.2.2.2), ?_⟩
+  refine .done _ ⟨hpc1.trans hl, ?_⟩
   exact
     { rsp := ersp
       df := hdf1.trans h.run.df
@@ -155,6 +155,12 @@ theorem head_ok {k : Nat} (hp : Placed pe k) (hdk : DfKept) (h : HeadPre rt S σ
         show (eEnv m).load 1 48 8 = _
         rw [l48, hu]
         rfl }
+
+/-- **The head** of the placed function. -/
+theorem head_ok {k : Nat} (hp : Placed pe k) (hdk : DfKept) (h : HeadPre rt S σ a B m) (hu : a.urLen = 0) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 69) ∧ At69 m st.data) ⟨m, Host.addrOf k⟩ := by
+  have hl := pe_len
+  exact head_ok_of (sl_in hp (by omega) (by decide)) (hp.label pe_labels.2.2.2.2.2.2.2) hdk h hu
 
 /-- **The head of `cpu::prove_execution`**: from its entry, directive 69 with no unconstrained read, or the return with
 `Err(UnconstrainedReads)`. -/

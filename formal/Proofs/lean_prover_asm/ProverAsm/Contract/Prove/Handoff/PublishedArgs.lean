@@ -20,13 +20,13 @@ import ProverAsm.Heavy
 
 namespace ProverAsm.Contract.Prove.Handoff
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Extraction LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Build.X64 (gPowBlocks gPowTablesLabel GPowTablesAt)
 open ProverAsm.Contract.Prove.PlacedCode (RunCode)
 open ProverAsm.Model.End (HeapBlock EntryTypes)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Model.Orch (Callees Execution Blocks)
 open ProverX64V3Clmul.Shim.ProveExec (hF At69 LayoutPre headPre_of headRepr_run frame_in scratch_ret)
 open ProverX64V3Clmul.DispKit (Runs)
@@ -101,8 +101,8 @@ variable [Host] {Block : Type} {cold : Option Nat} {rt : Runtime} {Z : BitVec 64
   {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks} {ρ : Nat}
 
 /-- **The arguments at 118 are the run's**: each `a` that holds there has the fields of the run that `prove_execution` got at its entry. -/
-theorem At118At.run_fields {a : BuildArgs} (h1 : At118At cold rt HS me (S + 8) σ T pool wp cell tb sc mx d σ1 m1)
-    (h : ProveExecutionFreedPre shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx) (hL : LayoutPre (S + hF.P + 8) σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx)
+theorem At118At.run_fields [CallShape] {a : BuildArgs} (h1 : At118At cold rt HS me (S + 8) σ T pool wp cell tb sc mx d σ1 m1)
+    (h : ProveExecutionFreedPre callRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx) (hL : LayoutPre (S + hF.P + 8) σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx)
     (ha : a.At proveBuildLoc m1 m1.dmem) : RunFields e program ks a := by
   let H0 : HoldSet := ⟨fun _ ↦ False, [], mx.dmem, fun _ ↦ 0, fun _ ↦ 0⟩
   obtain ⟨bs, F⟩ := callerFacts_of_ok (H := H0) h1.head h1.layout (headRepr_run Block) h hL hC (fun _ _ _ _ h ↦ h) (fun _ _ _ _ h ↦ h) fun _ _ _ _ _ h ↦ h
@@ -117,7 +117,7 @@ theorem At118At.run_fields {a : BuildArgs} (h1 : At118At cold rt HS me (S + 8) �
   exact ⟨E.prog, E.mem, E.trace, E.bytecodeCount, E.counts, E.cycles, E.memUsed, E.blocks⟩
 
 /-- **69 in the actual run**, from `prove_execution`'s entry. -/
-theorem run_at69 (h : ProveExecutionFreedPre shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx) (hL : LayoutPre (S + hF.P + 8) σ mx) (hA : At69 mx d) :
+theorem run_at69 [CallShape] (h : ProveExecutionFreedPre callRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx) (hL : LayoutPre (S + hF.P + 8) σ mx) (hA : At69 mx d) :
     RunAt69 rt S e program ks ebl kbl σ mx d := by
   obtain ⟨_, _, hh, -, -⟩ := headPre_of (headRepr_run Block) h
   obtain ⟨⟨hrt, -, hp, he, hv, hlive, hoff, -, -, -, -, hobj⟩, -⟩ := id h
@@ -142,7 +142,7 @@ theorem run_at69 (h : ProveExecutionFreedPre shimRepr (runRepr Block) rt (S + hF
     exact ProverX64V3Clmul.Shim.ProveExec.rows_word (hex ▸ m1) t.val t.isLt
 
 /-- **`TABLES` at 69**, from the shared memory at `prove_execution`'s entry. -/
-theorem tables_at69 {w : DataMem} {L : List HeapBlock} (h : ProveExecutionFreedPre shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
+theorem tables_at69 [CallShape] {w : DataMem} {L : List HeapBlock} (h : ProveExecutionFreedPre callRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hA : At69 mx d) (hs : SharedAt (readyVocab tb cell off σs ms).whole (S + hF.P + 8) σ H L mx) (hk : TablesKept w σ mx.dmem H) :
     PowersKept σ w d.dmem := by
   obtain ⟨_, _, hh, -, -⟩ := headPre_of (headRepr_run Block) h
@@ -153,8 +153,8 @@ theorem tables_at69 {w : DataMem} {L : List HeapBlock} (h : ProveExecutionFreedP
   refine TablesKept.powers (H := H) (fun hb ↦ ⟨fun p hp ↦ ⟨((hk hb).1 p hp).1, (same p ((hk hb).1 p hp).1).trans ((hk hb).1 p hp).2⟩, (hk hb).2⟩) hv.ready.tables
 
 /-- **A `TABLES` that is in the shared memory at `prove_execution`'s entry** is in it at 118. -/
-theorem At118At.tables {w : DataMem} {V : ExecVocab} {L : List HeapBlock} (h1 : At118At cold rt HS me (S + 8) σ T pool wp cell tb sc mx d σ1 m1)
-    (h : ProveExecutionFreedPre shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx) (hs : SharedAt V (S + hF.P + 8) σ H L mx) (hk : TablesKept w σ mx.dmem H) :
+theorem At118At.tables [CallShape] {w : DataMem} {V : ExecVocab} {L : List HeapBlock} (h1 : At118At cold rt HS me (S + 8) σ T pool wp cell tb sc mx d σ1 m1)
+    (h : ProveExecutionFreedPre callRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx) (hs : SharedAt V (S + hF.P + 8) σ H L mx) (hk : TablesKept w σ mx.dmem H) :
     TablesKept w σ1 m1.dmem H := fun hb ↦ by
   have Q := h1.quiet_mem (X := H) h fun q hq ↦ ⟨(V.Sh.off hs.1 q hq).1, (V.Sh.off hs.1 q hq).2.1, (hs.2 q (.inl hq)).1⟩
   obtain ⟨k1, k2⟩ := hk hb
@@ -170,7 +170,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
   {Hm : DataMem → BitVec 64 → Prop} {Block : Type} {C : Callees (EntryTypes RunTrace Block)} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr}
 
 /-- **`prove_execution_published` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
-theorem prove_execution_published_causes {Bs : HeapBlock → Prop} {Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnds} (hLc : ProverAsm.Contract.Prove.EntryImage.HasAlloc Lc) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+theorem prove_execution_published_causes_on [CallShape] {Bs : HeapBlock → Prop} {Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnds} (hLc : ProverAsm.Contract.Prove.EntryImage.HasAlloc Lc) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ σ1 : RtState} {H : BitVec 64 → Prop} {program : ProverAsm.Model.Shim.Program} {bl ebl kbl : List HeapBlock} {m mx : MachineData}
     {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks} (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
     (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m)
@@ -226,8 +226,39 @@ theorem prove_execution_published_causes {Bs : HeapBlock → Prop} {Lc : ProverA
   | front err => exact .front err
   | layout d runs h69 stop => exact .layout d runs h69 stop
 
-/-- **`prove_execution_retained_blocks` for the entry `mx` with the runtime at `σ1` and the run `e`**: at the build's start the arguments are the run's (`RunFields`), and a `TABLES` that was built at
+/-- **`prove_execution_published_causes_on` for the C entry's program** (`shimRepr`). -/
+theorem prove_execution_published_causes {Bs : HeapBlock → Prop} {Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnds} (hLc : ProverAsm.Contract.Prove.EntryImage.HasAlloc Lc) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+    (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ σ1 : RtState} {H : BitVec 64 → Prop} {program : ProverAsm.Model.Shim.Program} {bl ebl kbl : List HeapBlock} {m mx : MachineData}
+    {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks} (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
+    (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m)
+    (hran : C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks))
+    (he : SharedEntry (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m (b.S - 1024) σ1 H x program bl e ks ebl kbl x.rho mx)
+    (hc : ProverX64V3Clmul.Shim.CpuProve.AtCall (fun d ↦ ∃ T, TopologyAt T d) m bl (ebl ++ kbl) mx) (hkb : BlocksAt Bs m (b.S - 1024) σ1 H (ebl ++ kbl) mx) (hb : TablesBuilt mx.dmem)
+    (hk : TablesKept m.dmem σ1 mx.dmem H) :
+    b.S - 1024 = execStack b + hF.P + 8 ∧ LayoutPre (execStack b + hF.P + 8) σ1 mx ∧ ∃ (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
+      Eventually (step1 Host.exe) (FromEntryOf Lc cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps mx
+        fun σ' hold a m1 st ↦ RetainedWith Bs (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd σ' tb off x (reg mx .r8) hold a m1 st ∧
+          RunFields e program ks a ∧ PowersKept σ' m.dmem m1.dmem) ⟨mx, Host.addrOf cd⟩ :=
+  prove_execution_published_causes_on hLc K L E B hv hX A hran he hc hkb hb hk
+
+/-- **`prove_execution_retained_blocks_on` for the entry `mx` with the runtime at `σ1` and the run `e`**: at the build's start the arguments are the run's (`RunFields`), and a `TABLES` that was built at
 `cpu::prove`'s entry `m` is there as it was (`PowersKept`). At the entry's side also the bounds that the start of `layout_of` needs. -/
+theorem prove_execution_published_on [CallShape] {Bs : HeapBlock → Prop} (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+    (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ σ1 : RtState} {H : BitVec 64 → Prop} {program : ProverAsm.Model.Shim.Program} {bl ebl kbl : List HeapBlock} {m mx : MachineData}
+    {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks} (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
+    (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m)
+    (hran : C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks))
+    (he : SharedEntry (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m (b.S - 1024) σ1 H x program bl e ks ebl kbl x.rho mx)
+    (hc : ProverX64V3Clmul.Shim.CpuProve.AtCall (fun d ↦ ∃ T, TopologyAt T d) m bl (ebl ++ kbl) mx) (hkb : BlocksAt Bs m (b.S - 1024) σ1 H (ebl ++ kbl) mx) (hb : TablesBuilt mx.dmem)
+    (hk : TablesKept m.dmem σ1 mx.dmem H) :
+    b.S - 1024 = execStack b + hF.P + 8 ∧ LayoutPre (execStack b + hF.P + 8) σ1 mx ∧ ∃ (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
+      Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps mx
+        fun σ' hold a m1 st ↦ RetainedWith Bs (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd σ' tb off x (reg mx .r8) hold a m1 st ∧
+          RunFields e program ks a ∧ PowersKept σ' m.dmem m1.dmem) ⟨mx, Host.addrOf cd⟩ :=
+  let ⟨h1, h2, cold, T, pool, wp, sc, h⟩ := prove_execution_published_causes_on ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause K L E B hv hX A hran he hc hkb hb hk
+  ⟨h1, h2, cold, T, pool, wp, sc, h.mono fun _ ↦ FromEntryOf.main⟩
+
+/-- **`prove_execution_published_on` for the C entry's program** (`shimRepr`). -/
 theorem prove_execution_published {Bs : HeapBlock → Prop} (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ σ1 : RtState} {H : BitVec 64 → Prop} {program : ProverAsm.Model.Shim.Program} {bl ebl kbl : List HeapBlock} {m mx : MachineData}
     {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks} (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
@@ -240,8 +271,7 @@ theorem prove_execution_published {Bs : HeapBlock → Prop} (K : RunCode cd) (L 
       Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps mx
         fun σ' hold a m1 st ↦ RetainedWith Bs (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd σ' tb off x (reg mx .r8) hold a m1 st ∧
           RunFields e program ks a ∧ PowersKept σ' m.dmem m1.dmem) ⟨mx, Host.addrOf cd⟩ :=
-  let ⟨h1, h2, cold, T, pool, wp, sc, h⟩ := prove_execution_published_causes ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause K L E B hv hX A hran he hc hkb hb hk
-  ⟨h1, h2, cold, T, pool, wp, sc, h.mono fun _ ↦ FromEntryOf.main⟩
+  prove_execution_published_on K L E B hv hX A hran he hc hkb hb hk
 
 end
 

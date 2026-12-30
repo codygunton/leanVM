@@ -4,6 +4,8 @@ public import ProverX64V3Clmul.Shim.CpuProveCuts
 public meta import ProverX64V3Clmul.Shim.CpuProveCuts
 public import ProverAsm.Contract.Prove.Execution
 public import ProverAsm.Runtime.X64.FinishGrow
+public import ProverAsm.Runtime.X64.Leg
+import ProverX64V3Clmul.Runtime.Ghost.Cfg
 public import Elf.X64.Sym.Cfg.Rt
 public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverAsm.Runtime.LibcWitness.Bcmp
@@ -136,6 +138,12 @@ def ExecuteWithFromAnd [Host] (S0 : Nat) (Ex : List HeapBlock → MachineData �
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ExecuteWithPostB (Ex bl m st.data) C XR rt S σ x program m st.data) ∨ Stp st)
     ⟨m, Kraken.label! executeWithLabel⟩
+
+/-- `ExecuteWithFromAnd` by steps of `tc`. -/
+def ExecuteWithFromAndBy [Host] (tc : MachineState → (MachineState → Prop) → Prop) (S0 : Nat) (Ex : List HeapBlock → MachineData → MachineData → List HeapBlock → List HeapBlock → Prop) (Stp : MachineState → Prop) (σ0 : RtState) (m0 : MachineData) (PR : ProgramRepr)
+    (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (x : Input) : Prop :=
+  ∀ σ program bl m, ExecuteWithPre PR rt S σ x program bl m ∧ FromEntry σ0 m0 σ m ∧ ExecuteCall S0 m0 m → Eventually tc
+    (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ExecuteWithPostB (Ex bl m st.data) C XR rt S σ x program m st.data) ∨ Stp st) ⟨m, Kraken.label! executeWithLabel⟩
 
 /-- The model's run of `execute_with` on the program. -/
 def runOf (C : Callees (EntryTypes Trace Block)) (x : Input)
@@ -802,15 +810,15 @@ theorem g0_reg (r : Reg64) : g0 m0 r.idx = reg m0 r := by
   exact fixedG_reg m0 frameSize r
 
 /-- **The entry's walk**: a rate outside `1..=4` returns `InvalidRate`; else the call of
-`execute_with`. `hex`: the contract of `execute_with` for this program (`ExecuteWithFromAnd` at `program`). -/
-theorem entry_step_and {Ex : List HeapBlock → MachineData → MachineData → List HeapBlock → List HeapBlock → Prop} {Stp : MachineState → Prop} (hp : Placed code k)
+`execute_with`. `hex`: the contract of `execute_with` for this program (`ExecuteWithFromAnd` at `program`). For any step relation with these walks and calls. -/
+theorem entry_step_in {tc tr : MachineState → (MachineState → Prop) → Prop} {Ex : List HeapBlock → MachineData → MachineData → List HeapBlock → List HeapBlock → Prop} {Stp : MachineState → Prop} (hW : WalksAt tr (fun env ↦ env.vars 9 = reg m0 .r9) code k (jumpTable code) cuts entry) (hcall : CallsBy tc tr (Kraken.label! ProverAsm.Contract.Prove.executeWithLabel) (Host.addrOf (k + 23)) Stp)
     (hEx : ∀ m d ebl kbl, Ex bl m d ebl kbl → ∀ e, (runOf C x program).1 = .ok e → K d.dmem)
     (hex : ∀ m, ExecuteWithPre PR rt Sc σ0 x program bl m ∧ FromEntry σ0 m0 σ0 m ∧ ExecuteCall S m0 m →
-      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      Eventually tc (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
         ExecuteWithPostB (Ex bl m st.data) C XR rt Sc σ0 x program m st.data) ∨ Stp st)
         ⟨m, Kraken.label! executeWithLabel⟩)
     (hS : Sc + frameSize ≤ S) (hpre : CpuProvePreGot PR rt S σ0 x program bl (reg m0 .r9).toNat m0) :
-    Eventually (step1 Host.exe) (fun st' ↦ (¬ (1 ≤ (reg m0 .r9).toNat ∧ (reg m0 .r9).toNat ≤ 4) ∧ Done C rt S σ0 m0 x program st') ∨ Stp st' ∨
+    Eventually tr (fun st' ↦ (¬ (1 ≤ (reg m0 .r9).toNat ∧ (reg m0 .r9).toNat ≤ 4) ∧ Done C rt S σ0 m0 x program st') ∨ Stp st' ∨
       ∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH afterExec
         (fun g d ↦ RunP K (fun ebl kbl ↦ ∃ m, ExecuteCall S m0 m ∧ Ex bl m d ebl kbl) XR C rt σ0 m0 x program 384 g d) g' st' (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ := by
@@ -823,7 +831,7 @@ theorem entry_step_and {Ex : List HeapBlock → MachineData → MachineData → 
     have h9 : (entry.envAt k (g0 m0) m0).vars 9 = reg m0 .r9 := g0_reg .r9
     rw [← h]
     simp only [rate_spec, h9]
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, rfl, trivial⟩ ?_
+  refine At2.walkAt hW hA (g0_reg .r9) (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, rfl, trivial⟩ ?_
   refine ⟨?_, ?_, trivial⟩
   · -- a rate outside `1..=4`: `InvalidRate`
     intro st' ⟨hm, hc, hpc⟩
@@ -977,10 +985,11 @@ theorem entry_step_and {Ex : List HeapBlock → MachineData → MachineData → 
             rfl
           rw [e]
           decide
-    refine Eventually.mono (At2.callS (Stp := Stp) (H' := NoH) hA hm hpc
-      (Pc := fun m ↦ ExecuteWithPre PR rt Sc σ0 x program bl m ∧ FromEntry σ0 m0 σ0 m ∧ ExecuteCall S m0 m)
-      (Qc := fun m m' ↦ ExecuteWithPostB (Ex bl m m') C XR rt Sc σ0 x program m m') hex
-      ⟨hPre, ⟨hk1r.off, fun _ h ↦ .inl h⟩, hrsp, hrdi, hr9, hrsi, hr8, hkeep, hk1⟩ rfl
+    refine Eventually.monoR (At2.callSR (Stp := Stp) (H' := NoH) hA hm hpc
+      (Pc := fun m ↦ (ExecuteWithPre PR rt Sc σ0 x program bl m ∧ FromEntry σ0 m0 σ0 m ∧ ExecuteCall S m0 m) ∧ retOf m = Host.addrOf (k + 23))
+      (Qc := fun m m' ↦ ExecuteWithPostB (Ex bl m m') C XR rt Sc σ0 x program m m') (fun m h ↦ hcall.stops (Pc := fun m ↦ ExecuteWithPre PR rt Sc σ0 x program bl m ∧ FromEntry σ0 m0 σ0 m ∧ ExecuteCall S m0 m)
+        (Qc := fun m m' ↦ ExecuteWithPostB (Ex bl m m') C XR rt Sc σ0 x program m m') hex m h)
+      ⟨⟨hPre, ⟨hk1r.off, fun _ h ↦ .inl h⟩, hrsp, hrdi, hr9, hrsi, hr8, hkeep, hk1⟩, hpc.2⟩ rfl
       (σ := []) (res := []) (resM := [(0, 8, 20), (0, 16, 21), (0, 24, 22)]) (p := 4)
       (lim := [(0, 0, frameSize)]) (clim := [(0, 8, 32), (0, 384, 680)]) (cp := [])
       (Rc := fun a ↦ σ0.own a ∨ scratch st1.data Sc a ∨ (st1.data.dmem.get? a).isNone)
@@ -1053,6 +1062,20 @@ theorem entry_step_and {Ex : List HeapBlock → MachineData → MachineData → 
       exact ⟨hdf2, hEx _ _ _ _ hB, hρ.1, hρ.2, σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2,
         fun a ha ↦ (hown' a ha).imp_right (unm_of_kept hk1)⟩, hkl, ebl, kbl, ⟨st1.data, ⟨hrsp, hrdi, hr9, hrsi, hr8, hkeep, hk1⟩, hB⟩, owned_up hk1r hO,
         hle, hcap, hlanes, hkbl, hrun⟩
+
+/-- **The entry's walk** by the machine's steps. -/
+theorem entry_step_and {Ex : List HeapBlock → MachineData → MachineData → List HeapBlock → List HeapBlock → Prop} {Stp : MachineState → Prop} (hp : Placed code k)
+    (hEx : ∀ m d ebl kbl, Ex bl m d ebl kbl → ∀ e, (runOf C x program).1 = .ok e → K d.dmem)
+    (hex : ∀ m, ExecuteWithPre PR rt Sc σ0 x program bl m ∧ FromEntry σ0 m0 σ0 m ∧ ExecuteCall S m0 m →
+      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+        ExecuteWithPostB (Ex bl m st.data) C XR rt Sc σ0 x program m st.data) ∨ Stp st)
+        ⟨m, Kraken.label! executeWithLabel⟩)
+    (hS : Sc + frameSize ≤ S) (hpre : CpuProvePreGot PR rt S σ0 x program bl (reg m0 .r9).toNat m0) :
+    Eventually (step1 Host.exe) (fun st' ↦ (¬ (1 ≤ (reg m0 .r9).toNat ∧ (reg m0 .r9).toNat ≤ 4) ∧ Done C rt S σ0 m0 x program st') ∨ Stp st' ∨
+      ∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH afterExec
+        (fun g d ↦ RunP K (fun ebl kbl ↦ ∃ m, ExecuteCall S m0 m ∧ Ex bl m d ebl kbl) XR C rt σ0 m0 x program 384 g d) g' st' (rtRel σ0.own))
+      ⟨m0, Host.addrOf k⟩ :=
+  entry_step_in (walks_exe hp) callsIn_exe hEx hex hS hpre
 
 end
 
@@ -1364,14 +1387,18 @@ theorem entry_step {Stp : MachineState → Prop} (hp : Placed code k)
     fun _ h ↦ h.imp (·.2) (·.imp_right fun ⟨g, h⟩ ↦ ⟨g, h.pc, h.fixed, h.wf, h.m, h.kept, h.frame, h.outer, h.born,
       RunP.imp h.p fun _ _ _ ↦ trivial⟩)
 
+/-- `memcpy`'s contract by steps of `tc`; for the machine's steps it is `MemcpySpec`. -/
+def MemcpyBy (tc : MachineState → (MachineState → Prop) → Prop) (S : Nat) : Prop :=
+  SpecR tc (Kraken.label! "memcpy") (fun m ↦ MemcpyPre m ∧ StackOk m S ∧ m.df = false) fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false
+
 /-- **The call of `memcpy`**: `execute_with`'s result copied from `376(%rsp)` to `672(%rsp)`. The entry's facts may be at a runtime
 `rt0` with weaker invariants than the run's. -/
-theorem afterExec_step {rt0 : Runtime} {B : List HeapBlock → List HeapBlock → Prop} (hp : Placed code k)
-    (hK : FromRuntime σ0 m0 K) (hmc : MemcpySpec Sc) (hS : Sc + frameSize ≤ S)
+theorem afterExec_step_in {tc tr : MachineState → (MachineState → Prop) → Prop} {Stp : MachineState → Prop} {rt0 : Runtime} {B : List HeapBlock → List HeapBlock → Prop} (hW : Walks tr code k (jumpTable code) cuts afterExec) (hcall : CallsBy tc tr (Kraken.label! "memcpy") (Host.addrOf (k + 31)) Stp)
+    (hK : FromRuntime σ0 m0 K) (hmc : MemcpyBy tc Sc) (hS : Sc + frameSize ≤ S)
     (hpre : CpuProvePreGot PR rt0 S σ0 x program bl (reg m0 .r9).toNat m0) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 frameSize (Out σ0 S m0) NoH afterExec (RunP K B XR C rt σ0 m0 x program 384) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g',
+    Eventually tr (fun st' ↦ ∃ g',
       At2 k m0 frameSize (Out σ0 S m0) NoH afterCopy (RunP K B XR C rt σ0 m0 x program 680) g' st' (rtRel σ0.own)) st := by
   have hS1 : frameSize ≤ S := by omega
   have hfs : frameSize = 1024 := rfl
@@ -1379,7 +1406,7 @@ theorem afterExec_step {rt0 : Runtime} {B : List HeapBlock → List HeapBlock �
   have hb0 := base0 hreg
   obtain ⟨⟨hS0, hS2, -⟩, -⟩ := id hpre.1
   have hbt := base_toNat (m0 := m0) (by omega)
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wAfterExec ⟨rfl, trivial⟩ ?_
+  refine At2.walkW hW hA (cuts := cuts) (jt := jumpTable code) wAfterExec ⟨rfl, trivial⟩ ?_
   refine ⟨?_, trivial⟩
   rintro st1 ⟨hm, -, hpc⟩
   obtain ⟨hdf, hk, hr1, hr4, σ1, hrt, hkl, ebl, kbl, hB, hO, hle, hcap, hlanes, hkbl, hrun⟩ := hA.p
@@ -1444,7 +1471,7 @@ theorem afterExec_step {rt0 : Runtime} {B : List HeapBlock → List HeapBlock �
       unfold Apart
       rw [toNat_add_ofNat _ _ (by omega)]
       omega
-  refine Eventually.mono (At2.call hA hm hpc hmc hPc rfl (B := afterCopy) (H' := NoH)
+  refine Eventually.monoR (At2.callR hA hm hpc (hcall.spec hmc) ⟨hPc, hpc.2⟩ rfl (B := afterCopy) (H' := NoH)
     (P' := RunP K B XR C rt σ0 m0 x program 680) (σ := []) (res := []) (resM := copyRes) (p := 4)
     (lim := [(0, 0, 8)]) (clim := [(0, 680, 976)]) (cp := [])
     (Rc := fun a ↦ scratch st1.data Sc a) (by heavy_decide) ?_) fun st2 h ↦ ⟨_, h⟩
@@ -1549,6 +1576,16 @@ theorem afterExec_step {rt0 : Runtime} {B : List HeapBlock → List HeapBlock �
           resultAt_exec (d := st.data.dmem) ?_⟩
         exact resultAt_congr (fun j hj ↦ fieldOf_move (N := 296) hmove (by omega)) hx
 
+/-- **The call of `memcpy`** by the machine's steps. -/
+theorem afterExec_step {rt0 : Runtime} {B : List HeapBlock → List HeapBlock → Prop} (hp : Placed code k)
+    (hK : FromRuntime σ0 m0 K) (hmc : MemcpySpec Sc) (hS : Sc + frameSize ≤ S)
+    (hpre : CpuProvePreGot PR rt0 S σ0 x program bl (reg m0 .r9).toNat m0) {g : Nat → BitVec 64}
+    {st : MachineState}
+    (hA : At2 k m0 frameSize (Out σ0 S m0) NoH afterExec (RunP K B XR C rt σ0 m0 x program 384) g st (rtRel σ0.own)) :
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g',
+      At2 k m0 frameSize (Out σ0 S m0) NoH afterCopy (RunP K B XR C rt σ0 m0 x program 680) g' st' (rtRel σ0.own)) st :=
+  afterExec_step_in (Stp := fun _ ↦ False) (walks_exe hp) callsIn_exe hK hmc hS hpre hA
+
 end
 
 section
@@ -1558,9 +1595,9 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ0 : RtState} {m0 : Mach
   {x : Input} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock}
 
 /-- **The niche test**: an `Execution` to `okRun`, an error to `errRun`. -/
-theorem afterCopy_step {B : List HeapBlock → List HeapBlock → Prop} (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+theorem afterCopy_step_in {tr : MachineState → (MachineState → Prop) → Prop} {B : List HeapBlock → List HeapBlock → Prop} (hW : Walks tr code k (jumpTable code) cuts afterCopy) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (Out σ0 S m0) NoH afterCopy (RunP K B XR C rt σ0 m0 x program 680) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually tr (fun st' ↦
       (∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH okRun (OkP K B XR C rt σ0 m0 x program) g' st' (rtRel σ0.own)) ∨
       (∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH errRun (ErrP K B XR C rt σ0 m0 x program) g' st' (rtRel σ0.own)))
       st := by
@@ -1573,7 +1610,7 @@ theorem afterCopy_step {B : List HeapBlock → List HeapBlock → Prop} (hp : Pl
     rfl
   have hP := hA.p
   obtain ⟨-, -, -, -, σ1, -, -, ebl, kbl, -, -, -, -, -, -, hrun⟩ := id hP
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wAfterCopy ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkW hW hA (cuts := cuts) (jt := jumpTable code) wAfterCopy ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨?_, ?_, trivial⟩
   · -- the niche: an error
     intro st' ⟨hm, hc, hpc⟩
@@ -1611,6 +1648,15 @@ theorem afterCopy_step {B : List HeapBlock → List HeapBlock → Prop} (hp : Pl
       (fun a h ↦ .inl (covered_all (ex := []) (fun _ _ ↦ rfl) (by heavy_decide)
         (h.elim id False.elim)))
       ⟨RunP.congr hP hm.df hmem, e, he⟩⟩)
+
+/-- **The niche test** by the machine's steps. -/
+theorem afterCopy_step {B : List HeapBlock → List HeapBlock → Prop} (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 frameSize (Out σ0 S m0) NoH afterCopy (RunP K B XR C rt σ0 m0 x program 680) g st (rtRel σ0.own)) :
+    Eventually (step1 Host.exe) (fun st' ↦
+      (∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH okRun (OkP K B XR C rt σ0 m0 x program) g' st' (rtRel σ0.own)) ∨
+      (∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH errRun (ErrP K B XR C rt σ0 m0 x program) g' st' (rtRel σ0.own)))
+      st :=
+  afterCopy_step_in (walks_exe hp) hA
 
 /-- A word of a cut past the entry that the leaf `S'` holds as `v` in region `0` at `off`, as a
 field of the frame. -/
@@ -1840,18 +1886,18 @@ theorem okRun_step {B : List HeapBlock → List HeapBlock → Prop} (hp : Placed
 
 
 /-- **The return from a cut after the result**: `FinP` is `cpu::prove`'s contract. -/
-theorem tail_step (hp : Placed code k) (hpre : CpuProvePreGot PR rt S σ0 x program bl (reg m0 .r9).toNat m0)
-    (hS : frameSize ≤ S) {i : Nat} (hi : i = 67 ∨ i = 96) {g : Nat → BitVec 64} {st : MachineState}
+theorem tail_step_in {tr : MachineState → (MachineState → Prop) → Prop} {i : Nat} (hW : Walks tr code k (jumpTable code) cuts (tail i)) (hpre : CpuProvePreGot PR rt S σ0 x program bl (reg m0 .r9).toNat m0)
+    (hS : frameSize ≤ S) (hi : i = 67 ∨ i = 96) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (Out σ0 S m0) NoH (tail i) (FinP C rt σ0 m0 x program) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (Done C rt S σ0 m0 x program) st := by
+    Eventually tr (Done C rt S σ0 m0 x program) st := by
   have hreg : ((tail i).envAt k g st.data).regions = frameRs m0 := mk_regions hA
   obtain ⟨hdf, σ2, hrt, hkl, rbl, hres, hO⟩ := hA.p
   have hwalk : ∀ {lv : List Leaf}, run code (jumpTable code) cuts (tail i).i (tail i).S = some lv →
       AllOf (fun lf ↦ lf.stop.RetOk ((tail i).envAt k g st.data) k) lv →
       AllOf (fun lf ↦ ∀ st', lf.Holds ((tail i).envAt k g st.data) k st' →
-        Eventually (step1 Host.exe) (Done C rt S σ0 m0 x program) st') lv →
-      Eventually (step1 Host.exe) (Done C rt S σ0 m0 x program) st :=
-    fun hw hr hc ↦ At2.walk hp hA hw hr hc
+        Eventually tr (Done C rt S σ0 m0 x program) st') lv →
+      Eventually tr (Done C rt S σ0 m0 x program) st :=
+    fun hw hr hc ↦ At2.walkW hW hA hw hr hc
   -- the one `ret` leaf of either tail
   have hleaf : ∀ {S' : SState} {st' : MachineState},
       Match ((tail i).envAt k g st.data) S' st'.data →
@@ -1868,6 +1914,13 @@ theorem tail_step (hp : Placed code k) (hpre : CpuProvePreGot PR rt S σ0 x prog
     exact hleaf hm hpc (by heavy_decide) (by heavy_decide)
   · refine hwalk wTail96 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
     exact hleaf hm hpc (by heavy_decide) (by heavy_decide)
+
+/-- **The return** by the machine's steps. -/
+theorem tail_step (hp : Placed code k) (hpre : CpuProvePreGot PR rt S σ0 x program bl (reg m0 .r9).toNat m0)
+    (hS : frameSize ≤ S) {i : Nat} (hi : i = 67 ∨ i = 96) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 frameSize (Out σ0 S m0) NoH (tail i) (FinP C rt σ0 m0 x program) g st (rtRel σ0.own)) :
+    Eventually (step1 Host.exe) (Done C rt S σ0 m0 x program) st :=
+  tail_step_in (walks_exe hp) hpre hS hi hA
 
 /-- `Execution`'s error copied to the result: the result's word `j < 13` is the copy's `j + 1`. -/
 theorem err_fields {env : Env} (he : env.regions = frameRs m0) {S' : SState} {d : MachineData}

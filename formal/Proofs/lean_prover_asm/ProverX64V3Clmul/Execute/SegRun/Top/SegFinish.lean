@@ -91,7 +91,7 @@ private theorem cuts_short {S0 : Nat} (h1 : ∀ st, Prep.JoinStop st → Stop st
   · exact turns_serial (G := (· = c)) (I := fun s ↦ LoopBy s ∧ ShortBy s) (fun h ↦ h ▸ L.join) (fun h ↦ h ▸ L.walk) (fun h ↦ ⟨h.1.sizes, h.2⟩)
       (fun {c1 s1 st1} e hcont h ↦ h.elim .inl fun ⟨⟨er, he⟩, _⟩ ↦ (herr er (by subst e; exact he.run hcont)).elim) hc' hs h
   · subst hc'
-    exact (cuts_of_ready h1 h2 L F hs.1 h).mono fun _ h ↦ .inr (.inr (h.imp_right fun ⟨t, yp, p, n, h⟩ ↦ ⟨s, t, yp, p, n, hs, h⟩))
+    exact (cuts_of_ready h1 (fun _ ↦ h2.poolEnds) L F hs.1 h).mono fun _ h ↦ .inr (.inr (h.imp_right fun ⟨t, yp, p, n, h⟩ ↦ ⟨s, t, yp, p, n, hs, h⟩))
 
 /-- **From the workers' join of a dispatch through `finish`'s entry to the epilogue**, over the rest of its pass and all later passes, or to a stop. The steps to `finish` are those of `ran_next`. -/
 theorem join_through_finish (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (R : Turns G I Stop) (hI : ∀ s, I s → LoopBy s) (hkeep : ∀ {c}, G c → PassKeeps c I)

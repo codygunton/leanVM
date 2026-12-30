@@ -15,8 +15,8 @@ import ProverAsm.Heavy
   the weaker `LayoutOfRun`
   (`LayoutOfAllocSpec.run`);
 - `LayoutCause`: a failed allocation (`AllocAbort`: `handle_alloc_error`, or `handle_error` with RDI not `0`), or a stop
-  inside a call of `verifier::layout::tables` that the run makes (`TablesStopIn`). `tables` has no argument;
-- `LayoutOfRun`: `layout_of`'s contract for the calls that a run makes, with these stops only;
+  that a run reaches inside a call of `verifier::layout::tables` (`TablesStopIn`). `tables` has no argument;
+- `LayoutOfRun`: `layout_of`'s contract for the runs from each state, with these stops only;
 - `callOrStop_cause`: a contract with such stops, tied to its call in the run;
 - `LayoutOfRun.format`: it gives `LayoutOfFormatSpec`.
 
@@ -44,7 +44,7 @@ def LayoutOfFormatTo (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Pr
 failed allocation. -/
 def LayoutOfAllocSpec (rt : Runtime) (S : Nat) : Prop := LayoutOfFormatTo AllocAbort rt S
 
-/-- **A stop inside a call of `tables`** that the run from `s0` makes, for `S` bytes of stack of `layout_of`, whose
+/-- **A stop that a run from `s0` reaches inside a call of `tables`**, for `S` bytes of stack of `layout_of`, whose
 frame takes 912 of them. The call has not returned with its postcondition. -/
 def TablesStopIn (rt : Runtime) (S : Nat) (s0 st : MachineState) : Prop :=
   ∃ σ, StopsIn (Kraken.label! tablesLabel) (TablesImagePre rt (S - 912) σ) (TablesImagePost rt (S - 912) σ) s0 st
@@ -64,7 +64,7 @@ def AllocCause : LayoutEnds := fun _ _ _ st ↦ AllocAbort st
 abbrev HasAlloc (Lc : LayoutEnds) : Prop := ∀ rt S s0 st, AllocAbort st → Lc rt S s0 st
 
 /-- **`layout_of`'s contract in a run**: from each state `s0`, a call returns with its postcondition or stops for a
-`LayoutCause`; or it reaches a state that the run from `s0` does not reach. -/
+`LayoutCause`; or it reaches a state that no run from `s0` reaches. -/
 def LayoutOfRun (rt : Runtime) (S : Nat) : Prop :=
   ∀ s0, LayoutOfFormatTo (fun st ↦ LayoutCause rt S s0 st ∨ ¬ Runs Host.exe s0 st) rt S
 
@@ -90,8 +90,8 @@ theorem hasAlloc_alloc : HasAlloc AllocCause := fun _ _ _ _ h ↦ h
 theorem LayoutOfAllocSpec.run (h : LayoutOfAllocSpec rt S) : LayoutOfRun rt S :=
   fun _ σ logBc logMem rows m hm ↦ (h σ logBc logMem rows m hm).mono fun _ h ↦ h.imp_right fun h ↦ .inl (.inl h)
 
-/-- **A contract whose stops in the run from `s0` have the cause `C`**: the stop is inside the call that this run makes,
-and it has the cause `C`. -/
+/-- **A contract whose stops in the runs from `s0` have the cause `C`**: a run from `s0` reaches the stop inside the call,
+and the stop has the cause `C`. -/
 theorem callOrStop_cause {C G : MachineState → Prop} {e : Int64} {P : MachineData → Prop}
     {Q : MachineData → MachineData → Prop} (hC : ∀ st, C st → AtStop st)
     (h : CallOrStop (fun st ↦ C st ∨ ¬ Runs Host.exe s0 st) e P Q) (hG : ∀ st, StopsIn e P Q s0 st → C st → G st) :

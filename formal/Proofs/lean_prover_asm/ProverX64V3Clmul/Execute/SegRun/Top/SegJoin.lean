@@ -101,7 +101,7 @@ theorem joins_of_launch_at {J : MachineState → Prop} (hJ : StopsOk J) (hcl : P
     (hcl' : ∀ {I : Image} {P : PoolPlace} {σ σ1 : RtState} {line : BitVec 64 × Nat} {lv : List Region} {tb : Option GPowHdr} {d d1 : DataMem},
       ColdStart I c P σ σ1 off line lv tb d d1 → Prep.ClaimRuns J (coldCtx c P σ1 (coldLines line) lv tb d1) S)
     (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
-    (hset : ∀ Si, c.rt.budget ≤ Si → PoolInitSpec c.rt Si (c.σ0.tls 0) off → PoolInitIn Setup c.rt Si (c.σ0.tls 0) off) (h : AtLaunch c s t yp p n st) :
+    (hset : c.E.writes c.m0 (addrOf poolLabel) → ∀ Si, c.rt.budget ≤ Si → PoolInitSpec c.rt Si (c.σ0.tls 0) off → PoolInitIn Setup c.rt Si (c.σ0.tls 0) off) (h : AtLaunch c s t yp p n st) :
     WarmJoin J off S c s t yp p n st ∨ ColdJoin J Setup off c s t yp p n st := by
   obtain ⟨es, bl, own, σ, tb, σ0, d0, lv0, bl0, it, bp, ob, hm, pg, hLa, hP, hr0, hF, hK, hbx, h112⟩ := h
   have hL := L0.join.lib.layout
@@ -157,13 +157,13 @@ theorem joins_of_launch_at {J : MachineState → Prop} (hJ : StopsOk J) (hcl : P
       · exact hwr q (.inr (.inl hq))
       · exact hwr q (.inr (.inr (.inl (by rw [scratchCell_obj C.cold.loader.scratch]; exact hq))))
       · exact hline q hq
-    exact (Prep.launch_joined_start_at hJ hcl' hs.counts L0.finish.ro L0.join.lib.pre hE L0.join.lib.placed L (hset Si hbS hinit) hSi C held F.room
+    exact (Prep.launch_joined_start_at hJ hcl' hs.counts L0.finish.ro L0.join.lib.pre hE L0.join.lib.placed L (hset (hwr _ (.inl (.inl (.inl (inRange_self (by decide)))))) Si hbS hinit) hSi C held F.room
       (fun ctrl h1 h2 q hq ↦ hro q (hls.ro ctrl h1 h2 q hq)) hclear hwit hW hEl L0.finish.scr (fun _ _ _ _ h ↦ by rw [hE]; exact h.env_ok _) rfl F.budget F.drain
       hbx).mono fun _ h ↦ h.imp_right fun ⟨P, σ1, h2028, K, h⟩ ↦ ⟨P, σ1, h2028, K, h.mono fun _ h ↦ h.imp_right (·.events hls)⟩
 
 /-- **A launch goes on to the join**, with the pool set up (`WarmJoin`) or with none (`ColdJoin`). `hset`: the setup's contract with its stops in `Setup`. -/
 theorem joins_of_launch (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
-    (hset : ∀ Si, c.rt.budget ≤ Si → PoolInitSpec c.rt Si (c.σ0.tls 0) off → PoolInitIn Setup c.rt Si (c.σ0.tls 0) off) (h : AtLaunch c s t yp p n st) :
+    (hset : c.E.writes c.m0 (addrOf poolLabel) → ∀ Si, c.rt.budget ≤ Si → PoolInitSpec c.rt Si (c.σ0.tls 0) off → PoolInitIn Setup c.rt Si (c.σ0.tls 0) off) (h : AtLaunch c s t yp p n st) :
     WarmJoin Prep.JoinStop off S c s t yp p n st ∨ ColdJoin Prep.JoinStop Setup off c s t yp p n st :=
   joins_of_launch_at Prep.joinStop_ok F.runs (fun K ↦ (F.cold K).runs) L0 F hs hset h
 

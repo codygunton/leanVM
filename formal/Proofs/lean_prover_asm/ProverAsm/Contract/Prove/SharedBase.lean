@@ -16,11 +16,11 @@ case the process has no pool (`ColdAt`), and the caller's data are off the image
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Layout
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Build.X64 (gPowTablesLabel gPowBlocks GPowTablesAt)
 open ProverAsm.Model.End (HeapBlock)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverX64V3Clmul.Shim.ProveExec (hF)
 open LeanVM LeanVM.Prover
 
@@ -34,7 +34,7 @@ variable [Host] {Trace Block : Type} {XR : ExecRepr Trace Block} {rt : Runtime} 
   {ρ : Nat} {q : BitVec 64}
 
 /-- **The call's objects are off the image**: what it fixes, its statics and the dispatcher's thread-locals. -/
-theorem SharedEntry.obj_image (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S σ H x program bl e ks ebl kbl ρ mx)
+theorem SharedEntry.obj_image [CallShape] (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S σ H x program bl e ks ebl kbl ρ mx)
     (himg : CallImage proveImageAll σ0 tb off n unit R buf cap m0) (hZ : ∀ q, Z q → ¬ InRegions proveImageAll.fixed q)
     {o : BitVec 64 × Nat} (ho : o ∈ ([(reg mx .rdi, 296), (reg mx .rsi, 216), (reg mx .rdx, 296), (reg mx .rcx, 24),
       (reg mx .r8, 48)] : List (BitVec 64 × Nat))) (hx : InRange o.1 o.2 q) : ¬ InRegions (imageList tb) q := by
@@ -58,7 +58,7 @@ theorem SharedEntry.obj_image (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0
   · exact (hsh.2 q (.inl (image_shared himg.loader.scratch hsh.1 ⟨r, hr, hq⟩))).2 o ho hx
 
 /-- **What a build with no pool asks of the caller** is what `cpu::prove` gives. -/
-theorem SharedEntry.coldCaller
+theorem SharedEntry.coldCaller [CallShape]
     (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S σ H x program bl e ks ebl kbl ρ mx)
     (himg : CallImage proveImageAll σ0 tb off n unit R buf cap m0) (hZ : ∀ q, Z q → ¬ InRegions proveImageAll.fixed q)
     (hlive : ∀ r ∈ imageList tb, ∀ q, InRange r.1 r.2 q → ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q) :
@@ -88,13 +88,13 @@ theorem SharedEntry.coldCaller
 
 /-- **The held state at `prove_execution`'s entry in `cpu::prove`'s run**, for each pool state, with the pool's places.
 -/
-theorem pool_shared
+theorem pool_shared [CallShape]
     (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 (S + hF.P + 8) σ H x program bl e ks ebl kbl ρ mx)
     (himg : CallImage proveImageAll σ0 tb off n unit R buf cap m0) (hZ : ∀ q, Z q → ¬ InRegions proveImageAll.fixed q)
     (hu : HoleUnmapped m0.dmem) (hpath : addrOf hrkPathError ≠ 0) (ht : ∃ nt < 2 ^ 64, TopologyAt nt mx.dmem) :
     ∃ cold T pool wp sc, WarmBaseAt cold σ mx tb off (S + hF.P + 8) 0 (fun _ ↦ False) 0 0 T pool wp cell sc ∧
       GPowTablesAt σ mx.dmem ∧
-      ProveExecutionHeldPre (warmHold σ tb T pool wp sc mx.dmem) shimRepr XR rt (S + hF.P + 8) σ x program bl e ks ebl
+      ProveExecutionHeldPre (warmHold σ tb T pool wp sc mx.dmem) callRepr XR rt (S + hF.P + 8) σ x program bl e ks ebl
         kbl ρ mx ∧
       (2 ≤ T → PoolPlaces σ T pool wp cell sc mx.dmem) ∧ PoolGiven rt σ tb off bl mx sc cold ∧
       PoolPlaced σ T pool wp cell sc mx.dmem := by

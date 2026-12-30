@@ -10,16 +10,16 @@ import ProverAsm.Heavy
 # `execute_once` on an input that fails, whose hints look at few cells (x86-64)
 
 - `segRun_closed_lanes_narrow`: `segRun_closed_lanes` for the calls with few shared reads, where each stop is a failed allocation, or in a setup of the pool;
-- **`once_tied_fault_narrow`**: `once_tied_fault_closed` with two kinds of stops: a failed allocation (`AllocAbort`), and a stop inside a setup of the pool. None is at `resume_unwind`, and none is a capacity overflow in the text of an error; **`once_tied_fault_ends`**: the same for setups that end in given sets (`SetupsEnd`).
+- **`once_tied_fault_narrow`**: `once_tied_fault_closed` with two kinds of stops: a failed allocation (`AllocAbort`), and a stop inside a setup of the pool. Outside the setups, none is listed at `resume_unwind` or as a capacity overflow in the text of an error; **`once_tied_fault_ends`**: the same for setups that end in given sets (`SetupsEnd`).
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Statement (Input ValidInput AtAllocFailure)
 open ProverAsm.Model.End
-open ProverAsm.Model.End.Repr (shimRepr shimRepr_laws)
 open ProverAsm.Model.Execute (WalkState ExecError)
 open ProverAsm.Model.Hints (GPow)
 open ProverX64V3Clmul.DispKit (Runs Returned SetupStops SetupStopIn setupStops_ends eventually_runsBy SetupStopOf SetupsEnd)
@@ -33,14 +33,14 @@ public section
 variable [Host] {rt : Runtime} {S : Nat}
 
 /-- **`segRun_closed_lanes` for the calls with few shared reads**, with no stop but a failed allocation and one in a setup. -/
-theorem segRun_closed_lanes_narrow {Stp : MachineState → Prop} {tb : BitVec 64} {off S0 Sl Sw Sc ks : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
+theorem segRun_closed_lanes_narrow [CallShape] {Stp : MachineState → Prop} {tb : BitVec 64} {off S0 Sl Sw Sc ks : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
     {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData} (hps : Placed SegmentsRun.code ks)
     (h : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced)
     (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x)
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
-    (hf : eventsFit x.adv = true) (hst : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Stp st) (hset : SetupStops Stp (rt.withBudget Sl) tb off) :
+    (hf : eventsFit x.adv = true) (hst : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Stp st) (hset : PoolUninit m0.dmem → SetupStops Stp (rt.withBudget Sl) tb off) :
     SegRunInLanes Stp (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S (HeapByte (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0) (OnceCallsTight (rt.withBudget Sl) tb off S0 S x program σ0 H0 m0) := by
   have pools : ∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0 := by
     intro q hq
@@ -67,26 +67,26 @@ theorem segRun_closed_lanes_narrow {Stp : MachineState → Prop} {tb : BitVec 64
     exact ⟨tightKit R', ⟨tightKit_bare R', hT.few⟩, hT.sub, fun W hW ↦ (hpre W hW).tight hT, fun _ h ↦ h.wide hT.sub⟩
 
 /-- **`once_tied_fault_narrow` where the two setups end in the sets `Et` and `Ep` only** (`SetupsEnd`): an end inside a setup is itself in its set. -/
-theorem once_tied_fault_ends {Et Ep : MachineState → Prop} {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
+theorem once_tied_fault_ends [CallShape] {Et Ep : MachineState → Prop} {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
     {bl0 : List ProverAsm.Model.End.HeapBlock} {ρ : Nat} {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData} {e : ExecError}
     (hpl : Placed ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code k) (hps : Placed SegmentsRun.code ks) (hkm : Placed ExecuteMemMem.code km) (hcode : OnceCode) (h : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced)
     (hs : PublishStart (rt.withBudget Sl) tb off S0 x program bl0 ρ σ0 H0 m0) (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hf : RunFails x program e)
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (hfit : eventsFit x.adv = true) (s0 : MachineState)
-    (hN : SetupsEnd Et Ep (rt.withBudget Sl) tb off) :
+    (hN : PoolUninit m0.dmem → SetupsEnd Et Ep (rt.withBudget Sl) tb off) :
     ExecuteOnceSharedIn (fun st ↦ (ProverX64V3Clmul.Runtime.AllocAbort st ∨ SetupStopOf Et Ep (rt.withBudget Sl) tb off s0 st) ∨
-      ¬ Runs Host.exe s0 st) (publishVocab tb off σ0 m0 m0.dmem) (shimRepr.only (· = program)) (faultRun e)
+      ¬ Runs Host.exe s0 st) (publishVocab tb off σ0 m0 m0.dmem) (callRepr.only (· = program)) (faultRun e)
       (faultRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 := by
   let G (st : MachineState) : Prop := ProverX64V3Clmul.Runtime.AllocAbort st ∨ SetupStopOf Et Ep (rt.withBudget Sl) tb off s0 st
-  have hset := setupStops_ends (s0 := s0) (G := G) hN (fun _ h _ ↦ .inl h) fun _ h ↦ .inr h
-  have call := once_closed_seg_fault_tight (L := True) (Block := Block) hpl hkm hcode h hs loaded hsp hv hf hRC hdk henv h1 h2 h3 hset.alloc (fun _ h ↦ h) allocAbort_ok hset
-    fun R r H plan prog T s bl t m hm ↦ (segRun_closed_lanes_narrow hps h hx loaded hsp hv hRC hdk h1 h2 h3 hfit hset.alloc hset R r H plan prog T s bl t m hm).mono
+  have hset := fun hu ↦ setupStops_ends (s0 := s0) (G := G) (hN hu) (fun _ h _ ↦ .inl h) fun _ h ↦ .inr h
+  have call := once_closed_seg_fault_tight (L := True) (Block := Block) hpl hkm hcode h hs loaded hsp hv hf hRC hdk henv h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ h ↦ h) allocAbort_ok hset
+    fun R r H plan prog T s bl t m hm ↦ (segRun_closed_lanes_narrow hps h hx loaded hsp hv hRC hdk h1 h2 h3 hfit (fun _ h ↦ .inl (.inl h)) hset R r H plan prog T s bl t m hm).mono
       fun _ h ↦ h.imp_left fun h ↦ ⟨h.1, h.2.1, h.2.2.1, fun _ ↦ h.2.2.2⟩
   exact fun σ H p bl seg m hm ↦ (call σ H p bl seg m hm).mono fun _ h ↦ h.imp_right (·.resolve_right fun h ↦ h.1 trivial)
 
-/-- **`once_tied_fault_closed` with no stop at `resume_unwind`**, for hints that look at few cells (`hfit`). The premises are else the same. -/
-theorem once_tied_fault_narrow {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
+/-- **`once_tied_fault_closed_on` with no stop listed at `resume_unwind` outside the setups**, for hints that look at few cells (`hfit`). The premises are else the same. -/
+theorem once_tied_fault_narrow [CallShape] {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
     {bl0 : List ProverAsm.Model.End.HeapBlock} {ρ : Nat} {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData} {e : ExecError}
     (hpl : Placed ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code k) (hps : Placed SegmentsRun.code ks) (hkm : Placed ExecuteMemMem.code km) (hcode : OnceCode) (h : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced)
     (hs : PublishStart (rt.withBudget Sl) tb off S0 x program bl0 ρ σ0 H0 m0) (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
@@ -94,9 +94,9 @@ theorem once_tied_fault_narrow {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc 
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (hfit : eventsFit x.adv = true) (s0 : MachineState) :
     ExecuteOnceSharedIn (fun st ↦ (ProverX64V3Clmul.Runtime.AllocAbort st ∨ SetupStopIn (rt.withBudget Sl) tb off s0 st) ∨
-      ¬ Runs Host.exe s0 st) (publishVocab tb off σ0 m0 m0.dmem) (shimRepr.only (· = program)) (faultRun e)
+      ¬ Runs Host.exe s0 st) (publishVocab tb off σ0 m0 m0.dmem) (callRepr.only (· = program)) (faultRun e)
       (faultRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 :=
-  once_tied_fault_ends hpl hps hkm hcode h hx hs loaded hsp hv hf hRC hdk henv h1 h2 h3 hfit s0 .wide
+  once_tied_fault_ends hpl hps hkm hcode h hx hs loaded hsp hv hf hRC hdk henv h1 h2 h3 hfit s0 fun _ ↦ .wide
 
 end
 

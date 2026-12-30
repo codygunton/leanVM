@@ -152,5 +152,6 @@ end
 
 #guard_axioms build_nested
 #guard_axioms WarmStart.nested
+#guard_axioms window_unhole
 
 end ProverAsm.Contract.Prove.EntryImage

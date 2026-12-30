@@ -121,6 +121,25 @@ theorem heldAt_69 {H : HoldSet} {Sc : Nat} {a : ProverX64V3Clmul.Shim.ProveExec.
   omega
 
 /-- **One call of `layout_of` at a runtime that holds both images**, for any stop set `Stp`, from the same call at `rt`
+with the constants that the code reads, by steps of `tc`. -/
+theorem layoutOf_held_by {tc : MachineState → (MachineState → Prop) → Prop} {H : HoldSet} {Stp : MachineState → Prop} {logBc logMem : Nat} {rows : Vector Nat 6}
+    (hI : HoldsImage layoutImage H) (hE : HoldsImage formatImage H)
+    (hpre : LayoutOfPre (rt.hold H) S σ logBc logMem rows m)
+    (h : ∀ r, LayoutOfFormatPre rt S r logBc logMem rows m → Eventually tc (fun st ↦
+      (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ LayoutOfPost rt S r logBc logMem rows m st.data) ∨ Stp st)
+      ⟨m, Kraken.label! layoutOfLabel⟩) :
+    Eventually tc (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      LayoutOfPost (rt.hold H) S σ logBc logMem rows m st.data) ∨ Stp st) ⟨m, Kraken.label! layoutOfLabel⟩ := by
+  obtain ⟨hrt, h1, h2, h3, h4, ⟨h5, h5'⟩, h6⟩ := hpre
+  obtain ⟨r, rfl, hrt, hF⟩ := hrt.unhold
+  have hoff : ∀ a ∈ [(reg m .rdi, 208), (reg m .rcx, 48)], ∀ q, InRange a.1 a.2 q → ¬ H.F q := fun a ha q hq hf ↦ by
+    obtain ⟨i, hi, rfl⟩ := range_offset hq
+    exact (h5 a ha).2.1 i hi (.inr hf)
+  exact (h r ⟨⟨⟨hrt, h1, h2, h3, h4, ⟨fun a ha ↦ ⟨(h5 a ha).1, fun i hi hx ↦
+    (h5 a ha).2.1 i hi (.inl hx), (h5 a ha).2.2⟩, h5'⟩, h6⟩, hI.read hF hoff⟩, hE.read hF hoff⟩).monoR fun _ hs ↦
+      hs.imp_left fun ⟨a, b, hp⟩ ↦ ⟨a, b, layoutOfPost_hold hp hF (hoff _ List.mem_cons_self)⟩
+
+/-- **One call of `layout_of` at a runtime that holds both images**, for any stop set `Stp`, from the same call at `rt`
 with the constants that the code reads. -/
 theorem layoutOf_held {H : HoldSet} {Stp : MachineState → Prop} {logBc logMem : Nat} {rows : Vector Nat 6}
     (hI : HoldsImage layoutImage H) (hE : HoldsImage formatImage H)
@@ -129,15 +148,8 @@ theorem layoutOf_held {H : HoldSet} {Stp : MachineState → Prop} {logBc logMem 
       (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ LayoutOfPost rt S r logBc logMem rows m st.data) ∨ Stp st)
       ⟨m, Kraken.label! layoutOfLabel⟩) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
-      LayoutOfPost (rt.hold H) S σ logBc logMem rows m st.data) ∨ Stp st) ⟨m, Kraken.label! layoutOfLabel⟩ := by
-  obtain ⟨hrt, h1, h2, h3, h4, ⟨h5, h5'⟩, h6⟩ := hpre
-  obtain ⟨r, rfl, hrt, hF⟩ := hrt.unhold
-  have hoff : ∀ a ∈ [(reg m .rdi, 208), (reg m .rcx, 48)], ∀ q, InRange a.1 a.2 q → ¬ H.F q := fun a ha q hq hf ↦ by
-    obtain ⟨i, hi, rfl⟩ := range_offset hq
-    exact (h5 a ha).2.1 i hi (.inr hf)
-  exact (h r ⟨⟨⟨hrt, h1, h2, h3, h4, ⟨fun a ha ↦ ⟨(h5 a ha).1, fun i hi hx ↦
-    (h5 a ha).2.1 i hi (.inl hx), (h5 a ha).2.2⟩, h5'⟩, h6⟩, hI.read hF hoff⟩, hE.read hF hoff⟩).mono fun _ hs ↦
-      hs.imp_left fun ⟨a, b, hp⟩ ↦ ⟨a, b, layoutOfPost_hold hp hF (hoff _ List.mem_cons_self)⟩
+      LayoutOfPost (rt.hold H) S σ logBc logMem rows m st.data) ∨ Stp st) ⟨m, Kraken.label! layoutOfLabel⟩ :=
+  layoutOf_held_by hI hE hpre h
 
 /-- More causes. -/
 theorem LayoutStopOf.mono {Lc Lc' : LayoutEnds} {st : MachineState}
@@ -160,16 +172,17 @@ theorem LayoutStopAlloc.to {Lc : LayoutEnds} (hLc : HasAlloc Lc) {st : MachineSt
 theorem LayoutStopAlloc.cause {st : MachineState} (h : LayoutStopAlloc rt S k d st) : LayoutStopIn rt S k d st :=
   h.to hasAlloc_cause
 
-/-- **From directive 69 through `layout_of` to 118 or 112, for any set `Stp` of stops**, with the set `H` held. `hlo`: `layout_of`'s contract at the call of this stretch, with its stops in `Stp`. The other premises are those of
-`layout_cut_of`. -/
-theorem layout_cut_to {Stp : MachineState → Prop} {H : HoldSet} {a : RunMem} {B : BitVec 64 → Nat}
-    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hSl : Sl ≤ S)
-    (hlo : ∀ r, ProverX64V3Clmul.DispKit.CallOrStop Stp (Kraken.label! layoutOfLabel) (LayoutEntry rt Sl k d r) (LayoutBack rt Sl d r))
+/-- **`layout_cut_to` for any step relation** `tr` with the stretch's two walks and its one call. -/
+theorem layout_cut_leg {tc tr : MachineState → (MachineState → Prop) → Prop} {Stp : MachineState → Prop} {H : HoldSet} {a : RunMem} {B : BitVec 64 → Nat}
+    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hW : WalksAt tr (Layout.X64.Frag.LengthsIn d) ProverX64V3Clmul.Prove.CpuProveExecution.code k Layout.X64.Frag.jt Layout.X64.Frag.cuts Layout.X64.Frag.c0) (hW' : Walks tr ProverX64V3Clmul.Prove.CpuProveExecution.code k Layout.X64.Frag.jt Layout.X64.Frag.cuts Layout.X64.Frag.cL)
+    (hcall : CallsBy tc tr (Kraken.label! ProverAsm.Contract.Bus.Callees.layoutOfLabel) (Host.addrOf (k + 104)) Stp)
+    (hSl : Sl ≤ S)
+    (hlo : ∀ r, ReturnsBy tc Stp (Kraken.label! layoutOfLabel) (LayoutEntry rt Sl k d r) (LayoutBack rt Sl d r))
     (hw : PowLens d)
     (hh : HeadPre rt S σ a B mx) (hA : At69 mx d) (hpre : LayoutOfFragPre rt (S + 8) σ proveLayoutOfLoc d)
     (hH : HeldAt H (S + hF.P + 8) σ mx) (hI : HoldsImage layoutImage H) (hE : HoldsImage formatImage H)
     (hobj : ∀ o ∈ cutObjs mx, ∀ q, InRange o.1 o.2 q → ¬ H.F q) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually tr (fun st ↦
       (st.pc = Host.addrOf (k + 118) ∧ LayoutOfFragHeldOk H rt (S + 8) σ d st.data) ∨
       (st.pc = Host.addrOf (k + 112) ∧ LayoutOfFragHeldErr H rt (S + 8) σ d st.data) ∨ Stp st)
       ⟨d, Host.addrOf (k + 69)⟩ := by
@@ -180,7 +193,7 @@ theorem layout_cut_to {Stp : MachineState → Prop} {H : HoldSet} {a : RunMem} {
     show BitVec.ofNat 64 (wordOf d.dmem (rspOf d + BitVec.ofNat 64 192) 8) = _
     rw [hA.exec, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have hsi : reg d .rsi = reg mx .rsi := hA.args .rsi (by simp)
-  refine layoutOfFrag_held hp (by omega) (fun m' hm ↦ layoutOf_held hI hE hm.1 fun r hr ↦ hlo r m' ⟨hr, hm.2⟩) (fun h ↦ absurd hw h) hpre (heldAt_69 hh hH hA)
+  refine layoutOfFrag_held_leg hp (by omega) hW hW' hcall (fun m' hm ↦ layoutOf_held_by hI hE hm.1 fun r hr ↦ hlo r m' ⟨hr, hm.2⟩) (fun h ↦ absurd hw h) hpre (heldAt_69 hh hH hA)
     (fun i hi ↦ hstk (inRange_offset hi)) fun r hr i hi hf ↦ ?_
   have hr' : r = (frameAt d 2432, 208) ∨ r = (frameAt d 480, 48) ∨ r = (reg d .r14, 16) ∨
       r = (Statement.Commit.off (reg d .rsi) 16, 8) ∨ r = (Statement.Commit.off (execAt d) 24, 224) := by
@@ -197,6 +210,21 @@ theorem layout_cut_to {Stp : MachineState → Prop} {H : HoldSet} {a : RunMem} {
   · dsimp only at hi hf
     rw [hex] at hf
     exact hobj (Statement.Commit.off (reg mx .rdx) 24, 224) (by simp [cutObjs]) _ (inRange_offset hi) hf
+
+/-- **From directive 69 through `layout_of` to 118 or 112, for any set `Stp` of stops**, with the set `H` held. `hlo`: `layout_of`'s contract at the call of this stretch, with its stops in `Stp`. The other premises are those of
+`layout_cut_of`. -/
+theorem layout_cut_to {Stp : MachineState → Prop} {H : HoldSet} {a : RunMem} {B : BitVec 64 → Nat}
+    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hSl : Sl ≤ S)
+    (hlo : ∀ r, ProverX64V3Clmul.DispKit.CallOrStop Stp (Kraken.label! layoutOfLabel) (LayoutEntry rt Sl k d r) (LayoutBack rt Sl d r))
+    (hw : PowLens d)
+    (hh : HeadPre rt S σ a B mx) (hA : At69 mx d) (hpre : LayoutOfFragPre rt (S + 8) σ proveLayoutOfLoc d)
+    (hH : HeldAt H (S + hF.P + 8) σ mx) (hI : HoldsImage layoutImage H) (hE : HoldsImage formatImage H)
+    (hobj : ∀ o ∈ cutObjs mx, ∀ q, InRange o.1 o.2 q → ¬ H.F q) :
+    Eventually (step1 Host.exe) (fun st ↦
+      (st.pc = Host.addrOf (k + 118) ∧ LayoutOfFragHeldOk H rt (S + 8) σ d st.data) ∨
+      (st.pc = Host.addrOf (k + 112) ∧ LayoutOfFragHeldErr H rt (S + 8) σ d st.data) ∨ Stp st)
+      ⟨d, Host.addrOf (k + 69)⟩ :=
+  layout_cut_leg hp (walks_exe hp) (walks_exe hp) callsIn_exe hSl hlo hw hh hA hpre hH hI hE hobj
 
 /-- **From directive 69 through `layout_of` to 118 or 112**, with the set `H` held, or to a stop inside the call of
 `layout_of` with a cause in `Lc` (`LayoutStopOf`).
@@ -338,5 +366,7 @@ end
 #guard_axioms layout_cut_alloc
 #guard_axioms layout_cut_image
 #guard_axioms layout_cut_image_alloc
+#guard_axioms layout_cut_image_of
+#guard_axioms layout_cut_of
 
 end ProverAsm.Contract.Prove.EntryImage
