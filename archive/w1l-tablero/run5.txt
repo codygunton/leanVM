@@ -1,0 +1,26 @@
+options: skipKernelTC: off; proverAsm.kernelChecks: off; source: runner: only the modules this run compiled itself, not linked, copied or cached imports; no trace evidence
+run fgwalkp06-13, kernel type checking ON; heavy_decide = native_decide (proverAsm.kernelChecks off); tree 619c590ac6e7e46748ed9a3be3d70a426d4e0079; check lane, not evidence
+03:52:38 END: 218 compiled, 0 failed, 0 blocked; 0 more taken from other runs; targets green 8 of 8; red only by WARNINGS (errors in a root build): 0 
+green    ProverAsm.Witness.SeqHost 0.8s 0.10GB
+green    SpecsOff 1.0s 0.11GB
+green    XmssAsm.X64 1.3s 0.16GB
+green    XmssAsm.Witness.X64 6.8s 1.11GB
+green    SphincsAsm.X64 1.3s 0.18GB
+green    SphincsAsm.Witness.X64 10.0s 1.70GB
+green    RunImage 152.5s 0.53GB
+green    ProverAsm.Runtime.LibcWitness.Host 100.4s 10.01GB
+
+### output of SpecsOff
+
+### output of RunImage
+f5710578a8cac068e1d632c11b236f84fdb28d48784f6c2b245cc6b283c4aa8e  /home/devops/prover-fv/scratch/w0-p02-image/out/wave0.elf
+2c98ea36d2a5bd11f807bd8bff74979b02c35ab1c9080c71928c6301febf91d6  /home/devops/prover-fv/scratch/w0-p02-image/out/layout.json
+functions 718 at 718, tables 751 at 751, GOT slots 34
+A. the tables and the GOT slots alone, the whole check on the file: flag off, refused: x86-64 ELF section bounds or label uniqueness check failed; flag on, ACCEPTED
+A. one byte of the shared table .LCPI336_7 changed: structuralOk false
+B. structuralOk, code, tables and GOT slots: flag off false, flag on true
+B. the same and the first byte of each of the 175 relocated tables and statics: structuralOkExt true
+C. the whole check on the file: flag off, refused: x86-64 ELF section bounds or label uniqueness check failed; flag on, refused: x86-64 decode error at 0x87864 (off 36): disallowed prefix byte 0x66
+C. the file, the 657 functions without a relaxed pair, 40 at a time beside all the tables, flag on: refused batches 0 []
+D. control, 75 pairs restored in memory, all 718 functions, 40 at a time beside all the tables, flag on: refused batches 0 []
+

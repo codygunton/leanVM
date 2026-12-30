@@ -1,0 +1,221 @@
+diff -r a/formal/Bridge/Elf/X64/BinaryBridge.lean b/formal/Bridge/Elf/X64/BinaryBridge.lean
+--- a/formal/Bridge/Elf/X64/BinaryBridge.lean
++++ b/formal/Bridge/Elf/X64/BinaryBridge.lean
+@@ -52,6 +52,9 @@
+   hiddenSyms : List String
+   /-- Predicate for dead unreachable panic/message labels allowed to remain external. -/
+   allowExt   : Label → Bool := fun _ => false
++  /-- The tables of `rodataSecs` may share bytes where they agree, as the linker merges equal constants
++  (`x64SharedTables`). Off by default: then no two sections may share a byte. -/
++  shareRodata : Bool := false
+ 
+ /-- Concrete virtual-address and instruction-size layout of an x86-64 ELF binary. -/
+ structure X64ElfLayout where
+@@ -79,6 +82,32 @@
+   dirSizes := [1, 1]
+   byteLen  := bs.length
+ 
++/-- Insert a table `((label, bytes), address)` before the first one at its address or a later one. -/
++def insertTable (t : (Label × List UInt8) × Nat) :
++    List ((Label × List UInt8) × Nat) → List ((Label × List UInt8) × Nat)
++  | [] => [t]
++  | u :: us => if t.2 ≤ u.2 then t :: u :: us else u :: insertTable t us
++
++/-- The sections of a table's label `l` at `a`, of the bytes `c` that the tables so far hold from `a` on,
++and of later tables in address order: `c` is cut at the next table's address if its rest and that
++table's bytes agree where both have a byte (one is a prefix of the other), and the longer goes on. If they do
++not agree, `c` stays whole, so the two sections overlap and `flatSecsOk` refuses them. -/
++def x64CutTables (l : Label) (c : List UInt8) (a : Nat) :
++    List ((Label × List UInt8) × Nat) → List (FlatSec Instr ConstExpr)
++  | [] => [x64RodataFlatSec l c a]
++  | ((l', bs), a') :: ts =>
++    let rest := c.drop (a' - a)
++    if rest.isPrefixOf bs then x64RodataFlatSec l (c.take (a' - a)) a :: x64CutTables l' bs a' ts
++    else if bs.isPrefixOf rest then x64RodataFlatSec l (c.take (a' - a)) a :: x64CutTables l' rest a' ts
++    else x64RodataFlatSec l c a :: x64CutTables l' bs a' ts
++
++/-- The sections of tables that may share bytes: each label at its table's address, and each byte of each
++table in one section, so that no other section can share a byte with a table. -/
++def x64SharedTables (ts : List ((Label × List UInt8) × Nat)) : List (FlatSec Instr ConstExpr) :=
++  match ts.foldr insertTable [] with
++  | [] => []
++  | ((l, bs), a) :: us => x64CutTables l bs a us
++
+ /-- Build a `FlatSec` for the GOT slot of symbol `sym`: its label `sym@GOTPCREL` (`gotLabel`), where
+ Kraken resolves a `sym@GOTPCREL(%rip)` operand, and the 8-byte word that holds `sym`'s address. -/
+ def x64GotFlatSec (sym : Label) (vaddr : Nat) : FlatSec Instr ConstExpr where
+@@ -87,12 +116,17 @@
+   dirSizes := [1, 1]
+   byteLen  := 8
+ 
++/-- The `.rodata` sections: one for each table with all its bytes, or `x64SharedTables` with
++`spec.shareRodata`. -/
++def X64ElfLayout.rodataSections (spec : X64ElfSpec) (lay : X64ElfLayout) : List (FlatSec Instr ConstExpr) :=
++  if spec.shareRodata then x64SharedTables (spec.rodataSecs.zip lay.rodataAddrs) else
++    (spec.rodataSecs.zip lay.rodataAddrs).map (fun (rd, va) => x64RodataFlatSec rd.1 rd.2 va)
++
+ /-- Unsorted code, `.rodata` and GOT sections from `spec` and `lay`. -/
+ def X64ElfLayout.rawSections (spec : X64ElfSpec) (lay : X64ElfLayout) : List (FlatSec Instr ConstExpr) :=
+   ((spec.codeFns.zip lay.codeAddrs).zip lay.instrSizes).map
+     (fun ((fn, va), szs) => x64CodeFlatSec va fn.2 szs) ++
+-  ((spec.rodataSecs.zip lay.rodataAddrs).map
+-    (fun (rd, va) => x64RodataFlatSec rd.1 rd.2 va) ++
++  (lay.rodataSections spec ++
+   lay.gotAddrs.map (fun (sym, va) => x64GotFlatSec sym va))
+ 
+ /-- Address-sorted code and `.rodata` sections from `spec` and `lay`. -/
+@@ -639,16 +673,87 @@
+   refine List.mem_map.mpr ⟨((spec.codeFns.zip lay.codeAddrs).zip lay.instrSizes)[i], List.getElem_mem hi', ?_⟩
+   simp [List.getElem_zip]
+ 
++theorem mem_insertTable {t u : (Label × List UInt8) × Nat} :
++    ∀ {us : List ((Label × List UInt8) × Nat)}, u ∈ insertTable t us ↔ u = t ∨ u ∈ us
++  | [] => by simp [insertTable]
++  | v :: vs => by
++    unfold insertTable
++    split
++    · simp
++    · simp only [List.mem_cons, mem_insertTable (us := vs)]
++      grind
++
++theorem mem_sortTables {u : (Label × List UInt8) × Nat} :
++    ∀ {ts : List ((Label × List UInt8) × Nat)}, u ∈ ts.foldr insertTable [] ↔ u ∈ ts
++  | [] => by simp
++  | t :: ts => by rw [List.foldr_cons, mem_insertTable, mem_sortTables, List.mem_cons]
++
++/-- Each section of cut tables is a table's label and some bytes, and each table has one at its address. -/
++theorem x64CutTables_mem :
++    ∀ (us : List ((Label × List UInt8) × Nat)) (l : Label) (c : List UInt8) (a : Nat),
++      (∀ s ∈ x64CutTables l c a us, ∃ l' bs' a', s = x64RodataFlatSec l' bs' a') ∧
++      ∀ t ∈ ((l, c), a) :: us, ∃ bs, x64RodataFlatSec t.1.1 bs t.2 ∈ x64CutTables l c a us
++  | [], l, c, a => ⟨fun s hs => ⟨l, c, a, List.mem_singleton.mp hs⟩, fun t ht => by
++    obtain rfl := List.mem_singleton.mp ht
++    exact ⟨c, List.mem_singleton_self _⟩⟩
++  | ((l', bs), a') :: us, l, c, a => by
++    have key : ∀ (c₁ c₂ : List UInt8),
++        (∀ s ∈ x64RodataFlatSec l c₁ a :: x64CutTables l' c₂ a' us, ∃ l' bs' a', s = x64RodataFlatSec l' bs' a') ∧
++        ∀ t ∈ ((l, c), a) :: ((l', bs), a') :: us,
++          ∃ bs, x64RodataFlatSec t.1.1 bs t.2 ∈ x64RodataFlatSec l c₁ a :: x64CutTables l' c₂ a' us := by
++      intro c₁ c₂
++      obtain ⟨h1, h2⟩ := x64CutTables_mem us l' c₂ a'
++      refine ⟨fun s hs => (List.mem_cons.mp hs).elim (fun h => ⟨l, c₁, a, h⟩) (h1 s), fun t ht => ?_⟩
++      rcases List.mem_cons.mp ht with rfl | ht
++      · exact ⟨c₁, List.mem_cons_self⟩
++      · rcases List.mem_cons.mp ht with rfl | ht
++        · obtain ⟨b, hb⟩ := h2 _ List.mem_cons_self
++          exact ⟨b, List.mem_cons_of_mem _ hb⟩
++        · obtain ⟨b, hb⟩ := h2 t (List.mem_cons_of_mem _ ht)
++          exact ⟨b, List.mem_cons_of_mem _ hb⟩
++    unfold x64CutTables
++    dsimp only
++    split
++    · exact key _ _
++    · split <;> exact key _ _
++
++/-- Each `.rodata` section is a label and some bytes. -/
++theorem X64ElfLayout.rodataSections_form {spec : X64ElfSpec} {lay : X64ElfLayout} {s : FlatSec Instr ConstExpr}
++    (hs : s ∈ lay.rodataSections spec) : ∃ l bs a, s = x64RodataFlatSec l bs a := by
++  unfold X64ElfLayout.rodataSections at hs
++  split at hs
++  · unfold x64SharedTables at hs
++    split at hs
++    · cases hs
++    · exact (x64CutTables_mem _ _ _ _).1 s hs
++  · obtain ⟨t, -, rfl⟩ := List.mem_map.mp hs
++    exact ⟨_, _, _, rfl⟩
++
++/-- Each table of `spec` has a `.rodata` section with its label at its address. -/
++theorem X64ElfLayout.rodataSections_mem {spec : X64ElfSpec} {lay : X64ElfLayout}
++    (hlenR : lay.rodataAddrs.length = spec.rodataSecs.length) {j : Nat} (hj : j < spec.rodataSecs.length) :
++    ∃ bs, x64RodataFlatSec spec.rodataSecs[j].1 bs lay.rodataAddrs[j] ∈ lay.rodataSections spec := by
++  have hj' : j < (spec.rodataSecs.zip lay.rodataAddrs).length := by
++    simp [List.length_zip, hlenR, hj]
++  have hm := List.getElem_mem hj'
++  simp only [List.getElem_zip] at hm
++  unfold X64ElfLayout.rodataSections
++  split
++  · have hs := mem_sortTables.mpr hm
++    unfold x64SharedTables
++    split
++    · next h => rw [h] at hs; cases hs
++    · next h =>
++      rw [h] at hs
++      exact (x64CutTables_mem _ _ _ _).2 _ hs
++  · exact ⟨_, List.mem_map.mpr ⟨_, hm, rfl⟩⟩
++
+ private theorem mem_rawSections_rodata (spec : X64ElfSpec) (lay : X64ElfLayout)
+     (hlenR : lay.rodataAddrs.length = spec.rodataSecs.length)
+     {j : Nat} (hj : j < spec.rodataSecs.length) :
+-    x64RodataFlatSec spec.rodataSecs[j].1 spec.rodataSecs[j].2 lay.rodataAddrs[j] ∈ lay.rawSections spec := by
+-  apply List.mem_append_right
+-  apply List.mem_append_left
+-  have hj' : j < (spec.rodataSecs.zip lay.rodataAddrs).length := by
+-    simp [List.length_zip, hlenR, hj]
+-  refine List.mem_map.mpr ⟨(spec.rodataSecs.zip lay.rodataAddrs)[j], List.getElem_mem hj', ?_⟩
+-  simp [List.getElem_zip]
++    ∃ bs, x64RodataFlatSec spec.rodataSecs[j].1 bs lay.rodataAddrs[j] ∈ lay.rawSections spec := by
++  obtain ⟨bs, h⟩ := X64ElfLayout.rodataSections_mem hlenR hj
++  exact ⟨bs, List.mem_append_right _ (List.mem_append_left _ h)⟩
+ 
+ private theorem mem_rawSections_got (spec : X64ElfSpec) (lay : X64ElfLayout) {sym : Label}
+     {va : Nat} (h : (sym, va) ∈ lay.gotAddrs) : x64GotFlatSec sym va ∈ lay.rawSections spec :=
+@@ -739,8 +844,8 @@
+       have hj' : j < lay.rodataAddrs.length := by omega
+       simp [List.getD, hj']
+     rw [hgetD]
+-    exact label_of_headSec spec lay hst ((mem_sortByVaddr _ _).mpr (mem_rawSections_rodata spec lay hlenR hj))
+-      (rest := [_]) rfl
++    obtain ⟨bs, hbs⟩ := mem_rawSections_rodata spec lay hlenR hj
++    exact label_of_headSec spec lay hst ((mem_sortByVaddr _ _).mpr hbs) (rest := [_]) rfl
+   · exact label_of_headSec spec lay hst
+       ((mem_sortByVaddr _ _).mpr (mem_rawSections_got spec lay (mem_of_lookupGot hl))) (rest := [_]) rfl
+ 
+diff -r a/formal/Proofs/elf/Elf/X64/HostExt.lean b/formal/Proofs/elf/Elf/X64/HostExt.lean
+--- a/formal/Proofs/elf/Elf/X64/HostExt.lean
++++ b/formal/Proofs/elf/Elf/X64/HostExt.lean
+@@ -227,12 +227,9 @@
+     rw [show lay.codeAddrs.getD i 0 = lay.codeAddrs[i] by simp [List.getD, show i < lay.codeAddrs.length by omega],
+       show lay.instrSizes.getD i [] = lay.instrSizes[i] by simp [List.getD, show i < lay.instrSizes.length by omega]]
+     exact X64ElfLayout.structuralOkExt_addrOf hX hmem
+-  · have hj' : j < (spec.rodataSecs.zip lay.rodataAddrs).length := by simp [List.length_zip, hR, hj]
+-    have hmem : x64RodataFlatSec spec.rodataSecs[j].1 spec.rodataSecs[j].2 lay.rodataAddrs[j] ∈
+-        lay.rawSectionsExt spec X := by
+-      refine List.mem_append_left X (List.mem_append_right _ (List.mem_append_left _
+-        (List.mem_map.mpr ⟨_, List.getElem_mem hj', ?_⟩)))
+-      simp [List.getElem_zip]
++  · obtain ⟨bs, hbs⟩ := X64ElfLayout.rodataSections_mem hR hj
++    have hmem : x64RodataFlatSec spec.rodataSecs[j].1 bs lay.rodataAddrs[j] ∈ lay.rawSectionsExt spec X :=
++      List.mem_append_left X (List.mem_append_right _ (List.mem_append_left _ hbs))
+     rw [show lay.rodataAddrs.getD j 0 = lay.rodataAddrs[j] by
+       simp [List.getD, show j < lay.rodataAddrs.length by omega]]
+     exact X64ElfLayout.structuralOkExt_label hX hmem (rest := [_]) rfl
+diff -r a/formal/Proofs/elf/Elf/X64/Linear.lean b/formal/Proofs/elf/Elf/X64/Linear.lean
+--- a/formal/Proofs/elf/Elf/X64/Linear.lean
++++ b/formal/Proofs/elf/Elf/X64/Linear.lean
+@@ -248,9 +248,10 @@
+   refine flattenProg_all p _ (fun n => hword n _) _ fun s hs => ?_
+   rw [X64ElfLayout.sortedSections, mem_sortByVaddr] at hs
+   simp only [X64ElfLayout.rawSections, List.mem_append, List.mem_map] at hs
+-  rcases hs with ⟨⟨⟨f, a⟩, szs⟩, hm, rfl⟩ | ⟨⟨⟨l, bs⟩, a⟩, _, rfl⟩ | ⟨⟨sym, a⟩, _, rfl⟩
++  rcases hs with ⟨⟨⟨f, a⟩, szs⟩, hm, rfl⟩ | hs | ⟨⟨sym, a⟩, _, rfl⟩
+   · exact List.all_eq_true.mp hcode f (List.of_mem_zip (List.of_mem_zip hm).1).1
+-  · simp [x64RodataFlatSec, hlabel, hbytes]
++  · obtain ⟨l, bs, a, rfl⟩ := X64ElfLayout.rodataSections_form hs
++    simp [x64RodataFlatSec, hlabel, hbytes]
+   · simp [x64GotFlatSec, hlabel, hword]
+ 
+ private theorem mkX64Host_prog' (spec : X64ElfSpec) (lay : X64ElfLayout) (hst : lay.structuralOk spec = true) :
+@@ -287,10 +288,11 @@
+   intro s hs
+   rw [X64ElfLayout.sortedSections, mem_sortByVaddr] at hs
+   simp only [X64ElfLayout.rawSections, List.mem_append, List.mem_map] at hs
+-  rcases hs with ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩
++  rcases hs with ⟨_, _, rfl⟩ | hs | ⟨_, _, rfl⟩
+   · exact length_instrSizeList _ _
++  · obtain ⟨_, _, _, rfl⟩ := X64ElfLayout.rodataSections_form hs
++    rfl
+   · rfl
+-  · rfl
+ 
+ /-- Directive `j` of section `m` is at `flatOffsetOf secs m + j` of `flattenDirSizes`, as of
+ `flattenProg` (`flat_isInfixAt`). -/

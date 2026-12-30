@@ -1,0 +1,150 @@
+options: skipKernelTC: off; proverAsm.kernelChecks: off; source: runner: only the modules this run compiled itself, not linked, copied or cached imports; no trace evidence
+run fgwalkp06-8, kernel type checking ON; heavy_decide = native_decide (proverAsm.kernelChecks off); tree 16a84e9665713ab4081bb077b5bb56395a45561c; check lane, not evidence
+03:40:15 END: 6 compiled, 2 failed, 0 blocked; 0 more taken from other runs; targets green 6 of 8; compiled above a failed module (sorry in the imports, NOT green): 0; red only by WARNINGS (errors in a root build): 0 
+green    Bridge.Elf.X64.BinaryBridge 1.3s 0.12GB
+green    Elf.X64.Linear 1.3s 0.14GB
+green    Elf.X64.HostExt 1.0s 0.08GB
+green    Elf.X64.Ud2Size 1.0s 0.12GB
+RED      Elf.X64.SharedTables 0.8s 0.10GB
+green    Elf.X64.SharedTablesTest 6.5s 1.38GB
+RED      OffIsMain 1.0s 0.08GB
+green    Elf.X64.BinaryTest 10.0s 0.66GB
+
+### Elf.X64.SharedTables rc 1 
+Proofs/elf/Elf/X64/SharedTables.lean:50:41: error: Ambiguous term
+  Label
+Possible interpretations:
+  _root_.Label : Type
+  
+  Kraken.Label : Type
+Proofs/elf/Elf/X64/SharedTables.lean:51:18: error: Ambiguous term
+  Label
+Possible interpretations:
+  _root_.Label : Type
+  
+  Kraken.Label : Type
+Proofs/elf/Elf/X64/SharedTables.lean:59:30: error: Application type mismatch: The argument
+  hv
+has type
+  v ∈ []
+but is expected to have type
+  ?m.145 ∈ ?m.143 :: ?m.144
+in the application
+  List.mem_cons.mp hv
+Proofs/elf/Elf/X64/SharedTables.lean:69:18: error: Ambiguous term
+  Label
+Possible interpretations:
+  _root_.Label : Type
+  
+  Kraken.Label : Type
+Proofs/elf/Elf/X64/SharedTables.lean:80:19: error: Ambiguous term
+  Label
+Possible interpretations:
+  _root_.Label : Type
+  
+  Kraken.Label : Type
+Proofs/elf/Elf/X64/SharedTables.lean:80:52: error: Ambiguous term
+  Label
+Possible interpretations:
+  _root_.Label : Type
+  
+  Kraken.Label : Type
+Proofs/elf/Elf/X64/SharedTables.lean:86:58: error: unsolved goals
+l' : sorry
+bs : List UInt8
+a' : Nat
+us : List ((sorry × List UInt8) × Nat)
+l : sorry
+c : List UInt8
+a : Nat
+hs : List.Pairwise (fun x1 x2 => x1.snd ≤ x2.snd) (((l, c), a) :: ((l', bs), a') :: us)
+t : (sorry × List UInt8) × Nat
+ht : t ∈ ((l, c), a) :: ((l', bs), a') :: us
+i : Nat
+b : UInt8
+hb : t.fst.snd[i]? = some b
+h1 : ∀ (a'_1 : (sorry × List UInt8) × Nat), a'_1 ∈ ((l', bs), a') :: us → ((l, c), a).snd ≤ a'_1.snd
+h2 : List.Pairwise (fun x1 x2 => x1.snd ≤ x2.snd) (((l', bs), a') :: us)
+hle : a ≤ a'
+⊢ ByteIn (x64CutTables sorry c a sorry) (t.snd + i) b
+Proofs/elf/Elf/X64/SharedTables.lean:127:8: warning: declaration uses `sorry`
+Proofs/elf/Elf/X64/SharedTables.lean:158:46: error(lean.invalidField): Invalid field notation: Type of
+  bs
+is not known; cannot resolve field `toArray`
+
+Hint: Consider replacing the field projection with a call to one of the following:
+  • `ForIn.toArray`
+  • `List.toArray`
+  • `Option.toArray`
+  • `Vector.toArray`
+  • `Lean.PersistentHashMap.toArray`
+  • `List.Perm.toArray`
+  • `Std.DHashMap.toArray`
+  • `Std.DTreeMap.toArray`
+  • `Std.HashMap.toArray`
+  • `Std.HashSet.toArray`
+  • `Std.Iter.toArray`
+  • `Std.IterM.toArray`
+  • `Std.Queue.toArray`
+  • `Std.Rcc.toArray`
+  • `Std.Rci.toArray`
+  • `Std.Rco.toArray`
+  • `Std.Ric.toArray`
+  • `Std.Rii.toArray`
+  • `Std.Rio.toArray`
+  • `Std.Roc.toArray`
+  • `Std.Roi.toArray`
+  • `Std.Roo.toArray`
+  • `Std.Slice.toArray`
+  • `Std.TreeMap.toArray`
+  • `Std.TreeSet.toArray`
+  • `String.Internal.toArray`
+  • `Vector.Perm.toArray`
+  • `Std.DHashMap.Const.toArray`
+  • `Std.DHashMap.Raw.toArray`
+  • `Std.DTreeMap.Const.toArray`
+  • `Std.HashMap.Raw.toArray`
+  • `Std.Iter.Total.toArray`
+  • `Std.IterM.Total.toArray`
+  • `Std.DHashMap.Raw.Const.toArray`
+  • `Std.DTreeMap.Internal.Impl.toArray`
+  • `Std.DTreeMap.Internal.Impl.Const.toArray`
+Proofs/elf/Elf/X64/SharedTables.lean:166:27: error: Application type mismatch: The argument
+  hn
+has type
+  getElem?.{0, 0, 0} bs n = some b
+but is expected to have type
+  getElem?.{u_1, 0, 0} ?m.200 n = some b
+in the application
+  And.intro hn
+
+### OffIsMain rc 1 
+OffIsMain.lean:63:80: error: unsolved goals
+spec : X64ElfSpec
+h : spec.shareRodata = false
+lay : X64ElfLayout
+⊢ (decide (lay.codeAddrs.length = spec.codeFns.length) && decide (lay.instrSizes.length = spec.codeFns.length) &&
+            decide (lay.rodataAddrs.length = spec.rodataSecs.length) &&
+          decide ((flattenDirSizes (sortByVaddr (Main.rawSections spec lay))).length ≤ 1048576) &&
+        flatSecsOk (Main.flatLayout spec lay) (sortByVaddr (Main.rawSections spec lay)) 0 &&
+      allDistinct (List.map labelKey (progLabels (Main.flatProg spec lay)))) =
+    (decide (lay.codeAddrs.length = spec.codeFns.length) && decide (lay.instrSizes.length = spec.codeFns.length) &&
+            decide (lay.rodataAddrs.length = spec.rodataSecs.length) &&
+          decide ((flattenDirSizes (sortByVaddr (Main.rawSections spec lay))).length ≤ 1048576) &&
+        flatSecsOk (Main.flatLayout spec lay) (sortByVaddr (Main.rawSections spec lay)) 0 &&
+      allDistinct (List.map labelKey (progLabels (Main.flatProg spec lay))))
+'verifyX64Elf_eq' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+'NativeRustcX64.BinaryBridge.X64ElfLayout.structuralOkExt_table_byte' depends on axioms: [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound]
+'NativeRustcX64.BinaryBridge.X64ElfLayout.structuralOkExt_tablesAgree' depends on axioms: [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound]
+'NativeRustcX64.BinaryBridge.X64ElfLayout.structuralOkExt_table_apart' depends on axioms: [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound]
+'NativeRustcX64.BinaryBridge.verifyX64Elf_table_bytes' depends on axioms: [propext, Classical.choice, Quot.sound]
+

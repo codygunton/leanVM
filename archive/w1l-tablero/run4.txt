@@ -1,0 +1,21 @@
+options: skipKernelTC: off; proverAsm.kernelChecks: off; source: runner: only the modules this run compiled itself, not linked, copied or cached imports; no trace evidence
+run fgwalkp06-11, kernel type checking ON; heavy_decide = native_decide (proverAsm.kernelChecks off); tree d3c7ec1029a8421a9b68767c1c423927c6b14fa9; check lane, not evidence
+03:46:29 END: 3 compiled, 0 failed, 0 blocked; 0 more taken from other runs; targets green 4 of 4; red only by WARNINGS (errors in a root build): 0 
+green    Elf.X64.SharedTables 0.8s 0.08GB
+green    OffIsMain 0.8s 0.08GB
+green    ProverAsm.Witness.X64 3.8s 0.59GB
+green    Elf.X64.SharedTablesTest (not compiled again: a lane run or w2b/w3b already has it from exactly the same inputs)
+
+### output of OffIsMain
+'verifyX64Elf_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NativeRustcX64.BinaryBridge.X64ElfLayout.structuralOkExt_table_byte' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'NativeRustcX64.BinaryBridge.X64ElfLayout.structuralOkExt_tablesAgree' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'NativeRustcX64.BinaryBridge.X64ElfLayout.structuralOkExt_table_apart' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'NativeRustcX64.BinaryBridge.verifyX64Elf_table_bytes' depends on axioms: [propext, Classical.choice, Quot.sound]
+

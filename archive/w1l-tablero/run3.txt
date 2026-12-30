@@ -1,0 +1,8 @@
+options: skipKernelTC: off; proverAsm.kernelChecks: off; source: runner: only the modules this run compiled itself, not linked, copied or cached imports; no trace evidence
+run fgwalkp06-10, kernel type checking ON; heavy_decide = native_decide (proverAsm.kernelChecks off); tree 1906506f39fa7ca9ab61b925fd8c12efd060029c; check lane, not evidence
+03:45:06 END: 0 compiled, 1 failed, 0 blocked; 0 more taken from other runs; targets green 0 of 1; compiled above a failed module (sorry in the imports, NOT green): 0; red only by WARNINGS (errors in a root build): 0 
+RED      Elf.X64.SharedTables 0.5s 0.08GB
+
+### Elf.X64.SharedTables rc 1 
+Proofs/elf/Elf/X64/SharedTables.lean:169:2: error: No goals to be solved
+

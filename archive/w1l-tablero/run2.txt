@@ -1,0 +1,92 @@
+options: skipKernelTC: off; proverAsm.kernelChecks: off; source: runner: only the modules this run compiled itself, not linked, copied or cached imports; no trace evidence
+run fgwalkp06-9, kernel type checking ON; heavy_decide = native_decide (proverAsm.kernelChecks off); tree 6bb975a72ada4504a7c8f92ad2a170a049f3c583; check lane, not evidence
+03:44:03 END: 2 compiled, 1 failed, 0 blocked; 0 more taken from other runs; targets green 0 of 3; compiled above a failed module (sorry in the imports, NOT green): 2; red only by WARNINGS (errors in a root build): 0 
+RED      Elf.X64.SharedTables 0.8s 0.10GB
+ABOVE A RED MODULE OffIsMain 0.8s 0.08GB
+ABOVE A RED MODULE RunImage 150.4s 0.54GB
+
+### Elf.X64.SharedTables rc 1 
+Proofs/elf/Elf/X64/SharedTables.lean:91:16: error: typeclass instance problem is stuck
+  GetElem? (List UInt8) (?m.261 c₁ c₂) (?m.262 c₁ c₂ i) (?m.263 c₁ c₂ i b)
+
+Note: Lean will not try to resolve this typeclass instance problem because the second type argument to `GetElem?` contains metavariables. This argument must be fully determined before Lean will try to resolve the typeclass.
+
+Hint: Adding type annotations and supplying implicit arguments to functions can give Lean more information for typeclass resolution. For example, if you have a variable `x` that you intend to be a `Nat`, but Lean reports it as having an unresolved type like `?m`, replacing `x` with `(x : Nat)` can get typeclass resolution un-stuck.
+Proofs/elf/Elf/X64/SharedTables.lean:158:46: error(lean.invalidField): Invalid field notation: Type of
+  bs
+is not known; cannot resolve field `toArray`
+
+Hint: Consider replacing the field projection with a call to one of the following:
+  • `ForIn.toArray`
+  • `List.toArray`
+  • `Option.toArray`
+  • `Vector.toArray`
+  • `Lean.PersistentHashMap.toArray`
+  • `List.Perm.toArray`
+  • `Std.DHashMap.toArray`
+  • `Std.DTreeMap.toArray`
+  • `Std.HashMap.toArray`
+  • `Std.HashSet.toArray`
+  • `Std.Iter.toArray`
+  • `Std.IterM.toArray`
+  • `Std.Queue.toArray`
+  • `Std.Rcc.toArray`
+  • `Std.Rci.toArray`
+  • `Std.Rco.toArray`
+  • `Std.Ric.toArray`
+  • `Std.Rii.toArray`
+  • `Std.Rio.toArray`
+  • `Std.Roc.toArray`
+  • `Std.Roi.toArray`
+  • `Std.Roo.toArray`
+  • `Std.Slice.toArray`
+  • `Std.TreeMap.toArray`
+  • `Std.TreeSet.toArray`
+  • `String.Internal.toArray`
+  • `Vector.Perm.toArray`
+  • `Std.DHashMap.Const.toArray`
+  • `Std.DHashMap.Raw.toArray`
+  • `Std.DTreeMap.Const.toArray`
+  • `Std.HashMap.Raw.toArray`
+  • `Std.Iter.Total.toArray`
+  • `Std.IterM.Total.toArray`
+  • `Std.DHashMap.Raw.Const.toArray`
+  • `Std.DTreeMap.Internal.Impl.toArray`
+  • `Std.DTreeMap.Internal.Impl.Const.toArray`
+Proofs/elf/Elf/X64/SharedTables.lean:166:27: error: Application type mismatch: The argument
+  hn
+has type
+  getElem?.{0, 0, 0} bs n = some b
+but is expected to have type
+  getElem?.{u_1, 0, 0} ?m.200 n = some b
+in the application
+  And.intro hn
+
+### output of OffIsMain
+'verifyX64Elf_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NativeRustcX64.BinaryBridge.X64ElfLayout.structuralOkExt_table_byte' depends on axioms: [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound]
+'NativeRustcX64.BinaryBridge.X64ElfLayout.structuralOkExt_tablesAgree' depends on axioms: [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound]
+'NativeRustcX64.BinaryBridge.X64ElfLayout.structuralOkExt_table_apart' depends on axioms: [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound]
+'NativeRustcX64.BinaryBridge.verifyX64Elf_table_bytes' depends on axioms: [propext, Classical.choice, Quot.sound]
+
+### output of RunImage
+f5710578a8cac068e1d632c11b236f84fdb28d48784f6c2b245cc6b283c4aa8e  /home/devops/prover-fv/scratch/w0-p02-image/out/wave0.elf
+2c98ea36d2a5bd11f807bd8bff74979b02c35ab1c9080c71928c6301febf91d6  /home/devops/prover-fv/scratch/w0-p02-image/out/layout.json
+functions 718 at 718, tables 751 at 751, GOT slots 34
+A. the tables and the GOT slots alone, the whole check on the file: flag off, refused: x86-64 ELF section bounds or label uniqueness check failed; flag on, ACCEPTED
+A. one byte of the shared table .LCPI336_7 changed: structuralOk false
+B. structuralOk, code, tables and GOT slots: flag off false, flag on true
+B. the same and the first byte of each of the 175 relocated tables and statics: structuralOkExt true
+C. the whole check on the file: flag off, refused: x86-64 ELF section bounds or label uniqueness check failed; flag on, refused: x86-64 decode error at 0x87864 (off 36): disallowed prefix byte 0x66
+C. the file, the 657 functions without a relaxed pair, 40 at a time beside all the tables, flag on: refused batches 0 []
+D. control, 75 pairs restored in memory, all 718 functions, 40 at a time beside all the tables, flag on: refused batches 0 []
+
