@@ -75,7 +75,7 @@ theorem head_any (G : Lib c) (W : WalkFails c) (hz : SizesBy s) {es' : List Prov
   obtain rfl : it = itOf c := hit
   refine (w1_next G.placed G.layout h.cont h.contE hcl rfl h1).bind fun st2 h2 ↦ ?_
   rcases h2 with h2 | ⟨y, bl2, σ2, tb2, h2⟩
-  · exact .done _ (.inr (.inl ⟨.inl h2.1, h2.2⟩))
+  · exact .done _ (.inr (.inl ⟨.inl ⟨h2.1, h2.2.last⟩, h2.2.ready⟩))
   have hwk := h2.walk
   have hwf := h.pre.planWF
   have hsy := (going_of_pre h.pre).go.streams.trans_eq (streams_reaches hwk.reaches).symm
@@ -86,7 +86,7 @@ theorem head_any (G : Lib c) (W : WalkFails c) (hz : SizesBy s) {es' : List Prov
   · exact .done _ (.inr (.inr h3))
   refine (w2_next G.placed G.pre G.layout h.cont h.contE hcl hwk rfl h3).bind fun st4 h4 ↦ ?_
   rcases h4 with h4 | h4
-  · exact .done _ (.inr (.inl ⟨.inl h4.1, h4.2⟩))
+  · exact .done _ (.inr (.inl ⟨.inl ⟨h4.1, h4.2.last⟩, h4.2.ready⟩))
   refine (iter1_curs G h.cont h.contE hcl h4).bind fun st5 h5 ↦ ?_
   rcases h5 with h5 | h5
   swap
@@ -127,7 +127,7 @@ theorem pass_any (J : JoinLib c) (W : WalkFails c) (hz : SizesBy s) (hsh : Short
       · exact .inr (.inr (.inl h4))
     · exact .done _ (.inr (.inl ⟨.inr ⟨_, _, _, _, _, _, h2.model.walk, hq, h3⟩, .of_exit h2.model.walk hq⟩))
     · exact .done _ (.inr (.inr (.inl h3)))
-  · exact .done _ (.inr (.inl ⟨.inl h2.1, h2.2⟩))
+  · exact .done _ (.inr (.inl ⟨.inl ⟨h2.1, h2.2.last⟩, h2.2.ready⟩))
   · exact .done _ (.inr (.inl ⟨.inr h2.1, h2.2⟩))
   · exact .done _ (.inr (.inr (.inl h2)))
 
@@ -155,7 +155,7 @@ theorem pass_ready {t v : WalkState GPow} {p : Prediction Arg} {n : Nat} (J : Jo
 theorem turns_serial {G : Ctx → Prop} {I : WalkState GPow → Prop} {Stop : MachineState → Prop} (hJ : ∀ {c}, G c → JoinLib c) (hW : ∀ {c}, G c → WalkFails c)
     (hI : ∀ {s}, I s → SizesBy s ∧ ShortBy s) (hstop : ∀ {c s st}, G c → Cont c s → PassStop c s st → Stop st) {c : Ctx} {s : WalkState GPow} {st : MachineState}
     (hc : G c) (hs : I s) (h : Face44 c s st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Face1873 c s st' ∨ AtHead c s st' ∨ AtRet c st' ∨ Stop st') st :=
+    Eventually (step1 Host.exe) (fun st' ↦ Face1873 c s st' ∨ AtHead c s st' ∨ (AtRet c st' ∧ LastPass c s) ∨ Stop st') st :=
   (pass_any (hJ hc) (hW hc) (hI hs).left (hI hs).right.short h).mono fun _ h' ↦ by
     rcases h' with h' | ⟨h' | h', -⟩ | h'
     · exact .inl h'

@@ -91,7 +91,7 @@ theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Fail.run [ObPin] (hp : Placed
     exact h1
   have hP := h.site.poolAt h.base.sofar hT0 (h.links hk)
   refine (h.to_tail hp).bind fun _ ⟨_, hd, hT⟩ ↦ (tail_run hp hL hpre hfree hcpy hdrop hdc hT).mono fun _ h2 ↦ ?_
-  rcases h2 with ⟨_, hd2, _⟩ | ⟨_, _, _, _, hR, hP2⟩
+  rcases h2 with ⟨_, hd2, _⟩ | ⟨-, _, _, _, _, hR, hP2⟩
   · exact (h.failed.not_merged hd2).elim
   · exact ⟨_, _, _, _, hR, hP2 (hd ▸ hP)⟩
 

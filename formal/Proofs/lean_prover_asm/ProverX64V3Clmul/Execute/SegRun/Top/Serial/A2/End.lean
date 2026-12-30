@@ -156,7 +156,7 @@ theorem ready_of (G : Lib X.c) (H : AwI X X.c p n hc hd ha fb k w (X.c.es0 ++ es
       fun e ↦ hG.flag1 (by rwa [hg 205 rfl] at e)⟩ }
 
 /-- **The pass has ended without a dispatch**: at the epilogue, or at the loop's head. -/
-@[expose] def Leaves (c : Ctx) (s : WalkState GPow) (st : MachineState) : Prop := (AtRet c st ∨ AtHead c s st) ∧ NoReady c s
+@[expose] def Leaves (c : Ctx) (s : WalkState GPow) (st : MachineState) : Prop := ((AtRet c st ∧ LastPass c s) ∨ AtHead c s st) ∧ NoReady c s
 
 /-- The pass from `s`, its first walk stopped at `t`: what the exits take. -/
 structure FromHead (c : Ctx) (s t : WalkState GPow) : Prop where
@@ -202,14 +202,14 @@ theorem one_iter (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 3 ≤ k) (h
   rcases hres : ProverAsm.Model.Execute.walk c.plan (toExecStop (p.stop k)) u.2.2 u.1 u.2.1 with e | ⟨b, w⟩
   · -- the walk's error
     have hq := hr.err h5 (walk_error hres)
-    exact (h1.error G hres (hF.cont _ (Loops.err hF.walk (body_of_exit hq)))).mono fun _ h ↦ hX _ ⟨.inl h, .of_exit hF.walk hq⟩
+    exact (h1.error G hres (hF.cont _ (Loops.err hF.walk (body_of_exit hq)))).mono fun _ h ↦ hX _ ⟨.inl ⟨h, .of_body hF.walk (body_of_exit hq) nofun⟩, .of_exit hF.walk hq⟩
   rw [hres] at hwk
   cases b with
   | false =>
     -- the program's end
     have hq := hr.brk h5 (w := w) hwk
     obtain ⟨rows, e1, e2⟩ := hrows.brk hcl hF.walk hwk hq
-    exact (h1.done G hres e1 (hF.cont _ (Loops.brk hF.walk (body_of_exit hq))) e2).mono fun _ h ↦ hX _ ⟨.inl h, .of_exit hF.walk hq⟩
+    exact (h1.done G hres e1 (hF.cont _ (Loops.brk hF.walk (body_of_exit hq))) e2).mono fun _ h ↦ hX _ ⟨.inl ⟨h, .of_body hF.walk (body_of_exit hq) nofun⟩, .of_exit hF.walk hq⟩
   | true =>
   have hw : Walk (execInterp c.plan) (p.stop k) u (.ok (true, w)) := hwk
   obtain ⟨X, H⟩ := h1.stopped G hw

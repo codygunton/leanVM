@@ -286,6 +286,11 @@ theorem NoReady.of_exit {s y : WalkState GPow} {o : ProverAsm.Model.Segments.Out
   cases h1.det hw
   cases ProverAsm.Model.Segments.prep_det h hr
 
+/-- A pass that the tests end, but not with `.cont`, ends the run. -/
+theorem PassEnds.of_exit {s y : WalkState GPow} {o : ProverAsm.Model.Segments.Outcome (WalkState GPow) ExecError}
+    (h1 : Walk (execInterp c.plan) .first s (.ok (true, y))) (h : prep (execDriver (T := GPow) c.plan) c.threads y (.exit o)) (ho : ∀ w, o ≠ .cont w) :
+    PassEnds c s := ⟨.of_exit h1 h, .of_body h1 (body_of_exit h) ho⟩
+
 end
 
 end ProverX64V3Clmul.Execute.SegRun.Top.Serial

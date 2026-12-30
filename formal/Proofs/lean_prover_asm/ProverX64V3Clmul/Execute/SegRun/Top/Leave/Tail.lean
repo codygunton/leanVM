@@ -134,7 +134,7 @@ public meta import ProverAsm.Heavy
 # `segments::run`'s tail (x86-64), from 4693
 
 `tail_run`: from `TailAt`, `continue 'loops` (`AgainAt` at 4753) with the merged state, or the epilogue
-(`Ret`) with `Ok(false)`. Its callees are `free`, `memcpy` and `GPow`'s drop (`tail_of_contracts`: from
+(`Ret`) with `Ok(false)` where the dispatch failed. Its callees are `free`, `memcpy` and `GPow`'s drop (`tail_of_contracts`: from
 the runtime's contracts). The pool's state (`PoolAt`) stays.
 -/
 
@@ -243,7 +243,7 @@ theorem tail_run (hp : Placed code c.k) (hL : Layout c) (hpre : EntryPre c)
       (∃ w, Dispatch (segMachine c.plan) p (Pass.bs n c.threads) yp (some w) ∧
         ∃ i es' bl' buf σ' tb', AgainAt c i w es' bl' buf σ' tb' st' ∧
           (PoolAt c σ tb (bl ++ own) st.data.dmem → PoolAt c σ' tb' (bl' ++ buf) st'.data.dmem)) ∨
-      ∃ σ' bl' eb tb', Ret c σ' bl' eb tb' st' ∧
+      Dispatch (segMachine c.plan) p (Pass.bs n c.threads) yp none ∧ ∃ σ' bl' eb tb', Ret c σ' bl' eb tb' st' ∧
         (PoolAt c σ tb (bl ++ own) st.data.dmem → PoolAt c σ' tb' (bl' ++ eb) st'.data.dmem)) st := by
   have hso := hT.base.sofar
   have henv := hT.into.env
@@ -283,7 +283,7 @@ theorem tail_run (hp : Placed code c.k) (hL : Layout c) (hpre : EntryPre c)
     have hn3 : ((hm.base w.1 ++ (h.hg.blocks yp.1.g ++ rest)) ++ []).Nodup := by
       rw [List.append_nil]
       exact (List.nodup_append.mp (List.nodup_append.mp hnd).2.1).1
-    refine ⟨σ3, _, [], tb, ⟨⟨⟨⟨hpc3, D3.rsp⟩, D3.df, saved_along hL hso S.sub D3 hT.base.saved, hs3⟩,
+    refine ⟨failed_dispatch hfl, σ3, _, [], tb, ⟨⟨⟨⟨hpc3, D3.rsp⟩, D3.df, saved_along hL hso S.sub D3 hT.base.saved, hs3⟩,
       ⟨fun x hx ↦ (hs3.apart.2.2 x (hs3.live_of_lv hx)).2.1,
         pairwise_live hs3 (fun x hx ↦ hs3.live_of_lv hx) hn3⟩, .ok none, ?_, ?_⟩,
       D3.pool hL hso S.sub hs3 fun x hx ↦ ((hl3 x).mp hx).1⟩⟩

@@ -62,7 +62,7 @@ theorem w1_next (hp : Placed code c.k) (hL : Layout c) (hcont : Cont c s) (hE : 
     {lim : List (Nat × Nat × Nat)} {d : DataMem}
     (hA : At2 c.k c.m0 frameSize (Out c) NoH w1
       (AfterWalk c it s (c.es0 ++ es') .first σ bl [] tb lim d) g st c.rel) :
-    Eventually (step1 Host.exe) (fun st' ↦ (AtRet c st' ∧ NoReady c s) ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (AtRet c st' ∧ PassEnds c s) ∨
       ∃ y bl σ tb, Marked c it s y es' bl σ tb st') st := by
   obtain ⟨hg, m1, σ', nb, tb', -, hW, hPm⟩ := hA.p
   have hso : Sofar c σ' nb tb' st.data.dmem := hW.back.after
