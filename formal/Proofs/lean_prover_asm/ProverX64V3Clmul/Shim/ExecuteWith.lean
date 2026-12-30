@@ -78,12 +78,39 @@ def OnceP [Kraken.Labels] (V : ExecVocab) (Z : BitVec 64 → Prop) (σz : RtStat
   ∃ σ1 H1 o ks ebl kbl, Now V Z σz mz rt σ0 H0 m0 σ1 H1 (ebl ++ kbl) d ∧ Q o ks ∧ XR.vecAt d.dmem (reg m0 .r9) ks kbl ∧
     OnceSlot XR d.dmem (base m0 + BitVec.ofNat 64 off) ebl o ∧ ((∃ e, o = .ok (some e)) → ∃ T, TopologyAt T d.dmem)
 
+/-- **The body of `ExecuteOncePost`**, for the runtime `σ'` and the heap `H'` that the call left. -/
+def OnceLeft [Kraken.Labels] (V : ExecVocab) (R : OnceRel Trace Block) (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (σ : RtState) (H : BitVec 64 → Prop)
+    (program : ProverAsm.Model.Shim.Program) (seg : Bool) (m m' : MachineData) (σ' : RtState) (H' : BitVec 64 → Prop) : Prop :=
+  SharedStep V rt S σ σ' H H' (fun p ↦ InRange (reg m .rdi) 296 p ∨ InRange (reg m .r9) 24 p ∨ ∃ b ∈ onceBuf m, InRange b.1 b.2 p) (fun b ↦ b ∈ onceBuf m ∨ V.frees σ m.dmem H b) m m' ∧
+    ∃ o ks ebl kbl, R program seg o ks ∧ XR.vecAt m'.dmem (reg m .r9) ks kbl ∧ HandedOut σ m (fun b ↦ b ∈ onceBuf m ∨ V.frees σ m.dmem H b) σ' H' (ebl ++ kbl) ∧
+      OnceSlot XR m'.dmem (reg m .rdi) ebl o ∧ ((∃ e, o = .ok (some e)) → ∃ T, TopologyAt T m'.dmem)
+
+/-- `OnceP` for the runtime `σ1` and the heap `H1` that the call left. -/
+def OnceAt [Kraken.Labels] (V : ExecVocab) (Z : BitVec 64 → Prop) (σz : RtState) (mz : MachineData) (XR : ExecRepr Trace Block) (rt : Runtime) (σ0 : RtState) (H0 : BitVec 64 → Prop)
+    (m0 : MachineData) (Q : OnceRes Trace Block) (off : Nat) (σ1 : RtState) (H1 : BitVec 64 → Prop) (_g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ o ks ebl kbl, Now V Z σz mz rt σ0 H0 m0 σ1 H1 (ebl ++ kbl) d ∧ Q o ks ∧ XR.vecAt d.dmem (reg m0 .r9) ks kbl ∧
+    OnceSlot XR d.dmem (base m0 + BitVec.ofNat 64 off) ebl o ∧ ((∃ e, o = .ok (some e)) → ∃ T, TopologyAt T d.dmem)
+
 /-- The function's return, its contract's. -/
 def Done [Kraken.Labels] (V : ExecVocab) (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block)
     (rt : Runtime)
     (S : Nat) (σ0 : RtState) (H0 : BitVec 64 → Prop) (x : Input) (program : ProverAsm.Model.Shim.Program)
     (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ExecuteWithSharedPost V C XR rt S σ0 H0 x program m0 st.data
+
+/-- **The state at `execute_with`'s first call of `execute_once`**, with segments, in the call of `execute_with` at `m0`: what the walk from the entry gives. -/
+def AtFirstOnce [Host] (k : Nat) (m0 : MachineData) (st : MachineState) : Prop :=
+  Match (entry.envAt k (g0 m0) m0) wEntry.S0 st.data ∧ Stop.Ok (entry.envAt k (g0 m0) m0) k st (.call executeOnceLabel after1.i)
+
+/-- **The state at `execute_with`'s second call of `execute_once`**, in the call of `execute_with` at `m0`: the first call's result was `None`, with the blocks `ks`. The precondition is that of a run with no
+segments, for the runtime `σ1` and the heap `H1`: `second_called` has it for those that the first call left. Each return with the postcondition is at `after2` with the second call's result. -/
+def AtSecondOnce [Host] (V : ExecVocab) (Z : BitVec 64 → Prop) (σz : RtState) (mz : MachineData) (PR : ProgramRepr) (R : OnceRel Trace Block) (XR : ExecRepr Trace Block) (rt : Runtime)
+    (S Sc : Nat) (σ0 : RtState) (H0 : BitVec 64 → Prop) (x : Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m0 : MachineData) (k : Nat) (σ1 : RtState)
+    (H1 : BitVec 64 → Prop) (st1 : MachineState) : Prop :=
+  ∃ ks, R program true (.ok none) ks ∧ st1.pc = Kraken.label! executeOnceLabel ∧ retOf st1.data = Host.addrOf (k + after2.i) ∧
+    ExecuteOncePre V Z σz mz PR rt Sc σ1 H1 x program bl false st1.data ∧
+    ∀ st2 : MachineState, st2.pc = retOf st1.data → rspOf st2.data = rspOf st1.data + 8#64 → ExecuteOncePost V R XR rt Sc σ1 H1 program false st1.data st2.data →
+      ∃ g', At2 k m0 frameSize (Out V H0 σ0 S m0) NoH after2 (OnceP V Z σz mz XR rt σ0 H0 m0 (Rerun R program) 32) g' st2 (rtRel (Rl V H0 σ0 m0))
 
 /-! ## The walks' writes -/
 
@@ -516,19 +543,19 @@ theorem once_pre (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) (hS : Sc + f
     held := fun q hq ↦ (N.grow q hq).elim (H.held q) fun h ↦ (H.src_seg h).heap
     notSrc := fun q hq ↦ H.notSrc q (hq.imp (hcall q) fun h ↦ hr9 ▸ h) }
 
-/-- **The state after a call of `execute_once`**, from its contract: what the callee could take or hand out, the
+/-- **The state after a call of `execute_once`**, for the runtime `σ2` and the heap `H2` that it left (`OnceLeft`): what the callee could take or hand out, the
 function could (`Src`). -/
-theorem once_post (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) (hS : Sc + frameSize ≤ S)
+theorem once_left {σ2 : RtState} {H2 : BitVec 64 → Prop} (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) (hS : Sc + frameSize ≤ S)
     (N : Now V Z σz mz rt σ0 H0 m0 σ1 H1 kbl0 d) (hrsp : rspOf d = base m0)
     (hk : KeptRel (rtRel (Rl V H0 σ0 m0)) m0.dmem d.dmem) (hr9 : reg d .r9 = reg m0 .r9) {o : Nat}
     (hrdi : reg d .rdi = base m0 + BitVec.ofNat 64 o) (hon : o + 296 ≤ frameSize + 8)
     (hkb : kbl0 = vecBlock 200 (fieldOf d.dmem (reg m0 .r9) 0) (fieldOf d.dmem (reg m0 .r9) 1)) {seg : Bool}
-    (hq : ExecuteOncePost V R XR rt Sc σ1 H1 program seg d d2) :
-    OnceP V Z σz mz XR rt σ0 H0 m0 (R program seg) o (fun _ ↦ 0) d2 ∧
+    (hq : OnceLeft V R XR rt Sc σ1 H1 program seg d d2 σ2 H2) :
+    OnceAt V Z σz mz XR rt σ0 H0 m0 (R program seg) o σ2 H2 (fun _ ↦ 0) d2 ∧
       SavedRel (rtRel fun a ↦ (Out V H0 σ0 S m0 a ∨ Unm m0 a) ∧ (Rl V H0 σ0 m0 a ∨ Unm m0 a)) d d2 ∧
       SameOutside d.dmem d2.dmem fun p ↦
         InRange (base m0 + BitVec.ofNat 64 o) 296 p ∨ InRange (reg m0 .r9) 24 p ∨ Out V H0 σ0 S m0 p ∨ Unm m0 p := by
-  obtain ⟨σ2, H2, hS2, on, ks, ebl, kbl, hR, hvec, ⟨hnd, hout⟩, hslot, htop⟩ := hq
+  obtain ⟨hS2, on, ks, ebl, kbl, hR, hvec, ⟨hnd, hout⟩, hslot, htop⟩ := hq
   have hB : onceBuf d = kbl0 := by unfold onceBuf; rw [hr9]; exact hkb.symm
   rw [hB] at hS2 hout
   rw [hr9, hrdi] at hS2
@@ -558,7 +585,7 @@ theorem once_post (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) (hS : Sc + 
       · exact (N.next q h).elim (fun h ↦ H.held q (V.writes_held H.shared.1 h)) fun h ↦ (H.src_seg h).heap
       · exact (H.src_seg (hfd hb h)).heap
       · exact (N.seg.gone q h).heap
-  refine ⟨⟨σ2, H2, on, ks, ebl, kbl, ?_, hR, hvec, hslot, htop⟩, SavedRel.of_contract
+  refine ⟨⟨on, ks, ebl, kbl, ?_, hR, hvec, hslot, htop⟩, SavedRel.of_contract
     ⟨hsaved.1, fun p hp hm ↦ hsaved.2 p (fun h ↦ hp ⟨src_out (hrel p h), src_rl (hrel p h)⟩) hm⟩, hso.mono fun p h ↦ ?_⟩
   · exact
       { df := hS2.df
@@ -605,6 +632,20 @@ theorem once_post (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) (hS : Sc + 
     · exact .inr (.inr (src_out (hfd hb h)))
     · exact .inr (.inr (src_out (kept_none hk h)))
 
+/-- **The state after a call of `execute_once`**, from its contract: what the callee could take or hand out, the
+function could (`Src`). -/
+theorem once_post (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) (hS : Sc + frameSize ≤ S)
+    (N : Now V Z σz mz rt σ0 H0 m0 σ1 H1 kbl0 d) (hrsp : rspOf d = base m0)
+    (hk : KeptRel (rtRel (Rl V H0 σ0 m0)) m0.dmem d.dmem) (hr9 : reg d .r9 = reg m0 .r9) {o : Nat}
+    (hrdi : reg d .rdi = base m0 + BitVec.ofNat 64 o) (hon : o + 296 ≤ frameSize + 8)
+    (hkb : kbl0 = vecBlock 200 (fieldOf d.dmem (reg m0 .r9) 0) (fieldOf d.dmem (reg m0 .r9) 1)) {seg : Bool}
+    (hq : ExecuteOncePost V R XR rt Sc σ1 H1 program seg d d2) :
+    OnceP V Z σz mz XR rt σ0 H0 m0 (R program seg) o (fun _ ↦ 0) d2 ∧
+      SavedRel (rtRel fun a ↦ (Out V H0 σ0 S m0 a ∨ Unm m0 a) ∧ (Rl V H0 σ0 m0 a ∨ Unm m0 a)) d d2 ∧
+      SameOutside d.dmem d2.dmem fun p ↦
+        InRange (base m0 + BitVec.ofNat 64 o) 296 p ∨ InRange (reg m0 .r9) 24 p ∨ Out V H0 σ0 S m0 p ∨ Unm m0 p :=
+  hq.elim fun _ h ↦ h.elim fun _ h ↦ (once_left H hS N hrsp hk hr9 hrdi hon hkb h).imp_left fun h ↦ ⟨_, _, h⟩
+
 end
 
 /-! ## The entry and the first call -/
@@ -615,14 +656,33 @@ variable [Host] {V : ExecVocab} {Z : BitVec 64 → Prop} {σz : RtState} {mz : M
   {S Sc : Nat} {σ0 : RtState} {H0 : BitVec 64 → Prop} {x : Input} {program : ProverAsm.Model.Shim.Program}
   {bl : List HeapBlock} {m0 : MachineData} {k : Nat}
 
-/-- **The entry's walk**: the call of `execute_once` with segments. -/
-theorem entry_step {Stp : MachineState → Prop} (hp : Placed code k)
-    (hone : ExecuteOnceSharedIn Stp V PR R XR rt Sc x Z σz mz)
-    (hS : Sc + frameSize ≤ S) (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ g',
-      At2 k m0 frameSize (Out V H0 σ0 S m0) NoH after1
-        (OnceP V Z σz mz XR rt σ0 H0 m0 (R program true) 328) g' st' (rtRel (Rl V H0 σ0 m0)))
-      ⟨m0, Host.addrOf k⟩ := by
+theorem AtFirstOnce.pc {st1 : MachineState} (h : AtFirstOnce k m0 st1) : st1.pc = Kraken.label! executeOnceLabel := h.2.1
+
+theorem AtFirstOnce.ret {st1 : MachineState} (h : AtFirstOnce k m0 st1) : retOf st1.data = Host.addrOf (k + after1.i) := h.2.2
+
+/-- **From `execute_with`'s entry to its first call of `execute_once`.** -/
+theorem once_called (hp : Placed code k) (hS : frameSize ≤ S) (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) :
+    Eventually (step1 Host.exe) (AtFirstOnce k m0) ⟨m0, Host.addrOf k⟩ := by
+  refine At2.walk hp (entry_at (k := k) H hS) (cuts := cuts) (jt := jumpTable code) wEntry ⟨rfl, trivial⟩ ?_
+  refine ⟨?_, trivial⟩
+  rintro st1 ⟨hm, -, hpc⟩
+  exact .done _ ⟨hm, hpc⟩
+
+/-- No run in memory. -/
+private def noRepr : ExecRepr Unit Unit where
+  execAt _ _ _ _ := False
+  execAt_move h _ _ := h
+  lanesAt _ _ _ _ := False
+  lanesAt_frame h _ := h
+  lanesAt_ptr h := h.elim
+
+/-- **What holds at that call**: `execute_once`'s precondition, and a return with its postcondition, for the runtime `σ1` and the heap `H1` that it left,
+is at `after1` with the call's result. -/
+private theorem first_once {st1 : MachineState} (hS : Sc + frameSize ≤ S) (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) (h : AtFirstOnce k m0 st1) :
+    ExecuteOncePre V Z σz mz PR rt Sc σ0 H0 x program bl true st1.data ∧
+    ∀ (st2 : MachineState) (σ1 : RtState) (H1 : BitVec 64 → Prop), st2.pc = retOf st1.data → rspOf st2.data = rspOf st1.data + 8#64 → OnceLeft V R XR rt Sc σ0 H0 program true st1.data st2.data σ1 H1 →
+      ∃ g', At2 k m0 frameSize (Out V H0 σ0 S m0) NoH after1 (OnceAt V Z σz mz XR rt σ0 H0 m0 (R program true) 328 σ1 H1) g' st2 (rtRel (Rl V H0 σ0 m0)) := by
+  obtain ⟨hm, hpc⟩ := h
   have hS1 : frameSize ≤ S := by omega
   have hfs : frameSize = 672 := rfl
   have hA := entry_at (k := k) H hS1
@@ -630,9 +690,6 @@ theorem entry_step {Stp : MachineState → Prop} (hp : Placed code k)
   obtain ⟨⟨hS0, -, -⟩, -⟩ := id H.rtp
   have hbt := base_toNat (m0 := m0) (by omega)
   have hb0 := base0 hreg
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨rfl, trivial⟩ ?_
-  refine ⟨?_, trivial⟩
-  rintro st1 ⟨hm, -, hpc⟩
   have hptr : ∀ {r : Reg64} {o : Nat}, wEntry.S0.reg r = some (.ptr 0 o) →
       reg st1.data r = base m0 + BitVec.ofNat 64 o := fun h ↦ by
     show st1.data.regs.get64 _ = _
@@ -685,17 +742,15 @@ theorem entry_step {Stp : MachineState → Prop} (hp : Placed code k)
       (hvar .rdx (by heavy_decide)) (hvar .rcx (by heavy_decide)) (hvar .r8 (by heavy_decide)) hr9
       hrdi (by decide) (by decide) ((hvk 2 (by decide)).trans H.pre.2.2.2.2.2.2.2.2.2.2.1)
           (by rw [hv0']; decide) (by rw [hvk 1 (by decide)]; exact H.vec.ptr) hkb hflag
-  refine Eventually.mono (At2.callS (Stp := Stp) (H' := NoH) hA hm hpc
-    (Pc := ExecuteOncePre V Z σz mz PR rt Sc σ0 H0 x program bl true)
-    (Qc := ExecuteOncePost V R XR rt Sc σ0 H0 program true)
-    (hone σ0 H0 program bl true) hPre rfl
+  refine ⟨hPre, fun st2 σ1 H1 hpc2 hsp2 hq ↦ ⟨_, At2.call_result (Qc := fun d d2 ↦ OnceLeft V R XR rt Sc σ0 H0 program true d d2 σ1 H1) (H' := NoH) hA hm (i := after1.i) rfl
     (σ := []) (res := []) (resM := resOf 2 0 20 3 ++ resOf 0 328 30 37) (p := 3)
     (lim := [(0, 0, frameSize)]) (clim := [(0, 328, 624), (2, 0, 24)]) (cp := [])
     (Rc := fun a ↦ Out V H0 σ0 S m0 a ∨ Unm m0 a)
-    (B := after1) (P' := OnceP V Z σz mz XR rt σ0 H0 m0 (R program true) 328)
-    (by heavy_decide) ?_) fun st2 h ↦ h.elim (fun h ↦ .inr ⟨_, h⟩) .inl
+    (B := after1) (P' := OnceAt V Z σz mz XR rt σ0 H0 m0 (R program true) 328 σ1 H1)
+    (by heavy_decide) (hpc2.trans hpc.2) hsp2 hq ?_⟩⟩
+  clear hq hsp2 hpc2 st2
   intro st2 hq
-  obtain ⟨hP, hsv, hso2⟩ := once_post H hS N1 hrsp hk1r hr9 hrdi (by decide) hkb hq
+  obtain ⟨hP, hsv, hso2⟩ := once_left H hS N1 hrsp hk1r hr9 hrdi (by decide) hkb hq
   refine ⟨⟨hso2.mono fun a h ↦ ?_, fun a h ↦ h, fun r b n hr i hi h ↦
       not_ent h ((regions_ent H hS1 hreg hr).2 i hi), hsv.kept.map_rt fun _ h ↦ h, hsv.regs⟩,
     (fun c hc ↦ by cases hc), fresh2_none (by decide : after1.rs.length ≤ 3),
@@ -707,6 +762,35 @@ theorem entry_step {Stp : MachineState → Prop} (hp : Placed code k)
     · exact .inl (inLim_vec H hreg (by decide) h)
     · exact .inr (.inl h)
   · exact hP
+
+theorem AtFirstOnce.pre {st1 : MachineState} (h : AtFirstOnce k m0 st1) (hS : Sc + frameSize ≤ S) (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) :
+    ExecuteOncePre V Z σz mz PR rt Sc σ0 H0 x program bl true st1.data := by
+  exact (first_once (Trace := Unit) (Block := Unit) (R := fun _ _ _ _ ↦ False) (XR := noRepr) hS H h).1
+
+/-- **`AtFirstOnce.back` for the runtime `σ1` and the heap `H1` that the first call left** (`OnceLeft`). -/
+theorem AtFirstOnce.back_left {σ1 : RtState} {H1 : BitVec 64 → Prop} {st1 st2 : MachineState} (h : AtFirstOnce k m0 st1) (hS : Sc + frameSize ≤ S)
+    (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) (h1 : st2.pc = retOf st1.data) (h2 : rspOf st2.data = rspOf st1.data + 8#64)
+    (h3 : OnceLeft V R XR rt Sc σ0 H0 program true st1.data st2.data σ1 H1) :
+    ∃ g', At2 k m0 frameSize (Out V H0 σ0 S m0) NoH after1 (OnceAt V Z σz mz XR rt σ0 H0 m0 (R program true) 328 σ1 H1) g' st2 (rtRel (Rl V H0 σ0 m0)) :=
+  (first_once hS H h).2 st2 σ1 H1 h1 h2 h3
+
+theorem AtFirstOnce.back {st1 st2 : MachineState} (h : AtFirstOnce k m0 st1) (hS : Sc + frameSize ≤ S) (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) (h1 : st2.pc = retOf st1.data)
+    (h2 : rspOf st2.data = rspOf st1.data + 8#64) (h3 : ExecuteOncePost V R XR rt Sc σ0 H0 program true st1.data st2.data) :
+    ∃ g', At2 k m0 frameSize (Out V H0 σ0 S m0) NoH after1 (OnceP V Z σz mz XR rt σ0 H0 m0 (R program true) 328) g' st2 (rtRel (Rl V H0 σ0 m0)) :=
+  h3.elim fun σ1 h4 ↦ h4.elim fun H1 h3 ↦ (h.back_left hS H h1 h2 h3).imp fun _ hA ↦ { hA with p := ⟨σ1, H1, hA.p⟩ }
+
+/-- **The entry's walk**: the call of `execute_once` with segments. -/
+theorem entry_step {Stp : MachineState → Prop} (hp : Placed code k)
+    (hone : ExecuteOnceSharedIn Stp V PR R XR rt Sc x Z σz mz)
+    (hS : Sc + frameSize ≤ S) (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) :
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ g',
+      At2 k m0 frameSize (Out V H0 σ0 S m0) NoH after1
+        (OnceP V Z σz mz XR rt σ0 H0 m0 (R program true) 328) g' st' (rtRel (Rl V H0 σ0 m0)))
+      ⟨m0, Host.addrOf k⟩ :=
+  (once_called hp (by omega) H).bind fun st1 h ↦ by
+    have h1 := hone σ0 H0 program bl true st1.data (h.pre hS H)
+    rw [show (⟨st1.data, Kraken.label! executeOnceLabel⟩ : MachineState) = st1 by rw [← h.pc]] at h1
+    exact h1.mono fun st2 h2 ↦ h2.elim (fun ⟨a1, a2, a3⟩ ↦ .inr (h.back hS H a1 a2 a3)) .inl
 
 end
 
@@ -911,17 +995,14 @@ theorem ghost30 {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g
   rw [fieldOf_zero]
   exact this.symm
 
-/-- **After the first `execute_once`**: `None` truncates the `Vec` (to `0`) and calls
-`execute_once` without segments; an error or an execution returns. -/
-theorem after1_step {Stp : MachineState → Prop} (hp : Placed code k)
-    (hone : ExecuteOnceSharedIn Stp V PR R XR rt Sc x Z σz mz)
-    (hrun : OnceRuns C R x program) (hS : Sc + frameSize ≤ S) (H : In V Z σz mz PR rt S σ0 H0 x program bl m0)
-    {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 frameSize (Out V H0 σ0 S m0) NoH after1
-      (OnceP V Z σz mz XR rt σ0 H0 m0 (R program true) 328) g st (rtRel (Rl V H0 σ0 m0))) :
-    Eventually (step1 Host.exe) (fun st' ↦ Done V C XR rt S σ0 H0 x program m0 st' ∨
-      Stp st' ∨ ∃ g', At2 k m0 frameSize (Out V H0 σ0 S m0) NoH after2
-        (OnceP V Z σz mz XR rt σ0 H0 m0 (Rerun R program) 32) g' st' (rtRel (Rl V H0 σ0 m0))) st := by
+/-- **From the first call's return**: an error or an execution returns from `execute_with`; `None`, whose first word is `2 ^ 64 - 1`, comes to the second call, with the
+runtime and the heap that the first call left. -/
+theorem second_called (hp : Placed code k) (hrun : OnceRuns C R x program) (hS : Sc + frameSize ≤ S) (H : In V Z σz mz PR rt S σ0 H0 x program bl m0)
+    {g : Nat → BitVec 64} {st : MachineState} {σ1 : RtState} {H1 : BitVec 64 → Prop}
+    (hA1 : At2 k m0 frameSize (Out V H0 σ0 S m0) NoH after1 (OnceAt V Z σz mz XR rt σ0 H0 m0 (R program true) 328 σ1 H1) g st (rtRel (Rl V H0 σ0 m0))) :
+    Eventually (step1 Host.exe) (fun st' ↦ (fieldOf st.data.dmem (base m0 + BitVec.ofNat 64 328) 0 ≠ 2 ^ 64 - 1 ∧ Done V C XR rt S σ0 H0 x program m0 st') ∨
+      fieldOf st.data.dmem (base m0 + BitVec.ofNat 64 328) 0 = 2 ^ 64 - 1 ∧ AtSecondOnce V Z σz mz PR R XR rt S Sc σ0 H0 x program bl m0 k σ1 H1 st') st := by
+  have hA : At2 k m0 frameSize (Out V H0 σ0 S m0) NoH after1 (OnceP V Z σz mz XR rt σ0 H0 m0 (R program true) 328) g st (rtRel (Rl V H0 σ0 m0)) := { hA1 with p := ⟨σ1, H1, hA1.p⟩ }
   have hS1 : frameSize ≤ S := by omega
   have hfs : frameSize = 672 := rfl
   have hreg : after1.regions g = frameRs m0 := mk_regions hA
@@ -946,7 +1027,7 @@ theorem after1_step {Stp : MachineState → Prop} (hp : Placed code k)
     rw [eqLit_spec (by decide), hv30, h30] at hc2
     have hn1 : fieldOf st.data.dmem (base m0 + BitVec.ofNat 64 328) 0 = 2 ^ 64 - 1 :=
       of_decide_eq_true hc2
-    obtain ⟨σ1, H1, o, ks, ebl, kbl, N, hR, hvec, hslot, -⟩ := hA.p
+    obtain ⟨o, ks, ebl, kbl, N, hR, hvec, hslot, -⟩ := hA1.p
     -- the first run is `None`
     have ho : o = .ok none := by
       match o, hslot with
@@ -1015,15 +1096,13 @@ theorem after1_step {Stp : MachineState → Prop} (hp : Placed code k)
       once_pre H hS N1 hrsp hk01 hfix (hvar .rsi (by heavy_decide)) (hvar .rdx (by heavy_decide))
         (hvar .rcx (by heavy_decide)) (hvar .r8 (by heavy_decide)) hr9 hrdi (by decide) (by decide) hv2
         (by rw [hvf 0 (by decide)]; exact hcap) (by rw [hvf 1 (by decide)]; exact XR.lanesAt_ptr hlanes) hkb hflag
-    refine Eventually.mono (At2.callS (Stp := Stp) (H' := NoH) hA hm hpc
-      (Pc := ExecuteOncePre V Z σz mz PR rt Sc σ1 H1 x program bl false)
-      (Qc := ExecuteOncePost V R XR rt Sc σ1 H1 program false)
-      (hone σ1 H1 program bl false) hPre rfl
+    refine .done _ (.inr ⟨hn1, ks, hR, hpc.1, hpc.2, hPre, fun st2 hpc2 hsp2 hq ↦ ⟨_, At2.call_result (Qc := ExecuteOncePost V R XR rt Sc σ1 H1 program false) (H' := NoH) hA hm (i := after2.i) rfl
       (σ := []) (res := []) (resM := resOf 0 32 30 37) (p := 3)
       (lim := [(0, 0, frameSize), (2, 16, 24)]) (clim := [(0, 32, 328), (2, 0, 24)]) (cp := [])
       (Rc := fun a ↦ Out V H0 σ0 S m0 a ∨ Unm m0 a)
       (B := after2) (P' := OnceP V Z σz mz XR rt σ0 H0 m0 (Rerun R program) 32)
-      (by heavy_decide) ?_) fun st2 h ↦ h.elim (fun h ↦ .inr (.inr ⟨_, h⟩)) fun h ↦ .inr (.inl h)
+      (by heavy_decide) (hpc2.trans hpc.2) hsp2 hq ?_⟩⟩)
+    clear hq hsp2 hpc2 st2
     intro st2 hq
     obtain ⟨hP, hsv, hso2⟩ := once_post H hS N1 hrsp hk01 hr9 hrdi (by decide) hkb hq
     refine ⟨⟨hso2.mono fun a h ↦ ?_, fun a h ↦ h, fun r b n hr i hi h ↦
@@ -1043,9 +1122,9 @@ theorem after1_step {Stp : MachineState → Prop} (hp : Placed code k)
     have hc1 : (SBool.cmp .eq .W64 (.var 30) (.lit 18446744073709551614)).eval
         (after1.envAt k g st.data) = true := hc.1
     rw [eqLit_spec (by decide), hv30] at hc1
-    exact .done _ (.inl (exit_step H hS1 ⟨hrun.ok, hrun.err⟩ (by decide) hA hreg (by heavy_decide) hm hpc
+    exact .done _ (.inl ⟨fun h ↦ absurd (h.symm.trans (h30.symm.trans (of_decide_eq_true hc1))) (by decide), exit_step H hS1 ⟨hrun.ok, hrun.err⟩ (by decide) hA hreg (by heavy_decide) hm hpc
       (by heavy_decide) (by heavy_decide) (by heavy_decide)
-      (.inr ⟨by heavy_decide, by heavy_decide, of_decide_eq_true hc1⟩)))
+      (.inr ⟨by heavy_decide, by heavy_decide, of_decide_eq_true hc1⟩)⟩)
   · -- an execution
     rintro st' ⟨hm, hc, hpc⟩
     have hc1 : (SBool.cmp .eq .W64 (.var 30) (.lit 18446744073709551614)).eval
@@ -1053,9 +1132,28 @@ theorem after1_step {Stp : MachineState → Prop} (hp : Placed code k)
     have hc2 : (SBool.cmp .eq .W64 (.var 30) (.lit 18446744073709551615)).eval
         (after1.envAt k g st.data) = false := hc.2.1
     rw [eqLit_spec (by decide), hv30] at hc1 hc2
-    exact .done _ (.inl (exit_step H hS1 ⟨hrun.ok, hrun.err⟩ (by decide) hA hreg (by heavy_decide) hm hpc
+    exact .done _ (.inl ⟨fun h ↦ of_decide_eq_false hc2 (h30.trans h), exit_step H hS1 ⟨hrun.ok, hrun.err⟩ (by decide) hA hreg (by heavy_decide) hm hpc
       (by heavy_decide) (by heavy_decide) (by heavy_decide)
-      (.inl ⟨by heavy_decide, of_decide_eq_false hc2, of_decide_eq_false hc1⟩)))
+      (.inl ⟨by heavy_decide, of_decide_eq_false hc2, of_decide_eq_false hc1⟩)⟩)
+
+/-- **After the first `execute_once`**: `None` truncates the `Vec` (to `0`) and calls
+`execute_once` without segments; an error or an execution returns. -/
+theorem after1_step {Stp : MachineState → Prop} (hp : Placed code k)
+    (hone : ExecuteOnceSharedIn Stp V PR R XR rt Sc x Z σz mz)
+    (hrun : OnceRuns C R x program) (hS : Sc + frameSize ≤ S) (H : In V Z σz mz PR rt S σ0 H0 x program bl m0)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 frameSize (Out V H0 σ0 S m0) NoH after1
+      (OnceP V Z σz mz XR rt σ0 H0 m0 (R program true) 328) g st (rtRel (Rl V H0 σ0 m0))) :
+    Eventually (step1 Host.exe) (fun st' ↦ Done V C XR rt S σ0 H0 x program m0 st' ∨
+      Stp st' ∨ ∃ g', At2 k m0 frameSize (Out V H0 σ0 S m0) NoH after2
+        (OnceP V Z σz mz XR rt σ0 H0 m0 (Rerun R program) 32) g' st' (rtRel (Rl V H0 σ0 m0))) st := by
+  obtain ⟨σ1, H1, hp1⟩ := hA.p
+  refine (second_called (C := C) hp hrun hS H { hA with p := hp1 }).bind fun st1 h ↦ ?_
+  rcases h with ⟨-, h⟩ | ⟨-, ks, -, hpc, -, hPre, hback⟩
+  · exact .done _ (.inl h)
+  have h1 := hone σ1 H1 program bl false st1.data hPre
+  rw [show (⟨st1.data, Kraken.label! executeOnceLabel⟩ : MachineState) = st1 by rw [← hpc]] at h1
+  exact h1.mono fun st2 h2 ↦ h2.elim (fun ⟨a1, a2, a3⟩ ↦ .inr (.inr (hback st2 a1 a2 a3))) fun h ↦ .inr (.inl h)
 
 /-- **After the second `execute_once`**: an error or an execution returns; `None` is dead, the
 serial run is never `None`, so `expect`'s panic is never reached. -/
@@ -1138,6 +1236,8 @@ theorem execute_with_spec [Host] {Trace Block : Type} {k : Nat} (hp : Placed cod
   exact Eventually.mono (after2_step hp (hrun program) hS1 H h) fun _ h ↦ .inl h
 
 #guard_axioms execute_with_spec
+#guard_axioms AtFirstOnce.back_left
+#guard_axioms second_called
 
 end
 
