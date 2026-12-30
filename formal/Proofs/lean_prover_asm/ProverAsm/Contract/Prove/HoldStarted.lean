@@ -1005,7 +1005,7 @@ theorem prove_to_cpu_prove_in {Trace Block : Type} {PR : ProgramRepr} {C : Calle
     funext q
     unfold withTables
     rw [gPowBlocks_same hTs]
-  refine .inl ⟨hpc, PR', σ, program, bl, hG', h1, h2.1, ?_, ?_, hoff', ⟨hsl.rsp, hsl.res, hsl.prog, hsl.pub⟩, hpa,
+  refine .inl ⟨hpc, PR', σ, program, bl, hG', h1, h2.1, ?_, ?_, hoff', ⟨hsl.ret, hsl.rsp, hsl.res, hsl.prog, hsl.pub⟩, hpa,
     { hXk with same := fun q hq ↦ (hXk.same q hq).trans (hXs q hq) }⟩
   · rw [hM']
     exact { hSC with shared := ⟨ready_since hSC.shared.1 ht, hSC.shared.2⟩ }

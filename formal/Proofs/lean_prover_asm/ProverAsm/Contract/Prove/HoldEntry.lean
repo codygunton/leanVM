@@ -251,8 +251,9 @@ structure HeldStarted (PR : ProgramRepr) (b : Ctx) (H : HoldSet) (x : Input) (R 
   hdrop : ProgramDropSpec PR b.rt b.S
 
 /-- **The arguments of `cpu::prove`'s call** in the frame of the entry `b`: the result, the program and the public
-input. -/
+input; and its return address, directive 75 of Prove. -/
 structure AtSlots (b : Ctx) (m : MachineData) : Prop where
+  ret : retOf m = Host.addrOf (b.k + 75)
   rsp : rspOf m = b.base
   res : reg m .rdi = b.base + BitVec.ofNat 64 48
   prog : reg m .rsi = b.base + BitVec.ofNat 64 424
@@ -501,7 +502,7 @@ theorem prove_call (he : EntryBase c x R) (hr : RunOk PR c x r)
   exact .done _ ⟨hpc.1, σ, r.program, r.bl, ⟨r.A, r.pI, r.pH, r.pA, r.pNB, r.pNL, r.pS, r.pE, r.pV, r.o,
     hr.encodes, hr.mainFrame, hr.areas, hr.start⟩, ⟨hpre, hat, hoff, fun b hb ↦ hvis b (by simp [hb]), _, hwitn,
       fun b hb ↦ ⟨⟨(ht1.2 b (List.mem_append_left _ hb)).1, hvis b (List.mem_append_left _ hb)⟩,
-        hfresh b (List.mem_append_left _ hb)⟩⟩, hQ, ⟨hrsp1, hrdi, hrsi, hr8⟩, programApart_call he hr hrdi hrsi hr8⟩
+        hfresh b (List.mem_append_left _ hb)⟩⟩, hQ, ⟨hpc.2, hrsp1, hrdi, hrsi, hr8⟩, programApart_call he hr hrdi hrsi hr8⟩
 
 /-- **At the call of `cpu::prove`**, from the watched entry. -/
 theorem prove_watched (hc : c = b.watch H Q) (G : HeldStarted PR b H x R) (hr : RunOk PR b x r) {g : Nat → BitVec 64}
