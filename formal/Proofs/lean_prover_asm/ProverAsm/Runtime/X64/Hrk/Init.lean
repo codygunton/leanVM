@@ -1,14 +1,14 @@
 module
 
 public import ProverAsm.Runtime.X64.Hrk.Device
-public import ProverAsm.Runtime.X64.OnceState
+public import ProverAsm.Runtime.X64.OnceRuns
 import all ProverAsm.Runtime.X64.Hrk.CalleeWalks
 
 /-!
 # `OnceLock<File>::initialize` for `getrandom::DEVICE`
 
 `init_ok`: from `DEVICE`'s word `3`, the function runs `Once::call` with its closure (`Dev.dev_ok`) and returns RAX `0`
-with `DEVICE`'s word `0`, or RAX an error. `Once::call`'s contract is `OnceCallStateSpec`, a hypothesis here.
+with `DEVICE`'s word `0`, or RAX an error. `Once::call`'s contract is `OnceCallContSpec`, a hypothesis here.
 -/
 
 namespace ProverAsm.Runtime.Hrk.Init
@@ -33,9 +33,9 @@ def Post [Kraken.Labels] (V : Seen) (e : BitVec 64) (rt : Runtime) (S : Nat) (σ
       (PathMaskAt mi.dmem → OpenFailed V e))
 
 /-- What the function's run reaches. -/
-def Goal [Host] (s0 : MachineState) (V : Seen) (e : BitVec 64) (rt : Runtime) (S : Nat) (σ : RtState) (mi : MachineData)
+def Goal [Host] (N : MachineState → Prop) (V : Seen) (e : BitVec 64) (rt : Runtime) (S : Nat) (σ : RtState) (mi : MachineData)
     (st : MachineState) : Prop :=
-  (st.pc = retOf mi ∧ rspOf st.data = rspOf mi + 8#64 ∧ Post V e rt S σ mi st.data) ∨ ¬ Runs Host.exe s0 st
+  (st.pc = retOf mi ∧ rspOf st.data = rspOf mi + 8#64 ∧ Post V e rt S σ mi st.data) ∨ N st
 
 /-- **The state at the call of `Once::call`**, from the function's entry `mi`. -/
 structure AtOnce [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (mi m : MachineData) : Prop where
@@ -341,7 +341,7 @@ theorem after_once (hB : Base rt S σ mi) (hS : 64 + (S1 + onceFrame) ≤ S) (hS
 end
 
 section
-variable [Host] {s0 : MachineState} {V : Seen} {rt : Runtime} {R : Retries rt} {S S0 : Nat} {σ : RtState} {mi : MachineData} {e : BitVec 64}
+variable [Host] {N : MachineState → Prop} {On : MachineState → Prop} {V : Seen} {rt : Runtime} {R : Retries rt} {S S0 : Nat} {σ : RtState} {mi : MachineData} {e : BitVec 64}
   {k kd ko ki : Nat}
 
 /-- **To the call of `Once::call`.** -/
@@ -444,26 +444,29 @@ theorem to_once (hS : 64 ≤ S) (hp : NativeRustcX64.Placed code k) {st : Machin
 /-- **`OnceLock<File>::initialize`** for `getrandom::DEVICE`, from the word `3`. -/
 theorem init_ok (hS : 720 + S0 ≤ S) (hp : NativeRustcX64.Placed code k) (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd)
     (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
-    (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hL : LibcIn s0 R S0 e V)
-    (hO : OnceCallStateSpec rt (544 + S0)) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 0))
-    (hB : Base rt S σ st.data) (hdev : WordAt st.data.dmem (la hrkDevice) 4 3) :
-    Eventually (step1 Host.exe) (Goal s0 V e rt S σ st.data) st := by
+    (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) {W : Seen} {A : Label → Int64 → Prop} (hA : A "open64" (Host.addrOf (ko + 95)))
+    (hW : HrkLibc R S0 e W) (hO : OnceCallContSpec rt (544 + S0)) {X : BitVec 64} {E : Seen → MachineState → Prop} (hX : Keeps W A X E) {F : Seen} {st : MachineState} (hpc : st.pc = Host.addrOf (k + 0))
+    (hB : Base rt S σ st.data) (hdev : WordAt st.data.dmem (la hrkDevice) 4 3) (hx : (rspOf st.data).toNat ≤ X.toNat)
+    (K : ∀ F', Seen.Le F F' → ∀ r, r.pc = retOf st.data ∧ rspOf r.data = rspOf st.data + 8#64 ∧ Post F' e rt S σ st.data r.data → Eventually (step1 Host.exe) (E F') r) :
+    Eventually (step1 Host.exe) (E F) st := by
   have hof : onceFrame = 112 := rfl
   have h1 := hB.rt.1.1
   have h2 := hB.rt.1.2.1
   refine to_once (by omega) hp hpc hB hdev fun st1 hpc1 hret1 h ↦ ?_
-  have hcl := hO (fun st ↦ ¬ Runs Host.exe s0 st) σ (Kraken.label! hrkDeviceClosure) (fun m ↦ m = st1.data)
-    (fun _ m1 m2 ↦ Dev.Post V e rt S σ st.data m1 m2) (by
-      rintro _ rfl m1 hc
-      have hpre := (to_closure hB (by omega) h hc).1
-      exact (Dev.dev_ok (st := ⟨m1, _⟩) (by omega) hpd hpo hpi hL rfl hpre).mono fun st2 h2 ↦
-        h2.imp_left fun ⟨a1, a2, a3⟩ ↦ ⟨a1, a2, closure_ret hB (by omega) h hc a3, a3⟩)
-  have hrun := hcl st1.data ⟨rfl, once_pre hB (by omega) h⟩
-  rw [← hpc1] at hrun
-  refine Eventually.bind hrun fun st2 hx ↦ ?_
-  rcases hx with ⟨hpc2, hrsp2, hpost⟩ | hx
-  swap
-  · exact .done _ (.inr hx)
+  -- What follows the return of `Once::call`, with the calls `F'` that the closure made.
+  have after : ∀ F', Seen.Le F F' → ∀ st2 : MachineState, st2.pc = retOf st1.data → rspOf st2.data = rspOf st1.data + 8#64 →
+      OnceStatePost rt (544 + S0) σ (fun _ m1 m2 ↦ Dev.Post F' e rt S σ st.data m1 m2) st1.data st2.data → Eventually (step1 Host.exe) (E F') st2 := ?_
+  · have hs : st1 = ⟨st1.data, Kraken.label! onceCallLabel⟩ := by rw [← hpc1]
+    rw [hs]
+    refine hO _ σ (Kraken.label! hrkDeviceClosure) st1.data (once_pre hB (by omega) h) (fun st2 h1 h2 h3 ↦ after F .refl st2 h1 h2 ?_) fun m1 hc back ↦ ?_
+    · exact ⟨h3.1, h3.2.1, fun h ↦ let ⟨_, _, _, _, _, h, _⟩ := h3.2.2.1 h; h.elim, h3.2.2.2⟩
+    · have hpre := (to_closure hB (by omega) h hc).1
+      refine Dev.dev_ok (st := ⟨m1, _⟩) (by omega) hpd hpo hpi hA hW hX rfl hpre hx fun F' hle u ⟨h1, h2, h3⟩ ↦ back u h1 h2 (closure_ret hB (by omega) h hc h3) _ fun st2 h4 h5 h6 ↦ after F' hle st2 h4 h5 ?_
+      refine ⟨h6.1, h6.2.1, fun h ↦ ?_, h6.2.2.2⟩
+      obtain ⟨a, b, w, h7, h8, ⟨rfl, rfl⟩, h9⟩ := h6.2.2.1 h
+      exact ⟨_, _, w, h7, h8, h3, h9⟩
+  intro F' hle st2 hpc2 hrsp2 hpost
+  refine Eventually.bind (p := Goal (fun _ ↦ False) F' e rt S σ st.data) ?_ fun st' h ↦ h.elim (K F' hle st') False.elim
   obtain ⟨⟨σ', hr⟩, hbx, hbp, hra, v, hv, hdv⟩ := after_once hB (by omega) (by omega) h hpost
   have hsv := hpost.1
   -- The return.

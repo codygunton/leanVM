@@ -6,7 +6,8 @@ public import ProverAsm.Runtime.X64.Hrk.InRun
 /-!
 # `hashmap_random_keys`: its calls and its ends
 
-`Goal`: what the function's run reaches, the return of `LeafPost` or one of its two real stops (`Stopped`). `io_back`:
+`Goal`: what the function's run reaches, the return of `LeafPost` or one of its two real stops (`Stopped`). `GoalR`: also RSP at the stop (`stopRsp`); no call of the body returns with it (`ret_ne`), so a return and the stop are two states.
+`Ends`: what a set of ends must have for the walk (`Keeps`, the return, the stops). `ends_on`: the ends for a set `On` of states. `io_back`:
 the body's state after a call that fills the rest of the buffer (`Buf`). `errno_call`: after a call of
 `__errno_location`. `ret_goal`: the return.
 -/
@@ -35,36 +36,85 @@ def Stopped [Host] (V : Seen) (e : BitVec 64) (m0 : MachineData) (k : Nat) (st :
   (st.pc = Kraken.label! panicFmtLabel ∧ retOf st.data = Host.addrOf (k + 182) ∧ Refused V e) ∨
     (st.pc = Kraken.label! unwrapFailedLabel ∧ retOf st.data = Host.addrOf (k + 202) ∧ (PathMaskAt m0.dmem → NoDevice V e m0))
 
+/-- RSP at each of the two stops of the invocation from `m0`. -/
+def stopRsp (m0 : MachineData) : BitVec 64 := rspOf m0 - 112#64
+
 end
 
 namespace Main
 
 @[expose] public section
 
-/-- What the function's run reaches; or a state that the run from `s0` does not reach. -/
-def Goal [Host] (s0 : MachineState) (V : Seen) (e : BitVec 64) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (k : Nat)
+/-- What the function's run reaches; or a state in `N`. -/
+def Goal [Host] (N : MachineState → Prop) (V : Seen) (e : BitVec 64) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (k : Nat)
     (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ LeafPost rt S σ0 m0 st.data) ∨ Stopped V e m0 k st ∨ ¬ Runs Host.exe s0 st
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ LeafPost rt S σ0 m0 st.data) ∨ Stopped V e m0 k st ∨ N st
+
+/-- What the function's run reaches, with RSP at a stop; or a state in `N`. -/
+def GoalR [Host] (N : MachineState → Prop) (V : Seen) (e : BitVec 64) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (k : Nat)
+    (st : MachineState) : Prop :=
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ LeafPost rt S σ0 m0 st.data) ∨ (Stopped V e m0 k st ∧ rspOf st.data = stopRsp m0) ∨ N st
+
+/-- **What the run reaches, each cause a call with entry and return in `On`, before the end** (`Seen.before`), or one of `F`; or a state that is not in `On`. -/
+def GoalIn [Host] (On : MachineState → Prop) (W : Seen) (A : Label → Int64 → Prop) (F : Seen) (e : BitVec 64) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (k : Nat)
+    (st : MachineState) : Prop :=
+  GoalR (fun st ↦ ¬ On st) ((W.before On A st).sup F) e rt S σ0 m0 k st
 
 /-- The rest of the buffer: RBX bytes from R14, up to the end of the 16 bytes at `40` in the frame. -/
 def Buf (m0 m : MachineData) : Prop :=
   1 ≤ (reg m .rbx).toNat ∧ (reg m .rbx).toNat ≤ 16 ∧
     (reg m .r14).toNat + (reg m .rbx).toNat + 56 = (rspOf m0).toNat
 
+theorem GoalR.goal [Host] {N : MachineState → Prop} {V : Seen} {e : BitVec 64} {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {k : Nat} {st : MachineState} (h : GoalR N V e rt S σ0 m0 k st) : Goal N V e rt S σ0 m0 k st :=
+  h.imp_right (Or.imp_left And.left)
+
 end
 
 public section
 
 section
-variable [Host] {s0 : MachineState} {V : Seen} {rt : Runtime} {R : Retries rt} {S S0 : Nat} {σ0 σ : RtState} {m0 m m1 m2 : MachineData}
+variable [Host] {N : MachineState → Prop} {On : MachineState → Prop} {V : Seen} {rt : Runtime} {R : Retries rt} {S S0 : Nat} {σ0 σ : RtState} {m0 m m1 m2 : MachineData}
   {ret e a : BitVec 64} {ex : Option (BitVec 64)} {k n : Nat}
 
+omit [Host] in
+/-- No return of a call in the body has RSP as at a stop. -/
+theorem ret_ne : rspOf m0 - 112#64 + 8#64 ≠ stopRsp m0 := fun h ↦ by
+  unfold stopRsp at h
+  bv_omega
+
 /-- A call of a stop entry is the function's end. -/
-theorem stopped_of {st : MachineState} {env : Env} {l : Label} {i : Nat} (h : Stop.Ok env k st (.call l i))
+theorem stopped_of {st : MachineState} {env : Env} {l : Label} {i : Nat} (h : Stop.Ok env k st (.call l i)) (hr : rspOf st.data = stopRsp m0)
     (hl : l = panicFmtLabel ∧ i = 182 ∧ Refused V e ∨ l = unwrapFailedLabel ∧ i = 202 ∧ (PathMaskAt m0.dmem → NoDevice V e m0)) :
-    Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0 k) st :=
-  .done _ (.inr <| .inl (hl.imp (fun ⟨h1, h2, hw⟩ ↦ ⟨h1 ▸ h.1, h2 ▸ h.2, hw⟩) fun ⟨h1, h2, hw⟩ ↦
-    ⟨h1 ▸ h.1, h2 ▸ h.2, hw⟩))
+    Eventually (step1 Host.exe) (GoalR N V e rt S σ0 m0 k) st :=
+  .done _ (.inr <| .inl ⟨hl.imp (fun ⟨h1, h2, hw⟩ ↦ ⟨h1 ▸ h.1, h2 ▸ h.2, hw⟩) fun ⟨h1, h2, hw⟩ ↦
+    ⟨h1 ▸ h.1, h2 ▸ h.2, hw⟩, hr⟩)
+
+theorem _root_.ProverAsm.Runtime.Hrk.Stopped.mono {W : Seen} {st : MachineState} (hl : Seen.Le V W) (h : Stopped V e m0 k st) : Stopped W e m0 k st :=
+  h.imp (fun h ↦ ⟨h.1, h.2.1, h.2.2.mono hl⟩) fun h ↦ ⟨h.1, h.2.1, fun hp ↦ (h.2.2 hp).mono hl⟩
+
+/-- **The ends of the walk of one invocation**: `E F` with the calls `F` kept has the return and the two stops with a cause in `F`. -/
+structure Ends (V : Seen) (A : Label → Int64 → Prop) (e : BitVec 64) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (k : Nat) (E : Seen → MachineState → Prop) : Prop extends Keeps V A (stopRsp m0) E where
+  ret : ∀ {F : Seen} {st : MachineState}, st.pc = retOf m0 → rspOf st.data = rspOf m0 + 8#64 → LeafPost rt S σ0 m0 st.data → Eventually (step1 Host.exe) (E F) st
+  stop : ∀ {F : Seen} {st : MachineState}, Stopped F e m0 k st → rspOf st.data = stopRsp m0 → Eventually (step1 Host.exe) (E F) st
+
+/-- **From a state `st` on, with the calls `F` as causes**: the end, or a cut `C` from which the run goes on. -/
+theorem goal_cut {W F : Seen} {A : Label → Int64 → Prop} {E : Seen → MachineState → Prop} (hX : Ends W A e rt S σ0 m0 k E) {C : MachineState → Prop} {st : MachineState}
+    (h : Eventually (step1 Host.exe) (GoalR C F e rt S σ0 m0 k) st) (hc : ∀ st', C st' → Eventually (step1 Host.exe) (E F) st') : Eventually (step1 Host.exe) (E F) st :=
+  h.bind fun st' h ↦ h.elim (fun h ↦ hX.ret h.1 h.2.1 h.2.2) fun h ↦ h.elim (fun h ↦ hX.stop h.1 h.2) (hc st')
+
+/-- **The ends for a set `On` of states**, each cause with its entry and its return in `On`, before the end. -/
+theorem ends_on {W : Seen} {A : Label → Int64 → Prop} : Ends W A e rt S σ0 m0 k (fun F ↦ GoalIn On W A F e rt S σ0 m0 k) where
+  up hl _ h := h.imp_right fun h ↦ h.imp_left fun h ↦ ⟨h.1.mono (Seen.Le.left.sup (hl.trans .right)), h.2⟩
+  call {l F st P} hl hA _ h hc := by
+    refine call_bind (On := On) hl h (fun _ h ↦ .inr (.inr h)) fun r h1 h2 hm ↦ ?_
+    have hr : CallBefore On A l st.data r.data r := ⟨hm, hA, by rw [← h1]; exact .refl _⟩
+    have ho : Seen.Le (W.one l st.data r.data) (W.before On A r) :=
+      ⟨fun _ _ ⟨h, h1, h2, h3⟩ ↦ ⟨h, by rw [h2, h3, ← h1]; exact hr⟩, fun _ _ ⟨h, h1, h2, h3⟩ ↦ ⟨h, by rw [h2, h3, ← h1]; exact hr⟩,
+        fun _ _ ⟨h, h1, h2, h3⟩ ↦ ⟨h, by rw [h2, h3, ← h1]; exact hr⟩, fun _ _ ⟨h, h1, h2, h3⟩ ↦ ⟨h, by rw [h2, h3, ← h1]; exact hr⟩⟩
+    exact (ProverX64V3Clmul.DispKit.eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (hc r h1 h2)).mono fun _ ⟨h, hr⟩ ↦
+      h.imp_right fun h ↦ h.imp_left fun h ↦ ⟨h.1.mono (Seen.Le.left.sup (Seen.Le.right.sup ((ho.trans (before_mono hr)).trans .left))), h.2⟩
+  ret h1 h2 h3 := .done _ (.inl ⟨h1, h2, h3⟩)
+  stop h1 h2 := .done _ (.inr (.inl ⟨h1.mono .right, h2⟩))
 
 omit [Host] in
 /-- The rest of the buffer after a count `c` at most the count asked. -/
@@ -186,7 +236,7 @@ theorem ret_goal (hM : Mid rt S σ0 m0 σ m) {S1 : SState} {st : MachineState}
     (hrsp : S1.reg .rsp = some (.ptr 0 120))
     (hpops : AllOf (fun q ↦ S1.reg q.1 = some (.load 0 q.2 8)) pops)
     (hpc : st.pc = Int64.ofBitVec ((Sym.load 0 112 8).eval (envAt m0 m ret ex))) :
-    Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0 k) st := by
+    Eventually (step1 Host.exe) (GoalR N V e rt S σ0 m0 k) st := by
   have hd : st.data.dmem = m.dmem := hm.dmem_eq_ro hwf hw
   have hpop := popped hm hpops (f := fun r ↦ m0.regs.get64 r) fun q hq ↦ saved_load hM (pops_saves q hq)
   have hpc1 : st.pc = retOf m0 := by

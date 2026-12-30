@@ -134,7 +134,7 @@ theorem err_idx {v N : Nat} (hv : v < 2 ^ 32) (hN : N + 1 = 2 ^ 64) {c : BitVec 
     omega
 
 section
-variable [Host] {s0 : MachineState} {V : Seen} {rt : Runtime} {R : Retries rt} {S S0 : Nat} {σ0 σ σ' : RtState} {m0 m m1 : MachineData}
+variable [Host] {N : MachineState → Prop} {On : MachineState → Prop} {V : Seen} {rt : Runtime} {R : Retries rt} {S S0 : Nat} {σ0 σ σ' : RtState} {m0 m m1 : MachineData}
   {e : BitVec 64} {k : Nat}
 
 /-- The flag through a stretch that writes the low frame. -/
@@ -200,16 +200,16 @@ theorem jump (he : Entry rt S σ0 m0) (hS : 112 ≤ S) (hp : NativeRustcX64.Plac
 
 /-- **What the jump's targets do**: `EINTR`'s goes to a head, `EINVAL`'s clears the flag and goes to a head, or panics
 if it was clear; the others go to `/dev/urandom` or panic. `P` is what holds of the slot's word, in R12. -/
-structure Arm (s0 : MachineState) (V : Seen) (e : BitVec 64) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (k : Nat)
+structure Arm (N : MachineState → Prop) (V : Seen) (e : BitVec 64) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (k : Nat)
     (P : BitVec 64 → Prop) (tg : Nat → Label) : Prop where
   intr : ∀ σ st, st.pc = Kraken.label! (tg 3) → Mid rt S σ0 m0 σ st.data → P (reg st.data .r12) →
     (∀ st', Loop m0 k st' → Mid rt S σ0 m0 σ st'.data → Quiet σ st.data st'.data →
       Run rt σ σ (Low S m0) st.data st'.data → SameR st.data st'.data →
-      Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0 k) st') → Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0 k) st
+      Eventually (step1 Host.exe) (GoalR N V e rt S σ0 m0 k) st') → Eventually (step1 Host.exe) (GoalR N V e rt S σ0 m0 k) st
   inval : ∀ σ st b, st.pc = Kraken.label! (tg 21) → Mid rt S σ0 m0 σ st.data → P (reg st.data .r12) →
     b ≤ 1 → reg st.data .r15 = BitVec.ofNat 64 b → (b = 0 → Refused V e) →
     (∀ st', Loop m0 k st' → Mid rt S σ0 m0 σ st'.data → SameR st.data st'.data → b = 1 → Ins st'.data 0 →
-      Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0 k) st') → Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0 k) st
+      Eventually (step1 Host.exe) (GoalR N V e rt S σ0 m0 k) st') → Eventually (step1 Host.exe) (GoalR N V e rt S σ0 m0 k) st
   other : ∀ i < 38, i ≠ 3 → i ≠ 21 → tg i = ".LLinuxHashmapRandomKeys_26" ∧ (i = 0 ∨ i = 37) ∨
     tg i = ".LLinuxHashmapRandomKeys_24" ∧ i = 10 ∨
       tg i = ".LLinuxHashmapRandomKeys_10" ∧ i ≠ 0 ∧ i ≠ 10 ∧ i ≠ 37
@@ -226,8 +226,8 @@ theorem inval_step (he : Entry rt S σ0 m0) (hS : 112 ≤ S) (hp : NativeRustcX6
     (h15 : reg st.data .r15 = BitVec.ofNat 64 b) (hbad : b = 0 → Refused V e)
     (cont : ∀ st', st'.pc = Host.addrOf (k + h) → Mid rt S σ0 m0 σ st'.data → SameR st.data st'.data →
       (∀ v, Sb.reg .rcx = some v → reg st'.data .rcx = v.eval (envAt m0 st.data (Host.addrOf (k + 0)).toBitVec none)) →
-      b = 1 → Ins st'.data 0 → Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0 k) st') :
-    Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0 k) st := by
+      b = 1 → Ins st'.data 0 → Eventually (step1 Host.exe) (GoalR N V e rt S σ0 m0 k) st') :
+    Eventually (step1 Host.exe) (GoalR N V e rt S σ0 m0 k) st := by
   rcases Nat.le_one_iff_eq_zero_or_eq_one.mp hb1 with rfl | rfl
   · refine mwalk he hS hp hM.toBody none (fun _ h ↦ nomatch h) ha 0 [(0, 0, 64)] rfl
       (by rw [List.all_cons, hma]; rfl) hpc ⟨hM.rsp, hM.rbp, h15, trivial⟩ trivial (fun _ h ↦ nomatch h)
@@ -257,7 +257,7 @@ theorem inval_step (he : Entry rt S σ0 m0) (hS : 112 ≤ S) (hp : NativeRustcX6
 
 /-- The targets of the first jump. -/
 theorem arm_lib (he : Entry rt S σ0 m0) (hS : 112 ≤ S) (hp : NativeRustcX64.Placed code k) :
-    Arm s0 V e rt S σ0 m0 k (Found m0) hrkJump where
+    Arm N V e rt S σ0 m0 k (Found m0) hrkJump where
   intr σ st hpc hM hg cont := by
     have hpc' : st.pc = Host.addrOf (k + 48) := hpc.trans (hp.label (j := 48) rfl)
     refine mwalk he hS hp hM.toBody none (fun _ h ↦ nomatch h) w48 0 [(0, 0, 64)] rfl rfl hpc' (body_ok hM.toBody)
@@ -284,7 +284,7 @@ theorem arm_lib (he : Entry rt S σ0 m0) (hS : 112 ≤ S) (hp : NativeRustcX64.P
 
 /-- The targets of the second jump. -/
 theorem arm_sys (he : Entry rt S σ0 m0) (hS : 112 ≤ S) (hp : NativeRustcX64.Placed code k) :
-    Arm s0 V e rt S σ0 m0 k (Weak m0) hrkJumpSys where
+    Arm N V e rt S σ0 m0 k (Weak m0) hrkJumpSys where
   intr σ st hpc hM hg cont :=
     cont st (.inr (.inr ⟨hpc.trans (hp.label (j := 54) rfl), hg⟩)) hM (fun _ _ ↦ rfl)
       (Run.of_writes hM.run.rtAt (fun _ h ↦ h) (fun _ _ ↦ rfl) (fun _ h ↦ hM.wr_own he (low_wr he h))
@@ -330,9 +330,9 @@ theorem after_call (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRu
       (S1.reg .r15 = some (.reg .r15) ∧ S1.reg .r13 = some (.reg .r13)) ∧ S1.reg .rbx = some (.reg .rbx) ∧
       S1.reg .r12 = some (.reg .r12) ∧ S1.reg .r14 = some (.reg .r14))
     (ht : (la t, 152) ∈ rds) (hb : ∀ m ret, (envAt m0 m ret none).base r = la t) (hjmp : JumpAt m0.dmem t tg)
-    (harm : Arm s0 V e rt S σ0 m0 k P tg)
+    (harm : Arm N V e rt S σ0 m0 k P tg)
     (hrest : ∀ σ st, st.pc = Host.addrOf (k + 112) → Mid rt S σ0 m0 σ st.data → Buf m0 st.data →
-      (WordAt m0.dmem (la hrkAvail) 1 0 ∨ FellBack V e) → Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0 k) st)
+      (WordAt m0.dmem (la hrkAvail) 1 0 ∨ FellBack V e) → Eventually (step1 Host.exe) (GoalR N V e rt S σ0 m0 k) st)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + i)) (hM : Mid rt S σ0 m0 σ st.data) (hB : Buf m0 st.data)
     (hg : P (reg st.data .r12)) {b : Nat} (hins : Ins st.data b)
     (h15 : reg st.data .r15 = BitVec.ofNat 64 b)
@@ -341,8 +341,8 @@ theorem after_call (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRu
     (hcnt : CountOk (reg st.data .rbx).toNat st.data)
     (H : ∀ st', Next rt S σ0 m0 k ((reg st.data .rbx).toNat + b)
       (fun σ' m' ↦ σ' = σ ∧ (FailedIntr e st.data ∨ reg st.data .rax = 0) ∧ Quiet σ st.data m') σ st' →
-        Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0 k) st') :
-    Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0 k) st := by
+        Eventually (step1 Host.exe) (GoalR N V e rt S σ0 m0 k) st') :
+    Eventually (step1 Host.exe) (GoalR N V e rt S σ0 m0 k) st := by
   have hS' : 112 ≤ S := Nat.le_trans (Nat.le_add_right 112 S0) hS
   have hle : reg st.data .rax ≠ -1#64 → (reg st.data .rax).toNat ≤ (reg st.data .rbx).toNat := hcnt.resolve_left
   refine mwalk he hS' hp hM.toBody none (fun _ h ↦ nomatch h) hwc c [(0, 0, 64)] (by simp [rets, callLeaves]) rfl hpc
@@ -485,16 +485,16 @@ def Again (R : Retries rt) (σ : RtState) (m : MachineData) (σ' : RtState) (m' 
   ∀ n, R.Left σ m.dmem n → ∃ n' < n, R.Left σ' m'.dmem n'
 
 /-- **The C library's `getrandom`**, from its head after the test of its address. -/
-theorem at20 (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRustcX64.Placed code k) (hL : LibcIn s0 R S0 e V)
-    (hrest : ∀ σ st, st.pc = Host.addrOf (k + 112) → Mid rt S σ0 m0 σ st.data → Buf m0 st.data →
-      (WordAt m0.dmem (la hrkAvail) 1 0 ∨ FellBack V e) → Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0 k) st)
+theorem at20 (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRustcX64.Placed code k) {W F : Seen} {A : Label → Int64 → Prop} {E : Seen → MachineState → Prop} (hX : Ends W A e rt S σ0 m0 k E)
+    (hA1 : A "getrandom" (Host.addrOf (k + 33))) (hW : HrkLibc R S0 e W)
+    (hrest : ∀ F', Seen.Le F F' → ∀ σ st, st.pc = Host.addrOf (k + 112) → Mid rt S σ0 m0 σ st.data → Buf m0 st.data →
+      (WordAt m0.dmem (la hrkAvail) 1 0 ∨ FellBack F' e) → Eventually (step1 Host.exe) (E F') st)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 20)) (hM : Mid rt S σ0 m0 σ st.data) (hB : Buf m0 st.data)
     (hg : Found m0 (reg st.data .rcx)) {b : Nat} (hins : Ins st.data b)
     (H : ∀ σ' st', Next rt S σ0 m0 k ((reg st.data .rbx).toNat + b) (Again R σ st.data) σ' st' →
-      Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0 k) st') :
-    Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0 k) st := by
+      Eventually (step1 Host.exe) (E F) st') :
+    Eventually (step1 Host.exe) (E F) st := by
   have hS' : 112 ≤ S := Nat.le_trans (Nat.le_add_right 112 S0) hS
-  obtain ⟨W, hW, hV⟩ := hL
   -- The call and what follows it.
   have key : ∀ st1 : MachineState, Called rt S σ0 m0 σ st.data st1.data →
       st1.pc = Int64.ofBitVec (reg st.data .rcx) → retOf st1.data = Host.addrOf (k + 33) →
@@ -502,7 +502,7 @@ theorem at20 (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRustcX64
       reg st1.data .rsi = reg st.data .rbx → reg st1.data .rdi = reg st.data .r14 →
       reg st1.data .r12 = reg st.data .rcx → reg st1.data .r15 = BitVec.ofNat 64 b →
       ((reg st1.data .r13).setWidth 8 = 0#8 ↔ b = 1) → reg st1.data .rdx = BitVec.ofNat 64 (3 * b + 1) →
-      Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0 k) st1 := by
+      Eventually (step1 Host.exe) (E F) st1 := by
     intro st1 hc hpc1 hret hbx h14 hsi hdi h12 h15 h13 hfl
     obtain ⟨hcb, hG⟩ := hc.buffer he hS hM.toBody hB
     -- The slot still holds the function.
@@ -513,13 +513,13 @@ theorem at20 (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRustcX64
       rw [h0] at hw
       exact hw
     have hlab : st1.pc = Kraken.label! "getrandom" := hpc1.trans (by rw [hg.2.2]; exact Int64.ofBitVec_toBitVec _)
-    refine call_bind hlab (Spec.apply (hW.getrandom σ) hlab
+    refine hX.call hlab (by rw [hret]; exact hA1) (by rw [show rspOf st1.data = _ from hc.rsp]; exact ret_ne) (Spec.apply (hW.getrandom σ) hlab
       ⟨⟨hslot, fun h0 ↦ hg.1 (hg.2.2.trans h0)⟩, hc.pre he hS hM.toBody, by rw [hsi]; exact ⟨hB.1, hB.2.1⟩, by rw [hfl]; exact flags_ok hins.1,
         by rw [hdi, hsi]; exact hcb⟩)
-      (fun _ h ↦ .inr (.inr h)) fun st2 hpc2 ⟨hrsp2, hio, hcnt, hdid⟩ hmade ↦ ?_
-    have hdid : V.getrandom st1.data st2.data := by
-      rw [hV]
-      exact ⟨hdid, hmade⟩
+      fun st2 hpc2 ⟨hrsp2, hio, hcnt, hdid⟩ ↦ ?_
+    have hdid : (F.sup (W.one "getrandom" st1.data st2.data)).getrandom st1.data st2.data := .inr ⟨hdid, rfl, rfl, rfl⟩
+    have hle : Seen.Le F (F.sup (W.one "getrandom" st1.data st2.data)) := .left
+    generalize F.sup (W.one "getrandom" st1.data st2.data) = F' at hdid hle ⊢
     rw [hdi, hsi] at hio
     rw [hsi] at hcnt
     obtain ⟨σ', hM2, hsv, hrun, hag⟩ := io_back he hS hM hc hG hio hrsp2
@@ -527,12 +527,15 @@ theorem at20 (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRustcX64
     have hB2 := hB.congr hbx2 ((hsv .r14 rfl).trans h14)
     have h122 : reg st2.data .r12 = reg st.data .rcx := (hsv .r12 rfl).trans h12
     rw [← hbx2] at hcnt
+    refine goal_cut hX (C := fun st' ↦ (∃ σ, st'.pc = Host.addrOf (k + 112) ∧ Mid rt S σ0 m0 σ st'.data ∧ Buf m0 st'.data ∧ (WordAt m0.dmem (la hrkAvail) 1 0 ∨ FellBack F' e)) ∨
+      ∃ σ', Next rt S σ0 m0 k ((reg st.data .rbx).toNat + b) (Again R σ st.data) σ' st') ?_ fun st' hC ↦ hC.elim
+        (fun ⟨σ, h1, h2, h3, h4⟩ ↦ hrest F' hle σ st' h1 h2 h3 h4) fun ⟨σ', h⟩ ↦ (H σ' st' h).mono (hX.up hle)
     refine after_call he hS hp hW.errno (P := Found m0) (fun _ h _ ↦ h) c33 e36 w40
       ⟨rfl, rfl, rfl, ⟨rfl, rfl⟩, rfl, rfl, rfl⟩ (by simp [rds])
-      (fun _ _ ↦ rfl) he.img.2.2.2.1 (arm_lib he hS' hp) hrest (hpc2.trans hret) hM2 hB2
+      (fun _ _ ↦ rfl) he.img.2.2.2.1 (arm_lib he hS' hp) (fun σ st h1 h2 h3 h4 ↦ .done _ (.inr (.inr (.inl ⟨σ, h1, h2, h3, h4⟩)))) (hpc2.trans hret) hM2 hB2
       (by rw [h122]; exact hg) (hins.low he hM.toBody hrun) ((hsv .r15 rfl).trans h15)
       (by rw [show reg st2.data .r13 = _ from hsv .r13 rfl]; exact h13) (fun hax ↦ ⟨_, _, .inl ⟨hdid, hfl⟩, hax, rfl⟩) hcnt
-      fun st3 ⟨h1, h2, h3, b', h4, h5⟩ ↦ H σ' st3 ⟨h1, h2, h3, b', h4, ?_⟩
+      fun st3 ⟨h1, h2, h3, b', h4, h5⟩ ↦ .done _ (.inr (.inr (.inr ⟨σ', h1, h2, h3, b', h4, ?_⟩)))
     rw [hbx2] at h5
     refine h5.imp id fun ⟨h6, _, h7, h8⟩ ↦ ⟨h6, fun n hn ↦ ?_⟩
     obtain ⟨n', hn', hl⟩ := hag h7 n hn
@@ -554,32 +557,32 @@ theorem at20 (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRustcX64
       (by rw [show reg st1.data .r13 = _ from h.1.regs .r13 _ rfl, merge8]; decide) (h.1.regs .rdx _ rfl)
 
 /-- **The system call**, from its loop's head. -/
-theorem at54 (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRustcX64.Placed code k) (hL : LibcIn s0 R S0 e V)
-    (hrest : ∀ σ st, st.pc = Host.addrOf (k + 112) → Mid rt S σ0 m0 σ st.data → Buf m0 st.data →
-      (WordAt m0.dmem (la hrkAvail) 1 0 ∨ FellBack V e) → Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0 k) st)
+theorem at54 (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRustcX64.Placed code k) {W F : Seen} {A : Label → Int64 → Prop} {E : Seen → MachineState → Prop} (hX : Ends W A e rt S σ0 m0 k E)
+    (hA2 : A "syscall" (Host.addrOf (k + 68))) (hW : HrkLibc R S0 e W)
+    (hrest : ∀ F', Seen.Le F F' → ∀ σ st, st.pc = Host.addrOf (k + 112) → Mid rt S σ0 m0 σ st.data → Buf m0 st.data →
+      (WordAt m0.dmem (la hrkAvail) 1 0 ∨ FellBack F' e) → Eventually (step1 Host.exe) (E F') st)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 54)) (hM : Mid rt S σ0 m0 σ st.data) (hB : Buf m0 st.data)
     (hg : Weak m0 (reg st.data .r12)) {b : Nat} (hins : Ins st.data b)
     (H : ∀ σ' st', Next rt S σ0 m0 k ((reg st.data .rbx).toNat + b) (Again R σ st.data) σ' st' →
-      Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0 k) st') :
-    Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0 k) st := by
+      Eventually (step1 Host.exe) (E F) st') :
+    Eventually (step1 Host.exe) (E F) st := by
   have hS' : 112 ≤ S := Nat.le_trans (Nat.le_add_right 112 S0) hS
-  obtain ⟨W, hW, hV⟩ := hL
   have key : ∀ st1 : MachineState, Called rt S σ0 m0 σ st.data st1.data →
       st1.pc = Kraken.label! "syscall" → retOf st1.data = Host.addrOf (k + 68) →
       reg st1.data .rbx = reg st.data .rbx → reg st1.data .r14 = reg st.data .r14 →
       reg st1.data .rdx = reg st.data .rbx → reg st1.data .rsi = reg st.data .r14 →
       reg st1.data .rdi = 318#64 → reg st1.data .r12 = reg st.data .r12 → reg st1.data .r15 = BitVec.ofNat 64 b →
       ((reg st1.data .r13).setWidth 8 = 0#8 ↔ b = 1) → reg st1.data .rcx = BitVec.ofNat 64 (3 * b + 1) →
-      Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0 k) st1 := by
+      Eventually (step1 Host.exe) (E F) st1 := by
     intro st1 hc hpc1 hret hbx h14 hdx hsi hdi h12 h15 h13 hfl
     obtain ⟨hcb, hG⟩ := hc.buffer he hS hM.toBody hB
-    refine call_bind hpc1 (Spec.apply (hW.syscall σ) hpc1
+    refine hX.call hpc1 (by rw [hret]; exact hA2) (by rw [show rspOf st1.data = _ from hc.rsp]; exact ret_ne) (Spec.apply (hW.syscall σ) hpc1
       ⟨hc.pre he hS hM.toBody, by rw [hdi]; rfl, by rw [hdx]; exact ⟨hB.1, hB.2.1⟩,
         by rw [hfl]; exact flags_ok hins.1, by rw [hsi, hdx]; exact hcb⟩)
-      (fun _ h ↦ .inr (.inr h)) fun st2 hpc2 ⟨hrsp2, hio, hcnt, hdid⟩ hmade ↦ ?_
-    have hdid : V.syscall st1.data st2.data := by
-      rw [hV]
-      exact ⟨hdid, hmade⟩
+      fun st2 hpc2 ⟨hrsp2, hio, hcnt, hdid⟩ ↦ ?_
+    have hdid : (F.sup (W.one "syscall" st1.data st2.data)).syscall st1.data st2.data := .inr ⟨hdid, rfl, rfl, rfl⟩
+    have hle : Seen.Le F (F.sup (W.one "syscall" st1.data st2.data)) := .left
+    generalize F.sup (W.one "syscall" st1.data st2.data) = F' at hdid hle ⊢
     rw [hsi, hdx] at hio
     rw [hdx] at hcnt
     obtain ⟨σ', hM2, hsv, hrun, hag⟩ := io_back he hS hM hc hG hio hrsp2
@@ -587,12 +590,15 @@ theorem at54 (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRustcX64
     have hB2 := hB.congr hbx2 ((hsv .r14 rfl).trans h14)
     have h122 : reg st2.data .r12 = reg st.data .r12 := (hsv .r12 rfl).trans h12
     rw [← hbx2] at hcnt
+    refine goal_cut hX (C := fun st' ↦ (∃ σ, st'.pc = Host.addrOf (k + 112) ∧ Mid rt S σ0 m0 σ st'.data ∧ Buf m0 st'.data ∧ (WordAt m0.dmem (la hrkAvail) 1 0 ∨ FellBack F' e)) ∨
+      ∃ σ', Next rt S σ0 m0 k ((reg st.data .rbx).toNat + b) (Again R σ st.data) σ' st') ?_ fun st' hC ↦ hC.elim
+        (fun ⟨σ, h1, h2, h3, h4⟩ ↦ hrest F' hle σ st' h1 h2 h3 h4) fun ⟨σ', h⟩ ↦ (H σ' st' h).mono (hX.up hle)
     refine after_call he hS hp hW.errno (P := Weak m0) (fun _ h ↦ h) c68 e71 w75
       ⟨rfl, rfl, rfl, ⟨rfl, rfl⟩, rfl, rfl, rfl⟩ (by simp [rds])
-      (fun _ _ ↦ rfl) he.img.2.2.2.2.1 (arm_sys he hS' hp) hrest (hpc2.trans hret) hM2 hB2
+      (fun _ _ ↦ rfl) he.img.2.2.2.2.1 (arm_sys he hS' hp) (fun σ st h1 h2 h3 h4 ↦ .done _ (.inr (.inr (.inl ⟨σ, h1, h2, h3, h4⟩)))) (hpc2.trans hret) hM2 hB2
       (by rw [h122]; exact hg) (hins.low he hM.toBody hrun) ((hsv .r15 rfl).trans h15)
       (by rw [show reg st2.data .r13 = _ from hsv .r13 rfl]; exact h13) (fun hax ↦ ⟨_, _, .inr ⟨hdid, hfl⟩, hax, rfl⟩) hcnt
-      fun st3 ⟨h1, h2, h3, b', h4, h5⟩ ↦ H σ' st3 ⟨h1, h2, h3, b', h4, ?_⟩
+      fun st3 ⟨h1, h2, h3, b', h4, h5⟩ ↦ .done _ (.inr (.inr (.inr ⟨σ', h1, h2, h3, b', h4, ?_⟩)))
     rw [hbx2] at h5
     refine h5.imp id fun ⟨h6, _, h7, h8⟩ ↦ ⟨h6, fun n hn ↦ ?_⟩
     obtain ⟨n', hn', hl⟩ := hag h7 n hn
@@ -616,14 +622,15 @@ theorem at54 (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRustcX64
       (by rw [show reg st1.data .r13 = _ from h.1.regs .r13 _ rfl, merge8]; decide) (h.1.regs .rcx _ rfl)
 
 /-- **One turn**, from a head. -/
-theorem at_head (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRustcX64.Placed code k) (hL : LibcIn s0 R S0 e V)
-    (hrest : ∀ σ st, st.pc = Host.addrOf (k + 112) → Mid rt S σ0 m0 σ st.data → Buf m0 st.data →
-      (WordAt m0.dmem (la hrkAvail) 1 0 ∨ FellBack V e) → Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0 k) st)
+theorem at_head (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRustcX64.Placed code k) {W F : Seen} {A : Label → Int64 → Prop} {E : Seen → MachineState → Prop} (hX : Ends W A e rt S σ0 m0 k E)
+    (hA1 : A "getrandom" (Host.addrOf (k + 33))) (hA2 : A "syscall" (Host.addrOf (k + 68))) (hW : HrkLibc R S0 e W)
+    (hrest : ∀ F', Seen.Le F F' → ∀ σ st, st.pc = Host.addrOf (k + 112) → Mid rt S σ0 m0 σ st.data → Buf m0 st.data →
+      (WordAt m0.dmem (la hrkAvail) 1 0 ∨ FellBack F' e) → Eventually (step1 Host.exe) (E F') st)
     {st : MachineState} (hl : Loop m0 k st) (hM : Mid rt S σ0 m0 σ st.data) (hB : Buf m0 st.data) {b : Nat}
     (hins : Ins st.data b)
     (H : ∀ σ' st', Next rt S σ0 m0 k ((reg st.data .rbx).toNat + b) (Again R σ st.data) σ' st' →
-      Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0 k) st') :
-    Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0 k) st := by
+      Eventually (step1 Host.exe) (E F) st') :
+    Eventually (step1 Host.exe) (E F) st := by
   have hS' : 112 ≤ S := Nat.le_trans (Nat.le_add_right 112 S0) hS
   rcases hl with ⟨hpc, hg⟩ | ⟨hpc, hg⟩ | ⟨hpc, hg⟩
   · refine mwalk he hS' hp hM.toBody none (fun _ h ↦ nomatch h) w17 0 [(0, 0, 64)] rfl rfl hpc (body_ok hM.toBody)
@@ -631,7 +638,7 @@ theorem at_head (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRustc
     have hrun := (run_low he hS' hM.toBody hk hs).1
     have H' : ∀ {m1 : MachineData}, Quiet σ st.data m1 → reg m1 .rbx = reg st.data .rbx → ∀ σ' st',
         Next rt S σ0 m0 k ((reg m1 .rbx).toNat + b) (Again R σ m1) σ' st' →
-          Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0 k) st' := fun hq hbx σ' st' ⟨h1, h2, h3, b', h4, h5⟩ ↦
+          Eventually (step1 Host.exe) (E F) st' := fun hq hbx σ' st' ⟨h1, h2, h3, b', h4, h5⟩ ↦
       H σ' st' ⟨h1, h2, h3, b', h4, by
         rw [hbx] at h5
         exact h5.imp id fun ⟨h6, h7⟩ ↦ ⟨h6, fun n hn ↦ h7 n (hq.left hn)⟩⟩
@@ -640,32 +647,33 @@ theorem at_head (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRustc
     · obtain ⟨hM1, hq1⟩ := leaf_mid he hS' hM h.1 hk hs rfl rfl
       have hbx : reg st1.data .rbx = reg st.data .rbx := h.1.regs .rbx _ rfl
       have h12 : reg st1.data .r12 = reg st.data .rcx := h.1.regs .r12 _ rfl
-      exact at54 he hS hp hL hrest h.2.2 hM1 (hB.congr hbx (h.1.regs .r14 _ rfl)) (by rw [h12]; exact hg)
+      exact at54 he hS hp hX hA2 hW hrest h.2.2 hM1 (hB.congr hbx (h.1.regs .r14 _ rfl)) (by rw [h12]; exact hg)
         (hins.low he hM.toBody hrun) (H' hq1 hbx)
     · obtain ⟨hM1, hq1⟩ := leaf_mid he hS' hM h.1 hk hs rfl rfl
       have hbx : reg st1.data .rbx = reg st.data .rbx := h.1.regs .rbx _ rfl
       have hcx : reg st1.data .rcx = reg st.data .rcx := h.1.regs .rcx _ rfl
       have h0 : reg st.data .rcx ≠ 0#64 := fun h0 ↦
         of_decide_eq_false (eq64.symm.trans h.2.1.1) (and64.trans h0)
-      exact at20 he hS hp hL hrest h.2.2 hM1 (hB.congr hbx (h.1.regs .r14 _ rfl)) (by rw [hcx]; exact hg h0)
+      exact at20 he hS hp hX hA1 hW hrest h.2.2 hM1 (hB.congr hbx (h.1.regs .r14 _ rfl)) (by rw [hcx]; exact hg h0)
         (hins.low he hM.toBody hrun) (H' hq1 hbx)
-  · exact at20 he hS hp hL hrest hpc hM hB hg hins H
-  · exact at54 he hS hp hL hrest hpc hM hB hg hins H
+  · exact at20 he hS hp hX hA1 hW hrest hpc hM hB hg hins H
+  · exact at54 he hS hp hX hA2 hW hrest hpc hM hB hg hins H
 
 /-- **The `getrandom` loops**, `a` bounding the bytes left plus the flag and `n` the retried results. -/
-theorem rand_loop (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRustcX64.Placed code k) (hL : LibcIn s0 R S0 e V)
-    (hrest : ∀ σ st, st.pc = Host.addrOf (k + 112) → Mid rt S σ0 m0 σ st.data → Buf m0 st.data →
-      (WordAt m0.dmem (la hrkAvail) 1 0 ∨ FellBack V e) → Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0 k) st) (a : Nat) :
+theorem rand_loop (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRustcX64.Placed code k) {W F : Seen} {A : Label → Int64 → Prop} {E : Seen → MachineState → Prop} (hX : Ends W A e rt S σ0 m0 k E)
+    (hA1 : A "getrandom" (Host.addrOf (k + 33))) (hA2 : A "syscall" (Host.addrOf (k + 68))) (hW : HrkLibc R S0 e W)
+    (hrest : ∀ F', Seen.Le F F' → ∀ σ st, st.pc = Host.addrOf (k + 112) → Mid rt S σ0 m0 σ st.data → Buf m0 st.data →
+      (WordAt m0.dmem (la hrkAvail) 1 0 ∨ FellBack F' e) → Eventually (step1 Host.exe) (E F') st) (a : Nat) :
     ∀ (n : Nat) (σ : RtState) (st : MachineState) (b : Nat), (reg st.data .rbx).toNat + b = a →
       R.Left σ st.data.dmem n → Loop m0 k st → Mid rt S σ0 m0 σ st.data → Buf m0 st.data → Ins st.data b →
-      Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0 k) st := by
+      Eventually (step1 Host.exe) (E F) st := by
   induction a using Nat.strongRecOn with
   | ind a iha =>
   intro n
   induction n using Nat.strongRecOn with
   | ind n ihn =>
   intro σ st b ha hn hl hM hB hins
-  refine at_head he hS hp hL hrest hl hM hB hins fun σ' st' ⟨h1, h2, h3, b', h4, h5⟩ ↦ ?_
+  refine at_head he hS hp hX hA1 hA2 hW hrest hl hM hB hins fun σ' st' ⟨h1, h2, h3, b', h4, h5⟩ ↦ ?_
   rw [ha] at h5
   rcases h5 with h5 | ⟨h5, h6⟩
   · obtain ⟨n', hn'⟩ := R.total σ' st'.data.dmem h2.run.inv

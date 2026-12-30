@@ -3,7 +3,7 @@ module
 public import ProverAsm.Runtime.X64.Hrk.Init
 public import ProverAsm.Runtime.X64.Hrk.Rand
 public import ProverAsm.Runtime.X64.Hrk.Read
-public import ProverAsm.Runtime.X64.OnceCall
+public import ProverAsm.Runtime.X64.OnceRuns
 public import ProverAsm.Heavy
 import all ProverAsm.Runtime.X64.Hrk.Walks
 
@@ -31,7 +31,7 @@ open ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys (code jumpTargets)
 
 public section
 
-variable [Host] {s0 : MachineState} {V : Seen} {rt : Runtime} {R : Retries rt} {S S0 : Nat} {σ0 σ : RtState} {m0 m : MachineData} {e : BitVec 64}
+variable [Host] {N : MachineState → Prop} {On : MachineState → Prop} {V : Seen} {rt : Runtime} {R : Retries rt} {S S0 : Nat} {σ0 σ : RtState} {m0 m : MachineData} {e : BitVec 64}
   {k kn kd ko ki : Nat}
 
 /-- The word of a static, as a walk's state names it. -/
@@ -129,17 +129,17 @@ theorem init_back (he : Entry rt S σ0 m0) (hS : 832 + S0 ≤ S) (hM : Mid rt S 
 theorem urandom (he : Entry rt S σ0 m0) (hS : 832 + S0 ≤ S) (hp : NativeRustcX64.Placed code k)
     (hpn : NativeRustcX64.Placed ProverX64V3Clmul.Isa.ErrorError.code kn) (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd)
     (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
-    (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hL : LibcIn s0 R S0 e V)
-    (hO : OnceCallStateSpec rt (544 + S0)) (σ : RtState) (st : MachineState) (hpc : st.pc = Host.addrOf (k + 112))
+    (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) {W F : Seen} {A : Label → Int64 → Prop} (hA : Sites A k ko)
+    (hW : HrkLibc R S0 e W) (hO : OnceCallContSpec rt (544 + S0)) {E : Seen → MachineState → Prop} (hX : Ends W A e rt S σ0 m0 k E) (σ : RtState) (st : MachineState) (hpc : st.pc = Host.addrOf (k + 112))
     (hM : Mid rt S σ0 m0 σ st.data) (hB : Buf m0 st.data)
-    (hw : WordAt m0.dmem (la hrkAvail) 1 0 ∨ FellBack V e) :
-    Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0 k) st := by
+    (hw : WordAt m0.dmem (la hrkAvail) 1 0 ∨ FellBack F e) :
+    Eventually (step1 Host.exe) (E F) st := by
   have hS1 : 112 ≤ S := by omega
   -- The read, from the loop's head.
   have rd : ∀ (σ : RtState) (st : MachineState), st.pc = Host.addrOf (k + 137) → Mid rt S σ0 m0 σ st.data →
-      Buf m0 st.data → Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0 k) st := fun σ st hpc hM hB ↦ by
+      Buf m0 st.data → Eventually (step1 Host.exe) (E F) st := fun σ st hpc hM hB ↦ by
     obtain ⟨n, hn⟩ := R.total σ st.data.dmem hM.run.inv
-    exact read_loop he (by omega) hp hpi hL hw _ n σ st (Nat.le_refl _) hn hpc hM hB
+    exact read_loop he (by omega) hp hpi hX hA.read hW hw _ n σ st (Nat.le_refl _) hn hpc hM hB
   rcases hM.stat.2.2 with h3 | h0
   · refine mwalk he hS1 hp hM.toBody none (fun _ h ↦ nomatch h) w112b 117 [(0, 0, 64)] rfl rfl hpc (body_ok hM.toBody)
       trivial (known_word rfl (by decide) h3) fun lf hlf st1 h hk hs ↦ ?_
@@ -154,22 +154,20 @@ theorem urandom (he : Entry rt S σ0 m0) (hS : 832 + S0 ≤ S) (hp : NativeRustc
       stat_word he hM.run hc.run Init.dev_mem (by simp) (fun i hi hx ↦
         (he.stat_ok ⟨_, Init.dev_mem, inRange_at (he.st _ Init.dev_mem).2.1 (by simp only; omega)⟩).2.2
           (he.scr (low_scratch he.rt.1.1 hx))) h3
-    refine (Init.init_ok (by omega) hpn hpd hpo hpi hL hO (h.2.2.1.trans (hpn.label (j := 0) rfl)) hb hd1).bind
-      fun st2 h2 ↦ ?_
-    rcases h2 with ⟨hpc2, hrsp2, hpost⟩ | h2
-    swap
-    · exact .done _ (.inr <| .inr h2)
+    refine Init.init_ok (by omega) hpn hpd hpo hpi hA.open64 hW hO hX.toKeeps (h.2.2.1.trans (hpn.label (j := 0) rfl)) hb hd1 (by rw [show rspOf st1.data = _ from hc.rsp]; exact Nat.le_refl _)
+      fun F' hle st2 ⟨hpc2, hrsp2, hpost⟩ ↦ ?_
     obtain ⟨σ', hB2, hr2, hM2, hF2⟩ := init_back he hS hM hc hpost hrsp2
     have hBf2 := (hr1.trans hr2).buf hB
+    refine goal_cut hX (C := fun st' ↦ st'.pc = Host.addrOf (k + 137) ∧ ∃ σ', Mid rt S σ0 m0 σ' st'.data ∧ Buf m0 st'.data) ?_ fun st' ⟨h1, σ', h2, h3⟩ ↦ (rd σ' st' h1 h2 h3).mono (hX.up hle)
     refine mwalk he hS1 hp hB2 none (fun _ h ↦ nomatch h) w117 0 [(0, 0, 64)] rfl rfl (hpc2.trans h.2.2.2)
       (body_ok hB2) trivial (fun _ h ↦ nomatch h) fun lf hlf st3 h3 hk3 hs3 ↦ ?_
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
     rcases hlf with rfl | rfl
     · have hax : reg st2.data .rax = 0#64 := and64.symm.trans (of_decide_eq_true (eq64.symm.trans h3.2.1.1))
-      exact rd σ' st3 h3.2.2 (leaf_mid he hS1 (hM2 hax) h3.1 hk3 hs3 rfl rfl).1
-        (hBf2.congr (h3.1.regs .rbx _ rfl) (h3.1.regs .r14 _ rfl))
+      exact .done _ (.inr (.inr ⟨h3.2.2, σ', (leaf_mid he hS1 (hM2 hax) h3.1 hk3 hs3 rfl rfl).1,
+        hBf2.congr (h3.1.regs .rbx _ rfl) (h3.1.regs .r14 _ rfl)⟩))
     · exact fail_end he hS1 hp (leaf_body he hS1 hB2 h3.1 hk3 hs3 rfl rfl)
-        (fun hpm ↦ ⟨hw, .inl (hF2 (fun h0 ↦ of_decide_eq_false (eq64.symm.trans h3.2.1.1) (and64.trans h0)) hpm)⟩) h3.2.2
+        (fun hpm ↦ ⟨hw.imp_right (.mono hle), .inl (hF2 (fun h0 ↦ of_decide_eq_false (eq64.symm.trans h3.2.1.1) (and64.trans h0)) hpm)⟩) h3.2.2
   · refine mwalk he hS1 hp hM.toBody none (fun _ h ↦ nomatch h) w112a 0 [(0, 0, 64)] rfl rfl hpc (body_ok hM.toBody)
       trivial (known_word rfl (by decide) h0) fun lf hlf st1 h hk hs ↦ ?_
     rw [List.mem_singleton] at hlf
@@ -238,14 +236,14 @@ theorem entry_mid (he : Entry rt S σ0 m0) (hS : 112 ≤ S) {m1 : MachineData} {
 theorem main_ok (hS : 832 + S0 ≤ S) (hp : NativeRustcX64.Placed code k)
     (hpn : NativeRustcX64.Placed ProverX64V3Clmul.Isa.ErrorError.code kn) (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd)
     (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
-    (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hL : LibcIn s0 R S0 e V)
-    (hO : OnceCallStateSpec rt (544 + S0)) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 0))
-    (he : Entry rt S σ0 st.data) : Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 st.data k) st := by
+    (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) {W F : Seen} {A : Label → Int64 → Prop} (hA : Sites A k ko)
+    (hW : HrkLibc R S0 e W) (hO : OnceCallContSpec rt (544 + S0)) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 0))
+    (he : Entry rt S σ0 st.data) {E : Seen → MachineState → Prop} (hX : Ends W A e rt S σ0 st.data k E) : Eventually (step1 Host.exe) (E F) st := by
   have hS1 : 112 ≤ S := by omega
   have h1 := he.rt.1.1
   have hf := fr_toNat he.rt hS1
   have hr0 : Run rt σ0 σ0 (Wr S st.data) st.data st.data := Run.refl he.rt
-  have hrest := urandom he hS hp hpn hpd hpo hpi hL hO
+  have hrest := fun F' (_ : Seen.Le F F') ↦ urandom (F := F') he hS hp hpn hpd hpo hpi hA hW hO hX
   have hwf := run_wf (ex := none) (ret := (Host.addrOf (k + 0)).toBitVec) he hS1 hr0 fun _ h ↦ nomatch h
   have hal : ((Sym.bin .and .W64 (.ptr 0 40) (.lit 15)).eval
       (envAt st.data st.data (Host.addrOf (k + 0)).toBitVec none)).toNat < 1 := by
@@ -266,7 +264,7 @@ theorem main_ok (hS : 832 + S0 ≤ S) (hp : NativeRustcX64.Placed code k)
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl
   · obtain ⟨hM, hB⟩ := entry_mid he hS1 h.1 hk hs rfl rfl rfl rfl (by decide +kernel)
-    refine hrest σ0 st1 h.2.2 hM hB (.inl ?_)
+    refine hrest F .refl σ0 st1 h.2.2 hM hB (.inl ?_)
     -- `GETRANDOM_AVAILABLE` is `0`.
     obtain ⟨a, ha, hav⟩ := he.stat.1
     rcases Nat.le_one_iff_eq_zero_or_eq_one.mp ha with rfl | rfl
@@ -285,7 +283,7 @@ theorem main_ok (hS : 832 + S0 ≤ S) (hp : NativeRustcX64.Placed code k)
     have hg : Weak st.data (reg st1.data .rcx) := fun h0 ↦ Or.elim he.weak
       (fun hs ↦ ⟨h0, hs, hcx.trans (load_reg (a := gotAddr "getrandom") (BitVec.add_zero _) hs)⟩)
       fun hs ↦ absurd (hcx.trans (load_eval (a := gotAddr "getrandom") (BitVec.add_zero _) hs)) h0
-    exact rand_loop he (by omega) hp hL hrest _ n σ0 st1 b rfl hn (.inl ⟨h.2.2, hg⟩) hM hB ⟨hb, hw⟩
+    exact rand_loop he (by omega) hp hX hA.getrandom hA.syscall hW hrest _ n σ0 st1 b rfl hn (.inl ⟨h.2.2, hg⟩) hM hB ⟨hb, hw⟩
 
 end
 
@@ -293,18 +291,28 @@ end Main
 
 public section
 
-variable [Host] {s0 : MachineState} {V : Seen} {rt : Runtime} {R : Retries rt} {S S0 : Nat} {e : BitVec 64} {k kn kd ko ki kc : Nat}
+variable [Host] {N : MachineState → Prop} {On : MachineState → Prop} {V : Seen} {rt : Runtime} {R : Retries rt} {S S0 : Nat} {e : BitVec 64} {k kn kd ko ki kc : Nat}
 
-/-- **`hashmap_random_keys_spec` inside the run from `s0`**: each stop's cause is a call that this run made (`Seen.inRun`), or the run from `s0` does not reach the end. -/
-theorem hashmap_random_keys_in (hS : 832 + S0 ≤ S)
+/-- **`hashmap_random_keys_spec` in a set `On` of states, with each cause before its stop**: the calls that the cause names have their entry and their return in `On`, returned to the function's own code, and the run goes from their returns to the stop (`Seen.before`). -/
+theorem hashmap_random_keys_before (hS : 832 + S0 ≤ S)
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code k)
     (hpn : NativeRustcX64.Placed ProverX64V3Clmul.Isa.ErrorError.code kn) (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd)
     (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code kc)
-    (hL : HrkLibc R S0 e V) : ∀ σ m, LeafPre rt S σ m → Eventually (step1 Host.exe) (Main.Goal s0 (V.inRun s0) e rt S σ m k)
+    (hL : HrkLibc R S0 e V) : ∀ σ m, LeafPre rt S σ m → Eventually (step1 Host.exe)
+      (fun st ↦ Main.Goal (fun st ↦ ¬ On st) (V.before On (LeafSite k ko) st) e rt S σ m k st) ⟨m, Kraken.label! hashmapRandomKeysLabel⟩ := fun _ _ hm ↦
+  (Main.main_ok (st := ⟨_, _⟩) (F := .none) hS hp hpn hpd hpo hpi leafSites hL (OnceWalk.onceCallCont_spec hpc)
+    (hp.label (j := 0) rfl) ⟨Base.of_pre hm, hm.2.2.1.1⟩ (Main.ends_on (On := On))).mono fun _ h ↦ h.goal.imp_right (Or.imp_left (.mono (Seen.Le.refl.sup none_le)))
+
+/-- **`hashmap_random_keys_spec` inside the run from `s0`**: each stop's cause is a call that a run from `s0` can make (`Seen.inRun`), or no run from `s0` reaches the end. -/
+theorem hashmap_random_keys_in {s0 : MachineState} (hS : 832 + S0 ≤ S)
+    (hp : NativeRustcX64.Placed ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code k)
+    (hpn : NativeRustcX64.Placed ProverX64V3Clmul.Isa.ErrorError.code kn) (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd)
+    (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
+    (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code kc)
+    (hL : HrkLibc R S0 e V) : ∀ σ m, LeafPre rt S σ m → Eventually (step1 Host.exe) (Main.Goal (fun st ↦ ¬ Runs Host.exe s0 st) (V.inRun s0) e rt S σ m k)
       ⟨m, Kraken.label! hashmapRandomKeysLabel⟩ :=
-  fun _ _ hm ↦ Main.main_ok (st := ⟨_, _⟩) hS hp hpn hpd hpo hpi ⟨V, hL, rfl⟩ (OnceWalk.onceCallState_spec hpc)
-    (hp.label (j := 0) rfl) ⟨Base.of_pre hm, hm.2.2.1.1⟩
+  fun σ m hm ↦ (hashmap_random_keys_before (On := Runs Host.exe s0) hS hp hpn hpd hpo hpi hpc hL σ m hm).mono fun _ h ↦ h.imp_right fun h ↦ h.imp_left (.mono before_inRun)
 
 /-- **`hashmap_random_keys` from its pinned code.** From its entry state it returns as `LeafPost` says, or is at one
 of its two real stops with the stop's cause (`Stopped`): the call of `panic_fmt`, for a failure of `getrandom` without
@@ -333,6 +341,7 @@ theorem hashmap_random_keys_returns (hS : 832 + S0 ≤ S)
   (hashmap_random_keys_spec hS hp hpn hpd hpo hpi hpc hL σ m hm).mono fun _ h ↦
     h.resolve_right fun h ↦ h.elim (fun h ↦ hr h.2.2) fun h ↦ hd (h.2.2 hpm)
 
+#guard_axioms hashmap_random_keys_before
 #guard_axioms hashmap_random_keys_in
 #guard_axioms hashmap_random_keys_spec
 #guard_axioms hashmap_random_keys_returns
