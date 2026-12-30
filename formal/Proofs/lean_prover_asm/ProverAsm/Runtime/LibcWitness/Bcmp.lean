@@ -11,7 +11,7 @@ open Kraken.X64 (Operation)
 (`CInv`); at the first difference it returns `1`, at the end `0`. With the two strings at one
 address it returns `0` at once. It writes no memory.
 
-`futexWake_spec`, `log10_spec`: `retq`. `tlsGetAddr_spec`: RAX is `tlsBase` plus the
+`futexWake_spec`: `syscall` writes RAX only. `log10_spec`: `retq`. `tlsGetAddr_spec`: RAX is `tlsBase` plus the
 `tls_index`'s offset (`wordOf_eq_ofBytes` reads the 8 bytes as `wordOf` does); the runtime's state
 is unchanged.
 -/
@@ -92,9 +92,12 @@ theorem ret0 (hp : Placed (libcOf N) k) {i : Nat} {b : List Directive} (hb : (bl
 theorem futexWake_spec (hp : Placed (libcOf N) k) (hdf : DfKept) : FutexWakeSpec S := by
   refine spec_df hdf fun m hpre _ => ?_
   rw [lbl hp (i := 16) rfl]
-  exact Eventually.mono (ret0 hp rfl (by simp [sysc]) e_sysc rfl rfl rfl (by decide)
-    (st := ⟨m, _⟩) rfl (stackOk_zero hpre.1) rfl rfl) fun _ ⟨h1, h2, h3, _, h5⟩ =>
-    ⟨h1, h2, fun _ _ => by rw [h3], h5⟩
+  have hb : (sy0 ++ tlsr).IsInfixAt Host.prog (k + off 16) := blk hp (i := 16) rfl (by simp [sy0, sysc])
+  refine exec_at (st := ⟨m, _⟩) hb.append.1 e_sy0 (Env.wf_nil _) (fun _ h => nomatch h) rfl (match_nil _) fun st1 hm1 hpc1 => ?_
+  have hd1 : st1.data.dmem = m.dmem := hm1.dmem_eq (Env.wf_nil _) rfl
+  have hs1 : Saved m st1.data := Match.saved (match_nil _) hm1 (Env.wf_nil _) rfl (by decide)
+  exact Eventually.mono (ret_then hb.append.2 e_tlsr rfl rfl rfl (by decide) hpc1 (stackOk_zero hpre.1) (hm1.regs .rsp _ rfl)
+    fun _ _ => by rw [hd1]) fun _ ⟨h1, h2, h3, _, h5⟩ => ⟨h1, h2, fun _ _ => by rw [h3, hd1], hs1.trans h5⟩
 
 /-- **`log10` meets its contract.** -/
 theorem log10_spec (hp : Placed (libcOf N) k) : Log10Spec S := by

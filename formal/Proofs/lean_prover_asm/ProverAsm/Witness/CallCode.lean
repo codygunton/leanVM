@@ -2,13 +2,17 @@ module
 
 public import ProverAsm.Witness.Place.Lists
 public import ProverAsm.Runtime.LibcWitness.Pinned.WithPool
+public import ProverAsm.Runtime.LibcWitness.Pinned.TopoStop
+public import ProverAsm.Runtime.LibcWitness.Pinned.Entropy
+import ProverAsm.Runtime.LibcWitness.Pinned.OpenStops
 import ProverAsm.Heavy
 
 /-!
 # The runtime's contracts on the host of all pinned functions, for a process that has its pool
 
-`host_runtime`: all of the runtime's contracts hold on the host of `Place/All.lean`, from the contract of `TOPOLOGY`'s
-setup.
+- `host_topology`: the contract of `TOPOLOGY`'s setup, from 1088 bytes of stack on;
+- `host_runtime`: all of the runtime's contracts hold on the host of `Place/All.lean`, with no premise;
+- `host_keys`: `HrkLibc`, the contracts for the random keys, with no premise.
 
 **What this does not show.** The library is a witness's, not glibc. The contract of `POOL`'s setup is empty for this
 runtime (`LibcWitness/Pinned/WithPool.lean`), and `drain` is run by one thread.
@@ -16,8 +20,8 @@ runtime (`LibcWitness/Pinned/WithPool.lean`), and `drain` is run by one thread.
 
 namespace ProverAsm.Witness.CallCode
 
-open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Prove.EntryImage
-open ProverAsm.Runtime.LibcWitness hiding host
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Hrk ProverAsm.Contract.Prove.EntryImage
+open ProverAsm.Runtime.LibcWitness hiding host host_dfKept
 open ProverAsm.Witness.SeqHost ProverAsm.Witness.PlaceHost ProverAsm.Witness.LibHost ProverAsm.Witness.CallLabels
 open ProverAsm.Witness.Place.All ProverAsm.Witness.Place.Lists
 
@@ -36,24 +40,66 @@ theorem topology_wrap : NoWrap (addrOf topologyLabel) topoBytes := by
   unfold NoWrap
   omega
 
-/-- **All of the runtime's contracts on this host, for a process that has its pool**, from the contract of `TOPOLOGY`'s
-setup. Warm calls only: the contract of `POOL`'s setup is empty for this runtime. -/
-theorem host_runtime {B S : Nat} (h : B ≤ S) (hT : TopologyInitSpec (wrt B) S (BitVec.ofNat 64 tlsBase)) (Sw off : Nat) :
+/-! ## The placed functions -/
+
+theorem once_placed : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code k :=
+  isaFns_placed (ProverX64V3Clmul.Isa.OnceCall.entryLabel, _) (List.mem_of_getElem? (i := 27) rfl)
+
+theorem drain_placed : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelDrain.code k :=
+  poolFns_placed (ProverX64V3Clmul.Pool.ParallelDrain.entryLabel, _) (List.mem_of_getElem? (i := 10) rfl)
+
+theorem setup_placed : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Pool.TopologyTopologyClosure0.code k :=
+  poolFns_placed (ProverX64V3Clmul.Pool.TopologyTopologyClosure0.entryLabel, _) (List.mem_of_getElem? (i := 17) rfl)
+
+theorem closure_placed : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Pool.TopologyTopologyClosure02.code k :=
+  poolFns_placed (ProverX64V3Clmul.Pool.TopologyTopologyClosure02.entryLabel, _) (List.mem_of_getElem? (i := 18) rfl)
+
+theorem cores_placed : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Pool.TopologyPerfCores.code k :=
+  poolFns_placed (ProverX64V3Clmul.Pool.TopologyPerfCores.entryLabel, _) (List.mem_of_getElem? (i := 16) rfl)
+
+theorem open_placed : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code k :=
+  runtimeFns_placed (ProverX64V3Clmul.Runtime.FileOpenC.entryLabel, _) (List.mem_of_getElem? (i := 10) rfl)
+
+/-! ## The contracts -/
+
+/-- **The contract of `TOPOLOGY`'s setup**, from 1088 bytes of stack on. With `TOPOLOGY` fresh this host always stops: no
+successful cold run follows from it. -/
+theorem host_topology {B S : Nat} (hS : 1088 ≤ S) : TopologyInitSpec (wrt B) S (BitVec.ofNat 64 tlsBase) := by
+  obtain ⟨_, h1⟩ := lib_placed
+  obtain ⟨_, h2⟩ := memcpy_placed
+  obtain ⟨_, h3⟩ := memset_placed
+  obtain ⟨_, h4⟩ := once_placed
+  obtain ⟨_, h5⟩ := setup_placed
+  obtain ⟨_, h6⟩ := closure_placed
+  obtain ⟨_, h7⟩ := cores_placed
+  obtain ⟨_, h8⟩ := open_placed
+  obtain ⟨_, h9⟩ := entropy_placed
+  obtain ⟨_, h10⟩ := affinity_placed
+  exact TopoStop.topologyInit_witness h1 lib_flags h2 h3 h4 h5 h6 h7 h8
+    (fun m b hb hz ↦ open64_stops (placed_append (placed_append (placed_append h9).2).2).2 m b hb hz) h10 hS
+
+/-- **All of the runtime's contracts on this host, for a process that has its pool**, with no premise. Warm calls only:
+the contract of `POOL`'s setup is empty for this runtime. -/
+theorem host_runtime {B S : Nat} (h : B ≤ S) (hS : 1088 ≤ S) (Sw off : Nat) :
     RuntimeContracts (pooled (wrt B)) S Sw (BitVec.ofNat 64 tlsBase)
       (BitVec.ofNat 64 tlsBase + addrOf workerIdDtpoffLabel) off := by
   obtain ⟨_, h1⟩ := lib_placed
   obtain ⟨_, h2⟩ := memcpy_placed
   obtain ⟨_, h3⟩ := memset_placed
-  obtain ⟨_, h4⟩ := list_placed (ProverX64V3Clmul.Isa.OnceCall.entryLabel, ProverX64V3Clmul.Isa.OnceCall.code)
-    (List.mem_flatten.2 ⟨ProverAsm.Statement.X64.isaFns, by simp [ProverAsm.Statement.X64.proverDirs],
-      List.mem_of_getElem? (i := 27) rfl⟩)
-  obtain ⟨_, h5⟩ := list_placed (ProverX64V3Clmul.Pool.ParallelDrain.entryLabel, ProverX64V3Clmul.Pool.ParallelDrain.code)
-    (List.mem_flatten.2 ⟨ProverAsm.Statement.X64.poolFns, by simp [ProverAsm.Statement.X64.proverDirs],
-      List.mem_of_getElem? (i := 10) rfl⟩)
-  exact runtime_withPool h1 lib_flags h2 h3 h4 h5 topology_wrap (host_fits h) hT Sw
+  obtain ⟨_, h4⟩ := once_placed
+  obtain ⟨_, h5⟩ := drain_placed
+  exact runtime_withPool h1 lib_flags h2 h3 h4 h5 topology_wrap (host_fits h) (host_topology hS) Sw
+
+/-- **The contracts of the five functions for the random keys**, with no premise. -/
+theorem host_keys (B S : Nat) : HrkLibc (againE (pooled (wrt B))) S bumpW seenE := by
+  obtain ⟨_, h⟩ := entropy_placed
+  obtain ⟨_, hl⟩ := lib_placed
+  exact hrkLibc_of host_dfKept h hl (ownsBump_pooled B) S
 
 end
 
+#guard_axioms host_topology
 #guard_axioms host_runtime
+#guard_axioms host_keys
 
 end ProverAsm.Witness.CallCode

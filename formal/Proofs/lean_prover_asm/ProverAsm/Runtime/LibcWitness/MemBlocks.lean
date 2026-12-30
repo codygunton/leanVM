@@ -32,6 +32,9 @@ def sCmp : SState := init [1, 1] [] [] [] [(ix .rdi .rcx, (0, 0)), (ix .rsi .rcx
 /-- `__tls_get_addr`: the `tls_index`'s 16 bytes at RDI. -/
 def sTls : SState := init [16] [(.rdi, .ptr 0 0)]
 
+/-- `syscall` without its `ret`. -/
+def sy0 : List Directive := sysc.take 2
+
 sym_block e_mm0 := exec mm0 (init [])
 sym_block e_mm1 := exec mm1 (init [])
 sym_block e_mm2 := exec mm2 (init [])
@@ -48,7 +51,7 @@ sym_block e_bc3 := exec bc3 sCmp
 sym_block e_bc4 := exec bc4 (init [])
 sym_block e_bc5 := exec bc5 (init [])
 sym_block e_bc6 := exec bc6 sRet
-sym_block e_sysc := exec sysc sRet
+sym_block e_sy0 := exec sy0 (init [])
 sym_block e_lg := exec lg sRet
 sym_block e_tls := exec tls sTls
 sym_block e_tlsr := exec tlsr sRet

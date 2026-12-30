@@ -7,18 +7,16 @@ public import ProverAsm.Witness.Place.Entry
 import ProverAsm.Heavy
 
 /-!
-# The premises of the end theorem on the code, the library and the input, on one host, under one condition
+# The premises of the end theorem on the code, the library and the input, together on one host
 
-`CodeSide` lists the premises of `prove_published_of_execute` that do not speak of the state at the call, and the facts
-of the host that a state needs (`HostFacts`, `ThreadFacts`, `CallWindows`). `code_side` is conditional: IF the contract
-of `TOPOLOGY`'s setup holds at 64 bytes of stack, they hold on the host of `Place/All.lean`.
+`CodeSide` lists the premises of the published run that do not speak of the state at the call, and the facts of the host
+that a state needs (`HostFacts`, `ThreadFacts`, `CallWindows`). `code_side`: they hold together on the host of
+`Place/All.lean`, with no premise.
 
-**What this does not show.** No witness of that condition at 64 bytes is supplied: `topologyInit_witness`
-(`Runtime/LibcWitness/Pinned/TopoStop.lean`) needs 1088. So it is open whether these premises can hold together at this
-budget. It is one modeled host: the
+**What this shows, and what it does not.** These premises do not exclude each other. It is one modeled host: the
 library is not glibc, `drain` is run by one thread, and the contract of `POOL`'s setup is empty for this runtime. So it
-speaks of warm calls only, and not of a cold run. It gives no state at the call, it does not have the contract of the
-random keys that the end theorem also asks for, and it says nothing of a run that returns.
+speaks of warm calls only, and not of a cold run: with `TOPOLOGY` fresh this host always stops. It gives no state at the
+call and not the contract of the random keys, and it says nothing of a run that returns.
 -/
 
 namespace ProverAsm.Witness.CallPremises
@@ -44,18 +42,18 @@ structure CodeSide [Host] (G C : Label → Nat) : Prop where
   secs : ∃ szs secs p q v, LayoutSecs szs secs p q v
   exec : ProverX64V3Clmul.Execute.ExecOnce.ExecLink
   tables : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0
-  runtime : ∀ Sw off, RuntimeContracts (pooled (wrt 64)) 64 Sw tbP (tbP + addrOf workerIdDtpoffLabel) off
+  runtime : ∀ Sw off, RuntimeContracts (pooled (wrt 1088)) 1088 Sw tbP (tbP + addrOf workerIdDtpoffLabel) off
   df : DfKept
-  getenv : GetenvDbgProfSpec (pooled (wrt 64)) 64
+  getenv : GetenvDbgProfSpec (pooled (wrt 1088)) 1088
   host : HostFacts G C
   threads : ThreadFacts C
   windows : CallWindows
 
 attribute [local instance] Place.All.host
 
-/-- **Conditional**: if the contract of `TOPOLOGY`'s setup holds at 64 bytes of stack (`hT`), these premises hold on the
-host of all pinned functions. No witness of `hT` is supplied. -/
-theorem code_side (hT : TopologyInitSpec (wrt 64) 64 tbP) :
+/-- **They hold together on the host of all pinned functions.** The runtime's budget is 1088 bytes, what `TOPOLOGY`'s
+setup needs. -/
+theorem code_side :
     CodeSide Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt) where
   list := Place.Lists.list_placed
   more := Place.Lists.more_placed
@@ -69,7 +67,7 @@ theorem code_side (hT : TopologyInitSpec (wrt 64) 64 tbP) :
   secs := layout_secs Place.Entry.host_facts
   exec := exec_link Place.All.host_windows
   tables := tables_pos Place.All.host_windows
-  runtime Sw off := host_runtime (Nat.le_refl 64) hT Sw off
+  runtime Sw off := host_runtime (Nat.le_refl 1088) (Nat.le_refl 1088) Sw off
   df := Place.All.host_dfKept
   getenv := Place.All.host_getenv _ _
   host := Place.Entry.host_facts

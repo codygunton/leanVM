@@ -11,7 +11,8 @@ Small x86-64 routines in Kraken's instruction set, at the labels of the runtime'
 
 - `memmove`: a byte loop, forward when the destination is below the source, backward when above;
 - `bcmp`: a byte loop, `0` in EAX when the two strings are equal, `1` at the first difference;
-- `syscall`, `log10` and `__cxa_thread_atexit_impl`: `ret` (the last records no destructor: the
+- `syscall`: RAX is the third argument, so a request for random bytes returns the count asked;
+- `log10` and `__cxa_thread_atexit_impl`: `ret` (the last records no destructor: the
   witness never ends a thread);
 - `__tls_get_addr`: RAX is `tlsBase` plus the `tls_index`'s offset; its procedure linkage table
   entry `__tls_get_addr@PLT`, at its own address, jumps through its GOT slot;
@@ -132,6 +133,7 @@ libcw_bc_ret:
 
 def sysc : List Directive := ⸨prog|
 syscall:
+  movq %rdx, %rax
   retq ⸩
 
 def lg : List Directive := ⸨prog|
