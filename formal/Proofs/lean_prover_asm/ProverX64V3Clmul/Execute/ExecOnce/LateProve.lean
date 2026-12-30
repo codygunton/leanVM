@@ -17,8 +17,8 @@ import ProverAsm.Heavy
 **`prove_late_error`**: from a legal call of `leanvm_prover_prove` with a valid input on which the statement's executor halts (`hex`, with the facts on its replay), each run comes to one of these:
 
 - the start of the build of `prove_execution` (118): the input has no error;
-- **Prove's return with status 18**: the stack of the run's layout is too large. The process is in `KeptState`, and the caller's blocks are kept, so each later call is legal, as after an early error
-  (`LateKept`). The text of this end (`LateReturn`, `LateStatus`) has the model's two statuses, 17 for unconstrained reads and 18. But where the statement's executor halts, the serial run has no
+- **Prove's return with status 18**: the stack of the run's layout is too large. The process is in `KeptState`, and the caller's blocks are kept (`LateKept`). So a later call is legal if the
+  caller meets `CallerKeeps` and `CallerInput`, as after an early error. The text of this end (`LateReturn`, `LateStatus`) has the model's two statuses, 17 for unconstrained reads and 18. But where the statement's executor halts, the serial run has no
   unwritten read (`serialRun_of_execute`), so 17 cannot occur under these premises. **An input that gives 17 is not covered by this theorem**: `hex` is false for it;
 - Prove's return with an error before `cpu::prove`'s call, a failed allocation, or a stop of the pool's or of a segment's setup, or a stop inside `layout_of` (`LateStop`).
 
@@ -442,7 +442,7 @@ theorem late_from_call {st : MachineState} {G : MachineState → Prop} {σ σ' :
       · exact absurd (liveApart_eq a3.2.2.1 (a5 a ha hma).1 hc h hq ▸ ha) h0
 
 /-- **Each legal call of Prove with a valid input on which the statement's executor halts comes to the build, or to an end of `LateEnd`**: a stack that is too large is reported by Prove's return with
-status 18, and a later call is legal. The premises are those of `prove_caller_kept`. One of them is `hex`, so the run has no unwritten read: an input that gives status 17 does not have these premises. -/
+status 18, and a later call is legal on the conditions of `later`. The premises are those of `prove_caller_kept`. One of them is `hex`, so the run has no unwritten read: an input that gives status 17 does not have these premises. -/
 theorem prove_late_error
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
@@ -502,8 +502,8 @@ theorem prove_late_error
   · refine .inr (.returned A.made hser k1 k2 k4 k3 fun b' x' R' hrt k hp' C hobj ↦ ?_)
     obtain ⟨t'', hK', hs⟩ := k3.kept.keep k3.rt.2.1 k3.rt.2.2 k
     exact ⟨t'', I.later hK' hp' (C.toProve (hrt ▸ k.rt) k.hole) fun q hq hx ↦ (hobj q hq).1 (hs q hx), hK'.execOnlyAt hxo fun q hq ↦ (hobj q (hq.imp_left And.left)).2, hK'.mem_off⟩
-  · exact .inr (.start h)
-  · exact .inr (let ⟨_, h⟩ := h; .layout h)
+  · exact .inr (.start h.1)
+  · exact .inr (let ⟨_, _, h⟩ := h; .layout h)
   · exact .inl h
 
 /-- **The status by number**, to compare with `cpu::prove_execution` and `status` of the Rust: at each end of `prove_late_error`, Prove has returned for the program that `start` made and its run `y`, `es`
