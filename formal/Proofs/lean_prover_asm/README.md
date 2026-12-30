@@ -176,6 +176,7 @@ These theorems follow one call of `leanvm_prover_prove` ("Prove") in the pinned 
 | `prove_to_ood`, `prove_to_ood_first` | `ProverAsm/Contract/Prove/ProveToOod.lean` | The run goes on through the commitment to the end of `ood_sample` (3748). These two assume more: `execute_once`'s contract, what the executor's model gives, and `CommitLink`. |
 | `prove_from_program_of_execute` | `formal/Proofs/prover_end/ProverEnd/FromProgram.lean` | The run from `cpu::prove`'s entry, for any caller that has the program in memory (`ProgramCall`). Only Prove's own call is shown to be such a caller. |
 | `prove_any_call_on_loaded`, `prove_run_on_loaded`, `prove_published_on_loaded` | `AnyCallOnLoaded.lean`, `RunOnLoaded.lean`, `PublishedOnLoaded.lean` in `formal/Proofs/prover_end/ProverEnd/` | The same three for a file that passes the check `proverFileOk` and that the loader has loaded (`BytesLoaded`). No layout is shown to pass it. |
+| `prove_any_call_closed_on_block` | `formal/Proofs/prover_end/ProverEnd/AnyCallOnBlock.lean` | `prove_any_call_closed` in a process that loaded a checked file: the places of the thread-locals come from the checks on the file (`proverFirstOk`) and the place of the thread's block, and are not a premise. `ProcessHeld` is in the place of `ProcessAt`; the other premises on the process and the library stay. It takes `RandomStateSpec`. |
 
 No theorem proves these premises of a running program. The rows above take them:
 
