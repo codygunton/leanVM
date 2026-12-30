@@ -1,5 +1,6 @@
 module
 
+import ProverX64V3Clmul.Runtime.DfRun
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Loop
 public meta import ProverX64V3Clmul.KeccakGkr.PolyEval.Loop
 public import ProverX64V3Clmul.Calib.Run
@@ -102,7 +103,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {s : F192} {m0
 
 /-- **The end** (`b19`): the `Vec` at `out`, then the return (`b21`, `n_bytes = 0`) or `free` of
 `powers`' buffer by a tail call (`b20`). -/
-theorem epilogue (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S)
+theorem epilogue (hp : Placed code k) (hfree : FreeSpec rt S)
     (P : PolyEvalPre rt S σ s m0) {pbuf : BitVec 64} {σc : RtState} {buf cap : BitVec 64}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b19Offset))
     (E : Ed rt S σ s m0 pbuf σc buf cap st.data) :
@@ -123,7 +124,7 @@ theorem epilogue (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S)
     have hi : (_ - reg m0 .rdi).toNat < 24 := h
     rw [inRange_eq h]
     exact Area.not_stack P hout hi
-  refine df_then hdk (exec_at (R := fun st' ↦ Match (oEnv m0 st.data) p19.out st'.data ∧
+  refine hm0.df_then (exec_at (R := fun st' ↦ Match (oEnv m0 st.data) p19.out st'.data ∧
       PcOk (oEnv m0 st.data) p19.exit (Host.addrOf (k + b19Offset + b19.length)) st') hk19 p19.run
     hwf (fun _ h ↦ by rw [p19_exit] at h; cases h) hpc hm0 fun st' h1 h2 ↦ .done _ ⟨h1, h2⟩)
     fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
@@ -196,7 +197,7 @@ theorem epilogue (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S)
     simp only [Nat.mul_zero, beq_self_eq_true, ↓reduceIte] at hpc1
     rw [hp.label label_20_at, label_20_eq] at hpc1
     have hk21 : b21.IsInfixAt Host.prog (k + b21Offset) := b21_in_code.trans hp.1 (List.cons_ne_nil _ _)
-    refine I1.run hdk P hpc1 hk21 p21.run (ret := 0) (fun _ h ↦ by rw [p21_exit] at h; cases h)
+    refine I1.run P hpc1 hk21 p21.run (ret := 0) (fun _ h ↦ by rw [p21_exit] at h; cases h)
       fun st2 hm2 hpc2 hdf2 ↦ .done _ (.inl ?_)
     rw [p21_exit] at hpc2
     have hd2 : st2.data.dmem = st1.data.dmem := hm2.dmem_eq (fEnv_wf P I1.fr.1) p21_mem
@@ -225,7 +226,7 @@ theorem epilogue (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S)
     rw [hne0] at hpc1
     simp only [Bool.false_eq_true, ↓reduceIte] at hpc1
     have hk20 : b20.IsInfixAt Host.prog (k + b20Offset) := b20_in_code.trans hp.1 (List.cons_ne_nil _ _)
-    refine I1.run hdk P (by rw [hpc1, Nat.add_assoc, b19_next]) hk20 p20.run (ret := 0)
+    refine I1.run P (by rw [hpc1, Nat.add_assoc, b19_next]) hk20 p20.run (ret := 0)
       (fun _ h ↦ by rw [p20_exit] at h; cases h) fun st2 hm2 hpc2 hdf2 ↦ ?_
     rw [p20_exit] at hpc2
     obtain ⟨hr_sp, hr_di, hr_sv⟩ := p20_regs
@@ -298,27 +299,27 @@ theorem epilogue (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S)
 
 /-- **`PolyEval::new` meets its contract** or stops on an allocation failure, given its
 callees'. -/
-theorem polyEval_spec (hp : Placed code k) (hdk : DfKept) (hpow : PowersSpec rt S)
+theorem polyEval_spec (hp : Placed code k) (hpow : PowersSpec rt S)
     (hmal : MallocSpec rt S) (hset : MemsetSpec S) (hmove : MemmoveSpec S) (hfree : FreeSpec rt S)
     (σ : RtState) (s : F192) :
     Shim.SpecOrAlloc (Kraken.Labels.label! entryLabel) (PolyEvalPre rt S σ s)
       (PolyEvalPost rt S σ s) := by
   intro m0 P
   have hstop : ∀ st, AtAllocFailure st → Done rt S σ s m0 st := fun _ h ↦ .inr h
-  refine prologue hp hdk hpow P hstop fun st σ1 pbuf hpc I hL hrbx ↦ ?_
-  exact from_b1 hp hdk hmal P hpc I hL hrbx hstop
-    (fun st σc buf hpc A ↦ loop hp hdk hset hmove P (fun st hpc E ↦ epilogue hp hdk hfree P hpc E)
+  refine prologue hp hpow P hstop fun st σ1 pbuf hpc I hL hrbx ↦ ?_
+  exact from_b1 hp hmal P hpc I hL hrbx hstop
+    (fun st σc buf hpc A ↦ loop hp hset hmove P (fun st hpc E ↦ epilogue hp hfree P hpc E)
       _ 0 st rfl hpc A)
-    fun st σc buf cap hpc E ↦ epilogue hp hdk hfree P hpc E
+    fun st σc buf cap hpc E ↦ epilogue hp hfree P hpc E
 
 /-- **`PolyEval::new` meets its contract** or stops on an allocation failure, with `powers`
 placed in the program. -/
 theorem polyEval_spec_placed (hp : Placed code k) {kp : Nat}
-    (hpp : Placed ProverX64V3Clmul.Field.FieldPowers.code kp) (hdk : DfKept) (hmal : MallocSpec rt S)
+    (hpp : Placed ProverX64V3Clmul.Field.FieldPowers.code kp) (hmal : MallocSpec rt S)
     (hset : MemsetSpec S) (hmove : MemmoveSpec S) (hfree : FreeSpec rt S) (σ : RtState) (s : F192) :
     Shim.SpecOrAlloc (Kraken.Labels.label! entryLabel) (PolyEvalPre rt S σ s)
       (PolyEvalPost rt S σ s) :=
-  polyEval_spec hp hdk (fun σ x ↦ powers_spec hpp hmal σ x) hmal hset hmove hfree σ s
+  polyEval_spec hp (fun σ x ↦ powers_spec hpp hmal σ x) hmal hset hmove hfree σ s
 
 end
 

@@ -1,5 +1,6 @@
 module
 
+import ProverX64V3Clmul.Runtime.DfRun
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Env
 public meta import ProverX64V3Clmul.KeccakGkr.PolyEval.Env
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Call
@@ -506,7 +507,7 @@ public section
 variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {s : F192} {m0 d : MachineData}
 
 /-- **A block from `fS`** at a state in the frame: its `Match` and exit, the direction flag kept. -/
-theorem run_fS (hdk : DfKept) (P : PolyEvalPre rt S σ s m0) 
+theorem run_fS (P : PolyEvalPre rt S σ s m0)
     (hk : KeptOff (fun p ↦ σ.own p ∨ False) m0.dmem d.dmem)
     (hrsp : rspOf d = spOf m0) (hg : GotBytes d.dmem) {b : List Directive} {kb : Nat}
     {S' : SState} {x : Exit} (hb : b.IsInfixAt Host.prog kb) (hx : exec b fS = some (S', x))
@@ -516,13 +517,13 @@ theorem run_fS (hdk : DfKept) (P : PolyEvalPre rt S σ s m0)
       PcOk (fEnv m0 d ret) x (Host.addrOf (kb + b.length)) st' → st'.data.df = d.df →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R ⟨d, Host.addrOf kb⟩ :=
-  df_then hdk (exec_then (R := fun st' ↦ Match (fEnv m0 d ret) S' st'.data ∧
+  (match_fS hrsp hg).df_then (exec_then (R := fun st' ↦ Match (fEnv m0 d ret) S' st'.data ∧
       PcOk (fEnv m0 d ret) x (Host.addrOf (kb + b.length)) st') hb hx (fEnv_wf P hk)
     (fun l h ↦ hret l h) (match_fS hrsp hg) fun _ h1 h2 ↦ .done _ ⟨h1, h2⟩)
     fun st' ⟨h1, h2⟩ h3 ↦ cont st' h1 h2 h3
 
 /-- **A block from `fS` at a state `In` the frame**, at the block's address. -/
-theorem In.run (hdk : DfKept) (P : PolyEvalPre rt S σ s m0) {pbuf : BitVec 64} {σc : RtState}
+theorem In.run (P : PolyEvalPre rt S σ s m0) {pbuf : BitVec 64} {σc : RtState}
     {st : MachineState} (I : In rt S σ s m0 pbuf σc st.data) {b : List Directive} {kb : Nat}
     (hpc : st.pc = Host.addrOf kb) {S' : SState} {x : Exit} (hb : b.IsInfixAt Host.prog kb)
     (hx : exec b fS = some (S', x)) {ret : BitVec 64}
@@ -535,7 +536,7 @@ theorem In.run (hdk : DfKept) (P : PolyEvalPre rt S σ s m0) {pbuf : BitVec 64} 
   obtain ⟨d, pc⟩ := st
   simp only at hpc I cont
   subst hpc
-  exact run_fS hdk P I.fr.1 I.rsp (I.fr.got P) hb hx hret fun st' h1 h2 h3 ↦
+  exact run_fS P I.fr.1 I.rsp (I.fr.got P) hb hx hret fun st' h1 h2 h3 ↦
     cont st' h1 h2 (h3.trans I.df)
 
 end
