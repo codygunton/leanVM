@@ -1,8 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.ProveRunOwn
-import ProverX64V3Clmul.Execute.ExecOnce.CommitReadyOn
-import ProverX64V3Clmul.Runtime.MetPlaces
+import ProverX64V3Clmul.Execute.ExecOnce.EntryTrace
+import ProverX64V3Clmul.Execute.ExecOnce.ProveBuildEach
 import ProverAsm.Heavy
 
 /-!
@@ -19,6 +19,8 @@ import ProverAsm.Heavy
 
 **A listed state in a setup** (`TopoOwn`, `PoolOwn`) is one of two. `own`: it is the entry of a call of the setup that `r` makes; `r` never returns from this call, and comes to a stop at a later place. `other`: `r` made a call of the setup that returned, and another way through this
 call comes to the listed state before it returns. That `r` is at this state inside the call is not said.
+
+It is a corollary of `prove_build_each`, which says more: one state of the pool and one witness in all clauses from 2656 on, and an order of the stops.
 
 **The premises** are those of `prove_run`. `hmd`: with `md = .alloc` no instruction's hints may look at more than `2 ^ 30 - 8` cells (`eventsFit`). With `md = .any` this is not asked, and a listed state can also be the entry of a capacity overflow or of `resume_unwind`.
 
@@ -93,53 +95,6 @@ end
 
 public section
 
-section
-variable [Host] {Block : Type} {b : ProverX64V3Clmul.Shim.Ctx} {H M : BitVec 64 → Prop} {tb : BitVec 64} {tlsOff cd S k ke : Nat} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input} {pi : BitVec 64}
-  {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} {program : ProverAsm.Model.Shim.Program} {y : WalkState GPow} {es : List Emit} {hold : List (BitVec 64 × Nat)} {a : BuildArgs}
-  {bl0 : List HeapBlock} {σ σ0 : RtState} {m0 m cut : MachineData} {D L : List MachineState} {e f : MachineState} {Ep : MachineState → Prop}
-
-/-- **The packet at both states**, from the end of the drop on the path. The clauses that do not speak of the runtime are from `EndCut`. -/
-theorem _root_.ProverAsm.Contract.Prove.Handoff.DropDone.pair {rt : Runtime} (h : DropDone rt S k σ M tb tlsOff x pi hold a m cut e f) (he : EndCut rt S k tb tlsOff x pi hold a m cut e) :
-    PacketPair rt S tb tlsOff x pi hold a m cut e f := by
-  obtain ⟨_, _, _, _, _, _, _, -, -, -, h1, -, ⟨⟨-, h2⟩, h3⟩, -⟩ := he
-  obtain ⟨σb, T, pool, wp, sc, chunk, w, a1, a2, a3, a4, -, -, -, σd, a5, a6, -, a7, a8, a9, a10, -⟩ := h
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hT, -⟩ := id a4
-  exact ⟨σb, σd, T, pool, wp, sc, chunk, w, a1, a2, a3, h1, a4, ⟨⟨hT, h2⟩, h3⟩, a5, a6, a7, a8, a9, a10⟩
-
-/-- The six states, on the path from `prove_execution`'s entry with no error end. -/
-theorem EntryWhole.cuts (h : EntryWhole Ep False H Block PagesOf b tb tlsOff cd Hm x Rp program y es bl0 σ0 m0 L D) :
-    ∃ q s w j e f, [q, s, w, j, e, f] <+ L ∧ BuildCuts b H tb tlsOff cd x ex.memory Rp.steps q s w j e f := by
-  obtain ⟨q, -, hq, _, _, -, -, -, σ1, _, _, _, _, _, _, h⟩ := h
-  rcases h with ⟨_, -, h | ⟨-, _, -, h⟩⟩ | ⟨d, m2, σ, M, a, -, -, hE, w, j, -, h1, h2, h3, h4, h⟩
-  · exact h.1.elim
-  · exact h.1.elim
-  -- the build's start as a state
-  obtain ⟨s, rfl, hs⟩ : ∃ s : MachineState, s.data = m2 ∧ s.pc = Host.addrOf (cd + 118) := ⟨⟨m2, _⟩, rfl, rfl⟩
-  rw [show (⟨s.data, Host.addrOf (cd + 118)⟩ : MachineState) = s by rw [← hs]] at h
-  obtain ⟨A, hA, e, f, hf, h5, h6, -, h7, h8⟩ : ∃ A, _ <+ A ∧ EndWhole b H (execStack b + 8) cd σ M tb tlsOff x (reg q.data .r8) _ a s.data w L A :=
-    h.elim fillsTo_after fun ⟨_, _, _, _, h⟩ ↦ fillsTo_after h
-  have hpc : f.pc = Host.addrOf (cd + 2658) := by
-    obtain ⟨_, _, _, _, _, _, h⟩ := h8
-    exact h.pc
-  have h9 := h6.endCut
-  have h10 := h7.pair h9
-  refine ⟨q, s, w, j, e, f, .trans ?_ hf, hq, hs, h1, h3, h5, hpc, σ, _, a, hE, h2, h4, h9, h10, h8⟩
-  have h0 : [q, s, w, j] <+ A := by
-    refine .trans ?_ hA
-    simp only [List.append_assoc]
-    exact .trans (.cons_cons q (.cons _ (.refl _))) (List.sublist_append_right D _)
-  simpa using (h0.append_right [e]).append_right [f]
-
-/-- **`RunOut.built` has the six states on its path**, in their order. It takes the fields of that case. -/
-theorem cuts_of_steps {c : SegRun.Top.Ctx} (h : HeadsOnOf namedLeg true (fun _ ↦ False) tlsOff (ReturnedWhole Ep False H Block PagesOf b tb tlsOff cd S k ke Hm x Rp program y es bl0 σ0 m0 m L) L c D) :
-    ∃ q s w j e f, [q, s, w, j, e, f] <+ L ∧ BuildCuts b H tb tlsOff cd x ex.memory Rp.steps q s w j e f := by
-  obtain ⟨_, -, -, _, h⟩ := h
-  obtain ⟨_, -, _, -, -, -, -, ⟨-, h⟩ | ⟨-, _, _, _, _, _, _, -, -, -, -, -, -, -, -, -, h⟩⟩ := passesOn_after h
-  · exact h.cuts
-  · exact h.cuts
-
-end
-
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw S Sc cd k ks ke : Nat}
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)}
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog}
@@ -165,34 +120,24 @@ theorem prove_packets_each {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}
     -- `r` is one execution from the entry, which goes on as long as the machine can step.
     {r : Nat → MachineState} (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) :
     PlacesOrEnd md C₀ b tb off cd M t x Rp r := by
-  let Ends := fun i ↦ RunStop md (TopoOwn r b.rt tb) (PoolOwn r b.rt tb off) AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd (r i)
-  obtain ⟨n, h⟩ := prove_run_own (C₀ := C₀) hmd hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts hr h0
-  obtain ⟨T, ⟨h, hown⟩, hpl⟩ := h.places
-  have at_ : ∀ {q : MachineState}, q ∈ T → ∃ i, r i = q := fun hq ↦ by
-    obtain ⟨i, -, h, -⟩ := hpl [_] (List.singleton_sublist.2 hq)
-    exact ⟨i, h⟩
-  cases h with
-  | refused path _ back =>
-    obtain ⟨i, rfl⟩ := at_ (path.subset (List.mem_append_right _ (List.mem_singleton_self _)))
-    exact .inr (.inl ⟨i, back⟩)
-  | late path _ _ made serial back =>
-    obtain ⟨i, rfl⟩ := at_ (path.subset (List.mem_append_right _ (List.mem_singleton_self _)))
-    exact .inr (.inr (.inl ⟨i, _, _, _, _, made, serial, back⟩))
-  | stopped mem stop =>
-    have hs := hown _ mem stop
-    obtain ⟨i, rfl⟩ := at_ mem
-    classical
-    have hi : ∃ i, Ends i := ⟨i, hs⟩
-    exact .inr (.inr (.inr ⟨Nat.find hi, Nat.find_spec hi, fun j hj ↦ Nat.find_min hi hj⟩))
-  | built _ _ _ _ _ _ _ steps =>
-    obtain ⟨_, _, _, _, _, _, hs, hc⟩ := cuts_of_steps steps
-    obtain ⟨i0, -, rfl, i1, a1, rfl, i2, a2, rfl, i3, a3, rfl, i4, a4, rfl, i5, a5, rfl, -⟩ := hpl _ hs
-    exact .inl ⟨i0, i1, i2, i3, i4, i5, a1, a2, a3, a4, a5, hc⟩
+  classical
+  by_cases hi : ∃ i, RunStop md (TopoOwn r b.rt tb) (PoolOwn r b.rt tb off) AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd (r i)
+  · exact .inr (.inr (.inr ⟨Nat.find hi, Nat.find_spec hi, fun j hj ↦ Nat.find_min hi hj⟩))
+  rcases prove_build_each (C₀ := C₀) hmd hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts hr h0 with ⟨i0, i1, σ, _, hold, a, hle, h, -⟩ | ⟨-, h | h | ⟨i, h, -⟩⟩
+  · have hs := h.2.1
+    have stop : ∀ {i : Nat}, ¬ StopAt r b.rt cd tb off (r i1).data i := fun h ↦ hi ⟨_, .build (by rw [← hs]; exact h0 ▸ hr.runs (Nat.zero_le i1)) h.1⟩
+    obtain ⟨i2, a2, h'⟩ := h.retained hr hl hm hcd B
+    obtain ⟨p2, hw, i3, a3, h'⟩ := h'.resolve_left stop
+    obtain ⟨p3, hk, i4, a4, h'⟩ := h'.resolve_left stop
+    obtain ⟨p4, he, σb, T, pool, wp, sc, chunk, w, c1, c2, c3, c4, c5, c6, -, -, i5, a5, h'⟩ := h'.resolve_left stop
+    obtain ⟨p5, σd, d1, d2, d3, d4, d5, d6, d7⟩ := h'.resolve_left fun h ↦ hi ⟨i5, .alloc (.inr (.inl h))⟩
+    exact .inl ⟨i0, i1, i2, i3, i4, i5, hle, a2, a3, a4, a5, h.1, hs, p2, p3, p4, p5, σ, hold, a, h.2.2.1, hw, hk, he, ⟨σb, σd, T, pool, wp, sc, chunk, w, c1, c2, c3, c4, c5, c6, d1, d2, d3, d4, d5, d6⟩, σd, T, pool, wp, sc, w, d7⟩
+  · exact .inr (.inl h)
+  · exact .inr (.inr (.inl h))
+  · exact (hi ⟨i, h⟩).elim
 
 end
 
 end ProverX64V3Clmul.Execute.ExecOnce
 
-#guard_axioms ProverAsm.Contract.Prove.Handoff.DropDone.pair
-#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.cuts_of_steps
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_packets_each

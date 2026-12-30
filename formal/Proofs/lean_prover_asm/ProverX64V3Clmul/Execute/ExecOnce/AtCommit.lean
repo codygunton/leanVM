@@ -54,15 +54,17 @@ public section
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {H H' M : BitVec 64 → Prop} {σ σ1 : RtState} {m m1 cut : MachineData} {tb : BitVec 64} {off S k : Nat} {t : Option ProverX64V3Clmul.Hints.GPowHdr}
   {a : BuildArgs} {x : ProverAsm.Statement.Input} {pi : BitVec 64} {hold : List (BitVec 64 × Nat)} {Z R : BitVec 64 → Prop} {buf : BitVec 64} {n unit cap : Nat} {e f : MachineState}
 
-/-- **`AtCommit` at the end of the trace's drop.** `hl`, `hI`, `E`: `cpu::prove`'s entry `m`: the executor's image, Prove's image, the caller's blocks. `hr`, `hb`, `hc`, `I`: the build's start `m1`,
+/-- **`AtCommit` for the names of a packet at 2658.** `W`, `hp`, `K`, `hf`, `Y`: what stands with the packet `P` at the end of the drop. `hl`, `hI`, `E`: `cpu::prove`'s entry `m`: the executor's image, Prove's image, the caller's blocks. `hr`, `hb`, `hc`, `I`: the build's start `m1`,
 in the run from `m`. -/
-theorem _root_.ProverAsm.Contract.Prove.Handoff.DropDone.atCommit (h : DropDone b.rt S k σ1 M tb off x pi hold a m1 cut e f) (hl : ExecLoaded Z σ m tb off)
+theorem AtCommit.of_packet {σd : RtState} {T chunk : Nat} {pool wp : BitVec 64} {sc : Scratches} {w : ProverAsm.Model.Witness.Columns.StackWitness} (h0 : 0 < chunk)
+    (hw : ProverAsm.Model.Witness.Columns.build chunk a.fill a.run a.stackLayout = some w) (pc : f.pc = Host.addrOf (k + 2658)) (P : PacketAt b.rt S σd tb off x pi a hold [] m1 cut T pool wp sc w f.data)
+    (W : WitnessKept a w f.data) (hp : ProgramPowersAt σd f.data.dmem ∧ TablesBuilt f.data.dmem) (K : RetainedAt σ1 M m1 σd tb off T pool wp sc f.data)
+    (hf : ∀ q, FixedByte q → f.data.dmem.get? q = m1.dmem.get? q) (Y : StaysAt S σ1 M tb (buildFreed a m1) m1 σd T pool wp sc f.data) (hl : ExecLoaded Z σ m tb off)
     (hI : CallImage proveImageAll σ tb off n unit R buf cap m) (E : EntryBlocks b H H' σ m) (hr : ReadyFrom Z σ m σ1 tb off M m1) (hb : BuildFrom Z σ m S σ1 tb M t a m1)
-    (hc : BlocksFrom (OwnBlocks σ H') m σ1 M a m1) (I : WideImage S σ1 tb off m1) : ∃ σd T pool wp sc w, AtCommit b H S k tb off x pi hold a m1 cut σd T pool wp sc w f := by
-  obtain ⟨_, T, pool, wp, sc, chunk, w, h0, hw, -, -, -, -, pc, σd, -, P, W, hp, -, -, -, -, K, hf, Y⟩ := h
+    (hc : BlocksFrom (OwnBlocks σ H') m σ1 M a m1) (I : WideImage S σ1 tb off m1) : AtCommit b H S k tb off x pi hold a m1 cut σd T pool wp sc w f := by
   obtain ⟨-, -, -, -, htb, hoff, -, hP, hpl, -⟩ := id P
   have hrsp : rspOf f.data = rspOf m1 := P.1
-  exact ⟨σd, T, pool, wp, sc, w, {
+  exact {
     pc := pc
     built := ⟨chunk, h0, hw⟩
     packet := P
@@ -76,10 +78,19 @@ theorem _root_.ProverAsm.Contract.Prove.Handoff.DropDone.atCommit (h : DropDone 
       imageOffFrame := by rw [hrsp]; exact I.imageOffFrame }
     caller := EntryBlocks.kept E hc Y
     witness := W
-    powers := hp }⟩
+    powers := hp }
+
+/-- **`AtCommit` at the end of the trace's drop.** `hl`, `hI`, `E`: `cpu::prove`'s entry `m`: the executor's image, Prove's image, the caller's blocks. `hr`, `hb`, `hc`, `I`: the build's start `m1`,
+in the run from `m`. -/
+theorem _root_.ProverAsm.Contract.Prove.Handoff.DropDone.atCommit (h : DropDone b.rt S k σ1 M tb off x pi hold a m1 cut e f) (hl : ExecLoaded Z σ m tb off)
+    (hI : CallImage proveImageAll σ tb off n unit R buf cap m) (E : EntryBlocks b H H' σ m) (hr : ReadyFrom Z σ m σ1 tb off M m1) (hb : BuildFrom Z σ m S σ1 tb M t a m1)
+    (hc : BlocksFrom (OwnBlocks σ H') m σ1 M a m1) (I : WideImage S σ1 tb off m1) : ∃ σd T pool wp sc w, AtCommit b H S k tb off x pi hold a m1 cut σd T pool wp sc w f := by
+  obtain ⟨_, T, pool, wp, sc, chunk, w, h0, hw, -, -, -, -, pc, σd, -, P, W, hp, -, -, -, -, K, hf, Y⟩ := h
+  exact ⟨σd, T, pool, wp, sc, w, .of_packet h0 hw pc P W hp K hf Y hl hI E hr hb hc I⟩
 
 end
 
 end ProverX64V3Clmul.Execute.ExecOnce
 
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.AtCommit.of_packet
 #guard_axioms ProverAsm.Contract.Prove.Handoff.DropDone.atCommit

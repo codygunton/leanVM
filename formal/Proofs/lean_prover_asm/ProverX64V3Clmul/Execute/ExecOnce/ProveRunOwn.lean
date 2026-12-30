@@ -49,7 +49,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog}
 
 /-- A listed end that is a state of `r` has its setup's end in the set itself. -/
-private theorem RunStop.on {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {Lc : LayoutEnds} {Et Ep At : MachineState → Prop} {r : Nat → MachineState} {i : Nat} (h : RunStop md (OrOff Et r) (OrOff Ep r) Lc At b tb off cd (r i)) :
+theorem RunStop.on {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {Lc : LayoutEnds} {Et Ep At : MachineState → Prop} {r : Nat → MachineState} {i : Nat} (h : RunStop md (OrOff Et r) (OrOff Ep r) Lc At b tb off cd (r i)) :
     RunStop md Et Ep Lc At b tb off cd (r i) := by
   cases h with
   | alloc h => exact .alloc h
