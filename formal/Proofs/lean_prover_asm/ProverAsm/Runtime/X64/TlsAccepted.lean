@@ -10,13 +10,14 @@ public import Elf.X64.RelaxedTls
 The checker accepts the linker's `mov %fs:0, %rax` in place of the pair at the sites that the specification lists
 (`X64ElfSpec.relaxedTls`).
 
-- `accepted_refines`: on the host of an accepted file, at a listed site, the code after the pair reaches from the state
-  after the move what it reaches from each state that the pair gives. The file has the move's 12 bytes there.
+- `accepted_refines`: on the host of an accepted file, at a listed site, the model's code after the pair reaches from the
+  state after one assumed step `MovFs0` what it reaches from each state that the pair gives. The file has the move's 12
+  bytes there.
 - `offset_eq`, `accepted_operand`: an operand `S@DTPOFF + a` of an accepted function has the displacement that puts the
   access at the thread-local's address.
 
 What stays a hypothesis: the move's effect (`MovFs0`), the thread pointer's own word, the place of the block
-(`StaticBlock`), and that the machine enters the site at its first byte.
+(`StaticBlock`), and that the processor enters the site at its first byte.
 -/
 
 namespace ProverAsm.Runtime.TlsPair
@@ -28,9 +29,10 @@ public section
 
 variable {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
 
-/-- **An accepted rewrite does what the pair does.** At a listed site the file has the linker's 12 bytes, and on the host
-of the file, if the code after the pair reaches `Q` from each state that the pair gives, then the model reaches `Q` through
-the pair, and the machine that executes the move there, in the same state, reaches `Q` too. -/
+/-- **Two model continuations at an accepted rewrite.** At a listed site the file has the linker's 12 bytes, and on the
+host of the file, if the model's code after the pair reaches `Q` from each state that the pair gives, then the model
+reaches `Q` through the pair, and the model reaches `Q` from the state after one assumed step `MovFs0`. It is not the
+hardware's execution of the continuation. -/
 theorem accepted_refines (hok : verifyX64Elf spec bs lay = .ok ()) (hX : lay.structuralOkExt spec X = true) {i : Nat}
     (hi : i < spec.codeFns.length) {j : Nat} (hj : (spec.codeFns[i].1, j) ∈ spec.relaxedTls) :
     letI : Host := mkX64HostExt spec lay X hX
