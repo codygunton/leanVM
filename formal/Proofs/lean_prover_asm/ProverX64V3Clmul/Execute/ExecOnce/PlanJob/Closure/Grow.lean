@@ -1,6 +1,9 @@
 module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.PlanJob.Closure.Loop
+public import ProverX64V3Clmul.Runtime.AllocAbort
+-- The walk's state at the stop, whose RDI the proof reads.
+import all ProverX64V3Clmul.Execute.ExecOnce.PlanJob.Closure.Walks
 
 /-!
 # `Plan::new::{closure#0}` (x86-64): the ids' growth
@@ -118,7 +121,7 @@ theorem go_grow (he : c.Entry) (hbud : rt.budget ≤ c.S) (hp : Placed code k) {
       exact ⟨v, (congrArg (BitVec.setWidth 32) (g1 35 (.inl (by decide)))).trans v1, v2⟩
 
 /-- **After `realloc`** (219 to 159). -/
-theorem go_grown (he : c.Entry) (hp : Placed code k) (hstp : ∀ st, ProverAsm.Statement.AtAllocFailure st → stop st) {r n : Nat}
+theorem go_grown (he : c.Entry) (hp : Placed code k) (hstp : ∀ st, Runtime.AllocAbort st → stop st) {r n : Nat}
     (hA : c.x.At k cur grown (P_grown c t r cur) g st) (ih : ∀ g' st2, c.x.At k cur store (P_store c t r cur) g' st2 → GO rt tb stop c n cur st2) :
     GO rt tb stop c n cur st := by
   obtain ⟨hbg, hP⟩ := hA.at2.p
@@ -126,7 +129,9 @@ theorem go_grown (he : c.Entry) (hp : Placed code k) (hstp : ∀ st, ProverAsm.S
     rw [eval_not, eval_isZero, decide_not]
     rfl
   refine .runs (hA.walk hp wGrown ⟨trivial, rfl, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (ih (gOf σGrown (grown.envAt k g st.data)) st' ?_)),
-    fun st' ⟨_, _, hpc⟩ ↦ .done _ (.inl (hstp _ ⟨_, by simp [ProverAsm.Statement.allocFailureEntries], hpc.1⟩)), trivial⟩)
+    fun st' ⟨hm, _, hpc⟩ ↦ .done _ (.inl (hstp _ (.of_raw hpc.1 (by
+      rw [show reg st'.data .rdi = _ from hm.regs .rdi (.lit 4) (by decide +kernel)]
+      exact (by decide : (4#64 : BitVec 64) ≠ 0))))), trivial⟩)
   obtain ⟨hs, h, names, pr, p, ids, hC, h29, hN, hrl, hI, h45, hlt, v, v1, v2⟩ := hP.resolve_left (of_decide_eq_true (hz.symm.trans hc.1))
   have hw := edgeOk2_within ok_grown
   have hg : ∀ j < 43, gOf σGrown (grown.envAt k g st.data) j = g j := fun j hj ↦ gOf_lt (m := 43) (by decide) hj _
@@ -143,7 +148,7 @@ theorem go_grown (he : c.Entry) (hp : Placed code k) (hstp : ∀ st, ProverAsm.S
   exact Nat.mod_mod _ _
 
 /-- **The loop over the task's hints**, `r` left. -/
-theorem go_ids (he : c.Entry) (hbud : rt.budget ≤ c.S) (hp : Placed code k) (hstp : ∀ st, ProverAsm.Statement.AtAllocFailure st → stop st)
+theorem go_ids (he : c.Entry) (hbud : rt.budget ≤ c.S) (hp : Placed code k) (hstp : ∀ st, Runtime.AllocAbort st → stop st)
     (hNx : NextFn rt c.S tb stop) {E : Nat} (hEnd : ∀ m, E ≤ m → ∀ cur' g' st2, c.x.At k cur' freed (P_end c t cur') g' st2 → GO rt tb stop c m cur' st2) :
     ∀ (r m : Nat), 4 * r + 4 + E ≤ m → ∀ cur g st, c.x.At k cur loop (P_loop c t r cur) g st → GO rt tb stop c m cur st
   | r, m, hm, cur, g, st, hA => by

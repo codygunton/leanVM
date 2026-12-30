@@ -30,9 +30,9 @@ structure PlanCode [Host] (kc kn kg kf kr ka : Nat) : Prop where
   rehash : Placed ProverX64V3Clmul.Execute.ExecuteFoldClosure0.code kr
   alloc : Placed ProverX64V3Clmul.Std.AllocGlobal.code ka
 
-/-- **The closure's contract in a claim**: 656 bytes of stack more than the allocator. -/
+/-- **The closure's contract in a claim**: 656 bytes of stack more than the allocator. Its only stop is a failed allocation. -/
 theorem closureFn [Host] {kc kn kg kf kr ka : Nat} (hc : PlanCode kc kn kg kf kr ka) {rt : Runtime} {S : Nat} (hS : rt.budget + 656 ≤ S) {tb : BitVec 64}
-    {stop : MachineState → Prop} (hstp : ∀ st, ProverAsm.Statement.AtAllocFailure st → stop st) : ClosFn rt S tb stop := by
+    {stop : MachineState → Prop} (hstp : ∀ st, Runtime.AllocAbort st → stop st) : ClosFn rt S tb stop := by
   obtain ⟨S, rfl⟩ : ∃ S', S = S' + 144 + 320 := ⟨S - 464, by omega⟩
   exact Closure.clos_fn (S := S + 144) (by omega) hc.closAt hc.clos hstp (Next.next_fn (by omega) hc.nextAt hc.next
     (growOneFn hc.grow hc.finish (by omega) hstp) (StrRehash.strRehashFn hc.rehash hc.alloc (by omega) hstp))

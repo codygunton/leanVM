@@ -135,7 +135,7 @@ theorem go_entry (he : c.Entry) (hp : Placed code k) {n : Nat}
       rw [l1, add64]
 
 /-- **The tasks left**, from a task's start. -/
-theorem clos_go (he : c.Entry) (hbud : rt.budget ≤ c.S) (hp : Placed code k) (hstp : ∀ st, ProverAsm.Statement.AtAllocFailure st → stop st)
+theorem clos_go (he : c.Entry) (hbud : rt.budget ≤ c.S) (hp : Placed code k) (hstp : ∀ st, Runtime.AllocAbort st → stop st)
     (hNx : NextFn rt c.S tb stop) : ∀ (n t m : Nat), c.stop - t = n → endsFrom c.ls t n ≤ m → ∀ cur g st, c.x.At k cur task (P_task c t cur) g st →
       GO rt tb stop c m cur st
   | 0, t, _, h, _, _, _, _, hA => by
@@ -158,7 +158,7 @@ theorem clos_go (he : c.Entry) (hbud : rt.budget ≤ c.S) (hp : Placed code k) (
 
 /-- **The closure's contract in a claim**, with `S` bytes of stack for its callees and `frameSize` for it. -/
 theorem clos_fn {S K : Nat} (hbud : rt.budget ≤ S) (hent : Kraken.label! ProverX64V3Clmul.Execute.ExecutePlanClosure0.entryLabel = Host.addrOf K)
-    (hp : Placed code K) (hstp : ∀ st, ProverAsm.Statement.AtAllocFailure st → stop st) (hNx : NextFn rt S tb stop) :
+    (hp : Placed code K) (hstp : ∀ st, Runtime.AllocAbort st → stop st) (hNx : NextFn rt S tb stop) :
     ClosFn rt (S + frameSize) tb stop := by
   intro y R W cs m hP
   obtain rfl := hP.block

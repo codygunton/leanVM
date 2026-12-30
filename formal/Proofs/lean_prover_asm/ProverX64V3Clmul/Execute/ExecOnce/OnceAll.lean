@@ -138,7 +138,7 @@ theorem once_in {k St Sp Sd kr km : Nat} {Stp Cs : MachineState → Prop} {y : W
     exact Fragment.apart_of_disjoint hb0 (by decide) hn (h.objs (reg m .r9, 24) (by simp [onceWr])).2.1 fun q hq hs ↦ live b hb q hq (.inr hs)
   obtain ⟨s1, s2, s3, s4, s5⟩ := hl.site _ _ _ _ _ _ _ _ _ _ (h.preVocab hX) hI
   have hw : Eventually (step1 Host.exe) _ ⟨m, Host.addrOf k⟩ := once_known (Block := Block) hpl h hsp hv hser hl.once hl.loop hl.seg hl.labs shimRepr_laws hlive hvec hset hcs hst
-    ⟨s1, s2, s3, s4, s5, roomT, roomP, topo, pool, roomD, by omega, drain, lone, once_claim hcode roomC hca⟩ hX (fun q hq ↦ own_image hs.image.loader.scratch hq) hI (once_format hcode lone hroom) (once_errNew hcode lone hroom) (lone.tls.up (by omega))
+    ⟨s1, s2, s3, s4, s5, roomT, roomP, topo, pool, roomD, by omega, drain, lone, once_claim hcode roomC fun _ h ↦ hca _ h.1⟩ hX (fun q hq ↦ own_image hs.image.loader.scratch hq) hI (once_format hcode lone hroom) (once_errNew hcode lone hroom) (lone.tls.up (by omega))
     (once_lib hcode lone hbc hdk hroom) hl.errno (fun w _ h2 ↦ envLookup_call henv (entry_of_shared h2 hsp hv hl.once shimRepr_laws shimRepr_name).1 h2 hs.image hl.fixed hkey) (fun q hq hf ↦ hl.fixed q hf (h.run.2 q (.inr ⟨(reg m .r9, 24), by simp [onceWr], hq⟩))) (lone.free.up (by omega)) lone.free (by unfold onceCallRoom at hroom; omega) hdk hkr hkm
     (fun R r H' plan prog T s bl' t d ⟨a, ⟨e, hw, b⟩, c⟩ ↦ hseg R r H' plan prog T s bl' t d ⟨a, ⟨e, hw, σ, H, bl, seg, m, h, b⟩, c⟩) hwalk
   rw [show Kraken.label! executeOnceLabel = Host.addrOf k from hpl.label (j := 0) rfl]

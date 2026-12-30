@@ -14,7 +14,8 @@ the two walks that a copy checks are `GrowOne`'s.
 - `GrowIn`: the entry. The claim gives the old block `cs`, none for the capacity 0.
 - `GrowOut`: the return, with the new block in place of the old one. On an error the run is at `handle_error`, a stop.
 - `grow_one_alloc_gen`: the contract from a copy's two walks and its `finish_grow`'s contract in any shape `PF` that the state at the call meets;
-  `grow_one_alloc`: for the copies that pass the alignment in R8 and the size in R9.
+  `grow_one_alloc_fit`: for the copies that pass the alignment in R8 and the size in R9; `grow_one_alloc`: the same for a stop set with all of `handle_error`.
+  For a new size in bounds the stop has an alignment in RDI, not `0`: it is no capacity overflow.
 -/
 
 namespace ProverAsm.Runtime.X64.GrowOne
@@ -48,11 +49,12 @@ def GrowOut (size align : Nat) (h : VecHdr) (m : MachineData) (cs' : List (BitVe
     size * h'.cap.toNat < 2 ^ 63 ∧ h'.ptr.toNat % align = 0 ∧ cs' = h'.block size ∧ BlocksMapped m'.dmem cs' ∧
     BytesAt m'.dmem h'.ptr (NativeRustcX64.bytesOf m.dmem h.ptr (size * h.cap.toNat))
 
-/-- After `finish_grow`: the new capacity (ghost 20); the tag (ghost 21) is `1`, or `0` and the pointer (ghost 22) the new block. -/
-def PostA [Kraken.Labels] (size S : Nat) (R W : BitVec 64 → Prop) (h : VecHdr) (m0 : MachineData) (cs' : List (BitVec 64 × Nat))
+/-- After `finish_grow`: the new capacity (ghost 20); the tag (ghost 21) is `1`, the error's first word (ghost 22) not `0` for a size
+in bounds, or `0` and the pointer (ghost 22) the new block. -/
+def PostA [Kraken.Labels] (size al S : Nat) (R W : BitVec 64 → Prop) (h : VecHdr) (m0 : MachineData) (cs' : List (BitVec 64 × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 20).toNat = max (2 * h.cap.toNat) 4 ∧
-    (g 21 = 1#64 ∨ (g 21 = 0#64 ∧ size * (g 20).toNat < 2 ^ 63 ∧ (g 22).toNat % 8 = 0 ∧
+    ((g 21 = 1#64 ∧ (size * max (2 * h.cap.toNat) 4 + al ≤ 2 ^ 63 → g 22 ≠ 0)) ∨ (g 21 = 0#64 ∧ size * (g 20).toNat < 2 ^ 63 ∧ (g 22).toNat % 8 = 0 ∧
       BlocksMapped d.dmem [(g 22, size * (g 20).toNat)] ∧ (∀ q, InWords [(g 22, size * (g 20).toNat)] q → ¬ AllocRd S R W m0 [] q) ∧
       BytesAt d.dmem (g 22) (NativeRustcX64.bytesOf m0.dmem h.ptr (size * h.cap.toNat)) ∧ cs' = [(g 22, size * (g 20).toNat)]))
 
@@ -115,7 +117,7 @@ theorem call_go {al j : Nat} {PF : (BitVec 64 → Prop) → (BitVec 64 → Prop)
       (allocRel S R W m0))
     {st1 : MachineState} (hm : Match ((entry n).envAt k (g0R m0) m0) (callLeaf fgL a8 r9 n).S st1.data)
     (hpc : Stop.Ok ((entry n).envAt k (g0R m0) m0) k st1 (.call fgL n))
-    (cont : ∀ g' st2 cs', At2 k m0 48 (AllocOut S R W m0 (LowStack S 48 m0)) NoH (post n) (PostA size S R W h m0 cs') g' st2
+    (cont : ∀ g' st2 cs', At2 k m0 48 (AllocOut S R W m0 (LowStack S 48 m0)) NoH (post n) (PostA size al S R W h m0 cs') g' st2
       (allocRel S R W m0) → AllocGo rt S tb R W m0 (fun _ _ ↦ True) stop End 0 cs' st2) :
     AllocGo rt S tb R W m0 (fun _ _ ↦ True) stop End j cs st1 := by
   have hst := I.stack
@@ -198,8 +200,8 @@ theorem call_go {al j : Nat} {PF : (BitVec 64 → Prop) → (BitVec 64 → Prop)
     show _ ∨ (_ ∧ size * (ncapS.eval ((entry n).envAt k (g0R m0) m0)).toNat < _ ∧ _)
     rw [show gC [(20, ncapS)] [] [(0, 8, 21), (0, 16, 22)] ((entry n).envAt k (g0R m0) m0) st2.data 20 =
       ncapS.eval ((entry n).envAt k (g0R m0) m0) from rfl, ← hnb]
-    rcases hres with ⟨hw, -⟩ | ⟨hw, hle, hma, hbl, hby, rfl⟩
-    · exact .inl hw
+    rcases hres with ⟨hw, -, hz⟩ | ⟨hw, hle, hma, hbl, hby, rfl⟩
+    · exact .inl ⟨hw, fun hf ↦ hz (by rw [hnb, hncap]; exact hf)⟩
     refine .inr ⟨hw, by omega, hma 3 (by decide) h8, hbl, hf.off, ?_, rfl⟩
     refine bytesAt_prefix (K := min (size * h.cap.toNat) (nbOf size st1.data))
       (Nat.le_min.mpr ⟨Nat.le_refl _, by rw [hnb]; exact Nat.mul_le_mul_left _ (by omega)⟩) ?_
@@ -212,11 +214,12 @@ theorem call_go {al j : Nat} {PF : (BitVec 64 → Prop) → (BitVec 64 → Prop)
       exact List.mem_singleton_self _
 
 /-- **After `finish_grow`**: its error stops at `handle_error`; else the `RawVecInner` takes the new capacity and block, and the function returns. -/
-theorem post_go (hp : NativeRustcX64.Placed code k) (hP : run code jt [] (post n).i (post n).S = some (postLeaves n))
+theorem post_go {al : Nat} (hp : NativeRustcX64.Placed code k) (hP : run code jt [] (post n).i (post n).S = some (postLeaves n))
     (I : GrowIn size S h R W cs m0) (hS : 48 ≤ S) (hdvd : align ∣ 8)
-    (hstp : ∀ st : MachineState, st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" → stop st)
+    (hstp : ∀ st : MachineState, st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" →
+      (size * max (2 * h.cap.toNat) 4 + al ≤ 2 ^ 63 → reg st.data .rdi ≠ 0) → stop st)
     {g : Nat → BitVec 64} {st : MachineState} {cs' : List (BitVec 64 × Nat)}
-    (hA : At2 k m0 48 (AllocOut S R W m0 (LowStack S 48 m0)) NoH (post n) (PostA size S R W h m0 cs') g st (allocRel S R W m0)) :
+    (hA : At2 k m0 48 (AllocOut S R W m0 (LowStack S 48 m0)) NoH (post n) (PostA size al S R W h m0 cs') g st (allocRel S R W m0)) :
     AllocGo rt S tb R W m0 (fun _ _ ↦ True) stop (fun cs' st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       (∀ g, calleeSaved g = true → st.data.regs.get64 g = m0.regs.get64 g) ∧ GrowOut size align h m0 cs' st.data) 0 cs' st := by
   have hO := I.own hS
@@ -226,8 +229,15 @@ theorem post_go (hp : NativeRustcX64.Placed code k) (hP : run code jt [] (post n
     rw [hreg]; rfl
   rw [AllocGo]
   refine At2.walkR allocRun hp hA (hO.cutIn hreg rfl _) (cuts := []) (jt := jt) hP ⟨rfl, trivial, trivial⟩ ⟨?_, ?_, trivial⟩
-  · intro st' ⟨_, _, hpc⟩
-    exact .done _ (.inl (hpc.call_stop hstp))
+  · intro st' ⟨hm, hc, hpc⟩
+    refine .done _ (.inl (hstp _ hpc.1 fun hf ↦ ?_))
+    rw [show reg st'.data .rdi = _ from hm.regs .rdi (.var 22) rfl]
+    refine (hA.p.2.2.resolve_right fun h0 ↦ ?_).2 hf
+    have hc1 : (SBool.cmp .eq .W32 (.un (.bytes 0 4) .W64 (.var 21)) (.lit 1)).eval ((post n).envAt k g st.data) = true := hc.1
+    have hv : ((post n).envAt k g st.data).vars 21 = 0#64 := h0.1
+    simp only [SBool.eval, Sym.eval, hv] at hc1
+    revert hc1
+    decide
   intro st' ⟨hm, hc, hpc⟩
   obtain ⟨hdf, hn, htag⟩ := hA.p
   have h21 : g 21 ≠ 1#64 := fun h1 ↦ by
@@ -236,7 +246,7 @@ theorem post_go (hp : NativeRustcX64.Placed code k) (hP : run code jt [] (post n
     simp only [SBool.eval, Sym.eval, hv] at hc1
     revert hc1
     decide
-  obtain ⟨-, hb, hal, hbl, hoff, hby, rfl⟩ := htag.resolve_left h21
+  obtain ⟨-, hb, hal, hbl, hoff, hby, rfl⟩ := htag.resolve_left fun h1 ↦ h21 h1.1
   obtain ⟨⟨h1, h2, h3⟩, hso, hr⟩ := alloc_exit hO hA hreg hm hpc (lim := [(1, 0, 16)]) rfl frameR_sizes (by decide)
   have hw0 := wordAt_at hm hb1 (off := 0) (v := .var 20) (by decide) (by decide +kernel)
   have hw8 := wordAt_at hm hb1 (off := 8) (v := .var 22) (by decide) (by decide +kernel)
@@ -252,15 +262,16 @@ theorem post_go (hp : NativeRustcX64.Placed code k) (hP : run code jt [] (post n
 
 /-- **Every copy of `RawVec<T>::grow_one` in a claim**, for elements of `size ≥ 2` bytes aligned to a divisor of `8`: given its two walks (`hE`, `hP`), and
 its `finish_grow`'s contract with 48 bytes less of stack, in any shape `PF` that the state at the call meets (`hbr`); with as many segment ends. -/
-theorem grow_one_alloc_gen {sym : Label} {al j : Nat}
+theorem grow_one_alloc_gen {sym : Label} {al j : Nat} (h : VecHdr)
     {PF : (BitVec 64 → Prop) → (BitVec 64 → Prop) → List (BitVec 64 × Nat) → MachineData → Prop} (hp : NativeRustcX64.Placed code k)
     (hsym : code[0]? = some (.label sym)) (hE : run code jt [] (entry n).i (entry n).S = some [callLeaf fgL a8 r9 n])
     (hP : run code jt [] (post n).i (post n).S = some (postLeaves n))
     (hfg : AllocFn rt Sf tb stop j (Kraken.label! fgL) PF fun m ↦ FgOut size al m)
     (hbr : ∀ R W cs m, FgBase size Sf R W cs m → 8 ≤ nbOf size m → reg m .r8 = BitVec.ofNat 64 a8 →
       (∀ b, r9 = some b → reg m .r9 = BitVec.ofNat 64 b) → PF R W cs m)
-    (hstp : ∀ st : MachineState, st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" → stop st)
-    (hS : Sf + 48 ≤ S) (hsz : 2 ≤ size) (hdvd : align ∣ 8) (hal : 0 < al) (h : VecHdr) :
+    (hstp : ∀ st : MachineState, st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" →
+      (size * max (2 * h.cap.toNat) 4 + al ≤ 2 ^ 63 → reg st.data .rdi ≠ 0) → stop st)
+    (hS : Sf + 48 ≤ S) (hsz : 2 ≤ size) (hdvd : align ∣ 8) (hal : 0 < al) :
     AllocFn rt S tb stop j (Kraken.label! sym) (GrowIn size S h) (GrowOut size align h) := by
   intro R W cs m0 I
   rw [show Kraken.label! sym = Host.addrOf k from hp.label (j := 0) hsym]
@@ -275,24 +286,36 @@ theorem grow_one_alloc_gen {sym : Label} {al j : Nat}
   exact call_go I hS hsz hal hfg hbr hA hm hpc fun _ _ _ hA' ↦ post_go hp hP I (by omega) hdvd hstp hA'
 
 /-- **A copy that passes the alignment in R8 and the size in R9**, given `finish_grow`'s contract (`FinishGrow.fg_alloc_relabel`). -/
+theorem grow_one_alloc_fit {sym : Label} (h : VecHdr) (hp : NativeRustcX64.Placed code k) (hsym : code[0]? = some (.label sym))
+    (hE : run code jt [] (entry n).i (entry n).S = some [callLeaf fgL align (some size) n])
+    (hP : run code jt [] (post n).i (post n).S = some (postLeaves n))
+    (hfg : AllocFn rt Sf tb stop 1 (Kraken.label! fgL) (FgIn size Sf) fun m ↦ FgOut size (reg m .r8).toNat m)
+    (hstp : ∀ st : MachineState, st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" →
+      (size * max (2 * h.cap.toNat) 4 + align ≤ 2 ^ 63 → reg st.data .rdi ≠ 0) → stop st)
+    (hS : Sf + 48 ≤ S) (hsz : 2 ≤ size) (hsz64 : size < 2 ^ 64) (hdvd : align ∣ 8) (h0 : 0 < align) :
+    AllocFn rt S tb stop 1 (Kraken.label! sym) (GrowIn size S h) (GrowOut size align h) := by
+  have ha8 : align ≤ 8 := Nat.le_of_dvd (by decide) hdvd
+  refine grow_one_alloc_gen h (al := align) (PF := fun R W cs m ↦ FgIn size Sf R W cs m ∧ (reg m .r8).toNat = align) hp hsym hE hP
+    (hfg.mono (fun _ _ _ _ h ↦ h.1) fun _ _ _ m _ _ h hq ↦ h.2 ▸ hq) (fun R W cs m hb hn h8 h9 ↦ ?_) hstp hS hsz hdvd h0
+  have hr8 : (reg m .r8).toNat = align := by rw [h8, BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
+  exact ⟨⟨hb, ⟨by omega, by omega⟩, by rw [h9 size rfl, BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt hsz64, by omega⟩, hr8⟩
+
+/-- `grow_one_alloc_fit`, for a stop set with all of `handle_error`. -/
 theorem grow_one_alloc {sym : Label} (hp : NativeRustcX64.Placed code k) (hsym : code[0]? = some (.label sym))
     (hE : run code jt [] (entry n).i (entry n).S = some [callLeaf fgL align (some size) n])
     (hP : run code jt [] (post n).i (post n).S = some (postLeaves n))
     (hfg : AllocFn rt Sf tb stop 1 (Kraken.label! fgL) (FgIn size Sf) fun m ↦ FgOut size (reg m .r8).toNat m)
     (hstp : ∀ st : MachineState, st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" → stop st)
     (hS : Sf + 48 ≤ S) (hsz : 2 ≤ size) (hsz64 : size < 2 ^ 64) (hdvd : align ∣ 8) (h0 : 0 < align) (h : VecHdr) :
-    AllocFn rt S tb stop 1 (Kraken.label! sym) (GrowIn size S h) (GrowOut size align h) := by
-  have ha8 : align ≤ 8 := Nat.le_of_dvd (by decide) hdvd
-  refine grow_one_alloc_gen (al := align) (PF := fun R W cs m ↦ FgIn size Sf R W cs m ∧ (reg m .r8).toNat = align) hp hsym hE hP
-    (hfg.mono (fun _ _ _ _ h ↦ h.1) fun _ _ _ m _ _ h hq ↦ h.2 ▸ hq) (fun R W cs m hb hn h8 h9 ↦ ?_) hstp hS hsz hdvd h0 h
-  have hr8 : (reg m .r8).toNat = align := by rw [h8, BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
-  exact ⟨⟨hb, ⟨by omega, by omega⟩, by rw [h9 size rfl, BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt hsz64, by omega⟩, hr8⟩
+    AllocFn rt S tb stop 1 (Kraken.label! sym) (GrowIn size S h) (GrowOut size align h) :=
+  grow_one_alloc_fit h hp hsym hE hP hfg (fun _ hpc _ ↦ hstp _ hpc) hS hsz hsz64 hdvd h0
 
 end
 
 end
 
 #guard_axioms grow_one_alloc_gen
+#guard_axioms grow_one_alloc_fit
 #guard_axioms grow_one_alloc
 
 end ProverAsm.Runtime.X64.GrowOne

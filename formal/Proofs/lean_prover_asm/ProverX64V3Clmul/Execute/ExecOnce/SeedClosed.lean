@@ -14,20 +14,22 @@ import ProverAsm.Heavy
   holds with the pool's environment for the memory that the dispatches may write by the entry's state (`DispatchWr`), whatever the pool `P` that memory shows there.
 
 The premises that `once_closed_in` does not have: `hel`, the witness's own blocks are live and hold no shared byte; `hcap`, the lanes' `Vec` has no buffer; `hTa`,
-`isa::g_pow`'s `TABLES` are built. The stops are those of `once_closed_in` but for a segments' claim, which is past this call.
+`isa::g_pow`'s `TABLES` are built. The stops are those of `once_closed_in` but for a segments' claim, which is past this call,
+and a claim of the plan stops only at a failed allocation (`hca`).
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
-open ProverAsm.Statement (Input ValidInput AtAllocFailure)
+open ProverAsm.Statement (Input ValidInput)
 open ProverAsm.Statement.Build.X64 (gPowTablesLabel gPowBlocks GPowTablesAt)
 open ProverAsm.Statement.TranscriptTier (Region VecHdrAt InRegions)
 open ProverAsm.Model.Execute (Plan WalkState planNew maxCells)
 open ProverAsm.Model.End (HeapBlock shimRepr_name elemsBlocks)
 open ProverAsm.Model.End.Repr (shimRepr shimRepr_laws)
 open ProverX64V3Clmul.DispKit (SetupStops)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 
 public section
 
@@ -52,7 +54,7 @@ theorem seed_closed {Sl Sw Sc k ks ke : Nat} {seg : Bool} {Stp Cs : MachineState
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hmf : program.decoded.mainFrame < maxCells)
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
-    (hcs : ∀ st, Cs st → Stp st) (hca : ∀ st, AtAllocFailure st → Cs st) (hst : StopsOk Cs) (hset : SetupStops Stp (rt.withBudget Sl) tb off)
+    (hcs : ∀ st, Cs st → Stp st) (hca : ∀ st, AllocAbort st → Cs st) (hst : StopsOk Cs) (hset : SetupStops Stp (rt.withBudget Sl) tb off)
     {σ : RtState} {H : BitVec 64 → Prop} {bl : List HeapBlock} {m : MachineData} {P : PoolSt}
     (h : ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 shimRepr (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
       x program bl seg m)

@@ -26,7 +26,6 @@ open ProverX64V3Clmul.Execute.ExecuteFoldClosure0
 open ProverX64V3Clmul.Execute.CapFn (CapPre CapPost capFn nbN halfB needB)
 open ProverX64V3Clmul.KeccakGkr (scratchRet_iff toNat_add_of_lt scratch_iff)
 open ProverX64V3Clmul.Shim.Drop.Hints (nlo not32_lo)
-open ProverAsm.Statement (AtAllocFailure)
 
 @[expose] public section
 
@@ -221,7 +220,7 @@ theorem at34 (hp : NativeRustcX64.Placed code k') (he : Ent S N ctrl t mp R W m0
 
 /-- **From the entry**, through `fallible_with_capacity`. -/
 theorem at0 (hp : NativeRustcX64.Placed code k') (hpc' : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal.code k'')
-    (hstop : ∀ st, AtAllocFailure st → stop st) (he : Ent S N ctrl t mp R W m0) (hS : 128 + (rt.budget + 64) ≤ S)
+    (hstop : ∀ st, Runtime.AllocAbort st → stop st) (he : Ent S N ctrl t mp R W m0) (hS : 128 + (rt.budget + 64) ≤ S)
     (cont : ∀ st1 nb b, New S R W ctrl t m0 nb b → At34 S N R W ctrl t m0 nb b st1.data → st1.pc = Host.addrOf (k' + 34) →
       Go rt S tb N R W mp m0 stop j (tabBlk nb b :: oldBlk ctrl t) st1) :
     Go rt S tb N R W mp m0 stop (j + 1) (oldBlk ctrl t) ⟨m0, Kraken.label! strRehashLabel⟩ := by
@@ -284,7 +283,7 @@ theorem at0 (hp : NativeRustcX64.Placed code k') (hpc' : NativeRustcX64.Placed P
   have hsk := stackOk_down he.stack hf1.stk hf1.rsp0 hS
   -- The call.
   refine AllocFn.call (k₂ := j) (k := 1) (S' := rt.budget + 64) (R' := fun _ ↦ False) (W' := InRange (fr 128 m0 + BitVec.ofNat 64 48) 32)
-    (cs := []) (rest := oldBlk ctrl t) (capFn hpc' (Nat.le_refl _) fun st h ↦ hstop st h.1) hpc1.1 ⟨hsk, hf1.fm.df, fun l hl hne ↦ ?_, hdi ▸ hnw,
+    (cs := []) (rest := oldBlk ctrl t) (capFn hpc' (Nat.le_refl _) hstop) hpc1.1 ⟨hsk, hf1.fm.df, fun l hl hne ↦ ?_, hdi ▸ hnw,
       fun q hq ↦ hdi ▸ hq, fun q hq ↦ ?_, by omega, by omega, by omega, rfl⟩
     ⟨fun _ h ↦ h.elim, fun q hq ↦ ?_, fun q hq ↦ hf1.down he.stack hS hq⟩ (fun q ⟨_, h, _⟩ ↦ nomatch h) fun cs' st2 hpc2 hrsp hreg hQ hfr ↦ ?_
   · obtain ⟨h1, h2, h3⟩ := he.got l hl hne

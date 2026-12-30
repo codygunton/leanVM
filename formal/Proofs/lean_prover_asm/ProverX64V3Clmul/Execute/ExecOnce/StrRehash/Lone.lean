@@ -71,7 +71,7 @@ theorem strRehash_spec (hp : NativeRustcX64.Placed code k') (hpc' : NativeRustcX
       noWrap := h4.1 _ List.mem_cons_self
       wr := fun _ h ↦ h
       names := fun _ h ↦ h }
-  refine (AllocGo.lone L h0 _ _ σ ⟨m, _⟩ h0.start (goRehash (stop := AtAllocFailure) hp hpc' hS (fun _ h ↦ h) he)).monoR fun st' h' ↦ h'.symm.imp_left ?_
+  refine (AllocGo.lone L h0 _ _ σ ⟨m, _⟩ h0.start (goRehash (stop := AtAllocFailure) hp hpc' hS (fun _ h ↦ h.1) he)).monoR fun st' h' ↦ h'.symm.imp_left ?_
   rintro ⟨σ', bs, hl, h1, h2, h3, ⟨hd, ctrl', t', rfl, a2, a3, a4, a5, -, -⟩, hr⟩
   exact ⟨h1, h2, hd, hl.body.hole, σ', ctrl', t', hl.post h0 hr h3, hl.body.own,
     ⟨a2.ptr, a2.mask, a2.growth, a2.items, a2.align, a2.ctrlBytes, fun i hi hf ↦ strEntryIn_sub (fun _ h ↦ h.1) (a2.elems i hi hf)⟩,

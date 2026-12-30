@@ -22,7 +22,6 @@ open ProverAsm.Runtime.Hrk (word_written load_word inRange_at apart_of_off inRan
 open ProverX64V3Clmul.Execute.CapFn (add64 sub64 ofNat_self eq_ofNat toNat_lt64)
 open ProverX64V3Clmul.Execute.ExecOnce.PlanJob
 open ProverX64V3Clmul.Execute.ExecuteFoldClosure0
-open ProverAsm.Statement (AtAllocFailure)
 
 public section
 
@@ -46,7 +45,7 @@ theorem loop (hp : NativeRustcX64.Placed code k') (he : Ent S N ctrl t mp R W m0
 
 /-- **The whole walk**, with two segment ends, the calls of `malloc` and of `free`. -/
 theorem goRehash (hp : NativeRustcX64.Placed code k') (hpc' : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal.code k'')
-    (hS : rt.budget + 192 ≤ S) (hstop : ∀ st, AtAllocFailure st → stop st) (he : Ent S N ctrl t mp R W m0) :
+    (hS : rt.budget + 192 ≤ S) (hstop : ∀ st, Runtime.AllocAbort st → stop st) (he : Ent S N ctrl t mp R W m0) :
     Go rt S tb N R W mp m0 stop 2 (oldBlk ctrl t) ⟨m0, Kraken.label! strRehashLabel⟩ := by
   have hS' : 128 ≤ S := by omega
   refine at0 (j := 1) hp hpc' hstop he (by omega) fun st1 nb b hn h1 hpc1 ↦ at34 hp he hS' hn h1 hpc1 (fun st2 h2 h0 hpc2 ↦ ?_)
@@ -58,9 +57,9 @@ theorem goRehash (hp : NativeRustcX64.Placed code k') (hpc' : NativeRustcX64.Pla
     rw [hnil] at hfill
     exact end_ret hp he hS' hn (hfill.fin h2.mid h2.rdi h2.rsi h2.rax h2.r15) hpc2 h0
 
-/-- **The names' `reserve_rehash` in a claim.** -/
+/-- **The names' `reserve_rehash` in a claim.** Its only stop is a failed allocation. -/
 theorem strRehashFn (hp : NativeRustcX64.Placed code k') (hpc' : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal.code k'')
-    (hS : rt.budget + 192 ≤ S) (hstop : ∀ st, AtAllocFailure st → stop st) : StrRehashFn rt S tb stop := by
+    (hS : rt.budget + 192 ≤ S) (hstop : ∀ st, Runtime.AllocAbort st → stop st) : StrRehashFn rt S tb stop := by
   intro N ctrl t mp R W cs m0 he
   obtain rfl := he.block
   exact AllocGo.mono (fun _ _ h ↦ h) (fun _ _ h ↦ ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩) _ _ _ (goRehash hp hpc' hS hstop (.of he))
