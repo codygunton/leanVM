@@ -40,7 +40,6 @@ open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove
 open ProverAsm.Runtime
 open ProverAsm.Contract.Prove.PlacedCode (ListPlaced MorePlaced)
 open ProverAsm.Model.End (HeapBlock ReplayFacts)
-open ProverAsm.Model.End.Repr (callerShape shimShape)
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Trace (Emit)
@@ -58,10 +57,6 @@ open ProverEnd (replayFactsOf replayParts_of_execute)
 
 -- a witness in the imports has a concrete `Host`; this theorem is for every host
 set_option linter.concreteInstances false
-
--- the layout of the program in memory is the caller's in this file, never the C entry's
-attribute [-instance] shimShape
-attribute [local instance] callerShape
 
 @[expose] public section
 

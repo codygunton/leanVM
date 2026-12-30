@@ -1,6 +1,5 @@
 module
 
-public import ProverAsm.Model.End.CallerRepr
 public import ProverGuest.Input
 public import ProverEnd.ReplayParts
 public import ProverX64V3Clmul.Execute.ExecOnce.CallOnEach
@@ -31,7 +30,7 @@ So before 2658 no error return of `cpu::prove` is left. **The ends are**: 2658, 
 
 **`AllocAbort` speaks of addresses of labels.** That no overflow's or panic's entry has the address of a failed allocation's entry is not proved and not a premise here.
 
-**Open**: `CallerOk`, the placed code, the linked file, the library's contracts and the stacks. The program is in memory in the layout `callerShape`: with function ranges and source lines, as the compiler makes them, at most `2 ^ 32` of each and of the names' bytes. That the aggregation's memory has this layout is a part of `CallerOk` and is not proved. The aggregation's binary is another one than the pinned code's. Nothing is said after 2658.
+**Open**: `CallerOk`, the placed code, the linked file, the library's contracts and the stacks. **`CallerOk.call` is false for the aggregation's own `Program`**: its `fn_ranges` and `src_lines` are filled, and the relation of `ProgramCall` asks for both to be empty. The aggregation's binary is also another one than the pinned code's. Nothing is said after 2658.
 
 **For the guest of this fork, with the tables that `guest-export` writes.** Nothing here holds for another guest without new tables and new checks.
 -/
@@ -43,7 +42,6 @@ open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove
 open ProverAsm.Runtime
 open ProverAsm.Contract.Prove.PlacedCode (ListPlaced MorePlaced)
 open ProverAsm.Model.End (HeapBlock)
-open ProverAsm.Model.End.Repr (callerShape shimShape)
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Trace (Emit)
@@ -57,10 +55,6 @@ open ProverEnd (replayFactsOf replayParts_of_execute)
 -- a witness in the imports has a concrete `Host`; this theorem is for every host
 set_option linter.concreteInstances false
 
--- the layout of the program in memory is the caller's in this file, never the C entry's
-attribute [-instance] shimShape
-attribute [local instance] callerShape
-
 @[expose] public section
 
 /-- The input of the statement for the node `c`: the guest, its witness streams, its statement digest and its rate. -/
@@ -70,11 +64,11 @@ abbrev inputOf (c : GuestChoice) : ProverAsm.Statement.Input := guestInput c.sta
 structure CallerOk [Host] (rt : Runtime) (T : Nat) (σ : RtState) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program) (bl Lw : List HeapBlock) (tb : BitVec 64) (off : Nat) (H : BitVec 64 → Prop) (m : MachineData) : Prop where
   /-- The compiled program is the input's: its instructions, the hint table up to its order, the main frame, the stacked bytecode; the witness streams and the public input are the input's. -/
   content : ProgramOf x program
-  /-- The memory and the machine at the call: the arguments, with the program in the layout `callerShape` (any function ranges and source lines within its bounds), the shared memory, the image, the tables of `g`'s powers. The caller may have used the thread pool before: `TOPOLOGY` and `POOL` may each be set up or not. With `POOL` set up no stop inside a setup is an end (`CallHalt.warm`). -/
-  call : @ProgramCall callerShape _ rt T σ x program bl tb off H m
+  /-- The memory and the machine at the call: the arguments, the shared memory, the image, the tables of `g`'s powers. The caller may have used the thread pool before: `TOPOLOGY` and `POOL` may each be set up or not. With `POOL` set up no stop inside a setup is an end (`CallHalt.warm`). -/
+  call : ProgramCall rt T σ x program bl tb off H m
   /-- `Lw` names the blocks that the witness's inner vectors own, for the arguments and for the shared memory. -/
-  pre : CpuProvePreGot (@owned callerShape Lw) rt T σ x program bl x.rho m
-  inputs : InputsOff (@owned callerShape Lw) H (fun _ ↦ False) T σ program bl m
+  pre : CpuProvePreGot (owned Lw) rt T σ x program bl x.rho m
+  inputs : InputsOff (owned Lw) H (fun _ ↦ False) T σ program bl m
   /-- These blocks are live. -/
   live : ∀ b ∈ Lw, b ∈ σ.live
 

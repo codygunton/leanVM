@@ -28,12 +28,12 @@ The error of the rate is no end, since the rate is in `1..=4`.
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
-open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
 open ProverAsm.Runtime
 open ProverAsm.Contract.Prove.PlacedCode (ListPlaced MorePlaced runCode)
 open ProverAsm.Model.End (HeapBlock EntryTypes ReplayFacts)
+open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Model.Execute (ExecError WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Trace (Emit)
@@ -63,7 +63,7 @@ inductive FaultStop [Host] (Block : Type) (r : Nat → MachineState) (b : Prover
   | stopped (stop : CallHalt r b tb off cd st)
 
 /-- **Where one execution `r` of a call of `cpu::prove` comes to**, one of three: the statement's executor halts and the stack is in range (`CallEach`); it halts and the stack is too large, and a state of `r` is in `LateStop`; it fails, and a state of `r` is in `FaultStop`. -/
-def CallAny [CallShape] [Host] (Block : Type) (r : Nat → MachineState) (kp : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S k ks ke : Nat) (H : BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) : Prop :=
+def CallAny [Host] (Block : Type) (r : Nat → MachineState) (kp : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S k ks ke : Nat) (H : BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) : Prop :=
   (∃ (ex : Execution x.prog) (Rp : ReplayFacts x.prog x.input ex), x.execution = .ok ex ∧ CallEach Block r kp b tb off cd S k ks ke H x Rp program bl) ∨
     (∃ (ex : Execution x.prog) (m1 : ProverAsm.Model.Execute.Mem GPow) (y : WalkState GPow) (es : List Emit), x.execution = .ok ex ∧ SerialRun x program m1 y es ∧ StackTooLarge Block program y es ∧
       ∃ n, LateStop Block r b tb off cd H x program y es (r n)) ∨
@@ -80,7 +80,7 @@ private theorem setup_on {s : MachineState} {n : Nat} (h : SetupStopOf (OrOff (T
   h.imp (fun ⟨S, h1, h2, σ, h⟩ ↦ ⟨S, h1, h2, σ, h.1.on, h.2⟩) fun ⟨S, h1, h2, σ, T, h⟩ ↦ ⟨S, h1, h2, σ, T, h.1.on, h.2⟩
 
 /-- **A call whose stack is too large, in one given execution.** -/
-theorem call_late [CallShape]
+theorem call_late
     -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
     (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code: `cpu::prove` at `kp`, `prove_execution` at `cd`, `execute_once` and `segments::run`.
@@ -137,7 +137,7 @@ theorem call_late [CallShape]
   · exact .stopped (stop rfl (.segment (h.map fun _ h ↦ h.1)))
 
 /-- **A call on whose input the statement's executor fails, in one given execution.** -/
-theorem call_fault [CallShape]
+theorem call_fault
     -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
     (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code: `cpu::prove` at `kp`, `prove_execution` at `cd`, `execute_once` and `segments::run`.
@@ -186,7 +186,7 @@ theorem call_fault [CallShape]
   · exact fails err (.inl ⟨m1, hf⟩) hal
 
 /-- **One call of `cpu::prove` for any valid input in one given execution.** -/
-theorem call_any [CallShape]
+theorem call_any
     -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
     (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code: `cpu::prove` at `kp`, `prove_execution` at `cd`, and the executor's three functions.

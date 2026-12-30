@@ -26,12 +26,12 @@ The premises are those of `prove_from_program`. No contract of `start` or of the
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
-open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Prove.PlacedCode (ListPlaced MorePlaced runCode)
 open ProverAsm.Model.End (HeapBlock EntryTypes ReplayFacts)
+open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Trace (Emit)
@@ -44,7 +44,7 @@ open scoped List
 @[expose] public section
 
 /-- **What a call of `cpu::prove` from the context `b` came to**, on the path `L` from its entry, for the serial run `y`, `es` of the program that the caller has in memory. The setups of `TOPOLOGY` and `POOL` end in `Et` and `Ep`. -/
-inductive ProgramOut [CallShape] [Host] (Et Ep : MachineState → Prop) (Lc : LayoutEnds) (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd : Nat) (H : BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
+inductive ProgramOut [Host] (Et Ep : MachineState → Prop) (Lc : LayoutEnds) (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd : Nat) (H : BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
     {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (L : List MachineState) : Prop
   /-- The error exit of `prove_execution` (112): the stack of the run's layout is too large. -/
   | large {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} (serial : SerialRun x program m1 y es) (large : StackTooLarge Block program y es) {st : MachineState} (mem : st ∈ L) (pc : st.pc = Host.addrOf (cd + 112))
@@ -62,7 +62,7 @@ variable [Host] {rt : Runtime} {T k : Nat} {σ : RtState} {x : ProverAsm.Stateme
   {H : BitVec 64 → Prop} {m : MachineData} {Block : Type} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog}
 
 /-- **`cpu::prove` from its entry on one path**, for any causes `Lc` of a stop in `layout_of` that have the entries of a failed allocation, and for named ends `Et`, `Ep` of the two setups. -/
-theorem prove_from_program_run [CallShape] {W Et Ep : MachineState → Prop} {Lc : LayoutEnds} (hLc : HasAlloc Lc)
+theorem prove_from_program_run {W Et Ep : MachineState → Prop} {Lc : LayoutEnds} (hLc : HasAlloc Lc)
     -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
     (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The ends of the two setups, if the pool is not set up at the call.
@@ -117,7 +117,7 @@ theorem prove_from_program_run [CallShape] {W Et Ep : MachineState → Prop} {Lc
     obtain ⟨q', ⟨u, w, e, -, hf⟩, h⟩ := leg_first (D := []) (X := fun _ ↦ False) (Y := fun _ ↦ False) ⟨q, List.singleton_sublist.2 hq, .inl hx⟩ fun _ h ↦ h
     exact .stopped (h.resolve_right id) e fun s hs ↦ hf s (List.singleton_sublist.2 hs)
   replace hn : ∀ q ∈ (⟨m, Host.addrOf k⟩ :: l : List MachineState), ¬ RunStop .alloc Et Ep Lc (Runs Host.exe ⟨m, Host.addrOf k⟩) (progCtx k rt T σ m) tb off cd q := fun q hq h ↦ hn ⟨q, hq, h⟩
-  have h := EntryOnOf.whole_on (H := H) (h.resolve_left fun ⟨q, hq, h⟩ ↦ hn q hq h) (fun _ hq ↦ (hsteps.onPath.mem hq).1) hn A I.loaded (fun _ hc ↦ ⟨hc, id, fun _ _ _ _ ↦ rfl⟩)
+  have h := EntryOnOf.whole (H := H) (h.resolve_left fun ⟨q, hq, h⟩ ↦ hn q hq h) (fun _ hq ↦ (hsteps.onPath.mem hq).1) hn A I.loaded (fun _ hc ↦ ⟨hc, id, fun _ _ _ _ ↦ rfl⟩)
     (Er := StackTooLarge Block program y es) fun h ↦ (lateResult_iff hu).1 (h (by show 3968 ≤ T; omega))
   obtain ⟨q, hq, hqc, C, P, hP, hC, e1, σ1, ebl, kbl, Th, pool, wp, sc, h⟩ := h
   rcases h with ⟨s, hs, h⟩ | h
@@ -136,7 +136,7 @@ theorem prove_from_program_run [CallShape] {W Et Ep : MachineState → Prop} {Lc
 
 /-- **`cpu::prove` from its entry, with the entries of a failed allocation as the only stops outside the two setups** (`hfit`), for a caller that has the program in memory. `T`: the stack below the call.
 `AllocAbort` speaks of addresses of labels. That no overflow's or panic's entry has the address of a failed allocation's entry is not proved and not a premise here. -/
-theorem prove_from_program_allocOnly [CallShape]
+theorem prove_from_program_allocOnly
     -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
     (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code: `cpu::prove` at `k`, `prove_execution` at `cd`.

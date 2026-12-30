@@ -40,13 +40,13 @@ A Rust caller calls `cpu::prove` with a `Program` in memory, an input on which t
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
-open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Bus.Callees (layoutOfLabel)
 open ProverAsm.Contract.Prove.PlacedCode (ListPlaced MorePlaced runCode)
 open ProverAsm.Model.End (HeapBlock EntryTypes ReplayFacts)
+open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Orch (Callees)
@@ -73,7 +73,7 @@ def CallHalt [Host] (r : Nat → MachineState) (b : ProverX64V3Clmul.Shim.Ctx) (
     ∃ (m : MachineData) (Si : Nat), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Host.addrOf (cd + 118)⟩ ∧ PoolStopInOf (PoolHere r b.rt tb off b.m0) (holeRt b.rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ q
 
 /-- **The run that `cpu::prove` publishes, on the list `L`**, from its call at `b.m0`: 23 at `p`, 69 at `d` and `z`, with one page count `P`. `z` is at 118 with the build's arguments, or a stop inside the call of `layout_of` that `r` makes from `d`. -/
-def PublishedOnCall [CallShape] [Host] (Block : Type) (r : Nat → MachineState) (kp cd : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (x : ProverAsm.Statement.Input)
+def PublishedOnCall [Host] (Block : Type) (r : Nat → MachineState) (kp cd : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (x : ProverAsm.Statement.Input)
     (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (y : WalkState GPow) (es : List Emit) (L : List MachineState) : Prop :=
   ∃ (p z : MachineState) (d : MachineData) (σO σL : RtState) (HO HL : BitVec 64 → Prop) (ebl kbl : List HeapBlock) (P : Nat),
     [⟨b.m0, Kraken.label! cpuProveLabel⟩] ++ [p] ++ [⟨d, Host.addrOf (cd + 69)⟩] ++ [z] <+ L ∧ PagesOf (serialExec (Block := Block) program y es) P ∧
@@ -83,7 +83,7 @@ def PublishedOnCall [CallShape] [Host] (Block : Type) (r : Nat → MachineState)
         LayoutOwn r b.rt (execStack b) cd d z)
 
 /-- **The end of the build and of the trace's drop, on the list `L`**: `path`, the first call of `execute_once` at `m` and its call `c` of `segments::run`; `steps`, all steps from there to 2658 in their order; `joins`, at each join the model's segment; `passes`, no pass of the model's run is left out; `ready`, a state at 2658 with all that the next stage gets; `clean`, no state of `L` is at a stop. -/
-structure BuiltOnCall [CallShape] [Host] (Block : Type) (r : Nat → MachineState) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S k ks ke : Nat) (H : BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex)
+structure BuiltOnCall [Host] (Block : Type) (r : Nat → MachineState) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S k ks ke : Nat) (H : BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex)
     (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (y : WalkState GPow) (es : List Emit) (m : MachineData) (c : SegRun.Top.Ctx) (L : List MachineState) : Prop where
   path : [⟨b.m0, Kraken.label! cpuProveLabel⟩] ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [⟨c.m0, Host.addrOf c.k⟩] <+ L
   call : RunCall b.rt tb off S ks x program m c
@@ -95,7 +95,7 @@ structure BuiltOnCall [CallShape] [Host] (Block : Type) (r : Nat → MachineStat
   clean : ∀ q ∈ L, ¬ CallHalt r b tb off cd q
 
 /-- **One call of `cpu::prove` on the list `L`** of the states of the execution `r`. `y`, `es`: the program's serial run. -/
-structure CallOn [CallShape] [Host] (Block : Type) (r : Nat → MachineState) (kp : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S k ks ke : Nat) (H : BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex)
+structure CallOn [Host] (Block : Type) (r : Nat → MachineState) (kp : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S k ks ke : Nat) (H : BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex)
     (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (y : WalkState GPow) (es : List Emit) (L : List MachineState) : Prop where
   seed : ∃ m bl', [⟨b.m0, Kraken.label! cpuProveLabel⟩] ++ [⟨m, Kraken.label! executeOnceLabel⟩] <+ L ∧ OwnOnce b tb off (S + segRunFrame + frameSize) (fun _ ↦ H) x program bl b.σ₀ b.m0 bl' true m ∧
     SeedOnOf (OrOff (TopoHere r b.rt tb b.m0) r) (OrOff (PoolHere r b.rt tb off b.m0) r) b tb off S k ks ke x program b.σ₀ true m L ([⟨b.m0, Kraken.label! cpuProveLabel⟩] ++ [⟨m, Kraken.label! executeOnceLabel⟩])
@@ -105,7 +105,7 @@ structure CallOn [CallShape] [Host] (Block : Type) (r : Nat → MachineState) (k
   own : ∀ q ∈ L, (OrOff (TopoHere r b.rt tb b.m0) r q → TopoHere r b.rt tb b.m0 q) ∧ (OrOff (PoolHere r b.rt tb off b.m0) r q → PoolHere r b.rt tb off b.m0 q)
 
 /-- **One call of `cpu::prove` in the execution `r`**: the serial run of the program, its stack in range, `CallOn` up to a place of `r`, and the call of `layout_of`. -/
-structure CallEach [CallShape] [Host] (Block : Type) (r : Nat → MachineState) (kp : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S k ks ke : Nat) (H : BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex)
+structure CallEach [Host] (Block : Type) (r : Nat → MachineState) (kp : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S k ks ke : Nat) (H : BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex)
     (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) : Prop where
   run : ∃ m1 y es, SerialRun x program m1 y es ∧ y.1.unwrittenReads = #[] ∧ ¬ StackTooLarge Block program y es ∧ ∃ n, Met r (CallOn Block r kp b tb off cd S k ks ke H x Rp program bl y es) n
   layout : ∀ i, AtPublishedEntry Block b tb (tb + addrOf workerIdDtpoffLabel) off (fun _ ↦ H) x (r i) → ThroughLayout r b.rt (execStack b) cd (r i).data i
@@ -145,7 +145,7 @@ theorem setups_here {So : Nat} (hr : Trace r) (B : ProveLibrary rt T Sw So tb (t
   ⟨fun a b c d σ m hm ↦ (h.topo a b c d σ m hm).mono fun _ h ↦ h.imp_right (·.imp_left (⟨hu, ·⟩)), fun a b c σ T m hm ↦ (h.pool a b c σ T m hm).mono fun _ h ↦ h.imp_right (·.imp_left (⟨hu, ·⟩))⟩
 
 /-- **One call of `cpu::prove` in one given execution.** -/
-theorem call_each [CallShape]
+theorem call_each
     -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
     (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code: `cpu::prove` at `kp`, `prove_execution` at `cd`, and the executor's three functions.
@@ -205,7 +205,7 @@ theorem call_each [CallShape]
     have D := LayoutCall.of_run K (LayoutLib.of_contracts B.contracts.1 (Nat.le_add_right _ 176)) E (S := execStack b) (by omega) (by omega) (by omega) (by omega)
     have hown : ∀ d g, CallOrStop AllocAbort (Kraken.label! layoutOfLabel) (LayoutEntry rt (execStack b) cd d g) (LayoutBack rt (execStack b) d g) := fun _ g m hm ↦ (layoutOf_placed_alloc D) g _ _ _ m hm.1
     have once : ExecuteOnceSharedIn (fun st ↦ (AllocAbort st ∨ SetupStopOf Et Ep rt tb off ⟨m0, Host.addrOf kp⟩ st) ∨ ¬ Runs Host.exe ⟨m0, Host.addrOf kp⟩ st) (publishVocab tb off σ m0 m0.dmem)
-        (callRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) rt (S + segRunFrame + frameSize) x (fun q ↦ callMine T m0 q ∨ HeldMem σ H q) σ m0 :=
+        (shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) rt (S + segRunFrame + frameSize) x (fun q ↦ callMine T m0 q ∨ HeldMem σ H q) σ m0 :=
       fun σ' H' program' bl' seg m' hm' ↦ (once_limit_exact (Block := Block) (W := W) (Et := Et) (Ep := Ep) (fun _ ↦ .inl) (fun _ h ↦ .inr (.inl h)) (fun _ h ↦ .inr (.inr h)) hpl hks hkm c1 c2 c3 hs I.loaded hM hv hser B.contracts B.df
         (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨m0, Host.addrOf kp⟩ hN σ' H' program' bl' seg m' hm').mono fun _ h ↦ h.imp_right (·.imp_left fun h ↦ by
           rcases h with h | h | h
@@ -271,7 +271,7 @@ theorem call_each [CallShape]
     obtain ⟨m, _, -, -, -, -, q, hq, h⟩ := j1
     obtain ⟨c, hc, rfl, h⟩ := h.resolve_left fun h ↦ hn q (last_mem hq) (.way h)
     have hw := HeadsOnOf.map (End' := ReturnedWhole Ep False H Block PagesOf b tb off cd S k ke (fun _ ↦ H) x Rp program y es bl σ m0 m (r 0 :: l)) (Stop' := fun _ ↦ False) (fun q hq h ↦ hn q hq (.way h))
-      (fun _ h ↦ ReturnedOnOf.whole_on h ha hn A I.loaded (fun _ hc ↦ ⟨hc, id, fun _ _ _ _ ↦ rfl⟩) fun h ↦ fits ((lateResult_iff hu).1 (h (by show 3968 ≤ T; omega)))) h
+      (fun _ h ↦ ReturnedOnOf.whole h ha hn A I.loaded (fun _ hc ↦ ⟨hc, id, fun _ _ _ _ ↦ rfl⟩) fun h ↦ fits ((lateResult_iff hu).1 (h (by show 3968 ≤ T; omega)))) h
     obtain ⟨_, -, -, _, h'⟩ := id hw
     obtain ⟨_, h'⟩ := passesOn_end h'
     refine .inl ⟨m, c, hq, hc, hw, HeadsOnOf.joins hw, fun _ _ hp ↦ HeadsOnOf.pass hw hp, h'.ready hv hM hser, fun q hq h ↦ hn q hq ?_⟩
