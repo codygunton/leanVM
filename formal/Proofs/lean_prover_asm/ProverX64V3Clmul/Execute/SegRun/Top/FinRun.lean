@@ -64,7 +64,7 @@ theorem AtFin.finish_run (h : AtFin c s t yp p n es' bl own σ tb st) (hpre : En
     obtain ⟨_, _, -, -, -, -, h1⟩ := hS.ready.1.1
     exact h1
   obtain ⟨_, _, hD, -⟩ := D.model
-  exact (D.run hp hLy hpre hfreeT hcpyT hdrop (Leave.dispatchCounts_of_entry hpre) (hS.poolAt hD.base.sofar hT0 hls')).mono fun _ h2 ↦ .inr h2
+  exact (D.run hp hLy hpre hfreeT hcpyT hdrop (Leave.dispatchCounts_of_entry hpre) (hS.poolAt hD.base.sofar hT0 hls')).mono fun _ h2 ↦ .inr (.inl h2)
 
 end
 

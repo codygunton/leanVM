@@ -52,7 +52,7 @@ def Joins [Host] (G : Ctx → Prop) (I : WalkState GPow → Prop) (Stop : Machin
 structure RunStops [Host] (Stop : MachineState → Prop) (c : Ctx) : Prop where
   serial : ∀ {s : WalkState GPow} {st : MachineState}, Cont c s → PassStop c s st → Stop st
   next : ∀ {s : WalkState GPow} {st : MachineState}, LoopBy s → Joined c s st →
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ t yp p n, Dispatched c s t yp p n st') ∨ AtRet c st' ∨ Stop st') st
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ t yp p n, Dispatched c s t yp p n st') ∨ (AtRet c st' ∧ LastPass c s) ∨ Stop st') st
 
 end
 

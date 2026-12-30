@@ -76,7 +76,7 @@ theorem two_brk (G : Lib c) {y t u : WalkState GPow} {mk : Nat} {e : BitVec 64 �
     (hA : At2 c.k c.m0 frameSize (Out c) NoH w3 (AfterWalk c (itOf c) t (c.es0 ++ it1Es c s y mk es') (.at y.2.1.pc mk 2) σ bl
       (fb ++ [(g 65, 8 * t.2.1.streams.size)]) tb limTw d) g st c.rel)
     (hw : ProverAsm.Model.Execute.walk c.plan (.at y.2.1.pc mk 2) t.2.2 t.1 t.2.1 = .ok (false, u)) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtRet c st' ∧ NoReady c s) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtRet c st' ∧ PassEnds c s) st := by
   have hI := hO.it1
   have hS : stFree none w3.S = true := t3_err.2.2.2.2.2
   have h0 : (w3.envAt c.k g st.data).base 0 = c.R - 8#64 := (sc_at hA (C := w3) rfl).2
@@ -108,7 +108,7 @@ theorem two_brk (G : Lib c) {y t u : WalkState GPow} {mk : Nat} {e : BitVec 64 �
     ⟨fun _ ↦ trivial, fun _ ↦ trivial, fun _ ↦ rfl, fun _ ↦ trivial, fun hc ↦ absurd (hbt hc.2.1) nofun, trivial⟩
     ⟨fun _ ⟨_, hc, _⟩ ↦ absurd htag (tag_ne hc.1), fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_, fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_,
       fun _ ⟨_, hc, _⟩ ↦ absurd (hbt hc.2.1) nofun, fun _ ⟨_, hc, _⟩ ↦ absurd (hbt hc.2.1) nofun, trivial⟩).mono
-    fun _ h ↦ ⟨h, .of_exit hI.walk1 hprep⟩
+    fun _ h ↦ ⟨h, .of_exit hI.walk1 hprep nofun⟩
   · obtain ⟨⟨hok, hcv⟩, -⟩ := t3_leaves
     have hf := (Pred.flag_ev (E := (w3.withRet 4833).envAt c.k g st.data) hc.1).2 rfl
     obtain rfl : fb = [] := (hF.flagG.resolve_left fun h' ↦ hf h'.1).2
@@ -123,7 +123,7 @@ theorem two_brk (G : Lib c) {y t u : WalkState GPow} {mk : Nat} {e : BitVec 64 �
 
 /-- **From the return of the walk to iteration 2** (373) to its cursors in a block (549), or to the epilogue. -/
 theorem two_back (G : Lib c) (h : Two373 c s es' st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Two549 c s es' st' ∨ (AtRet c st' ∧ NoReady c s) ∨ AllocAbort st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ Two549 c s es' st' ∨ (AtRet c st' ∧ PassEnds c s) ∨ AllocAbort st') st := by
   obtain ⟨y, t, mk, e, sm, g, bl, tb, σ, fb, d, hO, -, hcl, hF, hd, hA⟩ := h
   cases hw : ProverAsm.Model.Execute.walk c.plan (.at y.2.1.pc mk 2) t.2.2 t.1 t.2.1 with
   | error err => exact (two_err G hO hF.flagG hF.small hd hA hw).mono fun _ h ↦ .inr (.inl h)

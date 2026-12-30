@@ -54,12 +54,12 @@ structure PassLib [Host] (c : Ctx) : Prop where
 
 /-- **The two halves of a pass**, up to the stops `Stop`, where the loop's head has `I`. The call that runs is one of `G`: a pass that
 sets the pool up goes on as another call (`Ctx.rebase`). `serial`: from the head to the dispatch, or to the end of a pass without one. `launch`: from the
-dispatch through the workers, the merge and the drops, or to the return (a failed dispatch). -/
+dispatch through the workers, the merge and the drops, or to the return (a failed dispatch). The code returns only in a pass that ends the model's run (`LastPass`). -/
 structure Turns [Host] (G : Ctx → Prop) (I : WalkState GPow → Prop) (Stop : MachineState → Prop) : Prop where
   serial : ∀ {c s st}, G c → I s → Face44 c s st → Eventually (step1 Host.exe)
-    (fun st' ↦ Face1873 c s st' ∨ AtHead c s st' ∨ AtRet c st' ∨ Stop st') st
+    (fun st' ↦ Face1873 c s st' ∨ AtHead c s st' ∨ (AtRet c st' ∧ LastPass c s) ∨ Stop st') st
   launch : ∀ {c s st}, G c → I s → Face1873 c s st → Eventually (step1 Host.exe)
-    (fun st' ↦ (∃ c' t yp p n, G c' ∧ Dispatched c' s t yp p n st') ∨ (∃ c', G c' ∧ AtRet c' st') ∨ Stop st') st
+    (fun st' ↦ (∃ c' t yp p n, G c' ∧ Dispatched c' s t yp p n st') ∨ (∃ c', G c' ∧ AtRet c' st' ∧ LastPass c' s) ∨ Stop st') st
 
 end
 
@@ -67,10 +67,10 @@ public section
 
 variable [Host] {G : Ctx → Prop} {c : Ctx} {I : WalkState GPow → Prop} {Stop : MachineState → Prop} {s : WalkState GPow} {st : MachineState}
 
-/-- **One pass**: back at the head with more steps, or the epilogue, or a stop. The call may be another one of `G` then. -/
+/-- **One pass**: back at the head with more steps, or the epilogue where the model's pass does not go on, or a stop. The call may be another one of `G` then. -/
 theorem pass (hG : ∀ {c}, G c → PassLib c) (R : Turns G I Stop) (hI : ∀ {c}, G c → PassKeeps c I) (hc : G c)
     (hs : I s) (h : Face44 c s st) : Eventually (step1 Host.exe) (fun st' ↦
-      (∃ c' w, G c' ∧ (s.2.1.steps < w.2.1.steps ∧ s.2.1.steps < maxSteps) ∧ I w ∧ Face44 c' w st') ∨ (∃ c', G c' ∧ AtRet c' st') ∨ Stop st') st := by
+      (∃ c' w, G c' ∧ (s.2.1.steps < w.2.1.steps ∧ s.2.1.steps < maxSteps) ∧ I w ∧ Face44 c' w st') ∨ (∃ c', G c' ∧ AtRet c' st' ∧ LastPass c' s) ∨ Stop st') st := by
   refine (R.serial hc hs h).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨y, w, es', bl, σ, tb, hw, hq, h1⟩ | h1 | h1
   · refine (R.launch hc hs h1).bind fun st2 h2 ↦ ?_
@@ -79,11 +79,9 @@ theorem pass (hG : ∀ {c}, G c → PassLib c) (R : Turns G I Stop) (hI : ∀ {c
     · exact .done _ (.inr h2)
     have L := hG hc'
     obtain ⟨v, hpass, rfl⟩ := hD.pass
-    refine (drops_head L.placed L.pre L.layout L.free L.cpy L.drop L.counts hD hP).mono fun st3 h3 ↦ ?_
-    rcases h3 with ⟨w, hdw, h3⟩ | h3
-    · have hb : body (execDriver c'.plan) (segMachine c'.plan) c'.threads t (.cont w) := ⟨_, hpass.prep, _, hdw, rfl⟩
-      exact .inl ⟨c', w, hc', pass_steps hpass.walk hb, hI hc' hpass.walk hb hs, h3⟩
-    · exact .inr (.inl ⟨c', hc', h3⟩)
+    refine (drops_head L.placed L.pre L.layout L.free L.cpy L.drop L.counts hD hP).mono fun st3 ⟨w, hdw, h3⟩ ↦ ?_
+    have hb : body (execDriver c'.plan) (segMachine c'.plan) c'.threads t (.cont w) := ⟨_, hpass.prep, _, hdw, rfl⟩
+    exact .inl ⟨c', w, hc', pass_steps hpass.walk hb, hI hc' hpass.walk hb hs, h3⟩
   · exact .done _ (.inl ⟨c, w, hc, pass_steps hw ⟨_, hq, rfl⟩, hI hc hw ⟨_, hq, rfl⟩ hs, es', bl, σ, tb, h1⟩)
   · exact .done _ (.inr (.inl ⟨c, hc, h1⟩))
   · exact .done _ (.inr (.inr h1))
@@ -93,9 +91,10 @@ theorem passes (hG : ∀ {c}, G c → PassLib c) (R : Turns G I Stop) (hI : ∀ 
     (c : Ctx) (s : WalkState GPow) (st : MachineState) (hc : G c) (hs : I s) (h : Face44 c s st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ c', G c' ∧ AtRet c' st') ∨ Stop st') st := by
   refine (pass hG R hI hc hs h).bind fun st1 h1 ↦ ?_
-  rcases h1 with ⟨c', w, hc', hlt, hw, h1⟩ | h1
+  rcases h1 with ⟨c', w, hc', hlt, hw, h1⟩ | ⟨c', hc', h1, -⟩ | h1
   · exact passes hG R hI c' w st1 hc' hw h1
-  · exact .done _ h1
+  · exact .done _ (.inl ⟨c', hc', h1⟩)
+  · exact .done _ (.inr h1)
 termination_by maxSteps - s.2.1.steps
 decreasing_by omega
 
