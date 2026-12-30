@@ -752,7 +752,8 @@ at its procedure linkage table entry, `PltJmp`; no footprint holds the GOT slot 
 its code never runs as plain instructions: on a worker the host's code would return the dispatcher's block),
 `__cxa_thread_atexit_impl` (the tail call of `std`'s `register`), `posix_memalign` (the new line) and `free`
 (`FreeIn`, the old line), both in `finish_grow`. `__tls_get_addr` is here too: its contract (`TlsGetAddrSpec`)
-lets it change the runtime's memory, as for a block that the loader makes at the first use. Each is called at its entry as its runtime contract asks, and every
+lets it change the runtime's memory, as for a block that the loader makes at the first use, and leaves any value in the
+return address's 8 bytes (`SlotAny`). Each is called at its entry as its runtime contract asks, and every
 return that the contract allows reaches `post`. Its stack and return address, and the caller's bytes that its
 contract names (the 16-byte `tls_index`, the 8-byte `out`, the freed block), are within `Rd` and `Wr`; its
 accesses to the runtime's memory and to unmapped memory are the runtime's, as `calloc`'s (`CallocIn`, the last case). That
@@ -764,7 +765,7 @@ def RtCallIn [Kraken.Labels] (rt : Runtime) (tb : BitVec 64) (Rd Wr : BitVec 64 
     NoWrap (reg m .rdi) 16 ∧ m.df = false ∧
     (∀ q, scratchRet m S q ∨ InRange (reg m .rdi) 16 q → Rd q) ∧
     (∀ q, scratchRet m S q → Wr q) ∧
-    ∀ st', RetOf (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
+    ∀ st', RetOf (fun m ↦ SlotAny m fun m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
       reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧ HoleKept m m') ∧
       m'.df = false) m st' → post st') ∨
   (∃ S σ, rt.Takes S σ ∧ st.pc = Kraken.label! "__cxa_thread_atexit_impl" ∧ RtPre rt S σ m ∧ m.df = false ∧

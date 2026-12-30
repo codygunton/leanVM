@@ -98,16 +98,22 @@ def FutexWakeSpec [Host] (S : Nat) : Prop :=
   Spec (Kraken.label! "syscall") (fun m ↦ FutexWakePre S m ∧ m.df = false)
     (fun m m' ↦ NoEffectPost S m m' ∧ m'.df = false)
 
+/-- `Q` holds with some bytes in place of the return address's 8 bytes, at `m`'s RSP: `m'` may hold any value there. -/
+def SlotAny (m : MachineData) (Q : MachineData → Prop) (m' : MachineData) : Prop :=
+  ∃ d, Q { m' with dmem := d } ∧ SameOutside d m'.dmem (InRange (rspOf m) 8) ∧ Kept d m'.dmem
+
 /-- `__tls_get_addr`'s contract on a thread whose block of thread-local storage is at `tb`: RDI
 points to a `tls_index` (a module id and an offset, 8 bytes each) that does not wrap around; RAX is
 `tb` plus the offset. The call may allocate the block on the thread's first access, in the
 runtime's memory: it becomes the runtime's (`σ'.own`), never a block handed to the program, so the
-live blocks are unchanged, and never in the hole (`HoleKept`). -/
+live blocks are unchanged, and never in the hole (`HoleKept`). The return address's 8 bytes may hold any
+value after the return (`SlotAny`): in the linked file the linker has a move in place of the call, which does
+not write them. -/
 def TlsGetAddrSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
   ∀ σ, Spec (Kraken.label! "__tls_get_addr")
     (fun m ↦ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧ NoWrap (reg m .rdi) 16 ∧
       m.df = false)
-    (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
+    (fun m ↦ SlotAny m fun m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
       reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧
       HoleKept m m') ∧ m'.df = false)
 
