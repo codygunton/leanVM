@@ -124,7 +124,7 @@ inductive CallStop [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off 
   taken the model can not tell this return from the one with 16, so both are allowed;
 - `built`: the executor halts (`halts`) and the stack fits (`fits`): the fields of `RunOut.built`. `path`: `start`'s return `r`, `cpu::prove`'s call at `m0`, the first call of `execute_once` at `m`, its
   call `c` of `segments::run`. `steps`: all steps from there to 2658, in order. `passes`: no pass of the model's run is left out. `ready`: a state on `L` at 2658 with all that
-  the next stage gets (`CommitReady`). The states that `CommitReady` names inside (`mx`, `m1`, `cut`) are not said to be on `L`;
+  the next stage gets (`CommitReady`). `CallEndClosed.readyOn` says that the states that `CommitReady` names inside are on `L`;
 - `stopped`: a state at a stop. For a run that halts, `prove_run` says more: which steps are before it;
 - `frame`, `lost`: **the two open ends**, both for a fault only. `frame`: `cpu::prove`'s entry with a main frame of `2^28` cells or more; the fault is `outOfMemory` at `pc` 0. `lost`: inside
   `execute_once`, with the right error in memory and a bad pointer in the lanes' `Vec` (`LanesLost`). Nothing is proved after these two states. -/
