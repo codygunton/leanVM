@@ -55,8 +55,8 @@ def GroupNum (A : Label → Nat) (g : List (Label × List UInt8) × List (Label 
     (g.2.Pairwise fun s s' ↦ NumOff A (s.1, s.2, 8) (s'.1, s'.2, 8)) ∧
     ∀ t ∈ g.1, ∀ s ∈ g.2, NumOff A (t.1, 0, t.2.length) (s.1, s.2, 8)
 
-/-- The regions of `I` that are no read-only object, and the runtime's GOT slots. -/
-def otherRg (I : Image) : List Rg := gotRg (I.got ++ I.weak) ++ tlsRg I ++ stRg I ++ gotRg runtimeSyms
+/-- The regions of `I` that have a section of their own, and the runtime's GOT slots. -/
+def ownRg (I : Image) : List Rg := gotRg (I.got ++ I.weak) ++ stRg I ++ gotRg runtimeSyms
 
 end
 
@@ -159,6 +159,34 @@ private theorem at_apart_of_num (hX : lay.structuralOkExt spec X = true) {A : La
     rw [e, e']
     exact hn
 
+/-- **Two objects in sections of two kinds `T` and `U` are apart**, if no section is of both kinds. -/
+theorem cover_cover_off (hX : lay.structuralOkExt spec X = true) {U : FlatSec Instr ConstExpr → Prop} {r r' : Rg}
+    (h : Cover spec lay X T r) (h' : Cover spec lay X U r') (hTU : ∀ s, T s → ¬ U s) (h0 : 0 < r.2.2)
+    (h0' : 0 < r'.2.2) :
+    letI : Host := mkX64HostExt spec lay X hX
+    r.Off r' := by
+  obtain ⟨a, ha, ⟨s, hs, -, -, h2⟩, hx⟩ := h
+  obtain ⟨b, hb, ⟨u, hu, -, -, g2⟩, hy⟩ := h'
+  have l1 := section_lt hX hs
+  have l2 := section_lt hX hu
+  have e := labelAt_addr hX ha (by omega)
+  have e' := labelAt_addr hX hb (by omega)
+  unfold Rg.Off Rg.lo
+  rw [e, e']
+  refine Classical.byContradiction fun hc ↦ ?_
+  obtain ⟨t, ht, hTt, t1, t2⟩ := hx (max (a + r.2.1) (b + r'.2.1)) (by omega) (by omega)
+  obtain ⟨v, hv, hUv, v1, v2⟩ := hy (max (a + r.2.1) (b + r'.2.1)) (by omega) (by omega)
+  have hne : t ≠ v := fun e ↦ hTU t hTt (e ▸ hUv)
+  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp ht
+  obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hv
+  have hpw := List.pairwise_iff_getElem.mp (X64ElfLayout.structuralOkExt_pairwise hX)
+  rcases Nat.lt_trichotomy i j with hij | rfl | hij
+  · have := hpw i j hi hj hij
+    omega
+  · exact absurd rfl hne
+  · have := hpw j i hj hi hij
+    omega
+
 /-- **`GroupApart` from the numbers of the layout.** -/
 theorem groupApart_of_num (hX : lay.structuralOkExt spec X = true)
     {g : List (Label × List UInt8) × List (Label × Nat)} {A : Label → Nat}
@@ -180,42 +208,51 @@ theorem groupApart_of_num (hX : lay.structuralOkExt spec X = true)
     have := ap _ (mem_group_table ht) _ (mem_group_word hs) (h3 t ht s hs)
     rwa [Rg.at_zero, Rg.at_word] at this
 
-/-- **`LinkOk I` where read-only tables may share bytes.** The read-only objects are in the sections `T` (`hro`); each
-listed GOT slot, `tls_index` and static, and each of the runtime's GOT slots, has a section of its own (`hs`), which is
-not in `T` (`hT`); no static is empty (`h0`); the alignments hold (`ha`); and the groups are apart on the layout's
-numbers (`hg`). -/
-theorem linkOk_of_cover (hX : lay.structuralOkExt spec X = true) {I : Image} (N : ImageNames I)
-    (hro : ∀ r ∈ roRg I, Cover spec lay X T r) (hs : ∀ r ∈ otherRg I, Span spec lay X r.1 (r.2.1 + r.2.2))
-    (hT : ∀ s, T s → ∀ r ∈ otherRg I, ∀ rest, s.prog ≠ .label r.1 :: rest) (h0 : ∀ s ∈ I.statics, 0 < s.2)
+/-- **`LinkOk I` where read-only tables may share bytes.** The read-only objects are in the sections `T` (`hro`) and not
+empty (`hr0`). The `tls_index`es are in the sections `U` (`ht`), where several can have one address. Each listed GOT
+slot and static, and each of the runtime's GOT slots, has a section of its own (`hs`), which is not in `T` or `U`
+(`hT`). No section is in both (`hTU`), and no static is empty (`h0`). The alignments hold (`ha`), and the groups are
+apart on the layout's numbers (`hg`). -/
+theorem linkOk_of_cover (hX : lay.structuralOkExt spec X = true) {U : FlatSec Instr ConstExpr → Prop} {I : Image}
+    (N : ImageNames I) (hro : ∀ r ∈ roRg I, Cover spec lay X T r) (hr0 : ∀ r ∈ roRg I, 0 < r.2.2)
+    (ht : ∀ r ∈ tlsRg I, Cover spec lay X U r) (hs : ∀ r ∈ ownRg I, Span spec lay X r.1 (r.2.1 + r.2.2))
+    (hT : ∀ s, T s ∨ U s → ∀ r ∈ ownRg I, ∀ rest, s.prog ≠ .label r.1 :: rest) (hTU : ∀ s, T s → ¬ U s)
+    (h0 : ∀ s ∈ I.statics, 0 < s.2)
     (ha : ∀ a ∈ I.aligns, ∃ v, LabelAt spec lay X a.1 v ∧ v < 2 ^ 64 ∧ v % a.2 = 0)
     (hg : ∀ g ∈ I.groups, ∃ A : Label → Nat, (∀ r ∈ groupRg g, LabelAt spec lay X r.1 (A r.1)) ∧ GroupNum A g) :
     letI : Host := mkX64HostExt spec lay X hX
     LinkOk I := by
   letI : Host := mkX64HostExt spec lay X hX
-  have mg : ∀ {r}, r ∈ gotRg (I.got ++ I.weak) → r ∈ otherRg I := fun h ↦
-    List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ h))
-  have mt : ∀ {r}, r ∈ tlsRg I → r ∈ otherRg I := fun h ↦
-    List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ h))
-  have ms : ∀ {r}, r ∈ stRg I → r ∈ otherRg I := fun h ↦ List.mem_append_left _ (List.mem_append_right _ h)
-  have mr : ∀ {r}, r ∈ gotRg runtimeSyms → r ∈ otherRg I := fun h ↦ List.mem_append_right _ h
-  have pos : ∀ r ∈ otherRg I, 0 < r.2.2 := fun r h ↦ by
-    simp only [otherRg, gotRg, tlsRg, stRg, List.mem_append, List.mem_map] at h
-    rcases h with ((⟨_, -, rfl⟩ | ⟨_, -, rfl⟩) | ⟨s, hs, rfl⟩) | ⟨_, -, rfl⟩
-    · exact Nat.succ_pos _
+  have mg : ∀ {r}, r ∈ gotRg (I.got ++ I.weak) → r ∈ ownRg I := fun h ↦
+    List.mem_append_left _ (List.mem_append_left _ h)
+  have ms : ∀ {r}, r ∈ stRg I → r ∈ ownRg I := fun h ↦ List.mem_append_left _ (List.mem_append_right _ h)
+  have mr : ∀ {r}, r ∈ gotRg runtimeSyms → r ∈ ownRg I := fun h ↦ List.mem_append_right _ h
+  have pos : ∀ r ∈ ownRg I, 0 < r.2.2 := fun r h ↦ by
+    simp only [ownRg, gotRg, stRg, List.mem_append, List.mem_map] at h
+    rcases h with (⟨_, -, rfl⟩ | ⟨s, hs, rfl⟩) | ⟨_, -, rfl⟩
     · exact Nat.succ_pos _
     · exact h0 s hs
     · exact Nat.succ_pos _
-  -- A read-only object against another one, and two others of different names.
-  have ro : ∀ {r r'}, r ∈ roRg I → r' ∈ otherRg I → r.Off r' := fun {r r'} h h' ↦
-    cover_off hX (hro r h) (hs r' h') (fun s hTs ↦ hT s hTs r' h') (pos r' h')
-  have ot : ∀ {r r'}, r ∈ otherRg I → r' ∈ otherRg I → r.1 ≠ r'.1 → r.Off r' := fun {r r'} h h' hne ↦
+  have tpos : ∀ r ∈ tlsRg I, 0 < r.2.2 := fun r h ↦ by
+    obtain ⟨_, -, rfl⟩ := List.mem_map.mp h
+    exact Nat.succ_pos _
+  -- A read-only object or a `tls_index` against an object with a section, the two against each other, and two of the last.
+  have co : ∀ {r r'}, r ∈ roRg I ∨ r ∈ tlsRg I → r' ∈ ownRg I → r.Off r' := fun {r r'} h h' ↦
+    h.elim (fun h ↦ cover_off hX (hro r h) (hs r' h') (fun s hTs ↦ hT s (.inl hTs) r' h') (pos r' h'))
+      fun h ↦ cover_off hX (ht r h) (hs r' h') (fun s hUs ↦ hT s (.inr hUs) r' h') (pos r' h')
+  have rt : ∀ {r r'}, r ∈ roRg I → r' ∈ tlsRg I → r.Off r' := fun {r r'} h h' ↦
+    cover_cover_off hX (hro r h) (ht r' h') hTU (hr0 r h) (tpos r' h')
+  have ot : ∀ {r r'}, r ∈ ownRg I → r' ∈ ownRg I → r.1 ≠ r'.1 → r.Off r' := fun {r r'} h h' hne ↦
     span_off hX (hs r h) (hs r' h') (.inl hne)
-  have fo : ∀ {r}, r ∈ otherRg I → r.Fits := fun {r} h ↦ span_fits hX (hs r h)
+  have fo : ∀ {r}, r ∈ ownRg I → r.Fits := fun {r} h ↦ span_fits hX (hs r h)
   have fr : ∀ {r}, r ∈ roRg I → r.Fits := fun {r} h ↦ cover_fits hX (hro r h)
-  -- Each region of the image is a read-only object or another one.
-  have cls : ∀ {r}, r ∈ roRg I ++ gotRg (I.got ++ I.weak) ++ tlsRg I → r ∈ roRg I ∨ r ∈ otherRg I := fun h ↦
-    (List.mem_append.mp h).elim (fun h ↦ (List.mem_append.mp h).imp_right mg) fun h ↦ .inr (mt h)
-  have fit : ∀ {r}, r ∈ roRg I ++ gotRg (I.got ++ I.weak) ++ tlsRg I → r.Fits := fun h ↦ (cls h).elim fr fo
+  have ft : ∀ {r}, r ∈ tlsRg I → r.Fits := fun {r} h ↦ cover_fits hX (ht r h)
+  -- Each region of the image is covered or has a section.
+  have cls : ∀ {r}, r ∈ roRg I ++ gotRg (I.got ++ I.weak) ++ tlsRg I →
+      (r ∈ roRg I ∨ r ∈ tlsRg I) ∨ r ∈ ownRg I := fun h ↦
+    (List.mem_append.mp h).elim (fun h ↦ (List.mem_append.mp h).imp .inl mg) fun h ↦ .inl (.inr h)
+  have fit : ∀ {r}, r ∈ roRg I ++ gotRg (I.got ++ I.weak) ++ tlsRg I → r.Fits := fun h ↦
+    (cls h).elim (fun h ↦ h.elim fr ft) fo
   have all : ∀ {r : BitVec 64 × Nat}, r ∈ I.fixed ++ I.writable →
       ∃ g ∈ roRg I ++ gotRg (I.got ++ I.weak) ++ tlsRg I ++ stRg I, g.Fits ∧ g.at = r := fun h ↦
     (List.mem_append.mp h).elim
@@ -229,31 +266,31 @@ theorem linkOk_of_cover (hX : lay.structuralOkExt spec X = true) {I : Image} (N 
     refine Rg.gotApart hf fun s hs' ↦ ⟨fo (mr hs'), ?_⟩
     have hne := N.got g hg s hs'
     rcases List.mem_append.mp hg with hg | hg
-    · exact (cls hg).elim (fun h ↦ ro h (mr hs')) fun h ↦ ot h (mr hs') hne
+    · exact (cls hg).elim (fun h ↦ co h (mr hs')) fun h ↦ ot h (mr hs') hne
     · exact ot (ms hg) (mr hs') hne
   · obtain ⟨g, hg, rfl⟩ := fixed_at h
     obtain ⟨g', hg', rfl⟩ := writable_at hw
     exact Rg.not_both (fit hg) (fo (ms hg'))
-      ((cls hg).elim (fun h ↦ ro h (ms hg')) fun h ↦ ot h (ms hg') (N.statics g hg g' hg')) hq
+      ((cls hg).elim (fun h ↦ co h (ms hg')) fun h ↦ ot h (ms hg') (N.statics g hg g' hg')) hq
   · obtain ⟨v, hv, hlt, hm⟩ := ha a h
     rw [labelAt_addr hX hv hlt]
     exact hm
-  · have key : ∀ c ∈ I.statics, (c.1, 0, c.2) ∈ otherRg I := fun c hc ↦ ms (List.mem_map.mpr ⟨c, hc, rfl⟩)
+  · have key : ∀ c ∈ I.statics, (c.1, 0, c.2) ∈ ownRg I := fun c hc ↦ ms (List.mem_map.mpr ⟨c, hc, rfl⟩)
     have := Rg.at_apart (fo (key a h)) (fo (key b hb)) (ot (key a h) (key b hb) (N.apart a h b hb hne))
     rwa [Rg.at_zero, Rg.at_zero] at this
   · have hl' : (gotLabel l, 0, 8) ∈ gotRg (I.got ++ I.weak) := List.mem_map.mpr ⟨l, hl, rfl⟩
     have key : ∃ g : Rg, g.at = r ∧ g.Fits ∧ g.Off (gotLabel l, 0, 8) := by
       rcases List.mem_append.mp h with h | h
       · obtain ⟨g, hg, e⟩ := readOnly_at h
-        exact ⟨g, e, fr hg, ro hg (mg hl')⟩
+        exact ⟨g, e, fr hg, co (.inl hg) (mg hl')⟩
       · obtain ⟨g, hg, e⟩ := tls_at h
-        exact ⟨g, e, fo (mt hg), ot (mt hg) (mg hl') (N.gotOff g (List.mem_append_right _ hg) _ hl')⟩
+        exact ⟨g, e, ft hg, co (.inr hg) (mg hl')⟩
     obtain ⟨g, rfl, hf, ho⟩ := key
     have := Rg.at_apart hf (fo (mg hl')) ho
     rwa [Rg.at_zero (gotLabel l)] at this
   · obtain ⟨g, hg, rfl⟩ := readOnly_at h
     have hl' : (l, 0, 16) ∈ tlsRg I := List.mem_map.mpr ⟨l, hl, rfl⟩
-    have := Rg.at_apart (fo (mt hl')) (fr hg) (ro hg (mt hl')).symm
+    have := Rg.at_apart (ft hl') (fr hg) (rt hg hl').symm
     rwa [Rg.at_zero l] at this
   · obtain ⟨A, hA, hn⟩ := hg g h
     exact groupApart_of_num hX hA hn
@@ -263,6 +300,7 @@ end
 #guard_axioms labelAt_addr
 #guard_axioms cover_of_section
 #guard_axioms cover_off
+#guard_axioms cover_cover_off
 #guard_axioms linkOk_of_cover
 
 end ProverAsm.Runtime.X64
