@@ -1,16 +1,20 @@
 module
 
-public import ProverAsm.Layout.X64.Build.S4.FillsInOrder
+public import ProverAsm.Layout.X64.Build.S4.FillAt
+public import ProverX64V3Clmul.Runtime.OnPath
 import ProverAsm.Layout.X64.Build.Back.Tables
 import ProverAsm.Heavy
 
 /-!
 # The build's six fills in their order, and what comes after them, on one path (x86-64)
 
-`warm_order` and `ColdIn.order` end at the last fill's return and drop the state after it. Here the path goes on from the end of the tables' loop (2126):
+`warm_calls` and `ColdIn.calls` reach the call of each table's fill from 2009, once for each table. Here the same steps are put one after the other: from the head of table `t` its call, its
+return, and from that return the head of table `t + 1`, up to the end of the tables' loop (2126).
 
-- `FillsTo L Call Done Stp P k t C`: `FillsOn`, and after the last return `P` of the states so far;
-- **`warm_order_to`**, **`ColdIn.order_to`**: the fills' orders with `P`, from what each state at 2126 gives (`hend`). With two threads or more and no pool at 2009 that state has the pool that a
+- `WarmDone`, `ColdDone`: a fill's return `r` from its call `c`, for the arguments and the pool at `c`;
+- `FillsTo L Call Done Stp P k t C`: on the path `L`, after the states `C`: the call of table `t`'s fill, its return, the call of table `t + 1`'s fill, and so on for `k` tables, and after the last
+  return `P` of the states so far; or a stop;
+- **`warm_order_to`**, **`ColdIn.order_to`**: this from a table's head, from what each state at 2126 gives (`hend`). With two threads or more and no pool at 2009 that state has the pool that a
   fill set up (`MovedAt`).
 -/
 
@@ -32,7 +36,22 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- **`FillsOn`, and then `P`** of the states that the path went through up to the return of the last of the `k` fills. A stop in the place of a call or of a return ends the list. -/
+/-- **The return `r` of table `t`'s fill from its call `c` with a pool**: the call's precondition and the pool's placement, and `FillReturn` at the build's directive `ret`. -/
+def WarmDone [Host] (rt : Runtime) (Sf : Nat) (cell tb : BitVec 64) (off ret : Nat) (a : BuildArgs) (t : Nat) (c r : MachineState) : Prop :=
+  ∃ v, (v, kindOf t) ∈ tableKinds ∧ c.pc = Kraken.label! v.fill ∧ retOf c.data = Host.addrOf ret ∧
+    ∃ σ T p wp sc x, sc.tbs 0 = tb ∧ sc.off = off ∧ CallArgs a t x ∧
+      TableFill.Entry ⟨rt, Sf, σ, T, p, wp, cell, tb, sc, kindOf t, x, c.data, none⟩ ∧ PoolPlaced σ T p wp cell sc c.data.dmem ∧
+      r.pc = retOf c.data ∧ rspOf r.data = rspOf c.data + 8#64 ∧ FillReturn ⟨rt, Sf, σ, T, p, wp, cell, tb, sc, kindOf t, x, c.data, none⟩ r.data
+
+/-- **The return `r` of table `t`'s fill from its call `c` with no pool**, `n` threads detected: `ColdPost` at the build's directive `ret`. -/
+def ColdDone [Host] (rt : Runtime) (Sf Si : Nat) (cell tb : BitVec 64) (off ret : Nat) (a : BuildArgs) (t n : Nat) (c r : MachineState) : Prop :=
+  ∃ v, (v, kindOf t) ∈ tableKinds ∧ c.pc = Kraken.label! v.fill ∧ retOf c.data = Host.addrOf ret ∧
+    ∃ σ p wp sc x, sc.tbs 0 = tb ∧ sc.off = off ∧ CallArgs a t x ∧
+      TableFill.Entry ⟨rt, Sf, σ, 1, p, wp, cell, tb, sc, kindOf t, x, c.data, some n⟩ ∧ ColdFill ⟨rt, Sf, σ, 1, p, wp, cell, tb, sc, kindOf t, x, c.data, some n⟩ n ∧
+      r.pc = retOf c.data ∧ rspOf r.data = rspOf c.data + 8#64 ∧ ColdPost ⟨rt, Sf, σ, 1, p, wp, cell, tb, sc, kindOf t, x, c.data, some n⟩ n Si (Disp.PlAt tb off) r.data
+
+/-- **The fills of `k` tables from table `t` on, in their order on the path `L` after the states `C`**: the call `c` of a table's fill (`Call`), its return `r` (`Done`), then the next table's.
+After the last return, `P` of the states so far. Or a stop (`Stp`) in the place of a call or of a return; then nothing is said of what comes after it. -/
 def FillsTo (L : List MachineState) (Call : Nat → MachineState → Prop) (Done : Nat → MachineState → MachineState → Prop) (Stp : MachineState → Prop) (P : List MachineState → Prop) :
     Nat → Nat → List MachineState → Prop
   | 0, _, C => P C
@@ -56,10 +75,15 @@ theorem FillsTo.map (h1 : ∀ t c, Call t c → Call' t c) (h2 : ∀ t c r, Done
   | 0, _, _, h => h4 _ h
   | _ + 1, _, _, ⟨c, k1, k2⟩ => ⟨c, k1, k2.imp (h3 c) fun ⟨k3, r, k4, k5⟩ ↦ ⟨h1 _ c k3, r, k4, k5.imp (h3 r) fun ⟨k6, k7⟩ ↦ ⟨h2 _ c r k6, k7.map h1 h2 h3 h4⟩⟩⟩
 
-/-- The fills alone. -/
-theorem FillsTo.fills : ∀ {k t : Nat} {C : List MachineState}, FillsTo L Call Done Stp P k t C → FillsOn L Call Done Stp k t C
-  | 0, _, _, _ => trivial
-  | _ + 1, _, _, ⟨c, h1, h2⟩ => ⟨c, h1, h2.imp_right fun ⟨h3, r, h4, h5⟩ ↦ ⟨h3, r, h4, h5.imp_right fun ⟨h6, h7⟩ ↦ ⟨h6, h7.fills⟩⟩⟩
+end
+
+section
+variable [Host] {rt : Runtime} {Sf Si off ret t n : Nat} {cell tb : BitVec 64} {a a' : BuildArgs} {c r : MachineState}
+
+/-- The same return for other arguments of the build with the same trace, program, memory and layout. -/
+theorem WarmDone.args (h : WarmDone rt Sf cell tb off ret a t c r) (hx : ∀ x, CallArgs a t x → CallArgs a' t x) : WarmDone rt Sf cell tb off ret a' t c r := by
+  obtain ⟨v, h1, h2, h3, σ, T, p, wp, sc, x, h4, h5, h6, h7⟩ := h
+  exact ⟨v, h1, h2, h3, σ, T, p, wp, sc, x, h4, h5, hx x h6, h7⟩
 
 end
 
@@ -153,15 +177,16 @@ variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sr Sp Sf Si off n
   (hτ : TausFit a.layout) (hSr : Sr + 8 ≤ S) (hfree : FreeSpec rt Sr) (hnc : NCommittedSpec) (hSp : Sp + 8 ≤ S)
   (hpad : PaddingKeptSpec rt Sp) (hmem : 0 < a.mem.len)
   (hcf : TableFill.ColdFillsSpecS rt Sf Si (tb + addrOf workerIdDtpoffLabel) tb off (Disp.PlAt tb off) Stp)
-  (hfs : TableFill.FillsSpecS rt Sf (tb + addrOf workerIdDtpoffLabel) tb off) (h2 : 2 ≤ n)
+  (hfs : TableFill.FillsSpecS rt Sf (tb + addrOf workerIdDtpoffLabel) tb off)
+include hp C hst hSf hτ hSr hfree hnc hSp hpad hmem hcf hfs
+
+/-- **The fills of tables `t` to 5 in their order, from table `t`'s head with no pool, then `P`.** After the fill that sets the pool up the calls are those with a pool. With one thread no fill
+sets a pool up, so this is for two threads or more, or for a `P` that says nothing. -/
+theorem ColdIn.order_to (hn2 : 2 ≤ n ∨ ∀ L C, P L C)
   (hP' : ∀ L {C D}, D <+ C → P L C → P L D)
   (hend : ∀ D st, (∃ line, MovedAt S σ0 (lineBlock line0 :: freed1 a) tb off prog img steps a.freeLanes n line m0 fun σn p wp sc m1 ↦
-    ∃ g, AtT cd m1 c2126 (PS4 none Q rt S σn n p wp (tb + addrOf workerIdDtpoffLabel) sc (onFoot a.freeLanes m1) cd tb m1 6 [] noS) g st) → Runs Host.exe s0 st → Can b D st (fun L ↦ P L (D ++ [st])))
-include hp C hst hSf hτ hSr hfree hnc hSp hpad hmem hcf hfs h2 hP' hend
-
-/-- **The fills of tables `t` to 5 in their order, from table `t`'s head with no pool, then `P`.** After the fill that sets the pool up the calls are those with a pool. -/
-theorem ColdIn.order_to : ∀ k t D st, t + k = 6 → (t < 6 → ∃ g, AtT cd m0 (cH t) (PS4 (some n) Q rt S σ0 1 pool wp0 (tb + addrOf workerIdDtpoffLabel) (coldScratch tb off line0)
-      (onFoot a m0) cd tb m0 t (freed1 a) (HeadS m0)) g st) → t < 6 → Runs Host.exe s0 st →
+    ∃ g, AtT cd m1 c2126 (PS4 none Q rt S σn n p wp (tb + addrOf workerIdDtpoffLabel) sc (onFoot a.freeLanes m1) cd tb m1 6 [] noS) g st) → Runs Host.exe s0 st → Can b D st (fun L ↦ P L (D ++ [st]))) : ∀ k t D st, t + k = 6 → (t < 6 → ∃ g, AtT cd m0 (cH t) (PS4 (some n) Q rt S σ0 1 pool wp0 (tb + addrOf workerIdDtpoffLabel) (coldScratch tb off line0)
+      (onFoot a m0) cd tb m0 t (freed1 a) (HeadS m0)) g st) → (t < 6 ∨ ∀ L C, P L C) → Runs Host.exe s0 st →
     Can b D st (fun L ↦ FillsTo L (fun t c ↦ (ColdCall Stp rt Sf Si (tb + addrOf workerIdDtpoffLabel) tb off (cd + 2113) a t n c ∨
         WarmCall Stp rt Sf (tb + addrOf workerIdDtpoffLabel) tb off (cd + 2113) a t c) ∧ Runs Host.exe s0 c)
       (fun t c r ↦ ColdDone rt Sf Si (tb + addrOf workerIdDtpoffLabel) tb off (cd + 2113) a t n c r ∨ WarmDone rt Sf (tb + addrOf workerIdDtpoffLabel) tb off (cd + 2113) a t c r)
@@ -170,9 +195,10 @@ theorem ColdIn.order_to : ∀ k t D st, t + k = 6 → (t < 6 → ∃ g, AtT cd m
   have hS8 := C.start.eight
   intro k
   induction k with
-  | zero => exact fun _ _ _ hk _ ht _ ↦ absurd hk (by omega)
+  | zero => exact fun _ _ _ hk _ ht _ ↦ ht.elim (fun ht ↦ absurd hk (by omega)) fun hT ↦ .pure fun _ _ ↦ hT _ _
   | succ k ih =>
-    intro t D st hk hA ht hr0
+    intro t D st hk hA _ hr0
+    have ht : t < 6 := by omega
     obtain ⟨g, hA⟩ := hA ht
     obtain ⟨v, hv, hf⟩ := tableKinds_at ht
     refine .next (count_step hp h hS8 hnc ht hA) fun s1 ⟨_, hA⟩ _ r1 ↦ .next (pad_step hp h hst.fail hSp hpad ht hA) fun s2 hx _ r2 ↦ ?_
@@ -219,14 +245,15 @@ theorem ColdIn.order_to : ∀ k t D st, t + k = 6 → (t < 6 → ∃ g, AtT cd m
     rcases hF with ⟨hn, hF⟩ | ⟨σ1, σ', p, wp, m, me, M, hF⟩
     · obtain ⟨g', hA'⟩ := A.ret h hSf ht hA (k1.trans h2) k2 hF
       -- the last fill, KECCAK's, dispatches, so with two threads the pool is there after it
-      have h5 : t ≠ 5 := by
-        rintro rfl
+      have h5 : t + 1 < 6 ∨ ∀ L C, P L C := hn2.imp_left fun hn2 ↦ by
+        by_contra ht5
+        obtain rfl : t = 5 := by omega
         rcases hn with hn | hn
         · omega
         · have := A.sg.steps_ge
           have hn : stepsOf (onFoot a m0) ≤ 32 := hn
           omega
-      refine .next (done_step hp h hSr hfree ht hA') fun s5 hx _ r5 ↦ (ih (t + 1) _ s5 (by omega) (fun h5 ↦ ?_) (by omega) ((rc.trans r4).trans r5)).mono fun L hL h ↦ fin hL h
+      refine .next (done_step hp h hSr hfree ht hA') fun s5 hx _ r5 ↦ (ih (t + 1) _ s5 (by omega) (fun h5 ↦ ?_) h5 ((rc.trans r4).trans r5)).mono fun L hL h ↦ fin hL h
       rcases hx with ⟨-, hx⟩ | ⟨h6, -⟩
       · exact hx
       · omega
@@ -245,7 +272,10 @@ theorem ColdIn.order_to : ∀ k t D st, t + k = 6 → (t < 6 → ∃ g, AtT cd m
         · exact hx
 
 /-- **The six fills in their order from 2009 with no pool, then `P`.** -/
-theorem ColdIn.order_to2009 {st : MachineState} (hL : a.LanesHeld)
+theorem ColdIn.order_to2009 (h2 : 2 ≤ n)
+  (hP' : ∀ L {C D}, D <+ C → P L C → P L D)
+  (hend : ∀ D st, (∃ line, MovedAt S σ0 (lineBlock line0 :: freed1 a) tb off prog img steps a.freeLanes n line m0 fun σn p wp sc m1 ↦
+    ∃ g, AtT cd m1 c2126 (PS4 none Q rt S σn n p wp (tb + addrOf workerIdDtpoffLabel) sc (onFoot a.freeLanes m1) cd tb m1 6 [] noS) g st) → Runs Host.exe s0 st → Can b D st (fun L ↦ P L (D ++ [st]))) {st : MachineState} (hL : a.LanesHeld)
     (hx : At2009 (some n) Stp Q rt S σ0 1 pool wp0 (tb + addrOf workerIdDtpoffLabel) (coldScratch tb off line0) (onFoot a m0) cd tb m0 st) {D : List MachineState}
     (hr0 : Runs Host.exe s0 st) :
     Can b D st (fun L ↦ Stp st ∨ FillsTo L (fun t c ↦ (ColdCall Stp rt Sf Si (tb + addrOf workerIdDtpoffLabel) tb off (cd + 2113) a t n c ∨
@@ -257,7 +287,7 @@ theorem ColdIn.order_to2009 {st : MachineState} (hL : a.LanesHeld)
   rcases start_at h hL hS8 hmem hx with hx | ⟨g, hA⟩
   · exact .pure fun _ _ ↦ .inl hx
   refine .next (start_step hp h hSr hfree hA) fun s ⟨g, hA⟩ _ r1 ↦ .next (f1_step hp h hL hSr hfree hA) fun s ⟨g, hA⟩ _ r2 ↦ .next (f2_step hp h hS8 hA) fun s ⟨g, hA⟩ _ r3 ↦ ?_
-  exact (C.order_to hp hst hSf hτ hSr hfree hnc hSp hpad hmem hcf hfs h2 hP' hend 6 0 _ s rfl (fun _ ↦ ⟨g, hA⟩) (by decide) (((hr0.trans r1).trans r2).trans r3)).mono fun L _ h ↦
+  exact (C.order_to hp hst hSf hτ hSr hfree hnc hSp hpad hmem hcf hfs (.inl h2) hP' hend 6 0 _ s rfl (fun _ ↦ ⟨g, hA⟩) (.inl (by decide)) (((hr0.trans r1).trans r2).trans r3)).mono fun L _ h ↦
     .inr (FillsTo.anti (hP' _) (((List.sublist_append_left _ _).trans (List.sublist_append_left _ _)).trans (List.sublist_append_left _ _)) h)
 
 end
