@@ -59,7 +59,7 @@ theorem FillsOn.map (h1 : ∀ t c, Call t c → Call' t c) (h2 : ∀ t c r, Done
 /-- The fills alone. -/
 theorem FillsTo.fills : ∀ {k t : Nat} {C : List MachineState}, FillsTo L Call Done Stp P k t C → FillsOn L Call Done Stp k t C
   | 0, _, _, _ => trivial
-  | _ + 1, _, _, ⟨c, h1, h2⟩ => ⟨c, h1, h2.imp_right fun ⟨h3, r, h4, h5⟩ ↦ ⟨h3, r, h4, h5.imp_right fun ⟨h6, h7⟩ ↦ ⟨h6, h7.fills⟩⟩⟩
+  | _ + 1, _, _, ⟨c, h1, h2⟩ => ⟨c, h1, h2.imp_right fun ⟨h3, r, h4, h5⟩ ↦ ⟨h3, r, h4, h5.imp_right fun ⟨h6, h7⟩ ↦ ⟨h6, FillsTo.fills h7⟩⟩⟩
 
 end
 

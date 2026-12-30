@@ -166,11 +166,11 @@ theorem ReturnedOn.whole (h : ReturnedOn Block b tb off cd S k ke Hm x Rp progra
     ReturnedWhole Block b tb off cd S k ke Hm x Rp program y es bl0 σ0 m0 m L D := by
   obtain ⟨r, hr, h⟩ := h
   obtain ⟨⟨r1, r2, r3⟩, h⟩ := h.resolve_left fun h ↦ hn r (mem_last hr) h.atStop
-  refine ⟨r, hr, r1, r2, r3, h.imp (fun h ↦ ⟨h.1, h.2.whole hn⟩) fun ⟨h0, h⟩ ↦ ⟨h0, ?_⟩⟩
+  refine ⟨r, hr, r1, r2, r3, h.imp (fun h ↦ ⟨h.1, EntryOn.whole h.2 hn⟩) fun ⟨h0, h⟩ ↦ ⟨h0, ?_⟩⟩
   obtain ⟨m2, σ1, H1, -, g0, g1, w, hw, h⟩ := h
   obtain ⟨⟨w1, w2⟩, K, σ, bl, t, w3, w4, e, he, h⟩ := h.resolve_left fun h ↦ hn w (mem_last hw) h.atStop
   obtain ⟨⟨e1, e2, e3⟩, r', hr', ⟨g2, g3, g4⟩, h⟩ := h.resolve_left fun h ↦ hn e (mem_last he) (atStop_of_atAllocFailure h.1)
-  exact ⟨m2, σ1, H1, w, e, r', hr', g0, g1, w1, w2, ⟨K, σ, bl, t, w3, w4, e1, e2, e3⟩, g2, g3, g4, h.whole hn⟩
+  exact ⟨m2, σ1, H1, w, e, r', hr', g0, g1, w1, w2, ⟨K, σ, bl, t, w3, w4, e1, e2, e3⟩, g2, g3, g4, EntryOn.whole h hn⟩
 
 end
 
@@ -211,7 +211,7 @@ theorem ProvePasses.whole {Block : Type} {Sp : MachineState → Prop} {C₀ : Ca
   refine ⟨r, q, hq, h1, h.imp_right ?_⟩
   rintro ⟨m0, σ0, program, bl0, m1, y, es, rfl, hA, -, -, -, -, -, m, _, -, -, -, -, q, hq, h⟩
   obtain ⟨c, hc, rfl, h⟩ := h.resolve_left fun h ↦ hn q (mem_last hq) h.atStop
-  replace h := h.map (fun q hq h ↦ hn q hq (WayStopOf.atStop h)) fun _ h ↦ ReturnedOn.whole h hn
+  replace h := HeadsOn.map (fun q hq h ↦ hn q hq (WayStopOf.atStop h)) (fun _ h ↦ ReturnedOn.whole h hn) h
   exact ⟨program, y, es, bl0, σ0, m0, m, c, rfl, hA, hc, hq, h, fun _ _ hp ↦ h.pass hp⟩
 
 end

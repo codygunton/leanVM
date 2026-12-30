@@ -71,11 +71,13 @@ theorem Back.own_same (hB : Back c σ σ' bl own own nb tb tb' d d') (hL : Layou
   · exact not_inRange_of_apart' ((List.pairwise_append.mp hd.2).2.2 r hr b hb)
       (hB.before.apart.2.2 r (hB.before.live_of_lv (List.mem_append_left own hr))).2.1 hnw hr' hin
 
-/-- **The walk to iteration 2** (360 to 373). -/
-theorem two_walk (G : Lib c) (h : One360 c s es' st) {Stp : MachineState → Prop} (hwalk : ∀ y t mk,
+/-- **From 360 to the call of `walk::<Mem>` to iteration 2**, and from there to its return (373), or a stop of the walk. -/
+theorem two_cut (G : Lib c) (h : One360 c s es' st) {Stp : MachineState → Prop} (hwalk : ∀ y t mk,
       Walk (execInterp c.plan) .first s (.ok (true, y)) → interpMark c.plan y.2.1.pc = some mk →
       Walk (execInterp c.plan) (.at y.2.1.pc mk 1) y (.ok (true, t)) → WalkFrom c t (.at y.2.1.pc mk 2) Stp) :
-    Eventually (step1 Host.exe) (fun st' ↦ Two373 c s es' st' ∨ Stp st') st := by
+    Eventually (step1 Host.exe) (fun w ↦ ∃ y t mk, Walk (execInterp c.plan) .first s (.ok (true, y)) ∧ interpMark c.plan y.2.1.pc = some mk ∧
+      Walk (execInterp c.plan) (.at y.2.1.pc mk 1) y (.ok (true, t)) ∧ AtWalk c 373 t (.at y.2.1.pc mk 2) w ∧
+        Eventually (step1 Host.exe) (fun st' ↦ Two373 c s es' st' ∨ Stp st') w) st := by
   obtain ⟨y, t, mk, e, sm, g, bl, tb, σ, fb, hO, h65, hH, hF⟩ := h
   obtain ⟨hregs, hw, hlim, hS, hww, hok, hcv⟩ := two_leaf
   have hso := hH.core.sofar
@@ -86,13 +88,15 @@ theorem two_walk (G : Lib c) (h : One360 c s es' st) {Stp : MachineState → Pro
   have h0 : ((zc.withRet 373).envAt c.k g st.data).regions[0]? = some (c.R - 8#64, 2456) := by
     show ((zc.withRet 373).regions g)[0]? = _
     rw [hAr]; rfl
-  refine (walk_call G.pre G.layout (hwalk _ _ _ hO.it1.walk1 hO.it1.mark hO.it1.walk2) G.pre.table.1 (i' := 373) (ret' := 0) (B := w3) rfl hH.baseG hA (fun _ _ ↦ by rw [hAr])
+  have hstop : StopAtE st1.data.dmem (Ctx.R c + 1744#64) (.at y.2.1.pc mk 2) := stop_written hm1 hww h0 hO.it1.ghosts.pc hO.it1.ghosts.mark hO.it1.ghosts.markLt (by decide)
+  refine .done _ ⟨y, t, mk, hO.it1.walk1, hO.it1.mark, hO.it1.walk2, at_walk G.pre G.layout hA (fun _ _ ↦ by rw [hAr]) (hH.core.pre G.pre G.layout) hso hH.df hm1 hregs hw hlim hpc1 hstop,
+    (walk_call G.pre G.layout (hwalk _ _ _ hO.it1.walk1 hO.it1.mark hO.it1.walk2) G.pre.table.1 (i' := 373) (ret' := 0) (B := w3) rfl hH.baseG hA (fun _ _ ↦ by rw [hAr])
     (hH.core.pre G.pre G.layout) hso (fun b hb hm ↦ ?_) hH.df hm1 hregs hw hlim (by decide) hH.core.site hpc1
-    (stop_written hm1 hww h0 hO.it1.ghosts.pc hO.it1.ghosts.mark hO.it1.ghosts.markLt (by decide))
+    hstop
     (fun r b n hr h ↦ by
       rw [hAr, List.getElem?_eq_none (by rw [baseRegions_length]; exact hr)] at h
       cases h)
-    (σs := []) (res := []) (resM := resM3) (by decide) (by decide) hok hcv).mono fun st2 h ↦ h.imp_left fun h ↦ ?_
+    (σs := []) (res := []) (resM := resM3) (by decide) (by decide) hok hcv).mono fun st2 h ↦ h.imp_left fun h ↦ ?_⟩
   · exact not_apart_self (hH.core.pos (List.mem_append_right _ hb))
       ((List.pairwise_append.mp hH.core.apart.2).2.2 b hm b hb)
   · have gk : ∀ j, (exOf [] resM3).contains j = false →
@@ -109,6 +113,13 @@ theorem two_walk (G : Lib c) (h : One360 c s es' st) {Stp : MachineState → Pro
     · obtain ⟨b, hb, hin⟩ := hq
       exact (hW.back.own_same G.layout hH.core.apart q ⟨b, hb, hin⟩).trans
         (hl.out q (hso.live_safe (hso.live_of_lv (List.mem_append_right _ hb)) hin).2)
+
+/-- **The walk to iteration 2** (360 to 373). -/
+theorem two_walk (G : Lib c) (h : One360 c s es' st) {Stp : MachineState → Prop} (hwalk : ∀ y t mk,
+      Walk (execInterp c.plan) .first s (.ok (true, y)) → interpMark c.plan y.2.1.pc = some mk →
+      Walk (execInterp c.plan) (.at y.2.1.pc mk 1) y (.ok (true, t)) → WalkFrom c t (.at y.2.1.pc mk 2) Stp) :
+    Eventually (step1 Host.exe) (fun st' ↦ Two373 c s es' st' ∨ Stp st') st :=
+  (two_cut G h hwalk).bind fun _ ⟨_, _, _, _, _, _, _, h⟩ ↦ h
 
 end
 

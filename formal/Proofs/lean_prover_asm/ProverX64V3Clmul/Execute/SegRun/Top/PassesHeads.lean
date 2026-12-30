@@ -18,6 +18,7 @@ open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Model.Execute (WalkState Plan)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (Walk body body_det execDriver execInterp segMachine)
+open ProverX64V3Clmul.DispKit (namedLeg)
 open ProverX64V3Clmul.Execute.SegRun.Top.Serial
 open scoped List
 
@@ -45,7 +46,7 @@ theorem GoesOn.same (h : GoesOn c off c') : c'.plan = c.plan ∧ c'.threads = c.
   rcases h with rfl | ⟨_, _, _, _, _, _, _, _, _, -, rfl⟩ <;> exact ⟨rfl, rfl⟩
 
 /-- **Each pass of the model's run from `s` is on the path**, where the list of passes from the head `st` has no stop. -/
-theorem PassesOn.pass (h : PassesOn (fun _ ↦ False) off End L k c s D) {st : MachineState} (hst : st ∈ L) (hf : Face44 c s st) (hn : PassHead c.plan c.threads s n z) :
+theorem PassesOn.pass {ws : Bool} (h : PassesOn namedLeg ws (fun _ ↦ False) off End L k c s D) {st : MachineState} (hst : st ∈ L) (hf : Face44 c s st) (hn : PassHead c.plan c.threads s n z) :
     ∃ c' st', st' ∈ L ∧ Face44 c' z st' := by
   have mem : ∀ {D : List MachineState} {q : MachineState}, D ++ [q] <+ L → q ∈ L := fun h ↦ h.subset (List.mem_append_right _ (List.mem_singleton_self _))
   induction k generalizing c s D n st with
@@ -55,8 +56,8 @@ theorem PassesOn.pass (h : PassesOn (fun _ ↦ False) off End L k c s D) {st : M
     | 0, .first => exact ⟨c, st, hst, hf⟩
     | n + 1, hn =>
       obtain ⟨y, w, h1, h2, h3⟩ := hn.front
-      obtain ⟨-, q, hq, h⟩ := h
-      rcases h with h | ⟨h, -⟩ | ⟨y', w', a1, a2, a3, a4⟩ | ⟨t, yp, p, m, -, j, -, h⟩
+      obtain ⟨D', q, hq, h⟩ := PassStep.exit h
+      rcases h with (h | ⟨h, -⟩ | ⟨y', w', a1, a2, a3, a4⟩) | ⟨t, yp, p, m, -, j, -, h⟩
       · exact h.elim
       · exact absurd h2 (h.last _ _ h1)
       · cases Walk.det h1 a1
@@ -80,9 +81,12 @@ theorem PassesOn.pass (h : PassesOn (fun _ ↦ False) off End L k c s D) {st : M
         exact ih d4 (mem hh) d3 h3
 
 /-- **Each pass of the model's run is on the path**, where the list of passes has no stop. -/
-theorem HeadsOn.pass (h : HeadsOn (fun _ ↦ False) off End L c D) (hn : PassHead c.plan c.threads c.x0 n z) : ∃ c' st', st' ∈ L ∧ Face44 c' z st' := by
+theorem HeadsOnOf.pass {ws : Bool} (h : HeadsOnOf namedLeg ws (fun _ ↦ False) off End L c D) (hn : PassHead c.plan c.threads c.x0 n z) : ∃ c' st', st' ∈ L ∧ Face44 c' z st' := by
   obtain ⟨st, h1, h2, _, h3⟩ := h
   exact h3.pass (h1.subset (List.mem_append_right _ (List.mem_singleton_self _))) h2 hn
+
+/-- **Each pass of the model's run is on the path**, where the list of passes has no stop. -/
+theorem HeadsOn.pass (h : HeadsOn (fun _ ↦ False) off End L c D) (hn : PassHead c.plan c.threads c.x0 n z) : ∃ c' st', st' ∈ L ∧ Face44 c' z st' := HeadsOnOf.pass h hn
 
 end
 
