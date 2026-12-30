@@ -467,11 +467,11 @@ theorem mark_at (hL : Layout c) (hM : Marked c it s y es' bl σ tb st) {mk atv :
 
 /-! ## The step -/
 
-/-- **From a mark to the call of `walk::<Mem>` to iteration 1**, and from there to its return (`w2`), or the run stops. -/
-theorem mark_cut [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) {Stp : MachineState → Prop}
+/-- **`mark_cut` with the return** of the walk to iteration 1. -/
+theorem mark_cut_back [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) {Stp : MachineState → Prop}
     (hwalk : ∀ mk, interpMark c.plan y.2.1.pc = some mk → WalkFromPin c y (.at y.2.1.pc mk 1) Stp)
     (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0) (hM : Marked c it s y es' bl σ tb st) :
-    Eventually (step1 Host.exe) (fun w ↦ ∃ mk, interpMark c.plan y.2.1.pc = some mk ∧ AtWalk c 98 y (.at y.2.1.pc mk 1) w ∧ Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
+    Eventually (step1 Host.exe) (fun w ↦ ∃ mk, interpMark c.plan y.2.1.pc = some mk ∧ AtWalk c 98 y (.at y.2.1.pc mk 1) w ∧ Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ WalkBack c y (.at y.2.1.pc mk 1) w st' ∧
       SecondRet c it y (c.es0 ++ es' ++ walkEmits c.plan c.prog .first s.2.2 s.1 s.2.1) σ bl tb st') w) st := by
   obtain ⟨mk, atv, aA, aL, sp, aS, sn, e, t, hK⟩ := mark_mem hL hM
   have hg := baseG_baseGhosts c it (mkOwn c st.data.dmem aA aL sp aS sn)
@@ -557,7 +557,7 @@ theorem mark_cut [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL : Lay
     have hstop : StopAtE st2.data.dmem (Ctx.R c + 1744#64) (.at y.2.1.pc mk 1) :=
       stop_written hm2 hww hB0 hpc g51 hmk (by decide)
     refine .done _ ⟨mk, hK.mark, at_walk hpre hL (own := []) hB hRB h1 (by rw [List.append_nil]; exact hl.sofar) (hm1.df.trans hM.base.df) hm2 hregs hwB limB_fr hpc2 hstop,
-      (walk_call hpre hL (hwalk _ hK.mark) htb0 (own := []) (i' := 98) (ret' := w2.ret) (B := w2) rfl hg1 hB
+      (walk_call_back hpre hL (hwalk _ hK.mark) htb0 (own := []) (i' := 98) (ret' := w2.ret) (B := w2) rfl hg1 hB
       hRB h1 (by rw [List.append_nil]; exact hl.sofar)
       (fun _ h ↦ absurd h List.not_mem_nil) (hm1.df.trans hM.base.df)
       hm2 hregs hwB limB_fr (by decide) (by
@@ -573,7 +573,7 @@ theorem mark_cut [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL : Lay
     have gk : ∀ j, (exOf [] resM2).contains j = false →
         gC [] [] resM2 (mkB.envAt c.k g1 st1.data) st'.data j = g1 j := fun j hj ↦
       gC_gok [] [] resM2 (mkB.envAt c.k g1 st1.data) st'.data j hj
-    exact ⟨mk, e, t, gC [] [] resM2 (mkB.envAt c.k g1 st1.data) st'.data, _, hK.mark, hK.stream,
+    exact ⟨h.2, mk, e, t, gC [] [] resM2 (mkB.envAt c.k g1 st1.data) st'.data, _, hK.mark, hK.stream,
       hK.next, hK.entries.present, hK.entries.size,
       { pc := by rw [gk 47 (by decide)]; exact hpc
         fp := by rw [gk 47 (by decide)]; exact hfp
@@ -581,7 +581,15 @@ theorem mark_cut [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL : Lay
         mark := by rw [gk 51 (by decide)]; exact g51
         markLt := hmk
         ents := by rw [gk 55 (by decide)]; exact g55
-        len := by rw [gk 56 (by decide)]; exact g56 }, h⟩
+        len := by rw [gk 56 (by decide)]; exact g56 }, h.1⟩
+
+/-- **From a mark to the call of `walk::<Mem>` to iteration 1**, and from there to its return (`w2`), or the run stops. -/
+theorem mark_cut [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) {Stp : MachineState → Prop}
+    (hwalk : ∀ mk, interpMark c.plan y.2.1.pc = some mk → WalkFromPin c y (.at y.2.1.pc mk 1) Stp)
+    (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0) (hM : Marked c it s y es' bl σ tb st) :
+    Eventually (step1 Host.exe) (fun w ↦ ∃ mk, interpMark c.plan y.2.1.pc = some mk ∧ AtWalk c 98 y (.at y.2.1.pc mk 1) w ∧ Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
+      SecondRet c it y (c.es0 ++ es' ++ walkEmits c.plan c.prog .first s.2.2 s.1 s.2.1) σ bl tb st') w) st :=
+  (mark_cut_back hp hpre hL hwalk htb0 hM).mono fun _ ⟨mk, e, a, h⟩ ↦ ⟨mk, e, a, h.mono fun _ h ↦ h.imp_right And.right⟩
 
 /-- **From a mark to the second walk's return** (`w2`), or the run stops. -/
 theorem mark_next [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) {Stp : MachineState → Prop}

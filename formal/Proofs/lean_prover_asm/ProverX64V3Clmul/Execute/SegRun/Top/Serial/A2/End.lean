@@ -14,6 +14,7 @@ dispatch, to the epilogue or the loop's head (`Leaves`), or the run stops.
 - `PassRows.passE`: the rows of the pass, for the dispatch;
 - `ready_of`: the facts at 1873 give the cut's;
 - `iter_cut`, `mid_cut`: one checked iteration, with the call of its walk; `LaterWalks`: the calls after iteration `k`'s; **`checks_cut`**: the part with its three calls;
+- `iter_cut_back`, `mid_cut_back`, `LaterBack`, **`checks_cut_back`**: the same with the return of each walk (`WalkBack`); the forms without it follow from them;
 - `one_iter`: one checked iteration before `FIRST`; `end_iter`: iteration `FIRST` and the dispatch's preparation.
 -/
 
@@ -186,25 +187,26 @@ theorem ItK.walkIn (I : ItK c t p n q) (h : Reaches (execInterp c.plan) t u) (k 
     exact I.stream.trans_eq (WalkMem.streams_reaches h).symm
   sizes := I.sizes.reaches h
 
-/-- **An iteration's walk and tests** (1123 to 1451), with the call of the walk; the steps `es'` pushed since the entry; or the pass ends. -/
-theorem iter_cut [LanesPin] (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 3 ≤ k) (h5 : k ≤ 5) (hr : Rest c t p n k u) (hF : FromHead c s t)
-    {Stp : MachineState → Prop} (hwalk : WalkFromPin c u (toExecStop (p.stop k)) Stp) (hstp : ∀ st', Stp st' → R st')
+/-- **`iter_cut` with the return** of the walk: from the call the return, or a stop in the walk; and what comes after it from the return on. -/
+theorem iter_cut_back [LanesPin] (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 3 ≤ k) (h5 : k ≤ 5) (hr : Rest c t p n k u) (hF : FromHead c s t)
+    {Stp : MachineState → Prop} (hwalk : WalkFromPin c u (toExecStop (p.stop k)) Stp)
     (hstop : ∀ st', AllocAbort st' → R st') (hX : ∀ st', LeavesPin c s st' → R st')
     (hA : At2 c.k c.m0 frameSize (Out c) NoH chk (ChkI c p n hc hd ha fb k u (c.es0 ++ es')) g st c.rel)
     (hrows : PassRows c s t u es')
     (kF : ∀ (X : Px a2Fx) w es2 g1 st1 g' st', X.c = c → AwI X X.c p n hc hd ha fb k w (X.c.es0 ++ es2) g1 st1 → Walk (execInterp c.plan) (p.stop k) u (.ok (true, w)) →
       Rest c t p n (k + 1) w → (3 < k → 0 < w.1.used) → PassRows c s t w es2 → X.At fe [] (fun _ _ ↦ True) g' st' →
       Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) (fun w ↦ AtWalk c 1134 u (toExecStop (p.stop k)) w ∧ Eventually (step1 Host.exe) R w) st := by
+    Eventually (step1 Host.exe) (fun w ↦ AtWalk c 1134 u (toExecStop (p.stop k)) w ∧ Eventually (step1 Host.exe) (fun r ↦ Stp r ∨ WalkBack c u (toExecStop (p.stop k)) w r ∧ Eventually (step1 Host.exe) R r) w) st := by
   have h22 : 22 ≤ n := by have := I.fits.two; have := I.fits.le; omega
   have hcl : u.1.Clean := by
     obtain ⟨-, -, -, bl, σ, tb, hC, -⟩ := hA.p
     exact hC.going.go.counts.2
   have hwk := walk_walk c.plan (p.stop k) _ u.2.2 u.1 u.2.1 le_rfl
-  refine (check_cut G hwalk hA (by omega)).mono fun _ ⟨a, h0⟩ ↦ ⟨a, h0.bind fun st1 h1 ↦ ?_⟩
-  rcases h1 with ⟨g1, h1⟩ | h1
+  refine (check_cut_back G hwalk hA (by omega)).mono fun _ ⟨a, h0⟩ ↦ ⟨a, h0.mono fun st1 h1 ↦ ?_⟩
+  rcases h1 with ⟨hb, g1, h1⟩ | h1
   swap
-  · exact .done _ (hstp _ h1)
+  · exact .inl h1
+  refine .inr ⟨hb, ?_⟩
   rcases hres : ProverAsm.Model.Execute.walk c.plan (toExecStop (p.stop k)) u.2.2 u.1 u.2.1 with e | ⟨b, w⟩
   · -- the walk's error
     have hq := hr.err h5 (walk_error hres)
@@ -239,6 +241,18 @@ theorem iter_cut [LanesPin] (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 
   have h2 := p.start_fp_mono h5
   omega
 
+/-- **An iteration's walk and tests** (1123 to 1451), with the call of the walk; the steps `es'` pushed since the entry; or the pass ends. -/
+theorem iter_cut [LanesPin] (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 3 ≤ k) (h5 : k ≤ 5) (hr : Rest c t p n k u) (hF : FromHead c s t)
+    {Stp : MachineState → Prop} (hwalk : WalkFromPin c u (toExecStop (p.stop k)) Stp) (hstp : ∀ st', Stp st' → R st')
+    (hstop : ∀ st', AllocAbort st' → R st') (hX : ∀ st', LeavesPin c s st' → R st')
+    (hA : At2 c.k c.m0 frameSize (Out c) NoH chk (ChkI c p n hc hd ha fb k u (c.es0 ++ es')) g st c.rel)
+    (hrows : PassRows c s t u es')
+    (kF : ∀ (X : Px a2Fx) w es2 g1 st1 g' st', X.c = c → AwI X X.c p n hc hd ha fb k w (X.c.es0 ++ es2) g1 st1 → Walk (execInterp c.plan) (p.stop k) u (.ok (true, w)) →
+      Rest c t p n (k + 1) w → (3 < k → 0 < w.1.used) → PassRows c s t w es2 → X.At fe [] (fun _ _ ↦ True) g' st' →
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) (fun w ↦ AtWalk c 1134 u (toExecStop (p.stop k)) w ∧ Eventually (step1 Host.exe) R w) st :=
+  (iter_cut_back G L I h3 h5 hr hF hwalk hstop hX hA hrows kF).mono fun _ ⟨a, h⟩ ↦ ⟨a, h.bind fun _ h ↦ h.elim (fun h ↦ .done _ (hstp _ h)) And.right⟩
+
 /-- **An iteration's walk and tests** (1123 to 1451), the steps `es'` pushed since the entry; or the pass ends. -/
 theorem one_iter [LanesPin] (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 3 ≤ k) (h5 : k ≤ 5) (hr : Rest c t p n k u) (hF : FromHead c s t)
     {Stp : MachineState → Prop} (hwalk : WalkFromPin c u (toExecStop (p.stop k)) Stp) (hstp : ∀ st', Stp st' → R st')
@@ -250,6 +264,20 @@ theorem one_iter [LanesPin] (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st :=
   (iter_cut G L I h3 h5 hr hF hwalk hstp hstop hX hA hrows fun X w es2 g1 st1 g' st' e H _ ↦ kF X w es2 g1 st1 g' st' e H).bind fun _ h ↦ h.2
 
+/-- **`mid_cut` with the return** of the walk. -/
+theorem mid_cut_back [LanesPin] (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 3 ≤ k) (h5 : k < 5) (hr : Rest c t p n k u) (hF : FromHead c s t)
+    {Stp : MachineState → Prop} (hwalk : WalkFromPin c u (toExecStop (p.stop k)) Stp)
+    (hstop : ∀ st', AllocAbort st' → R st') (hX : ∀ st', LeavesPin c s st' → R st')
+    (hA : At2 c.k c.m0 frameSize (Out c) NoH chk (ChkI c p n hc hd ha fb k u (c.es0 ++ es')) g st c.rel)
+    (hrows : PassRows c s t u es')
+    (kN : ∀ w es2 g' st', Walk (execInterp c.plan) (p.stop k) u (.ok (true, w)) → Rest c t p n (k + 1) w → PassRows c s t w es2 →
+      At2 c.k c.m0 frameSize (Out c) NoH chk (ChkI c p n hc hd ha fb (k + 1) w (c.es0 ++ es2)) g' st' c.rel →
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) (fun w ↦ AtWalk c 1134 u (toExecStop (p.stop k)) w ∧ Eventually (step1 Host.exe) (fun r ↦ Stp r ∨ WalkBack c u (toExecStop (p.stop k)) w r ∧ Eventually (step1 Host.exe) R r) w) st :=
+  iter_cut_back G L I h3 (Nat.le_of_lt h5) hr hF hwalk hstop hX hA hrows fun X w es2 g1 st1 g' st' e H hw hr' _ hrows' h ↦ by
+    subst e
+    exact next_check G H h5 h fun g2 st2 h2 ↦ kN w es2 g2 st2 hw hr' hrows' h2
+
 /-- **An iteration before `FIRST`** (1123 to 1123), with the call of its walk, or the pass ends. -/
 theorem mid_cut [LanesPin] (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 3 ≤ k) (h5 : k < 5) (hr : Rest c t p n k u) (hF : FromHead c s t)
     {Stp : MachineState → Prop} (hwalk : WalkFromPin c u (toExecStop (p.stop k)) Stp) (hstp : ∀ st', Stp st' → R st')
@@ -260,9 +288,7 @@ theorem mid_cut [LanesPin] (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 3
       At2 c.k c.m0 frameSize (Out c) NoH chk (ChkI c p n hc hd ha fb (k + 1) w (c.es0 ++ es2)) g' st' c.rel →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) (fun w ↦ AtWalk c 1134 u (toExecStop (p.stop k)) w ∧ Eventually (step1 Host.exe) R w) st :=
-  iter_cut G L I h3 (Nat.le_of_lt h5) hr hF hwalk hstp hstop hX hA hrows fun X w es2 g1 st1 g' st' e H hw hr' _ hrows' h ↦ by
-    subst e
-    exact next_check G H h5 h fun g2 st2 h2 ↦ kN w es2 g2 st2 hw hr' hrows' h2
+  (mid_cut_back G L I h3 h5 hr hF hwalk hstop hX hA hrows kN).mono fun _ ⟨a, h⟩ ↦ ⟨a, h.bind fun _ h ↦ h.elim (fun h ↦ .done _ (hstp _ h)) And.right⟩
 
 /-- **An iteration before `FIRST`** (1123 to 1123), or the pass ends. -/
 theorem mid_iter [LanesPin] (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 3 ≤ k) (h5 : k < 5) (hr : Rest c t p n k u) (hF : FromHead c s t)
@@ -296,13 +322,33 @@ theorem LaterWalks.all {pc mk r : Nat} {x : WalkState GPow} {Out Fin : MachineSt
   | zero => exact h
   | succ r ih => exact Eventually.bind h fun q hq ↦ hq.elim (fun h ↦ .done _ (.inl h)) fun ⟨_, _, _, h⟩ ↦ ih h
 
-/-- **The part a2 in any pass, with its calls of `walk::<Mem>`**: from the check of iteration 3 (1123) to the call of the walk to iteration 3 from `u`, then the calls for iterations 4 and 5, then the dispatch
-(1873). In the place of each later state the pass may be over: with no dispatch (`LeavesPin`), or in a stop. -/
-theorem checks_cut [LanesPin] (G : Lib c) (L : A2Lib c) (hz : SizesBy s) {Stp : MachineState → Prop}
+/-- **From the call `w` of the walk to iteration `k`, from the model's state `x`, `r` more walks**, to the mark `mk` at `pc`: the return of the call at `w` (`WalkBack`), or a stop in the walk (`St`); from the
+return the next call, from the state where the model's walk before it stops. After the last return `Fin`. In the place of each next call and of `Fin` the pass may be over (`Out`). -/
+@[expose] def LaterBack (c : Ctx) (pc mk : Nat) (St Out Fin : MachineState → Prop) : Nat → Nat → WalkState GPow → MachineState → Prop
+  | 0 => fun k x w ↦ Eventually (step1 Host.exe) (fun v ↦ St v ∨ WalkBack c x (.at pc mk k) w v ∧ Eventually (step1 Host.exe) (fun q ↦ Out q ∨ Fin q) v) w
+  | r + 1 => fun k x w ↦ Eventually (step1 Host.exe) (fun v ↦ St v ∨ WalkBack c x (.at pc mk k) w v ∧ Eventually (step1 Host.exe) (fun q ↦ Out q ∨
+      ∃ x', Walk (execInterp c.plan) (.at pc mk k) x (.ok (true, x')) ∧ AtWalk c (walkRet (k + 1)) x' (.at pc mk (k + 1)) q ∧ LaterBack c pc mk St Out Fin r (k + 1) x' q) v) w
+
+/-- The walks up to a later state in the place of `Fin`. -/
+theorem LaterBack.fin {c : Ctx} {w : MachineState} {St Out Fin Fin' : MachineState → Prop} {pc mk r k : Nat} {x : WalkState GPow} (h : LaterBack c pc mk St Out Fin r k x w)
+    (hf : ∀ q, Fin q → Eventually (step1 Host.exe) (fun q ↦ Out q ∨ Fin' q) q) : LaterBack c pc mk St Out Fin' r k x w := by
+  induction r generalizing k x w with
+  | zero => exact Eventually.mono h fun _ hq ↦ hq.imp_right fun ⟨a, h⟩ ↦ ⟨a, h.bind fun q hq ↦ hq.elim (fun h ↦ .done _ (.inl h)) (hf q)⟩
+  | succ r ih => exact Eventually.mono h fun _ hq ↦ hq.imp_right fun ⟨a, h⟩ ↦ ⟨a, h.mono fun _ hq ↦ hq.imp_right fun ⟨x', h1, h2, h3⟩ ↦ ⟨x', h1, h2, ih h3⟩⟩
+
+/-- The calls without their returns, where a stop in a walk is one of the ends `Out`. -/
+theorem LaterBack.walks {c : Ctx} {w : MachineState} {St Out Fin : MachineState → Prop} {pc mk r k : Nat} {x : WalkState GPow} (h : LaterBack c pc mk St Out Fin r k x w) (hS : ∀ q, St q → Out q) :
+    LaterWalks c pc mk Out Fin r k x w := by
+  induction r generalizing k x w with
+  | zero => exact Eventually.bind h fun _ hv ↦ hv.elim (fun h ↦ .done _ (.inl (hS _ h))) And.right
+  | succ r ih => exact Eventually.bind h fun _ hv ↦ hv.elim (fun h ↦ .done _ (.inl (hS _ h))) fun ⟨_, h⟩ ↦ h.mono fun _ hq ↦ hq.imp_right fun ⟨x', h1, h2, h3⟩ ↦ ⟨x', h1, h2, ih h3⟩
+
+/-- **`checks_cut` with the returns**: the call of the walk to iteration 3 and its return, the calls for iterations 4 and 5 with their returns, then the dispatch (1873). -/
+theorem checks_cut_back [LanesPin] (G : Lib c) (L : A2Lib c) (hz : SizesBy s) {Stp : MachineState → Prop}
     (hwalk : ∀ k w, 3 ≤ k → k ≤ 5 → Rest c t p n k w → WalkMem.WalkIn (toExecStop (p.stop k)) w → WalkFromPin c w (toExecStop (p.stop k)) Stp)
     {bl own : List Region} {σ : RtState} {tb : Option GPowHdr} (h : Checks c 3 s t u p n es' bl own σ tb st) :
     Eventually (step1 Host.exe) (fun w ↦ AtWalk c 1134 u (.at p.pc p.stream 3) w ∧
-      LaterWalks c p.pc p.stream (fun q ↦ LeavesPin c s q ∨ Stp q ∨ AllocAbort q) (fun st' ↦ ∃ t yp p n es' bl own σ tb, Ready c s t yp p n es' bl own σ tb st' ∧ PoolAt c σ tb (bl ++ own) st'.data.dmem) 2 3 u w) st := by
+      LaterBack c p.pc p.stream Stp (fun q ↦ LeavesPin c s q ∨ Stp q ∨ AllocAbort q) (fun st' ↦ ∃ t yp p n es' bl own σ tb, Ready c s t yp p n es' bl own σ tb st' ∧ PoolAt c σ tb (bl ++ own) st'.data.dmem) 2 3 u w) st := by
   have hr : Rest c t p n 3 u := ⟨h.rest, fun h ↦ absurd h (by decide)⟩
   have hH : FromHead c s t := ⟨h.walk, h.cont⟩
   obtain ⟨nf0, heap0, hnf, hql⟩ := h.qual
@@ -311,11 +357,11 @@ theorem checks_cut [LanesPin] (G : Lib c) (L : A2Lib c) (hz : SizesBy s) {Stp : 
     (WalkMem.WalkIn.at_mark (pc' := p.pc) (n := 3) h.pre.planWF ((going_of_pre h.pre).go.streams.trans_eq (WalkMem.streams_reaches h.rows.reaches))
       h.mark (hz.reaches h.walk.reaches)).stopIn _ _ _ rfl, hz.reaches h.walk.reaches⟩
   obtain ⟨hc, hd, ha, fb, g, hA⟩ := chk_of_checks G.layout h
-  refine mid_cut G L I (by decide) (by decide) hr hH (hwalk 3 _ (by decide) (by decide) hr (I.walkIn h.rows.reaches 3)) (fun _ h ↦ .inl (.inr (.inl h)))
+  refine mid_cut_back G L I (by decide) (by decide) hr hH (hwalk 3 _ (by decide) (by decide) hr (I.walkIn h.rows.reaches 3))
     (fun _ h ↦ .inl (.inr (.inr h))) (fun _ h ↦ .inl (.inl h)) hA h.rows fun w3 es3 g3 st3 x3 r4 rows3 h3 ↦ ?_
-  refine (mid_cut G L I (by decide) (by decide) r4 hH (hwalk 4 _ (by decide) (by decide) r4 (I.walkIn rows3.reaches 4)) (fun _ h ↦ .inl (.inr (.inl h)))
+  refine (mid_cut_back G L I (by decide) (by decide) r4 hH (hwalk 4 _ (by decide) (by decide) r4 (I.walkIn rows3.reaches 4))
     (fun _ h ↦ .inl (.inr (.inr h))) (fun _ h ↦ .inl (.inl h)) h3 rows3 fun w4 es4 g4 st4 x4 r5 rows4 h4 ↦ ?_).mono fun _ h ↦ .inr ⟨w3, x3, h⟩
-  refine (iter_cut G L I (by decide) (by decide) r5 hH (hwalk 5 _ (by decide) (by decide) r5 (I.walkIn rows4.reaches 5)) (fun _ h ↦ .inl (.inr (.inl h)))
+  refine (iter_cut_back G L I (by decide) (by decide) r5 hH (hwalk 5 _ (by decide) (by decide) r5 (I.walkIn rows4.reaches 5))
     (fun _ h ↦ .inl (.inr (.inr h))) (fun _ h ↦ .inl (.inl h)) h4 rows4 fun X w5 es5 g5 st5 g6 st6 e H _ r6 hpos rows5 h6 ↦ ?_).mono fun _ h ↦ .inr ⟨w4, x4, h⟩
   subst e
   refine last_walk G L (lowOk_of G.pre) H hF rfl h.stride h.curs (hpos (by decide)) (fun _ h ↦ .inl (.inr (.inr h))) h6 (fun hun g7 st7 h7 ↦ ?_) fun hun b gS dS g7 st7 hR ↦
@@ -326,6 +372,15 @@ theorem checks_cut [LanesPin] (G : Lib c) (L : A2Lib c) (hz : SizesBy s) {Stp : 
   have hq := r6.seen hun
   exact (H.dropped G (cont_of_prep X.c h.cont h.walk hq) (rows5.contE h.walk hq) h7).mono fun _ ⟨bl, σ, tb, h8⟩ ↦
     .inl (.inl ⟨.inr ⟨t, w5, es5, bl, σ, tb, h.walk, hq, h8⟩, .of_exit h.walk hq⟩)
+
+/-- **The part a2 in any pass, with its calls of `walk::<Mem>`**: from the check of iteration 3 (1123) to the call of the walk to iteration 3 from `u`, then the calls for iterations 4 and 5, then the dispatch
+(1873). In the place of each later state the pass may be over: with no dispatch (`LeavesPin`), or in a stop. -/
+theorem checks_cut [LanesPin] (G : Lib c) (L : A2Lib c) (hz : SizesBy s) {Stp : MachineState → Prop}
+    (hwalk : ∀ k w, 3 ≤ k → k ≤ 5 → Rest c t p n k w → WalkMem.WalkIn (toExecStop (p.stop k)) w → WalkFromPin c w (toExecStop (p.stop k)) Stp)
+    {bl own : List Region} {σ : RtState} {tb : Option GPowHdr} (h : Checks c 3 s t u p n es' bl own σ tb st) :
+    Eventually (step1 Host.exe) (fun w ↦ AtWalk c 1134 u (.at p.pc p.stream 3) w ∧
+      LaterWalks c p.pc p.stream (fun q ↦ LeavesPin c s q ∨ Stp q ∨ AllocAbort q) (fun st' ↦ ∃ t yp p n es' bl own σ tb, Ready c s t yp p n es' bl own σ tb st' ∧ PoolAt c σ tb (bl ++ own) st'.data.dmem) 2 3 u w) st :=
+  (checks_cut_back G L hz hwalk h).mono fun _ ⟨a, h⟩ ↦ ⟨a, h.walks fun _ h ↦ .inr (.inl h)⟩
 
 /-- **The part a2 in any pass**: from the check of iteration 3 (1123) to the dispatch (1873) with the pool's state, or the pass ends without a
 dispatch, or the run stops: in a walk (`Stp`), or at a failed allocation. -/
