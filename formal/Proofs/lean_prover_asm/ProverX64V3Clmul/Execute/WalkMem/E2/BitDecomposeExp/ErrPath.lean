@@ -54,7 +54,7 @@ theorem err_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.
   rintro st (⟨hpc3, kl, s', eb, hon, hstep, herr, hfresh, hks, hes⟩ | hstop)
   · exact .inl ⟨KeepsLocals.congr kl hd0.symm, .inr ⟨hpc3, s', eb, .outOfMemory, hon,
       hstep.congr hd0.symm hrsp0.symm, herr, hfresh, hrun, hks, hes⟩⟩
-  · exact .inr (.of_alloc ⟨_, hrun⟩ hstop)
+  · exact .inr (hstop.with ⟨_, hrun⟩)
 
 #guard_axioms entry_step
 #guard_axioms err_step

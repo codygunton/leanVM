@@ -210,7 +210,7 @@ variable [Host] {k : Nat} {c : Ctx} {a : Start} {L : Nat}
 
 /-- **The write-back from 7396**: the run's state put back into the `Run`, its `RowSet` dropped
 and replaced by the loop's, `Ok(b)`, returned in `WalkMemRet`. -/
-theorem exit_main (hpl : Placed ExecuteMem.code k) (hdrop : ProverX64V3Clmul.DropGlue.RowSetDropSpec c.rt c.S)
+theorem exit_main {W : Prop} (hpl : Placed ExecuteMem.code k) (hdrop : ProverX64V3Clmul.DropGlue.RowSetDropSpec c.rt c.S)
     {s : LS} {b : Bool} {st : MachineState} (hpc : st.pc = Host.addrOf (k + 7396))
     (hon : On c s L st.data) (acc : Acc c a s [] st.data) (rel : Rel c a s)
     (hcnt : CountsOk s.mem s.r) (hrows : s.mem.cnt = ProverAsm.Model.Trace.esCnt s.es ∧
@@ -221,7 +221,7 @@ theorem exit_main (hpl : Placed ExecuteMem.code k) (hdrop : ProverX64V3Clmul.Dro
     (hrdx : (reg st.data .rdx).toNat % 2 ^ 32 = s.r.pc)
     (hrax : (reg st.data .rax).toNat % 2 ^ 32 = s.r.fp) (hr14 : reg st.data .r14 = c.ra)
     (hrbx : (reg st.data .rbx).toNat % 256 = if b then 1 else 0) :
-    Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ WStop c a st) st := by
+    Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ WStop W c a st) st := by
   obtain ⟨me, pc0⟩ := st
   simp only at hpc hon acc hrcx hrdx hrax hr14 hrbx
   subst hpc
@@ -617,10 +617,10 @@ theorem exit_main (hpl : Placed ExecuteMem.code k) (hdrop : ProverX64V3Clmul.Dro
 
 /-- **`Pieces.exit`**: from `ExitSt`, the return in `WalkMemRet`, given `drop_glue::<RowSet>`'s
 contract. -/
-theorem exit_piece {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed ExecuteMem.code k)
+theorem exit_piece {W : Prop} {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed ExecuteMem.code k)
     (hdrop : ProverX64V3Clmul.DropGlue.RowSetDropSpec rt S) :
     ∀ (c : Ctx) a L st, c.K = K → c.rt = rt → c.S = S → ExitSt k c a L st →
-      Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ WStop c a st) st := by
+      Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ WStop W c a st) st := by
   intro c a L st _ hrt hS h
   subst hrt hS
   obtain ⟨s, b, hon, acc, rel, hcnt, hrows, hw, he, hpcLt, hfpLt, hstLt, hrcx, br⟩ := h

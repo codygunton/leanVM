@@ -348,7 +348,7 @@ theorem start_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec 
       · refine .inl (.inl ⟨kl1.trans kl', .inr ⟨hpc', s', eb, .outOfMemory, hon',
           Step.trans H.on hon1 hst1 hstep', herr, hfresh, ?_, hks, hes⟩⟩)
         exact hrunO
-      · exact .inl (.inr (.of_alloc ⟨_, hrunO⟩ hstop))
+      · exact .inl (.inr (hstop.with ⟨_, hrunO⟩))
 
 #guard_axioms start_step
 

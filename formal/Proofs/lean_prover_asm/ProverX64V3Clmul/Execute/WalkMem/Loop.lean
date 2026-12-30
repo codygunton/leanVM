@@ -57,9 +57,9 @@ def Rel (c : Ctx) (a : Start) (s : LS) : Prop :=
     a.es0 ++ walkEmits c.plan c.prog c.stop a.x0.2.2 a.x0.1 a.x0.2.1 =
       s.es ++ walkEmits c.plan c.prog c.stop s.ks s.mem s.r
 
-/-- **The walk's stops**: a failed allocation, or any stop where the model's walk fails. -/
-abbrev WStop [Kraken.Labels] (c : Ctx) (a : Start) : MachineState → Prop :=
-  ProverX64V3Clmul.Runtime.FailStop (∃ e, walk c.plan c.stop a.x0.2.2 a.x0.1 a.x0.2.1 = .error e)
+/-- **The walk's stops**: a failed allocation, or, where the model's walk fails and `W` holds, any allocation failure's entry. -/
+abbrev WStop [Kraken.Labels] (W : Prop) (c : Ctx) (a : Start) : MachineState → Prop :=
+  ProverX64V3Clmul.Runtime.FailStop ((∃ e, walk c.plan c.stop a.x0.2.2 a.x0.1 a.x0.2.1 = .error e) ∧ W)
 
 /-- The step limit `L` (`max(steps, MAX_STEPS)` from the entry) against the step count: the
 head's test `steps == L` is the model's `MAX_STEPS ≤ steps`. -/
@@ -216,7 +216,7 @@ end
 
 /-! ## The loop's own code -/
 
-/-- **The loop's own code**, its code at `k`: from each state the next, or a stop.
+/-- **The loop's own code**, its code at `k`: from each state the next, or a stop (`WStop W`).
 
 - `entry`: the prologue, from the walk's entry to the head, the context and start the entry's;
 - `head`: the head's tests: the halt or the stop (the write-back), the error exits, or a pass's
@@ -228,29 +228,29 @@ end
 - `back`: the back edge to the head, the step counted;
 - `exit`: the write-back, the run's parts back in place, returned;
 - `err`: the error exit, the taken parts freed, returned. -/
-structure Pieces [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (k : Nat) : Prop where
+structure Pieces [Host] (W : Prop) (K : MemWalkKit) (rt : Runtime) (S : Nat) (k : Nat) : Prop where
   entry : ∀ σ plan prog x es stop bl tb m, WalkIn stop x → WalkMemPre K rt S σ plan prog x es stop bl tb m →
     Eventually (step1 Host.exe) (fun st ↦ ProverX64V3Clmul.Runtime.AllocAbort st ∨ ∃ (c : Ctx) (L : Nat),
       c.K = K ∧ c.rt = rt ∧ c.S = S ∧ c.m0 = m ∧ c.plan = plan ∧ c.prog = prog ∧ c.stop = stop ∧
       HeadSt k c ⟨σ, x, es, bl, tb⟩ L x.2.1.steps st) ⟨m, Host.addrOf k⟩
   head : ∀ (c : Ctx) a L n st, c.K = K → c.rt = rt → c.S = S → HeadSt k c a L n st →
     Eventually (step1 Host.exe) (fun st ↦ ExitSt k (c.withPc none) a L st ∨
-      ErrSt k (c.withPc none) a L st ∨ WStop c a st ∨
+      ErrSt k (c.withPc none) a L st ∨ WStop W c a st ∨
       ∃ s0 : LS, s0.r.steps = n ∧ (TopSt k (c.withPc (some s0.r.pc)) a L s0 0 st ∨
         DispSt k (c.withPc (some s0.r.pc)) a L s0 st)) st
   top : ∀ (c : Ctx) a L s0 i st, c.K = K → c.rt = rt → c.S = S → TopSt k c a L s0 i st →
-    Eventually (step1 Host.exe) (fun st ↦ HintSt k c a L s0 i st ∨ WStop c a st) st
+    Eventually (step1 Host.exe) (fun st ↦ HintSt k c a L s0 i st ∨ WStop W c a st) st
   next : ∀ (c : Ctx) a L s0 i st, c.K = K → c.rt = rt → c.S = S → NextSt k c a L s0 i st →
     Eventually (step1 Host.exe)
-      (fun st ↦ TopSt k c a L s0 (i + 1) st ∨ DispSt k c a L s0 st ∨ WStop c a st) st
+      (fun st ↦ TopSt k c a L s0 (i + 1) st ∨ DispSt k c a L s0 st ∨ WStop W c a st) st
   disp : ∀ (c : Ctx) a L s0 st, c.K = K → c.rt = rt → c.S = S → DispSt k c a L s0 st →
-    Eventually (step1 Host.exe) (fun st ↦ OpSt k c a L s0 st ∨ WStop c a st) st
+    Eventually (step1 Host.exe) (fun st ↦ OpSt k c a L s0 st ∨ WStop W c a st) st
   back : ∀ (c : Ctx) a L s0 st, c.K = K → c.rt = rt → c.S = S → BackSt k c a L s0 st →
-    Eventually (step1 Host.exe) (fun st ↦ HeadSt k c a L (s0.r.steps + 1) st ∨ WStop c a st) st
+    Eventually (step1 Host.exe) (fun st ↦ HeadSt k c a L (s0.r.steps + 1) st ∨ WStop W c a st) st
   exit : ∀ (c : Ctx) a L st, c.K = K → c.rt = rt → c.S = S → ExitSt k c a L st →
-    Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ WStop c a st) st
+    Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ WStop W c a st) st
   err : ∀ (c : Ctx) a L st, c.K = K → c.rt = rt → c.S = S → ErrSt k c a L st →
-    Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ WStop c a st) st
+    Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ WStop W c a st) st
 
 end
 

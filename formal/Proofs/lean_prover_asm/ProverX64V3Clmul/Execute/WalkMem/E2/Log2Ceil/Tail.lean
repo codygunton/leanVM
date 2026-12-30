@@ -295,7 +295,7 @@ theorem tail_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k)
     · exact .inl ⟨kl1.trans kl', .inr ⟨hpc', s', eb, .outOfMemory, hon',
         Step.trans H.on hon1 hstep1 hstep', herr, hfresh, rfl, hks.trans hsame.1,
         hes.trans hsame.2.1⟩⟩
-    · exact .inr (.of_alloc ⟨_, rfl⟩ hstop)
+    · exact .inr (hstop.with ⟨_, rfl⟩)
 
 #guard_axioms put_step
 #guard_axioms tail_step

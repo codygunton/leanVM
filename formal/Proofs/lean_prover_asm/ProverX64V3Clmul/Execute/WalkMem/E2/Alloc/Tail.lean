@@ -211,7 +211,7 @@ theorem put_step (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
       rfl j hj).bind fun st3 hP ↦ ?_
     rcases hP with hstop | ⟨hpc3, kl3, s', eb, f, hon3, hst3, herr, hfresh, hput, hks, hes⟩ |
       ⟨hpc3, s', P3, hput, -, -, -⟩
-    · exact .done _ (.inr (hstop.imp fun ⟨f, he⟩ ↦ ⟨f, by rw [hrun, tailRes, he]; rfl⟩))
+    · exact .done _ (.inr (hstop.imp (And.imp_left fun ⟨f, he⟩ ↦ ⟨f, by rw [hrun, tailRes, he]; rfl⟩)))
     · refine .done _ (.inl ⟨kl3, .inr ⟨hpc3, s', eb, f, hon3, hst3, herr, hfresh, ?_, hks, hes⟩⟩)
       rw [hrun, tailRes, hput]
       rfl

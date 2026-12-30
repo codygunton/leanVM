@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.MemCall
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Held
 public import ProverX64V3Clmul.Execute.WalkMem.ErrCopy
 public import ProverX64V3Clmul.Execute.WalkMem.Leaf
+public import ProverX64V3Clmul.Execute.WalkMem.WideAt
 
 /-!
 # `walk::<Mem>`'s handlers: the loop's state after `ExecError::new` (x86-64)

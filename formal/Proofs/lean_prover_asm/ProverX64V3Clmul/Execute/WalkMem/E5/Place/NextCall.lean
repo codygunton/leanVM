@@ -89,7 +89,7 @@ theorem next_call (C : Callee.ShuntNextSpec c.rt c.S)
       j < n → 2 ^ 28 ≤ base + j → u32Arg st'.data .rax = 0 →
       NewErrAt st'.data.dmem (c.slot 464) f pc ee →
       WordAt st'.data.dmem (c.slot 464 + 24#64) 4 6 → Eventually (step1 Host.exe) R st')
-    (hF : j < n ∧ 2 ^ 28 ≤ base + j → F) (hstop : ∀ st', FailStop F st' → Eventually (step1 Host.exe) R st') :
+    (hF : j < n ∧ 2 ^ 28 ≤ base + j → F) (hstop : ∀ st', FailStop (F ∧ c.Wide) st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st1 := by
   have hon := h.on
   have hnw := hon.frame_noWrap
@@ -99,8 +99,8 @@ theorem next_call (C : Callee.ShuntNextSpec c.rt c.S)
       ¬ HeldReads c s p ∧ ¬ slotBytes c p := fun _ h ↦ h.elim
   have hpre := hon.shuntNextPre hce.1 hce.2 hk1 hs0 (fun p hp ↦ ⟨(hW0' p hp).1, (hW0' p hp).2.1⟩)
     hit (by omega) h1484 (by omega) hrdi hw0 hw8 hwj hwn hw24 hprog hpc hbase hres
-  refine call_leafS hcall (C s.σ (c.slot 72) (c.slot 1484) (c.slot 464) c.ph.program pc base j n)
-    hpre (fun st' hpc' hrsp' hpost ↦ ?_) (fun st' h ↦ hstop st' (h.imp hF))
+  refine (((C s.σ (c.slot 72) (c.slot 1484) (c.slot 464) c.ph.program pc base j n).part fun (N : TextCalls c.rt c.S) ↦ N.shuntNext s.σ (c.slot 72) (c.slot 1484) (c.slot 464) c.ph.program pc base j n).at _).leaf hcall
+    hpre (fun st' hpc' hrsp' hpost ↦ ?_) (fun st' h ↦ hstop st' (h.imp fun ⟨hq, hw⟩ ↦ ⟨hF hq, hon.wide hk1 hs0 (fun _ h ↦ h.elim) rfl hw⟩))
   obtain ⟨hdf', σ', ee, hrp, hno, hswap, hhand, hcase⟩ := hpost
   have hrsp'' : rspOf st'.data = c.R := by rw [hrsp', hce.1]; exact BitVec.sub_add_cancel _ _
   have hr16 : reg st1.data .rdi + 16#64 = c.slot (it + 16) := by

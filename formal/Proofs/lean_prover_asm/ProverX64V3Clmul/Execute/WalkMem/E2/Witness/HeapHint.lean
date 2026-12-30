@@ -69,7 +69,7 @@ theorem hintOk_witnessHeap {K : MemWalkKit} {rt : Runtime} {S : Nat}
     (hPS : Pop.popFrame ≤ S) (hfail : SegWalk.PopFailHoleOk rt S) : HintOk K rt S 7 := by
   have hbaby := babyBlocksPos
   intro k hpl c s L i n hp sp h sid m hK hrt hS ht H
-  subst hrt hS
+  subst hK hrt hS
   obtain ⟨name, ptr, lo, len, rfl⟩ : ∃ name ptr lo len, h = .witnessHeap name ptr lo len := by
     cases h <;> simp [hintTag] at ht
     exact ⟨_, _, _, _, rfl⟩

@@ -115,8 +115,8 @@ theorem pop_fail (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c.
   have H1 : Held c s1 st1.data.dmem := hon1.held.of_agree hk1 fun p hp ↦ hs1 p fun hw ↦ (hW1 p hw).2.1 hp
   have hO := (hon1.outArgs (o := oo) (n := 72) hrsp hk1 hs1 (fun p hp ↦ (hW1 p hp).2.1) hoF (by decide)).1
   have hPre := popFailPre_of hon1 hrsp hdf H1 P hoF hO hrdi hrsi hi hrdx
-  refine call_leafS (env := c.env st0.data (hintEx hp i) [5] (Host.addrOf (k + iR)).toBitVec) hpc1
-    (hF s1.σ _ _ len _ f hpe) hPre (fun st2 hpc2 hrsp2 hQ ↦ ?_) fun st h ↦ .done _ (.inr (.of_alloc ⟨_, hrun⟩ h))
+  refine (((hF s1.σ _ _ len _ f hpe).part fun (N : TextCalls c.rt c.S) ↦ N.popFail s1.σ _ _ len _ f hpe).at _).leaf (env := c.env st0.data (hintEx hp i) [5] (Host.addrOf (k + iR)).toBitVec) hpc1
+    hPre (fun st2 hpc2 hrsp2 hQ ↦ ?_) fun st h ↦ .done _ (.inr ((h.imp fun hw hN hn ↦ hw hN (hrsi ▸ (H1.taken.2.1 sid hi).2.2.few hn)).with ⟨_, hrun⟩))
   obtain ⟨⟨hdf2, σ', ef, hrp, hno, htag, hstr, hswap, hhand⟩, -⟩ := hQ
   rw [hrdi] at hrp hno htag hstr
   rw [hf5] at htag
@@ -180,7 +180,7 @@ theorem pop_fail (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c.
     · rcases List.mem_append.1 hb with hb | hb
       · exact hfr4 b hb
       · rw [hblk]; exact (hef b hb).2.1
-  · exact .inr (.of_alloc ⟨_, hrun⟩ hstop)
+  · exact .inr (hstop.with ⟨_, hrun⟩)
 
 #guard_axioms pop_fail
 

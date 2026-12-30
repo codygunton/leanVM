@@ -125,7 +125,7 @@ theorem err_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.
   rintro st (⟨hpc3, kl, s', eb, hon, hstep, herr, hfresh, hks, hes⟩ | hstop)
   · exact .inl ⟨KeepsLocals.congr kl hd0.symm, .inr ⟨hpc3, s', eb, .outOfMemory, hon,
       hstep.congr hd0.symm hrsp0.symm, herr, hfresh, hrun, hks, hes⟩⟩
-  · exact .inr (.of_alloc ⟨_, hrun⟩ hstop)
+  · exact .inr (hstop.with ⟨_, hrun⟩)
 
 /-- **`WitnessStack`'s handler** (`RHint`'s tag `6`), given the callees' contracts. -/
 theorem hintOk_witnessStack {K : MemWalkKit} {rt : Runtime} {S : Nat}
@@ -134,7 +134,7 @@ theorem hintOk_witnessStack {K : MemWalkKit} {rt : Runtime} {S : Nat}
     (hpop : Spec (Kraken.Labels.label! SegWalk.popLabel) Pop.PopPre Pop.PopPost)
     (hPS : Pop.popFrame ≤ S) (hfail : SegWalk.PopFailHoleOk rt S) : HintOk K rt S 6 := by
   intro k hpl c s L i n hp sp h sid m hK hrt hS ht H
-  subst hrt hS
+  subst hK hrt hS
   obtain ⟨name, base, len, rfl⟩ : ∃ name base len, h = .witnessStack name base len := by
     cases h <;> simp [hintTag] at ht
     exact ⟨_, _, _, rfl⟩

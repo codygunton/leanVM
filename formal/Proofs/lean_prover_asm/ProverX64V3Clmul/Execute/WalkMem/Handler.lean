@@ -4,6 +4,7 @@ public import ProverAsm.Model.Segments.SizesBy
 public import ProverX64V3Clmul.Runtime.FailStop
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.WalkMem.Contract
+public import ProverX64V3Clmul.Execute.WalkMem.Wide
 public import ProverX64V3Clmul.KeccakGkr.Frame
 
 /-!
@@ -408,12 +409,15 @@ structure HintPre [Host] (c : Ctx) (s : LS) (L : Nat) (i n : Nat) (hp sp : BitVe
     ∀ j < 40, c.K.reads (hp + BitVec.ofNat 64 (40 * i) + BitVec.ofNat 64 j)
   refReads : ∀ p, hintRefs m.dmem (hp + BitVec.ofNat 64 (40 * i)) h p → c.K.reads p
 
+/-- **A call from the loop may stop at a capacity overflow in an error's text** (`Wide`). -/
+abbrev Ctx.Wide [Host] (c : Ctx) : Prop := WalkMem.Wide c.K c.rt c.S
+
 /-- **A hint handler's end**: at the hint loop's next hint (`.LBB484_26`, 242) with RSP `R`, the
 loop in a state `s'` whose model is `runHint`'s, the Keccak steps, the steps handed and the rows'
 headers kept; or at the error exit (`.LBB484_1099`, 7658) with the error, owning `eb`, written to
 the result, its fault the model's and its pc the pass's (`ErrFor`), and `runHint` failing; either
-way a `Step`, the locals kept. -/
-def HintPost [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (h : RHint) (sid : Nat)
+way a `Step`, the locals kept. Or a stop: a failed allocation, or, where `runHint` fails and `W` holds, any allocation failure's entry. -/
+def HintPostIf [Host] (W : Prop) (c : Ctx) (k : Nat) (s : LS) (L : Nat) (h : RHint) (sid : Nat)
     (m : MachineData) (st : MachineState) : Prop :=
   (KeepsLocals c true m st.data ∧
   ((st.pc = Host.addrOf (k + 242) ∧ ∃ s' : LS, On c s' L st.data ∧ Step c s s' [] m st.data ∧
@@ -422,16 +426,22 @@ def HintPost [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (h : RHint) (sid : Na
     (st.pc = Host.addrOf (k + 7658) ∧ ∃ (s' : LS) (eb : List Region) (f : Fault),
       On c s' L st.data ∧ Step c s s' eb m st.data ∧ ErrFor c st.data.dmem eb (SegWalk.faultTag f) ∧
       (∀ b ∈ eb, b ∉ s'.blocks) ∧ runHint s.mem s.r h sid = .error f ∧ s'.ks = s.ks ∧ s'.es = s.es))) ∨
-    FailStop (∃ f, runHint s.mem s.r h sid = .error f) st
+    FailStop ((∃ f, runHint s.mem s.r h sid = .error f) ∧ W) st
+
+/-- **`HintPostIf` where only an error's text may stop at a capacity overflow** (`Ctx.Wide`). -/
+abbrev HintPost [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (h : RHint) (sid : Nat) (m : MachineData) (st : MachineState) : Prop := HintPostIf c.Wide c k s L h sid m st
 
 /-- **Hint handler `t`'s obligation** (`RHint`'s tag `t`, the target of `.LJTI484_0`'s entry `t`),
 for the walk's kit `K`, runtime `rt` and callees' stack `S` (a call from the loop's RSP `R - 8` has
-`S` bytes below): from its entry in `HintPre`, the machine reaches `HintPost`. -/
-def HintOk [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (t : Nat) : Prop :=
+`S` bytes below): from its entry in `HintPre`, the machine reaches `HintPostIf W`. -/
+def HintOkIf [Host] (W : Prop) (K : MemWalkKit) (rt : Runtime) (S : Nat) (t : Nat) : Prop :=
   ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s L i n hp sp h sid m, c.K = K → c.rt = rt →
     c.S = S → hintTag h = t →
     HintPre c s L i n hp sp h sid m →
-    Eventually (step1 Host.exe) (HintPost c k s L h sid m) ⟨m, Host.addrOf (k + jtTarget 0 t)⟩
+    Eventually (step1 Host.exe) (HintPostIf W c k s L h sid m) ⟨m, Host.addrOf (k + jtTarget 0 t)⟩
+
+/-- **`HintOkIf` where only an error's text may stop at a capacity overflow** (`Wide`). -/
+abbrev HintOk [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (t : Nat) : Prop := HintOkIf (Wide K rt S) K rt S t
 
 /-! ## The op handlers -/
 
@@ -480,8 +490,8 @@ and the step's row is handed the trace (`emitOf`); then either at the back edge 
 (5720), EDI the pc, the loop in `s'` with that model, `r'`'s pc the next one; or at the loop's head
 (126), its registers, `s'` with the step counted; the new pc and `fp` `u32`s, the counts in range
 (`CountsIn`, the step counted); or at the error
-exit with `runOp` failing; each a `Step`, the fixed locals kept (`KeepsSlots`). -/
-def OpPost [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (op : Op) (m : MachineData)
+exit with `runOp` failing; each a `Step`, the fixed locals kept (`KeepsSlots`). Or a stop, as `HintPostIf`'s. -/
+def OpPostIf [Host] (W : Prop) (c : Ctx) (k : Nat) (s : LS) (L : Nat) (op : Op) (m : MachineData)
     (st : MachineState) : Prop :=
   (KeepsSlots c m st.data ∧
   ((∃ s' : LS, On c s' L st.data ∧ Step c s s' [] m st.data ∧
@@ -498,14 +508,20 @@ def OpPost [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (op : Op) (m : MachineD
     (st.pc = Host.addrOf (k + 7658) ∧ ∃ (s' : LS) (eb : List Region) (f : Fault),
       On c s' L st.data ∧ Step c s s' eb m st.data ∧ ErrFor c st.data.dmem eb (SegWalk.faultTag f) ∧
       (∀ b ∈ eb, b ∉ s'.blocks) ∧ runOp c.plan s.ks s.mem s.r op = .error f))) ∨
-    FailStop (∃ f, runOp c.plan s.ks s.mem s.r op = .error f) st
+    FailStop ((∃ f, runOp c.plan s.ks s.mem s.r op = .error f) ∧ W) st
+
+/-- **`OpPostIf` where only an error's text may stop at a capacity overflow** (`Ctx.Wide`). -/
+abbrev OpPost [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (op : Op) (m : MachineData) (st : MachineState) : Prop := OpPostIf c.Wide c k s L op m st
 
 /-- **Op handler `t`'s obligation** (`Op`'s tag `t`, the target of `.LJTI484_2`'s entry `t`), for
-`K`, `rt` and `S` as `HintOk`'s: from its entry in `OpPre`, the machine reaches `OpPost`. -/
-def OpOk [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (t : Nat) : Prop :=
+`K`, `rt` and `S` as `HintOk`'s: from its entry in `OpPre`, the machine reaches `OpPostIf W`. -/
+def OpOkIf [Host] (W : Prop) (K : MemWalkKit) (rt : Runtime) (S : Nat) (t : Nat) : Prop :=
   ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s L op m, c.K = K → c.rt = rt → c.S = S →
     opTag op = t → OpPre c s L op m →
-    Eventually (step1 Host.exe) (OpPost c k s L op m) ⟨m, Host.addrOf (k + jtTarget 2 t)⟩
+    Eventually (step1 Host.exe) (OpPostIf W c k s L op m) ⟨m, Host.addrOf (k + jtTarget 2 t)⟩
+
+/-- **`OpOkIf` where only an error's text may stop at a capacity overflow** (`Wide`). -/
+abbrev OpOk [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (t : Nat) : Prop := OpOkIf (Wide K rt S) K rt S t
 
 /-- The handlers: the hints' sixteen and the ops' six. -/
 inductive Handler where
@@ -513,9 +529,12 @@ inductive Handler where
   | op (t : Fin 6)
 
 /-- **A handler's obligation.** -/
-def HandlerOk [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) : Handler → Prop
-  | .hint t => HintOk K rt S t
-  | .op t => OpOk K rt S t
+def HandlerOkIf [Host] (W : Prop) (K : MemWalkKit) (rt : Runtime) (S : Nat) : Handler → Prop
+  | .hint t => HintOkIf W K rt S t
+  | .op t => OpOkIf W K rt S t
+
+/-- **`HandlerOkIf` where only an error's text may stop at a capacity overflow** (`Wide`). -/
+abbrev HandlerOk [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) : Handler → Prop := HandlerOkIf (Wide K rt S) K rt S
 
 /-- **The pc's count before the step** (as `1264` holds it) is the steps' (`esBc`), below `2^32`. -/
 theorem OpPre.bc_prev [Host] {c : Ctx} {s : LS} {L : Nat} {op : Op} {m : MachineData}

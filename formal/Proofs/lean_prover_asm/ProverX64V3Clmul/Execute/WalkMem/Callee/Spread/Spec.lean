@@ -48,10 +48,24 @@ def MemSpreadKeepSpec (rt : Runtime) (S : Nat) : Prop :=
               WordAt m.dmem (reg m .rsi + 764#64) 4 pc ∧ (∀ i < 4, f i = some 0) ∧
               ∀ b ∈ eb, b ∉ hm'.blocks x') m m')
 
+/-- **`Mem::spread`** (`MemSpreadSpec`), the table of `g`'s powers kept by a failed call too. Such a call may stop at a capacity overflow only for a program without `B`. -/
+def MemSpreadKeepSpecOf (B : DataMem → BitVec 64 → Prop) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ hm (x : Mem GPow) tb (v : LeanVM.Parameters.E), SpecOrFail (Kraken.label! memSpreadLabel)
+    (fun m ↦ MemCallPre rt S σ (reg m .rsi) hm x tb m ∧ ErrArgs σ S (reg m .rsi) hm x tb v m)
+    (fun m ↦ (∃ e, x.spread (u32Arg m .rdx) v = .error e) ∧ ¬ ProgramIs B m.dmem (reg m .rsi))
+    (fun m m' ↦ match x.spread (u32Arg m .rdx) v with
+      | .ok x' => MemCallPost rt S σ (reg m .rsi) hm x tb x' (InRange (reg m .rdi) errBytes) []
+          (fun _ m' ↦ WordAt m'.dmem (reg m .rdi) 8 (2 ^ 64 - 1)) m m'
+      | .error _ => ∃ x' eb, x'.g = x.g ∧
+          MemCallPost rt S σ (reg m .rsi) hm x tb x' (InRange (reg m .rdi) errBytes) eb
+            (fun hm' m' ↦ ∃ f pc, NewErrAt m'.dmem (reg m .rdi) f pc eb ∧
+              WordAt m.dmem (reg m .rsi + 764#64) 4 pc ∧ (∀ i < 4, f i = some 0) ∧
+              ∀ b ∈ eb, b ∉ hm'.blocks x') m m')
+
 /-- **The contract's end** for the model's result `r`: back at the return address, RSP `8` up, the
 `Mem` the result's (`Ok`, the niche `-1` at `out`) or some `Mem` with the conflict's error at `out`;
 or a stop. -/
-def Post (c : SCtx) (r : Except Fault (Mem GPow)) (st : MachineState) : Prop :=
+def Post (B : DataMem → BitVec 64 → Prop) (c : SCtx) (r : Except Fault (Mem GPow)) (st : MachineState) : Prop :=
   (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
     match r with
     | .ok x' => MemCallPost c.rt c.T c.σ0 c.ma c.hm0 c.x0 c.tb0 x' (InRange c.out errBytes) []
@@ -59,7 +73,7 @@ def Post (c : SCtx) (r : Except Fault (Mem GPow)) (st : MachineState) : Prop :=
     | .error _ => ∃ x' eb, x'.g = c.x0.g ∧ MemCallPost c.rt c.T c.σ0 c.ma c.hm0 c.x0 c.tb0 x'
         (InRange c.out errBytes) eb (fun hm' m' ↦ ∃ f pc, NewErrAt m'.dmem c.out f pc eb ∧
           WordAt c.m0.dmem (c.ma + 764#64) 4 pc ∧ (∀ i < 4, f i = some 0) ∧
-          ∀ b ∈ eb, b ∉ hm'.blocks x') c.m0 st.data) ∨ FailStop ((∃ e, r = .error e) ∧ ¬ Bare c.m0.dmem c.ma) st
+          ∀ b ∈ eb, b ∉ hm'.blocks x') c.m0 st.data) ∨ FailStop ((∃ e, r = .error e) ∧ ¬ ProgramIs B c.m0.dmem c.ma) st
 
 /-- **The entry**: from `Mem::spread`'s first directive, the pop with the stack `[c]`, or a stop. -/
 def Entry (c : SCtx) (k : Nat) : Prop :=
@@ -67,14 +81,14 @@ def Entry (c : SCtx) (k : Nat) : Prop :=
     (fun st ↦ AtTop c k c.x0 [u32Arg c.m0 .rdx] st ∨ AllocAbort st) ⟨c.m0, Host.addrOf (k + 0)⟩
 
 /-- **The pieces of a call**. -/
-structure Pieces (c : SCtx) (k : Nat) : Prop where
+structure Pieces (B : DataMem → BitVec 64 → Prop) (c : SCtx) (k : Nat) : Prop where
   entry : Entry c k
   top : TopStep c k
   pop : Pop c k
   storeOk : StoreOk c k
-  storeErr : StoreErr c k (Post c)
+  storeErr : StoreErr c k (Post B c)
   free : Free c k
-  done : Done c k (Post c)
+  done : Done c k (Post B c)
 
 end
 
@@ -84,6 +98,10 @@ theorem entry_zero : entryOffset = 0 := by decide +kernel
 public section
 
 variable [Host] {k : Nat}
+
+/-- **From a weaker fact.** -/
+theorem MemSpreadKeepSpecOf.of_imp {B B' : DataMem → BitVec 64 → Prop} {rt : Runtime} {S : Nat} (h : MemSpreadKeepSpecOf B rt S) (hB : ∀ d p, B' d p → B d p) : MemSpreadKeepSpecOf B' rt S :=
+  fun σ hm x tb v m hp ↦ (h σ hm x tb v m hp).mono fun _ h ↦ h.imp_right (·.imp (And.imp_right fun h hb ↦ h fun p hp ↦ hB _ _ (hb p hp)))
 
 /-- **`MemSpreadSpec`** from the stronger contract. -/
 theorem MemSpreadKeepSpec.spread {rt : Runtime} {S : Nat} (h : MemSpreadKeepSpec rt S) : MemSpreadSpec rt S := by
@@ -97,17 +115,17 @@ theorem MemSpreadKeepSpec.spread {rt : Runtime} {S : Nat} (h : MemSpreadKeepSpec
     exact ⟨x', eb, h3⟩
 
 open ProverX64V3Clmul.Execute.MemSpread in
-/-- **`Mem::spread` meets `MemSpreadKeepSpec`** from the pieces of each call. -/
-theorem spread_of_pieces (hp : Placed code k) {rt : Runtime} {S : Nat}
-    (hpieces : ∀ c : SCtx, c.rt = rt → c.S = S → c.Pre → Pieces c k) :
-    MemSpreadKeepSpec rt (S + 352) := by
+/-- **`Mem::spread` meets `MemSpreadKeepSpecOf B`** from the pieces of each call. -/
+theorem spread_of_pieces {B : DataMem → BitVec 64 → Prop} (hp : Placed code k) {rt : Runtime} {S : Nat}
+    (hpieces : ∀ c : SCtx, c.rt = rt → c.S = S → c.Pre → Pieces B c k) :
+    MemSpreadKeepSpecOf B rt (S + 352) := by
   intro σ hm x tb v m hpre
   let c : SCtx := ⟨rt, S, σ, m, hm, x, tb, v⟩
-  have P : Pieces c k := hpieces c rfl rfl hpre
+  have P : Pieces B c k := hpieces c rfl rfl hpre
   have hs := spread_spreadsTo (x := x) hpre.1.held.full.linksLt (u32Arg m .rdx) v
   change Eventually _ _ ({ data := m, pc := Kraken.label! entryLabel } : MachineState)
   rw [hp.label entry_at, entry_zero]
-  have hstop : ∀ r st, AllocAbort st → Post c r st := fun _ _ h ↦ .inr (.inl h)
+  have hstop : ∀ r st, AllocAbort st → Post B c r st := fun _ _ h ↦ .inr (.inl h)
   refine P.entry.bind fun st h ↦ h.elim (fun h ↦ ?_) fun h ↦ .done _ (.inr (.inl h))
   refine (top_loop P.top (pass_ok P.pop P.storeOk P.free)
     (pass_err P.pop P.storeOk P.storeErr hstop) P.done hstop hs hpre.1.held.full.linksLt (by

@@ -19,7 +19,6 @@ public import ProverX64V3Clmul.Execute.WalkMem.E3.ErrExit
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E3.Set
 
-open ProverAsm.Statement (AtAllocFailure)
 open ProverX64V3Clmul.Runtime (FailStop)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.ExecuteMem ProverX64V3Clmul.Execute.WalkMem
@@ -160,7 +159,7 @@ theorem set_conflict (hpl : Placed ExecuteMem.code k) (hcf : MemConflictSpec c.r
     (hbaby : BabyBlocksPos) {m0 m : MachineData} {a : Nat} {s' : LS}
     (h : SetSt c s L m0 a kv s' m) (hlt : a < s'.mem.used)
     (hrun : ∃ e, runOp c.plan s.ks s.mem s.r (.set o kv) = .error e ∧ 0 = SegWalk.faultTag e) :
-    Eventually (step1 Host.exe) (fun st ↦ OpErr c k s L (.set o kv) m0 st ∨ AtAllocFailure st)
+    Eventually (step1 Host.exe) (fun st ↦ OpErr c k s L (.set o kv) m0 st ∨ FailStop c.Wide st)
       ⟨m, Host.addrOf (k + 6689)⟩ := by
   obtain ⟨hw1, hok1, hrsp1, hrdi1, hrdx1, hrcx1, -⟩ := errCall_leaf wConf.S0 (by simp)
   set env := c.env m [] [] (Host.addrOf (k + 6696)).toBitVec with henv
@@ -177,13 +176,13 @@ theorem set_conflict (hpl : Placed ExecuteMem.code k) (hcf : MemConflictSpec c.r
   obtain ⟨hrsp, hk, hs, hW, hkeep, hrdi, hrdx, hargs⟩ :=
     h.callArgs hm1 ⟨hw1, hok1, hrsp1, hrdi1, hrdx1, hrcx1⟩ hrsi
   have H1 : Held c s' st1.data.dmem := h.on.held.of_agree hk fun p hp ↦ hs p fun hw ↦ hW p hw hp
-  refine h.on.memCall_leaf hwf hm1 hrsp1 hw1 hok1 hpc1 ((hcf s'.σ s'.hm s'.mem s'.tb kv).at _)
+  refine h.on.memCall_leaf hwf hm1 hrsp1 hw1 hok1 hpc1 (((hcf s'.σ s'.hm s'.mem s'.tb kv).part fun (n : TextCalls c.rt c.S) ↦ n.conflict s'.σ s'.hm s'.mem s'.tb kv).at _)
     (fun hP ↦ ⟨by rw [hrsi]; exact hP, hargs, by rw [hrdx]; exact hlt⟩)
     (Wc := InRange (c.slot 144) errBytes)
     (ret' := fun x' eb hm' m' ↦ x' = s'.mem ∧
       (∃ f pc, NewErrAt m'.dmem (c.slot 144) f pc eb ∧ (∀ i < 4, f i = some 0) ∧ c.PcIs pc) ∧
       ∀ b ∈ eb, b ∉ ({ s' with mem := x', hm := hm' } : LS).blocks)
-    (fun m' hQ ↦ ?_) (out_free h.on) hbaby (fun st h ↦ .done _ (.inr h))
+    (fun m' hQ ↦ ?_) (out_free h.on) hbaby (fun st hw ↦ .done _ (.inr (hw.imp (h.on.leaf_wide hwf hm1 hw1 hok1 hrsi))))
     (fun st2 hpc2 x' eb σ' hm' tb' hon2 hstep2 hret hkeep1 _ hfr _ ↦ ?_)
   · obtain ⟨eb, hpost⟩ := hQ
     rw [hrsi, hrdi] at hpost
@@ -273,7 +272,7 @@ the `Mem` `x'` (the leaf to `Mem::grow`, 6734, `used ≤ a`, is excluded); or a 
 theorem set_spread (hpl : Placed ExecuteMem.code k) (hsp : MemSpreadSpec c.rt c.S)
     (hbaby : BabyBlocksPos) {m0 m : MachineData} {a : Nat} {s' : LS}
     (h : SpreadSt c s L m0 a kv s' m) (hlt : a < s'.mem.used) {R : MachineState → Prop}
-    (herr : ∀ st, OpErr c k s L (.set o kv) m0 st → R st) (hstop : ∀ st, FailStop (∃ f, runOp c.plan s.ks s.mem s.r (.set o kv) = .error f) st → R st)
+    (herr : ∀ st, OpErr c k s L (.set o kv) m0 st → R st) (hstop : ∀ st, FailStop ((∃ f, runOp c.plan s.ks s.mem s.r (.set o kv) = .error f) ∧ c.Wide) st → R st)
     (hrun : (∃ e, s'.mem.spread a kv = .error e) →
       ∃ e, runOp c.plan s.ks s.mem s.r (.set o kv) = .error e ∧ 0 = SegWalk.faultTag e)
     (hok : ∀ (st : MachineState) (s2 : LS), st.pc = Host.addrOf (k + 3709) →
@@ -292,7 +291,7 @@ theorem set_spread (hpl : Placed ExecuteMem.code k) (hsp : MemSpreadSpec c.rt c.
   obtain ⟨hrsp, hk, hs, hW, hkeep, hrdi, hrdx, hargs⟩ :=
     hS.callArgs hm1 ⟨hw1, hok1, hrsp1, hrdi1, hrdx1, hrcx1⟩ hrsi
   have H1 : Held c s' st1.data.dmem := hS.on.held.of_agree hk fun p hp ↦ hs p fun hw ↦ hW p hw hp
-  refine hS.on.memCall_leaf hwf hm1 hrsp1 hw1 hok1 hpc1 ((hsp s'.σ s'.hm s'.mem s'.tb kv).at _)
+  refine hS.on.memCall_leaf hwf hm1 hrsp1 hw1 hok1 hpc1 (((hsp s'.σ s'.hm s'.mem s'.tb kv).part fun (n : TextCalls c.rt c.S) ↦ n.spread s'.σ s'.hm s'.mem s'.tb kv).at _)
     (fun hP ↦ ⟨by rw [hrsi]; exact hP, hargs⟩)
     (Wc := InRange (c.slot 144) errBytes)
     (ret' := fun x' eb hm' m' ↦
@@ -300,8 +299,8 @@ theorem set_spread (hpl : Placed ExecuteMem.code k) (hsp : MemSpreadSpec c.rt c.
       ((∃ e, s'.mem.spread a kv = .error e) ∧
         (∃ f pc, NewErrAt m'.dmem (c.slot 144) f pc eb ∧ (∀ i < 4, f i = some 0) ∧ c.PcIs pc) ∧
         ∀ b ∈ eb, b ∉ ({ s' with mem := x', hm := hm' } : LS).blocks))
-    (fun m' hQ ↦ ?_) (out_free hS.on) hbaby (fun st h ↦ .done _ (hstop st (h.imp fun ⟨e, he⟩ ↦
-      let ⟨f, hf, _⟩ := hrun ⟨e, hrdx ▸ he⟩; ⟨f, hf⟩)))
+    (fun m' hQ ↦ ?_) (out_free hS.on) hbaby (fun st h ↦ .done _ (hstop st (h.imp fun ⟨⟨e, he⟩, hw⟩ ↦
+      let ⟨f, hf, _⟩ := hrun ⟨e, hrdx ▸ he⟩; ⟨⟨f, hf⟩, hS.on.leaf_wide hwf hm1 hw1 hok1 hrsi hw⟩)))
     (fun st2 hpc2 x' eb σ' hm' tb' hon2 hstep2 hret hkeep1 hsv hfr _ ↦ ?_)
   · simp only [hrsi, hrdi, hrdx] at hQ
     cases hx : s'.mem.spread a kv with

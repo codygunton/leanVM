@@ -78,7 +78,7 @@ theorem value_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec 
     rintro st (⟨hpc3, kl, s', eb, hon, hstep, herr, hfresh, hks, hes⟩ | hstop)
     · exact .inl (.inl ⟨KeepsLocals.congr kl hd0.symm, .inr ⟨hpc3, s', eb, .outOfMemory, hon,
         hstep.congr hd0.symm hrsp0.symm, herr, hfresh, hrun, hks, hes⟩⟩)
-    · exact .inl (.inr (.of_alloc ⟨_, hrun⟩ hstop))
+    · exact .inl (.inr (hstop.with ⟨_, hrun⟩))
 
 #guard_axioms value_step
 

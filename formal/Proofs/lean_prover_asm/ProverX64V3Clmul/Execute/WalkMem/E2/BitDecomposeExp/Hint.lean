@@ -51,7 +51,7 @@ theorem hintOk_bitDecomposeExp {K : MemWalkKit} {rt : Runtime} {S : Nat}
     (hSd : Sd + dlogFrame = S) (hD : DlogSpec rt Sd) : HintOk K rt S 10 := by
   have hbaby := babyBlocksPos
   intro k hpl c s L i n hp sp h sid m hK hrt hS ht H
-  subst hrt hS
+  subst hK hrt hS
   obtain ⟨value, bits, nbits, rfl⟩ : ∃ value bits nbits, h = .bitDecomposeExp value bits nbits := by
     cases h <;> simp [hintTag] at ht
     exact ⟨_, _, _, rfl⟩

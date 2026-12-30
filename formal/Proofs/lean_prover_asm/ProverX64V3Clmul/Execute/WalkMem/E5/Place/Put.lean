@@ -19,7 +19,6 @@ frees its three blocks there (`put_frees`, to the error exit 7658).
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E5.Place
 
-open ProverAsm.Statement (AtAllocFailure)
 open ProverX64V3Clmul.Runtime (AllocAbort FailStop)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.ExecuteMem ProverX64V3Clmul.Execute.WalkMem
@@ -242,7 +241,7 @@ theorem put_frees (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S) {
     (w968 : WordAt st.data.dmem (c.slot 968) 8 cap)
     (w448 : WordAt st.data.dmem (c.slot 448) 8 pw.toNat)
     (w48 : WordAt st.data.dmem (c.slot 48) 8 cb.toNat) :
-    Eventually (step1 Host.exe) (fun st' ↦ ErrOut c k s0 L m0 ft st' ∨ AtAllocFailure st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ErrOut c k s0 L m0 ft st' ∨ FailStop c.Wide st') st := by
   have hnw := hon.frame_noWrap
   have hfS : "free" ∈ runtimeSyms := by simp [runtimeSyms]
   have hn4 := hn.2
@@ -412,7 +411,7 @@ theorem put_body (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
       Eventually (step1 Host.exe) R st')
     (herr : ∀ (st' : MachineState) (f : Fault), E5.placedWrite base ws sP.mem n = .error f →
       ErrOut c k s0 L m0 (SegWalk.faultTag f) st' → Eventually (step1 Host.exe) R st')
-    (hF : ∀ f, E5.placedWrite base ws sP.mem n = .error f → F) (hstop : ∀ st', FailStop F st' → Eventually (step1 Host.exe) R st') :
+    (hF : ∀ f, E5.placedWrite base ws sP.mem n = .error f → F) (hstop : ∀ st', FailStop (F ∧ c.Wide) st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hR := h.run
   have hon := hR.on
@@ -543,10 +542,10 @@ theorem put_body (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
   refine hP.bind ?_
   rintro st2 ⟨hpp, hfr⟩
   rcases hfr with hs2 | hfo
-  · exact hstop st2 (hs2.imp fun ⟨f, hf⟩ ↦ hF f (hmodE hf))
+  · exact hstop st2 (hs2.imp (And.imp_left fun ⟨f, hf⟩ ↦ hF f (hmodE hf)))
   rcases hpp with hs2 | ⟨hpc2, hkl, s', eb, f, hon', hst', herr', hfresh, hputE, -, -⟩ |
     ⟨hpc2, s', hPS', hputO, hrm, hrk, -⟩
-  · exact hstop st2 (hs2.imp fun ⟨f, hf⟩ ↦ hF f (hmodE hf))
+  · exact hstop st2 (hs2.imp (And.imp_left fun ⟨f, hf⟩ ↦ hF f (hmodE hf)))
   · -- The put failing: the frees, the error exit.
     have hfo := hfo rfl
     have kfo : ∀ w ∈ putOffs, ∀ v, WordAt st1.data.dmem (c.slot w.1) w.2 v →
@@ -569,7 +568,7 @@ theorem put_body (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
         TempSafe.not_mem_new hst' (hR1.temp b hb)⟩) hR1.apart ⟨hn2, hn4⟩ hncap
       (kAll _ m424 _ h.w424) (kAll _ m744 _ h.w744) (kAll _ m720 _ h.w720)
       (kAll _ m968 _ h.w968) (kAll _ m448 _ h.w448)
-      (kAll _ m48 _ h.w48)).bind fun st3 h3 ↦ h3.elim (herr st3 f hmod) fun h ↦ hstop st3 (.of_alloc (hF f hmod) h)
+      (kAll _ m48 _ h.w48)).bind fun st3 h3 ↦ h3.elim (herr st3 f hmod) fun h ↦ hstop st3 (h.with (hF f hmod))
   -- The put's continuation (6461 or 6530): the bump.
   have hon2 := hPS'.on
   have H2 := hon2.held
@@ -817,7 +816,7 @@ theorem put_run (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
       Eventually (step1 Host.exe) R st')
     (herr : ∀ (st' : MachineState) (f : Fault), E5.placedWrite base ws sP.mem n = .error f →
       ErrOut c k s0 L m0 (SegWalk.faultTag f) st' → Eventually (step1 Host.exe) R st')
-    (hF : ∀ f, E5.placedWrite base ws sP.mem n = .error f → F) (hstop : ∀ st', FailStop F st' → Eventually (step1 Host.exe) R st') :
+    (hF : ∀ f, E5.placedWrite base ws sP.mem n = .error f → F) (hstop : ∀ st', FailStop (F ∧ c.Wide) st' → Eventually (step1 Host.exe) R st') :
     ∀ d i, n - i = d + 1 → ∀ {s : LS} {st : MachineState}, st.pc = Host.addrOf (k + 6411) →
       PutAt c s0 L m0 md sP base n ws fills i cb pw pv cap s st.data →
       Eventually (step1 Host.exe) R st := by

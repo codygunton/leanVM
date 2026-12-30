@@ -31,9 +31,9 @@ theorem prefixOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hS : ExecErrorNewAll
   intro k hpl c s0 L o1 o2 o3 mode m0 _ hrt hSc h
   subst hrt hSc
   have hbaby := babyBlocksPos
-  have hstop : ∀ st, FailStop (OpFails c s0 (.deref o1 o2 o3 mode)) st → Eventually (step1 Host.exe) (fun st ↦
+  have hstop : ∀ st, FailStop (OpFails c s0 (.deref o1 o2 o3 mode) ∧ c.Wide) st → Eventually (step1 Host.exe) (fun st ↦
       (st.pc = Host.addrOf (k + 4854) ∧ ∃ s a2, AtMode c s0 L m0 o1 o2 o3 mode a2 s st.data) ∨
-      E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st ∨ FailStop (OpFails c s0 (.deref o1 o2 o3 mode)) st) st :=
+      E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st ∨ FailStop (OpFails c s0 (.deref o1 o2 o3 mode) ∧ c.Wide) st) st :=
     fun st h ↦ .done _ (.inr (.inr h))
   refine prefix_entry hpl hS hg hbaby h hstop (fun st h ↦ .done _ (.inr (.inl h)))
     fun st hpc s hR ↦ ?_

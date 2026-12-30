@@ -286,7 +286,7 @@ theorem put_conf (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
   obtain ⟨hw1, hff1, hrsp1, -⟩ := errCallOk_spec hcC
   refine walk_then hpl hwC hwf ⟨rfl, trivial⟩ rfl hm ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
   obtain ⟨hrdi, hrsi, hrdx, hrcx, -⟩ := call_args heo h hm1 hcC ha32 hrr hmr hrrOk
-  refine memCallE h.on hwf hm1 hrsp1 hw1 hff1 hpc1 ((hC s.σ s.hm s.mem s.tb v).at _)
+  refine memCallE h.on hwf hm1 hrsp1 hw1 hff1 hpc1 (((hC s.σ s.hm s.mem s.tb v).part fun (n : TextCalls c.rt c.S) ↦ n.conflict s.σ s.hm s.mem s.tb v).at _)
     (fun hrsp hk hs hW0 hpre ↦ ⟨by rw [hrsi]; exact hpre, by
       rw [hrsi]
       exact h.on.errArgs hrsp hk hs hW0 hrdi (by omega) hrcx (by omega) (.inl (by omega))
@@ -294,7 +294,7 @@ theorem put_conf (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
     (ret' := fun x' eb hm' m' ↦ x' = s.mem ∧ ∃ f pc, NewErrAt m'.dmem (c.slot P.eo) f pc eb ∧
       c.PcIs pc ∧ (∀ i < 4, f i = some 0) ∧ ∀ b ∈ eb, b ∉ hm'.blocks x')
     (Wc := InRange (c.slot P.eo) errBytes) (fun m' hQ ↦ ?_) (slotRes_ok h.on heo (hff true))
-    (fun st hs ↦ .done _ (PutPostF.stop (.of_alloc ⟨_, hput⟩ hs))) ?_
+    (fun st hs ↦ .done _ (PutPostF.stop ((hs.imp (h.on.leaf_wide hwf hm1 hw1 hff1 hrsi)).with ⟨_, hput⟩))) ?_
   · dsimp only at hQ
     rw [hrdi, hrsi] at hQ
     obtain ⟨eb, hdf, σ', hm', tb', h1, h2, h3, h4, h5, h6, h7, h8, h9, f, pc, hnew, hpcw, htag, hfr⟩ := hQ
@@ -466,7 +466,7 @@ theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S
   obtain ⟨hw1, hff1, hrsp1, -, -, -, -, -, hq, hqF, -⟩ := errCallOk_spec hcall
   have hvm : WordE m.dmem (c.slot P.qS) v := h.frame.wordE hnw (by omega) hqF hv heo
   obtain ⟨hrdi, hrsi, hrdx, hrcx, -⟩ := call_args heo h hm1 hcall ha32 hrr hmr hrrOk
-  refine memCallE h.on hwf hm1 hrsp1 hw1 hff1 hpc1 ((hSp s1.σ s1.hm s1.mem s1.tb v).at _)
+  refine memCallE h.on hwf hm1 hrsp1 hw1 hff1 hpc1 (((hSp s1.σ s1.hm s1.mem s1.tb v).part fun (n : TextCalls c.rt c.S) ↦ n.spread s1.σ s1.hm s1.mem s1.tb v).at _)
     (fun hrsp hk hs hW0 hpre ↦ ⟨by rw [hrsi]; exact hpre, by
       rw [hrsi]
       exact h.on.errArgs hrsp hk hs hW0 hrdi (by omega) hrcx (by omega) (.inl (by omega))
@@ -476,7 +476,7 @@ theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S
       (∃ fl, s1.mem.spread a v = .error fl ∧ ∃ f pc, NewErrAt m'.dmem (c.slot P.eo) f pc eb ∧
         c.PcIs pc ∧ (∀ i < 4, f i = some 0) ∧ ∀ b ∈ eb, b ∉ hm'.blocks x'))
     (Wc := InRange (c.slot P.eo) errBytes) (fun m' hQ ↦ ?_) (slotRes_ok h.on heo (hff true))
-    (fun st hs ↦ .done _ (PutPostF.stop (hs.imp fun ⟨e, he⟩ ↦ ⟨e, hput.trans (by rw [← hrdx]; exact he)⟩))) ?_
+    (fun st hs ↦ .done _ (PutPostF.stop (hs.imp fun ⟨⟨e, he⟩, hw⟩ ↦ ⟨⟨e, hput.trans (by rw [← hrdx]; exact he)⟩, h.on.leaf_wide hwf hm1 hw1 hff1 hrsi hw⟩))) ?_
   · dsimp only at hQ
     rw [hrdi, hrsi, hrdx] at hQ
     cases hsp : s1.mem.spread a v with

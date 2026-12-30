@@ -40,6 +40,11 @@ def OnceCalls [Host] (rt : Runtime) (tb : BitVec 64) (off S0 S : Nat) (x : Input
         program bl seg m ∧
       CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 (EntryWr tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 m0.dmem σ H m (· ∈ onceBuf m)) S T r t d R bl'
 
+/-- **`OnceCalls` where few of the shared reads are enough** (`TightAt`), as in `SegRunAtTight`. -/
+def OnceCallsTight [Host] (rt : Runtime) (tb : BitVec 64) (off S0 S : Nat) (x : Input) (program : ProverAsm.Model.Shim.Program) (σ0 : RtState) (H0 : BitVec 64 → Prop) (m0 : MachineData)
+    (plan : Plan) (T : Nat) (s : WalkState GPow) (r : RtState) (t : Option Hints.GPowHdr) (d : MachineData) (R : BitVec 64 → Prop) (bl' : List Region) : Prop :=
+  OnceCalls rt tb off S0 S x program σ0 H0 m0 plan T s r t d R bl' ∧ TightAt R plan x.prog s.2.1.streams d
+
 /-- **`SegRunAtOnce`, after an error with the steps' `Vec` whole** (`SegRunPostLanes`). -/
 def SegRunAtOnceLanes [Host] (Stp : MachineState → Prop) (rt : Runtime) (tb : BitVec 64) (off S0 S : Nat) (x : Input) (program : ProverAsm.Model.Shim.Program) (σ0 : RtState)
     (H0 : BitVec 64 → Prop) (m0 : MachineData) : Prop :=

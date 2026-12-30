@@ -306,7 +306,7 @@ theorem cell_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c
     · refine herr st' (.inl ⟨fun p hp ↦ (hkl p (.inl hp)).trans (hks1 p hp), .inr (.inr
         ⟨hpc', s', eb, .outOfMemory, hon', Step.trans h0 hon1 hst1 hstep', herrAt, hfresh, ?_⟩)⟩)
       exact runOp_keccak_cell_error _ _ _ _ mo tail b8 cap out xs fl hj _ hok he
-    · exact herr st' (.inr (.of_alloc ⟨_, runOp_keccak_cell_error _ _ _ _ mo tail b8 cap out xs fl hj _ hok he⟩ hstop))
+    · exact herr st' (.inr (hstop.with ⟨_, runOp_keccak_cell_error _ _ _ _ mo tail b8 cap out xs fl hj _ hok he⟩))
   -- The program, as RSI at the errors' leaves.
   have hprog : (cellEnv c st.data).load 0 80 8 = c.ph.program := by
     rw [slot_load (o := 72) hL.run.iter.2.2.2.2.2.1]

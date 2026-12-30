@@ -37,7 +37,7 @@ theorem hintOk_windowsExp {K : MemWalkKit} {rt : Runtime} {S : Nat}
     (hE : ExecErrorNewAllocSpec rt S) (hH : MemHeapBaseSpec rt S) : HintOk K rt S 12 := by
   have hbaby := babyBlocksPos
   intro k hpl c s L i n hp sp h sid m hK hrt hS ht H
-  subst hrt hS
+  subst hK hrt hS
   obtain ⟨value, dest, pos, start, width, count, rfl⟩ :
       ∃ value dest pos start width count, h = .windowsExp value dest pos start width count := by
     cases h <;> simp [hintTag] at ht

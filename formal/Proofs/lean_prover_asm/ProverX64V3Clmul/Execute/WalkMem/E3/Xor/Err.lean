@@ -53,7 +53,7 @@ theorem oom_post (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.
   rintro st (⟨hpc3, kl, s', eb, hon, hstep, herr, hfresh, -, -⟩ | hstop)
   · refine .inl ⟨fun p hp ↦ (kl p (.inl hp)).trans (by rw [hE.dmem]), .inr (.inr ⟨hpc3, s', eb, f,
       hon, hstep.congr hE.dmem.symm hE.rsp.symm, herr.congr htf, hfresh, hrun⟩)⟩
-  · exact .inr (.of_alloc ⟨f, hrun⟩ hstop)
+  · exact .inr (hstop.with ⟨f, hrun⟩)
 
 variable {isXor : Bool} {a b cc : Nat}
 

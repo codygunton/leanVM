@@ -101,7 +101,7 @@ theorem ModesPost.congr {c : Ctx} {k : Nat} {s0 : LS} {L : Nat} {m0 : MachineDat
   rcases h with ⟨hpc, s', hT, hm⟩ | ⟨hk, hpc, s', eb, f, hon, hst, he', hb, hm⟩ | h
   · exact .inl ⟨hpc, s', hT, he ▸ hm⟩
   · exact .inr (.inl ⟨hk, hpc, s', eb, f, hon, hst, he', hb, he ▸ hm⟩)
-  · exact .inr (.inr (h.imp fun ⟨f, hf⟩ ↦ ⟨f, he ▸ hf⟩))
+  · exact .inr (.inr (h.imp (And.imp_left fun ⟨f, hf⟩ ↦ ⟨f, he ▸ hf⟩)))
 
 /-- The walks back from `GPow::extend` (`6817`, `6827`). -/
 def extendRet : DerefMode → Nat

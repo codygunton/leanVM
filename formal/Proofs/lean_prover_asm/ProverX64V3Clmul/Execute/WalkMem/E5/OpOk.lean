@@ -83,7 +83,8 @@ callees. -/
 theorem opOk_keccak {K : MemWalkKit} {rt : Runtime} {S : Nat} (h : AroundOk K rt S)
     (C : KeccakCallees rt S) : OpOk K rt S 5 := by
   intro k hp c s L op m hK hrt hS ht hpre
-  refine (h C k hp c s L op m hK hrt hS ht hpre).bind ?_
+  subst hK hrt hS
+  refine (h C k hp c s L op m rfl rfl rfl ht hpre).bind ?_
   rintro ⟨d, pc⟩ (hpost | ⟨hpc, a, hR, hcont⟩)
   · exact .done _ hpost
   · dsimp only at hpc

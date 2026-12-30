@@ -189,7 +189,7 @@ def XPutOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
     Eventually (step1 Host.exe) (fun st' ↦
       ((st'.pc = Host.addrOf (k + 5587) ∨ st'.pc = Host.addrOf (k + 6669)) ∧
         reg st'.data .rsi = c.ma ∧ ∃ s', PutDone c s0 L m0 isXor a b cc x1 s' st'.data) ∨
-      XErr c k s0 L m0 isXor a b cc st' ∨ FailStop (OpFails c s0 (arithOp isXor a b cc)) st') ⟨m, Host.addrOf (k + 5549)⟩
+      XErr c k s0 L m0 isXor a b cc st' ∨ FailStop (OpFails c s0 (arithOp isXor a b cc) ∧ c.Wide) st') ⟨m, Host.addrOf (k + 5549)⟩
 
 variable {k : Nat} {c : Ctx} {s0 : LS} {L : Nat} {m0 : MachineData}
 
@@ -243,7 +243,7 @@ theorem xPutOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hg : MemGrowSpec rt S)
     h.e16 xPut.iL (.inl ⟨rfl, h.used⟩)).mono ?_
   rintro st (hstop | ⟨hpc, hkl, s', eb, f, hon', hst, herr, hfresh, hput, -, -⟩ |
     ⟨hpc, s', hPS', hput, hrm, hrk, -⟩)
-  · exact .inr (.inr (hstop.imp fun ⟨f, hf⟩ ↦ ⟨f, hrunE hf⟩))
+  · exact .inr (.inr (hstop.imp (And.imp_left fun ⟨f, hf⟩ ↦ ⟨f, hrunE hf⟩)))
   · -- The put failing: the op's error exit.
     refine .inr (.inl ⟨fun p hp ↦ (hkl p (.inl hp)).trans (h.run.keeps p hp), hpc, s', eb, f, hon',
       Step.trans h0 hon h.run.step hst, herr, hfresh, hrunE hput⟩)
@@ -296,7 +296,7 @@ theorem putOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hg : MemGrowSpec rt S)
       st1.pc = Host.addrOf (k + 5590) →
       Eventually (step1 Host.exe) (fun st' ↦
         (st'.pc = Host.addrOf (k + 5590) ∧ ∃ s', AtBump c s0 L m0 isXor a b cc x1 s' st'.data) ∨
-        XErr c k s0 L m0 isXor a b cc st' ∨ FailStop (OpFails c s0 (arithOp isXor a b cc)) st') st1 :=
+        XErr c k s0 L m0 isXor a b cc st' ∨ FailStop (OpFails c s0 (arithOp isXor a b cc) ∧ c.Wide) st') st1 :=
     fun st1 S hS hm1 hpc1 ↦ .done _ (.inl ⟨hpc1, s', hD.leaf h0 hwf hS hm1⟩)
   rcases hpc with hpc | hpc
   · -- `5587`: the cell not linked.

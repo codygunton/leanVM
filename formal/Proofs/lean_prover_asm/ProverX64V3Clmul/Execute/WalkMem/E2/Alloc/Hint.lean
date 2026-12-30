@@ -44,7 +44,7 @@ public theorem hintOk_alloc [Host] {K : MemWalkKit} {rt : Runtime} {S : Nat}
     (hG : MemGrowSpec rt S) (hC : MemConflictSpec rt S) (hSp : MemSpreadSpec rt S) :
     HintOk K rt S 2 := by
   intro k hpl c s L i n hp sp h sid m hK hrt hS ht H
-  subst hrt hS
+  subst hK hrt hS
   obtain ⟨p, sz, rfl⟩ : ∃ p sz, h = .alloc p sz := by
     cases h <;> simp [hintTag] at ht
     exact ⟨_, _, rfl⟩

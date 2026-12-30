@@ -119,7 +119,7 @@ theorem quot_zero (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c
     (hwne : s0.mem.isWritten (s0.r.fp + a) ≠ s0.mem.isWritten (s0.r.fp + b))
     (hz : s0.mem.word (knownOf s0.mem (s0.r.fp + a) (s0.r.fp + b)) = 0)
     (hpc : st.pc = Host.addrOf (k + 7974)) :
-    Eventually (step1 Host.exe) (fun st' ↦ XErr c k s0 L m0 false a b cc st' ∨ FailStop (OpFails c s0 (arithOp false a b cc)) st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ XErr c k s0 L m0 false a b cc st' ∨ FailStop (OpFails c s0 (arithOp false a b cc) ∧ c.Wide) st') st := by
   have hon := hrun.on
   have hwf : (c.env st.data [] [] (Host.addrOf (k + 7982)).toBitVec).WFRo :=
     hon.env_wf (by simp) (by simp) (by simp)
@@ -137,7 +137,7 @@ theorem quot_zero (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c
   rintro st' (⟨hpc', kl, s', eb, hon', hstep, herr, hfresh, -⟩ | hstop)
   · exact .inl ⟨fun p hp ↦ (kl p (.inl hp)).trans (hrun.keeps p hp), hpc', s', eb,
       .backSolveThroughZero, hon', Step.trans h0 hon hrun.step hstep, herr, hfresh, hrunOp⟩
-  · exact .inr (.of_alloc ⟨_, hrunOp⟩ hstop)
+  · exact .inr (hstop.with ⟨_, hrunOp⟩)
 
 /-! ## The cover test of the unknown operand -/
 
@@ -571,7 +571,7 @@ theorem quot_solve (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec 
     (hIS : Field.Inv.invStack ≤ c.S) (h0 : On c s0 L m0) {m : MachineData}
     (hA : AtSolve c s0 L m0 a b cc m) :
     Eventually (step1 Host.exe) (fun st' ↦ XErr c k s0 L m0 false a b cc st' ∨
-      (st'.pc = Host.addrOf (k + 6292) ∧ ∃ s, AtQPut c s0 L m0 a b cc s st'.data) ∨ FailStop (OpFails c s0 (arithOp false a b cc)) st')
+      (st'.pc = Host.addrOf (k + 6292) ∧ ∃ s, AtQPut c s0 L m0 a b cc s st'.data) ∨ FailStop (OpFails c s0 (arithOp false a b cc) ∧ c.Wide) st')
       ⟨m, Host.addrOf (k + 5384)⟩ := by
   have hon := hA.run.on
   have H := hon.held

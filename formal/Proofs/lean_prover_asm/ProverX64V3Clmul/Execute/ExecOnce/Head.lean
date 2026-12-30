@@ -59,15 +59,15 @@ theorem HeadStop.abort [Kraken.Labels] {c : Call} {st : MachineState} (h : HeadS
 
 variable [Host] {k : Nat} {c : Call} {nc : Nat} {hs : List (Nat × List RHint)} {ctrl : BitVec 64} {N : Nat}
 
-/-- **The two early tests**: every witness name compared with each earlier one. -/
-theorem checks_run (hp : Placed code k) (he : Entry c) (hbcmp : BcmpSpec c.S) (hdk : DfKept)
+/-- **The two early tests**: every witness name compared with each earlier one. They stop only in the message for a name given twice. -/
+theorem checks_run_twice (hp : Placed code k) (he : Entry c) (hbcmp : BcmpSpec c.S) (hdk : DfKept)
     (hfmt : TwiceFormatSpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c entry (Pe c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c ok (POk c) g' st') ∨ (∃ g', AtC k c errNew (PE c) g' st') ∨
-      HeadStop c st') st := by
+      (c.GivenTwice ∧ AtAllocFailure st')) st := by
   -- the inner loop, from stream `j`
   have inner : ∀ n, ∀ g st, AtC k c headJ (PJ c) g st → 48 * (g 23).toNat - (g 26).toNat ≤ n →
       Eventually (step1 Host.exe) (fun st' ↦ ((∃ g', AtC k c ok (POk c) g' st') ∨ (∃ g', AtC k c errNew (PE c) g' st') ∨
-        HeadStop c st') ∨ ∃ g', AtC k c headI (PI c) g' st' ∧ (g' 23).toNat = (g 23).toNat + 1) st := by
+        (c.GivenTwice ∧ AtAllocFailure st')) ∨ ∃ g', AtC k c headI (PI c) g' st' ∧ (g' 23).toNat = (g 23).toNat + 1) st := by
     intro n
     induction n with
     | zero => exact fun g st hA hn ↦ absurd (PJ.jlt hA.p) (by omega)
@@ -76,7 +76,7 @@ theorem checks_run (hp : Placed code k) (he : Entry c) (hbcmp : BcmpSpec c.S) (h
       have hlt := PJ.jlt hA.p
       have next : ∀ g' st', AtC k c headJ (PJ c) g' st' → g' 23 = g 23 → (g' 26).toNat = (g 26).toNat + 48 →
           Eventually (step1 Host.exe) (fun st' ↦ ((∃ g', AtC k c ok (POk c) g' st') ∨
-            (∃ g', AtC k c errNew (PE c) g' st') ∨ HeadStop c st') ∨
+            (∃ g', AtC k c errNew (PE c) g' st') ∨ (c.GivenTwice ∧ AtAllocFailure st')) ∨
               ∃ g', AtC k c headI (PI c) g' st' ∧ (g' 23).toNat = (g 23).toNat + 1) st' := fun g' st' hA' h1 h2 ↦ by
         rw [← h1]
         exact ih g' st' hA' (by rw [h1, h2]; omega)
@@ -91,11 +91,11 @@ theorem checks_run (hp : Placed code k) (he : Entry c) (hbcmp : BcmpSpec c.S) (h
       · exact .done _ (.inr ⟨g2, h4, by rw [h5, h2]⟩)
       · exact next g2 s2 h4 (h5.trans h2) (by rw [h6, h3])
       · exact (fmt_step hp he h4).mono fun _ h ↦ .inl (.inr (.inl h))
-      · exact .done _ (.inl (.inr (.inr (.inr ⟨.inl h.1, h.2⟩))))
+      · exact .done _ (.inl (.inr (.inr h)))
   -- the outer loop, from stream `i`
   have outer : ∀ n, ∀ g st, AtC k c headI (PI c) g st → c.n - (g 23).toNat ≤ n →
       Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c ok (POk c) g' st') ∨ (∃ g', AtC k c errNew (PE c) g' st') ∨
-        HeadStop c st') st := by
+        (c.GivenTwice ∧ AtAllocFailure st')) st := by
     intro n
     induction n with
     | zero => exact fun g st hA hn ↦ absurd (PI.lt hA.p) (by omega)
@@ -112,6 +112,13 @@ theorem checks_run (hp : Placed code k) (he : Entry c) (hbcmp : BcmpSpec c.S) (h
   · exact .done _ (.inr (.inl h))
   · exact .done _ (.inl h)
   · exact outer _ g' s1 h le_rfl
+
+/-- **The two early tests**: every witness name compared with each earlier one. -/
+theorem checks_run (hp : Placed code k) (he : Entry c) (hbcmp : BcmpSpec c.S) (hdk : DfKept)
+    (hfmt : TwiceFormatSpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c entry (Pe c) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c ok (POk c) g' st') ∨ (∃ g', AtC k c errNew (PE c) g' st') ∨
+      HeadStop c st') st :=
+  (checks_run_twice hp he hbcmp hdk hfmt hA).mono fun _ h ↦ h.imp_right (·.imp_right fun h ↦ .inr ⟨.inl h.1, h.2⟩)
 
 /-- **An early error**: `ExecError::new`, the error's word, the return. -/
 theorem err_run (hp : Placed code k) (he : Entry c) (hnew : ExecErrorNewAllocSpec c.rt c.S) {g : Nat → BitVec 64}

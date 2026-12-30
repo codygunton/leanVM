@@ -24,7 +24,7 @@ error's capacity below `2^63` rules out.
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E4.Deref
 
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (FailStop)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.ExecuteMem ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.SegWalk (ExecErrorNewAllocSpec NewErrAt errBytes faultBytes
@@ -129,7 +129,7 @@ theorem err_exit (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.
       KeepsLocals c false st0.data st.data ∧ ∃ (s' : LS) (eb : List Region), On c s' L st.data ∧
         Step c s s' eb st0.data st.data ∧ ErrFor c st.data.dmem eb t ∧
         (∀ b ∈ eb, b ∉ s'.blocks) ∧ s'.mem = s.mem ∧ s'.r = s.r ∧ s'.ks = s.ks ∧ s'.es = s.es ∧
-        s'.rh = s.rh ∧ s'.hk = s.hk) ∨ AtAllocFailure st) st1 := by
+        s'.rh = s.rh ∧ s'.hk = s.hk) ∨ FailStop c.Wide st) st1 := by
   have hnw := hon0.frame_noWrap
   set env := c.env st0.data [] [] (Host.addrOf (k + i1)).toBitVec with henv
   have hb0 : env.regions[0]? = some (c.R - 8#64, frameBytes) := rfl
@@ -157,8 +157,8 @@ theorem err_exit (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.
     simp
   have P := hon0.errNewPre hrsp hdf1 hk1 hs1 (fun p hp ↦ ⟨(hok1 p hp).1.1, (hok1 p hp).1.2.1⟩)
     (oo := 144) (of := 464) hrdi (by decide) hrcx (by decide) (by decide) hrsi
-  refine call_leafS (env := env) hpc1 (hS s.σ) P (fun st2 hpc2 hrsp2 hpost ↦ ?_)
-    fun st' h ↦ .done _ (.inr h)
+  refine ((hS.part s.σ).at _).leaf (env := env) hpc1 P (fun st2 hpc2 hrsp2 hpost ↦ ?_)
+    fun st' h ↦ .done _ (.inr (h.imp (hon0.wide hk1 hs1 (fun p hp ↦ (hok1 p hp).1.2.1) hrsi)))
   -- Back from `ExecError::new`: the loop's state with the runtime's new state.
   have hrsp2' : rspOf st2.data = c.R := by rw [hrsp2, hrsp]; exact BitVec.sub_add_cancel _ _
   have hout : ∀ p, InRange (reg st1.data .rdi) errBytes p →

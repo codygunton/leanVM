@@ -57,10 +57,10 @@ theorem next_lim : writesWithin wNext.S0 nextLim = true ∧ frameFree true [] ne
 variable [Host] {k : Nat} {c : Ctx} {a : Start} {L : Nat}
 
 /-- **The next hint**: from `NextSt`, the body of the next hint or the dispatch. -/
-theorem next_step (hpl : Placed ExecuteMem.code k) {s0 : LS} {i : Nat} {st : MachineState}
+theorem next_step {W : Prop} (hpl : Placed ExecuteMem.code k) {s0 : LS} {i : Nat} {st : MachineState}
     (h : NextSt k c a L s0 i st) :
     Eventually (step1 Host.exe)
-      (fun st ↦ TopSt k c a L s0 (i + 1) st ∨ DispSt k c a L s0 st ∨ WStop c a st) st := by
+      (fun st ↦ TopSt k c a L s0 (i + 1) st ∨ DispSt k c a L s0 st ∨ WStop W c a st) st := by
   obtain ⟨hpc, s, l, hp, sp, hi, pass, hl, hup, same, ptrs, hon, hit, hloop, acc⟩ := h
   set env := c.env st.data [] [] 0 with henv
   have hwf : env.WFRo := hon.env_wf (by simp) (by simp) (by simp)

@@ -41,11 +41,25 @@ def WalkMemRetSpecLanes [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop 
       (fun _ ↦ ∃ e, walk plan stop x.2.2 x.1 x.2.1 = .error e)
       (fun m m' ↦ WalkMemRet K rt S σ plan prog x es stop bl m m' ∧ LanesOnErr m'.dmem (reg m .rdi) (reg m .r8))
 
+/-- **`WalkMemRetSpecLanes` with a capacity overflow only where `W` holds.** -/
+def WalkMemRetSpecLanesIf [Host] (W : Prop) (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ plan prog x es stop bl tb, WalkIn stop x →
+    SpecOrFail (Kraken.label! ExecuteMem.entryLabel) (WalkMemPre K rt S σ plan prog x es stop bl tb)
+      (fun _ ↦ (∃ e, walk plan stop x.2.2 x.1 x.2.1 = .error e) ∧ W)
+      (fun m m' ↦ WalkMemRet K rt S σ plan prog x es stop bl m m' ∧ LanesOnErr m'.dmem (reg m .rdi) (reg m .r8))
+
 /-- **`WalkMemSpecIn` with the steps' `Vec` after an error.** -/
 def WalkMemSpecLanes [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ plan prog x es stop bl tb, WalkIn stop x →
     SpecOrFail (Kraken.label! ExecuteMem.entryLabel) (WalkMemPre K rt S σ plan prog x es stop bl tb)
       (fun _ ↦ ∃ e, walk plan stop x.2.2 x.1 x.2.1 = .error e)
+      (fun m m' ↦ WalkMemPost K rt S σ plan prog x es stop bl m m' ∧ LanesOnErr m'.dmem (reg m .rdi) (reg m .r8))
+
+/-- **`WalkMemSpecLanes` with a capacity overflow only where `W` holds**: with `W` false each stop is a failed allocation. -/
+def WalkMemSpecLanesIf [Host] (W : Prop) (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ plan prog x es stop bl tb, WalkIn stop x →
+    SpecOrFail (Kraken.label! ExecuteMem.entryLabel) (WalkMemPre K rt S σ plan prog x es stop bl tb)
+      (fun _ ↦ (∃ e, walk plan stop x.2.2 x.1 x.2.1 = .error e) ∧ W)
       (fun m m' ↦ WalkMemPost K rt S σ plan prog x es stop bl m m' ∧ LanesOnErr m'.dmem (reg m .rdi) (reg m .r8))
 
 end
@@ -73,6 +87,18 @@ theorem LanesOnErr.of_ok (h : WordAt d res 8 (2 ^ 64 - 1)) : LanesOnErr d res a 
 theorem LanesOnErr.form {eb : List Region} (h : LanesOnErr d res a) (he : ErrAt d res eb) : LanesForm d a := by
   obtain ⟨_, _, _, _, _, h0, hlt, -⟩ := he
   exact h (h0.2.symm ▸ hlt)
+
+/-- **The return's contract allows more where `W` does.** -/
+theorem WalkMemRetSpecLanesIf.imp [Host] {W W' : Prop} {K : MemWalkKit} {rt : Runtime} {S : Nat} (h : WalkMemRetSpecLanesIf W K rt S) (hW : W → W') : WalkMemRetSpecLanesIf W' K rt S :=
+  fun σ plan prog x es stop bl tb hin m hm ↦ (h σ plan prog x es stop bl tb hin m hm).mono fun _ h ↦ h.imp_right (·.imp (And.imp_right hW))
+
+/-- **The contract allows more where `W` does.** -/
+theorem WalkMemSpecLanesIf.imp [Host] {W W' : Prop} {K : MemWalkKit} {rt : Runtime} {S : Nat} (h : WalkMemSpecLanesIf W K rt S) (hW : W → W') : WalkMemSpecLanesIf W' K rt S :=
+  fun σ plan prog x es stop bl tb hin m hm ↦ (h σ plan prog x es stop bl tb hin m hm).mono fun _ h ↦ h.imp_right (·.imp (And.imp_right hW))
+
+/-- **The contract that allows a capacity overflow for each error.** -/
+theorem WalkMemSpecLanesIf.all [Host] {W : Prop} {K : MemWalkKit} {rt : Runtime} {S : Nat} (h : WalkMemSpecLanesIf W K rt S) : WalkMemSpecLanes K rt S :=
+  fun σ plan prog x es stop bl tb hin m hm ↦ (h σ plan prog x es stop bl tb hin m hm).mono fun _ h ↦ h.imp_right (·.imp And.left)
 
 /-- **The contract without the clause.** -/
 theorem WalkMemSpecLanes.plain [Host] {K : MemWalkKit} {rt : Runtime} {S : Nat} (h : WalkMemSpecLanes K rt S) : WalkMemSpecIn K rt S :=

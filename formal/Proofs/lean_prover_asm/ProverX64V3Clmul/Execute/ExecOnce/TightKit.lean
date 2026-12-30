@@ -72,6 +72,19 @@ theorem SegRunPre.tight [Host] {E : DispatchEnv} {rt : Runtime} {S threads : Nat
     errConsts := ⟨h.errConsts.1, h.errConsts.2.1, fun p hp ↦ ⟨(h.errConsts.2.2 p hp).1, fun hx ↦ (h.errConsts.2.2 p hp).2 (hT.sub p hx)⟩⟩
     roReads := fun p hp hx ↦ h.roReads p hp (hT.sub p hx) }
 
+/-- **`walk::<Mem>`'s precondition for the few reads.** -/
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.WalkMemPre.tight [Host] {rt : Runtime} {S : Nat} {σ : RtState} {plan : Plan} {prog : LeanIsaProgram}
+    {x : Mem ProverAsm.Model.Hints.GPow × Run × Array LeanVM.Semantics.KeccakState} {es : List ProverAsm.Model.Trace.Emit} {stop : Stop} {bl : List Region} {tb : Option GPowHdr} {m : MachineData}
+    (h : WalkMemPre (fixedKit R rowsHeld) rt S σ plan prog x es stop bl tb m) (hT : TightFor R R' plan prog x.2.1.streams m) : WalkMemPre (tightKit R') rt S σ plan prog x es stop bl tb m :=
+  { h with
+    shared := hT.shared
+    readsOk := fun p hp ↦ h.readsOk p (hT.sub p hp)
+    objs := hT.objs rfl h.objs
+    wOk := fun p hp ↦
+      have ⟨a, b, c, e⟩ := h.wOk p hp
+      ⟨a, b, fun hx ↦ c (hT.sub p hx), e⟩
+    errConsts := ⟨h.errConsts.1, h.errConsts.2.1, fun p hp ↦ ⟨(h.errConsts.2.2 p hp).1, fun hx ↦ (h.errConsts.2.2 p hp).2 (hT.sub p hx)⟩⟩ }
+
 /-- A witness entry is there for more reads. -/
 theorem entryVecAt_mono {d : DataMem} {a : BitVec 64} {vs : List LeanVM.Parameters.E} (hs : ∀ q, R' q → R q) (h : SegWalk.EntryVecAt R' d a vs) : SegWalk.EntryVecAt R d a vs := by
   obtain ⟨v, h1, h2, h3, h4, h5⟩ := h
@@ -85,6 +98,18 @@ theorem objsAt_wide {d : DataMem} {ma ra la : BitVec 64} {x : Mem ProverAsm.Mode
   · exact entryVecAt_mono hs ((h3 i hi).1 d' (fun p hp ↦ hag p (hs p hp)) xs hxs j hj)
   · obtain ⟨q, sl, n1, n2, n3, n4, n5⟩ := (h3 i hi).2
     exact ⟨q, sl, n1, n2, n3, n4, fun j hj ↦ hs _ (n5 j hj)⟩
+
+/-- **`walk::<Mem>`'s postcondition for more reads.** -/
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.WalkMemPost.wide [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {plan : Plan} {prog : LeanIsaProgram}
+    {x : Mem ProverAsm.Model.Hints.GPow × Run × Array LeanVM.Semantics.KeccakState} {es : List ProverAsm.Model.Trace.Emit} {stop : Stop} {bl : List Region} {m m' : MachineData} (hs : ∀ q, R' q → R q)
+    (h : WalkMemPost (tightKit R') rt S σ plan prog x es stop bl m m') : WalkMemPost (fixedKit R rowsHeld) rt S σ plan prog x es stop bl m m' := by
+  obtain ⟨⟨σ', bl', eb, tn, tb', h1, h2, h3, h4, h5, h6, h7, h8⟩, hh⟩ := h
+  refine ⟨⟨σ', bl', eb, tn, tb', h1, h2, h3, h4, h5, h6, h7, ?_⟩, hh⟩
+  rcases hw : (walk plan stop x.2.2 x.1 x.2.1 : Except ExecError (Bool × Mem ProverAsm.Model.Hints.GPow × Run × Array LeanVM.Semantics.KeccakState)) with e | ⟨b, m1, r1, ks1⟩
+  · rw [hw] at h8
+    exact h8
+  · rw [hw] at h8
+    exact ⟨h8.1, objsAt_wide hs h8.2.1, h8.2.2⟩
 
 /-- **`segments::run`'s postcondition for more reads.** -/
 theorem SegRunPostShared.wide [Kraken.Labels] {V : ExecVocab} {rt : Runtime} {S threads : Nat} {σ : RtState} {H : BitVec 64 → Prop} {plan : Plan} {prog : LeanIsaProgram}
@@ -106,3 +131,5 @@ end ProverX64V3Clmul.Execute.ExecOnce
 
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.tight
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.SegRunPostShared.wide
+#guard_axioms ProverX64V3Clmul.Execute.WalkMem.WalkMemPre.tight
+#guard_axioms ProverX64V3Clmul.Execute.WalkMem.WalkMemPost.wide

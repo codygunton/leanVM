@@ -78,8 +78,8 @@ theorem head_err (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.
       BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have P := hon0.errNewPre hrsp hdf1 hk1 hs1 (fun p hp ↦ ⟨(hW p hp).1, (hW p hp).2.1⟩)
     (oo := 144) (of := 464) hrdi (by decide) hrcx (by decide) (by decide) hrsi
-  refine call_leafS (env := env) ⟨hpc1, hret1⟩ (hS s.σ) P (fun st2 hpc2 hrsp2 hpost ↦ ?_)
-    fun st' h ↦ .done _ (.inr (.inr (.inl (.of_alloc ⟨e, H.rel.1.symm.trans hfail⟩ h))))
+  refine ((hS.part s.σ).at _).leaf (env := env) ⟨hpc1, hret1⟩ P (fun st2 hpc2 hrsp2 hpost ↦ ?_)
+    fun st' h ↦ .done _ (.inr (.inr (.inl ((h.imp (hon0.wide hk1 hs1 (fun p hp ↦ (hW p hp).2.1) hrsi)).with ⟨e, H.rel.1.symm.trans hfail⟩))))
   -- Back from `ExecError::new`: the loop's state with the runtime's new state.
   have hrsp2' : rspOf st2.data = c.R := by rw [hrsp2, hrsp]; exact BitVec.sub_add_cancel _ _
   have hout : ∀ p, InRange (reg st1.data .rdi) errBytes p →

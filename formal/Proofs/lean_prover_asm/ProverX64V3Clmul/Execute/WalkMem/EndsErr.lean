@@ -506,10 +506,10 @@ variable [Host] {k : Nat} {c : Ctx} {a : Start} {L : Nat}
 
 /-- **The error exit, with the steps' `Vec`**: from `ErrSt`, the run's taken parts freed, the return in `WalkMemRet`'s error
 branch, the steps' `Vec` as the loop left it (`LanesOnErr`), given `free`'s contract. -/
-theorem err_piece_lanes {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed ExecuteMem.code k)
+theorem err_piece_lanes {W : Prop} {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed ExecuteMem.code k)
     (hfree : FreeSpec rt S) :
     ∀ (c : Ctx) a L st, c.K = K → c.rt = rt → c.S = S → ErrSt k c a L st →
-      Eventually (step1 Host.exe) (fun st ↦ (Ret c a st ∧ LanesOnErr st.data.dmem c.res c.la) ∨ WStop c a st) st := by
+      Eventually (step1 Host.exe) (fun st ↦ (Ret c a st ∧ LanesOnErr st.data.dmem c.res c.la) ∨ WStop W c a st) st := by
   intro c a L st _ hrt hS h
   subst hrt hS
   obtain ⟨hpc, s, eb, hon, acc, herr, ⟨e, hwe, herrIs⟩, heb⟩ := h
@@ -622,10 +622,10 @@ theorem err_piece_lanes {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed 
 
 /-- **`Pieces.err`**: from `ErrSt`, the run's taken parts freed, the return in `WalkMemRet`'s error
 branch, given `free`'s contract. -/
-theorem err_piece {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed ExecuteMem.code k)
+theorem err_piece {W : Prop} {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed ExecuteMem.code k)
     (hfree : FreeSpec rt S) :
     ∀ (c : Ctx) a L st, c.K = K → c.rt = rt → c.S = S → ErrSt k c a L st →
-      Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ WStop c a st) st :=
+      Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ WStop W c a st) st :=
   fun c a L st h1 h2 h3 h ↦ (err_piece_lanes hpl hfree c a L st h1 h2 h3 h).mono fun _ h ↦ h.imp_left And.left
 
 end

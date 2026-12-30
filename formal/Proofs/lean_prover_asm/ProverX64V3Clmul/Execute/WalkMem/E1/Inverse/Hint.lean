@@ -522,7 +522,7 @@ theorem word_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c
     · exact .inl ⟨P1.keeps.trans kl', .inr ⟨hpc', s', eb, .outOfMemory, hon',
         Step.trans H.on hon1 P1.step hstep', herr, hfresh, rfl, hks.trans P1.same.2.1,
         hes.trans P1.same.2.2.1⟩⟩
-    · exact .inr (.of_alloc ⟨_, rfl⟩ hstop)
+    · exact .inr (hstop.with ⟨_, rfl⟩)
 
 end
 
@@ -534,7 +534,7 @@ public theorem hintOk_inverse [Host] {K : MemWalkKit} {rt : Runtime} {S : Nat}
     (hInv : Spec (Kraken.Labels.label! invLabel) Field.Inv.InvPre Field.Inv.InvPost)
     (hIS : Field.Inv.invStack ≤ S) : HintOk K rt S 14 := by
   intro k hpl c s L i n hp sp h sid m hK hrt hS ht H
-  subst hrt hS
+  subst hK hrt hS
   obtain ⟨vv, dd, rfl⟩ : ∃ vv dd, h = .inverse vv dd := by
     cases h <;> simp [hintTag] at ht
     exact ⟨_, _, rfl⟩
@@ -566,7 +566,7 @@ public theorem hintOk_inverse [Host] {K : MemWalkKit} {rt : Runtime} {S : Nat}
     rintro st (⟨hpc3, kl, s', eb, hon, hstep, herr, hfresh, hks, hes⟩ | hstop)
     · exact .inl ⟨KeepsLocals.congr kl hd0.symm, .inr ⟨hpc3, s', eb, .outOfMemory, hon,
         hstep.congr hd0.symm hrsp0.symm, herr, hfresh, rfl, hks, hes⟩⟩
-    · exact .inr (.of_alloc ⟨_, rfl⟩ hstop)
+    · exact .inr (hstop.with ⟨_, rfl⟩)
 
 #guard_axioms hintOk_inverse
 

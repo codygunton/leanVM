@@ -138,7 +138,7 @@ theorem endAt_of {c c' : Call} {cp : Compiled} {wit : List (String × List (List
   refine ⟨⟨e1, e2, e3, e4, e5, hd.r8.trans hve⟩, e6, pb, bl', hpb, ?_⟩
   cases seg with
   | true => exact ⟨hc.1.1.trans ls, hc.1.2, hc.2⟩
-  | false => exact ⟨hc.1.1.trans le, hc.1.2, hc.2.1, hc.2.2⟩
+  | false => exact ⟨hc.1.1.trans le, hc.1.2, hc.2.1, hc.2.2.1⟩
 
 /-- **`TABLES`, built at the entry `m`, have the same bytes** where the walk's shared memory holds, and are there. -/
 theorem tables_same {h0 : HistPre (onceVocab tb cell off σs ms m.dmem).whole σ H m (· ∈ onceBuf m)}

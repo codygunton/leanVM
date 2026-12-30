@@ -33,7 +33,7 @@ theorem hintPost_of_fault (hon : On c s L m) (hon2 : On c s2 L m2) (hstep : Step
   rcases hP with ⟨hpc, kl, s', eb, hon', hst', herr, hfr, hks', hes'⟩ | hstop
   · exact .inl ⟨hkl.trans kl, .inr ⟨hpc, s', eb, f, hon', Step.trans hon hon2 hstep hst', herr,
       hfr, hrun, hks'.trans hks, hes'.trans hes⟩⟩
-  · exact .inr (.of_alloc ⟨_, hrun⟩ hstop)
+  · exact .inr (hstop.with ⟨_, hrun⟩)
 
 end
 

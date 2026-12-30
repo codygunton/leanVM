@@ -51,7 +51,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.E3.OpErr.post {op : Op} {st : Ma
   exact .inl ⟨hks, .inr (.inr ⟨hpc, s', eb, f, hon, hstep, herr, hnew, hrun⟩)⟩
 
 /-- A stop is `OpPost`'s last branch. -/
-theorem stop_post {op : Op} {st : MachineState} (h : FailStop (∃ f, runOp c.plan s.ks s.mem s.r op = .error f) st) : OpPost c k s L op m st := by
+theorem stop_post {op : Op} {st : MachineState} (h : FailStop ((∃ f, runOp c.plan s.ks s.mem s.r op = .error f) ∧ c.Wide) st) : OpPost c k s L op m st := by
   unfold OpPost
   exact .inr h
 
@@ -74,7 +74,7 @@ theorem set_oom (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.r
     exact .inl ⟨KeepsLocals.slots (KeepsLocals.congr kl hd0.symm), .inr (.inr ⟨hpc3, s', eb,
       .outOfMemory, hon, hstep.congr hd0.symm (h.on.rsp.trans hon0.rsp.symm), herr, hfresh,
       runOp_set_oom _ _ _ _ _ _ hge⟩)⟩
-  · exact stop_post (.of_alloc ⟨_, runOp_set_oom _ _ _ _ _ _ hge⟩ hstop)
+  · exact stop_post (hstop.with ⟨_, runOp_set_oom _ _ _ _ _ _ hge⟩)
 
 /-! ## From the lookup to the back edge -/
 
@@ -106,7 +106,7 @@ theorem set_store (hpl : Placed ExecuteMem.code k) (hcf : MemConflictSpec c.rt c
     rw [hx] at hc
     have hrun := runOp_set_error (plan := c.plan) (ks := s.ks) (r := s.r) hfa (put_of_store_error (store_conflict s.mem _ kv hc))
     exact (set_conflict hpl hcf hbaby hS hlt ⟨_, hrun, rfl⟩).mono fun st h ↦
-      h.elim OpErr.post fun h ↦ stop_post (.of_alloc ⟨_, hrun⟩ h)
+      h.elim OpErr.post fun h ↦ stop_post (h.with ⟨_, hrun⟩)
   -- The store: `put` is the stored `Mem`, spread if the cell was linked.
   have hput := put_of_store (store_ok s.mem _ kv (by rw [← hx]; exact hnc))
   rw [← hx, linked_beq] at hput
@@ -175,11 +175,11 @@ theorem opOk_set {K : MemWalkKit} {rt : Runtime} {S : Nat} (hS : ExecErrorNewAll
     (hg : MemGrowSpec rt S) (hcf : MemConflictSpec rt S) (hsp : MemSpreadSpec rt S)
     (hmal : MallocSpec rt S) (hgo : GrowOneAbortFor drowVecGrowOneSym 24 8 rt S) :
     OpOk K rt S 2 := by
-  intro k hpl c s L op m _ hrt hSS ht hpre
+  intro k hpl c s L op m hK hrt hSS ht hpre
   obtain ⟨o, kv, rfl⟩ : ∃ o kv, op = .set o kv := by
     cases op <;> simp [opTag] at ht
     exact ⟨_, _, rfl⟩
-  subst hrt hSS
+  subst hK hrt hSS
   have hbaby : BabyBlocksPos := babyBlocksPos
   show Eventually (step1 Host.exe) (OpPost c k s L (.set o kv) m) ⟨m, Host.addrOf (k + 3490)⟩
   refine set_entry hpl hpre (fun st hpc hon hd hge ↦ set_oom hpl hS hbaby hpre hpc hon hd hge) ?_

@@ -33,13 +33,13 @@ public section
 variable [Host] {G : Ctx → Prop} {I : WalkState GPow → Prop} {Stp : MachineState → Prop} {rt : Runtime} {S Sr off Sd Sc : Nat} {tls cell : BitVec 64} {σs : RtState} {ms : MachineData}
   {KE : (BitVec 64 → Prop) → DataMem → BitVec 64 × Nat → Option (Array (List LeanVM.Parameters.E)) → Prop}
 
-/-- **`turns_of_joins` with `AtRetLanes`**, for calls that have `walk::<Mem>`'s contract with the clause (`hW`). -/
-theorem turns_lanes (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (hW : ∀ {c}, G c → WalkMemSpecLanes c.K c.rt c.S) (J : Joins G I Stp) (hI : ∀ s, I s → LoopBy s ∧ ShortBy s)
-    (hst : ∀ st, ProverAsm.Statement.AtAllocFailure st → Stp st) : TurnsTo AtRetLanes G I Stp where
+/-- **`turns_of_joins` with `AtRetLanes`**, for calls that have `walk::<Mem>`'s contract with the clause (`hW`). `N`: where a capacity overflow in the text of an error is allowed; `hS`, `hM`: the stops of the serial part and of the merge. -/
+theorem turns_lanes_if {N : Prop} (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (hW : ∀ {c}, G c → WalkMemSpecLanesIf N c.K c.rt c.S) (J : Joins G I Stp) (hI : ∀ s, I s → LoopBy s ∧ ShortBy s)
+    (hS : ∀ {c s st}, G c → Cont c s → PassStopIf N c s st → Stp st) (hM : ∀ {c st}, G c → ProverX64V3Clmul.Runtime.FailStop (¬ Merge.BareMerge c) st → Stp st) : TurnsTo AtRetLanes G I Stp where
   serial hc hs h := by
     let _ : LanesPin := ⟨True⟩
     exact (turns_serial_pin (fun h ↦ (hG h).join) (fun h x stop hin σ es bl tb m hm ↦ (hW h σ _ _ x es stop bl tb hin m hm).mono fun _ h ↦ h.imp_left fun h ↦ ⟨h.1, h.2.1, h.2.2.1, fun _ ↦ h.2.2.2⟩)
-      (fun h ↦ ⟨(hI _ h).1.sizes, (hI _ h).2⟩) (fun hc ↦ (RunStops.wide (hG hc) hst).serial) hc hs h).mono
+      (fun h ↦ ⟨(hI _ h).1.sizes, (hI _ h).2⟩) hS hc hs h).mono
         fun _ h ↦ h.imp_right (·.imp_right (·.imp_left fun h ↦ ⟨⟨h.1.1, h.1.2 trivial⟩, h.2⟩))
   launch {_ s _} hc hs h := (J hc hs h).bind fun st1 h1 ↦ by
     rcases h1 with h1 | ⟨c', hc', _, _, _, _, _, _, _, _, _, _, hA, hsi, hls, hob⟩
@@ -49,7 +49,13 @@ theorem turns_lanes (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (hW : ∀ 
       rcases h2 with ⟨t, yp, p, n, h2⟩ | ⟨h2, hr⟩ | h2
       · exact .inl ⟨c', t, yp, p, n, hc', h2⟩
       · exact .inr (.inl ⟨c', hc', ⟨h2.1, .of_ok (h2.1.okFalse hr).1⟩, h2.2⟩)
-      · exact .inr (.inr (hst _ h2.atAlloc))
+      · exact .inr (.inr (hM hc' h2))
+
+/-- **`turns_of_joins` with `AtRetLanes`**, for calls that have `walk::<Mem>`'s contract with the clause (`hW`). -/
+theorem turns_lanes (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (hW : ∀ {c}, G c → WalkMemSpecLanes c.K c.rt c.S) (J : Joins G I Stp) (hI : ∀ s, I s → LoopBy s ∧ ShortBy s)
+    (hst : ∀ st, ProverAsm.Statement.AtAllocFailure st → Stp st) : TurnsTo AtRetLanes G I Stp :=
+  turns_lanes_if (N := True) hG (fun h σ plan prog x es stop bl tb hin m hm ↦ (hW h σ plan prog x es stop bl tb hin m hm).mono fun _ h ↦ h.imp_right (·.imp fun h ↦ ⟨h, trivial⟩)) J hI
+    (fun _ _ h ↦ hst _ h.atAlloc) fun _ h ↦ hst _ h.atAlloc
 
 /-- **`onceRuns_of_libs` with `LanesOnErr` at the epilogue**, for the calls with the plan `plan` and the first state `x0`. `hW`: `walk::<Mem>`'s contract with the clause. -/
 theorem onceRuns_lanes {tb : BitVec 64} {plan : ProverAsm.Model.Execute.Plan} {x0 : WalkState GPow} (h1 : ∀ st, Prep.JoinStop st → Stp st) (h2 : SetupStops Stp rt tb off) (hS : Sr ≤ S)
@@ -79,3 +85,4 @@ end ProverX64V3Clmul.Execute.SegRun.Top
 
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.turns_lanes
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.onceRuns_lanes
+#guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.turns_lanes_if

@@ -267,7 +267,7 @@ theorem back_walk_cut {Dw : (BitVec 64 → Prop) → List Region → Prop} {Bloc
         Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
           ExecuteOncePost (onceVocab tb cell off σs ms w0).whole (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) rt (S + segRunFrame + frameSize) σ H program false
             m st'.data) st2 := by
-  obtain ⟨d0, pb, bl1, hd0, -, ⟨hk, hvk, g, P, st0, B0, F, rest, n1, n2, n3, hA, hm, hd, hrt, hb, rfl, hB, hN, hrest⟩, ⟨hpc, hret⟩, -, hpre⟩ := hc
+  obtain ⟨d0, pb, bl1, hd0, -, ⟨hk, hvk, g, P, st0, B0, F, rest, n1, n2, n3, hA, hm, hd, hrt, hb, rfl, hB, hN, hrest⟩, ⟨hpc, hret⟩, -, hpre, -⟩ := hc
   obtain ⟨hs2, hm2, hb0⟩ := back_facts h hout htop h2
   have he := (entry_of_shared h2 hsp hv hO hP shimRepr_name).1
   rw [hb0 hk 0 hvk] at hb hpre

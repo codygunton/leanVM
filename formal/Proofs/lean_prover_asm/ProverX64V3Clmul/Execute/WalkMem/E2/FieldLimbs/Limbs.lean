@@ -166,7 +166,7 @@ theorem limb_put (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
     hrr (fun _ ↦ hmr) hv (by rw [hqS]; exact hv) he0 he8 he16 i (hi.imp_right fun h ↦ ⟨h.1, h.2, hW⟩)).mono fun st hp ↦ ?_
   rcases hp with hstop | ⟨hpc, kl, s', eb, f, hon, hst, herr, hfresh, hput, hks, hes⟩ |
     ⟨hpc, s', hst, hput, hrm, -⟩
-  · refine .inl (.inr (hstop.imp fun ⟨f, he⟩ ↦ ⟨f, ?_⟩))
+  · refine .inl (.inr (hstop.imp (And.imp_left fun ⟨f, he⟩ ↦ ⟨f, ?_⟩)))
     rw [runHint_fieldLimbs, putEach_error_le _ _ _ (hstep.mpr he) (show j + 1 ≤ len by omega)]
     simp only [hv1, hle, ↓reduceIte]; rfl
   · refine .inl (.inl ⟨kl, .inr ⟨hpc, s', eb, f, hon, hst, herr, hfresh, ?_, hks, hes⟩⟩)

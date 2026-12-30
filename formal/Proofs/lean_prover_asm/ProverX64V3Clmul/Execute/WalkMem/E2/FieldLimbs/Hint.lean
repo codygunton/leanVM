@@ -28,7 +28,7 @@ theorem hintOk_fieldLimbs [Host] {K : MemWalkKit} {rt : Runtime} {S : Nat}
     (hG : MemGrowSpec rt S) (hC : MemConflictSpec rt S) (hSp : MemSpreadSpec rt S)
     (hE : ExecErrorNewAllocSpec rt S) : HintOk K rt S 13 := by
   intro k hpl c s L i n hp sp h sid m hK hrt hS ht H
-  subst hrt hS
+  subst hK hrt hS
   obtain ⟨value, base, len, rfl⟩ : ∃ value base len, h = .fieldLimbs value base len := by
     cases h <;> simp [hintTag] at ht
     exact ⟨_, _, _, rfl⟩

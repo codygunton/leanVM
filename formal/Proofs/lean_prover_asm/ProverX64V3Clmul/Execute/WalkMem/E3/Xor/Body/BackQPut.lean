@@ -289,7 +289,7 @@ theorem qPutOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hg : MemGrowSpec rt S)
     rfl
   rintro st (hstop | ⟨hpc, hkl, s', eb, f, hon', hst, herr, hfresh, hput, -, -⟩ |
     ⟨hpc, s', hPS', hput, -, -, hld⟩)
-  · exact .done _ (.inr (.inr (hstop.imp fun ⟨f, hf⟩ ↦ ⟨f, hrunE (hput_eq hf)⟩)))
+  · exact .done _ (.inr (.inr (hstop.imp (And.imp_left fun ⟨f, hf⟩ ↦ ⟨f, hrunE (hput_eq hf)⟩))))
   · -- The put failing: the op's error exit.
     refine .done _ (.inr (.inl ⟨fun p hp ↦ (hkl p (.inl hp)).trans (hx1.keeps p hp), hpc, s', eb,
       f, hon', Step.trans h0 hx1.on hx1.step hst, herr, hfresh, hrunE (hput_eq hput)⟩))
