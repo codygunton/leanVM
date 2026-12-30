@@ -19,9 +19,9 @@ import ProverAsm.Heavy
 
 - `OwnOnce`: a call of `execute_once` in the run from Prove's entry, with its precondition; the runtime's state and the shared memory are those of `cpu::prove`'s call, and the
   elements' own blocks are live, have no shared byte and are none of the lanes' buffer;
-- `prove_to_own`: a legal call of Prove reaches `OwnOnce`, or `FinalK`: a return of Prove, or a failed allocation;
+- `prove_to_own`: a legal call of Prove reaches `OwnOnce`, or `FinalK`: a return of Prove, or `AtAllocFailure`;
 - `SeedOwnEnd`: the ends of the run up to the interpreter's call in that call, each at its place: the interpreter's call (`AtSeedOwn`); before any such call of `execute_once`, Prove's
-  return or a failed allocation; inside the call, before the interpreter's, a failed allocation or a stop of a setup of the pool;
+  return or `AtAllocFailure` (a failed allocation or a capacity overflow); inside the call, before the interpreter's, a failed allocation or a stop of a setup of the pool;
 - **`prove_to_seed_own`**: a legal call of Prove reaches one of them. Each premise is one of Prove's entry, as `prove_published` takes them. Those on the replay are not needed.
 
 `resume_unwind` can be a stop only inside a setup, as `SetupStopIn` allows each stop entry there.
@@ -93,9 +93,9 @@ def AtSeedOwn [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k k
 
 - `seed`: the interpreter's call, in the call of `execute_once` that this run reached;
 - `final`: Prove returned, and up to there this run met no call of `execute_once` with `OwnOnce`;
-- `startup`: an allocation failed, and up to there this run met no such call;
-- `inside`: this run reached such a call at `m` and `st` from `m`, and met no interpreter's call (`SeedOf`) in between. `st` is a failed allocation, or a stop of a setup of the pool
-  that this run calls. The latter only if there is no pool at Prove's entry. -/
+- `startup`: a failed allocation, and up to there this run met no such call. It can be a capacity overflow too: `AtAllocFailure` does not tell the two apart;
+- `inside`: this run reached such a call at `m` and `st` from `m`, and met no interpreter's call (`SeedOf`) in between, for the pool `P` or any other that memory shows at `m`. `st` is a
+  failed allocation, no capacity overflow (`AllocAbort`), or a stop of a setup of the pool that this run calls. The latter only if there is no pool at Prove's entry. -/
 inductive SeedOwnEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (st : MachineState) : Prop
   | seed (at_ : AtSeedOwn b tb off S k ks ke Hm x st)
@@ -105,7 +105,8 @@ inductive SeedOwnEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace 
       (early : RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) Hm x) ⟨b.m0, Host.addrOf b.k⟩ st)
   | inside {program : ProverAsm.Model.Shim.Program} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData} {bl : List HeapBlock} {seg : Bool} {m : MachineData} {P : PoolSt}
       (call : OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl seg m)
-      (early : RunsBy Host.exe (SeedOf b tb off S k ks ke Hm x program σ0 m0 seg m P) ⟨m, Kraken.label! executeOnceLabel⟩ st)
+      (pool : P.At σ0 tb (tb + addrOf workerIdDtpoffLabel) off m.dmem)
+      (early : RunsBy Host.exe (fun s ↦ ∃ P' : PoolSt, P'.At σ0 tb (tb + addrOf workerIdDtpoffLabel) off m.dmem ∧ SeedOf b tb off S k ks ke Hm x program σ0 m0 seg m P' s) ⟨m, Kraken.label! executeOnceLabel⟩ st)
       (stop : AllocAbort st ∨ PoolUninit b.m0.dmem ∧ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st)
 
 end
@@ -116,7 +117,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog}
 
 /-- **`leanvm_prover_prove` from its entry to a call of `execute_once`**, with its precondition and the witness's own blocks; or to `FinalK`, where Prove
-returned or an allocation failed. -/
+returned, or an allocation failed or a capacity overflowed. -/
 theorem prove_to_own
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
@@ -219,11 +220,12 @@ theorem prove_to_seed_own
     hser.frame B.contracts B.df henv h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ h ↦ h) allocAbort_ok
     ⟨fun _ h ↦ .inl (.inl h), fun hu ↦ setupStops_abort (fun _ h _ ↦ .inl h) fun _ h ↦ .inr ⟨Classical.byContradiction fun hn ↦ A.warm hn hu, h⟩⟩ A.pre A.own
   rw [← hk] at seed
-  refine (eventually_runsBy (R := SeedOf b tb off S k ks ke (callMem tb M t) x program σ0 m0 seg m P) (fun _ h ↦ .inr h) seed).mono fun st' ⟨h, hr'⟩ ↦ ?_
+  refine (eventually_runsBy (R := fun s ↦ ∃ P' : PoolSt, P'.At σ0 tb (tb + addrOf workerIdDtpoffLabel) off m.dmem ∧ SeedOf b tb off S k ks ke (callMem tb M t) x program σ0 m0 seg m P' s)
+    (fun _ h ↦ .inr h) (seed.mono fun _ h ↦ h.imp_right fun h ↦ ⟨P, hP, h⟩)).mono fun st' ⟨h, hr'⟩ ↦ ?_
   have hrs : Runs Host.exe ⟨m, Kraken.label! executeOnceLabel⟩ st' := hr'.mono fun _ h ↦ h.elim
-  rcases h with h | h
-  · exact .inside A hr' (h.resolve_right fun hn ↦ hn (hr.trans hrs))
-  · exact .seed ⟨program, bl0, σ0, m0, bl, seg, m, P, A, hP, hrs, h⟩
+  rcases h with h | ⟨P', hP', h⟩
+  · exact .inside A hP hr' (h.resolve_right fun hn ↦ hn (hr.trans hrs))
+  · exact .seed ⟨program, bl0, σ0, m0, bl, seg, m, P', A, hP', hrs, h⟩
 
 end
 
