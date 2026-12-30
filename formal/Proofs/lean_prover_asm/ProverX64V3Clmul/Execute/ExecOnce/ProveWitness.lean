@@ -76,7 +76,7 @@ end
 public section
 
 /-- **The whole `Witness` on the build's run**, at 2656 and at 2658, for the cuts that `PublishedEnd.build` has. -/
-theorem _root_.ProverAsm.Contract.Prove.Handoff.RetainedFrom.witness [Host] {Z R : BitVec 64 → Prop} {σ σ1 : RtState} {m m1 : MachineData} {tb buf : BitVec 64} {off S n unit cap k : Nat}
+theorem _root_.ProverAsm.Contract.Prove.Handoff.RetainedFromOf.witness [Host] {Z R : BitVec 64 → Prop} {σ σ1 : RtState} {m m1 : MachineData} {tb buf : BitVec 64} {off S n unit cap k : Nat}
     {a : BuildArgs} {rt : Runtime} {x : ProverAsm.Statement.Input} {pi : BitVec 64} {hold : List (BitVec 64 × Nat)} {cut : MachineState}
     (h : RetainedFrom Z σ m rt S k σ1 tb off x pi hold a m1 cut) (hl : ExecLoaded Z σ m tb off) (hI : CallImage proveImageAll σ tb off n unit R buf cap m) :
     WitnessCuts rt S k tb off x pi hold a m1 cut := by
@@ -125,5 +125,5 @@ end
 
 end ProverX64V3Clmul.Execute.ExecOnce
 
-#guard_axioms ProverAsm.Contract.Prove.Handoff.RetainedFrom.witness
+#guard_axioms ProverAsm.Contract.Prove.Handoff.RetainedFromOf.witness
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_witness_kept

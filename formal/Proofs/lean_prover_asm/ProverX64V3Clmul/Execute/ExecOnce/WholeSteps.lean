@@ -211,7 +211,7 @@ theorem ProvePasses.whole {Block : Type} {Sp : MachineState → Prop} {C₀ : Ca
   refine ⟨r, q, hq, h1, h.imp_right ?_⟩
   rintro ⟨m0, σ0, program, bl0, m1, y, es, rfl, hA, -, -, -, -, -, m, _, -, -, -, -, q, hq, h⟩
   obtain ⟨c, hc, rfl, h⟩ := h.resolve_left fun h ↦ hn q (mem_last hq) h.atStop
-  replace h := h.map (fun q hq h ↦ hn q hq (WayStop.atStop h)) fun _ h ↦ ReturnedOn.whole h hn
+  replace h := h.map (fun q hq h ↦ hn q hq (WayStopOf.atStop h)) fun _ h ↦ ReturnedOn.whole h hn
   exact ⟨program, y, es, bl0, σ0, m0, m, c, rfl, hA, hc, hq, h, fun _ _ hp ↦ h.pass hp⟩
 
 end

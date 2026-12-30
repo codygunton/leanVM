@@ -39,18 +39,26 @@ def ProgressCut [Host] (rt : Runtime) (k : Nat) (σ : RtState) (T : Nat) (pool w
     ProverAsm.Runtime.WordAt st.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 0) ∨ AllocationStop st
 
 /-- **The pool after a build that sets it up**: at 2656 a pool that is ready, with its placement, and `IN_TASK` clear; or a stop of the build. -/
-def PoolCut [Host] (rt : Runtime) (k : Nat) (tb : BitVec 64) (tlsOff : Nat) (m : MachineData) (st : MachineState) : Prop :=
+def PoolCutOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (k : Nat) (tb : BitVec 64) (tlsOff : Nat) (m : MachineData) (st : MachineState) : Prop :=
   (st.pc = Host.addrOf (k + 2656) ∧ ∃ σ' T pool wp sc, sc.tbs 0 = tb ∧ sc.off = tlsOff ∧ PoolReady σ' T pool wp (tb + addrOf workerIdDtpoffLabel) sc st.data.dmem ∧
     PoolPlacementAt σ' T pool wp (tb + addrOf workerIdDtpoffLabel) sc st.data.dmem ∧
-    ProverAsm.Runtime.WordAt st.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 0) ∨ BuildStop rt k tb tlsOff m st
+    ProverAsm.Runtime.WordAt st.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 0) ∨ BuildStopOf Ep rt k tb tlsOff m st
+
+/-- **`PoolCutOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+abbrev PoolCut [Host] (rt : Runtime) (k : Nat) (tb : BitVec 64) (tlsOff : Nat) (m : MachineData) (st : MachineState) : Prop :=
+  PoolCutOf AtStop rt k tb tlsOff m st
 
 /-- **The pool's part of the build's run from the start `m`**: with a pool that is there, or with one thread, `ProgressCut` for that pool, whose start has `BuildPreHeld` and the
 placement; with no pool and two threads or more, `PoolCut`. -/
-def ProgressRun [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat) (a : BuildArgs) (m : MachineData) : Prop :=
+def ProgressRunOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (S k : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat) (a : BuildArgs) (m : MachineData) : Prop :=
   (∃ T pool wp sc, sc.tbs 0 = tb ∧ sc.off = tlsOff ∧ BuildPreHeld rt S σ T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc proveBuildLoc (onFoot a m) m ∧
     PoolPlacementAt σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc m.dmem ∧
     Eventually (step1 Host.exe) (ProgressCut rt k σ T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc (onFoot a m) m) ⟨m, Host.addrOf (k + 118)⟩) ∨
-  (PoolUninit m.dmem ∧ (∃ T, 2 ≤ T ∧ TopologyAt T m.dmem) ∧ Eventually (step1 Host.exe) (PoolCut rt k tb tlsOff m) ⟨m, Host.addrOf (k + 118)⟩)
+  (PoolUninit m.dmem ∧ (∃ T, 2 ≤ T ∧ TopologyAt T m.dmem) ∧ Eventually (step1 Host.exe) (PoolCutOf Ep rt k tb tlsOff m) ⟨m, Host.addrOf (k + 118)⟩)
+
+/-- **`ProgressRunOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+abbrev ProgressRun [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat) (a : BuildArgs) (m : MachineData) : Prop :=
+  ProgressRunOf AtStop rt S k σ tb tlsOff a m
 
 /-- **The build's start `m` at 118 with the pool's part of its run**: `st` is that state. -/
 structure ProgressStart [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input) (pi : BitVec 64)
@@ -68,10 +76,10 @@ public section
 variable [Host]
 
 /-- The run from a start with a pool, or with one thread. -/
-private theorem progress_warm {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat} {x : ProverAsm.Statement.Input} {pi : BitVec 64}
+private theorem progress_warm {Ep : MachineState → Prop} {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat} {x : ProverAsm.Statement.Input} {pi : BitVec 64}
     {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} (K : RunCode k)
     (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff) {T : Nat} {pool wp : BitVec 64} {sc : Scratches}
-    (W : WarmStart rt S σ tb tlsOff x.prog img steps a T pool wp sc m) : ProgressRun rt S k σ tb tlsOff a m := by
+    (W : WarmStart rt S σ tb tlsOff x.prog img steps a T pool wp sc m) : ProgressRunOf Ep rt S k σ tb tlsOff a m := by
   obtain ⟨kt, kj, kR, kL, kn, kc, km, kr, kf, kb, kl, hcb, hcs⟩ := K.build
   obtain ⟨ka, hka⟩ := K.alloc
   have htb := W.tbs
@@ -93,18 +101,18 @@ private theorem progress_warm {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : Rt
   have h := ProverAsm.Layout.X64.Build.Back.placed_of_build W.buildPre hp hD hs
   exact ⟨σ', lines, hD, ⟨h.scratch, h.starts, h.tables, h.buffers⟩, hit⟩
 
-/-- **The pool over the build's run**, for every state of the pool and every count of threads at 118. -/
-theorem progress_run {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat} {x : ProverAsm.Statement.Input} {pi : BitVec 64}
-    {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} (K : RunCode k)
+/-- **The pool over the build's run**, for every state of the pool and every count of threads at 118. The setup of `POOL` ends in `Ep` only (`hE`). -/
+theorem progress_run_ends {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat} {x : ProverAsm.Statement.Input} {pi : BitVec 64}
+    {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) Si tb tlsOff) (K : RunCode k)
     (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff)
-    (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m) : ProgressRun rt S k σ tb tlsOff a m := by
+    (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m) : ProgressRunOf Ep rt S k σ tb tlsOff a m := by
   have n1 := R.window.warm_reads F
   have n2 := R.window.tables_reads F
   have n3 := R.window.layout_taken F
   have h8 : 8 ≤ S := by have := B.si; omega
   rcases F.dispatch with ⟨T, line, hT, ht, hc, ho⟩ | ⟨T, pool, wp, sc, htb, hoff, hT, hready, hplaces, hplaced, hs, hb⟩
   · by_cases h2 : 2 ≤ T
-    · refine .inr ⟨hc.once, ⟨T, h2, ht⟩, (packets_run K F B hpow R).bind fun cut hx ↦ ?_⟩
+    · refine .inr ⟨hc.once, ⟨T, h2, ht⟩, (packets_run_ends hE K F B hpow R).bind fun cut hx ↦ ?_⟩
       rcases hx with hx | ⟨-, _, -, hx⟩
       · exact .done _ (.inr hx)
       refine hx.bind fun joined hx ↦ ?_
@@ -124,6 +132,13 @@ theorem progress_run {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {t
       exact .inl (.inr F.programOwned))))
     exact progress_warm K F B (F.startAt (cold := none) h8 R.link hpow htb hoff hready hplaces
       ⟨hplaced.1, hplaced.2.1, hplaced.2.2.1, hplaced.2.2.2⟩ hs hb n1 n2 n3 h4 h5 R.image)
+
+/-- **The pool over the build's run**, for every state of the pool and every count of threads at 118. -/
+theorem progress_run {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat} {x : ProverAsm.Statement.Input} {pi : BitVec 64}
+    {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} (K : RunCode k)
+    (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff)
+    (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m) : ProgressRun rt S k σ tb tlsOff a m :=
+  progress_run_ends (fun _ ↦ .of_spec B.df (ProverX64V3Clmul.Runtime.pool_init_hole B.pool)) K F B hpow R
 
 variable {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {tb cell : BitVec 64} {off Sw So cd : Nat}
   {Hm : DataMem → BitVec 64 → Prop} {Block : Type} {C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block)}
