@@ -29,8 +29,7 @@ The ready state at 2656 and at 2658, with its memory named: `WarmMem` of the poo
 The premises of `packets_retained` beside those of `packets_run`: at 118 the ready state with a memory `M` (`ReadyState`) that is off the runtime, the GOT slots and the image
 (`MemSafe`).
 
-**Open**: these two at the state that the run reaches at 118; and a start with no pool and two threads or more. The start with the pool put in place, from which such a build ends
-(`StartKept`, in `Cx.Started`), does not say where the workers' thread-locals come from, nor that std's lock and the random keys' statics are usable there.
+**Open**: these two at the state that the run reaches at 118. A start with no pool and two threads or more is in `RetainedAll.lean`.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
@@ -45,11 +44,12 @@ open LeanVM.Prover LeanVM.Semantics LeanVM.Extraction LeanVM
 @[expose] public section
 
 /-- **The memory that the process keeps at the state `m`**, from the start `m0` with the runtime at `σ` and the ready state's memory `M`: the ready state with the memory
-`WarmMem` of the pool that is there, what the run between the two did to the heap, and where that memory comes from. -/
-structure RetainedAt [Kraken.Labels] (S : Nat) (σ : RtState) (M : BitVec 64 → Prop) (m0 : MachineData) (σ' : RtState) (tb : BitVec 64) (tlsOff T : Nat)
+`WarmMem` of the pool that is there, and where that memory comes from. `back`: a byte that the runtime or the heap can give at `m` is one at `m0`, so the clause goes on over the
+next piece of the run. -/
+structure RetainedAt [Kraken.Labels] (σ : RtState) (M : BitVec 64 → Prop) (m0 : MachineData) (σ' : RtState) (tb : BitVec 64) (tlsOff T : Nat)
     (pool wp : BitVec 64) (sc : Scratches) (m : MachineData) : Prop where
   ready : ReadyAt σ' tb (tb + addrOf workerIdDtpoffLabel) tlsOff (WarmMem σ' T pool wp sc (tb + addrOf workerIdDtpoffLabel) m.dmem) m
-  seg : HeapSeg (StageZ S m0 σ T sc) σ m0 σ' m
+  back : ∀ q, SrcByte σ' m q → SrcByte σ m0 q
   src : ∀ q, WarmMem σ' T pool wp sc (tb + addrOf workerIdDtpoffLabel) m.dmem q → M q ∨ SrcByte σ m0 q
 
 end
@@ -57,8 +57,8 @@ end
 public section
 
 /-- **The memory that is kept is off the regions `rs`** that `M` is off, if they are mapped at the start and off the runtime, the heap and the call's objects. -/
-theorem RetainedAt.off [Kraken.Labels] {S n unit cap tlsOff T : Nat} {σ σ' : RtState} {M R : BitVec 64 → Prop} {m0 m : MachineData} {tb pool wp buf : BitVec 64}
-    {sc : Scratches} {rs : List (BitVec 64 × Nat)} (h : RetainedAt S σ M m0 σ' tb tlsOff T pool wp sc m)
+theorem RetainedAt.off [Kraken.Labels] {n unit cap tlsOff T : Nat} {σ σ' : RtState} {M R : BitVec 64 → Prop} {m0 m : MachineData} {tb pool wp buf : BitVec 64}
+    {sc : Scratches} {rs : List (BitVec 64 × Nat)} (h : RetainedAt σ M m0 σ' tb tlsOff T pool wp sc m)
     (hr : ∀ r ∈ rs, Mapped m0.dmem r.1 r.2 ∧ ∀ q, InRange r.1 r.2 q → OffRun σ n unit R buf cap m0 q) (hM : ∀ q, M q → ¬ InRegions rs q) :
     ∀ q, WarmMem σ' T pool wp sc (tb + addrOf workerIdDtpoffLabel) m.dmem q → ¬ InRegions rs q := retained_off hr h.src hM
 
@@ -308,7 +308,7 @@ theorem build_same (hE : BuildEndAt rt S σ σ' T pool wp cell tb sc lines (onFo
 runtime's, unmapped or in a live block at 118. -/
 theorem retained (hR : ReadyState σ tb cell tlsOff M m.dmem) (hS : MemSafe proveImageAll σ M)
     (hE : BuildEndAt rt S σ σ' T pool wp cell tb sc lines (onFoot a m) m m') (hh : HoleKept m m') :
-    RetainedAt S σ M m σ' tb tlsOff T pool wp { sc with lines := lines } m' := by
+    RetainedAt σ M m σ' tb tlsOff T pool wp { sc with lines := lines } m' := by
   have hA := (F.readyAt hR hS).toReadyOff
   have hs := F.build_same hE
   have hsub := fun q ↦ F.warmMem_sub (q := q) hR
@@ -325,7 +325,7 @@ theorem retained (hR : ReadyState σ tb cell tlsOff M m.dmem) (hS : MemSafe prov
   clear F hR hS
   subst e1 e2
   obtain ⟨h1, h2, -, h4⟩ := hA.dispatch hl hP hD hk hs hfl (fun q hq hx ↦ (hap q hx).1 hq) hcode hoff
-  exact ⟨⟨h2, fun q hq ↦ hh q hq (hu q hq)⟩, h1, fun q hq ↦ (h4 q (.inr hq)).elim (fun hx ↦ .inl (hsub q hx)) fun hx ↦ freed_src hfl (.inr hx)⟩
+  exact ⟨⟨h2, fun q hq ↦ hh q hq (hu q hq)⟩, fun _ hq ↦ h1.src hq, fun q hq ↦ (h4 q (.inr hq)).elim (fun hx ↦ .inl (hsub q hx)) fun hx ↦ freed_src hfl (.inr hx)⟩
 
 end
 end WarmStartAt
@@ -418,14 +418,14 @@ end
 /-- **From 2656 to 2658, with the memory that is kept**: what `EndAt.toReturn` says, and `RetainedAt` at 2658 with the memory of 2656. `hK`: `RetainedAt` at 2656. -/
 theorem EndAt.toReturnReady {M : BitVec 64 → Prop} {k Sd : Nat} (E : EndAt rt S σ σ' T pool wp tb tlsOff sc a w Q iv pi p hold bs m m1)
     (t : TraceEnd S σ' T pool wp (tb + addrOf workerIdDtpoffLabel) sc a w.q.toList bs m m1) (F : WarmStartAt cold rt₀ S σ tb tlsOff prog img steps a T₀ pool₀ wp₀ sc0 m) (htb : sc.tbs 0 = tb)
-    (hK : RetainedAt S σ M m σ' tb tlsOff T pool wp sc m1)
+    (hK : RetainedAt σ M m σ' tb tlsOff T pool wp sc m1)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hdrop : DropTraceSpecNoStop rt Sd) (hSd : Sd + 8 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 2658) ∧ ∃ σd,
       σd.live = bs.foldl List.erase σ'.live ∧ EndAt rt S σ σd T pool wp tb tlsOff sc a w Q iv pi p hold [] m st.data ∧
       witnessBlocks st.data.dmem (proveBuildLoc.witness m) = witnessBlocks m1.dmem (proveBuildLoc.witness m) ∧
       layoutBlocks a.layout st.data.dmem (frameAt st.data 1896) = layoutBlocks a.layout m1.dmem (frameAt m1 1896) ∧
       gPowBlocks st.data.dmem = gPowBlocks m1.dmem ∧
-      WarmMem σd T pool wp sc (tb + addrOf workerIdDtpoffLabel) st.data.dmem = WarmMem σ' T pool wp sc (tb + addrOf workerIdDtpoffLabel) m1.dmem ∧ RetainedAt S σ M m σd tb tlsOff T pool wp sc st.data)
+      WarmMem σd T pool wp sc (tb + addrOf workerIdDtpoffLabel) st.data.dmem = WarmMem σ' T pool wp sc (tb + addrOf workerIdDtpoffLabel) m1.dmem ∧ RetainedAt σ M m σd tb tlsOff T pool wp sc st.data)
       ⟨m1, Host.addrOf (k + 2656)⟩ := by
   obtain rfl := t.now
   have H := E.state
@@ -434,9 +434,7 @@ theorem EndAt.toReturnReady {M : BitVec 64 → Prop} {k Sd : Nat} (E : EndAt rt 
   have hE := E.drop t Z F hi hdf (hsav .rbp rfl)
   obtain ⟨hW, hR, hseg⟩ := E.dropReady t F htb Z hK.ready
   refine ⟨hpc, σd, hlv, hE, drop_witness E t Z, hE.layoutSame.trans E.layoutSame.symm, hE.tablesSame.trans E.tablesSame.symm, hW, hR,
-    hK.seg.trans (hseg.mono fun q hq ↦ .inl (.inl ?_)), fun q hq ↦ hK.src q (hW ▸ hq)⟩
-  unfold scratchRet at hq ⊢
-  rwa [E.rsp] at hq
+    fun q hq ↦ hK.back q (hseg.src hq), fun q hq ↦ hK.src q (hW ▸ hq)⟩
 
 end
 
@@ -476,7 +474,7 @@ def RetainedCut [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 
     (ProgramPowersAt σb stop.data.dmem ∧ TablesBuilt stop.data.dmem) ∧
     LendOff σb S T pool wp (tb + addrOf workerIdDtpoffLabel) sc w.q.toList freed stop.data ∧
     Regions σb stop.data S ((proveBuildLoc.trace m, 224) :: freed) ∧
-    RetainedAt S σ M m σb tb tlsOff T pool wp sc stop.data ∧
+    RetainedAt σ M m σb tb tlsOff T pool wp sc stop.data ∧
     Eventually (step1 Host.exe) (fun ret ↦ AllocationStop ret ∨
       (ret.pc = Host.addrOf (k + 2658) ∧ ∃ σd, σd.live = freed.foldl List.erase σb.live ∧
         PacketAt rt S σd tb tlsOff x pi a hold [] m cut T pool wp sc w ret.data ∧
@@ -485,7 +483,7 @@ def RetainedCut [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 
         layoutBlocks a.layout ret.data.dmem (frameAt m 1896) = layoutBlocks a.layout stop.data.dmem (frameAt m 1896) ∧
         gPowBlocks ret.data.dmem = gPowBlocks stop.data.dmem ∧
         WarmMem σd T pool wp sc (tb + addrOf workerIdDtpoffLabel) ret.data.dmem = WarmMem σb T pool wp sc (tb + addrOf workerIdDtpoffLabel) stop.data.dmem ∧
-        RetainedAt S σ M m σd tb tlsOff T pool wp sc ret.data)) stop
+        RetainedAt σ M m σd tb tlsOff T pool wp sc ret.data)) stop
 
 /-- **`PacketCuts` with the memory that the process keeps** at the build's end and after the drop (`RetainedCut`). -/
 def RetainedCuts [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
@@ -526,7 +524,7 @@ private theorem retained_of_build {rt₀ : Runtime} {σb : RtState} {cold : Opti
       (publicInputDigest x.input) pi hold (traceBlocks stop.data.dmem (frameAt stop.data 536)) m stop.data)
     (t : TraceEnd S σb T pool wp (tb + addrOf workerIdDtpoffLabel) sc a w.q.toList (traceBlocks stop.data.dmem (frameAt stop.data 536)) m
       stop.data)
-    (R : RetainedAt S σ M m σb tb tlsOff T pool wp sc stop.data)
+    (R : RetainedAt σ M m σb tb tlsOff T pool wp sc stop.data)
     (htb : sc.tbs 0 = tb) (hoff : sc.off = tlsOff) (hT : T < 2 ^ 64) (hle : 8 * frameWord cut 904 ≤ 2 ^ 63 - 8) :
     RetainedCut rt S k σ M tb tlsOff x pi hold a m cut stop := by
   obtain ⟨_, hdropc⟩ := K.dropTrace

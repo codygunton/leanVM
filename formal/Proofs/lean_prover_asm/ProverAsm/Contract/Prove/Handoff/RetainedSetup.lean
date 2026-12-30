@@ -16,9 +16,6 @@ at `m0` to the one at the build's end.
 - `StartKept.src`: a byte that the runtime or the heap can give at `m1` is one at `m0`;
 - **`StartKept.ready`**: the ready state at `m1`, from the one at `m0`;
 - **`StartKept.retained`**: the ready state at the build's end, each byte of its memory in the memory `M` at `m0`, or the runtime's, unmapped or in a live block there.
-
-**Open**: the use of it for the run of `packets_run`, whose end is stated with the runtime that owns the hole: the step from that runtime to the caller's, for the ready state;
-and what the run with the setup writes (`RetainedAt.seg`), which is more than `StageZ`.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
@@ -37,7 +34,7 @@ theorem loose_src [Host] {S T : Nat} {σ0 σ1 : RtState} {tb cell p wp q : BitVe
     SrcByte σ0 m0 q :=
   h.imp_right fun h ↦ h.imp_right fun ⟨b, hb, hq⟩ ↦ ⟨b, K.goneLive b hb (Nat.lt_of_le_of_lt (Nat.zero_le _) hq), hq⟩
 
-variable [Host] {rt rt₀ rt₁ : Runtime} {S n off T : Nat} {σ0 σ1 σ' : RtState} {tb p wp pool wp0 : BitVec 64}
+variable [Host] {rt rt₀ rt₁ : Runtime} {S n off T : Nat} {σ0 σ1 σ' σr : RtState} {tb p wp pool wp0 : BitVec 64}
   {gone : List (BitVec 64 × Nat)} {a a2 : BuildArgs} {m0 m1 m' : MachineData} {sc sc0 : Scratches} {prog : LeanIsaProgram} {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
   {q : BitVec 64} {M : BitVec 64 → Prop} {lines : Nat → BitVec 64 × Nat}
 variable (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 pool wp0 sc0 m0)
@@ -67,8 +64,8 @@ theorem src (h : SrcByte σ1 m1 q) : SrcByte σ0 m0 q := by
 include F
 
 /-- **The ready state at the moved start**, with the memory `WarmMem` of the pool that the setup made: safe, and each byte in `M`, or the runtime's, unmapped or in a live block at the
-build's own start. -/
-theorem ready (hT : T < 2 ^ 64) (h2 : 2 ≤ T) (hR : ReadyState σ0 tb (tb + addrOf workerIdDtpoffLabel) off M m0.dmem) :
+build's own start. Of the ready state at `m0` only clauses that do not name its runtime `σr` are used. -/
+theorem ready (hT : T < 2 ^ 64) (h2 : 2 ≤ T) (hR : ReadyState σr tb (tb + addrOf workerIdDtpoffLabel) off M m0.dmem) :
     ReadyState σ1 tb (tb + addrOf workerIdDtpoffLabel) off (WarmMem σ1 T p wp sc (tb + addrOf workerIdDtpoffLabel) m1.dmem) m1.dmem ∧
       MemSafe proveImageAll σ1 (WarmMem σ1 T p wp sc (tb + addrOf workerIdDtpoffLabel) m1.dmem) ∧
       ∀ q, WarmMem σ1 T p wp sc (tb + addrOf workerIdDtpoffLabel) m1.dmem q → M q ∨ SrcByte σ0 m0 q := by
@@ -150,13 +147,12 @@ theorem ready (hT : T < 2 ^ 64) (h2 : 2 ≤ T) (hR : ReadyState σ0 tb (tb + add
 
 /-- **The ready state at the end of a build that sets the pool up**: from the build's result at the moved start, the memory that is kept, and where each of its bytes was at the build's
 own start. -/
-theorem retained (hT : T < 2 ^ 64) (h2 : 2 ≤ T) (hR : ReadyState σ0 tb (tb + addrOf workerIdDtpoffLabel) off M m0.dmem)
+theorem retained (hT : T < 2 ^ 64) (h2 : 2 ≤ T) (hR : ReadyState σr tb (tb + addrOf workerIdDtpoffLabel) off M m0.dmem)
     (hE : BuildEndAt rt₁ S σ1 σ' T p wp (tb + addrOf workerIdDtpoffLabel) tb sc lines (onFoot a2 m1) m1 m') (hh : HoleKept m1 m') :
-    ReadyAt σ' tb (tb + addrOf workerIdDtpoffLabel) off (WarmMem σ' T p wp { sc with lines := lines } (tb + addrOf workerIdDtpoffLabel) m'.dmem) m' ∧
-      ∀ q, WarmMem σ' T p wp { sc with lines := lines } (tb + addrOf workerIdDtpoffLabel) m'.dmem q → M q ∨ SrcByte σ0 m0 q := by
+    RetainedAt σ0 M m0 σ' tb off T p wp { sc with lines := lines } m' := by
   obtain ⟨h1, h3, h4⟩ := K.ready F W hT h2 hR
   have h := W.retained h1 h3 hE hh
-  exact ⟨h.ready, fun q hq ↦ (h.src q hq).elim (h4 q) fun hx ↦ .inr (K.src W hx)⟩
+  exact ⟨h.ready, fun q hq ↦ K.src W (h.back q hq), fun q hq ↦ (h.src q hq).elim (h4 q) fun hx ↦ .inr (K.src W hx)⟩
 
 end StartKept
 
