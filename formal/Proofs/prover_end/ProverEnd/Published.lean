@@ -3,14 +3,16 @@ module
 public import ProverX64V3Clmul.Execute.ExecOnce.ProvePackets
 public import ProverX64V3Clmul.Shim.StartK.OfLibrary
 public import ProverEnd.ReplayParts
+import ProverX64V3Clmul.Execute.ExecOnce.ProveStacks
 
 /-!
 # The published run with no premise on the replay or on `start`
 
 `prove_published_of_execute`: `prove_published` (`ProverX64V3Clmul/Execute/ExecOnce/ProvePackets.lean`), where the facts on the replay come from the execution that the statement's
-executor returns (`replayFactsOf`, `replayParts_of_execute`), and `start`'s contract from the library (`startSpec_of_library`).
+executor returns (`replayFactsOf`, `replayParts_of_execute`), `start`'s contract from the library (`startSpec_of_library`), and the stacks from
+two bounds in the library's budget (`proveLibrary_of_stacks`).
 
-**Open**: the linked and loaded program, the library's contracts and the stacks, and `RandomStateSpec`, the contract of the random keys.
+**Open**: the linked and loaded program, the library's contracts, the two bounds on the stacks, and `RandomStateSpec`, the contract of the random keys.
 -/
 
 namespace ProverEnd
@@ -30,7 +32,7 @@ set_option linter.concreteInstances false
 
 public section
 
-variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw S Sc cd : Nat}
+variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw cd : Nat}
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)}
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog}
 
@@ -43,15 +45,16 @@ theorem prove_published_of_execute
     (L : ProveLink) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set. `hrk`: the random keys.
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (hdk : DfKept) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (hrk : RandomStateSpec b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
-    (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    (hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (hSw : b.rt.budget + 51888 ≤ Sw)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    Eventually (step1 Host.exe) (PublishedEnd C₀ b tb cell off cd (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=
-  prove_published hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ (startSpec_of_library hl B hT0 hrk) hex (replayFactsOf hex) (replayParts_of_execute hex _)
+    Eventually (step1 Host.exe) (PublishedEnd C₀ b tb cell off cd (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ := by
+  obtain ⟨_, _, B, h1, h2, h3⟩ := proveLibrary_of_stacks hRC hdk hS hSw
+  exact prove_published hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ (startSpec_of_library hl B hT0 hrk) hex (replayFactsOf hex) (replayParts_of_execute hex _)
 
 end
 
