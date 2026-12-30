@@ -15,6 +15,7 @@ public import ProverX64V3Clmul.Runtime.FailStop
 - **`pass_walks`**: any pass from the loop's head (44) to its first call of `walk::<Mem>`, then to the calls to iterations 1 to 5, each from the state where the model's walk before it stops,
   then to the dispatch (1873); or its end (`PassOver`). So the six calls of a pass come before its launch;
 - `pass_any`: any pass from the loop's head to the dispatch (1873), or its end: the loop's head or the epilogue (4843), where the pass has no dispatch, or a stop;
+- `pass_walks_pin`, `pass_any_pin`, `turns_serial_pin`: the same with `AtRetPin`, from `WalkFailsPin`: with `LanesPin.on`, after an error with the steps' `Vec` whole. `pass_walks` is the case without it;
 - `pass_ready`: a pass that dispatches, to its dispatch;
 - `turns_serial`: `Turns.serial`, `pass_any` for each call of a family.
 
@@ -31,7 +32,7 @@ open ProverAsm.Model.Execute (WalkState interpMark)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments
 open ProverX64V3Clmul.Runtime (AllocAbort FailStop)
-open ProverX64V3Clmul.Execute.WalkMem (WalkIn streams_reaches)
+open ProverX64V3Clmul.Execute.WalkMem (WalkIn streams_reaches LanesPin)
 
 @[expose] public section
 
@@ -39,6 +40,10 @@ open ProverX64V3Clmul.Execute.WalkMem (WalkIn streams_reaches)
 error and the machine is at an allocation-failure entry (`FailStop`). -/
 def WalkFails [Host] (c : Ctx) : Prop :=
   ∀ (x : WalkState GPow) stop, WalkIn stop x → WalkFrom c x stop (FailStop (∃ e, ProverAsm.Model.Execute.walk c.plan stop x.2.2 x.1 x.2.1 = .error e))
+
+/-- **`WalkFails`, with `LanesPin.on` and after an error with the steps' `Vec` whole** (`WalkFromPin`). -/
+def WalkFailsPin [Host] [LanesPin] (c : Ctx) : Prop :=
+  ∀ (x : WalkState GPow) stop, WalkIn stop x → WalkFromPin c x stop (FailStop (∃ e, ProverAsm.Model.Execute.walk c.plan stop x.2.2 x.1 x.2.1 = .error e))
 
 /-- **The model's pass from `s` gives the error `e`**: in the walk to the marked stream, or in the walks before a dispatch. -/
 def PassErr [Kraken.Labels] (c : Ctx) (s : WalkState GPow) (e : ProverAsm.Model.Execute.ExecError) : Prop :=
@@ -50,6 +55,9 @@ def PassStop [Host] (c : Ctx) (s : WalkState GPow) : MachineState → Prop := Fa
 
 /-- **The pass from `s` is over before a dispatch**: at the epilogue or at the loop's head (`A2.Leaves`), or in a stop. -/
 def PassOver [Host] (c : Ctx) (s : WalkState GPow) (st : MachineState) : Prop := A2.Leaves c s st ∨ PassStop c s st ∨ AllocAbort st
+
+/-- `PassOver` with `AtRetPin`. -/
+def PassOverPin [Host] [LanesPin] (c : Ctx) (s : WalkState GPow) (st : MachineState) : Prop := A2.LeavesPin c s st ∨ PassStop c s st ∨ AllocAbort st
 
 end
 
@@ -63,9 +71,20 @@ theorem PassErr.run {e : ProverAsm.Model.Execute.ExecError} (h : PassErr c s e) 
   · exact hc _ (Loops.fault hw)
   · exact hc _ (Loops.err hw (body_of_exit hp))
 
+/-- Without `LanesPin.on` nothing more is asked. -/
+theorem WalkFails.pin [LanesPin] (W : WalkFails c) (h : ¬ LanesPin.on) : WalkFailsPin c :=
+  fun x stop hin σ es bl tb m hm ↦ (W x stop hin σ es bl tb m hm).mono fun _ h' ↦ h'.imp_left fun h' ↦ ⟨h'.1, h'.2.1, h'.2.2, fun o ↦ (h o).elim⟩
+
+/-- Without `LanesPin.on` nothing more is said. -/
+theorem passOverPin_off [LanesPin] (h : ¬ LanesPin.on) : PassOverPin c s = PassOver c s := by
+  have e : AtRetPin c = AtRet c := funext fun _ ↦ propext ⟨And.left, fun h' ↦ ⟨h', fun o ↦ (h o).elim⟩⟩
+  funext st
+  unfold PassOverPin PassOver A2.LeavesPin A2.Leaves
+  rw [e]
+
 /-- **A walk whose error is the pass's** stops at a stop of the pass. -/
-theorem WalkFails.pass (W : WalkFails c) {stop : ProverAsm.Model.Segments.Stop} (hin : WalkIn (toExecStop stop) x)
-    (h : ∀ e, Walk (execInterp c.plan) stop x (.error e) → PassErr c s e) : WalkFrom c x (toExecStop stop) (PassStop c s) :=
+theorem WalkFailsPin.pass [LanesPin] (W : WalkFailsPin c) {stop : ProverAsm.Model.Segments.Stop} (hin : WalkIn (toExecStop stop) x)
+    (h : ∀ e, Walk (execInterp c.plan) stop x (.error e) → PassErr c s e) : WalkFromPin c x (toExecStop stop) (PassStop c s) :=
   fun σ es bl tb m hm ↦ (W x _ hin σ es bl tb m hm).mono fun _ h' ↦ h'.imp_right fun h' ↦ h'.imp fun ⟨e, he⟩ ↦ ⟨e, h e (walk_error he)⟩
 
 /-- The walks up to a later state in the place of `Fin`. -/
@@ -75,10 +94,10 @@ theorem A2.LaterWalks.fin {w : MachineState} {Out Fin Fin' : MachineState → Pr
   | zero => exact Eventually.bind h fun q hq ↦ hq.elim (fun h ↦ .done _ (.inl h)) (hf q)
   | succ r ih => exact Eventually.mono h fun q hq ↦ hq.imp_right fun ⟨x', h1, h2, h3⟩ ↦ ⟨x', h1, h2, ih h3⟩
 
-/-- **A pass from the loop's head with its calls of `walk::<Mem>`.** `hsh`: the streams are short (`ShortBy.short`). -/
-theorem pass_walks (J : JoinLib c) (W : WalkFails c) (hz : SizesBy s) (hsh : Short c s) (h : Face44 c s st) :
-    Eventually (step1 Host.exe) (fun v ↦ AtWalk c 56 s .first v ∧ Eventually (step1 Host.exe) (fun q ↦ PassOver c s q ∨ ∃ y mk, Walk (execInterp c.plan) .first s (.ok (true, y)) ∧
-      interpMark c.plan y.2.1.pc = some mk ∧ AtWalk c 98 y (.at y.2.1.pc mk 1) q ∧ A2.LaterWalks c y.2.1.pc mk (PassOver c s) (Face1873 c s) 4 1 y q) v) st := by
+/-- **A pass from the loop's head with its calls of `walk::<Mem>`**, with `AtRetPin`. `hsh`: the streams are short (`ShortBy.short`). -/
+theorem pass_walks_pin [LanesPin] (J : JoinLib c) (W : WalkFailsPin c) (hz : SizesBy s) (hsh : Short c s) (h : Face44 c s st) :
+    Eventually (step1 Host.exe) (fun v ↦ AtWalk c 56 s .first v ∧ Eventually (step1 Host.exe) (fun q ↦ PassOverPin c s q ∨ ∃ y mk, Walk (execInterp c.plan) .first s (.ok (true, y)) ∧
+      interpMark c.plan y.2.1.pc = some mk ∧ AtWalk c 98 y (.at y.2.1.pc mk 1) q ∧ A2.LaterWalks c y.2.1.pc mk (PassOverPin c s) (Face1873 c s) 4 1 y q) v) st := by
   have G := J.lib
   obtain ⟨es', bl, σ, tb, h⟩ := h
   have hcl : s.1.Clean := (going_of_pre h.pre).go.counts.2
@@ -147,10 +166,24 @@ theorem pass_walks (J : JoinLib c) (W : WalkFails c) (hz : SizesBy s) (hsh : Sho
   · exact .done _ (.inl (.inl ⟨.inr h8.1, h8.2⟩))
   · exact .done _ (.inl (.inr (.inr h8)))
 
+/-- **A pass from the loop's head with its calls of `walk::<Mem>`.** `hsh`: the streams are short (`ShortBy.short`). -/
+theorem pass_walks (J : JoinLib c) (W : WalkFails c) (hz : SizesBy s) (hsh : Short c s) (h : Face44 c s st) :
+    Eventually (step1 Host.exe) (fun v ↦ AtWalk c 56 s .first v ∧ Eventually (step1 Host.exe) (fun q ↦ PassOver c s q ∨ ∃ y mk, Walk (execInterp c.plan) .first s (.ok (true, y)) ∧
+      interpMark c.plan y.2.1.pc = some mk ∧ AtWalk c 98 y (.at y.2.1.pc mk 1) q ∧ A2.LaterWalks c y.2.1.pc mk (PassOver c s) (Face1873 c s) 4 1 y q) v) st := by
+  let _ : LanesPin := ⟨False⟩
+  have h' := pass_walks_pin J (W.pin id) hz hsh h
+  rwa [passOverPin_off id] at h'
+
 /-- **Any pass from the loop's head** (44) to the dispatch (1873), or to its end. `hsh`: the streams are short (`ShortBy.short`). -/
 theorem pass_any (J : JoinLib c) (W : WalkFails c) (hz : SizesBy s) (hsh : Short c s) (h : Face44 c s st) :
     Eventually (step1 Host.exe) (fun st' ↦ Face1873 c s st' ∨ A2.Leaves c s st' ∨ PassStop c s st') st :=
   (pass_walks J W hz hsh h).bind fun _ h ↦ h.2.bind fun _ h ↦ Or.elim h (fun h ↦ .done _ (.inr (h.imp_right fun h ↦ h.elim id .inl))) fun ⟨_, _, _, _, _, h⟩ ↦
+    h.all.mono fun _ h ↦ h.symm.imp_right fun h ↦ h.imp_right fun h ↦ h.elim id .inl
+
+/-- **Any pass from the loop's head** (44) to the dispatch (1873), or to its end, with `AtRetPin`. `hsh`: the streams are short (`ShortBy.short`). -/
+theorem pass_any_pin [LanesPin] (J : JoinLib c) (W : WalkFailsPin c) (hz : SizesBy s) (hsh : Short c s) (h : Face44 c s st) :
+    Eventually (step1 Host.exe) (fun st' ↦ Face1873 c s st' ∨ A2.LeavesPin c s st' ∨ PassStop c s st') st :=
+  (pass_walks_pin J W hz hsh h).bind fun _ h ↦ h.2.bind fun _ h ↦ Or.elim h (fun h ↦ .done _ (.inr (h.imp_right fun h ↦ h.elim id .inl))) fun ⟨_, _, _, _, _, h⟩ ↦
     h.all.mono fun _ h ↦ h.symm.imp_right fun h ↦ h.imp_right fun h ↦ h.elim id .inl
 
 /-- **A pass that dispatches**, from the loop's head (44) to the dispatch (1873), or to a failed allocation. `hw`, `hp`: the model's pass has its dispatch of `p`; then the
@@ -185,11 +218,27 @@ theorem turns_serial {G : Ctx → Prop} {I : WalkState GPow → Prop} {Stop : Ma
     · exact .inr (.inl h')
     · exact .inr (.inr (.inr (hstop hc h.choose_spec.choose_spec.choose_spec.choose_spec.cont h')))
 
+/-- **`turns_serial` with `AtRetPin`**, for the calls `G` and an invariant `I` with the bounds of the loop's head: each call with the callees' contracts (`JoinLib`) and
+`walk::<Mem>`'s (`WalkFailsPin`), and its passes' stops in `Stop`. -/
+theorem turns_serial_pin [LanesPin] {G : Ctx → Prop} {I : WalkState GPow → Prop} {Stop : MachineState → Prop} (hJ : ∀ {c}, G c → JoinLib c) (hW : ∀ {c}, G c → WalkFailsPin c)
+    (hI : ∀ {s}, I s → SizesBy s ∧ ShortBy s) (hstop : ∀ {c s st}, G c → Cont c s → PassStop c s st → Stop st) {c : Ctx} {s : WalkState GPow} {st : MachineState}
+    (hc : G c) (hs : I s) (h : Face44 c s st) :
+    Eventually (step1 Host.exe) (fun st' ↦ Face1873 c s st' ∨ AtHead c s st' ∨ (AtRetPin c st' ∧ LastPass c s) ∨ Stop st') st :=
+  (pass_any_pin (hJ hc) (hW hc) (hI hs).left (hI hs).right.short h).mono fun _ h' ↦ by
+    rcases h' with h' | ⟨h' | h', -⟩ | h'
+    · exact .inl h'
+    · exact .inr (.inr (.inl h'))
+    · exact .inr (.inl h')
+    · exact .inr (.inr (.inr (hstop hc h.choose_spec.choose_spec.choose_spec.choose_spec.cont h')))
+
 end
 
+#guard_axioms pass_walks_pin
 #guard_axioms pass_walks
 #guard_axioms pass_any
+#guard_axioms pass_any_pin
 #guard_axioms pass_ready
 #guard_axioms turns_serial
+#guard_axioms turns_serial_pin
 
 end ProverX64V3Clmul.Execute.SegRun.Top.Serial

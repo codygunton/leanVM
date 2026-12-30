@@ -167,7 +167,7 @@ variable {x : WalkState GPow} {stop : ProverAsm.Model.Execute.Stop} {σ' : RtSta
   {own nb : List Region} {tb' : Option GPowHdr} {m1 m : MachineData} {a b : BitVec 64}
 
 /-- **The result's first word is `Ok`'s** where the model's walk returns. -/
-theorem ret_tag (hW : Walked c x es stop σ σ' bl own nb tb tb' m1 m)
+theorem ret_tag [LanesPin] (hW : Walked c x es stop σ σ' bl own nb tb tb' m1 m)
     (ha : WordAt m.dmem (c.R + BitVec.ofNat 64 1024) 8 a.toNat) :
     match ProverAsm.Model.Execute.walk c.plan stop x.2.2 x.1 x.2.1 with
     | .ok _ => a = BitVec.ofNat 64 18446744073709551615
@@ -189,7 +189,7 @@ theorem ret_tag (hW : Walked c x es stop σ σ' bl own nb tb tb' m1 m)
 
 /-- **An error of `walk::<Mem>`, to the epilogue** (`Ret`): at 4795 with nothing written since the
 return, its first word in RCX and its second's low byte in RAX. -/
-theorem ret_err (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
+theorem ret_err [LanesPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
     (hW : Walked c x es stop σ σ' bl own nb tb tb' m1 m) {e : ProverAsm.Model.Execute.ExecError}
     (hw : ProverAsm.Model.Execute.walk c.plan stop x.2.2 x.1 x.2.1 = .error e)
     (hrun : c.Run' c.x0 (.error e)) (hd : st.data.dmem = m.dmem) (hb1 : Base c 4795 σ' nb tb' st)
@@ -199,7 +199,7 @@ theorem ret_err (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
     (hb : WordAt m.dmem (c.R + BitVec.ofNat 64 1032) 8 b.toNat)
     (hcx : st.data.regs.get64 .rcx = a) (hax : st.data.regs.get64 .rax =
       UnOp.apply (.zext .W8) .W32 (UnOp.apply (.bytes 0 1) .W64 b)) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtRet c st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtRetPin c st') st := by
   have hres := hW.res
   rw [hw] at hres
   obtain ⟨bl', eb, rfl, he, hi, ht, hG, hm, y, hk, n, hM, hV, hbl⟩ := hres
@@ -217,7 +217,7 @@ theorem ret_err (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
       (by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq])
   refine (err_exit hp hL hg hb1 hP hs (fun p hp ↦ ?_)
     (LoopEntry.disjoint_append_iff.mp hW.back.disj).1 hrun (hd ▸ he) (hd ▸ hi) (hd ▸ ht)
-    (hd ▸ hG) (hd ▸ hM) (hd ▸ hV) hbl)
+    (hd ▸ hG) (hd ▸ hM) (hd ▸ hV) (fun h ↦ hd ▸ (hW.lanes h).form he) hbl)
   simp only [exERegs, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl
   · exact hcx.trans la.symm

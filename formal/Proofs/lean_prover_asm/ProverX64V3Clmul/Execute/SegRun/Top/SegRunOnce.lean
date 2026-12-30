@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.OnceTotal
+public import ProverX64V3Clmul.Execute.ExecOnce.SegRunLanes
 public import ProverX64V3Clmul.Execute.SegRun.Top.PoolShare
 public import ProverX64V3Clmul.Execute.SegRun.Top.SegRunShared
 public import ProverX64V3Clmul.Execute.SegRun.Top.LayoutPre
@@ -12,6 +13,7 @@ import ProverAsm.Heavy
 
 `segRun_in`: `SegRunIn`, from the run of `segments::run` to its epilogue (`OnceRuns`) at each call that `execute_once` makes. What such a call has
 (`OnceEntry`) is proved here from the call's state: the precondition, the addresses, the loop's bounds, the pool that is there, and the ready state.
+`segRun_in_and`: with one more fact of the epilogue's memory.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top
@@ -64,6 +66,14 @@ def OnceRunsFor [Host] (A : MemWalkKit → Prop) (F : ProverAsm.Model.Execute.Pl
     Placed ProverX64V3Clmul.Execute.SegmentsRun.code e.k → F e.plan e.x0 → OnceEntry I cell off σs ms H e →
     ∃ G : Ctx → Prop, (∀ c, G c → (∃ M, ReadyCtx cell off σs ms e c H M) ∧ EntryPre c ∧ Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k ∧ Layout c ∧ ReadsOff c) ∧
       Eventually (step1 Host.exe) (fun st' ↦ (∃ c, G c ∧ AtRet c st') ∨ Stp st') ⟨e.m0, Host.addrOf e.k⟩
+
+/-- **`OnceRunsAt` for the calls whose kit satisfies `A`, with the reads `R`**, and with the fact `Y` of the epilogue's memory, the result's place and the steps' `Vec`. -/
+def OnceRunsAnd [Host] (Y : DataMem → BitVec 64 → BitVec 64 → Prop) (A : MemWalkKit → Prop) (F : ProverAsm.Model.Execute.Plan → WalkState GPow → Prop) (I : WalkState GPow → Prop) (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat)
+    (σs : RtState) (ms : MachineData) (KE : (BitVec 64 → Prop) → DataMem → BitVec 64 × Nat → Option (Array (List LeanVM.Parameters.E)) → Prop) : Prop :=
+  ∀ (R H : BitVec 64 → Prop) (e : Ctx), A e.K → e.K.reads = R → e.KSreads = R → e.KSentries = KE R → e.rt = rt → e.S = S →
+    Placed ProverX64V3Clmul.Execute.SegmentsRun.code e.k → F e.plan e.x0 → OnceEntry I cell off σs ms H e →
+    ∃ G : Ctx → Prop, (∀ c, G c → (∃ M, ReadyCtx cell off σs ms e c H M) ∧ EntryPre c ∧ Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k ∧ Layout c ∧ ReadsOff c) ∧
+      Eventually (step1 Host.exe) (fun st' ↦ (∃ c, G c ∧ AtRet c st' ∧ Y st'.data.dmem c.res c.la) ∨ Stp st') ⟨e.m0, Host.addrOf e.k⟩
 
 /-- **The runs of `segments::run` from such calls**, to the epilogue in a context that starts with the ready state, or to a stop. `I`: the
 bounds of the model's state that each pass keeps; `KE`: the workers' kit's entries. -/
@@ -139,13 +149,13 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.CallShare.mono [Host] {cell : B
     pool := h.pool.imp fun _ h ↦ ⟨h.1, fun q hq ↦ have ⟨a, b, c, e, f⟩ := h.2 q hq; ⟨a, b, c, fun hx ↦ e (ro q hx), f⟩⟩
     ro := fun q hq ↦ h.ro q (ro q hq) }
 
-/-- **`segRun_in_at` with a kit that satisfies `A`** (`hK`). -/
-theorem segRun_in_for {A : MemWalkKit → Prop} {F : ProverAsm.Model.Execute.Plan → WalkState GPow → Prop} (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code k) (hal : ∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0)
+/-- **`segRun_in_at` with a kit that satisfies `A`** (`hK`), and with the fact `Y` of the epilogue's memory, the result's place and the steps' `Vec`. -/
+theorem segRun_in_and {Y : DataMem → BitVec 64 → BitVec 64 → Prop} {A : MemWalkKit → Prop} {F : ProverAsm.Model.Execute.Plan → WalkState GPow → Prop} (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code k) (hal : ∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0)
     (hS : drainFrame + 232 ≤ S + WalkMem.walkFrame) (hD : ∀ plan T s r t d R bl, D plan T s r t d R bl → F plan s ∧ I s ∧ NoWrap (reg d .rsi) 48 ∧
       ∃ G', CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 G' S T r t d R bl ∧ ∀ q, G' q → G q)
     (hK : ∀ R r H plan prog T s bl t m, D plan T s r t m R bl → (∀ W : BitVec 64 → Prop, (∀ q, W q → G q) → SegRunPre (fixedKit R rowsHeld) (topoEnv W) rt S r plan prog T s [] bl t m) →
       ∃ K, KitFor A (publishVocab tb off σ0 m0 m0.dmem) rt S G R r H plan prog T s bl t m K)
-    (hrun : OnceRunsFor A F I Stp rt S (tb + addrOf workerIdDtpoffLabel) off σ0 m0 KE) : SegRunIn Stp (publishVocab tb off σ0 m0 m0.dmem) rt S G D := by
+    (hrun : OnceRunsAnd Y A F I Stp rt S (tb + addrOf workerIdDtpoffLabel) off σ0 m0 KE) : SegRunInAnd Y Stp (publishVocab tb off σ0 m0 m0.dmem) rt S G D := by
   rintro R r H plan prog T s bl t m ⟨hpre, hd, hsh, hoff⟩
   obtain ⟨hF, hs, hpl, G', hC, hG⟩ := hD _ _ _ _ _ _ _ _ hd
   obtain ⟨K, hKit⟩ := hK _ _ H _ _ _ _ _ _ _ hd hpre
@@ -183,7 +193,17 @@ theorem segRun_in_for {A : MemWalkKit → Prop} {F : ProverAsm.Model.Execute.Pla
   obtain ⟨hW, hT, M, hM⟩ := ready_start (e := e0.withW W) (H := H) hsh.1 hoff hC.here proveImage_statics hst.table.1
     (hpool.imp_left fun ⟨P, l, A, h⟩ ↦ ⟨P, l, A.ready, h⟩)
   obtain ⟨Gs, hGs, hr⟩ := hrun K.reads H (e0.withW W) hKit.ok rfl rfl rfl rfl rfl hp hF ⟨hst, hL, hs, hrest, ⟨W, rfl⟩, hC.here.loader.scratch, hro, hrd, hW, M, hM⟩
-  exact (segRun_shared hr hGs hL hst.rt.2.2.1 (fun b hb ↦ (hst.live b hb).1) hW hT hsh.2).mono fun _ h ↦ h.imp_left fun h ↦ ⟨h.1, h.2.1, hKit.post _ h.2.2⟩
+  exact (segRun_shared_and hr hGs hL hst.rt.2.2.1 (fun b hb ↦ (hst.live b hb).1) hW hT hsh.2).mono fun _ h ↦ h.imp_left fun h ↦ ⟨h.1, h.2.1, hKit.post _ h.2.2.1, h.2.2.2⟩
+
+/-- **`segRun_in_at` with a kit that satisfies `A`** (`hK`). -/
+theorem segRun_in_for {A : MemWalkKit → Prop} {F : ProverAsm.Model.Execute.Plan → WalkState GPow → Prop} (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code k) (hal : ∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0)
+    (hS : drainFrame + 232 ≤ S + WalkMem.walkFrame) (hD : ∀ plan T s r t d R bl, D plan T s r t d R bl → F plan s ∧ I s ∧ NoWrap (reg d .rsi) 48 ∧
+      ∃ G', CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 G' S T r t d R bl ∧ ∀ q, G' q → G q)
+    (hK : ∀ R r H plan prog T s bl t m, D plan T s r t m R bl → (∀ W : BitVec 64 → Prop, (∀ q, W q → G q) → SegRunPre (fixedKit R rowsHeld) (topoEnv W) rt S r plan prog T s [] bl t m) →
+      ∃ K, KitFor A (publishVocab tb off σ0 m0 m0.dmem) rt S G R r H plan prog T s bl t m K)
+    (hrun : OnceRunsFor A F I Stp rt S (tb + addrOf workerIdDtpoffLabel) off σ0 m0 KE) : SegRunIn Stp (publishVocab tb off σ0 m0 m0.dmem) rt S G D :=
+  (segRun_in_and (Y := fun _ _ _ ↦ True) hp hal hS hD hK fun R H e a0 a1 a2 a3 a4 a5 a6 a7 a8 ↦ (hrun R H e a0 a1 a2 a3 a4 a5 a6 a7 a8).imp fun _ h ↦
+    ⟨h.1, h.2.mono fun _ h ↦ h.imp_left fun ⟨c, h1, h2⟩ ↦ ⟨c, h1, h2, trivial⟩⟩).plain
 
 /-- At a fixed kit. -/
 theorem OnceRunsAt.fixed {F : ProverAsm.Model.Execute.Plan → WalkState GPow → Prop} {cell : BitVec 64} (h : OnceRunsAt F I Stp rt S cell off σ0 m0 KE) :
@@ -208,6 +228,7 @@ end
 
 end ProverX64V3Clmul.Execute.SegRun.Top
 
+#guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.segRun_in_and
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.segRun_in_for
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.segRun_in_at
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.segRun_in

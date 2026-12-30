@@ -25,7 +25,7 @@ open ProverX64V3Clmul.Hints (GPowHdr inRange_off0)
 open ProverX64V3Clmul.Execute.SegRun (PredAt ArgsAt)
 open ProverX64V3Clmul.Execute.SegRun.Own (wordOf_8)
 open ProverX64V3Clmul.Execute.SegWalk (AgreeAt)
-open ProverX64V3Clmul.Execute.WalkMem (StopAtE)
+open ProverX64V3Clmul.Execute.WalkMem (StopAtE LanesPin)
 open ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred (PCore)
 open ProverX64V3Clmul.Execute.SegRun.Top.Prep (FrLim)
 
@@ -55,7 +55,7 @@ structure AwI [Host] (X : Px a2Fx) (c : Ctx) (p : Prediction Arg) (n : Nat) (hc 
   atAw : X.At aw [] (fun g _ ↦ g = X.g0) g st
 
 /-- **The return of the walk to iteration `k`** (1134) from the check at `u`, the walk's outcome any. -/
-structure AwR [Host] (c : Ctx) (p : Prediction Arg) (n : Nat) (hc hd ha : VecHdr) (fb : List Region) (k : Nat) (u : WalkState GPow)
+structure AwR [Host] [LanesPin] (c : Ctx) (p : Prediction Arg) (n : Nat) (hc hd ha : VecHdr) (fb : List Region) (k : Nat) (u : WalkState GPow)
     (es : List ProverAsm.Model.Trace.Emit) (g : Nat → BitVec 64) (st : MachineState) : Prop where
   gs : ChkG c p n fb g
   g220 : g 220 = BitVec.ofNat 64 k
@@ -94,7 +94,7 @@ theorem word_halves {a : BitVec 64} {x y : Nat} (h : WordAt d a 8 (x + 2 ^ 32 * 
   exact h.1 (4 + i) (by omega)
 
 /-- **After a walk that stopped at `w`**: the runtime, the blocks, the objects. -/
-theorem Walked.core (hW : Walked c u es stop σ σ' bl own nb tb tb' m m') (hd : Disjoint (bl ++ own))
+theorem Walked.core [LanesPin] (hW : Walked c u es stop σ σ' bl own nb tb tb' m m') (hd : Disjoint (bl ++ own))
     (hP : PoolAt c σ tb (bl ++ own) m.dmem) (hit : WordAt m'.dmem (c.R + BitVec.ofNat 64 64) 8 (itOf c).toNat)
     (hw : ProverAsm.Model.Execute.walk c.plan stop u.2.2 u.1 u.2.1 = .ok (true, w.1, w.2.1, w.2.2)) :
     PCore c w (es ++ walkEmits c.plan c.prog stop u.2.2 u.1 u.2.1) nb own tb' σ' m'.dmem ∧
@@ -214,7 +214,7 @@ theorem runG_of {X : Px a2Fx} (hC : PCore X.c w es X.bl X.own X.tb X.σ0 X.d0) (
     · rw [show X.c.ra + 280#64 + 4#64 = X.c.ra + 284#64 from hadd 280 4]
 
 /-- **From 1123 to the call of the walk to iteration `k`**, and from there to its return (1134), or the run stops. -/
-theorem check_cut (G : Lib c) {Stp : MachineState → Prop} (hwalk : WalkFrom c u (toExecStop (p.stop k)) Stp)
+theorem check_cut [LanesPin] (G : Lib c) {Stp : MachineState → Prop} (hwalk : WalkFromPin c u (toExecStop (p.stop k)) Stp)
     (hA : At2 c.k c.m0 frameSize (Out c) NoH chk (ChkI c p n hc hd ha fb k u es) g st c.rel) (hk : k < 2 ^ 64) :
     Eventually (step1 Host.exe) (fun w ↦ AtWalk c 1134 u (toExecStop (p.stop k)) w ∧
       Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AwR c p n hc hd ha fb k u es g' st') ∨ Stp st') w) st := by
@@ -297,13 +297,13 @@ theorem check_cut (G : Lib c) {Stp : MachineState → Prop} (hwalk : WalkFrom c 
   exact .done _ (.inl ⟨g', hG', g220, ⟨bl, σ, tb, _, hC.apart, h2⟩, p1, p2⟩)
 
 /-- **The check's walk** (1123 to 1134): it stops at iteration `k`, or the run stops. -/
-theorem check_call (G : Lib c) {Stp : MachineState → Prop} (hwalk : WalkFrom c u (toExecStop (p.stop k)) Stp)
+theorem check_call [LanesPin] (G : Lib c) {Stp : MachineState → Prop} (hwalk : WalkFromPin c u (toExecStop (p.stop k)) Stp)
     (hA : At2 c.k c.m0 frameSize (Out c) NoH chk (ChkI c p n hc hd ha fb k u es) g st c.rel) (hk : k < 2 ^ 64) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AwR c p n hc hd ha fb k u es g' st') ∨ Stp st') st :=
   (check_cut G hwalk hA hk).bind fun _ h ↦ h.2
 
 /-- **The walk stopped** at `w`: the facts for iteration `k`'s steps. -/
-theorem AwR.stopped (G : Lib c) {g' : Nat → BitVec 64} {st2 : MachineState} (h : AwR c p n hc hd ha fb k u es g' st2)
+theorem AwR.stopped [LanesPin] (G : Lib c) {g' : Nat → BitVec 64} {st2 : MachineState} (h : AwR c p n hc hd ha fb k u es g' st2)
     (hw : Walk (execInterp c.plan) (p.stop k) u (.ok (true, w))) :
     ∃ X, AwI X c p n hc hd ha fb k w (es ++ walkEmits c.plan c.prog (toExecStop (p.stop k)) u.2.2 u.1 u.2.1) g' st2 := by
   obtain ⟨hG', g220, ⟨bl, σ, tb, d, hdj, h2⟩, p1, p2⟩ := h

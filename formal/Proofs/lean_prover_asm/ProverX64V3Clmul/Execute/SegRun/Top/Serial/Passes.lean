@@ -12,7 +12,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Faces
 From the loop's head (44) at the model's `s`, the serial part of a pass (`Turns.serial`) comes to the dispatch (1873), or the pass ends there: at the loop's
 head, at the epilogue or at a stop. From the dispatch (`Turns.launch`) the pass comes to the outputs' last drop (4690, `Dispatched`), then `drops_head`.
 
-Each pass that comes back to the head has made a step (`pass_steps`), so `passes` ends at the epilogue (`AtRet`), or at a stop.
+Each pass that comes back to the head has made a step (`pass_steps`), so `passes` ends at the epilogue (`AtRet`), or at a stop. `TurnsTo` is `Turns` for any fact `Q` at the epilogue in the place of `AtRet`.
 
 The call is one of a family `G` (`Turns`): a dispatch that sets the pool up goes on as the rebased call (`Ctx.rebase`), and is at the epilogue as that call.
 -/
@@ -52,25 +52,28 @@ structure PassLib [Host] (c : Ctx) : Prop where
   drop : DropGlue.GPow.GPowDropSpecH c.rt (c.S + walkFrame)
   counts : DispatchCounts c
 
-/-- **The two halves of a pass**, up to the stops `Stop`, where the loop's head has `I`. The call that runs is one of `G`: a pass that
+/-- **The two halves of a pass**, with `Q` at the epilogue, up to the stops `Stop`, where the loop's head has `I`. The call that runs is one of `G`: a pass that
 sets the pool up goes on as another call (`Ctx.rebase`). `serial`: from the head to the dispatch, or to the end of a pass without one. `launch`: from the
 dispatch through the workers, the merge and the drops, or to the return (a failed dispatch). The code returns only in a pass that ends the model's run (`LastPass`). -/
-structure Turns [Host] (G : Ctx → Prop) (I : WalkState GPow → Prop) (Stop : MachineState → Prop) : Prop where
+structure TurnsTo [Host] (Q : Ctx → MachineState → Prop) (G : Ctx → Prop) (I : WalkState GPow → Prop) (Stop : MachineState → Prop) : Prop where
   serial : ∀ {c s st}, G c → I s → Face44 c s st → Eventually (step1 Host.exe)
-    (fun st' ↦ Face1873 c s st' ∨ AtHead c s st' ∨ (AtRet c st' ∧ LastPass c s) ∨ Stop st') st
+    (fun st' ↦ Face1873 c s st' ∨ AtHead c s st' ∨ (Q c st' ∧ LastPass c s) ∨ Stop st') st
   launch : ∀ {c s st}, G c → I s → Face1873 c s st → Eventually (step1 Host.exe)
-    (fun st' ↦ (∃ c' t yp p n, G c' ∧ Dispatched c' s t yp p n st') ∨ (∃ c', G c' ∧ AtRet c' st' ∧ LastPass c' s) ∨ Stop st') st
+    (fun st' ↦ (∃ c' t yp p n, G c' ∧ Dispatched c' s t yp p n st') ∨ (∃ c', G c' ∧ Q c' st' ∧ LastPass c' s) ∨ Stop st') st
+
+/-- **The two halves of a pass**, with `AtRet` at the epilogue (`TurnsTo`). -/
+abbrev Turns [Host] (G : Ctx → Prop) (I : WalkState GPow → Prop) (Stop : MachineState → Prop) : Prop := TurnsTo AtRet G I Stop
 
 end
 
 public section
 
-variable [Host] {G : Ctx → Prop} {c : Ctx} {I : WalkState GPow → Prop} {Stop : MachineState → Prop} {s : WalkState GPow} {st : MachineState}
+variable [Host] {Q : Ctx → MachineState → Prop} {G : Ctx → Prop} {c : Ctx} {I : WalkState GPow → Prop} {Stop : MachineState → Prop} {s : WalkState GPow} {st : MachineState}
 
 /-- **One pass**: back at the head with more steps, or the epilogue where the model's pass does not go on, or a stop. The call may be another one of `G` then. -/
-theorem pass (hG : ∀ {c}, G c → PassLib c) (R : Turns G I Stop) (hI : ∀ {c}, G c → PassKeeps c I) (hc : G c)
+theorem pass (hG : ∀ {c}, G c → PassLib c) (R : TurnsTo Q G I Stop) (hI : ∀ {c}, G c → PassKeeps c I) (hc : G c)
     (hs : I s) (h : Face44 c s st) : Eventually (step1 Host.exe) (fun st' ↦
-      (∃ c' w, G c' ∧ (s.2.1.steps < w.2.1.steps ∧ s.2.1.steps < maxSteps) ∧ I w ∧ Face44 c' w st') ∨ (∃ c', G c' ∧ AtRet c' st' ∧ LastPass c' s) ∨ Stop st') st := by
+      (∃ c' w, G c' ∧ (s.2.1.steps < w.2.1.steps ∧ s.2.1.steps < maxSteps) ∧ I w ∧ Face44 c' w st') ∨ (∃ c', G c' ∧ Q c' st' ∧ LastPass c' s) ∨ Stop st') st := by
   refine (R.serial hc hs h).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨y, w, es', bl, σ, tb, hw, hq, h1⟩ | h1 | h1
   · refine (R.launch hc hs h1).bind fun st2 h2 ↦ ?_
@@ -87,9 +90,9 @@ theorem pass (hG : ∀ {c}, G c → PassLib c) (R : Turns G I Stop) (hI : ∀ {c
   · exact .done _ (.inr (.inr h1))
 
 /-- **All the passes**, from the loop's head to the epilogue of a call of `G`, or to a stop. -/
-theorem passes (hG : ∀ {c}, G c → PassLib c) (R : Turns G I Stop) (hI : ∀ {c}, G c → PassKeeps c I)
+theorem passes (hG : ∀ {c}, G c → PassLib c) (R : TurnsTo Q G I Stop) (hI : ∀ {c}, G c → PassKeeps c I)
     (c : Ctx) (s : WalkState GPow) (st : MachineState) (hc : G c) (hs : I s) (h : Face44 c s st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ c', G c' ∧ AtRet c' st') ∨ Stop st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ c', G c' ∧ Q c' st') ∨ Stop st') st := by
   refine (pass hG R hI hc hs h).bind fun st1 h1 ↦ ?_
   rcases h1 with ⟨c', w, hc', hlt, hw, h1⟩ | ⟨c', hc', h1, -⟩ | h1
   · exact passes hG R hI c' w st1 hc' hw h1
@@ -99,10 +102,10 @@ termination_by maxSteps - s.2.1.steps
 decreasing_by omega
 
 /-- **`segments::run`**, from its entry as the call `c` to its epilogue as a call of `G`, or to a stop. -/
-theorem segRun_passes {S0 off : Nat} {tbk cell : BitVec 64} (hG : ∀ {c}, G c → PassLib c) (R : Turns G I Stop) (hI : ∀ {c}, G c → PassKeeps c I)
+theorem segRun_passes {S0 off : Nat} {tbk cell : BitVec 64} (hG : ∀ {c}, G c → PassLib c) (R : TurnsTo Q G I Stop) (hI : ∀ {c}, G c → PassKeeps c I)
     (hcG : G c) (hpre : StartPre c) (hc : Contracts c.rt S0 tbk cell off) (hS : S0 ≤ c.S)
     (htb : tbk = c.σ0.tls 0) (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) (h0 : I c.x0) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ c', G c' ∧ AtRet c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩ :=
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ c', G c' ∧ Q c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩ :=
   (segRun_head (hG hcG).placed hpre (hG hcG).layout hc hS htb hpool).bind fun st1 ⟨σ, h, _⟩ ↦
     passes hG R hI c c.x0 st1 hcG h0 ⟨[], c.bl0, σ, c.tb0, h⟩
 

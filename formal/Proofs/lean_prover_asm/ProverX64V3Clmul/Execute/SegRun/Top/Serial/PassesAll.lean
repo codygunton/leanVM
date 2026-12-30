@@ -36,12 +36,12 @@ theorem PassLib.of_join [Host] {c : Ctx} (J : JoinLib c) (hcpy : MemcpySpec (c.S
 /-- **The loop head's bounds** (`LoopBy`) hold again after each pass that goes on. -/
 theorem loopBy_keeps [Host] {c : Ctx} : PassKeeps c LoopBy := fun hw hb hs ↦ hs.pass hw hb
 
-/-- **`segments::run`**, from its entry to its epilogue (4843), or to a stop, from the two halves of its passes (`Turns`). The calls that run are of the family `G`: the call `c`, and the calls that go on after a setup of the pool in it. -/
-theorem segRun_all [Host] {G : Ctx → Prop} {I : ProverAsm.Model.Execute.WalkState ProverAsm.Model.Hints.GPow → Prop} {c : Ctx} {Stop : MachineState → Prop} {S0 off : Nat} {tbk cell : BitVec 64} (hG : ∀ {c}, G c → JoinLib c)
-    (R : Turns G I Stop) (hkeep : ∀ {c}, G c → PassKeeps c I) (hcG : G c) (hpre : StartPre c)
+/-- **`segments::run`**, from its entry to its epilogue (4843), or to a stop, from the two halves of its passes (`TurnsTo`), with `Q` at the epilogue. The calls that run are of the family `G`: the call `c`, and the calls that go on after a setup of the pool in it. -/
+theorem segRun_all [Host] {Q : Ctx → MachineState → Prop} {G : Ctx → Prop} {I : ProverAsm.Model.Execute.WalkState ProverAsm.Model.Hints.GPow → Prop} {c : Ctx} {Stop : MachineState → Prop} {S0 off : Nat} {tbk cell : BitVec 64} (hG : ∀ {c}, G c → JoinLib c)
+    (R : TurnsTo Q G I Stop) (hkeep : ∀ {c}, G c → PassKeeps c I) (hcG : G c) (hpre : StartPre c)
     (hcpy : ∀ {c}, G c → MemcpySpec (c.S + walkFrame)) (hdrop : ∀ {c}, G c → DropGlue.GPow.GPowDropSpecH c.rt (c.S + walkFrame))
     (hc : Contracts c.rt S0 tbk cell off) (hS : S0 ≤ c.S) (htb : tbk = c.σ0.tls 0) (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) (h0 : I c.x0) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ c', G c' ∧ AtRet c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩ :=
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ c', G c' ∧ Q c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩ :=
   segRun_passes (fun h ↦ .of_join (hG h) (hcpy h) (hdrop h)) R hkeep hcG hpre hc hS htb hpool h0
 
 end

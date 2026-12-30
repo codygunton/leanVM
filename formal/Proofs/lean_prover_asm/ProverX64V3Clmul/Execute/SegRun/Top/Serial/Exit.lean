@@ -166,8 +166,11 @@ theorem res_leaf {C : Cut2} {i ret : Nat} {regs : List (Reg64 × Sym)}
 
 /-! ## The exits -/
 
+/-- **At the epilogue** (`AtRet`), with `LanesPin.on` and after an error with the steps' `Vec` whole. -/
+@[expose] def AtRetPin [LanesPin] (c : Ctx) (st : MachineState) : Prop := AtRet c st ∧ (LanesPin.on → LanesOnErr st.data.dmem c.res c.la)
+
 /-- **An error of a walk** (directive 4795) copied to the result, to the epilogue. -/
-theorem err_exit (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
+theorem err_exit [LanesPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
     (hb : Base c 4795 σ (bl ++ eb) tb st) (hP : PoolAt c σ tb (bl ++ eb) st.data.dmem) (hs : HeadSlots c it st.data.dmem)
     (hregs : ∀ p ∈ exERegs, st.data.regs.get64 p.1 = p.2.eval (exE.envAt c.k g st.data))
     (hap : ProverAsm.Statement.TranscriptTier.Disjoint (bl ++ eb))
@@ -176,8 +179,8 @@ theorem err_exit (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
     (ht : RunTaken st.data.dmem c.ra) (hG : GroupOff c (bl ++ eb) st.data.dmem) {hm : MemHdrs}
     {y : ProverAsm.Model.Execute.Mem GPow} {hk : VecHdr} {n : Nat}
     (hM : MemFullAt st.data.dmem c.ma hm y) (hV : VecHdrAt st.data.dmem c.la hk n)
-    (hbl : bl = hm.blocks y ++ hk.block lanesBytes) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtRet c st') st := by
+    (hLn : LanesPin.on → LanesForm st.data.dmem c.la) (hbl : bl = hm.blocks y ++ hk.block lanesBytes) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtRetPin c st') st := by
   have hR : exE.regions g = baseRegions c :=
     (hg.regions 4795 exERegs [] [] [] [] [] [] 0 [] [] []).trans (List.append_nil _)
   have hA : At2 c.k c.m0 frameSize (Out c) NoH exE (fun _ _ ↦ True) g st c.rel :=
@@ -214,21 +217,21 @@ theorem err_exit (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
   have hla : ∀ p, InRange c.la 24 p → st1.data.dmem.get? p = st.data.dmem.get? p :=
     off_res hL hout (hL.apart 1 5 (c.res, 104) (c.la, 24) (by decide) (by decide) rfl rfl)
       (hL.noWrap (c.la, 24) (by simp [baseRegions]))
-  exact .done _ ⟨σ, bl, eb, tb, ⟨hb1, hap, .error e, hrun, errAt_move he hcopy, errIs_move hi hcopy,
+  exact .done _ ⟨⟨σ, bl, eb, tb, ⟨hb1, hap, .error e, hrun, errAt_move he hcopy, errIs_move hi hcopy,
     runTaken_of_agree ht hra, hm, y, hk, n,
     memFull_off hL hb.sofar hout hG hM
       (fun r hr ↦ List.mem_append_left _ (hbl ▸ List.mem_append_left _ hr))
       (LoopEntry.disjoint_append_iff.mp hd).1,
-    ProverX64V3Clmul.Hints.VecHdrAt.of_agree hV hla, hbl⟩, hpool hP⟩
+    ProverX64V3Clmul.Hints.VecHdrAt.of_agree hV hla, hbl⟩, hpool hP⟩, fun h _ ↦ (hLn h).of_agree hla⟩
 
 /-- **The program's end** (directive 4839): `Ok(true)` in the result, to the epilogue. -/
-theorem done_exit (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
+theorem done_exit [LanesPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
     (hb : Base c 4839 σ bl tb st) (hP : PoolAt c σ tb bl st.data.dmem) (hs : HeadSlots c it st.data.dmem) {y : WalkState GPow}
     {rows : List ProverAsm.Model.Trace.CountRow}
     (hpre : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads y
       (c.es0 ++ rows.map (·.emit)) bl tb (c.virt st.data.dmem))
     (hrun : c.Run' c.x0 (.ok (some y))) (hrows : LoopsRows c.plan c.prog c.threads c.x0 y rows) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtRet c st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtRetPin c st') st := by
   have hR : exD.regions g = baseRegions c :=
     (hg.regions 4839 [] [] [] [] [] [] [] 0 [] [] []).trans (List.append_nil _)
   have hA : At2 c.k c.m0 frameSize (Out c) NoH exD (fun _ _ ↦ True) g st c.rel :=
@@ -288,8 +291,8 @@ theorem done_exit (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
   have len : WordAt st1.data.dmem (c.ra + 40#64) 8 c.plan.prog.size :=
     WordAt.of_agree hpre.countsLen fun i hi ↦ hra _
       (ProverX64V3Clmul.Hints.inRange_off (o := 40) (by show 40 + i < 288; omega))
-  refine .done _ ⟨σ, bl, [], tb, ⟨by rw [List.append_nil]; exact hb1, ?_, .ok (some y), hrun, rfl,
-    ⟨rows, hrows, objs⟩, w0, w8, len⟩, by rw [List.append_nil]; exact hpool hP⟩
+  refine .done _ ⟨⟨σ, bl, [], tb, ⟨by rw [List.append_nil]; exact hb1, ?_, .ok (some y), hrun, rfl,
+    ⟨rows, hrows, objs⟩, w0, w8, len⟩, by rw [List.append_nil]; exact hpool hP⟩, fun _ ↦ .of_ok w0⟩
   rw [List.append_nil]
   exact ⟨hbn, hdisj.2.sublist (List.sublist_append_right _ _)⟩
 

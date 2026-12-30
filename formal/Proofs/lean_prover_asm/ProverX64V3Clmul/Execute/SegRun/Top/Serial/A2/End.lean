@@ -28,6 +28,7 @@ open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Hints (GPowHdr inRange_off0 inRange_off)
 open ProverX64V3Clmul.Execute.SegRun (PredAt ArgsAt)
 open ProverX64V3Clmul.Execute.SegWalk (AgreeAt)
+open ProverX64V3Clmul.Execute.WalkMem (LanesPin)
 
 public section
 
@@ -159,6 +160,9 @@ theorem ready_of (G : Lib X.c) (H : AwI X X.c p n hc hd ha fb k w (X.c.es0 ++ es
 /-- **The pass has ended without a dispatch**: at the epilogue, or at the loop's head. -/
 @[expose] def Leaves (c : Ctx) (s : WalkState GPow) (st : MachineState) : Prop := ((AtRet c st ∧ LastPass c s) ∨ AtHead c s st) ∧ NoReady c s
 
+/-- `Leaves` with `AtRetPin`. -/
+@[expose] def LeavesPin [LanesPin] (c : Ctx) (s : WalkState GPow) (st : MachineState) : Prop := ((AtRetPin c st ∧ LastPass c s) ∨ AtHead c s st) ∧ NoReady c s
+
 /-- The pass from `s`, its first walk stopped at `t`: what the exits take. -/
 structure FromHead (c : Ctx) (s t : WalkState GPow) : Prop where
   walk : Walk (execInterp c.plan) .first s (.ok (true, t))
@@ -183,9 +187,9 @@ theorem ItK.walkIn (I : ItK c t p n q) (h : Reaches (execInterp c.plan) t u) (k 
   sizes := I.sizes.reaches h
 
 /-- **An iteration's walk and tests** (1123 to 1451), with the call of the walk; the steps `es'` pushed since the entry; or the pass ends. -/
-theorem iter_cut (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 3 ≤ k) (h5 : k ≤ 5) (hr : Rest c t p n k u) (hF : FromHead c s t)
-    {Stp : MachineState → Prop} (hwalk : WalkFrom c u (toExecStop (p.stop k)) Stp) (hstp : ∀ st', Stp st' → R st')
-    (hstop : ∀ st', AllocAbort st' → R st') (hX : ∀ st', Leaves c s st' → R st')
+theorem iter_cut [LanesPin] (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 3 ≤ k) (h5 : k ≤ 5) (hr : Rest c t p n k u) (hF : FromHead c s t)
+    {Stp : MachineState → Prop} (hwalk : WalkFromPin c u (toExecStop (p.stop k)) Stp) (hstp : ∀ st', Stp st' → R st')
+    (hstop : ∀ st', AllocAbort st' → R st') (hX : ∀ st', LeavesPin c s st' → R st')
     (hA : At2 c.k c.m0 frameSize (Out c) NoH chk (ChkI c p n hc hd ha fb k u (c.es0 ++ es')) g st c.rel)
     (hrows : PassRows c s t u es')
     (kF : ∀ (X : Px a2Fx) w es2 g1 st1 g' st', X.c = c → AwI X X.c p n hc hd ha fb k w (X.c.es0 ++ es2) g1 st1 → Walk (execInterp c.plan) (p.stop k) u (.ok (true, w)) →
@@ -236,9 +240,9 @@ theorem iter_cut (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 3 ≤ k) (h
   omega
 
 /-- **An iteration's walk and tests** (1123 to 1451), the steps `es'` pushed since the entry; or the pass ends. -/
-theorem one_iter (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 3 ≤ k) (h5 : k ≤ 5) (hr : Rest c t p n k u) (hF : FromHead c s t)
-    {Stp : MachineState → Prop} (hwalk : WalkFrom c u (toExecStop (p.stop k)) Stp) (hstp : ∀ st', Stp st' → R st')
-    (hstop : ∀ st', AllocAbort st' → R st') (hX : ∀ st', Leaves c s st' → R st')
+theorem one_iter [LanesPin] (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 3 ≤ k) (h5 : k ≤ 5) (hr : Rest c t p n k u) (hF : FromHead c s t)
+    {Stp : MachineState → Prop} (hwalk : WalkFromPin c u (toExecStop (p.stop k)) Stp) (hstp : ∀ st', Stp st' → R st')
+    (hstop : ∀ st', AllocAbort st' → R st') (hX : ∀ st', LeavesPin c s st' → R st')
     (hA : At2 c.k c.m0 frameSize (Out c) NoH chk (ChkI c p n hc hd ha fb k u (c.es0 ++ es')) g st c.rel)
     (hrows : PassRows c s t u es')
     (kF : ∀ (X : Px a2Fx) w es2 g1 st1 g' st', X.c = c → AwI X X.c p n hc hd ha fb k w (X.c.es0 ++ es2) g1 st1 →
@@ -247,9 +251,9 @@ theorem one_iter (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 3 ≤ k) (h
   (iter_cut G L I h3 h5 hr hF hwalk hstp hstop hX hA hrows fun X w es2 g1 st1 g' st' e H _ ↦ kF X w es2 g1 st1 g' st' e H).bind fun _ h ↦ h.2
 
 /-- **An iteration before `FIRST`** (1123 to 1123), with the call of its walk, or the pass ends. -/
-theorem mid_cut (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 3 ≤ k) (h5 : k < 5) (hr : Rest c t p n k u) (hF : FromHead c s t)
-    {Stp : MachineState → Prop} (hwalk : WalkFrom c u (toExecStop (p.stop k)) Stp) (hstp : ∀ st', Stp st' → R st')
-    (hstop : ∀ st', AllocAbort st' → R st') (hX : ∀ st', Leaves c s st' → R st')
+theorem mid_cut [LanesPin] (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 3 ≤ k) (h5 : k < 5) (hr : Rest c t p n k u) (hF : FromHead c s t)
+    {Stp : MachineState → Prop} (hwalk : WalkFromPin c u (toExecStop (p.stop k)) Stp) (hstp : ∀ st', Stp st' → R st')
+    (hstop : ∀ st', AllocAbort st' → R st') (hX : ∀ st', LeavesPin c s st' → R st')
     (hA : At2 c.k c.m0 frameSize (Out c) NoH chk (ChkI c p n hc hd ha fb k u (c.es0 ++ es')) g st c.rel)
     (hrows : PassRows c s t u es')
     (kN : ∀ w es2 g' st', Walk (execInterp c.plan) (p.stop k) u (.ok (true, w)) → Rest c t p n (k + 1) w → PassRows c s t w es2 →
@@ -261,9 +265,9 @@ theorem mid_cut (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 3 ≤ k) (h5
     exact next_check G H h5 h fun g2 st2 h2 ↦ kN w es2 g2 st2 hw hr' hrows' h2
 
 /-- **An iteration before `FIRST`** (1123 to 1123), or the pass ends. -/
-theorem mid_iter (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 3 ≤ k) (h5 : k < 5) (hr : Rest c t p n k u) (hF : FromHead c s t)
-    {Stp : MachineState → Prop} (hwalk : WalkFrom c u (toExecStop (p.stop k)) Stp) (hstp : ∀ st', Stp st' → R st')
-    (hstop : ∀ st', AllocAbort st' → R st') (hX : ∀ st', Leaves c s st' → R st')
+theorem mid_iter [LanesPin] (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 3 ≤ k) (h5 : k < 5) (hr : Rest c t p n k u) (hF : FromHead c s t)
+    {Stp : MachineState → Prop} (hwalk : WalkFromPin c u (toExecStop (p.stop k)) Stp) (hstp : ∀ st', Stp st' → R st')
+    (hstop : ∀ st', AllocAbort st' → R st') (hX : ∀ st', LeavesPin c s st' → R st')
     (hA : At2 c.k c.m0 frameSize (Out c) NoH chk (ChkI c p n hc hd ha fb k u (c.es0 ++ es')) g st c.rel)
     (hrows : PassRows c s t u es')
     (kN : ∀ w es2 g' st', Rest c t p n (k + 1) w → PassRows c s t w es2 →
@@ -293,12 +297,12 @@ theorem LaterWalks.all {pc mk r : Nat} {x : WalkState GPow} {Out Fin : MachineSt
   | succ r ih => exact Eventually.bind h fun q hq ↦ hq.elim (fun h ↦ .done _ (.inl h)) fun ⟨_, _, _, h⟩ ↦ ih h
 
 /-- **The part a2 in any pass, with its calls of `walk::<Mem>`**: from the check of iteration 3 (1123) to the call of the walk to iteration 3 from `u`, then the calls for iterations 4 and 5, then the dispatch
-(1873). In the place of each later state the pass may be over: with no dispatch (`Leaves`), or in a stop. -/
-theorem checks_cut (G : Lib c) (L : A2Lib c) (hz : SizesBy s) {Stp : MachineState → Prop}
-    (hwalk : ∀ k w, 3 ≤ k → k ≤ 5 → Rest c t p n k w → WalkMem.WalkIn (toExecStop (p.stop k)) w → WalkFrom c w (toExecStop (p.stop k)) Stp)
+(1873). In the place of each later state the pass may be over: with no dispatch (`LeavesPin`), or in a stop. -/
+theorem checks_cut [LanesPin] (G : Lib c) (L : A2Lib c) (hz : SizesBy s) {Stp : MachineState → Prop}
+    (hwalk : ∀ k w, 3 ≤ k → k ≤ 5 → Rest c t p n k w → WalkMem.WalkIn (toExecStop (p.stop k)) w → WalkFromPin c w (toExecStop (p.stop k)) Stp)
     {bl own : List Region} {σ : RtState} {tb : Option GPowHdr} (h : Checks c 3 s t u p n es' bl own σ tb st) :
     Eventually (step1 Host.exe) (fun w ↦ AtWalk c 1134 u (.at p.pc p.stream 3) w ∧
-      LaterWalks c p.pc p.stream (fun q ↦ Leaves c s q ∨ Stp q ∨ AllocAbort q) (fun st' ↦ ∃ t yp p n es' bl own σ tb, Ready c s t yp p n es' bl own σ tb st' ∧ PoolAt c σ tb (bl ++ own) st'.data.dmem) 2 3 u w) st := by
+      LaterWalks c p.pc p.stream (fun q ↦ LeavesPin c s q ∨ Stp q ∨ AllocAbort q) (fun st' ↦ ∃ t yp p n es' bl own σ tb, Ready c s t yp p n es' bl own σ tb st' ∧ PoolAt c σ tb (bl ++ own) st'.data.dmem) 2 3 u w) st := by
   have hr : Rest c t p n 3 u := ⟨h.rest, fun h ↦ absurd h (by decide)⟩
   have hH : FromHead c s t := ⟨h.walk, h.cont⟩
   obtain ⟨nf0, heap0, hnf, hql⟩ := h.qual
@@ -325,11 +329,11 @@ theorem checks_cut (G : Lib c) (L : A2Lib c) (hz : SizesBy s) {Stp : MachineStat
 
 /-- **The part a2 in any pass**: from the check of iteration 3 (1123) to the dispatch (1873) with the pool's state, or the pass ends without a
 dispatch, or the run stops: in a walk (`Stp`), or at a failed allocation. -/
-theorem checks_any (G : Lib c) (L : A2Lib c) (hz : SizesBy s) {Stp : MachineState → Prop}
-    (hwalk : ∀ k w, 3 ≤ k → k ≤ 5 → Rest c t p n k w → WalkMem.WalkIn (toExecStop (p.stop k)) w → WalkFrom c w (toExecStop (p.stop k)) Stp)
+theorem checks_any [LanesPin] (G : Lib c) (L : A2Lib c) (hz : SizesBy s) {Stp : MachineState → Prop}
+    (hwalk : ∀ k w, 3 ≤ k → k ≤ 5 → Rest c t p n k w → WalkMem.WalkIn (toExecStop (p.stop k)) w → WalkFromPin c w (toExecStop (p.stop k)) Stp)
     {bl own : List Region} {σ : RtState} {tb : Option GPowHdr} (h : Checks c 3 s t u p n es' bl own σ tb st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ t yp p n es' bl own σ tb, Ready c s t yp p n es' bl own σ tb st' ∧
-      PoolAt c σ tb (bl ++ own) st'.data.dmem) ∨ Leaves c s st' ∨ Stp st' ∨ AllocAbort st') st :=
+      PoolAt c σ tb (bl ++ own) st'.data.dmem) ∨ LeavesPin c s st' ∨ Stp st' ∨ AllocAbort st') st :=
   (checks_cut G L hz hwalk h).bind fun _ h ↦ h.2.all.mono fun _ h ↦ h.symm.imp_right fun h ↦ h
 
 end

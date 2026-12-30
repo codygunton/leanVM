@@ -28,6 +28,7 @@ open ProverAsm.Model.Segments (Prediction Arg toExecStop LoopsRows)
 open ProverX64V3Clmul.Hints (GPowHdr inRange_off0)
 open ProverX64V3Clmul.Execute.SegRun (PredAt ArgsAt)
 open ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred (PCore PHeld)
+open ProverX64V3Clmul.Execute.WalkMem (LanesPin)
 
 @[expose] public section
 
@@ -112,7 +113,7 @@ theorem chkOwn_eq : chkOwn hc hd ha fb = hc.block 8 ++ (hd.block 8 ++ (ha.block 
   simp only [chkOwn, List.append_assoc]
 
 /-- The prediction's headers' ghosts at the walk's return. -/
-theorem AwR.own6 (h : AwR c p n hc hd ha fb k u es g st) : Own6 hc hd ha g := by
+theorem AwR.own6 [LanesPin] (h : AwR c p n hc hd ha fb k u es g st) : Own6 hc hd ha g := by
   obtain ⟨-, -, ⟨bl, σ, tb, d, -, hA⟩, p1, p2⟩ := h
   have hR : aw.regions g = baseRegions c := (hA.p.1.regions 1134 _ _ [] [] [] [] [] 0 [] [] []).trans (List.append_nil _)
   have hfr : ∀ {o j v : Nat}, (⟨0, o + 8, 8, .var j⟩ : Write) ∈ aw.words → WordAt st.data.dmem (c.R + BitVec.ofNat 64 o) 8 v →
@@ -140,9 +141,9 @@ theorem aw_words : (⟨0, 1032, 8, .var 221⟩ : Write) ∈ aw.words ∧ (⟨0, 
   ⟨by decide, by decide, fun _ h ↦ List.mem_append_right _ (List.mem_append_left _ h)⟩
 
 /-- **An error of the walk to iteration `k`** (1134) to the epilogue. -/
-theorem AwR.error (G : Lib c) (h : AwR c p n hc hd ha fb k u es g st) {e : ExecError}
+theorem AwR.error [LanesPin] (G : Lib c) (h : AwR c p n hc hd ha fb k u es g st) {e : ExecError}
     (hw : ProverAsm.Model.Execute.walk c.plan (toExecStop (p.stop k)) u.2.2 u.1 u.2.1 = .error e) (hrun : c.Run' c.x0 (.error e)) :
-    Eventually (step1 Host.exe) (AtRet c) st := by
+    Eventually (step1 Host.exe) (AtRetPin c) st := by
   have O := h.own6
   obtain ⟨hG, -, ⟨bl, σ, tb, d, hdj, hA⟩, -, -⟩ := h
   obtain ⟨wa, wb, hWA⟩ := aw_words
@@ -180,11 +181,11 @@ theorem AwR.error (G : Lib c) (h : AwR c p n hc hd ha fb k u es g st) {e : ExecE
     exact .done _ (h7.atRet G.layout (i := 4893) rfl hrun hm8 m2 r2 hpc8)
 
 /-- **The program's end in the walk to iteration `k`** (1134) to the epilogue. -/
-theorem AwR.done (G : Lib c) (h : AwR c p n hc hd ha fb k u (c.es0 ++ es') g st)
+theorem AwR.done [LanesPin] (G : Lib c) (h : AwR c p n hc hd ha fb k u (c.es0 ++ es') g st)
     (hw : ProverAsm.Model.Execute.walk c.plan (toExecStop (p.stop k)) u.2.2 u.1 u.2.1 = .ok (false, w))
     {rows : List ProverAsm.Model.Trace.CountRow} (hr : es' ++ walkEmits c.plan c.prog (toExecStop (p.stop k)) u.2.2 u.1 u.2.1 = rows.map (·.emit))
     (hrun : c.Run' c.x0 (.ok (some w))) (hrows : LoopsRows c.plan c.prog c.threads c.x0 w rows) :
-    Eventually (step1 Host.exe) (AtRet c) st := by
+    Eventually (step1 Host.exe) (AtRetPin c) st := by
   have O := h.own6
   obtain ⟨hG, -, ⟨bl, σ, tb, d, hdj, hA⟩, -, -⟩ := h
   obtain ⟨wa, wb, -⟩ := aw_words

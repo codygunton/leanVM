@@ -24,7 +24,7 @@ open ProverX64V3Clmul.Execute.ExecOnce
 @[expose] public section
 
 /-- **The walk's error `e` in the frame**, at the template `E`: its strings' blocks `eb`, the objects' blocks `bl`, the function's `own`. -/
-structure ErrW [Host] (c : Ctx) (e : ExecError) (eb bl own : List Region) (tb : Option GPowHdr) (σ : RtState) (E : Cut2)
+structure ErrW [Host] [LanesPin] (c : Ctx) (e : ExecError) (eb bl own : List Region) (tb : Option GPowHdr) (σ : RtState) (E : Cut2)
     (g : Nat → BitVec 64) (st : MachineState) : Prop where
   at2 : At2 c.k c.m0 frameSize (Out c) NoH E (fun _ _ ↦ True) g st c.rel
   baseG : BaseG c (itOf c) g
@@ -40,6 +40,8 @@ structure ErrW [Host] (c : Ctx) (e : ExecError) (eb bl own : List Region) (tb : 
     ∀ q, InRange ctrl 16 q → Safe c σ st.data.dmem q ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q
   mem : ∃ (hm : MemHdrs) (y : ProverAsm.Model.Execute.Mem GPow) (hk : VecHdr) (n : Nat), MemFullAt st.data.dmem c.ma hm y ∧
     VecHdrAt st.data.dmem c.la hk n ∧ bl = hm.blocks y ++ hk.block lanesBytes
+  /-- With `LanesPin.on`: the steps' `Vec` has an aligned pointer, not null. -/
+  lanes : LanesPin.on → LanesForm st.data.dmem c.la
 
 end
 
@@ -50,7 +52,7 @@ variable [Host] {c : Ctx} {e : ExecError} {eb bl own : List Region} {tb : Option
 
 /-- **From a walk's return without an error** (the template `A`): the objects at the state `w` where it stopped or the program ended, with the
 function's own blocks; the result's words. -/
-theorem after_held {x w : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit} {stop : ProverAsm.Model.Execute.Stop} {b : Bool}
+theorem after_held [LanesPin] {x w : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit} {stop : ProverAsm.Model.Execute.Stop} {b : Bool}
     {lim : List (Nat × Nat × Nat)} {iA rA : Nat} {regsA : List (Reg64 × Sym)} {wordsA : List Write} (hAe : A = sc iA regsA wordsA (ret := rA))
     (hA : At2 c.k c.m0 frameSize (Out c) NoH A (AfterWalk c (itOf c) x es stop σ bl own tb lim d) g st c.rel)
     (hd : Disjoint (bl ++ own)) (hw : ProverAsm.Model.Execute.walk c.plan stop x.2.2 x.1 x.2.1 = .ok (b, w)) :
@@ -68,7 +70,7 @@ theorem after_held {x w : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit}
 
 /-- **From a walk's return with an error** (the template `A`) by a leaf that writes nothing, to the copy's template `E`: the registers `rr` hold
 ghosts, the words `W` are `A`'s. -/
-theorem err_enter (hL : Layout c) {x : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit} {stop : ProverAsm.Model.Execute.Stop}
+theorem err_enter [LanesPin] (hL : Layout c) {x : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit} {stop : ProverAsm.Model.Execute.Stop}
     {lim : List (Nat × Nat × Nat)} {iA rA iE a b : Nat} {regsA rr : List (Reg64 × Sym)} {wordsA W : List Write}
     (hAe : A = sc iA regsA wordsA (ret := rA)) (hEe : E = sc iE (exERegs ++ rr) W)
     (hA : At2 c.k c.m0 frameSize (Out c) NoH A (AfterWalk c (itOf c) x es stop σ bl own tb lim d) g st c.rel)
@@ -88,9 +90,10 @@ theorem err_enter (hL : Layout c) {x : WalkState GPow} {es : List ProverAsm.Mode
   obtain ⟨hd1, hb1⟩ := quiet_leaf hA h0 hbA hm hmem hsp hpc
   have hres := hWk.res
   have hgrp := hWk.group e hw
+  have hln := hWk.lanes
   rw [hw] at hres
   obtain ⟨bl', eb', rfl, he, hi, ht, hGo, hm', z, hk, n, hM, hV, hbl⟩ := hres
-  rw [← hd1] at hs hP hwa hwb he hi ht hGo hM hV hgrp
+  rw [← hd1] at hs hP hwa hwb he hi ht hGo hM hV hgrp hln
   have hregE : E.regions g = baseRegions c := sc_reg0 hg (ret := 0) hEe
   have hregA : A.regions g = baseRegions c := sc_reg0 hg hAe
   have hE0 : (E.envAt c.k g st1.data).base 0 = c.R - 8#64 :=
@@ -103,7 +106,7 @@ theorem err_enter (hL : Layout c) {x : WalkState GPow} {es : List ProverAsm.Mode
     show (((E.regions g)[r]?).map (·.1)).getD 0 = (((A.regions g)[r]?).map (·.1)).getD 0
     rw [hregE, hregA]
   have no : ∀ {α : Type} {P : α → Prop}, ∀ q ∈ ([] : List α), P q := fun _ h ↦ absurd h List.not_mem_nil
-  refine ⟨σ', eb', bl', tb', ?_, hg, hb1.df, hd1 ▸ hso, hWk.back.disj_own hd, hP, he, hi, ht, hGo, hgrp, hm', z, hk, n, hM, hV, hbl⟩
+  refine ⟨σ', eb', bl', tb', ?_, hg, hb1.df, hd1 ▸ hso, hWk.back.disj_own hd, hP, he, hi, ht, hGo, hgrp, ⟨hm', z, hk, n, hM, hV, hbl⟩, fun h ↦ (hln h).form he⟩
   refine at2_of_base hb1 hL hg hs (C := E) (regs := exERegs ++ rr) (words := W) (rs := []) (al := []) (ro := []) (born := []) (vregs := [])
     (ret := 0) (labs := []) (bnds := []) (dty := []) hEe no (fun p hp ↦ ?_) (fun w hq j hj ↦ ?_) no no no no (fun r b n hr h ↦ by
       rw [hregE, List.getElem?_eq_none (by rw [baseRegions_length]; exact hr)] at h
@@ -124,7 +127,7 @@ theorem err_enter (hL : Layout c) {x : WalkState GPow} {es : List ProverAsm.Mode
     exact hk
 
 /-- **Over the copy's leaf**: the error in the result. -/
-theorem ErrW.copied (hL : Layout c) (h : ErrW c e eb bl own tb σ E g st) {iE iB : Nat} {regsE regsB : List (Reg64 × Sym)} {W WB : List Write}
+theorem ErrW.copied [LanesPin] (hL : Layout c) (h : ErrW c e eb bl own tb σ E g st) {iE iB : Nat} {regsE regsB : List (Reg64 × Sym)} {W WB : List Write}
     (hEe : E = sc iE regsE W) (hBe : B = sc iB regsB WB) (hm2 : Match (E.envAt c.k g st.data) S st1.data)
     (hcp : ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.copiesAt' S.mem 1 0 104 1032 = true)
     (hwr : writesWithin S [(1, 0, 104)] = true) (hok : edgeOk2 [] E B 13 S [(1, 0, 104)] = true)
@@ -157,8 +160,8 @@ theorem ErrW.copied (hL : Layout c) (h : ErrW c e eb bl own tb σ E g st) {iE iB
   have hd' : Disjoint (bl ++ eb) := (LoopEntry.disjoint_append_iff.mp h.disj).2.1
   obtain ⟨hm, z, hk, n, hM, hV, hbl⟩ := h.mem
   refine ⟨hB, hg, hm2.df.trans h.df, hso2, h.disj, hP2,
-    ⟨errAt_move h.err hcopy, errIs_move h.is hcopy, runTaken_of_agree h.run hra, hm, z, hk, n, ?_,
-      ProverX64V3Clmul.Hints.VecHdrAt.of_agree hV hla, hbl, fun h0 ↦ ?_⟩⟩
+    ⟨errAt_move h.err hcopy, errIs_move h.is hcopy, runTaken_of_agree h.run hra, ⟨hm, z, hk, n, ?_,
+      ProverX64V3Clmul.Hints.VecHdrAt.of_agree hV hla, hbl, fun h0 ↦ ?_⟩, fun hL ↦ (h.lanes hL).of_agree hla⟩⟩
   · exact memFull_off (lv := bl ++ eb) hL (sofar_sub hso1 fun b hb ↦ List.mem_append_right _ hb) hout h.off hM
       (fun r hr ↦ List.mem_append_left _ (hbl ▸ List.mem_append_left _ hr))
       (LoopEntry.disjoint_append_iff.mp (hbl ▸ (LoopEntry.disjoint_append_iff.mp hd').1)).1
@@ -184,14 +187,14 @@ theorem walk_error {x : WalkState GPow} {stop : ProverAsm.Model.Segments.Stop}
   rwa [hw] at this
 
 /-- **An error of the walk to iteration 2** (373) to the epilogue. -/
-theorem two_err (G : Lib c) {s y t : WalkState GPow} {mk : Nat} {ent : BitVec 64 × Nat} {sm : Stream}
+theorem two_err [LanesPin] (G : Lib c) {s y t : WalkState GPow} {mk : Nat} {ent : BitVec 64 × Nat} {sm : Stream}
     {es' es : List ProverAsm.Model.Trace.Emit} {fb : List Region} {lim : List (Nat × Nat × Nat)}
     (hO : One c s y t mk ent sm es' g) (hF : Pred.FlagG fb g) (hsm : grew y t ≤ 65536)
     (hd : Disjoint (bl ++ (fb ++ [(g 65, 8 * t.2.1.streams.size)])))
     (hA : At2 c.k c.m0 frameSize (Out c) NoH w3 (AfterWalk c (itOf c) t es (.at y.2.1.pc mk 2) σ bl
       (fb ++ [(g 65, 8 * t.2.1.streams.size)]) tb lim d) g st c.rel)
     (hw : ProverAsm.Model.Execute.walk c.plan (.at y.2.1.pc mk 2) t.2.2 t.1 t.2.1 = .error e) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtRet c st' ∧ PassEnds c s) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtRetPin c st' ∧ PassEnds c s) st := by
   have hwk : Walk (execInterp c.plan) (.at y.2.1.pc mk 2) t (.error e) := walk_error hw
   have hI := hO.it1
   have hprep : prep (execDriver c.plan) c.threads y (.exit (.err e)) :=

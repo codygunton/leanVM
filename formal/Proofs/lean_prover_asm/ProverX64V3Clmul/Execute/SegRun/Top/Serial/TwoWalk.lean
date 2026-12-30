@@ -33,7 +33,7 @@ def resM3 : List (Nat × Nat × Nat) :=
 
 /-- **At the return of the walk to iteration 2** (373): iteration 1's facts at `t`, the blocks of `frame1` and of the cursors kept, the walk from
 `t` done (`AfterWalk`). -/
-def Two373 [Host] (c : Ctx) (s : WalkState GPow) (es' : List ProverAsm.Model.Trace.Emit) (st : MachineState) : Prop :=
+def Two373 [Host] [LanesPin] (c : Ctx) (s : WalkState GPow) (es' : List ProverAsm.Model.Trace.Emit) (st : MachineState) : Prop :=
   ∃ (y t : WalkState GPow) (mk : Nat) (e : BitVec 64 × Nat) (sm : Stream) (g : Nat → BitVec 64) (bl : List Region)
     (tb : Option GPowHdr) (σ : RtState) (fb : List Region) (d : DataMem), One c s y t mk e sm es' g ∧ g 65 ≠ 0#64 ∧ t.1.Clean ∧
       F1Own c y t g fb st.data.dmem ∧ Disjoint (bl ++ (fb ++ [(g 65, 8 * t.2.1.streams.size)])) ∧
@@ -73,9 +73,9 @@ theorem Back.own_same (hB : Back c σ σ' bl own own nb tb tb' d d') (hL : Layou
       (hB.before.apart.2.2 r (hB.before.live_of_lv (List.mem_append_left own hr))).2.1 hnw hr' hin
 
 /-- **From 360 to the call of `walk::<Mem>` to iteration 2**, and from there to its return (373), or a stop of the walk. -/
-theorem two_cut (G : Lib c) (h : One360 c s es' st) {Stp : MachineState → Prop} (hwalk : ∀ y t mk,
+theorem two_cut [LanesPin] (G : Lib c) (h : One360 c s es' st) {Stp : MachineState → Prop} (hwalk : ∀ y t mk,
       Walk (execInterp c.plan) .first s (.ok (true, y)) → interpMark c.plan y.2.1.pc = some mk →
-      Walk (execInterp c.plan) (.at y.2.1.pc mk 1) y (.ok (true, t)) → WalkFrom c t (.at y.2.1.pc mk 2) Stp) :
+      Walk (execInterp c.plan) (.at y.2.1.pc mk 1) y (.ok (true, t)) → WalkFromPin c t (.at y.2.1.pc mk 2) Stp) :
     Eventually (step1 Host.exe) (fun w ↦ ∃ y t mk, Walk (execInterp c.plan) .first s (.ok (true, y)) ∧ interpMark c.plan y.2.1.pc = some mk ∧
       Walk (execInterp c.plan) (.at y.2.1.pc mk 1) y (.ok (true, t)) ∧ AtWalk c 373 t (.at y.2.1.pc mk 2) w ∧
         Eventually (step1 Host.exe) (fun st' ↦ Two373 c s es' st' ∨ Stp st') w) st := by
@@ -116,9 +116,9 @@ theorem two_cut (G : Lib c) (h : One360 c s es' st) {Stp : MachineState → Prop
         (hl.out q (hso.live_safe (hso.live_of_lv (List.mem_append_right _ hb)) hin).2)
 
 /-- **The walk to iteration 2** (360 to 373). -/
-theorem two_walk (G : Lib c) (h : One360 c s es' st) {Stp : MachineState → Prop} (hwalk : ∀ y t mk,
+theorem two_walk [LanesPin] (G : Lib c) (h : One360 c s es' st) {Stp : MachineState → Prop} (hwalk : ∀ y t mk,
       Walk (execInterp c.plan) .first s (.ok (true, y)) → interpMark c.plan y.2.1.pc = some mk →
-      Walk (execInterp c.plan) (.at y.2.1.pc mk 1) y (.ok (true, t)) → WalkFrom c t (.at y.2.1.pc mk 2) Stp) :
+      Walk (execInterp c.plan) (.at y.2.1.pc mk 1) y (.ok (true, t)) → WalkFromPin c t (.at y.2.1.pc mk 2) Stp) :
     Eventually (step1 Host.exe) (fun st' ↦ Two373 c s es' st' ∨ Stp st') st :=
   (two_cut G h hwalk).bind fun _ ⟨_, _, _, _, _, _, _, h⟩ ↦ h
 

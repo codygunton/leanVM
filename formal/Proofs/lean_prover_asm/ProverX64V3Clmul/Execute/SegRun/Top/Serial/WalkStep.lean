@@ -41,7 +41,7 @@ open ProverAsm.Commit.X64 (InRange.exists not_inRange_of_apart')
 
 /-- **At a call's return, `walk::<Mem>` run from `x` to `stop`**: the leaf before the call wrote the
 frame's ranges `lim` from memory `d`, the call went from `m1` to `m` (`Walked`). -/
-def AfterWalk [Host] (c : Ctx) (it : BitVec 64) (x : WalkState GPow)
+def AfterWalk [Host] [LanesPin] (c : Ctx) (it : BitVec 64) (x : WalkState GPow)
     (es : List ProverAsm.Model.Trace.Emit) (stop : ProverAsm.Model.Execute.Stop) (σ : RtState)
     (bl own : List Region) (tb : Option GPowHdr) (lim : List (Nat × Nat × Nat)) (d : DataMem)
     (g : Nat → BitVec 64) (m : MachineData) : Prop :=
@@ -63,6 +63,13 @@ def WalkFrom [Host] (c : Ctx) (x : WalkState GPow) (stop : ProverAsm.Model.Execu
   ∀ σ es bl tb m, WalkMemPre c.K c.rt c.S σ c.plan c.prog x es stop bl tb m →
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       WalkMemPost c.K c.rt c.S σ c.plan c.prog x es stop bl m st.data) ∨ Stp st)
+      ⟨m, Kraken.label! ProverX64V3Clmul.Execute.ExecuteMem.entryLabel⟩
+
+/-- **`WalkFrom`, with `LanesPin.on` and after an error with the steps' `Vec` whole** (`LanesOnErr`). -/
+def WalkFromPin [Host] [LanesPin] (c : Ctx) (x : WalkState GPow) (stop : ProverAsm.Model.Execute.Stop) (Stp : MachineState → Prop) : Prop :=
+  ∀ σ es bl tb m, WalkMemPre c.K c.rt c.S σ c.plan c.prog x es stop bl tb m →
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      WalkMemPost c.K c.rt c.S σ c.plan c.prog x es stop bl m st.data ∧ (LanesPin.on → LanesOnErr st.data.dmem (reg m .rdi) (reg m .r8))) ∨ Stp st)
       ⟨m, Kraken.label! ProverX64V3Clmul.Execute.ExecuteMem.entryLabel⟩
 
 /-- **At the entry of `walk::<Mem>`, called from `x` to `stop`**, with its precondition. `i`: the directive after the call. -/
@@ -156,7 +163,7 @@ theorem inLim_win {E : Env} {k : Nat} {b : BitVec 64} {sz o n : Nat} {a : BitVec
 
 /-- **What `walk::<Mem>` writes past the template's writable windows is outer memory**: the objects'
 blocks and `TABLE`'s memory. -/
-theorem walk_out (hL : Layout c)
+theorem walk_out [LanesPin] (hL : Layout c)
     (h : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads x es bl tb (c.virt m1.dmem))
     (hW : Walked c x es stop σ σ' bl own nb tb tb' m1 m) {a : BitVec 64}
     (ha : InRegions bl a ∨ TableMem tb' a) : Out c a := by
@@ -220,7 +227,7 @@ theorem at_walk (hpre0 : EntryPre c) (hL : Layout c) {A : Cut2} {i' : Nat} {g : 
 at the template `A`, whose regions are the base's and windows static at the call (`hwin`), with the
 call's registers (`hregs`) and the stop in the frame (`hstop`), to the template `B`, which has no
 window, with `AfterWalk`, or the run stops. -/
-theorem walk_call (hpre0 : EntryPre c) (hL : Layout c) {Stp : MachineState → Prop} (hwalk : WalkFrom c x stop Stp)
+theorem walk_call [LanesPin] (hpre0 : EntryPre c) (hL : Layout c) {Stp : MachineState → Prop} (hwalk : WalkFromPin c x stop Stp)
     (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0) {A B : Cut2} {i' ret' : Nat}
     {regs' : List (Reg64 × Sym)} {words' : List Write}
     (hBe : B = sc i' regs' words' (ret := ret')) {it : BitVec 64} {g : Nat → BitVec 64}
@@ -257,13 +264,14 @@ theorem walk_call (hpre0 : EntryPre c) (hL : Layout c) {Stp : MachineState → P
   obtain ⟨hc, h1⟩ := leaf_call hpre0 hL hA hAr h hso hdf hm hregs hw hlim0
   have hpre := walkPre_of hc h1 hstop h1.cnts
   have hi : B.i = i' := by rw [hBe]; rfl
-  refine At2.callS (Stp := Stp) (B := B) (H' := NoH) hA hm hpc
+  refine At2.callS (Stp := Stp) (B := B) (H' := NoH)
+    (Qc := fun m m' ↦ WalkMemPost c.K c.rt c.S σ c.plan c.prog x es stop bl m m' ∧ (LanesPin.on → LanesOnErr m'.dmem (reg m .rdi) (reg m .r8))) hA hm hpc
     (hwalk σ es bl tb) hpre hi (σ := σs) (res := res) (resM := resM)
     (p := 13) (lim := lim) (cp := [])
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data (c.S + walkFrame) a ∨
       (InRegions bl a ∨ ∃ tb', TableMem tb' a ∧ Out c a ∧ ¬ St c σ bl tb st1.data.dmem a) ∨
       (st1.data.dmem.get? a).isNone) hok fun st2 hpost ↦ ?_
-  obtain ⟨σ', nb, tb', hW⟩ := walk_back hpre0 hL hc htb0 h1 hso1 hown hpost
+  obtain ⟨σ', nb, tb', hW⟩ := walk_back hpre0 hL hc htb0 h1 hso1 hown hpost.1 hpost.2
   set g' := gC σs res resM E st2.data with hg'd
   have hgl : ∀ j < 45, g' j = g j := fun j hj ↦ by
     rw [hg'd, gC_gok σs res resM E st2.data j (Bool.eq_false_iff.mpr fun hc' ↦ by

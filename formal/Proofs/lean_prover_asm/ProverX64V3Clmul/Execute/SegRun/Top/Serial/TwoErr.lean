@@ -36,7 +36,7 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred (Same)
 
 /-- **The error `e` in the result**, its strings' blocks `eb`; the run's parts taken; the `Mem` and the steps' `Vec` whole, in the blocks
 `bl`; an empty links' table's control group off the runtime's bytes, the stack and the function's own blocks `own`. -/
-structure ErrM [Host] (c : Ctx) (e : ExecError) (eb bl own : List Region) (σ : RtState) (d : DataMem) : Prop where
+structure ErrM [Host] [LanesPin] (c : Ctx) (e : ExecError) (eb bl own : List Region) (σ : RtState) (d : DataMem) : Prop where
   err : ErrAt d c.res eb
   is : ErrIs d c.res e
   run : RunTaken d c.ra
@@ -44,9 +44,11 @@ structure ErrM [Host] (c : Ctx) (e : ExecError) (eb bl own : List Region) (σ : 
     VecHdrAt d c.la hk n ∧ bl = hm.blocks y ++ hk.block lanesBytes ∧ (hm.t.mask = 0 → NoWrap hm.ctrl 16 ∧
       BytesAt d hm.ctrl (List.replicate 16 0xFF) ∧ (∀ r ∈ (c.ma, memBytes) :: bl, Apart hm.ctrl 16 r.1 r.2) ∧
       ∀ q, InRange hm.ctrl 16 q → Safe c σ d q ∧ ¬ InRegions own q)
+  /-- With `LanesPin.on`: the steps' `Vec` has an aligned pointer, not null. -/
+  lanes : LanesPin.on → LanesForm d c.la
 
 /-- **At the template `A`** after an error, the own blocks `own` not yet given back. -/
-structure ErrS [Host] (c : Ctx) (e : ExecError) (eb bl own : List Region) (tb : Option GPowHdr) (σ : RtState) (A : Cut2)
+structure ErrS [Host] [LanesPin] (c : Ctx) (e : ExecError) (eb bl own : List Region) (tb : Option GPowHdr) (σ : RtState) (A : Cut2)
     (g : Nat → BitVec 64) (st : MachineState) : Prop where
   at2 : At2 c.k c.m0 frameSize (Out c) NoH A (fun _ _ ↦ True) g st c.rel
   baseG : BaseG c (itOf c) g
@@ -73,7 +75,7 @@ theorem sofar_sub {lv' : List Region} (h : Sofar c σ lv tb d) (hlv : ∀ b ∈ 
       (List.mem_append.mp hr).elim (List.mem_append_left _) fun h' ↦ List.mem_append_right _ (hlv r h'), hin⟩) }
 
 /-- **The error's facts across a step** off every safe byte but the own block `b`'s. -/
-theorem ErrM.move (h : ErrM c e eb bl own σ d) (hL : Layout c) (hso : Sofar c σ lv tb d) (hb : b ∈ lv) (hd : Disjoint bl)
+theorem ErrM.move [LanesPin] (h : ErrM c e eb bl own σ d) (hL : Layout c) (hso : Sofar c σ lv tb d) (hb : b ∈ lv) (hd : Disjoint bl)
     (hbl : ∀ r ∈ bl, r ∈ lv ∧ Apart r.1 r.2 b.1 b.2) (hbo : b ∈ own) (hs : Same c σ σ' [b] d d') (ho : ∀ r ∈ own', r ∈ own) :
     ErrM c e eb bl own' σ' d' := by
   have hbσ := hso.live_of_lv hb
@@ -95,8 +97,8 @@ theorem ErrM.move (h : ErrM c e eb bl own σ d) (hL : Layout c) (hso : Sofar c �
   have hg : ∀ h0 : hm.t.mask = 0, ∀ q, InRange hm.ctrl 16 q → Safe c σ' d' q ∧ d'.get? q = d.get? q := fun h0 q hq ↦ by
     obtain ⟨h1, h2⟩ := (hG h0).2.2.2 q hq
     exact hs q h1 fun hq' ↦ h2 ⟨b, hbo, one hq'⟩
-  refine ⟨errAt_move h.err hcp, errIs_move h.is hcp, runTaken_of_agree h.run hra, hm, y, hk, n, ?_,
-    ProverX64V3Clmul.Hints.VecHdrAt.of_agree hV hla, rfl, fun h0 ↦ ?_⟩
+  refine ⟨errAt_move h.err hcp, errIs_move h.is hcp, runTaken_of_agree h.run hra, ⟨hm, y, hk, n, ?_,
+    ProverX64V3Clmul.Hints.VecHdrAt.of_agree hV hla, rfl, fun h0 ↦ ?_⟩, fun hL ↦ (h.lanes hL).of_agree hla⟩
   · refine MemFullAt.agree hM ⟨fun r hr ↦ ?_, List.pairwise_cons.mpr ⟨fun r hr ↦ ?_, (LoopEntry.disjoint_append_iff.mp hd).1.2⟩⟩
       (fun h0 ↦ ⟨(hG h0).1, (hG h0).2.1⟩) (fun h0 q hq ↦ (hG h0).2.2.1 q ?_) fun p hp ↦ ?_
     · rcases List.mem_cons.mp hr with rfl | hr
@@ -118,7 +120,7 @@ theorem ErrM.move (h : ErrM c e eb bl own σ d) (hL : Layout c) (hso : Sofar c �
       fun q hq ↦ ⟨(hg h0 q hq).1, fun ⟨x, hx, hin⟩ ↦ (a4 q hq).2 ⟨x, ho x hx, hin⟩⟩⟩
 
 /-- **`free` of an own block after an error**, between two templates without windows. -/
-theorem ErrS.free (G : Lib c) (h : ErrS c e eb bl (b :: own) tb σ A g st) (hAr : A.regions g = baseRegions c) {i' ret' : Nat}
+theorem ErrS.free [LanesPin] (G : Lib c) (h : ErrS c e eb bl (b :: own) tb σ A g st) (hAr : A.regions g = baseRegions c) {i' ret' : Nat}
     {regs' : List (Reg64 × Sym)} {words' : List Write} (hBe : B = sc i' regs' words' (ret := ret'))
     (hm : Match (A.envAt c.k g st.data) S st1.data) (hrsp : S.reg .rsp = some (.ptr 0 0)) {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin S lim = true) (hlim : FrLim lim)
@@ -227,18 +229,18 @@ theorem res_off (hL : Layout c) (hg : BaseG c (itOf c) g) {P : (Nat → BitVec 6
   exact ⟨hso', hP.write hL hso hso' hW (fun p hp ↦ hL.res_mem (hin p hp)) hsoL hk (hP.inTask.of_agree hfr), hk, hout⟩
 
 /-- **No own block left**: the leaf to the epilogue (4843). -/
-theorem ErrS.atRet (hL : Layout c) (h : ErrS c e eb bl [] tb σ A g st) {i ret : Nat} {regs : List (Reg64 × Sym)} {words : List Write}
+theorem ErrS.atRet [LanesPin] (hL : Layout c) (h : ErrS c e eb bl [] tb σ A g st) {i ret : Nat} {regs : List (Reg64 × Sym)} {words : List Write}
     (hAe : A = sc i regs words (ret := ret)) (hrun : c.Run' c.x0 (.error e)) (hm : Match (A.envAt c.k g st.data) S st1.data)
-    (hme : S.mem = []) (hsp : S.reg .rsp = some (.ptr 0 8)) (hpc : st1.pc = Host.addrOf (c.k + 4843)) : AtRet c st1 := by
+    (hme : S.mem = []) (hsp : S.reg .rsp = some (.ptr 0 8)) (hpc : st1.pc = Host.addrOf (c.k + 4843)) : AtRetPin c st1 := by
   have hb := base_of_at2 h.at2 hAe hL h.df h.sofar
   obtain ⟨hd, hb3⟩ := quiet_leaf h.at2 (sc_at h.at2 hAe).2 hb hm hme hsp hpc
   obtain ⟨hm, y, hk, n, hM, hV, hbl, -⟩ := h.err.mem
-  exact ⟨σ, bl, eb, tb, ⟨hb3, h.disj, .error e, hrun, hd ▸ h.err.err, hd ▸ h.err.is, hd ▸ h.err.run, hm, y, hk, n,
-    hd ▸ hM, hd ▸ hV, hbl⟩, hd ▸ h.pool⟩
+  exact ⟨⟨σ, bl, eb, tb, ⟨hb3, h.disj, .error e, hrun, hd ▸ h.err.err, hd ▸ h.err.is, hd ▸ h.err.run, hm, y, hk, n,
+    hd ▸ hM, hd ▸ hV, hbl⟩, hd ▸ h.pool⟩, fun hL _ ↦ hd ▸ h.err.lanes hL⟩
 
 /-- **The way out after an error**, from 4821: iteration 1's cursors given back, to the epilogue. -/
-theorem err_4821 (G : Lib c) {N : Nat} (hN : 0 < N) (h64 : (g 64).toNat = N) (hrun : c.Run' c.x0 (.error e))
-    (h : ErrS c e eb bl [(g 65, 8 * N)] tb σ ce1 g st) : Eventually (step1 Host.exe) (AtRet c) st := by
+theorem err_4821 [LanesPin] (G : Lib c) {N : Nat} (hN : 0 < N) (h64 : (g 64).toNat = N) (hrun : c.Run' c.x0 (.error e))
+    (h : ErrS c e eb bl [(g 65, 8 * N)] tb σ ce1 g st) : Eventually (step1 Host.exe) (AtRetPin c) st := by
   obtain ⟨-, hS, -, -, ⟨hw, hrsp, hrdi, hok, hcv⟩, hme, hsp2⟩ := t0_leaves
   have hA := At2.withRet h.at2 hS 4827
   have h' : ErrS c e eb bl [(g 65, 8 * N)] tb σ (ce1.withRet 4827) g st := { h with at2 := hA }
@@ -257,9 +259,9 @@ theorem err_4821 (G : Lib c) {N : Nat} (hN : 0 < N) (h64 : (g 64).toNat = N) (hr
   exact .done _ (h2.atRet G.layout (i := 4827) (regs := []) (words := []) (ret := 0) rfl hrun hm3 hme hsp2 hpc3)
 
 /-- **From the error's copy** (4816): `frame1` given back, then the cursors. -/
-theorem err_4816 (G : Lib c) {N : Nat} (hN : 0 < N) (h64 : (g 64).toNat = N) (hrun : c.Run' c.x0 (.error e)) {fb : List Region}
+theorem err_4816 [LanesPin] (G : Lib c) {N : Nat} (hN : 0 < N) (h64 : (g 64).toNat = N) (hrun : c.Run' c.x0 (.error e)) {fb : List Region}
     (hF : Pred.FlagG fb g) (h : ErrS c e eb bl (fb ++ [(g 65, 8 * N)]) tb σ ce0 g st) :
-    Eventually (step1 Host.exe) (AtRet c) st := by
+    Eventually (step1 Host.exe) (AtRetPin c) st := by
   obtain ⟨hS, -, ⟨hw0, hok0, hcv0⟩, ⟨hw, hrsp, hrdi, hok, hcv⟩, -⟩ := t0_leaves
   have hA := At2.withRet h.at2 hS 4821
   have hreg := sc_reg0 h.baseG (i := 4816) (regs := [(.r14, .var 64)]) (words := w3W) (ret := 4821) (A := ce0.withRet 4821) rfl

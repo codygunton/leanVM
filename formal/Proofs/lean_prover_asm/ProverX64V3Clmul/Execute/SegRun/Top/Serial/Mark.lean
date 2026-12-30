@@ -83,7 +83,7 @@ structure MkG (y : WalkState GPow) (mk : Nat) (e : BitVec 64 × Nat) (g : Nat �
 
 /-- **After the second walk** (directive 98): from the mark's state `y`, at `at[pc]`'s mark `mk`
 whose stream is `t`, to `Stop::At(pc, mk, 1)`. -/
-def SecondRet [Host] (c : Ctx) (it : BitVec 64) (y : WalkState GPow)
+def SecondRet [Host] [LanesPin] (c : Ctx) (it : BitVec 64) (y : WalkState GPow)
     (es : List ProverAsm.Model.Trace.Emit) (σ : RtState) (bl : List Region)
     (tb : Option GPowHdr) (st : MachineState) : Prop :=
   ∃ (mk : Nat) (e : BitVec 64 × Nat) (t : Stream) (g : Nat → BitVec 64) (d : DataMem),
@@ -468,8 +468,8 @@ theorem mark_at (hL : Layout c) (hM : Marked c it s y es' bl σ tb st) {mk atv :
 /-! ## The step -/
 
 /-- **From a mark to the call of `walk::<Mem>` to iteration 1**, and from there to its return (`w2`), or the run stops. -/
-theorem mark_cut (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) {Stp : MachineState → Prop}
-    (hwalk : ∀ mk, interpMark c.plan y.2.1.pc = some mk → WalkFrom c y (.at y.2.1.pc mk 1) Stp)
+theorem mark_cut [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) {Stp : MachineState → Prop}
+    (hwalk : ∀ mk, interpMark c.plan y.2.1.pc = some mk → WalkFromPin c y (.at y.2.1.pc mk 1) Stp)
     (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0) (hM : Marked c it s y es' bl σ tb st) :
     Eventually (step1 Host.exe) (fun w ↦ ∃ mk, interpMark c.plan y.2.1.pc = some mk ∧ AtWalk c 98 y (.at y.2.1.pc mk 1) w ∧ Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       SecondRet c it y (c.es0 ++ es' ++ walkEmits c.plan c.prog .first s.2.2 s.1 s.2.1) σ bl tb st') w) st := by
@@ -584,8 +584,8 @@ theorem mark_cut (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) {Stp
         len := by rw [gk 56 (by decide)]; exact g56 }, h⟩
 
 /-- **From a mark to the second walk's return** (`w2`), or the run stops. -/
-theorem mark_next (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) {Stp : MachineState → Prop}
-    (hwalk : ∀ mk, interpMark c.plan y.2.1.pc = some mk → WalkFrom c y (.at y.2.1.pc mk 1) Stp)
+theorem mark_next [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) {Stp : MachineState → Prop}
+    (hwalk : ∀ mk, interpMark c.plan y.2.1.pc = some mk → WalkFromPin c y (.at y.2.1.pc mk 1) Stp)
     (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0) (hM : Marked c it s y es' bl σ tb st) :
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ SecondRet c it y
       (c.es0 ++ es' ++ walkEmits c.plan c.prog .first s.2.2 s.1 s.2.1) σ bl tb st') st :=

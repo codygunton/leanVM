@@ -62,12 +62,12 @@ variable [Host] {c : Ctx} {it : BitVec 64} {σ : RtState} {bl : List Region} {tb
   {st : MachineState} {s y : WalkState GPow} {es' : List ProverAsm.Model.Trace.Emit}
 
 /-- **From the second walk's return** (directive 98) to the epilogue, or to iteration 1. -/
-theorem w2_next (hp : Placed code c.k) (hpre0 : Leave.EntryPre c) (hL : Layout c) (hcont : Cont c s) (hE : ContE c s es')
+theorem w2_next [LanesPin] (hp : Placed code c.k) (hpre0 : Leave.EntryPre c) (hL : Layout c) (hcont : Cont c s) (hE : ContE c s es')
     (hcl : s.1.Clean) (hwk1 : Walk (execInterp c.plan) .first s (.ok (true, y)))
     (hit : it = c.σ0.tls 0 + addrOf inTaskDtpoffLabel)
     (hR : SecondRet c it y
       (c.es0 ++ es' ++ walkEmits c.plan c.prog .first s.2.2 s.1 s.2.1) σ bl tb st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (AtRet c st' ∧ PassEnds c s) ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (AtRetPin c st' ∧ PassEnds c s) ∨
       Iter1 c it s es' st') st := by
   obtain ⟨mk, e, sm, g, d, hmk, hsm, -, hpr, hsz, hMk, hA⟩ := hR
   obtain ⟨hg, m1, σ', nb, tb', -, hW, hPm⟩ := hA.p

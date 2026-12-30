@@ -18,6 +18,7 @@ open ProverAsm.Model.Hints (GPow)
 open ProverX64V3Clmul.Hints (GPowHdr)
 open ProverX64V3Clmul.Execute.SegmentsRun (code)
 open ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred (PHeld cap_zero cap_pos block_nil block_one)
+open ProverX64V3Clmul.Execute.WalkMem (LanesPin)
 
 @[expose] public section
 
@@ -68,7 +69,7 @@ theorem PHeld.dropVec (G : Lib c) (h : PHeld c (itOf c) w es bl (v.block n ++ L)
       fun _ ⟨σ', h, _⟩ ↦ ⟨σ', h⟩
 
 /-- **A leaf that writes nothing** after an error, between two templates without windows. -/
-theorem ErrS.next (hL : Layout c) (h : ErrS c e eb bl L tb σ A g st) {st1 : MachineState} {S : SState} {iA rA iB rB : Nat}
+theorem ErrS.next [LanesPin] (hL : Layout c) (h : ErrS c e eb bl L tb σ A g st) {st1 : MachineState} {S : SState} {iA rA iB rB : Nat}
     {regsA regsB : List (Reg64 × Sym)} {wA wB : List Write} (hAe : A = sc iA regsA wA (ret := rA)) (hBe : B = sc iB regsB wB (ret := rB))
     (hm : Match (A.envAt c.k g st.data) S st1.data) (hok : edgeOk2 [] A B 13 S [] = true)
     (hcv : (A.dirty ++ []).all (covered [] [] A B) = true) (hpc : st1.pc = Host.addrOf (c.k + iB)) : ErrS c e eb bl L tb σ B g st1 := by
@@ -81,7 +82,7 @@ theorem ErrS.next (hL : Layout c) (h : ErrS c e eb bl L tb σ A g st) {st1 : Mac
   exact ⟨hB, h.baseG, hm.df.trans h.df, hl.sofar, h.disj, hdm ▸ h.pool, hdm ▸ h.err⟩
 
 /-- **An own `Vec`'s drop** after an error. -/
-theorem ErrS.dropVec (G : Lib c) (h : ErrS c e eb bl (v.block n ++ L) tb σ A g st)
+theorem ErrS.dropVec [LanesPin] (G : Lib c) (h : ErrS c e eb bl (v.block n ++ L) tb σ A g st)
     (hw : run code jt cuts A.i A.S = some (DropLeaves j S0 S1 B.i)) (hj : g j = v.cap) (hp : g jp = v.ptr) {iA rA iB : Nat}
     {regsA regsB : List (Reg64 × Sym)} {wA wB : List Write} (hAe : A = sc iA regsA wA (ret := rA)) (hBe : B = sc iB regsB wB)
     (hok : dropOk A B jp S0 S1 [] limR = true) :

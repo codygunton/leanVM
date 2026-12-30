@@ -57,12 +57,12 @@ variable [Host] {c : Ctx} {it : BitVec 64} {g : Nat → BitVec 64} {σ : RtState
   {es' : List ProverAsm.Model.Trace.Emit}
 
 /-- **From the first walk's return** (directive 56) to the epilogue, or to 66 at a mark. -/
-theorem w1_next (hp : Placed code c.k) (hL : Layout c) (hcont : Cont c s) (hE : ContE c s es')
+theorem w1_next [LanesPin] (hp : Placed code c.k) (hL : Layout c) (hcont : Cont c s) (hE : ContE c s es')
     (hcl : s.1.Clean) (hit : it = c.σ0.tls 0 + addrOf inTaskDtpoffLabel)
     {lim : List (Nat × Nat × Nat)} {d : DataMem}
     (hA : At2 c.k c.m0 frameSize (Out c) NoH w1
       (AfterWalk c it s (c.es0 ++ es') .first σ bl [] tb lim d) g st c.rel) :
-    Eventually (step1 Host.exe) (fun st' ↦ (AtRet c st' ∧ PassEnds c s) ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (AtRetPin c st' ∧ PassEnds c s) ∨
       ∃ y bl σ tb, Marked c it s y es' bl σ tb st') st := by
   obtain ⟨hg, m1, σ', nb, tb', -, hW, hPm⟩ := hA.p
   have hso : Sofar c σ' nb tb' st.data.dmem := hW.back.after

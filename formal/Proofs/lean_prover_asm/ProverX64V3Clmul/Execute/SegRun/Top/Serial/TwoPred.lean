@@ -19,7 +19,7 @@ open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (Walk Prediction Arg execInterp execDriver prep)
 open ProverX64V3Clmul.Runtime (AllocAbort)
-open ProverX64V3Clmul.Execute.WalkMem (walkFrame)
+open ProverX64V3Clmul.Execute.WalkMem (walkFrame LanesPin)
 open ProverX64V3Clmul.Hints (inRange_off)
 open ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred (PCore PHeld base_13 base_14 limA_fr limA_64 ev_hi32 ev_lo32)
 
@@ -312,10 +312,10 @@ theorem steps_start (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) (h 
   exact dm2_step G hres h5 rfl h136 hle kF kX kE
 
 /-- **From the return of the walk to iteration 2** (373): `predict`'s loop (704), with the model's walks to iterations 1 and 2; or the epilogue, or the loop's head, or a failed allocation. -/
-theorem two_any_walked (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) {s : WalkState GPow} {es' : List ProverAsm.Model.Trace.Emit} (hsh : Short c s) (h : Two373 c s es' st) :
+theorem two_any_walked [LanesPin] (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) {s : WalkState GPow} {es' : List ProverAsm.Model.Trace.Emit} (hsh : Short c s) (h : Two373 c s es' st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ X σ g, X.s = s ∧ Walk (execInterp c.plan) (.at X.y.2.1.pc X.ms 1) X.y (.ok (true, X.t)) ∧
       Walk (execInterp c.plan) (.at X.y.2.1.pc X.ms 2) X.t (.ok (true, X.u)) ∧ PredAt704 c X 0 [] σ g st') ∨
-      (AtRet c st' ∧ PassEnds c s) ∨ (AtHead c s st' ∧ NoReady c s) ∨ AllocAbort st') st := by
+      (AtRetPin c st' ∧ PassEnds c s) ∨ (AtHead c s st' ∧ NoReady c s) ∨ AllocAbort st') st := by
   refine (two_back G h).bind fun st1 h1 ↦ ?_
   rcases h1 with ⟨y, t, u, mk, e, sm, g1, bl, tb, σ1, fb, hT, hF, hcu, hH⟩ | h1 | h1
   · let p : Ps := ⟨s, y, t, u, mk, e, sm, es', bl, tb, fb⟩
@@ -330,14 +330,14 @@ theorem two_any_walked (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) 
   · exact .done _ (.inr (.inr (.inr h1)))
 
 /-- **From the return of the walk to iteration 2** (373): `predict`'s loop (704), the epilogue, or the loop's head, or a failed allocation. -/
-theorem two_any (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) {s : WalkState GPow}
+theorem two_any [LanesPin] (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) {s : WalkState GPow}
     {es' : List ProverAsm.Model.Trace.Emit} (hsh : Short c s) (h : Two373 c s es' st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ X σ g, X.s = s ∧ PredAt704 c X 0 [] σ g st') ∨ (AtRet c st' ∧ PassEnds c s) ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ X σ g, X.s = s ∧ PredAt704 c X 0 [] σ g st') ∨ (AtRetPin c st' ∧ PassEnds c s) ∨
       (AtHead c s st' ∧ NoReady c s) ∨ AllocAbort st') st :=
   (two_any_walked G hres hsh h).mono fun _ h ↦ h.imp_left fun ⟨X, σ, g, e, _, _, h⟩ ↦ ⟨X, σ, g, e, h⟩
 
 /-- **From the return of the walk to iteration 2 to `predict`'s loop** (373 to 704), in a pass that dispatches. -/
-theorem two_pred (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) {s y0 v : WalkState GPow} {q : Prediction Arg} {n : Nat}
+theorem two_pred [LanesPin] (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) {s y0 v : WalkState GPow} {q : Prediction Arg} {n : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} (hwf : Walk (execInterp c.plan) .first s (.ok (true, y0)))
     (hready : prep (execDriver (T := GPow) c.plan) c.threads y0 (.ready q n v)) (h : Two373 c s es' st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ X σ g, X.s = s ∧ X.y = y0 ∧ PredAt704 c X 0 [] σ g st') ∨ AllocAbort st') st := by

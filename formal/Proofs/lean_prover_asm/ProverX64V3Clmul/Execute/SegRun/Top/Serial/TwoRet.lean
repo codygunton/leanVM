@@ -101,7 +101,7 @@ theorem sc_reg0 (hg : BaseG c (itOf c) g) {i ret : Nat} {regs : List (Reg64 × S
   exact (hg.regions i regs words [] [] [] [] [] ret [] [] []).trans (List.append_nil _)
 
 /-- **From the return of the walk to iteration 2** (373), stopped at `u`, to its cursors in a block (549). -/
-theorem two_ret (G : Lib c) {y0 t u : WalkState GPow} {mk : Nat} {e : BitVec 64 × Nat} {sm : Stream} {fb : List Region}
+theorem two_ret [LanesPin] (G : Lib c) {y0 t u : WalkState GPow} {mk : Nat} {e : BitVec 64 × Nat} {sm : Stream} {fb : List Region}
     (hO : One c s y0 t mk e sm es' g) (hcl : t.1.Clean) (hF : F1Own c y0 t g fb st.data.dmem)
     (hd : Disjoint (bl ++ (fb ++ [(g 65, 8 * t.2.1.streams.size)])))
     (hA : At2 c.k c.m0 frameSize (Out c) NoH w3 (AfterWalk c (itOf c) t (c.es0 ++ it1Es c s y0 mk es') (.at y0.2.1.pc mk 2) σ bl

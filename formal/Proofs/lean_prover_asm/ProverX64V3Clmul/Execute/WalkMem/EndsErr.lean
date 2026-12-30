@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.WalkMem.EndsErrWalks
 public import ProverX64V3Clmul.Execute.WalkMem.EndsExit
+public import ProverX64V3Clmul.Execute.WalkMem.LanesForm
 import Mathlib.Tactic.IntervalCases
 
 /-!
@@ -16,7 +17,7 @@ which `WalkMemRet`'s error branch hands back to the caller.
 - `walk_meets`: a walk whose leaves have shapes (`meets`), run from a machine state;
 - `group_run`: group `g` of the frees, from `Dropping` with `preFree s g` given back to
   `preFree s (g + 1)`, by induction on the chunks left (`loop_run`);
-- `err_piece`: `Pieces.err`, given `free`'s contract.
+- `err_piece_lanes`: the exit with the steps' `Vec` (`LanesOnErr`); `err_piece`: `Pieces.err`, given `free`'s contract.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem
@@ -503,12 +504,12 @@ end
 public section
 variable [Host] {k : Nat} {c : Ctx} {a : Start} {L : Nat}
 
-/-- **`Pieces.err`**: from `ErrSt`, the run's taken parts freed, the return in `WalkMemRet`'s error
-branch, given `free`'s contract. -/
-theorem err_piece {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed ExecuteMem.code k)
+/-- **The error exit, with the steps' `Vec`**: from `ErrSt`, the run's taken parts freed, the return in `WalkMemRet`'s error
+branch, the steps' `Vec` as the loop left it (`LanesOnErr`), given `free`'s contract. -/
+theorem err_piece_lanes {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed ExecuteMem.code k)
     (hfree : FreeSpec rt S) :
     ∀ (c : Ctx) a L st, c.K = K → c.rt = rt → c.S = S → ErrSt k c a L st →
-      Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ WStop c a st) st := by
+      Eventually (step1 Host.exe) (fun st ↦ (Ret c a st ∧ LanesOnErr st.data.dmem c.res c.la) ∨ WStop c a st) st := by
   intro c a L st _ hrt hS h
   subst hrt hS
   obtain ⟨hpc, s, eb, hon, acc, herr, ⟨e, hwe, herrIs⟩, heb⟩ := h
@@ -592,10 +593,11 @@ theorem err_piece {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed Execut
     unfold LS.blocks
     exact List.Sublist.append_right ((List.sublist_append_left _ _).trans
       ((List.sublist_append_left _ _).trans (List.sublist_append_left _ _))) _
-  refine .done _ (.inl ⟨?_, ?_, σ4, _, eb, tableNew a.tb0 s.tb, s.tb, hRt,
+  have hla : ∀ p, InRange c.la 24 p → st5.data.dmem.get? p = st.data.dmem.get? p := fun p hp ↦ hfx (r := (c.la, 24)) (by simp [Ctx.fixedRegs]) p hp
+  refine .done _ (.inl ⟨⟨?_, ?_, σ4, _, eb, tableNew a.tb0 s.tb, s.tb, hRt,
     hm5.df.trans D4.df, hown, hswap,
     ends_apart hon hRt.2.2.1 hswap hsub heb (Ends.ErrAt.nodup herr) acc.errNew, hhand,
-    table_post hon acc D4 hdA hd5, ?_⟩)
+    table_post hon acc D4 hdA hd5, ?_⟩, fun _ ↦ ⟨s.hk, s.ks.size, ProverX64V3Clmul.Hints.VecHdrAt.of_agree hon.held.lanes hla, hon.held.vecsForm.2⟩⟩)
   · rw [his.2.1] at hst5
     rw [hst5]
     show Int64.ofBitVec ((Sym.load 0 (2680 + 8) 8).eval (c.denv st4.data [] (Host.addrOf (k + 0)).toBitVec)) = _
@@ -616,11 +618,19 @@ theorem err_piece {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed Execut
       ErrIs.of_agree herrIs fun p hp ↦ hfx (r := (c.res, walkResBytes)) (by simp [Ctx.fixedRegs]) p hp,
       runTaken_of_agree hon.held.places fun p hp ↦ hfx (r := (c.ra, runBytes)) (by simp [Ctx.fixedRegs]) p hp,
       memFull_linksKept hfull acc.links, s.hm, s.mem, s.hk, s.ks.size, hfull,
-      ProverX64V3Clmul.Hints.VecHdrAt.of_agree hon.held.lanes fun p hp ↦
-        hfx (r := (c.la, 24)) (by simp [Ctx.fixedRegs]) p hp, rfl⟩
+      ProverX64V3Clmul.Hints.VecHdrAt.of_agree hon.held.lanes hla, rfl⟩
+
+/-- **`Pieces.err`**: from `ErrSt`, the run's taken parts freed, the return in `WalkMemRet`'s error
+branch, given `free`'s contract. -/
+theorem err_piece {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed ExecuteMem.code k)
+    (hfree : FreeSpec rt S) :
+    ∀ (c : Ctx) a L st, c.K = K → c.rt = rt → c.S = S → ErrSt k c a L st →
+      Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ WStop c a st) st :=
+  fun c a L st h1 h2 h3 h ↦ (err_piece_lanes hpl hfree c a L st h1 h2 h3 h).mono fun _ h ↦ h.imp_left And.left
 
 end
 
+#guard_axioms err_piece_lanes
 #guard_axioms err_piece
 
 end ProverX64V3Clmul.Execute.WalkMem

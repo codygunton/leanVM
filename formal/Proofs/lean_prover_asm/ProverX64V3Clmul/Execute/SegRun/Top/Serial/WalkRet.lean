@@ -6,6 +6,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.PoolAt
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.PreBack
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.WalkCall
 public import ProverX64V3Clmul.Execute.SegRun.Top.AllocCall
+public import ProverX64V3Clmul.Execute.WalkMem.LanesForm
 
 /-!
 # `segments::run` (x86-64): the return of `walk::<Mem>`
@@ -41,7 +42,7 @@ def GroupOff [Kraken.Labels] (c : Ctx) (nb : List Region) (d : DataMem) : Prop :
 swapped (`Back`), and by the model's walk to `stop`: `Ok(b)` in the result's slot with
 `segments::run`'s precondition at the state it ends in, or an error there, the run's parts taken, the
 `Mem` and the steps' `Vec` still owning their blocks. -/
-structure Walked [Host] (c : Ctx) (x : WalkState GPow) (es : List ProverAsm.Model.Trace.Emit)
+structure Walked [Host] [LanesPin] (c : Ctx) (x : WalkState GPow) (es : List ProverAsm.Model.Trace.Emit)
     (stop : ProverAsm.Model.Execute.Stop) (σ σ' : RtState) (bl own nb : List Region)
     (tb tb' : Option GPowHdr) (m m' : MachineData) : Prop where
   back : Back c σ σ' bl own own nb tb tb' m.dmem m'.dmem
@@ -62,6 +63,8 @@ structure Walked [Host] (c : Ctx) (x : WalkState GPow) (es : List ProverAsm.Mode
         ∃ (hm : MemHdrs) (y : ProverAsm.Model.Execute.Mem GPow) (hk : VecHdr) (n : Nat),
           MemFullAt m'.dmem c.ma hm y ∧ VecHdrAt m'.dmem c.la hk n ∧
           bl' = hm.blocks y ++ hk.block lanesBytes
+  /-- With `LanesPin.on`: after an error the steps' `Vec` has an aligned pointer, not null. -/
+  lanes : LanesPin.on → LanesOnErr m'.dmem (Ctx.R c + 1024#64) c.la
   /-- After an error, an empty links' table's control group is static memory, in no live block. -/
   group : ∀ e, ProverAsm.Model.Execute.walk c.plan stop x.2.2 x.1 x.2.1 = .error e → ∀ ctrl : BitVec 64,
     WordAt m'.dmem (c.ma + 696#64) 8 ctrl.toNat → WordAt m'.dmem (c.ma + 704#64) 8 0 → ∀ q, InRange ctrl 16 q →
@@ -96,10 +99,10 @@ theorem Back.groupOff {σ' : RtState} {own' nb : List Region} {tb' : Option GPow
       fun q q1 q2 ↦ hB.not_new (hs q1) (List.mem_append_left _ hr) q2
 
 /-- **The return of `walk::<Mem>`**, from its postcondition. -/
-theorem walk_back (hpre : EntryPre c) (hL : Layout c) (hc : CallAt c m) (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0)
+theorem walk_back [LanesPin] (hpre : EntryPre c) (hL : Layout c) (hc : CallAt c m) (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0)
     (h : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads x es bl tb (c.virt m.dmem))
     (hso : Sofar c σ (bl ++ own) tb m.dmem) (hown : ∀ b ∈ own, b ∉ bl)
-    (hpost : WalkMemPost c.K c.rt c.S σ c.plan c.prog x es stop bl m m') :
+    (hpost : WalkMemPost c.K c.rt c.S σ c.plan c.prog x es stop bl m m') (hlan : LanesPin.on → LanesOnErr m'.dmem (reg m .rdi) (reg m .r8)) :
     ∃ σ' nb tb', Walked c x es stop σ σ' bl own nb tb tb' m m' := by
   obtain ⟨⟨σ', bl', eb, tn, tb', hrt, hdf, hgift, hswap, hdisj, hsrc, htab, hres⟩, hhole⟩ := hpost
   obtain ⟨ht', hstep, rfl, -⟩ := htab tb h.table.1
@@ -159,6 +162,7 @@ theorem walk_back (hpre : EntryPre c) (hL : Layout c) (hc : CallAt c m) (htb0 : 
       live := fun b hb ↦ ((hswap b).1 hb).imp_right .inl
       disj := hdisj }
   rw [hc.rdi, hc.rdx, hc.rcx, hc.r8] at hres
+  rw [hc.rdi, hc.r8] at hlan
   have hlk : LinksKept c.ma m.dmem m'.dmem := by
     revert hres
     cases ProverAsm.Model.Execute.walk c.plan stop x.2.2 x.1 x.2.1 with
@@ -175,7 +179,7 @@ theorem walk_back (hpre : EntryPre c) (hL : Layout c) (hc : CallAt c m) (htb0 : 
       ((h.emptyLive ctrl w1 w2).2.2.2.2 b (s3 b hb hin).1) (h.empty.1 ctrl w1 w2).1
       (hso.apart.2.2 b (s3 b hb hin).1).2.1 hq hin⟩
   refine ⟨σ', bl' ++ eb, tb', hB, hdf, fun hP hw ↦
-    hP.swapT hL hso hso' hsc hG hstep hrt hgift hsrc hswap hw hlk, hrt, ?_, hgrp⟩
+    hP.swapT hL hso hso' hsc hG hstep hrt hgift hsrc hswap hw hlk, hrt, ?_, hlan, hgrp⟩
   cases hw : ProverAsm.Model.Execute.walk c.plan stop x.2.2 x.1 x.2.1 with
   | error e =>
     rw [hw] at hres

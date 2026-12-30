@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 
 - `Leave.ret_leave`: the epilogue, from 4843 to the caller: the return address, RSP, the saved registers, no change of memory;
 - `segRun_shared`: from the run of `segments::run` to its epilogue, in any context of the call `e` that starts with the ready state (`ReadyCtx`), its return with
-  `SegRunPostShared`.
+  `SegRunPostShared`; `segRun_shared_and`: with one more fact of the epilogue's memory.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top
@@ -88,15 +88,15 @@ public section
 variable [Host] {cell : BitVec 64} {off : Nat} {σs : RtState} {ms : MachineData} {e : Ctx} {H : BitVec 64 → Prop} {G : Ctx → Prop} {Stop : MachineState → Prop}
   {w : DataMem} {s0 : MachineState}
 
-/-- **`segments::run` returns with `SegRunPostShared`**, or stops. `hrun`: its run to the epilogue, in some context of the family `G`; `hG`: each one starts with the
+/-- **`segments::run` returns with `SegRunPostShared`** and with the fact `Y` of the memory, the result's place and the steps' `Vec`, or stops. `hrun`: its run to the epilogue, in some context of the family `G`; `hG`: each one starts with the
 ready state of the call `e`, and has its code and its facts; `hW` to `hk`: the call's entry (`ready_start`, `tabled`). -/
-theorem segRun_shared (hrun : Eventually (step1 Host.exe) (fun st' ↦ (∃ c, G c ∧ AtRet c st') ∨ Stop st') s0)
+theorem segRun_shared_and {Y : DataMem → BitVec 64 → BitVec 64 → Prop} (hrun : Eventually (step1 Host.exe) (fun st' ↦ (∃ c, G c ∧ AtRet c st' ∧ Y st'.data.dmem c.res c.la) ∨ Stop st') s0)
     (hG : ∀ c, G c → (∃ M, ReadyCtx cell off σs ms e c H M) ∧ EntryPre c ∧ Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k ∧ Layout c ∧ ReadsOff c) (hL : Layout e)
     (hla : LiveApart e.σ0 e.m0.dmem) (hbl : ∀ b ∈ e.bl0, b ∈ e.σ0.live) (hW : ∀ q, e.E.writes e.m0 q → HeldMem e.σ0 H q) (hT : ∀ q, TableMem e.tb0 q → HeldMem e.σ0 H q)
     (hk : TablesKept w e.σ0 e.m0.dmem H) : Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf e.m0 ∧ rspOf st'.data = rspOf e.m0 + 8#64 ∧
-      SegRunPostShared e.K ((readyVocab (e.σ0.tls 0) cell off σs ms).tabled w).whole e.rt e.S e.σ0 H e.plan e.prog e.threads e.x0 e.es0 e.bl0 e.m0 st'.data) ∨ Stop st') s0 :=
+      SegRunPostShared e.K ((readyVocab (e.σ0.tls 0) cell off σs ms).tabled w).whole e.rt e.S e.σ0 H e.plan e.prog e.threads e.x0 e.es0 e.bl0 e.m0 st'.data ∧ Y st'.data.dmem (reg e.m0 .rdi) (reg e.m0 .r8)) ∨ Stop st') s0 :=
   hrun.bind fun st1 h1 ↦ by
-    rcases h1 with ⟨c, hc, σ, bl, eb, tb, hR, hA⟩ | h1
+    rcases h1 with ⟨c, hc, ⟨σ, bl, eb, tb, hR, hA⟩, hY⟩ | h1
     · obtain ⟨⟨M, K⟩, hpre, hp, hLc, hr⟩ := hG c hc
       have hs : rspOf c.m0 = rspOf e.m0 := by rw [K.from.regs]; rfl
       have hret : retOf c.m0 = retOf e.m0 := by
@@ -106,11 +106,25 @@ theorem segRun_shared (hrun : Eventually (step1 Host.exe) (fun st' ↦ (∃ c, G
         have h3 := BitVec.eq_of_toNat_eq (h1.symm.trans h2)
         rw [← Int64.ofBitVec_toBitVec (retOf c.m0), h3, Int64.ofBitVec_toBitVec]
       refine (Leave.ret_leave hp hLc hR).mono fun st2 ⟨h1, h2, h3, h4, h5⟩ ↦ .inl ⟨h1.trans hret, by rw [h2, hs], ?_⟩
-      exact K.ret hla hbl hW hT hpre hr hR hA h3 h4 h5 hk
+      refine ⟨K.ret hla hbl hW hT hpre hr hR hA h3 h4 h5 hk, ?_⟩
+      have er : ∀ r, reg c.m0 r = reg e.m0 r := fun r ↦ by rw [K.from.regs]; rfl
+      rw [h3, ← er, ← er]
+      exact hY
     · exact .done _ (.inr h1)
+
+/-- **`segments::run` returns with `SegRunPostShared`**, or stops. `hrun`: its run to the epilogue, in some context of the family `G`; `hG`: each one starts with the
+ready state of the call `e`, and has its code and its facts; `hW` to `hk`: the call's entry (`ready_start`, `tabled`). -/
+theorem segRun_shared (hrun : Eventually (step1 Host.exe) (fun st' ↦ (∃ c, G c ∧ AtRet c st') ∨ Stop st') s0)
+    (hG : ∀ c, G c → (∃ M, ReadyCtx cell off σs ms e c H M) ∧ EntryPre c ∧ Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k ∧ Layout c ∧ ReadsOff c) (hL : Layout e)
+    (hla : LiveApart e.σ0 e.m0.dmem) (hbl : ∀ b ∈ e.bl0, b ∈ e.σ0.live) (hW : ∀ q, e.E.writes e.m0 q → HeldMem e.σ0 H q) (hT : ∀ q, TableMem e.tb0 q → HeldMem e.σ0 H q)
+    (hk : TablesKept w e.σ0 e.m0.dmem H) : Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf e.m0 ∧ rspOf st'.data = rspOf e.m0 + 8#64 ∧
+      SegRunPostShared e.K ((readyVocab (e.σ0.tls 0) cell off σs ms).tabled w).whole e.rt e.S e.σ0 H e.plan e.prog e.threads e.x0 e.es0 e.bl0 e.m0 st'.data) ∨ Stop st') s0 :=
+  (segRun_shared_and (Y := fun _ _ _ ↦ True) (hrun.mono fun _ h ↦ h.imp_left fun ⟨c, h1, h2⟩ ↦ ⟨c, h1, h2, trivial⟩) hG hL hla hbl hW hT hk).mono
+    fun _ h ↦ h.imp_left fun h ↦ ⟨h.1, h.2.1, h.2.2.1⟩
 
 end
 
 end ProverX64V3Clmul.Execute.SegRun.Top
 
+#guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.segRun_shared_and
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.segRun_shared

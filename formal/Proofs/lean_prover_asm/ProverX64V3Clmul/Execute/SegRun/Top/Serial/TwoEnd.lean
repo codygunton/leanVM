@@ -41,11 +41,11 @@ theorem t3_leaves : (edgeOk2 [] (w3.withRet 4833) ce3 13 wT3.S1 [] = true ∧
 variable [Host] {c : Ctx} {st : MachineState} {s : WalkState GPow} {es' : List ProverAsm.Model.Trace.Emit}
 
 /-- **`Ok(true)`** (4839) with no own block left: to the epilogue. -/
-theorem held_done (G : Lib c) {A : Cut2} {g : Nat → BitVec 64} {regs : List (Reg64 × Sym)} {words : List Write} {ret : Nat}
+theorem held_done [LanesPin] (G : Lib c) {A : Cut2} {g : Nat → BitVec 64} {regs : List (Reg64 × Sym)} {words : List Write} {ret : Nat}
     (hAe : A = sc 4839 regs words (ret := ret)) {u : WalkState GPow} {rows : List ProverAsm.Model.Trace.CountRow} {bl : List Region}
     {tb : Option GPowHdr} {σ : RtState} (h : PHeld c (itOf c) u (c.es0 ++ rows.map (·.emit)) bl [] tb σ A g st)
     (hrun : c.Run' c.x0 (.ok (some u))) (hrows : ProverAsm.Model.Segments.LoopsRows c.plan c.prog c.threads c.x0 u rows) :
-    Eventually (step1 Host.exe) (AtRet c) st := by
+    Eventually (step1 Host.exe) (AtRetPin c) st := by
   have hso := h.core.sofar
   have hP := h.core.site
   rw [List.append_nil] at hso hP
@@ -53,11 +53,11 @@ theorem held_done (G : Lib c) {A : Cut2} {g : Nat → BitVec 64} {regs : List (R
     (h.core.pre G.pre G.layout) hrun hrows
 
 /-- **The program's end in the walk to iteration 2**, from 4833: iteration 1's cursors given back, to the epilogue. -/
-theorem end_4833 (G : Lib c) {N : Nat} (hN : 0 < N) {g : Nat → BitVec 64} (h64 : (g 64).toNat = N) {u : WalkState GPow}
+theorem end_4833 [LanesPin] (G : Lib c) {N : Nat} (hN : 0 < N) {g : Nat → BitVec 64} (h64 : (g 64).toNat = N) {u : WalkState GPow}
     {rows : List ProverAsm.Model.Trace.CountRow} {bl : List Region} {tb : Option GPowHdr} {σ : RtState}
     (hrun : c.Run' c.x0 (.ok (some u))) (hrows : ProverAsm.Model.Segments.LoopsRows c.plan c.prog c.threads c.x0 u rows)
     (h : PHeld c (itOf c) u (c.es0 ++ rows.map (·.emit)) bl [(g 65, 8 * N)] tb σ ce3 g st) :
-    Eventually (step1 Host.exe) (AtRet c) st := by
+    Eventually (step1 Host.exe) (AtRetPin c) st := by
   obtain ⟨-, -, ⟨hrsp, hrdi, hok, hcv⟩, hS⟩ := t3_leaves
   have h' := h.ret 4839 hS
   refine At2.walkRet G.placed h.at2 hS wT4 4839 ⟨fun _ ↦ trivial, fun _ ↦ rfl, trivial⟩
@@ -69,14 +69,14 @@ theorem end_4833 (G : Lib c) {N : Nat} (hN : 0 < N) {g : Nat → BitVec 64} (h64
     (hm1.regs .rdi _ hrdi) rfl rfl rfl rfl rfl hok hcv).bindR fun st2 ⟨σ2, h2, _⟩ ↦ held_done G rfl h2 hrun hrows
 
 /-- **The program's end in the walk to iteration 2** (373) to the epilogue. -/
-theorem two_brk (G : Lib c) {y t u : WalkState GPow} {mk : Nat} {e : BitVec 64 × Nat} {sm : Stream} {g : Nat → BitVec 64}
+theorem two_brk [LanesPin] (G : Lib c) {y t u : WalkState GPow} {mk : Nat} {e : BitVec 64 × Nat} {sm : Stream} {g : Nat → BitVec 64}
     {bl fb : List Region} {tb : Option GPowHdr} {σ : RtState} {d : DataMem}
     (hO : One c s y t mk e sm es' g) (hcl : t.1.Clean) (hF : F1Own c y t g fb st.data.dmem)
     (hd : Disjoint (bl ++ (fb ++ [(g 65, 8 * t.2.1.streams.size)])))
     (hA : At2 c.k c.m0 frameSize (Out c) NoH w3 (AfterWalk c (itOf c) t (c.es0 ++ it1Es c s y mk es') (.at y.2.1.pc mk 2) σ bl
       (fb ++ [(g 65, 8 * t.2.1.streams.size)]) tb limTw d) g st c.rel)
     (hw : ProverAsm.Model.Execute.walk c.plan (.at y.2.1.pc mk 2) t.2.2 t.1 t.2.1 = .ok (false, u)) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtRet c st' ∧ PassEnds c s) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtRetPin c st' ∧ PassEnds c s) st := by
   have hI := hO.it1
   have hS : stFree none w3.S = true := t3_err.2.2.2.2.2
   have h0 : (w3.envAt c.k g st.data).base 0 = c.R - 8#64 := (sc_at hA (C := w3) rfl).2
@@ -122,8 +122,8 @@ theorem two_brk (G : Lib c) {y t u : WalkState GPow} {mk : Nat} {e : BitVec 64 �
         end_4833 G hI.pos hI.count hrun hr2 h2
 
 /-- **From the return of the walk to iteration 2** (373) to its cursors in a block (549), or to the epilogue. -/
-theorem two_back (G : Lib c) (h : Two373 c s es' st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Two549 c s es' st' ∨ (AtRet c st' ∧ PassEnds c s) ∨ AllocAbort st') st := by
+theorem two_back [LanesPin] (G : Lib c) (h : Two373 c s es' st) :
+    Eventually (step1 Host.exe) (fun st' ↦ Two549 c s es' st' ∨ (AtRetPin c st' ∧ PassEnds c s) ∨ AllocAbort st') st := by
   obtain ⟨y, t, mk, e, sm, g, bl, tb, σ, fb, d, hO, -, hcl, hF, hd, hA⟩ := h
   cases hw : ProverAsm.Model.Execute.walk c.plan (.at y.2.1.pc mk 2) t.2.2 t.1 t.2.1 with
   | error err => exact (two_err G hO hF.flagG hF.small hd hA hw).mono fun _ h ↦ .inr (.inl h)
