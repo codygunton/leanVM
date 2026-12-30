@@ -28,10 +28,10 @@ variable [Host] {ρ : RunCfg} {k : Nat}
 theorem get_spec (hR : ρ.Ok) (hFu : ρ.Full) {c : OpCtx} (hIn : HIn ρ c.toHCtx) (hp : Placed code k) (hO : OverE ρ c.rt c.S) {align : Nat}
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32
       align c.rt c.S) : GetSpec ρ k c := by
-  intro aa ab ac s ha m H hF hsr hK
+  intro aa ab ac s ha m H hF hsr hroom hK
   let r : PC := ⟨c, aa, ab, ac, s, m⟩
   have P : r.Pre := ⟨H, hF, ⟨hK.toMulMid, hK.r10⟩⟩
-  have Y : r.Run ρ := ⟨hR, hFu, hIn, hsr⟩
+  have Y : r.Run ρ := ⟨hR, hFu, hIn, hsr, hroom⟩
   have hCV : ∀ {g st}, AtP k r CV (QCV r ha) g st → Eventually ρ.tr (TG ρ k r ha) st :=
     fun hA ↦ from_CV Y hp hG P hA fun hev h ↦ from_CG0 Y hp P h fun h' ↦ from_CGS Y hp P hev h'
   have hCE : ∀ {g st}, AtP k r CE (QCE r ha) g st → Eventually ρ.tr (TG ρ k r ha) st :=

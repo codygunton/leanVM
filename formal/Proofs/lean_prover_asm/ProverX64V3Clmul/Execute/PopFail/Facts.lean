@@ -23,7 +23,6 @@ open ProverAsm.Statement.TranscriptTier (LiveSwap NotOwned InRegions)
 open ProverX64V3Clmul.Execute.SegWalk
 open ProverX64V3Clmul.Execute.SegRun (StreamAt)
 open ProverX64V3Clmul.Hints (HandedAll)
-open ProverAsm.Statement (AtAllocFailure)
 
 @[expose] public section
 
@@ -47,11 +46,11 @@ def RoByte (E : RunCfg) (σ0 : RtState) (S : Nat) (m0 : MachineData) (a : BitVec
 abbrev fr (m0 : MachineData) (o : Nat) : BitVec 64 := rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 o
 
 /-- **Before a call of `format_inner`**: the direction flag, the runtime and the hole as at the entry; the name's
-bytes (ghosts 23 and 24), read only, not wrapping. -/
+bytes (ghosts 23 and 24), read only, not wrapping, few if the run needs it. -/
 def NameP [Kraken.Labels] (E : RunCfg) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   d.df = false ∧ RtIn rt σ0 m0 NoX σ0 d.dmem ∧ HoleKept m0 d ∧ NoWrap (g 23) (g 24).toNat ∧
-    ∀ j < (g 24).toNat, RoByte E σ0 S m0 (g 23 + BitVec.ofNat 64 j)
+    (∀ j < (g 24).toNat, RoByte E σ0 S m0 (g 23 + BitVec.ofNat 64 j)) ∧ (AnyStop E ∨ (g 24).toNat < 2 ^ 59)
 
 /-- **After it**: the message, a `String` at frame offset `o`, its block `eb` handed out and live, the runtime at
 some `σ1` with the entry's threads. -/
@@ -73,6 +72,7 @@ structure Entry [Kraken.Labels] (E : RunCfg) (rt : Runtime) (S : Nat) (σ0 : RtS
   noWrap : NoWrap (reg m0 .rsi) streamBytes
   apart : Apart (reg m0 .rdi) faultBytes (reg m0 .rsi) streamBytes
   name : StreamNameIn (RoByte E σ0 S m0) m0.dmem (reg m0 .rsi)
+  short : PopShort E m0
   consts : PopTemplatesAt σ0 m0 S
   stk : E.OnStk S m0
   outE : Owns E (InRange (reg m0 .rdi) faultBytes)
@@ -86,9 +86,9 @@ def FmtAt [Kraken.Labels] (E : RunCfg) (rt : Runtime) (S : Nat) (σ : RtState) (
   FormatInnerPre rt S σ ps xs ts m ∧ ∀ r ∈ fmtRegs ps xs m, ∀ q, InRange r.1 r.2 q → RdLive E σ q
 
 /-- The return the contract asks for. -/
-def Done [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
+def Done [Host] (E : RunCfg) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-    ∀ f, faultTag f = 5 → PopFailHolePost rt S σ0 f m0 st.data) ∨ AtAllocFailure st
+    ∀ f, faultTag f = 5 → PopFailHolePost rt S σ0 f m0 st.data) ∨ E.Stp st
 
 end
 
@@ -294,7 +294,7 @@ theorem fault_done (he : Entry E rt S σ0 m0) (hF : fsz ≤ S) {o : Nat} (ho : o
     (h1 : A.rs[1]? = some (5, 72)) (hb : A.born = []) (hd : A.dirty = [(0, 0, fsz)])
     (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hpc : st1.pc = Int64.ofBitVec ((Sym.var 16).eval (A.envAt k g st.data)))
-    (hl : limOk [1] A [(1, 0, 72)] = true) (hok : faultOk A Sy o = true) : Done rt S σ0 m0 st1 := by
+    (hl : limOk [1] A [(1, 0, 72)] = true) (hok : faultOk A Sy o = true) : Done E rt S σ0 m0 st1 := by
   obtain ⟨hdf, hh, σ1, eb, cap, ptr, hrt, hcap, hptr, h63, heb, hls, hha, hth⟩ := hA.p
   unfold faultOk at hok
   simp only [Bool.and_eq_true] at hok
@@ -357,11 +357,11 @@ theorem fmt_call (he : Entry E rt S σ0 m0) (hS : Sr + fsz ≤ S) (hE : E.Ok) (h
     (hbd : B.bounds = [])
     (hcov : (A.dirty ++ [(0, 0, fsz)] ++ [(0, o, o + 24)]).all (covered [] (exOf [] []) A B) = true)
     {ps : List FmtPiece} {args : List FmtArg} {ts : List (List UInt8)}
-    (hpre : FmtAt E rt Sr σ0 ps args ts st1.data) :
+    (hpre : FmtAt E rt Sr σ0 ps args ts st1.data) (hlen : AnyStop E ∨ (fmtTemplate ps).length + (args.map FmtArg.maxLen).sum ≤ 2 ^ 60) :
     Eventually E.tr (fun st2 ↦ (∃ g', AtP k m0 σ0 S B (StrP rt S σ0 m0 o) g' st2) ∨
-      AtAllocFailure st2) st1 := by
+      E.Stp st2) st1 := by
   have hF : fsz ≤ S := by omega
-  obtain ⟨hdf, hrt, hh, -, -⟩ := hA.p
+  obtain ⟨hdf, hrt, hh, -⟩ := hA.p
   have hs := he.rt.1
   have hr0 := reg0 hA h0
   have hso := hm.sameOutside_within hA.wf hw
@@ -410,7 +410,7 @@ theorem fmt_call (he : Entry E rt S σ0 m0) (hS : Sr + fsz ≤ S) (hE : E.Ok) (h
     exact hE.stk d _ (he.stk _ (fr_scr hs hF (by omega)))
   have hstk : E.OnStk Sr st1.data := fun q hq ↦
     he.stk q (ProverAsm.Bus.X64.LayoutTables.rtPre_callee_stack he.rt hS hd hq).1
-  refine Eventually.monoR (call1 (fun _ h ↦ h) hA hb hm hpc (hfmt σ0 ps args ts) ⟨hpre.1, hstk, hE24, hpre.2, hT⟩ hi hok hal hbd hcov (P' := StrP rt S σ0 m0 o)
+  refine Eventually.monoR (call1 (fun _ h ↦ h) hA hb hm hpc (hfmt σ0 ps args ts) ⟨⟨hpre.1, hstk, hE24, hpre.2, hT⟩, hlen.imp_right (FmtShort.of_args hpre.1.2.2.2.2.2.2.2.1)⟩ hi hok hal hbd hcov (P' := StrP rt S σ0 m0 o)
     (fun d2 hq ↦ ?_) fun d2 hq ↦ ?_) fun st2 h ↦ h.imp_left fun h ↦ ⟨_, h⟩
   · obtain ⟨-, σ1, eb, cap, ptr, hpost, -⟩ := hq
     refine ⟨hpost.1.1, fun p hp ↦ hpost.1.2 p fun h ↦ hp (.inl (h.resolve_right id)), hpost.2.2.2.1.mono fun p h ↦ ?_⟩

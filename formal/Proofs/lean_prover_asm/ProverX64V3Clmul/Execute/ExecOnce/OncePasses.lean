@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.SegCutsAtRun
 public import ProverX64V3Clmul.Execute.ExecOnce.OnceTied
+public import ProverX64V3Clmul.Execute.ExecOnce.TightKit
+import ProverX64V3Clmul.Execute.ExecOnce.TightShare
 public import ProverX64V3Clmul.Execute.SegRun.Top.PassesOnPath
 import ProverAsm.Heavy
 
@@ -55,13 +57,15 @@ private theorem back_seg_way {Block : Type} {y : WalkState GPow} {es : List Emit
     (b1 : (callVocab tb cell off σs ms w0 σ H m h.histPre w).Sh.At r st.data.dmem Hq)
     (hc : RealCall k (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w })
       (program.decoded.compiled program.decoded.hints) program.decoded.witness wb x.prog x.input.word0 x.input.word1 rt S T (HeapByte Z σ0 m0)
-      (CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t st.data) true r Hq t st)
+      (fun R bl ↦ CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t st.data R bl ∧
+        TightAt R (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams st.data) true r Hq t st)
     (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame) (hdk : DfKept)
     (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km)
     {X : SegRun.Top.Ctx → MachineData → Prop} (hseg : ∀ (R H1 : BitVec 64 → Prop) (r1 : RtState) (bl : List Region) (t : Option Hints.GPowHdr),
       (∀ W : BitVec 64 → Prop, (∀ q, W q → HeapByte Z σ0 m0 q) → SegRunPre (fixedKit R rowsHeld) (topoEnv W) rt S r1 (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog T
         (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1) [] bl t st.data) → NoWrap (reg st.data .rsi) 48 →
-      CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r1 t st.data R bl → (onceVocab tb cell off σs ms w0).whole.Sh.At r1 st.data.dmem H1 →
+      CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r1 t st.data R bl →
+      TightAt R (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams st.data → (onceVocab tb cell off σs ms w0).whole.Sh.At r1 st.data.dmem H1 →
       (∀ q, HeldMem r1 H1 q → ¬ scratchRet st.data (S + segRunFrame) q ∧ ¬ WalkW st.data bl q) → ∃ c, X c st.data ∧ SegWay b0 Stp Sp off c (fun r2 ↦ r2.pc = retOf st.data ∧ rspOf r2.data = rspOf st.data + 8#64 ∧
           SegRunPostShared (fixedKit R rowsHeld) (onceVocab tb cell off σs ms w0).whole rt S r1 H1 (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog T
             (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1) [] bl st.data r2.data) ⟨st.data, Kraken.label! segRunLabel⟩) :
@@ -80,7 +84,7 @@ private theorem back_seg_way {Block : Type} {y : WalkState GPow} {es : List Emit
   have hnwp : NoWrap (reg st.data .rsi) 48 := by
     rw [hd.rsi]
     exact (he.ok.frame_clean.sub (show 600 + 48 ≤ frameSize + 8 by decide) (by decide)).1
-  obtain ⟨c, hX, hthr⟩ := hseg _ H1 r _ t hpre hnwp hsh h1 fun q hq ↦ ⟨fun hx ↦ by
+  obtain ⟨c, hX, hthr⟩ := hseg _ H1 r _ t hpre hnwp hsh.1 hsh.2 h1 fun q hq ↦ ⟨fun hx ↦ by
     have hown : (view r Hq fun _ ↦ False).own q := .inr (.inl (.inl (hheld q hq)))
     exact he.ok.not_scratchRet_of_heapish (hrt.own q hown) (he.ok.scratch_sub hd.rsp hx),
     fun hx ↦ (wOwn_call he hlv hrt hd hb q hx).1 (.inr (.inl (.inl (hheld q hq))))⟩
@@ -130,7 +134,8 @@ theorem seg_call_way (hks : Placed SegmentsRun.code ks) (hcode : SegRun.Top.SegR
     (hstp : ∀ q, Stp q → Runs Host.exe b0 q → Sp q) (j1 : ∀ st, JoinStop st → Stp st) (j2 : SetupStops Stp (rt.withBudget Sl) tb off) {R H G' : BitVec 64 → Prop} {r : RtState} {bl : List Region} {t : Option Hints.GPowHdr} {m mo : MachineData}
     (hpre : ∀ W : BitVec 64 → Prop, (∀ q, W q → G q) → SegRunPre (fixedKit R rowsHeld) (topoEnv W) (rt.withBudget Sl) S r (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog T
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1) [] bl t m) (hpl : NoWrap (reg m .rsi) 48)
-    (hC : CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ2 m2 G' S T r t m R bl) (hG : ∀ q, G' q → G q)
+    (hC : CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ2 m2 G' S T r t m R bl)
+    (hTi : TightAt R (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams m) (hG : ∀ q, G' q → G q)
     (hsh : (publishVocab tb off σ2 m2 m2.dmem).Sh.At r m.dmem H) (hoff : ∀ q, HeldMem r H q → ¬ scratchRet m (S + segRunFrame) q ∧ ¬ WalkW m bl q)
     (hr : Runs Host.exe ⟨mo, Kraken.label! executeOnceLabel⟩ ⟨m, Kraken.label! segRunLabel⟩) :
     ∃ c, (RunCall (rt.withBudget Sl) tb off S ks x program mo c ∧ c.m0 = m) ∧ SegWay b0 Stp Sp off c (fun r2 ↦ r2.pc = retOf m ∧ rspOf r2.data = rspOf m + 8#64 ∧
@@ -143,6 +148,7 @@ theorem seg_call_way (hks : Placed SegmentsRun.code ks) (hcode : SegRun.Top.SegR
     rcases hq with rfl | rfl | rfl <;> exact loaded.align (by decide +kernel)
   have hal' : (addrOf ".LCPI195_0").toNat % 32 = 0 := loaded.align (by decide +kernel)
   have ht := hC.tls
+  obtain ⟨R', hTi⟩ := hTi
   have e1 : SegRun.workerFrame = 2096 := rfl
   have e2 : WalkMem.walkFrame = 2688 := rfl
   have e3 : drainFrame = 128 := rfl
@@ -150,9 +156,9 @@ theorem seg_call_way (hks : Placed SegmentsRun.code ks) (hcode : SegRun.Top.SegR
   subst ht
   rw [show Kraken.label! segRunLabel = Host.addrOf ks from hks.label (j := 0) rfl] at hr ⊢
   let e0 : SegRun.Top.Ctx := {
-    K := fixedKit R rowsHeld, KSreads := R, KSentries := fun _ _ _ ↦ True, E := topoEnv fun _ ↦ False, rt := rt.withBudget Sl, S := S, σ0 := r, plan := (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1, prog := x.prog,
+    K := tightKit R', KSreads := R', KSentries := fun _ _ _ ↦ True, E := topoEnv fun _ ↦ False, rt := rt.withBudget Sl, S := S, σ0 := r, plan := (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1, prog := x.prog,
     threads := T, x0 := seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1, es0 := [], bl0 := bl, tb0 := t, m0 := m, k := ks }
-  obtain ⟨W, -, hst, hcall, hrest, hro, hrd, -⟩ := pool_of_call (c := e0) (Sd := 0) hC hpre hG (by show 0 + drainFrame + 232 ≤ S + _; omega)
+  obtain ⟨W, -, hst, hcall, hrest, hro, hrd, -⟩ := pool_of_call (c := e0) (Sd := 0) (hC.sub hTi.sub) (fun W hW ↦ (hpre W hW).tight hTi) hG (by show 0 + drainFrame + 232 ≤ S + _; omega)
   have hL : SegRun.Top.Layout (e0.withW W) := .of_pre hst.toSegRunPre (fun q hq ↦ (hst.planOff q hq).2) hpl hC.here.noWrap.1 (.of_reads fun q hq ↦ .inr (.inl hq))
     ⟨hal _ (.head _), hal _ (.tail _ (.head _))⟩
   have hpool : (∃ P l, PoolSite (e0.withW W) P r l t bl m.dmem ∧ P.tbs 0 = r.tls 0 ∧ P.off = off ∧ P.cell = r.tls 0 + addrOf workerIdDtpoffLabel ∧
@@ -181,9 +187,10 @@ theorem seg_call_way (hks : Placed SegmentsRun.code ks) (hcode : SegRun.Top.SegR
     (hpool.imp_left fun ⟨P, l, A, h⟩ ↦ ⟨P, l, A.ready, h⟩)
   have hE : SegRun.Top.OnceEntry (fun s ↦ SegRun.Top.Serial.LoopBy s ∧ SegRun.Top.Serial.ShortBy s) (r.tls 0 + addrOf workerIdDtpoffLabel) off σ2 m2 H (e0.withW W) :=
     ⟨hst, hL, ⟨SegRun.Top.loopBy_seed, .start hv hsp⟩, hrest, ⟨W, rfl⟩, hC.here.loader.scratch, hro, hrd, hW, M, hM⟩
-  obtain ⟨L, F⟩ := SegRun.Top.onceLibs_of_contracts (rt := rt.withBudget Sl) (S := S) (KE := fun _ _ _ _ ↦ True) hR hcode hx hdk hal hal' loaded.tableAt h1 h2 h3 R H (e0.withW W) rfl rfl rfl rfl rfl hks hE
-  refine ⟨e0.withW W, ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hst, hL, ⟨Sc, L, F⟩, hr⟩, rfl⟩,
-    segRun_way hstp j1 j2 L F hks hR.1 (show Sl ≤ S by omega) hE hT hsh.2⟩
+  obtain ⟨L, F⟩ := SegRun.Top.onceLibs_of_contracts_at (A := fun _ ↦ True) (rt := rt.withBudget Sl) (S := S) (KE := fun _ _ _ _ ↦ True) hR hcode hx hdk hal hal' loaded.tableAt h1 h2 h3 R' H (e0.withW W) trivial rfl rfl rfl rfl rfl hks hE
+  refine ⟨e0.withW W, ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ⟨R', rfl, hTi.few⟩, hst, hL, ⟨Sc, L, F⟩, hr⟩, rfl⟩,
+    SegRun.Top.SegWay.bind (segRun_way hstp j1 j2 L F hks hR.1 (show Sl ≤ S by omega) hE hT hsh.2) fun _ hp ↦
+      .done _ (.inl ⟨hp.1, hp.2.1, SegRunPostShared.wide hTi.sub hp.2.2⟩)⟩
 
 /-- **`execute_once` with segments, in the published run's call of `cpu::prove`, on its way.** From the call at `m`: a stop, or the call `c` of `segments::run` at the program's seed, and from it
 through all its passes to `execute_once`'s return with its postcondition. The premises are those of `once_closed_in`, with the two stop sets `Stp` and `Cs`. -/
@@ -255,8 +262,8 @@ theorem once_passes {Stp Sp Cs : MachineState → Prop} {b0 : MachineState} {Blo
     exact h
   have est : st = ⟨st.data, Kraken.label! segRunLabel⟩ := by rw [← hpc]
   obtain ⟨c, ⟨hcall, hc0⟩, hthr⟩ := back_seg_way (Block := Block) hpl h hsp hv hl.once hP hl.labs hser hout htop h2' hlv hlb b1 hc (lone.free.up (by omega)) lone.free (by omega) hdk hkr hkm
-    (X := fun c d ↦ RunCall (rt.withBudget Sl) tb off S ks x program m c ∧ c.m0 = d) (fun R H1 r1 bl t k1 k2 k3 k4 k5 ↦
-      seg_call_way hps hc2 hx loaded hsp hv hRC hdk h1 h2 h3 hstp j1 hset k1 k2 k3 (fun q hq ↦ entryWr_heap h hq) k4 k5 (est ▸ hrun))
+    (X := fun c d ↦ RunCall (rt.withBudget Sl) tb off S ks x program m c ∧ c.m0 = d) (fun R H1 r1 bl t k1 k2 k3 kt k4 k5 ↦
+      seg_call_way hps hc2 hx loaded hsp hv hRC hdk h1 h2 h3 hstp j1 hset k1 k2 k3 kt (fun q hq ↦ entryWr_heap h hq) k4 k5 (est ▸ hrun))
   refine .inr ⟨c, hcall, ?_, hthr⟩
   rw [hc0, hcall.k, est, hps.label (l := segRunLabel) (j := 0) rfl]
   rfl

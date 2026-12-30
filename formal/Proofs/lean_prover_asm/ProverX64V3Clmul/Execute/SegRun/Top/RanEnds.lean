@@ -47,7 +47,7 @@ theorem ran_ends [I : ObPin] (L : MergeLib c.rt (c.S + walkFrame)) (hp : NativeR
           (∀ ob, WordAt st'.data.dmem (c.R + 24#64) 8 ob.toNat → ObPin.holds ob) ∧
             ExecOnce.LinksStatic st'.data.dmem c.ma) ∨
       (Failed c p n yp ∧ AtRet c st') ∨
-      FailStop (Failed c p n yp) st') st := by
+      FailStop (Failed c p n yp ∧ ¬ WalkMem.BareKit c.K) st') st := by
   let _ : ObPin := ⟨I.holds, True⟩
   refine (ran_atFin (L.callees hp E) (L.writes hp E) h hlk hpin hsi fun _ ↦ hls).bind fun st1 h1 ↦ ?_
   rcases h1 with (h1 | ⟨_, _, _, _, hF⟩) | ⟨bl', own', σ', tb', hs, hA, hsi', hp', hl⟩

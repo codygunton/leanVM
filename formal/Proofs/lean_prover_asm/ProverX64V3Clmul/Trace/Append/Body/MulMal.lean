@@ -114,7 +114,7 @@ theorem _root_.ProverX64V3Clmul.Trace.Append.Tab.RszOk.as [Host] {T : Tab} (h : 
 
 /-- A table's failed allocation ends at a stop, from its walk. -/
 theorem _root_.ProverX64V3Clmul.Trace.Append.Tab.RszOk.failStops [Host] {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} (h : T.RszOk) {k1 : Nat} (hp1 : Placed T.fail k1) :
-    FailStops Stp T := fun h1 h2 h3 h4 ↦ fail_stop (Stp := Stp) h.fail rfl h.lFail hp1 h1 h2 h3 h4
+    FailStops Stp T := fun h1 h2 h3 h4 ↦ fail_stop (Stp := Stp) h.fail rfl ⟨_, rfl, by decide⟩ h.lFail hp1 h1 h2 h3 h4
 
 end
 

@@ -390,8 +390,8 @@ theorem PAt.of_step (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' T m)
       (fun p h ↦ (hW' p h).2) p hp).trans (M.rowsKept p hp) }
 
 /-- **The bytes of the placed write's state are the run's.** -/
-theorem PAt.under {ρ : RunCfg} {k : Nat} (hp : KOn ρ k c la) (hR : ReadsOff c.toHCtx ((la, 24) :: rowBlocks c.rs ++ hk.block lanesBytes))
-    (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' T m) : Under ρ k (RowKit.pctx c σ1 h1 s tb1 m) := hp.later hR M.step M.ranges
+theorem PAt.under {ρ : RunCfg} {k : Nat} (hp : KOn ρ k c la) (hR : ReadsOff c.toHCtx ((la, 24) :: rowBlocks c.rs ++ hk.block lanesBytes)) (hrm : SegWalk.Room ρ s 1 1)
+    (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' T m) : Under ρ k (RowKit.pctx c σ1 h1 s tb1 m) := hp.later hR M.step M.ranges hrm
 
 end
 

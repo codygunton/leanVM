@@ -167,10 +167,10 @@ theorem ev_next (hp : On ρ k c) (hG : GrowOneE ρ ProverAsm.Statement.RawVec.ev
       cases CmpOp.apply .eq .W64 _ _ <;> simp
     exact .done _ (.inl (room_leaf H (A := ev) (B := evR) ⟨rfl, rfl, rfl⟩ ⟨rfl, rfl, rfl⟩ rfl hA
       rfl ok_evRoom.1 ok_evRoom.2 hm hroom hpc))
-  · obtain ⟨hm, -, hpc⟩ := hl
+  · obtain ⟨hm, hcd, hpc⟩ := hl
     obtain ⟨hok, hlim, hcov, hrsp, hrdi⟩ := ok_evGrow
     exact grow_leaf hp.full hp.hin hG H (A := ev) (B := evR) ⟨rfl, rfl, rfl⟩ rfl ⟨rfl, rfl, rfl⟩ rfl hA rfl hok
-      hlim hcov hrsp hrdi hm hpc
+      hlim hcov hrsp hrdi hm (PutKit.full_of hcd.1) hpc
 
 /-- **The event's slot**, at `evS`. -/
 theorem evR_next (hp : On ρ k c) (H : LPre (X c value bits nbits) fr [])

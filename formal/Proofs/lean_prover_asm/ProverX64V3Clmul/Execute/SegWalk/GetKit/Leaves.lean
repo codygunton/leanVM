@@ -334,9 +334,10 @@ theorem grow_leaf {E : RunCfg} (hF : E.Full) (hI : HIn E X.d) (hG : GrowOneE E
     (hcov : (A.dirty ++ limCall ++ climSeg).all (covered [(38, a38)] [] A B) = true)
     (hrsp : S.reg .rsp = some (.ptr 0 0)) (hrdi : S.reg .rdi = some (.ptr 1 0))
     {st1 : MachineState} (hm : Match (A.envAt k g st.data) S st1.data)
+    (hfull : CmpOp.apply .eq .W64 ((Sym.load 1 16 8).eval (A.envAt k g st.data)) ((Sym.load 1 0 8).eval (A.envAt k g st.data)) = true)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1
       (.call ProverAsm.Statement.RawVec.eventGrowOneSym B.i))
-    (hbo : b.seg.own = X.d.s.seg.own := by rfl) :
+    (hbo : b.seg.own = X.d.s.seg.own := by rfl) (hbe : b.seg.events.size = X.d.s.seg.events.size ∨ Room E b 1 1 := by exact .inl rfl) :
     Eventually E.tr (fun st' ↦ AtP k X B (OGAt b X fr) st' ∨ E.Stp st') st1 := by
   obtain ⟨⟨hg, hdf, hst⟩, hw⟩ := hA.p
   obtain ⟨σ0, h0, tb0, hs0, hev⟩ := hst
@@ -348,6 +349,11 @@ theorem grow_leaf {E : RunCfg} (hF : E.Full) (hI : HIn E X.d) (hG : GrowOneE E
     show (A.envAt k g st.data).base 1 + BitVec.ofInt 64 0 = _
     rw [hb1]
     rfl
+  have hfit := hbe.elim
+    (fun hbe ↦ hI.room.eventsFit (n := 0) (s' := (slAt b X).2)
+      ((congrArg Array.size (ProverAsm.Model.Segments.SegMem.slot_events b X.t)).trans hbe) (PutKit.ev_full hs0.held hb1 rfl hfull))
+    fun hr ↦ hr.eventsFit (n := 0) (s' := (slAt b X).2) (congrArg Array.size (ProverAsm.Model.Segments.SegMem.slot_events b X.t))
+      (PutKit.ev_full hs0.held hb1 rfl hfull)
   have hS := growVec_seg .events hG
   have hg' : Gh X (gC [(38, a38)] [] [] (A.envAt k g st.data) st1.data) :=
     hg.overC H.ex (lookup_none (ks := [38]) rfl (by decide)) (fun q hq ↦ by cases hq)
@@ -364,7 +370,7 @@ theorem grow_leaf {E : RunCfg} (hF : E.Full) (hI : HIn E X.d) (hG : GrowOneE E
     (P' := OGAt b X fr)
     (fun σ2 h2 tb2 m hm' ↦
       hS σ2 X.d.sa h2 (slAt b X).2 X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh tb2 m hm')
-    (fun σ2 h2 tb2 _ _ hpre hr ↦ ⟨⟨hpre, hrdi1⟩, hI.growIn hnwS hr .events hrdi1 hpre.toSegOn hs0.g⟩) ?_).monoR fun _ h ↦ h.imp (fun h ↦ ⟨_, h⟩) id
+    (fun σ2 h2 tb2 hq _ hpre hr ↦ ⟨⟨hpre, hrdi1⟩, hI.growIn hnwS hr .events hrdi1 hpre.toSegOn hs0.g (hq.1 ▸ hfit)⟩) ?_).monoR fun _ h ↦ h.imp (fun h ↦ ⟨_, h⟩) id
   rintro σ2 h2 tb2 d2 ⟨rfl, -⟩ hq
   refine ⟨(slAt b X).2, _, hq, fun σ3 h3 tb3 hs3 hret hdf2 ↦ ⟨hg', SB.fresh, ⟨hg', hdf2,
     σ3, h3, tb3, hs3, ?_⟩, hw.overC ⟨rfl, rfl, rfl⟩ rfl⟩⟩

@@ -49,7 +49,7 @@ theorem pend_has (hR : E.Ok) (hI : HIn E r.ctx) {σc : RtState} {hc : SegHdrs} {
   exact h.sub (by dsimp only; omega)
 
 /-- **The drain**: from `tagCut` to `drainedCut`, or a stop entry. -/
-theorem drain_run {T : DT} (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (P : r.Loc) (hTr : r.T = T)
+theorem drain_run {T : DT} (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (hsD : r.sD = r.s) (P : r.Loc) (hTr : r.T = T)
     (hrl : r.s.seg.rows r.t < 2 ^ 32) (W : DWD T) (hp : Placed code k)
     (hG : GrowOneE E fixupGrowOneSym 12 4 r.c.rt r.c.S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At k (tagCut T) (r.qTag k) g st) :
@@ -87,8 +87,8 @@ theorem drain_run {T : DT} (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (P : r.L
         ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩
       · obtain ⟨hm, hc, hpc⟩ := hl
         exact body _ _ (loop_body P W hA hm hc hpc)
-      · obtain ⟨hm, -, hpc⟩ := hl
-        refine (loop_grow hF hI P W hG hA hm hpc).bindR fun st2 h2 ↦ ?_
+      · obtain ⟨hm, hc, hpc⟩ := hl
+        refine (loop_grow hF hI hsD P W hG hA hm hc hpc).bindR fun st2 h2 ↦ ?_
         rcases h2 with hG2 | hs
         · obtain ⟨hg, -, hi', ⟨σc, hc, tbc, hS, hph, hPI, -⟩, hL, -⟩ := hG2.p
           refine At2.walkE hR hp hG2 (RC.cut hR hI (more := [(25, 8)]) rfl ro2_mkCut hg fun q hq ↦ by

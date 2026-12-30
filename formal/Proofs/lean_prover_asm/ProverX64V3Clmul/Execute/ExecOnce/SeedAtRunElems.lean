@@ -68,7 +68,7 @@ theorem seed_at_run_elems {Sl Sw Sc k ks ke : Nat} {seg : Bool} {Stp Cs : Machin
           (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
           x.prog (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)
           (DispatchWr σ tb P m.dmem T)
-          (CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 (EntryWr tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 m.dmem σ H m (· ∈ onceBuf m)) S T r t st.data)
+          (fun R bl ↦ CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 (EntryWr tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 m.dmem σ H m (· ∈ onceBuf m)) S T r t st.data R bl ∧ TightAt R (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams st.data)
           S T k ke ks seg r t st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨P, hP⟩ := h.pool
   obtain ⟨wb, hw, hwb⟩ := h.witness

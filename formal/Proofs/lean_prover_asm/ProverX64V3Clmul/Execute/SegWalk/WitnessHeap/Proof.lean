@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.BitsRoom
 public import ProverX64V3Clmul.Execute.SegWalk.HintCert
 public import ProverX64V3Clmul.Execute.SegWalk.WitnessHeap.HeapBase
 public import ProverX64V3Clmul.Execute.SegWalk.WitnessHeap.LoopWalks
@@ -49,7 +50,7 @@ theorem err_at (H : WitnessPre c rd r sp es) (hsid : c.sid < r.streams.size) {s1
     hbody⟩
 
 /-- **`WitnessHeap`'s contract** (`Spec`), its code placed at `k`. -/
-theorem spec (hp : WOn ρ k c rd sp) (hE : ExecErrorNewE ρ c.rt c.S) (hcs : CacheSound c.s) (hHB : HeapBaseE ρ c.rt c.S)
+theorem spec (hp : WOn ρ k c rd sp) (hroom : Room ρ c.s 2 1) (hE : ExecErrorNewE ρ c.rt c.S) (hcs : CacheSound c.s) (hHB : HeapBaseE ρ c.rt c.S)
     (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadE ρ c.rt c.S)
@@ -81,7 +82,7 @@ theorem spec (hp : WOn ρ k c rd sp) (hE : ExecErrorNewE ρ c.rt c.S) (hcs : Cac
       · obtain ⟨hm5, hc5, hpc5⟩ := hl5
         obtain ⟨hb, s1, hhb, hA5⟩ := chk_at hlo hl hA4 hm5 hpc5 hc5.1
         refine (WitnessStack.pop_run hp hE hO hG hSp hpop hps hfail H hsid popCode loopCode rfl
-          (ObsKit.heapBase_ranges hhb) hl (F := fw c) (fun _ h ↦ .inl h)
+          (ObsKit.heapBase_ranges hhb) (hroom.uses (n := 1) (r := 1) (j := 0) (heapBase_uses hhb)) hl (F := fw c) (fun _ h ↦ .inl h)
           (fun _ _ _ hsid hg h hp ↦ dirty_fw H rfl (Or.inr ⟨rfl, hsid⟩) rfl hg h hp)
           hA5).monoR fun st6 h6 ↦ ?_
         rcases h6 with ⟨hpc6, hrun, vs, st0, hmod, hN⟩ | ⟨hsid, hrun, f, hmod, g', hA6⟩ | h6

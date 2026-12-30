@@ -90,7 +90,7 @@ stop entry (`EntryRun.entry_head`). -/
     (ks : Array KeccakState) :
     Prop :=
   ∀ mo tail b8 cap out x flags lanes w s base m, flags.place = none →
-    Pre c mo tail b8 cap out x flags la hk ks → BaseDone c la hk ks lanes out w s base m →
+    Pre c mo tail b8 cap out x flags la hk ks → BaseDone c la hk ks lanes out w s base m → Room ρ s 1 14 →
     Eventually ρ.tr
       (fun st ↦ HeadAt k c la hk ks lanes flags w base s 0 st ∨ ρ.Stp st)
       ⟨m, Host.addrOf (k + 6768)⟩
@@ -102,7 +102,7 @@ write's end (`Iter.iter`). -/
     Prop :=
   ∀ mo tail b8 cap out x flags lanes w s base, flags.place = none →
     Pre c mo tail b8 cap out x flags la hk ks → Side c → CountsFit 1 s →
-    s.seg.nbump + 13 < 2 ^ 8 → ∀ j, j < flags.written → ∀ st,
+    s.seg.nbump + 13 < 2 ^ 8 → Room ρ s 1 14 → ∀ j, j < flags.written → ∀ st,
     HeadAt k c la hk ks lanes flags w base s j st →
     Eventually ρ.tr
       (fun st' ↦ (j + 1 < flags.written ∧ HeadAt k c la hk ks lanes flags w base s (j + 1) st') ∨
@@ -119,18 +119,18 @@ theorem written_le {flags : KeccakFlags} (h : flags.place = none) :
 iterations. -/
 theorem unplaced_of (hE : EntryOk ρ k c la hk ks) (hI : IterOk ρ k c la hk ks) :
     UnplacedSpec ρ k c la hk ks := by
-  intro mo tail b8 cap out x flags lanes w s base m hpl P sd B
+  intro mo tail b8 cap out x flags lanes w s base m hpl P sd B hrm
   have hpl' : flags.place = none := by
     cases h : flags.place with
     | none => rfl
     | some _ => rw [h] at hpl; cases hpl
   obtain ⟨hw0, -⟩ := written_le hpl'
-  refine (hE mo tail b8 cap out x flags lanes w s base m hpl' P B).bindR fun st hst ↦ ?_
+  refine (hE mo tail b8 cap out x flags lanes w s base m hpl' P B (hrm.mono (by decide) le_rfl)).bindR fun st hst ↦ ?_
   rcases hst with hH | hS
   · refine PutEach.loop (n := flags.written)
       (fun j st ↦ j < flags.written ∧ HeadAt k c la hk ks lanes flags w base s j st)
       (Q := Goal ρ k c la hk ks lanes flags w base s)
-      (fun j hj st ⟨_, hH⟩ ↦ (hI mo tail b8 cap out x flags lanes w s base hpl' P sd B.fit B.nbump j
+      (fun j hj st ⟨_, hH⟩ ↦ (hI mo tail b8 cap out x flags lanes w s base hpl' P sd B.fit B.nbump (hrm.mono (by decide) le_rfl) j
         hj st hH).monoR fun st' h ↦ ?_)
       (fun st ⟨h, _⟩ ↦ absurd h (Nat.lt_irrefl _)) ⟨hw0, hH⟩
     rcases h with ⟨h1, h2⟩ | h

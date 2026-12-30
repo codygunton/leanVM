@@ -44,9 +44,9 @@ theorem old_mem (P : LanesPre c la hk ks) {i : Nat} (hi : i < lanesBytes * ks.si
 /-- **`InputSpec`** (5683 to 5769, or the error exit 10485): the lanes of `keccakInputOf` pushed on
 `keccak_steps` at the rounds, its `none` at the exit, or a stop. -/
 theorem input_spec (hpl : KOn ρ k c la) (hIn : KeccakInputE ρ c.rt c.S)
-    (hF20 : KeccakFaultE ρ c.rt c.S) (hGrow : GrowOneE ρ lanesGrowOneSym 200 8 c.rt c.S) :
+    (hlanes : AnyStop ρ ∨ ks.size ≤ ProverAsm.Model.Execute.maxSteps) (hF20 : KeccakFaultE ρ c.rt c.S) (hGrow : GrowOneE ρ lanesGrowOneSym 200 8 c.rt c.S) :
     InputSpec ρ k c la hk ks := by
-  intro mo tail b8 cap out x flags reads cs s m Pr _ M
+  intro mo tail b8 cap out x flags reads cs s m Pr _ M hrm
   have H : OpPre c := Pr.toOpPre
   have P : LanesPre c la hk ks := Pr.lanes
   obtain ⟨σ1, h1, tb1, hSt⟩ := M.step
@@ -54,7 +54,7 @@ theorem input_spec (hpl : KOn ρ k c la) (hIn : KeccakInputE ρ c.rt c.S)
   obtain ⟨hs0, -, -, -, -, -, hbl, -⟩ := hSt
   refine input_call hpl H P Pr.op Pr.frameW.laW hIn M hS (fun st h ↦ .done _ (.inr (.inr h)))
     (fun st ci hpc hki hci A hcw ↦ ?_) fun st lanes hki hcase A hrbx hw hfill ↦ ?_
-  · exact (input_err hpl H P Pr.frameW.progW hF20 M.toMid hS hpc A hci hcw).monoR fun st' h ↦
+  · exact (input_err hpl H P Pr.frameW.progW hF20 M.toMid hS hrm hpc A hci hcw).monoR fun st' h ↦
       h.elim (fun h ↦ .inr (.inl ⟨hki, h⟩)) fun h ↦ .inr (.inr h)
   have fin : ∀ st', (st'.pc = Host.addrOf (k + 5749) ∧
       ∃ σ2 hk2, AtPush c σ1 m la hk ks lanes (keccakFill flags reads).lane.toNat σ2 hk2 st'.data) ∨ ρ.Stp st' →
@@ -65,7 +65,7 @@ theorem input_spec (hpl : KOn ρ k c la) (hIn : KeccakInputE ρ c.rt c.S)
         (ProverAsm.Model.Execute.keccakInputOf flags reads = none ∧
           ErrAtExit k c la hk ks [10485] .keccakInput st) ∨ ρ.Stp st) st' := by
     rintro st' (⟨hpc, σ2, hk2, AP⟩ | h)
-    · exact (push_rounds hpl H P M hS Pr.frameW.laW hpc AP).monoR fun st'' h ↦
+    · exact (push_rounds hpl H P M hS hrm Pr.frameW.laW hpc AP).monoR fun st'' h ↦
         .inl ⟨h.1, lanes, hki, h.2⟩
     · exact .done _ (.inr (.inr h))
   rcases hcase with ⟨hpc, hne⟩ | ⟨hpc, heq⟩
@@ -94,7 +94,7 @@ theorem input_spec (hpl : KOn ρ k c la) (hIn : KeccakInputE ρ c.rt c.S)
         fillW := hfill
         hole := A.hole }
   · -- Full: `grow_one`, then the push.
-    exact (input_grow hpl H P M.toMid hS Pr.frameW.laW hGrow hpc A hrbx heq hw hfill).bindR fin
+    exact (input_grow hpl H P M.toMid hS hrm hlanes Pr.frameW.laW hGrow hpc A hrbx heq hw hfill).bindR fin
 
 end
 

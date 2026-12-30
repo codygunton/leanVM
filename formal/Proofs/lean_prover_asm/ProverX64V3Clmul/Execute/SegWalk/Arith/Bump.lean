@@ -1055,14 +1055,20 @@ end
 
 public section
 
-/-- **What `grow_one` on a `Vec` of the segment takes at a handler's call.** -/
+/-- **The growth of the full list of events is valid**, in a state `s'` with as many events as one with room. -/
+theorem Room.eventsFit [Kraken.Labels] {E : RunCfg} {s s' : SegMem GPow} {n r : Nat} (h : Room E s (n + 1) r) (he : s'.seg.events.size = s.seg.events.size)
+    {hd : VecHdr} (hf : hd.cap.toNat = s'.seg.events.size) : AnyStop E ∨ ProverX64V3Clmul.Runtime.GrowFits 32 hd :=
+  h.imp_right fun h ↦ h.events_growFits (hf.trans he)
+
+/-- **What `grow_one` on a `Vec` of the segment takes at a handler's call**, its new layout valid (`hfit`). -/
 theorem HIn.growIn [Kraken.Labels] {E : RunCfg} {z : HCtx} (h : HIn E z) (hnw : NoWrap z.sa segBytes) {m : MachineData} (hr : rspOf m = z.R - 8#64)
     (v : SegVec) (hrdi : reg m .rdi = z.sa + BitVec.ofNat 64 v.off) {rt : Runtime} {σ : RtState} {hd : SegHdrs} {s : SegMem GPow}
-    {tb : Option GPowHdr} (O : SegOn rt z.S σ z.sa hd s z.pg z.pgt z.ga z.n z.gh tb m) (hg : s.mem.g = z.s.mem.g) : GrowIn E σ z.S v.size (v.hdr hd.x) m :=
+    {tb : Option GPowHdr} (O : SegOn rt z.S σ z.sa hd s z.pg z.pgt z.ga z.n z.gh tb m) (hg : s.mem.g = z.s.mem.g)
+    (hfit : AnyStop E ∨ ProverX64V3Clmul.Runtime.GrowFits v.size (v.hdr hd.x)) : GrowIn E σ z.S v.size (v.hdr hd.x) m :=
   have hw : ∀ q, InRange (reg m .rdi) 16 q → InRange z.sa segBytes q := fun q hq ↦
     inRange_of_off hnw (o := v.off) (k := 16) (by have := v.off_le; unfold segBytes; omega) (by rwa [hrdi] at hq)
   ⟨h.onStk hr, fun d q hq ↦ h.seg d q (hw q hq), SegOn.thaw (hg ▸ h.frozen) O fun q hq ↦ hq.elim (fun hq ↦ .inl (hw q hq))
-    fun ⟨b, hb, hin⟩ ↦ .inr ⟨b, by rw [SegVec.blocks_split v hd]; exact List.mem_append_left _ (List.mem_append_right _ hb), hin⟩⟩
+    fun ⟨b, hb, hin⟩ ↦ .inr ⟨b, by rw [SegVec.blocks_split v hd]; exact List.mem_append_left _ (List.mem_append_right _ hb), hin⟩, hfit⟩
 
 /-- **`grow_one` on a `Vec` of the segment** (`RawVec<T>::grow_one`'s copy `sym` for `v`'s
 elements, aligned to `align`, RDI the `Vec`'s `RawVecInner` at `v.off` of the segment): it returns

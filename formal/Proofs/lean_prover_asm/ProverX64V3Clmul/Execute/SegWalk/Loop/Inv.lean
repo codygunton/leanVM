@@ -76,10 +76,10 @@ def opEntry (t : Nat) : Nat := opEntries.getD t 0
 
 /-! ## The invariant -/
 
-/-- **The model's walk from the loop's state** is one from the start: every result it reaches,
-the start's walk reaches. -/
+/-- **The model's walk from the loop's state** is one from the start: the start's walk reaches the state, and every result
+that the walk from it reaches. -/
 def Rel (c : Ctx) (a : Start) (s : LS) : Prop :=
-  ∀ r, Walk (segInterp c.plan) c.stop (xOf a s) r → Walk (segInterp c.plan) c.stop a.x0 r
+  ProverAsm.Model.Segments.Reaches (segInterp c.plan) a.x0 (xOf a s) ∧ ∀ r, Walk (segInterp c.plan) c.stop (xOf a s) r → Walk (segInterp c.plan) c.stop a.x0 r
 
 /-- The segment's pending counts drained: the last op's `Machine::row` took them, a hint bumps
 nothing. -/
@@ -234,10 +234,10 @@ def Ctx.Is (c : Ctx) (K : WalkKit GPow) (LK : LoopKit) (rt : Runtime) (S : Nat) 
 
 /-- **Hint handler `t`'s obligation** (`RHint`'s tag `t`, `.LJTI520_0`'s entry `t`), for the kits
 `K`, `LK`, the runtime `rt` and the walk's stack `S`, under the run `E`: from its entry in `HintPre`, the loop's bytes the run's
-(`LoopIn`), the machine reaches `HintPost`. -/
+(`LoopIn`), the segment's lists with room for the hint's looks and an instruction, the machine reaches `HintPost`. -/
 def HintOk [Host] (E : RunCfg) (K : WalkKit GPow) (LK : LoopKit) (rt : Runtime) (S : Nat) (t : Nat) : Prop :=
   ∀ k, Placed SegmentsSegment.code k → ∀ (c : Ctx) s i n hp sp h sid m, c.Is K LK rt S →
-    hintTag h = t → HintPre c s i n hp sp h sid m → LoopIn E c s m →
+    hintTag h = t → HintPre c s i n hp sp h sid m → LoopIn E c s m → Room E s.mem (h.reads + 6) 64 →
     Eventually E.tr (HintPost E c k s h sid m) ⟨m, Host.addrOf (k + hintEntry t)⟩
 
 /-- The op at the pc, `48 pc` bytes past the program's ops. -/
@@ -294,10 +294,10 @@ def OpPost [Host] (E : RunCfg) (c : Ctx) (k : Nat) (s : LS) (op : Op) (m : Machi
 
 /-- **Op handler `t`'s obligation** (`Op`'s tag `t`, `.LJTI520_1`'s entry `t`), for `K`, `LK`,
 `rt`, `S` and the run `E` as `HintOk`'s: from its entry in `OpPre`, the op's model state `OpModel`, the loop's bytes the run's
-(`LoopIn`), the machine reaches `OpPost`. -/
+(`LoopIn`), room in the segment's lists and in the Keccak steps' list if the run needs it, the machine reaches `OpPost`. -/
 def OpOk [Host] (E : RunCfg) (K : WalkKit GPow) (LK : LoopKit) (rt : Runtime) (S : Nat) (t : Nat) : Prop :=
   ∀ k, Placed SegmentsSegment.code k → ∀ (c : Ctx) s op m, c.Is K LK rt S → opTag op = t →
-    OpPre c s op m → OpModel s → LoopIn E c s m →
+    OpPre c s op m → OpModel s → LoopIn E c s m → Room E s.mem 6 64 → (AnyStop E ∨ s.ks.size ≤ maxSteps) →
     Eventually E.tr (OpPost E c k s op m) ⟨m, Host.addrOf (k + opEntry t)⟩
 
 /-- The handlers: the hints' sixteen and the ops' six. -/
@@ -425,6 +425,7 @@ start the entry's. -/
 def EntryOk [Host] (E : RunCfg) (K : WalkKit GPow) (LK : LoopKit) (rt : Runtime) (S : Nat) (k : Nat) : Prop :=
   walkFrame + 8 ≤ S →
   ∀ σ plan x stop pg pgt ga n bl m, SegWalkPre K rt S σ plan x stop pg pgt ga n bl m → WalkIn E K rt S x pg pgt ga n m → WalkModel plan stop x →
+    (AnyStop E ∨ ProverAsm.Model.Segments.WalkRoom plan x) →
     Eventually E.tr (fun st ↦ E.Stp st ∨ ∃ (c : Ctx) (tb : Option GPowHdr),
       c.Is K LK rt S ∧ c.m0 = m ∧ c.plan = plan ∧ c.stop = stop ∧ c.pg = pg ∧ c.pgt = pgt ∧
       c.ga = ga ∧ c.n = n ∧ CallIn E c ⟨σ, x, bl, tb⟩ ∧ HeadSt k c ⟨σ, x, bl, tb⟩ x.2.1.steps st) ⟨m, Host.addrOf k⟩

@@ -376,7 +376,8 @@ theorem On.leafS (h : On c s m) {ex : List Region} {ro : List Nat} {ret : BitVec
   refine ⟨h.agree hrs (hm.df.trans h.df) (hm.regs _ _ hr15) hk
       (fun p hp ↦ hs p fun hw ↦ hp (hok' p hw).1)
       (fun p hp ↦ hs p fun hw ↦ (hok' p hw).2 (hp.elim (.inr ∘ .inl) .inl)) hst,
-    Step.of_writes h hk hs (fun p hp ↦ .inl (hok' p hp).1) rfl rfl rfl rfl rfl ⟨rfl, rfl, rfl, rfl⟩,
+    Step.of_writes h hk hs (fun p hp ↦ .inl (hok' p hp).1) rfl rfl rfl rfl rfl ⟨rfl, rfl, rfl, rfl⟩
+      (.of_block fun p hp ↦ hs p fun hw ↦ h.held.blocks_off (LoopEnv.inRegions_mono (fun _ ↦ LS.hs_blocks) hp) (hok' p hw).1),
     hs⟩
 
 /-- **A walk's leaf that wrote the frame**, off the step count too: the loop's state `s` again. -/

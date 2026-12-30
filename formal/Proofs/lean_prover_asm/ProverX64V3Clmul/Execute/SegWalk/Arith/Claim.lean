@@ -38,7 +38,7 @@ theorem claim [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W : BitVec 64 
       (∃ e ∈ errExits, g.pc = Host.addrOf (k + e) ∧ ∃ f,
         runArithS (M := SegMem GPow) isXor r a b c' c.s = .error f ∧
         OpErrOut c (fw c) (faultTag f) e g.data) ∨ ProverAsm.Statement.AtAllocFailure g) j bs st :=
-  ghost_alloc (arith_spec (claim_ok hh) claim_full hI hp hC hpre hA0 hfr hpcLt hrows hfit hcnt hpc hfp) bs st hs
+  ghost_alloc (arith_spec (claim_ok hh) claim_full hI hp hC hpre (.inl fun _ h ↦ h) hA0 hfr hpcLt hrows hfit hcnt hpc hfp) bs st hs
 
 end
 

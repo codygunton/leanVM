@@ -397,7 +397,7 @@ theorem start_run (T : TCtx ρ k c y) {R : MachineState → Prop}
         ho2.next1 ho2.next2 hst1
         (PutKit.cut_rsp (X := X2 c y (c.fp + cs) n) (B := own1N) (rest := []) rfl rfl hA1N
           hg2) hdf1)
-    refine (obs_done T.hp T.hO T.hG L2 soAt_ranges hA1).bindR fun st1 h1 ↦ ?_
+    refine (obs_done T.hp T.hO T.hG L2 soAt_ranges (T.hroom.look.mono (by decide) (by decide)) hA1).bindR fun st1 h1 ↦ ?_
     rcases h1 with ⟨g1, hB⟩ | h1
     · exact obs2_run T hDone hres hn hcs ht2 L2 kB hB
     · exact .done _ (hDone _ (.inr (.inr h1)))

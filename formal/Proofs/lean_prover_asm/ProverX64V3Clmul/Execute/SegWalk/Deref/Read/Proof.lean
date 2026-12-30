@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.Deref.Uses
 public import ProverX64V3Clmul.Execute.SegWalk.Deref.Read.Tail
 public import ProverX64V3Clmul.Execute.SegWalk.Deref.Read.Entry
 public import ProverX64V3Clmul.Execute.SegWalk.Deref.Read.Keep
@@ -354,7 +355,8 @@ theorem w_spec (hR : ρ.Ok) (hFl : ρ.Full) (hI : HIn ρ c.toHCtx) (hp : Placed 
     {tbc : Option GPowHdr} (P' : (rb (rc0 c m) (c.fp + o1) st1.data σc hc tbc).Pre)
     {gW : Nat → BitVec 64} {st : MachineState}
     (hAW : (rb (rc0 c m) (c.fp + o1) st1.data σc hc tbc).At k W
-      ((rb (rc0 c m) (c.fp + o1) st1.data σc hc tbc).qTag (c.fp + o1)) gW st) :
+      ((rb (rc0 c m) (c.fp + o1) st1.data σc hc tbc).qTag (c.fp + o1)) gW st)
+    (hroom : Room ρ (RowKit.Bump.sB (copyM c.s (c.fp + o1)) (c.fp + o1)) 1 1) :
     Eventually ρ.tr
       (fun st ↦ (st.pc = Host.addrOf (k + 10190) ∧ OpErrOut c (fw c) 1 10190 st.data) ∨ ρ.Stp st)
       st := by
@@ -367,7 +369,7 @@ theorem w_spec (hR : ρ.Ok) (hFl : ρ.Full) (hI : HIn ρ c.toHCtx) (hp : Placed 
   have hpc : pc = Host.addrOf (k + 9938) := hAW.pc
   subst hpc
   refine ErrCall.err_spec hR hFl (i := 9938) (ret := 9951) (x := 10190) (o := 528) (t := 1) hp hE H
-    (by decide) (fun _ ↦ A2.dirty_fw H) M.toOpEnd hs0 hra hOn hFr hlk hro (M.hin H hI hs0) M.entry M.own M.progW
+    (by decide) (fun _ ↦ A2.dirty_fw H) M.toOpEnd hs0 hra hOn hFr hlk hro (M.hin H hI hs0 hroom) M.entry M.own M.progW
     (A2.pc_kept H M.toOpEnd) (by decide) (by decide) (by decide) (by decide) wW
     ⟨hok, hlim, hcov, hrsp, hrdi, hrcx, hrsi⟩ (fun env d' hreg _ _ hm ↦ ?_)
     (.inr ⟨_, _, _, wWX, ok_WX⟩) fun _ ↦ trivial
@@ -396,7 +398,7 @@ theorem tail_spec (hR : ρ.Ok) (hFl : ρ.Full) (hI : HIn ρ c.toHCtx) (hp : Plac
     (hF : DerefFrame c) (hat : DerefAt c o1 o2 o3 mode) (hfit : CountsFit 3 c.s) (hcs : CacheSound c.s)
     (D : EntDone c o1 mode m) (hlt : c.fp + o1 < maxCells) (B0 : (rc0 c m).BPre (c.fp + o1))
     {g1 : Nat → BitVec 64} {st1 : MachineState}
-    (hA1 : (rc0 c m).At k R0 (Q0 (rc0 c m) (c.fp + o1) o3) g1 st1) :
+    (hA1 : (rc0 c m).At k R0 (Q0 (rc0 c m) (c.fp + o1) o3) g1 st1) (hroom : Room ρ c.s 1 2) :
     Eventually ρ.tr (RGoal ρ k c o1 o2 o3 mode) st1 := by
   obtain ⟨σc, hc, tbc, B'⟩ := rebase B0 rfl H.pending.2 hfit hA1
   have hA' := R0_at B0 hA1 B'.pre
@@ -406,19 +408,21 @@ theorem tail_spec (hR : ρ.Ok) (hFl : ρ.Full) (hI : HIn ρ c.toHCtx) (hp : Plac
   have hua : c.fp + o1 + 1 ≤ (copyM c.s (c.fp + o1)).seg.used := by
     rw [copyM_used]
     exact Nat.le_max_right _ _
-  refine (from_R0 (o3 := o3) (v := (c.s.read (c.fp + o1)).1) hR hFl (B'.pre.hin hI (copyM_core c.s (c.fp + o1)).1) B' hp hO hG hA' ⟨rfl, rfl, rfl, rfl⟩
+  refine (from_R0 (o3 := o3) (v := (c.s.read (c.fp + o1)).1) hR hFl (B'.pre.hin hI (copyM_core c.s (c.fp + o1)).1
+    ((hroom.same (copyM_uses _ hlt)).mono (by decide) (by decide))) B' hp hO hG hA' ⟨rfl, rfl, rfl, rfl⟩
     rfl rfl hua).bindR fun st h ↦ ?_
   rcases h with ⟨gX, hAX, hKX, hz⟩ | ⟨gW, hAW, -, hz⟩ | hs
   · exact .done _ (.inl ⟨hAX.pc, _, _, _, readE_ok (A3.cellAt_ok hlt) hz,
       a2pre_X H hF hat hfit hcs D hA1 B'.pre hAX hKX⟩)
-  · refine (w_spec hR hFl hI hp hE H hF hat.2.1 hfit hcs D hA1 B'.pre hAW).monoR fun st h ↦ ?_
+  · refine (w_spec hR hFl hI hp hE H hF hat.2.1 hfit hcs D hA1 B'.pre hAW
+      (hroom.uses (n := 1) (k := 0) (r := 1) (j := 1) ((copyM_uses _ hlt).trans (.bump _ hlt)))).monoR fun st h ↦ ?_
     rcases h with ⟨hpc, hO'⟩ | hs
     · exact .inr (.inl ⟨10190, by decide, hpc, _, readE_wild (A3.cellAt_ok hlt) hz, hO'⟩)
     · exact .inr (.inr hs)
   · exact .done _ (.inr (.inr hs))
 
 /-- **`read`'s contract** (`ReadSpec`), its code placed at `k`, the callees' contracts given. -/
-theorem read_spec (hR : ρ.Ok) (hFl : ρ.Full) (hp : Placed code k) (hI : HIn ρ c.toHCtx) (hcs : CacheSound c.s) (hE : ExecErrorNewE ρ c.rt c.S) (hO : OverE ρ c.rt c.S)
+theorem read_spec (hR : ρ.Ok) (hFl : ρ.Full) (hp : Placed code k) (hI : HIn ρ c.toHCtx) (hroom : Room ρ c.s 1 2) (hcs : CacheSound c.s) (hE : ExecErrorNewE ρ c.rt c.S) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ Arith.Reads.RC.pendGrowLabel 8 4 c.rt c.S) :
     ReadSpec ρ k c o1 o2 o3 mode := by
   intro H hF hat hfit
@@ -432,10 +436,10 @@ theorem read_spec (hR : ρ.Ok) (hFl : ρ.Full) (hp : Placed code k) (hI : HIn ρ
     show (c.s.slot j).1.count + 1 < 2 ^ 32
     have := hfit j
     omega, by show c.s.seg.nbump + 1 < 2 ^ 8; rw [H.pending.2]; decide⟩
-  refine (to_R0 (o3 := o3) hR hFl (B0.pre.hin hI (.refl _)) B0 hp hO (D.at_E H hF hat)
+  refine (to_R0 (o3 := o3) hR hFl (B0.pre.hin hI (.refl _) (hroom.mono (by decide) (by decide))) B0 hp hO (D.at_E H hF hat)
     (by simp only [RowKit.RC.gE]; exact xE_54 _ _)).bindR fun st1 h1 ↦ ?_
   rcases h1 with ⟨g1, hA1⟩ | hs
-  · exact tail_spec hR hFl hI hp hE hO hG H hF hat hfit hcs D hlt B0 hA1
+  · exact tail_spec hR hFl hI hp hE hO hG H hF hat hfit hcs D hlt B0 hA1 hroom
   · exact .done _ (.inr (.inr hs))
 
 end

@@ -98,7 +98,7 @@ theorem row_end (hp : Placed code k) (hR : E.Ok) (hF : E.Full) (hC : RowKit.Call
       (fun _ h ↦ by cases h) (fun _ h ↦ by cases h)
       ⟨⟨r.σ, r.h, r.tb, P.seg, trivial⟩,
         (RC.loads (k := k) (B := tagCut jumpT) (more := []) rfl (RC.gE_gh P _) P.on.held).plen⟩
-  exact DC.row_run hR hF hI P' hp rfl jumpW hC hrl hA
+  exact DC.row_run hR hF hI rfl P' hp rfl jumpW hC hrl hA
 
 end
 

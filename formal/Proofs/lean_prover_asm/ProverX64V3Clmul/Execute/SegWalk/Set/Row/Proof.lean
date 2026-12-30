@@ -31,7 +31,7 @@ open ProverAsm.Model.Hints (GPow)
 /-- **`row`'s contract** (5390 → 9534): `bump(c)` and the row of table `2`. -/
 def RowSpec [Host] (ρ : RunCfg) (k : Nat) (c : OpCtx) : Prop :=
   OpPre c → c.pc + 1 < 2 ^ 32 → c.s.seg.rows 2 < 2 ^ 32 → c.cnt < 2 ^ 32 →
-    ∀ ac s m, SegMem.SameRanges c.s s → RowPre c ac s m →
+    ∀ ac s m, SegMem.SameRanges c.s s → Room ρ s 1 2 → RowPre c ac s m →
     Eventually ρ.tr
       (fun st ↦ (st.pc = Host.addrOf (k + 9534) ∧
         OpNext c (fw c) ((s.bump ac).2.row 2) (c.pc + 1) c.fp 2
@@ -171,9 +171,9 @@ variable [Host] {k : Nat}
 /-- **`row`'s contract** (5390 → 9534). -/
 theorem row_spec {ρ : RunCfg} (hR : ρ.Ok) (hF : ρ.Full) (hp : Placed code k) {c : OpCtx} (hI : HIn ρ c.toHCtx) (hC : RowCallees ρ c.rt c.S) :
     RowSpec ρ k c := by
-  intro hop hpc1 hrl hcn ac s m hr hpre
+  intro hop hpc1 hrl hcn ac s m hr hroom hpre
   obtain ⟨σ, h, tb, B⟩ := bpre_of hop hpre
-  have hIr : HIn ρ (rc c s m σ h tb).ctx := hI.of_segStep hop.toPieceCore B.pre.step hr
+  have hIr : HIn ρ (rc c s m σ h tb).ctx := hI.of_segStep hop.toPieceCore B.pre.step hr (hroom.mono (Nat.le_refl _) (by decide))
   refine (to_tag hR hF hIr B hp hC.over hC.pend hpre.acW hpre.acW48 hpre.ac1W).bindR fun st h ↦ ?_
   rcases h with ⟨g, hA⟩ | h
   · obtain ⟨hg, -⟩ := hA.p
@@ -202,7 +202,7 @@ theorem row_spec {ρ : RunCfg} (hR : ρ.Ok) (hF : ρ.Full) (hp : Placed code k) 
         match i, hi with
         | 0, _ => exact ⟨⟨by decide, (show RowKit.offDirty setT 32 8 = true by decide)⟩, wc, hkc⟩)
     refine (DC.row_run (r := RowKit.rowDC (rc c s m σ h tb) setT setOk ac st.data σ' h' tb') hR hF
-      (hI.of_segStep hop.toPieceCore P.step (hr.trans (ProverAsm.Model.Segments.SegMem.bump_ranges s ac))) P hp rfl setW hC.toCallees hnR hA').monoR fun st' h' ↦ ?_
+      (hI.of_segStep hop.toPieceCore P.step (hr.trans (ProverAsm.Model.Segments.SegMem.bump_ranges s ac)) (hroom.uses (n := 1) (r := 1) (.bump s hpre.acLt))) rfl P hp rfl setW hC.toCallees hnR hA').monoR fun st' h' ↦ ?_
     rcases h' with ⟨g', hE⟩ | h'
     · exact .inl ⟨hE.pc, end_next P rfl hpc1 hsrc hE⟩
     · exact .inr h'

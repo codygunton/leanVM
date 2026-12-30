@@ -115,7 +115,7 @@ theorem store_err_eq {x : Mem GPow} {p : Nat} {v : LeanVM.Parameters.E} {e : Fau
 
 /-- **A store that fails.** -/
 theorem store_err (hP : c.Pre) (hp : Placed code k) (hg : MemGrowSpec c.rt c.S)
-    (hconf : MemConflictSpec c.rt c.S) (hfree : FreeSpec c.rt c.S) : StoreErr c k (Post c) := by
+    (hconf : MemConflictBareSpec c.rt c.S) (hfree : FreeSpec c.rt c.S) : StoreErr c k (Post c) := by
   intro x todo p ps e st hs h
   have hc := store_err_eq hs
   have hstop : ∀ r st', AllocAbort st' → Eventually (step1 Host.exe) (Post c r) st' :=
@@ -124,7 +124,7 @@ theorem store_err (hP : c.Pre) (hp : Placed code k) (hg : MemGrowSpec c.rt c.S)
   have hlt : p < (x.ensure p).used := by rw [Mem.used_ensure]; omega
   refine look_step hP hp _ todo p ps st1 h1 hlt (fun st2 h2 _ _ ↦ ?_)
     fun _ hnc _ ↦ absurd hc hnc
-  refine (conf_step hP hconf h2 hlt).bind fun st3 h3 ↦ h3.elim (fun h3 ↦ ?_) fun h3 ↦ .done _ (.inr (.of_alloc ⟨_, rfl⟩ h3))
+  refine (conf_step hP hconf h2 hlt).bind fun st3 h3 ↦ h3.elim (fun h3 ↦ ?_) fun h3 ↦ .done _ (.inr (h3.imp fun h ↦ ⟨⟨_, rfl⟩, h⟩))
   exact (err_copy_step hP hp hfree h3).bind fun st4 h4 ↦
     h4.elim (err_end_step hP hp hfree e) (hstop _ st4)
 

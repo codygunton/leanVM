@@ -63,7 +63,7 @@ theorem hintOk (hR : E.Ok) (hF : E.Full) (hE : ExecErrorNewE E rt (S - (walkFram
       rt (S - (walkFrame + 8)))
     (hSp : SpreadE E rt (S - (walkFrame + 8))) :
     Loop.HintOk E K LK rt S 13 := by
-  intro k hpl c s i n hp sp h sid m hIs htag P hL
+  intro k hpl c s i n hp sp h sid m hIs htag P hL hroom
   obtain ⟨-, -, hrt, hS⟩ := hIs
   obtain ⟨value, base, len, rfl⟩ : ∃ value base len, h = .fieldLimbs value base len := by
     cases h with
@@ -74,11 +74,11 @@ theorem hintOk (hR : E.Ok) (hF : E.Full) (hE : ExecErrorNewE E rt (S - (walkFram
     (P.on.loop_ok _ (List.mem_append_left _ List.mem_cons_self)).2
   have hh : HintAt m.dmem (hintAddr hp i) value base len :=
     c.LK.hintAt_fieldLimbs _ _ _ _ _ P.hint.2
-  have hOn : SegWalk.On E k (c.hctx s (hintAddr hp i) sid m) := ⟨hpl, hR, hF, hL.hctx _ _, hL.at P.hintReads.2⟩
+  have hOn : SegWalk.On E k (c.hctx s (hintAddr hp i) sid m) := ⟨hpl, hR, hF, hL.hctx hroom _ _, hL.at P.hintReads.2⟩
   show Eventually E.tr _ (⟨m, Host.addrOf (k + 843)⟩ : MachineState)
   exact hint_post_hspec hR hL hpl P (fw_keep hnw s (hintAddr hp i) sid m)
     (fieldLimbs_step _ _ _ _ _ _) (fun _ hs' ↦ fieldLimbsM_keeps hs')
-    (spec hOn hE hO hG hSp P.toHandler P.locals2 hh P.wf)
+    (spec hOn (hroom.mono (Nat.le_trans (by decide : 2 ≤ 6) (Nat.le_add_left 6 _)) (by decide)) hE hO hG hSp P.toHandler P.locals2 hh P.wf)
 
 end
 

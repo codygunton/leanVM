@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.ListsGrow
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Input.Round
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Input.Err
 public import ProverX64V3Clmul.Execute.SegWalk.RowKit.PushCall
@@ -54,7 +55,8 @@ variable [Host] {ρ : RunCfg} {k : Nat} {c : OpCtx} {la : BitVec 64} {hk : VecHd
 
 /-- **`grow_one` on a full `keccak_steps`** (5746 to 5749): the push's state, or a stop. -/
 theorem input_grow (hpl : KOn ρ k c la) (H : OpPre c) (P : LanesPre c la hk ks)
-    (M : Mid c la hk s m) (hS : StepAt c hk s m σ1 h1 tb1)
+    (M : Mid c la hk s m) (hS : StepAt c hk s m σ1 h1 tb1) (hrm : Room ρ s 1 1)
+    (hlanes : AnyStop ρ ∨ ks.size ≤ ProverAsm.Model.Execute.maxSteps)
     (hlaW : WordAt c.m0.dmem (c.R + 1328#64) 8 la.toNat)
     (hG : GrowOneE ρ lanesGrowOneSym 200 8 c.rt c.S) {lanes : KeccakState}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 5746)) (A : AfterIn c σ1 m lOk st.data)
@@ -69,7 +71,7 @@ theorem input_grow (hpl : KOn ρ k c la) (H : OpPre c) (P : LanesPre c la hk ks)
     A.r15 A.hole A.kept
   obtain ⟨hs0, -, hOn, hF, -, -, hbl, -⟩ := hS'
   have hrsp : rspOf st.data = c.R := A.rsp
-  have hU := hpl.at_step H hs0 (fun _ h ↦ h) M'.ranges
+  have hU := hpl.at_step H hs0 (fun _ h ↦ h) M'.ranges hrm
   obtain ⟨hS8, htop, e8⟩ := nums H
   have hnwOld : ∀ q ∈ hk.block lanesBytes, NoWrap q.1 q.2 := fun q hq ↦ (P.live q hq).2.2
   have hlaD : WordAt st.data.dmem (c.R + BitVec.ofNat 64 1328) 8 la.toNat :=
@@ -156,7 +158,7 @@ theorem input_grow (hpl : KOn ρ k c la) (H : OpPre c) (P : LanesPre c la hk ks)
     · have hl := lanes_off H P hs0 (List.mem_cons_of_mem _ hb)
       exact foot_off hOn (hnwOld b hb) hl.1 hl.2.1 hl.2.2 hq hf
   refine call_leafSOS hpc4 (hG σ1 hk) ⟨hPre, hpl.hin.onStk hrsp4, fun d q hq ↦ hpl.steps d q (la16 (by rw [← hrdi4]; exact hq)),
-    hU.hin.thaw_off hCP.toSegOn rfl hoffL⟩ (fun st5 hpc5 hrsp5 hQ ↦ ?_)
+    hU.hin.thaw_off hCP.toSegOn rfl hoffL, hlanes.imp_right fun h ↦ growFits_steps (by decide) h (by omega)⟩ (fun st5 hpc5 hrsp5 hQ ↦ ?_)
     fun st' h ↦ .done _ (.inr h)
   -- Back from `grow_one` (5749).
   obtain ⟨σ2, hk2, hrt, hraw, hcapP, hcap63, -, hlive, hbytes, hl, hmv, hno, -, hhk5, hdf5⟩ := hQ

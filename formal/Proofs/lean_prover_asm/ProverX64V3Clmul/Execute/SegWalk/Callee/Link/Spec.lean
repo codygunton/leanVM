@@ -40,7 +40,7 @@ theorem hash_stage (hp : Placed SegmentLink.code k)
     (W : HalfWalks SegmentLink.code (jumpTable SegmentLink.code) h)
     (WL : Walks SegmentLink.code (jumpTable SegmentLink.code) segCuts h.L) (P : c.Pre) (A : SAcc E c)
     (hreh : LinksRehashFor E (2 ^ 32) c.S) (hgo : GrowOneL E u32GrowOneLabel 4 4 c.rt c.S)
-    (st : MachineState) (hA : AtHash c h k x y s1 st) :
+    (hfit : AnyStop E ∨ (s1.seg.links x.toNat).length ≤ 2 ^ 51) (st : MachineState) (hA : AtHash c h k x y s1 st) :
     Eventually E.tr (fun st' ↦ (∃ σ2 h2 tb2, SB c σ2 h2 (setLinksS s1 (fun k ↦
         if k = x.toNat then s1.seg.links x.toNat ++ [y.toNat] else s1.seg.links k)) tb2
           st'.data.dmem ∧ Body (c.lctx h.L) x y 0 st'.data ∧
@@ -80,7 +80,7 @@ theorem hash_stage (hp : Placed SegmentLink.code k)
       show ((h2Y kY (.reg h.cR)).eval env).toNat % 256 = _
       rw [eval_h2Y kY_eval hc0]
       exact Nat.mod_eq_of_lt (HashTable.h2 (foldHash32 x)).toNat_lt
-  refine (push_half hp WL G (A.lacc P hsz hpl) hreh hgo st1 (hd ▸ H') (Rg.of_leaf h9 O1 (by simp) (by simp)) T hpc1
+  refine (push_half hp WL G (A.lacc P hsz hpl) hreh hgo (by rw [hmp]; exact hfit) st1 (hd ▸ H') (Rg.of_leaf h9 O1 (by simp) (by simp)) T hpc1
     ((O1.rv (.rsi, hashY kY (.reg h.cR)) (by simp)).trans hash)
     (O1.rv (.rdx, .lit 0) (by simp))
     (h2At_of_h2YL kY_eval hc0 (O1.vr (.mm0, _) List.mem_cons_self))
@@ -116,8 +116,8 @@ theorem half_stage (hp : Placed SegmentLink.code k)
     (W : HalfWalks SegmentLink.code (jumpTable SegmentLink.code) h)
     (WL : Walks SegmentLink.code (jumpTable SegmentLink.code) segCuts h.L) (P : c.Pre) (A : SAcc E c)
     (hO : OverE E c.rt c.S) (hreh : LinksRehashFor E (2 ^ 32) c.S)
-    (hgo : GrowOneL E u32GrowOneLabel 4 4 c.rt c.S) (st : MachineState)
-    (B : SB c σ1 h1 (s1.ensure x.toNat) tb1 st.data.dmem) (SR : SegMem.SameRanges c.s s1) (Rg : Body (c.lctx h.L) x y 0 st.data)
+    (hgo : GrowOneL E u32GrowOneLabel 4 4 c.rt c.S) (hfit : AnyStop E ∨ (s1.seg.links x.toNat).length + 1 ≤ 2 ^ 51)
+    (st : MachineState) (B : SB c σ1 h1 (s1.ensure x.toNat) tb1 st.data.dmem) (SR : SegMem.SameRanges c.s s1) (Rg : Body (c.lctx h.L) x y 0 st.data)
     (h14 : reg st.data .r14 = c.sa) (hcR : reg st.data h.cR = BitVec.ofNat 64 x.toNat)
     (haR : (reg st.data h.aR).toNat % 2 ^ 32 = x.toNat)
     (hrdi : h.ent = true → reg st.data .rdi = c.sa) (hpc : st.pc = Host.addrOf (k + h.cov)) :
@@ -128,7 +128,12 @@ theorem half_stage (hp : Placed SegmentLink.code k)
   refine (slot_stage hp W P A hO st B (SR.trans (SegMem.ensure_ranges _ _)) Rg h14 hcR haR hrdi hpc).bindR fun st1 h1 ↦ ?_
   rcases h1 with h1 | h1
   · rw [linkTo_eq]
-    exact hash_stage hp W WL P A hreh hgo st1 h1
+    refine hash_stage hp W WL P A hreh hgo (hfit.imp_right fun h ↦ ?_) st1 h1
+    -- The marked cell has the links of the machine before it.
+    have e := congrArg (fun t : SegMem GPow ↦ (t.seg.links x.toNat).length) (linkTo_eq s1 x.toNat y.toNat)
+    have hle := (SegMem.Le.linkTo s1 x.toNat y.toNat).links x.toNat
+    simp only [setLinksS, ↓reduceIte, List.length_append, List.length_singleton] at e
+    omega
   · exact .done _ (.inr h1)
 
 /-! ## The entry -/
@@ -376,7 +381,7 @@ public section
 /-- **`Segment::link` meets `LinkE`** with 64 bytes of stack above its callees' `S`. -/
 theorem link_E [Host] {k : Nat} (hp : Placed SegmentLink.code k) {E : RunCfg} (hE : E.Ok) {S : Nat} (hO : OverE E E.rt S)
     (hreh : LinksRehashFor E (2 ^ 32) S) (hgo : GrowOneL E u32GrowOneLabel 4 4 E.rt S) : LinkE E E.rt (S + 64) := by
-  intro σ h s pg pgt ga n gh tb m0 ⟨hpre, hseg⟩
+  intro σ h s pg pgt ga n gh tb m0 ⟨hpre, hseg, hroom⟩
   let c : SCtx := ⟨E.rt, S, σ, h, s, pg, pgt, ga, n, gh, tb, m0⟩
   have P : c.Pre := hpre
   have A : SAcc E c := ⟨hE, rfl, hseg⟩
@@ -386,13 +391,16 @@ theorem link_E [Host] {k : Nat} (hp : Placed SegmentLink.code k) {E : RunCfg} (h
   have hy : y.toNat = u32Arg c.m0 .rdx := rfl
   rw [show Kraken.label! linkLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
   refine (entry_stage hp P A hx hy).bindR fun st1 ⟨B1, R1, h14, h15, hsi, hdi, hpc1⟩ ↦ ?_
-  refine (half_stage (h := halfA) hp halfA_walks segA_walks P A hO hreh hgo st1 B1 (.refl _) R1 h14 h15 hsi
+  refine (half_stage (h := halfA) hp halfA_walks segA_walks P A hO hreh hgo
+    (hroom.imp_right fun hr ↦ (hr.links _).trans (by decide)) st1 B1 (.refl _) R1 h14 h15 hsi
     (fun _ ↦ hdi) hpc1).bindR fun st2 h2 ↦ ?_
   rcases h2 with ⟨σ2, h2, tb2, B2, R2, h142, hpc2⟩ | h2
   swap
   · exact .done _ (.inr h2)
   refine (used_stage hp P A st2 B2 R2 (h142 rfl) hpc2).bindR fun st3 ⟨B3, R3, h143, hdx, hpc3⟩ ↦ ?_
-  refine (half_stage (h := halfB) hp halfB_walks segB_walks P A hO hreh hgo st3 B3 (SegMem.linkTo_ranges _ _ _) R3 h143 hdx R3.kR
+  refine (half_stage (h := halfB) hp halfB_walks segB_walks P A hO hreh hgo
+    (hroom.imp_right fun hr ↦ (Nat.add_le_add_right ((SegMem.Le.linkTo s x.toNat y.toNat).links y.toNat) 1).trans (by
+      have := hr.links y.toNat; omega)) st3 B3 (SegMem.linkTo_ranges _ _ _) R3 h143 hdx R3.kR
     (fun h' ↦ absurd h' (by decide)) hpc3).bindR fun st4 h4 ↦ ?_
   rcases h4 with ⟨σ4, h4, tb4, B4, R4, -, hpc4⟩ | h4
   swap

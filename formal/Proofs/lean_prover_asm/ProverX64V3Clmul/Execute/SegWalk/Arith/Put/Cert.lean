@@ -33,6 +33,14 @@ theorem s3_ranges (X : PCtx) : SegMem.SameRanges X.s (s3 X) := by
   · exact s2_ranges X
   · exact (s2_ranges X).trans (SegMem.event_ranges _ _)
 
+/-- The stored cell pushes no event. -/
+theorem s2_events {X : PCtx} : (s2 X).seg.events.size = X.s.seg.events.size :=
+  congrArg Array.size (((ProverAsm.Model.Segments.SegMem.setSlot_rest (s1 X) X.t (newCell X)).2.2.2.1).trans (ProverAsm.Model.Segments.SegMem.slot_events (s0 X) X.t))
+
+/-- The machine before `spread` has the room that the machine before the `put` has. -/
+theorem s3_room [Kraken.Labels] {ρ : RunCfg} {X : PCtx} (hr : Room ρ X.s 1 1) (hc : X.t < 2 ^ 28) (hw : (cx X).state ≠ .written) : Room ρ (s3 X) 1 1 :=
+  hr.uses (ProverAsm.Model.Segments.Uses.stored X.s hc X.v hw)
+
 variable [Host] {ρ : RunCfg} {X : PCtx} {B : Cut2} {g : Nat → BitVec 64}
 
 /-- **A cut of the piece is within the run's bytes**: region `2 + j` is `rest[j]`, which the run may read, and write unless the cut reads it only. -/

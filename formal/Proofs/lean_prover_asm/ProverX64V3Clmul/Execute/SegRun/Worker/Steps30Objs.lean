@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Steps30Model
+public import ProverX64V3Clmul.Execute.SegWalk.ShortNames
 
 /-!
 # The segment worker (x86-64): the walk's objects at `walk::<Segment>`'s call (node 30)
@@ -240,6 +241,25 @@ theorem names_of {sx xc cb sb : List Region} {t0 : RawTable Nat Cell}
   refine ⟨q, sl, ?_, (hcp i hi' hsz).2 8 (by simp) sl hsl, hlt, hnw, hrd⟩
   have h := (hcp i hi' hsz).2 0 (by simp) q (by rw [BitVec.add_zero]; exact hq)
   rwa [BitVec.add_zero] at h
+
+/-- **The names of the run's streams are short** where those at the entry are: the length word is copied. -/
+theorem few_of {sx xc cb sb : List Region} {t0 : RawTable Nat Cell}
+    (hO : Own1 c g cc cb sb t0 d) (hSD : StreamsDone c g cc sx d.dmem)
+    (hCD : CountsDone c g xc d.dmem) (hR : RunG c g cc)
+    (hN : ∀ i < c.s.2.1.streams.size, SegWalk.NameFew c.m0.dmem (c.hs.ptr + BitVec.ofNat 64 (40 * i))) :
+    ∀ hs es hc pcs, RunAt d.dmem (c.fw 496) hs es hc pcs (c.x0 cc).2.1 →
+      ∀ i < (c.x0 cc).2.1.streams.size, SegWalk.NameFew d.dmem (hs.ptr + BitVec.ofNat 64 (40 * i)) := by
+  intro hs es hc pcs hrun i hi sl hw
+  have hr0 := runAt_of he hhi hv hF hO hSD hCD hR
+  have hptr : hs.ptr = g 134 := BitVec.eq_of_toNat_eq (hrun.streams.2.1.2.symm.trans hr0.streams.2.1.2)
+  have hi' : i < c.ns := x0_streams_size (c := c) cc ▸ hi
+  obtain ⟨hsz, -⟩ := x0_stream hi
+  rw [hptr] at hw
+  rcases hSD with ⟨h0, -, -⟩ | ⟨-, -, -, hcp⟩
+  · omega
+  obtain ⟨q, sl0, -, hsl, -⟩ := he.names i hsz
+  obtain rfl : sl = sl0 := hw.2.symm.trans ((hcp i hi' hsz).2 8 (by simp) sl0 hsl).2
+  exact hN i hsz sl hsl
 
 omit [GPowTable T] [SharedGPowTable T] he hhi in
 /-- **The seeds' table at the segment's `88`** (frame 312): `Prediction::args`' result, its header

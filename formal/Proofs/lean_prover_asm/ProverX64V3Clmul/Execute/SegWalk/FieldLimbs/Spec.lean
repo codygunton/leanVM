@@ -45,7 +45,7 @@ theorem opre (H : HandlerPre c) (hl2 : HintLocals2 c.m0.dmem c.R c.prog c.pc)
 
 /-- **`FieldLimbs`'s contract**, its code placed at `k`: from its entry (directive 843),
 `PutEach.HSpec` of `fieldLimbsM`. -/
-theorem spec (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S) (hO : OverE ρ c.rt c.S)
+theorem spec (hp : On ρ k c) (hroom : Room ρ c.s 2 1) (hE : ExecErrorNewE ρ c.rt c.S) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S)
     (hSp : SpreadE ρ c.rt c.S) (H : HandlerPre c) (hl2 : HintLocals2 c.m0.dmem c.R c.prog c.pc)
@@ -62,7 +62,8 @@ theorem spec (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S) (hO : OverE ρ c.
     · refine (obs_tail T hB).bindR fun st2 h2 ↦ ?_
       rcases h2 with hD | ⟨hbl, hL⟩
       · exact .done _ hD
-      · refine (limbs_run hp hO hG hSp T.H.toHFrame T.H.sites (ProverAsm.Model.Segments.SegMem.observe_ranges _ _) hbl hl hlen.2 hL).monoR fun st3 h3 ↦ ?_
+      · refine (limbs_run hp hO hG hSp T.H.toHFrame T.H.sites (ProverAsm.Model.Segments.SegMem.observe_ranges _ _)
+          (hroom.uses (n := 1) (r := 1) (j := 0) (.observe _ _)) hbl hl hlen.2 hL).monoR fun st3 h3 ↦ ?_
         rcases h3 with ⟨hpc, hN⟩ | h3
         · exact .inl ⟨hpc, _, fl_ok T.ht hbl, hN⟩
         · exact .inr (.inr h3)

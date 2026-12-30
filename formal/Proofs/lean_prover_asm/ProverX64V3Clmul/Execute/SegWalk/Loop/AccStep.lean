@@ -219,7 +219,9 @@ theorem Acc.step (h : Acc c a s [] m) (hon : On c s m) (hown : s.mem.seg.own = a
     have := hpos b hb1
     unfold Apart at hap; omega
   refine ⟨h.start, ?_, tableStep_trans h.table hst.table, ?_, ?_,
-    fun e he ↦ h.empty e (hst.empty e he), h.hole.trans hst.hole, hst.g.trans h.g, fun q hq ↦ h.sites q (hst.sites hon hq)⟩
+    fun e he ↦ h.empty e (hst.empty e he), h.hole.trans hst.hole, hst.g.trans h.g, fun q hq ↦ h.sites q (hst.sites hon hq), by
+      rw [hst.taken.1]
+      exact ⟨h.names.1, fun i hi j hj ↦ (hst.names i hi j hj).trans (h.names.2 i hi j hj)⟩⟩
   · -- memory
     refine frame_absorb (G' := fun p ↦ InRegions s.h.blocks p ∨ InRegions s.blocks p)
       (frame_mono' (Frame.trans h.frame hst.frame) (fun p hp ↦ ?_) (fun _ h ↦ h)) hblk

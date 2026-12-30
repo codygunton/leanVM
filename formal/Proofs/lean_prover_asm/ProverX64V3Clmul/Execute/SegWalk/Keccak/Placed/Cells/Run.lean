@@ -72,7 +72,7 @@ theorem cells_ok {c : OpCtx} {la : BitVec 64} (hp : KOn ρ k c la) {hk : VecHdr}
     {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags} {lanes : KeccakState}
     {w : List Nat × UInt64} {s : SegMem GPow} {base : Nat} {m : MachineData} {cc : Fin 8}
     (P : Pre c mo tail b8 cap out x flags la hk ks) (hcc : flags.place = some cc)
-    (B : BaseDone c la hk ks lanes out w s base m) :
+    (B : BaseDone c la hk ks lanes out w s base m) (hrm : SegWalk.Room ρ s 1 1) :
     ∃ q : PC, q.r.c = c ∧ q.r.s = s ∧ q.la = la ∧ q.hk = hk ∧ q.ks = ks ∧ q.lanes = lanes ∧
       q.cc = cc ∧ q.base = base ∧ q.w = w ∧
       Eventually ρ.tr (Goal ρ k q) ⟨m, Host.addrOf (k + 6768)⟩ := by
@@ -103,7 +103,7 @@ theorem cells_ok {c : OpCtx} {la : BitVec 64} (hp : KOn ρ k c la) {hk : VecHdr}
       readsOff := P.readsOff
       callees := Cl
       placed := hp
-      under := M0.under hp P.readsOff
+      under := M0.under hp P.readsOff hrm
       loc := L
       baseLt := B.baseLt
       lanesW := B.lanesW

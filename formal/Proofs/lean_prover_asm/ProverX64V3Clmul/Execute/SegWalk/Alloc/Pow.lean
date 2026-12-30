@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Alloc.Steps
+import ProverX64V3Clmul.Execute.SegWalk.ModelUses
 import Mathlib.Tactic.IntervalCases
 
 /-!
@@ -76,6 +77,20 @@ theorem noteS_ranges (s : SegMem GPow) (nf nf' : Nat) : SegMem.SameRanges s (not
   split
   · exact ((SegMem.gGrow_ranges s nf').trans (SegMem.gNote_ranges _ nf)).trans (SegMem.ensure_ranges _ _)
   · exact (SegMem.gGrow_ranges s nf').trans (SegMem.gNote_ranges _ nf)
+
+omit [Host] in
+/-- `noteS` adds nothing to the segment's lists. -/
+theorem noteS_uses (s : SegMem GPow) {nf nf' : Nat} (h : nf' ≤ maxCells) : ProverAsm.Model.Segments.Uses 0 0 s (noteS s nf nf') := by
+  have h1 : ProverAsm.Model.Segments.Uses 0 0 s ((s.gGrow nf').gNote nf) := by
+    refine ProverAsm.Model.Segments.Uses.trans (k := 0) (j := 0) ?_ (gNote_uses _ nf)
+    unfold SegMem.gGrow
+    split
+    · exact .refl s
+    · exact .abandon s
+  unfold noteS
+  split
+  · exact h1.trans (.ensure _ (by omega))
+  · exact h1
 
 /-- The stride's address, ghost 24 at an edge to a product. -/
 theorem gCov_24 (H : PathPre c ptr size nf) {E : Env} (hg : Gh c ptr size nf E.vars) :
@@ -159,13 +174,14 @@ theorem join1_end (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
     covS_eval hg.nf hnf hg.ns hns
   have hsr := noteS_ranges c.s nf (nf + size)
   have hown := hsr.1
+  have hroom : Room ρ (noteS c.s nf (nf + size)) 1 1 := hp.hin.room.uses (n := 1) (k := 0) (r := 1) (j := 0) (noteS_uses c.s hnl)
   -- At `join2` in `PJ`, `join2_next` ends the path.
-  have hfin : ∀ {s1 : SegMem GPow} {w : K}, SegMem.SameRanges c.s s1 →
+  have hfin : ∀ {s1 : SegMem GPow} {w : K}, SegMem.SameRanges c.s s1 → Room ρ s1 1 1 →
       allocTail c.s nf (nf + size) (c.fp + ptr) = s1.put (c.fp + ptr) (ofK w) →
       ∀ {g' : Nat → BitVec 64} {st' : MachineState},
         At2 k c.m0 8 (Out c) NoH join2 (PJ c ptr size nf s1 w) g' st' →
-        Eventually ρ.tr (PathEnd ρ k c ptr size nf) st' := fun _ he _ _ hA2 ↦
-    (join2_next hp hO hG hSp H hA2).monoR fun _ h ↦
+        Eventually ρ.tr (PathEnd ρ k c ptr size nf) st' := fun _ hr he _ _ hA2 ↦
+    (join2_next hp hO hG hSp H hA2 hr).monoR fun _ h ↦
       h.elim (fun ⟨h1, h2, h3⟩ ↦ .inl ⟨h1, hpl, hnl, he ▸ h2, h3⟩) (.inr ∘ .inr ∘ .inr)
   refine hp.walk hA (cut_rs hp (B := join1) rfl rfl hg _) wJoin1 ⟨trivial, trivial, trivial⟩ ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩
   · -- The table not covering `next_free`: the flag, the word `1`.
@@ -185,6 +201,7 @@ theorem join1_end (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
         ok_join1Join2_flag rfl))
     have hg' : Gh c ptr size nf (gOf [(27, .lit 1)] (join1.envAt k g st.data)) := hg.over (by decide)
     refine hfin (s1 := (noteS c.s nf (nf + size)).abandon) (w := 1) (hsr.trans (SegMem.abandon_ranges _))
+      (hroom.uses (n := 1) (k := 0) (r := 1) (j := 0) (.abandon _))
       (by rw [allocTail_eq, gPow_uncovered hcs])
       (hA.next (B := join2) (σ := [(27, .lit 1)]) (p := 4) (lim := limFlag) hm hpc
         ok_join1Join2.1 (fresh2_none (by decide)) (fun q hq ↦ by cases hq) (bound_rs H rfl rfl hg')
@@ -231,7 +248,7 @@ theorem join1_end (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
     have hg3 : Gh c ptr size nf (gOf σProd (cov2.envAt k (gOf σCov (join1.envAt k g st.data))
         st'.data)) := hg2.over (by decide)
     refine hfin (s1 := noteS c.s nf (nf + size))
-      (w := (noteS c.s nf (nf + size)).mem.g.pow nf) hsr
+      (w := (noteS c.s nf (nf + size)).mem.g.pow nf) hsr hroom
       (by rw [allocTail_eq, gPow_covered hcs])
       (hA2.next (B := join2) (σ := σProd) (p := 4) (lim := []) hm2 hpc2 ok_cov2Join2.1
         (fresh2_none (by decide)) (fun q hq ↦ by cases hq) (bound_rs H rfl rfl hg3)

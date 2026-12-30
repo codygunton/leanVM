@@ -106,7 +106,7 @@ theorem grow_stage (hp : Placed code k) (W : Walks code jt cuts c.L) (G : c.Geo)
     (hgo : GrowOneL E u32GrowOneLabel 4 4 c.rt c.S)
     (st : MachineState) (H : LE E c σ st.data.dmem ctrl g mp lvh) (B : Body c x y r9 st.data)
     (V : VecRegs c ctrl g i st.data) (hfull : (lvh i).cap.toNat = (g.val i).length)
-    (hpc : st.pc = Host.addrOf (k + c.L.grow)) :
+    (hfit : AnyStop E ∨ ProverX64V3Clmul.Runtime.GrowFits 4 (lvh i)) (hpc : st.pc = Host.addrOf (k + c.L.grow)) :
     Eventually E.tr (fun st' ↦ (∃ σ' lvh',
       LStep c σ (lb ctrl g lvh) σ' (lb ctrl g lvh') st.data st'.data ∧
       LE E c σ' st'.data.dmem ctrl g mp lvh' ∧ Body c x y r9 st'.data ∧ VecRegs c ctrl g i st'.data ∧
@@ -133,7 +133,7 @@ theorem grow_stage (hp : Placed code k) (W : Walks code jt cuts c.L) (G : c.Geo)
   have hdf1 : st1.data.df = false := hm1.df.trans B.df
   obtain ⟨hs1, H1⟩ := H.keepE G hk1 fun p hp ↦ hw1 p fun h ↦ hp (ret_wr G h)
   obtain ⟨hlab, hret⟩ := hpc1
-  have hrun := hgo σ (lvh i) st1.data ⟨growPre H1.toLH G hrsp1 hdf1 V.le V.full hrdi1, H1.growIn A G hrsp1 V.le V.full hrdi1⟩
+  have hrun := hgo σ (lvh i) st1.data ⟨growPre H1.toLH G hrsp1 hdf1 V.le V.full hrdi1, H1.growIn A G hrsp1 V.le V.full hrdi1 hfit⟩
   rw [show st1 = ⟨st1.data, Kraken.label! u32GrowOneLabel⟩ from by rw [← hlab]]
   refine hrun.bindR fun st2 h2 ↦ ?_
   rcases h2 with ⟨hpc2, hrsp2, hpost⟩ | hstop
@@ -385,6 +385,7 @@ theorem push_stage (hp : Placed code k) (W : Walks code jt cuts c.L) (G : c.Geo)
 reaches the copy's end with `y` pushed onto `x`'s links, the links' blocks taken along. -/
 theorem push_half (hp : Placed code k) (W : Walks code jt cuts c.L) (G : c.Geo) (A : LAcc E c)
     (hreh : LinksRehashFor E (2 ^ 32) c.S) (hgo : GrowOneL E u32GrowOneLabel 4 4 c.rt c.S)
+    (hfit : AnyStop E ∨ (linksOf mp x.toNat).length ≤ 2 ^ 51)
     (st : MachineState) (H : LE E c σ st.data.dmem ctrl g mp lvh) (B : Body c x y r9 st.data)
     (T : TabRegs c ctrl g x st.data) (hpc : st.pc = Host.addrOf (k + c.L.grp))
     (hrsi : reg st.data .rsi = BitVec.ofNat 64 (foldHash32 x)) (hrdx : reg st.data .rdx = 0#64)
@@ -436,7 +437,8 @@ theorem push_half (hp : Placed code k) (W : Walks code jt cuts c.L) (G : c.Geo) 
         Body c x y r9 st'.data ∧ (c.L.last = false → reg st'.data .r14 = c.a) ∧
         st'.pc = Host.addrOf (k + c.L.fin)) ∨ E.Stp st') st1 := by
     intro σ1 ctrl1 g1 mp1 lvh1 i1 st1 s1 H1 B1 V1 hk hv hoth hfull hpc1
-    refine (grow_stage hp W G A hgo st1 H1 B1 V1 hfull hpc1).bindR fun st2 h ↦ ?_
+    refine (grow_stage hp W G A hgo st1 H1 B1 V1 hfull
+      (hfit.imp_right fun h ↦ .of_lt (by decide) (by rw [hfull, hv]; exact h)) hpc1).bindR fun st2 h ↦ ?_
     rcases h with ⟨σ2, lvh2, s2, H2, B2, V2, hroom, hpc2⟩ | h
     · exact fin st2 (s1.trans H.la H.live s2) H2 B2 V2 hk hv hoth hroom hpc2
     · exact .done _ (.inr h)

@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.SeedOwnProve
+public import ProverX64V3Clmul.Execute.ExecOnce.TightKit
 public import ProverX64V3Clmul.Execute.SegRun.Top.OnceCallees
 public import ProverX64V3Clmul.Execute.SegRun.Top.SegCuts
 public import ProverX64V3Clmul.Shim.StartK.OrStop
@@ -8,6 +9,7 @@ import ProverAsm.Contract.Prove.SegSerial
 import ProverX64V3Clmul.Execute.ExecOnce.ExecPlacedOf
 import ProverX64V3Clmul.Execute.ExecOnce.OnceClosed
 import ProverX64V3Clmul.Execute.ExecOnce.OnceTotal
+import ProverX64V3Clmul.Execute.ExecOnce.TightShare
 import ProverX64V3Clmul.Execute.SegRun.Top.PoolShare
 import ProverX64V3Clmul.Execute.SegRun.Top.Prep.JoinStopLeast
 import ProverAsm.Heavy
@@ -39,7 +41,6 @@ open ProverX64V3Clmul.DispKit (Runs RunsBy SetupStops SetupStopIn SetupStopOf Se
 open ProverX64V3Clmul.Execute.SegRun.Top (AtRet AtLaunch DispatchCuts segRun_cuts cuts_of_launch loopBy_seed pool_of_call joinLib_of_contracts workerPlaced_of_codes gpowNew_of_contracts)
 open ProverX64V3Clmul.Execute.SegRun.Top.Prep (JoinStop allocAbort_ok)
 open ProverX64V3Clmul.Execute.SegRun.Top.Serial (LoopBy ShortBy CallLib LaunchLib lib_of_entry)
-open ProverX64V3Clmul.Execute.WalkMem (fixedKit rowsHeld)
 open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Shim (cpuProveLabel WitnessIn)
 open ProverX64V3Clmul.Shim.StartK (StartSpecAlloc startWrites)
@@ -58,6 +59,8 @@ structure RunCall [Host] (rt : Runtime) (tb : BitVec 64) (off S ks : Nat) (x : I
   prog : c.prog = x.prog
   seed : c.x0 = seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1
   emits : c.es0 = []
+  /-- What the callees share: a kit without names, whose reads `R` are some of those of `execute_once`'s call. No `2 ^ 59` consecutive bytes are all in `R`. -/
+  kit : ∃ R, c.K = tightKit R ∧ SegWalk.NoLong R
   pre : SegRun.Top.Leave.StartPre c
   layout : SegRun.Top.Layout c
   /-- The callees' contracts at this call, for a claim's stack `Sc`: what each pass takes (`cuts_of_ready`, `segRun_libs`). -/
@@ -145,7 +148,9 @@ theorem seed_heap {Sl Sw Sc k ks ke : Nat} {seg : Bool} {Stp Cs : MachineState �
         EndAtOf (rt.withBudget Sl) (callOf (rt.withBudget Sl) (S + segRunFrame) σ program m) wb
           (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
           x.prog (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)
-          (HeapByte (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0) (CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 G S T r t st.data) S T k ke ks seg r t st)
+          (HeapByte (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0)
+          (fun R bl ↦ CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 G S T r t st.data R bl ∧
+            TightAt R (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams st.data) S T k ke ks seg r t st)
         ⟨m, Host.addrOf k⟩ := by
   obtain ⟨wb, hw, hwl⟩ := h.witness
   have hTa := h.tabled hb
@@ -202,21 +207,21 @@ theorem call_cuts {Stop : MachineState → Prop} {Sl Sw Sc k ks ke T : Nat} {G Z
     (h : EndAtOf (rt.withBudget Sl) (callOf (rt.withBudget Sl) (S + segRunFrame) σ program m) wb
       (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
       x.prog (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)
-      (HeapByte Z σ2 m2) (CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 G S T r t st.data) S T k ke ks true r t st) :
+      (HeapByte Z σ2 m2)
+      (fun R bl ↦ CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 G S T r t st.data R bl ∧
+        TightAt R (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams st.data) S T k ke ks true r t st) :
     ∃ c, RunCall (rt.withBudget Sl) tb off S ks x program m c ∧ st = ⟨c.m0, Host.addrOf c.k⟩ ∧
       Eventually (step1 Host.exe) (fun st ↦ AtRet c st ∨ AllocAbort st ∨ ∃ s t yp p n, LoopBy s ∧ DispatchCuts Stop off c s t yp p n st) st := by
-  obtain ⟨-, hnw, pb, bl', -, hpc, -, hP, hC⟩ := h
+  obtain ⟨-, hnw, pb, bl', -, hpc, -, hP, hC, R', hTi⟩ := h
   let e0 : SegRun.Top.Ctx :=
-    { K := fixedKit (eoReadsOf (callOf (rt.withBudget Sl) (S + segRunFrame) σ program m) wb pb) rowsHeld,
-      KSreads := eoReadsOf (callOf (rt.withBudget Sl) (S + segRunFrame) σ program m) wb pb,
-      KSentries := fun _ _ _ ↦ True, E := topoEnv fun _ ↦ False, rt := rt.withBudget Sl, S := S, σ0 := r,
+    { K := tightKit R', KSreads := R', KSentries := fun _ _ _ ↦ True, E := topoEnv fun _ ↦ False, rt := rt.withBudget Sl, S := S, σ0 := r,
       plan := (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1, prog := x.prog, threads := T,
       x0 := seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1,
       es0 := [], bl0 := bl', tb0 := t, m0 := st.data, k := ks }
   have e1 : SegRun.workerFrame = 2096 := rfl
   have e2 : WalkMem.walkFrame = 2688 := rfl
   have e3 : drainFrame = 128 := rfl
-  obtain ⟨W, -, hst, -, hpool, hro, hrd, ht, hfit⟩ := pool_of_call (c := e0) (Sd := 0) hC hP hG (by show 0 + drainFrame + 232 ≤ S + _; omega)
+  obtain ⟨W, -, hst, -, hpool, hro, hrd, ht, hfit⟩ := pool_of_call (c := e0) (Sd := 0) (hC.sub hTi.sub) (fun W hW ↦ (hP W hW).tight hTi) hG (by show 0 + drainFrame + 232 ≤ S + _; omega)
   have hR := hRC.withBudget
   have hal : ∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0 := by
     intro q hq
@@ -239,7 +244,7 @@ theorem call_cuts {Stop : MachineState → Prop} {Sl Sw Sc k ks ke T : Nat} {G Z
     (workerPlaced_of_codes hcode hx hal') h1 h2 h3 ⟨W, rfl⟩
   obtain ⟨d, pc⟩ := st
   obtain rfl : pc = Host.addrOf ks := hpc
-  refine ⟨e0.withW W, ⟨rfl, rfl, rfl, ht, rfl, rfl, rfl, rfl, hst, B.layout, ⟨Sc, L, F⟩, hr⟩, rfl, segRun_cuts j1 j2 L F hst hR.1 hS' hpool loopBy_seed (.start hv hsp) fun e he ↦ ?_⟩
+  refine ⟨e0.withW W, ⟨rfl, rfl, rfl, ht, rfl, rfl, rfl, rfl, ⟨R', rfl, hTi.few⟩, hst, B.layout, ⟨Sc, L, F⟩, hr⟩, rfl, segRun_cuts j1 j2 L F hst hR.1 hS' hpool loopBy_seed (.start hv hsp) fun e he ↦ ?_⟩
   rw [show (e0.withW W).x0 = _ from seedState_start hser.start] at he
   exact run_no_error hv hsp hser he
 

@@ -65,11 +65,11 @@ variable [Host] {ρ : RunCfg} {k : Nat} {c : OpCtx} {la : BitVec 64} {hk : VecHd
 /-- **`KeccakInput`'s exit from 9628**, `ExecError::new`'s contract given. -/
 theorem read_err (hp : KOn ρ k c la) (hE : ExecErrorNewE ρ c.rt c.S) :
     ReadErr ρ k c la hk ks := by
-  intro mo tail b8 cap out x flags s m P M
+  intro mo tail b8 cap out x flags s m P M hrm
   have H := P.toOpPre
   obtain ⟨σ1, h1, tb1, A⟩ := M.atL P
   have HZ := A.hframe H
-  have hU := A.under hp P.readsOff
+  have hU := A.under hp P.readsOff hrm
   have hg := CellsKit.gE_gh HZ 0
   have hprog : WordAt m.dmem (c.R + 88#64) 8 c.prog :=
     ErrKit.kept_word H M.toOpEnd (by decide) (by decide) (by decide) P.frameW.progW

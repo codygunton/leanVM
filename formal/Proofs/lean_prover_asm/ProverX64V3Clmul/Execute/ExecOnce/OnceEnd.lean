@@ -186,7 +186,7 @@ theorem seed_end (hpl : Placed code k) (hke : Placed ExecuteMem.code ke)
           st.data.dmem.get? q = m.dmem.get? q) ∧
       EndAt rt (callOf rt (S + segRunFrame) σ p m) (planNew (p.decoded.compiled p.decoded.hints) p.decoded.witness).1
         x.prog (seedState (p.decoded.compiled p.decoded.hints) p.decoded.witness p.decoded.mainFrame x.input.word0
-          x.input.word1) (HeapByte Z σ0 m0) (CallShare tb cell off σs ms (EntryWr tb cell off σs ms m.dmem σ H m (· ∈ onceBuf m)) S T r t st.data) S T k ke ks
+          x.input.word1) (HeapByte Z σ0 m0) (fun R bl ↦ CallShare tb cell off σs ms (EntryWr tb cell off σs ms m.dmem σ H m (· ∈ onceBuf m)) S T r t st.data R bl ∧ TightAt R (planNew (p.decoded.compiled p.decoded.hints) p.decoded.witness).1 x.prog (planNew (p.decoded.compiled p.decoded.hints) p.decoded.witness).1.streams st.data) S T k ke ks
         seg r t st) ⟨m, Host.addrOf k⟩ := by
   have hnw := frame_noWrap (entry_of_shared h hsp hv hO hP shimRepr_name).1
   have hn : (p.decoded.witness.map (·.1)).length = p.decoded.witness.length := List.length_map _

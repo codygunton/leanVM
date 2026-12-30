@@ -207,6 +207,9 @@ theorem tE_eq : run code tjt tailCuts 5174 tailFr = some
     [⟨[], tE.S0, .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" 5178⟩] := by
   rw [tE]
 
+/-- The failed allocation's alignment, not `0`: no capacity overflow. -/
+theorem tE_S : tE.S0.reg .rdi = some (.lit 8) := by decide +kernel
+
 /-- `IN_TASK` cleared; no output: RBX `8` (the parts' dangling pointer), to `L747`; else `steps`'
 length, capacity and the first output in RBX, R13, R15, to `L735`. -/
 theorem t0_S : t0.S0.reg .rsp = some (.ptr 0 8) ∧ t0.S0.reg .rbx = some (.lit 8) ∧
