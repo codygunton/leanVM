@@ -42,7 +42,7 @@ theorem publish_through_once {k k' : Nat} {Stp : MachineState → Prop} (hp : Pl
           (∃ (C : Callees (EntryTypes RunTrace Block)) (P : Nat), e.mem.pages ≤ P ∧ (∀ p w i, C.executeWith p w i = (.ok (withPages e P), ks)) ∧
             AtExecutionWith (OwnBlocks σ0 H0) C (runRepr Block) rt tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 σ0 m0 S Sc x program bl ρ st ∧ TablesBuilt st.data.dmem) ∨ Stp st) r)
       ⟨m0, Kraken.label! cpuProveLabel⟩ := by
-  refine (publish_through_second (Block := Block) (e := e) (ks := ks) hp hpw h hsh hb hmc hSo hS).mono fun c ⟨w, a1, a2, a3, rest⟩ ↦
+  refine (publish_through_second (N := fun e P ↦ e.mem.pages ≤ P) (Block := Block) (e := e) (ks := ks) hp hpw h hsh hb hmc hSo hS).mono fun c ⟨w, a1, a2, a3, rest⟩ ↦
     ⟨w, a1, a2, a3, fun r1 k1 k2 ⟨σ1, H1, k3⟩ ↦ (rest r1 k1 k2 σ1 H1 k3).bind fun st hst ↦ ?_⟩
   rcases hst with ⟨-, hst⟩ | ⟨-, g1, g2, g3⟩
   · exact .done _ (.inl hst)

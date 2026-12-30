@@ -502,8 +502,8 @@ theorem prove_late_error
   · refine .inr (.returned A.made hser k1 k2 k4 k3 fun b' x' R' hrt k hp' C hobj ↦ ?_)
     obtain ⟨t'', hK', hs⟩ := k3.kept.keep k3.rt.2.1 k3.rt.2.2 k
     exact ⟨t'', I.later hK' hp' (C.toProve (hrt ▸ k.rt) k.hole) fun q hq hx ↦ (hobj q hq).1 (hs q hx), hK'.execOnlyAt hxo fun q hq ↦ (hobj q (hq.imp_left And.left)).2, hK'.mem_off⟩
-  · exact .inr (.start h)
-  · exact .inr (let ⟨_, h⟩ := h; .layout h)
+  · exact .inr (.start h.1)
+  · exact .inr (let ⟨_, _, h⟩ := h; .layout h)
   · exact .inl h
 
 /-- **The status by number**, to compare with `cpu::prove_execution` and `status` of the Rust: at each end of `prove_late_error`, Prove has returned for the program that `start` made and its run `y`, `es`
