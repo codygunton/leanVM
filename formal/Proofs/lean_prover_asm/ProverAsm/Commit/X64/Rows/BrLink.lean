@@ -206,8 +206,8 @@ theorem rs_ok (hN : NttAt m0.dmem (reg m0 .rsi) ev tb N) (hsh : (h.job ev tb).Sh
   have hr8 : (reg m0 .r8).toNat = msg.length := by
     obtain ⟨-, -, -, -, ev, tb, -, -, hr8, -⟩ := h.pre
     exact hr8
-  have hR : ∃ ts, ProverAsm.Statement.TablesAt m0 S ts ∧ ts = runLayersTables ∧ Regions σ0 m0 S
-      (rowsRegions m0 msg.length ps.length ev tb N ++ ProverAsm.Statement.tableRegions runLayersTables) := by
+  have hR : ∃ ts, ProverAsm.Statement.TablesAt m0 S ts ∧ ts = runLayersTables ∧ RegionsRo σ0 m0 S
+      (rowsRegions m0 msg.length ps.length ev tb N) (ProverAsm.Statement.tableRegions runLayersTables) := by
     obtain ⟨-, -, -, -, ev', tb', hN', -, -, -, -, -, -, -, -, -, -, -, -, ht, -, -, hR, -⟩ := h.pre
     obtain ⟨rfl, rfl⟩ := ProverX64V3Clmul.Ntt.Transform.ntt_unique hN hN'
     exact ⟨_, ht, rfl, hR⟩
@@ -216,7 +216,7 @@ theorem rs_ok (hN : NttAt m0.dmem (reg m0 .rsi) ev tb N) (hsh : (h.job ev tb).Sh
   have rgn : ∀ r ∈ (rowsRegions m0 msg.length ps.length ev tb N ++
       ProverAsm.Statement.tableRegions runLayersTables).tail, (∀ i < r.2, Mine [] σ0 S m0 (r.1 + BitVec.ofNat 64 i)) →
       NoWrap r.1 r.2 ∧ ∀ q, InRange r.1 r.2 q → Far h.call (h.job ev tb).Out q := fun r hr hm => by
-    refine ⟨(hR.1 r (List.mem_of_mem_tail hr)).1.1, fun q hq => ?_⟩
+    refine ⟨(hR.entry (List.mem_of_mem_tail hr)).1.1, fun q hq => ?_⟩
     obtain ⟨i, hi, rfl⟩ := InRange.exists hq
     refine h.far (region_byte h.pre hN hr hq (hm i hi).1) fun he => h.more.itArgs ev tb hN ?_
     rw [hr8, ← he]
@@ -404,8 +404,8 @@ theorem brJob {kb ka kf kr N0 : Nat} (hN : NttAt m0.dmem (reg m0 .rsi) ev tb N)
     BrJob br1Site h.call (h.job ev tb) kb ka kf kr N0 := by
   have hsh := h.shape (ev := ev) (tb := tb)
   have hrs := h.rs_ok hN hsh
-  have hR : ProverAsm.Statement.TablesAt m0 S runLayersTables ∧ Regions σ0 m0 S
-      (rowsRegions m0 msg.length ps.length ev tb N ++ ProverAsm.Statement.tableRegions runLayersTables) := by
+  have hR : ProverAsm.Statement.TablesAt m0 S runLayersTables ∧ RegionsRo σ0 m0 S
+      (rowsRegions m0 msg.length ps.length ev tb N) (ProverAsm.Statement.tableRegions runLayersTables) := by
     obtain ⟨-, -, -, -, ev', tb', hN', -, -, -, -, -, -, -, -, -, -, -, -, ht, -, -, hR, -⟩ := h.pre
     obtain ⟨rfl, rfl⟩ := ProverX64V3Clmul.Ntt.Transform.ntt_unique hN hN'
     exact ⟨ht, hR⟩

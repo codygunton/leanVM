@@ -9,7 +9,7 @@ public meta import ProverAsm.Commit.X64.Keep.Walks
 
 At `cN` the facts are `PN`. The walk `wN` reaches `standard`'s call (`cN_step`) with the table's slot `1712(%rsp)`
 in RDI and the codeword's log (ghost 29) in RSI; there `StandardPre` holds (`std_call`): the runtime along the
-fragment, the slot and `standard`'s tables off the callee's stack (`regions_slot`, `tablesAt_leaf`). After
+fragment, the slot and `standard`'s tables off the callee's stack (`regionsRo_slot`, `tablesAt_leaf`). After
 `standard` the cut is `cS` with `PS`: `PN`'s facts, the builder kept (`same_on`: the walk writes the callees'
 return slot, `standard` the table's slot, the runtime's memory and its stack), and the table of `standard(N)` at
 `1712(%rsp)`, its buffers handed out along the fragment (`NttKe`).
@@ -114,10 +114,11 @@ theorem std_call {rt' : Runtime} (hw : Weaker rt rt') {F : Prop}
     · rw [hrdi]
       exact frame_mapped h hS8 (hk1.mono fun _ => .inl) (o := 1712) (n := 48) (by decide)
     · rw [hrdi]
-      refine regions_slot h hSr hσ hrsp (List.mem_map.mpr ⟨(1712, 48), by decide, rfl⟩) (by decide) (by decide)
-        ((List.Sublist.map _ (List.sublist_append_left standardTables transformTables)).trans
-          ((List.sublist_append_left _ _).trans (List.sublist_append_left _ _))) (fun r hr => ?_)
-        standardTables_pos
+      refine regionsRo_slot (rs := []) (ts := ProverAsm.Statement.tableRegions standardTables) h hSr hσ hrsp
+        (List.mem_map.mpr ⟨(1712, 48), by decide, rfl⟩) (by decide) (by decide) (List.nil_sublist _) (fun r hr => ?_)
+        (fun r hr => ?_) standardTables_pos
+      · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+        exact List.mem_map_of_mem (List.mem_append_left _ ht)
       obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
       exact (h.2.2.2.2.2.2.1 t (List.mem_append_left _ ht)).2.1
   replace h := h.weak hw

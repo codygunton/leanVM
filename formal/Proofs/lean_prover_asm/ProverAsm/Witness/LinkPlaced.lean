@@ -66,7 +66,7 @@ theorem commit_link (hF : HostFacts G C) : CommitLink := by
   have h := objs_pairwise hF commitObjs_in commitObjs_nodup
   unfold commitObjs at h
   simp only [List.map_append, List.map_map] at h
-  exact h
+  exact .of_pairwise h
 
 /-- **`BuildLink`** on the host. -/
 theorem build_link (hF : HostFacts G C) : BuildLink := by

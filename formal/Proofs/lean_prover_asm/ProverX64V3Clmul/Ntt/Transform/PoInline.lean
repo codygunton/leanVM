@@ -122,10 +122,10 @@ theorem Pre.passGp_ok (hp : Pre c) : c.passGp.Ok := by
 /-! ## The inputs at the entry -/
 
 /-- A byte of one of the precondition's regions is off the stack, none of the runtime's and in no GOT slot. -/
-theorem region_off (hp : Pre c) {rs : List (BitVec 64 × Nat)} (hR : Regions c.σ c.m0 c.S rs) {r : BitVec 64 × Nat}
-    (hr : r ∈ rs) {q : BitVec 64} (hq : InRange r.1 r.2 q) :
+theorem region_off (hp : Pre c) {rs ts : List (BitVec 64 × Nat)} (hR : RegionsRo c.σ c.m0 c.S rs ts)
+    {r : BitVec 64 × Nat} (hr : r ∈ rs ++ ts) {q : BitVec 64} (hq : InRange r.1 r.2 q) :
     ¬ scratchRet c.m0 c.S q ∧ ¬ c.σ.own q ∧ GotApart q 1 := by
-  obtain ⟨hos, hno, hgot⟩ := hR.1 r hr
+  obtain ⟨hos, hno, hgot⟩ := hR.entry hr
   refine ⟨Fragment.not_scratchRet_of_offStack hp.stackOk hos hq, fun ho => ?_, fun l hl i hi hin => ?_⟩
   · obtain ⟨i, hi, e⟩ := Fragment.off_of_inRange hos.1 hq
     rw [e] at ho
@@ -156,12 +156,11 @@ theorem Pre.inputs (hp : Pre c) (hin : c.InlShared it) : ∃ ev tb, NttAt c.m0.d
           tableRegions transformTables))) := by
     simp only [TransformArgs.regions, List.cons_append, List.nil_append]
   -- the source's record is apart from the regions before it and after it
-  have hpw : ([(reg c.m0 .rdi, 48), (c.a.win, windowBytes), (c.a.w, 8 * (c.a.windowRows * c.a.numNtts))] ++
-      ((c.a.src, 32) :: ((c.a.msgPtr, 8 * c.a.msg.length) :: (nttRegions (reg c.m0 .rsi) ev tb c.a.N ++
-        tableRegions transformTables)))).Pairwise fun x y => Apart x.1 x.2 y.1 y.2 := by
-    rw [← hl]
-    exact hR.2
-  obtain ⟨-, hpw2, hpw3⟩ := List.pairwise_append.mp hpw
+  have hs : c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb =
+      [(reg c.m0 .rdi, 48), (c.a.win, windowBytes), (c.a.w, 8 * (c.a.windowRows * c.a.numNtts))] ++
+        (c.a.src, 32) :: ((c.a.msgPtr, 8 * c.a.msg.length) :: nttRegions (reg c.m0 .rsi) ev tb c.a.N) := by
+    simp only [TransformArgs.regions, List.cons_append, List.nil_append]
+  obtain ⟨hpw3, hpw2⟩ := regionsRo_split hR hs
   have hrs : r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables := by
     rw [hl]
     exact (List.mem_append.mp hr).elim (fun h => List.mem_append_left _ (List.mem_cons_of_mem _ h))
@@ -170,14 +169,14 @@ theorem Pre.inputs (hp : Pre c) (hin : c.InlShared it) : ∃ ev tb, NttAt c.m0.d
     List.mem_append_left _ (by simp [TransformArgs.regions])
   have hap : Apart r.1 r.2 c.a.src 32 := by
     rcases List.mem_append.mp hr with h | h
-    · exact hpw3 r (List.mem_cons_of_mem _ h) _ List.mem_cons_self
-    · exact apart_symm ((List.pairwise_cons.mp hpw2).1 r h)
+    · exact hpw3 r (List.mem_cons_of_mem _ h)
+    · exact apart_symm (hpw2 r (by rw [List.cons_append]; exact h))
   obtain ⟨h1, h2, h3⟩ := region_off hp hR hrs hq
-  have hnw : NoWrap r.1 r.2 := (hR.1 r hrs).1.1
+  have hnw : NoWrap r.1 r.2 := (hR.entry hrs).1.1
   refine ⟨h1, h2, h3, fun hs => hSP q hs ⟨r, hrs, hq⟩, fun hsrc => ?_, hin.far ev tb hnt q ⟨r, hr, hq⟩,
     BarFix.mapped ?_ hq⟩
   · rw [hr8] at hsrc
-    exact Fragment.not_apart hnw (hR.1 _ hsrs).1.1 hq hsrc hap
+    exact Fragment.not_apart hnw (hR.entry hsrs).1.1 hq hsrc hap
   · -- data memory
     have hb : ∀ {a : BitVec 64} {bs : List UInt8}, BytesAt c.m0.dmem a bs → Mapped c.m0.dmem a bs.length :=
       fun h i hi => by

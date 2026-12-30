@@ -3,6 +3,7 @@ module
 public import ProverAsm.Commit.X64.Rows.SubsCuts
 public import ProverAsm.Commit.X64.Rows.PlacesEntry
 public import ProverAsm.Commit.X64.Rows.PartsFacts
+public import ProverAsm.Commit.X64.RegionsRo
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Commit.X64.Rows.SubsCuts
@@ -106,7 +107,8 @@ theorem Rebuilt.of_pre {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   have hdim : UsizeAt m0.dmem (off (reg m0 .rsi) 40) N := by
     obtain ⟨-, ⟨_, -, -, h40, -⟩, -⟩ := hntt
     simpa only [off, addr_add] using h40
-  rw [rowsRegions, List.cons_append, List.cons_append, List.cons_append] at hreg
+  replace hreg := hreg.regions
+  rw [rowsRegions, List.cons_append, List.cons_append] at hreg
   have hsub : ∀ r ∈ (objs ps msg.length (reg m0 .rcx) m0).tail,
       r ∈ [(reg m0 .rdx, codewordBytes), (reg m0 .rcx, 8 * msg.length), (reg m0 .r9, 8 * ps.length)] ++
         (CodewordBuf m0.dmem (reg m0 .rdx)).toList ++ nttRegions (reg m0 .rsi) ev tb N := fun r hr => by
@@ -122,7 +124,7 @@ theorem Rebuilt.of_pre {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
     refine hreg.1 r ?_
     rcases List.mem_cons.mp hr with rfl | hr
     · exact List.mem_cons_self
-    · exact List.mem_cons_of_mem _ (List.mem_append_left _ (hsub r hr))
+    · exact List.mem_cons_of_mem _ (hsub r hr)
   have hmapped : ∀ r ∈ objs ps msg.length (reg m0 .rcx) m0, Mapped m0.dmem r.1 r.2 := fun r hr => by
     simp only [objs, List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl
@@ -136,7 +138,7 @@ theorem Rebuilt.of_pre {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   exact ⟨deep, maxG, nl,
     { rtPre := hrt, df := hdf, dim := hdim, cwN := hN, cwn := hn, cnt := ⟨harg, hcnt⟩, pos := hpos, lt := hlt
       n0 := hn0, ps0 := hps0, mapped := hmapped, apart := hapart
-      res := fun r hr => (List.pairwise_cons.mp hreg.2).1 r (List.mem_append_left _ (hsub r hr))
+      res := fun r hr => (List.pairwise_cons.mp hreg.2).1 r (hsub r hr)
       arg := hm.arg, size := by rw [Nat.mul_comm n]; exact hm.size
       tag := h2, startAt := hst, deepAt := hdeep, maxAt := hmax, lanesAt := hnl, start_le := hsd, deep_le := hdN
       N_le := hN63, msgLen := hr8, words := hks, lanes := hlane, dim0 := hm.dim, fits := hm.fits }⟩

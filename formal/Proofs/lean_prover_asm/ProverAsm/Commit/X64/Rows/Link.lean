@@ -112,14 +112,17 @@ theorem region_byte (hpre : RowsPre rt S σ0 T pool wp cell sc N start n lane ms
   obtain ⟨-, -, -, -, ev', tb', hN', -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hR, hscr, -, hsh⟩ := hpre
   obtain ⟨rfl, rfl⟩ : ev = ev' ∧ tb = tb' := ProverX64V3Clmul.Ntt.Transform.ntt_unique hN hN'
   have hres : Apart (reg m0 .rdi) 24 r.1 r.2 := by
-    have h := hR.2
-    rw [rowsRegions, List.cons_append, List.cons_append, List.cons_append] at h
-    refine (List.pairwise_cons.mp h).1 r ?_
-    rwa [rowsRegions, List.cons_append, List.cons_append, List.cons_append, List.tail_cons] at hr
-  have hrdi : NoWrap (reg m0 .rdi) 24 := (hR.1 (reg m0 .rdi, 24) (List.mem_append_left _ (by
+    have h := hR.pw
+    rw [rowsRegions, List.cons_append, List.cons_append] at h
+    rw [rowsRegions, List.cons_append, List.cons_append, List.cons_append, List.tail_cons] at hr
+    rcases List.mem_append.mp hr with hr | hr
+    · exact (List.pairwise_cons.mp h).1 r hr
+    · exact hR.cross' (r := (reg m0 .rdi, 24)) (by
+        rw [rowsRegions, List.cons_append, List.cons_append]; exact List.mem_cons_self) hr
+  have hrdi : NoWrap (reg m0 .rdi) 24 := (hR.entry (r := (reg m0 .rdi, 24)) (List.mem_append_left _ (by
     rw [rowsRegions, List.cons_append, List.cons_append]; exact List.mem_cons_self))).1.1
   replace hr := List.mem_of_mem_tail hr
-  obtain ⟨⟨hnw, hap⟩, hown, hgot⟩ := hR.1 r hr
+  obtain ⟨⟨hnw, hap⟩, hown, hgot⟩ := hR.entry hr
   obtain ⟨i, hi, rfl⟩ := InRange.exists hq
   refine ⟨hm, hown i hi, fun l hl j hj hx => ?_, fun hx => ?_, fun hx => hscr _ hx ⟨r, hr, hq⟩, fun hx => ?_,
     fun hx => not_both_of_apart hres hrdi hnw hx hq⟩

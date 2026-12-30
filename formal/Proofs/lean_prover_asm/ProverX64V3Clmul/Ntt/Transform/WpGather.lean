@@ -248,8 +248,8 @@ theorem DrainEntry.srcSite (E : DrainEntry (winSite s) c it k S ls σ m0.dmem o 
   refine ⟨hSi, ⟨by rw [hD]; exact hroom, by rw [hD]; exact E.cells, hg,
       GJob.need_window SrcKind.Win.ne (hl.gp_ok hp) hheld hSi.winNw⟩,
     ⟨hp.num_pos, fun e => (hal e).2, fun e => (hal e).1⟩, hheld, h63, Nat.lt_of_lt_of_le hst1 hsN, hdom,
-    (hR.1 (c.a.win, windowBytes) (by simp [TransformArgs.regions])).1.1, ?_,
-    (hR.1 (reg c.m0 .rsi, nttBytes) (by simp [TransformArgs.regions, nttRegions])).1.1,
+    (hR.entry (r := (c.a.win, windowBytes)) (by simp [TransformArgs.regions])).1.1, ?_,
+    (hR.entry (r := (reg c.m0 .rsi, nttBytes)) (by simp [TransformArgs.regions, nttRegions])).1.1,
     fun t ht => ⟨(htab t ht).2.2.1, (htab t ht).1.2⟩, by rw [hD]; rfl, by rw [hD]; exact hN0,
     fun _ hx => by rw [hD]; exact hx, fun q hq =>
       (E.wuse (inP := inP) (stream := stream) h hp hs hin ht hps hS hN hD EA P (.inr hq)).1⟩

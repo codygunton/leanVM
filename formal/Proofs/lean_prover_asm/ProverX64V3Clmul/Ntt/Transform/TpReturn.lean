@@ -104,11 +104,10 @@ theorem Pre.regs_free (hp : Pre c) (hit : c.ItOk it) (hin : c.InlShared it) (hs 
         (c.a.src, 32) :: ((c.a.msgPtr, 8 * c.a.msg.length) :: (nttRegions (reg c.m0 .rsi) ev tb c.a.N ++
           tableRegions transformTables)) := by
     simp only [TransformArgs.regions, List.cons_append, List.nil_append]
-  obtain ⟨hall, hpw⟩ := id hR
-  rw [hl] at hall hpw
-  obtain ⟨p0, hpw1⟩ := List.pairwise_cons.mp hpw
-  obtain ⟨p1, hpw2⟩ := List.pairwise_cons.mp hpw1
-  obtain ⟨p2, -⟩ := List.pairwise_cons.mp hpw2
+  have nw : ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables, NoWrap r.1 r.2 :=
+    fun _ h => (hR.entry h).1.1
+  rw [hl] at nw
+  obtain ⟨pb, p2⟩ := window_split hR
   have mw : (c.a.w, 8 * (c.a.windowRows * c.a.numNtts)) ∈ (reg c.m0 .rdi, 48) :: (c.a.win, windowBytes) ::
       (c.a.w, 8 * (c.a.windowRows * c.a.numNtts)) :: (c.a.src, 32) :: ((c.a.msgPtr, 8 * c.a.msg.length) ::
         (nttRegions (reg c.m0 .rsi) ev tb c.a.N ++ tableRegions transformTables)) :=
@@ -120,8 +119,8 @@ theorem Pre.regs_free (hp : Pre c) (hit : c.ItOk it) (hin : c.InlShared it) (hs 
       (Apart r.1 r.2 c.a.w (8 * (c.a.windowRows * c.a.numNtts)) ∨
         Apart c.a.w (8 * (c.a.windowRows * c.a.numNtts)) r.1 r.2) → InRange r.1 r.2 q →
       ¬ InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q ∧ ¬ InRegions (c.sc.regions c.T) q := fun r hr ha hx =>
-    ⟨fun hw => ha.elim (fun ha => Fragment.not_apart (hall r hr).1.1 (hall _ mw).1.1 hx hw ha)
-      fun ha => Fragment.not_apart (hall _ mw).1.1 (hall r hr).1.1 hw hx ha,
+    ⟨fun hw => ha.elim (fun ha => Fragment.not_apart (nw r hr) (nw _ mw) hx hw ha)
+      fun ha => Fragment.not_apart (nw _ mw) (nw r hr) hw hx ha,
       fun hx' => hSP q hx' ⟨r, by rw [hl]; exact hr, hx⟩⟩
   rcases hq with ⟨r, hr, hx⟩ | rfl
   · simp only [Call.regs, List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -145,7 +144,8 @@ theorem Pre.regs_free (hp : Pre c) (hit : c.ItOk it) (hin : c.InlShared it) (hs 
     · have hx : InRange c.a.win windowBytes q := by
         rw [← hrdx]
         exact Nat.lt_of_lt_of_le hx (by decide : 33 ≤ windowBytes)
-      obtain ⟨h1, h2⟩ := arg _ (List.mem_cons_of_mem _ List.mem_cons_self) (.inl (p1 _ List.mem_cons_self)) hx
+      obtain ⟨h1, h2⟩ := arg _ (List.mem_cons_of_mem _ List.mem_cons_self)
+        (.inl (pb (c.a.win, windowBytes) (List.mem_cons_of_mem _ List.mem_cons_self))) hx
       exact ⟨h1, h2, BarFix.mapped hin.win hx⟩
     · obtain ⟨h1, h2⟩ := arg (reg c.m0 .rsi, nttBytes) (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
         (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _
@@ -157,7 +157,7 @@ theorem Pre.regs_free (hp : Pre c) (hit : c.ItOk it) (hin : c.InlShared it) (hs 
       obtain ⟨h1, h2⟩ := arg _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
         List.mem_cons_self))) (.inr (p2 _ List.mem_cons_self)) hx
       exact ⟨h1, h2, hm⟩
-    · obtain ⟨h1, h2⟩ := arg _ List.mem_cons_self (.inl (p0 _ (List.mem_cons_of_mem _ List.mem_cons_self))) hx
+    · obtain ⟨h1, h2⟩ := arg _ List.mem_cons_self (.inl (pb (reg c.m0 .rdi, 48) List.mem_cons_self)) hx
       exact ⟨h1, h2, BarFix.mapped (hfacts (reg c.m0 .rdi, 48) (by simp)).2 hx⟩
     · -- `TOPOLOGY`: a dispatch reads it
       obtain ⟨-, -, -, hn⟩ := hSA.2.2.2.1 q (.inl (.inr (.inl hx)))
