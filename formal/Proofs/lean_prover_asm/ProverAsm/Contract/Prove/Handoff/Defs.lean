@@ -30,7 +30,7 @@ open ProverAsm.Contract.Bus.Callees (LayoutAt)
 open ProverAsm.Contract.Bus.LayoutDrop (layoutBlocks)
 open ProverAsm.Contract.Layout
 open ProverAsm.Contract.Prove (RunRows rowCounts)
-open ProverAsm.Contract.Prove.EntryImage (ColdAt FileAt ImageLink LoaderAt PoolPlaces PoolStopIn proveImage)
+open ProverAsm.Contract.Prove.EntryImage (ColdAt FileAt ImageLink LoaderAt PoolPlaces PoolStopIn PoolStopInOf proveImage)
 open ProverAsm.Contract.Transcript (piBytes sizesOf)
 open ProverAsm.Commit.X64.Ood.Entry (LateIn LendOff)
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
@@ -193,10 +193,14 @@ def AllocationStop [Kraken.Labels] (st : MachineState) : Prop :=
 
 /-- **The stops of the build** from its start `entry`: a failed allocation; or, with no pool at the start and two threads or more, a stop inside the pool's setup that this run
 calls (`PoolStopIn`): the setup has not returned. `Si`: a stack for which the setup meets its contract, so that its return is one that `PoolStopIn` sees. -/
-def BuildStop [Host] (rt : Runtime) (k : Nat) (tb : BitVec 64) (tlsOff : Nat) (entry : MachineData) (st : MachineState) : Prop :=
+def BuildStopOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (k : Nat) (tb : BitVec 64) (tlsOff : Nat) (entry : MachineData) (st : MachineState) : Prop :=
   AllocationStop st ∨
     (PoolUninit entry.dmem ∧ (∃ T, 2 ≤ T ∧ TopologyAt T entry.dmem) ∧
-      ∃ Si, PoolInitSpec rt Si tb tlsOff ∧ PoolStopIn (ProverX64V3Clmul.Runtime.holeRt rt entry.dmem) Si tb tlsOff ⟨entry, Host.addrOf (k + 118)⟩ st)
+      ∃ Si, PoolInitSpec rt Si tb tlsOff ∧ PoolStopInOf Ep (ProverX64V3Clmul.Runtime.holeRt rt entry.dmem) Si tb tlsOff ⟨entry, Host.addrOf (k + 118)⟩ st)
+
+/-- **`BuildStopOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+abbrev BuildStop [Host] (rt : Runtime) (k : Nat) (tb : BitVec 64) (tlsOff : Nat) (entry : MachineData) (st : MachineState) : Prop :=
+  BuildStopOf AtStop rt k tb tlsOff entry st
 
 /-- **`TABLES` is built**: its header and its buffers, with the `Once` complete. -/
 def ProgramPowersAt [Kraken.Labels] (σ : RtState) (d : DataMem) : Prop :=
@@ -274,13 +278,18 @@ abbrev WindowCut [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (tb : BitVec 6
 
 /-- **The cuts of the build's run** from the start `m`: at 1856 with `WindowAt`; from there at 2009 with the model's `KECCAK` state in the window; from there at 2656 with
 `EndCut`; or a stop on the way. -/
+abbrev PacketCutsOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (S k : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
+    (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) (cut : MachineState) : Prop :=
+  BuildStopOf Ep rt k tb tlsOff m cut ∨ (cut.pc = Host.addrOf (k + 1856) ∧ ∃ σw, WindowAt rt S σ σw tb tlsOff a m cut.data ∧
+    Eventually (step1 Host.exe) (fun joined ↦ BuildStopOf Ep rt k tb tlsOff m joined ∨ (joined.pc = Host.addrOf (k + 2009) ∧
+      ProverAsm.Statement.Commit.KsAt joined.data.dmem (stateBase cut.data) (keccakInputsOf a.blocks (shape a).n).toList ∧
+      Eventually (step1 Host.exe) (fun stop ↦ BuildStopOf Ep rt k tb tlsOff m stop ∨
+        (stop.pc = Host.addrOf (k + 2656) ∧ EndCut rt S k tb tlsOff x pi hold a m cut.data stop)) joined)) cut)
+
+/-- **`PacketCutsOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
 abbrev PacketCuts [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
     (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) (cut : MachineState) : Prop :=
-  BuildStop rt k tb tlsOff m cut ∨ (cut.pc = Host.addrOf (k + 1856) ∧ ∃ σw, WindowAt rt S σ σw tb tlsOff a m cut.data ∧
-    Eventually (step1 Host.exe) (fun joined ↦ BuildStop rt k tb tlsOff m joined ∨ (joined.pc = Host.addrOf (k + 2009) ∧
-      ProverAsm.Statement.Commit.KsAt joined.data.dmem (stateBase cut.data) (keccakInputsOf a.blocks (shape a).n).toList ∧
-      Eventually (step1 Host.exe) (fun stop ↦ BuildStop rt k tb tlsOff m stop ∨
-        (stop.pc = Host.addrOf (k + 2656) ∧ EndCut rt S k tb tlsOff x pi hold a m cut.data stop)) joined)) cut)
+  PacketCutsOf AtStop rt S k σ tb tlsOff x pi hold a m cut
 
 end
 

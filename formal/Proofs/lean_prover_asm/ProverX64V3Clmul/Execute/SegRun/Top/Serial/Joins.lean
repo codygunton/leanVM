@@ -89,6 +89,13 @@ theorem LaunchLib.of_contracts {tls cell : BitVec 64} {S0 Sw : Nat} (hR : Runtim
   obtain ⟨⟨⟨hbud, -⟩, rfl, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hpool, -, -⟩, hdr, -⟩ := hR
   exact ⟨hps, hal, hown, hnew, ⟨S0, by omega, hpool⟩, hdr _ (by omega) h2, code, by omega, h3, hE⟩
 
+/-- `POOL`'s setup at a stack of at least the library's `rt.budget`. -/
+theorem LaunchLib.initUp (F : LaunchLib c off S) : ∃ Si, c.rt.budget ≤ Si ∧ Si ≤ c.S + walkFrame ∧ PoolInitSpec c.rt Si (c.σ0.tls 0) off := by
+  obtain ⟨Si, h, hi⟩ := F.init
+  have h1 := F.claimRoom
+  have h2 := F.room
+  exact ⟨max Si c.rt.budget, Nat.le_max_right .., by omega, hi.up (Nat.le_max_left ..)⟩
+
 /-- **It holds of the context after the pool's setup.** -/
 theorem LaunchLib.cold {I : Image} {P : PoolPlace} {σ1 : RtState} {line : BitVec 64 × Nat} {lv : List Region} {d d1 : DataMem} (F : LaunchLib c off S)
     (h : ColdStart I c P σ σ1 off line lv tb d d1) : LaunchLib (coldCtx c P σ1 (coldLines line) lv tb d1) off S where
@@ -167,10 +174,10 @@ theorem launch_cold_at {J : MachineState → Prop} (hJ : StopsOk J)
       ColdStart I c P σ σ1 off line (bl ++ own) tb st.data.dmem warm.data.dmem ∧
         Eventually (step1 Host.exe) (fun st' ↦ J st' ∨ Joined (coldCtx c P σ1 (coldLines line) (bl ++ own) tb warm.data.dmem) s st') warm) st := by
   obtain ⟨W, hE⟩ := F.env
-  obtain ⟨Si, hSi, hinit⟩ := F.init
+  obtain ⟨Si, hbS, hSi, hinit⟩ := F.initUp
   replace hinit : PoolInitIn Stop c.rt Si (c.σ0.tls 0) off := by
     rw [L0.finish.tls] at hinit ⊢
-    exact h2.poolIn L0.merge.df hinit
+    exact h2.poolIn hbS L0.merge.df hinit
   have so := L.sofar
   have hline : ∀ q, InRange (lineBlock line).1 (lineBlock line).2 q → c.E.writes c.m0 q := fun q hq ↦ hwr q (.inr (.inr (.inr hq)))
   have hro : ∀ q, RoByte c q → Top.Plain c σ (c.σ0.tls 0) line st.data.dmem q := fun q hq ↦ ro_plain so L0.finish.ro hline hq
