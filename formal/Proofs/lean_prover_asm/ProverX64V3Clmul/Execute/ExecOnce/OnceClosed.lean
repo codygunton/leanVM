@@ -64,6 +64,25 @@ theorem seed_walk_ok {x : Input} {program : ProverAsm.Model.Shim.Program} {m1 : 
 /-- The walk's contract does not read the budget. -/
 theorem walkIn_budget (h : WalkMemIn Stp K rt S plan s) : WalkMemIn Stp K (rt.withBudget b) S plan s := fun σ prog es bl tb m hm ↦ h σ prog es bl tb m { hm with }
 
+/-- **`segRun_closed` for each stop set `J`** of the claims: `hJ`, `hT`: what `J` is, and that the claims and the run of the program's plan stop there. -/
+theorem segRun_closed_at {J Stp : MachineState → Prop} {tb : BitVec 64} {off S0 Sl Sw Sc ks : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
+    {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData} (hps : Placed SegmentsRun.code ks)
+    (h : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced)
+    (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
+    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x)
+    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept)
+    (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    (hJ : SegRun.Top.ClaimStops J Stp)
+    (hT : SegRun.Top.PlanStops J Stp (rt.withBudget Sl) off Sc (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
+      (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1))
+    (hset : SetupStops Stp (rt.withBudget Sl) tb off) : SegRunAtOnce Stp (rt.withBudget Sl) tb off S0 S x program σ0 H0 m0 := by
+  have pools : ∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0 := by
+    intro q hq
+    simp only [runRoData, List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl | rfl <;> exact loaded.align (by decide +kernel)
+  have hal' : (addrOf ".LCPI195_0").toNat % 32 = 0 := loaded.align (by decide +kernel)
+  exact SegRun.Top.segRun_once_at hRC.withBudget hps h hx hdk pools hal' loaded.tableAt h1 h2 h3 hv hsp hJ hT hset
+
 /-- **`once_closed_seg`'s premise on `segments::run`**, proved for each stop set with the stops of a segments' claim and of the pool's setup. -/
 theorem segRun_closed {Stp : MachineState → Prop} {tb : BitVec 64} {off S0 Sl Sw Sc ks : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
     {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData} (hps : Placed SegmentsRun.code ks)
@@ -72,13 +91,8 @@ theorem segRun_closed {Stp : MachineState → Prop} {tb : BitVec 64} {off S0 Sl 
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x)
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
-    (j1 : ∀ st, JoinStop st → Stp st) (hset : SetupStops Stp (rt.withBudget Sl) tb off) : SegRunAtOnce Stp (rt.withBudget Sl) tb off S0 S x program σ0 H0 m0 := by
-  have pools : ∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0 := by
-    intro q hq
-    simp only [runRoData, List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl | rfl <;> exact loaded.align (by decide +kernel)
-  have hal' : (addrOf ".LCPI195_0").toNat % 32 = 0 := loaded.align (by decide +kernel)
-  exact SegRun.Top.segRun_once hRC.withBudget hps h hx hdk pools hal' loaded.tableAt h1 h2 h3 hv hsp j1 hset
+    (j1 : ∀ st, JoinStop st → Stp st) (hset : SetupStops Stp (rt.withBudget Sl) tb off) : SegRunAtOnce Stp (rt.withBudget Sl) tb off S0 S x program σ0 H0 m0 :=
+  segRun_closed_at hps h hx loaded hsp hv hRC hdk h1 h2 h3 (.wide j1) (.wide j1) hset
 
 /-- **`execute_once` meets its contract in the published run's call of `cpu::prove`** from `m0`, both calls, whatever the state of the process's pool: `once_in` with
 `walk::<Mem>` proved. `hseg`: the contract of `segments::run`; no other part of the call needs more stops than failed allocations (`hca`) and those of the setups (`hset`). Its premises:
@@ -170,6 +184,7 @@ end
 
 end ProverX64V3Clmul.Execute.ExecOnce
 
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.segRun_closed_at
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.once_closed_seg
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.once_closed_in
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.once_closed

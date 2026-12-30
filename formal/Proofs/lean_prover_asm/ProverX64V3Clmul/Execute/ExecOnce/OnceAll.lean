@@ -54,7 +54,8 @@ structure OnceImage [Host] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : Machin
 plan's header in the caller's frame, and what the call says of the pool (`CallShare`). `S0`: the stack of `cpu::prove`'s call. -/
 def SegRunAtOnce [Host] (Stp : MachineState → Prop) (rt : Runtime) (tb : BitVec 64) (off S0 S : Nat) (x : Input) (program : ProverAsm.Model.Shim.Program) (σ0 : RtState)
     (H0 : BitVec 64 → Prop) (m0 : MachineData) : Prop :=
-  SegRunIn Stp (publishVocab tb off σ0 m0 m0.dmem) rt S (HeapByte (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0) fun T s r t d R bl' ↦
+  SegRunIn Stp (publishVocab tb off σ0 m0 m0.dmem) rt S (HeapByte (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0) fun plan T s r t d R bl' ↦
+    plan = (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 ∧
     s = seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1 ∧ NoWrap (reg d .rsi) 48 ∧
     ∃ σ H bl seg m, ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ H x
         program bl seg m ∧
@@ -140,7 +141,7 @@ theorem once_in {k St Sp Sd kr km : Nat} {Stp Cs : MachineState → Prop} {y : W
   have hw : Eventually (step1 Host.exe) _ ⟨m, Host.addrOf k⟩ := once_known (Block := Block) hpl h hsp hv hser hl.once hl.loop hl.seg hl.labs shimRepr_laws hlive hvec hset hcs hst
     ⟨s1, s2, s3, s4, s5, roomT, roomP, topo, pool, roomD, by omega, drain, lone, once_claim hcode roomC hca⟩ hX (fun q hq ↦ own_image hs.image.loader.scratch hq) hI (once_format hcode lone hroom) (once_errNew hcode lone hroom) (lone.tls.up (by omega))
     (once_lib hcode lone hbc hdk hroom) hl.errno (fun w _ h2 ↦ envLookup_call henv (entry_of_shared h2 hsp hv hl.once shimRepr_laws shimRepr_name).1 h2 hs.image hl.fixed hkey) (fun q hq hf ↦ hl.fixed q hf (h.run.2 q (.inr ⟨(reg m .r9, 24), by simp [onceWr], hq⟩))) (lone.free.up (by omega)) lone.free (by unfold onceCallRoom at hroom; omega) hdk hkr hkm
-    (fun R r H' plan prog T s bl' t d ⟨a, ⟨e, hw, b⟩, c⟩ ↦ hseg R r H' plan prog T s bl' t d ⟨a, ⟨e, hw, σ, H, bl, seg, m, h, b⟩, c⟩) hwalk
+    (fun R r H' plan prog T s bl' t d ⟨a, ⟨e0, e, hw, b⟩, c⟩ ↦ hseg R r H' plan prog T s bl' t d ⟨a, ⟨e0, e, hw, σ, H, bl, seg, m, h, b⟩, c⟩) hwalk
   rw [show Kraken.label! executeOnceLabel = Host.addrOf k from hpl.label (j := 0) rfl]
   exact hw
 

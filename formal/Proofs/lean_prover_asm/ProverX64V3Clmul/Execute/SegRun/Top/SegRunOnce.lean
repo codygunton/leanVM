@@ -46,6 +46,14 @@ structure OnceEntry [Host] (I : WalkState GPow → Prop) (cell : BitVec 64) (off
   writes : ∀ q, e.E.writes e.m0 q → HeldMem e.σ0 H q
   ready : ∃ M, ReadyCtx cell off σs ms e e H M
 
+/-- **`OnceRuns` for the calls whose plan and first state satisfy `F`.** -/
+def OnceRunsAt [Host] (F : ProverAsm.Model.Execute.Plan → WalkState GPow → Prop) (I : WalkState GPow → Prop) (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat)
+    (σs : RtState) (ms : MachineData) (KE : (BitVec 64 → Prop) → DataMem → BitVec 64 × Nat → Option (Array (List LeanVM.Parameters.E)) → Prop) : Prop :=
+  ∀ (R H : BitVec 64 → Prop) (e : Ctx), e.K = fixedKit R rowsHeld → e.KSreads = R → e.KSentries = KE R → e.rt = rt → e.S = S →
+    Placed ProverX64V3Clmul.Execute.SegmentsRun.code e.k → F e.plan e.x0 → OnceEntry I cell off σs ms H e →
+    ∃ G : Ctx → Prop, (∀ c, G c → (∃ M, ReadyCtx cell off σs ms e c H M) ∧ EntryPre c ∧ Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k ∧ Layout c ∧ ReadsOff c) ∧
+      Eventually (step1 Host.exe) (fun st' ↦ (∃ c, G c ∧ AtRet c st') ∨ Stp st') ⟨e.m0, Host.addrOf e.k⟩
+
 /-- **The runs of `segments::run` from such calls**, to the epilogue in a context that starts with the ready state, or to a stop. `I`: the
 bounds of the model's state that each pass keeps; `KE`: the workers' kit's entries. -/
 def OnceRuns [Host] (I : WalkState GPow → Prop) (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) (σs : RtState) (ms : MachineData)
@@ -85,17 +93,16 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.CallShare.tls [Host] {tb cell :
     exact (h3.1.2.2.2.1 0 hT).2.2.2.2.1.trans h1
 
 variable [Host] {I : WalkState GPow → Prop} {Stp : MachineState → Prop} {rt : Runtime} {tb : BitVec 64} {off S k : Nat} {σ0 : RtState} {m0 : MachineData} {G : BitVec 64 → Prop}
-  {D : Nat → WalkState GPow → RtState → Option ProverX64V3Clmul.Hints.GPowHdr → MachineData → (BitVec 64 → Prop) → List ProverAsm.Statement.TranscriptTier.Region → Prop}
+  {D : ProverAsm.Model.Execute.Plan → Nat → WalkState GPow → RtState → Option ProverX64V3Clmul.Hints.GPowHdr → MachineData → (BitVec 64 → Prop) → List ProverAsm.Statement.TranscriptTier.Region → Prop}
   {KE : (BitVec 64 → Prop) → DataMem → BitVec 64 × Nat → Option (Array (List LeanVM.Parameters.E)) → Prop}
 
-/-- **`segments::run`'s contract as `execute_once` takes it.** `hp`: the code; `hal`: the constant pools' alignment (the image); `hS`: room for a dispatch's stack;
-`hD`: what `execute_once` says of the call: its first state's bounds, the plan's header, the shared memory (`CallShare`); `hrun`: the run to the epilogue. -/
-theorem segRun_in (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code k) (hal : ∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0)
-    (hS : drainFrame + 232 ≤ S + WalkMem.walkFrame) (hD : ∀ T s r t d R bl, D T s r t d R bl → I s ∧ NoWrap (reg d .rsi) 48 ∧
+/-- **`segRun_in` for the calls whose plan and first state satisfy `F`.** -/
+theorem segRun_in_at {F : ProverAsm.Model.Execute.Plan → WalkState GPow → Prop} (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code k) (hal : ∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0)
+    (hS : drainFrame + 232 ≤ S + WalkMem.walkFrame) (hD : ∀ plan T s r t d R bl, D plan T s r t d R bl → F plan s ∧ I s ∧ NoWrap (reg d .rsi) 48 ∧
       ∃ G', CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 G' S T r t d R bl ∧ ∀ q, G' q → G q)
-    (hrun : OnceRuns I Stp rt S (tb + addrOf workerIdDtpoffLabel) off σ0 m0 KE) : SegRunIn Stp (publishVocab tb off σ0 m0 m0.dmem) rt S G D := by
+    (hrun : OnceRunsAt F I Stp rt S (tb + addrOf workerIdDtpoffLabel) off σ0 m0 KE) : SegRunIn Stp (publishVocab tb off σ0 m0 m0.dmem) rt S G D := by
   rintro R r H plan prog T s bl t m ⟨hpre, hd, hsh, hoff⟩
-  obtain ⟨hs, hpl, G', hC, hG⟩ := hD _ _ _ _ _ _ _ hd
+  obtain ⟨hF, hs, hpl, G', hC, hG⟩ := hD _ _ _ _ _ _ _ _ hd
   obtain rfl := hC.tls
   rw [show Kraken.label! segRunLabel = Host.addrOf k from hp.label (j := 0) rfl]
   let e0 : Ctx := { K := fixedKit R rowsHeld, KSreads := R, KSentries := KE R, E := topoEnv fun _ ↦ False, rt := rt, S := S, σ0 := r, plan := plan, prog := prog,
@@ -127,11 +134,20 @@ theorem segRun_in (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code k) (hal
       · exact .inr (.inr (.inr (.inr h)))
   obtain ⟨hW, hT, M, hM⟩ := ready_start (e := e0.withW W) (H := H) hsh.1 hoff hC.here proveImage_statics hst.table.1
     (hpool.imp_left fun ⟨P, l, A, h⟩ ↦ ⟨P, l, A.ready, h⟩)
-  obtain ⟨Gs, hGs, hr⟩ := hrun R H (e0.withW W) rfl rfl rfl rfl rfl hp ⟨hst, hL, hs, hrest, ⟨W, rfl⟩, hC.here.loader.scratch, hro, hrd, hW, M, hM⟩
+  obtain ⟨Gs, hGs, hr⟩ := hrun R H (e0.withW W) rfl rfl rfl rfl rfl hp hF ⟨hst, hL, hs, hrest, ⟨W, rfl⟩, hC.here.loader.scratch, hro, hrd, hW, M, hM⟩
   exact segRun_shared hr hGs hL hst.rt.2.2.1 (fun b hb ↦ (hst.live b hb).1) hW hT hsh.2
+
+/-- **`segments::run`'s contract as `execute_once` takes it.** `hp`: the code; `hal`: the constant pools' alignment (the image); `hS`: room for a dispatch's stack;
+`hD`: what `execute_once` says of the call: its first state's bounds, the plan's header, the shared memory (`CallShare`); `hrun`: the run to the epilogue. -/
+theorem segRun_in (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code k) (hal : ∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0)
+    (hS : drainFrame + 232 ≤ S + WalkMem.walkFrame) (hD : ∀ plan T s r t d R bl, D plan T s r t d R bl → I s ∧ NoWrap (reg d .rsi) 48 ∧
+      ∃ G', CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 G' S T r t d R bl ∧ ∀ q, G' q → G q)
+    (hrun : OnceRuns I Stp rt S (tb + addrOf workerIdDtpoffLabel) off σ0 m0 KE) : SegRunIn Stp (publishVocab tb off σ0 m0 m0.dmem) rt S G D :=
+  segRun_in_at (F := fun _ _ ↦ True) hp hal hS (fun plan T s r t d R bl h ↦ ⟨trivial, hD plan T s r t d R bl h⟩) fun R H e a1 a2 a3 a4 a5 hp _ hE ↦ hrun R H e a1 a2 a3 a4 a5 hp hE
 
 end
 
 end ProverX64V3Clmul.Execute.SegRun.Top
 
+#guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.segRun_in_at
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.segRun_in
