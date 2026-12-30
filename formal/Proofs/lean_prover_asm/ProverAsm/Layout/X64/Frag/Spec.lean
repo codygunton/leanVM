@@ -25,11 +25,11 @@ open ProverX64V3Clmul.Prove.CpuProveExecution
 @[expose] public section
 
 /-- **`layoutOfFrag_in` for any step relation** `tr` with the stretch's two walks and its one call. -/
-theorem layoutOfFrag_leg [Host] {k : Nat} (hp : Placed code k) {tr : MachineState → (MachineState → Prop) → Prop} {Stp : MachineState → Prop} {m : MachineData} (hW : WalksAt tr (LengthsIn m) code k jt cuts c0) (hW' : Walks tr code k jt cuts cL) (hcall : CallsIn tr (Kraken.label! ProverAsm.Contract.Bus.Callees.layoutOfLabel) (Host.addrOf (k + 104)) Stp) {rt : Runtime} {S Sl : Nat}
+theorem layoutOfFrag_leg [Host] {k : Nat} (hp : Placed code k) {tc tr : MachineState → (MachineState → Prop) → Prop} {Stp : MachineState → Prop} {m : MachineData} (hW : WalksAt tr (LengthsIn m) code k jt cuts c0) (hW' : Walks tr code k jt cuts cL) (hcall : CallsBy tc tr (Kraken.label! ProverAsm.Contract.Bus.Callees.layoutOfLabel) (Host.addrOf (k + 104)) Stp) {rt : Runtime} {S Sl : Nat}
     (hSl : Sl + 8 ≤ S) {σ : RtState} (h : LayoutOfFragPre rt S σ proveLayoutOfLoc m)
     (hlo : ∀ m', LayoutOfPre rt Sl σ (proveLayoutOfLoc.progLen m).log2 (proveLayoutOfLoc.memLen m).log2
         (proveLayoutOfLoc.rows m) m' ∧ LayoutCalled k m m' →
-      Eventually (step1 Host.exe) (fun st => (st.pc = retOf m' ∧ rspOf st.data = rspOf m' + 8#64 ∧
+      Eventually tc (fun st => (st.pc = retOf m' ∧ rspOf st.data = rspOf m' + 8#64 ∧
         LayoutOfPost rt Sl σ (proveLayoutOfLoc.progLen m).log2 (proveLayoutOfLoc.memLen m).log2
           (proveLayoutOfLoc.rows m) m' st.data) ∨ Stp st) ⟨m', Kraken.label! layoutOfLabel⟩)
     (hstop : ¬ PowLens m → ∀ st, Eventually (step1 Host.exe) AtStop st → Eventually tr Stp st) :

@@ -328,8 +328,8 @@ def FrontErr (H : HoldSet) (C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.En
   (st.pc = Host.addrOf (k + 112) ∧ ∃ d, At69 mx d ∧ LayoutOfFragHeldErr H rt (S + 8) σ d st.data)
 
 /-- **`front_cut_to` for any step relation** `tr` with the stretch's two walks and its one call. -/
-theorem front_cut_leg {tr : MachineState → (MachineState → Prop) → Prop} {Stp : MachineState → Prop} {d : MachineData} (hW : WalksAt tr (Layout.X64.Frag.LengthsIn d) ProverX64V3Clmul.Prove.CpuProveExecution.code k Layout.X64.Frag.jt Layout.X64.Frag.cuts Layout.X64.Frag.c0) (hW' : Walks tr ProverX64V3Clmul.Prove.CpuProveExecution.code k Layout.X64.Frag.jt Layout.X64.Frag.cuts Layout.X64.Frag.cL)
-    (hlay : CallsIn tr (Kraken.label! ProverAsm.Contract.Bus.Callees.layoutOfLabel) (Host.addrOf (k + 104)) Stp)
+theorem front_cut_leg {tc tr : MachineState → (MachineState → Prop) → Prop} {Stp : MachineState → Prop} {d : MachineData} (hW : WalksAt tr (Layout.X64.Frag.LengthsIn d) ProverX64V3Clmul.Prove.CpuProveExecution.code k Layout.X64.Frag.jt Layout.X64.Frag.cuts Layout.X64.Frag.c0) (hW' : Walks tr ProverX64V3Clmul.Prove.CpuProveExecution.code k Layout.X64.Frag.jt Layout.X64.Frag.cuts Layout.X64.Frag.cL)
+    (hlay : CallsBy tc tr (Kraken.label! ProverAsm.Contract.Bus.Callees.layoutOfLabel) (Host.addrOf (k + 104)) Stp)
      (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool wp cell sc)
     (hT : GPowTablesAt σ₀ m₀.dmem)
     (hla : LiveApart σ₀ m₀.dmem) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
@@ -339,7 +339,7 @@ theorem front_cut_leg {tr : MachineState → (MachineState → Prop) → Prop} {
       mx)
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) (hu : e.unconstrainedReads = [])
     (hA : At69 mx d) (hw : PowLens d)
-    (hlo : ∀ r, ProverX64V3Clmul.DispKit.CallOrStop Stp (Kraken.label! layoutOfLabel) (LayoutEntry rt S k d r) (LayoutBack rt S d r)) :
+    (hlo : ∀ r, ReturnsBy tc Stp (Kraken.label! layoutOfLabel) (LayoutEntry rt S k d r) (LayoutBack rt S d r)) :
     Eventually tr (fun st ↦
       (st.pc = Host.addrOf (k + 118) ∧ ∃ σ1,
         At118At cold rt (warmHold σ₀ tb T pool wp sc m₀.dmem) m₀ (S + 8) σ T pool wp cell tb sc mx d σ1 st.data) ∨

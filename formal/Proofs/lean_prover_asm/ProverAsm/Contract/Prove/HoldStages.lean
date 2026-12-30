@@ -167,12 +167,12 @@ section
 variable [Host] {rt : Runtime} {H : HoldSet} {S Sl k : Nat}
 
 /-- **`layoutOfFrag_held` for any step relation** `tr` with the stretch's two walks and its one call. -/
-theorem layoutOfFrag_held_leg {tr : MachineState → (MachineState → Prop) → Prop} (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hS : Sl + 8 ≤ S)
+theorem layoutOfFrag_held_leg {tc tr : MachineState → (MachineState → Prop) → Prop} (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hS : Sl + 8 ≤ S)
     {Stp : MachineState → Prop} {m : MachineData} (hW : WalksAt tr (Layout.X64.Frag.LengthsIn m) ProverX64V3Clmul.Prove.CpuProveExecution.code k Layout.X64.Frag.jt Layout.X64.Frag.cuts Layout.X64.Frag.c0) (hW' : Walks tr ProverX64V3Clmul.Prove.CpuProveExecution.code k Layout.X64.Frag.jt Layout.X64.Frag.cuts Layout.X64.Frag.cL)
-    (hcall : CallsIn tr (Kraken.label! ProverAsm.Contract.Bus.Callees.layoutOfLabel) (Host.addrOf (k + 104)) Stp) {σ : RtState}
+    (hcall : CallsBy tc tr (Kraken.label! ProverAsm.Contract.Bus.Callees.layoutOfLabel) (Host.addrOf (k + 104)) Stp) {σ : RtState}
     (hlo : ∀ m', LayoutOfPre (rt.hold H) Sl (σ.hold H) (proveLayoutOfLoc.progLen m).log2
         (proveLayoutOfLoc.memLen m).log2 (proveLayoutOfLoc.rows m) m' ∧ LayoutCalled k m m' →
-      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m' ∧ rspOf st.data = rspOf m' + 8#64 ∧
+      Eventually tc (fun st ↦ (st.pc = retOf m' ∧ rspOf st.data = rspOf m' + 8#64 ∧
         LayoutOfPost (rt.hold H) Sl (σ.hold H) (proveLayoutOfLoc.progLen m).log2 (proveLayoutOfLoc.memLen m).log2
           (proveLayoutOfLoc.rows m) m' st.data) ∨ Stp st) ⟨m', Kraken.label! layoutOfLabel⟩)
     (hstop : ¬ PowLens m → ∀ st, Eventually (step1 Host.exe) AtStop st → Eventually tr Stp st)

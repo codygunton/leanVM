@@ -15,7 +15,7 @@ Each of the three stretches makes one call and else runs in its function's own f
 - from 23 to 67 of `cpu::prove`, where it calls `prove_execution`, and that one's head to 69: the call of `memcpy`, which returns to 31 (`OnTo69`);
 - `prove_execution` from 69 to 118 or 112: the call of `layout_of`, which returns to 104 (`OnTo118`).
 
-The premises of the proofs for any step relation (`Walks`, `CallsIn`) hold for a function's own steps (`bodyStep`) there.
+The premise of the proofs for any step relation on the function's own walks (`Walks`) holds there for the machine's steps from these directives alone (`stepOn`).
 -/
 
 namespace ProverX64V3Clmul.DispKit
@@ -57,26 +57,26 @@ private theorem c0_ok : bodyOk Prove.CpuProveExecution.code 112 ProverAsm.Layout
 
 private theorem cL_ok : bodyOk Prove.CpuProveExecution.code 112 ProverAsm.Layout.X64.Frag.jt ProverAsm.Layout.X64.Frag.cuts ProverAsm.Layout.X64.Frag.cL [] = true := by heavy_decide
 
-variable [H : Host] {kp ke : Nat} {e a : Int64} {Stp : MachineState → Prop}
+variable [H : Host] {kp ke : Nat}
 
 /-- `cpu::prove`'s entry to its first call, at a rate of 1 to 4. -/
 theorem entry_body {m : MachineData} (hp : Placed Prove.CpuProve.code kp) (hρ : 1 ≤ (reg m .r9).toNat ∧ (reg m .r9).toNat ≤ 4) :
-    WalksAt (bodyStep (OnTo23 kp) e a Stp) (fun env ↦ env.vars 9 = reg m .r9) Prove.CpuProve.code kp (jumpTable Prove.CpuProve.code) CpuProve.cuts CpuProve.entry := by
+    WalksAt (stepOn (OnTo23 kp)) (fun env ↦ env.vars 9 = reg m .r9) Prove.CpuProve.code kp (jumpTable Prove.CpuProve.code) CpuProve.cuts CpuProve.entry := by
   refine walks_body entry_ok (fun env hc c h ↦ ?_) (fun _ h ↦ h) hp
   obtain rfl := List.mem_singleton.1 h
   show SBool.eval env (.not _) ≠ true
   rw [SBool.eval, CpuProve.rate_spec, hc, decide_eq_true hρ]
   decide
 
-theorem afterExec_body (hp : Placed Prove.CpuProve.code kp) : Walks (bodyStep (OnTo69 kp ke) e a Stp) Prove.CpuProve.code kp (jumpTable Prove.CpuProve.code) CpuProve.cuts CpuProve.afterExec := walks_body afterExec_ok (fun _ _ _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ .inl h) hp
+theorem afterExec_body (hp : Placed Prove.CpuProve.code kp) : Walks (stepOn (OnTo69 kp ke)) Prove.CpuProve.code kp (jumpTable Prove.CpuProve.code) CpuProve.cuts CpuProve.afterExec := walks_body afterExec_ok (fun _ _ _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ .inl h) hp
 
-theorem afterCopy_body (hp : Placed Prove.CpuProve.code kp) : Walks (bodyStep (OnTo69 kp ke) e a Stp) Prove.CpuProve.code kp (jumpTable Prove.CpuProve.code) CpuProve.cuts CpuProve.afterCopy := walks_body afterCopy_ok (fun _ _ _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ .inl h) hp
+theorem afterCopy_body (hp : Placed Prove.CpuProve.code kp) : Walks (stepOn (OnTo69 kp ke)) Prove.CpuProve.code kp (jumpTable Prove.CpuProve.code) CpuProve.cuts CpuProve.afterCopy := walks_body afterCopy_ok (fun _ _ _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ .inl h) hp
 
-theorem okRun_body (hp : Placed Prove.CpuProve.code kp) : Walks (bodyStep (OnTo69 kp ke) e a Stp) Prove.CpuProve.code kp (jumpTable Prove.CpuProve.code) CpuProve.cuts CpuProve.okRun := walks_body okRun_ok (fun _ _ _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ .inl h) hp
+theorem okRun_body (hp : Placed Prove.CpuProve.code kp) : Walks (stepOn (OnTo69 kp ke)) Prove.CpuProve.code kp (jumpTable Prove.CpuProve.code) CpuProve.cuts CpuProve.okRun := walks_body okRun_ok (fun _ _ _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ .inl h) hp
 
 /-- From 69 to the call of `layout_of`, where both lengths are powers of two. -/
 theorem c0_body {d : MachineData} (hp : Placed Prove.CpuProveExecution.code ke) (hd : ProverAsm.Layout.X64.Frag.PowLens d) :
-    WalksAt (bodyStep (OnTo118 ke) e a Stp) (ProverAsm.Layout.X64.Frag.LengthsIn d) Prove.CpuProveExecution.code ke ProverAsm.Layout.X64.Frag.jt ProverAsm.Layout.X64.Frag.cuts ProverAsm.Layout.X64.Frag.c0 := by
+    WalksAt (stepOn (OnTo118 ke)) (ProverAsm.Layout.X64.Frag.LengthsIn d) Prove.CpuProveExecution.code ke ProverAsm.Layout.X64.Frag.jt ProverAsm.Layout.X64.Frag.cuts ProverAsm.Layout.X64.Frag.c0 := by
   refine walks_body c0_ok (fun env hc c h ↦ ?_) (fun _ h ↦ h) hp
   have key : ∀ (r : Nat) {n : Nat}, n < 2 ^ 64 → n = 2 ^ n.log2 → env.load r 0 8 = BitVec.ofNat 64 n → SBool.eval env (.not (.cmp .eq .W32 (.un .popcnt .W64 (.load r 0 8)) (.lit 1))) ≠ true := fun r n h1 h2 h3 ↦ by
     have h4 := ProverAsm.Layout.X64.Frag.popcnt_of_pow h1 h2
@@ -89,18 +89,18 @@ theorem c0_body {d : MachineData} (hp : Placed Prove.CpuProveExecution.code ke) 
   · obtain rfl := List.mem_singleton.1 h
     exact key 2 (LibcWitness.wordOf_lt _ _) hd.2 hc.2
 
-theorem cL_body (hp : Placed Prove.CpuProveExecution.code ke) : Walks (bodyStep (OnTo118 ke) e a Stp) Prove.CpuProveExecution.code ke ProverAsm.Layout.X64.Frag.jt ProverAsm.Layout.X64.Frag.cuts ProverAsm.Layout.X64.Frag.cL := walks_body cL_ok (fun _ _ _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ h) hp
+theorem cL_body (hp : Placed Prove.CpuProveExecution.code ke) : Walks (stepOn (OnTo118 ke)) Prove.CpuProveExecution.code ke ProverAsm.Layout.X64.Frag.jt ProverAsm.Layout.X64.Frag.cuts ProverAsm.Layout.X64.Frag.cL := walks_body cL_ok (fun _ _ _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ h) hp
 
 /-- **The head of `prove_execution` to 69**, by its own steps. -/
 theorem head_body {rt : Runtime} {S : Nat} {σ : RtState} {a' : RunMem} {B : BitVec 64 → Nat} {m : MachineData} (hp : Placed pe ke) (hdk : DfKept) (h : HeadPre rt S σ a' B m) (hu : a'.urLen = 0) :
-    Eventually (bodyStep (OnTo69 kp ke) e a Stp) (fun st ↦ st.pc = Host.addrOf (ke + 69) ∧ At69 m st.data) ⟨m, Host.addrOf ke⟩ := by
+    Eventually (stepOn (OnTo69 kp ke)) (fun st ↦ st.pc = Host.addrOf (ke + 69) ∧ At69 m st.data) ⟨m, Host.addrOf ke⟩ := by
   have hl := pe_len
   have hp' : @Placed (H.mask (OffBody ke 69)) (pe.take 69) ke := (hp.take 69).mask fun j hj _ h ↦ h ⟨j, by rw [List.length_take] at hj; omega, rfl⟩
   have h1 := @head_ok_of (H.mask (OffBody ke 69)) rt S σ a' B m ke ?_ ?_ hdk.mask (by rw [mask_inst]; exact h) hu
   · have h2 := unmask_body h1
     have e : @Host.addrOf (H.mask (OffBody ke 69)) ke = Host.addrOf ke := mask_addrOf ke
     rw [e] at h2
-    refine Eventually.of_imp (fun _ _ h ↦ .inl ⟨.inr h.1, h.2⟩) (Eventually.monoR h2 fun _ h ↦ ⟨h.1.trans (mask_addrOf _), ?_⟩ : Eventually (stepOn (InBody ke 69)) _ _)
+    refine Eventually.of_imp (fun _ _ h ↦ ⟨.inr h.1, h.2⟩) (Eventually.monoR h2 fun _ h ↦ ⟨h.1.trans (mask_addrOf _), ?_⟩ : Eventually (stepOn (InBody ke 69)) _ _)
     have h3 := h.2
     rw [mask_inst] at h3
     exact h3

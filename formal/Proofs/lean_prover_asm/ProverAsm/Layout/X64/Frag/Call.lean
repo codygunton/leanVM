@@ -108,11 +108,11 @@ variable {rt : Runtime} {S Sl : Nat} {σ0 : RtState}
 /-- **From the start to `layout_of`'s return**: from `c0`, `layout_of`'s contract at this call (`hlo`, with
 `Sl + 8 ≤ S` bytes of stack and its stops in `Stp`) returns at `cL` with `PL`, or the run is in `Stp`. `hstop`: with a
 length that is no power of two, a run of the machine to a stop is a run of `tr` to `Stp`. -/
-theorem start_call_in {tr : MachineState → (MachineState → Prop) → Prop} {Stp : MachineState → Prop} (hp : Placed code k) (hW : WalksAt tr (LengthsIn m0) code k jt cuts c0) (hcall : CallsIn tr (Kraken.label! ProverAsm.Contract.Bus.Callees.layoutOfLabel) (Host.addrOf (k + 104)) Stp) (h : LayoutOfFragPre rt S σ0 proveLayoutOfLoc m0)
+theorem start_call_in {tc tr : MachineState → (MachineState → Prop) → Prop} {Stp : MachineState → Prop} (hp : Placed code k) (hW : WalksAt tr (LengthsIn m0) code k jt cuts c0) (hcall : CallsBy tc tr (Kraken.label! ProverAsm.Contract.Bus.Callees.layoutOfLabel) (Host.addrOf (k + 104)) Stp) (h : LayoutOfFragPre rt S σ0 proveLayoutOfLoc m0)
     (hSl : Sl + 8 ≤ S)
     (hlo : ∀ m, LayoutOfPre rt Sl σ0 (proveLayoutOfLoc.progLen m0).log2 (proveLayoutOfLoc.memLen m0).log2
         (proveLayoutOfLoc.rows m0) m ∧ LayoutCalled k m0 m →
-      Eventually (step1 Host.exe) (fun st => (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      Eventually tc (fun st => (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
         LayoutOfPost rt Sl σ0 (proveLayoutOfLoc.progLen m0).log2 (proveLayoutOfLoc.memLen m0).log2
           (proveLayoutOfLoc.rows m0) m st.data) ∨ Stp st) ⟨m, Kraken.label! layoutOfLabel⟩)
     (hstop : ¬ PowLens m0 → ∀ st, Eventually (step1 Host.exe) AtStop st → Eventually tr Stp st) {st : MachineState}

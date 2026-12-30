@@ -35,7 +35,7 @@ public section
 /-- **`cpu::prove` to directive 23, and from there to its return, or to `Stp'`.** `hpe`: the call of `prove_execution` may return (`ProveExecutionFreedPost`). `G`: one more fact of that return, with
 which the runtime `rt'` of the later steps has the invariant of `rt` (`hR'`).
 `tr`, `tr'`: the step relations before 23 and after it. -/
-theorem cpu_prove_mid_in [Host] {Trace Block ι : Type} {k : Nat} (hp : Placed code k) {tr tr' : MachineState → (MachineState → Prop) → Prop}
+theorem cpu_prove_mid_in [Host] {Trace Block ι : Type} {k : Nat} (hp : Placed code k) {tc tr tr' : MachineState → (MachineState → Prop) → Prop}
     {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {XR : ExecRepr Trace Block}
     {rt : Runtime} {S Sc : Nat} {x : Input} {σ0 : RtState} {m0 : MachineData}
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat} (hρ : 1 ≤ ρ ∧ ρ ≤ 4)
@@ -45,14 +45,14 @@ theorem cpu_prove_mid_in [Host] {Trace Block ι : Type} {k : Nat} (hp : Placed c
     {Stp' : ι → List HeapBlock → List HeapBlock → MachineState → Prop} {XR' : ι → ExecRepr Trace Block}
     (hX : ∀ {d a e bl}, XR.execAt d a e bl → ∃ i, (XR' i).execAt d a e bl) (hL : ∀ i {d p n ks}, XR.lanesAt d p n ks → (XR' i).lanesAt d p n ks)
     {rt' : Runtime} (hR : ∀ {σ m d ebl kbl}, rt.Inv σ d.dmem → Ex bl m d ebl kbl → rt'.Inv σ d.dmem) {G : Prop} (hR' : G → ∀ {σ d}, rt'.Inv σ d → rt.Inv σ d)
-    (hW0 : WalksAt tr (fun env ↦ env.vars 9 = reg m0 .r9) code k (jumpTable code) cuts entry) (hcall : CallsIn tr (Kraken.label! ProverAsm.Contract.Prove.executeWithLabel) (Host.addrOf (k + 23)) Stp)
+    (hW0 : WalksAt tr (fun env ↦ env.vars 9 = reg m0 .r9) code k (jumpTable code) cuts entry) (hcall : CallsBy tc tr (Kraken.label! ProverAsm.Contract.Prove.executeWithLabel) (Host.addrOf (k + 23)) Stp)
     (hW1 : Walks tr' code k (jumpTable code) cuts afterExec) (hW2 : Walks tr' code k (jumpTable code) cuts afterCopy) (hW3 : Walks tr' code k (jumpTable code) cuts okRun)
-    (hW4 : G → Walks tr' code k (jumpTable code) cuts (tail 67)) (hcall' : CallsIn tr' (Kraken.label! "memcpy") (Host.addrOf (k + 31)) fun _ ↦ False)
-    (hex : ExecuteWithFromAnd S Ex Stp σ0 m0 PR C XR rt Sc x)
+    (hW4 : G → Walks tr' code k (jumpTable code) cuts (tail 67)) (hcall' : CallsBy tc tr' (Kraken.label! "memcpy") (Host.addrOf (k + 31)) fun _ ↦ False)
+    (hex : ExecuteWithFromAndBy tc S Ex Stp σ0 m0 PR C XR rt Sc x)
     (hpe : ∀ i σ ebl kbl m, ProveExecutionFreedPre PR (XR' i) rt' Sc σ x program bl e ks ebl kbl ρ m ∧ FromEntry σ0 m0 σ m ∧ ExecutionCall σ0 S m0 σ (ebl ++ kbl) m →
       Eventually tr' (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ProveExecutionFreedPost C rt' Sc σ x program e ks ebl kbl ρ m st.data ∧ G) ∨
         Stp' i ebl kbl st) ⟨m, Kraken.label! proveExecutionLabel⟩)
-    (hmc : MemcpySpec Sc) (hS : Sc + 1024 ≤ S) :
+    (hmc : MemcpyBy tc Sc) (hS : Sc + 1024 ≤ S) :
     Eventually tr (fun st ↦ Stp st ∨ ∃ i ebl kbl, AtReturn k S m0 (Ex bl) ebl kbl st ∧
         (XR' i).execAt st.data.dmem (base m0 + BitVec.ofNat 64 384) e ebl ∧
         Eventually tr' (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuProvePostM C rt S σ0 x program ρ m0 st.data ∧ G) ∨ Stp' i ebl kbl st) st)

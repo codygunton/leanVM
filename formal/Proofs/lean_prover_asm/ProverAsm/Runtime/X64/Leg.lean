@@ -10,9 +10,10 @@ import ProverAsm.Heavy
 A proof about a stretch of a function uses the machine in two ways: it walks through the function's own directives, and it calls. With these two as premises the proof is the same for the machine's step and for a finer relation.
 
 - **`Walks tr code k jt cuts A`**: from a state at the cut `A` of `code` placed at `k`, the leaves that the executor finds are reached by steps of `tr`;
-- **`CallsIn tr e a Stp`**: a call of the function at `e` with return address `a` that returns, or ends in `Stp`, is a run of `tr` with the same ends;
+- **`CallsBy tc tr e a Stp`**: a call of the function at `e` with return address `a` that returns, or ends in `Stp`, by steps of `tc`, is a run of `tr` with the same ends. **`CallsIn tr e a Stp`**: the same for the machine's steps;
 - `WalksAt`: the same where the environment has a further fact, which may exclude a leaf;
-- `walks_exe`, `callsIn_exe`: both hold for the machine's step.
+- `walks_exe`, `callsIn_exe`: both hold for the machine's step;
+- `ReturnsBy tc Stp e P Q`: a callee's contract, by steps of `tc`.
 -/
 
 namespace NativeRustcX64
@@ -31,33 +32,46 @@ def WalksAt (tr : MachineState → (MachineState → Prop) → Prop) (C : Env �
 /-- `WalksAt` in each environment. -/
 abbrev Walks (tr : MachineState → (MachineState → Prop) → Prop) (code : List Directive) (k : Nat) (jt : List (Nat × Nat)) (cuts : List Nat) (A : Cut2) : Prop := WalksAt tr (fun _ ↦ True) code k jt cuts A
 
-/-- **A call of the function at `e` with return address `a`** that returns, or ends in a part of `Stp`, is a run of `tr` with the same ends. -/
-def CallsIn (tr : MachineState → (MachineState → Prop) → Prop) (e a : Int64) (Stp : MachineState → Prop) : Prop :=
+/-- **A call of the function at `e` with return address `a`** that returns, or ends in a part of `Stp`, by steps of `tc`, is a run of `tr` with the same ends. -/
+def CallsBy (tc tr : MachineState → (MachineState → Prop) → Prop) (e a : Int64) (Stp : MachineState → Prop) : Prop :=
   ∀ (T : MachineState → Prop), (∀ st, T st → Stp st) → ∀ (s : MachineState) (P : MachineState → Prop), s.pc = e → retOf s.data = a →
-    Eventually (step1 Host.exe) (fun q ↦ (q.pc = retOf s.data ∧ rspOf q.data = rspOf s.data + 8#64 ∧ P q) ∨ T q) s →
+    Eventually tc (fun q ↦ (q.pc = retOf s.data ∧ rspOf q.data = rspOf s.data + 8#64 ∧ P q) ∨ T q) s →
     Eventually tr (fun q ↦ (q.pc = retOf s.data ∧ rspOf q.data = rspOf s.data + 8#64 ∧ P q) ∨ T q) s
+
+/-- `CallsBy` for the machine's steps. -/
+abbrev CallsIn (tr : MachineState → (MachineState → Prop) → Prop) (e a : Int64) (Stp : MachineState → Prop) : Prop := CallsBy (step1 Host.exe) tr e a Stp
+
+/-- **A callee's contract by steps of `tc`**: from its entry `e` with `P`, the call returns with `Q`, or ends in `Stp`. -/
+def ReturnsBy (tc : MachineState → (MachineState → Prop) → Prop) (Stp : MachineState → Prop) (e : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
+  ∀ m, P m → Eventually tc (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ Stp st) ⟨m, e⟩
 
 end
 
 public section
 
-variable [Host] {tr : MachineState → (MachineState → Prop) → Prop} {code : List Directive} {k : Nat} {jt : List (Nat × Nat)} {cuts : List Nat} {A : Cut2} {e a : Int64} {Stp : MachineState → Prop}
+variable [Host] {tc tr : MachineState → (MachineState → Prop) → Prop} {code : List Directive} {k : Nat} {jt : List (Nat × Nat)} {cuts : List Nat} {A : Cut2} {e a : Int64} {Stp : MachineState → Prop}
 
 theorem walks_exe {C : Env → Prop} (hp : Placed code k) : WalksAt (step1 Host.exe) C code k jt cuts A := fun _ _ st _ hw hwf hret hpc hm ↦ by
   obtain ⟨d, pc⟩ := st
   obtain rfl : pc = _ := hpc
   exact run_reaches hp hw hwf hret hm
 
+/-- The walks by the steps of `tr` are walks by those of `tr'`, if each step of `tr` is one. -/
+theorem WalksAt.imp {tr' : MachineState → (MachineState → Prop) → Prop} {C : Env → Prop} (h : WalksAt tr C code k jt cuts A) (hi : ∀ s P, tr s P → tr' s P) : WalksAt tr' C code k jt cuts A :=
+  fun _ _ _ hc hw hwf hret hpc hm ↦ (h hc hw hwf hret hpc hm).of_imp hi
+
 theorem callsIn_exe : CallsIn (step1 Host.exe) e a Stp := fun _ _ _ _ _ _ h ↦ h
 
+omit [Host] in
 /-- A contract with stops, at the calls with return address `a`. -/
-theorem CallsIn.stops (h : CallsIn tr e a Stp) {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop}
-    (hs : ∀ m, Pc m → Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc m st.data) ∨ Stp st) ⟨m, e⟩) (m : MachineData) (hm : Pc m ∧ retOf m = a) :
+theorem CallsBy.stops (h : CallsBy tc tr e a Stp) {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop}
+    (hs : ∀ m, Pc m → Eventually tc (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc m st.data) ∨ Stp st) ⟨m, e⟩) (m : MachineData) (hm : Pc m ∧ retOf m = a) :
     Eventually tr (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc m st.data) ∨ Stp st) ⟨m, e⟩ :=
   h Stp (fun _ h ↦ h) ⟨m, e⟩ _ rfl hm.2 (hs m hm.1)
 
+omit [Host] in
 /-- A contract without stops, at the calls with return address `a`. -/
-theorem CallsIn.spec (h : CallsIn tr e a Stp) {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop} (hs : Spec e Pc Qc) : SpecR tr e (fun m ↦ Pc m ∧ retOf m = a) Qc := fun m hm ↦
+theorem CallsBy.spec (h : CallsBy tc tr e a Stp) {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop} (hs : SpecR tc e Pc Qc) : SpecR tr e (fun m ↦ Pc m ∧ retOf m = a) Qc := fun m hm ↦
   Eventually.monoR (h (fun _ ↦ False) (fun _ h ↦ h.elim) ⟨m, e⟩ (fun st ↦ Qc m st.data) rfl hm.2 (Eventually.monoR (hs m hm.1) fun _ ↦ .inl)) fun _ h ↦ h.resolve_right id
 
 /-- **`At2.walk` under `tr`**, with a fact on the environment. -/

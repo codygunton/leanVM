@@ -139,6 +139,12 @@ def ExecuteWithFromAnd [Host] (S0 : Nat) (Ex : List HeapBlock → MachineData �
       ExecuteWithPostB (Ex bl m st.data) C XR rt S σ x program m st.data) ∨ Stp st)
     ⟨m, Kraken.label! executeWithLabel⟩
 
+/-- `ExecuteWithFromAnd` by steps of `tc`. -/
+def ExecuteWithFromAndBy [Host] (tc : MachineState → (MachineState → Prop) → Prop) (S0 : Nat) (Ex : List HeapBlock → MachineData → MachineData → List HeapBlock → List HeapBlock → Prop) (Stp : MachineState → Prop) (σ0 : RtState) (m0 : MachineData) (PR : ProgramRepr)
+    (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (x : Input) : Prop :=
+  ∀ σ program bl m, ExecuteWithPre PR rt S σ x program bl m ∧ FromEntry σ0 m0 σ m ∧ ExecuteCall S0 m0 m → Eventually tc
+    (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ExecuteWithPostB (Ex bl m st.data) C XR rt S σ x program m st.data) ∨ Stp st) ⟨m, Kraken.label! executeWithLabel⟩
+
 /-- The model's run of `execute_with` on the program. -/
 def runOf (C : Callees (EntryTypes Trace Block)) (x : Input)
     (program : ProverAsm.Model.Shim.Program) :
@@ -805,10 +811,10 @@ theorem g0_reg (r : Reg64) : g0 m0 r.idx = reg m0 r := by
 
 /-- **The entry's walk**: a rate outside `1..=4` returns `InvalidRate`; else the call of
 `execute_with`. `hex`: the contract of `execute_with` for this program (`ExecuteWithFromAnd` at `program`). For any step relation with these walks and calls. -/
-theorem entry_step_in {tr : MachineState → (MachineState → Prop) → Prop} {Ex : List HeapBlock → MachineData → MachineData → List HeapBlock → List HeapBlock → Prop} {Stp : MachineState → Prop} (hW : WalksAt tr (fun env ↦ env.vars 9 = reg m0 .r9) code k (jumpTable code) cuts entry) (hcall : CallsIn tr (Kraken.label! ProverAsm.Contract.Prove.executeWithLabel) (Host.addrOf (k + 23)) Stp)
+theorem entry_step_in {tc tr : MachineState → (MachineState → Prop) → Prop} {Ex : List HeapBlock → MachineData → MachineData → List HeapBlock → List HeapBlock → Prop} {Stp : MachineState → Prop} (hW : WalksAt tr (fun env ↦ env.vars 9 = reg m0 .r9) code k (jumpTable code) cuts entry) (hcall : CallsBy tc tr (Kraken.label! ProverAsm.Contract.Prove.executeWithLabel) (Host.addrOf (k + 23)) Stp)
     (hEx : ∀ m d ebl kbl, Ex bl m d ebl kbl → ∀ e, (runOf C x program).1 = .ok e → K d.dmem)
     (hex : ∀ m, ExecuteWithPre PR rt Sc σ0 x program bl m ∧ FromEntry σ0 m0 σ0 m ∧ ExecuteCall S m0 m →
-      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      Eventually tc (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
         ExecuteWithPostB (Ex bl m st.data) C XR rt Sc σ0 x program m st.data) ∨ Stp st)
         ⟨m, Kraken.label! executeWithLabel⟩)
     (hS : Sc + frameSize ≤ S) (hpre : CpuProvePreGot PR rt S σ0 x program bl (reg m0 .r9).toNat m0) :
@@ -1381,10 +1387,14 @@ theorem entry_step {Stp : MachineState → Prop} (hp : Placed code k)
     fun _ h ↦ h.imp (·.2) (·.imp_right fun ⟨g, h⟩ ↦ ⟨g, h.pc, h.fixed, h.wf, h.m, h.kept, h.frame, h.outer, h.born,
       RunP.imp h.p fun _ _ _ ↦ trivial⟩)
 
+/-- `memcpy`'s contract by steps of `tc`; for the machine's steps it is `MemcpySpec`. -/
+def MemcpyBy (tc : MachineState → (MachineState → Prop) → Prop) (S : Nat) : Prop :=
+  SpecR tc (Kraken.label! "memcpy") (fun m ↦ MemcpyPre m ∧ StackOk m S ∧ m.df = false) fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false
+
 /-- **The call of `memcpy`**: `execute_with`'s result copied from `376(%rsp)` to `672(%rsp)`. The entry's facts may be at a runtime
 `rt0` with weaker invariants than the run's. -/
-theorem afterExec_step_in {tr : MachineState → (MachineState → Prop) → Prop} {Stp : MachineState → Prop} {rt0 : Runtime} {B : List HeapBlock → List HeapBlock → Prop} (hW : Walks tr code k (jumpTable code) cuts afterExec) (hcall : CallsIn tr (Kraken.label! "memcpy") (Host.addrOf (k + 31)) Stp)
-    (hK : FromRuntime σ0 m0 K) (hmc : MemcpySpec Sc) (hS : Sc + frameSize ≤ S)
+theorem afterExec_step_in {tc tr : MachineState → (MachineState → Prop) → Prop} {Stp : MachineState → Prop} {rt0 : Runtime} {B : List HeapBlock → List HeapBlock → Prop} (hW : Walks tr code k (jumpTable code) cuts afterExec) (hcall : CallsBy tc tr (Kraken.label! "memcpy") (Host.addrOf (k + 31)) Stp)
+    (hK : FromRuntime σ0 m0 K) (hmc : MemcpyBy tc Sc) (hS : Sc + frameSize ≤ S)
     (hpre : CpuProvePreGot PR rt0 S σ0 x program bl (reg m0 .r9).toNat m0) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 frameSize (Out σ0 S m0) NoH afterExec (RunP K B XR C rt σ0 m0 x program 384) g st (rtRel σ0.own)) :
