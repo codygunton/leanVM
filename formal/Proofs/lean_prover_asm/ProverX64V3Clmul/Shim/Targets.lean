@@ -150,13 +150,13 @@ theorem niche_msb {dp : DataMem} {rb : List HeapBlock} {g : Nat → BitVec 64} {
   omega
 
 /-- **The niche tags' blocks**, each a status then `errHeap`. -/
-theorem t87_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock} {g : Nat → BitVec 64}
+theorem t87_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock} {g : Nat → BitVec 64}
     {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (target 87) (QTarget C c x r 0 dp rb) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Final C c x) s := by
+    Eventually (step1 Host.exe) (Ended C c x r) s := by
   have hmsb := niche_msb hA.p (by decide)
   refine At2.walk H.hp hA wT87 ⟨trivial, trivial, trivial⟩
-    ⟨fun _ ⟨hm, _, hpc⟩ ↦ errHeap_final H (niche_errHeap H (st := 16) (by decide) (by decide) hA ?_ hm hpc
+    ⟨fun _ ⟨hm, _, hpc⟩ ↦ errHeap_ended H (niche_errHeap H (st := 16) (by decide) (by decide) hA ?_ hm hpc
       (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)),
       fun _ ⟨_, hc, _⟩ ↦ ?_, trivial⟩
   · obtain ⟨hp, hnok, hj, -⟩ := hA.p
@@ -171,13 +171,13 @@ theorem t87_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock} {g :
     rw [eval_msb_and, eval_var, hmsb] at this
     cases this
 
-theorem t168_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock} {g : Nat → BitVec 64}
+theorem t168_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock} {g : Nat → BitVec 64}
     {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (target 168) (QTarget C c x r 4 dp rb) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Final C c x) s := by
+    Eventually (step1 Host.exe) (Ended C c x r) s := by
   have hmsb := niche_msb hA.p (by decide)
   refine At2.walk H.hp hA wT168 ⟨trivial, trivial, trivial⟩
-    ⟨fun _ ⟨hm, _, hpc⟩ ↦ errHeap_final H (niche_errHeap H (st := 19) (by decide) (by decide) hA ?_ hm hpc
+    ⟨fun _ ⟨hm, _, hpc⟩ ↦ errHeap_ended H (niche_errHeap H (st := 19) (by decide) (by decide) hA ?_ hm hpc
       (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)),
       fun _ ⟨_, hc, _⟩ ↦ ?_, trivial⟩
   · obtain ⟨hp, hnok, hj, -⟩ := hA.p
@@ -192,13 +192,13 @@ theorem t168_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock} {g 
     rw [eval_msb_and, eval_var, hmsb] at this
     cases this
 
-theorem t171_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock} {g : Nat → BitVec 64}
+theorem t171_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock} {g : Nat → BitVec 64}
     {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (target 171) (QTarget C c x r 2 dp rb) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Final C c x) s := by
+    Eventually (step1 Host.exe) (Ended C c x r) s := by
   have hmsb := niche_msb hA.p (by decide)
   refine At2.walk H.hp hA wT171 ⟨trivial, trivial, trivial⟩
-    ⟨fun _ ⟨hm, _, hpc⟩ ↦ errHeap_final H (niche_errHeap H (st := 17) (by decide) (by decide) hA ?_ hm hpc
+    ⟨fun _ ⟨hm, _, hpc⟩ ↦ errHeap_ended H (niche_errHeap H (st := 17) (by decide) (by decide) hA ?_ hm hpc
       (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)),
       fun _ ⟨_, hc, _⟩ ↦ ?_, trivial⟩
   · obtain ⟨hp, hnok, hj, -⟩ := hA.p
@@ -213,13 +213,13 @@ theorem t171_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock} {g 
     rw [eval_msb_and, eval_var, hmsb] at this
     cases this
 
-theorem t174_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock} {g : Nat → BitVec 64}
+theorem t174_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock} {g : Nat → BitVec 64}
     {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (target 174) (QTarget C c x r 3 dp rb) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Final C c x) s := by
+    Eventually (step1 Host.exe) (Ended C c x r) s := by
   have hmsb := niche_msb hA.p (by decide)
   refine At2.walk H.hp hA wT174 ⟨trivial, trivial, trivial⟩
-    ⟨fun _ ⟨hm, _, hpc⟩ ↦ errHeap_final H (niche_errHeap H (st := 18) (by decide) (by decide) hA ?_ hm hpc
+    ⟨fun _ ⟨hm, _, hpc⟩ ↦ errHeap_ended H (niche_errHeap H (st := 18) (by decide) (by decide) hA ?_ hm hpc
       (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)),
       fun _ ⟨_, hc, _⟩ ↦ ?_, trivial⟩
   · obtain ⟨hp, hnok, hj, -⟩ := hA.p

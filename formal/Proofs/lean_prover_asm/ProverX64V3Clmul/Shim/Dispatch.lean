@@ -13,7 +13,8 @@ public meta import ProverX64V3Clmul.Shim.Targets
 # `leanvm_prover_prove`: the dispatch on `cpu::prove`'s result
 
 `afterProve_final`: past `cpu::prove`, its result a proof (to `okPath`) or an error (`dispatch`);
-`dispatch_final`: the `jmpq *%rax` through the jump table (`JumpTableAt`, the walk's
+`afterProve_ended`: the same for an error, with the runtime's state at the return;
+`dispatch_ended`: the `jmpq *%rax` through the jump table (`JumpTableAt`, the walk's
 `Stop.jmpAt`) to the error variant's block.
 -/
 
@@ -113,10 +114,10 @@ theorem jump_target (he : EntryBase c x R) {P : (Nat → BitVec 64) → MachineD
   rfl
 
 /-- **The dispatch to an error's block.** -/
-theorem dispatch_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
+theorem dispatch_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH dispatch (QDispatch C c x r dp rb) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Final C c x) s := by
+    Eventually (step1 Host.exe) (Ended C c x r) s := by
   obtain ⟨hp, hnok, h47, h48⟩ := hA.p
   have hlt := errIdx_lt (r.cpu C x)
   refine At2.walk H.hp hA wDispatch ⟨trivial, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
@@ -135,19 +136,19 @@ theorem dispatch_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
       rwa [gOf_nil] at h
   generalize hj : errIdx (r.cpu C x) = j at hlt hpc'
   match j, hlt, hpc' with
-  | 0, _, hpc' => exact t87_final H (edge 87 0 hj hpc' (by heavy_decide) (by heavy_decide))
-  | 1, _, hpc' => exact t177_final H (edge 177 1 hj hpc' (by heavy_decide) (by heavy_decide))
-  | 2, _, hpc' => exact t171_final H (edge 171 2 hj hpc' (by heavy_decide) (by heavy_decide))
-  | 3, _, hpc' => exact t174_final H (edge 174 3 hj hpc' (by heavy_decide) (by heavy_decide))
-  | 4, _, hpc' => exact t168_final H (edge 168 4 hj hpc' (by heavy_decide) (by heavy_decide))
+  | 0, _, hpc' => exact t87_ended H (edge 87 0 hj hpc' (by heavy_decide) (by heavy_decide))
+  | 1, _, hpc' => exact t177_ended H (edge 177 1 hj hpc' (by heavy_decide) (by heavy_decide))
+  | 2, _, hpc' => exact t171_ended H (edge 171 2 hj hpc' (by heavy_decide) (by heavy_decide))
+  | 3, _, hpc' => exact t174_ended H (edge 174 3 hj hpc' (by heavy_decide) (by heavy_decide))
+  | 4, _, hpc' => exact t168_ended H (edge 168 4 hj hpc' (by heavy_decide) (by heavy_decide))
 
-/-- **Past `cpu::prove`**: its result a proof, or an error to the dispatch. -/
-theorem afterProve_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
+/-- **Past `cpu::prove`**: its result a proof (`KO`), or an error to the dispatch, whose end is `Ended` (`KE`). `E`: any end that both have. -/
+theorem afterProve_final {E : MachineState → Prop} (KE : ∀ st, Ended C c x r st → E st) (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     (KO : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH okPath (QOk C c x r dp rb) g s (rtRel c.σ₀.own) →
-      Eventually (step1 Host.exe) (Final C c x) s)
+      Eventually (step1 Host.exe) E s)
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH afterProve (PF C c x r dp rb rb 0 0) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Final C c x) s := by
+    Eventually (step1 Host.exe) E s := by
   have hp := hA.p
   have h70 := (g 70).isLt
   refine At2.walk H.hp hA wAfterProve ⟨trivial, trivial, trivial⟩
@@ -220,7 +221,13 @@ theorem afterProve_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBloc
         rw [h47, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := errIdx_lt (r.cpu C x); omega)]
         exact errIdx_lt _)
       (P' := QDispatch C c x r dp rb) fun hp' ↦ ⟨hp', hnok, h47, h48⟩
-    exact dispatch_final H h
+    exact (dispatch_ended H h).mono KE
+
+/-- **Past `cpu::prove` with an error**: the return, with the runtime's state there. -/
+theorem afterProve_ended (H : Hyp PR c x R r) (hne : ∀ bs, r.cpu C x ≠ .ok bs) {dp : DataMem} {rb : List HeapBlock} {g : Nat → BitVec 64} {s : MachineState}
+    (hA : At2 c.k c.m0 frameSize c.Out NoH afterProve (PF C c x r dp rb rb 0 0) g s (rtRel c.σ₀.own)) :
+    Eventually (step1 Host.exe) (Ended C c x r) s :=
+  afterProve_final (fun _ h ↦ h) H (fun _ _ h ↦ let ⟨bs, h⟩ := h.p.2; absurd h (hne bs)) hA
 
 end
 

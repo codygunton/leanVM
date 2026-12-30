@@ -63,9 +63,6 @@ def _root_.ProverAsm.Runtime.HoldSet.hidden (H : HoldSet) : HoldSet := { H with 
 /-- No live block has a held byte. -/
 def NoMeet (H : HoldSet) (σ : RtState) : Prop := ∀ l ∈ σ.live, ∀ i < l.2, ¬ H.F (l.1 + BitVec.ofNat 64 i)
 
-/-- Each live block is one of the entry's, or made of bytes that were the runtime's or unmapped there. -/
-def NewOrOld (b : ProverX64V3Clmul.Shim.Ctx) (l : List HeapBlock) : Prop := ∀ c ∈ l, c ∈ b.σ₀.live ∨ FreshB b c
-
 /-- **The entry `b` with the runtime that owns the hidden blocks of `H`**, shows no block with a held byte and none that is neither the entry's nor new, and owns each other block of the entry
 from the time it is given back. -/
 def _root_.ProverX64V3Clmul.Shim.Ctx.hide (b : ProverX64V3Clmul.Shim.Ctx) (H : HoldSet) : ProverX64V3Clmul.Shim.Ctx :=
@@ -312,8 +309,8 @@ theorem end_held (K : HoldEntry b H R) (hn : RtNow b σ d) (hX : H.LiveOk σ) (h
   · exact isNone_not_some h (K.held.isSome hq hq')
 
 /-- **An end at the hidden runtime is one of the entry, with `H` held.** -/
-theorem ended_hide (K : HoldEntry b H R) (hla : LiveApart b.σ₀ b.m0.dmem) {st : MachineState} (h : Ended C (b.hide H) x st) : EndHeld C b H x st := by
-  obtain ⟨hF, σ, hn⟩ := h
+theorem ended_hide (K : HoldEntry b H R) (hla : LiveApart b.σ₀ b.m0.dmem) {st : MachineState} (h : Ended C (b.hide H) x r st) : EndHeld C b H x st := by
+  obtain ⟨hF, ⟨σ, hn⟩, -⟩ := h
   obtain ⟨r', hr, hX, hh, hs, hb⟩ := rtNow_unhide K hla hn
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hF
   have hf : SameOutside b.m0.dmem st.data.dmem fun a ↦ OutRegion b.outp b.buf b.cap 1 a ∨ b.Stack a ∨ b.σ₀.own a ∨ Unm b.m0 a := fun q hq ↦ by

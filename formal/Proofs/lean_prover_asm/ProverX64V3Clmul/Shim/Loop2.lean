@@ -36,12 +36,12 @@ variable [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : C
 theorem colsFreed2 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k) {i : Nat}
     (KH : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH (lHead L2 true) (PHead C c x r true (i + 1)) g s (rtRel c.σ₀.own) →
-      Eventually (step1 Host.exe) (Ended C c x) s)
+      Eventually (step1 Host.exe) (Ended C c x r) s)
     (KD : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH (lDone L2 true) (PDone C c x r true) g s (rtRel c.σ₀.own) →
-      Eventually (step1 Host.exe) (Ended C c x) s)
+      Eventually (step1 Host.exe) (Ended C c x r) s)
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lColsFreed L2 true) (PColsFreed C c x r true i) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Ended C c x) s :=
+    Eventually (step1 Host.exe) (Ended C c x r) s :=
   At2.walk hp hA wColsFreed2 ⟨trivial, trivial, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ ↦ KD _ _ (cols_done he hr hA hm hpc hc.1
         (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)),
@@ -53,12 +53,12 @@ theorem cols2 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k) (hfree : FreeSpec c.rt c.S)
     {i : Nat}
     (KH : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH (lHead L2 true) (PHead C c x r true (i + 1)) g s (rtRel c.σ₀.own) →
-      Eventually (step1 Host.exe) (Ended C c x) s)
+      Eventually (step1 Host.exe) (Ended C c x r) s)
     (KD : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH (lDone L2 true) (PDone C c x r true) g s (rtRel c.σ₀.own) →
-      Eventually (step1 Host.exe) (Ended C c x) s)
+      Eventually (step1 Host.exe) (Ended C c x r) s)
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lColsHead L2 true) (PCols C c x r true i) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Ended C c x) s :=
+    Eventually (step1 Host.exe) (Ended C c x r) s :=
   At2.walk hp hA wCols2 ⟨trivial, trivial, rfl, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ ↦ KD _ _ (cols_done he hr (cols_skip hr hA hc.2.1) hm hpc hc.1
         (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)),
@@ -72,12 +72,12 @@ theorem cols2 (he : EntryBase c x R) (hr : RunOk PR c x r)
 theorem col2 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k) {i j : Nat}
     (KI : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH (lInnerHead L2 true) (PInner C c x r true i (j + 1))
-      g s (rtRel c.σ₀.own) → Eventually (step1 Host.exe) (Ended C c x) s)
+      g s (rtRel c.σ₀.own) → Eventually (step1 Host.exe) (Ended C c x r) s)
     (KC : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH (lColsHead L2 true) (PCols C c x r true i) g s (rtRel c.σ₀.own) →
-      Eventually (step1 Host.exe) (Ended C c x) s)
+      Eventually (step1 Host.exe) (Ended C c x r) s)
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lInnerCol L2 true) (PCol C c x r true i j) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Ended C c x) s :=
+    Eventually (step1 Host.exe) (Ended C c x r) s :=
   At2.walk hp hA wCol2 ⟨trivial, trivial, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ ↦ KC _ _ (inner_cols he hA hm hpc hc.1 (by heavy_decide) (by heavy_decide)),
       fun _ ⟨hm, hc, hpc⟩ ↦ KI _ _ (inner_next he hr hA hm hpc hc.1 (by heavy_decide)
@@ -88,14 +88,14 @@ theorem inner2 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k) (hfree : FreeSpec c.rt c.S)
     {i : Nat}
     (KC : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH (lColsHead L2 true) (PCols C c x r true i) g s (rtRel c.σ₀.own) →
-      Eventually (step1 Host.exe) (Ended C c x) s) :
+      Eventually (step1 Host.exe) (Ended C c x r) s) :
     ∀ n j g s, r.nc i - j ≤ n →
       At2 c.k c.m0 frameSize c.Out NoH (lInnerHead L2 true) (PInner C c x r true i j) g s (rtRel c.σ₀.own) →
-      Eventually (step1 Host.exe) (Ended C c x) s
+      Eventually (step1 Host.exe) (Ended C c x r) s
   | 0, j, _, _, hn, hA => absurd hA.p.2.lt (by omega)
   | n + 1, j, _, s, hn, hA => by
     have KI : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH (lInnerHead L2 true)
-        (PInner C c x r true i (j + 1)) g s (rtRel c.σ₀.own) → Eventually (step1 Host.exe) (Ended C c x) s :=
+        (PInner C c x r true i (j + 1)) g s (rtRel c.σ₀.own) → Eventually (step1 Host.exe) (Ended C c x r) s :=
       fun g s ↦ inner2 he hr hp hfree KC n (j + 1) g s (by have := hA.p.2.lt; omega)
     exact At2.walk hp hA wInner2 ⟨trivial, trivial, rfl, trivial⟩
       ⟨fun _ ⟨hm, hc, hpc⟩ ↦ KC _ _ (inner_cols he (inner_skip hr hA hc.2.1) hm hpc hc.1
@@ -110,20 +110,20 @@ theorem inner2 (he : EntryBase c x R) (hr : RunOk PR c x r)
 theorem head2 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k) (hfree : FreeSpec c.rt c.S)
     (KD : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH (lDone L2 true) (PDone C c x r true) g s (rtRel c.σ₀.own) →
-      Eventually (step1 Host.exe) (Ended C c x) s) :
+      Eventually (step1 Host.exe) (Ended C c x r) s) :
     ∀ n i g s, r.wlen - i ≤ n →
       At2 c.k c.m0 frameSize c.Out NoH (lHead L2 true) (PHead C c x r true i) g s (rtRel c.σ₀.own) →
-      Eventually (step1 Host.exe) (Ended C c x) s
+      Eventually (step1 Host.exe) (Ended C c x r) s
   | 0, i, _, _, hn, hA => absurd hA.p.lt (by omega)
   | n + 1, i, _, s, hn, hA => by
     have KH : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH (lHead L2 true)
-        (PHead C c x r true (i + 1)) g s (rtRel c.σ₀.own) → Eventually (step1 Host.exe) (Ended C c x) s :=
+        (PHead C c x r true (i + 1)) g s (rtRel c.σ₀.own) → Eventually (step1 Host.exe) (Ended C c x r) s :=
       fun g s ↦ head2 he hr hp hfree KD n (i + 1) g s (by have := hA.p.lt; omega)
     have KC : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH (lColsHead L2 true) (PCols C c x r true i) g s (rtRel c.σ₀.own) →
-        Eventually (step1 Host.exe) (Ended C c x) s :=
+        Eventually (step1 Host.exe) (Ended C c x r) s :=
       fun g s h ↦ cols2 he hr hp hfree KH KD h
     have KN : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH (lName L2 true) (PName C c x r true i) g s (rtRel c.σ₀.own) →
-        Eventually (step1 Host.exe) (Ended C c x) s := fun g s hA ↦
+        Eventually (step1 Host.exe) (Ended C c x r) s := fun g s hA ↦
       At2.walk hp hA wName2 ⟨trivial, trivial, trivial⟩
         ⟨fun _ ⟨hm, hc, hpc⟩ ↦ KC _ _ (name_cols he hr hA hm hpc hc.1
             (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)),
@@ -142,9 +142,9 @@ theorem entry2_ended (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k) (hfree : FreeSpec c.rt c.S)
     (hdrop : ProgramDropSpec PR c.rt c.S) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lEntry L2 true) (PEntry C c x r true) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Ended C c x) s :=
+    Eventually (step1 Host.exe) (Ended C c x r) s :=
   have KD : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH (lDone L2 true) (PDone C c x r true) g s (rtRel c.σ₀.own) →
-      Eventually (step1 Host.exe) (Ended C c x) s :=
+      Eventually (step1 Host.exe) (Ended C c x r) s :=
     fun _ _ h ↦ done_ended2 he hr hp hfree hdrop h
   At2.walk hp hA wEntry2 ⟨trivial, trivial, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ ↦ KD _ _ (entry_done he hr hA hm hpc hc.1 (lim := [(0, 36, 40)]) (by rfl)
@@ -159,7 +159,7 @@ theorem entry2 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hdrop : ProgramDropSpec PR c.rt c.S) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lEntry L2 true) (PEntry C c x r true) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s :=
-  (entry2_ended he hr hp hfree hdrop hA).mono fun _ h ↦ .inl h.1
+  (entry2_ended he hr hp hfree hdrop hA).mono fun _ h ↦ h.final
 
 end
 
