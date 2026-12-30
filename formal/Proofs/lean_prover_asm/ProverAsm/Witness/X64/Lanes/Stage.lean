@@ -97,27 +97,29 @@ theorem StageOk.ymm9 {m : MachineData} {rc : Int} {di : Nat} (h : StageOk m rc d
 end
 
 section
-variable [Host]
+variable [Host] {Rd Wr : BitVec 64 → Prop}
 
-/-- **A stage**: `Transpose.stage_last` for the closure. -/
+/-- **A stage**: `Transpose.stage_lastIn` for the closure. -/
 public theorem stage_last {k i j : Nat} {rc : Int} {di : Nat} {S' : SState} {lo hi : Nat}
     (hp : Placed code k) (hw : run code (jumpTable code) [j] i (stageS rc di) = some [⟨[], S', .at j⟩])
-    (hn : EndOk S' lo hi = true) {m : MachineData} (h : StageOk m rc di) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + j) ∧
+    (hn : EndOk S' lo hi = true) {m : MachineData} (h : StageOk m rc di)
+    (hin : lanesT.In Rd Wr (rspOf m)) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st ↦ st.pc = Host.addrOf (k + j) ∧
       Match (stageEnv m) S' st.data ∧ rspOf st.data = rspOf m ∧
       (∀ r, S'.reg r = some (.reg r) → st.data.regs.get64 r = m.regs.get64 r) ∧
       SameOutside m.dmem st.data.dmem (FrameRange (rspOf m) lo hi)) ⟨m, Host.addrOf (k + i)⟩ :=
-  Transpose.stage_last (T := lanesT) hp hw hn (forms_ok rc di) h
+  Transpose.stage_lastIn (T := lanesT) hp hw hn (forms_ok rc di) h hin
 
-/-- **A stage before another**: `Transpose.stage_step` for the closure. -/
+/-- **A stage before another**: `Transpose.stage_stepIn` for the closure. -/
 public theorem stage_step {k i j : Nat} {rc rc' : Int} {di di' : Nat} {S' : SState} {lo hi : Nat}
     (hp : Placed code k) (hw : run code (jumpTable code) [j] i (stageS rc di) = some [⟨[], S', .at j⟩])
-    (hn : NextOk S' rc' di' lo hi = true) {m : MachineData} (h : StageOk m rc di) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + j) ∧
+    (hn : NextOk S' rc' di' lo hi = true) {m : MachineData} (h : StageOk m rc di)
+    (hin : lanesT.In Rd Wr (rspOf m)) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st ↦ st.pc = Host.addrOf (k + j) ∧
       Match (stageEnv m) S' st.data ∧ StageOk st.data rc' di' ∧ rspOf st.data = rspOf m ∧
       (∀ r, S'.reg r = some (.reg r) → st.data.regs.get64 r = m.regs.get64 r) ∧
       SameOutside m.dmem st.data.dmem (FrameRange (rspOf m) lo hi)) ⟨m, Host.addrOf (k + i)⟩ :=
-  Transpose.stage_step (T := lanesT) hp hw hn (forms_ok rc di) (forms_ok rc' di') h
+  Transpose.stage_stepIn (T := lanesT) hp hw hn (forms_ok rc di) (forms_ok rc' di') h hin
 
 end
 

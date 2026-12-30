@@ -23,7 +23,7 @@ open ProverX64V3Clmul.Ntt.RunLayersClosure2
 
 set_option Elab.async false
 
-sym_walk w2940 := run code (jumpTable code) cuts c2940.i c2940.S
+sym_walk w2940 := run code jt cuts c2940.i c2940.S
 
 @[expose] public section
 
@@ -31,6 +31,7 @@ theorem x2940 : exitOk 48 c2940.toCut w2940.S0 (.var 16) [] = true := by heavy_d
 
 section
 variable [Host] {k S : Nat} {a : OctArgs} {m0 : MachineData}
+  {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 omit [Host] in
 instance : Blocks OctPre OctArgs.blk OctArgs.be OctArgs.shape OctArgs.src where
@@ -50,9 +51,9 @@ abbrev OutB (S : Nat) (a : OctArgs) (m0 : MachineData) : BitVec 64 → Prop :=
 /-- The heap from the loop on: the block. -/
 abbrev HB (a : OctArgs) : (Nat → BitVec 64) → BitVec 64 → Prop := HBlk a.blk (8 * a.be)
 
-/-- The closure's ends: the return with `OctPost`, or a stop entry. -/
+/-- The closure's end: the return with `OctPost`. -/
 def Fin (S : Nat) (a : OctArgs) (m0 : MachineData) (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ OctPost S a m0 st.data) ∨ AtStop st
+  st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ OctPost S a m0 st.data
 
 /-- **The loop's head** (`c302`): group `i < eighth` next, the groups before it done. -/
 def P302 (S : Nat) (a : OctArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) :
@@ -64,10 +65,10 @@ def P2940 (S : Nat) (a : OctArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d 
     Prop :=
   P11 S a m0 g d ∧ a.shape.Rows m0.dmem d.dmem a.e 0
 
-/-- From the setup on: the closure's ends, the loop's head or the return's block, the block outer
+/-- From the setup on: the loop's head or the return's block, the block outer
 memory and the heap. -/
 def AfterSu (k S : Nat) (a : OctArgs) (m0 : MachineData) (st : MachineState) : Prop :=
-  Fin S a m0 st ∨ (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c302 (P302 S a m0) g st) ∨
+  (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c302 (P302 S a m0) g st) ∨
     (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c2940 (P2940 S a m0) g st)
 
 /-- **Into the loop**: `c302` or `c2940` with the block as at the entry. -/
@@ -75,21 +76,23 @@ theorem to_loop (h : OctPre S a m0) (hS : 1600 ≤ S) {st : MachineState} :
     After182 k S a m0 st → AfterSu k S a m0 st := by
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
   rintro (⟨g, hA⟩ | ⟨g, hA⟩)
-  · exact .inr (.inl ⟨g, At2.toB h hS R14_ok (by simp [R14, R10]) hA
+  · exact .inl ⟨g, At2.toB h hS R14_ok (by simp [R14, R10]) hA
       (rs14_R (B := c302.toCut) rfl hA.fixed.base_eq ((hA.fixed.regs .rdi).trans hrdi)
         hA.p.1.1.1.1.1.1.2) rfl
-      fun ⟨hq, he0, hgrp⟩ hrows => ⟨hq, 0, he0, hgrp, hrows⟩⟩)
-  · exact .inr (.inr ⟨g, At2.toB h hS R14_ok (by simp [R14, R10]) hA
+      fun ⟨hq, he0, hgrp⟩ hrows => ⟨hq, 0, he0, hgrp, hrows⟩⟩
+  · exact .inr ⟨g, At2.toB h hS R14_ok (by simp [R14, R10]) hA
       (rs14_R (B := c2940.toCut) rfl hA.fixed.base_eq ((hA.fixed.regs .rdi).trans hrdi) hA.p.1.2) rfl
-      fun ⟨hP, he0⟩ _ => ⟨hP, Shape.Rows.of_empty (.inl he0)⟩⟩)
+      fun ⟨hP, he0⟩ _ => ⟨hP, Shape.Rows.of_empty (.inl he0)⟩⟩
 
 /-- **The return**, every group done: `OctPost`. -/
-theorem c2940_step (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+theorem c2940_step (C : OConf tr Rd Wr S a m0) (h : OctPre S a m0) (hS : 1600 ≤ S)
+    (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) c2940 (P2940 S a m0) g st) :
-    Eventually (step1 Host.exe) (Fin S a m0) st := by
-  obtain ⟨⟨hb0, -⟩, hrows⟩ := hA.p
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w2940 ⟨trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl ?_), trivial⟩
+    Eventually tr (Fin S a m0) st := by
+  obtain ⟨⟨hb0, hG⟩, hrows⟩ := hA.p
+  refine At2.walkR C.lift hp hA (in14A C h hS hA rfl hG (by decide))
+    (cuts := cuts) (jt := jt) w2940 ⟨trivial, trivial⟩ ?_
+  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ?_, trivial⟩
   obtain ⟨h1, h2, h3, -⟩ := hA.exit hm hpc x2940
   have hw : writesWithin w2940.S0 [] = true := by
     have := x2940

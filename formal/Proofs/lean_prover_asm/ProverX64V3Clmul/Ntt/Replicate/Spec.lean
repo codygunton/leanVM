@@ -7,7 +7,8 @@ public import Elf.X64.Got
 # `replicate`'s task closure on x86-64
 
 **`repl_spec`**: the closure, placed anywhere in the program, meets its contract (`ReplSpec`), given
-`memcpy`'s (`MemcpySpec`). From the entry:
+`memcpy`'s (`MemcpySpec`). `Run.repl_main` is the run under each step relation that holds the bytes that it uses
+(`Run.In`). From the entry:
 
 - no task (`lo ≥ hi`): `b0` to the epilogue, which returns (`leaf_done`);
 - else the entry's path (`b0`, `b1`) to task `lo`'s head (`head_lo`), the task loop (`loop`), the
@@ -91,9 +92,29 @@ public section
 variable [Host] (h : R.Pre) {k : Nat} (hp : Placed code k)
 include h hp
 
+omit hp in
+/-- An environment of the frame alone is within `C`'s bytes. -/
+theorem In.frame {C : X64.Conf} (hC : R.In C) {d : MachineData} :
+    ∀ s P, step1Env (frameEnv R.m0 d replFrame []) Host.exe s P → C.tr s P :=
+  hC.lift h rfl fun r p hp ↦ by simp [frameEnv, Env.ofMachine] at hp
+
+omit hp in
+/-- The entry's environment is within `C`'s bytes. -/
+theorem In.ent {C : X64.Conf} (hC : R.In C) : ∀ s P, step1Env R.entEnv Host.exe s P → C.tr s P := by
+  refine hC.lift h rfl fun r p hp ↦ ?_
+  have hlt : r + 1 < 4 := (List.getElem?_eq_some_iff.mp hp).1
+  match r, hlt with
+  | 0, _ | 1, _ =>
+    cases hp
+    exact ⟨by simp [entEnv], .inl (by simp [reads])⟩
+  | 2, _ =>
+    cases hp
+    exact ⟨by simp [entEnv], .inr rfl⟩
+
 /-- **The epilogue**: from `.L…_10` after the tasks, the return, `ReplPost`. -/
-theorem epilogue {st : MachineState} (hfin : R.Fin st.data) (hpc : st.pc = Host.addrOf (k + b13Offset)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf R.m0 ∧ rspOf st'.data = rspOf R.m0 + 8#64 ∧
+theorem epilogue {C : X64.Conf} (hC : R.In C) {st : MachineState} (hfin : R.Fin st.data)
+    (hpc : st.pc = Host.addrOf (k + b13Offset)) :
+    Eventually C.tr (fun st' ↦ st'.pc = retOf R.m0 ∧ rspOf st'.data = rspOf R.m0 + 8#64 ∧
       ReplPost R.S R.c R.m0 st'.data) st := by
   let env := frameEnv R.m0 st.data replFrame []
   have h64 := stack64 h
@@ -104,7 +125,7 @@ theorem epilogue {st : MachineState} (hfin : R.Fin st.data) (hpc : st.pc = Host.
       show reg st.data .rsp = R.F + BitVec.ofInt 64 8
       rw [hfin.rsp]
       rfl, trivial⟩ trivial trivial trivial
-  refine exec_at (b13_in_code.trans hp.1 (List.cons_ne_nil _ _)) epi.run hwf
+  refine exec_atE (hC.frame h) (b13_in_code.trans hp.1 (List.cons_ne_nil _ _)) epi.run hwf.toWFRo
     (fun l hl ↦ by rw [epi_exit] at hl; cases hl) hpc hm fun st2 hm2 hpc2 ↦ .done _ ?_
   have hd2 : st2.data.dmem = st.data.dmem := hm2.dmem_eq hwf epi_mem
   rw [epi_exit] at hpc2
@@ -226,9 +247,9 @@ theorem head_lo (hlt : R.lo < R.hi) {d : MachineData} (hm : Match R.entEnv ent.o
     rw [inRange_iff (by omega)]
     omega
 
-/-- **The task closure meets its contract.** -/
-theorem repl_main (hmc : MemcpySpec R.S) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf R.m0 ∧ rspOf st'.data = rspOf R.m0 + 8#64 ∧
+/-- **The task closure meets its contract**, under each step relation that holds the bytes that it uses. -/
+theorem repl_main {C : X64.Conf} (hC : R.In C) (hmc : X64.MemcpyR C R.S) :
+    Eventually C.tr (fun st' ↦ st'.pc = retOf R.m0 ∧ rspOf st'.data = rspOf R.m0 + 8#64 ∧
       ReplPost R.S R.c R.m0 st'.data) ⟨R.m0, Host.addrOf (k + 0)⟩ := by
   have h64 := stack64 h
   have hc : noTaskC.eval R.entEnv = !decide (R.lo < R.hi) := by
@@ -237,12 +258,13 @@ theorem repl_main (hmc : MemcpySpec R.S) :
       show R.entEnv.regs .rdx = BitVec.ofNat 64 R.hi from (BitVec.ofNat_toNat _ _ ▸ (BitVec.setWidth_eq _).symm),
       ult_ofNat (a := R.lo) (b := R.hi) (reg R.m0 .rsi).isLt (reg R.m0 .rdx).isLt]
   by_cases hlt : R.lo < R.hi
-  · refine part_then hp (wf_ent h) ent.run ent_exit (by
+  · refine part_thenR (hC.ent h) hp (wf_ent h) ent.run ent_exit (by
       simp only [List.mem_singleton]
       rintro q rfl
       rw [hc, decide_eq_true hlt]
       rfl) paths_at.2.1 (match_ent h) rfl fun st1 hm1 hpc1 ↦ ?_
-    exact (loop h hp hmc (head_lo h hlt hm1) hpc1).bind fun st2 hs ↦ epilogue h hp hs.2 hs.1
+    exact eventually_trans _ _ _ _ (loop h hp hC hmc (head_lo h hlt hm1) hpc1) fun st2 hs ↦
+      epilogue h hp hC hs.2 hs.1
   · -- No task.
     let env := frameEnv R.m0 R.m0 replFrame []
     have hwf : env.WF := Env.wf_of ⟨⟨h64.2.2, frame_noWrap h64⟩, trivial⟩ (List.pairwise_singleton _ _)
@@ -255,11 +277,11 @@ theorem repl_main (hmc : MemcpySpec R.S) :
         show env.regs .rdx = BitVec.ofNat 64 R.hi from (BitVec.ofNat_toNat _ _ ▸ (BitVec.setWidth_eq _).symm),
         ult_ofNat (a := R.lo) (b := R.hi) (reg R.m0 .rsi).isLt (reg R.m0 .rdx).isLt, decide_eq_false hlt]
       rfl
-    refine part_then hp hwf.toWFRo entZ.run entZ_exit (by
+    refine part_thenR (hC.frame h) hp hwf.toWFRo entZ.run entZ_exit (by
       simp only [List.mem_singleton]
       rintro q rfl
       exact hc0) paths_at.1 hm0 rfl fun st1 hm1 hpc1 ↦ ?_
-    refine exec_at (b13_in_code.trans hp.1 (List.cons_ne_nil _ _)) zret.run hwf
+    refine exec_atE (hC.frame h) (b13_in_code.trans hp.1 (List.cons_ne_nil _ _)) zret.run hwf.toWFRo
       (fun l hl ↦ by rw [zret_exit] at hl; cases hl) hpc1 hm1 fun st2 hm2 hpc2 ↦ .done _ ?_
     rw [zret_exit] at hpc2
     obtain ⟨hpc, hsp, hso, hsv⟩ := leaf_done h64 hwf hm0 hm2 hpc2 zret_rsp zret_keeps zret_mem
@@ -289,7 +311,8 @@ theorem repl_spec (hp : Placed code k) {S : Nat} (hmc : MemcpySpec S) : ReplSpec
   let R : Run := ⟨S, c, m⟩
   have h : R.Pre := hpre
   rw [show Kraken.label! replLabel = Host.addrOf (k + 0) from hp.label entry_at]
-  exact Run.repl_main h hp hmc
+  exact Run.repl_main (C := X64.Conf.all) h hp ⟨fun _ _ ↦ ⟨trivial, trivial⟩, fun _ _ _ _ ↦ trivial, fun _ _ ↦ trivial,
+    fun _ _ _ _ _ _ ↦ trivial, fun _ _ _ _ _ _ ↦ trivial⟩ hmc.toCallR
 
 end
 

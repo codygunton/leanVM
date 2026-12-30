@@ -152,8 +152,9 @@ variable [Host]
 stage's start, where bit `c` of the frame word `z` at `704` is the source bit `gatherSrc wG.S0 z c`
 of the rows at the start; RSP is the start's, memory outside the frame's bytes `[96, 1216)` the
 start's. -/
-public theorem gather_spec {k : Nat} (hp : Placed code k) {m : MachineData} (h : GatherOk m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 257) ∧
+public theorem gather_spec {Rd Wr : BitVec 64 → Prop} {k : Nat} (hp : Placed code k) {m : MachineData} (h : GatherOk m)
+    (hin : lanesT.In Rd Wr (rspOf m)) (hrows : ∀ i < rowsSize, Rd (rowsOf m + BitVec.ofNat 64 i)) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 257) ∧
       Match (gEnv m) wG.S0 st.data ∧ StageOk st.data 960 0 ∧ rspOf st.data = rspOf m ∧
       (∀ z < 64, ∀ c < 64, (word st.data.dmem (rspOf m + BitVec.ofNat 64 (704 + 8 * z))).getLsbD c =
         (word m.dmem (rowsOf m + BitVec.ofNat 64 (64 * (gatherSrc wG.S0 z c).1))).getLsbD
@@ -168,7 +169,9 @@ public theorem gather_spec {k : Nat} (hp : Placed code k) {m : MachineData} (h :
   have he : EndOk wG.S0 96 1216 = true := by
     simp only [NextOk, Transpose.NextOk, Bool.and_eq_true] at hn; exact hn.1.1
   have hwf := gather_wf h
-  refine walk_then hp wG hwf ⟨trivial, trivial⟩ rfl (gather_match h) ⟨fun st hl ↦ ?_, trivial⟩
+  refine ProverAsm.Runtime.walk_thenIn hp wG hwf (Transpose.env_in hin fun e he ↦ by
+    simp only [List.mem_singleton] at he; subst he; exact hrows) ⟨trivial, trivial⟩ rfl (gather_match h)
+        ⟨fun st hl ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hl
   obtain ⟨hs, hso⟩ := Transpose.end_of_leaf hwf hm he
   obtain ⟨hrax, hr14, hrsi, hkeep⟩ := wG_regs

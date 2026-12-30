@@ -155,17 +155,18 @@ theorem TS.chunk8 [Kraken.Labels] (hx : Ok x) {g : Nat → BitVec 64} {d : Machi
 
 /-- **`.L…_13`**: the borrow taken, to the lane loop with lines enough (`k192`), else to
 `do_reserve_and_handle` past the capacity (`kRes`) or to the lines' growth (`k117`), each with the
-scratch's lines `l` and length `len` at `.L…_13`, `8 · len` below the tile's length. -/
-theorem c98_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g st) {R : MachineState → Prop}
-    (k192 : ∀ g' st', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st' → Eventually (step1 Host.exe) R st')
+scratch's lines `l` and length `len` at `.L…_13`, `8 · len` below the tile's length but in the first. -/
+theorem c98_step (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hin : BodyIn C x) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g st (rtRel x.Rel)) {R : MachineState → Prop}
+    (k192 : ∀ (l : BitVec 64 × Nat) (len : Nat), RtIn x st.data l len 0 → ∀ g' st',
+      At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st' (rtRel x.Rel) → g' 54 = l.1 → Eventually C.tr R st')
     (kRes : ∀ (l : BitVec 64 × Nat) (len : Nat) {st' : MachineState}, RtIn x st.data l len 0 →
       len * 8 < x.c.chunk → l.2 < (x.c.chunk + 7) / 8 → Match (c98.envAt k g st.data) w98.S8 st'.data →
-      Stop.Ok (c98.envAt k g st.data) k st' (.call reserveLbl 379) → Eventually (step1 Host.exe) R st')
+      Stop.Ok (c98.envAt k g st.data) k st' (.call reserveLbl 379) → Eventually C.tr R st')
     (k117 : ∀ (l : BitVec 64 × Nat) (len : Nat) {st' : MachineState}, RtIn x st.data l len 0 →
       len * 8 < x.c.chunk → (x.c.chunk + 7) / 8 ≤ l.2 → Match (c98.envAt k g st.data) w98.S9 st'.data →
-      st'.pc = Host.addrOf (k + 117) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      st'.pc = Host.addrOf (k + 117) → Eventually C.tr R st') :
+    Eventually C.tr R st := by
   obtain ⟨⟨hHG, hlo, hhi, hdone, hmo, hrt, hdf⟩, hVG⟩ := hA.p
   obtain ⟨l, len, hIn⟩ := (rtNow_iff hx).mp hrt
   obtain ⟨-, -, hF0, -⟩ := id hIn
@@ -186,12 +187,15 @@ theorem c98_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
   have htrl : x.c.tileRows < 2 ^ 64 := hx.capture.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   have zrw := fun h ↦ zero_cond (env := env) hrw hrw0 hrwl h
   have ztr := fun h ↦ zero_cond (env := env) htr hgeom.2.1 htrl h
-  refine At2.walk hp hA w98 ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, rfl,
+  refine At2.walkR C.lift hp hA (valR_in (c := c98) hx rfl rfl (by decide) hA hin hHG hVG) w98
+    ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, rfl,
     trivial, trivial⟩ ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
   · exact fun _ ⟨_, hc, _⟩ ↦ (gt_ge_false hc.1 hc.2.1).elim
   · exact fun _ ⟨_, hc, _⟩ ↦ (zrw hc.1).elim
   · exact fun _ ⟨_, hc, _⟩ ↦ (ztr hc.1).elim
-  · exact fun st' ⟨hm, hc, hpc⟩ ↦ k192 _ _ (c98_c192 hx hA hm hc.2.2.2.1 hpc).choose_spec
+  · intro st' ⟨hm, hc, hpc⟩
+    obtain ⟨g', h, e⟩ := c98_c192 hx hA hIn hm hc.2.2.2.1 hpc
+    exact k192 l len hIn g' st' h e
   · exact fun _ ⟨_, hc, _⟩ ↦ (need_cond hlen h43 hc7 hlen8 hc.2.1 hc.2.2.1).elim
   · exact fun _ ⟨_, hc, _⟩ ↦ (zrw hc.1).elim
   · exact fun _ ⟨_, hc, _⟩ ↦ (ztr hc.1).elim

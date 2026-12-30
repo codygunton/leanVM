@@ -18,6 +18,7 @@ namespace ProverAsm.Commit.X64.Merkle
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.Merkle
+open ProverAsm.Contract.Commit.Room
 open ProverX64V3Clmul.Commit.MerkleBuilderNew
 
 @[expose] public section
@@ -33,11 +34,11 @@ def Out (Srt : Nat) (σ0 : RtState) (m0 : MachineData) (a : BitVec 64) : Prop :=
 def Hp (Srt : Nat) (σ0 : RtState) (m0 : MachineData) (_ : Nat → BitVec 64) (a : BitVec 64) : Prop :=
   Out Srt σ0 m0 a ∨ Unm m0 a
 
-/-- The end: `new`'s return, or a stop entry. -/
-def Done [Host] (rt : Runtime) (S lanes nl rw dw lw : Nat) (σ0 : RtState) (m0 : MachineData)
+/-- The end: `new`'s return, or a stop entry with its reason (`NewStop`). -/
+def Done [Host] (rt : Runtime) (F : Prop) (S lanes nl rw dw lw : Nat) (σ0 : RtState) (m0 : MachineData)
     (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ NewPost rt S σ0 lanes nl rw dw lw m0 st.data) ∨
-    AtStop st
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ NewPostAligned rt S σ0 lanes nl rw dw lw m0 st.data) ∨
+    (AtStop st ∧ NewStop F nl rw dw lw st)
 
 end
 
@@ -46,7 +47,8 @@ public section
 /-- **A stop leaf**: a walk's leaf at a call of a stop entry, RSP 8 into region 0, reaches the entry. -/
 theorem stop_leaf [Host] {k : Nat} (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st st' : MachineState} (hA : At2 k m0 608 Out H c P g st) {S : SState}
+    {g : Nat → BitVec 64} {st st' : MachineState} {rel : Option (BitVec 64 → Prop)}
+    (hA : At2 k m0 608 Out H c P g st rel) {S : SState}
     (hm : Match (c.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 8))
     (h0 : c.rs[0]? = some (17, 616)) {i : Nat} (hpc : st'.pc = Host.addrOf (k + i))
     {cs : List (SBool × Bool)} {S' : SState} {l : Label}

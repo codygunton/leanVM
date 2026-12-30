@@ -61,11 +61,6 @@ theorem Entry.out_got (he : Entry c) {l : Label} (hl : l ∈ runtimeSyms) :
     Apart c.out outBytes (gotAddr l) 8 :=
   apart_of_bytes (by decide) (by decide) fun i hi h => he.outGot l hl i hi h
 
-omit [Kraken.Labels] in
-theorem gotSyms_sub {l : Label} (hl : l ∈ gotSyms) : l ∈ runtimeSyms := by
-  simp only [gotSyms, List.mem_cons, List.not_mem_nil, or_false] at hl
-  rcases hl with rfl | rfl | rfl <;> simp [runtimeSyms]
-
 end
 
 public section
@@ -73,8 +68,8 @@ public section
 variable [Host] {k : Nat} {c : Call}
 
 /-- **The entry's cut holds at the entry.** -/
-theorem entry_at (he : Entry c) :
-    At2 k c.m0 frameSize (Out c) NoH entry (Pe c) (gE c) ⟨c.m0, Host.addrOf k⟩ := by
+theorem entry_at (he : Entry c) (ht : c.tie c.σ []) :
+    At2 k c.m0 frameSize (Out c) NoH entry (Pe c) (gE c) ⟨c.m0, Host.addrOf k⟩ (rtRel c.σ.own) := by
   have hm : gotSyms.all (· ∈ runtimeSyms) = true := by decide
   have hmal : "malloc" ∈ runtimeSyms := by decide
   have hset : "memset" ∈ runtimeSyms := by decide
@@ -85,16 +80,16 @@ theorem entry_at (he : Entry c) :
     match r, hr with
     | 0, hr => cases hr; exact he.frame_clean
     | 1, hr => cases hr; exact he.out_clean
-    | 2, hr => cases hr; exact he.got_clean hmal
-    | 3, hr => cases hr; exact he.got_clean hset
-    | 4, hr => cases hr; exact he.got_clean hcpy
-  refine At2.entry2 (k := k) (m0 := c.m0) (fsz := frameSize) (rest := [(Reg64.rdi.idx, 56)]) (labs := gotLabs gotSyms)
+    | 2, hr => cases hr; exact he.got_clean (by decide)
+    | 3, hr => cases hr; exact he.got_clean (by decide)
+    | 4, hr => cases hr; exact he.got_clean (by decide)
+  refine At2.toRel <| At2.entry2 (k := k) (m0 := c.m0) (fsz := frameSize) (rest := [(Reg64.rdi.idx, 56)]) (labs := gotLabs gotSyms)
     (lw := gotWords 1 gotSyms) (ret := 38) (ro := gotRo 1 3) ⟨fun r b n hr => (hclean r b n (by exact hr)).1,
       fun r b n hr => (hclean r b n (by exact hr)).2.1, fun r r' b b' n n' hro hne hr hr' => ?_⟩
     (entryGot_words (rest := [(Reg64.rdi.idx, 56)]) (syms := gotSyms) (ret := 38)
-      fun l hl i hi => bytes_of_wordAt (he.got.1 l (gotSyms_sub hl)).1 i hi)
+      fun l hl i hi => bytes_of_wordAt (he.gots l hl).1 i hi)
     (fun r b n hr i hi => (hclean r b n (by exact hr)).2.2 i hi)
-    ⟨⟨⟨he.inv, he.liveApart, he.got⟩, fun p hp => Or.inl hp, rfl, fun b hb => nomatch hb⟩, he.df⟩
+    ⟨⟨he.at', fun p hp => Or.inl hp, ⟨rfl, rfl⟩, rfl, fun b hb => (nomatch hb), .nil, ht⟩, he.df⟩
   change (entry.regions (gE c))[r]? = _ at hr
   change (entry.regions (gE c))[r']? = _ at hr'
   rw [entry_regions] at hr hr'

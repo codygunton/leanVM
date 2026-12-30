@@ -37,6 +37,25 @@ def sOut : SState := init [8] [(.r9, .ptr 0 0)]
 /-- `TOPOLOGY`'s 24 bytes. -/
 def sTopo : SState := init [24] [] [("_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY", 0)]
 
+/-- The word that lists worker `1`'s record, region 0 at its address. -/
+def sThr : SState := init [8] [] [] [] [(.lit 0x10000008, (0, 0))]
+
+/-- Worker `1`'s `CURRENT`, 216 bytes above RDX. -/
+def sCur : SState := init [8] [(.rdx, .ptr 0 (-216))]
+
+/-- The header of its start block, 328 bytes above RDX. -/
+def sSb : SState := init [8] [(.rdx, .ptr 0 (-328))]
+
+/-- The bump word (region 0, at RCX), the 16 bytes from the old bump value (region 1, at RAX) and the 16 bytes below the
+aligned block (region 2, at R8). -/
+def sPn4 : SState := init [8, 16, 16] [(.rcx, .ptr 0 0), (.rax, .ptr 1 0), (.r8, .ptr 2 16)]
+
+sym_block e_mb0 := exec mb0 sThr
+sym_block e_mb1 := exec mb1 (init [])
+sym_block e_mb2 := exec mb2 sCur
+sym_block e_mb3 := exec mb3 sSb
+sym_block e_mb4 := exec mb4 sSb
+sym_block e_mb5 := exec mb5 sRet
 sym_block e_topo := exec topo sTopo
 sym_block e_topor := exec topor sRet
 sym_block e_ma0 := exec ma0 (init [])
@@ -64,6 +83,11 @@ sym_block e_pm2 := exec pm2 (init [])
 sym_block e_pm3 := exec pm3 sOut
 sym_block e_pm4 := exec pm4 (init [])
 sym_block e_pm5 := exec pm5 sRet
+sym_block e_pn0 := exec pn0 sBump
+sym_block e_pn1 := exec pn1 (init [])
+sym_block e_pn2 := exec pn2 (init [])
+sym_block e_pn3 := exec pn3 (init [])
+sym_block e_pn4 := exec pn4 sPn4
 sym_block e_fr := exec fr sRet
 sym_block e_cxa := exec cxa sRet
 

@@ -23,7 +23,7 @@ set_option Elab.async false
 
 @[expose] public section
 
-sym_walk w193 := run code (jumpTable code) cuts c193.i c193.S
+sym_walk w193 := run code jt cuts c193.i c193.S
 
 /-- `x` less `n`. -/
 def subN (x : Nat) : Sym := .bin .sub .W64 (.var x) nS
@@ -58,8 +58,11 @@ theorem c193_229n : (c193.dirty ++ [(4, 0, 680)]).all (covered σ193n [] c193 (c
 theorem c193_229s : (c193.dirty ++ [(4, 0, 680)]).all (covered σ193s [] c193 (c229 true)) = true := by
   decide
 
+theorem svCnt : ∀ j < 4, sv σ193s (50 + j) = subN (50 + j) := by decide
+
 section
 variable [Host] {k S : Nat} {a : QuadArgs} {m0 : MachineData}
+  {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 omit [Host] in
 /-- `x`, `n` words on. -/
@@ -70,16 +73,16 @@ theorem eval_plusN [Kraken.Labels] {E : Env} (h56 : E.vars 56 = BitVec.ofNat 64 
 
 /-- The cuts `c193`'s walk reaches, below the measure `M`. -/
 def After193 (k S : Nat) (a : QuadArgs) (m0 : MachineData) (M : Nat) (st : MachineState) : Prop :=
-  Fin S a m0 st ∨
-    (∃ s g, At2 k m0 48 (OutB S a m0) (HB a) (c306 s) (P306 S a m0 s) g st ∧ μLane 1 a g < M) ∨
+  (∃ s g, At2 k m0 48 (OutB S a m0) (HB a) (c306 s) (P306 S a m0 s) g st ∧ μLane 1 a g < M) ∨
     (∃ s g, At2 k m0 48 (OutB S a m0) (HB a) (c229 s) (P229 S a m0 s) g st ∧ μLane 5 a g < M)
 
 set_option maxHeartbeats 1000000 in
 /-- **A group's head**: lane `0` next, at the inner loop's head or the tail's. -/
-theorem c193_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
+theorem c193_step (C : QConf tr Rd Wr S a m0)
+    (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (OutB S a m0) (HB a) c193 (P193 S a m0) g st) :
-    Eventually (step1 Host.exe) (After193 k S a m0 (grpM a g 0)) st := by
-  obtain ⟨hq, i, hi, ⟨h41, h42, h43, h44, h45, hsrc⟩, hrows⟩ := hA.p
+    Eventually tr (After193 k S a m0 (grpM a g 0)) st := by
+  obtain ⟨hq, i, hi, ⟨hct, h42, h43, h44, h45, hsrc⟩, hrows⟩ := hA.p
   obtain ⟨⟨hb0, hG⟩, -, -, h56, hn0⟩ := id hq
   have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
   have hR := rs13_R (B := c193.toCut) rfl hA.fixed.base_eq
@@ -90,12 +93,28 @@ theorem c193_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
   have hscr := frames_scr (R := R13 a m0) h hS rfl rfl hRE (lim := [(4, 0, 680)]) (by decide)
   have hlim : ∀ x, InLim E [(4, 0, 680)] x → InRange a.blk (8 * a.be) x ∨ scratch m0 S x :=
     fun x hx => .inr (hscr x hx)
-  have hstop : ∀ {i ret : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label},
-      run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
-      l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data →
-      st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
-      Eventually (step1 Host.exe) (After193 k S a m0 (grpM a g 0)) st' := fun hw hl _ _ hm hpc hrsp =>
-    (su_stop hp hA hR4 hm hw hl hpc hrsp).mono fun _ h => .inl (.inr h)
+  have hlen : a.q * a.n < 2 ^ 64 := by
+    have := nums h
+    omega
+  have hle : (a.q - i) * a.n ≤ a.q * a.n := Nat.mul_le_mul_right _ (Nat.sub_le _ _)
+  have hone : a.n ≤ (a.q - i) * a.n := Nat.le_mul_of_pos_left _ (Nat.sub_pos_of_lt hi)
+  -- a counter has a group's words
+  have hcnt : ∀ {x : BitVec 64}, x = BitVec.ofNat 64 ((a.q - i) * a.n) →
+      CmpOp.apply .ult .W64 x (g 56) = true → False := fun hx => dead_ult hx h56 (by omega) hone
+  have hcs : ∀ (j : Nat), j < 4 → CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (g 46) (g 46)) (BitVec.ofNat 64 0) =
+      false → CmpOp.apply .ult .W64 (g (50 + j)) (g 56) = true → False := fun j hj h0 => by
+    refine hcnt (hct.2.2 (fun hs => ?_) j hj)
+    rw [hs] at hsrc
+    have hsrc : g 46 = 0 := hsrc
+    rw [hsrc] at h0
+    exact absurd h0 (by decide)
+  have h40 : ∀ σ : List (Nat × Sym), sv σ 40 = subN 40 → gOf σ E 40 = BitVec.ofNat 64 ((a.q - (i + 1)) * a.n) :=
+    fun σ hσ => by
+      show (sv σ 40).eval E = _
+      rw [hσ]
+      exact counter_next hct.2.1 h56 hi hlen
+  have hctn : a.src = none → CtrG a (gOf σ193n E) i (i + 1) := fun hs =>
+    ⟨(gOf_not_mem (by decide)).trans hct.1, h40 σ193n (by decide), fun h => absurd hs h⟩
   have hlt : ∀ g' : Nat → BitVec 64, g' 41 = g 41 → g' 58 = BitVec.ofNat 64 0 → ∀ k' ≤ 5,
       0 < k' → μLane k' a g' < grpM a g 0 := fun g' e41 e58 k' hk hk0 => by
     unfold μLane
@@ -110,43 +129,43 @@ theorem c193_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
       obtain ⟨p, len⟩ := q
       rintro ⟨h46, -⟩
       exact absurd (h46.symm.trans h0) (srow_ne h hs hi (by simp) hn0)
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w193
+  refine At2.walkR C.lift hp hA (in13 C h hS hR (by decide)) (cuts := cuts) (jt := jt) w193
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP1482 (by simp [stopEntries]) hm hpc (by decide),
+  refine ⟨fun _ ⟨_, hc, _⟩ => (hcnt hct.2.1 hc.1).elim,
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
-    fun st' ⟨hm, _, hpc⟩ => hstop wP1454 (by simp [stopEntries]) hm hpc (by decide),
-    fun st' ⟨hm, _, hpc⟩ => hstop wP1454 (by simp [stopEntries]) hm hpc (by decide),
-    fun st' ⟨hm, _, hpc⟩ => hstop wP1454 (by simp [stopEntries]) hm hpc (by decide),
-    fun st' ⟨hm, _, hpc⟩ => hstop wP1454 (by simp [stopEntries]) hm hpc (by decide),
+    fun _ ⟨_, hc, _⟩ => (hcs 0 (by decide) hc.2.1 hc.1).elim,
+    fun _ ⟨_, hc, _⟩ => (hcs 1 (by decide) hc.2.2.1 hc.1).elim,
+    fun _ ⟨_, hc, _⟩ => (hcs 2 (by decide) hc.2.2.2.1 hc.1).elim,
+    fun _ ⟨_, hc, _⟩ => (hcs 3 (by decide) hc.2.2.2.2.1 hc.1).elim,
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the tail, no source
     obtain ⟨c0, c1, -⟩ := hc
     have hn8 := (ult_ofNat h56 hnw (by decide) _ c0).mpr rfl
     have hs := hnone ((and_zero _ c1).mpr rfl)
     have h46 : g 46 = 0 := (and_zero _ c1).mpr rfl
-    refine .done _ (.inr (.inr ⟨false, Lone.At2.split (to_lp0 h hS hA hb0 hG hm hpc e193_229n hlim
+    refine .done _ (.inr ⟨false, Lone.At2.split (to_lp0 h hS hA hb0 hG hm hpc e193_229n hlim
       (fun x hx => .inl (covered_all (ex := []) (fun _ _ => rfl) c193_229n hx)) rfl rfl rfl
       (fun j hj => gOf_below hj (by decide)) fun hb' _ => ⟨⟨hq.of_low hb' (fun j hj =>
         gOf_below hj (by decide)) rfl rfl, i, hi, 0, by omega, by omega, ?_,
         rows_of_scr h hA.wf hm (writes_of_edgeOkF e193_229n) hscr hrows⟩,
-        hlt (gOf σ193n E) rfl rfl 5 (by decide) (by decide)⟩)⟩))
+        hlt (gOf σ193n E) rfl rfl 5 (by decide) (by decide)⟩)⟩)
     unfold LaneG
     rw [hs]
-    exact ⟨h41, h42, h43, h44, h45, rfl, rfl, h46, rfl⟩
+    exact ⟨hctn hs, h42, h43, h44, h45, rfl, rfl, h46, rfl⟩
   · -- the inner loop, no source
     obtain ⟨c0, c1, -⟩ := hc
     have hn8 := (ult_ofNat h56 hnw (by decide) _ c0).not.mpr (by simp)
     have hs := hnone ((and_zero _ c1).mpr rfl)
     have h46 : g 46 = 0 := (and_zero _ c1).mpr rfl
-    refine .done _ (.inr (.inl ⟨false, Lone.At2.split (to_lp0 h hS hA hb0 hG hm hpc e193_306n hlim
+    refine .done _ (.inl ⟨false, Lone.At2.split (to_lp0 h hS hA hb0 hG hm hpc e193_306n hlim
       (fun x hx => .inl (covered_all (ex := []) (fun _ _ => rfl) c193_306n hx)) rfl rfl rfl
       (fun j hj => gOf_below hj (by decide)) fun hb' _ => ⟨⟨hq.of_low hb' (fun j hj =>
         gOf_below hj (by decide)) rfl rfl, i, hi, 0, by omega, ?_,
         rows_of_scr h hA.wf hm (writes_of_edgeOkF e193_306n) hscr hrows⟩,
-        hlt (gOf σ193n E) rfl rfl 1 (by decide) (by decide)⟩)⟩))
+        hlt (gOf σ193n E) rfl rfl 1 (by decide) (by decide)⟩)⟩)
     unfold LaneG
     rw [hs]
-    exact ⟨h41, h42, h43, h44, h45, rfl, rfl, h46, rfl⟩
+    exact ⟨hctn hs, h42, h43, h44, h45, rfl, rfl, h46, rfl⟩
   all_goals
     obtain ⟨c0, -, -, -, -, c5, -⟩ := hc
     have h46 : g 46 ≠ 0 := fun h0 => absurd ((and_zero _ c5).mp h0) (by simp)
@@ -162,7 +181,11 @@ theorem c193_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
     have hlane : LaneG a (gOf σ193s E) true i 0 := by
       unfold LaneG
       rw [hs]
-      refine ⟨h41, h42, h43, h44, h45, rfl, rfl, e46, ?_, hld 1 (by omega) (by omega),
+      refine ⟨⟨(gOf_not_mem (by decide)).trans hct.1, h40 σ193s (by decide), fun hs j hj => by
+        show (sv σ193s (50 + j)).eval E = _
+        rw [svCnt j hj]
+        exact counter_next (hct.2.2 hs j hj) h56 hi hlen⟩, h42, h43, h44, h45,
+        rfl, rfl, e46, ?_, hld 1 (by omega) (by omega),
         hld 2 (by omega) (by omega), hld 3 (by omega) (by omega), ?_, ?_, ?_, ?_, ?_⟩
       · show (plusN (.var 46)).eval E = _
         rw [eval_plusN e56, show (Sym.var 46).eval E = g 46 from rfl, e46, ← QuadArgs.shape_n, Shape.srow_succ]
@@ -180,21 +203,21 @@ theorem c193_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
       have : (!CmpOp.apply .ult .W64 (g 56) (BitVec.ofNat 64 8)) = true := c0
       simpa using this
     have hn8 := (ult_ofNat h56 hnw (by decide) _ c0').not.mpr (by simp)
-    refine .done _ (.inr (.inl ⟨true, Lone.At2.split (to_lp0 h hS hA hb0 hG hm hpc e193_306s hlim
+    refine .done _ (.inl ⟨true, Lone.At2.split (to_lp0 h hS hA hb0 hG hm hpc e193_306s hlim
       (fun x hx => .inl (covered_all (ex := []) (fun _ _ => rfl) c193_306s hx)) rfl rfl rfl
       (fun j hj => hlow j (by omega)) fun hb' _ => ⟨⟨hq.of_low hb' hlow rfl rfl, i, hi, 0, by omega,
         hlane, rows_of_scr h hA.wf hm (writes_of_edgeOkF e193_306s) hscr hrows⟩,
-        hlt (gOf σ193s E) rfl rfl 1 (by decide) (by decide)⟩)⟩))
+        hlt (gOf σ193s E) rfl rfl 1 (by decide) (by decide)⟩)⟩)
   · -- the tail, a source
     have c0' : CmpOp.apply .ult .W64 (g 56) (BitVec.ofNat 64 8) = true := by
       have : (!CmpOp.apply .ult .W64 (g 56) (BitVec.ofNat 64 8)) = false := c0
       simpa using this
     have hn8 := (ult_ofNat h56 hnw (by decide) _ c0').mpr rfl
-    refine .done _ (.inr (.inr ⟨true, Lone.At2.split (to_lp0 h hS hA hb0 hG hm hpc e193_229s hlim
+    refine .done _ (.inr ⟨true, Lone.At2.split (to_lp0 h hS hA hb0 hG hm hpc e193_229s hlim
       (fun x hx => .inl (covered_all (ex := []) (fun _ _ => rfl) c193_229s hx)) rfl rfl rfl
       (fun j hj => hlow j (by omega)) fun hb' _ => ⟨⟨hq.of_low hb' hlow rfl rfl, i, hi, 0,
         by omega, by omega, hlane, rows_of_scr h hA.wf hm (writes_of_edgeOkF e193_229s) hscr hrows⟩,
-        hlt (gOf σ193s E) rfl rfl 5 (by decide) (by decide)⟩)⟩))
+        hlt (gOf σ193s E) rfl rfl 5 (by decide) (by decide)⟩)⟩)
 
 end
 

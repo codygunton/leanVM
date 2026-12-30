@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.RunLayers.Quad.TailStageKit
+public import ProverAsm.Commit.X64.RunLayers.RowsTo
 
 /-!
 # The radix-4 closure: a group's last lanes, the stores' step
@@ -27,31 +28,6 @@ open ProverX64V3Clmul.Ntt.RunLayersClosure3 LeanVM.Parameters
 set_option Elab.async false
 
 @[expose] public section
-
-/-- **Rows `J … J' - 1` stored**: their words of lanes `c … c + m - 1` of group `j` the schedule's,
-the others as they were. -/
-theorem _root_.ProverAsm.Commit.X64.RunLayers.Shape.RowsP.stepTo {s : Shape} {d0 d d' : DataMem}
-    {j c m J J' : Nat} (h : s.RowsP d0 d j c m J) (hJ : J ≤ J')
-    (hnew : ∀ i, J ≤ i → i < J' → ∀ l, c ≤ l → l < c + m → l < s.n →
-      s.blkAt d' (i * s.q + j) l = (s.out d0 j l).getD i 0)
-    (hrest : ∀ r < s.q, ∀ l < s.n, ∀ i < s.k, ¬(r = j ∧ J ≤ i ∧ i < J' ∧ c ≤ l ∧ l < c + m) →
-      s.blkAt d' (i * s.q + r) l = s.blkAt d (i * s.q + r) l) :
-    s.RowsP d0 d' j c m J' := by
-  intro r hr l hl i hi
-  by_cases hin : r = j ∧ J ≤ i ∧ i < J' ∧ c ≤ l ∧ l < c + m
-  · obtain ⟨rfl, h0, h1, h2, h3⟩ := hin
-    exact ⟨fun _ => hnew i h0 h1 l h2 h3 hl, fun hd => absurd (.inr ⟨rfl, h2, h3, h1⟩) hd⟩
-  · have hd : (Done j c r l ∨ (r = j ∧ c ≤ l ∧ l < c + m ∧ i < J')) ↔
-        (Done j c r l ∨ (r = j ∧ c ≤ l ∧ l < c + m ∧ i < J)) := by
-      constructor
-      · rintro (h1 | ⟨h1, h2, h3, h4⟩)
-        · exact .inl h1
-        · exact .inr ⟨h1, h2, h3, Nat.lt_of_not_le fun hJi => hin ⟨h1, hJi, h4, h2, h3⟩⟩
-      · rintro (h1 | ⟨h1, h2, h3, h4⟩)
-        · exact .inl h1
-        · exact .inr ⟨h1, h2, h3, by omega⟩
-    rw [hrest r hr l hl i hi hin, hd]
-    exact h r hr l hl i hi
 
 /-! ## The leaves' checks -/
 
@@ -159,6 +135,7 @@ theorem lanes_L3 [Kraken.Labels] {sh : Shape} {d0 : DataMem} {i c lim : Nat} {E 
 
 section
 variable [Host] {k S : Nat} {a : QuadArgs} {m0 : MachineData}
+  {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 /-- **The tail's facts under an edge** that sets only `r` and `min(r, 4)` (`113`, `114`), read so. -/
 theorem TailG.keepR (h : QuadPre S a m0) {s : Bool} {E : Env} {g : Nat → BitVec 64}
@@ -422,7 +399,7 @@ theorem dstS_eval [Kraken.Labels] {E : Env} {s : Bool} {i c k' : Nat} (hL : Lane
 /-- **A store's leaf calls `memcpy`** for output half-row `k'` (row `k' / 2`, half `k' % 2`), from
 the frame's buffer to the block, row `k' / 2`'s first half stored whole before with `k'` odd: rows
 `0 … k' / 2` stored, on to `cS s k'`. -/
-theorem to_cS {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 800 ≤ S) (h : QuadPre S a m0)
+theorem to_cS (C : QConf tr Rd Wr S a m0) {Sm : Nat} (hmc : McR tr Rd Wr Sm) (hSm : Sm + 800 ≤ S) (h : QuadPre S a m0)
     (hS : 800 ≤ S) {A : Cut2} {big : Bool} (hArs : A.rs = rs13 ++ (if big then ldX false else []))
     (hAd : A.dirty = if big then blkD else frD) {P : (Nat → BitVec 64) → MachineData → Prop}
     {s : Bool} {k' : Nat} (hk8 : k' < 8) (hbk : big = true ↔ k' % 2 = 1) {g : Nat → BitVec 64}
@@ -441,7 +418,7 @@ theorem to_cS {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 800 ≤ S) (h : Qua
     (hrsi : Sy.reg .rsi = some (.ptr 4 40)) (hrdx : Sy.reg .rdx = some len)
     (hlen : len.eval (A.envAt k g st.data) = BitVec.ofNat 64 (8 * (a.n - (c + 4 * (k' % 2)))))
     (hbuf : bufOk (k' / 2) (k' % 2) Sy = true) (hwh : (mcW k').all (fun j => wholeOk j Sy) = true) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (cS s k')
+    Eventually tr (fun st' => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (cS s k')
       (POut S a m0 s k') g' st' ∧ g' 41 = g 41) st1 := by
   let E := A.envAt k g st.data
   obtain ⟨⟨hb, hG⟩, -⟩ := ht.1
@@ -493,12 +470,12 @@ theorem to_cS {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 800 ≤ S) (h : Qua
         exact .inl ((inRange_iff hnwb).mpr ⟨by omega, by omega⟩)
   have hlow : ∀ d2 : MachineData, ∀ j < 113, gC σ [] [] E d2 j = g j := fun d2 j hj =>
     show gOf σ E j = g j from gOf_not_mem fun q hq he => by rcases hkσ q hq with h' | h' <;> omega
-  refine (memcpy_to_blk hmc (by omega) h hS (bo := 40) (by decide) hA hb hR4
+  refine (memcpy_to_blk C hmc (by omega) h hS (bo := 40) (by decide) hA hb hR4
     (o := 8 * ((k' / 2 * a.q + i) * a.n + (c + 4 * (k' % 2)))) (L := 8 * (a.n - (c + 4 * (k' % 2))))
     (fun r b n hrb u hu => ?_) hm hpc rfl hok hlim
     (fun d2 x hx => covered_all (gC_gok _ _ _ _ _) hcov hx) (fun d2 hb2 hk2 => ?_) hrsp hrdi hrsi hrdx
     (by omega) (by omega) hoL (dstS_eval hL hk8) hlen
-    (Q := fun g' d => POut S a m0 s k' g' d ∧ g' 41 = g 41) fun d2 hb2 hblk2 => ?_).mono
+    (Q := fun g' d => POut S a m0 s k' g' d ∧ g' 41 = g 41) fun d2 hb2 hblk2 => ?_).monoR
     fun _ hs => Lone.At2.split hs
   -- no region of the cut is outer memory or the destination
   · rcases hcls r b n hrb with hr13 | ⟨hbt, j2, hj2, rfl, rfl⟩
@@ -607,12 +584,13 @@ def AfterS (k S : Nat) (a : QuadArgs) (m0 : MachineData) (s : Bool) (k' : Nat) (
 /-- **A store's walk**: its leaves refuted for the counts `R`, or `stLive`'s: the `memcpy` of output
 half-row `k'` (the counts past `Rn`, `hN`'s facts), or the group's end with the rows `W` stored whole
 (the counts past `Re`, `hE`'s). -/
-theorem st_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 800 ≤ S)
+theorem st_step (C : QConf tr Rd Wr S a m0)
+    (hp : Placed code k) {Sm : Nat} (hmc : McR tr Rd Wr Sm) (hSm : Sm + 800 ≤ S)
     (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool} {A : Cut2} {big : Bool}
     (hArs : A.rs = rs13 ++ (if big then ldX false else [])) (hAd : A.dirty = if big then blkD else frD)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st) {cs : List Nat} {lv : List Leaf}
-    (hw : run code (jumpTable code) cs A.i A.S = some lv) {R : List Nat} {k' : Nat}
+    (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st) (hin : A.toCut.In Rd Wr g) {cs : List Nat} {lv : List Leaf}
+    (hw : run code jt cs A.i A.S = some lv) {R : List Nat} {k' : Nat}
     {σN : List (Nat × Sym)} {len : Sym} {Rn W Re : List Nat}
     (hchk : lv.all (fun lf => retB A lf.stop &&
       (Dead s R lf.conds || stLive s A k' σN len Rn W Re lf)) = true)
@@ -626,7 +604,7 @@ theorem st_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : S
       len.eval (A.envAt k g st.data) = BitVec.ofNat 64 (8 * (a.n - (c + 4 * (k' % 2)))))
     (hE : a.n - c ∉ Re → J ≤ 4 ∧ (J < 4 → a.n ≤ c + 4) ∧ (∀ j, J ≤ j → j < 4 → j ∈ W) ∧
       (∀ j ∈ W, J ≤ j ∧ j < 4) ∧ (W ≠ [] → big = true)) :
-    Eventually (step1 Host.exe) (AfterS k S a m0 s k' g) st := by
+    Eventually tr (AfterS k S a m0 s k' g) st := by
   have hv := ht.reads
   have hnz := ht.nz h
   have hc32 := tail_c32 h ht.2.1 ht.2.2.1
@@ -638,7 +616,7 @@ theorem st_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : S
   let E := A.envAt k g st.data
   have he1 : ∀ b : Bool, eqS.eval E = b → (i + 1 = a.q ↔ b = true) := fun b hb' => by
     change CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (g 41) (BitVec.ofNat 64 1)) (g 55) = b at hb'
-    rw [eq64, add64, hL.1, h55, ← BitVec.ofNat_add, Sym.ofNat_beq (by omega) hqw] at hb'
+    rw [eq64, add64, hL.1.1, h55, ← BitVec.ofNat_add, Sym.ofNat_beq (by omega) hqw] at hb'
     subst hb'
     simp
   -- a group's end: every row stored
@@ -675,7 +653,7 @@ theorem st_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : S
     · rcases inLim_append.mp hx with hx | hx
       · exact .inl (inLim_append.mpr (.inr hx))
       · exact .inr (hwb x hx)
-  refine At2.walkT hp hA hw (dead := fun lf => Dead s R lf.conds) hchk
+  refine At2.walkT C.lift hp hA hin hw (dead := fun lf => Dead s R lf.conds) hchk
     (fun lf _ hdd => unreached (A := tA s) hdd hr hv (nzOf_ok hnz) hc32) fun lf _ hlv st' ⟨hm, hcs, hpc⟩ => ?_
   have hnot : ∀ {R' : List Nat}, Dead s R' lf.conds = true → a.n - c ∉ R' :=
     fun hdd hr' => unreached (A := tA s) hdd hr' hv (nzOf_ok hnz) hc32 hcs
@@ -685,8 +663,8 @@ theorem st_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : S
     ⟨hst, hde, hhd, hok, hcov, hwh⟩) | ⟨hst, hde, hhd, hok, hcov, hwh, hsw⟩
   · rw [hst] at hpc
     obtain ⟨hk8, rfl, hbk, hbig4, hkσ, hrd, hlen⟩ := hN (hnot hdn)
-    exact (to_cS hmc hSm h hS hArs hAd hk8 hbk hA ht hcn (fun hb => ⟨hbig4 hb, (hbig hb).2⟩) hsmall
-      hrows hl hm hpc hok hcov hkσ hrd hrsp hrdi hrsi hrdx hlen hbuf hwh).mono fun _ h => .inl ⟨hk8, h⟩
+    exact (to_cS C hmc hSm h hS hArs hAd hk8 hbk hA ht hcn (fun hb => ⟨hbig4 hb, (hbig hb).2⟩) hsmall
+      hrows hl hm hpc hok hcov hkσ hrd hrsp hrdi hrsi hrdx hlen hbuf hwh).monoR fun _ h => .inl ⟨hk8, h⟩
   · rw [hst] at hpc
     obtain ⟨hlim, hcv, hrows'⟩ := hend (hnot hde) hm (writes_of_edgeOkF hok) hwh
     exact .done _ (.inr (.inr (tail_1431 h hS hA ht.1 ((he1 _ (condsOk_head hhd hcs)).mpr rfl) hm hpc hok
@@ -706,7 +684,7 @@ theorem st_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : S
         (List.mem_range.mpr hu))
     obtain ⟨g', hA', e41⟩ := tail_193 h hS hA ht.1 hL hi1 hR4 hm hpc hok hlim
       (fun x hx => (hcv x hx).imp (covered_all (ex := []) (fun _ _ => rfl) hcov) id) hsw' hrows'
-    exact .done _ (.inr (.inl ⟨g', hA', fun p => grpM_next hL.1 e41 hi hqw p 0⟩))
+    exact .done _ (.inr (.inl ⟨g', hA', fun p => grpM_next hL.1.1 e41 hi hqw p 0⟩))
 
 /-! ## The stores' cuts -/
 
@@ -758,17 +736,20 @@ theorem len4_eval {s : Bool} {g : Nat → BitVec 64} {d : MachineData} {i c : Na
   omega
 
 /-- **The outputs with `r < 4`** (`c1181 s false`): the `memcpy` of row `0`'s first half. -/
-theorem c1181n_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 800 ≤ S)
+theorem c1181n_step (C : QConf tr Rd Wr S a m0)
+    (hp : Placed code k) {Sm : Nat} (hmc : McR tr Rd Wr Sm) (hSm : Sm + 800 ≤ S)
     (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c1181 s false) (P1181 S a m0 s false) g st)
     {cs : List Nat} {lv : List Leaf}
-    (hw : run code (jumpTable code) cs (c1181 s false).i (c1181 s false).S = some lv)
+    (hw : run code jt cs (c1181 s false).i (c1181 s false).S = some lv)
     (hchk : lv.all (fun lf => retB (c1181 s false) lf.stop && (Dead s [1, 2, 3] lf.conds ||
       stLive s (c1181 s false) 0 σS len0 [] [] (List.range 8) lf)) = true) :
-    Eventually (step1 Host.exe) (AfterS k S a m0 s 0 g) st := by
+    Eventually tr (AfterS k S a m0 s 0 g) st := by
   obtain ⟨i, c, ht, hcn, hrows, hl, hbig, -⟩ := hA.p
   have hnc : a.n < c + 4 := by simp at hbig; omega
-  refine st_step hp hmc hSm h hS (big := false) rfl rfl hA hw hchk ht hcn (fun h => absurd h (by decide))
+  refine st_step C hp hmc hSm h hS (big := false) rfl rfl hA
+    (in13A C h hS hA rfl ht.1.1.2 (show ∀ r < 13, r ≠ 0 → r ≠ 4 → r ∈ roB by decide)) hw
+    hchk ht hcn (fun h => absurd h (by decide))
     (fun _ => hnc) (hrows.toP _) hl (by simp; omega) (fun _ => ⟨by decide, rfl, by decide,
       fun h => absurd h (by decide), σS_keys, (rd_of ht).1, ?_⟩)
     fun hn => absurd (List.mem_range.mpr (by omega)) hn
@@ -776,18 +757,21 @@ theorem c1181n_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm
 
 /-- **The outputs with `r ≥ 4`** (`c1181 s true`): with `r = 4` the four first halves stored whole
 and the group's end, with `r > 4` row `0`'s first half stored whole and the `memcpy` of its second. -/
-theorem c1181b_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 800 ≤ S)
+theorem c1181b_step (C : QConf tr Rd Wr S a m0)
+    (hp : Placed code k) {Sm : Nat} (hmc : McR tr Rd Wr Sm) (hSm : Sm + 800 ≤ S)
     (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c1181 s true) (P1181 S a m0 s true) g st)
     {cs : List Nat} {lv : List Leaf}
-    (hw : run code (jumpTable code) cs (c1181 s true).i (c1181 s true).S = some lv)
+    (hw : run code jt cs (c1181 s true).i (c1181 s true).S = some lv)
     (hchk : lv.all (fun lf => retB (c1181 s true) lf.stop && (Dead s [4, 5, 6, 7] lf.conds ||
       stLive s (c1181 s true) 1 σS (.var 78) [4] [0, 1, 2, 3] [5, 6, 7] lf)) = true) :
-    Eventually (step1 Host.exe) (AfterS k S a m0 s 1 g) st := by
+    Eventually tr (AfterS k S a m0 s 1 g) st := by
   obtain ⟨i, c, ht, hcn, hrows, hl, hbig, hch⟩ := hA.p
   have hc4 : c + 4 ≤ a.n := hbig.mp rfl
   have hnc := ht.2.2.2.1
-  refine st_step hp hmc hSm h hS (big := true) rfl rfl hA hw hchk ht hcn (fun _ => ⟨hc4, hch rfl⟩)
+  refine st_step C hp hmc hSm h hS (big := true) rfl rfl hA
+    (in_blk C h hS hA (w := 4) rfl ht.1.1.2 (show ∀ r < 13, r ≠ 0 → r ≠ 4 → r ∈ roB by decide) ht.2.1 hc4
+      (by decide) (hch rfl)) hw hchk ht hcn (fun _ => ⟨hc4, hch rfl⟩)
     (fun h => absurd h (by decide)) (hrows.toP _) hl (by simp; omega) (fun hn => ⟨by decide, rfl,
       by decide, fun _ => by simp at hn; omega, σS_keys, (rd_of ht).1, ?_⟩) fun hn => ?_
   · have h1 : 1 % 2 = 1 := rfl
@@ -799,11 +783,12 @@ theorem c1181b_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm
 
 /-- **A store's cut with `r < 4`** (`cS s k`, `k` even): the `memcpy` of row `k / 2 + 1`'s first half
 (`k < 6`), or the group's end (`k = 6`). -/
-theorem cSe_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 800 ≤ S)
+theorem cSe_step (C : QConf tr Rd Wr S a m0)
+    (hp : Placed code k) {Sm : Nat} (hmc : McR tr Rd Wr Sm) (hSm : Sm + 800 ≤ S)
     (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool} {kk : Nat} (hk2 : kk % 2 = 0) (hk6 : kk ≤ 6)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (cS s kk) (POut S a m0 s kk) g st) {cs : List Nat}
-    {lv : List Leaf} (hw : run code (jumpTable code) cs (cS s kk).i (cS s kk).S = some lv) {k' : Nat}
+    {lv : List Leaf} (hw : run code jt cs (cS s kk).i (cS s kk).S = some lv) {k' : Nat}
     {len : Sym} {Rn Re : List Nat}
     (hchk : lv.all (fun lf => retB (cS s kk) lf.stop && (Dead s [1, 2, 3] lf.conds ||
       stLive s (cS s kk) k' [] len Rn [] Re lf)) = true)
@@ -812,10 +797,12 @@ theorem cSe_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : 
     (hlen : kk < 6 → ∀ {g' : Nat → BitVec 64} {d : MachineData} {i c : Nat} {E : Env},
       TailG S a m0 s g' d i c → E.vars = g' → c < a.n → a.n < c + 4 →
       len.eval E = BitVec.ofNat 64 (8 * (a.n - c))) :
-    Eventually (step1 Host.exe) (AfterS k S a m0 s k' g) st := by
+    Eventually tr (AfterS k S a m0 s k' g) st := by
   obtain ⟨i, c, ht, hev, -, hrows, hl⟩ := hA.p
   obtain ⟨hcn, hnc⟩ := hev hk2
-  refine st_step hp hmc hSm h hS (big := false) (by simp [cS, hk2]) (by simp [cS, hk2]) hA hw hchk ht hcn
+  refine st_step C hp hmc hSm h hS (big := false) (by simp [cS, hk2]) (by simp [cS, hk2]) hA
+    (in13A C h hS hA (by simp [cS, hk2]) ht.1.1.2 (show ∀ r < 13, r ≠ 0 → r ≠ 4 → r ∈ roB by decide)) hw
+    hchk ht hcn
     (fun h => absurd h (by decide)) (fun _ => hnc) hrows hl (by simp; omega) (fun hn => ?_) fun hn => ?_
   · rcases Nat.lt_or_ge kk 6 with h6 | h6
     · obtain ⟨rfl, rfl⟩ := hRn h6
@@ -832,21 +819,24 @@ theorem cSe_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : 
 
 /-- **A store's cut with `r > 4`** (`cS s k`, `k` odd): row `k / 2 + 1`'s first half stored whole and
 the `memcpy` of its second (`k < 7`), or the group's end (`k = 7`). -/
-theorem cSo_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 800 ≤ S)
+theorem cSo_step (C : QConf tr Rd Wr S a m0)
+    (hp : Placed code k) {Sm : Nat} (hmc : McR tr Rd Wr Sm) (hSm : Sm + 800 ≤ S)
     (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool} {kk : Nat} (hk2 : kk % 2 = 1) (hk7 : kk ≤ 7)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (cS s kk) (POut S a m0 s kk) g st) {cs : List Nat}
-    {lv : List Leaf} (hw : run code (jumpTable code) cs (cS s kk).i (cS s kk).S = some lv) {k' : Nat}
+    {lv : List Leaf} (hw : run code jt cs (cS s kk).i (cS s kk).S = some lv) {k' : Nat}
     {Rn Re : List Nat}
     (hchk : lv.all (fun lf => retB (cS s kk) lf.stop && (Dead s [5, 6, 7] lf.conds ||
       stLive s (cS s kk) k' [] (.var 78) Rn [] Re lf)) = true)
     (hRn : kk < 7 → Rn = [] ∧ k' = kk + 2) (hRn7 : kk = 7 → Rn = List.range 8)
     (hRe : kk < 7 → Re = List.range 8) (hRe7 : kk = 7 → Re = []) :
-    Eventually (step1 Host.exe) (AfterS k S a m0 s k' g) st := by
+    Eventually tr (AfterS k S a m0 s k' g) st := by
   obtain ⟨i, c, ht, -, hodd, hrows, hl⟩ := hA.p
   obtain ⟨hc4, hch⟩ := hodd hk2
   have hnc := ht.2.2.2.1
-  refine st_step hp hmc hSm h hS (big := true) (by simp [cS, hk2, blkRs_eq]) (by simp [cS, hk2]) hA hw
+  refine st_step C hp hmc hSm h hS (big := true) (by simp [cS, hk2, blkRs_eq]) (by simp [cS, hk2]) hA
+    (in_blk C h hS hA (w := 4) (show _ = rs13 ++ ldX false by simp [cS, hk2, blkRs_eq]) ht.1.1.2
+      (show ∀ r < 13, r ≠ 0 → r ≠ 4 → r ∈ roB by decide) ht.2.1 (by omega) (by decide) hch) hw
     hchk ht (by omega) (fun _ => ⟨by omega, hch⟩) (fun h => absurd h (by decide)) hrows hl
     (by simp; omega) (fun hn => ?_) fun hn => ?_
   · rcases Nat.lt_or_ge kk 7 with h6 | h6

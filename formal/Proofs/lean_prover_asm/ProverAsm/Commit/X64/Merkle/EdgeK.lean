@@ -17,6 +17,7 @@ namespace ProverAsm.Commit.X64.Merkle
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.Merkle
+open ProverAsm.Contract.Commit.Room
 open ProverAsm.Model.Merkle ProverX64V3Clmul.Commit.MerkleBuilderNew
 open ProverAsm.Statement.Transcript (lanesBytes)
 
@@ -46,14 +47,15 @@ theorem zeroPrefix_succ (n : Nat) :
       LeanVM.Semantics.keccakF1600 (zeroPrefix LeanVM.Semantics.keccakF1600 n) :=
   permuteTimes_succ' _ n _
 
-variable [Host] {k : Nat} {rt : Runtime} {S Srt lanes : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {k : Nat} {R : Nat → Runtime} {F : Prop} {S Srt lanes : Nat} {σ0 : RtState} {m0 : MachineData}
   {nl rw dw lw : Nat}
 
 /-- **From `cK`**: a stop entry, `cK` or `cM`. -/
-theorem stepK (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S)
-    (hkf : ProverAsm.Statement.Keccak.KeccakFSpec) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cK (fact rt σ0 m0 nl rw dw lw 2) g st) :
-    Eventually (step1 Host.exe) (Next k rt S Srt lanes σ0 m0 nl rw dw lw 2 g st.data) st := by
+theorem stepK (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (left nl 2 g)) S σ0 nl rw dw lw m0)
+    (hS : 608 + Sc Srt ≤ S) (hkf : ProverAsm.Statement.Keccak.KeccakFSpec) {st : MachineState}
+    (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cK (fact (R (left nl 2 g)) F σ0 m0 nl rw dw lw 2)
+      g st (rtRel σ0.own)) :
+    Eventually (step1 Host.exe) (Next k R F S Srt lanes σ0 m0 nl rw dw lw 2 g st.data) st := by
   obtain ⟨σr, hcm, hn, hkf2⟩ := hA.p
   have h0 : (cK.envAt k g st.data).regions[0]? = some (g 17, 616) := by
     show (cK.regions g)[0]? = _
@@ -81,8 +83,9 @@ theorem stepK (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
   have hival : (hasher rw dw lw).image = 8 * lw - 136 * zbOf dw lw := by
     simp [hasher, LeafHasher.new, zbOf, LeanVM.Protocol.KeccakHash.rate, Nat.mul_comm]
   have hmu : ∀ j' g' st', μ j' g' st'.data < μ 2 g st.data →
-      At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) (node j') (fact rt σ0 m0 nl rw dw lw j') g' st' →
-      Next k rt S Srt lanes σ0 m0 nl rw dw lw 2 g st.data st' :=
+      At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) (node j') (fact (R (left nl j' g')) F σ0 m0 nl rw dw lw j')
+        g' st' (rtRel σ0.own) →
+      Next k R F S Srt lanes σ0 m0 nl rw dw lw 2 g st.data st' :=
     fun j' g' st' hlt h => .inr ⟨j', g', h, hlt⟩
   have hμM : ∀ g' d', μ 3 g' d' < μ 2 g st.data := fun g' d' => by
     have := W_big
@@ -106,7 +109,8 @@ theorem stepK (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
       kept_write hm h0 (by decide) (by decide +kernel) (length_lanesBytes _) hkf2.state
     refine (keccak_call hpre hS hkf (c := cK) rfl rfl rfl hA hm hpc (by decide +kernel) (by decide +kernel)
       (by decide +kernel) (σ := σKK) (by decide +kernel) (by decide +kernel) hcm.rtf hcm.df hst
-      (P' := fact rt σ0 m0 nl rw dw lw 2) fun d2 hf hdf2 hby => ?_).mono fun st2 h => hmu 2 _ st2 ?_ h
+      (P' := fact (R (left nl 2 g)) F σ0 m0 nl rw dw lw 2) fun d2 hf hdf2 hby => ?_).mono fun st2 h =>
+        hmu 2 (gC σKK [] [] (cK.envAt k g st.data) st2.data) st2 ?_ h
     · refine ⟨σr, ⟨hf, hdf2, hcm.pow, hcm.cut, hcm.len⟩, ⟨hn.ne, hn.al, hn.blk⟩,
         ⟨hkf2.args, hkf2.zb, hkf2.row, hkf2.leaf, ?_, ?_, ?_⟩⟩
       · show 1 ≤ ((Sym.bin .sub .W64 (.var 26) (.lit 1)).eval _).toNat
@@ -125,8 +129,9 @@ theorem stepK (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
       show ((Sym.bin .sub .W64 (.var 26) (.lit 1)).eval (cK.envAt k g st.data)).toNat < (g 26).toNat
       rw [hsub]
       omega
-  · rintro st' ⟨hm, -, hpc⟩
-    exact (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS288 (by simp [stopEntries])).mono fun _ h => .inl (.inr h)
+  · rintro st' ⟨hm, hc, hpc⟩
+    exact (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS288 (by simp [stopEntries])).mono fun _ h =>
+      .inl (.inr ⟨h, .inr fun ha => tile_lt himg hc.1 ha.2.2⟩)
   · -- the last call, `Staged`
     rintro st1 ⟨hm, hc, hpc⟩
     have hst := hlast hc.2.2.1

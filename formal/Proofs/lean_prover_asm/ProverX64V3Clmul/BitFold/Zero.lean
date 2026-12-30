@@ -78,9 +78,9 @@ theorem Apart.sub {a b : BitVec 64} {n m o n' : Nat} (h : Apart a n b m) (hnw : 
 variable [Host] {k : Nat} {c : Call}
 
 /-- **A call of `memset` on the stack table** reaches `zeroed`, chunk `j`. -/
-theorem memset_call (he : Entry c) (hset : MemsetSpec c.S) {A : Cut2} (hrs : A.rs = baseRs)
+theorem memset_call {K : X64.Conf} {B : BitVec 64 → Prop} (he : Entry c) (hI : InK K B c) (hset : X64.MemsetR K c.S) {A : Cut2} (hrs : A.rs = baseRs)
     (hlab : A.labels = gotLs) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) NoH A P g st) {S : SState}
+    {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) NoH A P g st (rtRel c.σ.own)) {S : SState}
     {st1 : MachineState} (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "memset" 55)) {σ : List (Nat × Sym)}
     (hok : callOk2 σ [(.rbx, 24)] [] A zeroed 5 S lim0 climZ [] = true)
@@ -92,12 +92,12 @@ theorem memset_call (he : Entry c) (hset : MemsetSpec c.S) {A : Cut2} (hrs : A.r
     (hdf : st.data.df = false) (hσ : ∀ i, i ≠ 23 → gOf σ (A.envAt k g st.data) i = g i)
     (h23 : gOf σ (A.envAt k g st.data) 23 = BitVec.ofNat 64 j) (h22 : g 22 = BitVec.ofNat 64 c.nc)
     (hT : g 21 ≠ 0) {σ' : RtState} (hrt : RtNow c σ' [(g 21, tabsLen c)] st.data)
-    (htabs : TabsAt c (g 21) j st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k c.m0 frameSize (Out c) NoH zeroed (Pz c) g' st2 ∧
+    (htabs : TabsAt c (g 21) j st.data.dmem) (hinT : ∀ q, InRange (g 21) (tabsLen c) q → B q) :
+    Eventually K.tr (fun st2 => ∃ g', At2 k c.m0 frameSize (Out c) NoH zeroed (Pz B c) g' st2 (rtRel c.σ.own) ∧
       g' 22 = BitVec.ofNat 64 c.nc ∧ (g' 23).toNat = j) st1 := by
   have h0 : A.rs[0]? = some (17, 6568) := by rw [hrs]; rfl
   have hreg0 := region0 hA h0
-  have hk1 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk1 : KeptOff c.σ.own c.m0.dmem st1.data.dmem := (hA.kept.trans (hm.kept_ro hA.wf)).off
   have hb : rspOf st1.data = c.base := by rw [rsp_of hA h0 hm hrsp]; exact BitVec.add_zero _
   obtain ⟨h1, h2, h3, h4⟩ := he.rsp_toNat
   have hF := frameSize_eq
@@ -125,7 +125,6 @@ theorem memset_call (he : Entry c) (hset : MemsetSpec c.S) {A : Cut2} (hrs : A.r
   have hblk := hrt.heapish (List.mem_singleton_self _)
   have htabs1 : TabsAt c (g 21) j st1.data.dmem := htabs.keep (by omega) fun i hi =>
     hm.sameOutside_within hA.wf hW _ (heapish_not_inLim hframe (hblk i hi))
-  have hpre := he.rtPre_call hrt1 hb hk1
   have hdst : reg st1.data .rdi = c.base + BitVec.ofNat 64 184 := by
     show st1.data.regs.get64 .rdi = _
     rw [hm.regs .rdi _ hrdi]
@@ -142,8 +141,16 @@ theorem memset_call (he : Entry c) (hset : MemsetSpec c.S) {A : Cut2} (hrs : A.r
     hm.kept_ro hA.wf _ (hA.wf.mapped 0 _ _ hreg0 i hi)
   have hdstN : (c.base + BitVec.ofNat 64 184).toNat = c.base.toNat + 184 :=
     toNat_add_ofNat _ _ (by omega)
-  have hPc : MemsetPre st1.data ∧ StackOk st1.data c.S ∧ st1.data.df = false := by
-    refine ⟨⟨⟨Nat.zero_le _, by rw [hb]; omega, fun i hi => ?_⟩, ?_, ?_, ?_⟩, hpre.1, hm.df.trans hdf⟩
+  have hPc : MemsetPre st1.data ∧ StackOk st1.data c.S ∧ st1.data.df = false ∧ (∀ q, scratchRet st1.data c.S q → K.Rd q) ∧
+      ∀ q, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat q ∨ scratch st1.data c.S q → K.Wr q := by
+    refine ⟨⟨⟨Nat.zero_le _, by rw [hb]; omega, fun i hi => ?_⟩, ?_, ?_, ?_⟩, he.stack_call hb hk1, hm.df.trans hdf,
+      fun q hq ↦ (hI.frame q (he.scratch_sub hb hq)).1, fun q hq ↦ ?_⟩
+    rotate_left 4
+    · rcases hq with hq | hq
+      · rw [hdst, hn] at hq
+        obtain ⟨t, -, ht, rfl⟩ := frame_byte_of hfnw (by omega) (by omega) hq
+        exact (hI.frame _ (frame_in he (by omega))).2
+      · exact (hI.frame q (he.scratch_sub hb (scratchRet_of_scratch hq))).2
     · rw [hb, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
       exact hmapF i (by omega)
     · rw [hdst, hn]
@@ -153,9 +160,9 @@ theorem memset_call (he : Entry c) (hset : MemsetSpec c.S) {A : Cut2} (hrs : A.r
     · rw [hdst, hn, hb]
       unfold Apart
       omega
-  refine (At2.call hA hm hpc hset hPc rfl (σ := σ) (res := [(.rbx, 24)]) (resM := []) (p := 5)
+  refine Eventually.monoR (At2.callR hA hm hpc hset hPc rfl (σ := σ) (res := [(.rbx, 24)]) (resM := []) (p := 5)
     (lim := lim0) (clim := climZ) (cp := []) (Rc := scratch st1.data c.S) hok
-    fun st2 ⟨⟨⟨dm, ⟨_, hbytes, hso, hsaved⟩, hsc⟩, hkept⟩, hdf2⟩ => ?_).mono
+    fun st2 ⟨⟨⟨dm, ⟨_, hbytes, hso, hsaved⟩, hsc⟩, hkept⟩, hdf2⟩ => ?_)
       fun st2 h => ⟨_, h, by rw [gC_rbx (by decide), hσ 22 (by decide), h22],
         by rw [gC_rbx (by decide), h23, hjnc]⟩
   -- what `memset` did
@@ -191,7 +198,7 @@ theorem memset_call (he : Entry c) (hset : MemsetSpec c.S) {A : Cut2} (hrs : A.r
     simp only [zeroed, baseRs, List.getElem?_cons_zero, Option.map_some]
     rw [hg 17 (by decide) (by decide), hA.fixed.base_eq]
   refine ⟨⟨fun a ha => hsame a fun h => ha (h.elim (fun h => .inl ?_) fun h => .inr (.inl h)), fun a h => .inl
-      (he.scratch_out hb h), fun r b n hbn i hi h => ?_, hkept, fun r hr => hsaved.1 r hr⟩,
+      (he.scratch_out hb h), fun r b n hbn i hi h => ?_, Kept.toRel hkept, fun r hr => hsaved.1 r hr⟩,
     (fun c hc => by cases hc), fresh2_none (Nat.le_of_eq rfl), (fun q hq => by cases hq), fun q hq => ?_,
     fun a h => .inl (covered_all (gC_gok _ _ _ _ _) hcv (h.elim id False.elim)), ?_⟩
   · -- `memset`'s range is `climZ`
@@ -217,7 +224,7 @@ theorem memset_call (he : Entry c) (hset : MemsetSpec c.S) {A : Cut2} (hrs : A.r
         exact heapish_not_clean (hblk i hi) he.frame_clean (by omega) hteq
       · exact he.not_scratchRet_of_heapish (hblk i hi) (he.scratch_sub hb (scratchRet_of_scratch h))
     refine ⟨hrows, by rw [hg 22 (by decide) (by decide), h22], hdf2, by rwa [hg 21 (by decide) (by decide)],
-      ⟨σ', ?_⟩, by rw [hg23, hjnc]; exact hjl, ?_, by rw [hg24, hg23, hjnc], hzero⟩
+      ⟨σ', ?_⟩, by rw [hg23, hjnc]; exact hjl, ?_, by rw [hg24, hg23, hjnc], hzero, by rw [hg 21 (by decide) (by decide)]; exact hinT⟩
     · rw [hg 21 (by decide) (by decide)]
       refine hrt1.keep hsame hkept fun a h => ?_
       rcases h with h | h
@@ -243,15 +250,14 @@ theorem alloc1_region0 {g : Nat → BitVec 64} {d : MachineData} :
     (alloc1.envAt k g d).regions[0]? = some (g 17, frameSize + 8) := rfl
 
 /-- **After the first `malloc`**: a stop on a null pointer, or `memset` for chunk 0. -/
-theorem alloc1_step (hp : Placed code k) (he : Entry c) (hset : MemsetSpec c.S)
+theorem alloc1_step {K : X64.Conf} {B : BitVec 64 → Prop} (hp : Placed code k) (he : Entry c) (hI : InK K B c) (hset : X64.MemsetR K c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) NoH alloc1 (Pa1 c) g st) : Goal k c 1 g st := by
+    (hA : At2 k c.m0 frameSize (Out c) NoH alloc1 (Pa1 B c) g st (rtRel c.σ.own)) : Goal K B k AtStop c 1 g st := by
   obtain ⟨h0r, hok, hcv, hW, hrsp, hrdi, hrdx, hrsi, hrbx⟩ := ok_alloc1
-  refine At2.walk hp hA wAlloc1 ⟨trivial, rfl, trivial⟩
+  refine At2.walkR K.lift hp hA (base_in he hI rfl alloc1_labels rfl hA) wAlloc1 ⟨trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact (stop_leaf hp hA alloc1_region0 (by decide) hm h0r (by decide) hpc).mono
-      fun _ h => .inl (.inr h)
-  obtain ⟨hrows, h22, ⟨σ', hrt⟩, hdf⟩ := hA.p
+  · exact Eventually.monoR (stop_leaf hp hA alloc1_region0 (by decide) (foot_in he hI hA.fixed.base_eq) hm h0r (by decide) hpc) fun _ h => .inl h
+  obtain ⟨hrows, h22, ⟨σ', hrt⟩, hdf, hinB⟩ := hA.p
   have hT : g 21 ≠ 0 := by
     have h1 := hc.1
     simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self,
@@ -262,10 +268,10 @@ theorem alloc1_step (hp : Placed code k) (he : Entry c) (hset : MemsetSpec c.S)
     · exact absurd h hT
     · exact h
   have hnc := hrows.nc_lt
-  refine (memset_call he hset rfl alloc1_labels hA hm hpc (σ := σZ0) hok hcv hW hrsp hrdi hrdx hrsi
+  refine Eventually.monoR (memset_call he hI hset rfl alloc1_labels hA hm hpc (σ := σZ0) hok hcv hW hrsp hrdi hrdx hrsi
     (j := 0) hrows.nc_pos ?_ hrows hdf (fun i hi => ?_) rfl h22 hT hrt'
-    (fun j hj => absurd hj (Nat.not_lt_zero _))).mono fun st2 ⟨g', hA', h22', h23'⟩ =>
-      .inr ⟨2, g', hA', ?_⟩
+    (fun j hj => absurd hj (Nat.not_lt_zero _)) (hinB hT)) fun st2 ⟨g', hA', h22', h23'⟩ =>
+      .inr ⟨2, g', by decide, hA', ?_⟩
   · rw [hm.regs .rbx _ hrbx]
     show g 4 = c.w + BitVec.ofNat 64 0
     rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]

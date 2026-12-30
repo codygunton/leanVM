@@ -9,8 +9,8 @@ public import ProverAsm.Witness.X64.Tramp.Run.Stops
 - `Ok.scratchOf`: a byte between the claim's stack's bottom and the entry's RSP is on the scratch
   stack;
 - `Ok.limFrame`, `Ok.dirtyScratch`: the frame's region and the cuts' dirty ranges are on it;
-- `stop_leaf`: a leaf of a walk at one of the stop entries' calls (`stopSites`), RSP the frame,
-  reaches the stop entry.
+- `stop_leaf`: a leaf of a walk at a call after a failed allocation (`stopSites`), RSP the frame,
+  reaches `FailStop`.
 -/
 
 namespace ProverAsm.Witness.X64.Tramp.Run
@@ -95,20 +95,20 @@ theorem Ok.dirtyScratch (hx : Ok x) {c : Cut2} (hrs : c.rs = rs9)
 theorem g17_of {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 Out H c P g st) : g 17 = x.rsp0 - 48#64 := by
+    (hA : At2 k x.m0 48 Out H c P g st (rtRel x.Oth)) : g 17 = x.rsp0 - 48#64 := by
   have := hA.fixed.base
   simp only [Ctx.rsp0] at *
   rw [← this]; exact (BitVec.add_sub_cancel _ _).symm
 
-/-- **A call of a stop entry, reached by a walk from a cut**: the leaf at one of `stopSites` with
-RSP the frame reaches the stop entry. -/
-theorem stop_leaf (hp : Placed code k) {Out : BitVec 64 → Prop}
+/-- **A call after a failed allocation, reached by a walk from a cut**: the leaf at one of `stopSites` with
+RSP the frame reaches `FailStop`. -/
+theorem stop_leaf (hp : Placed code k) (hx : Ok x) {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k x.m0 48 Out H c P g st) (hrs : c.rs = rs9) {S : SState}
+    (hA : At2 k x.m0 48 Out H c P g st (rtRel x.Oth)) (hrs : c.rs = rs9) (h20 : g 20 = x.fr - 8#64) {S : SState}
     (hm : Match (c.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 4 8))
-    {i : Nat} (hi : i ∈ stopSites) (hpc : st'.pc = Host.addrOf (k + i)) :
-    Eventually (step1 Host.exe) AtStop st' := by
+    {i : Nat} (hi : i ∈ stopSites) (hpc : st'.pc = Host.addrOf (k + i)) {bs : List (BitVec 64 × Nat)} :
+    Eventually (x.tr bs) FailStop st' := by
   have hb : (c.envAt k g st.data).regions[4]? = some (g 20, 1320) := by
     show (c.regions g)[4]? = _
     rw [Cut.regions_get, hrs]; rfl
@@ -121,11 +121,14 @@ theorem stop_leaf (hp : Placed code k) {Out : BitVec 64 → Prop}
   obtain ⟨d, pc⟩ := st'
   simp only at hpc hr
   subst hpc
-  refine stop_at hp hi (fun j hj ↦ ?_) ?_
+  refine Eventually.thenR allocRun (stop_at hp hi (fun j hj ↦ ?_) ?_ fun j hj ↦ ?_) fun _ h ↦ .done _ h
   · rw [hr, BitVec.add_sub_cancel]
     exact hk _ (hA.wf.mapped 4 _ _ hb j (by omega))
   · rw [hr, BitVec.add_sub_cancel]
     unfold NoWrap; omega
+  · rw [hr, BitVec.add_sub_cancel, h20]
+    have hs := (hx.frameByte (show j < 1320 by omega)).2.1
+    exact ⟨.inr (.inr (.inl hs)), .inr (.inl hs)⟩
 
 end
 

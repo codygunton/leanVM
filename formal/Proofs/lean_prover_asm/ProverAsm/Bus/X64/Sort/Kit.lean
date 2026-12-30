@@ -209,10 +209,19 @@ def Fr (F : Nat) (lim : List (Nat × Nat × Nat)) : Bool :=
 def FrD (F : Nat) (lim : List (Nat × Nat × Nat)) : Bool :=
   lim.all fun q => q.1 == 0 && decide (q.2.2 ≤ F)
 
+/-- No stop: a run ends at its return only. -/
+abbrev NoStop : MachineState → Prop := fun _ => False
+
+/-- Where a run ends: the return with `SortPost`, or `Stp`. -/
+def DoneS [Host] (Stp : MachineState → Prop) {α : Type} (rt : Runtime) (S : Nat) (σ : RtState)
+    (At : DataMem → BitVec 64 → α → Prop) (sz : Nat) (Sorted : List α → Prop) (xs : List α) (m0 : MachineData)
+    (st : MachineState) : Prop :=
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ SortPost rt S σ At sz Sorted xs m0 st.data) ∨ Stp st
+
 /-- Where a run ends: the return with `SortPost`, or a stop entry. -/
-def Done [Host] {α : Type} (rt : Runtime) (S : Nat) (σ : RtState) (At : DataMem → BitVec 64 → α → Prop) (sz : Nat)
-    (Sorted : List α → Prop) (xs : List α) (m0 : MachineData) (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ SortPost rt S σ At sz Sorted xs m0 st.data) ∨ AtStop st
+abbrev Done [Host] {α : Type} (rt : Runtime) (S : Nat) (σ : RtState) (At : DataMem → BitVec 64 → α → Prop) (sz : Nat)
+    (Sorted : List α → Prop) (xs : List α) (m0 : MachineData) : MachineState → Prop :=
+  DoneS AtStop rt S σ At sz Sorted xs m0
 
 section
 variable [Host] {α : Type} {rt : Runtime} {S F sz n0 : Nat} {σ : RtState} {At : DataMem → BitVec 64 → α → Prop}
@@ -397,8 +406,8 @@ theorem post_of {Sorted : List α → Prop} (hpre : SortPre rt S σ At sz n0 xs 
       omega
     · exact .inr (.inr (.inr h))
   have hgot := (hpre.2.2.2.2.2.2.1.1 _ List.mem_cons_self).2.2
-  refine ⟨σ, L, ⟨hsv, hinv, LiveApart.kept hrt.2.2.1 hk, hsame, fun a h => .inl h,
-    gotSlots_post hrt.2.2.2.2.1 hrt.2.2.2.2.2 hsame hgot (fun _ h => .inl h) hrt.2.2.2.2.1.2.1⟩, rfl,
+  refine ⟨σ, L, ⟨⟨hsv.1, fun p _ => hsv.2 p⟩, hinv, LiveApart.kept hrt.2.2.1 hk, hsame, fun a h => .inl h,
+    gotSlots_post hrt.2.2.2.2.1 hrt.2.2.2.2.2 hsame hgot (fun _ h => .inl h) hrt.2.2.2.2.1.2.1, rfl, rfl⟩, rfl,
     fun a ha ho => ?_, hv, hperm, hsort, hdf⟩
   obtain ⟨i, hi, rfl⟩ := inRange_elim' ha
   exact slice_not_own hpre hi ho

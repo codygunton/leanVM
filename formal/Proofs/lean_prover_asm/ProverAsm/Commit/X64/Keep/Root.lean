@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Keep.Finish
 public import ProverAsm.Commit.X64.Finish.Nodes
+import ProverAsm.Commit.X64.HoleWalk
 
 /-!
 # `commit_keeping`'s root load (`cX`, `cX2` to `cY`, `cY2`)
@@ -42,7 +43,8 @@ theorem CutTreeModelAt.agree {d d' : DataMem} {p np : BitVec 64} {t : CutTree} (
       rw [addr_add]
       exact h1 _ (by omega)
   obtain ⟨⟨cap, u0, u8, u16, hle, hcap, hnz, hal⟩, ⟨hnw, hby⟩, u24, u32⟩ := h
-  refine ⟨⟨cap, ProverAsm.Bus.X64.UsizeAt.of_eq u0 fun i hi => h1 i (by omega), hs 8 (by decide) u8, hs 16 (by decide) u16, hle,
+  refine ⟨⟨cap, ProverAsm.Bus.X64.UsizeAt.of_eq u0 fun i hi => h1 i (by omega), hs 8 (by decide) u8, hs 16
+    (by decide) u16, hle,
     hcap, hnz, hal⟩, ⟨hnw, fun i hi => (h2 i ?_).trans (hby i hi)⟩, hs 24 (by decide) u24, hs 32 (by decide) u32⟩
   have : (List.flatMap LeanVM.Protocol.KeccakHash.digestBytes (cutTreeNodes t)).length =
       32 * (cutTreeNodes t).length := by
@@ -61,14 +63,16 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {poo
 omit [Kraken.Labels] in
 /-- **The tree after `finish` in memory that agrees** on its slot at `240` and on the memory the runtime could
 change at the start, which holds its nodes. -/
-theorem TreeK.keep {σ : RtState} {g : Nat → BitVec 64} {d d' : MachineData} (hT : TreeK S σ0 σ T sc m0 msg g d)
+theorem TreeK.keep {σ : RtState} {lines : Nat → BitVec 64 × Nat} {g : Nat → BitVec 64} {d d' : MachineData}
+    (hT : TreeK S σ0 σ T sc lines m0 msg g d)
     (hk : Kept d.dmem d'.dmem)
     (hag : ∀ p, (InRange (frameAt m0 240) 40 p ∨ RtMem σ0 T sc.lines m0.dmem p) →
-      d'.dmem.get? p = d.dmem.get? p) : TreeK S σ0 σ T sc m0 msg g d' := by
-  obtain ⟨t, hct, hN, hc, hn, h58, n, hle, ⟨hH, hl, hnew⟩⟩ := hT
+      d'.dmem.get? p = d.dmem.get? p) : TreeK S σ0 σ T sc lines m0 msg g d' := by
+  obtain ⟨t, hct, hN, hc, hn, h58, n, hle, ⟨hH, hl, hnew⟩, hoff, cap, hcap, hu⟩ := hT
   have hnw := hH.2.1
   refine ⟨t, CutTreeModelAt.agree hct (fun i hi => hag _ (.inl (inRange_add _ hi))) fun i hi => hag _ (.inr ?_), hN,
-    hc, hn, h58, n, hle, ⟨⟨fun i hi => hk _ (hH.1 i hi), hnw, hH.2.2⟩, hl, hnew⟩⟩
+    hc, hn, h58, n, hle, ⟨⟨fun i hi => hk _ (hH.1 i hi), hnw, hH.2.2⟩, hl, hnew⟩, hoff, cap, hcap,
+    ProverAsm.Bus.X64.UsizeAt.of_eq hu fun i hi => hag _ (.inl (inRange_add _ (by omega)))⟩
   rcases (hH.2.2 i (by omega)).1 with h1 | h1 | h1
   · exact .inl h1
   · exact .inr (.inl h1)
@@ -83,8 +87,8 @@ def XKeep (σ0 : RtState) (m0 : MachineData)
 
 /-- `PXC`'s buffer facts keep across a change of memory that keeps the bytes of blocks handed out since the start. -/
 theorem xKeepC (g : Nat → BitVec 64) : XKeep σ0 m0 (XC σ0 T m0 msg g) :=
-  fun _ _ _ _ _ _ ⟨h38, h50, hrows, hfb, hlb, hal⟩ hk hag =>
-    ⟨h38, h50, hrows.keep fun p hp => hag _ hfb p (by rw [h38]; exact hp), hfb.keep hfb.1 hk, hlb, hal⟩
+  fun _ _ _ _ _ _ ⟨h38, h50, hrows, hfb, hlb, hto, hal⟩ hk hag =>
+    ⟨h38, h50, hrows.keep fun p hp => hag _ hfb p (by rw [h38]; exact hp), hfb.keep hfb.1 hk, hlb, hto, hal⟩
 
 end
 
@@ -126,7 +130,8 @@ theorem root_fresh (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
   have hnw4 : NoWrap (g' 59) 32 := by
     rw [h59]
     exact NoWrap.shift hnw (by omega) (by decide)
-  have hreg : ∀ r, (B.regions g')[r]? = (B.rs[r]?).map fun (q : Nat × Nat) => (g' q.1, q.2) := fun r => Cut.regions_get B.toCut g' r
+  have hreg : ∀ r, (B.regions g')[r]? = (B.rs[r]?).map fun (q : Nat × Nat) =>
+    (g' q.1, q.2) := fun r => Cut.regions_get B.toCut g' r
   refine fresh2_new (by rw [hBrs]; rfl) (by rw [hborn]; exact List.mem_singleton_self _)
     (by rw [hreg, hBrs]; rfl) (fun i hi => by rw [byte i hi]; exact hk _ (hH.1 _ (by omega))) hnw4
     (fun r2 b2 n2 hne hr2 hro' => ?_) fun i hi => ?_
@@ -162,7 +167,7 @@ theorem px_walk (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState}
     {X : Bool → Nat → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop} (hX : XKeep σ0 m0 X)
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) H A P g st) (hrs : A.rs[0]? = some (17, 2888 + 8))
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) H A P g st (relK σ0 T sc m0)) (hrs : A.rs[0]? = some (17, 2888 + 8))
     (hp : PX rt S σ0 T pool wp cell sc m0 msg X g st.data) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st1.data) {lim : List (Nat × Nat × Nat)}
     (hwr : writesWithin Sy lim = true) (hsl : InSlots lim = true) (hl1 : LimApart 1712 48 lim = true)
@@ -175,13 +180,13 @@ theorem px_walk (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     slotW_of_inLim hF.1 hF.2.1 h0 hsl ha
   have hprot : ∀ a, InLim (A.envAt k g st.data) lim a → Prot σ0 T sc m0 a := fun a ha =>
     prot_frame h hS (slotW_frag h (hWL a ha))
-  obtain ⟨hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, ev, tb, hrt, ⟨hN0, hft⟩, hT, hx⟩ := hp
+  obtain ⟨hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, ev, tb, hrt, ⟨hN0, hft⟩, hT, hto, hho, hx⟩ := hp
   refine ⟨hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, ev, tb, dispatchRt_walk h hS hrt hk hs1 hWL,
     ⟨?_, fun r hr hn => ⟨(hft r hr hn).1.keep (hft r hr hn).1.1 hk, (hft r hr hn).2⟩⟩,
     hT.keep hk fun p hp => hs1 p fun hw => hp.elim (lim_frame h h0 (o := 240) (n := 40) (by decide) hl2 hw).2
       ((hprot p hw).not_rtMem),
-    hX _ _ _ _ _ _ hx hk fun r hf p hp => hs1 p fun hw => (hprot p hw).not_fresh hf hp⟩
-  exact nttAt_agree hN0 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => hs1 a fun hw => by
+    hto, hole_walk hho hA.wf rfl hm, hX _ _ _ _ _ _ hx hk fun r hf p hp => hs1 p fun hw => (hprot p hw).not_fresh hf hp⟩
+  exact nttFull_agree hN0 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => hs1 a fun hw => by
     obtain ⟨hfr, hn⟩ := lim_frame h h0 (o := 1712) (n := 48) (by decide) hl1 hw
     rcases List.mem_cons.mp hr with rfl | hr
     · exact hn ha
@@ -221,9 +226,9 @@ theorem PX.congr {X X' : Bool → Nat → RtState → (Nat → BitVec 64 × Nat)
     {g g' : Nat → BitVec 64} {d : MachineData} (h : PX rt S σ0 T pool wp cell sc m0 msg X g d)
     (he : ∀ j < 59, g' j = g j) (hX : ∀ deferred deep σ lines, X deferred deep σ lines d → X' deferred deep σ lines d) :
     PX rt S σ0 T pool wp cell sc m0 msg X' g' d := by
-  obtain ⟨hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, ev, tb, hrt, hnl, hT, hx⟩ := h
-  refine ⟨hG.of_low fun j hj => he j (by omega), ?_, ?_, deferred, deep, maxG, ?_, σ, lines, ev, tb, hrt, ?_, ?_,
-    hX _ _ _ _ hx⟩
+  obtain ⟨hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, ev, tb, hrt, hnl, hT, hto, hho, hx⟩ := h
+  refine ⟨hG.of_low fun j hj => he j (by omega), ?_, ?_, deferred, deep, maxG, ?_, σ, lines, ev, tb, hrt, ?_, ?_, ?_,
+    hho, hX _ _ _ _ hx⟩
   · unfold FlagOk at *
     rw [he 38 (by decide)]
     exact hfl
@@ -238,12 +243,15 @@ theorem PX.congr {X X' : Bool → Nat → RtState → (Nat → BitVec 64 × Nat)
   · unfold TreeK at *
     rw [he 57 (by decide), he 58 (by decide)]
     exact hT
+  · unfold TreeOff at *
+    rw [he 57 (by decide), he 58 (by decide)]
+    exact hto
 
 theorem PXC.congr {g g' : Nat → BitVec 64} {d : MachineData} (h : PXC rt S σ0 T pool wp cell sc m0 msg g d)
     (he : ∀ j < 59, g' j = g j) : PXC rt S σ0 T pool wp cell sc m0 msg g' d :=
   PX.congr h he fun _ _ _ _ hx => by
-    unfold XC at *
-    rw [he 38 (by decide), he 42 (by decide), he 50 (by decide)]
+    unfold XC TreeOff at *
+    rw [he 38 (by decide), he 42 (by decide), he 50 (by decide), he 57 (by decide), he 58 (by decide)]
     exact hx
 
 theorem PX2.congr {g g' : Nat → BitVec 64} {d : MachineData} (h : PX2 rt S σ0 T pool wp cell sc m0 msg g d)
@@ -265,16 +273,17 @@ theorem root_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
     (hal : B.aliases = [(.bin .add .W64 (.var 57) rootOffS, 4, 0)]) (hbd : B.bounds = [])
     {P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st s : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) A
-      (PX rt S σ0 T pool wp cell sc m0 msg X) g st) {Sy : SState}
+      (PX rt S σ0 T pool wp cell sc m0 msg X) g st (relK σ0 T sc m0)) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy s.data) (hpc : s.pc = Host.addrOf (k + B.i))
     (hok : edgeOk2 σY A B 4 Sy [] = true) (hwr : writesWithin Sy [] = true)
     (hcov : A.dirty.all (covered σY [] A B) = true) (h58 : (g 58).toNat ≠ 0)
     (hP' : PX rt S σ0 T pool wp cell sc m0 msg X g s.data → RootG (gOf σY (A.envAt k g st.data)) →
       P' (gOf σY (A.envAt k g st.data)) s.data) :
-    At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) B P' (gOf σY (A.envAt k g st.data)) s := by
+    At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) B P' (gOf σY (A.envAt k g st.data)) s
+      (relK σ0 T sc m0) := by
   have hrs : A.rs[0]? = some (17, 2888 + 8) := by rw [hArs]; rfl
   have hp := px_walk h hS hX hA hrs hA.p hm hwr (by decide) (by decide) (by decide)
-  obtain ⟨-, -, -, -, -, -, -, σ, lines, -, -, hrt, -, ⟨t, -, -, -, -, g58, n, hle, hfd⟩, -⟩ := hA.p
+  obtain ⟨-, -, -, -, -, -, -, σ, lines, -, -, hrt, -, ⟨t, -, -, -, -, g58, n, hle, hfd, -⟩, -⟩ := hA.p
   have hnw : NoWrap (g 57) n := hfd.1.2.1
   have hlen : 0 < (cutTreeNodes t).length := Nat.pos_of_ne_zero fun h0 => h58 (by rw [g58, h0]; rfl)
   have hlt : 32 * (cutTreeNodes t).length ≤ 2 ^ 64 := by
@@ -311,41 +320,74 @@ theorem nodes_pos {env : Env} (c : (SBool.cmp .ult .W64 (.var 58) (.lit 1)).eval
   simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64] at c
   exact fun h0 => by simp [BitVec.ult, h0] at c
 
-/-- **From `cX`: the root's load**, the codeword keeping the buffer, to `cY` with `PYC`, or a stop (no node). -/
+/-- `wX`'s branch to the panic: the tree has no node. -/
+theorem nodes_zero {env : Env} (c : (SBool.cmp .ult .W64 (.var 58) (.lit 1)).eval env = true) :
+    (env.vars 58).toNat = 0 := by
+  simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, BitVec.ult, decide_eq_true_eq] at c
+  exact Nat.lt_one_iff.mp c
+
+omit [Host] in
+/-- **The tree `finish` left has a node**: its cut is at most its height. -/
+theorem TreeK.pos {σ : RtState} {lines : Nat → BitVec 64 × Nat} {g : Nat → BitVec 64} {d : MachineData}
+    (h : TreeK S σ0 σ T sc lines m0 msg g d) : (g 58).toNat ≠ 0 := by
+  obtain ⟨t, -, hn, hc, -, g58, n, hle, hfd, -⟩ := h
+  have hnw : NoWrap (g 57) n := hfd.1.2.1
+  have hlen : 0 < (cutTreeNodes t).length := by
+    have hcl : cutOf (codeLogOf m0) ≤ codeLogOf m0 := by unfold cutOf; split <;> omega
+    refine List.length_pos_of_mem (a := t.node (t.cut + 0) 0) (List.mem_flatMap.mpr
+      ⟨0, List.mem_range.mpr ?_, List.mem_map.mpr ⟨0, List.mem_range.mpr ?_, rfl⟩⟩)
+    · rw [hn, Nat.log2_two_pow, hc]; omega
+    · rw [hn, hc, Nat.add_zero, Nat.shiftRight_eq_div_pow]
+      exact Nat.div_pos (Nat.pow_le_pow_right (by decide) hcl) (Nat.two_pow_pos _)
+  unfold NoWrap at hnw
+  rw [g58, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  omega
+
+/-- **From `cX`: the root's load**, the codeword keeping the buffer, to `cY` with `PYC`; a fact `E` of the direction
+flag is kept. The tree has a node, so the bounds check does not panic. -/
 theorem cX_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX (PXC rt S σ0 T pool wp cell sc m0 msg) g st) :
-    Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY
-      (PYC rt S σ0 T pool wp cell sc m0 msg) g' s) ∨ AtStop s) st := by
+    {E : Bool → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX
+      (fun g d => PXC rt S σ0 T pool wp cell sc m0 msg g d ∧ E d.df) g st
+      (relK σ0 T sc m0)) :
+    Eventually (step1 Host.exe) (fun s => ∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY
+      (fun g d => PYC rt S σ0 T pool wp cell sc m0 msg g d ∧ E d.df) g' s (relK σ0 T sc m0)) st := by
   have hA' : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX
-      (PX rt S σ0 T pool wp cell sc m0 msg (XC σ0 T m0 msg g)) g st :=
-    ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hA.p⟩
-  obtain ⟨r0, -, ⟨ok, wr, cov⟩, -⟩ := wX_ok
+      (PX rt S σ0 T pool wp cell sc m0 msg (XC σ0 T m0 msg g)) g st (relK σ0 T sc m0) :=
+    ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hA.p.1⟩
+  obtain ⟨-, -, ⟨ok, wr, cov⟩, -⟩ := wX_ok
+  have hT : (g 58).toNat ≠ 0 := let ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, h, _⟩ := hA'.p; h.pos
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wX ⟨trivial, trivial, trivial⟩
-    ⟨fun s hs => (stop_leaf hp hA rfl hs.1 r0 (by decide) hs.2.2).mono fun _ h => .inr h,
+    ⟨fun s hs => absurd (nodes_zero hs.2.1.1) hT,
       fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   replace hm : Match (cX.envAt k g st.data) wX.S1 s.data := hm
   replace hpc : s.pc = Host.addrOf (k + cY.i) := hpc
-  exact .done _ (.inl ⟨_, root_leaf h hS (xKeepC g) rfl rfl rfl rfl rfl rfl hA' hm hpc ok wr cov
-    (nodes_pos hc.1) fun hp hr => ⟨PXC.congr hp fun j hj => gY_low (by omega), hr⟩⟩)
+  exact .done _ ⟨_, root_leaf h hS (xKeepC g) rfl rfl rfl rfl rfl rfl hA' hm hpc ok wr cov
+    (nodes_pos hc.1) fun hp hr => ⟨⟨PXC.congr hp fun j hj => gY_low (by omega), hr⟩,
+      (show s.data.df = st.data.df from hm.df) ▸ hA.p.2⟩⟩
 
-/-- **From `cX2`: the root's load**, the plan keeping nothing, to `cY2` with `PY2`, or a stop (no node). -/
+/-- **From `cX2`: the root's load**, the plan keeping nothing, to `cY2` with `PY2`; a fact `E` of the
+direction flag is kept. The tree has a node, so the bounds check does not panic. -/
 theorem cX2_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX2 (PX2 rt S σ0 T pool wp cell sc m0 msg) g st) :
-    Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY2
-      (PY2 rt S σ0 T pool wp cell sc m0 msg) g' s) ∨ AtStop s) st := by
+    {E : Bool → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX2
+      (fun g d => PX2 rt S σ0 T pool wp cell sc m0 msg g d ∧ E d.df) g st
+      (relK σ0 T sc m0)) :
+    Eventually (step1 Host.exe) (fun s => ∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY2
+      (fun g d => PY2 rt S σ0 T pool wp cell sc m0 msg g d ∧ E d.df) g' s (relK σ0 T sc m0)) st := by
   have hA' : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX2
-      (PX rt S σ0 T pool wp cell sc m0 msg fun _ _ _ _ _ => True) g st :=
-    ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hA.p⟩
-  obtain ⟨-, r0, -, ⟨ok, wr, cov⟩⟩ := wX_ok
+      (PX rt S σ0 T pool wp cell sc m0 msg fun _ _ _ _ _ => True) g st (relK σ0 T sc m0) :=
+    ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hA.p.1⟩
+  obtain ⟨-, -, -, ⟨ok, wr, cov⟩⟩ := wX_ok
+  have hT : (g 58).toNat ≠ 0 := let ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, h, _⟩ := hA'.p; h.pos
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wX2 ⟨trivial, trivial, trivial⟩
-    ⟨fun s hs => (stop_leaf hp hA rfl hs.1 r0 (by decide) hs.2.2).mono fun _ h => .inr h,
+    ⟨fun s hs => absurd (nodes_zero hs.2.1.1) hT,
       fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   replace hm : Match (cX2.envAt k g st.data) wX2.S1 s.data := hm
   replace hpc : s.pc = Host.addrOf (k + cY2.i) := hpc
-  exact .done _ (.inl ⟨_, root_leaf h hS (fun _ _ _ _ _ _ hx _ _ => hx) rfl rfl rfl rfl rfl rfl hA' hm hpc ok wr
-    cov (nodes_pos hc.1) fun hp hr => ⟨PX2.congr hp fun j hj => gY_low (by omega), hr⟩⟩)
+  exact .done _ ⟨_, root_leaf h hS (fun _ _ _ _ _ _ hx _ _ => hx) rfl rfl rfl rfl rfl rfl hA' hm hpc ok wr
+    cov (nodes_pos hc.1) fun hp hr => ⟨⟨PX2.congr hp fun j hj => gY_low (by omega), hr⟩,
+      (show s.data.df = st.data.df from hm.df) ▸ hA.p.2⟩⟩
 
 end
 

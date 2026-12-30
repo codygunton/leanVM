@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Witness.X64.Linear.Spec
 public import ProverAsm.Witness.X64.Tramp.Round.Iota
 public meta import ProverAsm.Witness.X64.Tramp.Round.Walks
 
@@ -25,6 +26,8 @@ namespace ProverAsm.Witness.X64.Tramp.Round
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Witness.X64.Lanes
 open ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0
 open ProverAsm.Statement.Keccak (LinearSpec LinearPre LinearPost linearStack linearTables linearSym positionsBytes rcBytes rcLabel FrameDf Frame)
+open ProverAsm.Runtime (Runtime RunStepIn)
+open ProverAsm.Witness.X64.Linear (LinearSpecIn)
 open ProverAsm.Statement (TablesAt TableAt BufAt ApartTables stackOf tableAlign)
 open ProverAsm.Model.KeccakGkr.Witness (Buf linearB)
 open LeanVM.Parameters (keccakRC)
@@ -105,8 +108,8 @@ end
 
 /-! ## The round -/
 
-section
-variable [Host] {k : Nat}
+public section
+variable [Host] {rt : Runtime} {k : Nat}
 
 /-- The bytes a round may change: the state, `u`, and the `roundStack` bytes below the frame. -/
 def W0 (st u f : BitVec 64) (p : BitVec 64) : Prop :=
@@ -148,13 +151,15 @@ theorem one_region {regions : List (BitVec 64 × Nat)} (hl : regions.length = 1)
   omega
 
 /-- **A round** (item 3): `linear`'s contract gives the round's. -/
-public theorem roundSpec (hp : Placed runCode k) (hlin : LinearSpec) : RoundSpec k := by
-  intro m hpre
+public theorem roundSpec (hp : Placed runCode k) (hlin : LinearSpecIn) : RoundSpec rt k := by
+  intro Rd Wr m hin hpre
   simp only [RoundPre, stateBytes] at hpre
   generalize hst : BitVec.ofNat 64 (frameWord m 0) = st at hpre
   generalize hu : BitVec.ofNat 64 (frameWord m 8) = u at hpre
   obtain ⟨hF, hB, hr1, hr24, h40, h64, h12, h14, hstM, hstNw, huM, huNw, hap, hFB, hlt, hrct, hdf⟩ :=
     hpre
+  have hist := hin.state; have hiu := hin.u
+  rw [hst] at hist; rw [hu] at hiu
   -- The frame `f`, the stack below it.
   have hrs : roundStack = 40992 := rfl
   have hls : linearStack = 40984 := rfl
@@ -198,6 +203,13 @@ public theorem roundSpec (hp : Placed runCode k) (hlin : LinearSpec) : RoundSpec
   have huB : Apart u 102400 (rspOf m - BitVec.ofNat 64 roundStack) roundStack :=
     apart_symm (apart_of_not_inRange (by decide) (by decide) hBnw huNw fun i hi h ↦
       (hFB _ (hbelowFB _ (inRange_off hBnw hi))).2 h)
+  -- The slot of the return address and the frame, as the walks' region.
+  have hiF : ∀ i < 1320, Rd (rspOf m - BitVec.ofNat 64 8 + BitVec.ofNat 64 i) ∧ Wr
+      (rspOf m - BitVec.ofNat 64 8 + BitVec.ofNat 64 i) :=
+    fun i hi ↦ hin.frame _ (by
+      unfold FrameAndBelow
+      rw [inRange_iff (by omega), hBt, toNat_add_ofNat _ _ (by omega), hf8]
+      omega)
   /- 1. To the call of `linear`. -/
   let aEnv : Env := aT.env m [(rspOf m - BitVec.ofNat 64 8, 1320)]
     (fun j ↦ if j = 22 then st else u) (Host.addrOf (k + callRet)).toBitVec
@@ -231,7 +243,8 @@ public theorem roundSpec (hp : Placed runCode k) (hlin : LinearSpec) : RoundSpec
       · exact (hfw 0 (by decide)).trans (by rw [hst]; rfl)
       · exact (hfw 8 (by decide)).trans (by rw [hu]; rfl)
   obtain ⟨hAsp, hAdi, hAsi, hA13, hAkeep, hAw⟩ := wA_facts
-  refine walk_then hp wA hwfA ⟨rfl, trivial⟩ rfl hmA ⟨fun s ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine walk_thenRun hp wA hwfA (.of ⟨ProverAsm.Runtime.rwIn hiF, trivial⟩) ⟨rfl, trivial⟩ rfl hmA ⟨fun s ⟨hm, _,
+      hpc⟩ ↦ ?_, trivial⟩
   have hsA : SameOutside m.dmem s.data.dmem (InRange (rspOf m - BitVec.ofNat 64 8) 8) :=
     (hm.sameOutside_within hwfA hAw).mono fun a ⟨q, hq, b, sz, hb, h1, h2⟩ ↦ by
       simp only [List.mem_singleton] at hq
@@ -291,7 +304,25 @@ public theorem roundSpec (hp : Placed runCode k) (hlin : LinearSpec) : RoundSpec
     rw [ProverAsm.Runtime.wordOf_congr fun i hi ↦ (hsA _ fun h ↦ ?_).symm]
     rw [addr_add] at h
     exact (hFB _ (hbelowFB _ (hb8 _ h))).1 (inRange_off hstNw (by omega))
-  refine (Spec.apply hlin (s := s) hpc.1 hpreL).bind fun s2 ⟨hpc2, hsp2, hpost⟩ ↦ ?_
+  have hWr : ∀ p, Linear.LinWr s.data p → Rd p ∧ Wr p := fun p hp' ↦ by
+    rcases hp' with h | h
+    · rw [hsiA] at h
+      exact hiu p h
+    · change InRange (stackOf s.data linearStack) roundStack p at h
+      rw [hstk] at h
+      exact hin.frame p (hbelowFB p h)
+  have linRun : Eventually (RunStepIn Host.exe rt Rd Wr)
+      (fun st ↦ st.pc = retOf s.data ∧ rspOf st.data = rspOf s.data + 8#64 ∧ LinearPost s.data st.data) s := by
+    obtain ⟨ds, ps⟩ := s
+    obtain rfl : ps = _ := hpc.1
+    refine toRun ((hlin ds hpreL).of_imp fun _ _ hab ↦ Kraken.Effects.AllAcc.mono (fun p hp' ↦ ?_) (fun p hp' ↦
+        (hWr p hp').2) hab)
+    rcases hp' with h | ⟨t, ht, h⟩ | h
+    · rw [hdiA] at h
+      exact (hist p h).1
+    · exact hin.tables t ht p h
+    · exact (hWr p h).1
+  refine (linRun).bindR fun s2 ⟨hpc2, hsp2, hpost⟩ ↦ ?_
   simp only [LinearPost, FrameDf, Frame, hdiA, hsiA, show positionsBytes = 102400 from rfl] at hpost
   obtain ⟨hby2, ⟨hs2', hsv2⟩, hdf2⟩ := hpost
   have hU2 : ∀ j < 12800, WordBytes s2.data.dmem (u + BitVec.ofNat 64 (8 * j)) (U j).toBitVec :=
@@ -343,7 +374,8 @@ public theorem roundSpec (hp : Placed runCode k) (hlin : LinearSpec) : RoundSpec
   obtain ⟨d2, pc2⟩ := s2
   simp only at hpc2'
   subst hpc2'
-  refine walk_then hp wB hwfB ⟨trivial, trivial⟩ rfl hmB ⟨fun s3 ⟨hm3, _, hpc3⟩ ↦ ?_, trivial⟩
+  refine walk_thenRun hp wB hwfB (.of ⟨ProverAsm.Runtime.roIn (show 0 ∈ [0] by decide) fun i hi ↦ (hiF i hi).1,
+      trivial⟩) ⟨trivial, trivial⟩ rfl hmB ⟨fun s3 ⟨hm3, _, hpc3⟩ ↦ ?_, trivial⟩
   have hsame3 : ∀ p, s3.data.dmem.get? p = d2.dmem.get? p := fun p ↦
     hm3.sameOutside_within hwfB (lim := []) (by simp [writesWithin, hBmem]) p (by simp)
   have hkeepB : ∀ r ∈ [Reg64.rbp, .r12, .r13, .r14], reg s3.data r = reg d2 r := fun r hr ↦
@@ -373,11 +405,11 @@ public theorem roundSpec (hp : Placed runCode k) (hlin : LinearSpec) : RoundSpec
   obtain ⟨d3, pc3⟩ := s3
   simp only [Stop.Ok] at hpc3
   subst hpc3
-  refine (head_step hp hhead).bind fun s4 ⟨hpc4, hin4, hf4⟩ ↦ ?_
+  refine (toRun (head_step hp hhead fun p hp' ↦ (hiu p hp').1)).bindR fun s4 ⟨hpc4, hin4, hf4⟩ ↦ ?_
   obtain ⟨d4, pc4⟩ := s4
   simp only at hpc4
   subst hpc4
-  refine (chi_loop hp 1599 (by omega) hin4).bind fun s5 ⟨hpc5, hchi5, hf5⟩ ↦ ?_
+  refine (toRun (chi_loop hp 1599 (by omega) hin4 hist fun p hp' ↦ (hiu p hp').1)).bindR fun s5 ⟨hpc5, hchi5, hf5⟩ ↦ ?_
   have hf35 := hf4.trans hf5
   obtain ⟨d5, pc5⟩ := s5
   simp only at hpc5
@@ -386,7 +418,7 @@ public theorem roundSpec (hp : Placed runCode k) (hlin : LinearSpec) : RoundSpec
   have h13r : reg d5 .r13 = BitVec.ofNat 64 (reg m .rbx).toNat := by
     rw [hf35.2.1 .r13 (by simp [chiRegs]), hkeepB .r13 (by simp), h13m, BitVec.ofNat_toNat,
       BitVec.setWidth_eq]
-  refine (iota_entry hp hr24 h13r).bind fun s6 ⟨hpc6, hax6, hcx6, hmem6, hkeep6, hdf6⟩ ↦ ?_
+  refine (toRun (iota_entry hp hr24 h13r)).bindR fun s6 ⟨hpc6, hax6, hcx6, hmem6, hkeep6, hdf6⟩ ↦ ?_
   obtain ⟨d6, pc6⟩ := s6
   simp only at hpc6
   subst hpc6
@@ -440,7 +472,9 @@ public theorem roundSpec (hp : Placed runCode k) (hlin : LinearSpec) : RoundSpec
         exact chi_eq_chiWord _ _ hj
       rw [e]
       exact (hchi5.done j hj).congr fun t _ ↦ by rw [hmem6]
-  refine (iota_loop hp 64 (a := 0) (by omega) hio).mono fun s7 ⟨hpc7, hio7, hf7⟩ ↦ .inl ⟨hpc7, ?_⟩
+  refine (toRun (iota_loop hp 64 (a := 0) (by omega) hio ⟨hist, fun i hi ↦ hin.rc _ (by
+      rw [hrcAddr]; exact ProverAsm.Runtime.inRange_ofNat (by rw [hrcl]; omega) (by rw [hrcl]; decide)), fun i hi ↦
+          (hin.frame _ (hfrFB i (by omega))).1⟩)).monoR fun s7 ⟨hpc7, hio7, hf7⟩ ↦ ⟨hpc7, ?_⟩
   have hkeepI : ∀ r, r ∉ chiRegs → r ∉ iotaRegs → reg s7.data r = reg d3 r := fun r h1 h2 ↦
     ((hf7.2.1 r h2).trans (hkeep6 r h2)).trans (hf35.2.1 r h1)
   simp only [RoundPost, hst, hu]

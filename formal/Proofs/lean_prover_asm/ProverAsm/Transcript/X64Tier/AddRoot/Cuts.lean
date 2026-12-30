@@ -171,9 +171,11 @@ def store2S (c : Nat) : SState := stuck2.setReg .rdi (some (.lit (4 * c)))
 /-! ## The call -/
 
 /-- A call of `add_root`: the runtime and the stack its callees take, the runtime's state, the
-sponge, the proof's bytes, the openings and their heap, the root, the entry state. -/
+sponge, the proof's bytes, the openings and their heap, the root, the entry state; `Cap`, what is known of the capacity
+of the proof's `Vec` at the return. -/
 structure Call extends PsCall where
   root : Digest256
+  Cap : Nat → Prop
 
 instance : CoeOut Call PsCall := ⟨Call.toPsCall⟩
 
@@ -247,12 +249,13 @@ def Pr (c : Call) (_ : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 /-- **The run with room for the root**: the runtime at `σ'`, the proof's `Vec` (capacity and
 pointer `pv`) holding the proof with 32 bytes free, the state with the root observed, the root, the
-rest of the `ProverState` as at the entry; the runtime's GOT slots in place, the proof's header
-none of the runtime's, the proof's block apart from the stack. -/
+rest of the `ProverState` as at the entry; the runtime's GOT slots in place and its threads
+the entry's, the proof's header none of the runtime's, the proof's block apart from the stack. -/
 structure Mid [Kraken.Labels] (c : Call) (σ' : RtState) (pv : VecHdr) (d : MachineData) : Prop where
   inv : c.rt.Inv σ' d.dmem
   liveApart : LiveApart σ' d.dmem
   got : GotSlots σ' d.dmem
+  threads : SameThreads c.σ σ'
   vecNO : NotOwned σ' [(c.ps + BitVec.ofNat 64 proofOff, 16)]
   own : ∀ p, σ'.own p → c.σ.own p ∨ (c.m0.dmem.get? p).isNone ∨
     InRange (c.ps + BitVec.ofNat 64 proofOff) 16 p ∨ InRegions c.old p
@@ -262,6 +265,7 @@ structure Mid [Kraken.Labels] (c : Call) (σ' : RtState) (pv : VecHdr) (d : Mach
   root : BytesAt d.dmem c.ra c.bs
   vec : BytesVecAt σ' d.dmem (c.ps + BitVec.ofNat 64 proofOff) pv c.proof
   room : c.proof.length + digestSize ≤ pv.cap.toNat
+  cap : c.Cap pv.cap.toNat
   openings : VecHdrAt d.dmem (c.ps + BitVec.ofNat 64 openingsOff) c.h.openings c.openings.length
   oblocks : BlocksLive σ' d.dmem (c.h.openings.block vecSize)
   slotsLen : c.h.slots.length = c.openings.length

@@ -52,16 +52,20 @@ sym_part jFail := exec TablePadding5.b3 jTst.out
 public section
 
 theorem a_ok : aHead.exit = .call "calloc" ∧ HeadOk 15 aHead.out ∧ aTst.exit = .cond tstC TablePadding3.label_2 ∧
-    aFill.exit = .ret (.load 0 16 8) ∧ FillOk 15 aFill.out ∧ aFail.exit = .call handleError := by decide +kernel
+    aFill.exit = .ret (.load 0 16 8) ∧ FillOk 15 aFill.out ∧ aFail.exit = .call handleError ∧
+    aFail.out.reg .rdi = some (.lit 8) := by decide +kernel
 
 theorem s_ok : sHead.exit = .call "calloc" ∧ HeadOk 8 sHead.out ∧ sTst.exit = .cond tstC TablePadding4.label_2 ∧
-    sFill.exit = .ret (.load 0 16 8) ∧ FillOk 8 sFill.out ∧ sFail.exit = .call handleError := by decide +kernel
+    sFill.exit = .ret (.load 0 16 8) ∧ FillOk 8 sFill.out ∧ sFail.exit = .call handleError ∧
+    sFail.out.reg .rdi = some (.lit 8) := by decide +kernel
 
 theorem d_ok : dHead.exit = .call "calloc" ∧ HeadOk 15 dHead.out ∧ dTst.exit = .cond tstC TablePadding2.label_2 ∧
-    dFill.exit = .ret (.load 0 16 8) ∧ FillOk 15 dFill.out ∧ dFail.exit = .call handleError := by decide +kernel
+    dFill.exit = .ret (.load 0 16 8) ∧ FillOk 15 dFill.out ∧ dFail.exit = .call handleError ∧
+    dFail.out.reg .rdi = some (.lit 8) := by decide +kernel
 
 theorem j_ok : jHead.exit = .call "calloc" ∧ HeadOk 14 jHead.out ∧ jTst.exit = .cond tstC TablePadding5.label_2 ∧
-    jFill.exit = .ret (.load 0 16 8) ∧ FillOk 14 jFill.out ∧ jFail.exit = .call handleError := by decide +kernel
+    jFill.exit = .ret (.load 0 16 8) ∧ FillOk 14 jFill.out ∧ jFail.exit = .call handleError ∧
+    jFail.out.reg .rdi = some (.lit 8) := by decide +kernel
 
 variable [Host]
 
@@ -73,7 +77,8 @@ theorem a_code {k : Nat} (hp : Placed TablePadding3.code k) :
     (by rw [TablePadding3.b0_next, TablePadding3.b1_next]; exact TablePadding3.b2_in_code) TablePadding3.b3_in_code
     ((by decide +kernel : TablePadding3.label_2Offset = TablePadding3.b3Offset) ▸ TablePadding3.label_2_at)
     (by decide) (by decide) ⟨_, a_ok.1 ▸ aHead.run, a_ok.2.1⟩
-    ⟨_, a_ok.2.2.1 ▸ aTst.run, ⟨_, a_ok.2.2.2.1 ▸ aFill.run, a_ok.2.2.2.2.1⟩, _, a_ok.2.2.2.2.2 ▸ aFail.run⟩
+    ⟨_, a_ok.2.2.1 ▸ aTst.run, ⟨_, a_ok.2.2.2.1 ▸ aFill.run, a_ok.2.2.2.2.1⟩, _, a_ok.2.2.2.2.2.1 ▸ aFail.run,
+        a_ok.2.2.2.2.2.2⟩
 
 theorem s_code {k : Nat} (hp : Placed TablePadding4.code k) :
     PadCode (k + TablePadding4.b0Offset) (k + TablePadding4.b3Offset) 8 TablePadding4.label_2 TablePadding4.b0
@@ -82,7 +87,8 @@ theorem s_code {k : Nat} (hp : Placed TablePadding4.code k) :
     (by rw [TablePadding4.b0_next, TablePadding4.b1_next]; exact TablePadding4.b2_in_code) TablePadding4.b3_in_code
     ((by decide +kernel : TablePadding4.label_2Offset = TablePadding4.b3Offset) ▸ TablePadding4.label_2_at)
     (by decide) (by decide) ⟨_, s_ok.1 ▸ sHead.run, s_ok.2.1⟩
-    ⟨_, s_ok.2.2.1 ▸ sTst.run, ⟨_, s_ok.2.2.2.1 ▸ sFill.run, s_ok.2.2.2.2.1⟩, _, s_ok.2.2.2.2.2 ▸ sFail.run⟩
+    ⟨_, s_ok.2.2.1 ▸ sTst.run, ⟨_, s_ok.2.2.2.1 ▸ sFill.run, s_ok.2.2.2.2.1⟩, _, s_ok.2.2.2.2.2.1 ▸ sFail.run,
+        s_ok.2.2.2.2.2.2⟩
 
 theorem d_code {k : Nat} (hp : Placed TablePadding2.code k) :
     PadCode (k + TablePadding2.b0Offset) (k + TablePadding2.b3Offset) 15 TablePadding2.label_2 TablePadding2.b0
@@ -91,7 +97,8 @@ theorem d_code {k : Nat} (hp : Placed TablePadding2.code k) :
     (by rw [TablePadding2.b0_next, TablePadding2.b1_next]; exact TablePadding2.b2_in_code) TablePadding2.b3_in_code
     ((by decide +kernel : TablePadding2.label_2Offset = TablePadding2.b3Offset) ▸ TablePadding2.label_2_at)
     (by decide) (by decide) ⟨_, d_ok.1 ▸ dHead.run, d_ok.2.1⟩
-    ⟨_, d_ok.2.2.1 ▸ dTst.run, ⟨_, d_ok.2.2.2.1 ▸ dFill.run, d_ok.2.2.2.2.1⟩, _, d_ok.2.2.2.2.2 ▸ dFail.run⟩
+    ⟨_, d_ok.2.2.1 ▸ dTst.run, ⟨_, d_ok.2.2.2.1 ▸ dFill.run, d_ok.2.2.2.2.1⟩, _, d_ok.2.2.2.2.2.1 ▸ dFail.run,
+        d_ok.2.2.2.2.2.2⟩
 
 theorem j_code {k : Nat} (hp : Placed TablePadding5.code k) :
     PadCode (k + TablePadding5.b0Offset) (k + TablePadding5.b3Offset) 14 TablePadding5.label_2 TablePadding5.b0
@@ -100,14 +107,15 @@ theorem j_code {k : Nat} (hp : Placed TablePadding5.code k) :
     (by rw [TablePadding5.b0_next, TablePadding5.b1_next]; exact TablePadding5.b2_in_code) TablePadding5.b3_in_code
     ((by decide +kernel : TablePadding5.label_2Offset = TablePadding5.b3Offset) ▸ TablePadding5.label_2_at)
     (by decide) (by decide) ⟨_, j_ok.1 ▸ jHead.run, j_ok.2.1⟩
-    ⟨_, j_ok.2.2.1 ▸ jTst.run, ⟨_, j_ok.2.2.2.1 ▸ jFill.run, j_ok.2.2.2.2.1⟩, _, j_ok.2.2.2.2.2 ▸ jFail.run⟩
+    ⟨_, j_ok.2.2.1 ▸ jTst.run, ⟨_, j_ok.2.2.2.1 ▸ jFill.run, j_ok.2.2.2.2.1⟩, _, j_ok.2.2.2.2.2.1 ▸ jFail.run,
+        j_ok.2.2.2.2.2.2⟩
 
 /-- One function's contract, from its placed padding by `calloc` with its entry at `b0`. -/
 theorem entry_spec {code : List Directive} {k e o k3 n : Nat} {l lbl : Label} {b0 b1 b2 b3 : List Directive}
     (hp : Placed code k) (he : code[e]? = some (.label l)) (heo : e = o) (hc : PadCode (k + o) k3 n lbl b0 b1 b2 b3)
     {rt : Runtime} {S Sc : Nat} (hcal : CallocSpec rt Sc) (hS : Sc + 16 ≤ S) (hn : 0 < n) {kind : TableKind}
     (hpad : kind.padding = Array.replicate n 0) (σ : RtState) :
-    SpecOrStop (Kraken.label! l) (PaddingPre rt S σ kind) (PaddingPost rt S σ kind) := by
+    SpecOrFail (Kraken.label! l) (PaddingPre rt S σ kind) (PaddingKeptPost rt S σ kind) := by
   rw [hp.label he, heo]
   exact padding_spec hc hcal hS hn hpad σ
 
@@ -117,7 +125,7 @@ theorem callocPadding_spec {k1 k2 k3 k4 : Nat} (h1 : Placed TablePadding3.code k
     (h3 : Placed TablePadding2.code k3) (h4 : Placed TablePadding5.code k4) {rt : Runtime} {S Sc : Nat}
     (hcal : CallocSpec rt Sc) (hS : Sc + 16 ≤ S) :
     ∀ v kind, (v, kind) ∈ tableKinds → kind ≠ .keccak → ∀ σ,
-      SpecOrStop (Kraken.label! v.padding) (PaddingPre rt S σ kind) (PaddingPost rt S σ kind) := by
+      SpecOrFail (Kraken.label! v.padding) (PaddingPre rt S σ kind) (PaddingKeptPost rt S σ kind) := by
   intro v kind hv hk σ
   simp only [tableKinds, tableVtables, ProverAsm.Model.Witness.Tables.tables, List.zip_cons_cons, List.zip_nil_left,
     List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hv

@@ -214,10 +214,10 @@ theorem region_get {A : Cut2} {r j n : Nat} (h : A.rs[r]? = some (j, n)) {k : Na
 
 /-- **The element's region is new**: a cut whose regions past the first six are the element `i`
 (region `6`), in the witness's buffer, still to give back. -/
-theorem fresh2_elem (he : EntryHyp c x R) (hr : RunOk PR c x r) {A B : Cut2}
+theorem fresh2_elem (he : EntryBase c x R) (hr : RunOk PR c x r) {A B : Cut2}
     (hrs : A.rs.take 6 = baseRs) (hlab : A.labels = labsIdx) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out H A P g s)
+    (hA : At2 c.k c.m0 frameSize c.Out H A P g s (rtRel c.σ₀.own))
     (hb6 : ∀ r < 6, (B.regions g')[r]? = (A.envAt c.k g s.data).regions[r]?)
     (hlen : B.rs.length = 7) (hborn : 6 ∈ B.born) {todo : List HeapBlock} {d : MachineData}
     (hrt : Rt c todo r.dh d.dmem) (hwb : r.wblk ∈ todo) {i : Nat} (hi : i < r.wlen)
@@ -235,10 +235,10 @@ theorem fresh2_elem (he : EntryHyp c x R) (hr : RunOk PR c x r) {A B : Cut2}
 
 /-- **The column's region is new**: a cut whose regions past the first six are the element `i`
 (region `6`) and its column `j` (region `7`), still to give back. -/
-theorem fresh2_col (he : EntryHyp c x R) (hr : RunOk PR c x r) {A B : Cut2}
+theorem fresh2_col (he : EntryBase c x R) (hr : RunOk PR c x r) {A B : Cut2}
     (hrs : A.rs.take 6 = baseRs) (hlab : A.labels = labsIdx) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out H A P g s)
+    (hA : At2 c.k c.m0 frameSize c.Out H A P g s (rtRel c.σ₀.own))
     (hb6 : ∀ r < 6, (B.regions g')[r]? = (A.envAt c.k g s.data).regions[r]?)
     (hlen : B.rs.length = 8) (hborn : 6 ∈ B.born ∧ 7 ∈ B.born) {todo : List HeapBlock}
     {d : MachineData} (hrt : Rt c todo r.dh d.dmem) {i j : Nat} (hwb : r.wblk ∈ todo)

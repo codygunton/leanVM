@@ -140,13 +140,54 @@ theorem ctr : ∀ a, c.Ctr a → ¬scratch c.m0 c.S a ∧ ¬InRange c.np (32 * c
     rw [Call.rs_eq]; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr)
   exact not_inRange_of_apart' (hp.pw'.2.1 _ hr) (hp.np_facts.1) (hp.offStack hr').1 hin hc
 
+/-- **The nodes of a group's climb are in the nodes' buffer**: a group of `2 ^ kk` aligned nodes inside a level from
+the cut up, climbed at most to its root. -/
+theorem groupNd_buf {L F n H kk : Nat} (hc : c.cut ≤ L) (hL : L ≤ Nat.log2 c.N) (hn : n = 2 ^ kk) (hH : H ≤ kk)
+    (ha : F % n = 0) (hin : F + n ≤ c.N >>> L) : ∀ q, c.groupNd L F n H q → c.buf q := by
+  obtain ⟨h, hN, -, -, -⟩ := hp.shape
+  rw [hN, Nat.log2_two_pow] at hL
+  rw [shiftRight_two_pow hN hL] at hin
+  rintro q ⟨t, ht, hq⟩
+  obtain ⟨a, rfl⟩ : n ∣ F := Nat.dvd_of_mod_eq_zero ha
+  subst hn
+  have hp2 := Nat.two_pow_pos t
+  have e : 2 ^ kk = 2 ^ (kk - t) * 2 ^ t := by rw [← Nat.pow_add]; congr 1; omega
+  have hkw : kk ≤ h - L := (Nat.pow_le_pow_iff_right (show 1 < 2 by decide)).mp
+    (Nat.le_trans (Nat.le_add_left _ _) hin)
+  have ew : 2 ^ (h - L) = 2 ^ (h - (L + t)) * 2 ^ t := by rw [← Nat.pow_add]; congr 1; omega
+  have e1 : (2 ^ kk * a) >>> t = 2 ^ (kk - t) * a := by
+    rw [Nat.shiftRight_eq_div_pow, e, Nat.mul_right_comm, Nat.mul_div_cancel _ hp2]
+  have e2 : 2 ^ kk >>> t = 2 ^ (kk - t) := by rw [Nat.shiftRight_eq_div_pow, e, Nat.mul_div_cancel _ hp2]
+  rw [e1, e2] at hq
+  have hle : 2 ^ (kk - t) * a + 2 ^ (kk - t) ≤ 2 ^ (h - (L + t)) := by
+    refine Nat.le_of_mul_le_mul_right ?_ hp2
+    rw [← ew, Nat.add_mul, Nat.mul_right_comm, ← e]
+    exact hin
+  exact hp.slots_in hN (by omega) (by omega) (Nat.two_pow_pos _) hle hq
+
+/-- The nodes of the climb at `c10` are in the nodes' buffer. -/
+theorem p10_buf {g : Nat → BitVec 64} {d : MachineData} (h : c.P10 g d) :
+    ∀ q, c.groupNd (g 21).toNat (g 22).toNat (g 20).toNat (climbHeight 4 (g 20).toNat) q → c.buf q := by
+  obtain ⟨t, ⟨-, -, fuel, stc, hG, -⟩, -⟩ := h
+  have hL := (hp.group_bounds hG).1
+  obtain ⟨-, -, -, hcL, ⟨kk, hkk⟩, haln, hin, -⟩ := hG
+  refine hp.groupNd_buf hcL hL hkk ?_ haln hin
+  rcases climbHeight_le (g 20).toNat with h' | h'
+  · have e : Nat.log2 (g 20).toNat = kk := by rw [hkk, Nat.log2_two_pow]
+    omega
+  · have := Nat.two_pow_pos kk
+    omega
+
 end PreC
 
 /-- **A level of the climb**: from the loop head `t` levels up, `hash_many_from_state_uninit` climbs level
-`level + t`, to `c10r`. -/
-theorem c10_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
-    (hp : PreC c) (hHM : HashManyR c tr) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g st) :
+`level + t`, to `c10r`. The nodes' bytes are
+any set `Nd`. -/
+theorem c10_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : LiftN c Nd tr) (hk : Placed code k)
+    (hp : PreC c) (hHM : HashManyN c Nd tr) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g st)
+    (hNd : ∀ q, c.groupNd (g 21).toNat (g 22).toNat (g 20).toNat (climbHeight 4 (g 20).toNat) q → Nd q) :
     Eventually tr (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx c10r c.P10r g' s ∧ Keep g g' ∧
       g' 29 = g 29) st := by
   obtain ⟨t, ⟨hdf, h42, fuel, stc, hG, h23, h24, htH, hM, hF⟩, ⟨h43, h25, h30, h26, h28⟩, h27, h29, h29p⟩ := hA.p
@@ -181,7 +222,7 @@ theorem c10_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlif
   have hst : ∃ nodes units, stc.climb keccakF1600 L F n t = { c.st with nodes, units } := hM.1
   obtain ⟨hnw, -, -, -, -⟩ := hp.np_facts
   have hnb : 32 * c.len < 2 ^ 63 := hp.nodesBound
-  refine At2.walkR hlift hk hA (hp.cut_in2 hA rfl (by decide)) (cuts := cuts) (jt := jumpTable code) w10
+  refine At2.walkR hlift hk hA (hp.cut_in2N (Nd := Nd) hA rfl (by decide)) (cuts := cuts) (jt := jumpTable code) w10
     (by simp [AllOf, Stop.RetOk]; rfl)
     ⟨fun s ⟨hm, _, hpc⟩ => ?_, trivial⟩
   -- The call's state.
@@ -230,7 +271,9 @@ theorem c10_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlif
     rfl
   have hpre := hp.call_pre hN hst hF1 hk1 hdf1 hrsp (j := L + t) (by omega) hj1 hmev hm0 hfm' hrdi hrsi hrdx
     hrcx hr8 hr9
-  have hacc := hp.call_acc hN hrsp (j := L + t) (by omega) hj1 hmev hm0 hfm' hrdi hrsi hrcx hr8 hr9
+  have hacc := hp.call_accN (Nd := Nd) hrsp (j := L + t) (f := F >>> t) (m := n >>> t)
+    (fun q hq => hNd q ⟨t, Nat.le_of_lt ht, hq⟩)
+    (fun q hq => hNd q ⟨t + 1, ht, by rw [Nat.shiftRight_succ, Nat.shiftRight_succ]; exact hq⟩) hrdi hrsi hrcx hr8 hr9
   have hstk : ∀ a, InRange (stackOf s.data (hashManyStack c.S0)) (hashManyStack c.S0) a →
       InRange (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S - fsz) a := fun a h => callee_in hp.stackOk hp.stack hrsp h
   -- The parents' slots, in the buffer.
@@ -262,7 +305,7 @@ theorem c10_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlif
     have hstn : NoWrap (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S + 8) := by
       unfold NoWrap; rw [toNat_sub_ofNat hs1]; omega
     have hnpS := hp.np_facts.2.1
-    have hreg : (c10.envAt k g st.data).regions = [(g 17, fsz + 8), (g 5, 328)] := rfl
+    have hreg : (c10.envAt k g st.data).regions = [(g 17, fsz + 8), (g 5, 288)] := rfl
     rw [hreg] at hr
     have h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := hA.fixed.base_eq
     have hf : fsz = 112 := rfl
@@ -285,8 +328,10 @@ theorem c10_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlif
       rw [hg5] at hrc
       have hpr : (c.p, builderBytes) ∈ c.rs := by rw [Call.rs_eq]; simp
       obtain ⟨hpnw, hpS⟩ := hp.offRs _ hpr
+      have hi : i < builderBytes := Nat.lt_of_lt_of_le hi (by decide)
       rcases hrc with h | h
-      · exact not_inRange_of_apart' (hp.pw'.1 _ List.mem_cons_self) hpnw hnw (inRange_add c.p (n := builderBytes) hi) (hOin _ h)
+      · exact not_inRange_of_apart' (hp.pw'.1 _ List.mem_cons_self) hpnw hnw
+          (inRange_add c.p (n := builderBytes) hi) (hOin _ h)
       · have h' := hstk _ h
         refine not_inRange_of_apart' hpS hpnw hstn (inRange_add c.p (n := builderBytes) hi) ?_
         unfold InRange at h' ⊢
@@ -345,6 +390,14 @@ theorem c10_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlif
       by rw [e21, e22, e20]; exact hMn, by rw [e21, e22, e20]; exact hFn'⟩,
       ⟨by rw [e43]; exact h43, by rw [e25]; exact h25, by rw [e30]; exact h30, by rw [e26, e21],
         by rw [e28, e20]⟩, by rw [e27, e22], by rw [e29, e23]; exact h29, by rw [e29]; exact h29p⟩
+
+/-- `c10_stepN` for the whole nodes' buffer. -/
+theorem c10_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
+    (hp : PreC c) (hHM : HashManyR c tr) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g st) :
+    Eventually tr (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx c10r c.P10r g' s ∧ Keep g g' ∧
+      g' 29 = g 29) st :=
+  c10_stepN (Nd := c.buf) hlift hk hp hHM hA (hp.p10_buf hA.p)
 
 /-- **A level of the climb** (`c10_stepR`). -/
 theorem c10_step (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S0) {g : Nat → BitVec 64}

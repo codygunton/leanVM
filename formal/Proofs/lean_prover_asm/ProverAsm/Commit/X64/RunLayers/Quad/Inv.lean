@@ -36,7 +36,7 @@ theorem src_some (h : QuadPre S a m0) {p : BitVec 64} {len : Nat} (hs : a.src = 
       Mapped m0.dmem (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
       OffStackL m0 S (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
       Apart (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) a.blk (8 * a.be) := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hm⟩ := h
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hm⟩ := h
   rw [hs] at hm
   exact hm
 
@@ -61,9 +61,9 @@ abbrev OutB (S : Nat) (a : QuadArgs) (m0 : MachineData) : BitVec 64 → Prop :=
 /-- The heap from the loop on: the block. -/
 abbrev HB (a : QuadArgs) : (Nat → BitVec 64) → BitVec 64 → Prop := HBlk a.blk (8 * a.be)
 
-/-- The closure's ends: the return with `QuadPost`, or a stop entry. -/
+/-- The closure's end: the return with `QuadPost`. -/
 def Fin (S : Nat) (a : QuadArgs) (m0 : MachineData) (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ QuadPost S a m0 st.data) ∨ AtStop st
+  st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ QuadPost S a m0 st.data
 
 end
 
@@ -78,10 +78,22 @@ def TwG (a : QuadArgs) (g : Nat → BitVec 64) : Prop :=
     g 30 = (twiddleOf a.N (a.layer + 1) (2 * a.gb)).lane.toBitVec ∧
     g 31 = (twiddleOf a.N (a.layer + 1) (2 * a.gb + 1)).lane.toBitVec
 
-/-- Group `i`'s rows: its index (`41`), its rows in the block (`42` to `45`), its first row in the
+/-- **Group `i`'s index (`41`) and `chunks_exact`'s counters** (`40`, and with a source `50` to `53`): the words of the
+groups from `c` on. -/
+def CtrG (a : QuadArgs) (g : Nat → BitVec 64) (i c : Nat) : Prop :=
+  g 41 = BitVec.ofNat 64 i ∧ g 40 = BitVec.ofNat 64 ((a.q - c) * a.n) ∧
+    (a.src ≠ none → ∀ j < 4, g (50 + j) = BitVec.ofNat 64 ((a.q - c) * a.n))
+
+omit [Host] in
+theorem CtrG.of_eq {a : QuadArgs} {g g' : Nat → BitVec 64} {i c : Nat} (h : CtrG a g i c)
+    (he : ∀ j, j = 41 ∨ j = 40 ∨ (50 ≤ j ∧ j < 54) → g' j = g j) : CtrG a g' i c :=
+  ⟨(he 41 (.inl rfl)).trans h.1, (he 40 (.inr (.inl rfl))).trans h.2.1, fun hs j hj =>
+    (he _ (.inr (.inr ⟨by omega, by omega⟩))).trans (h.2.2 hs j hj)⟩
+
+/-- Group `i`'s rows: its index and the counters, its rows in the block (`42` to `45`), its first row in the
 source (`46`), or `0` without one; the source's others in the frame at `584(%rsp)` to `600(%rsp)`. -/
 def GrpG (a : QuadArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) (i : Nat) : Prop :=
-  g 41 = BitVec.ofNat 64 i ∧ g 42 = a.shape.row 0 i ∧ g 43 = a.shape.row 1 i ∧ g 44 = a.shape.row 2 i ∧
+  CtrG a g i i ∧ g 42 = a.shape.row 0 i ∧ g 43 = a.shape.row 1 i ∧ g 44 = a.shape.row 2 i ∧
     g 45 = a.shape.row 3 i ∧
     match a.src with
     | none => g 46 = 0

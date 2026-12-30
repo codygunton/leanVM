@@ -60,7 +60,7 @@ instance : Slots 680 slots := ⟨by decide⟩
 instance [Kraken.Labels] : Layout QuadPre ".LCPI636_0" QuadArgs.env QuadArgs.self QuadArgs.blk
     QuadArgs.N QuadArgs.be QuadArgs.b QuadArgs.cells QuadArgs.cellRegions offs where
   parts h := by
-    obtain ⟨h1, -, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, -, -, -, -, -, -, -, -, h21, h22, -⟩ := h
+    obtain ⟨h1, -, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, -, -, -, -, -, -, -, -, -, h21, h22, -⟩ := h
     exact ⟨h1, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h21, h22⟩
   env_mem a := by simp [QuadArgs.cellRegions]
   tab_al := by decide
@@ -82,6 +82,27 @@ theorem R13_cases [Kraken.Labels] {a : QuadArgs} {m0 : MachineData} {r : Nat} {x
     (h : (R13 a m0)[r]? = some x) :
     x ∈ offs a ∨ x = (rspOf m0 - BitVec.ofNat 64 48, 56) ∨ x = (fBase 680 m0, 680) :=
   R13_ok.cases h
+
+/-- The regions `R10`: the first of `R13`'s. -/
+theorem R10_ok [Kraken.Labels] {a : QuadArgs} {m0 : MachineData} : RegOk 680 m0 (offs a) (R10 a m0) :=
+  fun r x hr => R13_ok r x (by
+    unfold R13
+    rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp hr).1]
+    exact hr)
+
+/-! ## The closure's bytes -/
+
+/-- The bytes that the closure uses, for a step relation `tr`. -/
+abbrev QConf [Host] (tr : MachineState → (MachineState → Prop) → Prop) (Rd Wr : BitVec 64 → Prop) (S : Nat)
+    (a : QuadArgs) (m0 : MachineData) : Prop :=
+  Conf tr Rd Wr S m0 a.blk (8 * a.be) (offs a) (SrcB a.src a.start (8 * a.be))
+
+/-- The regions `R13` are bytes of the closure. -/
+theorem in13 [Host] {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop} {S : Nat}
+    {a : QuadArgs} {m0 : MachineData} (C : QConf tr Rd Wr S a m0) (h : QuadPre S a m0) (hS : 800 ≤ S) {A : Cut2}
+    {g : Nat → BitVec 64} (hR : A.regions g = R13 a m0) (hro : ∀ r < 13, r ≠ 0 → r ≠ 4 → r ∈ A.ro) :
+    A.toCut.In Rd Wr g :=
+  in_reg C h hS R13_ok hR (nr := 13) rfl hro
 
 end
 

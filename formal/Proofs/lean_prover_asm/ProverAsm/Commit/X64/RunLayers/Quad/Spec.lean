@@ -10,7 +10,8 @@ public import ProverAsm.Commit.X64.RunLayers.Quad.TailStores
 # The radix-4 closure's contract
 
 `quad_spec`: the closure `s1` of `run_layers` (`ProverX64V3Clmul.Ntt.RunLayersClosure3.code`) meets `QuadSpec`, given
-`twiddle`'s and `memcpy`'s contracts. From the entry, `entry_step` to `c30_step` and `setup_step`
+`twiddle`'s and `memcpy`'s contracts. `quad_run` is the same for any step relation that has the steps within the
+closure's bytes. From the entry, `entry_step` to `c30_step` and `setup_step`
 reach the loop's head `c193` or the return `c1431`; from `c193` the loop's cuts form a table
 (`Cfg.spec2`) whose steps go down in the measure `μQ` or end the closure.
 
@@ -116,6 +117,7 @@ def μQ (a : QuadArgs) : QN → (Nat → BitVec 64) → Nat
 
 section
 variable [Host] {k S : Nat} {a : QuadArgs} {m0 : MachineData}
+  {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 /-- The table's facts; the tail's `memcpy` cuts only up to half-row `7`. -/
 def factQ (S : Nat) (a : QuadArgs) (m0 : MachineData) : QN → (Nat → BitVec 64) → MachineData → Prop
@@ -140,15 +142,16 @@ def Next (k S : Nat) (a : QuadArgs) (m0 : MachineData) (M : Nat) (st : MachineSt
 /-- On to a cut of smaller measure. -/
 theorem Next.go {M : Nat} {st : MachineState} (X : QN) {g' : Nat → BitVec 64}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (nodeQ X) (factQ S a m0 X) g' st) (hlt : μQ a X g' < M) :
-    Eventually (step1 Host.exe) (Next k S a m0 M) st :=
+    Eventually tr (Next k S a m0 M) st :=
   .done _ (.inr ⟨X, g', hA, hlt⟩)
 
 /-- On to the return, then the closure's end. -/
-theorem Next.ret (hp : Placed ProverX64V3Clmul.Ntt.RunLayersClosure3.code k) {M : Nat} {st : MachineState}
-    (h : ∃ g, At2 k m0 48 (OutB S a m0) (HB a) c1431 (P1431 S a m0) g st) :
-    Eventually (step1 Host.exe) (Next k S a m0 M) st :=
-  let ⟨_, hA⟩ := h
-  (c1431_step hp hA).mono fun _ hf => .inl hf
+theorem Next.ret (C : QConf tr Rd Wr S a m0) (h : QuadPre S a m0) (hS : 800 ≤ S)
+    (hp : Placed ProverX64V3Clmul.Ntt.RunLayersClosure3.code k) {M : Nat} {st : MachineState}
+    (hr : ∃ g, At2 k m0 48 (OutB S a m0) (HB a) c1431 (P1431 S a m0) g st) :
+    Eventually tr (Next k S a m0 M) st :=
+  let ⟨_, hA⟩ := hr
+  (c1431_step C h hS hp hA).monoR fun _ hf => .inl hf
 
 omit [Host] in
 /-- The next `memcpy` cut's number: on, at most `8`. -/
@@ -157,110 +160,119 @@ theorem nxtL_le {kk : Nat} (hk : kk < 8) : nxtL kk ≤ 8 ∧ kk < nxtL kk := by
   split <;> omega
 
 /-- **A step of the table**: from cut `X`, the closure's end or a cut of smaller measure. -/
-theorem table_step (hp : Placed ProverX64V3Clmul.Ntt.RunLayersClosure3.code k) {Sm : Nat} (hmc : MemcpySpecDf Sm)
+theorem table_step (C : QConf tr Rd Wr S a m0)
+    (hp : Placed ProverX64V3Clmul.Ntt.RunLayersClosure3.code k) {Sm : Nat} (hmc : McR tr Rd Wr Sm)
     (hSm : Sm + 800 ≤ S) (h : QuadPre S a m0) (X : QN) (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (nodeQ X) (factQ S a m0 X) g st) :
-    Eventually (step1 Host.exe) (Next k S a m0 (μQ a X g)) st := by
+    Eventually tr (Next k S a m0 (μQ a X g)) st := by
   have hS : 800 ≤ S := by omega
   -- the tail's `memcpy` cuts, from a step with `k' < 8`
   have toL : ∀ {s : Bool} {kk : Nat} {M : Nat} {st' : MachineState} {g' : Nat → BitVec 64},
       kk < 8 → At2 k m0 48 (OutB S a m0) (HB a) (cL s kk) (PL S a m0 s kk) g' st' → μT (7 + kk) a g' < M →
-      Eventually (step1 Host.exe) (Next k S a m0 M) st' := fun hk hA' hlt =>
+      Eventually tr (Next k S a m0 M) st' := fun hk hA' hlt =>
     Next.go (tL _ _) (At2.withP hA' ⟨hk, hA'.p⟩) hlt
   have toS : ∀ {s : Bool} {kk : Nat} {M : Nat} {st' : MachineState} {g' : Nat → BitVec 64},
       kk < 8 → At2 k m0 48 (OutB S a m0) (HB a) (cS s kk) (POut S a m0 s kk) g' st' → μT (20 + kk) a g' < M →
-      Eventually (step1 Host.exe) (Next k S a m0 M) st' := fun hk hA' hlt =>
+      Eventually tr (Next k S a m0 M) st' := fun hk hA' hlt =>
     Next.go (tS _ _) (At2.withP hA' ⟨hk, hA'.p⟩) hlt
   -- the stores' ends
   have afterS : ∀ {s : Bool} {k' p : Nat} {g : Nat → BitVec 64} {st' : MachineState}, k' ≤ 8 → p < 20 + k' →
-      AfterS k S a m0 s k' g st' → Eventually (step1 Host.exe) (Next k S a m0 (μT p a g)) st' :=
+      AfterS k S a m0 s k' g st' → Eventually tr (Next k S a m0 (μT p a g)) st' :=
     fun hk8 hp' h' => match h' with
     | .inl ⟨hk, g', hA', e41⟩ => toS hk hA' (μT_same e41 hp' (by omega))
     | .inr (.inl ⟨g', hA', hlt⟩) => Next.go g193 hA' (hlt _)
-    | .inr (.inr hr) => Next.ret hp hr
+    | .inr (.inr hr) => Next.ret C h hS hp hr
   match X, hA with
   | g193, hA =>
-    exact (c193_step hp h hS hA).mono fun _ h' => match h' with
-      | .inl hf => .inl hf
-      | .inr (.inl ⟨s, g', hA', hlt⟩) => .inr ⟨l306 s, g', hA', hlt⟩
-      | .inr (.inr ⟨s, g', hA', hlt⟩) => .inr ⟨t229 s, g', hA', hlt⟩
+    exact (c193_step C hp h hS hA).monoR fun _ h' => match h' with
+      | .inl ⟨s, g', hA', hlt⟩ => .inr ⟨l306 s, g', hA', hlt⟩
+      | .inr ⟨s, g', hA', hlt⟩ => .inr ⟨t229 s, g', hA', hlt⟩
   | l306 s, hA =>
-    exact (c306_step hp h hS hA).mono fun _ h' => match h' with
-      | .inl hf => .inl hf
-      | .inr (.inl ⟨g', hA', hlt⟩) => .inr ⟨l330 false, g', hA', hlt⟩
-      | .inr (.inr ⟨g', hA', hlt⟩) => .inr ⟨l330 true, g', hA', hlt⟩
+    exact (c306_step C hp h hS hA).monoR fun _ h' => match h' with
+      | .inl ⟨g', hA', hlt⟩ => .inr ⟨l330 false, g', hA', hlt⟩
+      | .inr ⟨g', hA', hlt⟩ => .inr ⟨l330 true, g', hA', hlt⟩
   | l330 true, hA =>
-    exact (c320_step hp h hS hA).mono fun _ h' => match h' with
+    exact (c320_step C hp h hS hA).monoR fun _ h' => match h' with
       | .inl ⟨g', hA', hlt⟩ => .inr ⟨l405 true, g', hA', hlt⟩
       | .inr ⟨g', hA', hlt⟩ => .inr ⟨l432 true, g', hA', hlt⟩
   | l330 false, hA =>
-    exact (c330_step hp h hS hA).mono fun _ h' => match h' with
+    exact (c330_step C hp h hS hA).monoR fun _ h' => match h' with
       | .inl ⟨g', hA', hlt⟩ => .inr ⟨l405 false, g', hA', hlt⟩
       | .inr ⟨g', hA', hlt⟩ => .inr ⟨l432 false, g', hA', hlt⟩
   | l405 s, hA =>
-    exact (c405_step hp h hS hA).bind fun _ ⟨g', hA', hlt⟩ => Next.go (l432 s) hA' hlt
+    exact (c405_step C hp h hS hA).bindR fun _ ⟨g', hA', hlt⟩ => Next.go (l432 s) hA' hlt
   | l432 s, hA =>
-    exact (c432_step hp h hS hA).mono fun _ h' => match h' with
+    exact (c432_step C hp h hS hA).monoR fun _ h' => match h' with
       | .inl ⟨g', hA', hlt⟩ => .inr ⟨l306 s, g', hA', hlt⟩
       | .inr ⟨g', hA', hlt⟩ => .inr ⟨t229 s, g', hA', hlt⟩
   | t229 s, hA =>
-    exact (c229_step hp hmc hSm h hS hA).bind fun _ h' => match h' with
-      | .inl hr => Next.ret hp hr
+    exact (c229_step C hp hmc hSm h hS hA).bindR fun _ h' => match h' with
+      | .inl hr => Next.ret C h hS hp hr
       | .inr (.inl ⟨g', hA', hlt⟩) => Next.go g193 hA' hlt
       | .inr (.inr (.inl ⟨g', hA', hlt⟩)) => Next.go (t269 s) hA' hlt
       | .inr (.inr (.inr ⟨g', hA', hlt⟩)) => toL (by decide) hA' hlt
   | t269 s, hA =>
-    exact (c269_walk hp hmc hSm h hS hA).bind fun _ h' => match h' with
+    exact (c269_walk C hp hmc hSm h hS hA).bindR fun _ h' => match h' with
       | .inl ⟨hk, g', hA', e41⟩ => toL hk hA' (μT_same e41 (by decide) (by decide))
       | .inr ⟨g', hA', e41⟩ => Next.go (t1043 s) hA' (μT_same e41 (by decide) (by decide))
   | tL s kk, hA =>
     obtain ⟨hk8, hn⟩ := nxtL_le hA.p.1
-    exact (cL_walk hp hmc hSm h hS hA.p.1 (At2.withP hA hA.p.2)).bind fun _ h' => match h' with
+    exact (cL_walk C hp hmc hSm h hS hA.p.1 (At2.withP hA hA.p.2)).bindR fun _ h' => match h' with
       | .inl ⟨hk, g', hA', e41⟩ => toL hk hA' (μT_same e41 (by omega) (by omega))
       | .inr ⟨g', hA', e41⟩ => Next.go (t1043 s) hA' (μT_same e41 (by have := hA.p.1; omega) (by decide))
   | t1043 s, hA =>
-    exact (c1043_step hp h hS hA).bind fun _ ⟨g', hA', e41⟩ =>
+    exact (c1043_step C hp h hS hA).bindR fun _ ⟨g', hA', e41⟩ =>
       Next.go (t1098 s) hA' (μT_same e41 (by decide) (by decide))
   | t1098 s, hA =>
-    exact (c1098_step hp h hS hA).bind fun _ ⟨g', hA', e41⟩ =>
+    exact (c1098_step C hp h hS hA).bindR fun _ ⟨g', hA', e41⟩ =>
       Next.go (t1145 s) hA' (μT_same e41 (by decide) (by decide))
   | t1145 s, hA =>
-    exact (c1145_step hp h hS hA).bind fun _ ⟨b, g', hA', e41⟩ =>
+    exact (c1145_step C hp h hS hA).bindR fun _ ⟨b, g', hA', e41⟩ =>
       Next.go (t1181 s b) hA' (μT_same e41 (by decide) (by decide))
   | t1181 s big, hA =>
-    exact (c1181_walk hp hmc hSm h hS hA).bind fun _ h' =>
+    exact (c1181_walk C hp hmc hSm h hS hA).bindR fun _ h' =>
       afterS (by cases big <;> decide) (by cases big <;> decide) h'
   | tS s kk, hA =>
     obtain ⟨hk8, hn⟩ := nxtL_le hA.p.1
-    exact (cS_walk hp hmc hSm h hS hA.p.1 (At2.withP hA hA.p.2)).bind fun _ h' => afterS hk8 (by omega) h'
+    exact (cS_walk C hp hmc hSm h hS hA.p.1 (At2.withP hA hA.p.2)).bindR fun _ h' => afterS hk8 (by omega) h'
 
 end
 
-/-- **The radix-4 closure's contract**, at the code's first label, given `twiddle`'s and `memcpy`'s
-contracts and 800 bytes of stack more than `memcpy` needs. -/
-theorem quad_spec [Host] {k S Sm : Nat} (hp : Placed ProverX64V3Clmul.Ntt.RunLayersClosure3.code k)
-    {quad : Label}
-    (hl : ProverX64V3Clmul.Ntt.RunLayersClosure3.code[0]? = some (.label quad)) (htw : TwiddleSpecT) (hmc : MemcpySpecDf Sm)
-    (hSm : Sm + 800 ≤ S) : QuadSpec quad S := by
-  intro a m0 h
+/-- **The radix-4 closure from its first label**, under any step relation `tr` that has the steps within the bytes that
+the closure uses (`Conf`), given `twiddle`'s and `memcpy`'s contracts for `tr` and 800 bytes of stack more than `memcpy`
+needs: it returns with `QuadPost`. -/
+theorem quad_run [Host] {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop} {k S Sm : Nat}
+    (hp : Placed ProverX64V3Clmul.Ntt.RunLayersClosure3.code k) {quad : Label}
+    (hl : ProverX64V3Clmul.Ntt.RunLayersClosure3.code[0]? = some (.label quad)) {a : QuadArgs} {m0 : MachineData}
+    (C : QConf tr Rd Wr S a m0) (htw : TwR tr S m0 a.blk (8 * a.be) a.self a.N) (hmc : McR tr Rd Wr Sm)
+    (hSm : Sm + 800 ≤ S) (h : QuadPre S a m0) :
+    Eventually tr (Fin S a m0) ⟨m0, Kraken.Labels.label! quad⟩ := by
   have hS : 800 ≤ S := by omega
   rw [hp.label hl, Nat.add_zero]
-  refine (entry_step hp h hS).bind fun _ ⟨_, h10⟩ => (c10_step hp h hS h10).bind
-    fun _ ⟨_, h11⟩ => (c11_step hp htw h hS h11).bind fun _ ⟨_, h24⟩ => (c24_step hp htw h hS h24).bind
-    fun _ ⟨_, h30⟩ => (c30_step hp htw h hS h30).bind fun _ ⟨_, h36⟩ =>
-    (setup_step hp h hS h36).bind fun _ hsu => ?_
-  rcases hsu with hf | ⟨g, h193⟩ | ⟨g, h1431⟩
-  · exact .done _ hf
-  · refine Cfg.spec2 (fun n => nodeQ (ofNum n)) (fun _ => HB a) (fun n => factQ S a m0 (ofNum n))
+  refine (entry_step C hp h hS).bindR fun _ ⟨_, h10⟩ => (c10_step C hp h hS h10).bindR
+    fun _ ⟨_, h11⟩ => (c11_step C hp htw h hS h11).bindR fun _ ⟨_, h24⟩ => (c24_step C hp htw h hS h24).bindR
+    fun _ ⟨_, h30⟩ => (c30_step C hp htw h hS h30).bindR fun _ ⟨_, h36⟩ =>
+    (setup_step C hp h hS h36).bindR fun _ hsu => ?_
+  rcases hsu with ⟨g, h193⟩ | ⟨g, h1431⟩
+  · refine Cfg.spec2R (fun n => nodeQ (ofNum n)) (fun _ => HB a) (fun n => factQ S a m0 (ofNum n))
       (fun n g _ => μQ a (ofNum n) g) (Q := Fin S a m0) (fun j g st hA => ?_) (j := 0) h193
-    refine (table_step hp hmc hSm h (ofNum j) g st hA).mono fun st' h' => ?_
+    refine (table_step C hp hmc hSm h (ofNum j) g st hA).monoR fun st' h' => ?_
     rcases h' with hf | ⟨X, g', hA', hlt⟩
     · exact .inl hf
     · refine .inr ⟨num X, g', ?_, ?_⟩
       · simpa only [ofNum_num] using hA'
       · simpa only [ofNum_num] using hlt
-  · exact (c1431_step hp h1431).mono fun _ hf => hf
+  · exact (c1431_step C h hS hp h1431).monoR fun _ hf => hf
 
+/-- **The radix-4 closure's contract**, at the code's first label, given `twiddle`'s and `memcpy`'s
+contracts and 800 bytes of stack more than `memcpy` needs. -/
+theorem quad_spec [Host] {k S Sm : Nat} (hp : Placed ProverX64V3Clmul.Ntt.RunLayersClosure3.code k)
+    {quad : Label}
+    (hl : ProverX64V3Clmul.Ntt.RunLayersClosure3.code[0]? = some (.label quad)) (htw : TwiddleSpecT)
+    (hmc : MemcpySpecDf Sm) (hSm : Sm + 800 ≤ S) : QuadSpec quad S :=
+  fun _ _ h => quad_run hp hl .all (twR_all htw) (mcR_all hmc) hSm h
+
+#guard_axioms quad_run
 #guard_axioms quad_spec
 
 end

@@ -25,11 +25,11 @@ abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
 section Geo
 variable [Host] {c : Ctx} {x : Input} {R : BitVec 64 → Prop}
 
-theorem EntryHyp.rsp (he : EntryHyp c x R) :
+theorem EntryBase.rsp (he : EntryBase c x R) :
     frameSize + c.S ≤ (rspOf c.m0).toNat ∧ (rspOf c.m0).toNat + 8 ≤ 2 ^ 64 :=
   ⟨he.stack.1, he.stack.2.1⟩
 
-theorem Ctx.base_toNat (he : EntryHyp c x R) :
+theorem Ctx.base_toNat (he : EntryBase c x R) :
     c.base.toNat = (rspOf c.m0).toNat - frameSize := by
   have := he.rsp
   unfold Ctx.base
@@ -37,7 +37,7 @@ theorem Ctx.base_toNat (he : EntryHyp c x R) :
   omega
 
 /-- A byte of the frame is the entry's stack. -/
-theorem frame_stack (he : EntryHyp c x R) {a : BitVec 64} (h : InRange c.base frameSize a) :
+theorem frame_stack (he : EntryBase c x R) {a : BitVec 64} (h : InRange c.base frameSize a) :
     c.Stack a := by
   have := he.rsp
   have hb := Ctx.base_toNat he
@@ -48,7 +48,7 @@ theorem frame_stack (he : EntryHyp c x R) {a : BitVec 64} (h : InRange c.base fr
   omega
 
 /-- A byte of the callees' stack is the entry's stack. -/
-theorem below_stack (he : EntryHyp c x R) {a : BitVec 64} (h : c.Below a) : c.Stack a := by
+theorem below_stack (he : EntryBase c x R) {a : BitVec 64} (h : c.Below a) : c.Stack a := by
   have := he.rsp
   have hb := Ctx.base_toNat he
   unfold Ctx.Stack
@@ -106,7 +106,7 @@ variable [Host] {Trace Block : Type} {PR : ProgramRepr} {C : Callees (EntryTypes
   {c : Ctx} {x : Input} {R : BitVec 64 → Prop}
 
 /-- A dirty byte of a cut past `start`: the frame or the output's `length` and `fault_pc`. -/
-theorem dirty0_final (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
+theorem dirty0_final (he : EntryBase c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
     (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) {g : Nat → BitVec 64}
     (hfx : Fixed c.m0 frameSize g) {d : MachineData} {ret : BitVec 64} {a : BitVec 64}
     (h : InLim (A.env g d ret) dirty0 a) :
@@ -131,12 +131,17 @@ theorem dirty0_final (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17
     rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)]
     omega
 
+/-- **The entry has returned**: the return of `Final`, with no failed allocation in its place. -/
+def EntryReturn (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (st : MachineState) : Prop :=
+  st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ SavedOff c.σ₀.own c.m0 st.data ∧ st.data.df = false ∧ EntryPost C x c.outp c.buf c.cap st.data ∧
+    SameOutside c.m0.dmem st.data.dmem fun a ↦ OutRegion c.outp c.buf c.cap 1 a ∨ c.Stack a ∨ c.σ₀.own a ∨ Unm c.m0 a
+
 /-- **The return**: a `ret` leaf of a cut `A` past `start` (writing nothing) is the entry's end,
 given the direction flag clear at the cut, and `EntryPost` from the output's words `L` and `F`
 (ghosts `66` and `67`) and the memory the cut's. -/
-theorem exit_with (he : EntryHyp c x R) {A : Cut2}
+theorem exit_with (he : EntryBase c x R) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g st) (hA0 : A.rs[0]? = some (17, frameSize + 8))
+    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g st (rtRel c.σ₀.own)) (hA0 : A.rs[0]? = some (17, frameSize + 8))
     (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) (hdirty : A.dirty = dirty0)
     (hw : ∀ w ∈ outW, w ∈ A.words) {S : SState} {a : Sym}
     (hm : Match (A.envAt c.k g st.data) S st'.data) (hdf : st.data.df = false)
@@ -146,7 +151,7 @@ theorem exit_with (he : EntryHyp c x R) {A : Cut2}
     (hlt : L < 2 ^ 64 ∧ F < 2 ^ 64)
     (hpost : OutputWritten st'.data.dmem c.outp L F →
       (∀ p, st'.data.dmem.get? p = st.data.dmem.get? p) → EntryPost C x c.outp c.buf c.cap st'.data) :
-    Final C c x st' := by
+    EntryReturn C c x st' := by
   obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc hok
   have hwl : writesWithin S [] = true := by
     simp only [exitOk, Bool.and_eq_true] at hok
@@ -172,7 +177,7 @@ theorem exit_with (he : EntryHyp c x R) {A : Cut2}
       rw [this]
       show some (byteOf (g 67) i) = _
       rw [h67]
-  refine .inl ⟨h1, h2, h3, hm.df.trans hdf, hpost hout hsame, h4.mono fun q hq ↦ ?_⟩
+  refine ⟨h1, h2, ⟨h3.regs, h3.kept.off⟩, hm.df.trans hdf, hpost hout hsame, h4.mono fun q hq ↦ ?_⟩
   rcases hq with hq | hq | hq | hq
   · rw [hdirty, List.append_nil] at hq
     rcases dirty0_final he hA0 hA2 hA.fixed hq with h | h
@@ -187,9 +192,9 @@ theorem exit_with (he : EntryHyp c x R) {A : Cut2}
 
 /-- **The return past `start`'s success**: `exit_with` for the run's writes `W`, given the status
 and the buffer's bytes. -/
-theorem exit_final (he : EntryHyp c x R) {r : Run} (hr : RunOk PR c x r) {A : Cut2}
+theorem exit_final (he : EntryBase c x R) {r : Run} (hr : RunOk PR c x r) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g st) (hA0 : A.rs[0]? = some (17, frameSize + 8))
+    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g st (rtRel c.σ₀.own)) (hA0 : A.rs[0]? = some (17, frameSize + 8))
     (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) (hdirty : A.dirty = dirty0)
     (hw : ∀ w ∈ outW, w ∈ A.words) {S : SState} {a : Sym}
     (hm : Match (A.envAt c.k g st.data) S st'.data) (hdf : st.data.df = false)
@@ -200,7 +205,7 @@ theorem exit_final (he : EntryHyp c x R) {r : Run} (hr : RunOk PR c x r) {A : Cu
     (hlt : (r.W C c x).length < 2 ^ 64 ∧ (r.W C c x).faultPc < 2 ^ 64)
     (hst : status st'.data = (r.W C c x).status)
     (hbytes : ∀ bs, (r.W C c x).bytes = some bs → BytesAt st.data.dmem c.buf bs) :
-    Final C c x st' :=
+    EntryReturn C c x st' :=
   exit_with he hA hA0 hA2 hdirty hw hm hdf hpc hok h66 h67 hlt fun hout hsame ↦
     entryPost_of hr hst hout fun bs hbs i hi ↦ by
       rw [hsame]

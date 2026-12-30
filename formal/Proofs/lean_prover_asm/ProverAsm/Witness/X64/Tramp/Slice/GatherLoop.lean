@@ -255,21 +255,45 @@ theorem inv_next [Host] {k : Nat} (h : GatherOk m0 I b D o) {i : Nat} {m : Machi
     refine .inr ⟨hpc, he', hpc, fun z hz ↦ hrows z (by omega), hrsp.trans hi.rsp,
       hrbx.trans hi.rbx, fun r hr ↦ (hkept r hr).trans (hi.kept r hr), hdf.trans hi.df, hmem, hsm⟩
 
+/-- A turn's 16 bytes are the frame's. -/
+theorem turn_frame {Rd Wr : BitVec 64 → Prop} {i : Nat} {m : MachineData} (hi : LoopInv m0 I b D o i m) (hi32 : i < 32)
+    (hf : ∀ i < frameBytes, Rd (rspOf m0 + BitVec.ofNat 64 i) ∧ Wr (rspOf m0 + BitVec.ofNat 64 i)) :
+    ∀ j < 16, Rd (gBase m + BitVec.ofNat 64 j) ∧ Wr (gBase m + BitVec.ofNat 64 j) := fun j hj ↦ by
+  rw [gBase_eq hi, add_ofNat_add]
+  exact hf _ (by simp only [frameBytes]; omega)
+
+/-- A turn's rows are the inputs'. -/
+theorem turn_rows {Rd : BitVec 64 → Prop} (h : GatherOk m0 I b D o) {i : Nat} {m : MachineData}
+    (hi : LoopInv m0 I b D o i m)
+    (hr : ∀ i < 200 * b, Rd (I + BitVec.ofNat 64 i)) :
+    ∀ j < (if D + 2 * i + 1 < b then 208 else if D + 2 * i < b then 8 else 0), Rd (reg m .r10 + BitVec.ofNat 64 j) :=
+  fun j hj ↦ by
+    have := h.o_le
+    rw [hi.r10, add_ofNat_add]
+    refine hr _ ?_
+    split at hj
+    · omega
+    · split at hj <;> omega
+
 /-- The loop from the head after `i` turns, `j` turns before the last. -/
-theorem gather_loop [Host] {k : Nat} (hp : Placed runCode k) (h : GatherOk m0 I b D o) :
+theorem gather_loop [Host] {Rd Wr : BitVec 64 → Prop} {k : Nat} (hp : Placed runCode k) (h : GatherOk m0 I b D o)
+    (hf : ∀ i < frameBytes, Rd (rspOf m0 + BitVec.ofNat 64 i) ∧ Wr (rspOf m0 + BitVec.ofNat 64 i))
+    (hr : ∀ i < 200 * b, Rd (I + BitVec.ofNat 64 i)) :
     ∀ j i m, i + j = 31 → LoopInv m0 I b D o i m →
-      Eventually (step1 Host.exe) (GatherPost k m0 I b D o) ⟨m, Host.addrOf (k + 141)⟩ := by
+      Eventually (step1Acc Rd Wr Host.exe) (GatherPost k m0 I b D o) ⟨m, Host.addrOf (k + 141)⟩ := by
   intro j
   induction j with
   | zero =>
     intro i m hij hi
-    refine (turn_spec hp (inv_turnOk h hi (by omega))).bind fun st hst ↦ ?_
+    refine (turn_spec hp (inv_turnOk h hi (by omega)) (turn_frame hi (by omega) hf)
+        (turn_rows h hi hr)).bindR fun st hst ↦ ?_
     rcases inv_next h hi (by omega) hst with ⟨-, hlt, -⟩ | ⟨-, -, hpost⟩
     · omega
     · exact .done _ hpost
   | succ j ih =>
     intro i m hij hi
-    refine (turn_spec hp (inv_turnOk h hi (by omega))).bind fun st hst ↦ ?_
+    refine (turn_spec hp (inv_turnOk h hi (by omega)) (turn_frame hi (by omega) hf)
+        (turn_rows h hi hr)).bindR fun st hst ↦ ?_
     rcases inv_next h hi (by omega) hst with ⟨hpc, -, hi'⟩ | ⟨-, he, -⟩
     · obtain ⟨d, pc⟩ := st
       simp only at hpc
@@ -279,9 +303,11 @@ theorem gather_loop [Host] {k : Nat} (hp : Placed runCode k) (h : GatherOk m0 I 
 
 /-- **The gather loop**: from its head with `GatherOk`, the machine reaches its end with the rows in
 the frame (`GatherPost`). -/
-theorem gather_spec [Host] {k : Nat} (hp : Placed runCode k) (h : GatherOk m0 I b D o) :
-    Eventually (step1 Host.exe) (GatherPost k m0 I b D o) ⟨m0, Host.addrOf (k + 141)⟩ :=
-  gather_loop hp h 31 0 m0 rfl (gatherOk_inv0 h)
+theorem gather_spec [Host] {Rd Wr : BitVec 64 → Prop} {k : Nat} (hp : Placed runCode k) (h : GatherOk m0 I b D o)
+    (hf : ∀ i < frameBytes, Rd (rspOf m0 + BitVec.ofNat 64 i) ∧ Wr (rspOf m0 + BitVec.ofNat 64 i))
+    (hr : ∀ i < 200 * b, Rd (I + BitVec.ofNat 64 i)) :
+    Eventually (step1Acc Rd Wr Host.exe) (GatherPost k m0 I b D o) ⟨m0, Host.addrOf (k + 141)⟩ :=
+  gather_loop hp h hf hr 31 0 m0 rfl (gatherOk_inv0 h)
 
 end
 

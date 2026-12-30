@@ -57,6 +57,21 @@ theorem grpMask_testBit (j : Nat) :
 
 theorem grpMask_lt : (grpMask.eval env).toNat < 2 ^ 16 := movmsk_cmpeq_lt _ _
 
+/-- A register's atoms read its bytes. -/
+theorem byteV_atoms {r : RegMm} {q : Nat} (hq : q < 16) :
+    byteV env (mkLanes 8 (Sym.vreg r)) q = vbyte (env.zmms r) q := by
+  have h8 : q / 8 < 8 := by omega
+  simp [byteV, vbyte, mkLanes, vlaneAt, h8, Sym.eval]
+
+omit [Kraken.Labels] in
+/-- The bytes of lanes of ones are `255`. -/
+theorem vbyte_ones {z : BitVec 512} (h : ∀ j < 2, lane64 z j = BitVec.allOnes 64) {q : Nat} (hq : q < 16) :
+    vbyte z q = 255 := by
+  rw [vbyte, h (q / 8) (by omega)]
+  have h8 : q % 8 < 8 := Nat.mod_lt _ (by decide)
+  rcases (by omega : q % 8 = 0 ∨ q % 8 = 1 ∨ q % 8 = 2 ∨ q % 8 = 3 ∨ q % 8 = 4 ∨ q % 8 = 5 ∨ q % 8 = 6 ∨ q % 8 = 7) with
+    h | h | h | h | h | h | h | h <;> rw [h] <;> decide
+
 /-! ## Comparisons on 32 bits of masks of 16 -/
 
 omit [Kraken.Labels] in
@@ -72,6 +87,26 @@ theorem eval_zX : zX.eval env = decide ((grpMask.eval env).toNat = 0) := by
   simp only [zX, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, BitVec.and_self]
   rw [show low .W32 (ext .W32 (low .W32 (grpMask.eval env))) = low .W32 (grpMask.eval env) by
     simp [low, ext], show low .W32 (BitVec.ofNat 64 0) = 0 from rfl, low32_eq_zero h]
+
+/-- **A panic's condition names an `EMPTY` byte**: when the mask of the bytes equal to XMM0's is not zero, one of them is. -/
+theorem exists_empty {a : List Sym}
+    (h : (SBool.cmp .eq .W32 (.bin .and .W32 (movmskB 16 (cmpeqBLanes 2 a x0L)) (movmskB 16 (cmpeqBLanes 2 a x0L))) (.lit 0)).not.eval env =
+      true) : ∃ j < 16, byteV env a j = byteV env x0L j := by
+  by_contra hc
+  have h0 : ((movmskB 16 (cmpeqBLanes 2 a x0L)).eval env).toNat = 0 := by
+    apply Nat.eq_of_testBit_eq
+    intro j
+    rw [← BitVec.getLsbD, movmsk_cmpeq_getLsbD, Nat.zero_testBit]
+    by_cases hj : j < 16
+    · simp only [hj, decide_true, Bool.true_and, decide_eq_false_iff_not]
+      exact fun he ↦ hc ⟨j, hj, he⟩
+    · simp [hj]
+  have hlt := movmsk_cmpeq_lt (env := env) a x0L
+  simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, BitVec.and_self] at h
+  rw [show low .W32 (ext .W32 (low .W32 ((movmskB 16 (cmpeqBLanes 2 a x0L)).eval env))) =
+    low .W32 ((movmskB 16 (cmpeqBLanes 2 a x0L)).eval env) by simp [low, ext],
+    show low .W32 (BitVec.ofNat 64 0) = 0 from rfl, low32_eq_zero hlt, h0] at h
+  exact absurd h (by decide)
 
 /-! ## The lowest bit -/
 

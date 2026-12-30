@@ -25,8 +25,10 @@ section
 variable [Host] {k : Nat} {c : Call}
 
 /-- **After a level of the climb**: the next level, one fewer left, or the climb's end, under any step relation
-that takes the steps within `complete`'s accesses. -/
-theorem c10r_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
+that takes the steps within `complete`'s accesses. The nodes' bytes are
+any set `Nd`. -/
+theorem c10r_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : LiftN c Nd tr) (hk : Placed code k)
     (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c10r c.P10r g st) :
     Eventually tr (fun s =>
       (∃ g', At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g' s ∧ Keep g g' ∧ (g' 29).toNat < (g 29).toNat) ∨
@@ -43,7 +45,7 @@ theorem c10r_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hli
     omega
   have h29' : (BinOp.apply .sub .W64 (g 29) (BitVec.ofNat 64 1)).toNat = (g 29).toNat - 1 :=
     sub_toNat (by simp; omega)
-  refine At2.walkR hlift hk hA (hp.cut_in2 hA rfl (by decide)) (cuts := cuts) (jt := jumpTable code) w10r
+  refine At2.walkR hlift hk hA (hp.cut_in2N (Nd := Nd) hA rfl (by decide)) (cuts := cuts) (jt := jumpTable code) w10r
     ⟨trivial, trivial, trivial⟩
     ⟨fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- another level
@@ -83,6 +85,14 @@ theorem c10r_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hli
     · show c.Fr (stc.climb keccakF1600 (g 21).toNat (g 22).toNat (g 20).toNat (g 23).toNat) s.data
       rw [← ht]
       exact PreC.fr_tr hF hs
+
+/-- `c10r_stepN` for the whole nodes' buffer. -/
+theorem c10r_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
+    (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c10r c.P10r g st) :
+    Eventually tr (fun s =>
+      (∃ g', At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g' s ∧ Keep g g' ∧ (g' 29).toNat < (g 29).toNat) ∨
+      ∃ g', At2 k c.m0 fsz c.Out c.Hx c12 c.P12 g' s ∧ Keep g g') st :=
+  c10r_stepN (Nd := c.buf) hlift hk hp hA
 
 /-- **After a level of the climb** (`c10r_stepR`). -/
 theorem c10r_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}

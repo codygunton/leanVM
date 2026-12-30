@@ -169,6 +169,18 @@ def GPow.logBelow (t : GPow) (x : K) (bound : Nat) : Option Nat × GPow :=
 /-- `GPow::log`: the exponent of `x` below `MAX_CELLS`. -/
 def GPow.log (t : GPow) (x : K) : Option Nat × GPow := t.logBelow x maxCells
 
+/-! ## `log_below` as its callers inline it -/
+
+/-- `log_below` on a miss in `index` is `log_miss`. -/
+theorem GPow.logBelow_of_lookup_none {t : GPow} {x : K} {bound : Nat} (h : t.lookup x = none) :
+    t.logBelow x bound = t.logMiss x bound := by
+  rw [GPow.logBelow.eq_1, h, Option.elim_none]
+
+/-- `log_below` on a hit in `index`: the exponent if below `bound`, the table unchanged. -/
+theorem GPow.logBelow_of_lookup_some {t : GPow} {x : K} {bound k : Nat} (h : t.lookup x = some k) :
+    t.logBelow x bound = ((some k).filter (· < bound), t) := by
+  rw [GPow.logBelow.eq_1, h, Option.elim_some]
+
 end
 
 end ProverAsm.Model.Hints

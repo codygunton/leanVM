@@ -51,9 +51,9 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {h : Nat}
 
 /-- **After `malloc(544)`**: a null block ends at `handle_alloc_error`; a block is the leaf. -/
 theorem lm_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
-    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) lm (Pm rt σ0 m0 h) g st) :
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) lm (Pm rt σ0 m0 h) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
-      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) lb (Pb rt σ0 m0 h) g' st') st := by
+      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) lb (Pb rt σ0 m0 h) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, hh0, σ1, hrt, hcase⟩ := hA.p
   obtain ⟨-, -, -, hrsi, -, hn, -⟩ := pre_parts hpre
   have hC := ctx hpre hS
@@ -85,8 +85,8 @@ theorem lm_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
     refine .done _ (.inr ⟨_, hA.next (B := lb) hm hpc (σ := []) (p := 4) (lim := [])
       (by decide +kernel) ?_ (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-      ⟨(df_leaf hm).trans hdf, rfl, h0, h16, σ1, hrt.frame (R := fun _ => False)
-        (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ _ _ _ h => h), hl, hnb'⟩⟩)
+      ⟨(df_leaf hm).trans hdf, rfl, h0, h16, σ1, hrt.frame0 (R := fun _ => False)
+        (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ h => h.elim) (fun _ _ _ _ h => h), hl, hnb'⟩⟩)
     have hr4 : ∀ x, (lb.regions x)[4]? = some (x 4, 544) := fun _ => rfl
     have hr5 : ∀ x, (lb.regions x)[5]? = some (x 20, 544) := fun _ => rfl
     have hg4 : gOf [] (lm.envAt k g st.data) 4 = a := h4
@@ -94,7 +94,7 @@ theorem lm_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
     have hsl : Apart a 544 (g 20) 544 := by
       have := apart_of_new (by decide) (fun i hi => (hnb'.2.2 i hi).1) (by decide) hsrc
       unfold Apart at this ⊢; omega
-    have hk' : Kept m0.dmem st'.data.dmem := hA.kept.trans hk
+    have hk' : KeptRel (rtRel σ0.own) m0.dmem st'.data.dmem := hA.kept.trans hk
     have hlo4 : ∀ r2 b2 n2, r2 < 4 → (lb.regions (gOf [] (lm.envAt k g st.data)))[r2]? = some (b2, n2) →
         (lm.envAt k g st.data).regions[r2]? = some (b2, n2) := fun r2 b2 n2 h2 hb2 => by
       rw [← region_same (c := lm) (c' := lb) (d' := st'.data) hstd (by decide +kernel) h2]
@@ -122,7 +122,7 @@ theorem lm_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
     obtain rfl | rfl : r = 4 ∨ r = 5 := by omega
     · rw [hr4, hg4] at hb
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
-      refine ⟨fun i hi => hk' _ (src_mapped hpre hblk i hi),
+      refine ⟨fun i hi => hk'.getRt (hsrc i hi).2 (hsrc i hi).1,
         (hall _ (List.mem_cons_of_mem _ hblk)).1.1, fun r2 b2 n2 hne hb2 hro => ?_,
         fun _ i hi => (src_mine hpre hS hblk hi).not_out hC, fun hb => absurd hb (by decide)⟩
       have hr2 : r2 < 6 := by
@@ -157,9 +157,9 @@ theorem lm_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
 
 /-- **The empty leaf**: a source without keys returns it; else the loop at key `0`. -/
 theorem lb_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
-    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) lb (Pb rt σ0 m0 h) g st) :
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) lb (Pb rt σ0 m0 h) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 h n m0 st' ∨
-      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ll 0) (Pl rt σ0 m0 h n 0) g' st') st := by
+      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ll 0) (Pl rt σ0 m0 h n 0) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, hh0, h20, -, σ1, hrt, hl, hnb⟩ := hA.p
   have hC := ctx hpre hS
   have hstd : Std0 lb = true := by decide +kernel
@@ -180,7 +180,8 @@ theorem lb_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
   rw [NodeAt.eq_def] at hsrc
   obtain ⟨hk11, hlen, -⟩ := hsrc
   have hload : (lb.envAt k g st.data).load 4 538 2 = BitVec.ofNat 64 keys.length :=
-    ProverAsm.Bus.X64.LayoutOf.DyingNext.load_word (by decide) (by rw [Env.base_eq (src_region hA hpre rfl)]; exact hlen) (by omega)
+    ProverAsm.Bus.X64.LayoutOf.DyingNext.load_word (by decide)
+        (by rw [Env.base_eq (src_region hA hpre rfl)]; exact hlen) (by omega)
   have hb1 : (lb.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by
     rw [region_get hstd (by decide), ← h5]; rfl
   have hb5 : (lb.envAt k g st.data).regions[5]? = some (g 20, 544) := rfl

@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Transpose.LaneEnd
+public import ProverX64V3Clmul.Ntt.Transpose.LeafRun
 public meta import ProverX64V3Clmul.Ntt.Transpose.Walks
 
 /-!
@@ -22,8 +23,8 @@ set_option Elab.async false
 
 /-- **A lane done**: at the next lane `n` (`c192`) or at the copy out. -/
 def LaneOut [Host] (k : Nat) (x : Ctx) (n : Nat) (st : MachineState) : Prop :=
-  (∃ g', At2 k x.m0 176 x.Out (Hh x) c306 (P306 x) g' st) ∨
-    ∃ g', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st ∧ (g' 47).toNat = n
+  (∃ g', At2 k x.m0 176 x.Out (Hh x) c306 (P306 x) g' st (rtRel x.Rel)) ∨
+    ∃ g', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st (rtRel x.Rel) ∧ (g' 47).toNat = n
 
 end
 
@@ -33,8 +34,6 @@ section
 variable [Kraken.Labels]
 
 theorem not_eval {env : Env} {b : SBool} : (SBool.not b).eval env = !b.eval env := rfl
-
-theorem and_eval {env : Env} {b c : SBool} : (SBool.and b c).eval env = (b.eval env && c.eval env) := rfl
 
 /-- `a + n`, `n` the two's complement of `c ≤ a`. -/
 theorem addLit_eval {env : Env} {a : Sym} {u n c : Nat} (ha : a.eval env = BitVec.ofNat 64 u)

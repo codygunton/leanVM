@@ -107,6 +107,33 @@ theorem keepModel_frame {rt : Runtime} {σ0 σ : RtState} {pool wp cell : BitVec
     ModelFrame (frameAt m0 1344) pin.np pin.up pin.ups (keepModel cx σ0 T sc lanes m0 msg pin) :=
   merkleModelX_frame ⟨_, rfl⟩ (ups_of_pin hps).1 (ups_of_pin hps).2
 
+omit [Kraken.Labels] in
+/-- **With no block left at its first step every flag is set**: the flags are allocated, one for each block of the tree,
+and none of their bytes is `0`. -/
+theorem merkleModel_set {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat} {lh : LeafHasher}
+    {tabs : List (BitVec 64 × List UInt8)} {Arena Free : BitVec 64 → Prop} {tw nw : Nat} {st : Builder}
+    {done : Nat → Bool} {d : DataMem} {fp : Option (BitVec 64 × Nat)} (hL : Layout p base uptr N cut Arena Free)
+    (hM : merkleModel cx p base units uptr N cut lh tabs Arena Free tw nw nw st fp done d) :
+    Finish.FlagsSet d fp := by
+  obtain ⟨x, hR, -, -, rfl, -, hst, -⟩ := hM
+  have hn : ∀ t < cx.G0, ¬ AtStart (x.2 t) := fun t ht hs => by
+    have := (hst t ht).mp hs
+    rw [Nat.sub_self, Nat.mul_zero] at this
+    exact absurd this (Nat.not_lt_zero _)
+  have hG : 0 < cx.G0 := Nat.two_pow_pos _
+  have hb : Begun cx x.2 := ⟨0, hG, hn 0 hG⟩
+  have ho : OnceDone p d := (onceDone_iff hL.hdr hR).mpr hb
+  have hlen : flagsLen p d = cx.G0 := (len_word hL.hdr hR hb).2
+  refine ⟨flagsPtr p d, flagsLen p d, ?_, fun i hi he => ?_⟩
+  · unfold flagsOf
+    rw [ite_eq_left ho]
+  · have e : d.get? (flagsPtr p d + BitVec.ofNat 64 i) = OutFlags x.2 i := (hR.2.2.2.1 ho).2.2 i hi
+    have e1 : OutFlags x.2 i = some 1 := by
+      unfold OutFlags
+      rw [ite_eq_right (hn i (hlen ▸ hi))]
+    have h01 : (some 1 : Option UInt8) = some 0 := e1.symm.trans (e.symm.trans he)
+    exact absurd (Option.some.inj h01) (by decide)
+
 /-- **The builder's nodes and counters lie in its regions** in every state the model's part allows
 (`sinkFoot`'s `hIB`). -/
 theorem keepModel_regions {rt : Runtime} {σ0 σ : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
@@ -132,6 +159,13 @@ theorem b_of_pin (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     pin.b ≤ 1 ∧ keepLog T m0 + pin.b ≤ codeLogOf m0 :=
   ⟨by rcases hps.2.2.2.2.2.2.2.2.1 with e | ⟨e, -⟩ <;> omega, keepLog_add_b h hps.2.2.2.2.2.2.2.2.1⟩
 
+/-- **After the last window every flag is set.** -/
+theorem keepModel_set {cx : Ctx} {lanes : Nat} {m0 : MachineData} {msg : List K} {pin : JPins} {σ : RtState}
+    {d : MachineData} (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
+    (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) {st : Builder} {done : Nat → Bool} {M : DataMem}
+    {fp : Option (BitVec 64 × Nat)} (hM : keepModel cx σ0 T sc lanes m0 msg pin (2 ^ pin.b) st fp done M) :
+    Finish.FlagsSet M fp := merkleModel_set (layout_of_pin h hS hps) hM.1
+
 /-- The codeword's log is at least `1`, a row of a word or more. -/
 theorem log_rw_pos (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
     1 ≤ codeLogOf m0 ∧ 0 < rwOf m0 := by
@@ -144,7 +178,7 @@ theorem flags_of_pin (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d)
     (hg : FlagsGap cx.G0 d.dmem a) :
     NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i) := by
   obtain ⟨-, hk, ⟨-, hfr, -⟩, -, -, -, hbuf, htab, -⟩ := hps
-  refine ⟨hg.1, fun i hi => ⟨.inr (.inl (unm_of_kept hk (hg.2 i hi))), fun ⟨r, hr, hq⟩ => ?_⟩⟩
+  refine ⟨hg.1, fun i hi => ⟨rtMem_of_none hk (hg.2 i hi), fun ⟨r, hr, hq⟩ => ?_⟩⟩
   have hm : (d.dmem.get? (a + BitVec.ofNat 64 i)).isSome := by
     rcases List.mem_append.mp hr with hr | hr
     · rcases List.mem_append.mp hr with hr | hr

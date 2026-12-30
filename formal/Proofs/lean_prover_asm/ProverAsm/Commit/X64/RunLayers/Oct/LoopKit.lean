@@ -26,7 +26,7 @@ set_option Elab.async false
 
 /-- **Group `i`'s rows, lane `c` next**, with a source (`s`) or without. -/
 def LaneG (a : OctArgs) (g : Nat → BitVec 64) (s : Bool) (i c : Nat) : Prop :=
-  g 57 = BitVec.ofNat 64 i ∧ (∀ j < 8, g (60 + j) = a.shape.row j i) ∧ g 76 = BitVec.ofNat 64 c ∧
+  CtrG a g i (i + 1) ∧ (∀ j < 8, g (60 + j) = a.shape.row j i) ∧ g 76 = BitVec.ofNat 64 c ∧
     match a.src with
     | none => s = false ∧ g 59 = 0 ∧ g 93 = 0
     | some (p, _) => s = true ∧ g 59 = a.shape.srow p 0 i ∧ g 93 = a.shape.srow p 0 (i + 1) ∧

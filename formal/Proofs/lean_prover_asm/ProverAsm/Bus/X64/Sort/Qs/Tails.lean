@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Sort.Qs.Leaf
 public import ProverAsm.Bus.X64.Sort.Tail
+public import ProverAsm.Bus.X64.Sort.Stop
 
 /-!
 # `quicksort<(usize, Placement)>`: its tail calls
@@ -23,12 +24,14 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {α : Type} {At : DataMem → BitVec 64 → α → Prop} {sz F : Nat} {Le : α → α → Prop}
+variable [Host] {Stp : MachineState → Prop} {α : Type} {At : DataMem → BitVec 64 → α → Prop} {sz F : Nat}
+  {Le : α → α → Prop}
   {rt : Runtime} {S L k : Nat} {σ : RtState} {xs : List α} {m0 : MachineData}
   {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
 
 /-- **A tail call of a sort on `cur`**, after the done prefix `pre`: the function's end. -/
-theorem tail_sort (hloc : Local At sz) (hmap : ElemMapped At sz) (hsz0 : 0 < sz) {l : Label} {n0 n1 : Nat} (hspec : UnstableSpec l rt S At sz n0 n1 Le)
+theorem tail_sort (hloc : Local At sz) (hmap : ElemMapped At sz) (hsz0 : 0 < sz) {l : Label} {n0 n1 : Nat}
+    (hspec : UnstableS Stp l rt S At sz n0 n1 Le)
     (hpre : Pre At sz Le rt S L σ xs m0) (hA : AtQ sz F k S σ xs m0 A P g st) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Kraken.label! l)
     {lim : List (Nat × Nat × Nat)} (hok : ProverAsm.Commit.X64.Finish.tailOk F A.toCut Sy lim = true)
@@ -37,9 +40,9 @@ theorem tail_sort (hloc : Local At sz) (hmap : ElemMapped At sz) (hsz0 : 0 < sz)
     (hdone : Model.Sort.Done Le pre cur) (hrdi : reg st'.data .rdi = off (reg m0 .rdi) (sz * pre.length))
     (hrsi : reg st'.data .rsi = BitVec.ofNat 64 cur.length) (hn0 : n0 ≤ cur.length) (hn1 : cur.length ≤ n1)
     (hdf : st'.data.df = false) :
-    Eventually (step1 Host.exe) (DoneP At sz Le rt S σ xs m0) st' := by
-  obtain ⟨hrsp, hret, hsv, -⟩ := ProverAsm.Commit.X64.Finish.At2.tail hA hm hok
-  have hk : Kept m0.dmem st'.data.dmem := hsv.2
+    Eventually (step1 Host.exe) (DonePS Stp At sz Le rt S σ xs m0) st' := by
+  obtain ⟨hrsp, hret, hsv, -⟩ := ProverAsm.Commit.X64.Finish.At2.tail_rt hA hm hok
+  have hk : KeptRel (rtRel σ.own) m0.dmem st'.data.dmem := hsv.kept
   have hlen : (pre ++ cur).length = xs.length := hperm.length_eq
   have hlen' : pre.length + cur.length = xs.length := by simpa using hlen
   have hend := slice_end hpre.1.1
@@ -64,7 +67,7 @@ theorem tail_sort (hloc : Local At sz) (hmap : ElemMapped At sz) (hsz0 : 0 < sz)
   refine Eventually.mono hcall fun st2 h => ?_
   rcases h with ⟨h1, h2, h3⟩ | h
   · obtain ⟨σ', ys', hrt', hlive, hno, hv', hp, hs, hdf'⟩ := tail_post_sub (post := []) hloc
-      hmap hpre.1.1 (by simpa using hlen) (hrt.post hsv) hrt.2.2.2.2.2.2 (by simpa using hv) hrsp hrdi h3
+      hmap hpre.1.1 (by simpa using hlen) (hrt.post (rtPost_saved hsv fun _ h => h)) hrt.2.2.2.2.2.2.1 (by simpa using hv) hrsp hrdi h3
     refine .inl ⟨h1.trans hret, h2.trans (by rw [hrsp]), σ', pre ++ ys', hrt', hlive.trans hrt.2.2.2.2.2.1, hno,
       by simpa using hv', ?_, done_fin hdone hp hs, hdf'⟩
     exact ((List.Perm.refl pre).append hp).trans hperm

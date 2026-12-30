@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Ntt.Replicate.Values
 public import ProverX64V3Clmul.Ntt.Replicate.Copy
+public import ProverX64V3Clmul.Calib.RunIn
+public import ProverAsm.Runtime.X64.CallR
 
 /-!
 # `replicate`'s task loop: a task
@@ -12,6 +14,8 @@ the tasks `[lo, t + 1)`. From the head of task `t`:
 - `copy_then`: the copy's block `b3` and its call of `memcpy` (`MemcpySpec`) do task `t`'s copy
   (`memInv_copy`), the frame's words kept (`step_same`);
 - `skip_then`: a skipped task leaves memory as it was;
+- `In`: the bytes that a run uses are within those of the step relation `C` (`X64.Conf`): the run is proved for each
+such relation, so for the machine's steps and for a claim's within given bytes;
 - `task_step`: the head's tests and the `div` (`step_div`, 64- or 32-bit), then the copy or the skip.
 -/
 
@@ -39,14 +43,86 @@ structure Next [Kraken.Labels] (R : Run) (t : Nat) (d : MachineData) : Prop wher
   mem : R.MemInv (t + 1) d.dmem
   df : d.df = false
 
+/-- **The bytes that the run uses are within `C`'s**: it reads and writes its stack with the return address, reads the
+captures, `memcpy`'s GOT slot and its tasks' sources, and writes its tasks' copies. -/
+structure In [Host] (R : Run) (C : X64.Conf) : Prop where
+  stack : ∀ q, InRange (stackBelow R.m0 R.n) (R.n + 8) q → C.Rd q ∧ C.Wr q
+  caps : ∀ r ∈ reads (reg R.m0 .rdi) R.c, ∀ q, InRange r.1 r.2 q → C.Rd q
+  got : ∀ q, InRange (gotAddr "memcpy") 8 q → C.Rd q
+  src : ∀ t, R.lo ≤ t → t < R.hi → ¬R.c.Skip t → ∀ q, InRange (R.c.copySrc t) (8 * R.c.len t) q → C.Rd q
+  dst : ∀ t, R.lo ≤ t → t < R.hi → ¬R.c.Skip t → ∀ q, InRange (R.c.copyDst t) (8 * R.c.len t) q → C.Wr q
+
 end
 
 variable {R : Run}
 
 public section
 
+section
+variable [Host] {C : X64.Conf} {env : Env}
+
+/-- A step within the environment's regions is one of `C`'s, if the regions are. -/
+theorem lift_env (hRd : ∀ q, env.Rd q → C.Rd q) (hWr : ∀ q, env.Wr q → C.Wr q) :
+    ∀ s P, step1Env env Host.exe s P → C.tr s P := fun s P hs ↦
+  C.lift s P (Kraken.Effects.AllAcc.mono hRd hWr hs)
+
+/-- **A block** (`exec_at_ro`) under a step relation. -/
+theorem exec_atE {tr : MachineState → (MachineState → Prop) → Prop} (ht : ∀ s P, step1Env env Host.exe s P → tr s P)
+    {ds : List Directive} {k : Nat} {S S' : SState} {x : Exit} {st : MachineState} {Q : MachineState → Prop}
+    (hk : ds.IsInfixAt Host.prog k) (hx : exec ds S = some (S', x)) (hwf : env.WFRo)
+    (hret : ∀ l, x = .call l → env.ret = (Host.addrOf (k + ds.length)).toBitVec)
+    (hpc : st.pc = Host.addrOf k) (hm : Match env S st.data)
+    (cont : ∀ st', Match env S' st'.data → PcOk env x (Host.addrOf (k + ds.length)) st' → Eventually tr Q st') :
+    Eventually tr Q st := by
+  obtain ⟨m, pc⟩ := st
+  simp only at hpc
+  subst hpc
+  exact eventually_trans _ _ _ _ (Eventually.of_imp ht (exec_soundE hk hx hwf hret hm)) fun st h ↦ cont st h.1 h.2
+
+end
+
 variable [Host] (h : R.Pre)
 include h
+
+/-- **The regions of the run's environments are within `C`'s bytes**: the frame, and read-only ones, each a capture's or
+`memcpy`'s GOT slot. -/
+theorem In.lift {C : X64.Conf} (hC : R.In C) {env : Env} (h0 : env.regions[0]? = some (R.F, 72))
+    (hrs : ∀ r p, env.regions[r + 1]? = some p →
+      r + 1 ∈ env.roRegions ∧ (p ∈ reads (reg R.m0 .rdi) R.c ∨ p = (gotAddr "memcpy", 8))) :
+    ∀ s P, step1Env env Host.exe s P → C.tr s P := by
+  have hst := stk_toNat h
+  have hF := F_noWrap h
+  have hfr : ∀ i < 72, InRange (stackBelow R.m0 R.n) (R.n + 8) (R.F + BitVec.ofNat 64 i) := fun i hi ↦ by
+    rw [inRange_iff (by omega), toNat_add_ofNat _ _ (by omega)]
+    omega
+  refine lift_env (Env.rd_sub fun r b n hb i hi ↦ ?_) (Env.wr_sub fun r b n hb hro i hi ↦ ?_)
+  · cases r with
+    | zero =>
+      rw [h0] at hb
+      cases hb
+      exact (hC.stack _ (hfr i hi)).1
+    | succ r =>
+      have hin : InRange b n (b + BitVec.ofNat 64 i) := NativeRustcX64.Sym.Cfg.inRange_base_add hi
+      rcases (hrs r _ hb).2 with h1 | h1
+      · exact hC.caps _ h1 _ hin
+      · cases h1
+        exact hC.got _ hin
+  · cases r with
+    | zero =>
+      rw [h0] at hb
+      cases hb
+      exact (hC.stack _ (hfr i hi)).2
+    | succ r => exact absurd (hrs r _ hb).1 hro
+
+/-- The head's environment is within `C`'s bytes. -/
+theorem In.env {C : X64.Conf} (hC : R.In C) {k t : Nat} {d : MachineData} :
+    ∀ s P, step1Env (R.env k t d) Host.exe s P → C.tr s P := by
+  refine hC.lift h rfl fun r p hp ↦ ?_
+  have hlt : r + 1 < 7 := (List.getElem?_eq_some_iff.mp hp).1
+  match r, hlt with
+  | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ =>
+    cases hp
+    exact ⟨by simp [Run.env], .inl (by simp [reads])⟩
 
 theorem F_sub : (R.F - BitVec.ofNat 64 R.S).toNat = R.F.toNat - R.S ∧ R.S ≤ R.F.toNat := by
   have := stk_toNat h
@@ -139,10 +215,11 @@ include hp
 
 /-- **Task `t`'s copy**: from `b3`, in the environment of task `t`'s head `d0`, the call of `memcpy`
 does the copy and returns to `.L…_9` (`b4`), after task `t`. -/
-theorem copy_then (hmc : MemcpySpec R.S) {t : Nat} {d0 : MachineData} (hd : R.Head t d0) (hns : ¬R.c.Skip t)
+theorem copy_then {C : X64.Conf} (hC : R.In C) (hmc : X64.MemcpyR C R.S) {t : Nat} {d0 : MachineData}
+    (hd : R.Head t d0) (hns : ¬R.c.Skip t)
     {S S' : SState} {x : Exit} (hrun : exec b3 S = some (S', x)) (hok : copyOk S' x = true)
     {st : MachineState} (hm : Match (R.env k t d0) S st.data) (hpc : st.pc = Host.addrOf (k + b3Offset)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b4Offset) ∧ R.Next t st'.data) st := by
+    Eventually C.tr (fun st' ↦ st'.pc = Host.addrOf (k + b4Offset) ∧ R.Next t st'.data) st := by
   have hhi := hd.lt_hi
   have hlt : R.lo < R.hi := Nat.lt_of_le_of_lt hd.lo_le hhi
   have ht := tasks_lt h hhi hlt
@@ -157,7 +234,7 @@ theorem copy_then (hmc : MemcpySpec R.S) {t : Nat} {d0 : MachineData} (hd : R.He
   simp only [copyOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at hok
   obtain ⟨⟨⟨⟨⟨⟨hx, hrdi⟩, hrsi⟩, hrdx⟩, hrsp⟩, hkeep⟩, hmemS⟩ := hok
   subst hx
-  refine exec_at_ro (b3_in_code.trans hp.1 (List.cons_ne_nil _ _)) hrun hwf (fun l _ ↦ ?_) hpc hm
+  refine exec_atE (hC.env h) (b3_in_code.trans hp.1 (List.cons_ne_nil _ _)) hrun hwf (fun l _ ↦ ?_) hpc hm
     fun st1 hm1 hpc1 ↦ ?_
   · show (Host.addrOf (k + b4Offset)).toBitVec = (Host.addrOf (k + b3Offset + b3.length)).toBitVec
     rw [Nat.add_assoc, b3_next]
@@ -213,7 +290,22 @@ theorem copy_then (hmc : MemcpySpec R.S) {t : Nat} {d0 : MachineData} (hd : R.He
     · rw [hrsp1]; omega
     · rw [hrsp1]
       exact fun i hi ↦ hkept1 _ (below_mapped h hd.mem i hi)
-  refine call_then hpc1 hmc hpre fun st2 hpc2 hrsp2 hQ ↦ .done _ ?_
+  have hrd : ∀ q, InRange (reg st1.data .rsi) (reg st1.data .rdx).toNat q ∨ scratchRet st1.data R.S q → C.Rd q := by
+    rintro q (hq | hq)
+    · rw [hsrc, hcnt, hn8] at hq
+      exact hC.src t hd.lo_le hhi hns q hq
+    · unfold scratchRet at hq
+      rw [hrsp1] at hq
+      exact (hC.stack q (stack_in h (below_in h hq))).1
+  have hwr : ∀ q, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat q ∨ scratch st1.data R.S q → C.Wr q := by
+    rintro q (hq | hq)
+    · rw [hdst, hcnt, hn8] at hq
+      exact hC.dst t hd.lo_le hhi hns q hq
+    · unfold scratch at hq
+      rw [hrsp1] at hq
+      exact (hC.stack q (stack_in h (below_in h (below_sub h hq)))).2
+  refine NativeRustcX64.Sym.Cfg.call_thenR hpc1 hmc ⟨hpre.1, hpre.2.1, hpre.2.2, hrd, hwr⟩ fun st2 hpc2 hrsp2 hQ ↦
+      .done _ ?_
   obtain ⟨⟨⟨dd, ⟨-, hcopyd, hsamed, hsaved⟩, hscr⟩, hkept2⟩, hdf2⟩ := hQ
   rw [hdst, hsrc, hcnt, hn8] at hcopyd
   rw [hdst, hcnt, hn8] at hsamed

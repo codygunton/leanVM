@@ -25,7 +25,7 @@ open ProverX64V3Clmul.Ntt.TransposeLaneMajorClosure0Closure0
 theorem stTpl_S : stTpl.S = stT := rfl
 
 theorem stop_walk : ∀ i ∈ stopCuts, ∃ l S', l ∈ stopEntries ∧
-    run code (jumpTable code) [] i stT = some [⟨[], S', .call l (i + 1)⟩] := by
+    run code jt [] i stT = some [⟨[], S', .call l (i + 1)⟩] := by
   intro i hi
   simp only [stopCuts, List.mem_cons, List.not_mem_nil, or_false] at hi
   rcases hi with rfl | rfl | rfl | rfl

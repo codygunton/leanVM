@@ -64,7 +64,7 @@ def CoordAt (d : DataMem) : BitVec 64 → Coord → Prop
     UsizeAt d a 3 ∧ UsizeAt d (off a 8) i ∧ UsizeAt d (off a 16) j ∧ BytesAt d (off a 24) k.toBytes
   | a, .index => UsizeAt d a 4
   | a, .publicCol s => UsizeAt d a 5 ∧ UsizeAt d (off a 8) s
-  | a, .sum cs => UsizeAt d a 6 ∧ ∃ p, VecAt d (off a 8) p cs.length ∧ CoordsAt d p cs
+  | a, .sum cs => UsizeAt d a 6 ∧ ∃ p, VecAt d (off a 8) p cs.length ∧ NoWrap p (32 * cs.length) ∧ CoordsAt d p cs
 
 /-- The `Coord`s `cs` from `p`, 32 bytes each. -/
 def CoordsAt (d : DataMem) : BitVec 64 → List Coord → Prop
@@ -73,10 +73,10 @@ def CoordsAt (d : DataMem) : BitVec 64 → List Coord → Prop
 
 end
 
-/-- **The `Block` at `a`** is `b`. -/
+/-- **The `Block` at `a`** is `b`, its coordinates' buffer not wrapping. -/
 def BlockAt (d : DataMem) (a : BitVec 64) (b : Block) : Prop :=
-  (∃ p, VecAt d a p b.coords.length ∧ CoordsAt d p b.coords) ∧ UsizeAt d (off a 24) b.kappa ∧
-    UsizeAt d (off a 32) b.rows
+  (∃ p, VecAt d a p b.coords.length ∧ NoWrap p (32 * b.coords.length) ∧ CoordsAt d p b.coords) ∧
+    UsizeAt d (off a 24) b.kappa ∧ UsizeAt d (off a 32) b.rows
 
 /-- The `Block`s `bs` from `p`, 40 bytes each. -/
 def BlocksAt (d : DataMem) (p : BitVec 64) (bs : List Block) : Prop :=
@@ -148,6 +148,42 @@ def BalanceArgs.InputsAt (a : BalanceArgs) (m : MachineData) (d : DataMem) : Pro
   OwnersAt d (BitVec.ofNat 64 (stackArg m 6)) (ownersOfLayout a.L) ∧
   PairsAt d (BitVec.ofNat 64 (stackArg m 7)) tableSpans
 
+/-- At most this many table blocks on a side (`busBlocks` gives fewer: one per flush of a table). -/
+def maxSideBlocks : Nat := 64
+
+/-- The layout's sizes within the protocol's bounds: the memory's and the bytecode's log-sizes (`maxLogMem`,
+`maxLogBytecode`), each table block's log-height (`Whir.maxLogStack`), the table blocks on a side (`maxSideBlocks`).
+So `leaf::layout` places a side's blocks in 64 bits. The push and pull sides pair block for block, so their layouts
+have the same `μ`, and the count side sums fewer messages than the push side, so its `μ` is at most the push side's
+(`check_bus_shape`). Each block's owner is a table, and a tuple's coordinates index its slots, the weights'
+(`check_bus_shape`, `count_weights`): a block has at most `2 ^ busBits` coordinates. -/
+def LayoutBounded (L : LeanVM.Protocol.Verifier.Layout) : Prop :=
+  L.logMemory ≤ maxLogMem ∧ L.logBytecode ≤ maxLogBytecode ∧
+    (∀ b ∈ L.push ++ L.pull ++ L.count, b.logRows ≤ Whir.maxLogStack) ∧
+    L.push.length ≤ maxSideBlocks ∧ L.pull.length ≤ maxSideBlocks ∧ L.count.length ≤ maxSideBlocks ∧
+    (layout (sidesOf L).2.1).mu = (layout (sidesOf L).1).mu ∧ (layout (sidesOf L).2.2).mu ≤ (layout (sidesOf L).1).mu ∧
+    (∀ b ∈ L.push ++ L.pull ++ L.count, b.owner < tableSpans.length) ∧
+    (∀ b ∈ L.push ++ L.pull ++ L.count, b.coordinates.length ≤ 2 ^ busBits)
+
+/-- The sides' block slices, `push`, `pull` and `count` at RSI, RCX and R9, 40 bytes a block, which `leaf::layout`
+reads. -/
+def balanceBlocks (m : MachineData) (a : BalanceArgs) : List (BitVec 64 × Nat) :=
+  [(reg m .rsi, 40 * (sidesOf a.L).1.length), (reg m .rcx, 40 * (sidesOf a.L).2.1.length),
+    (reg m .r9, 40 * (sidesOf a.L).2.2.length)]
+
+/-- `stack_offsets`' constant pools, tables of `balanceRodata`: the lanes `0, 1, 2, 3` its vector fill starts from and
+the steps `4`, `8`, `12`, `16`. `stack_offsets`' contract takes them pairwise apart. -/
+def balancePools : List (Label × List UInt8) :=
+  [(".LCPI1167_0", wordsLE [0, 1, 2, 3]), (".LCPI1167_1", wordsLE [4]), (".LCPI1167_2", wordsLE [8]),
+    (".LCPI1167_3", wordsLE [12]), (".LCPI1167_4", wordsLE [16])]
+
+/-- **The table blocks are the verifier's** (`busBlocks`, for some log-heights and row counts), and each reads columns
+among the `n` given. `buildLayout` gives the first; the prover's 210 columns give the second. -/
+def LayoutBuilt (L : LeanVM.Protocol.Verifier.Layout) (n : Nat) : Prop :=
+  (∃ heights rows, LeanVM.Protocol.Verifier.busBlocks heights rows = (L.push, L.pull, L.count)) ∧
+    ∀ b ∈ L.push ++ L.pull ++ L.count, LeanVM.Protocol.Verifier.globalColumnBases.getD b.owner 0 +
+      (LeanVM.Protocol.Verifier.tables.getD b.owner default).width ≤ n
+
 /-- `prove_balance`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up with the workers'
 scratches `sc` (`PoolReady`), apart from the arguments (`ScratchPre`); the result's 120 bytes at RDI mapped; the inputs
 in memory, in the bytes `inputs`, apart from the scratches, which no write of the call may reach (the inputs' predicates
@@ -161,7 +197,8 @@ def BalancePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (sc : Scratches) (a : BalanceArgs) (m : MachineData) : Prop :=
   let ps := BitVec.ofNat 64 (stackArg m 8)
   let rs := (reg m .rdi, 120) :: a.ps.regions ps
-  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ Mapped m.dmem (reg m .rdi) 120 ∧
+  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ Mapped m.dmem
+      (reg m .rdi) 120 ∧
     Mapped m.dmem (off (rspOf m) 8) 64 ∧
     a.InputsAt m m.dmem ∧ (∀ d, (∀ p, a.inputs p → d.get? p = m.dmem.get? p) → a.InputsAt m d) ∧
     a.L.bytecode.length = 2 ^ a.L.logBytecode * 2 ^ busBits ∧
@@ -212,23 +249,28 @@ theorem proveBalance_transcript (L : LeanVM.Protocol.Verifier.Layout) (cols : Ar
 /-! ## `gkr::coarsen` -/
 
 /-- `coarsen(ones, shift)`'s entry state, with `S` bytes of stack: the runtime at `σ`; the result's 24 bytes at RDI;
-the runs `ones` at RSI, RDX; the direction flag clear (it calls `malloc`). The pinned code has the shift folded in,
-`1` (it reads no RCX). -/
+the runs `ones` at RSI, RDX (a region only when there is a run: an empty `Vec`'s pointer dangles); the direction
+flag clear (it calls `malloc`). The pinned code has the shift folded in, `1` (it reads no RCX). -/
 def CoarsenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ones : List (Nat × Nat))
     (m : MachineData) : Prop :=
   m.df = false ∧ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 24 ∧ (reg m .rdx).toNat = ones.length ∧
     RangesAt m.dmem (reg m .rsi) ones ∧
-    Regions σ m S [(reg m .rdi, 24), (reg m .rsi, 16 * ones.length)]
+    Regions σ m S ((reg m .rdi, 24) :: if ones.length = 0 then [] else [(reg m .rsi, 16 * ones.length)])
 
 /-- `coarsen`'s return: at the result a `Vec<Range<usize>>` of the model's `coarsen` by one level, in a fresh heap
-block; the direction flag clear. It gives the runtime nothing (`NoGift`). -/
+block; the direction flag clear. It gives the runtime nothing (`NoGift`). The live blocks after it are the
+entry's, and the result's block first when its capacity is not `0` (as `Allocated` states them); the hole is left
+alone (`HoleKept`). -/
 def CoarsenPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ones : List (Nat × Nat))
     (m m' : MachineData) : Prop :=
   let out := ProverAsm.Model.Gkr.coarsen ones 1
   ∃ σ' p cap, m'.df = false ∧ RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ NoGift σ σ' m ∧
     KeepsLive σ σ' ∧
     VecAt m'.dmem (reg m .rdi) p out.length ∧ RangesAt m'.dmem p out ∧ UsizeAt m'.dmem (reg m .rdi) cap ∧
-    Owned S σ σ' (fun _ ↦ False) m m' p (16 * cap)
+    Owned S σ σ' (fun _ ↦ False) m m' p (16 * cap) ∧
+    ((cap = 0 ∧ σ'.live = σ.live) ∨
+      (cap ≠ 0 ∧ Handed S σ σ' (fun _ ↦ False) m m' p (16 * cap) ∧ σ'.live = (p, 16 * cap) :: σ.live)) ∧
+    HoleKept m m'
 
 /-- **`coarsen`'s contract.** -/
 def CoarsenSpec [Host] (rt : Runtime) (S : Nat) : Prop :=

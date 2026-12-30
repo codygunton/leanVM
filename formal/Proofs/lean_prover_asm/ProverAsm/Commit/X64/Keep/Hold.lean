@@ -3,6 +3,8 @@ module
 public import ProverAsm.Commit.X64.Keep.Call
 public import ProverAsm.Commit.X64.Keep.Builder
 public import ProverAsm.Contract.Commit.Layout
+public import ProverAsm.Commit.X64.StandardCaps
+public import ProverAsm.Contract.Commit.Room
 
 /-!
 # What the fragment holds across its steps
@@ -21,6 +23,7 @@ frame region apart from a slot (`LimApart`), are such writes (`writes_lim`).
 namespace ProverAsm.Commit.X64.Keep
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Contract.Commit.Room
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle LeanVM.Parameters
 open ProverAsm.Contract.Commit (length_flatMap_toBytes length_nttTables)
@@ -34,7 +37,34 @@ variable [Kraken.Labels]
 `row_words` (33). -/
 def GhostN (m0 : MachineData) (g : Nat → BitVec 64) : Prop :=
   (∀ j, 18 ≤ j → j < 29 → g j = startG m0 j) ∧ g 29 = BitVec.ofNat 64 (codeLogOf m0) ∧
-    g 32 = BitVec.ofNat 64 (nLanesOf m0) ∧ g 33 = BitVec.ofNat 64 (rowWordsOf (nLanesOf m0))
+    g 32 = BitVec.ofNat 64 (nLanesOf m0) ∧ g 33 = BitVec.ofNat 64 (rowWordsOf (nLanesOf m0)) ∧
+    g 30 = BitVec.ofNat 64 (nLanesOf m0 - 1)
+
+/-- **The sizes at which the code does not panic**: `log_n` at least `16`, the least that `commit_keeping` takes, and
+the largest window's bytes below `2^63`, the largest block of `malloc`. -/
+def Sized (m0 : MachineData) : Prop :=
+  16 ≤ proveCommitLoc.logN m0 ∧ 8 * (2 ^ codeLogOf m0 * rowWordsOf (nLanesOf m0)) < 2 ^ 63
+
+/-- **A stop between 3267 and 3567**: a failed allocation, if `F` holds, or a start whose sizes make the code panic. -/
+def KeepStop (F : Prop) (m0 : MachineData) (st : MachineState) : Prop :=
+  AtStop st ∧ ((F ∧ AllocStop st) ∨ ¬ Sized m0)
+
+theorem _root_.ProverAsm.Statement.Commit.X64.CommitPre.weak {rt rt' : Runtime} (hw : Weaker rt rt') {S : Nat}
+    {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
+    {sc : Scratches} {loc : CommitLoc} {msg : List K} {m : MachineData}
+    (h : CommitPre rt S σ T pool wp cell sc loc msg m) : CommitPre rt' S σ T pool wp cell sc loc msg m :=
+  ⟨h.1, h.2.1, h.2.2.1, RtPre.weak hw h.2.2.2.1, h.2.2.2.2⟩
+
+/-- `CommitPre` at a runtime whose invariant the start meets too. -/
+theorem _root_.ProverAsm.Statement.Commit.X64.CommitPre.of_inv {rt rt' : Runtime} {S : Nat} {σ : RtState} {T : Nat}
+    {pool wp cell : BitVec 64}
+    {sc : Scratches} {loc : CommitLoc} {msg : List K} {m : MachineData} (hi : rt'.Inv σ m.dmem)
+    (h : CommitPre rt S σ T pool wp cell sc loc msg m) : CommitPre rt' S σ T pool wp cell sc loc msg m :=
+  ⟨h.1, h.2.1, h.2.2.1, ⟨h.2.2.2.1.1, hi, h.2.2.2.1.2.2⟩, h.2.2.2.2⟩
+
+theorem RtK.weak {rt rt' : Runtime} (hw : Weaker rt rt') {σ0 σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
+    {sc : Scratches} {m0 d : MachineData} (h : RtK rt σ0 T pool wp cell sc m0 σ d) :
+    RtK rt' σ0 T pool wp cell sc m0 σ d := ⟨hw _ _ h.1, h.2⟩
 
 /-- The builder's heap blocks: its nodes' buffer and its counters' boxes, `new`'s builder at `1344(%rsp)`. -/
 abbrev builderBlocks (lanes : Nat) (m0 : MachineData) (np up : BitVec 64) (ups : List (BitVec 64)) :
@@ -46,12 +76,12 @@ abbrev tableBlocks (m0 : MachineData) (ev tb : BitVec 64) : List (BitVec 64 × N
   [(ev, 8 * (nttEvals (codeLogOf m0)).length), (tb, tableBytes * codeLogOf m0)]
 
 /-- **The builder** of `builder0` at `1344(%rsp)`, its buffers `np`, `up`, `ups` handed out along the fragment and
-pairwise apart, at `σ` in `d`. -/
+pairwise apart, its counters aligned words, at `σ` in `d`. -/
 abbrev BuilderKe (σ0 : RtState) (lanes : Nat) (m0 : MachineData) (np up : BitVec 64) (ups : List (BitVec 64))
     (σ : RtState) (d : MachineData) : Prop :=
   BuilderAt d.dmem (frameAt m0 1344) lanes (builder0 lanes m0) np up ups none ∧
     (∀ r ∈ builderBlocks lanes m0 np up ups, 0 < r.2 → FreshK σ0 σ m0 r d) ∧
-    (builderBlocks lanes m0 np up ups).Pairwise (fun r r' => Apart r.1 r.2 r'.1 r'.2)
+    (builderBlocks lanes m0 np up ups).Pairwise (fun r r' => Apart r.1 r.2 r'.1 r'.2) ∧ ∀ u ∈ ups, u.toNat % 8 = 0
 
 /-- **The builder** of `builder0` at `1344(%rsp)`, its buffers handed out along the fragment, at `σ` in `d`. -/
 def BuilderK (σ0 : RtState) (lanes : Nat) (m0 : MachineData) (σ : RtState) (d : MachineData) : Prop :=
@@ -59,7 +89,7 @@ def BuilderK (σ0 : RtState) (lanes : Nat) (m0 : MachineData) (σ : RtState) (d 
 
 /-- **The table** of `standard(N)` at `1712(%rsp)`, its two buffers `ev`, `tb` handed out along the fragment. -/
 abbrev NttKe (σ0 : RtState) (m0 : MachineData) (ev tb : BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
-  NttAt d.dmem (frameAt m0 1712) ev tb (codeLogOf m0) ∧ ∀ r ∈ tableBlocks m0 ev tb, 0 < r.2 → FreshK σ0 σ m0 r d
+  NttFull d.dmem (frameAt m0 1712) ev tb (codeLogOf m0) ∧ ∀ r ∈ tableBlocks m0 ev tb, 0 < r.2 → FreshK σ0 σ m0 r d
 
 /-- **The builder and the table** at `σ` in `d`, their buffers other blocks: `standard` hands the table's out
 after `new` hands the builder's. -/
@@ -78,6 +108,13 @@ omit [Kraken.Labels] in
 theorem FreshK.keep {σ σ' : RtState} {b : BitVec 64 × Nat} {d d' : MachineData} (h : FreshK σ0 σ m0 b d)
     (hl : b ∈ σ'.live) (hk : Kept d.dmem d'.dmem) : FreshK σ0 σ' m0 b d' :=
   ⟨hl, h.2.1, fun i hi => hk _ (h.2.2.1 i hi), h.2.2.2.1, h.2.2.2.2⟩
+
+omit [Kraken.Labels] in
+/-- `FreshK.keep` across a call that may unmap bytes `R`, none of the block's. -/
+theorem FreshK.keep_off {R : BitVec 64 → Prop} {σ σ' : RtState} {b : BitVec 64 × Nat} {d d' : MachineData}
+    (h : FreshK σ0 σ m0 b d) (hl : b ∈ σ'.live) (hk : KeptOff R d.dmem d'.dmem)
+    (hR : ∀ i < b.2, ¬ R (b.1 + BitVec.ofNat 64 i)) : FreshK σ0 σ' m0 b d' :=
+  ⟨hl, h.2.1, fun i hi => hk _ (hR i hi) (h.2.2.1 i hi), h.2.2.2.1, h.2.2.2.2⟩
 
 /-- What a change of memory from `d` may write, as `same_on` takes it: frame bytes outside the slot `o` of `n`
 bytes, the runtime's memory at `σ`, the stack below the frame, what was not data memory. -/
@@ -142,7 +179,7 @@ theorem writes_slot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
 /-- **A slot and its buffers keep their bytes**: the slot `o` of `n` bytes of the frame and blocks handed out
 along the fragment, live at `σ`, across a change of memory that writes only `Writes`. -/
 theorem same_on (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σ : RtState}
-    {d d' : MachineData} (hrt : RtK rt σ0 T pool wp cell sc m0 σ d) (hk0 : Kept m0.dmem d.dmem) {o n : Nat}
+    {d d' : MachineData} (hrt : RtK rt σ0 T pool wp cell sc m0 σ d) (hk0 : KeptOff σ0.own m0.dmem d.dmem) {o n : Nat}
     (hon : o + n ≤ 2888) {bufs : List (BitVec 64 × Nat)} (hb : ∀ r ∈ bufs, 0 < r.2 → FreshK σ0 σ m0 r d)
     {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → Writes S m0 o n σ d a)
     {a : BitVec 64} (ha : InRange (frameAt m0 o) n a ∨ ∃ r ∈ bufs, InRange r.1 r.2 a) :
@@ -157,7 +194,7 @@ theorem same_on (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     · exact hF.not_own hstk hS (X := fun _ => False) (fun _ h => h.elim)
         (fun a h => (hrt.2.2.2.1 a h).elim .inl fun u => .inr (.inl u)) hf hw
     · exact hF.not_below hstk hf hw
-    · have := hk0 _ (hF.isSome hstk hS hf)
+    · have := hk0 _ (hF.byte hf).1 (hF.isSome hstk hS hf)
       rw [Option.isNone_iff_eq_none.mp hw] at this
       cases this
   · have hpos : 0 < r.2 := Nat.lt_of_le_of_lt (Nat.zero_le _) ha
@@ -203,24 +240,17 @@ theorem BuilderKe.same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
     {np up : BitVec 64} {ups : List (BitVec 64)}
     {σ σ' : RtState} {d d' : MachineData} (hb : BuilderKe σ0 lanes m0 np up ups σ d)
     (hrt : RtK rt σ0 T pool wp cell sc m0 σ d)
-    (hk0 : Kept m0.dmem d.dmem) (hk : Kept d.dmem d'.dmem) (hl : KeepsLive σ σ') {W : BitVec 64 → Prop}
+    (hk0 : KeptOff σ0.own m0.dmem d.dmem) (hk : KeptOff σ.own d.dmem d'.dmem) (hl : KeepsLive σ σ')
+      {W : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → Writes S m0 1344 328 σ d a) :
     BuilderKe σ0 lanes m0 np up ups σ' d' := by
-  obtain ⟨hB, hf, hpw⟩ := hb
+  obtain ⟨hB, hf, hpw, hal⟩ := hb
   refine ⟨builderAt_agree hB (fun a ⟨r, hr, ha⟩ => same_on h hS hrt hk0 (by decide) hf hs hW ?_)
     (fun _ _ _ _ _ _ hv => by simp [builder0, Builder.new] at hv),
-    fun r hr hn => (hf r hr hn).keep (hl _ (hf r hr hn).1) hk, hpw⟩
+    fun r hr hn => (hf r hr hn).keep_off (hl _ (hf r hr hn).1) hk (hrt.2.1.1 r (hf r hr hn).1), hpw, hal⟩
   rcases List.mem_cons.mp hr with rfl | hr
   · exact .inl ha
   · exact .inr ⟨r, hr, ha⟩
-
-theorem BuilderK.same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {lanes : Nat}
-    {σ σ' : RtState} {d d' : MachineData} (hb : BuilderK σ0 lanes m0 σ d) (hrt : RtK rt σ0 T pool wp cell sc m0 σ d)
-    (hk0 : Kept m0.dmem d.dmem) (hk : Kept d.dmem d'.dmem) (hl : KeepsLive σ σ') {W : BitVec 64 → Prop}
-    (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → Writes S m0 1344 328 σ d a) :
-    BuilderK σ0 lanes m0 σ' d' :=
-  let ⟨np, up, ups, hb⟩ := hb
-  ⟨np, up, ups, hb.same h hS hrt hk0 hk hl hs hW⟩
 
 omit [Kraken.Labels] in
 /-- Words in memory that agrees on their bytes. -/
@@ -260,22 +290,35 @@ theorem nttAt_agree {d d' : DataMem} {p ev tb : BitVec 64} {dim : Nat} (h : NttA
   · rw [ProverAsm.Commit.X64.Finish.off_off]; exact hp 32 (by decide) v8'
   · rw [ProverAsm.Commit.X64.Finish.off_off]; exact hp 40 (by decide) v16'
 
+omit [Kraken.Labels] in
+/-- `nttAt_agree` with the capacities. -/
+theorem nttFull_agree {d d' : DataMem} {p ev tb : BitVec 64} {dim : Nat} (h : NttFull d p ev tb dim)
+    (hnw : NoWrap p nttBytes) (ha : ∀ a, InRegions (nttRegions p ev tb dim) a → d'.get? a = d.get? a) :
+    NttFull d' p ev tb dim := by
+  have hb : ∀ i < 48, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i) := fun i hi =>
+    ha _ ⟨_, List.mem_cons_self, inRange_add p (n := 48) hi⟩
+  refine ⟨nttAt_agree h.1 hnw ha, ProverAsm.Bus.X64.UsizeAt.of_eq h.2.1 fun i hi => hb i (by omega),
+    ProverAsm.Bus.X64.UsizeAt.of_eq h.2.2 fun i hi => ?_⟩
+  simp only [off]
+  rw [addr_add]
+  exact hb _ (by omega)
+
 /-- **The table at its slot survives a change of memory** that writes only `Writes` of its slot, its buffers handed
 out along the fragment. -/
-theorem nttAt_same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σ : RtState} {d d' : MachineData} {ev tb : BitVec 64} (hN : NttAt d.dmem (frameAt m0 1712) ev tb (codeLogOf m0))
+theorem nttFull_same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
+    {σ : RtState} {d d' : MachineData} {ev tb : BitVec 64} (hN : NttFull d.dmem (frameAt m0 1712) ev tb (codeLogOf m0))
     (hf : ∀ r ∈ [(ev, 8 * (nttEvals (codeLogOf m0)).length), (tb, tableBytes * codeLogOf m0)], 0 < r.2 →
       FreshK σ0 σ m0 r d) (hrt : RtK rt σ0 T pool wp cell sc m0 σ d)
-    (hk0 : Kept m0.dmem d.dmem) {W : BitVec 64 → Prop}
+    (hk0 : KeptOff σ0.own m0.dmem d.dmem) {W : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → Writes S m0 1712 48 σ d a) :
-    NttAt d'.dmem (frameAt m0 1712) ev tb (codeLogOf m0) := by
+    NttFull d'.dmem (frameAt m0 1712) ev tb (codeLogOf m0) := by
   have hF := h.2.2.1
   have hnw : NoWrap (frameAt m0 1712) nttBytes := by
     have : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := hF.2.1
     show (frameAt m0 1712).toNat + 48 ≤ 2 ^ 64
     rw [show (frameAt m0 1712).toNat = (rspOf m0).toNat + 1712 from toNat_add_ofNat _ _ (by omega)]
     omega
-  refine nttAt_agree hN hnw fun a ⟨r, hr, ha⟩ => same_on h hS hrt hk0 (by decide) hf hs hW ?_
+  refine nttFull_agree hN hnw fun a ⟨r, hr, ha⟩ => same_on h hS hrt hk0 (by decide) hf hs hW ?_
   rcases List.mem_cons.mp hr with rfl | hr
   · exact .inl ha
   · exact .inr ⟨r, hr, ha⟩
@@ -285,15 +328,18 @@ blocks live. -/
 theorem NttKe.same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     {ev tb : BitVec 64} {σ σ' : RtState} {d d' : MachineData} (hn : NttKe σ0 m0 ev tb σ d)
     (hrt : RtK rt σ0 T pool wp cell sc m0 σ d)
-    (hk0 : Kept m0.dmem d.dmem) (hk : Kept d.dmem d'.dmem) (hl : KeepsLive σ σ') {W : BitVec 64 → Prop}
+    (hk0 : KeptOff σ0.own m0.dmem d.dmem) (hk : KeptOff σ.own d.dmem d'.dmem) (hl : KeepsLive σ σ')
+      {W : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → Writes S m0 1712 48 σ d a) : NttKe σ0 m0 ev tb σ' d' :=
-  ⟨nttAt_same h hS hn.1 hn.2 hrt hk0 hs hW, fun r hr hn' => (hn.2 r hr hn').keep (hl _ (hn.2 r hr hn').1) hk⟩
+  ⟨nttFull_same h hS hn.1 hn.2 hrt hk0 hs hW, fun r hr hn' =>
+    (hn.2 r hr hn').keep_off (hl _ (hn.2 r hr hn').1) hk (hrt.2.1.1 r (hn.2 r hr hn').1)⟩
 
 /-- **The builder and the table survive a change of memory** that writes only `Writes` of their slots, the
 runtime keeping its blocks live. -/
 theorem BNK.same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {lanes : Nat}
     {σ σ' : RtState} {d d' : MachineData} (hbn : BNK σ0 lanes m0 σ d) (hrt : RtK rt σ0 T pool wp cell sc m0 σ d)
-    (hk0 : Kept m0.dmem d.dmem) (hk : Kept d.dmem d'.dmem) (hl : KeepsLive σ σ') {W : BitVec 64 → Prop}
+    (hk0 : KeptOff σ0.own m0.dmem d.dmem) (hk : KeptOff σ.own d.dmem d'.dmem) (hl : KeepsLive σ σ')
+      {W : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem W) (hW1 : ∀ a, W a → Writes S m0 1344 328 σ d a)
     (hW2 : ∀ a, W a → Writes S m0 1712 48 σ d a) : BNK σ0 lanes m0 σ' d' := by
   obtain ⟨np, up, ups, ev, tb, hb, hn, hap⟩ := hbn

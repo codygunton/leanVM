@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Absorb.Div
+public import ProverAsm.Commit.X64.Absorb.HeadGap
 public import Elf.X64.Sym.Cfg.EdgeFast
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -12,8 +13,10 @@ public meta import Bridge.ProverX64V3Clmul.Code.Commit.MerkleBuilderAbsorb
 # `MerkleBuilder::absorb`: the entry
 
 The walk from the entry (`wEntry`) to the rows' count's divisions, 64-bit (`wD27`) or 32-bit (`wD33`),
-or to the panic of a zero row (`wEP`), each division continued to `c4` from the state `step_div` leaves; the checks of the two edges to `c4`, here with
-the walks (a kernel check of a walk's state is cheap only in its own module).
+or to the panic of a zero row (never taken), each division continued to `c4` from the state `step_div` leaves; the
+checks of the two edges to `c4`, here with the walks (a kernel check of a walk's state is cheap only in its own module).
+The `w*Gap` theorems re-run each walk with the frame alone to write and without the header's `OnceLock` (`headGap`).
+They replace the re-runs with the builder read-only (`runRo`), which could read the `OnceLock`.
 -/
 
 namespace ProverAsm.Commit.X64.Absorb
@@ -28,7 +31,18 @@ set_option Elab.async false
 sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
 sym_walk wD27 := run code (jumpTable code) cuts 28 (afterDiv 40 41 wEntry.S2)
 sym_walk wD33 := run code (jumpTable code) cuts 34 (afterDiv 40 41 wEntry.S1)
-sym_walk wEP := run code (jumpTable code) cuts 318 wEntry.S0
+
+/-- The walks re-run without the header's `OnceLock` (`headGap`), only the frame to write, have the same leaves: they do
+not read it, and they store to the frame alone. -/
+theorem wEntryGap : runGap headGap code (jumpTable code) cuts entry.i entry.S =
+    run code (jumpTable code) cuts entry.i entry.S := by
+  rw [wEntry]; decide +kernel
+theorem wD27Gap : runGap headGap code (jumpTable code) cuts 28 (afterDiv 40 41 wEntry.S2) =
+    run code (jumpTable code) cuts 28 (afterDiv 40 41 wEntry.S2) := by
+  rw [wD27]; decide +kernel
+theorem wD33Gap : runGap headGap code (jumpTable code) cuts 34 (afterDiv 40 41 wEntry.S1) =
+    run code (jumpTable code) cuts 34 (afterDiv 40 41 wEntry.S1) := by
+  rw [wD33]; decide +kernel
 
 /-- The divisions' operands: the rows' bytes `8 · len` (RCX shifted) by the row's (the builder's word at `8`),
 RDX zero. -/
@@ -36,9 +50,6 @@ theorem wE33_regs : wEntry.S1.reg .rax = some (.un .trunc .W32 (.bin .shl .W64 (
     wEntry.S1.reg .rdx = some (.lit 0) ∧ wEntry.S1.reg .r8 = some (.load 1 8 8) := by decide +kernel
 theorem wE27_regs : wEntry.S2.reg .rax = some (.bin .shl .W64 (.var 2) (.lit 3)) ∧
     wEntry.S2.reg .rdx = some (.lit 0) ∧ wEntry.S2.reg .r8 = some (.load 1 8 8) := by decide +kernel
-
-/-- The state at the division by zero's panic does not read the return address. -/
-theorem wEntry_noRet : stFree none wEntry.S0 = true := by decide +kernel
 
 /-- The divisions. -/
 theorem code27 : code[27]? = some (divDir .W64 .r8) := by decide +kernel

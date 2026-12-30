@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Transcript.X64Tier.AddRoot.Entry
+public import ProverAsm.Runtime.X64.ReserveFs
+public import Elf.X64.Sym.Cfg.RtKeep
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.At
 public meta import ProverAsm.Transcript.X64Tier.AddRoot.Cuts
@@ -33,12 +35,62 @@ sym_walk wSlot := run code (jumpTable code) [] slot.i slot.S
 
 @[expose] public section
 
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {Stp : MachineState → Prop}
 
-/-- `add_root` returned from the entry as `AddRootSpec` says, or stopped. -/
-def Done (c : Call) (st : MachineState) : Prop :=
-  (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-    AddRootPost c.rt c.S c.σ c.sponge c.proof c.openings c.h c.root c.m0 st.data) ∨ AtStop st
+/-- `add_root` returned from the entry as `AddRootSpec` says, the proof's capacity as `c.Cap` says. -/
+abbrev RetP (c : Call) (st : MachineState) : Prop :=
+  st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
+    AddRootPost c.rt c.S c.σ c.sponge c.proof c.openings c.h c.root c.m0 st.data ∧
+    ∃ n, WordAt st.data.dmem (c.ps + BitVec.ofNat 64 proofOff) 8 n ∧ c.Cap n
+
+/-- `add_root` returned from the entry as `AddRootSpec` says, the proof's capacity as `c.Cap` says, or stopped as `Stp`
+says. -/
+def Done (Stp : MachineState → Prop) (c : Call) (st : MachineState) : Prop := RetP c st ∨ Stp st
+
+/-- **`do_reserve_and_handle` on the proof's `Vec` when it is full**, from a runtime `rt` that holds at the entry to the
+call's `c.rt`:
+the proof grows by the root's 32 bytes, or the call stops as `Stp` says. The capacity meets `c.Cap` before and after. -/
+def Grows (Stp : MachineState → Prop) (c : Call) : Prop :=
+  c.Cap c.h.proof.cap.toNat ∧ ∃ rt : Runtime, rt.Inv c.σ c.m0.dmem ∧
+    (c.h.proof.cap.toNat < c.proof.length + 32 →
+      ProverAsm.Runtime.X64.ReserveFs.ReserveIn Stp c.Cap rt c.rt c.S c.σ c.h.proof c.proof.length 32)
+
+/-- What `do_reserve_and_handle` called from `m` returns, as `ReserveIn` says: its return, RSP 8 above, the proof's `Vec`
+grown to a capacity that meets `B`. -/
+abbrev RetCaseK (B : Nat → Prop) (rt' : Runtime) (S : Nat) (σ : RtState) (h : VecHdr) (m : MachineData)
+    (st2 : MachineState) : Prop :=
+  st2.pc = retOf m ∧ rspOf st2.data = rspOf m + 8#64 ∧
+    ProverAsm.Statement.RawVec.GrownPost 1 1 rt' S σ h
+      (fun c ↦ (reg m .rsi).toNat + (reg m .rdx).toNat ≤ c ∧ B c) (reg m .rsi).toNat m st2.data
+
+/-- **`ReserveIn` with the stop told with the continuation**: at the entry `m` of the callee (return address `ra`), given
+that every return goes on to `P`, the run reaches `P` or `W P`. `ReserveIn.toK` is the call as `ReserveIn` has it. -/
+def ReserveInK (W : (MachineState → Prop) → MachineState → Prop) (B : Nat → Prop) (rt rt' : Runtime) (S : Nat)
+    (σ : RtState) (h : VecHdr) (len add ra : Nat) (rdi : BitVec 64) : Prop :=
+  ∀ m, ProverAsm.Statement.RawVec.ReservePreFor 1 1 false rt S σ h m → (reg m .rsi).toNat = len →
+    (reg m .rdx).toNat = add → retOf m = Host.addrOf ra → reg m .rdi = rdi → ∀ P : MachineState → Prop,
+    (∀ st2, RetCaseK B rt' S σ h m st2 → Eventually (step1 Host.exe) P st2) →
+    Eventually (step1 Host.exe) (fun s => P s ∨ W P s) ⟨m, Kraken.label! reserveSym⟩
+
+theorem reserveIn_toK {Stp : MachineState → Prop} {B : Nat → Prop} {rt rt' : Runtime} {S : Nat} {σ : RtState}
+    {h : VecHdr} {len add ra : Nat} {rdi : BitVec 64}
+    (hR : ProverAsm.Runtime.X64.ReserveFs.ReserveIn Stp B rt rt' S σ h len add) :
+    ReserveInK (fun _ => Stp) B rt rt' S σ h len add ra rdi :=
+  fun m h1 h2 h3 _ _ _ K => (hR m h1 h2 h3).bind fun st2 hs =>
+    hs.elim (fun r => (K st2 r).mono fun _ h => .inl h) fun s => .done _ (.inr s)
+
+/-- `Grows` with the stop told with the continuation (`W`), the call's return address `k + 77`. -/
+def GrowsK (W : (MachineState → Prop) → MachineState → Prop) (k : Nat) (c : Call) : Prop :=
+  c.Cap c.h.proof.cap.toNat ∧ ∃ rt : Runtime, rt.Inv c.σ c.m0.dmem ∧
+    (c.h.proof.cap.toNat < c.proof.length + 32 →
+      ReserveInK W c.Cap rt c.rt c.S c.σ c.h.proof c.proof.length 32 (k + 77) (c.ps + BitVec.ofNat 64 proofOff))
+
+theorem Grows.toK {Stp : MachineState → Prop} {c : Call} (k : Nat) (h : Grows Stp c) :
+    GrowsK (fun _ => Stp) k c :=
+  by obtain ⟨hc, rt, hi, hR⟩ := h; exact ⟨hc, rt, hi, fun hl => reserveIn_toK (hR hl)⟩
+
+/-- What the run may have released: the runtime's memory and the proof's old block. -/
+abbrev ProofRel (c : Call) : BitVec 64 → Prop := fun p => c.σ.own p ∨ InRegions c.old p
 
 /-- The ranges the walk from `slot` writes: the proof's length, the root's bytes. -/
 abbrev slotLim : List (Nat × Nat × Nat) := [(1, 256, 264), (3, 0, 32)]
@@ -46,8 +98,8 @@ abbrev slotLim : List (Nat × Nat × Nat) := [(1, 256, 264), (3, 0, 32)]
 /-- **From `slot`**: the root's bytes stored after the proof's, the length increased by 32, the
 return, as `AddRootPost` says. -/
 theorem slot_spec (hp : Placed code k) {c : Call} (he : Entry c)
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize slot (X c) (Pt c) g st) :
-    Eventually (step1 Host.exe) (Done c) st := by
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize slot (X c) (Pt c) g st (rtRel (ProofRel c))) :
+    Eventually (step1 Host.exe) (RetP c) st := by
   obtain ⟨⟨⟨σ', pv, mid, hg22⟩, hdf⟩, hg23⟩ := hA.p
   have hpsNO := he.psNO
   have hpsMap := he.psMap
@@ -56,9 +108,10 @@ theorem slot_spec (hp : Placed code k) {c : Call} (he : Entry c)
   have hwf := hA.wf
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   refine At.walk hp hA wSlot (by simp [AllOf, Stop.RetOk])
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl ?_), trivial⟩
-  obtain ⟨hpc', hrsp, hsaved, hsame⟩ := hA.exit hm hpc (lim := slotLim) (by decide +kernel)
-  obtain ⟨-, hs⟩ := hA.leaf hm (lim := slotLim) (by decide +kernel)
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ?_, trivial⟩
+  obtain ⟨hpc', hrsp, hsaved, hsame⟩ := hA.exit_rel hm hpc (lim := slotLim) (by decide +kernel)
+  have hs : SameOutside st.data.dmem st'.data.dmem (InLim (slot.envAt k g st.data) slotLim) :=
+    hm.sameOutside_within hwf (by decide +kernel)
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hwf
   -- The geometry: the `ProverState` (region 1), the 32 bytes after the proof's (region 3).
   have hPS : psSize = 288 := rfl
@@ -163,12 +216,17 @@ theorem slot_spec (hp : Placed code k) {c : Call} (he : Entry c)
   -- The proof's block is live after the call, so no GOT slot's.
   have hpvLive : (pv.ptr, 1 * pv.cap.toNat) ∈ σ'.live :=
     (mid.swap _).mpr (.inr (by rw [hpvb]; exact List.mem_singleton_self _))
-  refine ⟨hpc', hrsp, σ', pv, ⟨hsaved, ?inv, LibcWitness.LiveApart.kept mid.liveApart hk, ?so, ?own,
+  have hcapW : WordAt st'.data.dmem (c.ps + BitVec.ofNat 64 proofOff) 8 pv.cap.toNat := by
+    exact WordAt.keep hhdr.1 hs fun i hi => by
+      rw [addr_add]
+      exact n1 (lo := 240) (hi := 248) (by decide +kernel) (by omega) (by omega) (by decide)
+  refine ⟨hpc', hrsp, ⟨σ', pv, ⟨saved_rt _ hsaved fun _ h => h, ?inv,
+    LibcWitness.LiveApart.kept mid.liveApart hk, ?so, ?own,
     ?got⟩, ⟨?fs, ⟨⟨?cap, ?ptr, hlenW, ?le⟩, BlocksLive.keep hblk hk, ?bytes⟩, ?oh,
     BlocksLive.keep mid.oblocks hk, mid.slotsLen, ?sl, hdisj⟩,
-    mid.swap, ?moved, ?no, ?sdisj, hm.df.trans hdf⟩
+    mid.swap, ?moved, ?no, ?sdisj, hm.df.trans hdf⟩, _, hcapW, mid.cap⟩
   case got =>
-    refine LibcWitness.GotSlots.frame mid.got fun l hl i hi => hs _ fun hR => ?_
+    refine ⟨LibcWitness.GotSlots.frame mid.got fun l hl i hi => hs _ fun hR => ?_, mid.threads⟩
     rcases hRc _ hR with ⟨j, -, hj, he'⟩ | h
     · exact he.gotPs l hl i hi (he' ▸ inRange_add c.ps (by omega))
     · exact mid.got.2.1 _ hpvLive l hl i hi (by simpa only [Nat.one_mul] using hslot _ h)
@@ -233,10 +291,7 @@ theorem slot_spec (hp : Placed code k) {c : Call} (he : Entry c)
   case fs =>
     exact FsAt.keep mid.fs hs fun i hi => n1 (lo := 0) (hi := stateSize) (by decide +kernel)
       (Nat.zero_le _) hi (by decide)
-  case cap =>
-    exact WordAt.keep hhdr.1 hs fun i hi => by
-      rw [addr_add]
-      exact n1 (lo := 240) (hi := 248) (by decide +kernel) (by omega) (by omega) (by decide)
+  case cap => exact hcapW
   case ptr =>
     exact WordAt.keep hhdr.2.1 hs fun i hi => by
       rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add, addr_add]
@@ -303,6 +358,7 @@ theorem Mid.congr [Kraken.Labels] {c : Call} {σ' : RtState} {pv : VecHdr} {d d'
   inv := by rw [h]; exact hm.inv
   liveApart := by rw [h]; exact hm.liveApart
   got := by rw [h]; exact hm.got
+  threads := hm.threads
   vecNO := hm.vecNO
   own := hm.own
   swap := hm.swap
@@ -311,6 +367,7 @@ theorem Mid.congr [Kraken.Labels] {c : Call} {σ' : RtState} {pv : VecHdr} {d d'
   root := by rw [h]; exact hm.root
   vec := by rw [h]; exact hm.vec
   room := hm.room
+  cap := hm.cap
   openings := by rw [h]; exact hm.openings
   oblocks := by rw [h]; exact hm.oblocks
   slotsLen := hm.slotsLen
@@ -336,14 +393,14 @@ theorem Mid.loads [Kraken.Labels] {c : Call} {σ' : RtState} {pv : VecHdr} {d : 
 
 /-- **From `grown`**: the length reloaded, `slot`. -/
 theorem grown_spec (hp : Placed code k) {c : Call} (he : Entry c)
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize grown (X c) (Pg c) g st) :
-    Eventually (step1 Host.exe) (Done c) st := by
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize grown (X c) (Pg c) g st (rtRel (ProofRel c))) :
+    Eventually (step1 Host.exe) (RetP c) st := by
   obtain ⟨⟨σ', pv, mid, hg22⟩, hdf⟩ := hA.p
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   refine At.walk hp hA wGrown (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hd : st'.data.dmem = st.data.dmem := hm.dmem_eq_ro hA.wf rfl
   have hl := mid.loads (E := grown.envAt k g st.data) rfl h5
-  refine slot_spec hp he (hA.next (B := slot) hm hpc (σ := [(25, .load 1 256 8)])
+  refine slot_spec hp he (hA.next_rel (B := slot) hm hpc (σ := [(25, .load 1 256 8)])
     (p := 4) (lim := []) (by decide +kernel) (fresh_none (by decide)) (fun q hq => ?_)
     (fun q hq => by cases hq) (fun a h => h.elim id fun h => (not_inLim_nil h).elim)
     ⟨⟨⟨σ', pv, mid.congr hd, hg22⟩, hm.df.trans hdf⟩, hl.2⟩)

@@ -15,7 +15,8 @@ arrival, goes round again with the unit (`_8`), or climbs the whole level from i
 
 The frame (region 0) is the six pushes, the 56 bytes below them and the callee's return slot: 112 bytes below
 the return address, RSP 8 above the frame's base after the prologue. A local at `k(%rsp)` is at offset
-`8 + k` of region 0. Region 1 is the builder's 328 bytes at RDI (ghost 5), read only. A cut's register holds no load: the
+`8 + k` of region 0. Region 1 is the builder's bytes at RDI (ghost 5) up to its `OnceLock` (byte 288), read
+only: `complete` reads no byte of the `OnceLock`, and none after it. A cut's register holds no load: the
 builder's leaf count `N` and nodes' buffer are the ghosts 42 and 43.
 
 The divisions (`div`, which the executor does not follow) stop a walk; the walk goes on from the state
@@ -48,8 +49,8 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 /-- The frame: the six pushes, 56 bytes and the callee's return slot. -/
 abbrev fsz : Nat := 112
 
-/-- The entry: the frame, the builder (RDI, 328 bytes, read only). -/
-def entry : Cut2 := Cut2.entry fsz [(5, 328)] [] [] 0 [1]
+/-- The entry: the frame, the builder up to its `OnceLock` (RDI, 288 bytes, read only). -/
+def entry : Cut2 := Cut2.entry fsz [(5, 288)] [] [] 0 [1]
 
 /-- The pushed callee-saved registers and the return address. -/
 def pushW : List Write :=
@@ -59,8 +60,8 @@ def pushW : List Write :=
 /-- The builder's pointer at `8(%rsp)`. -/
 def pW : List Write := pushW ++ [⟨0, 16, 8, .ptr 1 0⟩]
 
-/-- The frame and the builder. -/
-def rs2 : List (Nat × Nat) := [(17, fsz + 8), (5, 328)]
+/-- The frame, and the builder up to its `OnceLock`. -/
+def rs2 : List (Nat × Nat) := [(17, fsz + 8), (5, 288)]
 
 /-- A walk's writes: the frame below the return address. -/
 def limF : List (Nat × Nat × Nat) := [(0, 0, fsz)]

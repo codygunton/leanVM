@@ -43,9 +43,10 @@ variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out Out' : BitVec 64 �
 
 /-- **Another outer memory and heap part**: bytes the frame lets change stay in the heap part or the
 outer memory, the regions are none of the new outer memory, born regions' outer bytes outer still. -/
-theorem _root_.NativeRustcX64.Sym.Cfg.At2.reOut (hA : At2 k m0 fsz Out H A P g st) (hfr : ∀ a, H g a ∨ Out a → H' g a ∨ Out' a)
+theorem _root_.NativeRustcX64.Sym.Cfg.At2.reOut {rel : Option (BitVec 64 → Prop)}
+    (hA : At2 k m0 fsz Out H A P g st rel) (hfr : ∀ a, H g a ∨ Out a → H' g a ∨ Out' a)
     (hout : ∀ r b n, (A.regions g)[r]? = some (b, n) → r ∉ A.born → ∀ i < n, ¬ Out' (b + BitVec.ofNat 64 i))
-    (hborn : A.born ≠ [] → ∀ a, Out a → Out' a) (hP : P' g st.data) : At2 k m0 fsz Out' H' A P' g st :=
+    (hborn : A.born ≠ [] → ∀ a, Out a → Out' a) (hP : P' g st.data) : At2 k m0 fsz Out' H' A P' g st rel :=
   ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame.mono fun a h ↦ by
       rcases h with h | h | h | h
       · exact .inl h
@@ -59,7 +60,8 @@ end
 section
 variable [Kraken.Labels] {x : Ctx}
 
-theorem out_mem' : (x.c.out, 8 * x.c.outLen) ∈ tlmRegions x.c x.a := by simp [tlmRegions]
+omit [Kraken.Labels] in
+theorem out_mem' : (x.c.out, 8 * x.c.outLen) ∈ bodyRegions x.c x.a := by simp [bodyRegions]
 
 /-- A byte of the output: off the call's stack, the runtime's memory at the entry, the GOT slots and
 every scratch, data memory at the entry, not outer memory. -/
@@ -68,7 +70,7 @@ theorem outByte_off (hx : Ok x) {p : BitVec 64} (hp : InRange x.c.out (8 * x.c.o
       (∀ i < x.T, ¬ InScratch (scratchCell (x.tbs i) x.off) (x.lines i) p) ∧ ¬ x.Out p ∧
       (x.m0.dmem.get? p).isSome := by
   have hc := hx.regions _ out_mem' _ hp
-  have hm := mapped_of_inRange hx.2.2.2.2.2.2.2.2.1 hp
+  have hm := mapped_of_inRange hx.2.2.2.2.2.2.2.1 hp
   refine ⟨hc.1, fun h ↦ ?_, hc.2.2.1, hc.2.2.2, not_out hc.1 hc.2.1 (hc.2.2.2 0 hx.tlsT), hm⟩
   rcases h with h | h | ⟨i, hi, h⟩
   · exact hc.2.1 h
@@ -79,7 +81,7 @@ theorem outByte_off (hx : Ok x) {p : BitVec 64} (hp : InRange x.c.out (8 * x.c.o
 theorem ro_notOut (hx : Ok x) {q : BitVec 64 × Nat} (hq : q ∈ roRegions x) {p : BitVec 64}
     (hp : InRange q.1 q.2 p) : ¬ InRange x.c.out (8 * x.c.outLen) p := fun ho ↦
   not_inRange_of_apart' (hx.noWrapR _ out_mem') (hx.noWrapR _ (List.mem_of_mem_tail hq))
-    (hx.2.2.2.2.2.2.2.2.2.2.2.1 _ hq) ho hp
+    (hx.2.2.2.2.2.2.2.2.2.2.1 _ hq) ho hp
 
 /-- A tile of the job is in the output. -/
 theorem OutTile.out (hx : Ok x) {t : Nat} (hlo : (reg x.m0 .rsi).toNat ≤ t) (ht : t < (reg x.m0 .rdx).toNat)
@@ -117,7 +119,7 @@ theorem regV_notOut (hx : Ok x) {c : Cut2} (hc : c.rs.take 14 = rsV) {g : Nat �
     rw [e17]
     exact fun i hi ho ↦ (outByte_off hx ho).1 (hx.frameByte hi).2.1
   · obtain ⟨rfl, rfl⟩ := hb; rw [e5]
-    exact ro (q := (x.a, 8)) (by simp [roRegions, tlmRegions, TCapture.reads])
+    exact ro (q := (x.a, 8)) (by simp [roRegions, bodyRegions, TCapture.reads])
   · obtain ⟨rfl, rfl⟩ := hb; rw [e18]; exact got memcpy_mem
   · obtain ⟨rfl, rfl⟩ := hb; rw [e19]; exact got memset_mem
   · obtain ⟨rfl, rfl⟩ := hb; rw [h20]; exact ro cl_mem
@@ -139,13 +141,13 @@ theorem RtIn.frameOut (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} {l
     (h : RtIn x d l len f) (hk : Kept d.dmem d'.dmem) {W : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem W)
     (hW : ∀ p, W p → scratchRet x.m0 x.n p ∨ InRange x.c.out (8 * x.c.outLen) p) : RtIn x d' l len f := by
-  obtain ⟨σ, hrt, hf, hot, hF⟩ := h
+  obtain ⟨σ, hrt, hf, ⟨hot, hth⟩, hF⟩ := h
   have h0 := hx.tlsT
   have notOwn : ∀ p, W p → ¬ σ.own p := fun p hp hown ↦ by
     rcases hW p hp with h | h
     · exact hF.stack hx h hown
     · have ho := outByte_off hx h
-      rcases hF.2.2.2.2.2 p hown with h' | h'
+      rcases hF.2.2.2.2.2.1 p hown with h' | h'
       · exact ho.2.2.2.2.1 h'
       · unfold Unm at h'
         have := ho.2.2.2.2.2
@@ -159,7 +161,9 @@ theorem RtIn.frameOut (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} {l
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2 hs fun s hs' i hi hw ↦ ?_⟩,
     hf.of_sameOutside hk hs fun i hi hw ↦ notCell _ hw (.inl (inRange_self hi)),
-    fun i hi hi0 ↦ (hot i hi hi0).of_sameOutside hk hs fun j hj _ hw ↦ ?_, hF⟩
+    ⟨fun i hi hi0 ↦ (hot i hi hi0).of_sameOutside hk hs fun j hj _ hw ↦ ?_,
+      hth.frame hk (hth.2.2.frame hs fun p hp ↦ .inl ((hW p hp).elim hx.stackMapped
+        fun h ↦ (outByte_off hx h).2.2.2.2.2))⟩, hF⟩
   · rcases hW _ hw with h | h
     · exact hx.gotOffStack hs' hi h
     · exact (outByte_off hx h).2.2.1 s hs' i hi (inRange_one.mpr rfl)

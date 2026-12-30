@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Runtime.LibcWitness.Code
+public import Elf.X64.Sym.Cfg.RtKeep
 public import NativeRustcX64.Mem.Common
 public import ProverAsm.Runtime.Bytes
 public import Bridge.Elf.Infix
@@ -8,7 +9,7 @@ public import Bridge.Elf.Infix
 /-!
 # What the witness's proofs share
 
-Where a block of `libc` sits in the program (`blk`), the address of a label at a block's start
+Where a block of the library `libcOf N` sits in the program (`blk`), the address of a label at a block's start
 (`lbl`), the address after a block (`nxt`); the stack facts every routine needs (`stackOk_zero`,
 `slot_apart`); and a contract proved without the scratch stack weakened to one with it
 (`upToScratch_of`).
@@ -20,29 +21,59 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 
 public section
 
-theorem off_succ {i : Nat} {b : List Directive} (h : blocks[i]? = some b) :
-    off (i + 1) = off i + b.length := by
+/-- Another label does not change a block's length. -/
+theorem length_named (l : Option String) {b : List Directive} (h : b ≠ []) : (named l b).length = b.length := by
+  cases l with
+  | none => rfl
+  | some l =>
+    have := List.length_pos_iff.mpr h
+    show b.tail.length + 1 = b.length
+    rw [List.length_tail]
+    omega
+
+/-- The blocks have the same lengths at all labels. -/
+theorem lengths_of (N : Names) : (blocksOf N).map List.length = blocks.map List.length := by
+  unfold blocks blocksOf
+  simp only [List.map_cons, List.map_nil, length_named _ (show topo ≠ [] by simp [topo]),
+    length_named _ (show dr0 ≠ [] by simp [dr0]), length_named _ (show oc0 ≠ [] by simp [oc0]),
+    length_named _ (show pa ≠ [] by simp [pa])]
+
+theorem off_eq (N : Names) (i : Nat) : (((blocksOf N).take i).map List.length).sum = off i := by
   unfold off
-  rw [List.take_add_one, h, List.map_append, List.sum_append]
+  rw [List.map_take, List.map_take, lengths_of N]
+
+theorem off_succ {N : Names} {i : Nat} {b : List Directive} (h : (blocksOf N)[i]? = some b) :
+    off (i + 1) = off i + b.length := by
+  rw [← off_eq N, ← off_eq N, List.take_add_one, h, List.map_append, List.sum_append]
   simp
 
-section
-variable [Host] {k : Nat}
+/-- Block `i` sits at `off i` in the library. -/
+theorem in_libc {N : Names} {i : Nat} {b : List Directive} (h : (blocksOf N)[i]? = some b) :
+    b.IsInfixAt (libcOf N) (off i) := by
+  rw [← off_eq N]
+  exact List.isInfixAt_flatten h
 
-/-- Block `i` of `libc`, placed at `k`, sits at `k + off i` in the program. -/
-theorem blk (hp : Placed libc k) {i : Nat} {b : List Directive} (h : blocks[i]? = some b)
+section
+variable [Host] {k : Nat} {N : Names}
+
+/-- Block `i` of the library, placed at `k`, sits at `k + off i` in the program. -/
+theorem blk (hp : Placed (libcOf N) k) {i : Nat} {b : List Directive} (h : (blocksOf N)[i]? = some b)
     (hne : b ≠ []) : b.IsInfixAt Host.prog (k + off i) :=
-  (List.isInfixAt_flatten h).trans hp.1 hne
+  (in_libc h).trans hp.1 hne
 
 /-- A label opening block `i` is at the block's address. -/
-theorem lbl (hp : Placed libc k) {i : Nat} {l : Label} {b : List Directive}
-    (h : blocks[i]? = some (.label l :: b)) : Kraken.label! l = Host.addrOf (k + off i) :=
-  hp.label (List.isInfixAt_flatten h).cons.1
+theorem lbl (hp : Placed (libcOf N) k) {i : Nat} {l : Label} {b : List Directive}
+    (h : (blocksOf N)[i]? = some (.label l :: b)) : Kraken.label! l = Host.addrOf (k + off i) :=
+  hp.label (in_libc h).cons.1
+
+/-- The address after block `i` is block `i + 1`'s, for the blocks at any labels. -/
+theorem nxt_of {i : Nat} {b : List Directive} (h : (blocksOf N)[i]? = some b) :
+    Host.addrOf (k + off i + b.length) = Host.addrOf (k + off (i + 1)) := by
+  rw [off_succ h, Nat.add_assoc]
 
 /-- The address after block `i` is block `i + 1`'s. -/
 theorem nxt {i : Nat} {b : List Directive} (h : blocks[i]? = some b) :
-    Host.addrOf (k + off i + b.length) = Host.addrOf (k + off (i + 1)) := by
-  rw [off_succ h, Nat.add_assoc]
+    Host.addrOf (k + off i + b.length) = Host.addrOf (k + off (i + 1)) := nxt_of h
 
 end
 
@@ -62,13 +93,17 @@ theorem scratch_scratchRet {m : MachineData} {S : Nat} {p : BitVec 64} (h : scra
   unfold scratch scratchRet InRange at *
   omega
 
+/-- A run that keeps every mapped byte mapped keeps those outside `R`. -/
+theorem savedOff_of_saved {R : BitVec 64 → Prop} {m m' : MachineData} (h : Saved m m') : SavedOff R m m' :=
+  ⟨h.1, fun p _ hp => h.2 p hp⟩
+
 /-- A runtime that took the state `σ` to `σ` without writing. -/
 theorem rtPost_same [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
     (hpre : RtPre rt S σ m) (hs : Saved m m') (hd : m'.dmem = m.dmem) (G : BitVec 64 → Prop) :
     RtPost rt S σ σ G m m' := by
   obtain ⟨-, hinv, hla, -, hg, -⟩ := hpre
-  refine ⟨hs, by rw [hd]; exact hinv, by rw [hd]; exact hla, fun _ _ => by rw [hd],
-    fun _ h => .inl h, by rw [hd]; exact hg⟩
+  refine ⟨savedOff_of_saved hs, by rw [hd]; exact hinv, by rw [hd]; exact hla, fun _ _ => by rw [hd],
+    fun _ h => .inl h, by rw [hd]; exact hg, rfl, rfl⟩
 
 /-- The live blocks stay mapped in memory that keeps the mapped bytes mapped. -/
 theorem LiveApart.kept {σ : RtState} {d d' : DataMem} (h : LiveApart σ d) (hk : Kept d d') :
@@ -105,7 +140,27 @@ theorem rtPost_frame [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m 
     (hG : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ G (gotAddr l + BitVec.ofNat 64 i)) :
     RtPost rt S σ σ G m m' := by
   obtain ⟨-, -, hla, -, hg, hgo⟩ := hpre
-  refine ⟨hs, hinv, LiveApart.kept hla hk, hso, fun _ h => .inl h, GotSlots.frame hg fun l hl i hi => hso _ ?_⟩
+  refine ⟨savedOff_of_saved hs, hinv, LiveApart.kept hla hk, hso, fun _ h => .inl h,
+    GotSlots.frame hg fun l hl i hi => hso _ ?_, rfl, rfl⟩
+  rintro (h | h | h | h)
+  · exact (hg.1 l hl).2.2 i hi h
+  · exact hgo l hl i hi (scratch_scratchRet h)
+  · exact hG l hl i hi h
+  · have hm := (hg.1 l hl).1.1 i hi
+    rw [Option.isNone_iff_eq_none.mp h] at hm
+    cases hm
+
+/-- `rtPost_frame` of a run that may have released the runtime's own memory. -/
+theorem rtPost_frame_rt [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
+    {G : BitVec 64 → Prop} (hpre : RtPre rt S σ m) (hs : ∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r)
+    (hk : KeptRel (NativeRustcX64.Sym.Cfg.rtRel σ.own) m.dmem m'.dmem) (hinv : rt.Inv σ m'.dmem)
+    (hso : SameOutside m.dmem m'.dmem
+      (fun p ↦ σ.own p ∨ scratch m S p ∨ G p ∨ (m.dmem.get? p).isNone))
+    (hG : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ G (gotAddr l + BitVec.ofNat 64 i)) :
+    RtPost rt S σ σ G m m' := by
+  obtain ⟨-, -, hla, -, hg, hgo⟩ := hpre
+  refine ⟨⟨hs, fun p hp => hk.getRt fun h => hp (.inl h)⟩, hinv, hla.kept_rt hk, hso, fun _ h => .inl h,
+    GotSlots.frame hg fun l hl i hi => hso _ ?_, rfl, rfl⟩
   rintro (h | h | h | h)
   · exact (hg.1 l hl).2.2 i hi h
   · exact hgo l hl i hi (scratch_scratchRet h)

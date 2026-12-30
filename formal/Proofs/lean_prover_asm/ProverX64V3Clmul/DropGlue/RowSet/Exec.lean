@@ -79,9 +79,9 @@ abbrev ro (j : Nat) : Nat := 32 * j
 /-- The entry: region 0 the frame, region 1 the `RowSet`, at RDI. -/
 def eS : SState := init [56, 184] [(.rsp, .ptr 0 ((tF.P + 8 : Nat) : Int)), (.rdi, .ptr 1 0)]
 
-/-- The `RowSet`'s blocks: region 1 the `RowSet`, at RBX, region 2 `free`'s GOT slot. -/
+/-- The `RowSet`'s blocks: region 1 the `RowSet`, at RBX, region 2 `free`'s GOT slot, only read. -/
 def tS : SState :=
-  (init [56, 184, 8] [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0)] [] [] [(.label "free@GOTPCREL", 2, 0)]).withKnownBytes
+  SState.withKnownBytes { init [56, 184, 8] [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0)] [] [] [(.label "free@GOTPCREL", 2, 0)] with roRegions := [2] }
     2 0 8 (.label "free")
 
 /-- A chunk: region 1 its `Vec`'s 24 bytes, R12 eight bytes into them, R13 `free`. -/

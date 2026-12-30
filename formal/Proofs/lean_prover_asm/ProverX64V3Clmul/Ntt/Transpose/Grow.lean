@@ -9,8 +9,9 @@ public meta import ProverX64V3Clmul.Ntt.Transpose.Walks
 With fewer lines than the tile needs (`needOf`, `⌈len_tile / 8⌉`), `.L…_13` calls
 `do_reserve_and_handle` past the capacity (`c98_c379`, through `ReserveSpecFor`) or goes to the
 growth (`c98_c117`). At `c379` and `c117` (`PG`): the tile's facts, the old length `len` (ghost `69`)
-with `8 · len` below the tile's length, the lines to add (ghost `70`), the scratch borrowed with lines
-enough.
+with `8 · len` below the tile's length, the lines to add (ghost `70`), the scratch borrowed at lines `l`, enough.
+
+`LineIn C x l`: the step relation `C` has the closure's bytes (`BodyIn`) and the lines `l`, which the growth zeroes.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transpose
@@ -31,11 +32,15 @@ def needOf (x : Ctx) : Nat := (x.c.chunk + 7) / 8
 
 /-- **In the lines' growth** (`c379`, `c117`, `c132`): the tile's facts, the old length (ghost `j`:
 `69`, then `73`), the tile longer than its words, the lines to add (ghost `70`), the scratch
-borrowed at lines `l` enough for the tile, its length the old one, its buffer as `B` has it. -/
-def PG [Kraken.Labels] (x : Ctx) (j : Nat) (B : BitVec 64 → Prop) (g : Nat → BitVec 64)
+borrowed at lines `l` enough for the tile, its length the old one. -/
+def PG [Kraken.Labels] (x : Ctx) (j : Nat) (l : BitVec 64 × Nat) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   TS x g d ∧ (g j).toNat * 8 < x.c.chunk ∧ g 70 = BitVec.ofNat 64 (needOf x - (g j).toNat) ∧
-    ∃ l, RtIn x d l (g j).toNat (2 ^ 64 - 1) ∧ needOf x ≤ l.2 ∧ B l.1
+    RtIn x d l (g j).toNat (2 ^ 64 - 1) ∧ needOf x ≤ l.2
+
+/-- **The step relation `C` has the closure's bytes and the lines `l`.** -/
+structure LineIn [Host] (C : X64.Conf) (x : Ctx) (l : BitVec 64 × Nat) : Prop extends BodyIn C x where
+  ln : ∀ q, InRange (lineBlock l).1 (lineBlock l).2 q → C.Rd q ∧ C.Wr q
 
 end
 
@@ -90,6 +95,15 @@ theorem Ok.calleeS (hx : Ok x) {d : MachineData} (hrsp : rspOf d = x.fb) {p : Bi
   unfold scratchRet InRange
   omega
 
+/-- **A callee's stack and return address**, at a call from the frame's base, are the call's stack. -/
+theorem Ok.calleeSR (hx : Ok x) {d : MachineData} (hrsp : rspOf d = x.fb) {p : BitVec 64}
+    (h : scratchRet d x.S p) : scratchRet x.m0 x.n p := by
+  obtain ⟨h1, -, -⟩ := hx.n_toNat
+  have hfb := hx.fb_toNat
+  have hS : x.S + 56 ≤ (rspOf d).toNat := by
+    rw [hrsp, hfb]; simp only [Ctx.n, tlmStack, tlmFrame] at h1; omega
+  exact hx.calleeRet hrsp (scratchRet_mono hS (S' := x.S) (by omega) h)
+
 /-- A byte of the call's stack is none of the runtime's memory at the entry. -/
 theorem Ok.stackNotRtMem (hx : Ok x) {p : BitVec 64} (hp : scratchRet x.m0 x.n p) :
     ¬ RtMem x.σ0 x.T x.lines x.m0.dmem p := fun h ↦ by
@@ -115,15 +129,20 @@ end
 section
 variable [Host] {k : Nat} {x : Ctx}
 
+/-- The machine's steps have every byte. -/
+theorem LineIn.all {l : BitVec 64 × Nat} : LineIn X64.Conf.all x l :=
+  { BodyIn.all with ln := fun _ _ ↦ ⟨trivial, trivial⟩ }
+
 /-- **`do_reserve_and_handle`'s call** from `.L…_13`, past the capacity: to `c379` with the lines
 grown, or to a stop. -/
-theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes lineBytes true x.rt x.S)
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g st)
+theorem c98_c379 (hx : Ok x) (hres : ReserveLinesSpec x.rt x.S)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g st (rtRel x.Rel))
     {l : BitVec 64 × Nat} {len : Nat} (hIn : RtIn x st.data l len 0) (hs : len * 8 < x.c.chunk)
     {st1 : MachineState} (hm : Match (c98.envAt k g st.data) w98.S8 st1.data)
     (hpc : Stop.Ok (c98.envAt k g st.data) k st1 (.call reserveLbl 379)) :
     Eventually (step1 Host.exe)
-      (fun st2 ↦ (∃ g', At2 k x.m0 176 x.Out (Hh x) c379 (PG x 69 fun _ ↦ True) g' st2) ∨ AtStop st2) st1 := by
+      (fun st2 ↦ (∃ g', At2 k x.m0 176 x.Out (Hh x) c379 (fun g d ↦ ∃ l, PG x 69 l g d) g' st2 (rtRel x.Rel)) ∨
+        AtStop st2) st1 := by
   obtain ⟨⟨hHG, hlo, hhi, hdone, hmo, -, hdf⟩, hVG⟩ := hA.p
   obtain ⟨σ, hrt0, hF0, hot0, hR⟩ := hIn
   let env := c98.envAt k g st.data
@@ -149,7 +168,7 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes line
     exact hok.1.1.1.1.2
   have hk := hm.kept_ro hA.wf
   have hW := hm.sameOutside_within hA.wf hwi
-  have hk1 : Kept x.m0.dmem st1.data.dmem := hA.kept.trans hk
+  have hk1 : KeptRel (rtRel x.Rel) x.m0.dmem st1.data.dmem := hA.kept.trans hk
   obtain ⟨hIn1, hWf⟩ := c98_borrow hx hA (by decide) hm hwi w98_8_flag ⟨σ, hrt0, hF0, hot0, hR⟩
   obtain ⟨σ1, hrt1, hF1, hot1, hR1⟩ := hIn1
   -- The registers at the call.
@@ -252,25 +271,21 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes line
       exact (hR0.2.2 p (hcellb p hp)).1
     · rw [hrdi] at hin
       exact (hx.linesOff _ (.inl (hcellb _ hin))).2 s hs' i hi (inRange_one.mpr rfl)
-  have unm : ∀ p, (st1.data.dmem.get? p).isNone → Unm x.m0 p := fun p h ↦ by
-    unfold Unm
-    cases h0 : x.m0.dmem.get? p
-    · rfl
-    · have := hk1 p (by rw [h0]; rfl)
-      rw [Option.isNone_iff_eq_none.mp h] at this
-      cases this
+  have unm : ∀ p, (st1.data.dmem.get? p).isNone → x.Out p ∨ Unm x.m0 p := fun p h ↦
+    (hk1.isNoneRt h).imp_left .inr
   have e18 : g 18 = gotAddr "memcpy" :=
     (Env.base_eq (env := env) (b := g 18) (n := 8) rfl).symm.trans (hA.m.labels _ 2 rfl)
   have e19 : g 19 = gotAddr "memset" :=
     (Env.base_eq (env := env) (b := g 19) (n := 8) rfl).symm.trans (hA.m.labels _ 3 rfl)
   have hneed : len < needOf x := by unfold needOf; omega
   rw [reserveLbl_eq] at hpc
-  refine Eventually.mono (At2.callS (H' := Hh x) (P' := PG x 69 fun _ ↦ True) hA hm hpc (hres σ1 (hdrOf l)) hpre rfl
+  refine Eventually.mono (At2.callS (H' := Hh x) (P' := fun g d ↦ ∃ l, PG x 69 l g d) hA hm hpc
+    (hres σ1 (hdrOf l)) ⟨hpre, by rw [hrsiN, hrdx]; unfold needOf; omega⟩ rfl
     (σ := [(69, .load 8 24 8), (70, v70S)]) (res := []) (resM := []) (p := 14)
     (lim := [(0, 0, 104), (8, 0, 8)]) (clim := [(8, 8, 24)]) (cp := [])
     (Rc := fun a ↦ σ1.own a ∨ scratch st1.data x.S a ∨ InRange (lineBlock l).1 (lineBlock l).2 a ∨
       (st1.data.dmem.get? a).isNone) hok ?_) fun st2 h ↦ h.imp (fun h ↦ ⟨_, h⟩) id
-  rintro st2 ⟨σ', h', hpost, hraw, hroom, -, hal', hbl', -, hlive, hmv, hno, -, hdf2⟩
+  rintro st2 ⟨σ', h', hpost, hraw, hroom, -, hal', hbl', -, hlive, hmv, hno, -, hhk, hdf2⟩
   rw [hrdi] at hpost hraw hno
   rw [hrsiN, hrdx] at hroom
   let g' := gC [(69, .load 8 24 8), (70, v70S)] [] [] env st2.data
@@ -281,7 +296,7 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes line
     rw [← hrdx, show reg st1.data .rdx = _ from hm.regs .rdx _ w98_8_regs.2.2.2.1]
     rfl
   have hcapN : needOf x ≤ h'.cap.toNat := by omega
-  have hown1 : ∀ p, σ1.own p → x.Out p ∨ Unm x.m0 p := hR1.2.2.2.2.2
+  have hown1 : ∀ p, σ1.own p → x.Out p ∨ Unm x.m0 p := hR1.2.2.2.2.2.1
   have hfoot : ∀ a, InLim env [(0, 0, 104), (8, 0, 8)] a ∨ (σ1.own a ∨ scratch st1.data x.S a ∨
       (InRange (x.cell + 8#64) 16 a ∨ InRegions ((hdrOf l).block lineBytes) a) ∨
       (st1.data.dmem.get? a).isNone) → Foot x a := fun a h ↦ by
@@ -291,20 +306,22 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes line
     · exact .inl (hx.calleeS hrsp1 h).2
     · exact .inr (.inr (.inr ⟨0, h0, .inl (hcellb a h)⟩))
     · exact (hR1.linesOut h0 (inRegions_hdrOf h)).elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr (.inl h))
-    · exact .inr (.inr (.inl (unm a h)))
+    · exact (unm a h).elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr (.inl h))
   have hs2 := hW.trans hpost.2.2.2.1
   have hmo2 := hmo.trans hx hs2 hfoot
-  refine ⟨⟨hpost.2.2.2.1.mono fun a h ↦ ?_, fun a h ↦ ?_, fun r b n hr i hi h ↦ ?_, hpost.1.2, hpost.1.1⟩,
+  refine ⟨⟨hpost.2.2.2.1.mono fun a h ↦ ?_, fun a h ↦ ?_, fun r b n hr i hi h ↦ ?_,
+      hpost.1.2.map_rt fun a h ↦ h.elim (fun h ↦ ⟨.inl h, own_rel hrt1 (fun i hi ↦ (hR1.1 i hi).1) hR1.2.2.2.1 a h⟩)
+        fun h ↦ ⟨.inr (.inr (.inl (inRegions_hdrOf h))), hR1.linesRel h0 (inRegions_hdrOf h)⟩, hpost.1.1⟩,
     fun c hc ↦ absurd hc List.not_mem_nil, fresh2_none (by decide),
     fun q hq ↦ aliasesV_eval (c := c379) (g' := g') hx rfl hHG hVG hmo2 q
       (by rw [show c379.aliases = aliasesV from rfl] at hq; exact hq),
     fun q hq ↦ by simp [c379, base] at hq, fun a h ↦ ?_,
-    ⟨⟨hHG, hVG, hlo, hhi, hdone.trans hx (Nat.le_of_lt hhi) hs2 hfoot, hmo2, hdf2⟩, by rw [h69n]; exact hs,
-      BitVec.eq_of_toNat_eq (by rw [h70, h69n, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]),
-      (h'.ptr, h'.cap.toNat), by
+    ⟨(h'.ptr, h'.cap.toNat), ⟨hHG, hVG, hlo, hhi, hdone.trans hx (Nat.le_of_lt hhi) hs2 hfoot, hmo2, hdf2⟩,
+      by rw [h69n]; exact hs,
+      BitVec.eq_of_toNat_eq (by rw [h70, h69n, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]), by
         rw [h69n]
-        exact RtIn.of_reserve hx hrt1 hF1 hot1 hR1 hk1 (fun p h ↦ (hx.calleeS hrsp1 h).2) hpost hraw
-          (by omega) (by omega) hal' hbl' hlive hmv hno, hcapN, trivial⟩⟩
+        exact RtIn.of_reserve hx hrt1 hF1 hot1.1 hot1.2 hR1 hk1 (fun p h ↦ (hx.calleeS hrsp1 h).2) hpost hraw
+          (by omega) (by omega) hal' hbl' hlive hmv hno hhk, hcapN⟩⟩
   · rcases h with h | h | (h | h) | h
     · exact .inr (.inl (.inl h))
     · exact .inr (.inl (.inr (.inl h)))
@@ -315,7 +332,7 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes line
     · exact hown1 a h
     · exact .inl (.inl (hx.calleeS hrsp1 h).1)
     · exact hR1.linesOut h0 h
-    · exact .inr (unm a h)
+    · exact unm a h
   · have hr14 : r < 14 := by
       refine Nat.lt_of_not_le fun hc ↦ ?_
       have h' : (c98.regions g)[r]? = some (b, n) := hr
@@ -326,7 +343,7 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes line
     · exact hoff i hi (hR1.2.2.2.1 _ h)
     · exact hA.outer r b n hr (by simp [c98, base]) i hi (.inl (hx.calleeS hrsp1 h).1)
     · exact hoff i hi (hR1.2.1 0 h0 _ (by rw [lines0_zero]; exact h))
-    · exact hoff i hi (.inr (.inl (unm _ h)))
+    · exact (unm _ h).elim (hA.outer r b n hr (by simp [c98, base]) i hi) fun h ↦ hoff i hi (.inr (.inl h))
   · rcases covered_cov (gC_gok _ [] [] env st2.data) w98_8_cov (H' := Hh x g')
         (fun a h ↦ by unfold Hh at h ⊢; rwa [e30]) a h with h | h
     · exact .inl h

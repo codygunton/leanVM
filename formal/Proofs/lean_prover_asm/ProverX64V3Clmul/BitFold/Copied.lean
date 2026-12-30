@@ -69,9 +69,9 @@ theorem copied_labels : copied.labels = gotLs := rfl
 variable [Host] {k : Nat} {c : Call}
 
 /-- **After `memcpy`**: `memset` for the next chunk, or all the tables. -/
-theorem copied_step (hp : Placed code k) (he : Entry c) (hset : MemsetSpec c.S)
+theorem copied_step {K : X64.Conf} {B : BitVec 64 → Prop} (hp : Placed code k) (he : Entry c) (hI : InK K B c) (hset : X64.MemsetR K c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) NoH copied (Pc c) g st) : Goal k c 4 g st := by
+    (hA : At2 k c.m0 frameSize (Out c) NoH copied (Pc B c) g st (rtRel c.σ.own)) : Goal K B k AtStop c 4 g st := by
   obtain ⟨hok, hcv, hW, hrsp, hrdi, hrdx, hrsi, hrbx, hokD, hcvD, hmemD⟩ := ok_copied
   have hP := hA.p
   have hj := hP.jlt
@@ -80,7 +80,7 @@ theorem copied_step (hp : Placed code k) (he : Entry c) (hset : MemsetSpec c.S)
   have hj1 : (g 23 + BitVec.ofNat 64 1).toNat = (g 23).toNat + 1 := by
     rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
   obtain ⟨σ', hrt⟩ := hP.rt
-  refine At2.walk hp hA wCopied ⟨rfl, trivial, trivial⟩
+  refine At2.walkR K.lift hp hA (base_in he hI rfl copied_labels rfl hA) wCopied ⟨rfl, trivial, trivial⟩
     ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the next chunk
     have hne : (g 23).toNat + 1 ≠ c.nc := by
@@ -93,9 +93,9 @@ theorem copied_step (hp : Placed code k) (he : Entry c) (hset : MemsetSpec c.S)
       apply BitVec.eq_of_toNat_eq
       show (g 23 + BitVec.ofNat 64 1).toNat = (g 22).toNat
       rw [hj1, h22, h]
-    refine (memset_call he hset rfl copied_labels hA hm hpc (σ := σC1) hok hcv hW hrsp hrdi hrdx hrsi
+    refine Eventually.monoR (memset_call he hI hset rfl copied_labels hA hm hpc (σ := σC1) hok hcv hW hrsp hrdi hrdx hrsi
       (j := (g 23).toNat + 1) (by omega) ?_ hP.rows hP.df (fun i hi => ?_) ?_ hP.g22 hP.t0 hrt
-      hP.tabs).mono fun st2 ⟨g', hA', h22', h23'⟩ => .inr ⟨2, g', hA', ?_⟩
+      hP.tabs hP.inT) fun st2 ⟨g', hA', h22', h23'⟩ => .inr ⟨2, g', by decide, hA', ?_⟩
     · rw [hm.regs .rbx _ hrbx, eval_rbxSym]
       show g 4 + BitVec.ofNat 64 (192 * ((g 23).toNat + 1)) = _
       rw [show g 4 = c.w from hA.fixed.regs .rsi]
@@ -122,7 +122,7 @@ theorem copied_step (hp : Placed code k) (he : Entry c) (hset : MemsetSpec c.S)
       rw [hj1, h22] at this
       exact this
     have hdm : st'.data.dmem = st.data.dmem := hm.dmem_eq_ro hA.wf hmemD
-    refine .done _ (.inr ⟨5, _, At2.nextF (B := tabDone) (P' := Pd c) (H' := NoH) hA hm hpc
+    refine .done _ (.inr ⟨5, _, by decide, At2.nextF (B := tabDone) (P' := Pd c) (H' := NoH) hA hm hpc
       (k0 := 18) (σ := []) (p := 5) (lim := []) hokD (fresh2_none (Nat.le_refl _))
       (fun q hq => by cases hq) (fun q hq => by cases hq)
       (covered_cov (fun _ _ => rfl) hcvD fun a h => h) ?_, ?_⟩)

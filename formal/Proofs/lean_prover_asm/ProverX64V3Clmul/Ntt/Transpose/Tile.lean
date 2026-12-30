@@ -40,11 +40,11 @@ end
 public section
 variable [Kraken.Labels] {x : Ctx}
 
-theorem tr_mem : (x.c.pTileRows, 8) ∈ roRegions x := by simp [roRegions, tlmRegions, TCapture.reads]
-theorem rw_mem : (x.c.pRowWords, 8) ∈ roRegions x := by simp [roRegions, tlmRegions, TCapture.reads]
-theorem pad_mem : (x.c.pPad, 8) ∈ roRegions x := by simp [roRegions, tlmRegions, TCapture.reads]
-theorem rows_mem : (x.c.pRows, 8) ∈ roRegions x := by simp [roRegions, tlmRegions, TCapture.reads]
-theorem st_mem : (x.c.pStream, 1) ∈ roRegions x := by simp [roRegions, tlmRegions, TCapture.reads]
+theorem tr_mem : (x.c.pTileRows, 8) ∈ roRegions x := by simp [roRegions, bodyRegions, TCapture.reads]
+theorem rw_mem : (x.c.pRowWords, 8) ∈ roRegions x := by simp [roRegions, bodyRegions, TCapture.reads]
+theorem pad_mem : (x.c.pPad, 8) ∈ roRegions x := by simp [roRegions, bodyRegions, TCapture.reads]
+theorem rows_mem : (x.c.pRows, 8) ∈ roRegions x := by simp [roRegions, bodyRegions, TCapture.reads]
+theorem st_mem : (x.c.pStream, 1) ∈ roRegions x := by simp [roRegions, bodyRegions, TCapture.reads]
 
 /-- The tile is a whole chunk of the output. -/
 theorem Ok.tile_le (hx : Ok x) {t : Nat} (ht : t < (reg x.m0 .rdx).toNat)
@@ -53,7 +53,8 @@ theorem Ok.tile_le (hx : Ok x) {t : Nat} (ht : t < (reg x.m0 .rdx).toNat)
   rw [hx.outLen_eq, ← Nat.mul_succ]
   exact Nat.mul_le_mul_left _ (by omega)
 
-theorem out_mem : (x.c.out, 8 * x.c.outLen) ∈ tlmRegions x.c x.a := by simp [tlmRegions]
+omit [Kraken.Labels] in
+theorem out_mem : (x.c.out, 8 * x.c.outLen) ∈ bodyRegions x.c x.a := by simp [bodyRegions]
 
 omit [Kraken.Labels] in
 theorem tileBytes_length {d : DataMem} {t i : Nat} : (x.c.tileBytes d t i).length = 8 := by
@@ -81,21 +82,23 @@ theorem Done.trans (hx : Ok x) {t : Nat} (ht : t ≤ (reg x.m0 .rdx).toNat) {d d
     (h : Done x t d) {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
     (hW : ∀ a, W a → Foot x a) : Done x t d' := fun t' h1 h2 i hi j hj ↦ by
   have hin := hx.outByte h1 h2 ht hi (by rw [tileBytes_length] at hj; exact hj)
-  rw [hs _ fun hw ↦ hx.notFoot out_mem hin (mapped_of_inRange hx.2.2.2.2.2.2.2.2.1 hin) (hW _ hw)]
+  rw [hs _ fun hw ↦ hx.notFoot out_mem hin (mapped_of_inRange hx.2.2.2.2.2.2.2.1 hin) (hW _ hw)]
   exact h t' h1 h2 i hi j hj
 
 /-- The runtime at the head stays under writes on the call's stack. -/
 theorem RtNow.trans (hx : Ok x) {d d' : MachineData} (h : RtNow x d) (hk : Kept d.dmem d'.dmem)
     {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
     (hW : ∀ a, W a → scratchRet x.m0 x.n a) : RtNow x d' := by
-  obtain ⟨σ, l, ⟨hrt, hts, h3, h4, h5, h6⟩, ho⟩ := h
+  obtain ⟨σ, l, ⟨hrt, hts, h3, h4, h5, h6, hth⟩, ho, hh⟩ := h
   refine ⟨σ, l, ⟨⟨x.rt.inv_frame σ _ _ hrt.1 fun p hp ↦ hs p fun hw ↦ ?_,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2 hs
       fun l hl i hi hw ↦ hx.gotOffStack hl hi (hW _ hw)⟩,
     fun i hi ↦ ⟨(hts i hi).1.of_sameOutside hk hs fun j hj _ hw ↦
       hx.scratchOff i hi _ (.inl (inRange_self hj)) (hW _ hw), (hts i hi).2.1, (hts i hi).2.2.1,
-      (hts i hi).2.2.2⟩, h3, h4, h5, h6⟩, ho⟩
+      (hts i hi).2.2.2.1, (hts i hi).2.2.2.2.1,
+      fun p hp ↦ ⟨hk p ((hts i hi).2.2.2.2.2.1 p hp).1, ((hts i hi).2.2.2.2.2.1 p hp).2⟩,
+      (hts i hi).2.2.2.2.2.2⟩, h3, h4, h5, h6, hth⟩, ho, hh.frame hs fun p hp ↦ .inl (hx.stackMapped (hW p hp))⟩
   have hst := hW p hw
   rcases h5 p hp with h | h | ⟨i, hi, h⟩
   · exact hx.stackNotOwn hst h
@@ -108,6 +111,26 @@ end
 
 public section
 variable [Host] {k : Nat} {x : Ctx}
+
+/-- `.L…_13`'s regions past the entry's. -/
+abbrev valRs : List (Nat × Nat) :=
+  [(20, 16), (21, 8), (22, 24), (23, 56), (29, 40), (24, 8), (25, 8), (26, 8), (27, 8), (28, 1)]
+
+/-- **`.L…_13`'s regions past the entry's are read.** -/
+theorem valR_read {g : Nat → BitVec 64} (h : HG x g) (hV : VG x g) :
+    AllOf (fun p : Nat × Nat ↦ ∀ i < p.2, BodyRd x (g p.1 + BitVec.ofNat 64 i)) valRs :=
+  ⟨ro_read cl_mem h.1, ro_read fp_mem h.2.1, ro_read view_mem h.2.2.1, ro_read cap_mem h.2.2.2.1,
+    cell_read h.2.2.2.2.1, ro_read tr_mem hV.1, ro_read rw_mem hV.2.1, ro_read pad_mem hV.2.2.1,
+    ro_read rows_mem hV.2.2.2.1, ro_read st_mem hV.2.2.2.2.1, trivial⟩
+
+/-- **A cut with `.L…_13`'s regions is confined.** -/
+theorem valR_in {c : Cut2} (hx : Ok x) (hc : c.rs = rsV) (hl : c.labels = labs)
+    (hro : ∀ r < c.rs.length, r ∉ c.ro → r = 0 ∨ r = 8) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 176 x.Out H c P g st (rtRel x.Rel)) {C : X64.Conf} (hin : BodyIn C x) (h : HG x g)
+    (hV : VG x g) : Cut.In C.Rd C.Wr c.toCut g :=
+  body_cut_in hx (l := valRs) hc hl hro hA hin
+    (fun _ ↦ ⟨(congrArg (fun l : List (Nat × Nat) ↦ l[8]?) hc).trans rfl, h.2.2.2.2.1⟩) (valR_read h hV)
 
 /-- The tile's length, as the head computes it: the chunk. -/
 theorem v43_eval {env : Env} {a c : Nat} {u : BitVec 64} (ha : a < 2 ^ 64)
@@ -147,7 +170,7 @@ theorem v44_eval {env : Env} {c : Nat} {out u : BitVec 64} (hc : c < 2 ^ 64)
 /-- The regions `.L…_13` adds, the five values: data memory, apart from the frame and the cell, off
 the outer memory. -/
 theorem fresh98 (hx : Ok x) {g' : Nat → BitVec 64} {d : MachineData} (hHG : HG x g') (hVG : VG x g')
-    (e17 : g' 17 = x.fb) (hk' : Kept x.m0.dmem d.dmem) : Fresh2 x.m0 d x.Out c98 g' 9 := by
+    (e17 : g' 17 = x.fb) (hk' : KeptRel (rtRel x.Rel) x.m0.dmem d.dmem) : Fresh2 x.m0 d x.Out c98 g' 9 := by
   obtain ⟨h20, h21, h22, h23, h29, h41, -⟩ := hHG
   obtain ⟨e24, e25, e26, e27, e28, e34, e35, e43, e44⟩ := hVG
   have hmap := hx.capture
@@ -184,7 +207,7 @@ theorem fresh98 (hx : Ok x) {g' : Nat → BitVec 64} {d : MachineData} (hHG : HG
         x.m0.dmem.get? (g' q.1 + BitVec.ofNat 64 i) = none) := by
     intro a n hq' hn hma hro hbo _ ha
     rw [ha]
-    exact hx.freshRo hq' hn hro hbo (hma.of_kept hk') (hrw r)
+    exact hx.freshRo hq' hn hro hbo (hx.roKept hq' hma hk') (hrw r)
   rcases r with _ | _ | _ | _ | _ | _ | _ | _ | _ | r
   iterate 9 exact absurd hr (by decide)
   rcases r with _ | _ | _ | _ | _ | r
@@ -295,10 +318,10 @@ theorem head_VG (hx : Ok x) {g : Nat → BitVec 64} {d : MachineData} (hP : Ph x
 
 /-- **The head to a tile's start** (`.L…_13`). -/
 theorem head_c98 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hh x) head (Ph x) g st) {S : SState} {st' : MachineState}
+    (hA : At2 k x.m0 176 x.Out (Hh x) head (Ph x) g st (rtRel x.Rel)) {S : SState} {st' : MachineState}
     (hok : edgeOk2 σ98 head c98 9 S [(0, 24, 120)] = true)
     (hm : Match (head.envAt k (gD x g) st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + 98)) :
-    ∃ g', At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g' st' := by
+    ∃ g', At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g' st' (rtRel x.Rel) := by
   have hA' := head_gD hA
   have hP := hA'.p
   obtain ⟨⟨h20, h21, h22, h23, h29, h41, ht⟩, hlo, hhi, hdone, hmo, hrt, hdf⟩ := hP
@@ -312,7 +335,7 @@ theorem head_c98 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
   have hW := hm.sameOutside_within hA'.wf hwi
   have hWs : ∀ a, InLim env [(0, 24, 120)] a → scratchRet x.m0 x.n a := fun a h ↦
     (hx.frameLim (c := head) rfl (g17_eq hA') (by decide) h).1
-  have hk' : Kept x.m0.dmem st'.data.dmem := hA'.kept.trans hk
+  have hk' : KeptRel (rtRel x.Rel) x.m0.dmem st'.data.dmem := hA'.kept.trans hk
   have hmo' := hmo.trans hx hW fun a h ↦ .inl (hWs a h)
   have e17 : g' 17 = x.fb := (g17_eq hA' : gD x g 17 = x.fb)
   have e30 : g' 30 = gD x g 30 := rfl

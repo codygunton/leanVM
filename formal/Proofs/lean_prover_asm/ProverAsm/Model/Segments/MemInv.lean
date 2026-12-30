@@ -695,6 +695,12 @@ theorem Clean.spreadLoop_eq (h : s.Clean) {c n : Nat} (v : E) (hn : s.used + 1 â
     have := linkedCount_le_self s.view s.used
     omega)).det (h.spread_spreadsTo c v)
 
+/-- **The larger `used` and one passes suffice**: `spread`'s own bound, larger by `2 ^ 32`, adds
+nothing on a clean segment. -/
+theorem Clean.spread_eq_used (h : s.Clean) (c : Nat) (v : E) :
+    s.spread c v = SegMem.spreadLoop v (max s.seg.used s.mem.used + 1) [c] s :=
+  (h.spreadLoop_eq v (le_refl (s.used + 1))).symm
+
 /-! ### The machine's operations -/
 
 theorem Clean.ensure (h : s.Clean) (k : Nat) : (s.ensure k).Clean :=

@@ -77,6 +77,10 @@ sym_walk wErr := run code (jumpTable code) [] 93 stopS
 sym_walk wFill := run code (jumpTable code) [80] 24 fillS
 sym_walk wPost := run code (jumpTable code) [97, 48] 34 allocS
 sym_walk wErr2 := run code (jumpTable code) [] 97 stopS
+
+/-- The failed allocations have the layout's alignment in RDI: `8` and `64`. -/
+public theorem errRdi : wErr.S0.reg .rdi = some (.lit 8) ∧ wErr2.S0.reg .rdi = some (.lit 64) := by decide +kernel
+
 sym_walk wLoop := run code (jumpTable code) [48, 80] 48 loopS
 sym_walk wExit := run code (jumpTable code) [] 80 exitS
 

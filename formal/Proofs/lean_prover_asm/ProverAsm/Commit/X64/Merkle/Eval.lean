@@ -42,6 +42,17 @@ def capOk : SBool :=
 /-- `num_leaves` is not a power of two. -/
 def notPow2 : SBool := .not (.cmp .eq .W32 (.un .popcnt .W64 (.var 4)) (.lit 1))
 
+/-- The capacity check on a length `l` of nodes and `N` leaves. -/
+def capB (l N : BitVec 64) : Bool :=
+  !(CmpOp.apply .eq .W8 (BinOp.apply .and .W8
+    (BinOp.apply .merge .W8 (BinOp.apply .shr .W64 l (BitVec.ofNat 64 59))
+      (if CmpOp.apply .eq .W64 (BinOp.apply .shr .W64 l (BitVec.ofNat 64 59)) (BitVec.ofNat 64 0) then BitVec.ofNat 64 1
+        else BitVec.ofNat 64 0))
+    (BinOp.apply .merge .W8 (UnOp.apply .popcnt .W64 N)
+      (if !(low .W64 (BinOp.apply .and .W64 (BinOp.apply .shl .W64 l (BitVec.ofNat 64 5))
+        (BinOp.apply .shl .W64 l (BitVec.ofNat 64 5)))).msb then BitVec.ofNat 64 1 else BitVec.ofNat 64 0)))
+    (BitVec.ofNat 64 0))
+
 /-- The cut of `n` leaves. -/
 def cutOf (n : Nat) : Nat := if 4096 ≤ n then 4 else 0
 
@@ -150,6 +161,36 @@ theorem condsEA (hN : env.vars 4 = N) (h2 : capOk.eval env = true)
   have := hlen.2.2
   rw [Nat.shiftLeft_eq, Nat.mod_eq_of_lt (by omega)]
   omega
+
+omit [Kraken.Labels] in
+theorem capB_pow : ∀ kk < 62, capB ((BitVec.ofNat 64 (2 ^ kk) + BitVec.ofNat 64 (2 ^ kk)) >>>
+      cutOf (BitVec.ofNat 64 (2 ^ kk)).toNat - 1#64) (BitVec.ofNat 64 (2 ^ kk)) = true ∧
+    CmpOp.apply .eq .W32 (UnOp.apply .popcnt .W64 (BitVec.ofNat 64 (2 ^ kk))) (BitVec.ofNat 64 1) = true := by
+  decide +kernel
+
+/-- **The first assertions pass** for `2^kk` leaves, `kk ≤ 61`. -/
+theorem conds_pow (hN : env.vars 4 = N) {kk : Nat} (hk : kk ≤ 61) (hpow : N.toNat = 2 ^ kk) :
+    capOk.eval env = true ∧ notPow2.eval env = false := by
+  have hNe : N = BitVec.ofNat 64 (2 ^ kk) := by
+    apply BitVec.eq_of_toNat_eq
+    rw [hpow, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide) (by omega))]
+  have hc := cutS_eval hN
+  have hshift : shiftCount .W64 (cutS.eval env) = cutOf N.toNat := by
+    unfold shiftCount shiftMask
+    rw [toNat_low, hc]
+    unfold cutOf; split <;> rfl
+  have hlenE : lenS.eval env = (N + N) >>> cutOf N.toNat - 1#64 := by
+    simp only [lenS, Sym.eval, BinOp.apply, hN, low_W64, ext_W64, hshift]
+    rfl
+  obtain ⟨h1, h2⟩ := capB_pow kk (by omega)
+  constructor
+  · have e : capOk.eval env = capB (lenS.eval env) (env.vars 4) := rfl
+    rw [e, hlenE, hN, hNe]
+    exact h1
+  · have e : notPow2.eval env = !(CmpOp.apply .eq .W32 (UnOp.apply .popcnt .W64 (env.vars 4)) (BitVec.ofNat 64 1)) :=
+      rfl
+    rw [e, hN, hNe, h2]
+    rfl
 
 end
 

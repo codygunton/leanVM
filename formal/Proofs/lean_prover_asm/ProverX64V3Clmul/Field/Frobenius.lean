@@ -6,7 +6,7 @@ public import ProverAsm.FieldE.F64
 /-!
 # `gf2_64::frobenius` against `ProverAsm.FieldE`'s model (x86-64)
 
-`frobenius64_spec`: rustc's `primitives::field::gf2_64::frobenius`, placed anywhere in the
+`frobenius64_specR`: rustc's `primitives::field::gf2_64::frobenius`, placed anywhere in the
 program, returns `frobenius64 v tbl` (`ProverAsm.FieldE.F64`), for a table `tbl` of 256 words at
 RSI (`TableOf tbl`). It is the calibration's `frobenius_spec` (`Calib.Frobenius`, over the Rust's
 `[[u64; 16]; 16]` as a `Vector`) through `frobenius_eq_frobenius64`.
@@ -108,12 +108,16 @@ theorem kOf_frobenius64_table {tbl : Nat → BitVec 64} {k : Nat}
 
 variable [Host] {k : Nat}
 
-/-- **`frobenius` meets its contract on `frobenius64`.** -/
-theorem frobenius64_spec (hp : Placed Gf264Frobenius.code k) (tbl : Nat → BitVec 64) :
-    Spec (Kraken.Labels.label! ProverX64V3Clmul.Field.Gf264Frobenius.entryLabel) (FrobPre tbl)
-      (FrobPost tbl) := by
+variable {Rd Wr : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
+
+/-- **`frobenius` meets its contract on `frobenius64`, under any step relation** that takes the steps within `Rd` and
+`Wr`, which hold its stack and its table (`FrobeniusIn`). -/
+theorem frobenius64_specR (hlift : ∀ s P, NativeRustcX64.Sym.step1Acc Rd Wr Host.exe s P → tr s P)
+    (hp : Placed Gf264Frobenius.code k) (tbl : Nat → BitVec 64) :
+    Sym.Cfg.SpecR tr (Kraken.Labels.label! ProverX64V3Clmul.Field.Gf264Frobenius.entryLabel)
+      (fun m => FrobPre tbl m ∧ Calib.Frobenius.FrobeniusIn Rd Wr m) (FrobPost tbl) := by
   intro m hP
-  refine Eventually.mono (Calib.Frobenius.frobenius_spec hp (tableVec tbl) m hP) ?_
+  refine Eventually.monoR (Calib.Frobenius.frobenius_specR hlift hp (tableVec tbl) m hP) ?_
   rintro st ⟨hpc, hsp, hrax, hso, hsv, hdf⟩
   refine ⟨hpc, hsp, ?_, hso, hsv, hdf⟩
   rw [hrax, frobenius_eq_frobenius64]

@@ -15,6 +15,8 @@ write the 64 elements at `out`: byte `24 q + 8 k + b` is byte `b` of row `q` of 
 
 namespace ProverX64V3Clmul.KeccakGkr.FoldGroup
 
+open ProverAsm.Runtime (EnvIn roIn rwIn)
+
 open NativeRustcX64 NativeRustcX64.Sym
 
 @[expose] public section
@@ -83,17 +85,19 @@ theorem findWrite_aligned' {r q b : Nat} (hb : b < 8) : ∀ {ws : List Write},
 end
 
 public section
-variable [Host]
+variable [Host] {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 /-- **One pass of the `F192` loop**, checked by `f192Ok`. -/
-theorem f192_iter {blk : List Directive} {off fOff : Nat} {outR : Reg64} {lbl : Label}
+theorem f192_iter (hl : Lift tr Rd Wr) {blk : List Directive} {off fOff : Nat} {outR : Reg64} {lbl : Label}
     (hk : blk.IsInfixAt Host.prog off) (hok : f192Ok blk fOff outR lbl = true)
     (hlbl : Kraken.Labels.label! lbl = Host.addrOf off) (st : MachineState)
     (hpc : st.pc = Host.addrOf off)
     (hwm : Mapped st.data.dmem (fWin fOff st.data) 1056) (hwn : NoWrap (fWin fOff st.data) 1056)
     (hom : Mapped st.data.dmem (reg st.data outR) 96) (hon : NoWrap (reg st.data outR) 96)
-    (hap : Apart (reg st.data outR) 96 (fWin fOff st.data) 1056) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    (hap : Apart (reg st.data outR) 96 (fWin fOff st.data) 1056)
+    (hRf : ∀ i < 1056, Rd (fWin fOff st.data + BitVec.ofNat 64 i))
+    (hRo : ∀ i < 96, Rd (reg st.data outR + BitVec.ofNat 64 i) ∧ Wr (reg st.data outR + BitVec.ofNat 64 i)) :
+    Eventually tr (fun st' ↦
       st'.pc = (if 32#64 + reg st.data .rax = 0#64 then Host.addrOf (off + blk.length)
         else Host.addrOf off) ∧
       reg st'.data .rax = 32#64 + reg st.data .rax ∧
@@ -135,7 +139,8 @@ theorem f192_iter {blk : List Directive} {off fOff : Nat} {outR : Reg64} {lbl : 
     · rw [hb1]
       show reg m outR = reg m outR + BitVec.ofInt 64 0
       simp
-  refine ProverX64V3Clmul.Pool.exec_at_ro hk hx hwf (fun l hl ↦ by cases hl) hpc hm
+  refine exec_atR hl hk hx hwf
+    (EnvIn.of ⟨roIn (ro := [0]) (by decide) hRf, rwIn (ro := [0]) hRo, trivial⟩) (fun l hl ↦ by cases hl) hpc hm
     fun st' hm' hpc' ↦ .done _ ⟨?_, ?_, ?_, fun r h1 h2 ↦ hm'.regs r _ (hr r h1 h2), fun a ↦ ?_, hm'.df⟩
   · simp only [PcOk] at hpc'
     rw [hpc', hlbl]
@@ -177,15 +182,17 @@ theorem f192_iter {blk : List Directive} {off fOff : Nat} {outR : Reg64} {lbl : 
       omega
 
 /-- **The `F192` loop**: from RAX `-512`, the 64 elements written at `outR`. -/
-theorem f192_loop {blk : List Directive} {off fOff : Nat} {outR : Reg64} {lbl : Label}
+theorem f192_loop (hl : Lift tr Rd Wr) {blk : List Directive} {off fOff : Nat} {outR : Reg64} {lbl : Label}
     (hk : blk.IsInfixAt Host.prog off) (hok : f192Ok blk fOff outR lbl = true)
     (hlbl : Kraken.Labels.label! lbl = Host.addrOf off) (hrsp : outR ≠ .rsp)
     (st : MachineState) (hpc : st.pc = Host.addrOf off) (hrax : reg st.data .rax = raxF 0)
     {B : BitVec 64} (hB : B = reg st.data .rsp + BitVec.ofNat 64 fOff - 512#64)
     (hwm : Mapped st.data.dmem B 1536) (hwn : NoWrap B 1536)
     (hom : Mapped st.data.dmem (reg st.data outR) 1536) (hon : NoWrap (reg st.data outR) 1536)
-    (hap : Apart (reg st.data outR) 1536 B 1536) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (off + blk.length) ∧
+    (hap : Apart (reg st.data outR) 1536 B 1536)
+    (hRf : ∀ i < 1536, Rd (B + BitVec.ofNat 64 i))
+    (hRo : ∀ i < 1536, Rd (reg st.data outR + BitVec.ofNat 64 i) ∧ Wr (reg st.data outR + BitVec.ofNat 64 i)) :
+    Eventually tr (fun st' ↦ st'.pc = Host.addrOf (off + blk.length) ∧
       reg st'.data .rax = 0#64 ∧
       reg st'.data outR = reg st.data outR + 1536#64 ∧
       (∀ r, r ≠ .rax → r ≠ outR → reg st'.data r = reg st.data r) ∧
@@ -222,7 +229,7 @@ theorem f192_loop {blk : List Directive} {off fOff : Nat} {outR : Reg64} {lbl : 
     fun i hi ↦ hkeep _ (by
       rw [BitVec.toNat_sub, toNat_add_ofNat _ _ (by omega)]
       omega)
-  refine (f192_iter hk hok hlbl s hpcs ?_ ?_ ?_ ?_ ?_).mono
+  refine (f192_iter hl hk hok hlbl s hpcs ?_ ?_ ?_ ?_ ?_ ?_ ?_).monoR
     fun s' ⟨hpc', hrax', hor', hregs', hmem', hdf'⟩ ↦ ?_
   · intro i hi
     rw [hfw, BitVec.add_assoc, ← BitVec.ofNat_add, hwB _ (by omega)]
@@ -235,6 +242,12 @@ theorem f192_loop {blk : List Directive} {off fOff : Nat} {outR : Reg64} {lbl : 
     · exact hom _ (by omega)
   · unfold NoWrap; omega
   · unfold Apart; omega
+  · intro i hi
+    rw [hfw, BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hRf _ (by omega)
+  · intro i hi
+    rw [hos, BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hRo _ (by omega)
   -- After the pass.
   have hmem1 : ∀ a, s'.data.dmem.get? a = if (a - O).toNat < 96 * (j + 1)
       then some (f192Byte m0.dmem B (a - O).toNat) else m0.dmem.get? a := by

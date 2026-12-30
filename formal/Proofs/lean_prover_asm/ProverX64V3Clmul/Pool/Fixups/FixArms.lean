@@ -10,7 +10,7 @@ public import ProverX64V3Clmul.Pool.Fixups.Panic
 From the jump table's arm for a fixup's table to the fixup's end:
 
 - `FSame m st0 st`: `st` keeps `st0`'s memory but the frame below region offset `64` (the
-  delta's `u32` and the three counts' addresses), RSP, the frame mapped and the direction flag;
+  delta's `u32` and the three counts' addresses), RSP, the frame mapped, the direction flag and XMM0;
 - `AtCnt`: at the count's update (`L32`, directive `277`), RDI the count's address, the delta in
   the frame's `u32` at region offset `20`, the registers `segKeep` and R8 as at the fixup's head;
 - `cnt_step`: from `AtCnt`, the count's update (`cnt_spec`) to `FixPost`, the fixup done;
@@ -21,7 +21,7 @@ namespace ProverX64V3Clmul.Pool.Fixups
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool
 open ProverX64V3Clmul.Execute.ExecuteRunClosure02
-open ProverAsm.Runtime (WordAt AtStop wordOf rmw32 get?_rmw32 wordOf_congr)
+open ProverAsm.Runtime (EnvIn walk_thenIn WordAt wordOf rmw32 get?_rmw32 wordOf_congr)
 open ProverAsm.Model.Segments (Fixup)
 
 @[expose] public section
@@ -33,13 +33,14 @@ abbrev fr (m : MachineData) (o : Nat) : BitVec 64 := stackBelow m 208 + BitVec.o
 def segKeep : List Reg64 := [.rax, .rbx, .rcx, .rsi, .rbp, .r9, .r10, .r12, .r13]
 
 /-- `st` keeps `st0`'s memory but the frame below region offset `64`, RSP at the frame's offset
-`8`, the frame mapped, and the direction flag. -/
+`8`, the frame mapped, the direction flag and XMM0. -/
 structure FSame (m st0 st : MachineData) : Prop where
   out : ∀ q, ¬ InFrame m q → st.dmem.get? q = st0.dmem.get? q
   hi : ∀ j, 64 ≤ j → j < 216 → st.dmem.get? (fr m j) = st0.dmem.get? (fr m j)
   rsp : rspOf st = stackBelow m 200
   frame : Mapped st.dmem (stackBelow m 208) 216
   df : st.df = st0.df
+  x0 : X0Same st0 st
 
 /-- At the count's update: RDI the count's address `a`, the delta `δ` in the frame's `u32` at
 region offset `20`, `segKeep` and R8 as in `st0`. -/
@@ -51,7 +52,7 @@ structure AtCnt (m st0 : MachineData) (a : BitVec 64) (δ : Nat) (st : MachineDa
   r8 : reg st .r8 = reg st0 .r8
 
 /-- A fixup done from `st0`: memory outside the frame `rmw32 a δ` of `st0`'s, the frame from
-region offset `64`, RSP, the frame mapped, the direction flag and `segKeep` as in `st0`, R8 12 past
+region offset `64`, RSP, the frame mapped, the direction flag, XMM0 and `segKeep` as in `st0`, R8 12 past
 `st0`'s. -/
 structure FixPost (m st0 : MachineData) (a : BitVec 64) (δ : Nat) (st : MachineData) : Prop where
   out : ∀ q, ¬ InFrame m q → st.dmem.get? q = (rmw32 a δ st0.dmem).get? q
@@ -61,6 +62,7 @@ structure FixPost (m st0 : MachineData) (a : BitVec 64) (δ : Nat) (st : Machine
   df : st.df = st0.df
   regs : ∀ r ∈ segKeep, reg st r = reg st0 r
   r8 : reg st .r8 = reg st0 .r8 + 12#64
+  x0 : X0Same st0 st
 
 /-- At an arm, for the fixup `f` from its head `st0`: `dispKeep` as in `st0`, RDX `st0`'s R9, R8
 `st0`'s, RDI the count's place, R14 the row's chunk, R15 the row, the delta in the frame. -/
@@ -84,13 +86,13 @@ public section
 
 theorem FSame.refl {m st : MachineData} (hrsp : rspOf st = stackBelow m 200)
     (hf : Mapped st.dmem (stackBelow m 208) 216) : FSame m st st :=
-  ⟨fun _ _ ↦ rfl, fun _ _ _ ↦ rfl, hrsp, hf, rfl⟩
+  ⟨fun _ _ ↦ rfl, fun _ _ _ ↦ rfl, hrsp, hf, rfl, .refl _⟩
 
 theorem FSame.trans {m a b c : MachineData} (h1 : FSame m a b) (h2 : FSame m b c) :
     FSame m a c :=
   ⟨fun q hq ↦ (h2.out q hq).trans (h1.out q hq),
     fun j h1' h2' ↦ (h2.hi j h1' h2').trans (h1.hi j h1' h2'), h2.rsp, h2.frame,
-    h2.df.trans h1.df⟩
+    h2.df.trans h1.df, h1.x0.trans h2.x0⟩
 
 /-- A frame byte is in the frame. -/
 theorem inFrame_fr {m : MachineData} {j : Nat} (hj : j < 216) : InFrame m (fr m j) :=
@@ -115,19 +117,22 @@ theorem not_inRange_fr {m : MachineData} (hnf : NoWrap (stackBelow m 208) 216)
   rw [inRange_iff haw, toNat_add_ofNat _ _ (by omega)]
   omega
 
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {Rd Wr : BitVec 64 → Prop}
 
 /-- **The count's update ends the fixup** (`cnt_spec`): from `AtCnt`, `FixPost`, at `L33` when R8
 reaches the fixups' end `e` (the frame's word at region offset `152`), else at `L12`. -/
 theorem cnt_step (hp : Placed code k) {m st0 : MachineData} {st : MachineState}
-    (hnf : NoWrap (stackBelow m 208) 216) (hpc : st.pc = Host.addrOf (k + 277)) {a : BitVec 64}
-    {δ e : Nat} (h : AtCnt m st0 a δ st.data) (he : WordAt st0.dmem (fr m 152) 8 e)
+    (hnf : NoWrap (stackBelow m 208) 216) (hfr : FrameIn Rd Wr m)
+    (hpc : st.pc = Host.addrOf (k + 277)) {a : BitVec 64}
+    {δ e : Nat}
+    (hrw : ∀ i < 4, Rd (a + BitVec.ofNat 64 i) ∧ Wr (a + BitVec.ofNat 64 i))
+    (h : AtCnt m st0 a δ st.data) (he : WordAt st0.dmem (fr m 152) 8 e)
     (ha : Mapped st0.dmem a 4) (haw : NoWrap a 4) (hap : Apart (stackBelow m 208) 216 a 4) :
-    Eventually (step1 Host.exe) (fun st' ↦ FixPost m st0 a δ st'.data ∧
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ FixPost m st0 a δ st'.data ∧
       st'.pc = if reg st0 .r8 + 12#64 = BitVec.ofNat 64 e then Host.addrOf (k + 284)
         else Host.addrOf (k + 94)) st := by
   have hs := h.same
-  have hfr : ∀ q, InFrame m q → ¬ InRange a 4 q := fun q hq hin ↦ by
+  have hnc : ∀ q, InFrame m q → ¬ InRange a 4 q := fun q hq hin ↦ by
     unfold InFrame at hq
     unfold NoWrap at haw hnf
     unfold Apart at hap
@@ -143,18 +148,18 @@ theorem cnt_step (hp : Placed code k) {m st0 : MachineData} {st : MachineState}
   have ha' : Mapped st.data.dmem a 4 := fun i hi ↦ by
     rw [hs.out _ (hout i hi)]
     exact ha i hi
-  refine (cnt_spec hp hpc hs.rsp hs.frame hnf h.rdi h.delta he' ha' haw hap).mono
-    fun st' ⟨hmem, hr8, hrsp, hk, hdf, hpc'⟩ ↦ ⟨⟨fun q hq ↦ ?_, fun j hj1 hj2 ↦ ?_,
-      hrsp.trans hs.rsp, fun i hi ↦ ?_, hdf.trans hs.df, fun r hr ↦ ?_, ?_⟩, ?_⟩
+  refine (cnt_spec hp hpc hs.rsp hs.frame hnf hfr hrw h.rdi h.delta he' ha' haw hap).monoR
+    fun st' ⟨hmem, hr8, hrsp, hk, hdf, hx, hpc'⟩ ↦ ⟨⟨fun q hq ↦ ?_, fun j hj1 hj2 ↦ ?_,
+      hrsp.trans hs.rsp, fun i hi ↦ ?_, hdf.trans hs.df, fun r hr ↦ ?_, ?_, hs.x0.trans hx⟩, ?_⟩
   · have hw : wordOf st.data.dmem a 4 = wordOf st0.dmem a 4 :=
       wordOf_congr fun i hi ↦ hs.out _ (hout i hi)
     rw [hmem, get?_rmw32, get?_rmw32, hw]
     split
     · rfl
     · exact hs.out q hq
-  · rw [hmem, get?_rmw32, ite_eq_right (hfr _ (inFrame_fr hj2))]
+  · rw [hmem, get?_rmw32, ite_eq_right (hnc _ (inFrame_fr hj2))]
     exact hs.hi j hj1 hj2
-  · rw [hmem, get?_rmw32, ite_eq_right (hfr _ (inFrame_fr hi))]
+  · rw [hmem, get?_rmw32, ite_eq_right (hnc _ (inFrame_fr hi))]
     exact hs.frame i hi
   · have hr' : r ∈ cntKept := by
       simp only [segKeep, List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -194,43 +199,52 @@ buffer the frame's word at code offset `o`, then the pick (`L23`): the count's a
 `dp + 24·row + 8 + 4·field` in RDI at `L32`. -/
 theorem arm24_spec (hp : Placed code k) {j o oN : Nat} {lv : List Leaf}
     (hrun : run code (jumpTable code) cuts j (armS o) = some lv)
-    (hok : Shaped (arm24Good oN) (some lv) = true)
+    (hok : Shaped (dead24 oN) (arm24Good oN) (some lv) = true)
     {m st0 : MachineData} {f : Fixup} {δ : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + j)) (hnf : NoWrap (stackBelow m 208) 216)
+    (hfr : FrameIn Rd Wr m)
     (h : AtArm m st0 f δ st.data) {cp : BitVec 64}
     (hcp : WordAt st.data.dmem (fr m (o + 8)) 8 cp.toNat)
     (hent : Mapped st.data.dmem (entAddr cp (f.row / 2 ^ 14)) 16 ∧
       NoWrap (entAddr cp (f.row / 2 ^ 14)) 16 ∧
       Apart (stackBelow m 208) 216 (entAddr cp (f.row / 2 ^ 14)) 16)
+    (hentR : ∀ q < 16, Rd (entAddr cp (f.row / 2 ^ 14) + BitVec.ofNat 64 q))
     {dp : Nat} (hdp : WordAt st.data.dmem (entAddr cp (f.row / 2 ^ 14)) 8 dp)
-    (hfield : f.field < 3) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 277) ∧
+    (hfield : f.field < 3) {nc len : Nat} (hN : WordAt st.data.dmem (fr m oN) 8 nc) (hct : f.row / 2 ^ 14 < nc)
+    (hlen : WordAt st.data.dmem (entAddr cp (f.row / 2 ^ 14) + 8#64) 8 len) (hlt : f.row % 2 ^ 14 < len) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 277) ∧
       AtCnt m st0 (BitVec.ofNat 64 (dp + 24 * (f.row % 2 ^ 14) + (8 + 4 * f.field))) δ
         st'.data)) st := by
   have hs := h.same
   let env := fenv m st.data [(entAddr cp (f.row / 2 ^ 14), 16)] [1]
   have hwf : env.WFRo := fenv_wf hs.frame hnf (by simpa using hent) (.inl (by simp))
+  have hin : EnvIn Rd Wr env := fenv_in1 hfr hentR
   have hb1 : env.base 1 = entAddr cp (f.row / 2 ^ 14) := fenv_base (r := 0) rfl
   have hcpv : (Sym.load 0 (o + 8) 8).eval env = cp := by
     rw [frame_word hcp, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have hm : Match env (armS o) st.data :=
-    match_ofMachine_ro (ro := [1]) ⟨rfl, rfl, trivial⟩ ⟨fenv_rsp hs.rsp, trivial⟩ trivial trivial
+    match0 (match_ofMachine_ro (ro := [1]) ⟨rfl, rfl, trivial⟩ ⟨fenv_rsp hs.rsp, trivial⟩ trivial trivial
       ⟨by
         show (entAt (.load 0 (o + 8) 8) tri).eval env = env.base 1 + _
         rw [entAt, eval_mkAdd64, eval_mkBin, hcpv]
         simp only [tri, Sym.eval, BinOp.apply, low_W64, ext_W64]
         rw [show env.regs .r14 = _ from h.r14, hb1]
-        exact ent_alias cp _, trivial⟩
+        exact ent_alias cp _, trivial⟩)
   have hdpe : env.load 1 0 8 = BitVec.ofNat 64 dp := load0_eval (by rw [hb1]; exact hdp)
   have hrow : env.regs .r15 = BitVec.ofNat 64 f.row := h.r15
   have h24 := eval_base24 hrow h.rowLt hdpe
-  refine walk_good hp hrun (by simpa [Shaped] using hok) hwf hpc hm hs.frame hnf
-    (fun _ h ↦ .inl h) fun lf _ hg st1 ⟨hm1, _, hpc1⟩ ↦ ?_
+  have hD : ∀ x ∈ dead24 oN, x.1.eval env ≠ x.2 := by
+    refine List.forall_mem_cons.mpr ⟨?_, rowDead_ne hrow h.rowLt h.r14 (load_eval (by rw [hb1]; exact hlen))
+      (by have := wordAt_lt hlen; omega) (frame_word hN) (by have := wordAt_lt hN; omega) hlt hct⟩
+    change (!CmpOp.apply .ult .W8 (reg st.data .rdi) (BitVec.ofNat 64 3)) ≠ true
+    rw [h.rdi, ult8 (by omega) (by decide), decide_eq_true hfield]
+    decide
+  refine walk_good hp hrun (by simpa [Shaped] using hok) hwf hpc hm hin hD fun lf _ hg st1 ⟨hm1, _, hpc1⟩ ↦ ?_
   change Match env lf.S st1.data at hm1
   simp only [arm24Good, Bool.and_eq_true, beq_iff_eq] at hg
   obtain ⟨⟨⟨⟨hstop, -⟩, hlok⟩, hr9⟩, hmem⟩ := hg
   rw [hstop] at hpc1
-  obtain ⟨hrsp1, hf1, hout1, hfr1, hk1, hdf1⟩ := leaf_std hwf hm1 hnf hs.frame (by decide) hlok
+  obtain ⟨hrsp1, hf1, hout1, hfr1, hk1, hdf1, hx1⟩ := leaf_std hwf hm1 hnf hs.frame (by decide) hlok
   -- The three counts' addresses in the frame.
   have h0 : env.regions[0]? = some (stackBelow m 208, 216) := rfl
   have hw : ∀ q < 3, WordAt st1.data.dmem (fr m (40 + 8 * q)) 8
@@ -254,27 +268,28 @@ theorem arm24_spec (hp : Placed code k) {j o oN : Nat} {lv : List Leaf}
   let env2 := fenv m st1.data [] []
   have hwf2 : env2.WFRo := fenv_wf hf1 hnf (by simp) (.inl (by simp))
   have hm2 : Match env2 pickS st1.data :=
-    match_ofMachine_ro (ro := []) ⟨rfl, trivial⟩ ⟨fenv_rsp hrsp1, trivial⟩ trivial
+    match0 (match_ofMachine_ro (ro := []) ⟨rfl, trivial⟩ ⟨fenv_rsp hrsp1, trivial⟩ trivial
       ⟨by
         change (reg st1.data .rdi).toNat < 3
         rw [hrdi1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-        exact hfield, trivial⟩ trivial
+        exact hfield, trivial⟩ trivial)
   have hpk := wPick_ok
   rw [wPick] at hpk
-  refine walk_good hp wPick (by simpa [Shaped] using hpk) hwf2 hpc1 hm2 hf1 hnf
-    (fun _ h ↦ .inl h) fun lf _ hg st2 ⟨hm2', _, hpc2⟩ ↦ ?_
+  refine walk_good hp wPick (by simpa [Shaped] using hpk) hwf2 hpc1 hm2 (fenv_in0 hfr)
+    (fun _ h ↦ absurd h List.not_mem_nil) fun lf _ hg st2 ⟨hm2', _, hpc2⟩ ↦ ?_
   change Match env2 lf.S st2.data at hm2'
   simp only [pickGood, Bool.and_eq_true, beq_iff_eq] at hg
   obtain ⟨⟨⟨⟨⟨hstop2, hlok2⟩, hrbx2⟩, hr92⟩, hrdi2⟩, -⟩ := hg
   rw [hstop2] at hpc2
-  refine .done _ (.inr ⟨hpc2, ?_⟩)
-  obtain ⟨hrsp2, hf2, hout2, hfr2, hk2, hdf2⟩ := leaf_std hwf2 hm2' hnf hf1 (by decide) hlok2
+  refine .done _ ⟨hpc2, ?_⟩
+  obtain ⟨hrsp2, hf2, hout2, hfr2, hk2, hdf2, hx2⟩ := leaf_std hwf2 hm2' hnf hf1 (by decide) hlok2
   have hkept : ∀ r ∈ dispKeep, r ∈ arm24Keep → r ∈ pickKeep →
       reg st2.data r = reg st0 r := fun r h0 h1 h2 ↦
     ((hk2 r h2).trans (hk1 r h1)).trans (h.regs r h0)
   refine ⟨⟨fun q hq ↦ ((hout2 q hq).trans (hout1 q hq)).trans (hs.out q hq),
     fun j hj1 hj2 ↦ ((hfr2 j hj2 (.inr (by omega))).trans (hfr1 j hj2 (.inr hj1))).trans
-      (hs.hi j hj1 hj2), hrsp2, hf2, (hdf2.trans hdf1).trans hs.df⟩, ?_, ?_, fun r hr ↦ ?_, ?_⟩
+      (hs.hi j hj1 hj2), hrsp2, hf2, (hdf2.trans hdf1).trans hs.df,
+      (hs.x0.trans hx1).trans hx2⟩, ?_, ?_, fun r hr ↦ ?_, ?_⟩
   · -- RDI: the picked word.
     refine (hm2'.regs .rdi _ hrdi2).trans ?_
     simp only [Sym.eval]
@@ -314,31 +329,32 @@ def armKeep1 : List Reg64 := [.rax, .rbx, .rcx, .rdx, .rsi, .rbp, .r8, .r10, .r1
 with RDI the address `A`, R9 RDX, writing nothing and keeping `armKeep1`. -/
 theorem arm1_spec (hp : Placed code k) {j : Nat} {S : SState} {lv : List Leaf}
     (hrun : run code (jumpTable code) cuts j S = some lv) {good : Leaf → Bool}
-    (hok : Shaped good (some lv) = true) {keep : List Reg64} {A : Sym}
+    {D : List (SBool × Bool)} (hok : Shaped D good (some lv) = true) {keep : List Reg64} {A : Sym}
     (hgood : ∀ lf, good lf = true → lf.stop = .at 277 ∧ LeafOk lf.S 0 0 keep = true ∧
       lf.S.reg .r9 = some (.reg .rdx) ∧ lf.S.reg .rdi = some A)
     (hkeep : ∀ r ∈ armKeep1, r ∈ keep)
     {m st0 : MachineData} {f : Fixup} {δ : Nat} {st : MachineState}
     {rs : List (BitVec 64 × Nat)} {ro : List Nat} (hwf : (fenv m st.data rs ro).WFRo)
+    (hin : EnvIn Rd Wr (fenv m st.data rs ro))
     (hm : Match (fenv m st.data rs ro) S st.data)
     (hpc : st.pc = Host.addrOf (k + j)) (hnf : NoWrap (stackBelow m 208) 216)
-    (h : AtArm m st0 f δ st.data) {a : BitVec 64} (ha : A.eval (fenv m st.data rs ro) = a) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 277) ∧
+    (h : AtArm m st0 f δ st.data) {a : BitVec 64} (ha : A.eval (fenv m st.data rs ro) = a)
+    (hD : ∀ x ∈ D, x.1.eval (fenv m st.data rs ro) ≠ x.2) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 277) ∧
       AtCnt m st0 a δ st'.data)) st := by
   have hs := h.same
-  refine walk_good hp hrun (by simpa [Shaped] using hok) hwf hpc hm hs.frame hnf
-    (fun _ h ↦ .inl h) fun lf _ hg st1 ⟨hm1, _, hpc1⟩ ↦ ?_
+  refine walk_good hp hrun (by simpa [Shaped] using hok) hwf hpc hm hin hD fun lf _ hg st1 ⟨hm1, _, hpc1⟩ ↦ ?_
   obtain ⟨hstop, hlok, hr9, hrdi⟩ := hgood lf hg
   rw [hstop] at hpc1
-  obtain ⟨hrsp1, hf1, hout1, hfr1, hk1, hdf1⟩ := leaf_std hwf hm1 hnf hs.frame (by decide) hlok
+  obtain ⟨hrsp1, hf1, hout1, hfr1, hk1, hdf1, hx1⟩ := leaf_std hwf hm1 hnf hs.frame (by decide) hlok
   have hk : ∀ r ∈ armKeep1, reg st1.data r = reg st.data r := fun r hr ↦ hk1 r (hkeep r hr)
-  refine .done _ (.inr ⟨hpc1, ⟨⟨fun q hq ↦ (hout1 q hq).trans (hs.out q hq),
+  refine .done _ ⟨hpc1, ⟨⟨fun q hq ↦ (hout1 q hq).trans (hs.out q hq),
     fun j hj1 hj2 ↦ (hfr1 j hj2 (.inr (by omega))).trans (hs.hi j hj1 hj2), hrsp1, hf1,
-    hdf1.trans hs.df⟩, (hm1.regs .rdi _ hrdi).trans ha,
+    hdf1.trans hs.df, hs.x0.trans hx1⟩, (hm1.regs .rdi _ hrdi).trans ha,
     h.delta.of_agree fun i hi ↦ (by
       rw [ProverAsm.Runtime.add_ofNat_ofNat _ rfl]
       exact hfr1 _ (by omega) (.inr (by omega))), fun r hr ↦ ?_,
-    (hk .r8 (by simp [armKeep1])).trans h.r8⟩⟩)
+    (hk .r8 (by simp [armKeep1])).trans h.r8⟩⟩
   simp only [segKeep, List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact (hk _ (by simp [armKeep1])).trans (h.regs _ (by simp [dispKeep]))
@@ -355,26 +371,31 @@ theorem arm1_spec (hp : Placed code k) {j : Nat} {S : SState} {lv : List Leaf}
 address `dp + 16·row + 8` in RDI at `L32`. -/
 theorem armSet_spec (hp : Placed code k) {m st0 : MachineData} {f : Fixup} {δ : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 193))
-    (hnf : NoWrap (stackBelow m 208) 216) (h : AtArm m st0 f δ st.data) {cp : BitVec 64}
+    (hnf : NoWrap (stackBelow m 208) 216) (hfr : FrameIn Rd Wr m)
+    (h : AtArm m st0 f δ st.data) {cp : BitVec 64}
     (hcp : reg st0 .r9 = cp)
     (hent : Mapped st.data.dmem (entAddr cp (f.row / 2 ^ 14)) 16 ∧
       NoWrap (entAddr cp (f.row / 2 ^ 14)) 16 ∧
       Apart (stackBelow m 208) 216 (entAddr cp (f.row / 2 ^ 14)) 16)
-    {dp : Nat} (hdp : WordAt st.data.dmem (entAddr cp (f.row / 2 ^ 14)) 8 dp) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 277) ∧
+    (hentR : ∀ q < 16, Rd (entAddr cp (f.row / 2 ^ 14) + BitVec.ofNat 64 q))
+    {dp : Nat} (hdp : WordAt st.data.dmem (entAddr cp (f.row / 2 ^ 14)) 8 dp) {nc len : Nat}
+    (hN : WordAt st.data.dmem (fr m 80) 8 nc) (hct : f.row / 2 ^ 14 < nc)
+    (hlen : WordAt st.data.dmem (entAddr cp (f.row / 2 ^ 14) + 8#64) 8 len) (hlt : f.row % 2 ^ 14 < len) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 277) ∧
       AtCnt m st0 (BitVec.ofNat 64 (dp + 16 * (f.row % 2 ^ 14) + 8)) δ st'.data)) st := by
   have hs := h.same
   let env := fenv m st.data [(entAddr cp (f.row / 2 ^ 14), 16)] [1]
   have hwf : env.WFRo := fenv_wf hs.frame hnf (by simpa using hent) (.inl (by simp))
+  have hin : EnvIn Rd Wr env := fenv_in1 hfr hentR
   have hb1 : env.base 1 = entAddr cp (f.row / 2 ^ 14) := fenv_base (r := 0) rfl
   have hm : Match env arm2S st.data :=
-    match_ofMachine_ro (ro := [1]) ⟨rfl, rfl, trivial⟩ ⟨fenv_rsp hs.rsp, trivial⟩ trivial trivial
+    match0 (match_ofMachine_ro (ro := [1]) ⟨rfl, rfl, trivial⟩ ⟨fenv_rsp hs.rsp, trivial⟩ trivial trivial
       ⟨by
         show (entAt (.reg .rdx) tri).eval env = env.base 1 + _
         rw [entAt, eval_mkAdd64, eval_mkBin]
         simp only [tri, Sym.eval, BinOp.apply, low_W64, ext_W64]
         rw [show env.regs .rdx = cp from h.rdx.trans hcp, show env.regs .r14 = _ from h.r14, hb1]
-        exact ent_alias cp _, trivial⟩
+        exact ent_alias cp _, trivial⟩)
   have hdpe : env.load 1 0 8 = BitVec.ofNat 64 dp := load0_eval (by rw [hb1]; exact hdp)
   have hok := wArm2_ok
   rw [wArm2] at hok
@@ -385,35 +406,41 @@ theorem armSet_spec (hp : Placed code k) {m st0 : MachineData} {f : Fixup} {δ :
     (fun r hr ↦ by simp only [armKeep1, List.mem_cons, List.not_mem_nil, or_false] at hr
                    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
                      simp [armSetKeep])
-    hwf hm hpc hnf h (eval_setAddr h.r15 h.rowLt hdpe)
+    hwf hin hm hpc hnf h (eval_setAddr h.r15 h.rowLt hdpe) (rowDead_ne h.r15 h.rowLt h.r14 (load_eval (by rw [hb1]; exact hlen))
+      (by have := wordAt_lt hlen; omega) (frame_word hN) (by have := wordAt_lt hN; omega) hlt hct)
 
 /-- **`Keccak`'s arm** (directive `256`): its chunks' buffer the frame's word at code offset `104`,
 the count's address `dp + 176·row + 32 + 4·field` in RDI at `L32`. -/
 theorem armK_spec (hp : Placed code k) {m st0 : MachineData} {f : Fixup} {δ : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 256))
-    (hnf : NoWrap (stackBelow m 208) 216) (h : AtArm m st0 f δ st.data) {cp : BitVec 64}
+    (hnf : NoWrap (stackBelow m 208) 216) (hfr : FrameIn Rd Wr m)
+    (h : AtArm m st0 f δ st.data) {cp : BitVec 64}
     (hcp : WordAt st.data.dmem (fr m 112) 8 cp.toNat)
     (hent : Mapped st.data.dmem (entAddr cp (f.row / 2 ^ 14)) 16 ∧
       NoWrap (entAddr cp (f.row / 2 ^ 14)) 16 ∧
       Apart (stackBelow m 208) 216 (entAddr cp (f.row / 2 ^ 14)) 16)
-    {dp : Nat} (hdp : WordAt st.data.dmem (entAddr cp (f.row / 2 ^ 14)) 8 dp) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 277) ∧
+    (hentR : ∀ q < 16, Rd (entAddr cp (f.row / 2 ^ 14) + BitVec.ofNat 64 q))
+    {dp : Nat} (hdp : WordAt st.data.dmem (entAddr cp (f.row / 2 ^ 14)) 8 dp) (hfield : f.field < 30) {nc len : Nat}
+    (hN : WordAt st.data.dmem (fr m 104) 8 nc) (hct : f.row / 2 ^ 14 < nc)
+    (hlen : WordAt st.data.dmem (entAddr cp (f.row / 2 ^ 14) + 8#64) 8 len) (hlt : f.row % 2 ^ 14 < len) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 277) ∧
       AtCnt m st0 (BitVec.ofNat 64 (dp + 176 * (f.row % 2 ^ 14) + (32 + 4 * f.field))) δ
         st'.data)) st := by
   have hs := h.same
   let env := fenv m st.data [(entAddr cp (f.row / 2 ^ 14), 16)] [1]
   have hwf : env.WFRo := fenv_wf hs.frame hnf (by simpa using hent) (.inl (by simp))
+  have hin : EnvIn Rd Wr env := fenv_in1 hfr hentR
   have hb1 : env.base 1 = entAddr cp (f.row / 2 ^ 14) := fenv_base (r := 0) rfl
   have hcpv : (Sym.load 0 (104 + 8) 8).eval env = cp := by
     rw [frame_word hcp, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have hm : Match env (armS 104) st.data :=
-    match_ofMachine_ro (ro := [1]) ⟨rfl, rfl, trivial⟩ ⟨fenv_rsp hs.rsp, trivial⟩ trivial trivial
+    match0 (match_ofMachine_ro (ro := [1]) ⟨rfl, rfl, trivial⟩ ⟨fenv_rsp hs.rsp, trivial⟩ trivial trivial
       ⟨by
         show (entAt (.load 0 (104 + 8) 8) tri).eval env = env.base 1 + _
         rw [entAt, eval_mkAdd64, eval_mkBin, hcpv]
         simp only [tri, Sym.eval, BinOp.apply, low_W64, ext_W64]
         rw [show env.regs .r14 = _ from h.r14, hb1]
-        exact ent_alias cp _, trivial⟩
+        exact ent_alias cp _, trivial⟩)
   have hdpe : env.load 1 0 8 = BitVec.ofNat 64 dp := load0_eval (by rw [hb1]; exact hdp)
   have hok := wArm5_ok
   rw [wArm5] at hok
@@ -424,7 +451,14 @@ theorem armK_spec (hp : Placed code k) {m st0 : MachineData} {f : Fixup} {δ : N
     (fun r hr ↦ by simp only [armKeep1, List.mem_cons, List.not_mem_nil, or_false] at hr
                    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
                      simp [armKKeep])
-    hwf hm hpc hnf h (eval_kAddr h.r15 h.rowLt hdpe h.rdi)
+    hwf hin hm hpc hnf h (eval_kAddr h.r15 h.rowLt hdpe h.rdi) (List.forall_mem_cons.mpr ⟨by
+      change (!CmpOp.apply .ult .W8 (reg st.data .rdi) (BitVec.ofNat 64 29) &&
+        !CmpOp.apply .eq .W8 (reg st.data .rdi) (BitVec.ofNat 64 29)) ≠ true
+      rw [h.rdi, ult8 (by omega) (by decide)]
+      rcases (by omega : f.field < 29 ∨ f.field = 29) with h1 | h1
+      · simp [h1]
+      · simp [h1, CmpOp.apply], rowDead_ne h.r15 h.rowLt h.r14 (load_eval (by rw [hb1]; exact hlen))
+      (by have := wordAt_lt hlen; omega) (frame_word hN) (by have := wordAt_lt hN; omega) hlt hct⟩)
 
 end
 

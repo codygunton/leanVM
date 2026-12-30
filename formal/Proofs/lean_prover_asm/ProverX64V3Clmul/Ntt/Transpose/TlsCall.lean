@@ -22,9 +22,10 @@ open ProverX64V3Clmul.Ntt.TransposeLaneMajorClosure0Closure0
 @[expose] public section
 
 /-- The runtime at some state `σ` in memory `d`, with the entry's live blocks, owning only what it
-owned at the entry or what was not data memory then. -/
+owned at the entry or what was not data memory then; the threads those of the entry, the hole left alone. -/
 def RtKept [Kraken.Labels] (x : Ctx) (d : DataMem) : Prop :=
-  ∃ σ, RtAt x.rt σ d ∧ σ.live = x.σ0.live ∧ ∀ p, σ.own p → x.σ0.own p ∨ Unm x.m0 p
+  ∃ σ, RtAt x.rt σ d ∧ σ.live = x.σ0.live ∧ (∀ p, σ.own p → x.σ0.own p ∨ Unm x.m0 p) ∧
+    SameThreads x.σ0 σ ∧ x.HoleIn d
 
 /-- At `c15`: RAX's ghost the dispatcher's block, ghost `20` the closure's address, the runtime with
 the entry's live blocks (`RtKept`), the direction flag clear. -/
@@ -56,12 +57,12 @@ theorem RtPre.mono [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ : RtState} {m
 variable [Host] {k : Nat} {x : Ctx}
 
 /-- **The call of `__tls_get_addr`**: from the entry walk's call leaf to `c15`. -/
-theorem to_c15 (hx : Ok x) {tb : BitVec 64} (htls : TlsGetAddrSpec x.rt x.S tb)
+theorem to_c15 (hx : Ok x) (hi : Idx x) {tb : BitVec 64} (htls : TlsGetAddrSpec x.rt x.S tb)
     (hplt : PltJmp "__tls_get_addr") (htb : x.tbs 0 = tb) {st1 : MachineState}
     (hm : Match (entry.envAt k (g0 x) x.m0) wEntry.S1 st1.data)
     (hpc : Stop.Ok (entry.envAt k (g0 x) x.m0) k st1 (.call "__tls_get_addr@PLT" 15)) :
     Eventually (step1 Host.exe) (fun st2 ↦ At2 k x.m0 176 x.Out NoH c15 (P15 x)
-      (gC [(20, .load 1 0 8)] [(.rax, 42)] [] (entry.envAt k (g0 x) x.m0) st2.data) st2) st1 := by
+      (gC [(20, .load 1 0 8)] [(.rax, 42)] [] (entry.envAt k (g0 x) x.m0) st2.data) st2 (rtRel x.Rel)) st1 := by
   have hA := entry_at (k := k) hx
   let env := entry.envAt k (g0 x) x.m0
   have hk : Kept x.m0.dmem st1.data.dmem := hm.kept_ro hA.wf
@@ -100,13 +101,12 @@ theorem to_c15 (hx : Ok x) {tb : BitVec 64} (htls : TlsGetAddrSpec x.rt x.S tb)
     RtPre.mono (ProverX64V3Clmul.Runtime.RtPre.of_push (S := x.S + 56) (j := 176)
       (by rw [show x.S + 56 + 176 = x.n by simp only [Ctx.n, tlmStack, tlmFrame]; omega]
           exact hx.rtPre) hrsp hk hpush) (by omega)
-  have htlsAt := hx.2.2.2.2.1
-  have htlsIn : (tlsIndex, 16) ∈ tlmRegions x.c x.a := by simp [tlmRegions]
+  obtain ⟨htlsAt, htlsOff⟩ := hi
   refine At2.call hA hm hpc (TlsGetAddrSpec.plt htls hplt x.σ0)
     ⟨hpre, by rw [hrdi]; exact fun i hi ↦ hk _ (htlsAt.1 i hi), by rw [hrdi]; exact htlsAt.2.1,
       hm.df.trans hx.1⟩ rfl (Rc := fun a ↦ x.σ0.own a ∨ scratch st1.data x.S a ∨
         (fun _ ↦ False) a ∨ (st1.data.dmem.get? a).isNone) wEntry_1
-    fun st2 ⟨⟨σ', hpost, hlive, hrax⟩, hdf2⟩ ↦ ?_
+    fun st2 ⟨⟨σ', hpost, hlive, hrax, hhk⟩, hdf2⟩ ↦ ?_
   have hscr : ∀ a, scratch st1.data x.S a → InRange x.lo (x.n - 176) a := fun a h ↦ by
     unfold scratch at h
     unfold InRange at h ⊢
@@ -126,9 +126,9 @@ theorem to_c15 (hx : Ok x) {tb : BitVec 64} (htls : TlsGetAddrSpec x.rt x.S tb)
     omega
   have hout : ∀ a, x.σ0.own a ∨ scratch st1.data x.S a ∨ False → x.Out a := fun a h ↦
     h.elim (fun h ↦ .inr (.inl h)) fun h ↦ h.elim (fun h ↦ .inl (hscr a h)) False.elim
-  have hce := CallEff.of_rtpost (E := env) (Out := x.Out) (B := c15)
-    (g' := gC [(20, .load 1 0 8)] [(.rax, 42)] [] env st2.data) (p := 4) (clim := []) hpost hk
-    (fun a h ↦ .inl (hout a (.inl h))) (fun a h ↦ .inl (hout a (.inr (.inl h))))
+  have hce := CallEff.of_rt (Rel := x.Rel) (E := env) (Out := x.Out) (B := c15)
+    (g' := gC [(20, .load 1 0 8)] [(.rax, 42)] [] env st2.data) (p := 4) (clim := []) hpost (Kept.toRel hk)
+    (fun a h ↦ .inl (.inl h)) (fun a h ↦ .inl (.inr h)) (fun a h ↦ .inl (hout a (.inr (.inl h))))
     (fun _ h ↦ h.elim) (fun r b n hr i hi ↦ hk _ (hA.wf.mapped r b n hr i hi))
     (fun r b n hr i hi h ↦ entry_out hx hr hi (hout _ h))
   -- The `tls_index`'s offset word, as at the entry.
@@ -144,7 +144,7 @@ theorem to_c15 (hx : Ok x) {tb : BitVec 64} (htls : TlsGetAddrSpec x.rt x.S tb)
       rw [BitVec.add_assoc, BitVec.add_comm tlsIndex, BitVec.add_sub_cancel, BitVec.toNat_add,
         BitVec.toNat_ofNat, BitVec.toNat_ofNat]
       omega
-    rw [hW _ fun h ↦ (hx.regions _ htlsIn _ hin).1 (hf _ h).1]
+    rw [hW _ fun h ↦ (htlsOff _ hin) (hf _ h).1]
     rfl
   refine ⟨hce, fun c hc ↦ absurd hc List.not_mem_nil, fresh2_none (by decide),
     fun q hq ↦ by simp [c15, pro] at hq, fun q hq ↦ by simp [c15, pro] at hq, fun a h ↦ ?_, ?_⟩
@@ -152,7 +152,8 @@ theorem to_c15 (hx : Ok x) {tb : BitVec 64} (htls : TlsGetAddrSpec x.rt x.S tb)
       h | h
     · exact .inl h
     · exact h.elim
-  · refine ⟨?_, ?_, ⟨σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hlive, fun p hp ↦ ?_⟩, hdf2⟩
+  · refine ⟨?_, ?_, ⟨σ', hpost.rtAt, hlive, fun p hp ↦ ?_, hpost.threads,
+      fun p hp hu ↦ hhk p hp (Ctx.HoleIn.frame (x := x) (fun _ _ h ↦ h) hW (fun a h ↦ .inl ?_) p hp hu)⟩, hdf2⟩
     · show gC _ [(.rax, 42)] [] env st2.data 42 = _
       simp only [gC, List.find?, beq_self_eq_true]
       rw [show st2.data.regs.get64 .rax = reg st2.data .rax from rfl, hrax, hrdi, hoff, htb]
@@ -172,6 +173,7 @@ theorem to_c15 (hx : Ok x) {tb : BitVec 64} (htls : TlsGetAddrSpec x.rt x.S tb)
           rw [Option.isNone_iff_eq_none.mp h] at this
           cases this
       · exact h.elim
+    · exact hx.stack.2.2.isSome_of_inRange (hf a h).1
 
 end
 

@@ -36,9 +36,9 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
 /-- **At `l`**: the flag set, back to `h`; else a panic. -/
 theorem fl_step (hp : Placed code k) (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hS : 64 ≤ S)
     {g : Nat → BitVec 64} {s : MachineState}
-    (hA : AtF k m0 64 σ0 S (Xf st np) fL (PFl rt σ0 st np fp m0) g s) :
-    Eventually (step1 Host.exe) (fun s' => AtStop s' ∨
-      ∃ g', AtF k m0 64 σ0 S (Xf st np) fH (PFh rt σ0 st np fp m0) g' s' ∧ g' 20 = g 20 ∧
+    (hA : AtR k m0 64 σ0 S (Xf st np) fL (PFl rt σ0 st np fp m0) g s) :
+    Eventually (step1 Host.exe) (fun s' => (AtStop s' ∧ ¬ FlagsSet m0.dmem fp) ∨
+      ∃ g', AtR k m0 64 σ0 S (Xf st np) fH (PFh rt σ0 st np fp m0) g' s' ∧ g' 20 = g 20 ∧
         (g' 21).toNat = (g 21).toNat + 1) s := by
   have hrt := fpre_rt h
   have hX : ∀ a, Xf st np a → ¬scratchRet m0 S a := fun a => xf_off h
@@ -82,7 +82,15 @@ theorem fl_step (hp : Placed code k) (h : FinishPre rt S lanes σ0 st np up ups 
       show ((s.data.dmem.get? _).getD 0).toNat = _
       rw [hk, hbyte]; rfl
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wfL ⟨trivial, rfl, trivial⟩ ?_
-  refine ⟨fun s' ⟨hm, hc, hpc⟩ => ?_, fun s' ⟨hm, hc, hpc⟩ => .done _ (.inl (panic_stop hpc)), trivial⟩
+  refine ⟨fun s' ⟨hm, hc, hpc⟩ => ?_, fun s' ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨panic_stop hpc, fun hf => ?_⟩), trivial⟩
+  rotate_left
+  · obtain ⟨f, n, hf, hset⟩ := hf
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (hfp.symm.trans hf))
+    have hc1 := hc.1
+    simp only [SBool.eval, Sym.eval, hload, byte_cond] at hc1
+    refine hset _ hlt (hbyte.trans (congrArg some (Classical.byContradiction fun h0 => ?_)))
+    rw [byte_ne.mpr h0] at hc1
+    exact absurd hc1 (by decide)
   have hc1 := hc.1
   simp only [SBool.eval, Sym.eval, hload, byte_cond, Bool.not_eq_true'] at hc1
   have hb0 : byte ≠ 0 := byte_ne.mp hc1
@@ -94,7 +102,8 @@ theorem fl_step (hp : Placed code k) (h : FinishPre rt S lanes σ0 st np up ups 
     omega
   have e19 : gOf σfN (fL.envAt k g s.data) 19 = g 19 := gOf_low rfl
   have e20 : gOf σfN (fL.envAt k g s.data) 20 = g 20 := gOf_low rfl
-  have hσ' := rtIn_leaf hrt hS hX hA hreg hm (lim := []) (by decide +kernel) (by decide) (fun _ _ _ _ h => by obtain ⟨_, hq, _⟩ := h; cases hq) hσ
+  have hσ' := rtIn_leaf hrt hS hX hA hreg hm (lim := []) (by decide +kernel) (by decide)
+    (fun _ _ _ _ h => by obtain ⟨_, hq, _⟩ := h; cases hq) hσ
   refine .done _ (.inr ⟨_, hA.next (B := fH) hm hpc (σ := σfN) (p := 4) (lim := []) (by decide +kernel)
     (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)

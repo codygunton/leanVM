@@ -3,12 +3,13 @@ module
 public import ProverX64V3Clmul.Shim.Free
 import ProverAsm.Heavy
 public meta import ProverX64V3Clmul.Shim.Cuts
+import all ProverX64V3Clmul.Shim.Cuts
 public meta import ProverX64V3Clmul.Shim.Contracts
 
 /-!
 # `leanvm_prover_prove`: the witness's buffer
 
-`done_final1`, `done_final2`: past the elements, `free` of the witness's buffer (when its capacity
+`done_final1`, `done_ended2`: past the elements, `free` of the witness's buffer (when its capacity
 is not zero), the program's drop, the return.
 -/
 
@@ -42,10 +43,10 @@ theorem wb_cases (hr : RunOk PR c x r) {g : Nat → BitVec 64}
 
 /-- **Past the elements, the first loop**: `free` of the witness's buffer, the program's drop,
 the return. -/
-theorem done_final1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
+theorem done_final1 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k) (hfree : FreeSpec c.rt c.S)
     (hdrop : ProgramDropSpec PR c.rt c.S) {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH (lDone L1 false) (LF C c x r false (r.wb ++ r.bl)) g s) :
+    (hA : At2 c.k c.m0 frameSize c.Out NoH (lDone L1 false) (LF C c x r false (r.wb ++ r.bl)) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s := by
   have hp' := hA.p
   refine At2.walk hp hA wDone1 ⟨trivial, rfl, trivial⟩
@@ -95,11 +96,11 @@ theorem done_final1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
 
 /-- **Past the elements, the second loop**: `free` of the witness's buffer, the program's drop,
 the return. -/
-theorem done_final2 (he : EntryHyp c x R) (hr : RunOk PR c x r)
+theorem done_ended2 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k) (hfree : FreeSpec c.rt c.S)
     (hdrop : ProgramDropSpec PR c.rt c.S) {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH (lDone L2 true) (LF C c x r true (r.wb ++ r.bl)) g s) :
-    Eventually (step1 Host.exe) (Final C c x) s := by
+    (hA : At2 c.k c.m0 frameSize c.Out NoH (lDone L2 true) (LF C c x r true (r.wb ++ r.bl)) g s (rtRel c.σ₀.own)) :
+    Eventually (step1 Host.exe) (Ended C c x) s := by
   have hp' := hA.p
   refine At2.walk hp hA wDone2 ⟨trivial, rfl, trivial⟩
     ⟨fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
@@ -119,7 +120,7 @@ theorem done_final2 (he : EntryHyp c x R) (hr : RunOk PR c x r)
         exact ⟨hrt, hdf, hp'.wptr, hp'.wlen, hp'.wcap, hp'.prog, hp'.len, hp'.fpc, hp'.lt,
           hp'.status, fun bs h ↦ let ⟨hl, hb'⟩ := hp'.bytes bs h; ⟨hl, hb bs hl hb'⟩⟩
     rw [gOf_nil] at h
-    exact wfreed_final2 he hr hp hdrop h
+    exact wfreed_ended2 he hr hp hdrop h
   · have hnz : g 25 ≠ 0#64 := by
       have h := hc
       simp only [CondsOk, AllOf, eval_eq0, beq_eq_false_iff_ne, and_true] at h
@@ -141,7 +142,7 @@ theorem done_final2 (he : EntryHyp c x R) (hr : RunOk PR c x r)
       (by heavy_decide) (by rfl) (by heavy_decide) (by rw [hwb]; simp) hrdi (by heavy_decide)
       (by heavy_decide) hno6 (by decide) (fun _ _ hq ↦ (List.not_mem_nil hq).elim)
       (fun _ _ hq ↦ (List.not_mem_nil hq).elim) fun s2 hrt hdf hb ↦ ?_).bind
-      fun _ h ↦ wfreed_final2 he hr hp hdrop h
+      fun _ h ↦ wfreed_ended2 he hr hp hdrop h
     rw [hwb, List.singleton_append, List.erase_cons_head] at hrt
     exact ⟨hrt, hdf, hp'.wptr, hp'.wlen, hp'.wcap, hp'.prog, hp'.len, hp'.fpc, hp'.lt,
       hp'.status, fun bs h ↦ let ⟨hl, hb'⟩ := hp'.bytes bs h; ⟨hl, hb bs hl hb'⟩⟩

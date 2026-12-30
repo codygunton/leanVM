@@ -44,17 +44,18 @@ theorem lane_base [Kraken.Labels] (hp : Pre m0) {l w : Nat} (hl : l < 25) (hw : 
 end
 
 section
-variable [Host] {m0 : MachineData}
+variable [Host] {m0 : MachineData} {Rd Wr : BitVec 64 → Prop}
 
 /-- **A word of the loops.** -/
-public theorem word_iter {k : Nat} (hp : Placed runCode k) (hpre : Pre m0) {l w : Nat} (hl : l < 25)
+public theorem word_iter {k : Nat} (hp : Placed runCode k) (hpre : Pre m0) (hin : SliceIn Rd Wr m0) {l w : Nat}
+    (hl : l < 25)
     (hw : w < 8) {m : MachineData} (h : WordInv m0 l w m) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (step1Acc Rd Wr Host.exe) (fun st ↦
       (st.pc = Host.addrOf (k + 126) ∧ w + 1 < 8 ∧ WordInv m0 l (w + 1) st.data) ∨
       (st.pc = Host.addrOf (k + 119) ∧ w + 1 = 8 ∧ l + 1 < 25 ∧ LaneInv m0 (l + 1) st.data) ∨
       (st.pc = Host.addrOf (k + 507) ∧ w + 1 = 8 ∧ l + 1 = 25 ∧ Base m0 st.data ∧
         Done m0 200 st.data)) ⟨m, Host.addrOf (k + 126)⟩ := by
-  refine (word_mid hp hpre hl hw h).bind fun st3 h3 ↦ ?_
+  refine (word_mid hp hpre hin hl hw h).bindR fun st3 h3 ↦ ?_
   obtain ⟨d3, pc3⟩ := st3
   obtain ⟨hpc3, hB3, hrcx3, hrax3, hr14_3, hrdx3, hrsi3, hr8_3, hr9_3, hdone3, hwords⟩ := h3
   simp only at hpc3 hB3 hrcx3 hrax3 hr14_3 hrdx3 hrsi3 hr8_3 hr9_3 hdone3 hwords
@@ -77,7 +78,8 @@ public theorem word_iter {k : Nat} (hp : Placed runCode k) (hpre : Pre m0) {l w 
         exact hB3.mem _ (hpre.state _ (by simp only [stateBytes]; omega))
       laneNoWrap := by rw [hbase]; simp only [NoWrap]; omega
       apart := by rw [hbase, hB3.rsp]; simp only [Apart, frameBytes]; omega }
-  refine (scatter_spec hp hsc).mono fun st4 h4 ↦ ?_
+  refine (scatter_spec hp hsc (fun i hi ↦ by rw [hB3.rsp]; exact (hin.frame i hi).1) fun i hi ↦ by
+    rw [hbase, add_ofNat_add]; exact hin.state _ (by simp only [stateBytes]; omega)).monoR fun st4 h4 ↦ ?_
   obtain ⟨hcase, hrdx4, hrsi4, hr8_4, hrsp4, hrcx4, hr9_4, hk4, hdf4, hw4, hkm4, hs4⟩ := h4
   rw [hbase] at hw4 hs4
   rw [hB3.rsp] at hw4
@@ -137,9 +139,9 @@ public theorem word_iter {k : Nat} (hp : Placed runCode k) (hpre : Pre m0) {l w 
 /-- **A lane's start**: from the lane loop's head to the word loop's head of its first word. -/
 public theorem lane_step {k : Nat} (hp : Placed runCode k) {l : Nat}
     {m : MachineData} (h : LaneInv m0 l m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 126) ∧ WordInv m0 l 0 st.data)
+    Eventually (step1Acc Rd Wr Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 126) ∧ WordInv m0 l 0 st.data)
       ⟨m, Host.addrOf (k + 119)⟩ := by
-  refine (lane_spec hp m).mono fun st h1 ↦ ?_
+  refine (lane_spec hp m).monoR fun st h1 ↦ ?_
   obtain ⟨hpc, hrcx, hrdx, hrsi, hr8, hr9, hk, hdf, hkm, hs⟩ := h1
   have hB : Base m0 st.data := h.toBase.step (hk .rsp (by simp [laneKept]))
     (hk .rbx (by simp [laneKept])) (hk .rbp (by simp [laneKept])) (hk .r13 (by simp [laneKept]))
@@ -156,10 +158,10 @@ public theorem lane_step {k : Nat} (hp : Placed runCode k) {l : Nat}
     exact h.done l' w z (by omega) hw hz
 
 /-- **The loops' start**: from directive `98` to the lane loop's head of lane `0`. -/
-public theorem pre_step {k : Nat} (hp : Placed runCode k) (hpre : Pre m0) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 119) ∧ LaneInv m0 0 st.data)
+public theorem pre_step {k : Nat} (hp : Placed runCode k) (hpre : Pre m0) (hin : SliceIn Rd Wr m0) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 119) ∧ LaneInv m0 0 st.data)
       ⟨m0, Host.addrOf (k + 98)⟩ := by
-  refine (pre_spec hp ⟨hpre.align, hpre.frame, hpre.frameNoWrap⟩).mono fun st h1 ↦ ?_
+  refine (pre_spec hp ⟨hpre.align, hpre.frame, hpre.frameNoWrap⟩ hin.frame).monoR fun st h1 ↦ ?_
   obtain ⟨hpc, hr14, hrax, hrcx, hrsp, hk, hdf, hkm, hs⟩ := h1
   have hB : Base m0 st.data := (⟨rfl, rfl, rfl, rfl, rfl, Kept.refl _, SameOutside.refl _ _⟩ :
     Base m0 m0).step hrsp (hk .rbx (by simp [preKept])) (hk .rbp (by simp [preKept]))
@@ -173,28 +175,28 @@ public theorem pre_step {k : Nat} (hp : Placed runCode k) (hpre : Pre m0) :
     exact (BitVec.add_zero _).symm
 
 /-- The loops from a word loop's head, `n` words before the last. -/
-theorem loops_from {k : Nat} (hp : Placed runCode k) (hpre : Pre m0) :
+theorem loops_from {k : Nat} (hp : Placed runCode k) (hpre : Pre m0) (hin : SliceIn Rd Wr m0) :
     ∀ n l w m, 8 * l + w + n = 199 → w < 8 → WordInv m0 l w m →
-      Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 507) ∧ Base m0 st.data ∧
+      Eventually (step1Acc Rd Wr Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 507) ∧ Base m0 st.data ∧
         Done m0 200 st.data) ⟨m, Host.addrOf (k + 126)⟩ := by
   intro n
   induction n with
   | zero =>
     intro l w m hn hw h
-    refine (word_iter hp hpre (by omega) hw h).mono fun st hst ↦ ?_
+    refine (word_iter hp hpre hin (by omega) hw h).monoR fun st hst ↦ ?_
     rcases hst with ⟨-, hw1, -⟩ | ⟨-, -, hl1, -⟩ | ⟨hpc, -, -, hB, hD⟩
     · omega
     · omega
     · exact ⟨hpc, hB, hD⟩
   | succ n ih =>
     intro l w m hn hw h
-    refine (word_iter hp hpre (by omega) hw h).bind fun st hst ↦ ?_
+    refine (word_iter hp hpre hin (by omega) hw h).bindR fun st hst ↦ ?_
     obtain ⟨d, pc⟩ := st
     rcases hst with ⟨hpc, hw1, h'⟩ | ⟨hpc, hw1, hl1, h'⟩ | ⟨-, hw1, hl1, -⟩
     · simp only at hpc; subst hpc
       exact ih l (w + 1) d (by omega) hw1 h'
     · simp only at hpc; subst hpc
-      refine (lane_step hp h').bind fun st2 ⟨hpc2, h2⟩ ↦ ?_
+      refine (lane_step hp h').bindR fun st2 ⟨hpc2, h2⟩ ↦ ?_
       obtain ⟨d2, pc2⟩ := st2
       simp only at hpc2; subst hpc2
       exact ih (l + 1) 0 d2 (by omega) (by omega) h2
@@ -202,16 +204,16 @@ theorem loops_from {k : Nat} (hp : Placed runCode k) (hpre : Pre m0) :
 
 /-- **The loops**: from directive `98`, the machine reaches `507` with every word of the state the
 model's. -/
-public theorem loops_spec {k : Nat} (hp : Placed runCode k) (hpre : Pre m0) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 507) ∧ Base m0 st.data ∧
+public theorem loops_spec {k : Nat} (hp : Placed runCode k) (hpre : Pre m0) (hin : SliceIn Rd Wr m0) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 507) ∧ Base m0 st.data ∧
       Done m0 200 st.data) ⟨m0, Host.addrOf (k + 98)⟩ := by
-  refine (pre_step hp hpre).bind fun st1 ⟨hpc1, h1⟩ ↦ ?_
+  refine (pre_step hp hpre hin).bindR fun st1 ⟨hpc1, h1⟩ ↦ ?_
   obtain ⟨d1, pc1⟩ := st1
   simp only at hpc1; subst hpc1
-  refine (lane_step hp h1).bind fun st2 ⟨hpc2, h2⟩ ↦ ?_
+  refine (lane_step hp h1).bindR fun st2 ⟨hpc2, h2⟩ ↦ ?_
   obtain ⟨d2, pc2⟩ := st2
   simp only at hpc2; subst hpc2
-  exact loops_from hp hpre 199 0 0 d2 rfl (by decide) h2
+  exact loops_from hp hpre hin 199 0 0 d2 rfl (by decide) h2
 
 end
 

@@ -34,10 +34,13 @@ def Rows (c : Call) : Prop := c.len = 8 * c.nc ∧ c.nc ∈ chunkCounts
 before the caller's, each handed out from the entry. -/
 structure RtNow [Kraken.Labels] (c : Call) (σ' : RtState) (blocks : List (BitVec 64 × Nat))
     (d : MachineData) : Prop where
-  at' : RtAt c.rt σ' d.dmem
+  at' : c.real → RtAt c.rt σ' d.dmem
   own : ∀ p, σ'.own p → Heapish c p
+  threads : SameThreads c.σ σ'
   live : σ'.live = blocks ++ c.σ.live
   handed : ∀ b ∈ blocks, Handed c.n c.σ σ' (fun _ ↦ False) c.m0 d b.1 b.2
+  apart : blocks.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2
+  tie : c.tie σ' blocks
 
 /-- Tables `0` to `j - 1` in the tables' block `T`, as `bitFoldNew` has them. -/
 def TabsAt (c : Call) (T : BitVec 64) (j : Nat) (d : DataMem) : Prop :=
@@ -52,7 +55,7 @@ def GotByte [Kraken.Labels] (a : BitVec 64) : Prop :=
   ∃ l ∈ runtimeSyms, ∃ i < 8, a = gotAddr l + BitVec.ofNat 64 i
 
 /-- A byte the function may write with the runtime at `σ'`: none of the runtime's, no GOT slot's. -/
-def Safe [Kraken.Labels] (σ' : RtState) (a : BitVec 64) : Prop := ¬σ'.own a ∧ ¬GotByte a
+def Safe [Kraken.Labels] (c : Call) (σ' : RtState) (a : BitVec 64) : Prop := ¬σ'.own a ∧ (c.real → ¬GotByte a)
 
 end
 
@@ -119,23 +122,24 @@ variable [Kraken.Labels]
 slot's. -/
 theorem RtNow.keep {c : Call} {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d d' : MachineData}
     (h : RtNow c σ' bl d) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
-    (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → Safe σ' a) : RtNow c σ' bl d' := by
-  obtain ⟨⟨hinv, ⟨hla1, hla2, hla3⟩, ⟨hg1, hg2⟩⟩, hown, hlive, hhand⟩ := h
-  refine ⟨⟨c.rt.inv_frame σ' _ _ hinv fun p hp => hs p fun hr => (hR p hr).1 hp,
+    (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → Safe c σ' a) : RtNow c σ' bl d' := by
+  obtain ⟨hat, hown, hth, hlive, hhand, hap, htie⟩ := h
+  refine ⟨fun hr ↦ ?_, hown, hth, hlive, fun b hb => ⟨mapped_kept hk (hhand b hb).1, (hhand b hb).2⟩, hap, htie⟩
+  obtain ⟨hinv, ⟨hla1, hla2, hla3⟩, ⟨hg1, hg2⟩⟩ := hat hr
+  refine ⟨c.rt.inv_frame σ' _ _ hinv fun p hp => hs p fun hr => (hR p hr).1 hp,
     ⟨hla1, hla2, fun b hb => ⟨mapped_kept hk (hla3 b hb).1, (hla3 b hb).2⟩⟩,
-    ⟨fun l hl => ⟨⟨mapped_kept hk (hg1 l hl).1.1, ?_⟩, (hg1 l hl).2⟩, hg2⟩⟩, hown, hlive,
-    fun b hb => ⟨mapped_kept hk (hhand b hb).1, (hhand b hb).2⟩⟩
+    ⟨fun l hl => ⟨⟨mapped_kept hk (hg1 l hl).1.1, ?_⟩, (hg1 l hl).2⟩, hg2⟩⟩
   rw [← (hg1 l hl).1.2]
   unfold wordOf
   congr 1
   refine List.map_congr_left fun i hi => ?_
-  rw [hs _ fun hr => (hR _ hr).2 ⟨l, hl, i, by simpa using hi, rfl⟩]
+  rw [hs _ fun h => (hR _ h).2 hr ⟨l, hl, i, by simpa using hi, rfl⟩]
 
-/-- A byte of a live block is safe. -/
-theorem safe_live {rt : Runtime} {σ' : RtState} {d : DataMem} (hat : RtAt rt σ' d) {b : BitVec 64 × Nat}
-    (hb : b ∈ σ'.live) {i : Nat} (hi : i < b.2) : Safe σ' (b.1 + BitVec.ofNat 64 i) := by
-  refine ⟨hat.2.1.1 b hb i hi, fun ⟨l, hl, j, hj, he⟩ => ?_⟩
-  have hga := hat.2.2.2.1 b hb l hl j hj
+/-- A byte of one of the function's blocks is safe. -/
+theorem safe_live {c : Call} {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : MachineData} (h : RtNow c σ' bl d) {b : BitVec 64 × Nat}
+    (hb : b ∈ bl) {i : Nat} (hi : i < b.2) : Safe c σ' (b.1 + BitVec.ofNat 64 i) := by
+  refine ⟨((h.handed b hb).2.2 i hi).2.1, fun hr ⟨l, hl, j, hj, he⟩ => ?_⟩
+  have hga := (h.at' hr).2.2.2.1 b (by rw [h.live]; exact List.mem_append_left _ hb) l hl j hj
   rw [← he] at hga
   exact hga (inRange_of_lt _ hi)
 
@@ -153,12 +157,12 @@ theorem not_own_clean {c : Call} {σ' : RtState} (hown : ∀ p, σ'.own p → He
 
 /-- The frame's bytes are safe. -/
 theorem safe_frame {c : Call} (he : Entry c) {σ' : RtState} (hown : ∀ p, σ'.own p → Heapish c p)
-    {i : Nat} (hi : i < frameSize + 8) : Safe σ' (c.base + BitVec.ofNat 64 i) := by
-  refine ⟨not_own_clean hown he.frame_clean hi, fun ⟨l, hl, j, hj, he'⟩ => ?_⟩
+    {i : Nat} (hi : i < frameSize + 8) : Safe c σ' (c.base + BitVec.ofNat 64 i) := by
+  refine ⟨not_own_clean hown he.frame_clean hi, fun _ ⟨l, hl, j, hj, he'⟩ => ?_⟩
   obtain ⟨h1, h2, h3, h4⟩ := he.rsp_toNat
   have hF := frameSize_eq
   have hS : c.n = frameSize + c.S := rfl
-  have hnw := (he.got.1 l hl).2.1
+  have hnw := he.gotNw l hl
   unfold NoWrap at hnw
   refine he.gotOff l hl j hj ?_
   rw [← he']
@@ -168,8 +172,8 @@ theorem safe_frame {c : Call} (he : Entry c) {σ' : RtState} (hown : ∀ p, σ'.
 
 /-- The result's bytes are safe. -/
 theorem safe_out {c : Call} (he : Entry c) {σ' : RtState} (hown : ∀ p, σ'.own p → Heapish c p)
-    {i : Nat} (hi : i < outBytes) : Safe σ' (c.out + BitVec.ofNat 64 i) := by
-  refine ⟨not_own_clean hown he.out_clean hi, fun ⟨l, hl, j, hj, he'⟩ => ?_⟩
+    {i : Nat} (hi : i < outBytes) : Safe c σ' (c.out + BitVec.ofNat 64 i) := by
+  refine ⟨not_own_clean hown he.out_clean hi, fun _ ⟨l, hl, j, hj, he'⟩ => ?_⟩
   refine he.outGot l hl j hj ?_
   rw [← he']
   exact inRange_of_lt _ hi

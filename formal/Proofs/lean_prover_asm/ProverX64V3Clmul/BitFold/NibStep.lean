@@ -5,7 +5,7 @@ public import ProverX64V3Clmul.BitFold.Nib
 /-!
 # `BitFold::new`, x86v3clmul: the nibble block
 
-- `tabDone_step`: after the tables, `malloc(192 len)` for the nibble block (the return on an empty
+- `tabDone_call`: after the tables, the call of `malloc(192 len)` for the nibble block (the return on an empty
   row is ruled out by `Rows`);
 - `alloc2_step`: a stop on a null pointer, or the nibble loop's first entry;
 - `nib_fresh`: the chunk's weights and the entry's place in the nibble block are fresh at an edge
@@ -46,25 +46,27 @@ theorem eval_nibsSym [Kraken.Labels] (env : Env) (h : (env.vars 3).toNat < 1025)
 variable [Host] {k : Nat} {c : Call}
 
 /-- The tables stay across a runtime call that keeps the block live. -/
-theorem tabs_post {T : BitVec 64} {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)} {d1 d2 : MachineData}
+theorem tabs_post {T : BitVec 64} {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d1 d2 : MachineData}
     (he : Entry c) (hrt : RtNow c σ' bl d1) (hT : (T, tabsLen c) ∈ bl) (hd : rspOf d1 = c.base)
-    (hpost : RtPost c.rt c.S σ' σ'' (fun _ ↦ False) d1 d2) {j : Nat} (hj : j ≤ c.nc)
+    (hpost : RtEff c σ' d1 d2) {j : Nat} (hj : j ≤ c.nc)
     (h : TabsAt c T j d1.dmem) : TabsAt c T j d2.dmem := by
   have hblk := hrt.heapish hT
-  have hlive : (T, tabsLen c) ∈ σ'.live := by rw [hrt.live]; exact List.mem_append_left _ hT
-  refine h.keep hj fun i hi => hpost.2.2.2.1 _ fun h => ?_
+  refine h.keep hj fun i hi => hpost.frame _ fun h => ?_
   rcases h with h | h | h | h
-  · exact (safe_live hrt.at' hlive hi).1 h
+  · exact (safe_live hrt hT hi).1 h
   · exact he.not_scratchRet_of_heapish (hblk i hi) (he.scratch_sub hd (scratchRet_of_scratch h))
   · exact h
   · have := (hrt.handed _ hT).1 i hi
     rw [Option.isNone_iff_eq_none.mp h] at this
     exact absurd this (by decide)
 
-/-- **After the tables**: `malloc` for the nibble block. -/
-theorem tabDone_step (hp : Placed code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
+/-- **After the tables**: the call of `malloc` for the nibble block, whose return is the cut `alloc2`. -/
+theorem tabDone_call {K : X64.Conf} {B : BitVec 64 → Prop} (hp : Placed code k) (he : Entry c) (hI : InK K B c)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) NoH tabDone (Pd c) g st) : Goal k c 5 g st := by
+    (hA : At2 k c.m0 frameSize (Out c) NoH tabDone (Pd c) g st (rtRel c.σ.own)) : Eventually K.tr (fun st1 ↦ ∃ σ', MalAt c σ' [(g 21, tabsLen c)] (nibsLen c) st1 ∧
+      ∀ (B' : BitVec 64 → Prop) st2, MalRet c σ' [(g 21, tabsLen c)] (nibsLen c) st1 st2 →
+        (reg st2.data .rax ≠ 0 → ∀ q, InRange (reg st2.data .rax) (nibsLen c) q → B' q) →
+        ∃ g', At2 k c.m0 frameSize (Out c) NoH alloc2 (Pa2 B' c) g' st2 (rtRel c.σ.own)) st := by
   obtain ⟨hok, hcv, hW, hrsp, hrdi⟩ := ok_tabDone
   have hP := hA.p
   have hnc := hP.rows.nc_lt
@@ -72,7 +74,7 @@ theorem tabDone_step (hp : Placed code k) (he : Entry c) (hmal : MallocSpec c.rt
   have h3 : (g 3).toNat = c.len := by rw [hg3]; exact he.rdx
   have hlen := hP.rows.1
   obtain ⟨σ', hrt⟩ := hP.rt
-  refine At2.walk hp hA wTabDone ⟨trivial, rfl, trivial⟩
+  refine At2.walkR K.lift hp hA (base_in he hI rfl tabDone_labels rfl hA) wTabDone ⟨trivial, rfl, trivial⟩
     ⟨fun st' ⟨_, hc, _⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- an empty row returns: ruled out
     exfalso
@@ -84,7 +86,7 @@ theorem tabDone_step (hp : Placed code k) (he : Entry c) (hmal : MallocSpec c.rt
     have hpos := hP.rows.nc_pos
     simp only [BitVec.toNat_ofNat] at this
     omega
-  have hk1 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk1 : KeptOff c.σ.own c.m0.dmem st1.data.dmem := (hA.kept.trans (hm.kept_ro hA.wf)).off
   have hb : rspOf st1.data = c.base := by rw [rsp_of hA rfl hm hrsp]; exact BitVec.add_zero _
   have hreg0 := region0 hA rfl
   have hframe : ∀ q ∈ lim0, ∀ b n, (tabDone.envAt k g st.data).regions[q.1]? = some (b, n) →
@@ -104,8 +106,6 @@ theorem tabDone_step (hp : Placed code k) (he : Entry c) (hmal : MallocSpec c.rt
   have hblk := hrt.heapish (List.mem_singleton_self _)
   have htabs1 : TabsAt c (g 21) c.nc st1.data.dmem := hP.tabs.keep (le_refl _) fun i hi =>
     hm.sameOutside_within hA.wf hW _ (heapish_not_inLim hframe (hblk i hi))
-  have hPc : RtPre c.rt c.S σ' st1.data ∧ st1.data.df = false :=
-    ⟨he.rtPre_call hrt1 hb hk1, hm.df.trans hP.df⟩
   have hrdi' : (reg st1.data .rdi).toNat = nibsLen c := by
     show (st1.data.regs.get64 .rdi).toNat = _
     rw [hm.regs .rdi _ hrdi, eval_nibsSym _ (by change (g 3).toNat < 1025; omega)]
@@ -113,28 +113,25 @@ theorem tabDone_step (hp : Placed code k) (he : Entry c) (hmal : MallocSpec c.rt
     rw [h3]
     simp only [nibsLen, entryBytes, Call.nc] at *
     omega
-  refine (At2.call hA hm hpc (hmal σ')
-    ⟨hPc.1, by rw [hrdi']; exact Nat.mul_pos (by decide) (Nat.mul_pos (by decide) hP.rows.nc_pos), hPc.2⟩
-    rfl (σ := []) (res := [(.rax, 26)]) (resM := [])
-    (p := 5) (lim := lim0) (clim := []) (cp := []) (Rc := rtFoot c σ' st1.data) hok
-    fun st2 ⟨⟨σ'', hal⟩, hdf2⟩ => ?_).mono fun st2 h => .inr ⟨6, _, h, by simp [μ]⟩
-  rw [hrdi'] at hal
+  refine .done _ ⟨σ', ⟨hpc.1, hb, hrdi', Nat.mul_pos (by decide) (Nat.mul_pos (by decide) hP.rows.nc_pos), hm.df.trans hP.df, hrt1, hk1⟩,
+    fun B' st2 hret hB' ↦ ?_⟩
+  refine ⟨_, At2.call_result hA hm (B := alloc2) (P' := Pa2 B' c) (H' := NoH) (Qc := fun _ m' ↦ m' = st2.data) rfl (σ := []) (res := [(.rax, 26)])
+    (resM := []) (p := 5) (lim := lim0) (clim := []) (cp := []) (Rc := rtFoot c σ' st1.data) hok (hret.pc.trans hpc.2) hret.rsp rfl fun st2' e => ?_⟩
+  rw [e]
   have hg : ∀ i, i ≠ 26 → gC [] [(.rax, 26)] [] (tabDone.envAt k g st.data) st2.data i = g i :=
     fun i hi => gC_rax26 hi
   have hg26 : gC [] [(.rax, 26)] [] (tabDone.envAt k g st.data) st2.data 26 = reg st2.data .rax := by
     simp [gC]
-  refine ⟨callEff_base he rfl tabDone_labels hA hm hrt1 hb hk1 hal.1, (fun c hc => by cases hc),
+  refine ⟨callEff_base he rfl tabDone_labels hA hm hrt1 hb hk1 hret.eff, (fun c hc => by cases hc),
     fresh2_none (Nat.le_refl _), (fun q hq => by cases hq), (fun q hq => by cases hq),
     fun a h => .inl (covered_all (gC_gok _ _ _ _ _) hcv (h.elim id False.elim)), ?_⟩
-  refine ⟨hP.rows, by rw [hg 22 (by decide)]; exact hP.g22, hdf2, by rw [hg 21 (by decide)]; exact hP.t0,
-    ⟨σ'', ?_⟩, ?_⟩
-  swap
+  refine ⟨hP.rows, by rw [hg 22 (by decide)]; exact hP.g22, hret.df, by rw [hg 21 (by decide)]; exact hP.t0, ?_, ?_, fun h ↦ ?_⟩
+  · rw [hg26, hg 21 (by decide)]
+    exact hret.res
   · rw [hg 21 (by decide)]
-    exact tabs_post he hrt1 (List.mem_singleton_self _) hb hal.1 (le_refl _) htabs1
-  rw [hg26, hg 21 (by decide)]
-  rcases hal.2 with ⟨h0, hlive⟩ | ⟨h0, hH, -, hlive⟩
-  · exact .inl ⟨h0, RtNow.same hrt1 hk1 hal.1 hlive⟩
-  · exact .inr ⟨h0, RtNow.alloc he hrt1 hk1 hal.1 hH hlive⟩
+    exact tabs_post he hrt1 (List.mem_singleton_self _) hb hret.eff (le_refl _) htabs1
+  · rw [hg26] at h ⊢
+    exact hB' h
 
 /-- The chunk's weights and the entry's place in the nibble block are fresh. -/
 theorem nib_fresh (he : Entry c) {g : Nat → BitVec 64} {d : MachineData} {jj e : Nat}
@@ -142,7 +139,7 @@ theorem nib_fresh (he : Entry c) {g : Nat → BitVec 64} {d : MachineData} {jj e
     (h5 : g 5 = c.out) (h18 : g 18 = gotAddr "malloc") (h19 : g 19 = gotAddr "memset")
     (h20 : g 20 = gotAddr "memcpy") (h24 : g 24 = c.w + BitVec.ofNat 64 (192 * jj))
     (h29 : g 29 = g 26 + BitVec.ofNat 64 (64 * e)) {σ' : RtState}
-    (hrt : RtNow c σ' [(g 26, nibsLen c), (g 21, tabsLen c)] d) (hk : Kept c.m0.dmem d.dmem)
+    (hrt : RtNow c σ' [(g 26, nibsLen c), (g 21, tabsLen c)] d) (hk : KeptOff c.σ.own c.m0.dmem d.dmem)
     {p : Nat} (hp5 : 5 ≤ p) : Fresh2 c.m0 d (Out c) nib g p := by
   have e2 : nibsLen c = 1536 * c.nc := by simp only [nibsLen, entryBytes]; omega
   have hwc := he.w_clean
@@ -169,7 +166,8 @@ theorem nib_fresh (he : Entry c) {g : Nat → BitVec 64} {d : MachineData} {jj e
   · rw [nib_regions] at hbn
     cases hbn
     rw [h24]
-    refine ⟨fun i hi => hk _ (by rw [addr_add]; exact hwc.2.1 _ (by omega)),
+    refine ⟨fun i hi => hk _ (by rw [addr_add]; exact fun h => hwc.2.2 _ (by omega) (.inl h))
+      (by rw [addr_add]; exact hwc.2.1 _ (by omega)),
       NoWrap.shift hwc.1 (by omega) (by omega), fun r2 b2 n2 hne hb2 hro => ?_,
       fun _ i hi => by rw [addr_add]; exact hwc.2.2 _ (by omega), fun h => by simp [nib] at h⟩
     have hro2 : r2 ∉ nib.ro := hro.resolve_left (by simp [nib])
@@ -209,15 +207,15 @@ theorem nib_fresh (he : Entry c) {g : Nat → BitVec 64} {d : MachineData} {jj e
       · exact .inr (Option.isNone_iff_eq_none.mp h)
 
 /-- **After the second `malloc`**: a stop on a null pointer, or the nibble loop's first entry. -/
-theorem alloc2_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) NoH alloc2 (Pa2 c) g st) : Goal k c 6 g st := by
+theorem alloc2_step {K : X64.Conf} {B : BitVec 64 → Prop} (hp : Placed code k) (he : Entry c) (hI : InK K B c) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 frameSize (Out c) NoH alloc2 (Pa2 B c) g st (rtRel c.σ.own)) : Goal K B k AtStop c 6 g st := by
   obtain ⟨h0r, hokE, hcvE, hW⟩ := ok_alloc2
   have hP := hA.p
   obtain ⟨h17, h5, h18, h19, h20⟩ := base_ghosts (more := []) rfl alloc2_labels hA
-  refine At2.walk hp hA wAlloc2 ⟨trivial, trivial, trivial⟩
+  refine At2.walkR K.lift hp hA (base_in he hI rfl alloc2_labels rfl hA) wAlloc2 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact (stop_leaf hp hA (show (alloc2.envAt k g st.data).regions[0]? = some (g 17, frameSize + 8)
-      from rfl) (by decide) hm h0r (by decide) hpc).mono fun _ h => .inl (.inr h)
+  · exact Eventually.monoR (stop_leaf hp hA (show (alloc2.envAt k g st.data).regions[0]? = some (g 17, frameSize + 8)
+      from rfl) (by decide) (foot_in he hI hA.fixed.base_eq) hm h0r (by decide) hpc) fun _ h => .inl h
   have hn0 : g 26 ≠ 0 := by
     have h1 := hc.1
     simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self,
@@ -250,7 +248,7 @@ theorem alloc2_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} 
       rw [hreg0] at hbn
       cases hbn
       exact ⟨hle, fun i hi => safe_frame he hrt0.own hi⟩
-  have hk : Kept c.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk : KeptOff c.σ.own c.m0.dmem st'.data.dmem := (hA.kept.trans (hm.kept_ro hA.wf)).off
   have hTb := hrt0.heapish (b := (g 21, tabsLen c)) (by simp)
   have htabs : TabsAt c (g 21) c.nc st'.data.dmem := hP.tabs.keep (le_refl _) fun i hi =>
     hm.sameOutside_within hA.wf hW _ (heapish_not_inLim hframe (hTb i hi))
@@ -293,7 +291,7 @@ theorem alloc2_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} 
     show (nib.regions _)[0]? = _
     rw [nib_regions, hg 17 (by decide), h17]
     rfl
-  refine .done _ (.inr ⟨7, _, At2.nextF (B := nib) (P' := Pn c) (H' := Hn c) hA hm hpc (k0 := 18)
+  refine .done _ (.inr ⟨7, _, by decide, At2.nextF (B := nib) (P' := Pn B c) (H' := Hn c) hA hm hpc (k0 := 18)
     (σ := σN0) (p := 5) (lim := lim0) hokE ?_ (fun q hq => ?_) (fun q hq => ?_)
     (covered_cov (fun _ _ => rfl) hcvE fun a h => h.elim) ?_, ?_⟩)
   · exact nib_fresh he (jj := 0) (e := 0) hpos (by omega) hP.rows (by rw [hg 17 (by decide), h17])
@@ -320,7 +318,7 @@ theorem alloc2_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} 
       ⟨σ', by rw [hg 26 (by decide), hg 21 (by decide)]; exact hrt1⟩,
       by rw [hg 21 (by decide)]; exact htabs, by rw [g28]; simpa using hpos,
       by rw [g28, g30]; rfl, by rw [g24, g28]; simp, by rw [g32, g28]; simp, g34,
-      by rw [g35], by rw [g29, g28, hg 26 (by decide)]; simp, by rw [g28]; intro e he'; simp at he'⟩
+      by rw [g35], by rw [g29, g28, hg 26 (by decide)]; simp, by rw [g28]; intro e he'; simp at he', by rw [hg 26 (by decide)]; exact hP.inB hn0⟩
   · show 24 * (gOf σN0 E 22).toNat - (gOf σN0 E 28).toNat < 800000
     rw [hg 22 (by decide), hP.g22, BitVec.toNat_ofNat]
     omega

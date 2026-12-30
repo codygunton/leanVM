@@ -239,10 +239,10 @@ theorem ofNat_word_eq0 (d : DataMem) (a : BitVec 64) :
 /-- **Regions placed in blocks still to give back are new regions**: each region of `B` from `6`
 on is nonempty and lies in a block of `todo`, the blocks of two such regions distinct; `B`'s first
 six regions are `A`'s. -/
-theorem fresh2_blk (he : EntryHyp c x R) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
+theorem fresh2_blk (he : EntryBase c x R) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
     (hlab : A.labels = labsIdx) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out H A P g s)
+    (hA : At2 c.k c.m0 frameSize c.Out H A P g s (rtRel c.σ₀.own))
     (hb6 : ∀ r < 6, (B.regions g')[r]? = (A.envAt c.k g s.data).regions[r]?)
     (hborn : ∀ r, 6 ≤ r → r < B.rs.length → r ∈ B.born) {σ : RtState} {todo : List HeapBlock}
     {dh : DataMem} {d : MachineData} (hn : RtNow c σ d.dmem) (ht : TodoOk c σ todo dh d.dmem)

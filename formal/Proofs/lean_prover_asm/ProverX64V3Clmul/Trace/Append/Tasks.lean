@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Trace.Append.Seg
 public import ProverX64V3Clmul.Trace.Common
 public import Bridge.ProverAsm.Statement.RawVec
@@ -32,6 +34,8 @@ bytes `K` (the parts, which the caller keeps) as at the dispatch's entry.
 
 namespace ProverX64V3Clmul.Trace.Append
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 
@@ -128,7 +132,6 @@ structure LoopRt (rt : Runtime) (S : Nat) (m0 : MachineData) (F : BitVec 64) (K 
   cap : 32 * h.cap.toNat < 2 ^ 63
   lowOk : ∀ q, low F S q → (d.get? q).isSome ∧ ¬ σ.own q ∧ ¬ InRegions (h.block 32) q
   keep : ∀ q, K q → d.get? q = m0.dmem.get? q ∧ ¬ σ.own q ∧ ¬ InRegions (h.block 32) q
-  kept : Kept m0.dmem d
   lowLive : ∀ q, low F S q → ¬ InLive σ q
   zLive : ∀ q, Z q → ¬ InLive σ q
   bLive : ∀ b ∈ B, b ∈ σ.live
@@ -320,13 +323,13 @@ theorem LoopRt.of_agree [Kraken.Labels] {rt : Runtime} {S : Nat} {m0 : MachineDa
     (hgot : GotApart (F - BitVec.ofNat 64 (S + 8)) (S + 184)) (hKl : ∀ q, K q → ¬ low F S q)
     (hag : ∀ q, ¬ low F S q → ¬ InRegions (h.block 32) q → d'.get? q = d.get? q) :
     LoopRt rt S m0 F K Z B σ h d' := by
-  obtain ⟨⟨hinv, hla, hgs⟩, hlive, hcap, hlow, hkeep, hkept, hll, hzl, hbl⟩ := hl
+  obtain ⟨⟨hinv, hla, hgs⟩, hlive, hcap, hlow, hkeep, hll, hzl, hbl⟩ := hl
   have hown : ∀ q, σ.own q → d'.get? q = d.get? q := fun q hq ↦
     hag q (fun hq' ↦ (hlow q hq').2.1 hq) fun hb ↦ by
       obtain ⟨b, hb', hin⟩ := hb
       exact not_own_of_live hla (hlive b hb').1 hin hq
   refine ⟨⟨rt.inv_frame σ d d' hinv hown, ⟨hla.1, hla.2.1, fun b hb ↦ ?_⟩, ⟨fun l hl ↦ ?_, hgs.2⟩⟩,
-    fun b hb ↦ ?_, hcap, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ hk q (hkept q hq), hll, hzl, hbl⟩
+    fun b hb ↦ ?_, hcap, fun q hq ↦ ?_, fun q hq ↦ ?_, hll, hzl, hbl⟩
   · obtain ⟨h1, h2, h3⟩ := hla.2.2 b hb
     exact ⟨fun i hi ↦ hk _ (h1 i hi), h2, h3⟩
   · obtain ⟨hw, hnw, hno⟩ := hgs.1 l hl
@@ -1388,7 +1391,7 @@ theorem grow_post {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64} {K
         WordAt m2.dmem (slot F o) 8 v) ∧
       (∀ j v, j + 8 ≤ 32 * h.cap.toNat → WordAt d.dmem (h.ptr + BitVec.ofNat 64 j) 8 v →
         WordAt m2.dmem (h'.ptr + BitVec.ofNat 64 j) 8 v) ∧
-      Saved d m2 ∧ m2.df = false := by
+      SavedOff (fun p ↦ σ.own p ∨ InRegions (h.block 32) p) d m2 ∧ m2.df = false := by
   obtain ⟨σ', h', ⟨⟨hsr, hkept⟩, hinv, hla, hso, hown, hgs⟩, hraw, hP, hc63, -, hbl, hbytes, hlv, hmv,
     hno, -, hdf⟩ := hpost
   have hF := hy.frame
@@ -1414,11 +1417,11 @@ theorem grow_post {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64} {K
   have hkeepq : ∀ q, K q → ¬ σ.own q ∧ (d.dmem.get? q).isSome ∧ ¬ InRegions (h.block 32) q := fun q hq ↦
     have h1 := hl.keep q hq
     ⟨h1.2.1, by rw [h1.1]; exact hy.keepMapped q hq, h1.2.2⟩
-  refine ⟨σ', h', ⟨⟨hinv, hla, hgs⟩, hbl, hc63, fun q hq ↦ ?_, fun q hq ↦ ?_,
-    fun q hq ↦ hkept q (hl.kept q hq), fun q hq ↦ ?_, fun q hq ↦ ?_, fun b hb ↦ ?_⟩, hraw, hP, ?_, ?_,
-    ⟨hsr, hkept⟩, hdf⟩
+  refine ⟨σ', h', ⟨⟨hinv, hla, hgs.1⟩, hbl, hc63, fun q hq ↦ ?_, fun q hq ↦ ?_,
+    fun q hq ↦ ?_, fun q hq ↦ ?_, fun b hb ↦ ?_⟩, hraw, hP, ?_, ?_,
+    ⟨hsr, hkept⟩, hdf.2⟩
   · obtain ⟨h1, h2, h3⟩ := hl.lowOk q hq
-    refine ⟨hkept q h1, fun ho ↦ ?_, not_moved hmv h2 h1 h3⟩
+    refine ⟨hkept q (fun h ↦ h.elim h2 h3) h1, fun ho ↦ ?_, not_moved hmv h2 h1 h3⟩
     by_cases hv : InRange (slot F 56) 16 q
     · exact hno q ⟨_, List.mem_singleton_self _, hv⟩ ho
     · exact hnotown q h2 h1 h3 hv ho
@@ -1493,11 +1496,11 @@ variable [Host]
 
 /-- **The chunks' head**: with room in the tasks' `Vec`, to the body; full, through `grow_one` (or to
 one of its stops) to the body with the `Vec` grown. -/
-theorem head_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
+theorem head_spec {Stp : MachineState → Prop} [AllocEnds Stp] {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
-    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) {p c : Nat} {st : MachineState}
+    (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S) {p c : Nat} {st : MachineState}
     (h : THead k rt S m0 F K Z B Q start p c st) :
-    Eventually (step1 Host.exe) (fun st' ↦ TBody k rt S m0 F K Z B Q start p c st' ∨ AtStop st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ TBody k rt S m0 F K Z B Q start p c st' ∨ Stp st') st := by
   obtain ⟨hpc, hpP, hcn, σ, hv, hl, hfr, hrg, hdone⟩ := h
   have hF := hy.frame
   set n := Q.idx p c with hn
@@ -1606,18 +1609,18 @@ section
 variable [Host]
 
 /-- **The chunks' loop** of part `p`, from chunk `c`: to the next part, or the end, or a stop. -/
-theorem chunk_loop {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
+theorem chunk_loop {Stp : MachineState → Prop} [AllocEnds Stp] {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
-    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) {p : Nat} :
+    (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S) {p : Nat} :
     ∀ j c, Q.nc p - c = j → ∀ st, THead k rt S m0 F K Z B Q start p c st →
       Eventually (step1 Host.exe) (fun st' ↦ (if p + 1 = Q.P then TEnd k rt S m0 F K Z B Q start st'
-        else TOut k rt S m0 F K Z B Q start (p + 1) st') ∨ AtStop st') st := by
+        else TOut k rt S m0 F K Z B Q start (p + 1) st') ∨ Stp st') st := by
   intro j
   induction j with
   | zero => intro c hj st h; exact absurd h.2.2.1 (by omega)
   | succ j ih =>
     intro c hj st h
-    refine Eventually.bind (head_spec hp hy hgrow h) fun st1 h1 ↦ ?_
+    refine Eventually.bind (head_spec (Stp := Stp) hp hy hgrow h) fun st1 h1 ↦ ?_
     rcases h1 with h1 | h1
     · refine Eventually.bind (body_spec hp hy h1) fun st2 h2 ↦ ?_
       by_cases hc : c + 1 = Q.nc p
@@ -1628,11 +1631,11 @@ theorem chunk_loop {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0
     · exact .done _ (.inr h1)
 
 /-- **The parts' loop**, from part `p`: to the end, or a stop. -/
-theorem part_loop {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
+theorem part_loop {Stp : MachineState → Prop} [AllocEnds Stp] {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
-    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) :
+    (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S) :
     ∀ j p, Q.P - p = j → ∀ st, TOut k rt S m0 F K Z B Q start p st →
-      Eventually (step1 Host.exe) (fun st' ↦ TEnd k rt S m0 F K Z B Q start st' ∨ AtStop st') st := by
+      Eventually (step1 Host.exe) (fun st' ↦ TEnd k rt S m0 F K Z B Q start st' ∨ Stp st') st := by
   intro j
   induction j with
   | zero => intro p hj st h; exact absurd h.2.1 (by omega)
@@ -1640,7 +1643,7 @@ theorem part_loop {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 
     intro p hj st h
     have next : ∀ st', (if p + 1 = Q.P then TEnd k rt S m0 F K Z B Q start st'
         else TOut k rt S m0 F K Z B Q start (p + 1) st') →
-        Eventually (step1 Host.exe) (fun st' ↦ TEnd k rt S m0 F K Z B Q start st' ∨ AtStop st') st' :=
+        Eventually (step1 Host.exe) (fun st' ↦ TEnd k rt S m0 F K Z B Q start st' ∨ Stp st') st' :=
       fun st' h' ↦ by
         by_cases hl : p + 1 = Q.P
         · simp only [hl, ↓reduceIte] at h'
@@ -1650,7 +1653,7 @@ theorem part_loop {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 
     refine Eventually.bind (out_spec hp hy h) fun st1 h1 ↦ ?_
     rcases h1 with h1 | h1
     · exact next st1 h1
-    · refine Eventually.bind (chunk_loop hp hy hgrow _ 0 rfl st1 h1) fun st2 h2 ↦ ?_
+    · refine Eventually.bind (chunk_loop (Stp := Stp) hp hy hgrow _ 0 rfl st1 h1) fun st2 h2 ↦ ?_
       rcases h2 with h2 | h2
       · exact next st2 h2
       · exact .done _ (.inr h2)
@@ -1658,16 +1661,24 @@ theorem part_loop {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 
 /-- **A table's tasks** (the `SET` dispatch's): from the dispatch's entry, `RowSet::append` builds the
 tasks of the parts' chunks in the tasks' `Vec`, `end` past their rows (`TEnd`), or reaches a stop
 (`grow_one`'s, its allocation failing). -/
+theorem tasks_spec_in {Stp : MachineState → Prop} [AllocEnds Stp] {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
+    {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
+    (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S) {sf : BitVec 64} {st : MachineState}
+    (h : TEntry k rt S m0 F K Z B Q start sf st) :
+    Eventually (step1 Host.exe) (fun st' ↦ TEnd k rt S m0 F K Z B Q start st' ∨ Stp st') st := by
+  refine Eventually.bind (entry_spec hp hy h) fun st1 h1 ↦ ?_
+  rcases h1 with h1 | h1
+  · exact part_loop (Stp := Stp) hp hy hgrow _ 0 rfl st1 h1
+  · exact .done _ (.inl h1)
+
+
+/-- **`tasks_spec_in` with the callees' own stops** (`AtStop`). -/
 theorem tasks_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
     (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) {sf : BitVec 64} {st : MachineState}
     (h : TEntry k rt S m0 F K Z B Q start sf st) :
-    Eventually (step1 Host.exe) (fun st' ↦ TEnd k rt S m0 F K Z B Q start st' ∨ AtStop st') st := by
-  refine Eventually.bind (entry_spec hp hy h) fun st1 h1 ↦ ?_
-  rcases h1 with h1 | h1
-  · exact part_loop hp hy hgrow _ 0 rfl st1 h1
-  · exact .done _ (.inl h1)
-
+    Eventually (step1 Host.exe) (fun st' ↦ TEnd k rt S m0 F K Z B Q start st' ∨ AtStop st') st :=
+  tasks_spec_in (Stp := AtStop) hp hy hgrow h
 end
 
 end

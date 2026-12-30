@@ -9,16 +9,16 @@ public meta import ProverAsm.Commit.X64.Keep.Walks
 # `commit_keeping`'s windows: `transform`'s call (`cL` to `cT`)
 
 From the loop's head `cL` the walk `wL` writes the window and the source and calls `transform` once a window
-(`wL_regs`, `wL_words`). At the call `TransformPre` holds (`transform_pre`) for the window `w` of `2^b`
+(`wL_regs`, `wL_words`). At the call `TransformPre` holds (`transform_preAt`) for the window `w` of `2^b`
 (`keepArgs`): its machine clauses from the cut (`PL`), the words `wL` wrote, the start's read-only data
 (`rodata_same`, `vtablesAt_leaf`, `msg_same`) and the runtime after the dispatches so far (`rtPre_dispatch`);
 its sink clauses from the Merkle builder's state `J` (`SinkReady`). After `transform` the cut is `cT` with `PT`
 (`cL_step`): the window done (`J` one window on, `SinkStep`), the runtime after one more dispatch
 (`DispatchRt.trans`), the result's plan and the window's words (`ResultAt`). The call's footprint
-(`transform_eff`) is what code that dispatches may write, the window's words, and the sink's (`SinkFoot`): the
+is what code that dispatches may write, the window's words, and the sink's (`SinkFoot`): the
 builder's slot and the blocks it allocates.
 
-The hypotheses on `J` (`JFrame`, `SinkReady`, `SinkFoot`, `SinkStep`) are the bridge's (`commit-merkle-bridge`).
+The hypotheses on `J` are `JFrame`, `SinkReady`, `SinkFoot` and `SinkStep`.
 `TransformPre`'s `SharedApart` comes from `FragmentFrame`'s (`call_regions`): the bytes a dispatch reads are the
 start's and protected.
 -/
@@ -174,13 +174,13 @@ def SinkFoot (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (msg 
       NewB σ0 σ T sc.lines m0 (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) p ∨
       InRange buf (8 * winWords m0 b) p ∨ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes p)
 
-/-- **`J` one window on**: after `transform`'s call on the window `w` from the frame's base (`d`, the runtime
-after the dispatches since the start, the window's buffer handed out along the fragment and off the scratches'
-lines), its blocks `bs` handed to the sink and the dispatch's return (mapped memory kept), the job's heap `H` in
-place there (`JobHeap` at the workers' new lines, `TransformPost`: the blocks the sink's calls allocated and keep
-are live and no scratch line). The Merkle builder's flags' block, one of `H`'s, is apart from the window's
-buffer: both are live at `σ'`, of different sizes (`G0 < 8 · winWords`), so distinct entries of `σ'.live`, which
-`LiveDisjoint` keeps apart. -/
+/-- **`J` one window on**: after `transform`'s call on the window `w` from the frame's base (`d`, the runtime after
+the dispatches since the start, the window's buffer handed out along the fragment and off the scratches' lines), its
+blocks `bs` handed to the sink and the dispatch's return (mapped memory kept but what the runtime could change at the
+call), the job's heap `H` in place there (`JobHeap` at the workers' new lines, `TransformPost`: the blocks the sink's
+calls allocated and keep are live and no scratch line), and the hole left alone. The Merkle builder's flags' block,
+one of `H`'s, is apart from the window's buffer: both are live at `σ'`, of different sizes (`G0 < 8 · winWords`), so
+distinct entries of `σ'.live`, which `LiveDisjoint` keeps apart. -/
 def SinkStep (rt : Runtime) (Sr : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (m0 : MachineData) (msg : List K) (j : SinkJob) (H : DataMem → List (BitVec 64 × Nat)) (J : JRel) : Prop :=
   ∀ b w buf ev tb σ σ' lines lines' (d d' : MachineData) bs dd, b ≤ 1 → 0 < w → w ≤ 2 ^ b →
@@ -195,7 +195,7 @@ def SinkStep (rt : Runtime) (Sr : Nat) (σ0 : RtState) (T : Nat) (pool wp cell :
     SameOutside dd d'.dmem (fun p ↦ (DispatchMem Sr σ pool wp T { sc with lines := lines } d p ∧
       ¬ NewLive σ σ' T lines lines' p) ∨ InRange (frameAt m0 480) 48 p ∨
       InRange buf (8 * winWords m0 b) p ∨ InRange (frameAt m0 240) 32 p) →
-    Kept d.dmem d'.dmem → JobHeap σ' T sc.tbs sc.off lines' H d'.dmem →
+    KeptOff (RtMem σ T lines d.dmem) d.dmem d'.dmem → JobHeap σ' T sc.tbs sc.off lines' H d'.dmem → HoleKept d d' →
     J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w + 1) σ' lines' d'
 
 end
@@ -238,7 +238,7 @@ theorem Prot.not_fresh {σ0 σ : RtState} {T : Nat} {sc : Scratches} {m0 d : Mac
 theorem Prot.not_own {rt : Runtime} {σ0 σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
     {lines : Nat → BitVec 64 × Nat} {m0 d : MachineData} (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d)
     {p : BitVec 64} (h : Prot σ0 T sc m0 p) : ¬ σ.own p := fun ho => by
-  rcases hrt.2.2.2.2.2.2 p ho with h1 | h1 | h1
+  rcases hrt.2.2.2.2.2.2.1 p ho with h1 | h1 | h1
   · exact h.1 h1
   · exact not_new_of h.1 h.2.1 (.inr h1)
   · exact h.2.2 (blocks_regions h1)
@@ -258,6 +258,21 @@ theorem Prot.not_scratch {rt : Runtime} {σ0 σ : RtState} {T : Nat} {pool wp ce
     · exact h.2.2 ⟨_, List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj,
         List.mem_cons_of_mem _ List.mem_cons_self⟩, h1⟩
     · exact absurd hr List.not_mem_nil
+
+omit [Kraken.Labels] in
+/-- A protected byte is none the runtime could change at the start. -/
+theorem Prot.not_rtMem {σ0 : RtState} {T : Nat} {sc : Scratches} {m0 : MachineData} {p : BitVec 64}
+    (h : Prot σ0 T sc m0 p) : ¬ RtMem σ0 T sc.lines m0.dmem p := by
+  rintro (ho | hu | ⟨i, hi, hl⟩)
+  · exact h.1 ho
+  · exact not_new_of h.1 h.2.1 (.inr hu)
+  · exact h.2.2 ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hl⟩
+
+omit [Kraken.Labels] in
+/-- A protected byte is data memory along the fragment. -/
+theorem Prot.mapped {σ0 : RtState} {T : Nat} {sc : Scratches} {m0 : MachineData} {d : DataMem} {p : BitVec 64}
+    (h : Prot σ0 T sc m0 p) (hk : KeptOff (RtMem σ0 T sc.lines m0.dmem) m0.dmem d) : (d.get? p).isSome :=
+  hk p h.not_rtMem h.2.1
 
 omit [Kraken.Labels] in
 theorem apart_symm {a b : BitVec 64} {n k : Nat} (h : Apart a n b k) : Apart b k a n := by
@@ -330,7 +345,7 @@ theorem prot_panic (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
   obtain ⟨-, -, -, -, hPR, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hPF, hRO, -⟩ := h
   obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hPF.1.1 hp
   exact ⟨((hRO _ (List.mem_append_right _ List.mem_cons_self)).2 i hi).1,
-    (ProverX64V3Clmul.Runtime.PoolAt.noPanic hPR.2.1.pool).1 i hi,
+    hPR.1.2.2.2.2.2.2.2.2.1 i hi,
     fun ⟨r, hr, hin⟩ => hPF.2 _ ⟨_, List.mem_singleton_self _, hp⟩ ⟨r, List.mem_append_right _ hr, hin⟩⟩
 
 /-- A byte of a callee's stack (entered at the frame's base with `Sr + 8 ≤ S` bytes) is none of the runtime's at the
@@ -553,13 +568,110 @@ theorem apart_ev_tb {σ : RtState} {d : DataMem} (hla : LiveApart σ d) {N : Nat
     rw [show tableBytes = 6144 from rfl] at h2
     omega
 
+omit [Kraken.Labels] in
+/-- The threads' image depends only on what a worker's start reads. -/
+theorem threadImage_agree [Kraken.Labels] {d d' : DataMem} (hs : ∀ q, ThreadRo q → d'.get? q = d.get? q)
+    (h : ThreadImage d) : ThreadImage d' := by
+  obtain ⟨h1, h2, h3, h4⟩ := h
+  refine ⟨fun l hl ↦ (h1 l hl).of_agree fun i hi ↦ hs _ (.inl (.inl ⟨l, hl, inRange_add _ hi⟩)),
+    h2.of_agree fun i hi ↦ ?_, h3.of_agree fun i hi ↦ ?_, fun l hl ↦ (h4 l hl).of_agree fun i hi ↦ ?_⟩
+  · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hs _ (.inl (.inr (.inl (inRange_add _ (show 24 + i < 32 by omega)))))
+  · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hs _ (.inl (.inr (.inr (inRange_add _ (show 32 + i < 40 by omega)))))
+  · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hs _ (.inr ⟨l, hl, inRange_add _ (show 8 + i < 16 by omega)⟩)
+
+/-- What a worker's start writes is the same after the dispatches since the start, which keep the threads. -/
+theorem startMem_start {σ : RtState} (ht : SameThreads σ0 σ) {tbs : Nat → BitVec 64} {q : BitVec 64}
+    (hq : StartMem σ T tbs q) : StartMem σ0 T tbs q := by
+  unfold StartMem at hq ⊢
+  rwa [ht.2] at hq
+
+/-- **What a dispatch and the pool's threads use after the dispatches since the start, they use at the start**: the
+pool's memory gains only the records of started workers, the threads are the same, and a started worker's block is its
+record (`PoolLive`). -/
+theorem used_start {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
+    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) {q : BitVec 64}
+    (hq : DispatchReads pool wp T cell d.dmem q ∨ WorkerMem σ wp T sc.tbs d.dmem q) :
+    DispatchReads pool wp T cell m0.dmem q ∨ WorkerMem σ0 wp T sc.tbs m0.dmem q := by
+  have hth := hrt.2.2.2.2.2.2.2
+  rcases hq with (hq | hq) | ⟨i, hi, ⟨hT, h0, hw, hin⟩ | hin⟩ | ⟨hT, hs⟩
+  · exact (hrt.2.2.2.1 q hq).imp .inl fun hr => let ⟨hT, hl⟩ := lateMem_record hr; lateMem_worker hT hl
+  · exact .inl (.inr hq)
+  · refine .inr (.inr ⟨hT, .inl ⟨i, h0, hi, .inl ?_⟩⟩)
+    have hl := ((hrt.2.2.1.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2 hw
+    rwa [← hth.2, ← hl]
+  · exact .inr (.inl ⟨i, hi, .inr hin⟩)
+  · exact .inr (.inr ⟨hT, startMem_start hth hs⟩)
+
+/-- **What a worker's start only reads** is off the stack, none of the runtime's, no GOT slot's that the runtime calls
+through, in no scratch, and in neither the frame nor a region of the start (`SharedApart`). -/
+theorem threadRo_facts (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hT : 2 ≤ T) {q : BitVec 64}
+    (hq : ThreadRo q) :
+    ¬ scratchRet m0 S q ∧ ¬ σ0.own q ∧ GotApart q 1 ∧ ¬ InRegions (sc.regions T) q ∧ ¬ Fragment.InFrag m0 2888 q ∧
+      ¬ InRegions (rsK m0 msg ++ proveCommitLoc.frame m0) q := by
+  obtain ⟨h1, h2, h3, h4, h5⟩ := h.2.2.1.sharedApart.2.2.2.2.1 hT q hq
+  exact ⟨h1, h2, h3, h4, fun hf ↦ absurd (h5 _ List.mem_cons_self hf) List.not_mem_nil,
+    fun ⟨r, hr, hin⟩ ↦ absurd (h5 r (List.mem_cons_of_mem _ hr) hin) List.not_mem_nil⟩
+
+/-- **The threads' own memory at a call**, from the start's: none of it is what a dispatch may unmap. -/
+theorem startReady_call (h0 : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {σ : RtState}
+    {lines : Nat → BitVec 64 × Nat} {d : MachineData}
+    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d)
+    (hk : KeptOff (RtMem σ0 T sc.lines m0.dmem) m0.dmem d.dmem)
+    (hro : 2 ≤ T → ∀ q, ThreadRo q → d.dmem.get? q = m0.dmem.get? q)
+    (h : StartReady σ0 T sc.tbs m0.dmem) : StartReady σ T sc.tbs d.dmem := fun hT ↦ by
+  have hth := hrt.2.2.2.2.2.2.2
+  obtain ⟨h1, ⟨h2, h3⟩, h4⟩ := h hT
+  refine ⟨fun q hq ↦ ?_, ⟨fun q hq ↦ h2 q (startMem_start hth hq), h3⟩, threadImage_agree (hro hT) h4⟩
+  have hq0 := hq.imp_left (startMem_start hth)
+  have hf : ¬ σ0.own q ∧ ¬ InRegions (sc.regions T) q := hq0.elim
+    (fun h' ↦
+      have hu := h0.2.2.1.used (.inr (.inr ⟨hT, h'⟩))
+      ⟨hu.2.1, fun ⟨r, hr, hin⟩ ↦ hu.2.2.2 ⟨r, List.mem_append_left _ hr, hin⟩⟩)
+    fun h' ↦ ⟨(threadRo_facts h0 hT h').2.1, (threadRo_facts h0 hT h').2.2.2.1⟩
+  exact Prot.mapped ⟨hf.1, h1 q hq0, hf.2⟩ hk
+
+/-- No region of the start holds a byte of a started worker's record. -/
+theorem record_rs (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {q : BitVec 64}
+    (hq : ∃ i, 0 < i ∧ i < T ∧ InRange (σ0.thr i) threadBytes q) {r : BitVec 64 × Nat} (hr : r ∈ rsK m0 msg)
+    (hin : InRange r.1 r.2 q) : False :=
+  (h.2.2.1.written (.inr (lateMem_record hq))).2.2.2
+    ⟨r, List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ hr)), hin⟩
+
+/-- **What a worker's start only reads keeps its bytes** along the fragment. -/
+theorem threadRo_same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {d : MachineData}
+    (hf : FragSame S σ0 pool wp T sc m0 d) (hT : 2 ≤ T) {q : BitVec 64} (hq : ThreadRo q) :
+    d.dmem.get? q = m0.dmem.get? q := by
+  obtain ⟨h1, h2, -, h4, h5, -⟩ := threadRo_facts h hT hq
+  have unm : ¬ (m0.dmem.get? q).isNone := fun hu ↦ by
+    have := (h.2.2.1.sharedApart.2.2.2.2.2 hT).1 q (.inr hq)
+    rw [Option.isNone_iff_eq_none.mp hu] at this
+    cases this
+  have hro := (h.2.2.2.2.1.2.2.2 hT).2.2 q hq
+  refine hf q ?_
+  rintro (hw | (hw | hw | hw | (hw | ⟨-, hw⟩) | (⟨i, hi, hw | hw⟩ | hw | hw)) | hw)
+  · exact h5 (slotW_frag h hw)
+  · exact h1 (inRange_mono hw (Nat.le_add_right S 8))
+  · exact h2 hw
+  · exact unm hw
+  · exact hro.1 hw
+  · exact hro.2 hw
+  · exact h4 ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hw⟩
+  · exact h4 ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hw⟩
+  · exact h2 hw
+  · exact unm hw
+  · exact unm hw
+
 /-- **The regions of `transform`'s call** at the window over `buf` of `n` bytes, the table's buffers at `ev` and
 `tb`, the runtime after the dispatches since the start: `TransformPre`'s `Regions`, `ScratchPre`, `PanicFree` and
 `RodataSafe`. -/
 theorem call_regions (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) (hk : Kept m0.dmem d.dmem)
-    (hd : rspOf d = Fragment.fragBase m0)
+    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) (hk : KeptOff (RtMem σ0 T sc.lines m0.dmem)
+      m0.dmem d.dmem)
+    (hd : rspOf d = Fragment.fragBase m0) (hf : FragSame S σ0 pool wp T sc m0 d)
     {buf : BitVec 64} {n : Nat} (hfb : FreshK σ0 σ m0 (buf, n) d) (hlb : OffLines T lines (buf, n)) (hn : 0 < n)
     {ev tb : BitVec 64}
     (hft : ∀ r ∈ [(ev, 8 * (nttEvals (codeLogOf m0)).length), (tb, tableBytes * codeLogOf m0)], 0 < r.2 →
@@ -675,8 +787,8 @@ theorem call_regions (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
     · obtain ⟨q, hq, hq'⟩ := hs
       obtain ⟨i, hi, hq⟩ := List.mem_flatMap.mp hq
       rcases List.mem_cons.mp hq with rfl | hq
-      · have htls := h.2.2.2.2.1.2.2.2.1 i (List.mem_range.mp hi)
-        exact not_new_of (htls.2.2.2 p hq').1 (mapped_at htls.1.2.2.2.2.2.2.2.2.1 hq') (hF.2.2.1.byte hin)
+      · have htls := h.2.2.2.2.1.1.2.2.2.1 i (List.mem_range.mp hi)
+        exact not_new_of (htls.2.2.2.1 p hq').1 (mapped_at htls.1.2.2.2.2.2.2.2.2.1 hq') (hF.2.2.1.byte hin)
       · rw [List.mem_singleton.mp hq] at hq'
         exact hF.2.2.2 i (List.mem_range.mp hi) p hq' hin
   · -- `GLOBAL_PANIC_COUNT`
@@ -699,21 +811,39 @@ theorem call_regions (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
         rw [List.map_append]
         exact List.mem_append_right _ hr
       have hro := hRO r (List.mem_append_left _ (List.mem_append_left _ hc))
-      refine ⟨fun i hi => hk _ (hro.1 i hi), fun i hi => ?_⟩
+      refine ⟨fun i hi => ((rTab r hr).2.2 _ (inRange_add _ hi)).1.mapped hk, fun i hi => ?_⟩
       have hp := ((rTab r hr).2.2 _ (inRange_add _ hi)).1
-      exact ⟨hp.not_own hrt, fun hpm => (hro.2 i hi).2 (hrt.2.2.2.1 _ hpm)⟩
+      exact ⟨hp.not_own hrt, fun hpm => (hrt.2.2.2.1 _ hpm).elim (hro.2 i hi).2 fun hr' =>
+        record_rs h hr' (hTrs r hr) (inRange_add _ hi)⟩
     · obtain rfl := List.mem_singleton.mp hr
       have hro := hRO _ (List.mem_append_right _ List.mem_cons_self)
-      refine ⟨fun i hi => hk _ (hro.1 i hi), fun i hi => ?_⟩
+      refine ⟨fun i hi => (prot_panic (msg := msg) h (inRange_add _ hi)).mapped hk, fun i hi => ?_⟩
       have hp := prot_panic (msg := msg) h (inRange_add _ hi)
-      exact ⟨hp.not_own hrt, fun hpm => (hro.2 i hi).2 (hrt.2.2.2.1 _ hpm)⟩
+      exact ⟨hp.not_own hrt, fun hpm => (hrt.2.2.2.1 _ hpm).elim (hro.2 i hi).2 fun hr' =>
+        let ⟨hT', hl⟩ := lateMem_record hr'; (h.2.2.2.2.1.2.2.1 hT' _ hl).2.2.2 (inRange_add _ hi)⟩
   · -- the bytes a dispatch reads: the start's, protected, so apart from the regions and the new lines
     have hFF := h.2.2.1
     have hsh := hFF.sharedApart
-    refine ⟨fun q hq => hsh.1 q (hrt.2.2.2.1 q hq), hsh.2.1, hsh.2.2.1, fun q hq => ?_⟩
-    have hq0 : DispatchReads pool wp T cell m0.dmem q := hq.imp_left (hrt.2.2.2.1 q)
-    have hr := hFF.reads hq0
-    have hp : Prot σ0 T sc m0 q := ⟨hr.2.1, poolReads_mapped h.2.2.2.2.1 (.inl hq0),
+    refine ⟨fun q hq => ?_, hsh.2.1, hsh.2.2.1, fun q hq => ?_, fun hT' q hq => ?_,
+      startReady_call (sc := sc) h hrt hk (fun hT' q => threadRo_same h hf hT') hsh.2.2.2.2.2⟩
+    · rcases hrt.2.2.2.1 q hq with h1 | h1
+      · exact hsh.1 q h1
+      · obtain ⟨hT', hl⟩ := lateMem_record (tbs := sc.tbs) h1
+        obtain ⟨-, -, h2, h3⟩ := h.2.2.2.2.1.2.2.1 hT' q hl
+        rintro (h4 | h4 | h4 | h4)
+        exacts [h2 (.inl h4), h2 (.inr (.inl h4)), h2 (.inr (.inr h4)), h3 h4]
+    swap
+    · -- what a worker's start only reads
+      obtain ⟨h1, h2, h3, h4, -, h6⟩ := threadRo_facts h hT' hq
+      have hp : Prot σ0 T sc m0 q := ⟨h2, (hsh.2.2.2.2.2 hT').1 q (.inr hq), h4⟩
+      refine ⟨fun hs => h1 (Fragment.callee_scratchRet hstk hSr hd hs), hp.not_own hrt, h3,
+        fun hl => hp.not_scratch hrt hl, fun r hr' hin => ?_⟩
+      rcases hcls r hr' with hP | hF
+      · exact absurd (hP.2.2 q hin).2 h6
+      · exact absurd hin (hp.not_fresh hF.2.2.1)
+    have hq0 := used_start hrt hq
+    have hr := hFF.used hq0
+    have hp : Prot σ0 T sc m0 q := ⟨hr.2.1, used_mapped h hq0,
       fun ⟨r, hr', hin⟩ => hr.2.2.2 ⟨r, List.mem_append_left _ hr', hin⟩⟩
     refine ⟨fun hs => hr.1 (Fragment.callee_scratchRet hstk hSr hd hs), hp.not_own hrt, hr.2.2.1, ?_⟩
     rintro ⟨r, hr', hin⟩
@@ -804,18 +934,61 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData}
 
+/-- **The environment word at a cut** whose words hold the builder's address (`builderW`). -/
+theorem env_cut {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) (hrs : A.rs[0]? = some (17, 2888 + 8))
+    (hw : builderW ∈ A.words) : ∀ i < 8,
+      st.data.dmem.get? (frameAt m0 296 + BitVec.ofNat 64 i) = some (byteOf (frameAt m0 1344) i) := by
+  intro i hi
+  have hk := hA.m.known builderW hw i hi
+  have hb := base0 hA hrs st.data
+  simp only [builderW, Sym.eval] at hk
+  rw [hb] at hk
+  have e1 : Fragment.fragBase m0 + BitVec.ofNat 64 (304 + i) = frameAt m0 296 + BitVec.ofNat 64 i := by
+    rw [Fragment.fragBase_add m0 (by omega), show 304 + i - 8 = 296 + i by omega, BitVec.ofNat_add,
+      ← BitVec.add_assoc]
+    rfl
+  have e2 : Fragment.fragBase m0 + BitVec.ofInt 64 (1352 : Int) = frameAt m0 1344 := by
+    rw [show BitVec.ofInt 64 (1352 : Int) = BitVec.ofNat 64 1352 from rfl, Fragment.fragBase_add m0 (by omega)]
+    rfl
+  rwa [e1, e2] at hk
+
+/-- **The read-only memory of the fragment is in place** at the state `d`: `d` differs from the start only where the
+fragment writes (`FragSame`), and the environment word of the sink, at `296(%rsp)`, holds the builder's address. The
+bytes that the sink's code only reads (`readAddrs`, `Keep/ClaimRead.lean`) have their values by it (`read_byte`). -/
+def ReadFrame (S : Nat) (σ0 : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (m0 d : MachineData) : Prop :=
+  FragSame S σ0 pool wp T sc m0 d ∧
+    ∀ i < 8, d.dmem.get? (frameAt m0 296 + BitVec.ofNat 64 i) = some (byteOf (frameAt m0 1344) i)
+
+/-- **`SinkReady` for a job that also reads the fragment's read-only memory**: one more premise on the state `d` at
+`transform`'s call, `ReadFrame`. -/
+def SinkReadyAt (S : Nat) (rt : Runtime) (Sr Ss : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
+    (sc : Scratches) (m0 : MachineData) (msg : List K) (j : SinkJob) (Jb : BitVec 64 → Prop)
+    (H : DataMem → List (BitVec 64 × Nat)) (J : JRel) : Prop :=
+  ∀ b w buf ev tb σ lines (d : MachineData), b ≤ 1 → 0 < w → w ≤ 2 ^ b → rspOf d = Fragment.fragBase m0 →
+    DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d →
+    FreshK σ0 σ m0 (buf, 8 * winWords m0 b) d → OffLines T lines (buf, 8 * winWords m0 b) →
+    (∀ r ∈ tableBlocks m0 ev tb, 0 < r.2 → FreshK σ0 σ m0 r d ∧ OffLines T lines r) →
+    J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w) σ lines d → ReadFrame S σ0 T pool wp sc m0 d →
+    SinkClauses rt Sr Ss σ T pool wp cell { sc with lines := lines } m0 (keepArgs m0 msg b w buf) j Jb H ev tb d ∧
+      ∀ p, InRange buf (8 * winWords m0 b) p → ¬ j.Fresh p
+
 /-- **At `transform`'s call** from `cL` (`wL`'s leaf), the window `w = g48` of `2^b` (`b = g38`): the runtime after
 the dispatches so far, the table, the window's buffer and `J` as at the cut, the window's buffer off the job's
 `Fresh`, and `TransformPre` for `keepArgs` with `Sr + 8 ≤ S` bytes of stack and its sink's clauses from `J`
-(`SinkReady`). -/
-theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
+(`SinkReadyAt`). The cut and the runtime at the call are at `rt0`, and `TransformPre` at a runtime `rt` with a weaker
+invariant. -/
+theorem transform_preAt {rt0 : Runtime} (hw : ProverAsm.Contract.Commit.Room.Weaker rt0 rt)
+    (h : CommitPre rt0 S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
     {J : JRel} (hJF : JFrame σ0 T sc m0 J)
-    (hJR : SinkReady rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
+    (hJR : SinkReadyAt S rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
     {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st)
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt0 σ0 T pool wp cell sc m0 J) g st
+      (relK σ0 T sc m0))
     (hm : Match (cL.envAt k g st.data) wL.S0 st1.data) :
-    ∃ σ lines ev tb, DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 st1.data ∧
+    ∃ σ lines ev tb, DispatchRt rt0 σ0 σ pool wp cell T sc [] lines m0 st1.data ∧
       NttL σ0 m0 σ T lines (g 42, 8 * winWords m0 (g 38).toNat) ev tb st1.data ∧
       FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) st1.data ∧
       OffLines T lines (g 42, 8 * winWords m0 (g 38).toNat) ∧
@@ -843,18 +1016,21 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   obtain ⟨-, -, hwr⟩ := wL_ok
   obtain ⟨w8, w248, w256, w264, w272, w328, w336, w344, w352, -⟩ := wL_words
   have hk : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk
+  have hk1 : KeptOff (RtMem σ0 T sc.lines m0.dmem) m0.dmem st1.data.dmem :=
+    hA.kept.off.trans_kept hk
   have hs1 := hm.sameOutside_within hA.wf hwr
   have hWL : ∀ a, InLim (cL.envAt k g st.data) limL a → SlotW m0 a := fun a ha =>
     slotW_of_inLim hF.1 hF.2.1 h0 (by decide) ha
-  have hrt1 := dispatchRt_walk h hS8 hrt hk hs1 hWL
+  have hrt0 := dispatchRt_walk h hS8 hrt hk hs1 hWL
+  have hrt1 := hrt0.weak hw
+  replace h := h.weak hw
   have hrsp := rsp_frag hA hrs hm rsp
   have hfs := fragSame_leaf h hA hrs (by decide) hm (by decide) hwr
   have hfb1 := hfb.keep hfb.1 hk
   obtain ⟨hN0, hft⟩ := hnl
   -- the walk writes none of the table's bytes
-  have hN1 : NttAt st1.data.dmem (frameAt m0 1712) ev tb (codeLogOf m0) :=
-    nttAt_agree hN0 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => hs1 a fun hw => by
+  have hN1 : NttFull st1.data.dmem (frameAt m0 1712) ev tb (codeLogOf m0) :=
+    nttFull_agree hN0 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => hs1 a fun hw => by
       obtain ⟨hfr, hn⟩ := lim_frame h h0 (o := 1712) (n := 48) (by decide) (by decide) hw
       rcases List.mem_cons.mp hr with rfl | hr
       · exact hn ha
@@ -863,7 +1039,7 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     hJF _ _ _ _ _ _ hJ hk
     (hs1.mono fun a ha => ⟨prot_frame h hS8 (slotW_frag h (hWL a ha)),
       (lim_frame h h0 (o := 1344) (n := 328) (by decide) (by decide) ha).2⟩)
-  refine ⟨σ, lines, ev, tb, hrt1, ⟨hN1, fun r hr hn => ⟨(hft r hr hn).1.keep (hft r hr hn).1.1 hk,
+  refine ⟨σ, lines, ev, tb, hrt0, ⟨hN1, fun r hr hn => ⟨(hft r hr hn).1.keep (hft r hr hn).1.1 hk,
     (hft r hr hn).2⟩⟩, hfb1, hlb, hJ1, ?_⟩
   -- the registers and the words `wL` wrote
   have hrdi : reg st1.data .rdi = frameAt m0 480 := reg_frame hA hrs hm rdi rfl
@@ -882,18 +1058,23 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
       UsizeAt st1.data.dmem (frameAt m0 o) (v.eval (cL.envAt k g st.data)).toNat := fun hj hle hw => by
     have := ProverAsm.Bus.X64.Coarsen.usize_leaf hm h0 hle fun t ht => hw t (List.mem_range.mpr ht)
     rwa [fragBase_frame m0 hj] at this
-  have hframe : ∀ {o n : Nat}, o + n ≤ 2888 → Mapped st1.data.dmem (frameAt m0 o) n := fun hon i hi =>
-    hk1 _ (hF.2.2.1.shift hon i hi)
+  have hframe : ∀ {o n : Nat}, o + n ≤ 2888 → Mapped st1.data.dmem (frameAt m0 o) n :=
+    frame_mapped h hS8 hk1
   have hwr1 : 0 < rwOf m0 := by omega
   have hpos : 0 < 8 * winWords m0 b := Nat.mul_pos (by decide) (Nat.mul_pos (Nat.two_pow_pos _) hwr1)
   have hft1 : ∀ r ∈ [(ev, 8 * (nttEvals (codeLogOf m0)).length), (tb, tableBytes * codeLogOf m0)], 0 < r.2 →
       FreshK σ0 σ m0 r st1.data ∧ OffLines T lines r ∧ Apart (g 42) (8 * winWords m0 b) r.1 r.2 :=
     fun r hr hn => ⟨(hft r hr hn).1.keep (hft r hr hn).1.1 hk, (hft r hr hn).2⟩
-  have hCR := call_regions (msg := msg) h hSr hrt1 hk1 hrsp hfb1 hlb hpos hft1
+  have hCR := call_regions (msg := msg) h hSr hrt1 hk1 hrsp hfs hfb1 hlb hpos hft1
   obtain ⟨hR, hSP, hPF, hRS, hSA⟩ := hCR
+  -- the walk does not write the environment word
+  have hrf : ReadFrame S σ0 T pool wp sc m0 st1.data := ⟨hfs, fun i hi => by
+    rw [← env_cut hA hrs (by decide) i hi]
+    exact hs1 _ fun hw => (lim_frame h h0 (o := 296) (n := 8) (by decide) (by decide) hw).2
+      (ProverAsm.Runtime.inRange_add hi)⟩
   obtain ⟨⟨sReady, sStack, sWin, sFits, sShared, sAdm, sHR, sHP, sWH, sFr⟩, sAw⟩ :=
     hJR b (g 48).toNat (g 42) ev tb σ lines st1.data hb1 hw0 hwb hrsp hrt1 hfb1 hlb
-      (fun r hr hn => ⟨(hft1 r hr hn).1, (hft1 r hr hn).2.1⟩) hJ1
+      (fun r hr hn => ⟨(hft1 r hr hn).1, (hft1 r hr hn).2.1⟩) hJ1 hrf
   refine ⟨sAw, ?_⟩
   have hlen : msg.length = nLanesOf m0 * 2 ^ (proveCommitLoc.logN m0 - 6) := (len_ghost h).symm.trans h24
   have e48 : g 48 = BitVec.ofNat 64 (g 48).toNat := ProverAsm.Commit.X64.Absorb.eq_ofNat_toNat rfl
@@ -916,9 +1097,9 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   case c6 => exact sStack
   case c6w => exact sWin
   case c7 => exact sFits
-  case c8 => exact tablesAt_leaf h hSr hfs hk1 hrsp fun t ht => List.mem_append_right _ ht
+  case c8 => exact tablesAt_leaf h hSr hfs hrsp fun t ht => List.mem_append_right _ ht
   case c9 => exact vtablesAt_leaf h hS8 hfs fun v hv => List.mem_append_right _ hv
-  case c10 => exact hN1
+  case c10 => exact hN1.1
   case c11 => exact hrdx
   case w6 => exact hfb.2.2.2.1
   case w7 => exact hal.1
@@ -965,7 +1146,7 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     rw [off_frame]
     have := U (jj := 344) rfl (by decide) w344
     change UsizeAt _ _ (g 33).toNat at this
-    rwa [hG.2.2.2, BitVec.toNat_ofNat,
+    rwa [hG.2.2.2.1, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (show X64.rowWordsOf (nLanesOf m0) < 2 ^ 64 from Nat.lt_of_le_of_lt hrw64 (by decide))] at this
   case w4 =>
     -- the first row, `2^(N - b) · (w - 1)`

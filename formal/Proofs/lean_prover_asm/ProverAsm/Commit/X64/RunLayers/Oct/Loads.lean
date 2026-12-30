@@ -23,10 +23,10 @@ set_option Elab.async false
 
 @[expose] public section
 
-sym_walk w492n := run code (jumpTable code) cuts (c492 false).i (c492 false).S
-sym_walk w492s := run code (jumpTable code) cuts (c492 true).i (c492 true).S
-sym_walk w540 := run code (jumpTable code) cuts c540.i c540.S
-sym_walk w515 := run code (jumpTable code) cuts c515.i c515.S
+sym_walk w492n := run code jt cuts (c492 false).i (c492 false).S
+sym_walk w492s := run code jt cuts (c492 true).i (c492 true).S
+sym_walk w540 := run code jt cuts c540.i c540.S
+sym_walk w515 := run code jt cuts c515.i c515.S
 
 /-- The edge to the loads: the block's rows' chunks at lane `c`. -/
 def σ540 : List (Nat × Sym) := (List.range 8).map fun j => (94 + j, a8 (60 + j))
@@ -59,36 +59,31 @@ theorem l515 : (laneL y569 f569).all (entryOk 200 radix8Schedule 8 inL (ldS 22)
 
 section
 variable [Host] {k S : Nat} {a : OctArgs} {m0 : MachineData}
+  {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 /-- The cuts `c492`'s walk reaches, below the measure `M`. -/
 def After492 (k S : Nat) (a : OctArgs) (m0 : MachineData) (M : Nat) (st : MachineState) : Prop :=
-  Fin S a m0 st ∨
-    (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c540 (P540 S a m0 false) g st ∧ μLane 2 a g < M) ∨
+  (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c540 (P540 S a m0 false) g st ∧ μLane 2 a g < M) ∨
     (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c515 (P540 S a m0 true) g st ∧ μLane 2 a g < M)
 
 set_option maxHeartbeats 1000000 in
 /-- **The inner loop's head**: the rows' chunks at lane `c`, before the loads. -/
-theorem c492_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s : Bool}
+theorem c492_step (C : OConf tr Rd Wr S a m0)
+    (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s : Bool}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c492 s) (P492 S a m0 s) g st) :
-    Eventually (step1 Host.exe) (After492 k S a m0 (μLane 1 a g)) st := by
+    Eventually tr (After492 k S a m0 (μLane 1 a g)) st := by
   obtain ⟨hPS, i, hi, c, hc, hL, hsl, hrows⟩ := hA.p
   have hb0 : OctBase S a m0 st.data := hPS.1.1.1.1.1.1
   have hG : G11 a m0 g := hPS.1.1.1.1.1.2
   have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
   have hR := su_R h (B := (c492 s).toCut) rfl hA.fixed hG (g' := g) fun _ _ => rfl
   let E := (c492 s).envAt k g st.data
-  have hR4 : E.regions[4]? = some (fBase 1384 m0, 1384) := by
-    show ((c492 s).regions g)[4]? = _
-    rw [hR]
-    rfl
   have h76 : E.vars 76 = BitVec.ofNat 64 c := hL.2.2.1
-  have hstop : ∀ {i ret : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label},
-      run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
-      l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data →
-      st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
-      Eventually (step1 Host.exe) (After492 k S a m0 (μLane 1 a g)) st' :=
-    fun hw hl _ _ hm hpc hrsp => (su_stop hp hA hR4 hm hw hl hpc hrsp).mono fun _ h => .inl (.inr h)
+  have h47 : g 47 = BitVec.ofNat 64 a.n := hPS.2.2.1
+  have h76' : g 76 = BitVec.ofNat 64 c := h76
+  have hd7 := dead_nult (add_val h76' (y := BitVec.ofNat 64 7) rfl) h47 hnw (by omega)
+  have hd8 := dead_ugt (add_val h76' (y := BitVec.ofNat 64 8) rfl) h47 hnw hc
   -- the leaf into the loads, `σ` the chunks' ghosts from `94` on
   have leaf : ∀ {σ : List (Nat × Sym)} {B : Cut2} {Sy : SState} {st' : MachineState}
       {Q : (Nat → BitVec 64) → MachineData → Prop}, (∀ q ∈ σ, 94 ≤ q.1) →
@@ -127,21 +122,21 @@ theorem c492_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s 
       have := hL.2.2.2
       rw [hs] at this
       exact this.2.1
-    refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w492n
+    refine At2.walkR C.lift hp hA (in14 C h hS hR (by decide)) (cuts := cuts) (jt := jt) w492n
       ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
         trivial, trivial⟩ ?_
-    refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP2955 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => .done _ (.inr (.inl (Lone.At2.split (leaf (by decide) (by decide) hm hpc
+    refine ⟨fun _ ⟨_, hc', _⟩ => (hd7 hc'.1).elim,
+      fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (Lone.At2.split (leaf (by decide) (by decide) hm hpc
         e492n c492n rfl rfl rfl rfl rfl (fun h => nomatch h) fun g' hP hL' hsl' hch hsg hr e57 e76 =>
-          ⟨hP540 g' _ hP hL' hsl' hch hsg hr, hlt g' e57 e76⟩)))),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
+          ⟨hP540 g' _ hP hL' hsl' hch hsg hr, hlt g' e57 e76⟩))),
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
       fun st' ⟨hm, hc', hpc⟩ => ?_, trivial⟩
     obtain ⟨-, -, -, -, -, -, -, -, c59, -⟩ := hc'
     exact absurd ((and_zero _ c59).mp h59) (by simp)
@@ -160,23 +155,23 @@ theorem c492_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s 
         exact a8_eval h59 h76
       · rw [sv515 j (by omega)]
         exact a8_eval (hsrj j (by omega)) h76
-    refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w492s
+    refine At2.walkR C.lift hp hA (in14 C h hS hR (by decide)) (cuts := cuts) (jt := jt) w492s
       ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
         trivial, trivial⟩ ?_
-    refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP2955 (by simp [stopEntries]) hm hpc (by decide),
+    refine ⟨fun _ ⟨_, hc', _⟩ => (hd7 hc'.1).elim,
       fun st' ⟨hm, hc', hpc⟩ => ?_,
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => .done _ (.inr (.inr (Lone.At2.split (leaf (by decide) (by decide) hm hpc
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun st' ⟨hm, _, hpc⟩ => .done _ (.inr (Lone.At2.split (leaf (by decide) (by decide) hm hpc
         e492s c492s rfl rfl rfl rfl rfl (fun _ => ⟨p, len, hs, hsrc⟩)
         fun g' hP hL' hsl' hch hsg hr e57 e76 =>
-          ⟨hP540 g' _ hP hL' hsl' hch hsg hr, hlt g' e57 e76⟩)))),
+          ⟨hP540 g' _ hP hL' hsl' hch hsg hr, hlt g' e57 e76⟩))),
       trivial⟩
     · obtain ⟨c59, -⟩ := hc'
       exact absurd (h59.symm.trans ((and_zero _ c59).mpr rfl))
@@ -184,13 +179,15 @@ theorem c492_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s 
 
 set_option maxHeartbeats 1000000 in
 /-- **The loads from the block**: the rows' chunks at lane `c`, on to the first stage's test. -/
-theorem c540_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {g : Nat → BitVec 64}
+theorem c540_step (C : OConf tr Rd Wr S a m0)
+    (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (OutB S a m0) (HB a) c540 (P540 S a m0 false) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (c569 false)
+    Eventually tr (fun st' => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (c569 false)
       (PSt y569 f569 [] S a m0 false) g' st' ∧ μLane 3 a g' < μLane 2 a g) st := by
   obtain ⟨hP, i, hi, c, hc, hL, hsl, hch, hsg, hrows⟩ := hA.p
   have hLA := ld_lanes_blk (k := k) (A := c540) rfl hL.src_none hi hc hch hrows
-  exact At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w540 ⟨trivial, trivial⟩
+  exact At2.walkR C.lift hp hA (in_lane C h hS hA (sc := false) rfl rfl hP.1.1.1.1.1.2 hi hc hch fun h => nomatch h)
+    (cuts := cuts) (jt := jt) w540 ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (lane_leaf (YB := y569) (FB := f569) (zB := []) (kA := 2)
       (kB := 3) (Sy := w540.S0) (A := c540) (B := c569 false) h hS hA rfl hP hi hc hL hsl hch hrows hLA
       (fun _ h => nomatch h) hm hpc e540 c540c (fun _ h => absurd h (by simp)) l540 rfl rfl rfl rfl rfl
@@ -198,13 +195,15 @@ theorem c540_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {g 
 
 set_option maxHeartbeats 1000000 in
 /-- **The loads from the source**: the rows' chunks at lane `c`, on to the first stage's test. -/
-theorem c515_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {g : Nat → BitVec 64}
+theorem c515_step (C : OConf tr Rd Wr S a m0)
+    (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (OutB S a m0) (HB a) c515 (P540 S a m0 true) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (c569 true)
+    Eventually tr (fun st' => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (c569 true)
       (PSt y569 f569 [] S a m0 true) g' st' ∧ μLane 3 a g' < μLane 2 a g) st := by
   obtain ⟨hP, i, hi, c, hc, hL, hsl, hch, hsg, hrows⟩ := hA.p
   have hLA := ld_lanes_src h hS hA rfl rfl hP.1.1.1.1.1.2 hi hc hch (hsg rfl)
-  exact At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w515 ⟨trivial, trivial⟩
+  exact At2.walkR C.lift hp hA (in_lane C h hS hA (sc := true) rfl rfl hP.1.1.1.1.1.2 hi hc hch hsg)
+    (cuts := cuts) (jt := jt) w515 ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (lane_leaf (YB := y569) (FB := f569) (zB := []) (kA := 2)
       (kB := 3) (Sy := w515.S0) (A := c515) (B := c569 true) h hS hA rfl hP hi hc hL hsl hch hrows hLA
       (fun _ h => nomatch h) hm hpc e515 c515c (fun _ h => absurd h (by simp)) l515 rfl rfl rfl rfl rfl

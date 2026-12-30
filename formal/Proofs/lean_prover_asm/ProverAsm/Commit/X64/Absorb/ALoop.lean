@@ -4,6 +4,7 @@ public import ProverAsm.Commit.X64.Absorb.AC
 public import ProverAsm.Commit.X64.Absorb.A28
 public import ProverAsm.Commit.X64.Absorb.C28
 public import ProverAsm.Commit.X64.Absorb.Loop
+import all ProverAsm.Commit.X64.Absorb.C28
 
 /-!
 # `MerkleBuilder::absorb`: the cut tree's chunks' loop, its facts and its head
@@ -12,7 +13,8 @@ A cut tree's block of `n` leaves goes in chunks of `c = min(n, 256)` leaves (`n`
 (`first + k c` on) is hashed into the scratch's first half and climbed to the cut there, level by level,
 between the scratch's two halves; its tops are copied into the tree. The model (`Builder.absorb`) hashes every
 leaf first, then climbs each chunk (`scratchStep`): the builder after chunks `0 .. k` is `cutSt`, and a chunk's
-climb after `t` levels is `Builder.climb` of height `t` (`climb_succ`). The leaves and the levels below the cut are not in the tree's buffer, so
+climb after `t` levels is `Builder.climb` of height `t` (`climb_succ`). The leaves and the levels below the cut are not
+in the tree's buffer, so
 the builder of `cutSt` is in memory at each chunk's head.
 
 - `PB`: the facts the loop keeps, with the builder in the model's state `stc`;
@@ -20,7 +22,8 @@ the builder of `cutSt` is in memory at each chunk's head.
 - `ChunkG`: chunk `k`'s index, rows and bytes left;
 - `PH`: at the loop's head `cH`, chunk `k` next.
 
-`c28_step` goes from `c28` to the head of chunk `0`.
+`c28_step` goes from `c28` to the head of chunk `0`, `c28_stepR` under any step relation that takes the steps that read
+`leadRdO` and write the stack (`LiftO`).
 -/
 
 namespace ProverAsm.Commit.X64.Absorb
@@ -116,7 +119,8 @@ def ChunkG (m0 : MachineData) (xs : List K) (g : Nat → BitVec 64) (k ik ir il 
 flags (if any) are the blocks' count, the direction flag, the shape, the block, the constants, the flags with
 the block's set; the nodes and the counters `Y` as at the entry but the bytes `stc` may have written; the
 builder of `stc`. -/
-def PB [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st : Builder)
+def PB [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st :
+    Builder)
     (np up : BitVec 64) (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat)
     (xs : List K) (stc : Builder) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   done (first >>> (g 25).toNat) = false ∧ (∀ f, fp = some f → f.2 = (g 24).toNat) ∧ d.df = false ∧
@@ -128,7 +132,8 @@ def PB [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : Mach
       BuilderAt d.dmem (reg m0 .rdi) lanes stc np up ups (some fp')
 
 /-- At the loop's head `cH`, chunk `k` next: the builder after the chunks before it. -/
-def PH [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st : Builder)
+def PH [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st :
+    Builder)
     (np up : BitVec 64) (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat)
     (xs : List K) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PB rt S lanes σ0 m0 X Y st np up ups fp done first xs (cutSt st first xs (g 23).toNat k) g d ∧
@@ -142,7 +147,8 @@ def LevelAt (d : DataMem) (s : Builder) (j f m : Nat) (X : BitVec 64) : Prop :=
 def frameAt (m0 : MachineData) (o : Nat) : BitVec 64 := rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 o
 
 /-- At `cL`, after chunk `k`'s leaves: the scratch's first half holds them. -/
-def PL [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st : Builder)
+def PL [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st :
+    Builder)
     (np up : BitVec 64) (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat)
     (xs : List K) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PH rt S lanes σ0 m0 X Y st np up ups fp done first xs k g d ∧
@@ -186,12 +192,14 @@ theorem builderAt_leaves (h : AbsorbPreW rt S lanes σ0 st np up ups fp done fir
     (hb : ∀ i < 328, (i < 288 ∨ 312 ≤ i) →
       d.get? (reg m0 .rdi + BitVec.ofNat 64 i) = m0.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i))
     (hY : ∀ a, Xn m0 st np up ups a → (m0.dmem.get? a).isSome → d.get? a = m0.dmem.get? a)
-    (hk : Kept m0.dmem d) {fp' : BitVec 64 × Nat} (hol : OnceLockAt d (off (reg m0 .rdi) 288) (some fp')) :
+    (hk : KeptOff σ0.own m0.dmem d) {fp' : BitVec 64 × Nat} (hol : OnceLockAt d (off (reg m0 .rdi) 288) (some fp')) :
     BuilderAt d (reg m0 .rdi) lanes (leavesSt st first xs) np up ups (some fp') := by
   have hB := apre_b h
   obtain ⟨-, ⟨K, hK, hK62⟩, -, -, -, -, -, -, -, -, hnwN, hmapN, hnodes, -⟩ := id hB
   refine builderAt_transport hB (by simp) (by simp) (by simp) (by simp) (by simp) hb
-    (fun a ha hm0 => hY a ?_ hm0) hk ?_ hol
+    (fun a ha hm0 => hY a ?_ hm0) (fun h1 i hi => hk _ (xn_not_own h
+      ⟨(np, 32 * ((2 * st.numLeaves) >>> st.cut - 1)), by simp [builderRegions], Runtime.inRange_add hi⟩)
+        (h1 i hi)) ?_ hol
   · obtain ⟨r, hr, hin⟩ := ha
     exact ⟨r, List.mem_of_mem_tail hr, hin⟩
   · intro j i v hcj hjl hiw hv
@@ -264,7 +272,7 @@ theorem frame_apart (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {o len : Nat} (ho
 
 /-- **The frame's bytes from offset `8` on are a callee's buffer**: data memory, apart from its stack. -/
 theorem frame_buf (hrt : RtPre rt S σ0 m0) {Sc : Nat} (hSc : Sc + fsz ≤ S) {d : MachineData}
-    (hk : Kept m0.dmem d.dmem) (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) {o len : Nat} (ho8 : 8 ≤ o)
+    (hk : KeptOff σ0.own m0.dmem d.dmem) (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) {o len : Nat} (ho8 : 8 ≤ o)
     (ho : o + len ≤ fsz + 8) (hl : 0 < len) : BufAt d Sc (frameAt m0 o) len := by
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   have hf := frameAt_toNat hrt (show fsz ≤ S by omega) (o := o) (by omega)
@@ -275,7 +283,7 @@ theorem frame_buf (hrt : RtPre rt S σ0 m0) {Sc : Nat} (hSc : Sc + fsz ≤ S) {d
         toNat_sub_ofNat hS0]
       omega
     rw [e]
-    exact hk _ (hrt.1.2.2 _ (by omega))
+    exact hk _ (hrt.2.2.2.1 _ (Runtime.inRange_add (by omega))) (hrt.1.2.2 _ (by omega))
   · unfold Apart stackOf
     rw [hf, hrsp, toNat_sub_ofNat (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)]
     omega
@@ -333,13 +341,22 @@ theorem PB.of_same (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs 
     rw [← onceLockAt_some_unique hol2 hol']
     exact builderAt_of_same h hN hc (hB fl hol) hol hs hk
 
+omit [Host] in
+/-- The walk re-run without the header's `OnceLock` has the same leaves: it does not read it, and stores to neither the
+builder nor `memcpy`'s slot. -/
+theorem w28Gap : runGap headGap code (jumpTable code) cuts c28.i c28.S =
+    run code (jumpTable code) cuts c28.i c28.S := by
+  rw [w28]; decide +kernel
+
 /-- **From `c28` to the head of chunk `0`**: the block holds whole chunks, so the loop is entered. -/
-theorem c28_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+theorem c28_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftO S m0 tr)
+    (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c28
-      (P28 rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
-    Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
-      (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs 0) g' s)
+      (P28 rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
+    Eventually tr (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
+      (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs 0) g' s
+        (rtRel σ0.own))
       s0 := by
   have hrt := apre_rt h
   obtain ⟨hPS, hc0, h32, h30, h31, h41⟩ := hA.p
@@ -369,7 +386,10 @@ theorem c28_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up up
   have v41 : g 41 = 0#64 := eq_ofNat_toNat h41'
   have hleft : (BinOp.apply .sub .W64 (g 21) (g 41)).toNat = 8 * xs.length := by
     rw [v41]; simp only [BinOp.apply, low_W64, ext_W64, BitVec.sub_zero]; exact h21
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w28 ⟨rfl, trivial, trivial⟩
+  -- the walk stores to the frame alone, and does not read the `OnceLock`
+  refine At2.walkGap hlift hp hA (headGap_fits (k := k) (A := c28) (d := s0.data) hreg rfl)
+    (headGap_in (k := k) (A := c28) (d := s0.data) hrt hS hreg) (cuts := cuts) (jt := jumpTable code)
+    (w28Gap.trans w28) ⟨rfl, trivial, trivial⟩
     ⟨fun s ⟨hm, hc, hpc⟩ => absurd hc.1 ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no whole chunk: the block holds one at least
     simp only [SBool.eval, Sym.eval]
@@ -404,13 +424,24 @@ theorem c28_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up up
     exact builderAt_leaves h hc0
       (fun i hi hi' => (hso _ (p_mine h hi).2.2.1).trans
         (mineB_kept hrt hS hA hDB (p_mine h hi) (builder_out hnwP hi hi')))
-      (fun a ha hm0 => (hso a (xa_off h (xn_xa ha))).trans (hkx a ha hm0)) (hA.kept.trans hk1) hol
+      (fun a ha hm0 => (hso a (xa_off h (xn_xa ha))).trans (hkx a ha hm0)) (hA.kept.off.trans_kept hk1) hol
   · refine ⟨rfl, ?_, ?_⟩
     · show g 3 = reg m0 .rdx + BitVec.ofNat 64 (0 * _)
       rw [Nat.zero_mul, BitVec.add_zero]; exact hA.fixed.regs .rdx
     · show (BinOp.apply .sub .W64 (g 21) (g 41)).toNat = 8 * xs.length - 0 * _
       rw [hleft, Nat.zero_mul, Nat.sub_zero]
   · rw [hg 20 (by omega), hg 23 (by omega), hq, Nat.mul_div_cancel _ hc0']; exact hq0
+
+/-- `c28_stepR` in the plain step. -/
+theorem c28_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c28
+      (P28 rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
+    Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
+      (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs 0) g' s
+        (rtRel σ0.own))
+      s0 :=
+  c28_stepR liftO_step1 hp h hS hA
 
 end
 

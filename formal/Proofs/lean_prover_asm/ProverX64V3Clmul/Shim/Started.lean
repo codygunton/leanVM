@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Shim.Start
 import ProverAsm.Heavy
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.Shim.Cuts
+import all ProverX64V3Clmul.Shim.Cuts
 public meta import ProverX64V3Clmul.Shim.Contracts
 public meta import ProverX64V3Clmul.Shim.Heap
 public meta import ProverX64V3Clmul.Shim.Start
@@ -35,10 +36,10 @@ variable [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : C
 /-- **Past the rate's and the buffer's checks**: from `startOk` to the second drop loop (a bad
 input) or `cpu::prove`'s call. -/
 theorem startOk_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH startOk (QStartOk PR c x) g s) :
+    (hA : At2 c.k c.m0 frameSize c.Out NoH startOk (QStartOk PR c x) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s := by
   obtain ⟨r, hr, hrt, hdf, hg66, hg67, hd, hso⟩ := hA.p
-  have he := G.he
+  have he := G.he.toEntryBase
   have hrate : (SBool.cmp .eq .W64 (.bin .shr .W64 (.load 1 184 8) (.lit 32)) (.lit 0)).eval
       (startOk.envAt c.k g s.data) = decide (x.rho < 2 ^ 32) := by
     rw [shr32_eval, rho_load he rfl rfl rfl rfl hA, BitVec.toNat_ofNat,
@@ -121,8 +122,8 @@ theorem startOk_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : Machine
 
 /-- **The run `start` returned**: its words in the slot of `d`, its blocks handed out since the
 call `m1`, to give back. -/
-theorem run_of {σ σ' : RtState} {m1 : MachineData} {d : DataMem} (hn1 : RtNow c σ m1.dmem)
-    (hk1 : Kept c.m0.dmem m1.dmem) (hn2 : RtNow c σ' d) {A : Areas}
+theorem run_of {σ σ' : RtState} {m1 : MachineData} {d : DataMem} (hn1 : ∀ a, σ.own a → c.Fresh a)
+    (hk1 : KeptRel (rtRel c.σ₀.own) c.m0.dmem m1.dmem) (hn2 : RtNow c σ' d) {A : Areas}
     {pI pH pA pNB pNL pS pE pV : Nat} {o : List Bool} (henc : Encodes x A)
     (hmf : x.adv.mainFrame < 2 ^ 32)
     (hareas : ProverAsm.Model.Shim.AreaOk pI A.instructions.length 8 ∧
@@ -173,9 +174,9 @@ theorem run_of {σ σ' : RtState} {m1 : MachineData} {d : DataMem} (hn1 : RtNow 
 /-- **After `start`**: its failure, the return with its status; its success, the run, then the
 checks and `cpu::prove`. -/
 theorem started_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH started (QStarted PR c x) g s) :
+    (hA : At2 c.k c.m0 frameSize c.Out NoH started (QStarted PR c x) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s := by
-  have he := G.he
+  have he := G.he.toEntryBase
   obtain ⟨hdf, hg66, hg67, σ, m1, σ', hn1, hk1, hn2, A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, henc,
     hmf, hI, hH, hAr, hNB, hNL, hS, hE, hV, hm0⟩ := hA.p
   have hl : ∀ k, (Sym.load 0 (48 + 8 * k) 8).eval (started.envAt c.k g s.data) =
@@ -205,9 +206,9 @@ theorem started_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : Machine
         rw [wordOf_four]
         unfold fieldOf Ctx.res
         rw [addr_add]
-      refine .done _ (exit_with he hA rfl rfl rfl (by decide) hm hdf hpc (by heavy_decide)
+      refine .done _ (.inl (exit_with he hA rfl rfl rfl (by decide) hm hdf hpc (by heavy_decide)
         (L := 0) (F := 0) hg66 hg67 (by decide) fun hout _ ↦ entryPost_err henc hmf
-          ⟨hI, hH, hAr, hNB, hNL, hS, hE, hV⟩ hs ?_ hout)
+          ⟨hI, hH, hAr, hNB, hNL, hS, hE, hV⟩ hs ?_ hout))
       show (s1.data.regs.get64 .rax).toNat % 2 ^ 32 = st
       rw [hm.regs .rax (.load 0 56 4) (by heavy_decide), h4]
       show (BitVec.ofNat 64 (fieldOf s.data.dmem c.res 1 % 2 ^ 32)).toNat % 2 ^ 32 = st

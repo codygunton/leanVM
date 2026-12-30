@@ -75,6 +75,24 @@ theorem builder0_eq (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
   rw [builder0, hnl, codeLogOf]
   rfl
 
+/-- **A window of as many words as the pin's is the pin's**. -/
+theorem keepX_pin (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    (hbb : keepLog T m0 + pin.b ≤ codeLogOf m0) {b : Nat} {st : Builder} {done : Nat → Bool}
+    (hw : winWords m0 b = winWords m0 pin.b) (hX : keepX T lanes m0 msg pin (2 ^ b) st done) : b = pin.b := by
+  obtain ⟨hi, -⟩ := hX
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hlen, h6, hρ, h57, ⟨nL, hsize, hn1, hn64⟩, -⟩ := id h
+  have hrw : 0 < rwOf m0 := by
+    have hnl : nLanesOf m0 = nL := by rw [nLanesOf, hlen, hsize, Nat.mul_div_cancel _ (Nat.two_pow_pos _)]
+    simp only [rwOf, hnl, ProverAsm.Statement.Commit.X64.rowWordsOf]
+    omega
+  have hN : 2 ≤ codeLogOf m0 := by rw [codeLogOf]; omega
+  have e : 2 ^ (codeLogOf m0 - b) = 2 ^ (codeLogOf m0 - pin.b) :=
+    Nat.eq_of_mul_eq_mul_right hrw (show 2 ^ (codeLogOf m0 - b) * rwOf m0 =
+      2 ^ (codeLogOf m0 - pin.b) * rwOf m0 from hw)
+  have e2 := Nat.pow_right_injective (le_refl 2) e
+  have := (Nat.pow_le_pow_iff_right (by decide : 1 < 2)).1 hi
+  omega
+
 /-- **After all `2^b` windows `finish` returns the committed word's tree**: what the windows absorbed after `2^b`
 windows, `b` the pin's (its window of as many words), gives a tree `finish` returns of `2^N` leaves, cut at
 `cutOf N`, with the committed word's nodes from the cut up (`commitKeeping_spec`), the batch width in `1..512`. -/
@@ -86,21 +104,15 @@ theorem keepX_finish (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
         ∀ j i, t.cut ≤ j → j ≤ codeLogOf m0 → i < 2 ^ (codeLogOf m0 - j) →
           t.node j i = treeNode (codeLogOf m0)
             (committedWord (proveCommitLoc.logN m0) (proveCommitLoc.rate m0) msg) j i := by
-  rintro b st done hb hw ⟨hi, order, hperm, hst, -⟩
+  intro b st done _ hw hX
+  obtain ⟨hi, order, hperm, hst, -⟩ := id hX
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hlen, h6, hρ, h57, ⟨nL, hsize, hn1, hn64⟩, -⟩ := id h
   have hrw : 0 < rwOf m0 := by
     have hnl : nLanesOf m0 = nL := by rw [nLanesOf, hlen, hsize, Nat.mul_div_cancel _ (Nat.two_pow_pos _)]
     simp only [rwOf, hnl, ProverAsm.Statement.Commit.X64.rowWordsOf]
     omega
   have hN : 2 ≤ codeLogOf m0 := by rw [codeLogOf]; omega
-  -- the window's words are the pin's: `b` is the pin's
-  have hbp : b = pin.b := by
-    have e : 2 ^ (codeLogOf m0 - b) = 2 ^ (codeLogOf m0 - pin.b) :=
-      Nat.eq_of_mul_eq_mul_right hrw (show 2 ^ (codeLogOf m0 - b) * rwOf m0 =
-        2 ^ (codeLogOf m0 - pin.b) * rwOf m0 from hw)
-    have e2 := Nat.pow_right_injective (le_refl 2) e
-    have := (Nat.pow_le_pow_iff_right (by decide : 1 < 2)).1 hi
-    omega
+  have hbp : b = pin.b := keepX_pin h hbb hw hX
   subst hbp
   have hk := keepLog_le (T := T) (m0 := m0)
   have hperm' : order.Perm (List.range (2 ^ (codeLogOf m0 - keepLog T m0))) := by

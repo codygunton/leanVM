@@ -19,7 +19,7 @@ function tests the proof's room for the 24 bytes; without room it spills the fir
 calls `do_reserve_and_handle` (`post`, directive 28, after the call); at `.LBB150_2` (`slot`) it
 stores the words after the proof's bytes and adds 24 to the length. The proof's growth and the
 final `ProofGrown` are the transcript tier's generic push (`Transcript.X64Tier.Push`: `push_room`,
-`reserve_pre`, `push_grow`, `PushMid.done`); this module has the walks, their checks and the
+`reserve_pre`, `push_grow_rt`, `PushMidRt.done`); this module has the walks, their checks and the
 glue.
 -/
 
@@ -165,13 +165,13 @@ def Lanes (bs : List UInt8) (g : Nat → BitVec 64) : Prop :=
 /-- After `do_reserve_and_handle`: the run with room for the words, the words. -/
 def Pp [Kraken.Labels] (c : PsCall) (S : Nat) (bs : List UInt8) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
-  (∃ σ' pv, PushMid c S c.sponge 24 σ' pv d) ∧ Lanes bs g ∧ d.df = false
+  (∃ σ' pv, PushMidRt c S c.sponge 24 σ' pv d) ∧ Lanes bs g ∧ d.df = false
 
 /-- At `slot`: the run with room for the words, region 3 the bytes after the proof's, ghost 23 its
 length, the words. -/
 def Ps [Kraken.Labels] (c : PsCall) (S : Nat) (bs : List UInt8) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
-  (∃ σ' pv, PushMid c S c.sponge 24 σ' pv d ∧ g 22 = pv.ptr + BitVec.ofNat 64 c.proof.length ∧
+  (∃ σ' pv, PushMidRt c S c.sponge 24 σ' pv d ∧ g 22 = pv.ptr + BitVec.ofNat 64 c.proof.length ∧
     g 23 = BitVec.ofNat 64 c.proof.length) ∧ Lanes bs g ∧ d.df = false
 
 /-- The call: `SendPre`'s facts on the `PsCall` `c`, the words `bs`. -/
@@ -260,9 +260,13 @@ theorem frame_not_out : ∀ i < 56, ¬Out c S (rspOf c.m0 - BitVec.ofNat 64 48 +
 end Entry
 
 /-- `send` returned as `SendSpec` says, or stopped. -/
+def Ret (c : PsCall) (S : Nat) (bs : List UInt8) (st : MachineState) : Prop :=
+  st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
+    SendPost c.rt S c.σ c.sponge c.proof c.openings c.h bs c.m0 st.data
+
+/-- `send` returned as `SendSpec` says, or stopped. -/
 def Done (c : PsCall) (S : Nat) (bs : List UInt8) (st : MachineState) : Prop :=
-  (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-    SendPost c.rt S c.σ c.sponge c.proof c.openings c.h bs c.m0 st.data) ∨ AtStop st
+  Ret c S bs st ∨ AtStop st
 
 /-- The frame's alignment fact, for an environment whose region 0 is the frame. -/
 theorem align_bound (he : Entry c S bs) {env : Env} {n : Nat}
@@ -346,16 +350,16 @@ theorem entry_at (he : Entry c S bs) :
 /-- **Into `slot`**, from a cut `A` whose walk reaches directive 11 with the run with room for the
 words (`pv`), ghost 22 the proof's block plus the length, 23 the length. -/
 theorem to_slot (he : Entry c S bs) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 48 (Out c S) NoH A P g st)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 48 (Out c S) NoH A P g st (rtRel fun p => c.σ.own p ∨ InRegions c.old p))
     {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + slot.i)) {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
     (hok : edgeOk2 σ A slot 3 Sy lim = true) (hcv : (A.dirty ++ lim).all (covered σ [] A slot) = true)
     (hfx : σ.all (fun q => decide (18 ≤ q.1)) = true) {σ' : RtState} {pv : VecHdr}
-    (hmid : PushMid c S c.sponge 24 σ' pv st'.data)
+    (hmid : PushMidRt c S c.sponge 24 σ' pv st'.data)
     (h22 : gOf σ (A.envAt k g st.data) 22 = pv.ptr + BitVec.ofNat 64 c.proof.length)
     (h23 : gOf σ (A.envAt k g st.data) 23 = BitVec.ofNat 64 c.proof.length)
     (hl : Lanes bs (gOf σ (A.envAt k g st.data))) (hdf : st'.data.df = false) :
-    At2 k c.m0 48 (Out c S) NoH slot (Ps c S bs) (gOf σ (A.envAt k g st.data)) st' := by
+    At2 k c.m0 48 (Out c S) NoH slot (Ps c S bs) (gOf σ (A.envAt k g st.data)) st' (rtRel fun p => c.σ.own p ∨ InRegions c.old p) := by
   set g' := gOf σ (A.envAt k g st.data) with hg'
   have hlow : ∀ j < 18, g' j = g j := fun j hj => by
     show (sv σ j).eval _ = _
@@ -455,10 +459,10 @@ theorem to_slot (he : Entry c S bs) {A : Cut2} {P : (Nat → BitVec 64) → Mach
 /-- **From `slot`**: the words stored after the proof's bytes, the length increased by 24, the
 return, as `SendPost` says. -/
 theorem slot_exit (hp : Placed code k) (he : Entry c S bs) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 48 (Out c S) NoH slot (Ps c S bs) g st) :
-    Eventually (step1 Host.exe) (Done c S bs) st := by
+    (hA : At2 k c.m0 48 (Out c S) NoH slot (Ps c S bs) g st (rtRel fun p => c.σ.own p ∨ InRegions c.old p)) :
+    Eventually (step1 Host.exe) (Ret c S bs) st := by
   obtain ⟨⟨σ', pv, hmid, h22, h23⟩, hl, hdf⟩ := hA.p
-  refine At2.walk hp hA wSlot ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl ?_), trivial⟩
+  refine At2.walk hp hA wSlot ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ?_, trivial⟩
   obtain ⟨h1, h2, h3, -⟩ := hA.exit hm hpc exit_ok
   have hwl : writesWithin wSlot.S0 slotLim = true := by
     have := exit_ok
@@ -477,9 +481,9 @@ theorem slot_exit (hp : Placed code k) (he : Entry c S bs) {g : Nat → BitVec 6
   have hcapLt := pv.cap.isLt
   have hPS : psSize = 288 := rfl
   have hfb := he.fb_toNat
-  have hmid' : PushMid c S c.sponge bs.length σ' pv st.data := by rw [he.len]; exact hmid
-  refine ⟨h1, h2, PushMid.done he.pre hmid' (by rw [he.len]; decide) hk (hso.mono fun a ha => ?_)
-    ?_ ?_ h3.1 (hm.df.trans hdf)⟩
+  have hmid' : PushMidRt c S c.sponge bs.length σ' pv st.data := by rw [he.len]; exact hmid
+  refine ⟨h1, h2, PushMidRt.done he.pre hmid' (by rw [he.len]; decide) hk (hso.mono fun a ha => ?_)
+    ?_ ?_ h3.regs (hm.df.trans hdf)⟩
   · -- what the return wrote
     obtain ⟨q, hq, b, sz, hb, hlo, hhi⟩ := ha
     simp only [slotLim, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -546,8 +550,8 @@ theorem slot_exit (hp : Placed code k) (he : Entry c S bs) {g : Nat → BitVec 6
 
 /-- **From `post`**: the run with room for the words, `slot`. -/
 theorem post_step (hp : Placed code k) (he : Entry c S bs) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 48 (Out c S) NoH post (Pp c S bs) g st) :
-    Eventually (step1 Host.exe) (Done c S bs) st := by
+    (hA : At2 k c.m0 48 (Out c S) NoH post (Pp c S bs) g st (rtRel fun p => c.σ.own p ∨ InRegions c.old p)) :
+    Eventually (step1 Host.exe) (Ret c S bs) st := by
   obtain ⟨⟨σ', pv, hmid⟩, hl, hdf⟩ := hA.p
   refine At2.walk hp hA wPost ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hd : st'.data.dmem = st.data.dmem := hm.dmem_eq_ro hA.wf rfl
@@ -584,7 +588,7 @@ theorem room_of {x : BitVec 64} {y : Nat} (hy : y ≤ x.toNat)
 then `post`. -/
 theorem entry_step (hp : Placed code k) (he : Entry c S bs) {Sr : Nat} (hR : ReserveSpec c.rt Sr)
     (hSr : Sr + 48 ≤ S) : Eventually (step1 Host.exe) (Done c S bs) ⟨c.m0, Host.addrOf k⟩ := by
-  have hA := entry_at (k := k) he
+  have hA := (entry_at (k := k) he).toRel (rel := rtRel fun p => c.σ.own p ∨ InRegions c.old p)
   set E := entry.envAt k (g0 c.m0) c.m0 with hE
   have hregE : E.regions =
       [(rspOf c.m0 - BitVec.ofNat 64 48, 56), (c.ps, psSize), (reg c.m0 .rsi, 24)] := by
@@ -640,9 +644,9 @@ theorem entry_step (hp : Placed code k) (he : Entry c S bs) {Sr : Nat} (hR : Res
       simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64] at hc1
       rw [hlo.1, hlo.2.2] at hc1
       exact room_of hle hc1
-    have hmid := push_room he.pre hk (hso0.mono fun _ h => .inl h) (hfs hso0) hroom
-    refine slot_exit hp he (to_slot he hA hm hpc room_edge room_cov (by decide) hmid ?_ hlo.2.2
-      (hL _ rfl rfl rfl) (hm.df.trans hA.p))
+    have hmid := (push_room he.pre hk (hso0.mono fun _ h => .inl h) (hfs hso0) hroom).toRt
+    refine (slot_exit hp he (to_slot he hA hm hpc room_edge room_cov (by decide) hmid ?_ hlo.2.2
+      (hL _ rfl rfl rfl) (hm.df.trans hA.p))).mono fun _ h => .inl h
     show BinOp.apply .add .W64 (E.load 1 248 8) (E.load 1 256 8) = _
     rw [hlo.2.1, hlo.2.2]
     rfl
@@ -724,13 +728,18 @@ theorem entry_step (hp : Placed code k) (he : Entry c S bs) {Sr : Nat} (hR : Res
     refine Eventually.bind (At2.callS (Stp := AtStop) (B := post) hA hm hpc (hR c.σ c.h.proof) hpre rfl
       (σ := σWords) (res := []) (resM := []) (p := 3) (lim := [(0, 0, 48)]) (clim := [(1, 240, 256)])
       (cp := []) (Rc := Rc) call_ok fun st2 hq => ?_)
-      fun st2 h => h.elim (fun hA2 => post_step hp he hA2) fun hs => .done _ (.inr hs)
+      fun st2 h => h.elim (fun hA2 => (post_step hp he hA2).mono fun _ h => .inl h) fun hs => .done _ (.inr hs)
     have hq' := hq
-    obtain ⟨σ', h', ⟨hsv, -, -, hso2, -, -⟩, -, -, -, -, -, -, -, -, -, -, hdf2⟩ := hq'
-    refine ⟨⟨hso2.mono fun a ha => ?_, fun a ha => ?_, nRc, hsv.2, hsv.1⟩, (fun _ hc => by cases hc),
+    obtain ⟨σ', h', hrp, -, -, -, -, -, -, -, -, -, -, -, hdf2⟩ := hq'
+    refine ⟨⟨hrp.frame.mono fun a ha => ?_, fun a ha => ?_, nRc,
+      (RtPostGive.keepGive (Gr := fun p => InRegions c.old p) hrp).map_rt
+        (f := fun R a => Rc a ∧ (R a ∨ Unm c.m0 a))
+        (fun a h => h.elim (fun h => ⟨.inl h, .inl (.inl h)⟩)
+          fun h => ⟨.inr (.inr (.inl h)), .inl (.inr h)⟩),
+      hrp.regs⟩, (fun _ hc => by cases hc),
       fresh2_none (by decide), (fun _ hq => by cases hq), align_bound he rfl,
       (fun a hh => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) call_cov (hh.elim id False.elim))),
-      ⟨push_grow he.pre hk (hso0.mono fun _ h => .inl h) (hfs hso0) hsc0 hrdi hrsi hrdx (by decide) hq,
+      ⟨push_grow_rt he.pre hk (hso0.mono fun _ h => .inl h) (hfs hso0) hsc0 hrdi hrsi hrdx (by decide) hq,
         hL _ rfl rfl rfl, hdf2⟩⟩
     · rcases ha with h | h | (h | h) | h
       · exact .inr (.inl (.inl h))

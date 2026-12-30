@@ -306,7 +306,7 @@ theorem put_end (s : SegMem T) (c : Nat) (v : E) :
   obtain ⟨l, s2⟩ := r
   dsimp only at h1 ⊢
   split
-  · have h := spreadLoop_tr v (max s2.seg.used s2.mem.used + 1) [c] s2
+  · have h := spreadLoop_tr v (max s2.seg.used s2.mem.used + 2 ^ 32 + 1) [c] s2
     rcases h1 with h1 | h1
     · exact .inl (h.ab h1)
     · exact .inr (h.views c h1)
@@ -1006,7 +1006,7 @@ theorem segEnd_facts
   · simp only [toSegMem] at h; rw [hab] at h; cases h
   · exact h
 
-variable (hq : prep (execDriver plan) threads s (.ready p n v))
+variable (hq : DispatchReady plan threads p n v)
 include hq
 
 omit [SharedGPowTable T] [LawfulGPowTable T] in
@@ -1047,9 +1047,10 @@ theorem overlay_not_later
     exact hf
   · exact .inl hL
 
+omit [LawfulGPowTable T] in
 /-- **`hlinkG`**: an end of a `link` event is no later segment's cell, or a cell of the next
 segment's first frame predicted written. -/
-theorem linkEnd_not_later (Ar : Arms T)
+theorem linkEnd_not_later
     (hw : Walk (segInterp plan) (p.stop ((bounds n (segmentCount n threads)).getD (c + 1) 0))
       (segInit si p (bounds n (segmentCount n threads)) c) (.ok (true, (si', g))))
     (hab : g.2.1.abandoned = false) (hc : c < segmentCount n threads) {m m' : WalkState T}
@@ -1069,7 +1070,7 @@ theorem linkEnd_not_later (Ar : Arms T)
     · exact (hlk a e he).2
   rcases hend with ho | ⟨hk, hv⟩
   · left
-    refine ownIn_not_later Ar hq hc e ?_
+    refine ownIn_not_later hq hc e ?_
     have : ownIn g.2.1.own e = true := ho
     rwa [hown] at this
   · rcases overlay_not_later hq hw hab hk with h | h
@@ -1099,7 +1100,7 @@ theorem linkEnd_not_later (Ar : Arms T)
         · rfl
         · have : ownIn g.2.1.own e = true := hoe
           rw [hown] at this
-          exact (next_not_owns Ar hq hc le_rfl hin' ((ownIn_segOwn hc).1 this)).elim
+          exact (next_not_owns hq hc le_rfl hin' ((ownIn_segOwn hc).1 this)).elim
       obtain ⟨o, ho⟩ := Option.isSome_iff_exists.1 hk
       replace ho : g.2.1.overlay e = some o := ho
       have hvo : (toSegMem (si', g)).view e = o.cell := by
@@ -1156,10 +1157,11 @@ section Held
 variable [LawfulGPowTable T] {plan : Plan} {threads : Nat} {s v s' m t si si' : WalkState T}
   {p : Prediction Arg} {n c : Nat} {g : SegOut} {gs : List SegOut}
 
+omit [LawfulGPowTable T] in
 /-- **`hheldM`** (`mergeRel_of_merge`'s, without its unused premise): a cell of the next
 segment's first frame predicted written is written in the merged memory with the predicted word:
 segment `c + 1` started with it there, its own cell, and kept it. -/
-theorem held_merged (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v))
+theorem held_merged (hq : DispatchReady plan threads p n v)
     (hr : RunSegs (segMachine plan) p (bounds n (segmentCount n threads)) 0
       (dispatchStart plan v p n) (some (s', gs)))
     (hrel : MergeRel p (bounds n (segmentCount n threads)) gs c (dispatchStart plan v p n) s' m t)
@@ -1207,7 +1209,7 @@ theorem held_merged (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready
     refine hoff1.1 k ?_
     rintro ⟨j, hj, hj', hkj⟩
     have hjs : j < segs := by rw [hbs, bounds_length] at hj'; omega
-    have := owns_unique Ar hq hjs hc1 (segCells_owns hq hjs hkj) hown1
+    have := owns_unique hq hjs hc1 (segCells_owns hq hjs hkj) hown1
     omega
   rw [hm]
   -- Segment `c + 1` started with the argument there and kept it, written.
@@ -1216,7 +1218,7 @@ theorem held_merged (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready
         (p.args.map (·.1)).map ((p.start (bs.getD (c + 1) 0)).fp + ·) := by
       simp [predArgs, Function.comp_def]
     rw [heq]
-    exact (prep_args_nodup hq).map fun _ _ h ↦ Nat.add_left_cancel h
+    exact hq.nodup.map fun _ _ h ↦ Nat.add_left_cancel h
   have hlow : low ≤ x.1 := by rw [hxk]; unfold Prediction.InNext at hin; omega
   have hstart : (segInit si1 p bs (c + 1)).1.1.cells k = x.2 := by
     simp only [segInit, Nat.add_one_ne_zero, ↓reduceIte]
@@ -1243,7 +1245,7 @@ variable [LawfulGPowTable T] {plan : Plan} {threads : Nat} {s v si si' : WalkSta
 
 omit [LawfulGPowTable T] in
 /-- `mergeRel_of_merge`'s `hovG`. -/
-theorem hovG_of (hq : prep (execDriver plan) threads s (.ready p n v))
+theorem hovG_of (hq : DispatchReady plan threads p n v)
     (hw : Walk (segInterp plan) (p.stop ((bounds n (segmentCount n threads)).getD (c + 1) 0))
       (segInit si p (bounds n (segmentCount n threads)) c) (.ok (true, (si', g))))
     (hab : g.2.1.abandoned = false) :
@@ -1252,8 +1254,9 @@ theorem hovG_of (hq : prep (execDriver plan) threads s (.ready p n v))
         mergeSkip g.2.1 (Nat.beq (c + 1) (segmentCount n threads)) k = true :=
   fun _ _ ho ↦ overlay_not_later hq hw hab (by rw [ho]; rfl)
 
+omit [LawfulGPowTable T] in
 /-- `mergeRel_of_merge`'s `hlinkG`. -/
-theorem hlinkG_of (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v))
+theorem hlinkG_of (hq : DispatchReady plan threads p n v)
     (hw : Walk (segInterp plan) (p.stop ((bounds n (segmentCount n threads)).getD (c + 1) 0))
       (segInit si p (bounds n (segmentCount n threads)) c) (.ok (true, (si', g))))
     (hab : g.2.1.abandoned = false) (hc : c < segmentCount n threads) {m m' : WalkState T}
@@ -1268,8 +1271,8 @@ theorem hlinkG_of (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p
         (mergeSkip g.2.1 (Nat.beq (c + 1) (segmentCount n threads)) b = true ∧
           (predCell p ((bounds n (segmentCount n threads)).getD (c + 1) 0) b).state =
             .written)) :=
-  fun a b he ↦ ⟨linkEnd_not_later hq Ar hw hab hc hm he a (by simp),
-    linkEnd_not_later hq Ar hw hab hc hm he b (by simp)⟩
+  fun a b he ↦ ⟨linkEnd_not_later hq hw hab hc hm he a (by simp),
+    linkEnd_not_later hq hw hab hc hm he b (by simp)⟩
 
 end Forms
 

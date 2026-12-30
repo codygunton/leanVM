@@ -490,7 +490,9 @@ lean_vm_asm() {
 # through the kernel.
 #
 # `field-sites.py --check` and `field-site-gen.py --check-known` read the pinned assembly that `build.sh` writes, so
-# they run after it; they take seconds.
+# they run after it; they take seconds. `image-gen.py` reads it too, and writes `Contract/Prove/ImageObjectsAll.lean`.
+# `place-gen.py` reads both, and writes `ProverAsm/Witness/Place/`. The build reads what they write, so they run in this
+# order after `build.sh` and before the build.
 #
 # Not run here: `Bridge/rustc/build-transcript.sh --check`, `scripts/transcript-kat.sh --check` and the pin part of
 # `test-gates-mutation-transcript.sh`. They compile `crates/fiat_shamir_prover/src/state.rs`, the split of the
@@ -517,18 +519,38 @@ lean_prover_asm() {
     fail "lean_prover_asm: the assembly the proofs read is not the pinned one (rustc_prover/build.sh)"
   step "lean_prover_asm: the ingestion wrappers of the pinned assembly (rustc_prover/ingest/wrappers.sh --check)"
   Bridge/rustc_prover/ingest/wrappers.sh --check || fail "lean_prover_asm: a wrapper is stale (rustc_prover wrappers.sh)"
+  step "lean_prover_asm: the image's lists from the pinned assembly (image-gen.py)"
+  python3 -I Proofs/lean_prover_asm/scripts/image-gen.py || fail "lean_prover_asm: the pinned assembly (image-gen.py)"
+  step "lean_prover_asm: the host of the pinned functions, written (scripts/place-gen.py)"
+  python3 -I Proofs/lean_prover_asm/scripts/place-gen.py ||
+    fail "lean_prover_asm: ProverAsm/Witness/Place is not written (place-gen.py)"
+  rescan Proofs/lean_prover_asm
   cache_get Proofs/lean_prover_asm
   build Proofs/lean_prover_asm '(ProverAsm|NativeProver|NativeRustcProver)'
   step "lean_prover_asm: the ingested prover functions, built (Bridge's ProverX64V3ClmulCode), which faithful.sh prints"
   python3 -I lake-build.py Bridge ProverX64V3ClmulCode || fail "lean_prover_asm: the ingested prover functions do not build"
   step "lean_prover_asm: the ingested prover functions are rustc's (rustc_prover/ingest/faithful.sh)"
   Bridge/rustc_prover/ingest/faithful.sh --no-panic-skip || fail "lean_prover_asm: an ingested prover function is not rustc's (faithful.sh)"
+  step "lean_prover_asm: the lists of the pinned functions and tables (rustc_prover/ingest/inventory.py --check)"
+  Bridge/rustc_prover/ingest/inventory.py --check || fail "lean_prover_asm: a list of the pinned prover is stale (inventory.py)"
+  step "lean_prover_asm: a second reader finds the same functions and tables (inventory-gen.py, ProverAsmInventory)"
+  python3 -I Proofs/lean_prover_asm/scripts/inventory-gen.py || fail "lean_prover_asm: the pinned assembly (inventory-gen.py)"
+  rescan Proofs/lean_prover_asm
+  python3 -I lake-build.py Proofs/lean_prover_asm ProverAsmInventory ||
+    fail "lean_prover_asm: a listed function or table is not the pinned assembly's (ProverAsmInventory)"
+  python3 -I Proofs/lean_prover_asm/scripts/inventory-gen.py --check ||
+    fail "lean_prover_asm: the modules that were built are not the script's (inventory-gen.py --check)"
+  step "lean_prover_asm: the inventory's checks fail on a real change (test-inventory-gen.sh)"
+  Proofs/lean_prover_asm/run/test-inventory-gen.sh >&2 || fail "lean_prover_asm: the inventory accepts a changed list"
   step "lean_prover_asm: the printers of the ingested programs and the known answers' checker"
   python3 -I lake-build.py Proofs/lean_prover_asm print-transcript-code-arm print-transcript-code-x64 \
     check-transcript-kat dump-tables || fail "lean_prover_asm: an executable"
   step "lakefiles: again, with the packages the build fetched"
   python3 -I tools/lakefile-scan.py . \
     || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires more than Spec, or a proof project can build against another statement"
+  step "lean_prover_asm: the image's lists that were built are the script's (image-gen.py --check)"
+  python3 -I Proofs/lean_prover_asm/scripts/image-gen.py --check ||
+    fail "lean_prover_asm: the module that was built is not the script's (image-gen.py --check)"
   step "lean_prover_asm: Keccak-f's tables are the crates' (gen-rust-tables.py --check)"
   python3 -I Proofs/lean_prover_asm/scripts/gen-rust-tables.py --check ||
     fail "lean_prover_asm: RustTables.lean is stale (gen-rust-tables.py)"
@@ -537,6 +559,9 @@ lean_prover_asm() {
     fail "lean_prover_asm: FieldLanes64/SITES.md is stale (field-sites.py)"
   python3 -I Proofs/lean_prover_asm/scripts/field-site-gen.py --check-known ||
     fail "lean_prover_asm: a committed module of FieldLanes64/Sites is not what field-site-gen.py writes"
+  step "lean_prover_asm: the host that the build read is the script's (place-gen.py --check)"
+  python3 -I Proofs/lean_prover_asm/scripts/place-gen.py --check ||
+    fail "lean_prover_asm: a module of ProverAsm/Witness/Place is missing or stale (place-gen.py)"
   step "lean_prover_asm: the alignment files, the shared functions and the assembly's faithfulness"
   Proofs/lean_prover_asm/ingest/aligns.sh --check || fail "lean_prover_asm: an alignment file is stale (aligns.sh)"
   Proofs/lean_prover_asm/ingest/shared.sh || fail "lean_prover_asm: a shared function is not lean_sig_asm's (shared.sh)"
@@ -549,7 +574,7 @@ lean_prover_asm() {
       fail "lean_prover_asm: a contract expected clean misses a table its closure reads, or a table's bytes or alignment differ from the assembly's (Bridge/rustc_prover/ingest/rodata.sh)"
   fi
   step "lean_prover_asm: the gates fail on a real change (test-gates-mutation-transcript.sh, but its pin part)"
-  Proofs/lean_prover_asm/run/test-gates-mutation-transcript.sh compare shared aligns kat statement >&2 ||
+  Proofs/lean_prover_asm/run/test-gates-mutation-transcript.sh compare shared aligns place kat statement >&2 ||
     fail "lean_prover_asm: a gate accepts a mutant"
   step "lean_prover_asm: the known answers, and the axioms of the end theorems and the witnesses (prover-check.sh)"
   LAKE_BUILD="python3 -I $PWD/lake-build.py ." Proofs/lean_prover_asm/run/prover-check.sh >&2 ||

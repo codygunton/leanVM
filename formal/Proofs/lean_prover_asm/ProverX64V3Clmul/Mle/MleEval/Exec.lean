@@ -407,6 +407,9 @@ theorem free_out : wFree.S1.mem = [⟨0, 0, 8, .retAddr⟩] ∧ wFree.S1.reg .rs
     keepsAll wFree.S0 [.rbx, .rbp, .r12, .r13, .r14, .r15] = true := by
   decide +kernel
 
+/-- The failed allocations have the alignment `8` in RDI. -/
+theorem stops_rdi : wP309.S0.reg .rdi = some (.lit 8) ∧ wP315.S0.reg .rdi = some (.lit 8) := by decide +kernel
+
 theorem stops_out : ∀ S ∈ [wP287.S0, wP309.S0, wP315.S0],
     S.mem = [⟨0, 0, 8, .retAddr⟩] := by
   decide +kernel

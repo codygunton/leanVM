@@ -23,6 +23,10 @@ open LeanVM.Parameters
 
 /-- A call of `BitFold::new`. -/
 structure Call where
+  /-- The runtime's state is the real one. A claim that calls the function knows no such state, only its own bytes. -/
+  real : Prop
+  /-- What the caller knows of the runtime's state and the function's blocks from one of its calls to the next. -/
+  tie : RtState → List (BitVec 64 × Nat) → Prop
   rt : Runtime
   S : Nat
   σ : RtState
@@ -69,10 +73,10 @@ def Clean (c : Call) (b : BitVec 64) (n : Nat) : Prop :=
 /-- **The entry's facts**, from `NewPre`, by name. -/
 structure Entry [Kraken.Labels] (c : Call) : Prop where
   stack : StackOk c.m0 c.n
-  inv : c.rt.Inv c.σ c.m0.dmem
-  liveApart : LiveApart c.σ c.m0.dmem
+  at' : c.real → RtAt c.rt c.σ c.m0.dmem
   scr : ∀ p, scratchRet c.m0 c.n p → ¬c.σ.own p
-  got : GotSlots c.σ c.m0.dmem
+  gots : ∀ l ∈ gotSyms, WordAt c.m0.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat ∧ ∀ i < 8, ¬c.σ.own (gotAddr l + BitVec.ofNat 64 i)
+  gotNw : ∀ l ∈ runtimeSyms, NoWrap (gotAddr l) 8
   gotOff : GotOffStack c.m0 c.n
   df : c.m0.df = false
   align : (rspOf c.m0).toNat % 16 = 8
@@ -84,9 +88,14 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
   outGot : GotApart c.out outBytes
   outW : Apart c.out outBytes c.w (24 * c.len)
 
+theorem gotSyms_sub {l : Label} (hl : l ∈ gotSyms) : l ∈ runtimeSyms := by
+  simp only [gotSyms, List.mem_cons, List.not_mem_nil, or_false] at hl
+  rcases hl with rfl | rfl | rfl <;> simp [runtimeSyms]
+
 theorem Entry.of [Kraken.Labels] {c : Call} (h : NewPre c.rt c.S c.σ c.ws c.m0) : Entry c :=
   let ⟨⟨hs, hi, hl, hscr, hgot, hgo⟩, hdf, hal, hrdx, hwb, hwo, hom, hoo, hog, how⟩ := h
-  ⟨hs, hi, hl, hscr, hgot, hgo, hdf, hal, hrdx, hwb, hwo, hom, hoo, hog, how⟩
+  ⟨hs, fun _ ↦ ⟨hi, hl, hgot⟩, hscr, fun l hl ↦ ⟨(hgot.1 l (gotSyms_sub hl)).1, (hgot.1 l (gotSyms_sub hl)).2.2⟩, fun l hl ↦ (hgot.1 l hl).2.1, hgo, hdf, hal,
+    hrdx, hwb, hwo, hom, hoo, hog, how⟩
 
 /-! ## Ranges -/
 
@@ -204,15 +213,16 @@ theorem w_mapped : Mapped c.m0.dmem c.w (24 * c.len) := fun i hi => by
 
 theorem w_clean : Clean c c.w (24 * c.len) := he.clean_of_off he.woff he.w_mapped
 
-/-- A GOT slot of the runtime is clean. -/
-theorem got_clean {l : Label} (hl : l ∈ runtimeSyms) : Clean c (gotAddr l) 8 := by
+/-- A GOT slot that the function calls through is clean. -/
+theorem got_clean {l : Label} (hl : l ∈ gotSyms) : Clean c (gotAddr l) 8 := by
   obtain ⟨h1, h2, h3, h4⟩ := he.rsp_toNat
   have hF := frameSize_eq
-  obtain ⟨⟨hmap, -⟩, hnw, hno⟩ := he.got.1 l hl
+  obtain ⟨⟨hmap, -⟩, hno⟩ := he.gots l hl
+  have hnw := he.gotNw l (gotSyms_sub hl)
   refine ⟨hnw, hmap, fun i hi h => ?_⟩
   rcases h with h | h
   · exact hno i hi h
-  · refine he.gotOff l hl i hi ?_
+  · refine he.gotOff l (gotSyms_sub hl) i hi ?_
     have hS : c.n = frameSize + c.S := rfl
     unfold scratchRet
     unfold NoWrap at hnw

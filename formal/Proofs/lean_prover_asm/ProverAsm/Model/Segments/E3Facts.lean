@@ -614,21 +614,21 @@ theorem prep_cursors (hq : prep (execDriver plan) threads s (.ready p n v)) (k :
 
 omit [SharedGPowTable T] [LawfulGPowTable T] in
 /-- **`hargsOwn`**: segment `c`'s cells are its own. -/
-theorem segCells_ownIn (hq : prep (execDriver plan) threads s (.ready p n v)) {c : Nat}
+theorem segCells_ownIn (hq : DispatchReady plan threads p n v) {c : Nat}
     (hc : c < segmentCount n threads) :
     ∀ k, SegCells p (bounds n (segmentCount n threads)) c k →
       ownIn (segOwn p (bounds n (segmentCount n threads)) c) k = true :=
   fun _ h ↦ (ownIn_segOwn hc).2 (segCells_owns hq hc h)
 
-omit [SharedGPowTable T] in
+omit [SharedGPowTable T] [LawfulGPowTable T] in
 /-- **`hownL`**: segment `c`'s own cells are no later segment's. -/
-theorem ownIn_not_later (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v))
+theorem ownIn_not_later (hq : DispatchReady plan threads p n v)
     {c : Nat} (hc : c < segmentCount n threads) :
     ∀ k, ownIn (segOwn p (bounds n (segmentCount n threads)) c) k = true →
       ¬ Later p (bounds n (segmentCount n threads)) (c + 1) k := by
   rintro k hk ⟨j, hj, hjl, hkj⟩
   have hjs : j < segmentCount n threads := by rw [bounds_length] at hjl; omega
-  have := owns_unique Ar hq hjs hc (segCells_owns hq hjs hkj) ((ownIn_segOwn hc).1 hk)
+  have := owns_unique hq hjs hc (segCells_owns hq hjs hkj) ((ownIn_segOwn hc).1 hk)
   omega
 
 omit [GPowTable T] [SharedGPowTable T] [LawfulGPowTable T] in
@@ -691,7 +691,7 @@ theorem held_later {c : Nat} {si si' : WalkState T} {g : SegOut} {stop : Stop} {
 
 omit [SharedGPowTable T] [LawfulGPowTable T] in
 /-- **`hpredLinked`**: no predicted argument is linked. -/
-theorem predCell_not_linked (hq : prep (execDriver plan) threads s (.ready p n v)) (b k : Nat) :
+theorem predCell_not_linked (hq : DispatchReady plan threads p n v) (b k : Nat) :
     (predCell p b k).state ≠ .linked := by
   unfold predCell
   rcases hf : (predArgs p b).find? (·.1 == k) with _ | x
@@ -700,18 +700,18 @@ theorem predCell_not_linked (hq : prep (execDriver plan) threads s (.ready p n v
     obtain ⟨a, ha, rfl⟩ := List.mem_map.1 hx
     simp only [hf, Option.map_some, Option.getD_some]
     rw [show ({ a.2.1 with word := a.2.1.word * ofK (a.2.2 ^ (b - 2)) } : Cell).state =
-      a.2.1.state from rfl, (prep_args hq a ha).2]
+      a.2.1.state from rfl, (hq.args a ha).2]
     exact fun h ↦ by cases h
 
 omit [SharedGPowTable T] [LawfulGPowTable T] in
 /-- **`hpred`**: a predicted argument's count is the dispatch start's at iteration `FIRST`'s
 argument (`argsHold`), so at most the merged state's highest count. -/
-theorem predArgs_count_le (hq : prep (execDriver plan) threads s (.ready p n v))
+theorem predArgs_count_le (hq : DispatchReady plan threads p n v)
     (hv : v.1.CountsLe) {m t : WalkState T} (hvt : v.1.counts ≤ t.1.counts)
     (hmt : m.1.counts = t.1.counts) (b : Nat) :
     ∀ x ∈ predArgs p b, x.2.count ≤ m.1.counts := by
   intro x hx
-  obtain ⟨_, _, -, -, -, -, -, hargs, -⟩ := prep_ready hq
+  have hargs := hq.argsHold
   have hargs' : argsHold v p firstIter = true := hargs
   unfold argsHold at hargs'
   rw [List.all_eq_true] at hargs'
@@ -725,11 +725,11 @@ theorem predArgs_count_le (hq : prep (execDriver plan) threads s (.ready p n v))
 
 omit [SharedGPowTable T] [LawfulGPowTable T] in
 /-- A later segment's first frame is untouched at the dispatch's start (`unseenIsEmpty`). -/
-theorem unseen_cell (hq : prep (execDriver plan) threads s (.ready p n v)) {c k : Nat}
+theorem unseen_cell (hq : DispatchReady plan threads p n v) {c k : Nat}
     (hc : c + 1 < segmentCount n threads)
     (hk : p.InNext (bound n (segmentCount n threads) (c + 1)) k) :
     (v.1.cells k).state = .unwritten ∧ (v.1.cells k).count = 0 := by
-  obtain ⟨_, _, -, -, -, -, -, -, hun⟩ := prep_ready hq
+  have hun := hq.unseen
   have hun' : unseenIsEmpty v p (bounds n (segmentCount n threads)) = true := hun
   unfold unseenIsEmpty at hun'
   simp only [Bool.and_eq_true, List.all_eq_true] at hun'
@@ -749,7 +749,7 @@ theorem unseen_cell (hq : prep (execDriver plan) threads s (.ready p n v)) {c k 
 
 omit [LawfulGPowTable T] in
 /-- **`hs0H`**: a held cell is untouched at the dispatch's start. -/
-theorem held_untouched (hq : prep (execDriver plan) threads s (.ready p n v)) {c : Nat}
+theorem held_untouched (hq : DispatchReady plan threads p n v) {c : Nat}
     {si si' : WalkState T} {g : SegOut} {stop : Stop} {b : Bool}
     (hc : c < segmentCount n threads)
     (hw : Walk (segInterp plan) stop (segInit si p (bounds n (segmentCount n threads)) c)
@@ -764,14 +764,14 @@ theorem held_untouched (hq : prep (execDriver plan) threads s (.ready p n v)) {c
 omit [SharedGPowTable T] [LawfulGPowTable T] in
 /-- **`hs0L`**: a later segment's cell is not linked at the dispatch's start: it has no link there
 (`unseenIsEmpty`), and a linked cell has one. -/
-theorem later_not_linked (hq : prep (execDriver plan) threads s (.ready p n v))
+theorem later_not_linked (hq : DispatchReady plan threads p n v)
     (hv : v.1.LinkedLinks) {c : Nat} :
     ∀ k, Later p (bounds n (segmentCount n threads)) (c + 1) k →
       ((dispatchStart plan v p n).1.cells k).state ≠ .linked := by
   rintro k ⟨j, -, hjl, hkj⟩ hlk
   have hj : j < segmentCount n threads := by rw [bounds_length] at hjl; omega
   have h := segCells_owns hq hj hkj
-  obtain ⟨_, _, -, -, -, -, -, -, hun⟩ := prep_ready hq
+  have hun := hq.unseen
   have hun' : unseenIsEmpty v p (bounds n (segmentCount n threads)) = true := hun
   unfold unseenIsEmpty at hun'
   simp only [Bool.and_eq_true, List.all_eq_true] at hun'
@@ -831,7 +831,7 @@ theorem foldl_setArgs_mem :
 omit [LawfulGPowTable T] in
 /-- **`hinit`**: segment `c + 1`'s start holds its predicted arguments in the held frame, which
 is otherwise untouched, and the dispatch start's cells elsewhere. -/
-theorem segInit_next_cells (hq : prep (execDriver plan) threads s (.ready p n v))
+theorem segInit_next_cells (hq : DispatchReady plan threads p n v)
     {σv : Exec.Mem} (hσv : MemRel v.1 σv) {c : Nat} {si si' : WalkState T} {g : SegOut}
     {stop : Stop} {b : Bool} (hc : c < segmentCount n threads)
     (hw : Walk (segInterp plan) stop (segInit si p (bounds n (segmentCount n threads)) c)
@@ -877,7 +877,7 @@ theorem segInit_next_cells (hq : prep (execDriver plan) threads s (.ready p n v)
     intro x hx hlow
     obtain ⟨a, ha, hxa⟩ := List.mem_map.1 hx
     have hx1 : x.1 = (p.start (bs.getD (c + 1) 0)).fp + a.1 := by rw [← hxa]
-    have := (prep_args hq a ha).1
+    have := (hq.args a ha).1
     rw [hb] at hx1
     unfold Prediction.InNext
     omega
@@ -886,7 +886,7 @@ theorem segInit_next_cells (hq : prep (execDriver plan) threads s (.ready p n v)
         (p.args.map (·.1)).map ((p.start (bs.getD (c + 1) 0)).fp + ·) := by
       simp [predArgs, Function.comp_def]
     rw [heq]
-    exact (prep_args_nodup hq).map fun _ _ h ↦ Nat.add_left_cancel h
+    exact hq.nodup.map fun _ _ h ↦ Nat.add_left_cancel h
   rw [hinit]
   rcases hf : (predArgs p (bs.getD (c + 1) 0)).find? (·.1 == k) with _ | x
   · -- No argument at `k`: memory's cell, untouched where held.
@@ -962,7 +962,7 @@ theorem held_overlay_init {c : Nat} {si si' : WalkState T} {g : SegOut} {stop : 
 omit [LawfulGPowTable T] in
 /-- **`hentries`**: a segment's run has the dispatch start's streams' entries, which the serial
 `t` keeps. -/
-theorem segWalk_entries_eq (hq : prep (execDriver plan) threads s (.ready p n v)) {c : Nat}
+theorem segWalk_entries_eq (hq : DispatchReady plan threads p n v) {c : Nat}
     {si si' t : WalkState T} {g : SegOut} {stop : Stop} {b : Bool}
     (hw : Walk (segInterp plan) stop (segInit si p (bounds n (segmentCount n threads)) c)
       (.ok (b, (si', g))))
@@ -973,7 +973,7 @@ theorem segWalk_entries_eq (hq : prep (execDriver plan) threads s (.ready p n v)
     segWalk_entries hw
   refine h1.trans (ht ▸ ?_)
   have hst : si.2.1.streams = v.2.1.streams := by rw [hsi]; rfl
-  have hcur := prep_cursors hq ((bounds n (segmentCount n threads)).getD c 0)
+  have hcur := hq.cursors ((bounds n (segmentCount n threads)).getD c 0)
   show (Array.zipWith (fun st n ↦ { st with next := n }) si.2.1.streams
     (p.start ((bounds n (segmentCount n threads)).getD c 0)).cursors.toArray).map (·.entries) = _
   rw [hst]

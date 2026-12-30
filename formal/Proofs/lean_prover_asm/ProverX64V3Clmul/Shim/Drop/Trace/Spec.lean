@@ -8,7 +8,7 @@ public import ProverAsm.Runtime.LibcWitness.Bcmp
 public import ProverAsm.Heavy
 
 /-!
-# `drop_glue::<Trace>` meets `DropTraceSpec` (x86-64)
+# `drop_glue::<Trace>` meets `DropTraceSpec` and `DropTraceSpecNoStop` (x86-64)
 
 The drop frees the trace's blocks in its order (`runAll B`): each `Rows`' chunks, then their
 `Vec`'s buffer, then the bytecode counts'; the blocks' sizes are `B`'s at their addresses, so that
@@ -17,8 +17,10 @@ module adds the registers the run keeps (`Inv`), the chunks' loop (`loop_spec`),
 (`row_spec`), the rows (`rows_spec`) and the end (`end_spec`), for any `TCode` whose blocks run as
 `Facts` says, and assembles the walk (`walk_spec`) from what it reads of the trace (`RowsOk`).
 
-`drop_spec` is the walk with `traceBlocks`' sizes (`szM`), whose blocks are `traceBlocks` in another
-order (`runAll_perm`): `dropTrace_spec` and `dropTrace2_spec` are its two instances.
+`drop_caps_spec` is the walk with `traceBlocks`' sizes (`szM`), whose blocks are `traceBlocks` in another
+order (`runAll_perm`), from the facts the walk uses (`DropCapPre`); `drop_spec` is the same from `DropTracePre`:
+`dropTrace_spec` and `dropTrace2_spec` are its two instances. `drop_hole_spec` also says that the hole is left alone:
+`dropTrace_nostop` is its instance.
 `Trace.Glue` derives the glue form (`TraceDropSpec`) from the same walk.
 -/
 
@@ -80,6 +82,14 @@ def CapOk (d : DataMem) (T : BitVec 64) : Prop :=
 the block at their buffer. -/
 def RowsOk (B : BitVec 64 → Nat) (d : DataMem) (T : BitVec 64) : Prop :=
   CapOk d T ∧ ∀ j < 6, 0 < ncOf d (ra T j) → 24 * ncOf d (ra T j) ≤ B (cpOf d (ra T j))
+
+/-- **What the drop needs at its entry**: `DropTracePre` with `CapOk` in the place of `TraceAt`. So the trace need
+hold no model trace, and nothing is asked of the
+bytecode counts' buffer but its block. -/
+def DropCapPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+  let bs := traceBlocks m.dmem (reg m .rdi)
+  RtPre rt S σ m ∧ m.df = false ∧ CapOk m.dmem (reg m .rdi) ∧ Mapped m.dmem (reg m .rdi) 224 ∧ Regions σ m S ((reg m .rdi, 224) :: bs) ∧
+    ∀ b ∈ bs, b ∈ σ.live ∧ Mapped m.dmem b.1 b.2 ∧ NoWrap b.1 b.2
 
 /-- The size `l` gives the block at `p`, if any. -/
 def szOf (l : List Blk) (p : BitVec 64) : Nat := ((l.find? fun b ↦ b.1 == p).map Prod.snd).getD 0
@@ -382,7 +392,8 @@ theorem _root_.ProverX64V3Clmul.Shim.Drop.Pre.got0 : ∀ i < 8, m0.dmem.get? (go
   bytes_of_wordAt (V.pre.2.2.2.2.1.1 "free" (by decide)).1
 
 /-- The trace's environment is well formed. -/
-theorem _root_.ProverX64V3Clmul.Shim.Drop.Pre.tEnv_wf {m : MachineData} (hk : Kept m0.dmem m.dmem) (ret : BitVec 64) : (tEnv m0 m ret).WF := by
+theorem _root_.ProverX64V3Clmul.Shim.Drop.Pre.tEnv_wf {m : MachineData} {d : List Blk}
+    (hk : Left σ (runAll B m0.dmem (reg m0 .rdi)) d m0 m.dmem) (ret : BitVec 64) : (tEnv m0 m ret).WF := by
   have hW : Within (reg m0 .rdi) 208 (reg m0 .rdi) 208 := ⟨Nat.le_refl _, Nat.le_refl _⟩
   have ho := V.area_obj (st := ⟨m, 0⟩) hk (tObj_mem m0) hW (by decide)
   have hg := V.area_got (st := ⟨m, 0⟩) hk
@@ -403,10 +414,11 @@ theorem _root_.ProverX64V3Clmul.Shim.Drop.Pre.tEnv_wf {m : MachineData} (hk : Ke
     exact V.apart_og (tObj_mem m0) hW (by simp)
 
 /-- A chunk's environment is well formed. -/
-theorem _root_.ProverX64V3Clmul.Shim.Drop.Pre.lEnv_wf {m : MachineData} (hk : Kept m0.dmem m.dmem) {b : Blk}
-    (hb : b ∈ runAll B m0.dmem (reg m0 .rdi)) {c : BitVec 64} (hc : Within c 24 b.1 b.2) (ret : BitVec 64) :
+theorem _root_.ProverX64V3Clmul.Shim.Drop.Pre.lEnv_wf {m : MachineData} {d : List Blk}
+    (hk : Left σ (runAll B m0.dmem (reg m0 .rdi)) d m0 m.dmem) {b : Blk}
+    (hb : b ∈ runAll B m0.dmem (reg m0 .rdi)) (hbd : b ∉ d) {c : BitVec 64} (hc : Within c 24 b.1 b.2) (ret : BitVec 64) :
     (lEnv m0 m c ret).WF := by
-  have ha := V.area_blk (st := ⟨m, 0⟩) hk hb hc (by decide)
+  have ha := V.area_blk (st := ⟨m, 0⟩) hk hb hbd hc (by decide)
   refine wf_of_list (fun x hx ↦ ?_) (.cons (fun e he ↦ ?_) (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil))
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl
@@ -417,7 +429,8 @@ theorem _root_.ProverX64V3Clmul.Shim.Drop.Pre.lEnv_wf {m : MachineData} (hk : Ke
     exact ha.2
 
 /-- The frame's environment is well formed. -/
-theorem _root_.ProverX64V3Clmul.Shim.Drop.Pre.nEnv_wf {m : MachineData} (hk : Kept m0.dmem m.dmem) : (nEnv m0 m).WF :=
+theorem _root_.ProverX64V3Clmul.Shim.Drop.Pre.nEnv_wf {m : MachineData} {d : List Blk}
+    (hk : Left σ (runAll B m0.dmem (reg m0 .rdi)) d m0 m.dmem) : (nEnv m0 m).WF :=
   wf_of_list (fun x hx ↦ by
     rw [List.mem_singleton] at hx
     subst hx
@@ -483,7 +496,7 @@ theorem Inv.lload (I : Inv B rt S σ m0 mp d st) {b : Blk} (hb : b ∈ runAll B 
     unfold Within at h1 hc ⊢
     omega
   refine LibcWitness.load_of_wordAt ⟨?_, I.tail.wordOf_blk V P hb hbd hW⟩
-  exact (V.area_blk (I.tail.kept P) hb hW (by decide)).1.1
+  exact (V.area_blk (I.tail.kept P) hb hbd hW (by decide)).1.1
 
 end
 end
@@ -631,7 +644,7 @@ theorem loop_spec {j : Nat} (hj : j < 6) : ∀ n i st, ncOf m0.dmem (ra (reg m0 
   have hm := match_l (m0 := m0) (ret := 0) L.tail.rsp L.r12 L.r13
   have hcap0 := L.lload V P hob hobd' hc (o := 0) (by decide) 0
   rw [show off (off (cpOf m0.dmem (ra (reg m0 .rdi) j)) (24 * i)) 0 = (off (cpOf m0.dmem (ra (reg m0 .rdi) j)) (24 * i)) from BitVec.add_zero (off (cpOf m0.dmem (ra (reg m0 .rdi) j)) (24 * i))] at hcap0
-  refine L.tail.test hdk (sl_in hp (by omega) (by decide)) hx (V.lEnv_wf (L.tail.kept P) hob hc 0) hm rfl hmem
+  refine L.tail.test hdk (sl_in hp (by omega) (by decide)) hx (V.lEnv_wf (L.tail.kept P) hob hobd' hc 0) hm rfl hmem
     (hsame .rsp (by simp)) hpc fun st1 B1 hm1 hd1 hpc1 ↦ ?_
   have kp : ∀ r ∈ lRegs, st1.data.regs.get64 r = st.data.regs.get64 r := fun r hr ↦ kept_of_same hm hm1 hsame hr
   have I1 : Inv B rt S σ m0 mp ((runRows B m0.dmem (reg m0 .rdi) j) ++ (upTo (chunk B m0.dmem (ra (reg m0 .rdi) j))) i) st1 :=
@@ -660,10 +673,10 @@ theorem loop_spec {j : Nat} (hj : j < 6) : ∀ n i st, ncOf m0.dmem (ra (reg m0 
     have hdv : (Sym.load 1 8 8).eval (lEnv m0 st1.data (off (cpOf m0.dmem (ra (reg m0 .rdi) j)) (24 * i))
         (Host.addrOf (k + (rs j + 16) + (sl C.code (rs j + 16) 2).length)).toBitVec) = b.1 :=
       I1.lload V P hob hobd' hc (o := 8) (by decide) _
-    refine B1.call V P hdk hSf hfree (sl_in hp (by omega) (by decide)) hx' (V.lEnv_wf (B1.kept P) hob hc _) rfl
+    refine B1.call V P hdk hSf hfree (sl_in hp (by omega) (by decide)) hx' (V.lEnv_wf (B1.kept P) hob hobd' hc _) rfl
       hm1' rfl rfl hmem' hrsp' hkeep' hrdi' hdv (addr_eq hpc1 (by omega)) hpb fun st3 B3 hpc3 hsv3 _ ↦ ?_
     have kc : ∀ r, calleeSaved r = true → st3.data.regs.get64 r = st.data.regs.get64 r := fun r hr ↦
-      (hsv3.1 r hr).trans (kp r (by cases r <;> simp_all [calleeSaved, lRegs]))
+      (hsv3 r hr).trans (kp r (by cases r <;> simp_all [calleeSaved, lRegs]))
     obtain ⟨S3, x3, hx3, rfl, hmem3, hsame3⟩ := hjmp
     have hm3 := match_n (m0 := m0) B3.rsp
     refine B3.jump hdk (sl_in hp (by omega) (by decide)) hx3 (V.nEnv_wf (B3.kept P)) hm3 rfl hmem3
@@ -710,7 +723,7 @@ theorem outer_spec {j : Nat} (hj : j < 6) (st : MachineState) (hst : LoopDone B 
     refine B1.call V P hdk hSf hfree (sl_in hp (by omega) (by decide)) hx' (V.tEnv_wf (B1.kept P) _) rfl
       (I1.match_t V P _) rfl rfl hmem' hrsp' hkeep' hrdi'
       (by show st1.data.regs.get64 .r14 = ob.1; exact (kp .r14 (by simp)).trans h14) (addr_eq hpc1 (by omega)) hpb
-      fun st3 B3 hpc3 hsv3 _ ↦ .done _ ⟨?_, ?_, (hsv3.1 .rbx rfl).trans I1.rbx, (hsv3.1 .rbp rfl).trans I1.rbp⟩
+      fun st3 B3 hpc3 hsv3 _ ↦ .done _ ⟨?_, ?_, (hsv3 .rbx rfl).trans I1.rbx, (hsv3 .rbp rfl).trans I1.rbp⟩
     · exact addr_eq hpc3 (by rw [sl_len (by omega)]; omega)
     · rw [hrow, rowRun, hown, ← List.append_assoc]
       exact B3
@@ -858,15 +871,15 @@ theorem walk_spec (hC : Facts C) (hp : Placed C.code k) (hdk : DfKept) (hfree : 
   -- The prologue (`0` to `11`): the pushes, the trace in RBX, row `0`'s head.
   obtain ⟨S1, x, hx, rfl, hfind, hwr, hrsp1, hrbx1, hrbp1, h14', h15'⟩ := hent
   let env0 : Env := Env.ofMachine m0 [frm tF m0, ((reg m0 .rdi), 208)] (fun _ ↦ 0) 0
-  have hW8 := V.area_obj (st := ⟨m0, 0⟩) (fun _ h ↦ h) (tObj_mem m0) (V.tWithin (o := 8) (n := 8) (by decide) (by decide)) (by decide)
-  have hW16 := V.area_obj (st := ⟨m0, 0⟩) (fun _ h ↦ h) (tObj_mem m0) (V.tWithin (o := 16) (n := 8) (by decide) (by decide))
+  have hW8 := V.area_obj (st := ⟨m0, 0⟩) (Left.of_kept fun _ h ↦ h) (tObj_mem m0) (V.tWithin (o := 8) (n := 8) (by decide) (by decide)) (by decide)
+  have hW16 := V.area_obj (st := ⟨m0, 0⟩) (Left.of_kept fun _ h ↦ h) (tObj_mem m0) (V.tWithin (o := 16) (n := 8) (by decide) (by decide))
     (by decide)
   have hT208 : Within (reg m0 .rdi) 208 (reg m0 .rdi) 208 := ⟨Nat.le_refl _, Nat.le_refl _⟩
-  have hTa := V.area_obj (st := ⟨m0, 0⟩) (fun _ h ↦ h) (tObj_mem m0) hT208 (by decide)
+  have hTa := V.area_obj (st := ⟨m0, 0⟩) (Left.of_kept fun _ h ↦ h) (tObj_mem m0) hT208 (by decide)
   have hwf : env0.WF := wf_of_list (fun x hx ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl
-      · exact ⟨V.frm_mapped (st := ⟨m0, 0⟩) (fun _ h ↦ h), V.frm_noWrap⟩
+      · exact ⟨V.frm_mapped (st := ⟨m0, 0⟩) (Left.of_kept fun _ h ↦ h), V.frm_noWrap⟩
       · exact hTa.1)
     (.cons (fun e he ↦ by rw [List.mem_singleton] at he; subst he; exact hTa.2)
       (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil))
@@ -886,7 +899,7 @@ theorem walk_spec (hC : Facts C) (hp : Placed C.code k) (hdk : DfKept) (hfree : 
     fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
   have P := V.pushed hwf hm1 hfind hwr hrsp1
   have I0 : Inv B rt S σ m0 st1.data (runRows B m0.dmem (reg m0 .rdi) 0) st1 :=
-    ⟨⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix⟩,
+    ⟨⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, ProverAsm.Runtime.HoleKept.refl _⟩,
       by rw [hm1.regs .rbx _ hrbx1]; exact BitVec.add_zero _, by rw [hm1.regs .rbp _ hrbp1]; rfl⟩
   simp only [PcOk] at hpc1
   rw [tz_eval e16 (hok.1 0 (by decide)).2, sl_len (by omega)] at hpc1
@@ -906,17 +919,17 @@ theorem walk_spec (hC : Facts C) (hp : Placed C.code k) (hdk : DfKept) (hfree : 
 abbrev szM (m0 : MachineData) : BitVec 64 → Nat := szOf (traceBlocks m0.dmem (reg m0 .rdi))
 
 /-- The trace's blocks, of some bytes and pairwise apart, at distinct addresses. -/
-theorem keys_of {S : Nat} (h : DropTracePre rt S σ m0) :
+theorem keys_of {S : Nat} (h : DropCapPre rt S σ m0) :
     (traceBlocks m0.dmem (reg m0 .rdi)).Pairwise fun b b' ↦ b.1 ≠ b'.1 :=
   keys_ne (fun _ hb ↦ pos_of_mem_traceBlocks hb) (List.pairwise_cons.mp h.2.2.2.2.1.2).2
 
 /-- With the model sizes, the run's blocks are `runAllM`'s. -/
-theorem runAll_szM {S : Nat} (h : DropTracePre rt S σ m0) :
+theorem runAll_szM {S : Nat} (h : DropCapPre rt S σ m0) :
     runAll (szM m0) m0.dmem (reg m0 .rdi) = runAllM m0.dmem (reg m0 .rdi) :=
   runAll_eq fun _ hb ↦ szOf_mem (keys_of h) ((runAll_perm _ _).subset hb)
 
-/-- The drop's precondition from `DropTracePre`, its stack `S - 48` for `free`. -/
-theorem pre_of {S : Nat} (hS : 48 ≤ S) (h : DropTracePre rt S σ m0) :
+/-- The drop's precondition from `DropCapPre`, its stack `S - 48` for `free`. -/
+theorem pre_of {S : Nat} (hS : 48 ≤ S) (h : DropCapPre rt S σ m0) :
     Pre tF rt (S - 48) σ (tObj m0) (runAll (szM m0) m0.dmem (reg m0 .rdi)) m0 := by
   rw [runAll_szM h]
   obtain ⟨hrt, hdf, -, hmap, ⟨hreg, hpw⟩, hbl⟩ := h
@@ -960,10 +973,9 @@ theorem pre_of {S : Nat} (hS : 48 ≤ S) (h : DropTracePre rt S σ m0) :
     fun i hi ↦ ⟨hTown i (by simp at hi ⊢; omega), offByte hTo i (by simp at hi ⊢; omega)⟩,
     fun l hl i hi h ↦ hTg l hl i hi (inRange_mono h (by simp))⟩
 
-/-- `RowsOk` with the model sizes, from `DropTracePre`. -/
-theorem rowsOk_szM {S : Nat} (h : DropTracePre rt S σ m0) : RowsOk (szM m0) m0.dmem (reg m0 .rdi) := by
-  obtain ⟨tr, bc, n, hTr⟩ := h.2.2.1
-  have hcap := rowsOk_of hTr
+/-- `RowsOk` with the model sizes, from `DropCapPre`. -/
+theorem rowsOk_szM {S : Nat} (h : DropCapPre rt S σ m0) : RowsOk (szM m0) m0.dmem (reg m0 .rdi) := by
+  have hcap := h.2.2.1
   refine ⟨hcap, fun j hj hpos ↦ ?_⟩
   have hle := (hcap j hj).1
   have h0 : wordOf m0.dmem (ra (reg m0 .rdi) j) 8 ≠ 0 := by unfold ncOf at hpos hle; omega
@@ -977,8 +989,9 @@ theorem rowsOk_szM {S : Nat} (h : DropTracePre rt S σ m0) : RowsOk (szM m0) m0.
   omega
 
 /-- `DropTracePost` from the run's `Post`. -/
-theorem post_of {S : Nat} (hS : 48 ≤ S) {m' : MachineData} (hpre : DropTracePre rt S σ m0)
-    (h : Post tF rt (S - 48) σ (runAll (szM m0) m0.dmem (reg m0 .rdi)) m0 m') : DropTracePost rt S σ m0 m' := by
+theorem post_of {S : Nat} (hS : 48 ≤ S) {m' : MachineData} (hpre : DropCapPre rt S σ m0)
+    (h : Post tF rt (S - 48) σ (runAll (szM m0) m0.dmem (reg m0 .rdi)) m0 m') :
+    DropTracePost rt S σ m0 m' := by
   rw [runAll_szM hpre] at h
   obtain ⟨σ', hpost, hl, hdf⟩ := h
   have eS : S - 48 + tF.P + 8 = S := by show S - 48 + 40 + 8 = S; omega
@@ -991,17 +1004,41 @@ theorem post_of {S : Nat} (hS : 48 ≤ S) {m' : MachineData} (hpre : DropTracePr
   · rw [hl]
     exact foldl_erase_perm hperm _
 
-/-- **`drop_glue::<Trace>` meets its contract**, for a `TCode` whose blocks run as `Facts` says,
+/-- `DropCapPre` from `DropTracePre`. -/
+theorem DropCapPre.of {S : Nat} (h : DropTracePre rt S σ m0) : DropCapPre rt S σ m0 := by
+  obtain ⟨h1, h2, ⟨_, _, _, h3⟩, h4⟩ := h
+  exact ⟨h1, h2, rowsOk_of h3, h4⟩
+
+/-- **`drop_glue::<Trace>` from `DropCapPre`**, for a `TCode` whose blocks run as `Facts` says,
 placed at `k`, using `free`'s contract with `Sf ≤ S - 48` bytes of stack. -/
-theorem drop_spec (hC : Facts C) (hp : Placed C.code k) (hdk : DfKept) (hfree : FreeSpec rt Sf)
+theorem drop_caps_spec (hC : Facts C) (hp : Placed C.code k) (hdk : DfKept) (hfree : FreeSpec rt Sf)
     (hS : Sf + 48 ≤ S) (σ : RtState) :
-    Spec (Kraken.label! C.entry) (DropTracePre rt S σ) (DropTracePost rt S σ) := by
+    Spec (Kraken.label! C.entry) (DropCapPre rt S σ) (DropTracePost rt S σ) := by
   intro m0 hpre
   rw [hp.label hC.2.2.1]
   exact Eventually.bind (walk_spec hC hp hdk hfree (by omega) (pre_of (by omega) hpre) (rowsOk_szM hpre))
     fun st h ↦ by
-      obtain ⟨hpc, hrsp, hpost⟩ := h
+      obtain ⟨hpc, hrsp, hpost⟩ := h.spec
       exact .done _ ⟨hpc, hrsp, post_of (by omega) hpre hpost⟩
+
+/-- **`drop_glue::<Trace>` meets its contract**, for a `TCode` whose blocks run as `Facts` says,
+placed at `k`, using `free`'s contract with `Sf ≤ S - 48` bytes of stack. -/
+theorem drop_spec (hC : Facts C) (hp : Placed C.code k) (hdk : DfKept) (hfree : FreeSpec rt Sf)
+    (hS : Sf + 48 ≤ S) (σ : RtState) :
+    Spec (Kraken.label! C.entry) (DropTracePre rt S σ) (DropTracePost rt S σ) :=
+  fun m0 hpre ↦ drop_caps_spec hC hp hdk hfree hS σ m0 (.of hpre)
+
+/-- **`drop_spec` with the hole left alone** (`DropTracePostHole`): the walk of the drop carries the fact. -/
+theorem drop_hole_spec (hC : Facts C) (hp : Placed C.code k) (hdk : DfKept) (hfree : FreeSpec rt Sf)
+    (hS : Sf + 48 ≤ S) (σ : RtState) :
+    Spec (Kraken.label! C.entry) (DropTracePre rt S σ) (DropTracePostHole rt S σ) := by
+  intro m0 h
+  have hpre := DropCapPre.of h
+  rw [hp.label hC.2.2.1]
+  exact Eventually.bind (walk_spec hC hp hdk hfree (by omega) (pre_of (by omega) hpre) (rowsOk_szM hpre))
+    fun st h ↦ by
+      obtain ⟨hpc, hrsp, hpost⟩ := h.spec
+      exact .done _ ⟨hpc, hrsp, post_of (by omega) hpre hpost, h.2.2.2⟩
 
 end
 
@@ -1015,6 +1052,11 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sf : Nat}
 theorem specOrStop_of {entry : Int64} {Pr : MachineData → Prop} {Q : MachineData → MachineData → Prop}
     (h : Spec entry Pr Q) : SpecOrStop entry Pr Q :=
   fun m hm ↦ Eventually.bind (h m hm) fun _ hs ↦ .done _ (.inl hs)
+
+/-- **`drop_glue::<Trace>` meets `DropTraceSpecNoStop`**, placed at `k` as `Execute.TraceTraceTrace`. -/
+theorem dropTrace_nostop (hp : Placed ProverX64V3Clmul.Execute.TraceTraceTrace.code k) (hdk : DfKept)
+    (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) : DropTraceSpecNoStop rt S :=
+  fun σ ↦ drop_hole_spec (C := code1) facts1 hp hdk hfree hS σ
 
 /-- **`drop_glue::<Trace>` meets `DropTraceSpec`**, placed at `k` as `Execute.TraceTraceTrace`. -/
 theorem dropTrace_spec (hp : Placed ProverX64V3Clmul.Execute.TraceTraceTrace.code k) (hdk : DfKept)
@@ -1031,7 +1073,10 @@ theorem dropTrace2_spec (hp : Placed ProverX64V3Clmul.Execute.TraceTraceTrace2.c
 
 end
 
+#guard_axioms drop_caps_spec
+#guard_axioms drop_hole_spec
 #guard_axioms dropTrace_spec
+#guard_axioms dropTrace_nostop
 #guard_axioms dropTrace2_spec
 
 end ProverX64V3Clmul.Shim.Drop.Trace

@@ -61,9 +61,6 @@ theorem chk_c10 : writesWithin w10.S1 [(4, 0, 1320)] = true ∧
 theorem chk_749 : writesWithin wHead.S0 [(4, 0, 1320)] = true ∧
     edgeOk2 [] head c749 9 wHead.S0 [(4, 0, 1320)] = true := by decide +kernel
 
-theorem chk_hstop : wHead.S1.reg .rsp = some (.ptr 4 8) ∧ wHead.S2.reg .rsp = some (.ptr 4 8) := by
-  decide +kernel
-
 theorem chk_hcall : writesWithin wHead.S3 [(4, 0, 1320)] = true ∧ wHead.S3.reg .rsp = some (.ptr 4 0) ∧
     wHead.S3.reg .rdi = some (.lit 102400) ∧ wHead.S3.reg .rsi = some (.lit 1) ∧
     callOk2 σ88 [(.rax, 32)] [] head c88 9 wHead.S3 [(4, 0, 1320)] [] [] = true := by decide +kernel

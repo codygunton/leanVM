@@ -78,7 +78,7 @@ whose segments ran to the memory `s'` and the outs `gs`, has merged the first `c
 `MergeRel`-related to the serial `t`. -/
 def MergeInv (plan : Plan) (threads : Nat) (v : WalkState T) (p : Prediction Arg) (n : Nat)
     (gs : List SegOut) (c : Nat) (m t : WalkState T) : Prop :=
-  ∃ s s', prep (execDriver plan) threads s (.ready p n v) ∧
+  ∃ s', DispatchReady plan threads p n v ∧
     RunSegs (segMachine plan) p (bounds n (segmentCount n threads)) 0 (dispatchStart plan v p n)
       (some (s', gs)) ∧
     MergeRel p (bounds n (segmentCount n threads)) gs c (dispatchStart plan v p n) s' m t
@@ -90,13 +90,13 @@ theorem segInit_zero (s : WalkState T) (p : Prediction Arg) (bs : List Nat) :
   simp only [segInit, ↓reduceIte]
 
 /-- **The segments' runs establish the invariant** at the first segment. -/
-theorem mergeInv_start {plan : Plan} {threads : Nat} {s v s' : WalkState T} {p : Prediction Arg}
-    {n : Nat} {gs : List SegOut} (hq : prep (execDriver plan) threads s (.ready p n v))
+theorem mergeInv_start {plan : Plan} {threads : Nat} {v s' : WalkState T} {p : Prediction Arg}
+    {n : Nat} {gs : List SegOut} (hq : DispatchReady plan threads p n v)
     (hr : RunSegs (segMachine plan) p (bounds n (segmentCount n threads)) 0
       (dispatchStart plan v p n) (some (s', gs)))
     (hself : ∀ x, x ∈ v.1.links x → (v.1.cells x).state = .linked) :
     MergeInv plan threads v p n gs 0 s' v := by
-  refine ⟨s, s', hq, hr, ?_⟩
+  refine ⟨s', hq, hr, ?_⟩
   obtain ⟨hrun, hoff, -⟩ := runSegs_get hr
   have hrun' : s'.2 = v.2 := hrun
   obtain ⟨hcells, hrest⟩ := hoff
@@ -113,7 +113,7 @@ theorem mergeInv_start {plan : Plan} {threads : Nat} {s v s' : WalkState T} {p :
     have := congrArg Mem.pages hrest; exact this
   have hg : s'.1.g = (dispatchStart plan v p n).1.g := by
     have := congrArg Mem.g hrest; exact this
-  obtain ⟨-, -, -, -, -, -, hat, -, -⟩ := prep_ready hq
+  have hat := hq.start
   refine
     { cellsOut := fun k hk ↦ hcells k (fun ⟨j, hj, hj', hk'⟩ ↦ hk ⟨j, hj, hj', hk'⟩)
       cellsLater := fun _ _ ↦ rfl
@@ -150,13 +150,13 @@ theorem mergeInv_fin [LawfulGPowTable T] {plan : Plan} {threads : Nat} {v : Walk
     (h : MergeInv plan threads v p n gs gs.length m t) :
     WalkRel t (segFinish m gs) ∧
       (LawfulGPowTable.Inv v.1.g → LawfulGPowTable.Inv (segFinish m gs).1.g) := by
-  obtain ⟨s, s', hq, hr, hm⟩ := h
+  obtain ⟨s', hq, hr, hm⟩ := h
   have hlen : gs.length = (bounds n (segmentCount n threads)).length - 1 := by
     obtain ⟨-, -, hget⟩ := runSegs_get hr
     have := RunSegs.length hr
     simp only [Nat.zero_add] at this
     omega
-  obtain ⟨_, _, -, -, -, hq', -, -, -⟩ := prep_ready hq
+  obtain ⟨_, _, -, hq'⟩ := hq.qualifies
   obtain ⟨-, -, -, hreach⟩ := qualifies_eq_true.mp hq'
   refine ⟨⟨?_, ?_⟩, fun hv ↦ ?_⟩
   · exact

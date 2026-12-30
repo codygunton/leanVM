@@ -80,9 +80,10 @@ theorem gC_low [Kraken.Labels] {σ' : List (Nat × Sym)} {res : List (Reg64 × N
   rfl
 
 /-- **A call leaf** to `B`, whose one region is the frame: the callee, entered at the frame's base with `S' + F ≤ S`
-bytes of stack, returns with `RtPost` over `G`, a part of the slice it leaves none of the runtime's, or stops. Where `G`
-meets a born region of `A`, its bytes are in the call's written ranges `clim`, bytes of the slice. -/
-theorem call_at (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hS' : S' + F ≤ S) (hA : AtQ sz F k S σ xs m0 A P g st)
+bytes of stack, returns with `RtPost` over `G`, a part of the slice it leaves none of the runtime's, or ends at `Stp`.
+Where `G` meets a born region of `A`, its bytes are in the call's written ranges `clim`, bytes of the slice. -/
+theorem call_at {Stp : MachineState → Prop} (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hS' : S' + F ≤ S)
+    (hA : AtQ sz F k S σ xs m0 A P g st)
     (hA0 : A.rs[0]? = some (17, F + 8)) (hAd : ∀ q ∈ A.dirty, q = (0, 0, F))
     (hregs : ∀ r, 1 ≤ r → ∀ b n, (A.regions g)[r]? = some (b, n) → RegOk sz F S σ xs m0 A r b n)
     (hrt : RtNow sz rt S σ xs m0 σc st.data) (hB : B.rs = [(17, F + 8)]) (hBd : B.dirty = [(0, 0, F)]) (hbdB : ∀ env : Env, env.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 F, F + 8) →
@@ -92,7 +93,7 @@ theorem call_at (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hS' : S' +
     {l : Label} {i : Nat} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i))
     {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop}
     (hspec : ∀ m, Pc m → Eventually (step1 Host.exe) (fun st ↦
-      (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc m st.data) ∨ AtStop st) ⟨m, Kraken.Labels.label! l⟩)
+      (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc m st.data) ∨ Stp st) ⟨m, Kraken.Labels.label! l⟩)
     (hPc : Pc st1.data) (hi : B.i = i)
     {σ' : List (Nat × Sym)} {res : List (Reg64 × Nat)} {lim clim : List (Nat × Nat × Nat)}
     (hok : callOk2 σ' res [] A B 1 Sy lim clim [] = true) (hl : LimOk sz F xs m0 A g lim)
@@ -104,12 +105,12 @@ theorem call_at (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hS' : S' +
       (∀ a, G a → ¬σc'.own a) ∧ d2.df = false)
     (hP' : ∀ d2 σc', Qc st1.data d2 → RtNow sz rt S σ xs m0 σc' d2 → RtPost rt S' σc σc' G st1.data d2 →
       d2.df = false → P' (gC σ' res [] (A.envAt k g st.data) d2) d2) :
-    Eventually (step1 Host.exe) (fun st2 => (∃ g', AtQ sz F k S σ xs m0 B P' g' st2) ∨ AtStop st2) st1 := by
+    Eventually (step1 Host.exe) (fun st2 => (∃ g', AtQ sz F k S σ xs m0 B P' g' st2) ∨ Stp st2) st1 := by
   have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
   have hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hpre.1.1.1.1.2.1
   obtain ⟨-, hk1, hrtf⟩ := leaf_so hpre hS hA hA0 hAd hm (ww_of_callOk2 hok) hl
   have hrt1 := hrtf hrt
-  have hk01 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hk01 : KeptRel (rtRel σ.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
   set E := A.envAt k g st.data with hE
   have e17 : ∀ d2, gC σ' res [] E d2 17 = rspOf m0 - BitVec.ofNat 64 F := fun d2 =>
     (gC_low hok E d2 (by decide)).trans (base_fr hA)
@@ -119,21 +120,17 @@ theorem call_at (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hS' : S' +
       unfold scratch at h
       rw [hrsp, inRange_iff (by rw [rsp_sub (by rw [hF]; omega), hF]; omega), rsp_sub (by rw [hF]; omega), hF] at h
       omega, scratch_sub hpre hrsp hS' h⟩
-  have unm : ∀ a, (st1.data.dmem.get? a).isNone → (m0.dmem.get? a).isNone := fun a h1 => by
-    cases h0 : m0.dmem.get? a with
-    | none => rfl
-    | some _ =>
-      have := hk01 a (by rw [h0]; rfl)
-      rw [Option.isNone_iff_eq_none.mp h1] at this
-      cases this
-  refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc hspec hPc hi hok
+  have unm : ∀ a, (st1.data.dmem.get? a).isNone → σ.own a ∨ (m0.dmem.get? a).isNone := fun a h1 =>
+    hk01.isNoneRt h1
+  refine Eventually.mono (At2.callS (Stp := Stp) hA hm hpc hspec hPc hi hok
     (Rc := fun a => (σc.own a ∨ scratch st1.data S' a ∨ G a ∨ (st1.data.dmem.get? a).isNone) ∧
       ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.regions g)[r]? = some (b, n) → ∀ i < n, a ≠ b + BitVec.ofNat 64 i)
     (H' := H sz xs m0) (P' := P') ?_) fun st2 h => h.imp (fun h => ⟨_, h⟩) id
   intro st2 hq
   obtain ⟨σc', hpost, hlive, hno, hdf⟩ := hQc _ hq
   refine ⟨⟨fun a ha => hpost.2.2.2.1 a fun h => ?_, fun a h => ?_, fun r b n hr i hi h => h.2 r b n hr i hi rfl,
-    hpost.1.2, hpost.1.1⟩, fun c hc => (by cases hc), fresh2_none (by rw [hB]; simp),
+    hpost.keep.map_rt fun a ha => ⟨⟨.inl ha, fun r b n hr i hi he => ?_⟩, hrt1.2.2.2.1 a ha⟩, hpost.1.1⟩,
+    fun c hc => (by cases hc), fresh2_none (by rw [hB]; simp),
     fun q hq => (by rw [hBa] at hq; cases hq), fun q hq => ?_, fun a h => ?_, hP' _ _ hq
       (hrt1.call hpre hS' hk01 hrsp hG hpost hlive hno) hpost hdf⟩
   · by_cases hin : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.regions g)[r]? = some (b, n) →
@@ -165,7 +162,11 @@ theorem call_at (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hS' : S' +
       rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
       omega
     · exact .inl (.inr (.inr (hG a h)))
-    · exact .inr (unm a h)
+    · rcases unm a h with h | h
+      · exact .inl (.inl h)
+      · exact .inr h
+  · obtain ⟨h1, -, -, -⟩ := reg_byte hpre hS hA hA0 hregs hrt hr hi
+    exact h1 (he ▸ ha)
   · refine hbdB _ ?_ q hq
     show (B.regions _)[0]? = _
     rw [Cut.regions_get, hB]

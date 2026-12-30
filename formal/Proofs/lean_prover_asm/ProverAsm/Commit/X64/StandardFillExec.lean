@@ -189,6 +189,7 @@ theorem l14_words : ∀ t < 4, ∀ i < 8, findWrite 0 (8 * t + i) l14.out.mem = 
   decide +kernel
 
 theorem stop1_exit : stop1.exit = .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" := by decide +kernel
+theorem stop1_rdi : stop1.out.reg .rdi = some (.lit 8) := by decide +kernel
 
 end
 

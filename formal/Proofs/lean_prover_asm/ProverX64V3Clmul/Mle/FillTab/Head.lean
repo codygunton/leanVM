@@ -2,7 +2,8 @@ module
 
 public import ProverX64V3Clmul.Mle.FillTab.Disp
 public import ProverX64V3Clmul.Mle.FillDbl.Proof
-public import ProverX64V3Clmul.Mle.EqTabSer.Proof
+public import ProverX64V3Clmul.Mle.EqTabSer.Facts
+public import ProverX64V3Clmul.Mle.AllocWalk
 public import ProverX64V3Clmul.Calib.Run
 public import ProverX64V3Clmul.Pool.GPowers.Fill
 public meta import ProverX64V3Clmul.Mle.FillTab.Exec
@@ -43,11 +44,12 @@ structure Saves (m0 : MachineData) (d : DataMem) : Prop where
   ret : ∀ j < 8, d.get? (rspOf m0 + BitVec.ofNat 64 j) = m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 j)
   push : ∀ j < 6, WordAt d (fb m0 + BitVec.ofNat 64 (192 + 8 * j)) 8 (reg m0 (pushedAt j)).toNat
 
-/-- The end of a run of `fill_eq_table` from `m0`: back with `FillTabPost`, or at a stop. -/
+/-- The end of a run of `fill_eq_table` from `m0`: back with `FillTabPost`, or at a stop, that of a
+failed allocation when there are few threads. -/
 def Goal [Host] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat)
     (r : List E) (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ FillTabPost rt S σ X lines r m0 st.data) ∨
-    AtStop st
+    AllocStopIf (FewThreads X.T) st
 
 end
 
@@ -91,6 +93,14 @@ theorem Area.byte {a : BitVec 64} {n : Nat} (ha : Area S σ X lines m0 a n)
   unfold NoWrap at hnw
   exact ⟨toNat_add (by omega), ha.2.2.1 i hi⟩
 
+/-- **A read-only area's byte** is off the stack. -/
+theorem AreaRo.byte {a : BitVec 64} {n : Nat} (ha : AreaRo S σ X lines m0 a n)
+    (_h : FillTabPre rt S Sc σ X lines r m0) {i : Nat} (hi : i < n) :
+    (a + BitVec.ofNat 64 i).toNat = a.toNat + i ∧ ¬ scratchRet m0 S (a + BitVec.ofNat 64 i) := by
+  have hnw := ha.2.1
+  unfold NoWrap at hnw
+  exact ⟨toNat_add (by omega), ha.2.2.1 i hi⟩
+
 /-- The frame's region is the stack's. -/
 theorem FillTabPre.fb_scratch (h : FillTabPre rt S Sc σ X lines r m0) {q : BitVec 64}
     (hq : InRange (fb m0) 248 q) : scratchRet m0 S q := by
@@ -115,9 +125,9 @@ theorem frame_of_same {T : Nat} {m m' : MachineData} {W G : BitVec 64 → Prop} 
     (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ W (gotAddr l + BitVec.ofNat 64 i)) :
     Frame rt σ σ W G m m' := by
   obtain ⟨-, hinv, hla, -, hgs, -⟩ := h
-  exact ⟨hk, rt.inv_frame σ _ _ hinv fun p hp ↦ hw p fun h ↦ hown p h hp, LiveApart.of_kept hla hk,
+  exact ⟨Kept.off hk, rt.inv_frame σ _ _ hinv fun p hp ↦ hw p fun h ↦ hown p h hp, LiveApart.of_kept hla hk,
     fun p hp ↦ hw p fun h ↦ hp (.inr (.inl h)), fun p hp ↦ .inl hp,
-    GotSlots.of_sameOutside hgs hw hgot⟩
+    GotSlots.of_sameOutside hgs hw hgot, rfl, rfl⟩
 
 /-- **The end without a runtime call**: from the entry to `m'`, the callee-saved registers and
 mapped memory kept, the direction flag clear, `out[x] = eq(r, x)`, memory changed only on the stack
@@ -138,7 +148,10 @@ theorem post_of_same (h : FillTabPre rt S Sc σ X lines r m0) {m' : MachineData}
     unfold scratchRet
     unfold InRange at hq ⊢
     omega
-  refine ⟨hsv, hdf, hval, σ, lines, frame_of_same h.rt hsv.2 (fun q hq ↦ hs q fun h' ↦ hq (h'.elim .inl fun h ↦ .inr (.inl h)))
+  have hhk : HoleKept m0 m' := HoleKept.of_sameOutside hs fun q hq ↦
+    hq.elim (fun h' ↦ h.rt.1.isSome_of_scratch le_rfl h') fun h' ↦ h.out.1.isSome_of_inRange h'
+  refine ⟨SavedOff.of hsv.1 (Kept.off hsv.2), hdf, hhk, hval, σ, lines,
+    frame_of_same h.rt hsv.2 (fun q hq ↦ hs q fun h' ↦ hq (h'.elim .inl fun h ↦ .inr (.inl h)))
     (fun q hq ↦ ?_) (fun l hl i hi hq ↦ ?_), fun b hb _ _ ↦ hb,
     fun i hi q hq ↦ .inr (.inr ⟨i, hi, hq⟩), ?_⟩
   · rcases hq with hq | hq | hq
@@ -151,8 +164,7 @@ theorem post_of_same (h : FillTabPre rt S Sc σ X lines r m0) {m' : MachineData}
     · exact (h.disp.own_W hq).2 l hl i hi (inRange_self _)
   · have hag : ∀ q, X.Shared lines m0.dmem q → m'.dmem.get? q = m0.dmem.get? q := fun q hq ↦
       hs q fun h' ↦ h'.elim (fun hs' ↦ h.stack q (hscr q hs') hq) fun ho ↦ (hout q ho).2.1 hq
-    exact ⟨DispAt.of_agree h.disp hsv.2 hag (fun q hq ↦ (h.disp.own q hq).1)
-      fun i hi ↦ (h.disp.tls i hi).2.1, fun hT q hq ↦ hag q (Disp.shared_of_array hT hq),
+    exact ⟨h.disp.of_kept hsv.2 hag, fun hT ↦ .write hsv.2 (PoolAt.array (h.disp.pool hT).pool).2 fun q hq ↦ hag q (Disp.shared_of_workers hT hq),
       .of_live_eq rfl⟩
 
 end
@@ -242,6 +254,26 @@ theorem Area.apart_below {a : BitVec 64} {n : Nat} (ha : Area S σ X lines m0 a 
   rw [hpre.scratchRet_iff, (ha.byte hpre hi).1]
   omega
 
+/-- A read-only area's bytes outside the frame are the entry's in a memory that agrees off the frame. -/
+theorem AreaRo.keep {a : BitVec 64} {n : Nat} (ha : AreaRo S σ X lines m0 a n)
+    (hpre : FillTabPre rt S Sc σ X lines r m0) {d : DataMem}
+    (hs : SameOutside m0.dmem d (InRange (fb m0) 240)) :
+    ∀ i < n, d.get? (a + BitVec.ofNat 64 i) = m0.dmem.get? (a + BitVec.ofNat 64 i) := fun i hi ↦
+  hs _ fun hin ↦ (ha.byte hpre hi).2 (hpre.fb_scratch (by unfold InRange at hin ⊢; omega))
+
+/-- A read-only area of positive size is apart from the `j + 8` bytes below the entry's RSP and its return
+address. -/
+theorem AreaRo.apart_below {a : BitVec 64} {n : Nat} (ha : AreaRo S σ X lines m0 a n)
+    (hpre : FillTabPre rt S Sc σ X lines r m0) (hn : 0 < n) {j : Nat} (hj : j ≤ S) :
+    Apart (rspOf m0 - BitVec.ofNat 64 j) (j + 8) a n := by
+  obtain ⟨-, -, h1, h2, -, h6⟩ := hpre.geo
+  have hj' : (rspOf m0 - BitVec.ofNat 64 j).toNat = (rspOf m0).toNat - j := toNat_sub_of (by omega)
+  refine EqTabSer.apart_of_out (by omega) hn (by unfold NoWrap; omega) fun i hi hin ↦
+    (ha.byte hpre hi).2 ?_
+  rw [Runtime.inRange_iff (by omega), hj', (ha.byte hpre hi).1] at hin
+  rw [hpre.scratchRet_iff, (ha.byte hpre hi).1]
+  omega
+
 /-- A run below the entry's RSP is on the stack. -/
 theorem FillTabPre.scratch_of (hpre : FillTabPre rt S Sc σ X lines r m0) {b q : BitVec 64} {n : Nat}
     (h1 : (rspOf m0).toNat - S ≤ b.toNat) (h2 : b.toNat + n ≤ (rspOf m0).toNat)
@@ -263,12 +295,13 @@ theorem not_written {env : Env} {S' : SState} (hb : env.regions[0]? = some (fb m
   cases hb'
   exact ha ((Runtime.inRange_iff (by omega)).mpr ⟨by omega, by omega⟩)
 
-/-- **The entry**: `n < 16` meets the contract through `fill_eq_doubling`, the asserts stop, and
-`n ≥ 16` reaches `malloc` for `low` (`AtLow`). -/
-theorem head (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.code kf)
-    (hdk : DfKept) (hpre : FillTabPre rt S Sc σ X lines r m0)
-    (cont : ∀ st, AtLow k r m0 st → Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st) :
-    Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) ⟨m0, Kraken.label! entryLabel⟩ := by
+/-- **The entry**: `n < 16` returns with the postcondition through `fill_eq_doubling`, the asserts hold, and `n ≥ 16`
+reaches `malloc` for `low` (`AtLow`). -/
+theorem headR (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.code kf)
+    (hpre : FillTabPre rt S Sc σ X lines r m0) {R : MachineState → Prop}
+    (hEnd : ∀ st, st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ FillTabPost rt S σ X lines r m0 st.data → R st)
+    (cont : 16 ≤ r.length → ∀ st, AtLow k r m0 st → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m0, Kraken.label! entryLabel⟩ := by
   rw [hp.label entry_at, show entryOffset = 0 from rfl]
   obtain ⟨hS, hSc, hR, hR8, hfb, hsb⟩ := hpre.geo
   unfold levelBytes at hS
@@ -308,27 +341,32 @@ theorem head (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.
     rw [show env0.mem0 = m0.dmem from rfl, show env0.base 1 = gotAddr "malloc" from rfl,
       Nat.zero_add, hGw.byte hi]
     rw [Sym.eval, Sym.byteOf, Nat.pow_mul]
-  have hrsp8 : ∀ {S' : SState} {d : MachineData}, Match env0 S' d → S'.reg .rsp = some (.ptr 0 8) →
-      reg d .rsp - 8#64 = fb m0 := fun {S' d} hm h ↦ by
-    show d.regs.get64 .rsp - 8#64 = fb m0
-    rw [hm.regs _ _ h]
-    show fb m0 + BitVec.ofInt 64 8 - 8#64 = fb m0
-    rw [show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.add_sub_cancel]
-  have hfb8 : ∀ d : MachineData, Kept m0.dmem d.dmem → reg d .rsp - 8#64 = fb m0 →
-      Mapped d.dmem (reg d .rsp - 8#64) 8 ∧ NoWrap (reg d .rsp - 8#64) 8 := fun d hk he ↦ by
-    rw [he]
-    exact ⟨Mapped.of_kept (Mapped.sub hFmap le_rfl (by omega) (by omega)) hk,
-      by unfold NoWrap; rw [hfb]; omega⟩
+  have hpow0 : 2 ^ r.length < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) (by omega)
+  have hshl : BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (reg m0 .rsi) = reg m0 .rcx := by
+    rw [hpre.rsi, hpre.rcx, FillDbl.shl_ofNat (by omega) (by omega), Nat.one_mul]
   refine walk_then hp wEntry hwf0 (by simp [AllOf, Stop.RetOk, env0]) rfl hm0
     ⟨fun st h ↦ ?_, fun st h ↦ ?_, fun st h ↦ ?_, fun st h ↦ ?_, trivial⟩
   · -- The assert fails: `assert_failed`.
-    obtain ⟨hm, -, hpc⟩ := h
-    have := hfb8 st.data (hm.kept_ro hwf0) (hrsp8 hm entry_stops.1)
-    exact stop_of_walk hp wStop328 (by simp [stopEntries]) hpc this.1 this.2 fun st h ↦ .inr h
+    obtain ⟨-, hc, -⟩ := h
+    simp only [CondsOk, AllOf, and_true] at hc
+    change (!CmpOp.apply .eq .W64 (reg m0 .rcx) (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (reg m0 .rsi))) = true
+      at hc
+    rw [hshl] at hc
+    simp [CmpOp.apply] at hc
   · -- `n ≤ 9`: `panic_fmt`.
-    obtain ⟨hm, -, hpc⟩ := h
-    have := hfb8 st.data (hm.kept_ro hwf0) (hrsp8 hm entry_stops.2)
-    exact stop_of_walk hp wStop335 (by simp [stopEntries]) hpc this.1 this.2 fun st h ↦ .inr h
+    obtain ⟨-, hc, -⟩ := h
+    simp only [CondsOk, AllOf, and_true] at hc
+    obtain ⟨hc1, hc2, -⟩ := hc
+    change (!CmpOp.apply .ult .W64 (reg m0 .rcx) (BitVec.ofNat 64 65536)) = true at hc2
+    change (CmpOp.apply .ult .W64 (reg m0 .rsi) (BitVec.ofNat 64 9) ||
+      CmpOp.apply .eq .W64 (reg m0 .rsi) (BitVec.ofNat 64 9)) = true at hc1
+    rw [hpre.rcx, ProverX64V3Clmul.Trace.ult_apply hpow0 (by decide)] at hc2
+    rw [hpre.rsi, ProverX64V3Clmul.Trace.ult_apply (by omega) (by decide),
+      ProverX64V3Clmul.Trace.eq_apply (by omega) (by decide)] at hc1
+    simp only [Bool.not_eq_true', decide_eq_false_iff_not, Nat.not_lt] at hc2
+    simp only [Bool.or_eq_true, decide_eq_true_eq] at hc1
+    have : 2 ^ r.length ≤ 2 ^ 9 := Nat.pow_le_pow_right (by decide) (by omega)
+    omega
   · -- `malloc` for `low`.
     obtain ⟨hm, hc, hpc⟩ := h
     obtain ⟨hmem, hsp, hdi, hbx, hbp, h12, hkeep⟩ := entryMalloc
@@ -345,7 +383,7 @@ theorem head (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.
       by_contra hlt
       have : 2 ^ r.length ≤ 2 ^ 15 := Nat.pow_le_pow_right (by decide) (by omega)
       omega
-    exact cont st {
+    exact cont hn16 st {
       pc := hpc.1
       ret := hpc.2
       rsp := by
@@ -423,8 +461,8 @@ theorem head (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.
     obtain ⟨d, pc⟩ := st
     simp only at hpc
     subst hpc
-    refine df_then hdk (FillDbl.fill_eq_doubling_spec hpF r d hfill) fun st' ⟨hpc', hrsp', hpost⟩
-      hdf' ↦ .done _ (.inl ⟨?_, ?_, ?_⟩)
+    refine Eventually.bind (FillDbl.fill_eq_doubling_df hpF r d hfill)
+      fun st' ⟨hpc', hrsp', hpost, hdf'⟩ ↦ .done _ (hEnd _ ⟨?_, ?_, ?_⟩)
     · rw [hpc']
       exact retOf_congr hrsp fun j hj ↦ hsame _ fun hin ↦ by
         rw [Runtime.inRange_iff (by rw [hfb]; omega), hfb, toNat_add (by omega)] at hin
@@ -442,6 +480,13 @@ theorem head (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.
             exact hq (.inl (hpre.scratch_of (by rw [h152]; omega) (by rw [h152]; omega) hst))]
         exact hsame q fun hin ↦ hq (.inl (hpre.scratch_of (by rw [hfb]; omega)
           (by rw [hfb]; omega) hin))
+
+/-- **The entry**, to the end of a run (`Goal`). -/
+theorem head (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.code kf)
+    (hpre : FillTabPre rt S Sc σ X lines r m0)
+    (cont : ∀ st, AtLow k r m0 st → Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st) :
+    Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) ⟨m0, Kraken.label! entryLabel⟩ :=
+  headR hp hpF hpre (fun _ ↦ .inl) fun _ ↦ cont
 
 end
 

@@ -50,8 +50,9 @@ def cuts : List Nat :=
     39, 880] ++ stopCuts
 
 /-- The entry: the pushes' 48 bytes and the return address (region 0), the data word (region 1,
-RDI), the GOT slots of `calloc` and `free`. -/
-def entry : Cut2 := Cut2.entryGot 48 [(5, 8)] ["calloc", "free"] 0
+RDI), the GOT slots of `calloc` and `free`; all but the first are only read. -/
+def entry : Cut2 :=
+  Cut2.entry 48 [(5, 8)] (gotLabs ["calloc", "free"]) (gotWords 1 ["calloc", "free"]) 0 [1, 2, 3]
 
 /-- The pushed registers and the return address, in the entry frame. -/
 def savedWords : List Write :=
@@ -164,6 +165,9 @@ def c120 : Cut2 :=
   base 120 ((.rbx, .var 25) :: swapRegs) (⟨4, 40, 8, .var 32⟩ :: slotWords) 141 rs10
     [(slotAddr, 9, 0)] [1, 2, 3, 5, 6, 7, 8, 9]
 
+/-- The edge to `c141`: the slot's base and stride, `depth`. -/
+def σ141 : List (Nat × Sym) := [(35, .load 9 0 8), (36, .load 9 8 8), (37, .load 7 0 8)]
+
 /-- The task's frame words after the slot's read: the inputs, `depth`, the slot's base and
 stride. -/
 def taskWords : List Write :=
@@ -213,6 +217,22 @@ def c725 : Cut2 := base 725 [(.rbx, .var 33), (.r14, .var 38)] roundWords
 /-- **After `linear`** (directive `730`, the round's copy's start). -/
 def c730 : Cut2 := base 730 [(.rbx, .var 33), (.r14, .var 38)] roundWords
 
+/-- The edge to the round loop's first round (`c725`, from `c696`): round `1`, the round loop's
+frame words. -/
+def σ725 : List (Nat × Sym) :=
+  [(38, .lit 1),
+   (40, .bin .add .W64 (.lit 63) (.bin .add .W64 (.var 35) (.bin .mul .W64 (.var 36) (.lit 8)))),
+   (41, .bin .sub .W64 (.var 34) (.bin .add .W64 (.var 35) (.bin .mul .W64 (.var 36) (.lit 8)))),
+   (42, .bin .mul .W64 (.var 36) (.lit 8)),
+   (43, .un .neg .W64 (.bin .mul .W64 (.var 36) (.lit 8))),
+   (44, .bin .add .W64 (.var 34) (.lit 32)), (45, .bin .add .W64 (.lit 32) (.var 33))]
+
+/-- The edge to the next round (`c725`, from a round's end): the next round (the frame word
+`256`), the round's address and `u` minus it moved by the stride. -/
+def σNext : List (Nat × Sym) :=
+  [(38, .var 46), (40, .bin .add .W64 (.var 42) (.var 40)),
+   (41, .bin .add .W64 (.var 43) (.var 41))]
+
 /-- The frame words from the round's copy on: and the next round (ghost `46`). -/
 def chiWords : List Write := roundWords ++ [⟨4, 264, 8, .var 46⟩]
 
@@ -237,6 +257,11 @@ def c37 : Cut2 := base 37 ((.rbx, .label "free") :: swapRegs) copyWords 39
 
 /-- **A task's end** (directive `39`), after the inputs' `free`. -/
 def c39 : Cut2 := base 39 ((.rbx, .label "free") :: swapRegs) copyWords
+
+/-- The edge to the next task's head (or the epilogue): the task plus one, its frame word
+`4096·t + 24` moved by `4096`. -/
+def σ39 : List (Nat × Sym) :=
+  [(25, .bin .add .W64 (.var 25) (.lit 1)), (29, .bin .add .W64 (.lit 4096) (.var 29))]
 
 /-- **The epilogue** (directive `880`). -/
 def c880 : Cut2 := base 880 [] []

@@ -4,13 +4,15 @@ public import ProverX64V3Clmul.Ntt.Transpose.Contract
 public import ProverX64V3Clmul.Ntt.Transpose.Stops
 public import ProverAsm.Witness.X64.Tramp.Run.Facts
 public import ProverAsm.Witness.X64.Tramp.Glue
+public import Elf.X64.Sym.Cfg.RtKeep
 
 /-!
 # `transpose_lane_major`'s task closure: a call and its entry
 
 `Ctx` bundles a call of the closure: the entry state `m0`, the runtime `rt` at `σ0`, the callees'
 stack `S`, the workers' scratches (`T`, `tbs`, `off`, `lines`) and the captures `c`. `Ok` is the
-closure's precondition (`TlmPre`) on it. The frame is the 176 bytes below the entry's RSP and the
+closure's precondition (`TlmPre`) on it, without its clauses on the `tls_index` (`Idx`) and on
+`__cxa_thread_atexit_impl`. The frame is the 176 bytes below the entry's RSP and the
 return address (`fb`, 184 bytes, region `0` of every cut); below it the `56 + S` bytes the callees
 use (`register`'s frame and their stack).
 
@@ -70,11 +72,40 @@ entry, the dispatcher's lines. -/
 def Out (p : BitVec 64) : Prop :=
   InRange x.lo (x.n - 176) p ∨ x.σ0.own p ∨ InRange (lineBlock (x.lines 0)).1 (lineBlock (x.lines 0)).2 p
 
+/-- **What the closure's calls may release** of the entry's memory: the runtime's, the dispatcher's lines
+(`do_reserve_and_handle` gives them back when it grows them). -/
+def Rel (p : BitVec 64) : Prop :=
+  x.σ0.own p ∨ InRange (lineBlock (x.lines 0)).1 (lineBlock (x.lines 0)).2 p
+
+/-- **The hole left alone since the entry** (`HoleKept` from the entry, on the data memory `d`). -/
+def HoleIn (d : DataMem) : Prop := ∀ p, InHole p → Unm x.m0 p → (d.get? p).isNone
+
 end Ctx
 
-/-- **The closure's precondition** on a call. -/
+/-- The regions the closure's own code reads and writes but the stack and the scratches: `tlmRegions` without the
+`tls_index`, which the closure hands to `__tls_get_addr` and does not read. -/
+def bodyRegions (c : TCapture) (a : BitVec 64) : List (BitVec 64 × Nat) :=
+  (c.out, 8 * c.outLen) :: (c.msg, 8 * c.msgLen) :: c.reads a
+
+/-- **What the closure's own code needs of a call**: `TlmPre` without the clauses on the `tls_index` (`Idx`) and on
+`__cxa_thread_atexit_impl`, which only the calls of `__tls_get_addr` and `register` read. -/
 def Ok [Kraken.Labels] (x : Ctx) : Prop :=
-  TlmPre x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0
+  x.m0.df = false ∧ RtPre x.rt x.n x.σ0 x.m0 ∧ 0 < x.T ∧ TlsScratch x.σ0 x.T x.tbs x.off x.lines x.m0.dmem ∧
+    TCaptureAt x.m0.dmem x.a x.c ∧ x.c.Geometry ∧
+    ((reg x.m0 .rsi).toNat < (reg x.m0 .rdx).toNat → (reg x.m0 .rdx).toNat ≤ x.c.tiles) ∧
+    Mapped x.m0.dmem x.c.out (8 * x.c.outLen) ∧ Mapped x.m0.dmem x.c.msg (8 * x.c.msgLen) ∧
+    (∀ r ∈ bodyRegions x.c x.a, NoWrap r.1 r.2) ∧
+    (∀ r ∈ (bodyRegions x.c x.a).tail, Apart x.c.out (8 * x.c.outLen) r.1 r.2) ∧
+    (∀ r ∈ bodyRegions x.c x.a, ∀ p, InRange r.1 r.2 p →
+      ¬ scratchRet x.m0 x.n p ∧ ¬ x.σ0.own p ∧ GotApart p 1 ∧
+        ∀ i < x.T, ¬ InScratch (scratchCell (x.tbs i) x.off) (x.lines i) p) ∧
+    (∀ i < x.T, ∀ p, InScratch (scratchCell (x.tbs i) x.off) (x.lines i) p → ¬ scratchRet x.m0 x.n p) ∧
+    (∀ p, InScratch (scratchCell (x.tbs 0) x.off) (x.lines 0) p → GotApart p 1) ∧ x.c.out.toNat % 8 = 0
+
+/-- **What the call of `__tls_get_addr` needs besides**: `SCRATCH`'s `tls_index` and its `@DTPOFF` (`TlsAt`), the
+index off the call's stack. -/
+def Idx [Kraken.Labels] (x : Ctx) : Prop :=
+  TlsAt x.m0.dmem x.off ∧ ∀ p, InRange tlsIndex 16 p → ¬ scratchRet x.m0 x.n p
 
 end
 
@@ -102,31 +133,53 @@ public theorem outLow {x : Ctx} {p : BitVec 64} (h : InRange x.lo (x.n - 176) p)
 public section
 variable [Kraken.Labels] {x : Ctx}
 
+/-- `TlmPre` gives what the closure's own code needs. -/
+public theorem Ok.of_pre (h : TlmPre x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0) : Ok x := by
+  obtain ⟨h1, h2, h3, h4, -, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, -, h17⟩ := h
+  have sub : ∀ r ∈ bodyRegions x.c x.a, r ∈ tlmRegions x.c x.a := fun r hr ↦ by
+    rcases List.mem_cons.mp hr with h | hr
+    · exact List.mem_cons.mpr (.inl h)
+    · rcases List.mem_cons.mp hr with h | hr
+      · exact List.mem_cons_of_mem _ (List.mem_cons.mpr (.inl h))
+      · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr))
+  have sub' : ∀ r ∈ (bodyRegions x.c x.a).tail, r ∈ (tlmRegions x.c x.a).tail := fun r hr ↦ by
+    rcases List.mem_cons.mp hr with h | hr
+    · exact List.mem_cons.mpr (.inl h)
+    · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr)
+  exact ⟨h1, h2, h3, h4, h6, h7, h8, h9, h10, fun r hr ↦ h11 r (sub r hr), fun r hr ↦ h12 r (sub' r hr),
+    fun r hr ↦ h13 r (sub r hr), h14, h15, h17⟩
+
+/-- `TlmPre` gives what the call of `__tls_get_addr` needs. -/
+public theorem Idx.of_pre (h : TlmPre x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0) : Idx x :=
+  ⟨h.2.2.2.2.1, fun p hp ↦ (h.2.2.2.2.2.2.2.2.2.2.2.2.1 (tlsIndex, 16)
+    (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) p hp).1⟩
+
 public theorem Ok.rtPre (hx : Ok x) : RtPre x.rt x.n x.σ0 x.m0 := hx.2.1
 
 public theorem Ok.stack (hx : Ok x) : StackOk x.m0 x.n := hx.rtPre.1
 
-public theorem Ok.capture (hx : Ok x) : TCaptureAt x.m0.dmem x.a x.c := hx.2.2.2.2.2.1
+public theorem Ok.capture (hx : Ok x) : TCaptureAt x.m0.dmem x.a x.c := hx.2.2.2.2.1
 
-public theorem Ok.regions (hx : Ok x) : ∀ r ∈ tlmRegions x.c x.a, ∀ p, InRange r.1 r.2 p →
+public theorem Ok.regions (hx : Ok x) : ∀ r ∈ bodyRegions x.c x.a, ∀ p, InRange r.1 r.2 p →
     ¬ scratchRet x.m0 x.n p ∧ ¬ x.σ0.own p ∧ GotApart p 1 ∧
       ∀ i < x.T, ¬ InScratch (scratchCell (x.tbs i) x.off) (x.lines i) p :=
-  hx.2.2.2.2.2.2.2.2.2.2.2.2.1
+  hx.2.2.2.2.2.2.2.2.2.2.2.1
 
 public theorem Ok.tlsT (hx : Ok x) : 0 < x.T := hx.2.2.1
 
 /-- Every worker's scratch is off the call's stack. -/
 public theorem Ok.scratchOff (hx : Ok x) : ∀ i < x.T, ∀ p,
     InScratch (scratchCell (x.tbs i) x.off) (x.lines i) p → ¬ scratchRet x.m0 x.n p :=
-  hx.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  hx.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 public theorem Ok.linesOff (hx : Ok x) : ∀ p, InScratch x.cell (x.lines 0) p →
     ¬ scratchRet x.m0 x.n p ∧ GotApart p 1 :=
-  fun p h ↦ ⟨hx.scratchOff 0 hx.tlsT p h, hx.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 p h⟩
+  fun p h ↦ ⟨hx.scratchOff 0 hx.tlsT p h, hx.2.2.2.2.2.2.2.2.2.2.2.2.2.1 p h⟩
 
 
-/-- The word at RDI is a range of `tlmRegions`. -/
-public theorem a_mem : (x.a, 8) ∈ tlmRegions x.c x.a := by simp [tlmRegions, TCapture.reads]
+omit [Kraken.Labels] in
+/-- The word at RDI is a range of `bodyRegions`. -/
+public theorem a_mem : (x.a, 8) ∈ bodyRegions x.c x.a := by simp [bodyRegions, TCapture.reads]
 
 public theorem Ok.n_toNat (hx : Ok x) : x.n ≤ x.rsp0.toNat ∧ x.rsp0.toNat + 8 ≤ 2 ^ 64 ∧ 176 ≤ x.n := by
   have h := hx.stack
@@ -195,6 +248,24 @@ public theorem not_out {p : BitVec 64} (h1 : ¬ scratchRet x.m0 x.n p) (h2 : ¬ 
   · exact h1 (outLow h)
   · exact h2 h
   · exact h3 (.inr h)
+
+omit [Kraken.Labels] in
+/-- A byte off the runtime and the dispatcher's lines is none of what the calls may release. -/
+public theorem not_rel {p : BitVec 64} (h2 : ¬ x.σ0.own p) (h3 : ¬ InScratch x.cell (x.lines 0) p) : ¬ x.Rel p :=
+  fun h ↦ h.elim h2 (h3 ∘ .inr)
+
+omit [Kraken.Labels] in
+/-- A write to bytes that were data memory at the entry, or are now, leaves the hole alone. -/
+public theorem Ctx.HoleIn.frame {d d' : DataMem} (h : x.HoleIn d) {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
+    (hW : ∀ p, W p → (x.m0.dmem.get? p).isSome ∨ (d.get? p).isSome) : x.HoleIn d' := fun p hp hu ↦ by
+  have hn := h p hp hu
+  rw [hs p fun hw ↦ ?_]
+  · exact hn
+  · unfold Unm at hu
+    rw [Option.isNone_iff_eq_none] at hu hn
+    rcases hW p hw with h | h
+    · rw [hu] at h; cases h
+    · rw [hn] at h; cases h
 
 end
 
@@ -310,8 +381,8 @@ abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ ↦ False
 
 /-- **The entry** is at the cut `entry`. -/
 public theorem entry_at (hx : Ok x) :
-    At2 k x.m0 176 x.Out NoH entry (fun _ _ ↦ True) (g0 x) ⟨x.m0, Host.addrOf k⟩ :=
-  At2.entry2 (entry_wf hx) (entryGot_words fun l hl i hi ↦ by
+    At2 k x.m0 176 x.Out NoH entry (fun _ _ ↦ True) (g0 x) ⟨x.m0, Host.addrOf k⟩ (rtRel x.Rel) :=
+  At2.toRel <| At2.entry2 (entry_wf hx) (entryGot_words fun l hl i hi ↦ by
       have hl' : l ∈ runtimeSyms := by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
         rcases hl with rfl | rfl <;> decide

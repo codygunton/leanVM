@@ -46,17 +46,34 @@ theorem stage_mapped : Mapped R.m0.dmem (reg R.m0 .rdi) 48 := by
 
 /-- **The entry's environment is well formed.** -/
 theorem wf0 : R.env0.WF := by
-  have hp := h.2.2.2.2.2.2.2.2.2
-  simp only [List.pairwise_cons, List.mem_cons, forall_eq_or_imp, List.not_mem_nil] at hp
   exact Env.wf_of ⟨⟨fun t ht ↦ h.1.2.2 t ht, frame_noWrap' h⟩, ⟨stage_mapped h, h.2.2.2.2.2.2.1⟩, trivial⟩
-    (List.pairwise_pair.mpr hp.1.1)
+    (List.pairwise_pair.mpr h.2.2.2.2.2.2.2.2.2.1)
+
+/-- **The entry's accesses are the function's.** -/
+theorem entry_acc {exe : Executable} (s : MachineState) (P : MachineState → Prop)
+    (hs : step1Env R.env0 exe s P) : step1Acc R.Rd R.Wr exe s P := by
+  refine Kraken.Effects.AllAcc.mono (Env.rd_sub fun r b n hb j hj ↦ ?_)
+    (Env.wr_sub fun r b n hb hro j hj ↦ ?_) hs
+  · have hb' : [(R.F, fillStack + 8), (reg R.m0 .rdi, 48)][r]? = some (b, n) := hb
+    rcases r with _ | _ | r
+    · cases hb'
+      exact Rd_frame (in_of_self (frame_noWrap' h) hj)
+    · cases hb'
+      exact Rd_stage (in_of_self h.2.2.2.2.2.2.1 hj)
+    · simp at hb'
+  · have hb' : [(R.F, fillStack + 8), (reg R.m0 .rdi, 48)][r]? = some (b, n) := hb
+    rcases r with _ | _ | r
+    · cases hb'
+      exact Wr_frame (in_of_self (frame_noWrap' h) hj)
+    · exact absurd (List.mem_singleton.mpr rfl) hro
+    · simp at hb'
 
 variable [Kraken.Labels]
 
 omit h in
 /-- **The machine at the entry** is `entryS`'s. -/
 theorem match0 : Match R.env0 entryS R.m0 :=
-  match_ofMachine ⟨rfl, rfl, trivial⟩
+  match_ofMachine_ro ⟨rfl, rfl, trivial⟩
     ⟨((frame_rsp (m := R.m0) fillStack 0).trans (BitVec.add_zero _)).symm, (BitVec.add_zero _).symm, trivial⟩
     trivial trivial trivial
 

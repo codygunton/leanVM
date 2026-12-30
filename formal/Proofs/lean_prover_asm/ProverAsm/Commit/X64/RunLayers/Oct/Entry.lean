@@ -28,18 +28,24 @@ set_option Elab.async false
 
 @[expose] public section
 
-sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
-sym_walk w10 := run code (jumpTable code) cuts c10.i c10.S
+sym_walk wEntry := run code jt cuts entry.i entry.S
+sym_walk w10 := run code jt cuts c10.i c10.S
 
 section
 variable [Host] {k S : Nat} {a : OctArgs} {m0 : MachineData}
+  {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 /-- `OctPre`'s numbers. -/
 theorem pre_nums (h : OctPre S a m0) :
     a.N ≤ 63 ∧ a.layer + 2 < a.N ∧ a.gb < 2 ^ a.layer ∧ a.sub < 2 ^ 64 ∧ a.nb < 2 ^ 64 ∧
       a.e < 2 ^ 64 ∧ a.n < 2 ^ 64 ∧ (a.b + 1) * a.be ≤ a.bufLen ∧ 8 * a.bufLen < 2 ^ 64 := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, h1, h2, h3, h4, h5, h6, h7, h8, h9, -⟩ := h
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, h1, h2, h3, h4, h5, h6, h7, -, h8, h9, -⟩ := h
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
+
+/-- The block has words. -/
+theorem pre_pos (h : OctPre S a m0) : 0 < a.e * a.n := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, h, -⟩ := h
+  exact h
 
 /-! ## From the entry to `c10` -/
 
@@ -60,8 +66,9 @@ omit [Host] in
 theorem cEntry : [(0, 0, 48)].all (covered σE [] entry c10) = true := by decide
 
 /-- **From the entry to `c10`.** -/
-theorem entry_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out 1384 S m0) NoH c10 (P10 S a m0) g st)
+theorem entry_step (C : OConf tr Rd Wr S a m0)
+    (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) :
+    Eventually tr (fun st => ∃ g, At2 k m0 48 (Out 1384 S m0) NoH c10 (P10 S a m0) g st)
       ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
@@ -70,7 +77,9 @@ theorem entry_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) :
       [(rspOf m0 - BitVec.ofNat 64 48, 56), (a.env, 72), (gotAddr "memcpy", 8), (tabAddr, 32)] := by
     have := entry_regions (tab := ".LCPI635_0") (k := k) (m0 := m0) (d := m0)
     rw [hrdi] at this; exact this
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, trivial⟩ ?_
+  refine At2.walkR C.lift hp hA
+    (in_reg C h hS (regOk_entry (by simp [offs]) (by simp [offs]) (by simp [offs])) hER (nr := 4) rfl (by decide))
+    (cuts := cuts) (jt := jt) wEntry ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hb := base_step (lim := [(0, 0, 48)]) hA.p rfl rfl hA.wf hm (by heavy_decide)
     fun x hx => .inr (scr_of_inLim h hS (by show (entry.regions (g0 ".LCPI635_0" m0))[0]? = _; rw [hER]; rfl)
@@ -201,17 +210,26 @@ theorem e10 : edgeOkF 18 σ11 c10 c11 11 w10.S0 [(4, 0, 1384)] = true := by heav
 omit [Host] in
 theorem c10c : (c10.dirty ++ [(4, 0, 1384)]).all (covered σ11 [] c10 c11) = true := by decide
 
+/-- The regions of a cut with `rs14`'s are bytes of the closure. -/
+theorem in14A (C : OConf tr Rd Wr S a m0) (h : OctPre S a m0) (hS : 1600 ≤ S) {Out' : BitVec 64 → Prop}
+    {H' : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 48 Out' H' A P g st) (hrs : A.rs = rs14)
+    (hG : G11 a m0 g) (hro : ∀ r < 14, r ≠ 0 → r ≠ 4 → r ∈ A.ro) : A.toCut.In Rd Wr g :=
+  in14 C h hS (rs14_R (B := A.toCut) hrs hA.fixed.base_eq ((hA.fixed.regs .rdi).trans (pre_parts h).2.2.1) hG) hro
+
 /-- **From `c10` to `c11`.** -/
-theorem c10_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {g : Nat → BitVec 64}
+theorem c10_step (C : OConf tr Rd Wr S a m0)
+    (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out 1384 S m0) NoH c10 (P10 S a m0) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out 1384 S m0) NoH c11 (P11 S a m0) g st) st := by
+    Eventually tr (fun st => ∃ g, At2 k m0 48 (Out 1384 S m0) NoH c11 (P11 S a m0) g st) st := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
   obtain ⟨hb0, hG⟩ := hA.p
   have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 48 := hA.fixed.base_eq
   have h5 : g 5 = a.env := (hA.fixed.regs .rdi).trans hrdi
   have hRA := c10_R h17 h5 hG
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w10 ⟨trivial, trivial⟩ ?_
+  refine At2.walkR C.lift hp hA (in_reg C h hS R10_ok hRA (nr := 11) rfl (by decide))
+    (cuts := cuts) (jt := jt) w10 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hb := base_step (lim := [(4, 0, 1384)]) hb0 rfl rfl hA.wf hm (by heavy_decide)
     fun x hx => .inr (scr_of_inLim h hS (by rw [show (c10.envAt k g st.data).regions = _ from hRA]; rfl)

@@ -13,8 +13,9 @@ the frame, the layout's overflow check (a stop), `posix_memalign` (a stop on fai
 
 namespace ProverX64V3Clmul.Mle.EvalPar
 
-open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters LeanVM.Prover ProverAsm.Runtime
-  ProverX64V3Clmul.Runtime
+open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters LeanVM.Prover ProverX64V3Clmul.Runtime
+open ProverAsm.Runtime hiding Disp
+open ProverAsm.Contract.Commit.Room (Weaker PosixMemalignTo)
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.MleEvalPar ProverX64V3Clmul.Field.MultilinearMleEvalPar
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area Born Gf mleDisp)
@@ -82,15 +83,19 @@ end
 
 public section
 
-variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
+variable [Host] {k : Nat} {rt rt' : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {m0 : MachineData} {table : List K} {pt : List E}
 
-/-- **The slots**: from `high`'s fill to `IN_TASK`'s `tls_index` (`AtTls`), or a stop. -/
-theorem slots_spec (hp : Placed code k) (hpm : PosixMemalignSpec rt Sc)
-    (he : Ent rt S Sc σ X lines m0 table pt) {σc : RtState} {linesc : Nat → BitVec 64 × Nat}
+/-- **The slots**: from `high`'s fill to `IN_TASK`'s `tls_index` (`AtTls`), `posix_memalign` taking the runtime from
+`rt` to `rt'`. The run stops at a layout's overflow, for `2^56` threads or more, or when the allocation fails, which
+only `Full` allows. -/
+theorem slots_spec (hp : Placed code k) {Full : Prop} (hw : Weaker rt rt')
+    (hpm : PosixMemalignTo rt rt' Full Sc 128 (128 * X.T)) (he : Ent rt S Sc σ X lines m0 table pt)
+    (he' : Ent rt' S Sc σ X lines m0 table pt) {σc : RtState} {linesc : Nat → BitVec 64 × Nat}
     {p hi : BitVec 64} {st : MachineState} (h : AtSlots k rt S σ X lines m0 σc linesc pt p hi st)
-    {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st)
-    (cont : ∀ st σc linesc sl, AtTls k rt S σ X lines m0 σc linesc pt table.length p hi sl st →
+    {R : MachineState → Prop} (hT : ¬ FewThreads X.T → ∀ st, AtStop st → R st)
+    (hA : ∀ st, Full → AllocStop st → R st)
+    (cont : ∀ st σc linesc sl, AtTls k rt' S σ X lines m0 σc linesc pt table.length p hi sl st →
       Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R st := by
   have hb0 := he.base
@@ -117,18 +122,21 @@ theorem slots_spec (hp : Placed code k) (hpm : PosixMemalignSpec rt Sc)
       rw [hm.regs _ _ hs]
       show env.base 0 + BitVec.ofInt 64 8 - 8#64 = fb m0
       rw [hb, show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.add_sub_cancel]
-  have hstop : ∀ {i j : Nat} {l : Label} {S' : SState} {st' : MachineState},
-      run code (jumpTable code) [] i stopS = some [⟨[], S', .call l j⟩] → l ∈ stopEntries →
-      st'.pc = Host.addrOf (k + i) → reg st'.data .rsp - 8#64 = fb m0 →
-      Mapped st'.data.dmem (fb m0) 312 → Eventually (step1 Host.exe) R st' :=
-    fun {i j l S' st'} hw hl hpc hr hmap ↦ by
-      have hmap8 : Mapped st'.data.dmem (fb m0) 8 := EqTabSer.Mapped.sub hmap le_rfl (by omega) (by omega)
-      rw [← hr] at hmap8
-      exact stop_of_walk hp hw hl hpc hmap8 (by rw [hr]; unfold NoWrap; omega) hR
+  have hbase : ∀ {st' : MachineState}, reg st'.data .rsp - 8#64 = fb m0 → Mapped st'.data.dmem (fb m0) 312 →
+      Mapped st'.data.dmem (reg st'.data .rsp - 8#64) 8 ∧ NoWrap (reg st'.data .rsp - 8#64) 8 :=
+    fun {st'} hr hmap ↦ by
+      rw [hr]
+      exact ⟨EqTabSer.Mapped.sub hmap le_rfl (by omega) (by omega), by unfold NoWrap; omega⟩
+  -- A failed allocation: `handle_error`, the alignment `128` in RDI.
+  have hfail : ∀ {st' : MachineState}, st'.pc = Host.addrOf (k + 124) → reg st'.data .rsp - 8#64 = fb m0 →
+      Mapped st'.data.dmem (fb m0) 312 → reg st'.data .rdi = BitVec.ofNat 64 128 → Full →
+      Eventually (step1 Host.exe) R st' := fun {st'} hpc hr hmap h13 hf ↦ by
+    exact alloc_of_walk hp wStop124 rfl 128 (.inr ⟨.rdi, stopRdi3, h13⟩) (by decide) hpc (hbase hr hmap).1
+      (hbase hr hmap).2 fun st h ↦ hA _ hf h
   -- The walk to `posix_memalign`: the frame, `TOPOLOGY`, `posix_memalign`'s GOT slot.
   have htopoS : ∀ i < 20, X.Shared linesc st.data.dmem (addrOf topologyLabel + BitVec.ofNat 64 i) :=
     fun i hi ↦ .inr (.inl (.inl (.inl (FillTab.inRange_add_of_lt hi))))
-  obtain ⟨hgw, hgnw, -⟩ := (hmid.frame.2.2.2.2.2).1 "posix_memalign" (by simp [runtimeSyms])
+  obtain ⟨hgw, hgnw, -⟩ := (hmid.frame.2.2.2.2.2.1).1 "posix_memalign" (by simp [runtimeSyms])
   have A01 : Apart (fb m0) 312 (addrOf topologyLabel) 20 :=
     EqTabSer.apart_of_out (by decide) (by decide) hFnw fun j hj hin ↦
       (hmid.stack hb0 (hb0.fb_scratch hin)).2.2.1 (htopoS j hj)
@@ -202,9 +210,22 @@ theorem slots_spec (hp : Placed code k) (hpm : PosixMemalignSpec rt Sc)
     omega
   swap
   · -- The overflow: `handle_error`.
-    obtain ⟨hm, -, hpc⟩ := h1
-    exact hstop wStop124 (by simp [stopEntries]) hpc (hr8 hm slotsFacts.2.2.2.2.2.2.2.2.2.2.2 rfl)
-      (fun i hi ↦ (hm.kept_ro hwf) _ (hmid.fb_mapped hb0 i hi))
+    obtain ⟨hm, hc, hpc⟩ := h1
+    have hb := hbase (hr8 hm slotsFacts.2.2.2.2.2.2.2.2.2.2.2 rfl)
+      fun i hi ↦ (hm.kept_ro hwf) _ (hmid.fb_mapped hb0 i hi)
+    refine stop_of_walk hp wStop124 (by simp [stopEntries]) hpc hb.1 hb.2 (hT fun hfew ↦ ?_)
+    unfold FewThreads at hfew
+    simp only [CondsOk, AllOf, and_true] at hc
+    have hsz' := hsz (by omega)
+    have hb2 := ovf_ge hc.1
+    change ((!CmpOp.apply .ult .W64 (szS.eval env) (BitVec.ofNat 64 9223372036854775680)) &&
+        !CmpOp.apply .eq .W64 (szS.eval env) (BitVec.ofNat 64 9223372036854775680)) = true ∨
+      ((!CmpOp.apply .ult .W64 (tS.eval env) (BitVec.ofNat 64 144115188075855871)) &&
+        !CmpOp.apply .eq .W64 (tS.eval env) (BitVec.ofNat 64 144115188075855871)) = true at hb2
+    rw [hsz', htS, Trace.ult_apply (by omega) (by decide), Trace.eq_apply (by omega) (by decide),
+      Trace.ult_apply hT64 (by decide), Trace.eq_apply hT64 (by decide)] at hb2
+    simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not] at hb2
+    omega
   -- `posix_memalign(F + 120, 128, 128 T)`.
   obtain ⟨hm, hc, hpc, hret1⟩ := h1
   simp only [CondsOk, AllOf, and_true] at hc
@@ -234,7 +255,7 @@ theorem slots_spec (hp : Placed code k) (hpm : PosixMemalignSpec rt Sc)
     rw [KeccakGkr.scratchRet_iff (by rw [hrsp1', h5]; omega) (by rw [hrsp1', h5]; omega), hrsp1'] at hq
     omega
   refine Eventually.bind (Spec.apply (hpm σc) hpc
-    ⟨hmid1.rtPre hb0 hrsp1' hTc, ⟨7, by decide, by rw [hrsi1']; rfl⟩,
+    ⟨⟨hmid1.rtPre hb0 hrsp1' hTc, ⟨7, by decide, by rw [hrsi1']; rfl⟩,
       by rw [hrdi1']; exact fun i hi ↦ (hmid1.stack hb0 (houtS i hi)).1,
       by rw [hrdi1', hout]; unfold NoWrap; rw [toNat_add (by omega)]; omega,
       fun i hi ↦ by
@@ -243,23 +264,31 @@ theorem slots_spec (hp : Placed code k) (hpm : PosixMemalignSpec rt Sc)
       by rw [hrdi1']; exact fun l hl i hi hin ↦ hb0.rt.2.2.2.2.2 l hl i hi (by
         obtain ⟨j, hj, he⟩ := eq_add_of_inRange hin
         rw [he]; exact houtS j hj),
-      by rw [hrdx1', BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega,
-      hm.df.trans h.df⟩) fun st2 ⟨hpc2, hrsp2, ⟨σ2, hpost⟩, hdf2⟩ ↦ ?_
+      by rw [hrdx1', BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega⟩,
+      by rw [hrsi1']; rfl, by rw [hrdx1', BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)],
+      hm.df.trans h.df⟩) fun st2 ⟨hpc2, hrsp2, ⟨⟨σ2, hpost⟩, hfull⟩, hdf2⟩ ↦ ?_
+  replace hmid1 := hmid1.weak hw
+  replace he := he'
+  replace hb0 := he'.base
+  have h13_1 : reg st1.data .r13 = BitVec.ofNat 64 128 := hm.regs _ _ stopRdi4
   have hrsp2' : rspOf st2.data = fb m0 + 8#64 := by rw [hrsp2, hrsp1']
   -- The walk after it, the frame's base.
-  have hfm2 : ∀ {d : DataMem}, Kept st1.data.dmem d → Mapped d (fb m0) 312 := fun hk i hi ↦
-    hk _ (hmid1.fb_mapped hb0 i hi)
-  rcases hpost with ⟨heax, q, hrp, hng, hqw, hha, hqal, hlive2⟩ | ⟨heax, hrp, hlive2⟩
+  have hfm2 : ∀ {d : DataMem}, KeptOff (fun q ↦ σc.own q ∨ False) st1.data.dmem d → Mapped d (fb m0) 312 :=
+    fun hk i hi ↦ hk _ (fun h ↦ h.elim (hmid1.stack hb0 (hb0.fb_scratch (FillTab.inRange_add_of_lt hi))).2.1 id)
+      (hmid1.fb_mapped hb0 i hi)
+  have hhk2 := hpost.2
+  rcases hpost.1 with ⟨heax, q, hrp, hng, hqw, hha, hqal, hlive2⟩ | ⟨heax, hrp, hlive2⟩
   swap
   · -- Failure: `handle_error`.
     refine fr_then hp wSlotsB (by rw [hpc2, hret1]) hrsp2' (hfm2 hrp.1.2) hFnw (fun _ ↦ 0) 0
       (by simp [AllOf, Stop.RetOk]) ⟨fun st3 h3 hk3 _ ↦ ?_, fun st3 h3 hk3 _ ↦ ?_, fun st3 h3 hk3 _ ↦ ?_, trivial⟩
     · obtain ⟨hm3, -, hpc3⟩ := h3
-      exact hstop wStop124 (by simp [stopEntries]) hpc3 (hr8 hm3 slotsBFacts.1 rfl)
-        (fun i hi ↦ hk3 _ (hfm2 hrp.1.2 i hi))
+      exact hfail hpc3 (hr8 hm3 slotsBFacts.1 rfl) (fun i hi ↦ hk3 _ (hfm2 hrp.1.2 i hi))
+        ((hm3.regs _ _ stopRdi5).trans ((hrp.1.1 .r13 rfl).trans h13_1))
+        (hfull (.inl heax))
     · obtain ⟨hm3, -, hpc3⟩ := h3
-      exact hstop wStop124 (by simp [stopEntries]) hpc3 (hr8 hm3 slotsBFacts.2.1 rfl)
-        (fun i hi ↦ hk3 _ (hfm2 hrp.1.2 i hi))
+      exact hfail hpc3 (hr8 hm3 slotsBFacts.2.1 rfl) (fun i hi ↦ hk3 _ (hfm2 hrp.1.2 i hi))
+        ((hm3.regs _ _ stopRdi6).trans ((hrp.1.1 .r13 rfl).trans h13_1)) (hfull (.inl heax))
     · obtain ⟨-, hc, -⟩ := h3
       simp only [CondsOk, AllOf, and_true] at hc
       obtain ⟨-, c2⟩ := hc
@@ -270,9 +299,15 @@ theorem slots_spec (hp : Placed code k) (hpm : PosixMemalignSpec rt Sc)
   -- Success: the slots at `q`.
   have hng' := frame_of_noGift hrp hng
   have hsub2 : ∀ b ∈ σc.live, b ∈ σ2.live := fun b hb ↦ by rw [hlive2]; exact List.mem_cons_of_mem _ hb
-  have hmid2 := hmid1.step hb0 hrsp1' hTc hng' (fun q hq ↦ hq.imp_right fun hq ↦ by
+  have hmid2 := hmid1.step hb0 hrsp1' hTc hng' hhk2 (fun q hq ↦ hq.imp_right fun hq ↦ by
       rw [hrdi1', hout] at hq
-      exact FillTab.inRange_of_sub (N := 256) (by unfold NoWrap; omega) (by decide) (by decide) hq) hsub2
+      exact FillTab.inRange_of_sub (N := 256) (by unfold NoWrap; omega) (by decide) (by decide) hq) hsub2 fun b hb ↦ by
+      rw [hlive2] at hb
+      rcases List.mem_cons.mp hb with rfl | hb
+      · refine .inr fun x hx ↦ ?_
+        obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hx
+        exact (hha.2.2 j hj).1.imp_right fun h ↦ h.elim id False.elim
+      · exact .inl hb
   have hla1 : LiveApart σc st1.data.dmem := hmid1.frame.2.2.1
   rw [hrdx1', BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at hha hlive2
   have hSz : 0 < 128 * X.T := by omega
@@ -283,7 +318,7 @@ theorem slots_spec (hp : Placed code k) (hpm : PosixMemalignSpec rt Sc)
       · exact .inr (.inl h')
       · exact .inr (.inr h')
       · exact h'
-    · exact .inr (.inr (KeccakGkr.isNone_of_kept hmid1.frame.1 hn'))
+    · exact hmid1.gf_of_none hn'
     · exact hf.elim
   have hqOff : ∀ i < X.T, ∀ j < 128 * X.T,
       ¬ InRange (lineBlock (linesc i)).1 (lineBlock (linesc i)).2 (q + BitVec.ofNat 64 j) :=
@@ -315,12 +350,23 @@ theorem slots_spec (hp : Placed code k) (hpm : PosixMemalignSpec rt Sc)
   have hqw' : WordAt st2.data.dmem out 8 q.toNat := by rw [← hrdi1']; exact hqw
   refine fr_then hp wSlotsB (by rw [hpc2, hret1]) hrsp2' (hfm2 hrp.1.2) hFnw (fun _ ↦ 0) 0
     (by simp [AllOf, Stop.RetOk]) ⟨fun st3 h3 hk3 _ ↦ ?_, fun st3 h3 hk3 _ ↦ ?_, fun st3 h3 hk3 hu3 ↦ ?_, trivial⟩
-  · obtain ⟨hm3, -, hpc3⟩ := h3
-    exact hstop wStop124 (by simp [stopEntries]) hpc3 (hr8 hm3 slotsBFacts.1 rfl)
-      (fun i hi ↦ hk3 _ (hfm2 hrp.1.2 i hi))
-  · obtain ⟨hm3, -, hpc3⟩ := h3
-    exact hstop wStop124 (by simp [stopEntries]) hpc3 (hr8 hm3 slotsBFacts.2.1 rfl)
-      (fun i hi ↦ hk3 _ (hfm2 hrp.1.2 i hi))
+  · obtain ⟨-, hc, -⟩ := h3
+    simp only [CondsOk, AllOf, and_true] at hc
+    change (!CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (reg st2.data .rax) (reg st2.data .rax))
+      (BitVec.ofNat 64 0)) = true at hc
+    simp [CmpOp.apply, BinOp.apply, low, ext, Width.bits] at hc
+    exact absurd heax hc
+  · obtain ⟨hm3, hc3, hpc3⟩ := h3
+    refine hfail hpc3 (hr8 hm3 slotsBFacts.2.1 rfl) (fun i hi ↦ hk3 _ (hfm2 hrp.1.2 i hi))
+      ((hm3.regs _ _ stopRdi6).trans ((hrp.1.1 .r13 rfl).trans h13_1)) (hfull (.inr ?_))
+    simp only [CondsOk, AllOf, and_true] at hc3
+    have c1 := hc3.1
+    change CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (Env.load _ 0 128 8) (Env.load _ 0 128 8))
+      (BitVec.ofNat 64 0) = true at c1
+    rw [FillTab.and64_self_apply, Trace.eval_load (v := q.toNat) hqw', BitVec.ofNat_toNat, BitVec.setWidth_eq] at c1
+    simp only [CmpOp.apply, low_W64, beq_iff_eq] at c1
+    rw [c1] at hqw
+    exact hqw
   -- At 153.
   obtain ⟨hm3, hc3, hpc3⟩ := h3
   obtain ⟨-, -, hrcx3, hmem3, hrsp3, hkeep3⟩ := slotsBFacts
@@ -493,12 +539,12 @@ theorem slots_spec (hp : Placed code k) (hpm : PosixMemalignSpec rt Sc)
   have fin : ∀ st', ZOut 193 k m0 q X.T st3.data.dmem (BitVec.ofNat 64 (2 ^ 63)) (reg m0 .rdx) X.T st' →
       Eventually (step1 Host.exe) R st' := fun st' hz ↦ by
     have hz' := hz.mem
-    have hmidF := hmid3.writes hz'.kept hz'.same fun x hx ↦ by
+    have hmidF := hmid3.writes hz'.kept hz'.same (fun x hx ↦ (hslB.byte hla3 hx).2.1) fun x hx ↦ by
       obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hx
       have hg := hqGf j hj
       have hb := hslB.byte hla3 hx
       refine ⟨hg.elim (fun hl ↦ .inr (.inr (.inl (.inr (.inr hl))))) (fun hb ↦ .inr (.inr (.inr hb))), hb.1,
-        FillTab.gotApart_byte ((hmid3.frame.2.2.2.2.2).2.1 _ hqLive) hha.2.1 hj,
+        FillTab.gotApart_byte ((hmid3.frame.2.2.2.2.2.1).2.1 _ hqLive) hha.2.1 hj,
         hmid3.gf_not_shared hb0 hg hb.2.2, fun hin ↦ hb0.gf_not_stack hg (hb0.fb_scratch (by
           rw [Runtime.inRange_iff (by rw [toNat_add (by omega)]; omega), toNat_add (by omega)] at hin
           rw [Runtime.inRange_iff hfbW]; omega))⟩

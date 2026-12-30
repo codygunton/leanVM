@@ -25,10 +25,10 @@ set_option Elab.async false
 
 @[expose] public section
 
-sym_walk w405s := run code (jumpTable code) cuts (c405 true).i (c405 true).S
-sym_walk w405n := run code (jumpTable code) cuts (c405 false).i (c405 false).S
-sym_walk w432s := run code (jumpTable code) cuts (c432 true).i (c432 true).S
-sym_walk w432n := run code (jumpTable code) cuts (c432 false).i (c432 false).S
+sym_walk w405s := run code jt cuts (c405 true).i (c405 true).S
+sym_walk w405n := run code jt cuts (c405 false).i (c405 false).S
+sym_walk w432s := run code jt cuts (c432 true).i (c432 true).S
+sym_walk w432n := run code jt cuts (c432 false).i (c432 false).S
 
 /-- **The second stage**: row `0`'s lanes, multiplied. -/
 def σS2 : List (Nat × Sym) :=
@@ -134,13 +134,15 @@ theorem S2L_of [Kraken.Labels] {a : QuadArgs} {d0 : DataMem} {E : Env} {i c : Na
 
 section
 variable [Host] {k S : Nat} {a : QuadArgs} {m0 : MachineData}
+  {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 set_option maxHeartbeats 1000000 in
 /-- **The second stage**: on to the third. -/
-theorem c405_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool}
+theorem c405_step (C : QConf tr Rd Wr S a m0)
+    (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c405 s) (P405 S a m0 s) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (c432 s)
+    Eventually tr (fun st' => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (c432 s)
       (P432 S a m0 s) g' st' ∧ μLane 4 a g' < μLane 3 a g) st := by
   obtain ⟨hq, i, hi, c, hc, hL, hch, hrows, hS1⟩ := hA.p
   have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
@@ -167,10 +169,12 @@ theorem c405_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s 
             (by decide) (by omega)⟩)
   cases s with
   | false =>
-    exact At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w405n ⟨trivial, trivial⟩
+    exact At2.walkR C.lift hp hA (in_rsD C h hS hA rfl hq.1.2 (by decide) hi hc hch)
+      (cuts := cuts) (jt := jt) w405n ⟨trivial, trivial⟩
       ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (leaf hm hpc e405_432n c405_432n), trivial⟩
   | true =>
-    exact At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w405s ⟨trivial, trivial⟩
+    exact At2.walkR C.lift hp hA (in_rsD C h hS hA rfl hq.1.2 (by decide) hi hc hch)
+      (cuts := cuts) (jt := jt) w405s ⟨trivial, trivial⟩
       ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (leaf hm hpc e405_432s c405_432s), trivial⟩
 
 end
@@ -229,7 +233,7 @@ theorem LaneG.next8 {a : QuadArgs} {g g' : Nat → BitVec 64} {s : Bool} {i c : 
       x + BitVec.ofNat 64 (8 * (c + 8)) := fun x => by
     rw [BitVec.add_comm, BitVec.add_assoc, ← BitVec.ofNat_add, show 8 * c + 64 = 8 * (c + 8) by omega]
   obtain ⟨h41, h42, h43, h44, h45, e58, hs⟩ := hL
-  refine ⟨(he 41 (by omega)).trans h41, (he 42 (by omega)).trans h42, (he 43 (by omega)).trans h43,
+  refine ⟨h41.of_eq fun j _ => he j (by omega), (he 42 (by omega)).trans h42, (he 43 (by omega)).trans h43,
     (he 44 (by omega)).trans h44, (he 45 (by omega)).trans h45,
     h58.trans (by rw [e58, ← BitVec.ofNat_add]), ?_⟩
   revert hs
@@ -246,6 +250,7 @@ theorem LaneG.next8 {a : QuadArgs} {g g' : Nat → BitVec 64} {s : Bool} {i c : 
 
 section
 variable [Host] {k S : Nat} {a : QuadArgs} {m0 : MachineData}
+  {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 /-- The cuts `c432`'s walk reaches, below the measure `M`. -/
 def After432 (k S : Nat) (a : QuadArgs) (m0 : MachineData) (s : Bool) (M : Nat)
@@ -256,10 +261,11 @@ def After432 (k S : Nat) (a : QuadArgs) (m0 : MachineData) (s : Bool) (M : Nat)
 set_option maxHeartbeats 1000000 in
 /-- **The third stage and the stores**: eight more lanes of the group done, on to the next eight
 or to the tail. -/
-theorem c432_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool}
+theorem c432_step (C : QConf tr Rd Wr S a m0)
+    (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c432 s) (P432 S a m0 s) g st) :
-    Eventually (step1 Host.exe) (After432 k S a m0 s (μLane 4 a g)) st := by
+    Eventually tr (After432 k S a m0 s (μLane 4 a g)) st := by
   obtain ⟨hq, gi, hi, c, hc, hL, hch, hrows, hS2⟩ := hA.p
   have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
   have hnwb := blk_nw h
@@ -409,7 +415,8 @@ theorem c432_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s 
     omega
   cases s with
   | false =>
-    refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w432n
+    refine At2.walkR C.lift hp hA (in_rsD C h hS hA rfl hq.1.2 (by decide) hi hc hch)
+      (cuts := cuts) (jt := jt) w432n
       ⟨trivial, trivial, trivial, trivial, trivial⟩ ?_
     refine ⟨fun st' ⟨hm, hc', hpc⟩ => ?_, fun st' ⟨hm, hc', hpc⟩ => ?_, fun st' ⟨hm, hc', hpc⟩ => ?_,
       fun st' ⟨hm, hc', hpc⟩ => ?_, trivial⟩
@@ -426,7 +433,8 @@ theorem c432_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s 
       exact .done _ (to306 hm hpc (hge c0 rfl) e432_306mn c432_306n (fun h => absurd h (by decide))
         (stores_of w432n_m))
   | true =>
-    refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w432s
+    refine At2.walkR C.lift hp hA (in_rsD C h hS hA rfl hq.1.2 (by decide) hi hc hch)
+      (cuts := cuts) (jt := jt) w432s
       ⟨trivial, trivial, trivial, trivial, trivial⟩ ?_
     refine ⟨fun st' ⟨hm, hc', hpc⟩ => ?_, fun st' ⟨hm, hc', hpc⟩ => ?_, fun st' ⟨hm, hc', hpc⟩ => ?_,
       fun st' ⟨hm, hc', hpc⟩ => ?_, trivial⟩

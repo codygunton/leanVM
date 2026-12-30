@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Witness.X64.Tramp.Run.LanesCall
+public import ProverAsm.Witness.X64.Confined
 public import Elf.X64.Sym.Div
 public meta import ProverAsm.Witness.X64.Tramp.Run.Walks
 
@@ -10,11 +11,11 @@ public meta import ProverAsm.Witness.X64.Tramp.Run.Walks
 After `block`'s first loop (`c507`), the `lanes` closure commits segment `0` (`c507_step`, to
 `c557`); then, round by round (`RoundSpec`, `c586_step`), the state goes through Keccak-f's rounds
 `1` to `24 − depth`, and after each round `r` with `depth ∣ r` the `lanes` closure commits segment
-`r / depth` (`c718_step`, the divisions by `step_div`, to `c747`). The loop ends at the frees
+`r / depth` (`c718_step`, the division by `step_divAcc`, to `c747`). The loop ends at the frees
 (`c26`) with block `t` of every slot of the column the model's.
 
 The facts:
-- `PR`: the block task's, the state and `u` live, the last round `24 − depth`;
+- `PR`: the block task's, the state and `u` held, the last round `24 − depth`;
 - `P557`, `P586`, `P718`, `P747`: the state and `u` after the rounds so far (`StU`), the segments
   committed (`SegDone`), the round (ghost `39`), at `c718` its quotient and remainder by `depth`
   (ghosts `40`, `41`).
@@ -38,10 +39,10 @@ def rnd (g : Nat → BitVec 64) : Nat := (g 39).toNat
 section
 variable [Kraken.Labels]
 
-/-- A block task's facts in its rounds, but the rounds' own: the block's, the state and `u` live,
+/-- A block task's facts in its rounds, but the rounds' own: the block's, the state and `u` held,
 the last round `24 − depth` (ghost `42`). -/
 def PR (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PB0 x g d ∧ g 32 ≠ 0 ∧ g 38 ≠ 0 ∧ RtNow x [(g 38, blockBytes), (g 32, blockBytes)] d.dmem ∧
+  PB0 x g d ∧ g 32 ≠ 0 ∧ g 38 ≠ 0 ∧ Held x (blks g) d.dmem ∧
     g 42 = BitVec.ofNat 64 (24 - x.depth)
 
 /-- After the first `lanes` (`c557`): the inputs sliced, segment `0` committed. -/
@@ -116,9 +117,9 @@ theorem PB0.congr {g g' : Nat → BitVec 64} (he : LowEq g g') {d : MachineData}
 
 theorem PR.congr {g g' : Nat → BitVec 64} (he : LowEq g g') (h42 : g' 42 = g 42) {d : MachineData}
     (h : PR x g d) : PR x g' d := by
-  obtain ⟨h0, h32, h38, hrt, hl⟩ := h
+  obtain ⟨h0, h32, h38, hheld, hl⟩ := h
   exact ⟨h0.congr he, by rw [he 32 (by omega)]; exact h32, by rw [he 38 (by omega)]; exact h38,
-    by rw [he 32 (by omega), he 38 (by omega)]; exact hrt, by rw [h42]; exact hl⟩
+    by rw [blks, he 32 (by omega), he 38 (by omega)]; exact hheld, by rw [h42]; exact hl⟩
 
 omit [Kraken.Labels] in
 theorem StU.congr {g g' : Nat → BitVec 64} (he : LowEq g g') {r : Nat} {d : DataMem}
@@ -207,22 +208,24 @@ theorem colBlock_byte {col : BitVec 64} {n slots t : Nat} {p : BitVec 64}
 
 /-! ## The facts survive writes elsewhere -/
 
-/-- **The committed segments survive** a write off the column. -/
-theorem SegDone.frame {t M : Nat} {d d' : DataMem} (hx : Ok x) (ht : t < x.nBlocks)
+omit [Kraken.Labels] in
+/-- **The committed segments survive** a write off the claim's blocks of the column. -/
+theorem SegDone.frame {t M : Nat} {d d' : DataMem} (ht : x.start ≤ t ∧ t < x.stop)
     (hM : 25 * M ≤ x.slots) (h : SegDone x t M d) {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
-    (hW : ∀ p, W p → ¬ InRange x.col (8 * (x.slots * x.n)) p) : SegDone x t M d' :=
+    (hW : ∀ p, W p → ¬ x.Mine p) : SegDone x t M d' :=
   fun mm hmm l hl w hw z hz ↦ (h mm hmm l hl w hw z hz).of_sameOutside hs fun j hj _ hp ↦ hW _ hp (by
-    rw [lanesDst_byte]; exact hx.colWord_in ht (by omega) (by omega) hj)
+    rw [lanesDst_byte]; exact ⟨t, ht.1, ht.2, colWord_block (by omega) (by omega) hj⟩)
 
-/-- **The column's finished blocks survive** a write in block `t` or off the column. -/
-theorem ColDone.frameBlock {a t : Nat} {d d' : DataMem} (hx : Ok x) (ht : t < x.nBlocks)
-    (h : ColDone x a t d) {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
-    (hW : ∀ p, W p → ColBlock x.col x.n x.slots t p ∨ ¬ InRange x.col (8 * (x.slots * x.n)) p) :
-    ColDone x a t d' :=
+/-- **The column's finished blocks survive** a write in block `t` or off the claim's blocks. -/
+theorem ColDone.frameBlock {t : Nat} {d d' : DataMem} (hx : Ok x) (ht : t < x.stop)
+    (h : ColDone x x.start t d) {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
+    (hW : ∀ p, W p → ColBlock x.col x.n x.slots t p ∨ ¬ x.Mine p) :
+    ColDone x x.start t d' :=
+  have hst := hx.stopLe
   fun t' h1 h2 s hs' i hi ↦ (h t' h1 h2 s hs' i hi).of_sameOutside hs fun j hj _ hp ↦ by
     rcases hW _ hp with hb | hb
-    · exact hx.colBlock_disj ht (by omega) (by omega) hb hs' hi hj rfl
-    · exact hb (hx.colWord_in (by omega) hs' hi hj)
+    · exact hx.colBlock_disj (by omega) (by omega) (by omega) hb hs' hi hj rfl
+    · exact hb ⟨t', h1, by omega, colWord_block hs' hi hj⟩
 
 /-- **A block done**: its segments, all `24 / depth` of them, are block `t` of every slot. -/
 theorem ColDone.succ {a t : Nat} {d : DataMem} (hx : Ok x) (h : ColDone x a t d)
@@ -283,29 +286,16 @@ end
 section
 variable [Host] {k : Nat} {x : Ctx}
 
-/-- **The state and `u` survive** a write off the runtime's memory at the entry and the unmapped. -/
-theorem StU.frame (hx : Ok x) {g : Nat → BitVec 64} {r : Nat} {d d' : DataMem}
-    (hrt : RtNow x [(g 38, blockBytes), (g 32, blockBytes)] d) (h : StU x g r d)
-    {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
-    (hW : ∀ p, W p → ¬ x.σ0.own p ∧ ¬ Unm x.m0 p) : StU x g r d' := by
-  have key : ∀ b ∈ [g 38, g 32], ∀ j < 12800, ∀ i < 8,
-      ¬ W (b + BitVec.ofNat 64 (8 * j) + BitVec.ofNat 64 i) := by
-    intro b hb j hj i hi hw
-    have hmem : (b, blockBytes) ∈ [(g 38, blockBytes), (g 32, blockBytes)] := by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
-      rcases hb with rfl | rfl
-      · exact List.mem_cons_self
-      · exact List.mem_cons_of_mem _ List.mem_cons_self
-    have hin : InRange b blockBytes (b + BitVec.ofNat 64 (8 * j) + BitVec.ofNat 64 i) := by
-      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-      exact inRange_add (show 8 * j + i < 102400 by omega)
-    rcases (hx.blockByte hrt hmem hin).1 with h' | h'
-    · exact (hW _ hw).1 h'
-    · exact (hW _ hw).2 h'
-  exact ⟨fun j hj ↦ (h.1 j hj).of_sameOutside hs fun i hi _ ↦
-      key _ (List.mem_cons_of_mem _ List.mem_cons_self) j hj i hi,
-    fun j hj ↦ (h.2 j hj).of_sameOutside hs fun i hi _ ↦
-      key _ List.mem_cons_self j hj i hi⟩
+/-- **The state and `u` survive** a write of the claim's own bytes. -/
+theorem StU.frame {g : Nat → BitVec 64} {r : Nat} {d d' : DataMem} (hheld : Held x (blks g) d) (h : StU x g r d)
+    {W : BitVec 64 → Prop} (hs : SameOutside d d' W) (hW : ∀ p, W p → ¬ x.Oth p) : StU x g r d' := by
+  have key : ∀ b, (b, blockBytes) ∈ blks g → ∀ j < 12800, ∀ i < 8,
+      ¬ W (b + BitVec.ofNat 64 (8 * j) + BitVec.ofNat 64 i) := fun b hb j hj i hi hw ↦ by
+    refine hW _ hw ?_
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact (hheld.1 _ hb).2.2.2 _ (show 8 * j + i < 102400 by omega)
+  exact ⟨fun j hj ↦ (h.1 j hj).of_sameOutside hs fun i hi _ ↦ key _ (by simp) j hj i hi,
+    fun j hj ↦ (h.2 j hj).of_sameOutside hs fun i hi _ ↦ key _ (by simp) j hj i hi⟩
 
 /-- A byte of the frame's region at an offset outside the ranges `lim` of region `4`. -/
 theorem not_inLim4 {c : Cut2} (hrs : c.rs = rs9) {g : Nat → BitVec 64} {d : MachineData}
@@ -319,21 +309,16 @@ theorem not_inLim4 {c : Cut2} (hrs : c.rs = rs9) {g : Nat → BitVec 64} {d : Ma
   rw [toNat_add_ofNat _ _ (by omega)] at h1 h2
   omega
 
-/-- The writes of a leaf in the frame's region are on the claim's stack, off the runtime, the
-column and the unmapped. -/
+/-- The writes of a leaf in the frame's region are on the claim's stack. -/
 theorem Ok.limOff (hx : Ok x) {c : Cut2} (hrs : c.rs = rs9) {g : Nat → BitVec 64}
     {d : MachineData} (h20 : g 20 = x.fr - 8#64) {lim : List (Nat × Nat × Nat)}
     (hl : ∀ q ∈ lim, q.1 = 4 ∧ q.2.2 ≤ 1320) {a : BitVec 64} (h : InLim (c.envAt k g d) lim a) :
-    scratchRet x.m0 x.S a ∧ ¬ x.σ0.own a ∧ ¬ Unm x.m0 a ∧ OffRt x.σ0 x.T x.tbs x.off x.lines a ∧
-      ¬ InRange x.col (8 * (x.slots * x.n)) a := by
-  have hs : scratchRet x.m0 x.S a := by
-    obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
-    obtain ⟨h4, hhi⟩ := hl q hq
-    rw [h4] at hb
-    obtain ⟨rfl, -⟩ := region4 hrs hb
-    exact hx.frameIn h20 (lo := q.2.1) (hi := q.2.2) hhi h1 h2
-  have ho := hx.stackOff hs
-  exact ⟨hs, ho.1, ho.2.1, ho.2.2, fun hc ↦ (hx.colOff a hc).1 hs⟩
+    scratchRet x.m0 x.S a := by
+  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
+  obtain ⟨h4, hhi⟩ := hl q hq
+  rw [h4] at hb
+  obtain ⟨rfl, -⟩ := region4 hrs hb
+  exact hx.frameIn h20 (lo := q.2.1) (hi := q.2.2) hhi h1 h2
 
 omit [Host] in
 /-- A byte of the frame's ranges `lim` is a byte of the frame's region. -/
@@ -350,7 +335,7 @@ RSP, `LanesPre` for segment `mm` on the state, and the block task's facts at the
 writes only the frame's ranges `lim`, which miss the task word (offset `144`). -/
 theorem Ok.lanesLeaf (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState} {S : SState}
-    (hA : At2 k x.m0 48 x.Out (Hh x) A P g st) (hrs : A.rs = rs9)
+    (hA : At2 k x.m0 48 x.Out (Hh x) A P g st (rtRel x.Oth)) (hrs : A.rs = rs9)
     (hd : A.dirty = [(0, 0, 48), (4, 0, 1320)]) (hB : BaseG x g) (htk : TaskG x g)
     (hbg : BlockG x g) (hm : Match (A.envAt k g st.data) S st1.data)
     {lim : List (Nat × Nat × Nat)} (hlim : writesWithin S lim = true)
@@ -359,33 +344,28 @@ theorem Ok.lanesLeaf (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → Machine
     (hrsp : S.reg .rsp = some (.ptr 4 0)) (hrdi : S.reg .rdi = some (.var 37))
     (hrsi : S.reg .rsi = some (.ptr 4 144)) (hrcx : S.reg .rcx = some (.var 32))
     {mm r : Nat} (hrdx : (reg st1.data .rdx).toNat = mm) (hmm : 25 * (mm + 1) ≤ x.slots)
-    (hrt : RtNow x [(g 38, blockBytes), (g 32, blockBytes)] st.data.dmem)
+    (hheld : Held x (blks g) st.data.dmem)
     (hcol : ColDone x x.start (g 25).toNat st.data.dmem) (hdf : st.data.df = false)
     (hstu : StU x g r st.data.dmem) (hseg : SegDone x (g 25).toNat mm st.data.dmem) :
-    rspOf st1.data = x.fr - 8#64 ∧ Kept x.m0.dmem st1.data.dmem ∧
+    rspOf st1.data = x.fr - 8#64 ∧ KeptOff x.Oth x.m0.dmem st1.data.dmem ∧
       LanesPre x.S' x.cp (x.fr + 136#64) x.col (g 32) x.n (g 25).toNat mm st1.data ∧
-      RtNow x [(g 38, blockBytes), (g 32, blockBytes)] st1.data.dmem ∧
+      Held x (blks g) st1.data.dmem ∧
       ColDone x x.start (g 25).toNat st1.data.dmem ∧ StU x g r st1.data.dmem ∧
-      SegDone x (g 25).toNat mm st1.data.dmem ∧ st1.data.df = false := by
+      SegDone x (g 25).toNat mm st1.data.dmem ∧ st1.data.df = false ∧ x.Ran (blks g) st st1 := by
   obtain ⟨⟨f20, f21⟩, -, -, -, -, -⟩ := hB
-  have tlt : (g 25).toNat < x.nBlocks := by have := htk.2.1; have := hx.stopLe; omega
   have tle : (g 25).toNat ≤ x.stop := Nat.le_of_lt htk.2.1
   have hW := hm.sameOutside_within hA.wf hlim
   have hl4 : ∀ q ∈ lim, q.1 = 4 ∧ q.2.2 ≤ 1320 := fun q hq ↦ ⟨(hlq q hq).1, (hlq q hq).2.1⟩
-  have hoff : ∀ a, InLim (A.envAt k g st.data) lim a →
-      scratchRet x.m0 x.S a ∧ ¬ x.σ0.own a ∧ ¬ Unm x.m0 a ∧ OffRt x.σ0 x.T x.tbs x.off x.lines a ∧
-        ¬ InRange x.col (8 * (x.slots * x.n)) a :=
-    fun a h ↦ hx.limOff hrs f20 hl4 h
-  have hk1 : Kept x.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hoff : ∀ a, InLim (A.envAt k g st.data) lim a → scratchRet x.m0 x.S a := fun a h ↦ hx.limOff hrs f20 hl4 h
+  have hk1 : KeptOff x.Oth x.m0.dmem st1.data.dmem := (hA.kept.trans (hm.kept_ro hA.wf)).off
   have hr : rspOf st1.data = x.fr - 8#64 := (rsp_call hrs hm hrsp).trans f20
-  have hrt1 := hrt.frame (hm.kept_ro hA.wf) hW fun a h ↦
-    ⟨(hoff a h).2.1, (hoff a h).2.2.1, (hoff a h).2.2.2.1⟩
-  have hcol1 := hcol.frame hx (by omega) hW fun a h ↦ (hoff a h).2.2.2.2
-  have hstu1 := StU.frame hx hrt hstu hW fun a h ↦ ⟨(hoff a h).2.1, (hoff a h).2.2.1⟩
-  have hseg1 := hseg.frame hx tlt (by omega) hW fun a h ↦ (hoff a h).2.2.2.2
+  have hheld1 := hheld.frame (hm.kept_ro hA.wf)
+  have hcol1 := hcol.frame tle hW fun a h hin ↦ (hx.mineOff hin).1 (hoff a h)
+  have hstu1 := StU.frame hheld hstu hW fun a h ↦ (hx.stackOff (hoff a h)).1
+  have hseg1 := hseg.frame ⟨htk.1, htk.2.1⟩ (by omega) hW fun a h hin ↦ (hx.mineOff hin).1 (hoff a h)
   have hws := hx.wordsAtBase hA hrs hd f20 fun a h ↦ hx.cols_in tle h
   have hws1 : ∀ q ∈ x.ws, WordAt st1.data.dmem q.1 8 q.2 := fun q hq ↦
-    (hws q hq).of_sameOutside hW fun i hi _ h ↦ (hx.wordByte hq hi).2.1 (hoff _ h).1
+    (hws q hq).of_sameOutside hW fun i hi _ h ↦ (hx.wordByte hq hi).2.1 (hoff _ h)
   have hb4 : (A.envAt k g st.data).base 4 = x.fr - 8#64 := by
     rw [(base_rs9 hrs).1, f20]
   have e136 : x.fr - 8#64 + BitVec.ofNat 64 144 = x.fr + 136#64 := by
@@ -402,68 +382,85 @@ theorem Ok.lanesLeaf (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → Machine
     rw [e] at h
     exact not_inLim4 hrs hnw4 (o := 144 + i) (by omega)
       (fun q hq ↦ ⟨(hlq q hq).1, by have := (hlq q hq).2.2; omega⟩) h
-  obtain ⟨⟨σ, hrtσ, htls, hlive, hown, hborn⟩, -⟩ := id hrt1
-  have hstL : (g 32, blockBytes) ∈ σ.live := by rw [hlive]; simp
-  obtain ⟨hstM, hstW, -⟩ := hrtσ.2.1.2.2 _ hstL
+  obtain ⟨-, hstM, hstW, hstO⟩ := hheld1.1 (g 32, blockBytes) (by simp)
+  have hgot : WordAt st1.data.dmem (gotAddr "memcpy") 8 (Kraken.label! "memcpy").toBitVec.toNat :=
+    (hx.gotAt hA hrs hd f20 tle (by decide) (by decide)).of_sameOutside hW fun i hi _ h ↦
+      hx.gotOffStack (by decide) hi (hoff _ h) rfl
   have htab : TablesIn st1.data.dmem lanesTables := fun tb htb ↦ by
     have hmem : tb ∈ rdTables := List.mem_append_left _ (List.mem_append_right _ htb)
     obtain ⟨hby, hnw, hal⟩ := hx.tablesAt hA hrs hd f20 tle tb hmem
     refine ⟨fun i hi ↦ ?_, hnw, hal⟩
-    rw [hW _ fun h ↦ (hx.tabOff _ ⟨tb, hmem, inRange_add hi⟩).1 (hoff _ h).1]
+    rw [hW _ fun h ↦ (hx.tabOff _ ⟨tb, hmem, inRange_add hi⟩).1 (hoff _ h)]
     exact hby i hi
-  refine ⟨hr, hk1, hx.lanesPre hr hk1 hrtσ hown ?_ ?_ hrdx (hm.regs .rcx _ hrcx) hws1 hgp
-    (fun i hi ↦ hborn (g 32, blockBytes) (by simp) i hi) hstM hstW tlt hmm htab (hm.df.trans hdf), hrt1, hcol1,
-    hstu1, hseg1, hm.df.trans hdf⟩
+  refine ⟨hr, hk1, hx.lanesPre hr hk1 hgot ?_ ?_ hrdx (hm.regs .rcx _ hrcx) hws1 hgp
+    hstO hstM hstW ⟨htk.1, htk.2.1⟩ hmm htab (hm.df.trans hdf), hheld1, hcol1,
+    hstu1, hseg1, hm.df.trans hdf, hW.mono fun a h ↦ .inr (.inl (hoff a h)), hm.kept_ro hA.wf⟩
   · exact (hm.regs .rdi _ hrdi).trans hbg.2.2.2.2
   · refine (hm.regs .rsi _ hrsi).trans ?_
     show (A.envAt k g st.data).base 4 + BitVec.ofInt 64 144 = _
     rw [hb4, ← e136]; rfl
 
+/-- **The `lanes` closure's run at a call** for segment `mm`: within the claim's bytes. -/
+theorem Ok.lanesRun (hx : Ok x) (hls : LanesSpec x.rt x.S') {g : Nat → BitVec 64} (htk : TaskG x g) {m1 : MachineData}
+    (hr : rspOf m1 = x.fr - 8#64) {mm : Nat} (hmm : 25 * (mm + 1) ≤ x.slots) :
+    SpecR (x.tr (blks g)) (Kraken.label! lanesLabel)
+      (fun m ↦ m = m1 ∧ LanesPre x.S' x.cp (x.fr + 136#64) x.col (g 32) x.n (g 25).toNat mm m)
+      (LanesPost x.S' x.col (g 32) x.n (g 25).toNat mm) := by
+  rintro m ⟨rfl, hpre⟩
+  have own : ∀ {p}, ¬ x.Oth p → AllocRd x.S x.R x.W x.m0 (blks g) p := fun h ↦ (Classical.not_not.1 h).nil
+  have stk : ∀ {p}, scratchRet x.m0 x.S p → AllocRd x.S x.R x.W x.m0 (blks g) p := fun h ↦ .inr (.inr (.inl h))
+  have wr : ∀ p, LanesWr x.S' x.col x.n (g 25).toNat mm m p → AllocWr x.S x.W x.m0 (blks g) p := fun p h ↦
+    h.elim (fun h ↦ .inl (hx.mineW p (hx.dst_mine ⟨htk.1, htk.2.1⟩ hmm h))) fun h ↦ .inr (.inl (hx.calleeRet hr h))
+  refine run_mono (fun p h ↦ ?_) wr (hls _ _ _ _ _ _ _ m hpre)
+  rcases h with h | h | h | ⟨t, ht, h⟩ | h | h
+  · exact (held_rd (b := (g 32, blockBytes)) (by simp) h).1
+  · obtain ⟨e, hj⟩ := eq_add_of_inRange h
+    rw [e]
+    refine own (hx.wordsAre (a := x.cp) (m := 2) (fun o ho ↦ ?_) hj).1
+    match o, ho with
+    | 0, _ => exact ⟨x.col.toNat, by simp [Ctx.ws, runWords]⟩
+    | 1, _ => exact ⟨x.n, by simp [Ctx.ws, runWords]⟩
+  · obtain ⟨e, hj⟩ := eq_add_of_inRange h
+    have hs := (hx.frameByte (show 144 + (p - (x.fr + 136#64)).toNat < 1320 by omega)).2.1
+    rw [show 144 + (p - (x.fr + 136#64)).toNat = 8 + (136 + (p - (x.fr + 136#64)).toNat) by omega, BitVec.ofNat_add 8,
+      ← BitVec.add_assoc, BitVec.sub_add_cancel, BitVec.ofNat_add, ← BitVec.add_assoc] at hs
+    rw [e]; exact stk hs
+  · exact own (hx.tabOff p ⟨t, List.mem_append_left _ (List.mem_append_right _ ht), h⟩).2.1.1
+  · obtain ⟨e, hj⟩ := eq_add_of_inRange h
+    rw [e]; exact gotOwn (by decide) (by decide) hj
+  · rcases h with h | h
+    · exact .inr (.inl (hx.mineW p (hx.dst_mine ⟨htk.1, htk.2.1⟩ hmm h)))
+    · exact stk (hx.calleeRet hr h)
+
 /-- **After a call of the `lanes` closure**: what it did (`CallEff`), and the block task's facts,
 segment `mm` committed too. -/
 theorem Ok.lanesRet (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st st1 st2 : MachineState} {S : SState}
-    (hA : At2 k x.m0 48 x.Out (Hh x) A P g st) (hrs : A.rs = rs9) (hl : A.labels = labs)
-    (hborn : A.born = []) (hB : BaseG x g) (htk : TaskG x g)
-    (hm : Match (A.envAt k g st.data) S st1.data) (hr : rspOf st1.data = x.fr - 8#64)
-    {mm : Nat} (hmm : 25 * (mm + 1) ≤ x.slots)
-    (hrt : RtNow x [(g 38, blockBytes), (g 32, blockBytes)] st1.data.dmem)
-    (hcol : ColDone x x.start (g 25).toNat st1.data.dmem)
+    {g : Nat → BitVec 64} {st st1 st2 : MachineState}
+    (hA : At2 k x.m0 48 x.Out (Hh x) A P g st (rtRel x.Oth)) (hborn : A.born = []) (htk : TaskG x g)
+    (hr : rspOf st1.data = x.fr - 8#64) {mm : Nat} (hmm : 25 * (mm + 1) ≤ x.slots)
+    (hheld : Held x (blks g) st1.data.dmem) (hcol : ColDone x x.start (g 25).toNat st1.data.dmem)
     (hstu : StU x g (x.depth * mm) st1.data.dmem) (hseg : SegDone x (g 25).toNat mm st1.data.dmem)
     (hpost : LanesPost x.S' x.col (g 32) x.n (g 25).toNat mm st1.data st2.data)
     {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
     CallEff (A.envAt k g st.data) x.Out x.m0 B g' p []
         (fun a ↦ LanesDsts x.col x.n (g 25).toNat mm a ∨ scratch st1.data x.S' a)
-        st1.data st2.data ∧
-      RtNow x [(g 38, blockBytes), (g 32, blockBytes)] st2.data.dmem ∧
+        st1.data st2.data (rtRel x.Oth) ∧
+      Held x (blks g) st2.data.dmem ∧
       ColDone x x.start (g 25).toNat st2.data.dmem ∧ StU x g (x.depth * mm) st2.data.dmem ∧
-      SegDone x (g 25).toNat (mm + 1) st2.data.dmem ∧ st2.data.df = false := by
+      SegDone x (g 25).toNat (mm + 1) st2.data.dmem ∧ st2.data.df = false ∧ x.Ran (blks g) st1 st2 := by
   have tlt : (g 25).toNat < x.nBlocks := by have := htk.2.1; have := hx.stopLe; omega
   obtain ⟨hsame, hsv, hdf⟩ := hpost.2
   have hscr : ∀ a, scratch st1.data x.S' a → scratchRet x.m0 x.S a := fun a h ↦
     hx.calleeRet hr (by simp only [scratch, scratchRet, InRange] at h ⊢; omega)
-  have hdst : ∀ a, LanesDsts x.col x.n (g 25).toNat mm a → InRange x.col (8 * (x.slots * x.n)) a :=
-    fun a h ↦ hx.dst_col tlt hmm h
-  have hoff : ∀ a, LanesDsts x.col x.n (g 25).toNat mm a ∨ scratch st1.data x.S' a →
-      ¬ x.σ0.own a ∧ ¬ Unm x.m0 a ∧ OffRt x.σ0 x.T x.tbs x.off x.lines a := by
-    rintro a (h | h)
-    · have hc := hx.colOff a (hdst a h)
-      refine ⟨hc.2.1, fun hu ↦ ?_, hc.2⟩
-      obtain ⟨e, hj⟩ := eq_add_of_inRange (hdst a h)
-      have := hx.colMapped _ hj
-      unfold Unm at hu
-      rw [← e, Option.isNone_iff_eq_none.mp hu] at this
-      cases this
-    · exact hx.stackOff (hscr a h)
-  refine ⟨hx.callEff hA hrs hl hborn hB hm hr hsame hsv fun a h ↦ ?_,
-    hrt.frame hsv.2 hsame hoff,
-    hcol.frameBlock hx tlt hsame fun a h ↦ h.elim (fun h ↦ .inl (hx.dst_block tlt hmm h))
-      fun h ↦ .inr fun hc ↦ (hx.colOff a hc).1 (hscr a h),
-    StU.frame hx hrt hstu hsame fun a h ↦ ⟨(hoff a h).1, (hoff a h).2.1⟩,
-    hx.segDone_add tlt hmm hstu.1 hseg hpost fun a h hc ↦ (hx.colOff a hc).1 (hscr a h), hdf⟩
-  rcases h with h | h
-  · exact .inr (.inr (.inl ⟨(g 25).toNat, htk.1, htk.2.1, hx.dst_block tlt hmm h⟩))
-  · exact .inr (.inr (.inr (.inr h)))
+  have hdst : ∀ a, LanesDsts x.col x.n (g 25).toNat mm a → x.Mine a := fun a h ↦ hx.dst_mine ⟨htk.1, htk.2.1⟩ hmm h
+  exact ⟨hx.callEff hA hborn hr hsame (K := fun _ ↦ False) ⟨hsv.1, fun p _ ↦ hsv.2 p⟩
+      (fun _ h ↦ h) fun a h ↦ h.imp_left (hdst a),
+    hheld.frame hsv.2,
+    hcol.frameBlock hx htk.2.1 hsame fun a h ↦ h.elim (fun h ↦ .inl (hx.dst_block tlt hmm h))
+      fun h ↦ .inr fun hc ↦ (hx.mineOff hc).1 (hscr a h),
+    StU.frame hheld hstu hsame fun a h ↦ h.elim (fun h ↦ (hx.mineOff (hdst a h)).2) fun h ↦ (hx.stackOff (hscr a h)).1,
+    hx.segDone_add tlt hmm hstu.1 hseg hpost fun a h hc ↦ (hx.colOff a hc).1 (hscr a h), hdf,
+    hsame.mono fun a h ↦ h.elim (fun h ↦ .inl (hx.mineW a (hdst a h))) fun h ↦ .inr (.inl (hscr a h)), hsv.2⟩
 
 end
 

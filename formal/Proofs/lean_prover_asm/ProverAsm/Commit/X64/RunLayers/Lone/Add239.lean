@@ -50,6 +50,7 @@ theorem row_le {j h n : Nat} (hj : j < h) : j * n + n ≤ n * h := by
 
 section
 variable [Host] {k S : Nat} {a : LoneArgs} {m0 : MachineData}
+  {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 omit [Host] in
 /-- `AddG` under ghosts that agree below `70`. -/
@@ -92,9 +93,10 @@ def After239 (k S : Nat) (a : LoneArgs) (m0 : MachineData) (M : Nat) (st : Machi
 
 set_option maxHeartbeats 1000000 in
 /-- **From an add loop's row head.** -/
-theorem c239_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64}
+theorem c239_step (C : LConf tr Rd Wr S a m0)
+    (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (OutB S a m0) (HB a) c239 (P239 S a m0) g st) :
-    Eventually (step1 Host.exe) (After239 k S a m0 (μHead a g)) st := by
+    Eventually tr (After239 k S a m0 (μHead a g)) st := by
   obtain ⟨⟨hb0, hG⟩, hadd, htw, hn, j, hj, hrow, hrows⟩ := hA.p
   have hR := R_of rfl h hA hG
   have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
@@ -105,12 +107,12 @@ theorem c239_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
   have hsame : ∀ {st' : MachineState} {Sy : SState}, Match E Sy st'.data →
       writesWithin Sy [] = true → Rows a m0.dmem st'.data.dmem j 0 := fun hm hw =>
     hrows.frame fun i _ => hm.sameOutside_within hA.wf hw _ not_inLim_nil
-  have hstop : ∀ {i ret : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label},
-      run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
-      l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data →
-      st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
-      Eventually (step1 Host.exe) (After239 k S a m0 (μHead a g)) st' := fun hw hl _ _ hm hpc hrsp =>
-    (stop_fin hp hA hR hm hw hl hpc hrsp).mono fun _ h => .inl h
+  obtain ⟨hbe, hbl, h8l, -⟩ := nums a h
+  have hjn' := mul_val hrow.1 hadd.1
+  have hfit : a.n + j * a.n ≤ a.n * a.half := by
+    rw [Nat.add_comm, ← Nat.succ_mul, Nat.mul_comm]
+    exact Nat.mul_le_mul_left _ hj
+  have hsz : a.n * a.half < 2 ^ 64 := by omega
   have hult : ∀ m < 2 ^ 64, (!CmpOp.apply .ult .W64 (g 31) (BitVec.ofNat 64 m)) = true ↔ m ≤ a.n :=
     fun m hm => by
       rw [ult64, hadd.1, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hnw,
@@ -118,11 +120,11 @@ theorem c239_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
       simp
   have h17 : ∀ {σ : List (Nat × Sym)}, (∀ q ∈ σ, 70 ≤ q.1) → ∀ i < 70, gOf σ E i = g i :=
     fun hσ i hi => gOf_below hi hσ
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w239
+  refine At2.walkR C.lift hp hA (in13 C h hS hR (by decide)) (cuts := cuts) (jt := jumpTable code) w239
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP335 (by simp [stopEntries]) hm hpc (by decide),
-    fun st' ⟨hm, _, hpc⟩ => hstop wP335 (by simp [stopEntries]) hm hpc (by decide),
-    fun st' ⟨hm, _, hpc⟩ => hstop wP340 (by simp [stopEntries]) hm hpc (by decide),
+  refine ⟨fun _ ⟨_, hc, _⟩ => (dead_addC hadd.1 hjn' (by omega) hc.1).elim,
+    fun _ ⟨_, hc, _⟩ => (dead_ugt (add_val hadd.1 hjn') hadd.2.2.2.2.2.2.1 hsz hfit hc.1).elim,
+    fun _ ⟨_, hc, _⟩ => (dead_ugt (add_val hadd.1 hjn') hadd.2.2.2.2.2.1 hsz hfit hc.1).elim,
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- sixteen lanes at a time
     have h16 : 16 ≤ a.n := (hult 16 (by decide)).mp hc.1

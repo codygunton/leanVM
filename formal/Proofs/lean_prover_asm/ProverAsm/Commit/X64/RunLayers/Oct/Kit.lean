@@ -62,7 +62,7 @@ instance : Slots 1384 slots := ⟨by decide⟩
 instance [Kraken.Labels] : Layout OctPre ".LCPI635_0" OctArgs.env OctArgs.self OctArgs.blk
     OctArgs.N OctArgs.be OctArgs.b OctArgs.cells OctArgs.cellRegions offs where
   parts h := by
-    obtain ⟨h1, -, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, -, -, -, -, -, -, -, -, h21, h22, -⟩ := h
+    obtain ⟨h1, -, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, -, -, -, -, -, -, -, -, -, h21, h22, -⟩ := h
     exact ⟨h1, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h21, h22⟩
   env_mem a := by simp [OctArgs.cellRegions]
   tab_al := by decide
@@ -84,6 +84,27 @@ theorem R14_cases [Kraken.Labels] {a : OctArgs} {m0 : MachineData} {r : Nat} {x 
     (h : (R14 a m0)[r]? = some x) :
     x ∈ offs a ∨ x = (rspOf m0 - BitVec.ofNat 64 48, 56) ∨ x = (fBase 1384 m0, 1384) :=
   R14_ok.cases h
+
+/-- The regions `R10`: the first of `R14`'s. -/
+theorem R10_ok [Kraken.Labels] {a : OctArgs} {m0 : MachineData} : RegOk 1384 m0 (offs a) (R10 a m0) :=
+  fun r x hr => R14_ok r x (by
+    unfold R14
+    rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp hr).1]
+    exact hr)
+
+/-! ## The closure's bytes -/
+
+/-- The bytes that the closure uses, for a step relation `tr`. -/
+abbrev OConf [Host] (tr : MachineState → (MachineState → Prop) → Prop) (Rd Wr : BitVec 64 → Prop) (S : Nat)
+    (a : OctArgs) (m0 : MachineData) : Prop :=
+  Conf tr Rd Wr S m0 a.blk (8 * a.be) (offs a) (SrcB a.src a.start (8 * a.be))
+
+/-- The regions `R14` are bytes of the closure. -/
+theorem in14 [Host] {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop} {S : Nat}
+    {a : OctArgs} {m0 : MachineData} (C : OConf tr Rd Wr S a m0) (h : OctPre S a m0) (hS : 1600 ≤ S) {A : Cut2}
+    {g : Nat → BitVec 64} (hR : A.regions g = R14 a m0) (hro : ∀ r < 14, r ≠ 0 → r ≠ 4 → r ∈ A.ro) :
+    A.toCut.In Rd Wr g :=
+  in_reg C h hS R14_ok hR (nr := 14) rfl hro
 
 end
 

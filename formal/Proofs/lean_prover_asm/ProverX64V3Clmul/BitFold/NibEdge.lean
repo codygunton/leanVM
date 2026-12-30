@@ -23,14 +23,9 @@ theorem nib_labels : nib.labels = gotLs := rfl
 /-- Two live blocks of the function are apart. -/
 theorem apart_NT [Kraken.Labels] {c : Call} {σ' : RtState} {d : MachineData} {N T : BitVec 64}
     {n t : Nat} (hrt : RtNow c σ' [(N, n), (T, t)] d) : Apart N n T t := by
-  have h := hrt.at'.2.1.2.1
-  unfold LiveDisjoint at h
-  rw [hrt.live] at h
-  have := List.rel_of_pairwise_cons (List.Pairwise.sublist (List.sublist_append_left _ _) h)
-    (List.mem_singleton_self (T, t))
-  exact this
+  exact List.rel_of_pairwise_cons hrt.apart (List.mem_singleton_self (T, t))
 
-variable [Host] {k : Nat} {c : Call}
+variable [Host] {k : Nat} {c : Call} {B : BitVec 64 → Prop}
 
 /-- **The facts of a pass of the nibble loop** at entry `e` (ghost 28). -/
 structure NibAt (c : Call) (g : Nat → BitVec 64) (st : MachineState) : Prop where
@@ -51,7 +46,7 @@ structure NibAt (c : Call) (g : Nat → BitVec 64) (st : MachineState) : Prop wh
   hTnw : (g 21).toNat + tabsLen c ≤ 2 ^ 64
 
 theorem nib_at (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) (Hn c) nib (Pn c) g st) : NibAt (k := k) c g st := by
+    (hA : At2 k c.m0 frameSize (Out c) (Hn c) nib (Pn B c) g st (rtRel c.σ.own)) : NibAt (k := k) c g st := by
   have hP := hA.p
   obtain ⟨h17, h5, h18, h19, h20⟩ := base_ghosts (more := [(24, 192), (29, 64)]) rfl nib_labels hA
   have hel : (g 28).toNat < 24 * c.nc := by have := hP.jlt; omega
@@ -79,7 +74,7 @@ theorem nib_at (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
 /-- **After a pass's leaf** whose writes are in the frame, the result and the entry's place: the
 runtime, the tables, the nibble entries up to `e`. -/
 theorem nib_leaf (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) (Hn c) nib (Pn c) g st) {S : SState} {d : MachineData}
+    (hA : At2 k c.m0 frameSize (Out c) (Hn c) nib (Pn B c) g st (rtRel c.σ.own)) {S : SState} {d : MachineData}
     (hm : Match (nib.envAt k g st.data) S d) (hnibs : nibsOk S = true) {lim : List (Nat × Nat × Nat)}
     (hlim : lim ⊆ limR) (hW : writesWithin S lim = true) :
     (∃ σ', RtNow c σ' [(g 26, nibsLen c), (g 21, tabsLen c)] d) ∧ TabsAt c (g 21) c.nc d.dmem ∧
@@ -103,7 +98,7 @@ theorem nib_leaf (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
       exact ⟨by decide, .inr ⟨by decide, by rw [hN.h5]; exact he.out_clean⟩⟩
     · rw [hN.h6] at hb; cases hb; exact ⟨by decide, .inl rfl⟩
   have hsafe : ∀ q ∈ lim, ∀ b n, (nib.envAt k g st.data).regions[q.1]? = some (b, n) →
-      q.2.2 ≤ n ∧ ∀ i < n, Safe σ' (b + BitVec.ofNat 64 i) := fun q hq b n hb => by
+      q.2.2 ≤ n ∧ ∀ i < n, Safe c σ' (b + BitVec.ofNat 64 i) := fun q hq b n hb => by
     have hq' := hlim hq
     simp only [limR, List.mem_cons, List.not_mem_nil, or_false] at hq'
     rcases hq' with rfl | rfl | rfl
@@ -114,7 +109,7 @@ theorem nib_leaf (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
     · rw [hN.h6] at hb; cases hb
       refine ⟨by decide, fun i hi => ?_⟩
       rw [addr_add]
-      exact safe_live hrt.at' (b := (g 26, nibsLen c)) (by rw [hrt.live]; simp)
+      exact safe_live hrt (b := (g 26, nibsLen c)) (by simp)
         (by show 64 * (g 28).toNat + i < nibsLen c; have := hN.e_lt; omega)
   refine ⟨⟨σ', RtNow.leaf hA hrt hm hW hsafe⟩, hP.tabs.keep (le_refl _) fun i hi =>
     hm.sameOutside_within hA.wf hW _ fun ⟨q, hq, b, sz, hb, h1, h2⟩ => ?_, ?_⟩
@@ -145,7 +140,7 @@ theorem inLim_cons {env : Env} {q : Nat × Nat × Nat} {l : List (Nat × Nat × 
 
 /-- **A leaf back at `nib`**: the next entry `e + 1`, its ghosts given. -/
 theorem nib_next (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) (Hn c) nib (Pn c) g st) {S : SState}
+    (hA : At2 k c.m0 frameSize (Out c) (Hn c) nib (Pn B c) g st (rtRel c.σ.own)) {S : SState}
     (hm : Match (nib.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + nib.i))
     {σ : List (Nat × Sym)} {p : Nat} (hp5 : 5 ≤ p)
     (hok : edgeOkF 18 σ nib nib p S [(0, 0, 6560), (6, 0, 64)] = true)
@@ -159,13 +154,13 @@ theorem nib_next (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
     (g24 : gOf σ (nib.envAt k g st.data) 24 = c.w + BitVec.ofNat 64 (192 * (((g 28).toNat + 1) / 24)))
     (g32 : gOf σ (nib.envAt k g st.data) 32 =
       c.w + BitVec.ofNat 64 (192 * (((g 28).toNat + 1) / 24 + 1))) :
-    At2 k c.m0 frameSize (Out c) (Hn c) nib (Pn c) (gOf σ (nib.envAt k g st.data)) st' ∧
+    At2 k c.m0 frameSize (Out c) (Hn c) nib (Pn B c) (gOf σ (nib.envAt k g st.data)) st' (rtRel c.σ.own) ∧
       μ c 7 (gOf σ (nib.envAt k g st.data)) st'.data < μ c 7 g st.data := by
   have hP := hA.p
   have hN := nib_at (k := k) he hA
   obtain ⟨⟨σ', hrt⟩, htabs, hnibs'⟩ := nib_leaf he hA hm hnibs (by simp [limR]) hW
   have e2 : nibsLen c = 1536 * c.nc := by simp only [nibsLen, entryBytes]; omega
-  have hk : Kept c.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk : KeptOff c.σ.own c.m0.dmem st'.data.dmem := (hA.kept.trans (hm.kept_ro hA.wf)).off
   have hjj : ((g 28).toNat + 1) / 24 < c.nc := by omega
   have hb0 : (nib.envAt k (gOf σ (nib.envAt k g st.data)) st'.data).regions[0]? = some (c.base, 6568) := by
     show (nib.regions _)[0]? = _
@@ -173,7 +168,7 @@ theorem nib_next (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
     rfl
   have h28 : (gOf σ (nib.envAt k g st.data)) 28 = BitVec.ofNat 64 ((g 28).toNat + 1) := by
     apply BitVec.eq_of_toNat_eq; rw [g28, BitVec.toNat_ofNat]; omega
-  refine ⟨At2.nextF (B := nib) (P' := Pn c) (H' := Hn c) hA hm hpc (k0 := 18) (σ := σ) (p := p)
+  refine ⟨At2.nextF (B := nib) (P' := Pn B c) (H' := Hn c) hA hm hpc (k0 := 18) (σ := σ) (p := p)
     (lim := [(0, 0, 6560), (6, 0, 64)]) hok ?_ (fun q hq => ?_) (fun q hq => ?_) (fun a h => ?_) ?_, ?_⟩
   · exact nib_fresh he (jj := ((g 28).toNat + 1) / 24) (e := (g 28).toNat + 1) hjj he1 hP.rows
       (by rw [hg 17 (by decide), hN.h17]) (by rw [hg 5 (by decide), hN.h5])
@@ -232,7 +227,7 @@ theorem nib_next (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
       by rw [hg 21 (by decide)]; exact htabs, by rw [g28]; exact hjj, by rw [g30, g28],
       by rw [g24, g28], by rw [g32, g28], by rw [hg 34 (by decide)]; exact hP.g34,
       by rw [hg 35 (by decide)]; exact hP.g35, by rw [g29, g28, hg 26 (by decide)],
-      by rw [hg 26 (by decide), g28]; exact hnibs'⟩
+      by rw [hg 26 (by decide), g28]; exact hnibs', by rw [hg 26 (by decide)]; exact hP.inN⟩
   · show 24 * ((gOf σ (nib.envAt k g st.data)) 22).toNat - ((gOf σ (nib.envAt k g st.data)) 28).toNat < 24 * (g 22).toNat - (g 28).toNat
     rw [hg 22 (by decide), g28, hP.g22, BitVec.toNat_ofNat]
     have := hP.rows.nc_lt

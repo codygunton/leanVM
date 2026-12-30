@@ -5,7 +5,7 @@ public import ProverAsm.Runtime.MerkleInst.Segments
 /-!
 # A block's steps, cut at the sink call's atomic accesses
 
-The model side of the sink call's segments (`SinkCodeSteps.segs`, `Sink.ClosureSegs`): a claim's steps are its
+The model side of the sink call's segments (`SinkCodeSteps.segs`): a claim's steps are its
 blocks', each `131` steps of the block's task (`mStepsL_blocks`), and a block's `131` steps are cut where the
 machine's call makes an atomic access (`blockSegs`, `blockSegs_flatten`):
 
@@ -55,13 +55,6 @@ theorem mStepsL_blocks {D L : Type} (cstep : Claim → Nat → D × L → D × L
     Ctx.mStepsL cstep first c =
       (List.range' c.start (c.stop - c.start)).flatMap fun i ↦ List.replicate 131 (cstep c (first + i)) := by
   simp only [Ctx.mStepsL, claimLabels, claimTasks, List.map_flatMap, List.map_replicate]
-
-/-- **A one-block claim's steps are its block's `131`** (`Sink.ClosureMatchesSteps`' claim). -/
-theorem mStepsL_blockClaim {D L : Type} (cstep : Claim → Nat → D × L → D × L) (β : Nat) :
-    Ctx.mStepsL cstep 0 (blockClaim β) = List.replicate 131 (cstep (blockClaim β) β) := by
-  rw [mStepsL_blocks]
-  simp [blockClaim]
-
 
 /-! ## The Merkle sink's cut, for `SinkCodeSteps` -/
 

@@ -2,7 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.RunLayers.Lone.Inv
 public import ProverAsm.Commit.X64.RunLayers.Lone.Twiddle
-public import ProverAsm.Commit.X64.RunLayers.Lone.Stop
+public import ProverAsm.Commit.X64.RunLayers.Dead
 public import ProverAsm.Commit.X64.RunLayers.Memcpy
 
 /-!
@@ -38,9 +38,9 @@ abbrev OutB (S : Nat) (a : LoneArgs) (m0 : MachineData) : BitVec 64 → Prop :=
 /-- The heap from `c22` on: the block. -/
 abbrev HB (a : LoneArgs) : (Nat → BitVec 64) → BitVec 64 → Prop := HBlk a.blk (8 * a.be)
 
-/-- The closure's ends: the return with `LonePost`, or a stop entry. -/
+/-- The closure's end: the return with `LonePost`. -/
 def Fin [Host] (S : Nat) (a : LoneArgs) (m0 : MachineData) (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ LonePost S a m0 st.data) ∨ AtStop st
+  st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ LonePost S a m0 st.data
 
 /-! ## The measure
 
@@ -119,6 +119,7 @@ theorem Rows.of_empty {a : LoneArgs} {d0 d : DataMem} {j c : Nat} (h : a.half = 
 
 section
 variable [Host] {k S : Nat} {a : LoneArgs} {m0 : MachineData}
+  {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 /-- **No byte of `R13`'s regions is outer memory** from `c22` on. -/
 theorem R13_outB (h : LonePre S a m0) (hS : 400 ≤ S) {r : Nat} {b : BitVec 64} {n : Nat}
@@ -305,32 +306,7 @@ theorem ret_fin {Out' : BitVec 64 → Prop}
     simp only [exitOk, Bool.and_eq_true] at hok
     exact hok.2
   have hb' := base_step hb rfl rfl hA.wf hm hw hl
-  exact .inl ⟨h1, h2, Rows.post hrows, hb'.2, h3, hb'.1⟩
-
-/-- **A leaf at a panic block** of a cut whose region `4` is the frame, RSP 8 into it. -/
-theorem stop_fin4 (hp : Placed code k) {Out' : BitVec 64 → Prop}
-    {H' : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
-    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 48 Out' H' A P g st) (h4 : (A.regions g)[4]? = some (fBase 296 m0, 296))
-    {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) {i ret : Nat}
-    {cs : List (SBool × Bool)} {S' : SState} {l : Label}
-    (hw : run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩])
-    (hl : l ∈ stopEntries) (hpc : st'.pc = Host.addrOf (k + i))
-    (hrsp : Sy.reg .rsp = some (.ptr 4 8)) : Eventually (step1 Host.exe) (Fin S a m0) st' :=
-  (At2.stop hA hm hp hw hl hpc hrsp (b := fBase 296 m0) (n := 296) h4 (by decide)
-    (by decide)).mono fun _ h => .inr h
-
-/-- **A leaf at a panic block** of a cut with `R13`'s regions, RSP 8 into the frame. -/
-theorem stop_fin (hp : Placed code k) {Out' : BitVec 64 → Prop}
-    {H' : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
-    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 48 Out' H' A P g st) (hR : A.regions g = R13 a m0) {Sy : SState}
-    (hm : Match (A.envAt k g st.data) Sy st'.data) {i ret : Nat} {cs : List (SBool × Bool)}
-    {S' : SState} {l : Label}
-    (hw : run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩])
-    (hl : l ∈ stopEntries) (hpc : st'.pc = Host.addrOf (k + i))
-    (hrsp : Sy.reg .rsp = some (.ptr 4 8)) : Eventually (step1 Host.exe) (Fin S a m0) st' :=
-  stop_fin4 hp hA (by rw [hR]; rfl) hm hw hl hpc hrsp
+  exact ⟨h1, h2, Rows.post hrows, hb'.2, h3, hb'.1⟩
 
 end
 

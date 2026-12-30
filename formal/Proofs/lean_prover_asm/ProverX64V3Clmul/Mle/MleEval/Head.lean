@@ -3,7 +3,8 @@ module
 import ProverAsm.Heavy
 public import ProverX64V3Clmul.Mle.MleEval.Exec
 public import ProverX64V3Clmul.Mle.FillDbl.LevelStep
-public import ProverX64V3Clmul.Mle.EqTabSer.Proof
+public import ProverX64V3Clmul.Mle.EqTabSer.Facts
+public import ProverX64V3Clmul.Mle.AllocWalk
 public import ProverX64V3Clmul.Calib.Run
 public import ProverAsm.Contract.Commit.MleEvalPar
 
@@ -100,18 +101,30 @@ theorem stop_of_walk (hp : Placed code k) {i j : Nat} {l : Label} {S' : SState}
 theorem stop_at_frame (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 160) {i j : Nat}
     {l : Label} {S' : SState} (hw : run code (jumpTable code) [] i stopS = some [⟨[], S', .call l j⟩])
     (hl : l ∈ stopEntries) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
-    (hrsp : reg st.data .rsp = fb m0 + 8#64) (hk : Kept m0.dmem st.data.dmem) {R : MachineState → Prop}
+    (hrsp : reg st.data .rsp = fb m0 + 8#64) (hk : Mapped st.data.dmem (fb m0) 168) {R : MachineState → Prop}
     (hR : ∀ st, AtStop st → R st) : Eventually (step1 Host.exe) R st := by
   have hfnw := ProverX64V3Clmul.Calib.frame_noWrap hst
   refine stop_of_walk hp hw hl hpc ?_ ?_ hR <;> rw [hrsp, BitVec.add_sub_cancel]
-  · exact Mapped.of_kept (fun t ht ↦ hst.2.2 t (by omega)) hk
+  · exact fun t ht ↦ hk t (by omega)
+  · exact ProverX64V3Clmul.Mle.FillDbl.noWrap_mono hfnw (by omega)
+
+/-- **A failed allocation from a state of the frame**: RSP `fb + 8`, the walk from `i` a call of `handle_error`. -/
+theorem alloc_stop_at (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 160) {i j : Nat}
+    {l : Label} {S' : SState} (hw : run code (jumpTable code) [] i stopS = some [⟨[], S', .call l j⟩])
+    (hl : l = rawVecHandleErrorLabel) {st : MachineState} (hdi : S'.reg .rdi = some (.lit 8))
+    (hpc : st.pc = Host.addrOf (k + i))
+    (hrsp : reg st.data .rsp = fb m0 + 8#64) (hk : Mapped st.data.dmem (fb m0) 168) {R : MachineState → Prop}
+    (hR : ∀ st, AllocStop st → R st) : Eventually (step1 Host.exe) R st := by
+  have hfnw := ProverX64V3Clmul.Calib.frame_noWrap hst
+  refine alloc_of_walk hp hw hl 8 (.inl hdi) (by decide) hpc ?_ ?_ hR <;> rw [hrsp, BitVec.add_sub_cancel]
+  · exact fun t ht ↦ hk t (by omega)
   · exact ProverX64V3Clmul.Mle.FillDbl.noWrap_mono hfnw (by omega)
 
 /-- **`mle_eval`'s entry**: a stop, or past the checks at `L43` (`|point| = 0`), `L33`
 (`|point| ∈ {1, 2}`) or `L11` (`|point| ≥ 3`). -/
 theorem head (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 160)
     (hal : (rspOf m0).toNat % 16 = 8) (h63 : (reg m0 .r8).toNat ≤ 63) {R : MachineState → Prop}
-    (hR : ∀ st, AtStop st → R st)
+    (hR : ∀ st, AtStop st → ((reg m0 .rdx).toNat = 2 ^ (reg m0 .r8).toNat → False) → R st)
     (cA : ∀ st, AtHead k m0 56 st → (reg m0 .r8).toNat = 0 → Eventually (step1 Host.exe) R st)
     (cB : ∀ st, AtHead k m0 165 st → 1 ≤ (reg m0 .r8).toNat → (reg m0 .r8).toNat ≤ 2 →
       Eventually (step1 Host.exe) R st)
@@ -184,9 +197,11 @@ theorem head (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 160)
   refine walk_then hp wEntry hwf (by simp [AllOf, Stop.RetOk, env]) rfl hm0
     ⟨fun st h ↦ ?_, fun st h ↦ ?_, fun st h ↦ ?_, fun st h ↦ ?_, fun st h ↦ ?_, trivial⟩
   · -- `|table| ≠ 2^|point|`: the assert's panic.
-    obtain ⟨hm, -, hpc⟩ := h
+    obtain ⟨hm, hc, hpc⟩ := h
+    simp only [CondsOk, AllOf, and_true] at hc
     exact stop_at_frame hp hst wP287 (by simp [stopEntries]) hpc ((hm.regs _ _ hsp0).trans rfl)
-      (hm.kept_ro hwf) hR
+      (fun i hi ↦ hm.kept_ro hwf _ (hst.2.2 i (by omega)))
+      fun st h ↦ hR st h fun hl ↦ absurd ((hc0 _ hc).mpr hl) (by decide)
   · -- `|point| ≥ 3`.
     obtain ⟨hm, hc, hpc⟩ := h
     simp only [CondsOk, AllOf, and_true] at hc

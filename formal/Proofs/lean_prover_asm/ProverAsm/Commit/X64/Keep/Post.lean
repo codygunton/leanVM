@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Commit.X64.Keep.End
 public import ProverAsm.Commit.X64.Keep.Root
 public import ProverAsm.Contract.Commit.Equiv
 
@@ -10,7 +11,8 @@ From the root's load the code copies the results to the commitment's and `Prover
 (`wY`, `wY2`): the root's 32 bytes to `2688`, the codeword's tag, plan and buffer (or `n_lanes`) to `2720`, the
 table's 48 bytes from `1712` to `2792`, the tree's 40 bytes from `240` to `2840` and `row_words` to `2880`.
 
-`post_leaf` proves `CommitPost` there, the codeword's clauses given. The cut's facts carry across the walk
+`post_leaf` proves `CommitEnd` there (`CommitPost`, and that the result's blocks are no worker's scratch line and
+pairwise apart), the codeword's clauses given. The cut's facts carry across the walk
 (`px_walk`); the copied words are the fields (`usize_sym`, `byte_copy`); the root is the tree's last node
 (`cutNodes_eq_append_root`), the tree the committed word's (`cutTreeModelAt_cutTreeAt`); the blocks the fragment
 handed out are fresh (`fresh_of_freshK`). `cY_step` gives the codeword's first two cases from the rows in the
@@ -235,7 +237,7 @@ theorem root_post (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
     (Nat → BitVec 64 × Nat) → MachineData → Prop} {A : Cut2} (hArs : A.rs = rsL ++ [(59, 32)])
     {g : Nat → BitVec 64} {st s : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) A
-      (fun g d => PX rt S σ0 T pool wp cell sc m0 msg X g d ∧ RootG g) g st)
+      (fun g d => PX rt S σ0 T pool wp cell sc m0 msg X g d ∧ RootG g) g st (relK σ0 T sc m0))
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy s.data)
     (W : ∀ {o : Nat} {x : Sym}, (o, x) ∈ outW → ∀ t < 8, findWrite 0 (o + t) Sy.mem = some (x, t)) :
     DigestsAt s.data.dmem (frameAt m0 2688) [treeRoot (codeLogOf m0)
@@ -243,7 +245,7 @@ theorem root_post (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
   have hrs : A.rs[0]? = some (17, 2888 + 8) := by rw [hArs]; rfl
   have h0 := Fragment.region0 hA hrs st.data
   have fa : ∀ o, Fragment.fragBase m0 + BitVec.ofNat 64 (o + 8) = frameAt m0 o := fun o => fragBase_frame m0 rfl
-  obtain ⟨-, -, -, -, -, -, -, σ, lines, -, -, -, -, ⟨t0, hct0, hN0, hc0, hn0, h580, n0, hle0, hfd0⟩, -⟩ := hA.p.1
+  obtain ⟨-, -, -, -, -, -, -, σ, lines, -, -, -, -, ⟨t0, hct0, hN0, hc0, hn0, h580, n0, hle0, hfd0, -⟩, -⟩ := hA.p.1
   have hcN : t0.cut ≤ codeLogOf m0 := by rw [hc0]; unfold cutOf; split <;> omega
   show DigestsAt s.data.dmem (frameAt m0 2688) [treeRoot (codeLogOf m0)
     (committedWord (proveCommitLoc.logN m0) (proveCommitLoc.rate m0) msg)]
@@ -284,22 +286,24 @@ theorem root_post (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
   exact hsrc
 
 /-- **The stop**, from the root's load `A` (`cY`, `cY2`) by a walk that copies the results (`wY`, `wY2`): the facts
-at the cut and the copies give `CommitPost`, the codeword's clauses `hcw` given from its words `ws`. -/
+at the cut and the copies give `CommitEnd`, the codeword's clauses `hcw` given from its words `ws`: its block, if it
+keeps one, is the window's buffer, and the tree's nodes do not start in it. -/
 theorem post_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     {X : Bool → Nat → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop} (hX : XKeep σ0 m0 X) {A : Cut2}
     (hArs : A.rs = rsL ++ [(59, 32)]) (hdirty : A.dirty = dirtyF)
     (hw128 : (⟨0, 128, 8, .var 25⟩ : Write) ∈ A.words) (hw168 : (⟨0, 168, 8, .var 23⟩ : Write) ∈ A.words)
     {g : Nat → BitVec 64} {st s : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) A
-      (fun g d => PX rt S σ0 T pool wp cell sc m0 msg X g d ∧ RootG g) g st)
+      (fun g d => PX rt S σ0 T pool wp cell sc m0 msg X g d ∧ RootG g) g st (relK σ0 T sc m0))
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy s.data) (rsp : Sy.reg .rsp = some (.ptr 0 8))
     (rbp : Sy.reg .rbp = some (.var 28)) (r13 : Sy.reg .r13 = some (.var 22))
     (r14 : Sy.reg .r14 = some (.var 24)) {ws : List (Nat × Sym)} (hws : WordsIs Sy (outW ++ ws) = true)
     (hun : Untouched Sy [128, 168] = true) (hwr : writesWithin Sy limY = true)
     (hcw : ∀ deferred deep maxG σ lines, PlanG m0 (g 38).toNat g deferred deep maxG →
       DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 s.data → X deferred deep σ lines s.data →
-      CodewordPost S σ0 σ m0 msg s.data) :
-    CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data := by
+      CodewordPost S σ0 σ m0 msg s.data ∧ ∀ b ∈ codewordBlock s.data.dmem (frameAt m0 2720),
+        FreshK σ0 σ m0 b s.data ∧ OffLines T lines b ∧ b = (g 42, 8 * winWords m0 (g 38).toNat) ∧ TreeOff g [b]) :
+    CommitEnd rt S σ0 T pool wp cell sc msg m0 s.data := by
   have hrs : A.rs[0]? = some (17, 2888 + 8) := by rw [hArs]; rfl
   have h0 := Fragment.region0 hA hrs st.data
   have hF := h.2.2.1
@@ -331,18 +335,85 @@ theorem post_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
       exact U hw hd (ProverAsm.Bus.X64.Coarsen.load_usize h0 hst) hst.1
   have hG := hA.p.1.1
   have hpx := px_walk h hS hX hA hrs hA.p.1 hm hwr (by decide) (by decide) (by decide)
-  obtain ⟨-, -, -, deferred, deep, maxG, hpl, σ, lines, ev, tb, hrt, ⟨hN, hft⟩,
-    ⟨t, hct, htN, htc, htn, h58, hex⟩, hx⟩ := hpx
-  obtain ⟨n, hle, hfd⟩ := hex
+  obtain ⟨-, -, -, deferred, deep, maxG, hpl, σ, lines, ev, tb, hrt, ⟨⟨hN, hcev, hctb⟩, hft⟩,
+    ⟨t, hct, htN, htc, htn, h58, hex⟩, hto, hho, hx⟩ := hpx
+  obtain ⟨n, hle, hfd, hoff, cap, hncap, hcnp⟩ := hex
   have hlen : nLanesOf m0 = msg.length / 2 ^ (proveCommitLoc.logN m0 - 6) := by
     unfold nLanesOf; rw [h.2.2.2.2.2.2.2.2.2.2.2.1]
   have hρ1 := (plan_vals h).2.2.1
   have hN1 : 1 ≤ codeLogOf m0 := by unfold codeLogOf; omega
   have hcN : ∀ {t : CutTree}, t.cut = cutOf (codeLogOf m0) → t.cut ≤ codeLogOf m0 := fun hc => by
     rw [hc]; unfold cutOf; split <;> omega
-  obtain ⟨hcw1, hcw2⟩ := hcw deferred deep maxG σ lines hpl hrt hx
-  refine ⟨σ, ev, tb, g 57, ?rsp, ?regs, ?slots, ⟨lines, hrt⟩, fun p hp => hk p (hA.kept p hp), ?same, ?root, ?ntt,
-    ?fev, ?ftb, by rw [← hlen]; exact hcw1, hcw2, ?rw, ?tree, ?nodes⟩
+  obtain ⟨⟨hcw1, hcw2⟩, hcw3⟩ := hcw deferred deep maxG σ lines hpl hrt hx
+  have hle' : 32 * (cutNodes (codeLogOf m0) (cutOf (codeLogOf m0))
+      (committedWord (proveCommitLoc.logN m0) (proveCommitLoc.rate m0) msg)).length ≤ n := by
+    rw [← htc, ← ProverAsm.Contract.Commit.Equiv.cutTreeNodes_eq t _ _ htN (hcN htc) htn]
+    exact hle
+  -- the capacities, copied with the `Vec`s
+  have c72 : wordOf s.data.dmem (off (frameAt m0 2720) 72) 8 = (nttEvals (codeLogOf m0)).length := by
+    rw [show off (frameAt m0 2720) 72 = off (frameAt m0 2792) 0 by rw [off_frame, off_frame]]
+    exact (ProverAsm.Bus.X64.wordAt_of_usizeAt (C (src := 1712) (n := 48) (dst := 2792) (j := 0) (by decide) (by decide)
+      (by decide) (by decide) (by decide) (by rw [off_zero]; exact hcev))).2
+  have c96 : wordOf s.data.dmem (off (frameAt m0 2720) 96) 8 = codeLogOf m0 := by
+    rw [show off (frameAt m0 2720) 96 = off (frameAt m0 2792) 24 by rw [off_frame, off_frame]]
+    exact (ProverAsm.Bus.X64.wordAt_of_usizeAt (C (src := 1712) (n := 48) (dst := 2792) (j := 24) (by decide)
+      (by decide) (by decide) (by decide) (by decide) hctb)).2
+  have c120 : wordOf s.data.dmem (off (frameAt m0 2720) 120) 8 = cap := by
+    rw [show off (frameAt m0 2720) 120 = off (frameAt m0 2840) 0 by rw [off_frame, off_frame]]
+    exact (ProverAsm.Bus.X64.wordAt_of_usizeAt (C (src := 240) (n := 40) (dst := 2840) (j := 0) (by decide) (by decide)
+      (by decide) (by decide) (by decide) (by rw [off_zero]; exact hcnp))).2
+  refine ⟨σ, lines, ev, tb, g 57, ⟨?rsp, ?regs, ?slots, ⟨lines, hrt⟩, hA.kept.off.trans_kept hk, ?same, ?root, ?ntt,
+    ?fev, ?ftb, by rw [← hlen]; exact hcw1, hcw2, ?rw, ?tree, ⟨n, hle', hfd⟩⟩, hrt, ?made, ?apart, hho⟩
+  case made =>
+    intro b hb hb0
+    unfold dataBlocks at hb
+    rw [c72, c96, c120] at hb
+    rcases List.mem_cons.mp hb with rfl | hb
+    · obtain ⟨h1, h2, -⟩ := hft _ List.mem_cons_self hb0
+      exact made_of_freshK h1 h2
+    rcases List.mem_cons.mp hb with rfl | hb
+    · obtain ⟨h1, h2, -⟩ := hft _ (List.mem_cons_of_mem _ List.mem_cons_self) hb0
+      exact made_of_freshK h1 h2
+    rcases List.mem_cons.mp hb with rfl | hb
+    · show Made σ0 σ T sc lines m0 (g 57, 32 * cap)
+      rw [← hncap]
+      refine ⟨hfd.2.1, hoff, fun p hp => ?_⟩
+      obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hfd.1.2.1 hp
+      rcases (hfd.1.2.2 i hi).1 with h1 | h1 | h1
+      · exact .inl h1
+      · exact .inr (.inl h1)
+      · exact h1
+    · exact made_of_freshK (hcw3 b hb).1 (hcw3 b hb).2.1
+  case apart =>
+    have hla := hrt.1.2.1
+    have hnode : (g 57, 32 * cap) ∈ σ.live := hncap ▸ hfd.2.1
+    -- a live block that the nodes do not start in is apart from theirs
+    have hnp : ∀ r : BitVec 64 × Nat, r ∈ σ.live → 0 < r.2 → ¬ InRange r.1 r.2 (g 57) →
+        Apart r.1 r.2 (g 57) (32 * cap) := fun r hr h0 hn =>
+      ProverAsm.Runtime.pairwise_of_mem (fun _ _ h => apart_symm h) hla.2.1 hr hnode fun e => hn (by
+        rw [e]
+        exact ProverAsm.Runtime.inRange_self (by rw [e] at h0; exact h0))
+    unfold dataBlocks BlocksApart
+    rw [c72, c96, c120, List.pairwise_cons, List.pairwise_cons, List.pairwise_cons]
+    refine ⟨fun r hr h1 h2 => ?_, fun r hr h1 h2 => ?_, fun r hr h1 h2 => ?_, ?_⟩
+    · obtain ⟨hf, -, hab⟩ := hft _ List.mem_cons_self h1
+      rcases List.mem_cons.mp hr with rfl | hr
+      · exact apart_ev_tb hla hf.1 (hft _ (List.mem_cons_of_mem _ List.mem_cons_self) h2).1.1 hN1
+          (Nat.le_trans (plan_vals h).2.1 (by decide))
+      rcases List.mem_cons.mp hr with rfl | hr
+      · exact hnp _ hf.1 h1 (hto hA.p.2.1 _ List.mem_cons_self)
+      · rw [(hcw3 r hr).2.2.1]
+        exact apart_symm hab
+    · obtain ⟨hf, -, hab⟩ := hft _ (List.mem_cons_of_mem _ List.mem_cons_self) h1
+      rcases List.mem_cons.mp hr with rfl | hr
+      · exact hnp _ hf.1 h1 (hto hA.p.2.1 _ (List.mem_cons_of_mem _ List.mem_cons_self))
+      · rw [(hcw3 r hr).2.2.1]
+        exact apart_symm hab
+    · exact apart_symm (hnp r (hcw3 r hr).1.1 h2 ((hcw3 r hr).2.2.2 hA.p.2.1 r (List.mem_singleton_self _)))
+    · unfold codewordBlock
+      split
+      · exact .nil
+      · exact List.pairwise_singleton _ _
   case rsp =>
     show reg s.data .rsp = reg m0 .rsp
     rw [reg_frame hA hrs hm rsp (o := 0) rfl]
@@ -407,7 +478,7 @@ theorem post_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
   case rw =>
     show UsizeAt s.data.dmem (frameAt m0 2880) (X64.rowWordsOf (msg.length / 2 ^ (proveCommitLoc.logN m0 - 6)))
     rw [← hlen, ← off_zero (frameAt m0 2880)]
-    exact U (o := 2880) (j := 0) (x := .var 33) (by decide) (by decide) hG.2.2.2
+    exact U (o := 2880) (j := 0) (x := .var 33) (by decide) (by decide) hG.2.2.2.1
       (Nat.lt_of_le_of_lt (Nat.min_le_right _ _) (by decide))
   case tree =>
     have hct' : CutTreeModelAt s.data.dmem (frameAt m0 2840) (g 57) t := by
@@ -425,13 +496,6 @@ theorem post_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
     have := ProverAsm.Contract.Commit.Equiv.cutTreeModelAt_cutTreeAt _ _ _ t (codeLogOf m0)
       (committedWord (proveCommitLoc.logN m0) (proveCommitLoc.rate m0) msg) htN (hcN htc) htn hct'
     rwa [htc] at this
-  case nodes =>
-    refine ⟨n, ?_, hfd⟩
-    show 32 * (cutNodes (codeLogOf m0) (cutOf (codeLogOf m0))
-      (committedWord (proveCommitLoc.logN m0) (proveCommitLoc.rate m0) msg)).length ≤ n
-    rw [← htc, ← ProverAsm.Contract.Commit.Equiv.cutTreeNodes_eq t _ _ htN (hcN htc) htn]
-    exact hle
-
 
 /-- **The plan's words at `2728`**: `log_d`, `num_ntts`, `start`, `deep_start`, `max_g`. -/
 theorem plan_post (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {env : Env} {Sy : SState}
@@ -467,9 +531,10 @@ theorem codeword_kept (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     (h43 : g 43 = BitVec.ofNat 64 (winWords m0 (g 38).toNat)) {σ : RtState} {lines : Nat → BitVec 64 × Nat}
     (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 m) {deferred : Bool} {deep maxG : Nat}
     (hpl : PlanG m0 (g 38).toNat g deferred deep maxG) (hx : XC σ0 T m0 msg g deferred deep σ lines m) :
-    CodewordPost S σ0 σ m0 msg m := by
+    CodewordPost S σ0 σ m0 msg m ∧ ∀ b ∈ codewordBlock m.dmem (frameAt m0 2720),
+      FreshK σ0 σ m0 b m ∧ OffLines T lines b ∧ b = (g 42, 8 * winWords m0 (g 38).toNat) ∧ TreeOff g [b] := by
   obtain ⟨-, h57, -, hrw8, hrw64, -, -⟩ := plan_vals h
-  obtain ⟨h38, h50, hrows, hfb, -, hal, hnz⟩ := hx
+  obtain ⟨h38, h50, hrows, hfb, hlb, hto, hal, hnz⟩ := hx
   obtain ⟨u8, u16, u24, u32, u40⟩ := plan_post h hm h0 hws hg hpl
   obtain ⟨-, -, -, -, -, hsd, hdN, -⟩ := hpl
   have W : ∀ {o : Nat} {x : Sym}, (o, x) ∈ outW ++ keptOutW → ∀ t < 8, findWrite 0 (o + t) Sy.mem = some (x, t) :=
@@ -504,7 +569,22 @@ theorem codeword_kept (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     rw [← off_zero (frameAt m0 2720)]
     exact usize_out hm h0 (x := .var 50) (W (by decide)) (by decide) ((hg 50).trans h50) (by split <;> decide)
   have w0 := (ProverAsm.Bus.X64.wordAt_of_usizeAt htag).2
-  refine ⟨⟨u8, u16, u24, deep, (g 56).toNat, u32, u40, hsd, hdN, ?_⟩, ?_⟩
+  have hbuf : ∀ b ∈ (CodewordBuf m.dmem (frameAt m0 2720)).toList, b = (g 42, 8 * winWords m0 (g 38).toNat) := by
+    intro b hb
+    have hne : (if deferred = true then 1 else 0) ≠ 2 := by split <;> decide
+    unfold CodewordBuf at hb
+    rw [w0, ite_eq_right hne, (ProverAsm.Bus.X64.wordAt_of_usizeAt u56).2, (ProverAsm.Bus.X64.wordAt_of_usizeAt u64).2,
+      BitVec.ofNat_toNat, BitVec.setWidth_eq] at hb
+    simp only [Option.toList_some, List.mem_singleton] at hb
+    rw [hb, hW]
+  have u48 : UsizeAt m.dmem (off (frameAt m0 2720) 48) (2 ^ codeLogOf m0 * rwOf m0) :=
+    usize_out hm h0 (x := .var 43) (W (by decide)) (by decide) e43 hW64
+  have hblk : codewordBlock m.dmem (frameAt m0 2720) = [(g 42, 8 * winWords m0 (g 38).toNat)] := by
+    have hne : (if deferred = true then 1 else 0) ≠ 2 := by split <;> decide
+    unfold codewordBlock
+    rw [w0, ite_eq_right hne, (ProverAsm.Bus.X64.wordAt_of_usizeAt u56).2, (ProverAsm.Bus.X64.wordAt_of_usizeAt u48).2,
+      BitVec.ofNat_toNat, BitVec.setWidth_eq, hW]
+  refine ⟨⟨⟨u8, u16, u24, deep, (g 56).toNat, u32, u40, hsd, hdN, ?_⟩, fun b hb => ?_⟩, fun b hb => ?_⟩
   · cases deferred with
     | false =>
       rw [ite_eq_right (show ¬(false = true) by decide)] at htag
@@ -529,23 +609,19 @@ theorem codeword_kept (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
       rw [List.length_ofFn, Nat.mod_eq_of_lt hrl, getD_ofFn _ hrl]
       dsimp only
       rw [hd, hmd]
-  · intro b hb
-    have hne : (if deferred = true then 1 else 0) ≠ 2 := by split <;> decide
-    unfold CodewordBuf at hb
-    rw [w0, ite_eq_right hne, (ProverAsm.Bus.X64.wordAt_of_usizeAt u56).2, (ProverAsm.Bus.X64.wordAt_of_usizeAt u64).2,
-      BitVec.ofNat_toNat, BitVec.setWidth_eq] at hb
-    simp only [Option.toList_some, List.mem_singleton] at hb
-    subst hb
-    refine ⟨_, le_rfl, ?_⟩
-    have := fresh_of_freshK (S := S) h hrt hfb
-    rwa [hW] at this
+  · rw [hbuf b hb]
+    exact ⟨_, le_rfl, fresh_of_freshK (S := S) h hrt hfb⟩
+  · rw [hblk] at hb
+    rw [List.mem_singleton.mp hb]
+    exact ⟨hfb, hlb, rfl, hto⟩
 
 /-- **The codeword keeping nothing** at `2720`: the tag `2`, the plan, and `n_lanes`. -/
 theorem codeword_nothing (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {env : Env}
     {Sy : SState} {m : MachineData} (hm : Match env Sy m)
     (h0 : env.regions[0]? = some (Fragment.fragBase m0, 2888 + 8)) (hws : WordsIs Sy (outW ++ nothingOutW) = true)
     {g : Nat → BitVec 64} (hg : ∀ j, env.vars j = g j) (hG : GhostN m0 g) {σ : RtState} {b : Nat} {deferred : Bool}
-    {deep maxG : Nat} (hpl : PlanG m0 b g deferred deep maxG) : CodewordPost S σ0 σ m0 msg m := by
+    {deep maxG : Nat} (hpl : PlanG m0 b g deferred deep maxG) : CodewordPost S σ0 σ m0 msg m ∧
+      codewordBlock m.dmem (frameAt m0 2720) = [] := by
   obtain ⟨-, -, -, -, -, hnl1, hnl64⟩ := start_vals h
   obtain ⟨u8, u16, u24, u32, u40⟩ := plan_post h hm h0 hws hg hpl
   obtain ⟨-, -, -, -, -, hsd, hdN, -⟩ := hpl
@@ -554,50 +630,65 @@ theorem codeword_nothing (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLo
   have htag : UsizeAt m.dmem (frameAt m0 2720) 2 := by
     rw [← off_zero (frameAt m0 2720)]
     exact usize_out hm h0 (x := .lit 2) (W (by decide)) (by decide) rfl (by decide)
-  refine ⟨⟨u8, u16, u24, deep, (g 56).toNat, u32, u40, hsd, hdN, .inr (.inr ⟨htag, nLanesOf m0,
+  have hbuf : CodewordBuf m.dmem (frameAt m0 2720) = none := by
+    unfold CodewordBuf
+    rw [(ProverAsm.Bus.X64.wordAt_of_usizeAt htag).2, ite_eq_left rfl]
+  refine ⟨⟨⟨u8, u16, u24, deep, (g 56).toNat, u32, u40, hsd, hdN, .inr (.inr ⟨htag, nLanesOf m0,
     usize_out hm h0 (x := .var 32) (W (by decide)) (by decide) ((hg 32).trans hG.2.2.1) (Nat.lt_of_le_of_lt hnl64 (by decide)),
-    fun t => by rw [lane_whole m0 msg 0 |>.symm]; rfl⟩)⟩, ?_⟩
-  intro b hb
-  unfold CodewordBuf at hb
-  rw [(ProverAsm.Bus.X64.wordAt_of_usizeAt htag).2] at hb
-  simp at hb
+    fun t => by rw [lane_whole m0 msg 0 |>.symm]; rfl⟩)⟩, fun b hb => ?_⟩, ?_⟩
+  swap
+  · unfold codewordBlock
+    rw [(ProverAsm.Bus.X64.wordAt_of_usizeAt htag).2, ite_eq_left rfl]
+  rw [hbuf] at hb
+  exact absurd hb List.not_mem_nil
 
 
-/-- **From `cY`: the results' copies**, the codeword keeping the buffer, to the stop with `CommitPost`. -/
+/-- **From `cY`: the results' copies**, the codeword keeping the buffer, to the stop with `CommitEnd` and the
+fact `E` of the direction flag. -/
 theorem cY_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY (PYC rt S σ0 T pool wp cell sc m0 msg) g st) :
+    {E : Bool → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY
+      (fun g d => PYC rt S σ0 T pool wp cell sc m0 msg g d ∧ E d.df) g st
+      (relK σ0 T sc m0)) :
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 3673) ∧
-      CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data) st := by
-  obtain ⟨-, -, v43, -⟩ := hA.p.1
+      CommitEnd rt S σ0 T pool wp cell sc msg m0 s.data ∧ E s.data.df) st := by
+  obtain ⟨-, -, v43, -⟩ := hA.p.1.1
   have hA' : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY
-      (fun g' d => PX rt S σ0 T pool wp cell sc m0 msg (XC σ0 T m0 msg g) g' d ∧ RootG g') g st :=
-    ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hA.p⟩
+      (fun g' d => PX rt S σ0 T pool wp cell sc m0 msg (XC σ0 T m0 msg g) g' d ∧ RootG g') g st (relK σ0 T sc m0) :=
+    ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hA.p.1⟩
   have h0 := Fragment.region0 hA (show cY.rs[0]? = some (17, 2888 + 8) from rfl) st.data
   obtain ⟨⟨rsp, rbp, r13, r14, hws, hun, hwr⟩, -⟩ := wY_ok
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wY ⟨trivial, trivial⟩ ⟨fun s ⟨hm, _, hpc⟩ => ?_, trivial⟩
   replace hm : Match (cY.envAt k g st.data) wY.S0 s.data := hm
   replace hpc : s.pc = Host.addrOf (k + 3673) := hpc
   exact .done _ ⟨hpc, post_leaf h hS (xKeepC g) rfl rfl (by decide) (by decide) hA' hm rsp rbp r13 r14 hws hun
-    hwr fun _ _ _ _ _ hpl hrt hx => codeword_kept h hm h0 hws (fun _ => rfl) v43 hrt hpl hx⟩
+    hwr fun _ _ _ _ _ hpl hrt hx => codeword_kept h hm h0 hws (fun _ => rfl) v43 hrt hpl hx,
+    (show s.data.df = st.data.df from hm.df) ▸ hA.p.2⟩
 
-/-- **From `cY2`: the results' copies**, the plan keeping nothing, to the stop with `CommitPost`. -/
+/-- **From `cY2`: the results' copies**, the plan keeping nothing, to the stop with `CommitEnd` and the fact `E`
+of the direction flag. -/
 theorem cY2_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY2 (PY2 rt S σ0 T pool wp cell sc m0 msg) g st) :
+    {E : Bool → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY2
+      (fun g d => PY2 rt S σ0 T pool wp cell sc m0 msg g d ∧ E d.df) g st
+      (relK σ0 T sc m0)) :
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 3673) ∧
-      CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data) st := by
-  have hG := hA.p.1.1
+      CommitEnd rt S σ0 T pool wp cell sc msg m0 s.data ∧ E s.data.df) st := by
+  have hG := hA.p.1.1.1
   have hA' : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY2
-      (fun g' d => PX rt S σ0 T pool wp cell sc m0 msg (fun _ _ _ _ _ => True) g' d ∧ RootG g') g st :=
-    ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hA.p⟩
+      (fun g' d => PX rt S σ0 T pool wp cell sc m0 msg (fun _ _ _ _ _ => True) g' d ∧ RootG g') g st
+        (relK σ0 T sc m0) :=
+    ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hA.p.1⟩
   have h0 := Fragment.region0 hA (show cY2.rs[0]? = some (17, 2888 + 8) from rfl) st.data
   obtain ⟨-, ⟨rsp, rbp, r13, r14, hws, hun, hwr⟩⟩ := wY_ok
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wY2 ⟨trivial, trivial⟩ ⟨fun s ⟨hm, _, hpc⟩ => ?_, trivial⟩
   replace hm : Match (cY2.envAt k g st.data) wY2.S0 s.data := hm
   replace hpc : s.pc = Host.addrOf (k + 3673) := hpc
   exact .done _ ⟨hpc, post_leaf h hS (fun _ _ _ _ _ _ hx _ _ => hx) rfl rfl (by decide) (by decide) hA' hm rsp rbp
-    r13 r14 hws hun hwr fun _ _ _ _ _ hpl _ _ => codeword_nothing h hm h0 hws (fun _ => rfl) hG hpl⟩
+    r13 r14 hws hun hwr fun _ _ _ _ _ hpl _ _ =>
+      let ⟨h1, h2⟩ := codeword_nothing h hm h0 hws (fun _ => rfl) hG hpl
+      ⟨h1, fun b hb => by rw [h2] at hb; exact absurd hb List.not_mem_nil⟩,
+    (show s.data.df = st.data.df from hm.df) ▸ hA.p.2⟩
 
 
 #guard_axioms cY_step

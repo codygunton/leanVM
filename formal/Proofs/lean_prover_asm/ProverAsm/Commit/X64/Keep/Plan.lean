@@ -20,6 +20,7 @@ check.
 namespace ProverAsm.Commit.X64.Keep
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Contract.Commit.Room
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle LeanVM.Parameters
 open ProverX64V3Clmul.Prove.CpuProveExecution
@@ -81,11 +82,18 @@ theorem PD.of_low {rt : Runtime} {σ0 : RtState} {T : Nat} {pool wp cell : BitVe
 
 end
 
+/-- What the function may have unmapped at a cut, widened. -/
+theorem At2.widen [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} {R Rel : BitVec 64 → Prop}
+    (hA : At2 k m0 fsz Out H c P g st (rtRel R)) (hR : ∀ a, R a → Rel a) : At2 k m0 fsz Out H c P g st (rtRel Rel) :=
+  ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept.mono_rt hR, hA.frame, hA.outer, hA.born, hA.p⟩
+
 /-- A cut's facts weakened. -/
 theorem At2.weaken [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 fsz Out H c P g st)
-    (hP : P g st.data → P' g st.data) : At2 k m0 fsz Out H c P' g st :=
+    {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)}
+    (hA : At2 k m0 fsz Out H c P g st rel) (hP : P g st.data → P' g st.data) : At2 k m0 fsz Out H c P' g st rel :=
   ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hP hA.p⟩
 
 /-- No key of `σ` is `j`. -/
@@ -139,7 +147,7 @@ theorem plan_vals (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
 them. -/
 theorem topo_load (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) A P g st) (hrs : A.rs = rsF)
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) A P g st (rtRel σ0.own)) (hrs : A.rs = rsF)
     (hl : A.labels = labsF) (hd : A.dirty.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 2888 + 8)) = true)
     {o v : Nat} (ho : o + 8 ≤ 20) (hw : WordAt m0.dmem (addrOf topologyLabel + BitVec.ofNat 64 o) 8 v) :
     (A.envAt k g st.data).load 1 o 8 = BitVec.ofNat 64 v := by
@@ -152,7 +160,7 @@ theorem topo_load (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
       m0.dmem.get? (addrOf topologyLabel + BitVec.ofNat 64 (o + i)) := by
     intro i hi
     have hin : InRange (addrOf topologyLabel) 20 (addrOf topologyLabel + BitVec.ofNat 64 (o + i)) :=
-      inRange_add _ (by omega)
+      Runtime.inRange_add (by omega)
     have hkr : InRegions (keepRegions m0) (addrOf topologyLabel + BitVec.ofNat 64 (o + i)) :=
       ⟨(addrOf topologyLabel, 20), List.mem_cons_of_mem _ List.mem_cons_self, hin⟩
     refine hA.frame _ fun hw' => ?_
@@ -197,21 +205,24 @@ theorem topo_load (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
   rw [hs]
 
 /-- The cut's outcome from `cQ`: `cR` with `PR`, `cP` with `PP`, or a stop. -/
-abbrev OutQ (rt : Runtime) (S : Nat) (σ0 : RtState) (pool wp cell : BitVec 64) (T : Nat) (sc : Scratches)
+abbrev OutQ (F : Prop) (rt : Runtime) (S : Nat) (σ0 : RtState) (pool wp cell : BitVec 64) (T : Nat) (sc : Scratches)
     (lanes k : Nat) (m0 : MachineData) (s : MachineState) : Prop :=
-  (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cR (PR rt σ0 T pool wp cell sc lanes m0) g' s) ∨
-    (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cP (PP rt σ0 T pool wp cell sc lanes m0) g' s) ∨
-    AtStop s
+  (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cR (PR rt σ0 T pool wp cell sc lanes m0) g' s
+      (rtRel σ0.own)) ∨
+    (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cP (PP rt σ0 T pool wp cell sc lanes m0) g' s
+      (rtRel σ0.own)) ∨
+    KeepStop F m0 s
 
 /-- **From `cQ`**: the shape's panics; `cP` keeping before the deep pass (the flag `0`); or the deep pass's layers,
 through the divisions of `2^18` and `2^17` by `row_words`, to `cR`. -/
-theorem cQ_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+theorem cQ_step {F : Prop} (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (hS : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cQ (PQ rt σ0 T pool wp cell sc lanes m0) g st) :
-    Eventually (step1 Host.exe) (OutQ rt S σ0 pool wp cell T sc lanes k m0) st := by
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cQ (PQ rt σ0 T pool wp cell sc lanes m0) g st
+      (rtRel σ0.own)) :
+    Eventually (step1 Host.exe) (OutQ F rt S σ0 pool wp cell T sc lanes k m0) st := by
   obtain ⟨hLρ, h57, hρ1, hrw8, hrw64, -, h22⟩ := plan_vals h
   have hG := hA.p.1.2.1
-  have v33 : g 33 = BitVec.ofNat 64 (rwOf m0) := hG.2.2.2
+  have v33 : g 33 = BitVec.ofNat 64 (rwOf m0) := hG.2.2.2.1
   have v34 : g 34 = BitVec.ofNat 64 (2 ^ logRowsOf m0) := hA.p.2
   have v22 : g 22 = BitVec.ofNat 64 (proveCommitLoc.rate m0) := (hG.1 22 (by omega) (by omega)).trans h22
   generalize hrw : rwOf m0 = rw at v33 hrw8 hrw64
@@ -244,7 +255,7 @@ theorem cQ_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   have hL : logRowsOf m0 < 64 := by omega
   have e34 : g1 34 = BitVec.ofNat 64 (2 ^ logRowsOf m0) := (elow 34 (by omega)).trans v34
   have e33 : g1 33 = BitVec.ofNat 64 rw := (elow 33 (by omega)).trans v33
-  obtain ⟨r0, r1, rax3, rdx3, rdi3, rax1, rdx1, rm1⟩ := wQ_regs
+  obtain ⟨-, -, rax3, rdx3, rdi3, rax1, rdx1, rm1⟩ := wQ_regs
   obtain ⟨okP, covP, ok18, cov18, ok17, cov17⟩ := wQ_ok
   -- `PS` and ghost 34 at a leaf of the walks from `cQ`, whose writes are `limQ`
   have hPQ : ∀ {σ : List (Nat × Sym)} {Sy : SState} {s : MachineState},
@@ -261,7 +272,7 @@ theorem cQ_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
       Match (cQ.envAt k g1 st.data) Sy s.data → s.pc = Host.addrOf (k + cR.i) →
       edgeOk2 (σR s36) cQ cR 5 Sy limQ = true → (cQ.dirty ++ limQ).all (covered (σR s36) [] cQ cR) = true →
       writesWithin Sy limQ = true → s36.eval (cQ.envAt k g1 st.data) = BitVec.ofNat 64 (deepOf m0) →
-      Eventually (step1 Host.exe) (OutQ rt S σ0 pool wp cell T sc lanes k m0) s := by
+      Eventually (step1 Host.exe) (OutQ F rt S σ0 pool wp cell T sc lanes k m0) s := by
     intro s36 Sy s hm hpc hok hcov hw h36
     refine .done _ (.inl ⟨_, At2.next hA1 hm hpc hok (fresh2_none (by decide)) (fun q hq => by simp [cR] at hq)
       (fun q hq => by simp [cR] at hq)
@@ -270,9 +281,29 @@ theorem cQ_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     · exact logRows_eval e34 hL
     · show codeLogS.eval _ = _
       rw [codeLog_eval e34 ((elow 22 (by omega)).trans v22) hL, hLρ]
+  -- the length is `n_lanes` blocks, of a power of two of rows
+  have d0 : (SBool.not (.cmp .eq .W64 (.var 24) (.bin .mul .W64 (.var 34) (.var 32)))).eval
+      (cQ.envAt k g1 st.data) = false := by
+    have v24 : g1 24 = BitVec.ofNat 64 (nLanesOf m0 * 2 ^ logRowsOf m0) := by
+      rw [elow 24 (by omega), hG.1 24 (by omega) (by omega)]
+      refine BitVec.eq_of_toNat_eq ?_
+      have h24 := (start_vals h).2.2.1
+      have hlt := (startG m0 24).isLt
+      rw [h24] at hlt
+      rw [h24, BitVec.toNat_ofNat]
+      exact (Nat.mod_eq_of_lt hlt).symm
+    show (!CmpOp.apply .eq .W64 (g1 24) (BinOp.apply .mul .W64 (g1 34) (g1 32))) = false
+    rw [show BinOp.apply .mul .W64 (g1 34) (g1 32) = g1 24 by
+      rw [v24, e34, elow 32 (by omega), hG.2.2.1]
+      simp only [BinOp.apply, low_W64, ext_W64]
+      rw [← BitVec.ofNat_mul, Nat.mul_comm], eq_self]
+    rfl
+  have d1 : (SBool.not (.cmp .eq .W32 (.un .popcnt .W64 (.var 34)) (.lit 1))).eval (cQ.envAt k g1 st.data) = false := by
+    show (!CmpOp.apply .eq .W32 (UnOp.apply .popcnt .W64 (g1 34)) (BitVec.ofNat 64 1)) = false
+    rw [e34, popcnt_pow _ hL]
+    rfl
   refine At2.walk (cuts := cuts) (jt := jt) hp hA1 wQ ⟨trivial, trivial, trivial, trivial, trivial⟩
-    ⟨fun s hs => (stop_leaf hp hA1 rfl hs.1 r0 (by decide) hs.2.2).mono fun _ h => .inr (.inr h),
-      fun s hs => (stop_leaf hp hA1 rfl hs.1 r1 (by decide) hs.2.2).mono fun _ h => .inr (.inr h),
+    ⟨fun s hs => (dead hs.2.1.1 d0).elim, fun s hs => (dead hs.2.1.1 d1).elim,
       fun s ⟨hm, _, hpc⟩ => ?_, fun s ⟨hm, _, hpc⟩ => ?_, trivial⟩
   · -- keeping before the deep pass: `cP`, the flag `0`
     have hpc : s.pc = Host.addrOf (k + cP.i) := hpc
@@ -334,21 +365,24 @@ theorem cQ_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
         simp only [deepOf, hrw, hc, ite_false]
 
 /-- The cut's outcome from `cR`: `cD` with `PD`, `cP` with `PP`, or a stop. -/
-abbrev OutR (rt : Runtime) (S : Nat) (σ0 : RtState) (pool wp cell : BitVec 64) (T : Nat) (sc : Scratches)
+abbrev OutR (F : Prop) (rt : Runtime) (S : Nat) (σ0 : RtState) (pool wp cell : BitVec 64) (T : Nat) (sc : Scratches)
     (lanes k : Nat) (m0 : MachineData) (s : MachineState) : Prop :=
-  (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cD (PD rt σ0 T pool wp cell sc lanes m0) g' s) ∨
-    (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cP (PP rt σ0 T pool wp cell sc lanes m0) g' s) ∨
-    AtStop s
+  (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cD (PD rt σ0 T pool wp cell sc lanes m0) g' s
+      (rtRel σ0.own)) ∨
+    (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cP (PP rt σ0 T pool wp cell sc lanes m0) g' s
+      (rtRel σ0.own)) ∨
+    KeepStop F m0 s
 
 /-- **From `cR`**: from `2^12` rows on, `TOPOLOGY`'s thread count rounded up to a power of two (a panic past
 `2^63`) and `planParLog` to `cD`; below, the parallel log `0` and `rebuilds_from_lanes` to `cP`. -/
-theorem cR_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+theorem cR_step {F : Prop} (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (hS : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cR (PR rt σ0 T pool wp cell sc lanes m0) g st) :
-    Eventually (step1 Host.exe) (OutR rt S σ0 pool wp cell T sc lanes k m0) st := by
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cR (PR rt σ0 T pool wp cell sc lanes m0) g st
+      (rtRel σ0.own)) :
+    Eventually (step1 Host.exe) (OutR F rt S σ0 pool wp cell T sc lanes k m0) st := by
   obtain ⟨hLρ, h57, hρ1, hrw8, hrw64, hrw0, h22⟩ := plan_vals h
   have hG := hA.p.1.1.2.1
-  have v33 : g 33 = BitVec.ofNat 64 (rwOf m0) := hG.2.2.2
+  have v33 : g 33 = BitVec.ofNat 64 (rwOf m0) := hG.2.2.2.1
   have v22 : g 22 = BitVec.ofNat 64 (proveCommitLoc.rate m0) := (hG.1 22 (by omega) (by omega)).trans h22
   have v35 := hA.p.2.1
   have v36 := hA.p.2.2.1
@@ -370,7 +404,7 @@ theorem cR_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   have e33 : g1 33 = BitVec.ofNat 64 rw := (elow 33 (by omega)).trans v33
   have e37 : g1 37 = BitVec.ofNat 64 (codeLogOf m0) := (elow 37 (by omega)).trans v37
   have hrs : cR.rs[0]? = some (17, 2888 + 8) := rfl
-  obtain ⟨r3, rax2, rdx2, rdi2, -, -, -⟩ := wR_regs
+  obtain ⟨-, rax2, rdx2, rdi2, -, -, -⟩ := wR_regs
   obtain ⟨ok0, cov0, ok1, cov1, okd, covd, okD, covD⟩ := wR_ok
   -- `PS` and ghost 34 at a leaf of the walks from `cR`, whose writes are `limR`
   have hPQ : ∀ {σ : List (Nat × Sym)} {Sy : SState} {s : MachineState},
@@ -391,7 +425,7 @@ theorem cR_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
       gOf σ (cR.envAt k g1 st.data) 44 = BitVec.ofNat 64 2305843009213693951 →
       (gOf σ (cR.envAt k g1 st.data) 38 = 0#64 ∨ gOf σ (cR.envAt k g1 st.data) 38 = 1#64 ∧
         RebuildsFromLanes T (codeLogOf m0) (rwOf m0) (proveCommitLoc.rate m0)) →
-      Eventually (step1 Host.exe) (OutR rt S σ0 pool wp cell T sc lanes k m0) s := by
+      Eventually (step1 Host.exe) (OutR F rt S σ0 pool wp cell T sc lanes k m0) s := by
     intro σ Sy s hm hpc hok hcov hw hσ h44 h38
     exact .done _ (.inr (.inl ⟨_, At2.next hA1 hm hpc hok (fresh2_none (by decide))
       (fun q hq => by simp [cP] at hq) (fun q hq => by simp [cP] at hq)
@@ -399,12 +433,29 @@ theorem cR_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
       ⟨(hPQ hm hw hσ).1, h44, h38⟩⟩))
   have wr : ∀ {S' : SState}, edgeOk2 (σPlit (xS (.lit 0))) cR cP 5 S' limR = true → writesWithin S' limR = true :=
     fun hok => by simp only [edgeOk2, Bool.and_eq_true] at hok; exact hok.1.1.2
+  -- the thread count rounded up does not overflow
+  have dn : (SBool.cmp .eq .W64 (.bin .and .W64 npoS npoS) (.lit 0)).eval (cR.envAt k g1 st.data) = false := by
+    obtain ⟨perf, eff, hw0, hw8, -, hTpe, hT1⟩ := h.2.2.2.2.1.1.1
+    have hTle : T ≤ 2 ^ 62 := by
+      by_cases h2 : T < 2
+      · omega
+      have hnw := (h.2.2.2.2.1.1.2.1 (by omega)).pool.2.2.2.2.2.2.2.2.2.2.1
+      unfold NoWrap workerBytes at hnw
+      omega
+    have h0 := topo_load h hS hA1 rfl rfl (by decide) (o := 0) (by decide)
+      (by rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact hw0)
+    have h8 := topo_load h hS hA1 rfl rfl (by decide) (o := 8) (by decide) hw8
+    show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (npoS.eval (cR.envAt k g1 st.data))
+        (npoS.eval (cR.envAt k g1 st.data))) (BitVec.ofNat 64 0) = false
+    rw [ProverAsm.Commit.X64.Absorb.and_self_apply, npo_eval h0 h8 (by omega) (by omega)]
+    simp only [CmpOp.apply, low_W64, beq_eq_false_iff_ne]
+    exact npo_ne (by omega) (by omega)
   refine At2.walk (cuts := cuts) (jt := jt) hp hA1 wR ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun s ⟨hm, _, hpc⟩ => hP hm hpc ok0 cov0 (wr ok0) (by simp [σPlit]) rfl (.inl rfl),
       fun s ⟨hm, _, hpc⟩ => hP hm hpc ok1 cov1 (by simp only [edgeOk2, Bool.and_eq_true] at ok1; exact ok1.1.1.2)
         (by simp [σPlit]) rfl (.inl rfl),
       fun s ⟨hm, hc, hpc⟩ => ?_,
-      fun s hs => (stop_leaf hp hA1 rfl hs.1 r3 (by decide) hs.2.2).mono fun _ h => .inr (.inr h),
+      fun s hs => (dead hs.2.1.1 dn).elim,
       fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- below `2^12` rows: the division of `2^17` by `row_words` (3422) and the flag
     have hx : (noGatherB (.lit 0)).eval (cR.envAt k g1 st.data) = false := hc.1
@@ -442,9 +493,11 @@ theorem cR_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     rw [ProverAsm.Commit.X64.Absorb.and_self_apply, ProverAsm.Commit.X64.Absorb.eq_apply,
       decide_eq_false_iff_not] at hnz
     have hnz' : npoS.eval (cR.envAt k g1 st.data) ≠ 0#64 := fun h0 => hnz (by rw [h0])
-    obtain ⟨perf, eff, hw0, hw8, -, hTpe, hT1⟩ := h.2.2.2.2.1.1
+    obtain ⟨perf, eff, hw0, hw8, -, hTpe, hT1⟩ := h.2.2.2.2.1.1.1
     have hTlt : T < 2 ^ 64 := by
-      have hnw := h.2.2.2.2.1.2.1.pool.2.2.2.2.2.2.2.2.2.2.1
+      by_cases h2 : T < 2
+      · omega
+      have hnw := (h.2.2.2.2.1.1.2.1 (by omega)).pool.2.2.2.2.2.2.2.2.2.2.1
       unfold NoWrap workerBytes at hnw
       omega
     have h0 := topo_load h hS hA1 rfl rfl (by decide) (o := 0) (by decide)
@@ -459,14 +512,15 @@ theorem cR_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
       ⟨hPQ hm (by simp only [edgeOk2, Bool.and_eq_true] at okD; exact okD.1.1.2) (by simp), hpar⟩⟩)
 
 /-- **From `cD`**: `rebuilds_from_lanes` with the parallel log `planParLog`, to `cP`. -/
-theorem cD_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+theorem cD_step {F : Prop} (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (hS : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cD (PD rt σ0 T pool wp cell sc lanes m0) g st) :
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cD (PD rt σ0 T pool wp cell sc lanes m0) g st
+      (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cP
-      (PP rt σ0 T pool wp cell sc lanes m0) g' s) ∨ AtStop s) st := by
+      (PP rt σ0 T pool wp cell sc lanes m0) g' s (rtRel σ0.own)) ∨ KeepStop F m0 s) st := by
   obtain ⟨hLρ, h57, hρ1, hrw8, hrw64, hrw0, h22⟩ := plan_vals h
   have hG := hA.p.1.1.1.2.1
-  have v33 : g 33 = BitVec.ofNat 64 (rwOf m0) := hG.2.2.2
+  have v33 : g 33 = BitVec.ofNat 64 (rwOf m0) := hG.2.2.2.1
   have v22 : g 22 = BitVec.ofNat 64 (proveCommitLoc.rate m0) := (hG.1 22 (by omega) (by omega)).trans h22
   have v35 := hA.p.1.2.1
   have v36 := hA.p.1.2.2.1
@@ -502,7 +556,7 @@ theorem cD_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
       (gOf σ (cD.envAt k g1 st.data) 38 = 0#64 ∨ gOf σ (cD.envAt k g1 st.data) 38 = 1#64 ∧
         RebuildsFromLanes T (codeLogOf m0) (rwOf m0) (proveCommitLoc.rate m0)) →
       Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cP
-        (PP rt σ0 T pool wp cell sc lanes m0) g' s) ∨ AtStop s) s := by
+        (PP rt σ0 T pool wp cell sc lanes m0) g' s (rtRel σ0.own)) ∨ KeepStop F m0 s) s := by
     intro σ Sy s hm hpc hok hcov hw hσ h44 h38
     have look : ∀ j, j < 35 → gOf σ (cD.envAt k g1 st.data) j = g j := fun j hj => by
       rw [gOf_lt fun q hq => Nat.lt_of_lt_of_le (Nat.lt_of_lt_of_le hj (by omega)) (Nat.le_of_lt (hσ q hq))]

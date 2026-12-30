@@ -44,14 +44,14 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {ones : List 
 /-- **After `do_reserve_and_handle`**: the slot after the runs, in the new block. -/
 theorem rv_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) rv (PRv rt σ0 m0 ones) g st) :
+    (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) rv (PRv rt σ0 m0 ones) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
-      At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) t (PT rt σ0 m0 ones) g' st' ∧ jOf m0 g' = jOf m0 g) st := by
+      At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) t (PT rt σ0 m0 ones) g' st' (rtRel σ0.own) ∧ jOf m0 g' = jOf m0 g) st := by
   obtain ⟨hdf, j, hj, hpos, hv, hlt, hout⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wRv ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
-  have hv' := hv.frame hpre (hm.sameOutside_within hA.wf (lim := []) (by decide +kernel)) hk
+  have hv' := hv.frame hpre.base (hm.sameOutside_within hA.wf (lim := []) (by decide +kernel)) hk
     fun a ha => (not_inLim_nil ha).elim
   obtain ⟨σ, hrt, hl, hnb, hr, hlen, hle, hcap, h0, h8⟩ := hv'
   have e32 : gOf σV (rv.envAt k g st.data) 32 = g 31 + BitVec.ofNat 64 (16 * (g 26).toNat) := by
@@ -60,11 +60,11 @@ theorem rv_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 
   have hslot := hnb.sub (o := 16 * (g 26).toNat) (n' := 16) (by omega) (by decide)
   rw [← e32] at hslot
   refine .done _ ⟨_, hA.next (B := t) hm hpc (σ := σV) (p := 2) (lim := []) (by decide +kernel)
-    (fresh_blk (B := t) (g' := gOf σV (rv.envAt k g st.data)) hpre hS hA rfl rfl rfl rfl rfl
+    (fresh_blk (B := t) (g' := gOf σV (rv.envAt k g st.data)) hpre.base hS hA rfl rfl rfl rfl rfl
       (by decide) (by decide) rfl hslot)
     (fun q hq => ?_) (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-    ⟨(df_leaf hm).trans hdf, j, hj, hpos, ⟨σ, hrt, hl, hnb, hr, hlen, hle, hcap, h0, h8⟩, hlt, hout,
+    ⟨hdf.leaf hA.wf hm, j, hj, hpos, ⟨σ, hrt, hl, hnb, hr, hlen, hle, hcap, h0, h8⟩, hlt, hout,
       e32⟩, rfl⟩
   simp only [t, List.mem_singleton] at hq
   subst hq
@@ -78,12 +78,12 @@ theorem rv_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 
 /-- **The push**: the run stored in the slot, the length one more, at the second loop's head. -/
 theorem t_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) t (PT rt σ0 m0 ones) g st) :
+    (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) t (PT rt σ0 m0 ones) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
-      At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) h2 (PH2 rt σ0 m0 ones) g' st' ∧ jOf m0 g' = jOf m0 g) st := by
+      At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) h2 (PH2 rt σ0 m0 ones) g' st' (rtRel σ0.own) ∧ jOf m0 g' = jOf m0 g) st := by
   obtain ⟨hdf, j, hj, hpos, hv, hlt, hout, h32⟩ := hA.p
   obtain ⟨σ, hrt, hl, hnb, hr, hlen, hle, hcap, h0, h8⟩ := hv
-  have hS0 := (stack_facts hpre).1
+  have hS0 := (stack_facts hpre.base).1
   have h96 := toNat_sub_ofNat (x := rspOf m0) (n := 96) (by omega)
   have hb2 : (t.envAt k g st.data).regions[2]? = some (g 32, 16) := rfl
   have hnw := hnb.2.1
@@ -110,11 +110,11 @@ theorem t_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 9
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
   have hrt' : RtAt rt σ0 m0 σ st'.data := hrt.frame hso hk (fun a ha => by
     rcases hw ha with ⟨h1, h2⟩ | ⟨i, hi, rfl⟩
-    · exact frame_not_own hpre hS hrt h1 (by omega)
+    · exact frame_not_own hpre.base hS hrt h1 (by omega)
     · exact (hslot.2.2 i hi).2) fun l hl i hi ha => by
-    have hg := (got_mine hpre hl hi).1
+    have hg := (got_mine hpre.base hl hi).1
     rcases hw ha with ⟨h1, h2⟩ | ⟨i', hi', he⟩
-    · exact hg.2.2 (frame_stack hpre hS h1 (by omega))
+    · exact hg.2.2 (frame_stack hpre.base hS h1 (by omega))
     · rw [he] at hg
       exact (hslot.2.2 i' hi').1.elim hg.2.1 hg.not_unm
   have w28 := usize_leaf (off := 0) (v := .var 28) hm hb2 (by decide) (by decide +kernel)
@@ -131,13 +131,13 @@ theorem t_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 9
     (fun a h => h.elim (fun h => cov_blk (σ := σU) (ex := []) (B := h2) (r := 2) (fun _ _ => rfl)
       (by decide +kernel) (by decide +kernel) hb2 (Hb := Hp σ0 m0 (gOf σU (t.envAt k g st.data)))
       (fun i hi => (hslot.2.2 i hi).1) h) .inr)
-    ⟨(df_leaf hm).trans hdf, j + 1, hj, hpos, σ, hrt', hl, hnb.kept hk, ?_, ?_, ?_, hcap, h0, h8⟩, rfl⟩
+    ⟨hdf.leaf hA.wf hm, j + 1, hj, hpos, σ, hrt', hl, hnb.kept hk, ?_, ?_, ?_, hcap, h0, h8⟩, rfl⟩
   · show RangesAt st'.data.dmem (g 25) (outOf ones (j + 1))
     rw [hout]
     refine RangesAt.push (RangesAt.move hr hr.1 fun i hi => hso _ fun ha => ?_)
       (by unfold NoWrap; omega) w28 w29
     rcases hw ha with ⟨h1, h2⟩ | ⟨i', hi', he⟩
-    · obtain ⟨hm', ho, -⟩ := frame_ok hpre hS h1 (by omega)
+    · obtain ⟨hm', ho, -⟩ := frame_ok hpre.base hS h1 (by omega)
       rcases (hnb.2.2 i (by omega)).1 with h | h
       · exact ho h
       · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm'; cases hm'

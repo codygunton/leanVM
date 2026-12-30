@@ -205,7 +205,7 @@ theorem dispatchSoundRel_of {prog : LeanIsaProgram} (hlog : prog.logSize < 30)
     (threads : Nat) :
     Segments.DispatchSoundRel names Cx plan (Segments.segMachine (T := T) plan) threads := by
   have hs : plan.prog.size = 2 ^ prog.logSize := hP.size.trans (Execute.Ctx.of_size hC)
-  exact Segments.dispatchSoundRel_segMachine (Execute.arms T)
+  exact Segments.dispatchSoundRel_segMachine
     (by unfold Execute.maxIndex; rw [hs]; exact Nat.pow_le_pow_right (by decide) (by omega))
 
 /-- **The run with segments fails alike with `Exec.execute`** (`Segments.executeAsSeg_simE`). -/

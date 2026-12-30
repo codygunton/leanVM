@@ -3,6 +3,7 @@ module
 public import ProverAsm.Witness.X64.Lanes.CommitFacts
 public import ProverAsm.Witness.X64.Lanes.Contract
 public import ProverAsm.Runtime.LibcWitness.Heap
+public import ProverAsm.Witness.X64.Confined
 public import Elf.X64.Got
 import Mathlib.Data.BitVec
 import Mathlib.Tactic.LinearCombination
@@ -31,6 +32,17 @@ open ProverAsm.Runtime.LibcWitness (load_of_wordAt wordAt_of_byteOf)
 
 section
 variable [Kraken.Labels]
+
+/-- **What the commit reads and writes**: the frame at `F` and the stack below it, the destination; it only reads the
+column's two
+words, the block index and `memcpy`'s GOT slot. -/
+structure CommitIn (Rd Wr : BitVec 64 → Prop) (S' : Nat) (F D cp gp : BitVec 64) : Prop where
+  fits : S' + 1256 ≤ 2 ^ 64
+  stack : ∀ q, InRange (F - BitVec.ofNat 64 (S' + 8)) (S' + 1256) q → Rd q ∧ Wr q
+  dst : ∀ q, InRange D 512 q → Rd q ∧ Wr q
+  cpI : ∀ i < 16, Rd (cp + BitVec.ofNat 64 i)
+  gpI : ∀ i < 8, Rd (gp + BitVec.ofNat 64 i)
+  gotI : ∀ i < 8, Rd (gotAddr "memcpy" + BitVec.ofNat 64 i)
 
 /-- **The commit's start.** -/
 structure CommitOk (S' : Nat) (m : MachineData) (F cp gp R D W v8 v16 v24 : BitVec 64)
@@ -116,6 +128,40 @@ theorem f8_add {F : BitVec 64} (h : 8 ≤ F.toNat) (o : Nat) :
   have := F.isLt
   rw [BitVec.toNat_add, BitVec.toNat_add, toNat_F8 h, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
   omega
+
+namespace CommitIn
+
+variable [Kraken.Labels] {Rd Wr : BitVec 64 → Prop} {S' : Nat} {F D cp gp : BitVec 64} (h : CommitIn Rd Wr S' F D cp gp)
+include h
+
+theorem frame8 (hs : S' + 8 ≤ F.toNat) : ∀ i < fSize, Rd (F - 8#64 + BitVec.ofNat 64 i) ∧ Wr
+    (F - 8#64 + BitVec.ofNat 64 i) :=
+  fun i hi ↦ by
+    rw [← frame8_eq hs]
+    exact h.stack _ (inRange_sub (n := fSize) (by simp only [fSize]; omega) h.fits hi)
+
+/-- A part of the frame from offset `96`. -/
+theorem src {x n : Nat} {q : BitVec 64} (hx : x + n ≤ 1152) (hq : InRange (F + 96#64 + BitVec.ofNat 64 x) n q) : Rd q ∧
+    Wr q := by
+  have e : F + 96#64 + BitVec.ofNat 64 x = F - BitVec.ofNat 64 (S' + 8) + BitVec.ofNat 64 (S' + 8 + (96 + x)) := by
+    rw [BitVec.ofNat_add (S' + 8), ← BitVec.add_assoc, BitVec.sub_add_cancel, BitVec.ofNat_add 96, ← BitVec.add_assoc]
+  rw [e] at hq
+  exact h.stack q (inRange_part (by omega) h.fits hq)
+
+theorem dstPart {x n : Nat} {q : BitVec 64} (hx : x + n ≤ 512) (hq : InRange (D + BitVec.ofNat 64 x) n q) : Rd q ∧
+    Wr q :=
+  h.dst q (inRange_part hx (by decide) hq)
+
+/-- `memcpy`'s stack, called from the frame. -/
+theorem callee {d : MachineData} (hr : rspOf d = F - 8#64) {q : BitVec 64} (hq : scratchRet d S' q) : Rd q ∧ Wr q := by
+  refine h.stack q ?_
+  unfold scratchRet InRange at hq
+  rw [hr, BitVec.sub_sub, show 8#64 + BitVec.ofNat 64 S' = BitVec.ofNat 64
+      (S' + 8) by rw [BitVec.add_comm, BitVec.ofNat_add]] at hq
+  unfold InRange
+  omega
+
+end CommitIn
 
 variable [Kraken.Labels]
 
@@ -284,14 +330,14 @@ structure C1Done (S' : Nat) (m d : MachineData) (F R D W : BitVec 64) (n g : Nat
 end
 
 section
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {rt : Runtime} {Rd Wr : BitVec 64 → Prop}
 
 set_option maxRecDepth 8000 in
 /-- **The commit to the first `memcpy`'s return.** -/
-public theorem commit_part1 (hp : Placed code k) {S' : Nat} (hcpy : MemcpySpec S') {m : MachineData}
+public theorem commit_part1 (hp : Placed code k) {S' : Nat} (hcpy : rt.budget ≤ S') {m : MachineData}
     {F cp gp R D W v8 v16 v24 : BitVec 64} {n s g w : Nat}
-    (h : CommitOk S' m F cp gp R D W v8 v16 v24 n s g w) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + call1Ret) ∧
+    (h : CommitOk S' m F cp gp R D W v8 v16 v24 n s g w) (hin : CommitIn Rd Wr S' F D cp gp) :
+    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + call1Ret) ∧
       C1Done S' m st.data F R D W n g) ⟨m, Host.addrOf (k + commitAt)⟩ := by
   let env := c1T.env m (regions1 F cp gp) (vars1 w R) (Host.addrOf (k + call1Ret)).toBitVec
   have hwf : env.WFRo := commit_wf1 h _
@@ -303,7 +349,10 @@ public theorem commit_part1 (hp : Placed code k) {S' : Nat} (hcpy : MemcpySpec S
   unfold Apart at hfD
   rw [toNat_FS hs] at hfD
   have hhl := hOf_lt D.toNat
-  refine walk_then hp wC1 hwf ⟨rfl, trivial⟩ rfl (commit_match1 h _) ⟨fun st1 hl ↦ ?_, trivial⟩
+  refine walk_thenRun hp wC1 hwf (.of ⟨ProverAsm.Runtime.rwIn (hin.frame8 hs), ProverAsm.Runtime.roIn (show 1 ∈ [1, 2,
+      3] by decide) hin.cpI,
+    ProverAsm.Runtime.roIn (show 2 ∈ [1, 2, 3] by decide) hin.gpI, ProverAsm.Runtime.roIn (show 3 ∈ [1, 2,
+        3] by decide) hin.gotI, trivial⟩) ⟨rfl, trivial⟩ rfl (commit_match1 h _) ⟨fun st1 hl ↦ ?_, trivial⟩
   obtain ⟨hm1, -, hpc1, hret1⟩ := hl
   obtain ⟨hrdi, hrsi, hrdx, hrbx, hr12, hr13, hr15, hrsp, hrbp, hr14⟩ := wC1_regs
   have hD := eval_dS1 h (Host.addrOf (k + call1Ret)).toBitVec
@@ -369,7 +418,14 @@ public theorem commit_part1 (hp : Placed code k) {S' : Nat} (hcpy : MemcpySpec S
     · simp only [NativeRustcX64.reg, e_rdi, e_rdx, e_rsp, BitVec.toNat_ofNat, Apart, toNat_F8 h8]; omega
     · rw [e_rsp, ← hFS]
       exact hk1 _ (h.frame i (by omega))
-  refine (Spec.apply hcpy hpc1 hpre).mono fun st2 ⟨hpc2, hrsp2, ⟨⟨d, hpost, hsc⟩, hk2⟩, hdf2⟩ ↦ ?_
+  refine (memcpy_run hcpy hpc1 hpre (fun q hq ↦ by
+      simp only [NativeRustcX64.reg, e_rsi, e_rdx] at hq
+      exact (hin.src (x := 0) (n := (BitVec.ofNat 64 (hOf D.toNat)).toNat) (by rw [BitVec.toNat_ofNat]; omega)
+        (by rw [BitVec.add_zero]; exact hq)).1) (fun q hq ↦ by
+      simp only [NativeRustcX64.reg, e_rdi, e_rdx] at hq
+      exact (hin.dstPart (x := 0) (n := (BitVec.ofNat 64 (hOf D.toNat)).toNat) (by rw [BitVec.toNat_ofNat]; omega)
+        (by rw [BitVec.add_zero]; exact hq)).2) fun q hq ↦ hin.callee e_rsp hq).monoR fun st2 ⟨hpc2, hrsp2, ⟨⟨d,
+            hpost, hsc⟩, hk2⟩, hdf2⟩ ↦ ?_
   obtain ⟨-, hby, hsd, hsv, -⟩ := hpost
   simp only [NativeRustcX64.reg, e_rdi, e_rsi, e_rdx, BitVec.toNat_ofNat] at hby hsd
   rw [Nat.mod_eq_of_lt (by omega)] at hby hsd
@@ -499,14 +555,15 @@ public structure C2Done (S' : Nat) (m d : MachineData) (F R D : BitVec 64) : Pro
 end
 
 section
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {rt : Runtime} {Rd Wr : BitVec 64 → Prop}
 
 set_option maxRecDepth 8000 in
 /-- **From the first `memcpy`'s return to the loop's exit.** -/
 public theorem commit_part2 (hp : Placed code k) {S' : Nat} {m d : MachineData}
     {F cp gp R D W v8 v16 v24 : BitVec 64} {n s g w : Nat}
-    (h : CommitOk S' m F cp gp R D W v8 v16 v24 n s g w) (h1 : C1Done S' m d F R D W n g) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + loopOut) ∧
+    (h : CommitOk S' m F cp gp R D W v8 v16 v24 n s g w) (h1 : C1Done S' m d F R D W n g)
+    (hin : CommitIn Rd Wr S' F D cp gp) :
+    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + loopOut) ∧
       C2Done S' m st.data F R D) ⟨d, Host.addrOf (k + call1Ret)⟩ := by
   have hs := h.stack
   have ht := h.top
@@ -601,7 +658,8 @@ public theorem commit_part2 (hp : Placed code k) {S' : Nat} {m d : MachineData}
     have hA := h.hA
     rw [h.h24] at hA
     linear_combination -hA
-  refine walk_then hp wC2 hwf ⟨trivial, trivial⟩ rfl hm2 ⟨fun st3 hl ↦ ?_, trivial⟩
+  refine walk_thenRun hp wC2 hwf (.of ⟨ProverAsm.Runtime.rwIn (hin.frame8 hs), trivial⟩) ⟨trivial, trivial⟩ rfl hm2
+      ⟨fun st3 hl ↦ ?_, trivial⟩
   obtain ⟨hm3, -, hpc3⟩ := hl
   obtain ⟨hrax, hr15, hrcx, hr12, hrbx, hr13, hrsp, hrbp, hr14, hmem⟩ := wC2_regs
   have hd3 : st3.data.dmem = d.dmem := hm3.dmem_eq_ro hwf hmem
@@ -639,7 +697,8 @@ public theorem commit_part2 (hp : Placed code k) {S' : Nat} {m d : MachineData}
   obtain ⟨d3, pc3⟩ := st3
   simp only [Stop.Ok] at hpc3
   subst hpc3
-  refine (loop_spec hp (bOf (hOf D.toNat) / 64 - 1) (by omega) hloop).mono fun st4 hst4 ↦ ?_
+  refine (toRun (loop_spec hp (bOf (hOf D.toNat) / 64 - 1) (by omega) hloop
+    (fun q hq ↦ hin.dstPart (by omega) hq) fun q hq ↦ (hin.src (by omega) hq).1)).monoR fun st4 hst4 ↦ ?_
   obtain ⟨hpc4, hby4, hso4, hr4, hk4, hdf4⟩ := hst4
   simp only [Nat.sub_zero, BitVec.add_zero] at hby4 hso4
   simp only at hd3 e_rsp hm3
@@ -1101,35 +1160,43 @@ theorem commit_done3 {S' : Nat} {m d d5 d6 : MachineData} {F cp gp R D W v8 v16 
 end
 
 section
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {rt : Runtime} {Rd Wr : BitVec 64 → Prop}
 
 set_option maxRecDepth 8000 in
 /-- **From the loop's exit to the second `memcpy`'s return.** -/
-public theorem commit_part3 (hp : Placed code k) {S' : Nat} (hcpy : MemcpySpec S') {m d : MachineData}
+public theorem commit_part3 (hp : Placed code k) {S' : Nat} (hcpy : rt.budget ≤ S') {m d : MachineData}
     {F cp gp R D W v8 v16 v24 : BitVec 64} {n s g w : Nat}
-    (h : CommitOk S' m F cp gp R D W v8 v16 v24 n s g w) (h2 : C2Done S' m d F R D) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + call2Ret) ∧
+    (h : CommitOk S' m F cp gp R D W v8 v16 v24 n s g w) (h2 : C2Done S' m d F R D)
+    (hin : CommitIn Rd Wr S' F D cp gp) :
+    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + call2Ret) ∧
       CommitDone S' m st.data F R D) ⟨d, Host.addrOf (k + loopOut)⟩ := by
-  refine walk_then hp wC3 (commit_wf3 h h2 _) ⟨rfl, trivial⟩ rfl (commit_match3 h h2 _)
+  refine walk_thenRun hp wC3 (commit_wf3 h h2 _) (.of ⟨ProverAsm.Runtime.rwIn (hin.frame8 h.stack),
+    ProverAsm.Runtime.roIn (show 1 ∈ [1] by decide) hin.gotI, trivial⟩) ⟨rfl, trivial⟩ rfl (commit_match3 h h2 _)
     ⟨fun st5 hl ↦ ?_, trivial⟩
   obtain ⟨hm5, -, hpc5, hret5⟩ := hl
   have hc := commit_call3 h h2 hm5
-  exact (Spec.apply hcpy hpc5 (commit_pre3 h h2 hc)).mono fun st6 ⟨hpc6, hrsp6, hpost, hdf6⟩ ↦
+  have hhl := hOf_lt D.toNat
+  have hBl := bOf_le (hOf D.toNat)
+  exact (memcpy_run hcpy hpc5 (commit_pre3 h h2 hc) (fun q hq ↦ by
+      simp only [NativeRustcX64.reg, hc.rsi, hc.rdx, BitVec.toNat_ofNat] at hq
+      exact (hin.src (by omega) hq).1) (fun q hq ↦ by
+      simp only [NativeRustcX64.reg, hc.rdi, hc.rdx, BitVec.toNat_ofNat] at hq
+      exact (hin.dstPart (by omega) hq).2) fun q hq ↦ hin.callee hc.rsp hq).monoR fun st6 ⟨hpc6, hrsp6, hpost, hdf6⟩ ↦
     ⟨hpc6.trans hret5, commit_done3 h h2 hc hrsp6 hpost hdf6⟩
 
 /-- **The commit**: from `commitAt` to the second `memcpy`'s return. -/
-public theorem commit_spec (hp : Placed code k) {S' : Nat} (hcpy : MemcpySpec S') {m : MachineData}
+public theorem commit_spec (hp : Placed code k) {S' : Nat} (hcpy : rt.budget ≤ S') {m : MachineData}
     {F cp gp R D W v8 v16 v24 : BitVec 64} {n s g w : Nat}
-    (h : CommitOk S' m F cp gp R D W v8 v16 v24 n s g w) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + call2Ret) ∧
+    (h : CommitOk S' m F cp gp R D W v8 v16 v24 n s g w) (hin : CommitIn Rd Wr S' F D cp gp) :
+    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + call2Ret) ∧
       CommitDone S' m st.data F R D) ⟨m, Host.addrOf (k + commitAt)⟩ :=
-  (commit_part1 hp hcpy h).bind fun ⟨d1, _⟩ ⟨hpc1, h1⟩ ↦ by
+  (commit_part1 hp hcpy h hin).bindR fun ⟨d1, _⟩ ⟨hpc1, h1⟩ ↦ by
     simp only at hpc1
     subst hpc1
-    exact (commit_part2 hp h h1).bind fun ⟨d2, _⟩ ⟨hpc2, h2⟩ ↦ by
+    exact (commit_part2 hp h h1 hin).bindR fun ⟨d2, _⟩ ⟨hpc2, h2⟩ ↦ by
       simp only at hpc2
       subst hpc2
-      exact commit_part3 hp hcpy h h2
+      exact commit_part3 hp hcpy h h2 hin
 
 end
 

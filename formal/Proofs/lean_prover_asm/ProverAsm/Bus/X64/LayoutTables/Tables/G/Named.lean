@@ -7,7 +7,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Call
 
 From `gF` (phase F done) the call `named(JUMP_COLUMNS)` writes JUMP's columns, a `Vec<String>` of the fourteen
 names, at the frame's 872 (`gF_step`): at `gN` `GFacts` has the record, its blocks the call's new ones. `named`
-reads `JUMP_COLUMNS`' `&str`s and their bytes, read-only tables of the entry (`TablesPre`).
+reads `JUMP_COLUMNS`' `&str`s and their bytes, read-only tables of the entry (`TablesPreI`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Tables
@@ -26,9 +26,10 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : Mach
 
 /-- **A table of names is read-only for a callee** entered at the frame's base, apart from the frame's 24 bytes at
 `o`: the table of `&str`s and each name's bytes. -/
-theorem ro_of_tab (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {l : Label} {tn : List (Label × List UInt8)}
+theorem ro_of_tab (hpre : TablesPreI rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {l : Label} {tn : List (Label × List UInt8)}
     {rs : List String} (ht : StrTab σ0 S m0 l tn rs) {σ : RtState} {d1 : MachineData}
-    (hrt : RtOk rt σ0 m0 σ d1) (hrsp : rspOf d1 = fr0 m0) (hk0 : Kept m0.dmem d1.dmem) {o : Nat} (ho : 8 ≤ o)
+    (hrt : RtOk rt σ0 m0 σ d1) (hrsp : rspOf d1 = fr0 m0) (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem) {o : Nat}
+        (ho : 8 ≤ o)
     (ho' : o + 24 ≤ 2064) :
     ReadOnly σ Sr (strsRegions (Kraken.label! l).toBitVec rs (ptrsOf tn)) [(fr0 m0 + BitVec.ofNat 64 o, 24)] d1 := by
   obtain ⟨hT, hTo⟩ := namesRod_at hpre
@@ -75,7 +76,7 @@ theorem GAt.addNamed {r : GRecs} {d : DataMem} {fr : BitVec 64} {s : GShape} (h 
 
 /-- **`named`**, from a cut `A` to `B`: the leaf points RDI at the frame's `o`, RSI and RDX at a table of names
 (`StrTab`); the call writes the columns there, a record at `B`. -/
-theorem named_call (hnamed : NamedSpec rt Sr) (hSr : namedStack Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem named_call (hnamed : NamedSpec rt Sr) (hSr : namedStack Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAd : DirtyG A = true) {r : GRecs}
     (hAr : A.rs = rsGb r.buf) (hBr : B.rs = rsGb r.buf) (hAl : LabsOk A = true) (hAb : A.born = [6])
     (hBal : B.aliases = []) (hBb : B.bounds = alignedG) {l : Label} {tn : List (Label × List UInt8)} {rs : List String}
@@ -113,7 +114,8 @@ theorem named_call (hnamed : NamedSpec rt Sr) (hSr : namedStack Sr + 2064 ≤ S)
     (GFacts.leaf hpre hS hA hA0 hm hw (fun h => .inl h) hun hrec2)
     (fun s _ j hj b sz hb i hi => ?_) (o := o) ho' hok hcv hr1 hr2 hrec hrec2
     (fun _ _ _ => rfl) (fun _ => rfl) (fun σ s hrt _ _ _ hrsp hk0 hdf _ => ?_)
-    (fun σ s d2 ⟨σ', b, names, hpost, hcol, hNB, hno, hdf2⟩ => ⟨σ', _, hpost, hno, hNB, hdf2, fun hat => ?_⟩)
+    (fun σ s d2 ⟨σ', b, names, hpost, hcol, hNB, hno, hdf2, hhk⟩ => ⟨σ', _, hpost, hno, hNB, hdf2, hhk,
+      fun hat => ?_⟩)
     (Q := fun _ => True) fun _ => trivial) fun _ h => h.imp_right fun ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
   · -- the result's buffer, the cut's one born region
     have hj6 : j = 6 := by simpa [hAb] using hj
@@ -128,7 +130,7 @@ theorem named_call (hnamed : NamedSpec rt Sr) (hSr : namedStack Sr + 2064 ≤ S)
       exact ⟨(g 22, 624), List.mem_append_right _ (List.mem_append_left _
         (show (g 22, 624) ∈ r.rb g by simp only [GRecs.rb, hbf, ite_true, List.mem_singleton])), inRange_add hi⟩
   · -- `named`'s precondition
-    refine ⟨rtPre_callee_rtPre (pre_rt hpre) hSr hrsp hk0 hrt, hdf, by rw [hrsi]; exact strs_of hpre ht hrod,
+    refine ⟨rtPre_callee_rtPre_rt (pre_rt hpre) hSr hrsp hk0 hrt, hdf, by rw [hrsi]; exact strs_of hpre ht hrod,
       by rw [show reg st1.data .rdx = _ from hm.regs .rdx _ hr4]; show (BitVec.ofNat 64 rs.length).toNat = _
          rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show rs.length < 2 ^ 64 by omega)],
       hrs, h24, fun i hi => ?_,
@@ -143,7 +145,7 @@ theorem named_call (hnamed : NamedSpec rt Sr) (hSr : namedStack Sr + 2064 ≤ S)
 
 /-- **`named(JUMP_COLUMNS)`**, from `gF` to `gN`: JUMP's columns at the frame's 872. -/
 theorem gF_step (hp : Placed code k) (hnamed : NamedSpec rt Sr) (hSr : namedStack Sr + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gF (GFacts rt σ0 m0 0 {} []) g st) :
     Eventually (step1 Host.exe)
       (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gN (GFacts rt σ0 m0 0 { named := true } []) g' st') st := by

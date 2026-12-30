@@ -1,16 +1,16 @@
 module
 
-public import ProverAsm.Witness.X64.Tramp.Fc.Calls
+public import ProverAsm.Witness.X64.Tramp.Fc.HeadAlloc
 public import ProverAsm.Witness.X64.Tramp.Fc.Stops
+public import ProverAsm.Witness.X64.Confined
 public import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverAsm.Witness.X64.Tramp.Fc.Walks
 
 /-!
-# `from_committed`'s trampoline: a task's allocations
+# `from_committed`'s trampoline: from the inputs' allocation to the gather
 
-`head_c49`: from the task loop's head, the call of `calloc` for the task's inputs reaches `c49`,
-with the inputs' block (ghost `32`) the trampoline's newest, or `0` (a failed allocation, which the
-walk from `c49` takes to `handle_error`).
+- `Ok.wordsAt`: the environment's words at a cut;
+- `c49_step`: a failed allocation of the inputs reaches `handle_error`, else the walk reaches the gather's start (`c52`).
 -/
 
 namespace ProverAsm.Witness.X64.Tramp.Fc
@@ -24,114 +24,15 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- A block of `102400` bytes the trampoline allocated at `p` (`0` for a failure), the runtime now
-with it on top of the blocks `bs`. -/
-def Alloc [Kraken.Labels] (x : Ctx) (p : BitVec 64) (bs : List (BitVec 64 × Nat)) (d : DataMem) :
-    Prop :=
-  (p = 0 ∧ x.RtNow bs d) ∨
-    (p ≠ 0 ∧ Mapped d p 102400 ∧ NoWrap p 102400 ∧ x.RtNow ((p, 102400) :: bs) d)
-
 /-- At `c52`, the gather's start: the head's facts, the slots' array (ghost `30`), the inputs'
-block, allocated. -/
+block, allocated, the task's slot (ghost `39`). -/
 def P52 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   BaseG x g ∧ TaskG x g ∧ ExtDone x x.start (g 25).toNat d.dmem ∧ d.df = false ∧ g 30 = x.arr ∧
     g 32 ≠ 0 ∧ Mapped d.dmem (g 32) 102400 ∧ NoWrap (g 32) 102400 ∧
-    x.RtNow [(g 32, 102400)] d.dmem
-
-/-- At `c49`: the head's facts, the inputs' allocation. -/
-def P49 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  BaseG x g ∧ TaskG x g ∧ ExtDone x x.start (g 25).toNat d.dmem ∧ d.df = false ∧
-    Alloc x (g 32) [] d.dmem
+    x.Held [(g 32, 102400)] ∧ g 39 = x.arr + BitVec.ofNat 64 (16 * (g 25).toNat)
 
 section
 variable [Host] {k : Nat} {x : Ctx}
-
-/-- A byte the cut's walk wrote in the frame region is on the claim's stack. -/
-theorem Ok.frameLim (hx : Ok x) {c : Cut2} (hrs : c.rs = rs9) {g : Nat → BitVec 64}
-    (h20 : g 20 = x.fr - 8#64) {d : MachineData} {lo hi : Nat} (hhi : hi ≤ 1416) {a : BitVec 64}
-    (h : InLim (c.envAt k g d) [(4, lo, hi)] a) : scratchRet x.m0 x.S a := by
-  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
-  simp only [List.mem_singleton] at hq
-  subst hq
-  have : (c.regions g)[4]? = some (b, sz) := hb
-  rw [Cut.regions_get, hrs] at this
-  simp only [rs9, rs6, List.cons_append, List.getElem?_cons_succ, List.getElem?_cons_zero,
-    Option.map_some, Option.some.injEq, Prod.mk.injEq] at this
-  exact hx.frameIn (b := b) (by rw [← this.1, h20]) (lo := lo) (hi := hi) hhi h1 h2
-
-/-- The ghosts after a call with the result `(.rax, j)` and no other: the others as before. -/
-theorem gC_other {env : Env} {d : MachineData} {j i : Nat} (h : i ≠ j) :
-    gC [] [(.rax, j)] [] env d i = env.vars i := by
-  simp only [gC_rax, h, ↓reduceIte, sv, List.lookup, Option.getD_none]
-  rfl
-
-/-- **The inputs' allocation**: from the head, the call of `calloc` reaches `c49`. -/
-theorem head_c49 (hp : Placed code k) (hx : Ok x) (hcal : CallocSpec x.rt x.S')
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hh x) head (Ph x) g st) :
-    Eventually (step1 Host.exe)
-      (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hh x) c49 (P49 x) g' st') st := by
-  obtain ⟨hb, ht, hrt, hext, hdf⟩ := hA.p
-  have f20 := hb.1.1
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wHead ⟨rfl, trivial⟩ ?_
-  refine ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
-  let env := head.envAt k g st.data
-  have hrsp : rspOf st1.data = x.fr - 8#64 := by
-    rw [show rspOf st1.data = _ from hm.regs .rsp _ wHead_regs.1]
-    show env.base 4 + BitVec.ofInt 64 0 = _
-    rw [Env.base_eq (env := env) (b := g 20) (n := 1416) rfl, f20,
-      show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-  have hW := hm.sameOutside_within hA.wf (lim := [(4, 0, 8)]) wHead_within
-  have hWs : ∀ a, InLim env [(4, 0, 8)] a → scratchRet x.m0 x.S a :=
-    fun a h ↦ hx.frameLim (c := head) rfl f20 (by decide) h
-  have hwr : (g 25).toNat ≤ x.written := by have := ht.2.1; have := hx.inside; omega
-  have hrt1 := hrt.frame (hm.kept_ro hA.wf) hW fun a h ↦ hx.stackOff (hWs a h)
-  have hext1 := hext.frame hwr hW fun a h hin ↦ (hx.extOff a hin).1 (hWs a h)
-  have eg : ∀ d i, i ≠ 32 → gC [] [(.rax, 32)] [] env d i = g i := fun d i h ↦ gC_other h
-  have hrdi : NativeRustcX64.reg st1.data .rdi = 102400#64 := hm.regs .rdi _ wHead_regs.2.1
-  have hrsi : NativeRustcX64.reg st1.data .rsi = 1#64 := hm.regs .rsi _ wHead_regs.2.2
-  have hpc' : Stop.Ok env k st1 (.call "calloc" c49.i) := hpc
-  refine (calloc_call (A := head) (B := c49) (σc := []) (j := 32) (lim := [(4, 0, 8)])
-    (S := wHead.S0) (H' := Hh x) (P' := P49 x) hx hcal hA rfl rfl hb hm hpc' hrsp hrdi hrsi hrt1
-    (hm.df.trans hdf) wHead_call rfl rfl rfl (by decide) (fun _ _ ↦ rfl) (fun d a h ↦ ?_)
-    fun st2 hres ↦ ?_).mono fun st2 h ↦ ⟨_, h⟩
-  · rcases h with h | h
-    · exact .inl (covered_all (gC_gok _ _ _ _ _) wHead_cov h)
-    · refine .inr (.inl ?_)
-      show x.Exts x.start (gC [] [(.rax, 32)] [] env d 25).toNat a
-      rw [eg d 25 (by decide)]
-      exact h
-  · obtain ⟨halloc, hs2, -, hdf2⟩ := hres
-    obtain ⟨⟨f20', f21⟩, f26, f22, f23, f24, f28⟩ := hb
-    have e := eg st2.data
-    refine ⟨⟨⟨(e 20 (by decide)).trans f20', (e 21 (by decide)).trans f21⟩,
-      (e 26 (by decide)).trans f26, (e 22 (by decide)).trans f22, (e 23 (by decide)).trans f23,
-      (e 24 (by decide)).trans f24, (e 28 (by decide)).trans f28⟩, ?_, ?_, hdf2, ?_⟩
-    · rw [TaskG, e 25 (by decide), e 29 (by decide)]
-      exact ht
-    · rw [e 25 (by decide)]
-      refine hext1.frame hwr hs2 fun a h hin ↦ ?_
-      have ho := hx.extOff a hin
-      rcases h with h | h | h
-      · exact ho.2.1 h
-      · have := hx.extMapped
-        obtain ⟨i, hi, rfl⟩ := Tramp.eq_add_of_inRange hin
-        unfold Unm at h
-        have hm0 := this i hi
-        rw [Option.isNone_iff_eq_none.mp h] at hm0
-        cases hm0
-      · exact ho.1 (hx.callee_out hrsp h).1
-    · have e32 : gC [] [(.rax, 32)] [] env st2.data 32 = NativeRustcX64.reg st2.data .rax := by
-        simp [gC_rax, NativeRustcX64.reg]
-      rw [Alloc, e32]
-      rcases halloc with ⟨h0, hr⟩ | ⟨hne, hm', hnw, -, hr⟩
-      · exact .inl ⟨h0, hr⟩
-      · exact .inr ⟨hne, hm', hnw, hr⟩
-
-/-- The extent's blocks of the claim's tasks are in the extent. -/
-theorem Ok.exts_in (hx : Ok x) {a b : Nat} {p : BitVec 64}
-    (h : x.Exts a b p) : InRange x.ext (8 * (25 * (12800 * x.written))) p := by
-  obtain ⟨t, -, -, hp⟩ := h
-  exact Buf.inRange_of (b := extBuf x.ext x.written) (by have := hx.extNoWrap; exact this) hp
 
 omit [Host] in
 /-- The slot of task `t`: its two words are the environment's. -/
@@ -162,7 +63,7 @@ theorem slotByte {t : Nat} (ht : t < x.written) {j : Nat} (hj : j < 16) :
 its heap part in the extent. -/
 theorem Ok.wordsAt (hx : Ok x) {c : Cut2} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out H c P g st) (hrs : c.rs.take 9 = rs9)
+    (hA : At2 k x.m0 48 x.Out H c P g st (rtRel x.Oth)) (hrs : c.rs.take 9 = rs9)
     (hd : c.dirty = [(0, 0, 48), (4, 0, 1416)]) (h20 : g 20 = x.fr - 8#64)
     (hH : ∀ a, H g a → InRange x.ext (8 * (25 * (12800 * x.written))) a) :
     ∀ q ∈ x.ws, WordAt st.data.dmem q.1 8 q.2 := by
@@ -217,22 +118,31 @@ theorem shl4 (a : BitVec 64) : a <<< 4 = BitVec.ofNat 64 (16 * a.toNat) := by
   simp only [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
   omega
 
+/-- The 8 bytes below the frame, where a call pushes its return address: the claim's to read and write. -/
+theorem Ok.belowIn8 (hx : Ok x) {m : MachineData} (hrsp : rspOf m = x.fr) (bs : List (BitVec 64 × Nat)) : ∀ i < 8,
+    AllocRd x.S x.R x.W x.m0 bs (rspOf m - 8#64 + BitVec.ofNat 64 i) ∧ AllocWr x.S x.W x.m0 bs (rspOf m - 8#64 + BitVec.ofNat 64 i) :=
+  fun i hi ↦ by
+    have h := (hx.frameByte (i := i) (by omega)).2.1
+    rw [hrsp]
+    exact ⟨.inr (.inr (.inl h)), .inr (.inl h)⟩
+
 /-- **To the gather**: from `c49`, a failed allocation reaches `handle_error`, else the walk
 reaches `c52`. -/
-theorem c49_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out (Hh x) c49 (P49 x) g st) :
-    Eventually (step1 Host.exe)
-      (fun st' ↦ (∃ g', At2 k x.m0 48 x.Out (Hh x) c52 (P52 x) g' st') ∨ AtStop st') st := by
+theorem c49_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 48 x.Out (Hh x) c49 (P49 x bs) g st (rtRel x.Oth)) :
+    Eventually (x.tr bs)
+      (fun st' ↦ (∃ g', At2 k x.m0 48 x.Out (Hh x) c52 (P52 x) g' st' (rtRel x.Oth) ∧ g' 25 = g 25 ∧ bs = [(g' 32, 102400)]) ∨
+        AtStop st') st := by
   obtain ⟨hb, ht, hext, hdf, halloc⟩ := hA.p
   have f20 := hb.1.1
-  have hwr : (g 25).toNat ≤ x.written := by have := ht.2.1; have := hx.inside; omega
+  have hwr : (g 25).toNat ≤ x.stop := Nat.le_of_lt ht.2.1
   have htw : (g 25).toNat < x.written := by have := ht.2.1; have := hx.inside; omega
   have hws := hx.wordsAt hA rfl rfl f20 fun a h ↦ hx.exts_in h
-  have hk0 := hA.kept
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w49 ⟨trivial, trivial, trivial⟩ ?_
+  have hk0 := hA.kept.off
+  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl rfl hb bs) (cuts := cuts) (jt := jumpTable code) w49 ⟨trivial, trivial, trivial⟩ ?_
   let env := c49.envAt k g st.data
   have frm : ∀ i < 1416, (st.data.dmem.get? (x.fr - 8#64 + BitVec.ofNat 64 i)).isSome := fun i hi ↦
-    hk0 _ (hx.stackMapped (hx.frameByte hi).2.1)
+    hk0 _ (hx.stackOff (hx.frameByte hi).2.1).1 (hx.stackMapped (hx.frameByte hi).2.1)
   refine ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- `handle_error`
     have hrsp : rspOf st1.data = x.fr := by
@@ -244,7 +154,7 @@ theorem c49_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
     simp only at hpc hrsp
     subst hpc
     have hnw := hx.frameNoWrap
-    refine (stop_at hp (by decide : 949 ∈ stopSites) (m := d1) ?_ ?_).mono fun _ h ↦ .inr h
+    refine (toRun (stop_at hp (by decide : 949 ∈ stopSites) (m := d1) ?_ ?_ (hx.belowIn8 hrsp bs))).monoR fun _ h ↦ .inr h
     · rw [hrsp]
       exact fun i hi ↦ hm.kept_ro hA.wf _ (frm i (by omega))
     · rw [hrsp]
@@ -276,11 +186,7 @@ theorem c49_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
       intro h0
       rw [show env.vars 32 = g 32 from rfl, h0] at h
       exact absurd h (by decide)
-    obtain ⟨hne, hmap, hnw, hrt⟩ : g 32 ≠ 0 ∧ Mapped st.data.dmem (g 32) 102400 ∧
-        NoWrap (g 32) 102400 ∧ x.RtNow [(g 32, 102400)] st.data.dmem := by
-      rcases halloc with ⟨h0, -⟩ | h
-      · exact absurd h0 h32
-      · exact h
+    obtain ⟨hne, hmap, hnw, -, hrt, hbs⟩ := halloc.resolve_left h32
     have eg : ∀ i ∈ [20, 21, 22, 23, 24, 25, 26, 28, 29, 32, 17, 5, 18, 19], (gOf σ52 env) i = g i := by
       intro i hi
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hi
@@ -297,7 +203,7 @@ theorem c49_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
       refine ⟨fun j hj ↦ ?_, by rw [e39]; exact hx.slotNoWrap _ htw, fun r2 b2 n2 hne hb2 hro ↦ ?_,
         fun _ j hj ↦ ?_, fun h ↦ by cases h⟩
       · obtain ⟨q, hq, i, hi, e⟩ := slotB j hj
-        rw [e]; exact hk1 _ (hk0 _ (hx.wordByte hq hi).1)
+        rw [e]; exact hk1 _ (hk0 _ (hx.wordByte hq hi).2.2.1 (hx.wordByte hq hi).1)
       · have hro' : r2 ∉ c52.ro := hro.resolve_left (by decide)
         rcases regions_rs10 rfl hb2 with ⟨hr2, hb2'⟩ | ⟨rfl, -⟩
         · rcases regions_rs9 (c := c49) rfl hb2' with ⟨rfl, rfl, rfl⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ |
@@ -334,16 +240,16 @@ theorem c49_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
       w49_edge hfr hab.1 hab.2
       (covered_cov (ex := []) (fun _ _ ↦ rfl) w49_cov (H' := Hh x (gOf σ52 env)) fun a h ↦ by
         show x.Exts x.start (gOf σ52 env 25).toNat a
-        rw [eg 25 (by simp)]; exact h) ?_⟩)
+        rw [eg 25 (by simp)]; exact h) ?_, rfl, hbs⟩)
     have hk : Kept st.data.dmem st1.data.dmem := hk1
     refine ⟨hb', by rw [TaskG, eg 25 (by simp), eg 29 (by simp)]; exact ht, ?_,
-      hm.df.trans hdf, e30, by rw [eg 32 (by simp)]; exact hne, ?_, ?_, ?_⟩
+      hm.df.trans hdf, e30, by rw [eg 32 (by simp)]; exact hne, ?_, ?_, ?_,
+      by rw [eg 25 (by simp)]; exact e39⟩
     · rw [eg 25 (by simp)]
-      exact hext.frame hwr hW fun a h hin ↦ (hx.extOff a hin).1 (hWs a h)
+      exact hext.frame hx hwr hW fun a h hin ↦ (hx.mineOff hin).1 (hWs a h)
     · rw [eg 32 (by simp)]; exact fun j hj ↦ hk _ (hmap j hj)
     · rw [eg 32 (by simp)]; exact hnw
-    · rw [eg 32 (by simp)]
-      exact Tramp.RtNow.frame hrt hk hW fun a h ↦ hx.stackOff (hWs a h)
+    · rw [eg 32 (by simp)]; exact hrt
 
 end
 

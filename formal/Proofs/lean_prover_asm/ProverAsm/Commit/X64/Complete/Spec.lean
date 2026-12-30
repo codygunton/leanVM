@@ -85,17 +85,22 @@ theorem PreC.p10_29 (hp : PreC c) {g : Nat → BitVec 64} {d : MachineData} (h :
 
 /-- **A step of `complete` but its `lock xadd`**, under any step relation that takes the steps within
 `complete`'s accesses and in which `hash_many_from_state_uninit` meets its contract: from each cut but `cX`
-(`node 5`) to the return, a stop, or a cut of smaller measure. A group's cuts (`0` to `4`) go to a group's cut
-(`1` to `5`) keeping its ghosts (`Keep`); the whole level's (`6` on) stay the whole level's. -/
-theorem complete_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr)
-    (hk : Placed code k) (hp : PreC c) (hHM : HashManyR c tr) (j : Nat) (hj : j ≠ 5)
-    (g : Nat → BitVec 64) (st : MachineState) (hA : At2 k c.m0 fsz c.Out c.Hx (node j) (fact c j) g st) :
-    Eventually tr (fun st' => ((5 ≤ j ∧ c.Done st') ∨ AtStop st') ∨ ∃ j' g',
+(`node 5`) to the return or a cut of smaller measure. A group's cuts (`0` to `4`) go to a group's cut
+(`1` to `5`) keeping its ghosts (`Keep`); the whole level's (`6` on) stay the whole level's, with its ghosts too. The
+nodes' bytes are any set `Nd` that holds the nodes of the group's climb at `node 1` and of the whole level's at
+`node 7`. -/
+theorem complete_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : LiftN c Nd tr) (hk : Placed code k) (hp : PreC c) (hHM : HashManyN c Nd tr) (j : Nat) (hj : j ≠ 5)
+    (g : Nat → BitVec 64) (st : MachineState) (hA : At2 k c.m0 fsz c.Out c.Hx (node j) (fact c j) g st)
+    (hN1 : c.P10 g st.data → j = 1 →
+      ∀ q, c.groupNd (g 21).toNat (g 22).toNat (g 20).toNat (climbHeight 4 (g 20).toNat) q → Nd q)
+    (hN7 : c.P5 g st.data → j = 7 → ∀ q, c.groupNd (g 21).toNat 0 (g 20).toNat (Nat.log2 (g 20).toNat) q → Nd q) :
+    Eventually tr (fun st' => (5 ≤ j ∧ c.Done st') ∨ ∃ j' g',
       At2 k c.m0 fsz c.Out c.Hx (node j') (fact c j') g' st' ∧ μ c j' g' st'.data < μ c j g st.data ∧
-        (j ≤ 4 → j' ≤ 5 ∧ Keep g g') ∧ (6 ≤ j → 6 ≤ j')) st := by
-  match j, hA with
-  | 0, hA =>
-    refine Eventually.monoR (c8_stepR hlift hk hp hA) fun s h => ?_
+        (j ≤ 4 → j' ≤ 5 ∧ Keep g g') ∧ (6 ≤ j → 6 ≤ j' ∧ Keep g g')) st := by
+  match j, hA, hN1, hN7 with
+  | 0, hA, _, _ =>
+    refine Eventually.monoR (c8_stepN hlift hk hp hA) fun s h => ?_
     rcases h with ⟨g', h, hK⟩ | ⟨g', h, hK⟩
     · have := hp.p10_29 h.p
       refine .inr ⟨1, g', h, ?_, fun _ => ⟨by decide, hK⟩, fun h => absurd h (by decide)⟩
@@ -104,13 +109,13 @@ theorem complete_stepR {tr : MachineState → (MachineState → Prop) → Prop} 
     · refine .inr ⟨3, g', h, ?_, fun _ => ⟨by decide, hK⟩, fun h => absurd h (by decide)⟩
       show 300 * (c.rnd g' + 1) + 2 < 300 * (c.rnd g + 1) + 200
       rw [rnd_keep hK]; omega
-  | 1, hA =>
-    refine Eventually.monoR (c10_stepR hlift hk hp hHM hA) fun s ⟨g', h, hK, h29⟩ =>
+  | 1, hA, hN1, _ =>
+    refine Eventually.monoR (c10_stepN hlift hk hp hHM hA (hN1 hA.p rfl)) fun s ⟨g', h, hK, h29⟩ =>
       .inr ⟨2, g', h, ?_, fun _ => ⟨by decide, hK⟩, fun h => absurd h (by decide)⟩
     show 300 * (c.rnd g' + 1) + 2 * (g' 29).toNat + 3 < 300 * (c.rnd g + 1) + 2 * (g 29).toNat + 4
     rw [rnd_keep hK, h29]; omega
-  | 2, hA =>
-    refine Eventually.monoR (c10r_stepR hlift hk hp hA) fun s h => ?_
+  | 2, hA, _, _ =>
+    refine Eventually.monoR (c10r_stepN hlift hk hp hA) fun s h => ?_
     rcases h with ⟨g', h, hK, hlt⟩ | ⟨g', h, hK⟩
     · refine .inr ⟨1, g', h, ?_, fun _ => ⟨by decide, hK⟩, fun h => absurd h (by decide)⟩
       show 300 * (c.rnd g' + 1) + 2 * (g' 29).toNat + 4 < 300 * (c.rnd g + 1) + 2 * (g 29).toNat + 3
@@ -118,50 +123,57 @@ theorem complete_stepR {tr : MachineState → (MachineState → Prop) → Prop} 
     · refine .inr ⟨3, g', h, ?_, fun _ => ⟨by decide, hK⟩, fun h => absurd h (by decide)⟩
       show 300 * (c.rnd g' + 1) + 2 < 300 * (c.rnd g + 1) + 2 * (g 29).toNat + 3
       rw [rnd_keep hK]; omega
-  | 3, hA =>
-    refine Eventually.monoR (c12_stepR hlift hk hp hA) fun s h => ?_
-    rcases h with h | ⟨g', h, hK⟩
-    · exact .inl (.inr h)
+  | 3, hA, _, _ =>
+    refine Eventually.monoR (c12_stepN hlift hk hp hA) fun s h => ?_
+    obtain ⟨g', h, hK⟩ := h
     · refine .inr ⟨4, g', h, ?_, fun _ => ⟨by decide, hK⟩, fun h => absurd h (by decide)⟩
       show 300 * (c.rnd g' + 1) + 1 < 300 * (c.rnd g + 1) + 2
       rw [rnd_keep hK]; omega
-  | 4, hA =>
-    refine Eventually.monoR (c15_stepR hlift hk hp hA) fun s h => ?_
-    rcases h with h | ⟨g', h, hK⟩
-    · exact .inl (.inr h)
+  | 4, hA, _, _ =>
+    refine Eventually.monoR (c15_stepN hlift hk hp hA) fun s h => ?_
+    obtain ⟨g', h, hK⟩ := h
     · refine .inr ⟨5, g', h, ?_, fun _ => ⟨by decide, hK⟩, fun h => absurd h (by decide)⟩
       show 300 * (c.rnd g' + 1) < 300 * (c.rnd g + 1) + 1
       rw [rnd_keep hK]; omega
-  | 5, _ => exact absurd rfl hj
-  | 6, hA =>
-    refine Eventually.monoR (c2_stepR hlift hk hp hA) fun s h => ?_
-    rcases h with h | h | ⟨g', h, -⟩
-    · exact .inl (.inr h)
-    · exact .inl (.inl ⟨by decide, h⟩)
+  | 5, _, _, _ => exact absurd rfl hj
+  | 6, hA, _, _ =>
+    refine Eventually.monoR (c2_stepN hlift hk hp hA) fun s h => ?_
+    rcases h with h | ⟨g', h, hK⟩
+    · exact .inl ⟨by decide, h⟩
     · have := Call.p5_29 h.p
-      refine .inr ⟨7, g', h, ?_, fun h => absurd h (by decide), fun _ => by decide⟩
+      refine .inr ⟨7, g', h, ?_, fun h => absurd h (by decide), fun _ => ⟨by decide, hK⟩⟩
       show 2 * (g' 29).toNat + 1 < 200
       omega
-  | 7, hA =>
-    refine Eventually.monoR (c5_stepR hlift hk hp hHM hA) fun s ⟨g', h, _, h29⟩ =>
-      .inr ⟨8, g', h, ?_, fun h => absurd h (by decide), fun _ => by decide⟩
+  | 7, hA, _, hN7 =>
+    refine Eventually.monoR (c5_stepN hlift hk hp hHM hA (hN7 hA.p rfl)) fun s ⟨g', h, hK, h29⟩ =>
+      .inr ⟨8, g', h, ?_, fun h => absurd h (by decide), fun _ => ⟨by decide, hK⟩⟩
     show 2 * (g' 29).toNat < 2 * (g 29).toNat + 1
     rw [h29]; omega
-  | j + 8, hA =>
-    refine Eventually.monoR (c5r_stepR hlift hk hp hA) fun s h => ?_
-    rcases h with h | ⟨g', h, -, hlt⟩
-    · exact .inl (.inl ⟨by omega, h⟩)
-    · refine .inr ⟨7, g', h, ?_, fun h => absurd h (by omega), fun _ => by decide⟩
+  | j + 8, hA, _, _ =>
+    refine Eventually.monoR (c5r_stepN hlift hk hp hA) fun s h => ?_
+    rcases h with h | ⟨g', h, hK, hlt⟩
+    · exact .inl ⟨by omega, h⟩
+    · refine .inr ⟨7, g', h, ?_, fun h => absurd h (by omega), fun _ => ⟨by decide, hK⟩⟩
       show 2 * (g' 29).toNat + 1 < 2 * (g 29).toNat
       omega
 
-/-- **A step of `complete`**: from each cut to the return, a stop, or a cut of smaller measure; the
+/-- `complete_stepN` for the whole nodes' buffer. -/
+theorem complete_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr)
+    (hk : Placed code k) (hp : PreC c) (hHM : HashManyR c tr) (j : Nat) (hj : j ≠ 5)
+    (g : Nat → BitVec 64) (st : MachineState) (hA : At2 k c.m0 fsz c.Out c.Hx (node j) (fact c j) g st) :
+    Eventually tr (fun st' => (5 ≤ j ∧ c.Done st') ∨ ∃ j' g',
+      At2 k c.m0 fsz c.Out c.Hx (node j') (fact c j') g' st' ∧ μ c j' g' st'.data < μ c j g st.data ∧
+        (j ≤ 4 → j' ≤ 5 ∧ Keep g g') ∧ (6 ≤ j → 6 ≤ j')) st :=
+  (complete_stepN (Nd := c.buf) hlift hk hp hHM j hj g st hA (fun h _ => hp.p10_buf h) (fun h _ => hp.p5_buf h)).monoR
+    fun _ h => h.imp id fun ⟨j', g', h, hlt, hK4, h6⟩ => ⟨j', g', h, hlt, hK4, fun hj' => (h6 hj').1⟩
+
+/-- **A step of `complete`**: from each cut to the return or a cut of smaller measure; the
 `lock xadd` (`node 5`) one machine step (`cX_xadd`), then the arrival's end (`cXa_step`), the others
 `complete_stepR`. -/
 theorem complete_step (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S0) (j : Nat)
     (g : Nat → BitVec 64) (st : MachineState) (htop : j = 5 → ∀ s, c.pin s)
     (hA : At2 k c.m0 fsz c.Out c.Hx (node j) (fact c j) g st) :
-    Eventually (step1 Host.exe) (fun st' => ((5 ≤ j ∧ c.Done st') ∨ AtStop st') ∨ ∃ j' g',
+    Eventually (step1 Host.exe) (fun st' => (5 ≤ j ∧ c.Done st') ∨ ∃ j' g',
       At2 k c.m0 fsz c.Out c.Hx (node j') (fact c j') g' st' ∧ μ c j' g' st'.data < μ c j g st.data ∧
         (j ≤ 4 → j' ≤ 5 ∧ Keep g g') ∧ (6 ≤ j → 6 ≤ j')) st := by
   by_cases h5 : j = 5
@@ -170,7 +182,7 @@ theorem complete_step (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S
     refine .step _ _ (cX_xadd hk hp hA) fun s ⟨gx, hX, hgx⟩ => ?_
     refine Eventually.mono (cXa_step (c := { c with pin := c.arrivePin g }) hk (hp.repin _) hX) fun s h => ?_
     rcases h with ⟨h, -⟩ | ⟨g', h, h21, -, h20, hu, -⟩ | ⟨g', h, -⟩
-    · exact .inl (.inl ⟨by decide, h⟩)
+    · exact .inl ⟨by decide, h⟩
     · refine .inr ⟨0, g', { h with p := Call.P8_top (htop rfl) h.p }, ?_, fun h => absurd h (by decide),
         fun h => absurd h (by decide)⟩
       show 300 * (c.rnd g' + 1) + 200 < 300 * (c.rnd g + 1)
@@ -185,30 +197,42 @@ theorem complete_step (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S
       omega
   · exact complete_stepR lift_step1 hk hp hHM.toR j h5 g st hA
 
-/-- **`MerkleBuilder::complete` meets its contract** at the batch width `4`, with
+/-- **`complete`'s contract without a stop**: each panic of the code is past an index or a zero that the precondition
+excludes. `CompleteSpec` is the same with a stop. -/
+def CompleteRuns (S lanes : Nat) : Prop :=
+  ∀ st np up ups fp level first n, Spec (Kraken.label! completeLabel)
+    (CompletePre S lanes st np up ups fp level first n) (CompletePost S lanes st np up ups fp level first n)
+
+/-- The contract with a stop. -/
+theorem CompleteRuns.spec {S lanes : Nat} (h : CompleteRuns S lanes) : CompleteSpec S lanes :=
+  fun st np up ups fp level first n m hm => (h st np up ups fp level first n m hm).mono fun _ => .inl
+
+/-- **`MerkleBuilder::complete` returns, with its postcondition,** at the batch width `4`, with
 `hash_many_from_state_uninit`'s contract for `S0` bytes of stack and `fsz + hashManyStack S0` bytes for
 `complete`. -/
-theorem complete_spec (hk : Placed code k) {S0 S : Nat} (hHM : HashManySpec S0)
-    (hS : fsz + hashManyStack S0 ≤ S) : CompleteSpec S 4 := by
+theorem complete_runs (hk : Placed code k) {S0 S : Nat} (hHM : HashManySpec S0)
+    (hS : fsz + hashManyStack S0 ≤ S) : CompleteRuns S 4 := by
   intro st np up ups fp level first n m hpre
   let c : Call := ⟨S, S0, m, st, np, up, ups, fp, level, first, n, fun _ => True⟩
   have hp : Pre c := Pre.of hpre hS trivial
   have hl : Kraken.label! completeLabel = Host.addrOf (k + 0) := hk.label (j := 0) rfl
   rw [hl, Nat.add_zero]
   have hstep : ∀ j g st, At2 k c.m0 fsz c.Out c.Hx (node j) (fact c j) g st →
-      Eventually (step1 Host.exe) (fun st' => (c.Done st' ∨ AtStop st') ∨ ∃ j' g',
+      Eventually (step1 Host.exe) (fun st' => c.Done st' ∨ ∃ j' g',
         At2 k c.m0 fsz c.Out c.Hx (node j') (fact c j') g' st' ∧ μ c j' g' st'.data < μ c j g st.data) st :=
     fun j g st hA => (complete_step hk hp.toPreC hHM j g st (fun _ _ => trivial) hA).mono
-      fun _ h => h.imp (Or.imp_left And.right) fun ⟨j', g', h, hlt, _⟩ => ⟨j', g', h, hlt⟩
-  refine Eventually.mono (p := fun s => c.Done s ∨ AtStop s)
-    (Eventually.bind (entry_step hk hp) fun s hs => ?_) fun _ h => by
-      rcases h with ⟨h1, h2, h3, -⟩ | h
-      exacts [.inl ⟨h1, h2, h3⟩, .inr h]
+      fun _ h => h.imp And.right fun ⟨j', g', h, hlt, _⟩ => ⟨j', g', h, hlt⟩
+  refine Eventually.mono (p := c.Done)
+    (Eventually.bind (entry_step hk hp) fun s hs => ?_) fun _ ⟨h1, h2, h3, _⟩ => ⟨h1, h2, h3⟩
   rcases hs with ⟨g, hA, -⟩ | ⟨g, hA⟩
-  · exact Cfg.spec2 node (fun _ => c.Hx) (fact c) (μ c) (Q := fun s => c.Done s ∨ AtStop s) hstep
+  · exact Cfg.spec2 node (fun _ => c.Hx) (fact c) (μ c) (Q := c.Done) hstep
       (j := 0) hA
-  · exact Cfg.spec2 node (fun _ => c.Hx) (fact c) (μ c) (Q := fun s => c.Done s ∨ AtStop s) hstep
+  · exact Cfg.spec2 node (fun _ => c.Hx) (fact c) (μ c) (Q := c.Done) hstep
       (j := 6) hA
+
+/-- **`MerkleBuilder::complete` meets its contract** (`complete_runs`). -/
+theorem complete_spec (hk : Placed code k) {S0 S : Nat} (hHM : HashManySpec S0)
+    (hS : fsz + hashManyStack S0 ≤ S) : CompleteSpec S 4 := (complete_runs hk hHM hS).spec
 
 end
 

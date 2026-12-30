@@ -31,10 +31,12 @@ set_option Elab.async false
 section
 variable [Kraken.Labels]
 
-/-- **After a `spec_extend`**: the `Vec` at the frame's offset 8 holds `fs`, its blocks the call's new ones. -/
-def PE (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (fs : List FormRs) :
+/-- **After a `spec_extend`**: the `Vec` at the frame's offset 8 holds `fs`, its blocks the call's new ones, each
+nonempty form's height word at most `H`. -/
+def PE (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (H : Nat) (fs : List FormRs) :
     (Nat → BitVec 64) → MachineData → Prop :=
-  fun _ d => d.df = false ∧ ∃ σ sh, RtOk rt σ0 m0 σ d ∧ Built σ0 m0 σ d (vecAt m0 64 8) fs sh
+  fun _ d => d.df = false ∧ ∃ σ sh, RtOk rt σ0 m0 σ d ∧ Built σ0 m0 σ d (vecAt m0 64 8) fs sh ∧
+    HtsOk d.dmem sh.buf.ptr fs H
 
 end
 
@@ -109,7 +111,7 @@ the `Vec` at the frame's offset 8 holding `fs` after the leaf (`hB1`), the slice
 stopped. -/
 theorem ext_call (hspec : SpecExtendSpec rt Sr) (hS : concatFormsStack Sr H ≤ S)
     (hpre : ConcatFormsPre rt S H σ0 fa fb sa sb m0) {c B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) c P g st)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own))
     (hc : Std c = true) {Sy : SState} {st1 : MachineState} (hm : Match (c.envAt k g st.data) Sy st1.data)
     {i : Nat} (hpc : Stop.Ok (c.envAt k g st.data) k st1 (.call specExtendLabel i)) (hi : B.i = i)
     {lim : List (Nat × Nat × Nat)} (hok : callOk2 [] [] [] c B 4 Sy lim [(0, 8, 32)] [] = true)
@@ -118,18 +120,19 @@ theorem ext_call (hspec : SpecExtendSpec rt Sr) (hS : concatFormsStack Sr H ≤ 
     (hsp : Sy.reg .rsp = some (.ptr 0 0)) (hdi : Sy.reg .rdi = some (.ptr 0 8))
     {σ1 : RtState} {fs : List FormRs} {sh1 : FormsShape} (hdf1 : st1.data.df = false)
     (hrt1 : RtOk rt σ0 m0 σ1 st1.data) (hB1 : Built σ0 m0 σ1 st1.data (vecAt m0 64 8) fs sh1)
+    (hH1 : HtsOk st1.data.dmem sh1.buf.ptr fs H)
     {sv : FormsShape} {fs2 : List FormRs} {a : BitVec 64} (hsv : ∀ x ∈ sv.blocks, x ∈ sa.blocks ++ sb.blocks)
     (hpw : sv.blocks.Pairwise (fun x y => Apart x.1 x.2 y.1 y.2)) (hv0 : VecHdrAt m0.dmem a sv.buf fs2.length)
     (hF : FormsAt st1.data.dmem a fs2 sv) (hH : HeightsAt st1.data.dmem sv.buf.ptr fs2.length H)
     (hrsi : reg st1.data .rsi = sv.buf.ptr) (hrdx : reg st1.data .rdx = off (reg st1.data .rsi) (24 * fs2.length)) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) B
-      (PE rt σ0 m0 (fs ++ fs2)) g' st2) ∨ AtStop st2) st1 := by
+      (PE rt σ0 m0 H (fs ++ fs2)) g' st2 (rtRel σ0.own)) ∨ AtStop st2) st1 := by
   have hSr : specExtendStack Sr H + 64 ≤ S := hS
   have hS64 : 64 ≤ S := by omega
   have hC := ctx hpre hS64
   have hstd := std_cut hpre hS64 hA hc
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hk0 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 64 := by
     rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) hsp]
     exact (hstd.ptr 0).trans (BitVec.add_zero _)
@@ -142,7 +145,7 @@ theorem ext_call (hspec : SpecExtendSpec rt Sr) (hS : concatFormsStack Sr H ≤ 
   have hblive := hpre.2.2.2.2.2.2.2.2.1
   have hts : ∀ x ∈ sv.forms.flatMap formBlocks, x ∈ sv.blocks := fun x hx => List.mem_append_right _ hx
   have hso : ∀ x ∈ sv.blocks, x ∈ objs sa sb m0 := fun x hx => List.mem_append_right _ (hsv x hx)
-  have hpre' := ext_pre (H := H) (o := 8) (hs := heights st1.data.dmem sv.buf.ptr fs2.length) hC hpre.1.2.2.1 hSr
+  have hpre' := ext_pre_rt (H := H) (o := 8) (hs := heights st1.data.dmem sv.buf.ptr fs2.length) hC hpre.1.2.2.1 hSr
     (by decide) (by decide) hpre.2.2.1 (by decide) hrsp hk0 hrt1 hdf1 hB1 hrdi hrdx hsl (heights_length _ _ _)
     (by rw [hrsi]; exact heights_of hH)
     (fun hne => by rw [hrsi]; exact slice_hq hpre hS64 (by omega) hso hpw hv0 hne)
@@ -160,13 +163,17 @@ theorem ext_call (hspec : SpecExtendSpec rt Sr) (hS : concatFormsStack Sr H ≤ 
     rcases ha with ha | ha
     · exact (vec_byte' hC (by decide) ha).2
     · exact stack_ok hC (callee_out hC hSr hrsp ha).2.2
-  obtain ⟨σ', sh', hB2, hrt2, hrp, hdf2⟩ := built_step hB1 hrt1 hk0 hfix hrdi hQ
-  exact ⟨ext_eff hC hSr (by decide) hA hstd (fun r hr => std_none hc hr) hk1 hrsp hrt1
+  obtain ⟨σ', sh', hB2, hrt2, hrp, hdf2, hht⟩ := built_step hB1 hrt1 hk0 hfix hrdi hQ
+  have hsrc : HtsOk st1.data.dmem (reg st1.data .rsi) fs2 H := fun i hi _ => by
+    rw [hrsi]
+    exact hH i hi
+  exact ⟨ext_eff_rt (fun _ h => h) (fun _ h => .inl (.inl h)) hC hSr (by decide) hA hstd
+      (fun r hr => std_none hc hr) hk1 hrsp hrt1
       (fun x hx => hB1.2.2.2.1 x (List.mem_append_left _ hx)) hrp,
     nofun, fresh2_none hp4, by rw [hal]; nofun, by rw [hbd]; nofun,
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) hcov h))
       (fun h => .inr (.inl h)),
-    hdf2, σ', sh', hrt2, hB2⟩
+    hdf2, σ', sh', hrt2, hB2, hht H hH1 hsrc⟩
 
 end
 

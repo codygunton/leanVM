@@ -180,6 +180,7 @@ theorem eval_lit [Kraken.Labels] {E : Env} {n : Nat} : (Sym.lit n).eval E = BitV
 
 section
 variable [Host] {k S : Nat} {a : LoneArgs} {m0 : MachineData}
+  {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 /-- **The mul loop's numbers**, from the loads of a cut with `R13`'s regions. -/
 theorem mulG_of (h : LonePre S a m0) {E : Env} {blk : Sym} (hhalf : 0 < a.half)
@@ -289,10 +290,11 @@ def After22 (k S : Nat) (a : LoneArgs) (m0 : MachineData) (st : MachineState) : 
 
 set_option maxHeartbeats 1000000 in
 /-- **From `c22`.** -/
-theorem c22_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
+theorem c22_step (C : LConf tr Rd Wr S a m0)
+    (hp : Placed code k) {Sm : Nat} (hmc : McR tr Rd Wr Sm) (hSm : Sm + 400 ≤ S)
     (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) c22 (P22B S a m0) g st) :
-    Eventually (step1 Host.exe) (After22 k S a m0) st := by
+    Eventually tr (After22 k S a m0) st := by
   obtain ⟨⟨⟨hb0, hG⟩, h29⟩, hclean⟩ := hA.p
   have hR := R_of rfl h hA hG
   obtain ⟨hbe, hbl, h8l, hbw⟩ := nums a h
@@ -313,28 +315,35 @@ theorem c22_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : 
       (BinOp.apply .mul .W64 (g 4) ((Sym.load 7 0 8).eval E)) ((Sym.lit 8).eval E)) = a.blk
     rw [add64, mul64, mul64, V40, V7, h4, eval_lit, ← BitVec.ofNat_mul, ← BitVec.ofNat_mul,
       LoneArgs.blk, LoneArgs.start, Nat.mul_comm _ 8]
-  have hstop : ∀ {i ret : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label},
-      run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
-      l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data →
-      st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
-      Eventually (step1 Host.exe) (After22 k S a m0) st' := fun hw hl _ _ hm hpc hrsp =>
-    (stop_fin hp hA hR hm hw hl hpc hrsp).mono fun _ h => .inl h
+  have V48 : (Sym.load 1 48 8).eval E = BitVec.ofNat 64 a.bufLen :=
+    load_cell h hR hb0 (x := (a.env, 72)) (by simp [offs]) rfl (by omega) (by simp [LoneArgs.cells])
+  have vst := mul_val h4 V7
+  have hend : a.be + a.b * a.be ≤ a.bufLen := by omega
+  have hout : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 ((Sym.load 8 0 8).eval E) ((Sym.load 8 0 8).eval E))
+        (BitVec.ofNat 64 0) = false → (Sym.load 8 8 8).eval E = BitVec.ofNat 64 a.bufLen := fun hc => by
+    rw [eq64, and64, V8, BitVec.and_self] at hc
+    obtain ⟨p, len, hs⟩ : ∃ p len, a.src = some (p, len) := by
+      cases hq : a.src with
+      | none => rw [hq] at hc; exact absurd hc (by decide)
+      | some q => exact ⟨q.1, q.2, rfl⟩
+    rw [← (src_some h hs).2.1]
+    exact load_cell h hR hb0 (x := (a.pSrc, 16)) (by simp [offs]) rfl (by omega) (by simp [LoneArgs.cells, hs])
   have hrows : ∀ {st' : MachineState}, a.src = none →
       (∀ i < 8 * a.be, st'.data.dmem.get? (a.blk + BitVec.ofNat 64 i) =
         st.data.dmem.get? (a.blk + BitVec.ofNat 64 i)) → Rows a m0.dmem st'.data.dmem 0 0 :=
     fun hs hsame => Rows.init fun r hr l hl => by
       rw [inAt_none hs, blkAt_congr hsame hr hl, blkAt_congr hclean hr hl]
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w22
+  refine At2.walkR C.lift hp hA (in13 C h hS hR (by decide)) (cuts := cuts) (jt := jumpTable code) w22
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, rfl,
       trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP345 (by simp [stopEntries]) hm hpc (by decide),
-    fun st' ⟨hm, _, hpc⟩ => hstop wP345 (by simp [stopEntries]) hm hpc (by decide),
-    fun st' ⟨hm, _, hpc⟩ => hstop wP355 (by simp [stopEntries]) hm hpc (by decide),
+  refine ⟨fun _ ⟨_, hc, _⟩ => (dead_addC vst V7 (by omega) hc.1).elim,
+    fun _ ⟨_, hc, _⟩ => (dead_ugt (add_val vst V7) V48 (by omega) (by omega) hc.1).elim,
+    fun _ ⟨_, hc, _⟩ => (dead_ult V7 (mul_val V10 V9) (by omega) (by omega) hc.1).elim,
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨hm, hc, hpc⟩ => ?_,
-    fun st' ⟨hm, _, hpc⟩ => hstop wP350 (by simp [stopEntries]) hm hpc (by decide),
-    fun st' ⟨hm, _, hpc⟩ => hstop wP350 (by simp [stopEntries]) hm hpc (by decide),
-    fun st' ⟨hm, _, hpc⟩ => hstop wP360 (by simp [stopEntries]) hm hpc (by decide),
+    fun _ ⟨_, hc, _⟩ => (dead_addC V7 vst (by omega) hc.1).elim,
+    fun _ ⟨_, hc, _⟩ => (dead_ugt (add_val V7 vst) V48 (by omega) hend hc.1).elim,
+    fun _ ⟨_, hc, _⟩ => (dead_ugt (add_val V7 vst) (hout hc.2.2.2.1) (by omega) hend hc.1).elim,
     fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- `half = 0`: the return
     have hc0 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 ((Sym.load 9 0 8).eval E)
@@ -450,7 +459,15 @@ theorem c22_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : 
       simp only [MemcpyPre, hrdi1, hrsi1, hrdx1, hrsp1]
       refine ⟨hst, fun i hi => hk1 _ (hbm i hi), fun i hi => hk1 _ (hsm i hi), hnwb, hso.1, ?_, ?_⟩ <;>
         unfold Apart <;> omega
-    refine Eventually.mono (hA.call (B := c45) hm hpc hmc hPc rfl (σ := σ45) (res := []) (resM := [])
+    have hin1 : ∀ q, InRange (NativeRustcX64.reg st1.data .rsi) (NativeRustcX64.reg st1.data .rdx).toNat q ∨
+        scratchRet st1.data Sm q → Rd q := fun q hq => hq.elim (fun hq => by
+      rw [hrsi1, hrdx1] at hq
+      exact C.src _ ⟨(p, len), hsrc, hq⟩) fun hq => (C.stack q (scratchRet_call h hS hrsp1 (by omega) hq)).1
+    have hin2 : ∀ q, InRange (NativeRustcX64.reg st1.data .rdi) (NativeRustcX64.reg st1.data .rdx).toNat q ∨
+        scratch st1.data Sm q → Wr q := fun q hq => hq.elim (fun hq => by
+      rw [hrdi1, hrdx1] at hq
+      exact (C.block _ hq).2) fun hq => (C.stack q (scratchRet_of (scratch_call h hS hrsp1 (by omega) hq))).2
+    refine Eventually.monoR (hA.callR (B := c45) hm hpc hmc ⟨hPc, hin1, hin2⟩ rfl (σ := σ45) (res := []) (resM := [])
       (p := 13) (lim := [(4, 0, 8)]) (clim := []) (cp := [])
       (Rc := fun x => scratch st1.data Sm x ∨ InRange a.blk (8 * a.be) x) e22_45
       fun st2 hq => ?_) fun s hs => .inr (.inl ⟨_, hs⟩)

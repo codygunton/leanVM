@@ -100,13 +100,14 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {sizes : List
   {m0 : MachineData}
 
 /-- **After `malloc`**: a null buffer ends at `handle_error`; else one of the fill's loops. -/
-theorem pm_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
+theorem pm_step {Stp : MachineState → Prop} (hst : ∀ st, AllocStop st → Stp st)
+    (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 m0 sizes) g st) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 sizes m0 st' ∨
-      (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) v (PV rt σ0 m0 sizes) g' st') ∨
-      (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) t4 (PT4 rt σ0 m0 sizes) g' st') ∨
-      ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) t1 (PT1 rt σ0 m0 sizes) g' st') st := by
+    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 m0 sizes) g st (rtRel σ0.own)) :
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 sizes m0 st' ∨
+      (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) v (PV rt σ0 m0 sizes) g' st' (rtRel σ0.own)) ∨
+      (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) t4 (PT4 rt σ0 m0 sizes) g' st' (rtRel σ0.own)) ∨
+      ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) t1 (PT1 rt σ0 m0 sizes) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, h27, hnpos, σ1, hrt, hcase⟩ := hA.p
   have hn8 := len8 hpre
   have hn63 : 8 * sizes.length < 2 ^ 63 := (pre_parts hpre).2.2.2.2.2.2.1
@@ -115,7 +116,10 @@ theorem pm_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) 
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPm ⟨rfl, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (.inr (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)))
+  · exact .done _ (.inl (.inr (hst _ (.inr ⟨hpc.1, by
+      rw [show reg st'.data .rdi = _ from hm.regs .rdi (.lit 8) rfl]
+      show BitVec.ofNat 64 8 ≠ 0
+      decide⟩))))
   · have hcA := hc.1; have hcz := hc.2.2.1
     have h16 : ¬ sizes.length < 16 := by simpa [SBool.eval, Sym.eval, ult64, h3] using hcA
     have hz : g 26 ≠ 0#64 := by
@@ -137,7 +141,8 @@ theorem pm_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) 
       (fun q hq => ?_) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         .inr)
-      ⟨(Coarsen.df_leaf hm).trans hdf, h27, σ1, hbuf', 0, rfl, by omega, rfl, mask128 h27, mask16 h3 hn63,
+      ⟨(Coarsen.df_leaf hm).trans hdf, h27, σ1, hbuf', 0, rfl, by omega, rfl, mask128 h27,
+        mask16 h3 hn63,
         by show g 26 = g 26 + BitVec.ofNat 64 0; simp,
         fun l hl => by interval_cases l <;> rfl, fun i hi => absurd hi (Nat.not_lt_zero _)⟩⟩))
     simp only [v, List.mem_singleton] at hq

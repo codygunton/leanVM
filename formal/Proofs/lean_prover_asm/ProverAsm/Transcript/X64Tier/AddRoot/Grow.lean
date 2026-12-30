@@ -1,5 +1,6 @@
 module
 
+public import Elf.X64.Sym.Cfg.RtPost
 public import ProverAsm.Transcript.X64Tier.AddRoot.Tail
 public meta import Elf.X64.Sym.Cfg.At
 public meta import ProverAsm.Transcript.X64Tier.AddRoot.Cuts
@@ -82,7 +83,7 @@ theorem fine_facts {d : MachineData} (hk : Kept c.m0.dmem d.dmem) (hf : Fine c d
 
 end Entry
 
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {W : (MachineState → Prop) → MachineState → Prop}
 
 /-- The condition of the proof's room test (`jb .LBB154_5`): fewer than 32 bytes free. -/
 abbrev full : SBool :=
@@ -115,12 +116,12 @@ abbrev σRoom : List (Nat × Sym) :=
 
 /-- **With room**: from `obs2`'s leaf at `.LBB154_6`, the proof's block has 32 bytes free;
 `slot`, its region 3 in the proof's block. -/
-theorem room_leaf (hp : Placed code k) {c : Call} (he : Entry c) {g : Nat → BitVec 64}
+theorem room_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : GrowsK W k c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At k c.m0 frameSize obs2 (X c) (Pr c) g st) {S : SState}
     {st' : MachineState} (hm : Match (obs2.envAt k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + slot.i)) (hcond : full.eval (obs2.envAt k g st.data) = false)
     (hok : edgeOk σRoom obs2 slot 3 S [] = true) :
-    Eventually (step1 Host.exe) (Done c) st' := by
+    Eventually (step1 Host.exe) (RetP c) st' := by
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   have h4 : g 4 = reg c.m0 .rsi := hA.fixed.regs .rsi
   have hwf := hA.wf
@@ -186,7 +187,7 @@ theorem room_leaf (hp : Placed code k) {c : Call} (he : Entry c) {g : Nat → Bi
     (hA.next (B := slot) hm hpc (σ := σRoom) (p := 3) (lim := []) hok ?fr
       (fun q hq => ?al) (fun q hq => by cases hq)
       (fun a h => h.elim id fun h => (not_inLim_nil h).elim)
-      ⟨⟨⟨c.σ, c.h.proof, ?mid, hσ24⟩, hm.df.trans hdf⟩, hσ25⟩)
+      ⟨⟨⟨c.σ, c.h.proof, ?mid, hσ24⟩, hm.df.trans hdf⟩, hσ25⟩).toRel
   case fr =>
     intro r hr b n hb
     have hr3 : r = 3 := by
@@ -243,6 +244,7 @@ theorem room_leaf (hp : Placed code k) {c : Call} (he : Entry c) {g : Nat → Bi
       inv := hinv'
       liveApart := LibcWitness.LiveApart.kept he.liveApart hk
       got := he.got_keep he.got (hso.mono fun _ h => he.fine_stk h)
+      threads := ⟨rfl, rfl⟩
       vecNO := fun p ⟨r, hr, hin⟩ => by
         rw [List.mem_singleton] at hr
         subst hr
@@ -257,6 +259,7 @@ theorem room_leaf (hp : Placed code k) {c : Call} (he : Entry c) {g : Nat → Bi
       root := hroot'
       vec := hvec'
       room := hroom
+      cap := hR.1
       openings := hopen.1
       oblocks := hopen.2.1
       slotsLen := he.ps.2.2.2.2.1
@@ -273,17 +276,21 @@ abbrev Rres (c : Call) (m : MachineData) (p : BitVec 64) : Prop :=
   c.σ.own p ∨ scratch m c.S p ∨
     (InRange (c.ps + BitVec.ofNat 64 proofOff) 16 p ∨ InRegions c.old p) ∨ (m.dmem.get? p).isNone
 
+/-- **Fewer than 32 bytes free** (`cmpq $32; jb`), the condition of the call of `do_reserve_and_handle`. -/
+abbrev full32 : SBool := .cmp .ult .W64 (.bin .sub .W64 (.load 1 240 8) (.load 1 256 8)) (.lit 32)
+
 /-- **Without room**: from `obs2`'s leaf at the call of `do_reserve_and_handle`, the call stops,
 or grows the proof's block (`ReserveSpec`) and returns to `grown`, region 3 the 32 bytes after the
 proof's in the new block. -/
-theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : ReserveSpec c.rt c.S)
+theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : GrowsK W k c)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize obs2 (X c) (Pr c) g st)
     {S : SState} {st1 : MachineState} (hm : Match (obs2.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (obs2.envAt k g st.data) k st1 (.call reserveSym 77))
     (hok : retOk [] [24] obs2 grown 3 S limCall = true) (hlimOk : writesWithin S limCall = true)
     (hrdi : S.reg .rdi = some (.ptr 1 240)) (hrsi : S.reg .rsi = some (.load 1 256 8))
-    (hrdx : S.reg .rdx = some (.lit 32)) (hrsp : S.reg .rsp = some (.ptr 0 296)) :
-    Eventually (step1 Host.exe) (Done c) st1 := by
+    (hrdx : S.reg .rdx = some (.lit 32)) (hrsp : S.reg .rsp = some (.ptr 0 296))
+    (hful : full32.eval (obs2.envAt k g st.data) = true) :
+    Eventually (step1 Host.exe) (Done (W (RetP c)) c) st1 := by
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   have h4 : g 4 = reg c.m0 .rsi := hA.fixed.regs .rsi
   have hwf := hA.wf
@@ -314,7 +321,7 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
       (Nat.zero_le _) hi
   obtain ⟨hvecSt, -, -, -⟩ := he.fine_facts hA.kept hfine
   obtain ⟨hvec1, hopen1, hroot1, -⟩ := he.fine_facts hk hfine1
-  obtain ⟨-, -, hlen⟩ := vec_loads (E := obs2.envAt k g st.data) hvecSt h5
+  obtain ⟨hcapL, -, hlen⟩ := vec_loads (E := obs2.envAt k g st.data) hvecSt h5
   have hle := hvecSt.1.2.2.2
   have hcapLt := c.h.proof.cap.isLt
   -- The registers at the call.
@@ -359,10 +366,11 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
       omega
   obtain ⟨nS, -, nP, -, -, aSP, -, -, -, -, aB⟩ := he.geo
   -- `do_reserve_and_handle`'s precondition.
-  have hpre : ReservePreFor 1 1 false c.rt c.S c.σ c.h.proof st1.data := by
+  obtain ⟨-, rt0, hi0, hR⟩ := hR
+  have hpre : ReservePreFor 1 1 false rt0 c.S c.σ c.h.proof st1.data := by
     refine ⟨hm.df.trans hdf, ⟨⟨by rw [hrsp1N]; omega, by rw [hrsp1N]; omega,
       fun i hi => hk _ (he.stk_mapped (hin1 _ (inRange_add _ hi)))⟩,
-      c.rt.inv_frame c.σ _ _ he.inv ?_, LibcWitness.LiveApart.kept he.liveApart hk,
+      rt0.inv_frame c.σ _ _ hi0 ?_, LibcWitness.LiveApart.kept he.liveApart hk,
       fun p h => he.stkNO p (hin1 p h), he.got_keep he.got hso,
       fun l hl i hi h => he.stkGot l hl i hi (hin1 _ h)⟩,
       ?_, ?_, hvec1.2.1, (fun h => nomatch h), ?_, ?_, ?_⟩
@@ -423,11 +431,17 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
   have hst : st1 = ⟨st1.data, Kraken.Labels.label! reserveSym⟩ := by
     rw [← hpc.1]
   rw [hst]
-  refine Eventually.bind (hR c.σ c.h.proof st1.data hpre) fun st2 h2 => ?_
-  rcases h2 with ⟨hpc2, hsp2, σ', pv, ⟨hsv, hinv, hla, hso2, hown, hgot⟩, hraw2, hroom, -, -, hbl2,
-    hby2, hlive2, hmoved, hvno, -, hdf2⟩ | hstop
-  swap
-  · exact .done _ (.inr hstop)
+  have hfull : c.h.proof.cap.toNat < c.proof.length + 32 := by
+    have hf := hful
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, hcapL, hlen] at hf
+    have hf : (c.h.proof.cap - BitVec.ofNat 64 c.proof.length).toNat < 32 := of_decide_eq_true hf
+    have hlenN : (BitVec.ofNat 64 c.proof.length).toNat = c.proof.length := by rw [BitVec.toNat_ofNat]; omega
+    rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def, hlenN]; exact hle), hlenN] at hf
+    omega
+  refine hR hfull st1.data hpre hrsi1 hrdx1 hpc.2 hrdi1 (RetP c) ?_
+  rintro st2 ⟨hpc2, hsp2, σ', pv, hrt2, hraw2, ⟨hroom, hcapB⟩, -, -, hbl2,
+    hby2, hlive2, hmoved, hvno, -, -, hdf2⟩
+  obtain ⟨hsv, hinv, hla, hso2, hown, -⟩ := id hrt2
   have hso2' : SameOutside st1.data.dmem st2.data.dmem (Rres c st1.data) := by
     have h := hso2
     rw [hrdi1] at h
@@ -494,7 +508,7 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
       (fun ⟨r, hr, h⟩ => not_inRange_of_apart (aXB r (Entry.old_mem r hr)).2 nX
         (he.psBlocks r (Entry.old_mem r hr)).2 hi h)
   have hopen2 : OpenAt c σ' st2.data.dmem := by
-    refine (OpenAt.keep hopen1 hsv.2 hso2' fun p hp => ⟨fun h => ?_, fun q hq h => ?_⟩).relive
+    refine (OpenAt.keep_rt hopen1 hso2' fun p hp => ⟨fun h => ?_, fun q hq h => ?_⟩).relive
       fun q hq => (hswap q).mpr
         (.inl ⟨(hopen1.live he.ps.2.2.2.2.1 q hq).1, he.oblock_not_old hq⟩)
     · obtain ⟨j, hj, rfl⟩ := InRange.exists h
@@ -524,7 +538,8 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
   have hMid : Mid c σ' pv st2.data := {
     inv := hinv
     liveApart := hla
-    got := hgot
+    got := hrt2.got
+    threads := hrt2.threads
     vecNO := by rw [← hrdi1]; exact hvno
     own := fun p hp => by
       rcases hown p hp with h | h | h | h
@@ -540,6 +555,7 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
     root := hroot2
     vec := hvec2
     room := hroom'
+    cap := hcapB
     openings := hopen2.1
     oblocks := hopen2.2.1
     slotsLen := he.ps.2.2.2.2.1
@@ -623,8 +639,42 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
         rw [h4]
         exact aSlot (hnew he.clear_ra (show 0 < digestSize by decide))
   refine grown_spec hp he
-    (At.ret (B := grown) hA hm (hpc2.trans hpc.2) hsp2 hsv hso2' rfl hok hv ?hR hfr
-      (fun q hq => by cases hq) (fun q hq => by cases hq) ?hX ⟨⟨σ', pv, hMid, hg22⟩, hdf2⟩)
+    (At.ret_rel (B := grown) hA hm (hpc2.trans hpc.2) hsp2 (SavedRel.of_contract hsv) hso2' rfl hok hv
+      ?hR ?hmap hfr (fun q hq => by cases hq) (fun q hq => by cases hq) ?hX
+      ⟨⟨σ', pv, hMid, hg22⟩, hdf2⟩)
+  case hmap =>
+    intro r' b nA hb i hi
+    have hr : r' < 3 := by
+      by_contra hge
+      have : (obs2.regions g)[r']? = none :=
+        List.getElem?_eq_none (by simp [obs2, rs, Cut.regions]; omega)
+      rw [this] at hb
+      cases hb
+    -- A byte of a clear region is data memory after the call: it is neither the runtime's nor the old block's.
+    have hclr : ∀ {q : Region}, Clear c q → ∀ i < q.2,
+        (st2.data.dmem.get? (q.1 + BitVec.ofNat 64 i)).isSome := fun {q} hq i hi => by
+      obtain ⟨hnwq, hmapq, hnoq, holdq⟩ := hq
+      exact hsv.2 _ (fun h => h.elim (hnoq i hi) fun ⟨r, hr, h⟩ =>
+        not_inRange_of_apart (holdq r hr) hnwq (he.psBlocks r (Entry.old_mem r hr)).2 hi h)
+        (hk _ (hmapq i hi))
+    interval_cases r'
+    · have hb' : some (g 17, frameSize + 8) = some (b, nA) := hb
+      simp only [Option.some.injEq, Prod.mk.injEq] at hb'
+      obtain ⟨rfl, rfl⟩ := hb'
+      have hin := he.frame_in hA.fixed (n := frameSize + 8) (le_refl _) (inRange_add (g 17) hi)
+      obtain ⟨i', hi', hp⟩ := InRange.exists hin
+      rw [hp]
+      exact hclr he.clear_stk i' hi'
+    · have hb' : some (g 5, psSize) = some (b, nA) := hb
+      simp only [Option.some.injEq, Prod.mk.injEq] at hb'
+      obtain ⟨rfl, rfl⟩ := hb'
+      rw [h5]
+      exact hclr he.clear_ps i hi
+    · have hb' : some (g 4, digestSize) = some (b, nA) := hb
+      simp only [Option.some.injEq, Prod.mk.injEq] at hb'
+      obtain ⟨rfl, rfl⟩ := hb'
+      rw [h4]
+      exact hclr he.clear_ra i hi
   case hR =>
     intro w hw r' b nA hb hr j hj
     have hw0 : w.r = 0 ∧ 360 ≤ w.off ∧ w.off + w.n ≤ 384 := by
@@ -657,13 +707,13 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
 
 
 /-- **From `obs2`**: the proof's room tested, then `slot` or the growth of the proof's block. -/
-theorem obs2_spec (hp : Placed code k) {c : Call} (he : Entry c) (hR : ReserveSpec c.rt c.S)
+theorem obs2_spec (hp : Placed code k) {c : Call} (he : Entry c) (hR : GrowsK W k c)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize obs2 (X c) (Pr c) g st) :
-    Eventually (step1 Host.exe) (Done c) st :=
+    Eventually (step1 Host.exe) (Done (W (RetP c)) c) st :=
   At.walk hp hA wObs2 (by simp [AllOf, Stop.RetOk]; rfl)
-    ⟨fun st1 ⟨hm1, _, hpc1⟩ => reserve_leaf hp he hR hA hm1 hpc1 (by decide +kernel)
-      (by decide +kernel) rfl rfl rfl rfl,
-    fun st1 ⟨hm1, hc1, hpc1⟩ => room_leaf hp he hA hm1 hpc1 hc1.1 (by decide +kernel), trivial⟩
+    ⟨fun st1 ⟨hm1, hc1, hpc1⟩ => reserve_leaf hp he hR hA hm1 hpc1 (by decide +kernel)
+      (by decide +kernel) rfl rfl rfl rfl hc1.1,
+    fun st1 ⟨hm1, hc1, hpc1⟩ => (room_leaf hp he hR hA hm1 hpc1 hc1.1 (by decide +kernel)).mono fun _ h => .inl h, trivial⟩
 
 end
 

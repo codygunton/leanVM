@@ -5,9 +5,8 @@ public meta import ProverAsm.Witness.X64.Lanes.Tpl
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.RunClosure1Closure0
-public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.RunClosure1Closure0
 public import ProverAsm.Heavy
-public meta import ProverAsm.Heavy
+public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.RunClosure1Closure0
 
 namespace ProverAsm.Witness.X64.Tramp
 
@@ -172,6 +171,11 @@ theorem wP0_S2 : wP0.S2.reg .rsp = some (.ptr 0 8) ∧ wP0.S2.reg .rbp = some (.
     (∀ i < 8, findWrite 0 (72 + i) wP0.S2.mem =
       some (.bin .add .W64 (.load 3 0 8) (.bin .shl .W64 (.load 0 120 8) (.lit 12)), i)) ∧
     (∀ i < 8, findWrite 0 (88 + i) wP0.S2.mem = some (.load 3 16 8, i)) := by
+  heavy_decide
+
+/-- The word of the checks' first bound. -/
+theorem wP0_W80 : ∀ i < 8, findWrite 0 (80 + i) wP0.S2.mem =
+    some (.bin .shr .W64 (.bin .add .W64 (.load 2 8 8) (.lit 512)) (.lit 9), i) := by
   heavy_decide
 
 end

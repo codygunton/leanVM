@@ -34,7 +34,7 @@ script on a sponge and the proof's bytes, as the code does.
 
 - `ProvePre`: the runtime's precondition with the function's frame (`proveFrame`) and `S` bytes for
   its callees, the transcript at RDX, the witness at RSI, `committed`, the output claim at R9, the
-  read objects' bytes in `Rd`, which is apart from the stack, the opening, the transcript and its
+  read objects' bytes in `Rd`, which is data memory (`rdMap`), apart from the stack, the opening, the transcript and its
   blocks, and the runtime's memory; the round constants; the pool between two dispatches, the
   dispatch's shared memory (`FillTab.DispAt`, parameters `X`) apart from the stack, the objects and
   the read bytes; the constants `fill_eq_doubling`, `slot_weights` and `step_sums` (its permutation
@@ -45,14 +45,16 @@ script on a sponge and the proof's bytes, as the code does.
   runtime's memory, the stack and where it was unmapped; the runtime owning only what it owned, what
   was unmapped, the proof's old block and the old scratch lines; the live blocks of positive size
   kept but those; the dispatch's shared memory again, its new lines from what the runtime may own;
-- `ProveSpec`: the contract, a `SpecOrStop` (the function panics on a bad shape or a failed
+- `ProveSpec`: the contract, proved for every runtime (that the hole is left alone follows: `ProveHoleSpec`,
+  `Prove/HoleProve.lean`), a `SpecOrStop` (the function panics on a bad shape or a failed
   allocation, which are stop entries).
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
 
 open NativeRustcX64 hiding rcAddr
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Transcript
+open ProverAsm.Statement ProverAsm.Statement.Transcript
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement.TranscriptTier (ProverStateAt PsHeap Region InRegions Disjoint psSize
   RcAt rcAddr rcSize)
 open ProverAsm.Model.KeccakGkr (OutputClaim Opening)
@@ -205,12 +207,17 @@ structure ProvePre (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp) (Sc : Nat)
     InRange (reg m .rdx) psSize p → ¬ σ.own p
   rd : ∀ p, Rd p → ¬ σ.own p ∧ ¬ scratchRet m (S + proveFrame) p ∧ ¬ InRange (reg m .rdi) 48 p ∧
     ¬ InRange (reg m .rdx) psSize p ∧ ¬ InRegions h.blocks p
-  /-- The pool between two dispatches. -/
-  pool : ∃ p wp, PoolAt p wp X.T m.dmem
+  /-- The read bytes are data memory. The caller's are the witness's and the output claim's objects and heap blocks,
+  `committed`'s, and constants and vtables of the loaded image. -/
+  rdMap : ∀ p, Rd p → (m.dmem.get? p).isSome
+  /-- With two threads or more, the pool between two dispatches. -/
+  pool : 2 ≤ X.T → ∃ p wp, PoolAt p wp X.T m.dmem
   /-- The dispatch's shared memory, none of it on the stack, in the opening, the round constants,
   the transcript and its blocks, or a read byte; the read bytes no GOT slot's. -/
   disp : DispAt X σ lines m.dmem
   stackX : ∀ q, scratchRet m (S + proveFrame) q → ¬ X.Shared lines m.dmem q
+  /-- With two threads or more, the pool's threads ready for a dispatch. -/
+  there : 2 ≤ X.T → X.There σ lines m.dmem
   objX : ∀ q, InRange (reg m .rdi) 48 q ∨ InRange rcAddr rcSize q ∨ InRange (reg m .rdx) psSize q ∨
     InRegions h.blocks q → ¬ X.Shared lines m.dmem q
   rdX : ∀ q, Rd q → ¬ X.Shared lines m.dmem q ∧ GotApart q 1
@@ -272,8 +279,9 @@ def ProvePost (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp) (lines : Nat �
   let oldLine : BitVec 64 → Prop := fun p ↦
     ∃ i < X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p
   ∃ o sp' pf', drive (w.prove pl committed output) sp pf = some (o, sp', pf') ∧
-    ∃ σ' pv, RtPost rt (S + proveFrame) σ σ' (fun p ↦ InRange (reg m .rdi) 48 p ∨
-        InRange (reg m .rdx) psSize p ∨ InRegions (h.proof.block 1) p ∨ X.W lines m.dmem p) m m' ∧
+    ∃ σ' pv, RtPostRel rt (S + proveFrame) σ σ' (fun p ↦ InRange (reg m .rdi) 48 p ∨
+        InRange (reg m .rdx) psSize p ∨ InRegions (h.proof.block 1) p ∨ X.W lines m.dmem p)
+        (fun p ↦ InRegions (h.proof.block 1) p ∨ oldLine p) m m' ∧
       m'.df = false ∧
       (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions (h.proof.block 1) p ∨
         oldLine p) ∧

@@ -1,0 +1,91 @@
+module
+
+public import ProverX64V3Clmul.Execute.ExecOnce.OnceClosed
+public import ProverX64V3Clmul.Execute.ExecOnce.OnceTotal
+public import ProverX64V3Clmul.Runtime.SetupStopIn
+import ProverX64V3Clmul.Execute.SegRun.Top.Prep.JoinStopLeast
+import ProverAsm.Heavy
+
+/-!
+# `execute_once` in `cpu::prove`'s run: its stops, each at its place in the run (x86-64)
+
+**`once_tied`**: in the run from a given state, `execute_once` returns with its postcondition or stops at one of these:
+
+- a failed allocation (`AllocAbort`), anywhere;
+- a stop inside a setup of the pool that this run calls (`SetupStopIn`);
+- a stop inside a call of `segments::run` that this run makes (`SegStopIn`). It may be a capacity overflow: a segment's claim grows its vector of events with no bound below
+  `2^57` entries. Here `resume_unwind` can be a stop. It can also be one inside a setup, as `SetupStopIn` allows each stop entry there.
+
+So the plan, the walk with no segments, and the code after the interpreter stop only at a failed allocation, or inside a setup.
+-/
+
+namespace ProverX64V3Clmul.Execute.ExecOnce
+
+open NativeRustcX64 ProverAsm.Runtime
+open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
+open ProverAsm.Statement (Input ValidInput)
+open ProverAsm.Statement.TranscriptTier (Region)
+open ProverAsm.Model.Execute (Plan WalkState)
+open ProverAsm.Model.Hints (GPow)
+open ProverX64V3Clmul.DispKit (Runs StopsIn Returned SetupStopIn setupStops_abort eventually_runsBy)
+open ProverX64V3Clmul.Execute.SegRun.Top.Prep (JoinStop joinStop_ok allocAbort_ok)
+open ProverX64V3Clmul.Execute.WalkMem (fixedKit rowsHeld WalkW)
+open ProverX64V3Clmul.Runtime (AllocAbort)
+
+/-- **A stop inside a call of `segments::run` that the run from `s0` makes**: at the call's entry `m` its precondition holds, and it has not returned with its postcondition. The shared
+memory `H` of the postcondition is the one that memory shows at `m`, off the call's stack and off what the call writes, as in `SegRunIn`. The last clause is the contract at `m`: the call
+returns with that postcondition, or the run stops. -/
+@[expose] public def SegStopIn [Host] (V : ExecVocab) (rt : Runtime) (S : Nat) (s0 st : MachineState) : Prop :=
+  JoinStop st ∧ ∃ (R : BitVec 64 → Prop) (r : RtState) (H : BitVec 64 → Prop) (plan : Plan) (prog : LeanVM.Semantics.LeanIsaProgram) (T : Nat) (s : WalkState GPow)
+    (bl : List Region) (t : Option Hints.GPowHdr),
+    StopsIn (Kraken.label! segRunLabel) (fun m ↦ SegRunPre (fixedKit R rowsHeld) (topoEnv fun _ ↦ False) rt S r plan prog T s [] bl t m ∧ V.Sh.At r m.dmem H ∧
+        (∀ q, HeldMem r H q → ¬ scratchRet m (S + segRunFrame) q ∧ ¬ WalkW m bl q) ∧
+        Eventually (step1 Host.exe) (fun st ↦ Returned (SegRunPostShared (fixedKit R rowsHeld) V rt S r H plan prog T s [] bl) m st ∨ AtStop st ∨ ¬ Runs Host.exe s0 st)
+          ⟨m, Kraken.label! segRunLabel⟩)
+      (SegRunPostShared (fixedKit R rowsHeld) V rt S r H plan prog T s [] bl) s0 st
+
+public section
+
+variable [Host] {rt : Runtime} {S : Nat}
+
+/-- **`segments::run`'s contract with its own stops inside its call**, in the run from `s0`: `JoinStop` becomes `SegStopIn`. `hA`: the other stops `J`
+are stops too. -/
+theorem segRunIn_tied {V : ExecVocab} {s0 : MachineState} {G J : MachineState → Prop} {B : BitVec 64 → Prop}
+    {D : Plan → Nat → WalkState GPow → RtState → Option Hints.GPowHdr → MachineData → (BitVec 64 → Prop) → List Region → Prop}
+    (h : SegRunIn (fun st ↦ (JoinStop st ∨ J st) ∨ ¬ Runs Host.exe s0 st) V rt S B D) (hJ : ∀ st, J st → G st) (hA : ∀ st, J st → AtStop st) (hG : ∀ st, SegStopIn V rt S s0 st → G st) :
+    SegRunIn (fun st ↦ G st ∨ ¬ Runs Host.exe s0 st) V rt S B D := fun R r H plan prog T s bl t m hm ↦ by
+  by_cases hr : Runs Host.exe s0 ⟨m, Kraken.label! segRunLabel⟩
+  · refine (eventually_runsBy (R := Returned (SegRunPostShared (fixedKit R rowsHeld) V rt S r H plan prog T s [] bl) m) (fun _ h' ↦ .inl h')
+      (h R r H plan prog T s bl t m hm)).mono fun st h1 ↦ h1.1.imp_right fun hs ↦ ?_
+    rcases hs with (hs | hs) | hs
+    · exact .inl (hG st ⟨hs, R, r, H, plan, prog, T, s, bl, t, joinStop_ok.1 st hs, m, ⟨hm.1 _ fun _ hq ↦ hq.elim, hm.2.2.1, hm.2.2.2,
+        (h R r H plan prog T s bl t m hm).mono fun st h' ↦ h'.imp_right (·.imp_left fun h' ↦ h'.elim (joinStop_ok.1 st) (hA st))⟩, hr, h1.2⟩)
+    · exact .inl (hJ st hs)
+    · exact .inr hs
+  · exact .done _ (.inr (.inr hr))
+
+/-- **`execute_once` in the published run's call of `cpu::prove`**, its stops in the run from `s0`: a failed allocation; a stop inside a setup; a stop inside `segments::run`. The premises
+are `once_closed_in`'s. At the end of the run from `s0`, `eventually_tied` leaves these three only. -/
+theorem once_tied {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
+    {bl0 : List ProverAsm.Model.End.HeapBlock} {ρ : Nat} {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData} {y : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit}
+    {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code k) (hps : Placed SegmentsRun.code ks) (hkm : Placed ExecuteMemMem.code km) (hcode : OnceCode) (h : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced)
+    (hs : PublishStart (rt.withBudget Sl) tb off S0 x program bl0 ρ σ0 H0 m0) (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
+    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
+    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
+    (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (s0 : MachineState) :
+    ExecuteOnceSharedIn (fun st ↦ (AllocAbort st ∨ SetupStopIn (rt.withBudget Sl) tb off s0 st ∨ SegStopIn (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S s0 st) ∨
+      ¬ Runs Host.exe s0 st) (publishVocab tb off σ0 m0 m0.dmem) (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
+      (pagedRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 := by
+  let G (st : MachineState) : Prop := AllocAbort st ∨ SetupStopIn (rt.withBudget Sl) tb off s0 st ∨ SegStopIn (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S s0 st
+  have hset := setupStops_abort (rt := rt.withBudget Sl) (tb := tb) (off := off) (s0 := s0) (G := G) (fun _ h _ ↦ .inl h) fun _ h ↦ .inr (.inl h)
+  have hjoin := setupStops_abort (rt := rt.withBudget Sl) (tb := tb) (off := off) (s0 := s0) (G := fun st ↦ JoinStop st ∨ G st) (fun _ h _ ↦ .inr (.inl h)) fun _ h ↦ .inr (.inr (.inl h))
+  exact once_closed_seg hpl hkm hcode h hs loaded hsp hv hser hRC hdk henv h1 h2 h3 hset.alloc (fun _ h ↦ h) allocAbort_ok hset
+    (segRunIn_tied (segRun_closed hps h hx loaded hsp hv hRC hdk h1 h2 h3 (fun _ h ↦ .inl (.inl h)) hjoin) (fun _ h ↦ h)
+      (fun st h ↦ h.elim (allocAbort_ok.1 st) fun h ↦ h.elim (·.setupStop.1) fun h ↦ joinStop_ok.1 st h.1) fun _ h ↦ .inr (.inr h))
+
+end
+
+end ProverX64V3Clmul.Execute.ExecOnce
+
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.segRunIn_tied
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.once_tied

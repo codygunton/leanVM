@@ -1,20 +1,17 @@
 module
 
 public import ProverAsm.Witness.X64.Tramp.Fc.Fixed
-public import Elf.X64.Sym.Cfg.Rt
+public import ProverAsm.Runtime.X64.AllocCut
 
 /-!
 # `from_committed`'s trampoline: its calls of `calloc`
 
 The task loop allocates three blocks of `102400` bytes (the inputs, the state, `u`), each by
 `calloc(102400, 1)` through its GOT slot, from a cut with the head's regions to the cut after the
-call. `calloc_call` is that step once: `calloc`'s precondition from the cut (the callee's stack
-below the frame, the runtime now), its effect a `CallEff` (`CallEff.of_rtpost`), and after it the
-runtime now with the new block on top of the trampoline's (`RtNow.calloc`), or the failure.
+call. `Ok.heapCall` is the claim at a call of the allocator, `back_ret` the cut after it, and `calloc_ret` that after `calloc`, for every state
+that the call's return allows (`CallBack`, `CallocBack`): the runtime and the other claims may have changed all that is not the claim's own.
 
-The block is no region of the cuts: its bytes were the runtime's or unmapped at the entry
-(`RtNow`'s last clause), so the cut proof's frame allows writes to it as it allows writes to the
-outer memory.
+The blocks are no regions of the cuts: they are not the claim's own bytes at its entry, so they are outer memory.
 -/
 
 namespace ProverAsm.Witness.X64.Tramp.Fc
@@ -46,28 +43,18 @@ theorem Ok.calleeRet (hx : Ok x) {m : MachineData} (hrsp : rspOf m = x.fr - 8#64
   simp only [Ctx.rsp0] at *
   omega
 
-/-- **`calloc`'s precondition** from the frame: RSP at the frame region's base, the runtime now at
-`σ`. -/
-theorem Ok.rtPre (hx : Ok x) {m : MachineData} (hrsp : rspOf m = x.fr - 8#64)
-    (hk : Kept x.m0.dmem m.dmem) {σ : RtState} (hrt : RtAt x.rt σ m.dmem)
-    (hown : ∀ p, σ.own p → x.σ0.own p ∨ Unm x.m0 p) : RtPre x.rt x.S' σ m := by
+/-- **The claim at a call into the allocator**, RSP at the frame region's base. -/
+theorem Ok.heapCall (hx : Ok x) {st : MachineState} (hrsp : rspOf st.data = x.fr - 8#64)
+    (hk : KeptOff x.Oth x.m0.dmem st.data.dmem) (hdf : st.data.df = false) : HeapCall x.rt x.S x.S' x.m0 st := by
   obtain ⟨-, h2, -, h4⟩ := hx.fr_toNat
   have hlo := hx.lo_toNat
   have hst := hx.stack
   unfold StackOk at hst
-  have hR : (rspOf m).toNat = x.fr.toNat - 8 := by
+  have hR : (rspOf st.data).toNat = x.fr.toNat - 8 := by
     rw [hrsp, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
-  have notOwn : ∀ p, scratchRet m x.S' p → ¬ σ.own p := fun p hp ho ↦ by
-    have hs := hx.calleeRet hrsp hp
-    rcases hown p ho with h | h
-    · exact (hx.stackOff hs).1 h
-    · exact (hx.stackOff hs).2.1 h
-  refine ⟨⟨by omega, by simp only [Ctx.rsp0] at *; omega, fun i hi ↦ ?_⟩, hrt.1, hrt.2.1, notOwn,
-    hrt.2.2, fun l hl i hi hs ↦ hx.gotOffStack hl hi (hx.calleeRet hrsp hs) rfl⟩
-  refine hk _ (hx.stackMapped (hx.calleeRet hrsp ?_))
-  unfold scratchRet InRange
-  rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
-  exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi
+  refine ⟨hx.budget, ⟨by omega, by simp only [Ctx.rsp0] at *; omega, fun i hi ↦ ?_⟩, fun q hq ↦ hx.calleeRet hrsp hq, hdf⟩
+  have hs := hx.calleeRet hrsp (inRange_ofNat hi (by have := hst.2.1; simp only [Ctx.rsp0] at *; omega))
+  exact hk _ (hx.stackOff hs).1 (hx.stackMapped hs)
 
 /-- The ghosts after a call with the one register result `(.rax, j)`: RAX after it, the others
 as before. -/
@@ -113,95 +100,69 @@ theorem base_aliases_bounds (hx : Ok x) {B : Cut2} (hrs : B.rs.take 9 = rs9)
     have := hx.fr_toNat.1
     omega
 
-/-- What a call of `calloc(102400, 1)` leaves: RAX `0` and the runtime as before, or RAX a block of
-`102400` zeros, data memory that does not wrap, now the trampoline's newest; memory changed only in
-the runtime's, the unmapped at the entry and the callee's stack; the direction flag clear. -/
-def CallocRes [Kraken.Labels] (x : Ctx) (bs : List (BitVec 64 × Nat)) (m1 m2 : MachineData) : Prop :=
-  ((reg m2 .rax = 0 ∧ x.RtNow bs m2.dmem) ∨
-    (reg m2 .rax ≠ 0 ∧ Mapped m2.dmem (reg m2 .rax) 102400 ∧ NoWrap (reg m2 .rax) 102400 ∧
-      BytesAt m2.dmem (reg m2 .rax) (List.replicate 102400 0) ∧
-      x.RtNow ((reg m2 .rax, 102400) :: bs) m2.dmem)) ∧
-  SameOutside m1.dmem m2.dmem (fun a ↦ x.σ0.own a ∨ Unm x.m0 a ∨ scratch m1 x.S' a) ∧
-  Kept m1.dmem m2.dmem ∧ m2.df = false
-
-/-- **A call of `calloc(102400, 1)`** from a cut `A` with the head's regions, at the call leaf of a
-walk (`hm`, `hpc`), to the cut `B` after it with RAX the ghost `j`: given the runtime now at the
-call with the trampoline's blocks `bs`, `B`'s facts follow from what the call leaves. -/
-theorem calloc_call (hx : Ok x) (hcal : CallocSpec x.rt x.S') {A B : Cut2} {σc : List (Nat × Sym)}
+/-- **The cut `B` after a call of the allocator** at the call leaf of a walk (`hm`) from a cut `A` whose regions' bytes are fixed
+(`FixedByte`): `B`'s facts follow from what the claim knows at the return, the base ghosts kept (`he`). -/
+theorem back_ret (hx : Ok x) {A B : Cut2} {σc : List (Nat × Sym)} {res : List (Reg64 × Nat)} {l : Label}
     {H H' : (Nat → BitVec 64) → BitVec 64 → Prop} {P P' : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st st1 : MachineState} (hA : At2 k x.m0 48 x.Out H A P g st)
-    (hArs : A.rs = rs9) (hAl : A.labels = labs) (hb : BaseG x g) {S : SState}
+    {g : Nat → BitVec 64} {st st1 st2 : MachineState} (hA : At2 k x.m0 48 x.Out H A P g st (rtRel x.Oth))
+    (hfixA : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
+      FixedByte x (b + BitVec.ofNat 64 i)) (hb : BaseG x g) {S : SState}
+    (hm : Match (A.envAt k g st.data) S st1.data)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i))
+    (hrsp : rspOf st1.data = x.fr - 8#64) {bs : List (BitVec 64 × Nat)}
+    (hq : CallBack x.S x.S' x.R x.W x.m0 bs (fun _ ↦ False) st1 st2) {lim : List (Nat × Nat × Nat)}
+    (hok : callOk2 σc res [] A B 9 S lim [] [] = true) (hBrs : B.rs = rs9)
+    (hBal : B.aliases = baseAliases ++ []) (hBbd : B.bounds = [frameAlign])
+    (he : ∀ i ≤ 28, gC σc res [] (A.envAt k g st.data) st2.data i = g i)
+    (hcov : ∀ a, InLim (A.envAt k g st.data) (A.dirty ++ lim ++ []) a ∨ H g a →
+      InLim (B.envAt k (gC σc res [] (A.envAt k g st.data) st2.data) st2.data) B.dirty a ∨
+        H' (gC σc res [] (A.envAt k g st.data) st2.data) a ∨ x.Out a ∨ Unm x.m0 a)
+    (hP : P' (gC σc res [] (A.envAt k g st.data) st2.data) st2.data) :
+    At2 k x.m0 48 x.Out H' B P' (gC σc res [] (A.envAt k g st.data) st2.data) st2 (rtRel x.Oth) := by
+  have hb' : BaseG x (gC σc res [] (A.envAt k g st.data) st2.data) := by
+    obtain ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ := hb
+    exact ⟨⟨(he 20 (by omega)).trans f20, (he 21 (by omega)).trans f21⟩, (he 26 (by omega)).trans f26,
+      (he 22 (by omega)).trans f22, (he 23 (by omega)).trans f23, (he 24 (by omega)).trans f24,
+      (he 28 (by omega)).trans f28⟩
+  have hab := base_aliases_bounds (k := k) (d := st2.data) hx (by rw [hBrs]; rfl) hBal hBbd hb'
+    (fun q hq ↦ by cases hq)
+  refine At2.call_result (Qc := fun _ d ↦ d = st2.data)
+    (Rc := fun q ↦ scratch st1.data x.S' q ∨ ¬ AllocRd x.S x.R x.W x.m0 bs q) hA hm rfl hok (hq.pc.trans hpc.2) hq.rsp rfl fun st3 h3 ↦ ?_
+  rw [h3]
+  exact ⟨hq.callEff (low := InRange x.lo (x.fr - 8#64 - x.lo).toNat) (fun q h ↦ (hx.callee_out hrsp h).2) (fun _ h ↦ h.elim)
+      fun r b n hr i hi ↦ ⟨hx.fixed_rd (hfixA r b n hr i hi) bs, hx.fixed_callee (hfixA r b n hr i hi) hrsp⟩,
+    fun c hc ↦ absurd hc List.not_mem_nil, fresh2_none (by rw [hBrs]; decide), hab.1, hab.2, hcov, hP⟩
+
+/-- **The cut after a call of `calloc`**, RAX the ghost `j`. -/
+theorem calloc_ret (hx : Ok x) {A B : Cut2} {σc : List (Nat × Sym)}
+    {H H' : (Nat → BitVec 64) → BitVec 64 → Prop} {P P' : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st st1 st2 : MachineState} (hA : At2 k x.m0 48 x.Out H A P g st (rtRel x.Oth))
+    (hfixA : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
+      FixedByte x (b + BitVec.ofNat 64 i)) (hb : BaseG x g) {S : SState}
     (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "calloc" B.i))
-    (hrsp : rspOf st1.data = x.fr - 8#64) (hrdi : reg st1.data .rdi = 102400#64)
-    (hrsi : reg st1.data .rsi = 1#64) {bs : List (BitVec 64 × Nat)}
-    (hrt : x.RtNow bs st1.data.dmem) (hdf : st1.data.df = false) {j : Nat} {lim : List (Nat × Nat × Nat)}
+    (hrsp : rspOf st1.data = x.fr - 8#64) {bs bs' : List (BitVec 64 × Nat)}
+    (hq : CallocBack x.S x.S' x.R x.W x.m0 bs bs' st1 st2) {j : Nat} {lim : List (Nat × Nat × Nat)}
     (hok : callOk2 σc [(.rax, j)] [] A B 9 S lim [] [] = true) (hBrs : B.rs = rs9)
     (hBal : B.aliases = baseAliases ++ []) (hBbd : B.bounds = [frameAlign])
     (hj : 28 < j) (hσ : ∀ i ≤ 28, σc.lookup i = none)
-    (hcov : ∀ (d : MachineData) a, InLim (A.envAt k g st.data) (A.dirty ++ lim ++ []) a ∨ H g a →
-      InLim (B.envAt k (gC σc [(.rax, j)] [] (A.envAt k g st.data) d) d) B.dirty a ∨
-        H' (gC σc [(.rax, j)] [] (A.envAt k g st.data) d) a ∨ x.Out a ∨ Unm x.m0 a)
-    (hP : ∀ st2 : MachineState, CallocRes x bs st1.data st2.data →
-      P' (gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe) (fun st2 ↦
-      At2 k x.m0 48 x.Out H' B P' (gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2) st1 := by
-  obtain ⟨σ, hrtσ, htls, hlive, hown, hborn⟩ := hrt
-  have hk0 : Kept x.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-  have hcell : ∀ i < x.T, ∀ p, InRange (scratchCell (x.tbs i) x.off) scratchCellBytes p →
-      ¬ scratch st1.data x.S' p := fun i hi p hp hs ↦
-    (hx.offStack p (hx.callee_out hrsp hs).1).2.2 i hi (.inl hp)
-  have fixA : ∀ r b n, (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
-      FixedByte x (b + BitVec.ofNat 64 i) := fun r b n hr i hi ↦
-    regions_fixed hx hA hArs hAl hb hr hi
-  refine At2.call hA hm hpc (σ := σc) (hcal σ) ⟨hx.rtPre hrsp hk0 hrtσ hown, by rw [hrdi, hrsi]; decide, hdf⟩ rfl
-    (Rc := fun a ↦ σ.own a ∨ scratch st1.data x.S' a ∨ (fun _ ↦ False) a ∨
-      (st1.data.dmem.get? a).isNone) hok fun st2 ⟨hq, hdf2⟩ ↦ ?_
-  obtain ⟨σ', hpost, hres⟩ := RtNow.calloc hx.tls htls hlive hown hborn hk0 hcell hq
-  have hce := CallEff.of_rtpost (E := A.envAt k g st.data) (Out := x.Out) (B := B)
-    (g' := gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data) (p := 9) (clim := [])
-    hpost hk0 (fun a h ↦ (hown a h).imp_left .inr) (fun a h ↦ .inl (.inl (hx.callee_out hrsp h).2))
-    (fun _ h ↦ h.elim) (fun r b n hr i hi ↦ hk0 _ (hx.fixed_off (fixA r b n hr i hi)).2.2.2)
-    (fun r b n hr i hi h ↦ by
-      have hf := fixA r b n hr i hi
-      rcases h with h | h | h
-      · rcases hown _ h with h' | h'
-        · exact (hx.fixed_off hf).1 h'
-        · exact (hx.fixed_off hf).2.1 h'
-      · exact hx.fixed_callee hf hrsp h
-      · exact h)
-  have e : ∀ i, i ≤ 28 → gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data i = g i :=
-    fun i hi ↦ by
-      simp only [gC_rax, show i ≠ j by omega, ↓reduceIte, sv, hσ i hi, Option.getD_none]
-      rfl
-  have hb' : BaseG x (gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data) := by
-    obtain ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ := hb
-    exact ⟨⟨(e 20 (by omega)).trans f20, (e 21 (by omega)).trans f21⟩, (e 26 (by omega)).trans f26,
-      (e 22 (by omega)).trans f22, (e 23 (by omega)).trans f23, (e 24 (by omega)).trans f24,
-      (e 28 (by omega)).trans f28⟩
-  have hab := base_aliases_bounds (k := k) (d := st2.data) hx (by rw [hBrs]; rfl) hBal hBbd hb'
-    (fun q hq ↦ by cases hq)
-  have hn : (reg st1.data .rdi).toNat * (reg st1.data .rsi).toNat = 102400 := by
-    rw [hrdi, hrsi]; rfl
-  have hfr : Fresh2 x.m0 st2.data x.Out B (gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data) 9 :=
-    fresh2_none (by rw [hBrs]; decide)
-  refine ⟨hce, (fun c hc ↦ absurd hc List.not_mem_nil), hfr, hab.1, hab.2,
-    hcov st2.data, hP st2 ⟨?_, ?_, hpost.1.2, hdf2⟩⟩
-  · simp only [hn] at hres
-    rcases hres with ⟨h0, hr⟩ | ⟨hne, hh, -, hz, hr⟩
-    · exact .inl ⟨h0, hr⟩
-    · exact .inr ⟨hne, hh.1, hh.2.1, hz, hr⟩
-  · refine hpost.2.2.2.1.mono fun a h ↦ ?_
-    rcases h with h | h | h | h
-    · exact (hown a h).elim .inl fun h ↦ .inr (.inl h)
-    · exact .inr (.inr h)
-    · exact h.elim
-    · refine .inr (.inl ?_)
-      unfold Unm
-      cases h0 : x.m0.dmem.get? a
-      · rfl
-      · have := hk0 a (by rw [h0]; rfl)
-        rw [Option.isNone_iff_eq_none.mp h] at this; cases this
+    (hcov : ∀ a, InLim (A.envAt k g st.data) (A.dirty ++ lim ++ []) a ∨ H g a →
+      InLim (B.envAt k (gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2.data) B.dirty a ∨
+        H' (gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data) a ∨ x.Out a ∨ Unm x.m0 a)
+    (hP : P' (gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2.data) :
+    At2 k x.m0 48 x.Out H' B P' (gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2 (rtRel x.Oth) :=
+  back_ret hx hA hfixA hb hm hpc hrsp hq.1 hok hBrs hBal hBbd (fun i hi ↦ by
+    simp only [gC_rax, show i ≠ j by omega, ↓reduceIte, sv, hσ i hi, Option.getD_none]
+    rfl) hcov hP
+
+/-- **The finished blocks survive a call of the allocator.** -/
+theorem Ok.extBack (hx : Ok x) {t : Nat} (ht : t ≤ x.stop) {bs : List (BitVec 64 × Nat)} {st1 st2 : MachineState}
+    (hrsp : rspOf st1.data = x.fr - 8#64) (h : ExtDone x x.start t st1.data.dmem)
+    (hq : CallBack x.S x.S' x.R x.W x.m0 bs (fun _ ↦ False) st1 st2) : ExtDone x x.start t st2.data.dmem := fun t' h1 h2 r hr i hi ↦ by
+  have ht' : t' < x.written := by have := hx.inside; omega
+  refine (h t' h1 h2 r hr i hi).of_agree fun j hj ↦ ?_
+  have hin : x.Mine _ := hx.extWord_exts h1 (by omega) ht' hr hi hj
+  exact hq.mem _ (.inr (.inl (hx.extW _ hin))) (fun hs ↦ (hx.mineOff hin).1 (hx.callee_out hrsp hs).1) id
 
 end
 

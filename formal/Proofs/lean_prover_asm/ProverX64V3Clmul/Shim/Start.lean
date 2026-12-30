@@ -43,15 +43,15 @@ structure Hyps [Host] (PR : ProgramRepr) (C : Callees (EntryTypes Trace Block)) 
 theorem Hyps.hyp [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : Ctx}
     {x : Input} {R : BitVec 64 → Prop} (G : Hyps PR C c x R) {r : Run} (hr : RunOk PR c x r) :
     Hyp PR c x R r :=
-  ⟨G.he, hr, G.hp, G.hfree, G.hdrop, G.hmemcpy⟩
+  ⟨G.he.toEntryBase, hr, G.hp, G.hfree, G.hdrop, G.hmemcpy⟩
 
 /-- **After `start`**: the direction flag clear, the output's `length` and `fault_pc` (ghosts `66`,
 `67`) zero, and `start`'s post-state from the call's state `m1` (the runtime at `σ`, the entry's
 data memory kept) to the runtime at `σ'`. -/
 def QStarted [Kraken.Labels] (PR : ProgramRepr) (c : Ctx) (x : Input) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  d.df = false ∧ g 66 = 0#64 ∧ g 67 = 0#64 ∧ ∃ σ m1 σ', RtNow c σ m1.dmem ∧
-    Kept c.m0.dmem m1.dmem ∧ RtNow c σ' d.dmem ∧ StartPost PR x c.outp c.res σ m1 σ' d.dmem
+  d.df = false ∧ g 66 = 0#64 ∧ g 67 = 0#64 ∧ ∃ σ m1 σ', (∀ a, σ.own a → c.Fresh a) ∧
+    KeptRel (rtRel c.σ₀.own) c.m0.dmem m1.dmem ∧ RtNow c σ' d.dmem ∧ StartPost PR x c.outp c.res σ m1 σ' d.dmem
 
 /-- **The slot's words `start` returned** in `r.dh`: the program's bytes, the witness's `Vec`, the
 output's address and the public input. -/
@@ -144,10 +144,10 @@ theorem slot_load {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8)) {g : Na
   rw [addr_add, wordOf_congr fun i _ ↦ hd _]
 
 /-- The input's bytes at a cut past `start` are the entry's. -/
-theorem inp_kept (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
+theorem inp_kept (he : EntryBase c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
     (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) (hdirty : A.dirty = dirty0)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s) {i : Nat} (hi : i < 192) :
+    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) {i : Nat} (hi : i < 192) :
     s.data.dmem.get? (c.inp + BitVec.ofNat 64 i) = c.m0.dmem.get? (c.inp + BitVec.ofNat 64 i) := by
   obtain ⟨⟨hsi, -, -, -, hio, -, hib, -, -, -⟩, -, hnwi, hnwo, -, hnwb⟩ := objs_apart he
   refine kept_of he hA0 hA2 hdirty hA (held_inp he hi) (not_inRange_of_apart hib hnwi hnwb hi)
@@ -161,7 +161,7 @@ theorem inp_kept (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, fr
     (by unfold NoWrap at hnwo ⊢; rw [at', toNat_add_ofNat _ _ (by omega)]; omega) hi
 
 /-- **The rate word**: the input's word `23`. -/
-theorem input_rho (he : EntryHyp c x R) : WordAt R c.m0.dmem (at' c.inp 184) x.rho := by
+theorem input_rho (he : EntryBase c x R) : WordAt R c.m0.dmem (at' c.inp 184) x.rho := by
   obtain ⟨-, -, -, A', pI, pH, pA, pNB, pNL, pS, pE, pV, -, hw, -⟩ := he.input
   have hw23 := hw.2 23 (by simp [publicInputWords, limbWords])
   have h23 : ([pI, A'.instructions.length, pH, A'.hints.length, pA, A'.armSizes.length,
@@ -172,10 +172,10 @@ theorem input_rho (he : EntryHyp c x R) : WordAt R c.m0.dmem (at' c.inp 184) x.r
   rwa [h23] at hw23
 
 /-- **The rate word** at a cut past `start`. -/
-theorem rho_load (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
+theorem rho_load (he : EntryBase c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
     (hA1 : A.rs[1]? = some (Reg64.rdi.idx, 192)) (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32))
     (hdirty : A.dirty = dirty0) {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {s : MachineState} (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s) :
+    {g : Nat → BitVec 64} {s : MachineState} (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) :
     (Sym.load 1 184 8).eval (A.envAt c.k g s.data) = BitVec.ofNat 64 x.rho := by
   have hb1 : (A.envAt c.k g s.data).base 1 = c.inp := by
     refine Env.base_eq (n := 192) ?_
@@ -192,10 +192,10 @@ theorem rho_load (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, fr
     show s.data.dmem.get? _ = _
     rw [addr_add, inp_kept he hA0 hA2 hdirty hA (by omega)]
 
-theorem rho_lt (he : EntryHyp c x R) : x.rho < 2 ^ 64 := (input_rho he).1
+theorem rho_lt (he : EntryBase c x R) : x.rho < 2 ^ 64 := (input_rho he).1
 
 /-- The bound `startOk` and `started` state: `344(%rsp)` 16-byte aligned. -/
-theorem align344 (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
+theorem align344 (he : EntryBase c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
     {g : Nat → BitVec 64} (hfx : Fixed c.m0 frameSize g) {d : MachineData} :
     ∀ q ∈ [alignFactAt 0 344 16], (q.1.eval (A.envAt c.k g d)).toNat < q.2 := by
   intro q hq
@@ -266,11 +266,11 @@ theorem lookup_append_of {l l' : List (Nat × Sym)} {j : Nat} {v : Sym} (h : l.l
 
 /-- **The ghosts past `startOk`'s edge** under a substitution that starts with `sigStart`: the
 run's (`GW`), the output's address, the rate and the public input. -/
-theorem start_ghosts (he : EntryHyp c x R) (hr : RunOk PR c x r) (hso : SlotOk c x r)
+theorem start_ghosts (he : EntryBase c x R) (hr : RunOk PR c x r) (hso : SlotOk c x r)
     {σ : List (Nat × Sym)} (hσ : ∀ j v, sigStart.lookup j = some v → σ.lookup j = some v)
     (h66 : σ.lookup 66 = none) (h67 : σ.lookup 67 = none)
     {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH startOk (QStartOk PR c x) g s) (hg66 : g 66 = 0#64)
+    (hA : At2 c.k c.m0 frameSize c.Out NoH startOk (QStartOk PR c x) g s (rtRel c.σ₀.own)) (hg66 : g 66 = 0#64)
     (hg67 : g 67 = 0#64) (hd : ∀ p, s.data.dmem.get? p = r.dh.get? p) :
     GW r 0 0 (gOf σ (startOk.envAt c.k g s.data)) ∧
       gOf σ (startOk.envAt c.k g s.data) 22 = c.outp ∧

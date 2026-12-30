@@ -1,5 +1,6 @@
 module
 
+public import Elf.X64.Sym.Cfg.RtPost
 public import ProverAsm.Transcript.X64Tier.AddScalar.Store
 
 /-!
@@ -38,10 +39,33 @@ abbrev Rres (c : Call) (m : MachineData) (p : BitVec 64) : Prop :=
   c.σ.own p ∨ scratch m c.S p ∨
     (InRange (c.ps + BitVec.ofNat 64 proofOff) 16 p ∨ InRegions c.old p) ∨ (m.dmem.get? p).isNone
 
+/-- What `do_reserve_and_handle` called from `m` returns, as `ReserveSpec` says: its return, RSP 8
+above, the proof's `Vec` grown. -/
+abbrev RetCase (c : Call) (m : MachineData) (st2 : MachineState) : Prop :=
+  st2.pc = retOf m ∧ rspOf st2.data = rspOf m + 8#64 ∧
+    ReservePostFor 1 1 c.rt c.S c.σ c.h.proof m st2.data
+
+/-- **The call of `do_reserve_and_handle`** from the walk's leaf, as the leaf needs it: at the entry
+`m` of the callee (return address at `k + 60`, RDX `24`, RDI at the proof's `Vec`, its precondition),
+given that every return (`RetCase`) goes on to `add_scalar`'s return, the run reaches the return of
+`add_scalar` or `W`. `HCall.of_spec` is the call as `ReserveSpec` has it (`W` the stops). -/
+def HCall (W : MachineState → Prop) (c : Call) (k : Nat) : Prop :=
+  ∀ m : MachineData, retOf m = Host.addrOf (k + 60) → reg m .rdx = 24#64 →
+    reg m .rdi = c.ps + BitVec.ofNat 64 proofOff →
+    ReservePreFor 1 1 false c.rt c.S c.σ c.h.proof m →
+    (∀ st2, RetCase c m st2 → Eventually (step1 Host.exe) (Ret c) st2) →
+    Eventually (step1 Host.exe) (DoneW W c) ⟨m, Kraken.Labels.label! reserveSym⟩
+
+/-- `ReserveSpec`: the stops are `AtStop`. -/
+theorem HCall.of_spec {c : Call} {k : Nat} (hR : ReserveSpec c.rt c.S) : HCall AtStop c k :=
+  fun m _ _ _ hpre K => (hR c.σ c.h.proof m hpre).bind fun st2 h2 =>
+    h2.elim (fun r => (K st2 r).mono fun _ h => .inl h) fun s => .done _ (.inr s)
+
 /-- **Without room**: from the store's leaf at the call of `do_reserve_and_handle`, the call
 stops, or grows the proof's block (`ReserveSpec`) and returns to `grown`, region 3 the 24 bytes
 after the proof's in the new block. -/
-theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : ReserveSpec c.rt c.S)
+theorem reserve_leaf (hp : Placed code k) {c : Call} {W : MachineState → Prop} (he : Entry c)
+    (hH : HCall W c k)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize join (X c) (Pj c) g st)
     {cc : Nat} (hcc : (g 18).toNat = cc) {S : SState} {st1 : MachineState}
     (hm : Match (join.envAt k g st.data) S st1.data)
@@ -50,7 +74,7 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
     (hrdi : S.reg .rdi = some (.ptr 1 240)) (hrsi : S.reg .rsi = some (.load 1 256 8))
     (hrdx : S.reg .rdx = some (.lit 24)) (hrsp : S.reg .rsp = some (.ptr 0 296))
     (hfw : ∀ j < 240, findWrite 1 j S.mem = storedAt cc j) :
-    Eventually (step1 Host.exe) (Done c) st1 := by
+    Eventually (step1 Host.exe) (DoneW W c) st1 := by
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   have h4 : g 4 = reg c.m0 .rsi := hA.fixed.regs .rsi
   have hwf := hA.wf
@@ -182,11 +206,11 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
   have hst : st1 = ⟨st1.data, Kraken.Labels.label! reserveSym⟩ := by
     rw [← hpc.1]
   rw [hst]
-  refine Eventually.bind (hR c.σ c.h.proof st1.data hpre) fun st2 h2 => ?_
-  rcases h2 with ⟨hpc2, hsp2, σ', pv, ⟨hsv, hinv, hla, hso2, hown, hgot⟩, hraw2, hroom, -, -, hbl2,
-    hby2, hlive2, hmoved, hvno, -, hdf2⟩ | hstop
-  swap
-  · exact .done _ (.inr hstop)
+  refine hH st1.data hpc.2 ((hm.regs .rdx _ hrdx).trans rfl) hrdi1 hpre ?_
+  intro st2 h2
+  obtain ⟨hpc2, hsp2, σ', pv, hrt2, hraw2, hroom, -, -, hbl2,
+    hby2, hlive2, hmoved, hvno, -, -, hdf2⟩ := h2
+  obtain ⟨hsv, hinv, hla, hso2, hown, -⟩ := id hrt2
   have hso2' : SameOutside st1.data.dmem st2.data.dmem (Rres c st1.data) := by
     have h := hso2
     rw [hrdi1] at h
@@ -244,7 +268,7 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
     rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, addr_add, addr_add]
     exact nRps _ (by omega) (.inr (by omega))
   have hopen2 : OpenAt c σ' st2.data.dmem := by
-    refine (OpenAt.keep hopen1 hsv.2 hso2' fun p hp => ⟨fun h => ?_, fun q hq h => ?_⟩).relive
+    refine (OpenAt.keep_rt hopen1 hso2' fun p hp => ⟨fun h => ?_, fun q hq h => ?_⟩).relive
       fun q hq => (hswap q).mpr
         (.inl ⟨(hopen1.live he.ps.2.2.2.2.1 q hq).1, he.oblock_not_old hq⟩)
     · obtain ⟨j, hj, rfl⟩ := InRange.exists h
@@ -274,7 +298,8 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
   have hMid : Mid c σ' pv st2.data := {
     inv := hinv
     liveApart := hla
-    got := hgot
+    got := hrt2.got
+    threads := hrt2.threads
     vecNO := by rw [← hrdi1]; exact hvno
     own := fun p hp => by
       rcases hown p hp with h | h | h | h
@@ -372,8 +397,42 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
         rw [h4]
         exact aSlot (hnew he.clear_x (show 0 < scalarSize by decide))
   refine grown_spec hp he
-    (At.ret (B := grown) hA hm (hpc2.trans hpc.2) hsp2 hsv hso2' rfl hok hv ?hR hfr
-      (fun q hq => by cases hq) (fun q hq => by cases hq) ?hX ⟨⟨σ', pv, hMid, hg22⟩, hlimbs, hdf2⟩)
+    (At.ret_rel (B := grown) hA hm (hpc2.trans hpc.2) hsp2 (SavedRel.of_contract hsv) hso2' rfl hok hv
+      ?hR ?hmap hfr (fun q hq => by cases hq) (fun q hq => by cases hq) ?hX
+      ⟨⟨σ', pv, hMid, hg22⟩, hlimbs, hdf2⟩)
+  case hmap =>
+    intro r' b nA hb i hi
+    have hr : r' < 3 := by
+      by_contra hge
+      have : (join.regions g)[r']? = none :=
+        List.getElem?_eq_none (by simp [join, afterDuplex, Cut.regions]; omega)
+      rw [this] at hb
+      cases hb
+    -- A byte of a clear region is data memory after the call: it is neither the runtime's nor the old block's.
+    have hclr : ∀ {q : Region}, Clear c q → ∀ i < q.2,
+        (st2.data.dmem.get? (q.1 + BitVec.ofNat 64 i)).isSome := fun {q} hq i hi => by
+      obtain ⟨hnwq, hmapq, hnoq, holdq⟩ := hq
+      exact hsv.2 _ (fun h => h.elim (hnoq i hi) fun ⟨r, hr, h⟩ =>
+        not_inRange_of_apart (holdq r hr) hnwq (he.psBlocks r (Entry.old_mem r hr)).2 hi h)
+        (hk _ (hmapq i hi))
+    interval_cases r'
+    · have hb' : some (g 17, frameSize + 8) = some (b, nA) := hb
+      simp only [Option.some.injEq, Prod.mk.injEq] at hb'
+      obtain ⟨rfl, rfl⟩ := hb'
+      have hin := he.frame_in hA.fixed (n := frameSize + 8) (le_refl _) (inRange_add (g 17) hi)
+      obtain ⟨i', hi', hp⟩ := InRange.exists hin
+      rw [hp]
+      exact hclr he.clear_stk i' hi'
+    · have hb' : some (g 5, psSize) = some (b, nA) := hb
+      simp only [Option.some.injEq, Prod.mk.injEq] at hb'
+      obtain ⟨rfl, rfl⟩ := hb'
+      rw [h5]
+      exact hclr he.clear_ps i hi
+    · have hb' : some (g 4, scalarSize) = some (b, nA) := hb
+      simp only [Option.some.injEq, Prod.mk.injEq] at hb'
+      obtain ⟨rfl, rfl⟩ := hb'
+      rw [h4]
+      exact hclr he.clear_x i hi
   case hR =>
     intro w hw r' b nA hb hr j hj
     have hw0 : w.r = 0 ∧ 328 ≤ w.off ∧ w.off + w.n ≤ 368 := by

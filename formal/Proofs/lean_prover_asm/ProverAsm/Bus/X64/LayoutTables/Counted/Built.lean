@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LayoutTables.Counted.Facts
 public import ProverAsm.Bus.X64.LayoutTables.Heap
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `counted`'s closure: the result as it grows
@@ -121,6 +122,20 @@ def Built (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) (a
 
 end
 
+/-- **The height words of a slice's nonempty forms** from `p` in `d`, each at most `H`. -/
+def HtsOk (d : DataMem) (p : BitVec 64) (fs : List FormRs) (H : Nat) : Prop :=
+  ∀ i (h : i < fs.length), fs[i].terms ≠ [] → ∃ v, UsizeAt d (off p (24 * i + 8)) v ∧ v ≤ H
+
+/-- **Height words carried** by a change that keeps a vector's blocks. -/
+theorem HtsOk.move {d d' : DataMem} {a : BitVec 64} {fs : List FormRs} {s : FormsShape} {H : Nat}
+    (hf : FormsAt d a fs s) (hg : Agree d d' s.blocks) (hh : HtsOk d s.buf.ptr fs H) : HtsOk d' s.buf.ptr fs H :=
+  fun i hi hne => by
+    obtain ⟨v, hu, hle⟩ := hh i hi hne
+    refine ⟨v, UsizeAt.move hu fun j hj => ?_, hle⟩
+    obtain ⟨r, hr, hin⟩ := Buf.inElem (size := 24) (j := 8 + j) hf.1.2.2.2.1 hi (by omega)
+    have := hg _ ⟨r, List.mem_append_left _ hr, hin⟩
+    simpa [off, BitVec.add_assoc, ← BitVec.ofNat_add, Nat.add_assoc] using this
+
 /-- A buffer's block: a nonempty `Vec`'s, its elements. -/
 theorem buf_mem {b : Buf} {size l : Nat} (hl : l ≤ b.cap) (h0 : 0 < l) : (b.ptr, size * b.cap) ∈ b.block size := by
   unfold Buf.block
@@ -134,18 +149,23 @@ variable [Kraken.Labels] {rt : Runtime} {σ0 σ : RtState} {m0 d1 d2 : MachineDa
 
 /-- **A pass**: `spec_extend` from the `Vec` at `v` (RDI) appends `fs2`'s clones. The runtime at `σ` in `d1`
 (`RtOk`), the `Vec` and `spec_extend`'s stack
-data memory at the entry and none of the runtime's. -/
-theorem built_step (hB : Built σ0 m0 σ d1 v fs sh) (hrt : RtOk rt σ0 m0 σ d1) (hk0 : Kept m0.dmem d1.dmem)
+data memory at the entry and none of the runtime's. The height words of the nonempty forms carry: the old forms'
+with their bytes, the clones' from the slice's (RSI). -/
+theorem built_step (hB : Built σ0 m0 σ d1 v fs sh) (hrt : RtOk rt σ0 m0 σ d1)
+    (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem)
     (hfix : ∀ a, InRange v 24 a ∨ scratch d1 Sr a → (m0.dmem.get? a).isSome ∧ ¬σ0.own a)
     (hv : reg d1 .rdi = v)
     (hpost : SpecExtendPost rt Sr σ sh.buf fs.length fs2 d1 d2) :
     ∃ σ' sh', Built σ0 m0 σ' d2 v (fs ++ fs2) sh' ∧ RtOk rt σ0 m0 σ' d2 ∧
-      RtPost rt Sr σ σ' (fun a => InRange v 24 a ∨ InRegions (sh.buf.block 24) a) d1 d2 ∧ d2.df = false := by
+      RtPostGive rt Sr σ σ' (fun a => InRange v 24 a ∨ InRegions (sh.buf.block 24) a)
+        (InRegions (sh.buf.block 24)) d1 d2 ∧ d2.df = false ∧
+      ∀ H, HtsOk d1.dmem sh.buf.ptr fs H → HtsOk d1.dmem (reg d1 .rsi) fs2 H →
+        HtsOk d2.dmem sh'.buf.ptr (fs ++ fs2) H := by
   obtain ⟨hF, hcap, hsw, hnb, hpw⟩ := hB
   obtain ⟨hvec, hlen, hfa⟩ := hF
-  obtain ⟨σ', b', ts', hrp, hvec', hcap', hbytes, hsl, -, hsw', hb', hcl, hpw', hno, hdf⟩ := hpost
+  obtain ⟨σ', b', ts', hrp, hvec', hcap', hbytes, hsl, hht, -, hsw', hb', hcl, hpw', hno, hdf, hhk⟩ := hpost
   rw [hv] at hrp hvec' hno
-  have hla := hrp.2.2.1
+  have hla := hrp.apart
   -- the bytes of a block handed out during the call are not the frame's or the stack's
   have hnew : ∀ {a : BitVec 64}, (σ0.own a ∨ Unm m0 a) → ¬(InRange v 24 a ∨ scratch d1 Sr a) := fun ho hf => by
     obtain ⟨hm, hn⟩ := hfix _ hf
@@ -154,14 +174,15 @@ theorem built_step (hB : Built σ0 m0 σ d1 v fs sh) (hrt : RtOk rt σ0 m0 σ d1
     · unfold Unm at ho; rw [Option.isNone_iff_eq_none.mp ho] at hm; cases hm
   -- what the runtime owns after the pass was the entry's or unmapped then
   have hown : ∀ a, σ'.own a → σ0.own a ∨ Unm m0 a := fun a ho => by
-    rcases hrp.2.2.2.2.1 a ho with h | h | h
+    rcases hrp.owns a ho with h | h | h
     · exact hrt.2 a h
-    · exact .inr (unm_of_kept hk0 h)
+    · exact (hk0.isNoneRt h).imp_right fun h' => by unfold Unm; exact h'
     · rcases h with h | h
       · exact absurd ho (hno a ⟨_, List.mem_singleton_self _, h⟩)
       · obtain ⟨x, hx, i, hi, rfl⟩ := InRegions.cases h
         exact ((hnb x (List.mem_append_left _ hx)).2.2 i hi).1
-  have hrt' : RtOk rt σ0 m0 σ' d2 := ⟨⟨hrp.2.1, hla, hrp.2.2.2.2.2⟩, hown⟩
+  have hrt' : RtOk rt σ0 m0 σ' d2 := ⟨⟨hrp.inv, hla, hrp.got⟩, hown, hrt.hole.trans hhk,
+    hrp.threads.1.trans hrt.threads.1, hrp.threads.2.trans hrt.threads.2⟩
   -- the old trees are none of the old buffer's
   have htsb : ∀ x ∈ sh.forms.flatMap formBlocks, ∀ i < x.2,
       ¬InRegions (sh.buf.block 24) (x.1 + BitVec.ofNat 64 i) := fun x hx i hi =>
@@ -172,7 +193,7 @@ theorem built_step (hB : Built σ0 m0 σ d1 v fs sh) (hrt : RtOk rt σ0 m0 σ d1
   have hag : Agree d1.dmem d2.dmem (sh.forms.flatMap formBlocks) := fun a ha => by
     obtain ⟨x, hx, i, hi, rfl⟩ := InRegions.cases ha
     have hn := hnb x (List.mem_append_right _ hx)
-    refine hrp.2.2.2.1 _ fun h => ?_
+    refine hrp.frame _ fun h => ?_
     rcases h with h | h | h | h
     · exact (hn.2.2 i hi).2 h
     · exact hnew (hn.2.2 i hi).1 (.inr h)
@@ -203,7 +224,31 @@ theorem built_step (hB : Built σ0 m0 σ d1 v fs sh) (hrt : RtOk rt σ0 m0 σ d1
     simp only [FormsShape.blocks, List.flatMap_append, List.append_assoc]
     exact hr2.trans (List.Perm.append_left _ ((List.Perm.append_left _ hrest).trans hc))
   refine ⟨σ', ⟨b', sh.forms ++ ts'⟩, ⟨⟨by rw [List.length_append]; exact hvec',
-      formSlice_append hmoved hsl⟩, hcap', hP, fun x hx => ?_, ?_⟩, hrt', hrp, hdf⟩
+      formSlice_append hmoved hsl⟩, hcap', hP, fun x hx => ?_, ?_⟩, hrt', hrp, hdf, fun H h1 h2 i hi hne => ?_⟩
+  rotate_left 2
+  · -- the height words: an old form's moved with the buffer, a clone's its source's
+    show ∃ w, UsizeAt d2.dmem (off b'.ptr (24 * i + 8)) w ∧ w ≤ H
+    rcases Nat.lt_or_ge i fs.length with hi1 | hi1
+    · rw [List.getElem_append_left hi1] at hne
+      obtain ⟨w, hw, hwH⟩ := h1 i hi1 hne
+      have hm := hnb _ (List.mem_append_left _ (buf_mem (size := 24) hvec.2.2.2.1 (by omega : 0 < fs.length)))
+      exact ⟨w, UsizeAt.move hw (same_of_bytesOf hbytes (fun j hj => hm.1 j (show j < 24 * sh.buf.cap by
+        have := hvec.2.2.2.1; omega)) (by omega)), hwH⟩
+    · have hi2 : i - fs.length < fs2.length := by simp only [List.length_append] at hi; omega
+      rw [List.getElem_append_right hi1] at hne
+      obtain ⟨w, hw, hwH⟩ := h2 _ hi2 hne
+      obtain ⟨u, hu, hu'⟩ := hht _ hi2 hne
+      have e : u = w := by
+        have e := congrArg BitVec.toNat ((word_of_usizeAt hu).symm.trans (word_of_usizeAt hw))
+        rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hu.1, Nat.mod_eq_of_lt hw.1] at e
+      refine ⟨w, ?_, hwH⟩
+      rw [← e]
+      have ha : off (off b'.ptr (24 * fs.length)) (24 * (i - fs.length) + 8) = off b'.ptr (24 * i + 8) := by
+        rw [off, off, off, BitVec.add_assoc, ← BitVec.ofNat_add]
+        congr 2
+        omega
+      rw [← ha]
+      exact hu'
   · -- each block handed out during the call
     have hlive : x ∈ σ'.live := hP.mem_iff.mpr (List.mem_append_left _ hx)
     obtain ⟨hmap, hnw, -⟩ := hla.2.2 x hlive
@@ -214,14 +259,14 @@ theorem built_step (hB : Built σ0 m0 σ d1 v fs sh) (hrt : RtOk rt σ0 m0 σ d1
       · exact ((hnb x (List.mem_append_left _ h)).2.2 i hi).1
       · rcases ((hH x h).2.2 i hi).1 with h' | h' | h'
         · exact hrt.2 _ h'
-        · exact .inr (unm_of_kept hk0 h')
+        · exact (hk0.isNoneRt h').imp_right fun h'' => by unfold Unm; exact h''
         · obtain ⟨y, hy, j, hj, he⟩ := InRegions.cases h'
           rw [he]
           exact ((hnb y (List.mem_append_left _ hy)).2.2 j hj).1
     · exact ((hnb x (List.mem_append_right _ h)).2.2 i hi).1
     · rcases ((hcl x h).2.2 i hi).1 with h' | h' | h'
       · exact hrt.2 _ h'
-      · exact .inr (unm_of_kept hk0 h')
+      · exact (hk0.isNoneRt h').imp_right fun h'' => by unfold Unm; exact h''
       · obtain ⟨y, hy, j, hj, he⟩ := InRegions.cases h'
         rw [he]
         exact ((hnb y (List.mem_append_left _ hy)).2.2 j hj).1
@@ -259,6 +304,7 @@ theorem built_step (hB : Built σ0 m0 σ d1 v fs sh) (hrt : RtOk rt σ0 m0 σ d1
     rcases List.mem_append.mp hx with hx | hx
     · exact hbts y hy x hx
     · exact hp3 y hy x hx
+
 end
 
 end

@@ -35,7 +35,7 @@ the `Flushes`' two buffers and the blocks `X s` of the forms moved in, and pushe
 theorem g_rows {l : Label} {S' : Nat} {Pc : RtState → GShape → MachineData → Prop}
     {Qc : RtState → GShape → MachineData → MachineData → Prop}
     (hspec : ∀ σ s, SpecOrStop (Kraken.label! l) (Pc σ s) (Qc σ s)) (hSr : S' + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true)
+    (hpre : TablesPreI rt S σ0 m0) {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true)
     {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) (hBr : B.rs = A.rs.take 10) (hAl : LabsOk A = true)
     (hBal : B.aliases = [])
     (hBb : B.bounds = alignedG) (hbn : BornG A = true) {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat}
@@ -61,7 +61,7 @@ theorem g_rows {l : Label} {S' : Nat} {Pc : RtState → GShape → MachineData �
       gC [] [] [] (A.envAt k g st.data) d2 j = g j)
     (hPc : ∀ σ s, RtOk rt σ0 m0 σ st1.data → σ.live.Perm (([] ++ (r.rb g ++ s.blocks r)) ++ σ0.live) →
       (∀ x ∈ [] ++ (r.rb g ++ s.blocks r), NewBlk σ0 m0 σ st1.data x.1 x.2) →
-      GAt r st1.data.dmem (fr0 m0) s → rspOf st1.data = fr0 m0 → Kept m0.dmem st1.data.dmem →
+      GAt r st1.data.dmem (fr0 m0) s → rspOf st1.data = fr0 m0 → KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem →
       st1.data.df = false → Pc σ s st1.data)
     (hQc : ∀ σ s d2, Qc σ s st1.data d2 → RowsPost rt S' σ (fr0 m0 + BitVec.ofNat 64 r.fo) s.fl.push.buf
       s.fl.pull.buf f.push.length f.pull.length push pull (X s) st1.data d2) :
@@ -80,10 +80,10 @@ theorem g_rows {l : Label} {S' : Nat} {Pc : RtState → GShape → MachineData �
   refine ⟨sk s, gone, rowsBlocks s.fl, hk, hperm, hbl s hat, fun σ d2 hq => ?_⟩
   obtain ⟨σ', bP', bL', sP, sL, hpost, hvP, hvL, hcP, hcL, hbyP, hbyL, hfP, hfL, hrest⟩ := hQc σ s d2 hq
   dsimp only at hrest
-  obtain ⟨-, hswap, hbP, hbL, hfr, -, hno, hdf2⟩ := hrest
+  obtain ⟨-, hswap, hbP, hbL, hfr, -, hno, hdf2, hhk⟩ := hrest
   refine ⟨σ', bP'.block 24 ++ bL'.block 24 ++ (sP.blocks ++ sL.blocks), _, hpost, fun a h => ?_,
     fun a h hg => ?_, ⟨_, _, [], hswap, by rw [List.append_nil], by rw [List.append_nil]⟩, fun b hb i hi => ?_,
-    hdf2, fun hagY hat2 => ?_⟩
+    hdf2, hhk, fun hagY hat2 => ?_⟩
   · rcases h with h | h
     · exact .inl ⟨(r.fo, 48), List.mem_cons_self, h⟩
     · exact .inr h
@@ -94,10 +94,10 @@ theorem g_rows {l : Label} {S' : Nat} {Pc : RtState → GShape → MachineData �
     · rcases List.mem_append.mp hb with hb | hb
       · rcases hbP with rfl | hbP
         · exact .inr (.inr (hgo ⟨b, List.mem_append_left _ hb, inRange_add hi⟩))
-        · exact ((hbP b hb).2.2 i hi).1.imp_right (Or.imp_right hgo)
+        · exact ((hbP b hb).2.2 i hi).1
       · rcases hbL with rfl | hbL
         · exact .inr (.inr (hgo ⟨b, List.mem_append_right _ hb, inRange_add hi⟩))
-        · exact ((hbL b hb).2.2 i hi).1.imp_right (Or.imp_right hgo)
+        · exact ((hbL b hb).2.2 i hi).1
     · exact ((hfr b hb).2.2 i hi).1.imp_right (Or.imp_right fun h =>
         h.imp fun y hy => ⟨List.mem_append_right _ hy.1, hy.2⟩)
   · -- the `Flushes` with its new row

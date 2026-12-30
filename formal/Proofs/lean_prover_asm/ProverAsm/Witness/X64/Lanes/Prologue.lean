@@ -81,12 +81,12 @@ theorem toNat_push : (c.rsp0 - 48#64).toNat = c.rsp0.toNat - 48 := by
 
 /-- `.LCPI214_5`'s bytes. -/
 theorem table5 : BytesAt c.m0.dmem (lbl5) [255, 0] ∧ NoWrap (lbl5) 2 := by
-  have := h.tables (".LCPI214_5", [255, 0], 2) (by simp [lanesTables])
+  have := h.tables (".LCPI214_5", [255, 0], 1) (by simp [lanesTables])
   exact ⟨this.1, this.2.1⟩
 
 theorem table5_apart {a : BitVec 64} {n : Nat} (h1 : c.rsp0.toNat - c.S ≤ a.toNat)
     (h2 : a.toNat + n ≤ c.rsp0.toNat + 8) (hn : 0 < n) : Apart a n (lbl5) 2 :=
-  h.apart_table h1 h2 hn (t := (".LCPI214_5", [255, 0], 2)) (by simp [lanesTables])
+  h.apart_table h1 h2 hn (t := (".LCPI214_5", [255, 0], 1)) (by simp [lanesTables])
 
 set_option maxRecDepth 4000 in
 /-- **The prologue's environment is well formed.** -/
@@ -309,14 +309,19 @@ theorem prologue_leaf {d : MachineData} (hm : Match (pEnv c) wP.S0 d) : c.LaneIn
 end Call.Ok
 
 section
-variable [Host] {c : Call}
+variable [Host] {c : Call} {rt : Runtime}
 
 /-- **The prologue**: from the closure's entry, the machine reaches the lane loop's head for lane
 `0`. -/
 theorem prologue_spec {k : Nat} (hp : Placed code k) (h : c.Ok) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + laneAt) ∧ c.LaneInv 0 st.data)
+    Eventually (RunStepIn Host.exe rt c.Rd c.Wr) (fun st ↦ st.pc = Host.addrOf (k + laneAt) ∧ c.LaneInv 0 st.data)
       ⟨c.m0, Host.addrOf (k + 0)⟩ :=
-  walk_then hp wP h.pEnv_wf ⟨trivial, trivial⟩ rfl h.pEnv_match ⟨fun _ hl ↦
+  have hF := h.F_facts; have hS := h.rsp0_ge; have hSd : c.S = c.S' + 1328 := rfl; have hP := h.toNat_push
+  walk_thenRun hp wP h.pEnv_wf (.of ⟨ProverAsm.Runtime.rwIn (h.stack_in (a := c.F) (n := 1248) (by omega) (by omega)),
+    ProverAsm.Runtime.rwIn (h.stack_in (a := c.rsp0 - 48#64) (n := 56) (by omega) (by omega)),
+    ProverAsm.Runtime.roIn (show 2 ∈ [2] by decide) fun i hi ↦ .inr (.inr (.inr (.inl ⟨(".LCPI214_5", [255, 0], 1),
+        by simp [lanesTables], inRange_ofNat hi (by decide)⟩))), trivial⟩) ⟨trivial, trivial⟩ rfl h.pEnv_match
+        ⟨fun _ hl ↦
     .done _ ⟨hl.2.2, h.prologue_leaf hl.1⟩, trivial⟩
 
 end

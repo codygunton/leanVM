@@ -44,7 +44,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : Mach
 /-- **`flushes.pair(push, pull)`**, from `gC2` to `gPr`: JUMP's `Flushes` its last row, the two concatenations
 moved into it. -/
 theorem gC2_step (hp : Placed code k) (hpair : PairSpec rt Sr) (hSr : Sr + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gC2 (GFacts rt σ0 m0 14 rC2 []) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gPr
       (GFacts rt σ0 m0 14 rPr []) g' st') st := by
@@ -57,7 +57,7 @@ theorem gC2_step (hp : Placed code k) (hpair : PairSpec rt Sr) (hSr : Sr + 2064 
   have hun : (rC2.recs.all fun q => untouched wGC2.S0 0 q.1 q.2) = true := gC2_writes
   have hF := GFacts.leaf hpre hS hA hA0 hm hw (fun h => cutG_lim hA (by decide) h) hun (by decide)
   have hb0 := frame_region (d := st.data) hA hA0
-  have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk1 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hreg : ∀ (r : Reg64) (o : Nat), wGC2.S0.reg r = some (.ptr 0 o) →
       reg st1.data r = fr0 m0 + BitVec.ofNat 64 o := fun r o h => by
     rw [show reg st1.data r = _ from hm.regs r _ h]
@@ -69,7 +69,7 @@ theorem gC2_step (hp : Placed code k) (hpair : PairSpec rt Sr) (hSr : Sr + 2064 
   have hmapF : ∀ o, 8 ≤ o → o + 24 ≤ 2064 → Mapped st1.data.dmem (fr0 m0 + BitVec.ofNat 64 o) 24 :=
     fun o h8 ho j hj => by
       rw [addr_add]
-      exact hk1 _ (frame_mine hpre hS (by omega)).1
+      exact (frame_mine hpre hS (by omega)).getRt hk1
   have hshape : ∀ s, GAt rC2 st1.data.dmem (fr0 m0) s →
       ∃ v0 v1 v2 v3 v4 v5, s.vecs = [v0, v1, v2, v3, v4, v5] ∧ s.forms = [] := fun s hat => by
     have hl6 : s.vecs.length = 6 := hat.1.2.1
@@ -142,9 +142,9 @@ theorem gC2_step (hp : Placed code k) (hpair : PairSpec rt Sr) (hSr : Sr + 2064 
     · simp [gone, Y, GShape.blocks, FlushesShape.blocks, FormssShape.blocks, hv, hsf, List.count_append]
       omega
     beta_reduce at hq
-    obtain ⟨σ', bP', bL', hpost, hvP, hvL, hcP, hcL, hbyP, hbyL, -, hswap, hbP, hbL, hno, hdf2⟩ := hq
+    obtain ⟨σ', bP', bL', hpost, hvP, hvL, hcP, hcL, hbyP, hbyL, -, hswap, hbP, hbL, hno, hdf2, hhk⟩ := hq
     refine ⟨σ', bP'.block 24 ++ bL'.block 24, _, hpost, fun a h => ?_, fun a h hg => ?_,
-      ⟨_, _, [], hswap, by rw [List.append_nil], by rw [List.append_nil]⟩, fun b hb i hi => ?_, hdf2,
+      ⟨_, _, [], hswap, by rw [List.append_nil], by rw [List.append_nil]⟩, fun b hb i hi => ?_, hdf2, hhk,
       fun hagY hat2 => ?_⟩
     · rcases h with h | h
       · exact .inl ⟨(280, 48), List.mem_singleton_self _, by rw [← hrdi]; exact h⟩
@@ -186,7 +186,7 @@ theorem gC2_step (hp : Placed code k) (hpair : PairSpec rt Sr) (hSr : Sr + 2064 
 
 /-- **`gPr` is the drops' entry `dPair`**: the four temporaries at the frame's 408, 432, 200 and 224, the first and
 the third's buffers the ghosts 27 and 28 (R12 and R14), JUMP's `Flushes` `flushesJumpRs`. -/
-theorem gPr_dPair (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+theorem gPr_dPair (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gPr (GFacts rt σ0 m0 14 rPr []) g st) :
     ∃ t₁ t₂ t₃ t₄, TempsOk t₁ t₂ t₃ t₄ ∧ AtT k S σ0 m0 dPair (PPair rt σ0 m0 t₁ t₂ t₃ t₄) g st := by
   have hA0 : Std0 gPr = true := by decide

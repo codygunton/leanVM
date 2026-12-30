@@ -193,4 +193,9 @@ sym_walk wS299 := run code (jumpTable code) [] 299 stopS
 sym_walk wS293 := run code (jumpTable code) [] 293 stopS
 sym_walk wS195 := run code (jumpTable code) [] 195 stopS
 
+/-- The stubs of `handle_error` leave RDI, the allocation's alignment, as it is. -/
+public theorem wS_rdi : wS299.S0.reg .rdi = some (.reg .rdi) ∧ wS293.S0.reg .rdi = some (.reg .rdi) ∧
+    wS195.S0.reg .rdi = some (.reg .rdi) := by
+  decide +kernel
+
 end ProverAsm.Commit.X64.Merkle

@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Shim.Dispatch
 import ProverAsm.Heavy
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.Shim.Cuts
+import all ProverX64V3Clmul.Shim.Cuts
 public meta import ProverX64V3Clmul.Shim.Contracts
 public meta import ProverX64V3Clmul.Shim.Heap
 
@@ -67,7 +68,7 @@ theorem le_cond [Kraken.Labels] (env : Env) (a b : Sym) :
       simp [h, h', this]
 
 /-- The buffer's capacity is a word. -/
-theorem he_cap_lt [Host] {c : Ctx} {x : Input} {R : BitVec 64 → Prop} (he : EntryHyp c x R) :
+theorem he_cap_lt [Host] {c : Ctx} {x : Input} {R : BitVec 64 → Prop} (he : EntryBase c x R) :
     c.cap < 2 ^ 64 := by
   have := (he.output.2.2.1.2 1 (by simp)).1
   simpa using this
@@ -77,10 +78,10 @@ variable [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : C
   {R : BitVec 64 → Prop} {r : Run}
 
 /-- **The output's capacity word** at a cut past `start`. -/
-theorem out_cap (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
+theorem out_cap (he : EntryBase c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
     (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) (hdirty : A.dirty = dirty0)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s) :
+    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) :
     (Sym.load 2 8 8).eval (A.envAt c.k g s.data) = BitVec.ofNat 64 c.cap := by
   have hb2 : (A.envAt c.k g s.data).base 2 = c.outp := Env.base_eq (base2 hA2 hA.fixed s.data _)
   have hw : WordAt (fun _ ↦ True) c.m0.dmem (at' c.outp 8) c.cap := he.output.2.2.1.2 1 (by simp)
@@ -93,10 +94,10 @@ theorem out_cap (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, fra
     rw [addr_add, outp_kept he hA0 hA2 hdirty hA (by omega)]
 
 /-- **The output's buffer word** at a cut past `start`. -/
-theorem out_buf (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
+theorem out_buf (he : EntryBase c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
     (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) (hdirty : A.dirty = dirty0)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s) :
+    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) :
     (Sym.load 2 0 8).eval (A.envAt c.k g s.data) = c.buf := by
   have hb2 : (A.envAt c.k g s.data).base 2 = c.outp := Env.base_eq (base2 hA2 hA.fixed s.data _)
   have hw : WordAt (fun _ ↦ True) c.m0.dmem (at' c.outp 0) c.buf.toNat :=
@@ -132,7 +133,7 @@ theorem g73_eq {dp : DataMem} {rb pend : List HeapBlock} {L F : Nat} {g : Nat �
 /-- **Past the proof's buffer's `free`**, the proof longer than the buffer: the status `3`. -/
 theorem long_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH afterFree105 (QLong C c x r dp rb) g s) :
+    (hA : At2 c.k c.m0 frameSize c.Out NoH afterFree105 (QLong C c x r dp rb) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s := by
   obtain ⟨bs, hres, hlt, hp⟩ := hA.p
   have hW := hp.W_ok hres
@@ -146,10 +147,10 @@ theorem long_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
 /-- **The proof's length written**: within the buffer to `fits`; else its buffer given back, the
 status `3`. -/
 theorem okPath_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
-    (KF : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH fits (QFits C c x r dp rb) g s →
+    (KF : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH fits (QFits C c x r dp rb) g s (rtRel c.σ₀.own) →
       Eventually (step1 Host.exe) (Final C c x) s)
     {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH okPath (QOk C c x r dp rb) g s) :
+    (hA : At2 c.k c.m0 frameSize c.Out NoH okPath (QOk C c x r dp rb) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s := by
   obtain ⟨hp, bs, hres⟩ := hA.p
   obtain ⟨h3, hle1, -, -, hrb⟩ := ok_res hp hres

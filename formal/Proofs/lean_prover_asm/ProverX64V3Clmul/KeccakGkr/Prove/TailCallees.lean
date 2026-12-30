@@ -10,7 +10,8 @@ public import Bridge.ProverAsm.Statement.Runtime.Pool
 Past `slot_weights` (directive `267`) `prove` calls, besides the runtime and the C library:
 
 - the allocator's Rust entries `__rust_alloc` and `__rust_alloc_zeroed` (`Scratch::new`):
-  `RustAllocSpec`, `RustAllocZeroedSpec` (`Runtime/Alloc.lean`), stated there and not proved yet;
+  `RustAllocSpec`, `RustAllocZeroedSpec` (`Runtime/Alloc.lean`), proved in
+  `ProverAsm/Runtime/X64/RustAlloc.lean` and `RustAllocZeroed.lean`;
 - `FiatShamirState::duplex` and the transcript's `do_reserve_and_handle` (the inlined
   `add_scalar`): `TranscriptTier.DuplexSpec`, `TranscriptTier.ReserveSpec`;
 - `eq_table` (the segment's): `Mle.EqTab.EqTableSpec`;
@@ -35,7 +36,8 @@ handing out new blocks (`Gv`) apart from the workers' new lines and the transcri
 namespace ProverX64V3Clmul.KeccakGkr.Prove
 
 open NativeRustcX64 hiding rcAddr
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Transcript
+open ProverAsm.Statement ProverAsm.Statement.Transcript
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement.TranscriptTier (ProverStateAt PsHeap Region InRegions Disjoint psSize
   stackRegion NotOwned RcAt rcAddr rcSize)
 open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.Compile
@@ -113,7 +115,8 @@ transcript's or its blocks', the runtime's or a GOT slot's; the transcript and i
 stack and the round constants; the round constants and the transcript not wrapping, off the stack,
 none of the runtime's; the dispatch's shared memory (which holds the pool's state between two
 dispatches, as `eq_table`'s and `slot_weights`' contracts take it), none of it on
-the stack, in the round constants, the transcript, its blocks or the arguments. -/
+the stack, in the round constants, the transcript, its blocks or the arguments; with two threads the
+pool's threads ready for a dispatch (`Disp.There`). -/
 def TCallPre (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat)
     (ps : BitVec 64) (sp : Sponge) (pf : List UInt8) (os : List (List UInt8)) (h : PsHeap)
     (rs : List Region) (m : MachineData) : Prop :=
@@ -129,7 +132,8 @@ def TCallPre (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp) (lines : Nat →
     (∀ p, InRange rcAddr rcSize p ∨ InRange ps psSize p → ¬scratchRet m N p ∧ ¬σ.own p) ∧
     GotApart ps psSize ∧ DispAt X σ lines m.dmem ∧
     (∀ q, scratchRet m N q ∨ InRange rcAddr rcSize q ∨ InRange ps psSize q ∨ InRegions rs q ∨
-      InRegions h.blocks q → ¬X.Shared lines m.dmem q)
+      InRegions h.blocks q → ¬X.Shared lines m.dmem q) ∧
+    (2 ≤ X.T → X.There σ lines m.dmem)
 
 /-- What a call may hand out (`TCallPost`): the runtime's memory, unmapped memory, the proof's old
 block, the old lines and the blocks `F` the call took. -/
@@ -143,22 +147,26 @@ changed only in `W` (the call's own results), the transcript and its proof's blo
 bytes, the runtime's memory, the stack and where it was unmapped; the runtime owning only what it
 may hand out (`Gv`); the transcript with its proof's new block `pv`, from `Gv`; the live blocks of
 positive size kept but the proof's, the old lines' and `F`'s; the dispatch's shared memory with new
-lines from `Gv`, none of the transcript's; the workers' array unchanged; the handed-out blocks `nb`
+lines from `Gv`, none of the transcript's; with two threads the pool's threads as `CallSince` says (a
+worker may start at any time, so its entry of the workers' array may change), the call giving back
+at most the proof's old block and `F`; the hole left alone (`HoleKept`); the handed-out blocks `nb`
 live, of positive size, from `Gv`, data memory, none of the runtime's, of the shared bytes or of the
 transcript's; the direction flag clear. -/
 def TCallPost (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat)
     (ps : BitVec 64) (os : List (List UInt8)) (h : PsHeap) (W : BitVec 64 → Prop)
     (F nb : List Region) (sp' : Sponge) (pf' : List UInt8) (σ' : RtState) (m m' : MachineData) :
     Prop :=
-  RtPost rt N σ σ' (fun p ↦ W p ∨ InRange ps psSize p ∨ InRegions (h.proof.block 1) p ∨
-      X.W lines m.dmem p ∨ InRegions F p) m m' ∧ m'.df = false ∧
+  RtPostRel rt N σ σ' (fun p ↦ W p ∨ InRange ps psSize p ∨ InRegions (h.proof.block 1) p ∨
+      X.W lines m.dmem p ∨ InRegions F p)
+      (fun p ↦ InRegions (h.proof.block 1) p ∨ LineByte X lines p ∨ InRegions F p) m m' ∧ m'.df = false ∧
     (∀ p, σ'.own p → Gv σ X lines h F m p) ∧
     (∀ b ∈ σ.live, 0 < b.2 → b ∉ h.proof.block 1 → (∀ i < X.T, b ≠ lineBlock (lines i)) →
       b ∉ F → b ∈ σ'.live) ∧
-    (2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → m'.dmem.get? q = m.dmem.get? q) ∧
+    HoleKept m m' ∧
     ∃ pv, ProverStateAt σ' m'.dmem ps sp' pf' os { h with proof := pv } ∧
       (∀ p, InRegions (pv.block 1) p → Gv σ X lines h F m p) ∧
       ∃ lines', DispAt X σ' lines' m'.dmem ∧
+        (2 ≤ X.T → CallSince X.T X.p X.wp (h.proof.block 1 ++ F) σ lines m.dmem σ' lines' m'.dmem) ∧
         (∀ i < X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
           Gv σ X lines h F m p) ∧
         (∀ q, InRange ps psSize q ∨ InRegions ({ h with proof := pv } : PsHeap).blocks q →

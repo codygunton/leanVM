@@ -144,14 +144,15 @@ public section
 variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {r : List E} {m0 : MachineData}
 
-/-- **A block that calls a stop entry**, reached from the frame (RSP `F`), memory mapped as at a
+/-- **A block that calls a stop entry** (none with few threads), reached from the frame (RSP `F`), memory mapped as at a
 state of the run. -/
 theorem stop_at {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {m : MachineData}
     (hp : Placed code k) {i j : Nat} {l : Label} {S' : SState}
     (hw : run code (jumpTable code) [] i stopS = some [⟨[], S', .call l j⟩]) (hl : l ∈ stopEntries)
     (hmid : Mid rt S σ X lines r m0 σc linesc m) (hpre : FillTabPre rt S Sc σ X lines r m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + i)) (hrsp : reg st.data .rsp = fb m0 + 8#64)
-    (hk : Kept m.dmem st.data.dmem) : Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st := by
+    (hk : Kept m.dmem st.data.dmem) (hdead : FewThreads X.T → False) :
+    Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st := by
   obtain ⟨hS, -, hR, hR8, hfb, -⟩ := hpre.geo
   unfold levelBytes at hS
   have h240 : 240 ≤ 240 * (r.length / 10 + 1) := Nat.le_mul_of_pos_right _ (by omega)
@@ -160,7 +161,7 @@ theorem stop_at {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {m : Machine
     EqTabSer.Mapped.sub (fun i hi ↦ hk _ (hmid.fb_mapped hpre i hi)) le_rfl (by omega)
       (by rw [hfb]; omega)
   rw [← hr] at hmap
-  exact stop_of_walk hp hw hl hpc hmap (by rw [hr]; unfold NoWrap; rw [hfb]; omega) fun st h ↦ .inr h
+  exact stop_of_walk hp hw hl hpc hmap (by rw [hr]; unfold NoWrap; rw [hfb]; omega) fun st h ↦ .inr (.dead h hdead)
 
 end
 
@@ -190,7 +191,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
 /-- **The rows, the closure's words, the task count and `__tls_get_addr`**: from `AtRows`, a stop or
 `AtTask`. -/
 theorem rows_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
-    (hplt : Kraken.label! "__tls_get_addr@PLT" = Kraken.label! "__tls_get_addr")
+    (hplt : PltJmp "__tls_get_addr")
     (hpre : FillTabPre rt S Sc σ X lines r m0) {σc : RtState} {linesc : Nat → BitVec 64 × Nat}
     {lo hi : BitVec 64} {st : MachineState} (h : AtRows k rt S σ X lines r m0 σc linesc lo hi st)
     (cont : ∀ st σc linesc R, AtTask k rt S σ X lines r m0 σc linesc lo hi R st →
@@ -302,12 +303,13 @@ theorem rows_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
       exact Trace.add_ofInt_zero _
     have hrdi' : reg st'.data .rdi = addrOf inTaskTlsIndexLabel := hm.regs _ _ hrdi
     have hidx := hmid1.disp.tlsIdx
-    refine Eventually.bind (Spec.apply (htls σc) (hpc.trans hplt)
+    refine Eventually.bind (Spec.apply (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σc) hpc
       ⟨hmid1.rtPre hpre hrsp1 hT, by rw [hrdi']; exact hidx.2.1, by rw [hrdi']; exact hidx.2.2,
-        hm.df.trans h.df⟩) fun st2 ⟨hpc2, hrsp2, ⟨⟨σ', hpost, hlive, hrax, _⟩, hdf2⟩⟩ ↦ ?_
-    have hmid2 := hmid1.call hpre hrsp1 hpost (fun _ h ↦ h.elim)
+        hm.df.trans h.df⟩) fun st2 ⟨hpc2, hrsp2, ⟨⟨σ', hpost, hlive, hrax, hhk⟩, hdf2⟩⟩ ↦ ?_
+    have hmid2 := hmid1.call hpre hrsp1 hpost hhk (fun _ h ↦ h.elim)
       (fun b hb hpos hne ↦ by rw [hlive]; exact hmid1.live b hb hpos hne)
       (fun i hi hpos ↦ by rw [hlive]; exact (hmid1.disp.tls i hi).2.1 hpos)
+      (fun b hb ↦ .inl (hlive ▸ hb))
     have hkeep2 : ∀ q, InRange (fb m0 + 8#64) 232 q → st2.data.dmem.get? q = st'.data.dmem.get? q :=
       fun q hq ↦ hmid1.frame_keep hpre hrsp1 hT hpost (fun _ h ↦ h.elim) hq
     have hw1 : ∀ {o v : Nat}, 8 ≤ o → o + 8 ≤ 240 → WordAt st'.data.dmem (fb m0 + BitVec.ofNat 64 o) 8 v →
@@ -416,9 +418,13 @@ theorem rows_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
     intro i S0 hw hT0 st' hpc hm
     obtain ⟨hax2, hcx2, hdx2, hax1, hcx1, hdx1, hsp0, -⟩ := rowsABFacts
     refine walk_then hp (hw.trans wRowsA) hwf (by simp [AllOf, Stop.RetOk]) hpc hm
-      ⟨fun st3 ⟨hm3, _, hpc3⟩ ↦ ?_, fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, fun st3 ⟨hm3, _, hpc3⟩ ↦ ?_, trivial⟩
-    · -- A zero width: `panic`.
-      exact stop_at hp wStop343 (by simp [stopEntries]) hmid hpre hpc3 (hrsp8 hm3 hsp0) (hm3.kept_ro hwf)
+      ⟨fun st3 ⟨_, hc3, _⟩ ↦ ?_, fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, fun st3 ⟨hm3, _, hpc3⟩ ↦ ?_, trivial⟩
+    · -- A zero width: the width is positive.
+      obtain ⟨hc1, -⟩ := hc3
+      change CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (widthS.eval env) (widthS.eval env))
+        (BitVec.ofNat 64 0) = true at hc1
+      rw [and64_self_apply, hwidthE hT0, eq0_apply hW64] at hc1
+      exact absurd (of_decide_eq_true hc1) (by omega)
     · -- `len` and the width below `2^32`: a 32-bit `div`.
       obtain ⟨hc1, -⟩ := hc3
       change CmpOp.apply .eq .W64 (BinOp.apply .shr .W64 (BinOp.apply .or .W64 (env.regs .rbx)
@@ -479,7 +485,7 @@ theorem rows_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
       have := of_decide_eq_false h
       omega
   refine walk_then hp wRows hwf (by simp [AllOf, Stop.RetOk]) h.pc hm0
-    ⟨fun st1 ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_,
+    ⟨fun st1 ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_, fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_,
       fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_, trivial⟩
   · -- `TOPOLOGY` uninitialized: it is.
     obtain ⟨hc1, -⟩ := hc
@@ -487,8 +493,14 @@ theorem rows_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
       (BitVec.ofNat 64 0)) = true at hc1
     rw [hL16] at hc1
     exact absurd hc1 (by decide)
-  · -- No thread: a division by zero.
-    exact stop_at hp wStop452 (by simp [stopEntries]) hmid hpre hpc1 (hrsp8 hm1 hsp1) (hm1.kept_ro hwf)
+  · -- With few threads `32 * T` is not zero: there is a thread, and the product does not overflow.
+    refine stop_at hp wStop452 (by simp [stopEntries]) hmid hpre hpc1 (hrsp8 hm1 hsp1) (hm1.kept_ro hwf) fun hfew ↦ ?_
+    obtain ⟨hc1, -⟩ := hc
+    change CmpOp.apply .eq .W64 (topoTS.eval env) (BitVec.ofNat 64 0) = true at hc1
+    rw [htS, eq0_apply hTp64] at hc1
+    have h0 := of_decide_eq_true hc1
+    unfold FewThreads at hfew
+    omega
   · -- `H` and `32T` below `2^32`: a 32-bit `div`.
     obtain ⟨hc1, hc2, -⟩ := hc
     have hT0 := hTp0 rfl hc2

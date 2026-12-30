@@ -76,7 +76,7 @@ variable {R : Run}
 public section
 
 /-- A region within the `n` bytes from `a`, or empty at 0. -/
-def Within (e : BitVec 64 × Nat) (a : BitVec 64) (n : Nat) : Prop :=
+@[expose] def Within (e : BitVec 64 × Nat) (a : BitVec 64) (n : Nat) : Prop :=
   e = (0, 0) ∨ (a.toNat ≤ e.1.toNat ∧ e.1.toNat + e.2 ≤ a.toNat + n)
 
 theorem regions_getElem? {i r : Nat} {e : BitVec 64 × Nat} (h : (R.regions i)[r]? = some e) :
@@ -88,6 +88,19 @@ theorem regions_getElem? {i r : Nat} {e : BitVec 64 × Nat} (h : (R.regions i)[r
     exact ⟨hr, Option.some.inj h⟩
   · rw [List.getElem?_eq_none (by simp; omega)] at h
     cases h
+
+/-- A byte of a region within `n` bytes is one of them. -/
+theorem in_of_within {e : BitVec 64 × Nat} {a : BitVec 64} {n j : Nat} (he : Within e a n)
+    (hn : a.toNat + n ≤ 2 ^ 64) (hj : j < e.2) : InRange a n (e.1 + BitVec.ofNat 64 j) := by
+  rcases he with rfl | ⟨h1, h2⟩
+  · exact absurd hj (Nat.not_lt_zero j)
+  · rw [inRange_iff hn, toNat_add_ofNat _ _ (by omega)]
+    omega
+
+/-- A byte of a region is in it. -/
+theorem in_of_self {a : BitVec 64} {n j : Nat} (hn : a.toNat + n ≤ 2 ^ 64) (hj : j < n) :
+    InRange a n (a + BitVec.ofNat 64 j) :=
+  in_of_within (e := (a, n)) (.inr ⟨le_refl _, le_refl _⟩) hn hj
 
 theorem apart_of_within {e e' : BitVec 64 × Nat} {a a' : BitVec 64} {n n' : Nat} (he : Within e a n)
     (he' : Within e' a' n') (hap : Apart a n a' n') :
@@ -106,10 +119,8 @@ theorem pairwise_pre :
     Apart R.F (fillStack + 8) R.s (8 * R.len) ∧
       Apart R.F (fillStack + 8) R.st.msg (8 * (R.st.nLanes * R.st.msgRows)) ∧
       Apart R.st.msg (8 * (R.st.nLanes * R.st.msgRows)) R.s (8 * R.len) := by
-  have hp := h.2.2.2.2.2.2.2.2.2
-  simp only [List.pairwise_cons, List.mem_cons, forall_eq_or_imp, List.not_mem_nil,
-    List.Pairwise.nil] at hp
-  exact ⟨hp.1.2.2.1, hp.1.2.1, hp.2.2.1.1⟩
+  obtain ⟨-, h2, h3, h4⟩ := h.2.2.2.2.2.2.2.2.2
+  exact ⟨h3, h2, h4⟩
 
 /-- Lane `k`'s region at row `i` is in the message. -/
 theorem within_lane {i k : Nat} (hi : i < R.rows) (hk : k < 8) :

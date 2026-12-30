@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Acc
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Contract
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Model
 
@@ -35,6 +36,8 @@ entry's stack.
 namespace ProverX64V3Clmul.KeccakGkr.FoldGroup
 
 open NativeRustcX64 ProverAsm.Runtime LeanVM.Parameters
+
+open ProverAsm.Statement.Commit (UsizeAt off)
 
 @[expose] public section
 
@@ -126,33 +129,63 @@ structure ColsAt [Host] (N k S : Nat) (ws : List E) (cs : List K) (n : Nat) (slo
   mapped : Kept m0.dmem st.data.dmem
   df : st.data.df = false
 
-/-- **The tail's statement** (FoldCols): from the cut, the machine returns as the contract asks, or
+/-- **What the run of `fold_group::<N>` from `m0` may access**, under `tr`: the bytes it reads (`ReadFp`) within `Rd`; its `S`
+bytes of stack, the return address, the two stack arguments and `out`'s bytes within `Rd` and `Wr`. -/
+structure Conf [Host] (tr : MachineState → (MachineState → Prop) → Prop) (Rd Wr : BitVec 64 → Prop) (N S len : Nat)
+    (out : BitVec 64) (m0 : MachineData) : Prop where
+  lift : Lift tr Rd Wr
+  data : ∀ nib p, UsizeAt m0.dmem (off (reg m0 .rdi) 32) nib.toNat → ReadFp N (reg m0 .rdi) nib (reg m0 .rsi) len m0 p → Rd p
+  stk : ∀ p, (rspOf m0).toNat - S ≤ p.toNat → p.toNat < (rspOf m0).toNat + 24 → Rd p ∧ Wr p
+  out : ∀ p, InRange out outBytes p → Rd p ∧ Wr p
+
+/-- **The tail's statement** (FoldCols) under `tr`: from the cut, the machine returns as the contract asks, or
 stops. -/
-def TailSpec [Host] (N k S : Nat) : Prop :=
-  ∀ ws cs n slots start out nib m0 st, ColsAt N k S ws cs n slots start out nib m0 st →
-    Eventually (step1 Host.exe) (fun st' ↦
+def TailSpec [Host] (tr : MachineState → (MachineState → Prop) → Prop) (Rd Wr : BitVec 64 → Prop) (N k S : Nat) : Prop :=
+  ∀ ws cs n slots start out nib m0 st, Conf tr Rd Wr N S cs.length out m0 → ColsAt N k S ws cs n slots start out nib m0 st →
+    Eventually tr (fun st' ↦
       (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
         FoldGroupPost N S ws cs n slots start out m0 st'.data) ∨ AtStop st') st
 
-/-- **The head's statement**: from the entry, the machine reaches the cut, or stops. -/
-def HeadSpec [Host] (N k S : Nat) : Prop :=
-  ∀ ws cs n slots start out m0, FoldGroupPre N S ws cs n slots start out m0 →
-    Eventually (step1 Host.exe) (fun st ↦
+/-- **The head's statement** under `tr`: from the entry, the machine reaches the cut, or stops. -/
+def HeadSpec [Host] (tr : MachineState → (MachineState → Prop) → Prop) (Rd Wr : BitVec 64 → Prop) (N k S : Nat) : Prop :=
+  ∀ ws cs n slots start out m0, Conf tr Rd Wr N S cs.length out m0 → FoldGroupPre N S ws cs n slots start out m0 →
+    Eventually tr (fun st ↦
       (∃ nib, ColsAt N k S ws cs n slots start out nib m0 st) ∨ AtStop st)
       ⟨m0, Kraken.label! (label N)⟩
+
+/-- **`fold_group::<N>`'s contract under `tr`**: `FoldGroupSpec` for a run within `Conf`'s bytes. -/
+def FoldGroupSpecR [Host] (tr : MachineState → (MachineState → Prop) → Prop) (Rd Wr : BitVec 64 → Prop) (N S : Nat) : Prop :=
+  ∀ ws cs n slots start out m0, Conf tr Rd Wr N S cs.length out m0 → FoldGroupPre N S ws cs n slots start out m0 →
+    Eventually tr (fun st' ↦
+      (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+        FoldGroupPost N S ws cs n slots start out m0 st'.data) ∨ AtStop st') ⟨m0, Kraken.label! (label N)⟩
 
 end
 
 public section
+variable [Host] {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop} {N k S : Nat}
 
-/-- **The two halves give the contract.** -/
-theorem foldGroupSpec_of [Host] {N k S : Nat} (hh : HeadSpec N k S) (ht : TailSpec N k S) :
-    FoldGroupSpec N S := by
-  intro ws cs n slots start out m0 hpre
-  refine (hh ws cs n slots start out m0 hpre).bind fun st hst ↦ ?_
+/-- Bytes of the frame, `B` lying `d` below the entry's RSP. -/
+theorem Conf.frame {len : Nat} {out : BitVec 64} {m0 : MachineData} (h : Conf tr Rd Wr N S len out m0) {B : BitVec 64}
+    {d sz : Nat} (hB : B.toNat = (rspOf m0).toNat - d) (hd : d ≤ S) (hS : S ≤ (rspOf m0).toNat)
+    (h24 : (rspOf m0).toNat + 24 ≤ 2 ^ 64) (hsz : sz ≤ d + 24) :
+    ∀ i < sz, Rd (B + BitVec.ofNat 64 i) ∧ Wr (B + BitVec.ofNat 64 i) := fun i hi ↦ by
+  have e : (B + BitVec.ofNat 64 i).toNat = B.toNat + i := by
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show i < 2 ^ 64 by omega), Nat.mod_eq_of_lt (by omega)]
+  exact h.stk _ (by omega) (by omega)
+
+/-- **The two halves give the contract**, under `tr`. -/
+theorem foldGroupSpecR_of (hh : HeadSpec tr Rd Wr N k S) (ht : TailSpec tr Rd Wr N k S) : FoldGroupSpecR tr Rd Wr N S := by
+  intro ws cs n slots start out m0 hcf hpre
+  refine (hh ws cs n slots start out m0 hcf hpre).bindR fun st hst ↦ ?_
   rcases hst with ⟨nib, hc⟩ | hstop
-  · exact (ht ws cs n slots start out nib m0 st hc).mono fun st' h ↦ h
+  · exact ht ws cs n slots start out nib m0 st hcf hc
   · exact .done _ (.inr hstop)
+
+/-- The plain contract from the one under any `tr`. -/
+theorem foldGroupSpec_of (h : FoldGroupSpecR (step1 Host.exe) (fun _ ↦ True) (fun _ ↦ True) N S) : FoldGroupSpec N S :=
+  fun ws cs n slots start out m0 hpre ↦ h ws cs n slots start out m0
+    ⟨.plain, fun _ _ _ _ ↦ trivial, fun _ _ _ ↦ ⟨trivial, trivial⟩, fun _ _ ↦ ⟨trivial, trivial⟩⟩ hpre
 
 end
 

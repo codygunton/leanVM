@@ -120,12 +120,6 @@ theorem lanesS_eval {L nl : Nat} (h24 : (env.vars 24).toNat = nl * 2 ^ (L - 6)) 
     show (L - 6) % 2 ^ 64 % 2 ^ 8 % 2 ^ 6 = L - 6 by omega, Nat.shiftRight_eq_div_pow,
     Nat.mul_div_cancel _ (Nat.two_pow_pos _)]
 
-theorem lanes1S_eval {L nl : Nat} (h24 : (env.vars 24).toNat = nl * 2 ^ (L - 6))
-    (h25 : (env.vars 25).toNat = L) (hL : 6 ≤ L) (hB : L - 6 < 64) (h1 : 1 ≤ nl) :
-    lanes1S.eval env = BitVec.ofNat 64 (nl - 1) := by
-  simp only [lanes1S, Sym.eval, BinOp.apply, low_W64, ext_W64]
-  exact add_neg (lanesS_eval h24 h25 hL hB) h1 rfl
-
 theorem rowOf_eval (x : Sym) : (rowOf x).eval env = rowFn (x.eval env) := rfl
 
 theorem rowS_eval {L nl : Nat} (h24 : (env.vars 24).toNat = nl * 2 ^ (L - 6)) (h25 : (env.vars 25).toNat = L)

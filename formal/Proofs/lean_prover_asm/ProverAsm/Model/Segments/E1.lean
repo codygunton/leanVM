@@ -10,7 +10,7 @@ public import ProverAsm.Model.Segments.Ready
 `segSim_init` (E1): segment `c`'s machine at its start, `segInit si`, is in the lockstep
 relation `SegSim` with the serial memory `t` at the segment's first iteration, under the merge's
 invariant. Its own cells are `t`'s (`MergeRel.cellsNow`; no earlier segment owns them,
-`ready_owns_disjoint`); its seeds are `t`'s (the merge's seed check and `MergeRel.cellsOut`:
+`DispatchReady.owns_disjoint`); its seeds are `t`'s (the merge's seed check and `MergeRel.cellsOut`:
 seeds lie below `low`, in no segment's cells); any other cell it reads from memory is no
 segment's (it would be the next frame's or another's, `parLo`), so the dispatch start's, which
 `t` keeps (`StartKept`).
@@ -417,7 +417,7 @@ variable {plan : Plan} {threads : Nat} {s v : WalkState T} {p : Prediction Arg} 
 
 omit [SharedGPowTable T] [LawfulGPowTable T] in
 /-- Segment `j`'s cells are cells it owns: its predicted arguments at or above `low` are. -/
-theorem segCells_owns (hq : prep (execDriver plan) threads s (.ready p n v)) {j k : Nat}
+theorem segCells_owns (hq : DispatchReady plan threads p n v) {j k : Nat}
     (hj : j < segmentCount n threads) (h : SegCells p (bounds n (segmentCount n threads)) j k) :
     p.Owns (bound n (segmentCount n threads) j) (bound n (segmentCount n threads) (j + 1)) k := by
   rcases h with h | ⟨hlow, hk⟩
@@ -428,49 +428,49 @@ theorem segCells_owns (hq : prep (execDriver plan) threads s (.ready p n v)) {j 
     have h5 := firstIter_le_bound n (segmentCount n threads) j
     simp only [firstIter] at h5
     exact Prediction.seed_owned p (by omega) (bound_lt_succ (segmentCount_le n threads) hj)
-      (prep_args hq a ha).1 hlow
+      (hq.args a ha).1 hlow
 
-omit [SharedGPowTable T] in
+omit [SharedGPowTable T] [LawfulGPowTable T] in
 /-- Two segments own no common cell. -/
-theorem owns_unique (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v))
+theorem owns_unique (hq : DispatchReady plan threads p n v)
     {j j' k : Nat} (hj : j < segmentCount n threads) (hj' : j' < segmentCount n threads)
     (h : p.Owns (bound n (segmentCount n threads) j) (bound n (segmentCount n threads) (j + 1)) k)
     (h' : p.Owns (bound n (segmentCount n threads) j') (bound n (segmentCount n threads) (j' + 1))
       k) : j = j' := by
-  obtain ⟨h2, hn⟩ := prep_segs hq
+  obtain ⟨h2, hn⟩ := hq.segs
   have hle : ∀ i, i ≤ segmentCount n threads → bound n (segmentCount n threads) i ≤ n :=
     fun i hi ↦ (bound_le_last (by omega) hn hi).trans (Nat.sub_le n 1)
   by_contra hne
   rcases Nat.lt_or_gt_of_ne hne with hlt | hlt
-  · exact ready_owns_disjoint Ar hq (bound_mono _ _ hlt) (bound_mono _ _ (Nat.le_succ _))
+  · exact hq.owns_disjoint (bound_mono _ _ hlt) (bound_mono _ _ (Nat.le_succ _))
       (hle _ hj') h h'
-  · exact ready_owns_disjoint Ar hq (bound_mono _ _ hlt) (bound_mono _ _ (Nat.le_succ _))
+  · exact hq.owns_disjoint (bound_mono _ _ hlt) (bound_mono _ _ (Nat.le_succ _))
       (hle _ hj) h' h
 
-omit [SharedGPowTable T] in
+omit [SharedGPowTable T] [LawfulGPowTable T] in
 /-- The next segment's first frame holds no cell of segment `c` or an earlier one. -/
-theorem next_not_owns (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v))
+theorem next_not_owns (hq : DispatchReady plan threads p n v)
     {c j k : Nat} (hc : c < segmentCount n threads) (hj : j ≤ c)
     (hk : p.InNext (bound n (segmentCount n threads) (c + 1)) k)
     (h : p.Owns (bound n (segmentCount n threads) j) (bound n (segmentCount n threads) (j + 1)) k) :
     False := by
-  obtain ⟨h2, hn⟩ := prep_segs hq
+  obtain ⟨h2, hn⟩ := hq.segs
   have hl : bound n (segmentCount n threads) (c + 1) ≤ n - 1 :=
     bound_le_last (by omega) hn (by omega)
   have h5 := firstIter_le_bound n (segmentCount n threads) (c + 1)
   simp only [firstIter] at h5
   have hd : bound n (segmentCount n threads) (c + 1) + 1 ≤ n := by omega
   have h2b : 2 ≤ bound n (segmentCount n threads) (c + 1) := by omega
-  exact ready_owns_disjoint Ar hq (bound_mono _ _ (by omega : j + 1 ≤ c + 1)) (Nat.le_succ _)
+  exact hq.owns_disjoint (bound_mono _ _ (by omega : j + 1 ≤ c + 1)) (Nat.le_succ _)
     hd h (Prediction.next_owned p h2b (Nat.lt_succ_self _) hk)
 
 omit [SharedGPowTable T] [LawfulGPowTable T] in
 /-- A later segment's first frame is unwritten at the dispatch's start (`unseenIsEmpty`). -/
-theorem unseen_next (hq : prep (execDriver plan) threads s (.ready p n v)) {c k : Nat}
+theorem unseen_next (hq : DispatchReady plan threads p n v) {c k : Nat}
     (hc : c + 1 < segmentCount n threads)
     (hk : p.InNext (bound n (segmentCount n threads) (c + 1)) k) :
     (v.1.cells k).state = .unwritten := by
-  obtain ⟨_, _, -, -, -, -, -, -, hun⟩ := prep_ready hq
+  have hun := hq.unseen
   have hun' : unseenIsEmpty v p (bounds n (segmentCount n threads)) = true := hun
   unfold unseenIsEmpty at hun'
   simp only [Bool.and_eq_true, List.all_eq_true] at hun'
@@ -500,10 +500,10 @@ theorem parLo_le {j k : Nat}
       bound n (segmentCount n threads) (segmentCount n threads) := by
     simp [bounds, List.getLastD_eq_getLast?, List.getLast?_range]
   have f0 := p.start_fp_mono (bound_mono n (segmentCount n threads) (Nat.zero_le j))
-  have f1 := p.start_fp_mono 
+  have f1 := p.start_fp_mono
     (bound_mono n (segmentCount n threads) (c := j + 1) (d := segmentCount n threads) hj)
   have n0 := p.start_nextFree_mono (bound_mono n (segmentCount n threads) (Nat.zero_le j))
-  have n1 := p.start_nextFree_mono 
+  have n1 := p.start_nextFree_mono
     (bound_mono n (segmentCount n threads) (c := j + 1) (d := segmentCount n threads) hj)
   unfold parLo
   rw [ha, hb]
@@ -602,12 +602,12 @@ theorem word_zero_of_memRel {u : Mem T} {σ : Exec.Mem} (h : MemRel u σ) {k : N
   · rfl
   · rw [hg] at hs; exact absurd hs hk
 
-omit [SharedGPowTable T] in
+omit [SharedGPowTable T] [LawfulGPowTable T] in
 /-- **A segment starts clean**: past `used`, segment `c` sees its predicted arguments, written,
 or the dispatch start's cells, unwritten; the earlier segments' cells there it sees as another's. -/
-theorem segInit_cleanY (Ar : Arms T) {plan : Plan} {threads : Nat} {s v si : WalkState T}
+theorem segInit_cleanY {plan : Plan} {threads : Nat} {v si : WalkState T}
     {p : Prediction Arg} {n c : Nat}
-    (hq : prep (execDriver plan) threads s (.ready p n v)) (hcv : v.1.Clean)
+    (hq : DispatchReady plan threads p n v) (hcv : v.1.Clean)
     (hc : c < segmentCount n threads)
     (hsi : MemOff (fun k ↦ ∃ j, 0 ≤ j ∧ j < 0 + c ∧
       SegCells p (bounds n (segmentCount n threads)) j k) (dispatchStart plan v p n).1 si.1) :
@@ -649,7 +649,7 @@ theorem segInit_cleanY (Ar : Arms T) {plan : Plan} {threads : Nat} {s v si : Wal
   have hargW : ∀ x ∈ predArgs p (bs.getD c 0), x.2.state = .written := by
     intro x hx
     obtain ⟨a, ha, rfl⟩ := List.mem_map.1 hx
-    exact (prep_args hq a ha).2
+    exact (hq.args a ha).2
   have hm' : ∀ i, v.1.used ≤ i → si.1.cells i = Cell.unwritten ∨
       (y.foreign i = true ∧ y.own i = false) := by
     intro i hi
@@ -658,12 +658,12 @@ theorem segInit_cleanY (Ar : Arms T) {plan : Plan} {threads : Nat} {s v si : Wal
       have hown' : y.own i = false := by
         cases ho : y.own i
         · rfl
-        · have := owns_unique Ar hq (by omega) hc h ((hown i).1 ho)
+        · have := owns_unique hq (by omega) hc h ((hown i).1 ho)
           omega
       refine .inr ⟨hforeign i j (by omega) h ?_, hown'⟩
       cases hn : inRange y.seg.next i
       · rfl
-      · exact (next_not_owns Ar hq hc hj.le ((hnext i).1 hn) h).elim
+      · exact (next_not_owns hq hc hj.le ((hnext i).1 hn) h).elim
     · left
       rw [hsiOff i fun j hj h ↦ hE ⟨j, hj, h⟩]
       exact hcv i hi
@@ -720,10 +720,10 @@ seed check, `MergeRel.cellsOut`); any other cell it can see is the dispatch star
 keeps (`StartKept`); the held frame, the next segment's first, is unwritten in `t` as at the
 dispatch's start (`MergeRel.cellsAfter`, `unseenIsEmpty`). Segment `c`'s pieces (`hsi`, `hw`) are
 `runSegs_get`'s at index `c`. -/
-theorem segSim_init (Ar : Arms T) {plan : Plan} {threads : Nat}
-    {s v s' m t m' si si' : WalkState T} {p : Prediction Arg} {n : Nat} {gs : List SegOut}
+theorem segSim_init {plan : Plan} {threads : Nat}
+    {v s' m t m' si si' : WalkState T} {p : Prediction Arg} {n : Nat} {gs : List SegOut}
     {c : Nat} {g : SegOut} {σv σt : Exec.Mem}
-    (hq : prep (execDriver plan) threads s (.ready p n v))
+    (hq : DispatchReady plan threads p n v)
     (hm : MergeRel p (bounds n (segmentCount n threads)) gs c (dispatchStart plan v p n) s' m t)
     (hkept : StartKept (dispatchStart plan v p n) p (bounds n (segmentCount n threads)) 0 t)
     (hσt : MemRel t.1 σt) (htab : LawfulGPowTable.Inv t.1.g) (hct : t.1.Clean)
@@ -818,7 +818,7 @@ theorem segSim_init (Ar : Arms T) {plan : Plan} {threads : Nat}
     have ho := (hown k).1 hk
     rw [hm.cellsNow (by rw [hbs, bounds_length]; omega) k (Or.inl hk)]
     refine segInit_cells_congr (hsiOff k fun j hj h ↦ ?_).symm
-    have := owns_unique Ar hq (by omega) hc h ho
+    have := owns_unique hq (by omega) hc h ho
     omega
   -- A cell written in `t`'s memory is covered.
   have hcov : ∀ k (x : Cell), t.1.cells k = x → x.state = .written →
@@ -856,7 +856,7 @@ theorem segSim_init (Ar : Arms T) {plan : Plan} {threads : Nat}
       omega
     have ho1 := Prediction.next_owned p h2 (bound_lt_succ (segmentCount_le n threads) hc1) hin
     have hnc : ¬ SegCells p bs c k := fun h' ↦ by
-      have := owns_unique Ar hq hc hc1 (segCells_owns hq hc h') ho1
+      have := owns_unique hq hc hc1 (segCells_owns hq hc h') ho1
       omega
     have hL : Later p bs (c + 1) k :=
       ⟨c + 1, le_rfl, by rw [hbs, bounds_length]; omega, .inl ((ownIn_segOwn hc1).2 ho1)⟩
@@ -898,7 +898,7 @@ theorem segSim_init (Ar : Arms T) {plan : Plan} {threads : Nat}
         show ownIn (segInit si p bs c).2.2.1.own k = ownIn g.2.1.own k
         rw [(segWalk_frame hw).1]
       cleanU := hct
-      cleanY := segInit_cleanY Ar hq hcv hc hsi
+      cleanY := segInit_cleanY hq hcv hc hsi
       tableU := htab
       shared := ?_
       sharedInv := ?_
@@ -968,7 +968,7 @@ theorem segSim_init (Ar : Arms T) {plan : Plan} {threads : Nat}
     exact h1.trans h2
   · -- sharedInv: the dispatch grew a good table below `maxIndex`.
     show LawfulGPowTable.Inv s0.1.g
-    obtain ⟨_, _, -, -, -, hq', -, -, -⟩ := prep_ready hq
+    obtain ⟨_, _, -, hq'⟩ := hq.qualifies
     obtain ⟨-, -, -, hreach⟩ := qualifies_eq_true.mp hq'
     exact LawfulGPowTable.inv_growTo hgv
       (lt_trans hreach (by decide : Execute.maxCells < Execute.maxIndex))

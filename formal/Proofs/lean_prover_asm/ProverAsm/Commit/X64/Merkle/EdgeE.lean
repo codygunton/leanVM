@@ -20,6 +20,7 @@ namespace ProverAsm.Commit.X64.Merkle
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.Merkle
+open ProverAsm.Contract.Commit.Room
 open ProverX64V3Clmul.Commit.MerkleBuilderNew
 
 -- One declaration at a time, to bound the memory of this module's kernel checks.
@@ -35,23 +36,30 @@ theorem bytesZ_eval [Kraken.Labels] {env : Env} (h : bytesZ.eval env = true) : (
   have := congrArg BitVec.toNat h
   simpa using this
 
-variable [Host] {k : Nat} {rt : Runtime} {S Srt lanes : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {k : Nat} {R : Nat → Runtime} {F : Prop} {S Srt lanes : Nat} {σ0 : RtState} {m0 : MachineData}
   {nl rw dw lw : Nat}
 
 /-- The ghosts of `cA` from the entry: the cut, the nodes' length and bytes. -/
 @[expose] def σA : List (Nat × Sym) := [(22, cutS), (23, lenS), (24, bytesS)]
 
 /-- **From the entry**: a stop entry, or `cA`. -/
-theorem step0 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S)
-    (hmal : MallocSpec rt Srt) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) entry (fact rt σ0 m0 nl rw dw lw 0) g st) :
-    Eventually (step1 Host.exe) (Next k rt S Srt lanes σ0 m0 nl rw dw lw 0 g st.data) st := by
+theorem step0 (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (left nl 0 g)) S σ0 nl rw dw lw m0)
+    (hS : 608 + Sc Srt ≤ S)
+    (hR : Rooms R F Srt) {st : MachineState}
+    (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) entry (fact (R (left nl 0 g)) F σ0 m0 nl rw dw lw 0)
+      g st (rtRel σ0.own)) :
+    Eventually (step1 Host.exe) (Next k R F S Srt lanes σ0 m0 nl rw dw lw 0 g st.data) st := by
   obtain ⟨hnl, -⟩ := NewPre.args hpre
   have hN : (entry.envAt k g st.data).vars 4 = reg m0 .rsi := hA.fixed.regs .rsi
   have hgot := gotG_of hA rfl rfl
   refine At2.walk hp hA wE ⟨trivial, trivial, rfl, trivial, trivial⟩ ⟨?_, ?_, ?_, ?_, trivial⟩
-  · rintro st' ⟨hm, -, hpc⟩
-    exact (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS280 (by simp [stopEntries])).mono fun _ h => .inl (.inr h)
+  · rintro st' ⟨hm, hc, hpc⟩
+    refine (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS280 (by simp [stopEntries])).mono fun _ h =>
+      .inl (.inr ⟨h, .inr fun ha => ?_⟩)
+    obtain ⟨kk, hpow, h62⟩ := ha.1
+    have h : notPow2.eval (entry.envAt k g st.data) = true := hc.1
+    rw [(conds_pow hN h62 (hnl.trans hpow)).2] at h
+    exact absurd h (by decide)
   · rintro st' ⟨hm, hc, hpc⟩
     obtain ⟨kk, -, -, -, hbytes, hpos, -⟩ := condsEA hN hc.2.1 hc.2.2.1
     have := bytesZ_eval hc.1
@@ -65,9 +73,9 @@ theorem step0 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
       show (entry.envAt k g st.data).base 0 + BitVec.ofInt 64 0 = _
       rw [Env.base_eq (b := g 17) (n := 616) rfl, hbase]
       exact BitVec.add_zero _
-    have hk : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+    have hk : KeptOff σ0.own m0.dmem st1.data.dmem := hA.kept.off.trans_kept (hm.kept_ro hA.wf)
     have hreg := regs_rs0 hpre hS hA.fixed hgot (c := entry) rfl σ0
-    have hrtf1 : RtF rt σ0 m0 σ0 st1.data.dmem :=
+    have hrtf1 : RtF (R (left nl 0 g)) σ0 m0 σ0 st1.data.dmem :=
       rtf_walk hA.p.1 hA.wf hm (lim := [(0, 0, 608)]) (by decide +kernel)
         (fun q hq b sz hb => by
           simp only [List.mem_singleton] at hq
@@ -78,19 +86,23 @@ theorem step0 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
           decide) hreg (notGot_frame hpre (by omega) hA.fixed (.inl rfl))
     have hdf1 : st1.data.df = false := hm.df.trans hA.p.2
     have hrdi : st1.data.regs.get64 .rdi = bytesS.eval (entry.envAt k g st.data) := hm.regs .rdi bytesS (by decide +kernel)
-    have hspec : Spec (Kraken.Labels.label! "malloc") _ _ := hmal σ0
-    have hn0 : 0 < (reg st1.data .rdi).toNat := by
-      rw [show reg st1.data .rdi = _ from hrdi, hbytes]; omega
-    have hPc := (⟨rtPre_call hpre hS hrsp hk hrtf1, hn0, hdf1⟩ :
-      RtPre rt Srt σ0 st1.data ∧ 0 < (reg st1.data .rdi).toNat ∧ st1.data.df = false)
+    have hspec : Spec (Kraken.Labels.label! "malloc") _ _ :=
+      hR.malloc (32 * lenOf nl) (blockRoom (16 * (kOf nl + 1)) + restRoom nl 0) (by omega) σ0
+    have hn : (reg st1.data .rdi).toNat = 32 * lenOf nl := by
+      rw [show reg st1.data .rdi = _ from hrdi, hbytes]
+    have hw : Weaker (R (left nl 0 g)) (R (left nl 1 g)) := hR.weak (Nat.le_add_left _ _)
+    have hPc := (⟨rtPre_call hpre hS hrsp hk hrtf1, hn, hdf1⟩ :
+      RtPre (R (left nl 0 g)) Srt σ0 st1.data ∧ (reg st1.data .rdi).toNat = 32 * lenOf nl ∧ st1.data.df = false)
     have hcall := At2.call (B := cA) (σ := σA) (res := [(.rax, 25)]) (resM := []) (p := 6)
-      (lim := [(0, 0, 608)]) (clim := []) (cp := []) (H' := Hp Srt σ0 m0) (P' := fact rt σ0 m0 nl rw dw lw 1)
+      (lim := [(0, 0, 608)]) (clim := []) (cp := []) (H' := Hp Srt σ0 m0)
+      (P' := fact (R (left nl 1 g)) F σ0 m0 nl rw dw lw 1)
       (Rc := fun a => σ0.own a ∨ scratch st1.data Srt a ∨ (fun _ ↦ False) a ∨ (st1.data.dmem.get? a).isNone)
       hA hm hpc hspec hPc rfl (by decide +kernel)
-    refine Eventually.mono (hcall ?_) fun st2 h => .inr ⟨1, _, h, ?_⟩
-    · rintro st2 ⟨⟨σ', hal⟩, hdf2⟩
-      have hn : (reg st1.data .rdi).toNat = 32 * lenOf nl := by
-        rw [show reg st1.data .rdi = _ from hrdi, hbytes]
+    refine Eventually.mono (hcall ?_) fun st2 h => .inr ⟨1, gC σA [(.rax, 25)] [] (entry.envAt k g st.data) st2.data,
+      h, ?_⟩
+    · rintro st2 ⟨⟨⟨σ', hal⟩, hfull⟩, hdf2⟩
+      replace hrtf1 := hrtf1.weak hw
+      replace hpre := hpre.weak hw
       refine And.intro ?_ (And.intro ?_ (And.intro ?_ (And.intro ?_ (And.intro ?_ (And.intro ?_ ?_)))))
       · exact callEff_rt hpre hS hal.1 hk hrtf1 hrsp
           (fun r b n hr i hi => (hm.kept_ro hA.wf) _ (hA.wf.mapped r b n hr i hi)) hreg
@@ -102,23 +114,28 @@ theorem step0 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
         rcases h with h | h
         · exact .inl (covered_all (gC_gok _ _ _ _ _) (by decide +kernel) h)
         · exact .inr (.inl h)
-      have hcm : ∀ σ'', RtF rt σ0 m0 σ'' st2.data.dmem →
-          Cm rt σ0 m0 nl σ'' (gC σA [(.rax, 25)] [] (entry.envAt k g st.data) st2.data) st2.data :=
+      have hcm : ∀ σ'', RtF (R (left nl 1 g)) σ0 m0 σ'' st2.data.dmem →
+          Cm (R (left nl 1 g)) σ0 m0 nl σ'' (gC σA [(.rax, 25)] [] (entry.envAt k g st.data) st2.data) st2.data :=
         fun σ'' hf => ⟨hf, hdf2, ⟨kk, hpow, h62⟩,
           by show (cutS.eval _).toNat = _; rw [cutS_eval hN, hnl],
           by show (lenS.eval _).toNat = _; rw [hlen]⟩
       rcases hal.2 with ⟨h0, hlive⟩ | ⟨hne, hH, halign, hlive⟩
-      · exact ⟨σ', hcm σ' (rtF_post hrtf1 hk hal.1 hal.2.2 (fun _ h => h.elim) (keeps_eq hlive) (new_eq hlive)), .inl h0⟩
-      · rw [hn] at hH halign hlive
-        have hblk := blk_alloc hrtf1 hk hH (by omega) hlive
+      · exact ⟨σ', hcm σ' (rtF_post hrtf1 hk hal.1 hal.2.2 (fun _ h => h.elim) (keeps_eq hlive) (new_eq hlive)),
+          .inl ⟨h0, hfull h0⟩⟩
+      · have hblk := blk_alloc hrtf1 hk hH (by omega) hlive
         exact ⟨σ', hcm σ' (rtF_post hrtf1 hk hal.1 hal.2.2 (fun _ h => h.elim) (keeps_cons hlive) (new_cons hlive hblk)),
           .inr ⟨hne, halign 4 (by decide) (by omega), hblk⟩⟩
     · have := W_big
       simp only [μ, phase]
       simp
       omega
-  · rintro st' ⟨hm, -, hpc⟩
-    exact (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS30 (by simp [stopEntries])).mono fun _ h => .inl (.inr h)
+  · rintro st' ⟨hm, hc, hpc⟩
+    refine (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS30 (by simp [stopEntries])).mono fun _ h =>
+      .inl (.inr ⟨h, .inr fun ha => ?_⟩)
+    obtain ⟨kk, hpow, h62⟩ := ha.1
+    have h : capOk.eval (entry.envAt k g st.data) = false := hc.1
+    rw [(conds_pow hN h62 (hnl.trans hpow)).1] at h
+    exact absurd h (by decide)
 
 end
 

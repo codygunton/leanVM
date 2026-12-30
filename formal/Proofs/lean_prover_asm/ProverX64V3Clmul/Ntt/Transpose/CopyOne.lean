@@ -16,6 +16,7 @@ namespace ProverX64V3Clmul.Ntt.Transpose
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Ntt.TransposeLaneMajorClosure0Closure0
+open ProverAsm.Runtime.X64 (MemcpyR)
 open ProverAsm.Witness.X64.Tramp.Run (apart_of_ne)
 
 -- One declaration at a time, to bound the memory of this module's kernel checks.
@@ -63,7 +64,7 @@ variable [Host] {k : Nat} {x : Ctx}
 /-- **An edge of the copy out**: writes in the outer memory, unmapped memory or tile `t`, ghost
 `30` kept. -/
 theorem copy_edge {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hd x) A P g st) {S : SState}
+    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hd x) A P g st (rtRel x.Rel)) {S : SState}
     {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)} {st' : MachineState}
     (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     (hok : edgeOk2 σ A B p S lim = true) (hcov : A.dirty.all (covered σ [] A B) = true)
@@ -74,7 +75,7 @@ theorem copy_edge {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → P
       (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hbd : ∀ q ∈ B.bounds, (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
     (hP : P' (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k x.m0 176 x.Out (Hd x) B P' (gOf σ (A.envAt k g st.data)) st' := by
+    At2 k x.m0 176 x.Out (Hd x) B P' (gOf σ (A.envAt k g st.data)) st' (rtRel x.Rel) := by
   refine hA.next_out hm hpc hok hfr hal hbd (fun a h ↦ ?_) hP
   unfold Hd OutTile Hh at *
   rw [e30]
@@ -89,8 +90,8 @@ theorem copy_edge {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → P
 
 /-- **The copy out's start**: at `c306`, with the tile in the heap part and none of it copied. -/
 theorem to_copy {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hh x) c306 (P306 x) g st) :
-    At2 k x.m0 176 x.Out (Hd x) c306 (fun g d ↦ PC x g d 0) g st := by
+    (hA : At2 k x.m0 176 x.Out (Hh x) c306 (P306 x) g st (rtRel x.Rel)) :
+    At2 k x.m0 176 x.Out (Hd x) c306 (fun g d ↦ PC x g d 0) g st (rtRel x.Rel) := by
   obtain ⟨hTS, l, len, hIn, hle, e54, hfill⟩ := hA.p
   exact hA.reOut (fun a h ↦ h.imp .inl id) hA.outer (fun _ _ h ↦ h)
     ⟨hTS, l, len, hIn, hle, e54, hfill, fun j hj ↦ absurd hj (Nat.not_lt_zero _)⟩
@@ -105,9 +106,9 @@ theorem PC.frame (hx : Ok x) {c : Cut2} (h0 : c.rs[0]? = some (17, 184)) {g : Na
 
 /-- **Without `stream`**: from `c306` to `.L…_2` (`c23`). -/
 theorem c306_c23 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hd x) c306 (fun g d ↦ PC x g d 0) g st) {st' : MachineState}
+    (hA : At2 k x.m0 176 x.Out (Hd x) c306 (fun g d ↦ PC x g d 0) g st (rtRel x.Rel)) {st' : MachineState}
     (hm : Match (c306.envAt k g st.data) w306.S0 st'.data) (hpc : st'.pc = Host.addrOf (k + c23.i)) :
-    At2 k x.m0 176 x.Out (Hd x) c23 (fun g d ↦ PC x g d 0) (gOf [] (c306.envAt k g st.data)) st' := by
+    At2 k x.m0 176 x.Out (Hd x) c23 (fun g d ↦ PC x g d 0) (gOf [] (c306.envAt k g st.data)) st' (rtRel x.Rel) := by
   have hP := hA.p
   obtain ⟨⟨hHG, hVG, -⟩, -⟩ := id hP
   have hk := hm.kept_ro hA.wf
@@ -125,10 +126,13 @@ theorem c306_c23 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (fun q hq ↦ by simp [c23, base] at hq) hP'
 
 /-- **One `memcpy` of the tile** (`c23` to `c30`). -/
-theorem c23_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hd x) c23 (fun g d ↦ PC x g d 0) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g' st') st := by
-  refine At2.walk hp hA w23 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+theorem c23_step (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hcpy : MemcpyR C x.S) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hd x) c23 (fun g d ↦ PC x g d 0) g st (rtRel x.Rel))
+    (hin : CopyIn C x (g 54)) :
+    Eventually C.tr (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g' st' (rtRel x.Rel) ∧
+      g' 54 = g 54) st := by
+  refine At2.walkRo C.lift hp hA (by decide) (copy_cut_in (c := c23) hx rfl rfl hA hA.p.1 hin) (w23Ro.trans w23)
+    ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hP := hA.p
   obtain ⟨⟨hHG, hVG, -⟩, -⟩ := id hP
   let env := c23.envAt k g st.data
@@ -148,7 +152,7 @@ theorem c23_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) {g : N
     (Env.base_eq (env := env) (b := g 18) (n := 8) rfl).symm.trans (hA.m.labels _ 2 rfl)
   have e19 : g 19 = gotAddr "memset" :=
     (Env.base_eq (env := env) (b := g 19) (n := 8) rfl).symm.trans (hA.m.labels _ 3 rfl)
-  refine copy_call hx hcpy hA hm hpc hok rfl rfl rfl (fun _ ↦ rfl) (o := 0) (n := 8 * x.c.chunk)
+  refine copy_call hx hcpy hA hin hm hpc hok rfl rfl rfl (fun _ ↦ rfl) (fun _ ↦ rfl) (o := 0) (n := 8 * x.c.chunk)
     (by omega) hrsp ?_ ?_ ?_ hP1 (fun r b m hb i hi ↦ ⟨?_, fun h ↦ absurd h List.not_mem_nil⟩)
     (fun d a h ↦ (covered_cov (gC_gok _ [] [] env d) w23_cov (H' := Hd x (gC [] [] [] env d))
       (fun a h ↦ h) a h).imp id .inl)

@@ -170,9 +170,9 @@ theorem not_free_of_prot {q : BitVec 64} (hp : Prot σ0 T sc m0 q) : ¬ keepFree
 theorem cell_old (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {q : BitVec 64}
     (hq : keepFree T sc q) : ¬ σ0.own q ∧ (m0.dmem.get? q).isSome := by
   obtain ⟨i, hi, hc⟩ := hq
-  obtain ⟨hsa, -, -, hcell⟩ := h.2.2.2.2.1.2.2.2.1 i hi
+  obtain ⟨hsa, -, -, hcell⟩ := h.2.2.2.2.1.1.2.2.2.1 i hi
   obtain ⟨k, hk, rfl⟩ := Fragment.off_of_inRange hsa.2.2.2.2.2.2.2.2.2 hc
-  exact ⟨(hcell _ hc).1, hsa.2.2.2.2.2.2.2.2.1 k hk⟩
+  exact ⟨(hcell.1 _ hc).1, hsa.2.2.2.2.2.2.2.2.1 k hk⟩
 
 /-- **The Merkle sink's layout at the loop's entry**: `new`'s builder at `1344(%rsp)`, its nodes at `pin.np` and
 counters in `pin.ups` (`2^N` leaves, `new`'s cut), the flags' bytes `keepArena`, the scratch cells. -/
@@ -180,7 +180,7 @@ theorem layout_of_pin (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     {σ : RtState} {d : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) :
     Layout (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
       (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) := by
-  obtain ⟨-, -, ⟨hB, hfr, hpw⟩, -, -, -, -, -, -⟩ := hps
+  obtain ⟨-, -, ⟨hB, hfr, hpw, -⟩, -, -, -, -, -, -⟩ := hps
   obtain ⟨-, -, -, -, -, -, -, -, -, -, hnw, -, -, -, -, hups, -⟩ := hB
   have hnl : (builder0 lanes m0).numLeaves = 2 ^ codeLogOf m0 := rfl
   rw [hnl] at hnw hups
@@ -264,7 +264,7 @@ theorem inv_of_pin (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
     MerkleInv (frameAt m0 1344) pin.np pin.up (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
       (builder0 lanes m0).cut (builder0 lanes m0).leaves [] (keepArena σ0 T sc lanes m0 pin) (keepFree T sc)
       d.dmem := by
-  obtain ⟨-, hk, ⟨hB, hfr, hpw⟩, -, -, -, -, -, -⟩ := hps
+  obtain ⟨-, hk, ⟨hB, hfr, hpw, -⟩, -, -, -, -, -, -⟩ := hps
   have hMA := merkleAt_of_builderAt hB
   obtain ⟨-, hpow, hcl, -, -, -, -, -, -, -, hnw, -, -, -, -, hups, -⟩ := hB
   have hnl : (builder0 lanes m0).numLeaves = 2 ^ codeLogOf m0 := rfl
@@ -336,11 +336,11 @@ theorem inv_of_pin (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
     simp only [merkleRegions, builderBlocks, builderRegions, List.map_nil, List.append_nil, Option.toList,
       List.tail_cons, hups]
     rfl
-  refine ⟨fun q hq => ?_, hnl ▸ hMA, fun i hi => hk _ (hdr_prot h hS (by unfold mbFlagsPtr; omega)).2.1,
+  refine ⟨fun q hq => ?_, hnl ▸ hMA, fun i hi => (hdr_prot h hS (by unfold mbFlagsPtr; omega)).mapped hk,
     fun t ht => absurd ht List.not_mem_nil, ?_, ?_⟩
   · rcases hq with ⟨hh, hnp⟩ | ⟨j, hj, hu⟩ | hnb | hib | ⟨t, ht, -⟩
     · have hp := hhdr q hh
-      exact ⟨fun ha => hp.not_rtMem ha.1, not_free_of_prot hp, hnp, hk _ hp.2.1⟩
+      exact ⟨fun ha => hp.not_rtMem ha.1, not_free_of_prot hp, hnp, hp.mapped hk⟩
     · refine hbox _ hup q ?_
       unfold NoWrap at hnwup
       have e : (pin.up + BitVec.ofNat 64 (16 * j)).toNat = pin.up.toNat + 16 * j :=
