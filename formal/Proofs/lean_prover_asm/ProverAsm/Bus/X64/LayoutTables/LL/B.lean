@@ -51,7 +51,8 @@ def ρA (o : Nat) : Nat := if o = 168 then 64 else if o = 48 then 96 else o
 abbrev aFs (F1 F2 : FormRs) : List (Nat × FormRs) := [(168, F1), (48, F2)]
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {e o miss : Option Nat} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {e o miss : Option Nat} {m0 : MachineData}
   {P : (Nat → BitVec 64) → Prop}
 
 /-- `b`'s tag word's low bit (ghost 27). -/
@@ -110,10 +111,10 @@ theorem bm1t_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 (bM1 true) (fun g d => HMal rt σ0 m0 544 (PL m0 P) (rL (aFs F1 F2)) [] 54 16 g d) g st)
     (h22 : MissG m0 g) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtLL k S σ0 m0 (bN1 true)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 (bN1 true)
       (fun g' d => Held rt σ0 m0 544 (PL m0 P) (rL (aFs F1 F2)) [(g' 54, 16)] g' d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wBM1t ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨gOf [] ((bM1 true).envAt k g st.data), ?_⟩), trivial⟩
   have hnz : g 54 ≠ 0 := fun h0 => by
     have := (zero_test (.var 54) hc.1).mpr h0
@@ -145,10 +146,10 @@ theorem bm2t_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) 
     (hA : AtLL k S σ0 m0 (bM2 true)
         (fun g d => HMal rt σ0 m0 544 (PL m0 P) (rL (aFs F1 F2)) [(g 54, 16)] 57 544 g d) g st)
     (h22 : MissG m0 g) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtLL k S σ0 m0 (bN2 true)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 (bN2 true)
       (fun g' d => Held rt σ0 m0 544 (PL m0 P) (rL (aFs F1 F2)) [(g' 54, 16), (g' 57, 544)] g' d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wBM2t ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨gOf [] ((bM2 true).envAt k g st.data), ?_⟩), trivial⟩
   have hnz : g 57 ≠ 0 := fun h0 => by
     have := (zero_test (.var 57) hc.1).mpr h0
@@ -197,10 +198,10 @@ theorem bm1f_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 (bM1 false) (fun g d => HMal rt σ0 m0 544 (PL m0 P) (rL ([])) [] 54 16 g d) g st)
     (h22 : MissG m0 g) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtLL k S σ0 m0 (bN1 false)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 (bN1 false)
       (fun g' d => Held rt σ0 m0 544 (PL m0 P) (rL ([])) [(g' 54, 16)] g' d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wBM1f ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨gOf [] ((bM1 false).envAt k g st.data), ?_⟩), trivial⟩
   have hnz : g 54 ≠ 0 := fun h0 => by
     have := (zero_test (.var 54) hc.1).mpr h0
@@ -230,10 +231,10 @@ theorem bm2f_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 (bM2 false) (fun g d => HMal rt σ0 m0 544 (PL m0 P) (rL ([])) [(g 54, 16)] 57 544 g d) g st)
     (h22 : MissG m0 g) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtLL k S σ0 m0 (bN2 false)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 (bN2 false)
       (fun g' d => Held rt σ0 m0 544 (PL m0 P) (rL ([])) [(g' 54, 16), (g' 57, 544)] g' d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wBM2f ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨gOf [] ((bM2 false).envAt k g st.data), ?_⟩), trivial⟩
   have hnz : g 57 ≠ 0 := fun h0 => by
     have := (zero_test (.var 57) hc.1).mpr h0

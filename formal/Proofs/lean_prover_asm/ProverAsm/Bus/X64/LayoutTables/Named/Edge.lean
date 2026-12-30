@@ -44,7 +44,8 @@ theorem last_test [Kraken.Labels] {env : Env} {a b : BitVec 64} {n i : Nat} (ha 
     BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by decide : 1 < 2 ^ 64), Nat.mod_eq_of_lt hi]
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {cs : List String} {ps : List (BitVec 64)}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {cs : List String} {ps : List (BitVec 64)}
   {m0 : MachineData} {i : Nat} {regs : List (Reg64 × Sym)} {words : List Write} {ret : Nat}
   {g : Nat → BitVec 64}
 
@@ -121,6 +122,7 @@ theorem head_next (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S)
   exact hA.next hm hpc hok (loop_fresh hpre hS hg' hpos' hk0 hbuf) mk_aliases (fun q hq => by cases hq)
     (cov_loop hpre hS hg hg' hpos hbuf hl rfl (by simp [lh, mk])) ⟨hdf, hpos', σ, names, hn, hB⟩
 
+omit [TakesAlloc Stp] in
 /-- **The return** from a loop cut, every name copied. -/
 theorem exit_leaf (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S)
     {P : (Nat → BitVec 64) → MachineData → Prop} {st : MachineState}
@@ -134,7 +136,7 @@ theorem exit_leaf (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S)
     (w0 : ∀ t < 8, findWrite 1 (0 + t) Sy.mem = some (.var 3, t))
     (w8 : ∀ t < 8, findWrite 1 (8 + t) Sy.mem = some (.var 20, t))
     (w16 : ∀ t < 8, findWrite 1 (16 + t) Sy.mem = some (.var 3, t)) (hdf : st'.data.df = false) :
-    Done rt S σ0 cs m0 st' := by
+    Done Stp rt S σ0 cs m0 st' := by
   obtain ⟨hpc', hrsp, hsv, hs⟩ := hA.exit hm hpc hok
   have hg := base0 hA mk_nstd
   have hb1 : ((mk i regs words ret).envAt k g st.data).regions[1]? = some (g 5, 24) := rfl

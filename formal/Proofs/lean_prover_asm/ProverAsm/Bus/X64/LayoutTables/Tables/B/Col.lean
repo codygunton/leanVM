@@ -33,7 +33,8 @@ abbrev rBS : GRecs := { rB0 with co := 384, cpo := some 376 }
 abbrev rBL : GRecs := { rBS with fl := some {} }
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **A word the cut knows twice**, at the frame's `os` and `od`, the leaf leaving `od` alone: the 8 bytes at `od`
 after the leaf are those at `os` at the cut. -/
@@ -58,11 +59,12 @@ theorem gB_col {g : Nat → BitVec 64} {n : Nat} (hP : GP false clB n g) {i : Na
   rw [hP.2 i hi, clB_eq, BitVec.toNat_ofNat]
   interval_cases i <;> rfl
 
+omit [TakesAlloc Stp] in
 /-- **`Flushes::default()` and `col(pc, 1)`**, from `bC3` to `bC`: the columns split, the `Flushes` at the frame's
 1176, `col(pc, 1)`'s form at 1416. -/
-theorem bC3_step (hp : Placed code k) (hcol : ColSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
+theorem bC3_step (hp : Placed code k) (hcol : ColTo Stp rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 bC3 (GFacts rt σ0 m0 12 rB0 []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 bC
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 bC
       (GFacts rt σ0 m0 12 { rBL with fs := [(1416, col 0 1)] } []) g' st') st := by
   have hS : 2064 ≤ S := by omega
   refine walkB (cs := cutsB) hp hpre hS hA (by decide) (by decide) cutB_labs (fun w hw => (List.mem_filter.mp hw).1)

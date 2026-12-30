@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Cons
 public import ProverAsm.Bus.X64.LayoutTables.Tables.G.W8
 public import ProverAsm.Bus.X64.LayoutTables.Clone.Contract
+import all ProverAsm.Bus.X64.LayoutTables.Tables.G.W8
 
 /-!
 # `tables`' phase G: `constraints`' `zeros`
@@ -34,7 +35,8 @@ abbrev rK : GRecs := { rV2 with fs := [(56, constant 0), (408, constant 0)], hz 
 def GShape.node0 (s : GShape) : Node := (s.forms.getD 0 none).getD (constNode 0)
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-! ## The constant -/
 
@@ -60,9 +62,9 @@ theorem gV2_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 theorem gM33_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gM33 (GMal rt σ0 m0 14 rV2 [] 49 544) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gB33 (GFacts rt σ0 m0 14 rV2 [(g' 49, 544)]) g' st') st := by
+      (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB33 (GFacts rt σ0 m0 14 rV2 [(g' 49, 544)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM33 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 49 ≠ 0 := fun h0 => by
     have := (zero_test (.var 49) hc.1).mpr h0
@@ -128,9 +130,9 @@ theorem gD15_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
 theorem gM34_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gM34 (GMal rt σ0 m0 14 rZ [] 52 48) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gB34 (GFacts rt σ0 m0 14 rZ [(g' 52, 48)]) g' st') st := by
+      (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB34 (GFacts rt σ0 m0 14 rZ [(g' 52, 48)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM34 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 52 ≠ 0 := fun h0 => by
     have := (zero_test (.var 52) hc.1).mpr h0
@@ -175,12 +177,13 @@ theorem clonePre_of (hpre : TablesPreI rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ 
       exact NewBlk.not_mine (hbl r hr).2 hi (he ▸ got_mine hpre hl ht)
   · exact apart_symm (newBlk_apart_frame hpre hS (hbl y hy).2 (hpos y hy) (by simp) (by omega))
 
+omit [TakesAlloc Stp] in
 /-- **`clone_subtree(constant, 0)`**, from `gB34` to `gK`: the constant's clone a record at the frame's 408, its
 blocks the call's new ones. -/
-theorem gB34_step (hp : Placed code k) (hcl : Clone.CloneSubtreeSpec rt Sr)
+theorem gB34_step (hp : Placed code k) (hcl : Clone.CloneSubtreeTo Stp rt Sr)
     (hSr : Clone.cloneStack Sr 0 + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gB34 (GFacts rt σ0 m0 14 rZ [(g 52, 48)]) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gK
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gK
       (GFacts rt σ0 m0 14 rK [(g' 52, 48)]) g' st') st := by
   have hS : 2064 ≤ S := by unfold Clone.cloneStack at hSr; omega
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGB34 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩

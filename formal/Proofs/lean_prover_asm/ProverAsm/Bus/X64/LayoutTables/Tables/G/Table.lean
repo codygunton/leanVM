@@ -203,7 +203,8 @@ theorem GAt.toTable {r r' : GRecs} {d : DataMem} {fr : BitVec 64} {s : GShape} (
   omega
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **G's facts at other ghosts** that agree on those the facts read. -/
 theorem GFacts.regh {n : Nat} {r : GRecs} {pad : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64}
@@ -412,7 +413,7 @@ theorem g_tabNz (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 
     {labs : List (Label × Nat × Nat)} {cs : List Nat} {c1 c2 : List (SBool × Bool)} {S1 Sy : SState} {l : Label}
     (hw : run code jt cs iA (cutG iA regsA wA [] retA buf labs).S = some [⟨c1, S1, .call l retA⟩,
       ⟨(SBool.cmp .eq .W64 (.bin .and .W64 (.var 48) (.var 48)) (.lit 0), false) :: c2, Sy, .at iB⟩])
-    (hl : l ∈ stopEntries)
+    (hl : StopLeaf Stp l S1)
     (hok : edgeOk2 [] (cutG iA regsA wA [] retA buf labs) (cutG iB regsB wB [] retB buf labs) (10 + labs.length) Sy
       [] = true)
     (hwi : writesWithin Sy [] = true)
@@ -422,10 +423,10 @@ theorem g_tabNz (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 
     {c len : Nat} {r : GRecs} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 (cutG iA regsA wA [] retA buf labs) (TabM rt σ0 m0 c r len) g st)
     (hrb : r.buf = buf := by rfl) (hAl : LabsOk (cutG iA regsA wA [] retA buf labs) = true := by rfl) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [] retB buf labs)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [] retB buf labs)
       (TabB rt σ0 m0 c r len) g' st') st := by
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, hl, h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_leaf hm hl)),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 48 ≠ 0 := fun h0 => by
     have := (zero_test (.var 48) hc.1).mpr h0

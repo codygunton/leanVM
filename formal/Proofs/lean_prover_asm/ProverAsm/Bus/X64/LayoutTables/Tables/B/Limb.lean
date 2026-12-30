@@ -26,7 +26,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {m0 d1 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {m0 d1 : MachineData}
 
 /-- Two ranges of the frame, apart as offsets, are apart. -/
 theorem frameB_apart (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {a n b l : Nat} (ha : a < 2072) (hb : b < 2072)
@@ -174,17 +175,19 @@ theorem optIs_of_laneOk [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineDa
     exact ⟨rfl, Nat.mod_eq_of_lt h3⟩
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- The words a walk to `limb` leaves: the captures' pointers, the cell, `val`, `in_odd` and `fill`. -/
 def limbW (cell : Nat) : List Write :=
   [⟨0, 1040, 8, .ptr 0 56⟩, ⟨0, 1048, 8, .ptr 0 1280⟩, ⟨0, 1056, 8, .ptr 0 1392⟩, ⟨0, 1064, 8, .ptr 0 1384⟩,
     ⟨0, 56, 8, .lit cell⟩, ⟨0, 1280, 8, .lit 81⟩, ⟨0, 1392, 8, .lit 79⟩, ⟨0, 1384, 8, .var 34⟩]
 
+omit [TakesAlloc Stp] in
 /-- **`limb(e, o, high)`**, from a cut `A` of B (no blocks being filled) to `B`: the walk's call, its result the
 frame's 24 bytes at `o`, a record of F's facts, its height word (the ghost `jh`, `B`'s word at `o + 8`) at most `1`.
 The lanes' bounds (`keccakInRs` plus a lane below `2^64`) are a literal check on the literal lanes. -/
-theorem g_limbL (hp : Placed code k) (hlimb : KeccakLimbSpec rt Sr) (hSr : keccakLimbStack Sr + 2064 ≤ S)
+theorem g_limbL (hp : Placed code k) (hlimb : KeccakLimbTo Stp rt Sr) (hSr : keccakLimbStack Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {iA retA : Nat} {regsA : List (Reg64 × Sym)} {wA : List Write} {B : Cut2}
     {cs : List Nat} {cnd : List (SBool × Bool)} {Sy : SState} {g : Nat → BitVec 64} {st : MachineState}
     (hw : run code jt cs iA (cutB iA regsA wA [] retA).S = some [⟨cnd, Sy, .call keccakLimbLabel B.i⟩])
@@ -215,7 +218,7 @@ theorem g_limbL (hp : Placed code k) (hlimb : KeccakLimbSpec rt Sr) (hSr : kecca
     (hQ : ∀ d2, Q g → Q (gC [] [] [(0, o + 8, jh)] ((cutB iA regsA wA [] retA).envAt k g st.data) d2))
     (hle : ∀ n ∈ e, keccakInRs + n < 2 ^ 64 := by decide +kernel)
     (hle' : ∀ n ∈ e', keccakInRs + n < 2 ^ 64 := by decide +kernel) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
       (FS rt σ0 m0 r0 (fs ++ [(o, keccakLimbRs cell 79 81 15 e e' high)]) []
         (fun g => Q g ∧ (g jh).toNat ≤ 1) 12) g' st') st := by
   have hS : 2064 ≤ S := by unfold keccakLimbStack layoutLimbStack at hSr; omega

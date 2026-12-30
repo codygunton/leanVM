@@ -36,7 +36,8 @@ abbrev rD2 : GRecs := { rJ with fs := [(56, nextPc), (200, prod 13 7 0), (408, p
 abbrev rA3 : GRecs := { rJ with fs := [(56, nextPc), (24, (prod 13 7 0).add (prod 13 1 0))] }
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr Sa : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr Sa : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-! ## `prod(b, v_fp, 0)`, inline -/
 
@@ -61,9 +62,9 @@ theorem gA2_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 theorem gM3_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gM3 (GMal rt σ0 m0 14 rA2 [] 48 16) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gB3 (GFacts rt σ0 m0 14 rA2 [(g' 48, 16)]) g' st') st := by
+      (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB3 (GFacts rt σ0 m0 14 rA2 [(g' 48, 16)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM3 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 48 ≠ 0 := fun h0 => by
     have := (zero_test (.var 48) hc.1).mpr h0
@@ -114,10 +115,10 @@ theorem gM4_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
     {st : MachineState}
     (hA : AtT k S σ0 m0 gM4 (fun g d => GMal rt σ0 m0 14 rA2 [(g 48, 16)] 49 544 g d ∧ Key2 7 13 g) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gB4
+      (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB4
         (fun g d => GFacts rt σ0 m0 14 rA2 [(g 48, 16), (g 49, 544)] g d ∧ Key2 7 13 g) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM4 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 49 ≠ 0 := fun h0 => by
     have := (zero_test (.var 49) hc.1).mpr h0
@@ -183,9 +184,9 @@ theorem gD1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 theorem gM5_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gM5 (GMal rt σ0 m0 14 rD1 [] 48 16) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gB5 (GFacts rt σ0 m0 14 rD1 [(g' 48, 16)]) g' st') st := by
+      (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB5 (GFacts rt σ0 m0 14 rD1 [(g' 48, 16)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM5 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 48 ≠ 0 := fun h0 => by
     have := (zero_test (.var 48) hc.1).mpr h0
@@ -235,10 +236,10 @@ theorem gM6_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
     {st : MachineState}
     (hA : AtT k S σ0 m0 gM6 (fun g d => GMal rt σ0 m0 14 rD1 [(g 48, 16)] 49 544 g d ∧ Key2 1 13 g) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gB6
+      (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB6
         (fun g d => GFacts rt σ0 m0 14 rD1 [(g 48, 16), (g 49, 544)] g d ∧ Key2 1 13 g) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM6 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 49 ≠ 0 := fun h0 => by
     have := (zero_test (.var 49) hc.1).mpr h0
@@ -283,11 +284,12 @@ theorem gB6_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
 
 /-! ## `prod(b, v_fp, 0) + prod(b, fp, 0)` -/
 
+omit [TakesAlloc Stp] in
 /-- **`prod(b, v_fp, 0) + prod(b, fp, 0)`**, from `gD2` to `gA3`: the sum at the frame's 24. -/
-theorem gD2_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
+theorem gD2_step (hp : Placed code k) (hadd : FormAddTo Stp rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gD2 (GFacts rt σ0 m0 14 rD2 []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gA3
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gA3
       (GFacts rt σ0 m0 14 rA3 []) g' st') st := by
   have hS : 2064 ≤ S := by unfold formAddStack at hSr; omega
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGD2 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩

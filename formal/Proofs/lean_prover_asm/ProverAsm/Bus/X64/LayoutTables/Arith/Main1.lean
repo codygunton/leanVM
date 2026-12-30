@@ -28,7 +28,8 @@ set_option Elab.async false
 abbrev rD5 : GRecs := { rA with fl := some {}, fs := [(144, col cPc 1), (216, col cFp 0)] }
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {mul : Bool} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {mul : Bool} {m0 : MachineData}
 
 /-- **`malloc(8)`**, from `c4` to `p1`: `col(fp, 0)`'s key's buffer null or a new block. -/
 theorem c4_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 688 ≤ S)
@@ -49,10 +50,10 @@ theorem c4_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 688 �
 theorem p1_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtA k S σ0 m0 p1 (HMal rt σ0 m0 688 (GA 15) rC4 [] 50 8) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => AtStop st' ∨ ∃ g', AtA k S σ0 m0 n1 (Held rt σ0 m0 688 (GA 15) rC4 [(g' 50, 8)]) g' st') st := by
+      (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 n1 (Held rt σ0 m0 688 (GA 15) rC4 [(g' 50, 8)]) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wP1 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 50 ≠ 0 := fun h0 => by
     have := (zero_test (.var 50) hc.1).mpr h0
@@ -80,11 +81,11 @@ theorem n1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 688 �
 /-- **The leaf**, from `p2` to `n2`: a null block stops at `handle_alloc_error`; a block is region 10. -/
 theorem p2_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtA k S σ0 m0 p2 (HMal rt σ0 m0 688 (GA 15) rC4 [(g 50, 8)] 51 544) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtA k S σ0 m0 n2
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 n2
       (Held rt σ0 m0 688 (GA 15) rC4 [(g' 50, 8), (g' 51, 544)]) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wP2 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 51 ≠ 0 := fun h0 => by
     have := (zero_test (.var 51) hc.1).mpr h0

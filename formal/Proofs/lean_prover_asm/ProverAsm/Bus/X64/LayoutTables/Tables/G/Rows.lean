@@ -22,19 +22,21 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- The blocks of a `Flushes`' rows. -/
 abbrev rowsBlocks (s : FlushesShape) : List (BitVec 64 × Nat) :=
   s.push.rows.flatMap FormsShape.blocks ++ s.pull.rows.flatMap FormsShape.blocks
 
+omit [TakesAlloc Stp] in
 /-- **A `Flushes` builder's call**, from a cut `A` of G to `B`: the records `r`, the `Flushes` `f` at the frame's
 `r.fo`; the call (`Pc`, `Qc`, with `S'` bytes of stack) writes the frame's ranges `ws` (the `Flushes` first), takes
 the `Flushes`' two buffers and the blocks `X s` of the forms moved in, and pushes the row `(push, pull)`
 (`RowsPost`, `hQc`); the other records `rk` (no `Flushes`), at the shape `sk s` (`hsplit`), it keeps. -/
 theorem g_rows {l : Label} {S' : Nat} {Pc : RtState → GShape → MachineData → Prop}
     {Qc : RtState → GShape → MachineData → MachineData → Prop}
-    (hspec : ∀ σ s, SpecOrStop (Kraken.label! l) (Pc σ s) (Qc σ s)) (hSr : S' + 2064 ≤ S)
+    (hspec : ∀ σ s, CallTo Stp (Kraken.label! l) (Pc σ s) (Qc σ s)) (hSr : S' + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true)
     {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) (hBr : B.rs = A.rs.take 10) (hAl : LabsOk A = true)
     (hBal : B.aliases = [])
@@ -65,7 +67,7 @@ theorem g_rows {l : Label} {S' : Nat} {Pc : RtState → GShape → MachineData �
       st1.data.df = false → Pc σ s st1.data)
     (hQc : ∀ σ s d2, Qc σ s st1.data d2 → RowsPost rt S' σ (fr0 m0 + BitVec.ofNat 64 r.fo) s.fl.push.buf
       s.fl.pull.buf f.push.length f.pull.length push pull (X s) st1.data d2) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtT k S σ0 m0 B
       (GFacts rt σ0 m0 n { rk with fl := some (f.pair push pull) } []) g' st2) st1 := by
   refine Eventually.mono (g_callG (Sr := S') (l := l) (B := B) (σs := []) (res := []) (padF := fun _ => []) (r := r)
     (rk := rk) (r' := { rk with fl := some (f.pair push pull) }) (ws := (r.fo, 48) :: ws) (Pc := Pc) (Qc := Qc)

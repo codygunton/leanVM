@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Bus.X64.LayoutTables.ContractStops
 public import ProverAsm.Bus.X64.LayoutTables.Prod.Loop
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -31,11 +32,13 @@ sym_walk wPost2 := run code (jumpTable code) cuts post2.i post2.S
 sym_walk wBlk2 := run code (jumpTable code) cuts blk2.i blk2.S
 
 /-- Where a run of `prod` ends: the return with `ProdPost`, or a stop entry. -/
-def Done [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ProdPost rt S σ0 m0 st.data) ∨ AtStop st
+def Done [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData)
+    (st : MachineState) : Prop :=
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ProdPost rt S σ0 m0 st.data) ∨ Stp st
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
   {g : Nat → BitVec 64} {st : MachineState}
 
 /-! ## After `malloc(544)` -/
@@ -43,7 +46,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : Mach
 /-- **After `malloc(544)`**: a null block ends at `handle_alloc_error`; a block is the leaf. -/
 theorem post2_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 ≤ S)
     (hA : At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) post2 (P2 rt σ0 m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) blk2 (PB2 rt σ0 m0) g' st' (rtRel σ0.own)) st := by
   have hT := hpre0.term
   have hC : Ctx 144 S [] σ0 m0 := hT.ctx (by omega)
@@ -52,7 +55,7 @@ theorem post2_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 
   have hstd := std0_cut hT hC hA hstd0
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPost2 ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
+  · exact .done _ (.inl (hpc.call_alloc hm (by decide +kernel)))
   · have h0 : g 22 ≠ 0 := fun h => by
       have := (zero_test (.var 22) hc.1).mpr h
       cases this
@@ -100,10 +103,11 @@ theorem leaf_word {d : DataMem} {a : BitVec 64} {o j v : Nat} (h : UsizeAt d (a 
     UsizeAt d (a + BitVec.ofNat 64 o + BitVec.ofNat 64 j) v := by
   rwa [BitVec.add_assoc, ← BitVec.ofNat_add]
 
+omit [TakesAlloc Stp] in
 /-- **The leaf and the `Form` stored, and the return.** -/
 theorem blk2_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 ≤ S)
     (hA : At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) blk2 (PB2 rt σ0 m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 m0) st := by
   have hT := hpre0.term
   have hC : Ctx 144 S [] σ0 m0 := hT.ctx (by omega)
   obtain ⟨hdf, hn0, h21, h22, hkey, hval, σ2, hrt, hnb1, hnb2, hl⟩ := hA.p
@@ -231,21 +235,20 @@ theorem blk2_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 �
     exact hd.1 _ (List.mem_cons_self ..)
   · rw [leaf_blocks _ _ (by decide), hl]; rfl
 
-/-- **`verifier::layout::prod` meets its contract**, with `malloc`'s, `<E as Mul>::mul`'s and
-`E::square`'s contracts for `Sr` bytes of stack and `Sr + 144` bytes for `prod`; the exponent any `u64`. -/
-theorem prod_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hmul : EMulSpec Sr)
-    (hsq : ESquareSpec Sr) (hSr : Sr + 144 ≤ S) : ProdSpec rt S := by
+/-- **`prod_spec` for each set `Stp` of stops that has the failed allocations.** -/
+theorem prod_to (hp : Placed code k) (hmal : MallocSpec rt Sr) (hmul : EMulSpec Sr)
+    (hsq : ESquareSpec Sr) (hSr : Sr + 144 ≤ S) : ProdTo Stp rt S := by
   intro σ0 m0 hpre
   have hS : 144 ≤ S := by omega
   have hl : Kraken.label! prodLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
   refine Eventually.bind (entry_step hp hmal hSr hpre) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (post1_step hp hpre hS hA) fun st h => ?_
+  refine Eventually.bind (post1_step (Stp := Stp) hp hpre hS hA) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inr h)
   have post2_on : ∀ st, (∃ g, At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) post2 (P2 rt σ0 m0) g st (rtRel σ0.own)) →
-      Eventually (step1 Host.exe) (Done rt S σ0 m0) st := fun st ⟨g, hA⟩ => by
-    refine Eventually.bind (post2_step hp hpre hS hA) fun st h => ?_
+      Eventually (step1 Host.exe) (Done Stp rt S σ0 m0) st := fun st ⟨g, hA⟩ => by
+    refine Eventually.bind (post2_step (Stp := Stp) hp hpre hS hA) fun st h => ?_
     obtain h | ⟨g, hA⟩ := h
     · exact .done _ (.inr h)
     exact blk2_step hp hpre hS hA
@@ -253,6 +256,12 @@ theorem prod_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hmul : EMulSpe
   obtain h | ⟨g, hA⟩ := h
   · exact post2_on st h
   exact Eventually.bind (loop hp hmal hmul hsq hSr hpre (ctr g) g st hA rfl) post2_on
+
+/-- **`verifier::layout::prod` meets its contract**, with `malloc`'s, `<E as Mul>::mul`'s and
+`E::square`'s contracts for `Sr` bytes of stack and `Sr + 144` bytes for `prod`; the exponent any `u64`. -/
+theorem prod_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hmul : EMulSpec Sr)
+    (hsq : ESquareSpec Sr) (hSr : Sr + 144 ≤ S) : ProdSpec rt S :=
+  ProdTo.iff.mp (prod_to hp hmal hmul hsq hSr)
 
 end
 

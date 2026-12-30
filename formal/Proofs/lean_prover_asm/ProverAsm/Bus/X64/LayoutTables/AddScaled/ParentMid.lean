@@ -7,7 +7,7 @@ public import ProverAsm.Bus.X64.LayoutTables.AddScaled.ParentCopy
 
 Once the keys and values past the middle are copied, the code writes the parent's length `mid` (`us5`): the
 parent is its left part `hL0` (`nodeAt_cut`), its children past the middle still in memory below it; the new
-node holds the keys past the middle (`gap_copied`); the middle's value is read. A failed check panics (`us6`).
+node holds the keys past the middle (`gap_copied`); the middle's value is read.
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.AddScaled
@@ -106,7 +106,8 @@ theorem nodeAt_cut {d d' : DataMem} {h : Nat} {par : Option (BitVec 64 × Nat)} 
     exact ⟨hedge j hj', hchild j hj' _ _ (hes j hj').2⟩
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData} {g' : Nat → BitVec 64}
 
 /-- **The parent with `l` at its edge**: its blocks apart. -/
@@ -155,15 +156,17 @@ theorem mid_len : ∀ j < 7,
 sym_walk wUs5 := run code jt cuts us5.i us5.S
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData} {g' : Nat → BitVec 64} {st : MachineState}
 
-/-- **The parent cut to its left part** (`us5`): its length `mid`, the middle's value read, on to `us6`; a failed
-length check panics. -/
+omit [TakesAlloc Stp] in
+/-- **The parent cut to its left part** (`us5`): its length `mid`, the middle's value read, on to `us6`; the
+length check holds. -/
 theorem us5_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us5
       (PSp rt S σ0 m0 f g tf tg false (CCopy true)) g' st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0)
       (Hp σ0 m0) us6 (PSp rt S σ0 m0 f g tf tg false CMid) g'' st' (rtRel σ0.own) ∧ μ (.us 6) g'' < μ (.us 5) g') st :=
           by
   have hC := ctx hpre hS
@@ -208,8 +211,13 @@ theorem us5_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
       ← BitVec.add_assoc]
     exact esAt_limb hvm j
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wUs5 ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
-    fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  refine ⟨fun st' ⟨_, hc1, _⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  · -- the new node's length, checked against `11`: at most `6`
+    have h1 : (!CmpOp.apply .ult .W64 (UnOp.apply (.zext .W16) .W32 (env.load 7 538 2)) (BitVec.ofNat 64 11) &&
+      !CmpOp.apply .eq .W64 (UnOp.apply (.zext .W16) .W32 (env.load 7 538 2)) (BitVec.ofNat 64 11)) = true := hc1.1
+    rw [hl7] at h1
+    obtain h | h | h : mid = 4 ∨ mid = 5 ∨ mid = 6 := by omega
+    all_goals rw [h] at h1; exact absurd h1 (by decide)
   -- the leaf writes the frame and the parent's length word
   have hs : SameOutside st.data.dmem st'.data.dmem (fun q => scratchRet m0 S q ∨ InRange (off a 538) 2 q) :=
     fun q hq => hm.sameOutside_within hA.wf (lim := limUs5 ++ [(6, 538, 540)]) (by decide +kernel) q fun hR => hq (by

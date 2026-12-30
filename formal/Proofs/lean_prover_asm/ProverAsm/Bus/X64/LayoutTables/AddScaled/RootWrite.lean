@@ -65,14 +65,16 @@ theorem inRegions_of {bl : List (BitVec 64 × Nat)} {b p : BitVec 64} {n : Nat} 
 theorem plug_one (p n : Node) (i : Nat) : plug [(p, i)] n = p.setEdge i n := rfl
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData} {g' : Nat → BitVec 64} {st : MachineState}
 
-/-- **The new root written** (`rp4`): heights 170 and 177 apart panic; else the tree is the new root
+omit [TakesAlloc Stp] in
+/-- **The new root written** (`rp4`): the heights 170 and 177 are one word, so the check holds; the tree is the new root
 over the halves, on to the value's update (`v`). -/
 theorem rp4_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) rp4 (PRp4 rt S σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) v (PV rt σ0 m0 f g tf tg) g'' st' (rtRel σ0.own) ∧
         μ .v g'' < μ (.rp 4) g') st := by
   have hC := ctx hpre hS
@@ -155,8 +157,11 @@ theorem rp4_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
     unfold NoWrap at hnwn hnwl hnwr hnw5
     rcases hcls p hin with h' | h' | h' | h' | h' <;> omega
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wRp4 ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
-    fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  refine ⟨fun st' ⟨_, hc1, _⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  · -- the height checked against the root's: the same word
+    have h1 : (!CmpOp.apply .eq .W64 (g' 170) (g' 177)) = true := hc1.1
+    rw [h177, eq64, beq_self_eq_true] at h1
+    cases h1
   have hs : SameOutside st.data.dmem st'.data.dmem (InLim env limR4) :=
     hm.sameOutside_within hA.wf (by decide +kernel)
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf

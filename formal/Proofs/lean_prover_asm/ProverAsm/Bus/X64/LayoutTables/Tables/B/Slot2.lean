@@ -23,15 +23,16 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **Value slot cell 2**, from `slotH 2`: KECCAK's `Flushes` `flSlot 3`. -/
 theorem slot2_step (hp : Placed code k) {Sv Sr Sf Sp Sm Sd : Nat} (hvc : ValueColumnSpec Sv) (hSv : Sv + 2064 ≤ S)
     (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hfree : FreeSpec rt Sf) (hSf : Sf + 2064 ≤ S)
-    (hprod : ProdSpec rt Sp) (hSp : Sp + 2064 ≤ S) (hmem : MemorySpec rt Sm) (hSm : memoryStack Sm 1 + 2064 ≤ S)
+    (hprod : ProdTo Stp rt Sp) (hSp : Sp + 2064 ≤ S) (hmem : MemoryTo Stp rt Sm) (hSm : memoryStack Sm 1 + 2064 ≤ S)
     (hdrop : DropFormsSpec rt Sd) (hSd : Sd + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 (slotH 2) (GFacts rt σ0 m0 12 (rBQ 2) []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 (slotH 3)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 (slotH 3)
         (GFacts rt σ0 m0 12 (rBQ 3) []) g' st') st := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨rsp, rdi, rsi, rdx, ok, cv, a0, b0, un⟩ := sH2_ok
@@ -57,9 +58,10 @@ theorem slot2_step (hp : Placed code k) {Sv Sr Sf Sp Sm Sd : Nat} (hvc : ValueCo
             (fun _ => rfl)
     (fun _ => rfl) (fun _ => trivial) (by decide) (by decide) rfl (by exact al)) fun st ⟨g, hA⟩ => ?_
   obtain ⟨ok, wi, a0, b0, bn, bb, ps, bd, al⟩ := SM12_ok
-  refine Eventually.bind (f_blkL (c := 12) (r0 := (rBQ 2)) (fs := []) (Q := (fun _ => True)) (B := sB1 2) (j := 144)
+  refine Eventually.bind (f_blkL (Stp := Stp) (c := 12) (r0 := (rBQ 2)) (fs := []) (Q := (fun _ => True)) (B := sB1 2)
+      (j := 144)
       (sz := 544) hp hpre hS wSM12
-    (by simp [stopEntries]) (by exact a0) (by exact b0) (by exact bn) rfl (by exact bb) rfl rfl (by exact ps)
+    (.inl (by decide +kernel)) (by exact a0) (by exact b0) (by exact bn) rfl (by exact bb) rfl rfl (by exact ps)
         (by decide) (by exact bd) (by exact ok) (by exact wi) hA rfl (by exact al)) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inl h)
@@ -75,9 +77,9 @@ theorem slot2_step (hp : Placed code k) {Sv Sr Sf Sp Sm Sd : Nat} (hvc : ValueCo
         (by exact un) (by exact ok) (by exact cv) (by exact rsp) (by exact rdi) (by decide) (by decide)
     (by decide) hA keepG (fun _ => rfl) (fun _ => rfl) (fun _ => trivial) rfl (by exact al)) fun st ⟨g, hA⟩ => ?_
   obtain ⟨ok, wi, a0, b0, bn, bb, ps, bd, al⟩ := SK12_ok
-  refine Eventually.bind (f_blkH (c := 12) (r0 := (rBQ 2)) (fs := []) (Q := (fun _ => True)) (B := sY1 2)
+  refine Eventually.bind (f_blkH (Stp := Stp) (c := 12) (r0 := (rBQ 2)) (fs := []) (Q := (fun _ => True)) (B := sY1 2)
       (hid := [(144, 544)]) (bl := []) (j := 48)
-    (sz := 16) hp hpre hS wSK12 (by simp [stopEntries]) (by exact a0) (by exact b0) (by exact bn) rfl
+    (sz := 16) hp hpre hS wSK12 (.inl (by decide +kernel)) (by exact a0) (by exact b0) (by exact bn) rfl
         (by exact bb) rfl rfl (by exact ps) (by decide) (by exact bd) (by exact ok) (by exact wi) hA rfl
             (by exact al)) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
@@ -89,9 +91,9 @@ theorem slot2_step (hp : Placed code k) {Sv Sr Sf Sp Sm Sd : Nat} (hvc : ValueCo
         (by exact un) (by exact ok) (by exact cv) (by exact rsp) (by exact rdi) (by decide) (by decide)
     (by decide) hA keepG (fun _ => rfl) (fun _ => rfl) (fun _ => trivial) rfl (by exact al)) fun st ⟨g, hA⟩ => ?_
   obtain ⟨ok, wi, a0, b0, bn, bb, ps, bd, al⟩ := SL12_ok
-  refine Eventually.bind (f_blkH (c := 12) (r0 := (rBQ 2)) (fs := []) (Q := (fun _ => True)) (B := sZ1 2)
+  refine Eventually.bind (f_blkH (Stp := Stp) (c := 12) (r0 := (rBQ 2)) (fs := []) (Q := (fun _ => True)) (B := sZ1 2)
       (hid := [(144, 544)]) (bl := [(48, 16)]) (j := 49)
-    (sz := 544) hp hpre hS wSL12 (by simp [stopEntries]) (by exact a0) (by exact b0) (by exact bn) rfl
+    (sz := 544) hp hpre hS wSL12 (.inl (by decide +kernel)) (by exact a0) (by exact b0) (by exact bn) rfl
         (by exact bb) rfl rfl (by exact ps) (by decide) (by exact bd) (by exact ok) (by exact wi) hA rfl
             (by exact al)) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
@@ -117,9 +119,10 @@ theorem slot2_step (hp : Placed code k) {Sv Sr Sf Sp Sm Sd : Nat} (hvc : ValueCo
             (fun _ => rfl)
     (fun _ => rfl) (fun _ => trivial) (by decide) (by decide) rfl (by exact al)) fun st ⟨g, hA⟩ => ?_
   obtain ⟨ok, wi, a0, b0, bn, bb, ps, bd, al⟩ := SM22_ok
-  refine Eventually.bind (f_blkL (c := 12) (r0 := (rBQ 2)) (fs := [(88, prod 81 97 0)]) (Q := (fun _ => True))
+  refine Eventually.bind (f_blkL (Stp := Stp) (c := 12) (r0 := (rBQ 2)) (fs := [(88, prod 81 97 0)])
+      (Q := (fun _ => True))
       (B := sB2 2) (j := 145) (sz := 544) hp hpre hS wSM22
-    (by simp [stopEntries]) (by exact a0) (by exact b0) (by exact bn) rfl (by exact bb) rfl rfl (by exact ps)
+    (.inl (by decide +kernel)) (by exact a0) (by exact b0) (by exact bn) rfl (by exact bb) rfl rfl (by exact ps)
         (by decide) (by exact bd) (by exact ok) (by exact wi) hA rfl (by exact al)) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inl h)
@@ -135,9 +138,10 @@ theorem slot2_step (hp : Placed code k) {Sv Sr Sf Sp Sm Sd : Nat} (hvc : ValueCo
         (by exact un) (by exact ok) (by exact cv) (by exact rsp) (by exact rdi) (by decide) (by decide)
     (by decide) hA keepG (fun _ => rfl) (fun _ => rfl) (fun _ => trivial) rfl (by exact al)) fun st ⟨g, hA⟩ => ?_
   obtain ⟨ok, wi, a0, b0, bn, bb, ps, bd, al⟩ := SK22_ok
-  refine Eventually.bind (f_blkH (c := 12) (r0 := (rBQ 2)) (fs := [(88, prod 81 97 0)]) (Q := (fun _ => True))
+  refine Eventually.bind (f_blkH (Stp := Stp) (c := 12) (r0 := (rBQ 2)) (fs := [(88, prod 81 97 0)])
+      (Q := (fun _ => True))
       (B := sY2 2) (hid := [(145, 544)]) (bl := []) (j := 48)
-    (sz := 16) hp hpre hS wSK22 (by simp [stopEntries]) (by exact a0) (by exact b0) (by exact bn) rfl
+    (sz := 16) hp hpre hS wSK22 (.inl (by decide +kernel)) (by exact a0) (by exact b0) (by exact bn) rfl
         (by exact bb) rfl rfl (by exact ps) (by decide) (by exact bd) (by exact ok) (by exact wi) hA rfl
             (by exact al)) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
@@ -149,9 +153,10 @@ theorem slot2_step (hp : Placed code k) {Sv Sr Sf Sp Sm Sd : Nat} (hvc : ValueCo
         (by exact un) (by exact ok) (by exact cv) (by exact rsp) (by exact rdi) (by decide) (by decide)
     (by decide) hA keepG (fun _ => rfl) (fun _ => rfl) (fun _ => trivial) rfl (by exact al)) fun st ⟨g, hA⟩ => ?_
   obtain ⟨ok, wi, a0, b0, bn, bb, ps, bd, al⟩ := SL22_ok
-  refine Eventually.bind (f_blkH (c := 12) (r0 := (rBQ 2)) (fs := [(88, prod 81 97 0)]) (Q := (fun _ => True))
+  refine Eventually.bind (f_blkH (Stp := Stp) (c := 12) (r0 := (rBQ 2)) (fs := [(88, prod 81 97 0)])
+      (Q := (fun _ => True))
       (B := sZ2 2) (hid := [(145, 544)]) (bl := [(48, 16)]) (j := 49)
-    (sz := 544) hp hpre hS wSL22 (by simp [stopEntries]) (by exact a0) (by exact b0) (by exact bn) rfl
+    (sz := 544) hp hpre hS wSL22 (.inl (by decide +kernel)) (by exact a0) (by exact b0) (by exact bn) rfl
         (by exact bb) rfl rfl (by exact ps) (by decide) (by exact bd) (by exact ok) (by exact wi) hA rfl
             (by exact al)) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
@@ -193,10 +198,10 @@ theorem slot2_step (hp : Placed code k) {Sv Sr Sf Sp Sm Sd : Nat} (hvc : ValueCo
             (fun _ => rfl)
     (fun _ => rfl) (fun _ => trivial) (by decide) (by decide) rfl (by exact al)) fun st ⟨g, hA⟩ => ?_
   obtain ⟨ok, wi, a0, b0, bn, bb, ps, bd, al⟩ := SM32_ok
-  refine Eventually.bind (f_blkL (c := 12) (r0 := (rBQz 2))
+  refine Eventually.bind (f_blkL (Stp := Stp) (c := 12) (r0 := (rBQz 2))
       (fs := [(872, prod 81 97 0), (1144, prod 81 98 0), (1936, prod 1 14 0)]) (Q := (fun _ => True)) (B := sB3 2)
           (j := 146) (sz := 544) hp hpre hS wSM32
-    (by simp [stopEntries]) (by exact a0) (by exact b0) (by exact bn) rfl (by exact bb) rfl rfl (by exact ps)
+    (.inl (by decide +kernel)) (by exact a0) (by exact b0) (by exact bn) rfl (by exact bb) rfl rfl (by exact ps)
         (by decide) (by exact bd) (by exact ok) (by exact wi) hA rfl (by exact al)) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inl h)
@@ -227,7 +232,7 @@ theorem slot2_step (hp : Placed code k) {Sv Sr Sf Sp Sm Sd : Nat} (hvc : ValueCo
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inl h)
   obtain ⟨rsp, rdi, rsi, ok, cv, un, a0, bn, al, b0⟩ := SD2_ok
-  refine Eventually.bind (f_dropL (c := 12)
+  refine Eventually.bind (f_dropL (Stp := Stp) (c := 12)
       (r0 := { (rBQz 2) with
         fl := some
           ((flSlot 2).memory (prod 1 14 0) 121 #v[prod 81 97 0, prod 81 98 0, constant 0]), fs := [] })

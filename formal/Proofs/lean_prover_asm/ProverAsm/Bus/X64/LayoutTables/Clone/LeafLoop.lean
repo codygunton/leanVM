@@ -28,7 +28,8 @@ abbrev leafK (h : Nat) (n : Node) (i : Nat) : Copy :=
   ⟨20, 21, 0, fun g t => h = 0 ∧ ∃ ks, t = .mk (g 20) ks [] ∧ ks.map (·.2) = ((keysOf n).take i).map (·.2)⟩
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState}
   {par : Option (BitVec 64 × Nat)} {n : Node} {m0 : MachineData} {g : Nat → BitVec 64}
   {st : MachineState}
 
@@ -71,6 +72,7 @@ theorem push_next (hpre : ClonePre rt S σ0 0 par n m0) (hS : 192 ≤ S) {c : Cu
   rw [List.map_append, hks, map_take_succ hi]
   rfl
 
+omit [TakesAlloc Stp] in
 /-- **The loop at key `i`**: an empty key appended (then key `i + 1`, or the return), or the key's
 `malloc`. -/
 theorem ll_gen (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 ≤ S)
@@ -92,7 +94,7 @@ theorem ll_gen (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 �
     (rsp2 : S2.reg .rsp = some (.ptr 0 0))
     (rdi2 : S2.reg .rdi = some (.bin .mul .W64 (.load 4 (24 + 24 * i) 8) (.lit 8)))
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ll i) (Pl rt σ0 m0 0 n i) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 0 n m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 0 n m0 st' ∨
       (∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ll (i + 1)) (Pl rt σ0 m0 0 n (i + 1)) g' st'
           (rtRel σ0.own)) ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (lk i) (Pk (leafK 0 n i) rt σ0 m0 n i) g' st'
@@ -147,6 +149,7 @@ theorem ll_gen (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 �
       hi hL0 hm hpc ok2 cov2 hw2 hl2 wk2 rsp2 rdi2) fun st2 h => .inr (.inr h)
 
 
+omit [TakesAlloc Stp] in
 /-- **After the key's `memcpy`**: the key appended, then key `i + 1` or the return. -/
 theorem lc_gen (hp : Placed code k) (hpre : ClonePre rt S σ0 0 par n m0) (hS : 192 ≤ S) {i : Nat}
     {S0 S1 : SState}
@@ -161,7 +164,7 @@ theorem lc_gen (hp : Placed code k) (hpre : ClonePre rt S σ0 0 par n m0) (hS : 
     (hw1 : writesWithin S1 lim1 = true) (hl1 : LimPush i lim1 = true)
     (pu1 : PushOk i (.var 23) (.var 21) (.var 23) (srcVal i) S1 = true) (re1 : ResOk (i + 1) S1 = true)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (lc i) (Pc (leafK 0 n i) rt σ0 m0 n i) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 0 n m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 0 n m0 st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ll (i + 1)) (Pl rt σ0 m0 0 n (i + 1)) g' st'
           (rtRel σ0.own)) st := by
   have h4 : (lc i).rs[4]? = some (4, 544) := rfl

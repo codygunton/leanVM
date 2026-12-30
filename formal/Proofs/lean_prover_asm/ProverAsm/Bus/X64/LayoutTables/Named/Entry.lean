@@ -29,7 +29,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {cs : List String}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {cs : List String}
   {ps : List (BitVec 64)} {m0 : MachineData}
 
 /-- The entry's ghosts. -/
@@ -204,7 +205,7 @@ def σP : List (Nat × Sym) := [(21, .var 4), (22, .var 20), (23, .lit 0)]
 /-- **After `malloc(24 · n)`**: a null buffer stops at `handle_error`; else the loop's head at name `0`. -/
 theorem pm_step (hp : Placed code k) (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 m0 cs) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 cs m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 cs m0 st' ∨
       ∃ g', At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lh (PH rt σ0 m0 cs 0) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, σ1, hrt, hcase⟩ := hA.p
   have hpc0 : NStd pm = true := by decide +kernel
@@ -213,7 +214,7 @@ theorem pm_step (hp : Placed code k) (hpre : NamedPre rt S σ0 cs ps m0) (hS : 8
   have hn0 := (pre_parts hpre).2.2.2.2.1
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wPm ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (.inr (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)))
+  · exact .done _ (.inl (.inr (hpc.call_alloc hm (by decide +kernel))))
   · have h0 : g 20 ≠ 0 := fun h => by
       have := (zero_test (.var 20) hc.1).mpr h
       cases this

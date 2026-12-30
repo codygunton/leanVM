@@ -39,15 +39,17 @@ theorem xor_lane (w : BitVec 64) (u : UInt64) :
 sym_walk wV2 := run code jt cuts v2.i v2.S
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData} {g' : Nat → BitVec 64} {st : MachineState}
 
 local notation "Out0" => Out 368 (xs0 m0 tf) σ0 S m0
 
+omit [TakesAlloc Stp] in
 /-- **The product added in**: the next entry `o1`, or the return. -/
 theorem v2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) v2 (PV2 rt σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 f g tf m0 st' ∨ ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 f g tf m0 st' ∨ ∃ g'',
       At2 k m0 368 Out0 (Hp σ0 m0) o1 (PO1 rt σ0 m0 f g tf tg) g'' st' (rtRel σ0.own) ∧
         μ .o1 g'' < μ .v2 g') st := by
   have hS' : 368 ≤ S := by unfold addScaledStack at hS; omega

@@ -64,7 +64,8 @@ def storeF (c : Nat) : List FormRs := [col c 0, prod 5 c 0, prod 6 c 0]
 def sumS (c i : Nat) : FormRs := FormRs.sum ((storeF c).take i)
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr Sa : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr Sa : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **A leaf that moves forms, then `malloc(sz)`**, from a cut `A` of B to G (`cutG`, any `buf` and label regions,
 the blocks `bl` being filled) to
@@ -123,7 +124,7 @@ theorem f_blkL (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 �
     {cs : List Nat} {c1 c2 : List (SBool × Bool)} {S1 Sy : SState} {l : Label} {j sz : Nat}
     (hw : run code jt cs iA (cutG iA regsA wA bl retA buf labs).S = some [⟨c1, S1, .call l retA⟩,
       ⟨(SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0), false) :: c2, Sy, .at B.i⟩])
-    (hl : l ∈ stopEntries) (hA0 : Std0 (cutG iA regsA wA bl retA buf labs) = true) (hB0 : Std0 B = true)
+    (hl : StopLeaf Stp l S1) (hA0 : Std0 (cutG iA regsA wA bl retA buf labs) = true) (hB0 : Std0 B = true)
     (hbn : BornG (cutG iA regsA wA bl retA buf labs) = true)
     (hBr : B.rs = (cutG iA regsA wA bl retA buf labs).rs ++ [(j, sz)])
     (hBborn : (cutG iA regsA wA bl retA buf labs).rs.length ∈ B.born) (hBal : B.aliases = [])
@@ -135,10 +136,10 @@ theorem f_blkL (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 �
     {r0 : GRecs} {fs : List (Nat × FormRs)} {Q : (Nat → BitVec 64) → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 (cutG iA regsA wA bl retA buf labs) (FM rt σ0 m0 r0 fs bl j sz Q c) g st)
     (hbuf : r0.buf = buf := by rfl) (hAl : LabsOk (cutG iA regsA wA bl retA buf labs) = true := by rfl) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
       (FS rt σ0 m0 r0 fs (bl ++ [(j, sz)]) Q c) g' st') st := by
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, hl, h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_leaf hm hl)),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g j ≠ 0 := fun h0 => by
     have := (zero_test (.var j) hc.1).mpr h0
@@ -254,7 +255,7 @@ theorem f_blk (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 �
     {cs : List Nat} {c1 c2 : List (SBool × Bool)} {S1 Sy : SState} {l : Label} {j sz : Nat}
     (hw : run code jt cs iA (cutG iA regsA wA bl retA).S = some [⟨c1, S1, .call l retA⟩,
       ⟨(SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0), false) :: c2, Sy, .at B.i⟩])
-    (hl : l ∈ stopEntries) (hA0 : Std0 (cutG iA regsA wA bl retA) = true) (hB0 : Std0 B = true)
+    (hl : StopLeaf Stp l S1) (hA0 : Std0 (cutG iA regsA wA bl retA) = true) (hB0 : Std0 B = true)
     (hbn : BornG (cutG iA regsA wA bl retA) = true)
     (hBr : B.rs = (rsG ++ bl) ++ [(j, sz)]) (hBborn : (rsG ++ bl).length ∈ B.born) (hBal : B.aliases = [])
     (hBb : B.bounds = alignedG) (hpos : ∀ q ∈ rsG ++ bl, 0 < q.2) (hsz : 0 < sz)
@@ -264,7 +265,7 @@ theorem f_blk (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 �
     {r0 : GRecs} {fs : List (Nat × FormRs)} {Q : (Nat → BitVec 64) → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 (cutG iA regsA wA bl retA) (FM rt σ0 m0 r0 fs bl j sz Q c) g st)
     (hbuf : r0.buf = true := by rfl) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
       (FS rt σ0 m0 r0 fs (bl ++ [(j, sz)]) Q c) g' st') st :=
   f_blkL hp hpre hS hw hl hA0 hB0 hbn hBr hBborn hBal hBb (fun q hq => .inl (hpos q hq)) hsz hBd hok hwi hA hbuf
 
@@ -305,11 +306,12 @@ theorem f_rec (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 �
       (FS rt σ0 m0 r0 (fs ++ [(o, f)]) bl0 (fun _ => True) c) g' st') st :=
   f_recL hp hpre hS hw hA0 hB0 hp10 hBr hBal hBb hl hok hwi hcv hun hrec2 h10 h11 ho hks hn0 hn hinl hlen hf hA hkv hbuf
 
+omit [TakesAlloc Stp] in
 /-- **The first `add` of a store**, from a cut `A` of F whose blocks being filled are a two-column form's key's
 buffer (region 10) and leaf (region 11) to `B`: the leaf moves the records `fs` by `ρ`, writes the inline form at the
 frame's `oi` (its key the columns `ns`), a record, and `Form::default()` at `os`, and calls `add` of it and the moved
 form `f2` at `ox` into the frame's 280; the call may name the leaf's values as ghosts (`σs`). -/
-theorem f_addInl (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
+theorem f_addInl (hp : Placed code k) (hadd : FormAddTo Stp rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0)
     {iA retA : Nat} {regsA : List (Reg64 × Sym)} {wA : List Write} {B : Cut2} {cs : List Nat}
     {cnd : List (SBool × Bool)} {Sy : SState}
@@ -356,7 +358,7 @@ theorem f_addInl (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddS
     (hz : ∀ q ∈ fs, ρ q.1 ∈ r0.hz → q.1 ∈ r0.hz := by decide) (hos0 : os ∉ r0.hz := by decide)
     (hf2 : f2.terms ≠ [] := by decide) (hf2l : f2.terms.length ≤ 11 := by decide)
     (hbuf : r0.buf = true := by rfl) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
       (GFacts rt σ0 m0 7 { r0 with fs := fsk ++ [(280, ({} : FormRs).add f2)] } []) g' st') st := by
   have hS : 2064 ≤ S := by unfold formAddStack at hSr; omega
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨by subst hret; rfl, trivial⟩

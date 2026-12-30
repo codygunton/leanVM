@@ -23,10 +23,12 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
+omit [TakesAlloc Stp] in
 /-- **`g_memory`, `B` keeping `A`'s first `p` regions**, the address's and the values' heights at most `H`. -/
-theorem g_memoryL (hmem : MemorySpec rt Sr) {H : Nat} (hSr : memoryStack Sr H + 2064 ≤ S)
+theorem g_memoryL (hmem : MemoryTo Stp rt Sr) {H : Nat} (hSr : memoryStack Sr H + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true)
     {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) {p : Nat} (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p)
         (hAl : LabsOk A = true)
@@ -55,8 +57,9 @@ theorem g_memoryL (hmem : MemorySpec rt Sr) {H : Nat} (hSr : memoryStack Sr H + 
       ∀ w ∈ [(r0.fo, 48), (oa, 24)], q.1 + q.2 ≤ w.1 ∨ w.1 + w.2 ≤ q.1)
     (hrec2 : ∀ q ∈ ({ r0 with fl := none, fs := memVals ov vs } : GRecs).recs, q.1 + q.2 ≤ 2072)
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + n)) →
-      gC [] [] [] (A.envAt k g st.data) d2 j = g j := by exact fun _ _ _ => rfl) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtT k S σ0 m0 B
+      gC [] [] [] (A.envAt k g st.data) d2 j = g j := by exact fun _ _ _ => rfl)
+    (hfew : Few Stp f.push.length f.pull.length := by exact .inr (by decide +kernel)) :
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtT k S σ0 m0 B
       (GFacts rt σ0 m0 n { r0 with fl := some (f.memory fA cnt vs), fs := memVals ov vs } []) g' st2) st1 := by
   have hb0 := frame_region (d := st.data) hA hA0
   have hreg : ∀ (r : Reg64) (o : Nat), Sy.reg r = some (.ptr 0 o) →
@@ -93,7 +96,7 @@ theorem g_memoryL (hmem : MemorySpec rt Sr) {H : Nat} (hSr : memoryStack Sr H + 
     (pull := (rowOf (({} : FlushesRs).memory fA cnt vs)).2)
     (X := fun s => formBlocks ((s.forms.drop 3).headD none))
     (sk := fun s => { s with forms := s.forms.take 3 }) (ws := [(oa, 24)])
-    (fun σ s => hmem _ H σ _ _ _ _ _ _ _ _ le_rfl) hSr hpre hA0 hB0 hAr hp10 hBr hAl hBal hBb hbn
+    (fun σ s => hmem _ H σ _ _ _ _ _ _ _ _ le_rfl hfew) hSr hpre hA0 hB0 hAr hp10 hBr hAl hBal hBb hbn
     hfl0 rfl rfl rfl rfl hA hm
     hpc hF (fun s hat => ?_) (fun s hat j hj b sz hb i hi => ?_)
     (fun w hw' => (hw w (by simp at hw' ⊢; tauto)).2.1) hok hcv hrsp hrec hrec2
@@ -158,6 +161,7 @@ theorem g_memoryL (hmem : MemorySpec rt Sr) {H : Nat} (hSr : memoryStack Sr H + 
     exact hq
 
 
+omit [TakesAlloc Stp] in
 /-- **`g_dropForms`, `B` keeping `A`'s first `p` regions.** -/
 theorem g_dropFormsL (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf)
@@ -177,7 +181,7 @@ theorem g_dropFormsL (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre
     (hrsi : (reg st1.data .rsi).toNat = fs.length) (hrec2 : ∀ q ∈ r0.recs, q.1 + q.2 ≤ 2072)
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + n)) →
       gC [] [] [] (A.envAt k g st.data) d2 j = g j := by exact fun _ _ _ => rfl) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtT k S σ0 m0 B (GFacts rt σ0 m0 n r0 []) g' st2)
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtT k S σ0 m0 B (GFacts rt σ0 m0 n r0 []) g' st2)
       st1 := by
   have hb0 := frame_region (d := st.data) hA hA0
   have hrdi1 : reg st1.data .rdi = fr0 m0 + BitVec.ofNat 64 o := by

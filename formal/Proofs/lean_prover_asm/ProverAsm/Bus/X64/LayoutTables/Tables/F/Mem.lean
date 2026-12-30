@@ -29,7 +29,8 @@ abbrev flUM1 : FlushesRs := flUB.memoryCols (prod 1 2 0) 11 [7]
 abbrev rUM1 : GRecs := { rFS with fl := some flUM1 }
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **`malloc(16)`**, from `fBC` to `fM12`: `prod(1, 2, 0)`'s key's buffer null or a new block. -/
 theorem fBC_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
@@ -44,9 +45,9 @@ theorem fBC_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 /-- **The key's buffer**, from `fM12` to `fB12`. -/
 theorem fM12_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 fM12 (FM rt σ0 m0 rUB storeR [] 48 16 fun _ => True) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fB12
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fB12
       (FS rt σ0 m0 rUB storeR [(48, 16)] fun _ => True) g' st') st :=
-  f_blk hp hpre hS wUM12 (by simp [stopEntries]) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl
+  f_blk hp hpre hS wUM12 (.inl (by decide +kernel)) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl
     (by decide) (by decide) (by decide) fM12_edge fM12_within hA
 
 /-- **The key `[1, 2]` and `malloc(544)`**, from `fB12` to `fM13`. -/
@@ -63,9 +64,9 @@ theorem fB12_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
 /-- **The leaf**, from `fM13` to `fB13`. -/
 theorem fM13_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 fM13 (FM rt σ0 m0 rUB storeR [(48, 16)] 49 544 fun _ => True) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fB13
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fB13
       (FS rt σ0 m0 rUB storeR [(48, 16), (49, 544)] fun _ => True) g' st') st :=
-  f_blk hp hpre hS wUM13 (by simp [stopEntries]) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl
+  f_blk hp hpre hS wUM13 (.inl (by decide +kernel)) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl
     (by decide) (by decide) (by decide) fM13_edge fM13_within hA
 
 /-- **`prod(1, 2, 0)` a record**, from `fB13` to `fD12`, at the frame's 200. -/
@@ -78,11 +79,12 @@ theorem fB13_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
     (all_of_eq fB13_writes rfl) (by decide) (fun _ => rfl) (fun _ => rfl) (by decide) rfl (by decide) (by decide)
     fB13_inline fB13_len (prod_term (by decide)) hA fun _ _ => rfl
 
+omit [TakesAlloc Stp] in
 /-- **`memory_cols(prod(1, 2, 0), cnt_ptr, &[7])`**, from `fD12` to `fMC1` (`g_memCols`). -/
-theorem fD12_step (hp : Placed code k) (hmc : MemoryColsSpec rt Sr) (hSr : memoryColsStack Sr 0 + 2064 ≤ S)
+theorem fD12_step (hp : Placed code k) (hmc : MemoryColsTo Stp rt Sr) (hSr : memoryColsStack Sr 0 + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fD12 (FS rt σ0 m0 rUB (storeR ++ [(200, prod 1 2 0)]) [] fun _ => True) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fMC1 (GFacts rt σ0 m0 7 rUM1 []) g' st')
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fMC1 (GFacts rt σ0 m0 7 rUM1 []) g' st')
       st := by
   have hS : 2064 ≤ S := le_trans (Nat.le_add_left _ _) hSr
   have hA1 := hA.reP (P' := GFacts rt σ0 m0 7 { rUB with fs := storeR ++ [(200, prod 1 2 0)] } []) hA.p.1

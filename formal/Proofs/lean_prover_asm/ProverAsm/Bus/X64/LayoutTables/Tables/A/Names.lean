@@ -70,10 +70,11 @@ def chkNM (j : Nat) : Bool :=
     decide ((aNM j).rs.length ≤ 54) &&
     (aNM j).words.contains ⟨0, 1176, 8, .lit 137⟩ && (aNM j).words.contains ⟨0, 1184, 8, .ptr 53 0⟩) &&
   match run code jt cutsA (aNM j).i (aNM j).S with
-  | some [⟨[(.cmp .eq .W64 (.bin .and .W64 (.var 105) (.var 105)) (.lit 0), true)], _,
+  | some [⟨[(.cmp .eq .W64 (.bin .and .W64 (.var 105) (.var 105)) (.lit 0), true)], S1,
       .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" 4230⟩,
       ⟨[(.cmp .eq .W64 (.bin .and .W64 (.var 105) (.var 105)) (.lit 0), false)], S0, .at 109⟩] =>
-    edgeOk2 [] (aNM j) (aNB j) (aNM j).rs.length S0 [] && writesWithin S0 []
+    edgeOk2 [] (aNM j) (aNB j) (aNM j).rs.length S0 [] && writesWithin S0 [] &&
+      allocLeaf "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" S1
   | _ => false
 
 /-- The walk from `aNB j`: `memcpy` of name `j` into its block. -/
@@ -126,7 +127,8 @@ theorem cbP_recs : ∀ n, ∀ q ∈ (rA n cbP).recs, q.1 + q.2 ≤ 2072 := by
   rcases hq with rfl | rfl | rfl <;> decide
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- A region of a cut, from its entry in `rs`. -/
 theorem region_of {c : Cut2} {g : Nat → BitVec 64} {d : MachineData} {r j n : Nat} (h : c.rs[r]? = some (j, n)) :
@@ -174,7 +176,7 @@ of `aNB j`. -/
 theorem aNM_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {j : Nat} (hj : j < 18)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 (aNM j) (fun g d => AMal rt σ0 m0 (rA j cbP) [] 105 (nameLen j) g d ∧ True) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 (aNB j)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 (aNB j)
       (fun g d => AFacts rt σ0 m0 (rA j cbP) [(g 105, nameLen j)] g d ∧ True) g' st') st := by
   have hc := chkNM_ok j hj
   unfold chkNM at hc
@@ -184,10 +186,10 @@ theorem aNM_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
   case h_2 => cases hc
   rename_i S1 S0 hw
   simp only [Bool.and_eq_true] at hc
-  obtain ⟨hok, hw0⟩ := hc
+  obtain ⟨⟨hok, hw0⟩, hal⟩ := hc
   have hlen := (name_rs j hj).2.2.1
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) hw ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm hal)),
       fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hnz : g 105 ≠ 0 := fun h0 => by
     have h1 := hc.1
@@ -332,13 +334,13 @@ theorem names_from (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 20
     (hcpy : MemcpySpec Sm) (hSm : Sm + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0) :
     ∀ n j, 18 - j = n → j < 18 → ∀ {g : Nat → BitVec 64} {st : MachineState},
       AtT k S σ0 m0 (aN j) (fun g d => AFacts rt σ0 m0 (rA j cbP) [] g d ∧ True) g st →
-      Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+      Eventually (step1 Host.exe) (fun st' => Stp st' ∨
         ∃ g', AtT k S σ0 m0 (aF1 0) (fun g d => AFacts rt σ0 m0 (rA 18 cbP) [] g d ∧ True) g' st') st
   | 0, j, hn, hj, _, _, _ => absurd hn (by omega)
   | n + 1, j, hn, hj, g, st, hA => by
     have hS : 2064 ≤ S := by omega
     refine Eventually.bind (aN_step hp hmal hSr hpre hj hA) fun st ⟨g, hA⟩ => ?_
-    refine Eventually.bind (aNM_step hp hpre hS hj hA) fun st h => ?_
+    refine Eventually.bind (aNM_step (Stp := Stp) hp hpre hS hj hA) fun st h => ?_
     obtain h | ⟨g, hA⟩ := h
     · exact .done _ (.inl h)
     refine Eventually.bind (aNB_step hp hcpy hSm hpre hj hA) fun st ⟨g, hA⟩ => ?_

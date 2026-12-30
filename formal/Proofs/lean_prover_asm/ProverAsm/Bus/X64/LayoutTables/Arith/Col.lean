@@ -32,14 +32,16 @@ abbrev cFp : Nat := colsAll.getD 1 0
 abbrev rC4 : GRecs := { rA with fl := some {}, fs := [(144, col cPc 1)] }
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {mul : Bool} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {mul : Bool} {m0 : MachineData}
 
+omit [TakesAlloc Stp] in
 /-- **`Flushes::default()` and `col(pc, 1)`**, from `c3` to `c4`. -/
-theorem c3_step (hp : Placed code k) (hcol : ColSpec rt Sr) (hSr : Sr + 688 ≤ S)
+theorem c3_step (hp : Placed code k) (hcol : ColTo Stp rt Sr) (hSr : Sr + 688 ≤ S)
     (h : FlushesArithPre rt S σ0 mul m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 c3 (Held rt σ0 m0 688 (GA 15) rA []) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => AtStop st' ∨ ∃ g', AtA k S σ0 m0 c4 (Held rt σ0 m0 688 (GA 15) rC4 []) g' st') st := by
+      (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 c4 (Held rt σ0 m0 688 (GA 15) rC4 []) g' st') st := by
   have hC := ctx h (by omega)
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wC3 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2, hr3, hr4⟩ := c3_regs

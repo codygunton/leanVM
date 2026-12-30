@@ -64,7 +64,8 @@ theorem blkIn_none [Kraken.Labels] {N : Nat} {c : Cut2} (h : c.rs.length ≤ N) 
 abbrev sh0 : GShape := ⟨[], ⟨0, 8⟩, [], ⟨⟨⟨0, 8⟩, []⟩, ⟨⟨0, 8⟩, []⟩⟩, [], []⟩
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr F N : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr F N : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **The facts at the entry**: no record, no block. -/
 theorem held_entry (hpre : RtPre rt S σ0 m0) (hdf : m0.df = false) {hz : List Nat} {P : (Nat → BitVec 64) → Prop}
@@ -226,9 +227,10 @@ theorem col_pre (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) (h16 : (rspOf m0).
   have hfb := frame_byte hC (j := o + i) (by omega)
   exact hk0.getRt hfb.2.1 hfb.1
 
+omit [TakesAlloc Stp] in
 /-- **`col(c, e)`** (`e ≤ 1`) into the frame's `o`, from a cut `A` to `B` with no block being filled: a record of
 height `0`. -/
-theorem a_col (hcol : ColSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) (h16 : (rspOf m0).toNat % 16 = 8)
+theorem a_col (hcol : ColTo Stp rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) (h16 : (rspOf m0).toNat % 16 = 8)
     (hF : F % 16 = 0) {areas : List (BitVec 64 × Nat)} (hc : FlushesConstsAt σ0 S areas m0) {A B : Cut2} {p : Nat}
     (hBl : B.rs.length ≤ p) (hBal : B.aliases = []) (hBb : B.bounds = []) {P : (Nat → BitVec 64) → Prop} {r : GRecs}
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtF k F S σ0 m0 A (Held rt σ0 m0 F P r []) g st)
@@ -243,7 +245,7 @@ theorem a_col (hcol : ColSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ 
     (hun : (r.recs.all fun q => untouched Sy 0 q.1 q.2) = true) (hrec : RecsIn F r)
     (hrecK : ∀ q ∈ r.recs, q.1 + q.2 ≤ o ∨ o + 24 ≤ q.1)
     (hg : ∀ d2, gC [] [] [] (A.envAt k g st.data) d2 = g := by exact fun _ => rfl) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtF k F S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtF k F S σ0 m0 B
       (Held rt σ0 m0 F P { r with fs := r.fs ++ [(o, col c e)] } []) g' st2) st1 := by
   have hw := callOk2_within hok
   have hF' := Held.leaf hC hA hA.p hstd (hbl _) hm hw hwo hun hrec

@@ -10,8 +10,9 @@ public meta import Bridge.ProverX64V3Clmul.Code.Verifier.LayoutFormSpecExtend
 # `spec_extend`: the loop
 
 From `head` before form `i` (`head_step`): an empty form (length `0`) gets the empty clone in its slot (root and
-length `0`, `empty_slot`), then on to form `i + 1` or `done`; a nonempty form with a root `0` goes to `uw`, whose
-`unwrap_failed` is a stop (`uw_step`); otherwise `clone_subtree`, back at `cl`. From `cl` (`cl_step`): the clone's
+length `0`, `empty_slot`), then on to form `i + 1` or `done`; a nonempty form's root is a live block, not `0`
+(`src_root`):
+`clone_subtree`, back at `cl`. From `cl` (`cl_step`): the clone's
 words copied from the frame to the slot (`slot_copy`, `cl_leaf`), then on to form `i + 1` or `done`. The loop ends
 at `done` or a stop, by induction on the forms left (`loop`).
 -/
@@ -28,13 +29,14 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr H : Nat} {σ0 : RtState} {b : Buf} {l : Nat} {fs : List FormRs}
+variable [Host] {W : Prop} {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr H : Nat} {σ0 : RtState} {b : Buf} {l : Nat} {fs : List FormRs}
   {ts : List (Option Node)} {hs : List Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st st1 : MachineState}
   {Sy : SState}
 
 /-- An empty form's clone adds no block. -/
-theorem heap_none {b' : Buf} {ts' : List (Option Node)} {d : MachineData} (hH : Heap rt σ0 b l fs m0 b' ts' d) :
-    Heap rt σ0 b l fs m0 b' (ts' ++ [none]) d := by
+theorem heap_none {b' : Buf} {ts' : List (Option Node)} {d : MachineData} (hH : Heap W rt σ0 b l fs m0 b' ts' d) :
+    Heap W rt σ0 b l fs m0 b' (ts' ++ [none]) d := by
   have e : (ts' ++ [none]).flatMap formBlocks = ts'.flatMap formBlocks := by simp [formBlocks]
   unfold Heap
   rw [e]
@@ -42,7 +44,7 @@ theorem heap_none {b' : Buf} {ts' : List (Option Node)} {d : MachineData} (hH : 
 
 /-- **The slot's bytes are the heap's**: in the buffer, each `σX`'s or unmapped at the entry. -/
 theorem slot_hp {b' : Buf} {ts' : List (Option Node)} {d : MachineData} {i : Nat}
-    (hH : Heap rt σ0 b l fs m0 b' ts' d) (hroom : l + fs.length ≤ b'.cap) (hi : i < fs.length)
+    (hH : Heap W rt σ0 b l fs m0 b' ts' d) (hroom : l + fs.length ≤ b'.cap) (hi : i < fs.length)
     (e35 : g 35 = b'.ptr + BitVec.ofNat 64 (24 * (l + (fs.take i).length))) (hti : (fs.take i).length = i) :
     ∀ j < 24, Hp (σX σ0 b) m0 g (g 35 + BitVec.ofNat 64 j) := fun j hj => by
   obtain ⟨σ, -, -, -, -, -, -, hnb, -, -⟩ := hH
@@ -52,12 +54,12 @@ theorem slot_hp {b' : Buf} {ts' : List (Option Node)} {d : MachineData} {i : Nat
 /-- **An empty form's clone**: after a leaf from `head` that writes the frame's bytes 24 to 48 and the slot, root
 and length `0` in the slot, form `i`'s length `0`: the first `i + 1` clones. -/
 theorem empty_slot (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0) {i : Nat}
-    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP rt σ0 b l fs m0 i) g st
+    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP W rt σ0 b l fs m0 i) g st
         (rtRel (σX σ0 b).own))
     (hm : Match (head.envAt k g st.data) Sy st1.data) (hw : writesWithin Sy [(0, 24, 48), (3, 0, 24)] = true)
     (hw0 : wrote Sy 3 0 (.lit 0) = true) (hw16 : wrote Sy 3 16 (.lit 0) = true)
     (hl0 : (head.envAt k g st.data).load 2 16 8 = BitVec.ofNat 64 0) :
-    ∃ b' ts', g 32 = off b'.ptr (24 * l) ∧ Heap rt σ0 b l fs m0 b' ts' st1.data ∧
+    ∃ b' ts', g 32 = off b'.ptr (24 * l) ∧ Heap W rt σ0 b l fs m0 b' ts' st1.data ∧
       FormSliceAt st1.data.dmem (off b'.ptr (24 * l)) (fs.take (i + 1)) ts' ∧ TreeHts m0 ts' ∧
       ∀ j < 24, Hp (σX σ0 b) m0 g (g 35 + BitVec.ofNat 64 j) := by
   obtain ⟨-, hi, h31, -, -, b', ts', h32, hH, hsl, hth⟩ := hA.p
@@ -88,7 +90,7 @@ theorem empty_slot (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S
   have hf : FormAt st1.data.dmem (off (off b'.ptr (24 * l)) (24 * (fs.take i).length)) fs[i] none := by
     rw [← e35']
     exact ⟨u0, u16, hterms⟩
-  refine ⟨b', ts' ++ [none], h32, heap_none hH1, ?_, hth.snoc_none, slot_hp hH1 hroom hi e35 hti⟩
+  refine ⟨b', ts' ++ [none], h32, heap_none hH1, ?_, hth.snoc_none, slot_hp hH1 hroom.1 hi e35 hti⟩
   rw [take_succ hi]
   exact Counted.formSlice_append hsl1 (slice_one hf)
 
@@ -123,12 +125,12 @@ theorem slot_copy {Ou : BitVec 64 → Prop} {Hh : (Nat → BitVec 64) → BitVec
 /-- **Form `i`'s clone in its slot**: after a leaf from `cl` that copies the clone's words from the frame to the
 slot, the first `i + 1` clones. -/
 theorem cl_leaf (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0) {i : Nat}
-    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) cl (ClP rt σ0 b l fs m0 i) g st
+    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) cl (ClP W rt σ0 b l fs m0 i) g st
         (rtRel (σX σ0 b).own))
     (hm : Match (cl.envAt k g st.data) Sy st1.data) (hw : writesWithin Sy [(3, 0, 24)] = true)
     (h36 : wrote Sy 3 0 (.var 36) = true) (h37 : wrote Sy 3 8 (.var 37) = true)
     (h38 : wrote Sy 3 16 (.var 38) = true) :
-    ∃ b' ts', g 32 = off b'.ptr (24 * l) ∧ Heap rt σ0 b l fs m0 b' ts' st1.data ∧
+    ∃ b' ts', g 32 = off b'.ptr (24 * l) ∧ Heap W rt σ0 b l fs m0 b' ts' st1.data ∧
       FormSliceAt st1.data.dmem (off b'.ptr (24 * l)) (fs.take (i + 1)) ts' ∧ TreeHts m0 ts' ∧
       ∀ j < 24, Hp (σX σ0 b) m0 g (g 35 + BitVec.ofNat 64 j) := by
   obtain ⟨-, hi, h31, -, -, b', ts', t', h32, hH, hsl, hfr, hth⟩ := hA.p
@@ -155,41 +157,32 @@ theorem cl_leaf (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S []
     hf0.move (slot_copy hA hm h36 h37 h38 (base17 hA)) (hag.mono fun y hy => by
       rw [List.flatMap_append]
       exact List.mem_append_right _ (by simpa using hy))
-  refine ⟨b', ts' ++ [t'], h32, hH1, ?_, hth, slot_hp hH1 hroom hi e35 hti⟩
+  refine ⟨b', ts' ++ [t'], h32, hH1, ?_, hth, slot_hp hH1 hroom.1 hi e35 hti⟩
   rw [take_succ hi]
   exact Counted.formSlice_append hsl1 (slice_one (by rw [← e35']; exact hf1))
 
-sym_walk wUw := run code (jumpTable code) cuts uw.i uw.S
-
-/-- **At `uw`**: `unwrap_failed`, a stop. -/
-theorem uw_step {Ou : BitVec 64 → Prop} {Hh : (Nat → BitVec 64) → BitVec 64 → Prop}
-    {P : (Nat → BitVec 64) → MachineData → Prop} (hp : Placed code k)
-        (hA : At2 k m0 96 Ou Hh uw P g st (rtRel (σX σ0 b).own)) :
-    Eventually (step1 Host.exe) AtStop st := by
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wUw ⟨rfl, trivial⟩ ?_
-  exact ⟨fun st1 ⟨_, _, hpc⟩ => .done _ (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩), trivial⟩
-
 sym_walk wHead := run code (jumpTable code) cuts head.i head.S
 
+omit [TakesAlloc Stp] in
 /-- **From `head` before form `i`**: an empty form's clone, on to form `i + 1` or `done`; a nonempty form's
 `clone_subtree`, back at `cl`; or a stop. -/
-theorem head_step (hp : Placed code k) (hcl : Clone.CloneSubtreeSpec rt Sr) (hS : specExtendStack Sr H ≤ S)
+theorem head_step (hp : Placed code k) (hcl : Clone.CloneSubtreeTo Stp rt Sr) (hS : specExtendStack Sr H ≤ S)
     (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0) {i : Nat}
-    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP rt σ0 b l fs m0 i) g st
+    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP W rt σ0 b l fs m0 i) g st
         (rtRel (σX σ0 b).own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       (i + 1 < fs.length ∧
-        ∃ g', At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP rt σ0 b l fs m0 (i + 1)) g' st'
+        ∃ g', At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP W rt σ0 b l fs m0 (i + 1)) g' st'
             (rtRel (σX σ0 b).own)) ∨
-      (∃ g', At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP rt σ0 b l fs m0) g' st'
+      (∃ g', At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP W rt σ0 b l fs m0) g' st'
           (rtRel (σX σ0 b).own)) ∨
-      ∃ g', At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) cl (ClP rt σ0 b l fs m0 i) g' st'
+      ∃ g', At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) cl (ClP W rt σ0 b l fs m0 i) g' st'
           (rtRel (σX σ0 b).own)) st := by
   obtain ⟨hdf, hi, h31, h33, h34, -⟩ := hA.p
   have hn : fs.length < 2 ^ 64 := by have := len_lt h; omega
   have hlen := src_len h hC hA hi h31
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wHead ⟨trivial, trivial, trivial, rfl, trivial⟩ ?_
-  refine ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, _, hpc⟩ => ?_,
+  refine ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨_, hc, _⟩ => ?_,
     fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- an empty form, the last: `done`
     have hlast : i + 1 = fs.length := (last_iff hi hn h34 hc.1).mp rfl
@@ -210,12 +203,11 @@ theorem head_step (hp : Placed code k) (hcl : Clone.CloneSubtreeSpec rt Sr) (hS 
     exact .done _ (.inr (.inl ⟨hi1, _, next_head (h3 := h3) (lim := [(0, 24, 48), (3, 0, 24)]) h hC hA hm hpc
         (by decide +kernel) (by decide +kernel) hi1 h31 h33
       h34 h32 hH' hsl' hth' ((df_leaf hm).trans hdf)⟩))
-  · -- a nonempty form with a root `0`: `uw`, a stop
-    exact Eventually.mono (uw_step hp (hA.next (B := uw) (σ := []) (p := 4) (lim := []) (P' := fun _ _ => True) hm hpc
-      (by decide +kernel) (fresh2_none (by decide)) (loop_aliases (loop_bases hA).1 (loop_bases hA).2)
-      (fun q hq => by cases hq)
-      (fun a ha => ha.elim (fun ha => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) ha)) .inr)
-      trivial)) fun _ h => .inl h
+  · -- a nonempty form with a root `0`: none, a root is a live block
+    exfalso
+    have h16 : (Sym.load 2 16 8).eval (head.envAt k g st.data) ≠ 0 := fun h0 =>
+      absurd ((eq_test _ 0 hc.2.1).mpr h0) Bool.false_ne_true
+    exact src_root h hC hA hi h31 (fun he => h16 (hlen.trans (by rw [he]; rfl))) ((zero_test _ hc.1).mp rfl)
   · -- a nonempty form: `clone_subtree`
     exact Eventually.mono (clone_call hcl hS h hC hA hm hpc (by decide +kernel) (by decide +kernel) rfl rfl rfl rfl
       fun hi' he => absurd ((eq_test _ 0 hc.2.1).mpr (hlen.trans (by rw [he]; rfl))) Bool.false_ne_true)
@@ -225,13 +217,13 @@ sym_walk wCl := run code (jumpTable code) cuts cl.i cl.S
 
 /-- **From `cl` after form `i`'s clone**: the clone in its slot, on to form `i + 1` or `done`. -/
 theorem cl_step (hp : Placed code k) (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0)
-    {i : Nat} (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) cl (ClP rt σ0 b l fs m0 i) g st
+    {i : Nat} (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) cl (ClP W rt σ0 b l fs m0 i) g st
         (rtRel (σX σ0 b).own)) :
     Eventually (step1 Host.exe) (fun st' =>
       (i + 1 < fs.length ∧
-        ∃ g', At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP rt σ0 b l fs m0 (i + 1)) g' st'
+        ∃ g', At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP W rt σ0 b l fs m0 (i + 1)) g' st'
             (rtRel (σX σ0 b).own)) ∨
-      ∃ g', At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP rt σ0 b l fs m0) g' st'
+      ∃ g', At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP W rt σ0 b l fs m0) g' st'
           (rtRel (σX σ0 b).own)) st := by
   obtain ⟨hdf, hi, h31, h33, h34, -⟩ := hA.p
   have hn : fs.length < 2 ^ 64 := by have := len_lt h; omega
@@ -256,14 +248,15 @@ theorem cl_step (hp : Placed code k) (h : SpecExtendPre rt S H σ0 b l fs ts hs 
         (by decide +kernel) hi1 h31 h33 h34 h32
       hH' hsl' hth' ((df_leaf hm).trans hdf)⟩)
 
+omit [TakesAlloc Stp] in
 /-- **The loop**: from `head` before form `i`, `done` or a stop, by induction on the forms left. -/
-theorem loop (hp : Placed code k) (hcl : Clone.CloneSubtreeSpec rt Sr) (hS : specExtendStack Sr H ≤ S)
+theorem loop (hp : Placed code k) (hcl : Clone.CloneSubtreeTo Stp rt Sr) (hS : specExtendStack Sr H ≤ S)
     (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0) :
     ∀ j i g st, fs.length - i = j →
-      At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP rt σ0 b l fs m0 i) g st
+      At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP W rt σ0 b l fs m0 i) g st
           (rtRel (σX σ0 b).own) →
-      Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
-        ∃ g', At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP rt σ0 b l fs m0) g' st'
+      Eventually (step1 Host.exe) (fun st' => Stp st' ∨
+        ∃ g', At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP W rt σ0 b l fs m0) g' st'
             (rtRel (σX σ0 b).own)) st := by
   intro j
   induction j using Nat.strong_induction_on with

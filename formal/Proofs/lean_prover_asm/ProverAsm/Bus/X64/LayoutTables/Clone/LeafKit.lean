@@ -63,7 +63,8 @@ theorem cmp_eq16_zero {v : Nat} (hv : v < 2 ^ 16) :
     omega
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {h : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {h : Nat}
   {par : Option (BitVec 64 × Nat)} {n : Node} {m0 : MachineData} {c : Cut2}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
@@ -396,6 +397,7 @@ theorem map_take_succ {α β : Type} {l : List α} {i : Nat} (hi : i < l.length)
   rw [List.take_add_one, List.getElem?_eq_getElem hi, List.map_append]
   rfl
 
+omit [TakesAlloc Stp] in
 /-- **The return of a leaf copy** holding all the source's keys: `ClonePost`. -/
 theorem leaf_done (hpre : ClonePre rt S σ0 0 par n m0) (hS : 192 ≤ S)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std0 c = true)
@@ -406,7 +408,7 @@ theorem leaf_done (hpre : ClonePre rt S σ0 0 par n m0) (hS : 192 ≤ S)
     (hres : ResOk K Sy = true) {σ : RtState} {ks : List (Buf × List Nat × E)}
     (hB : Built rt σ0 m0 σ st'.data 0 (.mk (g 20) ks []) [])
     (hks : ks.map (·.2) = (keysOf n).map (·.2)) (hK : ks.length = K) (hdf : st'.data.df = false) :
-    Done rt S σ0 0 n m0 st' := by
+    Done Stp rt S σ0 0 n m0 st' := by
   obtain ⟨e1, e2, e3, e4⟩ := hA.exit hm hpc hex
   obtain ⟨w0, w8, w16⟩ := resW_at hres
   have hb1 : (c.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by

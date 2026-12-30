@@ -9,7 +9,8 @@ public meta import Bridge.ProverX64V3Clmul.Code.Verifier.TablesClosure1
 /-!
 # `named`: the loop's head
 
-At name `i` (`lh_step`), the name's length: negative (`js`), `raw_vec::handle_error` (a stop entry); zero, the
+At name `i` (`lh_step`), the name's length: negative (`js`, `raw_vec::handle_error`), not for a name of the contract;
+zero, the
 empty string (capacity `0`, the dangling pointer `1`) in the slot, then name `i + 1` or the return; positive,
 `lp` for its `malloc`.
 -/
@@ -27,7 +28,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {cs : List String}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {cs : List String}
   {ps : List (BitVec 64)} {m0 : MachineData}
 
 sym_walk wH := run code jt cuts lh.i lh.S
@@ -35,12 +37,14 @@ sym_walk wH := run code jt cuts lh.i lh.S
 /-- The edge from `lh` to `lp`: the name's length. -/
 def σL : List (Nat × Sym) := [(24, .load 4 8 8)]
 
-/-- **The loop's head at name `i`**: a negative length stops; an empty name fills its slot, then name `i + 1`
+omit [TakesAlloc Stp] in
+/-- **The loop's head at name `i`**: a negative length does not occur; an empty name fills its slot, then name `i + 1`
 or the return; a positive length goes to `lp`. -/
-theorem lh_step (hp : Placed code k) (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S) {i : Nat}
+theorem lh_step (hp : Placed code k) (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S)
+    (hsz : Wide Stp ∨ ∀ s ∈ cs, s.utf8ByteSize < 2 ^ 63) {i : Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lh (PH rt σ0 m0 cs i) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 cs m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 cs m0 st' ∨
       (∃ g', At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lh (PH rt σ0 m0 cs (i + 1)) g' st' (rtRel σ0.own)) ∨
       ∃ g', At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lp (PP rt σ0 m0 cs ps i) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, hpos, σ, names, hn, hB⟩ := hA.p
@@ -77,9 +81,17 @@ theorem lh_step (hp : Placed code k) (hpre : NamedPre rt S σ0 cs ps m0) (hS : 8
         rw [String.length_toList_toUTF8] at ht; omega
     exact push_made hpre hS hA hpos hB hn hm hw hwk hl hs (by simp [Buf.block, hL0])
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wH ⟨rfl, trivial, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨_, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
+  refine ⟨fun st' ⟨_, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (.inr (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)))
+  · -- a negative length: `handle_error`, and only `Wide Stp` allows it
+    rcases hsz with hw | hsz
+    · exact .done _ (.inl (.inr (hw _ (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))))
+    have h1 := hc.1
+    dsimp only at h1
+    rw [hmsb] at h1
+    have h2 := hsz _ (List.getElem_mem hi)
+    simp at h1
+    omega
   · -- an empty name, not the last
     have hL0 := (hzero hc.2.1).mp rfl
     have hj1 : i + 1 < cs.length := by

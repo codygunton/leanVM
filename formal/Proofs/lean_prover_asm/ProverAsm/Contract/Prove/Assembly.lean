@@ -16,7 +16,7 @@ together:
 | directives | stage | what is used |
 | --- | --- | --- |
 | 0 to 69 | the head | `prove_head`, `At69.layoutPre` |
-| 69 to 118 | `layout_of`, the stack's size | `front_cut`, from `layout_cut` and `layoutOf_placed` |
+| 69 to 118 | `layout_of`, the stack's size | `front_cut`, from `layout_cut_alloc` and `layoutOf_placed_alloc` |
 | 118 to 2656 | `layout::build` | `WarmStart.stage`, `WarmStartAt.stage` (`BuildEnds.lean`) |
 | 2656 to 3748 | the trace's drop to `ood_sample` | `EndAt.at2656`, `commit_chain` |
 
@@ -24,8 +24,8 @@ together:
 changes the pool's memory, so `m₀` must be after the last one. `ToOod.lean` takes `prove_execution`'s entry as `m₀`, so
 it covers a run in which `execute_with` dispatched.
 
-**The ends are conditional.** A run may also end at a stop entry inside its call of `layout_of` (`LayoutStopIn`). So
-nothing here says that a stop is an allocation's failure, and nothing here gives `Returns`.
+**The ends are conditional.** A run may also end at a stop entry inside its call of `layout_of` (`LayoutStopIn`).
+`front_cut_alloc` and `front_run_alloc` say that this stop is a failed allocation. Nothing here gives `Returns`.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
@@ -326,10 +326,9 @@ def FrontErr (H : HoldSet) (C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.En
     ProveExecutionFreedPost C rt (S + hF.P + 8) σ x program e ks ebl kbl ρ mx st.data) ∨
   (st.pc = Host.addrOf (k + 112) ∧ ∃ d, At69 mx d ∧ LayoutOfFragHeldErr H rt (S + 8) σ d st.data)
 
-/-- **From directive 69 to 118 of a warm call**: the state `d` at 69 with the warm set held, through `layout_of`, to
-`At118At`; or to 112, the return of `WitnessOutOfRange`; or to a stop inside this call of `layout_of`. The premises are
-those of `front_run` without the head's: `hu` and `hA` are what `prove_head` gives at 69. -/
-theorem front_cut (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool wp cell sc) (hT : GPowTablesAt σ₀ m₀.dmem)
+/-- **`front_cut` with the narrow end**: a stop is a failed allocation inside this call of `layout_of`. -/
+theorem front_cut_alloc (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool wp cell sc)
+    (hT : GPowTablesAt σ₀ m₀.dmem)
     (hla : LiveApart σ₀ m₀.dmem) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {Sl : Nat}
     (hX : HeadRepr XR) (hlo : LayoutCall rt S Sl szs secs sp sq sv)
     (h : ProveExecutionHeldPre (warmHold σ₀ tb T pool wp sc m₀.dmem) PR XR rt (S + hF.P + 8)
@@ -341,7 +340,7 @@ theorem front_cut (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool
       (st.pc = Host.addrOf (k + 118) ∧ ∃ σ1,
         At118At cold rt (warmHold σ₀ tb T pool wp sc m₀.dmem) m₀ (S + 8) σ T pool wp cell tb sc mx d σ1 st.data) ∨
       (st.pc = Host.addrOf (k + 112) ∧
-        LayoutOfFragHeldErr (warmHold σ₀ tb T pool wp sc m₀.dmem) rt (S + 8) σ d st.data) ∨ LayoutStopIn rt S k d st)
+        LayoutOfFragHeldErr (warmHold σ₀ tb T pool wp sc m₀.dmem) rt (S + 8) σ d st.data) ∨ LayoutStopAlloc rt S k d st)
       ⟨d, Host.addrOf (k + 69)⟩ := by
   obtain ⟨hpre, hH, hO, -⟩ := h
   obtain ⟨a, B, hh, hun, -⟩ := headPre_of hX hpre
@@ -375,7 +374,7 @@ theorem front_cut (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool
   have hH' := hH.add (E := InRegions (lateObjs mx)) (fun q hq ↦ hole_isSome hhole (hmap q hq)) hmap
     (fun q hq ↦ (hobj q hq).1) (fun q ⟨r, hr, hq⟩ ↦ ((hM r hr).2.2 q hq).1) (fun q hq ↦ (hobj q hq).2.1)
     fun l hl i hi ⟨r, hr, hq⟩ ↦ (hM r hr).2.1 l hl i hi hq
-  refine (layout_cut hp (Nat.le_refl _) (layoutOf_placed hlo) hw hh hA (hA.layoutPre hh hL) hH'
+  refine (layout_cut_alloc hp (Nat.le_refl _) (layoutOf_placed_alloc hlo) hw hh hA (hA.layoutPre hh hL) hH'
     (W.holdsLayout.add hH.same) (W.holdsFormat.add hH.same) fun o ho q hq hf ↦ ?_).mono fun st hs ↦ ?_
   · simp only [cutObjs, List.mem_cons, List.not_mem_nil, or_false] at ho
     obtain ⟨i, hi, rfl⟩ := range_offset hq
@@ -419,6 +418,53 @@ theorem front_cut (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool
       exact .inr (.inl ⟨hpc, σ', he, hh'.drop hH.toHeld⟩)
     · exact .inr (.inr hs)
 
+/-- **From directive 69 to 118 of a warm call**: the state `d` at 69 with the warm set held, through `layout_of`, to
+`At118At`; or to 112, the return of `WitnessOutOfRange`; or to a stop inside this call of `layout_of`. The premises are
+those of `front_run` without the head's: `hu` and `hA` are what `prove_head` gives at 69. -/
+theorem front_cut (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool wp cell sc) (hT : GPowTablesAt σ₀ m₀.dmem)
+    (hla : LiveApart σ₀ m₀.dmem) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {Sl : Nat}
+    (hX : HeadRepr XR) (hlo : LayoutCall rt S Sl szs secs sp sq sv)
+    (h : ProveExecutionHeldPre (warmHold σ₀ tb T pool wp sc m₀.dmem) PR XR rt (S + hF.P + 8)
+        σ x program bl e ks ebl kbl ρ
+      mx)
+    (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) (hu : e.unconstrainedReads = []) {d : MachineData}
+    (hA : At69 mx d) (hw : PowLens d) :
+    Eventually (step1 Host.exe) (fun st ↦
+      (st.pc = Host.addrOf (k + 118) ∧ ∃ σ1,
+        At118At cold rt (warmHold σ₀ tb T pool wp sc m₀.dmem) m₀ (S + 8) σ T pool wp cell tb sc mx d σ1 st.data) ∨
+      (st.pc = Host.addrOf (k + 112) ∧
+        LayoutOfFragHeldErr (warmHold σ₀ tb T pool wp sc m₀.dmem) rt (S + 8) σ d st.data) ∨ LayoutStopIn rt S k d st)
+      ⟨d, Host.addrOf (k + 69)⟩ :=
+  (front_cut_alloc W hT hla hp hX hlo h hL hM hu hA hw).mono fun _ hs ↦ hs.imp_right (.imp_right LayoutStopAlloc.cause)
+
+/-- **`front_run` with the narrow end**: a stop is a failed allocation inside this call of `layout_of`. -/
+theorem front_run_alloc (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool wp cell sc)
+    (hT : GPowTablesAt σ₀ m₀.dmem)
+    (hla : LiveApart σ₀ m₀.dmem) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl : Nat}
+    (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
+    (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hX : HeadRepr XR)
+    (hlo : LayoutCall rt S Sl szs secs sp sq sv)
+    (h : ProveExecutionHeldPre (warmHold σ₀ tb T pool wp sc m₀.dmem) PR XR rt (S + hF.P + 8)
+        σ x program bl e ks ebl kbl ρ
+      mx)
+    (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) (hw : ∀ d, At69 mx d → PowLens d) :
+    Eventually (step1 Host.exe) (fun st ↦
+      (st.pc = Host.addrOf (k + 118) ∧ ∃ d σ1,
+        At118At cold rt (warmHold σ₀ tb T pool wp sc m₀.dmem) m₀ (S + 8) σ T pool wp cell tb sc mx d σ1 st.data) ∨
+      FrontErr (warmHold σ₀ tb T pool wp sc m₀.dmem) C rt S k σ x program e ks ebl kbl ρ mx st ∨
+      ∃ d, Runs Host.exe ⟨mx, Host.addrOf k⟩ ⟨d, Host.addrOf (k + 69)⟩ ∧ At69 mx d ∧ LayoutStopAlloc rt S k d st)
+      ⟨mx, Host.addrOf k⟩ := by
+  refine Eventually.bind (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim)
+    (prove_head hp hp2 hdk hSf hfree C hX h.1)) fun st ⟨hs, hr⟩ ↦ ?_
+  obtain ⟨d, pc⟩ := st
+  rcases hs with ⟨hu, hpc, hA⟩ | hs
+  swap
+  · exact .done _ (.inr (.inl (.inl hs)))
+  obtain rfl : pc = _ := hpc
+  exact (front_cut_alloc W hT hla hp hX hlo h hL hM hu hA (hw d hA)).mono fun st hs ↦
+    hs.imp (fun ⟨hpc, σ1, h1⟩ ↦ ⟨hpc, d, σ1, h1⟩) (Or.imp (fun ⟨hpc, he⟩ ↦ .inr ⟨hpc, d, hA, he⟩) fun hs ↦
+        ⟨d, hr, hA, hs⟩)
+
 /-- **From the entry of `prove_execution` to directive 118**, with the warm set held at the entry. `hL` and
 `hM` are what the stages ask of the caller beside the function's precondition; `hw`: the program's and the memory's
 lengths are powers of two. A stop is inside the call of `layout_of` that this run makes from its state `d` at 69. -/
@@ -436,17 +482,9 @@ theorem front_run (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool
         At118At cold rt (warmHold σ₀ tb T pool wp sc m₀.dmem) m₀ (S + 8) σ T pool wp cell tb sc mx d σ1 st.data) ∨
       FrontErr (warmHold σ₀ tb T pool wp sc m₀.dmem) C rt S k σ x program e ks ebl kbl ρ mx st ∨
       ∃ d, Runs Host.exe ⟨mx, Host.addrOf k⟩ ⟨d, Host.addrOf (k + 69)⟩ ∧ At69 mx d ∧ LayoutStopIn rt S k d st)
-      ⟨mx, Host.addrOf k⟩ := by
-  refine Eventually.bind (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim)
-    (prove_head hp hp2 hdk hSf hfree C hX h.1)) fun st ⟨hs, hr⟩ ↦ ?_
-  obtain ⟨d, pc⟩ := st
-  rcases hs with ⟨hu, hpc, hA⟩ | hs
-  swap
-  · exact .done _ (.inr (.inl (.inl hs)))
-  obtain rfl : pc = _ := hpc
-  exact (front_cut W hT hla hp hX hlo h hL hM hu hA (hw d hA)).mono fun st hs ↦
-    hs.imp (fun ⟨hpc, σ1, h1⟩ ↦ ⟨hpc, d, σ1, h1⟩) (Or.imp (fun ⟨hpc, he⟩ ↦ .inr ⟨hpc, d, hA, he⟩) fun hs ↦
-        ⟨d, hr, hA, hs⟩)
+      ⟨mx, Host.addrOf k⟩ :=
+  (front_run_alloc W hT hla hp hp2 hdk hSf hfree hX hlo h hL hM hw).mono fun _ hs ↦ hs.imp_right
+      (.imp_right fun ⟨d, h1, h2, h⟩ ↦ ⟨d, h1, h2, h.cause⟩)
 
 end
 
@@ -457,6 +495,8 @@ end
 #guard_axioms At118At.at118
 #guard_axioms HeldTo.buildEnd
 #guard_axioms front_cut
+#guard_axioms front_cut_alloc
+#guard_axioms front_run_alloc
 #guard_axioms front_run
 
 end ProverAsm.Contract.Prove.EntryImage

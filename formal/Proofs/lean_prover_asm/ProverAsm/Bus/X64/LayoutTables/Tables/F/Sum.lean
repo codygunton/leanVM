@@ -64,14 +64,16 @@ theorem add_len {l : List FormRs} {f2 : FormRs} (h : (l.map fun f => f.terms.len
     (le_trans (Nat.add_le_add_right ((FormRs.foldl_add_length_le l {}).trans (Nat.zero_add _).le) _) h)
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sa : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sa : Nat} {σ0 : RtState} {m0 : MachineData}
 
+omit [TakesAlloc Stp] in
 /-- **The first `add`**, from `fB8` to `fS1`: `prod(f_fp, fp, 0)`, built inline, a record at the frame's 552,
 `prod(f_pc, pc, 2)` moved to 528, `Form::default()` at 200 plus `col(v3_0, 0)` (moved to 224) into 280. -/
-theorem fB8_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
+theorem fB8_step (hp : Placed code k) (hadd : FormAddTo Stp rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fB8 (fun g d => GFacts rt σ0 m0 7 rFP [(g 48, 16), (g 49, 544)] g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fS1
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fS1
       (GFacts rt σ0 m0 7 rS1 []) g' st') st := by
   have hS : 2064 ≤ S := by unfold formAddStack at hSr; omega
   rw [show rS1 = { rFNs with fs := [(128, prod 5 8 0), (152, prod 6 8 0), (528, prod 5 0 2), (552, prod 6 1 0)] ++
@@ -157,10 +159,11 @@ theorem fB8_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddS
     obtain ⟨rfl, rfl⟩ := hb
     exact hin (g 49, 544) List.mem_cons_self i hi
 
+omit [TakesAlloc Stp] in
 /-- **An `add`** from a cut `A` of F (no blocks being filled) whose leaf moves the forms `fs` by `ρ` (the sum
 and the element to the frame's `os` and `ox`) and leaves the other records `r0` alone: the moved forms a permutation
 of `fsk`'s, the sum `f` and the element `f2`, whose sum is at `od` at `B`. -/
-theorem f_add (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
+theorem f_add (hadd : FormAddTo Stp rt Sa) (hSr : formAddStack Sa + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf)
     (hBr : B.rs = A.rs.take 10)
     (hAl : LabsOk A = true) (hBal : B.aliases = []) (hBb : B.bounds = alignedG) (hbn : BornG A = true)
@@ -187,7 +190,7 @@ theorem f_add (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S) (h
     (h2072 : ∀ q ∈ ({ r0 with fs := [] } : GRecs).recs, q.1 + q.2 ≤ 2072 := by decide)
     (hz : ∀ q ∈ fs, ρ q.1 ∈ r0.hz → q.1 ∈ r0.hz := by decide)
     (hzd : od ∈ r0.hz → os ∈ r0.hz ∧ (f.add f2).terms.length ≤ 11 := by intro h; exact absurd h (by decide)) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtT k S σ0 m0 B
       (GFacts rt σ0 m0 7 { r0 with fs := fsk ++ [(od, f.add f2)] } []) g' st2) st1 := by
   have hS : 2064 ≤ S := by unfold formAddStack at hSr; omega
   obtain ⟨hr1, hr2, hr3, hr4⟩ := hregs
@@ -199,11 +202,12 @@ theorem f_add (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S) (h
     hm hpc (GFacts.perm hF hperm) hbl hrod hw hwp hok hcv hr1 hr2 hr3 hr4 hrec hrec2
     fun h => ⟨.inl (hzd h).1, (hzd h).2⟩
 
+omit [TakesAlloc Stp] in
 /-- **The second `add`**, from `fS1` to `fS2`: `prod(f_pc, v3_0, 0)`. -/
-theorem fS1_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
+theorem fS1_step (hp : Placed code k) (hadd : FormAddTo Stp rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fS1 (GFacts rt σ0 m0 7 rS1 []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fS2
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fS2
       (GFacts rt σ0 m0 7 rS2 []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsF) (jt := jt) wFS1 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   rw [show rS2 = { rFNs with fs := [(152, prod 6 8 0), (528, prod 5 0 2), (552, prod 6 1 0)] ++
@@ -214,11 +218,12 @@ theorem fS1_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddS
     (by decide) (by decide) (by decide) (by decide)
     (hzd := fun _ => ⟨by decide, add_len (by decide)⟩)
 
+omit [TakesAlloc Stp] in
 /-- **The third `add`**, from `fS2` to `fS3`: `prod(f_fp, v3_0, 0)`. -/
-theorem fS2_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
+theorem fS2_step (hp : Placed code k) (hadd : FormAddTo Stp rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fS2 (GFacts rt σ0 m0 7 rS2 []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fS3
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fS3
       (GFacts rt σ0 m0 7 rS3 []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsF) (jt := jt) wFS2 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   rw [show rS3 = { rFNs with fs := [(528, prod 5 0 2), (552, prod 6 1 0)] ++
@@ -229,11 +234,12 @@ theorem fS2_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddS
     (by decide) (by decide) (by decide) (by decide)
     (hzd := fun _ => ⟨by decide, add_len (by decide)⟩)
 
+omit [TakesAlloc Stp] in
 /-- **The fourth `add`**, from `fS3` to `fT1`: the second array's forms moved to 104 and 128, `prod(f_pc, pc, 2)`. -/
-theorem fS3_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
+theorem fS3_step (hp : Placed code k) (hadd : FormAddTo Stp rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fS3 (GFacts rt σ0 m0 7 rS3 []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fT1
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fT1
       (GFacts rt σ0 m0 7 rT1 []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsF) (jt := jt) wFS3 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   rw [show rT1 = { rFNs with fs := [(128, prod 6 1 0)] ++ [(280, (sumF 3).add (prod 5 0 2))] } from rfl]
@@ -243,11 +249,12 @@ theorem fS3_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddS
     (by decide) (by decide) (by decide) (by decide)
     (hzd := fun _ => ⟨by decide, add_len (by decide)⟩)
 
+omit [TakesAlloc Stp] in
 /-- **The fifth `add`**, from `fT1` to `fT2`: `prod(f_fp, fp, 0)`; the sum of all five at 280. -/
-theorem fT1_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
+theorem fT1_step (hp : Placed code k) (hadd : FormAddTo Stp rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fT1 (GFacts rt σ0 m0 7 rT1 []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fT2
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fT2
       (GFacts rt σ0 m0 7 rT2 []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsF) (jt := jt) wFT1 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   rw [show rT2 = { rFNs with fs := [] ++ [(280, (sumF 4).add (prod 6 1 0))] } from rfl]

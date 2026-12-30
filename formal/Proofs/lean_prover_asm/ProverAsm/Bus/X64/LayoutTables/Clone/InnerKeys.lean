@@ -70,7 +70,8 @@ sym_walk wIq10 := run code jt cuts (iq 10).i (iq 10).S
 sym_walk wIc10 := run code jt cuts (ic 10).i (ic 10).S
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {h : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {h : Nat}
   {par : Option (BitVec 64 × Nat)} {n : Node} {m0 : MachineData} {g : Nat → BitVec 64}
   {st : MachineState}
 
@@ -87,7 +88,7 @@ theorem il0_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 
 
 theorem ik0_step (hp : Placed code k)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ik 0) (Pk (innerK h n 0) rt σ0 m0 n 0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iq 0) (Pq (innerK h n 0) rt σ0 m0 n 0) g' st'
           (rtRel σ0.own)) st :=
   key_null hp wIk0 rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (fun _ h => h) hA
@@ -125,7 +126,7 @@ theorem il1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 
 
 theorem ik1_step (hp : Placed code k)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ik 1) (Pk (innerK h n 1) rt σ0 m0 n 1) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iq 1) (Pq (innerK h n 1) rt σ0 m0 n 1) g' st'
           (rtRel σ0.own)) st :=
   key_null hp wIk1 rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (fun _ h => h) hA
@@ -163,7 +164,7 @@ theorem il2_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 
 
 theorem ik2_step (hp : Placed code k)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ik 2) (Pk (innerK h n 2) rt σ0 m0 n 2) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iq 2) (Pq (innerK h n 2) rt σ0 m0 n 2) g' st'
           (rtRel σ0.own)) st :=
   key_null hp wIk2 rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (fun _ h => h) hA
@@ -201,7 +202,7 @@ theorem il3_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 
 
 theorem ik3_step (hp : Placed code k)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ik 3) (Pk (innerK h n 3) rt σ0 m0 n 3) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iq 3) (Pq (innerK h n 3) rt σ0 m0 n 3) g' st'
           (rtRel σ0.own)) st :=
   key_null hp wIk3 rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (fun _ h => h) hA
@@ -239,7 +240,7 @@ theorem il4_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 
 
 theorem ik4_step (hp : Placed code k)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ik 4) (Pk (innerK h n 4) rt σ0 m0 n 4) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iq 4) (Pq (innerK h n 4) rt σ0 m0 n 4) g' st'
           (rtRel σ0.own)) st :=
   key_null hp wIk4 rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (fun _ h => h) hA
@@ -277,7 +278,7 @@ theorem il5_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 
 
 theorem ik5_step (hp : Placed code k)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ik 5) (Pk (innerK h n 5) rt σ0 m0 n 5) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iq 5) (Pq (innerK h n 5) rt σ0 m0 n 5) g' st'
           (rtRel σ0.own)) st :=
   key_null hp wIk5 rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (fun _ h => h) hA
@@ -315,7 +316,7 @@ theorem il6_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 
 
 theorem ik6_step (hp : Placed code k)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ik 6) (Pk (innerK h n 6) rt σ0 m0 n 6) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iq 6) (Pq (innerK h n 6) rt σ0 m0 n 6) g' st'
           (rtRel σ0.own)) st :=
   key_null hp wIk6 rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (fun _ h => h) hA
@@ -353,7 +354,7 @@ theorem il7_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 
 
 theorem ik7_step (hp : Placed code k)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ik 7) (Pk (innerK h n 7) rt σ0 m0 n 7) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iq 7) (Pq (innerK h n 7) rt σ0 m0 n 7) g' st'
           (rtRel σ0.own)) st :=
   key_null hp wIk7 rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (fun _ h => h) hA
@@ -391,7 +392,7 @@ theorem il8_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 
 
 theorem ik8_step (hp : Placed code k)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ik 8) (Pk (innerK h n 8) rt σ0 m0 n 8) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iq 8) (Pq (innerK h n 8) rt σ0 m0 n 8) g' st'
           (rtRel σ0.own)) st :=
   key_null hp wIk8 rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (fun _ h => h) hA
@@ -429,7 +430,7 @@ theorem il9_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 
 
 theorem ik9_step (hp : Placed code k)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ik 9) (Pk (innerK h n 9) rt σ0 m0 n 9) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iq 9) (Pq (innerK h n 9) rt σ0 m0 n 9) g' st'
           (rtRel σ0.own)) st :=
   key_null hp wIk9 rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (fun _ h => h) hA
@@ -467,7 +468,7 @@ theorem il10_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192
 
 theorem ik10_step (hp : Placed code k)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ik 10) (Pk (innerK h n 10) rt σ0 m0 n 10) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iq 10) (Pq (innerK h n 10) rt σ0 m0 n 10) g' st'
           (rtRel σ0.own)) st :=
   key_null hp wIk10 rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (fun _ h => h) hA

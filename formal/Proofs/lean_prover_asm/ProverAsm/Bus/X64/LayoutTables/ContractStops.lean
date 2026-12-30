@@ -1,0 +1,141 @@
+module
+
+public import ProverAsm.Bus.X64.LayoutTables.Contract
+public import ProverAsm.Runtime.X64.AllocStop
+public import Bridge.ProverAsm.Statement.RawVec
+import ProverAsm.Heavy
+
+/-!
+# `tables` and its callees: contracts and steps for any set of stops
+
+- `CallTo Stp`: a contract whose run returns or reaches a state of `Stp`. `SpecOrStop` is `CallTo AtStop`;
+- `TakesAlloc Stp`: `Stp` has the stops of a failed allocation (`AllocStop`). `AtStop` and `AllocStop` do;
+- `Wide Stp`: `Stp` has every stop entry. A bound on lengths is asked only of a set that is not `Wide`: with the bound
+  no capacity overflows, so `AllocStop` is enough;
+- `ColTo`, `ProdTo`, `PairTo`, `FormsGrowTo`, `FormatTo`, `TablesTo`: `Contract.lean`'s contracts with the stops `Stp`.
+  With `AtStop` each is the contract there (`ColTo.iff` and the others);
+- `allocLeaf`: a leaf of a walk at `handle_alloc_error`, or at `handle_error` with a literal in RDI that is not `0`;
+- `Stop.Ok.call_alloc`: such a leaf is a stop of `Stp`;
+- `StopLeaf`: a leaf at a failed allocation, or at any stop entry for `Wide Stp` (`Stop.Ok.call_leaf`).
+-/
+
+namespace ProverAsm.Bus.X64.LayoutTables
+
+open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
+
+@[expose] public section
+
+/-- **`Stp` has the stops of a failed allocation.** -/
+class TakesAlloc [Kraken.Labels] (Stp : MachineState → Prop) : Prop where
+  of_alloc : ∀ st, AllocStop st → Stp st
+
+/-- **`Stp` has every stop entry.** -/
+def Wide [Kraken.Labels] (Stp : MachineState → Prop) : Prop := ∀ st, AtStop st → Stp st
+
+/-- `Wide Stp`, or fewer than `2 ^ 32` rows on each side. -/
+abbrev Few [Kraken.Labels] (Stp : MachineState → Prop) (lP lL : Nat) : Prop := Wide Stp ∨ lP < 2 ^ 32 ∧ lL < 2 ^ 32
+
+instance [Kraken.Labels] : TakesAlloc AllocStop := ⟨fun _ h ↦ h⟩
+
+instance [Kraken.Labels] : TakesAlloc AtStop := ⟨fun _ h ↦ h.atStop⟩
+
+theorem wide_atStop [Kraken.Labels] : Wide AtStop := fun _ h ↦ h
+
+/-- **A leaf at a failed allocation's label**, by its label and RDI. -/
+def allocLeaf (l : Label) (S : SState) : Bool :=
+  l == handleAllocErrorLabel ||
+    l == rawVecHandleErrorLabel && (S.reg .rdi == some (.lit 8) || S.reg .rdi == some (.lit 1))
+
+/-- **A leaf that calls `l` is a stop of `Stp`**: a failed allocation, or any stop entry for `Wide Stp`. -/
+abbrev StopLeaf [Kraken.Labels] (Stp : MachineState → Prop) (l : Label) (S : SState) : Prop :=
+  allocLeaf l S = true ∨ Wide Stp ∧ l ∈ stopEntries
+
+section
+variable [Host]
+
+/-- **A contract whose run returns or stops in `Stp`.** -/
+def CallTo (Stp : MachineState → Prop) (entry : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) :
+    Prop :=
+  ∀ m, P m → Eventually (step1 Host.exe)
+    (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ Stp st) ⟨m, entry⟩
+
+/-- `ColSpec` with the stops `Stp`. -/
+def ColTo (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ, CallTo Stp (Kraken.label! colLabel) (ColPre rt S σ) (ColPost rt S σ)
+
+/-- `ProdSpec` with the stops `Stp`. -/
+def ProdTo (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ, CallTo Stp (Kraken.label! prodLabel) (ProdPre rt S σ) (ProdPost rt S σ)
+
+/-- **`RawVec<Vec<Form>>::grow_one`'s contract with the stops `Stp`**, for `Wide Stp` or a capacity whose growth is a
+valid layout. -/
+def FormsGrowTo (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ h, (Wide Stp ∨ 24 * max (2 * h.cap.toNat) 4 + 8 ≤ 2 ^ 63) → CallTo Stp (Kraken.label! formsGrowOneLabel)
+    (ProverAsm.Statement.RawVec.GrowOnePreFor 24 rt S σ h) (ProverAsm.Statement.RawVec.GrowOnePostFor 24 8 rt S σ h)
+
+/-- **`PairSpec` with the stops `Stp`**, for `Wide Stp` or fewer than `2 ^ 32` rows on each side: a list grows only when
+it is full, so its capacity is then the number of its rows. -/
+def PairTo (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ bP bL lP lL, Few Stp lP lL → CallTo Stp (Kraken.label! pairLabel)
+    (PairPre rt S σ bP bL lP lL) (PairPost rt S σ bP bL lP lL)
+
+/-- **`FormatSpecI` with the stops `Stp`**, for `Wide Stp` or a text of at most `2 ^ 60` bytes. -/
+def FormatTo (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ sh n, (Wide Stp ∨ (sh.result n).utf8ByteSize ≤ 2 ^ 60) → CallTo Stp (Kraken.label! formatInnerLabel)
+    (FormatPreI rt S σ sh n) (FormatPostI rt S σ sh n)
+
+/-- `TablesSpecI` with the stops `Stp`. -/
+def TablesTo (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ, CallTo Stp (Kraken.label! tablesLabel) (TablesPreI rt S σ) (TablesPostI rt S σ)
+
+end
+
+end
+
+public section
+
+theorem _root_.NativeRustcX64.Sym.Stop.Ok.call_alloc [Host] {Stp : MachineState → Prop} [TakesAlloc Stp] {env : Env}
+    {k i : Nat} {st : MachineState} {l : Label} {S : SState} (hpc : Stop.Ok env k st (.call l i))
+    (hm : Match env S st.data) (h : allocLeaf l S = true) : Stp st := by
+  refine TakesAlloc.of_alloc st ?_
+  simp only [allocLeaf, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at h
+  rcases h with rfl | ⟨rfl, h | h⟩
+  · exact .inl hpc.1
+  all_goals
+    refine .inr ⟨hpc.1, ?_⟩
+    rw [show reg st.data .rdi = _ from hm.regs .rdi _ h]
+    show BitVec.ofNat 64 _ ≠ 0
+    decide
+
+theorem _root_.NativeRustcX64.Sym.Stop.Ok.call_leaf [Host] {Stp : MachineState → Prop} [TakesAlloc Stp] {env : Env}
+    {k i : Nat} {st : MachineState} {l : Label} {S : SState} (hpc : Stop.Ok env k st (.call l i))
+    (hm : Match env S st.data) (h : StopLeaf Stp l S) : Stp st :=
+  h.elim (hpc.call_alloc hm) fun ⟨hw, hl⟩ => hw _ (hpc.call_stop fun _ h => ⟨_, hl, h⟩)
+
+end
+
+public section
+variable [Host] {rt : Runtime} {S : Nat}
+
+theorem ColTo.iff : ColTo AtStop rt S ↔ ColSpec rt S := Iff.rfl
+
+theorem ProdTo.iff : ProdTo AtStop rt S ↔ ProdSpec rt S := Iff.rfl
+
+theorem FormsGrowTo.iff : FormsGrowTo AtStop rt S ↔
+    ProverAsm.Statement.RawVec.GrowOneSpecFor formsGrowOneLabel 24 8 rt S :=
+  ⟨fun h σ hd ↦ h σ hd (.inl wide_atStop), fun h σ hd _ ↦ h σ hd⟩
+
+theorem PairTo.iff : PairTo AtStop rt S ↔ PairSpec rt S :=
+  ⟨fun h σ bP bL lP lL ↦ h σ bP bL lP lL (.inl wide_atStop), fun h σ bP bL lP lL _ ↦ h σ bP bL lP lL⟩
+
+theorem FormatTo.iff : FormatTo AtStop rt S ↔ FormatSpecI rt S :=
+  ⟨fun h σ sh n ↦ h σ sh n (.inl wide_atStop), fun h σ sh n _ ↦ h σ sh n⟩
+
+theorem TablesTo.iff : TablesTo AtStop rt S ↔ TablesSpecI rt S := Iff.rfl
+
+end
+
+#guard_axioms NativeRustcX64.Sym.Stop.Ok.call_alloc
+#guard_axioms NativeRustcX64.Sym.Stop.Ok.call_leaf
+
+end ProverAsm.Bus.X64.LayoutTables

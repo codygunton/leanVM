@@ -21,7 +21,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {cell val inOdd fill : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {cell val inOdd fill : Nat}
   {e o : Option Nat} {high : Bool} {m0 : MachineData} {cp : Caps}
 
 /-- **From the entry**: `value_column`'s return, or, for cell 8 with `high` (no lane), the cut before
@@ -92,13 +93,13 @@ theorem entry_step (hp : Placed code k) {Sv : Nat} (hvc : ValueColumnSpec Sv) (h
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {Sr : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {Sr : Nat}
 
-/-- **`limb` meets its contract**, given the code of `limb` placed, `value_column`'s, `malloc`'s, `layout_limb`'s
-and `add`'s contracts for stacks within `limb`'s. -/
-theorem keccakLimb_spec (hp : Placed code k) {Sv Sm Sa : Nat} (hvc : ValueColumnSpec Sv) (hSv : Sv ≤ Sr + 560)
-    (hmal : MallocSpec rt Sm) (hSm : Sm ≤ Sr + 560) (hll : LayoutLimbSpec rt Sr) (hadd : FormAddSpec rt Sa)
-    (hSa : Sa ≤ Sr + 64) : KeccakLimbSpec rt Sr := by
+/-- **`keccakLimb_spec` for each set `Stp` of stops that has the failed allocations.** -/
+theorem keccakLimb_to (hp : Placed code k) {Sv Sm Sa : Nat} (hvc : ValueColumnSpec Sv) (hSv : Sv ≤ Sr + 560)
+    (hmal : MallocSpec rt Sm) (hSm : Sm ≤ Sr + 560) (hll : LayoutLimbTo Stp rt Sr) (hadd : FormAddTo Stp rt Sa)
+    (hSa : Sa ≤ Sr + 64) : KeccakLimbTo Stp rt Sr := by
   intro S σ0 cell val inOdd fill e o high hst m0 h
   have hl : Kraken.label! keccakLimbLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
@@ -110,6 +111,13 @@ theorem keccakLimb_spec (hp : Placed code k) {Sv Sm Sa : Nat} (hvc : ValueColumn
   · exact fromV hp hmal (by omega) hll (by unfold layoutLimbStack; omega) hadd (by unfold formAddStack; omega) h hcp
       hS hA
   · exact tailF hp hll (by unfold layoutLimbStack; omega) hadd (by unfold formAddStack; omega) h hcp hS hT hA
+
+/-- **`limb` meets its contract**, given the code of `limb` placed, `value_column`'s, `malloc`'s, `layout_limb`'s
+and `add`'s contracts for stacks within `limb`'s. -/
+theorem keccakLimb_spec (hp : Placed code k) {Sv Sm Sa : Nat} (hvc : ValueColumnSpec Sv) (hSv : Sv ≤ Sr + 560)
+    (hmal : MallocSpec rt Sm) (hSm : Sm ≤ Sr + 560) (hll : LayoutLimbSpec rt Sr) (hadd : FormAddSpec rt Sa)
+    (hSa : Sa ≤ Sr + 64) : KeccakLimbSpec rt Sr :=
+  KeccakLimbTo.iff.mp (keccakLimb_to hp hvc hSv hmal hSm (LayoutLimbTo.iff.mpr hll) (FormAddTo.iff.mpr hadd) hSa)
 
 end
 

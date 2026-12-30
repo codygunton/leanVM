@@ -53,12 +53,14 @@ theorem gat_last {rk : GRecs} {oc : Nat} {fc : FormRs} {d : DataMem} {fr : BitVe
   exact this hz
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr Sc F N H : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr Sc F N H : Nat} {σ0 : RtState} {m0 : MachineData}
 
+omit [TakesAlloc Stp] in
 /-- **`side(counter)`**, from a cut `A` to `B` with no block being filled: the result at the frame's `o`, the counter
 `fc` the last form record, at the frame's `oc`; the caller gives the closure's precondition. The call takes the
 counter's tree and leaves the row a record. -/
-theorem counted_call (hcnt : CountedClosureSpec rt Sr) (hSc : countedClosureStack Sr H ≤ Sc) (hC : Ctx F S [] σ0 m0)
+theorem counted_call (hcnt : CountedClosureTo Stp rt Sr) (hSc : countedClosureStack Sr H ≤ Sc) (hC : Ctx F S [] σ0 m0)
     (hSr : Sc + F ≤ S) {A B : Cut2} {p : Nat} (hBl : B.rs.length ≤ p) (hBal : B.aliases = []) (hBb : B.bounds = [])
     {P : (Nat → BitVec 64) → Prop} {rk : GRecs} {o oc : Nat} {fc : FormRs} (ho' : o + 24 ≤ F + 8) (hoz : o ∉ rk.hz)
     {g : Nat → BitVec 64} {st : MachineState}
@@ -73,6 +75,7 @@ theorem counted_call (hcnt : CountedClosureSpec rt Sr) (hSc : countedClosureStac
     (hrec : RecsIn F { rk with fs := rk.fs ++ [(oc, fc)] })
     (hrecK : ∀ q ∈ rk.recs, q.1 + q.2 ≤ o ∨ o + 24 ≤ q.1) (hrecK2 : RecsIn F rk)
     {pp ps : BitVec 64} {pre suf : List FormRs} {tp ts : GShape → List (Option Node)}
+        (hsf : Wide Stp ∨ suf.length < 2 ^ 32)
     (hPc : ∀ σ s, RtOk rt σ0 m0 σ st1.data →
       σ.live.Perm (s.blocks { rk with fs := rk.fs ++ [(oc, fc)] } ++ σ0.live) →
       (∀ x ∈ s.blocks { rk with fs := rk.fs ++ [(oc, fc)] }, NewBlk σ0 m0 σ st1.data x.1 x.2) →
@@ -80,7 +83,7 @@ theorem counted_call (hcnt : CountedClosureSpec rt Sr) (hSc : countedClosureStac
       KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem → st1.data.df = false →
       CountedClosurePre rt Sc H σ pp ps pre suf (tp s) (ts s) fc (lastT rk s) st1.data)
     (hg : ∀ d2, gC [] [] [] (A.envAt k g st.data) d2 = g := by exact fun _ => rfl) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtF k F S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtF k F S σ0 m0 B
       (Held rt σ0 m0 F P { rk with vs := rk.vs ++ [(o, pre ++ fc :: suf)] } []) g' st2) st1 := by
   have hF := Held.leaf hC hA hA.p hstd (hbl _) hm (callOk2_within hok) hwo hun hrec
   have hrdi1 : reg st1.data .rdi = frB F m0 + BitVec.ofNat 64 o := (hm.regs .rdi _ hrdi).trans (hstd.ptr o)
@@ -88,7 +91,7 @@ theorem counted_call (hcnt : CountedClosureSpec rt Sr) (hSc : countedClosureStac
     (padF := fun _ => []) (σs := []) (res := []) (resM := [])
     (Pc := fun σ s => CountedClosurePre rt Sc H σ pp ps pre suf (tp s) (ts s) fc (lastT rk s))
     (Qc := fun σ s => CountedClosurePost rt Sc σ pre suf fc (lastT rk s))
-    (fun σ s => hcnt _ H σ _ _ _ _ _ _ _ _ hSc) hC hSr hBl hBal hA hstd hm hpc hF
+    (fun σ s => hcnt _ H σ _ _ _ _ _ _ _ _ hSc hsf) hC hSr hBl hBal hA hstd hm hpc hF
     (fun w hw => by rw [List.mem_singleton.mp hw]; exact ho') hok hcv hrsp
     (fun q hq w hw => by rw [List.mem_singleton.mp hw]; exact hrecK q hq) hrecK2
     (fun d2 q hq => by rw [hBb] at hq; cases hq) (fun _ => rfl)
@@ -309,10 +312,12 @@ theorem addr_load (hC : Ctx F S [] σ0 m0) {n : Nat} (hO : LabOk σ0 S m0 (pA, n
   rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
   exact (hmine j hj).1
 
+omit [TakesAlloc Stp] in
 /-- **`side(counter)` in `memory` and `memory_if_any`** (`counted_call` with `mem_counted_pre`): the records are
 `constant(SEP_MEM)` at the frame's `op`, of height `0`, the rows `vs0` and the counter `fc` at `oc`, of a height at
 most `H'`. -/
-theorem mem_counted (h : MemArgs S H σ0 pA pV fA tA vs tv m0) (hcnt : CountedClosureSpec rt Sr) {H' : Nat} (hH : H ≤ H')
+theorem mem_counted (h : MemArgs S H σ0 pA pV fA tA vs tv m0) (hcnt : CountedClosureTo Stp rt Sr) {H' : Nat}
+    (hH : H ≤ H')
     (hC : Ctx F S [] σ0 m0) (hSr : countedClosureStack Sr H' + F ≤ S) (h16 : (rspOf m0).toNat % 16 = 8)
     (hF : F % 16 = 0) {A B : Cut2} {p : Nat} (hBl : B.rs.length ≤ p) (hBal : B.aliases = []) (hBb : B.bounds = [])
     {hz : List Nat} {f0 : FormRs} {vs0 : List (Nat × List FormRs)} {o oe oc op jV : Nat} {fc : FormRs}
@@ -339,7 +344,7 @@ theorem mem_counted (h : MemArgs S H σ0 pA pV fA tA vs tv m0) (hcnt : CountedCl
     (hw : (envWr oe op jV ++ addrWr (op + 24)).all (hasWord A Sy) = true) (hj : g jV = pV)
     (hfcH : HeightsAt st1.data.dmem (frB F m0 + BitVec.ofNat 64 oc) 1 H')
     (hg : ∀ d2, gC [] [] [] (A.envAt k g st.data) d2 = g := by exact fun _ => rfl) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtF k F S σ0 m0 B (Held rt σ0 m0 F (AddrG m0 pA)
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtF k F S σ0 m0 B (Held rt σ0 m0 F (AddrG m0 pA)
       { ts := [], cl := [], buf := false, hz := hz, fs := [(op, f0)],
         vs := vs0 ++ [(o, [f0, fA] ++ fc :: vs.toList)] } []) g' st2) st1 := by
   have hkm := keptMine_leaf hC hA hd hm (callOk2_within hok) hlo
@@ -350,7 +355,7 @@ theorem mem_counted (h : MemArgs S H σ0 pA pV fA tA vs tv m0) (hcnt : CountedCl
   refine counted_call (rk := { ts := [], cl := [], buf := false, hz := hz, fs := [(op, f0)], vs := vs0 })
     (pp := frB F m0 + BitVec.ofNat 64 op) (ps := pV) (tp := fun s => [s.forms.headD none, tA]) (ts := fun _ => tv)
     (pre := [f0, fA]) hcnt (le_refl _) hC hSr hBl hBal hBb (hws (o, 24) (by simp)).2.1 hoz hA hstd
-    hbl hm hpc hok hwo hcv hrsp hrdi hun hrec hrecK hrecK2
+    hbl hm hpc hok hwo hcv hrsp hrdi hun hrec hrecK hrecK2 (.inr (by simp))
     (fun σ s hrt hperm hnb hat hrsp1 hk0 hdf => ?_) hg
   have hfl : s.forms.length = 2 := hat.2.2.2.1
   obtain ⟨t0, tc, hsf⟩ : ∃ t0 tc, s.forms = [t0, tc] := by

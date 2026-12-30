@@ -23,7 +23,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {e o miss : Option Nat} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {e o miss : Option Nat} {m0 : MachineData}
   {P : (Nat → BitVec 64) → Prop}
 
 /-- **The constant's root word** at a cut that knows it: the frame's 8 holds region 7's base (ghost 51). -/
@@ -96,10 +97,10 @@ theorem km1_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) (
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 kM1 (fun g d => HMal rt σ0 m0 544 (PL m0 P) (rL []) [] 51 544 g d) g st)
     (h22 : MissG m0 g) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtLL k S σ0 m0 kN1
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 kN1
       (fun g' d => Held rt σ0 m0 544 (PL m0 (P51 P)) (rL []) [(g' 51, 544)] g' d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wKM1 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨gOf [] (kM1.envAt k g st.data), ?_⟩), trivial⟩
   have hnz : g 51 ≠ 0 := fun h0 => by
     have := (zero_test (.var 51) hc.1).mpr h0
@@ -173,11 +174,12 @@ theorem kn1_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) (
     show (g 28).toNat % 2 = 1
     omega
 
+omit [TakesAlloc Stp] in
 /-- **The return with the constant**, `a` unset, from `kC`: the leaf copies the record to the result. -/
 theorem kc_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) (hS : 544 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 kC (fun g d => Held rt σ0 m0 544 (PL m0 P) rK [] g d) g st) :
-    Eventually (step1 Host.exe) (Done rt S σ0 (constant 0) m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 (constant 0) m0) st := by
   have h22 := hA.p.2.1.1
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wKC ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ?_, trivial⟩
@@ -287,10 +289,10 @@ theorem kq_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 544 �
 theorem km2_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) (hS : 544 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 kM2 (fun g d => HMal rt σ0 m0 544 (PL m0 P) rK [] 52 8 g d) g st) (h22 : MissG m0 g) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtLL k S σ0 m0 kN2
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 kN2
       (fun g' d => Held rt σ0 m0 544 (PL m0 P) rK [(g' 52, 8)] g' d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wKM2 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨gOf [] (kM2.envAt k g st.data), ?_⟩), trivial⟩
   have hnz : g 52 ≠ 0 := fun h0 => by
     have := (zero_test (.var 52) hc.1).mpr h0
@@ -329,10 +331,10 @@ theorem km3_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) (
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 kM3 (fun g d => HMal rt σ0 m0 544 (PL m0 P) rK [(g 52, 8)] 53 544 g d) g st)
     (h22 : MissG m0 g) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtLL k S σ0 m0 kN3
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 kN3
       (fun g' d => Held rt σ0 m0 544 (PL m0 P) rK [(g' 52, 8), (g' 53, 544)] g' d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wKM3 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨gOf [] (kM3.envAt k g st.data), ?_⟩), trivial⟩
   have hnz : g 53 ≠ 0 := fun h0 => by
     have := (zero_test (.var 53) hc.1).mpr h0

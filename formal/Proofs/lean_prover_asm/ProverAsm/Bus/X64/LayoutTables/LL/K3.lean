@@ -26,7 +26,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sd : Nat} {σ0 : RtState} {e o miss : Option Nat} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sd : Nat} {σ0 : RtState} {e o miss : Option Nat} {m0 : MachineData}
   {P : (Nat → BitVec 64) → Prop}
 
 /-- The bytes a call keeps for the caller: the result's and the blocks `L`'s, none the runtime's, off the entry's
@@ -57,13 +58,14 @@ theorem leaf_blocks {d : DataMem} {a : BitVec 64} {keys : List (Buf × List Nat 
   have h0 : kk.1.cap = 0 := Tables.UsizeAt.unique (hk 0 (by simp)).1.1.1 (by simpa [off] using hcap)
   simp [formBlocks, Node.blocks, Node.size, Buf.block, h0]
 
+omit [TakesAlloc Stp] in
 /-- **The second `dying_next`**, from `kD2` to `kE2`: the constant's leaf freed, the record gone, `col(a, 0)` in the
 result kept. -/
 theorem kd2_step (hp : Placed code k) (hdn : DyingNextSpec rt Sd) (hSd : Sd + 544 ≤ S)
     (h : LayoutLimbPre rt S σ0 e o miss m0) (hP : PK P) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 kD2 (fun g d => Held rt σ0 m0 544 (PL m0 (P51 P)) rK [(g 52, 8), (g 53, 544)] g d ∧
       X2 m0 (g 51) (g 53) (g 52) (g 25).toNat d) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtLL k S σ0 m0 kE2 (fun g d =>
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 kE2 (fun g d =>
       Held rt σ0 m0 544 (PL m0 (P51 P)) (rL [] [8]) [(g 52, 8), (g 53, 544)] g d ∧
         X3 m0 (g 53) (g 52) (g 25).toNat d) g' st') st := by
   have hS : 544 ≤ S := by omega
@@ -135,7 +137,7 @@ theorem kd2_step (hp : Placed code k) (hdn : DyingNextSpec rt Sd) (hSd : Sd + 54
         (.taken, none, LayoutOf.DyingNext.pathBlocks (.mk (g 51) keys' []) 1) := by
       simp [Front.step, hc]
     rw [hfr, h1, pathBlocks_leaf]
-  refine Eventually.mono (Limb.held_callXD (l := dyingNextLabel)
+  refine Eventually.mono (Limb.held_callXD (Stp := Stp) (l := dyingNextLabel)
     (Pc := fun σ s d => DyingNextPre rt Sd σ (frE s) d ∧ KQ S m0 (g 51) [(g 52, 8), (g 53, 544)] σ d ∧
       (g 51, 544) ∈ σ.live)
     (Qc := fun σ s d d' => DyingNextPost rt Sd σ (frE s) d d' ∧ KQ S m0 (g 51) [(g 52, 8), (g 53, 544)] σ d ∧
@@ -260,6 +262,7 @@ theorem kd2_step (hp : Placed code k) (hdn : DyingNextSpec rt Sd) (hSd : Sd + 54
       rw [h52, h53, h25]
       exact hX
 
+omit [TakesAlloc Stp] in
 /-- **The return when the result already holds `f`**, of height `0`, from a cut with no record: the blocks the code
 filled (`pad`) are `f`'s tree's; the leaf writes nothing. -/
 theorem exit_res (h : LayoutLimbPre rt S σ0 e o miss m0) (hS : 544 ≤ S) {c : Cut2} (hc : Std c = true)
@@ -271,7 +274,7 @@ theorem exit_res (h : LayoutLimbPre rt S σ0 e o miss m0) (hS : 544 ≤ S) {c : 
     {Sy : SState} {st' : MachineState} (hm : Match (c.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (c.envAt k g st.data)))
     (hex : exitOk 544 c.toCut Sy (.var 16) [] = true) (hx : ExOk 544 [1] c [] = true) :
-    Done rt S σ0 (f g) m0 st' := by
+    Done Stp rt S σ0 (f g) m0 st' := by
   have hC := ctx h hS
   have hstdC := std_cut h hC hA hc h22
   have hb1 := res_region hc hA (d := st.data)
@@ -297,12 +300,13 @@ theorem exit_res (h : LayoutLimbPre rt S σ0 e o miss m0) (hS : 544 ≤ S) {c : 
     (fun x hx => (hnb x (hpad.mem_iff.mpr hx)).kept hk) (by rw [hdm]; exact hres) (by rw [hdm]; exact hht) e3 hfr
     ((df_leaf hm).trans hdf)⟩
 
+omit [TakesAlloc Stp] in
 /-- **After the second `dying_next`**: the handle null, the return with `col(a, 0)`. -/
 theorem ke2_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) (hS : 544 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 kE2 (fun g d => Held rt σ0 m0 544 (PL m0 (P51 P)) (rL [] [8]) [(g 52, 8), (g 53, 544)] g d ∧
       X3 m0 (g 53) (g 52) (g 25).toNat d) g st) :
-    Eventually (step1 Host.exe) (Done rt S σ0 (.term [(g 25).toNat] (eNew 1 0 0)) m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 (.term [(g 25).toNat] (eNew 1 0 0)) m0) st := by
   obtain ⟨hF, hh, hcol, hht⟩ := hA.p
   have h22 := hF.2.1.1
   have k160 := kword h hS (c := kE2) (by decide) hA h22 (w := 160) (v := .var 60) (by decide)
@@ -334,35 +338,35 @@ theorem kpath (hp : Placed code k) {Sm : Nat} (hmal : MallocSpec rt Sm) (hSm : S
     {F : FormRs} (hF0 : ∀ g, P g → ¬ASet g → F = constant 0)
     (hF1 : ∀ g g', P g → P g' → ASet g → F = .term [(g' 25).toNat] (eNew 1 0 0)) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtLL k S σ0 m0 kP (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL []) [] g d) g st) :
-    Eventually (step1 Host.exe) (Done rt S σ0 F m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 F m0) st := by
   have hS : 544 ≤ S := by omega
   refine Eventually.bind (kp_step hp hmal hSm h hP hA) fun st1 ⟨g1, hA1⟩ => ?_
-  refine Eventually.bind (km1_step hp h hS hA1 (hmal_p hA1.p).1) fun st2 hx => ?_
+  refine Eventually.bind (km1_step (Stp := Stp) hp h hS hA1 (hmal_p hA1.p).1) fun st2 hx => ?_
   rcases hx with hx | ⟨g2, hA2⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (kn1_step (P := P51 P) hp h hS hA2) fun st3 hx => ?_
   rcases hx with ⟨hna, g3, hA3⟩ | ⟨hsa, g3, hA3⟩
-  · have hc := kc_step hp h hS hA3
+  · have hc := kc_step (Stp := Stp) hp h hS hA3
     rwa [← hF0 g2 hA2.p.2.1.2.1 hna] at hc
   have hP2 : P g2 := hA2.p.2.1.2.1
   refine Eventually.bind (kq_step hp hmal hSm h hP hA3) fun st4 ⟨g4, hA4⟩ => ?_
-  refine Eventually.bind (km2_step hp h hS hA4 (hmal_p hA4.p).1) fun st5 hx => ?_
+  refine Eventually.bind (km2_step (Stp := Stp) hp h hS hA4 (hmal_p hA4.p).1) fun st5 hx => ?_
   rcases hx with hx | ⟨g5, hA5⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (kn2_step hp hmal hSm h hP hA5) fun st6 ⟨g6, hA6⟩ => ?_
-  refine Eventually.bind (km3_step hp h hS hA6 (hmal_p hA6.p).1) fun st7 hx => ?_
+  refine Eventually.bind (km3_step (Stp := Stp) hp h hS hA6 (hmal_p hA6.p).1) fun st7 hx => ?_
   rcases hx with hx | ⟨g7, hA7⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (kn3_step hp h hS hA7) fun st8 ⟨g8, hA8⟩ => ?_
-  refine Eventually.bind (kd1_step hp hdn hSd h hP hA8) fun st9 hx => ?_
+  refine Eventually.bind (kd1_step (Stp := Stp) hp hdn hSd h hP hA8) fun st9 hx => ?_
   rcases hx with hx | ⟨g9, hA9⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (ke1_step hp h hS hA9) fun st10 ⟨g10, hA10⟩ => ?_
   refine Eventually.bind (kf1_step hp h hS hA10) fun st11 ⟨g11, hA11⟩ => ?_
-  refine Eventually.bind (kd2_step hp hdn hSd h hP hA11) fun st12 hx => ?_
+  refine Eventually.bind (kd2_step (Stp := Stp) hp hdn hSd h hP hA11) fun st12 hx => ?_
   rcases hx with hx | ⟨g12, hA12⟩
   · exact .done _ (.inr hx)
-  have he := ke2_step hp h hS hA12
+  have he := ke2_step (Stp := Stp) hp h hS hA12
   rwa [← hF1 g2 g12 hP2 hA12.p.1.2.1.2.1 hsa] at he
 
 end

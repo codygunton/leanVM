@@ -56,14 +56,16 @@ def fact [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : 
 def μ (j : Nat) (_ : Nat → BitVec 64) (_ : MachineData) : Nat := 128 - j
 
 /-- **From cut `j`**, the run returns, stops, or reaches a cut of smaller measure. -/
-def Next [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (h : Nat) (n : Node) (m0 : MachineData)
+def Next [Host] (Stp : MachineState → Prop) (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (h : Nat) (n : Node)
+    (m0 : MachineData)
     (j : Nat) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
-  Eventually (step1 Host.exe) (fun st' => Done rt S σ0 h n m0 st' ∨ ∃ j' g',
+  Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 h n m0 st' ∨ ∃ j' g',
     At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (node j') (fact rt σ0 m0 h n j') g' st' (rtRel σ0.own) ∧
       μ j' g' st'.data < μ j g st.data) st
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {h : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {h : Nat}
   {par : Option (BitVec 64 × Nat)} {n : Node} {m0 : MachineData}
 
 /-- A later cut `j'`, its fact `R ∧ P`. -/
@@ -99,10 +101,10 @@ theorem pl_11 (hpre : ClonePre rt S σ0 h par n m0) {g : Nat → BitVec 64} {d :
 
 /-- **Each cut of the table** reaches the return, a stop, or a cut of smaller measure. -/
 theorem cut_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr)
-    (hIH : 0 < h → CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S)
+    (hIH : 0 < h → CloneAt Stp rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0) (j : Nat) (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (node j) (fact rt σ0 m0 h n j) g st (rtRel σ0.own)) :
-    Next k rt S σ0 h n m0 j g st := by
+    Next Stp k rt S σ0 h n m0 j g st := by
   have hS : 192 ≤ S := by unfold cloneStack at hSr; omega
   have hSr' : Sr + 192 ≤ S := by unfold cloneStack at hSr; omega
   unfold Next
@@ -911,7 +913,7 @@ theorem cut_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySp
 
 /-- **The contract at height `h`**, from the contract at `h - 1` for the children. -/
 theorem clone_at (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr) (h : Nat)
-    (hIH : 0 < h → CloneAt rt Sr (h - 1)) : CloneAt rt Sr h := by
+    (hIH : 0 < h → CloneAt Stp rt Sr (h - 1)) : CloneAt Stp rt Sr h := by
   intro S σ0 par n hSr m0 hpre
   have hS : 192 ≤ S := by unfold cloneStack at hSr; omega
   have hSr' : Sr + 192 ≤ S := by unfold cloneStack at hSr; omega
@@ -927,14 +929,19 @@ theorem clone_at (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySp
       (fun j g st hA => cut_step hp hmal hcpy hIH hSr hpre j g st hA)
       (j := 46) { hA with p := ⟨hA.p.2.1, hA.p⟩ }
 
-/-- **`clone_subtree`'s contract**, with `malloc`'s and `memcpy`'s: by induction on the height. -/
-theorem clone_subtree_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr) :
-    CloneSubtreeSpec rt Sr := by
-  have hall : ∀ h, CloneAt rt Sr h := fun h => by
+/-- **`clone_subtree_spec` for each set `Stp` of stops that has the failed allocations.** -/
+theorem clone_subtree_to (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr) :
+    CloneSubtreeTo Stp rt Sr := by
+  have hall : ∀ h, CloneAt Stp rt Sr h := fun h => by
     induction h with
     | zero => exact clone_at hp hmal hcpy 0 fun h0 => absurd h0 (by decide)
     | succ h ih => exact clone_at hp hmal hcpy (h + 1) fun _ => by simpa using ih
   exact fun S σ h par n => hall h S σ par n
+
+/-- **`clone_subtree`'s contract**, with `malloc`'s and `memcpy`'s: by induction on the height. -/
+theorem clone_subtree_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr) :
+    CloneSubtreeSpec rt Sr :=
+  CloneSubtreeTo.iff.mp (clone_subtree_to hp hmal hcpy)
 
 end
 

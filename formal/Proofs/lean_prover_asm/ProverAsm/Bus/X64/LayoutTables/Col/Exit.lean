@@ -28,17 +28,20 @@ set_option Elab.async false
 sym_walk wBlk2 := run code (jumpTable code) cuts blk2.i blk2.S
 
 /-- Where a run of `col` ends: the return with `ColPost`, or a stop entry. -/
-def Done [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ColPost rt S σ0 m0 st.data) ∨ AtStop st
+def Done [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData)
+    (st : MachineState) : Prop :=
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ColPost rt S σ0 m0 st.data) ∨ Stp st
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData} {c : Cut2}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData} {c : Cut2}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
 
+omit [TakesAlloc Stp] in
 /-- **The leaf and the `Form` stored, and the return.** -/
 theorem blk2_step (hp : Placed code k) (hpre0 : ColPre rt S σ0 m0) (hS : 64 ≤ S)
     (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) blk2 (PB2 rt σ0 m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 m0) st := by
   have hT := hpre0.term
   have hC : Ctx 64 S [] σ0 m0 := hT.ctx (by omega)
   obtain ⟨hdf, hn0, h21, h22, hval, σ2, hrt, hnb1, hnb2, hl⟩ := hA.p
@@ -167,24 +170,29 @@ theorem blk2_step (hp : Placed code k) (hpre0 : ColPre rt S σ0 m0) (hS : 64 ≤
     exact hd.1 _ (List.mem_cons_self ..)
   · rw [leaf_blocks _ _ one_ne_zero, hl]; rfl
 
-/-- **`verifier::layout::col` meets its contract**, with `malloc`'s and `<E as Mul>::mul`'s
-contracts for `Sr` bytes of stack and `Sr + 64` bytes for `col`. -/
-theorem col_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hmul : EMulSpec Sr)
-    (hSr : Sr + 64 ≤ S) : ColSpec rt S := by
+/-- **`col_spec` for each set `Stp` of stops that has the failed allocations.** -/
+theorem col_to (hp : Placed code k) (hmal : MallocSpec rt Sr) (hmul : EMulSpec Sr)
+    (hSr : Sr + 64 ≤ S) : ColTo Stp rt S := by
   intro σ0 m0 hpre
   have hS : 64 ≤ S := by omega
   have hl : Kraken.label! colLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
   refine Eventually.bind (entry_step hp hmal hSr hpre) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (post1_step hp hpre hS hA) fun st h => ?_
+  refine Eventually.bind (post1_step (Stp := Stp) hp hpre hS hA) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inr h)
   refine Eventually.bind (blk1_step hp hmul hSr hpre hA) fun st ⟨g, hA⟩ => ?_
   refine Eventually.bind (pow_step hp hmal hSr hpre hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (post2_step hp hpre hS hA) fun st h => ?_
+  refine Eventually.bind (post2_step (Stp := Stp) hp hpre hS hA) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inr h)
   exact blk2_step hp hpre hS hA
+
+/-- **`verifier::layout::col` meets its contract**, with `malloc`'s and `<E as Mul>::mul`'s
+contracts for `Sr` bytes of stack and `Sr + 64` bytes for `col`. -/
+theorem col_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hmul : EMulSpec Sr)
+    (hSr : Sr + 64 ≤ S) : ColSpec rt S :=
+  ColTo.iff.mp (col_to hp hmal hmul hSr)
 
 end
 

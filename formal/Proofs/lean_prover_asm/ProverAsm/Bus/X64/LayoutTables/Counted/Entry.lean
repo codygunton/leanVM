@@ -66,7 +66,8 @@ theorem capG_eval [Kraken.Labels] (env : Env) : capG.eval env = 3#64 + env.vars 
   simp only [capG, Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq]
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr H : Nat} {σ0 : RtState} {p s : BitVec 64}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr H : Nat} {σ0 : RtState} {p s : BitVec 64}
   {pre suf : List FormRs} {tp ts : List (Option Node)} {fc : FormRs} {tc : Option Node} {m0 : MachineData}
 
 /-- The entry's ghosts. -/
@@ -202,11 +203,12 @@ theorem entry_load (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0)
 
 sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
 
+omit [TakesAlloc Stp] in
 /-- **From the entry to `chk`**: the counter copied to the frame, the slices' table; the closure's and the
 counter's words in the ghosts 21 to 26 (`fix`); `n + 3` past `isize::MAX / 24` ends at `handle_error`. -/
 theorem entry_step (hp : Placed code k) (hSr : 144 ≤ S)
-    (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ suf.length + 3 ≤ 384307168202282325 ∧
+    (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) (hsuf : Wide Stp ∨ suf.length < 2 ^ 32) :
+    Eventually (step1 Host.exe) (fun st => Stp st ∨ suf.length + 3 ≤ 384307168202282325 ∧
       ∃ g, At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) chk
         (Allocd rt σ0 m0 (formBlocks tc) [] (fix m0 p s suf.length)) g st (rtRel (TRel σ0 tc)))
       ⟨m0, Host.addrOf k⟩ := by
@@ -228,7 +230,7 @@ theorem entry_step (hp : Placed code k) (hSr : 144 ≤ S)
   have hw16 : (entry.envAt k (g0 m0) m0).load 2 16 8 = BitVec.ofNat 64 suf.length := by
     rw [entry_load h hb2 m2 (by omega), word_of_usizeAt h.2.2.2.2.2.2.2.1]
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, rfl, trivial⟩ ?_
-  refine ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨_, _, hpc⟩ => ?_, trivial⟩
+  refine ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨_, hc, hpc⟩ => ?_, trivial⟩
   · -- `n + 3` within bounds: `chk`
     have hcap : suf.length + 3 ≤ 384307168202282325 := by
       have hle := (ule_test _ _ hc.1).mp rfl
@@ -256,8 +258,18 @@ theorem entry_step (hp : Placed code k) (hSr : 144 ≤ S)
       (lim := [(0, 0, 144)]) (by decide +kernel) (by decide) (by decide +kernel) (by decide +kernel) rfl
       (fun q hq => by cases hq) (by decide +kernel) (by decide +kernel)
     exact .done _ (.inr ⟨hcap, _, { hB with p := ⟨hB.p.1, hB.p.2.1, hfx, hB.p.2.2.2⟩ }⟩)
-  · -- `n + 3` too large: `handle_error`
-    exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
+  · -- `n + 3` too large: `handle_error`, and only `Wide Stp` allows it
+    refine .done _ (.inl ?_)
+    rcases hsuf with hw | hs
+    · exact hw _ (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)
+    refine absurd ((ule_test _ _ hc.1).mpr ?_) Bool.false_ne_true
+    simp only [Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq]
+    rw [hw16]
+    have := cap_toNat (BitVec.ofNat 64 suf.length)
+        (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; exact hn)
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := suf.length) (by omega)] at this
+    rw [this, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by norm_num)]
+    omega
 
 sym_walk wChk := run code (jumpTable code) cuts chk.i chk.S
 

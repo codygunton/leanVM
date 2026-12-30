@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LayoutTables.Tables.C.W
 public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Table
+import all ProverAsm.Bus.X64.LayoutTables.Tables.C.W
 
 /-!
 # `tables`' phase C: the padding's block
@@ -24,7 +25,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **`malloc(24 · lenB)`**, from `bEnd` to `cM`: the leaf keeps B's records; the length and the padding's bytes in
 ghosts 53 and 54. -/
@@ -45,9 +47,9 @@ theorem bEnd_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
 /-- **The null test**, from `cM` to `cZ`: a null block stops at `handle_error`. -/
 theorem cM_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 cM (TabM rt σ0 m0 0 rBEnd lenC) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 cZ (TabB rt σ0 m0 0 rBEnd lenC) g' st')
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 cZ (TabB rt σ0 m0 0 rBEnd lenC) g' st')
       st :=
-  g_tabNz hp hpre hS wCM (by simp [stopEntries]) cM_edge cM_within cM_cov hA rfl cM_labs
+  g_tabNz hp hpre hS wCM (.inl (by decide +kernel)) cM_edge cM_within cM_cov hA rfl cM_labs
 
 /-- **`memset` of the padding's first `lenB - 1` elements**, from `cZ` to `cS`. -/
 theorem cZ_step (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)

@@ -23,7 +23,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {e o miss : Option Nat} {m0 d1 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {e o miss : Option Nat} {m0 d1 : MachineData}
 
 /-- **`E::ONE` and `E::GEN`** at the entry. -/
 theorem consts0 (h : LayoutLimbPre rt S σ0 e o miss m0) :
@@ -83,11 +84,12 @@ theorem formAddPreL (h : LayoutLimbPre rt S σ0 e o miss m0) (hC : Ctx 544 S [] 
     have h0 := tables0 h (ts := ts) (by simp at hts ⊢; tauto)
     exact tables_callee hC hSr hrsp hrt hkm h0.1 h0.2 hp hws hbn
 
+omit [TakesAlloc Stp] in
 /-- **`<Form as Add>::add` of the last two records**, from `A` to `B` (the leaf before the call done, `hF` its
 facts): `f` (sorted) at the frame's `os`, `f2` at `ox`, the records before them `rest`, apart from the three; their
 sum a record at the frame's `od`, of height `0` when `od` is one of `hz` (then so is `os`, and the sum has at most
 eleven terms). -/
-theorem l_add (hadd : FormAddSpec rt Sr) (hSr : formAddStack Sr + 544 ≤ S)
+theorem l_add (hadd : FormAddTo Stp rt Sr) (hSr : formAddStack Sr + 544 ≤ S)
     (h : LayoutLimbPre rt S σ0 e o miss m0) {A B : Cut2} (hAs : Std A = true) (hAd : DirtyOk 544 A = true)
     {p : Nat} (hBl : B.rs.length ≤ p) (hBal : B.aliases = [])
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {P : (Nat → BitVec 64) → Prop} {rest : List (Nat × FormRs)}
@@ -110,7 +112,7 @@ theorem l_add (hadd : FormAddSpec rt Sr) (hSr : formAddStack Sr + 544 ≤ S)
     (hzd : od ∈ hz → os ∈ hz ∧ (f.add f2).terms.length ≤ 11)
     (hbd : ∀ d2, ∀ q ∈ B.bounds, (q.1.eval (B.envAt k (gC [] [] resM (A.envAt k g st.data) d2) d2)).toNat < q.2)
     {Q : (Nat → BitVec 64) → Prop} (hQ : ∀ d2, Q (gC [] [] resM (A.envAt k g st.data) d2)) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtLL k S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtLL k S σ0 m0 B
       (fun g d => Held rt σ0 m0 544 Q (rL (rest ++ [(od, f.add f2)]) hz) [] g d) g' st2) st1 := by
   have hS : 544 ≤ S := by unfold formAddStack at hSr; omega
   have hC := ctx h hS

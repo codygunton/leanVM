@@ -23,7 +23,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sm Sf Sa Sd : Nat} {σ0 : RtState} {place : List Nat} {fb : FormRs}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sm Sf Sa Sd : Nat} {σ0 : RtState} {place : List Nat} {fb : FormRs}
   {tb : Option Node} {m0 : MachineData}
 
 /-- The facts at the second `add`, after the four terms. -/
@@ -33,21 +34,21 @@ abbrev HA (rt : Runtime) (σ0 : RtState) (place : List Nat) (fb : FormRs) (tb : 
 
 /-- **A term with a column**, from its key's `malloc(16)` to the next term's head or the second `add`. -/
 theorem term_run (hp : Placed code k) (hmal : MallocSpec rt Sm) (hSm : Sm + 384 ≤ S) (hfree : FreeSpec rt Sf)
-    (hSf : Sf + 384 ≤ S) (hads : AddScaledSpec rt Sd) (hSd : addScaledStack Sd + 384 ≤ S)
+    (hSf : Sf + 384 ≤ S) (hads : AddScaledTo Stp rt Sd) (hSd : addScaledStack Sd + 384 ≤ S)
     (h : KeccakPlacedPre rt S σ0 place fb tb m0) {c : Nat} {es : List (Nat × Nat)} {i : Nat} (s : Bool)
     (hs : s = false → i = 0) (hi : i < 4) (hl4 : es.length = 4) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP k S σ0 tb m0 (cTM1 s) (HM1 rt σ0 place fb tb m0 c es i s) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       (i + 1 = 4 ∧ ∃ g', AtP k S σ0 tb m0 cAdd (fun g d => Held rt (σT σ0 tb) m0 384 (GE place c es)
         (rP (recI place fb (kOf m0) c es (i + 1) true)) [] g d ∧ XR m0 True 280 d) g' st') ∨
       (i + 1 < 4 ∧ ∃ g', AtP k S σ0 tb m0 cT1 (HT1 rt σ0 place fb tb m0 c es (i + 1)) g' st')) st := by
   have hS : 384 ≤ S := by omega
-  refine Eventually.bind (tm1_step hp h hS s hA) fun st hx => ?_
+  refine Eventually.bind (tm1_step (Stp := Stp) hp h hS s hA) fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inl hx)
   refine Eventually.bind (tn1_step hp hmal hSm h s hA) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (tm2_step hp h hS s hA) fun st hx => ?_
+  refine Eventually.bind (tm2_step (Stp := Stp) hp h hS s hA) fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inl hx)
   refine Eventually.bind (tn2_step hp hads hSd h s hs (by omega) hA) fun st hx => ?_
@@ -61,10 +62,10 @@ theorem term_run (hp : Placed code k) (hmal : MallocSpec rt Sm) (hSm : Sm + 384 
 
 /-- **The terms' loop**, from term `i`'s head to the second `add`, by induction on the terms left. -/
 theorem terms_run (hp : Placed code k) (hmal : MallocSpec rt Sm) (hSm : Sm + 384 ≤ S) (hfree : FreeSpec rt Sf)
-    (hSf : Sf + 384 ≤ S) (hads : AddScaledSpec rt Sd) (hSd : addScaledStack Sd + 384 ≤ S)
+    (hSf : Sf + 384 ≤ S) (hads : AddScaledTo Stp rt Sd) (hSd : addScaledStack Sd + 384 ≤ S)
     (h : KeccakPlacedPre rt S σ0 place fb tb m0) {c : Nat} {es : List (Nat × Nat)} (hl4 : es.length = 4) :
     ∀ n i g st, 4 - i = n → i < 4 → AtP k S σ0 tb m0 cT1 (HT1 rt σ0 place fb tb m0 c es i) g st →
-      Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtP k S σ0 tb m0 cAdd
+      Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtP k S σ0 tb m0 cAdd
         (HA rt σ0 place fb tb m0 c es) g' st') st := by
   intro n
   induction n using Nat.strong_induction_on with
@@ -73,7 +74,7 @@ theorem terms_run (hp : Placed code k) (hmal : MallocSpec rt Sm) (hSm : Sm + 384
     have next : ∀ st', ((i + 1 = 4 ∧ ∃ g', AtP k S σ0 tb m0 cAdd (fun g d => Held rt (σT σ0 tb) m0 384
         (GE place c es) (rP (recI place fb (kOf m0) c es (i + 1) true)) [] g d ∧ XR m0 True 280 d) g' st') ∨
         (i + 1 < 4 ∧ ∃ g', AtP k S σ0 tb m0 cT1 (HT1 rt σ0 place fb tb m0 c es (i + 1)) g' st')) →
-        Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtP k S σ0 tb m0 cAdd
+        Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtP k S σ0 tb m0 cAdd
           (HA rt σ0 place fb tb m0 c es) g' st') st' := fun st' hx => by
       rcases hx with ⟨h4, g', hA'⟩ | ⟨hlt, g', hA'⟩
       · rw [h4] at hA'
@@ -91,22 +92,22 @@ theorem terms_run (hp : Placed code k) (hmal : MallocSpec rt Sm) (hSm : Sm + 384
 
 /-- **The body of write `c`** that reaches the limb, from `cB` to the loop's head at `c + 1`. -/
 theorem body_run (hp : Placed code k) (hmal : MallocSpec rt Sm) (hSm : Sm + 384 ≤ S) (hfree : FreeSpec rt Sf)
-    (hSf : Sf + 384 ≤ S) (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa + 384 ≤ S) (hads : AddScaledSpec rt Sd)
+    (hSf : Sf + 384 ≤ S) (hadd : FormAddTo Stp rt Sa) (hSa : formAddStack Sa + 384 ≤ S) (hads : AddScaledTo Stp rt Sd)
     (hSd : addScaledStack Sd + 384 ≤ S) (h : KeccakPlacedPre rt S σ0 place fb tb m0) {c : Nat} (hc : c < 8)
     (hr : kOf m0 < 2 * placedCellsRs (2 * c)) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP k S σ0 tb m0 cB (fun g d => Held rt (σT σ0 tb) m0 384 (GL c) (rP [(40, accF place fb (kOf m0) c)]) []
       g d ∧ XR m0 True 40 d) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtP k S σ0 tb m0 cL
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtP k S σ0 tb m0 cL
       (HL rt σ0 place fb tb m0 (c + 1)) g' st') st := by
   have hS : 384 ≤ S := by omega
   refine Eventually.bind (b_step hp hmal hSm h hc hA) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (m1_step hp h hS hA) fun st hx => ?_
+  refine Eventually.bind (m1_step (Stp := Stp) hp h hS hA) fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inl hx)
   refine Eventually.bind (n1_step hp hmal hSm h hA) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (m2_step hp h hS hA) fun st hx => ?_
+  refine Eventually.bind (m2_step (Stp := Stp) hp h hS hA) fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inl hx)
   refine Eventually.bind (n2_step hp h hS hA) fun st hx => ?_
@@ -117,7 +118,7 @@ theorem body_run (hp : Placed code k) (hmal : MallocSpec rt Sm) (hSm : Sm + 384 
   -- the table: at `cT0`, with the table `es`
   have tab : ∀ st es, es.filterMap entSel = keccakPlaceLimbRs c (kOf m0) → ∀ g,
       AtP k S σ0 tb m0 cT0 (HT0 rt σ0 place fb tb m0 c es) g st →
-      Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtP k S σ0 tb m0 cL
+      Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtP k S σ0 tb m0 cL
         (HL rt σ0 place fb tb m0 (c + 1)) g' st') st := fun st es hfm g hA => by
     have hl4 : es.length = 4 := by rw [← hA.p.1.2.1.2]; rfl
     refine Eventually.bind (t0_step hp hmal hSm h hA) fun st hx => ?_
@@ -144,16 +145,16 @@ theorem body_run (hp : Placed code k) (hmal : MallocSpec rt Sm) (hSm : Sm + 384 
 
 /-- **The writes' loop**, from the loop's head at `c`, by induction on the writes left. -/
 theorem loop_run (hp : Placed code k) (hmal : MallocSpec rt Sm) (hSm : Sm + 384 ≤ S) (hfree : FreeSpec rt Sf)
-    (hSf : Sf + 384 ≤ S) (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa + 384 ≤ S) (hads : AddScaledSpec rt Sd)
+    (hSf : Sf + 384 ≤ S) (hadd : FormAddTo Stp rt Sa) (hSa : formAddStack Sa + 384 ≤ S) (hads : AddScaledTo Stp rt Sd)
     (hSd : addScaledStack Sd + 384 ≤ S) (h : KeccakPlacedPre rt S σ0 place fb tb m0) :
     ∀ n c g st, 8 - c = n → c ≤ 8 → AtP k S σ0 tb m0 cL (HL rt σ0 place fb tb m0 c) g st →
-      Eventually (step1 Host.exe) (Done rt S σ0 place fb tb m0) st := by
+      Eventually (step1 Host.exe) (Done Stp rt S σ0 place fb tb m0) st := by
   have hS : 384 ≤ S := by omega
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>
     intro c g st hn hc hA
-    refine Eventually.bind (l_step hp h hS hc hA) fun st1 hx => ?_
+    refine Eventually.bind (l_step (Stp := Stp) hp h hS hc hA) fun st1 hx => ?_
     rcases hx with hx | ⟨hc8, g1, hA1⟩ | ⟨hc8, hr, g1, hA1⟩
     · exact .done _ hx
     · exact ih (8 - (c + 1)) (by omega) (c + 1) g1 st1 rfl (by omega) hA1
@@ -165,12 +166,13 @@ theorem loop_run (hp : Placed code k) (hmal : MallocSpec rt Sm) (hSm : Sm + 384 
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {Sr : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {Sr : Nat}
 
-/-- **`placed` meets its contract**, with `malloc`'s, `free`'s, `add`'s and `add_scaled`'s for stacks within `Sr`. -/
-theorem keccakPlaced_spec (hp : Placed code k) {Sm Sf Sa Sd : Nat} (hmal : MallocSpec rt Sm) (hSm : Sm ≤ Sr)
-    (hfree : FreeSpec rt Sf) (hSf : Sf ≤ Sr) (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa ≤ Sr)
-    (hads : AddScaledSpec rt Sd) (hSd : addScaledStack Sd ≤ Sr) : KeccakPlacedSpec rt Sr := by
+/-- **`keccakPlaced_spec` for each set `Stp` of stops that has the failed allocations.** -/
+theorem keccakPlaced_to (hp : Placed code k) {Sm Sf Sa Sd : Nat} (hmal : MallocSpec rt Sm) (hSm : Sm ≤ Sr)
+    (hfree : FreeSpec rt Sf) (hSf : Sf ≤ Sr) (hadd : FormAddTo Stp rt Sa) (hSa : formAddStack Sa ≤ Sr)
+    (hads : AddScaledTo Stp rt Sd) (hSd : addScaledStack Sd ≤ Sr) : KeccakPlacedTo Stp rt Sr := by
   intro S σ0 place fb tb hst m0 h
   have hl : Kraken.label! keccakPlacedLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
@@ -178,6 +180,13 @@ theorem keccakPlaced_spec (hp : Placed code k) {Sm Sf Sa Sd : Nat} (hmal : Mallo
   refine Eventually.bind (entry_step hp h (by omega)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
   exact loop_run hp hmal (by omega) hfree (by omega) hadd (by omega) hads (by omega) h _ 0 g st rfl (by decide) hA
+
+/-- **`placed` meets its contract**, with `malloc`'s, `free`'s, `add`'s and `add_scaled`'s for stacks within `Sr`. -/
+theorem keccakPlaced_spec (hp : Placed code k) {Sm Sf Sa Sd : Nat} (hmal : MallocSpec rt Sm) (hSm : Sm ≤ Sr)
+    (hfree : FreeSpec rt Sf) (hSf : Sf ≤ Sr) (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa ≤ Sr)
+    (hads : AddScaledSpec rt Sd) (hSd : addScaledStack Sd ≤ Sr) : KeccakPlacedSpec rt Sr :=
+  KeccakPlacedTo.iff.mp (keccakPlaced_to hp hmal hSm hfree hSf (FormAddTo.iff.mpr hadd) hSa (AddScaledTo.iff.mpr hads)
+    hSd)
 
 end
 

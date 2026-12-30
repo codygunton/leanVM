@@ -33,7 +33,8 @@ abbrev flS : FlushesRs := ({} : FlushesRs).stateDerived 0 1 nextPc nextFp
 abbrev rS : GRecs := { named := true, fl := some flS }
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {m0 d1 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {m0 d1 : MachineData}
 
 /-- **`state_derived`'s precondition** at a callee entered at the frame's base: the `Flushes` the frame's 48 bytes
 at `fo`, the two forms its 24 bytes at `oP` and `oF`, the `Flushes`' buffers and the forms' trees new, live and
@@ -150,10 +151,11 @@ theorem blocks_sd {r0 : GRecs} (hfl0 : r0.fl = none) {fs0 : List (Nat × FormRs)
     Bool.false_eq_true, ite_false]
   omega
 
+omit [TakesAlloc Stp] in
 /-- **`state_derived(pc, fp, next pc, next fp)`**, from a cut `A` of G to `B`: the empty `Flushes` at the frame's
 `fo` (the records `r0`, none, plus it) gets its first row, the two forms `fP` at `op` and `fF` at `of`, G's last two
 records, moved into it; the other records (`r0`, the forms `fs0`) kept. -/
-theorem g_stateDerived (hsd : StateDerivedSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
+theorem g_stateDerived (hsd : StateDerivedTo Stp rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf)
     (hAl : LabsOk A = true) (hBal : B.aliases = []) (hBb : B.bounds = alignedG)
     (hbn : BornG A = true) {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {r0 : GRecs}
@@ -183,7 +185,7 @@ theorem g_stateDerived (hsd : StateDerivedSpec rt Sr) (hSr : Sr + 2064 ≤ S) (h
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + n)) →
       gC [] [] [] (A.envAt k g st.data) d2 j = g j := by exact fun _ _ _ => rfl)
     (hp10 : 10 ≤ p := by decide) (hBr : B.rs = A.rs.take p := by rfl) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtT k S σ0 m0 B
       (GFacts rt σ0 m0 n { r0 with fl := some (({} : FlushesRs).stateDerived pc fp fP fF), fs := fs0 } []) g' st2)
       st1 := by
   have hS : 2064 ≤ S := by omega
@@ -218,7 +220,7 @@ theorem g_stateDerived (hsd : StateDerivedSpec rt Sr) (hSr : Sr + 2064 ≤ S) (h
       (s.forms.getD fs0.length none) (s.forms.getD (fs0.length + 1) none))
     (Qc := fun σ s => StateDerivedPost rt Sr σ s.fl.push.buf s.fl.pull.buf 0 0 fP fF
       (s.forms.getD fs0.length none) (s.forms.getD (fs0.length + 1) none))
-    (fun σ s => hsd σ _ _ _ _ _ _ _ _) hSr hpre hA0 hB0 hAr hp10 hBr hAl hBal hBb hbn hA
+    (fun σ s => hsd σ _ _ _ _ _ _ _ _ (.inr (by decide))) hSr hpre hA0 hB0 hAr hp10 hBr hAl hBal hBb hbn hA
     hm hpc hF (fun w hw' => (hw w hw').2.1) hok hcv hrsp hrec hrec2 hg (fun _ => rfl)
     (fun σ s hrt hperm hnb hat hrsp hk0 hdf => ?_) (fun s hat => ?_) (Q := fun _ => True) fun _ => trivial)
     fun _ h => h.imp_right fun ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
@@ -303,12 +305,13 @@ theorem g_stateDerived (hsd : StateDerivedSpec rt Sr) (hSr : Sr + 2064 ≤ S) (h
           ite_true, Option.isSome_some, Option.isSome_none, Bool.false_eq_true, ite_false]
         omega
 
+omit [TakesAlloc Stp] in
 /-- **`state_derived(pc, fp, next pc, next fp)`**, from `gA4` to `gS`: JUMP's `Flushes` its first row, the two forms
 moved into it. -/
-theorem gA4_step (hp : Placed code k) (hsd : StateDerivedSpec rt Sr) (hSr : Sr + 2064 ≤ S)
+theorem gA4_step (hp : Placed code k) (hsd : StateDerivedTo Stp rt Sr) (hSr : Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gA4 (GFacts rt σ0 m0 14 rA4 []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gS
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gS
       (GFacts rt σ0 m0 14 rS []) g' st') st := by
   have hS : 2064 ≤ S := by omega
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGA4 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩

@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Bus.X64.LayoutTables.ContractStops
 public import ProverAsm.Bus.X64.LayoutTables.Prod.Entry
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -36,7 +37,8 @@ def maxS : Sym :=
   .ite (.and (.not (.cmp .ult .W64 (.var 3) (.var 4))) (.not (.cmp .eq .W64 (.var 3) (.var 4)))) (.var 3) (.var 4)
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
   {g : Nat → BitVec 64} {st : MachineState}
 
 /-- The key's words from `blk1`'s ghosts: `min(a, b)` and `max(a, b)`. -/
@@ -87,7 +89,7 @@ theorem rs1_ns {c : Cut2} (hrs : c.rs = rs1) (hC : Ctx 144 S [] σ0 m0) {σ1 : R
 /-- **After `malloc(16)`**: a null block ends at `handle_alloc_error`; a block is the key's buffer. -/
 theorem post1_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 ≤ S)
     (hA : At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) post1 (P1 rt σ0 m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) blk1 (PB rt σ0 m0) g' st' (rtRel σ0.own)) st := by
   have hT := hpre0.term
   have hC : Ctx 144 S [] σ0 m0 := hT.ctx (by omega)
@@ -96,7 +98,7 @@ theorem post1_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 
   have hstd := std0_cut hT hC hA hstd0
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPost1 ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
+  · exact .done _ (.inl (hpc.call_alloc hm (by decide +kernel)))
   · have h0 : g 21 ≠ 0 := fun h => by
       have := (zero_test (.var 21) hc.1).mpr h
       cases this

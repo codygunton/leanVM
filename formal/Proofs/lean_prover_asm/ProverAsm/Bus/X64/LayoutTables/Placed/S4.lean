@@ -49,19 +49,20 @@ theorem sumP_four {f : Nat} {es : List (Nat × Nat)} (hl : es.length = 4) {ls : 
   rw [List.take_of_length_le (by omega), hfm]
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {place : List Nat} {fb : FormRs}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {place : List Nat} {fb : FormRs}
   {tb : Option Node} {m0 : MachineData}
 
 /-- **The key's buffer**, from `cTM1 s` to `cTN1 s`: a null block stops at `handle_alloc_error`. -/
 theorem tm1_step (hp : Placed code k) (h : KeccakPlacedPre rt S σ0 place fb tb m0) (hS : 384 ≤ S) {c : Nat}
     {es : List (Nat × Nat)} {i : Nat} (s : Bool) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP k S σ0 tb m0 (cTM1 s) (HM1 rt σ0 place fb tb m0 c es i s) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtP k S σ0 tb m0 (cTN1 s)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtP k S σ0 tb m0 (cTN1 s)
       (fun g d => Held rt (σT σ0 tb) m0 384 (GI place c es i s) (rP (recI place fb (kOf m0) c es i s)) [(g 50, 16)]
         g d ∧ XR m0 True 280 d) g' st') st := by
   cases s
   · refine At2.walk hp hA (cuts := cuts) (jt := jt) wTM1f ⟨rfl, trivial, trivial⟩
-      ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+      ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
         fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
     have hnz : g 50 ≠ 0 := fun h0 => by
       have := (zero_test (.var 50) hc.1).mpr h0
@@ -71,7 +72,7 @@ theorem tm1_step (hp : Placed code k) (h : KeccakPlacedPre rt S σ0 place fb tb 
       (fun q hq => nomatch hq)
     exact hB.reP hB.p
   · refine At2.walk hp hA (cuts := cuts) (jt := jt) wTM1t ⟨rfl, trivial, trivial⟩
-      ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+      ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
         fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
     have hnz : g 50 ≠ 0 := fun h0 => by
       have := (zero_test (.var 50) hc.1).mpr h0
@@ -140,14 +141,14 @@ theorem tm2_step (hp : Placed code k) (h : KeccakPlacedPre rt S σ0 place fb tb 
     {es : List (Nat × Nat)} {i : Nat} (s : Bool) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP k S σ0 tb m0 (cTM2 s) (fun g d => HMal rt (σT σ0 tb) m0 384 (GK2 place c es i s)
       (rP (recI place fb (kOf m0) c es i s)) [(g 50, 16)] 51 544 g d ∧ XR m0 True 280 d) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtP k S σ0 tb m0 (cTN2 s)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtP k S σ0 tb m0 (cTN2 s)
       (fun g d => Held rt (σT σ0 tb) m0 384 (GK2 place c es i s) (rP (recI place fb (kOf m0) c es i s))
         [(g 50, 16), (g 51, 544)] g d ∧ XR m0 True 280 d) g' st') st := by
   have hA' : AtP k S σ0 tb m0 (cTM2 s) (fun g' d => HMal rt (σT σ0 tb) m0 384 (GK2 place c es i s)
       (rP (recI place fb (kOf m0) c es i s)) [(g 50, 16)] 51 544 g' d ∧ XR m0 True 280 d) g st := hA.reP hA.p
   cases s
   · refine At2.walk hp hA' (cuts := cuts) (jt := jt) wTM2f ⟨rfl, trivial, trivial⟩
-      ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+      ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
         fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
     have hnz : g 51 ≠ 0 := fun h0 => by
       have := (zero_test (.var 51) hc.1).mpr h0
@@ -158,7 +159,7 @@ theorem tm2_step (hp : Placed code k) (h : KeccakPlacedPre rt S σ0 place fb tb 
       tm2_within.1 (by decide) (fun q hq => nomatch hq)
     exact hB.reP hB.p
   · refine At2.walk hp hA' (cuts := cuts) (jt := jt) wTM2t ⟨rfl, trivial, trivial⟩
-      ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+      ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
         fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
     have hnz : g 51 ≠ 0 := fun h0 => by
       have := (zero_test (.var 51) hc.1).mpr h0

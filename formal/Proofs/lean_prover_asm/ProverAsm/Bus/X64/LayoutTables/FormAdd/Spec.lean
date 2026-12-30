@@ -28,7 +28,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData} {gh : Nat → BitVec 64} {st : MachineState}
 
 /-- **The edge from `fa` to `lp`**, given `lp`'s facts. -/
@@ -77,6 +78,7 @@ theorem key_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hS : formAddStac
   · exact Eventually.bind (key_free hfree hS hpre hA hm hpc (by decide +kernel) (by decide +kernel) rfl rfl hcd.1)
       fun st2 hA2 => fa_step hp hS128 hpre hA2
 
+omit [TakesAlloc Stp] in
 /-- **A round of the loop**: the return, or back to `lp` with fewer entries left. -/
 theorem lp_round (hp : Placed code k) (hdn : DyingNextSpec rt (Sr + 64)) (hfree : FreeSpec rt Sr)
     (hS : formAddStack Sr ≤ S) (hpre : FormAddPre rt S σ0 f g tf tg m0) {fr : Front} {j : Nat}
@@ -85,22 +87,23 @@ theorem lp_round (hp : Placed code k) (hdn : DyingNextSpec rt (Sr + 64)) (hfree 
     (hk : ∀ n hh gh' st', flen (.edge n hh (j + 1)) < flen fr →
       At2 k m0 128 (OutA σ0 S tf tg m0) (HpA σ0 tf tg m0) lp
         (PLp rt S σ0 f g tf tg m0 (.edge n hh (j + 1)) (j + 1)) gh' st' (rtRel (σX σ0 (gone tf tg)).own) →
-      Eventually (step1 Host.exe) (Done rt S σ0 f g tf tg m0) st') :
-    Eventually (step1 Host.exe) (Done rt S σ0 f g tf tg m0) st := by
+      Eventually (step1 Host.exe) (Done Stp rt S σ0 f g tf tg m0) st') :
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 f g tf tg m0) st := by
   have hS128 : 128 ≤ S := by unfold formAddStack at hS; omega
   refine Eventually.bind (lp_step hp hdn hS hpre hA) fun st ⟨gh, hA⟩ => ?_
-  refine Eventually.bind (nx_step hp hS128 hpre hA) fun st h => ?_
+  refine Eventually.bind (nx_step (Stp := Stp) hp hS128 hpre hA) fun st h => ?_
   rcases h with h | ⟨n, hh, gh, hlt, hA⟩
   · exact .done _ h
   · exact Eventually.bind (key_step hp hfree hS hpre hA) fun st ⟨gh, hA⟩ => hk n hh gh st hlt hA
 
+omit [TakesAlloc Stp] in
 /-- **The loop** ends: by induction on the entries left. -/
 theorem lp_loop (hp : Placed code k) (hdn : DyingNextSpec rt (Sr + 64)) (hfree : FreeSpec rt Sr)
     (hS : formAddStack Sr ≤ S) (hpre : FormAddPre rt S σ0 f g tf tg m0) (N : Nat) :
     ∀ (fr : Front) (j : Nat) (gh : Nat → BitVec 64) (st : MachineState), flen fr ≤ N →
       At2 k m0 128 (OutA σ0 S tf tg m0) (HpA σ0 tf tg m0) lp (PLp rt S σ0 f g tf tg m0 fr j) gh st
           (rtRel (σX σ0 (gone tf tg)).own) →
-      Eventually (step1 Host.exe) (Done rt S σ0 f g tf tg m0) st := by
+      Eventually (step1 Host.exe) (Done Stp rt S σ0 f g tf tg m0) st := by
   induction N with
   | zero => exact fun fr j gh st hN hA => lp_round hp hdn hfree hS hpre hA fun _ _ _ _ hlt _ => by omega
   | succ N ih =>
@@ -110,11 +113,13 @@ theorem lp_loop (hp : Placed code k) (hdn : DyingNextSpec rt (Sr + 64)) (hfree :
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {Sr : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {Sr : Nat}
 
-/-- **`<Form as Add>::add` meets its contract**, with `add_scaled`'s, `dying_next`'s and `free`'s. -/
-theorem formAdd_spec (hp : Placed code k) (has : AddScaledSpec rt Sr) (hdn : DyingNextSpec rt (Sr + 64))
-    (hfree : FreeSpec rt Sr) : FormAddSpec rt Sr := by
+omit [TakesAlloc Stp] in
+/-- **`formAdd_spec` for each set `Stp` of stops that has the failed allocations.** -/
+theorem formAdd_to (hp : Placed code k) (has : AddScaledTo Stp rt Sr) (hdn : DyingNextSpec rt (Sr + 64))
+    (hfree : FreeSpec rt Sr) : FormAddTo Stp rt Sr := by
   intro S σ0 f g tf tg hS m0 hpre
   have hS128 : 128 ≤ S := by unfold formAddStack at hS; omega
   have hl : Kraken.label! formAddLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
@@ -124,6 +129,11 @@ theorem formAdd_spec (hp : Placed code k) (has : AddScaledSpec rt Sr) (hdn : Dyi
   · exact Eventually.bind (post_step hp hS128 hpre hA) fun st ⟨fr, gh, hA⟩ =>
       lp_loop hp hdn hfree hS hpre _ fr 0 gh st le_rfl hA
   · exact .done _ (.inr h)
+
+/-- **`<Form as Add>::add` meets its contract**, with `add_scaled`'s, `dying_next`'s and `free`'s. -/
+theorem formAdd_spec (hp : Placed code k) (has : AddScaledSpec rt Sr) (hdn : DyingNextSpec rt (Sr + 64))
+    (hfree : FreeSpec rt Sr) : FormAddSpec rt Sr :=
+  FormAddTo.iff.mp (formAdd_to hp (AddScaledTo.iff.mpr has) hdn hfree)
 
 end
 

@@ -24,22 +24,24 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The contract for subtrees at height `h`, the runtime's callees needing `Sr`. -/
-def CloneAt [Host] (rt : Runtime) (Sr h : Nat) : Prop :=
+def CloneAt [Host] (Stp : MachineState → Prop) (rt : Runtime) (Sr h : Nat) : Prop :=
   ∀ S σ par n, cloneStack Sr h ≤ S →
-    SpecOrStop (Kraken.label! cloneSubtreeLabel) (ClonePre rt S σ h par n) (ClonePost rt S σ h n)
+    CallTo Stp (Kraken.label! cloneSubtreeLabel) (ClonePre rt S σ h par n) (ClonePost rt S σ h n)
 
 /-- The words of a child's clone at `o` of the frame: its root, height and count, ghosts `j`,
 `j + 1`, `j + 2`. -/
 def resC (o j : Nat) : List (Nat × Nat × Nat) := [(0, o, j), (0, o + 8, j + 1), (0, o + 16, j + 2)]
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {h : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {h : Nat}
   {par : Option (BitVec 64 × Nat)} {n : Node} {m0 : MachineData} {g : Nat → BitVec 64}
   {st : MachineState}
 
+omit [TakesAlloc Stp] in
 /-- **A child's clone** from cut `A` (the frame's 24 bytes at `o` its result, child `j` at height
 `h - 1`) to `B`: a stop, or `B` with `P'` of the ghosts the continuation gets. -/
-theorem child_call (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S) (hh : 0 < h)
+theorem child_call (hIH : CloneAt Stp rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S) (hh : 0 < h)
     (hpre : ClonePre rt S σ0 h par n m0) {A B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) A P g st (rtRel σ0.own)) (hc : Std0 A = true)
     (h4 : A.rs[4]? = some (4, Node.size (edgesOf n))) (hB5 : B.rs.length = A.rs.length)
@@ -78,7 +80,7 @@ theorem child_call (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S) (
       P' (gC σc [] (resC o rj) (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 =>
         (∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) B P' g' st2 (rtRel σ0.own)) ∨
-      AtStop st2) st1 := by
+      Stp st2) st1 := by
   have hS : 192 ≤ S := by unfold cloneStack at hSr; omega
   have hS' : cloneStack Sr (h - 1) ≤ S - 192 := by
     unfold cloneStack at hSr ⊢
@@ -126,7 +128,7 @@ theorem child_call (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S) (
     rw [show reg st1.data .rdx = _ from hm.regs .rdx _ rdx1]; exact hx
   have hPc := child_pre hpre (S' := S - 192) (by unfold cloneStack at hSr; omega) hrsp hk1 hrt1 hsl
     ((df_leaf hm).trans hdf) ho1 (by omega) hrdi hj hrsi hrdx hcn1
-  refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc
+  refine Eventually.mono (At2.callS (Stp := Stp) hA hm hpc
     (fun m hm => hIH (S - 192) σ _ _ hS' m hm) hPc rfl (σ := σc) (res := []) (resM := resC o rj)
     (p := A.rs.length) (lim := lim) (clim := [(0, o, o + 24)]) (cp := [])
     (Rc := fun a => σ.own a ∨ scratch st1.data (S - 192) a ∨ (st1.data.dmem.get? a).isNone) ok ?_)

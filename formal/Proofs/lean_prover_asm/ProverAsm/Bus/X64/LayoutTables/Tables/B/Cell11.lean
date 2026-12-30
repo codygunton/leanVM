@@ -153,16 +153,17 @@ theorem flMsg11_succ : (flMsg 11).memory
 /-! ## The steps -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **Message cell 11**, from the loop's head `mH 11` to `mH 12`: its two limbs, `constant(0)`, its address,
 `memory` and the values dropped; KECCAK's `Flushes` `flMsg 12`. -/
-theorem msg11_step (hp : Placed code k) {Sl Sr Sp Sm Sd : Nat} (hlimb : KeccakLimbSpec rt Sl)
+theorem msg11_step (hp : Placed code k) {Sl Sr Sp Sm Sd : Nat} (hlimb : KeccakLimbTo Stp rt Sl)
     (hSl : keccakLimbStack Sl + 2064 ≤ S) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S)
-    (hprod : ProdSpec rt Sp) (hSp : Sp + 2064 ≤ S) (hmem : MemorySpec rt Sm) (hSm : memoryStack Sm 1 + 2064 ≤ S)
+    (hprod : ProdTo Stp rt Sp) (hSp : Sp + 2064 ≤ S) (hmem : MemoryTo Stp rt Sm) (hSm : memoryStack Sm 1 + 2064 ≤ S)
     (hdrop : DropFormsSpec rt Sd) (hSd : Sd + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 (mH 11) (GFacts rt σ0 m0 12 (rBM 11) []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', AtT k S σ0 m0 (mH 12) (GFacts rt σ0 m0 12 (rBM 12) []) g' st') st := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := mH11_ok
@@ -191,7 +192,8 @@ theorem msg11_step (hp : Placed code k) {Sl Sr Sp Sm Sd : Nat} (hlimb : KeccakLi
     hpre wML211 rfl (by decide +kernel) (by decide +kernel) rfl rfl rfl (by decide +kernel) id l1 l2 l3 (by decide)
     mL211_call mL211_cov mL211_ok.1 mL211_ok.2 (by decide) (by decide) (by decide) hA keepG (fun _ => rfl)
     (fun _ => rfl) (fun _ => hA.p.2) (by decide) (by decide) rfl (by decide +kernel)) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (f_blkL hp hpre hS wMM11 (by simp [stopEntries]) (by decide +kernel) (by decide +kernel)
+  refine Eventually.bind (f_blkL (Stp := Stp) hp hpre hS wMM11 (.inl (by decide +kernel)) (by decide +kernel)
+      (by decide +kernel)
     (by decide +kernel) rfl (by decide +kernel) rfl rfl (by decide +kernel) (by decide) (by decide +kernel) mM11_edge
     mM11_within hA rfl (by decide +kernel)) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
@@ -228,7 +230,7 @@ theorem msg11_step (hp : Placed code k) {Sl Sr Sp Sm Sd : Nat} (hlimb : KeccakLi
   · exact .done _ (.inl h)
   obtain ⟨h1, h2, h3⟩ := mD11_ok
   obtain ⟨c1, c2, c3, c4⟩ := mD11_cut
-  refine Eventually.bind (f_dropL (c := 12)
+  refine Eventually.bind (f_dropL (Stp := Stp) (c := 12)
       (r0 := { rBMz 11 with
         fl := some
           ((flMsg 11).memory (prod 1 11 2) 117 #v[keccakLimbRs 11 79 81 15 (some 21) (some 21) false,

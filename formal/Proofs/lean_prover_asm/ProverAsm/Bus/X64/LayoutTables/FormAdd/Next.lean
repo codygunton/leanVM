@@ -45,7 +45,8 @@ theorem alias_pair [Kraken.Labels] {env : Env} {K : Sym} {r : Nat} (h : env.base
     exact (BitVec.add_zero _).symm
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData} {P : (Nat → BitVec 64) → MachineData → Prop} {gh : Nat → BitVec 64} {st : MachineState}
 
 /-- **A leaf that writes nothing** keeps `MemAt`. -/
@@ -60,6 +61,7 @@ theorem MemAt.leaf0 (hpre : FormAddPre rt S σ0 f g tf tg m0) (hS : 128 ≤ S) {
   exact ⟨hs, MemAt.frame hpre hS hM (.inl rfl) (R := fun _ => False) (fun p _ => hs p) (hm.kept_ro hA.wf)
     (fun _ h => h.elim) fun i _ => hs _⟩
 
+omit [TakesAlloc Stp] in
 /-- **The return**: with no block of `other` live, `FormAddPost`. -/
 theorem nx_exit (hpre : FormAddPre rt S σ0 f g tf tg m0) (hS : 128 ≤ S)
     (hA : At2 k m0 128 (OutA σ0 S tf tg m0) (HpA σ0 tf tg m0) nx P gh st (rtRel (σX σ0 (gone tf tg)).own)) {σ : RtState}
@@ -67,7 +69,7 @@ theorem nx_exit (hpre : FormAddPre rt S σ0 f g tf tg m0) (hS : 128 ≤ S)
     {st' : MachineState} (hm : Match (nx.envAt k gh st.data) Sy st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (nx.envAt k gh st.data)))
     (hok : exitOk 128 nx.toCut Sy (.var 16) [] = true) (hw : writesWithin Sy [] = true) :
-    Done rt S σ0 f g tf tg m0 st' := by
+    Done Stp rt S σ0 f g tf tg m0 st' := by
   have hC := ctx hpre hS
   obtain ⟨hS0, hS1⟩ := hC.stack
   have hb := base_toNat hpre hS
@@ -253,11 +255,12 @@ theorem to_key (hpre : FormAddPre rt S σ0 f g tf tg m0) (hS : 128 ≤ S)
 
 sym_walk wNx := run code (jumpTable code) cuts nx.i nx.S
 
+omit [TakesAlloc Stp] in
 /-- **After `dying_next`**: the return when it handed out nothing, else to the entry's key. -/
 theorem nx_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : FormAddPre rt S σ0 f g tf tg m0) {fr : Front}
     {j : Nat} (hA : At2 k m0 128 (OutA σ0 S tf tg m0) (HpA σ0 tf tg m0) nx (PNx rt S σ0 f g tf tg m0 fr j) gh st
         (rtRel (σX σ0 (gone tf tg)).own)) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 f g tf tg m0 st' ∨ ∃ n hh' gh',
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 f g tf tg m0 st' ∨ ∃ n hh' gh',
       flen (.edge n hh' (j + 1)) < flen fr ∧
         At2 k m0 128 (OutA σ0 S tf tg m0) (HpA σ0 tf tg m0) key (PKey rt S σ0 f g tf tg m0 n hh' j) gh' st'
             (rtRel (σX σ0 (gone tf tg)).own)) st := by

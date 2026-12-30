@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.LayoutTables.Contract
+public import ProverAsm.Bus.X64.LayoutTables.ContractStops
 public import ProverAsm.Runtime.X64.Fmt.Spec
 import ProverAsm.Bus.X64.Kit
 import ProverAsm.Model.Shim.Basic
@@ -68,13 +68,17 @@ theorem template_eq (sh : FmtShape) : fmtTemplate sh.pieces = sh.template := by
     simp only [FmtShape.pieces, fmtTemplate, FmtShape.template, utf8_length]
     rfl
 
-theorem template_short {sh : FmtShape} (h : sh.Ok) : sh.template.length < 2 ^ 62 := by
+theorem template_le {sh : FmtShape} (h : sh.Ok) : sh.template.length ≤ 2 ^ 60 := by
   cases sh with
-  | pair s => exact (by decide : fmtPairTemplate.length < 2 ^ 62)
+  | pair s => exact (by decide : fmtPairTemplate.length ≤ 2 ^ 60)
   | lit p =>
     have := h.2
     simp only [FmtShape.template, List.cons_append, List.length_cons, List.length_append, utf8_length, List.length_nil]
     omega
+
+theorem template_short {sh : FmtShape} (h : sh.Ok) : sh.template.length < 2 ^ 62 := by
+  have := template_le h
+  omega
 
 theorem text_eq (sh : FmtShape) (n : Nat) : fmtText sh.pieces (sh.texts n) = (sh.result n).toUTF8.toList := by
   cases sh with
@@ -216,11 +220,26 @@ theorem formatSpecI_spec (hp : ProverAsm.Runtime.X64.Fmt.FmtPlaced) (hmal : Mall
     (hcpy : MemcpySpec Sr) (hS : Sr + 400 ≤ S) (hS' : 416 ≤ S) : FormatSpecI rt S :=
   formatSpecI_of_inner (ProverAsm.Runtime.X64.Fmt.formatInner_spec hp hmal hre hcpy hS hS') (Nat.le_refl _)
 
+/-- **`FormatTo Stp` from the code**, for each set `Stp` with the failed allocations: a text of at most `2 ^ 60` bytes
+has
+no capacity overflow. -/
+theorem formatSpecI_to {Stp : MachineState → Prop} [TakesAlloc Stp] (hp : ProverAsm.Runtime.X64.Fmt.FmtPlaced)
+    (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hcpy : MemcpySpec Sr) (hS : Sr + 400 ≤ S) (hS' : 416 ≤ S) :
+    FormatTo Stp rt S := fun σ sh n hsz m hm ↦ by
+  rcases hsz with hw | hsz
+  · exact (formatSpecI_spec hp hmal hre hcpy hS hS' σ sh n m hm).mono fun _ hs ↦ hs.imp_right (hw _)
+  obtain ⟨args, hpre⟩ := formatInnerPre_of_shape hm
+  obtain ⟨-, hok, -⟩ := hm
+  exact (ProverAsm.Runtime.X64.Fmt.formatInner_alloc hp hmal hre hcpy hS hS' σ _ args _
+    (by rw [template_eq]; exact template_le hok) (by rw [text_eq, utf8_length]; exact hsz) m hpre).mono
+      fun _ hs ↦ hs.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, formatPostI_of_inner h3⟩) (TakesAlloc.of_alloc _)
+
 end
 
 end
 
 #guard_axioms formatSpecI_of_inner
 #guard_axioms formatSpecI_spec
+#guard_axioms formatSpecI_to
 
 end ProverAsm.Bus.X64.LayoutTables

@@ -5,7 +5,8 @@ public import ProverAsm.Bus.X64.LayoutTables.Tables.A.Names
 /-!
 # `tables`' phase A: a `format!` call and the push of its result
 
-The four `format!` loops call `format_inner` (`FormatSpecI`) for each name: `format!("{}_{}", "in", lane)` (the shape
+The four `format!` loops call `format_inner` (`FormatTo Stp`) for each name: `format!("{}_{}", "in", lane)` (the
+shape
 `.pair "in"`, its arguments at the frame's 1416, the result at 88) and `format!("out_{}", w)`, `"inw_{}"`, `"cnt_{}"`
 (the shape `.lit p`, the argument at 88, the result at 1416). `a_fmt` is the call over A's records: the result a
 pending `String` (`ARecs.pend`) in the call's new block. `fmt_lit_pre` and `fmt_pair_pre` state `FormatPreI` from the
@@ -87,7 +88,8 @@ theorem strL_eq : strL = strDisplayLabel := rfl
 theorem usizeL_eq : usizeL = usizeDisplayLabel := rfl
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-! ## Ranges a call reads -/
 
@@ -191,9 +193,10 @@ theorem frame_usize {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop
 
 /-! ## The call -/
 
+omit [TakesAlloc Stp] in
 /-- **A `format_inner` call** from a cut `A` of A to `B`, the result at the frame's `o`: the result a pending
 `String` after `ps`, in the call's new block. -/
-theorem a_fmt (hfmt : FormatSpecI rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
+theorem a_fmt (hfmt : FormatTo Stp rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAr : A.rs.take 10 = rsGb false)
     (hBr : B.rs = A.rs) (hAl : LabsOk A = true) (hBal : B.aliases = []) (hBb : B.bounds = alignedG)
     (hbn : BornG A = true) {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {ps : List (Nat × String)}
@@ -207,8 +210,9 @@ theorem a_fmt (hfmt : FormatSpecI rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesP
     (hcv : (A.dirty ++ [(0, 0, 2064)] ++ [(0, o, o + 24)]).all (coveredP [] (exOf [] []) A B A.rs.length) = true)
     (hrsp : Sy.reg .rsp = some (.ptr 0 0)) (hrdi : Sy.reg .rdi = some (.ptr 0 o))
     (hrec : ∀ q ∈ (rA n ps).recs, q.1 + q.2 ≤ o ∨ o + 24 ≤ q.1) (hrec2 : ∀ q ∈ (rA n ps).recs, q.1 + q.2 ≤ 2072)
-    {sh : FmtShape} {v : Nat} (hPc : ∀ σ, RtOk rt σ0 m0 σ st1.data → FormatPreI rt Sr σ sh v st1.data) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtT k S σ0 m0 B
+    {sh : FmtShape} {v : Nat} (hPc : ∀ σ, RtOk rt σ0 m0 σ st1.data → FormatPreI rt Sr σ sh v st1.data)
+    (hsz : Wide Stp ∨ (sh.result v).utf8ByteSize ≤ 2 ^ 60) :
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtT k S σ0 m0 B
       (fun g' d => AFacts rt σ0 m0 (rA n (ps ++ [(o, sh.result v)])) [] g' d ∧ True) g' st2) st1 := by
   have hb0 : (A.envAt k g st.data).regions[0]? = some (fr0 m0, 2072) := frame_region hA hA0
   have hrdi1 : reg st1.data .rdi = fr0 m0 + BitVec.ofNat 64 o := by
@@ -218,7 +222,7 @@ theorem a_fmt (hfmt : FormatSpecI rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesP
   refine a_call (l := fmtL) (padF := fun _ => []) (rk := rA n ps) (r' := rA n (ps ++ [(o, sh.result v)]))
     (ws := [(o, 24)]) (σs := []) (res := [])
     (Pc := fun σ _ m => FormatPreI rt Sr σ sh v m) (Qc := fun σ _ m m' => FormatPostI rt Sr σ sh v m m')
-    (fun σ _ => hfmt σ sh v) hSr hpre hA0 hB0 hAr (len10 hAr) (by rw [hBr, List.take_length]) hAl hBal hBb hbn hA
+    (fun σ _ => hfmt σ sh v hsz) hSr hpre hA0 hB0 hAr (len10 hAr) (by rw [hBr, List.take_length]) hAl hBal hBb hbn hA
     hm hpc hF (by simpa using ho') hok hcv hrsp
     (fun q hq w hw => by rw [List.mem_singleton.mp hw]; exact hrec q hq) hrec2 (fun _ _ _ => rfl) (fun _ => rfl)
     (fun σ _ hrt _ _ _ _ _ _ => hPc σ hrt) (fun s hat => ⟨s, [], [], hat, by rw [List.nil_append, List.nil_append],
@@ -462,13 +466,15 @@ theorem cbP_rec_o {n o : Nat} (ho : o + 24 ≤ 432 ∨ 456 ≤ o ∧ o + 24 ≤ 
     List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl <;> dsimp only <;> omega
 
+omit [TakesAlloc Stp] in
 /-- **A `format!("out_{}", v)` step**, from a cut `A` to `B`: the result pending at the frame's 1416. -/
-theorem fmt_call_lit (hp : Placed code k) (hfmt : FormatSpecI rt Sr) (hSr : Sr + 2064 ≤ S)
+theorem fmt_call_lit (hp : Placed code k) (hfmt : FormatTo Stp rt Sr) (hSr : Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {A B : Cut2} {tl : Label} {p : String} {v n : Nat} (hc : chkLit A B tl v = true)
     (htl : (tl, (FmtShape.lit p).template) ∈ tablesRodataI) (hok : (FmtShape.lit p).Ok) (hv : v < 2 ^ 64)
+    (hsz : Wide Stp ∨ (p ++ displayUsize v).utf8ByteSize ≤ 2 ^ 60)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 A (fun g d => AFacts rt σ0 m0 (rA n cbP) [] g d ∧ True) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
       (fun g d => AFacts rt σ0 m0 (rA n (cbP ++ [(1416, p ++ displayUsize v)])) [] g d ∧ True) g' st') st := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨hA0, hB0, hd, hlO, hbn, hr10, hBr, hBal, hBb, hborn, h53, h54, hw1, hw2, S0, hw, hret, hok2, hcv, hrsp, hrdi,
@@ -480,17 +486,19 @@ theorem fmt_call_lit (hp : Placed code k) (hfmt : FormatSpecI rt Sr) (hSr : Sr +
     AFacts.leafKeep hpre hS hA hA0 hm (callOk2_within hok2) (fun h => .inl h) hun (cbP_recs n)
   obtain ⟨hs1, hs2⟩ := cols_same hA hA0 hm hun
   have h53e := region_of (k := k) (g := g) (d := st.data) h53
-  exact a_fmt hfmt hSr hpre hA0 hB0 hr10 hBr hlO hBal hBb hbn hA hm hpc hF
+  exact a_fmt (hsz := hsz) hfmt hSr hpre hA0 hB0 hr10 hBr hlO hBal hBb hbn hA hm hpc hF
     (fun s hat => born53 (by rw [hborn]; simp) hr10 h53 rfl (cols_of hA hA0 h53e hw1 hw2 hs1 hs2 rfl hat) (no54 h54))
     (by omega) hok2 hcv hrsp hrdi (cbP_rec_o (by omega)) (cbP_recs n) (sh := .lit p) (v := v)
     fun σ hrt => fmt_lit_pre hpre hSr hA hA0 hd hm (callOk2_within hok2) hrsp hF.1 hrt htl hok hv hrdi hrsi hrdx hws
 
+omit [TakesAlloc Stp] in
 /-- **A `format!("{}_{}", "in", v)` step**, from a cut `A` to `B`: the result pending at the frame's 88. -/
-theorem fmt_call_pair (hp : Placed code k) (hfmt : FormatSpecI rt Sr) (hSr : Sr + 2064 ≤ S)
+theorem fmt_call_pair (hp : Placed code k) (hfmt : FormatTo Stp rt Sr) (hSr : Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {A B : Cut2} {v n : Nat} (hc : chkPair A B v = true) (hv : v < 2 ^ 64)
+    (hsz : Wide Stp ∨ ("in" ++ "_" ++ displayUsize v).utf8ByteSize ≤ 2 ^ 60)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 A (fun g d => AFacts rt σ0 m0 (rA n cbP) [] g d ∧ True) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
       (fun g d => AFacts rt σ0 m0 (rA n (cbP ++ [(88, "in" ++ "_" ++ displayUsize v)])) [] g d ∧ True) g' st') st := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨hA0, hB0, hd, hlO, hbn, hr10, hBr, hBal, hBb, hborn, h53, h54, hw1, hw2, S0, hw, hret, hok2, hcv, hrsp, hrdi,
@@ -502,7 +510,7 @@ theorem fmt_call_pair (hp : Placed code k) (hfmt : FormatSpecI rt Sr) (hSr : Sr 
     AFacts.leafKeep hpre hS hA hA0 hm (callOk2_within hok2) (fun h => .inl h) hun (cbP_recs n)
   obtain ⟨hs1, hs2⟩ := cols_same hA hA0 hm hun
   have h53e := region_of (k := k) (g := g) (d := st.data) h53
-  exact a_fmt hfmt hSr hpre hA0 hB0 hr10 hBr hlO hBal hBb hbn hA hm hpc hF
+  exact a_fmt (hsz := hsz) hfmt hSr hpre hA0 hB0 hr10 hBr hlO hBal hBb hbn hA hm hpc hF
     (fun s hat => born53 (by rw [hborn]; simp) hr10 h53 rfl (cols_of hA hA0 h53e hw1 hw2 hs1 hs2 rfl hat) (no54 h54))
     (by omega) hok2 hcv hrsp hrdi (cbP_rec_o (by omega)) (cbP_recs n) (sh := .pair "in") (v := v)
     fun σ hrt => fmt_pair_pre hpre hSr hA hA0 hd hm (callOk2_within hok2) hrsp hF.1 hrt hv hrdi hrsi hrdx hws

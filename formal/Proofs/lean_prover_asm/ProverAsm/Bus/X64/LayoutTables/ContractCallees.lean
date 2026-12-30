@@ -143,6 +143,14 @@ def AddScaledSpec (rt : Runtime) (Sr : Nat) : Prop :=
   ∀ S σ f g tf tg, addScaledStack Sr ≤ S → SpecOrStop (Kraken.label! addScaledLabel)
     (AddScaledPre rt S σ f g tf tg) (AddScaledPost rt S σ f g tf)
 
+/-- **`AddScaledSpec` with the stops `Stp`**: with `AllocStop` a failed allocation is the one stop. -/
+def AddScaledTo (Stp : MachineState → Prop) (rt : Runtime) (Sr : Nat) : Prop :=
+  ∀ S σ f g tf tg, addScaledStack Sr ≤ S →
+    CallTo Stp (Kraken.label! addScaledLabel)
+      (AddScaledPre rt S σ f g tf tg) (AddScaledPost rt S σ f g tf)
+
+theorem AddScaledTo.iff {rt : Runtime} {Sr : Nat} : AddScaledTo AtStop rt Sr ↔ AddScaledSpec rt Sr := Iff.rfl
+
 end
 
 /-! ## `keccak_columns`' `size_hint` -/

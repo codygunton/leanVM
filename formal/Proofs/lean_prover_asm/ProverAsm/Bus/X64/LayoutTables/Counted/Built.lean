@@ -147,6 +147,18 @@ section
 variable [Kraken.Labels] {rt : Runtime} {σ0 σ : RtState} {m0 d1 d2 : MachineData} {v : BitVec 64}
   {fs fs2 : List FormRs} {sh : FormsShape} {Sr : Nat}
 
+omit [Kraken.Labels] in
+/-- **A capacity that a call keeps**: room for `N` forms stays, unless `W`. -/
+theorem kept_room {W : Prop} {N c c' : Nat} {d : DataMem} {v : BitVec 64} (hN : W ∨ N ≤ c) (hk : W ∨ UsizeAt d v c)
+    (h : UsizeAt d v c') : W ∨ N ≤ c' := by
+  rcases hN with hw | hN
+  · exact .inl hw
+  rcases hk with hw | hk
+  · exact .inl hw
+  have e := congrArg BitVec.toNat ((word_of_usizeAt hk).symm.trans (word_of_usizeAt h))
+  rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hk.1, Nat.mod_eq_of_lt h.1] at e
+  exact .inr (e ▸ hN)
+
 /-- **A pass**: `spec_extend` from the `Vec` at `v` (RDI) appends `fs2`'s clones. The runtime at `σ` in `d1`
 (`RtOk`), the `Vec` and `spec_extend`'s stack
 data memory at the entry and none of the runtime's. The height words of the nonempty forms carry: the old forms'

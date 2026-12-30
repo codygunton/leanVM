@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Bus.X64.LayoutTables.ContractStops
 public import ProverAsm.Bus.X64.LayoutTables.Tables.HMal
 
 /-!
@@ -23,8 +24,9 @@ set_option Elab.async false
 @[expose] public section
 
 /-- Where a run of `tables` ends: the return with `TablesPostI`, or a stop entry. -/
-def Done [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ TablesPostI rt S σ0 m0 st.data) ∨ AtStop st
+def Done [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData)
+    (st : MachineState) : Prop :=
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ TablesPostI rt S σ0 m0 st.data) ∨ Stp st
 
 /-- JUMP's `Table`'s shape, its padding in the block at `p`. -/
 def HShape.jump (s : HShape) (p : BitVec 64) : TableShape := ⟨s.cols, s.names, ⟨14, p⟩, s.flushes⟩
@@ -59,12 +61,14 @@ theorem zeros_bytes (n : Nat) : (List.replicate n (0 : E)).flatMap E.toBytes = L
 theorem tab4 : tab 4 = ⟨4, jumpColumnsRs, List.replicate 14 0, flushesJumpRs⟩ := rfl
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
+omit [TakesAlloc Stp] in
 /-- **From `h347` to the return**: the result holds `tablesRs`. -/
 theorem h347_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 h347 (P347 rt σ0 m0) g st) :
-    Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 m0) st := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   obtain ⟨⟨h24, h25, hn0, h8, ⟨hdf, ⟨h22, h22a⟩, σ, s, hrt, hperm, hnb, ht⟩, hby⟩, h26⟩ := hA.p
   have hstd : Std0 h347 = true := by decide
@@ -294,10 +298,10 @@ theorem h347_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
 theorem phaseH (hp : Placed code k) (hmal : MallocSpec rt Sr) (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 h343 (HFacts rt σ0 m0 280 []) g st) :
-    Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 m0) st := by
   have hS : 2064 ≤ S := by omega
   refine Eventually.bind (h343_step hp hmal hSr hpre hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (hMal_step hp hset hSr hpre hA) fun st h => ?_
+  refine Eventually.bind (hMal_step (Stp := Stp) hp hset hSr hpre hA) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inr h)
   refine Eventually.bind (hSet_step hp hpre hS hA) fun st ⟨g, hA⟩ => ?_

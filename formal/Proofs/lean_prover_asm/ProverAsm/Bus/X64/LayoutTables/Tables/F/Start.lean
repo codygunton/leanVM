@@ -40,14 +40,16 @@ theorem colsLabel_4 : colsLabel 4 =
   simp [colsLabel]
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
+omit [TakesAlloc Stp] in
 /-- **`named(DEREF_COLUMNS)`**, from `fE` to `fN`: DEREF's columns at the frame's 848. -/
-theorem fE_step (hp : Placed code k) (hnamed : NamedSpec rt Sr) (hSr : namedStack Sr + 2064 ≤ S)
+theorem fE_step (hp : Placed code k) (hnamed : NamedTo Stp rt Sr) (hSr : namedStack Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fE (GFacts rt σ0 m0 0 rF0 []) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fN (GFacts rt σ0 m0 0 { rF0 with named := true } []) g' st')
+      (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fN (GFacts rt σ0 m0 0 { rF0 with named := true } []) g' st')
       st := by
   refine At2.walk hp hA (cuts := cutsF) (jt := jt) wFE ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   exact named_call hnamed hSr hpre (by decide) (by decide) (by decide) rfl rfl rfl rfl rfl rfl (derefTab hpre)

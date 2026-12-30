@@ -38,7 +38,8 @@ theorem one_sep : one = sepStateRs := by decide
 theorem one_gpow : one = gpowRs 0 := one_eq_gpow0
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : Nat}
   {fP fF : FormRs} {tP tF : Option Node} {m0 : MachineData}
 
 /-- What `pair` may give: the `Flushes` and the old buffers, data memory at the entry, none of the
@@ -171,13 +172,15 @@ theorem fresh_perm (g : Nat → BitVec 64) : (freshL g).Perm (blkLive (bsI 8) g)
 sym_walk wRetp := run code (jumpTable code) cuts retp.i retp.S
 
 /-- Where a run of `state_derived` ends: the return with `StateDerivedPost`, or a stop entry. -/
-def Done [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (bP bL : Buf) (lP lL : Nat) (fP fF : FormRs)
+def Done [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ0 : RtState) (bP bL : Buf) (lP lL : Nat)
+    (fP fF : FormRs)
     (tP tF : Option Node) (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-    StateDerivedPost rt S σ0 bP bL lP lL fP fF tP tF m0 st.data) ∨ AtStop st
+    StateDerivedPost rt S σ0 bP bL lP lL fP fF tP tF m0 st.data) ∨ Stp st
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : Nat}
   {fP fF : FormRs} {tP tF : Option Node} {m0 : MachineData} {P : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)}
 
@@ -203,12 +206,13 @@ theorem leaf_of_cut (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0
       (kb w1 (by omega)) (kb w2 (by omega)) (kb w3 (by omega)))
     (kb w4 (by omega))
 
+omit [TakesAlloc Stp] in
 /-- **From `retp` to the return**: `StateDerivedPost`. -/
 theorem retp_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0)
     (hC : Ctx 128 S (old bP bL) σ0 m0) (hSr : Sr + 128 ≤ S)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) retp (Paired rt Sr σ0 m0 bP bL lP lL) g st
       (rtRel (RelP σ0 bP bL))) :
-    Eventually (step1 Host.exe) (Done rt S σ0 bP bL lP lL fP fF tP tF m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 bP bL lP lL fP fF tP tF m0) st := by
   have hc : Std retp = true := by decide +kernel
   have hstd := std_cut h hC hA hc
   obtain ⟨-, h5, -⟩ := base0 hA hc
@@ -496,50 +500,55 @@ theorem retp_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP lL
       rw [hl1] at hd
       exact (List.pairwise_append.mp hd).1
 
-/-- **`Flushes::state_derived` meets its contract**, with `malloc`'s and `Flushes::pair`'s contracts for
-`Sr` bytes of stack and `Sr + 128` bytes for `state_derived`. -/
-theorem state_derived_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hpair : PairSpec rt Sr)
-    (hSr : Sr + 128 ≤ S) : StateDerivedSpec rt S := by
-  intro σ0 bP bL lP lL fP fF tP tF m0 h
+/-- **`state_derived_spec` for each set `Stp` of stops that has the failed allocations.** -/
+theorem state_derived_to (hp : Placed code k) (hmal : MallocSpec rt Sr) (hpair : PairTo Stp rt Sr)
+    (hSr : Sr + 128 ≤ S) : StateDerivedTo Stp rt S := by
+  intro σ0 bP bL lP lL fP fF tP tF hfew m0 h
   have hC := ctx h (by omega)
   have hl : Kraken.label! stateDerivedLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
   refine Eventually.bind (entry_step hp hmal hSr h) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (post1_step hp h hC hA) fun st h1 => ?_
+  refine Eventually.bind (post1_step (Stp := Stp) hp h hC hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
   refine Eventually.bind (blk1_step hp hmal hSr h hC hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (post2_step hp h hC hA) fun st h1 => ?_
+  refine Eventually.bind (post2_step (Stp := Stp) hp h hC hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
   refine Eventually.bind (blk2_step hp hmal hSr h hC hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (post3_step hp h hC hA) fun st h1 => ?_
+  refine Eventually.bind (post3_step (Stp := Stp) hp h hC hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
   refine Eventually.bind (blk3_step hp hmal hSr h hC hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (post4_step hp h hC hA) fun st h1 => ?_
+  refine Eventually.bind (post4_step (Stp := Stp) hp h hC hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
   refine Eventually.bind (blk4_step hp hmal hSr h hC hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (post5_step hp h hC hA) fun st h1 => ?_
+  refine Eventually.bind (post5_step (Stp := Stp) hp h hC hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
   refine Eventually.bind (blk5_step hp hmal hSr h hC hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (post6_step hp h hC hA) fun st h1 => ?_
+  refine Eventually.bind (post6_step (Stp := Stp) hp h hC hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
   refine Eventually.bind (blk6_step hp hmal hSr h hC hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (post7_step hp h hC hA) fun st h1 => ?_
+  refine Eventually.bind (post7_step (Stp := Stp) hp h hC hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
   refine Eventually.bind (blk7_step hp hmal hSr h hC hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (post8_step hp h hC hA) fun st h1 => ?_
+  refine Eventually.bind (post8_step (Stp := Stp) hp h hC hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
-  refine Eventually.bind (blk8_step hp hpair hSr h hC hA) fun st h1 => ?_
+  refine Eventually.bind (blk8_step hp hpair hSr hfew h hC hA) fun st h1 => ?_
   obtain ⟨g, hA⟩ | h1 := h1
   · exact retp_step hp h hC hSr hA
   · exact .done _ (.inr h1)
+
+/-- **`Flushes::state_derived` meets its contract**, with `malloc`'s and `Flushes::pair`'s contracts for
+`Sr` bytes of stack and `Sr + 128` bytes for `state_derived`. -/
+theorem state_derived_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hpair : PairSpec rt Sr)
+    (hSr : Sr + 128 ≤ S) : StateDerivedSpec rt S :=
+  StateDerivedTo.iff.mp (state_derived_to hp hmal (PairTo.iff.mpr hpair) hSr)
 
 end
 

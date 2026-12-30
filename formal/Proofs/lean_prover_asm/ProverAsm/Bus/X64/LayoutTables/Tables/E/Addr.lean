@@ -22,7 +22,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 theorem eBC_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 eBC (GFacts rt σ0 m0 8 rBCE []) g st) :
@@ -35,9 +36,9 @@ theorem eBC_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 
 theorem eM13_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 eM13 (FM rt σ0 m0 rBCE [] [] 48 16 (fun _ => True) 8) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 eB13
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 eB13
       (FS rt σ0 m0 rBCE [] [(48, 16)] (fun _ => True) 8) g' st') st :=
-  f_blk hp hpre hS wEM13 (by simp [stopEntries]) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl
+  f_blk hp hpre hS wEM13 (.inl (by decide +kernel)) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl
     (by decide) (by decide) (by decide) eM13_edge eM13_within hA
 
 /-- **The key `[min(fp, o), max(fp, o)]` and `malloc(544)`**, from `eB13` to `eM14`: the key `[1, 2]`. -/
@@ -63,9 +64,9 @@ theorem eB13_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
 
 theorem eM14_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 eM14 (FM rt σ0 m0 rBCE [] [(48, 16)] 49 544 (Key2 1 2) 8) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 eB14
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 eB14
       (FS rt σ0 m0 rBCE [] [(48, 16), (49, 544)] (Key2 1 2) 8) g' st') st :=
-  f_blk hp hpre hS wEM14 (by simp [stopEntries]) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl
+  f_blk hp hpre hS wEM14 (.inl (by decide +kernel)) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl
     (by decide) (by decide) (by decide) eM14_edge eM14_within hA
 
 /-- **`prod(fp, o, 0)` a record**, from `eB14` to `eD5`, at the frame's 408. -/

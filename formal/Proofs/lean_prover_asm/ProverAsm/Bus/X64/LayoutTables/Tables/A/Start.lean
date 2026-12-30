@@ -47,7 +47,8 @@ theorem aStart_std : (Std0 aE && Std0 aM0 && Std0 aB0 && LabsOk aE && LabsOk aM0
   decide +kernel
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 omit [Host] in
 /-- A cut whose born region is region 6, of no bytes: its born bytes lie in any blocks. -/
@@ -88,10 +89,10 @@ theorem aE_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 
 theorem aM0_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtT k S σ0 m0 aM0 (fun g d => AMal rt σ0 m0 { vec := false } [] 103 6 g d ∧ True) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', AtT k S σ0 m0 aB0 (fun g d => AFacts rt σ0 m0 { vec := false } [(g 103, 6)] g d ∧ True) g' st') st := by
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wAM0 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hnz : g 103 ≠ 0 := fun h0 => by
     have := (zero_test (.var 103) hc.1).mpr h0

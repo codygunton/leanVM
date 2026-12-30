@@ -120,7 +120,8 @@ def σk (i : Nat) : List (Nat × Sym) :=
     (24, .bin .mul .W64 (.load 4 (24 + 24 * i) 8) (.lit 8))]
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {h : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {h : Nat}
   {par : Option (BitVec 64 × Nat)} {n : Node} {m0 : MachineData} {g : Nat → BitVec 64}
   {st : MachineState}
 
@@ -361,14 +362,15 @@ theorem key_null (hp : Placed code k) {K : Copy} {A B : Cut2} {i ret : Nat} {S0 
     (hret : A.ret = ret) (hB6 : B.rs.length = 6) (hal : B.aliases = []) (hbd : B.bounds = [])
         (ok1 : edgeOk2 [] A B 6 S1 [] = true) (hw1 : writesWithin S1 [] = true)
     (cov1 : (A.dirty ++ []).all (covered [] [] A B) = true) {Q : MachineState → Prop}
-    (hQ : ∀ st, AtStop st → Q st)
-    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) A (Pk K rt σ0 m0 n i) g st (rtRel σ0.own)) :
+    (hQ : ∀ st, Stp st → Q st)
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) A (Pk K rt σ0 m0 n i) g st (rtRel σ0.own))
+    (hS0 : StopLeaf Stp "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" S0 := by exact .inl (by decide +kernel)) :
     Eventually (step1 Host.exe) (fun st' => Q st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) B (Pq K rt σ0 m0 n i) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, key, hcase⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jt) hw ⟨by rw [← hret]; rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (hQ _ (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)))
+  · exact .done _ (.inl (hQ _ (hpc.call_leaf hm hS0)))
   · have h0 : g K.b ≠ 0 := fun h => by
       have := (zero_test (.var K.b) hc.1).mpr h
       cases this

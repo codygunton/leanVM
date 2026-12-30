@@ -34,7 +34,8 @@ abbrev rI (fs : List (Nat × FormRs)) (vs : List (Nat × List FormRs) := []) : G
 local macro "recsIn" : term => `(by simp [RecsIn, Tables.GRecs.recs])
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr H : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : Nat} {fl : List Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr H : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : Nat} {fl : List Nat}
   {fA : FormRs} {tA : Option Node} {vs : Vector FormRs 3} {tv : List (Option Node)} {m0 : MachineData} {fc : FormRs}
 
 /-- **`malloc(544)`**, from `q` to `q1`: the constant's leaf null or a new block. -/
@@ -58,11 +59,11 @@ theorem q1_step (hp : Placed code k) (h : MemoryIfAnyPre rt S H σ0 bP bL lP lL 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 912 S σ0 m0 q1 (fun g d => HMal rt σ0 m0 912 (fun _ => True) (rF hzI [(272, fc)]) [] 54 544 g d ∧
       Occ 912 m0 272 d) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 912 S σ0 m0 q2
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 912 S σ0 m0 q2
       (fun g d => Held rt σ0 m0 912 (fun _ => True) (rF hzI [(272, fc)]) [(g 54, 544)] g d ∧ Occ 912 m0 272 d) g' st')
         st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wQ1 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 54 ≠ 0 := fun h0 => by
     have := (zero_test (.var 54) hc.1).mpr h0
@@ -99,14 +100,15 @@ theorem q2_step (hp : Placed code k) (h : MemoryIfAnyPre rt S H σ0 bP bL lP lL 
     (Q := AddrG m0 (reg m0 .rcx)) (fun _ => ⟨hld 0 (by omega), hld 8 (by omega), hld 16 (by omega)⟩)
   exact hB.reP ⟨hB.p, hX (List.mem_singleton_self _) hA.p.2⟩
 
+omit [TakesAlloc Stp] in
 /-- **The first `counted`**, from `q3` to `r1`: the push row, with the counter, a record at the frame's 56. -/
-theorem q3_step (hp : Placed code k) (hcnt : CountedClosureSpec rt Sr)
+theorem q3_step (hp : Placed code k) (hcnt : CountedClosureTo Stp rt Sr)
     (hSc : countedClosureStack Sr (H + 1) + 912 ≤ S)
     (h : MemoryIfAnyPre rt S H σ0 bP bL lP lL fl fA tA vs tv m0) (hlen : fc.terms.length ≤ 70) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtF k 912 S σ0 m0 q3 (fun g d => Held rt σ0 m0 912 (AddrG m0 (reg m0 .rcx))
       (rF hzI [(272, fc), (496, constant eGen)]) [] g d ∧ Occ 912 m0 272 d) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 912 S σ0 m0 r1
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 912 S σ0 m0 r1
       (Held rt σ0 m0 912 (AddrG m0 (reg m0 .rcx)) (rI [(496, constant eGen)] ([] ++ [(56, rowI fA vs fc)])) [])
         g' st') st := by
   have hS : 912 ≤ S := by omega
@@ -152,11 +154,11 @@ theorem r2_step (hp : Placed code k) (h : MemoryIfAnyPre rt S H σ0 bP bL lP lL 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 912 S σ0 m0 r2 (HMal rt σ0 m0 912 (AddrG m0 (reg m0 .rcx))
       (rI [(496, constant eGen)] ([] ++ [(56, rowI fA vs fc)])) [] 57 8) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 912 S σ0 m0 r3
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 912 S σ0 m0 r3
       (fun g d => Held rt σ0 m0 912 (AddrG m0 (reg m0 .rcx)) (rI [(496, constant eGen)] ([] ++ [(56, rowI fA vs fc)]))
         [(g 57, 8)] g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wR2 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 57 ≠ 0 := fun h0 => by
     have := (zero_test (.var 57) hc.1).mpr h0
@@ -188,11 +190,11 @@ theorem r4_step (hp : Placed code k) (h : MemoryIfAnyPre rt S H σ0 bP bL lP lL 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 912 S σ0 m0 r4 (fun g d => HMal rt σ0 m0 912 (AddrG m0 (reg m0 .rcx))
       (rI [(496, constant eGen)] ([] ++ [(56, rowI fA vs fc)])) [(g 57, 8)] 58 544 g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 912 S σ0 m0 r5
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 912 S σ0 m0 r5
       (fun g d => Held rt σ0 m0 912 (AddrG m0 (reg m0 .rcx)) (rI [(496, constant eGen)] ([] ++ [(56, rowI fA vs fc)]))
         [(g 57, 8), (g 58, 544)] g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wR4 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 58 ≠ 0 := fun h0 => by
     have := (zero_test (.var 58) hc.1).mpr h0
@@ -227,13 +229,14 @@ theorem r5_step (hp : Placed code k) (h : MemoryIfAnyPre rt S H σ0 bP bL lP lL 
   rw [hks, col_term] at this
   exact this
 
+omit [TakesAlloc Stp] in
 /-- **The second `counted`**, from `r6` to `t1`: the pull row a record at the frame's 104. -/
-theorem r6_step (hp : Placed code k) (hcnt : CountedClosureSpec rt Sr)
+theorem r6_step (hp : Placed code k) (hcnt : CountedClosureTo Stp rt Sr)
     (hSc : countedClosureStack Sr (H + 1) + 912 ≤ S)
     (h : MemoryIfAnyPre rt S H σ0 bP bL lP lL fl fA tA vs tv m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 912 S σ0 m0 r6 (Held rt σ0 m0 912 (AddrG m0 (reg m0 .rcx))
       (rI ([(496, constant eGen)] ++ [(328, col (reg m0 .r8).toNat 0)]) ([] ++ [(56, rowI fA vs fc)])) []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 912 S σ0 m0 t1
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 912 S σ0 m0 t1
       (Held rt σ0 m0 912 (AddrG m0 (reg m0 .rcx)) (rI [(496, constant eGen)]
         ([] ++ [(56, rowI fA vs fc)] ++ [(104, rowI fA vs (col (reg m0 .r8).toNat 0))])) []) g' st') st := by
   have hS : 912 ≤ S := by omega
@@ -253,20 +256,22 @@ theorem r6_step (hp : Placed code k) (hcnt : CountedClosureSpec rt Sr)
 
 /-! ## `pair`, the drop and the return -/
 
+omit [TakesAlloc Stp] in
 /-- **`pair`**, from `t1` to `t2`. -/
-theorem t1_step (hp : Placed code k) (hpair : PairSpec rt Sr) (hSr : Sr + 912 ≤ S)
+theorem t1_step (hp : Placed code k) (hpair : PairTo Stp rt Sr) (hSr : Sr + 912 ≤ S)
+    (hfew : Few Stp lP lL)
     (h : MemoryIfAnyPre rt S H σ0 bP bL lP lL fl fA tA vs tv m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 912 S σ0 m0 t1 (Held rt σ0 m0 912 (AddrG m0 (reg m0 .rcx)) (rI [(496, constant eGen)]
         ([] ++ [(56, rowI fA vs fc)] ++ [(104, rowI fA vs (col (reg m0 .r8).toNat 0))])) []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ t0 g',
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ t0 g',
       AtTail k 912 S σ0 m0 (rwI m0 bP bL lP lL fA tA vs fc) t2 (TailP rt σ0 m0 (rwI m0 bP bL lP lL fA tA vs fc)
         ([t0, tA].flatMap formBlocks) fun d =>
           FormSliceAt d.dmem (frB 912 m0 + BitVec.ofNat 64 496) [constant eGen, fA] [t0, tA]) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wT1 ⟨rfl, trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2, hr3, hr4⟩ := t1_regs
-  exact mem_pair (A := t1) (B := t2) (oP := 56) (oL := 104) (op := 496) (f0 := constant eGen) hpair (argsI h)
-    (rwI_ok h) rfl (ctxI h (by omega)) hSr ⟨.inl rfl, rfl, rfl, rfl⟩ ⟨.inl rfl, rfl, rfl, rfl⟩ (by decide)
+  exact mem_pair (A := t1) (B := t2) (oP := 56) (oL := 104) (op := 496) (f0 := constant eGen) hpair hfew
+    (argsI h) (rwI_ok h) rfl (ctxI h (by omega)) hSr ⟨.inl rfl, rfl, rfl, rfl⟩ ⟨.inl rfl, rfl, rfl, rfl⟩ (by decide)
     (by decide) hA hm hpc t1_call
     (by decide +kernel) (by decide) (by decide) (by decide) hr1 ((hm.regs .rdi _ hr2).trans (hA.fixed.regs .rdi)) hr3
     hr4 (by decide) (by decide) t1_writes t1_addr

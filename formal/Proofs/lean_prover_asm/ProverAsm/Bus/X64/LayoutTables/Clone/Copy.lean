@@ -41,9 +41,10 @@ def Built [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ 
     σ.live.Perm (bs ++ σ0.live) ∧ ∀ b ∈ bs, NewBlk σ0 m0 σ d b.1 b.2
 
 /-- Where a run of `clone_subtree` ends: the return with `ClonePost`, or a stop entry. -/
-def Done [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (h : Nat) (n : Node) (m0 : MachineData)
+def Done [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ0 : RtState) (h : Nat) (n : Node)
+    (m0 : MachineData)
     (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ClonePost rt S σ0 h n m0 st.data) ∨ AtStop st
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ClonePost rt S σ0 h n m0 st.data) ∨ Stp st
 
 section
 variable [Kraken.Labels] {rt : Runtime} {σ0 σ : RtState} {m0 d d' : MachineData} {h : Nat} {t : Node}
@@ -157,7 +158,8 @@ def ExOk (c : Cut2) (lim : List (Nat × Nat × Nat)) : Bool :=
     (c.born.contains q.1 && decide (q.2.2 ≤ sizeAt c.toCut q.1))
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {h : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {h : Nat}
   {par : Option (BitVec 64 × Nat)} {n : Node} {m0 : MachineData} {c : Cut2}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
 
@@ -221,6 +223,7 @@ theorem exit_frame (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
   · exact hout a ha
   · exact .inr (.inr (.inr ha))
 
+omit [TakesAlloc Stp] in
 /-- **The return**: the copy `t` at height `h` holding the source's entries, the result its root,
 height and count; then `ClonePost`. -/
 theorem exit_post (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
@@ -235,7 +238,7 @@ theorem exit_post (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
     (r8 : UsizeAt st'.data.dmem (off (reg m0 .rdi) 8) h)
     (r16 : UsizeAt st'.data.dmem (off (reg m0 .rdi) 16) (count n))
     (hent : t.entries = n.entries) (hdf : st'.data.df = false) :
-    Done rt S σ0 h n m0 st' := by
+    Done Stp rt S σ0 h n m0 st' := by
   have hC := ctx hpre hS
   obtain ⟨hrt, hnode, bs, hperm, hl, hnew⟩ := hB
   rw [List.nil_append] at hperm
