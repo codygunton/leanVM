@@ -17,8 +17,8 @@ import ProverAsm.Heavy
 **`prove_late_error`**: from a legal call of `leanvm_prover_prove` with a valid input on which the statement's executor halts (`hex`, with the facts on its replay), each run comes to one of these:
 
 - the start of the build of `prove_execution` (118): the input has no error;
-- **Prove's return with status 18**: the stack of the run's layout is too large. The process is in `KeptState`, and the caller's blocks are kept (`LateKept`). So a later call is legal if the
-  caller meets `CallerKeeps` and `CallerInput`, as after an early error. The text of this end (`LateReturn`, `LateStatus`) has the model's two statuses, 17 for unconstrained reads and 18. But where the statement's executor halts, the serial run has no
+- **Prove's return with status 18**: the stack of the run's layout is too large. The process is in `KeptState`, and the caller's blocks are kept, so each later call is legal, as after an early error
+  (`LateKept`). The text of this end (`LateReturn`, `LateStatus`) has the model's two statuses, 17 for unconstrained reads and 18. But where the statement's executor halts, the serial run has no
   unwritten read (`serialRun_of_execute`), so 17 cannot occur under these premises. **An input that gives 17 is not covered by this theorem**: `hex` is false for it;
 - Prove's return with an error before `cpu::prove`'s call, a failed allocation, or a stop of the pool's or of a segment's setup, or a stop inside `layout_of` (`LateStop`).
 
@@ -361,33 +361,35 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
   {M : BitVec 64 → Prop} {t : Option GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)}
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog}
 
-/-- **From `cpu::prove`'s call to Prove's return with an input error**, or to another end `G` of the call. `hcpu`: the one call. -/
-theorem late_from_call {st : MachineState} {G : MachineState → Prop} {σ σ' : RtState} {m1 m' : MachineData} {L : List HeapBlock} {d : DataMem} {program : ProverAsm.Model.Shim.Program}
-    {bl : List HeapBlock} {e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks} {Sf : Nat}
+/-- **From `cpu::prove`'s call to Prove's return**, or to another end `G` of the call, where `cpu::prove` returns an error (`hne`), for any callees `C`. `hcpu`: the one call. At the return Prove has
+written what the model gives (`Reported`), and the process is in `LateKept`. The proofs for an error of `prove_execution`, for a fault, and for a rate that is not taken are this one. -/
+theorem return_from_call {st : MachineState} {G : MachineState → Prop} {σ σ' : RtState} {m1 m' : MachineData} {L : List HeapBlock} {d : DataMem} {program : ProverAsm.Model.Shim.Program}
+    {bl : List HeapBlock} {C : Callees (EntryTypes RunTrace Block)} {Sf : Nat}
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
     (hfree : FreeSpec b.rt b.S) (hfree' : FreeSpec b.rt Sf) (hdrop : ∀ rt, FreeSpec rt Sf → ProverX64V3Clmul.Shim.ProgramDropSpec shimRepr rt b.S) (hmc : MemcpySpec b.S)
-    (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    (hne : ∀ bs, ProverAsm.Model.End.proveBytes C x.prog x.input program program.decoded.witness x.rho ≠ .ok bs)
     (Z : Restarted shimRepr b tb (tb + addrOf workerIdDtpoffLabel) off x R M t σ' m1 m' L d) (hM : withTables M st.data.dmem = withTables M d)
     (hup : ∀ c ∈ σ.live, Meets (sharedMem tb (withTables M d) t) c → c ∈ (σ'.without L).live) (hnew : NewOrOld (b.restart d (σ'.without L)) σ.live)
     (hfr : CallFrame shimRepr (b.restart d (σ'.without L)) x σ program bl st)
     (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off (fun d ↦ sharedMem tb (withTables M d) t) x σ program bl st.data)
-    (hs : PublishStart b.rt tb off b.S x program bl x.rho σ (sharedMem tb (withTables M st.data.dmem) t) st.data)
+    (hsh : SharedAt (publishVocab tb off σ st.data st.data.dmem) b.S σ (sharedMem tb (withTables M st.data.dmem) t) [(reg st.data .rdi, 296), (reg st.data .rsi, 216), (reg st.data .r8, 48)] st.data)
     (hl : ExecLoaded (fun p ↦ callMine b.S st.data p ∨ HeldMem σ (sharedMem tb (withTables M st.data.dmem) t) p) σ st.data tb off)
     (hcb : EntryBlocks b (sharedMem tb M t) (sharedMem tb (withTables M st.data.dmem) t) σ st.data)
-    (hcpu : Eventually (step1 Host.exe) (fun st' ↦ CpuLateReturn (publishVocab tb off σ st.data st.data.dmem) b.rt b.S σ (sharedMem tb (withTables M st.data.dmem) t) x program e ks st.data st' ∨ G st') st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (LateResult (lateCallees e ks) x program e ks ∧ LateReturn (lateCallees e ks) b tb M t x st' ∧
-      LateStatus e program b.outp st'.data ∧ ∃ σe M' t', LateKept b tb off M t σe M' t' st'.data) ∨ G st') st := by
+    (hcpu : Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧
+      CpuSharedRet (publishVocab tb off σ st.data st.data.dmem) C b.rt b.S (callMine b.S st.data) x program x.rho σ (sharedMem tb (withTables M st.data.dmem) t) st.data st'.data) ∨ G st') st) :
+    Eventually (step1 Host.exe) (fun st' ↦ (LateReturn C b tb M t x st' ∧
+      (x.rho < 2 ^ 32 ∧ ¬ (b.cap ≠ 0 ∧ b.buf.toNat = 0) ∧ ∃ r : ProverX64V3Clmul.Shim.Run, r.program = program ∧ Reported (r.W C b x) b.outp st'.data) ∧ ∃ σe M' t', LateKept b tb off M t σe M' t' st'.data) ∨ G st') st := by
   have O := lent_ok Z rfl hM hup A
   have hLl : ∀ c ∈ callerList b tb M t, c ∈ (σ'.without L).live := fun c hc ↦ Z.step.live c (mem_callerList.1 hc).1
   have late : ∀ {q}, (b.restart d (σ'.without L)).Fresh q ∨ HeldMem σ (sharedMem tb (withTables M st.data.dmem) t) q → LateByte b tb M t q := fun h ↦
     late_byte Z (h.imp_right (held_up hM hup))
   obtain ⟨r, g, s, rfl, rfl, hr, hA, hgw, hrate, hbuf, houtp, hm, hpc, hn, ht⟩ := hfr
-  have hAt : (publishVocab tb off σ st.data st.data.dmem).Sh.At σ st.data.dmem (sharedMem tb (withTables M st.data.dmem) t) := tabled_start hs.shared.1
+  have hAt : (publishVocab tb off σ st.data st.data.dmem).Sh.At σ st.data.dmem (sharedMem tb (withTables M st.data.dmem) t) := hsh.1
   have hoff := fun p hp ↦ (publishVocab tb off σ st.data st.data.dmem).Sh.off hAt p hp
   have hx0 : Fixed (outKept σ st.data (sharedMem tb (withTables M st.data.dmem) t)) (SrcByte σ st.data) σ st.data.dmem :=
     ⟨fun p hp ↦ ⟨(hoff p hp.1).1, (hoff p hp.1).2.1, (hoff p hp.1).2.2, hp.2⟩, fun c hc _ hin ↦ .inr (.inr ⟨c, hc, hin⟩)⟩
-  have hv := rtPre_view A.pre.1 hAt hx0 fun p hp ↦ (hs.shared.2 p (hp.elim id fun hp ↦ .inl hp.1)).1
+  have hv := rtPre_view A.pre.1 hAt hx0 fun p hp ↦ (hsh.2 p (hp.elim id fun hp ↦ .inl hp.1)).1
   have hu := A.shared.hole
   -- the caller's blocks, and where each live block comes from
   have hL : ∀ c ∈ callerList b tb M t, c ∈ σ.live ∧ ¬ Meets (sharedMem tb (withTables M st.data.dmem) t) c := fun c hc ↦
@@ -403,22 +405,14 @@ theorem late_from_call {st : MachineState} {G : MachineState → Prop} {σ σ' :
   have hn' := rtNow_lent (b := b.restart d (σ'.without L)) (F := HeldMem σ (sharedMem tb (withTables M st.data.dmem) t)) (L := callerList b tb M t)
     (N := fun c ↦ c ∈ b.σ₀.live ∨ ∀ q, InRange c.1 c.2 q → LateByte b tb M t q) hv hu (fun c hc ↦ mem_view.2 (hL c hc)) (fun c hc ↦ hN c (mem_view.1 hc).1)
     (fun q hq ↦ .inr (Z.hole q hq)) fun q hq ↦ hq.elim (fun h ↦ .inl (hown q h)) fun h ↦ .inr (h.elim id fun h ↦ .inl h.1)
-  by_cases hres : LateResult (lateCallees e ks) x r.program e ks
-  swap
-  · exact hcpu.mono fun _ h ↦ h.imp_left fun ⟨_, _, _, h⟩ ↦ absurd h hres
-  have hne : ∀ bs, r.cpu (lateCallees e ks) x ≠ .ok bs := fun bs h ↦ by
-    obtain ⟨err, h1, -⟩ := hres
-    unfold ProverX64V3Clmul.Shim.Run.cpu at h
-    rw [late_bytes e ks _ _ _ _ hρ, h1] at h
-    cases h
   have hH : Hyp shimRepr ((b.restart d (σ'.without L)).lent (lentRt b.rt (publishVocab tb off σ st.data st.data.dmem).Sh (outKept σ st.data (sharedMem tb (withTables M st.data.dmem) t)) (SrcByte σ st.data)
       (fun c ↦ c ∈ b.σ₀.live ∨ ∀ q, InRange c.1 c.2 q → LateByte b tb M t q) (callerList b tb M t) st.data.dmem) (HeldMem σ (sharedMem tb (withTables M st.data.dmem) t)) (callerList b tb M t)) x R r :=
     ⟨lent_base Z.base O hLl, runOk_lent hr, hp, free_lent hfree, hdrop _ (free_lent hfree'), hmc⟩
-  refine (prove_back (Stp := G) (C := lateCallees e ks) hH (at_lent Z.base O hA) hgw hrate hbuf houtp hm hpc hn' ⟨ht.1, fun l hl ↦ ?_⟩ (fun _ _ _ _ ↦ afterProve_ended hH hne)
-    (hcpu.mono fun st' h ↦ h.imp_left fun ⟨a1, a2, ⟨σ2, H2, a3, a4, a5, a6, a7, a9⟩, _⟩ ↦ ⟨a1, a2, post_lent a9 hv hu (a7.holeUnmapped hu) (fun q hq ↦ ?_)
+  refine (prove_back (Stp := G) (C := C) hH (at_lent Z.base O hA) hgw hrate hbuf houtp hm hpc hn' ⟨ht.1, fun l hl ↦ ?_⟩ (fun _ _ _ _ ↦ afterProve_ended hH hne)
+    (hcpu.mono fun st' h ↦ h.imp_left fun ⟨a1, a2, σ2, H2, a3, a4, a5, a6, a7, a9⟩ ↦ ⟨a1, a2, post_lent a9 hv hu (a7.holeUnmapped hu) (fun q hq ↦ ?_)
       (fun c hc ↦ mem_view.2 (hL c hc)) (fun c hc ↦ mem_view.2 (a5 c (hL c hc).1 (hL c hc).2)) fun c hc ↦ ?_⟩)).mono fun st' h ↦ h.imp_left fun h ↦
         have ⟨e1, e2⟩ := late_end I hxo hpath Z hM hup A hl (fun _ h ↦ h) h
-        ⟨hres, e1, late_status hρ hrate hbuf hres h.2.2, e2⟩
+        ⟨e1, ⟨hrate, hbuf, r, rfl, h.2.2⟩, e2⟩
   · obtain ⟨h1, h2, h3, h4⟩ := ht.2 l hl
     refine ⟨?_, fun i hi ↦ (h2 i hi).imp_left .inl, h3, h4⟩
     rw [holeSet_live]
@@ -442,8 +436,37 @@ theorem late_from_call {st : MachineState} {G : MachineState → Prop} {σ σ' :
       · exact late (.inr (.inr ⟨a, ha, hma, h⟩))
       · exact absurd (liveApart_eq a3.2.2.1 (a5 a ha hma).1 hc h hq ▸ ha) h0
 
+/-- **From `cpu::prove`'s call to Prove's return with an input error**, or to another end `G` of the call. `hcpu`: the one call. -/
+theorem late_from_call {st : MachineState} {G : MachineState → Prop} {σ σ' : RtState} {m1 m' : MachineData} {L : List HeapBlock} {d : DataMem} {program : ProverAsm.Model.Shim.Program}
+    {bl : List HeapBlock} {e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks} {Sf : Nat}
+    (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
+    (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
+    (hfree : FreeSpec b.rt b.S) (hfree' : FreeSpec b.rt Sf) (hdrop : ∀ rt, FreeSpec rt Sf → ProverX64V3Clmul.Shim.ProgramDropSpec shimRepr rt b.S) (hmc : MemcpySpec b.S)
+    (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    (Z : Restarted shimRepr b tb (tb + addrOf workerIdDtpoffLabel) off x R M t σ' m1 m' L d) (hM : withTables M st.data.dmem = withTables M d)
+    (hup : ∀ c ∈ σ.live, Meets (sharedMem tb (withTables M d) t) c → c ∈ (σ'.without L).live) (hnew : NewOrOld (b.restart d (σ'.without L)) σ.live)
+    (hfr : CallFrame shimRepr (b.restart d (σ'.without L)) x σ program bl st)
+    (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off (fun d ↦ sharedMem tb (withTables M d) t) x σ program bl st.data)
+    (hs : PublishStart b.rt tb off b.S x program bl x.rho σ (sharedMem tb (withTables M st.data.dmem) t) st.data)
+    (hl : ExecLoaded (fun p ↦ callMine b.S st.data p ∨ HeldMem σ (sharedMem tb (withTables M st.data.dmem) t) p) σ st.data tb off)
+    (hcb : EntryBlocks b (sharedMem tb M t) (sharedMem tb (withTables M st.data.dmem) t) σ st.data)
+    (hcpu : Eventually (step1 Host.exe) (fun st' ↦ CpuLateReturn (publishVocab tb off σ st.data st.data.dmem) b.rt b.S σ (sharedMem tb (withTables M st.data.dmem) t) x program e ks st.data st' ∨ G st') st) :
+    Eventually (step1 Host.exe) (fun st' ↦ (LateResult (lateCallees e ks) x program e ks ∧ LateReturn (lateCallees e ks) b tb M t x st' ∧
+      LateStatus e program b.outp st'.data ∧ ∃ σe M' t', LateKept b tb off M t σe M' t' st'.data) ∨ G st') st := by
+  by_cases hres : LateResult (lateCallees e ks) x program e ks
+  swap
+  · exact hcpu.mono fun _ h ↦ h.imp_left fun ⟨_, _, _, h⟩ ↦ absurd h hres
+  have hne : ∀ bs, ProverAsm.Model.End.proveBytes (lateCallees e ks) x.prog x.input program program.decoded.witness x.rho ≠ .ok bs := fun bs h ↦ by
+    obtain ⟨err, h1, -⟩ := hres
+    rw [late_bytes e ks _ _ _ _ hρ, h1] at h
+    cases h
+  refine (return_from_call I hxo hpath hp hfree hfree' hdrop hmc hne Z hM hup hnew hfr A ⟨tabled_start hs.shared.1, hs.shared.2⟩ hl hcb (hcpu.mono fun _ h ↦ h.imp_left fun ⟨a1, a2, a3, _⟩ ↦ ⟨a1, a2, a3⟩)).mono fun _ h ↦
+    h.imp_left fun ⟨e1, ⟨hrate, hbuf, r, hr, hw⟩, e2⟩ ↦ ?_
+  subst hr
+  exact ⟨hres, e1, late_status hρ hrate hbuf hres hw, e2⟩
+
 /-- **Each legal call of Prove with a valid input on which the statement's executor halts comes to the build, or to an end of `LateEnd`**: a stack that is too large is reported by Prove's return with
-status 18, and a later call is legal on the conditions of `later`. The premises are those of `prove_caller_kept`. One of them is `hex`, so the run has no unwritten read: an input that gives status 17 does not have these premises. -/
+status 18, and a later call is legal. The premises are those of `prove_caller_kept`. One of them is `hex`, so the run has no unwritten read: an input that gives status 17 does not have these premises. -/
 theorem prove_late_error
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
@@ -537,5 +560,6 @@ end ProverX64V3Clmul.Execute.ExecOnce
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.late_end
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.late_from_call
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.late_status
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.return_from_call
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_late_error
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.LateEnd.status
