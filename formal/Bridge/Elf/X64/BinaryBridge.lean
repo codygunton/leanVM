@@ -52,6 +52,9 @@ structure X64ElfSpec where
   hiddenSyms : List String
   /-- Predicate for dead unreachable panic/message labels allowed to remain external. -/
   allowExt   : Label → Bool := fun _ => false
+  /-- The thread-local accesses that the linker of an executable may have rewritten (`x64UndoTls`), each its function's
+  name and the index of its `leaq S@TLSLD(%rip), %rdi`. With no entry, no rewritten access is accepted. -/
+  relaxedTls : List (String × Nat) := []
 
 /-- Concrete virtual-address and instruction-size layout of an x86-64 ELF binary. -/
 structure X64ElfLayout where
@@ -155,6 +158,62 @@ and the ingestion (`RustcIngest.Arch.zeroAligns`) drops an alignment directive i
 pads zero bytes from there. -/
 abbrev functionAlign : Nat := 16
 
+/-! ### The linker's rewrite of a thread-local access
+
+In place of `leaq S@TLSLD(%rip), %rdi; callq __tls_get_addr@PLT` the linker of an executable writes
+`mov %fs:0, %rax` with three prefixes, in the same 12 bytes. These bytes are not the two instructions and do not have their
+effects: a statement about such a file must say what relates the two. -/
+
+/-- `data16 data16 data16 mov %fs:0, %rax`. -/
+def x64RelaxedTls : List UInt8 := [0x66, 0x66, 0x66, 0x64, 0x48, 0x8B, 0x04, 0x25, 0, 0, 0, 0]
+
+/-- `leaq 0(%rip), %rdi; callq` to the next instruction: the two instructions, each with the displacement `0`. -/
+def x64KeptTls : List UInt8 := [0x48, 0x8D, 0x3D, 0, 0, 0, 0, 0xE8, 0, 0, 0, 0]
+
+/-- Whether the directives `i` and `i + 1` are `leaq S@TLSLD(%rip), %rdi; callq __tls_get_addr@PLT`. -/
+def x64TlsPairAt (prog : Program) (i : Nat) : Bool :=
+  match prog[i]?, prog[i + 1]? with
+  | some (.instr (.regular .W64 .W64 (.lea (.low .rdi .W64)
+      { base := some .rip, idx := none, disp := .sub (.label ld) .after_current_instruction }))),
+    some (.instr (.regular .W64 .W64 (.call (.rel (.sub (.label f) .after_current_instruction))))) =>
+    ld.endsWith "@TLSLD" && f == "__tls_get_addr@PLT"
+  | _, _ => false
+
+/-- The offset of directive `i` in a function `prog` of sizes `szs`. -/
+def x64DirOff (prog : Program) (szs : List Nat) (i : Nat) : Nat :=
+  (((prog.zip (instrSizeList prog szs)).take i).map fun p => if sizedByLayout p.1 then p.2 else 0).sum
+
+/-- **The linker rewrote the access at directive `i`**: the directives `i` and `i + 1` are the pair, of sizes 7 and 5, and
+their 12 bytes in the function's `bytes` are exactly the linker's. -/
+def x64RelaxedAt (prog : Program) (szs : List Nat) (bytes : ByteArray) (i : Nat) : Bool :=
+  x64TlsPairAt prog i && (instrSizeList prog szs)[i]? == some 7 && (instrSizeList prog szs)[i + 1]? == some 5 &&
+    (List.range 12).all fun k => readU8 bytes (x64DirOff prog szs i + k) == x64RelaxedTls[k]?
+
+/-- The function's bytes with the pair's own 12 bytes at directive `i`. -/
+def x64UndoTls (prog : Program) (szs : List Nat) (bytes : ByteArray) (i : Nat) : ByteArray :=
+  (List.range 12).foldl (fun b k => b.set! (x64DirOff prog szs i + k) (x64KeptTls.getD k 0)) bytes
+
+/-- **The offset of the thread-local `S` from the thread pointer**, modulo `2 ^ 64`, for the label `S@DTPOFF`: its value in
+the file's one `PT_TLS` segment less the segment's size, rounded up to its alignment. This is where the loader puts the
+thread-locals of the executable. -/
+def x64TlsOffset (elf : File) (l : Label) : Option Nat :=
+  if !l.endsWith "@DTPOFF" then none
+  else match elf.phdrs.zipIdx.filter (·.1.pType == 7), elf.symtab.filter (·.name == (l.dropEnd 7).toString) with
+    | [(seg, i)], [s] => do
+      let al := max 1 (← readU64LE elf.bytes (elf.ehdr.ePhoff + i * elf.ehdr.ePhentsize + 48)).toNat
+      if s.info &&& 0xF == 6 && s.shndx != 0 && s.value ≤ seg.pMemsz && seg.pVaddr % al == 0 then
+        some (((s.value : Int) - ((seg.pMemsz + al - 1) / al * al : Nat)) % 2 ^ 64).toNat
+      else none
+    | _, _ => none
+
+/-- Every rewritten access of the file undone, for `discoverX64ElfLayout` alone. Unverified. -/
+def x64UndoTlsAll (bytes : ByteArray) : ByteArray := Id.run do
+  let mut out := bytes
+  for off in [:bytes.size] do
+    if bytes.get! off == 0x66 && (List.range 12).all fun k => readU8 bytes (off + k) == x64RelaxedTls[k]? then
+      out := (List.range 12).foldl (fun b k => b.set! (off + k) (x64KeptTls.getD k 0)) out
+  out
+
 /-- Check ELF bytes, segment permissions, decoded x86-64 instructions, `.rodata` bytes, and GOT slots. -/
 def verifyX64ElfBytes (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout) :
     Except String Unit := do
@@ -168,8 +227,12 @@ def verifyX64ElfBytes (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLa
   for sym in spec.hiddenSyms do
     if !elf.notExportedInDynsym sym then
       throw s!"symbol `{sym}` is exported in .dynsym"
+  if !spec.relaxedTls.isEmpty && !(elf.ehdr.eType == ET_EXEC || elf.phdrs.any (·.pType == PT_INTERP)) then
+    throw "thread-local accesses rewritten in a file that is not an executable"
   let labels := lay.labelTable spec
-  let lookupLabel (l : Label) : Option Nat := (labels.find? (fun p => p.1 == l)).map (·.2)
+  let lookupLabel (l : Label) : Option Nat :=
+    (labels.find? (fun p => p.1 == l)).map (·.2) <|> if spec.relaxedTls.isEmpty then none else x64TlsOffset elf l
+  let allowExt (l : Label) : Bool := spec.allowExt l && (spec.relaxedTls.isEmpty || !l.endsWith "@DTPOFF")
   for (((name, prog), vaddr), expectedSzs) in (spec.codeFns.zip lay.codeAddrs).zip lay.instrSizes do
     let totalSize := expectedSzs.foldl (· + ·) 0
     if vaddr % functionAlign != 0 then
@@ -180,7 +243,10 @@ def verifyX64ElfBytes (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLa
       throw s!"dynamic relocation overlaps verified code section `{name}` at {hexNat vaddr}"
     let some slice := elf.vaddrToSlice vaddr totalSize
       | throw s!"code section `{name}` at {hexNat vaddr} ({totalSize} B) not in any PT_LOAD segment"
-    let decodedSzs ← matchX64Program slice vaddr prog lookupLabel spec.allowExt
+    let sites := (spec.relaxedTls.filter (·.1 == name)).map (·.2)
+    if !sites.all (x64RelaxedAt prog expectedSzs slice) then
+      throw s!"a listed thread-local access of `{name}` is not the linker's `mov %fs:0, %rax`"
+    let decodedSzs ← matchX64Program (sites.foldl (x64UndoTls prog expectedSzs) slice) vaddr prog lookupLabel allowExt
     if decodedSzs != expectedSzs then
       throw s!"instruction-size mismatch in `{name}` at {hexNat vaddr}"
   for ((lbl, expectedBytes), vaddr) in spec.rodataSecs.zip lay.rodataAddrs do
@@ -424,6 +490,7 @@ directly from a linked x86-64 ELF binary (using `.symtab`, `entryHints`, call-gr
 def discoverX64ElfLayout (spec : X64ElfSpec) (elfBytes : ByteArray)
     (entryHints : List (String × Nat) := []) : Except String X64ElfLayout := do
   let elf ← NativeRustc.Binary.Elf64.parse elfBytes
+  let elf := if spec.relaxedTls.isEmpty then elf else { elf with bytes := x64UndoTlsAll elf.bytes }
   let mut fnMap : List (String × Nat) := entryHints
   for (name, _) in spec.codeFns do
     if (fnMap.find? (fun p => p.1 == name)).isNone then

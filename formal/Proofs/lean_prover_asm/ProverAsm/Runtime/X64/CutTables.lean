@@ -295,6 +295,7 @@ private theorem pieces_of_verify (hok : verifyX64Elf spec bs lay = .ok ()) :
   have hd : f.loadSegmentsDisjoint = true := by simpa using h.1
   have h := (of_check h.2).2
   obtain ⟨_, -, h⟩ := bind_ok h
+  have h := (of_check h).2
   obtain ⟨_, -, h⟩ := bind_ok h
   obtain ⟨_, hc, -⟩ := bind_ok h
   refine ⟨f, hp, hd, fun t ht _ ↦ ?_⟩

@@ -226,6 +226,7 @@ theorem table_bytes {bs : ByteArray} (hok : verifyX64Elf spec bs lay = .ok ()) :
   obtain ⟨elf, hp, h⟩ := bind_ok h
   have h := (of_check (of_check (of_check h).2).2).2
   obtain ⟨_, -, h⟩ := bind_ok h
+  have h := (of_check h).2
   obtain ⟨_, -, h⟩ := bind_ok h
   obtain ⟨_, hc, -⟩ := bind_ok h
   have key := forIn_all (P := fun x ↦ ∃ slice, elf.isReadOnly x.2 x.1.2.length = true ∧
