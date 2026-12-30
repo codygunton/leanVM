@@ -47,7 +47,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
 /-- **`prove_execution` in a call of Prove, from its entry to the build's start at 118 with the run from there to the window** (`WindowStart`), or to `FrontErr`, or to a stop of
 `layout_of`. `e` and `ks` are what `execute_with` returned, a run with the memory `img` and the steps `steps`. The stacks of the build's library follow from `ProveLibrary`. -/
 theorem window_at_execution (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
-    (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
+    (B : ProveLibraryDf b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
     (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
     (hb : TablesBuilt st.data.dmem) :
@@ -76,9 +76,9 @@ theorem window_at_execution (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs 
   have hlib := contracts_up B.contracts.1 (Nat.le_refl _)
   have hcell : cell = tb + addrOf workerIdDtpoffLabel := B.contracts.1.2.1
   subst hcell
-  have hB := ColdLibs.of_contracts (S := execStack b + 8) B.contracts B.df (by omega) B.worker
+  have hB := ColdLibsDf.of_contracts (S := execStack b + 8) B.contracts B.df (by omega) B.worker
   obtain ⟨cold, T, pool, wp, sc, -, hrun'⟩ := from_entry (C := C)
-    (Q := fun σ' hold a m1 ↦ WindowStart b.rt (execStack b + 8) cd σ' tb off x (reg mx .r8) img steps hold a m1) K he' A.shared.image A.shared.writes A.shared.hole ht hb L.build L.path B.df (by omega)
+    (Q := fun σ' hold a m1 ↦ WindowStart b.rt (execStack b + 8) cd σ' tb off x (reg mx .r8) img steps hold a m1) K he' A.shared.image A.shared.writes A.shared.hole ht hb L.build L.path (by omega)
     hlib.2.2.2.2.2.2.2.2.1 (LayoutCall.of_run K (LayoutLib.of_contracts B.contracts.1 (Nat.le_add_right _ 176)) E (by omega) (by omega) (by omega) (by omega))
     hstk hL hM hC hrun hspan (A.made.stacked hv) rfl
     fun _ _ _ _ F R hpow _ ↦ .done _ { state := rfl, entry := F, rest := R, powers := hpow, window := window_run K F hB hpow R.window }

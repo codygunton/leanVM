@@ -1,5 +1,6 @@
 module
 
+import ProverX64V3Clmul.Runtime.DfRun
 public import ProverAsm.Layout.X64.GPowInit.Stops
 public import ProverAsm.Contract.Layout.GPowInit
 public import ProverAsm.Commit.X64.Absorb.OnceInit
@@ -378,7 +379,7 @@ section Proof
 variable [Host] {k : Nat}
 
 /-- **The closure meets its contract**, using `spec_from_iter`'s. -/
-theorem closure_to (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sc : Nat} {Stp : MachineState → Prop}
+theorem closure_to (hp : Placed code k) {rt : Runtime} {Sc : Nat} {Stp : MachineState → Prop}
     (hfi : FromIterTo Stp 65536 rt Sc) : GClosureTo Stp rt Sc := by
   intro σ c T m ⟨hrt, hdf, h16, hwd, hwc, hTm, hreg, htab, hsafe, htc⟩
   rw [show gPowInitLabel = entryLabel from rfl, hp.label entry_at, entry_eq]
@@ -462,7 +463,7 @@ theorem closure_to (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sc : Nat}
   have hb0 : env.regions[0]? = some (F0, 136) := rfl
   -- `b0`: the push, the loads, the store of `0`, the test of `T`
   have hk0 : b0.IsInfixAt Host.prog (k + b0Offset) := b0_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine df_then hdk (exec_then (R := fun st ↦ Match env q0.out st.data ∧
+  refine hm.df_then (exec_then (R := fun st ↦ Match env q0.out st.data ∧
       PcOk env q0.exit (Host.addrOf (k + b0Offset + b0.length)) st) hk0 q0.run hwf
     (fun _ h ↦ by rw [q0_exit] at h; cases h) hm fun st h1 h2 ↦ .done _ ⟨h1, h2⟩) fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
   rw [q0_exit] at hpc1
@@ -484,7 +485,7 @@ theorem closure_to (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sc : Nat}
     rw [hpc1, e3]; simp only [beq_iff_eq, hz, ↓reduceIte]; rw [Nat.add_assoc, b0_next]
   -- `b1`: the first iterator, `spec_from_iter`
   have hk1 : b1.IsInfixAt Host.prog (k + b1Offset) := b1_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine df_then hdk (exec_at (R := fun st ↦ Match env q1.out st.data ∧
+  refine hm1.df_then (exec_at (R := fun st ↦ Match env q1.out st.data ∧
       PcOk env q1.exit (Host.addrOf (k + b1Offset + b1.length)) st) hk1 q1.run hwf
     (fun _ _ ↦ rfl) hpc1' hm1 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩) fun st2 ⟨hm2, hpc2⟩ hdf2 ↦ ?_
   rw [q1_exit] at hpc2
@@ -650,7 +651,7 @@ theorem closure_to (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sc : Nat}
   have e80 : env3.load 0 80 8 = BitVec.ofNat 64 65536 := load_usize hb30 hl1'
   have hpc3' : st3.pc = Host.addrOf (k + b2Offset) := by rw [hpc3, hpc2.2, Nat.add_assoc, b1_next]
   have hk2 : b2.IsInfixAt Host.prog (k + b2Offset) := b2_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine df_then hdk (exec_at (R := fun st ↦ Match env3 q2.out st.data ∧
+  refine hm3.df_then (exec_at (R := fun st ↦ Match env3 q2.out st.data ∧
       PcOk env3 q2.exit (Host.addrOf (k + b2Offset + b2.length)) st) hk2 q2.run hwf3
     (fun _ h ↦ by rw [q2_exit] at h; cases h) hpc3' hm3 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
     fun st3b ⟨hm3b, hpc3b⟩ hdf3b ↦ ?_
@@ -663,7 +664,7 @@ theorem closure_to (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sc : Nat}
   have hd3b : st3b.data.dmem = st3.data.dmem := hm3b.dmem_eq hwf3 q2_mem
   -- `b3`: the step `g^(2^16)`, the second iterator, `spec_from_iter`
   have hk3 : b3.IsInfixAt Host.prog (k + b3Offset) := b3_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine df_then hdk (exec_at (R := fun st ↦ Match env3 q3.out st.data ∧
+  refine hm3b.df_then (exec_at (R := fun st ↦ Match env3 q3.out st.data ∧
       PcOk env3 q3.exit (Host.addrOf (k + b3Offset + b3.length)) st) hk3 q3.run hwf3
     (fun _ _ ↦ rfl) hpc3b hm3b fun st h1 h2 ↦ .done _ ⟨h1, h2⟩) fun st4 ⟨hm4, hpc4⟩ hdf4 ↦ ?_
   rw [q3_exit] at hpc4
@@ -821,7 +822,7 @@ theorem closure_to (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sc : Nat}
       omega
   have hpc5' : st5.pc = Host.addrOf (k + b4Offset) := by rw [hpc5, hpc4.2, Nat.add_assoc, b3_next]
   have hk4 : b4.IsInfixAt Host.prog (k + b4Offset) := b4_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine df_then hdk (exec_at (R := fun st ↦ Match env5 q4.out st.data ∧
+  refine hm5.df_then (exec_at (R := fun st ↦ Match env5 q4.out st.data ∧
       PcOk env5 q4.exit (Host.addrOf (k + b4Offset + b4.length)) st) hk4 q4.run hwf5
     (fun _ h ↦ by rw [q4_exit] at h; cases h) hpc5' hm5 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
     fun st6 ⟨hm6, hpc6⟩ hdf6 ↦ .done _ (.inl ?_)
@@ -964,8 +965,8 @@ theorem closure_to (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sc : Nat}
       rw [addr_add, hlen2]; exact tw 40 112 _ (by omega) (by decide) e112 (by rw [q4_mem]; decide)
 
 /-- **The closure meets `GClosureSpec`**, given `spec_from_iter`'s contract. -/
-theorem closure_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sc : Nat} (hfi : FromIterSpec rt Sc) : GClosureSpec rt Sc :=
-  fun σ c T m h ↦ (closure_to hp hdk (fun σ x s ps m h ↦ hfi σ x s ps 65536 m h) σ c T m h).mono fun _ h ↦
+theorem closure_spec (hp : Placed code k) {rt : Runtime} {Sc : Nat} (hfi : FromIterSpec rt Sc) : GClosureSpec rt Sc :=
+  fun σ c T m h ↦ (closure_to hp (fun σ x s ps m h ↦ hfi σ x s ps 65536 m h) σ c T m h).mono fun _ h ↦
     h.imp_right fun h ↦ h.elim And.right id
 
 end Proof

@@ -34,16 +34,8 @@ open ProverX64V3Clmul.DispKit (Runs StopsIn eventually_tied)
 
 @[expose] public section
 
-/-- **`layout_of`'s entry state `m`, by the call in the stretch from `d` at 69**, with the runtime at `r`. -/
-def LayoutEntry [Host] (rt : Runtime) (S k : Nat) (d : MachineData) (r : RtState) (m : MachineData) : Prop :=
-  LayoutOfFormatPre rt S r (proveLayoutOfLoc.progLen d).log2 (proveLayoutOfLoc.memLen d).log2 (proveLayoutOfLoc.rows d) m ∧ LayoutCalled k d m
-
-/-- What `layout_of` leaves at `m'` for that call. -/
-def LayoutBack [Kraken.Labels] (rt : Runtime) (S : Nat) (d : MachineData) (r : RtState) : MachineData → MachineData → Prop :=
-  LayoutOfPost rt S r (proveLayoutOfLoc.progLen d).log2 (proveLayoutOfLoc.memLen d).log2 (proveLayoutOfLoc.rows d)
-
-/-- **A stop that a run from the state `d` at directive 69 reaches inside the call of `layout_of`**, with `S`
-bytes of stack for the callee. From `d` a run reaches `layout_of`'s entry, by the call in this stretch
+/-- **A stop inside the call of `layout_of`** that the run from directive 69 makes, for the state `d` there, with `S`
+bytes of stack for the callee. From `d` the run reaches `layout_of`'s entry, by the call in this stretch
 (`LayoutCalled`), with the callee's precondition for the counts at `d`; from there it reaches the stop `st`, and the
 call has not returned with its postcondition. The stop has a cause in `Lc`.
 For `LayoutCause` this is `LayoutStopIn`. -/
@@ -54,11 +46,11 @@ def LayoutStopOf [Host] (Lc : LayoutEnds) (rt : Runtime) (S k : Nat) (d : Machin
     (LayoutOfPost rt S σ (proveLayoutOfLoc.progLen d).log2 (proveLayoutOfLoc.memLen d).log2 (proveLayoutOfLoc.rows d))
     ⟨d, Host.addrOf (k + 69)⟩ st ∧ Lc rt S ⟨d, Host.addrOf (k + 69)⟩ st
 
-/-- **A stop that a run from the state `d` at directive 69 reaches inside the call of `layout_of`**, with `S`
-bytes of stack for the callee. From `d` a run reaches `layout_of`'s entry, by the call in this stretch
+/-- **A stop inside the call of `layout_of`** that the run from directive 69 makes, for the state `d` there, with `S`
+bytes of stack for the callee. From `d` the run reaches `layout_of`'s entry, by the call in this stretch
 (`LayoutCalled`), with the callee's precondition for the counts at `d`; from there it reaches the stop `st`, and the
 call has not returned with its postcondition. The cause (`LayoutCause`): an allocation failed, or the stop is inside a
-call of `tables` that a run from directive 69 reaches. It is not stated that this same call of `layout_of` makes that
+call of `tables` that the run reaches from directive 69. It is not stated that this same call of `layout_of` makes that
 call of `tables`. -/
 def LayoutStopIn [Host] (rt : Runtime) (S k : Nat) (d : MachineData) (st : MachineState) : Prop :=
   ∃ σ, StopsIn (Kraken.label! layoutOfLabel)
@@ -160,44 +152,6 @@ theorem LayoutStopAlloc.to {Lc : LayoutEnds} (hLc : HasAlloc Lc) {st : MachineSt
 theorem LayoutStopAlloc.cause {st : MachineState} (h : LayoutStopAlloc rt S k d st) : LayoutStopIn rt S k d st :=
   h.to hasAlloc_cause
 
-/-- **From directive 69 through `layout_of` to 118 or 112, for any set `Stp` of stops**, with the set `H` held. `hlo`: `layout_of`'s contract at the call of this stretch, with its stops in `Stp`. The other premises are those of
-`layout_cut_of`. -/
-theorem layout_cut_to {Stp : MachineState → Prop} {H : HoldSet} {a : RunMem} {B : BitVec 64 → Nat}
-    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hSl : Sl ≤ S)
-    (hlo : ∀ r, ProverX64V3Clmul.DispKit.CallOrStop Stp (Kraken.label! layoutOfLabel) (LayoutEntry rt Sl k d r) (LayoutBack rt Sl d r))
-    (hw : PowLens d)
-    (hh : HeadPre rt S σ a B mx) (hA : At69 mx d) (hpre : LayoutOfFragPre rt (S + 8) σ proveLayoutOfLoc d)
-    (hH : HeldAt H (S + hF.P + 8) σ mx) (hI : HoldsImage layoutImage H) (hE : HoldsImage formatImage H)
-    (hobj : ∀ o ∈ cutObjs mx, ∀ q, InRange o.1 o.2 q → ¬ H.F q) :
-    Eventually (step1 Host.exe) (fun st ↦
-      (st.pc = Host.addrOf (k + 118) ∧ LayoutOfFragHeldOk H rt (S + 8) σ d st.data) ∨
-      (st.pc = Host.addrOf (k + 112) ∧ LayoutOfFragHeldErr H rt (S + 8) σ d st.data) ∨ Stp st)
-      ⟨d, Host.addrOf (k + 69)⟩ := by
-
-  have hstk : ∀ {q}, Fragment.InFrag d 2888 q → ¬ H.F q := fun hq hf ↦
-    hH.stack _ hf (hA.stack hh rfl (Nat.zero_le _) (.inr hq))
-  have hex : execAt d = reg mx .rdx := by
-    show BitVec.ofNat 64 (wordOf d.dmem (rspOf d + BitVec.ofNat 64 192) 8) = _
-    rw [hA.exec, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-  have hsi : reg d .rsi = reg mx .rsi := hA.args .rsi (by simp)
-  refine layoutOfFrag_held hp (by omega) (fun m' hm ↦ layoutOf_held hI hE hm.1 fun r hr ↦ hlo r m' ⟨hr, hm.2⟩) (fun h ↦ absurd hw h) hpre (heldAt_69 hh hH hA)
-    (fun i hi ↦ hstk (inRange_offset hi)) fun r hr i hi hf ↦ ?_
-  have hr' : r = (frameAt d 2432, 208) ∨ r = (frameAt d 480, 48) ∨ r = (reg d .r14, 16) ∨
-      r = (Statement.Commit.off (reg d .rsi) 16, 8) ∨ r = (Statement.Commit.off (execAt d) 24, 224) := by
-    simpa [proveLayoutOfLoc, execReads] using hr
-  rcases hr' with rfl | rfl | rfl | rfl | rfl
-  · exact hstk (inFrag_slot (o := 2432) (n := 208) (by decide) hi) hf
-  · exact hstk (inFrag_slot (o := 480) (n := 48) (by decide) hi) hf
-  · dsimp only at hi hf
-    rw [hA.r14] at hf
-    exact hobj (reg mx .rdi, 16) (by simp [cutObjs]) _ (inRange_offset hi) hf
-  · dsimp only at hi hf
-    rw [hsi] at hf
-    exact hobj (Statement.Commit.off (reg mx .rsi) 16, 8) (by simp [cutObjs]) _ (inRange_offset hi) hf
-  · dsimp only at hi hf
-    rw [hex] at hf
-    exact hobj (Statement.Commit.off (reg mx .rdx) 24, 224) (by simp [cutObjs]) _ (inRange_offset hi) hf
-
 /-- **From directive 69 through `layout_of` to 118 or 112**, with the set `H` held, or to a stop inside the call of
 `layout_of` with a cause in `Lc` (`LayoutStopOf`).
 
@@ -221,10 +175,35 @@ theorem layout_cut_of {Lc : LayoutEnds} {H : HoldSet} {a : RunMem} {B : BitVec 6
       (st.pc = Host.addrOf (k + 118) ∧ LayoutOfFragHeldOk H rt (S + 8) σ d st.data) ∨
       (st.pc = Host.addrOf (k + 112) ∧ LayoutOfFragHeldErr H rt (S + 8) σ d st.data) ∨ LayoutStopOf Lc rt Sl k d st)
       ⟨d, Host.addrOf (k + 69)⟩ := by
-  refine (eventually_tied (G := LayoutStopOf Lc rt Sl k d) ((layout_cut_to
-    (Stp := fun st ↦ LayoutStopOf Lc rt Sl k d st ∨ ¬ Runs Host.exe ⟨d, Host.addrOf (k + 69)⟩ st) hp hSl
-    (fun r ↦ callOrStop_cause hC (fun m hm ↦ hlo r _ _ _ m hm.1) fun _ hs hc ↦ ⟨r, hs, hc⟩)
-    hw hh hA hpre hH hI hE hobj).mono fun _ hs ↦ or_assoc.mpr hs)).mono fun _ hs ↦ or_assoc.mp hs
+  have hstk : ∀ {q}, Fragment.InFrag d 2888 q → ¬ H.F q := fun hq hf ↦
+    hH.stack _ hf (hA.stack hh rfl (Nat.zero_le _) (.inr hq))
+  have hex : execAt d = reg mx .rdx := by
+    show BitVec.ofNat 64 (wordOf d.dmem (rspOf d + BitVec.ofNat 64 192) 8) = _
+    rw [hA.exec, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  have hsi : reg d .rsi = reg mx .rsi := hA.args .rsi (by simp)
+  refine (eventually_tied (G := LayoutStopOf Lc rt Sl k d) ((layoutOfFrag_held hp (by omega)
+    (Stp := fun st ↦ LayoutStopOf Lc rt Sl k d st ∨ ¬ Runs Host.exe ⟨d, Host.addrOf (k + 69)⟩ st)
+    (fun m' hm ↦ layoutOf_held hI hE hm.1 fun r hr ↦
+      callOrStop_cause hC (fun m hm ↦ hlo r _ _ _ m hm.1) (fun _ hs hc ↦ ⟨r, hs, hc⟩) m'
+        ⟨hr, hm.2⟩)
+    (fun h ↦ absurd hw h) hpre (heldAt_69 hh hH hA)
+    (fun i hi ↦ hstk (inRange_offset hi)) fun r hr i hi hf ↦ ?_).mono fun _ hs ↦ or_assoc.mpr hs)).mono
+    fun _ hs ↦ or_assoc.mp hs
+  have hr' : r = (frameAt d 2432, 208) ∨ r = (frameAt d 480, 48) ∨ r = (reg d .r14, 16) ∨
+      r = (Statement.Commit.off (reg d .rsi) 16, 8) ∨ r = (Statement.Commit.off (execAt d) 24, 224) := by
+    simpa [proveLayoutOfLoc, execReads] using hr
+  rcases hr' with rfl | rfl | rfl | rfl | rfl
+  · exact hstk (inFrag_slot (o := 2432) (n := 208) (by decide) hi) hf
+  · exact hstk (inFrag_slot (o := 480) (n := 48) (by decide) hi) hf
+  · dsimp only at hi hf
+    rw [hA.r14] at hf
+    exact hobj (reg mx .rdi, 16) (by simp [cutObjs]) _ (inRange_offset hi) hf
+  · dsimp only at hi hf
+    rw [hsi] at hf
+    exact hobj (Statement.Commit.off (reg mx .rsi) 16, 8) (by simp [cutObjs]) _ (inRange_offset hi) hf
+  · dsimp only at hi hf
+    rw [hex] at hf
+    exact hobj (Statement.Commit.off (reg mx .rdx) 24, 224) (by simp [cutObjs]) _ (inRange_offset hi) hf
 
 /-- **`layout_cut_of` with `LayoutOfRun`**: a stop has a `LayoutCause`. -/
 theorem layout_cut {H : HoldSet} {a : RunMem} {B : BitVec 64 → Nat}
@@ -333,7 +312,6 @@ end
 
 #guard_axioms layoutOf_held
 #guard_axioms LayoutStopAlloc.cause
-#guard_axioms layout_cut_to
 #guard_axioms layout_cut
 #guard_axioms layout_cut_alloc
 #guard_axioms layout_cut_image

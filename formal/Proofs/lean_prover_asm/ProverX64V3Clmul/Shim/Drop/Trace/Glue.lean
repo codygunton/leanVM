@@ -181,7 +181,7 @@ theorem pre_glue (hS : 48 ≤ S)
 /-- **`drop_glue::<Trace>`'s second copy meets the glue form of its contract** (`TraceDropSpec`),
 placed at `k` as `Execute.TraceTraceTrace2`, using `free`'s contract with `Sf ≤ S - 48` bytes of
 stack. -/
-theorem traceDrop_spec (hp : Placed ProverX64V3Clmul.Execute.TraceTraceTrace2.code k) (hdk : DfKept)
+theorem traceDrop_spec (hp : Placed ProverX64V3Clmul.Execute.TraceTraceTrace2.code k)
     (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) : TraceDropSpec rt S := by
   intro σ bl m0 ⟨hok, hpre⟩
   have hA := hpre.2.2.2.2.1
@@ -194,7 +194,7 @@ theorem traceDrop_spec (hp : Placed ProverX64V3Clmul.Execute.TraceTraceTrace2.co
     exact pre_glue (by omega) hpre
   have hrows := rowsOk_glue hA hlive hdis hk hok hpre.2.2.2.2.2.2.2.2
   rw [show ProverX64V3Clmul.Execute.TraceTraceTrace2.entryLabel = code2.entry from rfl, hp.label facts2.2.2.1]
-  exact Eventually.bind (walk_spec facts2 hp hdk hfree (by omega) V hrows) fun st h ↦ by
+  exact Eventually.bind (walk_spec facts2 hp hfree (by omega) V hrows) fun st h ↦ by
     obtain ⟨hpc, hrsp, σ', hpost, hl, hdf⟩ := h.spec
     have eS : S - 48 + tF.P + 8 = S := by show S - 48 + 40 + 8 = S; omega
     rw [hrun, eS] at hpost

@@ -245,7 +245,7 @@ private theorem fault_from_call {st : MachineState} {G : MachineState → Prop} 
 
 /-- **From Prove's entry to `cpu::prove`'s call** (`CallKnown`), or to a return before it, or to a failed allocation of `start`. The input and the rate may be any: nothing is asked of them. -/
 theorem prove_to_call {So : Nat} (hl : ListPlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (hlk : ExecLink)
-    (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (B : ProveLibrary b.rt b.S Sw So tb cell off)
+    (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (B : ProveLibraryDf b.rt b.S Sw So tb cell off)
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
     (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb) :
     Eventually (step1 Host.exe) (fun st ↦ ((EarlyBack C₀ b tb off M x st ∨ AllocAbort st) ∨ st.pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧ ∃ σ program bl, CallKnown b tb off x R M t σ program bl st) ∧
@@ -263,7 +263,7 @@ theorem prove_to_call {So : Nat} (hl : ListPlaced) (hp : Placed ProverX64V3Clmul
   swap
   · exact .done _ (.inl (.inr hr))
   refine (started_to_ends (C := C₀) (G := fun PR' _ ↦ PR' = shimRepr) I.hyp (ObjectsAt.extra hxo) I.image I.hole I.ready I.safe I.mapped rfl I.inputHole I.apart hp I.keys I.inputMapped
-    (fun _ _ _ _ _ _ ↦ ⟨shimRepr, fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) _ hkd hkh B.df hf (by omega), rfl, fun _ _ h ↦ h⟩) I.live hlib'.2.2.2.2.2.2.2.2.1
+    (fun _ _ _ _ _ _ ↦ ⟨shimRepr, fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) _ hkd hkh hf (by omega), rfl, fun _ _ h ↦ h⟩) I.live hlib'.2.2.2.2.2.2.2.2.1
     hlib0.2.2.2.2.2.2.2.2.1 hr).mono fun st h ↦ ?_
   rcases h with ⟨hpc, PR', σ, program, bl, rfl, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10⟩ | ⟨h1, σ, t', hk⟩
   · exact .inr ⟨hpc, σ, program, bl, ⟨a1, a2, a3, callerPlaces_of I.hyp.toEntryBase a6 a5⟩, a7, ExecLoaded.at_call_of hxo I.ready.table hMx a8 a3 hlk c3, a9, a10⟩
@@ -277,7 +277,7 @@ theorem prove_fault_if {Ln : Prop} {pc : Nat} {f : Exec.Fault}
     -- The linked file, and the executor's read-only objects at the entry.
     (L : BuildRunLink) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
@@ -312,7 +312,7 @@ theorem prove_fault_if {Ln : Prop} {pc : Nat} {f : Exec.Fault}
     have once := once_tied_fault_closed (Block := Block) hpl hps hkm c1 c2 c3 hs hld A.made hv hf B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩
     have hcpu := publish_fault hcp hcw A hs once hlib.1 hlib.2.2.2.2.2.2.2.2.1 (by omega) (by omega)
     have hret := fault_from_call I hxo L.path hp hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1
-      (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh B.df hf (by omega)) hlib'.1 hρ Z hM hup hnew hfr A hld a9
+      (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh hf (by omega)) hlib'.1 hρ Z hM hup hnew hfr A hld a9
       hcpu
     refine (untie (G := fun st ↦ ProverAsm.Statement.AtAllocFailure st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopLanes AtStop (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
       (P := fun st ↦ (Ln → FaultEndClosed C₀ b tb off S M t x pc f st) ∧ (¬ Ln → FaultEnd C₀ b tb off S M t x pc f st)) hr (hret.mono fun st h ↦ ?_)).mono fun _ hx ↦ hx.1.elim (fun h ↦ ⟨fun _ ↦ .inside hr h, fun h ↦ absurd hL h⟩) id
@@ -327,7 +327,7 @@ theorem prove_fault_if {Ln : Prop} {pc : Nat} {f : Exec.Fault}
       (once_tied (Block := Block) hpl hps hkm c1 c2 c3 hs hld A.made hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩)
     have hcpu := publish_unwritten K B hcp hcw A hs once hlib.1 (by omega) hu
     have hret := late_from_call I hxo L.path hp hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1
-      (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh B.df hf (by omega)) hlib'.1 hρ Z hM hup hnew hfr A hs hld a9
+      (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh hf (by omega)) hlib'.1 hρ Z hM hup hnew hfr A hs hld a9
       hcpu
     refine (untie (G := fun st ↦ (AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st) ∧
         InOnce (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) b.rt (S + segRunFrame + frameSize) x
@@ -350,7 +350,7 @@ theorem prove_fault_if {Ln : Prop} {pc : Nat} {f : Exec.Fault}
     have once := once_tied_fault (Block := Block) hpl hps hkm c1 c2 c3 hs hld A.made hv hf B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩
     have hcpu := publish_fault hcp hcw A hs once hlib.1 hlib.2.2.2.2.2.2.2.2.1 (by omega) (by omega)
     have hret := fault_from_call I hxo L.path hp hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1
-      (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh B.df hf (by omega)) hlib'.1 hρ Z hM hup hnew hfr A hld a9
+      (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh hf (by omega)) hlib'.1 hρ Z hM hup hnew hfr A hld a9
       hcpu
     refine (untie (G := fun st ↦ ProverAsm.Statement.AtAllocFailure st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st ∨
         LanesLost err ⟨b.m0, Host.addrOf b.k⟩ st) (P := fun st ↦ (Ln → FaultEndClosed C₀ b tb off S M t x pc f st) ∧ (¬ Ln → FaultEnd C₀ b tb off S M t x pc f st))
@@ -373,7 +373,7 @@ theorem prove_fault {pc : Nat} {f : Exec.Fault}
     -- The linked file, and the executor's read-only objects at the entry.
     (L : BuildRunLink) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
@@ -392,7 +392,7 @@ theorem prove_fault_closed {pc : Nat} {f : Exec.Fault}
     -- The linked file, and the executor's read-only objects at the entry.
     (L : BuildRunLink) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)

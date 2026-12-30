@@ -52,7 +52,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
 
 /-- **`packets_at_execution` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
 theorem packets_at_execution_causes {Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnds} (hLc : ProverAsm.Contract.Prove.EntryImage.HasAlloc Lc) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
-    (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
+    (B : ProveLibraryDf b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
     (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
     (hb : TablesBuilt st.data.dmem) :
@@ -81,10 +81,10 @@ theorem packets_at_execution_causes {Lc : ProverAsm.Contract.Prove.EntryImage.La
   have hlib := contracts_up B.contracts.1 (Nat.le_refl _)
   have hcell : cell = tb + addrOf workerIdDtpoffLabel := B.contracts.1.2.1
   subst hcell
-  have hB := ColdLibs.of_contracts (S := execStack b + 8) B.contracts B.df (by omega) B.worker
+  have hB := ColdLibsDf.of_contracts (S := execStack b + 8) B.contracts B.df (by omega) B.worker
   obtain ⟨cold, T, pool, wp, sc, -, hrun'⟩ := from_entry_causes hLc (C := C)
     (Q := fun σ' _ a m1 st ↦ st = ⟨m1, Host.addrOf (cd + 118)⟩ ∧ BuildRest (execStack b + 8) σ' tb off a m1 ∧ ProgramPowersAt σ' m1.dmem)
-    K he' A.shared.image A.shared.writes A.shared.hole ht hb L.build L.path B.df (by omega)
+    K he' A.shared.image A.shared.writes A.shared.hole ht hb L.build L.path (by omega)
     hlib.2.2.2.2.2.2.2.2.1 (LayoutCall.of_run K (LayoutLib.of_contracts B.contracts.1 (Nat.le_add_right _ 176)) E (by omega) (by omega) (by omega) (by omega))
     hstk hL hM hC hrun hspan (A.made.stacked hv) rfl fun _ _ _ _ _ R hpow _ ↦ .done _ ⟨rfl, R, hpow⟩
   refine ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, hrun'.mono fun st hx ↦ ?_⟩
@@ -106,7 +106,7 @@ theorem packets_at_execution_causes {Lc : ProverAsm.Contract.Prove.EntryImage.La
 /-- **`prove_execution` in a call of Prove, from its entry to the build's start at 118 with the run from there to 2656 and 2658** (`PacketStart`), or to `FrontErr`, or to a stop of
 `layout_of`. `e` and `ks` are what `execute_with` returned, a run with the memory `img` and the steps `steps`. The memory that the process keeps comes from `cpu::prove`'s entry `m` with the runtime at `σ`. -/
 theorem packets_at_execution (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
-    (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
+    (B : ProveLibraryDf b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
     (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
     (hb : TablesBuilt st.data.dmem) :

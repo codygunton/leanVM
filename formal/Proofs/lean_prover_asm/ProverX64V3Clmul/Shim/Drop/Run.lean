@@ -698,7 +698,7 @@ theorem Tail.jumpR {ρ : RunCfg} (hρ : ρ.Acc) (B : Tail F rt S σ all m0 mp d 
 
 omit V in
 /-- **A block without writes ending in a branch**: `Tail` after it, memory unchanged. -/
-theorem Tail.test (_hdk : DfKept) (B : Tail F rt S σ all m0 mp d st) {env : Env}
+theorem Tail.test (B : Tail F rt S σ all m0 mp d st) {env : Env}
     {S0 S' : SState} {bt : List Directive} {kt : Nat} {c : SBool} {l : Label} {R : MachineState → Prop}
     (hk : bt.IsInfixAt Host.prog kt) (hx : exec bt S0 = some (S', .cond c l)) (hwf : env.WF)
     (hm : Match env S0 st.data) (hd : st.data.dmem = env.mem0) (hmem : S'.mem = [])
@@ -711,7 +711,7 @@ theorem Tail.test (_hdk : DfKept) (B : Tail F rt S σ all m0 mp d st) {env : Env
 
 omit V in
 /-- **A block without writes ending in a jump**: `Tail` after it, memory unchanged. -/
-theorem Tail.jump (_hdk : DfKept) (B : Tail F rt S σ all m0 mp d st) {env : Env}
+theorem Tail.jump (B : Tail F rt S σ all m0 mp d st) {env : Env}
     {S0 S' : SState} {bt : List Directive} {kt : Nat} {l : Label} {R : MachineState → Prop}
     (hk : bt.IsInfixAt Host.prog kt) (hx : exec bt S0 = some (S', .jump l)) (hwf : env.WF)
     (hm : Match env S0 st.data) (hd : st.data.dmem = env.mem0) (hmem : S'.mem = [])
@@ -767,7 +767,7 @@ theorem Tail.writeR {ρ : RunCfg} (hρ : ρ.Acc) (B : Tail F rt S σ all m0 mp d
 include P in
 /-- **A block whose writes are in the locals**, not a call: `Tail` after it, memory unchanged outside
 the locals. -/
-theorem Tail.write (_hdk : DfKept) (B : Tail F rt S σ all m0 mp d st) {env : Env}
+theorem Tail.write (B : Tail F rt S σ all m0 mp d st) {env : Env}
     {S0 S' : SState} {bt : List Directive} {kt : Nat} {x : Exit} {R : MachineState → Prop}
     (hk : bt.IsInfixAt Host.prog kt) (hx : exec bt S0 = some (S', x)) (hnc : ∀ l, x ≠ .call l)
     (hwf : env.WF) (hm : Match env S0 st.data) (hd : st.data.dmem = env.mem0)
@@ -1028,7 +1028,7 @@ include P in
 /-- **A block that calls `free` on the next block `b`**, its only write the return address in the
 frame's first 8 bytes: `Tail` after it, `b` given back, the callee-saved registers and the memory
 outside the call's stack and `b` kept. -/
-theorem Tail.call (_hdk : DfKept) {Sf : Nat} (hSf : Sf ≤ S) (hfree : FreeSpec rt Sf)
+theorem Tail.call {Sf : Nat} (hSf : Sf ≤ S) (hfree : FreeSpec rt Sf)
     (B : Tail F rt S σ all m0 mp d st)
     {env : Env} {S0 S' : SState} {bc : List Directive} {kc : Nat} {b : Blk} {dv : Sym}
     {R : MachineState → Prop}
@@ -1228,7 +1228,7 @@ include P in
 the return address in the frame's first 8 bytes: the callee's precondition from the caller's, its
 objects inside the caller's or inside a block of `all` given back after `dsC` (an element of a
 buffer); `Tail` after it, `dsC` given back, the callee-saved registers and the locals kept. -/
-theorem Tail.callDropIn (_hdk : DfKept) {Fc : Fr} {Sc : Nat} (hSc : Sc + Fc.P + 8 ≤ S) (hokC : Fc.Ok)
+theorem Tail.callDropIn {Fc : Fr} {Sc : Nat} (hSc : Sc + Fc.P + 8 ≤ S) (hokC : Fc.Ok)
     {objsC dsC : List Blk} {l : Label} {X : MachineData → Prop}
     (hcallee : ∀ σc, Spec (Kraken.label! l) (fun m ↦ Pre Fc rt Sc σc objsC dsC m ∧ X m)
       (fun m m' ↦ Post Fc rt Sc σc dsC m m' ∧ HoleKept m m'))
@@ -1257,7 +1257,7 @@ theorem Tail.callDropIn (_hdk : DfKept) {Fc : Fr} {Sc : Nat} (hSc : Sc + Fc.P + 
 include P in
 /-- **A block that calls a drop whose contract gives back the next blocks `dsC`**, its objects
 inside the caller's: `Tail.callDropIn`. -/
-theorem Tail.callDrop (hdk : DfKept) {Fc : Fr} {Sc : Nat} (hSc : Sc + Fc.P + 8 ≤ S) (hokC : Fc.Ok)
+theorem Tail.callDrop {Fc : Fr} {Sc : Nat} (hSc : Sc + Fc.P + 8 ≤ S) (hokC : Fc.Ok)
     {objsC dsC : List Blk} {l : Label} {X : MachineData → Prop}
     (hcallee : ∀ σc, Spec (Kraken.label! l) (fun m ↦ Pre Fc rt Sc σc objsC dsC m ∧ X m)
       (fun m m' ↦ Post Fc rt Sc σc dsC m m' ∧ HoleKept m m'))
@@ -1279,7 +1279,7 @@ theorem Tail.callDrop (hdk : DfKept) {Fc : Fr} {Sc : Nat} (hSc : Sc + Fc.P + 8 �
       (∀ a, Loc F m0 a → st3.data.dmem.get? a = st.data.dmem.get? a) →
       Eventually (step1 Host.exe) R st3) :
     Eventually (step1 Host.exe) R st :=
-  B.callDropIn V P hdk hSc hokC hcallee (fun o ho ↦ ⟨(hobjs o ho).1, (hobjs o ho).2.1,
+  B.callDropIn V P hSc hokC hcallee (fun o ho ↦ ⟨(hobjs o ho).1, (hobjs o ho).2.1,
     fun i hi ↦ .inl ((hobjs o ho).2.2 i hi)⟩) hpw hk hx hwf hret hm hd h0 hmem hrsp hkeep hpc hp hX cont
 
 include P in
@@ -1426,7 +1426,7 @@ theorem ret_doneR {ρ : RunCfg} (hρ : ρ.Acc) (B : Tail F rt S σ all m0 mp all
 
 include P in
 /-- **The epilogue's return**, the blocks all given back: `Done`. -/
-theorem ret_done (_hdk : DfKept) (B : Tail F rt S σ all m0 mp all st) {rest : List Blk}
+theorem ret_done (B : Tail F rt S σ all m0 mp all st) {rest : List Blk}
     {S0 SR : SState} {bR : List Directive} {kR : Nat}
     (hk : bR.IsInfixAt Host.prog kR)
     (hx : exec bR S0 = some (SR, .ret (.load 0 (F.P + 8) 8)))
@@ -1505,7 +1505,7 @@ theorem free_done_memR {ρ : RunCfg} {Sf : Nat} (G : Grant ρ Sf F rt S σ objs 
 include P in
 /-- **The epilogue's tail call of `free` on the last block `b`**, its block run in the environment of
 an earlier state `stx` with the run's memory: `Done`. -/
-theorem free_done_mem (_hdk : DfKept) {Sf : Nat} (hSf : Sf ≤ S) (hfree : FreeSpec rt Sf)
+theorem free_done_mem {Sf : Nat} (hSf : Sf ≤ S) (hfree : FreeSpec rt Sf)
     {b : Blk} (hall : d ++ [b] = all) (B : Tail F rt S σ all m0 mp d st) {stx : MachineState}
     (hdx : stx.data.dmem = st.data.dmem) {rest : List Blk}
     {S0 SC : SState} {bC : List Directive} {kC : Nat} {e : Sym}
@@ -1520,7 +1520,7 @@ theorem free_done_mem (_hdk : DfKept) {Sf : Nat} (hSf : Sf ≤ S) (hfree : FreeS
 
 include P in
 /-- **The epilogue's tail call of `free` on the last block `b`**: `Done`. -/
-theorem free_done (hdk : DfKept) {Sf : Nat} (hSf : Sf ≤ S) (hfree : FreeSpec rt Sf)
+theorem free_done {Sf : Nat} (hSf : Sf ≤ S) (hfree : FreeSpec rt Sf)
     {b : Blk} (hall : d ++ [b] = all) (B : Tail F rt S σ all m0 mp d st) {rest : List Blk}
     {S0 SC : SState} {bC : List Directive} {kC : Nat} {e : Sym}
     (hk : bC.IsInfixAt Host.prog kC) (hx : exec bC S0 = some (SC, .jump "free"))
@@ -1530,7 +1530,7 @@ theorem free_done (hdk : DfKept) {Sf : Nat} (hSf : Sf ≤ S) (hfree : FreeSpec r
     (hrdi : SC.reg .rdi = some e)
     (he : e.eval (frameEnv m0 st.data (F.P + 8) rest) = b.1) (hpc : st.pc = Host.addrOf kC) :
     Eventually (step1 Host.exe) (Done F rt S σ all m0) st :=
-  free_done_mem V P hdk hSf hfree hall B (stx := st) rfl hk hx hwf hm hmem hrsp hsv hcov hrdi he hpc
+  free_done_mem V P hSf hfree hall B (stx := st) rfl hk hx hwf hm hmem hrsp hsv hcov hrdi he hpc
 
 end
 

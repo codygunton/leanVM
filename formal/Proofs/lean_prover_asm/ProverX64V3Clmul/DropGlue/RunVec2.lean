@@ -90,7 +90,7 @@ theorem runVec2DropE_placed (hp : Placed oCode k) {kr ks : Nat} (hr : Placed Row
 
 /-- **The same for the program's own run.** -/
 theorem runVec2DropH_placed (hp : Placed oCode k) {kr ks : Nat} (hr : Placed RowSet.rsCode kr)
-    (hs : Placed Seg.sCode ks) (_hdk : DfKept) (hfree : FreeSpec rt Sf) (hS : Sf + 80 ≤ S) :
+    (hs : Placed Seg.sCode ks) (hfree : FreeSpec rt Sf) (hS : Sf + 80 ≤ S) :
     RunVec2DropSpecH rt S :=
   (runVec2DropE_placed hp hr hs (seqCfg_acc rt) rfl (freeFn_seq hfree) hS).seq
 

@@ -1,6 +1,5 @@
 module
 
-public import ProverX64V3Clmul.Runtime.OnEach
 public import ProverAsm.Contract.Prove.FillsInOrder118
 public import ProverAsm.Layout.X64.Build.S4.FillsThenEnd
 import ProverAsm.Contract.Prove.ColdFinal
@@ -30,7 +29,7 @@ open ProverAsm.Layout.X64.Build ProverAsm.Layout.X64.Build.Back ProverAsm.Layout
     ProverAsm.Layout.X64.Build.S3
 open ProverAsm.Layout.X64.Tables ProverAsm.Layout.TableFill
 open ProverAsm.Layout.X64.Build.S4 (WarmCall ColdCall WarmDone ColdDone FillsTo FillsToOf FillsTo.map FillsTo.first)
-open ProverX64V3Clmul.DispKit (Runs Can CanIn ChainKind LegRead namedLeg firstLeg leg_first)
+open ProverX64V3Clmul.DispKit (Runs Can LegRead namedLeg firstLeg leg_first)
 open ProverX64V3Clmul.Runtime
 open LeanVM.Prover LeanVM.Semantics LeanVM.Extraction LeanVM
 open scoped List
@@ -90,44 +89,20 @@ variable {Stp : MachineState → Prop} {rt₀ rt : Runtime} {S Sr Sp Sf Sd S2 Sm
   {cd kR kL kLin kc km κ off : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {w : MachineState}
 
 /-- **From the end of the tables' loop (2126) to 2656**, from a start with a pool. -/
-theorem end_2126_in {μ : ChainKind} [StopOk Stp a] (hG : ∀ s, Stp s → Runs Host.exe s0 s → G s) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
-    (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc) (hpM : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code km)
-    (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget + 480 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S)
-    (hSr : Sr + 8 ≤ S) (hSm : Sm + 488 ≤ S) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm) (hκ : a.mem.len = 2 ^ κ) {Q : BitVec 64 × BitVec 64}
-    (hend : ∀ C e, Runs Host.exe s0 e → e.pc = Host.addrOf (cd + 2656) → BuildPostRtTabs rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 e.data → StackAt Q e.data →
-      CanIn μ b C e (fun L ↦ K w e L (C ++ [e]))) {st : MachineState}
-    (hA : ∃ g, AtT cd m0 c2126 (S4.PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 6 (freed1 a) S4.noS) g st) (hr : Runs Host.exe s0 st) : CanIn μ b C st (fun L ↦ EndOn G cd K w L (C ++ [st])) := by
-  obtain ⟨g, hA⟩ := hA
-  refine .next (back_run (Stp := Stp) hp hpM hpC h hd hbud hSd hSr hSm hfree hcpy hcpyM hκ (S4.back_of hA)) fun e he _ r ↦ ?_
-  rcases he with he | ⟨h1, h2, h3⟩
-  · exact .pure fun _ hL ↦ ⟨e, hL, .inl (hG e he (hr.trans r))⟩
-  · exact (hend _ e (hr.trans r) h1 h2 h3).mono fun _ hL h ↦ ⟨e, hL, .inr ⟨h1, h⟩⟩
-
-/-- `end_2126_in` for some path (`Can`). -/
 theorem end_2126 [StopOk Stp a] (hG : ∀ s, Stp s → Runs Host.exe s0 s → G s) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc) (hpM : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code km)
     (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget + 480 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hSm : Sm + 488 ≤ S) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm) (hκ : a.mem.len = 2 ^ κ) {Q : BitVec 64 × BitVec 64}
     (hend : ∀ C e, Runs Host.exe s0 e → e.pc = Host.addrOf (cd + 2656) → BuildPostRtTabs rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 e.data → StackAt Q e.data →
       Can b C e (fun L ↦ K w e L (C ++ [e]))) {st : MachineState}
-    (hA : ∃ g, AtT cd m0 c2126 (S4.PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 6 (freed1 a) S4.noS) g st) (hr : Runs Host.exe s0 st) : Can b C st (fun L ↦ EndOn G cd K w L (C ++ [st])) :=
-  end_2126_in (μ := .path) hG hp hpC hpM h hd hbud hSd hSr hSm hfree hcpy hcpyM hκ hend hA hr
+    (hA : ∃ g, AtT cd m0 c2126 (S4.PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 6 (freed1 a) S4.noS) g st) (hr : Runs Host.exe s0 st) : Can b C st (fun L ↦ EndOn G cd K w L (C ++ [st])) := by
+  obtain ⟨g, hA⟩ := hA
+  refine .next (back_run (Stp := Stp) hp hpM hpC h hd hbud hSd hSr hSm hfree hcpy hcpyM hκ (S4.back_of hA)) fun e he _ r ↦ ?_
+  rcases he with he | ⟨h1, h2, h3⟩
+  · exact .pure fun _ hL ↦ ⟨e, hL, .inl (hG e he (hr.trans r))⟩
+  · exact (hend _ e (hr.trans r) h1 h2 h3).mono fun _ hL h ↦ ⟨e, hL, .inr ⟨h1, h⟩⟩
 
 /-- **From 2009 with a pool**: the six fills, then 2656; or `st` itself is a stop. -/
-theorem chain_2009_in {μ : ChainKind} (hK : ∀ w e L {C D}, D <+ C → K w e L C → K w e L D) (hst : StopOk Stp a) (hG : ∀ s, Stp s → Runs Host.exe s0 s → G s) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
-    (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc) (hpM : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code km)
-    (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hL : a.LanesHeld) (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget + 480 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S)
-    (hSr : Sr + 8 ≤ S) (hSm : Sm + 488 ≤ S) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm) (hκ : a.mem.len = 2 ^ κ) (hτ : TausFit a.layout)
-    (hSf : Sf + 8 ≤ S) (hnc : NCommittedSpec) (hSp : Sp + 8 ≤ S) (hpad : PaddingKeptSpec rt Sp) (ho : sc.off = off) (hfs : FillsSpecOn rt Sf cell tb off Stp)
-    (hP : PoolPlaced σ0 T pool wp cell sc m0.dmem) (htb : sc.tbs 0 = tb) {Q : BitVec 64 × BitVec 64}
-    (hend : ∀ C e, Runs Host.exe s0 e → e.pc = Host.addrOf (cd + 2656) → BuildPostRtTabs rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 e.data → StackAt Q e.data →
-      CanIn μ b C e (fun L ↦ K w e L (C ++ [e]))) {st : MachineState} (hx : At2009 none Stp Q rt S σ0 T pool wp cell sc a cd tb m0 st) (hr : Runs Host.exe s0 st) :
-    CanIn μ b C st (fun L ↦ Stp st ∨ FillsTo L (fun t c ↦ WarmCall Stp rt Sf cell tb off (cd + 2113) a t c ∧ Runs Host.exe s0 c) (WarmDone rt Sf cell tb off (cd + 2113) a)
-      (fun s ↦ Stp s ∧ Runs Host.exe s0 s) (EndOn G cd K w L) 6 0 (C ++ [st])) :=
-  S4.warm_order_to2009_in (P := fun L C ↦ EndOn G cd K w L C) hp h hst hSr hSf hfree hnc hSp hpad hτ ho hfs hP htb hL (by rw [hκ]; exact Nat.two_pow_pos κ) hx (fun _ {_ _} hd h ↦ h.anti hK hd)
-    (fun _ _ hA hr ↦ end_2126_in hG hp hpC hpM h hd hbud hSd hSr hSm hfree hcpy hcpyM hκ hend hA hr) hr
-
-/-- `chain_2009_in` for some path (`Can`). -/
 theorem chain_2009 (hK : ∀ w e L {C D}, D <+ C → K w e L C → K w e L D) (hst : StopOk Stp a) (hG : ∀ s, Stp s → Runs Host.exe s0 s → G s) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc) (hpM : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code km)
     (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hL : a.LanesHeld) (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget + 480 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S)
@@ -138,36 +113,10 @@ theorem chain_2009 (hK : ∀ w e L {C D}, D <+ C → K w e L C → K w e L D) (h
       Can b C e (fun L ↦ K w e L (C ++ [e]))) {st : MachineState} (hx : At2009 none Stp Q rt S σ0 T pool wp cell sc a cd tb m0 st) (hr : Runs Host.exe s0 st) :
     Can b C st (fun L ↦ Stp st ∨ FillsTo L (fun t c ↦ WarmCall Stp rt Sf cell tb off (cd + 2113) a t c ∧ Runs Host.exe s0 c) (WarmDone rt Sf cell tb off (cd + 2113) a)
       (fun s ↦ Stp s ∧ Runs Host.exe s0 s) (EndOn G cd K w L) 6 0 (C ++ [st])) :=
-  chain_2009_in (μ := .path) hK hst hG hp hpC hpM h hL hd hbud hSd hSr hSm hfree hcpy hcpyM hκ hτ hSf hnc hSp hpad ho hfs hP htb hend hx hr
+  S4.warm_order_to2009 (P := fun L C ↦ EndOn G cd K w L C) hp h hst hSr hSf hfree hnc hSp hpad hτ ho hfs hP htb hL (by rw [hκ]; exact Nat.two_pow_pos κ) hx (fun _ {_ _} hd h ↦ h.anti hK hd)
+    (fun _ _ hA hr ↦ end_2126 hG hp hpC hpM h hd hbud hSd hSr hSm hfree hcpy hcpyM hκ hend hA hr) hr
 
 /-- **From 1856 with a pool**: the join of the lanes, the six fills, then 2656. -/
-theorem chain_1856_in {μ : ChainKind} (hK : ∀ w e L {C D}, D <+ C → K w e L C → K w e L D) (hst : StopOk Stp a) (hG : ∀ s, Stp s → Runs Host.exe s0 s → G s) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
-    (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR) (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
-    (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin)
-    (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc) (hpM : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code km)
-    (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hL : a.LanesHeld) (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget ≤ S2) (hS2 : S2 + 2728 ≤ Sd)
-    (hSj : Sd + 768 ≤ S) (hSd : Sd + drainFrame + 8 ≤ S) (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) (Lo : LoneLib rt (sc.tbs 0))
-    (hSr : Sr + 8 ≤ S) (hSm : Sm + 488 ≤ S) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm) (hκ : a.mem.len = 2 ^ κ) (hτ : TausFit a.layout)
-    (hSf : Sf + 8 ≤ S) (hnc : NCommittedSpec) (hSp : Sp + 8 ≤ S) (hpad : PaddingKeptSpec rt Sp) (ho : sc.off = off) (hfs : FillsSpecOn rt Sf cell tb off Stp)
-    (hP : PoolPlaced σ0 T pool wp cell sc m0.dmem) (hpl : 2 ≤ T → PoolPlaces σ0 T pool wp cell sc m0.dmem) (htb : sc.tbs 0 = tb)
-    (hA : AtT cd m0 c1856 (S3.PD none rt S σ0 T pool wp cell sc a cd tb m0) g w)
-    (hend : ∀ C e, Runs Host.exe s0 e → e.pc = Host.addrOf (cd + 2656) → BuildPostRtTabs rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 e.data → StackAt (stackQ w.data) e.data →
-      CanIn μ b C e (fun L ↦ K w e L (C ++ [e]))) (hr : Runs Host.exe s0 w) :
-    (∃ σw, StateWindow rt S σ0 σw T pool wp cell tb sc a m0 w.data) ∧
-    CanIn μ b C w (fun L ↦ ∃ j, C ++ [w] ++ [j] <+ L ∧ (G j ∨ (j.pc = Host.addrOf (cd + 2009) ∧ KsAt j.data.dmem (windowBase w.data) (keccakInputsOf a.blocks (2 ^ rowsLog a)).toList) ∧
-      FillsTo L (fun t c ↦ WarmCall Stp rt Sf cell tb off (cd + 2113) a t c ∧ Runs Host.exe s0 c) (WarmDone rt Sf cell tb off (cd + 2113) a)
-        (fun s ↦ Stp s ∧ Runs Host.exe s0 s) (EndOn G cd K w L) 6 0 (C ++ [w] ++ [j]))) := by
-  have hS8 : 8 ≤ S := by omega
-  obtain ⟨σw, W⟩ := state_window h hL hS8 hP hpl hA
-  refine ⟨⟨σw, W⟩, .next (site_2009 (hs := hst) hp hpR hpL hpLin h hL hd hbud hS2 hSj hlin Lo hA) fun j hx _ r ↦ ?_⟩
-  have h9 : At2009 none Stp (stackQ w.data) rt S σ0 T pool wp cell sc a cd tb m0 j := hx.imp id fun hx ↦ ⟨g, w, cut_stack hA, hx⟩
-  have hr1 := hr.trans r
-  rcases lanes_2009 h hL hS8 (by rw [hκ]; exact Nat.two_pow_pos κ) W h9 with h1 | ⟨h1, h2⟩
-  · exact .pure fun _ hL ↦ ⟨j, hL, .inl (hG j h1 hr1)⟩
-  exact (chain_2009_in (w := w) hK hst hG hp hpC hpM h hL hd (by omega) hSd hSr hSm hfree hcpy hcpyM hκ hτ hSf hnc hSp hpad ho hfs hP htb hend h9 hr1).mono fun _ hL h ↦
-    ⟨j, hL, h.imp (fun h ↦ hG j h hr1) fun h ↦ ⟨⟨h1, h2⟩, h⟩⟩
-
-/-- `chain_1856_in` for some path (`Can`). -/
 theorem chain_1856 (hK : ∀ w e L {C D}, D <+ C → K w e L C → K w e L D) (hst : StopOk Stp a) (hG : ∀ s, Stp s → Runs Host.exe s0 s → G s) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR) (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin)
@@ -183,15 +132,23 @@ theorem chain_1856 (hK : ∀ w e L {C D}, D <+ C → K w e L C → K w e L D) (h
     (∃ σw, StateWindow rt S σ0 σw T pool wp cell tb sc a m0 w.data) ∧
     Can b C w (fun L ↦ ∃ j, C ++ [w] ++ [j] <+ L ∧ (G j ∨ (j.pc = Host.addrOf (cd + 2009) ∧ KsAt j.data.dmem (windowBase w.data) (keccakInputsOf a.blocks (2 ^ rowsLog a)).toList) ∧
       FillsTo L (fun t c ↦ WarmCall Stp rt Sf cell tb off (cd + 2113) a t c ∧ Runs Host.exe s0 c) (WarmDone rt Sf cell tb off (cd + 2113) a)
-        (fun s ↦ Stp s ∧ Runs Host.exe s0 s) (EndOn G cd K w L) 6 0 (C ++ [w] ++ [j]))) :=
-  chain_1856_in (μ := .path) hK hst hG hp hpR hpL hpLin hpC hpM h hL hd hbud hS2 hSj hSd hlin Lo hSr hSm hfree hcpy hcpyM hκ hτ hSf hnc hSp hpad ho hfs hP hpl htb hA hend hr
+        (fun s ↦ Stp s ∧ Runs Host.exe s0 s) (EndOn G cd K w L) 6 0 (C ++ [w] ++ [j]))) := by
+  have hS8 : 8 ≤ S := by omega
+  obtain ⟨σw, W⟩ := state_window h hL hS8 hP hpl hA
+  refine ⟨⟨σw, W⟩, .next (site_2009 (hs := hst) hp hpR hpL hpLin h hL hd hbud hS2 hSj hlin Lo hA) fun j hx _ r ↦ ?_⟩
+  have h9 : At2009 none Stp (stackQ w.data) rt S σ0 T pool wp cell sc a cd tb m0 j := hx.imp id fun hx ↦ ⟨g, w, cut_stack hA, hx⟩
+  have hr1 := hr.trans r
+  rcases lanes_2009 h hL hS8 (by rw [hκ]; exact Nat.two_pow_pos κ) W h9 with h1 | ⟨h1, h2⟩
+  · exact .pure fun _ hL ↦ ⟨j, hL, .inl (hG j h1 hr1)⟩
+  exact (chain_2009 (w := w) hK hst hG hp hpC hpM h hL hd (by omega) hSd hSr hSm hfree hcpy hcpyM hκ hτ hSf hnc hSp hpad ho hfs hP htb hend h9 hr1).mono fun _ hL h ↦
+    ⟨j, hL, h.imp (fun h ↦ hG j h hr1) fun h ↦ ⟨⟨h1, h2⟩, h⟩⟩
 
 end
 
 section
-variable {μ : ChainKind} {c : Cx} {Sr Ss Sd S2 Sm kt kj kR kL kLin kc km Sf Sp : Nat} (E : c.Env Sr Sd S2 Sm kt kj kR kL kLin kc km) (I : c.Fills Sf Sp)
+variable {c : Cx} {Sr Ss Sd S2 Sm kt kj kR kL kLin kc km Sf Sp : Nat} (E : c.Env Sr Sd S2 Sm kt kj kR kL kLin kc km) (I : c.Fills Sf Sp)
   (hK : ∀ w e L {C D}, D <+ C → K w e L C → K w e L D) (hG : ∀ s, c.Stp s → Runs Host.exe s0 s → G s)
-  (hend : ∀ w C e, Runs Host.exe s0 e → c.Window w.data → e.pc = Host.addrOf (c.cd + 2656) → c.Ended w.data e.data → CanIn μ b C e (fun L ↦ K w e L (C ++ [e])))
+  (hend : ∀ w C e, Runs Host.exe s0 e → c.Window w.data → e.pc = Host.addrOf (c.cd + 2656) → c.Ended w.data e.data → Can b C e (fun L ↦ K w e L (C ++ [e])))
 
 /-- `CutsFills` for a run with no pool at 118. -/
 @[expose] def Cx.Chain (c : Cx) (Sf : Nat) (G : MachineState → Prop) (K : MachineState → MachineState → List MachineState → List MachineState → Prop) (s0 : MachineState) (L D : List MachineState) : Prop :=
@@ -209,9 +166,9 @@ theorem CutsFills.anti {Win : MachineData → Prop} {Ks : MachineData → Machin
 include E I hK hG hend
 
 /-- **From 1552 with a pool.** -/
-theorem Cx.Env.chain1552_in {rt₀ : Runtime} {σ1 : RtState} {T : Nat} {p wp : BitVec 64} {sc : Scratches} {a1 : BuildArgs} {m1 : MachineData}
+theorem Cx.Env.chain1552 {rt₀ : Runtime} {σ1 : RtState} {T : Nat} {p wp : BitVec 64} {sc : Scratches} {a1 : BuildArgs} {m1 : MachineData}
     {s : MachineState} (St : c.Started rt₀ σ1 T p wp sc a1 m1) (hL : a1.LanesHeld)
-    (hA : D2.EndAt none c.rt c.S σ1 T p wp c.cell sc a1 c.cd c.tb m1 s) (hD : D <+ C) (hr : Runs Host.exe s0 s) : CanIn μ b C s (fun L ↦ c.Chain Sf G K s0 L D) := by
+    (hA : D2.EndAt none c.rt c.S σ1 T p wp c.cell sc a1 c.cd c.tb m1 s) (hD : D <+ C) (hr : Runs Host.exe s0 s) : Can b C s (fun L ↦ c.Chain Sf G K s0 L D) := by
   obtain ⟨_, _, -, -, -, -, W, -⟩ := St.kept
   obtain ⟨κ, hκ⟩ := E.memLen
   obtain ⟨i, rfl | rfl⟩ := St.args
@@ -228,15 +185,15 @@ theorem Cx.Env.chain1552_in {rt₀ : Runtime} {σ1 : RtState} {T : Nat} {p wp : 
   have hwin : c.Window w.data := by
     obtain ⟨σw, W1⟩ := state_window St.pre hL E.start.eight W.placed W.places hA
     exact .inr ⟨rt₀, σ1, T, p, wp, sc, _, m1, σw, St, hL, W1⟩
-  obtain ⟨-, h⟩ := chain_1856_in (b := b) (C := C ++ [s]) (S2 := S2) (Sm := Sm) (Sf := Sf) (Sp := Sp) (off := c.off) hK hst hG E.code.main E.code.run E.code.lanes E.code.linear E.code.counters E.code.memory St.pre hL
+  obtain ⟨-, h⟩ := chain_1856 (b := b) (C := C ++ [s]) (S2 := S2) (Sm := Sm) (Sf := Sf) (Sp := Sp) (off := c.off) hK hst hG E.code.main E.code.run E.code.lanes E.code.linear E.code.counters E.code.memory St.pre hL
     (St.off.symm ▸ E.drain) E.budget E.claim E.job E.drainS E.linear (W.tbs.symm ▸ E.lone) E.sr E.sm E.free E.memcpy E.memcpyM (κ := κ) hκ E.taus I.sf I.columns I.sp I.padding St.off (I.warm.on _)
     W.placed W.places W.tbs hA (fun C e r h1 h2 h3 ↦ hend w C e r hwin h1 ⟨rt₀, σ1, T, p, wp, sc, _, m1, St, h2, h3⟩) hr2
   refine h.mono fun L hL1 ⟨j, h1, h2⟩ ↦ CutsFills.anti hK hD1 ⟨w, hL1, .inr ⟨⟨hA.pc, hwin⟩, j, h1, h2.imp_right fun ⟨h3, h4⟩ ↦ ⟨h3, ?_⟩⟩⟩
   exact FillsTo.map (fun _ _ h ↦ ⟨.inr (h.1.args fun _ h ↦ ⟨h.trace, h.prog, h.mem, h.height⟩), h.2⟩) (fun _ _ _ h ↦ .inr (h.args fun _ h ↦ ⟨h.trace, h.prog, h.mem, h.height⟩)) (fun _ h ↦ h) (fun _ h ↦ h) h4
 
 /-- **From 118 with no pool and two threads or more**: the cuts at 1856 and 2009, the six fills, then 2656. -/
-theorem Cx.Env.chain_in (H : c.Head Sr Ss) (hn2 : 2 ≤ c.n) (hr : Runs Host.exe s0 ⟨c.m0, Host.addrOf (c.cd + 118)⟩) :
-    CanIn μ b C ⟨c.m0, Host.addrOf (c.cd + 118)⟩ (fun L ↦ c.Chain Sf G K s0 L (C ++ [⟨c.m0, Host.addrOf (c.cd + 118)⟩])) := by
+theorem Cx.Env.chain (H : c.Head Sr Ss) (hn2 : 2 ≤ c.n) (hr : Runs Host.exe s0 ⟨c.m0, Host.addrOf (c.cd + 118)⟩) :
+    Can b C ⟨c.m0, Host.addrOf (c.cd + 118)⟩ (fun L ↦ c.Chain Sf G K s0 L (C ++ [⟨c.m0, Host.addrOf (c.cd + 118)⟩])) := by
   have hcl := E.claim
   have hbu := E.budget
   have h8 := E.si8
@@ -257,7 +214,7 @@ theorem Cx.Env.chain_in (H : c.Head Sr Ss) (hn2 : 2 ≤ c.n) (hr : Runs Host.exe
       refine .next (E.run1856 he) fun j h2 _ r3 ↦ ?_
       replace r3 := r2.trans r3
       -- what is after the join goes into the chain
-      have go : CanIn μ b (C ++ [⟨c.m0, Host.addrOf (c.cd + 118)⟩] ++ [s] ++ [w]) j (fun L ↦ G j ∨ (j.pc = Host.addrOf (c.cd + 2009) ∧ c.Lanes w.data j.data) ∧
+      have go : Can b (C ++ [⟨c.m0, Host.addrOf (c.cd + 118)⟩] ++ [s] ++ [w]) j (fun L ↦ G j ∨ (j.pc = Host.addrOf (c.cd + 2009) ∧ c.Lanes w.data j.data) ∧
           FillsTo L (fun t s ↦ (ColdCall c.Stp c.rt Sf c.Si c.cell c.tb c.off (c.cd + 2113) c.a t c.n s ∨ WarmCall c.Stp c.rt Sf c.cell c.tb c.off (c.cd + 2113) c.a t s) ∧ Runs Host.exe s0 s)
             (fun t s r ↦ ColdDone c.rt Sf c.Si c.cell c.tb c.off (c.cd + 2113) c.a t c.n s r ∨ WarmDone c.rt Sf c.cell c.tb c.off (c.cd + 2113) c.a t s r)
             (fun s ↦ c.Stp s ∧ Runs Host.exe s0 s) (EndOn G c.cd K w L) 6 0 (C ++ [⟨c.m0, Host.addrOf (c.cd + 118)⟩] ++ [s] ++ [w] ++ [j])) := by
@@ -265,20 +222,20 @@ theorem Cx.Env.chain_in (H : c.Head Sr Ss) (hn2 : 2 ≤ c.n) (hr : Runs Host.exe
         rcases h2 with h2 | ⟨h3, h4, ⟨g, hQ, J⟩ | ⟨rt₀, σ1, T, p, wp, sc, a1, m1, g, s1, St, hL, hQ, J⟩⟩
         · exact .pure fun _ _ ↦ .inl (hG j h2 r3)
         · have C0 : S4.ColdIn c.rt c.S c.σ0 c.tb c.off c.prog c.img c.steps c.a c.n c.pool c.wp0 c.line c.m0 := ⟨E.start, E.cold, E.link, E.reads, E.threads⟩
-          refine (C0.order_to2009_in (Q := stackQ w.data) (P := fun L C ↦ EndOn G c.cd K w L C) E.code.main (E.stopOk _) I.sf E.taus E.sr E.free I.columns I.sp I.padding
+          refine (C0.order_to2009 (Q := stackQ w.data) (P := fun L C ↦ EndOn G c.cd K w L C) E.code.main (E.stopOk _) I.sf E.taus E.sr E.free I.columns I.sp I.padding
             (by rw [hκ]; exact Nat.two_pow_pos κ) I.cold I.warm hn2 (fun _ {_ _} hd h ↦ h.anti hK hd) (fun D' st h hr ↦ ?_) E.held (.inr ⟨g, w, hQ, J⟩) r3).mono fun _ _ h ↦
               h.imp (fun h ↦ hG j h r3) fun h ↦ ⟨⟨h3, h4⟩, h⟩
           obtain ⟨line, rt₀, σn, p, wp, sc, m1, h1, h3, h4, K1, W, hA⟩ := h
           have : StopOk c.Stp (onFoot c.a.freeLanes m1) := S4.stopOk_freed (E.stopOk c.a.inputs)
           have ho : sc.off = c.off := by rw [h1]; rfl
-          exact end_2126_in (Stp := c.Stp) (Q := stackQ w.data) hG E.code.main E.code.counters E.code.memory W.buildPre (ho.symm ▸ E.drain) (by omega) E.drainS E.sr E.sm E.free E.memcpy E.memcpyM (κ := κ) hκ
+          exact end_2126 (Stp := c.Stp) (Q := stackQ w.data) hG E.code.main E.code.counters E.code.memory W.buildPre (ho.symm ▸ E.drain) (by omega) E.drainS E.sr E.sm E.free E.memcpy E.memcpyM (κ := κ) hκ
             (fun C e r k1 k2 k3 ↦ hend w C e r hwin k1 ⟨rt₀, σn, c.n, p, wp, sc, _, m1, ⟨h3, h4, ho, ⟨_, .inr rfl⟩, W.buildPre, by rw [← W.tbs, h1]; rfl, rfl,
               ⟨_, _, .inr rfl, ⟨_, rfl⟩, fun b hb ↦ (List.mem_cons.mp hb).imp_right freed1_taken, fun ha ↦ absurd (congrArg BuildArgs.blocksBuf ha).symm E.held, W, K1⟩⟩, k2, k3⟩) hA hr
         · obtain ⟨_, _, -, -, -, -, W, -⟩ := St.kept
           obtain ⟨i, rfl | rfl⟩ := St.args
           swap
           · exact absurd rfl hL
-          exact (chain_2009_in (w := w) (Q := stackQ w.data) (Sf := Sf) (Sp := Sp) (off := c.off) hK (E.stopOk i) hG E.code.main E.code.counters E.code.memory St.pre hL (St.off.symm ▸ E.drain) (by omega) E.drainS E.sr E.sm
+          exact (chain_2009 (w := w) (Q := stackQ w.data) (Sf := Sf) (Sp := Sp) (off := c.off) hK (E.stopOk i) hG E.code.main E.code.counters E.code.memory St.pre hL (St.off.symm ▸ E.drain) (by omega) E.drainS E.sr E.sm
             E.free E.memcpy E.memcpyM (κ := κ) hκ E.taus I.sf I.columns I.sp I.padding St.off (I.warm.on _) W.placed W.tbs
             (fun C e r k1 k2 k3 ↦ hend w C e r hwin k1 ⟨rt₀, σ1, T, p, wp, sc, _, m1, St, k2, k3⟩) (.inr ⟨g, s1, hQ, J⟩) r3).mono fun _ _ h ↦
               h.imp (fun h ↦ hG j h r3) fun h ↦ ⟨⟨h3, h4⟩, FillsTo.map (fun _ _ h ↦ ⟨.inr (h.1.args fun _ h ↦ ⟨h.trace, h.prog, h.mem, h.height⟩), h.2⟩)
@@ -287,33 +244,13 @@ theorem Cx.Env.chain_in (H : c.Head Sr Ss) (hn2 : 2 ≤ c.n) (hr : Runs Host.exe
     · obtain ⟨hpc, hn2, g, d, σ, m, σ', p, wp', h0, hT, En⟩ := he
       obtain ⟨m1, N, W, K1⟩ := Disp.newPool (k := c.cd) E.start E.link E.reads E.cold (hT.p.past.toPast E.start.buildPre) En hn2 (by omega) hsi
       exact .next (D2.d2_warm E.code.main E.code.padTail N rfl hT h0 hpc E.drain (by omega) E.drainS) fun s1 h1 _ r3 ↦
-        E.chain1552_in I hK hG hend ⟨N.startRegs, N.startRet, rfl, ⟨_, .inl rfl⟩, N.pre, W.tbs, rfl,
+        E.chain1552 I hK hG hend ⟨N.startRegs, N.startRet, rfl, ⟨_, .inl rfl⟩, N.pre, W.tbs, rfl,
           ⟨_, _, .inl rfl, ⟨_, rfl⟩, fun b hb ↦ .inl (List.mem_singleton.mp hb),
             fun _ ↦ W.line_live rfl, W, K1⟩⟩ E.held h1 hD2 (r2.trans r3)
   · obtain ⟨rt₀, σ1, T, p, wp, sc, a1, m1, g, St, hL, -, -, -, hA⟩ := Cx.warm1038 E.held hs
     exact .next (D2.d2_run E.code.main E.code.padTail St.pre E.sr E.memset (St.off.symm ▸ E.drain) (by omega) E.drainS hA) fun s1 h1 _ r2 ↦
-      E.chain1552_in I hK hG hend St hL h1 hD1 (r1.trans r2)
+      E.chain1552 I hK hG hend St hL h1 hD1 (r1.trans r2)
   · exact .pure fun _ hL ↦ ⟨s, hL, .inl (hG s hs r1)⟩
-
-end
-
-section
-variable {c : Cx} {Sr Ss Sd S2 Sm kt kj kR kL kLin kc km Sf Sp : Nat} (E : c.Env Sr Sd S2 Sm kt kj kR kL kLin kc km) (I : c.Fills Sf Sp)
-  (hK : ∀ w e L {C D}, D <+ C → K w e L C → K w e L D) (hG : ∀ s, c.Stp s → Runs Host.exe s0 s → G s)
-  (hend : ∀ w C e, Runs Host.exe s0 e → c.Window w.data → e.pc = Host.addrOf (c.cd + 2656) → c.Ended w.data e.data → Can b C e (fun L ↦ K w e L (C ++ [e])))
-
-include E I hK hG hend
-
-/-- `chain1552_in` for some path (`Can`). -/
-theorem Cx.Env.chain1552 {rt₀ : Runtime} {σ1 : RtState} {T : Nat} {p wp : BitVec 64} {sc : Scratches} {a1 : BuildArgs} {m1 : MachineData}
-    {s : MachineState} (St : c.Started rt₀ σ1 T p wp sc a1 m1) (hL : a1.LanesHeld)
-    (hA : D2.EndAt none c.rt c.S σ1 T p wp c.cell sc a1 c.cd c.tb m1 s) (hD : D <+ C) (hr : Runs Host.exe s0 s) : Can b C s (fun L ↦ c.Chain Sf G K s0 L D) :=
-  Cx.Env.chain1552_in (μ := .path) E I hK hG hend St hL hA hD hr
-
-/-- `chain_in` for some path (`Can`). -/
-theorem Cx.Env.chain (H : c.Head Sr Ss) (hn2 : 2 ≤ c.n) (hr : Runs Host.exe s0 ⟨c.m0, Host.addrOf (c.cd + 118)⟩) :
-    Can b C ⟨c.m0, Host.addrOf (c.cd + 118)⟩ (fun L ↦ c.Chain Sf G K s0 L (C ++ [⟨c.m0, Host.addrOf (c.cd + 118)⟩])) :=
-  Cx.Env.chain_in (μ := .path) E I hK hG hend H hn2 hr
 
 end
 
@@ -323,12 +260,12 @@ variable {rt : Runtime} {S Sr Sd S2 Sm Si : Nat} {σ : RtState} {tb : BitVec 64}
   {cd kt kj ka kr kf kb kl kn kR kL kc km : Nat}
 
 /-- **From 118 with a pool, or with one thread**: the cuts at 1856 and 2009, the six fills, then 2656; the only stop is a failed allocation. -/
-theorem WarmStart.chain_in {μ : ChainKind} (hK : ∀ w e L {C D}, D <+ C → K w e L C → K w e L D) (F : WarmStart rt S σ tb off prog img steps a T pool wp sc m) (hL : a.LanesHeld) (hspan : a.run.span < 2 ^ 60)
-    (B : ColdLibs rt S Sr Sd S2 Sm Si tb off) (hcode : BuildCode cd kt kj kR kL kn kc km)
+theorem WarmStart.chain (hK : ∀ w e L {C D}, D <+ C → K w e L C → K w e L D) (F : WarmStart rt S σ tb off prog img steps a T pool wp sc m) (hL : a.LanesHeld) (hspan : a.run.span < 2 ^ 60)
+    (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb off) (hcode : BuildCode cd kt kj kR kL kn kc km)
     (hpA : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) (hfc : S4.FillsCode) (hcs : Callees1856 kr kf kb kl kn)
     (hend : ∀ w C e, (∃ σw, StateWindow rt S σ σw T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc (onFoot a m) m w.data) → e.pc = Host.addrOf (cd + 2656) →
-      BuildPostTabs rt S σ T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc proveBuildLoc (onFoot a m) m e.data → StackAt (stackQ w.data) e.data → CanIn μ b C e (fun L ↦ K w e L (C ++ [e]))) :
-    CanIn μ b C ⟨m, Host.addrOf (cd + 118)⟩ (fun L ↦ CutsFills FailStop cd (fun d ↦ ∃ σw, StateWindow rt S σ σw T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc (onFoot a m) m d)
+      BuildPostTabs rt S σ T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc proveBuildLoc (onFoot a m) m e.data → StackAt (stackQ w.data) e.data → Can b C e (fun L ↦ K w e L (C ++ [e]))) :
+    Can b C ⟨m, Host.addrOf (cd + 118)⟩ (fun L ↦ CutsFills FailStop cd (fun d ↦ ∃ σw, StateWindow rt S σ σw T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc (onFoot a m) m d)
       (fun d d' ↦ KsAt d'.dmem (windowBase d) (keccakInputsOf a.blocks (2 ^ rowsLog a)).toList)
       (WarmCall FailStop (holeRt rt m.dmem) (S - 8) (tb + addrOf workerIdDtpoffLabel) tb off (cd + 2113) a) (WarmDone (holeRt rt m.dmem) (S - 8) (tb + addrOf workerIdDtpoffLabel) tb off (cd + 2113) a)
       FailStop K L (C ++ [⟨m, Host.addrOf (cd + 118)⟩])) := by
@@ -359,7 +296,7 @@ theorem WarmStart.chain_in {μ : ChainKind} (hK : ∀ w e L {C D}, D <+ C → K 
     state_window h hL F.eight ⟨hP.scratch, hP.starts, hP.tables, hP.buffers⟩
       (fun hT ↦ ⟨(F.places hT).start, (F.places hT).lines, (F.places hT).cells, (F.places hT).words⟩) hA
   have hwin' : ∃ σw, StateWindow rt S σ σw T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc (onFoot a m) m w.data := hwin.elim fun _ h ↦ window_unhole h
-  obtain ⟨-, hc⟩ := chain_1856_in (b := b) (rt := holeRt rt m.dmem) (s0 := ⟨m, Host.addrOf (cd + 118)⟩) (G := FailStop) (Stp := FailStop) (C := C ++ [⟨m, Host.addrOf (cd + 118)⟩]) (S2 := S2) (Sr := Sr) (Sm := Sm) (Sf := S - 8) (Sp := Sr + 512) (off := off) hK hst (fun _ h _ ↦ h)
+  obtain ⟨-, hc⟩ := chain_1856 (b := b) (rt := holeRt rt m.dmem) (s0 := ⟨m, Host.addrOf (cd + 118)⟩) (G := FailStop) (Stp := FailStop) (C := C ++ [⟨m, Host.addrOf (cd + 118)⟩]) (S2 := S2) (Sr := Sr) (Sm := Sm) (Sf := S - 8) (Sp := Sr + 512) (off := off) hK hst (fun _ h _ ↦ h)
     hcode.main hcode.run hcode.lanes hcode.linear hcode.counters hcode.memory h hL
     (by rw [F.offEq]; exact drainSpec_hole B.drain) h1 h2 (by omega) (by omega) B.linear (loneLib_hole (F.tbs.symm ▸ B.lone)) (by omega) B.copyM (free_hole B.free) B.memcpy B.memcpyM (κ := κ1) hκ hτ
     I.sf I.columns I.sp I.padding F.offEq (I.warm.on _) ⟨hP.scratch, hP.starts, hP.tables, hP.buffers⟩
@@ -367,25 +304,11 @@ theorem WarmStart.chain_in {μ : ChainKind} (hK : ∀ w e L {C D}, D <+ C → K 
   refine hc.mono fun L hL1 ⟨j, k1, k2⟩ ↦ ⟨w, hL1, .inr ⟨⟨hA.pc, hwin'⟩, j, k1, k2.imp_right fun ⟨k3, k4⟩ ↦ ⟨k3, ?_⟩⟩⟩
   exact FillsTo.map (fun _ _ h ↦ h.1.args fun _ h ↦ ⟨h.trace, h.prog, h.mem, h.height⟩) (fun _ _ _ h ↦ h.args fun _ h ↦ ⟨h.trace, h.prog, h.mem, h.height⟩) (fun _ h ↦ h.1) (fun _ h ↦ h) k4
 
-/-- `chain_in` for some path (`Can`). -/
-theorem WarmStart.chain (hK : ∀ w e L {C D}, D <+ C → K w e L C → K w e L D) (F : WarmStart rt S σ tb off prog img steps a T pool wp sc m) (hL : a.LanesHeld) (hspan : a.run.span < 2 ^ 60)
-    (B : ColdLibs rt S Sr Sd S2 Sm Si tb off) (hcode : BuildCode cd kt kj kR kL kn kc km)
-    (hpA : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) (hfc : S4.FillsCode) (hcs : Callees1856 kr kf kb kl kn)
-    (hend : ∀ w C e, (∃ σw, StateWindow rt S σ σw T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc (onFoot a m) m w.data) → e.pc = Host.addrOf (cd + 2656) →
-      BuildPostTabs rt S σ T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc proveBuildLoc (onFoot a m) m e.data → StackAt (stackQ w.data) e.data → Can b C e (fun L ↦ K w e L (C ++ [e]))) :
-    Can b C ⟨m, Host.addrOf (cd + 118)⟩ (fun L ↦ CutsFills FailStop cd (fun d ↦ ∃ σw, StateWindow rt S σ σw T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc (onFoot a m) m d)
-      (fun d d' ↦ KsAt d'.dmem (windowBase d) (keccakInputsOf a.blocks (2 ^ rowsLog a)).toList)
-      (WarmCall FailStop (holeRt rt m.dmem) (S - 8) (tb + addrOf workerIdDtpoffLabel) tb off (cd + 2113) a) (WarmDone (holeRt rt m.dmem) (S - 8) (tb + addrOf workerIdDtpoffLabel) tb off (cd + 2113) a)
-      FailStop K L (C ++ [⟨m, Host.addrOf (cd + 118)⟩])) :=
-  WarmStart.chain_in (μ := .path) hK F hL hspan B hcode hpA hfc hcs hend
-
 end
 
 end
 
 #guard_axioms Cx.Env.chain
-#guard_axioms Cx.Env.chain_in
 #guard_axioms WarmStart.chain
-#guard_axioms WarmStart.chain_in
 
 end ProverAsm.Contract.Prove.EntryImage

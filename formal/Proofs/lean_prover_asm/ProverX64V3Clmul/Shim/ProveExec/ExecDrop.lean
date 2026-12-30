@@ -14,7 +14,7 @@ import ProverAsm.Heavy
 object owns (`execBlocks`): the memory's pages, the buffer of their `Vec`, the buffer of the `Vec` at byte 32, and the trace's blocks. All words are read from the
 source object; the facts at 2632, 2645, 2650 and 2655 are derived.
 
-The state at 2624 and the contracts of `memcpy` and `free` are hypotheses, with `DfKept`, which the trace's drop uses.
+The state at 2624 and the contracts of `memcpy` and `free` are hypotheses.
 -/
 
 namespace ProverX64V3Clmul.Shim.ProveExec
@@ -46,7 +46,7 @@ variable [Host] {k kt S Sf N : Nat} {rt : Runtime} {σ : RtState} {st : MachineS
 /-- **The copy and the whole drop of the execution** (2624 to 2658). A byte that is data memory, not the runtime's, off the stack, the frame and the object's blocks
 is as it was, and not the runtime's at 2658. The frame's bytes from 8 on are as they were but for the word at 448, now the
 source's word at 288, and the 296 bytes at 480. RBP is as it was. -/
-theorem exec_drop (hp : NativeRustcX64.Placed peCode k) (hpT : NativeRustcX64.Placed ProverX64V3Clmul.Execute.TraceTraceTrace.code kt) (hdk : DfKept)
+theorem exec_drop (hp : NativeRustcX64.Placed peCode k) (hpT : NativeRustcX64.Placed ProverX64V3Clmul.Execute.TraceTraceTrace.code kt)
     (hcpy : MemcpySpec S) (hfree : FreeSpec rt S) (hfree' : FreeSpec rt Sf) (hS : Sf + 48 ≤ S)
     (hpc : st.pc = Host.addrOf (k + 2624)) (hF : FrameOk st.data) (hO : FrameOff σ st.data)
     (hrt : RtPre rt (S + 8) σ st.data) (hdf : st.data.df = false)
@@ -218,7 +218,7 @@ theorem exec_drop (hp : NativeRustcX64.Placed peCode k) (hpT : NativeRustcX64.Pl
       exact ((aT x hx).2 _ hx').2 this
     · exact ndT.imp_of_mem fun hx hy hne => pairwise_of_mem (fun _ _ h => by unfold Apart at *; omega) rt2.2.2.1.2.1 (l2' _ hx) (l2' _ hy) hne
   -- the trace
-  refine (trace_drop (S := S) hp hpT hdk hfree' hS pc2 F2 rt2 df2 T2 (by rw [htb2]; exact hR) (by rw [htb2]; exact l2')).mono
+  refine (trace_drop (S := S) hp hpT hfree' hS pc2 F2 rt2 df2 T2 (by rw [htb2]; exact hR) (by rw [htb2]; exact l2')).mono
     fun s ⟨a1, a2, a3, a4, σ', a5, a6, a7⟩ => ?_
   rw [htb2] at a6 a7
   have fk3 : ∀ o, 8 ≤ o → o < 2208 → s.data.dmem.get? (rspOf s2.data + BitVec.ofNat 64 o) = s2.data.dmem.get? (rspOf s2.data + BitVec.ofNat 64 o) ∧

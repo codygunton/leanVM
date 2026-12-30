@@ -1,5 +1,6 @@
 module
 
+import ProverX64V3Clmul.Runtime.DfRun
 public import ProverX64V3Clmul.DropGlue.Witness.Exec
 public import ProverX64V3Clmul.DropGlue.RowSet.Spec
 public import ProverAsm.Heavy
@@ -289,7 +290,7 @@ end
 /-! ## The extents' loop, its head, the extents' buffer, `padding` -/
 
 section
-variable (hp : Placed wCode k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S)
+variable (hp : Placed wCode k) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S)
   (V : Pre tF rt S σ (wObj m0) bl m0) (P : Pushed tF rt S σ m0 mp) (hB : BlOk m0 bl)
 
 /-- **In the extents' loop**, at extent `i`: `Inv` with the blocks before extent `i` given back, R12
@@ -307,7 +308,7 @@ abbrev LoopDone (rt : Runtime) (S : Nat) (σ : RtState) (bl : List Blk) (m0 mp :
     (st : MachineState) : Prop :=
   st.pc = Host.addrOf (k + 25) ∧ Inv rt S σ bl m0 mp (nAt m0 (xn m0)) st ∧ st.data.regs.get64 .r14 = xp m0
 
-include hp hdk hfree hSf V P hB in
+include hp hfree hSf V P hB in
 /-- **The extents' loop**, from extent `i` on: every extent's `words` buffer given back. -/
 theorem loop_spec : ∀ n i st, xn m0 - i = n →
     LoopInv rt S σ bl m0 mp i st → st.pc = Host.addrOf (k + 19) →
@@ -338,7 +339,7 @@ theorem loop_spec : ∀ n i st, xn m0 - i = n →
     intro st5 I5 h12 h13 h14 h15 hpc5
     obtain ⟨S', x, hx, rfl, hmem, hsame, h15', h12'⟩ := hinc
     have hm := match_n (m0 := m0) I5.tail.rsp
-    refine I5.tail.test hdk (sl_in hp (by omega) (by decide)) hx ((nEnv_wf V) (I5.tail.kept P)) hm rfl hmem
+    refine I5.tail.test (sl_in hp (by omega) (by decide)) hx ((nEnv_wf V) (I5.tail.kept P)) hm rfl hmem
       (hsame .rsp (by simp)) hpc5 fun st6 B6 hm6 _ hpc6 ↦ ?_
     have kp : ∀ r ∈ [Reg64.rsp, .rbx, .rbp, .r13, .r14], st6.data.regs.get64 r = st5.data.regs.get64 r :=
       fun r hr ↦ kept_of_same hm hm6 hsame hr
@@ -392,7 +393,7 @@ theorem loop_spec : ∀ n i st, xn m0 - i = n →
   have hcap0 : (lEnv m0 st.data (extA m0.dmem (reg m0 .rdi) i) 0).load 1 0 8 =
       BitVec.ofNat 64 (fieldOf m0.dmem (extA m0.dmem (reg m0 .rdi) i) 0) :=
     L.lload V P hbo hbod' hc (o := 0) (by decide) 0
-  refine L.tail.test hdk (sl_in hp (by omega) (by decide)) hx ((lEnv_wf V) (L.tail.kept P) hbo hbod' hc 0) hm rfl hmem
+  refine L.tail.test (sl_in hp (by omega) (by decide)) hx ((lEnv_wf V) (L.tail.kept P) hbo hbod' hc 0) hm rfl hmem
     (hsame .rsp (by simp)) hpc fun st1 B1 hm1 hd1 hpc1 ↦ ?_
   have kp : ∀ r ∈ lRegs, st1.data.regs.get64 r = st.data.regs.get64 r := fun r hr ↦ kept_of_same hm hm1 hsame hr
   have I1 : Inv rt S σ bl m0 mp (nAt m0 i) st1 :=
@@ -425,7 +426,7 @@ theorem loop_spec : ∀ n i st, xn m0 - i = n →
         (Host.addrOf (k + 22 + (sl 22 2).length)).toBitVec) = b.1 := by
       rw [hb1]
       exact I1.lload V P hbo hbod' hc (o := 8) (by decide) _
-    refine B1.call V P hdk hSf hfree (sl_in hp (by omega) (by decide)) hx' ((lEnv_wf V) (B1.kept P) hbo hbod' hc _) rfl
+    refine B1.call V P hSf hfree (sl_in hp (by omega) (by decide)) hx' ((lEnv_wf V) (B1.kept P) hbo hbod' hc _) rfl
       hm1' rfl rfl hmem' hrsp' hkeep' hrdi' hdv
       (by rw [hpc1, show k + 19 + 3 = k + 22 by omega]) (r := rr)
       ⟨[], by rw [List.append_nil, hbe]⟩ fun st3 B3 hpc3 hsv3 _ ↦ ?_
@@ -433,7 +434,7 @@ theorem loop_spec : ∀ n i st, xn m0 - i = n →
       (hsv3 r hr).trans (kp r (by cases r <;> simp_all [calleeSaved, lRegs]))
     obtain ⟨S3, x3, hx3, rfl, hmem3, hsame3⟩ := hjmp
     have hm3 := match_n (m0 := m0) B3.rsp
-    refine B3.jump hdk (sl_in hp (by omega) (by decide)) hx3 ((nEnv_wf V) (B3.kept P)) hm3 rfl hmem3
+    refine B3.jump (sl_in hp (by omega) (by decide)) hx3 ((nEnv_wf V) (B3.kept P)) hm3 rfl hmem3
       (hsame3 .rsp (by simp))
       (by rw [hpc3, sl_len (by omega), show k + 22 + 2 = k + 24 by omega])
       fun st4 B4 hm4 _ hpc4 ↦ ?_
@@ -443,7 +444,7 @@ theorem loop_spec : ∀ n i st, xn m0 - i = n →
       ((k4 .r12 rfl).trans L.r12) ((k4 .r13 rfl).trans L.r13) ((k4 .r14 rfl).trans L.r14) ((k4 .r15 rfl).trans L.r15)
       (by rw [hpc4]; exact hp.label l15)
 
-include hp hdk hfree hSf V P hB in
+include hp hfree hSf V P hB in
 /-- **The extents**, from the prologue's branch: their `words` buffers given back. -/
 theorem head_spec (st : MachineState)
     (I : Inv rt S σ bl m0 mp (nAt m0 0) st) (h14 : st.data.regs.get64 .r14 = xp m0)
@@ -459,11 +460,11 @@ theorem head_spec (st : MachineState)
   · simp only [hz, ↓reduceIte] at hpc
     obtain ⟨S', x, hx, rfl, hmem, hsame, h12', h13'⟩ := hsetup
     have hm := I.match_t V P 0
-    refine I.tail.jump hdk (sl_in hp (by omega) (by decide)) hx ((tEnv_wf V) (I.tail.kept P) 0) hm rfl hmem
+    refine I.tail.jump (sl_in hp (by omega) (by decide)) hx ((tEnv_wf V) (I.tail.kept P) 0) hm rfl hmem
       (hsame .rsp (by simp)) hpc fun st1 B1 hm1 _ hpc1 ↦ ?_
     have kp : ∀ r ∈ [Reg64.rsp, .rbx, .rbp, .r14, .r15], st1.data.regs.get64 r = st.data.regs.get64 r :=
       fun r hr ↦ kept_of_same hm hm1 hsame hr
-    exact loop_spec hp hdk hfree hSf V P hB _ 0 st1 rfl
+    exact loop_spec hp hfree hSf V P hB _ 0 st1 rfl
       { toInv := ⟨B1, (kp .rbx (by simp)).trans I.rbx, (kp .rbp (by simp)).trans I.rbp⟩
         r12 := by
           rw [hm1.regs .r12 _ h12']
@@ -476,7 +477,7 @@ theorem head_spec (st : MachineState)
         r15 := (kp .r15 (by simp)).trans h15
         il := Nat.pos_of_ne_zero hz } (by rw [hpc1]; exact hp.label l19)
 
-include hp hdk hfree hSf V P hB in
+include hp hfree hSf V P hB in
 /-- **The extents' `Vec`** (`25`): its buffer given back, on to `padding` (`30`). -/
 theorem outer_spec (st : MachineState) (hst : LoopDone rt S σ bl m0 mp k st) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 30) ∧
@@ -487,7 +488,7 @@ theorem outer_spec (st : MachineState) (hst : LoopDone rt S σ bl m0 mp k st) :
   have hm := I.match_t V P 0
   have hcap : (tEnv m0 st.data 0).load 1 0 8 = BitVec.ofNat 64 (fieldOf m0.dmem (reg m0 .rdi) 0) :=
     I.tload V P (o := 0) (by decide) 0
-  refine I.tail.test hdk (sl_in hp (by omega) (by decide)) hx ((tEnv_wf V) (I.tail.kept P) 0) hm rfl hmem
+  refine I.tail.test (sl_in hp (by omega) (by decide)) hx ((tEnv_wf V) (I.tail.kept P) 0) hm rfl hmem
     (hsame .rsp (by simp)) hpc fun st1 B1 hm1 _ hpc1 ↦ ?_
   have kp : ∀ r ∈ [Reg64.rsp, .rbx, .rbp, .r14], st1.data.regs.get64 r = st.data.regs.get64 r :=
     fun r hr ↦ kept_of_same hm hm1 hsame hr
@@ -510,7 +511,7 @@ theorem outer_spec (st : MachineState) (hst : LoopDone rt S σ bl m0 mp k st) :
       simp only [nOut, vecFree_ne hz]
     rw [hn1] at hbt
     obtain ⟨S'', x', hx', rfl, hmem', hrsp', hkeep', hrdi'⟩ := hocall
-    refine B1.call V P hdk hSf hfree (sl_in hp (by omega) (by decide)) hx' ((tEnv_wf V) (B1.kept P) _) rfl
+    refine B1.call V P hSf hfree (sl_in hp (by omega) (by decide)) hx' ((tEnv_wf V) (B1.kept P) _) rfl
       (I1.match_t V P _) rfl rfl hmem' hrsp' hkeep' hrdi'
       (by show st1.data.regs.get64 .r14 = b.1; rw [hb1]; exact (kp .r14 (by simp)).trans h14)
       (by rw [hpc1, show k + 25 + 3 = k + 28 by omega])
@@ -520,7 +521,7 @@ theorem outer_spec (st : MachineState) (hst : LoopDone rt S σ bl m0 mp k st) :
     · rw [hbt]
       exact B3
 
-include hp hdk hfree hSf V P hB in
+include hp hfree hSf V P hB in
 /-- **`padding`** (`30`): its `words`' buffer given back by a tail call of `free` (`33`), or the
 return (`40`). -/
 theorem end_spec (st : MachineState) (hpc : st.pc = Host.addrOf (k + 30)) (I : Inv rt S σ bl m0 mp (nOut m0) st) :
@@ -533,7 +534,7 @@ theorem end_spec (st : MachineState) (hpc : st.pc = Host.addrOf (k + 30)) (I : I
   have hcap : (tEnv m0 st.data 0).load 1 24 8 = BitVec.ofNat 64 (fieldOf m0.dmem (reg m0 .rdi + 24#64) 0) := by
     rw [fieldOf_pad]
     exact I.tload V P (o := 24 + 8 * 0) (by decide) 0
-  refine I.tail.test hdk (sl_in hp (by omega) (by decide)) hx ((tEnv_wf V) (I.tail.kept P) 0) hm rfl hmem
+  refine I.tail.test (sl_in hp (by omega) (by decide)) hx ((tEnv_wf V) (I.tail.kept P) 0) hm rfl hmem
     (hsame .rsp (by simp)) hpc fun st1 B1 hm1 _ hpc1 ↦ ?_
   have kp : ∀ r ∈ [Reg64.rsp, .rbx, .rbp], st1.data.regs.get64 r = st.data.regs.get64 r :=
     fun r hr ↦ kept_of_same hm hm1 hsame hr
@@ -561,7 +562,7 @@ theorem end_spec (st : MachineState) (hpc : st.pc = Host.addrOf (k + 30)) (I : I
     have B1' := B1
     rw [hd] at B1'
     obtain ⟨SR, xR, hxR, rfl, hmemR, hrspR, hsvR, hbpR⟩ := hret
-    exact ret_done V P hdk B1' (rest := [(reg m0 .rdi, 40), (gotAddr "free", 8)]) (sl_in hp (by omega) (by decide))
+    exact ret_done V P B1' (rest := [(reg m0 .rdi, 40), (gotAddr "free", 8)]) (sl_in hp (by omega) (by decide))
       hxR ((tEnv_wf V) (B1.kept P) 0) (I1.match_t V P 0) hmemR hrspR hsvR (hcov hbpR)
       (by rw [hpc1]; exact hp.label l40)
   · simp only [hz, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc1
@@ -577,7 +578,7 @@ theorem end_spec (st : MachineState) (hpc : st.pc = Host.addrOf (k + 30)) (I : I
         rw [optVecFree_some hz]]
       exact hall
     obtain ⟨SC, xC, hxC, rfl, hmemC, hrspC, hsvC, hbpC, hrdiC⟩ := hcall
-    refine free_done V P hdk hSf hfree hend B1 (rest := [(reg m0 .rdi, 40), (gotAddr "free", 8)])
+    refine free_done V P hSf hfree hend B1 (rest := [(reg m0 .rdi, 40), (gotAddr "free", 8)])
       (sl_in hp (by omega) (by decide)) hxC ((tEnv_wf V) (B1.kept P) 0) (I1.match_t V P 0) hmemC hrspC hsvC
       (hcov hbpC) hrdiC ?_ (by rw [hpc1, show k + 30 + 3 = k + 33 by omega])
     show (tEnv m0 st1.data 0).load 1 32 8 = b.1
@@ -613,7 +614,7 @@ theorem pre_of {S : Nat} (hS : 48 ≤ S)
 
 /-- **`drop_glue::<Witness>` meets `WitnessDropSpec`**, placed at `k`, using `free`'s contract with
 `Sf ≤ S - 48` bytes of stack. -/
-theorem witnessDrop_spec (hp : Placed wCode k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) :
+theorem witnessDrop_spec (hp : Placed wCode k) (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) :
     WitnessDropSpec rt S := by
   intro σ bl m0 ⟨hok, hpre⟩
   have V := pre_of (by omega) hpre
@@ -652,7 +653,7 @@ theorem witnessDrop_spec (hp : Placed wCode k) (hdk : DfKept) (hfree : FreeSpec 
   have e16 : env0.load 1 16 8 = BitVec.ofNat 64 (xn m0) := by
     show _ = BitVec.ofNat 64 (wordOf m0.dmem (reg m0 .rdi + BitVec.ofNat 64 16) 8)
     exact LibcWitness.load_of_wordAt ⟨hW16.1.1, rfl⟩
-  refine df_then hdk (exec_then (R := fun st ↦ Match env0 S1 st.data ∧
+  refine hm0.df_then (exec_then (R := fun st ↦ Match env0 S1 st.data ∧
       PcOk env0 (.cond (tz 16) label_5) (Host.addrOf (k + 0 + (sl 0 11).length)) st)
     (sl_in hp (by omega) (by decide)) hx hwf (fun _ h ↦ by cases h) hm0 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
     fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
@@ -662,10 +663,10 @@ theorem witnessDrop_spec (hp : Placed wCode k) (hdk : DfKept) (hfree : FreeSpec 
       by rw [hm1.regs .rbx _ hrbx1]; exact BitVec.add_zero _, by rw [hm1.regs .rbp _ hrbp1]; rfl⟩
   simp only [PcOk] at hpc1
   rw [tz_eval e16 (wordOf_lt8 _ _), sl_len (by omega)] at hpc1
-  refine Eventually.bind (head_spec hp hdk hfree hSf V P hB st1 I0
+  refine Eventually.bind (head_spec hp hfree hSf V P hB st1 I0
     (by rw [hm1.regs .r14 _ h14']; exact e8) (by rw [hm1.regs .r15 _ h15']; exact e16) ?_)
-    fun st2 h2 ↦ Eventually.bind (outer_spec hp hdk hfree hSf V P hB st2 h2)
-      fun st3 ⟨hpc3, I3⟩ ↦ end_spec hp hdk hfree hSf V P hB st3 hpc3 I3
+    fun st2 h2 ↦ Eventually.bind (outer_spec hp hfree hSf V P hB st2 h2)
+      fun st3 ⟨hpc3, I3⟩ ↦ end_spec hp hfree hSf V P hB st3 hpc3 I3
   rw [hpc1]
   by_cases hz : xn m0 = 0
   · simp only [hz, decide_true, ↓reduceIte]

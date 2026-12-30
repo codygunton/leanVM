@@ -170,13 +170,6 @@ def SpawnTurnOr [Host] (rt : Runtime) (Sc off k : Nat) (tb : BitVec 64) (E : Mac
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 123) ∧
       ∃ σ2 tbs', SpawnInv rt Sc σ c P tb off T m p wp (i + 1) σ2 tbs' st'.data) ∨ E st') st
 
-/-- **One turn of the thread loop with what follows it**: if each state after the turn leads to `E`, the turn does. -/
-def SpawnTurnThen [Host] (rt : Runtime) (Sc off k : Nat) (tb : BitVec 64) (E : MachineState → Prop) : Prop :=
-  ∀ σ c P T m p wp, ClosurePre rt Sc σ c P T m → SpawnReady Sc σ c P tb m → ∀ i, 1 ≤ i → i < T → ∀ σ1 tbs st,
-    st.pc = Host.addrOf (k + 126) → SpawnInv rt Sc σ c P tb off T m p wp i σ1 tbs st.data →
-    (∀ st', (st'.pc = Host.addrOf (k + 123) ∧ ∃ σ2 tbs', SpawnInv rt Sc σ c P tb off T m p wp (i + 1) σ2 tbs' st'.data) → Eventually (step1 Host.exe) E st') →
-    Eventually (step1 Host.exe) E st
-
 end
 
 public section
@@ -768,29 +761,6 @@ theorem spawn_loop (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ 
       · exact ih (i + 1) (by omega) (by omega) σ2 tbs2 st2 hpc2 hi2
     · exact .done _ (.inr hs')
 
-/-- **The loop with what follows it**, from its head with `f + 1` threads left to start. -/
-theorem spawn_loop_then (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ c P T m) (hT : T < 2 ^ 59)
-    (hs : SpawnReady Sc σ c P tb m) (hturn : SpawnTurnThen rt Sc off k tb E) {p w : BitVec 64}
-    (hX : ∀ st', (st'.pc = Host.addrOf (k + 616) ∧ ∃ σ2 tbs', SpawnInv rt Sc σ c P tb off T m p w T σ2 tbs' st'.data) → Eventually (step1 Host.exe) E st') :
-    ∀ (f i : Nat), 1 ≤ i → i + f + 1 = T → ∀ σ1 tbs (st : MachineState), st.pc = Host.addrOf (k + 126) →
-      SpawnInv rt Sc σ c P tb off T m p w i σ1 tbs st.data → Eventually (step1 Host.exe) E st := by
-  intro f
-  induction f with
-  | zero =>
-    intro i h1 hf σ1 tbs st hpc hi
-    refine hturn σ c P T m p w h hs i h1 (by omega) σ1 tbs st hpc hi fun st1 ⟨hpc1, σ2, tbs2, hi1⟩ ↦ ?_
-    refine Eventually.bind (loop_test hp h.rtp hT (by omega) hpc1 hi1) fun st2 ⟨hi2, h2⟩ ↦ ?_
-    rcases h2 with ⟨e, hpc2⟩ | ⟨hlt, -⟩
-    · rw [e] at hi2; exact hX _ ⟨hpc2, σ2, tbs2, hi2⟩
-    · omega
-  | succ f ih =>
-    intro i h1 hf σ1 tbs st hpc hi
-    refine hturn σ c P T m p w h hs i h1 (by omega) σ1 tbs st hpc hi fun st1 ⟨hpc1, σ2, tbs2, hi1⟩ ↦ ?_
-    refine Eventually.bind (loop_test hp h.rtp hT (by omega) hpc1 hi1) fun st2 ⟨hi2, h2⟩ ↦ ?_
-    rcases h2 with ⟨e, -⟩ | ⟨-, hpc2⟩
-    · omega
-    · exact ih (i + 1) (by omega) (by omega) σ2 tbs2 st2 hpc2 hi2
-
 /-- Between two turns std's private statics hold values that the setups count on. -/
 theorem SpawnInv.usable {i : Nat} {σ1 : RtState} {p w : BitVec 64} {tbs : Nat → BitVec 64} {d : MachineData}
     (h : SpawnInv rt Sc σ c P tb off T m p w i σ1 tbs d) : StdUsable tb d.dmem := by
@@ -890,12 +860,14 @@ theorem finish_many (hp : NativeRustcX64.Placed code k) (hT2 : 2 ≤ T) (h : Clo
       (by rw [wZ_mem]; decide)
     rwa [BitVec.add_zero] at this
 
-/-- **`POOL`'s closure with `T ≥ 2` threads up to the loop's head**, or an end of its own code in `E`. -/
-theorem closure_to_loop (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sc) (hpos : PosixMemalignSpec rt Sc)
-    (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr")
-    (hT2 : 2 ≤ T) {σ : RtState} {c P : BitVec 64} (hE : ClosureEnds T P E) {m : MachineData} (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P tb m) :
-    Eventually (step1 Host.exe) (fun st ↦ (T < 2 ^ 59 ∧ st.pc = Host.addrOf (k + 126) ∧ ∃ p σ1 tbs wp, SpawnInv rt Sc σ c P tb off T m p wp 1 σ1 tbs st.data) ∨ E st)
-      ⟨m, Kraken.label! poolOnceClosureLabel⟩ := by
+/-- **`POOL`'s closure with `T ≥ 2` threads**, from the C library's contracts and one turn of the loop
+(`SpawnTurnOr`), the ends in `E`. -/
+theorem closure_many_or (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sc) (hpos : PosixMemalignSpec rt Sc)
+    (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr") (hturn : SpawnTurnOr rt Sc off k tb E)
+    (hT2 : 2 ≤ T) (σ : RtState) (c P : BitVec 64) (hE : ClosureEnds T P E) :
+    Fmt.SpecOr (step1 Host.exe) E (Kraken.label! poolOnceClosureLabel) (fun m ↦ ClosurePre rt Sc σ c P T m ∧ SpawnReady Sc σ c P tb m)
+      (ClosurePostT rt Sc σ c P tb off T) := by
+  intro m ⟨h, hs⟩
   rw [show poolOnceClosureLabel = entryLabel from rfl, hp.label entry_at, entry_zero]
   refine Eventually.bind (to_malloc_many hp hE h) fun st1 hst1 ↦ ?_
   rcases hst1 with hs' | ⟨hpc1, hret1, hi1, hr1, hdi1, -, h151, hT⟩
@@ -925,37 +897,13 @@ theorem closure_to_loop (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec r
     · rcases List.mem_cons.mp hb with rfl | hb
       · exact (hmade.wNew q hq).1
       · exact absurd hb hn
-  exact (to_loop hp h hs htls hplt hpc5 hr5 hi5 h136 hmade hnb).mono fun st6 ⟨hpc6, σ3, hi6⟩ ↦ .inl ⟨hT, hpc6, _, σ3, _, _, hi6⟩
-
-/-- **`POOL`'s closure with `T ≥ 2` threads**, from the C library's contracts and one turn of the loop
-(`SpawnTurnOr`), the ends in `E`. -/
-theorem closure_many_or (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sc) (hpos : PosixMemalignSpec rt Sc)
-    (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr") (hturn : SpawnTurnOr rt Sc off k tb E)
-    (hT2 : 2 ≤ T) (σ : RtState) (c P : BitVec 64) (hE : ClosureEnds T P E) :
-    Fmt.SpecOr (step1 Host.exe) E (Kraken.label! poolOnceClosureLabel) (fun m ↦ ClosurePre rt Sc σ c P T m ∧ SpawnReady Sc σ c P tb m)
-      (ClosurePostT rt Sc σ c P tb off T) := by
-  intro m ⟨h, hs⟩
-  refine Eventually.bind (closure_to_loop (off := off) hp hmal hpos htls hplt hT2 hE h hs) fun st6 h6 ↦ ?_
-  rcases h6 with ⟨hT, hpc6, p, σ3, tbs, wp, hi6⟩ | hs'
-  swap
-  · exact .done _ (.inr hs')
+  refine Eventually.bind (to_loop hp h hs htls hplt hpc5 hr5 hi5 h136 hmade hnb)
+    fun st6 ⟨hpc6, σ3, hi6⟩ ↦ ?_
   refine Eventually.bind (spawn_loop hp h hT hs hturn (T - 2) 1 (by decide) (by omega) σ3 _ st6 hpc6 hi6)
     fun st7 hst7 ↦ ?_
   rcases hst7 with ⟨hpc7, σ4, tbs, hi7⟩ | hs'
   · exact (finish_many hp hT2 h hs hpc7 hi7).mono fun _ h ↦ .inl h
   · exact .done _ (.inr hs')
-
-/-- **`POOL`'s closure with what follows it**: if each state at its return leads to `E`, its call does. -/
-theorem closure_many_then (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sc) (hpos : PosixMemalignSpec rt Sc)
-    (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr") (hturn : SpawnTurnThen rt Sc off k tb E)
-    (hT2 : 2 ≤ T) {σ : RtState} {c P : BitVec 64} (hE : ClosureEnds T P E) {m : MachineData} (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P tb m)
-    (hX : ∀ st', (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ ClosurePostT rt Sc σ c P tb off T m st'.data) → Eventually (step1 Host.exe) E st') :
-    Eventually (step1 Host.exe) E ⟨m, Kraken.label! poolOnceClosureLabel⟩ := by
-  refine Eventually.bind (closure_to_loop (off := off) hp hmal hpos htls hplt hT2 hE h hs) fun st6 h6 ↦ ?_
-  rcases h6 with ⟨hT, hpc6, p, σ3, tbs, wp, hi6⟩ | hs'
-  swap
-  · exact .done _ hs'
-  exact spawn_loop_then hp h hT hs hturn (fun st7 ⟨hpc7, σ4, tbs, hi7⟩ ↦ (finish_many hp hT2 h hs hpc7 hi7).bind hX) (T - 2) 1 (by decide) (by omega) σ3 _ st6 hpc6 hi6
 
 /-- **`POOL`'s closure with `T ≥ 2` threads**, from the C library's contracts and one turn of the loop (`SpawnTurn`,
 open). -/
@@ -972,6 +920,5 @@ end
 
 #guard_axioms closure_many_or
 #guard_axioms closure_many
-#guard_axioms closure_many_then
 
 end ProverAsm.Runtime.X64.PoolInit

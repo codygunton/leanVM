@@ -1,5 +1,6 @@
 module
 
+import ProverX64V3Clmul.Runtime.DfRun
 public import ProverX64V3Clmul.Shim.Start.Callees.RHintVecExec
 public import ProverX64V3Clmul.Shim.Start.Callees.RHintDrop
 public import ProverAsm.Heavy
@@ -195,7 +196,7 @@ include P in
 /-- **The loop over the elements**, from element `0` at the loop `L` (`drop_glue::<RHint>` called
 on each, `40` bytes apart): every element's blocks given back, past the loop at the end. Each call's
 stack is `8` bytes below the drop's callees' `S`; `free`'s, `8` below that. -/
-theorem elems (hph : Placed ProverX64V3Clmul.Isa.IsaRHintRHint.code kh) (hdk : DfKept)
+theorem elems (hph : Placed ProverX64V3Clmul.Isa.IsaRHintRHint.code kh)
     (hfree : FreeSpec rt Sf) (hSf : Sf + 8 ≤ S) {L : CLoop} (hL : L.Ok vF)
     (hl : L.l = ProverX64V3Clmul.Isa.IsaRHintRHint.entryLabel) (hsz : L.sz = 40)
     {kv : Reg64 → BitVec 64} {st : MachineState}
@@ -213,13 +214,13 @@ theorem elems (hph : Placed ProverX64V3Clmul.Isa.IsaRHintRHint.code kh) (hdk : D
     obtain ⟨b, hb, hbn, hW⟩ := buf_blk V B (by omega)
     exact ⟨b, hb, hbn, (within_add (hW.noWrap (V.blk hb).2.2) (by omega) (by decide)).trans hW⟩
   have hjt : (jtA, 64) ∈ objsV a := by simp
-  refine CLoop.run V P hdk hL (Fc := rF) (Sc := S - 8) (by show S - 8 + 0 + 8 ≤ S; omega)
+  refine CLoop.run V P hL (Fc := rF) (Sc := S - 8) (by show S - 8 + 0 + 8 ≤ S; omega)
     ⟨fun _ h ↦ absurd h List.not_mem_nil, Nat.le_refl _⟩ hn
     (D := Dk m0.dmem (bp m0.dmem a) bl) (C := Ck m0.dmem (bp m0.dmem a) bl)
     (fun i _ ↦ Dk_succ _ _ _ i) (fun i _ ↦ by unfold Dk; exact List.take_prefix _ _)
     (objsC := fun i ↦ RHintDrop.objs (L.w (bp m0.dmem a) i))
     (X := fun i m ↦ XR (L.w (bp m0.dmem a) i) (Ck m0.dmem (bp m0.dmem a) bl i) m)
-    (fun i _ σc ↦ by rw [hl]; exact rhint_run hph hdk hfree (by omega) _ _ σc) ?_ ?_ ?_ _ 0 st rfl I hpc done
+    (fun i _ σc ↦ by rw [hl]; exact rhint_run hph hfree (by omega) _ _ σc) ?_ ?_ ?_ _ 0 st rfl I hpc done
   · -- The element's objects: the element, in the buffer; the jump table, a caller object.
     intro i hi o ho
     obtain ⟨b, hb, hbn, hE⟩ := hel i hi
@@ -342,7 +343,7 @@ theorem vLoop_ok (hp : Placed code k) : (vLoop k).Ok vF where
 
 /-- **`drop_glue::<Vec<RHint>>`'s run**: the elements' blocks, then the buffer's, given back. -/
 theorem vec_run (hp : Placed code k) (hph : Placed ProverX64V3Clmul.Isa.IsaRHintRHint.code kh)
-    (hdk : DfKept) (hfree : FreeSpec rt Sf) (hSf : Sf + 8 ≤ S) (V : Pre vF rt S σ (objsV a) bl m0)
+    (hfree : FreeSpec rt Sf) (hSf : Sf + 8 ≤ S) (V : Pre vF rt S σ (objsV a) bl m0)
     (B : VOk m0 a bl) (hdi : reg m0 .rdi = a) :
     Eventually (step1 Host.exe) (Done vF rt S σ bl m0) ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   have hk0 : Left σ bl [] m0 (⟨m0, 0⟩ : MachineState).data.dmem := Left.of_kept fun _ h ↦ h
@@ -356,7 +357,7 @@ theorem vec_run (hp : Placed code k) (hph : Placed ProverX64V3Clmul.Isa.IsaRHint
   have hld : ∀ {f : Nat}, f < 3 →
       (FE vF m0 m0 [(a, 24)] 0).load 1 (8 * f) 8 = BitVec.ofNat 64 (fieldOf m0.dmem a f) :=
     fun _ ↦ by rw [load_rest (r := 0) rfl]; rfl
-  refine df_then hdk (exec_at (R := fun st ↦ Match (FE vF m0 m0 [(a, 24)] 0) vq0.out st.data ∧
+  refine hm.df_then (exec_at (R := fun st ↦ Match (FE vF m0 m0 [(a, 24)] 0) vq0.out st.data ∧
       PcOk (FE vF m0 m0 [(a, 24)] 0) vq0.exit (Host.addrOf (k + b0Offset + b0.length)) st)
     (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) vq0.run hwf (fun _ h ↦ by rw [vq0_exit] at h; cases h) rfl hm
     fun st h1 h2 ↦ .done _ ⟨h1, h2⟩) fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
@@ -387,7 +388,7 @@ theorem vec_run (hp : Placed code k) (hph : Placed ProverX64V3Clmul.Isa.IsaRHint
         trivial trivial trivial
     have hw0 : wordOf st.data.dmem (a + BitVec.ofNat 64 0) 8 = fieldOf m0.dmem a 0 :=
       T.wordOf_obj V P hao (within_add (V.obj _ hao).2.1 (by omega) (by decide))
-    refine T.test hdk (b4_in_code.trans hp.1 (List.cons_ne_nil _ _)) (vq4_exit ▸ vq4.run) hwf4 hm4 rfl
+    refine T.test (b4_in_code.trans hp.1 (List.cons_ne_nil _ _)) (vq4_exit ▸ vq4.run) hwf4 hm4 rfl
       vq4_facts.1 ⟨vq4_facts.2.1, rfl⟩ hpc fun st5 T5 hm5 _ hpc5 ↦ ?_
     have hc : (cz 1 0).eval (FE vF m0 st.data [(a, 24)] 0) = decide (fieldOf m0.dmem a 0 = 0) := by
       show CmpOp.apply .eq .W64 ((FE vF m0 st.data [(a, 24)] 0).load 1 0 8) (BitVec.ofNat 64 0) = _
@@ -404,7 +405,7 @@ theorem vec_run (hp : Placed code k) (hph : Placed ProverX64V3Clmul.Isa.IsaRHint
         List.map_eq_nil_iff.mp (by rw [hlast]; simp [vecFree, h0])
       rw [hnil, List.append_nil] at hsplit
       rw [← hsplit] at T5
-      exact ret_done V P hdk T5 (rest := []) (b6_in_code.trans hp.1 (List.cons_ne_nil _ _))
+      exact ret_done V P T5 (rest := []) (b6_in_code.trans hp.1 (List.cons_ne_nil _ _))
         (vq6_exit ▸ vq6.run) (wf0 ⟨V.frm_mapped (T5.kept P), V.frm_noWrap⟩) (m_nV T5.rsp) vq6_facts.1
         vq6_facts.2.1 vq6_facts.2.2.1 (vcover hr5 vq6_facts.2.2.2) hpc5
     · simp only [h0, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b4_next] at hpc5
@@ -413,7 +414,7 @@ theorem vec_run (hp : Placed code k) (hph : Placed ProverX64V3Clmul.Isa.IsaRHint
       obtain ⟨b, hb, hb1⟩ := List.map_eq_singleton_iff.mp hlast'
       rw [hb] at hsplit
       have hk5' := T5.kept P
-      exact free_done V P hdk (show Sf ≤ S by omega) hfree (b := b) hsplit.symm T5 (rest := [RHintDrop.got])
+      exact free_done V P (show Sf ≤ S by omega) hfree (b := b) hsplit.symm T5 (rest := [RHintDrop.got])
         (b5_in_code.trans hp.1 (List.cons_ne_nil _ _)) (vq5_exit ▸ vq5.run)
         (wf1 ⟨V.frm_mapped hk5', V.frm_noWrap⟩ (V.area_got hk5'))
         (m_gV T5.rsp fun _ hj ↦ RHintDrop.got_byteT V P T5 hj) vq5_facts.1 vq5_facts.2.1
@@ -431,7 +432,7 @@ theorem vec_run (hp : Placed code k) (hph : Placed ProverX64V3Clmul.Isa.IsaRHint
     exact fin st1 (by rw [hn0, Dk_zero]; exact T1) e14 ebx e2 hpc1
   simp only [hn0, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b0_next] at hpc1
   -- `b1`: the cursor at the buffer.
-  refine T1.write V P hdk (b1_in_code.trans hp.1 (List.cons_ne_nil _ _)) (vq1_exit ▸ vq1.run)
+  refine T1.write V P (b1_in_code.trans hp.1 (List.cons_ne_nil _ _)) (vq1_exit ▸ vq1.run)
     (fun _ h ↦ by cases h) (wf0 ⟨V.frm_mapped (T1.kept P), V.frm_noWrap⟩) (m_nV T1.rsp) rfl rfl
     (fun w hw ↦ by rw [vq1_facts.1] at hw; cases hw) ⟨vq1_facts.2.1, rfl⟩ hpc1 fun st2 T2 hm2 _ hpc2 ↦ ?_
   simp only [PcOk] at hpc2
@@ -447,7 +448,7 @@ theorem vec_run (hp : Placed code k) (hph : Placed ProverX64V3Clmul.Isa.IsaRHint
       cnt := by show st2.data.regs.get64 .r12 = _; rw [hk2 .r12 (by simp), e12, Nat.sub_zero]
       keep := fun _ _ ↦ rfl
       lt := Nat.pos_of_ne_zero hn0 }
-  refine elems V P B hph hdk hfree hSf (vLoop_ok hp) rfl rfl I hpc2 fun st' T' hks hpc' ↦ ?_
+  refine elems V P B hph hfree hSf (vLoop_ok hp) rfl rfl I hpc2 fun st' T' hks hpc' ↦ ?_
   have hkv : ∀ r ∈ [Reg64.r14, .rbx, .r13, .rbp], st'.data.regs.get64 r = st1.data.regs.get64 r := by
     intro r hr
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -461,12 +462,12 @@ theorem vec_run (hp : Placed code k) (hph : Placed ProverX64V3Clmul.Isa.IsaRHint
 /-- **`drop_glue::<Vec<RHint>>` meets `StartK.RHintVecDropSpec`**, placed at `k`, using `drop_glue::<RHint>`'s
 code and `free`'s contract with `Sf ≤ S - 56` bytes of stack. -/
 theorem rhintVecDrop_spec (hp : Placed code k) (hph : Placed ProverX64V3Clmul.Isa.IsaRHintRHint.code kh)
-    (hdk : DfKept) (hfree : FreeSpec rt Sf) (hS : Sf + 56 ≤ S) : StartK.RHintVecDropSpec rt S := by
+    (hfree : FreeSpec rt Sf) (hS : Sf + 56 ≤ S) : StartK.RHintVecDropSpec rt S := by
   intro σ bl m0 ⟨⟨hlen, htags⟩, hjt, hap, hpre⟩
   have eS : S - (vF.P + 8) + vF.P + 8 = S := by show S - (40 + 8) + 40 + 8 = S; omega
   have V := RHintDrop.pre_of (F := vF) ⟨by decide, by decide⟩ (by show 40 + 8 ≤ S; omega) hap hpre
   rw [hp.label entry_at, v_entry_eq]
-  refine Eventually.bind (vec_run hp hph hdk hfree (by show Sf + 8 ≤ S - (40 + 8); omega) V
+  refine Eventually.bind (vec_run hp hph hfree (by show Sf + 8 ≤ S - (40 + 8); omega) V
     ⟨hpre.2.2.2.2.1, hlen, htags, hpre.2.2.2.2.2.2.2.2, fun b hb ↦ (hpre.2.2.2.2.2.2.1 b hb).2, hjt⟩ rfl)
     fun st hd ↦ .done _ ?_
   obtain ⟨hpc, hrsp, hpost⟩ := hd.spec
@@ -531,7 +532,7 @@ theorem oLoop_ok (hp : Placed code k) : (oLoop k).Ok vF where
 /-- **`drop_glue::<Option<Vec<RHint>>>`'s run**: `None` frees nothing; `Some`, the elements' blocks,
 then the buffer's. -/
 theorem opt_run (hp : Placed code k) (hph : Placed ProverX64V3Clmul.Isa.IsaRHintRHint.code kh)
-    (hdk : DfKept) (hfree : FreeSpec rt Sf) (hSf : Sf + 8 ≤ S) (V : Pre vF rt S σ (objsV a) bl m0)
+    (hfree : FreeSpec rt Sf) (hSf : Sf + 8 ≤ S) (V : Pre vF rt S σ (objsV a) bl m0)
     (hnone : fieldOf m0.dmem a 0 = 2 ^ 64 - 1 → bl = [])
     (hsome : fieldOf m0.dmem a 0 ≠ 2 ^ 64 - 1 → VOk m0 a bl) (hdi : reg m0 .rdi = a) :
     Eventually (step1 Host.exe) (Done vF rt S σ bl m0) ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
@@ -547,7 +548,7 @@ theorem opt_run (hp : Placed code k) (hph : Placed ProverX64V3Clmul.Isa.IsaRHint
       (FE vF m0 m0 [(a, 24)] 0).load 1 (8 * f) 8 = BitVec.ofNat 64 (fieldOf m0.dmem a f) :=
     fun _ ↦ by rw [load_rest (r := 0) rfl]; rfl
   -- `b0`: the pushes, `None` tested.
-  refine df_then hdk (exec_at (R := fun st ↦ Match (FE vF m0 m0 [(a, 24)] 0) oq0.out st.data ∧
+  refine hm.df_then (exec_at (R := fun st ↦ Match (FE vF m0 m0 [(a, 24)] 0) oq0.out st.data ∧
       PcOk (FE vF m0 m0 [(a, 24)] 0) oq0.exit (Host.addrOf (k + b0Offset + b0.length)) st)
     (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) oq0.run hwf (fun _ h ↦ by rw [oq0_exit] at h; cases h) rfl hm
     fun st h1 h2 ↦ .done _ ⟨h1, h2⟩) fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
@@ -564,14 +565,14 @@ theorem opt_run (hp : Placed code k) (hph : Placed ProverX64V3Clmul.Isa.IsaRHint
     have P := V.pushed hwf hm1 oq0_find oq0_written oq0_regs.1
     have T1 : Tail vF rt S σ [] m0 st1.data [] st1 :=
       ⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, HoleKept.refl _⟩
-    exact ret_done V P hdk T1 (rest := []) (b7_in_code.trans hp.1 (List.cons_ne_nil _ _))
+    exact ret_done V P T1 (rest := []) (b7_in_code.trans hp.1 (List.cons_ne_nil _ _))
       (oq7_exit ▸ oq7.run) (wf0 ⟨V.frm_mapped (T1.kept P), V.frm_noWrap⟩) (m_nV T1.rsp) oq7_facts.1
       oq7_facts.2.1 oq7_facts.2.2.1
       (vcover (fun r hr ↦ hm1.regs r _ (oq0_regs.2 r hr)) oq7_facts.2.2.2) hpc1
   have B := hsome hN
   simp only [hN, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b0_next] at hpc1
   -- `b1`: the capacity, the buffer and the length; the length tested.
-  refine df_then hdk (exec_at (R := fun st ↦ Match (FE vF m0 m0 [(a, 24)] 0) oq1.out st.data ∧
+  refine hm1.df_then (exec_at (R := fun st ↦ Match (FE vF m0 m0 [(a, 24)] 0) oq1.out st.data ∧
       PcOk (FE vF m0 m0 [(a, 24)] 0) oq1.exit (Host.addrOf (k + b1Offset + b1.length)) st)
     (b1_in_code.trans hp.1 (List.cons_ne_nil _ _)) oq1.run hwf (fun _ h ↦ by rw [oq1_exit] at h; cases h)
     hpc1 hm1 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩) fun st2 ⟨hm2, hpc2⟩ hdf2 ↦ ?_
@@ -594,7 +595,7 @@ theorem opt_run (hp : Placed code k) (hph : Placed ProverX64V3Clmul.Isa.IsaRHint
       st.pc = Host.addrOf (k + b5Offset) → Eventually (step1 Host.exe) (Done vF rt S σ bl m0) st := by
     intro st T h15' hbx' hr' hpc
     have hkT := T.kept P
-    refine T.test hdk (b5_in_code.trans hp.1 (List.cons_ne_nil _ _)) (oq5_exit ▸ oq5.run)
+    refine T.test (b5_in_code.trans hp.1 (List.cons_ne_nil _ _)) (oq5_exit ▸ oq5.run)
       (wf0 ⟨V.frm_mapped hkT, V.frm_noWrap⟩) (m_nV T.rsp) rfl oq5_facts.1 ⟨oq5_facts.2.1, rfl⟩ hpc
       fun st5 T5 hm5 _ hpc5 ↦ ?_
     have hc : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .r15) (.reg .r15)) (.lit 0)).eval
@@ -614,7 +615,7 @@ theorem opt_run (hp : Placed code k) (hph : Placed ProverX64V3Clmul.Isa.IsaRHint
         List.map_eq_nil_iff.mp (by rw [hlast]; simp [vecFree, h0])
       rw [hnil, List.append_nil] at hsplit
       rw [← hsplit] at T5
-      exact ret_done V P hdk T5 (rest := []) (b7_in_code.trans hp.1 (List.cons_ne_nil _ _))
+      exact ret_done V P T5 (rest := []) (b7_in_code.trans hp.1 (List.cons_ne_nil _ _))
         (oq7_exit ▸ oq7.run) (wf0 ⟨V.frm_mapped (T5.kept P), V.frm_noWrap⟩) (m_nV T5.rsp) oq7_facts.1
         oq7_facts.2.1 oq7_facts.2.2.1 (vcover hr5 oq7_facts.2.2.2) hpc5
     · simp only [h0, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b5_next] at hpc5
@@ -623,7 +624,7 @@ theorem opt_run (hp : Placed code k) (hph : Placed ProverX64V3Clmul.Isa.IsaRHint
       obtain ⟨b, hb, hb1⟩ := List.map_eq_singleton_iff.mp hlast'
       rw [hb] at hsplit
       have hk5' := T5.kept P
-      exact free_done V P hdk (show Sf ≤ S by omega) hfree (b := b) hsplit.symm T5 (rest := [RHintDrop.got])
+      exact free_done V P (show Sf ≤ S by omega) hfree (b := b) hsplit.symm T5 (rest := [RHintDrop.got])
         (b6_in_code.trans hp.1 (List.cons_ne_nil _ _)) (oq6_exit ▸ oq6.run)
         (wf1 ⟨V.frm_mapped hk5', V.frm_noWrap⟩ (V.area_got hk5'))
         (m_gV T5.rsp fun _ hj ↦ RHintDrop.got_byteT V P T5 hj) oq6_facts.1 oq6_facts.2.1
@@ -641,7 +642,7 @@ theorem opt_run (hp : Placed code k) (hph : Placed ProverX64V3Clmul.Isa.IsaRHint
     exact fin st2 (by rw [hn0, Dk_zero]; exact T2) e15 ebx e2 hpc2
   simp only [hn0, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b1_next] at hpc2
   -- `b2`: the cursor at the buffer.
-  refine T2.write V P hdk (b2_in_code.trans hp.1 (List.cons_ne_nil _ _)) (oq2_exit ▸ oq2.run)
+  refine T2.write V P (b2_in_code.trans hp.1 (List.cons_ne_nil _ _)) (oq2_exit ▸ oq2.run)
     (fun _ h ↦ by cases h) (wf0 ⟨V.frm_mapped (T2.kept P), V.frm_noWrap⟩) (m_nV T2.rsp) rfl rfl
     (fun w hw ↦ by rw [oq2_facts.1] at hw; cases hw) ⟨oq2_facts.2.1, rfl⟩ hpc2 fun st3 T3 hm3 _ hpc3 ↦ ?_
   simp only [PcOk] at hpc3
@@ -657,7 +658,7 @@ theorem opt_run (hp : Placed code k) (hph : Placed ProverX64V3Clmul.Isa.IsaRHint
       cnt := by show st3.data.regs.get64 .r12 = _; rw [hk3 .r12 (by simp), e12, Nat.sub_zero]
       keep := fun _ _ ↦ rfl
       lt := Nat.pos_of_ne_zero hn0 }
-  refine elems V P B hph hdk hfree hSf (oLoop_ok hp) rfl rfl I hpc3 fun st' T' hks hpc' ↦ ?_
+  refine elems V P B hph hfree hSf (oLoop_ok hp) rfl rfl I hpc3 fun st' T' hks hpc' ↦ ?_
   have hkv : ∀ r ∈ [Reg64.r15, .rbx, .r13, .rbp], st'.data.regs.get64 r = st2.data.regs.get64 r := by
     intro r hr
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -671,14 +672,14 @@ theorem opt_run (hp : Placed code k) (hph : Placed ProverX64V3Clmul.Isa.IsaRHint
 /-- **`drop_glue::<Option<Vec<RHint>>>` meets `StartK.OptRHintVecDropSpec`**, placed at `k`, using
 `drop_glue::<RHint>`'s code and `free`'s contract with `Sf ≤ S - 56` bytes of stack. -/
 theorem optRHintVecDrop_spec (hp : Placed code k)
-    (hph : Placed ProverX64V3Clmul.Isa.IsaRHintRHint.code kh) (hdk : DfKept) (hfree : FreeSpec rt Sf)
+    (hph : Placed ProverX64V3Clmul.Isa.IsaRHintRHint.code kh) (hfree : FreeSpec rt Sf)
     (hS : Sf + 56 ≤ S) : StartK.OptRHintVecDropSpec rt S := by
   intro σ bl m0 ⟨hok, hjt, hap, hpre⟩
   have eS : S - (vF.P + 8) + vF.P + 8 = S := by show S - (40 + 8) + 40 + 8 = S; omega
   have V := RHintDrop.pre_of (F := vF) ⟨by decide, by decide⟩ (by show 40 + 8 ≤ S; omega) hap hpre
   rw [hp.label entry_at, o_entry_eq]
   have hmap := hpre.2.2.2.2.1
-  refine Eventually.bind (opt_run hp hph hdk hfree (by show Sf + 8 ≤ S - (40 + 8); omega) V
+  refine Eventually.bind (opt_run hp hph hfree (by show Sf + 8 ≤ S - (40 + 8); omega) V
     (fun hN ↦ List.map_eq_nil_iff.mp (by rw [hmap]; simp [optRHintVecFree, hN]))
     (fun hN ↦ ⟨by rw [hmap]; simp only [optRHintVecFree, hN, ↓reduceIte]; rfl, (hok hN).1, (hok hN).2,
       fun r hr ↦ hpre.2.2.2.2.2.2.2.2 r (by simp only [optRHintVecReads, hN, ↓reduceIte]; exact hr),

@@ -140,7 +140,7 @@ theorem At118At.to_built {Sr Sd S2 Sm Si : Nat} {d m1 : MachineData} {σ1 : RtSt
     (hP0 : PoolPlaced σ T pool wp cell sc mx.dmem) (hpl : 2 ≤ T → PoolPlaces σ T pool wp cell sc mx.dmem)
     (hG : PoolGiven rt σ tb off bl mx sc cold)
     (hT : GPowTablesAt σ mx.dmem) (hb : TablesBuilt mx.dmem) (hbl : BuildLink) (hpath : addrOf hrkPathError ≠ 0)
-    (B : ColdLibs rt (S + 8) Sr Sd S2 Sm Si tb off)
+    (B : ColdLibsDf rt (S + 8) Sr Sd S2 Sm Si tb off)
     (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
     (h : ProveExecutionHeldPre Hw shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (hstk : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → ¬ scratchRet mx (S + hF.P + 8) q)
@@ -203,8 +203,8 @@ theorem prove_execution_to_build_causes {Sf Sl Sr Sd S2 Sm Si : Nat} {Lc : Prove
     (hP0 : PoolPlaced σ T pool wp cell sc mx.dmem) (hpl : 2 ≤ T → PoolPlaces σ T pool wp cell sc mx.dmem)
     (hG : PoolGiven rt σ tb off bl mx sc cold)
     (hT : GPowTablesAt σ mx.dmem) (hb : TablesBuilt mx.dmem) (hbl : BuildLink) (hpath : addrOf hrkPathError ≠ 0)
-    (hdk : NativeRustcX64.DfKept) (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
-    (hlo : LayoutCall rt S Sl szs secs sp sq sv) (B : ColdLibs rt (S + 8) Sr Sd S2 Sm Si tb off)
+    (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
+    (hlo : LayoutCall rt S Sl szs secs sp sq sv) (B : ColdLibsDf rt (S + 8) Sr Sd S2 Sm Si tb off)
     (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
     (h : ProveExecutionHeldPre Hw shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (hstk : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → ¬ scratchRet mx (S + hF.P + 8) q)
@@ -219,7 +219,7 @@ theorem prove_execution_to_build_causes {Sf Sl Sr Sd S2 Sm Si : Nat} {Lc : Prove
       ProveStopOf Lc rt S Si tb off k (fun _ ↦ False) mx st) ⟨mx, Host.addrOf k⟩ := by
   obtain ⟨_, hp2⟩ := K.dropTrace
   have hla : LiveApart σ mx.dmem := h.1.1.1.2.2.1
-  refine (untie (G := fun _ ↦ False) (.refl _) ((front_run_alloc (C := C) W hT hla K.main hp2 hdk hSf hfree
+  refine (untie (G := fun _ ↦ False) (.refl _) ((front_run_alloc (C := C) W hT hla K.main hp2 hSf hfree
     (headRepr_run Block) hlo h hL hM fun _ hA ↦ powLens_of hrun h.1 hL hA).mono fun _ hs ↦ .inr hs)).bind
     fun st ⟨hs, hr⟩ ↦ ?_
   rcases hs with hs | ⟨hpc, d, σ1, h1⟩ | hs | hs
@@ -235,14 +235,14 @@ theorem prove_execution_to_build_causes {Sf Sl Sr Sd S2 Sm Si : Nat} {Lc : Prove
 
 The premises that no theorem of the package gives: on the entry's state `W`, `hP0`, `hpl`, `hG`, `hT`, `hb`, `hstk`; on
 the caller `hL`, `hM`, `hC`; on the run `hrun`, `hspan`; on the linked file `K`, `hlo`, `hbl`, `hpath`, `hc`, `hw`; and
-the library with the stacks (`B`, `hdk`, `hfree`). -/
+the library with the stacks (`B`, `hfree`). -/
 theorem prove_execution_to_build {Sf Sl Sr Sd S2 Sm Si : Nat} (K : RunCode k)
     (W : WarmBaseAt cold σ mx tb off (S + hF.P + 8) unit R buf cap T pool wp cell sc)
     (hP0 : PoolPlaced σ T pool wp cell sc mx.dmem) (hpl : 2 ≤ T → PoolPlaces σ T pool wp cell sc mx.dmem)
     (hG : PoolGiven rt σ tb off bl mx sc cold)
     (hT : GPowTablesAt σ mx.dmem) (hb : TablesBuilt mx.dmem) (hbl : BuildLink) (hpath : addrOf hrkPathError ≠ 0)
-    (hdk : NativeRustcX64.DfKept) (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
-    (hlo : LayoutCall rt S Sl szs secs sp sq sv) (B : ColdLibs rt (S + 8) Sr Sd S2 Sm Si tb off)
+    (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
+    (hlo : LayoutCall rt S Sl szs secs sp sq sv) (B : ColdLibsDf rt (S + 8) Sr Sd S2 Sm Si tb off)
     (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
     (h : ProveExecutionHeldPre Hw shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (hstk : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → ¬ scratchRet mx (S + hF.P + 8) q)
@@ -255,7 +255,7 @@ theorem prove_execution_to_build {Sf Sl Sr Sd S2 Sm Si : Nat} (K : RunCode k)
         (publicInputDigest x.input) mx st.data) ∨
       FrontErr Hw C rt S k σ x program e ks ebl kbl ρ mx st ∨
       ProveStop rt S Si tb off k (fun _ ↦ False) mx st) ⟨mx, Host.addrOf k⟩ :=
-  (prove_execution_to_build_causes ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause K W hP0 hpl hG hT hb hbl hpath hdk hSf hfree hlo B hc hw h hstk hL hM hC hrun hspan).mono fun _ ↦ (Or.imp_right (Or.imp_right ProveStopOf.main))
+  (prove_execution_to_build_causes ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause K W hP0 hpl hG hT hb hbl hpath hSf hfree hlo B hc hw h hstk hL hM hC hrun hspan).mono fun _ ↦ (Or.imp_right (Or.imp_right ProveStopOf.main))
 
 /-- **`prove_execution_to_ood` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
 theorem prove_execution_to_ood_causes {Sf Sl Sr Sd S2 Sm Si S0 Sw : Nat} {Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnds} (hLc : ProverAsm.Contract.Prove.EntryImage.HasAlloc Lc) (K : RunCode k)
@@ -263,8 +263,8 @@ theorem prove_execution_to_ood_causes {Sf Sl Sr Sd S2 Sm Si S0 Sw : Nat} {Lc : P
     (hP0 : PoolPlaced σ T pool wp cell sc mx.dmem) (hpl : 2 ≤ T → PoolPlaces σ T pool wp cell sc mx.dmem)
     (hG : PoolGiven rt σ tb off bl mx sc cold)
     (hT : GPowTablesAt σ mx.dmem) (hb : TablesBuilt mx.dmem) (hbl : BuildLink) (hpath : addrOf hrkPathError ≠ 0)
-    (hdk : NativeRustcX64.DfKept) (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
-    (hlo : LayoutCall rt S Sl szs secs sp sq sv) (B : ColdLibs rt (S + 8) Sr Sd S2 Sm Si tb off)
+    (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
+    (hlo : LayoutCall rt S Sl szs secs sp sq sv) (B : ColdLibsDf rt (S + 8) Sr Sd S2 Sm Si tb off)
     (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
     (hR : RuntimeContracts rt S0 Sw tb cell off) (hSw : jobStack S0 ≤ Sw) (hS : commitStack S0 ≤ S + 8)
     (hbc : ProverAsm.Runtime.BcmpSpecDf S0)
@@ -281,14 +281,14 @@ theorem prove_execution_to_ood_causes {Sf Sl Sr Sd S2 Sm Si S0 Sw : Nat} {Lc : P
       ProveStopOf Lc rt S Si tb off k (BuiltAt cold rt (S + 8) σ T pool wp cell tb off sc e program ks
         (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
         (publicInputDigest x.input) mx) mx st) ⟨mx, Host.addrOf k⟩ := by
-  refine (prove_execution_to_build_causes hLc (C := C) K W hP0 hpl hG hT hb hbl hpath hdk hSf hfree hlo B hc hw h hstk hL hM hC
+  refine (prove_execution_to_build_causes hLc (C := C) K W hP0 hpl hG hT hb hbl hpath hSf hfree hlo B hc hw h hstk hL hM hC
     hrun hspan).bind fun st hs ↦ ?_
   rcases hs with ⟨hpc, hB⟩ | hs | hs
   · obtain ⟨m2, pc⟩ := st
     obtain rfl : pc = _ := hpc
     obtain ⟨a, σ1, m1, σ', T', pool', wp', sc', W', Q, hF⟩ := id hB
     obtain ⟨_, _, hA⟩ := hF.start
-    exact (hA.toOod_run K hF.image hR hbc hdk hfree hSw hS (by omega) hF.tbs hF.offEq).mono fun st hs ↦
+    exact (hA.toOod_run K hF.image hR hbc hfree hSw hS (by omega) hF.tbs hF.offEq).mono fun st hs ↦
       hs.imp (fun ⟨hpc, hx⟩ ↦ ⟨hpc, hF.hole.trans hx.hole, _, _, _, _, _, _, _, _, _, _, m2, hF, hx⟩)
         fun hx ↦ .inr (.commit m2 hB hx)
   · exact .done _ (.inr (.inl hs))
@@ -305,8 +305,8 @@ theorem prove_execution_to_ood {Sf Sl Sr Sd S2 Sm Si S0 Sw : Nat} (K : RunCode k
     (hP0 : PoolPlaced σ T pool wp cell sc mx.dmem) (hpl : 2 ≤ T → PoolPlaces σ T pool wp cell sc mx.dmem)
     (hG : PoolGiven rt σ tb off bl mx sc cold)
     (hT : GPowTablesAt σ mx.dmem) (hb : TablesBuilt mx.dmem) (hbl : BuildLink) (hpath : addrOf hrkPathError ≠ 0)
-    (hdk : NativeRustcX64.DfKept) (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
-    (hlo : LayoutCall rt S Sl szs secs sp sq sv) (B : ColdLibs rt (S + 8) Sr Sd S2 Sm Si tb off)
+    (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
+    (hlo : LayoutCall rt S Sl szs secs sp sq sv) (B : ColdLibsDf rt (S + 8) Sr Sd S2 Sm Si tb off)
     (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
     (hR : RuntimeContracts rt S0 Sw tb cell off) (hSw : jobStack S0 ≤ Sw) (hS : commitStack S0 ≤ S + 8)
     (hbc : ProverAsm.Runtime.BcmpSpecDf S0)
@@ -323,7 +323,7 @@ theorem prove_execution_to_ood {Sf Sl Sr Sd S2 Sm Si S0 Sw : Nat} (K : RunCode k
       ProveStop rt S Si tb off k (BuiltAt cold rt (S + 8) σ T pool wp cell tb off sc e program ks
         (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
         (publicInputDigest x.input) mx) mx st) ⟨mx, Host.addrOf k⟩ :=
-  (prove_execution_to_ood_causes ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause K W hP0 hpl hG hT hb hbl hpath hdk hSf hfree hlo B hc hw hR hSw hS hbc h hstk hL hM hC hrun hspan).mono fun _ ↦ (Or.imp_right (Or.imp_right ProveStopOf.main))
+  (prove_execution_to_ood_causes ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause K W hP0 hpl hG hT hb hbl hpath hSf hfree hlo B hc hw hR hSw hS hbc h hstk hL hM hC hrun hspan).mono fun _ ↦ (Or.imp_right (Or.imp_right ProveStopOf.main))
 
 /-- **`prove_execution_to_ood_shared` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
 theorem prove_execution_to_ood_shared_causes {Z H : BitVec 64 → Prop} {σ0 σs : RtState} {m0 ms : MachineData}
@@ -332,8 +332,8 @@ theorem prove_execution_to_ood_shared_causes {Z H : BitVec 64 → Prop} {σ0 σs
     (himg : CallImage proveImageAll σ0 tb off n unit R buf cap m0) (hZ : ∀ q, Z q → ¬ InRegions proveImageAll.fixed q)
     (hu : HoleUnmapped m0.dmem) (ht : ∃ nt < 2 ^ 64, TopologyAt nt mx.dmem)
     (hb : TablesBuilt mx.dmem) (hbl : BuildLink) (hpath : addrOf hrkPathError ≠ 0)
-    (hdk : NativeRustcX64.DfKept) (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
-    (hlo : LayoutCall rt S Sl szs secs sp sq sv) (B : ColdLibs rt (S + 8) Sr Sd S2 Sm Si tb off)
+    (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
+    (hlo : LayoutCall rt S Sl szs secs sp sq sv) (B : ColdLibsDf rt (S + 8) Sr Sd S2 Sm Si tb off)
     (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
     (hR : RuntimeContracts rt S0 Sw tb cell off) (hSw : jobStack S0 ≤ Sw) (hS : commitStack S0 ≤ S + 8)
     (hbc : ProverAsm.Runtime.BcmpSpecDf S0)
@@ -352,7 +352,7 @@ theorem prove_execution_to_ood_shared_causes {Z H : BitVec 64 → Prop} {σ0 σs
           (publicInputDigest x.input) mx) mx st) ⟨mx, Host.addrOf k⟩ := by
   obtain ⟨cold, T, pool, wp, sc, hW, hT, hpre, hpl, hG, hP⟩ := pool_shared h himg hZ hu hpath ht
   exact ⟨cold, T, pool, wp, sc, hW, prove_execution_to_ood_causes hLc (C := C) K hW hP hpl hG hT hb
-    hbl hpath hdk hSf hfree hlo B hc hw hR hSw hS hbc hpre hstk hL hM hC hrun hspan⟩
+    hbl hpath hSf hfree hlo B hc hw hR hSw hS hbc hpre hstk hL hM hC hrun hspan⟩
 
 /-- **`prove_execution` from its entry in `cpu::prove`'s run to the end of `ood_sample` (3748)**, whether or not the
 pool is set up there: an earlier call or `execute_with` may have done it, or the build does it.
@@ -365,8 +365,8 @@ theorem prove_execution_to_ood_shared {Z H : BitVec 64 → Prop} {σ0 σs : RtSt
     (himg : CallImage proveImageAll σ0 tb off n unit R buf cap m0) (hZ : ∀ q, Z q → ¬ InRegions proveImageAll.fixed q)
     (hu : HoleUnmapped m0.dmem) (ht : ∃ nt < 2 ^ 64, TopologyAt nt mx.dmem)
     (hb : TablesBuilt mx.dmem) (hbl : BuildLink) (hpath : addrOf hrkPathError ≠ 0)
-    (hdk : NativeRustcX64.DfKept) (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
-    (hlo : LayoutCall rt S Sl szs secs sp sq sv) (B : ColdLibs rt (S + 8) Sr Sd S2 Sm Si tb off)
+    (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
+    (hlo : LayoutCall rt S Sl szs secs sp sq sv) (B : ColdLibsDf rt (S + 8) Sr Sd S2 Sm Si tb off)
     (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
     (hR : RuntimeContracts rt S0 Sw tb cell off) (hSw : jobStack S0 ≤ Sw) (hS : commitStack S0 ≤ S + 8)
     (hbc : ProverAsm.Runtime.BcmpSpecDf S0)
@@ -383,7 +383,7 @@ theorem prove_execution_to_ood_shared {Z H : BitVec 64 → Prop} {σ0 σs : RtSt
         ProveStop rt S Si tb off k (BuiltAt cold rt (S + 8) σ T pool wp cell tb off sc e program ks
           (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
           (publicInputDigest x.input) mx) mx st) ⟨mx, Host.addrOf k⟩ :=
-  let ⟨cold, T, pool, wp, sc, hW, h⟩ := prove_execution_to_ood_shared_causes ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause K h himg hZ hu ht hb hbl hpath hdk hSf hfree hlo B hc hw hR hSw hS hbc hstk hL hM hC hrun hspan
+  let ⟨cold, T, pool, wp, sc, hW, h⟩ := prove_execution_to_ood_shared_causes ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause K h himg hZ hu ht hb hbl hpath hSf hfree hlo B hc hw hR hSw hS hbc hstk hL hM hC hrun hspan
   ⟨cold, T, pool, wp, sc, hW, h.mono fun _ ↦ (Or.imp_right (Or.imp_right ProveStopOf.main))⟩
 
 end

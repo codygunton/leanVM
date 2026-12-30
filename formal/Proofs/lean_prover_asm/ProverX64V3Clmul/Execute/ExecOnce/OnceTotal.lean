@@ -157,7 +157,7 @@ theorem back_seg_way {ι : Type} {Way : ι → (MachineState → Prop) → Machi
       (program.decoded.compiled program.decoded.hints) program.decoded.witness wb x.prog x.input.word0 x.input.word1 rt S T (HeapByte Z σ0 m0)
       (fun R bl ↦ CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t st.data R bl ∧
         TightAt R (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams st.data) true r Hq t st)
-    (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame) (hdk : DfKept)
+    (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame)
     (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km)
     {X : ι → MachineData → Prop} (hseg : ∀ (R H1 : BitVec 64 → Prop) (r1 : RtState) (bl : List Region) (t : Option Hints.GPowHdr),
       (∀ W : BitVec 64 → Prop, (∀ q, W q → HeapByte Z σ0 m0 q) → SegRunPre (fixedKit R rowsHeld) (topoEnv W) rt S r1 (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog T
@@ -201,7 +201,7 @@ theorem back_seg_way {ι : Type} {Way : ι → (MachineState → Prop) → Machi
   · -- `Ok(false)`
     obtain ⟨rfl, ⟨z, es', hz⟩, ht0, ht1⟩ := hres
     rw [List.append_nil] at hstep
-    exact (seg_post_none (Block := Block) (Rel := pagedRunOf PagesOf (serialExec program y es) ⟨y.2.2.toList⟩) (whole_stable _) h hm2 hs2 rfl hpl he hlv hlb hC hfree hfs hSf hdk hkr hkm
+    exact (seg_post_none (Block := Block) (Rel := pagedRunOf PagesOf (serialExec program y es) ⟨y.2.2.toList⟩) (whole_stable _) h hm2 hs2 rfl hpl he hlv hlb hC hfree hfs hSf hkr hkm
       (fun _ ↦ False.elim) hA hm hd hrt hb hB hN hrest h1 hla h3 h4 rfl hstep hpc2 hsp2 (heldRows_fixed _) hz ⟨ht0, ht1⟩ (.inl ⟨rfl, rfl⟩)).mono fun _ ⟨a1, a2, a3⟩ ↦ .inl ⟨a1, a2, post_pagedOf a3⟩
   · -- `Ok(true)`
     obtain ⟨rfl, ⟨rows, hrows, hz⟩, ht0, ht1, hn⟩ := hres
@@ -232,7 +232,7 @@ theorem back_seg {Block : Type} {y : WalkState GPow} {es : List Emit} {m1 : Prov
       (program.decoded.compiled program.decoded.hints) program.decoded.witness wb x.prog x.input.word0 x.input.word1 rt S T (HeapByte Z σ0 m0)
       (fun R bl ↦ CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t st.data R bl ∧
         TightAt R (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams st.data) true r Hq t st)
-    (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame) (hdk : DfKept)
+    (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame)
     (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km)
     (hseg : SegRunIn Stp (onceVocab tb cell off σs ms w0).whole rt S (HeapByte Z σ0 m0)
       fun plan T s r t m1 R bl ↦ plan = (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 ∧ s = seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1 ∧ NoWrap (reg m1 .rsi) 48 ∧
@@ -241,7 +241,7 @@ theorem back_seg {Block : Type} {y : WalkState GPow} {es : List Emit} {m1 : Prov
       ExecuteOncePost (onceVocab tb cell off σs ms w0).whole (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) rt (S + segRunFrame + frameSize) σ H program true
         m st'.data) ∨ Stp st') st := by
   obtain ⟨-, -, h⟩ := back_seg_way (ι := Unit) (Way := fun _ Q st ↦ Eventually (step1 Host.exe) (fun r ↦ Q r ∨ Stp r) st)
-    (fun h hq ↦ Eventually.bind h fun r h ↦ h.elim (hq r) fun h ↦ .done _ (.inr h)) (Block := Block) hpl h hsp hv hO hP hC hser hout htop h2 hlv hlb b1 hc hfree hfs hSf hdk hkr hkm (X := fun _ _ ↦ True)
+    (fun h hq ↦ Eventually.bind h fun r h ↦ h.elim (hq r) fun h ↦ .done _ (.inr h)) (Block := Block) hpl h hsp hv hO hP hC hser hout htop h2 hlv hlb b1 hc hfree hfs hSf hkr hkm (X := fun _ _ ↦ True)
     fun R H1 r1 bl t k1 k2 k3 kt k4 k5 ↦ ⟨(), trivial, hseg R r1 H1 _ _ T _ bl t st.data ⟨k1, ⟨rfl, rfl, k2, k3, kt⟩, k4, k5⟩⟩
   exact h
 
@@ -352,7 +352,7 @@ theorem once_known {Block : Type} {n St Sp Sd : Nat} {y : WalkState GPow} {es : 
       ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl seg { m with dmem := w } →
       EnvLookupP (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
     (hvi : ∀ q, InRange (reg m .r9) 24 q → ¬ ProverAsm.Statement.TranscriptTier.InRegions proveImage.fixed q)
-    (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame) (hdk : DfKept)
+    (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame)
     (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km)
     (hseg : SegRunIn Stp (onceVocab tb cell off σs ms w0).whole rt S (HeapByte Z σ0 m0)
       fun plan T s r t m1 R bl ↦ plan = (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 ∧ s = seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1 ∧ NoWrap (reg m1 .rsi) 48 ∧
@@ -380,7 +380,7 @@ theorem once_known {Block : Type} {n St Sp Sd : Nat} {y : WalkState GPow} {es : 
   rcases hst with hst | ⟨w, T, r, t, Hq, hout, hT, b1, -, h2, hlv, hlb, hc⟩
   · exact .done _ (.inr hst)
   cases seg with
-  | true => exact back_seg hpl h hsp hv hO hP hLab hser hout htop h2 hlv hlb b1 hc hfree hfs hSf hdk hkr hkm hseg
+  | true => exact back_seg hpl h hsp hv hO hP hLab hser hout htop h2 hlv hlb b1 hc hfree hfs hSf hkr hkm hseg
   | false => exact back_walk hpl h hsp hv hO hP hLab hser hout htop hT h2 hlv hlb b1 hc hfree hwalk
 
 end

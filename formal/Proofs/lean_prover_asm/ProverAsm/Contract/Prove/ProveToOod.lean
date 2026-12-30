@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.DispKit.LibDf
+public import ProverAsm.Contract.Prove.ProveLibraryDf
 public import ProverAsm.Contract.Prove.FirstCall
 public import ProverAsm.Contract.Prove.RunSizesOf
 public import ProverAsm.Contract.Prove.ToOod
@@ -81,6 +83,11 @@ structure ProveLibrary [Host] (rt : Runtime) (S Sw So : Nat) (tb cell : BitVec 6
   layout : 2 * rt.budget + 9936 ≤ S
   once : So + 1696 ≤ S
   worker : rt.budget + 51888 ≤ Sw
+
+/-- **`ProveLibrary` gives the library without `DfKept`**, on a host where every step keeps the direction flag. -/
+theorem ProveLibrary.toDf [Host] {rt : Runtime} {S Sw So off : Nat} {tb cell : BitVec 64} (B : ProveLibrary rt S Sw So tb cell off) :
+    ProveLibraryDf rt S Sw So tb cell off :=
+  ⟨B.contracts, .of_contracts B.df B.contracts, B.build, B.layout, B.once, B.worker⟩
 
 /-- **What the executor's model gives** for the input `x`: each run of `execute_with` is one of `execute_once`'s
 (`OnceRuns`), and a run that it returns has the rows and the counters of a run of the machine, with fewer than `2^60`
@@ -250,7 +257,7 @@ private theorem isa_placed (h : ListPlaced) (i : Nat) {l : String} {F : Program}
 
 /-- **`prove_execution_ends` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
 theorem prove_execution_ends_causes {Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnds} (hLc : ProverAsm.Contract.Prove.EntryImage.HasAlloc Lc) (K : RunCode cd) (L : ProveLink) (E : LayoutSecs szs secs sp sq sv)
-    (B : ProveLibrary b.rt b.S Sw So tb cell off) (X : ProveModel C Rel x) {σ : RtState}
+    (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (X : ProveModel C Rel x) {σ : RtState}
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} (A : AtProve b tb cell off Hm x σ
     program bl m)
     {st : MachineState} (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0
@@ -279,12 +286,12 @@ theorem prove_execution_ends_causes {Lc : ProverAsm.Contract.Prove.EntryImage.La
   have hlib := contracts_up B.contracts.1 (Nat.le_refl _)
   obtain ⟨cold, T, pool, wp, sc, hW, hrun'⟩ := prove_execution_to_ood_shared_causes hLc (C := C) K he' A.shared.image
       A.shared.writes
-    A.shared.hole ht hb L.build L.path B.df (by omega) hlib.2.2.2.2.2.2.2.2.1
+    A.shared.hole ht hb L.build L.path (by omega) hlib.2.2.2.2.2.2.2.2.1
     (LayoutCall.of_run K (LayoutLib.of_contracts B.contracts.1 (Nat.le_add_right _ 176)) E (by omega) (by omega) (by
     omega)
       (by omega))
-    (ColdLibs.of_contracts B.contracts B.df (by omega) B.worker) L.commit L.claim B.contracts
-    (by have := B.worker; omega) (by omega) (.of_kept B.df hlib.2.2.2.1) hstk hL hM hC hrun (X.span program e ks A.made
+    (ColdLibsDf.of_contracts B.contracts B.df (by omega) B.worker) L.commit L.claim B.contracts
+    (by have := B.worker; omega) (by omega) B.df.bcmp hstk hL hM hC hrun (X.span program e ks A.made
     hran)
   have hA : AtProveExecution C b tb cell off Hm x σ program bl m σ1 e ks ebl kbl mx cold T pool wp sc :=
     ⟨A, hran, ⟨H, he⟩, hc, hb, hz, by rw [hS]; exact hW⟩
@@ -296,7 +303,7 @@ theorem prove_execution_ends_causes {Lc : ProverAsm.Contract.Prove.EntryImage.La
 
 /-- **From `prove_execution`'s entry in the call to the end of `ood_sample`.** -/
 theorem prove_execution_ends (K : RunCode cd) (L : ProveLink) (E : LayoutSecs szs secs sp sq sv)
-    (B : ProveLibrary b.rt b.S Sw So tb cell off) (X : ProveModel C Rel x) {σ : RtState}
+    (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (X : ProveModel C Rel x) {σ : RtState}
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} (A : AtProve b tb cell off Hm x σ
     program bl m)
     {st : MachineState} (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0
@@ -312,7 +319,7 @@ theorem prove_to_ood_causes
     -- The linked file.
     (L : ProveLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library.
-    (B : ProveLibrary b.rt b.S Sw So tb cell off)
+    (B : ProveLibraryDf b.rt b.S Sw So tb cell off)
     -- The state at the call, with the input.
     (I : LegalCall b x R tb cell off M t)
     -- The contracts of `start` and of `execute_once`, and the executor's model.
@@ -330,7 +337,7 @@ theorem prove_to_ood_causes
   have hlib0 := contracts_up B.contracts.1 (Nat.le_refl _)
   obtain ⟨kd, hkd⟩ := isa_placed hl 31 rfl
   obtain ⟨kh, hkh⟩ := isa_placed hl 19 rfl
-  have hdrop := ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh B.df
+  have hdrop := ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh
     hlib0.2.2.2.2.2.2.2.2.1 (by omega)
   refine (prove_to_execution_run (C := C) (XR := runRepr Block) (Rel := Rel) (So := So) (Sc := b.S - 1024) K I.hyp
     I.image I.hole I.ready I.safe I.mapped I.cellEq I.inputHole I.apart hp hstart L.path I.keys I.inputMapped I.live
@@ -349,7 +356,7 @@ theorem prove_to_ood
     -- The linked file.
     (L : ProveLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library.
-    (B : ProveLibrary b.rt b.S Sw So tb cell off)
+    (B : ProveLibraryDf b.rt b.S Sw So tb cell off)
     -- The state at the call, with the input.
     (I : LegalCall b x R tb cell off M t)
     -- The contracts of `start` and of `execute_once`, and the executor's model.
@@ -389,7 +396,7 @@ theorem prove_to_ood_first_causes
     -- The linked file.
     (L : ProveLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library.
-    (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
+    (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
     -- The first state of the process.
     (hI : LoadedImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0)
     (hP : ProcessStart b.σ₀ tb off b.m0.dmem)
@@ -417,7 +424,7 @@ theorem prove_to_ood_first
     -- The linked file.
     (L : ProveLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library.
-    (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
+    (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
     -- The first state of the process.
     (hI : LoadedImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0)
     (hP : ProcessStart b.σ₀ tb off b.m0.dmem)

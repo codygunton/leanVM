@@ -19,7 +19,7 @@ import ProverAsm.Heavy
 
 `packets_run`: from the build's start the machine reaches the window (1856), the model's `KECCAK` state in it (2009), the build's end with the model's witness as the commitment's
 message (2656), and the return of the trace's drop (2658), each with the state that the next stage takes (`PacketCuts`); or it is at a stop of the build. The cases: a pool that is
-there, no pool and one thread, no pool and more. Its premises beside `Entry` are the placed code, the library with its stacks (`ColdLibs`), `BuildRest`, and that `TABLES` is built.
+there, no pool and one thread, no pool and more. Its premises beside `Entry` are the placed code, the library with its stacks (`ColdLibsDf`), `BuildRest`, and that `TABLES` is built.
 -/
 
 namespace ProverAsm.Contract.Prove.Handoff
@@ -118,7 +118,7 @@ private theorem end_of_build [Host] {rt rt₀ : Runtime} {S Sr Sd S2 Sm Si k : N
     {x : ProverAsm.Statement.Input} {pi : BitVec 64} {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
     {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} {cold : Option Nat} {T₀ T : Nat} {pool₀ wp₀ pool wp : BitVec 64}
     {sc₀ sc : Scratches} {w : ProverAsm.Model.Witness.Columns.StackWitness} {cut : MachineData} {stop : MachineState}
-    (K : RunCode k) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff)
+    (K : RunCode k) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
     (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (hpow : ProgramPowersAt σ m.dmem)
     (W : WarmStartAt cold rt₀ S σ tb tlsOff x.prog img steps a T₀ pool₀ wp₀ sc₀ m) (hpc : stop.pc = Host.addrOf (k + 2656))
     (E : EndAt rt S σ σb T pool wp tb tlsOff sc a w (ProverAsm.Layout.X64.Build.stackQ cut) (fiatShamirIv (bytecodeWords x.prog))
@@ -130,7 +130,7 @@ private theorem end_of_build [Host] {rt rt₀ : Runtime} {S Sr Sd S2 Sm Si k : N
   obtain ⟨_, hdropc⟩ := K.dropTrace
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, hcb, -⟩ := K.build
   have hL := B.fillL
-  have hdrop := ProverX64V3Clmul.Shim.Drop.Trace.dropTrace_nostop (S := Sr + 48) hdropc B.df B.free (Nat.le_refl _)
+  have hdrop := ProverX64V3Clmul.Shim.Drop.Trace.dropTrace_nostop (S := Sr + 48) hdropc B.free (Nat.le_refl _)
   obtain ⟨chunk, h0, hbuild⟩ := E.build
   have hfr : ∀ k, frameAt m k = frameAt stop.data k := fun k ↦ by
     unfold frameAt
@@ -161,7 +161,7 @@ private theorem end_of_build [Host] {rt rt₀ : Runtime} {S Sr Sd S2 Sm Si k : N
 private theorem run_warm [Host] {Ep : MachineState → Prop} {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat}
     {x : ProverAsm.Statement.Input} {pi : BitVec 64} {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
     {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} (K : RunCode k)
-    (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff)
+    (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : ProgramPowersAt σ m.dmem)
     {T : Nat} {pool wp : BitVec 64} {sc : Scratches}
     (htb : sc.tbs 0 = tb) (hoff : sc.off = tlsOff) (hT : T < 2 ^ 64)
@@ -237,7 +237,7 @@ private theorem run_warm [Host] {Ep : MachineState → Prop} {rt : Runtime} {S S
 private theorem run_one [Host] {Ep : MachineState → Prop} {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat}
     {x : ProverAsm.Statement.Input} {pi : BitVec 64} {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
     {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} (K : RunCode k)
-    (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff)
+    (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : ProgramPowersAt σ m.dmem)
     {line : BitVec 64 × Nat} (ht : TopologyAt 1 m.dmem) (hc : ColdAt proveImage rt σ tb tlsOff line m)
     (ho : RegionsApart [(scratchCell tb tlsOff, scratchCellBytes), lineBlock line]
@@ -260,7 +260,7 @@ private theorem run_one [Host] {Ep : MachineState → Prop} {rt : Runtime} {S Sr
 private theorem run_two [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat}
     {x : ProverAsm.Statement.Input} {pi : BitVec 64} {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
     {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) Si tb tlsOff) (K : RunCode k)
-    (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff)
+    (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : ProgramPowersAt σ m.dmem)
     {T : Nat} {line : BitVec 64 × Nat} (h2 : 2 ≤ T) (hT : T < 2 ^ 64) (ht : TopologyAt T m.dmem)
     (hc : ColdAt proveImage rt σ tb tlsOff line m)
@@ -353,7 +353,7 @@ for every state of the pool and every count of threads. The setup of `POOL` ends
 theorem packets_run_ends [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat}
     {x : ProverAsm.Statement.Input} {pi : BitVec 64} {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
     {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) Si tb tlsOff) (K : RunCode k)
-    (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff)
+    (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m) :
     Eventually (step1 Host.exe) (PacketCutsOf Ep rt S k σ tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩ := by
   have n1 := R.window.warm_reads F
@@ -378,10 +378,10 @@ for every state of the pool and every count of threads. -/
 theorem packets_run [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat}
     {x : ProverAsm.Statement.Input} {pi : BitVec 64} {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
     {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} (K : RunCode k)
-    (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff)
+    (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m) :
     Eventually (step1 Host.exe) (PacketCuts rt S k σ tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩ :=
-  packets_run_ends (fun _ ↦ .of_spec B.df (ProverX64V3Clmul.Runtime.pool_init_hole B.pool)) K F B hpow R
+  packets_run_ends (fun _ ↦ B.df.hole _) K F B hpow R
 
 end
 

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.DispKit.LibDf
 public import ProverX64V3Clmul.Execute.ExecOnce.CallsFrom
 public import ProverX64V3Clmul.Execute.ExecOnce.EntryFrom
 public import ProverX64V3Clmul.Execute.ExecOnce.TopoHist
@@ -82,6 +83,8 @@ structure PlanSite [Host] (Stp : MachineState → Prop) (rt : Runtime) (c : Call
   roomP : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S
   topo : TopologyInitSpec rt St tb
   pool : PoolInitSpec rt Sp tb off
+  /-- The two setups return with the direction flag clear. -/
+  flag : ProverX64V3Clmul.DispKit.SetupsDf rt St Sp tb off
   roomD : Sd + drainFrame ≤ c.S
   budget : rt.budget ≤ Sd + drainFrame
   drain : DrainSpecMachine rt Sd cell off
@@ -245,7 +248,7 @@ theorem dispatch_of_entry {V : ExecVocab} (hpl : Placed code k)
     have hi' : i < (program.decoded.witness.map (·.1)).length := hi
     have := (hnm.getElem?_inj (Nat.lt_trans hj hi')).mp hE
     omega
-  refine ⟨ctrl, N, hM, (head_run hpl he he1 he2 hidx L.bcmp L.df hfmt hnew L.calloc L.malloc (htls.plain _)
+  refine ⟨ctrl, N, hM, (head_run hpl he he1 he2 hidx L.bcmp hfmt hnew L.calloc L.malloc (htls.plain _)
     hD.lone.plt).bind fun s1 a1 ↦ ?_⟩
   rcases a1 with ⟨g, a1⟩ | a1 | a1
   rotate_left
@@ -263,7 +266,7 @@ theorem dispatch_of_entry {V : ExecVocab} (hpl : Placed code k)
     · exact h.progGot.at_byte hq
     · exact (h.rt.2.2.2.2.1.2.1 b (h.blLive b hb)).at_byte hq
   have hcnt : (program.decoded.hints.flatMap (·.2)).length < 2 ^ 32 := (seed_sizes hsp hv hmf).1
-  exact (dispatch_381 (σs := σs) (ms := ms) hpl he he2 hD.lab hD.vtNw L.df hset hcs hD.roomT hD.roomP hD.topo hD.pool rfl
+  exact (dispatch_381 (σs := σs) (ms := ms) hpl he he2 hD.lab hD.vtNw hD.flag hset hcs hD.roomT hD.roomP hD.topo hD.pool rfl
     hD.img hro hmap hgot hM hcnt hD.plan hD.vt hD.roomD hD.budget hst hD.drain hD.lone hD.clos hlink a1).mono
     fun s2 a2 ↦ a2.imp_right fun ⟨b1, E, ph, hx, hp, T, hT, ht⟩ ↦ ⟨_, b1, E, ph, _, T, hx, hp, hT, ht⟩
 

@@ -25,8 +25,8 @@ variable [Host]
 /-- **`walk::<Mem>` meets its contract**, its code and its callees' placed. -/
 theorem walkMem_placed {fns : List (Kraken.Label × List Directive)} {rt : Runtime} {S0 Sw off S : Nat} {tls cell : BitVec 64} {K : MemWalkKit}
     (hc : RuntimeContracts rt S0 Sw tls cell off) (hal : (addrOf ".LCPI195_0").toNat % 32 = 0) (hsub : walkMemCode ⊆ fns.map Prod.snd)
-    (hp : ∀ f ∈ fns, ∃ k, Placed f.2 k) (hdk : DfKept) (hS : S0 + 3344 ≤ S) : WalkMemSpecIn K rt S :=
-  walkMem_of_contracts (WalkMemPlaced.of_codes hsub hp) (placeValue_of_codes hsub hp) hal hc hdk hS
+    (hp : ∀ f ∈ fns, ∃ k, Placed f.2 k) (hS : S0 + 3344 ≤ S) : WalkMemSpecIn K rt S :=
+  walkMem_of_contracts (WalkMemPlaced.of_codes hsub hp) (placeValue_of_codes hsub hp) hal hc hS
 
 variable {rt : Runtime} {S : Nat} {K : MemWalkKit} {σ : RtState} {plan : ProverAsm.Model.Execute.Plan} {prog : LeanVM.Semantics.LeanIsaProgram}
   {x : WalkState ProverAsm.Model.Hints.GPow} {es : List ProverAsm.Model.Trace.Emit} {bl : List Region}

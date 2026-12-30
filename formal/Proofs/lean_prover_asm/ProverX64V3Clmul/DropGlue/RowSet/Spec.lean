@@ -910,15 +910,15 @@ theorem rowSetDropE_spec {ρ : RunCfg} (hp : Placed rsCode k) (hρ : ρ.Acc) (hr
 
 /-- **`drop_glue::<RowSet>` meets `RowSetDropSpecH`** (`RowSetDropSpec`, the hole left alone), placed at
 `k`, using `free`'s contract with `Sf ≤ S - 48` bytes of stack. -/
-theorem rowSetDropH_spec (hp : Placed rsCode k) (_hdk : DfKept) (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) :
+theorem rowSetDropH_spec (hp : Placed rsCode k) (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) :
     RowSetDropSpecH rt S :=
   (rowSetDropE_spec hp (seqCfg_acc rt) rfl (freeFn_seq hfree) hS).seq
 
 /-- **`drop_glue::<RowSet>` meets `RowSetDropSpec`**, placed at `k`, using `free`'s contract with
 `Sf ≤ S - 48` bytes of stack. -/
-theorem rowSetDrop_spec (hp : Placed rsCode k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) :
+theorem rowSetDrop_spec (hp : Placed rsCode k) (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) :
     RowSetDropSpec rt S :=
-  (rowSetDropH_spec hp hdk hfree hS).glue
+  (rowSetDropH_spec hp hfree hS).glue
 
 end
 

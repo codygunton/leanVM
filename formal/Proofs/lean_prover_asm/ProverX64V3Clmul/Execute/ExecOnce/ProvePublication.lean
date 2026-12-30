@@ -79,7 +79,7 @@ theorem prove_publication
     -- The linked file, and the executor's read-only objects at the entry.
     (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
@@ -99,7 +99,7 @@ theorem prove_publication
   have hlib0 := contracts_up B.contracts.1 (Nat.le_refl _)
   obtain ⟨kd, hkd⟩ := isa_placed hl 31 rfl
   obtain ⟨kh, hkh⟩ := isa_placed hl 19 rfl
-  have hdrop := ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh B.df hlib0.2.2.2.2.2.2.2.2.1 (by omega)
+  have hdrop := ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh hlib0.2.2.2.2.2.2.2.2.1 (by omega)
   obtain rfl := I.cellEq
   -- to `cpu::prove`'s entry
   have start : Eventually (step1 Host.exe) (fun st ↦ (AtCpuProve b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x st ∨ ReturnK C₀ b tb x st ∨ AllocAbort st) ∧
@@ -132,7 +132,7 @@ theorem prove_publication
     rw [hE] at he
     obtain ⟨_, _, hh, hlen, -⟩ := headPre_of (headRepr_run Block) he.1
     rw [show Kraken.label! proveExecutionLabel = Host.addrOf cd from hcd.label (j := 0) rfl]
-    exact (ProverX64V3Clmul.Shim.ProveExec.head_ok hcd B.df hh (hlen.trans (congrArg List.length hu))).mono fun st' ⟨hpc, hA⟩ ↦
+    exact (ProverX64V3Clmul.Shim.ProveExec.head_ok hcd hh (hlen.trans (congrArg List.length hu))).mono fun st' ⟨hpc, hA⟩ ↦
       ⟨hpc, mx, σ2, ha, run_at69 he.1 hL hA, tables_at69 he.1 hL hA he.2.1 hk⟩
   · obtain ⟨mx, σ2, H2, rfl, ha, he, hc, hkb, hk⟩ := h.resolve_left id
     rw [show Kraken.label! proveExecutionLabel = Host.addrOf cd from hcd.label (j := 0) rfl] at hrm ⊢

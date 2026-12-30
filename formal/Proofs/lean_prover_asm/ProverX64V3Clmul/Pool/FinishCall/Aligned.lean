@@ -113,7 +113,7 @@ theorem FinG.CalledAl.aligned [Host] {F : FinG} {k : Nat} {rt : Runtime} {σ2 σ
 supplies each. -/
 theorem finish_to_append_aligned [Host] {k kt kc : Nat} {rt : Runtime} {F : FinG} {sb : BitVec 64 → Prop} {rs : BitVec 64}
     (hp : NativeRustcX64.Placed Execute.SegmentsRun.code k) (hpT : NativeRustcX64.Placed Execute.ExecuteRunClosure02.code kt)
-    (hpC : NativeRustcX64.Placed Execute.FinishClosure2Closure0.code kc) (hdk : DfKept) (hd : ClaimDrains rt F.Sd F.cell F.off) (h208 : 208 ≤ F.Sd)
+    (hpC : NativeRustcX64.Placed Execute.FinishClosure2Closure0.code kc) (hd : ClaimDrains rt F.Sd F.cell F.off) (h208 : 208 ≤ F.Sd)
     (hbud : rt.budget ≤ F.Sd) (hres : ReserveSpecFor coreReserveSym 200 8 true rt F.Sr) (hcpy : MemcpySpec F.Sm) (halloc : RustAllocSpec rt F.Sa)
     (h : F.FinPre rt) (hx : F.FixPre sb) (hc : F.CntPre rs) (hpcs : F.SrcPcs) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3625))
     (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false) (hmem : st.data.dmem = F.d) :
@@ -121,7 +121,7 @@ theorem finish_to_append_aligned [Host] {k kt kc : Nat} {rt : Runtime} {F : FinG
       ∃ (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (m1 : DataMem) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat) (m2 : DataMem) (b : BitVec 64)
         (σ' : RtState) (pp : BitVec 64), F.FixOut rt σ1 l1 m1 ∧ F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧ F.CalledAligned k rt σ2 l2 m2 σ' pp st'.data ∧
         AppendCallPre rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data ∧ AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data)) st := by
-  exact (finish_to_append_lines hp hpT hpC hdk hd h208 hbud hres hcpy halloc h hx hc hpcs hpc hrsp hdf hmem).mono fun st3 h3 ↦ h3.imp_right
+  exact (finish_to_append_lines hp hpT hpC hd h208 hbud hres hcpy halloc h hx hc hpcs hpc hrsp hdf hmem).mono fun st3 h3 ↦ h3.imp_right
     fun ⟨g1, σ1, l1, m1, σ2, l2, m2, b, σ', pp, hF, hC, g2, g3, g4⟩ ↦ ⟨g1, σ1, l1, m1, σ2, l2, m2, b, σ', pp, hF, hC.1, g2.aligned, g3, g4⟩
 
 #guard_axioms finish_to_append_aligned

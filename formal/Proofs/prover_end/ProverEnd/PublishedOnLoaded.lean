@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.DispKit.LibDf
 public import ProverEnd.PublishedOnFile
 public import ProverAsm.Runtime.X64.LoadedLayout
 
@@ -26,6 +27,7 @@ with the file (`LoadedLayout.lean`).
 
 namespace ProverEnd
 
+open ProverX64V3Clmul.DispKit (LibDf)
 open NativeRustcX64 NativeRustcX64.BinaryBridge LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
 open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement.Commit.X64
@@ -73,7 +75,37 @@ theorem CallRest.legal [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Sta
   inputMapped := C.inputMapped
   live := C.live
 
-/-- **`leanvm_prover_prove` from its entry to the cuts of `prove_execution`'s build**, or to one of the other ends of `PublishedEnd`, in a process that loaded a checked file. -/
+/-- **`leanvm_prover_prove` from its entry to the cuts of `prove_execution`'s build**, or to one of the other ends of `PublishedEnd`, in a process that loaded a checked file.
+`LibDf` stands for `DfKept`: only `bcmp` and the two setups return with the direction flag clear. An assumption on the process. -/
+theorem prove_published_on_loaded_libDf {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
+    -- Checks on the layout and the file.
+    (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) :
+    letI : Host := mkX64HostExt spec lay X hX
+    ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw cd : Nat} {M : BitVec 64 → Prop}
+      {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog}
+      -- Open on the file: the two places of code that the run names.
+      (_hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (_hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+      -- The loader's rule.
+      (_hld : BytesLoaded bs b.m0.dmem)
+      -- The process and the call. `hMx`: the memory of an earlier call.
+      (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (_C : CallRest b x R tb cell off M t)
+      (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
+      -- The library's contracts and the stacks.
+      (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (_hdk : LibDf b.rt b.rt.budget tb off) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
+      (_hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (_hSw : b.rt.budget + 51888 ≤ Sw)
+      -- The entropy.
+      (_hrk : RandomStateSpec b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+      -- The input, and the statement's executor halts on it.
+      (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex),
+      Eventually (step1 Host.exe) (PublishedEnd C₀ b tb cell off cd (b.rt.budget + 5896) (callMem tb M t) x (replayFactsOf hex)) ⟨b.m0, Host.addrOf b.k⟩ := by
+  let : Host := mkX64HostExt spec lay X hX
+  intro b x R tb cell off Sw cd M t Block C₀ ex hp hcd hld P C hMx hRC hdk hge hS hSw hrk hv hρ hex
+  obtain ⟨f1, m1, f2, m2⟩ := proverFile_facts hX hok hld
+  obtain ⟨h1, h2⟩ := objects_of_process m2 P
+  exact prove_published_on_file_libDf hX (proverFile_layout hok) hp hcd f2 h1 (fun r hr c hc ↦ h2 r hr c (prove_sub_all.cells tb hc)) hRC hdk hge hrk hS hSw
+    (fun hl ↦ C.legal (callImage_of_process hl f1 m1 P)) hMx hv hρ hex
+
+/-- `prove_published_on_loaded_libDf`, on a host where every step keeps the direction flag. -/
 theorem prove_published_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file.
     (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) :
@@ -97,13 +129,11 @@ theorem prove_published_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : 
       Eventually (step1 Host.exe) (PublishedEnd C₀ b tb cell off cd (b.rt.budget + 5896) (callMem tb M t) x (replayFactsOf hex)) ⟨b.m0, Host.addrOf b.k⟩ := by
   let : Host := mkX64HostExt spec lay X hX
   intro b x R tb cell off Sw cd M t Block C₀ ex hp hcd hld P C hMx hRC hdk hge hS hSw hrk hv hρ hex
-  obtain ⟨f1, m1, f2, m2⟩ := proverFile_facts hX hok hld
-  obtain ⟨h1, h2⟩ := objects_of_process m2 P
-  exact prove_published_on_file hX (proverFile_layout hok) hp hcd f2 h1 (fun r hr c hc ↦ h2 r hr c (prove_sub_all.cells tb hc)) hRC hdk hge hrk hS hSw
-    (fun hl ↦ C.legal (callImage_of_process hl f1 m1 P)) hMx hv hρ hex
+  exact prove_published_on_loaded_libDf hX hok hp hcd hld P C hMx hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hρ hex
 
 end
 
+#guard_axioms prove_published_on_loaded_libDf
 #guard_axioms prove_published_on_loaded
 
 end ProverEnd

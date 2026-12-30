@@ -1,5 +1,6 @@
 module
 
+import ProverX64V3Clmul.Runtime.DfRun
 public import ProverX64V3Clmul.KeccakGkr.Blocks
 public import NativeRustcX64.KeccakF.Bytes
 public import ProverX64V3Clmul.Calib.Run
@@ -626,7 +627,7 @@ theorem Body.load_slot (hL : L.Ok) (B : Body L rt S σ buf q len bl m0 mp i d st
 omit V in
 /-- **A block without writes ending in a conditional branch that keeps the loop's registers**:
 `Body` after it. -/
-theorem Body.test (hdk : DfKept) (B : Body L rt S σ buf q len bl m0 mp i d st) {env : Env}
+theorem Body.test (B : Body L rt S σ buf q len bl m0 mp i d st) {env : Env}
     {S0 S' : SState} {bt : List Directive} {kt : Nat} {c : SBool} {l : Label} {R : MachineState → Prop}
     (hk : bt.IsInfixAt Host.prog kt) (hx : exec bt S0 = some (S', .cond c l)) (hwf : env.WF)
     (hm : Match env S0 st.data) (hd : st.data.dmem = env.mem0) (hmem : S'.mem = [])
@@ -636,12 +637,12 @@ theorem Body.test (hdk : DfKept) (B : Body L rt S σ buf q len bl m0 mp i d st) 
       st'.pc = (if c.eval env then Kraken.label! l else Host.addrOf (kt + bt.length)) →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st :=
-  test_block hdk hk hx hwf hm hd hmem hpc fun st' hm' hd' hpc' hdf' ↦
+  test_block hk hx hwf hm hd hmem hpc fun st' hm' hd' hpc' hdf' ↦
     cont st' (B.keep (fun r hr ↦ reg_kept hm hm' (hregs r hr).1 (hregs r hr).2) hd' hdf') hm' hpc'
 
 omit V in
 /-- **A block without writes ending in a jump that keeps the loop's registers**: `Body` after it. -/
-theorem Body.jump (hdk : DfKept) (B : Body L rt S σ buf q len bl m0 mp i d st) {env : Env}
+theorem Body.jump (B : Body L rt S σ buf q len bl m0 mp i d st) {env : Env}
     {S0 S' : SState} {bt : List Directive} {kt : Nat} {l : Label} {R : MachineState → Prop}
     (hk : bt.IsInfixAt Host.prog kt) (hx : exec bt S0 = some (S', .jump l)) (hwf : env.WF)
     (hm : Match env S0 st.data) (hd : st.data.dmem = env.mem0) (hmem : S'.mem = [])
@@ -650,13 +651,13 @@ theorem Body.jump (hdk : DfKept) (B : Body L rt S σ buf q len bl m0 mp i d st) 
     (cont : ∀ st', Body L rt S σ buf q len bl m0 mp i d st' → st'.pc = Kraken.label! l →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st :=
-  jump_block hdk hk hx hwf hm hd hmem hpc fun st' hm' hd' hpc' hdf' ↦
+  jump_block hk hx hwf hm hd hmem hpc fun st' hm' hd' hpc' hdf' ↦
     cont st' (B.keep (fun r hr ↦ reg_kept hm hm' (hregs r hr).1 (hregs r hr).2) hd' hdf') hpc'
 
 include P in
 /-- **A block that calls `free` on the next block `b`**, its only write the return address in the
 frame's first 8 bytes: `Body` after it, with `b` freed. -/
-theorem Body.call (hL : L.Ok) (hdk : DfKept) (hfree : FreeSpec rt S)
+theorem Body.call (hL : L.Ok) (hfree : FreeSpec rt S)
     (B : Body L rt S σ buf q len bl m0 mp i d st)
     {env : Env} {S0 S' : SState} {bc : List Directive} {kc : Nat} {b : Blk} {dv : Sym}
     {R : MachineState → Prop}
@@ -678,7 +679,7 @@ theorem Body.call (hL : L.Ok) (hdk : DfKept) (hfree : FreeSpec rt S)
   have hst : (rspOf st.data - 8#64).toNat = (rspOf m0).toNat - (L.P + 8) := by
     rw [B.rsp, toNat_sub_of_le (S := 8) (by rw [toNat_sub_of_le (by omega)]; omega), toNat_sub_of_le (by omega)]
     omega
-  refine block_call_free (n := b.2) hdk hfree hk hx hwf hret hm hd hrsp ?_ ?_ hkeep hrdi hdv hpc hpre
+  refine block_call_free (n := b.2) hfree hk hx hwf hret hm hd hrsp ?_ ?_ hkeep hrdi hdv hpc hpre
     B.df (by rw [hlv]; exact hl)
     (fun i hi h ↦ V.live_off (V.live b (hp.subset (List.mem_append_right _ List.mem_cons_self))) (inRange_lt hi)
       (V.scratchRet_mp P.rsp (by rwa [scratchRet_congr (B.rsp.trans P.rsp.symm)] at h)))
@@ -722,7 +723,7 @@ include P in
 /-- **A vector of slot `i`**, from the block that tests whether its buffer is freed (`bt`, from `S0`
 in `env`, its branch taken iff not `f`) to the end of the call of `free` on the buffer `b` (`bc`,
 RDI the word at `o` of the slot): `b` freed if `f`. -/
-theorem vec_phase (hL : L.Ok) (hdk : DfKept) (hfree : FreeSpec rt S) {env : Env} {S0 St Sc : SState}
+theorem vec_phase (hL : L.Ok) (hfree : FreeSpec rt S) {env : Env} {S0 St Sc : SState}
     {bt bc : List Directive} {kt kc : Nat} {c : SBool} {l : Label} {f : Bool} {b : Blk} {o : Nat}
     {r : List Blk}
     (hkt : bt.IsInfixAt Host.prog kt) (hxt : exec bt S0 = some (St, .cond c l)) (hwf : env.WF)
@@ -738,7 +739,7 @@ theorem vec_phase (hL : L.Ok) (hdk : DfKept) (hfree : FreeSpec rt S) {env : Env}
     Eventually (step1 Host.exe) (fun st' ↦ ((f = false ∧ st'.pc = Kraken.label! l) ∨
       (f = true ∧ st'.pc = Host.addrOf (kc + bc.length))) ∧
       Body L rt S σ buf q len bl m0 mp i (d ++ opt f b) st') st := by
-  refine B.test hdk hkt hxt hwf hm hd hmt hlt hpc fun st1 B1 _ hpc1 ↦ ?_
+  refine B.test hkt hxt hwf hm hd hmt hlt hpc fun st1 B1 _ hpc1 ↦ ?_
   rw [hcv] at hpc1
   cases f with
   | false =>
@@ -752,14 +753,14 @@ theorem vec_phase (hL : L.Ok) (hdk : DfKept) (hfree : FreeSpec rt S) {env : Env}
         b.1 :=
       B1.load_slot V P hL ho hwb (env := hEnv L m0 q i st1.data (Host.addrOf (kc + bc.length)).toBitVec)
         rfl rfl
-    exact B1.call V P hL hdk hfree hk hx (V.wf_h hL B1.il (B1.toTail.kept P) B1.pfx _) rfl (B1.match_h _) rfl rfl
+    exact B1.call V P hL hfree hk hx (V.wf_h hL B1.il (B1.toTail.kept P) B1.pfx _) rfl (B1.match_h _) rfl rfl
       hmem hrsp hkeep hrdi hdv hpc1 hl hp' fun st3 B3 hpc3 _ ↦
         .done _ ⟨.inr ⟨rfl, hpc3⟩, by rw [opt_true]; exact B3⟩
 
 omit V in
 /-- **The move to the next slot** (`bN`, from no region): the count one less, the cursor `W` on,
 and the last slot done, the end (`kT`); else the next slot's head (`kH`). -/
-theorem next_spec (hdk : DfKept) {bN : List Directive} {kN kH kT : Nat} {SN : SState} {lT : Label}
+theorem next_spec {bN : List Directive} {kN kH kT : Nat} {SN : SState} {lT : Label}
     {e : Sym}
     (hk : bN.IsInfixAt Host.prog kN)
     (hx : exec bN nS = some (SN, .cond (.cmp .eq .W64 (.bin .sub .W64 (.reg L.rCnt) (.lit 1)) (.lit 0)) lT))
@@ -775,7 +776,7 @@ theorem next_spec (hdk : DfKept) {bN : List Directive} {kN kH kT : Nat} {SN : SS
         Body L rt S σ buf q len bl m0 mp (i + 1) (upTo bl (i + 1)) st')) st := by
   have hm := match_nil (m := st.data) 0
   have hil := B.il
-  refine test_block hdk hk hx (Env.wf_nil st.data) hm rfl hmem hpc
+  refine test_block hk hx (Env.wf_nil st.data) hm rfl hmem hpc
     fun st' hm' hd' hpc' hdf' ↦ .done _ ?_
   have ek : ∀ r ∈ L.rFree :: tailRegs L, st'.data.regs.get64 r = st.data.regs.get64 r := fun r hr ↦ by
     rw [hm'.regs r _ (hkeep r hr)]; rfl
@@ -884,7 +885,7 @@ theorem Tail.match_t (B : Tail L rt S σ buf m0 mp (upTo bl len) st) (ret : BitV
 include P in
 /-- **The end** (`bT`, from `tS`): the buffer freed by a tail call of `free` (`bC`, RDI `e`, the
 buffer, from the header, a register or the frame) if the header's capacity is not zero, else the return (`bR`). -/
-theorem tail_spec (hL : L.Ok) (hdk : DfKept) (hfree : FreeSpec rt S)
+theorem tail_spec (hL : L.Ok) (hfree : FreeSpec rt S)
     {bT bC bR : List Directive} {kT kR : Nat} {ST SC SR : SState} {lR : Label} {e : Sym}
     (hkT : bT.IsInfixAt Host.prog kT)
     (hxT : exec bT (tS L) = some (ST, .cond (.cmp .eq .W64 (.load 1 L.capOff 8) (.lit 0)) lR))
@@ -915,7 +916,7 @@ theorem tail_spec (hL : L.Ok) (hdk : DfKept) (hfree : FreeSpec rt S)
   have := V.T; have := V.top
   obtain ⟨hret, hwords, hbufw⟩ := B.frame_words V P hL
   obtain ⟨σ', hf0, hl0⟩ := B.frame0 V P
-  refine test_block hdk hkT hxT hwf hm rfl hmT hpc fun st1 hm1 hd1 hpc1 hdf1 ↦ ?_
+  refine test_block hkT hxT hwf hm rfl hmT hpc fun st1 hm1 hd1 hpc1 hdf1 ↦ ?_
   have hcap : (SBool.cmp .eq .W64 (.load 1 L.capOff 8) (.lit 0)).eval (tEnv L m0 st.data 0) =
       (cap0 == 0) := by
     have : (tEnv L m0 st.data 0).load 1 L.capOff 8 = cap0 :=
@@ -950,7 +951,7 @@ theorem tail_spec (hL : L.Ok) (hdk : DfKept) (hfree : FreeSpec rt S)
   · -- No buffer: return.
     simp only [hc, beq_self_eq_true, ↓reduceIte] at hpc1
     rw [hlR] at hpc1
-    refine df_then hdk (exec_at (R := fun st' ↦ Match (tEnv L m0 st1.data 0) SR st'.data ∧
+    refine hm1t.df_then (exec_at (R := fun st' ↦ Match (tEnv L m0 st1.data 0) SR st'.data ∧
         PcOk (tEnv L m0 st1.data 0) (.ret (.load 0 (L.P + 8) 8)) (Host.addrOf (kR + bR.length)) st') hkR hxR
       hwf1 (fun _ h ↦ by cases h) hpc1 hm1t fun st' h1 h2 ↦ .done _ ⟨h1, h2⟩)
       fun st2 ⟨hm2, hpc2⟩ hdf2 ↦ .done _ ?_
@@ -969,7 +970,7 @@ theorem tail_spec (hL : L.Ok) (hdk : DfKept) (hfree : FreeSpec rt S)
       rw [outl_zero hc, List.append_nil, hl0]
   · -- The tail call of `free` on the buffer.
     simp only [beq_iff_eq, hc, ↓reduceIte] at hpc1
-    refine df_then hdk (exec_at (R := fun st' ↦ Match (tEnv L m0 st1.data 0) SC st'.data ∧
+    refine hm1t.df_then (exec_at (R := fun st' ↦ Match (tEnv L m0 st1.data 0) SC st'.data ∧
         PcOk (tEnv L m0 st1.data 0) (.jump "free") (Host.addrOf (kT + bT.length + bC.length)) st')
       hkC hxC hwf1 (fun _ h ↦ by cases h) hpc1 hm1t fun st' h1 h2 ↦ .done _ ⟨h1, h2⟩)
       fun st2 ⟨hm2, hpc2⟩ hdf2 ↦ ?_
@@ -1051,7 +1052,7 @@ end
 from `eS`), its exit to the end
 (`kT`) iff there are no slots; else the cursor, the count and `free` (`b1`), on to the first slot
 (`kH`). The continuations `tail` and `body` take the run from there. -/
-theorem entry_spec (hL : L.Ok) (hdk : DfKept) (V : Pre L rt S σ cap0 buf q len nOut bl m0)
+theorem entry_spec (hL : L.Ok) (V : Pre L rt S σ cap0 buf q len nOut bl m0)
     {b0 b1 : List Directive} {k0 kH kT : Nat} {S0 S1 : SState} {c0 : SBool} {lT lH : Label} {ec eu : Sym}
     (hk0 : b0.IsInfixAt Host.prog k0) (hx0 : exec b0 (eS L) = some (S0, .cond c0 lT))
     (hfind : ∀ x ∈ L.saved, ∀ j < 8, findWrite 0 (x.2 + j) S0.mem = some (.reg x.1, j))
@@ -1088,7 +1089,7 @@ theorem entry_spec (hL : L.Ok) (hdk : DfKept) (V : Pre L rt S σ cap0 buf q len 
     simp only [Env.ofMachine_mem0, Env.base_ofMachine_eq, List.getElem?_cons_succ,
       List.getElem?_cons_zero, Option.map_some, Option.getD_some, Nat.zero_add, Sym.eval]
     exact V.got.byte (List.mem_singleton_self _) hj
-  refine df_then hdk (exec_then (R := fun st ↦ Match (tEnv L m0 m0 0) S0 st.data ∧
+  refine hm0.df_then (exec_then (R := fun st ↦ Match (tEnv L m0 m0 0) S0 st.data ∧
       PcOk (tEnv L m0 m0 0) (.cond c0 lT) (Host.addrOf (k0 + b0.length)) st) hk0 hx0 hwf
     (fun _ h ↦ by cases h) hm0 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
     fun st1 ⟨hm1', hpc1⟩ hdf1 ↦ ?_
@@ -1141,7 +1142,7 @@ theorem entry_spec (hL : L.Ok) (hdk : DfKept) (V : Pre L rt S σ cap0 buf q len 
     exact tail st1.data st1 P (by rw [hz, upTo_zero]; exact T1) hpc1
   · simp only [hz, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc1
     -- `b1`: the cursor, the count, `free`; on to the first slot.
-    refine df_then hdk (exec_at (R := fun st' ↦ Match (tEnv L m0 m0 0) S1 st'.data ∧
+    refine hm1'.df_then (exec_at (R := fun st' ↦ Match (tEnv L m0 m0 0) S1 st'.data ∧
         PcOk (tEnv L m0 m0 0) (.jump lH) (Host.addrOf (k0 + b0.length + b1.length)) st') hk1 hx1
       hwf (fun _ h ↦ by cases h) hpc1 hm1' fun st' h1 h2 ↦ .done _ ⟨h1, h2⟩)
       fun st2 ⟨hm2, hpc2⟩ hdf2 ↦ ?_

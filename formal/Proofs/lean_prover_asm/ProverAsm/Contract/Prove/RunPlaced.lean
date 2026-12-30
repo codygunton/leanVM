@@ -54,7 +54,7 @@ in the trace's drop. -/
 theorem Built2656.toOod_run {S0 Sw Sf T off : Nat} {σ : RtState} {pool wp cell tb p w : BitVec 64} {sc : Scratches}
     {msg : List K} {iv pi : Digest256} {len : Nat} {m : MachineData} (K : RunCode cd)
     (h : Built2656 rt S σ T pool wp cell sc msg iv pi p len w m) (hI : ImageSource S σ T cell sc m)
-    (hR : RuntimeContracts rt S0 Sw tb cell off) (hbc : BcmpSpecDf S0) (hdk : DfKept) (hfree : FreeSpec rt Sf)
+    (hR : RuntimeContracts rt S0 Sw tb cell off) (hbc : BcmpSpecDf S0) (hfree : FreeSpec rt Sf)
     (hSw : jobStack S0 ≤ Sw) (hS : commitStack S0 ≤ S) (hSf : Sf + 56 ≤ S) (htb : sc.tbs 0 = tb)
     (hoff : sc.off = off) :
     Eventually (step1 Host.exe) (fun st ↦
@@ -62,7 +62,7 @@ theorem Built2656.toOod_run {S0 Sw Sf T off : Nat} {σ : RtState} {pool wp cell 
       ⟨m, Host.addrOf (cd + 2656)⟩ := by
   obtain ⟨_, hp⟩ := K.dropTrace
   refine (commit_chain K.commit K.main hR hbc
-    (ProverX64V3Clmul.Shim.Drop.Trace.dropTrace_nostop hp hdk hfree (Nat.le_refl _)) hSw hS (by omega) htb hoff h.commit
+    (ProverX64V3Clmul.Shim.Drop.Trace.dropTrace_nostop hp hfree (Nat.le_refl _)) hSw hS (by omega) htb hoff h.commit
     h.start h.trace h.regions h.lend h.late hI h.msgNe).mono fun st hs ↦ hs.imp_left ?_
   exact fun ⟨hpc, h⟩ ↦ ⟨hpc, h⟩
 
@@ -103,7 +103,7 @@ theorem WarmStartAt.stage_run (K : RunCode cd)
     (hL : a.LanesHeld) (hspan : a.run.span < 2 ^ 60)
     (hreads : RegionsApart (imageList tb) (buildReads proveBuildLoc m))
     (hc : ColdAt proveImage rt σ tb off line m) (hn : n < 2 ^ 64)
-    (C : ColdLibs rt S Sr Sd S2 Sm Si tb off)
+    (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb off)
     {iv pi : LeanVM.Protocol.Digest256} {w : BitVec 64} {hold : List (BitVec 64 × Nat)}
     (hs : SeedIn S σ 1 pool wp tb (coldScratch tb off line) iv pi w m)
     (hx : ∀ q, InRegions (seedRegions w m) q → ¬ InRegions (proveImage.writable ++ proveImage.cells tb) q)
@@ -125,7 +125,7 @@ theorem WarmStartAt.stage_run (K : RunCode cd)
 /-- **118 to 2656 with a pool that is ready at 118** (`WarmStart.stage`), from the placed code. -/
 theorem WarmStart.stage_run {T : Nat} {sc : Scratches} (K : RunCode cd)
     (F : WarmStart rt S σ tb off prog img steps a T pool wp sc m) (hL : a.LanesHeld) (hspan : a.run.span < 2 ^ 60)
-    (C : ColdLibs rt S Sr Sd S2 Sm Si tb off)
+    (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb off)
     {iv pi : LeanVM.Protocol.Digest256} {w : BitVec 64} {hold : List (BitVec 64 × Nat)}
     (hs : SeedIn S σ T pool wp tb sc iv pi w m)
     (hrate : 1 ≤ (reg m .r13).toNat ∧ (reg m .r13).toNat ≤ 4) (hh : Keeps σ T pool wp sc a hold m)
@@ -158,7 +158,7 @@ variable [Host] {rt : Runtime} {S k : Nat} {Trace Block : Type} {PR : ProverAsm.
 
 /-- **The error exit before the build returns** (`FrontErr.ret`), from the placed code. -/
 theorem FrontErr.ret_run {H : HoldSet} {Sf : Nat} (K : RunCode k)
-    (hdk : NativeRustcX64.DfKept) (hS : Sf + 256 ≤ S) (hfree : FreeSpec rt Sf) (hX : HeadRepr XR)
+    (hS : Sf + 256 ≤ S) (hfree : FreeSpec rt Sf) (hX : HeadRepr XR)
     (h : ProveExecutionFreedPre PR XR rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hmodel : ∀ d, At69 mx d → e.unconstrainedReads = [] →
       (C.layoutOf (C.logBytecode program) (C.logMemLen e.mem) (C.rowCounts e.trace)).shape.mu =
@@ -170,7 +170,7 @@ theorem FrontErr.ret_run {H : HoldSet} {Sf : Nat} (K : RunCode k)
   let ⟨_, hp2⟩ := K.dropTrace
   let ⟨_, hp3⟩ := K.dropLayout
   let ⟨_, hp4⟩ := K.dropCoords
-  FrontErr.ret K.main hp2 hp3 hp4 hdk hS hfree hX h hL hmodel hu hE
+  FrontErr.ret K.main hp2 hp3 hp4 hS hfree hX h hL hmodel hu hE
 
 end
 

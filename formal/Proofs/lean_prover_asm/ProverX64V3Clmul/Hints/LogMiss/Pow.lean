@@ -41,7 +41,7 @@ theorem idx_at {σ : RtState} {h : GPowHdr} {t : GPow} {tb : Option GPowHdr}
 
 /-- **`b4`**: `pow(k)`, `g^k` (`y`) in RSI, its home slot in RDI, the mask in RCX, the slot count
 in R8, the mix in R9; on to `b5`. -/
-theorem pow4 (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {σ : RtState} {h : GPowHdr}
+theorem pow4 (hp : Placed code k) (C : Ctx c) {σ : RtState} {h : GPowHdr}
     {t : GPow} {tb : Option GPowHdr} {R : MachineState → Prop} {kk : Nat}
     (hcov : kk / 64 < t.strides.size) {st : MachineState} (hst : At k c σ h t tb b4Offset st)
     (hr14 : reg st.data .r14 = BitVec.ofNat 64 (kk / 64)) (hr15 : reg st.data .r15 = BitVec.ofNat 64 kk)
@@ -203,7 +203,7 @@ theorem pow4 (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {σ : RtState} {h :
       rw [e1, BitVec.ofNat_add, show BitVec.ofInt 64 (-136) = -BitVec.ofNat 64 136 from rfl]
       simp only [BinOp.apply, low_W64, ext_W64]
       abel
-  refine FindProof.run_block hdk (b4_in_code.trans hp.1 (List.cons_ne_nil _ _)) p4.run hwf
+  refine FindProof.run_block (b4_in_code.trans hp.1 (List.cons_ne_nil _ _)) p4.run hwf
     (fun _ h ↦ by rw [p4_exit] at h; cases h) hst.pc hm fun st1 hm1 hpc1 hdf1 ↦ ?_
   obtain ⟨hrsi1, hrdi1, hrcx1, hr81, hr91, hrax1, hk1⟩ := p4_regs
   have hhome := hco.home_lt y

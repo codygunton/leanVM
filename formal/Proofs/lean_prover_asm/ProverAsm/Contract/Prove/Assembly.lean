@@ -327,24 +327,22 @@ def FrontErr (H : HoldSet) (C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.En
     ProveExecutionFreedPost C rt (S + hF.P + 8) σ x program e ks ebl kbl ρ mx st.data) ∨
   (st.pc = Host.addrOf (k + 112) ∧ ∃ d, At69 mx d ∧ LayoutOfFragHeldErr H rt (S + 8) σ d st.data)
 
-/-- **`front_cut` for any set `Stp` of stops of `layout_of`** at the call of this stretch (`hlo`). -/
-theorem front_cut_to {Stp : MachineState → Prop} (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool wp cell sc)
+/-- **`front_cut` with the narrow end**: a stop is at the entry of a failed allocation, inside this call of `layout_of`. -/
+theorem front_cut_alloc (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool wp cell sc)
     (hT : GPowTablesAt σ₀ m₀.dmem)
-    (hla : LiveApart σ₀ m₀.dmem) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
-    (hX : HeadRepr XR)
+    (hla : LiveApart σ₀ m₀.dmem) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {Sl : Nat}
+    (hX : HeadRepr XR) (hlo : LayoutCall rt S Sl szs secs sp sq sv)
     (h : ProveExecutionHeldPre (warmHold σ₀ tb T pool wp sc m₀.dmem) PR XR rt (S + hF.P + 8)
         σ x program bl e ks ebl kbl ρ
       mx)
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) (hu : e.unconstrainedReads = []) {d : MachineData}
-    (hA : At69 mx d) (hw : PowLens d)
-    (hlo : ∀ r, ProverX64V3Clmul.DispKit.CallOrStop Stp (Kraken.label! layoutOfLabel) (LayoutEntry rt S k d r) (LayoutBack rt S d r)) :
+    (hA : At69 mx d) (hw : PowLens d) :
     Eventually (step1 Host.exe) (fun st ↦
       (st.pc = Host.addrOf (k + 118) ∧ ∃ σ1,
         At118At cold rt (warmHold σ₀ tb T pool wp sc m₀.dmem) m₀ (S + 8) σ T pool wp cell tb sc mx d σ1 st.data) ∨
       (st.pc = Host.addrOf (k + 112) ∧
-        LayoutOfFragHeldErr (warmHold σ₀ tb T pool wp sc m₀.dmem) rt (S + 8) σ d st.data) ∨ Stp st)
+        LayoutOfFragHeldErr (warmHold σ₀ tb T pool wp sc m₀.dmem) rt (S + 8) σ d st.data) ∨ LayoutStopAlloc rt S k d st)
       ⟨d, Host.addrOf (k + 69)⟩ := by
-
   obtain ⟨hpre, hH, hO, -⟩ := h
   obtain ⟨a, B, hh, hun, -⟩ := headPre_of hX hpre
   -- the bytes read again after the build are held too
@@ -377,7 +375,7 @@ theorem front_cut_to {Stp : MachineState → Prop} (W : WarmBaseAt cold σ₀ m�
   have hH' := hH.add (E := InRegions (lateObjs mx)) (fun q hq ↦ hole_isSome hhole (hmap q hq)) hmap
     (fun q hq ↦ (hobj q hq).1) (fun q ⟨r, hr, hq⟩ ↦ ((hM r hr).2.2 q hq).1) (fun q hq ↦ (hobj q hq).2.1)
     fun l hl i hi ⟨r, hr, hq⟩ ↦ (hM r hr).2.1 l hl i hi hq
-  refine (layout_cut_to hp (Nat.le_refl _) hlo hw hh hA (hA.layoutPre hh hL) hH'
+  refine (layout_cut_alloc hp (Nat.le_refl _) (layoutOf_placed_alloc hlo) hw hh hA (hA.layoutPre hh hL) hH'
     (W.holdsLayout.add hH.same) (W.holdsFormat.add hH.same) fun o ho q hq hf ↦ ?_).mono fun st hs ↦ ?_
   · simp only [cutObjs, List.mem_cons, List.not_mem_nil, or_false] at ho
     obtain ⟨i, hi, rfl⟩ := range_offset hq
@@ -421,27 +419,6 @@ theorem front_cut_to {Stp : MachineState → Prop} (W : WarmBaseAt cold σ₀ m�
       exact .inr (.inl ⟨hpc, σ', he, hh'.drop hH.toHeld⟩)
     · exact .inr (.inr hs)
 
-/-- **`front_cut` with the narrow end**: a stop is at the entry of a failed allocation, inside this call of `layout_of`. -/
-theorem front_cut_alloc (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool wp cell sc)
-    (hT : GPowTablesAt σ₀ m₀.dmem)
-    (hla : LiveApart σ₀ m₀.dmem) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {Sl : Nat}
-    (hX : HeadRepr XR) (hlo : LayoutCall rt S Sl szs secs sp sq sv)
-    (h : ProveExecutionHeldPre (warmHold σ₀ tb T pool wp sc m₀.dmem) PR XR rt (S + hF.P + 8)
-        σ x program bl e ks ebl kbl ρ
-      mx)
-    (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) (hu : e.unconstrainedReads = []) {d : MachineData}
-    (hA : At69 mx d) (hw : PowLens d) :
-    Eventually (step1 Host.exe) (fun st ↦
-      (st.pc = Host.addrOf (k + 118) ∧ ∃ σ1,
-        At118At cold rt (warmHold σ₀ tb T pool wp sc m₀.dmem) m₀ (S + 8) σ T pool wp cell tb sc mx d σ1 st.data) ∨
-      (st.pc = Host.addrOf (k + 112) ∧
-        LayoutOfFragHeldErr (warmHold σ₀ tb T pool wp sc m₀.dmem) rt (S + 8) σ d st.data) ∨ LayoutStopAlloc rt S k d st)
-      ⟨d, Host.addrOf (k + 69)⟩ := by
-  refine (ProverX64V3Clmul.DispKit.eventually_tied (G := LayoutStopAlloc rt S k d) ((front_cut_to
-    (Stp := fun st ↦ LayoutStopAlloc rt S k d st ∨ ¬ ProverX64V3Clmul.DispKit.Runs Host.exe ⟨d, Host.addrOf (k + 69)⟩ st) W hT hla hp hX h hL hM hu hA hw
-    fun r ↦ callOrStop_cause (fun _ h ↦ ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h.1) (fun m hm ↦ ((layoutOf_placed_alloc hlo) r _ _ _ m hm.1).mono fun _ hs ↦ hs.imp_right .inl)
-      fun _ hs hc ↦ ⟨r, hs, hc⟩).mono fun _ hs ↦ or_assoc.mpr hs)).mono fun _ hs ↦ or_assoc.mp hs
-
 /-- **From directive 69 to 118 of a warm call**: the state `d` at 69 with the warm set held, through `layout_of`, to
 `At118At`; or to 112, the return of `WitnessOutOfRange`; or to a stop inside this call of `layout_of`. The premises are
 those of `front_run` without the head's: `hu` and `hA` are what `prove_head` gives at 69. -/
@@ -465,7 +442,7 @@ theorem front_cut (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool
 theorem front_run_alloc (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool wp cell sc)
     (hT : GPowTablesAt σ₀ m₀.dmem)
     (hla : LiveApart σ₀ m₀.dmem) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl : Nat}
-    (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
+    (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2)
     (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hX : HeadRepr XR)
     (hlo : LayoutCall rt S Sl szs secs sp sq sv)
     (h : ProveExecutionHeldPre (warmHold σ₀ tb T pool wp sc m₀.dmem) PR XR rt (S + hF.P + 8)
@@ -479,7 +456,7 @@ theorem front_run_alloc (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap 
       ∃ d, Runs Host.exe ⟨mx, Host.addrOf k⟩ ⟨d, Host.addrOf (k + 69)⟩ ∧ At69 mx d ∧ LayoutStopAlloc rt S k d st)
       ⟨mx, Host.addrOf k⟩ := by
   refine Eventually.bind (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim)
-    (prove_head hp hp2 hdk hSf hfree C hX h.1)) fun st ⟨hs, hr⟩ ↦ ?_
+    (prove_head hp hp2 hSf hfree C hX h.1)) fun st ⟨hs, hr⟩ ↦ ?_
   obtain ⟨d, pc⟩ := st
   rcases hs with ⟨hu, hpc, hA⟩ | hs
   swap
@@ -494,7 +471,7 @@ theorem front_run_alloc (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap 
 lengths are powers of two. A stop is inside a call of `layout_of` that a possible run makes from a state `d` at 69. -/
 theorem front_run (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool wp cell sc) (hT : GPowTablesAt σ₀ m₀.dmem)
     (hla : LiveApart σ₀ m₀.dmem) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl : Nat}
-    (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
+    (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2)
     (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hX : HeadRepr XR)
     (hlo : LayoutCall rt S Sl szs secs sp sq sv)
     (h : ProveExecutionHeldPre (warmHold σ₀ tb T pool wp sc m₀.dmem) PR XR rt (S + hF.P + 8)
@@ -507,7 +484,7 @@ theorem front_run (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool
       FrontErr (warmHold σ₀ tb T pool wp sc m₀.dmem) C rt S k σ x program e ks ebl kbl ρ mx st ∨
       ∃ d, Runs Host.exe ⟨mx, Host.addrOf k⟩ ⟨d, Host.addrOf (k + 69)⟩ ∧ At69 mx d ∧ LayoutStopIn rt S k d st)
       ⟨mx, Host.addrOf k⟩ :=
-  (front_run_alloc W hT hla hp hp2 hdk hSf hfree hX hlo h hL hM hw).mono fun _ hs ↦ hs.imp_right
+  (front_run_alloc W hT hla hp hp2 hSf hfree hX hlo h hL hM hw).mono fun _ hs ↦ hs.imp_right
       (.imp_right fun ⟨d, h1, h2, h⟩ ↦ ⟨d, h1, h2, h.cause⟩)
 
 end
@@ -519,7 +496,6 @@ end
 #guard_axioms At118At.at118
 #guard_axioms HeldTo.buildEnd
 #guard_axioms front_cut
-#guard_axioms front_cut_to
 #guard_axioms front_cut_alloc
 #guard_axioms front_run_alloc
 #guard_axioms front_run

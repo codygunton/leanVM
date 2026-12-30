@@ -164,7 +164,7 @@ theorem Cx.o19 {j : Nat} (T : Tail pF rt S σ (programBlocks m0.dmem a) m0 mp (D
   have hwf := wf0 (ret := 0) (C.frmOk T)
   have hm := m_n T.rsp 0
   obtain ⟨hrsp, hr13, hkp⟩ := q19_regs
-  refine T.test C.hdk (b19_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q19_exit ▸ q19.run) hwf hm rfl q19_mem
+  refine T.test (b19_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q19_exit ▸ q19.run) hwf hm rfl q19_mem
     ⟨hrsp.trans (by decide), by decide⟩ hpc fun st1 T1 hm1 hd1 hpc1 ↦ ?_
   have hlt2 : bf m0 a 2 < 2 ^ 64 := fieldOf_lt _ _ _
   have hc : (SBool.cmp .eq .W64 (.bin .add .W64 (.reg .r13) (.lit 1)) (.load 0 24 8)).eval
@@ -206,7 +206,7 @@ theorem Cx.o28 {j : Nat}
   have hwf := wf1 (ret := 0) (a := (oe m0 a j, 24)) (C.frmOk T) (C.oArea T hd hj)
   have hm := m_o T.rsp 0 (r := .rbx) (e := oe m0 a j) (oAddr_eval hbx h13)
   obtain ⟨hrsp, hr14, hkp⟩ := q28_regs
-  refine T.test C.hdk (b28_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q28_exit ▸ q28.run) hwf hm rfl q28_mem
+  refine T.test (b28_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q28_exit ▸ q28.run) hwf hm rfl q28_mem
     ⟨hrsp.trans (by decide), by decide⟩ hpc fun st1 T1 hm1 hd1 hpc1 ↦ ?_
   have hc : (cz 1 0).eval (E m0 st.data [(oe m0 a j, 24)] 0) = decide (of m0 a j 0 = 0) := by
     show CmpOp.apply .eq .W64 ((E m0 st.data [(oe m0 a j, 24)] 0).load 1 0 8) (BitVec.ofNat 64 0) = _
@@ -230,7 +230,7 @@ theorem Cx.o28 {j : Nat}
   have hv : vecBlock 32 (of m0 a j 0) (of m0 a j 1) = [(BitVec.ofNat 64 (of m0 a j 1), 32 * of m0 a j 0)] := by
     simp [vecBlock, h0]
   have hwf2 := wf0 (ret := ra (k := k) b29Offset b29.length) (C.frmOk T1)
-  refine T1.call C.V C.P C.hdk C.hSf C.hfree (b := (BitVec.ofNat 64 (of m0 a j 1), 32 * of m0 a j 0))
+  refine T1.call C.V C.P C.hSf C.hfree (b := (BitVec.ofNat 64 (of m0 a j 1), 32 * of m0 a j 0))
     (b29_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q29_exit ▸ q29.run) hwf2 rfl (m_b T1.rsp _ hbp1) rfl rfl
     q29_mem q29_regs.1 q29_keeps q29_regs.2 ((hk1 .r15 (by simp)).trans h15) hpc1 (r := [])
     (by rw [← hv, ← D6_succ]; exact hpj) fun st3 T3 hpc3 hsv hloc ↦ ?_
@@ -239,7 +239,7 @@ theorem Cx.o28 {j : Nat}
   have l16'' : LW m0 st3.data.dmem 16 a.toNat := (C.V.loc_word hloc (by decide) (by decide)).trans l16'
   have l24'' : LW m0 st3.data.dmem 24 (bf m0 a 2) := (C.V.loc_word hloc (by decide) (by decide)).trans l24'
   have hwf3 := wf0 (ret := 0) (C.frmOk T3)
-  refine T3.jump C.hdk (b30_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q30_exit ▸ q30.run) hwf3
+  refine T3.jump (b30_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q30_exit ▸ q30.run) hwf3
     (m_n T3.rsp 0) rfl q30_mem ⟨(q30_regs .rsp (by simp)), by decide⟩ hpc3 fun st4 T4 hm4 hd4 hpc4 ↦ ?_
   rw [C.lbl label_22_at, label_22_eq] at hpc4
   have hs : ∀ r ∈ pRegs, (nS.reg r).isSome = true := by decide
@@ -264,7 +264,7 @@ theorem Cx.ostep {j : Nat} (O : OAt rt S σ a m0 mp j st) (hpc : st.pc = Host.ad
   have hwf := wf1 (ret := 0) (a := (oe m0 a j, 24)) (C.frmOk T) (C.oArea T hd hj)
   have hm := m_o T.rsp 0 (r := .r14) (e := oe m0 a j) (oAddr_eval O.r14 O.r13)
   obtain ⟨hrsp, hr15, hr12, hrbx, hkp⟩ := q20_regs
-  refine T.test C.hdk (b20_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q20_exit ▸ q20.run) hwf hm rfl q20_mem
+  refine T.test (b20_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q20_exit ▸ q20.run) hwf hm rfl q20_mem
     ⟨hrsp.trans (by decide), by decide⟩ hpc fun st1 T1 hm1 hd1 hpc1 ↦ ?_
   have hw : ∀ {o f : Nat}, o = 8 * f → f < 3 → (E m0 st.data [(oe m0 a j, 24)] 0).load 1 o 8 =
       BitVec.ofNat 64 (of m0 a j f) := fun ho hf ↦ by
@@ -292,7 +292,7 @@ theorem Cx.ostep {j : Nat} (O : OAt rt S σ a m0 mp j st) (hpc : st.pc = Host.ad
   -- `b21`: the inner loop's start.
   have hwf2 := wf0 (ret := 0) (C.frmOk T1)
   obtain ⟨hrsp21, hr14, hk21⟩ := q21_regs
-  refine T1.jump C.hdk (b21_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q21_exit ▸ q21.run) hwf2 (m_n T1.rsp 0)
+  refine T1.jump (b21_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q21_exit ▸ q21.run) hwf2 (m_n T1.rsp 0)
     rfl q21_mem ⟨hrsp21.trans (by decide), by decide⟩ hpc1 fun st2 T2 hm2 hd2 hpc2 ↦ ?_
   rw [C.lbl label_17_at, label_17_eq] at hpc2
   have hk2 : ∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r15], st2.data.regs.get64 r = st1.data.regs.get64 r :=
@@ -308,7 +308,7 @@ theorem Cx.ostep {j : Nat} (O : OAt rt S σ a m0 mp j st) (hpc : st.pc = Host.ad
   have hBn := notin_of_pfx hpj C.V.nodup hB
   rw [ib_eq] at hpj hBn
   have hnw := (C.V.blk hBa).2.2
-  refine Loop.run C.V C.P C.hdk C.hSf C.hfree C.L2_ok
+  refine Loop.run C.V C.P C.hSf C.hfree C.L2_ok
     (kv := kv2 (BitVec.ofNat 64 j) (BitVec.ofNat 64 (of m0 a j 1)) (BitVec.ofNat 64 (bf m0 a 1)))
     (L0 := fun x ↦ st2.data.dmem.get? x) (sz := 2)
     (w0 := BitVec.ofNat 64 (of m0 a j 1) + BitVec.ofNat 64 8) (n := of m0 a j 2) (d0 := D6 m0 a j)
@@ -363,7 +363,7 @@ theorem Cx.s_bc (T : Tail pF rt S σ (programBlocks m0.dmem a) m0 mp (D5 m0 a) s
   have hm := m_p T.rsp 0 h13
   have hld : ∀ {o j : Nat}, o = 8 * j → j < 27 → (E m0 st.data [(a, 216)] 0).load 1 o 8 = BitVec.ofNat 64 (pf m0 a j) :=
     fun ho hj ↦ by rw [load_rest (r := 0) rfl, C.pword T ho hj]
-  refine T.write C.V C.P C.hdk (b16_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q16_exit ▸ q16.run)
+  refine T.write C.V C.P (b16_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q16_exit ▸ q16.run)
     (fun _ h ↦ by cases h) hwf hm rfl rfl q16_written ⟨q16_regs.1.trans (by decide), by decide⟩ hpc
     fun st1 T1 hm1 _ hpc1 ↦ ?_
   have l16 : LW m0 st1.data.dmem 16 a.toNat := by
@@ -392,7 +392,7 @@ theorem Cx.s_bc (T : Tail pF rt S σ (programBlocks m0.dmem a) m0 mp (D5 m0 a) s
   -- `b17`: the outer loop's start.
   have hwf2 := wf1 (ret := 0) (a := got) (C.frmOk T1) (C.gotArea T1)
   obtain ⟨hrsp, hr13, hrbp, hr14⟩ := q17_regs
-  refine T1.jump C.hdk (b17_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q17_exit ▸ q17.run) hwf2
+  refine T1.jump (b17_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q17_exit ▸ q17.run) hwf2
     (m_g T1.rsp 0 fun _ hj ↦ C.got_byte T1 hj) rfl q17_mem ⟨hrsp.trans (by decide), by decide⟩ hpc1
     fun st2 T2 hm2 hd2 hpc2 ↦ ?_
   rw [C.lbl label_15_at, label_15_eq] at hpc2

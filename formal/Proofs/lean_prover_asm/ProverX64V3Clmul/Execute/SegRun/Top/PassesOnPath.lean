@@ -1,6 +1,5 @@
 module
 
-public import ProverX64V3Clmul.Runtime.OnEach
 public import ProverX64V3Clmul.Execute.SegRun.Top.SegFinish
 import ProverX64V3Clmul.Execute.SegRun.Top.RanNext
 import ProverX64V3Clmul.Execute.SegRun.Top.RanEnds
@@ -45,7 +44,6 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Serial
 open ProverX64V3Clmul.Execute.SegRun.Top.Merge (AtRan)
 open ProverX64V3Clmul.Execute.SegRun.Top.Leave (dispatchCounts_of_entry)
 open ProverX64V3Clmul.Execute.WalkMem (walkFrame)
-open ProverX64V3Clmul.DispKit (CanIn ChainKind)
 open scoped List
 
 @[expose] public section
@@ -113,12 +111,6 @@ follows from a run to a state with `Q`, or to a stop in `Stop`. -/
 def SegWayOf [Host] (ws : Bool) (b : MachineState) (Stop Stop' : MachineState → Prop) (off : Nat) (c : Ctx) (Q : MachineState → Prop) (st : MachineState) : Prop :=
   ∀ (End : List MachineState → List MachineState → Prop) (C : List MachineState),
     (∀ C q, Eventually (step1 Host.exe) (fun r ↦ Q r ∨ Stop r) q → Can b C q (fun L ↦ End L (C ++ [q]))) → Can b C st (fun L ↦ HeadsOnOf namedLeg ws Stop' off (End L) L c (C ++ [st]))
-
-/-- **`SegWayOf` for a chain of the kind `μ`.** **From the state `st`, the call `c` of `segments::run`, each path from `b` goes on through all passes** (`HeadsOnOf`, with the stops `Stop'`), and from the epilogue on it has each `End` that
-follows from a run to a state with `Q`, or to a stop in `Stop`. -/
-def SegWayIn [Host] (μ : ChainKind) (ws : Bool) (b : MachineState) (Stop Stop' : MachineState → Prop) (off : Nat) (c : Ctx) (Q : MachineState → Prop) (st : MachineState) : Prop :=
-  ∀ (End : List MachineState → List MachineState → Prop) (C : List MachineState),
-    (∀ C q, Eventually (step1 Host.exe) (fun r ↦ Q r ∨ Stop r) q → CanIn μ b C q (fun L ↦ End L (C ++ [q]))) → CanIn μ b C st (fun L ↦ HeadsOnOf namedLeg ws Stop' off (End L) L c (C ++ [st]))
 
 /-- **`SegWayOf` with only the first walk of each pass.** -/
 abbrev SegWay [Host] (b : MachineState) (Stop Stop' : MachineState → Prop) (off : Nat) (c : Ctx) (Q : MachineState → Prop) (st : MachineState) : Prop :=
@@ -226,14 +218,9 @@ theorem no_launch (h : NoReady c s) : ¬ AtLaunch c s t yp p n st := by
   exact h _ _ _ _ hp.walk hp.prep
 
 /-- The same way to a later state. -/
-theorem SegWayIn.bind {μ : ChainKind} {ws : Bool} {Q Q' : MachineState → Prop} (h : SegWayIn μ ws b Stop Stop' off c Q st) (hq : ∀ r, Q r → Eventually (step1 Host.exe) (fun r ↦ Q' r ∨ Stop r) r) :
-    SegWayIn μ ws b Stop Stop' off c Q' st := fun End C hend ↦
-  h End C fun C q h ↦ hend C q (h.bind fun r h ↦ h.elim (hq r) fun h ↦ .done _ (.inr h))
-
-/-- `bind` for some path (`Can`). -/
 theorem SegWayOf.bind {ws : Bool} {Q Q' : MachineState → Prop} (h : SegWayOf ws b Stop Stop' off c Q st) (hq : ∀ r, Q r → Eventually (step1 Host.exe) (fun r ↦ Q' r ∨ Stop r) r) :
-    SegWayOf ws b Stop Stop' off c Q' st :=
-  SegWayIn.bind (μ := .path) h hq
+    SegWayOf ws b Stop Stop' off c Q' st := fun End C hend ↦
+  h End C fun C q h ↦ hend C q (h.bind fun r h ↦ h.elim (hq r) fun h ↦ .done _ (.inr h))
 
 /-- The same way to a later state. -/
 theorem SegWay.bind {Q Q' : MachineState → Prop} (h : SegWay b Stop Stop' off c Q st) (hq : ∀ r, Q r → Eventually (step1 Host.exe) (fun r ↦ Q' r ∨ Stop r) r) :
@@ -294,9 +281,9 @@ theorem join_to_head {J : MachineState → Prop} (L0 : CallLib c tls cell off Sd
     .inr ⟨w, hpass.walk, ⟨_, hpass.prep, _, hdw, rfl⟩, h2⟩
 
 /-- **The calls of `walk::<Mem>` on the path**, from the call `w` for iteration `k`. `hO`, `hF`: from where the pass is over, and from the launch, what `Over` and `Fin` say. -/
-theorem walks_onPath_in {μ : ChainKind} {κ : Type} {Out Fn : MachineState → Prop} {Over Fin : κ → List MachineState → List MachineState → MachineState → Prop} {pc mk : Nat}
-    (hO : ∀ C q, Out q → Runs Host.exe b q → CanIn μ b C q (fun L ↦ ∃ i, Over i L C q)) (hF : ∀ C q, Fn q → Runs Host.exe b q → CanIn μ b C q (fun L ↦ ∃ i, Fin i L C q)) {r k : Nat} {x : WalkState GPow}
-    {w : MachineState} {C : List MachineState} (h : A2.LaterWalks c pc mk Out Fn r k x w) : CanIn μ b C w (fun L ↦ ∃ i, WalksOn (fun D q ↦ D ++ [q] <+ L) c pc mk (Over i L) (Fin i L) r k x (C ++ [w])) := by
+theorem walks_onPath {κ : Type} {Out Fn : MachineState → Prop} {Over Fin : κ → List MachineState → List MachineState → MachineState → Prop} {pc mk : Nat}
+    (hO : ∀ C q, Out q → Runs Host.exe b q → Can b C q (fun L ↦ ∃ i, Over i L C q)) (hF : ∀ C q, Fn q → Runs Host.exe b q → Can b C q (fun L ↦ ∃ i, Fin i L C q)) {r k : Nat} {x : WalkState GPow}
+    {w : MachineState} {C : List MachineState} (h : A2.LaterWalks c pc mk Out Fn r k x w) : Can b C w (fun L ↦ ∃ i, WalksOn (fun D q ↦ D ++ [q] <+ L) c pc mk (Over i L) (Fin i L) r k x (C ++ [w])) := by
   induction r generalizing k x w C with
   | zero =>
     refine .next h fun q hq r0 r1 ↦ ?_
@@ -309,35 +296,29 @@ theorem walks_onPath_in {μ : ChainKind} {κ : Type} {Out Fn : MachineState → 
     · exact (hO _ q hq (r0.trans r1)).mono fun _ hL ⟨i, h⟩ ↦ ⟨i, q, hL, .inl h⟩
     · exact (ih a3).mono fun _ hL ⟨i, h⟩ ↦ ⟨i, q, hL, .inr ⟨x', a1, a2, h⟩⟩
 
-/-- `walks_onPath_in` for some path (`Can`). -/
-theorem walks_onPath {κ : Type} {Out Fn : MachineState → Prop} {Over Fin : κ → List MachineState → List MachineState → MachineState → Prop} {pc mk : Nat}
-    (hO : ∀ C q, Out q → Runs Host.exe b q → Can b C q (fun L ↦ ∃ i, Over i L C q)) (hF : ∀ C q, Fn q → Runs Host.exe b q → Can b C q (fun L ↦ ∃ i, Fin i L C q)) {r k : Nat} {x : WalkState GPow}
-    {w : MachineState} {C : List MachineState} (h : A2.LaterWalks c pc mk Out Fn r k x w) : Can b C w (fun L ↦ ∃ i, WalksOn (fun D q ↦ D ++ [q] <+ L) c pc mk (Over i L) (Fin i L) r k x (C ++ [w])) :=
-  walks_onPath_in (μ := .path) hO hF h
-
 /-- **From the loop's head all passes are on the path**, in the order of the model's, and `End` from the epilogue on. `G`: the calls that can go on, which have the context after each setup of the
 pool (`hcold`). `J`, `hP`, `h2`: the stops of their claims, their other ones and those of the pool's setup. `hT`: a stop of `Stop` that the run from `b` reaches is one of `Stop'`; `hret`: `End` from each epilogue. -/
-theorem passes_onPath_in {μ : ChainKind} {ws : Bool} {End : List MachineState → List MachineState → Prop} (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (hF : ∀ {c}, G c → LaunchLib c off S)
+theorem passes_onPath {ws : Bool} {End : List MachineState → List MachineState → Prop} (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (hF : ∀ {c}, G c → LaunchLib c off S)
     (hcold : ∀ {c c'}, G c → GoesOn c off c' → G c') {J : MachineState → Prop} (hJ : StopsOk J) (hP : ∀ {c}, G c → PassStops J Stop c S) (h1 : ∀ st, J st → Stop st)
     (h2 : ∀ {c}, G c → SetupStops Stop c.rt tls off) (hT : ∀ q, Stop q → Runs Host.exe b q → Stop' q)
-    (hret : ∀ c q C, G c → AtRet c q → CanIn μ b C q (fun L ↦ End L (C ++ [q]))) (c : Ctx) (s : WalkState GPow) (st : MachineState) (C : List MachineState) (hc : G c)
-    (hs : LoopBy s ∧ ShortBy s) (h : Face44 c s st) : CanIn μ b C st (fun L ↦ ∃ k, PassesOn namedLeg ws Stop' off (End L) L k c s (C ++ [st])) := by
+    (hret : ∀ c q C, G c → AtRet c q → Can b C q (fun L ↦ End L (C ++ [q]))) (c : Ctx) (s : WalkState GPow) (st : MachineState) (C : List MachineState) (hc : G c)
+    (hs : LoopBy s ∧ ShortBy s) (h : Face44 c s st) : Can b C st (fun L ↦ ∃ k, PassesOn namedLeg ws Stop' off (End L) L k c s (C ++ [st])) := by
   have L0 := hG hc
   have hcont : Cont c s := h.elim fun _ ⟨_, _, _, h⟩ ↦ h.cont
   have hcl : ∀ c', GoesOn c off c' → Prep.ClaimRuns J c' S := fun _ h ↦ (hP (hcold hc h)).claims
   -- the pass is over with no dispatch
-  have over : ∀ C q, PassOver c s q → Runs Host.exe b q → CanIn μ b C q (fun L ↦ ∃ k, OverOn Stop' (End L) (PassesOn namedLeg ws Stop' off (End L) L k) c s C q) := fun C q hq r0 ↦ by
+  have over : ∀ C q, PassOver c s q → Runs Host.exe b q → Can b C q (fun L ↦ ∃ k, OverOn Stop' (End L) (PassesOn namedLeg ws Stop' off (End L) L k) c s C q) := fun C q hq r0 ↦ by
     rcases hq with ⟨h' | ⟨y, w, es', bl, σ, tb, a1, a2, h'⟩, hr⟩ | hq | hq
     · exact (hret c q C hc h'.1).mono fun _ _ h ↦ ⟨0, .inr (.inl ⟨⟨hr, h'.2⟩, h'.1, h⟩)⟩
     · have hf : Face44 c w q := ⟨es', bl, σ, tb, h'⟩
       have hlt := pass_steps a1 (⟨_, a2, rfl⟩ : body (execDriver c.plan) (segMachine c.plan) c.threads y (.cont w))
-      exact (passes_onPath_in hG hF hcold hJ hP h1 h2 hT hret c w q C hc (bounds_keep a1 ⟨_, a2, rfl⟩ hs) hf).mono fun _ _ ⟨k, h⟩ ↦ ⟨k, .inr (.inr ⟨y, w, a1, a2, hf, h⟩)⟩
+      exact (passes_onPath hG hF hcold hJ hP h1 h2 hT hret c w q C hc (bounds_keep a1 ⟨_, a2, rfl⟩ hs) hf).mono fun _ _ ⟨k, h⟩ ↦ ⟨k, .inr (.inr ⟨y, w, a1, a2, hf, h⟩)⟩
     · exact .pure fun _ _ ↦ ⟨0, .inl (hT q ((hP hc).serial hcont hq) r0)⟩
     · exact .pure fun _ _ ↦ ⟨0, .inl (hT q ((hP hc).alloc hq) r0)⟩
   -- the launch and what comes after it
   have launch : ∀ C q, (∃ t yp p n, DispatchCuts Stop off c s t yp p n q) → Runs Host.exe b q →
-      CanIn μ b C q (fun L ↦ ∃ k, LaunchOn namedLeg Stop' off (End L) L (PassesOn namedLeg ws Stop' off (End L) L k) c s C q) := fun C q ⟨t, yp, p, n, a1, a2⟩ r1 ↦ by
-    refine CanIn.mono (P := fun L ↦ ∃ k, ∃ j, C ++ [q] ++ [j] <+ L ∧ (Stop' j ∨ ∃ c', GoesOn c off c' ∧ JoinedCut c' s t yp p n j ∧
+      Can b C q (fun L ↦ ∃ k, LaunchOn namedLeg Stop' off (End L) L (PassesOn namedLeg ws Stop' off (End L) L k) c s C q) := fun C q ⟨t, yp, p, n, a1, a2⟩ r1 ↦ by
+    refine Can.mono (P := fun L ↦ ∃ k, ∃ j, C ++ [q] ++ [j] <+ L ∧ (Stop' j ∨ ∃ c', GoesOn c off c' ∧ JoinedCut c' s t yp p n j ∧
       ∃ f, C ++ [q] ++ [j] ++ [f] <+ L ∧ (Stop' f ∨ (Failed c' p n yp ∧ LastPass c' s ∧ AtRet c' f ∧ End L (C ++ [q] ++ [j] ++ [f])) ∨
         (∃ es ob gs, AtFinish c' s t yp p n es ob gs (topParts c') f) ∧
           ∃ h, C ++ [q] ++ [j] ++ [f] ++ [h] <+ L ∧ (Stop' h ∨ ∃ w, Walk (execInterp c'.plan) .first s (.ok (true, t)) ∧
@@ -359,15 +340,15 @@ theorem passes_onPath_in {μ : ChainKind} {ws : Bool} {End : List MachineState �
     · exact .pure fun _ hL ↦ ⟨0, j, ((List.sublist_append_left _ _).trans (List.sublist_append_left _ _)).trans hL,
         .inr ⟨c', hc', hj, f, (List.sublist_append_left _ _).trans hL, .inr (.inr ⟨b1, h, hL, .inl (hT h hh (r5.trans r7))⟩)⟩⟩
     have hlt := pass_steps d1 d2
-    exact (passes_onPath_in hG hF hcold hJ hP h1 h2 hT hret c' w h _ hG' (bounds_keep d1 d2 hs) d3).mono fun _ hL ⟨k, hk⟩ ↦
+    exact (passes_onPath hG hF hcold hJ hP h1 h2 hT hret c' w h _ hG' (bounds_keep d1 d2 hs) d3).mono fun _ hL ⟨k, hk⟩ ↦
       ⟨k, j, ((List.sublist_append_left _ _).trans (List.sublist_append_left _ _)).trans hL,
         .inr ⟨c', hc', hj, f, (List.sublist_append_left _ _).trans hL, .inr (.inr ⟨b1, h, hL, .inr ⟨w, d1, d2, d3, hk⟩⟩)⟩⟩
   cases ws with
   | false =>
     -- the first walk, and the end of the walks
-    have walk : CanIn μ b C st (fun L ↦ FirstWalkOn L c s (C ++ [st])) :=
+    have walk : Can b C st (fun L ↦ FirstWalkOn L c s (C ++ [st])) :=
       .next (pass_walks L0.join L0.walk hs.1.sizes (ShortBy.short hs.2) h) fun v ⟨a, _⟩ _ _ ↦ .pure fun _ hL ↦ ⟨v, hL, a⟩
-    have rest : CanIn μ b C st (fun L ↦ ∃ k, ∃ q, C ++ [st] ++ [q] <+ L ∧ (OverOn Stop' (End L) (PassesOn namedLeg false Stop' off (End L) L k) c s (C ++ [st]) q ∨
+    have rest : Can b C st (fun L ↦ ∃ k, ∃ q, C ++ [st] ++ [q] <+ L ∧ (OverOn Stop' (End L) (PassesOn namedLeg false Stop' off (End L) L k) c s (C ++ [st]) q ∨
         LaunchOn namedLeg Stop' off (End L) L (PassesOn namedLeg false Stop' off (End L) L k) c s (C ++ [st]) q)) := by
       have ends : Eventually (step1 Host.exe) (fun q ↦ PassOver c s q ∨ ∃ t yp p n, DispatchCuts Stop off c s t yp p n q) st :=
         (pass_any L0.join L0.walk hs.1.sizes (ShortBy.short hs.2) h).bind fun q hq ↦ hq.elim
@@ -379,7 +360,7 @@ theorem passes_onPath_in {μ : ChainKind} {ws : Bool} {End : List MachineState �
     exact (walk.and rest).mono fun _ _ ⟨h0, k, q, hL, h⟩ ↦ ⟨k + 1, h0, q, hL, by simpa only [OverOn, or_assoc] using h⟩
   | true =>
   -- the pass's walks
-  refine CanIn.mono (P := fun L ↦ ∃ k, PassStep namedLeg true Stop' off (End L) L (PassesOn namedLeg true Stop' off (End L) L k) c s (C ++ [st])) ?_ fun _ _ ⟨k, h⟩ ↦ ⟨k + 1, h⟩
+  refine Can.mono (P := fun L ↦ ∃ k, PassStep namedLeg true Stop' off (End L) L (PassesOn namedLeg true Stop' off (End L) L k) c s (C ++ [st])) ?_ fun _ _ ⟨k, h⟩ ↦ ⟨k + 1, h⟩
   refine .next (pass_walks L0.join L0.walk hs.1.sizes (ShortBy.short hs.2) h) fun v ⟨a, hv⟩ r0 r1 ↦ ?_
   refine .next hv fun q hq _ r2 ↦ ?_
   replace r2 := (r0.trans r1).trans r2
@@ -387,26 +368,18 @@ theorem passes_onPath_in {μ : ChainKind} {ws : Bool} {End : List MachineState �
   · exact (over _ q hq r2).mono fun _ hL ⟨k, h⟩ ↦ ⟨k, v, (List.sublist_append_left _ _).trans hL, a, q, hL, .inl h⟩
   have b5 := b4.fin (Fin' := fun q ↦ ∃ t yp p n, DispatchCuts Stop off c s t yp p n q) fun q hq ↦
     (cuts_of_ready_at hJ hcl h1 (h2 hc) L0 (hF hc) hs.1 hq).mono fun _ h ↦ h.imp (fun h ↦ .inr (.inr h)) id
-  exact (walks_onPath_in (Over := fun k L ↦ OverOn Stop' (End L) (PassesOn namedLeg true Stop' off (End L) L k) c s) (Fin := fun k L ↦ LaunchOn namedLeg Stop' off (End L) L (PassesOn namedLeg true Stop' off (End L) L k) c s)
+  exact (walks_onPath (Over := fun k L ↦ OverOn Stop' (End L) (PassesOn namedLeg true Stop' off (End L) L k) c s) (Fin := fun k L ↦ LaunchOn namedLeg Stop' off (End L) L (PassesOn namedLeg true Stop' off (End L) L k) c s)
     over launch b5).mono fun _ hL ⟨k, h⟩ ↦ ⟨k, v, (List.sublist_append_left _ _).trans hL, a, q, hL, .inr ⟨y, mk, b1, b2, b3, h⟩⟩
 termination_by maxSteps - s.2.1.steps
 decreasing_by all_goals omega
 
-/-- `passes_onPath_in` for some path (`Can`). -/
-theorem passes_onPath {ws : Bool} {End : List MachineState → List MachineState → Prop} (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (hF : ∀ {c}, G c → LaunchLib c off S)
-    (hcold : ∀ {c c'}, G c → GoesOn c off c' → G c') {J : MachineState → Prop} (hJ : StopsOk J) (hP : ∀ {c}, G c → PassStops J Stop c S) (h1 : ∀ st, J st → Stop st)
-    (h2 : ∀ {c}, G c → SetupStops Stop c.rt tls off) (hT : ∀ q, Stop q → Runs Host.exe b q → Stop' q)
-    (hret : ∀ c q C, G c → AtRet c q → Can b C q (fun L ↦ End L (C ++ [q]))) (c : Ctx) (s : WalkState GPow) (st : MachineState) (C : List MachineState) (hc : G c)
-    (hs : LoopBy s ∧ ShortBy s) (h : Face44 c s st) : Can b C st (fun L ↦ ∃ k, PassesOn namedLeg ws Stop' off (End L) L k c s (C ++ [st])) :=
-  passes_onPath_in (μ := .path) hG hF hcold hJ hP h1 h2 hT hret c s st C hc hs h
-
 /-- **`segments::run` from its entry through all its passes to its return** with `SegRunPostShared`. The premises are those of `segRun_finish` but its last, which this does not need; `hT`: the
 stops in the run from `b`; and in the place of the stops of a dispatch any set `J` of the claims' stops, with the other stops of the calls (`hP`). -/
-theorem segRun_way_in {μ : ChainKind} {ws : Bool} {S0 : Nat} {σs : RtState} {ms : MachineData} {H : BitVec 64 → Prop} {w : DataMem} (hT : ∀ q, Stop q → Runs Host.exe b q → Stop' q) {J : MachineState → Prop} (hJ : StopsOk J)
+theorem segRun_way {ws : Bool} {S0 : Nat} {σs : RtState} {ms : MachineData} {H : BitVec 64 → Prop} {w : DataMem} (hT : ∀ q, Stop q → Runs Host.exe b q → Stop' q) {J : MachineState → Prop} (hJ : StopsOk J)
     (hP : ∀ c, c.rt = e.rt → c.K = e.K → c.plan = e.plan → c.x0 = e.x0 → LaunchLib c off S → PassStops J Stop c S) (h1 : ∀ st, J st → Stop st) (h2 : SetupStops Stop e.rt (e.σ0.tls 0) off)
     (L : CallLib e (e.σ0.tls 0) cell off Sd) (F : LaunchLib e off S) (hp : Placed SegmentsRun.code e.k) (hc : Contracts e.rt S0 (e.σ0.tls 0) cell off) (hS : S0 ≤ e.S)
     (hE : OnceEntry (fun s ↦ LoopBy s ∧ ShortBy s) cell off σs ms H e) (hTb : ∀ q, TableMem e.tb0 q → HeldMem e.σ0 H q) (hk : TablesKept w e.σ0 e.m0.dmem H) :
-    SegWayIn μ ws b Stop Stop' off e (fun r ↦ r.pc = retOf e.m0 ∧ rspOf r.data = rspOf e.m0 + 8#64 ∧
+    SegWayOf ws b Stop Stop' off e (fun r ↦ r.pc = retOf e.m0 ∧ rspOf r.data = rspOf e.m0 + 8#64 ∧
       SegRunPostShared e.K ((readyVocab (e.σ0.tls 0) cell off σs ms).tabled w).whole e.rt e.S e.σ0 H e.plan e.prog e.threads e.x0 e.es0 e.bl0 e.m0 r.data) ⟨e.m0, Host.addrOf e.k⟩ := by
   intro End C hend
   let G (c : Ctx) : Prop := (∃ M, ReadyCtx cell off σs ms e c H M) ∧ CallLib c (e.σ0.tls 0) cell off Sd ∧ LaunchLib c off S
@@ -417,21 +390,12 @@ theorem segRun_way_in {μ : ChainKind} {ws : Bool} {S0 : Nat} {σs : RtState} {m
     · exact h
     · exact ⟨h.1.elim fun _ hr ↦ ⟨_, hr.setup hE.pre.rt.2.2.1 (fun b hb ↦ (hE.pre.live b hb).1) hE.writes K⟩, h.2.1.cold K, h.2.2.cold K⟩
   -- the epilogue's own steps
-  have ret : ∀ c q C, G c → AtRet c q → CanIn μ b C q (fun L ↦ End L (C ++ [q])) := fun c q C hc hq ↦ hend C q
+  have ret : ∀ c q C, G c → AtRet c q → Can b C q (fun L ↦ End L (C ++ [q])) := fun c q C hc hq ↦ hend C q
     (segRun_shared (.done _ (.inl ⟨c, hc, hq⟩)) (fun c (h : G c) ↦ ⟨h.1, h.2.1.join.lib.pre, h.2.1.join.lib.placed, h.2.1.join.lib.layout, h.2.1.finish.reads⟩) hE.layout hE.pre.rt.2.2.1
       (fun b hb ↦ (hE.pre.live b hb).1) hE.writes hTb hk)
   refine .next (segRun_head hp hE.pre hE.layout hc hS L.finish.tls.symm hE.pool) fun h ⟨σ, hh, _⟩ _ _ ↦ ?_
   have hf : Face44 e e.x0 h := ⟨[], e.bl0, σ, e.tb0, hh⟩
-  exact (passes_onPath_in (End := End) (fun h ↦ h.2.1) (fun h ↦ h.2.2) cold hJ (fun h ↦ h.1.elim fun _ hr ↦ hP _ hr.from.rt hr.from.kit hr.from.plan hr.from.start h.2.2) h1 (fun h ↦ by rw [hrt h]; exact h2) hT ret e e.x0 h _ hG0 hE.loop hf).mono fun _ hL hk ↦ ⟨h, hL, hf, hk⟩
-
-/-- `segRun_way_in` for some path (`Can`). -/
-theorem segRun_way {ws : Bool} {S0 : Nat} {σs : RtState} {ms : MachineData} {H : BitVec 64 → Prop} {w : DataMem} (hT : ∀ q, Stop q → Runs Host.exe b q → Stop' q) {J : MachineState → Prop} (hJ : StopsOk J)
-    (hP : ∀ c, c.rt = e.rt → c.K = e.K → c.plan = e.plan → c.x0 = e.x0 → LaunchLib c off S → PassStops J Stop c S) (h1 : ∀ st, J st → Stop st) (h2 : SetupStops Stop e.rt (e.σ0.tls 0) off)
-    (L : CallLib e (e.σ0.tls 0) cell off Sd) (F : LaunchLib e off S) (hp : Placed SegmentsRun.code e.k) (hc : Contracts e.rt S0 (e.σ0.tls 0) cell off) (hS : S0 ≤ e.S)
-    (hE : OnceEntry (fun s ↦ LoopBy s ∧ ShortBy s) cell off σs ms H e) (hTb : ∀ q, TableMem e.tb0 q → HeldMem e.σ0 H q) (hk : TablesKept w e.σ0 e.m0.dmem H) :
-    SegWayOf ws b Stop Stop' off e (fun r ↦ r.pc = retOf e.m0 ∧ rspOf r.data = rspOf e.m0 + 8#64 ∧
-      SegRunPostShared e.K ((readyVocab (e.σ0.tls 0) cell off σs ms).tabled w).whole e.rt e.S e.σ0 H e.plan e.prog e.threads e.x0 e.es0 e.bl0 e.m0 r.data) ⟨e.m0, Host.addrOf e.k⟩ :=
-  segRun_way_in (μ := .path) hT hJ hP h1 h2 L F hp hc hS hE hTb hk
+  exact (passes_onPath (End := End) (fun h ↦ h.2.1) (fun h ↦ h.2.2) cold hJ (fun h ↦ h.1.elim fun _ hr ↦ hP _ hr.from.rt hr.from.kit hr.from.plan hr.from.start h.2.2) h1 (fun h ↦ by rw [hrt h]; exact h2) hT ret e e.x0 h _ hG0 hE.loop hf).mono fun _ hL hk ↦ ⟨h, hL, hf, hk⟩
 
 end
 
@@ -439,7 +403,5 @@ end ProverX64V3Clmul.Execute.SegRun.Top
 
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.no_launch
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.passes_onPath
-#guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.passes_onPath_in
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.segRun_way
-#guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.segRun_way_in
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.HeadsOnOf.first

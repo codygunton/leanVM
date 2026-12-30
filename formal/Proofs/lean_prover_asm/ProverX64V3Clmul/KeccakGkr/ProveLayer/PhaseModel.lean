@@ -88,7 +88,7 @@ variable [Host] {k k1 kl kn kp : Nat} {c : DispCtx} {M : SkipModel} {W R q G : B
 contracts. -/
 theorem skip_phase_placed (hp : Placed ProverProveLayer.code k) (hp1 : Placed SkipClmulSkipBlockClosure1.code k1)
     (hpl : Placed WitnessLayer.code kl) (hpn : Placed PolyEvalNew.code kn)
-    (hpp : Placed ProverX64V3Clmul.Field.FieldPowers.code kp) (hdk : DfKept) {S' Sp Sd : Nat} (h16 : 16 ≤ S')
+    (hpp : Placed ProverX64V3Clmul.Field.FieldPowers.code kp) {S' Sp Sd : Nat} (h16 : 16 ≤ S')
     (hS : closure1Frame + S' + 8 ≤ c.S) (hSd : Sd + drainFrame + 8 ≤ c.S) (hSp : Sp + 6760 ≤ c.S)
     (hC : Contracts c.rt S' (c.X.tbs 0) c.X.cell c.X.off) (hC' : Contracts c.rt Sp (c.X.tbs 0) c.X.cell c.X.off)
     {V : WitV} (hV : M.blocks = blocksOf V) {claim : KeccakClaim} {tb : ℕ → ℕ → Limbs} {binary : Array E}
@@ -100,9 +100,9 @@ theorem skip_phase_placed (hp : Placed ProverProveLayer.code k) (hp1 : Placed Sk
       ∃ p σ1 s1, AtStart k c (Plain c σ st.data) M (WitAt q V) (WitFp q V) W R q G σ lines st.data p σ1 s1 ∧
         AtDrain skipK k c M.tasks Sd s1.data st') st := by
   have hrun := fun p ↦ closure1_run_placed (rt := c.rt) (S := closure1Frame + S') (tbs := c.X.tbs) (off := c.X.off)
-    (E := skipE c p W R q G) (M := M) (vt := addrOf skipK.vt) hp1 hpl hdk (Nat.le_refl _) hC h16 rfl V hV (fun _ ↦ False) fun _ _ ↦ True
+    (E := skipE c p W R q G) (M := M) (vt := addrOf skipK.vt) hp1 hpl (Nat.le_refl _) hC h16 rfl V hV (fun _ ↦ False) fun _ _ ↦ True
   obtain ⟨-, -, hmc, hmv, hms, -, hmal, hca, -, hpm, hfree, hwake, -⟩ := hC'
-  refine (skip_phase hp hpn hpp hdk (Si := closure1Frame + S') hS hSd (by omega) hSp hwake hpm hmal hca hfree hms hmv hmc
+  refine (skip_phase hp hpn hpp (Si := closure1Frame + S') hS hSd (by omega) hSp hwake hpm hmal hca hfree hms hmv hmc
     (witFrame q V) hrun H hpc).mono fun st' h ↦ h.imp_right fun h ↦ h.imp_left fun ⟨h1, Z, σ', h2⟩ ↦
       ⟨h1, Z, σ', h2, sums_model C h2.sums⟩
 

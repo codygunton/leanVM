@@ -13,8 +13,8 @@ import ProverAsm.Heavy
 The count is `TOPOLOGY`'s, and only `TOPOLOGY`'s own setup writes it: the answer of `parallel::topology::perf_cores`. That code has no bound of its own. If `sched_getaffinity` succeeds, the
 count is at most the 1024 bits of the mask; if not, it is what the system answers to `sysconf(_SC_NPROCESSORS_ONLN)`, any positive number. So the bound is a premise on the system.
 
-- **`FewThreads s0`**: at each call of `POOL`'s setup that a possible run from `s0` makes, `TOPOLOGY` holds a count below `threadCap`. It speaks of all possible runs from `s0`, and only of those calls;
-- **`poolInitIn_few`**: with it, the setup's ends on the possible runs from `s0` are those of `FewEnd`: no capacity overflow. For the calls that no such run makes the contract says nothing (`OrUnmet`),
+- **`FewThreads s0`**: at each call of `POOL`'s setup that the run from `s0` makes, `TOPOLOGY` holds a count below `threadCap`. It speaks of this run only, and only of those calls;
+- **`poolInitIn_few`**: with it, the setup's ends in this run are those of `FewEnd`: no capacity overflow. For the calls that the run does not make the contract says nothing (`OrUnmet`),
   and `SetupStopOf.met` takes that case away from each end of the run.
 
 **Open**: `FewThreads`. A supplier needs a bound in the contracts of `sysconf` and `perf_cores`, and that the count stays from `TOPOLOGY`'s setup, or from the entry, to the call. The other premises
@@ -29,11 +29,11 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Spawn ProverAsm.Runtime.
 
 variable [Host]
 
-/-- **Each possible run from `s0` calls `POOL`'s setup only with fewer than `threadCap` threads.** -/
+/-- **The run from `s0` calls `POOL`'s setup only with fewer than `threadCap` threads.** -/
 def FewThreads (s0 : MachineState) : Prop :=
   ∀ (m : MachineData) (T : Nat), Runs Host.exe s0 ⟨m, Kraken.label! poolInitLabel⟩ → TopologyAt T m.dmem → T < threadCap
 
-/-- **An end in `E`, or a state that no possible run from `s0` comes to.** -/
+/-- **An end in `E`, or a state that the run from `s0` does not come to.** -/
 def OrUnmet (E : MachineState → Prop) (s0 st : MachineState) : Prop := E st ∨ ¬ Runs Host.exe s0 st
 
 end
@@ -47,12 +47,12 @@ variable [Host] {rt : Runtime} {tb : BitVec 64} {off : Nat} {s0 s st : MachineSt
 theorem fewThreads_of_le (h : ∀ m T, Runs Host.exe s0 ⟨m, Kraken.label! poolInitLabel⟩ → TopologyAt T m.dmem → T ≤ 2 ^ 58) : FewThreads s0 :=
   fun m T hr ht ↦ Nat.lt_of_le_of_lt (h m T hr ht) (by decide)
 
-/-- A run from `s0` comes to an end inside a call. -/
+/-- The run comes to an end inside one of its calls. -/
 theorem EndsIn.runs (h : EndsIn E e P Q s st) : Runs Host.exe s st := by
   obtain ⟨-, m, -, h1, h2⟩ := h
   exact h1.trans (h2.mono fun _ h ↦ h.elim)
 
-/-- **From `s` each run ends in a state that a run from `s0` comes to.** `h0`: a run from `s0` comes to `s`. -/
+/-- **An end of the run is one that the run comes to.** `h0`: the run from `s0` comes to `s`. -/
 theorem EndsIn.met (h0 : Runs Host.exe s0 s) (h : EndsIn (OrUnmet E s0) e P Q s st) : EndsIn E e P Q s st :=
   ⟨h.1.resolve_right fun hn ↦ hn (h0.trans h.runs), h.2⟩
 

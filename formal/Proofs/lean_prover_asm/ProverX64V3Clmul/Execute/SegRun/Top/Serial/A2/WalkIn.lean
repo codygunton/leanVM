@@ -213,11 +213,11 @@ theorem runG_of {X : Px a2Fx} (hC : PCore X.c w es X.bl X.own X.tb X.σ0 X.d0) (
       exact h4.1 (4 + i) (by omega)
     · rw [show X.c.ra + 280#64 + 4#64 = X.c.ra + 284#64 from hadd 280 4]
 
-/-- **`check_cut` with the return** of the walk. -/
-theorem check_cut_back [LanesPin] (G : Lib c) {Stp : MachineState → Prop} (hwalk : WalkFromPin c u (toExecStop (p.stop k)) Stp)
+/-- **From 1123 to the call of the walk to iteration `k`**, and from there to its return (1134), or the run stops. -/
+theorem check_cut [LanesPin] (G : Lib c) {Stp : MachineState → Prop} (hwalk : WalkFromPin c u (toExecStop (p.stop k)) Stp)
     (hA : At2 c.k c.m0 frameSize (Out c) NoH chk (ChkI c p n hc hd ha fb k u es) g st c.rel) (hk : k < 2 ^ 64) :
     Eventually (step1 Host.exe) (fun w ↦ AtWalk c 1134 u (toExecStop (p.stop k)) w ∧
-      Eventually (step1 Host.exe) (fun st' ↦ (WalkBack c u (toExecStop (p.stop k)) w st' ∧ ∃ g', AwR c p n hc hd ha fb k u es g' st') ∨ Stp st') w) st := by
+      Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AwR c p n hc hd ha fb k u es g' st') ∨ Stp st') w) st := by
   obtain ⟨hG, h220, hdf, bl, σ, tb, hC, hP, hAr⟩ := hA.p
   obtain ⟨hregs, hwr, hlim, hS, hww, hok, hcv⟩ := chk_leaf
   have hg := hG.base
@@ -260,13 +260,13 @@ theorem check_cut_back [LanesPin] (G : Lib c) {Stp : MachineState → Prop} (hwa
       k from e220] at w2
     obtain ⟨a1, a2⟩ := word_halves w0 (by decide)
     exact ⟨a1, a2, (add 1744 8).symm ▸ w1, (add 1744 16).symm ▸ w2⟩
-  refine .done _ ⟨at_walk G.pre hL hA' (fun _ _ ↦ by rw [hAr']) hpre hso hdf hm1 hregs hwr hlim hpc1 hstp, (walk_call_back G.pre hL hwalk G.pre.table.1 (i' := 1134) (ret' := 0) (B := aw) rfl hg hA'
+  refine .done _ ⟨at_walk G.pre hL hA' (fun _ _ ↦ by rw [hAr']) hpre hso hdf hm1 hregs hwr hlim hpc1 hstp, (walk_call G.pre hL hwalk G.pre.table.1 (i' := 1134) (ret' := 0) (B := aw) rfl hg hA'
     (fun _ _ ↦ by rw [hAr']) hpre hso (fun b hb hm ↦ not_apart_self (hC.pos (List.mem_append_right _ hb))
       ((List.pairwise_append.mp hC.apart.2).2.2 b hm b hb)) hdf hm1 hregs hwr hlim (by decide) hC.site hpc1 hstp
     (fun r b n hr h ↦ by
       rw [hAr', List.getElem?_eq_none (by rw [baseRegions_length]; exact hr)] at h
       cases h)
-    (σs := []) (res := []) (resM := resAw) (by decide) (by decide) hok hcv).bind fun st2 h2 ↦ h2.elim (fun ⟨h2, hb⟩ ↦ ?_)
+    (σs := []) (res := []) (resM := resAw) (by decide) (by decide) hok hcv).bind fun st2 h2 ↦ h2.elim (fun h2 ↦ ?_)
       fun h2 ↦ .done _ (.inr h2)⟩
   -- the walk's return
   obtain ⟨g', hg'⟩ : ∃ g', g' = gC [] [] resAw ((chk.withRet 1134).envAt c.k g st.data) st2.data := ⟨_, rfl⟩
@@ -294,14 +294,7 @@ theorem check_cut_back [LanesPin] (G : Lib c) {Stp : MachineState → Prop} (hwa
     (hW.back.own_same hL hC.apart q ⟨b, hb, hin⟩).trans
       (hl.out q (hso.live_safe (hso.live_of_lv (List.mem_append_right _ hb)) hin).2)
   obtain ⟨p1, p2⟩ := pred_move hP hAr hf ho
-  exact .done _ (.inl ⟨hb, g', hG', g220, ⟨bl, σ, tb, _, hC.apart, h2⟩, p1, p2⟩)
-
-/-- **From 1123 to the call of the walk to iteration `k`**, and from there to its return (1134), or the run stops. -/
-theorem check_cut [LanesPin] (G : Lib c) {Stp : MachineState → Prop} (hwalk : WalkFromPin c u (toExecStop (p.stop k)) Stp)
-    (hA : At2 c.k c.m0 frameSize (Out c) NoH chk (ChkI c p n hc hd ha fb k u es) g st c.rel) (hk : k < 2 ^ 64) :
-    Eventually (step1 Host.exe) (fun w ↦ AtWalk c 1134 u (toExecStop (p.stop k)) w ∧
-      Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AwR c p n hc hd ha fb k u es g' st') ∨ Stp st') w) st :=
-  (check_cut_back G hwalk hA hk).mono fun _ ⟨a, h⟩ ↦ ⟨a, h.mono fun _ h ↦ h.imp_left And.right⟩
+  exact .done _ (.inl ⟨g', hG', g220, ⟨bl, σ, tb, _, hC.apart, h2⟩, p1, p2⟩)
 
 /-- **The check's walk** (1123 to 1134): it stops at iteration `k`, or the run stops. -/
 theorem check_call [LanesPin] (G : Lib c) {Stp : MachineState → Prop} (hwalk : WalkFromPin c u (toExecStop (p.stop k)) Stp)

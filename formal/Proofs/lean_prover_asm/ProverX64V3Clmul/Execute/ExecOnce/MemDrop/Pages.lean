@@ -40,7 +40,6 @@ structure Cx [Host] (k : Nat) (rt : Runtime) (S Sf : Nat) (σ : RtState) (hm : M
   P : Pushed mF rt S σ m0 mp
   pos : ∀ b ∈ memFree hm y, 0 < b.2
   hp : Placed code k
-  hdk : DfKept
   hfree : FreeSpec rt Sf
   hSf : Sf ≤ S
   full : MemDropAt m0.dmem (reg m0 .rdi) hm y
@@ -199,7 +198,7 @@ theorem Cx.page_step {i : Nat} {st : MachineState} (L : PL C i st) {R : MachineS
   have hpfx : pageRegs hm.pg i ++ [(hm.pg i, pageBytes)] <+: memFree hm y := by
     rw [← pageRegs_succ]
     exact (pageRegs_prefix hm.pg L.lt).trans (by unfold memFree; simp [List.append_assoc])
-  refine Tail.callReg C.V C.P C.hdk C.hSf C.hfree L.T (env := env)
+  refine Tail.callReg C.V C.P C.hSf C.hfree L.T (env := env)
     (b2_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q2_exit ▸ q2.run) hwf rfl hM rfl rfl q2_mem
     q2_regs.1 q2_regs.2.1 hdv L.pc (r := []) (by simpa using hpfx) fun st3 T3 hpc3 hreg3 _ ↦ ?_
   rw [← pageRegs_succ] at T3
@@ -219,7 +218,7 @@ theorem Cx.page_step {i : Nat} {st : MachineState} (L : PL C i st) {R : MachineS
   rw [Nat.add_assoc, b2_next] at hpc3
   -- `b3`: the next page, or `b4`.
   have hm3 := match_nil st3.data 0
-  refine T3.test C.hdk (b3_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q3_exit ▸ q3.run)
+  refine T3.test (b3_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q3_exit ▸ q3.run)
     (Env.wf_nil _) hm3 rfl q3_mem ⟨q3_regs .rsp (by simp), rfl⟩ hpc3 fun st4 T4 hm4 _ hpc4 ↦ ?_
   have hk4 : ∀ r ∈ [Reg64.rsp, .rbx, .r12, .r13, .r14, .r15], st4.data.regs.get64 r = st3.data.regs.get64 r :=
     fun r hr ↦ reg_kept hm3 hm4 ((q3_regs r hr).trans (init_reg r).symm) (by rw [init_reg]; rfl)

@@ -64,7 +64,7 @@ theorem Cx.vfree {off : Nat} (hoff : off + 16 ≤ memBytes) {bt bc : List Direct
       st'.data.regs.get64 .rbx = C.a → st'.pc = Host.addrOf (kc + bc.length) →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
-  refine T.test C.hdk hkt hxt (C.wfT T 0) (C.mT T rbx 0) rfl hmt ⟨hrt.trans tS_rsp.symm, by rw [tS_rsp]; rfl⟩
+  refine T.test hkt hxt (C.wfT T 0) (C.mT T rbx 0) rfl hmt ⟨hrt.trans tS_rsp.symm, by rw [tS_rsp]; rfl⟩
     pc fun st1 T1 hm1 hd1 hpc1 ↦ ?_
   have rbx1 : st1.data.regs.get64 .rbx = C.a := by
     rw [hm1.regs _ _ hbt]; exact BitVec.add_zero _
@@ -89,7 +89,7 @@ theorem Cx.vfree {off : Nat} (hoff : off + 16 ≤ memBytes) {bt bc : List Direct
     rw [C.tload T1 _ (by omega) (v := h.ptr.toNat) ?_, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     have := hv.2.1
     rwa [BitVec.add_assoc, ← BitVec.ofNat_add] at this
-  refine Shim.Drop.Tail.call C.V C.P C.hdk C.hSf C.hfree T1 hkc hxc (C.wfT T1 _) rfl (C.mT T1 rbx1 _) rfl rfl
+  refine Shim.Drop.Tail.call C.V C.P C.hSf C.hfree T1 hkc hxc (C.wfT T1 _) rfl (C.mT T1 rbx1 _) rfl rfl
     hmc hrc hkpc hdc hdv hpc1 (r := []) hp fun st3 T3 hpc3 hsv3 _ ↦ ?_
   exact cont st3 T3 ((hsv3 .rbx rfl).trans rbx1) hpc3
 
@@ -139,7 +139,7 @@ theorem Cx.tbl_end (h0 : hm.t.mask ≠ 0) {R : MachineState → Prop} (D : Dn C 
     rw [← BitVec.ofNat_add, cmp_eq_nat (by omega) (by decide)]
     simp only [decide_eq_false_iff_not]
     omega
-  refine D.T.test C.hdk (b15_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q15_exit ▸ q15.run) (C.wfT D.T 0)
+  refine D.T.test (b15_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q15_exit ▸ q15.run) (C.wfT D.T 0)
     (C.mT D.T D.rbx 0) rfl q15_mem ⟨q15_regs.1.trans tS_rsp.symm, by rw [tS_rsp]; rfl⟩ D.pc
     fun st1 T1 hm1 hd1 hpc1 ↦ ?_
   rw [hc] at hpc1
@@ -162,7 +162,7 @@ theorem Cx.tbl_end (h0 : hm.t.mask ≠ 0) {R : MachineState → Prop} (D : Dn C 
       memFree hm y := by
     rw [memFree_links, block_eq h0]
     simp
-  refine Shim.Drop.Tail.call C.V C.P C.hdk C.hSf C.hfree T1 (b16_in_code.trans C.hp.1 (List.cons_ne_nil _ _))
+  refine Shim.Drop.Tail.call C.V C.P C.hSf C.hfree T1 (b16_in_code.trans C.hp.1 (List.cons_ne_nil _ _))
     (q16_exit ▸ q16.run) (C.wfT T1 _) rfl (C.mT T1 rbx1 _) rfl rfl q16_mem q16_regs.1 q16_keeps q16_regs.2 hdv
     hpc1 hp fun st3 T3 hpc3 hsv3 _ ↦ ?_
   rw [Nat.add_assoc, b16_next] at hpc3
@@ -194,7 +194,7 @@ theorem Cx.links {R : MachineState → Prop}
     show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 ((TE m0 st.data C.a 0).load 1 704 8)
       ((TE m0 st.data C.a 0).load 1 704 8)) (BitVec.ofNat 64 0) = _
     rw [hcm, and_self_eq0, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hml]
-  refine T.test C.hdk (b6_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q6_exit ▸ q6.run) (C.wfT T 0)
+  refine T.test (b6_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q6_exit ▸ q6.run) (C.wfT T 0)
     (C.mT T rbx 0) rfl q6_mem ⟨q6_regs.1.trans tS_rsp.symm, by rw [tS_rsp]; rfl⟩ pc
     fun st6 T6 hm6 hd6 hpc6 ↦ ?_
   have rbx6 : st6.data.regs.get64 .rbx = C.a := by rw [hm6.regs _ _ q6_rbx]; exact BitVec.add_zero _
@@ -209,7 +209,7 @@ theorem Cx.links {R : MachineState → Prop}
   -- `b7`: the mask kept in the frame's local; the items; none on to `b15`.
   have hci : (TE m0 st6.data C.a 0).load 1 720 8 = BitVec.ofNat 64 hm.t.items := C.tload T6 0 (by decide) L.itemsW
   have hil : hm.t.items < 2 ^ 64 := by rw [L.items]; exact hlen
-  refine T6.write C.V C.P C.hdk (b7_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q7_exit ▸ q7.run)
+  refine T6.write C.V C.P (b7_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q7_exit ▸ q7.run)
     (fun _ h ↦ by cases h) (C.wfT T6 0) (C.mT T6 rbx6 0) rfl rfl
     (by rw [q7_mem]; intro w hw; rw [List.mem_singleton] at hw; subst hw; decide)
     ⟨q7_regs.1.trans tS_rsp.symm, by rw [tS_rsp]; rfl⟩ hpc6 fun st7 T7 hm7 hl7 hpc7 ↦ ?_
@@ -274,7 +274,7 @@ theorem Cx.links {R : MachineState → Prop}
       exact this
   have hlow := notGrp_low16 L.shape (G := 0) (by omega) hCt
   obtain ⟨h12, h13, h14, h15, hbp⟩ := q8_regs.2
-  refine T7.jump C.hdk (b8_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q8_exit ▸ q8.run) hwf hM rfl q8_mem
+  refine T7.jump (b8_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q8_exit ▸ q8.run) hwf hM rfl q8_mem
     ⟨q8_regs.1.trans (by decide), by decide⟩ hpc7 fun st8 T8 hm8 hd8 hpc8 ↦ ?_
   rw [C.hp.label label_8_at, label_8_eq] at hpc8
   have hpos : 0 < (lview hm.t).fullList.length := by rw [← L.items]; omega

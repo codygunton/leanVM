@@ -44,8 +44,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sf : Nat}
 /-- **The pin's `drop_glue::<Vec<Vec<F192>>>` meets `F192VecVecDropSpec`**, placed at `k`, using
 `free`'s contract with `Sf ≤ S - 48` bytes of stack. -/
 theorem f192VecVecDrop_spec (hp : Placed ProverX64V3Clmul.Field.Gf264x3F192Vec.code k)
-    (hdk : DfKept) (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) : F192VecVecDropSpec rt S :=
-  drop_spec_one (sh := vvPin) vvPin_ok rfl hp hdk hfree hS
+    (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) : F192VecVecDropSpec rt S :=
+  drop_spec_one (sh := vvPin) vvPin_ok rfl hp hfree hS
 
 end
 

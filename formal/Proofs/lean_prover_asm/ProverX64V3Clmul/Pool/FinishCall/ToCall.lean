@@ -388,7 +388,7 @@ theorem call_step (hp : Placed code k) {rows it : BitVec 64} {Sa : Nat} (h : Res
 
 /-- **`finish` from its passes to `RowSet::append`'s entry** (`L731`, `4567`): `IN_TASK` cleared, the steps loop, the
 parts and the call; or a stop. -/
-theorem to_call {Stp : MachineState → Prop} [AllocEnds Stp] {few : Nat → Prop} (hp : Placed code k) (hdk : DfKept) {rows it : BitVec 64} {Sa : Nat} (h : RestPre rt C it Sa rows)
+theorem to_call {Stp : MachineState → Prop} [AllocEnds Stp] {few : Nat → Prop} (hp : Placed code k) {rows it : BitVec 64} {Sa : Nat} (h : RestPre rt C it Sa rows)
     (hres : ReserveStopFew Stp few coreReserveSym 200 8 rt C.Sr) (hfew : ∀ j < C.L, few (C.len0 + lanesLen C.nl (j + 1))) (hcpy : MemcpySpec C.Sm) (halloc : RustAllocSpec rt Sa)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 4567)) (hrsp : reg st.data .rsp = C.R)
     (hrax : reg st.data .rax = it) (hdf : st.data.df = false) (hd : st.data.dmem = C.d0) :
@@ -419,7 +419,7 @@ theorem to_call {Stp : MachineState → Prop} [AllocEnds Stp] {few : Nat → Pro
           WordAt d1 (C.R + BitVec.ofNat 64 o) 8 v := fun ho hw ↦
         word_at hs1 (fun i hi ↦ h.itOff.itNe _ (.inl (hF.win_stk ho (by decide) (inRange_add (by decide) hi)))) hw
       exact ⟨fw (by decide) h.pf.wL, fw (by decide) h.pf.wBase, fw (by decide) h.pf.wMask, h.pf.L55, h.pf.sa⟩
-    refine Eventually.bind (parts_spec (Stp := Stp) hp hdk hfix1 pf1 halloc hL0 hd2) fun st3 h3 ↦ ?_
+    refine Eventually.bind (parts_spec (Stp := Stp) hp hfix1 pf1 halloc hL0 hd2) fun st3 h3 ↦ ?_
     rcases h3 with hs3 | ⟨hdf3, σ, hh, pp, hsal, hfe⟩
     · exact .done _ (.inl hs3)
     unfold FillEnd at hfe

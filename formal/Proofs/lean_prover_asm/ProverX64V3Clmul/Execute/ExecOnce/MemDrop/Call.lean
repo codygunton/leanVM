@@ -1,5 +1,6 @@
 module
 
+import ProverX64V3Clmul.Runtime.DfRun
 public import ProverX64V3Clmul.Execute.ExecOnce.MemDrop.Kit
 
 /-!
@@ -24,7 +25,7 @@ variable [Host] {rt : Runtime} {S : Nat}
 /-- **A block that calls `free` on a live block**, its only write the call's return address, RDI
 the block: `block_call_free_hole` with each callee-saved register after the call the block's
 value of it. -/
-theorem block_call_free_reg (hdk : DfKept) (hfree : FreeSpec rt S) {env : Env} {S0 S' : SState}
+theorem block_call_free_reg (hfree : FreeSpec rt S) {env : Env} {S0 S' : SState}
     {bc : List Directive} {kc : Nat} {st : MachineState} {σ : RtState} {r d : Sym}
     {buf : BitVec 64} {n : Nat} {R : MachineState → Prop}
     (hk : bc.IsInfixAt Host.prog kc) (hx : exec bc S0 = some (S', .call "free")) (hwf : env.WF)
@@ -42,7 +43,7 @@ theorem block_call_free_reg (hdk : DfKept) (hfree : FreeSpec rt S) {env : Env} {
       Frame rt σ σ' (scratch st.data (S + 8)) (InRange buf n) st.data st3.data →
       σ'.live = σ.live.erase (buf, n) → HoleKept st.data st3.data → Eventually (step1 Host.exe) R st3) :
     Eventually (step1 Host.exe) R st := by
-  refine df_then hdk (exec_at (R := fun st' ↦ Match env S' st'.data ∧
+  refine hm.df_then (exec_at (R := fun st' ↦ Match env S' st'.data ∧
       PcOk env (.call "free") (Host.addrOf (kc + bc.length)) st') hk hx hwf (fun _ _ ↦ hret) hpc
     hm fun st' h1 h2 ↦ .done _ ⟨h1, h2⟩) fun st2 ⟨hm2, hpc2⟩ hdf2 ↦ ?_
   have hkept : Kept st.data.dmem st2.data.dmem := hd ▸ hm2.kept hwf
@@ -97,7 +98,7 @@ variable {F : Fr} {σ : RtState} {objs all : List Blk} {m0 mp : MachineData} {d 
 /-- **A block that calls `free` on the next block `b`**, its only write the return address in the
 frame's first 8 bytes: `Tail.call` with each callee-saved register after the call the block's
 value of it. -/
-theorem Tail.callReg (V : Pre F rt S σ objs all m0) (P : Pushed F rt S σ m0 mp) (hdk : DfKept)
+theorem Tail.callReg (V : Pre F rt S σ objs all m0) (P : Pushed F rt S σ m0 mp)
     {Sf : Nat} (hSf : Sf ≤ S) (hfree : FreeSpec rt Sf) (B : Tail F rt S σ all m0 mp d st)
     {env : Env} {S0 S' : SState} {bc : List Directive} {kc : Nat} {b : Blk} {dv : Sym}
     {R : MachineState → Prop}
@@ -133,7 +134,7 @@ theorem Tail.callReg (V : Pre F rt S σ objs all m0) (P : Pushed F rt S σ m0 mp
     omega
   have hrmp : (rspOf mp).toNat = (rspOf m0).toNat - F.P := by
     rw [P.rsp]; exact KeccakGkr.toNat_sub_of_le (by omega)
-  refine block_call_free_reg (n := b.2) hdk hfree hk hx hwf hret hm hd hrsp ?_ ?_ hrdi hdv hpc hpre
+  refine block_call_free_reg (n := b.2) hfree hk hx hwf hret hm hd hrsp ?_ ?_ hrdi hdv hpc hpre
     B.df (by rw [hlv]; exact hl)
     (fun i hi h ↦ (V.blocks b hb i hi).1 (by
       rw [scratchRet_iff (by rw [B.rsp, KeccakGkr.toNat_sub_of_le (by omega)]; omega)

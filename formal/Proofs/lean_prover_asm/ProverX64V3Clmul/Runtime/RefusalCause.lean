@@ -17,7 +17,7 @@ import ProverAsm.Heavy
 - `KnownEnd k W s0`: a failed allocation, a refused thread, or one of the first two, each with its cause, or an end of a start in `W`; `KnownEnd.cause` gives `CauseEnd`;
 - **`poolInitIn_known`**: `POOL`'s setup on the possible runs from `s0`, with these ends; `poolInitIn_known_start`: from `SpawnKnown`, with `StartRefusedBy` for `W`.
 
-Not said: that each run to the stop makes the call (`PoolTrace.lean` has this for a given execution), which error a code is, why the system refused, or that no later call from the same place succeeded.
+Not said: that each run to the stop makes the call, which error a code is, why the system refused, or that no later call from the same place succeeded.
 
 **Open**: the premises of `poolInitIn_cause`. `StartKnownSpec` asks more of the start routine than `WorkerStartSpec StartRefused`: that EAX is not `0` at such an end. In the pinned text the last call before both entries is the refused
 one, and the instructions between keep EAX; no proof of it is given. That the code in EAX is the answer of a call of the new thread is said nowhere.

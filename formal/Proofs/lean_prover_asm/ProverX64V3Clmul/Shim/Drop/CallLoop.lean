@@ -82,7 +82,7 @@ variable [Host] {F : Fr} {rt : Runtime} {S : Nat} {σ : RtState} {objs all : Lis
   {m0 mp : MachineData}
 
 section
-variable (V : Pre F rt S σ objs all m0) (P : Pushed F rt S σ m0 mp) (hdk : DfKept) {L : CLoop}
+variable (V : Pre F rt S σ objs all m0) (P : Pushed F rt S σ m0 mp) {L : CLoop}
   (hL : L.Ok F) {Fc : Fr} {Sc : Nat} (hSc : Sc + Fc.P + 8 ≤ S) (hokC : Fc.Ok)
   {kv : Reg64 → BitVec 64} {w0 : BitVec 64} {n : Nat} (hn : n < 2 ^ 64)
   {D C : Nat → List Blk} (hDs : ∀ i < n, D (i + 1) = D i ++ C i) (hDp : ∀ i ≤ n, D i <+: all)
@@ -98,7 +98,7 @@ variable (V : Pre F rt S σ objs all m0) (P : Pushed F rt S σ m0 mp) (hdk : DfK
     ∀ m, reg m .rdi = L.w w0 i → SameOutside st.data.dmem m.dmem (InRange (rspOf st.data - 8#64) 8) →
       X i m)
 
-include V P hdk hL hSc hokC hn hDs hDp hcallee hobjs hpw hX in
+include V P hL hSc hokC hn hDs hDp hcallee hobjs hpw hX in
 /-- **Element `i`**: its drop called, its blocks `C i` given back; on to element `i + 1`, or past
 `D` after the last. -/
 theorem CLoop.step {i : Nat} {st : MachineState} (I : L.At F rt S σ all m0 mp kv w0 n D i st)
@@ -116,7 +116,7 @@ theorem CLoop.step {i : Nat} {st : MachineState} (I : L.At F rt S σ all m0 mp k
   have hwf : env.WF := wf0 ⟨V.frm_mapped hk0, V.frm_noWrap⟩
   have hm : Match env (frS (F.P + 16)) st.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨T.rsp.trans frm8.symm, trivial⟩ trivial trivial trivial
-  refine T.callDropIn V P hdk hSc hokC (hcallee i hi) (by rw [← hDs i hi]; exact hobjs i hi) (hpw i hi)
+  refine T.callDropIn V P hSc hokC (hcallee i hi) (by rw [← hDs i hi]; exact hobjs i hi) (hpw i hi)
     hL.hC hxC hwf rfl hm rfl rfl hmC hrspC hkC hpc (r := []) (by rw [List.append_nil, ← hDs i hi]; exact hDp _ hi)
     (fun m hm' hso ↦ hX i hi st T I.cur m (by
       show m.regs.get64 .rdi = _
@@ -132,7 +132,7 @@ theorem CLoop.step {i : Nat} {st : MachineState} (I : L.At F rt S σ all m0 mp k
   have hwf3 : (FE F m0 st3.data [] 0).WF := wf0 ⟨V.frm_mapped hk3, V.frm_noWrap⟩
   have hm3 : Match (FE F m0 st3.data [] 0) (frS (F.P + 16)) st3.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨T3.rsp.trans frm8.symm, trivial⟩ trivial trivial trivial
-  refine T3.test hdk hL.hD hxD hwf3 hm3 rfl hmD ⟨(hkD .rsp List.mem_cons_self).1,
+  refine T3.test hL.hD hxD hwf3 hm3 rfl hmD ⟨(hkD .rsp List.mem_cons_self).1,
     (hkD .rsp List.mem_cons_self).2⟩ hpc3 fun st4 T4 hm4 _ hpc4 ↦ ?_
   have hcnt3 : st3.data.regs.get64 L.cnt = BitVec.ofNat 64 (n - i) :=
     (hsv' L.cnt (.tail _ List.mem_cons_self)).trans I.cnt
@@ -157,7 +157,7 @@ theorem CLoop.step {i : Nat} {st : MachineState} (I : L.At F rt S σ all m0 mp k
       show BinOp.apply .sub .W64 (st3.data.regs.get64 L.cnt) (BitVec.ofNat 64 1) = _
       rw [hcnt3, sub1_ofNat (by omega) (by omega), show n - i - 1 = n - (i + 1) by omega]
 
-include V P hdk hL hSc hokC hn hDs hDp hcallee hobjs hpw hX in
+include V P hL hSc hokC hn hDs hDp hcallee hobjs hpw hX in
 /-- **The loop**, from element `i` on: every element's blocks given back, past `D` at the end. -/
 theorem CLoop.run : ∀ N i st, n - i = N → L.At F rt S σ all m0 mp kv w0 n D i st →
     st.pc = Host.addrOf L.kC → ∀ {R : MachineState → Prop},
@@ -168,7 +168,7 @@ theorem CLoop.run : ∀ N i st, n - i = N → L.At F rt S σ all m0 mp kv w0 n D
   induction N using Nat.strong_induction_on with
   | _ N ih =>
   intro i st hN I hpc R done
-  exact CLoop.step V P hdk hL hSc hokC hn hDs hDp hcallee hobjs hpw hX I hpc
+  exact CLoop.step V P hL hSc hokC hn hDs hDp hcallee hobjs hpw hX I hpc
     (fun st' I' hpc' ↦ ih (n - (i + 1)) (by have := I.lt; omega) (i + 1) st' rfl I' hpc' done) done
 
 end
