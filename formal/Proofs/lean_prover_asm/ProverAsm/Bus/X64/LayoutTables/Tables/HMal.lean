@@ -1,6 +1,8 @@
 module
 
+public import ProverAsm.Bus.X64.LayoutTables.ContractStops
 public import ProverAsm.Bus.X64.LayoutTables.Tables.H343
+import all ProverAsm.Bus.X64.LayoutTables.Tables.Cuts
 
 /-!
 # `tables`' phase H: JUMP's padding
@@ -41,13 +43,14 @@ theorem lastElt_eval [Kraken.Labels] {env : Env} (h : env.vars 25 = 336) :
   rfl
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **From `hMal`**: a null block ends at `handle_error`; a block gets `memset` of its first 312 bytes. -/
 theorem hMal_step (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 hMal (PMal rt σ0 m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 hSet (PSet rt σ0 m0) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 hSet (PSet rt σ0 m0) g' st') st := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   obtain ⟨h24, h25, hcase⟩ := hA.p
@@ -64,7 +67,7 @@ theorem hMal_step (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 2064 �
         (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
         trivial
     exact At2.walk hp hE (cuts := cuts) (jt := jt) wHErr ⟨rfl, trivial⟩
-      ⟨fun st'' ⟨_, _, hpc'⟩ => .done _ (.inl (hpc'.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+      ⟨fun st'' ⟨hm, _, hpc'⟩ => .done _ (.inl (hpc'.call_alloc hm (by decide +kernel))),
         trivial⟩
   · -- one element: JUMP has fourteen
     exfalso

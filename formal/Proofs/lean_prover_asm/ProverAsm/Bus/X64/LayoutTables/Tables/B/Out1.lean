@@ -204,18 +204,19 @@ theorem flOut1_succ : (flOut 1).memory
 /-! ## The step -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **Output cell 1**, from the loop's head `kH 1` to `kH 2`: its two limbs, its address, the two `placed`
 results, `constant(0)`, the row and the values dropped; KECCAK's `Flushes` `flOut 2`. -/
-theorem out1_step (hp : Placed code k) {Sl Sp Sq Sr Sm Sd : Nat} (hll : LayoutLimbSpec rt Sl)
-    (hSl : layoutLimbStack Sl + 2064 ≤ S) (hprod : ProdSpec rt Sp) (hSp : Sp + 2064 ≤ S)
-    (hpl : KeccakPlacedSpec rt Sq) (hSq : keccakPlacedStack Sq + 2064 ≤ S) (hmal : MallocSpec rt Sr)
-    (hSr : Sr + 2064 ≤ S) (hmem : MemorySpec rt Sm) (hSm : memoryStack Sm 1 + 2064 ≤ S)
+theorem out1_step (hp : Placed code k) {Sl Sp Sq Sr Sm Sd : Nat} (hll : LayoutLimbTo Stp rt Sl)
+    (hSl : layoutLimbStack Sl + 2064 ≤ S) (hprod : ProdTo Stp rt Sp) (hSp : Sp + 2064 ≤ S)
+    (hpl : KeccakPlacedTo Stp rt Sq) (hSq : keccakPlacedStack Sq + 2064 ≤ S) (hmal : MallocSpec rt Sr)
+    (hSr : Sr + 2064 ≤ S) (hmem : MemoryTo Stp rt Sm) (hSm : memoryStack Sm 1 + 2064 ≤ S)
     (hdrop : DropFormsSpec rt Sd) (hSd : Sd + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 (kH 1) (FS rt σ0 m0 (rBK 1) [] kBl (fun _ => True) 12) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', AtT k S σ0 m0 (kH 2) (FS rt σ0 m0 (rBK 2) [] kBl (fun _ => True) 12) g' st') st := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨a0, b0, dg, lg, bn, al, ok, cv, rsp, rdi, e1, e2, r9, tg, un⟩ := KH1_ok
@@ -286,7 +287,7 @@ theorem out1_step (hp : Placed code k) {Sl Sp Sq Sr Sm Sd : Nat} (hll : LayoutLi
     (by decide) hA keepG (fun _ => rfl) (fun _ => rfl) (fun _ => hA.p.2) (by decide) (by decide) rfl
         (by exact al)) fun st ⟨g, hA⟩ => ?_
   obtain ⟨m1, m2, m3, m4, m5, m6, m7, m8, m9⟩ := KM1_ok
-  refine Eventually.bind (f_blkL hp hpre hS wKM1 (by simp [stopEntries]) (by exact m3) (by exact m4)
+  refine Eventually.bind (f_blkL (Stp := Stp) hp hpre hS wKM1 (.inl (by decide +kernel)) (by exact m3) (by exact m4)
     (by exact m5) rfl (by exact m6) rfl rfl (by exact m7) (by decide) (by exact m8) m1 m2 hA rfl
         (by exact m9)) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
@@ -313,7 +314,7 @@ theorem out1_step (hp : Placed code k) {Sl Sp Sq Sr Sm Sd : Nat} (hll : LayoutLi
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inl h)
   obtain ⟨a0, b0, bn, al, ok, cv, rsp, rdi, rsi, un⟩ := KD1_ok
-  refine Eventually.bind (f_dropB (c := 12)
+  refine Eventually.bind (f_dropB (Stp := Stp) (c := 12)
       (r0 := { (rBKz 1) with
         fl := some
           (((flOut 1).memory (prod 1 12 1) 124 #v[keccakPlacedRs placeB (outLoRs 1) 2, keccakPlacedRs placeB

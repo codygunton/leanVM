@@ -29,7 +29,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData}
 
 /-- The entry's ghosts. -/
@@ -183,14 +184,16 @@ theorem both_nz [Kraken.Labels] {env : Env} (x y a : Sym) :
 sym_walk wEntry := run code jt cuts entry.i entry.S
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData}
 
 local notation "Out0" => Out 368 (xs0 m0 tf) σ0 S m0
 
+omit [TakesAlloc Stp] in
 /-- **From the entry**: `other` empty returns; else the first entry `o0`. -/
 theorem entry_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 f g tf m0 st' ∨ ∃ g',
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 f g tf m0 st' ∨ ∃ g',
       At2 k m0 368 Out0 (Hp σ0 m0) o0 (PO0 rt σ0 m0 f g tf tg) g' st' (rtRel σ0.own)) ⟨m0, Host.addrOf k⟩ := by
   have hS' : 368 ≤ S := by unfold addScaledStack at hS; omega
   have hC := ctx hpre hS'

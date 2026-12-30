@@ -74,7 +74,8 @@ sym_walk wIa := run code jt cuts ia.i ia.S
 sym_walk wIm := run code jt cuts im.i im.S
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {h : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {h : Nat}
   {par : Option (BitVec 64 × Nat)} {n : Node} {m0 : MachineData} {g : Nat → BitVec 64}
   {st : MachineState}
 
@@ -119,11 +120,12 @@ theorem low_ok (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S) {A : Cut2}
 /-- The ghosts after the first child's clone: 28 the height minus one. -/
 def σie : List (Nat × Sym) := [(28, .bin .sub .W64 (.var 3) (.lit 1))]
 
+omit [TakesAlloc Stp] in
 /-- **The first child's clone**: a stop, or `ir` with the clone. -/
-theorem ie_step (hp : Placed code k) (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S)
+theorem ie_step (hp : Placed code k) (hIH : CloneAt Stp rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ie (Pe rt σ0 m0 h) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ir (PC rt σ0 m0 h n (fun _ => [])) g' st' (rtRel σ0.own)) st :=
           by
   obtain ⟨hdf, hh, hrt⟩ := hA.p
@@ -162,11 +164,12 @@ theorem node_byte {t : Node} {sz : Nat} (hsz : sz ≤ Node.size (edgesOf t)) {xs
     {j : Nat} (hj : j < sz) : InRegions (xs ++ t.blocks) (t.addr + BitVec.ofNat 64 j) :=
   inRegions_right ⟨_, node_block t, inRange_add (by omega)⟩
 
+omit [TakesAlloc Stp] in
 /-- **The first child's clone's root**: a null root stops at `unwrap_failed`; else `ia`, the root a
 region. -/
 theorem ir_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ir (PC rt σ0 m0 h n (fun _ => [])) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ia (PC rt σ0 m0 h n (fun _ => [])) g' st' (rtRel σ0.own)) st :=
           by
   obtain ⟨hdf, hh, h28, h26, e0, σ, c, he0, h27, hent, h25, hB⟩ := hA.p
@@ -175,7 +178,11 @@ theorem ir_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
     rw [size_inner (pre_parts hpre).2.2.2.2.2.1 hh]; rfl
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wIr ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
+  · -- a null root: none, the clone's root is a live block
+    exfalso
+    have a : g 25 = 0 := (zero_test (.var 25) hc.1).mp rfl
+    obtain ⟨hl, -⟩ := built_live hB (List.mem_append_right _ (node_block c))
+    exact (hB.1.rtAt.2.1.2.2 _ hl).2.2.1 (h25.symm.trans a)
   · have hsame : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a := fun a =>
       (hm.sameOutside_within hA.wf (lim := []) (by decide +kernel)) a fun ⟨q, hq, _⟩ => by cases hq
     have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
@@ -287,11 +294,11 @@ theorem ia_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 �
 /-- **The node's block**: a null block stops at `handle_alloc_error`; else `ib`, the block a region. -/
 theorem im_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) im (Pim rt σ0 m0 h n) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ib (Pib rt σ0 m0 h n) g' st' (rtRel σ0.own)) st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wIm ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
+  · exact .done _ (.inl (hpc.call_alloc hm (by decide +kernel)))
   · have h0 : g 29 ≠ 0 := fun h => by
       have := (zero_test (.var 29) hc.1).mpr h
       cases this

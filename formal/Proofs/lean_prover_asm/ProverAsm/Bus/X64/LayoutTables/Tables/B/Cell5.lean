@@ -152,16 +152,17 @@ theorem flMsg5_succ : (flMsg 5).memory
 /-! ## The steps -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **Message cell 5**, from the loop's head `mH 5` to `mH 6`: its two limbs, `constant(0)`, its address,
 `memory` and the values dropped; KECCAK's `Flushes` `flMsg 6`. -/
-theorem msg5_step (hp : Placed code k) {Sl Sr Sp Sm Sd : Nat} (hlimb : KeccakLimbSpec rt Sl)
+theorem msg5_step (hp : Placed code k) {Sl Sr Sp Sm Sd : Nat} (hlimb : KeccakLimbTo Stp rt Sl)
     (hSl : keccakLimbStack Sl + 2064 ≤ S) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S)
-    (hprod : ProdSpec rt Sp) (hSp : Sp + 2064 ≤ S) (hmem : MemorySpec rt Sm) (hSm : memoryStack Sm 1 + 2064 ≤ S)
+    (hprod : ProdTo Stp rt Sp) (hSp : Sp + 2064 ≤ S) (hmem : MemoryTo Stp rt Sm) (hSm : memoryStack Sm 1 + 2064 ≤ S)
     (hdrop : DropFormsSpec rt Sd) (hSd : Sd + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 (mH 5) (GFacts rt σ0 m0 12 (rBM 5) []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', AtT k S σ0 m0 (mH 6) (GFacts rt σ0 m0 12 (rBM 6) []) g' st') st := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := mH5_ok
@@ -190,7 +191,8 @@ theorem msg5_step (hp : Placed code k) {Sl Sr Sp Sm Sd : Nat} (hlimb : KeccakLim
     hpre wML25 rfl (by decide +kernel) (by decide +kernel) rfl rfl rfl (by decide +kernel) id l1 l2 l3 (by decide)
     mL25_call mL25_cov mL25_ok.1 mL25_ok.2 (by decide) (by decide) (by decide) hA keepG (fun _ => rfl)
     (fun _ => rfl) (fun _ => hA.p.2) (by decide) (by decide) rfl (by decide +kernel)) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (f_blkL hp hpre hS wMM5 (by simp [stopEntries]) (by decide +kernel) (by decide +kernel)
+  refine Eventually.bind (f_blkL (Stp := Stp) hp hpre hS wMM5 (.inl (by decide +kernel)) (by decide +kernel)
+      (by decide +kernel)
     (by decide +kernel) rfl (by decide +kernel) rfl rfl (by decide +kernel) (by decide) (by decide +kernel) mM5_edge
     mM5_within hA rfl (by decide +kernel)) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
@@ -227,7 +229,7 @@ theorem msg5_step (hp : Placed code k) {Sl Sr Sp Sm Sd : Nat} (hlimb : KeccakLim
   · exact .done _ (.inl h)
   obtain ⟨h1, h2, h3⟩ := mD5_ok
   obtain ⟨c1, c2, c3, c4⟩ := mD5_cut
-  refine Eventually.bind (f_dropL (c := 12)
+  refine Eventually.bind (f_dropL (Stp := Stp) (c := 12)
       (r0 := { rBMz 5 with
         fl := some
           ((flMsg 5).memory (prod 1 9 1) 111 #v[keccakLimbRs 5 79 81 15 (some 10) (some 9) false,

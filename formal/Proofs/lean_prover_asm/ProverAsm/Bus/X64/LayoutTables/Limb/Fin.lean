@@ -46,7 +46,8 @@ theorem fin_len (e o : Option Nat) (inOdd fill : Nat) {G : FormRs} (hG : G.terms
   exact (Tables.FormRs.add_length_le _ _).trans (by omega)
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {cell val inOdd fill : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {cell val inOdd fill : Nat}
   {e o : Option Nat} {high : Bool} {m0 : MachineData} {cp : Caps}
 
 /-- The facts at the return's cut: the result holds `f`, its tree's blocks the call's new live blocks. -/
@@ -69,10 +70,11 @@ theorem inLim_frame (hC : Ctx 640 S [] σ0 m0) {E : Env} (hb0 : E.regions[0]? = 
   exact ⟨(0, o, o + l), hq, frB 640 m0, 648, hb0, by simp only; rw [ht, hfb0]; omega,
       by simp only; rw [ht, hfb0]; omega⟩
 
+omit [TakesAlloc Stp] in
 /-- **`add(result, layout_limb's form, sum)`**, from a cut `A` after its leaf (the forms at the frame's 128 and 176)
 to the return's cut. -/
 theorem fin_add (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0)
-    (hcp : CapsOk S σ0 cell val inOdd fill high m0 cp) (hS : 640 ≤ S) {Sa : Nat} (hadd : FormAddSpec rt Sa)
+    (hcp : CapsOk S σ0 cell val inOdd fill high m0 cp) (hS : 640 ≤ S) {Sa : Nat} (hadd : FormAddTo Stp rt Sa)
     (hSa : formAddStack Sa + 624 ≤ S) {A : Cut2} (hAs : Std A = true) (hAl : A.rs.length ≤ 21) (hAb : A.born = [])
     (hAd : DirtyOk 640 A = true) {P0 : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtL k S σ0 m0 A P0 g st) (hgk : GK m0 cp val inOdd fill g) {Sy : SState}
@@ -86,7 +88,7 @@ theorem fin_add (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0)
     (hcv : (A.dirty ++ lim ++ [(0, 0, 16), (0, 128, 152), (0, 176, 200)]).all
       (coveredP [] (exOf [] []) A cX 21) = true) :
     Eventually (step1 Host.exe) (fun st2 => AtR k S σ0 m0 cX (PX rt σ0 m0 (L.add G))
-      (gC [] [] [] (A.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 := by
+      (gC [] [] [] (A.envAt k g st.data) st2.data) st2 ∨ Stp st2) st1 := by
   have hC := ctx h hS
   have hstd := stdK h hcp hC hA hAs hgk
   have hres := res_out h hcp hC hA hAs hgk.1 hAl

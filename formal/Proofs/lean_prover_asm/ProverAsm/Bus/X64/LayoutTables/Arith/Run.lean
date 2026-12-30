@@ -39,19 +39,20 @@ theorem flT_false (op : Nat) : flT op vsAdd = flushesArithRs op false := rfl
 theorem flT_true (op : Nat) : flT op vsMul = flushesArithRs op true := rfl
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {mul : Bool} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {mul : Bool} {m0 : MachineData}
 
 /-! ## The segments -/
 
 /-- **From the entry to the branch on `multiply`** (`c8`), the opcode `op` the entry's RSI. -/
 theorem main_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S) {Sc Sl Sd : Nat}
-    (hcols9 : ColsSpec 9 Sc) (hcols3 : ColsSpec 3 Sc) (hSc : Sc + 688 ≤ S) (hcol : ColSpec rt Sl)
-    (hSl : Sl + 688 ≤ S) (hmal : MallocSpec rt Sr) (hSr : Sr + 688 ≤ S) (hsd : StateDerivedSpec rt Sd)
-    (hSd : Sd + 688 ≤ S) (hbc : BytecodeSpec rt Sr) (hSb : bytecodeStack Sr 0 + 688 ≤ S)
-    (hmc : MemoryColsSpec rt Sr) (hSm : memoryColsStack Sr 0 + 688 ≤ S)
+    (hcols9 : ColsSpec 9 Sc) (hcols3 : ColsSpec 3 Sc) (hSc : Sc + 688 ≤ S) (hcol : ColTo Stp rt Sl)
+    (hSl : Sl + 688 ≤ S) (hmal : MallocSpec rt Sr) (hSr : Sr + 688 ≤ S) (hsd : StateDerivedTo Stp rt Sd)
+    (hSd : Sd + 688 ≤ S) (hbc : BytecodeTo Stp rt Sr) (hSb : bytecodeStack Sr 0 + 688 ≤ S)
+    (hmc : MemoryColsTo Stp rt Sr) (hSm : memoryColsStack Sr 0 + 688 ≤ S)
     (hk : ∀ st g, AtA k S σ0 m0 c8 (Held rt σ0 m0 688 (GA 15) (rC8 (reg m0 .rsi).toNat) []) g st →
-      Eventually (step1 Host.exe) (Done rt S σ0 mul m0) st) :
-    Eventually (step1 Host.exe) (Done rt S σ0 mul m0) ⟨m0, Host.addrOf k⟩ := by
+      Eventually (step1 Host.exe) (Done Stp rt S σ0 mul m0) st) :
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 mul m0) ⟨m0, Host.addrOf k⟩ := by
   refine Eventually.bind (entry_step (by assumption) (by assumption) (by assumption) (by assumption)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
   refine Eventually.bind (c1_step (by assumption) (by assumption) (by assumption) (by assumption)
@@ -67,13 +68,15 @@ theorem main_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
   refine Eventually.bind (c4_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (p1_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (p1_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (n1_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (p2_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (p2_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (n2_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
@@ -85,19 +88,22 @@ theorem main_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
   refine Eventually.bind (c5_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (p3_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (p3_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (n3_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (p4_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (p4_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (n4_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (p5_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (p5_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (n5_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
@@ -105,13 +111,15 @@ theorem main_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
   refine Eventually.bind (o1_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (p6_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (p6_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (n6_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (p7_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (p7_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (n7_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
@@ -119,13 +127,15 @@ theorem main_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
   refine Eventually.bind (o2_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (p8_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (p8_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (n8_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (p9_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (p9_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (n9_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
@@ -133,7 +143,8 @@ theorem main_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
   refine Eventually.bind (o3_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (p10_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (p10_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (n10_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
@@ -141,7 +152,8 @@ theorem main_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
   refine Eventually.bind (o4_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (p11_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (p11_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (n11_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
@@ -153,13 +165,15 @@ theorem main_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
   refine Eventually.bind (c6_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (p12_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (p12_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (n12_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (p13_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (p13_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (n13_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
@@ -171,13 +185,15 @@ theorem main_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
   refine Eventually.bind (c7_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (p14_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (p14_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (n14_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (p15_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (p15_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (n15_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
@@ -190,22 +206,24 @@ theorem main_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
 
 /-- **The branch without `multiply`**, from `b0` to `t0`. -/
 theorem add_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S)
-    (hmal : MallocSpec rt Sr) (hSr : Sr + 688 ≤ S) (hadd : FormAddSpec rt Sr) (hSa : formAddStack Sr + 688 ≤ S)
+    (hmal : MallocSpec rt Sr) (hSr : Sr + 688 ≤ S) (hadd : FormAddTo Stp rt Sr) (hSa : formAddStack Sr + 688 ≤ S)
     {op : Nat}
     (hk : ∀ st g, AtA k S σ0 m0 t0 (Held rt σ0 m0 688 (GA 15) (rL op [(40, sumL 0), (64, sumL 1), (88, sumL 2)]) [])
-      g st → Eventually (step1 Host.exe) (Done rt S σ0 mul m0) st) {g : Nat → BitVec 64} {st : MachineState}
+      g st → Eventually (step1 Host.exe) (Done Stp rt S σ0 mul m0) st) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 b0 (Held rt σ0 m0 688 (GA 15) (rC8 op) []) g st) :
-    Eventually (step1 Host.exe) (Done rt S σ0 mul m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 mul m0) st := by
   refine Eventually.bind (b0_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (q1_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (q1_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (k1_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (q2_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (q2_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (l2_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
@@ -213,13 +231,15 @@ theorem add_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS :
   refine Eventually.bind (f1_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (q3_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (q3_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (k3_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (q4_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (q4_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (l4_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
@@ -233,13 +253,15 @@ theorem add_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS :
   refine Eventually.bind (a1_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (q5_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (q5_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (k5_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (q6_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (q6_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (l6_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
@@ -247,13 +269,15 @@ theorem add_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS :
   refine Eventually.bind (f3_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (q7_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (q7_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (k7_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (q8_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (q8_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (l8_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
@@ -267,13 +291,15 @@ theorem add_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS :
   refine Eventually.bind (a2_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (q9_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (q9_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (k9_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (q10_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (q10_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (l10_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
@@ -281,13 +307,15 @@ theorem add_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS :
   refine Eventually.bind (f5_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (q11_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (q11_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (k11_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (q12_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (q12_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (l12_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
@@ -302,22 +330,24 @@ theorem add_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS :
 
 /-- **The multiply loop's lane 0**, from `lh 0` to `lh 1`. -/
 theorem lane0_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S)
-    (hmal : MallocSpec rt Sr) (hSr : Sr + 688 ≤ S) (hads : AddScaledSpec rt Sr)
+    (hmal : MallocSpec rt Sr) (hSr : Sr + 688 ≤ S) (hads : AddScaledTo Stp rt Sr)
     (hSs : addScaledStack Sr + 688 ≤ S) (hfree : FreeSpec rt Sr) {op : Nat}
     (hk : ∀ st g, AtA k S σ0 m0 (lh 1) (Held rt σ0 m0 688 (GA 15) (rK op [(144, pS 0 3)]) []) g st →
-      Eventually (step1 Host.exe) (Done rt S σ0 mul m0) st) {g : Nat → BitVec 64} {st : MachineState}
+      Eventually (step1 Host.exe) (Done Stp rt S σ0 mul m0) st) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 (lh 0) (Held rt σ0 m0 688 (GA 15) (rC8 op) []) g st) :
-    Eventually (step1 Host.exe) (Done rt S σ0 mul m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 mul m0) st := by
   refine Eventually.bind (lh0_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (mA00_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (mA00_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (kA00_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (mB00_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (mB00_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (kB00_step (by assumption) (by assumption) (by assumption) (by assumption)
@@ -333,13 +363,15 @@ theorem lane0_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS
   refine Eventually.bind (nx00_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (mA01_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (mA01_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (kA01_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (mB01_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (mB01_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (kB01_step (by assumption) (by assumption) (by assumption) (by assumption)
@@ -355,13 +387,15 @@ theorem lane0_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS
   refine Eventually.bind (nx01_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (mA02_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (mA02_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (kA02_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (mB02_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (mB02_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (kB02_step (by assumption) (by assumption) (by assumption) (by assumption)
@@ -380,22 +414,24 @@ theorem lane0_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS
 
 /-- **The multiply loop's lane 1**, from `lh 1` to `lh 2`. -/
 theorem lane1_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S)
-    (hmal : MallocSpec rt Sr) (hSr : Sr + 688 ≤ S) (hads : AddScaledSpec rt Sr)
+    (hmal : MallocSpec rt Sr) (hSr : Sr + 688 ≤ S) (hads : AddScaledTo Stp rt Sr)
     (hSs : addScaledStack Sr + 688 ≤ S) (hfree : FreeSpec rt Sr) {op : Nat}
     (hk : ∀ st g, AtA k S σ0 m0 (lh 2) (Held rt σ0 m0 688 (GA 15) (rK op [(144, pS 0 3), (168, pS 1 5)]) []) g st →
-      Eventually (step1 Host.exe) (Done rt S σ0 mul m0) st) {g : Nat → BitVec 64} {st : MachineState}
+      Eventually (step1 Host.exe) (Done Stp rt S σ0 mul m0) st) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 (lh 1) (Held rt σ0 m0 688 (GA 15) (rK op [(144, pS 0 3)]) []) g st) :
-    Eventually (step1 Host.exe) (Done rt S σ0 mul m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 mul m0) st := by
   refine Eventually.bind (lh1_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (mA10_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (mA10_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (kA10_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (mB10_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (mB10_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (kB10_step (by assumption) (by assumption) (by assumption) (by assumption)
@@ -411,13 +447,15 @@ theorem lane1_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS
   refine Eventually.bind (nx10_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (mA11_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (mA11_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (kA11_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (mB11_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (mB11_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (kB11_step (by assumption) (by assumption) (by assumption) (by assumption)
@@ -433,13 +471,15 @@ theorem lane1_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS
   refine Eventually.bind (nx11_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (mA12_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (mA12_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (kA12_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (mB12_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (mB12_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (kB12_step (by assumption) (by assumption) (by assumption) (by assumption)
@@ -455,13 +495,15 @@ theorem lane1_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS
   refine Eventually.bind (nx12_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (mA13_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (mA13_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (kA13_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (mB13_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (mB13_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (kB13_step (by assumption) (by assumption) (by assumption) (by assumption)
@@ -477,13 +519,15 @@ theorem lane1_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS
   refine Eventually.bind (nx13_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (mA14_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (mA14_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (kA14_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (mB14_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (mB14_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (kB14_step (by assumption) (by assumption) (by assumption) (by assumption)
@@ -502,22 +546,24 @@ theorem lane1_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS
 
 /-- **The multiply loop's lane 2**, from `lh 2` to `t0`. -/
 theorem lane2_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S)
-    (hmal : MallocSpec rt Sr) (hSr : Sr + 688 ≤ S) (hads : AddScaledSpec rt Sr)
+    (hmal : MallocSpec rt Sr) (hSr : Sr + 688 ≤ S) (hads : AddScaledTo Stp rt Sr)
     (hSs : addScaledStack Sr + 688 ≤ S) (hfree : FreeSpec rt Sr) {op : Nat}
     (hk : ∀ st g, AtA k S σ0 m0 t0 (Held rt σ0 m0 688 (GA 15) (rK op [(40, pS 0 3), (64, pS 1 5), (88, pS 2 4)]) [])
-      g st → Eventually (step1 Host.exe) (Done rt S σ0 mul m0) st) {g : Nat → BitVec 64} {st : MachineState}
+      g st → Eventually (step1 Host.exe) (Done Stp rt S σ0 mul m0) st) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 (lh 2) (Held rt σ0 m0 688 (GA 15) (rK op [(144, pS 0 3), (168, pS 1 5)]) []) g st) :
-    Eventually (step1 Host.exe) (Done rt S σ0 mul m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 mul m0) st := by
   refine Eventually.bind (lh2_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (mA20_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (mA20_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (kA20_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (mB20_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (mB20_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (kB20_step (by assumption) (by assumption) (by assumption) (by assumption)
@@ -533,13 +579,15 @@ theorem lane2_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS
   refine Eventually.bind (nx20_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (mA21_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (mA21_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (kA21_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (mB21_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (mB21_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (kB21_step (by assumption) (by assumption) (by assumption) (by assumption)
@@ -555,13 +603,15 @@ theorem lane2_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS
   refine Eventually.bind (nx21_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (mA22_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (mA22_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (kA22_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (mB22_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (mB22_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (kB22_step (by assumption) (by assumption) (by assumption) (by assumption)
@@ -577,13 +627,15 @@ theorem lane2_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS
   refine Eventually.bind (nx22_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (mA23_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (mA23_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (kA23_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (mB23_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (mB23_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (kB23_step (by assumption) (by assumption) (by assumption) (by assumption)
@@ -602,21 +654,23 @@ theorem lane2_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS
 
 /-- **The tail**, from `t0` to the return: the `Flushes` returned `flushesArithRs opcode multiply` (`hres`). -/
 theorem tail_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S)
-    (hmal : MallocSpec rt Sr) (hSr : Sr + 688 ≤ S) (hmem : MemorySpec rt Sr) (hSy : memoryStack Sr 0 + 688 ≤ S)
+    (hmal : MallocSpec rt Sr) (hSr : Sr + 688 ≤ S) (hmem : MemoryTo Stp rt Sr) (hSy : memoryStack Sr 0 + 688 ≤ S)
     {Sx : Nat} (hdrop : DropFormsSpec rt Sx) (hSx : Sx + 688 ≤ S) {op : Nat} {vs : Vector FormRs 3}
     (hres : flT op vs = flushesArithRs (reg m0 .rsi).toNat mul) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 t0 (Held rt σ0 m0 688 (GA 15) (rT op vs) []) g st) :
-    Eventually (step1 Host.exe) (Done rt S σ0 mul m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 mul m0) st := by
   refine Eventually.bind (t0_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (p16_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (p16_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (n16_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
-  refine Eventually.bind (p17_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
+  refine Eventually.bind (p17_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (hA.reP hA.p))
+      fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
   refine Eventually.bind (n17_step (by assumption) (by assumption) (by assumption) (hA.reP hA.p)) fun st hx => ?_
@@ -627,7 +681,7 @@ theorem tail_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
       (hA.reP hA.p)) fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
-  refine Eventually.bind (c9_step (by assumption) (by assumption) (by assumption) (by assumption)
+  refine Eventually.bind (c9_step (Stp := Stp) (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   rcases hx with hx | ⟨g, hA⟩
   · exact .done _ (.inr hx)
@@ -646,16 +700,16 @@ theorem fa_stack {Sr S : Nat} (hst : flushesArithStack Sr ≤ S) :
   omega
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {Sr : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {Sr : Nat}
 
-/-- **`flushes_arith` meets its contract**, with its callees' for `Sr` bytes of stack (`cols`, `col` and
-`state_derived` for `Sc`, `Sl` and `Sd`, `drop_glue::<[Form]>` for `Sx`, each within `flushes_arith`'s stack). -/
-theorem flushesArith_spec (hp : Placed code k) {Sc Sl Sd Sx : Nat} (hcols9 : ColsSpec 9 Sc)
-    (hcols3 : ColsSpec 3 Sc) (hSc : Sc + 688 ≤ flushesArithStack Sr) (hcol : ColSpec rt Sl)
-    (hSl : Sl + 688 ≤ flushesArithStack Sr) (hmal : MallocSpec rt Sr) (hsd : StateDerivedSpec rt Sd)
-    (hSd : Sd + 688 ≤ flushesArithStack Sr) (hbc : BytecodeSpec rt Sr) (hmc : MemoryColsSpec rt Sr)
-    (hadd : FormAddSpec rt Sr) (hads : AddScaledSpec rt Sr) (hfree : FreeSpec rt Sr) (hmem : MemorySpec rt Sr)
-    (hdrop : DropFormsSpec rt Sx) (hSx : Sx + 688 ≤ flushesArithStack Sr) : FlushesArithSpec rt Sr := by
+/-- **`flushesArith_spec` for each set `Stp` of stops that has the failed allocations.** -/
+theorem flushesArith_to (hp : Placed code k) {Sc Sl Sd Sx : Nat} (hcols9 : ColsSpec 9 Sc)
+    (hcols3 : ColsSpec 3 Sc) (hSc : Sc + 688 ≤ flushesArithStack Sr) (hcol : ColTo Stp rt Sl)
+    (hSl : Sl + 688 ≤ flushesArithStack Sr) (hmal : MallocSpec rt Sr) (hsd : StateDerivedTo Stp rt Sd)
+    (hSd : Sd + 688 ≤ flushesArithStack Sr) (hbc : BytecodeTo Stp rt Sr) (hmc : MemoryColsTo Stp rt Sr)
+    (hadd : FormAddTo Stp rt Sr) (hads : AddScaledTo Stp rt Sr) (hfree : FreeSpec rt Sr) (hmem : MemoryTo Stp rt Sr)
+    (hdrop : DropFormsSpec rt Sx) (hSx : Sx + 688 ≤ flushesArithStack Sr) : FlushesArithTo Stp rt Sr := by
   intro S σ0 mul hst m0 h
   have hl : Kraken.label! flushesArithLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
@@ -680,6 +734,18 @@ theorem flushesArith_spec (hp : Placed code k) {Sc Sl Sd Sx : Nat} (hcols9 : Col
       (hA.reP (hA.p.setHz fun o ho => .inl (by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
         rcases ho with rfl | rfl | rfl <;> simp)))
+
+/-- **`flushes_arith` meets its contract**, with its callees' for `Sr` bytes of stack (`cols`, `col` and
+`state_derived` for `Sc`, `Sl` and `Sd`, `drop_glue::<[Form]>` for `Sx`, each within `flushes_arith`'s stack). -/
+theorem flushesArith_spec (hp : Placed code k) {Sc Sl Sd Sx : Nat} (hcols9 : ColsSpec 9 Sc)
+    (hcols3 : ColsSpec 3 Sc) (hSc : Sc + 688 ≤ flushesArithStack Sr) (hcol : ColSpec rt Sl)
+    (hSl : Sl + 688 ≤ flushesArithStack Sr) (hmal : MallocSpec rt Sr) (hsd : StateDerivedSpec rt Sd)
+    (hSd : Sd + 688 ≤ flushesArithStack Sr) (hbc : BytecodeSpec rt Sr) (hmc : MemoryColsSpec rt Sr)
+    (hadd : FormAddSpec rt Sr) (hads : AddScaledSpec rt Sr) (hfree : FreeSpec rt Sr) (hmem : MemorySpec rt Sr)
+    (hdrop : DropFormsSpec rt Sx) (hSx : Sx + 688 ≤ flushesArithStack Sr) : FlushesArithSpec rt Sr :=
+  FlushesArithTo.iff.mp (flushesArith_to hp hcols9 hcols3 hSc (ColTo.iff.mpr hcol) hSl hmal (StateDerivedTo.iff.mpr
+    hsd) hSd (BytecodeTo.iff.mpr hbc) (MemoryColsTo.iff.mpr hmc) (FormAddTo.iff.mpr hadd) (AddScaledTo.iff.mpr hads)
+    hfree (MemoryTo.iff.mpr hmem) hdrop hSx)
 
 end
 

@@ -32,14 +32,16 @@ abbrev rFA : GRecs := { rFN with fs := [(104, col 8 0), (128, prod 5 8 0), (152,
 abbrev rFP : GRecs := { rFA with fs := rFA.fs ++ [(200, prod 5 0 2)] }
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
+omit [TakesAlloc Stp] in
 /-- **`prod(f_pc, pc, 2)`**, from `fB6` to `fP`: the array of `store[0]`'s forms, the third built inline, records at
 the frame's 104, 128 and 152, then the call's result at the frame's 200. -/
-theorem fB6_step (hp : Placed code k) (hprod : ProdSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
+theorem fB6_step (hp : Placed code k) (hprod : ProdTo Stp rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fB6 (fun g d => GFacts rt σ0 m0 7 rFD2 [(g 48, 16), (g 49, 544)] g d ∧ Key2 6 8 g) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fP
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fP
       (GFacts rt σ0 m0 7 rFP []) g' st') st := by
   have hS : 2064 ≤ S := by omega
   refine At2.walk hp hA (cuts := cutsF) (jt := jt) wFB6 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩

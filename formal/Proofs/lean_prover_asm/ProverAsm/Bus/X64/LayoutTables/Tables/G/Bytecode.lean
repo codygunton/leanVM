@@ -41,7 +41,8 @@ theorem Same.of_two {d0 d : DataMem} {a a' : BitVec 64} {n : Nat} (h1 : Same d0 
     Same d d a a' n := fun i hi => (h1 i hi).trans (h2 i hi).symm
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **The operands a record**, from `gB17` to `gV`: the second constant in the buffer at 96, the four forms
 copied into it, the header at the frame's 1144 (`GFacts.opsVec`); the edge drops regions 10 and 11. -/
@@ -67,12 +68,13 @@ theorem gB17_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
   exact g_drop (B := gV) (p := 10) hpre hS hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl hA hA.p
     (cutG_born (by simp) (by simp [blksAt])) hm hpc gB17_edge gB17_cov hF2
 
+omit [TakesAlloc Stp] in
 /-- **`bytecode(pc, cnt_bc, OP_JUMP, operands)`**, from `gV` to `gBC`: JUMP's `Flushes` its second row, the operands
 freed (`g_bytecode`). -/
-theorem gV_step (hp : Placed code k) (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 2064 ≤ S)
+theorem gV_step (hp : Placed code k) (hbc : BytecodeTo Stp rt Sr) (hSr : bytecodeStack Sr 0 + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gV (GFacts rt σ0 m0 14 rV []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gBC
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gBC
       (GFacts rt σ0 m0 14 rBC []) g' st') st := by
   have hS : 2064 ≤ S := le_trans (Nat.le_add_left _ _) hSr
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGV ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩

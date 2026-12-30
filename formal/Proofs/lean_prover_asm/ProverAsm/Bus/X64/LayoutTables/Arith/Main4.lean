@@ -62,7 +62,8 @@ theorem term_prod (a b : Nat) : FormRs.term [min a b, max a b] (eNew 1 0 0) = pr
   rfl
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {mul : Bool} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {mul : Bool} {m0 : MachineData}
 
 /-- **`memory_cols`' columns and address height after a leaf**: the cut's words at the frame's `o` (ghosts from `j`)
 the columns `xs`, the address's height word at the frame's 224 `0`. -/
@@ -105,11 +106,11 @@ theorem c6_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 688 �
 theorem p12_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S) {op : Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 p12 (HMal rt σ0 m0 688 (GA 15) (rC6 op) [] 50 16) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtA k S σ0 m0 n12
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 n12
       (Held rt σ0 m0 688 (GA 15) (rC6 op) [(g' 50, 16)]) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wP12 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 50 ≠ 0 := fun h0 => by
     have := (zero_test (.var 50) hc.1).mpr h0
@@ -149,12 +150,12 @@ theorem p13_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 p13 (HMal rt σ0 m0 688 (fun g => GA 15 g ∧ KA (min cFp cOa) (max cFp cOa) g) (rC6 op)
         [(g 50, 16)] 51 544) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtA k S σ0 m0 n13
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 n13
       (Held rt σ0 m0 688 (fun g => GA 15 g ∧ KA (min cFp cOa) (max cFp cOa) g) (rC6 op)
           [(g' 50, 16), (g' 51, 544)]) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wP13 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 51 ≠ 0 := fun h0 => by
     have := (zero_test (.var 51) hc.1).mpr h0
@@ -190,12 +191,13 @@ theorem n13_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
   rw [hks, term_prod] at this
   exact this
 
+omit [TakesAlloc Stp] in
 /-- **`memory_cols(prod(fp, o_a, 0), cnt_a, &va)`**, from `d13` to `c7` (`a_memCols`). -/
-theorem d13_step (hp : Placed code k) (hmc : MemoryColsSpec rt Sr) (hSr : memoryColsStack Sr 0 + 688 ≤ S)
+theorem d13_step (hp : Placed code k) (hmc : MemoryColsTo Stp rt Sr) (hSr : memoryColsStack Sr 0 + 688 ≤ S)
     (h : FlushesArithPre rt S σ0 mul m0) {op : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 d13 (Held rt σ0 m0 688 (fun g => GA 15 g ∧ KA (min cFp cOa) (max cFp cOa) g) (rD13 op)
         []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtA k S σ0 m0 c7
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 c7
       (Held rt σ0 m0 688 (GA 15) (rC7 op) []) g' st') st := by
   have hS : 688 ≤ S := le_trans (Nat.le_add_left _ _) hSr
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wD13 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -214,7 +216,8 @@ theorem d13_step (hp : Placed code k) (hmc : MemoryColsSpec rt Sr) (hSr : memory
   have hr8 : (reg st1.data .r8).toNat = (vaC).length := by
     rw [show reg st1.data .r8 = _ from hm.regs .r8 _ hr6]
     rfl
-  exact a_memCols (r0 := rC6 op) (fs0 := []) (oa := 216) (oc := 512) (cs := vaC) hmc hSr h (A := d13) (B := c7)
+  exact a_memCols (hfew := .inr ⟨of_decide_eq_true rfl, of_decide_eq_true rfl⟩)
+    (r0 := rC6 op) (fs0 := []) (oa := 216) (oc := 512) (cs := vaC) hmc hSr h (A := d13) (B := c7)
     (by decide) (by decide) (p := 9) (by decide) rfl rfl rfl hA (blkIn_short (by decide) (by decide)) hm hpc
     (show ∀ w ∈ [(424, 48), (216, 24), (512, 24)], 8 ≤ w.1 ∧ w.1 + w.2 ≤ 696 ∧ 0 < w.2 by decide)
     (show [(424, 48), (216, 24), (512, 24)].Pairwise fun w w' => w.1 + w.2 ≤ w'.1 ∨ w'.1 + w'.2 ≤ w.1 by decide)
@@ -243,11 +246,11 @@ theorem c7_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 688 �
 theorem p14_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S) {op : Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 p14 (HMal rt σ0 m0 688 (GA 15) (rC7 op) [] 50 16) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtA k S σ0 m0 n14
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 n14
       (Held rt σ0 m0 688 (GA 15) (rC7 op) [(g' 50, 16)]) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wP14 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 50 ≠ 0 := fun h0 => by
     have := (zero_test (.var 50) hc.1).mpr h0
@@ -287,12 +290,12 @@ theorem p15_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 p15 (HMal rt σ0 m0 688 (fun g => GA 15 g ∧ KA (min cFp cOb) (max cFp cOb) g) (rC7 op)
         [(g 50, 16)] 51 544) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtA k S σ0 m0 n15
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 n15
       (Held rt σ0 m0 688 (fun g => GA 15 g ∧ KA (min cFp cOb) (max cFp cOb) g) (rC7 op)
           [(g' 50, 16), (g' 51, 544)]) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wP15 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 51 ≠ 0 := fun h0 => by
     have := (zero_test (.var 51) hc.1).mpr h0
@@ -328,12 +331,13 @@ theorem n15_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
   rw [hks, term_prod] at this
   exact this
 
+omit [TakesAlloc Stp] in
 /-- **`memory_cols(prod(fp, o_b, 0), cnt_b, &vb)`**, from `d15` to `c8` (`a_memCols`). -/
-theorem d15_step (hp : Placed code k) (hmc : MemoryColsSpec rt Sr) (hSr : memoryColsStack Sr 0 + 688 ≤ S)
+theorem d15_step (hp : Placed code k) (hmc : MemoryColsTo Stp rt Sr) (hSr : memoryColsStack Sr 0 + 688 ≤ S)
     (h : FlushesArithPre rt S σ0 mul m0) {op : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 d15 (Held rt σ0 m0 688 (fun g => GA 15 g ∧ KA (min cFp cOb) (max cFp cOb) g) (rD15 op)
         []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtA k S σ0 m0 c8
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 c8
       (Held rt σ0 m0 688 (GA 15) (rC8 op) []) g' st') st := by
   have hS : 688 ≤ S := le_trans (Nat.le_add_left _ _) hSr
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wD15 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -352,7 +356,8 @@ theorem d15_step (hp : Placed code k) (hmc : MemoryColsSpec rt Sr) (hSr : memory
   have hr8 : (reg st1.data .r8).toNat = (vbC).length := by
     rw [show reg st1.data .r8 = _ from hm.regs .r8 _ hr6]
     rfl
-  exact a_memCols (r0 := rC7 op) (fs0 := []) (oa := 216) (oc := 536) (cs := vbC) hmc hSr h (A := d15) (B := c8)
+  exact a_memCols (hfew := .inr ⟨of_decide_eq_true rfl, of_decide_eq_true rfl⟩)
+    (r0 := rC7 op) (fs0 := []) (oa := 216) (oc := 536) (cs := vbC) hmc hSr h (A := d15) (B := c8)
     (by decide) (by decide) (p := 9) (by decide) rfl rfl rfl hA (blkIn_short (by decide) (by decide)) hm hpc
     (show ∀ w ∈ [(424, 48), (216, 24), (536, 24)], 8 ≤ w.1 ∧ w.1 + w.2 ≤ 696 ∧ 0 < w.2 by decide)
     (show [(424, 48), (216, 24), (536, 24)].Pairwise fun w w' => w.1 + w.2 ≤ w'.1 ∨ w'.1 + w'.2 ≤ w.1 by decide)

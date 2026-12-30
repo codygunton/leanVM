@@ -40,7 +40,8 @@ theorem bytesOf_old {d0 d1 : DataMem} {b : Buf} {l : Nat} (hl : l ≤ b.cap)
   rw [hk i (by omega) (by omega)]
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr F : Nat} {σ0 σA σ1 : RtState} {m0 d1 : MachineData} {R : Rw}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr F : Nat} {σ0 σA σ1 : RtState} {m0 d1 : MachineData} {R : Rw}
 
 /-- **The frame's ranges, the callee's stack, regions of the entry and blocks the function allocated** are pairwise
 apart, none wrapping: `callee_env` with the regions `E`, off the entry's stack, data memory then and none of them the
@@ -368,9 +369,11 @@ theorem pair_eff {gA : List (BitVec 64 × Nat)} (hP : R.Pre σ0 σA gA) (hO : R.
       · exact h4 ⟨_, List.mem_singleton_self _, h⟩
       · exact h2 (.inr ⟨x, List.mem_append_left _ hx, hin⟩)
 
+omit [TakesAlloc Stp] in
 /-- **`Flushes::pair(self, &push, &pull)`**, from a cut `A` that holds the frame alone to `B`: the rows, at the frame's
 `oP` and `oL`, become the `Flushes`' last ones. The method then owns `Br`, the other blocks it allocated, and `gA`. -/
-theorem tail_pair (hpair : PairSpec rt Sr) {gA : List (BitVec 64 × Nat)} (hP : R.Pre σ0 σA gA) (hO : R.Ok σ0 S m0)
+theorem tail_pair (hpair : PairTo Stp rt Sr) (hfew : Few Stp R.lP R.lL)
+    {gA : List (BitVec 64 × Nat)} (hP : R.Pre σ0 σA gA) (hO : R.Ok σ0 S m0)
     (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) {A B : Cut2} (hAc : FrameCut F A) (hBc : FrameCut F B) {p : Nat}
     (hBp : B.rs.length ≤ p)
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
@@ -390,14 +393,15 @@ theorem tail_pair (hpair : PairSpec rt Sr) {gA : List (BitVec 64 × Nat)} (hP : 
     (hfL : FormsAt st1.data.dmem (frB F m0 + BitVec.ofNat 64 oL) R.pull sL) (hkm : KeptMine σA S m0 st1.data)
     {X' : MachineData → Prop} (hX' : ∀ d2 : MachineData, Agree st1.data.dmem d2.dmem (Br ++ gA) →
       Same st1.data.dmem d2.dmem (frB F m0) (frB F m0) (F + 8) → X' d2) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨
       ∃ g', AtTail k F S σ0 m0 R B (TailP rt σ0 m0 R (Br ++ gA) X') g' st2) st1 := by
   have hAx := at_tail hP hO hC hAc hA
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hkA : KeptRel (rtRel σA.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hpre := pair_pre hP hO hC hSr hrsp hkA hrt hkm (fun x hx => hperm.mem_iff.mpr (List.mem_append_right _ hx)) hdf
     hw hwp hrdi hrsi hrdx
-  refine Eventually.mono (At2.callS (Stp := AtStop) hAx hm hpc (hpair σ1 R.bP R.bL R.lP R.lL) hpre rfl (σ := [])
+  refine Eventually.mono (At2.callS (Stp := Stp) hAx hm hpc (hpair σ1 R.bP R.bL R.lP R.lL hfew) hpre rfl
+      (σ := [])
     (res := []) (resM := []) (p := p) (lim := [(0, 0, F)]) (clim := []) (cp := []) (H' := Hp (R.X σ0) m0)
     (P' := TailP rt σ0 m0 R (Br ++ gA) X') hok
     (Rc := fun a => σ1.own a ∨ scratch st1.data Sr a ∨ (InRange R.a 48 a ∨ InRegions R.old a) ∨

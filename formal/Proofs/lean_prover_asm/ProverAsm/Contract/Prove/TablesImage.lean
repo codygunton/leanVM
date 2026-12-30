@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Bus.X64.LayoutTables.ContractStops
 public import ProverAsm.Contract.Prove.LayoutFormat
 import ProverAsm.Heavy
 
@@ -16,7 +17,7 @@ namespace ProverAsm.Contract.Prove.EntryImage
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Layout.Verifier (tablesRs)
-open ProverAsm.Bus.X64.LayoutTables (TablesPre TablesAt NewBlocks tablesLabel)
+open ProverAsm.Bus.X64.LayoutTables (TablesPre TablesAt NewBlocks tablesLabel CallTo)
 
 @[expose] public section
 
@@ -34,6 +35,10 @@ def TablesImagePost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : Machi
 /-- **`tables`' contract with the image**: a failed allocation ends at a stop entry. -/
 def TablesImageSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, SpecOrStop (Kraken.label! tablesLabel) (TablesImagePre rt S σ) (TablesImagePost rt S σ)
+
+/-- `TablesImageSpec` with the stops `Stp`: with `AllocStop` the one stop is a failed allocation's entry. -/
+def TablesImageTo [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ, CallTo Stp (Kraken.label! tablesLabel) (TablesImagePre rt S σ) (TablesImagePost rt S σ)
 
 end
 

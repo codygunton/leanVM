@@ -55,7 +55,8 @@ theorem inRegions_of {rs : List (BitVec 64 × Nat)} {b : BitVec 64 × Nat} (hb :
   exact ⟨b, hb, by unfold InRange; rw [add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]; exact hi⟩
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : Nat}
   {fP fF : FormRs} {tP tF : Option Node} {m0 : MachineData} {c : Cut2}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
@@ -210,14 +211,16 @@ sym_walk wBlk8 := run code (jumpTable code) cuts blk8.i blk8.S
 /-- The leaf from `blk8` to the call: its writes. -/
 abbrev limP : List (Nat × Nat × Nat) := [(0, 0, 128), (9, 0, 72), (14, 0, 544)]
 
-/-- **From `blk8` to `retp`**: `Flushes::pair(self, &push, &pull)`; a failed allocation in it stops. The call may
+omit [TakesAlloc Stp] in
+/-- **From `blk8` to `retp`**: `Flushes::pair(self, &push, &pull)`; a stop in it is a stop in `Stp`. The call may
 give back the old buffers, so the cut after it leaves them out of what is kept (`RelP`). -/
-theorem blk8_step (hp : Placed code k) (hpair : PairSpec rt Sr) (hSr : Sr + 128 ≤ S)
+theorem blk8_step (hp : Placed code k) (hpair : PairTo Stp rt Sr) (hSr : Sr + 128 ≤ S)
+    (hfew : Few Stp lP lL)
     (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) blk8
       (Allocd rt σ0 m0 (old bP bL) (bsI 8) (mvFix m0)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0)
-      retp (Paired rt Sr σ0 m0 bP bL lP lL) g' st' (rtRel (RelP σ0 bP bL))) ∨ AtStop st') st := by
+      retp (Paired rt Sr σ0 m0 bP bL lP lL) g' st' (rtRel (RelP σ0 bP bL))) ∨ Stp st') st := by
   have hc : Std blk8 = true := by decide +kernel
   have hd : DirtyOk 128 blk8 = true := by decide +kernel
   have hstd := std_cut h hC hA hc
@@ -263,7 +266,7 @@ theorem blk8_step (hp : Placed code k) (hpair : PairSpec rt Sr) (hSr : Sr + 128 
     rw [hl0]
     exact List.mem_append_right _ (pre_blk h (List.mem_append_left _ (List.mem_append_left _ hb))).1
   have hpre := pair_pre h hC hSr hA hstd hk1 hrt1 hl1 hF ((df_leaf hm).trans hdf) hrsp hrdi hrsi hrdx
-  refine Eventually.mono (At2.callS (Stp := AtStop) hA' hm hpc (hpair σ1 bP bL lP lL) hpre rfl (σ := [])
+  refine Eventually.mono (At2.callS (Stp := Stp) hA' hm hpc (hpair σ1 bP bL lP lL hfew) hpre rfl (σ := [])
     (res := []) (resM := []) (p := 15) (lim := limP) (clim := [(1, 0, 48)]) (cp := []) (by decide +kernel)
     (Rc := fun a => σ1.own a ∨ scratch st1.data Sr a ∨ InRegions (old bP bL) a ∨ (st1.data.dmem.get? a).isNone) ?_)
     fun st2 h => h.imp (fun h => ⟨_, h⟩) id

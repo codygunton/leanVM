@@ -181,7 +181,7 @@ theorem readyOn_of_steps {c : SegRun.Top.Ctx} (steps : HeadsOnOf namedLeg true (
 
 /-- **The end of `prove_run`, with its states on the path**: `f` at 2658 (`CommitReadyOn`), after Prove's entry, `start`'s return `r`, `cpu::prove`'s call at `m0`, the first call of `execute_once` at `m` and
 its call `c` of `segments::run`; or a state of the path is at Prove's return address, or at a stop. -/
-theorem RunOut.readyOn {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {C₀ : Callees (EntryTypes RunTrace Block)} {M : BitVec 64 → Prop} {t : Option Hints.GPowHdr} (h : RunOut md W Et Ep C₀ b tb off cd S k ks ke M t x Rp L)
+theorem RunOut.readyOn {Lc : LayoutEnds} {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {C₀ : Callees (EntryTypes RunTrace Block)} {M : BitVec 64 → Prop} {t : Option Hints.GPowHdr} (h : RunOut md W Et Ep Lc C₀ b tb off cd S k ks ke M t x Rp L)
     (hv : ProverAsm.Statement.ValidInput x) :
     (∃ (r : MachineState) (program : ProverAsm.Model.Shim.Program) (m1 : ProverAsm.Model.Execute.Mem GPow) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState) (m0 m : MachineData)
         (c : SegRun.Top.Ctx) (f : MachineState),
@@ -189,7 +189,7 @@ theorem RunOut.readyOn {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {C₀ 
       SerialRun x program m1 y es ∧ ¬ StackTooLarge Block program y es ∧ RunCall b.rt tb off S ks x program m c ∧
       CommitReadyOn Block b (sharedMem tb M t) tb off cd (callMem tb M t) x Rp program y es bl0 σ0 m0
         ([⟨b.m0, Host.addrOf b.k⟩] ++ [r] ++ [⟨m0, Kraken.label! cpuProveLabel⟩] ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [⟨c.m0, Host.addrOf c.k⟩]) L f) ∨
-    ∃ q ∈ L, q.pc = retOf b.m0 ∨ RunStop md Et Ep (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q := by
+    ∃ q ∈ L, q.pc = retOf b.m0 ∨ RunStop md Et Ep Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q := by
   cases h with
   | refused path _ back => exact .inr ⟨_, path.subset (by simp), .inl back.ret.1⟩
   | late path _ _ _ _ back => exact .inr ⟨_, path.subset (by simp), .inl back.ret.1⟩

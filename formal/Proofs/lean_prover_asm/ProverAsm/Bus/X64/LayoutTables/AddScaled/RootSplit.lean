@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.LeafUp
 public import Elf.X64.Sym.WalkCmd
+import Mathlib.Algebra.Order.BigOperators.Group.List
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.AddScaled.InsCuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.FormAddScaled
@@ -32,6 +33,34 @@ section
 variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
   (tf tg : Option Node)
 
+omit [Kraken.Labels] in
+/-- **A tree's height, by its nodes' bytes**: a node of at least `544` bytes at each height. -/
+theorem height_le_blocks {d : DataMem} : ∀ {h : Nat} {par : Option (BitVec 64 × Nat)} {n : Node},
+    NodeAt d h par n → 544 * (h + 1) ≤ (n.blocks.map (·.2)).sum
+  | h, par, .mk a ks es, hn => by
+    rw [NodeAt.eq_def] at hn
+    obtain ⟨-, -, -, -, -, hpos⟩ := hn
+    rw [Clone.blocks_mk]
+    simp only [List.map_cons, List.sum_cons, List.map_append, List.sum_append, List.map_flatten, List.map_map]
+    have hsz := (Clone.size_le es).1
+    rcases Nat.eq_zero_or_pos h with rfl | hp
+    · omega
+    · obtain ⟨hle, hch⟩ := hpos hp
+      have h0 : 0 < es.length := by omega
+      have ih := height_le_blocks (hch 0 h0).2
+      have hle := List.single_le_sum (l := es.map (List.sum ∘ List.map (·.2) ∘ Node.blocks))
+        (fun _ _ => Nat.zero_le _) _ (List.mem_map_of_mem (List.getElem_mem h0))
+      simp only [Function.comp_apply] at hle ih ⊢
+      have : h - 1 + 1 = h := by omega
+      rw [this] at ih
+      simp only [Function.comp_def, List.sum_flatten, List.map_map] at hle ⊢
+      omega
+termination_by _ _ n => n
+decreasing_by
+  have := List.sizeOf_lt_of_mem (List.getElem_mem h0)
+  simp only [Node.mk.sizeOf_spec]
+  omega
+
 /-- **The root's split from `rp1` on**: `PR`'s, the old root (175), the blocks handed out `ws`. -/
 def PRt (ws : List (BitVec 64 × Nat)) (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ l kup r, Up rt S σ0 m0 f g tf tg (g' 170).toNat [] l kup r ws g' d ∧ RootK kup r g' ∧ g' 175 = l.addr
@@ -57,7 +86,8 @@ sym_walk wRp2 := run code jt cuts rp2.i rp2.S
 sym_walk wRp3 := run code jt cuts rp3.i rp3.S
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData} {g' : Nat → BitVec 64} {st : MachineState}
 
 /-- **A leaf whose writes are on the frame** changes memory only on the scratch stack. -/
@@ -77,10 +107,25 @@ theorem up_df {hl : Nat} {ctx : Path} {l r : Node} {kup : KV} {ws : List (BitVec
   obtain ⟨σ, bl, hW, -⟩ := up_worldM hU
   exact hW.2.1
 
-/-- **The old root loaded** (`rp0`): a null root stops at `unwrap_failed`; else `rp1`. -/
+/-- The climb's left half, in memory at its height. -/
+theorem up_left {hl : Nat} {ctx : Path} {l r : Node} {kup : KV} {ws : List (BitVec 64 × Nat)}
+    {g' : Nat → BitVec 64} {d : MachineData} (hU : Up rt S σ0 m0 f g tf tg hl ctx l kup r ws g' d) :
+    NodeAt d.dmem hl (parOf ctx) l := by
+  obtain ⟨t, h, k, kb, m, c, T, σr, zs, d0, o, xs, ys, σ, side, pH, nd, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+    -, -, -, -, hnl, -⟩ := hU
+  exact hnl
+
+/-- A block of the world is not null: it is live. -/
+theorem worldM_ne_zero {σ : RtState} {bl : List (BitVec 64 × Nat)} {d : MachineData}
+    (hWM : WorldM rt σ0 m0 tf σ bl d) {b : BitVec 64 × Nat} (hb : b ∈ bl) : b.1 ≠ 0 := by
+  obtain ⟨rest, -, hr⟩ := hWM.2.2.1
+  exact (hWM.1.1.2.1.2.2 _ (hr.mem_iff.mpr (List.mem_append_left _ hb))).2.2.1
+
+omit [TakesAlloc Stp] in
+/-- **The old root loaded** (`rp0`): the root is a live block, not null, so `rp1` is next. -/
 theorem rp0_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) rp0 (PR rt S σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) rp1 (PRt rt S σ0 m0 f g tf tg []) g'' st'
           (rtRel σ0.own) ∧
         μ (.rp 1) g'' < μ (.rp 0) g') st := by
@@ -89,8 +134,17 @@ theorem rp0_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
   obtain ⟨l, kup, r, hU, hK⟩ := hA.p
   have hroot := (up_self hpre hS hU).2 rfl
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wRp0 ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
-    fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  refine ⟨fun st' ⟨_, hc1, _⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  · -- `self`'s root checked: a live block, not null
+    obtain ⟨σ, bl, hWM, -, hbl, -⟩ := up_worldM hU
+    have h0 : (Sym.load 5 0 8).eval (rp0.envAt k g' st.data) = 0 := (zero_test _ hc1.1).mp rfl
+    rw [show (Sym.load 5 0 8).eval (rp0.envAt k g' st.data) = (rp0.envAt k g' st.data).load 5 0 8 from rfl,
+      load_usize (by
+        rw [Env.base_eq (self_region hA hc), show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
+        exact hroot),
+      BitVec.ofNat_toNat, BitVec.setWidth_eq] at h0
+    obtain ⟨a, ks, es⟩ := l
+    exact absurd h0 (worldM_ne_zero hWM (b := (a, Node.size es)) (hbl _ (by simp [Clone.blocks_mk])))
   set env := rp0.envAt k g' st.data with henv
   have hs := frame_same hS hC hA hc hm (lim := [(0, 40, 48), (0, 48, 56), (0, 88, 96), (0, 176, 184)])
     (by decide +kernel) (by decide +kernel)
@@ -185,13 +239,13 @@ theorem rp1_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr 
 region. -/
 theorem rp2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) rp2 (PRp2 rt S σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) rp3 (PRn rt S σ0 m0 f g tf tg) g'' st'
           (rtRel σ0.own) ∧
         μ (.rp 3) g'' < μ (.rp 2) g') st := by
   have hc : Std0 rp2 = true := by decide +kernel
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wRp2 ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
     fun st' ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
   have h176 : g' 176 ≠ 0 := fun h0 => by have := (zero_test (.var 176) hcd.1).mpr h0; cases this
   obtain ⟨-, h177, l, kup, r, hU, hK, h175⟩ := hA.p.resolve_left h176
@@ -219,11 +273,12 @@ theorem rp2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
     exact ⟨h176, h177, l, kup, r, up_ws hpre hS hU (fun a h => by rw [hmem]; exact h) (df_leaf hm)
       (R := fun _ => False) (fun p _ => by rw [hmem]; rfl) (fun _ h => h.elim) fun _ _ => rfl, hK, h175⟩
 
+omit [TakesAlloc Stp] in
 /-- **The new root's header** (`rp3`): its first edge the old root, its length `0`, its parent `0`; the
-height plus one (178) zero stops at `unwrap_failed`; else `rp4`, the halves regions. -/
+height plus one (178) is not zero (`height_le_blocks`), so `rp4` is next, the halves regions. -/
 theorem rp3_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) rp3 (PRn rt S σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) rp4 (PRp4 rt S σ0 m0 f g tf tg) g'' st'
           (rtRel σ0.own) ∧
         μ (.rp 4) g'' < μ (.rp 3) g') st := by
@@ -235,8 +290,19 @@ theorem rp3_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
   have hnr : (g' 176, 640) ∈ bl := hbl (g' 176, 640) (by simp)
   have hnwn : NoWrap (g' 176) 640 := worldM_nowrap hpre hWM hnr
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wRp3 ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
-    fun st' ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
+  refine ⟨fun st' ⟨_, hcd, _⟩ => ?_, fun st' ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
+  · -- the height plus one checked: no wrap, the tree has a block at each height
+    have h0 : g' 177 + BitVec.ofNat 64 1 = 0#64 := by
+      rw [← add_eq]
+      exact (eq_test (.bin .add .W64 (.var 177) (.lit 1)) 0 hcd.1).mp rfl
+    have hb := height_le_blocks (up_left hU)
+    have hs := blocks_sum_le (bs := l.blocks) (List.pairwise_append.mp (List.pairwise_append.mp
+        (List.pairwise_append.mp hpw).1).1).1
+      fun b hb => worldM_nowrap hpre hWM (hbl b (by simp [hb]))
+    have h1 := congrArg BitVec.toNat h0
+    rw [h177, BitVec.toNat_add, BitVec.toNat_ofNat] at h1
+    simp only [BitVec.toNat_ofNat] at h1
+    omega
   set env := rp3.envAt k g' st.data with henv
   have e6 : env.regions[6]? = some (g' 176, 640) := rfl
   have h178 : (Sym.bin .add .W64 (.var 177) (.lit 1)).eval env ≠ 0 := fun h0 => by

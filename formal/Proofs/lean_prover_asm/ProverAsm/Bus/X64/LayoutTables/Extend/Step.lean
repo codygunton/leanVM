@@ -83,7 +83,7 @@ theorem take_succ {fs : List FormRs} {i : Nat} (hi : i < fs.length) : fs.take (i
   rfl
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S H : Nat} {σ0 : RtState} {b : Buf} {l : Nat} {fs : List FormRs}
+variable [Host] {W : Prop} {k : Nat} {rt : Runtime} {S H : Nat} {σ0 : RtState} {b : Buf} {l : Nat} {fs : List FormRs}
   {ts : List (Option Node)} {hs : List Nat} {m0 : MachineData}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
   {Sy : SState} {lim : List (Nat × Nat × Nat)} {pc ret : Nat} {w : List Write}
@@ -254,10 +254,10 @@ theorem next_head (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S 
     (h3 : ∀ j < 24, Hp (σX σ0 b) m0 g (g 35 + BitVec.ofNat 64 j))
     {i : Nat} (hi1 : i + 1 < fs.length) (h31 : g 31 = BitVec.ofNat 64 (24 * i))
     (h33 : g 33 = BitVec.ofNat 64 (l + i)) (h34 : g 34 = BitVec.ofNat 64 (fs.length - i)) {b' : Buf}
-    {ts' : List (Option Node)} (h32 : g 32 = off b'.ptr (24 * l)) (hH : Heap rt σ0 b l fs m0 b' ts' st'.data)
+    {ts' : List (Option Node)} (h32 : g 32 = off b'.ptr (24 * l)) (hH : Heap W rt σ0 b l fs m0 b' ts' st'.data)
     (hsl : FormSliceAt st'.data.dmem (off b'.ptr (24 * l)) (fs.take (i + 1)) ts') (hth : TreeHts m0 ts')
     (hdf : st'.data.df = false) :
-    At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP rt σ0 b l fs m0 (i + 1))
+    At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP W rt σ0 b l fs m0 (i + 1))
       (gOf σstep ((loopCut pc ret w).envAt k g st.data)) st' (rtRel (σX σ0 b).own) := by
   have hn := len_lt h
   refine to_head h hC hA hm hpc hok rfl rfl rfl (e31 := .bin .add .W64 (.lit 24) (.var 31)) (e32 := .var 32)
@@ -280,10 +280,10 @@ theorem next_done (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b)
     (hcov : ((loopCut pc ret w).dirty ++ lim).all (SlotOr σlast (loopCut pc ret w) done) = true)
     (h3 : ∀ j < 24, Hp (σX σ0 b) m0 g (g 35 + BitVec.ofNat 64 j))
     {i : Nat} (hlast : i + 1 = fs.length) (h33 : g 33 = BitVec.ofNat 64 (l + i)) {b' : Buf}
-    {ts' : List (Option Node)} (hH : Heap rt σ0 b l fs m0 b' ts' st'.data)
+    {ts' : List (Option Node)} (hH : Heap W rt σ0 b l fs m0 b' ts' st'.data)
     (hsl : FormSliceAt st'.data.dmem (off b'.ptr (24 * l)) (fs.take (i + 1)) ts') (hth : TreeHts m0 ts')
     (hdf : st'.data.df = false) :
-    At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP rt σ0 b l fs m0)
+    At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP W rt σ0 b l fs m0)
       (gOf σlast ((loopCut pc ret w).envAt k g st.data)) st' (rtRel (σX σ0 b).own) := by
   rw [hlast, List.take_length] at hsl
   refine hA.next hm hpc hok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)

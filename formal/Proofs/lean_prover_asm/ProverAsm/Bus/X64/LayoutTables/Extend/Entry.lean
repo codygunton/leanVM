@@ -51,7 +51,7 @@ theorem usizeAt_of_wordAt {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d 
   rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv] at this
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S H : Nat} {σ0 : RtState} {b : Buf} {l : Nat} {fs : List FormRs}
+variable [Host] {W : Prop} {k : Nat} {rt : Runtime} {S H : Nat} {σ0 : RtState} {b : Buf} {l : Nat} {fs : List FormRs}
   {ts : List (Option Node)} {hs : List Nat} {m0 : MachineData}
 
 /-- The entry's ghosts. -/
@@ -100,7 +100,7 @@ theorem entry_at (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [
 
 /-- **The heap at the entry**: the old buffer, no clone, with room for the `n` forms. -/
 theorem heap0 (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hroom : l + fs.length ≤ b.cap) :
-    Heap rt σ0 b l fs m0 b [] m0 := by
+    Heap W rt σ0 b l fs m0 b [] m0 := by
   have hv := h.2.2.2.1
   have hrt := pre_rt h
   have hold : ∀ x ∈ b.block 24, x ∈ σ0.live ∧ Mapped m0.dmem x.1 x.2 ∧ NoWrap x.1 x.2 ∧
@@ -110,7 +110,8 @@ theorem heap0 (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hroom : l + fs.len
   have hsingle : b.block 24 = [] ∨ b.block 24 = [(b.ptr, 24 * b.cap)] := by unfold Buf.block; split <;> simp
   have hsplit := live_split (σ := σ0) (b := b) fun x hx => (hold x hx).1
   simp only [Heap, List.flatMap_nil, List.append_nil]
-  refine ⟨σ0, ⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl (.inl h), HoleKept.refl m0, rfl, rfl⟩, hv, hroom,
+  refine ⟨σ0, ⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl (.inl h), HoleKept.refl m0, rfl, rfl⟩, hv,
+    ⟨hroom, by simp⟩,
     h.2.2.2.2.1,
     fun i hi => ?_, ⟨_, hsplit, hsplit⟩, fun x hx => ?_, ?_,
     fun p hp => h.2.2.2.2.2.2.2.2.2.2.1 p ?_⟩

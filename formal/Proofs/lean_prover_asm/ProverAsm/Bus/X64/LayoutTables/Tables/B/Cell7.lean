@@ -152,16 +152,17 @@ theorem flMsg7_succ : (flMsg 7).memory
 /-! ## The steps -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **Message cell 7**, from the loop's head `mH 7` to `mH 8`: its two limbs, `constant(0)`, its address,
 `memory` and the values dropped; KECCAK's `Flushes` `flMsg 8`. -/
-theorem msg7_step (hp : Placed code k) {Sl Sr Sp Sm Sd : Nat} (hlimb : KeccakLimbSpec rt Sl)
+theorem msg7_step (hp : Placed code k) {Sl Sr Sp Sm Sd : Nat} (hlimb : KeccakLimbTo Stp rt Sl)
     (hSl : keccakLimbStack Sl + 2064 ≤ S) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S)
-    (hprod : ProdSpec rt Sp) (hSp : Sp + 2064 ≤ S) (hmem : MemorySpec rt Sm) (hSm : memoryStack Sm 1 + 2064 ≤ S)
+    (hprod : ProdTo Stp rt Sp) (hSp : Sp + 2064 ≤ S) (hmem : MemoryTo Stp rt Sm) (hSm : memoryStack Sm 1 + 2064 ≤ S)
     (hdrop : DropFormsSpec rt Sd) (hSd : Sd + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 (mH 7) (GFacts rt σ0 m0 12 (rBM 7) []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', AtT k S σ0 m0 (mH 8) (GFacts rt σ0 m0 12 (rBM 8) []) g' st') st := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := mH7_ok
@@ -190,7 +191,8 @@ theorem msg7_step (hp : Placed code k) {Sl Sr Sp Sm Sd : Nat} (hlimb : KeccakLim
     hpre wML27 rfl (by decide +kernel) (by decide +kernel) rfl rfl rfl (by decide +kernel) id l1 l2 l3 (by decide)
     mL27_call mL27_cov mL27_ok.1 mL27_ok.2 (by decide) (by decide) (by decide) hA keepG (fun _ => rfl)
     (fun _ => rfl) (fun _ => hA.p.2) (by decide) (by decide) rfl (by decide +kernel)) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (f_blkL hp hpre hS wMM7 (by simp [stopEntries]) (by decide +kernel) (by decide +kernel)
+  refine Eventually.bind (f_blkL (Stp := Stp) hp hpre hS wMM7 (.inl (by decide +kernel)) (by decide +kernel)
+      (by decide +kernel)
     (by decide +kernel) rfl (by decide +kernel) rfl rfl (by decide +kernel) (by decide) (by decide +kernel) mM7_edge
     mM7_within hA rfl (by decide +kernel)) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
@@ -227,7 +229,7 @@ theorem msg7_step (hp : Placed code k) {Sl Sr Sp Sm Sd : Nat} (hlimb : KeccakLim
   · exact .done _ (.inl h)
   obtain ⟨h1, h2, h3⟩ := mD7_ok
   obtain ⟨c1, c2, c3, c4⟩ := mD7_cut
-  refine Eventually.bind (f_dropL (c := 12)
+  refine Eventually.bind (f_dropL (Stp := Stp) (c := 12)
       (r0 := { rBMz 7 with
         fl := some
           ((flMsg 7).memory (prod 1 9 3) 113 #v[keccakLimbRs 7 79 81 15 (some 14) (some 13) false,

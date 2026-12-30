@@ -6,6 +6,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Tables.B.OW2
 public import ProverAsm.Bus.X64.LayoutTables.Tables.B.OW3
 public import ProverAsm.Bus.X64.LayoutTables.Tables.B.SD
 public import ProverAsm.Bus.X64.LayoutTables.Tables.B.OVec
+import all ProverAsm.Bus.X64.LayoutTables.Tables.B.OW0
 
 /-!
 # `tables`' phase B: `bytecode`'s operands, `col(F, 0)` and operands 0 to 4
@@ -26,7 +27,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **`malloc(8)`**, from `bS` to `bM3`: its result ghost 100. -/
 theorem bS_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
@@ -42,9 +44,9 @@ theorem bS_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 
 /-- **`malloc`'s null test**, from `bM3` to `bB3`. -/
 theorem bM3_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 bM3 (FM rt σ0 m0 rBSt [] [] 100 8 (fun _ => True) 12) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 bB3
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 bB3
       (FS rt σ0 m0 rBSt [] [(100, 8)] (fun _ => True) 12) g' st') st :=
-  f_blkL hp hpre hS wBM3 (by simp [stopEntries]) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
+  f_blkL hp hpre hS wBM3 (.inl (by decide +kernel)) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
     (by decide +kernel) rfl rfl (by decide +kernel) (by decide) (by decide +kernel) bM3_edge bM3_within hA rfl
     (by decide +kernel)
 
@@ -62,9 +64,9 @@ theorem bB3_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 /-- **`malloc`'s null test**, from `bM4` to `bB4`. -/
 theorem bM4_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 bM4 (FM rt σ0 m0 rBSt [] [(100, 8)] 101 544 (fun _ => True) 12) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 bB4
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 bB4
       (FS rt σ0 m0 rBSt [] [(100, 8), (101, 544)] (fun _ => True) 12) g' st') st :=
-  f_blkL hp hpre hS wBM4 (by simp [stopEntries]) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
+  f_blkL hp hpre hS wBM4 (.inl (by decide +kernel)) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
     (by decide +kernel) rfl rfl (by decide +kernel) (by decide) (by decide +kernel) bM4_edge bM4_within hA rfl
     (by decide +kernel)
 
@@ -84,9 +86,9 @@ theorem bB4_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 theorem bM5_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 bM5
         (FM rt σ0 m0 rBSt [] [(100, 8), (101, 544)] 102 264 (fun _ => True) 12) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 bB5
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 bB5
       (FS rt σ0 m0 rBSt [] (opBl 0) (fun _ => True) 12) g' st') st :=
-  f_blkL hp hpre hS wBM5 (by simp [stopEntries]) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
+  f_blkL hp hpre hS wBM5 (.inl (by decide +kernel)) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
     (by decide +kernel) rfl rfl (by decide +kernel) (by decide) (by decide +kernel) bM5_edge bM5_within hA rfl
     (by decide +kernel)
 
@@ -104,9 +106,9 @@ theorem bB5_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 /-- **`malloc`'s null test**, from `oK 0` to `oKB 0`. -/
 theorem oK0_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 (oK 0) (FM rt σ0 m0 rBSt [] (opBl 0) 103 8 (fun _ => True) 12) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 (oKB 0)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 (oKB 0)
       (FS rt σ0 m0 rBSt [] (opBl 0 ++ [(103, 8)]) (fun _ => True) 12) g' st') st :=
-  f_blkL hp hpre hS wOK0 (by simp [stopEntries]) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
+  f_blkL hp hpre hS wOK0 (.inl (by decide +kernel)) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
     (by decide +kernel) rfl rfl (by decide +kernel) (by decide) (by decide +kernel) oK0_edge oK0_within hA rfl
     (by decide +kernel)
 
@@ -125,9 +127,9 @@ theorem oKB0_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
 theorem oL0_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 (oL 0)
         (FM rt σ0 m0 rBSt [] (opBl 0 ++ [(103, 8)]) 104 544 (fun _ => True) 12) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 (oLB 0)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 (oLB 0)
       (FS rt σ0 m0 rBSt [] (opBl 1) (fun _ => True) 12) g' st') st :=
-  f_blkL hp hpre hS wOL0 (by simp [stopEntries]) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
+  f_blkL hp hpre hS wOL0 (.inl (by decide +kernel)) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
     (by decide +kernel) rfl rfl (by decide +kernel) (by decide) (by decide +kernel) oL0_edge oL0_within hA rfl
     (by decide +kernel)
 
@@ -145,9 +147,9 @@ theorem oLB0_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
 /-- **`malloc`'s null test**, from `oK 1` to `oKB 1`. -/
 theorem oK1_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 (oK 1) (FM rt σ0 m0 rBSt [] (opBl 1) 105 8 (fun _ => True) 12) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 (oKB 1)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 (oKB 1)
       (FS rt σ0 m0 rBSt [] (opBl 1 ++ [(105, 8)]) (fun _ => True) 12) g' st') st :=
-  f_blkL hp hpre hS wOK1 (by simp [stopEntries]) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
+  f_blkL hp hpre hS wOK1 (.inl (by decide +kernel)) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
     (by decide +kernel) rfl rfl (by decide +kernel) (by decide) (by decide +kernel) oK1_edge oK1_within hA rfl
     (by decide +kernel)
 
@@ -166,9 +168,9 @@ theorem oKB1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
 theorem oL1_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 (oL 1)
         (FM rt σ0 m0 rBSt [] (opBl 1 ++ [(105, 8)]) 106 544 (fun _ => True) 12) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 (oLB 1)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 (oLB 1)
       (FS rt σ0 m0 rBSt [] (opBl 2) (fun _ => True) 12) g' st') st :=
-  f_blkL hp hpre hS wOL1 (by simp [stopEntries]) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
+  f_blkL hp hpre hS wOL1 (.inl (by decide +kernel)) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
     (by decide +kernel) rfl rfl (by decide +kernel) (by decide) (by decide +kernel) oL1_edge oL1_within hA rfl
     (by decide +kernel)
 
@@ -186,9 +188,9 @@ theorem oLB1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
 /-- **`malloc`'s null test**, from `oK 2` to `oKB 2`. -/
 theorem oK2_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 (oK 2) (FM rt σ0 m0 rBSt [] (opBl 2) 107 8 (fun _ => True) 12) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 (oKB 2)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 (oKB 2)
       (FS rt σ0 m0 rBSt [] (opBl 2 ++ [(107, 8)]) (fun _ => True) 12) g' st') st :=
-  f_blkL hp hpre hS wOK2 (by simp [stopEntries]) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
+  f_blkL hp hpre hS wOK2 (.inl (by decide +kernel)) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
     (by decide +kernel) rfl rfl (by decide +kernel) (by decide) (by decide +kernel) oK2_edge oK2_within hA rfl
     (by decide +kernel)
 
@@ -207,9 +209,9 @@ theorem oKB2_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
 theorem oL2_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 (oL 2)
         (FM rt σ0 m0 rBSt [] (opBl 2 ++ [(107, 8)]) 108 544 (fun _ => True) 12) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 (oLB 2)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 (oLB 2)
       (FS rt σ0 m0 rBSt [] (opBl 3) (fun _ => True) 12) g' st') st :=
-  f_blkL hp hpre hS wOL2 (by simp [stopEntries]) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
+  f_blkL hp hpre hS wOL2 (.inl (by decide +kernel)) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
     (by decide +kernel) rfl rfl (by decide +kernel) (by decide) (by decide +kernel) oL2_edge oL2_within hA rfl
     (by decide +kernel)
 
@@ -227,9 +229,9 @@ theorem oLB2_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
 /-- **`malloc`'s null test**, from `oK 3` to `oKB 3`. -/
 theorem oK3_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 (oK 3) (FM rt σ0 m0 rBSt [] (opBl 3) 109 8 (fun _ => True) 12) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 (oKB 3)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 (oKB 3)
       (FS rt σ0 m0 rBSt [] (opBl 3 ++ [(109, 8)]) (fun _ => True) 12) g' st') st :=
-  f_blkL hp hpre hS wOK3 (by simp [stopEntries]) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
+  f_blkL hp hpre hS wOK3 (.inl (by decide +kernel)) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
     (by decide +kernel) rfl rfl (by decide +kernel) (by decide) (by decide +kernel) oK3_edge oK3_within hA rfl
     (by decide +kernel)
 
@@ -248,9 +250,9 @@ theorem oKB3_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
 theorem oL3_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 (oL 3)
         (FM rt σ0 m0 rBSt [] (opBl 3 ++ [(109, 8)]) 110 544 (fun _ => True) 12) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 (oLB 3)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 (oLB 3)
       (FS rt σ0 m0 rBSt [] (opBl 4) (fun _ => True) 12) g' st') st :=
-  f_blkL hp hpre hS wOL3 (by simp [stopEntries]) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
+  f_blkL hp hpre hS wOL3 (.inl (by decide +kernel)) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
     (by decide +kernel) rfl rfl (by decide +kernel) (by decide) (by decide +kernel) oL3_edge oL3_within hA rfl
     (by decide +kernel)
 
@@ -268,9 +270,9 @@ theorem oLB3_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
 /-- **`malloc`'s null test**, from `oK 4` to `oKB 4`. -/
 theorem oK4_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 (oK 4) (FM rt σ0 m0 rBSt [] (opBl 4) 111 8 (fun _ => True) 12) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 (oKB 4)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 (oKB 4)
       (FS rt σ0 m0 rBSt [] (opBl 4 ++ [(111, 8)]) (fun _ => True) 12) g' st') st :=
-  f_blkL hp hpre hS wOK4 (by simp [stopEntries]) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
+  f_blkL hp hpre hS wOK4 (.inl (by decide +kernel)) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
     (by decide +kernel) rfl rfl (by decide +kernel) (by decide) (by decide +kernel) oK4_edge oK4_within hA rfl
     (by decide +kernel)
 
@@ -289,9 +291,9 @@ theorem oKB4_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
 theorem oL4_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 (oL 4)
         (FM rt σ0 m0 rBSt [] (opBl 4 ++ [(111, 8)]) 112 544 (fun _ => True) 12) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 (oLB 4)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 (oLB 4)
       (FS rt σ0 m0 rBSt [] (opBl 5) (fun _ => True) 12) g' st') st :=
-  f_blkL hp hpre hS wOL4 (by simp [stopEntries]) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
+  f_blkL hp hpre hS wOL4 (.inl (by decide +kernel)) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
     (by decide +kernel) rfl rfl (by decide +kernel) (by decide) (by decide +kernel) oL4_edge oL4_within hA rfl
     (by decide +kernel)
 

@@ -34,13 +34,15 @@ abbrev rEL : GRecs := { rEN with fl := some {} }
 abbrev rES : GRecs := { rEN with fl := some (({} : FlushesRs).stateStep 0 1) }
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
+omit [TakesAlloc Stp] in
 /-- **`Flushes::default()` and `col(pc, 1)`**, from `eC3` to `eC1`: the `Flushes` at the frame's 88, `col(pc, 1)`'s
 form at 920. -/
-theorem eC3_step (hp : Placed code k) (hcol : ColSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
+theorem eC3_step (hp : Placed code k) (hcol : ColTo Stp rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 eC3 (GFacts rt σ0 m0 8 rEN []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 eC1
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 eC1
       (GFacts rt σ0 m0 8 { rEL with fs := [(920, col 0 1)] } []) g' st') st := by
   have hS : 2064 ≤ S := by omega
   refine At2.walk hp hA (cuts := cutsE) (jt := jt) wEC3 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -96,9 +98,9 @@ theorem eC1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 /-- **The key's buffer**, from `eM1` to `eB1`. -/
 theorem eM1_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 eM1 (FM rt σ0 m0 rEL [(920, col 0 1)] [] 48 8 (fun _ => True) 8) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 eB1
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 eB1
       (FS rt σ0 m0 rEL [(920, col 0 1)] [(48, 8)] (fun _ => True) 8) g' st') st :=
-  f_blk hp hpre hS wEM1 (by simp [stopEntries]) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl
+  f_blk hp hpre hS wEM1 (.inl (by decide +kernel)) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl
     (by decide) (by decide) (by decide) eM1_edge eM1_within hA
 
 /-- **The key `[fp]` and `malloc(544)`**, from `eB1` to `eM2`. -/
@@ -116,9 +118,9 @@ theorem eB1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 theorem eM2_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtT k S σ0 m0 eM2 (FM rt σ0 m0 rEL [(920, col 0 1)] [(48, 8)] 49 544 (fun _ => True) 8) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 eB2
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 eB2
       (FS rt σ0 m0 rEL [(920, col 0 1)] [(48, 8), (49, 544)] (fun _ => True) 8) g' st') st :=
-  f_blk hp hpre hS wEM2 (by simp [stopEntries]) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl
+  f_blk hp hpre hS wEM2 (.inl (by decide +kernel)) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl
     (by decide) (by decide) (by decide) eM2_edge eM2_within hA
 
 /-- **`col(fp, 0)` a record**, from `eB2` to `eSD`, at the frame's 408. -/
@@ -135,12 +137,13 @@ theorem eB2_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
       rw [gE_col (i := 1) hP (by decide)]
       rfl
 
+omit [TakesAlloc Stp] in
 /-- **`state_derived(pc, fp, col(pc, 1), col(fp, 0))`**, from `eSD` to `eS`: the `Flushes` its first row, the two
 forms moved into it. -/
-theorem eSD_step (hp : Placed code k) (hsd : StateDerivedSpec rt Sr) (hSr : Sr + 2064 ≤ S)
+theorem eSD_step (hp : Placed code k) (hsd : StateDerivedTo Stp rt Sr) (hSr : Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 eSD (FS rt σ0 m0 rEL [(920, col 0 1), (408, col 1 0)] [] (fun _ => True) 8) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 eS (GFacts rt σ0 m0 8 rES []) g' st')
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 eS (GFacts rt σ0 m0 8 rES []) g' st')
       st := by
   have hS : 2064 ≤ S := by omega
   refine At2.walk hp hA (cuts := cutsE) (jt := jt) wESD ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩

@@ -111,7 +111,8 @@ theorem AAt.move {r : ARecs} {d d' : DataMem} {fr : BitVec 64} {s : AShape} (h :
     exact UsizeAt.move (hp.2.2 q hq) (hr _ h1)
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-! ## A leaf -/
 
@@ -210,11 +211,13 @@ theorem AFacts.same {r : ARecs} {pad : List (BitVec 64 × Nat)} {g : Nat → Bit
 
 /-! ## A runtime call -/
 
+omit [TakesAlloc Stp] in
 /-- **A call into the runtime from a cut `A` of A to `B`**, the callee entered at the frame's base: `g_callG` over
 A's records. -/
 theorem a_call {l : Label} {Pc : RtState → AShape → MachineData → Prop}
     {Qc : RtState → AShape → MachineData → MachineData → Prop}
-    (hspec : ∀ σ s, SpecOrStop (Kraken.label! l) (Pc σ s) (Qc σ s)) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
+    (hspec : ∀ σ s, CallTo Stp (Kraken.label! l) (Pc σ s) (Qc σ s)) (hSr : Sr + 2064 ≤ S)
+        (hpre : TablesPreI rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) {p : Nat}
     (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p) (hAl : LabsOk A = true) (hBal : B.aliases = [])
     (hBb : B.bounds = alignedG) (hbn : BornG A = true)
@@ -252,7 +255,7 @@ theorem a_call {l : Label} {Pc : RtState → AShape → MachineData → Prop}
           ∃ s', AAt r' d2.dmem (fr0 m0) s' ∧ (s'.blocks r').Perm (bs ++ (Y ++ sk.blocks rk))))
     {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ d2, Q (gC σs res [] (A.envAt k g st.data) d2)) :
     Eventually (step1 Host.exe)
-      (fun st2 => AtStop st2 ∨
+      (fun st2 => Stp st2 ∨
         ∃ g', AtT k S σ0 m0 B (fun g' d => AFacts rt σ0 m0 r' (padF g') g' d ∧ Q g') g' st2) st1 := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre

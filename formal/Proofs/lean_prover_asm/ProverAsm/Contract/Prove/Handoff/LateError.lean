@@ -257,9 +257,8 @@ section
 variable [Host] {Block : Type} {b : ProverX64V3Clmul.Shim.Ctx} {C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block)} {tb cell : BitVec 64} {off Sw So cd : Nat}
   {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr}
 
-/-- **From `prove_execution`'s entry `mx` in a call of Prove**, for the runtime `σ1`, the shared memory `H` and the run there, to the build's start with its facts, or to the return with an input error (`LateError`), or to a stop inside `layout_of`, called from a state `d` at directive 69 that this run comes to. The premises are
-those of `prove_execution_retained_blocks`. -/
-theorem execution_late_error {Bs : HeapBlock → Prop} (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+/-- **`execution_late_error` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
+theorem execution_late_error_causes {Bs : HeapBlock → Prop} {Lc : LayoutEnds} (hLc : HasAlloc Lc) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {mx : MachineData}
     {σ1 : RtState} {H : BitVec 64 → Prop} {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks} {ebl kbl : List HeapBlock}
@@ -271,7 +270,7 @@ theorem execution_late_error {Bs : HeapBlock → Prop} (K : RunCode cd) (L : Bui
         (st'.pc = Host.addrOf (cd + 118) ∧ ∃ d σ', At69 mx d ∧
           At118At cold b.rt (warmHold σ1 tb T pool wp sc mx.dmem) mx (execStack b + 8) σ1 T pool wp cell tb sc mx d σ' st'.data) ∨
         LateError Bs m b.rt (b.S - 1024) σ1 H e ebl kbl mx st' ∨
-        ∃ d, At69 mx d ∧ Runs Host.exe ⟨mx, Host.addrOf cd⟩ ⟨d, Host.addrOf (cd + 69)⟩ ∧ LayoutStopIn b.rt (execStack b) cd d st') ⟨mx, Host.addrOf cd⟩ := by
+        ∃ d, At69 mx d ∧ Runs Host.exe ⟨mx, Host.addrOf cd⟩ ⟨d, Host.addrOf (cd + 69)⟩ ∧ LayoutStopOf Lc b.rt (execStack b) cd d st') ⟨mx, Host.addrOf cd⟩ := by
   have h1 := B.build
   have h2 := B.layout
   have hP : ProverX64V3Clmul.Shim.ProveExec.hF.P = 2936 := rfl
@@ -327,13 +326,13 @@ theorem execution_late_error {Bs : HeapBlock → Prop} (K : RunCode cd) (L : Bui
   · obtain ⟨d, pc⟩ := s
     obtain rfl : pc = _ := hpc
     have hu : e.unconstrainedReads = [] := List.length_eq_zero_iff.mp (hlen.symm.trans h0)
-    refine (front_cut W hT hpre.1.1.1.2.2.1 K.main (headRepr_run Block) hlo hpre hL hM hu hA (powLens_of hrun hpre.1 hL hA)).bind fun s' hs' ↦ ?_
+    refine (front_cut_alloc W hT hpre.1.1.1.2.2.1 K.main (headRepr_run Block) hlo hpre hL hM hu hA (powLens_of hrun hpre.1 hL hA)).bind fun s' hs' ↦ ?_
     rcases hs' with ⟨hpc, σ', h1'⟩ | ⟨hpc, σ', ⟨bs, hE⟩, -⟩ | hs'
     · exact .done _ (.inl ⟨hpc, d, σ', hA, h1'⟩)
     · have hlt := hE.2.2.2.2.2.2.2.2.1
       exact (range_exit K.main hp2 hp3 hp4 B.df (by omega) hlib.2.2.2.2.2.2.2.2.1 hH hA (hA.layoutPre hH hL) h0 ⟨σ', bs, hE⟩ hpc).mono fun s2 ⟨k1, k2, σ2, k3, k4, _⟩ ↦
         .inr (.inl (left (rbl := []) k1 k2 (.inr ⟨hu, d, hA, hlt, rfl⟩) ⟨k4, rfl⟩ List.nodup_nil (fun _ hc ↦ absurd hc List.not_mem_nil) (fun hx ↦ absurd hu hx) k3))
-    · exact .done _ (.inr (.inr ⟨d, hA, hr, hs'⟩))
+    · exact .done _ (.inr (.inr ⟨d, hA, hr, hs'.to hLc⟩))
   · have hne : e.unconstrainedReads ≠ [] := fun h ↦ hu (by rw [hlen, h]; rfl)
     have hug : ∀ c ∈ a.ur, c ∈ a.given Bf mx.dmem (reg mx .rdx) := fun c hc ↦ List.mem_append_left _ (List.mem_append_right _ hc)
     have hun : a.ur.Nodup := hH.run.nodup.sublist ((List.sublist_append_right _ _).trans (List.sublist_append_left _ _))
@@ -355,6 +354,23 @@ theorem execution_late_error {Bs : HeapBlock → Prop} (K : RunCode cd) (L : Bui
         · exact .inr hg
       · exact .inl (List.mem_append_right _ hg)
 
+/-- **From `prove_execution`'s entry `mx` in a call of Prove**, for the runtime `σ1`, the shared memory `H` and the run there, to the build's start with its facts, or to the return with an input error (`LateError`), or to a stop inside `layout_of`, called from a state `d` at directive 69 that a possible run comes to. The premises are
+those of `prove_execution_retained_blocks`. -/
+theorem execution_late_error {Bs : HeapBlock → Prop} (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+    (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
+    {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {mx : MachineData}
+    {σ1 : RtState} {H : BitVec 64 → Prop} {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks} {ebl kbl : List HeapBlock}
+    (hran : C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks))
+    (he : SharedEntry (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m (b.S - 1024) σ1 H x program bl e ks ebl kbl x.rho mx)
+    (hc : ProverX64V3Clmul.Shim.CpuProve.AtCall (fun d ↦ ∃ T, TopologyAt T d) m bl (ebl ++ kbl) mx) (hkb : BlocksAt Bs m (b.S - 1024) σ1 H (ebl ++ kbl) mx) :
+    ∃ (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
+      Eventually (step1 Host.exe) (fun st' ↦
+        (st'.pc = Host.addrOf (cd + 118) ∧ ∃ d σ', At69 mx d ∧
+          At118At cold b.rt (warmHold σ1 tb T pool wp sc mx.dmem) mx (execStack b + 8) σ1 T pool wp cell tb sc mx d σ' st'.data) ∨
+        LateError Bs m b.rt (b.S - 1024) σ1 H e ebl kbl mx st' ∨
+        ∃ d, At69 mx d ∧ Runs Host.exe ⟨mx, Host.addrOf cd⟩ ⟨d, Host.addrOf (cd + 69)⟩ ∧ LayoutStopIn b.rt (execStack b) cd d st') ⟨mx, Host.addrOf cd⟩ :=
+  execution_late_error_causes hasAlloc_cause K L E B hX A hran he hc hkb
+
 end
 
 end
@@ -370,3 +386,4 @@ end ProverAsm.Contract.Prove.Handoff
 #guard_axioms ProverAsm.Contract.Prove.Handoff.lateCallees_fits
 #guard_axioms ProverAsm.Contract.Prove.Handoff.IsLateError.model
 #guard_axioms ProverAsm.Contract.Prove.Handoff.execution_late_error
+#guard_axioms ProverAsm.Contract.Prove.Handoff.execution_late_error_causes

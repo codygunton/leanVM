@@ -42,7 +42,8 @@ def PN (cs : List Nat) (m0 : MachineData) (y l : BitVec 64) (g : Nat → BitVec 
   PC cs m0 g ∧ g 41 = y ∧ g 42 = l
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr H : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : Nat} {fA : FormRs}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr H : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : Nat} {fA : FormRs}
   {tA : Option Node} {cs : List Nat} {m0 d1 : MachineData} {A B : Cut2}
 
 /-- **A cut with its aliases.** -/
@@ -73,10 +74,10 @@ theorem blk_step (hp : Placed code k) (h : MemoryColsPre rt S H σ0 bP bL lP lL 
     (hcv : (A.dirty ++ []).all (covered [] [] A B) = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 224 S σ0 m0 A (fun g d => HMal rt σ0 m0 224 P r (padF g) j sz g d) g st)
     (hbd : ∀ d, ∀ q ∈ B.bounds, (q.1.eval (B.envAt k g d)).toNat < q.2) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 224 S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 224 S σ0 m0 B
       (fun g d => Held rt σ0 m0 224 P r (padF g ++ [(g j, sz)]) g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) hw ⟨by rw [← hret]; rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (TakesAlloc.of_alloc _ (.inl hpc.1))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g j ≠ 0 := fun h0 => by
     have := (zero_test (.var j) hc.1).mpr h0

@@ -30,7 +30,8 @@ theorem square_pos : ∀ t ∈ squareRodata, 0 < t.2.length := by decide
 theorem flushesRodata_pos : ∀ t ∈ flushesRodata, 0 < t.2.length := by decide
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {mul : Bool} {m0 d1 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {mul : Bool} {m0 d1 : MachineData}
 
 /-- **`.LCPI1191_0` 32-byte aligned** (`lcpiAligned`) at a cut `c'` with the ghosts of a cut `c`, both `Std`. -/
 theorem lcpi_ok (h : FlushesArithPre rt S σ0 mul m0) {c c' : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
@@ -116,10 +117,11 @@ theorem flushesArgsA (h : FlushesArithPre rt S σ0 mul m0) (hC : Ctx 688 S [] σ
     (bl := sh.push.buf.block 24 ++ sh.pull.buf.block 24 ++ bl) fun x hx => (hnb x hx).2
   exact ⟨hT, fun b hb => hTa b (by simpa only [List.append_assoc] using hb), hTo⟩
 
+omit [TakesAlloc Stp] in
 /-- **`bytecode(pc, cnt, op, operands)`**, from a cut `A` to `B` (no block being filled): the records `r0` (the
 `Flushes` `f` at `fo`, no vector) and the operands' vector at the frame's `oV`, its forms of height `0`; `bytecode`
 pushes its row to the `Flushes` and frees the operands, the other records kept. -/
-theorem a_bytecode (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 688 ≤ S)
+theorem a_bytecode (hbc : BytecodeTo Stp rt Sr) (hSr : bytecodeStack Sr 0 + 688 ≤ S)
     (h : FlushesArithPre rt S σ0 mul m0) {A B : Cut2} (hAs : Std A = true) (hAd : DirtyOk 688 A = true) {p : Nat}
     (hBl : B.rs.length ≤ p) (hBal : B.aliases = []) (hBb : B.bounds = []) {P : (Nat → BitVec 64) → Prop}
     {r0 : GRecs} {f : FlushesRs} (hfl0 : r0.fl = some f) (hvs0 : r0.vs = []) {oV pc cnt op : Nat}
@@ -145,8 +147,10 @@ theorem a_bytecode (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 688 �
     (hrec : ∀ q ∈ ({ r0 with fl := none } : GRecs).recs, ∀ w ∈ [(r0.fo, 48), (oV, 24)],
       q.1 + q.2 ≤ w.1 ∨ w.1 + w.2 ≤ q.1)
     (hrec2 : RecsIn 688 { r0 with fl := none })
-    (hP : ∀ d2, P (gC [] [] [] (A.envAt k g st.data) d2)) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtA k S σ0 m0 B
+    (hP : ∀ d2, P (gC [] [] [] (A.envAt k g st.data) d2))
+    (hfew : Few Stp f.push.length f.pull.length := by exact .inr (by decide +kernel))
+    (hsmall : Wide Stp ∨ ops.length + 1 < 2 ^ 32 := by exact .inr (by decide +kernel)) :
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtA k S σ0 m0 B
       (Held rt σ0 m0 688 P { r0 with fl := some (f.bytecode pc cnt op ops) } []) g' st2) st1 := by
   have hS : 688 ≤ S := le_trans (Nat.le_add_left _ _) hSr
   have hC := ctx h hS
@@ -172,7 +176,7 @@ theorem a_bytecode (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 688 �
     (rk := { r0 with fl := none }) (push := (rowOf (({} : FlushesRs).bytecode pc cnt op ops)).1)
     (pull := (rowOf (({} : FlushesRs).bytecode pc cnt op ops)).2)
     (X := fun s => (s.vecs.getD 0 vD).blocks) (sk := fun s => { s with vecs := [] }) (ws := [(oV, 24)])
-    (fun σ s => hbc _ σ _ _ _ _ _ _ le_rfl) hC hSr hBl hBal hfl0 rfl rfl hA hstd hm hpc hF
+    (fun σ s => hbc _ σ _ _ _ _ _ _ le_rfl hfew hsmall) hC hSr hBl hBal hfl0 rfl rfl hA hstd hm hpc hF
     (fun s hat => ?_) (fun s _ => blkIn_mono hbl fun x hx => nomatch hx) (fun w hw' => (hw w hw').2.1) hok hcv
     hrsp hrec hrec2 (fun d2 q hq => by rw [hBb] at hq; cases hq) (fun σ s hrt hperm hnb hat hrsp hk0 hdf => ?_)
     (fun σ s d2 hq => ?_) hP) fun _ h => h
@@ -221,11 +225,12 @@ theorem a_bytecode (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 688 �
     simp only [BytecodePost, hrsi, hrdx, hrcx, hrdi1] at hq
     exact hq
 
+omit [TakesAlloc Stp] in
 /-- **`memory_cols(address, cnt, columns)`**, from a cut `A` to `B` (no block being filled): the records `r0` (the
 `Flushes` `f` at the frame's `r0.fo`), the forms `fs0`, then the address `fA` at the frame's `oa` (height `0`), the
 columns `cs` at the frame's `oc` (read, not written): `f` with the row `memory_cols` appends, the address freed
 (`held_rows`); the ghosts' facts `P` becoming `Q`. -/
-theorem a_memCols (hmc : MemoryColsSpec rt Sr) (hSr : memoryColsStack Sr 0 + 688 ≤ S)
+theorem a_memCols (hmc : MemoryColsTo Stp rt Sr) (hSr : memoryColsStack Sr 0 + 688 ≤ S)
     (h : FlushesArithPre rt S σ0 mul m0) {A B : Cut2} (hAs : Std A = true) (hAd : DirtyOk 688 A = true) {p : Nat}
     (hBl : B.rs.length ≤ p) (hBal : B.aliases = []) (hBb : B.bounds = []) {P Q : (Nat → BitVec 64) → Prop}
     {r0 : GRecs} {f : FlushesRs} (hfl0 : r0.fl = some f) {fs0 : List (Nat × FormRs)} {fA : FormRs}
@@ -251,8 +256,9 @@ theorem a_memCols (hmc : MemoryColsSpec rt Sr) (hSr : memoryColsStack Sr 0 + 688
       ∀ w ∈ [(r0.fo, 48), (oa, 24)], q.1 + q.2 ≤ w.1 ∨ w.1 + w.2 ≤ q.1)
     (hrec2 : RecsIn 688 { r0 with fl := none, fs := fs0 })
     (hQ : ∀ d2, Q (gC [] [] [] (A.envAt k g st.data) d2))
-    (hlen : 0 < cs.length ∧ cs.length ≤ 3 := by decide +kernel) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtA k S σ0 m0 B
+    (hlen : 0 < cs.length ∧ cs.length ≤ 3 := by decide +kernel)
+    (hfew : Few Stp f.push.length f.pull.length := by exact .inr (by decide +kernel)) :
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtA k S σ0 m0 B
       (Held rt σ0 m0 688 Q { r0 with fl := some (f.memoryCols fA cnt cs), fs := fs0 } []) g' st2) st1 := by
   have hS : 688 ≤ S := le_trans (Nat.le_add_left _ _) hSr
   have hC := ctx h hS
@@ -290,7 +296,7 @@ theorem a_memCols (hmc : MemoryColsSpec rt Sr) (hSr : memoryColsStack Sr 0 + 688
     (pull := (rowOf (({} : FlushesRs).memoryCols fA cnt cs)).2)
     (X := fun s => formBlocks ((s.forms.drop fs0.length).headD none))
     (sk := fun s => { s with forms := s.forms.take fs0.length }) (ws := [(oa, 24)])
-    (fun σ s => hmc _ 0 σ _ _ _ _ _ _ _ le_rfl) hC hSr hBl hBal hfl0 rfl rfl hA hstd hm hpc hF
+    (fun σ s => hmc _ 0 σ _ _ _ _ _ _ _ le_rfl hfew) hC hSr hBl hBal hfl0 rfl rfl hA hstd hm hpc hF
     (fun s hat => ?_) (fun s _ => blkIn_mono hbl fun x hx => nomatch hx)
     (fun w hw' => (hw w (by simp only [List.mem_cons] at hw' ⊢; tauto)).2.1) hok hcv
     hrsp hrec hrec2 (fun d2 q hq => by rw [hBb] at hq; cases hq) (fun σ s hrt hperm hnb hat hrsp1 hk0 hdf => ?_)

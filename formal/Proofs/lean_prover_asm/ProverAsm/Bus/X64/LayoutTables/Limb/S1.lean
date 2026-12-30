@@ -29,7 +29,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sm : Nat} {σ0 : RtState} {cell val inOdd fill : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sm : Nat} {σ0 : RtState} {cell val inOdd fill : Nat}
   {e o : Option Nat} {high : Bool} {m0 : MachineData} {cp : Caps}
 
 /-- The facts at a cut with no record, besides `GK` the facts `Q`, the blocks `pad` being filled. -/
@@ -195,12 +196,12 @@ theorem m1_step (hp : Placed code k) (h : KeccakLimbPre rt S σ0 cell val inOdd 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtL k S σ0 m0 cM1 (fun g d =>
       HMal rt σ0 m0 640 (fun g => GK m0 cp val inOdd fill g ∧ Q g) (rL []) [] 50 16 g d ∧ True) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtL k S σ0 m0 cN1
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtL k S σ0 m0 cN1
       (fun g d => HQ rt σ0 m0 cp val inOdd fill Q (rL []) [(g 50, 16)] g d) g' st') st := by
   have hC := ctx h hS
   have hstd := stdK h hcp hC hA (by decide) (gk_hmal hA.p.1).1
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wM1 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 50 ≠ 0 := fun h0 => by
     have := (zero_test (.var 50) hc.1).mpr h0
@@ -257,12 +258,12 @@ theorem m2_step (hp : Placed code k) (h : KeccakLimbPre rt S σ0 cell val inOdd 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtL k S σ0 m0 cM2 (fun g d =>
       HMal rt σ0 m0 640 (fun g => GK m0 cp val inOdd fill g ∧ Q g) (rL []) [(g 50, 16)] 51 544 g d ∧ True) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtL k S σ0 m0 cN2
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtL k S σ0 m0 cN2
       (fun g d => HQ rt σ0 m0 cp val inOdd fill Q (rL []) [(g 50, 16), (g 51, 544)] g d) g' st') st := by
   have hC := ctx h hS
   have hstd := stdK h hcp hC hA (by decide) (gk_hmal hA.p.1).1
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wM2 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 51 ≠ 0 := fun h0 => by
     have := (zero_test (.var 51) hc.1).mpr h0

@@ -51,7 +51,8 @@ abbrev flB (op : Nat) : FlushesRs := flS.bytecode cPc cBc op opsA
 abbrev rC6 (op : Nat) : GRecs := { rA with fl := some (flB op) }
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {mul : Bool} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {mul : Bool} {m0 : MachineData}
 
 /-! ## The buffer -/
 
@@ -71,11 +72,11 @@ theorem c5_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 688 �
 /-- **The buffer**, from `p3` to `n3`: a null block stops at `handle_alloc_error`; a block is region 9. -/
 theorem p3_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtA k S σ0 m0 p3 (HMal rt σ0 m0 688 (GA 15) rC5 [] 52 120) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtA k S σ0 m0 n3
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 n3
       (Held rt σ0 m0 688 (GA 15) rC5 [(g' 52, 120)]) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wP3 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 52 ≠ 0 := fun h0 => by
     have := (zero_test (.var 52) hc.1).mpr h0
@@ -102,11 +103,11 @@ theorem n3_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 688 �
 /-- **The block**, from `p4` to `n4`: a null block stops at `handle_alloc_error`. -/
 theorem p4_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtA k S σ0 m0 p4 (HMal rt σ0 m0 688 (GA 15) rC5 [(g 52, 120)] 50 8) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtA k S σ0 m0 n4
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 n4
       (Held rt σ0 m0 688 (GA 15) rC5 [(g' 52, 120), (g' 50, 8)]) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wP4 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 50 ≠ 0 := fun h0 => by
     have := (zero_test (.var 50) hc.1).mpr h0
@@ -134,11 +135,11 @@ theorem n4_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 688 �
 /-- **The block**, from `p5` to `n5`: a null block stops at `handle_alloc_error`. -/
 theorem p5_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtA k S σ0 m0 p5 (HMal rt σ0 m0 688 (GA 15) rC5 [(g 52, 120), (g 50, 8)] 51 544) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtA k S σ0 m0 n5
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 n5
       (Held rt σ0 m0 688 (GA 15) rC5 [(g' 52, 120), (g' 50, 8), (g' 51, 544)]) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wP5 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 51 ≠ 0 := fun h0 => by
     have := (zero_test (.var 51) hc.1).mpr h0
@@ -188,11 +189,11 @@ theorem o1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 688 �
 /-- **The block**, from `p6` to `n6`: a null block stops at `handle_alloc_error`. -/
 theorem p6_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtA k S σ0 m0 p6 (HMal rt σ0 m0 688 (GA 15) rO1 [(g 52, 120)] 50 8) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtA k S σ0 m0 n6
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 n6
       (Held rt σ0 m0 688 (GA 15) rO1 [(g' 52, 120), (g' 50, 8)]) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wP6 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 50 ≠ 0 := fun h0 => by
     have := (zero_test (.var 50) hc.1).mpr h0
@@ -220,11 +221,11 @@ theorem n6_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 688 �
 /-- **The block**, from `p7` to `n7`: a null block stops at `handle_alloc_error`. -/
 theorem p7_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtA k S σ0 m0 p7 (HMal rt σ0 m0 688 (GA 15) rO1 [(g 52, 120), (g 50, 8)] 51 544) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtA k S σ0 m0 n7
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 n7
       (Held rt σ0 m0 688 (GA 15) rO1 [(g' 52, 120), (g' 50, 8), (g' 51, 544)]) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wP7 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 51 ≠ 0 := fun h0 => by
     have := (zero_test (.var 51) hc.1).mpr h0
@@ -274,11 +275,11 @@ theorem o2_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 688 �
 /-- **The block**, from `p8` to `n8`: a null block stops at `handle_alloc_error`. -/
 theorem p8_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtA k S σ0 m0 p8 (HMal rt σ0 m0 688 (GA 15) rO2 [(g 52, 120)] 50 8) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtA k S σ0 m0 n8
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 n8
       (Held rt σ0 m0 688 (GA 15) rO2 [(g' 52, 120), (g' 50, 8)]) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wP8 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 50 ≠ 0 := fun h0 => by
     have := (zero_test (.var 50) hc.1).mpr h0
@@ -306,11 +307,11 @@ theorem n8_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 688 �
 /-- **The block**, from `p9` to `n9`: a null block stops at `handle_alloc_error`. -/
 theorem p9_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtA k S σ0 m0 p9 (HMal rt σ0 m0 688 (GA 15) rO2 [(g 52, 120), (g 50, 8)] 51 544) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtA k S σ0 m0 n9
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 n9
       (Held rt σ0 m0 688 (GA 15) rO2 [(g' 52, 120), (g' 50, 8), (g' 51, 544)]) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wP9 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 51 ≠ 0 := fun h0 => by
     have := (zero_test (.var 51) hc.1).mpr h0
@@ -360,11 +361,11 @@ theorem o3_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 688 �
 /-- **The block**, from `p10` to `n10`: a null block stops at `handle_alloc_error`. -/
 theorem p10_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtA k S σ0 m0 p10 (HMal rt σ0 m0 688 (GA 15) rO3 [(g 52, 120)] 53 544) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtA k S σ0 m0 n10
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 n10
       (Held rt σ0 m0 688 (GA 15) rO3 [(g' 52, 120), (g' 53, 544)]) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wP10 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 53 ≠ 0 := fun h0 => by
     have := (zero_test (.var 53) hc.1).mpr h0
@@ -406,11 +407,11 @@ theorem o4_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 688 �
 /-- **The block**, from `p11` to `n11`: a null block stops at `handle_alloc_error`. -/
 theorem p11_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtA k S σ0 m0 p11 (HMal rt σ0 m0 688 (GA 15) rO4 [(g 52, 120)] 54 544) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtA k S σ0 m0 n11
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 n11
       (Held rt σ0 m0 688 (GA 15) rO4 [(g' 52, 120), (g' 54, 544)]) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wP11 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 54 ≠ 0 := fun h0 => by
     have := (zero_test (.var 54) hc.1).mpr h0
@@ -450,12 +451,13 @@ theorem n11_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
 
 /-! ## `bytecode` -/
 
+omit [TakesAlloc Stp] in
 /-- **`bytecode(pc, cnt_bc, opcode, operands)`**, from `d11` to `c6`: the `Flushes` its second row, the operands
 freed (`a_bytecode`). -/
-theorem d11_step (hp : Placed code k) (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 688 ≤ S)
+theorem d11_step (hp : Placed code k) (hbc : BytecodeTo Stp rt Sr) (hSr : bytecodeStack Sr 0 + 688 ≤ S)
     (h : FlushesArithPre rt S σ0 mul m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 d11 (Held rt σ0 m0 688 (GA 15) rV []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtA k S σ0 m0 c6
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 c6
       (Held rt σ0 m0 688 (GA 15) (rC6 (reg m0 .rsi).toNat) []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wD11 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2, hr3, hr4, hr5, hr6⟩ := d11_regs

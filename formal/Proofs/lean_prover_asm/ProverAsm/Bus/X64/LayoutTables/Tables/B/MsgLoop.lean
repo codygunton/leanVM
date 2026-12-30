@@ -34,15 +34,16 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **The message cells' loop**, from `mH 0` to `slotH 0`: KECCAK's `Flushes` `flMsg 13`. -/
-theorem msgLoop (hp : Placed code k) {Sl Sr Sp Sm Sd : Nat} (hlimb : KeccakLimbSpec rt Sl)
+theorem msgLoop (hp : Placed code k) {Sl Sr Sp Sm Sd : Nat} (hlimb : KeccakLimbTo Stp rt Sl)
     (hSl : keccakLimbStack Sl + 2064 ≤ S) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S)
-    (hprod : ProdSpec rt Sp) (hSp : Sp + 2064 ≤ S) (hmem : MemorySpec rt Sm) (hSm : memoryStack Sm 1 + 2064 ≤ S)
+    (hprod : ProdTo Stp rt Sp) (hSp : Sp + 2064 ≤ S) (hmem : MemoryTo Stp rt Sm) (hSm : memoryStack Sm 1 + 2064 ≤ S)
     (hdrop : DropFormsSpec rt Sd) (hSd : Sd + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 (mH 0) (GFacts rt σ0 m0 12 (rBM 0) []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', AtT k S σ0 m0 (slotH 0) (GFacts rt σ0 m0 12 (rBM 13) []) g' st') st := by
   refine Eventually.bind (msg0_step hp hlimb hSl hmal hSr hprod hSp hmem hSm hdrop hSd hpre hA) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h

@@ -25,9 +25,9 @@ set_option Elab.async false
 @[expose] public section
 
 /-- Where a run of `add_scaled` ends: the return with `AddScaledPost`, or a stop entry. -/
-def Done [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (f g : FormRs) (tf : Option Node)
+def Done [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ0 : RtState) (f g : FormRs) (tf : Option Node)
     (m0 : MachineData) (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ AddScaledPost rt S σ0 f g tf m0 st.data) ∨ AtStop st
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ AddScaledPost rt S σ0 f g tf m0 st.data) ∨ Stp st
 
 /-- **After all of `other`'s entries** `self` holds `f.addScaled g 1`. -/
 theorem fk_count {f g : FormRs} {t : Node} (ht : t.entries = g.terms) : fk f g (count t) = f.addScaled g 1 := by
@@ -46,7 +46,8 @@ theorem fk_zero (f g : FormRs) : fk f g 0 = f := by
   exact addScaled_nil rfl
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g' : Nat → BitVec 64}
   {st st' : MachineState}
 
@@ -121,6 +122,7 @@ theorem addScaled_ne {f g : FormRs} {w : E} (hg : g.terms ≠ []) : (f.addScaled
     | cons t' l ih => exact fun acc _ => ih _ (entryAdd_ne _ _ _)
   exact key rest _ (entryAdd_ne _ _ _)
 
+omit [TakesAlloc Stp] in
 /-- **The return**: a `ret` leaf from a cut whose region 0 is the frame, its writes on the frame or born
 regions, the world after it holding `f.addScaled g 1` and no spare block. -/
 theorem ret_world (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
@@ -129,7 +131,7 @@ theorem ret_world (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     {Sy : SState} (hm : Match (c.envAt k g' st.data) Sy st'.data) {a : Sym}
     (hpc : st'.pc = Int64.ofBitVec (a.eval (c.envAt k g' st.data))) {lim : List (Nat × Nat × Nat)}
     (hok : exitOk 368 c.toCut Sy a lim = true) (hx : ExOk c lim = true) {σ : RtState} {n : Option Node}
-    (hW : World rt σ0 m0 tf σ (f.addScaled g 1) n [] st'.data) : Done rt S σ0 f g tf m0 st' := by
+    (hW : World rt σ0 m0 tf σ (f.addScaled g 1) n [] st'.data) : Done Stp rt S σ0 f g tf m0 st' := by
   have hC := ctx hpre hS
   obtain ⟨e1, e2, e3, e4⟩ := hA.exit hm hpc hok
   obtain ⟨hrt, hdf, hfa, -, hsw, hnew, hpw, hht⟩ := hW
@@ -168,6 +170,7 @@ theorem ret_world (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
       · omega
       · exact absurd hfa.2.2 (addScaled_ne hg)
 
+omit [TakesAlloc Stp] in
 /-- **The return** from a cut whose region 0 is the frame (a `Std0` cut's, `rs0_of_std`, or the entry's),
 its writes on the frame, the world holding `f.addScaled g 1` and no spare block. -/
 theorem ret_done (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
@@ -177,7 +180,7 @@ theorem ret_done (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hpc : st'.pc = Int64.ofBitVec (a.eval (c.envAt k g' st.data))) {lim : List (Nat × Nat × Nat)}
     (hok : exitOk 368 c.toCut Sy a lim = true) (hx : ExOk c lim = true)
     (hl : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 376)) = true) {σ : RtState} {n : Option Node}
-    (hW : World rt σ0 m0 tf σ (f.addScaled g 1) n [] st.data) : Done rt S σ0 f g tf m0 st' :=
+    (hW : World rt σ0 m0 tf σ (f.addScaled g 1) n [] st.data) : Done Stp rt S σ0 f g tf m0 st' :=
   ret_world hpre hS hA hc hm hpc hok hx (world_leaf0 hpre hS hA hc hm
     (by simp only [exitOk, Bool.and_eq_true] at hok; exact hok.2) hl hW)
 

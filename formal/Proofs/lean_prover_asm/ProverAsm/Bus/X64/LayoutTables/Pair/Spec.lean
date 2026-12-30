@@ -22,24 +22,31 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- **`<verifier::layout::Flushes>::pair` meets its contract**, with `grow_one`'s contract for `Sg` bytes
-of stack and `Sg + 48` bytes for `pair`. -/
-theorem pair_spec [Host] {k : Nat} {rt : Runtime} {S Sg : Nat} (hp : Placed code k)
-    (hgrow : Statement.RawVec.GrowOneSpecFor formsGrowOneLabel 24 8 rt Sg) (hSg : Sg + 48 ≤ S) :
-    PairSpec rt S := by
-  intro σ0 bP bL lP lL m0 hpre
+/-- **`pair_spec` for each set `Stp` of stops that has the failed allocations.** -/
+theorem pair_to [Host] {Stp : MachineState → Prop} [TakesAlloc Stp] {k : Nat} {rt : Runtime} {S Sg : Nat}
+    (hp : Placed code k)
+    (hgrow : FormsGrowTo Stp rt Sg) (hSg : Sg + 48 ≤ S) :
+    PairTo Stp rt S := by
+  intro σ0 bP bL lP lL hf m0 hpre
   have hS : 48 ≤ S := by omega
   have hl : Kraken.label! pairLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
-  refine Eventually.bind (entry_step hp hgrow hSg hpre) fun st h => ?_
+  refine Eventually.bind (entry_step hp hgrow hSg hpre (hf.imp_right (·.1))) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inr h)
   refine Eventually.bind (j1_step hp hpre hS hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (t1_step hp hgrow hSg hpre hA) fun st h => ?_
+  refine Eventually.bind (t1_step hp hgrow hSg hpre (hf.imp_right (·.2)) hA) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inr h)
   refine Eventually.bind (j2_step hp hpre hS hA) fun st ⟨g, hA⟩ => ?_
   exact t2_step hp hpre hS hA
+
+/-- **`<verifier::layout::Flushes>::pair` meets its contract**, with `grow_one`'s contract for `Sg` bytes
+of stack and `Sg + 48` bytes for `pair`. -/
+theorem pair_spec [Host] {k : Nat} {rt : Runtime} {S Sg : Nat} (hp : Placed code k)
+    (hgrow : Statement.RawVec.GrowOneSpecFor formsGrowOneLabel 24 8 rt Sg) (hSg : Sg + 48 ≤ S) :
+    PairSpec rt S :=
+  PairTo.iff.mp (pair_to hp (FormsGrowTo.iff.mpr hgrow) hSg)
 
 end
 

@@ -40,7 +40,8 @@ abbrev flUB : FlushesRs := (({} : FlushesRs).stateStep 0 1).bytecode 0 14 opDere
 abbrev rUB : GRecs := { rFS with fl := some flUB }
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-! ## The buffer -/
 
@@ -57,9 +58,10 @@ theorem fS_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 
 theorem fM11_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtT k S σ0 m0 fM11 (FM rt σ0 m0 rFS storeR [] 52 120 fun _ => True) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fB11
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fB11
       (FS rt σ0 m0 rFS storeR [(52, 120)] fun _ => True) g' st') st :=
-  f_blk hp hpre hS wUM11 (by simp [stopEntries]) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl (by decide)
+  f_blk hp hpre hS wUM11 (.inl (by decide +kernel)) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl
+      (by decide)
     (by decide) (by decide) fM11_edge fM11_within hA
 
 theorem fB11_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
@@ -76,9 +78,10 @@ theorem fB11_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
 theorem u1M_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtT k S σ0 m0 u1M (FM rt σ0 m0 rFS storeR [(52, 120)] 48 8 fun _ => True) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 u1B
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 u1B
       (FS rt σ0 m0 rFS storeR [(52, 120), (48, 8)] fun _ => True) g' st') st :=
-  f_blk hp hpre hS wU1M (by simp [stopEntries]) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl (by decide)
+  f_blk hp hpre hS wU1M (.inl (by decide +kernel)) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl
+      (by decide)
     (by decide) (by decide) u1M_edge u1M_within hA
 
 theorem u1B_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
@@ -93,9 +96,10 @@ theorem u1B_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 theorem u1Mk_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtT k S σ0 m0 u1Mk (FM rt σ0 m0 rFS storeR [(52, 120), (48, 8)] 49 544 fun _ => True) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 u1Bk
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 u1Bk
       (FS rt σ0 m0 rFS storeR [(52, 120), (48, 8), (49, 544)] fun _ => True) g' st') st :=
-  f_blk hp hpre hS wU1Mk (by simp [stopEntries]) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl (by decide)
+  f_blk hp hpre hS wU1Mk (.inl (by decide +kernel)) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl
+      (by decide)
     (by decide) (by decide) u1Mk_edge u1Mk_within hA
 
 /-- **`col(2, 0)` a record**, from `u1Bk` to `u2D`, at the frame's 56. -/
@@ -123,9 +127,10 @@ theorem u2D_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 theorem u2M_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtT k S σ0 m0 u2M (FM rt σ0 m0 rFS (storeR ++ opsU 1) [(52, 120)] 48 8 fun _ => True) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 u2B
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 u2B
       (FS rt σ0 m0 rFS (storeR ++ opsU 1) [(52, 120), (48, 8)] fun _ => True) g' st') st :=
-  f_blk hp hpre hS wU2M (by simp [stopEntries]) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl (by decide)
+  f_blk hp hpre hS wU2M (.inl (by decide +kernel)) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl
+      (by decide)
     (by decide) (by decide) u2M_edge u2M_within hA
 
 theorem u2B_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
@@ -140,9 +145,10 @@ theorem u2B_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 theorem u2Mk_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtT k S σ0 m0 u2Mk (FM rt σ0 m0 rFS (storeR ++ opsU 1) [(52, 120), (48, 8)] 49 544 fun _ => True) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 u2Bk
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 u2Bk
       (FS rt σ0 m0 rFS (storeR ++ opsU 1) [(52, 120), (48, 8), (49, 544)] fun _ => True) g' st') st :=
-  f_blk hp hpre hS wU2Mk (by simp [stopEntries]) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl (by decide)
+  f_blk hp hpre hS wU2Mk (.inl (by decide +kernel)) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl
+      (by decide)
     (by decide) (by decide) u2Mk_edge u2Mk_within hA
 
 /-- **`col(3, 0)` a record**, from `u2Bk` to `u3D`, at the frame's 24. -/
@@ -170,9 +176,10 @@ theorem u3D_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 theorem u3M_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtT k S σ0 m0 u3M (FM rt σ0 m0 rFS (storeR ++ opsU 2) [(52, 120)] 48 8 fun _ => True) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 u3B
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 u3B
       (FS rt σ0 m0 rFS (storeR ++ opsU 2) [(52, 120), (48, 8)] fun _ => True) g' st') st :=
-  f_blk hp hpre hS wU3M (by simp [stopEntries]) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl (by decide)
+  f_blk hp hpre hS wU3M (.inl (by decide +kernel)) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl
+      (by decide)
     (by decide) (by decide) u3M_edge u3M_within hA
 
 theorem u3B_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
@@ -187,9 +194,10 @@ theorem u3B_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 theorem u3Mk_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtT k S σ0 m0 u3Mk (FM rt σ0 m0 rFS (storeR ++ opsU 2) [(52, 120), (48, 8)] 49 544 fun _ => True) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 u3Bk
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 u3Bk
       (FS rt σ0 m0 rFS (storeR ++ opsU 2) [(52, 120), (48, 8), (49, 544)] fun _ => True) g' st') st :=
-  f_blk hp hpre hS wU3Mk (by simp [stopEntries]) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl (by decide)
+  f_blk hp hpre hS wU3Mk (.inl (by decide +kernel)) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl
+      (by decide)
     (by decide) (by decide) u3Mk_edge u3Mk_within hA
 
 /-- **`col(4, 0)` a record**, from `u3Bk` to `u4D`, at the frame's 280. -/
@@ -217,9 +225,10 @@ theorem u4D_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 theorem u4M_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtT k S σ0 m0 u4M (FM rt σ0 m0 rFS (storeR ++ opsU 3) [(52, 120)] 48 8 fun _ => True) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 u4B
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 u4B
       (FS rt σ0 m0 rFS (storeR ++ opsU 3) [(52, 120), (48, 8)] fun _ => True) g' st') st :=
-  f_blk hp hpre hS wU4M (by simp [stopEntries]) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl (by decide)
+  f_blk hp hpre hS wU4M (.inl (by decide +kernel)) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl
+      (by decide)
     (by decide) (by decide) u4M_edge u4M_within hA
 
 theorem u4B_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
@@ -234,9 +243,10 @@ theorem u4B_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 theorem u4Mk_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtT k S σ0 m0 u4Mk (FM rt σ0 m0 rFS (storeR ++ opsU 3) [(52, 120), (48, 8)] 49 544 fun _ => True) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 u4Bk
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 u4Bk
       (FS rt σ0 m0 rFS (storeR ++ opsU 3) [(52, 120), (48, 8), (49, 544)] fun _ => True) g' st') st :=
-  f_blk hp hpre hS wU4Mk (by simp [stopEntries]) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl (by decide)
+  f_blk hp hpre hS wU4Mk (.inl (by decide +kernel)) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl
+      (by decide)
     (by decide) (by decide) u4Mk_edge u4Mk_within hA
 
 /-- **`col(5, 0)` a record**, from `u4Bk` to `u5D`, at the frame's 200. -/
@@ -264,9 +274,10 @@ theorem u5D_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 theorem u5M_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtT k S σ0 m0 u5M (FM rt σ0 m0 rFS (storeR ++ opsU 4) [(52, 120)] 48 8 fun _ => True) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 u5B
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 u5B
       (FS rt σ0 m0 rFS (storeR ++ opsU 4) [(52, 120), (48, 8)] fun _ => True) g' st') st :=
-  f_blk hp hpre hS wU5M (by simp [stopEntries]) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl (by decide)
+  f_blk hp hpre hS wU5M (.inl (by decide +kernel)) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl
+      (by decide)
     (by decide) (by decide) u5M_edge u5M_within hA
 
 theorem u5B_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
@@ -281,9 +292,10 @@ theorem u5B_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 theorem u5Mk_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtT k S σ0 m0 u5Mk (FM rt σ0 m0 rFS (storeR ++ opsU 4) [(52, 120), (48, 8)] 49 544 fun _ => True) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 u5Bk
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 u5Bk
       (FS rt σ0 m0 rFS (storeR ++ opsU 4) [(52, 120), (48, 8), (49, 544)] fun _ => True) g' st') st :=
-  f_blk hp hpre hS wU5Mk (by simp [stopEntries]) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl (by decide)
+  f_blk hp hpre hS wU5Mk (.inl (by decide +kernel)) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl
+      (by decide)
     (by decide) (by decide) u5Mk_edge u5Mk_within hA
 
 /-! ## The operands' vector and `bytecode` -/
@@ -327,12 +339,13 @@ theorem u5Bk_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
   exact g_drop (B := fV) (p := 10) hpre hS hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl hA hA.p.1
     (cutG_born (by simp) fun x hx => List.mem_append_left _ hx) hm hpc u5Bk_edge u5Bk_cov hF2
 
+omit [TakesAlloc Stp] in
 /-- **`bytecode(pc, cnt_bc, OP_DEREF, operands)`**, from `fV` to `fBC`: the `Flushes` its second row, the operands
 freed (`g_bytecode`). -/
-theorem fV_step (hp : Placed code k) (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 2064 ≤ S)
+theorem fV_step (hp : Placed code k) (hbc : BytecodeTo Stp rt Sr) (hSr : bytecodeStack Sr 0 + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fV (GFacts rt σ0 m0 7 rUV []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fBC (GFacts rt σ0 m0 7 rUB []) g' st')
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fBC (GFacts rt σ0 m0 7 rUB []) g' st')
       st := by
   have hS : 2064 ≤ S := le_trans (Nat.le_add_left _ _) hSr
   refine At2.walk hp hA (cuts := cutsU) (jt := jt) wUV ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩

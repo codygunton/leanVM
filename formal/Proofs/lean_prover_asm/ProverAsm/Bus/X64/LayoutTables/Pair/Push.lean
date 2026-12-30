@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Bus.X64.LayoutTables.ContractStops
 public import ProverAsm.Bus.X64.LayoutTables.Pair.Frame
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -96,7 +97,8 @@ theorem pull_unwritten : ∀ i < 8, findWrite 1 (24 + i) wT1.S1.mem = none ∧ f
   decide +kernel
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sg : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sg : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : Nat}
   {m0 : MachineData}
 
 /-- **The store**: a leaf from `t1` with `t1`'s writes (`limT1`), the slot holding the moved `push` `Vec`'s
@@ -136,14 +138,15 @@ theorem t1_heap (hpre : PairPre rt S σ0 bP bL lP lL m0) (hS : 48 ≤ S) {g : Na
     simp only [NativeRustcX64.bytesOf, List.length_map, List.length_range]
     exact inLim_one hb4 (hA.wf.noWrap 4 _ _ hb4) le_rfl h
 
+omit [TakesAlloc Stp] in
 /-- **From `t1` to `j2`**: `push`'s store, then `pull`'s length and capacity read, `grow_one` on `pull`
 when they are equal. -/
 theorem t1_step (hp : Placed code k)
-    (hgrow : Statement.RawVec.GrowOneSpecFor formsGrowOneLabel 24 8 rt Sg) (hSg : Sg + 48 ≤ S)
-    (hpre : PairPre rt S σ0 bP bL lP lL m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hgrow : FormsGrowTo Stp rt Sg) (hSg : Sg + 48 ≤ S)
+    (hpre : PairPre rt S σ0 bP bL lP lL m0) (hsz : Wide Stp ∨ lL < 2 ^ 32) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 bP bL S m0) (Hp σ0 bP bL m0) t1 (PT1 rt σ0 bP bL lP lL m0) g st
         (rtRel (σX σ0 bP bL).own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g',
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g',
       At2 k m0 48 (Out σ0 bP bL S m0) (Hp σ0 bP bL m0) j2 (PJ2 rt σ0 bP bL lP lL m0) g' st'
           (rtRel (σX σ0 bP bL).own)) st := by
   have hS : 48 ≤ S := by omega
@@ -219,7 +222,9 @@ theorem t1_step (hp : Placed code k)
     have hperm' : σ.live.Perm ((bufOf g 24 25).block 24 ++ (bufOf g 20 21).block 24 ++
         (old bP bL).foldl List.erase σ0.live) :=
       hperm.trans (List.perm_append_comm.append_right _)
-    refine Eventually.mono (At2.callS hA hm hpc (hgrow σ ⟨BitVec.ofNat 64 (g 24).toNat, g 25⟩)
+    have hfit : Wide Stp ∨ 24 * max (2 * (BitVec.ofNat 64 (g 24).toNat).toNat) 4 + 8 ≤ 2 ^ 63 :=
+      hsz.imp_right fun h => by rw [hn (g 24).isLt]; omega
+    refine Eventually.mono (At2.callS hA hm hpc (hgrow σ ⟨BitVec.ofNat 64 (g 24).toNat, g 25⟩ hfit)
       (grow_pre hpre hSg hrsp hk1 (hm.df.trans hdf) hrt (o := 24) (by decide) hrdi hcL hraw) rfl
       (σ := []) (res := []) (resM := [(1, 24, 24), (1, 32, 25)]) (p := 3) (lim := limT1)
       (clim := [(1, 24, 40)]) (cp := [])

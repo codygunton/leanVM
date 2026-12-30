@@ -59,14 +59,16 @@ sym_walk wIr10 := run code jt cuts (ir2 10).i (ir2 10).S
 sym_walk wIy10 := run code jt cuts (iy 10).i (iy 10).S
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {h : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {h : Nat}
   {par : Option (BitVec 64 × Nat)} {n : Node} {m0 : MachineData} {g : Nat → BitVec 64}
   {st : MachineState}
 
-theorem iv0_step (hp : Placed code k) (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S)
+omit [TakesAlloc Stp] in
+theorem iv0_step (hp : Placed code k) (hIH : CloneAt Stp rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iv 0) (Piv rt σ0 m0 h n 0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ir2 0) (Pch rt σ0 m0 h n 0) g' st' (rtRel σ0.own)) st :=
   iv_gen hp hIH hSr hpre wIv0 (by decide +kernel) (by decide +kernel) (lim := [(0, 0, 8), (0, 120, 144)])
       (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
@@ -79,9 +81,10 @@ theorem ir20_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS
   ir2_gen hp hpre hS wIr0 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
       (by decide +kernel) (by decide +kernel) hA
 
+omit [TakesAlloc Stp] in
 theorem iy0_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iy 0) (Pch rt σ0 m0 h n 0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ Done rt S σ0 h n m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ Done Stp rt S σ0 h n m0 st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (il (0 + 1)) (Pil rt σ0 m0 h n (0 + 1)) g' st'
           (rtRel σ0.own)) st :=
   iy_gen hp hpre hS wIy0 (by decide +kernel)
@@ -93,10 +96,11 @@ theorem iy0_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS 
             (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
                 (by decide +kernel) hA
 
-theorem iv1_step (hp : Placed code k) (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S)
+omit [TakesAlloc Stp] in
+theorem iv1_step (hp : Placed code k) (hIH : CloneAt Stp rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iv 1) (Piv rt σ0 m0 h n 1) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ir2 1) (Pch rt σ0 m0 h n 1) g' st' (rtRel σ0.own)) st :=
   iv_gen hp hIH hSr hpre wIv1 (by decide +kernel) (by decide +kernel) (lim := [(0, 0, 8), (0, 120, 144)])
       (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
@@ -109,9 +113,10 @@ theorem ir21_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS
   ir2_gen hp hpre hS wIr1 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
       (by decide +kernel) (by decide +kernel) hA
 
+omit [TakesAlloc Stp] in
 theorem iy1_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iy 1) (Pch rt σ0 m0 h n 1) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ Done rt S σ0 h n m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ Done Stp rt S σ0 h n m0 st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (il (1 + 1)) (Pil rt σ0 m0 h n (1 + 1)) g' st'
           (rtRel σ0.own)) st :=
   iy_gen hp hpre hS wIy1 (by decide +kernel)
@@ -123,10 +128,11 @@ theorem iy1_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS 
             (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
                 (by decide +kernel) hA
 
-theorem iv2_step (hp : Placed code k) (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S)
+omit [TakesAlloc Stp] in
+theorem iv2_step (hp : Placed code k) (hIH : CloneAt Stp rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iv 2) (Piv rt σ0 m0 h n 2) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ir2 2) (Pch rt σ0 m0 h n 2) g' st' (rtRel σ0.own)) st :=
   iv_gen hp hIH hSr hpre wIv2 (by decide +kernel) (by decide +kernel) (lim := [(0, 0, 8), (0, 120, 144)])
       (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
@@ -139,9 +145,10 @@ theorem ir22_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS
   ir2_gen hp hpre hS wIr2 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
       (by decide +kernel) (by decide +kernel) hA
 
+omit [TakesAlloc Stp] in
 theorem iy2_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iy 2) (Pch rt σ0 m0 h n 2) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ Done rt S σ0 h n m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ Done Stp rt S σ0 h n m0 st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (il (2 + 1)) (Pil rt σ0 m0 h n (2 + 1)) g' st'
           (rtRel σ0.own)) st :=
   iy_gen hp hpre hS wIy2 (by decide +kernel)
@@ -153,10 +160,11 @@ theorem iy2_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS 
             (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
                 (by decide +kernel) hA
 
-theorem iv3_step (hp : Placed code k) (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S)
+omit [TakesAlloc Stp] in
+theorem iv3_step (hp : Placed code k) (hIH : CloneAt Stp rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iv 3) (Piv rt σ0 m0 h n 3) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ir2 3) (Pch rt σ0 m0 h n 3) g' st' (rtRel σ0.own)) st :=
   iv_gen hp hIH hSr hpre wIv3 (by decide +kernel) (by decide +kernel) (lim := [(0, 0, 8), (0, 120, 144)])
       (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
@@ -169,9 +177,10 @@ theorem ir23_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS
   ir2_gen hp hpre hS wIr3 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
       (by decide +kernel) (by decide +kernel) hA
 
+omit [TakesAlloc Stp] in
 theorem iy3_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iy 3) (Pch rt σ0 m0 h n 3) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ Done rt S σ0 h n m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ Done Stp rt S σ0 h n m0 st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (il (3 + 1)) (Pil rt σ0 m0 h n (3 + 1)) g' st'
           (rtRel σ0.own)) st :=
   iy_gen hp hpre hS wIy3 (by decide +kernel)
@@ -183,10 +192,11 @@ theorem iy3_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS 
             (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
                 (by decide +kernel) hA
 
-theorem iv4_step (hp : Placed code k) (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S)
+omit [TakesAlloc Stp] in
+theorem iv4_step (hp : Placed code k) (hIH : CloneAt Stp rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iv 4) (Piv rt σ0 m0 h n 4) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ir2 4) (Pch rt σ0 m0 h n 4) g' st' (rtRel σ0.own)) st :=
   iv_gen hp hIH hSr hpre wIv4 (by decide +kernel) (by decide +kernel) (lim := [(0, 0, 8), (0, 120, 144)])
       (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
@@ -199,9 +209,10 @@ theorem ir24_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS
   ir2_gen hp hpre hS wIr4 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
       (by decide +kernel) (by decide +kernel) hA
 
+omit [TakesAlloc Stp] in
 theorem iy4_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iy 4) (Pch rt σ0 m0 h n 4) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ Done rt S σ0 h n m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ Done Stp rt S σ0 h n m0 st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (il (4 + 1)) (Pil rt σ0 m0 h n (4 + 1)) g' st'
           (rtRel σ0.own)) st :=
   iy_gen hp hpre hS wIy4 (by decide +kernel)
@@ -213,10 +224,11 @@ theorem iy4_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS 
             (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
                 (by decide +kernel) hA
 
-theorem iv5_step (hp : Placed code k) (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S)
+omit [TakesAlloc Stp] in
+theorem iv5_step (hp : Placed code k) (hIH : CloneAt Stp rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iv 5) (Piv rt σ0 m0 h n 5) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ir2 5) (Pch rt σ0 m0 h n 5) g' st' (rtRel σ0.own)) st :=
   iv_gen hp hIH hSr hpre wIv5 (by decide +kernel) (by decide +kernel) (lim := [(0, 0, 8), (0, 120, 144)])
       (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
@@ -229,9 +241,10 @@ theorem ir25_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS
   ir2_gen hp hpre hS wIr5 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
       (by decide +kernel) (by decide +kernel) hA
 
+omit [TakesAlloc Stp] in
 theorem iy5_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iy 5) (Pch rt σ0 m0 h n 5) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ Done rt S σ0 h n m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ Done Stp rt S σ0 h n m0 st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (il (5 + 1)) (Pil rt σ0 m0 h n (5 + 1)) g' st'
           (rtRel σ0.own)) st :=
   iy_gen hp hpre hS wIy5 (by decide +kernel)
@@ -243,10 +256,11 @@ theorem iy5_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS 
             (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
                 (by decide +kernel) hA
 
-theorem iv6_step (hp : Placed code k) (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S)
+omit [TakesAlloc Stp] in
+theorem iv6_step (hp : Placed code k) (hIH : CloneAt Stp rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iv 6) (Piv rt σ0 m0 h n 6) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ir2 6) (Pch rt σ0 m0 h n 6) g' st' (rtRel σ0.own)) st :=
   iv_gen hp hIH hSr hpre wIv6 (by decide +kernel) (by decide +kernel) (lim := [(0, 0, 8), (0, 120, 144)])
       (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
@@ -259,9 +273,10 @@ theorem ir26_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS
   ir2_gen hp hpre hS wIr6 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
       (by decide +kernel) (by decide +kernel) hA
 
+omit [TakesAlloc Stp] in
 theorem iy6_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iy 6) (Pch rt σ0 m0 h n 6) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ Done rt S σ0 h n m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ Done Stp rt S σ0 h n m0 st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (il (6 + 1)) (Pil rt σ0 m0 h n (6 + 1)) g' st'
           (rtRel σ0.own)) st :=
   iy_gen hp hpre hS wIy6 (by decide +kernel)
@@ -273,10 +288,11 @@ theorem iy6_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS 
             (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
                 (by decide +kernel) hA
 
-theorem iv7_step (hp : Placed code k) (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S)
+omit [TakesAlloc Stp] in
+theorem iv7_step (hp : Placed code k) (hIH : CloneAt Stp rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iv 7) (Piv rt σ0 m0 h n 7) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ir2 7) (Pch rt σ0 m0 h n 7) g' st' (rtRel σ0.own)) st :=
   iv_gen hp hIH hSr hpre wIv7 (by decide +kernel) (by decide +kernel) (lim := [(0, 0, 8), (0, 120, 144)])
       (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
@@ -289,9 +305,10 @@ theorem ir27_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS
   ir2_gen hp hpre hS wIr7 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
       (by decide +kernel) (by decide +kernel) hA
 
+omit [TakesAlloc Stp] in
 theorem iy7_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iy 7) (Pch rt σ0 m0 h n 7) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ Done rt S σ0 h n m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ Done Stp rt S σ0 h n m0 st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (il (7 + 1)) (Pil rt σ0 m0 h n (7 + 1)) g' st'
           (rtRel σ0.own)) st :=
   iy_gen hp hpre hS wIy7 (by decide +kernel)
@@ -303,10 +320,11 @@ theorem iy7_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS 
             (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
                 (by decide +kernel) hA
 
-theorem iv8_step (hp : Placed code k) (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S)
+omit [TakesAlloc Stp] in
+theorem iv8_step (hp : Placed code k) (hIH : CloneAt Stp rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iv 8) (Piv rt σ0 m0 h n 8) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ir2 8) (Pch rt σ0 m0 h n 8) g' st' (rtRel σ0.own)) st :=
   iv_gen hp hIH hSr hpre wIv8 (by decide +kernel) (by decide +kernel) (lim := [(0, 0, 8), (0, 120, 144)])
       (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
@@ -319,9 +337,10 @@ theorem ir28_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS
   ir2_gen hp hpre hS wIr8 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
       (by decide +kernel) (by decide +kernel) hA
 
+omit [TakesAlloc Stp] in
 theorem iy8_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iy 8) (Pch rt σ0 m0 h n 8) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ Done rt S σ0 h n m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ Done Stp rt S σ0 h n m0 st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (il (8 + 1)) (Pil rt σ0 m0 h n (8 + 1)) g' st'
           (rtRel σ0.own)) st :=
   iy_gen hp hpre hS wIy8 (by decide +kernel)
@@ -333,10 +352,11 @@ theorem iy8_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS 
             (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
                 (by decide +kernel) hA
 
-theorem iv9_step (hp : Placed code k) (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S)
+omit [TakesAlloc Stp] in
+theorem iv9_step (hp : Placed code k) (hIH : CloneAt Stp rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iv 9) (Piv rt σ0 m0 h n 9) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ir2 9) (Pch rt σ0 m0 h n 9) g' st' (rtRel σ0.own)) st :=
   iv_gen hp hIH hSr hpre wIv9 (by decide +kernel) (by decide +kernel) (lim := [(0, 0, 8), (0, 120, 144)])
       (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
@@ -349,9 +369,10 @@ theorem ir29_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS
   ir2_gen hp hpre hS wIr9 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
       (by decide +kernel) (by decide +kernel) hA
 
+omit [TakesAlloc Stp] in
 theorem iy9_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iy 9) (Pch rt σ0 m0 h n 9) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ Done rt S σ0 h n m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ Done Stp rt S σ0 h n m0 st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (il (9 + 1)) (Pil rt σ0 m0 h n (9 + 1)) g' st'
           (rtRel σ0.own)) st :=
   iy_gen hp hpre hS wIy9 (by decide +kernel)
@@ -363,10 +384,11 @@ theorem iy9_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS 
             (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
                 (by decide +kernel) hA
 
-theorem iv10_step (hp : Placed code k) (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S)
+omit [TakesAlloc Stp] in
+theorem iv10_step (hp : Placed code k) (hIH : CloneAt Stp rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iv 10) (Piv rt σ0 m0 h n 10) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ir2 10) (Pch rt σ0 m0 h n 10) g' st' (rtRel σ0.own)) st :=
   iv_gen hp hIH hSr hpre wIv10 (by decide +kernel) (by decide +kernel) (lim := [(0, 0, 8), (0, 120, 144)])
       (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
@@ -379,9 +401,10 @@ theorem ir210_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (h
   ir2_gen hp hpre hS wIr10 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
       (by decide +kernel) (by decide +kernel) hA
 
+omit [TakesAlloc Stp] in
 theorem iy10_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iy 10) (Pch rt σ0 m0 h n 10) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ Done rt S σ0 h n m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ Done Stp rt S σ0 h n m0 st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (il (10 + 1)) (Pil rt σ0 m0 h n (10 + 1)) g' st'
           (rtRel σ0.own)) st :=
   iy_gen hp hpre hS wIy10 (by decide +kernel)

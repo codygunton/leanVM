@@ -63,7 +63,8 @@ theorem startOk_at {Sy : SState} (h : StartOk Sy = true) :
 sym_walk wIb := run code jt cuts ib.i ib.S
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {h : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {h : Nat}
   {par : Option (BitVec 64 × Nat)} {n : Node} {m0 : MachineData} {g : Nat → BitVec 64}
   {st : MachineState}
 
@@ -194,11 +195,12 @@ theorem add1_toNat {x : BitVec 64} (hx : (SBool.cmp .eq .W64 (.bin .add .W64 (.v
     rw [BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
     omega
 
+omit [TakesAlloc Stp] in
 /-- **The node started**: a source without keys returns the node over its first child's clone; else
 the internal loop at key `0`. -/
 theorem ib_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ib (Pib rt σ0 m0 h n) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 h n m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 h n m0 st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (il 0) (Pil rt σ0 m0 h n 0) g' st' (rtRel σ0.own)) st := by
   obtain ⟨h29, hdf, hh, h28, h26, e0, σ, c, he0, h27, hent, h25, hB⟩ := hA.p
   have hstd : Std0 ib = true := by decide +kernel
@@ -221,7 +223,16 @@ theorem ib_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
   have hc26 : (g 26).toNat = h - 1 := h26
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wIb ⟨rfl, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (.inr (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)))
+  · -- a height past `2 ^ 64`: none, `h` is a register
+    exfalso
+    have a : (SBool.cmp .eq .W64 (.bin .add .W64 (.var 26) (.lit 1)) (.lit 0)).eval (ib.envAt k g st.data) = true :=
+      hc.1
+    have b : BinOp.apply .add .W64 (g 26) (BitVec.ofNat 64 1) = BitVec.ofNat 64 0 := (eq_test _ 0 a).mp rfl
+    have h64 : h < 2 ^ 64 := by rw [← (pre_parts hpre).2.2.2.2.1]; exact (reg m0 .rdx).isLt
+    rw [ProverAsm.Bus.X64.LayoutOf.DyingNext.add_eq] at b
+    have := congrArg BitVec.toNat b
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat] at this
+    omega
   · -- no key: the node over the first child's clone, returned
     have hk0 : (keysOf n).length = 0 := by
       have : (SBool.cmp .eq .W16 (.load 4 538 2) (.lit 0)).eval (ib.envAt k g st.data) = true := hc.1

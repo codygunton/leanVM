@@ -141,7 +141,8 @@ theorem node_eta (n : Node) : n = .mk n.addr (keysOf n) (edgesOf n) := by
   cases n; rfl
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {h : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {h : Nat}
   {par : Option (BitVec 64 × Nat)} {n : Node} {m0 : MachineData} {g : Nat → BitVec 64}
   {st : MachineState}
 
@@ -286,9 +287,10 @@ theorem ic_gen (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 
   exact hB'
 
 
+omit [TakesAlloc Stp] in
 /-- **Child `i + 1`'s clone** by the contract at the height minus one: a stop, or `ir2 i` with the
 clone. -/
-theorem iv_gen (hp : Placed code k) (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S)
+theorem iv_gen (hp : Placed code k) (hIH : CloneAt Stp rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0) {i : Nat} {S0 : SState}
     (hw : run code jt cuts (iv i).i (iv i).S = some [⟨[], S0, .call cloneSubtreeLabel 84⟩])
     (hc : Std0 (iv i) = true) (hcr : Std0 (ir2 i) = true) {lim : List (Nat × Nat × Nat)}
@@ -300,7 +302,7 @@ theorem iv_gen (hp : Placed code k) (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneSt
     (rsp1 : S0.reg .rsp = some (.ptr 0 0)) (rdi1 : S0.reg .rdi = some (.ptr 0 64))
     (rsi1 : S0.reg .rsi = some (.load 4 (544 + 8 * (i + 1)) 8)) (rdx1 : S0.reg .rdx = some (.var 28))
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iv i) (Piv rt σ0 m0 h n i) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ir2 i) (Pch rt σ0 m0 h n i) g' st' (rtRel σ0.own)) st := by
   have hS : 192 ≤ S := by unfold cloneStack at hSr; omega
   have hC := ctx hpre hS
@@ -628,6 +630,7 @@ theorem push_inner (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S) {i : N
       List.sum_nil, List.length_append, List.length_singleton]
     omega
 
+omit [TakesAlloc Stp] in
 /-- **Key `i` and child `i + 1` appended**: a height mismatch panics; else key `i + 1`, or the
 return. -/
 theorem iy_gen (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S) {i : Nat}
@@ -650,10 +653,10 @@ theorem iy_gen (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 
     (pu1 : PushOk i (.var 23) (.var 32) (.var 23) ivVal S1 = true) (lk1 : LinkOk i S1 = true)
     (re1 : ResW (.var 31) (.bin .add .W64 (.bin .add .W64 (.var 35) (.var 30)) (.lit 1)) S1 = true)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iy i) (Pch rt σ0 m0 h n i) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ Done rt S σ0 h n m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ Done Stp rt S σ0 h n m0 st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (il (i + 1)) (Pil rt σ0 m0 h n (i + 1)) g' st'
           (rtRel σ0.own)) st := by
-  obtain ⟨hdf, key, c, e, hkey, -, -, -, -, -, -, -, -, h33, -, -, -, σ, t, hCt, ht, hB⟩ := hA.p
+  obtain ⟨hdf, key, c, e, hkey, -, -, -, -, -, -, -, -, h33, h34, -, -, σ, t, hCt, ht, hB⟩ := hA.p
   obtain ⟨hh, h26, h28, h31, -⟩ := hCt
   have hsrcN := (pre_parts hpre).2.2.2.2.2.1
   have hcnt := (pre_parts hpre).2.2.2.2.2.2.1
@@ -735,7 +738,14 @@ theorem iy_gen (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 
     rw [hcsz ks cs hcount hlt, ← hcn] at r16
     exact .done _ (.inr (.inl (exit_post hpre hS hA hc x1 e1 e2 e3 e4 hB' r0 r8 r16 hent
       ((df_leaf hm).trans hdf))))
-  · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
+  · -- the clone's height is not the children's: none
+    exfalso
+    have a : (SBool.cmp .eq .W64 (.var 34) (.var 26)).eval ((iy i).envAt k g st.data) = false := hcd.1
+    simp only [SBool.eval, Sym.eval, ProverAsm.Bus.X64.LayoutOf.DyingNext.cmp_eq] at a
+    have e : ((iy i).envAt k g st.data).vars 34 = ((iy i).envAt k g st.data).vars 26 :=
+      BitVec.eq_of_toNat_eq (h34.trans h26.symm)
+    rw [e] at a
+    simp at a
 
 end
 

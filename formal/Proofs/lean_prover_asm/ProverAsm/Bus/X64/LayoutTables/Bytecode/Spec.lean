@@ -25,7 +25,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr H : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr H : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : Nat}
   {ops : List FormRs} {so : FormsShape} {m0 : MachineData}
 
 /-- The tail's facts: the method owns `Bl`, the memory's facts `X`. -/
@@ -43,11 +44,13 @@ theorem cutT {c : Cut2} (h1 : c.rs = [(17, 304 + 8), (19, 8)]) (h2 : c.labels = 
     (h3 : c.born = []) (h4 : c.aliases = []) (h5 : c.bounds = []) : FrameCut 304 c :=
   ⟨.inr ⟨h1, by rw [h2]; rfl⟩, h3, h4, h5⟩
 
+omit [TakesAlloc Stp] in
 /-- **`pair`**, from `g1` to `g2`: the method then owns `prefix`'s trees and the suffix. -/
-theorem g1_step (hp : Placed code k) (hpair : PairSpec rt Sr) (hSr : Sr + 304 ≤ S)
+theorem g1_step (hp : Placed code k) (hpair : PairTo Stp rt Sr) (hSr : Sr + 304 ≤ S)
+    (hfew : Few Stp lP lL)
     (h : BytecodePre rt S H σ0 bP bL lP lL ops so m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 304 S (σC σ0 so) m0 g1 (HR rt σ0 so m0 (r6 m0 ops)) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ t0 t1 sh g',
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ t0 t1 sh g',
       AtTail k 304 S σ0 m0 (rwB m0 bP bL lP lL ops so) g2 (TB rt σ0 m0 bP bL lP lL ops so
         ([t0, t1].flatMap formBlocks ++ sh.blocks) (XP m0 ops t0 t1 sh)) g' st') st := by
   have hS : 304 ≤ S := by omega
@@ -107,7 +110,8 @@ theorem g1_step (hp : Placed code k) (hpair : PairSpec rt Sr) (hSr : Sr + 304 �
         (hag.mono fun x hx => List.mem_append_left _ (List.mem_flatMap.mpr ⟨t1, by simp, hx⟩))
       rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
       exact hf1
-  refine Eventually.mono (tail_pair (A := g1) (B := g2) (p := 2) (oP := 184) (oL := 232) hpair hP hO (ctxB h hS) hSr hAc
+  refine Eventually.mono (tail_pair (A := g1) (B := g2) (p := 2) (oP := 184) (oL := 232) hpair hfew hP hO
+      (ctxB h hS) hSr hAc
     (cutT rfl rfl rfl rfl rfl) (by decide) hA hm hpc g1_call (by decide +kernel) (by simp) (by simp)
     ((hr .rsp 0 hr1).trans (BitVec.add_zero _)) ((hm.regs .rdi _ hr2).trans (hA.fixed.regs .rdi)) (hr .rsi 184 hr3)
     (hr .rdx 232 hr4) hdf hrt (hperm.trans (hblk.append_right _)) (fun x hx => hnb x (hblk.mem_iff.mpr hx)) hfP hfL hkm
@@ -238,18 +242,17 @@ theorem stack_cat (hS : bytecodeStack Sr 0 ≤ S) : concatFormsStack Sr 0 + 304 
     omega
   exact ⟨Nat.le_trans (Nat.add_le_add_right h1 304) hS, Nat.le_trans (Nat.add_le_add_right h2 304) hS⟩
 
-/-- **`Flushes::bytecode` meets its contract**, with `malloc`'s, `free`'s, `E`'s `mul`'s and `square`'s, `col`'s,
-`concat`'s, `counted`'s, `Flushes::pair`'s and `drop_glue::<[Form]>`'s contracts for `Sr` bytes of stack. -/
-theorem bytecode_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hmul : EMulSpec Sr)
-    (hsq : ESquareSpec Sr) (hcol : ColSpec rt Sr) (hcat : ConcatFormsSpec rt Sr) (hcnt : CountedClosureSpec rt Sr)
-    (hpair : PairSpec rt Sr) (hdrop : DropFormsSpec rt Sr) : BytecodeSpec rt Sr := by
-  intro S σ0 bP bL lP lL ops so hS m0 h
+/-- **`bytecode_spec` for each set `Stp` of stops that has the failed allocations.** -/
+theorem bytecode_to (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hmul : EMulSpec Sr)
+    (hsq : ESquareSpec Sr) (hcol : ColTo Stp rt Sr) (hcat : ConcatFormsTo Stp rt Sr) (hcnt : CountedClosureTo Stp rt Sr)
+    (hpair : PairTo Stp rt Sr) (hdrop : DropFormsSpec rt Sr) : BytecodeTo Stp rt Sr := by
+  intro S σ0 bP bL lP lL ops so hS hfew hops m0 h
   have hSc : countedClosureStack Sr 0 + 304 ≤ S := hS
   obtain ⟨hSa, hSr⟩ := stack_cat hS
   have hS0 : 304 ≤ S := Nat.le_trans (Nat.le_add_left _ _) hSr
   rw [show Kraken.label! bytecodeLabel = Host.addrOf (k + 0) from hp.label (by decide +kernel), Nat.add_zero]
   refine Eventually.bind (entry_step hp hmal hSr h) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (m1_step hp h hS0 hA) fun st h1 => ?_
+  refine Eventually.bind (m1_step (Stp := Stp) hp h hS0 hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
   -- `gpow(opcode)`
@@ -260,11 +263,11 @@ theorem bytecode_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : Fr
     · exact loop hp hmul hsq hSr h _ g st hA rfl
   -- the suffix
   refine Eventually.bind (e0_step hp hmal hSr h hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (e1_step hp h hS0 hA) fun st h1 => ?_
+  refine Eventually.bind (e1_step (Stp := Stp) hp h hS0 hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
   refine Eventually.bind (e2_step hp h hS0 hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (e3_step hp hcat hSa h hA) fun st h1 => ?_
+  refine Eventually.bind (e3_step hp hcat hSa hops h hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
   obtain ⟨p1, t1, sh, hA⟩ := c1_own h hS0 hA
@@ -274,45 +277,53 @@ theorem bytecode_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : Fr
   refine Eventually.bind (c4_step hp hfree hSr h hA) fun st ⟨g, hA⟩ => ?_
   -- the rows
   refine Eventually.bind (d0_step hp hmal hSr h (d0_held hA)) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (d1_step hp h hS0 hA) fun st h1 => ?_
+  refine Eventually.bind (d1_step (Stp := Stp) hp h hS0 hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
   refine Eventually.bind (d2_step hp h hS0 hA) fun st ⟨g, hA⟩ => ?_
   refine Eventually.bind (d3_step hp hmal hSr h hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (d4_step hp h hS0 hA) fun st h1 => ?_
+  refine Eventually.bind (d4_step (Stp := Stp) hp h hS0 hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
   refine Eventually.bind (d5_step hp hmal hSr h hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (d6_step hp h hS0 hA) fun st h1 => ?_
+  refine Eventually.bind (d6_step (Stp := Stp) hp h hS0 hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
   refine Eventually.bind (d7_step hp h hS0 hA) fun st ⟨g, hA⟩ => ?_
   refine Eventually.bind (d8_step hp hcol hSr h hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
-  refine Eventually.bind (f1_step hp hcnt hSc h hA) fun st h1 => ?_
+  refine Eventually.bind (f1_step hp hcnt hSc hops h hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
   refine Eventually.bind (f2_step hp hmal hSr h hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (f3_step hp h hS0 hA) fun st h1 => ?_
+  refine Eventually.bind (f3_step (Stp := Stp) hp h hS0 hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
   refine Eventually.bind (f4_step hp hmal hSr h hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (f5_step hp h hS0 hA) fun st h1 => ?_
+  refine Eventually.bind (f5_step (Stp := Stp) hp h hS0 hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
   refine Eventually.bind (f6_step hp h hS0 hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (f7_step hp hcnt hSc h hA) fun st h1 => ?_
+  refine Eventually.bind (f7_step hp hcnt hSc hops h hA) fun st h1 => ?_
   obtain h1 | ⟨g, hA⟩ := h1
   · exact .done _ (.inr h1)
   -- the tail
-  refine Eventually.bind (g1_step hp hpair hSr h hA) fun st h1 => ?_
+  refine Eventually.bind (g1_step hp hpair hSr hfew h hA) fun st h1 => ?_
   obtain h1 | ⟨t0, t1, sh, g, hA⟩ := h1
   · exact .done _ (.inr h1)
   refine Eventually.bind (g2_step hp hdrop hSr h hA) fun st ⟨g, hA⟩ => ?_
   refine Eventually.bind (g3_step hp hdrop hSr h hA) fun st ⟨g, hA⟩ => ?_
   refine Eventually.bind (g4_step hp hfree hSr h hA) fun st ⟨g, hA⟩ => ?_
   exact Eventually.mono (g5_step hp h hS0 hA) fun _ h => .inl h
+
+/-- **`Flushes::bytecode` meets its contract**, with `malloc`'s, `free`'s, `E`'s `mul`'s and `square`'s, `col`'s,
+`concat`'s, `counted`'s, `Flushes::pair`'s and `drop_glue::<[Form]>`'s contracts for `Sr` bytes of stack. -/
+theorem bytecode_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hmul : EMulSpec Sr)
+    (hsq : ESquareSpec Sr) (hcol : ColSpec rt Sr) (hcat : ConcatFormsSpec rt Sr) (hcnt : CountedClosureSpec rt Sr)
+    (hpair : PairSpec rt Sr) (hdrop : DropFormsSpec rt Sr) : BytecodeSpec rt Sr :=
+  BytecodeTo.iff.mp (bytecode_to hp hmal hfree hmul hsq (ColTo.iff.mpr hcol) (ConcatFormsTo.iff.mpr hcat)
+    (CountedClosureTo.iff.mpr hcnt) (PairTo.iff.mpr hpair) hdrop)
 
 end
 

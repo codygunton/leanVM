@@ -41,7 +41,8 @@ theorem pairwise_shrink {R : BitVec 64 × Nat → BitVec 64 × Nat → Prop} {l1
   · exact h.2.2 x hx y (List.mem_cons_of_mem _ hy)
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData}
 
 /-- A range off the entry's stack is off a callee's, entered 128 bytes below the entry's RSP. -/
@@ -333,12 +334,13 @@ theorem fresh_post (hpre : FormAddPre rt S σ0 f g tf tg m0) (hS : 128 ≤ S) {d
 
 sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
 
+omit [TakesAlloc Stp] in
 /-- **From the entry to `post`**: the pushes and `add_scaled(&self, &other)`; a failed allocation in it ends at a
 stop entry. -/
-theorem entry_step (hp : Placed code k) (has : AddScaledSpec rt Sr) (hS : formAddStack Sr ≤ S)
+theorem entry_step (hp : Placed code k) (has : AddScaledTo Stp rt Sr) (hS : formAddStack Sr ≤ S)
     (hpre : FormAddPre rt S σ0 f g tf tg m0) :
     Eventually (step1 Host.exe) (fun st => (∃ gh, At2 k m0 128 (OutA σ0 S tf tg m0) (HpA σ0 tf tg m0) post
-      (PPost rt S σ0 f g tf tg m0) gh st (rtRel (σX σ0 (gone tf tg)).own)) ∨ AtStop st) ⟨m0, Host.addrOf k⟩ := by
+      (PPost rt S σ0 f g tf tg m0) gh st (rtRel (σX σ0 (gone tf tg)).own)) ∨ Stp st) ⟨m0, Host.addrOf k⟩ := by
   have hS128 : 128 ≤ S := by unfold formAddStack at hS; omega
   have hSr : addScaledStack Sr + 128 ≤ S := by unfold formAddStack at hS; unfold addScaledStack; omega
   have hC := ctx hpre hS128
@@ -370,7 +372,7 @@ theorem entry_step (hp : Placed code k) (has : AddScaledSpec rt Sr) (hS : formAd
     rw [Env.base_eq h1]
     exact BitVec.add_zero _
   have hdf : st1.data.df = false := (df_leaf hm).trans hpre.2.1
-  refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc
+  refine Eventually.mono (At2.callS (Stp := Stp) hA hm hpc
     (has (addScaledStack Sr) σ0 f g tf tg le_rfl) (as_pre hpre hSr hrsp hk hoff hdf hrdi hrsi) rfl
     (σ := []) (res := []) (resM := []) (p := 3) (lim := [(0, 0, 128)]) (clim := []) (cp := []) hok
     (Rc := fun a => σ0.own a ∨ scratch st1.data (addScaledStack Sr) a ∨

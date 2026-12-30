@@ -28,7 +28,7 @@ theorem srcAt_eq : srcAt = .bin .add .W64 (.var 4) (.var 31) := rfl
 theorem dstAt_eq : dstAt = .bin .add .W64 (.var 32) (.var 31) := rfl
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S H : Nat} {σ0 : RtState} {b : Buf} {l : Nat} {fs : List FormRs}
+variable [Host] {W : Prop} {k : Nat} {rt : Runtime} {S H : Nat} {σ0 : RtState} {b : Buf} {l : Nat} {fs : List FormRs}
   {ts : List (Option Node)} {hs : List Nat} {m0 : MachineData} {P : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st : MachineState} {Ou : BitVec 64 → Prop} {Hh : (Nat → BitVec 64) → BitVec 64 → Prop}
 
@@ -148,8 +148,8 @@ theorem to_head (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S []
     (hcov : ∀ a, InLim (A.envAt k g st.data) (A.dirty ++ lim) a ∨ Hp (σX σ0 b) m0 g a →
       InLim (head.envAt k (gOf σ (A.envAt k g st.data)) st'.data) head.dirty a ∨
         Hp (σX σ0 b) m0 (gOf σ (A.envAt k g st.data)) a)
-    {i : Nat} (hP : LoopP rt σ0 b l fs m0 i (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP rt σ0 b l fs m0 i)
+    {i : Nat} (hP : LoopP W rt σ0 b l fs m0 i (gOf σ (A.envAt k g st.data)) st'.data) :
+    At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP W rt σ0 b l fs m0 i)
       (gOf σ (A.envAt k g st.data)) st' (rtRel (σX σ0 b).own) := by
   have e4 : gOf σ (A.envAt k g st.data) 4 = reg m0 .rsi := by
     simp only [gOf, h4, Sym.eval]; exact hA.fixed.regs .rsi
@@ -191,10 +191,10 @@ theorem heap_leaf (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S 
     {b' : Buf} {ts' : List (Option Node)} {fs' : List FormRs}
     (h3 : ∀ bb n, (A.envAt k g st.data).regions[3]? = some (bb, n) →
       bb = b'.ptr + BitVec.ofNat 64 (24 * (l + fs'.length)) ∧ n = 24 ∧ l + fs'.length < b'.cap)
-    (hH : Heap rt σ0 b l fs m0 b' ts' st.data) {ts1 : List (Option Node)}
+    (hH : Heap W rt σ0 b l fs m0 b' ts' st.data) {ts1 : List (Option Node)}
     (hsl : FormSliceAt st.data.dmem (off b'.ptr (24 * l)) fs' ts1)
     (hsub : ∀ x ∈ ts1.flatMap formBlocks, x ∈ ts'.flatMap formBlocks) (hle : l + fs'.length ≤ b'.cap) :
-    Heap rt σ0 b l fs m0 b' ts' st'.data ∧ FormSliceAt st'.data.dmem (off b'.ptr (24 * l)) fs' ts1 ∧
+    Heap W rt σ0 b l fs m0 b' ts' st'.data ∧ FormSliceAt st'.data.dmem (off b'.ptr (24 * l)) fs' ts1 ∧
       Agree st.data.dmem st'.data.dmem (ts'.flatMap formBlocks) := by
   obtain ⟨hS0, hS1⟩ := hC.stack
   have hS := hC.hS

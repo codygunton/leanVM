@@ -47,7 +47,8 @@ theorem GAt.split {rk : GRecs} {ops : List (Nat × FormRs)} {d : DataMem} {fr : 
     rw [← List.flatMap_append, List.take_append_drop]
 
 section
-variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
   {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st : MachineState}
 
@@ -64,7 +65,8 @@ theorem cut_usize {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H c
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **The operands a `Vec<Form>` record**, across a leaf from a cut `A` of G whose records are `r0`, the forms `fs0`
 and the operands `ops` on the frame: the leaf copies each operand's root and length into the buffer (region `rb`, the
@@ -191,10 +193,11 @@ theorem GFacts.opsVec (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {A : Cut
 /-- An empty `Vec<Form>`'s shape. -/
 def vD : FormsShape := ⟨⟨0, 0⟩, []⟩
 
+omit [TakesAlloc Stp] in
 /-- **`bytecode(pc, cnt, op, operands)`**, from a cut `A` of G to `B`: the records `r0` (named, the `Flushes` `f` at
 `fo`, no vector) and the operands' vector at the frame's `oV`, its forms of height `0`; `bytecode` pushes its row to
 the `Flushes` and frees the operands, the other records kept. -/
-theorem g_bytecode (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
+theorem g_bytecode (hbc : BytecodeTo Stp rt Sr) (hSr : bytecodeStack Sr 0 + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf)
     (hBr : B.rs = A.rs.take 10) (hAl : LabsOk A = true) (hBal : B.aliases = []) (hBb : B.bounds = alignedG)
     (hbn : BornG A = true) {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {r0 : GRecs} {f : FlushesRs}
@@ -223,8 +226,10 @@ theorem g_bytecode (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 2064 �
       q.1 + q.2 ≤ w.1 ∨ w.1 + w.2 ≤ q.1)
     (hrec2 : ∀ q ∈ ({ r0 with fl := none } : GRecs).recs, q.1 + q.2 ≤ 2072)
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + n)) →
-      gC [] [] [] (A.envAt k g st.data) d2 j = g j := by exact fun _ _ _ => rfl) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtT k S σ0 m0 B
+      gC [] [] [] (A.envAt k g st.data) d2 j = g j := by exact fun _ _ _ => rfl)
+    (hfew : Few Stp f.push.length f.pull.length := by exact .inr (by decide +kernel))
+    (hsmall : Wide Stp ∨ ops.length + 1 < 2 ^ 32 := by exact .inr (by decide +kernel)) :
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtT k S σ0 m0 B
       (GFacts rt σ0 m0 n { r0 with fl := some (f.bytecode pc cnt op ops) } []) g' st2) st1 := by
   have hS : 2064 ≤ S := le_trans (Nat.le_add_left _ _) hSr
   have hb0 := frame_region (d := st.data) hA hA0
@@ -249,7 +254,7 @@ theorem g_bytecode (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 2064 �
     (rk := { r0 with fl := none }) (push := (rowOf (({} : FlushesRs).bytecode pc cnt op ops)).1)
     (pull := (rowOf (({} : FlushesRs).bytecode pc cnt op ops)).2)
     (X := fun s => (s.vecs.getD 0 vD).blocks) (sk := fun s => { s with vecs := [] }) (ws := [(oV, 24)])
-    (fun σ s => hbc _ σ _ _ _ _ _ _ le_rfl) hSr hpre hA0 hB0 hAr hBr hAl hBal hBb hbn
+    (fun σ s => hbc _ σ _ _ _ _ _ _ le_rfl hfew hsmall) hSr hpre hA0 hB0 hAr hBr hAl hBal hBb hbn
     hfl0 rfl rfl rfl rfl hA hm hpc hF
     (fun s hat => ?_) hbl (fun w hw' => (hw w hw').2.1) hok hcv hrsp hrec hrec2 hg
     (fun σ s hrt hperm hnb hat hrsp hk0 hdf => ?_) (fun σ s d2 hq => ?_)

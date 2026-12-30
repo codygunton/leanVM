@@ -24,15 +24,18 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {place : List Nat} {fb : FormRs}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {place : List Nat} {fb : FormRs}
   {tb : Option Node} {m0 : MachineData}
 
 /-- Where a run of `placed` ends: the return with `KeccakPlacedPost`, or a stop entry. -/
-def Done (rt : Runtime) (S : Nat) (σ0 : RtState) (place : List Nat) (fb : FormRs) (tb : Option Node)
+def Done (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ0 : RtState) (place : List Nat) (fb : FormRs)
+    (tb : Option Node)
     (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ KeccakPlacedPost rt S σ0 place fb tb m0 st.data) ∨
-    AtStop st
+    Stp st
 
+omit [TakesAlloc Stp] in
 /-- **The return**, from the loop's head at `c = 8` (leaf `S0`): the result holds the form `F` at the frame's 40. -/
 theorem exit_post (h : KeccakPlacedPre rt S σ0 place fb tb m0) (hS : 384 ≤ S) {P : (Nat → BitVec 64) → Prop}
     {F : FormRs} (hF : F = keccakPlacedRs place fb (reg m0 .rcx).toNat) (hlen : F.terms.length ≤ 70)
@@ -40,7 +43,7 @@ theorem exit_post (h : KeccakPlacedPre rt S σ0 place fb tb m0) (hS : 384 ≤ S)
     (hA : AtP k S σ0 tb m0 cL (fun g d => Held rt (σT σ0 tb) m0 384 P (rP [(40, F)]) [] g d ∧
       XR m0 True 40 d) g st) {st' : MachineState} (hm : Match (cL.envAt k g st.data) wL.S0 st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (cL.envAt k g st.data))) :
-    Done rt S σ0 place fb tb m0 st' := by
+    Done Stp rt S σ0 place fb tb m0 st' := by
   have hC := ctx h hS
   have hstdC := std_cut h hC hA (by decide)
   have hstd := hstdC.regsOk

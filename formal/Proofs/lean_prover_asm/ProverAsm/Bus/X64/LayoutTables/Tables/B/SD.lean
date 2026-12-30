@@ -28,7 +28,8 @@ set_option Elab.async false
 abbrev rBSt : GRecs := { rBS with fl := some (({} : FlushesRs).stateStep 0 1) }
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **`malloc(8)`**, from `bC` to `bM1`: `col(fp, 0)`'s key's buffer null or a new block. -/
 theorem bC_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
@@ -45,9 +46,9 @@ theorem bC_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 
 /-- **The key's buffer**, from `bM1` to `bB1`. -/
 theorem bM1_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 bM1 (FM rt σ0 m0 rBL [(1416, col 0 1)] [] 48 8 (fun _ => True) 12) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 bB1
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 bB1
       (FS rt σ0 m0 rBL [(1416, col 0 1)] [(48, 8)] (fun _ => True) 12) g' st') st :=
-  f_blkL hp hpre hS wBM1 (by simp [stopEntries]) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
+  f_blkL hp hpre hS wBM1 (.inl (by decide +kernel)) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
     (by decide +kernel) rfl rfl (by decide +kernel) (by decide) (by decide +kernel) bM1_edge bM1_within hA rfl
     (by decide +kernel)
 
@@ -66,9 +67,9 @@ theorem bB1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 theorem bM2_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtT k S σ0 m0 bM2 (FM rt σ0 m0 rBL [(1416, col 0 1)] [(48, 8)] 49 544 (fun _ => True) 12) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 bB2
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 bB2
       (FS rt σ0 m0 rBL [(1416, col 0 1)] [(48, 8), (49, 544)] (fun _ => True) 12) g' st') st :=
-  f_blkL hp hpre hS wBM2 (by simp [stopEntries]) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
+  f_blkL hp hpre hS wBM2 (.inl (by decide +kernel)) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
     (by decide +kernel) rfl rfl (by decide +kernel) (by decide) (by decide +kernel) bM2_edge bM2_within hA rfl
     (by decide +kernel)
 
@@ -86,12 +87,13 @@ theorem bB2_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
       rw [gB_col (i := 1) hP (by decide) (by decide)]
       rfl) rfl (by decide +kernel)
 
+omit [TakesAlloc Stp] in
 /-- **`state_derived(pc, fp, col(pc, 1), col(fp, 0))`**, from `bSD` to `bS`: the `Flushes` its first row, the two
 forms moved into it. -/
-theorem bSD_step (hp : Placed code k) (hsd : StateDerivedSpec rt Sr) (hSr : Sr + 2064 ≤ S)
+theorem bSD_step (hp : Placed code k) (hsd : StateDerivedTo Stp rt Sr) (hSr : Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 bSD (FS rt σ0 m0 rBL [(1416, col 0 1), (408, col 1 0)] [] (fun _ => True) 12) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 bS (GFacts rt σ0 m0 12 rBSt []) g' st')
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 bS (GFacts rt σ0 m0 12 rBSt []) g' st')
       st := by
   have hS : 2064 ≤ S := by omega
   refine At2.walk hp hA (cuts := cutsB) (jt := jt) wBSD ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩

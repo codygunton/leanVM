@@ -78,7 +78,8 @@ theorem acc_empty {rk : GRecs} {f2 : FormRs} {d : DataMem} {fr : BitVec 64}
   exact h16
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {mul : Bool} {m0 d1 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {mul : Bool} {m0 d1 : MachineData}
 
 /-- **`add_scaled`'s precondition** at a callee entered at the frame's base: `self` the frame's 24 bytes at `od`
 (`f`, sorted), `other` its 24 bytes at `ox` (`f2`), their trees new, live and pairwise apart. -/
@@ -123,11 +124,12 @@ theorem addScaledPreA (h : FlushesArithPre rt S σ0 mul m0) (hC : Ctx 688 S [] �
     obtain ⟨hT, hTa, hTo⟩ := tablesA h hC hSr hrsp hrt hkm (ts := ts) (by simp at hts ⊢; tauto) hp hwd hnbf
     exact ⟨hT, hTa, hTo⟩
 
+omit [TakesAlloc Stp] in
 /-- **`add_scaled(&mut acc, &other)`**, from a cut `A` (after the leaf that wrote the arguments, the facts `hF`) to
 `B`: the accumulator `f` at the frame's 40, the records `r` being `rk` and its tree `tfOf s` (`hacc`: the last
 record, or none), `other` (`f2`, at the frame's 64) the blocks the code is filling, `padF g`, which the call keeps;
 the sum `f.add f2` the last record, of height `0` if 40 is one of `hz`. -/
-theorem a_addS (hads : AddScaledSpec rt Sr) (hSr : addScaledStack Sr + 688 ≤ S)
+theorem a_addS (hads : AddScaledTo Stp rt Sr) (hSr : addScaledStack Sr + 688 ≤ S)
     (h : FlushesArithPre rt S σ0 mul m0) {A B : Cut2} (hAs : Std A = true) (hAd : DirtyOk 688 A = true) {p : Nat}
     (hBl : B.rs.length ≤ p) (hBal : B.aliases = []) (hBb : B.bounds = []) {P : (Nat → BitVec 64) → Prop}
     {r rk : GRecs} {f f2 : FormRs} (hfs : f.Sorted) {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
@@ -151,7 +153,7 @@ theorem a_addS (hads : AddScaledSpec rt Sr) (hSr : addScaledStack Sr + 688 ≤ S
     (hpad : (padF g).Perm (formBlocks tg)) (hpadF : ∀ d2, padF (gC [] [] resM (A.envAt k g st.data) d2) = padF g)
     (hrec : ∀ q ∈ rk.recs, q.1 + q.2 ≤ 40 ∨ 64 ≤ q.1) (hrec2 : RecsIn 688 rk)
     (hP : ∀ d2, P (gC [] [] resM (A.envAt k g st.data) d2)) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtA k S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtA k S σ0 m0 B
       (fun g d => Held rt σ0 m0 688 P { rk with fs := rk.fs ++ [(40, f.add f2)] } (padF g) g d) g' st2) st1 := by
   have hS : 688 ≤ S := by unfold addScaledStack at hSr; omega
   have hC := ctx h hS
@@ -215,11 +217,12 @@ theorem a_addS (hads : AddScaledSpec rt Sr) (hSr : addScaledStack Sr + 688 ≤ S
         rwa [hrdi1] at this
       exact ⟨_, h1, by rw [h2]; exact List.perm_append_comm.trans (by simp)⟩
 
+omit [TakesAlloc Stp] in
 /-- **A product built inline at the frame's 64, then `add_scaled` into the accumulator**, from a cut `A` (the key's
 buffer region 9, `[x, y]`, and the leaf region 10, the blocks `pad` the code is filling) to `B`: the leaf writes the
 product's form, the leaf's words and the call's arguments, leaving the records alone but the accumulator, which it
 may store again (`movedRe`); the accumulator (`hacc`, after the leaf) is the last record or none. -/
-theorem a_prod (hads : AddScaledSpec rt Sr) (hSr : addScaledStack Sr + 688 ≤ S)
+theorem a_prod (hads : AddScaledTo Stp rt Sr) (hSr : addScaledStack Sr + 688 ≤ S)
     (h : FlushesArithPre rt S σ0 mul m0) {A B : Cut2} (hAs : Std A = true) (hAd : DirtyOk 688 A = true) {p : Nat}
     (hBl : B.rs.length ≤ p) (hBal : B.aliases = []) (hBb : B.bounds = []) {P : (Nat → BitVec 64) → Prop}
     {r rk : GRecs} {f : FormRs} (hfs : f.Sorted) {g : Nat → BitVec 64} {st : MachineState}
@@ -248,7 +251,7 @@ theorem a_prod (hads : AddScaledSpec rt Sr) (hSr : addScaledStack Sr + 688 ≤ S
     (hrec : ∀ q ∈ rk.recs, q.1 + q.2 ≤ 40 ∨ 64 ≤ q.1) (hrec2 : RecsIn 688 rk)
     (hgk : ∀ d2, gC [] [] resM (A.envAt k g st.data) d2 50 = g 50 ∧ gC [] [] resM (A.envAt k g st.data) d2 51 = g 51)
     (hP : ∀ d2, P g → P (gC [] [] resM (A.envAt k g st.data) d2)) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtA k S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtA k S σ0 m0 B
       (fun g2 d => Held rt σ0 m0 688 P { rk with fs := rk.fs ++
         [(40, f.add (.term (ks.map fun s => (s.eval (A.envAt k g st.data)).toNat) (eNew 1 0 0)))] }
         [(g2 50, 16), (g2 51, 544)] g2 d) g' st2) st1 := by

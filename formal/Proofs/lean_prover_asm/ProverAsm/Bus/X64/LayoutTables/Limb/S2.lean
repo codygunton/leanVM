@@ -28,11 +28,13 @@ abbrev limbRs (e o : Option Nat) (inOdd fill : Nat) : FormRs :=
   layoutLimbRs (e.map (keccakInRs + ·)) (o.map (keccakInRs + ·)) inOdd (some fill)
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {cell val inOdd fill : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {cell val inOdd fill : Nat}
   {e o : Option Nat} {high : Bool} {m0 : MachineData} {cp : Caps}
 
+omit [TakesAlloc Stp] in
 /-- **`layout_limb`**, from a walk from `cT t` to its call: its result a record at the frame's 128. -/
-theorem ll_call (hp : Placed code k) {Sl : Nat} (hll : LayoutLimbSpec rt Sl) (hSl : layoutLimbStack Sl + 640 ≤ S)
+theorem ll_call (hp : Placed code k) {Sl : Nat} (hll : LayoutLimbTo Stp rt Sl) (hSl : layoutLimbStack Sl + 640 ≤ S)
     (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0) (hcp : CapsOk S σ0 cell val inOdd fill high m0 cp)
     (hS : 640 ≤ S) {t : Bool} {Sy : SState}
     (hw : run code jt cuts (cT t).i (cT t).S = some [⟨[], Sy, .call layoutLimbLabel 130⟩])
@@ -46,7 +48,7 @@ theorem ll_call (hp : Placed code k) {Sl : Nat} (hll : LayoutLimbSpec rt Sl) (hS
       (coveredP [] (exOf [] []) (cT t) (cL t) 21) = true)
     {fs : List (Nat × FormRs)} (hfs : ∀ q ∈ fs, q.1 = 64) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtL k S σ0 m0 (cT t) (HQ rt σ0 m0 cp val inOdd fill (fun _ => True) (rL fs) []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtL k S σ0 m0 (cL t) (fun g d =>
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtL k S σ0 m0 (cL t) (fun g d =>
       HQ rt σ0 m0 cp val inOdd fill (fun _ => True) (rL (fs ++ [(128, limbRs e o inOdd fill)]) [128]) [] g d ∧ True)
         g' st') st := by
   have hC := ctx h hS
@@ -123,13 +125,14 @@ theorem ll_call (hp : Placed code k) {Sl : Nat} (hll : LayoutLimbSpec rt Sl) (hS
     fun _ => by rw [off]; exact hh0
   exact ⟨_, h1, by rw [h2]; exact List.perm_append_comm⟩
 
+omit [TakesAlloc Stp] in
 /-- **`layout_limb`** from `cT t`. -/
-theorem ll_step (hp : Placed code k) {Sl : Nat} (hll : LayoutLimbSpec rt Sl) (hSl : layoutLimbStack Sl + 640 ≤ S)
+theorem ll_step (hp : Placed code k) {Sl : Nat} (hll : LayoutLimbTo Stp rt Sl) (hSl : layoutLimbStack Sl + 640 ≤ S)
     (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0) (hcp : CapsOk S σ0 cell val inOdd fill high m0 cp)
     (hS : 640 ≤ S) (t : Bool) {fs : List (Nat × FormRs)} (hfs : ∀ q ∈ fs, q.1 = 64) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtL k S σ0 m0 (cT t) (HQ rt σ0 m0 cp val inOdd fill (fun _ => True) (rL fs) []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtL k S σ0 m0 (cL t) (fun g d =>
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtL k S σ0 m0 (cL t) (fun g d =>
       HQ rt σ0 m0 cp val inOdd fill (fun _ => True) (rL (fs ++ [(128, limbRs e o inOdd fill)]) [128]) [] g d ∧ True)
         g' st') st := by
   cases t
@@ -142,14 +145,15 @@ theorem getD12 {s0 : List (Option Node)} (hl : s0.length = 1) {t0 t1 : Option No
   match s0, hl with
   | [_], _ => exact ⟨rfl, rfl⟩
 
+omit [TakesAlloc Stp] in
 /-- **`add(Form::default(), term)`**, from `cL true`: the term moved to the frame's 200, `Form::default()` at 176,
 the sum a record at the frame's 152. -/
-theorem lt_step (hp : Placed code k) {Sa : Nat} (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa + 624 ≤ S)
+theorem lt_step (hp : Placed code k) {Sa : Nat} (hadd : FormAddTo Stp rt Sa) (hSa : formAddStack Sa + 624 ≤ S)
     (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0) (hcp : CapsOk S σ0 cell val inOdd fill high m0 cp)
     (hS : 640 ≤ S) {F L : FormRs} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtL k S σ0 m0 (cL true) (fun g d =>
       HQ rt σ0 m0 cp val inOdd fill (fun _ => True) (rL [(64, F), (128, L)] [128]) [] g d ∧ True) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtL k S σ0 m0 cA (fun g d =>
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtL k S σ0 m0 cA (fun g d =>
       HQ rt σ0 m0 cp val inOdd fill (fun _ => True) (rL [(128, L), (152, ({} : FormRs).add F)] [128]) [] g d ∧ True)
         g' st') st := by
   have hC := ctx h hS

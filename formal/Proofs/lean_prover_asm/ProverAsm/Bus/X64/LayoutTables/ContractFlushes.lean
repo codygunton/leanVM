@@ -1,7 +1,7 @@
 module
 
 public import Elf.X64.Sym.Cfg.RtKeep
-public import ProverAsm.Bus.X64.LayoutTables.Contract
+public import ProverAsm.Bus.X64.LayoutTables.ContractStops
 
 /-!
 # The contracts of `Flushes`' methods that `verifier::layout::tables` calls
@@ -98,6 +98,17 @@ stop entry. -/
 def StateDerivedSpec (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ bP bL lP lL fP fF tP tF, SpecOrStop (Kraken.label! stateDerivedLabel)
     (StateDerivedPre rt S σ bP bL lP lL fP fF tP tF) (StateDerivedPost rt S σ bP bL lP lL fP fF tP tF)
+
+/-- **`StateDerivedSpec` with the stops `Stp`**, for `Wide Stp` or fewer than `2 ^ 32` rows on each side: with
+`AllocStop` the one stop is a failed allocation's entry. -/
+def StateDerivedTo (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ bP bL lP lL fP fF tP tF, Few Stp lP lL →
+    CallTo Stp (Kraken.label! stateDerivedLabel)
+      (StateDerivedPre rt S σ bP bL lP lL fP fF tP tF) (StateDerivedPost rt S σ bP bL lP lL fP fF tP tF)
+
+theorem StateDerivedTo.iff {rt : Runtime} {S : Nat} : StateDerivedTo AtStop rt S ↔ StateDerivedSpec rt S :=
+  ⟨fun h σ bP bL lP lL fP fF tP tF ↦ h σ bP bL lP lL fP fF tP tF (.inl wide_atStop),
+    fun h σ bP bL lP lL fP fF tP tF _ ↦ h σ bP bL lP lL fP fF tP tF⟩
 
 end
 
@@ -216,6 +227,24 @@ def SpecExtendSpec (rt : Runtime) (Sr : Nat) : Prop :=
   ∀ S H σ b l fs ts hs, specExtendStack Sr H ≤ S →
     SpecOrStop (Kraken.label! specExtendLabel) (SpecExtendPre rt S H σ b l fs ts hs) (SpecExtendPost rt S σ b l fs)
 
+/-- `SpecExtendPost`, and the capacity word is as before the call unless `Wide Stp`. -/
+def SpecExtendPostTo (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ : RtState) (b : Buf) (l : Nat)
+    (fs : List FormRs) (m m' : MachineData) : Prop :=
+  SpecExtendPost rt S σ b l fs m m' ∧ (Wide Stp ∨ UsizeAt m'.dmem (reg m .rdi) b.cap)
+
+/-- **`SpecExtendSpec` with the stops `Stp`**, for `Wide Stp` or a `Vec` with room, which then keeps its capacity:
+with `AllocStop` the one stop is a failed allocation's entry. -/
+def SpecExtendTo (Stp : MachineState → Prop) (rt : Runtime) (Sr : Nat) : Prop :=
+  ∀ S H σ b l fs ts hs, specExtendStack Sr H ≤ S → (Wide Stp ∨ l + fs.length ≤ b.cap) →
+    CallTo Stp (Kraken.label! specExtendLabel) (SpecExtendPre rt S H σ b l fs ts hs)
+      (SpecExtendPostTo Stp rt S σ b l fs)
+
+theorem SpecExtendTo.iff {rt : Runtime} {Sr : Nat} : SpecExtendTo AtStop rt Sr ↔ SpecExtendSpec rt Sr :=
+  ⟨fun h S H σ b l fs ts hs hS m hm ↦ (h S H σ b l fs ts hs hS (.inl wide_atStop) m hm).mono fun _ ↦
+      Or.imp_left fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3.1⟩,
+    fun h S H σ b l fs ts hs hS _ m hm ↦ (h S H σ b l fs ts hs hS m hm).mono fun _ ↦ Or.imp_left fun ⟨h1, h2, h3⟩ ↦
+      ⟨h1, h2, h3, .inl wide_atStop⟩⟩
+
 end
 
 /-- The stack `counted`'s closure needs: its 144 bytes (the return address, three pushes, 112 bytes of locals) and
@@ -277,6 +306,17 @@ most `H`: a capacity overflow or a failed allocation ends at `raw_vec::handle_er
 def CountedClosureSpec (rt : Runtime) (Sr : Nat) : Prop :=
   ∀ S H σ p s pre suf tp ts fc tc, countedClosureStack Sr H ≤ S → SpecOrStop (Kraken.label! countedClosureLabel)
     (CountedClosurePre rt S H σ p s pre suf tp ts fc tc) (CountedClosurePost rt S σ pre suf fc tc)
+
+/-- **`CountedClosureSpec` with the stops `Stp`**, for `Wide Stp` or fewer than `2 ^ 32` forms in the suffix: with
+`AllocStop` the one stop is a failed allocation's entry. -/
+def CountedClosureTo (Stp : MachineState → Prop) (rt : Runtime) (Sr : Nat) : Prop :=
+  ∀ S H σ p s pre suf tp ts fc tc, countedClosureStack Sr H ≤ S → (Wide Stp ∨ suf.length < 2 ^ 32) →
+    CallTo Stp (Kraken.label! countedClosureLabel)
+      (CountedClosurePre rt S H σ p s pre suf tp ts fc tc) (CountedClosurePost rt S σ pre suf fc tc)
+
+theorem CountedClosureTo.iff {rt : Runtime} {Sr : Nat} : CountedClosureTo AtStop rt Sr ↔ CountedClosureSpec rt Sr :=
+  ⟨fun h S H σ p s pre suf tp ts fc tc hS ↦ h S H σ p s pre suf tp ts fc tc hS (.inl wide_atStop),
+    fun h S H σ p s pre suf tp ts fc tc hS _ ↦ h S H σ p s pre suf tp ts fc tc hS⟩
 
 end
 

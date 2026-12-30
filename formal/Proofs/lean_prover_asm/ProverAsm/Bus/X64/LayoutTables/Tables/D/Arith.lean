@@ -22,7 +22,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {m0 d1 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {m0 d1 : MachineData}
 
 /-- **A table of references of the entry, for a callee** entered at the frame's base: as `TablesPreI` has it, none
 of it the runtime's. -/
@@ -129,9 +130,10 @@ theorem blocks_fl {r : GRecs} (hfl : r.fl = none) (f : FlushesRs) (s : GShape) (
     Bool.false_eq_true, ite_false, List.nil_append, List.append_nil]
   omega
 
+omit [TakesAlloc Stp] in
 /-- **`flushes_arith(opcode, multiply)`**, from a cut `A` of G to `B`: the records `r`, without a `Flushes`, get
 `flushesArithRs opcode multiply` at the frame's `r.fo`, the call's new blocks its own; the other records kept. -/
-theorem g_flushesArith (hfa : FlushesArithSpec rt Sr) (hSr : flushesArithStack Sr + 2064 ≤ S)
+theorem g_flushesArith (hfa : FlushesArithTo Stp rt Sr) (hSr : flushesArithStack Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool}
     (hAr : A.rs.take 10 = rsGb buf) (hBr : B.rs = A.rs.take 10) (hAl : LabsOk A = true) (hBal : B.aliases = [])
     (hBb : B.bounds = alignedG) (hbn : BornG A = true) {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat}
@@ -150,7 +152,7 @@ theorem g_flushesArith (hfa : FlushesArithSpec rt Sr) (hSr : flushesArithStack S
     (hrec : ∀ q ∈ r.recs, q.1 + q.2 ≤ r.fo ∨ r.fo + 48 ≤ q.1) (hrec2 : ∀ q ∈ r.recs, q.1 + q.2 ≤ 2072)
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + n)) →
       gC [] [] [] (A.envAt k g st.data) d2 j = g j := by exact fun _ _ _ => rfl) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtT k S σ0 m0 B
       (GFacts rt σ0 m0 n { r with fl := some (flushesArithRs op mul) } []) g' st2) st1 := by
   have hS : 2064 ≤ S := by unfold flushesArithStack at hSr; omega
   have hb0 := frame_region (d := st.data) hA hA0

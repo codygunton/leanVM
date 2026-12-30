@@ -55,7 +55,8 @@ theorem names_last : keccakColumnsRs.take 137 = keccakColumnsRs.take 135 ++ ["cn
   refine ⟨?_, ?_⟩ <;> decide +kernel
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **The columns as phase B has them**: A's records with all 137 names, the length 137 at the frame's 1192, are
 B's at its entry (`rB0`), for ghosts with A's result's buffer (ghost 22). -/
@@ -194,31 +195,31 @@ theorem exit_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
 frame's 1176 (B's records `rB0`), or a stop entry (a failed allocation). The callees: `malloc` (`Sr` bytes of
 stack), `memcpy` (`Sm`), `format_inner` (`Sf`) and the names' chain's `size_hint`. -/
 theorem phaseA (hp : Placed code k) {Sm Sf : Nat} (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S)
-    (hcpy : MemcpySpec Sm) (hSm : Sm + 2064 ≤ S) (hfmt : FormatSpecI rt Sf) (hSf : Sf + 2064 ≤ S)
+    (hcpy : MemcpySpec Sm) (hSm : Sm + 2064 ≤ S) (hfmt : FormatTo Stp rt Sf) (hSf : Sf + 2064 ≤ S)
     (hhint : ColumnsHintSpec) (hSh : columnsHintStack + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0) :
     Eventually (step1 Host.exe)
-      (fun st => AtStop st ∨ ∃ g, AtT k S σ0 m0 bA (GFacts rt σ0 m0 0 rB0 []) g st) ⟨m0, Host.addrOf k⟩ := by
+      (fun st => Stp st ∨ ∃ g, AtT k S σ0 m0 bA (GFacts rt σ0 m0 0 rB0 []) g st) ⟨m0, Host.addrOf k⟩ := by
   have hS : 2064 ≤ S := by omega
   refine Eventually.bind (entA_step hp hpre hS) fun st ⟨g, hA⟩ => ?_
   refine Eventually.bind (aE_step hp hmal hSr hpre hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (aM0_step hp hpre hS hA) fun st h => ?_
+  refine Eventually.bind (aM0_step (Stp := Stp) hp hpre hS hA) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inl h)
-  refine Eventually.bind (aB0_step hp hhint hSh hpre hA) fun st h => ?_
+  refine Eventually.bind (aB0_step (Stp := Stp) hp hhint hSh hpre hA) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inl h)
   refine Eventually.bind (aH1_step hp hmal hSr hpre hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (aM1_step hp hpre hS hA) fun st h => ?_
+  refine Eventually.bind (aM1_step (Stp := Stp) hp hpre hS hA) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inl h)
-  refine Eventually.bind (aB1_step hp hhint hSh hpre hA) fun st h => ?_
+  refine Eventually.bind (aB1_step (Stp := Stp) hp hhint hSh hpre hA) fun st h => ?_
   obtain h | ⟨g', hA⟩ := h
   · exact .done _ (.inl h)
   have e : g' 104 = g 104 := hA.p.2.1
   have hA := hA.reP (P' := fun g'' d => AFacts rt σ0 m0 { rCb with ws := [] ++ hintWs } [(g' 104, 3288)] g'' d ∧
     (g'' 104).toNat % 8 = 0) ⟨by rw [e]; exact hA.p.1, hA.p.2.2⟩
   refine Eventually.bind (aH2_step hp hpre hS hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (names_from hp hmal hSr hcpy hSm hpre 18 0 rfl (by omega) hA) fun st h => ?_
+  refine Eventually.bind (names_from (Stp := Stp) hp hmal hSr hcpy hSm hpre 18 0 rfl (by omega) hA) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inl h)
   refine Eventually.bind (loop_in hp hfmt hSf hpre hA) fun st h => ?_

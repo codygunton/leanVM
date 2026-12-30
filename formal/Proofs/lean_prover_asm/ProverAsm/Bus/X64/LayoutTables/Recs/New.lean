@@ -25,13 +25,15 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr F N : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr F N : Nat} {σ0 : RtState} {m0 : MachineData}
 
+omit [TakesAlloc Stp] in
 /-- **A call that hands out blocks and writes a record of 24 bytes on the frame at `o`**, RDI pointing to it, which
 the runtime does not take: `held_call` taking no record; the contract's new blocks `bs` (`NewBlocks`) the new
 records `r'`'s besides `r`'s. -/
 theorem held_new {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState → MachineData → MachineData → Prop}
-    (hspec : ∀ σ, SpecOrStop (Kraken.label! l) (Pc σ) (Qc σ)) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S)
+    (hspec : ∀ σ, CallTo Stp (Kraken.label! l) (Pc σ) (Qc σ)) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S)
     {A B : Cut2} {p : Nat} (hBl : B.rs.length ≤ p) (hBal : B.aliases = [])
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {P : (Nat → BitVec 64) → Prop} {r r' : GRecs}
     {pad : List (BitVec 64 × Nat)} {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
@@ -58,7 +60,7 @@ theorem held_new {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtSta
       (GAt r d2.dmem (frB F m0) s → ∃ s', GAt r' d2.dmem (frB F m0) s' ∧ (s'.blocks r').Perm (bs ++ s.blocks r)))
     {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ d2, Q (gC σs res [] (A.envAt k g st.data) d2)) :
     Eventually (step1 Host.exe)
-      (fun st2 => AtStop st2 ∨ ∃ g', At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) B
+      (fun st2 => Stp st2 ∨ ∃ g', At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) B
         (fun g' d => Held rt σ0 m0 F Q r' (padF g') g' d) g' st2 (rtRel σ0.own)) st1 := by
   have hrdi1 : reg st1.data .rdi = frB F m0 + BitVec.ofNat 64 o := (hm.regs .rdi _ hrdi).trans (hstd.ptr o)
   refine held_call (rk := r) (r' := r') (ws := [(o, 24)]) (Pc := fun σ _ => Pc σ) (Qc := fun σ _ => Qc σ)

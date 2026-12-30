@@ -66,7 +66,8 @@ def RecsIn (F : Nat) (r : GRecs) : Prop := ∀ q ∈ r.recs, q.1 + q.2 ≤ F + 8
 instance (F : Nat) (r : GRecs) : Decidable (RecsIn F r) := by unfold RecsIn; infer_instance
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr F N : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr F N : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- The frame's region at a cut. -/
 theorem RegsOk.frame' {c : Cut2} {g : Nat → BitVec 64} (h : RegsOk F N σ0 S m0 c g) {d : MachineData} :
@@ -390,6 +391,7 @@ theorem held_after (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) {A B : Cut2} {p
       exact .inr (.inl (newBlk_byte hC hnb ((hbl q.1 (.inl hpq.1) b sz hb').2 i hi)).1)
     · exact .inl (covered_spec (gC_gok _ _ _ _ _) hcq ⟨q, List.mem_singleton_self _, b, sz, hb, h1, h2⟩)
 
+omit [TakesAlloc Stp] in
 /-- **A call into the runtime from a cut `A` to `B`**, the callee entered at the frame's base. For the records `s`
 before (`r`), the instance names those the call keeps (`rk`, their memory `sk`) and the blocks of the others, which
 the call takes (`gone`). The contract (`Pc`, `Qc`, for each runtime state) writes the caller's bytes `G`: the frame's
@@ -400,7 +402,7 @@ regions; those of `A` from `N` on are blocks the code is filling, kept or not. T
 registers (`res`) or words of `A`'s regions (`resM`). -/
 theorem held_call {l : Label} {Pc : RtState → GShape → MachineData → Prop}
     {Qc : RtState → GShape → MachineData → MachineData → Prop}
-    (hspec : ∀ σ s, SpecOrStop (Kraken.label! l) (Pc σ s) (Qc σ s)) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S)
+    (hspec : ∀ σ s, CallTo Stp (Kraken.label! l) (Pc σ s) (Qc σ s)) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S)
     {A B : Cut2} {p : Nat} (hBl : B.rs.length ≤ p) (hBal : B.aliases = [])
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {P : (Nat → BitVec 64) → Prop} {r rk r' : GRecs}
     {pad : List (BitVec 64 × Nat)} {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
@@ -439,7 +441,7 @@ theorem held_call {l : Label} {Pc : RtState → GShape → MachineData → Prop}
           ∃ s', GAt r' d2.dmem ((rspOf m0 - BitVec.ofNat 64 F)) s' ∧ (s'.blocks r').Perm (bs ++ (Y ++ sk.blocks rk))))
     {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ d2, Q (gC σs res resM (A.envAt k g st.data) d2)) :
     Eventually (step1 Host.exe)
-      (fun st2 => AtStop st2 ∨ ∃ g', At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) B
+      (fun st2 => Stp st2 ∨ ∃ g', At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) B
         (fun g' d => Held rt σ0 m0 F Q r' (padF g') g' d) g' st2 (rtRel σ0.own)) st1 := by
   obtain ⟨hdf, -, hpk, σ, s, hrt, hperm, hnb, hat⟩ := hF
   obtain ⟨sk, gone, Y, hsk, hsplit, hbK, hQ'⟩ := hQ s hat

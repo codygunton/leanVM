@@ -52,7 +52,8 @@ theorem blkK [Kraken.Labels] {c : Cut2} (h1 : c.rs = rs0 ++ [(50, 544), (51, 8)]
     omega) hL
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr H : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : Nat} {fA : FormRs}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr H : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : Nat} {fA : FormRs}
   {tA : Option Node} {cs : List Nat} {m0 : MachineData}
 
 /-- The state at the zero leaf of a limb, the records `fs`. -/
@@ -70,7 +71,7 @@ abbrev AtD (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData)
 theorem present0 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hSr : Sr + 224 ≤ S)
     (h : MemoryColsPre rt S H σ0 bP bL lP lL fA tA cs m0) (hi : 0 < cs.length) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtZ k rt S σ0 m0 cs (a 0) [] g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       AtD k rt S σ0 m0 cs (d1 0) [] cs[0] st') st := by
   have hS : 224 ≤ S := by omega
   have hrc : g 2 = colA cs m0 0 := by
@@ -82,7 +83,7 @@ theorem present0 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpe
     (j := 51) (p := 9) (Q := PV cs m0 cs[0]) hp hmal hSr h wA0 rfl (by decide) (by decide) rfl rfl (fun _ h => h)
     (fun g L hL => blkZ rfl rfl hL) a0_call (by decide) (by decide) a0_regs (by decide) (by decide) a0_un recsIn hA
     (fun _ => rfl) (fun _ => rfl) fun _ hg => ⟨hg, hrd⟩) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (blk_step (r := rK []) (A := i1 0) (B := j1 0) (j := 51) (sz := 8)
+  refine Eventually.bind (blk_step (Stp := Stp) (r := rK []) (A := i1 0) (B := j1 0) (j := 51) (sz := 8)
     (padF := fun g => [(g 50, 544)]) (P := PV cs m0 cs[0]) hp h hS wI0 rfl (by decide) rfl (by decide) rfl (by decide)
     (by decide) (fun _ h => h.1) (fun g => blkZ rfl rfl fun _ hx => hx) i0_edge (by decide) hA fun _ _ hq => nomatch hq)
     fun st h1 => ?_
@@ -92,7 +93,7 @@ theorem present0 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpe
     (padF := fun g => [(g 50, 544), (g 51, 8)]) (j := 52) (p := 10) (Q := PV cs m0 cs[0]) hp hmal hSr h wJ0 rfl
     (by decide) (by decide) rfl rfl (fun _ h => h.1) (fun g L hL => blkK rfl rfl hL) j0_call (by decide) (by decide)
     j0_regs (by decide) (by decide) j0_un recsIn hA (fun _ => rfl) (fun _ => rfl) fun _ hg => hg) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (blk_step (r := rK []) (A := k1 0) (B := l1 0) (j := 52) (sz := 544)
+  refine Eventually.bind (blk_step (Stp := Stp) (r := rK []) (A := k1 0) (B := l1 0) (j := 52) (sz := 544)
     (padF := fun g => [(g 50, 544), (g 51, 8)]) (P := PV cs m0 cs[0]) hp h hS wK0 rfl (by decide) rfl (by decide) rfl
     (by decide) (by decide) (fun _ h => h.1) (fun g => blkK rfl rfl fun _ hx => hx) k0_edge (by decide) hA fun _ _ hq =>
     nomatch hq) fun st h1 => ?_
@@ -109,7 +110,7 @@ theorem present0 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpe
 theorem present1 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hSr : Sr + 224 ≤ S)
     (h : MemoryColsPre rt S H σ0 bP bL lP lL fA tA cs m0) (hi : 1 < cs.length) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtZ k rt S σ0 m0 cs (a 1) [(104, val cs 0)] g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       AtD k rt S σ0 m0 cs (d1 1) [(104, val cs 0)] cs[1] st') st := by
   have hS : 224 ≤ S := by omega
   have hrd := col_read h hS hA (by decide) hi (rc := colR 1) (congrArg (fun b => some (b, 8)) hA.p.2.1.1)
@@ -117,7 +118,7 @@ theorem present1 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpe
     (j := 51) (p := 9) (Q := PV cs m0 cs[1]) hp hmal hSr h wA1 rfl (by decide) (by decide) rfl rfl (fun _ h => h)
     (fun g L hL => blkZ rfl rfl hL) a1_call (by decide) (by decide) a1_regs (by decide) (by decide) a1_un recsIn hA
     (fun _ => rfl) (fun _ => rfl) fun _ hg => ⟨hg, hrd⟩) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (blk_step (r := rK [(104, val cs 0)]) (A := i1 1) (B := j1 1) (j := 51) (sz := 8)
+  refine Eventually.bind (blk_step (Stp := Stp) (r := rK [(104, val cs 0)]) (A := i1 1) (B := j1 1) (j := 51) (sz := 8)
     (padF := fun g => [(g 50, 544)]) (P := PV cs m0 cs[1]) hp h hS wI1 rfl (by decide) rfl (by decide) rfl (by decide)
     (by decide) (fun _ h => h.1) (fun g => blkZ rfl rfl fun _ hx => hx) i1_edge (by decide) hA fun _ _ hq => nomatch hq)
     fun st h1 => ?_
@@ -127,7 +128,8 @@ theorem present1 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpe
     (padF := fun g => [(g 50, 544), (g 51, 8)]) (j := 52) (p := 10) (Q := PV cs m0 cs[1]) hp hmal hSr h wJ1 rfl
     (by decide) (by decide) rfl rfl (fun _ h => h.1) (fun g L hL => blkK rfl rfl hL) j1_call (by decide) (by decide)
     j1_regs (by decide) (by decide) j1_un recsIn hA (fun _ => rfl) (fun _ => rfl) fun _ hg => hg) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (blk_step (r := rK [(104, val cs 0)]) (A := k1 1) (B := l1 1) (j := 52) (sz := 544)
+  refine Eventually.bind (blk_step (Stp := Stp) (r := rK [(104, val cs 0)]) (A := k1 1) (B := l1 1) (j := 52)
+      (sz := 544)
     (padF := fun g => [(g 50, 544), (g 51, 8)]) (P := PV cs m0 cs[1]) hp h hS wK1 rfl (by decide) rfl (by decide) rfl
     (by decide) (by decide) (fun _ h => h.1) (fun g => blkK rfl rfl fun _ hx => hx) k1_edge (by decide) hA fun _ _ hq =>
     nomatch hq) fun st h1 => ?_
@@ -144,7 +146,7 @@ theorem present1 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpe
 theorem present2 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hSr : Sr + 224 ≤ S)
     (h : MemoryColsPre rt S H σ0 bP bL lP lL fA tA cs m0) (hi : 2 < cs.length) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtZ k rt S σ0 m0 cs (a 2) [(104, val cs 0), (128, val cs 1)] g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       AtD k rt S σ0 m0 cs (d1 2) [(104, val cs 0), (128, val cs 1)] cs[2] st') st := by
   have hS : 224 ≤ S := by omega
   have hrd := col_read h hS hA (by decide) hi (rc := colR 2) (congrArg (fun b => some (b, 8)) hA.p.2.1.2.1)
@@ -152,7 +154,8 @@ theorem present2 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpe
     (padF := fun g => [(g 50, 544)]) (j := 51) (p := 9) (Q := PV cs m0 cs[2]) hp hmal hSr h wA2 rfl (by decide)
     (by decide) rfl rfl (fun _ h => h) (fun g L hL => blkZ rfl rfl hL) a2_call (by decide) (by decide) a2_regs
     (by decide) (by decide) a2_un recsIn hA (fun _ => rfl) (fun _ => rfl) fun _ hg => ⟨hg, hrd⟩) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (blk_step (r := rK [(104, val cs 0), (128, val cs 1)]) (A := i1 2) (B := j1 2) (j := 51)
+  refine Eventually.bind (blk_step (Stp := Stp) (r := rK [(104, val cs 0), (128, val cs 1)]) (A := i1 2) (B := j1 2)
+      (j := 51)
     (sz := 8) (padF := fun g => [(g 50, 544)]) (P := PV cs m0 cs[2]) hp h hS wI2 rfl (by decide) rfl (by decide) rfl
     (by decide) (by decide) (fun _ h => h.1) (fun g => blkZ rfl rfl fun _ hx => hx) i2_edge (by decide) hA fun _ _ hq =>
     nomatch hq) fun st h1 => ?_
@@ -162,7 +165,8 @@ theorem present2 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpe
     (padF := fun g => [(g 50, 544), (g 51, 8)]) (j := 52) (p := 10) (Q := PV cs m0 cs[2]) hp hmal hSr h wJ2 rfl
     (by decide) (by decide) rfl rfl (fun _ h => h.1) (fun g L hL => blkK rfl rfl hL) j2_call (by decide) (by decide)
     j2_regs (by decide) (by decide) j2_un recsIn hA (fun _ => rfl) (fun _ => rfl) fun _ hg => hg) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (blk_step (r := rK [(104, val cs 0), (128, val cs 1)]) (A := k1 2) (B := l1 2) (j := 52)
+  refine Eventually.bind (blk_step (Stp := Stp) (r := rK [(104, val cs 0), (128, val cs 1)]) (A := k1 2) (B := l1 2)
+      (j := 52)
     (sz := 544) (padF := fun g => [(g 50, 544), (g 51, 8)]) (P := PV cs m0 cs[2]) hp h hS wK2 rfl (by decide) rfl
     (by decide) rfl (by decide) (by decide) (fun _ h => h.1) (fun g => blkK rfl rfl fun _ hx => hx) k2_edge (by decide)
     hA fun _ _ hq => nomatch hq) fun st h1 => ?_
@@ -191,7 +195,8 @@ theorem val_none {i : Nat} (hi : cs.length ≤ i) : val cs i = constant 0 := by
 theorem next_zero (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 224 ≤ S)
     (h : MemoryColsPre rt S H σ0 bP bL lP lL fA tA cs m0) {i : Nat} (hi : i < 2) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtF k 224 S σ0 m0 (u i) (Held rt σ0 m0 224 (PC cs m0) (rK (recs cs (i + 1))) []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtZ k rt S σ0 m0 cs (z (i + 1)) (recs cs (i + 1)) g' st')
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtZ k rt S σ0 m0 cs (z (i + 1)) (recs cs (i + 1)) g'
+        st')
       st := by
   have hS : 224 ≤ S := by omega
   match i, hi with
@@ -216,7 +221,7 @@ theorem next_zero (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 224
 theorem first_zero (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 224 ≤ S)
     (h : MemoryColsPre rt S H σ0 bP bL lP lL fA tA cs m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 224 S σ0 m0 s0 (Held rt σ0 m0 224 (PC cs m0) (rK (recs cs 0)) []) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtZ k rt S σ0 m0 cs (z 0) (recs cs 0) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtZ k rt S σ0 m0 cs (z 0) (recs cs 0) g' st') st := by
   have hS : 224 ≤ S := by omega
   refine Eventually.bind (mal_step (r := rK []) (A := s0) (B := p 0) (padF := fun _ => []) (j := 50) (p := 8)
     (Q := PC cs m0) hp hmal hSr h wS0 rfl (by decide) (by decide) rfl rfl (fun _ h => h)
@@ -232,7 +237,7 @@ theorem first_zero (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 22
 theorem limb0 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hSr : Sr + 224 ≤ S)
     (h : MemoryColsPre rt S H σ0 bP bL lP lL fA tA cs m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtZ k rt S σ0 m0 cs (z 0) (recs cs 0) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 224 S σ0 m0 (u 0)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 224 S σ0 m0 (u 0)
       (Held rt σ0 m0 224 (PC cs m0) (rK (recs cs 1)) []) g' st') st := by
   have hS : 224 ≤ S := by omega
   have hi : 0 < cs.length := (cols_len h).2.1
@@ -243,7 +248,7 @@ theorem limb0 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpec r
           show some (g 2, 8) = _
           rw [h2, colA_of hi]
           simp) hA hm hpc⟩, trivial⟩) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (present0 hp hmal hfree hSr h hi hA) fun st h1 => ?_
+  refine Eventually.bind (present0 (Stp := Stp) hp hmal hfree hSr h hi hA) fun st h1 => ?_
   obtain h1 | ⟨y, l, b, s, g, hpk, hA⟩ := h1
   · exact .done _ (.inl h1)
   refine Eventually.mono (form_step (A := d1 0) (B := u 0) (p := 8) (fs := []) (o := 104) hp h hS wD0 (by decide)
@@ -259,7 +264,7 @@ theorem limb0 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpec r
 theorem limb1 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hSr : Sr + 224 ≤ S)
     (h : MemoryColsPre rt S H σ0 bP bL lP lL fA tA cs m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtZ k rt S σ0 m0 cs (z 1) (recs cs 1) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 224 S σ0 m0 (u 1)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 224 S σ0 m0 (u 1)
       (Held rt σ0 m0 224 (PC cs m0) (rK (recs cs 2)) []) g' st') st := by
   have hS : 224 ≤ S := by omega
   obtain ⟨hl, h0, -⟩ := cols_len h
@@ -294,7 +299,7 @@ theorem limb1 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpec r
         rfl
       rw [e]
       exact hA
-    refine Eventually.bind (present1 hp hmal hfree hSr h hi hA) fun st h1 => ?_
+    refine Eventually.bind (present1 (Stp := Stp) hp hmal hfree hSr h hi hA) fun st h1 => ?_
     obtain h1 | ⟨y, l, b, s, g, hpk, hA⟩ := h1
     · exact .done _ (.inl h1)
     refine Eventually.mono (form_step (A := d1 1) (B := u 1) (p := 8) (fs := [(104, val cs 0)]) (o := 128) hp h hS wD1
@@ -314,7 +319,7 @@ abbrev recsV (cs : List Nat) : List (Nat × FormRs) := [(24, val cs 0), (48, val
 theorem limb2 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hSr : Sr + 224 ≤ S)
     (h : MemoryColsPre rt S H σ0 bP bL lP lL fA tA cs m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtZ k rt S σ0 m0 cs (z 2) (recs cs 2) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtF k 224 S σ0 m0 v
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 224 S σ0 m0 v
       (Held rt σ0 m0 224 (PC cs m0) (rK (recsV cs)) []) g' st') st := by
   have hS : 224 ≤ S := by omega
   obtain ⟨hl, h0, h3⟩ := cols_len h
@@ -351,7 +356,7 @@ theorem limb2 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpec r
         rfl
       rw [e]
       exact hA
-    refine Eventually.bind (present2 hp hmal hfree hSr h hi hA) fun st h1 => ?_
+    refine Eventually.bind (present2 (Stp := Stp) hp hmal hfree hSr h hi hA) fun st h1 => ?_
     obtain h1 | ⟨y, l, b, s, g, hpk, hA⟩ := h1
     · exact .done _ (.inl h1)
     refine Eventually.mono (form_step (A := d1 2) (B := v) (p := 1) (fs := [(104, val cs 0), (128, val cs 1)]) (o := 72)

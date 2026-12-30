@@ -27,7 +27,8 @@ set_option Elab.async false
 theorem sdRodata_pos : ∀ t ∈ stateDerivedRodata, 0 < t.2.length := by decide
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {mul : Bool} {m0 d1 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {mul : Bool} {m0 d1 : MachineData}
 
 omit [Host] in
 /-- The blocks of the `Flushes`' buffers and of forms: none empty. -/
@@ -75,10 +76,11 @@ theorem stateDerivedPreA (h : FlushesArithPre rt S σ0 mul m0) (hC : Ctx 688 S [
   obtain ⟨h1, h2, h3, h4⟩ := hc c (by simp only [List.mem_singleton] at hc'; simp [hc'])
   exact ⟨h1, h2, fun r hr => h3 r (by simpa [frameAreas, List.append_assoc] using hr), h4⟩
 
+omit [TakesAlloc Stp] in
 /-- **`state_derived(pc, fp, next pc, next fp)`**, from a cut `A` to `B` (no block being filled): the empty
 `Flushes` at the frame's `fo` (the records `r0`, none, plus it) gets its first row, the two forms `fP` at `op` and
 `fF` at `of`, the last two records, moved into it; the other records kept. -/
-theorem a_stateDerived (hsd : StateDerivedSpec rt Sr) (hSr : Sr + 688 ≤ S) (h : FlushesArithPre rt S σ0 mul m0)
+theorem a_stateDerived (hsd : StateDerivedTo Stp rt Sr) (hSr : Sr + 688 ≤ S) (h : FlushesArithPre rt S σ0 mul m0)
     {A B : Cut2} (hAs : Std A = true) (hAd : DirtyOk 688 A = true) {p : Nat} (hBl : B.rs.length ≤ p)
     (hBal : B.aliases = []) (hBb : B.bounds = []) {P : (Nat → BitVec 64) → Prop} {r0 : GRecs}
     (hfl0 : r0.fl = none) {fs0 : List (Nat × FormRs)} {fo op of pc fp : Nat} (hfo : r0.fo = fo) {fP fF : FormRs}
@@ -104,7 +106,7 @@ theorem a_stateDerived (hsd : StateDerivedSpec rt Sr) (hSr : Sr + 688 ≤ S) (h 
       q.1 + q.2 ≤ w.1 ∨ w.1 + w.2 ≤ q.1)
     (hrec2 : RecsIn 688 { r0 with fs := fs0 })
     (hP : ∀ d2, P (gC [] [] [] (A.envAt k g st.data) d2)) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtA k S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtA k S σ0 m0 B
       (Held rt σ0 m0 688 P { r0 with fl := some (({} : FlushesRs).stateDerived pc fp fP fF), fs := fs0 } []) g' st2)
       st1 := by
   have hC := ctx h (by omega)
@@ -138,7 +140,8 @@ theorem a_stateDerived (hsd : StateDerivedSpec rt Sr) (hSr : Sr + 688 ≤ S) (h 
       (s.forms.getD fs0.length none) (s.forms.getD (fs0.length + 1) none))
     (Qc := fun σ s => StateDerivedPost rt Sr σ s.fl.push.buf s.fl.pull.buf 0 0 fP fF
       (s.forms.getD fs0.length none) (s.forms.getD (fs0.length + 1) none))
-    (fun σ s => hsd σ _ _ _ _ _ _ _ _) hC hSr hBl hBal hA hstd hm hpc hF (fun w hw' => (hw w hw').2.1) hok hcv hrsp
+    (fun σ s => hsd σ _ _ _ _ _ _ _ _ (.inr (by decide))) hC hSr hBl hBal hA hstd hm hpc hF
+        (fun w hw' => (hw w hw').2.1) hok hcv hrsp
     hrec hrec2 (fun d2 q hq => by rw [hBb] at hq; cases hq) (fun _ => rfl)
     (fun σ s hrt hperm hnb hat hrsp1 hk0 hdf => ?_) (fun s hat => ?_) hP
   · -- `state_derived`'s precondition

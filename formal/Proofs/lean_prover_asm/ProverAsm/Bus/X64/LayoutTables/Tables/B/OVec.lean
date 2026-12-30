@@ -43,7 +43,8 @@ theorem perm_pairs {α β : Type _} (l : List α) (a b : α → β) :
     exact (List.Perm.swap (b x) (a x) []).append ih
 
 section
-variable [Host] {k : Nat} {σ0 : RtState} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {σ0 : RtState} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
   {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st : MachineState}
 
@@ -136,7 +137,8 @@ theorem inline_formK (hA : At2 k m0 fsz Out H c P g st (rtRel σ0.own)) {Sy : SS
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **A `Vec<Form>` built in its buffer, a record**, across a leaf from a cut `A` of G whose records are `r0`: the
 buffer (region `rb`, the block `(gb, 24 · m)` being filled) holds in slot `i < m` the one-term form `col(ns[i], 0)`
@@ -239,10 +241,11 @@ theorem GFacts.vecInl (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {A : Cut
     exact ((hvb.symm.append_right _).trans hbs2.symm).append_left _)
 
 
+omit [TakesAlloc Stp] in
 /-- **`g_rows`, `B` keeping `A`'s first `p` regions** (its label regions with them). -/
 theorem g_rowsL {l : Label} {S' : Nat} {Pc : RtState → GShape → MachineData → Prop}
     {Qc : RtState → GShape → MachineData → MachineData → Prop}
-    (hspec : ∀ σ s, SpecOrStop (Kraken.label! l) (Pc σ s) (Qc σ s)) (hSr : S' + 2064 ≤ S)
+    (hspec : ∀ σ s, CallTo Stp (Kraken.label! l) (Pc σ s) (Qc σ s)) (hSr : S' + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true)
     {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) {p : Nat} (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p)
         (hAl : LabsOk A = true)
@@ -274,7 +277,7 @@ theorem g_rowsL {l : Label} {S' : Nat} {Pc : RtState → GShape → MachineData 
       st1.data.df = false → Pc σ s st1.data)
     (hQc : ∀ σ s d2, Qc σ s st1.data d2 → RowsPost rt S' σ (fr0 m0 + BitVec.ofNat 64 r.fo) s.fl.push.buf
       s.fl.pull.buf f.push.length f.pull.length push pull (X s) st1.data d2) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtT k S σ0 m0 B
       (GFacts rt σ0 m0 n { rk with fl := some (f.pair push pull) } []) g' st2) st1 := by
   refine Eventually.mono (g_callG (Sr := S') (l := l) (B := B) (σs := []) (res := []) (padF := fun _ => []) (r := r)
     (rk := rk) (r' := { rk with fl := some (f.pair push pull) }) (ws := (r.fo, 48) :: ws) (Pc := Pc) (Qc := Qc)
@@ -324,8 +327,9 @@ theorem g_rowsL {l : Label} {S' : Nat} {Pc : RtState → GShape → MachineData 
       omega
 
 
+omit [TakesAlloc Stp] in
 /-- **`g_bytecode`, `B` keeping `A`'s first `p` regions** (its label regions with them). -/
-theorem g_bytecodeL (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
+theorem g_bytecodeL (hbc : BytecodeTo Stp rt Sr) (hSr : bytecodeStack Sr 0 + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf)
     {p : Nat} (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p) (hAl : LabsOk A = true) (hBal : B.aliases = [])
         (hBb : B.bounds = alignedG)
@@ -355,8 +359,10 @@ theorem g_bytecodeL (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 2064 
       q.1 + q.2 ≤ w.1 ∨ w.1 + w.2 ≤ q.1)
     (hrec2 : ∀ q ∈ ({ r0 with fl := none } : GRecs).recs, q.1 + q.2 ≤ 2072)
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + n)) →
-      gC [] [] [] (A.envAt k g st.data) d2 j = g j := by exact fun _ _ _ => rfl) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtT k S σ0 m0 B
+      gC [] [] [] (A.envAt k g st.data) d2 j = g j := by exact fun _ _ _ => rfl)
+    (hfew : Few Stp f.push.length f.pull.length := by exact .inr (by decide +kernel))
+    (hsmall : Wide Stp ∨ ops.length + 1 < 2 ^ 32 := by exact .inr (by decide +kernel)) :
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtT k S σ0 m0 B
       (GFacts rt σ0 m0 n { r0 with fl := some (f.bytecode pc cnt op ops) } []) g' st2) st1 := by
   have hS : 2064 ≤ S := le_trans (Nat.le_add_left _ _) hSr
   have hb0 := frame_region (d := st.data) hA hA0
@@ -381,7 +387,7 @@ theorem g_bytecodeL (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 2064 
     (rk := { r0 with fl := none }) (push := (rowOf (({} : FlushesRs).bytecode pc cnt op ops)).1)
     (pull := (rowOf (({} : FlushesRs).bytecode pc cnt op ops)).2)
     (X := fun s => (s.vecs.getD 0 vD).blocks) (sk := fun s => { s with vecs := [] }) (ws := [(oV, 24)])
-    (fun σ s => hbc _ σ _ _ _ _ _ _ le_rfl) hSr hpre hA0 hB0 hAr hp10 hBr hAl hBal hBb hbn
+    (fun σ s => hbc _ σ _ _ _ _ _ _ le_rfl hfew hsmall) hSr hpre hA0 hB0 hAr hp10 hBr hAl hBal hBb hbn
     hfl0 rfl rfl rfl rfl hA hm hpc hF
     (fun s hat => ?_) hbl (fun w hw' => (hw w hw').2.1) hok hcv hrsp hrec hrec2 hg
     (fun σ s hrt hperm hnb hat hrsp hk0 hdf => ?_) (fun σ s d2 hq => ?_)

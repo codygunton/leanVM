@@ -37,11 +37,12 @@ section
 variable [Kraken.Labels]
 
 /-- **Before a pass**, the forms `fs` in the result: the direction flag clear, the counter's tree as at the entry,
-the ghosts `fx` at their values, the runtime at some `σ`, the `Vec` at the frame's offset 16 (`Built`). -/
-def Inv (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (tc : Option Node) (fx : List (Nat × BitVec 64))
-    (fs : List FormRs) : (Nat → BitVec 64) → MachineData → Prop :=
+the ghosts `fx` at their values, the runtime at some `σ`, the `Vec` at the frame's offset 16 (`Built`), with
+room for `N` forms unless `W`. -/
+def Inv (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (tc : Option Node) (W : Prop) (N : Nat)
+    (fx : List (Nat × BitVec 64)) (fs : List FormRs) : (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ KeptXs (formBlocks tc) m0 d ∧ (∀ q ∈ fx, g q.1 = q.2) ∧
-    ∃ σ sh, RtOk rt σ0 m0 σ d ∧ Built σ0 m0 σ d (frAt m0 16) fs sh
+    ∃ σ sh, RtOk rt σ0 m0 σ d ∧ Built σ0 m0 σ d (frAt m0 16) fs sh ∧ (W ∨ N ≤ sh.buf.cap)
 
 end
 

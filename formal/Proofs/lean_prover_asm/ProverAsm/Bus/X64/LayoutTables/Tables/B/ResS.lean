@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Tables.B.ResW
+import all ProverAsm.Bus.X64.LayoutTables.Tables.B.ResW
 
 /-!
 # `tables`' phase B: `three`, from `malloc(32)` to the output loop's head
@@ -22,7 +23,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **A leaf that keeps the records and the blocks being filled**, from a cut `A` of B to G (`cutG`, any `buf` and
 label regions) to `B`, which keeps `A`'s first `p` regions: F's facts carried. -/
@@ -54,9 +56,9 @@ theorem f_edgeL (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 
 /-- **`malloc(32)`'s null test**, from `vM` to `vB`: a null block stops at `handle_error`. -/
 theorem vM_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 vM (FM rt σ0 m0 (rBK 0) [] [] 120 32 (fun _ => True) 12) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 vB
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 vB
       (FS rt σ0 m0 (rBK 0) [] [(120, 32)] (fun _ => True) 12) g' st') st :=
-  f_blkL hp hpre hS wVM (by simp [stopEntries]) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
+  f_blkL hp hpre hS wVM (.inl (by decide +kernel)) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
     (by decide +kernel) rfl rfl (by decide +kernel) (by decide) (by decide +kernel) vM_edge vM_within hA rfl
     (by decide +kernel)
 

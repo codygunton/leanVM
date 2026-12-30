@@ -52,7 +52,7 @@ open ProverX64V3Clmul.Verifier.FormAddScaled
 
 set_option Elab.async false
 
-/-- Takes a step's end, `Done`, a stop entry, or cuts of smaller measure joined by `∨` and `∃`, to `Next`'s. -/
+/-- Takes a step's end, `Done`, a stop in `Stp`, or cuts of smaller measure joined by `∨` and `∃`, to `Next`'s. -/
 syntax "next_cut" : tactic
 
 macro_rules
@@ -70,7 +70,8 @@ macro_rules
 theorem posL_length : posL.length = 119 := rfl
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData}
 
 /-- **The cuts at places 0 to 29**, as `cut_step`. -/
@@ -79,7 +80,7 @@ theorem cut_step_a (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : Memcpy
     (j : Nat) (hj : 0 ≤ j ∧ j < 30) (g' : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (node j) (fact rt S σ0 m0 f g tf tg j) g' st
         (rtRel σ0.own)) :
-    Next k rt S σ0 f g tf tg m0 j g' st := by
+    Next Stp k rt S σ0 f g tf tg m0 j g' st := by
   have hS3 : 368 ≤ S := by unfold addScaledStack at hS; omega
   unfold Next
   match j, hj, hA with
@@ -154,7 +155,7 @@ theorem cut_step_a (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : Memcpy
     exact (kv_step hp hmal hS hpre hA).mono fun _ => by next_cut
   | 23, _, hA =>
     have hA := at_pos (q := .kc1) (by decide +kernel) (by decide +kernel) hA
-    exact (kc1_step hp hpre hS3 hA).mono fun _ => by next_cut
+    exact (kc1_step (Stp := Stp) hp hpre hS3 hA).mono fun _ => by next_cut
   | 24, _, hA =>
     have hA := at_pos (q := .kc2) (by decide +kernel) (by decide +kernel) hA
     exact (kc2_step hp hcpy hS hpre hA).mono fun _ => by next_cut
@@ -166,7 +167,7 @@ theorem cut_step_a (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : Memcpy
     exact (k0_step hp hmal hS hpre hA).mono fun _ => by next_cut
   | 27, _, hA =>
     have hA := at_pos (q := .er) (by decide +kernel) (by decide +kernel) hA
-    exact (er_step hp hpre hS3 hA).mono fun _ => by next_cut
+    exact (er_step (Stp := Stp) hp hpre hS3 hA).mono fun _ => by next_cut
   | 28, _, hA =>
     have hA := at_pos (q := .er2) (by decide +kernel) (by decide +kernel) hA
     exact (er2_step hp hpre hS3 hA).mono fun _ => by next_cut
@@ -175,13 +176,14 @@ theorem cut_step_a (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : Memcpy
     exact (sn_step hp hA).mono fun _ => by next_cut
   | j + 30, hj, _ => exact absurd hj.2 (by omega)
 
+omit [TakesAlloc Stp] in
 /-- **The cuts at places 30 to 59**, as `cut_step`. -/
 theorem cut_step_b (hp : Placed code k) (hmm : MemmoveSpec Sr) (hfree : FreeSpec rt Sr)
     (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (j : Nat) (hj : 30 ≤ j ∧ j < 60) (g' : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (node j) (fact rt S σ0 m0 f g tf tg j) g' st
         (rtRel σ0.own)) :
-    Next k rt S σ0 f g tf tg m0 j g' st := by
+    Next Stp k rt S σ0 f g tf tg m0 j g' st := by
   have hS3 : 368 ≤ S := by unfold addScaledStack at hS; omega
   unfold Next
   obtain ⟨i, rfl⟩ : ∃ i, j = 30 + i := ⟨j - 30, by omega⟩
@@ -284,7 +286,7 @@ theorem cut_step_c (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : Memcpy
     (j : Nat) (hj : 60 ≤ j ∧ j < 90) (g' : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (node j) (fact rt S σ0 m0 f g tf tg j) g' st
         (rtRel σ0.own)) :
-    Next k rt S σ0 f g tf tg m0 j g' st := by
+    Next Stp k rt S σ0 f g tf tg m0 j g' st := by
   have hS3 : 368 ≤ S := by unfold addScaledStack at hS; omega
   unfold Next
   obtain ⟨i, rfl⟩ : ∃ i, j = 60 + i := ⟨j - 60, by omega⟩
@@ -300,10 +302,10 @@ theorem cut_step_c (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : Memcpy
     exact (ls0_step hp hmal hS hpre hA).mono fun _ => by next_cut
   | 3, _, hA =>
     have hA := at_pos (q := (.ls 1)) (by decide +kernel) (by decide +kernel) hA
-    exact (ls1_step hp hpre hS3 hA).mono fun _ => by next_cut
+    exact (ls1_step (Stp := Stp) hp hpre hS3 hA).mono fun _ => by next_cut
   | 4, _, hA =>
     have hA := at_pos (q := (.ls 2)) (by decide +kernel) (by decide +kernel) hA
-    exact (ls2_step hp hpre hS3 hA).mono fun _ => by next_cut
+    exact (ls2_step (Stp := Stp) hp hpre hS3 hA).mono fun _ => by next_cut
   | 5, _, hA =>
     have hA := at_pos (q := (.ls 3)) (by decide +kernel) (by decide +kernel) hA
     exact (ls3_step hp hcpy hS hpre hA).mono fun _ => by next_cut
@@ -366,10 +368,10 @@ theorem cut_step_c (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : Memcpy
     exact (uq4_step hp hpre hS3 hA).mono fun _ => by next_cut
   | 25, _, hA =>
     have hA := at_pos (q := (.us 1)) (by decide +kernel) (by decide +kernel) hA
-    exact (us1_step hp hpre hS3 hA).mono fun _ => by next_cut
+    exact (us1_step (Stp := Stp) hp hpre hS3 hA).mono fun _ => by next_cut
   | 26, _, hA =>
     have hA := at_pos (q := (.us 2)) (by decide +kernel) (by decide +kernel) hA
-    exact (us2_step hp hpre hS3 hA).mono fun _ => by next_cut
+    exact (us2_step (Stp := Stp) hp hpre hS3 hA).mono fun _ => by next_cut
   | 27, _, hA =>
     have hA := at_pos (q := (.us 3)) (by decide +kernel) (by decide +kernel) hA
     exact (us3_step hp hcpy hS hpre hA).mono fun _ => by next_cut
@@ -378,7 +380,7 @@ theorem cut_step_c (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : Memcpy
     exact (us4_step hp hcpy hS hpre hA).mono fun _ => by next_cut
   | 29, _, hA =>
     have hA := at_pos (q := (.us 5)) (by decide +kernel) (by decide +kernel) hA
-    exact (us5_step hp hpre hS3 hA).mono fun _ => by next_cut
+    exact (us5_step (Stp := Stp) hp hpre hS3 hA).mono fun _ => by next_cut
   | i + 30, hj, _ => exact absurd hj.2 (by omega)
 
 /-- **The cuts at places 90 to 118**, as `cut_step`. -/
@@ -387,14 +389,14 @@ theorem cut_step_d (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : Memcpy
     (j : Nat) (hj : 90 ≤ j ∧ j < 119) (g' : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (node j) (fact rt S σ0 m0 f g tf tg j) g' st
         (rtRel σ0.own)) :
-    Next k rt S σ0 f g tf tg m0 j g' st := by
+    Next Stp k rt S σ0 f g tf tg m0 j g' st := by
   have hS3 : 368 ≤ S := by unfold addScaledStack at hS; omega
   unfold Next
   obtain ⟨i, rfl⟩ : ∃ i, j = 90 + i := ⟨j - 90, by omega⟩
   match i, hj, hA with
   | 0, _, hA =>
     have hA := at_pos (q := (.us 6)) (by decide +kernel) (by decide +kernel) hA
-    exact (us6_step hp hA).mono fun _ => by next_cut
+    exact (us6_step (Stp := Stp) hp hA).mono fun _ => by next_cut
   | 1, _, hA =>
     have hA := at_pos (q := (.us 7)) (by decide +kernel) (by decide +kernel) hA
     exact (us7_step hp hcpy hS hpre hA).mono fun _ => by next_cut
@@ -476,25 +478,25 @@ theorem cut_step_d (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : Memcpy
       fun _ => by next_cut
   | 22, _, hA =>
     have hA := at_pos (q := (.rp 0)) (by decide +kernel) (by decide +kernel) hA
-    exact (rp0_step hp hpre hS3 hA).mono fun _ => by next_cut
+    exact (rp0_step (Stp := Stp) hp hpre hS3 hA).mono fun _ => by next_cut
   | 23, _, hA =>
     have hA := at_pos (q := (.rp 1)) (by decide +kernel) (by decide +kernel) hA
     exact (rp1_step hp hmal hS hpre hA).mono fun _ => by next_cut
   | 24, _, hA =>
     have hA := at_pos (q := (.rp 2)) (by decide +kernel) (by decide +kernel) hA
-    exact (rp2_step hp hpre hS3 hA).mono fun _ => by next_cut
+    exact (rp2_step (Stp := Stp) hp hpre hS3 hA).mono fun _ => by next_cut
   | 25, _, hA =>
     have hA := at_pos (q := (.rp 3)) (by decide +kernel) (by decide +kernel) hA
-    exact (rp3_step hp hpre hS3 hA).mono fun _ => by next_cut
+    exact (rp3_step (Stp := Stp) hp hpre hS3 hA).mono fun _ => by next_cut
   | 26, _, hA =>
     have hA := at_pos (q := (.rp 4)) (by decide +kernel) (by decide +kernel) hA
-    exact (rp4_step hp hpre hS3 hA).mono fun _ => by next_cut
+    exact (rp4_step (Stp := Stp) hp hpre hS3 hA).mono fun _ => by next_cut
   | 27, _, hA =>
     have hA := at_pos (q := .v) (by decide +kernel) (by decide +kernel) hA
     exact (v_step hp hmul hS hpre hA).mono fun _ => by next_cut
   | 28, _, hA =>
     have hA := at_pos (q := .v2) (by decide +kernel) (by decide +kernel) hA
-    exact (v2_step hp hpre hS hA).mono fun _ => by next_cut
+    exact (v2_step (Stp := Stp) hp hpre hS hA).mono fun _ => by next_cut
   | i + 29, hj, _ => exact absurd hj.2 (by omega)
 
 /-- **Each cut of the table** reaches the end or a cut of smaller measure. -/
@@ -504,7 +506,7 @@ theorem cut_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySp
     (j : Nat) (g' : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (node j) (fact rt S σ0 m0 f g tf tg j) g' st
         (rtRel σ0.own)) :
-    Next k rt S σ0 f g tf tg m0 j g' st := by
+    Next Stp k rt S σ0 f g tf tg m0 j g' st := by
   by_cases h1 : j < 30
   · exact cut_step_a hp hmal hcpy hpre hS j ⟨Nat.zero_le _, h1⟩ g' st hA
   by_cases h2 : j < 60
@@ -515,17 +517,22 @@ theorem cut_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySp
   · exact cut_step_d hp hmal hcpy hmm hmul hpre hS j ⟨by omega, h4⟩ g' st hA
   exact absurd hA.p (fact_past rt S σ0 m0 f g tf tg (by rw [posL_length]; omega) g' st.data)
 
-/-- **`Form::add_scaled`'s contract**, with `malloc`'s, `memcpy`'s, `memmove`'s, `free`'s and `E`'s product's. -/
-theorem add_scaled_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr)
-    (hmm : MemmoveSpec Sr) (hfree : FreeSpec rt Sr) (hmul : EMulSpec Sr) : AddScaledSpec rt Sr := by
+/-- **`add_scaled_spec` for each set `Stp` of stops that has the failed allocations.** -/
+theorem add_scaled_to (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr)
+    (hmm : MemmoveSpec Sr) (hfree : FreeSpec rt Sr) (hmul : EMulSpec Sr) : AddScaledTo Stp rt Sr := by
   intro S σ0 f g tf tg hS m0 hpre
   have hl : Kraken.label! addScaledLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
-  refine Eventually.bind (entry_step hp hpre hS) fun st h => ?_
+  refine Eventually.bind (entry_step (Stp := Stp) hp hpre hS) fun st h => ?_
   rcases h with hD | ⟨g', hA⟩
   · exact .done _ hD
   · exact Cfg.spec2 node (fun _ => Hp σ0 m0) (fact rt S σ0 m0 f g tf tg) μT
       (fun j g' st hA => cut_step hp hmal hcpy hmm hfree hmul hpre hS j g' st hA) (j := 0) hA
+
+/-- **`Form::add_scaled`'s contract**, with `malloc`'s, `memcpy`'s, `memmove`'s, `free`'s and `E`'s product's. -/
+theorem add_scaled_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr)
+    (hmm : MemmoveSpec Sr) (hfree : FreeSpec rt Sr) (hmul : EMulSpec Sr) : AddScaledSpec rt Sr :=
+  AddScaledTo.iff.mp (add_scaled_to hp hmal hcpy hmm hfree hmul)
 
 end
 

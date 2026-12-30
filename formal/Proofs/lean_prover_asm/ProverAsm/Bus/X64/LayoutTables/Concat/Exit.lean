@@ -27,7 +27,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S H Sr : Nat} {σ0 : RtState} {fa fb : List FormRs}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S H Sr : Nat} {σ0 : RtState} {fa fb : List FormRs}
   {sa sb : FormsShape} {m0 : MachineData} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st : MachineState}
 
@@ -111,13 +112,14 @@ theorem built_leaf (hpre : ConcatFormsPre rt S H σ0 fa fb sa sb m0) (hS : 64 �
 
 sym_walk wVec := run code (jumpTable code) cuts vec.i vec.S
 
+omit [TakesAlloc Stp] in
 /-- **From `vec`**: the `Vec`'s header (the buffer, length `0`) at the frame's offset 8, and `spec_extend(&vec,
 a)`. -/
-theorem vec_step (hp : Placed code k) (hspec : SpecExtendSpec rt Sr) (hS : concatFormsStack Sr H ≤ S)
+theorem vec_step (hp : Placed code k) (hspec : SpecExtendTo Stp rt Sr) (hS : concatFormsStack Sr H ≤ S)
     (hpre : ConcatFormsPre rt S H σ0 fa fb sa sb m0) (hb : fa.length + fb.length < 384307168202282326)
     (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) vec (PV rt σ0 m0 (fa.length + fb.length)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) (ext 24)
-      (PE rt σ0 m0 H fa) g' st' (rtRel σ0.own)) ∨ AtStop st') st := by
+      (PE rt σ0 m0 H (Wide Stp) (fa.length + fb.length) fa) g' st' (rtRel σ0.own)) ∨ Stp st') st := by
   have hS64 : 64 ≤ S := by unfold concatFormsStack specExtendStack at hS; omega
   have hC := ctx hpre hS64
   have hc : Std vec = true := by decide +kernel
@@ -165,22 +167,25 @@ theorem vec_step (hp : Placed code k) (hspec : SpecExtendSpec rt Sr) (hS : conca
   have hv1 := vecs_at hpre hkx1
   have := ext_call (fs := []) (fs2 := fa) hspec hS hpre hA hc hm hpc rfl hok (by decide +kernel) rfl rfl
     (by decide) rfl rfl ((df_leaf hm).trans hdf) hrt1 hB1 (fun i hi => absurd hi (by simp)) hsa hpwa
-    hpre.2.2.2.2.1.1 hv1.1 hv1.2.2.1 hrsi hrdx
+    hpre.2.2.2.2.1.1 hv1.1 hv1.2.2.1 hrsi hrdx (N := fa.length + fb.length)
+    (.inr (by show _ ≤ (g 21).toNat; omega)) (by simp)
   rwa [List.nil_append] at this
 
 sym_walk wExt1 := run code (jumpTable code) cuts (ext 24).i (ext 24).S
 
+omit [TakesAlloc Stp] in
 /-- **After the first `spec_extend`**: `spec_extend(&vec, b)`. -/
-theorem ext24_step (hp : Placed code k) (hspec : SpecExtendSpec rt Sr) (hS : concatFormsStack Sr H ≤ S)
+theorem ext24_step (hp : Placed code k) (hspec : SpecExtendTo Stp rt Sr) (hS : concatFormsStack Sr H ≤ S)
     (hpre : ConcatFormsPre rt S H σ0 fa fb sa sb m0) (hb : fa.length + fb.length < 384307168202282326)
-    (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) (ext 24) (PE rt σ0 m0 H fa) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) (ext 24)
+      (PE rt σ0 m0 H (Wide Stp) (fa.length + fb.length) fa) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) (ext 48)
-      (PE rt σ0 m0 H (fa ++ fb)) g' st' (rtRel σ0.own)) ∨ AtStop st') st := by
+      (PE rt σ0 m0 H (Wide Stp) (fa.length + fb.length) (fa ++ fb)) g' st' (rtRel σ0.own)) ∨ Stp st') st := by
   have hS64 : 64 ≤ S := by unfold concatFormsStack specExtendStack at hS; omega
   have hC := ctx hpre hS64
   have hc : Std (ext 24) = true := by decide +kernel
   have hstd := std_cut hpre hS64 hA hc
-  obtain ⟨hdf, σ, sh, hrt, hB, hHt⟩ := hA.p
+  obtain ⟨hdf, σ, sh, hrt, hB, hHt, hN⟩ := hA.p
   obtain ⟨-, hsb, -, hpwb⟩ := vec_blocks hpre
   have hkx := objs_kept hpre hS64 hA (std_dirty hc)
   have hvb := (vecs_at hpre hkx).2.1
@@ -203,23 +208,27 @@ theorem ext24_step (hp : Placed code k) (hspec : SpecExtendSpec rt Sr) (hS : con
   obtain ⟨hB1, hH1⟩ := built_leaf hpre hS64 hA hstd hm hw hB hHt
   exact ext_call (fs := fa) (fs2 := fb) hspec hS hpre hA hc hm hpc rfl hok (by decide +kernel) rfl rfl
     (by decide) rfl rfl ((df_leaf hm).trans hdf) hrt1 hB1 hH1 hsb hpwb
-    hpre.2.2.2.2.2.1.1 hv1.2.1 hv1.2.2.2 hrsi hrdx
+    hpre.2.2.2.2.2.1.1 hv1.2.1 hv1.2.2.2 hrsi hrdx hN
+    (Nat.le_refl _)
 
 sym_walk wExt2 := run code (jumpTable code) cuts (ext 48).i (ext 48).S
 
-/-- Where a run of `concat` ends: the return with `ConcatFormsPost`, or a stop entry. -/
-def Done (rt : Runtime) (S H : Nat) (σ0 : RtState) (fa fb : List FormRs) (m0 : MachineData) (st : MachineState) :
+/-- Where a run of `concat` ends: the return with `ConcatFormsPost`, or a stop in `Stp`. -/
+def Done (Stp : MachineState → Prop) (rt : Runtime) (S H : Nat) (σ0 : RtState) (fa fb : List FormRs)
+    (m0 : MachineData) (st : MachineState) :
     Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ConcatFormsPost rt S H σ0 fa fb m0 st.data) ∨ AtStop st
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ConcatFormsPost rt S H σ0 fa fb m0 st.data) ∨ Stp st
 
+omit [TakesAlloc Stp] in
 /-- **After the second `spec_extend`**: the `Vec` copied to RDI, and the return. -/
 theorem exit_step (hp : Placed code k) (hS : 64 ≤ S) (hpre : ConcatFormsPre rt S H σ0 fa fb sa sb m0)
-    (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) (ext 48) (PE rt σ0 m0 H (fa ++ fb)) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (Done rt S H σ0 fa fb m0) st := by
+    (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) (ext 48)
+      (PE rt σ0 m0 H (Wide Stp) (fa.length + fb.length) (fa ++ fb)) g st (rtRel σ0.own)) :
+    Eventually (step1 Host.exe) (Done Stp rt S H σ0 fa fb m0) st := by
   have hC := ctx hpre hS
   have hc : Std (ext 48) = true := by decide +kernel
   have hstd := std_cut hpre hS hA hc
-  obtain ⟨hdf, σ, sh, hrt, hB, hHt⟩ := hA.p
+  obtain ⟨hdf, σ, sh, hrt, hB, hHt, -⟩ := hA.p
   have hb0 := hstd.frame' (k := k) (d := st.data)
   have h5 := (base0 hA hc).2.1
   have hb1 : ((ext 48).envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by
@@ -286,19 +295,20 @@ theorem exit_step (hp : Placed code k) (hS : 64 ≤ S) (hpre : ConcatFormsPre rt
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {Sr : Nat}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {Sr : Nat}
 
-/-- **`[a, b].concat()` meets its contract**, with `malloc`'s and `spec_extend`'s for `Sr` bytes of stack. -/
-theorem concat_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hspec : SpecExtendSpec rt Sr) :
-    ConcatFormsSpec rt Sr := by
-  intro S H σ0 fa fb sa sb hS m0 hpre
+/-- **`concat_spec` for each set `Stp` of stops that has the failed allocations.** -/
+theorem concat_to (hp : Placed code k) (hmal : MallocSpec rt Sr) (hspec : SpecExtendTo Stp rt Sr) :
+    ConcatFormsTo Stp rt Sr := by
+  intro S H σ0 fa fb sa sb hS hsmall m0 hpre
   have hS64 : 64 ≤ S := by unfold concatFormsStack specExtendStack at hS; omega
   have hSr : Sr + 64 ≤ S := by unfold concatFormsStack specExtendStack at hS; omega
   have hl : Kraken.label! concatFormsLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
   have hvec : ∀ st g, fa.length + fb.length < 384307168202282326 →
       At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) vec (PV rt σ0 m0 (fa.length + fb.length)) g st (rtRel σ0.own) →
-      Eventually (step1 Host.exe) (Done rt S H σ0 fa fb m0) st := fun st g hb hA => by
+      Eventually (step1 Host.exe) (Done Stp rt S H σ0 fa fb m0) st := fun st g hb hA => by
     refine Eventually.bind (vec_step hp hspec hS hpre hb hA) fun st h => ?_
     obtain ⟨g, hA⟩ | h := h
     · refine Eventually.bind (ext24_step hp hspec hS hpre hb hA) fun st h => ?_
@@ -306,16 +316,21 @@ theorem concat_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hspec : Spec
       · exact exit_step hp hS64 hpre hA
       · exact .done _ (.inr h)
     · exact .done _ (.inr h)
-  refine Eventually.bind (entry_step hp hS64 hpre) fun st h => ?_
+  refine Eventually.bind (entry_step hp hS64 hpre hsmall) fun st h => ?_
   obtain h | ⟨hb, g, hA⟩ := h
   · exact .done _ (.inr h)
   refine Eventually.bind (tot_step hp hmal hSr hpre hb hA) fun st ⟨g, h⟩ => ?_
   rcases h with hA | ⟨hn0, hA⟩
   · exact hvec st g hb hA
-  · refine Eventually.bind (post_step hp hpre hn0 hA) fun st h => ?_
+  · refine Eventually.bind (post_step (Stp := Stp) hp hpre hn0 hA) fun st h => ?_
     obtain h | ⟨g, hA⟩ := h
     · exact .done _ (.inr h)
     · exact hvec st g hb hA
+
+/-- **`[a, b].concat()` meets its contract**, with `malloc`'s and `spec_extend`'s for `Sr` bytes of stack. -/
+theorem concat_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hspec : SpecExtendSpec rt Sr) :
+    ConcatFormsSpec rt Sr :=
+  ConcatFormsTo.iff.mp (concat_to hp hmal (SpecExtendTo.iff.mpr hspec))
 
 end
 

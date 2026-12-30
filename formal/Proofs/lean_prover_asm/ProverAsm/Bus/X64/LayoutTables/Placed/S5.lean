@@ -31,17 +31,19 @@ theorem gh_keep {place : List Nat} {c : Nat} {es : List (Nat × Nat)} {i : Nat} 
     by rw [← hes]; exact ents_keep fun j h1 h2 => hv j (by omega)⟩, (hv 24 (by omega)).trans h24⟩
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {place : List Nat} {fb : FormRs}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {place : List Nat} {fb : FormRs}
   {tb : Option Node} {m0 : MachineData}
 
+omit [TakesAlloc Stp] in
 /-- **The product built inline and `add_scaled(&sum, &product)`**, from `cTN2 s` to `cTS`: the sum of the first
 `i + 1` terms' products. -/
-theorem tn2_step (hp : Placed code k) (hads : AddScaledSpec rt Sr) (hSr : addScaledStack Sr + 384 ≤ S)
+theorem tn2_step (hp : Placed code k) (hads : AddScaledTo Stp rt Sr) (hSr : addScaledStack Sr + 384 ≤ S)
     (h : KeccakPlacedPre rt S σ0 place fb tb m0) {c : Nat} {es : List (Nat × Nat)} {i : Nat} (s : Bool)
     (hs : s = false → i = 0) (hl : i < es.length) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP k S σ0 tb m0 (cTN2 s) (fun g d => Held rt (σT σ0 tb) m0 384 (GK2 place c es i s)
       (rP (recI place fb (kOf m0) c es i s)) [(g 50, 16), (g 51, 544)] g d ∧ XR m0 True 280 d) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtP k S σ0 tb m0 cTS
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtP k S σ0 tb m0 cTS
       (fun g d => Held rt (σT σ0 tb) m0 384 (GH place c es i) (rP (recI place fb (kOf m0) c es (i + 1) true))
         [(g 50, 16), (g 51, 544)] g d ∧ XR m0 True 280 d) g' st') st := by
   have hS : 384 ≤ S := by unfold addScaledStack at hSr; omega
@@ -203,14 +205,15 @@ theorem tf2_step (hp : Placed code k) (h : KeccakPlacedPre rt S σ0 place fb tb 
     rw [h24, add1_apply, BitVec.toNat_ofNat]
     omega
 
+omit [TakesAlloc Stp] in
 /-- **The second `add`**, from `cAdd` to `cF`: `(acc + prod(f, out(k), 0)) + sum`, the form after write `c`. -/
-theorem add_step (hp : Placed code k) (hadd : FormAddSpec rt Sr) (hSr : formAddStack Sr + 384 ≤ S)
+theorem add_step (hp : Placed code k) (hadd : FormAddTo Stp rt Sr) (hSr : formAddStack Sr + 384 ≤ S)
     (h : KeccakPlacedPre rt S σ0 place fb tb m0) {c : Nat} (hr : kOf m0 < 2 * placedCellsRs (2 * c))
     {es : List (Nat × Nat)} (hl4 : es.length = 4) (hfm : es.filterMap entSel = keccakPlaceLimbRs c (kOf m0))
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP k S σ0 tb m0 cAdd (fun g d => Held rt (σT σ0 tb) m0 384 (GE place c es)
       (rP (recI place fb (kOf m0) c es 4 true)) [] g d ∧ XR m0 True 280 d) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtP k S σ0 tb m0 cF
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtP k S σ0 tb m0 cF
       (fun g d => Held rt (σT σ0 tb) m0 384 (GL c) (rP [(40, accF place fb (kOf m0) (c + 1))]) [] g d ∧
         XR m0 True 40 d) g' st') st := by
   have hS : 384 ≤ S := by unfold formAddStack at hSr; omega

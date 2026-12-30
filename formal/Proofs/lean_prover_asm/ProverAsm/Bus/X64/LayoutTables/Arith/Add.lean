@@ -24,7 +24,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {mul : Bool} {m0 d1 : MachineData}
+variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
+  {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {mul : Bool} {m0 d1 : MachineData}
 
 /-- **`frameAl`'s facts** at a `Std` cut whose ghost 17, the frame's base, is `frB`: RSP 8 into the frame and
 16-aligned at the entry's return, so the frame offsets 8 past a multiple of 16 are 16-aligned. -/
@@ -85,10 +86,11 @@ theorem formAddPreA (h : FlushesArithPre rt S σ0 mul m0) (hC : Ctx 688 S [] σ0
     obtain ⟨hT, hTa, hTo⟩ := tablesA h hC hSr hrsp hrt hkm (ts := ts) (by simp at hts ⊢; tauto) hp hws hbn
     exact ⟨hT, hTa, hTo⟩
 
+omit [TakesAlloc Stp] in
 /-- **`<Form as Add>::add` of the last two records** `f` (sorted, at the frame's `os`) and `f2` (at `ox`), from a
 cut `A` to `B` (no block being filled): their sum a record at the frame's `od`, of height `0` if `od` is one of `hz`
 (then so is `os`, and the sum has at most eleven terms). -/
-theorem a_formAdd (hadd : FormAddSpec rt Sr) (hSr : formAddStack Sr + 688 ≤ S)
+theorem a_formAdd (hadd : FormAddTo Stp rt Sr) (hSr : formAddStack Sr + 688 ≤ S)
     (h : FlushesArithPre rt S σ0 mul m0) {A B : Cut2} (hAs : Std A = true) (hAd : DirtyOk 688 A = true) {p : Nat}
     (hBl : B.rs.length ≤ p) (hBal : B.aliases = []) (hBs : Std B = true) (hBb : ∀ q ∈ B.bounds, q ∈ frameAl)
     {P : (Nat → BitVec 64) → Prop} {rk : GRecs} {od os ox : Nat} {f f2 : FormRs} (hfs : f.Sorted) {g : Nat → BitVec 64}
@@ -113,7 +115,7 @@ theorem a_formAdd (hadd : FormAddSpec rt Sr) (hSr : formAddStack Sr + 688 ≤ S)
     (hrec2 : RecsIn 688 rk)
     (hzd : od ∈ rk.hz → os ∈ rk.hz ∧ (f.add f2).terms.length ≤ 11)
     (hP : ∀ d2, P (gC [] [] [] (A.envAt k g st.data) d2)) :
-    Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtA k S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtA k S σ0 m0 B
       (Held rt σ0 m0 688 P { rk with fs := rk.fs ++ [(od, f.add f2)] } []) g' st2) st1 := by
   have hS : 688 ≤ S := by unfold formAddStack at hSr; omega
   have hSr' : Sr + 688 ≤ S := by unfold formAddStack at hSr; omega
