@@ -63,9 +63,9 @@ def WalkMemIn [Host] (Stp : MachineState → Prop) (K : WalkMem.MemWalkKit) (rt 
   ∀ σ prog es bl tb, EntryImage.SpecOrStop Stp (Kraken.label! ProverX64V3Clmul.Execute.ExecuteMem.entryLabel)
     (WalkMem.WalkMemPre K rt S σ plan prog x es .never bl tb) (WalkMem.WalkMemPost K rt S σ plan prog x es .never bl)
 
-/-- The results of a call for the run `e`, as the machine leaves it: with some pages, at least the model's. -/
+/-- The results of a call for the run `e`, as the machine leaves it: with one of the page counts `PagesOf`. -/
 def pagedRun {Block : Type} (e : Execution (EntryTypes RunTrace Block)) (ks : Blocks) : OnceRel RunTrace Block :=
-  fun _ seg o ks' ↦ (seg = true ∧ o = .ok none) ∨ ∃ P, e.mem.pages ≤ P ∧ o = .ok (some (withPages e P)) ∧ ks' = ks
+  fun _ seg o ks' ↦ (seg = true ∧ o = .ok none) ∨ ∃ P, PagesOf e P ∧ o = .ok (some (withPages e P)) ∧ ks' = ks
 
 end
 
@@ -196,7 +196,7 @@ theorem back_seg {Block : Type} {y : WalkState GPow} {es : List Emit} {m1 : Prov
     have hrun : RunSteps GPow (onePlan program) x.prog T true (x.input.word0, x.input.word1) y' (rows.map (·.emit)) := ⟨m1, hSer, rows, hrows', rfl⟩
     obtain ⟨q1, q2, q3, -⟩ := runExec_same (Block := Block) hv hsp hser hrun
     refine (seg_post_ok (Block := Block) (Rel := pagedRun (serialExec program y es) ⟨y.2.2.toList⟩) (whole_stable _) h hm2 hs2 rfl hpl he hlv hlb hC hfree
-      (fun _ ↦ False.elim) hA hm hd hrt hb hB hN hrest h1 hla h3 h4 rfl hstep hpc2 hsp2 (heldRows_fixed _) hz ⟨ht0, ht1⟩ hn (.inr ⟨y'.1.pages, q3, ?_, q2⟩)).mono fun _ ⟨a1, a2, a3⟩ ↦ .inl ⟨a1, a2, post_paged a3⟩
+      (fun _ ↦ False.elim) hA hm hd hrt hb hB hN hrest h1 hla h3 h4 rfl hstep hpc2 hsp2 (heldRows_fixed _) hz ⟨ht0, ht1⟩ hn (.inr ⟨y'.1.pages, ⟨q3, run_pages hv hsp hser hrun⟩, ?_, q2⟩)).mono fun _ ⟨a1, a2, a3⟩ ↦ .inl ⟨a1, a2, post_paged a3⟩
     have hn' : (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.prog.size = program.decoded.prog.length := (prog_size hv hsp).1
     rw [hn', q1]
     rfl
@@ -262,7 +262,7 @@ theorem back_walk {Block : Type} {y : WalkState GPow} {es : List Emit} {m1 : Pro
   rw [hd.rdi] at ht0
   refine (run_post_ok (Block := Block) (Rel := pagedRun (serialExec program y es) ⟨y.2.2.toList⟩) (whole_stable _) h hm2 hs2 rfl hpl he hlb (xOff_pre h) (xRegs_pre h hC) hfree
     site_walk rfl (.inr rfl) (fun _ ↦ False.elim) hA hm hd hrt hb hB hN hrest ⟨H1, h1, hla, h3, h4⟩ hla hback hpc2 hsp2 ⟨T, hstep.topo⟩ (heldRows_fixed _) hz ht0
-    fun pcs hp ↦ .inr ⟨y1.pages, q3, ?_, q2⟩).mono fun _ ⟨a1, a2, a3⟩ ↦ .inl ⟨a1, a2, post_paged a3⟩
+    fun pcs hp ↦ .inr ⟨y1.pages, ⟨q3, run_pages hv hsp hser hrun⟩, ?_, q2⟩).mono fun _ ⟨a1, a2, a3⟩ ↦ .inl ⟨a1, a2, post_paged a3⟩
   have hn' : (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.prog.size = program.decoded.prog.length := (prog_size hv hsp).1
   obtain rfl : pcs = _ := hp.2.symm.trans hn.2
   rw [hn', q1]

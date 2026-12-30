@@ -114,7 +114,7 @@ private theorem back_seg_through {Block : Type} {y : WalkState GPow} {es : List 
     have hrun : RunSteps GPow (onePlan program) x.prog T true (x.input.word0, x.input.word1) y' (rows.map (·.emit)) := ⟨m1, hSer, rows, hrows', rfl⟩
     obtain ⟨q1, q2, q3, -⟩ := runExec_same (Block := Block) hv hsp hser hrun
     refine (seg_post_ok (Block := Block) (Rel := pagedRun (serialExec program y es) ⟨y.2.2.toList⟩) (whole_stable _) h hm2 hs2 rfl hpl he hlv hlb hC hfree
-      (fun _ ↦ False.elim) hA hm hd hrt hb hB hN hrest h1 hla h3 h4 rfl hstep hpc2 hsp2 (heldRows_fixed _) hz ⟨ht0, ht1⟩ hn (.inr ⟨y'.1.pages, q3, ?_, q2⟩)).mono fun _ ⟨a1, a2, a3⟩ ↦ .inl ⟨a1, a2, post_paged a3⟩
+      (fun _ ↦ False.elim) hA hm hd hrt hb hB hN hrest h1 hla h3 h4 rfl hstep hpc2 hsp2 (heldRows_fixed _) hz ⟨ht0, ht1⟩ hn (.inr ⟨y'.1.pages, ⟨q3, run_pages hv hsp hser hrun⟩, ?_, q2⟩)).mono fun _ ⟨a1, a2, a3⟩ ↦ .inl ⟨a1, a2, post_paged a3⟩
     have hn' : (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.prog.size = program.decoded.prog.length := (prog_size hv hsp).1
     rw [hn', q1]
     rfl

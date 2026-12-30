@@ -322,7 +322,7 @@ theorem PublishStart.published {k : Nat} (h : PublishStart rt tb off S x program
     live := fun b hb ↦ (R.out.2 b hb).2.1
     nodup := R.out.1
     state := R.step.state
-    topo := R.topo }⟩, he.1, fun b hb hx ↦ ?_⟩
+    topo := R.topo }⟩, he.1.1, fun b hb hx ↦ ?_⟩
   obtain ⟨hpos, -, -, hsrc⟩ := R.out.2 b hx
   have hl := R.live b hb
   rcases hsrc 0 hpos with hs | hs | ⟨c, hf, hs⟩
