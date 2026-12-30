@@ -9,10 +9,13 @@ import ProverAsm.Heavy
 `FinalK` says of a return before `cpu::prove`'s call what the caller of one call needs: the status, the output and the frame. It names no state of the runtime, so nothing of the ready state.
 Here the same walk keeps it:
 
+- `Runtime.track`: the runtime in whose view a block that was given back is the runtime's own. At the entry's return the runtime owns only what it owned at the entry or what was unmapped there, so
+  the blocks that the caller had are live still. The caller's blocks cannot be held blocks: the input's areas and the output's buffer can be in them;
 - `HoldSet.hidden`, `Ctx.hide`: the entry whose runtime hides the held blocks. The second drop loop gives blocks back, so the runtime that watches `H.LiveOk` has no contract of `free` for
   each block; this one has (`FreeSpec.hide`). The bytes that the image fixes are not in it, since the entry reads its jump tables there;
 - `started_return`: from `start`'s return to `cpu::prove`'s call, or to the entry's return with `H` held (`EndHeld`), or to a failed allocation;
-- **`prove_to_return`**: from Prove's entry to `cpu::prove`'s call, or to a return with `ReturnKept`, or to a failed allocation.
+- `Restarted.at_call`: what the arrival at `cpu::prove`'s call from the restarted entry says of the call's own entry;
+- **`prove_to_return`**: from Prove's entry to `cpu::prove`'s call, with its facts, or to a return with `ReturnKept`, or to a failed allocation.
 
 `hdrop` asks the program's drop for each runtime with a contract of `free`: `programDrop_spec` gives it.
 -/
@@ -30,30 +33,69 @@ open EntryImage
 
 @[expose] public section
 
+/-- The bytes of the blocks of `L` that are not live at `σ`. -/
+def Gone (L : List HeapBlock) (σ : RtState) (q : BitVec 64) : Prop := ∃ l ∈ L, l ∉ σ.live ∧ InRange l.1 l.2 q
+
+/-- The runtime's state `σ` that also owns the blocks of `L` that are not live. -/
+def _root_.ProverAsm.Runtime.RtState.track (σ : RtState) (L : List HeapBlock) : RtState := { σ with own := fun q ↦ σ.own q ∨ Gone L σ q }
+
+set_option linter.dupNamespace false in
+/-- **The runtime `rt` that owns each block of `L` from the time it is given back.** -/
+def _root_.ProverAsm.Runtime.Runtime.track (rt : Runtime) (L : List HeapBlock) : Runtime where
+  budget := rt.budget
+  current := rt.current
+  pre := rt.pre
+  Inv σ d := ∃ r : RtState, σ = r.track L ∧ rt.Inv r d
+  inv_frame := by
+    rintro _ d d' ⟨r, rfl, h⟩ hd
+    exact ⟨r, rfl, rt.inv_frame r d d' h fun p hp ↦ hd p (.inl hp)⟩
+  inv_rec := by
+    rintro _ d ⟨r, rfl, h⟩ i hi ht
+    obtain ⟨h1, v, h2, h3, h4⟩ := rt.inv_rec r d h i hi ht
+    exact ⟨fun q hq ↦ .inl (h1 q hq), v, h2, h3, fun hv ↦ ⟨fun q hq ↦ .inl ((h4 hv).1 q hq), (h4 hv).2⟩⟩
+  inv_tls := by
+    rintro _ _ d ⟨r, rfl, h⟩ ⟨r', rfl, h'⟩
+    exact rt.inv_tls r r' d h h'
+
 /-- The held bytes of the hole and of the hidden blocks of `H`. -/
 def _root_.ProverAsm.Runtime.HoldSet.hidden (H : HoldSet) : HoldSet := { H with F := fun q ↦ H.F q ∧ (InHole q ∨ InRegions H.L q) }
 
 /-- No live block has a held byte. -/
 def NoMeet (H : HoldSet) (σ : RtState) : Prop := ∀ l ∈ σ.live, ∀ i < l.2, ¬ H.F (l.1 + BitVec.ofNat 64 i)
 
-/-- **The entry `b` with the runtime that owns the hidden blocks of `H`**, and shows no block with a held byte. -/
-def _root_.ProverX64V3Clmul.Shim.Ctx.hide (b : ProverX64V3Clmul.Shim.Ctx) (H : HoldSet) : ProverX64V3Clmul.Shim.Ctx := { b with rt := (b.rt.hold H.hidden).watch (NoMeet H), σ₀ := b.σ₀.hold H.hidden }
+/-- Each live block is one of the entry's, or made of bytes that were the runtime's or unmapped there. -/
+def NewOrOld (b : ProverX64V3Clmul.Shim.Ctx) (l : List HeapBlock) : Prop := ∀ c ∈ l, c ∈ b.σ₀.live ∨ FreshB b c
 
-/-- **The entry's end with `H` held**, with the runtime at some state. -/
+/-- **The entry `b` with the runtime that owns the hidden blocks of `H`**, shows no block with a held byte and none that is neither the entry's nor new, and owns each other block of the entry
+from the time it is given back. -/
+def _root_.ProverX64V3Clmul.Shim.Ctx.hide (b : ProverX64V3Clmul.Shim.Ctx) (H : HoldSet) : ProverX64V3Clmul.Shim.Ctx :=
+  { b with rt := ((b.rt.hold H.hidden).watch fun σ ↦ NoMeet H σ ∧ NewOrOld b σ.live).track (b.σ₀.hold H.hidden).live, σ₀ := b.σ₀.hold H.hidden }
+
+/-- **The entry's end with `H` held**, with the runtime at some state, the entry's live blocks live still, and each other live block new. -/
 def EndHeld [Host] {Trace Block : Type} (C : Callees (EntryTypes Trace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (H : HoldSet) (x : Input) (st : MachineState) : Prop :=
-  Final C b x st ∧ (AtAllocFailure st ∨ st.pc = retOf b.m0 ∧ ∃ r, RtNow b r st.data.dmem ∧ Held H r st.data.dmem)
+  Final C b x st ∧ (AtAllocFailure st ∨ st.pc = retOf b.m0 ∧ ∃ r, RtNow b r st.data.dmem ∧ Held H r st.data.dmem ∧ (∀ c ∈ b.σ₀.live, c ∈ r.live) ∧ NewOrOld b r.live)
 
 /-- **What a return of Prove before `cpu::prove`'s call leaves in the process**, at the state `m` with the runtime at `σ`, for a call from `b` with the ready state's memory `M`:
 
-- `inv`, `live`, `got`: the runtime;
+- `inv`, `live`, `got`: the runtime (`RtAt`);
+- `fresh`: the runtime owns only what it owned at the entry or what was unmapped there, so none of the caller's other memory;
+- `blocks`, `new`: the blocks that were live at the entry are live still, and each byte of another live block was the runtime's or unmapped there, so none is on the caller's stack or in
+  its other memory;
+- `callers`: such a block with a byte of the call's own objects, so each block of the caller's that holds a part of the input or the output's buffer, has no byte of the ready state's memory
+  nor of `TABLE`;
 - `ready`, `safe`, `mapped`, `hole`: the ready state with `M` and the buffers of `TABLES` that are there, and with `TABLE`, whose bytes `t` names;
 - `image`, `fixed`: the image and the dispatcher's thread-locals are mapped and off the runtime and the heap; the image's fixed bytes are as at the entry;
 - `extra`: more bytes `X` of the program, which are so at the entry, are as there and off the runtime and the heap. -/
-structure ReturnKept [Kraken.Labels] (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off : Nat) (M X : BitVec 64 → Prop) (t : Option ProverX64V3Clmul.Hints.GPowHdr) (σ : RtState)
+structure ReturnKept [Kraken.Labels] (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off : Nat) (R M X : BitVec 64 → Prop) (t : Option ProverX64V3Clmul.Hints.GPowHdr) (σ : RtState)
     (m : MachineData) : Prop where
   inv : b.rt.Inv σ m.dmem
   live : LiveApart σ m.dmem
   got : GotSlots σ m.dmem
+  fresh : ∀ q, σ.own q → b.σ₀.own q ∨ (b.m0.dmem.get? q).isNone
+  blocks : ∀ c ∈ b.σ₀.live, c ∈ σ.live
+  new : ∀ c ∈ σ.live, c ∈ b.σ₀.live ∨ ∀ q, InRange c.1 c.2 q → b.σ₀.own q ∨ (b.m0.dmem.get? q).isNone
+  callers : ∀ c ∈ b.σ₀.live, (∃ q, InRange c.1 c.2 q ∧ CallByte (frameSize + b.S) 1 R b.buf b.cap b.m0 q) →
+    ¬ Meets (fun p ↦ withTables M m.dmem p ∨ ProverX64V3Clmul.Hints.TableMem t p) c
   ready : ReadyCall σ tb cell off (withTables M m.dmem) t m.dmem
   safe : MemSafe proveImageAll σ (withTables M m.dmem)
   mapped : ∀ p, withTables M m.dmem p → (m.dmem.get? p).isSome
@@ -68,7 +110,57 @@ end
 public section
 
 section
+variable [Kraken.Labels] {σ : RtState} {d : DataMem} {L : List HeapBlock}
+
+/-- If all of `L` is live, nothing is added. -/
+theorem track_self (h : ∀ l ∈ L, l ∈ σ.live) : σ.track L = σ := by
+  have e : (fun q ↦ σ.own q ∨ Gone L σ q) = σ.own := funext fun q ↦ propext ⟨fun hx ↦ hx.elim id fun ⟨l, hl, hn, _⟩ ↦ (hn (h l hl)).elim, .inl⟩
+  unfold RtState.track
+  rw [e]
+
+theorem liveApart_untrack (h : LiveApart (σ.track L) d) : LiveApart σ d := ⟨fun c hc i hi ho ↦ h.1 c hc i hi (.inl ho), h.2⟩
+
+theorem gotSlots_untrack (h : GotSlots (σ.track L) d) : GotSlots σ d := ⟨fun l hl ↦ ⟨(h.1 l hl).1, (h.1 l hl).2.1, fun i hi ho ↦ (h.1 l hl).2.2 i hi (.inl ho)⟩, h.2⟩
+
+/-- The live blocks are pairwise different: each has a byte. -/
+theorem liveApart_nodup (h : LiveApart σ d) : σ.live.Nodup :=
+  h.2.1.imp_of_mem fun {c c'} hc _ ha e ↦ by
+    subst e
+    obtain ⟨-, hw, -, -, h0, -⟩ := h.2.2 c hc
+    exact Fragment.not_apart hw hw (inRange_offset h0) (inRange_offset h0) ha
+
+end
+
+section
 variable [Host] {rt : Runtime} {H : HoldSet} {S : Nat}
+
+/-- **A call's post in the view that tracks `L`**: the blocks that are given back in the call are in what the caller gives (`hd`). -/
+theorem rtPostRel_track {L : List HeapBlock} {r r' : RtState} {G Rel : BitVec 64 → Prop} {m m' : MachineData} (h : RtPostRel rt S r r' G Rel m m') (hd : ∀ q, Gone L r' q → Gone L r q ∨ G q)
+    (hl : ∀ c ∈ r'.live, ∀ i < c.2, ¬ Gone L r' (c.1 + BitVec.ofNat 64 i)) (hg : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ Gone L r' (gotAddr l + BitVec.ofNat 64 i)) :
+    RtPostRel (rt.track L) S (r.track L) (r'.track L) G Rel m m' := by
+  obtain ⟨⟨h1, h2⟩, h3, ⟨a1, a2⟩, h7, h8, ⟨g1, g2⟩, h12⟩ := h
+  exact ⟨⟨h1, fun q hq ↦ h2 q fun hx ↦ hq (hx.imp_left .inl)⟩, ⟨r', rfl, h3⟩, ⟨fun c hc i hi hx ↦ hx.elim (a1 c hc i hi) (hl c hc i hi), a2⟩,
+    fun q hq ↦ h7 q fun hx ↦ hq (hx.imp_left .inl), fun q hx ↦ hx.elim (fun hx ↦ (h8 q hx).imp_left .inl) fun hx ↦ (hd q hx).elim (fun h ↦ .inl (.inr h)) fun h ↦ .inr (.inr h),
+    ⟨fun l hs ↦ ⟨(g1 l hs).1, (g1 l hs).2.1, fun i hi hx ↦ hx.elim ((g1 l hs).2.2 i hi) (hg l hs i hi)⟩, g2⟩, h12⟩
+
+/-- **`free` at the runtime that tracks `L`**: a block of `L` that is given back is the runtime's own then. -/
+theorem _root_.ProverAsm.Runtime.FreeSpec.track (h : FreeSpec rt S) (L : List HeapBlock) : FreeSpec (rt.track L) S := by
+  rintro _ n m ⟨⟨⟨a1, ⟨r, rfl, a2⟩, a3, a4, a5, a6⟩, hb⟩, h1⟩
+  refine (h r n m ⟨⟨⟨a1, a2, liveApart_untrack a3, fun p hp ho ↦ a4 p hp (.inl ho), gotSlots_untrack a5, a6⟩, hb⟩, h1⟩).mono fun _ ⟨a, b, ⟨σ', hA, hh⟩, c⟩ ↦ ⟨a, b, ⟨σ'.track L, ?_, hh⟩, c⟩
+  rcases hA with ⟨e, hA, hl⟩ | ⟨e, hA, hl⟩
+  · have g : ∀ q, Gone L σ' q → Gone L r q := fun q ⟨l, h1, h2, h3⟩ ↦ ⟨l, h1, hl ▸ h2, h3⟩
+    exact .inl ⟨e, rtPostRel_track hA (fun q h ↦ .inl (g q h)) (fun c hc i hi h ↦ a3.1 c (hl ▸ hc) i hi (.inr (g _ h))) fun l hs i hi h ↦ (a5.1 l hs).2.2 i hi (.inr (g _ h)), hl⟩
+  · have hn := (hb.resolve_left e).1
+    have g : ∀ q, Gone L σ' q → Gone L r q ∨ InRange (reg m .rdi) n q := fun q ⟨l, h1, h2, h3⟩ ↦ by
+      by_cases hx : l = (reg m .rdi, n)
+      · subst hx
+        exact .inr h3
+      · exact .inl ⟨l, h1, fun hi ↦ h2 (by rw [hl]; exact (List.mem_erase_of_ne hx).2 hi), h3⟩
+    refine .inr ⟨e, rtPostRel_track hA g (fun c hc i hi h ↦ ?_) (fun l hs i hi h ↦ ?_), hl⟩
+    · rw [hl] at hc
+      obtain ⟨hne, hc⟩ := (List.Nodup.mem_erase_iff (liveApart_nodup (liveApart_untrack a3))).1 hc
+      exact (g _ h).elim (fun h ↦ a3.1 c hc i hi (.inr h)) fun h ↦ hne (liveApart_eq a3 hc hn (inRange_offset hi) h)
+    · exact (g _ h).elim (fun h ↦ (a5.1 l hs).2.2 i hi (.inr h)) fun h ↦ a5.2.1 _ hn l hs i hi h
 
 /-- `free` at a runtime whose states meet `X`, if `X` stays when blocks are given back. -/
 theorem _root_.ProverAsm.Runtime.FreeSpec.watch {X : RtState → Prop} (h : FreeSpec rt S) (hX : ∀ σ σ' : RtState, σ'.live ⊆ σ.live → X σ → X σ') : FreeSpec (rt.watch X) S :=
@@ -80,7 +172,7 @@ theorem _root_.ProverAsm.Runtime.FreeSpec.watch {X : RtState → Prop} (h : Free
     · exact .inr ⟨e, rtPostRel_watch.2 ⟨hA, hX _ _ (by rw [hl]; exact List.erase_subset) hx⟩, hl⟩
 
 theorem _root_.ProverAsm.Runtime.FreeSpec.hide {b : ProverX64V3Clmul.Shim.Ctx} (h : FreeSpec b.rt S) : FreeSpec (b.hide H).rt S :=
-  h.hold.watch fun _ _ hs hx l hl ↦ hx l (hs hl)
+  (h.hold.watch fun _ _ hs hx ↦ ⟨fun l hl ↦ hx.1 l (hs hl), fun l hl ↦ hx.2 l (hs hl)⟩).track _
 
 end
 
@@ -132,25 +224,38 @@ theorem HoldEntry.hide (K : HoldEntry b H R) (he : EntryBase b x R) (hL : ∀ q,
     got := gotSlots_hold he.got fun l hl i hi hq ↦ K.got l hl i hi hq.1
     gotStack := he.gotStack }
 
-theorem rtNow_hide (K : HoldEntry b H R) (hn : RtNow b σ d) (hH : Held H σ d) : RtNow (b.hide H) (σ.hold H.hidden) d :=
-  ⟨⟨⟨σ, rfl, hn.1, hH.hidden⟩, fun l hl ↦ hH.vis l (mem_hold.mp hl).1 (mem_hold.mp hl).2⟩, liveApart_hold hn.2.1 hH.hidden,
+theorem rtNow_hide (K : HoldEntry b H R) (hn : RtNow b σ d) (hH : Held H σ d) (hb : ∀ c ∈ b.σ₀.live, c ∈ σ.live) (hnew : NewOrOld b σ.live) : RtNow (b.hide H) (σ.hold H.hidden) d :=
+  ⟨⟨σ.hold H.hidden, (track_self fun _ hl ↦ mem_hold.mpr ⟨hb _ (mem_hold.mp hl).1, (mem_hold.mp hl).2⟩).symm, ⟨σ, rfl, hn.1, hH.hidden⟩,
+      fun l hl ↦ hH.vis l (mem_hold.mp hl).1 (mem_hold.mp hl).2, fun l hl ↦ hnew l (mem_hold.mp hl).1⟩, liveApart_hold hn.2.1 hH.hidden,
     gotSlots_hold hn.2.2.1 fun l hl i hi hq ↦ K.got l hl i hi hq.1, fun a ho ↦ ho.elim (fun ho ↦ (hn.2.2.2 a ho).imp_left .inl) fun ho ↦ .inl (.inr ho)⟩
 
-theorem rtNow_unhide (K : HoldEntry b H R) (h : RtNow (b.hide H) σ d) : ∃ r, RtNow b r d ∧ H.LiveOk r ∧ (∀ q, H.F q → InHole q → (d.get? q).isNone) ∧
-    ∀ q, H.hidden.F q → d.get? q = b.m0.dmem.get? q := by
-  obtain ⟨⟨⟨r, rfl, h1, hH⟩, hX⟩, h2, h5, h8⟩ := h
-  refine ⟨r, ⟨h1, liveApart_unhold h2 hH, (gotSlots_unhold h5 hH).1, fun a ho ↦ ?_⟩, ⟨fun l hl ↦ (hH.hid l hl).1, fun l hl hL ↦ hX l (mem_hold.mpr ⟨hl, hL⟩), hH.threads⟩,
-    fun q hq hh ↦ hH.isNone ⟨hq, .inl hh⟩ hh, fun q hq ↦ (hH.same q hq).trans (congrArg (·.get? q) K.mem)⟩
-  rcases h8 a (.inl ho) with (hx | hx) | hx
-  · exact .inl hx
-  · by_cases hh : InHole a
-    · exact .inr (K.held.isNone hx.1 hh)
-    · exact (hH.own a hx hh ho).elim
-  · exact .inr hx
+/-- **From the hidden runtime back**, with the entry's live blocks live still: a byte of one that was given back would be the runtime's, and such a byte was the runtime's at the entry or unmapped. -/
+theorem rtNow_unhide (K : HoldEntry b H R) (hla : LiveApart b.σ₀ b.m0.dmem) (h : RtNow (b.hide H) σ d) : ∃ r, RtNow b r d ∧ H.LiveOk r ∧ (∀ q, H.F q → InHole q → (d.get? q).isNone) ∧
+    (∀ q, H.hidden.F q → d.get? q = b.m0.dmem.get? q) ∧ (∀ c ∈ b.σ₀.live, c ∈ r.live) ∧ NewOrOld b r.live := by
+  obtain ⟨⟨_, rfl, ⟨r, rfl, h1, hH⟩, hX, hnew⟩, h2, h5, h8⟩ := h
+  refine ⟨r, ⟨h1, liveApart_unhold (liveApart_untrack h2) hH, (gotSlots_unhold (gotSlots_untrack h5) hH).1, fun a ho ↦ ?_⟩,
+    ⟨fun l hl ↦ (hH.hid l hl).1, fun l hl hL ↦ hX l (mem_hold.mpr ⟨hl, hL⟩), hH.threads⟩,
+    fun q hq hh ↦ hH.isNone ⟨hq, .inl hh⟩ hh, fun q hq ↦ (hH.same q hq).trans (congrArg (·.get? q) K.mem), fun c hc ↦ ?_,
+    fun c hc ↦ (Classical.em (c ∈ H.L)).elim (fun hL ↦ .inl (K.held.hid c hL).1) fun hL ↦ hnew c (mem_hold.mpr ⟨hc, hL⟩)⟩
+  · rcases h8 a (.inl (.inl ho)) with (hx | hx) | hx
+    · exact .inl hx
+    · by_cases hh : InHole a
+      · exact .inr (K.held.isNone hx.1 hh)
+      · exact (hH.own a hx hh ho).elim
+    · exact .inr hx
+  · by_cases hL : c ∈ H.L
+    · exact (hH.hid c hL).1
+    refine Classical.byContradiction fun hn ↦ ?_
+    obtain ⟨hm, -, -, -, h0, -⟩ := hla.2.2 c hc
+    have ho := h8 (c.1 + BitVec.ofNat 64 0) (.inr ⟨c, mem_hold.mpr ⟨hc, hL⟩, fun hx ↦ hn (mem_hold.mp hx).1, inRange_offset h0⟩)
+    rcases ho with (ho | ho) | ho
+    · exact hla.1 c hc 0 h0 ho
+    · exact K.held.vis c hc hL 0 h0 ho.1
+    · exact isNone_not_some ho (hm 0 h0)
 
 /-- **The second drop loop's entry at the hidden runtime**, from the watched one. -/
 theorem bad_hide (K : HoldEntry b H R) (he : EntryBase b x R) (hL : ∀ q, InRegions H.L q → ¬ R q ∧ ¬ InRange b.jt 20 q ∧ ¬ InRange b.hjt 64 q) (hc : c = b.watch H Q)
-    {g : Nat → BitVec 64} {s : MachineState} (hA : At2 c.k c.m0 frameSize c.Out NoH (lEntry L2 true) (PEntry C c x r true) g s (rtRel c.σ₀.own)) :
+    (hQ : ∀ l, Q l → (∀ c ∈ b.σ₀.live, c ∈ l) ∧ NewOrOld b l) {g : Nat → BitVec 64} {s : MachineState} (hA : At2 c.k c.m0 frameSize c.Out NoH (lEntry L2 true) (PEntry C c x r true) g s (rtRel c.σ₀.own)) :
     At2 (b.hide H).k (b.hide H).m0 frameSize (b.hide H).Out NoH (lEntry L2 true) (PEntry C (b.hide H) x r true) g s (rtRel (b.hide H).σ₀.own) := by
   have hAb := bad_base K hc hA
   have he2 := K.hide he hL
@@ -161,7 +266,7 @@ theorem bad_hide (K : HoldEntry b H R) (he : EntryBase b x R) (hL : ∀ q, InReg
   have hp := hAb.p
   refine ⟨hAb.pc, hAb.fixed, hAb.wf, hAb.m, KeptOff.rel fun p hp hm ↦ hAb.kept.off p (fun hx ↦ hp (.inl hx)) hm,
     fun p hp ↦ hAb.frame p fun hx ↦ hp (hx.imp_right (Or.imp_right (Or.imp_left (Or.imp_left .inl)))), fun j a n hr hn i hi ho ↦ ?_, fun _ hr ↦ (by cases hr),
-    ⟨⟨r'.hold H.hidden, rtNow_hide K hr' hH, ht.1, fun l hl ↦ ?_⟩, hp.df, hp.wptr, hp.wlen, hp.wcap, hp.prog, hp.len, hp.fpc, hp.lt, hp.status, hp.bytes⟩⟩
+    ⟨⟨r'.hold H.hidden, rtNow_hide K hr' hH (hQ _ hX.2).1 (hQ _ hX.2).2, ht.1, fun l hl ↦ ?_⟩, hp.df, hp.wptr, hp.wlen, hp.wcap, hp.prog, hp.len, hp.fpc, hp.lt, hp.status, hp.bytes⟩⟩
   · rcases ho with (ho | ho) | ho
     · exact hAb.outer j a n hr hn i hi (.inl ho)
     · -- a region of the cut is one of the entry's objects or a GOT slot
@@ -207,9 +312,9 @@ theorem end_held (K : HoldEntry b H R) (hn : RtNow b σ d) (hX : H.LiveOk σ) (h
   · exact isNone_not_some h (K.held.isSome hq hq')
 
 /-- **An end at the hidden runtime is one of the entry, with `H` held.** -/
-theorem ended_hide (K : HoldEntry b H R) {st : MachineState} (h : Ended C (b.hide H) x st) : EndHeld C b H x st := by
+theorem ended_hide (K : HoldEntry b H R) (hla : LiveApart b.σ₀ b.m0.dmem) {st : MachineState} (h : Ended C (b.hide H) x st) : EndHeld C b H x st := by
   obtain ⟨hF, σ, hn⟩ := h
-  obtain ⟨r', hr, hX, hh, hs⟩ := rtNow_unhide K hn
+  obtain ⟨r', hr, hX, hh, hs, hb⟩ := rtNow_unhide K hla hn
   rcases hF with ⟨h1, h2, h3, h4, h5, h6⟩ | h
   swap
   · exact ⟨.inr h, .inl h⟩
@@ -217,33 +322,82 @@ theorem ended_hide (K : HoldEntry b H R) {st : MachineState} (h : Ended C (b.hid
     by_cases hx : H.hidden.F q
     · exact hs q hx
     · exact h6 q fun h ↦ hq (h.imp_right (Or.imp_right (Or.imp_left fun h ↦ h.resolve_right hx)))
-  refine ⟨.inl ⟨h1, h2, ⟨h3.1, fun q hq hm ↦ ?_⟩, h4, h5, hf⟩, .inr ⟨h1, r', hr, end_held K hr hX hh hf⟩⟩
+  refine ⟨.inl ⟨h1, h2, ⟨h3.1, fun q hq hm ↦ ?_⟩, h4, h5, hf⟩, .inr ⟨h1, r', hr, end_held K hr hX hh hf, hb⟩⟩
   by_cases hx : H.hidden.F q
   · rw [hs q hx]
     exact hm
   · exact h3.2 q (fun h ↦ h.elim hq hx) hm
 
-/-- **From `start`'s return to `cpu::prove`'s call, or to the entry's end with `H` held.** `hL`: the held blocks are off the input's areas and the jump tables. -/
+/-- **From `start`'s return to `cpu::prove`'s call, or to the entry's end with `H` held.** `hL`: the held blocks are off the input's areas and the jump tables. `hQ`: at `start`'s return the entry's live blocks are live, and the others are new. -/
 theorem started_return (hc : c = b.watch H Q) (he : EntryBase b x R) (K : HoldEntry b H R) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
-    (hL : ∀ q, InRegions H.L q → ¬ R q ∧ ¬ InRange b.jt 20 q ∧ ¬ InRange b.hjt 64 q) (hfree : FreeSpec b.rt b.S) (hdrop : ProgramDropSpec PR (b.hide H).rt b.S)
+    (hL : ∀ q, InRegions H.L q → ¬ R q ∧ ¬ InRange b.jt 20 q ∧ ¬ InRange b.hjt 64 q) (hla : LiveApart b.σ₀ b.m0.dmem) (hQ : ∀ l, Q l → (∀ c ∈ b.σ₀.live, c ∈ l) ∧ NewOrOld b l)
+    (hfree : FreeSpec b.rt b.S) (hdrop : ProgramDropSpec PR (b.hide H).rt b.S)
     {g : Nat → BitVec 64} {s : MachineState} (hA : At2 c.k c.m0 frameSize c.Out NoH started (QStarted PR c x) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! cpuProveLabel ∨ EndHeld C b H x st) s := by
-  refine (started_ends hc he K hp (E := EndHeld C b H x)
-    (fun hr hB ↦ (entry2_ended (K.hide he hL) (runOk_hide hr) hp (FreeSpec.hide hfree) hdrop (bad_hide K he hL hc hB)).mono fun _ ↦ ended_hide K) (fun h hn ↦ ⟨h, ?_⟩) hA).mono
-    fun _ h ↦ h.imp_left fun h ↦ h.1.1
+    Eventually (step1 Host.exe) (fun st ↦ (AtCpuProve H Q PR b x st ∧ fieldOf s.data.dmem c.res 0 ≠ 2 ^ 64 - 1) ∨ EndHeld C b H x st) s := by
+  refine started_ends hc he K hp (E := EndHeld C b H x) (fun hr hB ↦ (entry2_ended (K.hide he hL) (runOk_hide hr) hp (FreeSpec.hide hfree) hdrop
+    (bad_hide K he hL hc hQ hB)).mono fun _ ↦ ended_hide K hla) (fun h hn ↦ ⟨h, ?_⟩) hA
   obtain ⟨r', rfl, hr, hX, hh⟩ := rtNow_base K hc hn
-  exact h.symm.imp_right fun ⟨h1, _, _, _, _, h6⟩ ↦ ⟨h1, r', hr, end_held K hr hX.1 hh h6⟩
+  exact h.symm.imp_right fun ⟨h1, _, _, _, _, h6⟩ ↦ ⟨h1, r', hr, end_held K hr hX.1 hh h6, hQ _ hX.2⟩
 
 end
 
 section
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off : Nat} {M X : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr}
 
+/-- **What the arrival at `cpu::prove`'s call from the restarted entry says of the call's own entry**: the program, the shared memory with the ready state as that entry left it, `TABLES` built,
+the places of the arguments, and the bytes `X`. -/
+theorem Restarted.at_call {PR : ProgramRepr} {σ' : RtState} {m1 m : MachineData} {L : List HeapBlock} {d : DataMem} {Q : List HeapBlock → Prop} {st : MachineState}
+    (Z : Restarted PR b tb cell off x R M t σ' m1 m L d) (he : EntryBase b x R) (hcw : cell = tb + addrOf workerIdDtpoffLabel)
+    (hX : ExtraAt X tb b.σ₀ (frameSize + b.S) 1 R b.buf b.cap b.m0) (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0)
+    (hR : ∀ p, R p → ¬ InHole p) (hQ : ∀ l, Q l → OffFrame b l) (h0 : fieldOf m.dmem b.res 0 ≠ 2 ^ 64 - 1)
+    (h : AtCpuProve ((sharedHold (σ'.without L) (sharedMem tb (withTables M d) t) d).with X) Q PR (b.restart d (σ'.without L)) x st) :
+    ∃ σ program bl, StartProgram x program ∧ CpuProvePreGot PR b.rt b.S σ x program bl x.rho st.data ∧
+      SharedCall PR tb cell off b.σ₀ b.m0 (sharedMem tb (withTables M st.data.dmem) t) b.S σ program bl st.data ∧ ProverAsm.Runtime.WordAt st.data.dmem (addrOf gPowTablesLabel + 48#64) 4 0 ∧
+      OffFrame b σ.live ∧ AtSlots b st.data ∧ ProgramApart bl st.data ∧ ExtraKept X b.m0.dmem b.S σ st.data := by
+  obtain ⟨-, σ, program, bl, h1, h2, hq, hsl, hpa⟩ := h
+  have hoff := hQ _ hq
+  have hV := readyVocab_entry Z.image Z.ready Z.safe Z.mapped Z.step.apart Z.base.got hcw
+  have K0 : HoldEntry (b.restart d (σ'.without L)) _ R := sharedHold_entry Z.image hV Z.hole Z.base Z.step.apart hR Z.apart
+  obtain ⟨hX1, hXs⟩ := hX.restart Z.step
+  have hX1 : ExtraAt X tb (b.restart d (σ'.without L)).σ₀ (frameSize + (b.restart d (σ'.without L)).S) 1 R (b.restart d (σ'.without L)).buf (b.restart d (σ'.without L)).cap
+      (b.restart d (σ'.without L)).m0 := hX1
+  obtain ⟨h2, hXk⟩ := hX1.call Z.hole K0 h2
+  have hSC := sharedCall_of_held Z.image hV Z.hole (fun q hq ↦ shared_fixed Z.image Z.safe Z.ready.table hq) h2
+    fun _ hq ↦ Ctx.OffStack.call he hoff hsl.rsp hsl.res hsl.prog hsl.pub hq
+  -- `TABLES` at the call
+  have hTs : ∀ i < 56, st.data.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) =
+      d.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) := fun i hi ↦
+    h2.2.1.same _ (.inr (.inr (.inl (.inl (.inr (written_stat (tables_written hi)))))))
+  have ht : ThreadsStep b.σ₀ (σ'.without L) b.m0 { b.m0 with dmem := d } := by
+    refine ⟨congrFun Z.step.threads.1 0, fun hu ↦ ⟨Z.step.threads, fun hu' ↦ hu ?_⟩⟩
+    refine ProverAsm.Runtime.WordAt.of_agree hu' fun i hi ↦ ?_
+    have hx : InRange (addrOf poolLabel) 16 (addrOf poolLabel + BitVec.ofNat 64 8 + BitVec.ofNat 64 i) := by
+      rw [ProverAsm.Runtime.add_ofNat_add]
+      exact inRange_offset (by omega)
+    obtain ⟨⟨h1, h2, -⟩, -⟩ := writable_facts himg (stat_image
+      (stat_ready (l := (poolLabel, 16)) (by decide +kernel) hx))
+    exact (Z.step.same _ h1 h2 (off_written himg (a := .static (poolLabel, 16)) (by decide +kernel)
+      (by decide +kernel) hx)).symm
+  have hM' : withTables M st.data.dmem = withTables M d := by
+    funext q
+    unfold withTables
+    rw [gPowBlocks_same hTs]
+  refine ⟨σ, program, bl, h1, h2.1, ?_, ?_, hoff, ⟨hsl.ret, hsl.rsp, hsl.res, hsl.prog, hsl.pub⟩, hpa, { hXk with same := fun q hq ↦ (hXk.same q hq).trans (hXs q hq) }⟩
+  · rw [hM']
+    exact { hSC with shared := ⟨ready_since hSC.shared.1 ht, hSC.shared.2⟩ }
+  · refine (Z.at_.leaves.2.2.2.1 h0).1.of_agree fun i hi ↦ ?_
+    have e : addrOf gPowTablesLabel + 48#64 + BitVec.ofNat 64 i = addrOf gPowTablesLabel + BitVec.ofNat 64 (48 + i) := by
+      rw [show (48#64 : BitVec 64) = BitVec.ofNat 64 48 from rfl, ProverAsm.Runtime.add_ofNat_add]
+    show st.data.dmem.get? (addrOf gPowTablesLabel + 48#64 + BitVec.ofNat 64 i) = m.dmem.get? (addrOf gPowTablesLabel + 48#64 + BitVec.ofNat 64 i)
+    rw [e]
+    exact (hTs _ (by omega)).trans (Z.tables _ (by omega))
+
 /-- **`ReturnKept` from the held set at the return**: `K` is the entry restarted after `start`'s call. -/
 theorem Restarted.kept {PR : ProgramRepr} {σ' σ : RtState} {m1 m m' : MachineData} {L : List HeapBlock} {d : DataMem} (Z : Restarted PR b tb cell off x R M t σ' m1 m L d)
     (hcw : cell = tb + addrOf workerIdDtpoffLabel) (hX : ExtraAt X tb b.σ₀ (frameSize + b.S) 1 R b.buf b.cap b.m0)
     (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hn : RtNow (b.restart d (σ'.without L)) σ m'.dmem)
-    (hH : Held ((sharedHold (σ'.without L) (sharedMem tb (withTables M d) t) d).with X) σ m'.dmem) : ∃ t', ReturnKept b tb cell off M X t' σ m' := by
+    (hH : Held ((sharedHold (σ'.without L) (sharedMem tb (withTables M d) t) d).with X) σ m'.dmem) (hb : ∀ c ∈ (σ'.without L).live, c ∈ σ.live) (hnew : NewOrOld (b.restart d (σ'.without L)) σ.live) :
+    ∃ t', ReturnKept b tb cell off R M X t' σ m' := by
   have hV := readyVocab_entry Z.image Z.ready Z.safe Z.mapped Z.step.apart Z.base.got hcw
   obtain ⟨hX1, hXs⟩ := hX.restart Z.step
   have hF : ∀ {q}, sharedMem tb (withTables M d) t q → ((sharedHold (σ'.without L) (sharedMem tb (withTables M d) t) d).with X).F q := fun hq ↦ .inl (.inr (.inr (.inl hq)))
@@ -289,7 +443,16 @@ theorem Restarted.kept {PR : ProgramRepr} {σ' σ : RtState} {m1 m m' : MachineD
       · exact hF (image_shared Z.image.loader.scratch hV ⟨r, List.mem_append_left _ hr', hx⟩)
     · obtain ⟨h1, h2⟩ := Z.image.held.cells r hr'
       exact ⟨hF (image_shared Z.image.loader.scratch hV ⟨r, List.mem_append_right _ hr', hx⟩), BarFix.mapped h1 hx, (h2 q hx).2.1⟩
-  refine ⟨t', hn.1, hn.2.1, hn.2.2.1, ?_, ?_, ?_, fun q hq ↦ ?_, fun r hr ↦ ⟨fun i hi ↦ ?_, fun q hx ↦ ?_⟩, fun q ⟨r, hr, hx⟩ ↦ ?_, fun q hq ↦ ?_⟩
+  have fresh : ∀ q, (b.restart d (σ'.without L)).Fresh q → b.σ₀.own q ∨ (b.m0.dmem.get? q).isNone := fun q ho ↦ Classical.byContradiction fun hx ↦ by
+    obtain ⟨h1, h2⟩ := not_or.1 hx
+    obtain ⟨h3, h4⟩ := Z.step.keep q (by simpa using h2) h1
+    exact ho.elim h4 fun h ↦ isNone_not_some h h3
+  refine ⟨t', hn.1, hn.2.1, hn.2.2.1, fun q ho ↦ fresh q (hn.2.2.2 q ho), fun c hc ↦ hb c (Z.step.live c hc), fun c hc ↦ (hnew c hc).elim (Z.step.new c) fun h ↦ .inr fun q hq ↦ by
+      obtain ⟨i, hi, rfl⟩ := range_offset hq
+      exact fresh _ (h i hi), fun c hc ⟨q, hq, hx⟩ ⟨p, hp, hin⟩ ↦ ?_, ?_, ?_, ?_,
+    fun q hq ↦ ?_, fun r hr ↦ ⟨fun i hi ↦ ?_, fun q hx ↦ ?_⟩, fun q ⟨r, hr, hx⟩ ↦ ?_, fun q hq ↦ ?_⟩
+  · rw [hM] at hp
+    exact Z.apart q (.inr ⟨c, Z.step.live c hc, ⟨p, hp.imp .inl (hte p).2, hin⟩, hq⟩) hx
   · rw [hM]
     exact { hr with table := ht, tableApart := fun p hp hx ↦ Z.ready.tableApart p hp ((hte p).2 hx) }
   · rw [hM]
@@ -308,7 +471,7 @@ theorem Restarted.kept {PR : ProgramRepr} {σ' σ : RtState} {m1 m m' : MachineD
     exact ⟨h1.trans (hXs q hq), h2, h3, off_ (.inr hq) (hX1.off q hq).2.1⟩
 
 /-- **From Prove's entry to `cpu::prove`'s call, or to the return with an error of the input, with what the next call needs** (`ReturnKept`), or to a failed allocation. The premises are
-those of `prove_to_cpu_prove_kept`, but for `hdrop`, which is for each runtime. -/
+those of `prove_to_cpu_prove_kept`, but for `hdrop`, which is for each runtime, and so are the facts at `cpu::prove`'s call. -/
 theorem prove_to_return {Trace Block : Type} {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {Sf : Nat} (he : EntryHyp b x R)
     (hX : ExtraAt X tb b.σ₀ (frameSize + b.S) 1 R b.buf b.cap b.m0) (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0)
     (hh : HoleUnmapped b.m0.dmem) (hr : ReadyCall b.σ₀ tb cell off M t b.m0.dmem) (hs : MemSafe proveImageAll b.σ₀ M) (hm : ∀ p, M p → (b.m0.dmem.get? p).isSome)
@@ -317,8 +480,11 @@ theorem prove_to_return {Trace Block : Type} {PR : ProgramRepr} {C : Callees (En
     (hstart : StartSpecK PR b.rt b.S (InRegions (startWrites tb)) tb) (hpath : addrOf hrkPathError ≠ 0) (hkeys : ∀ p, M p → ¬ InRange (keysCell tb) 24 p)
     (hRm : ∀ p, R p → (b.m0.dmem.get? p).isSome) (hstk : StackOffLive b.σ₀ (b.base - BitVec.ofNat 64 b.S) (b.S + frameSize + 8)) (hfree : FreeSpec b.rt b.S)
     (hfree' : FreeSpec b.rt Sf) (hdrop : ∀ rt, FreeSpec rt Sf → ProgramDropSpec PR rt b.S) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! cpuProveLabel ∨ AtAllocFailure st ∨
-      (st.pc = retOf b.m0 ∧ FinalK C b tb x st ∧ ∃ σ t', ReturnKept b tb cell off M X t' σ st.data)) ⟨b.m0, Host.addrOf b.k⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Kraken.label! cpuProveLabel ∧
+      ∃ σ program bl, StartProgram x program ∧ CpuProvePreGot PR b.rt b.S σ x program bl x.rho st.data ∧
+        SharedCall PR tb cell off b.σ₀ b.m0 (sharedMem tb (withTables M st.data.dmem) t) b.S σ program bl st.data ∧ ProverAsm.Runtime.WordAt st.data.dmem (addrOf gPowTablesLabel + 48#64) 4 0 ∧
+        OffFrame b σ.live ∧ AtSlots b st.data ∧ ProgramApart bl st.data ∧ ExtraKept X b.m0.dmem b.S σ st.data) ∨ AtAllocFailure st ∨
+      (st.pc = retOf b.m0 ∧ FinalK C b tb x st ∧ ∃ σ t', ReturnKept b tb cell off R M X t' σ st.data)) ⟨b.m0, Host.addrOf b.k⟩ := by
   have he' := he.toEntryBase
   have hla := he.rt.2.2.1
   refine (entry_started he himg hp hstart hpath hh hr.random hstk fun q hq hx ↦
@@ -333,7 +499,13 @@ theorem prove_to_return {Trace Block : Type} {PR : ProgramRepr} {C : Callees (En
   have hX1 : ExtraAt X tb (b.restart d (σ'.without L)).σ₀ (frameSize + (b.restart d (σ'.without L)).S) 1 R (b.restart d (σ'.without L)).buf (b.restart d (σ'.without L)).cap
       (b.restart d (σ'.without L)).m0 := (hX.restart Z.step).1
   have K := hX1.entry Z.base Z.hole K0
-  have hcut := Z.at_.cut (Q := fun _ ↦ True) he' himg hla hh hA Z.post K trivial
+  have hoff : OffFrame b σ'.live := fun c hc q hq hs' ↦ by
+    by_cases hc0 : c ∈ b.σ₀.live
+    · exact Fragment.not_apart (hla.2.2 c hc0).2.1 (he.noWrap _ objs_stack) hq hs' (hstk c hc0)
+    · have h := obj_byte he' (.inl hs')
+      exact (Z.at_.new_byte hc hc0 hq).elim h.2 fun hn ↦ none_some hn h.1
+  have hcut := Z.at_.cut (Q := fun l ↦ OffFrame b l ∧ (∀ c ∈ (σ'.without L).live, c ∈ l) ∧ NewOrOld (b.restart d (σ'.without L)) l) he' himg hla hh hA Z.post K
+    ⟨hoff, fun _ hc ↦ (mem_without.mp hc).1, fun c hc ↦ (Classical.em (c ∈ L)).symm.imp (fun hL ↦ mem_without.mpr ⟨hc, hL⟩) fun hL _ hi ↦ .inr (Z.at_.gone' he' ⟨c, hL, inRange_offset hi⟩)⟩
   -- a held block is off the input's areas and the jump tables
   have hL : ∀ q, InRegions (sharedHold (σ'.without L) (sharedMem tb (withTables M d) t) d).L q → ¬ R q ∧ ¬ InRange b.jt 20 q ∧ ¬ InRange b.hjt 64 q := fun q ⟨c, hc, hx⟩ ↦ by
     obtain ⟨hc, hm⟩ := mem_shared.mp hc
@@ -344,13 +516,13 @@ theorem prove_to_return {Trace Block : Type} {PR : ProgramRepr} {C : Callees (En
     have h := ro _ (jump_fixed hj)
     rw [e1, e2] at h
     exact h
-  refine (started_return (C := C) rfl Z.base K hp hL hfree (hdrop _ (FreeSpec.hide hfree')) (at_watch hcut rfl hcut.p.hole (hcut.p.watch K))).mono fun st' h ↦ ?_
-  rcases h with h | ⟨hF, h | ⟨hpc, σ, hn, hH⟩⟩
-  · exact .inl h
+  refine (started_return (C := C) rfl Z.base K hp hL Z.step.apart (fun _ h ↦ h.2) hfree (hdrop _ (FreeSpec.hide hfree')) (at_watch hcut rfl hcut.p.hole (hcut.p.watch K))).mono fun st' h ↦ ?_
+  rcases h with ⟨h, h0⟩ | ⟨hF, h | ⟨hpc, σ, hn, hH, hb, hnew⟩⟩
+  · exact .inl ⟨h.1, Z.at_call he' hcw hX himg hR (fun _ h ↦ h.1) h0 h⟩
   · exact .inr (.inl h)
   · have hF := Z.at_.final he' hla hF
     rcases id hF with ⟨h1, -⟩ | h
-    · obtain ⟨t', h⟩ := Z.kept hcw hX himg hn hH
+    · obtain ⟨t', h⟩ := Z.kept hcw hX himg hn hH hb hnew
       exact .inr (.inr ⟨h1, hF, σ, t', h⟩)
     · exact .inr (.inl h)
 
@@ -358,7 +530,10 @@ end
 
 end
 
+#guard_axioms ProverAsm.Runtime.FreeSpec.track
+#guard_axioms rtNow_unhide
 #guard_axioms started_return
+#guard_axioms Restarted.at_call
 #guard_axioms prove_to_return
 
 end ProverAsm.Contract.Prove
