@@ -6,6 +6,7 @@ public import ProverAsm.Contract.Prove.LeftHeld
 public import ProverAsm.Contract.Prove.ImageReturn
 public import ProverAsm.Contract.Prove.TranscriptSizes
 public import ProverAsm.Contract.Bus.LayoutMove
+public import ProverAsm.Contract.Prove.WitnessKept
 import ProverAsm.Heavy
 
 /-!
@@ -85,6 +86,7 @@ structure EndAt [Host] (rt : Runtime) (S : Nat) (σ σ' : RtState) (T : Nat) (po
   msgOff : ∀ q, InRange Q.2 (8 * Q.1.toNat) q →
     ¬ PoolLate σ' pool wp T sc.tbs m'.dmem q ∧ ¬ InRegions (sc.regions T ++ gPowBlocks m'.dmem) q
   caps : frameWord m' 1848 = 36 ∧ frameWord m' 1872 = 27
+  witness : WitnessKept a w m'
   witnessOff : ∀ b ∈ witnessBlocks m'.dmem (proveBuildLoc.witness m), b ∉ bs ∧
     ∀ q, InRange b.1 b.2 q → ¬ scratchRet m' S q
   layoutFree : ∀ b ∈ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m), b ∉ bs
@@ -345,7 +347,7 @@ theorem endAt (hE : BuildEndAt rt S σ σ' T pool wp cell tb sc lines (onFoot a 
   have e536 : proveBuildLoc.trace m = frameAt m' 536 := hfr 536
   have e1824 : proveBuildLoc.witness m = frameAt m' 1824 := hfr 1824
   rw [e536] at htr hlive hreg htsame htab
-  obtain ⟨q1, q2, q3, q4, q5⟩ := hQ
+  obtain ⟨⟨q1, q2, q3, q4, q5⟩, q6⟩ := hQ
   have hmsg : proveCommitLoc.msg m' = Q.2 := by
     show BitVec.ofNat 64 (frameWord m' 1832) = _
     rw [q2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
@@ -455,6 +457,7 @@ theorem endAt (hE : BuildEndAt rt S σ σ' T pool wp cell tb sc lines (onFoot a 
           exact gPow_live F.tables hr
         exact hnew (live_eq hla' hblk (gPow_live hgt hr) hq hx ▸ h1)⟩
     caps := ⟨q4, q5⟩
+    witness := ⟨hW, q6⟩
     witnessOff := fun b hb ↦ by
       obtain ⟨h1, -, h3⟩ := hfresh b hb
       refine ⟨fun hx ↦ h3 (htc b (htsame ▸ hx)).2, fun q hq hx ↦ ?_⟩

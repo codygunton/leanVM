@@ -47,9 +47,10 @@ def DropDone [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 →
     ProverAsm.Model.Witness.Columns.build chunk a.fill a.run a.stackLayout = some w ∧
     TraceAt e.data.dmem (proveBuildLoc.trace m) a.trace a.bytecodeCount a.counts ∧
     let freed := traceBlocks e.data.dmem (proveBuildLoc.trace m)
-    PacketAt rt S σb tb tlsOff x pi a hold freed m cut T pool wp sc w e.data ∧ RetainedAt σ M m σb tb tlsOff T pool wp sc e.data ∧
+    PacketAt rt S σb tb tlsOff x pi a hold freed m cut T pool wp sc w e.data ∧ WitnessKept a w e.data ∧
+    RetainedAt σ M m σb tb tlsOff T pool wp sc e.data ∧
     f.pc = Host.addrOf (k + 2658) ∧ ∃ σd, σd.live = freed.foldl List.erase σb.live ∧
-      PacketAt rt S σd tb tlsOff x pi a hold [] m cut T pool wp sc w f.data ∧
+      PacketAt rt S σd tb tlsOff x pi a hold [] m cut T pool wp sc w f.data ∧ WitnessKept a w f.data ∧
       (ProgramPowersAt σd f.data.dmem ∧ TablesBuilt f.data.dmem) ∧
       witnessBlocks f.data.dmem (proveBuildLoc.witness m) = witnessBlocks e.data.dmem (proveBuildLoc.witness m) ∧
       layoutBlocks a.layout f.data.dmem (frameAt m 1896) = layoutBlocks a.layout e.data.dmem (frameAt m 1896) ∧
@@ -123,12 +124,12 @@ theorem build_onPath {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {t
     rcases he with he | ⟨p3, he⟩
     · exact .pure fun _ hL ↦ ⟨w, ((List.sublist_append_left _ _).trans (List.sublist_append_left _ _)).trans hL, .inr ⟨⟨p1, σw, hwin⟩, j, (List.sublist_append_left _ _).trans hL,
         .inr ⟨⟨p2, hks⟩, e, hL, .inl he⟩⟩⟩
-    obtain ⟨σb, T, pool, wp, sc, chunk, wt, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, hf⟩ := id he
+    obtain ⟨σb, T, pool, wp, sc, chunk, wt, h1, h2, h3, h4, h5, h5w, h6, h7, h8, h9, h10, h11, hf⟩ := id he
     refine .next hf fun f hf _ _ ↦ .pure fun _ hL ↦ ?_
     have hL1 := (List.sublist_append_left _ _).trans hL
     have hL2 := (List.sublist_append_left _ _).trans hL1
     refine ⟨w, (List.sublist_append_left _ _).trans hL2, .inr ⟨⟨p1, σw, hwin⟩, j, hL2, .inr ⟨⟨p2, hks⟩, e, hL1, .inr ⟨⟨p3, he⟩, f, hL, hf.imp_right fun ⟨q1, σd, q2, q3, q4⟩ ↦
-      ⟨σb, T, pool, wp, sc, chunk, wt, h1, h2, h3, h5, h9, q1, σd, q2, q3, q4⟩⟩⟩⟩⟩
+      ⟨σb, T, pool, wp, sc, chunk, wt, h1, h2, h3, h5, h5w, h9, q1, σd, q2, q3, q4⟩⟩⟩⟩⟩
   have pool : Can b0 C0 ⟨m, Host.addrOf (k + 118)⟩ (fun L ↦ PoolOn rt S k σ tb tlsOff a m L (C0 ++ [⟨m, Host.addrOf (k + 118)⟩])) := by
     rcases progress_run K F B hpow R with ⟨T, pool, wp, sc, h1, h2, h3, h4, h⟩ | ⟨h1, h2, h⟩
     · exact .next h fun p hp _ _ ↦ .pure fun _ hL ↦ ⟨p, hL, .inl ⟨T, pool, wp, sc, h1, h2, h3, h4, hp⟩⟩
