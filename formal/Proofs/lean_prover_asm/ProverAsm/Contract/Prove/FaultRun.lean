@@ -34,6 +34,10 @@ structure FaultRun (x : Input) (program : ProverAsm.Model.Shim.Program) (m : Pro
   start : startMem GPow (onePlan program) (x.input.word0, x.input.word1) = .ok m
   walk : Walk (execInterp (onePlan program)) .never (m, run0 (onePlan program), #[]) (.error e)
 
+/-- **`execute_once` on `program` and the public input of `x` fails with `e`**: its serial walk fails, or the main frame is too large, which it tests before the walk. -/
+def RunFails (x : Input) (program : ProverAsm.Model.Shim.Program) (e : ExecError) : Prop :=
+  (∃ m, FaultRun x program m e) ∨ maxCells ≤ (onePlan program).mainFrame ∧ e = ⟨0, .outOfMemory⟩
+
 /-- The results of a call for a run that fails with `e`, with any lanes. -/
 def faultRunAny {Block : Type} (e : ExecError) : OnceRel RunTrace Block := fun _ seg o _ ↦ (seg = true ∧ o = .ok none) ∨ o = .error e
 
