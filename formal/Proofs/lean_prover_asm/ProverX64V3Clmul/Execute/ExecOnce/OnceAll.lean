@@ -108,7 +108,7 @@ theorem call_image (hs : PublishStart rt tb off S0 x program bl0 ρ σ0 H0 m0) {
     exact (List.mem_append.mp hr).elim (fun hr ↦ List.mem_append_left _ (List.mem_append_right _ hr)) (List.mem_append_right _)
 
 /-- **`execute_once` meets its contract in the published run's call of `cpu::prove`** from `m0`, for the run of the serial observation (`hser`), with
-unwritten reads or without them. `hs`: the start of the call; `hl`: the image that the executor reads; `hseg`, `hwalk`: the contracts of the two interpreters; `henv`: the lookup of the profile's
+unwritten reads or without them, in the pages of that run or one more (`pagedReprExact`). `hs`: the start of the call; `hl`: the image that the executor reads; `hseg`, `hwalk`: the contracts of the two interpreters; `henv`: the lookup of the profile's
 variable finds none, at the key `hkey`; `lone`, `hbc`: the C library's contracts, `hcode`: the placed code of the other callees. `hset`: `Stp` takes the stops inside a setup, for the setups' contracts
 (`topo`, `pool`) allow any stop entry; `Cs`: the stops of the dispatch's claims. -/
 theorem once_in {k St Sp Sd kr km : Nat} {Stp Cs : MachineState → Prop} {y : WalkState GPow} {es : List Emit} {m1 : ProverAsm.Model.Execute.Mem GPow}
@@ -124,7 +124,7 @@ theorem once_in {k St Sp Sd kr km : Nat} {Stp Cs : MachineState → Prop} {y : W
     (hseg : SegRunAtOnce Stp rt tb off S0 S x program σ0 H0 m0)
     (hwalk : ∀ R, WalkMemIn Stp (fixedKit R rowsHeld) rt (S + 2448) (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) :
-    ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) rt
+    ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) rt
       (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 := by
   intro σ H p bl seg m h
   obtain ⟨hprog, rfl⟩ := ProverAsm.Model.End.programAt_only.1 h.prog

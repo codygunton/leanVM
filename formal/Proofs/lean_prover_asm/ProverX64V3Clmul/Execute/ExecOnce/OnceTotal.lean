@@ -16,7 +16,7 @@ The serial observation of the run (`SerialRun`) halts without an unwritten read.
 
 - `serialExec`: the published run of the serial observation;
 - `SegRunIn`: the contract of `segments::run` as the call needs it, for the shared memory of `execute_once`;
-- `post_paged`: the postcondition for the machine's pages is the one for `pagedRepr`;
+- `post_paged`, `post_pagedOf`: the postcondition for the machine's pages is the one for `pagedRepr`, or for `pagedReprOf`;
 - `back_seg`, `back_walk`: from the call of `segments::run`, or of `walk::<Mem>`, to `execute_once`'s return;
 - **`once_known`**: from the entry to the return.
 -/
@@ -67,19 +67,29 @@ def WalkMemIn [Host] (Stp : MachineState → Prop) (K : WalkMem.MemWalkKit) (rt 
 def pagedRun {Block : Type} (e : Execution (EntryTypes RunTrace Block)) (ks : Blocks) : OnceRel RunTrace Block :=
   fun _ seg o ks' ↦ (seg = true ∧ o = .ok none) ∨ ∃ P, e.mem.pages ≤ P ∧ o = .ok (some (withPages e P)) ∧ ks' = ks
 
+/-- The results of a call for the run `e`, as the machine leaves it: with one of the page counts that `N` allows. -/
+def pagedRunOf {Block : Type} (N : Execution (EntryTypes RunTrace Block) → Nat → Prop) (e : Execution (EntryTypes RunTrace Block)) (ks : Blocks) : OnceRel RunTrace Block :=
+  fun _ seg o ks' ↦ (seg = true ∧ o = .ok none) ∨ ∃ P, N e P ∧ o = .ok (some (withPages e P)) ∧ ks' = ks
+
 end
 
 public section
 
-/-- **The postcondition with the machine's pages** gives the one for `pagedRepr`. -/
-theorem post_paged [Kraken.Labels] {Block : Type} {V : ExecVocab} {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks} {rt : Runtime} {S : Nat} {σ : RtState}
+/-- **The postcondition with the machine's pages** gives the one for `pagedReprOf`, for the page counts that `N` allows. -/
+theorem post_pagedOf [Kraken.Labels] {Block : Type} {N : Execution (EntryTypes RunTrace Block) → Nat → Prop} {V : ExecVocab} {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks} {rt : Runtime} {S : Nat} {σ : RtState}
     {H : BitVec 64 → Prop} {program : ProverAsm.Model.Shim.Program} {seg : Bool} {m m' : MachineData}
-    (h : ExecuteOncePost V (pagedRun e ks) (runRepr Block) rt S σ H program seg m m') : ExecuteOncePost V (oneRun e ks) (pagedRepr Block) rt S σ H program seg m m' := by
+    (h : ExecuteOncePost V (pagedRunOf N e ks) (runRepr Block) rt S σ H program seg m m') : ExecuteOncePost V (oneRun e ks) (pagedReprOf Block N) rt S σ H program seg m m' := by
   obtain ⟨σ', H', hS, o, ks', ebl, kbl, hR, hv, hO, hs, ht⟩ := h
   rcases hR with ⟨hseg, rfl⟩ | ⟨P, hP, rfl, rfl⟩
   · exact ⟨σ', H', hS, _, ks', ebl, kbl, .inl ⟨hseg, rfl⟩, hv, hO, hs, ht⟩
   · obtain ⟨h1, h2, h3⟩ := hs
     exact ⟨σ', H', hS, .ok (some e), ks', ebl, kbl, .inr ⟨rfl, rfl⟩, hv, hO, ⟨h1, h2, P, hP, h3⟩, fun _ ↦ ht ⟨_, rfl⟩⟩
+
+/-- **The postcondition with the machine's pages** gives the one for `pagedRepr`. -/
+theorem post_paged [Kraken.Labels] {Block : Type} {V : ExecVocab} {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks} {rt : Runtime} {S : Nat} {σ : RtState}
+    {H : BitVec 64 → Prop} {program : ProverAsm.Model.Shim.Program} {seg : Bool} {m m' : MachineData}
+    (h : ExecuteOncePost V (pagedRun e ks) (runRepr Block) rt S σ H program seg m m') : ExecuteOncePost V (oneRun e ks) (pagedRepr Block) rt S σ H program seg m m' :=
+  post_pagedOf (N := fun e P ↦ e.mem.pages ≤ P) h
 
 /-- **The kit's `Held` in the words of the `Execution`.** -/
 theorem heldRows_fixed (R : BitVec 64 → Prop) : HeldRows (fixedKit R rowsHeld) := by
@@ -149,7 +159,7 @@ theorem back_seg {Block : Type} {y : WalkState GPow} {es : List Emit} {m1 : Prov
       fun plan T s r t m1 R bl ↦ plan = (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 ∧ s = seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1 ∧ NoWrap (reg m1 .rsi) 48 ∧
         CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t m1 R bl) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
-      ExecuteOncePost (onceVocab tb cell off σs ms w0).whole (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) rt (S + segRunFrame + frameSize) σ H program true
+      ExecuteOncePost (onceVocab tb cell off σs ms w0).whole (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) rt (S + segRunFrame + frameSize) σ H program true
         m st'.data) ∨ Stp st') st := by
   obtain ⟨d0, pb, bl1, hd0, -, ⟨hk, hvk, g, P, st0, B0, F, rest, n1, n2, n3, hA, hm, hd, hrt, hb, rfl, hB, hN, hrest⟩, ⟨hpc, hret⟩, hpre, hsh⟩ := hc
   obtain ⟨hs2, hm2, hb0⟩ := back_facts h hout htop h2
@@ -184,8 +194,8 @@ theorem back_seg {Block : Type} {y : WalkState GPow} {es : List Emit} {m1 : Prov
   · -- `Ok(false)`
     obtain ⟨rfl, ⟨z, es', hz⟩, ht0, ht1⟩ := hres
     rw [List.append_nil] at hstep
-    exact (seg_post_none (Block := Block) (Rel := pagedRun (serialExec program y es) ⟨y.2.2.toList⟩) (whole_stable _) h hm2 hs2 rfl hpl he hlv hlb hC hfree hfs hSf hdk hkr hkm
-      (fun _ ↦ False.elim) hA hm hd hrt hb hB hN hrest h1 hla h3 h4 rfl hstep hpc2 hsp2 (heldRows_fixed _) hz ⟨ht0, ht1⟩ (.inl ⟨rfl, rfl⟩)).mono fun _ ⟨a1, a2, a3⟩ ↦ .inl ⟨a1, a2, post_paged a3⟩
+    exact (seg_post_none (Block := Block) (Rel := pagedRunOf PagesOf (serialExec program y es) ⟨y.2.2.toList⟩) (whole_stable _) h hm2 hs2 rfl hpl he hlv hlb hC hfree hfs hSf hdk hkr hkm
+      (fun _ ↦ False.elim) hA hm hd hrt hb hB hN hrest h1 hla h3 h4 rfl hstep hpc2 hsp2 (heldRows_fixed _) hz ⟨ht0, ht1⟩ (.inl ⟨rfl, rfl⟩)).mono fun _ ⟨a1, a2, a3⟩ ↦ .inl ⟨a1, a2, post_pagedOf a3⟩
   · -- `Ok(true)`
     obtain ⟨rfl, ⟨rows, hrows, hz⟩, ht0, ht1, hn⟩ := hres
     rw [List.append_nil] at hstep
@@ -195,8 +205,8 @@ theorem back_seg {Block : Type} {y : WalkState GPow} {es : List Emit} {m1 : Prov
       hstart] at hrows'
     have hrun : RunSteps GPow (onePlan program) x.prog T true (x.input.word0, x.input.word1) y' (rows.map (·.emit)) := ⟨m1, hSer, rows, hrows', rfl⟩
     obtain ⟨q1, q2, q3, -⟩ := runExec_same (Block := Block) hv hsp hser hrun
-    refine (seg_post_ok (Block := Block) (Rel := pagedRun (serialExec program y es) ⟨y.2.2.toList⟩) (whole_stable _) h hm2 hs2 rfl hpl he hlv hlb hC hfree
-      (fun _ ↦ False.elim) hA hm hd hrt hb hB hN hrest h1 hla h3 h4 rfl hstep hpc2 hsp2 (heldRows_fixed _) hz ⟨ht0, ht1⟩ hn (.inr ⟨y'.1.pages, q3, ?_, q2⟩)).mono fun _ ⟨a1, a2, a3⟩ ↦ .inl ⟨a1, a2, post_paged a3⟩
+    refine (seg_post_ok (Block := Block) (Rel := pagedRunOf PagesOf (serialExec program y es) ⟨y.2.2.toList⟩) (whole_stable _) h hm2 hs2 rfl hpl he hlv hlb hC hfree
+      (fun _ ↦ False.elim) hA hm hd hrt hb hB hN hrest h1 hla h3 h4 rfl hstep hpc2 hsp2 (heldRows_fixed _) hz ⟨ht0, ht1⟩ hn (.inr ⟨y'.1.pages, ⟨q3, run_pages hv hsp hser hrun⟩, ?_, q2⟩)).mono fun _ ⟨a1, a2, a3⟩ ↦ .inl ⟨a1, a2, post_pagedOf a3⟩
     have hn' : (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.prog.size = program.decoded.prog.length := (prog_size hv hsp).1
     rw [hn', q1]
     rfl
@@ -218,7 +228,7 @@ theorem back_walk {Block : Type} {y : WalkState GPow} {es : List Emit} {m1 : Pro
     (hfree : FreeSpec rt (S + segRunFrame)) (hwalk : ∀ R, WalkMemIn Stp (fixedKit R rowsHeld) rt (S + 2448) (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
-      ExecuteOncePost (onceVocab tb cell off σs ms w0).whole (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) rt (S + segRunFrame + frameSize) σ H program false
+      ExecuteOncePost (onceVocab tb cell off σs ms w0).whole (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) rt (S + segRunFrame + frameSize) σ H program false
         m st'.data) ∨ Stp st') st := by
   obtain ⟨d0, pb, bl1, hd0, -, ⟨hk, hvk, g, P, st0, B0, F, rest, n1, n2, n3, hA, hm, hd, hrt, hb, rfl, hB, hN, hrest⟩, ⟨hpc, hret⟩, -, hpre⟩ := hc
   obtain ⟨hs2, hm2, hb0⟩ := back_facts h hout htop h2
@@ -260,9 +270,9 @@ theorem back_walk {Block : Type} {y : WalkState GPow} {es : List Emit} {m1 : Pro
   rw [hd.rdx, hd.rcx, hd.r8] at hz
   rw [hd.rcx] at hn
   rw [hd.rdi] at ht0
-  refine (run_post_ok (Block := Block) (Rel := pagedRun (serialExec program y es) ⟨y.2.2.toList⟩) (whole_stable _) h hm2 hs2 rfl hpl he hlb (xOff_pre h) (xRegs_pre h hC) hfree
+  refine (run_post_ok (Block := Block) (Rel := pagedRunOf PagesOf (serialExec program y es) ⟨y.2.2.toList⟩) (whole_stable _) h hm2 hs2 rfl hpl he hlb (xOff_pre h) (xRegs_pre h hC) hfree
     site_walk rfl (.inr rfl) (fun _ ↦ False.elim) hA hm hd hrt hb hB hN hrest ⟨H1, h1, hla, h3, h4⟩ hla hback hpc2 hsp2 ⟨T, hstep.topo⟩ (heldRows_fixed _) hz ht0
-    fun pcs hp ↦ .inr ⟨y1.pages, q3, ?_, q2⟩).mono fun _ ⟨a1, a2, a3⟩ ↦ .inl ⟨a1, a2, post_paged a3⟩
+    fun pcs hp ↦ .inr ⟨y1.pages, ⟨q3, run_pages hv hsp hser hrun⟩, ?_, q2⟩).mono fun _ ⟨a1, a2, a3⟩ ↦ .inl ⟨a1, a2, post_pagedOf a3⟩
   have hn' : (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.prog.size = program.decoded.prog.length := (prog_size hv hsp).1
   obtain rfl : pcs = _ := hp.2.symm.trans hn.2
   rw [hn', q1]
@@ -293,7 +303,7 @@ theorem once_known {Block : Type} {n St Sp Sd : Nat} {y : WalkState GPow} {es : 
         CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t m1 R bl) (hwalk : ∀ R, WalkMemIn Stp (fixedKit R rowsHeld) rt (S + 2448) (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
-      ExecuteOncePost (onceVocab tb cell off σs ms w0).whole (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) rt (S + segRunFrame + frameSize) σ H program seg
+      ExecuteOncePost (onceVocab tb cell off σs ms w0).whole (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) rt (S + segRunFrame + frameSize) σ H program seg
         m st.data) ∨ Stp st) ⟨m, Host.addrOf k⟩ := by
   have hnm : (program.decoded.witness.map (·.1)).Nodup := by
     obtain ⟨-, -, hwit, -⟩ := hsp.context hv

@@ -259,12 +259,12 @@ theorem PublishStart.entry (h : PublishStart rt tb off S x program bl ρ σ0 H0 
     memLe := hml
     rowsLe := hrl }
 
-/-- **Directive 23 from `execute_with`'s return.** -/
-theorem PublishStart.published {k : Nat} (h : PublishStart rt tb off S x program bl ρ σ0 H0 m0) (hS : Sc + 1024 ≤ S) {V : ExecVocab} {Z : BitVec 64 → Prop} {st : MachineState}
+/-- **Directive 23 from `execute_with`'s return**, for the page counts that `N` allows. -/
+theorem PublishStart.published_of {k : Nat} {N : Execution (EntryTypes RunTrace Block) → Nat → Prop} (h : PublishStart rt tb off S x program bl ρ σ0 H0 m0) (hS : Sc + 1024 ≤ S) {V : ExecVocab} {Z : BitVec 64 → Prop} {st : MachineState}
     (hr : ProverX64V3Clmul.Shim.CpuProve.AtReturn k S m0
-      (fun m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn V.whole (pagedRepr Block) rt Sc Z σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) ebl kbl st)
-    (he : (pageRepr Block P).execAt st.data.dmem (ProverX64V3Clmul.Shim.CpuProve.base m0 + BitVec.ofNat 64 384) e ebl) :
-    (∃ σ H, AtPublished k rt V.whole bl (withPages e P) ks ebl kbl m0 σ H st) ∧ e.mem.pages ≤ P ∧ ∀ b ∈ bl, b ∉ ebl ++ kbl := by
+      (fun m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn V.whole (pagedReprOf Block N) rt Sc Z σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) ebl kbl st)
+    (he : (pageReprOf Block N P).execAt st.data.dmem (ProverX64V3Clmul.Shim.CpuProve.base m0 + BitVec.ofNat 64 384) e ebl) :
+    (∃ σ H, AtPublished k rt V.whole bl (withPages e P) ks ebl kbl m0 σ H st) ∧ N e P ∧ ∀ b ∈ bl, b ∉ ebl ++ kbl := by
   obtain ⟨m, hc, σ, H, σ', H', R⟩ := hr.call
   have hb8 : rspOf st.data = ProverX64V3Clmul.Shim.CpuProve.base m0 + BitVec.ofNat 64 8 := by
     rw [hr.rsp]
@@ -330,6 +330,14 @@ theorem PublishStart.published {k : Nat} (h : PublishStart rt tb off S x program
   · exact ProverAsm.Runtime.not_none_of_some ((R.pre.2.2.1.2.2 b hl.1).1 0 hpos) hs
   · obtain ⟨h1, h2⟩ := V.whole.frees_held hat hf (Nat.zero_lt_of_lt hs)
     exact hl.2 (liveApart_eq R.pre.2.2.1 hl.1 h1 (inRange_offset hpos) hs ▸ h2)
+
+/-- **Directive 23 from `execute_with`'s return.** -/
+theorem PublishStart.published {k : Nat} (h : PublishStart rt tb off S x program bl ρ σ0 H0 m0) (hS : Sc + 1024 ≤ S) {V : ExecVocab} {Z : BitVec 64 → Prop} {st : MachineState}
+    (hr : ProverX64V3Clmul.Shim.CpuProve.AtReturn k S m0
+      (fun m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn V.whole (pagedRepr Block) rt Sc Z σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) ebl kbl st)
+    (he : (pageRepr Block P).execAt st.data.dmem (ProverX64V3Clmul.Shim.CpuProve.base m0 + BitVec.ofNat 64 384) e ebl) :
+    (∃ σ H, AtPublished k rt V.whole bl (withPages e P) ks ebl kbl m0 σ H st) ∧ e.mem.pages ≤ P ∧ ∀ b ∈ bl, b ∉ ebl ++ kbl :=
+  h.published_of (N := fun e P ↦ e.mem.pages ≤ P) hS hr he
 
 /-- **`cpu::prove` publishes the run**: directive 23 with it, and from that state directive 69 of the same call. `hone` is `execute_once`'s contract in this call. -/
 theorem publish_run {k kx ke So : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hpx : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code kx)
