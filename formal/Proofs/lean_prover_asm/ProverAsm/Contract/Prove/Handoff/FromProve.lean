@@ -56,7 +56,8 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C : Callees (EntryTypes RunTrace Block)} {Rel : OnceRel RunTrace Block}
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr}
 
-private theorem isa_placed (h : ListPlaced) (i : Nat) {l : String} {F : Program} (hi : ProverAsm.Statement.X64.isaFns[i]? = some (l, F)) : ∃ k, Placed F k :=
+/-- A function of the shim is in the program. -/
+theorem isa_placed (h : ListPlaced) (i : Nat) {l : String} {F : Program} (hi : ProverAsm.Statement.X64.isaFns[i]? = some (l, F)) : ∃ k, Placed F k :=
   h (l, F) (List.mem_flatten.mpr ⟨ProverAsm.Statement.X64.isaFns, by simp [ProverAsm.Statement.X64.proverDirs], List.mem_of_getElem? hi⟩)
 
 /-- **`leanvm_prover_prove` from its entry to the cuts of its build**, for each legal call with a valid input. -/
