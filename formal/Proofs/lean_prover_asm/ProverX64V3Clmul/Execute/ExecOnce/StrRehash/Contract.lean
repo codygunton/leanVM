@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.PlanJob.PlanCallees
-public import ProverX64V3Clmul.Shim.Spec
+public import ProverX64V3Clmul.Runtime.AllocAbort
 
 /-!
 # The names' `reserve_rehash` outside a claim, x86v3clmul
@@ -37,12 +37,12 @@ def StrRehashPost [Kraken.Labels] (R : BitVec 64 → Prop) (rt : Runtime) (S : N
     Moved S σ σ' m m' old (HashTable.block 24 ctrl' t'.mask)
 
 /-- **The names' `reserve_rehash` contract**: one more entry, for the 24-byte entries of `(&str, u32)` hashed by `Fold`,
-the keys' bytes in a region `R` the copy neither writes nor hands back; an allocation failure's entry its only stop. The
+the keys' bytes in a region `R` the copy neither writes nor hands back; a failed allocation (`AllocAbort`) its only stop. The
 table has no room left and no `DELETED` byte, so the copy resizes; it has fewer than `2 ^ 32` entries, so no size overflows. No byte
 of the hole is data memory. -/
 def StrRehashSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ (R : BitVec 64 → Prop) σ ctrl (t : HashTable.RawTable String Nat) mp,
-    ProverX64V3Clmul.Shim.SpecOrAlloc (Kraken.label! strRehashLabel)
+    ProverX64V3Clmul.Runtime.SpecOrAbort (Kraken.label! strRehashLabel)
       (HashTable.TablePre 24 (strEntryIn R) strFoldHash strPools
         (fun m ↦ strRehashExtra R σ S ctrl t.mask m ∧ t.growth = 0 ∧ NoDeleted t ∧ t.items < 2 ^ 32 ∧ HoleUnmapped m.dmem) rt S σ ctrl t mp)
       (StrRehashPost R rt S σ ctrl t mp)

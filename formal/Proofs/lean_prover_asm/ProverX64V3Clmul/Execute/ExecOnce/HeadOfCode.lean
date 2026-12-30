@@ -42,7 +42,7 @@ theorem cmp_step_of_code (hp : Placed code k) (he : Entry c) (hf : FmtPlaced) (h
     Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c ok (POk c) g' st') ∨
       (∃ g', AtC k c headI (PI c) g' st' ∧ (g' 23).toNat = (g 23).toNat + 1) ∨
       (∃ g', AtC k c headJ (PJ c) g' st' ∧ g' 23 = g 23 ∧ (g' 26).toNat = (g 26).toNat + 48) ∨
-      (∃ g', AtC k c fmt (PF c) g' st') ∨ AtAllocFailure st') st :=
+      (∃ g', AtC k c fmt (PF c) g' st') ∨ c.GivenTwice ∧ AtAllocFailure st') st :=
   cmp_step hp he (twiceFormat_of_code hf hc hS) hA
 
 /-- `errNew_step`, from the placed code of `ExecError::new`. -/
@@ -56,7 +56,7 @@ theorem errNew_step_of_code (hp : Placed code k) (he : Entry c)
 theorem err_run_of_code (hp : Placed code k) (he : Entry c)
     (hpe : Placed ProverX64V3Clmul.Execute.ExecErrorNew.code ke) (hf : FmtPlaced) (hc : LibSpecs c.rt S0)
     (hS : S0 + 576 ≤ c.S) {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c errNew (PE c) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ EarlyErr c st' ∨ AtAllocFailure st') st :=
+    Eventually (step1 Host.exe) (fun st' ↦ EarlyErr c st' ∨ HeadStop c st') st :=
   err_run hp he (ErrNew.execErrorNew_of_code hpe hf hc hS) hA
 
 /-- **From the entry to `Plan::new`'s dispatch** (`head_run`), from the placed code of `ExecError::new` and
@@ -66,7 +66,7 @@ theorem head_run_of_code (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc 
     (hpe : Placed ProverX64V3Clmul.Execute.ExecErrorNew.code ke) (hf : FmtPlaced) (hc : LibSpecs c.rt S0)
     (hS : S0 + 576 ≤ c.S) {tb : BitVec 64} (htls : TlsGetAddrSpec c.rt c.S tb) (hplt : PltJmp "__tls_get_addr") :
     Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtC k c tlsC (PTls c nc hs ctrl N tb) g st) ∨ EarlyErr c st ∨
-      AtAllocFailure st) ⟨c.m0, Host.addrOf k⟩ :=
+      HeadStop c st) ⟨c.m0, Host.addrOf k⟩ :=
   head_run hp he he1 he2 hidx hbcmp hdk (twiceFormat_of_code hf hc (by omega))
     (ErrNew.execErrorNew_of_code hpe hf hc hS) (hc.calloc.up (by omega)) (hc.malloc.up (by omega)) htls hplt
 

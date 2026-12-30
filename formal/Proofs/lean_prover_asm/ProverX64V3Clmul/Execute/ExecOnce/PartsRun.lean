@@ -18,7 +18,7 @@ Not proved here: `PlanParts` and `PlanDone` (the dispatch, `PlanDispatch`) and `
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverAsm.Statement.TranscriptTier (Region)
 open ProverAsm.Model.Execute (RHint)
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
@@ -81,7 +81,7 @@ theorem plan_run (hpl : Placed code k) (he : Entry c) (hl : EoLabs c) (hro : Loo
     (hT : hs.length < 2 ^ 63) (wit : List (String × List (List LeanVM.Parameters.E)))
     (hx : PlanParts R c nc hs M D bl g E F ph) (h : PlanDone k c nc hs M D bl g st) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ pn hp, At931 k c D g (planPCx c nc hs wit g E F ph pn hp) E st') ∨ AtAllocFailure st') st := by
+      (∃ pn hp, At931 k c D g (planPCx c nc hs wit g E F ph pn hp) E st') ∨ AllocAbort st') st := by
   have hT64 : eoTasks hs < 2 ^ 64 := by
     show (hs.length + 1023) / 1024 < 2 ^ 64
     omega

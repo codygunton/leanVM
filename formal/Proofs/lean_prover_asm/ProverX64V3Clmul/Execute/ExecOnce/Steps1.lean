@@ -1,8 +1,10 @@
 module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.Walks1
+import all ProverX64V3Clmul.Execute.ExecOnce.Walks1
 public import ProverX64V3Clmul.Execute.ExecOnce.Steps0
 public import Bridge.ProverAsm.Statement.Prove
+public import ProverX64V3Clmul.Runtime.AllocAbort
 
 /-!
 # `execute_once` (x86-64): the steps of P1's first buffers (82 to 134)
@@ -30,8 +32,8 @@ twice, ghost 31 `n`):
 The steps: `ok_step`, `calRet_step` (null: `handle_error`, a stop), `sz_step` (`32 h` fits),
 `mal_step`, `malRet_step` (null: `handle_error`, a stop).
 
-Every stop here is `handle_error` after an allocation returned null, an allocation failure
-(`AtAllocFailure`, as `SpecOrAlloc` asks; P0's `format_inner` stop stays `AtStop`). The capacity
+Every stop here is `handle_error` after an allocation returned null, with the alignment in RDI: a failed allocation
+(`AllocAbort`). The capacity
 overflow at 119 (`32 h > isize::MAX - 7`, `handle_error` with RDI zero) is an internal panic, not an
 allocation failure: `sz_step` shows it dead, from `Entry1.hintsFit`.
 -/
@@ -43,7 +45,7 @@ open ProverAsm.Statement.TranscriptTier (Region InRegions)
 open ProverX64V3Clmul.Execute.SegRun (Fr)
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
 open ProverAsm.Model.Execute (maxCells)
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 
 @[expose] public section
 
@@ -446,10 +448,10 @@ theorem ok_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc h)
 theorem calRet_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC k c calRet (PCal c nc) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c sz (PSz c nc) g' st') ∨
-      AtAllocFailure st') st := by
+      AllocAbort st') st := by
   have hC : PCal c nc g st.data := hA.p
   refine At2.walk hp hA wCalRet ⟨trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨_, _, hpc⟩ => .done _ (.inr ⟨_, by decide, hpc.1⟩),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => .done _ (.inr (.of_raw hpc.1 (by rw [show reg st'.data .rdi = 4#64 from hm.regs .rdi (.lit 4) (by decide +kernel)]; decide))),
       trivial⟩
   have h32 : g 32 ≠ 0 := fun h0 => by
     have h1 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 32) (.var 32)) (.lit 0)).eval
@@ -575,10 +577,10 @@ theorem mal_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc h)
 theorem malRet_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC k c malRet (PMalRet c nc h) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c hloop (PHm c nc h) g' st') ∨
-      AtAllocFailure st') st := by
+      AllocAbort st') st := by
   have hR : PMalRet c nc h g st.data := hA.p
   refine At2.walk hp hA wMalRet ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inr ⟨_, by decide, hpc.1⟩), fun st' ⟨hm, hc, hpc⟩ => ?_,
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inr (.of_raw hpc.1 (by rw [show reg st'.data .rdi = 8#64 from hm.regs .rdi (.lit 8) (by decide +kernel)]; decide))), fun st' ⟨hm, hc, hpc⟩ => ?_,
       trivial⟩
   have h34 : g 34 ≠ 0 := fun h0 => by
     have := zE.symm.trans hc.1

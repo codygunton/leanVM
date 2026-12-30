@@ -19,7 +19,7 @@ import ProverAsm.Heavy
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverAsm.Statement.TranscriptTier (Region InRegions VecHdr)
 open ProverX64V3Clmul.Execute.SegRun (Fr)
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
@@ -122,7 +122,7 @@ theorem str_words {S : SState} {b : BitVec 64} (hm : Match (c697.envAt k g st.da
 theorem c697_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c)
     (hgp : GrowOneSpecForAlloc usizeGrowOneSym 8 8 c.rt c.S) (H : NmH c bl0 M0 X o e p s) (h32 : ss.length + 1 < 2 ^ 32)
     (hA : At697 k c D g0 g1 bl0 M0 e p s v ss ps tm we st) :
-    Eventually (step1 Host.exe) (fun st' ↦ At715 k c D g0 g1 bl0 M0 e p s v ss ps tm we st' ∨ AtAllocFailure st')
+    Eventually (step1 Host.exe) (fun st' ↦ At715 k c D g0 g1 bl0 M0 e p s v ss ps tm we st' ∨ AllocAbort st')
       st := by
   obtain ⟨h, g, hO, hlt, hen, h140, hN⟩ := hA
   have hP := hN.at'.p
@@ -235,7 +235,7 @@ theorem c697_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c)
         PAft c g0 (h'.blocks ++ bl0) (StrM c M0 h' (ss ++ [en]) ps) g' d)
       hA (fun a h ↦ (inLim_append.mp h).imp id fun h ↦ (heap a h).elim (fun h ↦ .inl (.inl h)) .inr) hm hpc hrsp1
       (old := h.p.block 8) (fun _ hb ↦ List.mem_append_left _ hb) hrt2 (fun r b sz h12 hr' i hi ↦ ?_)
-      (Stp := AtAllocFailure)
+      (Stp := AllocAbort)
       (Qc := fun m m' ↦ ProverAsm.Statement.RawVec.GrowOnePostFor 8 8 c.rt c.S σ' h.p m m')
       (hgp σ' h.p) hpre fun d2 hq ↦ ?_).mono fun st2 h2 ↦ h2.imp_left fun ⟨g', hB⟩ ↦ by
         obtain ⟨h', a1, a2, a3, a4, a5⟩ := hB.p

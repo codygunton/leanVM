@@ -20,7 +20,7 @@ import ProverAsm.Heavy
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverAsm.Statement.TranscriptTier (Region InRegions VecHdr)
 open ProverX64V3Clmul.Execute.SegRun (Fr)
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
@@ -224,7 +224,7 @@ theorem grow_s (he : Entry c) (hl : EoLabs c) (hgs : GrowOneSpecForAlloc blockGr
     Eventually (step1 Host.exe) (fun st2 ↦ (∃ (h' : StrHdr) (g' : Nat → BitVec 64),
       MidOk c bl0 M0 h' ss.length ps.length tm ∧ ss.length < h'.s.cap.toNat ∧
       (∀ j, 124 ≤ j → g' j = gOf σ (A.envAt k g st.data) j) ∧ AtMid k c D c695 g0 g1 bl0 M0 e p s v h' ss ps g' st2) ∨
-      AtAllocFailure st2) st' := by
+      AllocAbort st2) st' := by
   have hP := hA.at'.p
   have hrs : A.rs = baseRs ++ ([(52, 32), (156, 16)] ++ mA) := hrsA.trans (List.append_assoc _ _ _)
   have hs32 := hO.s32
@@ -258,7 +258,7 @@ theorem grow_s (he : Entry c) (hl : EoLabs c) (hgs : GrowOneSpecForAlloc blockGr
       (∀ j, 124 ≤ j → g' j = gOf σ (A.envAt k g st.data) j) ∧ NewG g1 e p s v g' ∧ MidG h' ss.length ps.length g' ∧
       PAft c g0 (h'.blocks ++ bl0) (StrM c M0 h' ss ps) g' d)
     hA.at' (fun a h ↦ .inl h) hm hpc hrsp1 (old := h.s.block 40) (fun _ hb ↦ List.mem_append_left _ hb) hrt2
-    (fun r b sz h12 hr' i hi ↦ ?_) (Stp := AtAllocFailure)
+    (fun r b sz h12 hr' i hi ↦ ?_) (Stp := AllocAbort)
     (Qc := fun m m' ↦ ProverAsm.Statement.RawVec.GrowOnePostFor 40 8 c.rt c.S σ' h.s m m')
     (hgs σ' h.s) hpre fun d2 hq ↦ ?_).mono fun st2 h2 ↦ h2.imp_left fun ⟨g', hB⟩ ↦ by
       obtain ⟨h', a1, a2, a3, a4, a5, a6⟩ := hB.p
@@ -314,7 +314,7 @@ theorem c695_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hO : MidO
 theorem end_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c)
     (hgs : GrowOneSpecForAlloc blockGrowOneSym 40 8 c.rt c.S) (hS : StrA c bl0 M0 h ss ps tm) (hroom : 0 < h.t.growth)
     (hW : WitOk c M0 we) (hA : AtEnd k c D g0 g1 bl0 M0 e p s v h ss ps st) :
-    Eventually (step1 Host.exe) (fun st' ↦ At697 k c D g0 g1 bl0 M0 e p s v ss ps tm we st' ∨ AtAllocFailure st')
+    Eventually (step1 Host.exe) (fun st' ↦ At697 k c D g0 g1 bl0 M0 e p s v ss ps tm we st' ∨ AllocAbort st')
       st := by
   have hO := hS.midOk hroom
   have hs32 := hO.s32
@@ -328,8 +328,8 @@ theorem end_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c)
       EntOk c we s (gOf σ E 139) (gOf σ E 138).toNat →
       ((∃ (h' : StrHdr) (g' : Nat → BitVec 64), MidOk c bl0 M0 h' ss.length ps.length tm ∧ ss.length < h'.s.cap.toNat ∧
         (∀ j, 124 ≤ j → g' j = gOf σ E j) ∧ AtMid k c D c695 g0 g1 bl0 M0 e p s v h' ss ps g' st1) ∨
-        AtAllocFailure st1) →
-      Eventually (step1 Host.exe) (fun st' ↦ At697 k c D g0 g1 bl0 M0 e p s v ss ps tm we st' ∨ AtAllocFailure st')
+        AllocAbort st1) →
+      Eventually (step1 Host.exe) (fun st' ↦ At697 k c D g0 g1 bl0 M0 e p s v ss ps tm we st' ∨ AllocAbort st')
         st1 := fun hen h1 ↦ h1.elim (fun ⟨h', g', a1, a2, a3, a4⟩ ↦
           (c695_step hp he hl a1 a2 (by rw [a3 139 (by decide), a3 138 (by decide)]; exact hen) a4).mono fun _ ↦ .inl)
         fun h1 ↦ .done _ (.inr h1)

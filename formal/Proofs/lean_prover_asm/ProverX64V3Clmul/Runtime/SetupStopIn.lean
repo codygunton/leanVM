@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.SetupStop
+public import ProverX64V3Clmul.Runtime.AllocAbort
 import ProverAsm.Heavy
 
 /-!
@@ -57,9 +58,9 @@ def ColdStopIn (rt : Runtime) (tb : BitVec 64) (off : Nat) (s0 st : MachineState
   AtAllocFailure st ∧ Runs Host.exe s0 st ∨ SetupStopIn rt tb off s0 st
 
 /-- **`Stp` takes the stops of the two setups**, for the runtime `rt`, the thread-local storage `tb` and `SCRATCH`'s offset `off`: a setup's contract with the
-stops `AtStop` holds with the stops `Stp`. -/
+stops `AtStop` holds with the stops `Stp`. `alloc`: and the failed allocations of the walk that calls them, no capacity overflow among them. -/
 structure SetupStops (Stp : MachineState → Prop) (rt : Runtime) (tb : BitVec 64) (off : Nat) : Prop where
-  alloc : ∀ st, AtAllocFailure st → Stp st
+  alloc : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Stp st
   topo : ∀ {S : Nat} {Rd : RtState → MachineData → Prop}, (∀ σ m, Rd σ m → σ.tls 0 = tb) → TopologyInitSpec rt S tb →
     TopoInitIn AtStop rt S Rd (InStatics (topoStatics tb)) → TopoInitIn Stp rt S Rd (InStatics (topoStatics tb))
   pool : ∀ {S : Nat}, PoolInitSpec rt S tb off → PoolInitIn AtStop rt S tb off → PoolInitIn Stp rt S tb off
@@ -117,7 +118,7 @@ theorem ColdStopIn.coldStop (h : ColdStopIn rt tb off s0 st) : ColdStop st := h.
 
 /-- `ColdStop` takes the setups' stops. -/
 theorem setupStops_cold {Stp : MachineState → Prop} (h : ∀ st, ColdStop st → Stp st) : SetupStops Stp rt tb off where
-  alloc st ha := h st (.inl ha)
+  alloc st ha := h st (.inl ha.1)
   topo _ _ hc σ m hm := (callOrStop_cold (by simp) (hc σ) m hm).mono fun _ h' ↦ h'.imp_right (h _)
   pool _ hc σ T m hm := (callOrStop_cold (by simp) (hc σ T) m hm).mono fun _ h' ↦ h'.imp_right (h _)
 
@@ -133,12 +134,17 @@ theorem callOrStop_tied {e : Int64} {P : MachineData → Prop} {Q : MachineData 
       .inl (hG st ⟨hs, m, hm, hr, h1.2⟩)
   · exact .done _ (.inr (.inr hr))
 
-/-- **The setups' stops inside the run from `s0`**, or a state that this run does not reach. -/
-theorem setupStops_tied (h : ∀ st, ColdStopIn rt tb off s0 st → G st) : SetupStops (fun st ↦ G st ∨ ¬ Runs Host.exe s0 st) rt tb off where
-  alloc st ha := (Classical.em (Runs Host.exe s0 st)).imp_left fun hr ↦ h st (.inl ⟨ha, hr⟩)
+/-- **The failed allocations and the setups' stops inside the run from `s0`**, or a state that this run does not reach. -/
+theorem setupStops_abort (ha : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Runs Host.exe s0 st → G st) (h : ∀ st, SetupStopIn rt tb off s0 st → G st) :
+    SetupStops (fun st ↦ G st ∨ ¬ Runs Host.exe s0 st) rt tb off where
+  alloc st h1 := (Classical.em (Runs Host.exe s0 st)).imp_left (ha st h1)
   topo hRd hs hc σ := callOrStop_tied (hc σ) fun st ⟨h1, m, ⟨p1, p2, p3, p4, p5, p6, p7, p8⟩, h2⟩ ↦
-    h st (.inr (.inl ⟨_, hs, σ, h1, m, ⟨p1, p2, p3, p4, p5, p6, p7, hRd σ m p8⟩, h2⟩))
-  pool hs hc σ T := callOrStop_tied (hc σ T) fun st h1 ↦ h st (.inr (.inr ⟨_, hs, σ, T, h1⟩))
+    h st (.inl ⟨_, hs, σ, h1, m, ⟨p1, p2, p3, p4, p5, p6, p7, hRd σ m p8⟩, h2⟩)
+  pool hs hc σ T := callOrStop_tied (hc σ T) fun st h1 ↦ h st (.inr ⟨_, hs, σ, T, h1⟩)
+
+/-- **The setups' stops inside the run from `s0`**, or a state that this run does not reach. -/
+theorem setupStops_tied (h : ∀ st, ColdStopIn rt tb off s0 st → G st) : SetupStops (fun st ↦ G st ∨ ¬ Runs Host.exe s0 st) rt tb off :=
+  setupStops_abort (fun st ha hr ↦ h st (.inl ⟨ha.1, hr⟩)) fun st h1 ↦ h st (.inr h1)
 
 end
 
@@ -147,6 +153,7 @@ end
 #guard_axioms eventually_tied
 #guard_axioms ColdStopIn.coldStop
 #guard_axioms setupStops_cold
+#guard_axioms setupStops_abort
 #guard_axioms setupStops_tied
 
 end ProverX64V3Clmul.DispKit

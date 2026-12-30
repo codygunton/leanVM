@@ -17,7 +17,7 @@ import ProverAsm.Heavy
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverAsm.Statement.TranscriptTier (Region)
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
 open ProverX64V3Clmul.Execute.ExecOnce.PlanJob (PartHdr)
@@ -193,7 +193,7 @@ theorem name_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hrh : Str
     (hgp : GrowOneSpecForAlloc usizeGrowOneSym 8 8 c.rt c.S) (hR : RhOk c Mb) (hW : WitOk c Mb we)
     (hN : NmsH c B Mb h part.1 pn) (hi : i < part.1.length)
     (hA : AtNms k c D nm82 g0 g1 B Mb h part we wit N0 x i (At73 h i) st) :
-    Eventually (step1 Host.exe) (fun st' ↦ NextNm k c D g0 g1 B Mb h part we wit N0 x i st' ∨ AtAllocFailure st')
+    Eventually (step1 Host.exe) (fun st' ↦ NextNm k c D g0 g1 B Mb h part we wit N0 x i st' ∨ AllocAbort st')
       st := by
   obtain ⟨H, ss, ps, tm, ids, g, hS, hE, hI, hG, hNG, h73, hA⟩ := hA
   have hXi : (x, 4 * part.1.length) ∈ (x, 4 * part.1.length) :: B := List.mem_cons_self
@@ -245,7 +245,7 @@ theorem names_loop (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hrh : St
     (hN : NmsH c B Mb h part.1 pn) : ∀ (r i : Nat) (st : MachineState), i < part.1.length → part.1.length ≤ i + r →
       AtNms k c D nm82 g0 g1 B Mb h part we wit N0 x i (At73 h i) st →
       Eventually (step1 Host.exe) (fun st' ↦
-        AtNms k c D c789 g0 g1 B Mb h part we wit N0 x part.1.length (fun _ ↦ True) st' ∨ AtAllocFailure st') st := by
+        AtNms k c D c789 g0 g1 B Mb h part we wit N0 x part.1.length (fun _ ↦ True) st' ∨ AllocAbort st') st := by
   intro r
   induction r with
   | zero => exact fun i st h1 h2 _ ↦ absurd h1 (by omega)
@@ -271,7 +271,7 @@ theorem names_all (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hrh : Str
         EmpOk c H' ss' ∧ NmsI c we wit part.1 (ss.map (·.1), strs, ps, []) part.1.length ss' ps' tm' ids ∧
         StrG H' ss'.length g' ∧ g' 72 = g 72 ∧
         AtD k c D c800 (PIds c g0 (mixG g1 g') (H'.blocks ++ R) (StrM c (MIds Mr (g 72) ids) H' ss' ps') h part)
-          g' st') ∨ AtAllocFailure st') st := by
+          g' st') ∨ AllocAbort st') st := by
   have hP : PNm c g0 g1 (H.blocks ++ (h.names.block 24 ++ R)) (StrM c Mb H ss ps) h part 0 g st.data := hA.p
   have hpos : part.1.length ≠ 0 := by have := hP.lt; omega
   have hid := hsBlk_pos hpos

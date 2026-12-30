@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.Steps3
+import all ProverX64V3Clmul.Execute.ExecOnce.Walks2
+public import ProverX64V3Clmul.Runtime.AllocAbort
 
 /-!
 # `execute_once` (x86-64): the hint map's loop's buckets, pushes and the chunks' buffer (164, 194, 213)
@@ -24,7 +26,7 @@ open ProverX64V3Clmul.Execute.SegRun (Fr)
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
 open ProverAsm.Model.Execute (RHint)
 open ProverAsm.Model.End (fullPos bucketOf)
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Execute.SegRun.Worker (iter_ctz testBit_shr_shl blsrS)
 
 public section
@@ -613,10 +615,10 @@ theorem put_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl 
 theorem mr2_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC k c mr2 (PMr2 c nc hs ctrl N) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c p231 (P231 c nc hs ctrl N) g' st') ∨
-      AtAllocFailure st') st := by
+      AllocAbort st') st := by
   have hM : PMr2 c nc hs ctrl N g st.data := hA.p
   refine At2.walk hp hA wMr2 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inr ⟨_, by decide, hpc.1⟩), fun st' ⟨hm, hc, hpc⟩ => ?_,
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inr (.of_raw hpc.1 (by rw [show reg st'.data .rdi = 8#64 from hm.regs .rdi (.lit 8) (by decide +kernel)]; decide))), fun st' ⟨hm, hc, hpc⟩ => ?_,
       trivial⟩
   have h48 : g 48 ≠ 0 := fun h0 => by
     have := zE.symm.trans hc.1

@@ -12,7 +12,7 @@ public import ProverAsm.Runtime.DispatchRt
 /-!
 # What the loop over the parts takes of its callees and of the helpers (x86-64)
 
-- `GrowOneSpecForAlloc`: `GrowOneSpecFor` whose only stops are allocation failures, below `Layout::array`'s bound;
+- `GrowOneSpecForAlloc`: `GrowOneSpecFor` whose only stops are failed allocations (`AllocAbort`), below `Layout::array`'s bound;
 - `Fr.callEff_free`: a call that may unmap the block it is given; `Fr.RtNow.take`: the runtime takes blocks of the
   function back; `liveSwap_erase`: `free`'s live blocks;
 - `byteV_grpL`, `byteV_onesL`: the bytes of a hashbrown group and of `EMPTY`.
@@ -43,9 +43,9 @@ def GrowOnePreForAlloc [Kraken.Labels] (size align : Nat) (rt : Runtime) (S : Na
     (m : MachineData) : Prop :=
   GrowOnePreFor size rt S σ h m ∧ max (2 * h.cap.toNat) (minCap size) * size + align ≤ 2 ^ 63
 
-/-- **`grow_one`'s contract whose only stops are allocation failures.** -/
+/-- **`grow_one`'s contract whose only stops are failed allocations** (`AllocAbort`): below its bound no capacity overflows. -/
 def GrowOneSpecForAlloc [Host] (sym : Label) (size align : Nat) (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ h, ProverX64V3Clmul.Shim.SpecOrAlloc (Kraken.label! sym) (GrowOnePreForAlloc size align rt S σ h)
+  ∀ σ h, ProverX64V3Clmul.Runtime.SpecOrAbort (Kraken.label! sym) (GrowOnePreForAlloc size align rt S σ h)
     (GrowOnePostFor size align rt S σ h)
 
 /-- The sixteen `EMPTY` bytes. -/

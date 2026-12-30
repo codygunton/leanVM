@@ -13,15 +13,14 @@ import ProverAsm.Heavy
 - `allocFailure_abort`, **`coldStopIn_split`**: a stop of the pool's setup (`ColdStopIn`) is a failed allocation, a capacity overflow, or a stop of a setup at no allocation
   failure's entry. `other_entry`: a stop entry with an address of its own is none.
 - **`seed_stops`**: a walk for each stop set with the setup's and the dispatches' stops ends, in the run from its first state, at one of these or at `resume_unwind`.
-- `not_setupStops_abort`: `SetupStops AllocAbort` is false on a host where `handle_error` has another address than the entries that abort: `SetupStops.alloc` asks for the
-  capacity overflow too.
+- **`abort_stops`**: the same where the dispatches stop only at a failed allocation: a failed allocation, or a stop inside a setup.
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Statement (AtAllocFailure)
-open ProverX64V3Clmul.DispKit (Runs SetupStops SetupStopIn ColdStopIn setupStops_tied eventually_tied)
+open ProverX64V3Clmul.DispKit (Runs SetupStops SetupStopIn ColdStopIn setupStops_abort setupStops_tied eventually_tied)
 open ProverX64V3Clmul.Execute.SegRun.Top.Prep (JoinStop)
 open ProverX64V3Clmul.Runtime (AllocAbort)
 
@@ -65,14 +64,13 @@ theorem seed_stops [Host] {rt : Runtime} {tb : BitVec 64} {off : Nat} {s0 : Mach
   refine eventually_tied ((h _ (setupStops_tied cold) fun st hj ↦ ?_).mono fun _ h ↦ h.symm)
   exact (Classical.em (Runs Host.exe s0 st)).imp_left fun hr ↦ hj.elim (fun ha ↦ cold st (.inl ⟨ha, hr⟩)) fun hu ↦ .inr (.inl hu)
 
-/-- **No walk with `AllocAbort` as its only stop has `SetupStops`**, on a host where `handle_error` is at none of the addresses of `abortEntries`. -/
-theorem not_setupStops_abort [Host] (hne : ∀ l ∈ abortEntries, Kraken.label! rawVecHandleErrorLabel ≠ Kraken.label! l) {rt : Runtime} {tb : BitVec 64}
-    {off : Nat} (m : MachineData) (hm : reg m .rdi = 0) : ¬ SetupStops AllocAbort rt tb off := fun h ↦ by
-  have h1 : AtAllocFailure ⟨m, Kraken.label! rawVecHandleErrorLabel⟩ :=
-    ⟨_, by simp [ProverAsm.Statement.allocFailureEntries, rawVecHandleErrorLabel], rfl⟩
-  rcases (h.alloc _ h1).2 with ⟨l, hl, hpc⟩ | ⟨-, h0⟩
-  · exact hne l hl hpc
-  · exact h0 hm
+/-- **The stops of a walk from `s0` whose dispatches stop only at a failed allocation**: a failed allocation, or a stop inside a setup. No capacity overflow of the walk's own
+allocations is among them. `h`: the walk, for each stop set with these. -/
+theorem abort_stops [Host] {rt : Runtime} {tb : BitVec 64} {off : Nat} {s0 : MachineState} {Q : MachineState → Prop}
+    (h : ∀ Stp : MachineState → Prop, SetupStops Stp rt tb off → (∀ st, AllocAbort st → Stp st) → Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ Q st) s0) :
+    Eventually (step1 Host.exe) (fun st ↦ Q st ∨ AllocAbort st ∨ SetupStopIn rt tb off s0 st) s0 :=
+  have j := setupStops_abort (rt := rt) (tb := tb) (off := off) (s0 := s0) (G := fun st ↦ AllocAbort st ∨ SetupStopIn rt tb off s0 st) (fun _ h _ ↦ .inl h) fun _ h ↦ .inr h
+  eventually_tied ((h _ j j.alloc).mono fun _ h ↦ h.symm)
 
 end
 
@@ -80,6 +78,6 @@ end
 #guard_axioms other_entry
 #guard_axioms coldStopIn_split
 #guard_axioms allocFailure_abort
-#guard_axioms not_setupStops_abort
+#guard_axioms abort_stops
 
 end ProverX64V3Clmul.Execute.ExecOnce

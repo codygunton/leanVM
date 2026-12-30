@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.LoopFree
+import all ProverX64V3Clmul.Execute.ExecOnce.Walks5
 import ProverAsm.Heavy
 
 /-!
@@ -17,7 +18,7 @@ the first name (595, `nm82`), with region 12 the name's 24-byte entry, in the na
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverAsm.Statement.TranscriptTier (Region VecHdr)
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
 open ProverX64V3Clmul.Execute.ExecOnce.PlanJob (PartHdr PartAt)
@@ -71,12 +72,12 @@ theorem c514_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) {a : BitVe
     {part : List (String × Nat) × List Nat × Bool} (hblk : ∀ b ∈ h.names.block 24, b ∈ bl) (hM : HeldM c bl M)
     (hpart : ∀ d, M d → PartAt d a h part) (hA : AtD k c D c514 (PIdRet c g0 g1 bl M h part) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtD k c D nm82 (PNm c g0 g1 bl M h part 0) g' st') ∨
-      AtAllocFailure st') st := by
+      AllocAbort st') st := by
   have hP : PIdRet c g0 g1 bl M h part g st.data := hA.p
   have hrs : c514.rs = baseRs ++ [(52, 32), (156, 16)] := rfl
   have hk : edgeOk2 σ514 c514 nm82 12 wk514.S1 limP = true := ok_c514
   refine At2.walk hp hA wk514 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ ↦ .done _ (.inr ⟨_, by decide, hpc.1⟩), fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+    ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ (.inr (.of_raw hpc.1 (by rw [show reg st'.data .rdi = 4#64 from hm.regs .rdi (.lit 4) (by decide +kernel)]; decide))), fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   have h72 : g 72 ≠ 0 := fun h0 ↦ by
     have := zE.symm.trans hc.1
     exact absurd h0 (of_decide_eq_false this)

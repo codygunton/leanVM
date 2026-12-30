@@ -218,14 +218,14 @@ theorem RtNow.fresh {f : Fr} (he : f.Ok) {σ' σ'' : RtState} {bl : List Region}
 
 /-- **`format_inner`'s call from `cmp`**: entry `j`'s name is entry `i`'s (`bcmp`'s result zero, ghost
 29); the message `format!("witness stream `{}` given twice", name)` a new `String` at `1504`, at
-the cut `fmt` (`PF`), or an allocation failure. -/
+the cut `fmt` (`PF`), or an allocation failure, for a name given twice. -/
 theorem fmt_leaf (he : Entry c) (hfmt : TwiceFormatSpec c.rt c.S) {g : Nat → BitVec 64}
     {st st1 : MachineState} (hA : AtC k c cmp (PC c) g st)
     (hm : Match (cmp.envAt k g st.data) wCmp.S2 st1.data)
     (hpc : Stop.Ok (cmp.envAt k g st.data) k st1 (.call formatInnerLabel 72))
     (hc : ((SBool.cmp .eq .W32 (.bin .and .W32 (.var 29) (.var 29)) (.lit 0)).not).eval
       (cmp.envAt k g st.data) = false) :
-    Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtC k c fmt (PF c) g' st2) ∨ ProverAsm.Statement.AtAllocFailure st2) st1 := by
+    Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtC k c fmt (PF c) g' st2) ∨ c.GivenTwice ∧ ProverAsm.Statement.AtAllocFailure st2) st1 := by
   have hC : PC c g st.data := hA.p
   set E := cmp.envAt k g st.data with hE
   obtain ⟨-, -, -, hok⟩ := ok_cmp
@@ -367,7 +367,7 @@ theorem fmt_leaf (he : Entry c) (hfmt : TwiceFormatSpec c.rt c.S) {g : Nat → B
   refine (At2.callS (Stp := ProverAsm.Statement.AtAllocFailure) (B := fmt) (P' := PF c) (H' := heap c) hA hm hpc (hfmt c.σ) hPc
     rfl (σ := []) (res := []) (resM := []) (p := 10) (lim := lim0) (clim := [(0, 1504, 1528)])
     (cp := []) (Rc := c.fr.rtFoot c.σ st1.data fun _ ↦ False) hok fun st2 hq => ?_).mono
-    fun _ h => h.elim (fun h => .inl ⟨_, h⟩) .inr
+    fun _ h => h.elim (fun h => .inl ⟨_, h⟩) fun h => .inr ⟨htw, h⟩
   obtain ⟨hdf2, σ'', eb, hpost, hno, hns, hls, hha, hh⟩ := hq
   rw [hdi] at hpost hno hns
   have hG : ∀ q, InRange (c.fr.base + 1504#64) 24 q → ¬σ''.own q :=
@@ -395,7 +395,7 @@ theorem cmp_step (hp : Placed code k) (he : Entry c) (hfmt : TwiceFormatSpec c.r
     Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c ok (POk c) g' st') ∨
       (∃ g', AtC k c headI (PI c) g' st' ∧ (g' 23).toNat = (g 23).toNat + 1) ∨
       (∃ g', AtC k c headJ (PJ c) g' st' ∧ g' 23 = g 23 ∧ (g' 26).toNat = (g 26).toNat + 48) ∨
-      (∃ g', AtC k c fmt (PF c) g' st') ∨ ProverAsm.Statement.AtAllocFailure st') st := by
+      (∃ g', AtC k c fmt (PF c) g' st') ∨ c.GivenTwice ∧ ProverAsm.Statement.AtAllocFailure st') st := by
   have hC : PC c g st.data := hA.p
   have hJ : PJ c g st.data := hC.toPJ
   obtain ⟨hk0, hk1, hk2, -⟩ := ok_cmp

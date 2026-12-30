@@ -20,7 +20,7 @@ namespace ProverX64V3Clmul.Execute.ExecOnce
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement
 open ProverAsm.Statement.TranscriptTier (Region LiveSwap)
-open ProverX64V3Clmul.Shim (SpecOrAlloc)
+open ProverX64V3Clmul.Runtime (AllocAbort SpecOrAbort)
 open ProverX64V3Clmul.Execute.SegRun (Fr)
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
 open ProverX64V3Clmul.Hints (GPowHdr GPowAt)
@@ -45,7 +45,7 @@ variable [Host] {k : Nat} {c : Call} {D : BitVec 64 → Prop} {bl : List Region}
 /-- **1052's step**: `memcpy` returns with `g` in `Mem` (1070). -/
 theorem c1052_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hcpy : MemcpySpec c.S) (hM : HeldM c bl M)
     (hA : AtD k c D c1052 (PGp c g0 bl M u h) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ ∃ g', (∀ j, g' j = g j) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ g', (∀ j, g' j = g j) ∧
       AtD k c D c1070 (PGm c g0 bl M u h) g' st') st := by
   have hP : PGp c g0 bl M u h g st.data := hA.p
   obtain ⟨hok, hcov, hwr⟩ := ok_c1052F
@@ -81,7 +81,7 @@ theorem c1052_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hcpy : M
     · obtain ⟨σ', hrt⟩ := hP.rt
       obtain ⟨X, hX, hin⟩ := hin
       exact held_leaf he hrs hA hm (callOk2_within hok) hrt (.inl ⟨X, List.mem_append_left _ hX, hin⟩)
-  have hspec : SpecOrAlloc (Kraken.label! "memcpy") (fun m ↦ MemcpyPre m ∧ StackOk m c.S ∧ m.df = false)
+  have hspec : SpecOrAbort (Kraken.label! "memcpy") (fun m ↦ MemcpyPre m ∧ StackOk m c.S ∧ m.df = false)
       (fun m m' ↦ UpToScratch c.S MemcpyPost m m' ∧ m'.df = false) :=
     fun m hm ↦ (hcpy m hm).mono fun _ h ↦ .inl h
   refine (frame_call he hl (A := c1052) (B := c1070) (o := 1544) (n := 648) rfl rfl rfl rfl rfl rfl (by decide)
