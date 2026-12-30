@@ -98,7 +98,7 @@ variable [Host] {k kn kp : Nat} {c : DispCtx} {M : SkipModel} {WitInv : DataMem 
 
 /-- **The skip phase on the inline path.** -/
 theorem skip_phase (hp : Placed code k) (hpn : Placed PolyEvalNew.code kn)
-    (hpp : Placed ProverX64V3Clmul.Field.FieldPowers.code kp) (hdk : DfKept) {Si Sp Sd Sw : Nat} (hSi : Si + 8 ≤ c.S)
+    (hpp : Placed ProverX64V3Clmul.Field.FieldPowers.code kp) {Si Sp Sd Sw : Nat} (hSi : Si + 8 ≤ c.S)
     (hSd : Sd + drainFrame + 8 ≤ c.S) (hSw : Sw + 8 ≤ c.S) (hSp : Sp + 6760 ≤ c.S) (hwake : FutexWakeSpec Sw)
     (hpm : PosixMemalignSpec c.rt Sp) (hmal : MallocSpec c.rt Sp) (hca : CallocSpec c.rt Sp) (hfree : FreeSpec c.rt Sp)
     (hset : MemsetSpec Sp) (hmove : MemmoveSpec Sp) (hmc : MemcpySpec Sp) (hwf : WitFrame WitInv WitFp) {vt : BitVec 64}
@@ -164,7 +164,7 @@ theorem skip_phase (hp : Placed code k) (hpn : Placed PolyEvalNew.code kn)
       gcapW := hwM (by decide) (by decide) TW.gcapW
       gptrW := hwM (by decide) (by decide) TW.gptrW
       gcap0 := TW.gcap0, gLive := N.live _ (hl01 _ TW.gLive), gX := TW.gX }
-  refine (tail_run hp hpn hpp hdk hSp hmal hca hfree hset hmove hmc hT1 hT64 N.pc N.hp N.nodup N.slots
+  refine (tail_run hp hpn hpp hSp hmal hca hfree hset hmove hmc hT1 hT64 N.pc N.hp N.nodup N.slots
     (hw1 (by decide) (by decide) S.cap) (hw1 (by decide) (by decide) S.bytes) (hw1 (by decide) (by decide) S.ptr)
     (N.r12.trans S.r12) N.r13 TW2).mono fun s3 h3 ↦ ?_
   rcases h3 with h3 | ⟨pc3, Z, σ3, T⟩

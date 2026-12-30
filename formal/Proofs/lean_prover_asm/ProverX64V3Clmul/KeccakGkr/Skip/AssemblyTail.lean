@@ -30,7 +30,7 @@ claim's start, R12 the slot, R13 the task closure, RBP the pushed RBP's address,
 writes. A stop, or the return to `m`'s return address with the callee-saved registers back, the
 run's effect a `Frame` writing `m0`'s stack, the box's sums and the totals, and the totals
 `skipTask`'s over the claim. -/
-theorem claim_tail (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' j : Nat}
+theorem claim_tail (hp : Placed code k) {rt : Runtime} {S S' j : Nat}
     (hms : MemsetSpec S') {WitInv : DataMem → Prop} {WitFp : BitVec 64 → Prop}
     {blocks : ℕ → ℕ → ℕ → BitVec 64} {A : TaskAddrs} {Wt : Layer.LayerWitness} {step nG : Nat}
     {ws : ℕ → Array (BitVec 64)} {gs : ℕ → ℕ → BitVec 64} {F : BitVec 64} {start stopN : Nat}
@@ -129,7 +129,7 @@ theorem claim_tail (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' j : 
     · rw [hFwin (c := 3680) (by decide) (by decide)] at h; omega
   have hr12' := hreg0 .r12 (by decide) (by decide)
   have hr13' := hreg0 .r13 (by decide) (by decide)
-  refine (claim_loop hp hdk hms hlay hwfr hstg h0 hf0 hj hS hfr hfrN hal hE0 hw hFp hbx hbW hcB
+  refine (claim_loop hp hms hlay hwfr hstg h0 hf0 hj hS hfr hfrN hal hE0 hw hFp hbx hbW hcB
     hbb hbAl hbG hbufG (fun i hi ↦ hk0 _ (hbM i hi)) (fun i hi ↦ hk0 _ (hbufM i hi)) hstopN hstop64
     hrows (stopN - start - 1) start s0 mst (by omega) hmw hpc0 hrsp0
     (by rw [hreg0 .rdi (by decide) (by decide), hrdi]) (by rw [hr12', hr12])

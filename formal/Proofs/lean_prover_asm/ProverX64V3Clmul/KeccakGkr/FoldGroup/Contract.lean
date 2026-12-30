@@ -163,10 +163,10 @@ def PlacedN [Host] (N k : Nat) : Prop :=
   | _ => Placed ProverX64V3Clmul.KeccakGkr.FoldGroup64.code k
 
 /-- **What is to be proved of `fold_group::<N>`**, `N` one of `chunkCounts`: placed in the host at
-`k`, in a host whose steps keep the direction flag, with `memset`'s contract on `S'` bytes and
+`k`, with `memset`'s contract on `S'` bytes and
 `frame N + S' ≤ S`, it meets its contract. -/
 def FoldGroupStatement [Host] (N k S S' : Nat) : Prop :=
-  N ∈ chunkCounts → PlacedN N k → DfKept → frame N + S' ≤ S → MemsetSpec S' → FoldGroupSpec N S
+  N ∈ chunkCounts → PlacedN N k → frame N + S' ≤ S → MemsetSpec S' → FoldGroupSpec N S
 
 end
 

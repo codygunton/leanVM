@@ -112,7 +112,7 @@ public section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {s : F192} {m0 : MachineData}
 
 /-- **`b3`**: `handle_error`, an allocation failure's entry. -/
-theorem stop_b3 (hp : Placed code k) (hdk : DfKept) (P : PolyEvalPre rt S σ s m0) {st : MachineState}
+theorem stop_b3 (hp : Placed code k) (P : PolyEvalPre rt S σ s m0) {st : MachineState}
     (hk : KeptOff (fun p ↦ σ.own p ∨ False) m0.dmem st.data.dmem) (hrsp : rspOf st.data = spOf m0) (hg : GotBytes st.data.dmem)
     (hpc : st.pc = Host.addrOf (k + b3Offset)) {R : MachineState → Prop}
     (hstop : ∀ st, AtAllocFailure st → R st) : Eventually (step1 Host.exe) R st := by
@@ -120,13 +120,13 @@ theorem stop_b3 (hp : Placed code k) (hdk : DfKept) (P : PolyEvalPre rt S σ s m
   simp only at hk hrsp hg hpc
   subst hpc
   have hk3 : b3.IsInfixAt Host.prog (k + b3Offset) := b3_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine run_fS hdk P hk hrsp hg hk3 p3.run (ret := (Host.addrOf (k + b3Offset + b3.length)).toBitVec)
+  refine run_fS P hk hrsp hg hk3 p3.run (ret := (Host.addrOf (k + b3Offset + b3.length)).toBitVec)
     (fun _ _ ↦ rfl) fun st' _ hpc' _ ↦ ?_
   rw [p3_exit] at hpc'
   exact .done _ (hstop _ ⟨_, by simp [ProverAsm.Statement.allocFailureEntries], hpc'.1⟩)
 
 /-- **`b22`**: a failed `malloc`, then `b3`. -/
-theorem stop_b22 (hp : Placed code k) (hdk : DfKept) (P : PolyEvalPre rt S σ s m0)
+theorem stop_b22 (hp : Placed code k) (P : PolyEvalPre rt S σ s m0)
     {st : MachineState} (hk : KeptOff (fun p ↦ σ.own p ∨ False) m0.dmem st.data.dmem) (hrsp : rspOf st.data = spOf m0)
     (hg : GotBytes st.data.dmem) (hpc : st.pc = Host.addrOf (k + b22Offset)) {R : MachineState → Prop}
     (hstop : ∀ st, AtAllocFailure st → R st) : Eventually (step1 Host.exe) R st := by
@@ -135,11 +135,11 @@ theorem stop_b22 (hp : Placed code k) (hdk : DfKept) (P : PolyEvalPre rt S σ s 
   subst hpc
   have hk22 : b22.IsInfixAt Host.prog (k + b22Offset) := b22_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hwf := fEnv_wf (ret := 0) P hk
-  refine run_fS hdk P hk hrsp hg hk22 p22.run (ret := 0) (fun _ h ↦ by rw [p22_exit] at h; cases h)
+  refine run_fS P hk hrsp hg hk22 p22.run (ret := 0) (fun _ h ↦ by rw [p22_exit] at h; cases h)
     fun st' hm hpc' _ ↦ ?_
   rw [p22_exit] at hpc'
   have hd : st'.data.dmem = d.dmem := hm.dmem_eq hwf p22_mem
-  refine stop_b3 hp hdk P (by rw [hd]; exact hk) (rsp_fw8 hm p22_regs.1) (by rw [hd]; exact hg)
+  refine stop_b3 hp P (by rw [hd]; exact hk) (rsp_fw8 hm p22_regs.1) (by rw [hd]; exact hg)
     (by simp only [PcOk] at hpc'; rw [hpc', hp.label label_18_at, label_18_eq]) hstop
 
 /-- Frame bytes are not on a callee's stack below the frame. -/
@@ -173,7 +173,7 @@ theorem In.avoid_call (P : PolyEvalPre rt S σ s m0) {pbuf : BitVec 64} {σc : R
   omega
 
 /-- **`malloc`'s call** (`b6`) and the loop's start (`b7`, `b8`, `b11`), for `n > 0`. -/
-theorem from_b6 (hp : Placed code k) (hdk : DfKept) (hmal : MallocSpec rt S)
+theorem from_b6 (hp : Placed code k) (hmal : MallocSpec rt S)
     (P : PolyEvalPre rt S σ s m0) {pbuf : BitVec 64} {σ1 : RtState} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b6Offset)) (I : In rt S σ s m0 pbuf σ1 st.data)
     (hL : σ1.live = (pbuf, 192 * nOf m0) :: σ.live) (hn : 0 < nOf m0)
@@ -188,7 +188,7 @@ theorem from_b6 (hp : Placed code k) (hdk : DfKept) (hmal : MallocSpec rt S)
   have hsb := stkBase_toNat P
   have hk6 : b6.IsInfixAt Host.prog (k + b6Offset) := b6_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hwf := fEnv_wf (ret := (Host.addrOf (k + b6Offset + b6.length)).toBitVec) P I.fr.1
-  refine I.run hdk P hpc hk6 p6.run (ret := (Host.addrOf (k + b6Offset + b6.length)).toBitVec)
+  refine I.run P hpc hk6 p6.run (ret := (Host.addrOf (k + b6Offset + b6.length)).toBitVec)
     (fun _ _ ↦ rfl) fun c hm hpc1 hdf1 ↦ ?_
   rw [p6_exit] at hpc1
   obtain ⟨hr_sp, hr_di, -, hr_14⟩ := p6_regs
@@ -235,7 +235,7 @@ theorem from_b6 (hp : Placed code k) (hdk : DfKept) (hmal : MallocSpec rt S)
   -- `b7`: the pointer and the count saved; a null pointer is a failure.
   have hk7 : b7.IsInfixAt Host.prog (k + b7Offset) := b7_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hwf2 := fEnv_wf (ret := 0) P I2.fr.1
-  refine I2.run hdk P (by rw [hpc2, Nat.add_assoc, b6_next]) hk7 p7.run (ret := 0)
+  refine I2.run P (by rw [hpc2, Nat.add_assoc, b6_next]) hk7 p7.run (ret := 0)
     (fun _ h ↦ by rw [p7_exit] at h; cases h) fun st3 hm3 hpc3 hdf3 ↦ ?_
   rw [p7_exit] at hpc3
   have hm2 := match_fS (ret := 0) I2.rsp (I2.fr.got P)
@@ -256,7 +256,7 @@ theorem from_b6 (hp : Placed code k) (hdk : DfKept) (hmal : MallocSpec rt S)
     have h0' : reg st2.data .rax = 0#64 := h0
     rw [show (fEnv m0 st2.data 0).regs .rax = reg st2.data .rax from rfl, h0'] at hpc3
     simp only [beq_self_eq_true, ↓reduceIte] at hpc3
-    exact stop_b22 hp hdk P I3.fr.1 I3.rsp (I3.fr.got P)
+    exact stop_b22 hp P I3.fr.1 I3.rsp (I3.fr.got P)
       (by rw [hpc3, hp.label label_17_at, label_17_eq]) hstop
   have hne' : reg st2.data .rax ≠ 0#64 := hne
   rw [show (fEnv m0 st2.data 0).regs .rax = reg st2.data .rax from rfl] at hpc3
@@ -264,7 +264,7 @@ theorem from_b6 (hp : Placed code k) (hdk : DfKept) (hmal : MallocSpec rt S)
   -- `b8`: `n > 0`, to `b11`.
   have hk8 : b8.IsInfixAt Host.prog (k + b8Offset) := b8_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hwf3 := fEnv_wf (ret := 0) P I3.fr.1
-  refine I3.run hdk P (by rw [hpc3, Nat.add_assoc, b7_next]) hk8 p8.run (ret := 0)
+  refine I3.run P (by rw [hpc3, Nat.add_assoc, b7_next]) hk8 p8.run (ret := 0)
     (fun _ h ↦ by rw [p8_exit] at h; cases h) fun st4 hm4 hpc4 hdf4 ↦ ?_
   rw [p8_exit] at hpc4
   have hm3' := match_fS (ret := 0) I3.rsp (I3.fr.got P)
@@ -286,7 +286,7 @@ theorem from_b6 (hp : Placed code k) (hdk : DfKept) (hmal : MallocSpec rt S)
   -- `b11`: the count saved, RAX `0`, RBX the table; to `b12`.
   have hk11 : b11.IsInfixAt Host.prog (k + b11Offset) := b11_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hwf4 := fEnv_wf (ret := 0) P I4.fr.1
-  refine I4.run hdk P hpc4 hk11 p11.run (ret := 0) (fun _ h ↦ by rw [p11_exit] at h; cases h)
+  refine I4.run P hpc4 hk11 p11.run (ret := 0) (fun _ h ↦ by rw [p11_exit] at h; cases h)
     fun st5 hm5 hpc5 hdf5 ↦ ?_
   rw [p11_exit] at hpc5
   obtain ⟨hr5_sp, hr5_ax, hr5_bx, hr5_14⟩ := p11_regs
@@ -309,7 +309,7 @@ theorem from_b6 (hp : Placed code k) (hdk : DfKept) (hmal : MallocSpec rt S)
   · exact h.elim
 
 /-- **`b5`**: `out` saved; `n = 0`: `b10`, the dangling buffer, to the end; else `b6`. -/
-theorem from_b5 (hp : Placed code k) (hdk : DfKept) (hmal : MallocSpec rt S)
+theorem from_b5 (hp : Placed code k) (hmal : MallocSpec rt S)
     (P : PolyEvalPre rt S σ s m0) {pbuf : BitVec 64} {σ1 : RtState} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b5Offset)) (I : In rt S σ s m0 pbuf σ1 st.data)
     (hL : LiveP σ m0 pbuf σ1) (hrbx : reg st.data .rbx = reg m0 .rdi)
@@ -323,7 +323,7 @@ theorem from_b5 (hp : Placed code k) (hdk : DfKept) (hmal : MallocSpec rt S)
     Eventually (step1 Host.exe) R st := by
   have hk5 : b5.IsInfixAt Host.prog (k + b5Offset) := b5_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hwf := fEnv_wf (ret := 0) P I.fr.1
-  refine I.run hdk P hpc hk5 p5.run (ret := 0) (fun _ h ↦ by rw [p5_exit] at h; cases h)
+  refine I.run P hpc hk5 p5.run (ret := 0) (fun _ h ↦ by rw [p5_exit] at h; cases h)
     fun st1 hm1 hpc1 hdf1 ↦ ?_
   rw [p5_exit] at hpc1
   have hm0 := match_fS (ret := 0) I.rsp (I.fr.got P)
@@ -346,7 +346,7 @@ theorem from_b5 (hp : Placed code k) (hdk : DfKept) (hmal : MallocSpec rt S)
     rw [hp.label label_6_at, label_6_eq] at hpc1
     have hk10 : b10.IsInfixAt Host.prog (k + b10Offset) := b10_in_code.trans hp.1 (List.cons_ne_nil _ _)
     have hwf1 := fEnv_wf (ret := 0) P I1.fr.1
-    refine I1.run hdk P hpc1 hk10 p10.run (ret := 0) (fun _ h ↦ by rw [p10_exit] at h; cases h)
+    refine I1.run P hpc1 hk10 p10.run (ret := 0) (fun _ h ↦ by rw [p10_exit] at h; cases h)
       fun st2 hm2 hpc2 hdf2 ↦ ?_
     rw [p10_exit] at hpc2
     have hm1' := match_fS (ret := 0) I1.rsp (I1.fr.got P)
@@ -379,11 +379,11 @@ theorem from_b5 (hp : Placed code k) (hdk : DfKept) (hmal : MallocSpec rt S)
     simp only [beq_iff_eq, hnz, ↓reduceIte] at hpc1
     rcases hL with ⟨hn', -⟩ | ⟨-, hl⟩
     · omega
-    exact from_b6 hp hdk hmal P (by rw [hpc1, Nat.add_assoc, b5_next]) I1 hl hn
+    exact from_b6 hp hmal P (by rw [hpc1, Nat.add_assoc, b5_next]) I1 hl hn
       ((hkeep .rsi (by simp)).trans hrsi) h6144 hr14_1 w16_1 w152 hstop hloop
 
 /-- **From `powers`' return** (`b1`): the size check, which `n < 2^50` passes, then `b5`. -/
-theorem from_b1 (hp : Placed code k) (hdk : DfKept) (hmal : MallocSpec rt S)
+theorem from_b1 (hp : Placed code k) (hmal : MallocSpec rt S)
     (P : PolyEvalPre rt S σ s m0) {pbuf : BitVec 64} {σ1 : RtState} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b1Offset)) (I : In rt S σ s m0 pbuf σ1 st.data)
     (hL : LiveP σ m0 pbuf σ1) (hrbx : reg st.data .rbx = reg m0 .rdi)
@@ -395,7 +395,7 @@ theorem from_b1 (hp : Placed code k) (hdk : DfKept) (hmal : MallocSpec rt S)
     Eventually (step1 Host.exe) R st := by
   have hk1 : b1.IsInfixAt Host.prog (k + b1Offset) := b1_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hn8 : nOf m0 < 2 ^ 50 := P.n
-  refine I.run hdk P hpc hk1 p1.run (ret := 0) (fun _ h ↦ by rw [p1_exit] at h; cases h)
+  refine I.run P hpc hk1 p1.run (ret := 0) (fun _ h ↦ by rw [p1_exit] at h; cases h)
     fun st1 hm1 hpc1 hdf1 ↦ ?_
   rw [p1_exit] at hpc1
   obtain ⟨hr_sp, hr_bx, hr_14, hr_si⟩ := p1_regs
@@ -416,7 +416,7 @@ theorem from_b1 (hp : Placed code k) (hdk : DfKept) (hmal : MallocSpec rt S)
   have hs : 8 * nOf m0 ≤ maxLen := by unfold maxLen; omega
   simp only [hs, decide_true, ↓reduceIte] at hpc1
   rw [hp.label label_5_at, label_5_eq] at hpc1
-  refine from_b5 hp hdk hmal P hpc1 I1 hL ((hm1.regs .rbx _ hr_bx).trans hrbx) ?_ (by omega) hr14
+  refine from_b5 hp hmal P hpc1 I1 hL ((hm1.regs .rbx _ hr_bx).trans hrbx) ?_ (by omega) hr14
     w16 hstop hloop hend
   show st1.data.regs.get64 .rsi = _
   rw [hm1.regs .rsi _ hr_si]

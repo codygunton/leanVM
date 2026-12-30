@@ -3,7 +3,7 @@ module
 public import ProverAsm.Runtime.X64.Topology.Body
 public import ProverAsm.Runtime.X64.Topology.Value
 public import ProverAsm.Runtime.X64.Topology.Top.Keys
-public import ProverAsm.Runtime.X64.Topology.PerfCores.Contract
+public import ProverAsm.Runtime.X64.Topology.InitDf
 public import ProverAsm.Runtime.OnceSlot
 public import ProverAsm.Heavy
 public import Bridge.ProverAsm.Statement.Runtime.Once
@@ -22,7 +22,8 @@ in its 48 bytes of frame and calls `Once::call`, whose closure calls `perf_cores
 `TOPOLOGY`.
 
 `topologyInit_in`: `TopologyInitIn Stp`, the trusted contract `TopologyInitSpec` with its stops in `Stp`, holds of the pinned code, from `Once::call`'s contract, `perf_cores`' with
-the same stops and the placement of the two functions. `TopologyInitIn.spec`: it gives the trusted one.
+the same stops and the placement of the two functions. `TopologyInitIn.spec`: it gives the trusted one. `topologyInit_df`: the same
+with the direction flag clear at the return.
 
 1. `Entry`: the contract's precondition with `TOPOLOGY` fresh, named; `W`: what the setup writes.
 2. `to_once`: from the entry to `Once::call` (`AtOnce`).
@@ -710,7 +711,7 @@ def Goal (rt : Runtime) (Sc : Nat) (σ : RtState) (tb : BitVec 64) (m0 : Machine
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ' T,
     RtPost rt (Sc + 176) σ σ' (fun p ↦ InRange (addrOf topologyLabel) 24 p ∨ InStatics (topoStatics tb) p) m0 st.data ∧
     NoGift σ σ' m0 ∧ KeepsLive σ σ' ∧ TopologyAt T st.data.dmem ∧ T < 2 ^ 64 ∧ HoleKept m0 st.data ∧ NewFromRt σ σ' m0 ∧
-    (StdUsable tb m0.dmem → StdUsable tb st.data.dmem) ∧ (RandomStatics m0.dmem → RandomStatics st.data.dmem)) ∨
+    (StdUsable tb m0.dmem → StdUsable tb st.data.dmem) ∧ (RandomStatics m0.dmem → RandomStatics st.data.dmem) ∧ st.data.df = false) ∨
     AtStop st ∧ Stp st
 
 /-- **From `Once::call`'s return** to the setup's. -/
@@ -773,7 +774,7 @@ theorem back (hp : NativeRustcX64.Placed codeI k) (h : Entry rt Sc σ tb m0) (a 
   rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at c0
   refine .done _ (.inl ⟨?_, ?_, σ', T, rtPost_mono e.post (fun p hp ↦ ?_) fun _ h ↦ absurd h not_inBlks_nil, e.noGift, e.keepsLive,
     ⟨T, 0, c0, cnt 8 0 (by decide) w2, hw0.of_agree fun i hi ↦ hsm _ id, rfl, hT1⟩, hT2, e.hole, e.newFromRt,
-    h.usable hB7, fun _ ↦ ?_⟩)
+    h.usable hB7, fun _ ↦ ?_, e.df⟩)
   · refine (show st'.pc = Int64.ofBitVec _ from hpc').trans ?_
     rw [hret]
     exact Int64.ofBitVec_toBitVec _
@@ -881,7 +882,7 @@ theorem init_done {S T : Nat} (hp : NativeRustcX64.Placed codeI k) (h0 : RtPre r
   refine .done _ (.inl ⟨?_, ?_, σ, T, rtPost_mono e.post (fun p hp ↦ ?_) fun _ h ↦ absurd h not_inBlks_nil, e.noGift, e.keepsLive,
     ⟨pf, ef, t1.of_agree fun i _ ↦ hsm _ id, t2.of_agree fun i _ ↦ hsm _ id, t3.of_agree fun i _ ↦ hsm _ id, t4⟩, hT,
     e.hole, e.newFromRt, fun h ↦ stdUsable_of_agree h (fun _ _ ↦ hsm _ id) (fun _ _ ↦ hsm _ id)
-      (fun _ _ ↦ hsm _ id) fun _ _ ↦ hsm _ id, fun h ↦ randomStatics_of_agree h fun _ _ _ _ ↦ hsm _ id⟩)
+      (fun _ _ ↦ hsm _ id) fun _ _ ↦ hsm _ id, fun h ↦ randomStatics_of_agree h fun _ _ _ _ ↦ hsm _ id, e.df⟩)
   · refine (show st.pc = Int64.ofBitVec _ from hpc).trans ?_
     rw [hret]
     exact Int64.ofBitVec_toBitVec _
@@ -890,10 +891,10 @@ theorem init_done {S T : Nat} (hp : NativeRustcX64.Placed codeI k) (h0 : RtPre r
     rw [show BitVec.ofInt 64 56 = BitVec.ofNat 64 (48 + 8) by decide, ← addr_add, BitVec.sub_add_cancel]
   · exact hp.elim (fun h ↦ h.elim) fun h ↦ absurd h not_inBlks_nil
 
-/-- **`TOPOLOGY`'s setup meets its contract with each stop set `Stp`** that `perf_cores` keeps to, with 176 bytes of stack besides its `Sc`, from `Once::call`'s contract. The
+/-- **`TOPOLOGY`'s setup meets its contract with each stop set `Stp`, and returns with the direction flag clear** that `perf_cores` keeps to, with 176 bytes of stack besides its `Sc`, from `Once::call`'s contract. The
 setup's own stop, its captures taken twice, is not reached. `ht0`: the linker does not place `TOPOLOGY` at `0`, which the code takes for "taken". -/
-theorem topologyInit_in (hp : NativeRustcX64.Placed codeI k) (hp' : NativeRustcX64.Placed codeC k') (honce : OnceCallSpec rt (Sc + 16))
-    (hcore : PerfCoresIn Stp rt Sc tb) (ht0 : addrOf topologyLabel ≠ 0) : TopologyInitIn Stp rt (Sc + 176) tb := by
+theorem topologyInit_df (hp : NativeRustcX64.Placed codeI k) (hp' : NativeRustcX64.Placed codeC k') (honce : OnceCallSpec rt (Sc + 16))
+    (hcore : PerfCoresIn Stp rt Sc tb) (ht0 : addrOf topologyLabel ≠ 0) : TopologyInitDfIn Stp rt (Sc + 176) tb := by
   rintro σ m0 ⟨pre, rfl, map, nw, off, got, rdy, srdy, kept, us, ⟨vt, vnw, voff⟩, rnd, im, err, errOff, df, al⟩
   rw [show Kraken.label! topologyInitLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
   have fin : Eventually (step1 Host.exe) (Goal rt Sc σ (σ.tls 0) m0 Stp) ⟨m0, Host.addrOf (k + 0)⟩ := by
@@ -906,13 +907,20 @@ theorem topologyInit_in (hp : NativeRustcX64.Placed codeI k) (hp' : NativeRustcX
         · exact (srdy.2.2 r (mem_hrk hr) p h).2.2 (.inl hp)
         · exact (off p hp).2.2 r hr h
     · exact init_done hp pre map nw (fun p hp ↦ (off p hp).1) df ht hT rfl
-  exact fin.mono fun _ h ↦ Or.imp (fun ⟨h1, h2, σ', T, a, b, c, d, e, f, g, u, v⟩ ↦
-    ⟨h1, h2, σ', T, a, b, c, d, e, f, g, u us, v rnd.1⟩) id h
+  exact fin.mono fun _ h ↦ Or.imp (fun ⟨h1, h2, σ', T, a, b, c, d, e, f, g, u, v, w⟩ ↦
+    ⟨h1, h2, σ', T, a, b, c, d, e, f, g, u us, v rnd.1, w⟩) id h
+
+/-- `topologyInit_df` without the flag. -/
+theorem topologyInit_in (hp : NativeRustcX64.Placed codeI k) (hp' : NativeRustcX64.Placed codeC k')
+    (honce : OnceCallSpec rt (Sc + 16)) (hcore : PerfCoresIn Stp rt Sc tb) (ht0 : addrOf topologyLabel ≠ 0) :
+    TopologyInitIn Stp rt (Sc + 176) tb :=
+  (topologyInit_df hp hp' honce hcore ht0).init
 
 end Run
 
 end
 
+#guard_axioms topologyInit_df
 #guard_axioms topologyInit_in
 
 end ProverAsm.Runtime.Topo.Init

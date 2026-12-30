@@ -48,7 +48,7 @@ theorem bF_ok : bF.Ok := ⟨by decide, by decide⟩
 
 /-- **`drop_glue::<GPow>` meets its contract**, placed at `k`, using `free`'s contract with `Sf ≤ S - 16`
 bytes of stack. -/
-theorem gpowDropH_spec [Host] {k : Nat} {rt : Runtime} {S Sf : Nat} (hp : Placed gCode k) (_hdk : DfKept)
+theorem gpowDropH_spec [Host] {k : Nat} {rt : Runtime} {S Sf : Nat} (hp : Placed gCode k)
     (hfree : FreeSpec rt Sf) (hS : Sf + 16 ≤ S) : GPowDropSpecH rt S := by
   refine (glueE (seqCfg_acc rt) rfl (freeFn_seq hfree) (F := bF) bF_ok (by show 8 + 8 ≤ S; omega) fun σ bl m0 _ V G hA _ _ ↦ ?_).seq
   obtain ⟨hl, l0, l7, l12, l17, l22, l28, h0, h5, h7, h10, h12, h15, h17, h20, h22, h25, h28⟩ := chk

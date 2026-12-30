@@ -23,10 +23,10 @@ public section
 
 /-- **The tail's drop of the g-power table**, from its placed code and the runtime's contracts at `S0`, 16 bytes below. -/
 theorem gpowDropH_of [Host] {rt : Runtime} {S0 S off : Nat} {tbk cell : BitVec 64}
-    (hp : ∃ k, Placed ProverX64V3Clmul.Execute.HintsGPowGPow.code k) (hdk : DfKept) (hc : Contracts rt S0 tbk cell off)
+    (hp : ∃ k, Placed ProverX64V3Clmul.Execute.HintsGPowGPow.code k) (hc : Contracts rt S0 tbk cell off)
     (hS : S0 + 16 ≤ S) : DropGlue.GPow.GPowDropSpecH rt S := by
   obtain ⟨-, -, -, -, -, -, -, -, hfree, -⟩ := contracts_up hc (Nat.le_refl _)
-  exact DropGlue.GPow.gpowDropH_spec hp.choose_spec hdk hfree hS
+  exact DropGlue.GPow.gpowDropH_spec hp.choose_spec hfree hS
 
 /-- **What the passes take of a call**, from what its serial part takes (`JoinLib`). -/
 theorem PassLib.of_join [Host] {c : Ctx} (J : JoinLib c) (hcpy : MemcpySpec (c.S + walkFrame))
