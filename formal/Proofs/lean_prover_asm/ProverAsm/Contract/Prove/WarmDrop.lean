@@ -394,7 +394,7 @@ theorem _root_.ProverAsm.Contract.Prove.EntryImage.EndAt.drop {prog : LeanIsaPro
     state := hL
     main := (congrFun Z.threads.1 0).trans E.main
     places := fun hT ↦ PoolPlaces.of_dispatchRt (σ0 := lend σ' bs)
-      ⟨(E.places hT).start, (E.places hT).lines, (E.places hT).cells⟩ hT (liveApart_lend hla t.lend.live)
+      ⟨(E.places hT).start, (E.places hT).lines, (E.places hT).cells, (E.places hT).words⟩ hT (liveApart_lend hla t.lend.live)
       (poolReady_lend H.ready hla t.lend) hD fun q hq ↦ (hbs q hq).elim
     placed := PoolPlaced.dispatch (σ := lend σ' bs) ⟨E.placed.scratch, E.placed.starts, E.placed.tables,
       E.placed.buffers⟩ hD (fun q hq ↦ ?_) hgs

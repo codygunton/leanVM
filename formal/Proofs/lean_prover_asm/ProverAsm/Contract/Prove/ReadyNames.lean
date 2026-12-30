@@ -74,6 +74,14 @@ theorem PoolNames.unique (h : PoolReady σ T p wp cell sc d) (ho : sc.off = off)
   rw [et, eo] at hs
   exact ⟨et, scratchAt_unique hs s.1⟩
 
+/-- **The threads' blocks are off the statics that a set-up writes**, at any names of the state's pool. -/
+theorem ReadyState.words (h : ReadyState σ tb cell off M d) (hp : PoolReady σ T p wp cell' sc d) : WordsOff T σ.tls off := by
+  intro i h0 hi
+  rcases h.pool with hc | ⟨T', p', wp', sc', -, rfl, h3, h5, -⟩
+  · exact absurd (hc.threads 1 Nat.one_pos) ((hp.2.2.2 (by omega)).2.1 1 Nat.one_pos (by omega))
+  · obtain rfl := topologyAt_unique h3.1.1 hp.1.1
+    exact (h5 (by omega)).words.congr (fun j hj ↦ (h3.1.2.2.2.1 j hj).2.2.2.2.1) i h0 hi
+
 /-- The names in a larger memory. -/
 theorem PoolNames.mono (h : PoolNames σ tb cell off M d T p wp sc) (hM : ∀ q, M q → M' q) : PoolNames σ tb cell off M' d T p wp sc :=
   ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, fun q hq ↦ (h.2.2.2.2 q hq).imp_left (hM q)⟩

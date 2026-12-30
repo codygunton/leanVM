@@ -68,7 +68,7 @@ theorem WarmStartAt.hole_owned (F : WarmStartAt cold rt S σ tb tlsOff prog img 
           (F.tables.1 i hi), F.tables.2⟩
     regions := regions_hole F.regions (fun r hr i hi ↦ ((F.mine hr).2.2 _ (ProverAsm.Runtime.inRange_add hi)).some) hn
     ready := poolAtStart_hole F.ready hn
-    places := fun hT ↦ ⟨(F.places hT).start, (F.places hT).lines, (F.places hT).cells⟩
+    places := fun hT ↦ ⟨(F.places hT).start, (F.places hT).lines, (F.places hT).cells, (F.places hT).words⟩
     placed := ⟨F.placed.scratch, F.placed.starts, F.placed.tables, F.placed.buffers⟩ }
 
 end

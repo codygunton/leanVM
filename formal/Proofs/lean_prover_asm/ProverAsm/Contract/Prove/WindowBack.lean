@@ -59,7 +59,7 @@ theorem StateWindow.unhole (h : StateWindow (holeRt rt d0) S σ0 σw T pool wp c
   exact ⟨σ, {
     toWindowCore := WindowCore.unhole h.toWindowCore hr
     ready := poolReady_unhole h.ready
-    places := fun hT ↦ ⟨(h.places hT).start, (h.places hT).lines, (h.places hT).cells⟩
+    places := fun hT ↦ ⟨(h.places hT).start, (h.places hT).lines, (h.places hT).cells, (h.places hT).words⟩
     placed := ⟨h.placed.scratch, h.placed.starts, h.placed.tables, h.placed.buffers⟩
     scratch := h.scratch
     offPool := h.offPool }⟩

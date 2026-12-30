@@ -446,7 +446,7 @@ theorem Moved.places : PoolPlaces (movedRt σ0 σ σ' gone (lineBlock line)) n p
   have ha : ∀ q, InRange wp (workerBytes * n) q → d'.get? q = e.dmem.get? q := fun q hq ↦ M.array B su hl h2 hsi hst hq
   exact ⟨su.places.start, fun i hi' q hq ↦ ⟨fun hx ↦ (su.places.lines i hi' q hq).1
       ((ProverX64V3Clmul.Runtime.poolMem_congr ha q).mp hx),
-    (su.places.lines i hi' q hq).2⟩, su.places.cells⟩
+    (su.places.lines i hi' q hq).2⟩, su.places.cells, su.places.words⟩
 
 /-! ## The runtime -/
 

@@ -201,13 +201,13 @@ section
 variable [Host] {I : Image} {cell : BitVec 64} {off : Nat} {σs : RtState} {ms : MachineData} {c : Ctx} {P : PoolPlace} {M : BitVec 64 → Prop} {σ : RtState}
   {l : Nat → BitVec 64 × Nat} {lv : List Region} {t : Option GPowHdr} {d : DataMem} {q : BitVec 64} {line : BitVec 64 × Nat}
 
-/-- **`PoolPlaces` from the call's site.** -/
-theorem PoolSite.places (A : PoolSite c P σ l t lv d) (hT : 2 ≤ c.threads) : PoolPlaces σ c.threads P.p P.wp P.cell ⟨P.tbs, P.off, l⟩ d := by
+/-- **`PoolPlaces` from the call's site**, and that the workers' thread-locals are off the statics that a set-up writes. -/
+theorem PoolSite.places (A : PoolSite c P σ l t lv d) (hw : WordsOff c.threads P.tbs P.off) (hT : 2 ≤ c.threads) : PoolPlaces σ c.threads P.p P.wp P.cell ⟨P.tbs, P.off, l⟩ d := by
   obtain ⟨_, E⟩ := A.ctx.ex hT
   have reg : ∀ {i q}, i < c.threads → InScratch (scratchCell (P.tbs i) P.off) (l i) q →
       ProverAsm.Statement.Commit.X64.InRegions (Scratches.regions ⟨P.tbs, P.off, l⟩ c.threads) q := fun hi hx ↦
     Pool.FinishCall.inScratch_regions (sc := ⟨P.tbs, P.off, l⟩) hi hx
-  refine ⟨(E.shared.2.2.2.2.2 hT).2.1, fun i hi q hq ↦ ⟨fun hm ↦ ?_, fun j h0 hj hx ↦ ?_⟩, fun i h0 hi q hq hp ↦ ?_⟩
+  refine ⟨(E.shared.2.2.2.2.2 hT).2.1, fun i hi q hq ↦ ⟨fun hm ↦ ?_, fun j h0 hj hx ↦ ?_⟩, fun i h0 hi q hq hp ↦ ?_, hw⟩
   · exact (A.pool_place (.inl (.inl hm))).2.2.2 (reg hi (.inr hq))
   · exact (A.pool_place (late_poolBytes hT (lateMem_iff.2 (.inl (.inl ⟨j, h0, hj, .inl hx⟩))))).2.2.2 (reg hi (.inr hq))
   · rcases hp with (hp | hp | hp) | hp | rfl | hp | hp
@@ -250,9 +250,9 @@ theorem PoolSite.held_still {S : BitVec 64 → Prop} (A : PoolSite c P σ l t lv
   (heldNow_site h).elim (hw q) fun h ↦ hcell q (by rw [← ec, show P.cell = _ from A.ready.1.2.2.2.2.1]; exact h)
 
 /-- **The pool between two dispatches**, from the call's site, for a memory `N` that holds what the pool uses. -/
-theorem PoolSite.poolWarm {tb : BitVec 64} {N : BitVec 64 → Prop} (A : PoolSite c P σ l t lv d) (h0 : P.tbs 0 = tb) (hoff : P.off = off) (ec : P.cell = cell)
+theorem PoolSite.poolWarm {tb : BitVec 64} {N : BitVec 64 → Prop} (A : PoolSite c P σ l t lv d) (hw : WordsOff c.threads P.tbs P.off) (h0 : P.tbs 0 = tb) (hoff : P.off = off) (ec : P.cell = cell)
     (hN : ∀ q, HeldNow c P σ l d q → N q ∧ ¬ Still tb d q) : PoolWarm σ tb cell off N d :=
-  ⟨c.threads, P.p, P.wp, ⟨P.tbs, P.off, l⟩, h0, hoff, ec ▸ A.ready, fun hT ↦ ec ▸ A.places hT, hN⟩
+  ⟨c.threads, P.p, P.wp, ⟨P.tbs, P.off, l⟩, h0, hoff, ec ▸ A.ready, fun hT ↦ ec ▸ A.places hw hT, hN⟩
 
 /-- The pool's bytes are the program's and none of `TABLE`'s. -/
 theorem PoolSite.held_off (A : PoolSite c P σ l t lv d) (hr : RtAt c.rt σ d) (q : BitVec 64) (hq : HeldNow c P σ l d q) :
@@ -280,17 +280,18 @@ theorem up (R : ReadyStart cell off σs ms c M) (so : Sofar c σ lv t d) (still 
     (hd : PoolUninit d) : PoolUninit c.m0.dmem := uninit_of_same (R.statics so still (s := (poolLabel, 16)) (by decide +kernel)) hd
 
 /-- **The ready state with the pool of now.** `hoff`, `h0`: the dispatcher; `still`: no dispatch in `c` writes what the state reads; `hcell`: nor is
-the dispatcher's number of that; `hit`: `IN_TASK` is clear. -/
+the dispatcher's number of that; `hw`: the workers' thread-locals are off the statics that a set-up writes; `hit`: `IN_TASK` is clear. -/
 theorem pool (R : ReadyStart cell off σs ms c M) (so : Sofar c σ lv t d) (A : PoolSite c P σ l t lv d) (hh : PoolHeld c P σ l d) (h0 : P.tbs 0 = c.σ0.tls 0)
     (hoff : P.off = off)
     (still : ∀ q, Still (c.σ0.tls 0) c.m0.dmem q → ¬ c.E.writes c.m0 q) (hcell : ∀ q, InRange cell 8 q → ¬ Still (c.σ0.tls 0) c.m0.dmem q)
-    (hit : WordAt d (itOf c) 1 0) : VocabSt (c.σ0.tls 0) cell off σs ms σ d (fun q ↦ M q ∨ HeldNow c P σ l d q) t := by
+    (hw : WordsOff c.threads c.σ0.tls off) (hit : WordAt d (itOf c) 1 0) : VocabSt (c.σ0.tls 0) cell off σs ms σ d (fun q ↦ M q ∨ HeldNow c P σ l d q) t := by
   have hr : RtAt c.rt σ d := ⟨so.inv, so.apart, so.got⟩
   have ec : P.cell = cell := (A.ready.1.2.2.2.2.1.trans (congrArg (· + addrOf workerIdDtpoffLabel) h0)).trans R.st.cellEq.symm
+  have hP : WordsOff c.threads P.tbs P.off := hoff ▸ hw.congr fun i hi ↦ ((A.ready.1.2.2.2.1 i hi).2.2.2.2.1.symm.trans (congrFun so.threads.1 i))
   have word : ∀ {s : Label × Nat}, s ∈ readyStatics → ∀ {n v : Nat}, n ≤ s.2 → WordAt c.m0.dmem (addrOf s.1) n v → WordAt d (addrOf s.1) n v :=
     fun hs n v hk hw ↦ hw.of_agree fun i hi ↦ R.statics so still hs _ (inRange_add (by omega))
   refine (R.later so (fun hu hd ↦ hu (R.up so still hd)) (word (s := (envLockLabel, 12)) (by decide +kernel) (by decide) R.st.env) ?_ (A.held_off hr)).vocab
-    ⟨c.threads, A.ctx.tlt, A.ready.1.1⟩ (.inr (A.poolWarm h0 hoff ec fun q hq ↦ ⟨.inr hq, fun hs ↦ ?_⟩)) A.ready.1.2.2.2.2.2.2.2.2 hit A.table_off
+    ⟨c.threads, A.ctx.tlt, A.ready.1.1⟩ (.inr (A.poolWarm hP h0 hoff ec fun q hq ↦ ⟨.inr hq, fun hs ↦ ?_⟩)) A.ready.1.2.2.2.2.2.2.2.2 hit A.table_off
   · obtain ⟨⟨a, ha, h1⟩, ⟨b, hb, h2⟩, h3⟩ := R.st.random
     exact ⟨⟨a, ha, word (s := (hrkAvail, 1)) (by decide +kernel) (by decide) h1⟩, ⟨b, hb, word (s := (hrkInsecure, 1)) (by decide +kernel) (by decide) h2⟩,
       h3.imp (word (s := (hrkDevice, 8)) (by decide +kernel) (by decide)) (word (s := (hrkDevice, 8)) (by decide +kernel) (by decide))⟩

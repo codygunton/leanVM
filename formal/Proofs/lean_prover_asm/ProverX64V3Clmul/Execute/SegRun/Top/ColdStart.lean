@@ -57,6 +57,8 @@ structure ColdStart [Host] (I : Image) (c : Ctx) (P : PoolPlace) (σ σ1 : RtSta
   writes : ∀ q, SetupW (c.σ0.tls 0) c.threads q ∨ PoolTakes (c.σ0.tls 0) line q → c.E.writes c.m0 q
   /-- The pool's own bytes were free before the setup, or are the program's that it takes. -/
   bytes : ∀ q, SiteW (site c P σ1 (coldLines line) d1) q → (σ.own q ∨ (d.get? q).isNone) ∨ PoolTakes (c.σ0.tls 0) line q
+  /-- The new workers' thread-locals were free before the setup. -/
+  words : ∀ i, 0 < i → i < c.threads → ∀ q, InRange (scratchCell (σ1.tls i) off) scratchCellBytes q ∨ ThreadWord σ1.tls i q → σ.own q ∨ (d.get? q).isNone
   main : σ1.tls 0 = c.σ0.tls 0
   tbs : P.tbs 0 = c.σ0.tls 0
   offEq : P.off = off
@@ -148,6 +150,18 @@ theorem ColdStart.of_setup (so : Sofar c σ lv tb d) (C : ColdSite I c σ (c.σ0
     step := H
     writes := hW1
     bytes := bytes
+    words := fun i h0 hi q hq ↦ by
+      rcases hq with hq | hq | ⟨-, l, hl, hq⟩
+      · have s := (home.ready.1.2.2.2.1 i hi).2.2.1 0 (Nat.lt_trans h0 hi) (Nat.ne_of_gt h0) q (.inl hq)
+        rcases scr q ⟨_, List.mem_flatMap.2 ⟨i, List.mem_range.2 hi, List.mem_cons_self⟩, hq⟩ with h | h | h
+        · exact h
+        · refine absurd (.inl ?_) s
+          show InRange (scratchCell (σ1.tls 0) off) scratchCellBytes q
+          rw [main, scratchCell_obj hoff]
+          exact h
+        · exact absurd (.inr h) s
+      · exact fresh q (.inr (.inr ⟨i, h0, hi, hq⟩))
+      · exact fresh q (.inr (.inl ⟨i, h0, hi, .inr ⟨l, hl, hq⟩⟩))
     main := main
     tbs := main
     offEq := rfl

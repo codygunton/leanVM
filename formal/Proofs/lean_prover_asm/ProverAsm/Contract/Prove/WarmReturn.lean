@@ -89,7 +89,7 @@ theorem window_unhole {cell : BitVec 64} {d0 : DataMem} {σw : RtState} {m' : Ma
     runtime := hr
     frame := { h.frame with own := fun i hi ↦ not_own_of_withHole (h.frame.own i hi) }
     ready := poolReady_unhole h.ready
-    places := fun hT ↦ ⟨(h.places hT).start, (h.places hT).lines, (h.places hT).cells⟩
+    places := fun hT ↦ ⟨(h.places hT).start, (h.places hT).lines, (h.places hT).cells, (h.places hT).words⟩
     placed := ⟨h.placed.scratch, h.placed.starts, h.placed.tables, h.placed.buffers⟩ }⟩
 
 /-- **The library at a claim's budget, with the hole owned.** -/
@@ -140,7 +140,7 @@ theorem WarmStart.nested (F : WarmStart rt S σ tb tlsOff prog img steps a T poo
     ⟨hf.span, hf.memLen, hf.rows, hf.len, hf.height, hf.heightLt, hf.window, hf.memory,
     hf.ops⟩
     ⟨hP.scratch, hP.starts, hP.tables, hP.buffers⟩
-    (fun hT ↦ ⟨(F.places hT).start, (F.places hT).lines, (F.places hT).cells⟩) hp hpT hpJ hpA hc hpR hpL hpC hpM hpad
+    (fun hT ↦ ⟨(F.places hT).start, (F.places hT).lines, (F.places hT).cells, (F.places hT).words⟩) hp hpT hpJ hpA hc hpR hpL hpC hpM hpad
     (malloc_hole hmal) (calloc_hole hcal) (realloc_hole hre) (posix_memalign_hole hpos) (free_hole hfree) hms
     (tls_get_addr_hole htls) hplt (by rw [F.offEq]; exact drainSpec_hole hd) hbud hS2 hSd hSj hSm hlin (loneLib_hole Lo)
     hcpy hcpyM hτ (hfills _)).mono fun _ hx ↦ hx.imp_right fun ⟨h1, ⟨_, h2⟩, h3⟩ ↦

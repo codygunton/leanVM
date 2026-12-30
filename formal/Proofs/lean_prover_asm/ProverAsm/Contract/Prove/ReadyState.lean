@@ -212,6 +212,13 @@ theorem PoolCold.kept (h : PoolCold σ tb cell off M d) (hk : Kept d d') (hth : 
       fun _ hj _ e => e (hM _ (hth _ (.inl (ProverAsm.Runtime.inRange_add hj)))), h2, h3, h4, h5,
       fun p hp => ⟨hk p (h6 p hp).1, (h6 p hp).2⟩, h7⟩
 
+/-- `WordsOff` for the same blocks of thread-local storage. -/
+theorem WordsOff.congr {T off : Nat} {tbs tbs' : Nat → BitVec 64} (h : WordsOff T tbs off) (e : ∀ i < T, tbs' i = tbs i) : WordsOff T tbs' off := fun i h0 hi q hq => by
+  unfold ThreadWord at hq
+  rw [e i hi] at hq
+  rw [e 0 (Nat.lt_trans h0 hi)]
+  exact h i h0 hi q hq
+
 /-- **`PoolPlaces` in another memory**, at a runtime with the same threads, where the pool's memory is what it was. -/
 theorem PoolPlaces.of_mem {σ' : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} (h : PoolPlaces σ T pool wp cell sc d) (ht : SameThreads σ σ')
     (hp : ∀ q, PoolMem pool wp T d' q → PoolMem pool wp T d q) : PoolPlaces σ' T pool wp cell sc d' where
@@ -223,6 +230,7 @@ theorem PoolPlaces.of_mem {σ' : RtState} {T : Nat} {pool wp : BitVec 64} {sc : 
     obtain ⟨h1, h2⟩ := h.lines i hi q hq
     exact ⟨fun hx => h1 (hp q hx), by rw [ht.2]; exact h2⟩
   cells := h.cells
+  words := h.words
 
 /-- **A dispatch keeps `PoolPlaces`**, if the blocks that the call may free have no byte of the pool or of a thread's record: a byte of a new line was the
 runtime's, unmapped, an old line's or in such a block, and the pool's blocks are none of these. -/
@@ -252,7 +260,7 @@ theorem PoolPlaces.of_dispatchRt {σ0 : RtState} {T : Nat} {pool wp : BitVec 64}
     · exact ⟨fun hx => pm hx (.inr hn), fun j j0 hj hx => thr j j0 hj hx (.inr hn)⟩
     · exact h0.lines k hk q hl
     · exact hf q hf'
-  refine ⟨?_, fun i hi q hq => ?_, h0.cells⟩
+  refine ⟨?_, fun i hi q hq => ?_, h0.cells, h0.words⟩
   · have := h0.start
     unfold StartApart StartMem at this ⊢
     rwa [ht.2]

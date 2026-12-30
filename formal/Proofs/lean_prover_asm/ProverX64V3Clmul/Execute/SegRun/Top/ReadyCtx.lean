@@ -31,7 +31,7 @@ open ProverX64V3Clmul.Hints (GPowHdr TableMem)
 
 /-- **The context `c` of the call `e` starts with the ready state.** `H`: the caller's shared memory at the entry of `e`; `M`: the state's own memory where `c` starts.
 - `mem`: where that memory comes from; `fit`: `off` is the offset of `SCRATCH`; `cellT`: the link, `WORKER_ID` and `TABLES`;
-- `mode`: a pool is there (or one thread), and no dispatch of `c` writes what the state reads; or no pool, two threads or more. -/
+- `mode`: a pool is there (or one thread), and no dispatch of `c` writes what the state reads, and the workers' thread-locals are off the statics that a set-up writes; or no pool, two threads or more. -/
 structure ReadyCtx [Host] (cell : BitVec 64) (off : Nat) (σs : RtState) (ms : MachineData) (e c : Ctx) (H M : BitVec 64 → Prop) : Prop where
   «from» : From e c
   ready : ReadyStart cell off σs ms c M
@@ -41,7 +41,7 @@ structure ReadyCtx [Host] (cell : BitVec 64) (off : Nat) (σs : RtState) (ms : M
   /-- `TABLES` is the entry's. -/
   tabs : ∀ q, TablesMem e.m0.dmem q → TablesMem c.m0.dmem q ∧ c.m0.dmem.get? q = e.m0.dmem.get? q
   mode : ((∀ q, Still (c.σ0.tls 0) c.m0.dmem q → ¬ c.E.writes c.m0 q) ∧ (∀ q, InRange cell 8 q → ¬ Still (c.σ0.tls 0) c.m0.dmem q) ∧
-      (2 ≤ c.threads → c.σ0.tls 1 ≠ 0)) ∨
+      (2 ≤ c.threads → c.σ0.tls 1 ≠ 0) ∧ WordsOff c.threads c.σ0.tls off) ∨
     PoolCold c.σ0 (c.σ0.tls 0) cell off M c.m0.dmem ∧ 2 ≤ c.threads
 
 end
@@ -139,15 +139,15 @@ theorem vocab (K : ReadyCtx cell off σs ms e c H M) (hW : ∀ q, e.E.writes e.m
     have e : BitVec.ofNat 64 off = BitVec.ofNat 64 P0.off := Eq.trans K.fit (Eq.symm hh0.fit)
     have hP := hP0.withPlace hs e
     have hh := hh0.withPlace (Sd := P0.Sd) e
-    rcases K.mode with ⟨h1, h2, -⟩ | ⟨hc, hT⟩
-    · refine ⟨_, K.ready.pool so hP hh h0 rfl h1 h2 (A.clear hr), fun q hq ↦ ⟨?_, fun b hb hin ↦ hP.held_quiet (hP.blk_quiet so hb hin) hq⟩⟩
+    rcases K.mode with ⟨h1, h2, -, h3⟩ | ⟨hc, hT⟩
+    · refine ⟨_, K.ready.pool so hP hh h0 rfl h1 h2 h3 (A.clear hr), fun q hq ↦ ⟨?_, fun b hb hin ↦ hP.held_quiet (hP.blk_quiet so hb hin) hq⟩⟩
       refine (heldNow_site hq).elim (fun h ↦ K.env_mem hW (hh.wr q h)) fun h ↦ K.mem q (.inl (K.worker_mem ?_))
       rw [h0] at h
       exact h
     · have h := (hP.ready.2.2.2 hT).2.1 1 Nat.one_pos hT
       rw [so.threads.1] at h
       exact absurd (hc.threads 1 Nat.one_pos) h
-  · rcases K.mode with ⟨-, -, h3⟩ | ⟨hc, -⟩
+  · rcases K.mode with ⟨-, -, h3, -⟩ | ⟨hc, -⟩
     · have h := C.cold.threads 1 Nat.one_pos
       rw [so.threads.1] at h
       exact absurd h (h3 C.two)
@@ -202,7 +202,7 @@ theorem setup (K : ReadyCtx cell off σs ms e c H M) (hla : LiveApart e.σ0 e.m0
   have so := S.before
   have C := S.cold
   have R := K.ready
-  have hc : PoolCold c.σ0 (c.σ0.tls 0) cell off M c.m0.dmem := K.mode.elim (fun ⟨_, _, h3⟩ ↦ by
+  have hc : PoolCold c.σ0 (c.σ0.tls 0) cell off M c.m0.dmem := K.mode.elim (fun ⟨_, _, h3, _⟩ ↦ by
     have h := C.cold.threads 1 Nat.one_pos
     rw [so.threads.1] at h
     exact absurd h (h3 C.two)) (·.1)
@@ -231,7 +231,7 @@ theorem setup (K : ReadyCtx cell off σs ms e c H M) (hla : LiveApart e.σ0 e.m0
   have stillM : ∀ {q}, Still (c.σ0.tls 0) d1 q → M q ∨ StatByte (c.σ0.tls 0) q := fun hs ↦
     R.still_mem ((R.still_eq so).1 (by unfold Still at hs ⊢; rwa [hgp1] at hs))
   have hm : (coldCtx c P σ1 (coldLines line) lv t d1).σ0.tls 0 = c.σ0.tls 0 := S.main
-  refine ⟨S.from K.from hla hbl hc.once, ⟨?_, fun q hq hw ↦ ?_, fun q hq ↦ ?_, fun q hq hw ↦ ?_⟩, fun q hq ↦ ?_, K.fit, K.cellT, fun q hq ↦ ?_, .inl ⟨fun q hs hw ↦ ?_, fun q hq hs ↦ ?_, fun hT ↦ ?_⟩⟩
+  refine ⟨S.from K.from hla hbl hc.once, ⟨?_, fun q hq hw ↦ ?_, fun q hq ↦ ?_, fun q hq hw ↦ ?_⟩, fun q hq ↦ ?_, K.fit, K.cellT, fun q hq ↦ ?_, .inl ⟨fun q hs hw ↦ ?_, fun q hq hs ↦ ?_, fun hT ↦ ?_, fun i h0 hi q hq hs ↦ ?_⟩⟩
   · rw [hm]; exact B1
   · rw [hm] at hq
     have lo : M q ∨ StatByte (c.σ0.tls 0) q → False := fun hq ↦ by
@@ -273,6 +273,10 @@ theorem setup (K : ReadyCtx cell off σs ms e c H M) (hla : LiveApart e.σ0 e.m0
   · rw [hm] at hs
     exact still (.inr (by rw [← R.st.cellEq]; exact hq)) hs
   · exact (S.pool.ready.2.2.2 hT).2.1 1 Nat.one_pos hT
+  · obtain ⟨o, ho, hin⟩ := setupStatic_obj hs
+    rw [hm] at hin
+    obtain ⟨hmap, hoff⟩ := C.cold.image _ (Obj.region (tb := c.σ0.tls 0) (setupObj_in C.sub ho))
+    exact (S.words i h0 hi q hq).elim (hoff q hin).1 (not_none (BarFix.mapped hmap hin))
 
 end ReadyCtx
 

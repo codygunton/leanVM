@@ -31,7 +31,7 @@ variable [Kraken.Labels] {σ σ' : RtState} {tb cell pool wp : BitVec 64} {off T
 theorem ReadyAt.unhole (h : ReadyAt (withHole σ d0) tb cell off M m) : ReadyAt σ tb cell off M m := by
   have hw : PoolWarm σ tb cell off M m.dmem := by
     obtain ⟨T, pool, wp, sc, h1, h2, h3, h4, h5⟩ := h.warm
-    exact ⟨T, pool, wp, sc, h1, h2, poolReady_unhole h3, fun hT ↦ ⟨(h4 hT).start, (h4 hT).lines, (h4 hT).cells⟩, h5⟩
+    exact ⟨T, pool, wp, sc, h1, h2, poolReady_unhole h3, fun hT ↦ ⟨(h4 hT).start, (h4 hT).lines, (h4 hT).cells, (h4 hT).words⟩, h5⟩
   have hR := h.ready
   exact {
     ready := {

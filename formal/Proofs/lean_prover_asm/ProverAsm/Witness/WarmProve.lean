@@ -5,6 +5,7 @@ public import ProverAsm.Witness.EntryProve
 public import ProverAsm.Contract.Prove.ReturnsWarm
 public import ProverAsm.Runtime.LibcWitness.TwoSite
 public import ProverX64V3Clmul.Shim.Main
+import ProverAsm.Contract.Prove.ColdPool
 import ProverAsm.Heavy
 
 /-!
@@ -123,6 +124,8 @@ def dispatchStatics : List (Label × Nat) := [(topologyLabel, 24), (poolLabel, 1
 theorem start_statics : ∀ l ∈ startStatics, l ∈ proveImageAll.statics := by decide +kernel
 
 theorem dispatch_statics : ∀ l ∈ dispatchStatics, l ∈ proveImageAll.statics := by decide +kernel
+
+theorem setup_in : ∀ o ∈ setupObjs, o.In proveImageAll := by decide +kernel
 
 theorem start_dispatch : ∀ l ∈ startStatics, ∀ s ∈ dispatchStatics, l ≠ s := by decide +kernel
 
@@ -837,6 +840,25 @@ theorem pool_ready (hF : HostFacts G C) (hT : ThreadFacts C) :
   · obtain ⟨r, hr, hin⟩ := ro_fixed hq
     exact late_ro hF hT hr hin h
 
+omit [End] in
+/-- Where the statics that a set-up writes are. -/
+theorem setup_at (hF : HostFacts G C) {q : BitVec 64} (h : SetupStatic tbP q) :
+    (0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000) ∨ (0x30000000 ≤ q.toNat ∧ q.toNat < 0x300000A0) := by
+  obtain ⟨o, ho, hin⟩ := setupStatic_obj h
+  have hi := setup_in o ho
+  cases o with
+  | static l =>
+    have h1 := static_rg hF hi hin
+    have h2 := static_at hF hi
+    omega
+  | cell l =>
+    obtain ⟨A, e, h1, h2⟩ := cell_at hF (List.mem_map.mpr ⟨l, hi, rfl⟩)
+    dsimp only at e h2
+    have hin : InRange (tbP + addrOf l.1) l.2 q := hin
+    rw [e] at hin
+    have := rgN hin (by omega)
+    omega
+
 /-- **The places of the pool and its threads.** -/
 theorem pool_places (hF : HostFacts G C) (hT : ThreadFacts C) : PoolPlaces σ2 2 pE wE cellW (scW C) (dW G C) where
   start := by
@@ -878,6 +900,19 @@ theorem pool_places (hF : HostFacts G C) (hT : ThreadFacts C) : PoolPlaces σ2 2
       omega
     · have h1 := static_rg hF (start_statics l hl) hp
       have h2 := static_at hF (start_statics l hl)
+      omega
+  words i h0 hi q hq hs := by
+    have hs : SetupStatic (tbE 0) q := hs
+    rw [← tb_eq] at hs
+    have hs := setup_at hF hs
+    obtain rfl : i = 1 := by omega
+    rcases hq with hq | hq
+    · have hq : InRange (scratchCell (tbE 1) (C scratchDtpoffLabel)) scratchCellBytes q := hq
+      rw [cell_eq hT 1] at hq
+      have := local_at hT hi scratch_mem hq
+      omega
+    · obtain ⟨l, hl, -, h⟩ := word_local hq
+      have := local_at hT hi hl h
       omega
 
 /-! ## The statics' memory -/

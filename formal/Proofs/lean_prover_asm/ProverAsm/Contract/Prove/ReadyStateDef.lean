@@ -72,18 +72,28 @@ structure PoolStatics (σ : RtState) (d : DataMem) : Prop where
   noWrap : ∀ l ∈ startStatics, NoWrap (addrOf l.1) l.2
   off : ∀ p, StartStatic p → ¬ σ.own p ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 p
 
+/-- The byte `p` is in one of the statics that a set-up writes, the dispatcher's block of thread-local storage at `tb`. -/
+def SetupStatic (tb p : BitVec 64) : Prop := InStatics (topoStatics tb) p ∨ InStatics (spawnStatics tb) p
+
+/-- **The workers' thread-locals are off the statics that a set-up writes**: `SCRATCH` and the thread's words (`ThreadWord`) of each worker but the dispatcher. It speaks
+of addresses only. -/
+def WordsOff (T : Nat) (tbs : Nat → BitVec 64) (off : Nat) : Prop :=
+  ∀ i, 0 < i → i < T → ∀ q, InRange (scratchCell (tbs i) off) scratchCellBytes q ∨ ThreadWord tbs i q → ¬ SetupStatic (tbs 0) q
+
 /-- **Where the pool and its threads are, beside `PoolReady`**, with two threads or more. Each clause compares places that the pool's setup fixed, or that
 the allocator handed out while the others were live; the runtime's contracts say it at the setup, a dispatch keeps it (`PoolPlaces.of_dispatchRt`), and
 `PoolReady` alone does not give it (a scratch's lines could be the `Pool` itself).
 
 - `start`: what a worker's start writes is off every worker's `WORKER_ID`;
 - `lines`: no scratch's line is in the pool's memory or in a thread's record;
-- `cells`: a worker's `SCRATCH` cell is none of the program's bytes that a dispatch or a start names (`PoolProg`: the statics, `IN_TASK`). -/
+- `cells`: a worker's `SCRATCH` cell is none of the program's bytes that a dispatch or a start names (`PoolProg`: the statics, `IN_TASK`);
+- `words`: a worker's `SCRATCH` and `ThreadWord`s are none of the statics that a set-up writes (`WordsOff`). -/
 structure PoolPlaces (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (d : DataMem) : Prop where
   start : StartApart σ T sc.tbs
   lines : ∀ i < T, ∀ q, InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q →
     ¬ PoolMem pool wp T d q ∧ ∀ j, 0 < j → j < T → ¬ InRange (σ.thr j) threadBytes q
   cells : ∀ i, 0 < i → i < T → ∀ q, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q → ¬ PoolProg (sc.tbs 0) cell q
+  words : WordsOff T sc.tbs sc.off
 
 /-- **What this state reads and no dispatch writes**: `TABLES`' buffers, the statics whose values a call reads, the dispatcher's `SPAWN_HOOKS`. -/
 def Still (tb : BitVec 64) (d : DataMem) (p : BitVec 64) : Prop :=

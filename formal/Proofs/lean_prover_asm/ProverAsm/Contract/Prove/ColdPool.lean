@@ -514,9 +514,18 @@ theorem poolPre_of_cold (h : ColdAt I rt σ tb off line m) (hl : ImageLink I tb)
 
 end
 
-/-- **`PoolPlaces` after the setup.** -/
+/-- A static that a set-up writes is one of the setups' objects. -/
+theorem setupStatic_obj [Kraken.Labels] {tb q : BitVec 64} (h : SetupStatic tb q) : ∃ o ∈ setupObjs, InRange (o.at tb).1 (o.at tb).2 q := by
+  rcases h with h | h
+  · obtain ⟨o, ho, hin⟩ := inStatics_objs (topoStatics_eq (tb := tb) ▸ h)
+    exact ⟨o, topo_sub ho, hin⟩
+  · obtain ⟨o, ho, hin⟩ := inStatics_objs (spawnStatics_eq (tb := tb) ▸ h)
+    exact ⟨o, spawn_sub ho, hin⟩
+
+/-- **`PoolPlaces` after the setup.** `hs`: the statics that a set-up writes are the program's. -/
 theorem PoolPlaces.of_setup [Kraken.Labels] {rt : Runtime} {S T off : Nat} {σ σ' : RtState} {tb cell p wp : BitVec 64} {line : BitVec 64 × Nat}
-    {m m' : MachineData} (hc : ColdPool S σ T tb cell off line m) (h : PoolSetUp rt S σ σ' T tb p wp off m m') (hst : StartApart σ' T σ'.tls) :
+    {m m' : MachineData} (hc : ColdPool S σ T tb cell off line m) (h : PoolSetUp rt S σ σ' T tb p wp off m m') (hst : StartApart σ' T σ'.tls)
+    (hs : ∀ q, SetupStatic tb q → (m.dmem.get? q).isSome ∧ ¬ σ.own q) :
     PoolPlaces σ' T p wp cell (setUpScratches σ' off line) m'.dmem where
   start := hst
   lines i hi q hq := by
@@ -538,6 +547,11 @@ theorem PoolPlaces.of_setup [Kraken.Labels] {rt : Runtime} {S T off : Nat} {σ �
     rw [h.main] at hp
     obtain ⟨h1, h2⟩ := hc.prog q hp
     exact not_taken h1 h2 ((h.workers i h0 hi).2.1 q hq).1
+  words i h0 hi q hq hx := by
+    have hx : SetupStatic (σ'.tls 0) q := hx
+    rw [h.main] at hx
+    obtain ⟨h1, h2⟩ := hs q hx
+    exact not_taken h1 h2 (hq.elim (fun hq ↦ ((h.workers i h0 hi).2.1 q hq).1) fun hq ↦ ((h.workers i h0 hi).2.2.1 q hq).1)
 
 /-- **What `POOL`'s setup leaves** in a process with no pool, `TOPOLOGY` detected with two threads or more: the pool ready for each dispatch. -/
 theorem SetUp.of_post [Kraken.Labels] {I : Image} {rt : Runtime} {tb : BitVec 64} {off S : Nat} {line : BitVec 64 × Nat} {σ σ' : RtState} {T : Nat}
@@ -568,7 +582,10 @@ theorem SetUp.of_post [Kraken.Labels] {I : Image} {rt : Runtime} {tb : BitVec 64
       r3.imp (w0 o5 (by decide +kernel) (show 4 ≤ 8 by decide)) (w0 o5 (by decide +kernel) (show 4 ≤ 8 by decide))⟩
   refine {
     ready := hready
-    places := .of_setup hc su hsta
+    places := .of_setup hc su hsta fun q hq => by
+      obtain ⟨o, ho, hin⟩ := setupStatic_obj hq
+      have hb := h.byte hs (Obj.region (setupObj_in hI ho)) hin
+      exact ⟨hb.1, hb.2.1⟩
     src := fun q hq => ?_
     main := hmain
     run := ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2.1⟩

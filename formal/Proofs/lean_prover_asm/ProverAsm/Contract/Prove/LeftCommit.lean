@@ -138,8 +138,8 @@ theorem PoolWarm.places {tb : BitVec 64} {off : Nat} {M : BitVec 64 → Prop} (h
   have ho := ho.trans h0.symm
   obtain ⟨rfl, hb, hs⟩ := poolReady_names h3 hP ho
   obtain ⟨rfl, rfl⟩ := hb h2
-  obtain ⟨⟨s1, s2⟩, hl, hc⟩ := hpl h2
-  refine ⟨⟨fun q hq w hw => ?_, fun w h0 hw => ?_⟩, fun i hi q hq => ?_, fun i h0 hi q hq => ?_⟩
+  obtain ⟨⟨s1, s2⟩, hl, hc, hw⟩ := hpl h2
+  refine ⟨⟨fun q hq w hw => ?_, fun w h0 hw => ?_⟩, fun i hi q hq => ?_, fun i h0 hi q hq => ?_, by rw [ho]; exact hw.congr fun i hi => (hs i hi).1⟩
   · rw [(hs w hw).1]
     refine s1 q (hq.imp_left ?_) w hw
     rintro ⟨i, h0, hi, hq⟩
