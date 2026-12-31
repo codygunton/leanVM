@@ -294,12 +294,12 @@ theorem noPoolRun_of {Et Ep : MachineState → Prop} (hN : ProverX64V3Clmul.Disp
     (B : ColdLibs rt Sbuild Sr Sd S2 Sm Si tb off) (hSi : rt.budget ≤ Si) {σ : RtState} {x : Input} {pi : BitVec 64} {img : LeanVM.Semantics.MemoryImage κ} {steps : Array LeanVM.Prover.Step} {hold : List (BitVec 64 × Nat)}
     {a : ProverAsm.Contract.Layout.BuildArgs} {m : MachineData} (F : ProverAsm.Contract.Prove.Handoff.Entry rt Sbuild σ tb off x pi img steps hold a m) (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest Sbuild σ tb off a m)
     (hu : PoolUninit m.dmem) (h2 : 2 ≤ n) (ht : TopologyAt n m.dmem) : NoPoolRun Ep rt Sbuild Si k tb off a n m := by
-  have hE := hN.hole B.df hSi B.pool
+  have hE := fun d ↦ (hN.pool hSi B.pool (.of_spec B.df B.pool)).hole d
   have cold : ∀ {T : Nat} {p wp : BitVec 64} {sc : Scratches}, PoolReady σ T p wp (tb + addrOf workerIdDtpoffLabel) sc m.dmem → False := fun {T p wp sc} h ↦ by
     obtain rfl : T = n := ProverX64V3Clmul.Shim.PoolEntry.topologyAt_unique h.1.1 ht
     exact ready_not_uninit h h2 hu
   refine ⟨?_, fun t h6 ↦ ?_⟩
-  · rcases progress_run_ends (fun _ ↦ hE) K F B hpow R with ⟨_, _, _, _, -, -, h, -⟩ | ⟨-, -, h⟩
+  · rcases progress_run_ends (fun _ ↦ hE) K F B.toDf hpow R with ⟨_, _, _, _, -, -, h, -⟩ | ⟨-, -, h⟩
     · obtain ⟨⟨-, -, -, -, h, -⟩, -⟩ := h
       exact (cold h).elim
     · exact h
@@ -309,8 +309,8 @@ theorem noPoolRun_of {Et Ep : MachineState → Prop} (hN : ProverX64V3Clmul.Disp
     rcases F.dispatch with ⟨T, line, hT, ht', hc, ho⟩ | ⟨_, _, _, _, -, -, -, h, -⟩
     · obtain rfl : T = n := ProverX64V3Clmul.Shim.PoolEntry.topologyAt_unique ht' ht
       have W := F.coldStart h8 hpow R.link ht hc ho (R.window.warm_reads F) (R.window.tables_reads F) (R.window.layout_taken F) R.image
-      have h := (coldCx_env_ends hE (Si := Si) W F.args.lanesHeld F.spanBound F.link (R.window.image_reads F hc.once ht h2) F.imageOffFrame hc hT B hcb K.fills hcs).calls (coldCx_fills_ends hE B K.fills) h6
-        (coldCx_head B F.dispatcher hka hcs)
+      have h := (coldCx_env_ends hE (Si := Si) W F.args.lanesHeld F.spanBound F.link (R.window.image_reads F hc.once ht h2) F.imageOffFrame hc hT B.toDf hcb K.fills hcs).calls (coldCx_fills_ends hE B.toDf K.fills) h6
+        (coldCx_head B.toDf F.dispatcher hka hcs)
       exact (untie (.refl _) (h.mono fun _ ↦ Or.symm)).mono fun _ ⟨hx, hr⟩ ↦ hx.symm.imp_left (Or.imp (coldCall_untie hr) (warmCall_untie hr))
     · exact (cold h).elim
 

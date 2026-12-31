@@ -75,7 +75,7 @@ variable [Host] {rt : Runtime} {tb : BitVec 64} {off kl : Nat} {W : MachineState
 /-- **The two setups end by name on the runs from `s0`.** The ends of the setups at a state that no such run reaches are any. -/
 theorem SetupConditions.ends (h : SetupConditions rt tb off kl W s0) : SetupsEnd (OrUnmet TopoEnd s0) (OrUnmet (PoolSetupEnd kl W s0) s0) rt tb off := by
   obtain ⟨⟨h1, h2, h3, h4, h5⟩, hC, ht, ⟨R, M, Sc, e, hL, hS⟩, ⟨Sp, S0, k0, k1, St, lib, A, K, P⟩⟩ := h
-  refine setupsEnd_of hL.df (fun σ m hm ↦ ?_) (poolSetup_ends h1 h2 h3 P.budget P.entry P.once P.loop P.pool P.spawn P.stack P.stack' P.malloc P.realloc P.memalign P.memcpy P.cxa P.tls P.plt)
+  refine setupsEnd_of (.of_in hL.df fun σ m hm ↦ ?_) (poolSetup_ends h1 h2 h3 P.budget P.entry P.once P.loop P.pool P.spawn P.stack P.stack' P.malloc P.realloc P.memalign P.memcpy P.cxa P.tls P.plt)
   refine ((topology_init_ends hC hL hS ht).init σ m hm).mono fun st h ↦ h.imp_right fun ⟨h0, h⟩ ↦ ⟨h0, ?_⟩
   by_cases hr : Runs Host.exe s0 st
   · exact .inl (h.real (h4 st hr) (h5 st hr))

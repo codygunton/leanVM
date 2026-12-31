@@ -222,7 +222,7 @@ theorem p06_seedFixed : P06SeedFixed fns rt startStack libcStack workerStack tls
   let Ep := OrUnmet (PoolSetupEnd kl StartRefused ⟨m, Host.addrOf k⟩) ⟨m, Host.addrOf k⟩
   have hN : PoolUninit w.m0.dmem → SetupsEnd Et Ep rt' (σ.tls 0) off := fun hu ↦ (hC hu).ends
   let G (st : MachineState) : Prop := AllocationAbort st ∨ PoolUninit w.m0.dmem ∧ SetupStopOf Et Ep rt' (σ.tls 0) off ⟨m, Host.addrOf k⟩ st
-  have seed := seed_blocks (rt := rt') (Stp := fun st ↦ G st ∨ ¬ Runs Host.exe ⟨m, Host.addrOf k⟩ st) (Cs := AllocationAbort) hk hks hke (onceCode_of P) hstart hw.loaded hsp hv hmax hRC hdk henv
+  have seed := seed_blocks (rt := rt') (Stp := fun st ↦ G st ∨ ¬ Runs Host.exe ⟨m, Host.addrOf k⟩ st) (Cs := AllocationAbort) hk hks hke (onceCode_of P) hstart hw.loaded hsp hv hmax hRC (ProverX64V3Clmul.DispKit.LibDf.of_contracts hdk hRC) henv
     (Nat.le_refl _) h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ h ↦ h) SegRun.Top.Prep.allocAbort_ok
     ⟨fun _ h ↦ .inl (.inl h), fun hu ↦ setupStops_ends (setupsEnd_up (hN hu) hbud) (fun _ h _ ↦ .inl h) fun _ h ↦ .inr ⟨hu, setupStop_down h hbud⟩⟩ { hw.pre with } hel
     (fun V d keep ↦ elems_src (rt := rt'.withBudget libcStack) { hw.pre with } hel keep) hT hP

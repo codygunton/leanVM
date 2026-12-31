@@ -245,6 +245,7 @@ theorem stdHost_extends : Extends host stdHost := by
   simp only [stdFn, List.mem_cons, List.not_mem_nil, or_false] at hd
   rcases hd with rfl | rfl | rfl <;> rfl
 
+attribute [local instance] host in
 /-- **It meets the premise on the library's calls**, for each runtime stack. -/
 theorem stdHost_libDf {B S : Nat} {tb : BitVec 64} : @LibDf stdHost (wrt B) S tb 0 := by
   obtain ⟨_, hp⟩ := host_libc
