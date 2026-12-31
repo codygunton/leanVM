@@ -239,6 +239,32 @@ theorem prove_to_published_entry_ends {W Et Ep E : MachineState → Prop} (hW : 
   refine (eventually_runsBy (R := AtPublishedEntry Block b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x) (fun _ ↦ .inl) front).mono fun _ ⟨h, hr⟩ ↦ ⟨?_, hr⟩
   exact h.imp_right fun h ↦ h.imp_right fun ⟨σ, program, bl, m, y, es, A, hser, hc, h, hi⟩ ↦ ⟨σ, program, bl, m, y, es, ⟨A, hser, hc, hi, hr⟩, h⟩
 
+/-- **From `prove_execution`'s entry with the published run**, for a run that came there from Prove's entry: to the cuts of the build and its other ends. No premise is on `start`. -/
+theorem published_of_entry {W Et Ep : MachineState → Prop}
+    -- The ends of the two setups.
+    (hN : SetupsEnd Et Ep b.rt tb off)
+    -- The placed code.
+    (hl : ListPlaced) (hm : MorePlaced) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    -- The linked file.
+    (L : BuildRunLink) (Es : LayoutSecs szs secs sp sq sv)
+    -- The library and the stacks.
+    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off)
+    -- The state at the call, with the input.
+    (I : LegalCall b x R tb cell off M t) (hv : ProverAsm.Statement.ValidInput x)
+    -- The statement's executor halts, with the facts on its replay.
+    (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps)
+    {st : MachineState} (h : AtPublishedEntry Block b tb cell off (callMem tb M t) x st) (hr : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) :
+    Eventually (step1 Host.exe) (PublishedEndOf W Et Ep C₀ b tb cell off cd S (callMem tb M t) x Rp) st := by
+  have K := runCode hl hm hcd
+  obtain rfl := I.cellEq
+  obtain ⟨σ, program, bl, m, m1, y, es, P, C, A, hld, hser, hP, hC, e1, e2⟩ := h
+  obtain ⟨mx, pc⟩ := st
+  obtain rfl : pc = Host.addrOf cd := e1.1.trans (hcd.label (j := 0) rfl)
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, hran, hrun⟩ := prove_execution_retained_ends (hN.hole B.df (Nat.le_add_right _ 8) (pool_at_build B)) K L Es B hv (runsProg_of_serial hv A.made hser hex Rp hparts hP (hC _ _ _)) A e1 e2
+  obtain ⟨he, rfl⟩ := Prod.mk.inj ((hC _ _ _).symm.trans hran)
+  obtain rfl := Except.ok.inj he
+  exact hrun.mono fun _ hx ↦ .build A hld hser hP hC hr e1 e2 hx
+
 /-- **`prove_published_or`, where the two setups end in `Et` and `Ep` only** (`hN`). `W`: any set with the stop entries and these ends. -/
 theorem prove_published_ends {W Et Ep E : MachineState → Prop} (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st)
     -- The ends of the two setups.
@@ -258,16 +284,9 @@ theorem prove_published_ends {W Et Ep E : MachineState → Prop} (hW : ∀ st, A
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (fun st ↦ PublishedEndOf W Et Ep C₀ b tb cell off cd S (callMem tb M t) x Rp st ∨
       E st ∧ RunsBy Host.exe (AtCpuProve b tb cell off (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ := by
-  have K := runCode hl hm hcd
-  obtain rfl := I.cellEq
   refine (prove_to_published_entry_ends (Block := Block) (C₀ := C₀) (S := S) hW hEt hEp hN hl hm hp hcd L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex).bind fun st ⟨h, hr⟩ ↦ ?_
-  rcases h with ⟨σ, program, bl, m, m1, y, es, P, C, A, hld, hser, hP, hC, e1, e2⟩ | ⟨h | h | h, early⟩ | ⟨σ, program, bl, m, y, es, hin, h⟩
-  · obtain ⟨mx, pc⟩ := st
-    obtain rfl : pc = Host.addrOf cd := e1.1.trans (hcd.label (j := 0) rfl)
-    obtain ⟨_, _, _, _, _, _, _, _, _, _, hran, hrun⟩ := prove_execution_retained_ends (hN.hole B.df (Nat.le_add_right _ 8) (pool_at_build B)) K L Es B hv (runsProg_of_serial hv A.made hser hex Rp hparts hP (hC _ _ _)) A e1 e2
-    obtain ⟨he, rfl⟩ := Prod.mk.inj ((hC _ _ _).symm.trans hran)
-    obtain rfl := Except.ok.inj he
-    exact hrun.mono fun _ hx ↦ .inl <| .build A hld hser hP hC (hr.mono fun _ h ↦ h.elim) e1 e2 hx
+  rcases h with h | ⟨h | h | h, early⟩ | ⟨σ, program, bl, m, y, es, hin, h⟩
+  · exact (published_of_entry (C₀ := C₀) hN hl hm hcd L Es B I hv hex Rp hparts h (hr.mono fun _ h ↦ h.elim)).mono fun _ h ↦ .inl h
   · exact .done _ (.inl (.final h early hr))
   · exact .done _ (.inl (.startup h early hr))
   · exact .done _ (.inr ⟨h, early⟩)
