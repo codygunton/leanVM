@@ -31,6 +31,8 @@ open NativeRustcX64 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHas
   ProverAsm.Runtime ProverAsm.Runtime.MerkleInst ProverAsm.Statement ProverAsm.Statement.Commit
   ProverAsm.Statement.Commit.X64 ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle ProverAsm.Witness.Commit
 
+attribute [local instance] ProverAsm.Witness.Commit.labels
+
 set_option maxRecDepth 100000
 
 /-! ## The block size -/

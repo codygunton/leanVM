@@ -625,7 +625,6 @@ private theorem warm_in2 : (∀ c ∈ warmLocals, (c.1, startOf Place.All.cellsA
 section
 open ProverAsm.Witness.ColdLib ProverAsm.Witness.CallHost ProverAsm.Witness.PlaceCells
 
-attribute [-instance] ProverAsm.Runtime.LibcWitness.host
 attribute [local instance high] host2
 attribute [local instance high] instLabelsOfHost
 

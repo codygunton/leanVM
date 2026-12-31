@@ -192,7 +192,7 @@ def QuotaG [Kraken.Labels] (m : MachineData) (q : BitVec 64) : Prop :=
   InRange (reg m .rdi) 24 q ∨ InRange (reg m .rsi) 24 q ∨ IoG q
 
 /-- **`quota_v1`'s closure `(path, line, name, k)`** (RDI, RSI, RDX, RCX): it reads the number in the file `name` of the
-directory `path`, through the buffer `line`. The name has at least three bytes, none of them `/`. Afterwards the path's
+directory `path`, through the buffer `line`. The name has 3 to `2 ^ 61 - 1` bytes, none of them `/`. Afterwards the path's
 bytes are the first ones of what it was, or it has at most one byte. RAX and RDX are any words. -/
 def QuotaReadSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
   ∀ σ p cap n q cap2 n2, TopoOrStop (Kraken.label! quotaReadLabel)
@@ -201,7 +201,7 @@ def QuotaReadSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
       OutN σ S tb m (reg m .rsi) 24 ∧ OffB (bufBlk p cap ++ bufBlk q cap2) (reg m .rsi) 24 ∧
       Apart (reg m .rdi) 24 (reg m .rsi) 24 ∧
       VecAt m.dmem (reg m .rdi) p cap n ∧ VecAt m.dmem (reg m .rsi) q cap2 n2 ∧
-      CallerBytes σ S m (reg m .rdx) (reg m .rcx).toNat ∧ 3 ≤ (reg m .rcx).toNat ∧
+      CallerBytes σ S m (reg m .rdx) (reg m .rcx).toNat ∧ 3 ≤ (reg m .rcx).toNat ∧ (reg m .rcx).toNat < 2 ^ 61 ∧
       OffB (bufBlk p cap ++ bufBlk q cap2) (reg m .rdx) (reg m .rcx).toNat ∧
       Apart (reg m .rdi) 24 (reg m .rdx) (reg m .rcx).toNat ∧ Apart (reg m .rsi) 24 (reg m .rdx) (reg m .rcx).toNat ∧
       (∀ i < (reg m .rcx).toNat, ¬ IoG (reg m .rdx + BitVec.ofNat 64 i)) ∧

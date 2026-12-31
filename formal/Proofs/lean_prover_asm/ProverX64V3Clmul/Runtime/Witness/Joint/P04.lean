@@ -27,7 +27,6 @@ open ProverAsm.Witness.Place.All ProverAsm.Witness.Place.Stand ProverAsm.Witness
 open ProverAsm.Witness.Commit (Ent w)
 open ProverX64V3Clmul.Shim.P04 Wave0.Runtime
 
-attribute [-instance] ProverAsm.Witness.LayoutBuild.labelsB
 attribute [local instance] hostS
 attribute [local instance high] instLabelsOfHost
 

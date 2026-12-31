@@ -18,6 +18,8 @@ namespace ProverAsm.Runtime.LibcWitness
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Mem ProverAsm.Runtime
 
+attribute [local instance] ProverAsm.Runtime.LibcWitness.host
+
 /-- The address of the site's instruction `i`. -/
 abbrev sa (i : Nat) : Int64 := Host.addrOf (siteAt + i)
 

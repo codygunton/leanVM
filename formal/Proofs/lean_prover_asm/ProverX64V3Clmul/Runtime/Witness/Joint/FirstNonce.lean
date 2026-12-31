@@ -26,7 +26,6 @@ open ProverAsm.Witness ProverAsm.Witness.Place.Stand ProverAsm.Witness.Place.All
 open ProverAsm.Statement ProverAsm.Statement.Keccak ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Keccak.X64.FirstNonce
 
-attribute [-instance] ProverAsm.Witness.LayoutBuild.labelsB
 attribute [local instance] hostS
 attribute [local instance high] instLabelsOfHost
 

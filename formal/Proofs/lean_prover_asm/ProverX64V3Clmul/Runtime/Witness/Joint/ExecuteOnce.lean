@@ -33,7 +33,6 @@ open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.Execute.WalkMem (fixedKit rowsHeld)
 open ProverX64V3Clmul.Execute.SegRun.Top.Prep (JoinStop joinStop_ok)
 
-attribute [-instance] ProverAsm.Witness.Commit.labels
 attribute [local instance high] instLabelsOfHost
 
 /-- **What the four examples share**: the call's premises, and what follows from them for the executor: its code, the serial run of the program, the lookup of `DBG_PROF`,
