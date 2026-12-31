@@ -159,7 +159,7 @@ def Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (P : Prm) (c : Claim) (σ0 : Rt
     Prop :=
   reg m .rdi = P.data ∧ (reg m .rsi).toNat = c.start ∧ (reg m .rdx).toNat = c.stop ∧ StackOk m S ∧
     (∀ q, scratchRet m S q → ¬ P.J q) ∧ WordAt m.dmem P.cell 8 c.worker ∧ P.Inv m.dmem ∧
-    m.df = false ∧ rt.Inv σ0 m.dmem ∧ (LiveApart σ0 m.dmem ∧ GotSlots σ0 m.dmem) ∧
+    CallRule m ∧ rt.Inv σ0 m.dmem ∧ (LiveApart σ0 m.dmem ∧ GotSlots σ0 m.dmem) ∧
     (∀ q, P.J q ∨ scratchRet m S q → ¬ σ0.own q) ∧
     c.start < c.stop ∧ c.stop ≤ P.tasks ∧ c.worker < P.T ∧
     ∀ q, P.J q ∨ scratchRet m S q → GotApart q 1

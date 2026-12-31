@@ -554,7 +554,7 @@ the slice off the stack, none of the runtime's (`Regions`); the direction flag c
 def IpnsortPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List (Nat × Nat × Nat))
     (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ PairsAt m.dmem (reg m .rdi) xs ∧ (reg m .rsi).toNat = xs.length ∧
-    Regions σ m S [(reg m .rdi, 24 * xs.length)] ∧ m.df = false
+    Regions σ m S [(reg m .rdi, 24 * xs.length)] ∧ CallRule m
 
 /-- `ipnsort`'s return: memory changed only in the slice, which holds a permutation of the pairs sorted by their keys;
 the runtime owns nothing of it; the live blocks kept; the direction flag clear. -/

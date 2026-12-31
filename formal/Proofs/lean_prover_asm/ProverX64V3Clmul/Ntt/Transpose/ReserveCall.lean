@@ -7,6 +7,7 @@ import ProverX64V3Clmul.Trace.Common
 import ProverAsm.Runtime.BarFix
 import ProverAsm.Runtime.DispatchRt
 import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `do_reserve_and_handle` of `pcs` on `Vec<Line>`, as one call
@@ -647,7 +648,7 @@ theorem reserve_lines {k kf : Nat} (hk : NativeRustcX64.Placed ProverX64V3Clmul.
   have hR := hw0.room I hS
   have e128 : rspOf m0 - 128#64 + 128#64 = rspOf m0 := BitVec.sub_add_cancel _ _
   have hs : Start (resCall m0 h) (reg m0 .rsi) (reg m0 .rdx) m0 := by
-    refine ⟨e128.symm, rfl, rfl, rfl, BitVec.eq_of_toNat_eq hrcx, BitVec.eq_of_toNat_eq hr8, fun _ _ => rfl, I.1, ?_,
+    refine ⟨e128.symm, rfl, rfl, rfl, BitVec.eq_of_toNat_eq hrcx, BitVec.eq_of_toNat_eq hr8, fun _ _ => rfl, (ProverAsm.Runtime.CallRule.df I.1), ?_,
       ?_, ?_⟩
     · have := W8.of_wordAt I.2.2.1.1
       rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq] at this

@@ -63,7 +63,7 @@ def BlSlicePre (st : BitVec 64) (m : MachineData) : Prop :=
   BlFrameOk m ∧ reg m .rbx = st ∧ Mapped m.dmem st stateBytes ∧ NoWrap st stateBytes ∧
     Apart st stateBytes (rspOf m) blFrameBytes ∧ BufIs m.dmem st 12800 (fun _ ↦ 0) ∧
     (∀ t ∈ sliceTables, TableOff m.dmem t
-      (fun p ↦ InRange st stateBytes p ∨ InRange (rspOf m) blFrameBytes p)) ∧ m.df = false
+      (fun p ↦ InRange st stateBytes p ∨ InRange (rspOf m) blFrameBytes p)) ∧ CallRule m
 
 /-- **After the slice** (directive `372`): the state still zero; memory changed only in the state
 and in the frame's bytes from `128`; RSP and RBP kept, the direction flag clear. -/
@@ -97,7 +97,7 @@ def BlRoundPre (m : MachineData) : Prop :=
     Mapped m.dmem u stateBytes ∧ NoWrap u stateBytes ∧ Apart st stateBytes u stateBytes ∧
     (∀ p, BlFrameAndBelow m blRoundStack p → ¬ InRange st stateBytes p ∧ ¬ InRange u stateBytes p) ∧
     (∀ t ∈ linearTables, TableOff m.dmem t W) ∧ TableOff m.dmem (rcLabel, rcBytes) W ∧
-    m.df = false
+    CallRule m
 
 /-- **At the round's end** (directive `590`, `.LBB207_63`): `u` is `linearB` of the state and `u`
 at the start, the state `iota r` of χ of the two; memory changed only in the state, `u` and

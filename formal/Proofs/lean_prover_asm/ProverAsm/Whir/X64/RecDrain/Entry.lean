@@ -7,6 +7,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Whir.X64.RecDrain.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Whir.RecursiveProverWithPreparedBasisClosure2Closure1
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The trampoline: the entry
@@ -107,7 +108,7 @@ theorem entry_at (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) :
     At2 k m0 112 (Out σ0 S m0) noH entry (fun _ d => d.df = false) (g0 m0) ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨htb, -⟩ := inv_tab hpre.2.2.2.2.2.2.1
   refine At2.entry2 (entry_wf hpre hS) (fun wr hw i hi => ?_) (fun r b n hr i hi => ?_)
-    hpre.2.2.2.2.2.2.2.1
+    (ProverAsm.Runtime.CallRule.df hpre.2.2.2.2.2.2.2.1)
   · have hb2 : ((Cut2.entry 112 [(5, 16)] labs labW 0 [1, 2]).envAt k
         (entryG m0 112 labs) m0).base 2 = tabA := entry_label_base (j := 0) (by decide)
     simp only [labW, List.mem_cons, List.not_mem_nil, or_false] at hw
@@ -172,7 +173,7 @@ theorem entry_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 �
     all_goals first | omega | rfl
   have hA := hA0.vars (p := pE) (g' := gE m0 P c) (by decide +kernel) (fun i hi => by
       simp only [pE, decide_eq_false_iff_not]; omega) hv (by decide +kernel) rfl
-    hpre.2.2.2.2.2.2.2.1
+    (ProverAsm.Runtime.CallRule.df hpre.2.2.2.2.2.2.2.1)
   have h17 : gE m0 P c 17 = g0 m0 17 := hv 17 rfl
   have h5 : gE m0 P c 5 = g0 m0 5 := hv 5 rfl
   have h18 : gE m0 P c 18 = g0 m0 18 := hv 18 rfl
@@ -210,7 +211,7 @@ theorem entry_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 �
     (by decide +kernel) ?_ (alEnv_ok hpre hS (by decide +kernel) e17 e5 e18 hb hkr)
     (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-    ⟨hm.df.trans hpre.2.2.2.2.2.2.2.1,
+    ⟨hm.df.trans (ProverAsm.Runtime.CallRule.df hpre.2.2.2.2.2.2.2.1),
       ⟨RtAt.frame (d := m0) ⟨hpre.2.2.2.2.2.2.2.2.1, ⟨hpre.2.2.2.2.2.2.2.2.2.1.1, hpre.2.2.2.2.2.2.2.2.2.1.2, rfl, rfl⟩,
         fun a h => .inl h⟩ hso hk
         (fun a h ho => (hfr h).2.1 ho) (fun l hl i hi h => got_apart hpre (.inr (hfr h).2.2) hl hi rfl),

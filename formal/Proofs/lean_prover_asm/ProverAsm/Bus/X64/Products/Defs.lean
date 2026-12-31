@@ -651,7 +651,7 @@ header's element size live; the buffers apart from each other and the stack; the
 the runtime's and off the stack. -/
 def DropVecsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState)
     (hs : MachineData → List (BitVec 64 × Nat)) (vs : List VecHdr) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ m.df = false ∧ (hs m).length = vs.length ∧
+  RtPre rt S σ m ∧ CallRule m ∧ (hs m).length = vs.length ∧
     (∀ p ∈ (hs m).zip vs, RawVecAt m.dmem p.1.1 p.2 ∧ p.1.2 * p.2.cap.toNat < 2 ^ 63 ∧
       OffStack m S p.1.1 16 ∧ NotOwned σ [(p.1.1, 16)]) ∧
     BlocksLive σ m.dmem (vecBlocks (hs m) vs) ∧ TranscriptTier.Disjoint (stackRegion m S :: vecBlocks (hs m) vs)

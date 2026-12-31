@@ -150,7 +150,7 @@ theorem l_mal (hmal : MallocSpec rt Sr) (hSr : Sr + 544 ≤ S) (h : LayoutLimbPr
       have := List.all_eq_true.mp hun o ho
       simp [movedRe, movedOk, this]) (fun q hq => ⟨hfr q hq, hfr q hq⟩) (fun _ _ h => h)
   rw [show (fs.map fun q => (id q.1, q.2)) = fs by simp] at hF
-  exact held_malloc hmal hC hSr hBl hBal hA hstd hm hpc hF (fun s _ => hbl _ fun x hx => List.mem_append_left _ hx)
+  exact held_malloc (hcr := ProverAsm.Runtime.CallRule.of h.1.2.2.1 h.1.2.1) hmal hC hSr hBl hBal hA hstd hm hpc hF (fun s _ => hbl _ fun x hx => List.mem_append_left _ hx)
     hok hcv hrsp (by rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]; exact Nat.mod_eq_of_lt hsz) h8
     (recsIn_rL hfr) hbd hj hpad (fun d2 => hP d2 hF.2.1)
 

@@ -54,7 +54,7 @@ def DropPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (up : BitVec
     (ups : List (BitVec 64)) (cnt : Nat → Nat) (fp : BitVec 64) (n : Nat) (m : MachineData) : Prop :=
   let q := reg m .rdi
   let rs := (q, 36) :: dropBlocks up ups cnt fp n
-  RtPre rt S σ m ∧ m.df = false ∧
+  RtPre rt S σ m ∧ CallRule m ∧
     UsizeAt m.dmem q up.toNat ∧ UsizeAt m.dmem (off q 8) ups.length ∧
     UsizeAt m.dmem (off q 16) fp.toNat ∧ UsizeAt m.dmem (off q 24) n ∧ WordAt m.dmem (off q 32) 4 0 ∧
     (∀ j < ups.length, UsizeAt m.dmem (off up (16 * j)) (ups.getD j 0).toNat ∧

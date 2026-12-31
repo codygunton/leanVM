@@ -226,7 +226,7 @@ theorem c42_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sr) (
   refine ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   let σ : List (Nat × Sym) := [(35, .bin .add .W64 (.var 21) (.bin .mul .W64 (.var 32) (.lit 8))),
     (36, .bin .sub .W64 (.var 22) (.var 32)), (38, .bin .add .W64 (.var 32) (.var 26))]
-  refine Eventually.mono (malloc_call_of_rt (N := 8) (W := [1, 2, 4]) (B := c60) (n := 8 * r) (σs := σ) (j := 34)
+  refine Eventually.mono (malloc_call_of_rt (hcr := hpre.2.1) (N := 8) (W := [1, 2, 4]) (B := c60) (n := 8 * r) (σs := σ) (j := 34)
     (p := 8) (lim := [(0, 0, 80), (2, 0, 16), (4, 0, 8)]) (fix' := fixD a r) (fun _ h => h) (fun _ h => .inl (.inl h))
     (fun _ h => .inl h) (ctx hpre hS) hSr hmal hA (std_cut hpre hS hA.fixed hx (by decide)) (by decide) rfl hm hpc rfl
     rfl ?_ (by decide +kernel) (by decide) (by decide +kernel) (by decide +kernel) rfl rfl (by decide +kernel)

@@ -195,7 +195,7 @@ def TlmPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (tb
     (off : Nat) (lines : Nat → BitVec 64 × Nat) (c : TCapture) (m : MachineData) : Prop :=
   let n := tlmStack S; let lo := (reg m .rsi).toNat; let hi := (reg m .rdx).toNat
   let rs := tlmRegions c (reg m .rdi)
-  m.df = false ∧ RtPre rt n σ m ∧ 0 < T ∧ TlsScratch σ T tbs off lines m.dmem ∧ TlsAt m.dmem off ∧
+  CallRule m ∧ RtPre rt n σ m ∧ 0 < T ∧ TlsScratch σ T tbs off lines m.dmem ∧ TlsAt m.dmem off ∧
     TCaptureAt m.dmem (reg m .rdi) c ∧ c.Geometry ∧ (lo < hi → hi ≤ c.tiles) ∧
     Mapped m.dmem c.out (8 * c.outLen) ∧ Mapped m.dmem c.msg (8 * c.msgLen) ∧
     (∀ r ∈ rs, NoWrap r.1 r.2) ∧ (∀ r ∈ rs.tail, Apart c.out (8 * c.outLen) r.1 r.2) ∧

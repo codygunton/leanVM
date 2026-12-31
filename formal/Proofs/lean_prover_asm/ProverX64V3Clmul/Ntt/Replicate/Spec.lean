@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Replicate.Loop
 public import Elf.X64.Got
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `replicate`'s task closure on x86-64
@@ -227,7 +228,7 @@ theorem head_lo (hlt : R.lo < R.hi) {d : MachineData} (hm : Match R.entEnv ent.o
     simp
   refine ⟨le_refl _, hlt, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun q hq ↦ ?_, ⟨fun t h1 h2 ↦ absurd h2 (by omega),
     fun a ha ↦ Match.get?_mem0_ro hm hwf fun ⟨w, hw', b, sz, hb', h1, h2⟩ ↦ ha (.inr ?_), Match.kept_ro hm hwf⟩,
-    hm.df.trans h.2.1⟩
+    hm.df.trans (ProverAsm.Runtime.CallRule.df h.2.1)⟩
   · exact (hm.regs .r14 _ hr14).trans (BitVec.ofNat_toNat _ _ ▸ (BitVec.setWidth_eq _).symm)
   · exact (hm.regs .rbx _ hrbx).trans (BitVec.ofNat_toNat _ _ ▸ (BitVec.setWidth_eq _).symm)
   · exact (hm.regs .r15 _ hr15).trans (hw (r := 1) rfl hc.1)

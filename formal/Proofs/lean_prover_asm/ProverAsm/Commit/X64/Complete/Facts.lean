@@ -100,7 +100,7 @@ with the stack the frame and `hash_many_from_state_uninit` need. What `complete`
 entry state, at any group it climbs from. -/
 structure PreC [Kraken.Labels] (c : Call) : Prop where
   stackOk : StackOk c.m0 c.S
-  df : c.m0.df = false
+  df : ProverAsm.Runtime.CallRule c.m0
   b : BuilderAt c.m0.dmem c.p 4 c.st c.np c.up c.ups c.fp
   pmap : Mapped c.m0.dmem c.p builderBytes
   nodesBound : NodesBound c.st

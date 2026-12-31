@@ -125,7 +125,7 @@ def NextMem (a : NextArgs) (x : BitVec 64) : Prop :=
 
 /-- `next`'s entry state, with `S` bytes of stack. -/
 def NextPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a : NextArgs) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ m.df = false ∧ reg m .rdi = a.out ∧ reg m .rsi = a.it ∧ Mapped m.dmem a.out 48 ∧
+  RtPre rt S σ m ∧ CallRule m ∧ reg m .rdi = a.out ∧ reg m .rsi = a.it ∧ Mapped m.dmem a.out 48 ∧
     UsizeAt m.dmem a.it a.p.toNat ∧ UsizeAt m.dmem (off a.it 8) a.subs.length ∧
     UsizeAt m.dmem (off a.it 16) a.pg.toNat ∧ UsizeAt m.dmem (off a.it 24) a.pn.toNat ∧
     UsizeAt m.dmem (off a.it 32) a.pg'.toNat ∧ UsizeAt m.dmem (off a.it 40) a.pr.toNat ∧

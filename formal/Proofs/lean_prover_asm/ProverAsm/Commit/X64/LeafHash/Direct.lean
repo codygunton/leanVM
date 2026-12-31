@@ -6,6 +6,7 @@ public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Commit.X64.LeafHash.Basic
 public import Bridge.ProverX64V3Clmul.Code.Commit.LeafHasherHash
 public meta import Bridge.ProverX64V3Clmul.Code.Commit.LeafHasherHash
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `LeafHasher::hash`: the entry's walk and the `Direct` arm
@@ -208,7 +209,7 @@ theorem direct_call (hp : Placed code k) (hpre : Pre c) (hr : Run c tr) (ht : c.
   have hS16 : c.h + BitVec.ofNat 64 16 = c.h + 16#64 := rfl
   rw [hS16] at hbufS
   have hpre1 : HashManyPre c.S st1.data := by
-    refine ⟨hdf, callee_stackOk hpre.stack hpre.callee_le hrsp hk,
+    refine ⟨ProverAsm.Runtime.CallRule.sub hpre.df hrsp (by decide) hdf, callee_stackOk hpre.stack hpre.callee_le hrsp hk,
       hpre.tablesAt_callee hk (fun p hp _ => hsame p hp) hrsp, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · show (reg st1.data .r9).toNat % 32 = 0
       rw [hr9]; omega

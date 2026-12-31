@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Facts
 import Elf.X64.Sym.Cfg.RtPost
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `dying_next`: the entry
@@ -114,7 +115,7 @@ theorem entry_wf (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S) :
 /-- **The memory at the entry**: nothing freed. -/
 theorem mem_entry (hpre : DyingNextPre rt S σ0 fr m0) : Mem rt σ0 m0 fr.blocks [] m0 := by
   obtain ⟨hrt, -, -, -, -, -, -, hdf⟩ := pre_parts hpre
-  exact ⟨hdf, ⟨σ0, ⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl h, rfl, HoleKept.refl m0, rfl, rfl⟩,
+  exact ⟨(ProverAsm.Runtime.CallRule.df hdf), ⟨σ0, ⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl h, rfl, HoleKept.refl m0, rfl, rfl⟩,
     fun _ _ _ _ _ => rfl⟩
 
 /-- **At the entry.** -/

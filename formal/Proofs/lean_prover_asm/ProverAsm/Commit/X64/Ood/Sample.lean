@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Ood.Inv
+public import ProverAsm.Runtime.X64.CallRule
 public import ProverAsm.Commit.X64.Ood.State
 public import ProverAsm.Commit.X64.Ood.Walks
 public import ProverAsm.Runtime.DispatchRt
@@ -180,7 +181,7 @@ theorem sv_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof b
   have hgotPs : GotApart (reg d .rsi) psSize := by
     rw [hrsi]
     exact (hreg _ hpsM).2.2
-  refine ⟨⟨Fragment.callee_rtPre hRt hSr hrsp hk hrt.1 hrt.2.1 hrt.2.2.1 fun _ h => .inl h, hdf, ?_, ?_, ?_, ?_, ?_⟩,
+  refine ⟨⟨Fragment.callee_rtPre hRt hSr hrsp hk hrt.1 hrt.2.1 hrt.2.2.1 fun _ h => .inl h, ProverAsm.Runtime.CallRule.of h16 hdf, ?_, ?_, ?_, ?_, ?_⟩,
     h16, hn58, hgotV, hmapV, hgotPs⟩
   · rw [hrsi]
     refine ProverAsm.Transcript.X64Tier.ProverStateAt.keep (ps_at h hp) hk hs

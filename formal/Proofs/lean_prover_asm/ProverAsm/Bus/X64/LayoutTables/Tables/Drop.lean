@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Tables.DFacts
+public import ProverAsm.Runtime.X64.CallRule
 import Elf.X64.Sym.Cfg.RtPost
 
 /-!
@@ -195,7 +196,7 @@ theorem drop_call (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : 
   have hFnw : ∀ x ∈ F, NoWrap x.1 x.2 := fun x hx => (hnbFK x (List.mem_append_left _ hx)).2.1
   have hsl : 24 * t.fs.length ≤ 24 * t.s.buf.cap := Nat.mul_le_mul_left _ hhdr.2.2.2.1
   have hPc : DropFormsPre rt Sr σ t.fs t.s.forms st1.data := by
-    refine ⟨rtPre_callee_rtPre_rt (pre_rt hpre) hSr hrsp hk0 hrt1, hm.df.trans hdf, hrsi, hfs.2.1,
+    refine ⟨rtPre_callee_rtPre_rt (pre_rt hpre) hSr hrsp hk0 hrt1, ProverAsm.Runtime.CallRule.of_sub (n := 2064) hpre.2.1 hrsp (by decide) (hm.df.trans hdf), hrsi, hfs.2.1,
       fun i hi hi' => by rw [hrdi]; exact hfs1.2.2 i hi hi', fun x hx => ⟨hliveFK x (List.mem_append_left _ hx),
         fun i hi => hk1 _ ((hnbFK x (List.mem_append_left _ hx)).1 i hi), hFnw x hx⟩, ?_, ?_⟩
     · -- the slice is in the buffer's live block

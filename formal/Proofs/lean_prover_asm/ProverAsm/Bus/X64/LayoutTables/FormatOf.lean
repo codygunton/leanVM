@@ -6,6 +6,7 @@ import ProverAsm.Bus.X64.Kit
 import ProverAsm.Model.Shim.Basic
 import Common.ByteArray
 import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The `format!` calls of `tables`, from the contract of `format_inner`
@@ -147,7 +148,7 @@ theorem formatInnerPre_of_shape (h : FormatPreI rt S σ sh n m) :
   cases sh with
   | pair s =>
     obtain ⟨ps, q, pn, rfl, a0, a1, a2, a3, p0, p1, hq, hn⟩ := ha
-    refine ⟨[.str ps.toNat q.toNat s.utf8ByteSize, .usize pn.toNat], hrt, hdf, hev, pieces_ok hok,
+    refine ⟨[.str ps.toNat q.toNat s.utf8ByteSize, .usize pn.toNat], hrt, (ProverAsm.Runtime.CallRule.df hdf), hev, pieces_ok hok,
       by rw [template_eq]; exact template_short hok, rfl, by rw [template_eq]; exact ht,
       ⟨uw a0, ⟨_, List.mem_cons_self, uw a1⟩, ⟨by rw [nv]; exact uw p0, by rw [nv]; exact uw p1, utf8_length s,
         by rw [nv]; exact hq⟩, uw a2, ⟨_, List.mem_cons_self, ?_⟩, ⟨n, by rw [nv]; exact uw hn, rfl⟩, trivial⟩, hc,
@@ -169,7 +170,7 @@ theorem formatInnerPre_of_shape (h : FormatPreI rt S σ sh n m) :
       · exact hcs r hm
   | lit p =>
     obtain ⟨pn, rfl, a0, a1, hn⟩ := ha
-    refine ⟨[.usize pn.toNat], hrt, hdf, hev, pieces_ok hok, by rw [template_eq]; exact template_short hok, rfl,
+    refine ⟨[.usize pn.toNat], hrt, (ProverAsm.Runtime.CallRule.df hdf), hev, pieces_ok hok, by rw [template_eq]; exact template_short hok, rfl,
       by rw [template_eq]; exact ht,
       ⟨uw a0, ⟨_, List.mem_cons_self, uw a1⟩, ⟨n, by rw [nv]; exact uw hn, rfl⟩, trivial⟩, hc, hout, fun r hm ↦ ?_⟩
     rw [template_eq] at hm

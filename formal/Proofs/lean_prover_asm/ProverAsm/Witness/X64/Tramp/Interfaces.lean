@@ -180,7 +180,7 @@ def RoundPre (m : MachineData) : Prop :=
     Mapped m.dmem u stateBytes ∧ NoWrap u stateBytes ∧ Apart st stateBytes u stateBytes ∧
     (∀ p, FrameAndBelow m roundStack p → ¬ InRange st stateBytes p ∧ ¬ InRange u stateBytes p) ∧
     (∀ t ∈ linearTables, TableOff m.dmem t W) ∧ TableOff m.dmem (rcLabel, rcBytes) W ∧
-    m.df = false
+    CallRule m
 
 /-- **What a round accesses**: the state, `u`, the frame and `linear`'s stack below it; it only reads `linear`'s
 tables and the round
@@ -259,7 +259,7 @@ def PadPre (S : Nat) (m : MachineData) : Prop :=
     NoWrap (BitVec.ofNat 64 cp) 24 ∧ Apart (BitVec.ofNat 64 c + 40#64) 16 (f - 8#64) (frameBytes + 8) ∧
     Apart (BitVec.ofNat 64 pd) 16 (f - 8#64) (frameBytes + 8) ∧
     Apart (BitVec.ofNat 64 cp) 24 (f - 8#64) (frameBytes + 8) ∧
-    BitVec.ofNat 64 pad ≠ 0 ∧ 512 * slots ≤ padLen ∧ m.df = false
+    BitVec.ofNat 64 pad ≠ 0 ∧ 512 * slots ≤ padLen ∧ CallRule m
 
 /-- **What the task accesses**: the frame, `memcpy`'s stack below it, and block `t` of each slot of the column; it
 only reads `memcpy`'s GOT

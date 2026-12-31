@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.Coarsen.Cuts
 public import ProverAsm.Bus.X64.Kit
 public import ProverAsm.Runtime.X64.GotSlots
+public import ProverAsm.Runtime.X64.CallRule
 public import Bridge.ProverAsm.Statement.RawVec
 public import ProverAsm.Contract.Bus.Balance
 public import ProverAsm.Commit.X64.HoleWalk
@@ -108,7 +109,7 @@ theorem pre_parts (hpre : CoarsenPre rt S σ0 ones m0) :
       ∀ l ∈ coarsenGot, ∀ i < 8, ¬ σ0.own (off (gotAddr l) i) := by
   obtain ⟨hdf, hrt, hmap, hlen, hr, hreg⟩ := hpre
   obtain ⟨⟨hnw, -⟩, -, hga⟩ := hreg.1 (reg m0 .rdi, 24) (by simp)
-  exact ⟨hdf, hrt, hmap, hlen, hr, hreg, hrt.gotAt (by decide)
+  exact ⟨ProverAsm.Runtime.CallRule.df hdf, hrt, hmap, hlen, hr, hreg, hrt.gotAt (by decide)
     (by simp only [List.mem_singleton, forall_eq]; exact ⟨hnw, by decide, hga⟩)⟩
 
 /-- The entry state's runtime precondition. -/

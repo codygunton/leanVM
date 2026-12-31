@@ -280,7 +280,7 @@ def PushTermsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : Pr
     (pub : Nat) (ts : Array ProverAsm.Model.Bus.Leaves.Term) (k : E) (tp : BitVec 64) (cap : Nat)
     (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
   let S' := S + 112 * c.height
-  m.df = false ∧ RtPre rt S' σ m ∧ TCoordAt m.dmem (reg m .rdi) c ∧ NoWrap (reg m .rdi) 32 ∧
+  CallRule m ∧ RtPre rt S' σ m ∧ TCoordAt m.dmem (reg m .rdi) c ∧ NoWrap (reg m .rdi) 32 ∧
     (∀ d, (∀ p, inputs p → d.get? p = m.dmem.get? p) → TCoordAt d (reg m .rdi) c) ∧
     BytesAt m.dmem (reg m .rsi) w.toBytes ∧ (reg m .rdx).toNat = pub ∧ (∀ s ∈ c.publics, pub + s < 2 ^ 64) ∧
     TermsAt m.dmem (reg m .rcx) tp ts ∧ UsizeAt m.dmem (reg m .rcx) cap ∧ (cap = 0 ∨ (tp, 48 * cap) ∈ σ.live) ∧

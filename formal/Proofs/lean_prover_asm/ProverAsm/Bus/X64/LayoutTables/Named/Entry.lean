@@ -5,6 +5,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.Named.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.TablesClosure1
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `named`: the entry and the buffer
@@ -122,7 +123,7 @@ theorem entry_at (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S) :
   have hC := ctx hpre hS
   obtain ⟨hrt, hdf, -⟩ := pre_parts hpre
   refine At2.entry2 (entry_wf hpre hS) (entryGot_words fun l hl i hi =>
-    GotSlots.byte hrt.2.2.2.2.1 (got_facts hpre hl).1 hi) (fun r b sz hr i hi => ?_) hdf
+    GotSlots.byte hrt.2.2.2.2.1 (got_facts hpre hl).1 hi) (fun r b sz hr i hi => ?_) (ProverAsm.Runtime.CallRule.df hdf)
   have hr' : (entry.envAt k (g0 m0) m0).regions[r]? = some (b, sz) := hr
   rw [entry_regions] at hr'
   match r, hr' with
@@ -176,7 +177,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
       Nat.mod_eq_of_lt (by omega : cs.length * 8 + cs.length * 8 * 2 < 2 ^ 64)]
     omega
   have hPc := callee_rtPre_rt hC hSr hrsp hk1 hrt1
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; omega, (df_leaf hm).trans hdf⟩ rfl
+  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; omega, (df_leaf hm).trans (ProverAsm.Runtime.CallRule.df hdf)⟩ rfl
     (σ := []) (res := [(.rax, 20)]) (resM := []) (p := 4) (lim := [(0, 0, 80)])
     (clim := []) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)

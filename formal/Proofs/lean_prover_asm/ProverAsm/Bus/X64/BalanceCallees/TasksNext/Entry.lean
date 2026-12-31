@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.BalanceCallees.TasksNext.Group
 import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `FlatMap<…build_leaves…>::next` meets `TasksNextSpec`
@@ -246,7 +247,7 @@ theorem to_none (hS : 112 ≤ S) (hpre : TasksNextPre rt S σ shapes groups it m
     (hr' : it'.rest shapes groups = []) :
     Eventually (step1 Host.exe) (fun s => Done rt S σ shapes groups it m0 s ∨ AtStop s) st' := by
   obtain ⟨h1, h2, hdf', -, hpost, -⟩ := exit_rt_rt (fpre_of hpre) (oldOk_nil _ _ _) hS (atEntry hpre hS)
-    (entry_regions 112 objs 0 [] m0) hm hpc hok limE_ok.1 limE_ok.2 hpre.2.1 (rt_entry hpre)
+    (entry_regions 112 objs 0 [] m0) hm hpc hok limE_ok.1 limE_ok.2 (ProverAsm.Runtime.CallRule.df hpre.2.1) (rt_entry hpre)
   have hw0 := usize_leaf hm envE_r1 (off := 0) (by decide) (wrote_spec w0)
   rw [BitVec.add_zero] at hw0
   refine .done _ (.inl ⟨h1, h2, hpost.mono_rt fun _ h => wr_post h, hdf', it', hit, ?_⟩)
@@ -388,7 +389,7 @@ theorem to_B (hp : Placed ProverX64V3Clmul.Bus.LeafLeafBlockNext.code k) (hS : 1
       show it.idx + 1 ≤ shapes.length by omega, h96,
       bytes_untouched hm envE_r2 u144 le_rfl (by simp) (by omega) h144, hsp, hlen, hnws, hnwg, bufs.1, bufs.2⟩
   have hP : PB rt σ shapes groups it m0 (gOf σB (envE k m0)) st'.data :=
-    ⟨hm.df.trans hpre.2.1, rtAt_leaf hpre hS (regions_limI (rest := []) (by rw [envE_regions, List.append_nil]))
+    ⟨hm.df.trans (ProverAsm.Runtime.CallRule.df hpre.2.1), rtAt_leaf hpre hS (regions_limI (rest := []) (by rw [envE_regions, List.append_nil]))
       (by decide) (rt_entry hpre) hso hk, it.idx, hi, hit, hrest, e20, e21, e25⟩
   exact b_step hp hS hpre (hA.next hm hpc hok (fresh_B hpre hS hk.toRel hreg hi) (alias_B hreg e22 e23 e24)
     (fun q hq => by cases hq)
@@ -412,7 +413,7 @@ theorem to_C (hp : Placed ProverX64V3Clmul.Bus.LeafLeafBlockNext.code k) (hS : 1
     show (Sym.load 2 80 8).eval (envE k m0) = _
     exact load_usize envE_r2 hf.2.2.2.1
   have hP : PC rt σ shapes groups it m0 (gOf σCE (envE k m0)) st'.data :=
-    ⟨hm.df.trans hpre.2.1, rtAt_leaf hpre hS (regions_limI (rest := []) (by rw [envE_regions, List.append_nil]))
+    ⟨hm.df.trans (ProverAsm.Runtime.CallRule.df hpre.2.1), rtAt_leaf hpre hS (regions_limI (rest := []) (by rw [envE_regions, List.append_nil]))
       (by decide) (rt_entry hpre) hso (hm.kept_ro hA.wf), it, G, rows, z, n, hfr, rfl, rfl,
       it_keep hpre hS hm u (by decide) hso, rfl, g40, g41⟩
   exact (c_step hp hS hpre (hA.next hm hpc hok (fresh2_none (by decide)) (fun q hq => by cases hq)

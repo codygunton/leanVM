@@ -31,7 +31,7 @@ def ReallocTo (rt rt' : Runtime) (Full : Prop) (S n : Nat) : Prop :=
   ∀ σ n0, Spec (Kraken.label! "realloc")
     (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi, n0) ∈ σ.live ∧ Mapped m.dmem (reg m .rdi) n0 ∧
       NoWrap (reg m .rdi) n0 ∧ (∀ i < n0, ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) ∧
-      (reg m .rsi).toNat = n ∧ m.df = false)
+      (reg m .rsi).toNat = n ∧ CallRule m)
     fun m m' ↦ let p := reg m .rdi; let q := reg m' .rax
       (∃ σ', ((q = 0 ∧ Full ∧ RtPost rt' S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
         (q ≠ 0 ∧ RtPostRel rt' S σ σ' (InRange p n0) (InRange p n0) m m' ∧ Handed S σ σ' (InRange p n0) m m' q n ∧
@@ -42,7 +42,7 @@ def ReallocTo (rt rt' : Runtime) (Full : Prop) (S n : Nat) : Prop :=
 only if `Full` holds. -/
 def PosixMemalignTo (rt rt' : Runtime) (Full : Prop) (S align n : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! "posix_memalign")
-    (fun m ↦ PosixMemalignPre rt S σ m ∧ (reg m .rsi).toNat = align ∧ (reg m .rdx).toNat = n ∧ m.df = false)
+    (fun m ↦ PosixMemalignPre rt S σ m ∧ (reg m .rsi).toNat = align ∧ (reg m .rdx).toNat = n ∧ CallRule m)
     fun m m' ↦ (PosixMemalignPost rt' S σ m m' ∧
       ((reg m' .rax).setWidth 32 ≠ 0 ∨ WordAt m'.dmem (reg m .rdi) 8 0 → Full)) ∧ m'.df = false
 

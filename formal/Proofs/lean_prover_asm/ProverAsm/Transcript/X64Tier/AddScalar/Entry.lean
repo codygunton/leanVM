@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Transcript.X64Tier.AddScalar.Cuts
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `add_scalar`: the entry's facts
@@ -28,6 +29,7 @@ public section
 /-- **The entry's facts**, from `AddScalarPre`, by name. -/
 structure Entry [Kraken.Labels] (c : Call) : Prop where
   df : c.m0.df = false
+  al : (rspOf c.m0).toNat % 16 = 8
   stack : StackOk c.m0 c.n
   inv : c.rt.Inv c.σ c.m0.dmem
   liveApart : LiveApart c.σ c.m0.dmem

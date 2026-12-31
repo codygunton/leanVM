@@ -6,6 +6,7 @@ public import Elf.X64.Got
 public import Bridge.ProverAsm.Statement.Keccak.Contracts
 public import ProverAsm.Commit.X64.Mem
 public import ProverAsm.Keccak.X64.HashManyIn
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `LeafHasher::hash` of the x86v3clmul tier: the frame, the entry and the facts
@@ -377,7 +378,7 @@ abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
 
 /-- **The precondition's facts**, by name. -/
 structure Pre [Kraken.Labels] (c : Call) : Prop where
-  df : c.m0.df = false
+  df : ProverAsm.Runtime.CallRule c.m0
   stack : StackOk c.m0 c.n
   tables : TablesAt c.m0 c.n hashManyTables
   hasher : ∃ staged rowBytes image, LeafHasherAt c.m0.dmem c.h staged rowBytes image ∧
@@ -400,7 +401,7 @@ public section
 theorem Pre.of [Kraken.Labels] {S : Nat} {m0 : MachineData} (h : LeafHashPre S m0) :
     Pre ⟨S, m0⟩ :=
   let ⟨df, stack, tables, hasher, rowsLt, outLt, bufH, bufRows, bufOut, apOH, apOR, apOT, got⟩ := h
-  ⟨df, stack, tables, hasher, rowsLt, outLt, bufH, bufRows, bufOut, apOH, apOR, apOT, got⟩
+  ⟨(ProverAsm.Runtime.CallRule.df df), stack, tables, hasher, rowsLt, outLt, bufH, bufRows, bufOut, apOH, apOR, apOT, got⟩
 
 /-! ## Words -/
 

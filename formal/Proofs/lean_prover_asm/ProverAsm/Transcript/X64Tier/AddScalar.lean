@@ -8,6 +8,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Transcript.ProverStateAddScalar
 public meta import Bridge.ProverAsm.Statement.TranscriptTier.Contracts
 public meta import NativeRustcProverX64.Transcript.Proof.ObserveExec
 public meta import ProverAsm.Transcript.X64Tier.AddScalar.Cuts
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `ProverState::add_scalar` of the x86v3clmul tier
@@ -327,11 +328,11 @@ end
 theorem add_scalar_spec [Host] {k : Nat} (hp : Placed code k) (rt : Runtime) (S : Nat)
     (hD : DuplexSpec) (hR : ReserveSpec rt S) : AddScalarSpec rt S := by
   intro σ sponge proof openings h x m0
-    ⟨⟨hdf, _, ⟨hstack, hinv, hla, hscr, hgot, hoff⟩, hps, hdisj, hno, hgps⟩, hrc, hg, hx⟩
+    ⟨⟨hdf, hal, ⟨hstack, hinv, hla, hscr, hgot, hoff⟩, hps, hdisj, hno, hgps⟩, hrc, hg, hx⟩
   have hl : Kraken.label! addScalarSym = Host.addrOf k := hp.label (j := 0) rfl
   rw [hl]
   exact entry_spec hp (c := ⟨⟨rt, S, σ, sponge, proof, openings, h, m0⟩, x⟩)
-    ⟨hdf, hstack, hinv, hla, hscr, hgot, hoff, hgps, hps, hdisj, hno, hrc, hg, hx⟩ hD (HCall.of_spec hR)
+    ⟨hdf, hal, hstack, hinv, hla, hscr, hgot, hoff, hgps, hps, hdisj, hno, hrc, hg, hx⟩ hD (HCall.of_spec hR)
 
 /-- **`AddScalarCorrect`.** -/
 theorem add_scalar_correct : AddScalarCorrect :=

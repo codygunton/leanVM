@@ -758,7 +758,7 @@ there (`TraceAt`: each `Rows`' chunks within their buffer); its 224 bytes mapped
 (`Regions`); each block live, mapped and not wrapping; the direction flag clear. -/
 def DropTracePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   let bs := traceBlocks m.dmem (reg m .rdi)
-  RtPre rt S σ m ∧ m.df = false ∧ (∃ tr bc n, TraceAt m.dmem (reg m .rdi) tr bc n) ∧
+  RtPre rt S σ m ∧ CallRule m ∧ (∃ tr bc n, TraceAt m.dmem (reg m .rdi) tr bc n) ∧
     Mapped m.dmem (reg m .rdi) 224 ∧ Regions σ m S ((reg m .rdi, 224) :: bs) ∧
     ∀ b ∈ bs, b ∈ σ.live ∧ Mapped m.dmem b.1 b.2 ∧ NoWrap b.1 b.2
 

@@ -327,7 +327,7 @@ place, apart from the builder's regions, and `memcpy`'s GOT slot, which `hash_ma
 def CompletePre [Kraken.Labels] (S lanes : Nat) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
     (fp : Option (BitVec 64 × Nat)) (level first n : Nat) (m : MachineData) : Prop :=
   let rs := builderRegions (reg m .rdi) np up ups fp st
-  StackOk m S ∧ m.df = false ∧ BuilderAt m.dmem (reg m .rdi) lanes st np up ups fp ∧
+  StackOk m S ∧ CallRule m ∧ BuilderAt m.dmem (reg m .rdi) lanes st np up ups fp ∧
     Mapped m.dmem (reg m .rdi) builderBytes ∧ NodesBound st ∧
     (∀ r ∈ rs, OffStack m S r.1 r.2) ∧ rs.Pairwise (fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) ∧
     (reg m .rsi).toNat = level ∧ (reg m .rdx).toNat = first ∧ (reg m .rcx).toNat = n ∧
@@ -371,7 +371,7 @@ blocks of the sizes `builderRegions` gives, which `finish` takes, its flags some
 from its GOT slots (`Regions`), which `realloc` and `free` are called through. -/
 def FinishPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ m.df = false ∧ BuilderAt m.dmem (reg m .rsi) lanes st np up ups fp ∧
+  RtPre rt S σ m ∧ CallRule m ∧ BuilderAt m.dmem (reg m .rsi) lanes st np up ups fp ∧
     Mapped m.dmem (reg m .rsi) builderBytes ∧ Mapped m.dmem (reg m .rdi) cutTreeBytes ∧
     Regions σ m S ((reg m .rdi, cutTreeBytes) :: builderRegions (reg m .rsi) np up ups fp st) ∧
     (∀ r ∈ (builderRegions (reg m .rsi) np up ups fp st).tail, 0 < r.2 → r ∈ σ.live) ∧

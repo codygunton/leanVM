@@ -52,14 +52,14 @@ variable [Host]
 
 /-- **`malloc` of `n` bytes from `rt` to `rt'`**, failing only if `Full` holds. -/
 def MallocTo (rt rt' : Runtime) (Full : Prop) (S n : Nat) : Prop :=
-  ∀ σ, Spec (Kraken.label! "malloc") (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi).toNat = n ∧ m.df = false)
+  ∀ σ, Spec (Kraken.label! "malloc") (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi).toNat = n ∧ CallRule m)
     fun m m' ↦ ((∃ σ', Allocated rt' S σ σ' m m' (reg m' .rax) n (MallocAligned n)) ∧ (reg m' .rax = 0 → Full)) ∧
       m'.df = false
 
 /-- **`calloc` of `n` bytes from `rt` to `rt'`**, failing only if `Full` holds. -/
 def CallocTo (rt rt' : Runtime) (Full : Prop) (S n : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! "calloc")
-    (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi).toNat * (reg m .rsi).toNat = n ∧ m.df = false)
+    (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi).toNat * (reg m .rsi).toNat = n ∧ CallRule m)
     fun m m' ↦ ((∃ σ', Allocated rt' S σ σ' m m' (reg m' .rax) n (MallocAligned n) ∧
       (reg m' .rax ≠ 0 → n < 2 ^ 64 ∧ BytesAt m'.dmem (reg m' .rax) (List.replicate n 0))) ∧
         (reg m' .rax = 0 → Full)) ∧ m'.df = false

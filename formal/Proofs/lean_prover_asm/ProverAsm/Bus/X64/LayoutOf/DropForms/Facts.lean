@@ -5,6 +5,7 @@ public import ProverAsm.Runtime.Hole
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.Keys
 public import ProverAsm.Bus.X64.LayoutTables.Frame
 public import Elf.X64.Sym.Cfg.RtKeep
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `drop_glue::<[Form]>`: memory
@@ -71,7 +72,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {fs : List FormRs} {ns 
 
 /-- The entry state, unpacked. -/
 theorem pre_parts (hpre : DropFormsPre rt S σ0 fs ns m0) :
-    RtPre rt S σ0 m0 ∧ m0.df = false ∧ (reg m0 .rsi).toNat = fs.length ∧ ns.length = fs.length ∧
+    RtPre rt S σ0 m0 ∧ ProverAsm.Runtime.CallRule m0 ∧ (reg m0 .rsi).toNat = fs.length ∧ ns.length = fs.length ∧
       (∀ i (h : i < fs.length) (h' : i < ns.length),
         FormAt m0.dmem (off (reg m0 .rdi) (24 * i)) fs[i] ns[i]) ∧
       BlocksLive σ0 m0.dmem (treeBlocks ns) ∧ NotOwned σ0 [(reg m0 .rdi, 24 * fs.length)] ∧
@@ -210,7 +211,7 @@ theorem live_split (hpre : DropFormsPre rt S σ0 fs ns m0) :
 theorem mem_entry (hpre : DropFormsPre rt S σ0 fs ns m0) : Mem rt σ0 m0 ns (treeBlocks ns) [] m0 := by
   obtain ⟨hrt, hdf, -⟩ := pre_parts hpre
   obtain ⟨σr, hσr⟩ := live_split hpre
-  refine ⟨hdf, by simp, ⟨σ0, σr, ⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl h, rfl, rfl⟩, hσr, hσr⟩,
+  refine ⟨(ProverAsm.Runtime.CallRule.df hdf), by simp, ⟨σ0, σr, ⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl h, rfl, rfl⟩, hσr, hσr⟩,
     fun _ _ _ _ _ => rfl, HoleKept.refl m0⟩
 
 end

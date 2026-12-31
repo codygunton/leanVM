@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Ntt.Transpose.Stops
 public import ProverAsm.Witness.X64.Tramp.Run.Facts
 public import ProverAsm.Witness.X64.Tramp.Glue
 public import Elf.X64.Sym.Cfg.RtKeep
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `transpose_lane_major`'s task closure: a call and its entry
@@ -146,7 +147,7 @@ public theorem Ok.of_pre (h : TlmPre x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c 
     rcases List.mem_cons.mp hr with h | hr
     · exact List.mem_cons.mpr (.inl h)
     · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr)
-  exact ⟨h1, h2, h3, h4, h6, h7, h8, h9, h10, fun r hr ↦ h11 r (sub r hr), fun r hr ↦ h12 r (sub' r hr),
+  exact ⟨(ProverAsm.Runtime.CallRule.df h1), h2, h3, h4, h6, h7, h8, h9, h10, fun r hr ↦ h11 r (sub r hr), fun r hr ↦ h12 r (sub' r hr),
     fun r hr ↦ h13 r (sub r hr), h14, h15, h17⟩
 
 /-- `TlmPre` gives what the call of `__tls_get_addr` needs. -/

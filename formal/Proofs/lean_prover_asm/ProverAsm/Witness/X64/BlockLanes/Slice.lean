@@ -15,6 +15,7 @@ public meta import ProverAsm.Witness.X64.Transpose.Stage
 public meta import ProverAsm.Witness.X64.Lanes.Stage
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.WitnessBlockLanesInto
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `block_lanes_into`'s first loop on no inputs: `BlSliceSpec`
@@ -666,7 +667,7 @@ public theorem bl_slice_spec (hp : Placed code k) : BlSliceSpec k := by
       zero := fun i hi ↦ by rw [hsame0]; exact hzero i hi
       same := fun p _ ↦ hsame0 p
       kept := fun p hp ↦ by rw [hsame0]; exact hp
-      df := hm1.df.trans hdf }
+      df := hm1.df.trans (ProverAsm.Runtime.CallRule.df hdf) }
 
 end
 

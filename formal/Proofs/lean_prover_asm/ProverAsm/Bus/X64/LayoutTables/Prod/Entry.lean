@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Prod.Inv
+public import ProverAsm.Runtime.X64.CallRule
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.Prod.Cuts
@@ -69,7 +70,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 14
   have hPc := callee_rtPre_rt hC hSr hrsp hk1 hrt1
   have hpos : 0 < (reg st1.data .rdi).toNat := by
     rw [show reg st1.data .rdi = _ from hm.regs .rdi (.lit 16) rfl]; show 0 < 16; decide
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, hpos, (df_leaf hm).trans hdf⟩ rfl
+  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, hpos, ProverAsm.Runtime.CallRule.of_sub hpre0.2.2.1 hrsp (by decide) ((df_leaf hm).trans hdf)⟩ rfl
     (σ := []) (res := [(.rax, 21)]) (resM := []) (p := 5) (lim := [(0, 0, 144)])
     (clim := []) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)

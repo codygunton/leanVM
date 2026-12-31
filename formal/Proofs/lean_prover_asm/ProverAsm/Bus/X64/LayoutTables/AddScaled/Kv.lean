@@ -8,6 +8,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.AddScaled.Climb
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.FormAddScaled
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `Form::add_scaled`: the entry handed out
@@ -192,7 +193,7 @@ theorem kv_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr :
       show (BinOp.apply .mul .W64 ((Sym.loadx 6 24 ixS 8).eval env) (BitVec.ofNat 64 8)).toNat = _
       rw [e29, h8]
     have hPc := callee_rtPre_rt hC hSr hrsp hk01 hW1.1
-    refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hPc, by rw [hrdi]; omega, hW1.2.1⟩ rfl (σ := σkc1)
+    refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hPc, by rw [hrdi]; omega, ProverAsm.Runtime.CallRule.of_sub hpre.2.2.1 hrsp (by decide) hW1.2.1⟩ rfl (σ := σkc1)
         (res := [(.rax, 39)])
       (resM := []) (p := 6) (lim := [(0, 0, 320)]) (clim := []) (cp := []) (H' := Hp σ0 m0)
       (P' := PKc rt σ0 m0 f g tf tg false)

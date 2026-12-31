@@ -1,6 +1,7 @@
 module
 
 public import Elf.X64.Sym.Cfg.RtPost
+public import ProverAsm.Runtime.X64.CallRule
 public import ProverAsm.Transcript.X64Tier.SampleVec.Contract
 public import ProverAsm.Transcript.X64Tier.SampleVec.Facts
 public import Elf.X64.Sym.Cfg.RtKeep
@@ -32,7 +33,7 @@ variable [Kraken.Labels] {rt : Runtime} {N : Nat} {σ : RtState} {sp : Sponge} {
 /-! ## The precondition's parts -/
 
 theorem Pre.rtPre (h : CallPre rt N σ sp pf os ph m0) : RtPre rt N σ m0 := h.1.1
-theorem Pre.df (h : CallPre rt N σ sp pf os ph m0) : m0.df = false := h.1.2.1
+theorem Pre.df (h : CallPre rt N σ sp pf os ph m0) : m0.df = false := ProverAsm.Runtime.CallRule.df h.1.2.1
 theorem Pre.rsp16 (h : CallPre rt N σ sp pf os ph m0) : (rspOf m0).toNat % 16 = 8 := h.2.1
 theorem Pre.ps (h : CallPre rt N σ sp pf os ph m0) :
     ProverStateAt σ m0.dmem (reg m0 .rsi) sp pf os ph := h.1.2.2.1

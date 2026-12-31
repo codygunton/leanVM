@@ -248,7 +248,7 @@ at the bottom, `incq %r14; cmpq %r14, 8(%rsp); jne .LBB1190_2`, so it copies a f
 `2^63` bytes of headers, each name's bytes read-only and apart from the result. -/
 def NamedPre (rt : Runtime) (S : Nat) (σ : RtState) (cs : List String) (pc : List (BitVec 64)) (m : MachineData) :
     Prop :=
-  RtPre rt S σ m ∧ m.df = false ∧ StrsAt m.dmem (reg m .rsi) cs pc ∧ (reg m .rdx).toNat = cs.length ∧
+  RtPre rt S σ m ∧ CallRule m ∧ StrsAt m.dmem (reg m .rsi) cs pc ∧ (reg m .rdx).toNat = cs.length ∧
     0 < cs.length ∧ 24 * cs.length < 2 ^ 63 ∧ Mapped m.dmem (reg m .rdi) 24 ∧ Regions σ m S [(reg m .rdi, 24)] ∧
     ReadOnly σ S (strsRegions (reg m .rsi) cs pc) [(reg m .rdi, 24)] m
 

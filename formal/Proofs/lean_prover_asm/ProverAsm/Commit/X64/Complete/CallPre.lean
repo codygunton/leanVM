@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Complete.Inv
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `MerkleBuilder::complete`: `hash_many_from_state_uninit`'s precondition
@@ -137,7 +138,7 @@ theorem call_pre {h : Nat} (hN : c.N = 2 ^ h) {stc : Builder} (hst : ∃ nodes u
   obtain ⟨-, zmap, znw, zap⟩ := hp.tables _ hz
   have hNB := hp.nodesBound
   have hnb : 32 * c.len < 2 ^ 63 := hNB
-  refine ⟨hdf, callee_stackOk hp.stackOk hp.stack hrsp hk, fun t ht => ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+  refine ⟨ProverAsm.Runtime.CallRule.sub hp.df hrsp (by decide) hdf, callee_stackOk hp.stackOk hp.stack hrsp hk, fun t ht => ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
     ?_⟩
   · -- the tables, as at the entry
     have ht' : t ∈ absorbTables := List.mem_cons_of_mem _ ht

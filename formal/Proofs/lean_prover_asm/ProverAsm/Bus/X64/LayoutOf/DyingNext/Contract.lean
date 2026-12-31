@@ -218,7 +218,7 @@ def DyingNextPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (fr : F
   let out := reg m .rdi; let it := reg m .rsi
   RtPre rt S σ m ∧ Mapped m.dmem it 72 ∧ Mapped m.dmem out 24 ∧ IterAt m.dmem it fr ∧
     (∀ b ∈ fr.blocks, b ∈ σ.live) ∧ Regions σ m S ((it, 72) :: (out, 24) :: fr.blocks) ∧
-    SlotsOwn σ S [(it, 72), (out, 24)] ["free"] m ∧ m.df = false
+    SlotsOwn σ S [(it, 72), (out, 24)] ["free"] m ∧ CallRule m
 
 /-- `dying_next`'s return, after `fr.step`: memory changes only in the front handle, the length,
 the result and the blocks deallocated, which are no longer live (in order, as `free` takes them);

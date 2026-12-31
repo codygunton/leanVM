@@ -144,7 +144,7 @@ COMPLETE and memory has no `BuilderAt`. -/
 structure AbsorbPreL (rt : Runtime) (S : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (first : Nat) (xs : List K) (m : MachineData) : Prop where
   run : RtPre rt S σ m
-  df : m.df = false
+  df : CallRule m
   pow : ∃ k, st.numLeaves = 2 ^ k ∧ k ≤ 62
   row : UsizeAt m.dmem (off (reg m .rdi) 8) st.leaves.rowBytes
   leavesU : UsizeAt m.dmem (off (reg m .rdi) 312) st.numLeaves

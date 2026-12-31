@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Sym.Cfg.RtPost
 public import ProverAsm.Transcript.X64Tier.Common
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # Bytes pushed onto the proof
@@ -394,7 +395,7 @@ theorem reserve_pre (he : PsPre c n extra) {Sr : Nat} {d1 : MachineData}
     (hdf : d1.df = false) (h1 : Sr ≤ (rspOf d1).toNat) (h2 : (rspOf d1).toNat + 8 ≤ 2 ^ 64)
     (hin : ∀ p, scratchRet d1 Sr p → InRange (stackRegion c.m0 n).1 (stackRegion c.m0 n).2 p)
     (hrdi : reg d1 .rdi = c.ps + BitVec.ofNat 64 proofOff)
-    (hrsi : (reg d1 .rsi).toNat = c.proof.length) :
+    (hrsi : (reg d1 .rsi).toNat = c.proof.length) (hal : (rspOf d1).toNat % 16 = 8) :
     ReservePreFor 1 1 false c.rt Sr c.σ c.h.proof d1 := by
   obtain ⟨hinv, hla, hgot, hvec, -⟩ := he.fine hk hso
   have nP := he.nP
@@ -416,7 +417,7 @@ theorem reserve_pre (he : PsPre c n extra) {Sr : Nat} {d1 : MachineData}
     rw [toNat_add_ofNat _ _ (by omega), hr] at hhi
     rw [hr] at hlo ⊢
     omega
-  refine ⟨hdf, ⟨⟨h1, h2, fun i hi => hk _ (he.stk_mapped (hin _ (inRange_add _ hi)))⟩, hinv, hla,
+  refine ⟨ProverAsm.Runtime.CallRule.of hal hdf, ⟨⟨h1, h2, fun i hi => hk _ (he.stk_mapped (hin _ (inRange_add _ hi)))⟩, hinv, hla,
       fun p h => he.stkNO p (hin p h), hgot, fun l hl i hi h => he.stkGot l hl i hi (hin _ h)⟩,
     ?_, ?_, hvec.2.1, (fun h => nomatch h), ?_, ?_, ?_⟩
   · rw [hrdi]

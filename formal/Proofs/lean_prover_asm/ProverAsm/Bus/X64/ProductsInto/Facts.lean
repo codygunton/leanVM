@@ -4,6 +4,7 @@ public import ProverAsm.Bus.X64.ProductsInto.Defs
 public import ProverAsm.Bus.X64.ProductsInto.Cuts
 public import ProverAsm.Bus.X64.Kit
 public import ProverAsm.Model.Gkr.Products.Levels
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `gkr::products_into`: what its cuts carry
@@ -274,7 +275,7 @@ theorem pre_parts (hpre : ProductsIntoPre S cur m0) :
       Apart (reg m0 .rdi) (24 * cur.length) (reg m0 .rdx) (24 * (cur.length / 4)) ∧
       GotAt m0 S [(reg m0 .rdi, 24 * cur.length), (reg m0 .rdx, 24 * (cur.length / 4))] ["memcpy"] := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, -⟩ := hpre
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩
+  exact ⟨(ProverAsm.Runtime.CallRule.df h1), h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩
 
 /-- The input slice's bytes are below `2 ^ 63`. -/
 theorem len_bound (hpre : ProductsIntoPre S cur m0) : 24 * cur.length < 2 ^ 63 :=

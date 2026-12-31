@@ -4,6 +4,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Named.Cuts
 public import ProverAsm.Bus.X64.LayoutTables.ContractForm
 public import ProverAsm.Bus.X64.LayoutTables.Term.Alloc
 public import ProverAsm.Bus.X64.LayoutTables.Heap
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `named`: memory and the entry state
@@ -45,7 +46,7 @@ variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
 
 /-- The entry state, unpacked. -/
 theorem pre_parts (hpre : NamedPre rt S σ0 cs ps m0) :
-    RtPre rt S σ0 m0 ∧ m0.df = false ∧ StrsAt m0.dmem (reg m0 .rsi) cs ps ∧
+    RtPre rt S σ0 m0 ∧ ProverAsm.Runtime.CallRule m0 ∧ StrsAt m0.dmem (reg m0 .rsi) cs ps ∧
       (reg m0 .rdx).toNat = cs.length ∧ 0 < cs.length ∧ 24 * cs.length < 2 ^ 63 ∧
       Mapped m0.dmem (reg m0 .rdi) 24 ∧ Regions σ0 m0 S [(reg m0 .rdi, 24)] ∧
       ReadOnly σ0 S (strsRegions (reg m0 .rsi) cs ps) [(reg m0 .rdi, 24)] m0 := hpre

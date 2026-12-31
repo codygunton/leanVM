@@ -8,6 +8,7 @@ public import ProverX64V3Clmul.KeccakGkr.DropSkipBlock
 public meta import ProverX64V3Clmul.KeccakGkr.DropSkipBlock
 public import Bridge.ProverX64V3Clmul.Code.Commit.MerkleProgressClosure0
 public meta import Bridge.ProverX64V3Clmul.Code.Commit.MerkleProgressClosure0
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `OnceLock<Box<[AtomicBool]>>::initialize` for absorb's flags (x86-64)
@@ -305,7 +306,7 @@ theorem word_lock (h : OnceInitPre rt (initStack Sc) σ n fp m0) {q : BitVec 64}
 theorem closure_pre (h : OnceInitPre rt (initStack Sc) σ n fp m0) (a : AtCall m0 m) {m1 : MachineData}
     (hcb : OnceCallback rt (Sc + closureFrame) σ m m1) :
     ClosurePre rt Sc σ (off (stackBelow m0 48) 24) (reg m0 .rsi) (reg m0 .rdi) n m1 := by
-  obtain ⟨⟨j, hj, hrsp1⟩, -, hrdi1, hdf1, hk1, hs1, hrt1⟩ := hcb
+  obtain ⟨⟨j, hj, hrsp1⟩, hal1, hrdi1, hdf1, hk1, hs1, hrt1⟩ := hcb
   obtain ⟨hT, htop, hreg, hLN⟩ := nums h
   obtain ⟨hLw, hLo⟩ := hreg _ List.mem_cons_self
   obtain ⟨hNw, hNo⟩ := hreg (reg m0 .rsi, 8) (by simp)
@@ -335,7 +336,7 @@ theorem closure_pre (h : OnceInitPre rt (initStack Sc) σ n fp m0) (a : AtCall m
     · have := frame_scratch h (o := 0) (len := 48) (by omega) (by rwa [off, BitVec.add_zero])
       rw [sr_iff h] at this; omega
   have hdNr : (reg m1 .rdi).toNat = (rspOf m0).toNat - 32 := by rw [hrdi1, a.rsi, hDN]
-  refine ⟨hrt1, hdf1, ?_, UsizeAt.of_eq a.cap (hfr _ _ hcN (by omega) (by omega)),
+  refine ⟨hrt1, ProverAsm.Runtime.CallRule.of hal1 hdf1, ?_, UsizeAt.of_eq a.cap (hfr _ _ hcN (by omega) (by omega)),
     UsizeAt.of_eq a.lock (hfr _ ((rspOf m0).toNat - 16) (by rw [off, toNat_add_of_lt (by omega), hcN]; omega) (by omega)
       (by omega)), hn1, h.2.2.2.2.2.2.2.2.1, fun i hi ↦ hk1 _ (a.kept _ (h.2.2.2.1 i (by omega))),
     fun r hr ↦ ?_, ?_⟩

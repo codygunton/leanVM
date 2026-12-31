@@ -37,7 +37,7 @@ def LeafLayoutPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (bs : 
   let a := reg m .rdi; let p := reg m .rsi
   RtPre rt S σ m ∧ Mapped m.dmem a 32 ∧ KappasAt m.dmem p bs ∧ (reg m .rdx).toNat = bs.length ∧
     (∀ b ∈ bs, b.kappa < 64) ∧ ((bs.map fun b ↦ 2 ^ b.kappa).sum < 2 ^ 64) ∧
-    Regions σ m S [(a, 32), (p, 40 * bs.length)] ∧ PoolsAt σ S [(a, 32), (p, 40 * bs.length)] m ∧ m.df = false
+    Regions σ m S [(a, 32), (p, 40 * bs.length)] ∧ PoolsAt σ S [(a, 32), (p, 40 * bs.length)] m ∧ CallRule m
 
 /-- `layout`'s return: memory changes only in the result (`RtPost`), which the runtime is not given (`NoGift`); the
 result holds the model's `layout`, its offsets in a `Vec<usize>` of capacity `n`, the buffer `q` a block of `8 n`

@@ -142,7 +142,7 @@ def FcLinearPre (m : MachineData) : Prop :=
   let W : BitVec 64 → Prop := fun p ↦
     InRange st stateBytes p ∨ InRange u stateBytes p ∨ FcFrameAndBelow m roundStack p
   FcFrameOk m ∧ BelowOk m roundStack ∧ reg m .rbx = st ∧ StU m roundStack st u ∧
-    (∀ t ∈ linearTables, TableOff m.dmem t W) ∧ m.df = false
+    (∀ t ∈ linearTables, TableOff m.dmem t W) ∧ CallRule m
 
 /-- **What the call accesses**: `u`, the frame and `linear`'s stack below it; it only reads the state and `linear`'s tables. -/
 structure FcLinearIn (Rd Wr : BitVec 64 → Prop) (m : MachineData) : Prop where
@@ -180,7 +180,7 @@ def FcChiPre (m : MachineData) : Prop :=
   let st := fcPtr m 40; let u := fcPtr m 24; let r := (reg m .r14).toNat
   FcFrameOk m ∧ 1 ≤ r ∧ r ≤ 24 ∧
     frameWord m 224 = (st + 32#64).toNat ∧ frameWord m 128 = (u + 32#64).toNat ∧
-    StU m 0 st u ∧ TableOff m.dmem (rcLabel, rcBytes) (InRange st stateBytes) ∧ m.df = false
+    StU m 0 st u ∧ TableOff m.dmem (rcLabel, rcBytes) (InRange st stateBytes) ∧ CallRule m
 
 /-- **What χ and ι access**: the state; they only read `u`, the frame and the round constants. -/
 structure FcChiIn (Rd Wr : BitVec 64 → Prop) (m : MachineData) : Prop where

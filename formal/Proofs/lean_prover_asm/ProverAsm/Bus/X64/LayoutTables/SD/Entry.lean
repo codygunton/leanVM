@@ -5,6 +5,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.SD.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.FlushesStateDerived
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `state_derived`: the entry
@@ -211,7 +212,7 @@ theorem entry_at (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC :
       ⟨m0, Host.addrOf k⟩ := by
   have hrt0 := pre_rt h
   refine At2.entry2 (entry_wf h hC) (entry_words h) (fun r b n hr i hi => ?_)
-    ⟨h.2.1, fun _ _ => rfl, nofun, σ0,
+    ⟨(ProverAsm.Runtime.CallRule.df h.2.1), fun _ _ => rfl, nofun, σ0,
       rtOk_entry hrt0, rfl,
       fun _ hb => by cases hb⟩
   have hr' : (entry.envAt k (g0 m0) m0).regions[r]? = some (b, n) := hr
@@ -244,7 +245,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 12
   have hstd := std_cut h hC hA (by decide +kernel)
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  exact Eventually.mono (malloc_call_rt hC hSr hmal hA hstd (by decide +kernel) (by decide) hm hpc rfl rfl rfl
+  exact Eventually.mono (malloc_call_rt (hcr := h.2.1) hC hSr hmal hA hstd (by decide +kernel) (by decide) hm hpc rfl rfl rfl
     (σs := []) (j := 21) (p := 7) (lim := [(0, 0, 128)]) (by decide +kernel) (by decide) (by decide +kernel)
     (by decide +kernel) rfl rfl (by decide +kernel) (by decide) (fix_gC (by decide) hA.p.2.2.1) (by decide)
     (by decide))
