@@ -2,7 +2,8 @@ module
 
 public import ProverX64V3Clmul.Execute.Frozen.P06.ExecutionSeed
 public import ProverX64V3Clmul.Execute.ExecOnce.SeedOwnProve
-public import ProverX64V3Clmul.Runtime.SetupStopIn
+public import ProverX64V3Clmul.Shim.StartK.StartAt
+public import ProverAsm.Witness.SetupConditions
 import ProverX64V3Clmul.Execute.ExecOnce.EnvLookupOf
 import ProverX64V3Clmul.Execute.ExecOnce.SeedAtRunElems
 import ProverX64V3Clmul.Execute.SegRun.Top.Prep.JoinStopLeast
@@ -15,23 +16,24 @@ import ProverAsm.Heavy
 
 The facts are in four groups. Beside each: where it is shown at the prover's own call.
 
-- `SeedLinked`, **the linked file**. `code`: the placed code, with 24 bodies that the frozen lists do not name (`seedExtraCode_sub`). `tables`: `TABLES` are not at the address 0. `fixedFacts_hold`: they hold on one model host.
+- `SeedLinked`, **the linked file**. `code`: the placed code, with 28 bodies that the frozen lists do not name (`seedExtraCode_sub`, `randomCode_sub`). `tables`: `TABLES` are not at the address 0. `fixedFacts_hold`: they hold on one model host.
 - `SeedStacks`, `OnceRoom`, **the stacks** (`seedStacks_of_library`, from the bounds that the theorems on the prover's run take).
-- `StartPreK`, **the call of `start`**: the data and the statics of `start` in the form of its proof (`startPre_fixed`: the call of Prove has it by `to_start`).
-- `SeedCallFacts`, **the call of `execute_once`**: the input is valid, a run of `cpu::prove` makes the call, and the witness's elements own their blocks (`seedCall_facts`: each call of a run of Prove has them, `OwnOnce`).
+- `StartPreK`, `PathMaskAt`, **the call of `start`**: the data and the statics of `start` in the form of its proof, and 16 bytes of one constant (`start_at_prove`).
+- `SeedCallFacts`, **the call of `execute_once`**: the input is valid, a run of `cpu::prove` makes the call, and the witness's elements own their blocks (`seedCall_facts`: each call of a run of Prove has them, `OwnOnce`). `seed_at_prove` shows all premises of both clauses there.
 
-**The contracts of the process**, by name in the text: `EntropyReturns` and `GetenvDbgProfSpec`; and `SetupsEnd`, of the two setups of the pool, for a call from a run with no pool.
+**The contracts of the process**, by name in the text: `GetenvDbgProfSpec`, and `HrkCallsOn`, of the five functions of the C library that `start` asks for random bytes.
 
-**Weaker than the frozen conclusion**: the list of the stops. The frozen text allows only a failed allocation. A call from a run with no pool may set the pool up, and this can stop too. The text says so for that run only: the stop is inside a setup that the
-call makes, which did not return (`SetupStopOf`), and is in the lists `Et` (`TOPOLOGY`) and `Ep` (`POOL`). They are any lists that the two setups have. For the list `AtStop` this is no premise (`SetupsEnd.wide`). The named list for `TOPOLOGY` is
-`TopoEnd`. `coldTopology_ends_named` gives it for a run with few CPUs and a small memory, so `SetupsEnd TopoEnd _`, which speaks of each call of the setup, is not shown.
+**Weaker than the frozen conclusion**: the ends. The frozen text has the return and a failed allocation only, and it asks that the entropy function returns (`StartEntropy`).
 
-**What the text asks less than the frozen one**: the separate facts of the call of `execute_once` (`Entry` to `LoopRo`, the data at its arguments, `EnvLookupP`), which `OnceRun` gives as the code needs them.
+- `start` has three ends more (`RandomBytesEnd`): the system refuses the random bytes, a request is asked again for ever, or a request has no answer. So the text does not ask that a request returns or succeeds. It asks what each function does if it returns (`HrkCallsOn`). The clause is about one execution `r` of the machine, as two of these ends are
+  no states.
+- A call of `execute_once` from a run with no pool may set the pool up, and this can stop too. The text says so for that run only: the stop is inside a setup that the call makes and that did not return, at an end with a name (`NamedSetupStop`). This takes
+  `SetupConditions`: at each setup that the call can make, few processors, thread ids left and a small memory; and the code and the library of the two setups. A new thread's own start ends in `StartRefused`.
+
+**What the text asks less than the frozen one**: the separate facts of the call of `execute_once` (`Entry` to `LoopRo`, the data at its arguments, `EnvLookupP`), which `OnceRun` gives as the code needs them; and that the entropy function returns.
 So neither of the two texts gives the other.
 
-**Open**: whether the text may ask that the entropy function returns (`EntropyReturns`); and which list of stops it has for a run with no pool.
-
-**Not shown**: a state that meets all premises of one clause; `EntropyReturns` on a host. The theorems on the prover's run have ends for a request of entropy that is refused. This text has none.
+**Not shown**: `SetupConditions` of a process, or of a model host for the runs from a call of `execute_once` (`StopConditions` has it for the runs from the entry of each setup, which stop early); a state that meets all premises of one clause.
 -/
 
 namespace Frozen.P06
@@ -43,7 +45,9 @@ open ProverAsm.Statement.TranscriptTier (Region InRegions)
 open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Model.Execute (maxCells)
 open ProverX64V3Clmul
-open ProverX64V3Clmul.DispKit (SetupStopOf SetupsEnd Runs setupStops_ends eventually_tied)
+open ProverAsm.Runtime.Hrk (EntropyAt EntropyBlocked EntropyEndless HrkCallsOn PathMaskAt Seen)
+open ProverAsm.Runtime.Spawn (StartRefused)
+open ProverX64V3Clmul.DispKit (Later NamedSetupStop OrUnmet PoolSetupEnd Runs SetupConditions SetupStopOf SetupsEnd Trace eventually_tied later_of_eventually namedSetupStop_of setupStops_ends)
 open ProverX64V3Clmul.Execute
 open ProverX64V3Clmul.Execute.SegRun.Top
 open ProverX64V3Clmul.Shim.StartK (StartPreK startWrites)
@@ -52,13 +56,21 @@ open ProverX64V3Clmul.Shim.StartK (StartPreK startWrites)
 
 /-! ## The facts -/
 
-/-- **The entropy function returns**, and it gives nothing to the runtime, keeps the live blocks and the hole, and leaves its statics valid. A contract of the process. -/
-def EntropyReturns [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, Spec (Kraken.label! Isa.LinuxHashmapRandomKeys.entryLabel) (ProverAsm.Runtime.Hrk.LeafPre rt S σ) (ProverAsm.Runtime.Hrk.LeafPost rt S σ)
+/-- **The bodies of `hashmap_random_keys`' callees**, which the frozen lists do not name. -/
+def randomCode : List (List Directive) := [Isa.ErrorError.code, Runtime.DeviceInit.code, Runtime.FileOpenC.code, Runtime.IsInterrupted.code]
+
+/-- **An end of the execution `r` in a request for random bytes**, at the place `k`, in an invocation of `hashmap_random_keys` from the place `p` on. `V`: the calls that count as requests. `e`: the address of `errno`. -/
+inductive RandomBytesEnd [Host] (r : Nat → MachineState) (V : Seen) (e : BitVec 64) (p k : Nat) : Prop
+  /-- The system refused the random bytes, and std stops. -/
+  | refused {h : Nat} {m : MachineData} (order : p ≤ h ∧ h ≤ k) (stop : EntropyAt r h V e m k)
+  /-- The requests are asked again for ever. -/
+  | endless {m : MachineData} (order : p ≤ k) (again : EntropyEndless r k e m)
+  /-- A request has no answer. -/
+  | unanswered {h : Nat} {m : MachineData} (order : p ≤ h ∧ h ≤ k) (stop : EntropyBlocked r h m k)
 
 /-- **The facts of the linked file**: the placed code, and `TABLES` of `isa::g_pow` not at the address 0. -/
 structure SeedLinked [Host] (fns : List (Kraken.Label × List Directive)) : Prop where
-  code : PinnedCalleePlacement fns ((startCode ++ seedCode) ++ seedExtraCode)
+  code : PinnedCalleePlacement fns (((startCode ++ seedCode) ++ seedExtraCode) ++ randomCode)
   tables : addrOf gPowTablesLabel ≠ 0
 
 /-- **The stacks of `start` and of a worker**, above the library's. -/
@@ -76,32 +88,33 @@ structure SeedCallFacts [Host] (tls : BitVec 64) (off : Nat) (x : Input) (p : Pr
 
 /-! ## The text -/
 
-/-- **The start and the seed of the execution, with the facts that the frozen words lack**, for the lists `Et` and `Ep` of the ends of the pool's two setups. -/
-def P06SeedFixed [Host] (Et Ep : MachineState → Prop) (fns : List (Kraken.Label × List Directive)) (rt : Runtime) (startStack libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat) : Prop :=
-  RuntimeContracts rt libcStack workerStack tls cell off → EntropyReturns rt libcStack →
+/-- **The start and the seed of the execution, with the facts that the frozen words lack**. -/
+def P06SeedFixed [Host] (fns : List (Kraken.Label × List Directive)) (rt : Runtime) (startStack libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat) : Prop :=
+  RuntimeContracts rt libcStack workerStack tls cell off →
   -- `DBG_PROF` is not set: an approved limit of the statement.
   ProverAsm.Runtime.GetenvDbgProfSpec rt libcStack →
   SeedLinked fns → DfKept → SeedStacks startStack libcStack workerStack →
-  -- `start` returns with the program and with `TABLES` built.
+  -- In each execution `r`, `start` returns with the program and with `TABLES` built, or an allocation fails, or a request for random bytes does not give them.
   (∀ k, Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k →
-    ∀ σ x R buf cap, Shim.SpecOrAlloc (Host.addrOf k)
-      (fun m ↦ σ.tls 0 = tls ∧ StartPreK rt startStack (StartWrites tls) tls σ x R buf cap m)
-      (StartPostTables rt startStack σ x)) ∧
+    ∀ (r : Nat → MachineState) (i : Nat) (V : Seen) (e : BitVec 64), Trace r → HrkCallsOn r rt libcStack e V →
+    ∀ σ x R buf cap m, r i = ⟨m, Host.addrOf k⟩ → σ.tls 0 = tls → StartPreK rt startStack (StartWrites tls) tls σ x R buf cap m → PathMaskAt m.dmem →
+      ∃ j, i ≤ j ∧ ((r j).pc = retOf m ∧ rspOf (r j).data = rspOf m + 8#64 ∧ StartPostTables rt startStack σ x m (r j).data ∨
+        AllocationAbort (r j) ∨ RandomBytesEnd r V e i j)) ∧
   -- `execute_once` comes from its entry to the interpreter's call.
   ∃ H : WalkMem.HeldLaws, H.Held = EventsAt ∧
-  ∀ (x : Input) (p : ProverAsm.Model.Shim.Program) (c : ExecOnce.Call) (seg : Bool) (k ke ks : Nat) (pool : ProverAsm.Contract.Prove.EntryImage.PoolSt) (w : RunStart),
+  ∀ (x : Input) (p : ProverAsm.Model.Shim.Program) (c : ExecOnce.Call) (seg : Bool) (k ke ks : Nat) (pool : ProverAsm.Contract.Prove.EntryImage.PoolSt) (w : RunStart) (kl : Nat),
     c.rt = rt → c.σ.tls 0 = tls → OnceRoom libcStack c →
     Placed ExecuteExecuteOnce.code k → Placed ExecuteMem.code ke → Placed SegmentsRun.code ks →
     Shim.StartProgram x p → WordAt c.m0.dmem (addrOf gPowTablesLabel + 48#64) 4 0 →
     c.mf = p.decoded.mainFrame → c.mf < maxCells → c.names = p.decoded.witness.map Prod.fst →
     pool.At c.σ (c.σ.tls 0) cell off c.m0.dmem → SeedCallFacts tls off x p c seg w →
-    -- A contract of the process, only for a run with no pool.
-    (PoolUninit w.m0.dmem → SetupsEnd Et Ep rt tls off) →
+    -- Only for a run with no pool: the conditions of the two setups.
+    (PoolUninit w.m0.dmem → SetupConditions rt tls off kl StartRefused ⟨c.m0, Host.addrOf k⟩) →
     let plan := planOf p
     let seed := seedOf p
     Eventually (step1 Host.exe) (fun st ↦ AllocationAbort st ∨
-      -- Only for a run with no pool: a stop inside a setup of the pool.
-      (PoolUninit w.m0.dmem ∧ SetupStopOf Et Ep rt tls off ⟨c.m0, Host.addrOf k⟩ st) ∨
+      -- Only for a run with no pool: a stop inside a setup of the pool, at an end with a name.
+      (PoolUninit w.m0.dmem ∧ NamedSetupStop rt tls off kl StartRefused ⟨c.m0, Host.addrOf k⟩ st) ∨
       SeedCall c st.data ∧ NoWrap (reg st.data .rsi) 48 ∧ WalkMem.InsMatch plan x.prog ∧
       ∃ planBuffers,
         let K := WalkMem.fixedKit (ExecOnce.eoReads c planBuffers) H
@@ -124,31 +137,63 @@ end
 
 public section
 
-variable [Host] {Et Ep : MachineState → Prop} {fns : List (Kraken.Label × List Directive)} {rt : Runtime} {startStack libcStack workerStack off : Nat} {tls cell : BitVec 64}
+variable [Host] {fns : List (Kraken.Label × List Directive)} {rt : Runtime} {startStack libcStack workerStack off : Nat} {tls cell : BitVec 64}
 
 /-- The bodies are placed. -/
 private theorem SeedLinked.placed (h : SeedLinked fns) : ∀ b ∈ (startCode ++ seedCode) ++ seedExtraCode, ∃ k, Placed b k := fun b hb ↦ by
-  obtain ⟨f, hf, rfl⟩ := List.mem_map.1 (h.code.1 hb)
+  obtain ⟨f, hf, rfl⟩ := List.mem_map.1 (h.code.1 (List.mem_append_left _ hb))
   exact h.code.2 f hf
 
+/-- The code of the random keys. -/
+private theorem SeedLinked.random (h : SeedLinked fns) : ProverX64V3Clmul.Shim.StartK.RandomPlaced := by
+  have P : ∀ b ∈ ((startCode ++ seedCode) ++ seedExtraCode) ++ randomCode, ∃ k, Placed b k := fun b hb ↦ by
+    obtain ⟨f, hf, rfl⟩ := List.mem_map.1 (h.code.1 hb)
+    exact h.code.2 f hf
+  constructor <;> exact P _ (by simp only [startCode, randomCode, List.mem_append, List.mem_cons, true_or, or_true])
+
 /-- The setups' ends with a larger stack for the library. -/
-private theorem setupsEnd_up (h : SetupsEnd Et Ep rt tls off) (hS : rt.budget ≤ libcStack) : SetupsEnd Et Ep (rt.withBudget libcStack) tls off where
+private theorem setupsEnd_up {Et Ep : MachineState → Prop} (h : SetupsEnd Et Ep rt tls off) (hS : rt.budget ≤ libcStack) : SetupsEnd Et Ep (rt.withBudget libcStack) tls off where
   topo h1 := h.topo (Nat.le_trans hS h1)
   pool h1 := h.pool (Nat.le_trans hS h1)
 
-private theorem setupStop_down {s0 st : MachineState} (h : SetupStopOf Et Ep (rt.withBudget libcStack) tls off s0 st) (hS : rt.budget ≤ libcStack) : SetupStopOf Et Ep rt tls off s0 st :=
+private theorem setupStop_down {Et Ep : MachineState → Prop} {s0 st : MachineState} (h : SetupStopOf Et Ep (rt.withBudget libcStack) tls off s0 st) (hS : rt.budget ≤ libcStack) : SetupStopOf Et Ep rt tls off s0 st :=
   h.imp (fun ⟨S, h1, h2⟩ ↦ ⟨S, Nat.le_trans hS h1, h2⟩) fun ⟨S, h1, h2⟩ ↦ ⟨S, Nat.le_trans hS h1, h2⟩
 
 /-! ## The text holds -/
 
+open ProverX64V3Clmul.Shim.StartK in
+/-- **The first clause.** -/
+private theorem start_fixed (hRC : RuntimeContracts rt libcStack workerStack tls cell off) (hF : SeedLinked fns) (hS : libcStack + 10608 + Shim.Start.fsz ≤ startStack) {k i : Nat} {r : Nat → MachineState} {V : Seen}
+    {e buf : BitVec 64} {cap : Nat} {σ : RtState} {x : Input} {R : BitVec 64 → Prop} {m : MachineData} (hk : Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k) (hr : Trace r) (hL : HrkCallsOn r rt libcStack e V)
+    (hi : r i = ⟨m, Host.addrOf k⟩) (ht : σ.tls 0 = tls) (hpre : StartPreK rt startStack (StartWrites tls) tls σ x R buf cap m) (hmask : PathMaskAt m.dmem) :
+    ∃ j, i ≤ j ∧ ((r j).pc = retOf m ∧ rspOf (r j).data = rspOf m + 8#64 ∧ StartPostTables rt startStack σ x m (r j).data ∨ AllocationAbort (r j) ∨ RandomBytesEnd r V e i j) := by
+  obtain ⟨S, rfl⟩ : ∃ S, startStack = S + Shim.Start.fsz := ⟨startStack - Shim.Start.fsz, by omega⟩
+  have hl : Kraken.label! Shim.startLabel = Host.addrOf k := hk.label (j := 0) rfl
+  obtain ⟨⟨_, _, _, _, _, _, _, _, _, _, _, _, htls, hplt, _⟩, _⟩ := id hRC
+  let P (st : MachineState) : Prop := st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ StartPostK shimRepr rt (S + Shim.Start.fsz) (StartWrites tls) tls σ x m st.data
+  let G (j : Nat) : Prop := P (r j) ∨ AllocationAbort (r j) ∨ RandomBytesEnd r V e i j
+  have hend : ∀ st, (P st ∨ ProverX64V3Clmul.Runtime.AllocAbort st ∨ Later r i G st) → Later r i G st := fun st h ↦ by
+    rcases h with h | h | h
+    · exact fun a _ hs ↦ ⟨a, Nat.le_refl _, .inl (hs ▸ h)⟩
+    · exact fun a _ hs ↦ ⟨a, Nat.le_refl _, .inr (.inl (hs ▸ h))⟩
+    · exact h
+  have hleaf : LeafLater r i G rt libcStack := leafLater_on hF.random hL hr (fun h j _ h1 h2 h3 ↦ .inr (.inr (.refused ⟨h1, h2⟩ h3))) (fun h _ h1 h2 ↦ .inr (.inr (.endless h1 h2)))
+    fun h j _ h1 h2 ↦ .inr (.inr (.unanswered ⟨h1, let ⟨_, _, _, _, _, h, _⟩ := h2; h⟩ h2))
+  have h := start_callOr_cont_of_contracts (E := Later r i G) (SM := StartWrites tls) (S := S) (x := x) (R := R) hk hl (startPlaced_of hF.placed) hRC hF.tables (by omega)
+    (fun σ m1 h1 h2 kR ↦ (randomState_later (p := i) (G := G) hF.random hleaf htls hplt (by omega) (by omega) hmask σ m1 h1 h2 fun r h3 h4 h5 ↦ (kR r h3 h4 h5).mono fun st h ↦ hend st h).mono
+      fun _ h ↦ .inr (.inr h)) hpre
+  rw [← hl] at hi
+  subst ht
+  obtain ⟨j, h1, h2⟩ := later_of_eventually hr (h.mono hend) i (Nat.le_refl _) hi
+  exact ⟨j, h1, h2.imp_left fun ⟨a, b, c⟩ ↦ ⟨a, b, startPostTables_of c⟩⟩
+
 open ProverAsm.Contract.Prove.EntryImage ProverX64V3Clmul.Execute.ExecOnce in
 /-- **`P06SeedFixed` holds**, with no premise. -/
-theorem p06_seedFixed : P06SeedFixed Et Ep fns rt startStack libcStack workerStack tls cell off := by
-  intro hRC hE hG hF hdk hSt
+theorem p06_seedFixed : P06SeedFixed fns rt startStack libcStack workerStack tls cell off := by
+  intro hRC hG hF hdk hSt
   have P := hF.placed
-  refine ⟨fun k hk σ x R buf cap m ⟨ht, hpre, h1, h2, h3⟩ ↦
-    start_of hRC P hE hF.tables hSt.start k hk (hk.label (j := 0) rfl) σ x R buf cap m ⟨ht, h3.2.1.2.1, hpre, ⟨h1, h2⟩, h3⟩, WalkMem.rowsHeld, rowsHeld_events, ?_⟩
-  intro x p c seg k ke ks pool w hrt htls hroom hk hke hks hsp hT hmf hmax hnames hP ⟨hv, hw, hel⟩ hN
+  refine ⟨fun k hk r i V e hr hL σ x R buf cap m hi ht hpre hmask ↦ start_fixed hRC hF hSt.start hk hr hL hi ht hpre hmask, WalkMem.rowsHeld, rowsHeld_events, ?_⟩
+  intro x p c seg k ke ks pool w kl hrt htls hroom hk hke hks hsp hT hmf hmax hnames hP ⟨hv, hw, hel⟩ hC
   obtain ⟨rt', S', σ, names, mf, m⟩ := c
   obtain rfl : rt' = rt := hrt
   obtain rfl : mf = _ := hmf
@@ -171,6 +216,9 @@ theorem p06_seedFixed : P06SeedFixed Et Ep fns rt startStack libcStack workerSta
   have henv : EnvLookupSite (rt'.withBudget libcStack) (S + segRunFrame) off :=
     envLookup_once (P _ (by simp only [seedCode, dispatchCode, List.mem_append, List.mem_cons, true_or, or_true])) (P _ (by simp only [seedCode, dispatchCode, List.mem_append, List.mem_cons, true_or, or_true])) hG hstart
       hRC (Nat.le_refl _) h3
+  let Et := OrUnmet TopoEnd ⟨m, Host.addrOf k⟩
+  let Ep := OrUnmet (PoolSetupEnd kl StartRefused ⟨m, Host.addrOf k⟩) ⟨m, Host.addrOf k⟩
+  have hN : PoolUninit w.m0.dmem → SetupsEnd Et Ep rt' (σ.tls 0) off := fun hu ↦ (hC hu).ends
   let G (st : MachineState) : Prop := AllocationAbort st ∨ PoolUninit w.m0.dmem ∧ SetupStopOf Et Ep rt' (σ.tls 0) off ⟨m, Host.addrOf k⟩ st
   have seed := seed_blocks (rt := rt') (Stp := fun st ↦ G st ∨ ¬ Runs Host.exe ⟨m, Host.addrOf k⟩ st) (Cs := AllocationAbort) hk hks hke (onceCode_of P) hstart hw.loaded hsp hv hmax hRC hdk henv
     (Nat.le_refl _) h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ h ↦ h) SegRun.Top.Prep.allocAbort_ok
@@ -180,7 +228,7 @@ theorem p06_seedFixed : P06SeedFixed Et Ep fns rt startStack libcStack workerSta
   rcases a with ⟨T, r, t, ht, a1, a2, pbs, bl, a3, a4⟩ | a | a
   rotate_left
   · exact .inl a
-  · exact .inr (.inl a)
+  · exact .inr (.inl ⟨a.1, namedSetupStop_of a.2⟩)
   refine .inr (.inr ?_)
   have hr : eoReadsOf (callOf (rt'.withBudget libcStack) (S + segRunFrame) σ p m) (ProverAsm.Model.End.elemsBlocks m.dmem (reg m .rdx) 0 p.decoded.witness.length) pbs =
       eoReads ⟨rt', S + segRunFrame, σ, p.decoded.witness.map Prod.fst, p.decoded.mainFrame, m⟩ pbs := by

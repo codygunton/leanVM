@@ -1,0 +1,85 @@
+# function	named (rows whose text in docs/ai/prover-fv/deployment-contracts.md names the function, or whose bold text plainly means it)	role (rows by the function's role: no row's bold text means it)	reason
+Bus.BusFormScaled	C8.08		bold: scale each tree's form by 1, xi, xi^2
+Bus.Closure6Closure0Closure1	C8.09		
+Bus.Closure7Closure0FromIter	C8.07		
+Bus.ExpandClosure2	C8.09		
+Bus.FoldAndMessageClosure0Closure1	C8.09		bold: expand, fused fold and small tails
+Bus.FoldAndMessageScalarClosure0	C8.05		bold: scalar/vertical messages, and fused and fold-only paths
+Bus.FoldClosure4	C8.05		bold: scalar/vertical messages (C8.03: vertical message/fold kernels belong to C8.05)
+Bus.FoldScalarClosure2	C8.05		bold: scalar/vertical messages, and fused and fold-only paths
+Bus.GkrProductsInto	C8.03		
+Bus.GkrProveProductsWith	C8.05		bold: Products messages; return the point and all three leaf evaluations
+Bus.LeafAccumulateForm	C8.06		bold: build the three framework/table forms
+Bus.LeafBlockFill	C8.02		
+Bus.LeafProveBalance	C8.01		
+Bus.LeafPushTerms	C8.06		bold: public-known terms; deduplicate by column and point
+Bus.MessageClosure0	C8.05		
+Bus.MessageFlush	C8.05		bold: scalar/vertical messages
+Bus.ProductsIntoClosure0	C8.03		
+Bus.RoundMessageScalarClosure1	C8.05		bold: odd binary and radix-four steps, scalar messages
+Bus.TableSumcheckMessageSmall	C8.09		bold: expand, fused fold and small tails
+Bus.TableSumcheckProve	C8.08,C8.09,C8.10		bold: Table inputs; Table message kernels; Table claim return
+Execute.ExecuteMem	P.06,C6.11,C6.12		
+Execute.GPowExtend	C1.03		
+Execute.GPowLogMiss	C6.11		bold: cached power lookup
+Execute.GPowNew	C1.03		
+Execute.HintsBoundedDlog	C12.06,C6.11		
+Execute.HintsGPowClosure02	C12.06,C6.11		
+Execute.HintsGPowShim	C12.06,C6.11		
+Execute.PredictionArgs	C6.17,P.06		
+Execute.SegmentsRun	P.06,C6.18,C6.19		
+Execute.SegmentsSegment	P.06,C6.18		
+Field.F64Inv	C1.03		
+Field.FieldPowers	C1.03		
+Field.MleEvalParClosure0	C1.06		
+Field.MultilinearEqEval	C1.04		
+Field.MultilinearFillEqDoubling	C1.04		
+Field.MultilinearFoldLadder	C1.05		
+Field.MultilinearMleEval	C1.05		
+KeccakGkr.Closure0Closure0Next	C9.17		bold: prove slot sumcheck
+KeccakGkr.OpenAtInstanceClosure1	C9.12		
+KeccakGkr.OpenAtInstanceShim	C9.12		
+KeccakGkr.OpenOpen	C9.15,C9.16,C9.17		
+KeccakGkr.OpenRowsAndSumsClosure1	C9.16		bold: apply the K=1 step sums; paired and final single rows
+KeccakGkr.OpenRowsAndSumsClosure12	C9.16		bold: apply the K=1 step sums; paired and final single rows
+KeccakGkr.OpenSlotWeights	C9.09		
+KeccakGkr.ProverBind		C9.14	
+KeccakGkr.ProverPartClosure1	C9.13		bold: compute weighted real/padding products
+KeccakGkr.ProverProveLayer	C9.13,C9.15		bold: Layer product and skip protocol; compose the depth loop
+KeccakGkr.ProverSumsClosure12	C9.12,C9.13,C9.16		
+KeccakGkr.RoundAdd	C9.14		
+KeccakGkr.SkipClmulSkipBlockClosure1	C9.08		
+KeccakGkr.SlotSlicesClosure0Closure1	C9.17		bold: send the 64 slices once, move them with [step, slot]
+KeccakGkr.WitnessProve	C9.04		bold: real padding block at 1828, worker dispatch at 1933
+Ntt.AdditiveNttF64Standard	C4.01		
+Ntt.RunLayersClosure2	C4.02,C4.03		
+Ntt.RunLayersClosure3	C4.02,C4.03		
+Ntt.RunLayersClosure4	C4.02,C4.03		
+Pool.CallOnceShim2	C1.03,C12.13		
+Pool.Closure0Closure0	C1.03		
+Pool.Closure0Closure02	C1.04		bold: the serial and pooled fills give seeded LSB-first tables
+Prove.CpuProveExecution	C11.09,C1.07		
+Whir.BasisExtendTable	C10.04		bold: the factored basis equals the lifted weight
+Whir.BasisFlush	C10.04		
+Whir.BasisTermsClosure02	C10.04		
+Whir.BasisTermsClosure03	C10.04		
+Whir.Closure0Closure02	C10.05,C10.06		bold: folding polynomial and basis (fold_and_msg_lsb)
+Whir.Closure0Closure0Closure0	C10.05		bold: L0 folds (fold_lsb)
+Whir.Closure0Closure0Closure02	C10.10		bold: dense and sparse/NTT query weights (induce_basis)
+Whir.Closure1Closure0Closure0	C10.05		bold: six lane rounds (fold_lanes)
+Whir.Closure1Closure0Closure02	C10.10		bold: dense and sparse/NTT query weights (induce_basis)
+Whir.Closure3Closure0	C10.10		bold: dense and sparse/NTT query weights
+Whir.ProjectClosure0	C10.05		bold: scalar/padded/projected forms
+Whir.ProvePrepareClosure0Closure0	C10.03		
+Whir.ProvePrepareClosure0Shim	C10.03		
+Whir.RecursiveProverWithPreparedBasisClosure2Closure1		C10.06,C10.10	
+Whir.StackOpenOpenBatchMixedWhirStacked		C10.02	
+Whir.TransposeForwardNttSparseExtClosure1	C10.10		
+Whir.WhirAdjacentDots	C10.06		
+Whir.WhirGlueClosure0	C10.10		bold: lambda^2 to the query batch when gluing
+Whir.WhirInduceEvalSkAtVks	C10.10		bold: dense and sparse/NTT query weights
+Whir.WhirLanesDot		C10.04	
+Whir.WhirLanesFoldRows	C10.05		
+Whir.WhirRecursiveProverWithPreparedBasis	C10.06,C10.10,C10.11		bold: Deeper folds and commit; Induce and recurse; Terminal behavior
+Witness.Closure2Closure2		C7.05,C7.06	
+Witness.LayoutLayoutOf	C7.01		
