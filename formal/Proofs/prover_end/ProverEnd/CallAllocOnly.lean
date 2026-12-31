@@ -1,7 +1,6 @@
 module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.CallAllocOnly
-public import ProverX64V3Clmul.Shim.StartK.OfLibrary
 public import ProverX64V3Clmul.Shim.StartK.RandomStateMasked
 public import ProverX64V3Clmul.Execute.ExecOnce.AllocOnlyOr
 import ProverEnd.ReplayParts
@@ -15,7 +14,7 @@ failed allocation (`AllocAbort`), or inside a call of a setup. So it is for an i
 
 `AllocAbort` speaks of addresses of labels. That no overflow's or panic's entry has the address of a failed allocation's entry is not proved and not a premise here.
 
-**Open**: the premises of `prove_any_call_closed`, among them `RandomStateSpec`, which excludes a refused request for random bytes; and `eventsFit x.adv = true`, which no premise of the statement gives. Coverage of a real process is not established.
+**Open**: the premises of `prove_any_call_closed`, among them `RandomStateMasked`, which excludes a refused request for random bytes; and `eventsFit x.adv = true`, which no premise of the statement gives. Coverage of a real process is not established.
 -/
 
 namespace ProverEnd
@@ -26,7 +25,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Prove.PlacedCode (ListPlaced MorePlaced)
 open NativeRustc.ElfWitness (Sizes FlatSec)
 open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
-open ProverX64V3Clmul.Shim.StartK (RandomStateSpec RandomStateMasked startWrites startSpec_of_library startEnds_masked)
+open ProverX64V3Clmul.Shim.StartK (RandomStateMasked startWrites startEnds_of_keys startEnds_of_keys_or)
 
 -- a witness in the imports has a concrete `Host`; this theorem is for every host
 set_option linter.concreteInstances false
@@ -38,30 +37,8 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
 
 /-- **`prove_any_call_closed` with fewer stops**, for hints that look at few cells (`hfit`): a stop is at the entry of a failed allocation, or inside a call of the setup of `TOPOLOGY` or `POOL`.
 `AllocAbort` speaks of addresses of labels. That no overflow's or panic's entry has the address of a failed allocation's entry is not proved and not a premise here.
-Limit: `RandomStateSpec` is a premise. It excludes a refused request for random bytes; coverage of a real process is not established. -/
+Limit: `RandomStateMasked` is a premise. It excludes a refused request for random bytes; coverage of a real process is not established. -/
 theorem prove_any_call_closed_allocOnly
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
-    -- The placed code.
-    (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
-    (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
-    -- The linked file, and the executor's read-only objects at the entry.
-    (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
-    (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
-    -- The library and the stacks. `hge`: `DBG_PROF` is not set. `hrk`: the random keys.
-    (hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (hdk : DfKept) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
-    (hrk : RandomStateSpec b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
-    (hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (hSw : b.rt.budget + 51888 ≤ Sw)
-    -- The state at the call, with the input. `hMx`: the memory of an earlier call.
-    (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hrate : x.rho < 2 ^ 32) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ l, ProverX64V3Clmul.DispKit.Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
-      CallEndAlloc Unit b tb off cd (b.rt.budget + 5896) k ks ke M t x (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ := by
-  obtain ⟨_, B, h1, h2, h3⟩ := proveLibrary_of_stacks hRC hdk hS hSw
-  exact prove_call_allocOnly hfit hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hrate (startSpec_of_library hl B hT0 hrk) fun _ hx ↦ ⟨replayFactsOf hx, replayParts_of_execute hx _⟩
-
-/-- **`prove_any_call_closed_allocOnly` with the contract of the random keys for memory with the path's constant** (`RandomStateMasked`). `RandomStateSpec` asks the keys also of memory
-without it, where the pinned code panics (`RandomStateFalse.not_randomStateSpec`); `start`'s contract is asked here at Prove's one call (`startEnds_masked`). -/
-theorem prove_any_call_closed_allocOnly_masked
     -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
     (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
@@ -79,12 +56,11 @@ theorem prove_any_call_closed_allocOnly_masked
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, ProverX64V3Clmul.DispKit.Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
       CallEndAlloc Unit b tb off cd (b.rt.budget + 5896) k ks ke M t x (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ := by
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibrary_of_stacks hRC hdk hS hSw
-  exact (prove_call_allocOnly_or (E' := fun _ ↦ False) hfit hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hrate (startEnds_masked hl B hT0 hrk I.image)
+  exact (prove_call_allocOnly_or (E' := fun _ ↦ False) hfit hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hrate (startEnds_of_keys_or hl B hT0 hrk I.image)
     fun _ hx ↦ ⟨replayFactsOf hx, replayParts_of_execute hx _⟩).mono fun _ ⟨l, hs, h⟩ ↦ ⟨l, hs, h.resolve_right fun ⟨_, _, h⟩ ↦ h⟩
 
 end
 
 #guard_axioms prove_any_call_closed_allocOnly
-#guard_axioms prove_any_call_closed_allocOnly_masked
 
 end ProverEnd

@@ -25,7 +25,7 @@ open NativeRustcX64
 - `raw_vec::capacity_overflow`: `CString::new` of a path of `2 ^ 63 - 1` bytes or more;
 - `panic_fmt`: `hashmap_random_keys` without random bytes, `reserve_rehash` of a set that is too large, `PathBuf::pop`, and `perf_cores`;
 - `Result::unwrap_failed`: `hashmap_random_keys`, whose fallback device gives no bytes;
-- `slice_index_fail`: `perf_cores`, for a line of `/proc/self/cgroup` with an empty path, and the two loops that read a file into a `Vec`. -/
+- `slice_index_fail`: `perf_cores`, for a line of `/proc/self/cgroup` with an empty path. -/
 def topoStops : List Label := [
     "_RNvNtCsgFX3jaOk65H_5alloc5alloc18handle_alloc_error",
     "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec17capacity_overflow",

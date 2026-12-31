@@ -9,8 +9,8 @@ import ProverAsm.Heavy
 /-!
 # The pool and the links, where `start` may stop in a further set `E'` (x86-64)
 
-`pool_at_run` and `prove_links` ask of `start` that it returns or fails to allocate (`StartSpecAlloc`), at every call. Here `start`'s contract is asked at the one call that Prove makes, with the further stops `E'`
-(`StartEnds`), as a refused request for random bytes needs:
+`pool_at_run_causes` and `prove_links` ask of `start`, at the one call that Prove makes, that it returns or fails to allocate (`StartEnds AllocAbort`); `pool_at_run` asks it at every call
+(`StartSpecAlloc`). Here `start` may also stop in `E'`, as a refused request for random bytes needs:
 
 - `pool_at_run_causes_or`, **`pool_at_run_or`**: the ends of `pool_at_run`, or a state in `E'` that the run reaches before `cpu::prove`'s entry;
 - **`prove_links_or`**: the ends of `prove_links`, where a stop of `start` on the path may also be in `E'`;
