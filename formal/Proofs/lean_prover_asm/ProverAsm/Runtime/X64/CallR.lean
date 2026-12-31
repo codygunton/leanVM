@@ -88,7 +88,7 @@ def FreeR (rt : Runtime) (S : Nat) : Prop :=
 /-- `CxaThreadAtexitSpec` under `C.tr`, with no block. -/
 def CxaThreadAtexitR (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, SpecR C.tr (Kraken.label! "__cxa_thread_atexit_impl")
-    (fun m ↦ (RtPre rt S σ m ∧ m.df = false) ∧ CallIn C [] σ S [] m)
+    (fun m ↦ (RtPre rt S σ m ∧ m.df = false ∧ reg m .rdx = addrOf dsoHandleWordLabel) ∧ CallIn C [] σ S [] m)
     (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
       HoleKept m m') ∧ m'.df = false)
 

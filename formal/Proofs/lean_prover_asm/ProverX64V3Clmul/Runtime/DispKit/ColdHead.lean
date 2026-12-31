@@ -476,7 +476,7 @@ theorem SetupStops.topoCold {Stp : MachineState → Prop} (h : SetupStops Stp rt
 theorem topoInitIn_of_cold (hdk : DfKept) (hspec : TopologyInitSpec rt S tb) (hl : ImageLink I tb)
     (hI : setupImage.Sub I) :
     TopoInitIn ColdStop rt S (ColdCall I rt S tb off line) (InStatics (topoStatics tb)) :=
-  fun σ ↦ callOrStop_cold (by simp) (topoInitIn_at hdk hspec hl hI σ)
+  fun σ ↦ callOrStop_cold (topoInitIn_at hdk hspec hl hI σ)
 
 end
 

@@ -26,17 +26,17 @@ variable [Host] {cold : Option Nat} {rt rt₀ : Runtime} {S T T₀ off : Nat} {�
   {steps : Array Step} {a : BuildArgs} {W : ProverAsm.Model.Witness.Columns.StackWitness} {Q : BitVec 64 × BitVec 64}
   {iv pi : LeanVM.Protocol.Digest256} {hold : List (BitVec 64 × Nat)} {m m' : MachineData}
 
-/-- **The state at 2656 is the commitment's start.** `hc`, `hw`: facts of the linked file. -/
+/-- **The state at 2656 is the commitment's start.** `hw`: a fact of the linked file. -/
 theorem EndAt.at2656 (F : WarmStartAt cold rt₀ S σ tb off prog img steps a T₀ p₀ wp₀ sc₀ m)
     (E : EndAt rt S σ σ' T p wp tb off sc a W Q iv pi w hold (traceBlocks m'.dmem (frameAt m' 536)) m m')
     (D : TraceEnd S σ' T p wp (tb + addrOf workerIdDtpoffLabel) sc a W.q.toList
       (traceBlocks m'.dmem (frameAt m' 536)) m m')
-    (htb : sc.tbs 0 = tb) (hoff : sc.off = off) (hc : CommitLink)
+    (htb : sc.tbs 0 = tb) (hoff : sc.off = off)
     (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8)) :
     Built2656 rt S σ' T p wp (tb + addrOf workerIdDtpoffLabel) sc W.q.toList iv pi
         (vecBlock m'.dmem (frameAt m' 1968) 24).1 a.layout.placements.length w m' ∧
       ImageSource S σ' T (tb + addrOf workerIdDtpoffLabel) sc m' :=
-  ⟨{ commit := E.state.commitPre F.callImage hc hw
+  ⟨{ commit := E.state.commitPre F.callImage hw
      start := E.state.oodStart F.callImage htb
      trace := ⟨_, _, _, D.at_⟩
      regions := D.regions

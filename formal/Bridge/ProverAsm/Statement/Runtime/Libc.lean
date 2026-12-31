@@ -123,13 +123,20 @@ def Log10Spec [Host] (rt : Runtime) (S : Nat) : Prop :=
   Spec (Kraken.label! "log10")
     (fun m ↦ StackOk m S ∧ 0 < m.zmms.zmm0.toNat % 2 ^ 64 ∧ m.zmms.zmm0.toNat % 2 ^ 64 < 2 ^ 63 ∧ rt.DataOk (scratchRet m S) m.dmem) (NoEffectPost S)
 
+/-- The word of the image's writable data that holds `__dso_handle`. `std`'s `register` passes its address to `__cxa_thread_atexit_impl`. -/
+def dsoHandleWordLabel : Label := "_rust_extern_with_linkage_68c81ae915296b05___dso_handle"
+
 /-- `__cxa_thread_atexit_impl(dtor, obj, dso)` (RDI, RSI, RDX)'s contract: it records the
 destructor in the runtime's memory (which it may grow), and changes nothing else but the scratch
-stack. The record is the runtime's (`σ'.own`), never a block handed to the program, so the live
+stack. RDX is an address in the program's image, as at the only call (`dsoHandleWordLabel`): with `0` there glibc can
+follow a null pointer. The record is the runtime's (`σ'.own`), never a block handed to the program, so the live
 blocks are unchanged, and the hole is left alone (`HoleKept`), as for `__tls_get_addr`. EAX (`0`,
-or an error that `register` ignores) is not stated. -/
+or an error that `register` ignores) is not stated.
+
+**It is assumed that the call returns.** If glibc has no memory for the record, it ends the process instead (`__libc_fatal`). The statements
+say nothing of such a run. -/
 def CxaThreadAtexitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, Spec (Kraken.label! "__cxa_thread_atexit_impl") (fun m ↦ RtPre rt S σ m ∧ CallRule m)
+  ∀ σ, Spec (Kraken.label! "__cxa_thread_atexit_impl") (fun m ↦ RtPre rt S σ m ∧ CallRule m ∧ reg m .rdx = (Kraken.label! dsoHandleWordLabel).toBitVec)
     (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
       HoleKept m m') ∧ m'.df = false)
 

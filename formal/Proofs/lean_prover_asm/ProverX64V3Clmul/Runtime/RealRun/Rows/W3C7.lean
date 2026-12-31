@@ -11,6 +11,7 @@ The rows of `drafts/targets/C7.01.lean`, `C7.02.lean`, `C7.09.lean`, one definit
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
 
 open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime.RealRun.Rows.W3
+open ProverAsm.Statement.Commit (off)
 
 @[expose] public section
 
@@ -64,7 +65,7 @@ The variables, and how each is read from the record:
 - `rt : Runtime`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
 - `S : ℕ`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
 - `σ : RtState`: `Stop.σ`, chosen from the stop's traced blocks.
-- `a : BuildArgs`: a ghost: read from the record where a premise names its words, else chosen.
+- `a : BuildArgs`: the arguments at the second stop (`buildArgsOf`), but its layout: the model's layout of the run at the first stop (`layoutRsOf`), which must be the one in memory at the second.
 - `m : MachineData`: the state at the stop (the one that the checks read).
 - `m' : MachineData`: the state at the second stop.
 
@@ -82,15 +83,13 @@ def w3C701Accepted : Row := Row.gid {
   premises := [
     codeAt (symOf proveCode) "layout",
     .notChecked "LayoutOfFragOk" "needs a relation of two states: LayoutOfFragOk rt S σ proveLayoutOfLoc m m'",
-    .notChecked "layout" "needs a check of this clause: a.layout = layoutRs m",
-    .notChecked "At.ExecAt" "needs buildArgsAtB: ExecAt m'.dmem (exec m') a",
-    .notChecked "At.ProgAt" "needs buildArgsAtB: ProgAt m'.dmem (program m') a.prog",
-    .notChecked "At.BlocksAt" "needs buildArgsAtB: BlocksAt m'.dmem (blocks m') a.blocksBuf a.blocks",
-    .notChecked "At.UsizeAt" "needs usizeAtB: UsizeAt m'.dmem (blocks m') a.blocksCap",
-    .notChecked "At.LayoutAt" "needs layoutAtB: LayoutAt m'.dmem (layout m') a.layout",
-    .notChecked "size" "needs the ghosts' values (read by their At-checks): a.blocks.size = a.trace.keccak.size",
-    .notChecked "forall" "needs the ghosts' values (read by their At-checks): ∀ i < a.mem.len, (a.mem.cell i).count < a.run.span",
-    .notChecked "forall#2" "needs the ghosts' values (read by their At-checks): ∀ i < a.bytecodeCount.size, a.bytecodeCount[i]! < a.run.span"] }
+    { name := "layout & At.LayoutAt", stops := ["layout", "build"], check := fun c ↦ c.at "layout" fun s ↦ c.at "build" fun s' ↦
+        let L := layoutRsOf s
+        (verdictOf (fits s.dataRegions && layoutAtB s' s'.layoutPtr L) s!"the layout at {s'.layoutPtr.toNat} is not the model's", s!"a.layout := the model's layout of the run, mu {L.shape.mu}, taus {L.taus.toList}") },
+    buildPartsPremise "At.ExecAt & At.ProgAt & At.BlocksAt & At.UsizeAt" "build" ["ExecAt", "ProgAt", "BlocksAt"].contains,
+    atStop "build" "size" (fun s ↦ decide (usizeOf s (off (s.reg .rbx) 16) = usizeOf s (off (off s.execPtr 56) 184)))
+      (fun s ↦ s!"{usizeOf s (off (s.reg .rbx) 16)} blocks, {usizeOf s (off (off s.execPtr 56) 184)} rows"),
+    buildPartsPremise "forall & forall#2" "build" ["CountsBelowSpan", "BytecodeCountsBelow"].contains] }
 
 /-!
 # C7.02:inputs
@@ -102,7 +101,7 @@ The variables, and how each is read from the record:
 - `rt : Runtime`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
 - `S : ℕ`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
 - `σ : RtState`: `Stop.σ`, chosen from the stop's traced blocks.
-- `a : BuildArgs`: a ghost: read from the record where a premise names its words, else chosen.
+- `a : BuildArgs`: the execution, the program at RSI and the blocks at RCX as they are in memory (`BuildArgs.lean`), the layout the model's (`layoutRsOf`).
 - `k : ℕ`: where the code is placed on the record's host (`placeOf`).
 - `m : MachineData`: the state at the stop (the one that the checks read).
 - `m' : MachineData`: the state at the second stop.
@@ -122,20 +121,10 @@ def w3C702Inputs : Row := Row.gid {
     placedPremise "Placed" proveCode,
     codeAt (symOf proveCode) "layout",
     .notChecked "LayoutOfFragOk" "needs a relation of two states: LayoutOfFragOk rt S σ proveLayoutOfLoc m m'",
-    .notChecked "ExecAt.CellsAt" "needs a check of this clause: CellsAt m.dmem (execAt m) a.mem a.pages a.pagesBuf",
-    .notChecked "ExecAt.UsizeAt" "needs usizeAtB: UsizeAt m.dmem (execAt m) a.pagesCap",
-    .notChecked "ExecAt.UsizeAt#2" "needs usizeAtB: UsizeAt m.dmem (off (execAt m) 32) a.urCap",
-    .notChecked "ExecAt.UsizeAt#3" "needs usizeAtB: UsizeAt m.dmem (off (execAt m) 40) a.urBuf.toNat",
-    .notChecked "ExecAt.UsizeAt#4" "needs usizeAtB: UsizeAt m.dmem (off (execAt m) 48) 0",
-    .notChecked "ExecAt.TraceAt" "needs a check of this clause: TraceAt m.dmem (off (execAt m) 56) a.trace a.bytecodeCount a.counts",
-    .notChecked "ExecAt.UsizeAt#5" "needs usizeAtB: UsizeAt m.dmem (off (execAt m) 280) a.cycles",
-    .notChecked "ExecAt.UsizeAt#6" "needs usizeAtB: UsizeAt m.dmem (off (execAt m) 288) a.memUsed",
-    .notChecked "ProgAt" "needs buildArgsAtB: ProgAt m.dmem (reg m rsi) a.prog",
-    .notChecked "BlocksAt.VecAt" "needs vecAtB: VecAt m.dmem (reg m rcx) a.blocksBuf a.blocks.size",
-    .notChecked "BlocksAt.forall" "needs wordAtB (exists: with the ghost word): ∀ (x : ℕ) (h : x < a.blocks.size) (l : ℕ) (hl : l < 25), WordAt m.dmem (off a.blocksBuf (200 * x + 8 * l)) …",
-    .notChecked "UsizeAt.lt" "needs the ghosts' values (read by their At-checks): a.blocksCap < 2 ^ 64",
-    .notChecked "UsizeAt.BytesAt" "needs ksAtB: BytesAt m.dmem (reg m rcx) (wordBytes a.blocksCap.toUInt64)",
-    .notChecked "layout" "needs a check of this clause: a.layout = layoutRs m"] }
+    atStop "layout" "ExecAt" (fun s ↦ execAtB s s.execPtr) (fun s ↦ s!"the execution at {s.execPtr.toNat}") "the execution as it is in memory",
+    atStop "layout" "ProgAt" (fun s ↦ progAtB s (s.reg .rsi)) (fun s ↦ s!"the program at {(s.reg .rsi).toNat}") "the instructions as they are in memory",
+    atStop "layout" "BlocksAt & UsizeAt" (fun s ↦ blocksAtB s (s.reg .rcx)) (fun s ↦ s!"the blocks at {(s.reg .rcx).toNat}") "the blocks as they are in memory",
+    atStop "layout" "layout" (fun s ↦ fits s.dataRegions) (fun _ ↦ "a region wraps around") "a.layout := layoutRsOf, the model's layout of the words at the stop"] }
 
 /-!
 # C7.02
@@ -172,25 +161,14 @@ def w3C702 : Row := Row.gid {
   premises := [
     placedPremise "Placed" proveCode,
     codeAt (symOf proveCode) "build",
-    .notChecked "At.ExecAt" "needs buildArgsAtB: ExecAt m.dmem (exec m) a",
-    .notChecked "At.ProgAt" "needs buildArgsAtB: ProgAt m.dmem (program m) a.prog",
-    .notChecked "At.BlocksAt" "needs buildArgsAtB: BlocksAt m.dmem (blocks m) a.blocksBuf a.blocks",
-    .notChecked "At.UsizeAt" "needs usizeAtB: UsizeAt m.dmem (blocks m) a.blocksCap",
-    .notChecked "At.LayoutAt" "needs layoutAtB: LayoutAt m.dmem (layout m) a.layout",
-    .notChecked "liveIn" "needs liveInB: liveIn m",
+    buildPartsPremise "At & liveIn" "build" ["ExecAt", "ProgAt", "BlocksAt", "LayoutAt", "liveIn"].contains,
     keyed (dfAt "build" "") "df",
     keyed (rspModAt "build" "" 16 0) "eq_hMod",
-    rtPrePremise "RtPre.StackOk & RtPre.LiveApart & RtPre.forall & RtPre.GotSlots & RtPre.GotOffStack" "build" 2048,
+    buildPartsPremise "RtPre.StackOk & RtPre.LiveApart & RtPre.forall & RtPre.GotSlots & RtPre.GotOffStack" "build" (· == "RtPre"),
     .notChecked "RtPre.Inv" "a free predicate",
-    .notChecked "FragmentFrame.le" "needs a check of this clause: 8 ≤ (rspOf m).toNat",
-    .notChecked "FragmentFrame.NoWrap" "needs ksAtB: NoWrap (rspOf m) frameBytes",
-    .notChecked "FragmentFrame.Mapped" "needs mappedAtB (exists: with the ghost address): Mapped m.dmem (rspOf m) frameBytes",
-    .notChecked "FragmentFrame.forall" "needs a check of this clause: ∀ i < frameBytes + 8, ¬σ.own (off (rspOf m - 8#64) i) ∧ ¬InRegions (sc.regions T) (off (rspOf m - 8#64) i)",
-    .notChecked "FragmentFrame.SharedApart" "needs sharedApartB: SharedApart σ S pool wp T cell sc ((rspOf m - 8#64, frameBytes + 8) :: frame m) m",
-    .notChecked "FragmentFrame.GotApart" "needs regionsB: GotApart (rspOf m - 8#64) (frameBytes + 8)",
-    .notChecked "FragmentFrame.forall#2" "needs a check of this clause: ∀ (p : BitVec 64), scratchRet m S p → ¬InRegions (sc.regions T) p",
-    .notChecked "FragmentFrame.StackOffLive" "needs a check of this clause: StackOffLive σ (rspOf m - 8#64) (frameBytes + 8)",
-    .notChecked "Or" "needs a relation of two states: BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m ∨ ColdAt I rt σ tb sc.off line m"] }
+    onPool "FragmentFrame" "build" true (fun h R s ↦ letI : Host := h; fragmentFrameB R s (buildStack s) 2888 (frameParts s) []) fun h R s ↦ letI : Host := h
+      [("SharedApart", sharedApartB R s (buildStack s) ((s.reg .rsp - 8#64, 2896) :: frameParts s) []), ("the scratches off the stack", offStackB s (buildStack s) (s.scratches.regions s.threadCount))],
+    buildPremise "Or" "build"] }
 
 /-!
 # C7.09

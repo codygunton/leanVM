@@ -5,17 +5,17 @@ import ProverX64V3Clmul.Runtime.Threads.Drain.Run
 import Elf.X64.Sym.Cfg.Step1
 
 /-!
-# A worker's join and exit keep the balance of joins (threads, step 2)
-
-The phase of a worker of the loop placed at `k` (`phaseW k D`): joined from its successful join (directive 202 with ZF
-set) through the call of `drain` (203, 204), while it is in that call (`D`, which holds at no place of the loop), to its
-exit (205). Every other place of the loop is `other` here: only the joined phase enters the balance of joins.
+# A worker's join and exit in the relation, and its joined status in a run (threads, step 2)
 
 - `step_of_acc`: a step of a thread at a locked instruction that `step1Acc` describes from its memory, changing at
   most `8` bytes at `a`, is taken on an empty buffer and writes memory at once: memory after it is the end's;
-- `keeps_join`: the join (`join201`) keeps `Balance`: a success adds one to the entry word and one joined worker, a
-  failure changes neither;
-- `keeps_exit`: the exit (`exit205`) keeps `Balance`: `exited` one more, one joined worker fewer.
+- `join_step`: the join (`join201`): a success (ZF set) adds one to the entry word, a failure (ZF clear) changes no
+  memory;
+- `exit_step`: the exit (`exit205`): `exited` one more, the entry word as it was;
+- `JoinedH`: **the history status** of worker `i` of the loop placed at `k` in a run: set by a successful join
+  (`JoinsAt`: its step at 201, ZF set after it), cleared by its exit (`ExitsAt`: its step at 205). It is a fact of
+  the run, not of a state: while the worker is in `drain` nothing about its places is needed, since no step there is
+  at 201 or 205 of the loop (`joinedH_off`).
 -/
 
 namespace ProverAsm.Threads.Pool
@@ -75,46 +75,6 @@ theorem flushAt_lock {j : Nat} {w : Width} {o : LockOp w} {e : AddrExpr}
   ⟨j, .regular .W64 w (.lock o e), Host.layout.size j, by rw [Host.exe_getElem?, hj]; rfl, Sym.instr_size_pos hj,
     hpc.symm, .inl ⟨_, w.bytes, rfl, rfl⟩⟩
 
-/-! ## The phase -/
-
-/-- **Worker `k`'s joined places in its loop**: after a successful join (202 with ZF set), and up to its exit. -/
-def joinedAt (k : Nat) (st : MachineState) : Prop :=
-  (st.pc = Host.addrOf (k + 202) ∧ st.data.status.zf = true) ∨ st.pc = Host.addrOf (k + 203) ∨
-    st.pc = Host.addrOf (k + 204) ∨ st.pc = Host.addrOf (k + 205)
-
-open Classical in
-/-- **The phase of a worker of the loop at `k`**: joined at `joinedAt` or in `drain`'s call (`D`). -/
-noncomputable def phaseW (k : Nat) (D : MachineState → Prop) (st : MachineState) : WPhase :=
-  if joinedAt k st ∨ D st then .joined 0 else .other
-
-theorem phaseW_joined {D : MachineState → Prop} {st : MachineState} :
-    (∃ g, phaseW k D st = .joined g) ↔ joinedAt k st ∨ D st := by
-  unfold phaseW
-  split <;> simp_all
-
-theorem isJoined_iff {D : MachineState → Prop} {B : Type} {S : Sys MachineState DataMem B} {i : Nat} :
-    IsJoined (phaseW k D) S i ↔ ∃ t, S.thr i = some t ∧ (joinedAt k t.st ∨ D t.st) :=
-  ⟨fun ⟨t, g, ht, h⟩ ↦ ⟨t, ht, phaseW_joined.1 ⟨g, h⟩⟩, fun ⟨t, ht, h⟩ ↦
-    let ⟨g, hg⟩ := phaseW_joined.2 h; ⟨t, g, ht, hg⟩⟩
-
-theorem not_joined201 (hp : Placed Closure0Closure1Closure12.code k) {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + 201)) : ¬ joinedAt k st := by
-  rintro (⟨h, -⟩ | h | h | h) <;> rw [hpc] at h
-  · exact addr_ne hp (by decide) (by decide) h
-  · exact addr_ne hp (by decide) (by decide) h
-  · exact addr_ne hp (by decide) (by decide) h
-  · exact addr_ne hp (by decide) (by decide) h
-
-theorem not_joined202 (hp : Placed Closure0Closure1Closure12.code k) {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + 202)) (hz : st.data.status.zf = false) : ¬ joinedAt k st := by
-  rintro (⟨-, h⟩ | h | h | h)
-  · rw [hz] at h; cases h
-  all_goals rw [hpc] at h; exact addr_ne hp (by decide) (by decide) h
-
-theorem not_joined206 (hp : Placed Closure0Closure1Closure12.code k) {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + 206)) : ¬ joinedAt k st := by
-  rintro (⟨h, -⟩ | h | h | h) <;> rw [hpc] at h <;> exact addr_ne hp (by decide) (by decide) h.symm
-
 /-! ## A locked step -/
 
 variable {lib : Int64 → Prop} {Call : LibCalls}
@@ -165,7 +125,7 @@ theorem step_of_acc (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' 
   subst e
   exact ⟨_, hl', hm.trans hview, hj, hP.1⟩
 
-/-! ## The join and the exit keep the balance -/
+/-! ## The join and the exit -/
 
 omit [Host] in
 theorem entry_not_exited {p : BitVec 64} {i : Nat} (hi : i < 8) :
@@ -174,27 +134,22 @@ theorem entry_not_exited {p : BitVec 64} {i : Nat} (hi : i < 8) :
   unfold InRange entryAt exitedAt
   constructor <;> bv_omega
 
-theorem others_iff {D : MachineState → Prop} {S S' : Sys MachineState DataMem Ent} {i : Nat}
-    (hj : ∀ j, j ≠ i → S'.thr j = S.thr j) :
-    ∀ j, j ≠ i → (IsJoined (phaseW k D) S' j ↔ IsJoined (phaseW k D) S j) := fun j h ↦ by
-  unfold IsJoined; rw [hj j h]
-
 /-- **A worker's join in the relation**: worker `i` at the join of the loop at `k`, R14 the pool `p`, RCX one more
-than RAX. It was not joined, the others' status is as it was, and either the entry word held RAX and is one more,
-`exited` as it was, and worker `i` is joined; or memory is as it was and worker `i` is not joined. -/
+than RAX, steps to 202, the other threads as they were; either ZF is set, the entry word held RAX and is one more,
+and `exited` is as it was, or ZF is clear and memory is as it was. -/
 theorem join_step (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
-    (hp : Placed Closure0Closure1Closure12.code k) {D : MachineState → Prop}
-    (hD : ∀ st j, D st → st.pc ≠ Host.addrOf (k + j)) {i : Nat}
+    (hp : Placed Closure0Closure1Closure12.code k) {i : Nat}
     {S S' : Sys MachineState DataMem Ent} {t : Thr MachineState} {p : BitVec 64} (ht : S.thr i = some t)
     (hr : t.mode = .run) (hpc : t.st.pc = Host.addrOf (k + 201)) (hl : ¬ lib (Host.addrOf (k + 201)))
     (hb : reg t.st.data .r14 = p) (hnw : NoWrap p poolBytes) (hmap : Mapped S.mem (entryAt p) 8)
     (hcx : (reg t.st.data .rcx).toNat = (reg t.st.data .rax).toNat + 1)
     (hs : Step (arch lib Call Spawn) i S S') :
-    ¬ IsJoined (phaseW k D) S i ∧ (∀ j, j ≠ i → (IsJoined (phaseW k D) S' j ↔ IsJoined (phaseW k D) S j)) ∧
-      (((wordsAt S.mem p).entry = (reg t.st.data .rax).toNat ∧ IsJoined (phaseW k D) S' i ∧
+    (∀ j, j ≠ i → S'.thr j = S.thr j) ∧ ∃ l, S'.thr i = some { t with st := l } ∧ l.pc = Host.addrOf (k + 202) ∧
+      (∀ g, g ≠ .rax → reg l.data g = reg t.st.data g) ∧
+      ((l.data.status.zf = true ∧ (wordsAt S.mem p).entry = (reg t.st.data .rax).toNat ∧
           (wordsAt S'.mem p).entry = (wordsAt S.mem p).entry + 1 ∧
           (wordsAt S'.mem p).exited = (wordsAt S.mem p).exited) ∨
-        (¬ IsJoined (phaseW k D) S' i ∧ S'.mem = S.mem)) := by
+        (l.data.status.zf = false ∧ S'.mem = S.mem)) := by
   have hfl : FlushAt Host.exe t.st := flushAt_lock (hp.1.getElem?_of joinD_at rfl) hpc
   have h0 := join201 (m := { t.st.data with dmem := S.mem }) hp hb hnw hmap
   rw [← hpc] at h0
@@ -203,77 +158,85 @@ theorem join_step (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o,
       rcases h3 with ⟨-, -, -, hso, -⟩ | ⟨-, -, hd, -, -⟩
       · exact hso
       · intro q _; rw [hd]) hs
-  have hn0 : ¬ IsJoined (phaseW k D) S i := fun h ↦ by
-    obtain ⟨t', ht', h⟩ := isJoined_iff.1 h
-    rw [ht] at ht'; cases ht'
-    exact h.elim (not_joined201 hp hpc) fun h ↦ hD _ 201 h hpc
-  refine ⟨hn0, others_iff hj, ?_⟩
+  refine ⟨hj, l, hl', hpc', ?_, ?_⟩
+  · rcases hcase with ⟨-, -, hg, -, -⟩ | ⟨-, -, -, -, hg⟩
+    · exact fun g _ ↦ hg g
+    · exact hg
   rcases hcase with ⟨hw, hzf, -, hso, hwa⟩ | ⟨-, hzf, hd, -, -⟩
-  · refine .inl ⟨hw, isJoined_iff.2 ⟨_, hl', .inl (.inl ⟨hpc', hzf⟩)⟩, ?_, ?_⟩
+  · refine .inl ⟨hzf, hw, ?_, ?_⟩
     · show wordOf S'.mem (p + 256#64) 8 = wordOf S.mem (p + 256#64) 8 + 1
       rw [hm, hwa.2]
       exact hcx.trans (congrArg (· + 1) hw.symm)
     · show wordOf S'.mem (p + 384#64) 8 = wordOf S.mem (p + 384#64) 8
       rw [hm]
       exact wordOf_tr fun j hj ↦ hso _ (entry_not_exited hj).1
-  · refine .inr ⟨fun h ↦ ?_, hm.trans hd⟩
-    obtain ⟨t', ht', h⟩ := isJoined_iff.1 h
-    rw [hl'] at ht'; cases ht'
-    exact h.elim (not_joined202 hp hpc' hzf) fun h ↦ hD _ 202 h hpc'
+  · exact .inr ⟨hzf, hm.trans hd⟩
 
-/-- A move that changes neither word, nor worker `i`'s status, nor the others', keeps the balance. -/
-theorem balance_same_i {D : MachineState → Prop} {T i : Nat} {p : BitVec 64} {S S' : Sys MachineState DataMem Ent}
-    (hb : Balance (phaseW k D) T p S) (h0 : ¬ IsJoined (phaseW k D) S i) (h1 : ¬ IsJoined (phaseW k D) S' i)
-    (hoth : ∀ j, j ≠ i → (IsJoined (phaseW k D) S' j ↔ IsJoined (phaseW k D) S j)) (hmem : S'.mem = S.mem) :
-    Balance (phaseW k D) T p S' :=
-  balance_same hb (fun j ↦ by
-    by_cases hji : j = i
-    · subst hji; exact ⟨fun h ↦ absurd h h1, fun h ↦ absurd h h0⟩
-    · exact hoth j hji) (by rw [wordsAt, wordsAt, hmem]) (by rw [wordsAt, wordsAt, hmem])
-
-/-- **The join keeps the balance**: with the entry word's joins below `2^63 - 1`, a success adds one join and one
-joined worker, a failure neither. -/
-theorem keeps_join (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
-    (hp : Placed Closure0Closure1Closure12.code k) {D : MachineState → Prop}
-    (hD : ∀ st j, D st → st.pc ≠ Host.addrOf (k + j)) {T i : Nat} (hi : 1 ≤ i) (hT : i < T)
-    {S S' : Sys MachineState DataMem Ent} {t : Thr MachineState} {p : BitVec 64} (ht : S.thr i = some t)
-    (hr : t.mode = .run) (hpc : t.st.pc = Host.addrOf (k + 201)) (hl : ¬ lib (Host.addrOf (k + 201)))
-    (hb : reg t.st.data .r14 = p) (hnw : NoWrap p poolBytes) (hmap : Mapped S.mem (entryAt p) 8)
-    (hcx : (reg t.st.data .rcx).toNat = (reg t.st.data .rax).toNat + 1)
-    (hc : (wordsAt S.mem p).entry + 1 < closedBit) (hbal : Balance (phaseW k D) T p S)
-    (hs : Step (arch lib Call Spawn) i S S') : Balance (phaseW k D) T p S' := by
-  obtain ⟨hn0, hoth, ⟨-, h1, he, hx⟩ | ⟨h1, hmem⟩⟩ :=
-    join_step hsys hsp hp hD ht hr hpc hl hb hnw hmap hcx hs
-  · exact balance_join hbal hi hT hn0 h1 hoth he hc hx
-  · exact balance_same_i hbal hn0 h1 hoth hmem
-
-/-- **The exit keeps the balance**: worker `i` at the exit of the loop at `k`, R14 the pool `p`, `exited` below
-`2^64 - 1`: `exited` one more, one joined worker fewer. -/
-theorem keeps_exit (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
-    (hp : Placed Closure0Closure1Closure12.code k) {D : MachineState → Prop}
-    (hD : ∀ st j, D st → st.pc ≠ Host.addrOf (k + j)) {T i : Nat} (hi : 1 ≤ i) (hT : i < T)
+/-- **A worker's exit in the relation**: worker `i` at the exit of the loop at `k`, R14 the pool `p`, `exited` below
+`2^64 - 1`, steps to 206, the other threads as they were: `exited` one more, the entry word as it was. -/
+theorem exit_step (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
+    (hp : Placed Closure0Closure1Closure12.code k) {i : Nat}
     {S S' : Sys MachineState DataMem Ent} {t : Thr MachineState} {p : BitVec 64} (ht : S.thr i = some t)
     (hr : t.mode = .run) (hpc : t.st.pc = Host.addrOf (k + 205)) (hl : ¬ lib (Host.addrOf (k + 205)))
     (hb : reg t.st.data .r14 = p) (hnw : NoWrap p poolBytes) (hmap : Mapped S.mem (exitedAt p) 8)
-    (hxe : (wordsAt S.mem p).exited + 1 < 2 ^ 64) (hbal : Balance (phaseW k D) T p S)
-    (hs : Step (arch lib Call Spawn) i S S') : Balance (phaseW k D) T p S' := by
+    (hxe : (wordsAt S.mem p).exited + 1 < 2 ^ 64) (hs : Step (arch lib Call Spawn) i S S') :
+    (∀ j, j ≠ i → S'.thr j = S.thr j) ∧ (∃ l, S'.thr i = some { t with st := l } ∧ l.pc = Host.addrOf (k + 206) ∧
+      ∀ g, reg l.data g = reg t.st.data g) ∧
+      (wordsAt S'.mem p).entry = (wordsAt S.mem p).entry ∧
+      (wordsAt S'.mem p).exited = (wordsAt S.mem p).exited + 1 := by
   have hfl : FlushAt Host.exe t.st := flushAt_lock (hp.1.getElem?_of exitD_at rfl) hpc
   have h0 := exit205 (m := { t.st.data with dmem := S.mem }) hp hb hnw hmap
   rw [← hpc] at h0
-  obtain ⟨l, hl', hm, hj, hpc', -, -, hso, hwa⟩ := step_of_acc (a := exitedAt p) hsys hsp ht hr (hpc ▸ hl) hfl h0
+  obtain ⟨l, hl', hm, hj, hpc', -, hg, hso, hwa⟩ := step_of_acc (a := exitedAt p) hsys hsp ht hr (hpc ▸ hl) hfl h0
     (fun st h ↦ h.2.2.2.1) hs
-  have h0' : IsJoined (phaseW k D) S i := isJoined_iff.2 ⟨_, ht, .inl (.inr (.inr (.inr hpc)))⟩
-  have h1 : ¬ IsJoined (phaseW k D) S' i := fun h ↦ by
-    obtain ⟨t', ht', h⟩ := isJoined_iff.1 h
-    rw [hl'] at ht'; cases ht'
-    exact h.elim (not_joined206 hp hpc') fun h ↦ hD _ 206 h hpc'
-  refine balance_exit hbal hi hT h0' h1 (others_iff hj) ?_ ?_
+  refine ⟨hj, ⟨l, hl', hpc', hg⟩, ?_, ?_⟩
   · show wordOf S'.mem (p + 256#64) 8 = wordOf S.mem (p + 256#64) 8
     rw [hm]
     exact wordOf_tr fun j hj ↦ hso _ (entry_not_exited hj).2
   · show wordOf S'.mem (p + 384#64) 8 = wordOf S.mem (p + 384#64) 8 + 1
     rw [hm, hwa.2]
     exact Nat.mod_eq_of_lt hxe
+
+/-! ## The joined status in a run -/
+
+/-- **Thread `i` joins at `m`**: its step at `m` changes the entry word in memory (a worker's successful join). -/
+def JoinsAt (r : Run (arch lib Call Spawn)) (p : BitVec 64) (i m : Nat) : Prop :=
+  Lift.IS r i m ∧ (wordsAt (r.s (m + 1)).mem p).entry ≠ (wordsAt (r.s m).mem p).entry
+
+/-- **Thread `i` exits at `m`**: its step at `m` changes `exited` in memory (a worker's exit). -/
+def ExitsAt (r : Run (arch lib Call Spawn)) (p : BitVec 64) (i m : Nat) : Prop :=
+  Lift.IS r i m ∧ (wordsAt (r.s (m + 1)).mem p).exited ≠ (wordsAt (r.s m).mem p).exited
+
+/-- **Worker `i` is joined at `m`**: since its last join before `m` it has not exited. A fact of the run, read off
+what the worker's own steps do to the two words, so no fact about its places is needed: a step that leaves both
+words keeps it, wherever the worker is (`joinedH_same`). -/
+def JoinedH (r : Run (arch lib Call Spawn)) (p : BitVec 64) (i : Nat) : Nat → Prop
+  | 0 => False
+  | m + 1 => JoinsAt r p i m ∨ (¬ ExitsAt r p i m ∧ JoinedH r p i m)
+
+variable {r : Run (arch lib Call Spawn)} {p : BitVec 64} {i m : Nat}
+
+/-- **A move that is not a step of thread `i` keeps its status.** -/
+theorem joinedH_other (h : ¬ Lift.IS r i m) : JoinedH r p i (m + 1) ↔ JoinedH r p i m := by
+  simp only [JoinedH, JoinsAt, ExitsAt, h, false_and, not_false_eq_true, true_and, false_or]
+
+/-- **A move that leaves both words in memory keeps every status.** -/
+theorem joinedH_same (he : (wordsAt (r.s (m + 1)).mem p).entry = (wordsAt (r.s m).mem p).entry)
+    (hx : (wordsAt (r.s (m + 1)).mem p).exited = (wordsAt (r.s m).mem p).exited) :
+    JoinedH r p i (m + 1) ↔ JoinedH r p i m := by
+  simp only [JoinedH, JoinsAt, ExitsAt, he, hx, ne_eq, not_true_eq_false, and_false, not_false_eq_true, true_and,
+    false_or]
+
+/-- **A join**: worker `i`'s step adds one to the entry word; it is joined after it. -/
+theorem joinedH_join (hIS : Lift.IS r i m)
+    (he : (wordsAt (r.s (m + 1)).mem p).entry = (wordsAt (r.s m).mem p).entry + 1) : JoinedH r p i (m + 1) :=
+  .inl ⟨hIS, by omega⟩
+
+/-- **An exit**: worker `i`'s step adds one to `exited` and leaves the entry word; it is not joined after it. -/
+theorem joinedH_exit (hIS : Lift.IS r i m)
+    (he : (wordsAt (r.s (m + 1)).mem p).entry = (wordsAt (r.s m).mem p).entry)
+    (hx : (wordsAt (r.s (m + 1)).mem p).exited = (wordsAt (r.s m).mem p).exited + 1) : ¬ JoinedH r p i (m + 1) :=
+  fun h ↦ h.elim (fun ⟨_, h⟩ ↦ h he) fun ⟨h, _⟩ ↦ h ⟨hIS, by omega⟩
 
 end
 

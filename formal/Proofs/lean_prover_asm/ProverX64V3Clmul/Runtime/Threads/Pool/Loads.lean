@@ -25,6 +25,9 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Pool P
 /-- At a load of the pool's word at offset `o`: the word alone, R14 `o` bytes below it. -/
 def tWord (o : Int) : SState := init [8] [(.r14, .ptr 0 (-o))]
 
+/-- `tWord` with the word read-only: a walk from it checks that the load writes nothing. -/
+def tWordRo (o : Int) : SState := initRo [0] [8] [(.r14, .ptr 0 (-o))]
+
 end
 
 set_option Elab.async false
@@ -33,6 +36,10 @@ sym_walk gen63W := run Closure0Closure1Closure12.code Closure0Closure1Closure12.
 sym_walk gen191W := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [192] 191 (tWord 0)
 sym_walk gen207W := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [208] 207 (tWord 0)
 sym_walk entry195W := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [196] 195 (tWord 256)
+sym_walk gen63R := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [64] 63 (tWordRo 0)
+sym_walk gen191R := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [192] 191 (tWordRo 0)
+sym_walk gen207R := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [208] 207 (tWordRo 0)
+sym_walk entry195R := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [196] 195 (tWordRo 256)
 
 public section
 
@@ -40,6 +47,11 @@ theorem ok63 : oneStep Closure0Closure1Closure12.code 63 (tWord 0) gen63W.S0 = t
 theorem ok191 : oneStep Closure0Closure1Closure12.code 191 (tWord 0) gen191W.S0 = true := by decide +kernel
 theorem ok207 : oneStep Closure0Closure1Closure12.code 207 (tWord 0) gen207W.S0 = true := by decide +kernel
 theorem ok195 : oneStep Closure0Closure1Closure12.code 195 (tWord 256) entry195W.S0 = true := by
+  decide +kernel
+theorem ok63R : oneStep Closure0Closure1Closure12.code 63 (tWordRo 0) gen63R.S0 = true := by decide +kernel
+theorem ok191R : oneStep Closure0Closure1Closure12.code 191 (tWordRo 0) gen191R.S0 = true := by decide +kernel
+theorem ok207R : oneStep Closure0Closure1Closure12.code 207 (tWordRo 0) gen207R.S0 = true := by decide +kernel
+theorem ok195R : oneStep Closure0Closure1Closure12.code 195 (tWordRo 256) entry195R.S0 = true := by
   decide +kernel
 
 variable [Host] {k : Nat} {m : MachineData} {p : BitVec 64}
@@ -77,6 +89,29 @@ theorem word_load (hp : Placed Closure0Closure1Closure12.code k) {j : Nat} {o : 
   refine ⟨hpc, hs.dmem_eq hwf hmem, hs.df, (hs.regs g _ hg).trans (envC_load hmap), fun r hr ↦ ?_⟩
   obtain ⟨v, hv⟩ : ∃ v, (tWord o).reg r = some v := by cases r <;> exact ⟨_, rfl⟩
   exact (hs.regs r v ((hrest r hr).trans hv)).trans (hm.regs r v hv).symm
+
+/-- **A load of a pool word writes nothing**: the walk from `tWordRo`, the word read-only, accepts it. -/
+theorem word_nowr (hp : Placed Closure0Closure1Closure12.code k) {j : Nat} {o : Nat} (ho : o + 8 ≤ poolBytes)
+    (hz : BitVec.ofNat 64 o + BitVec.ofInt 64 (-(o : Int)) = 0#64) {S' : SState}
+    (hj : oneStep Closure0Closure1Closure12.code j (tWordRo o) S' = true) (hb : reg m .r14 = p)
+    (hnw : NoWrap p poolBytes) (hmap : Mapped m.dmem (p + BitVec.ofNat 64 o) 8) :
+    step1Acc (fun _ ↦ True) (fun _ ↦ False) Host.exe ⟨m, Host.addrOf (k + j)⟩ fun _ ↦ True := by
+  have hwf := (envW_ok ho hz hb hnw hmap).1
+  have hwr : ({ Env.ofMachine m [(p + BitVec.ofNat 64 o, 8)] with roRegions := [0] } : Env).WFRo :=
+    Env.wf_of_ro ⟨⟨hmap, hwf.noWrap 0 _ _ rfl⟩, trivial⟩ fun r _ _ _ _ _ hr _ hb _ ↦ by
+      match r, hb with
+      | 0, _ => exact absurd (List.mem_singleton_self 0) hr
+      | _ + 1, hb => simp at hb
+  have hm : Match { Env.ofMachine m [(p + BitVec.ofNat 64 o, 8)] with roRegions := [0] } (tWordRo o) m :=
+    match_ofMachine_ro ⟨rfl, trivial⟩ ⟨by
+      show reg m .r14 = p + BitVec.ofNat 64 o + BitVec.ofInt 64 (-(o : Int))
+      rw [hb, BitVec.add_assoc, hz, BitVec.add_zero], trivial⟩ trivial trivial trivial
+  refine Kraken.Effects.AllAcc.mono (fun _ _ ↦ trivial) (fun q hq ↦ ?_)
+    ((oneStep_sound hp hj hwr hm).post fun _ _ ↦ trivial)
+  obtain ⟨r, b, n, hr, hro, -⟩ := hq
+  match r, hr with
+  | 0, _ => exact hro (List.mem_singleton_self 0)
+  | _ + 1, hr => simp at hr
 
 /-- **The generation's load in the spin** (63), into R12. -/
 theorem gen63 (hp : Placed Closure0Closure1Closure12.code k) (hb : reg m .r14 = p) (hnw : NoWrap p poolBytes)

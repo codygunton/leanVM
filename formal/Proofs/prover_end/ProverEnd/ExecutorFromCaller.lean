@@ -12,7 +12,7 @@ import ProverX64V3Clmul.Execute.ExecOnce.ProveStacks
 
 **The premise on the caller** (`ProgramCall`): a `Program` is in memory, and `cpu::prove` is called on an input for which the statement's executor halts, with hints within the limit and a rate of 1 to 4. One modeled execution `r` of this call is given (`Trace`). `ExecutorAtProgram` says what the executor does in it: the first arrival at `execute_once`, the call of `segments::run`, each pass of the model's run with its walks, its launch and the join, and the whole call in order.
 
-- **`executor_at_caller`**: `callerShape`, a program with function ranges and source lines. By reading, a compiled program has both tables. A stop inside a setup is in a call of it that `r` makes (`TopoOwn`, `PoolOwn`), and can be any stop entry;
+- **`executor_at_caller`**: `callerShape`, a program with function ranges and source lines. By reading, a compiled program has both tables. A stop inside a setup is in a call of it that `r` makes (`TopoOwn`, `PoolOwn`), and can be any stop entry in `TOPOLOGY`'s, a named end (`PoolInitEnd`) in `POOL`'s;
 - **`executor_at_caller_warm`**: the same with the pool set up at the call. **A failed allocation is the only stop** (`ColdOrAbort.warm`). `executor_at_caller_set`: with both `TOPOLOGY` and `POOL` set up (`SetupsSet`), as a caller may know it;
 - `executor_at_program_on`: for each layout `shape`, and any ends of the two setups, asked only where the pool is not set up.
 

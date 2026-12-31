@@ -15,7 +15,7 @@ import ProverAsm.Heavy
 
 A Rust caller has a `Program` in memory and calls `cpu::prove` (`ProgramCall`); `r` is one execution from its entry. There is no `start`, so no random bytes.
 
-- **`program_execution_path_ends`**: `CallPath` for any ends that the setups' contracts allow, asked only where the pool is not set up at the call: with `AtStop` each stop is a stop entry;
+- **`program_execution_path_ends`**: `CallPath` for any ends that the setups' contracts allow, asked only where the pool is not set up at the call: with `AtStop` for `TOPOLOGY`'s and `PoolStopFrom` for `POOL`'s each stop is a stop entry or a named end of `POOL`'s setup;
 - **`program_execution_path`**: with no premise on the ends. A stop in a setup has its call on `r` (`TopoOwn`, `PoolOwn`).
 - **`program_execution_path_ends_on`, `program_execution_path_on`**: the same for the program in each layout `shape` (P.06, `DECIDE.md` question 3).
   The forms without `_on` are the case `shimShape`, the C entry's layout (no function ranges, no source lines); they follow from the `_on` forms.

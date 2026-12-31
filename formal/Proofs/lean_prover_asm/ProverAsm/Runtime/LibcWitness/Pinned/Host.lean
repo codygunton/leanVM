@@ -12,7 +12,7 @@ their own. Here the functions `gone` (the pool's `drain` and the setups of `TOPO
 stand-ins are at their labels:
 
 - `drain` is the library's (`standLib`): one claim of all tasks on the caller's thread;
-- each of the two setups is a jump to `abort` (`stopAt`).
+- `TOPOLOGY`'s setup is a jump to `abort` (`stopAt`), `POOL`'s one to `alloc::handle_alloc_error`.
 
 `stand_ok`: the labels of such a host are good if those of the host with the pinned functions are. No check of the
 labels runs again. `runtime_pinned`: all of `RuntimeContracts` holds on it, with the pinned `Once::call`.
@@ -29,12 +29,15 @@ open ProverAsm.Witness ProverAsm.Witness.SeqHost ProverAsm.Witness.PlaceHost Pro
 
 @[expose] public section
 
-/-- A setup that stops: a jump to `abort`. -/
-def stopAt (l : Label) : List Directive :=
-  [.label l, .instr (.regular .W64 .W64 (.jmp (.rel (.sub (.label "abort") .after_current_instruction))))]
+/-- A stand-in for the function `l`: a jump to `t`. -/
+def jumpTo (l t : Label) : List Directive :=
+  [.label l, .instr (.regular .W64 .W64 (.jmp (.rel (.sub (.label t) .after_current_instruction))))]
 
-/-- The two setups, both stopping. -/
-def stops : Program := stopAt topologyInitLabel ++ stopAt poolInitLabel
+/-- A setup that stops: a jump to `abort`. -/
+abbrev stopAt (l : Label) : List Directive := jumpTo l "abort"
+
+/-- The two setups, both stopping: `POOL`'s goes to the function for a failed allocation, one of its named ends. -/
+def stops : Program := stopAt topologyInitLabel ++ jumpTo poolInitLabel handleAllocErrorLabel
 
 /-- The labels of the stand-ins. -/
 def standLabels : List Label := [topologyInitLabel, poolInitLabel, drainLabel]
@@ -215,13 +218,17 @@ theorem stand_ok
 section
 variable [Host] {k kc ks ko kt B : Nat}
 
+/-- **A jump gets to its target.** -/
+theorem jumpTo_run {l t : Label} (hp : NativeRustcX64.Placed (jumpTo l t) k) (m : MachineData) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! t) ⟨m, Kraken.label! l⟩ := by
+  rw [show Kraken.label! l = Host.addrOf k from hp.label (j := 0) rfl]
+  have hx : exec (jumpTo l t) (init []) = some (init [], .jump t) := rfl
+  exact exec_at (st := ⟨m, Host.addrOf k⟩) hp.1 hx (Env.wf_nil _) (fun _ h ↦ nomatch h) rfl (match_nil _) fun st _ hpc ↦ .done _ hpc
+
 /-- A setup that stops meets each contract that lets it stop. -/
 theorem stopAt_spec {l : Label} (hp : NativeRustcX64.Placed (stopAt l) k) {P : MachineData → Prop}
-    {Q : MachineData → MachineData → Prop} : SpecOrStop (Kraken.label! l) P Q := fun m _ ↦ by
-  rw [show Kraken.label! l = Host.addrOf k from hp.label (j := 0) rfl]
-  have hx : exec (stopAt l) (init []) = some (init [], .jump "abort") := rfl
-  refine exec_at (st := ⟨m, Host.addrOf k⟩) hp.1 hx (Env.wf_nil _) (fun _ h ↦ nomatch h) rfl (match_nil _)
-    fun st _ hpc ↦ .done _ (.inr ⟨"abort", by decide +kernel, hpc⟩)
+    {Q : MachineData → MachineData → Prop} : SpecOrStop (Kraken.label! l) P Q := fun m _ ↦
+  (jumpTo_run hp m).mono fun _ hpc ↦ .inr ⟨"abort", by decide +kernel, hpc⟩
 
 /-- **The runtime's contracts hold on each host that places the library, rustc's `memcpy` and `memset`, the pinned
 `Once::call`, and the stand-ins** for `drain` and the two setups at the labels of the pinned functions: at every stack
@@ -231,12 +238,12 @@ theorem runtime_pinned (hp : NativeRustcX64.Placed (libcOf { topology := lt, onc
     (hc : NativeRustcX64.Placed Common.Memcpy.code kc) (hs : NativeRustcX64.Placed Common.Memset.code ks)
     (ho : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code ko)
     (ht : NativeRustcX64.Placed (stopAt topologyInitLabel) kt) {kq : Nat}
-    (hq : NativeRustcX64.Placed (stopAt poolInitLabel) kq) {S : Nat} (hf : RuntimeFits (wrt B) S) (Sw off : Nat) :
+    (hq : NativeRustcX64.Placed (jumpTo poolInitLabel handleAllocErrorLabel) kq) {S : Nat} (hf : RuntimeFits (wrt B) S) (Sw off : Nat) :
     RuntimeContracts (wrt B) S Sw (BitVec.ofNat 64 tlsBase)
       (BitVec.ofNat 64 tlsBase + addrOf workerIdDtpoffLabel) off :=
   have C := cContracts (B := B) (S := S) hp hno hc hs
   ⟨⟨hf, rfl, C.memcpy, C.memmove, C.memset, C.bcmp, C.malloc, C.calloc, C.realloc, C.memalign, C.free, C.futexWake,
-    C.tls, C.plt, C.log10, C.cxa, fun _ ↦ stopAt_spec ht, fun _ _ ↦ stopAt_spec hq, drain_pinned hp hno hc hs ho,
+    C.tls, C.plt, C.log10, C.cxa, fun _ ↦ stopAt_spec ht, fun _ _ m _ ↦ (jumpTo_run hq m).mono fun _ h ↦ .inr (.alloc (.inl h)), drain_pinned hp hno hc hs ho,
     OnceWalk.onceCall_spec ho⟩, fun _ _ _ ↦ drain_pinned hp hno hc hs ho, fun _ ↦ OnceWalk.onceCall_spec ho⟩
 
 end

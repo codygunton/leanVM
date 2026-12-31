@@ -155,7 +155,7 @@ theorem Call.ip_shared (hp : Pre c)
   have hRt : RtPre c.rt c.S c.σ c.m0 := hp.pre.2.2.1
   have hsh : ∀ q, PoolBytes c.σ c.T c.pool c.wp c.cell c.sc.tbs c.m0.dmem q →
       ¬ scratchRet c.m0 c.S q ∧ GotApart q 1 := by
-    obtain ⟨-, rs, -, hSA⟩ := hp.sharedApart
+    obtain ⟨-, rs, _, -, -, hSA⟩ := hp.sharedApart
     exact fun q h => ⟨(hSA.2.2.2.1 q h).1, (hSA.2.2.2.1 q h).2.2.1⟩
   rcases hq with hq | ⟨l, hl, hq⟩
   · rcases ip_cases hp.fr_nw hq with ⟨hf, h40, -⟩ | hq

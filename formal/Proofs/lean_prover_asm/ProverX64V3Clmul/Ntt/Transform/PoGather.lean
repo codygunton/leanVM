@@ -104,12 +104,13 @@ variable [Host] {k : Nat} {c : Call} {Sc S : Nat} {it ev tb : BitVec 64} {σ : R
 
 /-! ## The job's bytes at the entry -/
 
-/-- **A byte of the inputs is none of the pool's**, and none of the words that a worker's start only reads. -/
+/-- **A byte of the inputs is none of the pool's**, and a byte of the window is none of the words that a worker's start only reads. -/
 theorem Pre.input_pool (hp : Pre c) (hN : NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N) {q : BitVec 64}
     (hq : InRegions (c.inRs ev tb) q) :
-    ¬ PoolBytes c.σ c.T c.pool c.wp c.cell c.sc.tbs c.m0.dmem q ∧ (2 ≤ c.T → ¬ ThreadRo q) := by
+    ¬ PoolBytes c.σ c.T c.pool c.wp c.cell c.sc.tbs c.m0.dmem q ∧
+      (2 ≤ c.T → InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → ¬ ThreadRo q) := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev', tb', hntt, -, -, -, -, -, -, -, -, -, -, -,
-    -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hSA, -⟩ := hp.pre
+    -, -, -, -, -, -, -, -, -, -, -, -, -, hR, -, -, -, hSA, -⟩ := hp.pre
   obtain ⟨rfl, rfl⟩ := ntt_unique hN hntt
   obtain ⟨-, -, -, hsh, hro, -⟩ := hSA
   obtain ⟨r, hr, hin⟩ := hq
@@ -122,8 +123,9 @@ theorem Pre.input_pool (hp : Pre c) (hN : NttAt c.m0.dmem (reg c.m0 .rsi) ev tb 
     rw [hl]
     exact (List.mem_append.mp hr).elim (fun h => List.mem_append_left _ (List.mem_cons_of_mem _ h))
       fun h => List.mem_append_right _ (List.mem_cons_of_mem _ h)
+  have hw : (c.a.w, 8 * (c.a.windowRows * c.a.numNtts)) ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb := by simp [TransformArgs.regions]
   exact ⟨fun h => (hsh q h).2.2.2 ⟨r, List.mem_append_right _ hrs, hin⟩,
-    fun hT h => absurd ((hro hT q h).2.2.2.2 r hrs hin) List.not_mem_nil⟩
+    fun hT hx h => hR.not_ro hw hx ((hro hT q h).2.2.2.2 _ (List.mem_append_left _ hw) hx)⟩
 
 /-- **The window's words are apart from the other inputs.** -/
 theorem Pre.window_apart (hp : Pre c) (hN : NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N) {q : BitVec 64}
@@ -138,21 +140,20 @@ theorem Pre.window_apart (hp : Pre c) (hN : NttAt c.m0.dmem (reg c.m0 .rsi) ev t
         (c.a.src, 32) :: ((c.a.msgPtr, 8 * c.a.msg.length) :: (nttRegions (reg c.m0 .rsi) ev tb c.a.N ++
           tableRegions transformTables)) := by
     simp only [TransformArgs.regions, List.cons_append, List.nil_append]
-  obtain ⟨hall, hpw⟩ := hR
-  rw [hl] at hall hpw
-  obtain ⟨-, hpw1⟩ := List.pairwise_cons.mp hpw
-  obtain ⟨p1, hpw2⟩ := List.pairwise_cons.mp hpw1
-  obtain ⟨p2, -⟩ := List.pairwise_cons.mp hpw2
+  have nw : ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables, NoWrap r.1 r.2 :=
+    fun _ h => (hR.entry h).1.1
+  rw [hl] at nw
+  obtain ⟨pb, p2⟩ := window_split hR
   have mw : (c.a.w, 8 * (c.a.windowRows * c.a.numNtts)) ∈ (reg c.m0 .rdi, 48) :: (c.a.win, windowBytes) ::
       (c.a.w, 8 * (c.a.windowRows * c.a.numNtts)) :: (c.a.src, 32) :: ((c.a.msgPtr, 8 * c.a.msg.length) ::
         (nttRegions (reg c.m0 .rsi) ev tb c.a.N ++ tableRegions transformTables)) :=
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
   intro hin
   rcases hr with rfl | hr
-  · exact Fragment.not_apart (hall _ (List.mem_cons_of_mem _ List.mem_cons_self)).1.1 (hall _ mw).1.1 hin hq
-      (p1 _ List.mem_cons_self)
-  · exact Fragment.not_apart (hall _ mw).1.1 (hall r (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
-      (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr))))).1.1 hq hin (p2 r (List.mem_cons_of_mem _ hr))
+  · exact Fragment.not_apart (nw _ (List.mem_cons_of_mem _ List.mem_cons_self)) (nw _ mw) hin hq
+      (pb (c.a.win, windowBytes) (List.mem_cons_of_mem _ List.mem_cons_self))
+  · exact Fragment.not_apart (nw _ mw) (nw r (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+      (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr))))) hq hin (p2 r (List.mem_cons_of_mem _ hr))
 
 /-! ## The job's bytes at `drain`'s entry -/
 
@@ -358,7 +359,7 @@ theorem DrainEntry.gsite (E : DrainEntry passSite c it k S c.sc.lines σ m0.dmem
     subst hD
     refine free_write (rt := c.rt) (S' := S) (σ0 := c.σ) (σ := σ) (sc := c.sc) (md := m) (m := c.m0) (job := c.passJob)
       (lines := c.sc.lines) (c0 := 0) (stk := stk) (mem := mem) (priv := fun _ => False) (stop := stop) f.pool f.off.2.1
-      (ht.windowVt q hq) (fun hr => ?_) (hslot q) ((hp.input_pool hN hq').2 h.two)
+      (ht.windowVt q hq) (fun hr => ?_) (hslot q) ((hp.input_pool hN hq').2 h.two hq)
     obtain ⟨ev', tb', hN', -, -, hI'⟩ := hp.inputs hin
     obtain ⟨rfl, rfl⟩ := ntt_unique hN hN'
     rw [show rspOf m = c.fbase from E.rsp] at hr

@@ -222,12 +222,13 @@ theorem sinkCallPre_keep {cx : Ctx} {a : BitVec 64} {Ss : Nat} {σ : RtState} {k
 theorem errno_start (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hT : 2 ≤ T) {q : BitVec 64}
     (hq : InRange (gotAddr "__errno_location") 8 q) :
     (m0.dmem.get? q).isSome ∧ ¬ scratchRet m0 S q ∧ ¬ σ0.own q ∧ GotApart q 1 ∧ ¬ InRegions (sc.regions T) q ∧
-      ¬ Fragment.InFrag m0 2888 q ∧ ¬ InRegions (rsK m0 msg) q := by
+      ¬ Fragment.InFrag m0 2888 q ∧ ¬ InRegions ((proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0) q := by
   obtain ⟨-, -, -, -, ⟨-, -, -, -, hro, hst⟩, -⟩ := h.2.2.1
   have hth : ThreadRo q := .inl (.inl ⟨"__errno_location", by decide, hq⟩)
   obtain ⟨h1, h2, h3, h4, h5⟩ := hro hT q hth
-  exact ⟨(hst hT).1 q (.inr hth), h1, h2, h3, h4, fun hf => absurd (h5 _ List.mem_cons_self hf) List.not_mem_nil,
-    fun ⟨r, hr, hin⟩ => absurd (h5 r (List.mem_cons_of_mem _ (List.mem_append_left _ hr)) hin) List.not_mem_nil⟩
+  exact ⟨(hst hT).1 q (.inr hth), h1, h2, h3, h4, fun hf => commitRo_not_frame (h5 _ List.mem_cons_self hf),
+    fun ⟨r, hr, hin⟩ => h.regionsRo.not_ro hr hin (h5 r (List.mem_cons_of_mem _ (List.mem_append_left _
+      (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr))))) hin)⟩
 
 end
 

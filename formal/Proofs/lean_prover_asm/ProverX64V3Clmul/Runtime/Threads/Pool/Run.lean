@@ -25,10 +25,11 @@ no worker is joined, the close, and the rest of thread 0's code away from both w
 namespace ProverAsm.Threads.Pool
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64 ProverX64V3Clmul.Pool
+open ProverAsm.Threads.DrainWalk (wordOf_tr in_lt)
 
 /-- **The pool's invariant**: the buffer clause and the settled pool. -/
-def PoolInv (phaseW : MachineState → WPhase) (T : Nat) (p : BitVec 64) (S : Sys MachineState DataMem Ent) : Prop :=
-  BufC phaseW T p S ∧ Settled phaseW T p S
+def PoolInv (J : Nat → Prop) (T : Nat) (p : BitVec 64) (S : Sys MachineState DataMem Ent) : Prop :=
+  BufC J T p S ∧ Settled J T p S
 
 /-- **An invariant along a run, by strong induction**: it holds at the start, and at each moment once it has held up
 to there. -/
@@ -46,18 +47,23 @@ theorem inv_run {M : Type} (s : Nat → M) (P : M → Prop) (h0 : P (s 0))
   exact fun m ↦ this m m (Nat.le_refl _)
 
 section
-variable {phaseW : MachineState → WPhase} {T : Nat} {p : BitVec 64}
+variable {J J' : Nat → Prop} {T : Nat} {p : BitVec 64}
+
+/-- **The same state with a status that agrees** keeps the invariant. -/
+theorem poolInv_congr {S : Sys MachineState DataMem Ent} (h : ∀ j, 1 ≤ j → (J' j ↔ J j)) (hi : PoolInv J T p S) :
+    PoolInv J' T p S :=
+  ⟨⟨hi.1.workers, hi.1.one, hi.1.shape, by rw [joinedAny_same h]; exact hi.1.quiet⟩, settled_same hi.2 h rfl rfl⟩
 
 open Classical in
 /-- **A step that changes neither word nor who is joined, and buffers no entry on the words**, keeps the
 invariant. Thread `i`'s buffer is as it was, or has one more group `es`, off the words. -/
-theorem poolInv_quiet {S S' : Sys MachineState DataMem Ent} {i : Nat} {es : List Ent} (h : PoolInv phaseW T p S)
-    (hj : ∀ j, IsJoined phaseW S' j ↔ IsJoined phaseW S j)
+theorem poolInv_quiet {S S' : Sys MachineState DataMem Ent} {i : Nat} {es : List Ent} (h : PoolInv J T p S)
+    (hj : ∀ j, 1 ≤ j → (J' j ↔ J j))
     (he : (wordsAt S'.mem p).entry = (wordsAt S.mem p).entry)
     (hx : (wordsAt S'.mem p).exited = (wordsAt S.mem p).exited)
     (hoth : ∀ j, j ≠ i → S'.buf j = S.buf j)
     (hbi : S'.buf i = S.buf i ∨ (S'.buf i = S.buf i ++ [es] ∧ ∀ e ∈ es, ¬ OnWords p e)) :
-    PoolInv phaseW T p S' := by
+    PoolInv J' T p S' := by
   obtain ⟨hc, hs⟩ := h
   have hb0 : wordEnts p (S'.buf 0) = wordEnts p (S.buf 0) ∧
       ∀ g ∈ S'.buf 0, g ∈ S.buf 0 ∨ ∀ e ∈ g, ¬ OnWords p e := by
@@ -92,20 +98,20 @@ theorem poolInv_quiet {S S' : Sys MachineState DataMem Ent} {i : Nat} {es : List
   · rw [hb0.1, he, joinedAny_same hj]; exact hc.quiet
 
 /-- With the entry word open, thread 0 buffers neither store of `0`. -/
-theorem wordEnts_nil_of_open {S : Sys MachineState DataMem Ent} (hc : BufC phaseW T p S)
+theorem wordEnts_nil_of_open {S : Sys MachineState DataMem Ent} (hc : BufC J T p S)
     (ho : ¬ Closed (wordsAt S.mem p).entry) : wordEnts p (S.buf 0) = [] :=
   Classical.byContradiction fun h ↦ ho (hc.quiet h).1
 
 /-- With a worker joined, thread 0 buffers neither store of `0`. -/
-theorem wordEnts_nil_of_joined {S : Sys MachineState DataMem Ent} (hc : BufC phaseW T p S) {i : Nat} (hi : 1 ≤ i)
-    (hT : i < T) (hj : IsJoined phaseW S i) : wordEnts p (S.buf 0) = [] :=
+theorem wordEnts_nil_of_joined {S : Sys MachineState DataMem Ent} (hc : BufC J T p S) {i : Nat} (hi : 1 ≤ i)
+    (hT : i < T) (hj : J i) : wordEnts p (S.buf 0) = [] :=
   Classical.byContradiction fun h ↦ not_joined_of_zero (hc.quiet h).2 hi hT hj
 
 /-- **A move that empties no buffer's words and leaves thread 0's buffer with none** keeps the clause, whatever it
 does to the words in memory. -/
-theorem bufC_nil {S S' : Sys MachineState DataMem Ent} {i : Nat} (hc : BufC phaseW T p S)
+theorem bufC_nil {S S' : Sys MachineState DataMem Ent} {i : Nat} (hc : BufC J T p S)
     (h0 : wordEnts p (S.buf 0) = []) (hoth : ∀ j, j ≠ i → S'.buf j = S.buf j) (hbi : S'.buf i = S.buf i) :
-    BufC phaseW T p S' := by
+    BufC J' T p S' := by
   have hb : ∀ j, S'.buf j = S.buf j := fun j ↦ by
     by_cases h : j = i
     · subst h; exact hbi
@@ -140,45 +146,170 @@ theorem direct_bufs (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc) {S 
   | resume ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
   | spawn _ ht' _ _ _ hs => rw [ht] at ht'; cases ht'; exact absurd (hsp _ _ _ _ hs.1) hl
 
+/-- **The pool's invariant at moment `m` of a run**, with the history status of the workers. -/
+abbrev PoolAt (r : Run (arch lib Call Spawn)) (p : BitVec 64) (T m : Nat) : Prop :=
+  PoolInv (fun j ↦ JoinedH r p j m) T p (r.s m)
+
+/-- **The words of a pool at a moment, unchanged.** -/
+def WordsSame (r : Run (arch lib Call Spawn)) (p : BitVec 64) (m : Nat) : Prop :=
+  (wordsAt (r.s (m + 1)).mem p).entry = (wordsAt (r.s m).mem p).entry ∧
+    (wordsAt (r.s (m + 1)).mem p).exited = (wordsAt (r.s m).mem p).exited
+
+/-- At a step of thread `i`, every other thread's status is as it was. -/
+theorem joinedH_others {r : Run (arch lib Call Spawn)} {p : BitVec 64} {m i : Nat} (hw : r.who m = i) :
+    ∀ j, j ≠ i → (JoinedH r p j (m + 1) ↔ JoinedH r p j m) :=
+  fun _ hji ↦ joinedH_other fun h ↦ hji (h.1.symm.trans hw)
+
+/-- **A move that leaves both words and empties no buffer's words** keeps the invariant: thread 0's buffer is as it
+was or empty, and every entry of a worker's buffer was there before or is off the words. -/
+theorem poolInv_same {r : Run (arch lib Call Spawn)} {p : BitVec 64} {T m : Nat} (hws : WordsSame r p m)
+    (hb0 : (r.s (m + 1)).buf 0 = (r.s m).buf 0 ∨ (r.s (m + 1)).buf 0 = [])
+    (hbw : ∀ j, j ≠ 0 → ∀ e ∈ ((r.s (m + 1)).buf j).flatten, e ∈ ((r.s m).buf j).flatten ∨ ¬ OnWords p e)
+    (hinv : PoolAt r p T m) : PoolAt r p T (m + 1) := by
+  obtain ⟨he, hx⟩ := hws
+  have hj : ∀ j, 1 ≤ j → (JoinedH r p j (m + 1) ↔ JoinedH r p j m) := fun _ _ ↦ joinedH_same he hx
+  have hja := joinedAny_same (J' := fun j ↦ JoinedH r p j (m + 1)) (J := fun j ↦ JoinedH r p j m) (T := T) hj
+  obtain ⟨hc, hset⟩ := hinv
+  refine ⟨⟨fun j hj0 g hg e he' ↦ ?_, ?_, ?_, ?_⟩,
+    settled_same (J' := fun j ↦ JoinedH r p j (m + 1)) (J := fun j ↦ JoinedH r p j m) hset hj he hx⟩
+  · rcases hbw j hj0 e (List.mem_flatten.2 ⟨g, hg, he'⟩) with h | h
+    · obtain ⟨g', hg', he''⟩ := List.mem_flatten.1 h
+      exact hc.workers j hj0 g' hg' e he''
+    · exact h
+  all_goals rcases hb0 with h | h <;> rw [h]
+  · exact hc.one
+  · exact fun g hg ↦ by cases hg
+  · rw [hx]; exact hc.shape
+  · exact .inl rfl
+  · rw [he, hja]; exact hc.quiet
+  · exact fun h ↦ absurd rfl h
+
+/-- **A step of thread `i`** keeps every other buffer or empties it (a spawned thread's); memory is as it was, or
+thread `i`'s buffer was empty and is empty after (so its view is memory, before and after). -/
+theorem step_bufs {S S' : Sys MachineState DataMem Ent} {i : Nat} (h : Step (arch lib Call Spawn) i S S') :
+    (∀ j, j ≠ i → S'.buf j = S.buf j ∨ S'.buf j = []) ∧ (S'.mem = S.mem ∨ (S.buf i = [] ∧ S'.buf i = [])) := by
+  cases h with
+  | exec => exact ⟨fun j hj ↦ .inl (by simp [Sys.set, hj]), .inl rfl⟩
+  | execD _ _ _ _ hb => exact ⟨fun j hj ↦ .inl (by simp [Sys.set, hj]), .inr ⟨hb, by simp [Sys.set]⟩⟩
+  | sleep => exact ⟨fun j hj ↦ .inl (by simp [Sys.set, hj]), .inl rfl⟩
+  | wake _ _ _ hb => exact ⟨fun _ _ ↦ .inl rfl, .inr ⟨hb, hb⟩⟩
+  | spurious => exact ⟨fun j hj ↦ .inl (by simp [Sys.set, hj]), .inl rfl⟩
+  | resume _ _ hb => exact ⟨fun j hj ↦ .inl (by simp [Sys.set, hj]), .inr ⟨hb, by simp [Sys.set]⟩⟩
+  | spawn j _ _ hb =>
+    refine ⟨fun j' _ ↦ ?_, .inr ⟨hb, ?_⟩⟩
+    · by_cases h : j' = j <;> simp [h]
+    · by_cases h : i = j <;> simp [h, hb]
+
+/-- **A step of thread `i` that keeps the words on its view leaves them in memory**: memory is as it was, or the
+thread's view is memory before and after. -/
+theorem wordsSame_of_quietAt {r : Run (arch lib Call Spawn)} {p : BitVec 64} {m i : Nat}
+    (hs : Step (arch lib Call Spawn) i (r.s m) (r.s (m + 1))) (hq : Lift.QuietAt r i (WordByte p) m) :
+    WordsSame r p m := by
+  obtain ⟨-, hmem⟩ := step_bufs hs
+  have hk := hq.1
+  rcases hmem with h | ⟨h0, h1⟩
+  · exact ⟨by simp only [wordsAt, h], by simp only [wordsAt, h]⟩
+  have e0 : (r.s m).view (arch lib Call Spawn) i = (r.s m).mem := by simp [Sys.view, Arch.view, h0]
+  have e1 : (r.s (m + 1)).view (arch lib Call Spawn) i = (r.s (m + 1)).mem := by simp [Sys.view, Arch.view, h1]
+  rw [e0, e1] at hk
+  exact ⟨show wordOf _ (entryAt p) 8 = wordOf _ (entryAt p) 8 from
+      wordOf_tr fun n hn ↦ hk _ (.inl (in_lt hn (by decide))),
+    show wordOf _ (exitedAt p) 8 = wordOf _ (exitedAt p) 8 from
+      wordOf_tr fun n hn ↦ hk _ (.inr (in_lt hn (by decide)))⟩
+
+/-- **A worker stays joined while its steps are quiet on the words**: from its join through the rest of its loop
+to `drain` and every step of `drain`, up to its exit. -/
+theorem joinedH_stays {r : Run (arch lib Call Spawn)} {p : BitVec 64} {i n : Nat} (hn : JoinedH r p i n) :
+    ∀ e, Lift.Quiet r i (WordByte p) n (n + e) → JoinedH r p i (n + e)
+  | 0, _ => hn
+  | e + 1, hq => by
+    have ih := joinedH_stays hn e fun j h1 h2 hj ↦ hq j h1 (by omega) hj
+    by_cases hIS : Lift.IS r i (n + e)
+    · obtain ⟨he, hx⟩ := wordsSame_of_quietAt hIS.2 (hq _ (by omega) (by omega) hIS)
+      exact (joinedH_same he hx).2 ih
+    · exact (joinedH_other hIS).2 ih
+
+/-- **A worker's step that keeps the words on its view and buffers none of them** (`QuietAt` of `drain`'s `F` for
+a worker, the entry word and `exited`) keeps the invariant: it leaves both words in memory, and so every status. This
+is every step of a worker but its join and its exit: the segments of its loop, its loads, and `drain`'s steps
+(`drain_safe`), whatever their places. -/
+theorem poolInv_worker {r : Run (arch lib Call Spawn)} {p : BitVec 64} {T m i : Nat} (hi : 1 ≤ i)
+    (hs : Step (arch lib Call Spawn) i (r.s m) (r.s (m + 1))) (hq : Lift.QuietAt r i (WordByte p) m)
+    (hinv : PoolAt r p T m) : PoolAt r p T (m + 1) := by
+  have hbo := (step_bufs hs).1
+  have hbuf := hq.2
+  refine poolInv_same (wordsSame_of_quietAt hs hq) (hbo 0 (by omega)) (fun j hj0 e he ↦ ?_) hinv
+  by_cases hji : j = i
+  · subst hji
+    exact (hbuf e he).imp id fun h ⟨x, hx, hw⟩ ↦ h x hx hw
+  · rcases hbo j hji with h | h <;> rw [h] at he
+    · exact .inl he
+    · cases he
+
+/-- **The entry word, while open, stays below `2^63 - 1`** (OPEN; an internal premise of the pool line, never of an
+end statement). Each worker joins once per generation value it reads, and in one window (from the opening's store of
+`0` to the entry word landing, to the close) the generation moves once, at the opening's bump: so each worker joins
+at most three times per window (once on a value read before the window, then on the values before and after the
+bump), and the entry word's joins are at most `3 (T - 1) < 2^63 - 1` for `T < 2^32`. Deriving it needs each worker's
+last generation through its whole loop (the parking path, and across `drain`) and that only thread 0 bumps the
+generation, at its openings. -/
+def JoinsBounded (r : Run (arch lib Call Spawn)) (p : BitVec 64) : Prop :=
+  ∀ m, ¬ Closed (wordsAt (r.s m).mem p).entry → (wordsAt (r.s m).mem p).entry + 1 < closedBit
+
 /-- **A worker's join keeps the invariant**: a success needs the entry word open (it held RAX, below `2^63`), so
-thread 0 buffers neither store of `0`; a failure changes nothing. The entry word stays below `2^63 - 1` (no
-dispatch has that many joins). -/
+thread 0 buffers neither store of `0`; a failure changes nothing. The worker was not joined (it is in its loop), and
+the entry word stays below `2^63 - 1` (`JoinsBounded`). -/
 theorem poolInv_join (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
-    (hp : Placed Closure0Closure1Closure12.code k) {D : MachineState → Prop}
-    (hD : ∀ st j, D st → st.pc ≠ Host.addrOf (k + j)) {T i : Nat} (hi : 1 ≤ i) (hT : i < T)
-    {S S' : Sys MachineState DataMem Ent} {t : Thr MachineState} {p sp : BitVec 64} (ht : S.thr i = some t)
-    (hr : t.mode = .run) (hj : AtJoin k sp p t.st) (hl : ¬ lib (Host.addrOf (k + 201)))
-    (hnw : NoWrap p poolBytes) (hmap : Mapped S.mem (entryAt p) 8) (hc : (wordsAt S.mem p).entry + 1 < closedBit)
-    (hinv : PoolInv (phaseW k D) T p S) (hs : Step (arch lib Call Spawn) i S S') : PoolInv (phaseW k D) T p S' := by
-  obtain ⟨⟨hpc, -, hb, -⟩, hcx, hax⟩ := hj
+    (hp : Placed Closure0Closure1Closure12.code k) {r : Run (arch lib Call Spawn)} {m T i : Nat} (hi : 1 ≤ i)
+    (hT : i < T) (hw : r.who m = i) (hs : Step (arch lib Call Spawn) i (r.s m) (r.s (m + 1)))
+    {t : Thr MachineState} {p : BitVec 64} (ht : (r.s m).thr i = some t) (hr : t.mode = .run)
+    (hpc : t.st.pc = Host.addrOf (k + 201)) (hb : reg t.st.data .r14 = p)
+    (hcx : (reg t.st.data .rcx).toNat = (reg t.st.data .rax).toNat + 1) (hax : (reg t.st.data .rax).toNat < 2 ^ 63)
+    (hl : ¬ lib (Host.addrOf (k + 201))) (hnw : NoWrap p poolBytes) (hmap : Mapped (r.s m).mem (entryAt p) 8)
+    (hjb : JoinsBounded r p)
+    (hn0 : ¬ JoinedH r p i m) (hinv : PoolAt r p T m) : PoolAt r p T (m + 1) := by
   have hbufs := direct_bufs hsp ht hr (hpc ▸ hl) (by rw [hpc]; exact fun e ↦ hl (e ▸ hsys))
     (flushAt_lock (hp.1.getElem?_of joinD_at rfl) hpc) hs
-  obtain ⟨hn0, hoth, ⟨hw, h1, he, hx⟩ | ⟨h1, hmem⟩⟩ := join_step hsys hsp hp hD ht hr hpc hl hb hnw hmap hcx hs
-  · have hopen : ¬ Closed (wordsAt S.mem p).entry := by unfold Closed closedBit; omega
+  obtain ⟨-, _l, -, -, -, ⟨-, hrax, he, hx⟩ | ⟨-, hmem⟩⟩ := join_step hsys hsp hp ht hr hpc hl hb hnw hmap hcx hs
+  · have hopen : ¬ Closed (wordsAt (r.s m).mem p).entry := by unfold Closed closedBit; omega
+    have hc := hjb m hopen
     refine ⟨bufC_nil hinv.1 (wordEnts_nil_of_open hinv.1 hopen) (fun j _ ↦ hbufs j) (hbufs i), ?_⟩
     rcases hinv.2 with hbal | ⟨hcl, -⟩
-    · exact .inl (balance_join hbal hi hT hn0 h1 hoth he hc hx)
+    · exact .inl (balance_join hbal hi hT hn0 (joinedH_join ⟨hw, hs⟩ he) (joinedH_others hw) he hc hx)
     · exact absurd hcl hopen
-  · refine poolInv_quiet (i := i) (es := []) hinv (fun j ↦ ?_) (by rw [wordsAt, wordsAt, hmem])
-      (by rw [wordsAt, wordsAt, hmem]) (fun j _ ↦ hbufs j) (.inl (hbufs i))
-    by_cases hji : j = i
-    · subst hji; exact ⟨fun h ↦ absurd h h1, fun h ↦ absurd h hn0⟩
-    · exact hoth j hji
+  · exact poolInv_same ⟨by simp only [wordsAt, hmem], by simp only [wordsAt, hmem]⟩ (.inl (hbufs 0))
+      (fun j _ e he ↦ .inl (by rw [hbufs j] at he; exact he)) hinv
 
-/-- **A worker's exit keeps the invariant**: the worker is joined, so thread 0 buffers neither store of `0`. -/
+/-- While a worker is joined, the pool is balanced. -/
+theorem balance_of_joined {r : Run (arch lib Call Spawn)} {p : BitVec 64} {m T i : Nat} (hi : 1 ≤ i) (hT : i < T)
+    (hn : JoinedH r p i m) (hinv : PoolAt r p T m) : Balance (fun j ↦ JoinedH r p j m) T p (r.s m) :=
+  hinv.2.resolve_right fun ⟨_, h0⟩ ↦ not_joined_of_zero (J := fun j ↦ JoinedH r p j m) h0 hi hT hn
+
+/-- While a worker is joined, `exited` is below `2^64 - 1`: it is at most the joins, below `2^63`. -/
+theorem exited_lt {r : Run (arch lib Call Spawn)} {p : BitVec 64} {m T i : Nat} (hi : 1 ≤ i) (hT : i < T)
+    (hn : JoinedH r p i m) (hinv : PoolAt r p T m) : (wordsAt (r.s m).mem p).exited + 1 < 2 ^ 64 := by
+  have hbal := balance_of_joined hi hT hn hinv
+  have hlt := Nat.mod_lt (wordsAt (r.s m).mem p).entry (show 0 < closedBit by decide)
+  unfold Balance joins at hbal
+  unfold closedBit at hlt hbal
+  omega
+
+/-- **A worker's exit keeps the invariant**: the worker is joined (it returned from `drain`), so thread 0 buffers
+neither store of `0`. -/
 theorem poolInv_exit (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
-    (hp : Placed Closure0Closure1Closure12.code k) {D : MachineState → Prop}
-    (hD : ∀ st j, D st → st.pc ≠ Host.addrOf (k + j)) {T i : Nat} (hi : 1 ≤ i) (hT : i < T)
-    {S S' : Sys MachineState DataMem Ent} {t : Thr MachineState} {p : BitVec 64} (ht : S.thr i = some t)
-    (hr : t.mode = .run) (hpc : t.st.pc = Host.addrOf (k + 205)) (hl : ¬ lib (Host.addrOf (k + 205)))
-    (hb : reg t.st.data .r14 = p) (hnw : NoWrap p poolBytes) (hmap : Mapped S.mem (exitedAt p) 8)
-    (hxe : (wordsAt S.mem p).exited + 1 < 2 ^ 64) (hinv : PoolInv (phaseW k D) T p S)
-    (hs : Step (arch lib Call Spawn) i S S') : PoolInv (phaseW k D) T p S' := by
+    (hp : Placed Closure0Closure1Closure12.code k) {r : Run (arch lib Call Spawn)} {m T i : Nat} (hi : 1 ≤ i)
+    (hT : i < T) (hw : r.who m = i) (hs : Step (arch lib Call Spawn) i (r.s m) (r.s (m + 1)))
+    {t : Thr MachineState} {p : BitVec 64} (ht : (r.s m).thr i = some t) (hr : t.mode = .run)
+    (hpc : t.st.pc = Host.addrOf (k + 205)) (hl : ¬ lib (Host.addrOf (k + 205))) (hb : reg t.st.data .r14 = p)
+    (hnw : NoWrap p poolBytes) (hmap : Mapped (r.s m).mem (exitedAt p) 8) (hn : JoinedH r p i m)
+    (hinv : PoolAt r p T m) : PoolAt r p T (m + 1) := by
+  have hbal := balance_of_joined hi hT hn hinv
+  have hxe := exited_lt hi hT hn hinv
   have hbufs := direct_bufs hsp ht hr (hpc ▸ hl) (by rw [hpc]; exact fun e ↦ hl (e ▸ hsys))
     (flushAt_lock (hp.1.getElem?_of exitD_at rfl) hpc) hs
-  have hjd : IsJoined (phaseW k D) S i := isJoined_iff.2 ⟨_, ht, .inl (.inr (.inr (.inr hpc)))⟩
-  exact ⟨bufC_nil hinv.1 (wordEnts_nil_of_joined hinv.1 hi hT hjd) (fun j _ ↦ hbufs j) (hbufs i),
-    settled_exit hsys hsp hp hD hi hT ht hr hpc hl hb hnw hmap hxe hinv.2 hs⟩
+  obtain ⟨-, -, he, hx⟩ := exit_step hsys hsp hp ht hr hpc hl hb hnw hmap hxe hs
+  exact ⟨bufC_nil hinv.1 (wordEnts_nil_of_joined hinv.1 hi hT hn) (fun j _ ↦ hbufs j) (hbufs i),
+    .inl (balance_exit hbal hi hT hn (joinedH_exit ⟨hw, hs⟩ he hx) (joinedH_others hw) he hx)⟩
 
 end
 
@@ -231,27 +362,120 @@ variable [Host] {lib : Int64 → Prop} {Call : LibCalls}
   {Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop}
 
 /-- **The pool's invariant along a run**: it holds at the start, and every step keeps it once it has held up to the
-step's moment (flushes keep it by `bufC_flush`; the steps of the workers by `poolInv_quiet`, `poolInv_join`,
-`poolInv_exit`; thread 0's are the sites'). -/
-theorem poolInv_run {phaseW : MachineState → WPhase} {T : Nat} {p : BitVec 64} (r : Run (arch lib Call Spawn))
-    (h0 : PoolInv phaseW T p (r.s 0))
-    (hstep : ∀ m, (∀ m' ≤ m, PoolInv phaseW T p (r.s m')) →
-      Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → PoolInv phaseW T p (r.s (m + 1))) :
-    ∀ m, PoolInv phaseW T p (r.s m) :=
-  inv_run r.s _ h0 fun m ih ↦ by
+step's moment (flushes keep it by `bufC_flush`, and change no status; the steps of the workers by `poolInv_quiet`,
+`poolInv_join`, `poolInv_exit`; thread 0's are the sites'). -/
+theorem poolInv_run {T : Nat} {p : BitVec 64} (r : Run (arch lib Call Spawn)) (h0 : PoolAt r p T 0)
+    (hstep : ∀ m, (∀ m' ≤ m, PoolAt r p T m') →
+      Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → PoolAt r p T (m + 1)) :
+    ∀ m, PoolAt r p T m :=
+  inv_run (fun m ↦ m) (PoolAt r p T) h0 fun m ih ↦ by
+    by_cases hst : Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1))
+    · exact hstep m ih hst
+    have hj : ∀ j, JoinedH r p j (m + 1) ↔ JoinedH r p j m :=
+      fun j ↦ joinedH_other fun h ↦ hst (by rw [h.1]; exact h.2)
     rcases r.next m with h | h | ⟨-, -, he⟩
-    · exact hstep m ih h
+    · exact absurd h hst
     · obtain ⟨hc, hs⟩ := ih m (Nat.le_refl _)
-      exact bufC_flush hc hs h
-    · rw [he]; exact ih m (Nat.le_refl _)
+      exact poolInv_congr (fun j _ ↦ hj j) (bufC_flush hc hs h)
+    · show PoolInv _ T p (r.s (m + 1))
+      rw [he]; exact poolInv_congr (fun j _ ↦ hj j) (ih m (Nat.le_refl _))
 
 /-- **While worker `i` is joined, no site's wait ends**, at every moment of a run that keeps the invariant: the half
 of a worker's rely that the pool gives (`drain_ends`' `hkeep`: thread 0 stays in its spin, so the job's words stay). -/
-theorem joined_blocks_run {phaseW : MachineState → WPhase} {T : Nat} {p : BitVec 64} (r : Run (arch lib Call Spawn))
-    (hinv : ∀ m, PoolInv phaseW T p (r.s m)) {i m : Nat} (hi : 1 ≤ i) (hT : i < T)
-    (hj : IsJoined phaseW (r.s m) i) :
+theorem joined_blocks_run {T : Nat} {p : BitVec 64} (r : Run (arch lib Call Spawn))
+    (hinv : ∀ m, PoolAt r p T m) {i m : Nat} (hi : 1 ≤ i) (hT : i < T) (hj : JoinedH r p i m) :
     (wordsAt (r.s m).mem p).exited ≠ joins (wordsAt (r.s m).mem p).entry :=
-  joined_blocks (hinv m).2 hi hT hj
+  joined_blocks (J := fun j ↦ JoinedH r p j m) (hinv m).2 hi hT hj
+
+/-- **A worker's step inside `drain` is quiet**: `drain_safe` up to the step's next moment (`SafeAt`), with the
+worker's `F` the two words, gives `QuietAt` at every step before `drain`'s first end. So `poolInv_worker` takes
+every step of `drain` and its claims, with no fact about their places. -/
+theorem quietAt_of_safe {r : Run (arch lib Call Spawn)} {p : BitVec 64} {i n m : Nat} {x : MachineData}
+    {J : DataMem → Prop} (hs : DrainWalk.SafeAt r i n (F := WordByte p) x J (m + 1)) (hnm : n ≤ m)
+    (hIS : Lift.IS r i m)
+    (hnot : ∀ n', n ≤ n' → n' ≤ m → ¬ ∃ t', (r.s n').thr i = some t' ∧ t'.mode = .run ∧
+      DrainWalk.EndsAt x J t' ((r.s n').view (arch lib Call Spawn) i)) :
+    Lift.QuietAt r i (WordByte p) m := by
+  rcases hs with ⟨hq, -⟩ | ⟨n', h1, -, hq, -, hend⟩
+  · exact hq m hnm (Nat.lt_succ_self m) hIS
+  · rcases Nat.lt_or_ge m n' with h | h
+    · exact hq m hnm h hIS
+    · exact absurd hend (hnot n' h1 h)
+
+/-- **A worker's step at a step within a rely whose writes avoid the words** is quiet: a segment of its loop
+(`wseg`), a load of a word, or a step of its parking path. -/
+theorem quietAt_of_stepAt (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
+    {r : Run (arch lib Call Spawn)} {p : BitVec 64} {i m : Nat} {t : Thr MachineState} {s : MachineState}
+    {tb : BitVec 64} {R : DataMem → DataMem → Prop} {mid : MachineState → Prop} (ht : (r.s m).thr i = some t)
+    (htb : t.tb = tb) (hr : t.mode = .run) (hat : Lift.At R t ((r.s m).view (arch lib Call Spawn) i) s)
+    (hst : Lift.StepAt lib Call Spawn tb (WordByte p) R s mid) (hIS : Lift.IS r i m) :
+    Lift.QuietAt r i (WordByte p) m := by
+  obtain ⟨l, -, hview, -, hk, hbuf⟩ := (Lift.can_step_buf hsys hsp ht htb hr hat hst).2 _ hIS.2
+  exact ⟨hview ▸ hk, hbuf⟩
+
+/-- **`drain`'s rely for a joined worker, up to `M`** (`drain_safe`'s `hkeep`; `drain_ends`' with `M` every moment):
+from its join on, worker `i` stays joined while its steps are quiet on the words (`joinedH_stays`), so by the
+invariant no site's wait ends (`joined_blocks`); the moves of thread 0 keep `R` while its site waits (the site's
+guarantee: it writes neither the job's words nor `R`'s bytes in its spin), and the moves of the other workers keep
+`R` (their claims' footprints, `XaddAt.apart`). -/
+theorem worker_keepOn {r : Run (arch lib Call Spawn)} {p : BitVec 64} {T i n M : Nat}
+    {R : DataMem → DataMem → Prop} (hi : 1 ≤ i) (hT : i < T) (hpool : ∀ m, m < M → PoolAt r p T m)
+    (hj : JoinedH r p i n)
+    (hsite : ∀ m, n ≤ m → m < M → ¬ Lift.IS r i m → r.who m = 0 →
+      (wordsAt (r.s m).mem p).exited ≠ joins (wordsAt (r.s m).mem p).entry →
+      R ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i))
+    (hoth : ∀ m, n ≤ m → m < M → ¬ Lift.IS r i m → r.who m ≠ 0 →
+      R ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i)) :
+    Lift.KeepOn r i (WordByte p) R n n M := fun m h1 h2 hIS hq ↦ by
+  by_cases h0 : r.who m = 0
+  · have hJ := joinedH_stays hj (m - n) (by rwa [Nat.add_sub_cancel' h1])
+    rw [Nat.add_sub_cancel' h1] at hJ
+    exact hsite m h1 h2 hIS h0 (joined_blocks (J := fun j ↦ JoinedH r p j m) (hpool m h2).2 hi hT hJ)
+  · exact hoth m h1 h2 hIS h0
+
+/-- **What a worker's step at `m` is**, for the invariant, the worker of the loop at `k`: quiet on the two words
+(every step but its join and its exit: `quietAt_of_stepAt`, `quietAt_of_safe`), its join (at 201, not joined), or
+its exit (at 205, joined). -/
+def WStep (k : Nat) (r : Run (arch lib Call Spawn)) (p : BitVec 64) (i m : Nat) : Prop :=
+  Lift.QuietAt r i (WordByte p) m ∨
+    (∃ t, (r.s m).thr i = some t ∧ t.mode = .run ∧ t.st.pc = Host.addrOf (k + 201) ∧ reg t.st.data .r14 = p ∧
+      (reg t.st.data .rcx).toNat = (reg t.st.data .rax).toNat + 1 ∧ (reg t.st.data .rax).toNat < 2 ^ 63 ∧
+      ¬ JoinedH r p i m) ∨
+    (∃ t, (r.s m).thr i = some t ∧ t.mode = .run ∧ t.st.pc = Host.addrOf (k + 205) ∧ reg t.st.data .r14 = p ∧
+      JoinedH r p i m)
+
+/-- **A worker's step keeps the invariant**, whichever it is. -/
+theorem worker_step (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
+    {k : Nat} (hp : Placed Closure0Closure1Closure12.code k) (hl201 : ¬ lib (Host.addrOf (k + 201)))
+    (hl205 : ¬ lib (Host.addrOf (k + 205))) {r : Run (arch lib Call Spawn)} {p : BitVec 64}
+    (hnw : NoWrap p poolBytes) (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8)
+    (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) (hjb : JoinsBounded r p) {T m i : Nat} (hi : 1 ≤ i)
+    (hT : i < T) (hw : r.who m = i) (hs : Step (arch lib Call Spawn) i (r.s m) (r.s (m + 1)))
+    (hws : WStep k r p i m) (hinv : PoolAt r p T m) : PoolAt r p T (m + 1) := by
+  rcases hws with hq | ⟨t, ht, hr, hpc, hb, hcx, hax, hn⟩ | ⟨t, ht, hr, hpc, hb, hn⟩
+  · exact poolInv_worker hi hs hq hinv
+  · exact poolInv_join hsys hsp hp hi hT hw hs ht hr hpc hb hcx hax hl201 hnw (hmapE m) hjb hn hinv
+  · exact poolInv_exit hsys hsp hp hi hT hw hs ht hr hpc hl205 hb hnw (hmapX m) hn hinv
+
+/-- **The pool's invariant along a run, the workers discharged**: it holds at every moment when it holds at the
+start, every step is by a thread below `T`, thread 0's steps keep it (the sites' obligation), and each worker's
+step is a `WStep` once the invariant has held up to it. -/
+theorem poolInv_run_workers (hsys : lib (Kraken.label! "syscall"))
+    (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc) {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
+    (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205))) (r : Run (arch lib Call Spawn))
+    {p : BitVec 64} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8)
+    (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) (hjb : JoinsBounded r p) {T : Nat} (h0 : PoolAt r p T 0)
+    (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < T)
+    (hsite : ∀ m, (∀ m' ≤ m, PoolAt r p T m') → r.who m = 0 →
+      Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → PoolAt r p T (m + 1))
+    (hwork : ∀ m, (∀ m' ≤ m, PoolAt r p T m') → 1 ≤ r.who m →
+      Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → WStep k r p (r.who m) m) :
+    ∀ m, PoolAt r p T m :=
+  poolInv_run r h0 fun m ih hs ↦ by
+    rcases Nat.eq_zero_or_pos (r.who m) with h | h
+    · exact hsite m ih h (h ▸ hs)
+    · exact worker_step hsys hsp hp hl201 hl205 hnw hmapE hmapX hjb h (hT m hs) rfl hs (hwork m ih h hs)
+        (ih m (Nat.le_refl _))
 
 end
 

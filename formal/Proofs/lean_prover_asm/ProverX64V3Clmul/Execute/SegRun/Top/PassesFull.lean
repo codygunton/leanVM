@@ -378,7 +378,7 @@ theorem passes_full_pool_in {μ : ChainKind} {Wp : BitVec 64 → Prop} [LanesPin
   -- the launch: with the pool set up, or with none and then 2028
   have launch : ∀ C q, (∃ t yp p n, AtLaunch c s t yp p n q) → Runs Host.exe b q →
       CanIn μ b C q (fun L ↦ ∃ k, LaunchFull namedLeg Stop' off (End L) L (PassesFull namedLeg Stop' off (End L) L k) c s C q) := fun C q ⟨t, yp, p, n, a1⟩ r1 ↦ by
-    have hset : c.E.writes c.m0 (addrOf poolLabel) → ∀ Si, c.rt.budget ≤ Si → PoolInitSpec c.rt Si (c.σ0.tls 0) off → PoolInitIn AtStop c.rt Si (c.σ0.tls 0) off → PoolInitOf Wp Stop c.rt Si (c.σ0.tls 0) off := fun hw Si hbS hinit hdf ↦ by
+    have hset : c.E.writes c.m0 (addrOf poolLabel) → ∀ Si, c.rt.budget ≤ Si → PoolInitSpec c.rt Si (c.σ0.tls 0) off → PoolInitEnds c.rt Si (c.σ0.tls 0) off → PoolInitOf Wp Stop c.rt Si (c.σ0.tls 0) off := fun hw Si hbS hinit hdf ↦ by
       rw [L0.finish.tls] at hinit hdf ⊢
       exact (h2 hc hw).run hbS hinit hdf
     rcases (joins_of_launch_at_call hJ (hcl c (.inl rfl)) (fun K ↦ hcl _ (.inr ⟨_, _, _, _, _, _, _, _, _, K, rfl⟩)) L0 (hF hc) hs.1 hset a1).imp_right ColdJoinCall.after with
