@@ -48,7 +48,7 @@ structure Len (n : Nat) (b : Nat → Nat) (n' : Nat) : Prop where
   one : 3 ≤ n → (∀ i, 1 ≤ i → i < n → b i ≠ 47) → n' ≤ 1
 
 /-- What the function's run reaches. -/
-def Goal [Kraken.Labels] (S : Nat) (p : BitVec 64) (n : Nat) (m0 : MachineData) (st : MachineState) : Prop :=
+def Goal [Host] (S : Nat) (p : BitVec 64) (n : Nat) (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ MemEff S (G m0) m0 st.data ∧
     ∃ n', WordAt st.data.dmem (reg m0 .rdi + BitVec.ofNat 64 16) 8 n' ∧ Len n (bts m0.dmem p) n') ∨ TopoStop st
 
@@ -182,7 +182,7 @@ theorem at51 (hp : NativeRustcX64.Placed code k) (hP : Pre S p n m0) (hS : 176 �
     exact ⟨g1, g2, h.rbx.trans (vec_ptr hE).symm, trivial⟩
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl
-  · exact .done _ (.inr ⟨"_RNvNtCskADBYZwJmSU_4core9panicking9panic_fmt", by simp [topoStops], hpc1.1⟩)
+  · exact .done _ (.inr (.of_call .popCut hp hpc1 trivial))
   · exact ret_len h.i hE hm h1 (by decide) hpc1 (v := .reg .r14) (hE.regN h14) (by decide) hl
 
 /-- **The call of `slow_path`.** -/

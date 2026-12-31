@@ -155,6 +155,20 @@ theorem out_zone (he : Entry rt S σ0 m0) (hS : 80 ≤ S) {i : Nat} (hi : i < 32
   have h : InBlks (wsN m0) (reg m0 .rdi + BitVec.ofNat 64 i) := inBlks_single.mpr (inRange_at he.out.1.2.1 hi)
   exact ⟨h, ((he.fn hS).ws_byte h).2.1⟩
 
+/-- The code's test of the successor's sign fails only for a long path. -/
+theorem len_big {E : Env} (h : (SBool.msb .W64 (.bin .add .W64 (.reg .rdx) (.lit 1))).eval E = true)
+    (hE : E.regs .rdx = reg m0 .rdx) : 2 ^ 61 ≤ len m0 := by
+  have h1 : (reg m0 .rdx + BitVec.ofNat 64 1).msb = true := by
+    simp only [SBool.eval, Sym.eval, BinOp.apply, low_W64, ext_W64, hE] at h
+    exact h
+  rw [BitVec.msb_eq_decide] at h1
+  have h2 := of_decide_eq_true h1
+  have h3 : (reg m0 .rdx + BitVec.ofNat 64 1).toNat ≤ (reg m0 .rdx).toNat + 1 := by
+    rw [BitVec.toNat_add]
+    exact Nat.mod_le _ _
+  show 2 ^ 61 ≤ (reg m0 .rdx).toNat
+  omega
+
 /-- **The count** after the code's test of its successor's sign: it does not wrap, for the bytes are off the stack. -/
 theorem Entry.len_lt (he : Entry rt S σ0 m0) (hS : 80 ≤ S) {E : Env}
     (h : (SBool.msb .W64 (.bin .add .W64 (.reg .rdx) (.lit 1))).eval E = false) (hE : E.regs .rdx = reg m0 .rdx) :
@@ -339,7 +353,7 @@ theorem from17 (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec S0) (hcs :
     refine hf.step (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + 102)).toBitVec) hp hB wins_nil w98 ⟨rfl, trivial⟩ hpc'
       (cutN_ok he hS' hB ⟨hm.regs .rsp (.ptr 0 8) rfl, hm.regs .rbp (.ptr 0 72) rfl, hm.regs .rbx (.ptr 1 0) rfl,
         trivial⟩) [(0, 0, 8)] ⟨⟨_, rfl, rfl⟩, trivial⟩ (by decide +kernel) ⟨fun st2 hh2 _ _ ↦ ?_, trivial⟩
-    exact TopoStop.done (l := "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error") (by simp [topoStops]) hh2.2.2.1
+    exact TopoStop.done (.of_call .pathCopy hp hh2.2.2 (one_ne (hh2.1.regs .rdi (.lit 1) rfl)))
   -- `memcpy`.
   have hrax : reg st.data .rax ≠ 0 := fun h ↦ of_decide_eq_false (eq64.symm.trans hcd.1) (and64.trans h)
   rw [ite_eq_right hrax] at hM hB
@@ -393,8 +407,10 @@ theorem cstr_new_spec (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt 
   · -- `capacity_overflow`.
     refine hf.step (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + 98)).toBitVec) hp hB wins_nil w96 ⟨rfl, trivial⟩ hpc'
       (cutN_ok he hS' hB ⟨hm.regs .rsp (.ptr 0 8) rfl, trivial⟩) [(0, 0, 8)] ⟨⟨_, rfl, rfl⟩, trivial⟩
-      (by decide +kernel) ⟨fun st2 hh2 _ _ ↦ ?_, trivial⟩
-    exact TopoStop.done (l := "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec17capacity_overflow") (by simp [topoStops]) hh2.2.2.1
+      (by decide +kernel) ⟨fun st2 hh2 hB2 _ ↦ ?_, trivial⟩
+    have hbig := len_big (cond_of hcd (c := .msb .W64 (.bin .add .W64 (.reg .rdx) (.lit 1))) (v := true) (by decide +kernel)) rfl
+    exact TopoStop.done (.of_call .pathSize hp hh2.2.2 (.of hbig
+      (fun i hi ↦ hB2.kept _ (not_zone he.src (fun _ _ h ↦ not_inBlks_nil h) i hi) (he.src.1 i hi)) he.src.2.1))
   -- `malloc`.
   have hn : len m0 + 1 < 2 ^ 63 := he.len_lt hS'
     (cond_of hcd (c := .msb .W64 (.bin .add .W64 (.reg .rdx) (.lit 1))) (v := false) (by decide +kernel)) rfl

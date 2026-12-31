@@ -324,7 +324,7 @@ theorem e1689_run (hp : NativeRustcX64.Placed code k) (hd : QuotaDeps rt S' tb) 
       (by decide +kernel) ⟨fun st2 h3 ↦ ?_, trivial⟩
     refine Eventually.bind ((h3.pv rfl 0 rfl).reserve (n := 18) hd.reserve he hS h3.pc (h3.hm.rg .rdi _ rfl)
       ((h3.hm.rg .rsi _ rfl).trans ebx) (congrArg BitVec.toNat (h3.hm.rg .rdx _ rfl)) (h3.hm.rg .rcx _ rfl)
-      (h3.hm.rg .r8 _ rfl) (by omega)) fun st3 h4 ↦ ?_
+      (h3.hm.rg .r8 _ rfl) (by omega) fun h ↦ absurd h (by decide)) fun st3 h4 ↦ ?_
     rcases h4 with ⟨g1, _, C', P', g3, g4, _⟩ | h4
     swap
     · exact .done _ (.inr h4)
@@ -400,7 +400,7 @@ theorem e1672_run (hp : NativeRustcX64.Placed code k) (hd : QuotaDeps rt S' tb) 
       (by decide +kernel) ⟨fun st5 h6 ↦ ?_, trivial⟩
     refine Eventually.bind ((h6.pv rfl 0 rfl).reserve (n := 1) hd.reserve he hS h6.pc (h6.hm.rg .rdi _ rfl)
       ((h6.hm.rg .rsi _ rfl).trans ebx4) (congrArg BitVec.toNat (h6.hm.rg .rdx _ rfl)) (h6.hm.rg .rcx _ rfl)
-      (h6.hm.rg .r8 _ rfl) (by rw [h5]; exact Nat.lt_succ_self _)) fun st6 h7 ↦ ?_
+      (h6.hm.rg .r8 _ rfl) (by rw [h5]; exact Nat.lt_succ_self _) fun h ↦ absurd h (by decide)) fun st6 h7 ↦ ?_
     rcases h7 with ⟨f1, _, C', P', f3, f4, _⟩ | h7
     swap
     · exact .done _ (.inr h7)
@@ -455,7 +455,8 @@ theorem e2708_run (hp : NativeRustcX64.Placed code k) (hd : QuotaDeps rt S' tb) 
     (by decide +kernel) ⟨fun st5 h6 ↦ ?_, trivial⟩
   refine Eventually.bind ((h6.pv rfl 0 rfl).reserve (n := u.len.toNat) hd.reserve he hS h6.pc (h6.hm.rg .rdi _ rfl)
     ((h6.hm.rg .rsi _ rfl).trans hbx) (congrArg BitVec.toNat ((h6.hm.rg .rdx _ rfl).trans hdx))
-    (h6.hm.rg .rcx _ rfl) (h6.hm.rg .r8 _ rfl) hroom) fun st6 h7 ↦ ?_
+    (h6.hm.rg .rcx _ rfl) (h6.hm.rg .r8 _ rfl) hroom fun h ↦ ⟨(u.ag, u.cg.toNat), mem_ag _ (mem_buf (by omega)),
+      by simp only; omega⟩) fun st6 h7 ↦ ?_
   rcases h7 with ⟨f1, _, C', P', f3, f4, _⟩ | h7
   swap
   · exact .done _ (.inr h7)
@@ -534,7 +535,7 @@ theorem quota2_run (hp : NativeRustcX64.Placed code k) (hd : QuotaDeps rt S' tb)
   rcases g2 with ⟨h0, hC2⟩ | ⟨h0, hC2⟩
   · refine Cr.slot (j := 486) (ex' := u.ws) hp w479 he hS1 hC2 (.inl (by simp [runtimeSyms])) g1 (by decide +kernel)
       [(0, 0, 8), (0, 24, 40)] (by decide +kernel) rfl (fun _ h ↦ h) ms ⟨fun st3 h3 ↦ ?_, fun st3 h3 ↦ ?_, trivial⟩
-    · exact (stop_run hp w2741 he hS1 (h3.cr 8 rfl) h3.pc (by simp [topoStops]) (by decide +kernel)).mono
+    · exact (stop_run .quota2Path rfl (fun _ h ↦ h) hp w2741 he hS1 (h3.cr 8 rfl) h3.pc rfl (by decide +kernel)).mono
         fun _ h ↦ .inr h
     · exact absurd h0 (ne64 h3.hc.1)
   refine Cr.slot (j := 486) (ex' := u.ws) hp w479 he hS1 hC2 (.inl (by simp [runtimeSyms])) g1 (by decide +kernel)
@@ -563,7 +564,7 @@ theorem quota2_run (hp : NativeRustcX64.Placed code k) (hd : QuotaDeps rt S' tb)
       (fun p hp ↦ ⟨_, hb, inRange_piece (show 0 + 16 ≤ 128 by decide) hp⟩) ha [(0, 72, 96), (1, 0,
       16)] (by decide +kernel) rfl
       (fun _ h ↦ h) ms4 ⟨fun st5 h5 ↦ ?_, fun st5 h5 ↦ ?_, fun st5 h5 ↦ ?_, trivial⟩
-    · exact (stop_run hp w2751 he hS1 (h5.cr 8 rfl) h5.pc (by simp [topoStops]) (by decide +kernel)).mono
+    · exact (stop_run .quota2Mount rfl (fun _ h ↦ h) hp w2751 he hS1 (h5.cr 8 rfl) h5.pc rfl (by decide +kernel)).mono
         fun _ h ↦ .inr h
     · exact absurd e0 (ne64 h5.hc.2.1)
     · exact absurd e0 (ne64 h5.hc.2.1)

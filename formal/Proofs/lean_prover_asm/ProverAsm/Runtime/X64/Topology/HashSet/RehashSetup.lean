@@ -527,6 +527,7 @@ theorem at102 (hp : NativeRustcX64.Placed code k) (hset : MemsetSpec S0) (hh1 : 
 /-- **The block's size, and `malloc`.** -/
 theorem at77 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hset : MemsetSpec S0) (hh1 : HashOneSpec S0)
     (he : Ent rt S σ0 ctrl t m0) (hS : 128 + S0 ≤ S) (hb : BOk (t.items + 1) (reg st.data .r13))
+    (hb4 : (reg st.data .r13).toNat < 4 * (t.items + 1) ∨ (reg st.data .r13).toNat ≤ 16)
     (fin : ∀ st σ nb b u l, Done rt S σ0 R ctrl t m0 σ nb b u l st.data → st.pc = Host.addrOf (k + 386) →
       Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st)
     (h : Base rt S σ0 R ctrl t m0 σ (setBlk ctrl t) (exA t) 8 st.data) (h15 : reg st.data .r15 = reg m0 .rdi)
@@ -534,8 +535,9 @@ theorem at77 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hset
   have hS' : 128 ≤ S := by omega
   have hsym : "malloc" ∈ runtimeSyms := by simp [runtimeSyms]
   have h94 : ∀ {st1 : MachineState}, Base rt S σ0 R ctrl t m0 σ (setBlk ctrl t) (exA t) 8 st1.data →
-      st1.pc = Host.addrOf (k + 94) → Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st1 := fun hB1 hpc1 ↦
-    at94 hp he hS' hB1 rfl hpc1
+      2 ^ 59 ≤ (reg st.data .r13).toNat →
+      st1.pc = Host.addrOf (k + 94) → Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st1 := fun hB1 h59 hpc1 ↦
+    at94 hp he hS' hB1 rfl (he.table_big (by omega)) hpc1
   refine walkF hp he hS' h [(0, 0, 8)] rfl (Ws := []) (Rs := [(gotAddr "malloc", 8)]) (fun r hr ↦ ?_)
     .nil (fun _ h ↦ nomatch h) rfl rfl (j := 102) w77 hpc (by decide +kernel) trivial ⟨rfl, trivial⟩ (fun w hw ↦ ?_)
     trivial trivial (by decide +kernel) fun lf hlf st1 hh hB1 hoff ↦ ?_
@@ -546,7 +548,7 @@ theorem at77 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hset
     subst hw
     exact slot_known h.body.at_ hsym
   rcases List.mem_cons.mp hlf with rfl | hlf
-  · exact h94 (hB1 8 rfl) hh.2.2
+  · exact h94 (hB1 8 rfl) (mul_big (b := .reg .r13) hh.2.1.1) hh.2.2
   rcases List.mem_cons.mp hlf with rfl | hlf
   · obtain ⟨hm, hc, hpc1⟩ := hh
     obtain ⟨e, he1, he2⟩ := hb.1
@@ -578,7 +580,9 @@ theorem at77 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hset
       rw [← z2, ofNat_self]
   · rw [List.mem_singleton] at hlf
     subst hlf
-    exact h94 (hB1 8 rfl) hh.2.2
+    obtain ⟨e, he1, he2⟩ := hb.1
+    exact h94 (hB1 8 rfl) (size_big (b := .reg .r13) (env := wenv 128 m0 [] [(gotAddr "malloc", 8)] st.data
+      (Host.addrOf (k + 102)).toBitVec) he1 he2 hh.2.1.2.1 hh.2.1.1) hh.2.2
 
 /-- **The new number of buckets.** -/
 theorem at33 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hset : MemsetSpec S0) (hh1 : HashOneSpec S0)
@@ -595,24 +599,30 @@ theorem at33 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hset
     .nil (fun _ h ↦ nomatch h) rfl rfl (j := 0) w33 hpc (by decide +kernel) trivial trivial (fun _ h ↦ nomatch h)
     trivial trivial (by decide +kernel) fun lf hlf st1 hh hB1 hoff ↦ ?_
   rcases List.mem_cons.mp hlf with rfl | hlf
-  · exact at94 hp he hS' (hB1 8 rfl) rfl hh.2.2
+  · -- The table is not so large.
+    have h1 := max_lt hh.2.1.1
+    rw [show ((Sym.lit 2305843009213693951).eval (wenv 128 m0 [] [] st.data (Host.addrOf (k + 0)).toBitVec)).toNat = 2 ^ 61 - 1 by
+      show (BitVec.ofNat 64 2305843009213693951).toNat = _; decide] at h1
+    have h2 : _ < (reg st.data .r12).toNat := h1
+    omega
   rcases List.mem_cons.mp hlf with rfl | hlf
   · -- 15 entries or more.
     obtain ⟨hm, hc, hpc1⟩ := hh
     have h15' : 15 ≤ (reg st.data .r12).toNat := le64 (not_true hc.2.1)
     have e13 : reg st1.data .r13 = BinOp.apply .add .W64 (rB (reg st.data .r12)) (BitVec.ofNat 64 1) :=
       hm.regs .r13 (bigS (.reg .r12)) (by decide +kernel)
-    refine at77 hp hmal hset hh1 he hS ?_ fin (hB1 8 rfl) ((hm.regs .r15 _ rfl).trans h15) hpc1
-    rw [e13, ← h12]
-    exact bOk_big h15' (by omega)
+    refine at77 hp hmal hset hh1 he hS ?_ (.inl ?_) fin (hB1 8 rfl) ((hm.regs .r15 _ rfl).trans h15) hpc1 <;> rw [e13, ← h12]
+    · exact bOk_big h15' (by omega)
+    · exact big_lt h15' (by omega)
   · rw [List.mem_singleton] at hlf
     subst hlf
     obtain ⟨hm, hc, hpc1⟩ := hh
     have h15' : (reg st.data .r12).toNat < 15 := lt64 (not_false hc.1)
     have e13 : reg st1.data .r13 = smallB (reg st.data .r12) := hm.regs .r13 (smallS (.reg .r12)) (by decide +kernel)
-    refine at77 hp hmal hset hh1 he hS ?_ fin (hB1 8 rfl) ((hm.regs .r15 _ rfl).trans h15) hpc1
-    rw [e13, ← h12]
-    exact bOk_small (by omega) h15'
+    refine at77 hp hmal hset hh1 he hS ?_ (.inr ?_) fin (hB1 8 rfl) ((hm.regs .r15 _ rfl).trans h15) hpc1 <;> rw [e13]
+    · rw [← h12]
+      exact bOk_small (by omega) h15'
+    · exact small_le (by omega) h15'
 
 /-- **The entry.** -/
 theorem at0 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hset : MemsetSpec S0) (hfree : FreeSpec rt S0)
@@ -671,8 +681,10 @@ theorem at0 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hset 
       Fr 128 8 [] pu [] m0 st1.data := fun hm h1 h2 ↦
     Fr.start he.pre.1 hS' hwin he.ok.1.2.1 hm hs rfl h1 h2 rfl
   rcases List.mem_cons.mp hlf with rfl | hlf
-  · obtain ⟨hm, -, hpc1⟩ := hh
-    exact at94 hp he hS' ⟨hB1, hfr hm rfl (by decide +kernel), hold⟩ rfl hpc1
+  · -- The number of strings is not `2 ^ 64 - 1`.
+    have h1 := congrArg BitVec.toNat (of_decide_eq_true (eq64.symm.trans hh.2.1.1))
+    rw [inc_val n24 (by omega)] at h1
+    exact absurd h1 (Nat.succ_ne_zero _)
   rcases List.mem_cons.mp hlf with rfl | hlf
   · -- The rehash in place: the table is full.
     exact absurd hh.2.1.1 (fun h ↦ Bool.false_ne_true ((not_in_place n8 hmask n24).symm.trans h))
