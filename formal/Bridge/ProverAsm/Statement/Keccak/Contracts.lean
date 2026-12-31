@@ -196,7 +196,7 @@ def HashManyPre (S : Nat) (m : MachineData) : Prop :=
   let n := hashManyStack S
   let data := reg m .rdi; let dataLen := (reg m .rsi).toNat; let len := (reg m .rdx).toNat
   let st := reg m .rcx; let out := reg m .r8; let outLen := (reg m .r9).toNat
-  m.df = false ∧ StackOk m n ∧ TablesAt m n hashManyTables ∧
+  CallRule m ∧ StackOk m n ∧ TablesAt m n hashManyTables ∧
     outLen % 32 = 0 ∧ outLen < 2 ^ 63 ∧ dataLen = outLen / 32 * len ∧
     BufAt m n data dataLen ∧ BufAt m n st 200 ∧ BufAt m n out outLen ∧
     Apart out outLen data dataLen ∧ Apart out outLen st 200 ∧ ApartTables out outLen hashManyTables ∧
@@ -255,7 +255,7 @@ def LeafHashPre (S : Nat) (m : MachineData) : Prop :=
   let n := leafHashStack S
   let h := reg m .rdi; let rows := reg m .rsi; let rowsLen := (reg m .rdx).toNat
   let out := reg m .rcx; let count := (reg m .r8).toNat
-  m.df = false ∧ StackOk m n ∧ TablesAt m n hashManyTables ∧
+  CallRule m ∧ StackOk m n ∧ TablesAt m n hashManyTables ∧
     (∃ staged rowBytes image, LeafHasherAt m.dmem h staged rowBytes image ∧
       (staged → 0 < image ∧ image ≤ stageTileBytes ∧ 0 < rowBytes ∧
         stageTileBytes * rowBytes < 2 ^ 64) ∧ rowsLen = count * rowBytes) ∧
