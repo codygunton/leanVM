@@ -18,7 +18,7 @@ open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement (ValidInput)
 open ProverAsm.Model.End (HeapBlock ReplayFacts)
-open ProverAsm.Model.End.Repr (shimRepr shimShape)
+open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Trace (Emit)
@@ -34,7 +34,7 @@ variable [Host] {r : Nat → MachineState} {x : ProverAsm.Statement.Input} {tb :
   {Et Ep Ef : MachineState → Prop} {rt : Runtime} {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {H : BitVec 64 → Prop} {m : MachineData}
 
 /-- **A call with the stack `T` below it is one with each smaller stack.** -/
-theorem ProgramCall.down {T' : Nat} (hle : T' ≤ T) (h : @ProgramCall shimShape _ rt T σ x program bl tb off H m) : @ProgramCall shimShape _ rt T' σ x program bl tb off H m := by
+theorem ProgramCall.down {T' : Nat} (hle : T' ≤ T) (h : ProgramCall ProverAsm.Model.End.Repr.shimShape rt T σ x program bl tb off H m) : ProgramCall ProverAsm.Model.End.Repr.shimShape rt T' σ x program bl tb off H m := by
   have hs := h.pre.1.1
   have up : ∀ {q}, scratchRet m T' q → scratchRet m T q := fun hq ↦ ProverAsm.Runtime.scratch_mono hs hle hq
   have upc : ∀ {q}, callMine T' m q → callMine T m q := fun hq ↦ hq.imp_left up
@@ -69,7 +69,7 @@ theorem program_words_at {Sl : Nat} (hSl : Sl + 3968 ≤ T) {y : WalkState GPow}
     (h1 : rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The state at the call, and the program is the input's.
-    (I : @ProgramCall shimShape _ rt T σ x program bl tb off H m) (hM : ProverX64V3Clmul.Shim.StartProgram x program)
+    (I : ProgramCall ProverAsm.Model.End.Repr.shimShape rt T σ x program bl tb off H m) (hM : ProverX64V3Clmul.Shim.StartProgram x program)
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps)
     -- The serial run halts in `y`, with the instructions `es`.

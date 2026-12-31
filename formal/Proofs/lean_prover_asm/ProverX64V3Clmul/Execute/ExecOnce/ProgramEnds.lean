@@ -30,7 +30,7 @@ open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement (ValidInput faultStatus)
 open ProverAsm.Model.End (HeapBlock EntryTypes ReplayFacts)
-open ProverAsm.Model.End.Repr (shimRepr shimShape)
+open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Execute (WalkState ExecError)
 open ProverAsm.Model.Orch (Callees Execution)
@@ -57,7 +57,7 @@ theorem program_ends
     (h1 : rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The state at the call, and the program is the input's.
-    (I : @ProgramCall shimShape _ rt T σ x program bl tb off H m) (hM : ProverX64V3Clmul.Shim.StartProgram x program)
+    (I : ProgramCall ProverAsm.Model.End.Repr.shimShape rt T σ x program bl tb off H m) (hM : ProverX64V3Clmul.Shim.StartProgram x program)
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps)
     -- `r` is one execution from `cpu::prove`'s entry.
@@ -99,7 +99,7 @@ theorem program_ends_set
     (h1 : rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The state at the call, and the program is the input's.
-    (I : @ProgramCall shimShape _ rt T σ x program bl tb off H m) (hM : ProverX64V3Clmul.Shim.StartProgram x program)
+    (I : ProgramCall ProverAsm.Model.End.Repr.shimShape rt T σ x program bl tb off H m) (hM : ProverX64V3Clmul.Shim.StartProgram x program)
     -- `TOPOLOGY` is set at the entry. No caller is shown to meet this.
     (hT : TopologySet m.dmem)
     -- The replay of an execution.

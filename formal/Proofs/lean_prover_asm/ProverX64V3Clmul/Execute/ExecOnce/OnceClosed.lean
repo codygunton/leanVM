@@ -277,7 +277,7 @@ theorem once_closed_seg_tight_from [CallShape] {tp : Bool} {Stp Cs : MachineStat
       (pagedReprExact Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 :=
   once_closed_seg_tight_pages (N := PagesOf) hpl hkm hcode h hs loaded hsp hv hser (pagesOf_each hv hsp hser) hRC hdk henv h1 h2 h3 hcs hca hst hset hseg
 
-/-- **`once_closed_seg_on` where the contract of `segments::run` is only for calls with few shared reads** (`SegRunAtTight`). -/
+/-- **`once_closed_seg` where the contract of `segments::run` is only for calls with few shared reads** (`SegRunAtTight`). -/
 theorem once_closed_seg_tight [CallShape] {Stp Cs : MachineState → Prop} {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k km : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
     {bl0 : List ProverAsm.Model.End.HeapBlock} {ρ : Nat} {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData} {y : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit}
     {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code k) (hkm : Placed ExecuteMemMem.code km) (hcode : OnceCode) (h : SegRun.Top.SegRunPlaced)
