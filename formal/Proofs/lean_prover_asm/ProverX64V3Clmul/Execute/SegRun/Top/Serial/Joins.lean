@@ -39,7 +39,7 @@ structure LaunchLib [Host] (c : Ctx) (off S : Nat) : Prop where
   table : (addrOf tableLabel).toNat % 8 = 0
   own : Prep.OwnSpecA c.rt (c.S + walkFrame - ownFrame)
   gpow : Prep.GPowNewSpecA c.rt (c.S + walkFrame - gpowNewFrame)
-  init : ∃ Si ≤ c.S + walkFrame, PoolInitSpec c.rt Si (c.σ0.tls 0) off
+  init : ∃ Si ≤ c.S + walkFrame, PoolInitSpec c.rt Si (c.σ0.tls 0) off ∧ ProverX64V3Clmul.DispKit.PoolInitIn AtStop c.rt Si (c.σ0.tls 0) off
   drain : DrainSpecMachine c.rt (S + workerFrame) (c.σ0.tls 0 + addrOf workerIdDtpoffLabel) off
   /-- The code of a claim's callees, and their stack. -/
   code : Prep.WorkerPlaced
@@ -84,20 +84,21 @@ theorem LaunchLib.runs (F : LaunchLib c off S) : Prep.ClaimRuns Prep.JoinStop c 
   F.closure.elim fun _ hps ↦ Prep.claimRuns_join hps F.budget F.table F.claim
 
 /-- **From the runtime's contracts** at the C library's stack `S0` and the workers' `Sw`, where a claim's stack is between them. -/
-theorem LaunchLib.of_contracts {tls cell : BitVec 64} {S0 Sw : Nat} (hR : RuntimeContracts c.rt S0 Sw tls cell off) (htls : c.σ0.tls 0 = tls)
+theorem LaunchLib.of_contracts {tls cell : BitVec 64} {S0 Sw : Nat} (hR : RuntimeContracts c.rt S0 Sw tls cell off) (hdf : ProverX64V3Clmul.DispKit.PoolInitIn AtStop c.rt S0 tls off) (htls : c.σ0.tls 0 = tls)
     (hps : ∃ ks, Placed ExecuteRunClosure0.code ks) (hal : (addrOf tableLabel).toNat % 8 = 0) (hown : Prep.OwnSpecA c.rt (c.S + walkFrame - ownFrame))
     (hnew : Prep.GPowNewSpecA c.rt (c.S + walkFrame - gpowNewFrame)) (code : Prep.WorkerPlaced) (h1 : S0 + 6128 ≤ S) (h2 : S + workerFrame ≤ Sw)
     (h3 : S + workerFrame + drainFrame + 232 ≤ c.S + walkFrame) (hE : ∃ W, c.E = topoEnv W) : LaunchLib c off S := by
   subst htls
   obtain ⟨⟨⟨hbud, -⟩, rfl, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hpool, -, -⟩, hdr, -⟩ := hR
-  exact ⟨hps, hal, hown, hnew, ⟨S0, by omega, hpool⟩, hdr _ (by omega) h2, code, by omega, h3, hE⟩
+  exact ⟨hps, hal, hown, hnew, ⟨S0, by omega, hpool, hdf⟩, hdr _ (by omega) h2, code, by omega, h3, hE⟩
 
 /-- `POOL`'s setup at a stack of at least the library's `rt.budget`. -/
-theorem LaunchLib.initUp (F : LaunchLib c off S) : ∃ Si, c.rt.budget ≤ Si ∧ Si ≤ c.S + walkFrame ∧ PoolInitSpec c.rt Si (c.σ0.tls 0) off := by
-  obtain ⟨Si, h, hi⟩ := F.init
+theorem LaunchLib.initUp (F : LaunchLib c off S) : ∃ Si, c.rt.budget ≤ Si ∧ Si ≤ c.S + walkFrame ∧ PoolInitSpec c.rt Si (c.σ0.tls 0) off ∧
+    ProverX64V3Clmul.DispKit.PoolInitIn AtStop c.rt Si (c.σ0.tls 0) off := by
+  obtain ⟨Si, h, hi, hd⟩ := F.init
   have h1 := F.claimRoom
   have h2 := F.room
-  exact ⟨max Si c.rt.budget, Nat.le_max_right .., by omega, hi.up (Nat.le_max_left ..)⟩
+  exact ⟨max Si c.rt.budget, Nat.le_max_right .., by omega, hi.up (Nat.le_max_left ..), hd.up (Nat.le_max_left ..)⟩
 
 /-- **It holds of the context after the pool's setup.** -/
 theorem LaunchLib.cold {I : Image} {P : PoolPlace} {σ1 : RtState} {line : BitVec 64 × Nat} {lv : List Region} {d d1 : DataMem} (F : LaunchLib c off S)
@@ -107,7 +108,7 @@ theorem LaunchLib.cold {I : Image} {P : PoolPlace} {σ1 : RtState} {line : BitVe
   own := F.own
   gpow := F.gpow
   init := by
-    show ∃ Si ≤ c.S + walkFrame, PoolInitSpec c.rt Si (σ1.tls 0) off
+    show ∃ Si ≤ c.S + walkFrame, PoolInitSpec c.rt Si (σ1.tls 0) off ∧ ProverX64V3Clmul.DispKit.PoolInitIn AtStop c.rt Si (σ1.tls 0) off
     rw [h.main]
     exact F.init
   drain := by
@@ -177,10 +178,10 @@ theorem launch_cold_at {J : MachineState → Prop} (hJ : StopsOk J)
       ColdStart I c P σ σ1 off line (bl ++ own) tb st.data.dmem warm.data.dmem ∧
         Eventually (step1 Host.exe) (fun st' ↦ J st' ∨ Joined (coldCtx c P σ1 (coldLines line) (bl ++ own) tb warm.data.dmem) s st') warm) st := by
   obtain ⟨W, hE⟩ := F.env
-  obtain ⟨Si, hbS, hSi, hinit⟩ := F.initUp
+  obtain ⟨Si, hbS, hSi, hinit, hdf⟩ := F.initUp
   replace hinit : PoolInitIn Stop c.rt Si (c.σ0.tls 0) off := by
-    rw [L0.finish.tls] at hinit ⊢
-    exact h2.poolIn hbS L0.merge.df hinit
+    rw [L0.finish.tls] at hinit hdf ⊢
+    exact h2.pool hbS hinit hdf
   have so := L.sofar
   have hline : ∀ q, InRange (lineBlock line).1 (lineBlock line).2 q → c.E.writes c.m0 q := fun q hq ↦ hwr q (.inr (.inr (.inr hq)))
   have hro : ∀ q, RoByte c q → Top.Plain c σ (c.σ0.tls 0) line st.data.dmem q := fun q hq ↦ ro_plain so L0.finish.ro hline hq

@@ -63,7 +63,7 @@ theorem AtBuildStartFrom.after {s s0 st : MachineState} (h : AtBuildStartFrom b 
   exact ⟨hpc, mx, σ1, cold, T, pool, wp, sc, d, σ', hr.trans h1, h⟩
 
 /-- **`publish_late_error` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
-theorem publish_late_error_causes {Lc : LayoutEnds} (hLc : HasAlloc Lc) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
+theorem publish_late_error_causes {Lc : LayoutEnds} (hLc : HasAlloc Lc) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k')
     {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} {Stp : MachineState → Prop}
     {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks}
@@ -141,7 +141,7 @@ theorem publish_late_error_causes {Lc : LayoutEnds} (hLc : HasAlloc Lc) (K : Run
     · exact hst.mono fun _ h ↦ h.elim (fun h ↦ .inr (.inr (.inl h))) fun h ↦ h.elim (fun h ↦ .inr (h.elim .inl fun h ↦ .inr (.inr (.inl h)))) fun h ↦ .inl (.inr h)
 
 /-- **From `cpu::prove`'s entry `m` to the build's start, or to `cpu::prove`'s return with an input error.** `hX`: the run is that of the program. -/
-theorem publish_late_error (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
+theorem publish_late_error (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k')
     {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} {Stp : MachineState → Prop}
     {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks}

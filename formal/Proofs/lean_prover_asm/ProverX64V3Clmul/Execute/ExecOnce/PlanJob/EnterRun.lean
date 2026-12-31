@@ -119,7 +119,7 @@ variable [Host] {rt : Runtime} {k : Nat} {c : Call} {nc : Nat} {hs : List (Nat �
 
 /-- **`enter_topo`, with no pool after it.** -/
 theorem enter_topo_cold {Stp : MachineState → Prop} (hset : TopoEnds Stp rt tb) (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N)
-    (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) (hdk : DfKept) {St : Nat}
+    (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) {St : Nat} (hdk : ProverAsm.Runtime.Topo.TopologyInitDfIn ProverAsm.Runtime.AtStop rt St tb)
     (hSt : rt.budget ≤ St ∧ St + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st)
     (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) (ht : TopoCold st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧ PoolUninit d1.dmem ∧
@@ -255,7 +255,7 @@ theorem enter_det (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl
 
 /-- **`enter_pool` with the address of the pool**: the pool at the lock is in `W`, if so is the one at the head, if there is one, and a new one. -/
 theorem enter_pool_of {W : BitVec 64 → Prop} {Stp : MachineState → Prop} (hset : PoolEndsOf W Stp rt tb off) (hp : Placed code k) (he : Entry c)
-    (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) (hdk : DfKept) {Sp : Nat} (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S)
+    (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) {Sp : Nat} (hdk : PoolInitIn ProverAsm.Runtime.AtStop rt Sp tb off) (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S)
     (hpool : PoolInitSpec rt Sp tb off) {d : MachineData} (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H d.dmem) {T n : Nat} (hlt : T < 2 ^ 64)
     (ht : TopologyAt T d.dmem) (hP : AtPoolU eoK eoRs k (eoCtx rt c (eoX tb off T)) 259 n d st) :
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1, Entered rt c tb off (readyVocab tb cell off σs ms) r H d r1 H1 d1 T ∧ (PoolOf W d.dmem → PoolOf W d1.dmem) ∧
@@ -272,7 +272,7 @@ theorem enter_pool_of {W : BitVec 64 → Prop} {Stp : MachineState → Prop} (hs
     have hc : HeadCold proveImage eoK (eoCtx rt c (eoX tb off T)) r tb off line d := headCold_real he hS hvn h hm fun q hq ↦ (hline q hq).1
     refine (poolSetup_step_of hp (lv := lvOf (run code jt Disp.iCuts 259 (onceS 2912))) (lv' := lvOf (run code jt [262] 3131 (callS 2912)))
       (Disp.dIni.trans (by rw [Disp.dIni]; rfl)) Disp.ok_dIni (Disp.dIniB.trans (by rw [Disp.dIniB]; rfl)) Disp.ok_dIniB Disp.ok_initKr eoD.okSl eoD.okHs hSp.2
-      (hset.run hSp.1 hpool (.of_spec hdk hpool)) (headInvU_of_cold ca hl hI hc hv.ready.inTask ht) (poolSetupHead_of_cold ca hl hI hc ht hlt) hP).mono fun s1 h1 ↦ ?_
+      (hset.run hSp.1 hpool hdk) (headInvU_of_cold ca hl hI hc hv.ready.inTask ht) (poolSetupHead_of_cold ca hl hI hc ht hlt) hP).mono fun s1 h1 ↦ ?_
     rcases h1 with h1 | ⟨r1, p, wp, d1, hT, hWp, h1⟩
     · exact .inl h1
     obtain ⟨M', ⟨t', hv1, ht1⟩, names, hg, hu, ha, -⟩ := hT.vocab (rt := rt) rfl eoD.okSl hl hI proveImage_statics hv ca hline hc
@@ -452,7 +452,7 @@ theorem plan_enter_from {Stp : MachineState → Prop} (hsT : TopoCold st.data.dm
 
 /-- **From 244 to the dispatch's lock or its inline path**, or to a stop of a setup. -/
 theorem plan_enter {Stp : MachineState → Prop} (hset : SetupStops Stp rt tb off) (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N)
-    (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) (hdk : DfKept) {St Sp : Nat}
+    (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) {St Sp : Nat} (hdk : ProverX64V3Clmul.DispKit.SetupsDf rt St Sp tb off)
     (hSt : rt.budget ≤ St ∧ St + 8 ≤ c.S) (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hpool : PoolInitSpec rt Sp tb off)
     (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st) (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧

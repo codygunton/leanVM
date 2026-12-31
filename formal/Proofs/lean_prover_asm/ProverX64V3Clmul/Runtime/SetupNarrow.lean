@@ -73,8 +73,8 @@ theorem PoolInitIn.hole (h : PoolInitIn E rt S tb off) (d : DataMem) : PoolInitI
     ⟨hpc, hsp, ⟨_, p, wp, ProverX64V3Clmul.Runtime.poolInitPost_hole hn h⟩, hdf⟩
 
 /-- **`POOL`'s setup at the build's dispatch**, where the runtime owns the hole too, ends in `Ep` only. -/
-theorem SetupsEnd.hole (hN : SetupsEnd Et Ep rt tb off) (hdk : DfKept) (hS : rt.budget ≤ S) (h : PoolInitSpec rt S tb off) (d : DataMem) :
-    PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) S tb off := (hN.pool hS h (.of_spec hdk h)).hole d
+theorem SetupsEnd.hole (hN : SetupsEnd Et Ep rt tb off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt rt.budget tb off) (hS : rt.budget ≤ S) (h : PoolInitSpec rt S tb off) (d : DataMem) :
+    PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) S tb off := (hN.pool hS h (hdk.up hS).pool).hole d
 
 /-- **The slow path's contract with its ends in `E`**, from the setup's with these ends. -/
 theorem topoSetupStops_of (hdk : DfKept) (h : TopologyInitIn E rt S tb) : TopoSetupStops E rt S tb := fun σ m ⟨h1, h2, h3, h4, h5, hdf, hal, hI⟩ ↦ by
@@ -82,9 +82,17 @@ theorem topoSetupStops_of (hdk : DfKept) (h : TopologyInitIn E rt S tb) : TopoSe
   refine (Eventually.dfKept hdk (h σ m ⟨h1, rfl, h2, h3, fun p hp ↦ ⟨h4 p hp, hI.off p hp⟩, h5, hI.once, hI.statics, hI.kept, hI.std, hI.vtable, hI.random, hI.image, hI.errno,
     hI.errnoTopo, hdf, hal⟩)).mono fun _ h' ↦ h'.1.imp (fun ⟨hpc, hsp, σ', T, hpost⟩ ↦ ⟨hpc, hsp, ⟨σ', T, hpost⟩, h'.2.trans hdf⟩) And.right
 
+/-- **The slow path's contract with its ends in `E`**, from the setup's with these ends and the flag. -/
+theorem topoSetupStops_df (h : TopologyInitDfIn E rt S tb) : TopoSetupStops E rt S tb := fun σ m ⟨h1, h2, h3, h4, h5, hdf, hal, hI⟩ ↦ by
+  obtain rfl := hI.tls0
+  refine (h σ m ⟨h1, rfl, h2, h3, fun p hp ↦ ⟨h4 p hp, hI.off p hp⟩, h5, hI.once, hI.statics, hI.kept, hI.std, hI.vtable, hI.random, hI.image, hI.errno,
+    hI.errnoTopo, hdf, hal⟩).mono fun _ h' ↦ h'.imp ?_ And.right
+  rintro ⟨hpc, hsp, σ', T, a, b, c, d, e, f, g, u, v, hd⟩
+  exact ⟨hpc, hsp, ⟨σ', T, a, b, c, d, e, f, g, u, v⟩, hd⟩
+
 /-- **The two setups end in `Et` and `Ep` only**, from their contracts with these ends at the library's stack `rt.budget`. -/
-theorem setupsEnd_of (hdk : DfKept) (hT : TopologyInitIn Et rt rt.budget tb) (hP : PoolInitIn Ep rt rt.budget tb off) : SetupsEnd Et Ep rt tb off where
-  topo hS hRd _ _ σ m hm := topoSetupStops_of hdk (hT.up hS) σ m
+theorem setupsEnd_of (hT : TopologyInitDfIn Et rt rt.budget tb) (hP : PoolInitIn Ep rt rt.budget tb off) : SetupsEnd Et Ep rt tb off where
+  topo hS hRd _ _ σ m hm := topoSetupStops_df (hT.up hS) σ m
     ⟨hm.1, hm.2.1, hm.2.2.1, hm.2.2.2.1, hm.2.2.2.2.1, hm.2.2.2.2.2.1, hm.2.2.2.2.2.2.1, hRd σ m hm⟩
   pool hS _ _ := hP.up hS
 

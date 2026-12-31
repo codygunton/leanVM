@@ -314,7 +314,7 @@ end
   `ExecOnlyAt` and `hMx` of `prove_published`, if the caller gives its own part: Prove's code at `b'.k`, `CallerInput`, and its objects off the bytes that the process keeps and off the
   executor's read-only objects. No other premise is on the state. -/
 theorem prove_after_error [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R M : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw So : Nat} {t : Option GPowHdr} {Block : Type}
-    {C₀ : Callees (EntryTypes RunTrace Block)} (hl : ListPlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (B : ProveLibrary b.rt b.S Sw So tb cell off)
+    {C₀ : Callees (EntryTypes RunTrace Block)} (hl : ListPlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (B : ProveLibraryDf b.rt b.S Sw So tb cell off)
     (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (I : LegalCall b x R tb cell off M t) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hlk : ExecLink) (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb) :
     Eventually (step1 Host.exe) (fun st ↦ RunsBy Host.exe (CallsCpuProve b tb cell off (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st ∧

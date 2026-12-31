@@ -35,11 +35,11 @@ theorem LibSpecs.of_contracts (h : RuntimeContracts rt S0 Sw tb cell off) : LibS
   exact ⟨hmal, hcal, hre, hfree, hcpy, hmv, hms⟩
 
 /-- **The C library's contracts for a function that runs alone**, at the runtime whose budget is the contracts' own. -/
-theorem loneLib_of_contracts (h : RuntimeContracts rt S0 Sw tb cell off) (hdk : DfKept) :
+theorem loneLib_of_contracts (h : RuntimeContracts rt S0 Sw tb cell off) (hdk : BcmpSpecDf S0) :
     LoneLib (rt.withBudget S0) tb := by
   have hC := h.withBudget.1
   obtain ⟨-, -, -, -, -, -, hmal, hcal, hre, hpm, hfree, -, htls, hplt, -, hcxa, -⟩ := id hC
-  exact ⟨.of_contracts hC (.of_kept hdk (h.1.2.2.2.2.2.1)), hplt, htls, hcxa, hpm, hmal, hcal, hfree, hre⟩
+  exact ⟨.of_contracts hC hdk, hplt, htls, hcxa, hpm, hmal, hcal, hfree, hre⟩
 
 end
 

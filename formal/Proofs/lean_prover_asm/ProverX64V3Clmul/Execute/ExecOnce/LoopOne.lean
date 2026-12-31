@@ -44,7 +44,7 @@ theorem EmpOk.of_some (hO : StrOk c h ss ps tm) {s : String} {w : Nat} (hs : tm 
   exact ⟨fun _ ↦ Nat.lt_of_le_of_lt (Nat.zero_le _) hi, fun h ↦ absurd h h0, fun h ↦ absurd h h0⟩
 
 /-- **A name hashed and looked up** (595): its stream `w`, at 586, or none, at 612. -/
-theorem name_look (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hbcmp : BcmpSpec c.S) (hdk : DfKept)
+theorem name_look (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hbcmp : BcmpSpecDf c.S)
     (hS : StrA c bl0 M0 h ss ps tm) (hE : EmpOk c h ss) {X Xi : Region} {o : Nat} {e p : BitVec 64} {s : String}
     {v j : Nat} (H : NmH c bl0 M0 X o e p s) (hv : ∀ d, M0 d → WordAt d (e + BitVec.ofNat 64 16) 8 v)
     (hG : StrG h ss.length g) (h73 : g 73 = e) (hXi : Xi ∈ bl0) (h72 : g 72 = Xi.1)
@@ -68,7 +68,7 @@ theorem name_look (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hbcmp : B
         vec := hE.vec h0
         bytes := fun d hd j hj ↦ hd.2.tab.bytes j (by unfold HashTable.ctrlLen; omega) }
     exact (lookup_empty hp he H' hT hG.g62 hG.g63 hv' h1).mono fun st2 h2 ↦ .inl h2
-  · exact (lookup hp he hl hbcmp hdk H' (hS.tab h0) hS.ent hS.ok.noDel (hS.hit hG hXi h72 h74 hj (hE.pos h0))
+  · exact (lookup hp he hl hbcmp H' (hS.tab h0) hS.ent hS.ok.noDel (hS.hit hG hXi h72 h74 hj (hE.pos h0))
       hG.g62 hG.g63 hv' h1).mono fun st2 h2 ↦ h2.elim
         (fun ⟨hn, _, g', hG', hA'⟩ ↦ .inl ⟨hn, g', hG'.nam, hA'⟩)
         fun ⟨w, hw, _, g', hG', hA'⟩ ↦ .inr ⟨w, hw, g', hG'.put, hA'⟩

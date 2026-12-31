@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.BcmpDf
 public import ProverX64V3Clmul.Execute.SegRun.Top.FinOf
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.FirstHalf
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.MergeStages
@@ -45,7 +46,8 @@ structure MergeLib [Host] (rt : Runtime) (S : Nat) : Prop where
   free : FreeSpec rt S
   bcmp : BcmpSpec S
   memcpy : MemcpySpec S
-  df : DfKept
+  /-- `bcmp` with the direction flag: what the merge calls. With `DfKept` it follows from `bcmp`. -/
+  bcmpDf : BcmpSpecDf S
   args : ArgsSpec rt (S - argsFrame)
   grow : MemGrowHoleSpec rt S
   link : MemLinkHoleSpec rt S
@@ -69,8 +71,7 @@ theorem MergeLib.callees (L : MergeLib c.rt (c.S + walkFrame)) (hp : NativeRustc
   layout := E.layout
   alloc := L.alloc
   free := L.free
-  bcmp := L.bcmp
-  df := L.df
+  bcmp := L.bcmpDf
   args := L.args
   grow := L.grow
   drop := outDropSpec L.outDrop _ _

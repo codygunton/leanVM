@@ -191,7 +191,7 @@ theorem seed_blocks {wb : List Region} {Sl Sw Sc k ks ke : Nat} {seg : Bool} {St
     (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke) (hcode : OnceCode)
     (hs : PublishStart (rt.withBudget Sl) tb off S0 x program bl0 ρ σ0 H0 m0) (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hmf : program.decoded.mainFrame < maxCells)
-    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
+    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt Sl tb off) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (hcs : ∀ st, Cs st → Stp st) (hca : ∀ st, AllocAbort st → Cs st) (hst : StopsOk Cs) (hset : PlanJob.StartStops ProverX64V3Clmul.Runtime.AllocAbort Stp (rt.withBudget Sl) tb off m0)
     {σ : RtState} {H : BitVec 64 → Prop} {bl : List HeapBlock} {m : MachineData} {P : PoolSt}
@@ -219,7 +219,7 @@ theorem seed_blocks {wb : List Region} {Sl Sw Sc k ks ke : Nat} {seg : Bool} {St
   have e6 : onceCallRoom = 1584 := rfl
   obtain ⟨-, -, -, -, -, hbc, -, -, -, -, -, -, -, -, -, -, topo, pool, -⟩ := id hR.1
   have drain := hR.2.1 (Sc + SegRun.workerFrame) (by omega) h2
-  have lone := ProverX64V3Clmul.Execute.loneLib_of_contracts hRC hdk
+  have lone := ProverX64V3Clmul.Execute.loneLib_of_contracts hRC hdk.bcmp
   have hl := loaded.image
   have hroom : (rt.withBudget Sl).budget + onceCallRoom ≤ S + segRunFrame := by omega
   have roomS : Sl ≤ Sl ∧ Sl + 8 ≤ S + segRunFrame := by omega
@@ -240,9 +240,9 @@ theorem seed_blocks {wb : List Region} {Sl Sw Sc k ks ke : Nat} {seg : Bool} {St
     rw [hwit]
     exact hv.2.2.2.2
   exact (seed_end_of hpl hke hks h hsp hv hl.once hl.loop hl.seg hlive hvec hwl hws hmf hnm hTa hset hcs hst
-    ⟨s1, s2, s3, s4, s5, roomS, roomS, topo, pool, roomD, by omega, drain, lone, once_claim hcode (by omega) hca⟩ hX
+    ⟨s1, s2, s3, s4, s5, roomS, roomS, topo, pool, ⟨hdk.withBudget.topology, hdk.withBudget.pool⟩, roomD, by omega, drain, lone, once_claim hcode (by omega) hca⟩ hX
     (fun q hq ↦ own_image hs.image.loader.scratch hq) hI (once_format hcode lone hroom) (once_errNew hcode lone hroom) (lone.tls.up (by omega))
-    (once_lib hcode lone hbc hdk hroom) hl.errno
+    (once_lib hcode lone hdk.bcmp hroom) hl.errno
     (fun w _ h2 ↦ envLookup_call henv (entry_of_shared h2 hsp hv hl.once shimRepr_laws shimRepr_name).1 h2 hs.image hl.fixed loaded.key)
     (fun q hq hf ↦ hl.fixed q hf (h.run.2 q (.inr ⟨(reg m .r9, 24), by simp [onceWr], hq⟩)))).mono fun st a ↦ a.imp_right fun ⟨T, r, t, ht, he⟩ ↦
       ⟨T, r, t, ht, he.mono fun q hq ↦ h.held q (.inl (dispatchWr_shared hs.image.loader.scratch h.shared.1.1 hP hq))⟩
@@ -254,7 +254,7 @@ theorem seed_at_run {Sl Sw Sc k ks ke : Nat} {seg : Bool} {Stp Cs : MachineState
     (hke : Placed ExecuteMem.code ke) (hcode : OnceCode)
     (hs : PublishStart (rt.withBudget Sl) tb off S0 x program bl0 ρ σ0 H0 m0) (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
     (hb : TablesBuilt m0.dmem) (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hmf : program.decoded.mainFrame < maxCells)
-    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
+    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt Sl tb off) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (hcs : ∀ st, Cs st → Stp st) (hca : ∀ st, AllocAbort st → Cs st) (hst : StopsOk Cs) (hset : PlanJob.StartStops ProverX64V3Clmul.Runtime.AllocAbort Stp (rt.withBudget Sl) tb off m0)
     {σ : RtState} {H : BitVec 64 → Prop} {bl : List HeapBlock} {m : MachineData}

@@ -67,7 +67,7 @@ theorem prove_to_packets
     -- The linked file.
     (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library.
-    (B : ProveLibrary b.rt b.S Sw So tb cell off)
+    (B : ProveLibraryDf b.rt b.S Sw So tb cell off)
     -- The state at the call, with the input.
     (I : LegalCall b x R tb cell off M t) (hv : ProverAsm.Statement.ValidInput x)
     -- The contracts of `start` and of `execute_once`, and the executor's model.

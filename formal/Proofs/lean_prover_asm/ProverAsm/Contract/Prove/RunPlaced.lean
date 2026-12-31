@@ -103,7 +103,7 @@ theorem WarmStartAt.stage_run (K : RunCode cd)
     (hL : a.LanesHeld) (hspan : a.run.span < 2 ^ 60)
     (hreads : RegionsApart (imageList tb) (buildReads proveBuildLoc m))
     (hc : ColdAt proveImage rt σ tb off line m) (hn : n < 2 ^ 64)
-    (C : ColdLibs rt S Sr Sd S2 Sm Si tb off)
+    (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb off)
     {iv pi : LeanVM.Protocol.Digest256} {w : BitVec 64} {hold : List (BitVec 64 × Nat)}
     (hs : SeedIn S σ 1 pool wp tb (coldScratch tb off line) iv pi w m)
     (hx : ∀ q, InRegions (seedRegions w m) q → ¬ InRegions (proveImage.writable ++ proveImage.cells tb) q)
@@ -125,7 +125,7 @@ theorem WarmStartAt.stage_run (K : RunCode cd)
 /-- **118 to 2656 with a pool that is ready at 118** (`WarmStart.stage`), from the placed code. -/
 theorem WarmStart.stage_run {T : Nat} {sc : Scratches} (K : RunCode cd)
     (F : WarmStart rt S σ tb off prog img steps a T pool wp sc m) (hL : a.LanesHeld) (hspan : a.run.span < 2 ^ 60)
-    (C : ColdLibs rt S Sr Sd S2 Sm Si tb off)
+    (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb off)
     {iv pi : LeanVM.Protocol.Digest256} {w : BitVec 64} {hold : List (BitVec 64 × Nat)}
     (hs : SeedIn S σ T pool wp tb sc iv pi w m)
     (hrate : 1 ≤ (reg m .r13).toNat ∧ (reg m .r13).toNat ≤ 4) (hh : Keeps σ T pool wp sc a hold m)

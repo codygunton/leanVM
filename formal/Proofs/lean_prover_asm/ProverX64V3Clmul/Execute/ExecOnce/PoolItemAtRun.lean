@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.HoleLib
 public import ProverAsm.Contract.Prove.BuildCallsAt118
 public import ProverX64V3Clmul.Execute.ExecOnce.ProveFirst
 public import ProverX64V3Clmul.Shim.PoolEntry.EntryStatement
@@ -123,7 +124,7 @@ public section
 variable [Host]
 
 /-- **`PoolParts` from the library and the placed code**, at each stack from the library's budget to a worker's. -/
-theorem poolParts_of_library {rt : Runtime} {S T Sw So : Nat} {tb cell : BitVec 64} {off : Nat} (hl : ListPlaced) (B : ProveLibrary rt T Sw So tb cell off)
+theorem poolParts_of_library {rt : Runtime} {S T Sw So : Nat} {tb cell : BitVec 64} {off : Nat} (hl : ListPlaced) (B : ProveLibraryDf rt T Sw So tb cell off)
     (h1 : rt.budget ≤ S) (h2 : S ≤ Sw) : PoolParts rt S Sw tb cell off := by
   have h : RuntimeContracts rt S Sw tb cell off := ⟨B.contracts.contracts h1 h2, fun S' h3 h4 ↦ B.contracts.2.1 S' (Nat.le_trans h1 h3) h4, B.contracts.2.2⟩
   have dir : ∀ {d : List (String × List Directive)}, d ∈ ProverAsm.Statement.X64.proverDirs → ∀ (i : Nat) {l : String} {F : List Directive},
@@ -143,7 +144,7 @@ theorem poolParts_of_library {rt : Runtime} {S T Sw So : Nat} {tb cell : BitVec 
     setup := ⟨t1, t2, t3⟩
     wait := PoolEntry.p05_wait h
     holeWait := PoolEntry.p05_holeWait (PoolEntry.p05_wait h)
-    claimLib := PoolEntry.p05_claimLib B.df B.contracts.1
+    claimLib := ProverX64V3Clmul.Runtime.loneLibs_of_contracts B.df.bcmp B.contracts.1
     dispatch := PoolEntry.p05_dispatch hb
     buildEntry := fun _ ↦ PoolEntry.p05_buildEntry
     coldSetup := fun _ _ ↦ PoolEntry.p05_buildColdSetup
@@ -166,7 +167,7 @@ variable {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : Bi
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog} {Hm : DataMem → BitVec 64 → Prop} {st : MachineState}
 
 /-- **`poolItem_from` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
-theorem poolItem_from_causes {Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnds} (hLc : ProverAsm.Contract.Prove.EntryImage.HasAlloc Lc) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (B : ProveLibrary b.rt b.S Sw So tb cell off)
+theorem poolItem_from_causes {Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnds} (hLc : ProverAsm.Contract.Prove.EntryImage.HasAlloc Lc) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (B : ProveLibraryDf b.rt b.S Sw So tb cell off)
     (hv : ProverAsm.Statement.ValidInput x) (hex : Exec.execute x.prog x.input x.adv = .ok ex) {Rp : ReplayFacts x.prog x.input ex}
     (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) : PoolItemFromOf Lc Block b tb cell off cd Hm x Rp := by
   intro σ program bl m m1 y es P C mx at_ serial pages gives _ entry tables
@@ -181,7 +182,7 @@ theorem poolItem_from_causes {Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnd
   | layout d r h69 stop => exact .layout d r h69 stop
 
 /-- **The pool's part of the build** at each arrival at `prove_execution`'s entry with the published run. -/
-theorem poolItem_from (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (B : ProveLibrary b.rt b.S Sw So tb cell off)
+theorem poolItem_from (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (B : ProveLibraryDf b.rt b.S Sw So tb cell off)
     (hv : ProverAsm.Statement.ValidInput x) (hex : Exec.execute x.prog x.input x.adv = .ok ex) {Rp : ReplayFacts x.prog x.input ex}
     (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) : PoolItemFrom Block b tb cell off cd Hm x Rp :=
   PoolItemFromOf.main (poolItem_from_causes ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause K L E B hv hex hparts)
@@ -191,7 +192,7 @@ theorem poolItem_from (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs se
 theorem item_at_run
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x)
     (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
@@ -205,7 +206,7 @@ theorem item_at_run
 theorem item_at_run_first
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (L : BuildRunLink) (hg : NoWrap (addrOf ProverAsm.Statement.Build.X64.gPowInitVtableLabel) 40) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink)
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (hI : LoadedImage entryImage b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (hP : ProcessStart b.σ₀ tb off b.m0.dmem)
     (I : ProveInput b x R) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)

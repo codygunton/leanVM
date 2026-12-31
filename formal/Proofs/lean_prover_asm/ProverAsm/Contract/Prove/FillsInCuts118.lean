@@ -472,7 +472,7 @@ variable {rt : Runtime} {S Sr Sd S2 Sm Si : Nat} {σ : RtState} {tb : BitVec 64}
 
 /-- **From 118 with a pool, or with one thread**: the cuts at 1856 and 2009, the six fills, then 2656; the only stop is a failed allocation. -/
 theorem WarmStart.chain_in {μ : ChainKind} (hK : ∀ w e L {C D}, D <+ C → K w e L C → K w e L D) (F : WarmStart rt S σ tb off prog img steps a T pool wp sc m) (hL : a.LanesHeld) (hspan : a.run.span < 2 ^ 60)
-    (B : ColdLibs rt S Sr Sd S2 Sm Si tb off) (hcode : BuildCode cd kt kj kR kL kn kc km)
+    (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb off) (hcode : BuildCode cd kt kj kR kL kn kc km)
     (hpA : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) (hfc : S4.FillsCode) (hcs : Callees1856 kr kf kb kl kn)
     (hend : ∀ w C e, (∃ σw, StateWindow rt S σ σw T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc (onFoot a m) m w.data) → e.pc = Host.addrOf (cd + 2656) →
       BuildPostTabs rt S σ T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc proveBuildLoc (onFoot a m) m e.data → StackAt (stackQ w.data) e.data → CanIn μ b C e (fun L ↦ K w e L (C ++ [e]))) :

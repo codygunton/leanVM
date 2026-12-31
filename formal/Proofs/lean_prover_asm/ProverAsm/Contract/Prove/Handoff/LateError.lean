@@ -259,7 +259,7 @@ variable [Host] {Block : Type} {b : ProverX64V3Clmul.Shim.Ctx} {C : ProverAsm.Mo
 
 /-- **`execution_late_error` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
 theorem execution_late_error_causes {Bs : HeapBlock → Prop} {Lc : LayoutEnds} (hLc : HasAlloc Lc) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
-    (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
+    (B : ProveLibraryDf b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {mx : MachineData}
     {σ1 : RtState} {H : BitVec 64 → Prop} {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks} {ebl kbl : List HeapBlock}
     (hran : C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks))
@@ -357,7 +357,7 @@ theorem execution_late_error_causes {Bs : HeapBlock → Prop} {Lc : LayoutEnds} 
 /-- **From `prove_execution`'s entry `mx` in a call of Prove**, for the runtime `σ1`, the shared memory `H` and the run there, to the build's start with its facts, or to the return with an input error (`LateError`), or to a stop inside `layout_of`, called from a state `d` at directive 69 that a possible run comes to. The premises are
 those of `prove_execution_retained_blocks`. -/
 theorem execution_late_error {Bs : HeapBlock → Prop} (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
-    (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
+    (B : ProveLibraryDf b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {mx : MachineData}
     {σ1 : RtState} {H : BitVec 64 → Prop} {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks} {ebl kbl : List HeapBlock}
     (hran : C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks))

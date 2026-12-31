@@ -624,7 +624,7 @@ theorem once_known_fault_tight {Ln : Prop} {Block : Type} {n St Sp Sd : Nat} {e 
       ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl seg { m with dmem := w } →
       EnvLookupP (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
     (hvi : ∀ q, InRange (reg m .r9) 24 q → ¬ ProverAsm.Statement.TranscriptTier.InRegions proveImage.fixed q)
-    (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame) (hdk : DfKept)
+    (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame)
     (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km)
     (hseg : SegRunInAnd (fun d a b ↦ Ln → WalkMem.LanesOnErr d a b) Stp (onceVocab tb cell off σs ms w0).whole rt S (HeapByte Z σ0 m0)
       fun plan T s r t m1 R bl ↦ plan = (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 ∧ s = seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1 ∧ NoWrap (reg m1 .rsi) 48 ∧
@@ -653,7 +653,7 @@ theorem once_known_fault {Ln : Prop} {Block : Type} {n St Sp Sd : Nat} {e : Exec
       ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl seg { m with dmem := w } →
       EnvLookupP (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
     (hvi : ∀ q, InRange (reg m .r9) 24 q → ¬ ProverAsm.Statement.TranscriptTier.InRegions proveImage.fixed q)
-    (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame) (hdk : DfKept)
+    (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame)
     (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km)
     (hseg : SegRunInAnd (fun d a b ↦ Ln → WalkMem.LanesOnErr d a b) Stp (onceVocab tb cell off σs ms w0).whole rt S (HeapByte Z σ0 m0)
       fun plan T s r t m1 R bl ↦ plan = (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 ∧ s = seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1 ∧ NoWrap (reg m1 .rsi) 48 ∧
@@ -662,7 +662,7 @@ theorem once_known_fault {Ln : Prop} {Block : Type} {n St Sp Sd : Nat} {e : Exec
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ExecuteOncePost (onceVocab tb cell off σs ms w0).whole (faultRun e) (faultRepr Block) rt (S + segRunFrame + frameSize) σ H program seg
         m st.data) ∨ Stp st ∨ (¬ Ln ∧ LostAt k e m st)) ⟨m, Host.addrOf k⟩ :=
-  once_known_fault_tight hpl h hsp hv hf hO hCl hC hLab hP hlive hvec hset hcs hst hD hX hXO hI hfmt hnew (fun Sh ↦ .of_alloc (hnew Sh) hal) htls L hte henv hvi hfree hfs hSf hdk hkr hkm
+  once_known_fault_tight hpl h hsp hv hf hO hCl hC hLab hP hlive hvec hset hcs hst hD hX hXO hI hfmt hnew (fun Sh ↦ .of_alloc (hnew Sh) hal) htls L hte henv hvi hfree hfs hSf hkr hkm
     (fun R r H plan prog T s bl t m ⟨a, ⟨b1, b2, b3, b4, _⟩, c⟩ ↦ hseg R r H plan prog T s bl t m ⟨a, ⟨b1, b2, b3, b4⟩, c⟩) fun R ↦ (hwalk R).few
 
 end

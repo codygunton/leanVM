@@ -120,9 +120,9 @@ theorem claimStop_of [Kraken.Labels] {st : MachineState} (h : JoinStop st) : Cla
   · exact .unwind h
 
 /-- **`POOL`'s setup with its ends inside the run from `s0`.** -/
-theorem poolInit_tied [Host] {Et Ep : MachineState → Prop} {rt : Runtime} {tb : BitVec 64} {off Si : Nat} {s0 : MachineState} (hN : SetupsEnd Et Ep rt tb off) (hdk : DfKept)
+theorem poolInit_tied [Host] {Et Ep : MachineState → Prop} {rt : Runtime} {tb : BitVec 64} {off Si : Nat} {s0 : MachineState} (hN : SetupsEnd Et Ep rt tb off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt rt.budget tb off)
     (hS : rt.budget ≤ Si) (h : PoolInitSpec rt Si tb off) : PoolInitIn (fun st ↦ PoolStopOf Ep rt tb off s0 st ∨ ¬ Runs Host.exe s0 st) rt Si tb off :=
-  fun σ T ↦ callOrStop_tied (hN.pool hS h (.of_spec hdk h) σ T) fun _ h1 ↦ ⟨Si, hS, h, σ, T, h1⟩
+  fun σ T ↦ callOrStop_tied (hN.pool hS h (hdk.up hS).pool σ T) fun _ h1 ↦ ⟨Si, hS, h, σ, T, h1⟩
 
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw S Sc cd k ks ke : Nat}
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog}
@@ -135,7 +135,7 @@ theorem prove_to_segjoin_ends {Et Ep : MachineState → Prop} (hN : SetupsEnd Et
     -- The linked file, and the executor's read-only objects at the entry.
     (L : BuildRunLink) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
@@ -173,7 +173,7 @@ theorem prove_to_segjoin
     -- The linked file, and the executor's read-only objects at the entry.
     (L : BuildRunLink) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)

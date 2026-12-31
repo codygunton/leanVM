@@ -117,7 +117,7 @@ theorem gpowNew_of_contracts (hRC : RuntimeContracts c.rt S0 Sw tb cell off) (h 
   exact Hints.gpowNew_of_lib h.closure (libs_of hRC) (by show _ ≤ c.S + 2688 - gpowNewFrame; omega) (by show _ ≤ c.S + 2688 - gpowNewFrame; omega) σ
 
 /-- **The callees of the checked iterations** (1123 to 1873). -/
-theorem a2Lib_of_contracts (hRC : RuntimeContracts c.rt S0 Sw tb cell off) (h : SegRunPlaced) (hdf : DfKept) (hS : S0 + 3344 ≤ c.S) : A2Lib c := by
+theorem a2Lib_of_contracts (hRC : RuntimeContracts c.rt S0 Sw tb cell off) (h : SegRunPlaced) (hdf : BcmpSpecDf S0) (hS : S0 + 3344 ≤ c.S) : A2Lib c := by
   obtain ⟨_, hown⟩ := h PredictionOwn.code (by code)
   obtain ⟨_, hargs⟩ := h PredictionArgs.code (by code)
   obtain ⟨_, hseeds⟩ := h ExecuteCellClosure0.code (by code)
@@ -127,8 +127,8 @@ theorem a2Lib_of_contracts (hRC : RuntimeContracts c.rt S0 Sw tb cell off) (h : 
   obtain ⟨_, hfg⟩ := h Runtime.FinishGrowCore.code (by code)
   have hlone := ProverX64V3Clmul.Runtime.loneLib_of_contracts hdf hRC.withBudget.1
   have hL := libs_of hRC
-  obtain ⟨-, -, -, hcmp, hma, hca, hre, hpm, -⟩ := contracts_up hRC.1 (le_refl S0)
-  refine ⟨?_, ?_, .of_kept hdf (hcmp.up ?_), RustAlloc.rust_alloc_spec hra (hma.up ?_) hpm ?_, hca.up ?_, ProverX64V3Clmul.Runtime.cell_abort hcell hfg hma hre ?_,
+  obtain ⟨-, -, -, -, hma, hca, hre, hpm, -⟩ := contracts_up hRC.1 (le_refl S0)
+  refine ⟨?_, ?_, hdf.up ?_, RustAlloc.rust_alloc_spec hra (hma.up ?_) hpm ?_, hca.up ?_, ProverX64V3Clmul.Runtime.cell_abort hcell hfg hma hre ?_,
     WalkMem.memExtendHole_of_holed fun H hH ↦ ?_⟩
   · exact SegRun.Args.args_spec hargs (SegRun.Args.Seeds.seedsReserve_spec (rt := c.rt.withBudget S0) hseeds hfc hlone (by
       show S0 + 176 ≤ c.S + 2688 - 224
@@ -145,7 +145,7 @@ theorem a2Lib_of_contracts (hRC : RuntimeContracts c.rt S0 Sw tb cell off) (h : 
     exact WalkMem.E2.Callee.memExtend_abort (Hints.extend_of_lib h.closure (hL.holed hH) (by omega) (by omega))
 
 /-- **What the serial part of a pass takes of its callees.** -/
-theorem joinLib_of_contracts (L : Lib c) (hRC : RuntimeContracts c.rt S0 Sw tb cell off) (h : SegRunPlaced) (hx : ExtraPlaced) (hdf : DfKept) (hS : S0 + 3344 ≤ c.S) :
+theorem joinLib_of_contracts (L : Lib c) (hRC : RuntimeContracts c.rt S0 Sw tb cell off) (h : SegRunPlaced) (hx : ExtraPlaced) (hdf : BcmpSpecDf S0) (hS : S0 + 3344 ≤ c.S) :
     JoinLib c := by
   obtain ⟨_, hr⟩ := h Runtime.ReserveCore.code (by code)
   obtain ⟨_, hf⟩ := h Runtime.FinishGrowCore.code (by code)
@@ -159,7 +159,7 @@ theorem joinLib_of_contracts (L : Lib c) (hRC : RuntimeContracts c.rt S0 Sw tb c
 /-- **What `segments::run` takes of its callees at each call of `execute_once`**, for the kits that satisfy `A`. `hRC`: the runtime's contracts at the dispatcher's thread pointer `tb`; `h`, `hx`: the
 placed code; `hal`, `hal'`, `htab`: the alignment of the constant pools and of `TABLE` in the image; `h1` to `h3`: the stack. -/
 theorem onceLibs_of_contracts_at (A : MemWalkKit → Prop) {σs : RtState} {ms : MachineData} {KE : (BitVec 64 → Prop) → DataMem → BitVec 64 × Nat → Option (Array (List LeanVM.Parameters.E)) → Prop}
-    (hRC : RuntimeContracts rt S0 Sw tb cell off) (h : SegRunPlaced) (hx : ExtraPlaced) (hdf : DfKept)
+    (hRC : RuntimeContracts rt S0 Sw tb cell off) (h : SegRunPlaced) (hx : ExtraPlaced) (hdf : ProverX64V3Clmul.DispKit.LibDf rt S0 tb off)
     (hal : ∀ q ∈ ExecOnce.runRoData, (addrOf q.1).toNat % 16 = 0) (hal' : (addrOf ".LCPI195_0").toNat % 32 = 0) (htab : (addrOf Hints.tableLabel).toNat % 8 = 0)
     (h1 : S0 + 6128 ≤ Sc) (h2 : Sc + workerFrame ≤ Sw) (h3 : Sc + workerFrame + drainFrame + 232 ≤ S + walkFrame) :
     OnceLibsAt A rt S cell off (Sc + workerFrame) Sc σs ms KE := by
@@ -180,19 +180,19 @@ theorem onceLibs_of_contracts_at (A : MemWalkKit → Prop) {σs : RtState} {ms :
     kit := .of_reads fun q hq ↦ .inr (.inl (hks q hq))
     align := hal
     malloc := U.2.2.2.2.1
-    free := U.2.2.2.2.2.2.2.2.1 } hRC h hx hdf hS
+    free := U.2.2.2.2.2.2.2.2.1 } hRC h hx hdf.bcmp hS
   have W : WalkMemSpecIn e.K e.rt e.S := WalkMem.walkMem_placed (fns := walkMemCode.map fun b ↦ ("", b)) hRC hal' (by
       rw [List.map_map]
       exact fun b hb ↦ List.mem_map.2 ⟨b, hb, rfl⟩) (fun f hf ↦ by
       obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hf
       exact h.walk b hb) hS
-  exact ⟨.of_contracts J W hRC h.merge (h.finish hx) (h _ (by code)) hdf (by omega) (by omega) h2 (by unfold workerFrame; omega) h3 rfl hE.fit hE.roOff hE.reads,
-    .of_contracts hRC rfl (h _ (by code)) htab J.counts.own (gpowNew_of_contracts hRC h hS) (workerPlaced_of_codes h hx hal') h1 h2 h3 hE.env⟩
+  exact ⟨.of_contracts J W hRC h.merge (h.finish hx) (h _ (by code)) hdf.bcmp (by omega) (by omega) h2 (by unfold workerFrame; omega) h3 rfl hE.fit hE.roOff hE.reads,
+    .of_contracts hRC hdf.pool rfl (h _ (by code)) htab J.counts.own (gpowNew_of_contracts hRC h hS) (workerPlaced_of_codes h hx hal') h1 h2 h3 hE.env⟩
 
 /-- **What `segments::run` takes of its callees at each call of `execute_once`.** `hRC`: the runtime's contracts at the dispatcher's thread pointer `tb`; `h`, `hx`: the
 placed code; `hal`, `hal'`, `htab`: the alignment of the constant pools and of `TABLE` in the image; `h1` to `h3`: the stack. -/
 theorem onceLibs_of_contracts {σs : RtState} {ms : MachineData} {KE : (BitVec 64 → Prop) → DataMem → BitVec 64 × Nat → Option (Array (List LeanVM.Parameters.E)) → Prop}
-    (hRC : RuntimeContracts rt S0 Sw tb cell off) (h : SegRunPlaced) (hx : ExtraPlaced) (hdf : DfKept)
+    (hRC : RuntimeContracts rt S0 Sw tb cell off) (h : SegRunPlaced) (hx : ExtraPlaced) (hdf : ProverX64V3Clmul.DispKit.LibDf rt S0 tb off)
     (hal : ∀ q ∈ ExecOnce.runRoData, (addrOf q.1).toNat % 16 = 0) (hal' : (addrOf ".LCPI195_0").toNat % 32 = 0) (htab : (addrOf Hints.tableLabel).toNat % 8 = 0)
     (h1 : S0 + 6128 ≤ Sc) (h2 : Sc + workerFrame ≤ Sw) (h3 : Sc + workerFrame + drainFrame + 232 ≤ S + walkFrame) :
     OnceLibs rt S cell off (Sc + workerFrame) Sc σs ms KE :=
@@ -201,7 +201,7 @@ theorem onceLibs_of_contracts {σs : RtState} {ms : MachineData} {KE : (BitVec 6
 /-- **`segRun_once` for each stop set `J`** of the claims (`hT`). -/
 theorem segRun_once_at {J Stp : MachineState → Prop} {S1 k : Nat} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {σ0 : RtState}
     {H0 : BitVec 64 → Prop} {m0 : MachineData} (hRC : RuntimeContracts rt S0 Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hp : Placed SegmentsRun.code k)
-    (h : SegRunPlaced) (hx : ExtraPlaced) (hdf : DfKept) (hal : ∀ q ∈ ExecOnce.runRoData, (addrOf q.1).toNat % 16 = 0)
+    (h : SegRunPlaced) (hx : ExtraPlaced) (hdf : ProverX64V3Clmul.DispKit.LibDf rt S0 tb off) (hal : ∀ q ∈ ExecOnce.runRoData, (addrOf q.1).toNat % 16 = 0)
     (hal' : (addrOf ".LCPI195_0").toNat % 32 = 0) (htab : (addrOf Hints.tableLabel).toNat % 8 = 0) (h1 : S0 + 6128 ≤ Sc)
     (h2 : Sc + workerFrame ≤ Sw) (h3 : Sc + workerFrame + drainFrame + 232 ≤ S + walkFrame) (hv : ProverAsm.Statement.ValidInput x)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hJ : ClaimStops J Stp)
@@ -215,7 +215,7 @@ theorem segRun_once_at {J Stp : MachineState → Prop} {S1 k : Nat} {x : ProverA
 /-- **`segRun_once_at` for the calls with few shared reads** (`SegRunAtTight`). -/
 theorem segRun_once_tight {J Stp : MachineState → Prop} {S1 k : Nat} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {σ0 : RtState}
     {H0 : BitVec 64 → Prop} {m0 : MachineData} (hRC : RuntimeContracts rt S0 Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hp : Placed SegmentsRun.code k)
-    (h : SegRunPlaced) (hx : ExtraPlaced) (hdf : DfKept) (hal : ∀ q ∈ ExecOnce.runRoData, (addrOf q.1).toNat % 16 = 0)
+    (h : SegRunPlaced) (hx : ExtraPlaced) (hdf : ProverX64V3Clmul.DispKit.LibDf rt S0 tb off) (hal : ∀ q ∈ ExecOnce.runRoData, (addrOf q.1).toNat % 16 = 0)
     (hal' : (addrOf ".LCPI195_0").toNat % 32 = 0) (htab : (addrOf Hints.tableLabel).toNat % 8 = 0) (h1 : S0 + 6128 ≤ Sc)
     (h2 : Sc + workerFrame ≤ Sw) (h3 : Sc + workerFrame + drainFrame + 232 ≤ S + walkFrame) (hv : ProverAsm.Statement.ValidInput x)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hJ : ClaimStops J Stp)
@@ -230,7 +230,7 @@ theorem segRun_once_tight {J Stp : MachineState → Prop} {S1 k : Nat} {x : Prov
 `j1`, `j2`: the stops of a dispatch and of the pool's setup are the caller's. -/
 theorem segRun_once {Stp : MachineState → Prop} {S1 k : Nat} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {σ0 : RtState}
     {H0 : BitVec 64 → Prop} {m0 : MachineData} (hRC : RuntimeContracts rt S0 Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hp : Placed SegmentsRun.code k)
-    (h : SegRunPlaced) (hx : ExtraPlaced) (hdf : DfKept) (hal : ∀ q ∈ ExecOnce.runRoData, (addrOf q.1).toNat % 16 = 0)
+    (h : SegRunPlaced) (hx : ExtraPlaced) (hdf : ProverX64V3Clmul.DispKit.LibDf rt S0 tb off) (hal : ∀ q ∈ ExecOnce.runRoData, (addrOf q.1).toNat % 16 = 0)
     (hal' : (addrOf ".LCPI195_0").toNat % 32 = 0) (htab : (addrOf Hints.tableLabel).toNat % 8 = 0) (h1 : S0 + 6128 ≤ Sc)
     (h2 : Sc + workerFrame ≤ Sw) (h3 : Sc + workerFrame + drainFrame + 232 ≤ S + walkFrame) (hv : ProverAsm.Statement.ValidInput x)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (j1 : ∀ st, Prep.JoinStop st → Stp st) (j2 : DispKit.SetupStops Stp rt tb off) :

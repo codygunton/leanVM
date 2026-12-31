@@ -55,7 +55,7 @@ theorem plan_381_start_at (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c n
   (plan_381_start_of (W := fun _ ↦ True) (fun hu ↦ ⟨fun hS hs hc ↦ ((hset.pool hu).run hS hs hc).of_true⟩) hp' he he2 hvn hdk hset hw hcs hSt hSp htopo hpool hA R0 hHq hrt hk hH hM hG hro hvt hSd hbud hst hd hL hcl).mono fun _ h ↦ h.imp_right And.left
 
 /-- **`Plan::new`'s dispatch** (244 to 381): a stop of a claim, or of a setup if the run started with no pool. -/
-theorem plan_381_start (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) (hdk : DfKept) {St Sp : Nat}
+theorem plan_381_start (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) {St Sp : Nat} (hdk : ProverX64V3Clmul.DispKit.SetupsDf rt St Sp tb off)
     {Al Stp Cs : MachineState → Prop} (hset : StartStops Al Stp rt tb off ms) (hcs : ∀ st, Cs st → Stp st)
     (hSt : rt.budget ≤ St ∧ St + 8 ≤ c.S) (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hpool : PoolInitSpec rt Sp tb off) (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st)
     (R0 : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) (hHq : ∀ q, H q → Hq q) (hrt : c.fr.RtNow (plainView r Hq) (eoBlks g hs bl) st.data) (hk : c.fr.Keeps st.data)
