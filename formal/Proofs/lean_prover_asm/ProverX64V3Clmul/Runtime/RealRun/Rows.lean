@@ -18,6 +18,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C3
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C4C5
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.Plain
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.COnce
 
 /-!
 # The rows of the real-run check
@@ -69,7 +70,9 @@ def rows : List Row := [
    Rows.c203, Rows.c203Confined, Rows.c204, Rows.c204Normal, Rows.c206, Rows.c207Absorb,
    Rows.c301, Rows.c303, Rows.c304, Rows.c305, Rows.c308,
    Rows.c401, Rows.c402, Rows.c502, Rows.c503, Rows.c503Complete, Rows.c505Finish,
-   Rows.c1212, Rows.c1216, Rows.c1217entropy].map Rows.Row.global
+   Rows.c1212, Rows.c1216, Rows.c1217entropy].map Rows.Row.global ++
+  -- Lane B's P and C12 rows (`Rows/PKit.lean`)
+  [Rows.c1214, Rows.c1214state].map Rows.Row.global
 
 end
 
