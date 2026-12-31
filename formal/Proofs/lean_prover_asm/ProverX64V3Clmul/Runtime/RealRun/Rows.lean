@@ -14,6 +14,11 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C3
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C306
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C405
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C4C5
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.COnce
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.CPool
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.CStackBudget
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.CTopology
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.CVec
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.DfKept
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.GotAlloc
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.GotMem
@@ -69,6 +74,12 @@ def rows : List Row := ([
   Rows.c503,
   Rows.c503Complete,
   Rows.c505Finish,
+  Rows.rowC1214,
+  Rows.rowC1214state,
+  Rows.rowC1208,
+  Rows.rowC1205Budget,
+  Rows.rowC1207,
+  Rows.rowC1218Vec,
   Rows.dfKeptRow,
   Rows.mallocRow,
   Rows.memcpyRow,
