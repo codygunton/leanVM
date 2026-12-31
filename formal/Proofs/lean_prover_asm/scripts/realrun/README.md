@@ -18,11 +18,13 @@ are in `results.tsv` of the records too. First build the Lean program: `lake bui
 
 ## A new row
 
-One file in `ProverX64V3Clmul/Runtime/RealRun/Rows/`, and its name in the list `rows` (`RealRun/Rows.lean`). Take `Rows/KeccakF.lean` as the example (one stop), or `Rows/GotMem.lean` (two stops of one call).
+One file in `ProverX64V3Clmul/Runtime/RealRun/Rows/`, and its name in the list `rows` (`RealRun/Rows.lean`). Import `RealRun/RowKit.lean`. Take `Rows/KeccakF.lean` as the
+example (one stop), or `Rows/GotMem.lean` (two stops of one call).
 
 1. `stops`: each place as a symbol with a directive's index in the ingested code (`directive`), the number of the arrival (`nth`), and for a second state `after` and `sameThread`, or `ret` for the call's
    return. The `id` is the place written out, so two rows with one place share the stop.
-2. `premises`: one for each premise of the theorem, and for each part of the precondition inside a conclusion `Spec …`. Read registers by `s.reg .rdi`, memory by the checks of `Check.lean` and `Kinds.lean`.
+2. `premises`: one for each premise of the theorem, and for each part of the precondition inside a conclusion `Spec …`. Read registers by `s.reg .rdi`, memory and labels by the checks of `Kinds.lean`,
+   `State.lean` and `Check.lean`. For a `Placed` premise take `placedPremise` and `codeAt`.
    **Each check needs a lemma that its `true` gives the premise.** State the value of each ghost in the second field.
 3. What can not be decided is `.notChecked name reason`. Never leave a premise out.
 4. `run.py record --rows ID`, then `run.py check --rows ID`. That replaces the records: record all rows again at the end.

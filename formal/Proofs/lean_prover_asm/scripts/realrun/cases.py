@@ -21,5 +21,5 @@ CASES = [
     ('the slot of memcpy is 16 higher', slot, 'C12.01:memcpy', ['SlotBound m "memcpy"'], True),
     ('source and destination overlap', lambda r: r.register(ENTRY, 'rsi', lambda v: int(r.stop(ENTRY)['threads'][0]['gpr']['rdi'], 16) + 8), 'C12.01:memcpy', ['MemcpyPre a', 'a is the state that the call gives'], True),
     ("a window of a table's fill over IN_TASK (the first text of P.05 allows it)", window, 'P.05:window', ['Entry.wsPw: windows, filled and IN_TASK are apart'], True),
-    ('nothing: the C library of this host has a `std`', None, 'DfKept', ['DfKept'], False),
+    ('nothing: the C library of this host has a `std`', None, 'test:DfKept', ['DfKept'], False),
 ]

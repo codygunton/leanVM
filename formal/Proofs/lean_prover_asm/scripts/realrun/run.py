@@ -5,7 +5,7 @@ record: runs the program for each trace of traces.json (without a name: the thre
 check:  evaluates every row on each record; one line for each premise, tab-separated: row, trace, premise, `holds` | `FAILS` | `not checked` | `not reached`, reason or values, ghosts.
         It writes the lines to RECORDS/results.tsv too, and ends with the count of each row over the traces. Exit status 1 if a premise fails.
 test:   the tool's own test: known false premises must fail, and the true ones hold.
---rows A,B: these rows alone. RECORDS is ~/prover-fv/inputs/records, or $REALRUN_RECORDS; it has guests/ (guests/guests.sh) and elf/ (the linked test programs)."""
+--rows A,B: these rows alone (a row `test:…` is a known false premise, and is shown only if it is named). RECORDS is ~/prover-fv/inputs/records, or $REALRUN_RECORDS; it has guests/ (guests/guests.sh) and elf/ (the linked test programs)."""
 import argparse, hashlib, json, os, subprocess, sys, tempfile
 H = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [H]; sys.dont_write_bytecode = True
 import change
@@ -33,7 +33,7 @@ def record(names, rows):
 def lines(name, rows, where=None): return [l.split('\t') for l in lean('--check', where or f'{R}/{name}', *rows, ok=(0, 1)).splitlines()]
 
 def check(names, rows):
-    all_ = [l for n in names for l in lines(n, rows)]
+    all_ = [l for n in names for l in lines(n, rows) if rows or not l[0].startswith('test:')]
     with open(R + '/results.tsv', 'w') as f: f.writelines('\t'.join(l) + '\n' for l in all_)
     for l in all_: print('\t'.join(l))
     print()
