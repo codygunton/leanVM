@@ -16,6 +16,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C405
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C4C5
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.COnce
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.CStackBudget
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.CTopology
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.CVec
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.DfKept
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.GotAlloc
@@ -71,6 +72,7 @@ def rows : List Row := ([
   Rows.rowC1214,
   Rows.rowC1214state,
   Rows.rowC1205Budget,
+  Rows.rowC1207,
   Rows.rowC1218Vec,
   Rows.dfKeptRow,
   Rows.mallocRow,
