@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.Balance.Steps.Base
 public import ProverAsm.Bus.X64.Balance.Forms.State
 import Elf.X64.Sym.Cfg.RtPost
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `prove_balance`'s part B: a call of the allocator
@@ -144,7 +145,7 @@ theorem alloc_stepE (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {A 
     (hbd : c.B.bounds = alignF ++ bx)
     {Pc : RtState → MachineData → Prop} {Qc : RtState → MachineData → MachineData → Prop}
     (hspec : ∀ σ, Spec (Kraken.Labels.label! l) (Pc σ) (Qc σ))
-    (hPc : ∀ σ, RtPre rt Sr σ st1.data → st1.data.df = false → Pc σ st1.data)
+    (hPc : ∀ σ, RtPre rt Sr σ st1.data → ProverAsm.Runtime.CallRule st1.data → Pc σ st1.data)
     {n : Nat} (hn : 0 < n) {al : BitVec 64 → Prop}
     (hQ : ∀ σ d2, Qc σ st1.data d2 → (∃ σ1, Allocated rt Sr σ σ1 st1.data d2 (reg d2 .rax) n al) ∧ d2.df = false)
     (hB : ∀ (st2 : MachineState) σ σ1 L, StateB rt σ0 m0 a σ L st1.data → RegOk σ0 S m0 A (entryB ++ XA) g L →
@@ -181,7 +182,7 @@ theorem alloc_stepE (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {A 
   have hpre := callee_rtPre h.toBalanceEntry hSr hrsp1 hs1.2.1 hs1.1
   have he : callEntry (A.envAt k g st.data) lf.stop = some (Kraken.Labels.label! l) := by rw [hstop]; rfl
   refine (Balance.At2.callStep (Stp := fun _ => False) hA hok hl he
-    (fun m hm => (hspec σ m hm).mono fun _ h => .inl h) (hPc σ hpre (hm.df.trans hdf))
+    (fun m hm => (hspec σ m hm).mono fun _ h => .inl h) (hPc σ hpre (ProverAsm.Runtime.CallRule.of_sub h.toBalanceEntry.align hrsp1 (by decide) (hm.df.trans hdf)))
     (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ False ∨ (st1.data.dmem.get? q).isNone)
     (H' := Hp σ0 m0) (P' := BaseE rt S σ0 m0 a XB c.B Q') (fun _ _ h => .inl h) fun st2 hq2 => ?_).mono
     fun _ h => h.resolve_right id
@@ -227,7 +228,7 @@ theorem alloc_stepB (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {A 
     (hbd : c.B.bounds = alignF ++ bx)
     {Pc : RtState → MachineData → Prop} {Qc : RtState → MachineData → MachineData → Prop}
     (hspec : ∀ σ, Spec (Kraken.Labels.label! l) (Pc σ) (Qc σ))
-    (hPc : ∀ σ, RtPre rt Sr σ st1.data → st1.data.df = false → Pc σ st1.data)
+    (hPc : ∀ σ, RtPre rt Sr σ st1.data → ProverAsm.Runtime.CallRule st1.data → Pc σ st1.data)
     {n : Nat} (hn : 0 < n) {al : BitVec 64 → Prop}
     (hQ : ∀ σ d2, Qc σ st1.data d2 → (∃ σ1, Allocated rt Sr σ σ1 st1.data d2 (reg d2 .rax) n al) ∧ d2.df = false)
     (hB : ∀ (st2 : MachineState) σ σ1 L, StateB rt σ0 m0 a σ L st1.data → RegOk σ0 S m0 A entryB g L →
