@@ -114,7 +114,7 @@ theorem StartByte.of_image (h : CommitPre rt S σ0 T pool wp cell sc proveCommit
       List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self), hx⟩
   · -- a started worker's record
     have hlive : PoolLive σ0 pool wp T m0.dmem := h.2.2.2.2.1.1.2.2.2.2.2.2.1 hT
-    rw [(hlive.2.2.2 i h0 hi).2.2 hw] at hx
+    rw [(hlive.2.2.2 i h0 hi).2.2.1 hw] at hx
     exact hno (.inr ⟨hT, .inl (.inl ⟨i, h0, hi, .inl hx⟩)⟩)
   · exact hK.tls q hq i hi (.inr (.inl hx))
   · exact hno (.inr ⟨hT, .inl hx⟩)

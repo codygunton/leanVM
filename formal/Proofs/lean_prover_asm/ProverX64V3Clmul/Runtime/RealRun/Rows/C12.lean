@@ -125,10 +125,16 @@ def c1203realloc : Row :=
     atStop e "c2:lt" (fun a ↦ decide (0 < (a.reg .rsi).toNat)) argsText,
     atStop e "c2:df" dfB argsText]
 
+/-- `log10`'s argument: the low 64 bits of XMM0. -/
+def logArg (s : Stop) : Nat := s.thread.zmm.getD 0 0 % 2 ^ 64
+
 /-- **C12.17:log10**, at its one call site, in `execute_once`. -/
 def c1217log10 : Row :=
   callRow "C12.17:log10" "Deployment.C12.Target.log10GotReturn_holds" "log10" "Log10Spec" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code none fun e ↦ [
-    atStop e "c2:StackOk" (stackB · libStackW2) argsText "S = 2048"]
+    atStop e "c2:StackOk" (stackB · libStackW2) argsText "S = 2048",
+    atStop e "c2:lt" (fun a ↦ decide (0 < logArg a)) (fun a ↦ s!"XMM0's low 64 bits = {logArg a}"),
+    atStop e "c2:lt#2" (fun a ↦ decide (logArg a < 2 ^ 63)) (fun a ↦ s!"XMM0's low 64 bits = {logArg a}"),
+    .notChecked "c2:DataOk" "free: rt.DataOk, the fixed bytes of libm that the runtime's invariant names (rt is free)"]
 
 /-! ## C12.12, C12.16, C12.17 -/
 

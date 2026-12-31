@@ -179,7 +179,7 @@ theorem wake_word : ∀ i < 4, findWrite 1 (0 + i) wakeW.S0.mem = some (.load 0 
 
 /-- The wake's arguments, RSP at the return address's slot, and the writes: that slot, or the word. -/
 theorem wake_regs : wakeW.S0.reg .rsp = some (.ptr 0 0) ∧ wakeW.S0.reg .rdi = some (.lit 202) ∧
-    wakeW.S0.reg .rdx = some (.lit 129) ∧
+    wakeW.S0.reg .rdx = some (.lit 129) ∧ wakeW.S0.reg .rsi = some (.ptr 1 0) ∧
     (wakeW.S0.mem.all fun w ↦ (w.r == 0 && decide (w.off + w.n ≤ 8)) || (w.r == 1 && decide (w.off + w.n ≤ 4))) =
       true := by decide +kernel
 

@@ -75,7 +75,7 @@ theorem SetUp.clear (su : SetUp I rt S σ σ' tb off line T p wp m m') (hT : 2 �
   rintro (h | h | ⟨i, hi, ⟨-, h0, ho, h⟩ | h⟩ | ⟨-, h⟩)
   · exact key (.inl h)
   · exact c.word h
-  · rw [((su.ready.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2 ho] at h
+  · rw [((su.ready.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2.1 ho] at h
     exact key (.inr (.inr (.inr ⟨hT, .inl ⟨i, h0, hi, .inl h⟩⟩)))
   · exact key (.inr (.inr (.inl ⟨i, hi, .inl h⟩)))
   · rcases h with ⟨i, h0, hi, h | h⟩ | ⟨l, hl, h⟩
