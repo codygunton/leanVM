@@ -202,6 +202,28 @@ theorem words_not_ctr {x : MachineData} (g : ProverAsm.Runtime.DrainWalk.Geo x) 
   unfold WordByte entryAt exitedAt InRange DrainWalk.ctrAt poolCounter at *
   bv_omega
 
+/-! ## The loop's segments in the relation -/
+
+/-- **The rely of the worker's loop between the pool's words**: its frame agrees. -/
+def RW (sp : BitVec 64) (d₁ d₂ : DataMem) : Prop := Ag (InRange (wframe sp) 80) (InRange (wframe sp) 80) d₁ d₂
+
+/-- **The two words are apart from the worker's frame**, when the frame and the pool are. -/
+theorem words_not_wframe {sp p : BitVec 64} (ha : Apart (wframe sp) 80 p poolBytes) (hp : NoWrap p poolBytes)
+    (hw : NoWrap (wframe sp) 80) {q : BitVec 64} (h : WordByte p q) : ¬ InRange (wframe sp) 80 q := by
+  unfold Apart NoWrap poolBytes at *
+  unfold WordByte entryAt exitedAt InRange at *
+  bv_omega
+
+/-- **A segment of the worker's loop is a run within `RW`**, keeping any `F` apart from the frame (the pool's
+words: `F`'s bytes are named by none of its entries once `StepAt`'s writes avoid `F`). -/
+theorem wseg [Host] {lib : Int64 → Prop} {Call : LibCalls}
+    {Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop} {tb sp : BitVec 64}
+    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) {F : BitVec 64 → Prop}
+    (hF : ∀ q, F q → ¬ InRange (wframe sp) 80 q) {Q : MachineState → Prop} {s : MachineState}
+    (h : Eventually (WAcc sp) Q s) : Eventually (Lift.StepAt lib Call Spawn tb F (RW sp)) Q s :=
+  Lift.eventually_stepAt hlib (fun _ _ h ↦ h) (fun _ _ _ _ h h₁ h₂ hag ↦ Lift.ag_resp h h₁ h₂ hag)
+    (fun _ h ↦ DrainWalk.mem_bytesOf h) hF h
+
 /-! ## Along a run -/
 
 section
