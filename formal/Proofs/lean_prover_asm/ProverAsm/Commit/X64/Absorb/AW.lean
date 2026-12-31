@@ -135,12 +135,13 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
   {first : Nat} {xs : List K} {m0 : MachineData}
 
 /-- **After a level of chunk `k`'s climb**: from `cK`, the next level below the cut, or the tops into the
-tree. `hmc` and `hacc` are those of `cM_topsR`. -/
-theorem cK_nextR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftO S m0 tr)
+tree. `hfix`, `hmc` and `hacc` are those of `cM_topsR`. -/
+theorem cK_nextR {tr : MachineState → (MachineState → Prop) → Prop} {rt' : Runtime} (hlift : LiftO S m0 tr)
     (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {Sm : Nat} (hSm : Sm + fsz ≤ S) {Rd Wr : BitVec 64 → Prop}
+    (hfix : ∀ p b, rt'.Fixes p b → rt.Fixes p b)
     (hmc : SpecR tr (Kraken.label! "memcpy")
-      (fun m => MemcpyPre m ∧ StackOk m Sm ∧ m.df = false ∧
+      (fun m => MemcpyPre m ∧ StackOk m Sm ∧ DataRule rt' (CopyMem Sm m) m ∧
         (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q ∨ scratchRet m Sm q → Rd q) ∧
         ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m Sm q → Wr q)
       (fun m m' => UpToScratch Sm MemcpyPost m m' ∧ m'.df = false))
@@ -164,7 +165,7 @@ theorem cK_nextR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     (headGap_in (k := k) (A := cK) (d := s0.data) hrt hS hreg) (cuts := cuts) (jt := jumpTable code)
     (wKGap.trans wK) ⟨trivial, rfl, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ => .done _ (.inl (cI_nextR h hS hA hm hc.1 hpc)),
-      fun _ ⟨hm, hc, hpc⟩ => (cM_topsR h hS hSm hmc hacc hA hm hc.1 hpc).monoR fun _ h => .inr h, trivial⟩
+      fun _ ⟨hm, hc, hpc⟩ => (cM_topsR h hS hSm hfix hmc hacc hA hm hc.1 hpc).monoR fun _ h => .inr h, trivial⟩
 
 /-- `cK_nextR` in the plain step, from `memcpy`'s plain contract. -/
 theorem cK_next (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
@@ -179,7 +180,7 @@ theorem cK_next (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cM
         (PM rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g' s
           (rtRel σ0.own)) s0 :=
-  cK_nextR liftO_step1 hp h hS hSm (Rd := fun _ => True) (Wr := fun _ => True)
+  cK_nextR liftO_step1 hp h hS hSm (Rd := fun _ => True) (Wr := fun _ => True) (fun _ _ h => h)
     (fun m hm => hmc m ⟨hm.1, hm.2.1, hm.2.2.1⟩) (fun _ _ => ⟨fun _ _ => trivial, fun _ _ => trivial⟩) hA
 
 /-- **After chunk `k`'s tops**: from `cM`, the next chunk's head, or the cut tree's call of `complete`, at its
