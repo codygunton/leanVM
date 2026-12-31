@@ -78,7 +78,7 @@ theorem prove_run_of_call_masked (W : RunPlaces b.k cd k ks ke) (F : CallOnFile 
     (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
       RunOut .any AtStop AtStop AtStop LayoutCause C₀ b tb off cd (b.rt.budget + 5896) k ks ke M t x (replayFactsOf hex) (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ := by
-  obtain ⟨_, B, h1, h2, h3⟩ := proveLibrary_of_stacks hRC hdk hS hSw
+  obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks hRC (.of_contracts hdk hRC) hS hSw
   obtain ⟨_, _, _, _, _, E⟩ := F.secs
   exact (prove_run_or (md := .any) (W := AtStop) (Et := AtStop) (Ep := AtStop) (E' := fun _ ↦ False) trivial (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ ↦ .wide) F.list F.more W.prove
     W.execution W.once W.segments W.walk F.link E F.exec F.objects B hge h1 h2 h3 F.legal F.apart hv hρ (startEnds_masked F.list B F.tables hrk F.legal.image) hex (replayFactsOf hex)

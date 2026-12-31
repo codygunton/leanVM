@@ -153,7 +153,7 @@ theorem prove_run_allocOnly_on_loaded_masked {spec : X64ElfSpec} {lay : X64ElfLa
   intro b x R tb cell off Sw M t Block C₀ ex hk hld P C hMx hRC hdk hge hS hSw hrk hfit hv hρ hex
   have W := hk ▸ hW
   have F := callOnFile_of_loaded hX hok hld P C hMx
-  obtain ⟨_, B, h1, h2, h3⟩ := proveLibrary_of_stacks hRC hdk hS hSw
+  obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks hRC (.of_contracts hdk hRC) hS hSw
   obtain ⟨_, _, _, _, _, E⟩ := F.secs
   exact (prove_run_allocOnly_exact_or (E' := fun _ ↦ False) (stops_inj_of_layout hX hap) hfit F.list F.more W.prove W.execution W.once W.segments W.walk F.link E F.exec F.objects B hge h1 h2 h3
     F.legal F.apart hv hρ (startEnds_masked F.list B F.tables hrk F.legal.image) hex (replayFactsOf hex) (replayParts_of_execute hex _)).mono fun _ ⟨l, hs, h⟩ ↦

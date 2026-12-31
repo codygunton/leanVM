@@ -141,7 +141,7 @@ theorem prove_build_of_call_masked [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : P
     (hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
     (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex)
     {r : Nat → MachineState} (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) : BuildOrEnd md C₀ b tb off cd M t x (replayFactsOf hex) r := by
-  obtain ⟨_, B, h1, h2, h3⟩ := proveLibrary_of_stacks hRC hdk hS hSw
+  obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks hRC (.of_contracts hdk hRC) hS hSw
   obtain ⟨_, _, _, _, _, E⟩ := F.secs
   exact prove_build_each_ends hmd F.list F.more W.prove W.execution W.once W.segments W.walk F.link E F.exec F.objects B hge h1 h2 h3 F.legal F.apart hv hρ
     (startEnds_masked F.list B F.tables hrk F.legal.image) hex (replayFactsOf hex) (replayParts_of_execute hex _) hr h0
