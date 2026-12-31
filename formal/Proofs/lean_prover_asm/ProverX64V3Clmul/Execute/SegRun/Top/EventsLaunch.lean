@@ -67,7 +67,7 @@ variable [Host] {S0 Sw Sc off : Nat} {tls cell : BitVec 64} {c : Ctx}
 
 /-- **`CallLib` and `LaunchLib` of a call, from the runtime's contracts, the placed code and the entry's facts.** `onceLibs_of_contracts_at` for `execute_once`'s calls, here for any call `c`
 that has `StartPre`, `Layout`, `ReadsOff` and `RoOff` and the environment `topoEnv`. -/
-theorem libs_of_entry (hRC : RuntimeContracts c.rt S0 Sw tls cell off) (h : SegRunPlaced) (hx : ExtraPlaced) (hdf : DfKept)
+theorem libs_of_entry (hRC : RuntimeContracts c.rt S0 Sw tls cell off) (h : SegRunPlaced) (hx : ExtraPlaced) (hdf : ProverX64V3Clmul.DispKit.LibDf c.rt S0 tls off)
     (hal : ∀ q ∈ ExecOnce.runRoData, (addrOf q.1).toNat % 16 = 0) (hal' : (addrOf ".LCPI195_0").toNat % 32 = 0) (htab : (addrOf Hints.tableLabel).toNat % 8 = 0)
     (h1 : S0 + 6128 ≤ Sc) (h2 : Sc + workerFrame ≤ Sw) (h3 : Sc + workerFrame + drainFrame + 232 ≤ c.S + walkFrame) (hp : Placed SegmentsRun.code c.k)
     (hSP : StartPre c) (hL : Layout c) (hks : ∀ q, c.KSreads q → c.K.reads q) (hfit : ScratchDtpoff off) (hro : RoOff c) (hrd : ReadsOff c) (henv : ∃ W, c.E = topoEnv W)
@@ -84,14 +84,14 @@ theorem libs_of_entry (hRC : RuntimeContracts c.rt S0 Sw tls cell off) (h : SegR
     kit := .of_reads fun q hq ↦ .inr (.inl (hks q hq))
     align := hal
     malloc := U.2.2.2.2.1
-    free := U.2.2.2.2.2.2.2.2.1 } hRC h hx hdf hS
+    free := U.2.2.2.2.2.2.2.2.1 } hRC h hx hdf.bcmp hS
   have W : WalkMemSpecIn c.K c.rt c.S := WalkMem.walkMem_placed (fns := walkMemCode.map fun b ↦ ("", b)) hRC hal' (by
       rw [List.map_map]
       exact fun b hb ↦ List.mem_map.2 ⟨b, hb, rfl⟩) (fun f hf ↦ by
       obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hf
       exact h.walk b hb) hS
-  exact ⟨.of_contracts J W hRC h.merge (h.finish hx) (h _ (by scode)) hdf (by omega) (by omega) h2 (by unfold workerFrame; omega) h3 rfl hfit hro hrd,
-    .of_contracts hRC rfl (h _ (by scode)) htab J.counts.own (gpowNew_of_contracts hRC h hS) (workerPlaced_of_codes h hx hal') h1 h2 h3 henv⟩
+  exact ⟨.of_contracts J W hRC h.merge (h.finish hx) (h _ (by scode)) hdf.bcmp (by omega) (by omega) h2 (by unfold workerFrame; omega) h3 rfl hfit hro hrd,
+    .of_contracts hRC hdf.pool rfl (h _ (by scode)) htab J.counts.own (gpowNew_of_contracts hRC h hS) (workerPlaced_of_codes h hx hal') h1 h2 h3 henv⟩
 
 /-- **P.06, clause 2** (changed form). From `segments::run`'s entry, or from the loop's head of a later pass, the machine reaches the launch (2006) with `LaunchSeed` and the pool as `PoolAt` says, or ends at a failed allocation.
 Differences from the frozen clause 2, each a premise or a form:
@@ -131,7 +131,7 @@ theorem launchClause {fns : List (Kraken.Label × List Directive)} {rt : Runtime
   subst hrt
   have so0 := Leave.Sofar.entry hSP
   have hL : Layout c := (entryFacts hSP.toSegRunPre hks hpl hnw (.inl rfl) so0 hlcpi).layout
-  obtain ⟨L0, F⟩ := libs_of_entry hRC hseg hx hdf hal hal' htab h1 h2 h3 hp hSP hL hks hfit hro hrd henv htls
+  obtain ⟨L0, F⟩ := libs_of_entry hRC hseg hx (.of_contracts hdf hRC) hal hal' htab h1 h2 h3 hp hSP hL hks hfit hro hrd henv htls
   rcases hstart with ⟨rfl, hd, hpc⟩ | ⟨es, bl, σ, tb, hh⟩
   · obtain ⟨d, pc⟩ := entry
     cases hd

@@ -304,7 +304,7 @@ theorem prove_execution_ends_causes_on [CallShape] {Lc : ProverAsm.Contract.Prov
 
 /-- **`prove_execution_ends_causes_on` for the C entry's program** (`shimRepr`). -/
 theorem prove_execution_ends_causes {Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnds} (hLc : ProverAsm.Contract.Prove.EntryImage.HasAlloc Lc) (K : RunCode cd) (L : ProveLink) (E : LayoutSecs szs secs sp sq sv)
-    (B : ProveLibrary b.rt b.S Sw So tb cell off) (X : ProveModel C Rel x) {σ : RtState}
+    (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (X : ProveModel C Rel x) {σ : RtState}
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} (A : AtProve b tb cell off Hm x σ
     program bl m)
     {st : MachineState} (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0
@@ -314,7 +314,7 @@ theorem prove_execution_ends_causes {Lc : ProverAsm.Contract.Prove.EntryImage.La
 
 /-- **From `prove_execution`'s entry in the call to the end of `ood_sample`.** -/
 theorem prove_execution_ends_on [CallShape] (K : RunCode cd) (L : ProveLink) (E : LayoutSecs szs secs sp sq sv)
-    (B : ProveLibrary b.rt b.S Sw So tb cell off) (X : ProveModel C Rel x) {σ : RtState}
+    (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (X : ProveModel C Rel x) {σ : RtState}
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} (A : AtProve b tb cell off Hm x σ
     program bl m)
     {st : MachineState} (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0
