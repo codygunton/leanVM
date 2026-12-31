@@ -62,7 +62,7 @@ open ProverAsm.Contract.Layout ProverAsm.Statement.Build.X64 in
 def P05TableFillReturnAt [Host] (rt : Runtime) (S Sw Sf Sd : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
   BodiesPlaced (RuntimeBodies ++ FillBodies) → RuntimeContracts rt S Sw tb cell off →
   S ≤ Sd → Sd ≤ Sw → S + 72464 ≤ Sf → 72464 + Sd + drainFrame ≤ Sf →
-  MemSpecs rt.budget →
+  MemSpecs rt rt.budget →
   ∀ v kind, (v, kind) ∈ tableKinds → FillClaimIn rt Sd kind →
   ∀ σ T p wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off →
     SpecOrStop (Kraken.label! v.fill)
@@ -89,13 +89,13 @@ def P05BuildProgressAt [Host] (rt : Runtime) (S Sw Sbuild : Nat) (tb cell : BitV
     NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k →
     BuildFullBudget rt Sbuild S Sj Si Ss S2 Sm → S ≤ Sj → Sj ≤ Sw →
     S ≤ Si → PoolInitSpec rt Si tb off → P05BuildColdSetup rt Si tb off →
-    MemcpySpec Sm → P05HoleWait rt S Sw cell off → P05ClaimLib rt tb cell off →
+    MemcpySpec rt Sm → P05HoleWait rt S Sw cell off → P05ClaimLib rt tb cell off →
     Sb + 8 ≤ Sbuild → Sl + 8 ≤ Sbuild → Sp + 8 ≤ Sbuild → Sf + 8 ≤ Sbuild → Ss + 8 ≤ Sbuild →
     S ≤ SdFill → SdFill ≤ Sw → rt.budget + 4312 ≤ SdFill →
     S + 72464 ≤ Sf → Si + 72464 ≤ Sf → 72464 + SdFill + drainFrame ≤ Sf →
     RustAllocSpec rt S →
     ProverAsm.Statement.RawVec.ReserveSpecFor ProverAsm.Statement.RawVec.coreReserveSym 24 8 true rt S →
-    MemSpecs rt.budget → (∀ kind, FillClaimIn rt SdFill kind) →
+    MemSpecs rt rt.budget → (∀ kind, FillClaimIn rt SdFill kind) →
     GPowersJobSpec rt Sj off cell → PadTailJobSpec rt Sj off cell → MemoryImageJobSpec rt Sj off cell →
     BytecodeCountersJobSpec rt Sj off cell → ProverAsm.Witness.X64.Lanes.LanesSpec rt Sl →
     ProverAsm.Statement.Keccak.LinearSpec → BlockLanesIntoSpec rt Sb → NCommittedSpec → PaddingSpec rt Sp →
@@ -398,7 +398,7 @@ theorem no_fillEntry (h : InRegions a.regions (tb + addrOf inTaskDtpoffLabel)) (
 /-- **The frozen `P05` is false if one such call has an execution `t` that meets no stop**: `IN_TASK` is byte `j` of window `i`, which has the height, and byte `j` of its column is not `0`. The clause asks for the
 column there and for `0`. -/
 theorem not_p05 (h1 : BodiesPlaced (RuntimeBodies ++ FillBodies)) (h2 : RuntimeContracts rt S Sw tb cell off) (hS : S ≤ Sw) (hcell : cell = tb + addrOf workerIdDtpoffLabel) (hoff : ScratchDtpoff off)
-    (h3 : S ≤ Sd) (h4 : Sd ≤ Sw) (h5 : S + 72464 ≤ Sf) (h6 : 72464 + Sd + drainFrame ≤ Sf) (h7 : MemSpecs rt.budget) (hk : (v, kind) ∈ ProverAsm.Contract.Layout.tableKinds)
+    (h3 : S ≤ Sd) (h4 : Sd ≤ Sw) (h5 : S + 72464 ≤ Sf) (h6 : 72464 + Sd + drainFrame ≤ Sf) (h7 : MemSpecs rt rt.budget) (hk : (v, kind) ∈ ProverAsm.Contract.Layout.tableKinds)
     (hD : FillClaimIn rt Sd kind) (ht : sc.tbs 0 = tb) (ho : sc.off = off) (hpre : TableFillPre rt Sf σ T p wp cell tb sc kind a m) (hP : PoolPlacement σ T p wp cell sc m.dmem)
     (hi : i < a.windows.length) (hh : a.windows[i].2 = a.height) (hj : j < (((kind.fill (a.ctx kind) a.out).getD i #[]).toList.flatMap K.toBytes).length)
     (he : ProverAsm.Statement.Commit.off a.windows[i].1 j = tb + addrOf inTaskDtpoffLabel) (hne : (((kind.fill (a.ctx kind) a.out).getD i #[]).toList.flatMap K.toBytes)[j] ≠ 0)

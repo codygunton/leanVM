@@ -371,6 +371,7 @@ theorem disp_run (hC : C.Ok) (hp : Placed C.code k) (h : Caller C rt S Sd σ0 T 
   have hMem : Open.Mem KO o.data.dmem := Open.mem_of (K := KO) (htop := fun q hq ↦ by
       have hq : InRange (F + BitVec.ofNat 64 0) 8 q := by rw [BitVec.add_zero]; exact hq
       rw [in_iff (by omega) (by decide)] at hq
+      have h8 := hC.env
       exact (hstk q ((hsc q).2 (by omega))).1) O.rt PF.live rfl hTb O.workers O.len (fun q ⟨_, ho, _⟩ ↦
       (noown ho).elim) fun q hq ↦ by
     have hq : InRange (F - 8#64 - BitVec.ofNat 64 (Sd + drainFrame)) (Sd + drainFrame + 8) q := hq

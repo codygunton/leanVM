@@ -121,7 +121,8 @@ variable [Host] {k kc ks ko kd B : Nat} {N : Names}
 theorem CContracts.withPool {rt : Runtime} {S : Nat} {tb : BitVec 64} (h : CContracts rt S tb) :
     CContracts (pooled rt) S tb :=
   ⟨h.memcpy, h.memmove, h.memset, h.bcmp, h.malloc.withPool, h.calloc.withPool, h.realloc.withPool, h.memalign.withPool,
-    h.free.withPool, h.futexWake, h.tls.withPool, h.plt, h.log10, h.cxa.withPool⟩
+    h.free.withPool, h.futexWake, h.tls.withPool, h.plt, h.log10.of_inv fun σ _ hi ↦ ⟨σ, hi.1, fun _ hq ↦ hq⟩,
+    h.cxa.withPool⟩
 
 /-- **The pinned `drain`**, for the runtime of a process that has its pool, on a host of one thread. -/
 theorem drain_withPool (hp : NativeRustcX64.Placed (libcOf N) k) (hno : (libcOf N).all noZmmsDf = true)
@@ -136,7 +137,7 @@ theorem drain_withPool (hp : NativeRustcX64.Placed (libcOf N) k) (hno : (libcOf 
     generalize BitVec.ofNat 64 tlsBase = y at hce ⊢
     bv_omega
   have L := loneLib_pinned (B := B) hp hno hc hs ho
-  have L' : LoneLib (pooled (wrt B)) (BitVec.ofNat 64 tlsBase) := ⟨L.mem, L.plt, L.tls.withPool, L.cxa.withPool,
+  have L' : LoneLib (pooled (wrt B)) (BitVec.ofNat 64 tlsBase) := ⟨L.mem.of_inv fun σ d h ↦ ⟨σ, d, h.1, fun _ hq ↦ ⟨hq, rfl⟩⟩, L.plt, L.tls.withPool, L.cxa.withPool,
     L.memalign.withPool, L.malloc.withPool, L.calloc.withPool, L.free.withPool, L.realloc.withPool⟩
   refine (DrainWalk.drain_alone hd ho L' ((lib_pinned (B := B) hp hno hc hs ho).futexWake _)
     (fun σ σ' d h h' ↦ DrainWalk.ownFixed_witness B σ σ' d h.1 h'.1) htn htb hpre hce hrt hoff P hen hex hqo hq

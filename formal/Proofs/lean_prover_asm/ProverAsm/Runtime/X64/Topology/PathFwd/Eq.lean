@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.BcmpDf
 public import ProverAsm.Runtime.X64.Topology.PathFwd.Kit
 public import ProverAsm.Runtime.X64.Topology.PathFwd.Contract
 public import ProverAsm.Runtime.X64.Topology.PathFwd.EqWalks
@@ -114,9 +115,9 @@ theorem back (hp : NativeRustcX64.Placed code k) (F : Fn S 32 8 NoG rs m0) (hI :
     rw [low_and_self, hE.reg] at h1
     exact .inr h1
 
-/-- **`<Component as PartialEq>::eq` meets its contract.** The direction flag through `bcmp` is the host's (`DfKept`):
-`bcmp`'s contract does not state it. -/
-theorem eq_spec (hp : NativeRustcX64.Placed code k) (hk : Kraken.label! eqLabel = Host.addrOf k) (hdf : DfKept) (hb : BcmpSpec S0)
+/-- **`<Component as PartialEq>::eq` meets its contract.** The direction flag is clear at both ends
+of the call of `bcmp`. -/
+theorem eq_spec (hp : NativeRustcX64.Placed code k) (hk : Kraken.label! eqLabel = Host.addrOf k) (hb : BcmpSpecDf S0)
     (hS : 32 + S0 ≤ S) : EqSpec S := by
   intro t t' q q' l l' m0 h
   have F : Fn S 32 32 NoG [] m0 :=
@@ -199,7 +200,7 @@ theorem eq_spec (hp : NativeRustcX64.Placed code k) (hk : Kraken.label! eqLabel 
       unfold BcmpPre
       rw [rdi, rsi, rdx]
       exact ⟨hI1.stack F' rsp hS, oa.1, ob.1, oa.2.1, ob.2.1⟩
-    refine Eventually.bind ((hb.apply hpc.1 pre).dfKept hdf) fun st2 ⟨⟨hpc2, hsp2, hv, hs2, hsv2⟩, hd2⟩ ↦ ?_
+    refine Eventually.bind (hb.call_keeps hpc.1 pre hI1.df) fun st2 ⟨⟨hpc2, hsp2, hv, hs2, hsv2⟩, hd2⟩ ↦ ?_
     have hI2 : In S 32 NoG rs kp m0 st2.data := hI1.call F' rsp hS (G' := NoG)
       ⟨hsv2, hd2.trans hI1.df, fun p hp ↦ hs2 p fun h' ↦ hp (.inl h')⟩ (fun _ h' ↦ h'.elim) (by decide)
     refine Eventually.mono (back hp F' hI2 (hpc2.trans hpc.2) (hsp2.trans (by rw [rsp]))) fun st3 ⟨a, b, c, d⟩ ↦

@@ -160,6 +160,8 @@ theorem Aft.poolPre (h : Aft σ' d') : PoolPre pE wE 2 (tbE 0 + addrOf inTaskDtp
       have := rg (A := 0x10000378) (n := 4) (inRange_ofNat (a := 0x10000378#64) hj (by decide)) (by decide)
       exact ⟨fun h' ↦ by have := rg (A := 0x10000080) (n := 640) h' (by decide); omega,
         fun h' ↦ by have := rg (A := 0x10000310) (n := 48) h' (by decide); omega⟩
+  · obtain rfl : i = 1 := by omega
+    exact parker_aligned (by rw [h.woken hw]; decide)
 
 /-- **The pool is ready for the next dispatch.** -/
 theorem Aft.ready (h : Aft σ' d') : PoolReady σ' 2 pE wE widCell scE d' := by
@@ -182,7 +184,7 @@ theorem Aft.ready (h : Aft σ' d') : PoolReady σ' 2 pE wE widCell scE d' := by
         exact ⟨h.live _ (by rw [live_eq2]; simp [threadBytes]), by decide⟩
     · obtain rfl : i = 1 := by omega
       rw [h.thr.2, show σ2.thr 1 = recA by decide]
-      exact ⟨h.live _ (by rw [live_eq2]; simp [threadBytes]), by decide, h.woken⟩
+      exact ⟨h.live _ (by rw [live_eq2]; simp [threadBytes]), by decide, h.woken, by decide⟩
   · rw [host_pool]
     intro i hi
     have := rg (A := 0x8800) (n := 12) (inRange_ofNat (a := poolW) hi (by decide)) (by decide)

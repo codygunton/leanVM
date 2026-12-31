@@ -412,6 +412,7 @@ theorem disp_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
   have hMem : Open.Mem KO o.data.dmem := Open.mem_of (K := KO) (htop := fun q hq ↦ by
       have hq : InRange (F + BitVec.ofNat 64 0) 8 q := by rw [BitVec.add_zero]; exact hq
       rw [in_iff (by omega) (by decide)] at hq
+      have h8 := hC.pos
       exact (hstk q (P.stk q (by omega) (by omega))).1) O.rt PF.live rfl hTb O.workers O.len (fun q ⟨c, ho,
       hq⟩ ↦ (hstk q (hsl c (hC.rd.1 c (own_rd ho)) q hq).1).1)
     fun q hq ↦ by

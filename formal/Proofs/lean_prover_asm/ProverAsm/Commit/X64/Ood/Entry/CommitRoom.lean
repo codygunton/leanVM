@@ -52,7 +52,7 @@ if the sizes of the start are not `Sized`. -/
 theorem commit_ood_room (hP : CodePlaced commitCode)
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {R : Nat → Runtime} {Full : Prop}
     (hR : RoomsM R Full S0) (hw : ∀ r, Weaker (R r) rt) (hb : rt.budget ≤ S0) (hfit : ∀ r, (R r).budget ≤ S0)
-    (hmc : MemcpySpec S0) (hms : MemsetSpec S0) (hcal : CallocSpec rt S0) (htls : ∀ r, TlsGetAddrSpec (R r) S0 tb)
+    (hmc : MemcpySpec rt S0) (hms : MemsetSpec rt S0) (hcal : CallocSpec rt S0) (htls : ∀ r, TlsGetAddrSpec (R r) S0 tb)
     (hplt : PltJmp "__tls_get_addr")
     (hdr : ∀ r, ProverX64V3Clmul.Pool.MleEvalPar.MleDrain (R r) (claimStack S0) cell off) {t a : Nat}
     (htr : ∀ r, TransformTo (fun s => AtStop s ∧ Full ∧ AllocStop s) (R (t + r)) rt (R r) (transformStack S0)
@@ -94,8 +94,8 @@ theorem commit_ood_room (hP : CodePlaced commitCode)
   refine (keep_run_room (R := fun i => R (i * t + (blockRoom (finBytes m0) + o))) (W := 2) (rtF := R o)
     (Stp := fun s => AtStop s ∧ Full ∧ AllocStop s) hp (fun _ => hw _)
     (fun i => hR.weak (Nat.add_le_add_right (Nat.mul_le_mul_right t (Nat.le_succ i)) _))
-    (by rw [Nat.zero_mul, Nat.zero_add]; exact hrw _ _) (keepCallees_placed hP hR.toRooms hb hmc hms hR.free hS hrt _)
-    (fun g hg => ?_) hr1 (by rw [Nat.zero_mul, Nat.zero_add]; exact hR.free _) hr1 hmc he.finish ?_ he.transform
+    (by rw [Nat.zero_mul, Nat.zero_add]; exact hrw _ _) (keepCallees_placed hP hR.toRooms hb _ (MemcpySpec.weak (hw _) hmc) (MemsetSpec.weak (hw _) hms) hR.free hS hrt)
+    (fun g hg => ?_) hr1 (by rw [Nat.zero_mul, Nat.zero_add]; exact hR.free _) hr1 (MemcpySpec.weak (hw _) hmc) he.finish ?_ he.transform
     (by decide) (by decide) (fun i _ => ?_) h (.of_ood hrt (by omega) e hmsg)
     (keepOpen_image (hP.mono (List.subset_append_left _ _)) hcal hms hmc hb hs.absorb hrt (by omega) hI)).bind
       fun s hs => ?_

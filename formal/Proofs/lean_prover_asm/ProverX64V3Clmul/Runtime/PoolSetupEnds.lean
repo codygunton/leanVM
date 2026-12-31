@@ -19,7 +19,7 @@ The trusted contract `PoolInitSpec` lets the setup stop at each of the 42 entrie
 - **`KnownEnd.stop`**: an end of the setup that is at a stop entry is a failed allocation. **`poolSetup_off`**: so it is at none of the entries that are not in `allocFailureEntries`, and at `raw_vec::handle_error` RDI is
   not `0`: no capacity overflow. This holds without the three premises, where `W` and the function for used up thread ids are at no stop entry.
 
-A refused thread is an end where the closure has seen the refusal, before it prints a message and aborts. `PoolAbort.lean` follows the code from there to its end.
+A refused thread is an end where the closure has seen the refusal, before it prints a message and aborts.
 
 **Open**: `ProcessorsFew`, `IdsLeft` and `AttrsTaken`, which are premises on the system, and the premises of `poolInitIn_room`, among them that a new thread's start meets its contract (`SpawnExternal.worker`).
 -/
@@ -73,7 +73,7 @@ variable {rt : Runtime} {tb : BitVec 64} {off Sc S0 k0 k1 : Nat} {A : Attrs} {K 
 theorem poolSetup_ends (hfew : ProcessorsFew s0) (hids : IdsLeft s0) (hattr : AttrsTaken s0) (hb : initStack Sc ≤ rt.budget)
     (hp0 : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelPoolClosure0.code k0)
     (hp1 : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code k1) (hp : LoopPlaced k) (hP : addrOf poolLabel ≠ 0) (H : SpawnExternal rt Sc S0 off A K Sw lib W)
-    (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec S0) (hcxa : CxaThreadAtexitSpec rt S0)
+    (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr") : PoolInitIn (OrUnmet (PoolSetupEnd k W s0) s0) rt rt.budget tb off := fun σ T m hm ↦
   (poolInitIn_room hfew.setup hids hb hp0 hp1 hp hP H hS hS' hmal hre hpos hmc hcxa htls hplt σ T m hm).mono fun _ h ↦ h.imp_right (.imp_left (·.setup hattr))
 

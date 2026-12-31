@@ -104,7 +104,7 @@ variable {rt : Runtime} {tb : BitVec 64} {off Sc S0 k0 k1 T : Nat} {σ : RtState
 theorem poolInit_along (ht : Trace t) (hpc : (t p).pc = Kraken.label! poolInitLabel) (hpre : PoolInitPre rt rt.budget σ T tb off (t p).data) (hT : T < threadCap)
     (hb : initStack Sc ≤ rt.budget) (hp0 : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelPoolClosure0.code k0)
     (hp1 : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code k1) (hp : LoopPlaced k) (hP : addrOf poolLabel ≠ 0) (H : SpawnExternal rt Sc S0 off A K Sw lib W)
-    (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec S0) (hcxa : CxaThreadAtexitSpec rt S0)
+    (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr") : ∃ n, p ≤ n ∧ (PoolInitDone rt rt.budget off σ T t p n ∨ KnownEndAt k W t p n) := by
   have hm := hpre.down hb
   obtain rfl : σ.tls 0 = tb := hm.2.1
@@ -132,7 +132,7 @@ theorem poolInit_along_room (ht : Trace t) (hpc : (t p).pc = Kraken.label! poolI
     (hids : ∀ n, p ≤ n → ¬ WordAt (t n).data.dmem (addrOf threadIdCounterLabel) 8 18446744073709551615)
     (hb : initStack Sc ≤ rt.budget) (hp0 : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelPoolClosure0.code k0)
     (hp1 : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code k1) (hp : LoopPlaced k) (hP : addrOf poolLabel ≠ 0) (H : SpawnExternal rt Sc S0 off A K Sw lib W)
-    (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec S0) (hcxa : CxaThreadAtexitSpec rt S0)
+    (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr") : ∃ n, p ≤ n ∧ (PoolInitDone rt rt.budget off σ T t p n ∨ RoomEndAt k W t p n) := by
   obtain ⟨n, h1, h2⟩ := poolInit_along ht hpc hpre hT hb hp0 hp1 hp hP H hS hS' hmal hre hpos hmc hcxa htls hplt
   exact ⟨n, h1, h2.imp_right fun h ↦ h.room (hids n h1)⟩

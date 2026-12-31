@@ -119,7 +119,7 @@ def Pd (c : Call) : (Nat → BitVec 64) → MachineData → Prop := fun _ d =>
     (lanesOf (bytesOf c.m0.dmem (c.h + 16#64) 200)) c.count)
 
 /-- **The epilogue of the `Direct` arm** returns with the digests of the rows' images. -/
-theorem direct_exit (hp : Placed code k) (hpre : Pre c) (hr : Run c tr) (ht : c.tag ≠ 1)
+theorem direct_exit {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hr : Run rt c tr) (ht : c.tag ≠ 1)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out NoH afterDirect (Pd c) g st) :
     Eventually tr (Done c) st := by
   refine At2.walkR hr.lift hp hA (hpre.direct_in hA) wDirect (by simp [AllOf, Stop.RetOk])
@@ -152,7 +152,7 @@ theorem Pre.bufAt_sub [Kraken.Labels] (_hp : Pre c) {a : BitVec 64} {len : Nat}
 
 /-- **The `Direct` arm's call**: `hash_many_from_state_uninit` on the rows in place, then the
 epilogue. -/
-theorem direct_call (hp : Placed code k) (hpre : Pre c) (hr : Run c tr) (ht : c.tag ≠ 1)
+theorem direct_call {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hr : Run rt c tr) (ht : c.tag ≠ 1)
     (hA : At2 k c.m0 fsz c.Out NoH entry (Pe c) (gE c) ⟨c.m0, Host.addrOf k⟩) {st1 : MachineState}
     (hm : Match (entry.envAt k (gE c) c.m0) wEntry.S0 st1.data)
     (hpc : Stop.Ok (entry.envAt k (gE c) c.m0) k st1 (.call hashManySym 44)) :
@@ -207,7 +207,7 @@ theorem direct_call (hp : Placed code k) (hpre : Pre c) (hr : Run c tr) (ht : c.
   have hbufS := hpre.bufAt_sub hpre.bufH (o := 16) (len' := 200) (by omega) (by omega)
   have hS16 : c.h + BitVec.ofNat 64 16 = c.h + 16#64 := rfl
   rw [hS16] at hbufS
-  have hpre1 : HashManyPre c.S st1.data := by
+  have hpre1 : HashManyPre rt c.S st1.data := by
     refine ⟨hdf, callee_stackOk hpre.stack hpre.callee_le hrsp hk,
       hpre.tablesAt_callee hk (fun p hp _ => hsame p hp) hrsp, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · show (reg st1.data .r9).toNat % 32 = 0
@@ -297,7 +297,7 @@ theorem direct_call (hp : Placed code k) (hpre : Pre c) (hr : Run c tr) (ht : c.
 
 /-- **From the entry**: the `Direct` arm returns as `LeafHashSpec` says; the `Staged` arm, from the
 first `div` on, as `hS` says. -/
-theorem entry_spec (hp : Placed code k) (hpre : Pre c) (hr : Run c tr)
+theorem entry_spec {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hr : Run rt c tr)
     (hS : c.tag = 1 → ∀ st1 : MachineState, Match (entry.envAt k (gE c) c.m0) wEntry.S3 st1.data →
       st1.pc = Host.addrOf (k + 32) → Eventually tr (Done c) st1) :
     Eventually tr (Done c) ⟨c.m0, Host.addrOf k⟩ := by

@@ -168,7 +168,7 @@ theorem cK_nextR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
 
 /-- `cK_nextR` in the plain step, from `memcpy`'s plain contract. -/
 theorem cK_next (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
-    (hS : fsz ≤ S) {Sm : Nat} (hSm : Sm + fsz ≤ S) (hmc : MemcpySpec Sm) {kc t : Nat} {g : Nat → BitVec 64}
+    (hS : fsz ≤ S) {Sm : Nat} (hSm : Sm + fsz ≤ S) (hmc : MemcpySpec rt Sm) {kc t : Nat} {g : Nat → BitVec 64}
     {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cK
       (PK rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t) g s0

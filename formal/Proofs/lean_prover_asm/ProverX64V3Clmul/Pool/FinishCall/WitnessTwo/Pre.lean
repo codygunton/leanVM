@@ -251,6 +251,7 @@ theorem poolLive : PoolLive (sig L 0) 0x12000#64 0x12300#64 2 (mem L 0) := by
   · obtain rfl : i = 1 := by omega
     exact hand1
   · obtain rfl : i = 1 := by omega
+    show (thr 1).toNat % 8 = 0
     decide
 
 theorem cellsGot : ProverAsm.Runtime.CellsGot 2 tls 0 := fun i hi ↦ by

@@ -38,7 +38,7 @@ theorem keccakPlaced_to_rt (hp : Placed code k) {ks kfa kdn ke kcm : Nat}
     (hpdn : Placed ProverX64V3Clmul.Verifier.FieldEDyingNext.code kdn)
     (hpe : Placed ProverX64V3Clmul.Verifier.MulMul.code ke)
     (hpcm : Placed ProverX64V3Clmul.Verifier.FieldClmul.code kcm)
-    (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec Sr) (hmm : MemmoveSpec Sr)
+    (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hmm : MemmoveSpec rt Sr)
     (hR : 176 ≤ Sr) : KeccakPlacedTo Stp rt (Sr + 496) := by
   have hmul : EMulSpec Sr :=
     EMul.emul_spec hpe (Clmul.clmul_spec hpcm (show 48 ≤ Sr - 128 by omega)) (show Sr - 128 + 128 ≤ Sr by omega)
@@ -57,7 +57,7 @@ theorem keccakPlaced_spec_rt (hp : Placed code k) {ks kfa kdn ke kcm : Nat}
     (hpdn : Placed ProverX64V3Clmul.Verifier.FieldEDyingNext.code kdn)
     (hpe : Placed ProverX64V3Clmul.Verifier.MulMul.code ke)
     (hpcm : Placed ProverX64V3Clmul.Verifier.FieldClmul.code kcm)
-    (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec Sr) (hmm : MemmoveSpec Sr)
+    (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hmm : MemmoveSpec rt Sr)
     (hR : 176 ≤ Sr) : KeccakPlacedSpec rt (Sr + 496) :=
   KeccakPlacedTo.iff.mp (keccakPlaced_to_rt hp hps hpfa hpdn hpe hpcm hmal hfree hcpy hmm hR)
 

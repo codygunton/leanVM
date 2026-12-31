@@ -40,7 +40,7 @@ abbrev EndAt (cold : Option Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : N
 /-- The loop's body, from its head to its `memset`. -/
 theorem body_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S)
-    (hms : MemsetSpec Sr) {t : Nat}
+    (hms : MemsetSpec rt Sr) {t : Nat}
     (hA : AtT k m0 cMS (LoopAt cold rt S σ0 T pool wp cell sc a k tb m0 t (65536 * t)) g st) :
     Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtT k m0 cMR (LoopAt cold rt S σ0 T pool wp cell sc a k tb m0 t
         (min (65536 * (t + 1)) (g 183).toNat)) g' st2 ∧
@@ -188,7 +188,7 @@ theorem next_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σ0 T pool w
 /-- **The inline loop**, by the tasks left. -/
 theorem loop_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S)
-    (hms : MemsetSpec Sr) :
+    (hms : MemsetSpec rt Sr) :
     ∀ m t g st, nT (g 183).toNat - t < m → AtT k m0 cMS (LoopAt cold rt S σ0 T pool wp cell sc a k tb m0 t
         (65536 * t)) g st
         →
@@ -261,7 +261,7 @@ theorem pub_word (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuil
 
 /-- **From S2's end** to the publication, with two threads, or inline to D2's end. -/
 theorem start_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
-    (hSr : Sr + 8 ≤ S) (hms : MemsetSpec Sr)
+    (hSr : Sr + 8 ≤ S) (hms : MemsetSpec rt Sr)
     (hA : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c1038 (PEAt cold rt S σ0 T pool wp cell sc a k tb
     (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (fun st2 ↦ (2 ≤ threadsOf cold T ∧ ∃ g', 0 < (g' 183).toNat ∧

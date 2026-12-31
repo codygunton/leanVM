@@ -209,6 +209,8 @@ theorem poCtx_sat (hX : X.Ok) (hp : Pre c) (hs : c.PubShared it) {S : Nat} (hS :
     (hO : Opened X c it m0.dmem o) (hsp : rspOf m = c.fbase) :
     Open.Sat (c.poCtx X S σ.thr o) 0 1#64 (Open.openSt X.pR [] X.cert) o := by
   have hM0 := hO.mem
+  obtain ⟨g1, g2, g3, g4⟩ := hp.geo
+  have hF : (c.fbase + 8#64).toNat = c.fbase.toNat + 8 := po_add (a := c.fbase) (o := 8) (by omega)
   have hw := ProverX64V3Clmul.Runtime.PoolAt.workers h.pool.pool
   have hb := ProverX64V3Clmul.Runtime.PoolAt.bytes h.pool.pool
   have hnw : c.wp.toNat + workerBytes * c.T ≤ 2 ^ 64 := (ProverX64V3Clmul.Runtime.PoolAt.array h.pool.pool).2

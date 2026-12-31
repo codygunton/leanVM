@@ -101,7 +101,7 @@ theorem SetupConditions.ends (h : SetupConditions rt tb off kl W s0) : SetupsEnd
   constructor
   · intro S Rd hb hRd _ _ σ m hm
     by_cases hr : Runs Host.exe s0 ⟨m, Kraken.label! topologyInitLabel⟩
-    · have H := topoSetupStops_of hL.df ((topology_init_ends hC hL hS ht).init.up hb) σ m
+    · have H := topoSetupStops_df ((topology_init_ends hC hL hS ht).up hb) σ m
         ⟨hm.1, hm.2.1, hm.2.2.1, hm.2.2.2.1, hm.2.2.2.2.1, hm.2.2.2.2.2.1, hm.2.2.2.2.2.2.1, hRd σ m hm⟩
       refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) H).mono fun st ⟨h, h1⟩ ↦ h.imp_right fun h ↦ .inl ?_
       exact h.real ((ht0 m hr).memory st h1) ((ht0 m hr).cpus st h1)

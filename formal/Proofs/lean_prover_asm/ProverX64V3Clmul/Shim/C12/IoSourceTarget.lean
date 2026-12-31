@@ -16,7 +16,9 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Hrk ProverAsm.Runtime.Ep
 open ProverX64V3Clmul.DispKit (Runs BackFrom)
 open ProverX64V3Clmul.Runtime.StdioEprint (code entryLabel)
 
-/-- **C12.18: a stop of the call for random bytes, or of the call that writes to `stderr`, comes after a failed request.** In both cases the run from the entry returns, or it is at a stop with its cause (`IoStopSource`):
+/-- **No example of a state at the entry of either call (`LeafPre` with `PathMaskAt`, `EprintPre`) is shown.** `Runtime.Witness.C12.ioStopSource_outer` shows the premises on the host and the library together.
+
+**C12.18: a stop of the call for random bytes, or of the call that writes to `stderr`, comes after a failed request.** In both cases the run from the entry returns, or it is at a stop with its cause (`IoStopSource`):
 
 - `hashmap_random_keys`: the stop is that of a call to which a run from `s0` comes, and a failed `getrandom`, `open64` or `read` comes before the stop on such a run (`EntropyStopIn`); or no run from `s0` comes to the stop;
 - `__eprint`: a run from its entry to the stop has a `write` to the descriptor `2` that failed, with an error other than `EINTR` and `EBADF`, or that wrote `0` bytes (`AtStderrCause`).

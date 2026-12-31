@@ -15,7 +15,9 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Hrk ProverAsm.Runtime.Ep
 open ProverX64V3Clmul.DispKit (BackFrom)
 open ProverX64V3Clmul.Runtime.StdioEprint (code entryLabel)
 
-/-- **C12.17: `__eprint` returns, or it stops because a call of `write` to `stderr` failed.** At its return the callee-saved registers are kept; memory changed only in the runtime's memory, on the stack below, in `OS_FUNCTIONS` and, for a thread that had no id, in its
+/-- **No example of a state at the entry of `__eprint` (`EprintPre`) is shown.** `Runtime.Witness.C12.diagnosticReturnFrame_outer` shows the premises on the host and the library together.
+
+**C12.17: `__eprint` returns, or it stops because a call of `write` to `stderr` failed.** At its return the callee-saved registers are kept; memory changed only in the runtime's memory, on the stack below, in `OS_FUNCTIONS` and, for a thread that had no id, in its
 id and the counter of the ids; the live blocks and the hole are as before, and `stderr` is free again (`EprintPost`). At the stop a run from the entry to it has the failed call: an error other than `EINTR` and `EBADF`, or `0` bytes written (`AtStderrCause`).
 
 A corrected text. Approved on 31 December 2026 by the project's coordinator, on delegation from Cody Gunton.

@@ -94,7 +94,7 @@ variable [Host] {rt : Runtime} {S Sw Sf Sd : Nat} {cell tb : BitVec 64} {o : Nat
 /-- **What `P05TableFillReturn` says of a call with `IN_TASK` in a window**: `IN_TASK` is byte `j` of the window `i`, which has the height, and byte `j` of its column is not `0`. Then each run ends at a stop, for the return asks that the byte is `0` and is the column's. -/
 theorem tableFillReturn_stops (h : Wave0.Runtime.P05TableFillReturn rt S Sw Sf Sd cell tb o)
     (h1 : Wave0.Runtime.BodiesPlaced (Wave0.Runtime.RuntimeBodies ++ Wave0.Runtime.FillBodies)) (h2 : RuntimeContracts rt S Sw tb cell o) (h3 : S ≤ Sd) (h4 : Sd ≤ Sw) (h5 : S + 72464 ≤ Sf)
-    (h6 : 72464 + Sd + drainFrame ≤ Sf) (h7 : ProverAsm.Runtime.MemSpecs rt.budget) (hk : (v, kind) ∈ ProverAsm.Contract.Layout.tableKinds) (hD : FillClaimIn rt Sd kind) (ht : sc.tbs 0 = tb) (ho : sc.off = o)
+    (h6 : 72464 + Sd + drainFrame ≤ Sf) (h7 : ProverAsm.Runtime.MemSpecs rt rt.budget) (hk : (v, kind) ∈ ProverAsm.Contract.Layout.tableKinds) (hD : FillClaimIn rt Sd kind) (ht : sc.tbs 0 = tb) (ho : sc.off = o)
     (hpre : TableFillPre rt Sf σ T p wp cell tb sc kind a m) (hP : Wave0.Runtime.PoolPlacement σ T p wp cell sc m.dmem) (hi : i < a.windows.length) (hh : a.windows[i].2 = a.height)
     (hj : j < (((kind.fill (a.ctx kind) a.out).getD i #[]).toList.flatMap K.toBytes).length) (he : off a.windows[i].1 j = tb + addrOf inTaskDtpoffLabel)
     (hne : (((kind.fill (a.ctx kind) a.out).getD i #[]).toList.flatMap K.toBytes)[j] ≠ 0) :
@@ -104,7 +104,7 @@ theorem tableFillReturn_stops (h : Wave0.Runtime.P05TableFillReturn rt S Sw Sf S
 
 /-- **`P05TableFillReturn` is false if one such call has an execution `t` that meets no stop.** -/
 theorem not_tableFillReturn (h1 : Wave0.Runtime.BodiesPlaced (Wave0.Runtime.RuntimeBodies ++ Wave0.Runtime.FillBodies)) (h2 : RuntimeContracts rt S Sw tb cell o) (h3 : S ≤ Sd) (h4 : Sd ≤ Sw) (h5 : S + 72464 ≤ Sf)
-    (h6 : 72464 + Sd + drainFrame ≤ Sf) (h7 : ProverAsm.Runtime.MemSpecs rt.budget) (hk : (v, kind) ∈ ProverAsm.Contract.Layout.tableKinds) (hD : FillClaimIn rt Sd kind) (ht : sc.tbs 0 = tb) (ho : sc.off = o)
+    (h6 : 72464 + Sd + drainFrame ≤ Sf) (h7 : ProverAsm.Runtime.MemSpecs rt rt.budget) (hk : (v, kind) ∈ ProverAsm.Contract.Layout.tableKinds) (hD : FillClaimIn rt Sd kind) (ht : sc.tbs 0 = tb) (ho : sc.off = o)
     (hpre : TableFillPre rt Sf σ T p wp cell tb sc kind a m) (hP : Wave0.Runtime.PoolPlacement σ T p wp cell sc m.dmem) (hi : i < a.windows.length) (hh : a.windows[i].2 = a.height)
     (hj : j < (((kind.fill (a.ctx kind) a.out).getD i #[]).toList.flatMap K.toBytes).length) (he : off a.windows[i].1 j = tb + addrOf inTaskDtpoffLabel)
     (hne : (((kind.fill (a.ctx kind) a.out).getD i #[]).toList.flatMap K.toBytes)[j] ≠ 0)
