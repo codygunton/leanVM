@@ -40,11 +40,17 @@ theorem normQuotientRun_eq : normQuotientRun = type_of% @ProverX64V3Clmul.Execut
 
 theorem normQuotientRun_holds : normQuotientRun := @ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Inv.inv_spec
 
+/-- **C1.03, the inverse through the norm, on limbs and in the segment walk.** The row of the work plan names one text for the two statements above. -/
+def normInverse : Prop := normQuotient ∧ normQuotientRun
+
+theorem normInverse_holds : normInverse := ⟨normQuotient_holds, normQuotientRun_holds⟩
+
 end
 
 #guard_axioms normQuotient_eq
 #guard_axioms normQuotient_holds
 #guard_axioms normQuotientRun_eq
 #guard_axioms normQuotientRun_holds
+#guard_axioms normInverse_holds
 
 end Deployment.C1.Target

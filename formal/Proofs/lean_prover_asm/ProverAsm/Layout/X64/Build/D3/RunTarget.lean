@@ -55,11 +55,17 @@ theorem runDispatch_eq : runDispatch = type_of% @ProverAsm.Layout.X64.Build.D3.r
 
 theorem runDispatch_holds : runDispatch := @ProverAsm.Layout.X64.Build.D3.run_site
 
+/-- **C2.06, the `run` job: its claims and its dispatch.** The row of the work plan names one text for the two statements above. -/
+def runJob : Prop := runJobClaims ∧ runDispatch
+
+theorem runJob_holds : runJob := ⟨runJobClaims_holds, runDispatch_holds⟩
+
 end
 
 #guard_axioms runJobClaims_eq
 #guard_axioms runJobClaims_holds
 #guard_axioms runDispatch_eq
 #guard_axioms runDispatch_holds
+#guard_axioms runJob_holds
 
 end Deployment.C2.Target

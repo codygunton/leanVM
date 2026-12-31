@@ -211,10 +211,19 @@ theorem to_mallocP {kc : Nat} {Wr : BitVec 64 → Prop} (hp : NativeRustcX64.Pla
   · exact go c11 rfl rfl (ProverAsm.Runtime.X64.PoolInit.entry_match h rfl (v := fun _ ↦ P) rfl rfl hwp hwq hw0)
   · exact go c02 rfl rfl (ProverAsm.Runtime.X64.PoolInit.entry_match h rfl (v := fun _ ↦ P) rfl rfl hwp hwq hw0)
 
-/-- **`POOL`'s setup with a full heap is at `raw_vec::handle_error`** at its first allocation, with its layout's alignment in RDI. Up to there each step writes only `WP`. -/
+/-- The 64 bytes below the closure's frame are in its stack. -/
+private theorem below_fb (h : RtPre rt (Sc + 736) σ m) (hSc : 64 ≤ Sc) {q : BitVec 64} (hq : InRange (fb m - 64#64) 64 q) : scratchRet m (Sc + 736) q := by
+  have h1 := h.1.1
+  have h2 := fb_toNat h
+  have h3 : (fb m - 64#64).toNat = (fb m).toNat - 64 := ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 64) (by omega)
+  have h4 := (inRange_num h3 (by omega)).1 hq
+  exact (sr_iff h).2 ⟨by omega, by omega⟩
+
+/-- **`POOL`'s setup with a full heap is at `raw_vec::handle_error`** at its first allocation, with its layout's alignment in RDI. Up to there each step writes only `WP`, and the 64 bytes below RSP are in it. -/
 theorem pool_full {B kc ko kl : Nat} (hp : NativeRustcX64.Placed codeE k) (hp' : NativeRustcX64.Placed codeL kc) (hq : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code ko)
-    (hl : NativeRustcX64.Placed lib0 kl) (hP : addrOf poolLabel ≠ 0) (h : Entry (wrt B) Sc σ 2 tb m0) (hf : Full m0.dmem) :
-    Eventually (OnlyW (WP Sc m0)) (fun st ↦ st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi = 8#64 ∧ (st.data.regs.get64 .r13).toNat ≤ (rspOf m0).toNat) ⟨m0, Host.addrOf (k + 0)⟩ := by
+    (hl : NativeRustcX64.Placed lib0 kl) (hP : addrOf poolLabel ≠ 0) (h : Entry (wrt B) Sc σ 2 tb m0) (hf : Full m0.dmem) (hSc : 64 ≤ Sc) :
+    Eventually (OnlyW (WP Sc m0)) (fun st ↦ st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi = 8#64 ∧ (st.data.regs.get64 .r13).toNat ≤ (rspOf m0).toNat ∧
+      ∀ p, InRange (rspOf st.data - 64#64) 64 p → WP Sc m0 p) ⟨m0, Host.addrOf (k + 0)⟩ := by
   obtain ⟨_, hi⟩ := h.rtp.2.1
   have own : ∀ p, σ.own p → ¬ WP Sc m0 p := fun p ho hw ↦ hw.elim (fun hw ↦ h.rtp.2.2.2.1 p hw ho) fun hw ↦ h.pOwn p (word_in hw) ho
   have hfull : ∀ {d : DataMem}, SameOutside m0.dmem d (WP Sc m0) → Full d := fun hs ↦
@@ -252,7 +261,9 @@ theorem pool_full {B kc ko kl : Nat} (hp : NativeRustcX64.Placed codeE k) (hp' :
     exact (hsp3.trans (congrArg (· + 8#64) hsp2)).trans (rsp8 rfl).symm
   · simp only [List.mem_singleton] at hlf
     subst hlf
-    exact .done _ ⟨hh.2.2.1, hh.1.regs .rdi (.lit 8) rfl, by rw [hh.1.regs .r13 (.reg .r13) rfl]; exact (congrArg BitVec.toNat (h13c.trans h13b)).trans_le h13⟩
+    refine .done _ ⟨hh.2.2.1, hh.1.regs .rdi (.lit 8) rfl, by rw [hh.1.regs .r13 (.reg .r13) rfl]; exact (congrArg BitVec.toNat (h13c.trans h13b)).trans_le h13, fun p hp ↦ hW p ?_⟩
+    have h3 : rspOf st'.data = fb d1 := (hh.1.regs .rsp (.ptr 0 0) rfl).trans (BitVec.add_zero _)
+    exact below_fb hc.rtp hSc (h3 ▸ hp)
 
 end Run
 

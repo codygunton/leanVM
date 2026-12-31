@@ -52,11 +52,17 @@ theorem mleEvalPar_alloc_libc_eq : Deployment.C1.Target.mleEvalPar_alloc_libc = 
 
 theorem mleEvalPar_alloc_libc_holds : Deployment.C1.Target.mleEvalPar_alloc_libc := @ProverX64V3Clmul.Mle.EvalPar.mleEvalPar_alloc_libc
 
+/-- **C1.05 and C1.06, both evaluators return.** The row of the work plan names one text for the two statements above. -/
+def evaluatorsReturn : Prop := Deployment.C1.Target.mleEval_alloc_libc ∧ Deployment.C1.Target.mleEvalPar_alloc_libc
+
+theorem evaluatorsReturn_holds : Deployment.C1.Target.evaluatorsReturn := ⟨Deployment.C1.Target.mleEval_alloc_libc_holds, Deployment.C1.Target.mleEvalPar_alloc_libc_holds⟩
+
 end
 
 #guard_axioms mleEval_alloc_libc_eq
 #guard_axioms mleEval_alloc_libc_holds
 #guard_axioms mleEvalPar_alloc_libc_eq
 #guard_axioms mleEvalPar_alloc_libc_holds
+#guard_axioms evaluatorsReturn_holds
 
 end Deployment.C1.Target
