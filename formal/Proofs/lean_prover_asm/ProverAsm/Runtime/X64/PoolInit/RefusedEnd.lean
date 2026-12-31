@@ -78,9 +78,11 @@ def PacketLeft (d : DataMem) (pk : BitVec 64) (n : Nat) : Prop :=
 def ThreadLeft (d : DataMem) (t nm : BitVec 64) (l n : Nat) : Prop :=
   WordAt d t 8 n ∧ WordAt d (t + 8#64) 8 1 ∧ WordAt d (t + 24#64) 8 nm.toNat ∧ WordAt d (t + 32#64) 8 l
 
-/-- **The words of the closure's vtable that its drop reads**: the closure's `drop_glue`, and its size. -/
+/-- **The words of the closure's vtable that its drop reads**: the closure's `drop_glue`, which is not at the address `0`, and its size. The
+code does not call a drop function whose address is `0`. -/
 def VtableWords [Kraken.Labels] (d : DataMem) : Prop :=
-  WordAt d (addrOf threadVtableLabel) 8 (addrOf dropClosureLabel).toNat ∧ WordAt d (addrOf threadVtableLabel + 8#64) 8 64
+  WordAt d (addrOf threadVtableLabel) 8 (addrOf dropClosureLabel).toNat ∧ WordAt d (addrOf threadVtableLabel + 8#64) 8 64 ∧
+    addrOf dropClosureLabel ≠ 0
 
 /-- **`drop_glue::<Box<ThreadInit>>`** of the start block at RDI: it frees the block and the closure, and drops one reference to the packet and
 one to the `Thread`, so one of each is left. It reads the closure's vtable, which is the caller's data memory and in none of the blocks. -/
