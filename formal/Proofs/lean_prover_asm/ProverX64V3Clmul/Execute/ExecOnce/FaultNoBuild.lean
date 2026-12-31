@@ -428,7 +428,7 @@ theorem entry_any {ke pc : Nat} {f : Exec.Fault} (W : WayPlaced b.k ke) (hpath :
   · exact .done _ (.inr (allocAbort_ok.1 _ h))
   · obtain ⟨m, pc'⟩ := st
     obtain rfl : pc' = _ := hpc
-    exact back_any W hpath hxo B.toDf hge h1 h2 h3 I hv hρ hx C
+    exact back_any W hpath hxo B hge h1 h2 h3 I hv hρ hx C
 
 variable {ke k1 k2 k3 k4 k5 : Nat}
 
@@ -457,7 +457,7 @@ theorem fail_off_call
   have hxo' : @ExecOnlyAt (@instLabelsOfHost (closedHost (buildFns ke k1 k2 k3 k4 k5))) b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0 := by rw [closed_inst]; exact hxo
   have B' : @ProveLibrary (closedHost (buildFns ke k1 k2 k3 k4 k5)) b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + @addrOf (@instLabelsOfHost (closedHost (buildFns ke k1 k2 k3 k4 k5))) workerIdDtpoffLabel) off := by
     rw [closed_inst]; exact library_open B lib
-  have h := back_any (H := closedHost (buildFns ke k1 k2 k3 k4 k5)) (way_open hb (wayPlaced_of_list hl hm hp hb.exec)) hpath' hxo' B'.toDf lib.profile h1 h2 h3 I' hv hρ hx C'
+  have h := back_any (H := closedHost (buildFns ke k1 k2 k3 k4 k5)) (way_open hb (wayPlaced_of_list hl hm hp hb.exec)) hpath' hxo' B' lib.profile h1 h2 h3 I' hv hρ hx C'
   rw [closed_inst] at h
   exact eventually_unmask h
 
@@ -481,7 +481,7 @@ theorem fail_off_entry
     rw [closed_inst]; exact library_open B lib
   have hs' : @StartSpecAlloc (closedHost (buildFns ke k1 k2 k3 k4 k5)) shimRepr b.rt b.S (InRegions (@startWrites (@instLabelsOfHost (closedHost (buildFns ke k1 k2 k3 k4 k5))) tb)) tb := by rw [closed_inst]; exact hstart
   have hMx' : ∀ q, M q → ¬ InRegions (@Image.readOnly (@instLabelsOfHost (closedHost (buildFns ke k1 k2 k3 k4 k5))) execOnly) q := by rw [closed_inst]; exact hMx
-  have h := entry_any (H := closedHost (buildFns ke k1 k2 k3 k4 k5)) (way_open hb (wayPlaced_of_list hl hm hp hb.exec)) hpath' hlk' hxo' B'.toDf lib.profile hs' h1 h2 h3 I' hMx' hv hρ hx
+  have h := entry_any (H := closedHost (buildFns ke k1 k2 k3 k4 k5)) (way_open hb (wayPlaced_of_list hl hm hp hb.exec)) hpath' hlk' hxo' B' lib.profile hs' h1 h2 h3 I' hMx' hv hρ hx
   rw [closed_inst, mask_addrOf] at h
   exact eventually_unmask h
 
