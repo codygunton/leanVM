@@ -110,14 +110,17 @@ def c503Complete : Row where
     contract "HashManySpec S0",
     model "fsz + hashManyStack S0 ≤ S; StackOk m S" "S, S0 are chosen; checked as stackB at entry once S is fixed",
     dfAt "entry" "CompletePre",
-    needs "CompletePre: BuilderAt m.dmem rdi lanes st np up ups fp, NodesBound st" "builderAtB (the builder's words)",
+    builderAtP "CompletePre" "rdi",
+    builderP "CompletePre" "rdi" "NodesBound st" fun _ v ↦ nodesBoundB v.st,
     mappedAt "entry" "CompletePre" "rdi" 328,
     needs "CompletePre: ∀ r ∈ builderRegions, OffStack m S r.1 r.2, and the regions pairwise Apart" "offStackB, regionsB (Kinds.lean)",
     onStop "entry" "CompletePre: n = 2^k (n = rcx)" ["rcx"] fun s ↦ isPow2 (regNat s "rcx"),
     onStop "entry" "CompletePre: first % n = 0 (first = rdx, n = rcx)" ["rdx", "rcx"] fun s ↦
       decide (0 < regNat s "rcx") && decide (regNat s "rdx" % regNat s "rcx" = 0),
-    needs "CompletePre: st.cut ≤ level (level = rsi), first + n ≤ st.width level" "builderAtB (the builder's cut and width)",
-    needs "CompletePre: Builder.CompleteOk keccakF1600 64 st level first n" "completeOkB (the nodes' written flags and counters)",
+    builderP "CompletePre" "rdi" "st.cut ≤ level (level = rsi), first + n ≤ st.width level (first = rdx, n = rcx)" fun s v ↦
+      decide (v.st.cut ≤ regNat s "rsi") && decide (regNat s "rdx" + regNat s "rcx" ≤ v.st.width (regNat s "rsi")),
+    builderP "CompletePre" "rdi" "Builder.CompleteOk keccakF1600 64 st level first n (level = rsi, first = rdx, n = rcx)"
+      fun s v ↦ completeOkB LeanVM.Semantics.keccakF1600 64 v.st (regNat s "rsi") (regNat s "rdx") (regNat s "rcx"),
     needs "CompletePre: TablesAt m S absorbTables" "tablesAtB (Kinds.lean)",
     needs "CompletePre: ∀ r ∈ builderRegions, ApartTables r.1 r.2 absorbTables" "apartTablesB (Kinds.lean)",
     needs "CompletePre: GotAt m S builderRegions [\"memcpy\"]" "gotAtB (Kinds.lean)"]
@@ -134,12 +137,12 @@ def c505Finish : Row where
     contract "DropSpec rt S (drop_in_place::<Progress>)",
     rtPreAt "entry" "FinishPre",
     dfAt "entry" "FinishPre",
-    needs "FinishPre: BuilderAt m.dmem rsi lanes st np up ups fp" "builderAtB (the builder's words)",
+    builderAtP "FinishPre" "rsi",
     mappedAt "entry" "FinishPre" "rsi" 328,
     mappedAt "entry" "FinishPre" "rdi" 40,
     needs "FinishPre: Regions σ m S ((rdi, 40) :: builderRegions)" "regionsB (Kinds.lean)",
-    needs "FinishPre: the builder's buffers are live blocks of σ" "liveBlocksB (stop.live)",
-    needs "FinishPre: ∃ done, FlagsAt m.dmem st fp done" "flagsAtB (the builder's words)"]
+    builderLiveP "FinishPre" "rsi",
+    builderP "FinishPre" "rsi" "∃ done, FlagsAt m.dmem st fp done (done: the flags set)" fun s v ↦ flagsAtB s v]
 
 end
 

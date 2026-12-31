@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.Kit
+public import ProverX64V3Clmul.Runtime.RealRun.Alloc
 public import ProverAsm.Runtime.X64.EnvLookup.Env
 public import Bridge.ProverX64V3Clmul.Code.Pool.Closure0Closure0
 public import Bridge.ProverX64V3Clmul.Code.Runtime.EnvVarInner
@@ -101,14 +102,23 @@ def c1202posixMemalign (code : List Directive) (site : Option Nat := none) : Row
 def c1203free (code : List Directive) (site : Option Nat := none) : Row :=
   gotRowAt "C12.03:free" "Deployment.C12.Target.freeGotReturn" "free" "FreeSpec rt S" code site [
     rtPreAt "callee" "FreePre rt S σ n a",
-    needs "FreePre rt S σ n a: p = 0 ∨ ((p, n) ∈ σ.live ∧ Mapped p n ∧ NoWrap p n ∧ off the stack)" "liveBlocksB (stop.live), offStackB",
+    { name := "FreePre rt S σ n a: p = 0 ∨ ((p, n) ∈ σ.live ∧ Mapped p n ∧ NoWrap p n ∧ off the stack) (p = rdi)"
+      stops := ["callee"]
+      check := fun c ↦ c.at "callee" fun s ↦
+        (verdictOf (freeArgB c.rcd s libStack (reg64 s "rdi")) (showRegs s ["rdi", "rsp"]),
+          s!"n = {(liveSizeOf s (reg64 s "rdi")).getD 0} (the traced block's size), S = {libStack}") },
     dfAt "callee" "free"]
 
 /-- **C12.03, realloc.** `reallocGotReturn rt S k n σ m`: `p` = RDI, `bytes` = RSI; `n` is the live block's size (ghost). -/
 def c1203realloc (code : List Directive) (site : Option Nat := none) : Row :=
   gotRowAt "C12.03:realloc" "Deployment.C12.Target.reallocGotReturn" "realloc" "ReallocSpec rt S" code site [
     rtPreAt "callee" "(at callee)",
-    needs "(rdi, n) ∈ σ.live, Mapped a.dmem rdi n, NoWrap rdi n, ∀ i < n, ¬ scratchRet a S (rdi + i)" "liveBlocksB (stop.live), offStackB",
+    { name := "(rdi, n) ∈ σ.live, Mapped a.dmem rdi n, NoWrap rdi n, ∀ i < n, ¬ scratchRet a S (rdi + i)"
+      stops := ["callee"]
+      check := fun c ↦ c.at "callee" fun s ↦
+        let p := reg64 s "rdi"
+        (verdictOf (match liveSizeOf s p with | some n => liveBlockB c.rcd s libStack p n | none => false)
+          (showRegs s ["rdi", "rsp"]), s!"n = {(liveSizeOf s p).getD 0} (the traced block's size), S = {libStack}") },
     onStop "callee" "0 < rsi (at callee)" ["rsi"] fun s ↦ decide (0 < regNat s "rsi"),
     dfAt "callee" "realloc"]
 
