@@ -8,7 +8,7 @@ public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveFiatShamir
 public import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowFiatShamir
 
 /-!
-# C302
+# C3.02: 
 
 `Deployment.C3.C302InitAnnounce`. `prove_execution`, from `.LBB325_466` (directive 2950) to `commit_keeping`'s start (3267): the raw seed `duplex` and the eight sizes in schema order. The row checks the entry of the fragment: the stop `start` is the first arrival at directive 2950.
 
@@ -45,7 +45,7 @@ open NativeRustcX64 ProverAsm.Runtime
 def rowC302 : Row :=
   let c_p := symOf (ProverX64V3Clmul.Prove.CpuProveExecution.code)
   let s_p := s!"{c_p}@2950"
-  { id := "C302", thm := "Deployment.C3.C302InitAnnounce", work := ["C3.02"]
+  { id := "C3.02", thm := "Deployment.C3.C302InitAnnounce", work := ["C3.02"]
     stops := [{ id := s_p, sym := some c_p, directive := some 2950 }]
     premises := [
       placedPremise "Placed" (ProverX64V3Clmul.Prove.CpuProveExecution.code),

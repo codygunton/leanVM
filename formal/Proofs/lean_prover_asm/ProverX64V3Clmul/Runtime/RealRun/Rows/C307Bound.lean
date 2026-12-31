@@ -6,7 +6,7 @@ public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveFiatShamir
 public import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowFiatShamir
 
 /-!
-# C307Bound
+# C3.07:bound: 
 
 `Deployment.C3.C307ReserveBound`. `do_reserve_and_handle`'s entry on a byte vector: the stop `entry` is the first arrival.
 
@@ -37,7 +37,7 @@ open NativeRustcX64 ProverAsm.Runtime
 def rowC307Bound : Row :=
   let c_r := symOf (ProverX64V3Clmul.Runtime.ReserveFiatShamir.code)
   let s_r := c_r
-  { id := "C307Bound", thm := "Deployment.C3.C307ReserveBound", work := ["C3.07"]
+  { id := "C3.07:bound", thm := "Deployment.C3.C307ReserveBound", work := ["C3.07"]
     stops := [{ id := s_r, sym := some c_r }]
     premises := [
       placedPremise "Placed" (ProverX64V3Clmul.Runtime.ReserveFiatShamir.code),
@@ -47,14 +47,14 @@ def rowC307Bound : Row :=
       .notChecked "le" "Sr is a stack size of the model: chosen by the row",
       dfK s_r "ReservePreFor.df",
       rtPreK s_r "ReservePreFor.RtPre",
-      .notChecked "ReservePreFor.RawVecAt" "no check yet: RawVecAt m.dmem (reg m rdi) h",
-      .notChecked "ReservePreFor.le" "no check yet: (reg m rsi).toNat ≤ h.cap.toNat",
-      .notChecked "ReservePreFor.BlocksLive" "no check yet: BlocksLive σ m.dmem (h.block 1)",
+      .notChecked "ReservePreFor.RawVecAt" "open: RawVecAt m.dmem (reg m rdi) h",
+      .notChecked "ReservePreFor.le" "open: (reg m rsi).toNat ≤ h.cap.toNat",
+      .notChecked "ReservePreFor.BlocksLive" "open: BlocksLive σ m.dmem (h.block 1)",
       .notChecked "ReservePreFor.forall" "vacuous: the layout arguments are not asked (layoutArgs = false)",
-      .notChecked "ReservePreFor.Disjoint" "no check yet: Disjoint ((reg m rdi, 16) :: stackRegion m S :: h.block 1)",
+      .notChecked "ReservePreFor.Disjoint" "open: Disjoint ((reg m rdi, 16) :: stackRegion m S :: h.block 1)",
       notOwnedK s_r "ReservePreFor.NotOwned" (fun s ↦ s.reg .rdi) 16,
       gotApartK s_r "ReservePreFor.GotApart" (fun s ↦ s.reg .rdi) 16,
-      .notChecked "lt" "no check yet: max 8 (max (2 * h.cap.toNat) ((reg m rsi).toNat + (reg m rdx).toNat)) ",
+      .notChecked "lt" "open: max 8 (max (2 * h.cap.toNat) ((reg m rsi).toNat + (reg m rdx).toNat)) ",
 codeAt c_r s_r] }
 
 end

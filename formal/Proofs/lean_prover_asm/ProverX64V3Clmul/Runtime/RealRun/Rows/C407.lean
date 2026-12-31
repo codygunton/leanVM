@@ -4,9 +4,18 @@ public import ProverX64V3Clmul.Runtime.RealRun.RowKit
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Kit
 public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 public import Bridge.ProverX64V3Clmul.Code.Ntt.AdditiveNttF64Transform
+public import Bridge.ProverX64V3Clmul.Code.Ntt.TransposeLaneMajorClosure0Closure0
+public import Bridge.ProverX64V3Clmul.Code.Ntt.RunClosure0
+public import Bridge.ProverX64V3Clmul.Code.Ntt.TwiddlesAdditiveNttF64Closure0
+public import Bridge.ProverX64V3Clmul.Code.Ntt.DeepDeepPassClosure0
+public import Bridge.ProverX64V3Clmul.Code.Ntt.SourceReplicate
+public import Bridge.ProverX64V3Clmul.Code.Ntt.ReplicateClosure1Closure0
+public import Bridge.ProverX64V3Clmul.Code.Runtime.Register
+public import Bridge.ProverX64V3Clmul.Code.Std.AllocGlobal2
+public import Bridge.ProverX64V3Clmul.Code.Std.RawVecInnerFinishGrow
 
 /-!
-# C407
+# C4.07: 
 
 `ProverFV.Draft.C4.KeepWindowReturn`. `commit_keeping`'s call of `transform` at `prove_execution` directive 3567 (the stop `site`) and `transform`'s entry after it (`entry`).
 
@@ -59,76 +68,76 @@ def rowC407 : Row :=
   let s_p := s!"{c_p}@3567"
   let c_t := symOf (ProverX64V3Clmul.Ntt.AdditiveNttF64Transform.code)
   let s_t := c_t
-  { id := "C407", thm := "ProverFV.Draft.C4.KeepWindowReturn", work := ["C4.07"]
+  { id := "C4.07", thm := "ProverFV.Draft.C4.KeepWindowReturn", work := ["C4.07"]
     stops := [{ id := s_p, sym := some c_p, directive := some 3567 }, { id := s_t, sym := some c_t, after := some s_p, sameThread := true }]
     premises := [
       placedPremise "Placed" (ProverX64V3Clmul.Prove.CpuProveExecution.code),
       .notChecked "tbs" "tb is the thread's fs_base and sc.tbs 0 is read from the same threads: no value yet",
       placedPremise "WholeParts.code" (ProverX64V3Clmul.Ntt.AdditiveNttF64Transform.code),
-      .notChecked "WholeParts.tile" "no check yet: ∃ kt, Placed code kt",
-      .notChecked "WholeParts.run" "no check yet: ∃ kg, Placed code kg",
-      .notChecked "WholeParts.handOver" "no check yet: ∃ kh, Placed code kh",
-      .notChecked "WholeParts.deepTask" "no check yet: ∃ kd, Placed code kd",
-      .notChecked "WholeParts.replicate" "no check yet: ∃ kr, Placed code kr",
-      .notChecked "WholeParts.replTask" "no check yet: ∃ kt, Placed code kt",
-      .notChecked "WholeParts.register" "no check yet: ∃ kr, Placed code kr",
-      .notChecked "WholeParts.alloc" "no check yet: ∃ ka, Placed code ka",
-      .notChecked "WholeParts.finish" "no check yet: ∃ kf, Placed code kf",
-      .notChecked "WholeParts.numeric" "no check yet: ∃ ks kl k0 k1 k2 kt, NumPlaced ks kl k0 k1 k2 kt",
+      placedPremise "WholeParts.tile" (ProverX64V3Clmul.Ntt.TransposeLaneMajorClosure0Closure0.code),
+      placedPremise "WholeParts.run" (ProverX64V3Clmul.Ntt.RunClosure0.code),
+      placedPremise "WholeParts.handOver" (ProverX64V3Clmul.Ntt.TwiddlesAdditiveNttF64Closure0.code),
+      placedPremise "WholeParts.deepTask" (ProverX64V3Clmul.Ntt.DeepDeepPassClosure0.code),
+      placedPremise "WholeParts.replicate" (ProverX64V3Clmul.Ntt.SourceReplicate.code),
+      placedPremise "WholeParts.replTask" (ProverX64V3Clmul.Ntt.ReplicateClosure1Closure0.code),
+      placedPremise "WholeParts.register" (ProverX64V3Clmul.Runtime.Register.code),
+      placedPremise "WholeParts.alloc" (ProverX64V3Clmul.Std.AllocGlobal2.code),
+      placedPremise "WholeParts.finish" (ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code),
+      .notChecked "WholeParts.numeric" "open: ∃ ks kl k0 k1 k2 kt, NumPlaced ks kl k0 k1 k2 kt",
       .notChecked "WholeParts.tls" "a contract over all states",
       .notChecked "WholeParts.tlm" "a contract over all states",
       .notChecked "WholeParts.lib" "a contract over all states",
       .notChecked "WholeParts.drain" "a contract over all states",
       .notChecked "WholeParts.drainRepl" "a contract over all states",
       .notChecked "WholeParts.memcpy" "a contract over all states",
-      .notChecked "WholeParts.tlmStack" "no check yet: tlmStack St + 624 ≤ Sr",
-      .notChecked "WholeParts.claimStack" "no check yet: Sg + 1384 ≤ Sr",
-      .notChecked "WholeParts.replRoom" "no check yet: rt.budget ≤ Sm",
-      .notChecked "WholeParts.replTls" "no check yet: Sc + 176 + 624 ≤ Sr",
-      .notChecked "WholeParts.replBound" "no check yet: replStack Sm + drainFrame + 176 + 624 ≤ Sr",
-      .notChecked "WholeParts.sinkStack" "no check yet: Ss + 160 ≤ Sg",
-      .notChecked "WholeParts.room" "no check yet: rt.budget + 2384 ≤ Sg",
+      .notChecked "WholeParts.tlmStack" "free: the stacks of the model (Sr, St, tlmStack): chosen, no run fixes them",
+      .notChecked "WholeParts.claimStack" "free: the stacks of the model (Sg, Sr): chosen, no run fixes them",
+      .notChecked "WholeParts.replRoom" "free: the stacks of the model (Sm, rt.budget): chosen, no run fixes them",
+      .notChecked "WholeParts.replTls" "free: the stacks of the model (Sc, Sr): chosen, no run fixes them",
+      .notChecked "WholeParts.replBound" "free: the stacks of the model (Sm, Sr, drainFrame, replStack): chosen, no run fixes them",
+      .notChecked "WholeParts.sinkStack" "free: the stacks of the model (Sg, Ss): chosen, no run fixes them",
+      .notChecked "WholeParts.room" "free: the stacks of the model (Sg, rt.budget): chosen, no run fixes them",
       retIsK s_t "retOf" (ProverX64V3Clmul.Prove.CpuProveExecution.code) 3568,
-      .notChecked "le" "no check yet: b ≤ 1",
-      .notChecked "lt" "no check yet: 0 < w",
-      .notChecked "le#2" "no check yet: w ≤ 2 ^ b",
-      .notChecked "DispatchRt.RtAt" "no check yet: RtAt rt σ m.dmem",
-      .notChecked "DispatchRt.forall" "no check yet: ∀ b ∈ σ0.live, b ∉ sc.blocks T → b ∉ [] → b ∈ σ.live",
-      .notChecked "DispatchRt.PoolReady" "no check yet: PoolReady σ T pool wp cell { tbs := sc.tbs, off := sc.off, lines := li",
-      .notChecked "DispatchRt.forall#2" "no check yet: ∀ (q : BitVec 64), PoolMem pool wp T m.dmem q → PoolMem pool wp T m0.d",
-      .notChecked "DispatchRt.forall#3" "no check yet: ∀ i < T, ∀ (p : BitVec 64), InRange (lineBlock (lines i)).1 (lineBlock",
-      .notChecked "DispatchRt.forall#4" "no check yet: ∀ b ∈ σ.live, b ∉ σ0.live → ∀ (p : BitVec 64), InRange b.1 b.2 p → RtM",
-      .notChecked "DispatchRt.forall#5" "no check yet: ∀ (p : BitVec 64), σ.own p → σ0.own p ∨ (get? m0.dmem p).isNone = true",
-      .notChecked "DispatchRt.SameThreads" "no check yet: SameThreads σ0 σ",
-      .notChecked "exists" "no check yet: ∃ σp mp, PinStart rt σ0 T pool wp cell lanes sc m0 pin σp mp",
-      .notChecked "TransformPreOnce.forall" "no check yet: ∀ (q : BitVec 64), scratchRet m Sr q → ¬InHole q ∧ ¬(readJobP cx σ0 T ",
-      .notChecked "TransformPreOnce.forall#2" "no check yet: ∀ (q : BitVec 64), JobByte (readJ m0 lanes pin) (readHeap lanes m0 pin",
-      .notChecked "TransformPreOnce.forall#3" "no check yet: ∀ (q : BitVec 64), HeapAt (readHeap lanes m0 pin) m.dmem q → ¬Dispatch",
-      .notChecked "TransformPreOnce.forall#4" "no check yet: ∀ (q : BitVec 64), (readJobP cx σ0 T sc lanes m0 msg pin a).Fresh q → ",
-      .notChecked "TransformPreOnce.forall#5" "no check yet: ∀ (d d' : DataMem), (readJobP cx σ0 T sc lanes m0 msg pin a).Same d d'",
-      .notChecked "TransformPreOnce.DispatchOff" "no check yet: DispatchOff Sr σ T pool wp { tbs := sc.tbs, off := sc.off, lines := li",
-      .notChecked "TransformPreOnce.JobOff" "no check yet: JobOff Sr σ T pool wp cell { tbs := sc.tbs, off := sc.off, lines := li",
-      .notChecked "TransformPreOnce.InTaskOff" "no check yet: InTaskOff ({ tbs := sc.tbs, off := sc.off, lines := lines }.tbs 0 + ad",
+      .notChecked "le" "open: b ≤ 1",
+      .notChecked "lt" "open: 0 < w",
+      .notChecked "le#2" "open: w ≤ 2 ^ b",
+      .notChecked "DispatchRt.RtAt" "open: RtAt rt σ m.dmem",
+      .notChecked "DispatchRt.forall" "open: ∀ b ∈ σ0.live, b ∉ sc.blocks T → b ∉ [] → b ∈ σ.live",
+      .notChecked "DispatchRt.PoolReady" "open: PoolReady σ T pool wp cell { tbs := sc.tbs, off := sc.off, lines := li",
+      .notChecked "DispatchRt.forall#2" "open: ∀ (q : BitVec 64), PoolMem pool wp T m.dmem q → PoolMem pool wp T m0.d",
+      .notChecked "DispatchRt.forall#3" "open: ∀ i < T, ∀ (p : BitVec 64), InRange (lineBlock (lines i)).1 (lineBlock",
+      .notChecked "DispatchRt.forall#4" "open: ∀ b ∈ σ.live, b ∉ σ0.live → ∀ (p : BitVec 64), InRange b.1 b.2 p → RtM",
+      .notChecked "DispatchRt.forall#5" "open: ∀ (p : BitVec 64), σ.own p → σ0.own p ∨ (get? m0.dmem p).isNone = true",
+      .notChecked "DispatchRt.SameThreads" "open: SameThreads σ0 σ",
+      .notChecked "exists" "open: ∃ σp mp, PinStart rt σ0 T pool wp cell lanes sc m0 pin σp mp",
+      .notChecked "TransformPreOnce.forall" "open: ∀ (q : BitVec 64), scratchRet m Sr q → ¬InHole q ∧ ¬(readJobP cx σ0 T ",
+      .notChecked "TransformPreOnce.forall#2" "open: ∀ (q : BitVec 64), JobByte (readJ m0 lanes pin) (readHeap lanes m0 pin",
+      .notChecked "TransformPreOnce.forall#3" "open: ∀ (q : BitVec 64), HeapAt (readHeap lanes m0 pin) m.dmem q → ¬Dispatch",
+      .notChecked "TransformPreOnce.forall#4" "open: ∀ (q : BitVec 64), (readJobP cx σ0 T sc lanes m0 msg pin a).Fresh q → ",
+      .notChecked "TransformPreOnce.forall#5" "open: ∀ (d d' : DataMem), (readJobP cx σ0 T sc lanes m0 msg pin a).Same d d'",
+      .notChecked "TransformPreOnce.DispatchOff" "open: DispatchOff Sr σ T pool wp { tbs := sc.tbs, off := sc.off, lines := li",
+      .notChecked "TransformPreOnce.JobOff" "open: JobOff Sr σ T pool wp cell { tbs := sc.tbs, off := sc.off, lines := li",
+      .notChecked "TransformPreOnce.InTaskOff" "open: InTaskOff ({ tbs := sc.tbs, off := sc.off, lines := lines }.tbs 0 + ad",
       .notChecked "TransformPreOnce.exists" "a contract over all states",
       .notChecked "TransformPreOnce.SinkAdmissibleOnce" "a contract over all states",
-      .notChecked "TransformPreOnce.CallerMem" "no check yet: CallerMem Sr σ T pool wp cell { tbs := sc.tbs, off := sc.off, lines :=",
+      .notChecked "TransformPreOnce.CallerMem" "open: CallerMem Sr σ T pool wp cell { tbs := sc.tbs, off := sc.off, lines :=",
       .notChecked "SinkSpec" "a contract over all states",
-      .notChecked "Steps" "no check yet: (readJobP cx σ0 T sc lanes m0 msg pin a).Steps",
-      .notChecked "Composes.refl" "no check yet: ∀ (d : DataMem), (readJobP cx σ0 T sc lanes m0 msg pin a).Same d d",
-      .notChecked "Composes.symm" "no check yet: ∀ (d d' : DataMem), (readJobP cx σ0 T sc lanes m0 msg pin a).Same d d'",
-      .notChecked "Composes.writes" "no check yet: ∀ (f : ℕ) (xs : List K) (d : DataMem), SameOutside d ((readJobP cx σ0 ",
-      .notChecked "Composes.heap" "no check yet: ∀ (f : ℕ) (xs : List K) (d : DataMem) (p : BitVec 64), HeapAt (readHea",
-      .notChecked "Composes.mapped" "no check yet: ∀ (d : DataMem) (p : BitVec 64), (readJobP cx σ0 T sc lanes m0 msg pin",
-      .notChecked "Composes.inv" "no check yet: ∀ (d d' : DataMem), AgreeJH (readJ m0 lanes pin) (readHeap lanes m0 pi",
-      .notChecked "Composes.invSame" "no check yet: InvSame (readJobP cx σ0 T sc lanes m0 msg pin a).Same (readJobP cx σ0 ",
-      .notChecked "Composes.notDone" "no check yet: ∀ (d d' : DataMem), AgreeJH (readJ m0 lanes pin) (readHeap lanes m0 pi",
-      .notChecked "Composes.notDoneSame" "no check yet: ∀ (d d' : DataMem), (readJobP cx σ0 T sc lanes m0 msg pin a).Same d d'",
-      .notChecked "Composes.fits" "no check yet: ∀ (d d' : DataMem), AgreeJH (readJ m0 lanes pin) (readHeap lanes m0 pi",
-      .notChecked "Composes.fitsSame" "no check yet: ∀ (d d' : DataMem), (readJobP cx σ0 T sc lanes m0 msg pin a).Same d d'",
-      .notChecked "Composes.pre" "no check yet: ∀ (d d' : DataMem), AgreeJH (readJ m0 lanes pin) (readHeap lanes m0 pi",
-      .notChecked "Composes.preSame" "no check yet: ∀ (d d' : DataMem), (readJobP cx σ0 T sc lanes m0 msg pin a).Same d d'",
-      .notChecked "Composes.step" "no check yet: ∀ (G F : BitVec 64 → Prop) (f : ℕ) (xs : List K) (m e m' : DataMem), (",
-      .notChecked "forall" "no check yet: ∀ (q : BitVec 64), InRange buf (8 * winWords m0 b) q → ¬(readJobP cx σ",
+      .notChecked "Steps" "open: (readJobP cx σ0 T sc lanes m0 msg pin a).Steps",
+      .notChecked "Composes.refl" "free: c.j, a law over all memories (the job is free)",
+      .notChecked "Composes.symm" "free: c.j, a law over all memories (the job is free)",
+      .notChecked "Composes.writes" "free: c.j, a law over all memories (the job is free)",
+      .notChecked "Composes.heap" "free: c.j, a law over all memories (the job is free)",
+      .notChecked "Composes.mapped" "free: c.j, a law over all memories (the job is free)",
+      .notChecked "Composes.inv" "free: c.j, a law over all memories (the job is free)",
+      .notChecked "Composes.invSame" "free: c.j, a law over all memories (the job is free)",
+      .notChecked "Composes.notDone" "free: c.j, a law over all memories (the job is free)",
+      .notChecked "Composes.notDoneSame" "free: c.j, a law over all memories (the job is free)",
+      .notChecked "Composes.fits" "free: c.j, a law over all memories (the job is free)",
+      .notChecked "Composes.fitsSame" "free: c.j, a law over all memories (the job is free)",
+      .notChecked "Composes.pre" "free: c.j, a law over all memories (the job is free)",
+      .notChecked "Composes.preSame" "free: c.j, a law over all memories (the job is free)",
+      .notChecked "Composes.step" "free: c.j, a law over all memories (the job is free)",
+      .notChecked "forall" "open: ∀ (q : BitVec 64), InRange buf (8 * winWords m0 b) q → ¬(readJobP cx σ",
 codeAt c_p s_p,
 codeAt c_t s_t] }
 

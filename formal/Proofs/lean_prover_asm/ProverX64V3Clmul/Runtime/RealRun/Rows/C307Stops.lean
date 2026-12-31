@@ -4,7 +4,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.RowKit
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Kit
 
 /-!
-# C307Stops
+# C3.07:stops: 
 
 `Deployment.C3.C307CalleeStops`. A statement on the model alone: three contracts of the callees, with the stops that a grow failure ends in.
 
@@ -52,44 +52,44 @@ open NativeRustcX64 ProverAsm.Runtime
 @[expose] public section
 
 def rowC307Stops : Row :=
-  { id := "C307Stops", thm := "Deployment.C3.C307CalleeStops", work := ["C3.07"]
+  { id := "C3.07:stops", thm := "Deployment.C3.C307CalleeStops", work := ["C3.07"]
     stops := []
     premises := [
-      .notChecked "c1:pre.SendPre.PsCallPre" "no check yet: PsCallPre rt Ssend σ (reg m rdi) sp bytes openings h [(reg m rsi, 24)]",
-      .notChecked "c1:pre.SendPre.length" "no check yet: bs.length = 24",
-      .notChecked "c1:pre.SendPre.BytesAt" "no check yet: BytesAt m.dmem (reg m rsi) bs",
-      .notChecked "c2:pre.AddScalarPre.PsCallPre" "no check yet: PsCallPre rt (addScalarStack Sa) σ (reg m rdi) sp bytes openings h [(r",
-      .notChecked "c2:pre.AddScalarPre.RcAt" "no check yet: RcAt m.dmem",
-      .notChecked "c2:pre.AddScalarPre.ground" "no check yet: sp.ground = none",
-      .notChecked "c2:pre.AddScalarPre.BytesAt" "no check yet: BytesAt m.dmem (reg m rsi) x.toBytes",
-      .notChecked "c3:tbs" "no check yet: sc.tbs 0 = tb",
-      .notChecked "c3:off" "no check yet: sc.off = off",
-      .notChecked "c3:pre.GrindPre.PsCallPre" "no check yet: PsCallPre rt (grindStack Sg) σ (reg m rdi) sp bytes openings h (tableR",
-      .notChecked "c3:pre.GrindPre.RcAt" "no check yet: RcAt m.dmem",
-      .notChecked "c3:pre.GrindPre.TablesAt" "no check yet: TablesAt m (grindStack Sg) firstNonceTables",
-      .notChecked "c3:pre.GrindPre.forall" "no check yet: ∀ t ∈ firstNonceTables, GotApart (label! t.1).toBitVec t.2.length",
-      .notChecked "c3:pre.GrindPre.ground" "no check yet: sp.ground = none",
-      .notChecked "c3:pre.GrindPre.NoPanics" "no check yet: NoPanics m.dmem",
-      .notChecked "c3:pre.GrindPre.PoolReady" "no check yet: PoolReady σ T p wp cell sc m.dmem",
-      .notChecked "c3:pre.GrindPre.forall#2" "no check yet: 2 ≤ T → PoolPre p wp T (tb + addrOf inTaskDtpoffLabel) cell σ m.dmem",
-      .notChecked "c3:pre.GrindPre.NoWrap" "no check yet: NoWrap (addrOf topologyLabel) topoBytes",
-      .notChecked "c3:pre.GrindPre.NoWrap#2" "no check yet: NoWrap (addrOf poolLabel) poolStaticBytes",
-      .notChecked "c3:pre.GrindPre.NoWrap#3" "no check yet: NoWrap (addrOf globalPanicCountLabel) 8",
-      .notChecked "c3:pre.GrindPre.ScratchPre" "no check yet: ScratchPre T sc (stackRegion m (grindStack Sg) :: tableRegions firstNo",
-      .notChecked "c3:pre.GrindPre.VtableSlotAt" "no check yet: VtableSlotAt m.dmem (addrOf grindVtableLabel) vtableCall (label! grind",
-      .notChecked "c3:pre.GrindPre.Mapped" "no check yet: Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16",
-      .notChecked "c3:pre.GrindPre.NoWrap#4" "no check yet: NoWrap (addrOf inTaskTlsIndexLabel) 16",
-      .notChecked "c3:pre.GrindPre.WordAt" "no check yet: WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0",
-      .notChecked "c3:pre.GrindPre.WordAt#2" "no check yet: WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0",
-      .notChecked "c3:pre.GrindPre.not_PoolReads" "no check yet: ¬PoolReads p wp T cell sc.tbs sc.off m.dmem (tb + addrOf inTaskDtpoffL",
-      .notChecked "c3:pre.GrindPre.GotApart" "no check yet: GotApart (tb + addrOf inTaskDtpoffLabel) 1",
-      .notChecked "c3:pre.GrindPre.RegionsApart" "no check yet: RegionsApart [(tb + addrOf inTaskDtpoffLabel, 1)] (vtableRegions (disp",
-      .notChecked "c3:pre.GrindPre.RodataSafe" "no check yet: RodataSafe σ p wp T m.dmem (vtableRegions (dispatchVtables grindVtable",
-      .notChecked "c3:pre.GrindPre.forall#3" "no check yet: ∀ (q : BitVec 64), GrindShared p wp T tb cell m.dmem q ∨ WorkerMem σ w",
-      .notChecked "c3:pre.GrindPre.forall#4" "no check yet: ∀ (q : BitVec 64), GrindRo q → ¬InRegions (stackRegion m (grindStack S",
-      .notChecked "c3:pre.GrindPre.StartReady" "no check yet: StartReady σ T sc.tbs m.dmem",
-      .notChecked "c3:pre.GrindPre.forall#5" "no check yet: 2 ≤ T → ∀ (q : BitVec 64), ThreadRo q → ¬InRegions (stackRegion m (gri",
-      .notChecked "c3:pre.GrindPre.forall#6" "no check yet: 2 ≤ T → ∀ (q : BitVec 64), LateMem σ T sc.tbs q → ¬InRegions (vtableRe"
+      .notChecked "c1:pre.SendPre.PsCallPre" "open: PsCallPre rt Ssend σ (reg m rdi) sp bytes openings h [(reg m rsi, 24)]",
+      .notChecked "c1:pre.SendPre.length" "open: bs.length = 24",
+      .notChecked "c1:pre.SendPre.BytesAt" "open: BytesAt m.dmem (reg m rsi) bs",
+      .notChecked "c2:pre.AddScalarPre.PsCallPre" "open: PsCallPre rt (addScalarStack Sa) σ (reg m rdi) sp bytes openings h [(r",
+      .notChecked "c2:pre.AddScalarPre.RcAt" "open: RcAt m.dmem",
+      .notChecked "c2:pre.AddScalarPre.ground" "open: sp.ground = none",
+      .notChecked "c2:pre.AddScalarPre.BytesAt" "open: BytesAt m.dmem (reg m rsi) x.toBytes",
+      .notChecked "c3:tbs" "open: sc.tbs 0 = tb",
+      .notChecked "c3:off" "open: sc.off = off",
+      .notChecked "c3:pre.GrindPre.PsCallPre" "open: PsCallPre rt (grindStack Sg) σ (reg m rdi) sp bytes openings h (tableR",
+      .notChecked "c3:pre.GrindPre.RcAt" "open: RcAt m.dmem",
+      .notChecked "c3:pre.GrindPre.TablesAt" "open: TablesAt m (grindStack Sg) firstNonceTables",
+      .notChecked "c3:pre.GrindPre.forall" "open: ∀ t ∈ firstNonceTables, GotApart (label! t.1).toBitVec t.2.length",
+      .notChecked "c3:pre.GrindPre.ground" "open: sp.ground = none",
+      .notChecked "c3:pre.GrindPre.NoPanics" "open: NoPanics m.dmem",
+      .notChecked "c3:pre.GrindPre.PoolReady" "open: PoolReady σ T p wp cell sc m.dmem",
+      .notChecked "c3:pre.GrindPre.forall#2" "open: 2 ≤ T → PoolPre p wp T (tb + addrOf inTaskDtpoffLabel) cell σ m.dmem",
+      .notChecked "c3:pre.GrindPre.NoWrap" "open: NoWrap (addrOf topologyLabel) topoBytes",
+      .notChecked "c3:pre.GrindPre.NoWrap#2" "open: NoWrap (addrOf poolLabel) poolStaticBytes",
+      .notChecked "c3:pre.GrindPre.NoWrap#3" "open: NoWrap (addrOf globalPanicCountLabel) 8",
+      .notChecked "c3:pre.GrindPre.ScratchPre" "open: ScratchPre T sc (stackRegion m (grindStack Sg) :: tableRegions firstNo",
+      .notChecked "c3:pre.GrindPre.VtableSlotAt" "open: VtableSlotAt m.dmem (addrOf grindVtableLabel) vtableCall (label! grind",
+      .notChecked "c3:pre.GrindPre.Mapped" "open: Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16",
+      .notChecked "c3:pre.GrindPre.NoWrap#4" "open: NoWrap (addrOf inTaskTlsIndexLabel) 16",
+      .notChecked "c3:pre.GrindPre.WordAt" "open: WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0",
+      .notChecked "c3:pre.GrindPre.WordAt#2" "open: WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0",
+      .notChecked "c3:pre.GrindPre.not_PoolReads" "open: ¬PoolReads p wp T cell sc.tbs sc.off m.dmem (tb + addrOf inTaskDtpoffL",
+      .notChecked "c3:pre.GrindPre.GotApart" "open: GotApart (tb + addrOf inTaskDtpoffLabel) 1",
+      .notChecked "c3:pre.GrindPre.RegionsApart" "open: RegionsApart [(tb + addrOf inTaskDtpoffLabel, 1)] (vtableRegions (disp",
+      .notChecked "c3:pre.GrindPre.RodataSafe" "open: RodataSafe σ p wp T m.dmem (vtableRegions (dispatchVtables grindVtable",
+      .notChecked "c3:pre.GrindPre.forall#3" "open: ∀ (q : BitVec 64), GrindShared p wp T tb cell m.dmem q ∨ WorkerMem σ w",
+      .notChecked "c3:pre.GrindPre.forall#4" "open: ∀ (q : BitVec 64), GrindRo q → ¬InRegions (stackRegion m (grindStack S",
+      .notChecked "c3:pre.GrindPre.StartReady" "open: StartReady σ T sc.tbs m.dmem",
+      .notChecked "c3:pre.GrindPre.forall#5" "open: 2 ≤ T → ∀ (q : BitVec 64), ThreadRo q → ¬InRegions (stackRegion m (gri",
+      .notChecked "c3:pre.GrindPre.forall#6" "open: 2 ≤ T → ∀ (q : BitVec 64), LateMem σ T sc.tbs q → ¬InRegions (vtableRe"
 ] }
 
 end
