@@ -168,6 +168,7 @@ theorem scan_instr {off len : Nat} {e d : Instr} {ds : _root_.Program} (hr : Old
 /-- The pinned operand `a` and the decoded operand `b` match, as the verifier compares them, or are the same. -/
 @[expose] def SameMem (pc np : Nat) (adr : Label → Option Nat) (a b : AddrExpr) : Prop := a = b ∨ addrMatches pc np adr (fun _ ↦ false) a b = true
 
+set_option linter.unusedTactic false in
 theorem mems_map {w : AvxWidth} (g : AddrExpr → AddrExpr) (o : AvxOperation w) :
     OldElf.avxMemOperands (Id.run (avxMapMem (fun a ↦ pure (g a)) o)) = (OldElf.avxMemOperands o).map g := by
   cases o <;> first
