@@ -31,8 +31,6 @@ attribute [-instance] ProverAsm.Witness.LayoutBuild.labelsB
 attribute [local instance] hostS
 attribute [local instance high] instLabelsOfHost
 
--- The memory `dA` is eight writes over `ColdFill.dC`; unifying states over it goes deeper than the default.
-set_option maxRecDepth 8192
 
 /-! ## Writing bytes -/
 
@@ -341,11 +339,13 @@ theorem stack_rgA {q : BitVec 64} (hq : scratchRet mA SA q) : 0x40000008 - 36672
   have := rgN hq (by omega)
   omega
 
+set_option maxRecDepth 8192 in
 theorem stackA : StackOk mA SA := by
   refine ⟨by rw [rspA, SA_val, ofNat_toNat (by omega)]; omega, by rw [rspA, ofNat_toNat (by omega)]; omega, ?_⟩
   rw [rspA, SA_val, sub_eq (by omega)]
   exact mappedA' (by omega)
 
+set_option maxRecDepth 8192 in
 theorem rtPreA : RtPre (wrt 64) SA σA mA := by
   refine ⟨stackA, ⟨_, HA⟩, liveA, fun p hp ho => ?_, gotA, fun l hl i hi hs => ?_⟩
   · have := stack_rgA hp
@@ -544,6 +544,7 @@ theorem regionsA : ProverAsm.Statement.Commit.X64.Regions σA mA SA (numA ++ img
 
 /-! ## `absorb`'s precondition -/
 
+set_option maxRecDepth 8192 in
 theorem tablesA : TablesAt mA SA absorbTables :=
   tablesAt_of stackA (fun t ht => ⟨bytesA (tableData (absorb_mem ht)).1 fun i hi =>
       notWr (imgByte (table_fixed (absorb_mem ht)) (inR hi (by
@@ -572,6 +573,7 @@ theorem rowA : Commit.KsAt dA (BitVec.ofNat 64 0x20020000) [0] := by
     simp only [WrN, bumpA]
     omega
 
+set_option maxRecDepth 8192 in
 theorem errnoA : OnceErrnoOk SA mA (Commit.off pA 304) ∧
     ∀ i < 8, ¬ σA.own (Commit.off (gotAddr "__errno_location") i) := by
   have herr := imgOk (got_fixed errno_mem) (Nat.succ_pos 7)
@@ -588,9 +590,7 @@ theorem errnoA : OnceErrnoOk SA mA (Commit.off pA 304) ∧
     rw [e]
     exact numImg (by decide) (by decide) (by decide) (got_fixed errno_mem) (by decide)
 
-/-- **`mA` meets `absorb`'s precondition** for the runtime `wrt 64` at `σA`, `absorbStack 64` bytes (`SA`), the batch
-width `4`, the builder `stA` with its buffers `q1`, `q2`, `q3` and no flags, no block done, leaf `0` and one row of one
-zero word. -/
+/-- The builder's three buffers are live. -/
 theorem liveTailA : ∀ r ∈ (builderRegions pA q1 q2 [q3] none stA).tail, 0 < r.2 → r ∈ σA.live := by
   intro r hr _
   have ht : (builderRegions pA q1 q2 [q3] none stA).tail = [(q1, 32), (q2, 16), (q3, 8)] := by decide +kernel
@@ -609,6 +609,10 @@ theorem leafOkA : LeafOk stA.leaves := ⟨by decide, by decide, fun h ↦ absurd
 
 theorem flagsA : FlagsAt dA stA none (fun _ ↦ false) := ⟨by decide, fun _ ↦ rfl, fun _ _ ↦ rfl⟩
 
+/-- **`mA` meets `absorb`'s precondition** for the runtime `wrt 64` at `σA`, `absorbStack 64` bytes (`SA`), the batch
+width `4`, the builder `stA` with its buffers `q1`, `q2`, `q3` and no flags, no block done, leaf `0` and one row of one
+zero word. -/
+set_option maxRecDepth 8192 in
 theorem absorb_pre : AbsorbPre (wrt 64) SA 4 σA stA q1 q2 [q3] none (fun _ ↦ false) 0 [0] mA :=
   ⟨rtPreA, rfl, rspA16, builderA, mappedA' (by decide), flagsA, leafOkA, liveTailA, rfl, Nat.zero_le _, rfl, rowA,
     by decide, tablesA, claimA, regionsA, errnoA.1, errnoA.2⟩
