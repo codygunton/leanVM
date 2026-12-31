@@ -24,7 +24,6 @@ open ProverAsm.Witness.Place.All ProverAsm.Witness.Place.Stand ProverAsm.Witness
 open ProverX64V3Clmul.Runtime.Got (callData got_enter got_call rsp_callData)
 open ProverX64V3Clmul.Shim.P04 (Edge)
 
-attribute [-instance] ProverAsm.Witness.LayoutBuild.labelsB
 attribute [local instance] hostS
 attribute [local instance high] instLabelsOfHost
 
