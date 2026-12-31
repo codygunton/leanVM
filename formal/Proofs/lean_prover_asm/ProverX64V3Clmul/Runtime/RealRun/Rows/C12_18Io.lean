@@ -12,10 +12,11 @@ public import Bridge.ProverX64V3Clmul.Code.Runtime.StdioEprint
 Two stops, each the first arrival: the entry of `hashmap_random_keys` (c1: `LeafPre rt S σ m`, `PathMaskAt m.dmem`) and the entry of `__eprint` (c2: `EprintPre rt S σ tb M m`).
 
 **Variables**: `rt` free; `σ = Stop.σ`; `S = hrkS = libStack + 832` for c1 (`832 + S0 ≤ S`, `S0 = libStack`); `S = eprintS` for c2 (`112 + S0 ≤ Sa`, `112 + Sa ≤ S`, `Sa = libStack + 112`, `S1 = libStack`); `tb` = the arriving thread's FS base; `T`, `A`, `ps`, `xs`:
-the message's template, the argument block and its pieces, chosen as `T = rdi`, `A = rsi` (`EprintPre.rdi` and `.rsi` hold by the choice); `V`, `R`, `e`, `Comes`, `Lowers`: the contracts' ghosts.
+the message's template, the argument block and its pieces, chosen as `T = rdi`, `A = rsi` (`EprintPre.rdi` and `.rsi` hold by the choice); `V`, `R`, `e`, `Comes`, `Lowers`: the contracts' ghosts; `r`: the execution, `p` the
+place of the stop in it (`eq_r`: `r p` is the state at the stop, by choice, and its `pc` is the function's entry, which is checked).
 
 **Checked** (c1): the six placements, `LeafPre`'s `RtPre`, `df`, `RandomInit`, and the hash-map writes mapped; `PathMaskAt`. (c2): the placements, `EprintPre.call`'s facts that a state has (`RtPre`, `df`, alignment), `.free`, `.ids`, `.rdi`, `.rsi`.
-**Not checked**: the contracts. **Open** (c2, which no recorded guest reaches: `not reached` there): `Shape`, `EprintPre.statics`, `.index`, `.msg`, `WriterCode.image`.
+**Not checked**: the contracts, and `Trace r` (a record has states of one run, not all of it). **Open** (c2, which no recorded guest reaches: `not reached` there): `Shape`, `EprintPre.statics`, `.index`, `.msg`, `WriterCode.image`.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -69,16 +70,18 @@ def rowC1218Io : Row where
      pl "c1:Placed#4" "hrk" ProverX64V3Clmul.Runtime.FileOpenC.code,
      pl "c1:Placed#5" "hrk" ProverX64V3Clmul.Runtime.IsInterrupted.code,
      pl "c1:Placed#6" "hrk" ProverX64V3Clmul.Isa.OnceCall.code,
-     .notChecked "c1:HrkLibc.errno" "a contract of the C library over all states",
-     .notChecked "c1:HrkLibc.getrandom" "a contract of the C library and the kernel over all states",
-     .notChecked "c1:HrkLibc.syscall" "a contract of the C library and the kernel over all states",
-     .notChecked "c1:HrkLibc.read" "a contract of the C library and the kernel over all states",
-     .notChecked "c1:HrkLibc.open64" "a contract of the C library and the kernel over all states",
-     at1 "c1:pre.LeafPre.RtPre" (fun R s ↦ rtPreB R s hrkS) "RtPre fails",
-     at1 "c1:pre.LeafPre.df" (fun _ s ↦ dfB s) "df is set",
-     at1 "c1:pre.LeafPre.RandomInit" (fun R s ↦ randomInitB R s [] hrkS) "RandomInit fails",
-     at1 "c1:pre.LeafPre.forall" (fun _ s ↦ hrkWrites.all fun r ↦ mappedAtB s r.1 r.2) "a static that the code writes is not data memory",
-     at1 "c1:pre.PathMaskAt" (fun _ s ↦ bytesB s (addrOf ".LCPI1124_0") pathMaskBytes) "the path's constant differs",
+     .notChecked "c1:Trace" "free: r, the execution: a record has states of one run, not all of it",
+     .notChecked "c1:HrkCallsOn.errno" "a contract of the C library over all states",
+     .notChecked "c1:HrkCallsOn.getrandom" "a contract of the C library and the kernel for each call in the execution",
+     .notChecked "c1:HrkCallsOn.syscall" "a contract of the C library and the kernel for each call in the execution",
+     .notChecked "c1:HrkCallsOn.read" "a contract of the C library and the kernel for each call in the execution",
+     .notChecked "c1:HrkCallsOn.open64" "a contract of the C library and the kernel for each call in the execution",
+     at1 "c1:eq_r" (fun _ s ↦ (placeOf ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code).any (pcB s)) "pc is not the entry",
+     at1 "c1:LeafPre.RtPre" (fun R s ↦ rtPreB R s hrkS) "RtPre fails",
+     at1 "c1:LeafPre.df" (fun _ s ↦ dfB s) "df is set",
+     at1 "c1:LeafPre.RandomInit" (fun R s ↦ randomInitB R s [] hrkS) "RandomInit fails",
+     at1 "c1:LeafPre.forall" (fun _ s ↦ hrkWrites.all fun r ↦ mappedAtB s r.1 r.2) "a static that the code writes is not data memory",
+     at1 "c1:PathMaskAt" (fun _ s ↦ bytesB s (addrOf ".LCPI1124_0") pathMaskBytes) "the path's constant differs",
      .notChecked "c2:le" "free: S, S0: the stacks of the model (chosen: S0 = libStack, Sa = S0 + 112, S = Sa + 112)",
      .notChecked "c2:le#2" "free: S, S0: the stacks of the model",
      .notChecked "c2:le#3" "free: S1, Sa: the stacks of the model",
@@ -90,6 +93,8 @@ def rowC1218Io : Row where
      pl "c2:WriterCode.intr" "eprint" ProverX64V3Clmul.Runtime.IsInterrupted.code,
      .notChecked "c2:TlsGetAddrSpec" "a contract of the C library over all states",
      .notChecked "c2:PltJmp" "a contract of the C library over all states",
+     .notChecked "c2:Trace" "free: r, the execution: a record has states of one run, not all of it",
+     at2 "c2:eq_r" (fun _ s ↦ (placeOf ProverX64V3Clmul.Runtime.StdioEprint.code).any (pcB s)) "pc is not the entry",
      .notChecked "c2:WriteCalls.errno" "a contract of the C library over all states",
      .notChecked "c2:WriteCalls.write" "a contract of the C library and the kernel over all states",
      .notChecked "c2:Shape.ok" "OPEN: needs the message's pieces (ps), a ghost that no record fixes",
