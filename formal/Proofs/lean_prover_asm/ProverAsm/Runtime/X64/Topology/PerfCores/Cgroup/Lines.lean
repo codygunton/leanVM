@@ -24,8 +24,7 @@ namespace Cgroup
 
 /-- What the fold calls. -/
 structure Deps [Host] (rt : Runtime) (S : Nat) : Prop where
-  df : DfKept
-  bcmp : BcmpSpec S
+  bcmp : BcmpSpecDf S
   utf8 : Utf8TagSpec S
   free : FreeSpec rt S
   alloc : RustAllocSpec rt S
@@ -90,7 +89,7 @@ theorem e241_run (hp : NativeRustcX64.Placed code k) (hd : Deps rt S') (h24 : 24
     (hsi : reg st.data .rsi = p + BitVec.ofNat 64 o1) (hdx : (reg st.data .rdx).toNat = n) (hle : o1 + n ≤ cap.toNat)
     (hcx : reg st.data .rcx = p + BitVec.ofNat 64 o2) (h13 : (reg st.data .r13).toNat = kk) (hle2 : o2 + kk ≤ cap.toNat)
     (hpc : st.pc = Host.addrOf (k + 241)) : Eventually (step1 Host.exe) (Next rt S k σ0 tb R m0 N) st :=
-  Eventually.bind (names_run hp hd.df hd.bcmp hd.utf8 h24 he hS hF hsi hdx hle rfl rfl hpc) fun _ ⟨h1, h2⟩ ↦
+  Eventually.bind (names_run hp hd.bcmp hd.utf8 h24 he hS hF hsi hdx hle rfl rfl hpc) fun _ ⟨h1, h2⟩ ↦
     h1.elim (fun h1 ↦ e392_run hp hd.free hd.alloc hd.memcpy he hS h2 hcx (by rw [h13]; exact hle2) h1)
       fun h1 ↦ e378_run hp he (Nat.le_trans (Nat.le_add_right _ _) hS) h2 h1
 

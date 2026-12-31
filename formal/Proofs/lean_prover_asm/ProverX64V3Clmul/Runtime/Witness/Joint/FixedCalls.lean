@@ -95,7 +95,7 @@ end
 
 /-- **All premises of the clause of `P06SeedFixed` on `execute_once` hold at one state**, `t j`, with the text's outer premises. The execution `t` starts at `cpu::prove`'s call. -/
 theorem once_meets : ∃ (_ : Host) (rt : Runtime) (startStack L Sw off : Nat) (tls cell : BitVec 64),
-    (RuntimeContracts rt L Sw tls cell off ∧ GetenvDbgProfSpec rt L ∧ SeedLinked pinnedFns ∧ DfKept ∧ SeedStacks startStack L Sw) ∧
+    (RuntimeContracts rt L Sw tls cell off ∧ GetenvDbgProfSpec rt L ∧ SeedLinked pinnedFns ∧ ProverX64V3Clmul.DispKit.LibDf rt L tls off ∧ SeedStacks startStack L Sw) ∧
       ∃ (x : ProverAsm.Statement.Input) (p : ProverAsm.Model.Shim.Program) (t : Nat → MachineState) (j : Nat) (c : ExecOnce.Call) (w : RunStart), Trace t ∧
         (t 0).pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧ ¬ PoolUninit w.m0.dmem ∧ ∀ kl, OnceMeets rt L tls cell off kl x p c true w (t j) := by
   let _ : Host := ProverAsm.Witness.ColdLib.host2
@@ -104,18 +104,18 @@ theorem once_meets : ∃ (_ : Host) (rt : Runtime) (startStack L Sw off : Nat) (
   obtain ⟨k, ks, ke, km, m1, y, es, E⟩ := exec_premises_of P
   have hw : 1312 + 51888 ≤ Sw := P.worker
   exact ⟨_, (wrt 1312).withBudget 1312, 1312 + 10608 + Shim.Start.fsz, 1312, Sw, _, _, _, ⟨E.runtime.withBudget, P.getenv, seedLinked_of P.list P.more (ProverAsm.Witness.CallHost.tables_pos ProverAsm.Witness.ColdLib.windows2),
-    P.df, ⟨Nat.le_refl _, by omega⟩⟩, _, _, onceMeets_of P E memcpy2 rfl (heapQ ProverAsm.Witness.ColdLib.hostFacts2).1 hT rfl rfl⟩
+    .of_contracts P.df E.runtime.withBudget, ⟨Nat.le_refl _, by omega⟩⟩, _, _, onceMeets_of P E memcpy2 rfl (heapQ ProverAsm.Witness.ColdLib.hostFacts2).1 hT rfl rfl⟩
 
 /-- **All premises of the clause of `P06EventsFixed` on the walk hold at one state**, `t j`, with the text's outer premises. The execution `t` starts at a built state at directive 1216 of `execute_once`. -/
 theorem walk_meets : ∃ (_ : Host) (rt : Runtime) (L Sw off : Nat) (tls cell : BitVec 64),
-    (RuntimeContracts rt L Sw tls cell off ∧ EventsLinked pinnedFns off ∧ DfKept) ∧
+    (RuntimeContracts rt L Sw tls cell off ∧ EventsLinked pinnedFns off ∧ ProverX64V3Clmul.DispKit.LibDf rt L tls off) ∧
       ∃ (k : Nat) (t : Nat → MachineState) (j : Nat) (c : SegRun.Top.Ctx), NativeRustcX64.Placed ExecuteExecuteOnce.code k ∧ Trace t ∧ (t 0).pc = Host.addrOf (k + 1216) ∧ WalkMeets rt L c c.x0 .never (t j) := by
   let _ : Host := ProverAsm.Witness.ColdLib.host2
   obtain ⟨_⟩ := ProverAsm.Witness.WarmProve.end_exists
   obtain ⟨kp, cd, Sw, P, hT⟩ := call_premises shaped_shim
   obtain ⟨k, ks, ke, km, m1, y, es, E⟩ := exec_premises_of P
   obtain ⟨t, j, c, h⟩ := walkMeets_built P E memcpy2 rfl (heapQ ProverAsm.Witness.ColdLib.hostFacts2).1 hT rfl rfl rfl rfl
-  exact ⟨_, _, 1312, Sw, _, _, _, ⟨E.runtime.withBudget, eventsLinked_of P.list P.more P.call.loaded, P.df⟩, k, t, j, c, E.once, h⟩
+  exact ⟨_, _, 1312, Sw, _, _, _, ⟨E.runtime.withBudget, eventsLinked_of P.list P.more P.call.loaded, .of_contracts P.df E.runtime.withBudget⟩, k, t, j, c, E.once, h⟩
 
 #guard_axioms once_meets
 #guard_axioms walk_meets

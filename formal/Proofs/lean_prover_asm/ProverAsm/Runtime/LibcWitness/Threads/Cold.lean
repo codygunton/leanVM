@@ -11,8 +11,8 @@ import ProverAsm.Heavy
 # The premises of a cold setup hold together, on a host whose library makes no thread (x86-64)
 
 `ColdPlaced`: the pinned code of the two setups, of `Once::call`, of `drain` and of all that the thread loop calls; the witness's C library
-with a `pthread_create` that refuses (`Threads/Code.lean`); and a jump to `abort` at three labels whose functions are not in the package: a
-worker's start routine, the report of used up thread ids, the drop of a start block.
+with a `pthread_attr_init` that refuses (`threadsCode`); and a jump to `abort` at two labels whose functions are not in the package: a
+worker's start routine and the report of used up thread ids.
 
 `cold_contracts`: on each such host, for a library budget `Sl` and `lib` bytes kept of a thread's stack within 2 MiB, there are
 budgets for which all of this holds at once:
@@ -23,7 +23,8 @@ budgets for which all of this holds at once:
 - the end theorem's bound `B + 51888 ≤ Sw`.
 
 **What it shows**: these premises do not contradict each other, nor the placed code. **What it does not show**: a cold start that succeeds.
-With two threads or more this setup never returns, as no thread is made; with `TOPOLOGY` fresh its setup stops too. The three functions
+With two threads or more this setup never returns, as no thread is made: it stops at the assertion on a new thread's attributes, so the code
+after a refused thread is not looked at. With `TOPOLOGY` fresh its setup stops too. The two functions
 are stand-ins, the library is not glibc, and `drain` is run by one thread. So it may not supply `RuntimeContracts` for a real process.
 -/
 
@@ -52,7 +53,6 @@ structure ColdPlaced [Host] (k : Nat) : Prop where
     (∃ i, NativeRustcX64.Placed minStackCode i) ∧ ∃ i, NativeRustcX64.Placed createCode i
   start : ∃ i, NativeRustcX64.Placed (stopAt threadStartLabel) i
   ids : ∃ i, NativeRustcX64.Placed (stopAt idExhaustedLabel) i
-  dropInit : ∃ i, NativeRustcX64.Placed (stopAt dropInitLabel) i
 
 /-- No thread, so no key. -/
 def noKeys : PthreadKeys := ⟨fun _ _ _ ↦ False, fun _ ↦ 0, fun _ _ _ _ h _ ↦ h⟩
@@ -66,11 +66,11 @@ variable [Host] {k : Nat}
 /-- The premises of a cold setup, with the stacks as given: `cold_contracts` takes those of `budgets_fit`. Two hosts with this code have them with the same stacks. -/
 theorem cold_contracts_at (hp : ColdPlaced k) (hcur : ∀ B, (wrt B).current = addrOf currentDtpoffLabel) (htn : NoWrap (addrOf topologyLabel) topoBytes) (hP : addrOf poolLabel ≠ 0) {Sl lib Sc B Sw : Nat}
     (h1 : Sl + 400 ≤ Sc) (h2 : 416 ≤ Sc) (h3 : Sc + 896 ≤ B) (h5 : B + 51888 ≤ Sw) (h6 : B = Sl + 1312) (hstk : ∀ rt : Runtime, rt.budget = B → ProverAsm.Runtime.Spawn.StackLeft rt Sc Sw lib) (off : Nat) :
-      SpawnExternal (wrt B) Sc Sl off refAttrs noKeys Sw lib AtStop ∧
+      SpawnExternal (wrt B) Sc Sl off noAttrs noKeys Sw lib AtStop ∧
       (IdExhaustedStops AtStop ∧ ∀ σ c P T m p wp, ClosurePre (wrt B) Sc σ c P T m →
         SpawnReady Sc σ c P (BitVec.ofNat 64 tlsBase) m →
-          RefusedTwice k (wrt B) Sc σ c P (BitVec.ofNat 64 tlsBase) off T m p wp refAttrs AtStop ∧
-          CreateFails k (wrt B) Sc σ c P (BitVec.ofNat 64 tlsBase) off T m p wp refAttrs AtStop) ∧
+          RefusedTwice k (wrt B) Sc σ c P (BitVec.ofNat 64 tlsBase) off T m p wp noAttrs AtStop ∧
+          CreateFails k (wrt B) Sc σ c P (BitVec.ofNat 64 tlsBase) off T m p wp noAttrs AtStop) ∧
       RuntimeContracts (wrt B) (wrt B).budget Sw (BitVec.ofNat 64 tlsBase)
         (BitVec.ofNat 64 tlsBase + addrOf workerIdDtpoffLabel) off ∧
       ProverX64V3Clmul.DispKit.PoolInitIn (PoolEnd k AtStop) (wrt B) (wrt B).budget (BitVec.ofNat 64 tlsBase) off := by
@@ -82,22 +82,20 @@ theorem cold_contracts_at (hp : ColdPlaced k) (hcur : ∀ B, (wrt B).current = a
   obtain ⟨_, hms⟩ := hp.memset
   obtain ⟨_, hge⟩ := hp.getenv
   obtain ⟨_, haf⟩ := hp.affinity
-  obtain ⟨⟨_, a1⟩, ⟨_, a2⟩, ⟨_, a3⟩, -, ⟨_, a5⟩, ⟨_, a6⟩, ⟨_, a7⟩, ⟨_, a8⟩⟩ := hp.threads
+  obtain ⟨⟨_, a1⟩, -, -, -, ⟨_, a5⟩, ⟨_, a6⟩, ⟨_, a7⟩, ⟨_, a8⟩⟩ := hp.threads
   obtain ⟨_, hst⟩ := hp.start
   obtain ⟨_, hid⟩ := hp.ids
-  obtain ⟨_, hdi⟩ := hp.dropInit
   have C := cContracts (B := B) (S := Sl) hlib hno hmc hms
   have L : LibraryAt (wrt B) Sl (BitVec.ofNat 64 tlsBase) := ⟨C.memcpy, C.memmove, C.memset, C.bcmp, C.malloc, C.calloc, C.realloc,
     C.memalign, C.free, C.futexWake, C.tls, C.plt, C.log10, C.cxa⟩
-  have hlc : SpawnLibc (wrt B) refAttrs Sc := spawnLibc_threads a1 a2 a3 a5 a6 a7
-  have H : SpawnExternal (wrt B) Sc Sl off refAttrs noKeys Sw lib AtStop :=
+  have hlc : SpawnLibc (wrt B) noAttrs Sc := spawnLibc_refusing a1 a5 a6 a7
+  have H : SpawnExternal (wrt B) Sc Sl off noAttrs noKeys Sw lib AtStop :=
     ⟨hlc, create_refuses a8, getenv_unset hge _, hstk _ rfl, start_stops hst fun _ h ↦ ⟨"abort", by decide +kernel, h⟩⟩
   have hR : IdExhaustedStops AtStop ∧ ∀ σ c P T m p wp, ClosurePre (wrt B) Sc σ c P T m →
       SpawnReady Sc σ c P (BitVec.ofNat 64 tlsBase) m →
-        RefusedTwice k (wrt B) Sc σ c P (BitVec.ofNat 64 tlsBase) off T m p wp refAttrs AtStop ∧
-        CreateFails k (wrt B) Sc σ c P (BitVec.ofNat 64 tlsBase) off T m p wp refAttrs AtStop :=
-    ⟨ids_stop hid, fun _ _ _ _ _ _ _ h hs ↦ ⟨refused_twice hp.setup.loop.closure hdi hlc.attrDestroy h hs,
-      create_fails hp.setup.loop.closure hdi h⟩⟩
+        RefusedTwice k (wrt B) Sc σ c P (BitVec.ofNat 64 tlsBase) off T m p wp noAttrs AtStop ∧
+        CreateFails k (wrt B) Sc σ c P (BitVec.ofNat 64 tlsBase) off T m p wp noAttrs AtStop :=
+    ⟨ids_stop hid, fun _ _ _ _ _ _ _ _ _ ↦ ⟨refused_twice, create_fails⟩⟩
   have hT : TopologyInitSpec (wrt B) B (BitVec.ofNat 64 tlsBase) :=
     TopoStop.topologyInit_witness hlib hno hmc hms hon t1 t2 t3 t4 hp.opens haf (by omega)
   exact ⟨H, hR, runtimeContracts_of_library hp.setup L h1 h2 h3 ⟨Nat.le_refl _, hcur B, fun _ ↦ trivial⟩ rfl hT
@@ -108,11 +106,11 @@ theorem cold_contracts_at (hp : ColdPlaced k) (hcur : ∀ B, (wrt B).current = a
 theorem cold_contracts (hp : ColdPlaced k) (hcur : ∀ B, (wrt B).current = addrOf currentDtpoffLabel)
     (htn : NoWrap (addrOf topologyLabel) topoBytes) (hP : addrOf poolLabel ≠ 0) {Sl lib : Nat} (hl : Sl + lib + 53664 ≤ 2097152)
     (off : Nat) : ∃ Sc B Sw, B = Sl + 1312 ∧ B + 51888 ≤ Sw ∧
-      SpawnExternal (wrt B) Sc Sl off refAttrs noKeys Sw lib AtStop ∧
+      SpawnExternal (wrt B) Sc Sl off noAttrs noKeys Sw lib AtStop ∧
       (IdExhaustedStops AtStop ∧ ∀ σ c P T m p wp, ClosurePre (wrt B) Sc σ c P T m →
         SpawnReady Sc σ c P (BitVec.ofNat 64 tlsBase) m →
-          RefusedTwice k (wrt B) Sc σ c P (BitVec.ofNat 64 tlsBase) off T m p wp refAttrs AtStop ∧
-          CreateFails k (wrt B) Sc σ c P (BitVec.ofNat 64 tlsBase) off T m p wp refAttrs AtStop) ∧
+          RefusedTwice k (wrt B) Sc σ c P (BitVec.ofNat 64 tlsBase) off T m p wp noAttrs AtStop ∧
+          CreateFails k (wrt B) Sc σ c P (BitVec.ofNat 64 tlsBase) off T m p wp noAttrs AtStop) ∧
       RuntimeContracts (wrt B) (wrt B).budget Sw (BitVec.ofNat 64 tlsBase)
         (BitVec.ofNat 64 tlsBase + addrOf workerIdDtpoffLabel) off ∧
       ProverX64V3Clmul.DispKit.PoolInitIn (PoolEnd k AtStop) (wrt B) (wrt B).budget (BitVec.ofNat 64 tlsBase) off := by

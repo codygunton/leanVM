@@ -16,8 +16,9 @@ allocator, `syscall`, `__tls_get_addr`, `__cxa_thread_atexit_impl`, `drain` and 
 the proofs use do not state it at the return: those of `bcmp`, of `TOPOLOGY`'s setup and of `POOL`'s setup. `LibDf` is that
 statement, for these three labels alone. It says nothing of the instructions in between.
 
-**`LibDf` is an assumption on the process.** Nothing here shows it for glibc or another real library. No end theorem takes it yet:
-they take `DfKept`.
+**`LibDf` is an assumption on the process.** Nothing here shows it for glibc or another real library. The three targets on
+the prover's run (`P05.Target.p05`, `P06.Target`'s two, `P08.Target.p08ExecutionPublication`) take it, or its part on `bcmp`. Other end theorems still
+take `DfKept`.
 
 - `LibDf.of_kept`: from the three contracts, on a host where every step keeps the flag (`DfKept`).
 - `LibDf.of_contracts`: the same from the end theorems' `RuntimeContracts`.
