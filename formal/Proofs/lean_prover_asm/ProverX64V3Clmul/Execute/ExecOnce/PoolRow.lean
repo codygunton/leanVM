@@ -160,7 +160,7 @@ variable {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {tb : B
 theorem pool_after_23 {So P p : Nat} {Hm : DataMem → BitVec 64 → Prop} {W : BitVec 64 → Prop}
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
-    (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
+    (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
     -- The input, and the statement's executor halts, with the facts on its replay.
     (hv : ProverAsm.Statement.ValidInput x) (hex : x.execution = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps)
     -- The state at `cpu::prove`'s call, the program's run, and its pages.
@@ -182,8 +182,8 @@ theorem pool_after_23 {So P p : Nat} {Hm : DataMem → BitVec 64 → Prop} {W : 
   swap
   · exact .ended ⟨hpq, hqz⟩ hE.1 hpool ⟨C, h⟩
   obtain ⟨hz, F, R, hpow, hR, hS', h118⟩ := id h
-  have hB := ColdLibs.of_contracts (S := execStack b + 8) B.contracts B.df (by omega) B.worker
-  exact .build ⟨hpq, hqz⟩ hE.1 hpool h (pool_build_ends hr (show r z = ⟨(r z).data, Host.addrOf (ke + 118)⟩ by rw [← hz]) (fun hu d ↦ poolInitIn_hole ((hN (hback hu)).pool (Nat.le_add_right _ 8) hB.pool (.of_spec hB.df hB.pool)) d) (fun _ h ↦ h.on) K F hB hpow R hR hS')
+  have hB := ColdLibsDf.of_contracts (S := execStack b + 8) B.contracts B.df (by omega) B.worker
+  exact .build ⟨hpq, hqz⟩ hE.1 hpool h (pool_build_ends hr (show r z = ⟨(r z).data, Host.addrOf (ke + 118)⟩ by rw [← hz]) (fun hu d ↦ poolInitIn_hole ((hN (hback hu)).pool (Nat.le_add_right _ 8) hB.pool hB.df) d) (fun _ h ↦ h.on) K F hB hpow R hR hS')
     fun _ h ↦ pool_at_2656 h h118
 
 /-- **The pools of one execution from `cpu::prove`'s call to the end of the build**, with their addresses in the set of this execution. **Limit**: a setup of `PoolSet` is one that `r` calls; the text does not say that it is before the place where the pool is seen. `hrun`: the call at `c` is on a run from `b`'s entry. -/
@@ -194,7 +194,7 @@ theorem pool_row {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {Hm : DataMe
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hkw : Placed ExecuteMem.code kw) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The input, and the statement's executor halts, with the facts on its replay.
     (hv : ProverAsm.Statement.ValidInput x) (hex : x.execution = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps)
@@ -241,7 +241,7 @@ theorem pool_row_program {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} (hmd
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hkw : Placed ExecuteMem.code kw) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
-    (B : ProveLibrary rt T Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec rt rt.budget)
+    (B : ProveLibraryDf rt T Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec rt rt.budget)
     (h1 : rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The input, and the statement's executor halts, with the facts on its replay.
     (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : x.execution = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps)
@@ -263,7 +263,7 @@ theorem pool_row_program_own
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hkw : Placed ExecuteMem.code kw) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
-    (B : ProveLibrary rt T Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec rt rt.budget)
+    (B : ProveLibraryDf rt T Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec rt rt.budget)
     (h1 : rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The input, and the statement's executor halts, with the facts on its replay.
     (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : x.execution = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps)

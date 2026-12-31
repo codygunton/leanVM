@@ -100,6 +100,7 @@ theorem PlanSite.names {V' : ExecVocab} {Stp : MachineState → Prop} {tb cell :
   roomP := h.roomP
   topo := h.topo
   pool := h.pool
+  flag := h.flag
   roomD := h.roomD
   budget := h.budget
   drain := h.drain

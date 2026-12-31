@@ -67,7 +67,7 @@ variable [Host] {S0 Sw Sc off : Nat} {tls cell : BitVec 64} {c : Ctx}
 
 /-- **`CallLib` and `LaunchLib` of a call, from the runtime's contracts, the placed code and the entry's facts.** `onceLibs_of_contracts_at` for `execute_once`'s calls, here for any call `c`
 that has `StartPre`, `Layout`, `ReadsOff` and `RoOff` and the environment `topoEnv`. -/
-theorem libs_of_entry (hRC : RuntimeContracts c.rt S0 Sw tls cell off) (h : SegRunPlaced) (hx : ExtraPlaced) (hdf : DfKept)
+theorem libs_of_entry (hRC : RuntimeContracts c.rt S0 Sw tls cell off) (h : SegRunPlaced) (hx : ExtraPlaced) (hdf : ProverX64V3Clmul.DispKit.LibDf c.rt S0 tls off)
     (hal : ∀ q ∈ ExecOnce.runRoData, (addrOf q.1).toNat % 16 = 0) (hal' : (addrOf ".LCPI195_0").toNat % 32 = 0) (htab : (addrOf Hints.tableLabel).toNat % 8 = 0)
     (h1 : S0 + 6128 ≤ Sc) (h2 : Sc + workerFrame ≤ Sw) (h3 : Sc + workerFrame + drainFrame + 232 ≤ c.S + walkFrame) (hp : Placed SegmentsRun.code c.k)
     (hSP : StartPre c) (hL : Layout c) (hks : ∀ q, c.KSreads q → c.K.reads q) (hfit : ScratchDtpoff off) (hro : RoOff c) (hrd : ReadsOff c) (henv : ∃ W, c.E = topoEnv W)
@@ -84,14 +84,14 @@ theorem libs_of_entry (hRC : RuntimeContracts c.rt S0 Sw tls cell off) (h : SegR
     kit := .of_reads fun q hq ↦ .inr (.inl (hks q hq))
     align := hal
     malloc := U.2.2.2.2.1
-    free := U.2.2.2.2.2.2.2.2.1 } hRC h hx hdf hS
+    free := U.2.2.2.2.2.2.2.2.1 } hRC h hx hdf.bcmp hS
   have W : WalkMemSpecIn c.K c.rt c.S := WalkMem.walkMem_placed (fns := walkMemCode.map fun b ↦ ("", b)) hRC hal' (by
       rw [List.map_map]
       exact fun b hb ↦ List.mem_map.2 ⟨b, hb, rfl⟩) (fun f hf ↦ by
       obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hf
       exact h.walk b hb) hS
-  exact ⟨.of_contracts J W hRC h.merge (h.finish hx) (h _ (by scode)) hdf (by omega) (by omega) h2 (by unfold workerFrame; omega) h3 rfl hfit hro hrd,
-    .of_contracts hRC rfl (h _ (by scode)) htab J.counts.own (gpowNew_of_contracts hRC h hS) (workerPlaced_of_codes h hx hal') h1 h2 h3 henv⟩
+  exact ⟨.of_contracts J W hRC h.merge (h.finish hx) (h _ (by scode)) hdf.bcmp (by omega) (by omega) h2 (by unfold workerFrame; omega) h3 rfl hfit hro hrd,
+    .of_contracts hRC hdf.pool rfl (h _ (by scode)) htab J.counts.own (gpowNew_of_contracts hRC h hS) (workerPlaced_of_codes h hx hal') h1 h2 h3 henv⟩
 
 /-- **P.06, clause 2** (changed form). From `segments::run`'s entry, or from the loop's head of a later pass, the machine reaches the launch (2006) with `LaunchSeed` and the pool as `PoolAt` says, or ends at a failed allocation.
 Differences from the frozen clause 2, each a premise or a form:
@@ -120,9 +120,28 @@ def LaunchClause (fns : List (Kraken.Label × List Directive)) (rt : Runtime) (l
     Eventually (step1 Host.exe) (fun st ↦ AllocAbort st ∨
       ∃ es bl own σ tb ob, LaunchSeed c s t ((execDriver c.plan).prepare v (reach p n)) p n es bl own σ tb ob st ∧ PoolAt c σ tb (bl ++ own) st.data.dmem) entry
 
-/-- **It holds**, from `libs_of_entry`, `segRun_head` and `head_launched`. -/
-theorem launchClause {fns : List (Kraken.Label × List Directive)} {rt : Runtime} {libcStack workerStack off : Nat} {tls cell : BitVec 64} :
-    LaunchClause fns rt libcStack workerStack tls cell off := by
+/-- **`LaunchClause` with `LibDf` in the place of `DfKept`**: `bcmp` and the two setups return with the direction flag clear. -/
+def LaunchClauseLibDf (fns : List (Kraken.Label × List Directive)) (rt : Runtime) (libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat) : Prop :=
+  RuntimeContracts rt libcStack workerStack tls cell off →
+  (addrOf ".LCPI195_0").toNat % 32 = 0 →
+  (addrOf ProverX64V3Clmul.Hints.tableLabel).toNat % 8 = 0 →
+  PinnedCalleePlacement fns workerCode → extraCode ⊆ fns.map Prod.snd → ProverX64V3Clmul.DispKit.LibDf rt libcStack tls off →
+  (∀ q ∈ ExecOnce.runRoData, (addrOf q.1).toNat % 16 = 0) →
+  ((addrOf lcpi0).toNat % 16 = 0 ∧ (addrOf lcpi1).toNat % 16 = 0) → NoWrap (addrOf topologyLabel) 20 → ScratchDtpoff off →
+  ∀ (c : SegRun.Top.Ctx) (Sc : Nat) (s t v : WalkState GPow) (p : Prediction Arg) (n : Nat) (entry : MachineState),
+    c.rt = rt → c.σ0.tls 0 = tls →
+    libcStack + 6128 ≤ Sc → Sc + workerFrame ≤ workerStack → Sc + workerFrame + drainFrame + 232 ≤ c.S + walkFrame →
+    Placed SegmentsRun.code c.k → NoWrap c.pl 48 → (∃ W, c.E = topoEnv W) → ReadsOff c → RoOff c → (∀ q, c.KSreads q → c.K.reads q) →
+    StartPre c → PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem → LoopBy s →
+    (s = c.x0 ∧ entry.data = c.m0 ∧ entry.pc = Host.addrOf c.k ∨ ∃ es bl σ tb, Head c s es bl σ tb entry) →
+    Walk (execDriver c.plan).toInterp .first s (.ok (true, t)) →
+    prep (execDriver c.plan) c.threads t (.ready p n v) →
+    Eventually (step1 Host.exe) (fun st ↦ AllocAbort st ∨
+      ∃ es bl own σ tb ob, LaunchSeed c s t ((execDriver c.plan).prepare v (reach p n)) p n es bl own σ tb ob st ∧ PoolAt c σ tb (bl ++ own) st.data.dmem) entry
+
+/-- **`LaunchClauseLibDf` holds**, from `libs_of_entry`, `segRun_head` and `head_launched`. -/
+theorem launchClause_libDf {fns : List (Kraken.Label × List Directive)} {rt : Runtime} {libcStack workerStack off : Nat} {tls cell : BitVec 64} :
+    LaunchClauseLibDf fns rt libcStack workerStack tls cell off := by
   intro hRC hal' htab hpin hin hdf hal hlcpi hnw hfit c Sc s t v p n entry hrt htls h1 h2 h3 hp hpl henv hrd hro hks hSP hpool hLoop hstart hw hpr
   have hx : ExtraPlaced := .of_inventory hin hpin.2
   have hseg : SegRunPlaced := fun b hb ↦ by
@@ -144,6 +163,11 @@ theorem launchClause {fns : List (Kraken.Label × List Directive)} {rt : Runtime
     exact head_launched L0 F hLoop hw hpr ⟨[], c.bl0, σ, c.tb0, hh⟩
   · exact head_launched L0 F hLoop hw hpr ⟨es, bl, σ, tb, hh⟩
 
+/-- **It holds**, from its own premises only: `launchClause_libDf`, with `LibDf` from the contracts and `DfKept`. -/
+theorem launchClause {fns : List (Kraken.Label × List Directive)} {rt : Runtime} {libcStack workerStack off : Nat} {tls cell : BitVec 64} :
+    LaunchClause fns rt libcStack workerStack tls cell off :=
+  fun hRC hal' htab hpin hin hdf ↦ launchClause_libDf hRC hal' htab hpin hin (.of_contracts hdf hRC)
+
 end
 
 end ProverX64V3Clmul.Execute.SegRun.Top
@@ -151,3 +175,4 @@ end ProverX64V3Clmul.Execute.SegRun.Top
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.segRunCode_sub
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.libs_of_entry
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.launchClause
+#guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.launchClause_libDf

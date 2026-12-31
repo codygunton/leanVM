@@ -54,7 +54,7 @@ variable {V : ExecVocab} {Z : BitVec 64 → Prop} {σz σ : RtState} {mz m : Mac
 /-- **A call of `execute_once` with a main frame that is too large** (`hl`): from its entry it returns with the fault `outOfMemory` at `pc` 0, or stops in the making of the error. -/
 theorem early_call_of {Rel : OnceRel RunTrace Block} (hV : VStable V) (hpl : Placed code k) (h : ExecuteOncePre V Z σz mz PR rt (So + frameSize) σ H x program bl seg m)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σz mz) (hP : ProgramLaws PR) (hN : NameLaw PR) (hsh : NoLong (sitesFoot m.dmem (reg m .rsi))) (hl : ProverAsm.Model.Execute.maxCells ≤ program.decoded.mainFrame)
-    (hbc : BcmpSpec So) (hdk : DfKept) (hfmt : ∀ Sh, TwiceFormatSpec (plainRt rt Sh) So) (hnew : ∀ Sh, ErrNewShort (plainRt rt Sh) So Stp)
+    (hbc : BcmpSpecDf So) (hfmt : ∀ Sh, TwiceFormatSpec (plainRt rt Sh) So) (hnew : ∀ Sh, ErrNewShort (plainRt rt Sh) So Stp)
     (hR : ∀ ks, Rel program seg (.error ⟨0, .outOfMemory⟩) ks) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ExecuteOncePost V Rel (runRepr Block) rt (So + frameSize) σ H program seg m st.data) ∨ Stp st)
       ⟨m, Host.addrOf k⟩ := by
@@ -63,7 +63,7 @@ theorem early_call_of {Rel : OnceRel RunTrace Block} (hV : VStable V) (hpl : Pla
     obtain ⟨-, -, hwit, -⟩ := hsp.context hv
     rw [hwit]
     exact hv.2.2.2.2
-  refine (early_run_of hpl he hbc hdk (hfmt _) ((hnew _).at hsh) (.inr hl)).mono fun st h1 ↦ ?_
+  refine (early_run_of hpl he hbc (hfmt _) ((hnew _).at hsh) (.inr hl)).mono fun st h1 ↦ ?_
   rcases h1 with h1 | h1 | h1
   · exact .inl ⟨h1.pc, h1.rsp, post_early hV h he hl hR h1⟩
   · exact .inr h1

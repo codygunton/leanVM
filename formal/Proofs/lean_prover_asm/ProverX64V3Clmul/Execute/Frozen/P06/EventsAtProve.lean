@@ -254,12 +254,12 @@ theorem events_at_own
   have stop_on : ∀ i, G (r i) → NamedStop b tb off kl (r i) := fun i h ↦ h.imp_right fun ⟨_, h⟩ ↦ setupStop_on h
   obtain ⟨Gw, hGw, wb, hw, seed⟩ := seed_heap (rt := b.rt) (Sl := b.rt.budget) (S := S) (Cs := AllocAbort)
     (Stp := fun st ↦ G st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) hpl hks hke c1 hs A.loaded A.built A.made hv
-    hser.frame B.contracts B.df henv h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ h ↦ h) allocAbort_ok
+    hser.frame B.contracts (ProverX64V3Clmul.DispKit.LibDf.of_contracts B.df B.contracts) henv h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ h ↦ h) allocAbort_ok
     ⟨fun _ h ↦ .inl (.inl h), fun hu ↦ setupStops_ends (hN (cold hu)) (fun _ h _ ↦ .inl h) fun _ h ↦ .inr ⟨cold hu, h⟩⟩ A.pre
   rw [← hk] at seed
   obtain ⟨j, hj, h | ⟨T, r1, t', h⟩⟩ := seed.along_trace hr hn
   · exact ⟨j, hj, .inl (stop_on j (h.resolve_right fun hn ↦ hn (runs j)))⟩
-  obtain ⟨c, hc, hcj, hcold, hpool⟩ := call_tight (rt := b.rt) (Sl := b.rt.budget) hks c2 c3 A.loaded B.contracts B.df h1 h2 h3 hGw (hn ▸ hr.runs hj) h
+  obtain ⟨c, hc, hcj, hcold, hpool⟩ := call_tight (rt := b.rt) (Sl := b.rt.budget) hks c2 c3 A.loaded B.contracts (ProverX64V3Clmul.DispKit.LibDf.of_contracts B.df B.contracts) h1 h2 h3 hGw (hn ▸ hr.runs hj) h
   replace hc : RunCallTight b.rt tb off S ks x program m c := hc
   have C := hc.1
   obtain ⟨Sc', L1, F0⟩ := C.libs
@@ -283,7 +283,7 @@ theorem events_at_own
     (fun hu Si hS h ↦ by
       rw [C.rt] at hS
       rw [C.rt, C.tls] at h ⊢
-      exact poolInit_tied (hN hu) B.df hS h) hp
+      exact poolInit_tied (hN hu) (ProverX64V3Clmul.DispKit.LibDf.of_contracts B.df B.contracts) hS h) hp
   · exact ⟨j', hj', .inl (stop_on j' (h.resolve_right fun hn ↦ hn (runs j')))⟩
   have hK' : FewKit c'.K := a1.kit ▸ hK ▸ ⟨tightKit_bare R', hnl⟩
   rw [C.tls] at L2
@@ -325,7 +325,7 @@ theorem serial_at_own (hl : ListPlaced) (hm : MorePlaced) (hpl : Placed ExecuteE
   have stop_on : ∀ i, G (r i) → NamedStop b tb off kl (r i) := fun i h ↦ h.imp_right fun ⟨_, h⟩ ↦ setupStop_on h
   obtain ⟨_, -, wb, -, seed⟩ := seed_heap (rt := b.rt) (Sl := b.rt.budget) (S := S) (Cs := AllocAbort)
     (Stp := fun st ↦ G st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) hpl hks hke c1 hs A.loaded A.built A.made hv
-    hser.frame B.contracts B.df henv h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ h ↦ h) allocAbort_ok
+    hser.frame B.contracts (ProverX64V3Clmul.DispKit.LibDf.of_contracts B.df B.contracts) henv h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ h ↦ h) allocAbort_ok
     ⟨fun _ h ↦ .inl (.inl h), fun hu ↦ setupStops_ends (hN (cold hu)) (fun _ h _ ↦ .inl h) fun _ h ↦ .inr ⟨cold hu, h⟩⟩ A.pre
   rw [← hk] at seed
   obtain ⟨j, hj, h | ⟨T, r1, t', h⟩⟩ := seed.along_trace hr hn

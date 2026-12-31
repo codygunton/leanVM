@@ -353,7 +353,7 @@ theorem frozen_p08_of
     obtain ⟨_, hkm⟩ : ∃ k, Placed Execute.ExecuteMemMem.code k := hbody _ (by simp only [List.mem_cons, true_or, or_true])
     obtain ⟨_, hps⟩ : ∃ k, Placed Execute.SegmentsRun.code k := hbody _ (by simp only [List.mem_cons, true_or, or_true])
     have h := Execute.ExecOnce.executor_any_pages (Block := Unit) (N := PagesExact) (Et := AtStop) (Ep := AtStop) (Sc := c.lib + 6128) (S := c.lib + 5896) (T := S - 1024) (h_pages c H) (h_eventsFit c H) a2 a3 hps hkm
-      (hbody _ (by simp only [List.mem_cons, true_or, or_true])) (hbody _ (by simp only [List.mem_cons, true_or, or_true])) c1 c2 c3 hs hld a11 a10 hRC.withBudget a7.df (h_dbgProf c H)
+      (hbody _ (by simp only [List.mem_cons, true_or, or_true])) (hbody _ (by simp only [List.mem_cons, true_or, or_true])) c1 c2 c3 hs hld a11 a10 hRC.withBudget (ProverX64V3Clmul.DispKit.LibDf.of_contracts a7.df hRC.withBudget) (h_dbgProf c H)
       (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _) (by
         have h1 : Execute.ExecOnce.segRunFrame = 5136 := rfl
         have h2 : Execute.ExecOnce.frameSize = 2896 := rfl

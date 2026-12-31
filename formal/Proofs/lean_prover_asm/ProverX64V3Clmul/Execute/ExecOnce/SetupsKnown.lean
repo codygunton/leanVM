@@ -23,7 +23,7 @@ public section
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {tb cell : BitVec 64} {off Sw So Sp S0 k0 k1 kl St lib : Nat} {A : Attrs} {K : PthreadKeys} {W : MachineState → Prop} {r : Nat → MachineState}
 
 /-- **The two setups' ends on `r`, with `POOL`'s named.** -/
-theorem setupsEnd_known (hr : Trace r) (B : ProveLibrary b.rt b.S Sw So tb cell off)
+theorem setupsEnd_known (hr : Trace r) (B : ProveLibraryDf b.rt b.S Sw So tb cell off)
     -- `POOL`'s setup: few threads at each entry of it on `r`, its placed code, its stack in the library's, and the contracts of what it calls. `W`: the ends of a new thread's start.
     (hfew : ∀ p T, (r p).pc = Kraken.label! poolInitLabel → TopologyAt T (r p).data.dmem → T < threadCap) (hb : initStack Sp ≤ b.rt.budget) (hp0 : Placed ProverX64V3Clmul.Pool.ParallelPoolClosure0.code k0)
     (hp1 : Placed ProverX64V3Clmul.Isa.OnceCall.code k1) (hloop : LoopPlaced kl) (hP : addrOf poolLabel ≠ 0) (H : SpawnExternal b.rt Sp S0 off A K St lib W)

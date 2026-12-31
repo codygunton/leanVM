@@ -145,12 +145,12 @@ theorem post_early {Rel : OnceRel RunTrace Block} (hV : VStable V) (h : ExecuteO
 /-- **A call of `execute_once` with a main frame that is too large** (`hl`): from its entry it returns with the fault `outOfMemory` at `pc` 0, or an allocation of the error fails. -/
 theorem early_call [CallShape] {Rel : OnceRel RunTrace Block} (hV : VStable V) (hpl : Placed code k) (h : ExecuteOncePre V Z σz mz callRepr rt (So + frameSize) σ H x program bl seg m)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σz mz) (hP : ProgramLaws callRepr) (hl : ProverAsm.Model.Execute.maxCells ≤ program.decoded.mainFrame)
-    (hbc : BcmpSpec So) (hdk : DfKept) (hfmt : ∀ Sh, TwiceFormatSpec (plainRt rt Sh) So) (hnew : ∀ Sh, ExecErrorNewAllocSpec (plainRt rt Sh) So)
+    (hbc : BcmpSpecDf So) (hfmt : ∀ Sh, TwiceFormatSpec (plainRt rt Sh) So) (hnew : ∀ Sh, ExecErrorNewAllocSpec (plainRt rt Sh) So)
     (hR : ∀ ks, Rel program seg (.error ⟨0, .outOfMemory⟩) ks) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ExecuteOncePost V Rel (runRepr Block) rt (So + frameSize) σ H program seg m st.data) ∨ AtAllocFailure st)
       ⟨m, Host.addrOf k⟩ := by
   have he := (entry_of_shared (h.hist hV) hsp hv hO hP callRepr_name).1
-  exact (early_run hpl he hbc hdk (hfmt _) (hnew _) (.inr hl)).mono fun st h1 ↦ h1.elim (fun h1 ↦ .inl ⟨h1.pc, h1.rsp, post_early hV h he hl hR h1⟩) fun h1 ↦ .inr h1.alloc
+  exact (early_run hpl he hbc (hfmt _) (hnew _) (.inr hl)).mono fun st h1 ↦ h1.elim (fun h1 ↦ .inl ⟨h1.pc, h1.rsp, post_early hV h he hl hR h1⟩) fun h1 ↦ .inr h1.alloc
 
 end
 
