@@ -328,6 +328,36 @@ theorem same_mems {e d : Instr} (h : x64InstrMatches e d pc np adr = true) :
       · cases h
     · cases h
 
+private theorem rmPair_snd {w w' : Width} (a : RegOrMem w) (b : RegOrMem w') : ∀ p ∈ rmPair a b, p.2 ∈ rmMem b := by
+  cases a <;> cases b <;> first
+    | exact fun _ h ↦ absurd h List.not_mem_nil
+    | (intro p hp; obtain rfl := List.mem_singleton.mp hp; exact List.mem_singleton.mpr rfl)
+
+private theorem opPair_snd {w w' : Width} (a : Operand w) (b : Operand w') : ∀ p ∈ opPair a b, p.2 ∈ opMem b := by
+  cases a <;> cases b <;> first
+    | exact fun _ h ↦ absurd h List.not_mem_nil
+    | exact rmPair_snd _ _
+
+private theorem two_snd {w w' : Width} (a : RegOrMem w) (b : RegOrMem w') (c : Operand w) (d : Operand w') : ∀ p ∈ opPair c d ++ rmPair a b, p.2 ∈ opMem d ++ rmMem b :=
+  fun p hp ↦ List.mem_append.mpr ((List.mem_append.mp hp).imp (opPair_snd c d p) (rmPair_snd a b p))
+
+/-- The partner of each pinned operand is an operand of the decoded instruction. -/
+theorem slotPairs_snd (e d : Instr) : ∀ p ∈ slotPairs e d, p.2 ∈ slotMems d := by
+  unfold slotPairs
+  split <;> first
+    | exact two_snd _ _ _ _
+    | (intro p hp; obtain rfl := List.mem_singleton.mp hp; exact List.mem_singleton.mpr rfl)
+    | exact fun _ h ↦ absurd h List.not_mem_nil
+
+theorem dataPairs_snd (e d : Instr) : ∀ p ∈ dataPairs e d, p.2 ∈ dataMems d := by
+  unfold dataPairs
+  split <;> first
+    | exact two_snd _ _ _ _
+    | exact rmPair_snd _ _
+    | (intro p hp; obtain rfl := List.mem_singleton.mp hp; exact List.mem_singleton.mpr rfl)
+    | exact fun p hp ↦ List.mem_reverse.mpr (List.of_mem_zip (List.mem_reverse.mp hp)).2
+    | exact fun _ h ↦ absurd h List.not_mem_nil
+
 /-! ## The address that the search computes -/
 
 /-- An operand relative to RIP is a label with an addend, less the address after the instruction, as the compiler writes it. The addend is not negative and below `2 ^ 32`. -/
