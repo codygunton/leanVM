@@ -6,6 +6,8 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.SeedWords
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.PassBack
 public import ProverX64V3Clmul.Execute.WalkMem.LanesForm
 public import ProverX64V3Clmul.Runtime.SetupsFrom
+public import ProverX64V3Clmul.Runtime.PoolSetTied
+public import ProverX64V3Clmul.Execute.SegRun.Top.CtxPool
 import ProverX64V3Clmul.Execute.SegRun.Launch.Names
 import ProverX64V3Clmul.Execute.SegRun.Top.RanHead
 import ProverX64V3Clmul.Execute.SegRun.Top.RanNext
@@ -331,12 +333,12 @@ theorem walks_full_in {μ : ChainKind} {St Out Fn : MachineState → Prop} {Over
     · exact (hO _ q hq ((r0.trans r1).trans r2)).mono fun _ hL ⟨i, h⟩ ↦ ⟨i, v, (List.sublist_append_left _ _).trans hL, .inr ⟨a, q, hL, .inl h⟩⟩
     · exact (ih a3).mono fun _ hL ⟨i, h⟩ ↦ ⟨i, v, (List.sublist_append_left _ _).trans hL, .inr ⟨a, q, hL, .inr ⟨x', a1, a2, h⟩⟩⟩
 
-/-- **From the loop's head all passes are on the path**, with the returns of their walks, 2028 where the pool is set up, and 4690. `hW`: the walks, with `LanesPin.on` also with
+/-- **`passes_full_in` with the pool named** (`PoolOf Wp`): if the pool at the start of `c`, if there is one, is in `Wp`, and the setup gives an address in `Wp`, so it is at the start of the call that comes to the epilogue. **From the loop's head all passes are on the path**, with the returns of their walks, 2028 where the pool is set up, and 4690. `hW`: the walks, with `LanesPin.on` also with
 the steps' `Vec` whole after an error (`AtRetPin`). The other premises are those of `passes_onPath_in`. -/
-theorem passes_full_in {μ : ChainKind} [LanesPin] {N : Prop} {End : List MachineState → List MachineState → Prop} (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (hW : ∀ {c}, G c → WalkFailsPin N c) (hF : ∀ {c}, G c → LaunchLib c off S)
+theorem passes_full_pool_in {μ : ChainKind} {Wp : BitVec 64 → Prop} [LanesPin] {N : Prop} {End : List MachineState → List MachineState → Prop} (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (hW : ∀ {c}, G c → WalkFailsPin N c) (hF : ∀ {c}, G c → LaunchLib c off S)
     (hcold : ∀ {c c'}, G c → GoesOn c off c' → G c') {J : MachineState → Prop} (hJ : StopsOk J) (hP : ∀ {c}, G c → PassStopsIf N J Stop c S) (h1 : ∀ st, J st → Stop st)
-    (h2 : ∀ {c}, G c → c.E.writes c.m0 (addrOf poolLabel) → PoolEnds Stop c.rt tls off) (hT : ∀ q, Stop q → Runs Host.exe b q → Stop' q)
-    (hret : ∀ c q C, G c → AtRetPin c q → CanIn μ b C q (fun L ↦ End L (C ++ [q]))) (c : Ctx) (s : WalkState GPow) (st : MachineState) (C : List MachineState) (hc : G c)
+    (h2 : ∀ {c}, G c → c.E.writes c.m0 (addrOf poolLabel) → PoolEndsOf Wp Stop c.rt tls off) (hT : ∀ q, Stop q → Runs Host.exe b q → Stop' q)
+    (hret : ∀ c q C, G c → PoolOf Wp c.m0.dmem → AtRetPin c q → CanIn μ b C q (fun L ↦ End L (C ++ [q]))) (c : Ctx) (s : WalkState GPow) (st : MachineState) (C : List MachineState) (hc : G c) (hcW : PoolOf Wp c.m0.dmem)
     (hs : LoopBy s ∧ ShortBy s) (h : Face44 c s st) : CanIn μ b C st (fun L ↦ ∃ k, PassesFull namedLeg Stop' off (End L) L k c s (C ++ [st])) := by
   have L0 := hG hc
   have hcont : Cont c s := h.elim fun _ ⟨_, _, _, h⟩ ↦ h.cont
@@ -345,16 +347,16 @@ theorem passes_full_in {μ : ChainKind} [LanesPin] {N : Prop} {End : List Machin
   -- the pass is over with no dispatch
   have over : ∀ C q, PassOverPin N c s q → Runs Host.exe b q → CanIn μ b C q (fun L ↦ ∃ k, OverOn Stop' (End L) (PassesFull namedLeg Stop' off (End L) L k) c s C q) := fun C q hq r0 ↦ by
     rcases hq with ⟨h' | ⟨y, w, es', bl, σ, tb, a1, a2, h'⟩, hr⟩ | hq | hq
-    · exact (hret c q C hc h'.1).mono fun _ _ h ↦ ⟨0, .inr (.inl ⟨⟨hr, h'.2⟩, h'.1.1, h⟩)⟩
+    · exact (hret c q C hc hcW h'.1).mono fun _ _ h ↦ ⟨0, .inr (.inl ⟨⟨hr, h'.2⟩, h'.1.1, h⟩)⟩
     · have hf : Face44 c w q := ⟨es', bl, σ, tb, h'⟩
       have hlt := pass_steps a1 (⟨_, a2, rfl⟩ : body (execDriver c.plan) (segMachine c.plan) c.threads y (.cont w))
-      exact (passes_full_in hG hW hF hcold hJ hP h1 h2 hT hret c w q C hc (bounds_keep a1 ⟨_, a2, rfl⟩ hs) hf).mono fun _ _ ⟨k, h⟩ ↦ ⟨k, .inr (.inr ⟨y, w, a1, a2, hf, h⟩)⟩
+      exact (passes_full_pool_in hG hW hF hcold hJ hP h1 h2 hT hret c w q C hc hcW (bounds_keep a1 ⟨_, a2, rfl⟩ hs) hf).mono fun _ _ ⟨k, h⟩ ↦ ⟨k, .inr (.inr ⟨y, w, a1, a2, hf, h⟩)⟩
     · exact .pure fun _ _ ↦ ⟨0, .inl (hT q ((hP hc).serial hcont hq) r0)⟩
     · exact .pure fun _ _ ↦ ⟨0, .inl (hT q ((hP hc).alloc hq) r0)⟩
   -- the join and what comes after it, in the call `c'` that goes on
-  have join : ∀ {c' : Ctx} {t yp : WalkState GPow} {p : Prediction Arg} {n : Nat} {es : List Emit} {ob : BitVec 64} (C : List MachineState) (a : MachineState), G c' → Runs Host.exe b a →
+  have join : ∀ {c' : Ctx} {t yp : WalkState GPow} {p : Prediction Arg} {n : Nat} {es : List Emit} {ob : BitVec 64} (C : List MachineState) (a : MachineState), G c' → PoolOf Wp c'.m0.dmem → Runs Host.exe b a →
       (∃ v, Pass c' s t p n v ∧ yp = (execDriver c'.plan).prepare v (reach p n)) → Eventually (step1 Host.exe) (fun j ↦ J j ∨ EventsJoined c' s t yp p n es ob j) a →
-      CanIn μ b C a (fun L ↦ ∃ k, JoinFull namedLeg Stop' (End L) L (PassesFull namedLeg Stop' off (End L) L k) c' s t yp p n es ob (C ++ [a])) := fun {c' _ _ _ _ _ _} C a hG' r1 hp ha ↦ by
+      CanIn μ b C a (fun L ↦ ∃ k, JoinFull namedLeg Stop' (End L) L (PassesFull namedLeg Stop' off (End L) L k) c' s t yp p n es ob (C ++ [a])) := fun {c' _ _ _ _ _ _} C a hG' hW' r1 hp ha ↦ by
     refine .next ha fun j hj _ r3 ↦ ?_
     replace r3 := r1.trans r3
     rcases hj with hj | hj
@@ -365,34 +367,34 @@ theorem passes_full_in {μ : ChainKind} [LanesPin] {N : Prop} {End : List Machin
     replace r5 := r3.trans r5
     rcases hf with hf | ⟨b1, b2, b3⟩ | ⟨b1, b2⟩
     · exact .pure fun _ hL ↦ ⟨0, j, up hL, .inr ⟨hj, hcut, f, hL, .inl (hT f hf r5)⟩⟩
-    · exact (hret c' f _ hG' ⟨b3, fun _ ↦ .of_ok (b3.okFalse (b1.loops k1.ran.pass)).1⟩).mono fun _ hL h ↦ ⟨0, j, up hL, .inr ⟨hj, hcut, f, hL, .inr (.inl ⟨b1, b2, b3, h⟩)⟩⟩
+    · exact (hret c' f _ hG' hW' ⟨b3, fun _ ↦ .of_ok (b3.okFalse (b1.loops k1.ran.pass)).1⟩).mono fun _ hL h ↦ ⟨0, j, up hL, .inr ⟨hj, hcut, f, hL, .inr (.inl ⟨b1, b2, b3, h⟩)⟩⟩
     refine .next b2 fun d hd _ r7 ↦ ?_
     rcases hd with hd | ⟨d0, hd⟩
     · exact .pure fun _ hL ↦ ⟨0, j, up (up hL), .inr ⟨hj, hcut, f, up hL, .inr (.inr ⟨b1, d, hL, .inl (hT d hd (r5.trans r7))⟩)⟩⟩
     refine .next hd fun h ⟨w, d1, d2, d3⟩ _ _ ↦ ?_
     have hlt := pass_steps d1 d2
-    exact (passes_full_in hG hW hF hcold hJ hP h1 h2 hT hret c' w h _ hG' (bounds_keep d1 d2 hs) d3).mono fun _ hL ⟨k, hk⟩ ↦
+    exact (passes_full_pool_in hG hW hF hcold hJ hP h1 h2 hT hret c' w h _ hG' hW' (bounds_keep d1 d2 hs) d3).mono fun _ hL ⟨k, hk⟩ ↦
       ⟨k, j, up (up (up hL)), .inr ⟨hj, hcut, f, up (up hL), .inr (.inr ⟨b1, d, up hL, .inr ⟨d0, h, hL, w, d1, d2, d3, hk⟩⟩)⟩⟩
   -- the launch: with the pool set up, or with none and then 2028
   have launch : ∀ C q, (∃ t yp p n, AtLaunch c s t yp p n q) → Runs Host.exe b q →
       CanIn μ b C q (fun L ↦ ∃ k, LaunchFull namedLeg Stop' off (End L) L (PassesFull namedLeg Stop' off (End L) L k) c s C q) := fun C q ⟨t, yp, p, n, a1⟩ r1 ↦ by
-    have hset : c.E.writes c.m0 (addrOf poolLabel) → ∀ Si, c.rt.budget ≤ Si → PoolInitSpec c.rt Si (c.σ0.tls 0) off → PoolInitIn Stop c.rt Si (c.σ0.tls 0) off := fun hw Si hbS hinit ↦ by
+    have hset : c.E.writes c.m0 (addrOf poolLabel) → ∀ Si, c.rt.budget ≤ Si → PoolInitSpec c.rt Si (c.σ0.tls 0) off → PoolInitOf Wp Stop c.rt Si (c.σ0.tls 0) off := fun hw Si hbS hinit ↦ by
       rw [L0.finish.tls] at hinit ⊢
-      exact (h2 hc hw).poolIn hbS L0.merge.df hinit
-    rcases joins_of_launch_at hJ (hcl c (.inl rfl)) (fun K ↦ hcl _ (.inr ⟨_, _, _, _, _, _, _, _, _, K, rfl⟩)) L0 (hF hc) hs.1 hset a1 with
-      ⟨es, bl, own, σ, tb, ob, g1, -, -, g4, h⟩ | ⟨es, bl, own, σ, tb, ob, g1, -, I, line, g3, -, -, h⟩
+      exact (h2 hc hw).run hbS hinit (.of_spec L0.merge.df hinit)
+    rcases (joins_of_launch_at_call hJ (hcl c (.inl rfl)) (fun K ↦ hcl _ (.inr ⟨_, _, _, _, _, _, _, _, _, K, rfl⟩)) L0 (hF hc) hs.1 hset a1).imp_right ColdJoinCall.after with
+      ⟨es, bl, own, σ, tb, ob, g1, -, -, g4, h⟩ | ⟨es, bl, own, σ, tb, ob, g1, I, line, g3, h⟩
     · have two := g1.two
       obtain ⟨_, _, _, _, _, _, _, _, hLa, -⟩ := id g1
-      exact (join C q hc r1 hLa.pass h).mono fun _ _ ⟨k, h⟩ ↦ ⟨k, t, yp, p, n, es, ob, bl, own, σ, tb, g1, g1.seed L0.join.lib.layout hs.1.counts, two, .inl ⟨g4 two, h⟩⟩
+      exact (join C q hc hcW r1 hLa.pass h).mono fun _ _ ⟨k, h⟩ ↦ ⟨k, t, yp, p, n, es, ob, bl, own, σ, tb, g1, g1.seed L0.join.lib.layout hs.1.counts, two, .inl ⟨g4 two, h⟩⟩
     have two := g1.two
     refine .next h fun w hw _ r2 ↦ ?_
-    rcases hw with hw | ⟨P, σ1, k1, K, h⟩
+    rcases hw with hw | ⟨P, σ1, kW, k1, K, h⟩
     · exact .pure fun _ hL ↦ ⟨0, t, yp, p, n, es, ob, bl, own, σ, tb, g1, g1.seed L0.join.lib.layout hs.1.counts, two, .inr ⟨I, line, g3, w, hL, .inl (hT w hw (r1.trans r2))⟩⟩
     have hp : ∃ v, Pass (coldCtx c P σ1 (coldLines line) (bl ++ own) tb w.data.dmem) s t p n v ∧ yp = (execDriver c.plan).prepare v (reach p n) := by
       obtain ⟨_, _, _, _, _, _, _, _, hLa, -⟩ := g1
       obtain ⟨v, hv, e⟩ := hLa.pass
       exact ⟨v, ⟨hv.walk, hv.prep, hv.cont⟩, e⟩
-    exact (join _ w (hcold hc (.inr ⟨_, _, _, _, _, _, _, _, _, K, rfl⟩)) (r1.trans r2) hp h).mono fun _ hL ⟨k, h⟩ ↦
+    exact (join _ w (hcold hc (.inr ⟨_, _, _, _, _, _, _, _, _, K, rfl⟩)) (K.poolOf kW) (r1.trans r2) hp h).mono fun _ hL ⟨k, h⟩ ↦
       ⟨k, t, yp, p, n, es, ob, bl, own, σ, tb, g1, g1.seed L0.join.lib.layout hs.1.counts, two, .inr ⟨I, line, g3, w, hL, .inr ⟨P, σ1, k1, K, h⟩⟩⟩
   -- the pass's walks and their returns
   refine CanIn.mono (P := fun L ↦ ∃ k, PassFull namedLeg Stop' off (End L) L (PassesFull namedLeg Stop' off (End L) L k) c s (C ++ [st])) ?_ fun _ _ ⟨k, h⟩ ↦ ⟨k + 1, h⟩
@@ -406,21 +408,30 @@ theorem passes_full_in {μ : ChainKind} [LanesPin] {N : Prop} {End : List Machin
   rcases hq with hq | ⟨y, mk, b1, b2, b3, b4⟩
   · exact (over _ q hq r3).mono fun _ hL ⟨k, h⟩ ↦ ⟨k, v, up (up hL), a, u, up hL, .inr ⟨a', q, hL, .inl h⟩⟩
   have b5 := b4.fin (Out' := PassOverPin N c s) (Fin' := fun q ↦ ∃ t yp p n, AtLaunch c s t yp p n q) (fun _ h ↦ h.imp_right .inr) fun q hq ↦
-    (cuts_of_ready_at hJ hcl h1 (h2 hc) L0 (hF hc) hs.1 hq).mono fun _ h ↦ h.imp (fun h ↦ .inr (.inr h)) fun ⟨t, yp, p, n, h⟩ ↦ ⟨t, yp, p, n, h.1⟩
+    (cuts_of_ready_at hJ hcl h1 (fun hw ↦ (h2 hc hw).ends) L0 (hF hc) hs.1 hq).mono fun _ h ↦ h.imp (fun h ↦ .inr (.inr h)) fun ⟨t, yp, p, n, h⟩ ↦ ⟨t, yp, p, n, h.1⟩
   exact (walks_full_in (Stop' := Stop') (Over := fun k L ↦ OverOn Stop' (End L) (PassesFull namedLeg Stop' off (End L) L k) c s)
     (Fin := fun k L ↦ LaunchFull namedLeg Stop' off (End L) L (PassesFull namedLeg Stop' off (End L) L k) c s) (fun q hq r ↦ hT q ((hP hc).serial hcont hq) r) over launch b5).mono fun _ hL ⟨k, h⟩ ↦
       ⟨k, v, up (up hL), a, u, up hL, .inr ⟨a', q, hL, .inr ⟨y, mk, b1, b2, b3, h⟩⟩⟩
 termination_by maxSteps - s.2.1.steps
 decreasing_by all_goals omega
 
-/-- **`segments::run` from its entry through all its passes to its return**, with the walks `hW`: with `LanesPin.on` also with the steps' `Vec` whole after an error. The other premises are those of `segRun_way_in`. -/
-theorem segRun_full_pin_in {μ : ChainKind} [LanesPin] {N : Prop} {S0 : Nat} {σs : RtState} {ms : MachineData} {H : BitVec 64 → Prop} {w : DataMem} (hT : ∀ q, Stop q → Runs Host.exe b q → Stop' q) {J : MachineState → Prop} (hJ : StopsOk J)
-    (hP : ∀ c, c.rt = e.rt → c.K = e.K → c.plan = e.plan → c.x0 = e.x0 → LaunchLib c off S → PassStopsIf N J Stop c S) (h1 : ∀ st, J st → Stop st) (h2 : PoolUninit ms.dmem → PoolEnds Stop e.rt (e.σ0.tls 0) off)
+/-- **From the loop's head all passes are on the path**, with the returns of their walks, 2028 where the pool is set up, and 4690. `hW`: the walks, with `LanesPin.on` also with
+the steps' `Vec` whole after an error (`AtRetPin`). The other premises are those of `passes_onPath_in`. -/
+theorem passes_full_in {μ : ChainKind} [LanesPin] {N : Prop} {End : List MachineState → List MachineState → Prop} (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (hW : ∀ {c}, G c → WalkFailsPin N c) (hF : ∀ {c}, G c → LaunchLib c off S)
+    (hcold : ∀ {c c'}, G c → GoesOn c off c' → G c') {J : MachineState → Prop} (hJ : StopsOk J) (hP : ∀ {c}, G c → PassStopsIf N J Stop c S) (h1 : ∀ st, J st → Stop st)
+    (h2 : ∀ {c}, G c → c.E.writes c.m0 (addrOf poolLabel) → PoolEnds Stop c.rt tls off) (hT : ∀ q, Stop q → Runs Host.exe b q → Stop' q)
+    (hret : ∀ c q C, G c → AtRetPin c q → CanIn μ b C q (fun L ↦ End L (C ++ [q]))) (c : Ctx) (s : WalkState GPow) (st : MachineState) (C : List MachineState) (hc : G c)
+    (hs : LoopBy s ∧ ShortBy s) (h : Face44 c s st) : CanIn μ b C st (fun L ↦ ∃ k, PassesFull namedLeg Stop' off (End L) L k c s (C ++ [st])) :=
+  passes_full_pool_in (Wp := fun _ ↦ True) hG hW hF hcold hJ hP h1 (fun hc hw ↦ (h2 hc hw).of_true) hT (fun c q C hc _ ↦ hret c q C hc) c s st C hc (fun _ _ _ ↦ trivial) hs h
+
+/-- **`segments::run` from its entry through all its passes to its return**, with the walks `hW`: with `LanesPin.on` also with the steps' `Vec` whole after an error. The pool at the return, if there is one, is in `Wp`, if so is the one at the entry (`hm0`). The other premises are those of `segRun_way_in`. -/
+theorem segRun_full_pin_in {μ : ChainKind} {Wp : BitVec 64 → Prop} [LanesPin] {N : Prop} {S0 : Nat} {σs : RtState} {ms : MachineData} {H : BitVec 64 → Prop} {w : DataMem} (hT : ∀ q, Stop q → Runs Host.exe b q → Stop' q) {J : MachineState → Prop} (hJ : StopsOk J)
+    (hP : ∀ c, c.rt = e.rt → c.K = e.K → c.plan = e.plan → c.x0 = e.x0 → LaunchLib c off S → PassStopsIf N J Stop c S) (h1 : ∀ st, J st → Stop st) (h2 : PoolUninit ms.dmem → PoolEndsOf Wp Stop e.rt (e.σ0.tls 0) off) (hm0 : PoolOf Wp e.m0.dmem)
     (L : CallLib e (e.σ0.tls 0) cell off Sd) (F : LaunchLib e off S)
     (hW : ∀ c : Ctx, c.rt = e.rt → c.S = e.S → c.K = e.K → CallLib c (e.σ0.tls 0) cell off Sd → WalkFailsPin N c) (hp : Placed SegmentsRun.code e.k) (hc : Contracts e.rt S0 (e.σ0.tls 0) cell off) (hS : S0 ≤ e.S)
     (hE : OnceEntry (fun s ↦ LoopBy s ∧ ShortBy s) cell off σs ms H e) (hTb : ∀ q, TableMem e.tb0 q → HeldMem e.σ0 H q) (hk : TablesKept w e.σ0 e.m0.dmem H) :
     SegWayFullIn μ b Stop Stop' off e (fun r ↦ r.pc = retOf e.m0 ∧ rspOf r.data = rspOf e.m0 + 8#64 ∧
-      SegRunPostShared e.K ((readyVocab (e.σ0.tls 0) cell off σs ms).tabled w).whole e.rt e.S e.σ0 H e.plan e.prog e.threads e.x0 e.es0 e.bl0 e.m0 r.data ∧ (LanesPin.on → LanesOnErr r.data.dmem (reg e.m0 .rdi) (reg e.m0 .r8))) ⟨e.m0, Host.addrOf e.k⟩ := by
+      SegRunPostShared e.K ((readyVocab (e.σ0.tls 0) cell off σs ms).tabled w).whole e.rt e.S e.σ0 H e.plan e.prog e.threads e.x0 e.es0 e.bl0 e.m0 r.data ∧ (LanesPin.on → LanesOnErr r.data.dmem (reg e.m0 .rdi) (reg e.m0 .r8)) ∧ PoolOf Wp r.data.dmem) ⟨e.m0, Host.addrOf e.k⟩ := by
   intro End C hend
   let G (c : Ctx) : Prop := (∃ M, ReadyCtx cell off σs ms e c H M) ∧ CallLib c (e.σ0.tls 0) cell off Sd ∧ LaunchLib c off S
   have hrt : ∀ {c}, G c → c.rt = e.rt := fun h ↦ h.1.elim fun _ hr ↦ hr.from.rt
@@ -430,12 +441,22 @@ theorem segRun_full_pin_in {μ : ChainKind} [LanesPin] {N : Prop} {S0 : Nat} {σ
     · exact h
     · exact ⟨h.1.elim fun _ hr ↦ ⟨_, hr.setup hE.pre.rt.2.2.1 (fun b hb ↦ (hE.pre.live b hb).1) hE.writes K⟩, h.2.1.cold K, h.2.2.cold K⟩
   -- the epilogue's own steps
-  have ret : ∀ c q C, G c → AtRetPin c q → CanIn μ b C q (fun L ↦ End L (C ++ [q])) := fun c q C hc hq ↦ hend C q
-    (segRun_shared_and (Y := fun d a b ↦ LanesPin.on → LanesOnErr d a b) (.done _ (.inl ⟨c, hc, hq.1, hq.2⟩)) (fun c (h : G c) ↦ ⟨h.1, h.2.1.join.lib.pre, h.2.1.join.lib.placed, h.2.1.join.lib.layout, h.2.1.finish.reads⟩) hE.layout hE.pre.rt.2.2.1
+  have ret : ∀ c q C, G c → PoolOf Wp c.m0.dmem → AtRetPin c q → CanIn μ b C q (fun L ↦ End L (C ++ [q])) := fun c q C hc hcW hq ↦ hend C q
+    (segRun_shared_and (Y := fun d a b ↦ (LanesPin.on → LanesOnErr d a b) ∧ PoolOf Wp d) (.done _ (.inl ⟨c, hc, hq.1, hq.2, hc.1.elim fun _ K ↦ hq.1.poolOf K hc.2.1.finish.reads hcW⟩)) (fun c (h : G c) ↦ ⟨h.1, h.2.1.join.lib.pre, h.2.1.join.lib.placed, h.2.1.join.lib.layout, h.2.1.finish.reads⟩) hE.layout hE.pre.rt.2.2.1
       (fun b hb ↦ (hE.pre.live b hb).1) hE.writes hTb hk)
   refine .next (segRun_head hp hE.pre hE.layout hc hS L.finish.tls.symm hE.pool) fun h ⟨σ, hh, _⟩ _ _ ↦ ?_
   have hf : Face44 e e.x0 h := ⟨[], e.bl0, σ, e.tb0, hh⟩
-  exact (passes_full_in (End := End) (fun h ↦ h.2.1) (fun h ↦ h.1.elim fun _ hr ↦ hW _ hr.from.rt hr.from.stack hr.from.kit h.2.1) (fun h ↦ h.2.2) cold hJ (fun h ↦ h.1.elim fun _ hr ↦ hP _ hr.from.rt hr.from.kit hr.from.plan hr.from.start h.2.2) h1 (fun h hw ↦ by rw [hrt h]; exact h2 (h.1.elim fun _ hr ↦ hr.pool_cold hw)) hT ret e e.x0 h _ hG0 hE.loop hf).mono fun _ hL hk ↦ ⟨h, hL, hf, hk⟩
+  exact (passes_full_pool_in (End := End) (fun h ↦ h.2.1) (fun h ↦ h.1.elim fun _ hr ↦ hW _ hr.from.rt hr.from.stack hr.from.kit h.2.1) (fun h ↦ h.2.2) cold hJ (fun h ↦ h.1.elim fun _ hr ↦ hP _ hr.from.rt hr.from.kit hr.from.plan hr.from.start h.2.2) h1 (fun h hw ↦ by rw [hrt h]; exact h2 (h.1.elim fun _ hr ↦ hr.pool_cold hw)) hT ret e e.x0 h _ hG0 hm0 hE.loop hf).mono fun _ hL hk ↦ ⟨h, hL, hf, hk⟩
+
+/-- **`segRun_full_in` with the pool named**: at the return the pool, if there is one, is in `Wp`, if so is the one at the entry (`hm0`) and the setup's. The premises are the same. No premise says that the model's run halts. -/
+theorem segRun_full_pool_in {μ : ChainKind} {Wp : BitVec 64 → Prop} {S0 : Nat} {σs : RtState} {ms : MachineData} {H : BitVec 64 → Prop} {w : DataMem} (hT : ∀ q, Stop q → Runs Host.exe b q → Stop' q) {J : MachineState → Prop} (hJ : StopsOk J)
+    (hP : ∀ c, c.rt = e.rt → c.K = e.K → c.plan = e.plan → c.x0 = e.x0 → LaunchLib c off S → PassStops J Stop c S) (h1 : ∀ st, J st → Stop st) (h2 : PoolUninit ms.dmem → PoolEndsOf Wp Stop e.rt (e.σ0.tls 0) off) (hm0 : PoolOf Wp e.m0.dmem)
+    (L : CallLib e (e.σ0.tls 0) cell off Sd) (F : LaunchLib e off S) (hp : Placed SegmentsRun.code e.k) (hc : Contracts e.rt S0 (e.σ0.tls 0) cell off) (hS : S0 ≤ e.S)
+    (hE : OnceEntry (fun s ↦ LoopBy s ∧ ShortBy s) cell off σs ms H e) (hTb : ∀ q, TableMem e.tb0 q → HeldMem e.σ0 H q) (hk : TablesKept w e.σ0 e.m0.dmem H) :
+    SegWayFullIn μ b Stop Stop' off e (fun r ↦ r.pc = retOf e.m0 ∧ rspOf r.data = rspOf e.m0 + 8#64 ∧
+      SegRunPostShared e.K ((readyVocab (e.σ0.tls 0) cell off σs ms).tabled w).whole e.rt e.S e.σ0 H e.plan e.prog e.threads e.x0 e.es0 e.bl0 e.m0 r.data ∧ PoolOf Wp r.data.dmem) ⟨e.m0, Host.addrOf e.k⟩ := by
+  let _ : LanesPin := ⟨False⟩
+  exact (segRun_full_pin_in hT hJ (fun c k0 k1 k2 k3 F ↦ (hP c k0 k1 k2 k3 F).toIf) h1 h2 hm0 L F (fun _ _ _ _ L ↦ L.walk.pin id) hp hc hS hE hTb hk).bind fun _ h ↦ .done _ (.inl ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.2⟩)
 
 /-- **`segments::run` from its entry through all its passes to its return**: `segRun_way_in` for `HeadsFullOf`. The premises are the same. No premise says that the model's run halts. -/
 theorem segRun_full_in {μ : ChainKind} {S0 : Nat} {σs : RtState} {ms : MachineData} {H : BitVec 64 → Prop} {w : DataMem} (hT : ∀ q, Stop q → Runs Host.exe b q → Stop' q) {J : MachineState → Prop} (hJ : StopsOk J)
@@ -445,7 +466,7 @@ theorem segRun_full_in {μ : ChainKind} {S0 : Nat} {σs : RtState} {ms : Machine
     SegWayFullIn μ b Stop Stop' off e (fun r ↦ r.pc = retOf e.m0 ∧ rspOf r.data = rspOf e.m0 + 8#64 ∧
       SegRunPostShared e.K ((readyVocab (e.σ0.tls 0) cell off σs ms).tabled w).whole e.rt e.S e.σ0 H e.plan e.prog e.threads e.x0 e.es0 e.bl0 e.m0 r.data) ⟨e.m0, Host.addrOf e.k⟩ := by
   let _ : LanesPin := ⟨False⟩
-  exact (segRun_full_pin_in hT hJ (fun c k0 k1 k2 k3 F ↦ (hP c k0 k1 k2 k3 F).toIf) h1 h2 L F (fun _ _ _ _ L ↦ L.walk.pin id) hp hc hS hE hTb hk).bind fun _ h ↦ .done _ (.inl ⟨h.1, h.2.1, h.2.2.1⟩)
+  exact (segRun_full_pin_in hT hJ (fun c k0 k1 k2 k3 F ↦ (hP c k0 k1 k2 k3 F).toIf) h1 (fun hu ↦ (h2 hu).of_true) (fun _ _ _ ↦ trivial) L F (fun _ _ _ _ L ↦ L.walk.pin id) hp hc hS hE hTb hk).bind fun _ h ↦ .done _ (.inl ⟨h.1, h.2.1, h.2.2.1⟩)
 
 /-- **`segRun_full_lanes_in`, where a capacity overflow is a stop only if `N` holds**, in a walk that fails too (`WalkMemSpecLanesIf`). For `N = False` each stop of a walk is a failed allocation. -/
 theorem segRun_full_lanes_if_in {μ : ChainKind} {N : Prop} {S0 : Nat} {σs : RtState} {ms : MachineData} {H : BitVec 64 → Prop} {w : DataMem} (hT : ∀ q, Stop q → Runs Host.exe b q → Stop' q) {J : MachineState → Prop} (hJ : StopsOk J)
@@ -456,7 +477,7 @@ theorem segRun_full_lanes_if_in {μ : ChainKind} {N : Prop} {S0 : Nat} {σs : Rt
     SegWayFullIn μ b Stop Stop' off e (fun r ↦ r.pc = retOf e.m0 ∧ rspOf r.data = rspOf e.m0 + 8#64 ∧
       SegRunPostShared e.K ((readyVocab (e.σ0.tls 0) cell off σs ms).tabled w).whole e.rt e.S e.σ0 H e.plan e.prog e.threads e.x0 e.es0 e.bl0 e.m0 r.data ∧ LanesOnErr r.data.dmem (reg e.m0 .rdi) (reg e.m0 .r8)) ⟨e.m0, Host.addrOf e.k⟩ := by
   let _ : LanesPin := ⟨True⟩
-  exact (segRun_full_pin_in hT hJ hP h1 h2 L F (fun c k0 k1 k2 _ x stop hin σ es bl tb m hm ↦ (hW c k0 k1 k2 σ _ _ x es stop bl tb hin m hm).mono fun _ h ↦ h.imp_left fun h ↦ ⟨h.1, h.2.1, h.2.2.1, fun _ ↦ h.2.2.2⟩) hp hc hS hE hTb hk).bind fun _ h ↦ .done _ (.inl ⟨h.1, h.2.1, h.2.2.1, h.2.2.2 trivial⟩)
+  exact (segRun_full_pin_in hT hJ hP h1 (fun hu ↦ (h2 hu).of_true) (fun _ _ _ ↦ trivial) L F (fun c k0 k1 k2 _ x stop hin σ es bl tb m hm ↦ (hW c k0 k1 k2 σ _ _ x es stop bl tb hin m hm).mono fun _ h ↦ h.imp_left fun h ↦ ⟨h.1, h.2.1, h.2.2.1, fun _ ↦ h.2.2.2⟩) hp hc hS hE hTb hk).bind fun _ h ↦ .done _ (.inl ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1 trivial⟩)
 
 /-- **`segRun_full_in`, after an error with the steps' `Vec` whole** at the return. `hW`: `walk::<Mem>`'s contract with this clause. -/
 theorem segRun_full_lanes_in {μ : ChainKind} {S0 : Nat} {σs : RtState} {ms : MachineData} {H : BitVec 64 → Prop} {w : DataMem} (hT : ∀ q, Stop q → Runs Host.exe b q → Stop' q) {J : MachineState → Prop} (hJ : StopsOk J)
@@ -475,6 +496,7 @@ end ProverX64V3Clmul.Execute.SegRun.Top
 
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.passes_full_in
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.segRun_full_in
+#guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.segRun_full_pool_in
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.segRun_full_lanes_in
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.segRun_full_lanes_if_in
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.HeadsFullOf.first

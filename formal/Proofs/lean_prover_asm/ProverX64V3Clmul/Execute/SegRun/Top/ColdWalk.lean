@@ -6,6 +6,8 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.SiteMove
 public import ProverX64V3Clmul.Pool.SegRun.ColdCode
 public import ProverX64V3Clmul.Pool.SegRun.Dispatch
 public import ProverX64V3Clmul.Runtime.SetupStopIn
+public import ProverX64V3Clmul.Runtime.DispKit.OneCall
+public import ProverX64V3Clmul.Runtime.DispKit.InitStep
 import ProverAsm.Commit.X64.Keep.PubFlag
 import ProverAsm.Heavy
 
@@ -41,6 +43,10 @@ structure ColdSite [Kraken.Labels] (I : Image) (c : Ctx) (σ : RtState) (tb : Bi
   rt : RtPre c.rt (c.S + segRunFrame) σ (c.virt d)
   stk : ∀ q, scratchRet c.m0 (c.S + segRunFrame) q →
     ¬ ProverAsm.Statement.Commit.X64.InRegions (imageRegions I tb) q ∧ ¬ InRange (lineBlock line).1 (lineBlock line).2 q
+
+/-- **`s` is the call of `POOL`'s setup and `e` its return, with the pool `p`, `wp` that it made**, for the image `I`. For the prover's image this is what `SetupBack` says of a setup in the build. -/
+def SetupNamed [Host] (I : Image) (rt : Runtime) (Si : Nat) (σ σ' : RtState) (tb : BitVec 64) (off : Nat) (line : BitVec 64 × Nat) (T : Nat) (p wp : BitVec 64) (s e : MachineState) : Prop :=
+  s.pc = Kraken.label! poolInitLabel ∧ ColdAt I rt σ tb off line s.data ∧ SetupStack I Si σ tb line s.data ∧ e.pc = retOf s.data ∧ rspOf e.data = rspOf s.data + 8#64 ∧ SetUp I rt Si σ σ' tb off line T p wp s.data e.data
 
 /-- **The site's places before there is a pool.** -/
 def noPool (tb : BitVec 64) (off Sd : Nat) [Kraken.Labels] : PoolPlace := ⟨0, 0, tb + addrOf workerIdDtpoffLabel, fun _ ↦ tb, off, Sd⟩
@@ -119,22 +125,22 @@ theorem headPlace (h : ColdSite I c σ tb off line d) (hF : FrameFit (c.S + Walk
 
 end ColdSite
 
-/-- **`cold_setup_src`, and std's and the random tables' statics there.** -/
-theorem cold_setup_std {Stp : MachineState → Prop} {k : Nat} (hp : NativeRustcX64.Placed code k) (hinit : PoolInitIn Stp c.rt Si tb off)
+/-- **`cold_setup_src`, and std's and the random tables' statics there, with the call `s` of `POOL`'s setup and its return `e` named** (`SetupNamed`), and the pool that this call made. -/
+theorem cold_setup_std_call {W : BitVec 64 → Prop} {Stp : MachineState → Prop} {k : Nat} (hp : NativeRustcX64.Placed code k) (hinit : PoolInitOf W Stp c.rt Si tb off)
     (h : ColdSite I c σ tb off line d) (hF : FrameFit (c.S + WalkMem.walkFrame) c.R) (hal : c.R.toNat % 16 = 0) (hSi : Si ≤ c.S + WalkMem.walkFrame)
     (h16 : 8 ≤ c.S + WalkMem.walkFrame)
     (hit : WordAt d (tb + addrOf inTaskDtpoffLabel) 1 0) (hwit : WordAt d (c.R + BitVec.ofNat 64 64) 8 (tb + addrOf inTaskDtpoffLabel).toNat)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2006)) (hrsp : reg st.data .rsp = c.R) (hdf : st.data.df = false) (hmem : st.data.dmem = d) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
-      (st'.pc = Host.addrOf (k + 2028) ∧ reg st'.data .rsp = c.R ∧ st'.data.df = false ∧ reg st'.data .rbx = reg st.data .rbx ∧
+    OneCall (fun s ↦ s.pc = Kraken.label! poolInitLabel) Stp (fun s e (g : RtState × BitVec 64 × BitVec 64) ↦ SetupNamed I c.rt Si σ g.1 tb off line c.threads g.2.1 g.2.2 s e)
+      (fun o st' ↦ ∃ s e σ' p wp, o = some (s, e, (σ', p, wp)) ∧ W p ∧ st'.pc = Host.addrOf (k + 2028) ∧ reg st'.data .rsp = c.R ∧ st'.data.df = false ∧ reg st'.data .rbx = reg st.data .rbx ∧
         (∀ o < 2448, st'.data.dmem.get? (c.R + BitVec.ofNat 64 o) = d.get? (c.R + BitVec.ofNat 64 o)) ∧
-        ∃ σ' p wp, PoolHome c (coldPlace σ' tb p wp off Sd) σ' (coldLines line) st'.data.dmem ∧ σ'.tls 0 = tb ∧
+        PoolHome c (coldPlace σ' tb p wp off Sd) σ' (coldLines line) st'.data.dmem ∧ σ'.tls 0 = tb ∧
           (∀ q, PoolMem p wp c.threads st'.data.dmem q ∨ LateOwn σ' c.threads σ'.tls q → σ.own q ∨ (d.get? q).isNone) ∧
           (∀ q, PoolBytes σ' c.threads p wp (tb + addrOf workerIdDtpoffLabel) σ'.tls st'.data.dmem q ∨
             ProverAsm.Statement.Commit.X64.InRegions ((setUpScratches σ' off line).regions c.threads) q → ColdSrc σ d tb line q) ∧
           (∀ q, ProverAsm.Statement.Commit.X64.InRegions ((setUpScratches σ' off line).regions c.threads) q → ScrSrc σ d tb line q) ∧
           StdUsable tb st'.data.dmem ∧ RandomStatics st'.data.dmem ∧
-          SetupStep c (fun q ↦ PoolWrites tb c.threads q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q) σ d σ' st'.data.dmem)) st := by
+          SetupStep c (fun q ↦ PoolWrites tb c.threads q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q) σ d σ' st'.data.dmem) st := by
   have hm := h.cold.main
   have hlo := hF.lo
   have hhi := hF.hi
@@ -154,7 +160,7 @@ theorem cold_setup_std {Stp : MachineState → Prop} {k : Nat} (hp : NativeRustc
     omega)
   have low : ∀ {q}, InRange (c.R - 16#64) 16 q → InRange (c.R - 16#64) coldFrame q := fun hq ↦ Nat.lt_of_lt_of_le hq (show 16 ≤ coldFrame by decide)
   have fnw : NoWrap (c.R - 16#64) coldFrame := by unfold NoWrap coldFrame; omega
-  refine (seg_head (F := site c (noPool tb off Sd) σ (fun _ ↦ line) d) hp (h.headPlace hF) hit hwit hpc hrsp hmem).bind
+  refine OneCall.pre (seg_head (F := site c (noPool tb off Sd) σ (fun _ ↦ line) d) hp (h.headPlace hF) hit hwit hpc hrsp hmem)
     fun st1 ⟨hpc1, hrsp1, hdf1, hbx1, hk1, hs1⟩ ↦ ?_
   have hpc1 : st1.pc = Host.addrOf (k + 2024) := by
     rcases hpc1 with ⟨hpc1, -⟩ | ⟨-, hT⟩
@@ -169,15 +175,15 @@ theorem cold_setup_std {Stp : MachineState → Prop} {k : Nat} (hp : NativeRustc
   have p12 : ∀ i < 12, InRange (addrOf poolLabel) 16 (addrOf poolLabel + BitVec.ofNat 64 i) := fun i hi ↦ by
     have := (inRange_ofLt hi : InRange (addrOf poolLabel) 12 _)
     exact Nat.lt_of_lt_of_le this (by decide)
-  refine (init_step (Stp := Stp) (P := PoolInitPre c.rt Si σ c.threads tb off)
-    (Q := fun m m' ↦ (∃ σ' p wp, PoolInitPost c.rt Si off σ c.threads m m' σ' p wp) ∧ m'.df = false) hp
+  refine (init_step_call (Stp := Stp) (P := PoolInitPre c.rt Si σ c.threads tb off)
+    (Q := fun m m' ↦ (∃ σ' p wp, PoolInitPost c.rt Si off σ c.threads m m' σ' p wp ∧ W p) ∧ m'.df = false) hp
     sIc_run sIc_ok sJc_run sJc_ok (hinit σ c.threads)
     (fun m m' hq q hin hqm ↦ by
       obtain ⟨⟨_, _, _, hq⟩, -⟩ := hq
-      exact hq.1.keptOff q (h.stack (fr hin)).2.1 hqm) (by decide) fnw hpc1 (by rw [e16]; exact hrsp1)
+      exact hq.1.1.keptOff q (h.stack (fr hin)).2.1 hqm) (by decide) fnw hpc1 (by rw [e16]; exact hrsp1)
     (fun i hi ↦ hk1 _ (h.stack (fr (inRange_ofLt hi))).1) (by unfold NoWrap at *; omega) (fun i hi ↦ (cold1.image _ hPr).1 i (by omega))
-    (ProverX64V3Clmul.Trace.apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ (h.stk _ (fr hin)).1 ⟨_, hPr, p12 i hi⟩) cold1.once fun m hA ↦ ?_).mono
-    fun st2 h2 ↦ ?_
+    (ProverX64V3Clmul.Trace.apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ (h.stk _ (fr hin)).1 ⟨_, hPr, p12 i hi⟩) cold1.once fun m hA ↦ ?_).map
+    (fun _ ⟨_, _, h, _⟩ ↦ nomatch h) (fun _ h ↦ h.1) fun s e _ hB ↦ ?_
   all_goals
     have hkm : ∀ {m}, AtSetupCall k 4382 (c.R - 16#64) [.rbx] st1.data m → Kept d m.dmem := fun hA q hq ↦ hA.kept q (hk1 q hq)
     have hsm : ∀ {m}, AtSetupCall k 4382 (c.R - 16#64) [.rbx] st1.data m →
@@ -198,8 +204,19 @@ theorem cold_setup_std {Stp : MachineState → Prop} {k : Nat} (hp : NativeRustc
       · rw [hr, hF.fb]; omega
   · obtain ⟨c1, c2⟩ := h.same (hkm hA) (hsm hA)
     exact poolPre_of_cold c1 h.link (stack hA) h.sub c2 h.lt
-  refine h2.imp_right fun ⟨m, m', hA, ⟨⟨σ', p, wp, hpost⟩, hdf'⟩, hpc2, hrsp2, hmem2, hregs2, hdf2⟩ ↦ ?_
+  obtain ⟨m, pcs⟩ := s
+  obtain ⟨m', pce⟩ := e
+  obtain ⟨hpcs, hA, hpce, hrspe, ⟨σ', p, wp, hpost, hWp⟩, hdf'⟩ := hB
+  replace hA : AtSetupCall k 4382 (c.R - 16#64) [.rbx] st1.data m := hA
+  replace hpost : PoolInitPost c.rt Si off σ c.threads m m' σ' p wp := hpost
+  replace hdf' : m'.df = false := hdf'
   obtain ⟨c1, c2⟩ := h.same (hkm hA) (hsm hA)
+  have su : SetUp I c.rt Si σ σ' tb off line c.threads p wp m m' := .of_post c1 h.link (stack hA) h.sub h.two c2 hpost
+  refine ⟨(σ', p, wp), ⟨hpcs, c1, stack hA, hpce, hrspe, su⟩, fun st2 ⟨_, _, ho, hpc2, hrsp2, hmem2, hregs2, hdf2⟩ ↦ ?_⟩
+  cases ho
+  replace hmem2 : ∀ q, st2.data.dmem.get? q = m'.dmem.get? q := hmem2
+  replace hregs2 : ∀ r ∈ [Reg64.rbx], reg st2.data r = reg m' r := hregs2
+  replace hdf2 : st2.data.df = m'.df := hdf2
   have em : st2.data.dmem = m'.dmem := ProverAsm.Commit.X64.Keep.dmem_ext hmem2
   have mapM : ∀ {q}, (m.dmem.get? q).isNone → (d.get? q).isNone := fun {q} hq ↦ by
     cases e : d.get? q with
@@ -235,8 +252,7 @@ theorem cold_setup_std {Stp : MachineState → Prop} {k : Nat} (hp : NativeRustc
     unfold segRunFrame
     omega
   rw [em]
-  have su : SetUp I c.rt Si σ σ' tb off line c.threads p wp m m' := .of_post c1 h.link (stack hA) h.sub h.two c2 hpost
-  refine ⟨hpc2, hrsp2.trans e16, hdf2.trans hdf', ?_, fun o ho ↦ ?_, σ', p, wp, ?_, hpost.2.1.trans hm, fun q hq ↦ (fresh_of_post hpost hq).imp_right mapM, fun q hq ↦
+  refine ⟨⟨m, pcs⟩, ⟨m', pce⟩, σ', p, wp, rfl, hWp, hpc2, hrsp2.trans e16, hdf2.trans hdf', ?_, fun o ho ↦ ?_, ?_, hpost.2.1.trans hm, fun q hq ↦ (fresh_of_post hpost hq).imp_right mapM, fun q hq ↦
     (coldSrc_of_post c1 hpost hq).imp_left (Or.imp_right mapM), fun q hq ↦ (scrSrc_of_post c1 hpost hq).imp_left (Or.imp_right mapM), su.std, su.random, ?_⟩
   · exact (hregs2 .rbx (by simp)).trans ((hpost.1.1.1 .rbx (by decide)).trans ((hA.regs .rbx (by simp)).trans hbx1))
   · have ho' := hF.off_toNat ho
@@ -274,6 +290,25 @@ theorem cold_setup_std {Stp : MachineState → Prop} {k : Nat} (hp : NativeRustc
         new := fun b hb hn q hq ↦ (hpost.2.2.2.2.2.2.2.2.2.2.2.2.2 b hb hn q hq).imp_right mapM
         hole := fun q hq _ ↦ hpost.2.2.2.2.2.2.2.2.2.2.2.2.1 q hq (c1.hole q hq)
         rt := ⟨hpost.1.2.1, hpost.1.2.2.1, hpost.1.2.2.2.2.2.1⟩ }
+
+/-- **`cold_setup_src`, and std's and the random tables' statics there.** -/
+theorem cold_setup_std {Stp : MachineState → Prop} {k : Nat} (hp : NativeRustcX64.Placed code k) (hinit : PoolInitIn Stp c.rt Si tb off)
+    (h : ColdSite I c σ tb off line d) (hF : FrameFit (c.S + WalkMem.walkFrame) c.R) (hal : c.R.toNat % 16 = 0) (hSi : Si ≤ c.S + WalkMem.walkFrame)
+    (h16 : 8 ≤ c.S + WalkMem.walkFrame)
+    (hit : WordAt d (tb + addrOf inTaskDtpoffLabel) 1 0) (hwit : WordAt d (c.R + BitVec.ofNat 64 64) 8 (tb + addrOf inTaskDtpoffLabel).toNat)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2006)) (hrsp : reg st.data .rsp = c.R) (hdf : st.data.df = false) (hmem : st.data.dmem = d) :
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
+      (st'.pc = Host.addrOf (k + 2028) ∧ reg st'.data .rsp = c.R ∧ st'.data.df = false ∧ reg st'.data .rbx = reg st.data .rbx ∧
+        (∀ o < 2448, st'.data.dmem.get? (c.R + BitVec.ofNat 64 o) = d.get? (c.R + BitVec.ofNat 64 o)) ∧
+        ∃ σ' p wp, PoolHome c (coldPlace σ' tb p wp off Sd) σ' (coldLines line) st'.data.dmem ∧ σ'.tls 0 = tb ∧
+          (∀ q, PoolMem p wp c.threads st'.data.dmem q ∨ LateOwn σ' c.threads σ'.tls q → σ.own q ∨ (d.get? q).isNone) ∧
+          (∀ q, PoolBytes σ' c.threads p wp (tb + addrOf workerIdDtpoffLabel) σ'.tls st'.data.dmem q ∨
+            ProverAsm.Statement.Commit.X64.InRegions ((setUpScratches σ' off line).regions c.threads) q → ColdSrc σ d tb line q) ∧
+          (∀ q, ProverAsm.Statement.Commit.X64.InRegions ((setUpScratches σ' off line).regions c.threads) q → ScrSrc σ d tb line q) ∧
+          StdUsable tb st'.data.dmem ∧ RandomStatics st'.data.dmem ∧
+          SetupStep c (fun q ↦ PoolWrites tb c.threads q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q) σ d σ' st'.data.dmem)) st :=
+  (cold_setup_std_call (Sd := Sd) hp hinit.of_true h hF hal hSi h16 hit hwit hpc hrsp hdf hmem).eventually (fun _ ⟨_, _, _, _, _, h, _⟩ ↦ nomatch h) (fun _ ↦ .inl)
+    fun _ _ _ _ _ ⟨_, _, σ', p, wp, _, _, a1, a2, a3, a4, a5, h⟩ ↦ .inr ⟨a1, a2, a3, a4, a5, σ', p, wp, h⟩
 
 /-- **`cold_setup`, and where the scratches' bytes come from** (`ScrSrc`). -/
 theorem cold_setup_src {Stp : MachineState → Prop} {k : Nat} (hp : NativeRustcX64.Placed code k) (hinit : PoolInitIn Stp c.rt Si tb off)
@@ -314,5 +349,6 @@ end
 
 end ProverX64V3Clmul.Execute.SegRun.Top
 
+#guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.cold_setup_std_call
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.cold_setup
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.cold_setup_src
