@@ -190,6 +190,9 @@ class Cert:
         c.target_controls()
         c.statics_part()
         c.relro_part()
+        c.coverage_part()
+        c.places_apart_part()
+        c.places_old_part()
         if ROW8: c.code_all()
     def last(c): return f'lastOk S A {c.end[0]} {c.end[1]} ('+' + ('.join(str(c.at[n][4]) for n,_ in c.bl)+')'*len(c.bl)
     def whole(c):
@@ -879,9 +882,105 @@ theorem p02_fixed {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.
 
 #guard_axioms p02_fixed
 '''.replace('@K@',str(c.parse_tls)).replace('@TOP@',str(max(p['va']+p['memsz'] for p in c.f.ph if p['type']==1))))
+    def coverage_part(c):
+        """The coverage: every item of the held relocated tables and statics is reached by a test, or is in `notTied`; and every function has code. In pieces of 8 tables."""
+        NS='ProverAsm.P02CertSrc.'
+        un=c.L.get('U',[]); assert un==[],('items that no test reaches',un)
+        nt=175; n=8; pieces=(nt+n-1)//n; per=4
+        for g0 in range(0,pieces,per):
+            m=c.add(Mod(G+f'CovP{g0//per}',[G+'Look',NS+'Coverage','ProverAsm.Witness.ImageSplit','ProverAsm.Heavy'],'Cert','the held tables reached by the tests, a piece',' Wave.L '+NS.rstrip('.')))
+            for i in range(g0,min(pieces,g0+per)):
+                m.t.append(f'\ntheorem cov{i} : untiedW certTests ((heldTables.drop ({i} * {n})).take {n}) = [] := by\n  decide +kernel\n')
+        wl=next(e for e in c.L['T.slo'] if c.adr[e[0]]+int(e[1])==0x1a5178)[0]
+        tb="_RNvNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5hints12bounded_dlog5TABLE"
+        nS,nT=0,0
+        m=c.add(Mod(G+'Coverage',[G+f'CovP{k}' for k in range((pieces+per-1)//per)]+[G+'Look',G+'Code',NS+'Coverage',NS+'HasCode','ProverAsm.Witness.ImageSplit','ProverAsm.Heavy'],'Cert','**the coverage of the held tables by the tests**',' Wave.L '+NS.rstrip('.')))
+        m.t.append(f'''
+theorem coverage : untiedNamed = notTied := by
+  have h : untiedW certTests heldTables = [] := by
+    have hl : heldTables.length = {nt} := by decide +kernel
+    refine untiedW_chunks _ {n} {pieces} _ (by omega) fun i hi ↦ ?_
+    have hi' : i < {pieces} := by
+      rw [hl] at hi
+      omega
+    interval_cases i
+    · {(chr(10)+"    · ").join(f"exact cov{i}" for i in range(pieces))}
+  unfold untiedNamed
+  rw [h]
+  rfl
+
+theorem code_covered : (fs.map fnSec).all hasCode = true := by
+  decide +kernel
+
+/-- Control: the table of `WHIR_QUERIES` without the tests of `targetImage` has items that no test reaches. -/
+theorem cov_no_targets : 1 ≤ (untiedW (Tests.mk\' {{}} staticBytes staticWords) (heldTables.filter fun t ↦ t.1 == "{wl}")).length := by
+  decide +kernel
+
+/-- Control: the static `bounded_dlog::TABLE` without the first bytes and words of the statics. -/
+theorem cov_no_statics : 1 ≤ (untiedW (Tests.mk\' targetImage [] []) (heldTables.filter fun t ↦ t.1 == "{tb}")).length := by
+  decide +kernel
+
+/-- Control: the same static with one plain byte of the held list changed. -/
+theorem cov_one_byte : 1 ≤ (untiedW certTests ((heldTables.filter fun t ↦ t.1 == "{tb}").map fun t ↦ (t.1, flipFirst t.2))).length := by
+  decide +kernel
+
+#guard_axioms coverage
+#guard_axioms code_covered
+#guard_axioms cov_no_targets
+#guard_axioms cov_no_statics
+#guard_axioms cov_one_byte
+''')
+    def places_apart_part(c):
+        """The relocated objects, the statics and the pinned tables are apart: the witness is a chain of intervals (one per label of `ownPlaces`, its hull; name 0 for runs of pinned tables) that the kernel checks (`apartFast`)."""
+        NS='ProverAsm.P02CertSrc.'
+        hull={}
+        for e in c.L['O.o']:
+            a=c.adr[e[0]]+int(e[1]); z=a+int(e[2]); lo,hi=hull.get(e[0],(a,z)); hull[e[0]]=(min(lo,a),max(hi,z))
+        iv=sorted((lo,hi,key(l)) for l,(lo,hi) in hull.items())
+        for x,y in zip(iv,iv[1:]):
+            if x[1]>y[0]: raise SystemExit(f'objects of two labels meet: {x} {y}')
+        bs=sorted((c.adr[e[0]],c.adr[e[0]]+int(e[1])) for k in range(100) if f'R.{k}' in c.L for e in c.L[f'R.{k}'])
+        runs=[]
+        for lo,hi in bs:
+            if runs and lo<=runs[-1][1]: runs[-1][1]=max(runs[-1][1],hi)
+            else: runs.append([lo,hi])
+        allv=sorted(iv+[(lo,hi,0) for lo,hi in runs])
+        for x,y in zip(allv,allv[1:]):
+            if x[1]>y[0]: raise SystemExit(f'a pinned table meets an object: {x} {y}')
+        def tr(a,b):
+            if a>=b: return 'KTree.tip'
+            j=(a+b)//2; lo,hi,nm=allv[j]; return f'(KTree.node {N(lo)} {N(nm)} {N(hi)} {tr(a,j)} {tr(j+1,b)})'
+        m=c.add(Mod(G+'PlacesApart',[G+'Look',NS+'PlacesApart','ProverAsm.Witness.ImageSplit','ProverAsm.Heavy'],'Cert','**the objects are apart**',' Wave.L '+NS.rstrip('.')))
+        m.t.append('\nnoncomputable def placesW : KTree :=\n  '+wrap(tr(0,len(allv)))+'\n')
+        m.t.append(f'''
+theorem places_apart_ok : placesApartK placesW (fun l ↦ lk (labelKey l)) = true := by
+  decide +kernel
+
+/-- Control: the first interval moved one byte up into the next one is refused. -/
+theorem places_apart_moved : placesApartK (match placesW with | .node k i a l r => .node (k + 1) i (a + 1) l r | t => t) (fun l ↦ lk (labelKey l)) = false := by
+  decide +kernel
+
+#guard_axioms places_apart_ok
+#guard_axioms places_apart_moved
+''')
+    def places_old_part(c):
+        """`LinkedPlaces` of the frozen text (patch 1r4) on the held `proverRelro`, `proverData`, with the old `tableAlign`, in numbers."""
+        NS='ProverAsm.P02CertSrc.'
+        m=c.add(Mod(G+'PlacesOld',[G+'Look',NS+'PlacesOld','ProverAsm.Witness.ImageSplit','ProverAsm.Heavy'],'Cert','**LinkedPlaces of the frozen text, in numbers**',' Wave.L '+NS.rstrip('.')))
+        m.t.append('''
+theorem places_old_ok : placesNatK (fun l ↦ lk (labelKey l)) pinnedRelro pinnedData = true := by
+  decide +kernel
+
+/-- Control: with main\'s alignment (1) in place of the old one the test would pass trivially; the old one (8) is refused for an address one too large. -/
+theorem places_old_moved : placesNatK (fun l ↦ (lk (labelKey l)).map (· + 1)) pinnedRelro pinnedData = false := by
+  decide +kernel
+
+#guard_axioms places_old_ok
+#guard_axioms places_old_moved
+''')
     def end_mod(c):
         """The end statement: `LinkedFileFacts` for the bytes of the tree, from the parser's part and the certificate's."""
-        m=c.add(Mod(G+'End',[G+'Parse',G+'Closed',G+'CodeAll',G+'Names',G+'First',G+'Wholes',G+'Places',G+'Statics','ProverAsm.P02CertSrc.LinkedFile','ProverAsm.Heavy'],'Cert','**the end statement of the certificate**',' Wave.L ProverAsm.P02CertSrc'))
+        m=c.add(Mod(G+'End',[G+'Parse',G+'Closed',G+'CodeAll',G+'Names',G+'First',G+'Wholes',G+'Places',G+'Statics',G+'Coverage',G+'PlacesApart',G+'PlacesOld','ProverAsm.P02CertSrc.LinkedFile','ProverAsm.Heavy'],'Cert','**the end statement of the certificate**',' Wave.L ProverAsm.P02CertSrc'))
         m.t.append('''
 /-- **The linked file, by the kernel.** For the bytes `bs` of the tree `S.C` (the premise `hb`): the bridge\'s parser accepts them (the parser\'s part, proved from the literals), and the layout, the
 stop entries, the cut tables, the objects of both images and the code of every section are as `LinkedFileFacts` says.
@@ -908,7 +1007,11 @@ theorem linked_file {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t 
     obtain rfl := uniq g hg
     rw [hph]
     decide +kernel
-  refine ⟨⟨f, hf, hmach, hstack⟩, fun g hg ↦ ?_, fun g hg ↦ ?_, Cert.layout, Cert.stops, Cert.linked, fun g hg ↦ ?_, Cert.first hN hf hph, hfile.2.2.2 _ hf hmach hstack, fun g hg ↦ ?_, fun g hg ↦ ?_, fun g hg ↦ ?_, fun g hg ↦ ?_, Wave.L.functions_ok, pinned_entries, linked_places, hint, fun g hg ↦ ?_, fun g hg ↦ ?_, fun g hg ↦ ?_⟩
+  refine ⟨⟨f, hf, hmach, hstack⟩, fun g hg ↦ ?_, fun g hg ↦ ?_, Cert.layout, Cert.stops, Cert.linked, fun g hg ↦ ?_, Cert.first hN hf hph, hfile.2.2.2 _ hf hmach hstack, fun g hg ↦ ?_, fun g hg ↦ ?_, fun g hg ↦ ?_, fun g hg ↦ ?_, Wave.L.functions_ok, pinned_entries, linked_places, hint, fun g hg ↦ ?_, fun g hg ↦ ?_, fun g hg ↦ ?_, ⟨coverage, code_covered⟩, (by
+    have := placesApart_of places_apart_ok
+    rwa [show (fun l ↦ lk (labelKey l)) = layoutAddr (specOf fs ts) (layOf fs ts) Xs from funext fun l ↦ (Cert.address l).symm] at this), (by
+    have := placesNat_of_tests places_old_ok
+    rwa [show (fun l ↦ lk (labelKey l)) = layoutAddr (specOf fs ts) (layOf fs ts) Xs from funext fun l ↦ (Cert.address l).symm] at this)⟩
   · obtain rfl := uniq g hg
     exact ⟨hN.dyn, hN.now, hN.loader⟩
   · obtain rfl := uniq g hg
