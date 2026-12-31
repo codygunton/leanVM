@@ -35,7 +35,7 @@ variable [Host] {x : MachineData} {env : BitVec 64} {c : Capture} {B : Nat → U
 /-- **A worker's `drain` at `replicate`'s site, from one entry, up to `M`**: the clause of `WorkerHyp.drain`, from
 `repl_drain_safe`, with `hkeep` from `worker_keepOn`. -/
 theorem repl_worker_drain (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.ReplicateClosure1Closure0.code kr)
-    (hbud : rt.budget ≤ Smc) (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
+    (hbud : rt.budget ≤ Smc) (hC0 : MemCalls rt.loose Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb st st' o, Spawn tb st st' o → ¬ MemPc st.pc)
     (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
     (g : Geo x) (hT0 : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : (replJob env c).tasks + 4096 ≤ 2 ^ 64)

@@ -346,8 +346,7 @@ theorem Lone.up (h : Lone D W c m0 K γ d) (hT : D.T = 1) (hw : c.worker = 0) {T
 /-- **A claim of a `LocalJob` alone**, for a dispatch of one worker: from the trampoline's entry at `m0`, whose memory
 is the dispatch's, to a stop or to the claim's return. The caller has `T` workers. -/
 theorem LocalJob.lone {Stp : MachineState → Prop} (J : LocalJob D True A R W Q n B) (hT : D.T = 1)
-    (L : LoneLib D.rt (D.tbs c.worker)) (E : LocalJob.EntryOk D)
-    (E : LocalJob.EntryOk D) (hstop : ∀ st, D.stop st → Stp st) (hc : ClaimOf D.T D.job.tasks c)
+    (L : LoneLib D.rt (D.tbs c.worker)) (E : LocalJob.EntryOk D) (hstop : ∀ st, D.stop st → Stp st) (hc : ClaimOf D.T D.job.tasks c)
     (hpre : ClaimPre D.S D.job D.cell (fun _ => True) (fun _ => False) (fun _ _ => True) c m0)
     (hsp : rspOf m0 = D.stk c.worker) (hid : D.idsOk → WordAt m0.dmem (D.idAt c.worker) 8 c.worker)
     (hm : m0.dmem = D.mem) {T : Nat} (h0 : 0 < T) (ht : TlsScratch D.σ T D.tbs D.off D.lines D.mem)
@@ -364,7 +363,7 @@ theorem LocalJob.lone {Stp : MachineState → Prop} (J : LocalJob D True A R W Q
   have hB := J.start c m0 (lineTok (D.lines c.worker)) hc hpre hsp hid (fun _ _ => by rw [hm])
     (fun _ _ hq => by rw [hm]; exact hq) ⟨D.lines c.worker, by rw [hm]; exact (E.tls _ hc.2.2).1, rfl⟩
   have hn := J.pos c
-  refine (J.lone_from L hstop hc hsp (n c - 1) 0 (loneGhost D) ⟨m0, D.job.entry⟩ (by omega) hB ⟨by
+  refine (J.lone_from L E hstop hc hsp (n c - 1) 0 (loneGhost D) ⟨m0, D.job.entry⟩ (by omega) hB ⟨by
     show GhostOk D.rt D.T (loneGhost D) m0.dmem
     rw [hm]
     exact g0, by

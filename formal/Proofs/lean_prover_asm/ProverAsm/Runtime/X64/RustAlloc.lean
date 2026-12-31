@@ -599,7 +599,7 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S) 
       omega
     have hPre : PosixMemalignPre rt Sp σ0 st1.data ∧ CallRule st1.data := by
       refine ⟨⟨hPc, by rw [hrsi]; exact palign.1, fun i hi => ?_, by unfold NoWrap; omega,
-        fun i hi => ⟨?_, ?_⟩, fun l hl i hi hin => ?_, by rw [hrdx]; exact hpos⟩, (by call_rule hm.df.trans hdf)⟩
+        fun i hi => ⟨?_, ?_⟩, fun l hl i hi hin => ?_, by rw [hrdx]; exact hpos⟩, (by call_rule hm.df.trans hdf.df)⟩
       · exact hk1 _ (stack_ok hpre (a := reg st1.data .rdi + BitVec.ofNat 64 i)
           (by have := hob i hi; omega) (by have := hob i hi; omega)).1
       · exact (stack_ok hpre (a := reg st1.data .rdi + BitVec.ofNat 64 i) (by have := hob i hi; omega)
@@ -722,7 +722,7 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S) 
     obtain ⟨d, pc⟩ := st
     simp only [Stop.Ok] at hpc
     subst hpc
-    refine Eventually.mono (hmal σ0 d ⟨hPc, hpos', (by call_rule hm.df.trans hdf)⟩)
+    refine Eventually.mono (hmal σ0 d ⟨hPc, hpos', (by call_rule hm.df.trans hdf.df)⟩)
       fun st' ⟨h1, h2, ⟨σ', hal⟩, hdf'⟩ =>
       ⟨h1.trans (ProverX64V3Clmul.Runtime.retOf_congr hrsp fun i _ => by rw [hd]), by
         rw [h2, hrsp], ⟨σ', ?_⟩, hdf'⟩

@@ -1,7 +1,9 @@
 module
 
 public import ProverX64V3Clmul.BitFold.NibFin
+public import ProverAsm.Runtime.X64.CallRule
 import Elf.X64.Sym.Cfg.RtPost
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `BitFold::new` on x86v3clmul meets its contract
@@ -68,7 +70,7 @@ theorem MalAt.run (he : Entry c) (hr : c.real) (ht : ∀ σ bl, c.tie σ bl) (hm
   obtain ⟨hpc, hsp, hn, hpos, hdf, hrt, hk⟩ := h
   simp only at hpc
   subst hpc
-  refine (hmal σ' m ⟨he.rtPre_call hr hrt hsp hk, by rw [hn]; exact hpos, hdf⟩).mono fun st2 ⟨h1, h2, ⟨σ'', hal⟩, hdf2⟩ ↦ ?_
+  refine (hmal σ' m ⟨he.rtPre_call hr hrt hsp hk, by rw [hn]; exact hpos, (by call_rule hdf)⟩).mono fun st2 ⟨h1, h2, ⟨σ'', hal⟩, hdf2⟩ ↦ ?_
   rw [hn] at hal
   refine ⟨h1, h2, hdf2, .of hal.1, σ'', ?_⟩
   rcases hal.2 with ⟨h0, hlive⟩ | ⟨h0, hH, -, hlive⟩
@@ -82,21 +84,38 @@ theorem new_spec (hp : Placed code k) {rt : Runtime} {S : Nat} (hmal : MallocSpe
   intro σ ws m0 hpre
   let c : Call := ⟨True, fun _ _ ↦ True, rt, S, σ, ws, m0⟩
   have he : Entry c := Entry.of hpre
-  have hI : InK X64.Conf.all (fun _ ↦ True) c :=
-    ⟨fun _ _ ↦ ⟨trivial, trivial⟩, fun _ _ ↦ ⟨trivial, trivial⟩, fun _ _ ↦ trivial, fun _ _ _ _ ↦ trivial, fun _ _ ↦ ⟨trivial, trivial⟩⟩
+  have hinv0 : rt.Inv σ m0.dmem := hpre.1.2.1
+  have hfree : ∀ {σ' : RtState} {d : DataMem} {q : BitVec 64}, rt.Inv σ' d → ¬ σ'.own q → ∀ b, ¬ rt.Fixes q b := fun hi hn b hb ↦ hn (hb _ _ hi).1
+  have hI : InK (X64.Conf.fix rt) (fun q ↦ ∀ b, ¬ rt.Fixes q b) c :=
+    ⟨fun q hq ↦ ⟨trivial, hfree hinv0 (hpre.1.2.2.2.1 q hq)⟩, fun q hq ↦ ⟨trivial, hfree hinv0 (by
+        have := hpre.2.2.2.2.2.2.2.1.2.2 _ hq
+        unfold off at this
+        rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this)⟩,
+      fun _ _ ↦ trivial, fun _ _ _ _ ↦ trivial, fun _ h ↦ ⟨trivial, h⟩⟩
+  -- After a call of `malloc` the fixed bytes are in place, and none of them is in the block handed out.
+  have key : ∀ {σ' : RtState} {bl : List (BitVec 64 × Nat)} {n : Nat} {st st' : MachineState}, MalRet c σ' bl n st st' →
+      rt.DataOk (fun _ ↦ False) st'.data.dmem ∧ (reg st'.data .rax ≠ 0 → ∀ q, InRange (reg st'.data .rax) n q → ∀ b, ¬ rt.Fixes q b) := fun h ↦ by
+    obtain ⟨-, -, -, -, σ2, hc⟩ := h
+    have hi : RtAt rt σ2 _ := by rcases hc with ⟨_, h⟩ | ⟨_, h⟩ <;> exact h.at' trivial
+    refine ⟨.of_inv hi.1 fun _ h ↦ h.elim, fun hne q hq ↦ ?_⟩
+    rcases hc with ⟨h0, _⟩ | ⟨_, h⟩
+    · exact absurd h0 hne
+    · have := hi.2.1.1 _ (by rw [h.live]; exact List.mem_cons_self) _ hq
+      rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
+      exact hfree hi.1 this
   rw [hp.label (j := 0) (by rfl), Nat.add_zero]
-  refine eventually_trans _ _ _ _ (entry_call hp he hI (entry_at he trivial)) fun st1 h1 ↦ ?_
+  refine Eventually.bind (X64.Conf.fix_run (entry_call hp he hI (entry_at he trivial)) (.of_inv hinv0 fun _ h ↦ h.elim)) fun st1 ⟨h1, _⟩ ↦ ?_
   rcases h1 with h1 | ⟨hM, hB⟩
   · exact .done _ (.inr h1)
-  refine eventually_trans _ _ _ _ (hM.run he trivial (fun _ _ ↦ trivial) hmal) fun st2 h2 ↦ ?_
-  obtain ⟨g2, hA2⟩ := hB (fun _ ↦ True) st2 h2 fun _ _ _ ↦ trivial
-  refine eventually_trans _ _ _ _ (tabs_run hp he hI hset.toCallR hcpy.toCallR hA2) fun st3 h3 ↦ ?_
+  refine Eventually.bind (hM.run he trivial (fun _ _ ↦ trivial) hmal) fun st2 h2 ↦ ?_
+  obtain ⟨g2, hA2⟩ := hB _ st2 h2 (key h2).2
+  refine Eventually.bind (X64.Conf.fix_run (tabs_run hp he hI hset.toCallR hcpy.toCallR hA2) (key h2).1) fun st3 ⟨h3, hd3⟩ ↦ ?_
   rcases h3 with h3 | ⟨g3, hA3⟩
   · exact .done _ (.inr h3)
-  refine eventually_trans _ _ _ _ (tabDone_call hp he hI hA3) fun st4 ⟨σ', hM4, hB4⟩ ↦ ?_
-  refine eventually_trans _ _ _ _ (hM4.run he trivial (fun _ _ ↦ trivial) hmal) fun st5 h5 ↦ ?_
-  obtain ⟨g5, hA5⟩ := hB4 (fun _ ↦ True) st5 h5 fun _ _ _ ↦ trivial
-  exact Eventually.monoR (nibs_run hp he hI hA5) fun st h ↦ h.imp_left fun h ↦ h.post trivial
+  refine Eventually.bind (X64.Conf.fix_run (tabDone_call hp he hI hA3) hd3) fun st4 ⟨⟨σ', hM4, hB4⟩, _⟩ ↦ ?_
+  refine Eventually.bind (hM4.run he trivial (fun _ _ ↦ trivial) hmal) fun st5 h5 ↦ ?_
+  obtain ⟨g5, hA5⟩ := hB4 _ st5 h5 (key h5).2
+  exact (X64.Conf.fix_run (nibs_run hp he hI hA5) (key h5).1).monoR fun st h ↦ h.1.imp_left fun h ↦ h.post trivial
 
 end
 

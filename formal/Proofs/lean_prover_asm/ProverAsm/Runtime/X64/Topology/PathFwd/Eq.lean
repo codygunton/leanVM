@@ -126,7 +126,7 @@ theorem eq_spec (hp : NativeRustcX64.Placed code k) (hk : Kraken.label! eqLabel 
     ⟨h.stk, Nat.le_trans (Nat.le_add_right _ _) hS, Nat.le_refl _, fun _ h ↦ (nomatch h), fun _ h ↦ h.elim⟩
   have F' : Fn S 32 8 NoG rs m0 := F.re (by decide) (by decide)
   have z : ∀ x : BitVec 64, x + BitVec.ofNat 64 0 = x := fun x ↦ BitVec.add_zero x
-  refine In.walk (kp := kp) hp F (st := ⟨m0, _⟩) (.start F h.df) [] (Rs m0) (fun r hr ↦ ?_) .nil (fun _ h ↦ nomatch h)
+  refine In.walk (kp := kp) hp F (st := ⟨m0, _⟩) (.start F h.df.df) [] (Rs m0) (fun r hr ↦ ?_) .nil (fun _ h ↦ nomatch h)
       wEntry 29 []
     (by decide +kernel) ⟨rfl, rfl, rfl, rfl, trivial⟩ rfl hk
     (fun E hE ↦ ⟨((hE.ptr (r := 0) (o := 32) rfl rfl).trans fr_top).symm, (hE.ptr0 (r := 1) rfl).symm,

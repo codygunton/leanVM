@@ -4,6 +4,8 @@ public import ProverX64V3Clmul.Ntt.Replicate.Values
 public import ProverX64V3Clmul.Ntt.Replicate.Copy
 public import ProverX64V3Clmul.Calib.RunIn
 public import ProverAsm.Runtime.X64.CallR
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `replicate`'s task loop: a task
@@ -263,8 +265,8 @@ theorem copy_then {C : X64.Conf} (hC : R.In C) (hmc : X64.MemcpyR C R.S) {t : Na
       omega)
   have hmapF : Mapped st1.data.dmem R.F 8 := fun i hi ↦
     hkept1 _ (hwf.mapped 0 R.F 72 rfl i (by omega))
-  have hpre : MemcpyPre st1.data ∧ StackOk st1.data R.S ∧ st1.data.df = false := by
-    refine ⟨⟨⟨by omega, by rw [hrsp1]; omega, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩, ⟨?_, ?_, ?_⟩, hm1.df.trans hd.df⟩
+  have hpre : MemcpyPre st1.data ∧ StackOk st1.data R.S ∧ CallRule st1.data := by
+    refine ⟨⟨⟨by omega, by rw [hrsp1]; omega, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩, ⟨?_, ?_, ?_⟩, (by call_rule hm1.df.trans hd.df)⟩
     · rw [hrsp1, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
       exact hmapF
     · rw [hdst, hcnt, hn8]
@@ -297,13 +299,13 @@ theorem copy_then {C : X64.Conf} (hC : R.In C) (hmc : X64.MemcpyR C R.S) {t : Na
     · unfold scratchRet at hq
       rw [hrsp1] at hq
       exact (hC.stack q (stack_in h (below_in h hq))).1
-  have hwr : ∀ q, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat q ∨ scratch st1.data R.S q → C.Wr q := by
+  have hwr : ∀ q, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat q ∨ scratchRet st1.data R.S q → C.Wr q := by
     rintro q (hq | hq)
     · rw [hdst, hcnt, hn8] at hq
       exact hC.dst t hd.lo_le hhi hns q hq
-    · unfold scratch at hq
+    · unfold scratchRet at hq
       rw [hrsp1] at hq
-      exact (hC.stack q (stack_in h (below_in h (below_sub h hq)))).2
+      exact (hC.stack q (stack_in h (below_in h hq))).2
   refine NativeRustcX64.Sym.Cfg.call_thenR hpc1 hmc ⟨hpre.1, hpre.2.1, hpre.2.2, hrd, hwr⟩ fun st2 hpc2 hrsp2 hQ ↦
       .done _ ?_
   obtain ⟨⟨⟨dd, ⟨-, hcopyd, hsamed, hsaved⟩, hscr⟩, hkept2⟩, hdf2⟩ := hQ

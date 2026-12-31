@@ -214,6 +214,8 @@ structure Room (x : Res) (d : DataMem) : Prop where
 
 /-- **The run's own bytes are the relation's.** -/
 structure Acc (C : X64.Conf) (x : Res) : Prop where
+  /-- RSP is aligned at the calls of `memcpy` and `free`. -/
+  al : x.base.toNat % 16 = 8
   frame : ∀ i < 136, C.Rd (x.base + BitVec.ofNat 64 i) ∧ C.Wr (x.base + BitVec.ofNat 64 i)
   cell : ∀ i < 16, C.Rd (x.cell + BitVec.ofNat 64 i) ∧ C.Wr (x.cell + BitVec.ofNat 64 i)
   got : ∀ l ∈ got3, ∀ i < 8, C.Rd (gotAddr l + BitVec.ofNat 64 i)
@@ -259,7 +261,7 @@ structure Copy (C : X64.Conf) (x : Res) (S : Nat) (q : BitVec 64) (d : DataMem) 
   oldOff : Apart x.ptr x.old x.base 136
   got : ∀ a, InRange q x.old a ∨ InRange (x.base - BitVec.ofNat 64 S) S a → GotApart a 1
   rd : ∀ a, InRange x.ptr x.old a ∨ InRange (x.base - BitVec.ofNat 64 S) (S + 8) a → C.Rd a
-  wr : ∀ a, InRange q x.old a ∨ InRange (x.base - BitVec.ofNat 64 S) S a → C.Wr a
+  wr : ∀ a, InRange q x.old a ∨ InRange (x.base - BitVec.ofNat 64 S) (S + 8) a → C.Wr a
 
 /-- **At the entry of `free`** of the old lines; `d` is the memory at `posix_memalign`'s return. The new block `q` holds
 the old lines. -/
@@ -1184,7 +1186,7 @@ theorem regrow (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFini
       rw [eS] at hap
       omega
   -- `memcpy`
-  refine call_leafR hpc1 hcpy ⟨hpre, hst1, (by call_rule hM1.df), fun a ha => ?_, fun a ha => ?_⟩ ?_
+  refine call_leafR hpc1 hcpy ⟨hpre, hst1, (.of (by rw [hsp1]; exact hA.al) hM1.df), fun a ha => ?_, fun a ha => ?_⟩ ?_
   · rw [hsi1, hdx1] at ha
     unfold scratchRet at ha
     rw [hsp1] at ha

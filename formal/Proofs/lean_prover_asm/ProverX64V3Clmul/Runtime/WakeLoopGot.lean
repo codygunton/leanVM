@@ -359,7 +359,7 @@ theorem wake_parkG {k : Nat} (hp : Placed code k) (W : WakeCodeG code R) {Sw : N
     have hrsi : reg dm .rsi = pk := (hm'.regs .rsi _ hsi1).trans (parker_eval (hm0.aliases (.load 1 0 8) 2 (-40) rfl))
     refine callAt_leaf (env := env) hpc' (l := "syscall") ht15 hwake
       ⟨⟨hstk, hrdi, hrdx, by rw [hrsi]; exact fun i hi ↦ hwm.1 _ (hpkMap i hi), by rw [hrsi]; exact hpkAl,
-        by rw [hrspm, BitVec.sub_add_cancel]; exact fun i hi ↦ hwm.1 _ (hc.frMapped i hi)⟩, (by call_rule hm'.df.trans hdf)⟩ fun st2 hpc2 hrsp2 hq ↦ ?_
+        by rw [hrspm, BitVec.sub_add_cancel]; exact fun i hi ↦ hwm.1 _ (hc.frMapped i hi)⟩, (.of (by rw [hrspm, slot_toNat hF8]; have := hc.al; omega) (hm'.df.trans hdf))⟩ fun st2 hpc2 hrsp2 hq ↦ ?_
     obtain ⟨⟨hso, hsv⟩, hdf2⟩ := hq
     have hw2 : Woken wp T (wakeSt F Sw) d1 st2.data.dmem := hwm.of_st hsv.2 fun q hq' ↦ hso q fun hs ↦ hq' (by
       unfold scratch at hs

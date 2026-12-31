@@ -144,7 +144,7 @@ its layout registers (R8, R9), with RCX the new capacity. -/
 def FgCore [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (h : VecHdr)
     (m : MachineData) : Prop :=
   let out := reg m .rdi
-  m.df = false ∧ RtPre rt S σ m ∧ (reg m .rcx).toNat = max (2 * h.cap.toNat) 4 ∧
+  CallRule m ∧ RtPre rt S σ m ∧ (reg m .rcx).toNat = max (2 * h.cap.toNat) 4 ∧
     8 ≤ nbOf size m ∧ BlocksLive σ m.dmem (old size m) ∧ Mapped m.dmem out 24 ∧ NoWrap out 24 ∧
     Apart out 24 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
     (∀ i < 24, ¬σ.own (out + BitVec.ofNat 64 i)) ∧
@@ -483,7 +483,7 @@ theorem entry_call {al : Nat} {tr : MachineState → (MachineState → Prop) →
       omega)) hr8 hr9
     have hrsf : (rspOf st1.data - BitVec.ofNat 64 Sf).toNat = (rspOf m0).toNat - 48 - Sf := by
       rw [hrsp, rsp_sub (by rw [h48]; omega), h48]
-    refine ⟨hm.df.trans hA.p, hPc, by rw [hrcx1]; exact hncap, hnb, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨(by call_rule hm.df.trans hA.p), hPc, by rw [hrcx1]; exact hncap, hnb, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [hold1]
       exact fun b hb => ⟨(hpre.2.2.2.2.1 b hb).1, fun i hi => hk1 _ ((hpre.2.2.2.2.1 b hb).2.1 i hi),
         (hpre.2.2.2.2.1 b hb).2.2⟩
@@ -805,7 +805,7 @@ theorem grow_one_fg {sym : Label} (hp : NativeRustcX64.Placed code k) (hsym : co
     rw [h8, BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
   have hr9 : (reg m .r9).toNat = size := by
     rw [h9 size rfl, BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt hsz64
-  exact ⟨⟨(by call_rule hc.1), hc.2.1, ⟨by omega, by omega⟩, hr9, hc.2.2.2⟩, hr8⟩
+  exact ⟨⟨hc.1, hc.2.1, ⟨by omega, by omega⟩, hr9, hc.2.2.2⟩, hr8⟩
 
 end
 

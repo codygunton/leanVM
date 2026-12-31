@@ -9,6 +9,7 @@ public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.FoldGroup8
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.FoldGroup16
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.FoldGroup32
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.FoldGroup64
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `open::fold_group::<N>`'s contract (x86-64)
@@ -126,7 +127,7 @@ bytes data memory apart from the stack. -/
 def FoldGroupPre [Kraken.Labels] (N S : Nat) (ws : List E) (cs : List K) (n : Nat)
     (slots : List Nat) (start : Nat) (out : BitVec 64) (m : MachineData) : Prop :=
   ∃ nib, let f := reg m .rdi; let cp := reg m .rsi
-  StackOk m S ∧ m.df = false ∧ ws.length = 8 * N ∧
+  StackOk m S ∧ CallRule m ∧ ws.length = 8 * N ∧
     FoldBitFoldAt m.dmem N f nib ws ∧ KsAt m.dmem cp cs ∧ (reg m .rdx).toNat = cs.length ∧
     (reg m .rcx).toNat = n ∧ FoldArgs N slots start out m ∧
     (∀ s ∈ slots, s * n + start < 2 ^ 64) ∧

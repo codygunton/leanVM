@@ -250,7 +250,7 @@ theorem malloc_call [Host] {S : Nat} (hmal : MallocSpec rt S) {st : MachineState
         σ'.live = (reg st'.data .rax, (reg st.data .rdi).toNat) :: σ.live)) →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st :=
-  Eventually.bind (Spec.apply (hmal σ) hpc ⟨hpre, hpos, (by call_rule hdf)⟩)
+  Eventually.bind (Spec.apply (hmal σ) hpc ⟨hpre, hpos, hdf⟩)
     fun st' ⟨h1, h2, ⟨⟨σ', hpost, ha, hh⟩, h4⟩⟩ ↦ cont st' σ' h1 h2 (saved_own hpost) h4 (Frame.of_post hpost hh)
       (ha.imp id fun ⟨a, b, _, c⟩ ↦ ⟨a, b, c⟩)
 
@@ -278,7 +278,7 @@ theorem memset_call [Host] {S : Nat} (hms : MemsetSpec rt S) {st : MachineState}
     obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange h
     exact hap i hi
   refine Eventually.bind (Spec.apply hms hpc ⟨⟨StackOk.zero hpre.1, hM, hN,
-      apart_ret_of_not_scratchRet hpre.1 hN hn hap⟩, hpre.1, .of_rt hdf hpre fun q hq ↦ ?_⟩)
+      apart_ret_of_not_scratchRet hpre.1 hN hn hap⟩, hpre.1, .of_rt hdf hpre fun q hq ↦ by obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq; exact hown i hi⟩)
     fun st' ⟨h1, h2, hup, hdf'⟩ ↦ ?_
   obtain ⟨⟨d, ⟨-, hb, hs, hsv⟩, hsd⟩, hk⟩ := hup
   have hso : SameOutside st.data.dmem st'.data.dmem (fun p ↦ scratch st.data S p ∨
@@ -329,7 +329,7 @@ theorem memcpy_call [Host] {S : Nat} (hmc : MemcpySpec rt S) {st : MachineState}
     obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange h
     exact hap i hi
   refine Eventually.bind (Spec.apply hmc hpc ⟨⟨StackOk.zero hpre.1, hM, hsM, hN, hsN, hds,
-      apart_ret_of_not_scratchRet hpre.1 hN hn hap⟩, hpre.1, .of_rt hdf hpre fun q hq ↦ ?_⟩)
+      apart_ret_of_not_scratchRet hpre.1 hN hn hap⟩, hpre.1, .of_rt hdf hpre fun q hq ↦ by obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq; exact hown i hi⟩)
     fun st' ⟨h1, h2, hup, hdf'⟩ ↦ ?_
   obtain ⟨⟨d, ⟨-, hb, hs, hsv⟩, hsd⟩, hk⟩ := hup
   have hso : SameOutside st.data.dmem st'.data.dmem (fun p ↦ scratch st.data S p ∨
@@ -378,7 +378,7 @@ theorem posix_memalign_call [Host] {S : Nat} (hpm : PosixMemalignSpec rt S) {st 
         ((reg st'.data .rax).setWidth 32 ≠ 0 ∧ σ'.live = σ.live) →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st :=
-  Eventually.bind (Spec.apply (hpm σ) hpc ⟨⟨hpre, hal, hM, hN, hout, hgot, hpos⟩, (by call_rule hdf)⟩)
+  Eventually.bind (Spec.apply (hpm σ) hpc ⟨⟨hpre, hal, hM, hN, hout, hgot, hpos⟩, hdf⟩)
     fun st' ⟨h1, h2, ⟨σ', ha, hh0⟩, h4⟩ ↦ by
       rcases ha with ⟨he, q, hpost, hng, hw, hh, hq, hl⟩ | ⟨he, hpost, hl⟩
       · have hf := Frame.of_post hpost hh0
@@ -415,7 +415,7 @@ theorem calloc_call [Host] {S : Nat} (hca : CallocSpec rt S) {st : MachineState}
           σ.live)) →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st :=
-  Eventually.bind (Spec.apply (hca σ) hpc ⟨hpre, hpos, (by call_rule hdf)⟩)
+  Eventually.bind (Spec.apply (hca σ) hpc ⟨hpre, hpos, hdf⟩)
     fun st' ⟨h1, h2, ⟨σ', ⟨hpost, ha, hh⟩, hz⟩, h4⟩ ↦ cont st' σ' h1 h2 (saved_own hpost) h4
       (Frame.of_post hpost hh) (ha.imp id fun ⟨a, b, _, c⟩ ↦ ⟨a, b, (hz a).2, c⟩)
 

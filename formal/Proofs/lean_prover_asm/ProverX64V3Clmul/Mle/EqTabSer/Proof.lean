@@ -225,7 +225,7 @@ theorem eq_table_serial_spec (hp : Placed code k) {kf : Nat}
       rw [inRange_iff (by omega)]
       omega)
   have k01 : Kept m0.dmem m1.dmem := hm1.kept_ro hwf0
-  have hdf1 : m1.df = false := hm1.df.trans hpre.df
+  have hdf1 : m1.df = false := hm1.df.trans hpre.df.df
   -- `malloc`'s stack is the entry's.
   have hscr1 : ∀ p, InRange (rspOf m1 - BitVec.ofNat 64 S) (S + 8) p →
       R - (S + 64) ≤ p.toNat ∧ p.toNat < R - 56 := fun p h ↦ by

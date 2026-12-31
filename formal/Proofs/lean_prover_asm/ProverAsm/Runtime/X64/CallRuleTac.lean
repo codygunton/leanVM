@@ -40,6 +40,8 @@ open Lean Meta Elab Tactic
 structure CallFacts where
   align : Array (Expr × Expr) := #[]
   rsp : Array (Expr × Expr × Expr) := #[]
+  /-- Numbers known to be multiples of 16: a frame's size that is a variable. -/
+  mods : Array (Expr × Expr) := #[]
 
 private def stops : List Name := [``LE.le, ``LT.lt, ``Not, ``Ne, ``Or, ``Exists, ``Iff, ``GE.ge, ``GT.gt, ``HEq, ``Membership.mem, ``Dvd.dvd, ``List.Perm, ``List.Pairwise]
 
@@ -60,6 +62,11 @@ partial def collectCallFacts (p ty : Expr) (fuel : Nat) : StateRefT CallFacts Me
         if ← isDefEq pat ty then
           let m ← instantiateMVars m
           modify fun s ↦ { s with align := s.align.push (m, p) }
+        else
+          let n ← mkFreshExprMVar (mkConst ``Nat)
+          if ← isDefEq (← mkEq (← mkAppM ``HMod.hMod #[n, mkNatLit 16]) (mkNatLit 0)) ty then
+            let n ← instantiateMVars n
+            modify fun s ↦ { s with mods := s.mods.push (n, p) }
     else if α.isAppOf ``BitVec then
       modify fun s ↦ { s with rsp := s.rsp.push (l, r, p) }
   | none =>
@@ -74,11 +81,16 @@ partial def collectCallFacts (p ty : Expr) (fuel : Nat) : StateRefT CallFacts Me
     else if let some ty' ← unfoldDefinition? ty then
       collectCallFacts p ty' (fuel - 1)
 
-private def decideMod (n d : Expr) : MetaM Expr := do
+private def decideMod' (n d : Expr) : MetaM Expr := do
   let t ← mkEq (← mkAppM ``HMod.hMod #[n, mkNatLit 16]) (← mkAppM ``HMod.hMod #[d, mkNatLit 16])
   let v ← mkDecideProof t
   unless (← withAtLeastTransparency .default <| whnf (← mkDecide t)).isConstOf ``Bool.true do throwError "not a multiple"
   return v
+
+private def decideMod (mods : Array (Expr × Expr)) (n d : Expr) : MetaM Expr := do
+  for (x, p) in mods do
+    if ← isDefEq x n then return ← mkAppM ``Eq.trans #[p, ← decideMod' (mkNatLit 0) d]
+  decideMod' n d
 
 private def nat? : MetaM Expr := mkFreshExprMVar (mkConst ``Nat)
 
@@ -89,12 +101,14 @@ elab "call_rule " e:term : tactic => withMainContext do
   unless ty.isAppOf ``CallRule do throwError "call_rule: the goal is not a `CallRule`"
   let m := ty.appArg!
   let hd ← elabTermEnsuringType e (← mkEq (← mkProjection m `df) (mkConst ``Bool.false))
-  let ((), s) ← (do
-    for d in ← getLCtx do
-      if d.isImplementationDetail then continue
-      if ← isProp d.type then collectCallFacts d.toExpr d.type 9 : StateRefT CallFacts MetaM Unit).run {}
+  let mut s : CallFacts := {}
+  for d in ← getLCtx do
+    if d.isImplementationDetail then continue
+    if ← isProp d.type then
+      let s0 := s
+      s ← tryCatchRuntimeEx (do return (← (collectCallFacts d.toExpr d.type 9).run s0).2 : MetaM CallFacts) fun _ ↦ return s0
   let try? (x : MetaM Expr) : TacticM Bool := do
-    let o : Option Expr ← (observing? (do let v ← x; Meta.check v; pure v) : MetaM (Option Expr))
+    let o : Option Expr ← (tryCatchRuntimeEx (observing? (do let v ← x; Meta.check v; pure v)) fun _ ↦ return none : MetaM (Option Expr))
     match o with
     | some v => g.assign (← instantiateMVars v); return true
     | none => return false
@@ -112,12 +126,12 @@ elab "call_rule " e:term : tactic => withMainContext do
         let n ← nat?; let d ← nat?
         unless ← isDefEq t (← mkAppM ``HAdd.hAdd #[← mkAppM ``HSub.hSub #[r0, ofNat n], ofNat d]) do throwError ""
         let n ← instantiateMVars n; let d ← instantiateMVars d
-        mkAppOptM ``CallRule.of_frame #[m, m0, n, d, ha, p, ← decideMod n d, hd]) then return
+        mkAppOptM ``CallRule.of_frame #[m, m0, n, d, ha, p, ← decideMod s.mods n d, hd]) then return
       if ← try? (do
         let n ← nat?
         unless ← isDefEq t (← mkAppM ``HSub.hSub #[r0, ofNat n]) do throwError ""
         let n ← instantiateMVars n
-        mkAppOptM ``CallRule.of_sub #[m, m0, n, ha, p, ← decideMod n (mkNatLit 0), hd]) then return
+        mkAppOptM ``CallRule.of_sub #[m, m0, n, ha, p, ← decideMod s.mods n (mkNatLit 0), hd]) then return
       if ← try? (do
         unless ← isDefEq t r0 do throwError ""
         mkAppOptM ``CallRule.of_same #[m, m0, ha, p, hd]) then return
@@ -136,5 +150,7 @@ private def low (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 48
 example {m m0 : MachineData} (h : Pre m0) (hr : rspOf m = low m0) (hd : m.df = false) : CallRule m := by call_rule hd
 example {m m0 : MachineData} (h : Pre m0) (hr : reg m .rsp = low m0 + BitVec.ofNat 64 0) (hd : m.df = false) : CallRule m := by call_rule hd
 example {m m0 : MachineData} (h : CallRule m0) (hr : rspOf m = rspOf m0) (hd : m.df = false) : CallRule m := by call_rule hd
+example {m m0 : MachineData} {F : Nat} (h : CallRule m0) (hF : 0 < F ∧ F % 16 = 0) (hr : rspOf m = rspOf m0 - BitVec.ofNat 64 F) (hd : m.df = false) :
+    CallRule m := by call_rule hd
 
 end ProverAsm.Runtime

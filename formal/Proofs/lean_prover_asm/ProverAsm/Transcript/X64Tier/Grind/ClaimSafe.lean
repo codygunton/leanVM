@@ -516,7 +516,7 @@ theorem grind_safe (hp : Placed FiatShamirProverFiatShamirStateClosure0.code k) 
     intro x C v r n hI hr hl
     have W := hI.wk v r hr
     have hg := good J hI
-    have hloc : ∀ q, C.gh.rt.own q → ¬ D.Local q := fun q ho hq ↦ J.loc_own q hq (by rwa [hI.gh] at ho)
+    have hloc : ∀ q, C.gh.rt.own q → ¬ D.Local q := fun q ho hq ↦ J.ent.loc_src hq (src_iff.2 (.inl (by rw [hI.gh] at ho; exact ho)))
     exact run_data (move J hI hp hf hr hl) (.of_inv (D.rt.inv_frame _ _ _ hg.1.1.1 fun q ho ↦ W.shared q (hloc q ho)) fun q hq ↦ ((hg.2 v r hr).1 q hq).2.1)
   case ret =>
     intro x C v r hI hr hl

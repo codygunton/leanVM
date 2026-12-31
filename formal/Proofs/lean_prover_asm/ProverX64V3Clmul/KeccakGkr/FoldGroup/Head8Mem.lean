@@ -236,7 +236,7 @@ theorem stepB {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : 
   have hPc : MemsetPre st1.data ∧ StackOk st1.data S' ∧ CallRule st1.data := by
     refine ⟨⟨⟨Nat.zero_le _, by rw [hrspB]; omega, fun i hi ↦ ?_⟩, ?_, ?_, ?_⟩,
       ⟨by rw [hrspB]; omega, by rw [hrspB]; omega, by rw [hrspB]; exact fun i hi ↦ hkept hm1 _ (hS'M i hi)⟩,
-      hdf1.trans (by call_rule h.df)⟩
+      (by call_rule hdf1.trans h.df)⟩
     · rw [hrspB, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
       exact hfr1 i (by omega)
     · rw [hdst, hlen1]

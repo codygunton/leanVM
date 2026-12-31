@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Pool.Leaves.BlockFill
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `build_leaves`' trampoline: a block's products
@@ -281,8 +283,9 @@ theorem filled_step {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hps : Produ
   have hfr1 : 15552 + 24 * liveB x.y t ci j < fsz + 8 := by omega
   have hfr4 : 3264 + 24 * (liveB x.y t ci j / 4) < fsz + 8 := by omega
   have hpre : ProductsIntoPre rt x.S' cur st1.data := by
-    refine ⟨hdf1, (hx.rtPreF hrs hk1 hrtσ hown).1, ?_, by rw [e_rsi, hcl, toNat_ofNat_lt (by omega)], ?_,
+    refine ⟨.of_inv (by call_rule hdf1) hrtσ.1 fun q hq ↦ hx.frameOwn hown (hq.elim (hx.calleeRet' hrs) fun hq ↦ ?own), (hx.rtPreF hrs hk1 hrtσ hown).1, ?_, by rw [e_rsi, hcl, toNat_ofNat_lt (by omega)], ?_,
       by rw [e_rcx, hcl, toNat_ofNat_lt (by omega)], ?_, ?_, ?_, ?_, ?_, ?_⟩
+    case own => rw [e_rdx] at hq; exact (hx.frameIn (by rw [hcl]; exact hfr4) hq).1
     · rw [e_rdi, e_rdx, hcl]; exact hx.prodRodata hrs hr1 hfr1 hfr4
     · rw [e_rdi]
       have := esAt_vals (SlotsAt.extract0 h1' (n := liveB x.y t ci j) (by rw [size_lvsB]; omega))
@@ -415,8 +418,9 @@ theorem prod1_step {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hps : Produc
   have hfr1 : 3264 + 24 * (liveB x.y t ci j / 4) < fsz + 8 := by omega
   have hfr4 : 192 + 24 * (liveB x.y t ci j / 4 / 4) < fsz + 8 := by omega
   have hpre : ProductsIntoPre rt x.S' cur st1.data := by
-    refine ⟨hdf1, (hx.rtPreF hrs hk1 hrtσ hown).1, ?_, by rw [e_rsi, hcl, toNat_ofNat_lt (by omega)], ?_,
+    refine ⟨.of_inv (by call_rule hdf1) hrtσ.1 fun q hq ↦ hx.frameOwn hown (hq.elim (hx.calleeRet' hrs) fun hq ↦ ?own), (hx.rtPreF hrs hk1 hrtσ hown).1, ?_, by rw [e_rsi, hcl, toNat_ofNat_lt (by omega)], ?_,
       by rw [e_rcx, hcl, toNat_ofNat_lt (by omega)], ?_, ?_, ?_, ?_, ?_, ?_⟩
+    case own => rw [e_rdx] at hq; exact (hx.frameIn (by rw [hcl]; exact hfr4) hq).1
     · rw [e_rdi, e_rdx, hcl]; exact hx.prodRodata hrs hr1 hfr1 hfr4
     · rw [e_rdi]
       exact esAt_vals (SlotsAt.extract0 h4' (n := liveB x.y t ci j / 4)
