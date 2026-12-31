@@ -705,7 +705,7 @@ theorem plain_lands_first [Host] {lib : Int64 → Prop} {Call : LibCalls}
   cases hg
   simp only [List.mem_singleton] at ha
   subst ha
-  exact ⟨hnf, hpf, .inl hn⟩
+  exact ⟨hnf, .inl hpf, .inl hn⟩
 
 /-- **On `arch`, an `sfence` emits its marker**: every step at an `sfence` buffers `fenceEnt` first. -/
 theorem sfence_marker [Host] {lib : Int64 → Prop} {Call : LibCalls}
