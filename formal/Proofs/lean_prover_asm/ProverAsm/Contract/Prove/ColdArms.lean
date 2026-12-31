@@ -23,7 +23,8 @@ open NativeRustcX64 NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Contract.
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Build.X64
 open ProverAsm.Layout.X64.Build ProverAsm.Layout.X64.Build.T ProverAsm.Layout.X64.Build.S3
     ProverAsm.Layout.X64.Build.Back
-open ProverAsm.Runtime.X64.DispSite (PoolUpAt)
+open ProverAsm.Runtime.X64.DispSite (PoolUpAt SetupNamed SetupRun)
+open ProverX64V3Clmul.DispKit (NamedCall)
 open LeanVM.Prover LeanVM.Semantics LeanVM.Extraction LeanVM
 
 set_option Elab.async false
@@ -62,6 +63,10 @@ structure Cx.Env [Host] (c : Cx) (Sr Sd S2 Sm kt kj kR kL kLin kc km : Nat) : Pr
   drain : DrainSpecMachine c.rt Sd c.cell c.off
   lone : LoneLib c.rt c.tb
   fills : ∀ T p wp sc, sc.off = c.off → FillsRun c.Stp c.rt c.S c.cd T p wp c.cell c.tb sc
+
+/-- **2009 with the pool of the setup's call `r`** (`Cx.Warm2009`). -/
+def Cx.Warm2009By [Host] (c : Cx) (r : SetupRun) (s st : MachineState) : Prop :=
+  ∃ rt₀ σ1 T sc a1 m1 g s1, c.Started rt₀ σ1 T r.p r.wp sc a1 m1 ∧ a1.LanesHeld ∧ (g 94, g 95) = stackQ s.data ∧ JoinedAt none c.rt c.S σ1 T r.p r.wp c.cell sc a1 c.cd c.tb m1 g s1 st
 
 end
 
@@ -120,18 +125,22 @@ theorem Cx.Env.movedArm : c.MovedArm := by
       (by omega) E.drainS hA).bind fun s1 h1 ↦
     E.nest1552 St hL ht hP hpl h1
 
-/-- **From 1038 with no pool** to 1856, or to 1069 where D2 has set the pool up, or to a stop. -/
-theorem Cx.Env.coldArm : c.ColdArm := by
-  rintro s ⟨g, hA⟩
+/-- **From 1038 with no pool, with the setup's call and return named**: to 1856 and no call of the setup is named, or to 1069 with the pool of the call `r`, or to a stop. -/
+theorem Cx.Env.coldArm_call {s : MachineState} (hs : c.Cold1038 s) : SetupNamed c.rt c.Si c.tb c.off c.n (Disp.PlAt c.tb c.off) c.Stp (fun o e ↦ c.Stp e ∨ o = none ∧ c.Cold1856 e ∨
+    ∃ s b r, o = some (s, b, r) ∧ D2.Cold2By c.rt c.Si c.S c.σ0 c.n c.pool c.wp0 c.cell c.tb c.off c.line c.a0 c.cd c.m0 s.data r e) s := by
+  obtain ⟨g, hA⟩ := hs
   have : StopOk c.Stp (onFoot c.a c.m0) := E.stopOk (argFoot c.a c.m0)
   have h := E.start.buildPre
-  refine (D2.d2_cold E.code.main E.up E.link E.offFrame E.cold h E.threads E.si8 E.si E.sr E.memset hA).bind fun s1 h1
-      ↦ ?_
-  rcases h1 with ⟨_, h1⟩ | h1 | h1
-  · exact (s3_run (Stp := c.Stp) E.code.main h E.sr E.blockLanes h1).mono fun s2 h2 ↦ h2.elim (fun h2 ↦ .inr
-      (.inl h2)) .inl
-  · exact .done _ (.inl h1)
-  · exact .done _ (.inr (.inr h1))
+  refine (D2.d2_cold_call E.code.main E.up E.link E.offFrame E.cold h E.threads E.si8 E.si E.sr E.memset hA).bind (fun s1 h1 ↦ ?_) fun oc e h1 ↦ ?_
+  · rcases h1 with ⟨-, _, h1⟩ | ⟨_, _, _, h1, _⟩
+    · exact .none ((s3_run (Stp := c.Stp) E.code.main h E.sr E.blockLanes h1).mono fun s2 h2 ↦ h2.elim (fun h2 ↦ .inr (.inl ⟨rfl, h2⟩)) .inl)
+    · cases h1
+  · exact .done _ (.inr (.inr (h1.resolve_left fun h ↦ nomatch h.1)))
+
+/-- **From 1038 with no pool** to 1856, or to 1069 where D2 has set the pool up, or to a stop. -/
+theorem Cx.Env.coldArm : c.ColdArm := fun _ hs ↦
+  (E.coldArm_call hs).eventually (fun _ h ↦ h.imp_right (·.elim (fun h ↦ .inl h.2) fun ⟨_, _, _, h, _⟩ ↦ nomatch h)) (fun _ ↦ .inl)
+    fun _ _ _ _ _ h ↦ h.imp_right (·.elim (fun h ↦ nomatch h.1) fun ⟨_, _, _, _, h⟩ ↦ .inr h.cold2)
 
 /-- **From 1069 with the pool that D2 set up.** -/
 theorem Cx.Env.arm1069 : c.Arm1069 := by
@@ -148,10 +157,14 @@ theorem Cx.Env.arm1069 : c.Arm1069 := by
         ⟨_, _, .inl rfl, ⟨_, rfl⟩, fun b hb ↦ .inl (List.mem_singleton.mp hb),
           fun _ ↦ W.line_live rfl, W, K⟩⟩ E.held W.tbs W.placed W.places h1
 
-/-- **From 1856 with no pool to 2009**: the steps' lanes written, still with no pool, or with the one that D3 set up;
-or a stop. -/
-theorem Cx.Env.run1856 {s : MachineState} (hs : c.Cold1856 s) : Eventually (step1 Host.exe) (fun e ↦ c.Stp e ∨
-    (e.pc = Host.addrOf (c.cd + 2009) ∧ c.Lanes s.data e.data ∧ (c.Cold2009 s e ∨ c.Warm2009 s e))) s := by
+omit E in
+theorem Cx.Warm2009By.warm {r : SetupRun} {s st : MachineState} (h : c.Warm2009By r s st) : c.Warm2009 s st :=
+  let ⟨rt₀, σ1, T, sc, a1, m1, g, s1, h⟩ := h; ⟨rt₀, σ1, T, _, _, sc, a1, m1, g, s1, h⟩
+
+/-- **From 1856 with no pool to 2009, with the setup's call and return named**: the steps' lanes written, and no call of the setup is named, or with the pool of the call `r`; or a stop. -/
+theorem Cx.Env.run1856_call {s : MachineState} (hs : c.Cold1856 s) :
+    SetupNamed c.rt c.Si c.tb c.off c.n (Disp.PlAt c.tb c.off) c.Stp (fun o e ↦ c.Stp e ∨ e.pc = Host.addrOf (c.cd + 2009) ∧ c.Lanes s.data e.data ∧
+      (o = none ∧ c.Cold2009 s e ∨ ∃ s' b r, o = some (s', b, r) ∧ c.Warm2009By r s e)) s := by
   obtain ⟨g, hA⟩ := hs
   have : StopOk c.Stp (onFoot c.a c.m0) := E.stopOk (argFoot c.a c.m0)
   have h := E.start.buildPre
@@ -160,17 +173,20 @@ theorem Cx.Env.run1856 {s : MachineState} (hs : c.Cold1856 s) : Eventually (step
   have hQ := cut_stack hA
   have hW : StackWin (onFoot c.a c.m0) s.data := cut_window hA
   have hmem : 0 < c.a.mem.len := by obtain ⟨κ, hκ⟩ := E.memLen; rw [hκ]; exact Nat.two_pow_pos κ
-  refine (D3.d3_cold E.code.main E.code.run E.code.lanes E.code.linear E.up E.link E.offFrame E.cold h E.held E.threads
+  refine (D3.d3_cold_call E.code.main E.code.run E.code.lanes E.code.linear E.up E.link E.offFrame E.cold h E.held E.threads
       h8 hsi E.budget
-    E.claim E.job E.linear E.drain E.lone hA).bind fun e he ↦ ?_
-  rcases he with he | ⟨L, σ, σ1, l1, F, En⟩ | he | ⟨hpc, d, L, σ, m, σ', p, wp', F, hT, En⟩
-  · exact .done _ (.inl (StopOk.fail (a := c.a0) _ he))
-  · have J : JoinedAt (some c.n) c.rt c.S c.σ0 1 c.pool c.wp0 c.cell c.sc0 c.a0 c.cd c.tb c.m0 g s e :=
-      ⟨L, σ, σ1, l1, F.1, F.2.1, F.2.2.1, F.2.2.2, En⟩
-    exact .done _ ((lanes_at (Stp := c.Stp) h E.held (by omega) hmem hW (.inr ⟨g, s, hQ, J⟩)).imp_right fun ⟨h1, h2⟩ ↦
-      ⟨h1, h2, .inl ⟨g, hQ, J⟩⟩)
-  · exact .done _ (.inl he)
-  · obtain ⟨-, hn, perf, eff, hTT, H, P, -⟩ := hT
+    E.claim E.job E.linear E.drain E.lone hA).bind (fun e he ↦ ?_) fun oc e he ↦ ?_
+  · rcases he with he | ⟨-, L, σ, σ1, l1, F, En⟩ | ⟨_, _, _, h, _⟩
+    · exact .none (.done _ (.inl (StopOk.fail (a := c.a0) _ he)))
+    · have J : JoinedAt (some c.n) c.rt c.S c.σ0 1 c.pool c.wp0 c.cell c.sc0 c.a0 c.cd c.tb c.m0 g s e :=
+        ⟨L, σ, σ1, l1, F.1, F.2.1, F.2.2.1, F.2.2.2, En⟩
+      exact .none (.done _ ((lanes_at (Stp := c.Stp) h E.held (by omega) hmem hW (.inr ⟨g, s, hQ, J⟩)).imp_right fun ⟨h1, h2⟩ ↦ ⟨h1, h2, .inl ⟨rfl, g, hQ, J⟩⟩))
+    · cases h
+  · rcases he with he | ⟨h, -⟩ | ⟨s', b, r, ho, hpc, d, L, F, hT, En⟩
+    · exact .done _ (.inl (StopOk.fail (a := c.a0) _ he))
+    · cases h
+    cases ho
+    obtain ⟨-, hn, perf, eff, hTT, H, P, -⟩ := hT
     obtain ⟨m1, N, W, K⟩ := Disp.newPool (k := c.cd) E.start E.link E.reads E.cold (P.toPast h) En hn (by omega) hsi
     refine (D3.d3_warm E.code.main E.code.run E.code.lanes E.code.linear N rfl h E.held F hTT H hpc E.drain E.budget
         E.claim E.job
@@ -178,10 +194,18 @@ theorem Cx.Env.run1856 {s : MachineState} (hs : c.Cold1856 s) : Eventually (step
     rcases hx with hx | ⟨s1, J⟩
     · exact .inl (StopOk.fail (a := c.a0) _ hx)
     exact (lanes_at (Stp := c.Stp) N.pre E.held (by omega) hmem hW (.inr ⟨g, s1, hQ, J⟩)).imp_right fun ⟨h1, h2⟩ ↦
-      ⟨h1, h2, .inr ⟨_, _, _, _, _, _, _, m1, g, s1, ⟨N.startRegs, N.startRet, rfl, ⟨_, .inl rfl⟩, N.pre, W.tbs, rfl,
+      ⟨h1, h2, .inr ⟨s', b, r, rfl, _, _, _, _, _, m1, g, s1, ⟨N.startRegs, N.startRet, rfl, ⟨_, .inl rfl⟩, N.pre, W.tbs, rfl,
         ⟨_, _, .inl rfl, ⟨_, rfl⟩, fun b hb ↦ .inl (List.mem_singleton.mp hb),
           fun _ ↦ W.line_live rfl, W, K⟩⟩, E.held, hQ,
           J⟩⟩
+
+/-- **From 1856 with no pool to 2009**: the steps' lanes written, still with no pool, or with the one that D3 set up;
+or a stop. -/
+theorem Cx.Env.run1856 {s : MachineState} (hs : c.Cold1856 s) :
+    Eventually (step1 Host.exe) (fun e ↦ c.Stp e ∨
+    (e.pc = Host.addrOf (c.cd + 2009) ∧ c.Lanes s.data e.data ∧ (c.Cold2009 s e ∨ c.Warm2009 s e))) s :=
+  (E.run1856_call hs).eventually (fun _ h ↦ h.imp_right fun ⟨h1, h2, h⟩ ↦ ⟨h1, h2, h.imp (·.2) fun ⟨_, _, _, h, _⟩ ↦ nomatch h⟩) (fun _ ↦ .inl)
+    fun _ _ _ _ _ h ↦ h.imp_right fun ⟨h1, h2, h⟩ ↦ ⟨h1, h2, h.elim (fun h ↦ nomatch h.1) fun ⟨_, _, _, _, h⟩ ↦ .inr h.warm⟩
 
 /-- **The arm from 1856**, with the window there. -/
 theorem Cx.Env.arm1856 (hw : ∀ s, c.Cold1856 s → c.coldWin s.data) : c.Arm1856 := fun s hs ↦ ⟨hw s hs, E.run1856 hs⟩
@@ -210,7 +234,10 @@ end
 #guard_axioms Cx.Env.movedArm
 #guard_axioms Cx.Env.coldArm
 #guard_axioms Cx.Env.arm1069
+#guard_axioms Cx.Env.coldArm_call
+#guard_axioms Cx.Env.run1856_call
 #guard_axioms Cx.Env.run1856
 #guard_axioms Cx.Env.join
+#guard_axioms Cx.Warm2009By.warm
 
 end ProverAsm.Contract.Prove.EntryImage
