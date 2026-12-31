@@ -23,7 +23,7 @@ open ProverX64V3Clmul.DispKit (Trace)
 open ProverX64V3Clmul.Shim.StartK (RandomStateMasked startWrites)
 open ProverEnd
 
-/-- **P.09 in a process that loaded a checked file**: the window at 1856, or a stop of the build after 118. The text was corrected on 31 December
+/-- **P.09 in a process that loaded a checked file**: the window at 1856, or a stop of the build before the window with its claim. The text was corrected on 31 December
 2026. It is `Deployment.P09.Target.p09` with the code, the link and the image from two checks on a layout and a file (`structuralOkExt`,
 `proverFileOk`) and the loader's rule (`BytesLoaded`) in place of the placed code and `LegalCall`'s image.
 
@@ -39,9 +39,9 @@ statement's executor halts; more ends (`EarlyBack`, `LateBack`, `RunStop`); `Tra
 **Where it is stronger.** No placed code, link or image is a premise: they follow from the checks. `P09Gaps`' clauses and `Entry` are
 conclusions at 118; `PoolPlaces` says more.
 
-**Limit:** as stated, a run that reaches an allocation exit at any point after directive 118, even after a later cut, meets this theorem's stop
-arm, so the theorem does not give the claims at 1856, 2009 and 2656 (and, for P.10, at 2658) for a run that fails an allocation later, for
-example in WHIR; a stronger form, which ties each stop to the cuts before it, is being proved. -/
+**Limit:** a stop excludes, at the places from the last cut up to it, the next cut with its claim, not the cut's address: a run that is at
+1856, 2009 or 2656 without the claim there and fails an allocation later meets this theorem's stop arm. Excluding the address needs the
+library's stopping contracts (`SpecOrStop`) to keep the caller's frame up to the stop, which they do not say. -/
 def p09OnLoaded : Prop :=
   ∀ {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file.
@@ -81,12 +81,12 @@ end Deployment.P09.Target
 namespace Deployment.P10.Target
 
 /-- **P.10 in a process that loaded a checked file**: from the window, the join at 2009 and the packet at 2656 and 2658, or a stop of the build
-after the cuts it passed. The text was corrected on 31 December 2026; it is P.09's (`Deployment.P09.Target.p09OnLoaded`), with the reason and the
+after the cuts it passed and before the next one with its claim. The text was corrected on 31 December 2026; it is P.09's (`Deployment.P09.Target.p09OnLoaded`), with the reason and the
 comparison given there.
 
-**Limit:** as stated, a run that reaches an allocation exit at any point after directive 118, even after a later cut, meets this theorem's stop
-arm, so the theorem does not give the claims at 1856, 2009 and 2656 (and, for P.10, at 2658) for a run that fails an allocation later, for
-example in WHIR; a stronger form, which ties each stop to the cuts before it, is being proved. -/
+**Limit:** a stop excludes, at the places from the last cut up to it, the next cut with its claim, not the cut's address: a run that is at
+1856, 2009 or 2656 without the claim there and fails an allocation later meets this theorem's stop arm. Excluding the address needs the
+library's stopping contracts (`SpecOrStop`) to keep the caller's frame up to the stop, which they do not say. -/
 def p10OnLoaded : Prop := Deployment.P09.Target.p09OnLoaded
 
 theorem p10OnLoaded_eq : Deployment.P10.Target.p10OnLoaded = ProverAsm.Wave0.Build.P10OnLoaded := rfl

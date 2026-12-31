@@ -174,7 +174,7 @@ theorem BuildInCutsOf.first {Ep : MachineState → Prop} {L D : List MachineStat
 theorem kept_on_in {μ : ChainKind} {w e : MachineState} (h : RetainedCut rt S k σ M tb tlsOff x pi hold a m w.data e) :
     CanIn μ b0 C0 e (fun L ↦ KeptOn rt S k σ M tb tlsOff x pi hold a m w e L (C0 ++ [e])) := by
   obtain ⟨σb, T, pool, wp, sc, chunk, wt, h1, h2, h3, h4, h5, h5w, h6, h7, h8, h9, h10, h11, hf⟩ := id h
-  exact .next hf fun f hf _ _ ↦ .pure fun _ hL ↦ ⟨h, f, hL, hf.imp_right fun ⟨q1, σd, q2, q3, q4⟩ ↦ ⟨σb, T, pool, wp, sc, chunk, wt, h1, h2, h3, h5, h5w, h9, q1, σd, q2, q3, q4⟩⟩
+  exact .next hf fun f ⟨q1, σd, q2, q3, q4⟩ _ _ ↦ .pure fun _ hL ↦ ⟨h, f, hL, .inr ⟨σb, T, pool, wp, sc, chunk, wt, h1, h2, h3, h5, h5w, h9, q1, σd, q2, q3, q4⟩⟩
 
 /-- `kept_on_in` for some path (`Can`). -/
 theorem kept_on {w e : MachineState} (h : RetainedCut rt S k σ M tb tlsOff x pi hold a m w.data e) :

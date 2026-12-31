@@ -137,9 +137,9 @@ def p05 : Row where
 
 /-- **P.09/P.10** (form B), `BuildEach`.
 
-**Limit:** as stated, a run that reaches an allocation exit at any point after directive 118, even after a later cut, meets this theorem's stop
-arm, so the theorem does not give the claims at 1856, 2009 and 2656 (and, for P.10, at 2658) for a run that fails an allocation later, for
-example in WHIR; a stronger form, which ties each stop to the cuts before it, is being proved. -/
+**Limit:** a stop excludes, at the places from the last cut up to it, the next cut with its claim, not the cut's address: a run that is at
+1856, 2009 or 2656 without the claim there and fails an allocation later meets this theorem's stop arm. Excluding the address needs the
+library's stopping contracts (`SpecOrStop`) to keep the caller's frame up to the stop, which they do not say. -/
 def p0910 : Row where
   id := "P.09/P.10:BuildEach"
   thm := "ProverAsm.Wave0.Build.BuildEach (prove_build_each)"
