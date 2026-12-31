@@ -9,6 +9,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Fast
 
 - `codeAt sym stop`: the bytes of the pinned function `sym` in the memory at the stop are its code (`codeVerdict`). `Placed` alone holds on the record's host by construction, as the host is made of the
   pinned code: a row that has a `Placed` premise has this one too.
+- `placedAt`: both in one premise.
 - `gotRow`: the row of a call of a library function through its GOT slot, with the state at the call and the one at the function's entry.
 - `atStop`, `atHost`: a check at one stop, and one that also reads labels or the program.
 -/
@@ -41,6 +42,16 @@ def codeAt (sym id : String) : Premise :=
 def placedPremise (name : String) (code : List Directive) : Premise :=
   { name, check := fun c ↦ c.onHost fun h ↦ letI : Host := h
       (verdictOf (placedB code) "the code is not placed", s!"k = {placeOf code}") }
+
+/-- `∃ k, Placed code k` on the record's host, and the function's bytes in the memory at the stop `id` are this code: `placedPremise` and `codeAt` in one. -/
+def placedAt (name id : String) (code : List Directive) : Premise :=
+  let sym := match code.head? with
+    | some (.label l) => l
+    | _ => ""
+  { name, stops := [id], check := fun c ↦
+      match (placedPremise name code).check c with
+      | (.holds, g) => (((codeAt sym id).check c).1, g)
+      | r => r }
 
 /-- **The row of a call of `l` through its GOT slot**: `code` is the function `sym` of the call, at its directive `d`; `pre e` has the premises on the state `a` at the entry `e` of `l`. -/
 def gotRow (id thm l sym : String) (code : List Directive) (d : Nat) (contract : String) (pre : String → List Premise) : Row :=

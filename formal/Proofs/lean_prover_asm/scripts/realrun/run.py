@@ -170,17 +170,18 @@ end ProverX64V3Clmul.Runtime.RealRun.Rows
 def index():
     l = []
     for f in sorted(glob.glob(RR + '/Rows/*.lean')):
-        ds = re.findall(r'^def ([^\s:]+) : Row\b', open(f).read(), re.M); l += [(os.path.basename(f)[:-5], d) for d in ds]
+        l += [(os.path.basename(f)[:-5], d if not many else '*' + d) for d, many in re.findall(r'^def ([^\s:]+) : (List )?Row\b', open(f).read(), re.M)]
     l.sort(key=lambda x: x[0] != 'Host'); mods = dict.fromkeys(m for m, _ in l); nl = chr(10)
     open(RR + '/Rows.lean', 'w').write(f"""module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Load
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.Kit
 {nl.join('public import ProverX64V3Clmul.Runtime.RealRun.Rows.' + (m if re.fullmatch('[A-Za-z_][A-Za-z0-9_]*', m) else f'«{m}»') for m in mods)}
 
 /-!
 # The rows of the real-run check
 
-Written by `scripts/realrun/run.py index` from the files in `Rows/`: each `def NAME : Row`.
+Written by `scripts/realrun/run.py index` from the files in `Rows/`: each `def NAME : Row` or `List Row`. A row with the local stop names of `Kit.lean` (`entry`, `site`, `callee`) gets the record's.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun
@@ -188,8 +189,8 @@ namespace ProverX64V3Clmul.Runtime.RealRun
 @[expose] public section
 
 /-- **The rows.** -/
-def rows : List Row := [
-{(',' + nl).join('  Rows.' + d for _, d in l)}]
+def rows : List Row := ([
+{(',' + nl).join('  Rows.' + d for _, d in l if d[0] != '*')}]{''.join(' ++' + nl + '  Rows.' + d[1:] for _, d in l if d[0] == '*')}).map Rows.Row.named
 
 end
 

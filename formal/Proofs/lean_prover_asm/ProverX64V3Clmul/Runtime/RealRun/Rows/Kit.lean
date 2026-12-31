@@ -69,6 +69,9 @@ def Row.global (r : Row) : Row :=
     stops := r.stops.map fun q ↦ { q with id := f q.id, after := q.after.map f }
     premises := r.premises.map (Premise.rename f) }
 
+/-- `Row.global` for a row with local stop names; the others have the record's already. -/
+def Row.named (r : Row) : Row := if r.stops.any fun q ↦ ["entry", "site", "callee"].contains q.id then Row.global r else r
+
 /-- The directive of the first call of `l` through its GOT slot in `code`. -/
 def gotSite (code : List Directive) (l : String) : Nat := (code.findIdx? (· == gotCall l)).getD code.length
 
@@ -141,21 +144,32 @@ def apartRetAt (stop pre a len : String) : Premise :=
   onStop stop s!"{pre}: Apart {a} {len} rsp 8" [a, len, "rsp"] fun s ↦
     apartB (reg64 s a) (regNat s len) (reg64 s "rsp") 8
 
+/-- **The host's labels, with their table built once.** A check with an instance argument is compiled specialized to
+the instance's expression, which it then evaluates at each lookup: for the host's labels, a walk of its 450,000
+directives each time. The checks below take the labels as a value instead (`nospecialize`), built once per premise. -/
+@[noinline, instance_reducible] def labelsOnce (h : Host) : Kraken.Labels := labelsOf (labelTable h)
+
+@[nospecialize, noinline] def rtPreL (L : Kraken.Labels) (R : Rec) (s : Stop) (S : Nat) : Bool := @rtPreB L R s S
+
+@[nospecialize, noinline] def gotApartL (L : Kraken.Labels) (a : BitVec 64) (n : Nat) : Bool := @gotApartB L a n
+
+@[nospecialize, noinline] def slotBoundL (L : Kraken.Labels) (s : Stop) (l : Label) : Bool := @slotBoundB L s l
+
 /-- The C library's stack in the rows' model: `S`, as `GotMem.lean` takes it. -/
 def libStack : Nat := 2048
 
 /-- **`RtPre rt S σ a`** at the stop, `S = libStack`, `σ` chosen from the stop (`Stop.σ`), but the runtime's invariant. -/
 def rtPreAt (stop pre : String) : Premise :=
   { name := s!"{pre}: RtPre rt S σ a (but rt.Inv σ)", stops := [stop]
-    check := fun c ↦ c.at stop fun s ↦ c.onHost fun h ↦ letI : Host := h
-      (verdictOf (rtPreB c.rcd s libStack) s!"rsp = {(s.reg .rsp).toNat}, live: {s.live.isSome}",
+    check := fun c ↦ c.at stop fun s ↦ c.onHost fun h ↦
+      (verdictOf (rtPreL (labelsOnce h) c.rcd s libStack) s!"rsp = {(s.reg .rsp).toNat}, live: {s.live.isSome}",
         s!"S = {libStack}; {s.σText c.rcd}") }
 
 /-- `GotApart a n`, `a` the register `r`. -/
 def gotApartAt (stop pre r : String) (n : Nat) : Premise :=
   { name := s!"{pre}: GotApart {r} {n}", stops := [stop]
-    check := fun c ↦ c.at stop fun s ↦ c.onHost fun h ↦ letI : Host := h
-      (verdictOf (gotApartB (reg64 s r) n) (showRegs s [r]), "") }
+    check := fun c ↦ c.at stop fun s ↦ c.onHost fun h ↦
+      (verdictOf (gotApartL (labelsOnce h) (reg64 s r) n) (showRegs s [r]), "") }
 
 /-- `∀ i < n, ¬ σ.own (a + i) ∧ ¬ scratchRet m S (a + i)`, `a` the register `r`, `S = libStack`, `σ` as `rtPreAt`'s. -/
 def notOwnedOffStackAt (stop pre r : String) (n : Nat) : Premise :=
