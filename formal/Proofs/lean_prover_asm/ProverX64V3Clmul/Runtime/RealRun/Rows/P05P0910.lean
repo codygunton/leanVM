@@ -39,7 +39,7 @@ alignment and DF.
 
 | premise | kind |
 |---|---|
-| `ProveLibrary` (RuntimeContracts, DfKept, stacks), `GetenvDbgProfSpec`, `RandomStateMasked` | contract |
+| `ProveLibrary` (RuntimeContracts, DfKept, stacks) for P.05, `ProveLibraryDf` (RuntimeContracts, LibDf, stacks) for P.09/P.10, `GetenvDbgProfSpec`, `RandomStateMasked` | contract |
 | the stacks `Sc`, `Sw`, `S`; `M` and `t` (`MemSafe`, `mapped M`, keys off `M`, `hMx`); `Trace r`, `r 0` | model choice |
 | `notOwn`, `GotSlots σ₀`, `RtPre b.rt b.S σ₀ m0` | model choice of `σ₀`; with `σ₀ := Stop.σ`, check not written (`rtPreB`) |
 | `ListPlaced`, `MorePlaced` | check not written (`placedB` over the lists) |
@@ -79,8 +79,8 @@ def onInput (name : String) (f : Stop → InputDec → Bool) : Premise :=
     | .error e => (.fails s!"rdi = {(s.reg .rdi).toNat}: {e}", "")
     | .ok D => (verdictOf (f s D) s!"rdi = {(s.reg .rdi).toNat}, {inputGhosts D}", inputGhosts D)⟩
 
-/-- The premises that the two share, at the stop `call`. -/
-def proveCallPremises : List Premise :=
+/-- The premises that the two share, at the stop `call`, with the library's premise `lib`. -/
+def proveCallPremises (lib : Premise) : List Premise :=
   placedAt "Placed Prove.LeanvmProverProve.code b.k" ProverX64V3Clmul.Prove.LeanvmProverProve.code proveSym "call" ++
   placedAt "Placed Prove.CpuProveExecution.code cd" ProverX64V3Clmul.Prove.CpuProveExecution.code
     "_RNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu15prove_execution" "call" ++ [
@@ -91,7 +91,7 @@ def proveCallPremises : List Premise :=
   needs "ExecOnlyAt b.σ₀ tb (frameSize + b.S) 1 R b.buf b.cap b.m0 (the executor's read-only objects at the entry)"
     "bytesB on each read-only object (tables, vtables) with the host's labels",
   needs "addrOf gPowTablesLabel ≠ 0" "the host's labels",
-  contract "ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off (RuntimeContracts, DfKept, stacks)",
+  lib,
   contract "GetenvDbgProfSpec b.rt b.rt.budget",
   model "b.rt.budget + 6128 ≤ Sc, Sc + workerFrame ≤ Sw, Sc + workerFrame + drainFrame + 232 ≤ S + walkFrame"
     "the model's stacks: chosen",
@@ -133,7 +133,7 @@ def p05 : Row where
   id := "P.05:pool_at_run_masked"
   thm := "ProverX64V3Clmul.Execute.ExecOnce.pool_at_run_masked"
   stops := [{ id := "call", sym := some proveSym, directive := some 0 }]
-  premises := proveCallPremises
+  premises := proveCallPremises (contract "ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off (RuntimeContracts, DfKept, stacks)")
 
 /-- **P.09/P.10** (form B), `BuildEach`.
 
@@ -144,7 +144,7 @@ def p0910 : Row where
   id := "P.09/P.10:BuildEach"
   thm := "ProverAsm.Wave0.Build.BuildEach (prove_build_each)"
   stops := [{ id := "call", sym := some proveSym, directive := some 0 }]
-  premises := proveCallPremises ++
+  premises := proveCallPremises (contract "ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off (RuntimeContracts, LibDf, stacks)") ++
     placedAt "Placed Execute.ExecuteExecuteOnce.code k" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code
       "_RNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute12execute_once" "call" ++
     placedAt "Placed Execute.SegmentsRun.code ks" ProverX64V3Clmul.Execute.SegmentsRun.code
