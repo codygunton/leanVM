@@ -26,7 +26,8 @@ open ProverAsm.Contract.Layout (LayoutOfFragErr proveLayoutOfLoc)
 named hypothesis.
 
 **Weaker than the old text.**
-- Two more premises on code that has no proof here. `LibraryPassesNoExit`: while the C library runs, it passes none of the exits. `ThreadsPassNoExit`: the same for the pool's dispatch and std's code for threads. The old text asks "for the first time" too, and has no premise for it.
+- An assumption on the C library and three open obligations on our own code. `LibraryPassesNoExit`: while the C library runs, it passes none of the exits. `ThreadsPassNoExit`: the same for the pool's dispatch, the start of a new thread, and std's code after a refused thread. The last is suspected false for a state in which another thread holds `stderr`. The old text asks "for the first time" too, and has no premise for it.
+- `EnvironmentUnset`: the variables `DBG_PROF` and `RUST_MIN_STACK` are not set. The first limit was approved on 25 December 2026. The second is not approved yet.
 - More facts of the call (`FirstPremises`): the return address is in none of the functions, more bodies in the placed code, more stack, no hint looks at more than `2 ^ 30 - 8` cells, and with no pool the conditions `SetupSystem` on the system.
 - One page more is allowed, if the cells of the serial run fill its last page. No cell of it is written.
 - The buffer of the instructions' counts is at a multiple of 4, not of 8.
@@ -40,10 +41,12 @@ So neither text gives the other.
 
 **Not said**: that the page more leaves the bytes of the proof as they are. -/
 def p08ExecutionPublication [Host] : Prop :=
-  ∀ (kp ke kl S Sl Sc Sw : Nat) (rt : Runtime) (σ : RtState) (At : Attrs) (Ks : PthreadKeys) (tb : BitVec 64) (off : Nat) (W : MachineState → Prop) (H : BitVec 64 → Prop) (x : Input) (program : Frozen.P08.Program) (bl : List HeapBlock) (y : WalkState GPow) (es : List Emit) (m : MachineData),
+  ∀ (kp ke kl S Sl Sb Sc Sw : Nat) (rt : Runtime) (σ : RtState) (At : Attrs) (Ks : PthreadKeys) (tb : BitVec 64) (off : Nat) (W : MachineState → Prop) (H : BitVec 64 → Prop) (x : Input) (program : Frozen.P08.Program) (bl : List HeapBlock) (y : WalkState GPow) (es : List Emit) (m : MachineData),
     -- While the C library runs, it passes none of the exits. An assumption on the C library.
-    LibraryPassesNoExit (exitAddrs kp ke (retOf m)) rt Sc Sw At Ks tb off →
-    -- Nor do the pool's dispatch and std's code for threads. An assumption until they have a proof.
+    LibraryPassesNoExit (exitAddrs kp ke (retOf m)) rt Sb Sc Sw At Ks tb off →
+    -- `DBG_PROF` and `RUST_MIN_STACK` are not set. The first is an approved limit, the second is not approved yet.
+    EnvironmentUnset (exitAddrs kp ke (retOf m)) rt Sb →
+    -- Nor do the pool's dispatch and std's code for threads. Three open obligations, to be proved.
     ThreadsPassNoExit (exitAddrs kp ke (retOf m)) rt Sc Sw kl At Ks tb off W →
     -- The linked file, the stacks, the system, the state at the call, and the input.
     FirstPremises kp ke kl S Sl Sw rt σ tb off H x program bl y es m →

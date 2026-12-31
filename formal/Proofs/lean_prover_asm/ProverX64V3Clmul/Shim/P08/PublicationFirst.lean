@@ -11,12 +11,13 @@ import ProverAsm.Heavy
 **`publication_first`**: from the call of `cpu::prove` to 23, to 69 of `prove_execution` and to 118 or 112, nested, with the words of the text at each. Each place is the **first arrival** at the exits of its stretch: no state before it is at one of them, at a stop entry or at the entry of a
 failed allocation (`Before`). The states inside the calls count too. For our own code but `drain` this is proved. For the C library, `drain` and std's code for threads it is a premise.
 
-The premises are in three parts. Two are assumptions, each with a name and a place of its own (`ExitSetups.lean`):
+The premises are in four parts. Three are assumptions or open obligations, each with a name and a place of its own (`ExitSetups.lean`):
 
 - **`LibraryPassesNoExit`**: while the C library runs, it passes none of the exits;
-- **`ThreadsPassNoExit`**: the same for the pool's dispatch `drain` and for std's code for threads, which has no proof yet.
+- **`EnvironmentUnset`**: `DBG_PROF` and `RUST_MIN_STACK` are not set;
+- **`ThreadsPassNoExit`**: the same for the pool's dispatch `drain` and for std's code for threads, three obligations that are still open.
 
-The code of `TOPOLOGY`'s and `POOL`'s setups is proved to pass none of them. The third part is `FirstPremises`, the facts of the call:
+The code of `TOPOLOGY`'s and `POOL`'s setups is proved to pass none of them. The fourth part is `FirstPremises`, the facts of the call:
 
 - `file` (`FileFacts`): the linked file. The code of the functions, three sections, the places of some labels;
 - `room` (`StackBounds`): the bounds of the stacks;
@@ -86,7 +87,7 @@ structure StackBounds (rt : Runtime) (S Sl Sw : Nat) : Prop where
 
 /-- **What is asked of a call of `cpu::prove`** at `m`, on the program `program` in the blocks `bl`, with the runtime at `σ` and the shared memory `H`; `y`, `es`: the end and the instructions of the serial run. `kl`: the place of the closure that makes the threads.
 
-What the C library and the threads' code are assumed to do is not here: `LibraryPassesNoExit` and `ThreadsPassNoExit` are premises of their own. -/
+What the C library and the threads' code are assumed to do is not here: `LibraryPassesNoExit`, `EnvironmentUnset` and `ThreadsPassNoExit` are premises of their own. -/
 structure FirstPremises [Host] (kp ke kl S Sl Sw : Nat) (rt : Runtime) (σ : RtState) (tb : BitVec 64) (off : Nat) (H : BitVec 64 → Prop) (x : Input) (program : Program) (bl : List HeapBlock) (y : WalkState GPow) (es : List Emit) (m : MachineData) : Prop where
   /-- The linked file. Not shown for a release file: Kraken leaves the address of a label open that the file lacks, so `stops` needs each stop entry in the file. -/
   file : FileFacts kp ke kl
@@ -210,10 +211,10 @@ private theorem mask_of_run {A : List Int64} {P : MachineState → Prop} {s : Ma
       exact .step _ mid (stepOff.mask ⟨fun hx ↦ hs.1 (h2 ▸ hx k h1 h2 h3), hs.2⟩) ih
     · exact ih s ((step_none (a := s.pc) (m := s.data) (Q := mid) fun k h1 h2 ↦ Nat.eq_zero_of_not_pos fun h3 ↦ hc ⟨k, h1, h2, h3⟩).1 hs.2)
 
-variable {kp ke S Sl Sc Sw : Nat} {At : Attrs} {Ks : PthreadKeys} {rt : Runtime} {σ : RtState} {tb : BitVec 64} {off kl : Nat} {W : MachineState → Prop} {H : BitVec 64 → Prop} {x : Input} {program : Program} {bl : List HeapBlock} {y : WalkState GPow} {es : List Emit} {m : MachineData}
+variable {kp ke S Sl Sb Sc Sw : Nat} {At : Attrs} {Ks : PthreadKeys} {rt : Runtime} {σ : RtState} {tb : BitVec 64} {off kl : Nat} {W : MachineState → Prop} {H : BitVec 64 → Prop} {x : Input} {program : Program} {bl : List HeapBlock} {y : WalkState GPow} {es : List Emit} {m : MachineData}
 
 /-- The same with the stack `T - 3968` for `layout_of`. -/
-private theorem first_at {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Unit) → Nat → Prop} (hNp : ∀ {e P}, N e P → e.mem.pages ≤ P) {T : Nat} (F : FileFacts kp ke kl) (b0 : 3968 ≤ T) (b2 : 28288 ≤ T) (b3 : rt.budget + 27184 ≤ T) (b4 : 2 * rt.budget + 9936 ≤ T) (b5 : rt.budget + 8224 ≤ Sw) (hdk : DfKept) (L : LibraryPassesNoExit (exitAddrs kp ke (retOf m)) rt Sc Sw At Ks tb off) (Th : ThreadsPassNoExit (exitAddrs kp ke (retOf m)) rt Sc Sw kl At Ks tb off W)
+private theorem first_at {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Unit) → Nat → Prop} (hNp : ∀ {e P}, N e P → e.mem.pages ≤ P) {T : Nat} (F : FileFacts kp ke kl) (b0 : 3968 ≤ T) (b2 : 28288 ≤ T) (b3 : rt.budget + 27184 ≤ T) (b4 : 2 * rt.budget + 9936 ≤ T) (b5 : rt.budget + 8224 ≤ Sw) (hdk : DfKept) (L : LibraryPassesNoExit (exitAddrs kp ke (retOf m)) rt Sb Sc Sw At Ks tb off) (V : EnvironmentUnset (exitAddrs kp ke (retOf m)) rt Sb) (Th : ThreadsPassNoExit (exitAddrs kp ke (retOf m)) rt Sc Sw kl At Ks tb off W)
     (hN : PoolUninit m.dmem → @SetupSystem (exitHost (exitAddrs kp ke (retOf m))) ⟨m, Host.addrOf kp⟩)
     (I : ProgramCall shimShape rt T σ x program bl tb off H m) (hret : ReturnOff m) (hρ : x.RateOk) (hv : ValidInput x) (made : Shim.StartProgram x program) (hcomp : Wave0.Completed x program y es) (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     (hpg : EachPages (Block := Unit) N x program y es) : FirstPublication N kp ke (T - 3968) rt σ tb off kl W x program bl y es m := by
@@ -225,7 +226,7 @@ private theorem first_at {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrac
   have hcl : Clear layoutBodies (exitAddrs kp ke (retOf m)) := layout_clear hs hkp hke (hret.sub fun F hF ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ hF)))
   have hcc : Clear callBodies (exitAddrs kp ke (retOf m)) := call_clear hs hkp hke (hret.sub fun F hF ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_left _ hF))))
   have hcs : Clear setupBodies (exitAddrs kp ke (retOf m)) := setup_clear hs hkp hke (hret.sub fun F hF ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_right _ hF))))
-  have LC := runtime_exitHost hcs hl hcl0 ht (by omega) L Th
+  have LC := runtime_exitHost hcs hl hcl0 ht (by omega) L V Th
   have e1 : Execute.SegRun.workerFrame = 2096 := rfl
   have e2 : Execute.WalkMem.walkFrame = 2688 := rfl
   have e3 : drainFrame = 128 := rfl
@@ -248,7 +249,7 @@ private theorem first_at {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrac
     (fun _ _ h ↦ h) (clean_of_exits fun a ha ↦ ex a (by simp only [List.mem_cons, List.not_mem_nil, or_false] at ha ⊢; tauto))
     (clean_of_exits fun a ha ↦ ex a (by simp only [List.mem_cons, List.not_mem_nil, or_false] at ha ⊢; tauto))
   have h := Execute.ExecOnce.nested_pages (b := progCtx kp rt T σ m) (N := N) hNp hke hkp link b0 hv hρ A I.apart hcomp
-    (fun C hC ↦ executor_first (fun hu ↦ @SetupConditions.ends (exitHost (exitAddrs kp ke (retOf m))) _ _ _ _ _ _ (setups_exitHost hcs hl hcl0 ht hP L Th (hN hu))) (Sc := rt.budget + 6128) (S := rt.budget + 5896) (Sw := Sw) (T := T - 1024) hcc (call_placed hl hm hke) LC L.profile hpg hf (publish_start A.pre A.shared I.apart hρ link.path) I.loaded made hv hdk (Nat.le_refl _) (by omega) (by omega) (by omega) hser hC)
+    (fun C hC ↦ executor_first (fun hu ↦ @SetupConditions.ends (exitHost (exitAddrs kp ke (retOf m))) _ _ _ _ _ _ (setups_exitHost hcs hl hcl0 ht hP L V Th (hN hu))) (Sc := rt.budget + 6128) (S := rt.budget + 5896) (Sw := Sw) (T := T - 1024) hcc (call_placed hl hm hke) LC V.dbgProf hpg hf (publish_start A.pre A.shared I.apart hρ link.path) I.loaded made hv hdk (Nat.le_refl _) (by omega) (by omega) (by omega) hser hC)
     hcopy hlay K
   rw [show execStack (progCtx kp rt T σ m) = T - 3968 from rfl, show Kraken.label! Shim.cpuProveLabel = Host.addrOf kp from hkp.label (j := 0) rfl] at h
   -- the first stretch is a run of the masked host, so a stop is at a state that it reaches
@@ -257,11 +258,11 @@ private theorem first_at {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrac
   exact ⟨P, ebl, kbl, hP, w, fun hu ↦ before_iff.2 (Eventually.monoR (h hu) fun _ ⟨σL, w, h⟩ ↦ ⟨σL, w, before_iff.2 (Eventually.monoR h fun _ ↦ Or.imp_right (·.imp_right fun h ↦ h.1))⟩)⟩
 
 /-- **The publication, each place reached for the first time**, for each call that meets `FirstPremises`, with the page counts that `N` allows, where each run has such a count (`hpg`). -/
-theorem publication_first {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Unit) → Nat → Prop} (hNp : ∀ {e P}, N e P → e.mem.pages ≤ P) (L : LibraryPassesNoExit (exitAddrs kp ke (retOf m)) rt Sc Sw At Ks tb off) (Th : ThreadsPassNoExit (exitAddrs kp ke (retOf m)) rt Sc Sw kl At Ks tb off W)
+theorem publication_first {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Unit) → Nat → Prop} (hNp : ∀ {e P}, N e P → e.mem.pages ≤ P) (L : LibraryPassesNoExit (exitAddrs kp ke (retOf m)) rt Sb Sc Sw At Ks tb off) (V : EnvironmentUnset (exitAddrs kp ke (retOf m)) rt Sb) (Th : ThreadsPassNoExit (exitAddrs kp ke (retOf m)) rt Sc Sw kl At Ks tb off W)
     (P : FirstPremises kp ke kl S Sl Sw rt σ tb off H x program bl y es m) (hpg : EachPages (Block := Unit) N x program y es) :
     FirstPublication N kp ke Sl rt σ tb off kl W x program bl y es m := by
   obtain ⟨b1, b2, b3, b4, b5⟩ := P.room
-  have h := first_at hNp (T := Sl + 3968) P.file (by omega) (by omega) (by omega) (by omega) b5 P.flag L Th P.system (P.call.down b1) P.back P.rate P.valid P.made P.completed P.hints hpg
+  have h := first_at hNp (T := Sl + 3968) P.file (by omega) (by omega) (by omega) (by omega) b5 P.flag L V Th P.system (P.call.down b1) P.back P.rate P.valid P.made P.completed P.hints hpg
   rwa [Nat.add_sub_cancel] at h
 
 omit [Host] in
@@ -273,9 +274,9 @@ theorem oneMorePage_each (hv : ValidInput x) (made : Shim.StartProgram x program
   exact (hser.pages_cases hv made h1 h2).imp id fun h ↦ ⟨h.1, h.2, ProverAsm.Model.Segments.walk_clean hser.walk (Execute.ExecOnce.start_zero hser.start).2⟩
 
 /-- **The publication for each valid program.** -/
-theorem publication_each (L : LibraryPassesNoExit (exitAddrs kp ke (retOf m)) rt Sc Sw At Ks tb off) (Th : ThreadsPassNoExit (exitAddrs kp ke (retOf m)) rt Sc Sw kl At Ks tb off W)
+theorem publication_each (L : LibraryPassesNoExit (exitAddrs kp ke (retOf m)) rt Sb Sc Sw At Ks tb off) (V : EnvironmentUnset (exitAddrs kp ke (retOf m)) rt Sb) (Th : ThreadsPassNoExit (exitAddrs kp ke (retOf m)) rt Sc Sw kl At Ks tb off W)
     (P : FirstPremises kp ke kl S Sl Sw rt σ tb off H x program bl y es m) : FirstPublication OneMorePage kp ke Sl rt σ tb off kl W x program bl y es m :=
-  publication_first (fun h ↦ h.elim (fun h ↦ Nat.le_of_eq h.symm) fun h ↦ h.1 ▸ Nat.le_succ _) L Th P (oneMorePage_each P.valid P.made P.completed)
+  publication_first (fun h ↦ h.elim (fun h ↦ Nat.le_of_eq h.symm) fun h ↦ h.1 ▸ Nat.le_succ _) L V Th P (oneMorePage_each P.valid P.made P.completed)
 
 /-- **Prove's own call meets the two premises on the state**: at `cpu::prove`'s entry in a run of Prove, placed at `b.k` and returning to its directive 75, on the program that `start` made. `AtCpuProve` and the return address are what the landed walk of Prove gives there. -/
 theorem prove_call {b : Shim.Ctx} {Hm : DataMem → BitVec 64 → Prop} {st : MachineState} (hp : Placed Prove.LeanvmProverProve.code b.k) (h : Execute.ExecOnce.AtCpuProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x st)

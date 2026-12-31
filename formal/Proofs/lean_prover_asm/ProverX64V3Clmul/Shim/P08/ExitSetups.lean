@@ -9,7 +9,8 @@ import ProverAsm.Heavy
 
 - **`TOPOLOGY`'s setup and `POOL`'s setup are proved there** from the placed code of the ingested functions (`setupBodies`), which has no instruction at an exit (`setup_apart`);
 - **`LibraryPassesNoExit`** is a premise: what the C library does, and that it passes none of the exits;
-- **`ThreadsPassNoExit`** is a premise: the same for `drain`, for the start of a new thread and for std's code after a refused thread. This code is in the prover's file. It has no proof yet, as it needs the run relation of the threads.
+- **`EnvironmentUnset`** is a premise: `DBG_PROF` and `RUST_MIN_STACK` are not set;
+- **`ThreadsPassNoExit`** is a premise with three open obligations: the same for `drain`, for the start of a new thread, and for std's code after a refused thread. This code is in the prover's file and is to be proved.
 
 `runtime_exitHost`: the contracts. `setups_exitHost`: the conditions of the two setups, `SetupConditions`, for their named ends.
 -/
@@ -32,8 +33,6 @@ structure ThreadLibrary [Host] (rt : Runtime) (Sl Sc Sw lib : Nat) (At : Attrs) 
   calls : SpawnLibc rt At Sc
   /-- `pthread_create`, for each set `E` of ends of the new thread's start. -/
   create : ∀ E : MachineState → Prop, PthreadCreateSpec E rt Ks At Sc Sw lib off (Kraken.label! threadStartLabel)
-  /-- `RUST_MIN_STACK` is not set. -/
-  getenv : ProverAsm.Runtime.X64.EnvLookup.Closure.GetenvUnsetSpec minStackKey rt Sl
   stack : StackLeft rt Sc Sw lib
   above : Sl + 400 ≤ Sc
   least : 416 ≤ Sc
@@ -44,29 +43,36 @@ structure ThreadLibrary [Host] (rt : Runtime) (Sl Sc Sw lib : Nat) (At : Attrs) 
 **This is an assumption on the C library.** The contracts at the first host do not give it: they say what a call returns, and not through which addresses it runs. No real library is shown to meet it. The part for the return address and the five places of the text holds for the model library.
 
 - `fits`: the runtime's budget and its law on the threads' records speak of the pinned code;
-- `profile`: `getenv` returns null for `DBG_PROF`, so it is not set;
 - `topology`: the functions of the C library that `TOPOLOGY`'s setup calls, with the kernel's files;
-- `pool`: the functions that the prover calls, and those with which `POOL`'s setup makes the threads. -/
-structure LibraryPassesNoExit [Host] (A : List Int64) (rt : Runtime) (Sc Sw : Nat) (At : Attrs) (Ks : PthreadKeys) (tb : BitVec 64) (off : Nat) : Prop where
+- `pool`: the functions that the prover calls, and those with which `POOL`'s setup makes the threads. `Sb`: the library's stack in that setup.
+
+That two variables of the environment are not set is a premise of its own, `EnvironmentUnset`. -/
+structure LibraryPassesNoExit [Host] (A : List Int64) (rt : Runtime) (Sb Sc Sw : Nat) (At : Attrs) (Ks : PthreadKeys) (tb : BitVec 64) (off : Nat) : Prop where
   fits : @RuntimeFits (@instLabelsOfHost (exitHost A)) rt rt.budget
-  profile : @GetenvDbgProfSpec (exitHost A) rt rt.budget
   topology : ∃ (R : Hrk.Retries rt) (M : MountInfo rt) (St : Nat) (e : BitVec 64), @SetupLibc (exitHost A) rt R M St tb e ∧ 2400 + St ≤ rt.budget
-  pool : ∃ Sl lib, @ThreadLibrary (exitHost A) rt Sl Sc Sw lib At Ks tb off
+  pool : ∃ lib, @ThreadLibrary (exitHost A) rt Sb Sc Sw lib At Ks tb off
+
+/-- **The environment variables `DBG_PROF` and `RUST_MIN_STACK` are not set.** In Lean: `getenv` returns null for the two names, also at `exitHost A`, so it passes none of the exits `A` while it looks them up.
+
+**This is an assumption on the environment of the process.**
+
+- `dbgProf`: `DBG_PROF`, which makes the prover print times. This limit was approved on 25 December 2026;
+- `minStack`: `RUST_MIN_STACK`, from which std takes the stack of a new thread. It changes only the stack size of the workers, and is read only where the pool is set up. **This limit is not approved yet.** `Sb`: the library's stack in that setup. -/
+structure EnvironmentUnset [Host] (A : List Int64) (rt : Runtime) (Sb : Nat) : Prop where
+  dbgProf : @GetenvDbgProfSpec (exitHost A) rt rt.budget
+  minStack : @ProverAsm.Runtime.X64.EnvLookup.Closure.GetenvUnsetSpec (exitHost A) minStackKey rt Sb
 
 /-- **While the pool's dispatch and std's code for threads run, they pass none of the prover's exits** `A`: their contracts hold also at `exitHost A`.
 
-**This is an assumption on code of the prover's own file, which has no proof yet.** It can be proved when the run relation of the threads is there.
-
-- `drain`: `parallel::drain`, the dispatch, with each stack from the runtime's budget to a worker's;
-- `start`: the start of a new thread returns the hand, or ends in `W`;
-- `startStops`: the same with a stop entry as the end;
-- `ids`, `refused`: after a refused thread, or with all thread ids used, std's code comes to a stop entry. `kl`: the place of the closure that makes the threads. -/
+**These are three open obligations on code of the prover's own file, ours and std's. They are no assumptions that stay**: each is to be proved. `kl`: the place of the closure that makes the threads. -/
 structure ThreadsPassNoExit [Host] (A : List Int64) (rt : Runtime) (Sc Sw kl : Nat) (At : Attrs) (Ks : PthreadKeys) (tb : BitVec 64) (off : Nat) (W : MachineState → Prop) : Prop where
+  /-- **Obligation 1: `drain`**, the pool's dispatch, with each stack from the runtime's budget to a worker's. It needs the run relation of the threads. -/
   drain : ∀ S', rt.budget ≤ S' → S' ≤ Sw → @DrainSpec (exitHost A) rt S' (tb + addrOf workerIdDtpoffLabel) off
-  start : @WorkerStartSpec (exitHost A) W rt Ks Sc Sw off
-  startStops : @WorkerStartSpec (exitHost A) (@AtStop (@instLabelsOfHost (exitHost A))) rt Ks Sc Sw off
-  ids : @IdExhaustedStops (exitHost A) (@AtStop (@instLabelsOfHost (exitHost A)))
-  refused : ∀ σ c P T m p wp, @ClosurePre (@instLabelsOfHost (exitHost A)) rt Sc σ c P T m → @SpawnReady (@instLabelsOfHost (exitHost A)) Sc σ c P tb m →
+  /-- **Obligation 2: the start of a new thread** gives the hand back, or ends in `W`; and the same with a stop entry as the end. It needs the run relation of the threads. -/
+  start : @WorkerStartSpec (exitHost A) W rt Ks Sc Sw off ∧ @WorkerStartSpec (exitHost A) (@AtStop (@instLabelsOfHost (exitHost A))) rt Ks Sc Sw off
+  /-- **Obligation 3: std's code after a refused thread, or with all thread ids used, comes to a stop entry.** This code runs on one thread. `DispKit.poolAbort_ends` follows it, but under more premises: the contracts of three drop functions, the text of the error, and that `stderr` is free. This field has none of them.
+  **It is suspected false as it stands** for a state in which another thread holds `stderr`: there the message would wait for ever. The contract `PoolInitSpec`, for which it is asked, has no such condition either. -/
+  refused : @IdExhaustedStops (exitHost A) (@AtStop (@instLabelsOfHost (exitHost A))) ∧ ∀ σ c P T m p wp, @ClosurePre (@instLabelsOfHost (exitHost A)) rt Sc σ c P T m → @SpawnReady (@instLabelsOfHost (exitHost A)) Sc σ c P tb m →
     @RefusedTwice (exitHost A) kl rt Sc σ c P tb off T m p wp At (@AtStop (@instLabelsOfHost (exitHost A))) ∧ @CreateFails (exitHost A) kl rt Sc σ c P tb off T m p wp At (@AtStop (@instLabelsOfHost (exitHost A)))
 
 /-! ## The setups' code -/
@@ -135,34 +141,34 @@ theorem setupPlaced_exitHost (hA : Clear setupBodies A) (hl : ListPlaced) (hk : 
   exact @SetupPlaced.mk (exitHost A) kl (op 0 rfl) (op 7 rfl) (@LoopPlaced.mk (exitHost A) kl (hA.placed (List.mem_of_getElem? (i := 1) rfl) hk)
     (@SpawnPlaced.mk (exitHost A) (op 66 rfl) (op 11 rfl) (op 57 rfl) (op 67 rfl) (op 68 rfl)) (fmt_exitHost hA hl) (op 2 rfl))
 
-variable {rt : Runtime} {Sc Sw : Nat} {At : Attrs} {Ks : PthreadKeys} {tb : BitVec 64} {off : Nat} {W : MachineState → Prop}
+variable {rt : Runtime} {Sb Sc Sw : Nat} {At : Attrs} {Ks : PthreadKeys} {tb : BitVec 64} {off : Nat} {W : MachineState → Prop}
 
-private theorem spawn_of {Sl lib : Nat} {E : MachineState → Prop} (L : ThreadLibrary rt Sl Sc Sw lib At Ks tb off) (h : WorkerStartSpec E rt Ks Sc Sw off) : SpawnExternal rt Sc Sl off At Ks Sw lib E :=
-  ⟨L.calls, L.create E, L.getenv, L.stack, h⟩
+private theorem spawn_of {Sl lib : Nat} {E : MachineState → Prop} (L : ThreadLibrary rt Sl Sc Sw lib At Ks tb off) (g : ProverAsm.Runtime.X64.EnvLookup.Closure.GetenvUnsetSpec minStackKey rt Sl) (h : WorkerStartSpec E rt Ks Sc Sw off) : SpawnExternal rt Sc Sl off At Ks Sw lib E :=
+  ⟨L.calls, L.create E, g, L.stack, h⟩
 
 /-- **The runtime's contracts at the host with data at the exits.** -/
-theorem runtime_exitHost (hA : Clear setupBodies A) (hl : ListPlaced) (hk : Placed Pool.ParallelPoolClosure02.code kl) (ht : addrOf topologyLabel ≠ 0) (hw : rt.budget ≤ Sw) (L : LibraryPassesNoExit A rt Sc Sw At Ks tb off)
+theorem runtime_exitHost (hA : Clear setupBodies A) (hl : ListPlaced) (hk : Placed Pool.ParallelPoolClosure02.code kl) (ht : addrOf topologyLabel ≠ 0) (hw : rt.budget ≤ Sw) (L : LibraryPassesNoExit A rt Sb Sc Sw At Ks tb off) (V : EnvironmentUnset A rt Sb)
     (T : ThreadsPassNoExit A rt Sc Sw kl At Ks tb off W) : @RuntimeContracts (exitHost A) rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off := by
   have e : @instLabelsOfHost (exitHost A) = @instLabelsOfHost _ := mask_inst
   obtain ⟨R, M, St, a, h1, h2⟩ := L.topology
-  obtain ⟨Sl, lib, P⟩ := L.pool
+  obtain ⟨lib, P⟩ := L.pool
   have P' := P
-  obtain ⟨hL, -, -, -, -, b1, b2, b3⟩ := P'
-  exact @runtimeContracts_of_library (exitHost A) rt Sl Sc rt.budget Sw lib kl off tb _ At Ks (setupPlaced_exitHost hA hl hk) hL b1 b2 b3 L.fits (by rw [e])
-    (@topology_init_all (exitHost A) rt R M rt.budget St tb a (setupCode_exitHost hA hl) h1 h2 (by rw [e]; exact ht)) T.drain hw (@spawn_of (exitHost A) _ _ _ _ _ _ _ _ _ _ P T.startStops) ⟨T.ids, T.refused⟩
+  obtain ⟨hL, -, -, -, b1, b2, b3⟩ := P'
+  exact @runtimeContracts_of_library (exitHost A) rt Sb Sc rt.budget Sw lib kl off tb _ At Ks (setupPlaced_exitHost hA hl hk) hL b1 b2 b3 L.fits (by rw [e])
+    (@topology_init_all (exitHost A) rt R M rt.budget St tb a (setupCode_exitHost hA hl) h1 h2 (by rw [e]; exact ht)) T.drain hw (@spawn_of (exitHost A) _ _ _ _ _ _ _ _ _ _ P V.minStack T.start.2) T.refused
 
 /-- **The conditions of the two setups there**, for the runs from `s0`, from the conditions on the system. -/
-theorem setups_exitHost (hA : Clear setupBodies A) (hl : ListPlaced) (hk : Placed Pool.ParallelPoolClosure02.code kl) (ht : addrOf topologyLabel ≠ 0) (hP : addrOf poolLabel ≠ 0) (L : LibraryPassesNoExit A rt Sc Sw At Ks tb off)
+theorem setups_exitHost (hA : Clear setupBodies A) (hl : ListPlaced) (hk : Placed Pool.ParallelPoolClosure02.code kl) (ht : addrOf topologyLabel ≠ 0) (hP : addrOf poolLabel ≠ 0) (L : LibraryPassesNoExit A rt Sb Sc Sw At Ks tb off) (V : EnvironmentUnset A rt Sb)
     (T : ThreadsPassNoExit A rt Sc Sw kl At Ks tb off W) {s0 : MachineState} (h : @SetupSystem (exitHost A) s0) : @SetupConditions (exitHost A) rt tb off kl W s0 := by
   have e : @instLabelsOfHost (exitHost A) = @instLabelsOfHost _ := mask_inst
-  obtain ⟨Sl, lib, P⟩ := L.pool
+  obtain ⟨lib, P⟩ := L.pool
   have P' := P
-  obtain ⟨hL, -, -, -, -, b1, b2, b3⟩ := P'
+  obtain ⟨hL, -, -, -, b1, b2, b3⟩ := P'
   obtain ⟨⟨k0, hk0⟩, ⟨k1, hk1⟩, hloop⟩ := setupPlaced_exitHost hA hl hk
-  obtain ⟨-, -, -, -, -, -, -, uma, -, -, utl, -⟩ := @LibraryAt.up (exitHost A) _ _ _ _ hL (Nat.le_trans (Nat.le_add_right Sl 400) b1)
+  obtain ⟨-, -, -, -, -, -, -, uma, -, -, utl, -⟩ := @LibraryAt.up (exitHost A) _ _ _ _ hL (Nat.le_trans (Nat.le_add_right Sb 400) b1)
   obtain ⟨hmc, -, -, -, hml, -, hre, -, -, -, -, hpl, -, hcx⟩ := hL
   exact @SetupConditions.mk (exitHost A) _ _ _ _ _ _ h (@SetupParts.mk (exitHost A) _ _ _ _ _ (setupCode_exitHost hA hl) (by rw [e]; exact ht) L.topology
-    ⟨Sc, Sl, k0, k1, Sw, lib, At, Ks, @ProverAsm.Witness.ColdCall.PoolLibrary.mk (exitHost A) _ _ _ _ _ _ _ _ _ _ _ _ _ b3 hk0 hk1 hloop (by rw [e]; exact hP) (@spawn_of (exitHost A) _ _ _ _ _ _ _ _ _ _ P T.start) b1 b2 hml hre uma hmc hcx utl hpl⟩)
+    ⟨Sc, Sb, k0, k1, Sw, lib, At, Ks, @ProverAsm.Witness.ColdCall.PoolLibrary.mk (exitHost A) _ _ _ _ _ _ _ _ _ _ _ _ _ b3 hk0 hk1 hloop (by rw [e]; exact hP) (@spawn_of (exitHost A) _ _ _ _ _ _ _ _ _ _ P V.minStack T.start.1) b1 b2 hml hre uma hmc hcx utl hpl⟩)
 
 end
 

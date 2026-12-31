@@ -175,12 +175,13 @@ What is proved from it (`ProverAsm/Runtime/`):
 
 ## No exit of the prover inside a call
 
-The contracts above say what a call returns. They do not say through which addresses it runs. The text on the publication of the run (`Frozen.P08.P08Fixed`, `ProverX64V3Clmul/Shim/P08/PublicationFixed.lean`) says that the prover comes to certain places **for the first time**. For the prover's own code this is proved, the setups of `TOPOLOGY` and `POOL` among it. For the rest it takes two premises, each an argument of the theorem (`ProverX64V3Clmul/Shim/P08/ExitSetups.lean`). The exits are the return address of `cpu::prove`, five places in `cpu::prove` and `prove_execution`, and the stop entries.
+The contracts above say what a call returns. They do not say through which addresses it runs. The text on the publication of the run (`Frozen.P08.P08Fixed`, `ProverX64V3Clmul/Shim/P08/PublicationFixed.lean`) says that the prover comes to certain places **for the first time**. For the prover's own code this is proved, the setups of `TOPOLOGY` and `POOL` among it. For the rest it takes three premises, each an argument of the theorem (`ProverX64V3Clmul/Shim/P08/ExitSetups.lean`). The exits are the return address of `cpu::prove`, five places in `cpu::prove` and `prove_execution`, and the stop entries.
 
 | Premise | What it assumes | State |
 |---|---|---|
-| `LibraryPassesNoExit` | While the C library runs, it passes none of the exits. In Lean: the library and the loader have their contracts also at the host with data in place of the code at the exits, where no step can start there. It includes the functions that make a thread, and that `DBG_PROF` and `RUST_MIN_STACK` are not set | Trusted. No library is shown to meet it |
-| `ThreadsPassNoExit` | The same for `drain`, for the start of a new thread, and for std's code after a refused thread | Trusted until this code has a proof. It is in the pinned file, so a proof is possible |
+| `LibraryPassesNoExit` | While the C library runs, it passes none of the exits. In Lean: the library and the loader have their contracts also at the host with data in place of the code at the exits, where no step can start there. It includes the functions that make a thread | Trusted. No library is shown to meet it |
+| `EnvironmentUnset` | The environment variables `DBG_PROF` and `RUST_MIN_STACK` are not set, and `getenv` passes none of the exits while it looks them up. `RUST_MIN_STACK` changes only the stack size of the workers | Trusted, a limit on the caller's process |
+| `ThreadsPassNoExit` | The same as the first for `drain`, for the start of a new thread, and for std's code after a refused thread | Three open obligations on code of the pinned file, to be proved. The third is suspected false as stated where another thread holds `stderr`, as `PoolInitSpec` is |
 
 ## Other threads of the caller's process
 
