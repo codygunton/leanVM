@@ -12,6 +12,7 @@ public import ProverAsm.P02CertSrc.LoadedNames
 public import ProverAsm.Runtime.X64.LoadedBlock
 public import ProverAsm.Runtime.X64.LinkedChecks
 public import ProverAsm.Runtime.X64.CutTables
+public import ProverAsm.P02CertSrc.NoAlias
 public import Bridge.ProverAsm.StatementX64.Rodata
 
 /-!
@@ -32,6 +33,7 @@ For the bytes `bs`:
 - `first`: the file's first values that `FirstState` asks, the 16 bytes of each `tls_index`, and every object ends below `top` (`proverFirstOk`);
 - `tables`: main's `verifyX64Elf` accepts the file with the layout's cut tables;
 - `wholes`: each table of `proverRodata ++ proverRelroLocals` is WHOLE in the parsed file at the address of its label (main's `WholeTable`: read-only, all its bytes, no relocation writes them, aligned);
+- `noalias`: `NoFileAlias`: no writable load segment of the file covers a file byte that a range in a non-writable load segment has (from the program headers);
 - `images`: each object of the two images (`proveImageAll`, `execOnly`) is in the file at the layout's address (`imageOk`);
 - `code`: each section with an instruction is in the file: its range can be executed and not written, no relocation touches it, and main's `matchX64Program` accepts the bytes of each stretch
   between thread-local pairs, with the linker's 12 bytes at each pair (`SecCode`).
@@ -39,7 +41,7 @@ For the bytes `bs`:
 The tools that propose the literals (`objdump`, `readelf`, Lean's own parser) are no part of the statement: the kernel checks each literal.
 
 **What it does not say, against the frozen `P02`** (the table of the gap page): (1) that the checker's own search returns this layout (`checkLinkedElfX64 … = .ok lay`): the layout is a given
-literal, checked; (2) `PinnedEntries` (main's `inventory_checked`, a separate theorem); (3) that no writable alias covers the file's bytes (the code has `isExecNonWritable` and no relocation; `wholes` has read-only tables; no field says that no other segment is writable over the same file bytes); (4) the library: `Cert.library` is
+literal, checked; (2) `PinnedEntries` (main's `inventory_checked`, a separate theorem); (3) any alias other than by a load segment: `noalias` says that no writable load segment has a file byte of a range in a non-writable one, not that nothing else maps or writes those bytes; (4) the library: `Cert.library` is
 conditional on `LibAddrs`, a premise on the loader's addresses, and says nothing of the stop entries `abort` and `_Unwind_Resume` or of the names with the library, or of what its functions do;
 (5) the two entry calls are in `Cert.entry_calls`, beside this structure; (6) that the bytes are the shipped file: `bs = img S.C.t S.C.n`
 is a premise, and the generator's hash check of `wave0.elf` is no theorem; (7) the machine's step at the linker's 12 bytes (`MovFs0`, a reading of the instruction), `__tls_get_addr`'s contract
@@ -67,6 +69,7 @@ structure LinkedFileFacts (bs : ByteArray) (fs : List FnAt) (ts : List TabAt) (X
   tables : verifyX64Elf (specOf [] ts) bs (layOf [] ts) = .ok ()
   wholes : ∀ f, NativeRustc.Binary.Elf64.parse bs = .ok f → ∀ t ∈ ProverAsm.Statement.X64.proverRodata ++ ProverAsm.Statement.X64.proverRelroLocals,
     ∃ a, WholeTable ProverAsm.Statement.tableAlign f (t, a) ∧ layoutAddr (specOf fs ts) (layOf fs ts) Xs t.1 = some a
+  noalias : ∀ f, NativeRustc.Binary.Elf64.parse bs = .ok f → NoFileAlias f
   images : ∀ f, NativeRustc.Binary.Elf64.parse bs = .ok f →
     imageOk f (layoutAddr (specOf fs ts) (layOf fs ts) Xs) proveImageAll = true ∧ imageOk f (layoutAddr (specOf fs ts) (layOf fs ts) Xs) execOnly = true
   code : ∀ f, NativeRustc.Binary.Elf64.parse bs = .ok f → ∀ s ∈ fs.map fnSec ++ (ts.map tabSec ++ Xs), hasCode s = true →
