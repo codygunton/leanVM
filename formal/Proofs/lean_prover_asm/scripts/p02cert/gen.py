@@ -426,7 +426,7 @@ theorem file {{f : File}} (h : FileTab f S.C) (hp : f.phdrs = S.ph) :
         m.t.append('\n/-- **Each function of the layout is in the file** (`SecCode`: executable and not writable, no relocation, main\'s `matchX64Program` on each stretch between thread-local pairs). -/\n'
           +wrap(f'theorem code_fns {{f : File}} {{adr : Kraken.Label → Option Nat}} (hf : FileTab f S.C) (hk : ∀ l, adr l = lk (labelKey l)) : ∀ r ∈ fs, SecCode f adr (fnSec r) := by')
           +'\n  rw [fs_eq]\n  exact '+wrapt(p)+'\n\n#guard_axioms code_fns\n')
-        c.pairs(); c.stub(); c.controls(); c.end_mod(); c.fixed_part()
+        c.pairs(); c.stub(); c.controls(); c.end_mod(); c.tls_part(); c.fixed_part()
         c.ngroups=len(groups)
     def controls(c):
         """Refusals: one changed byte of a function, of a pair, or one wrong address, and the layout's and the tables' own changes; each must be refused."""
@@ -864,21 +864,51 @@ theorem relro_alias {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t 
 #guard_axioms relro_alias_refused
 #guard_axioms relro_alias
 ''')
+    def tls_part(c):
+        """`h_tls` and `h_scratch` of `P02Fixed`: the nine thread-locals and `SCRATCH` have `@DTPOFF` labels in the layout; `tls_of_facts` and `scratch_of_facts` do the rest."""
+        NS='ProverAsm.P02CertSrc.'
+        m=c.add(Mod(G+'Tls',[G+'End',G+'Look',NS+'TlsFacts','ProverAsm.Heavy'],'Cert','**the thread-local clauses of `P02Fixed`**',' Wave.L '+NS.rstrip('.')))
+        m.t.append('''
+/-- Each of the nine `@DTPOFF` labels of the thread-locals, and `SCRATCH`\'s, has an address in the layout. -/
+theorem tls_labels : (OldElf.tlsIndexSyms.all fun ld ↦ (lk (labelKey (OldElf.dtpoffLabelOf ld))).isSome) = true ∧
+    (lk (labelKey ProverAsm.Runtime.scratchDtpoffLabel)).isSome = true := by
+  decide +kernel
+
+/-- Control: a label that the file has no thread-local for has no address. -/
+theorem tls_labels_missing : (lk (labelKey (OldElf.dtpoffLabelOf "no_such_thread_local@TLSLD"))).isSome = false := by
+  decide +kernel
+
+/-- **`h_tls`.** -/
+theorem h_tls {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n) :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs (linked_file hb).layout.1
+    OldElf.LinkedTlsLayout bs :=
+  tls_of_facts (linked_file hb) _ fun ld h ↦ by
+    rw [Cert.address]
+    exact List.all_eq_true.mp tls_labels.1 ld h
+
+/-- **`h_scratch`.** -/
+theorem h_scratch {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n) :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs (linked_file hb).layout.1
+    OldElf.linkedScratchOff bs = some Frozen.hostScratchOff :=
+  scratch_of_facts (linked_file hb) _ (by rw [Cert.address]; exact tls_labels.2)
+
+#guard_axioms tls_labels
+#guard_axioms tls_labels_missing
+#guard_axioms h_tls
+#guard_axioms h_scratch
+''')
     def fixed_part(c):
         """`P02Fixed` for the pinned file, with its open clauses as hypotheses."""
         NS='ProverAsm.P02CertSrc.'
-        m=c.add(Mod(G+'Fixed',[G+'End',G+'Sites',G+'Pairs',G+'RelroAlias',NS+'P02Fixed','ProverAsm.Heavy'],'Cert','**the text `P02Fixed` for the linked file**',' Wave.L '+NS.rstrip('.')))
+        m=c.add(Mod(G+'Fixed',[G+'End',G+'Tls',G+'Sites',G+'Pairs',G+'RelroAlias',NS+'P02Fixed','ProverAsm.Heavy'],'Cert','**the text `P02Fixed` for the linked file**',' Wave.L '+NS.rstrip('.')))
         m.t.append('''
 /-- **`P02Fixed` for the bytes of the tree.** Each hypothesis `h_...` is a clause of it that no theorem shows yet. -/
 theorem p02_fixed {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n)
     (h_places : letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs (linked_file hb).layout.1
       Frozen.LinkedPlaces)
-    (h_tls : letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs (linked_file hb).layout.1
-      OldElf.LinkedTlsLayout bs)
-    (h_scratch : letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs (linked_file hb).layout.1
-      OldElf.linkedScratchOff bs = some Frozen.hostScratchOff) :
+ :
     P02Fixed bs fs ts Xs @K@ @TOP@ callsFrozen (linked_file hb).layout.1 :=
-  p02Fixed_of_facts (linked_file hb) callsFrozen (List.all_eq_true.mp Code.pairs_whole) (calls_entry hb) calls_distinct h_places h_tls h_scratch (relro_alias hb)
+  p02Fixed_of_facts (linked_file hb) callsFrozen (List.all_eq_true.mp Code.pairs_whole) (calls_entry hb) calls_distinct h_places (h_tls hb) (h_scratch hb) (relro_alias hb)
 
 #guard_axioms p02_fixed
 '''.replace('@K@',str(c.parse_tls)).replace('@TOP@',str(max(p['va']+p['memsz'] for p in c.f.ph if p['type']==1))))
