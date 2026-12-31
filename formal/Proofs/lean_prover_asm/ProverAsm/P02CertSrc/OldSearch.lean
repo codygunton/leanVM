@@ -10,6 +10,11 @@ import ProverAsm.Heavy
 `search_of_facts`: from facts on the functions, on the words of the tables and on what the code names (`SearchFacts`), the old checker's `discoverX64ElfLayout` returns the layout with each object at the address `adr` of its label. The import slots are in some order.
 
 No step is an evaluation: the functions are found by their symbols at the start, the search over each gives what `scan_fn` says, and the maps keep only right addresses (`Good`).
+
+**Not done, so `h_search` of `Frozen.p02_of_facts` stays a hypothesis:**
+
+- `SearchFacts` for the linked file. `scan` is `scan_fn`, for functions with `fnForm`; no generated module has that test yet. The others need: the symbols' sizes and names, the import slots and tables that the code names, and the words of the tables from `LinkedFileFacts.covered`, `images`, `targets` and `statics`.
+- `verifyX64Elf` of the old checker accepts this layout: only the header, the image base and the import slots are shown from the certificate (`OldParts.lean`, `OldGot.lean`).
 -/
 
 namespace ProverAsm.P02CertSrc
