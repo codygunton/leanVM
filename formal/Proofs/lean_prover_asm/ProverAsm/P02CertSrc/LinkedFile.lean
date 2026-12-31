@@ -48,7 +48,7 @@ For the bytes `bs`:
 - `statics`: `staticsOk` (held `P02M`; the old checker\'s `x64StaticExtCheck`, `x64DataAlignCheck` and first bytes): each static of `proveImageAll` is off 0 in a writable segment off `PT_GNU_RELRO` and the dynamic section, the first bytes of the listed statics (`staticBytes`), the words the loader fills with an address (`staticWords`), the two symbols they name, and the guard key at a multiple of 8. `ProverAsm.P02Cert.Statics` refuses one changed first byte of each static with file bytes and one raised address word of each listed word;
 - `covered`: every item of the held relocated tables, statics and tables that only a word names (`heldTables`, 175 tables) is reached by a test of `images`, `targets` or `statics` (`untiedNamed`), except those in `notTied` (none); and every function section has code (`hasCode`). Rodata is covered by `wholes`, which is for every table of the pinned lists. `ProverAsm.P02Cert.Coverage` refuses the held tables with the tests of `targetImage` taken away, with the statics' taken away, and with one plain byte of each table changed;
 - `apart`: `PlacesApart` (held `placesApart`): the regions of the relocated words, the plain parts of such tables, the jump tables and the statics (`ownPlaces`), and the pinned read-only tables as the lists of `rawLists`, are apart: regions of different labels share no byte, and no pinned table has a byte of one of them (two pinned tables may share). `ProverAsm.P02Cert.PlacesApart` refuses the witness with its first interval moved up;
-- `placesOld`: the four fields of the frozen `LinkedPlaces` (patch 1r4) on the held `proverRelro` (`pinnedRelro`) and `proverData` (`pinnedData`), for the layout's addresses, in numbers, with the OLD `tableAlign` (`tableAlignOld`, 8 for ten relocated tables);
+- `placesOld`: the four fields of the frozen `LinkedPlaces` (patch 1r4) on the held `proverRelro` (`pinnedRelro ++ pinnedTargets`) and `proverData` (`pinnedData`), for the layout's addresses, in numbers, with the OLD `tableAlign` (`tableAlignOld`, 8 for ten relocated tables);
 - `header`: the first `PT_LOAD` maps the ELF header at the address 0 (`headerAtZero`), and every function is at a multiple of 16;
 - `images`: each object of the two images (`proveImageAll`, `execOnly`) is in the file at the layout's address (`imageOk`);
 - `code`: each section with an instruction is in the file: its range can be executed and not written, no relocation touches it, and main's `matchX64Program` accepts the bytes of each stretch
@@ -103,7 +103,7 @@ structure LinkedFileFacts (bs : ByteArray) (fs : List FnAt) (ts : List TabAt) (X
   header : ∀ f, NativeRustc.Binary.Elf64.parse bs = .ok f → headerAtZero f = true ∧ ∀ a ∈ (layOf fs ts).codeAddrs, a % 16 = 0
   covered : untiedNamed = notTied ∧ (fs.map fnSec).all hasCode = true
   apart : PlacesApart (layoutAddr (specOf fs ts) (layOf fs ts) Xs)
-  placesOld : PlacesNat (layoutAddr (specOf fs ts) (layOf fs ts) Xs) pinnedRelro pinnedData
+  placesOld : PlacesNat (layoutAddr (specOf fs ts) (layOf fs ts) Xs) (pinnedRelro ++ pinnedTargets) pinnedData
 
 end
 

@@ -839,7 +839,7 @@ theorem static_word_each : staticWords.all (fun w ↦ match adrOf lk w.1 with
     def relro_part(c):
         """No other writable segment has the file bytes of a pinned relocated table (`relroAliasK`), and a control: the file's segments mapped a second time."""
         NS='ProverAsm.P02CertSrc.'
-        m=c.add(Mod(G+'RelroAlias',[G+'Look',G+'Parse',G+'Closed',NS+'P02Fixed','ProverAsm.Witness.ImageSplit','ProverAsm.Heavy'],'Cert','**the file bytes of the relocated tables**: in one segment, off each other writable one',' Wave.L '+NS.rstrip('.')))
+        m=c.add(Mod(G+'RelroAlias',[G+'Look',G+'Parse',G+'Closed',NS+'P02Fixed',NS+'PlacesFacts','ProverAsm.Witness.ImageSplit','ProverAsm.Heavy'],'Cert','**the file bytes of the relocated tables**: in one segment, off each other writable one',' Wave.L '+NS.rstrip('.')))
         m.t.append('''
 theorem relro_alias_ok : relroAliasK S.ph S.C.n lk = true := by
   decide +kernel
@@ -902,13 +902,11 @@ theorem h_scratch {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.
         NS='ProverAsm.P02CertSrc.'
         m=c.add(Mod(G+'Fixed',[G+'End',G+'Tls',G+'Sites',G+'Pairs',G+'RelroAlias',NS+'P02Fixed','ProverAsm.Heavy'],'Cert','**the text `P02Fixed` for the linked file**',' Wave.L '+NS.rstrip('.')))
         m.t.append('''
-/-- **`P02Fixed` for the bytes of the tree.** Each hypothesis `h_...` is a clause of it that no theorem shows yet. -/
+/-- **`P02Fixed` for the bytes of the tree**, with no hypothesis: every clause is shown by `linked_file`, `h_tls`, `h_scratch` and `places_of_facts`. -/
 theorem p02_fixed {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n)
-    (h_places : letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs (linked_file hb).layout.1
-      Frozen.LinkedPlaces)
- :
+  :
     P02Fixed bs fs ts Xs @K@ @TOP@ callsFrozen (linked_file hb).layout.1 :=
-  p02Fixed_of_facts (linked_file hb) callsFrozen (List.all_eq_true.mp Code.pairs_whole) (calls_entry hb) calls_distinct h_places (h_tls hb) (h_scratch hb) (relro_alias hb)
+  p02Fixed_of_facts (linked_file hb) callsFrozen (List.all_eq_true.mp Code.pairs_whole) (calls_entry hb) calls_distinct (places_of_facts (linked_file hb) _) (h_tls hb) (h_scratch hb) (relro_alias hb)
 
 #guard_axioms p02_fixed
 '''.replace('@K@',str(c.parse_tls)).replace('@TOP@',str(max(p['va']+p['memsz'] for p in c.f.ph if p['type']==1))))
@@ -998,11 +996,11 @@ theorem places_apart_moved : placesApartK (match placesW with | .node k i a l r 
         NS='ProverAsm.P02CertSrc.'
         m=c.add(Mod(G+'PlacesOld',[G+'Look',NS+'PlacesOld','ProverAsm.Witness.ImageSplit','ProverAsm.Heavy'],'Cert','**LinkedPlaces of the frozen text, in numbers**',' Wave.L '+NS.rstrip('.')))
         m.t.append('''
-theorem places_old_ok : placesNatK (fun l ↦ lk (labelKey l)) pinnedRelro pinnedData = true := by
+theorem places_old_ok : placesNatK (fun l ↦ lk (labelKey l)) (pinnedRelro ++ pinnedTargets) pinnedData = true := by
   decide +kernel
 
 /-- Control: with main\'s alignment (1) in place of the old one the test would pass trivially; the old one (8) is refused for an address one too large. -/
-theorem places_old_moved : placesNatK (fun l ↦ (lk (labelKey l)).map (· + 1)) pinnedRelro pinnedData = false := by
+theorem places_old_moved : placesNatK (fun l ↦ (lk (labelKey l)).map (· + 1)) (pinnedRelro ++ pinnedTargets) pinnedData = false := by
   decide +kernel
 
 #guard_axioms places_old_ok
