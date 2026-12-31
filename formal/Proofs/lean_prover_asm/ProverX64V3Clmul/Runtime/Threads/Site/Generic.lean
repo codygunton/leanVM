@@ -233,7 +233,8 @@ theorem site_claim (sh : Shape T job Inv J R eff W) (hrun : ClaimRunIn rt S T jo
     (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) (hsp : ∀ tb st st' o, Spawn tb st st' o → ¬ MemPc st.pc)
     (g : Geo x) (hs : SiteLay x job J R cell S wk T F) {v w r : Nat} {st : MachineState}
     (hC : Calls k x job T v w r st) (hI : DrainWalk.Inv x job st.data.dmem) (hJ : SiteJ Inv J cell wk x S st.data.dmem) :
-    Eventually (StepA lib Call Spawn tb F (siteW x W S wk v w) (relyC x job J R W cell S wk v w))
+    Eventually (StepA lib Call Spawn tb (fun q ↦ F q ∨ ¬ siteW x W S wk v w q) (siteW x W S wk v w)
+      (relyC x job J R W cell S wk v w))
       (fun st' ↦ (Back x job st st' ∧ SiteJ Inv J cell wk x S st'.data.dmem) ∨ stop st') st := by
   obtain ⟨hco, hpre, hgs⟩ := claimPre g hs hC hI hJ
   have hrsp : rspOf st.data = frame x := hC.rsp
@@ -262,7 +263,9 @@ theorem site_claim (sh : Shape T job Inv J R eff W) (hrun : ClaimRunIn rt S T jo
     exact ag_out h₁ h₂ hX (h.2 q hq)
   case hF =>
     intro q hq hw
-    exact hw.elim (fun h ↦ (hs.fA q hq).1 (hWJ q h)) fun h ↦ (hs.fA q hq).2 (own_ret hrsp h)
+    rcases hq with hq | hq
+    · exact hw.elim (fun h ↦ (hs.fA q hq).1 (hWJ q h)) fun h ↦ (hs.fA q hq).2 (own_ret hrsp h)
+    · exact hq (hw.imp id (own_ret hrsp))
   case post =>
     rintro st' (⟨hpc', hsp', heff, hsv, hdf'⟩ | hstop)
     swap

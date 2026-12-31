@@ -154,33 +154,39 @@ variable (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o, Spawn tb
 include hsys hsp htr in
 /-- **A step within `R` that reads atomically, up to a moment** (`prefix_step`, with `AtomOn`): thread `i`, standing
 at the step at the fresh moment `m`, with the rely and no reads of `W` from `m` up to `m + e`, still stands there at
-`m + e`, or took the step at some `m'` before, the steps meeting `Atomic`'s clauses for windows from `n`. -/
+`m + e`, or took the step at some `m'` before, its first step since `m`, the steps meeting `Atomic`'s clauses for
+windows from `n`. -/
 theorem step_upto {s : MachineState} {mid : MachineState → Prop} (hs : StepA lib Call Spawn tb F W R s mid) :
     ∀ e m t, n₀ ≤ m → Fresh r i n m → Quiet r i F n₀ m → (r.s m).thr i = some t → t.tb = tb → t.mode = .run →
       At R t ((r.s m).view (arch lib Call Spawn) i) s → KeepOn r i F R n₀ m (m + e) →
       NoReadOn r i F W n₀ m (m + e) →
       ((r.s (m + e)).thr i = some t ∧ At R t ((r.s (m + e)).view (arch lib Call Spawn) i) s ∧
-          Quiet r i F n₀ (m + e) ∧ AtomOn r i n m (m + e)) ∨
-        ∃ m', m ≤ m' ∧ m' < m + e ∧ IS r i m' ∧ Quiet r i F n₀ (m' + 1) ∧ AtomOn r i n m (m' + 1) ∧
+          Quiet r i F n₀ (m + e) ∧ AtomOn r i n m (m + e) ∧ ∀ j, m ≤ j → j < m + e → ¬ IS r i j) ∨
+        ∃ m', m ≤ m' ∧ m' < m + e ∧ IS r i m' ∧ (∀ j, m ≤ j → j < m' → ¬ IS r i j) ∧
+          Quiet r i F n₀ (m' + 1) ∧ AtomOn r i n m (m' + 1) ∧
           (r.s m').thr i = some t ∧ At R t ((r.s m').view (arch lib Call Spawn) i) s ∧ ∃ l m₁,
           (r.s (m' + 1)).thr i = some { t with st := l } ∧ (r.s (m' + 1)).view (arch lib Call Spawn) i = l.data.dmem ∧
           mid ⟨m₁, l.pc⟩ ∧ R m₁.dmem l.data.dmem ∧ l.data = { m₁ with dmem := l.data.dmem } := by
   intro e
   induction e with
-  | zero => exact fun m t _ _ hq ht _ _ hat _ _ ↦ .inl ⟨ht, hat, hq, AtomOn.nil⟩
+  | zero => exact fun m t _ _ hq ht _ _ hat _ _ ↦ .inl ⟨ht, hat, hq, AtomOn.nil, fun _ h1 h2 ↦ absurd h2 (by omega)⟩
   | succ e ih =>
     intro m t hn hfr hq ht htb hr hat hk hnr
     rcases ih m t hn hfr hq ht htb hr hat (hk.mono (Nat.le_refl _) (by omega)) (hnr.mono (Nat.le_refl _) (by omega))
-      with ⟨hte, hate, hqe, hae⟩ | ⟨m', h1, h2, rest⟩
+      with ⟨hte, hate, hqe, hae, hno⟩ | ⟨m', h1, h2, rest⟩
     · by_cases hIS : IS r i (m + e)
       · obtain ⟨l, hl, hview, ⟨m₁, hm₁, hag₁, heq₁⟩, hkp, hbuf⟩ :=
           (can_step_buf hsys hsp hte htb hr hate hs.1).2 _ hIS.2
         have hat' := atom_step htr hfr (by omega) hte htb hate hs.2 (hk.mono (Nat.le_refl _) (by omega)) hqe
           (hnr.mono (Nat.le_refl _) (by omega))
-        exact .inr ⟨m + e, by omega, by omega, hIS, hqe.next fun _ ↦ ⟨hview ▸ hkp, hbuf⟩,
+        exact .inr ⟨m + e, by omega, by omega, hIS, hno, hqe.next fun _ ↦ ⟨hview ▸ hkp, hbuf⟩,
           hae.next fun _ ↦ hat', hte, hate, l, m₁, hl, hview, hm₁, hag₁, heq₁⟩
       · refine .inl ⟨(not_step_keeps r hIS).2 t hte hr, hate.move htr (hk _ (by omega) (by omega) hIS hqe),
-          hqe.next fun h ↦ absurd h hIS, hae.next fun h ↦ absurd h hIS⟩
+          hqe.next fun h ↦ absurd h hIS, hae.next fun h ↦ absurd h hIS, fun j h1 h2 ↦ ?_⟩
+        rcases Nat.lt_or_ge j (m + e) with h | h
+        · exact hno j h1 h
+        · obtain rfl : j = m + e := by omega
+          exact hIS
     · exact .inr ⟨m', h1, by omega, rest⟩
 
 include hsys hsp htr in
@@ -204,7 +210,7 @@ theorem run_upto {Q : MachineState → Prop} {s : MachineState} (h : Eventually 
     have hk' : KeepOn r i F R n₀ m (m + (M - m)) := by rw [show m + (M - m) = M by omega]; exact hk
     have hnr' : NoReadOn r i F W n₀ m (m + (M - m)) := by rw [show m + (M - m) = M by omega]; exact hnr
     rcases step_upto hsys hsp r i htr n₀ n hs (M - m) m t hn hfr hq ht htb hr hat hk' hnr' with
-      ⟨hte, hate, hqe, hae⟩ | ⟨m', h1, h2, hIS, hqm, ham, -, -, l, m₁, hl, hview, hm₁, hag₁, heq₁⟩
+      ⟨hte, hate, hqe, hae, -⟩ | ⟨m', h1, h2, hIS, -, hqm, ham, -, -, l, m₁, hl, hview, hm₁, hag₁, heq₁⟩
     · rw [show m + (M - m) = M by omega] at hte hate hqe hae
       exact ⟨M, hmM, Nat.le_refl _, hqe, hae, t, s, hte, htb, hr, hate, .inr ⟨rfl, mid, hs⟩⟩
     · have hat' : At R { t with st := l } ((r.s (m' + 1)).view (arch lib Call Spawn) i) ⟨m₁, l.pc⟩ := by
