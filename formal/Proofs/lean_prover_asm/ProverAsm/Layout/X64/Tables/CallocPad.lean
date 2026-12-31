@@ -7,6 +7,7 @@ public import ProverAsm.Commit.X64.Finish.Kit
 public import ProverX64V3Clmul.Calib.Run
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Rt
 public import NativeRustcX64.KeccakF.Bytes
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # A padding row by `calloc`
@@ -90,7 +91,7 @@ structure PadCode [Host] (k k3 n : Nat) (lbl : Label) (b0 b1 b2 b3 : List Direct
 stack and none of the runtime's, and `calloc`'s GOT slot. -/
 def PadPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   let out := reg m .rdi
-  RtPre rt S σ m ∧ m.df = false ∧ Mapped m.dmem out 24 ∧ NoWrap out 24 ∧
+  RtPre rt S σ m ∧ CallRule m ∧ Mapped m.dmem out 24 ∧ NoWrap out 24 ∧
     Apart out 24 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧ GotAt m S [(out, 24)] ["calloc"] ∧
     ∀ i < 24, ¬ σ.own (out + BitVec.ofNat 64 i)
 
@@ -271,7 +272,7 @@ theorem pad_run (hc : PadCode k k3 n lbl b0 b1 b2 b3) {rt : Runtime} {S Sc : Nat
   have ersi : reg st.data .rsi = 1#64 := by
     show st.data.regs.get64 .rsi = _
     rw [hm1.regs _ _ hrsi1]; rfl
-  have hdf1 : st.data.df = false := hm1.df.trans hdf
+  have hdf1 : st.data.df = false := hm1.df.trans (ProverAsm.Runtime.CallRule.df hdf)
   have hpos : 0 < (reg st.data .rdi).toNat * (reg st.data .rsi).toNat := by
     rw [erdi, ersi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := hc.bound; omega)]
     show 0 < 8 * n * 1
