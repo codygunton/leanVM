@@ -93,7 +93,7 @@ structure PlacesNat (A : Label → Option Nat) (relro data : List (Label × List
 def placeRows (A : Label → Option Nat) (ts : List (Label × List PItem)) : List (Label × Option Nat × Nat) :=
   ts.map fun t ↦ (t.1, A t.1, PItem.total t.2)
 
-def nearK (A : Label → Option Nat) (t : Label × List PItem) : Bool :=
+def nearR (A : Label → Option Nat) (t : Label × List PItem) : Bool :=
   (t.2.all fun
     | .rel32 l => match A l, A t.1 with
       | some a, some b => Nat.blt ((a + 2 ^ 64 - b) % 2 ^ 64) (2 ^ 31) || Nat.ble (2 ^ 64 - 2 ^ 31) ((a + 2 ^ 64 - b) % 2 ^ 64)
@@ -117,7 +117,7 @@ def staticR (r : Label × Option Nat × Nat) : Bool :=
 
 /-- **The tests.** -/
 def placesNatK (A : Label → Option Nat) (relro data : List (Label × List PItem)) : Bool :=
-  relro.all (nearK A) && (placeRows A relro).all placedR && (placeRows A relro).all (fun r ↦ (placeRows A relro).all (apartR r)) &&
+  relro.all (nearR A) && (placeRows A relro).all placedR && (placeRows A relro).all (fun r ↦ (placeRows A relro).all (apartR r)) &&
     (placeRows A data).all staticR
 
 theorem placesNat_of_tests {A : Label → Option Nat} {relro data : List (Label × List PItem)} (h : placesNatK A relro data = true) :
@@ -128,7 +128,7 @@ theorem placesNat_of_tests {A : Label → Option Nat} {relro data : List (Label 
     List.mem_map.mpr ⟨_, hm, rfl⟩
   refine ⟨fun t ht l hl ↦ ?_, fun t ht ↦ ?_, fun t ht t' ht' hne ↦ ?_, fun t ht ↦ ?_⟩
   · have := List.all_eq_true.mp h1 t ht
-    unfold nearK at this
+    unfold nearR at this
     have := List.all_eq_true.mp this (.rel32 l) hl
     simp only at this
     split at this
