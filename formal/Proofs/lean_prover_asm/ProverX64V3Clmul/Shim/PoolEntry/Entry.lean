@@ -57,6 +57,23 @@ theorem not_still {σ : RtState} {M : BitVec 64 → Prop} {m : MachineData} {o :
   · exact obj_disjoint hl ho (b := .static l) (proveImage_statics.statics l hm) (h1 l hm) hq hin
   · exact obj_disjoint hl ho (b := .cell (spawnHooksDtpoffLabel, 16)) proveImage_statics.hooks h2 hq hin
 
+omit [Host] in
+/-- **The protected regions `rs` are off a pool between two dispatches**: off the scratches, and off all that its threads write. `hM`: what the pool holds is in `M` and none of it is `Still`. `hq`: a byte of `rs` in `M` is `Still`, and none is a static of
+the pool's threads. -/
+theorem warm_off [Kraken.Labels] {σ : RtState} {T : Nat} {p wp : BitVec 64} {sc : Scratches} {M : BitVec 64 → Prop} {d : DataMem} {rs : List (BitVec 64 × Nat)}
+    (hM : ∀ q, PoolMem p wp T d q ∨ InRegions (sc.regions T) q ∨ (∃ i < T, ThreadWord sc.tbs i q) ∨ 2 ≤ T ∧ LateOwn σ T sc.tbs q → M q ∧ ¬ Still tb d q)
+    (hq : ∀ q, InRegions rs q → ¬ StartStatic q ∧ (M q → Still tb d q)) : ScratchPre T sc rs ∧ ProverAsm.Contract.Layout.BlocksOffPool σ p wp T sc.tbs d rs := by
+  refine ⟨fun q hs hg ↦ ?_, fun b hbm q hin hlate ↦ ?_⟩
+  · obtain ⟨h1, h2⟩ := hM q (.inr (.inl hs))
+    exact h2 ((hq q hg).2 h1)
+  · have hg : InRegions rs q := ⟨b, hbm, hin⟩
+    have bad : M q ∧ ¬ Still tb d q → False := fun ⟨h1, h2⟩ ↦ h2 ((hq q hg).2 h1)
+    rcases hlate with hx | ⟨h2, hx⟩
+    · exact bad (hM q (.inl hx))
+    · rcases lateMem_iff.mp hx with hx | hx
+      · exact bad (hM q (.inr (.inr (.inr ⟨h2, hx⟩))))
+      · exact (hq q hg).1 hx
+
 theorem p05_buildEntry : P05BuildEntry rt S tb off := by
   intro k σ M hold rs st _ _ m cell low guarded hl h ⟨T, hT, ht⟩ hpre hso hhold hq hplace
   refine ⟨hpre, hso, hhold, T, hT, ht, ?_⟩
@@ -89,16 +106,7 @@ theorem p05_buildEntry : P05BuildEntry rt S tb off := by
           _ hlive hin
   · -- a pool between two dispatches
     obtain rfl : T' = T := topologyAt_unique hr.1.1 ht
-    refine .inr ⟨p, wp, sc, hb, ho, hr, hpl, hplace _ _ _ _ hb ho hr, fun q hs hg ↦ ?_, fun b hbm q hin hlate ↦ ?_⟩
-    · obtain ⟨h1, h2⟩ := hM q (.inr (.inl hs))
-      exact h2 ((hq q hg).2 h1)
-    · have hg : InRegions guarded q := ⟨b, hbm, hin⟩
-      have bad : M q ∧ ¬ Still tb m.dmem q → False := fun ⟨h1, h2⟩ ↦ h2 ((hq q hg).2 h1)
-      rcases hlate with hx | ⟨h2, hx⟩
-      · exact bad (hM q (.inl hx))
-      · rcases lateMem_iff.mp hx with hx | hx
-        · exact bad (hM q (.inr (.inr (.inr ⟨h2, hx⟩))))
-        · exact (hq q hg).1 hx
+    exact .inr ⟨p, wp, sc, hb, ho, hr, hpl, hplace _ _ _ _ hb ho hr, warm_off hM hq⟩
 
 end
 
