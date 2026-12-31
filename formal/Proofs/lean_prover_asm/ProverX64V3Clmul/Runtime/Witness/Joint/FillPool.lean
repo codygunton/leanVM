@@ -52,10 +52,10 @@ section
 variable [Kraken.Labels] {c : Call} {d' : DataMem} {q : BitVec 64}
 
 /-- The call `c` in the memory `d'`, with the pool ready. -/
-private abbrev inMem (c : Call) (d' : DataMem) : Call := { c with m0 := { c.m0 with dmem := d' }, cold := none }
+abbrev inMem (c : Call) (d' : DataMem) : Call := { c with m0 := { c.m0 with dmem := d' }, cold := none }
 
 /-- With one thread, what a dispatch reads does not depend on the memory. -/
-private theorem disp_one {σ : RtState} {T : Nat} {p wp cell : BitVec 64} {tbs : Nat → BitVec 64} {d d' : DataMem} (hT : T = 1) (h : DispatchReads p wp T cell d' q ∨ WorkerMem σ wp T tbs d' q) :
+theorem disp_one {σ : RtState} {T : Nat} {p wp cell : BitVec 64} {tbs : Nat → BitVec 64} {d d' : DataMem} (hT : T = 1) (h : DispatchReads p wp T cell d' q ∨ WorkerMem σ wp T tbs d' q) :
     DispatchReads p wp T cell d q ∨ WorkerMem σ wp T tbs d q := by
   have h1 : ¬ 2 ≤ T := by omega
   rcases h with (⟨h2, -⟩ | h) | ⟨i, hi, ⟨h2, -⟩ | h⟩ | ⟨h2, -⟩
@@ -65,7 +65,7 @@ private theorem disp_one {σ : RtState} {T : Nat} {p wp cell : BitVec 64} {tbs :
   · exact .inr (.inl ⟨i, hi, .inr h⟩)
   · exact absurd h2 h1
 
-private theorem usable_move (hT : c.T = 1) (hk : Kept c.m0.dmem d') (h : c.Usable q) : (inMem c d').Usable q where
+theorem usable_move (hT : c.T = 1) (hk : Kept c.m0.dmem d') (h : c.Usable q) : (inMem c d').Usable q where
   mapped := hk q h.mapped
   pool hx := by
     have h1 : ¬ 2 ≤ c.T := by omega
@@ -79,20 +79,20 @@ private theorem usable_move (hT : c.T = 1) (hk : Kept c.m0.dmem d') (h : c.Usabl
   off := h.off
   stack := h.stack
 
-private theorem rtPre_move {rt : Runtime} {S : Nat} {σ : RtState} {m : MachineData} (h : RtPre rt S σ m) (hk : Kept m.dmem d') (ho : ∀ p, σ.own p → d'.get? p = m.dmem.get? p)
+theorem rtPre_move {rt : Runtime} {S : Nat} {σ : RtState} {m : MachineData} (h : RtPre rt S σ m) (hk : Kept m.dmem d') (ho : ∀ p, σ.own p → d'.get? p = m.dmem.get? p)
     (hg : ∀ l ∈ runtimeSyms, ∀ i < 8, d'.get? (gotAddr l + BitVec.ofNat 64 i) = m.dmem.get? (gotAddr l + BitVec.ofNat 64 i)) : RtPre rt S σ { m with dmem := d' } := by
   obtain ⟨⟨a1, a2, a3⟩, h1, h2, h3, h4, h5⟩ := h
   obtain ⟨b1, b2, b3⟩ := RtAt.of_keep (d' := d') ⟨h1, h2, h4⟩ hk ho hg
   exact ⟨⟨a1, a2, fun i hi ↦ hk _ (a3 i hi)⟩, b1, b2, h3, b3, h5⟩
 
-private theorem shared_move {σ : RtState} {S T : Nat} {p wp cell : BitVec 64} {sc : Scratches} {rs : List (BitVec 64 × Nat)} {m : MachineData} (hT : T = 1) (h : SharedApart σ S p wp T cell sc rs m) :
+theorem shared_move {σ : RtState} {S T : Nat} {p wp cell : BitVec 64} {sc : Scratches} {rs : List (BitVec 64 × Nat)} {m : MachineData} (hT : T = 1) (h : SharedApart σ S p wp T cell sc rs m) :
     SharedApart σ S p wp T cell sc rs { m with dmem := d' } := by
   have h1 : ¬ 2 ≤ T := by omega
   obtain ⟨-, a1, a2, a3, -, -⟩ := h
   exact ⟨fun _ hq ↦ absurd hq.1 h1, a1, a2, fun q hq ↦ a3 q (disp_one hT hq), fun h ↦ absurd h h1, fun h ↦ absurd h h1⟩
 
 /-- **`Entry` for one worker in another memory**: the runtime, the pool, the words, the read-only data and `TABLES` hold there, and the arguments' bytes are the same. -/
-private theorem entry_move (E : Entry c) (hT : c.T = 1) (hk : Kept c.m0.dmem d') (hrt : RtPre c.rt c.S c.σ { c.m0 with dmem := d' }) (hP : PoolReady c.σ c.T c.pool c.wp c.cell c.sc d')
+theorem entry_move (E : Entry c) (hT : c.T = 1) (hk : Kept c.m0.dmem d') (hrt : RtPre c.rt c.S c.σ { c.m0 with dmem := d' }) (hP : PoolReady c.σ c.T c.pool c.wp c.cell c.sc d')
     (h1 : WordAt d' (addrOf inTaskTlsIndexLabel + 8#64) 8 0) (h2 : WordAt d' c.it 1 0) (hs : SelfAt d' (reg c.m0 .rdi) c.kind) (hr : ∀ q, c.a.reads q → d'.get? q = c.m0.dmem.get? q)
     (h3 : VtablesAt d' tableFillVtables) (h4 : ∀ t ∈ tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables, ProverAsm.Statement.TableDataAt d' t)
     (h5 : ProverAsm.Statement.TranscriptTier.RcAt d') (h6 : GPowInitVtableAt d') (h7 : GPowTablesAt c.σ d') (h8 : TablesBuilt d') (hb : gPowBlocks d' = gPowBlocks c.m0.dmem) : Entry (inMem c d') := by
@@ -155,67 +155,70 @@ end
 
 variable [Kraken.Labels] {G C : Label → Nat} {B S : Nat}
 
-private theorem topoO : (dO G C).get? (addrOf topologyLabel) = some 1 := by
+theorem topoO : (dO G C).get? (addrOf topologyLabel) = some 1 := by
   unfold dO
   rw [Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_insert_self]
 
-private theorem sameO {q : BitVec 64} (h : q ≠ addrOf topologyLabel) : (dO G C).get? q = (dC G C).get? q := by
+theorem sameO {q : BitVec 64} (h : q ≠ addrOf topologyLabel) : (dO G C).get? q = (dC G C).get? q := by
   unfold dO
   rw [Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_insert]
   exact ite_eq_right (by simpa using fun e : addrOf topologyLabel = q ↦ h e.symm)
 
-private theorem keptO {q : BitVec 64} (h : ((dC G C).get? q).isSome) : ((dO G C).get? q).isSome := by
+theorem keptO {q : BitVec 64} (h : ((dC G C).get? q).isSome) : ((dO G C).get? q).isSome := by
   by_cases e : q = addrOf topologyLabel
   · rw [e, topoO]
     rfl
   · rwa [sameO e]
 
 /-- `TOPOLOGY`'s first byte is in its 24 bytes. -/
-private theorem topo_in : InRange (addrOf topologyLabel) 24 (addrOf topologyLabel) := by
+theorem topo_in : InRange (addrOf topologyLabel) 24 (addrOf topologyLabel) := by
   simpa using ProverAsm.Runtime.inRange_add (a := addrOf topologyLabel) (n := 24) (i := 0) (by decide)
 
-private theorem topo_low (hF : HostFacts G C) : 0x1000000 ≤ (addrOf topologyLabel).toNat ∧ (addrOf topologyLabel).toNat < 0x5000000 := static_low hF two_statics.1 topo_in
+theorem topo_low (hF : HostFacts G C) : 0x1000000 ≤ (addrOf topologyLabel).toNat ∧ (addrOf topologyLabel).toNat < 0x5000000 := static_low hF two_statics.1 topo_in
 
 /-- A byte that is outside the statics is not `TOPOLOGY`'s. -/
-private theorem ne_of_high (hF : HostFacts G C) {q : BitVec 64} (h : q.toNat < 0x1000000 ∨ 0x5000000 ≤ q.toNat) : q ≠ addrOf topologyLabel := fun e ↦ by
+theorem ne_of_high (hF : HostFacts G C) {q : BitVec 64} (h : q.toNat < 0x1000000 ∨ 0x5000000 ≤ q.toNat) : q ≠ addrOf topologyLabel := fun e ↦ by
   have := topo_low hF
   rw [← e] at this
   omega
 
+/-- From the image on, past its windows, the memory is that of `ColdFillState.lean`. -/
+theorem sameO_far (hF : HostFacts G C) {q : BitVec 64} (h : 0x5000000 ≤ q.toNat) : (dO G C).get? q = (dC G C).get? q := sameO (ne_of_high hF (.inr h))
+
 /-- A byte of another static is not `TOPOLOGY`'s. -/
-private theorem ne_of_static (hF : HostFacts G C) {s : Label × Nat} (hs : s ∈ proveImageAll.statics) (h : s ≠ (topologyLabel, 24)) {q : BitVec 64} (hq : InRange (addrOf s.1) s.2 q) : q ≠ addrOf topologyLabel := fun e ↦
+theorem ne_of_static (hF : HostFacts G C) {s : Label × Nat} (hs : s ∈ proveImageAll.statics) (h : s ≠ (topologyLabel, 24)) {q : BitVec 64} (hq : InRange (addrOf s.1) s.2 q) : q ≠ addrOf topologyLabel := fun e ↦
   h (WarmProve.static_one hF hs two_statics.1 hq (e ▸ topo_in))
 
-private theorem ne_of_fixed (hF : HostFacts G C) {r : BitVec 64 × Nat} (hr : r ∈ proveImageAll.fixed) {q : BitVec 64} (hq : InRange r.1 r.2 q) : q ≠ addrOf topologyLabel := fun e ↦
+theorem ne_of_fixed (hF : HostFacts G C) {r : BitVec 64 × Nat} (hr : r ∈ proveImageAll.fixed) {q : BitVec 64} (hq : InRange r.1 r.2 q) : q ≠ addrOf topologyLabel := fun e ↦
   (link_ok hF).off r hr _ (List.mem_map.mpr ⟨_, two_statics.1, rfl⟩) q hq (e ▸ topo_in)
 
-private theorem fileO (hF : HostFacts G C) : FileAt proveImageAll (dO G C) := (fileC hF).of_same fun _ hr _ hq ↦ sameO (ne_of_fixed hF hr hq)
+theorem fileO (hF : HostFacts G C) : FileAt proveImageAll (dO G C) := (fileC hF).of_same fun _ hr _ hq ↦ sameO (ne_of_fixed hF hr hq)
 
-private theorem gptO (hF : HostFacts G C) {i : Nat} (hi : i < 56) : (dO G C).get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) = (dC G C).get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) :=
+theorem gptO (hF : HostFacts G C) {i : Nat} (hi : i < 56) : (dO G C).get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) = (dC G C).get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) :=
   sameO (ne_of_static hF two_statics.2.1 (Ne.symm two_statics.2.2) (ProverAsm.Runtime.inRange_add hi))
 
-private theorem blocksO (hF : HostFacts G C) : gPowBlocks (dO G C) = gPowBlocks (dC G C) := gPowBlocks_same fun _ hi ↦ gptO hF hi
+theorem blocksO (hF : HostFacts G C) : gPowBlocks (dO G C) = gPowBlocks (dC G C) := gPowBlocks_same fun _ hi ↦ gptO hF hi
 
-private theorem block_at (hF : HostFacts G C) {q : BitVec 64} (h : InRegions (gPowBlocks (dC G C)) q) :
+theorem block_at (hF : HostFacts G C) {q : BitVec 64} (h : InRegions (gPowBlocks (dC G C)) q) :
     (0x10000020 ≤ q.toNat ∧ q.toNat < 0x10080020) ∨ (0x10080030 ≤ q.toNat ∧ q.toNat < 0x10100030) := by
   obtain ⟨b, hb, h⟩ := h
   rw [(tables_at hF).2.2] at hb
   exact live_at hb h
 
 /-- The cell of `WORKER_ID`, by address. -/
-private theorem workerO (hF : HostFacts G C) {q : BitVec 64} (h : InRange (tbP + addrOf workerIdDtpoffLabel) 8 q) : 0x30000000 ≤ q.toNat ∧ q.toNat < 0x300000A0 := by
+theorem workerO (hF : HostFacts G C) {q : BitVec 64} (h : InRange (tbP + addrOf workerIdDtpoffLabel) 8 q) : 0x30000000 ≤ q.toNat ∧ q.toNat < 0x300000A0 := by
   have h1 := localC hF proveImageAll_statics.worker h
   have h2 : C workerIdDtpoffLabel + 8 ≤ 160 := (hF.cell _ proveImageAll_statics.worker).2
   dsimp only at h1
   omega
 
-private theorem rtPreO (hF : HostFacts G C) (hS : S ≤ 0x1000000) : RtPre (wrt B) S σC (mO G C) :=
+theorem rtPreO (hF : HostFacts G C) (hS : S ≤ 0x1000000) : RtPre (wrt B) S σC (mO G C) :=
   rtPre_move (rtPreC (B := B) hF hS) (fun _ ↦ keptO) (fun p hp ↦ sameO (ne_of_high hF (by have := own_iff.1 hp; omega))) fun l hl i hi ↦ sameO (ne_of_high hF (by
     obtain ⟨e, -, h⟩ := hF.slot l (List.mem_append_right _ hl)
     rw [e, ProverAsm.Witness.EntryLoaded.nat_add (by omega)]
     omega))
 
-private theorem topo_byte (hF : HostFacts G C) {i : Nat} (hi : i < 24) : (dO G C).get? (addrOf topologyLabel + BitVec.ofNat 64 i) = some (if i = 0 then 1 else 0) := by
+theorem topo_byte (hF : HostFacts G C) {i : Nat} (hi : i < 24) : (dO G C).get? (addrOf topologyLabel + BitVec.ofNat 64 i) = some (if i = 0 then 1 else 0) := by
   by_cases h0 : i = 0
   · subst h0
     rw [show addrOf topologyLabel + BitVec.ofNat 64 0 = addrOf topologyLabel from BitVec.add_zero _, topoO]
@@ -228,7 +231,7 @@ private theorem topo_byte (hF : HostFacts G C) {i : Nat} (hi : i < 24) : (dO G C
     omega
   rw [sameO hne, e, ← BitVec.ofNat_add, dC, dX_at (by omega), bytC_topo h2 hi, ite_eq_right h0, ite_eq_right h0]
 
-private theorem topologyO (hF : HostFacts G C) : TopologyAt 1 (dO G C) := by
+theorem topologyO (hF : HostFacts G C) : TopologyAt 1 (dO G C) := by
   have key : ∀ {o n v : Nat}, o + n ≤ 24 → v < 256 ^ n → (∀ i < n, (if o + i = 0 then (1 : UInt8) else 0) = UInt8.ofNat (v / 256 ^ i)) →
       WordAt (dO G C) (addrOf topologyLabel + BitVec.ofNat 64 o) n v := fun hn hv h ↦
     wordAt_of_digits hv fun i hi ↦ by rw [ProverAsm.Runtime.add_ofNat_add, topo_byte hF (by omega), h i hi]
@@ -236,19 +239,19 @@ private theorem topologyO (hF : HostFacts G C) : TopologyAt 1 (dO G C) := by
   have h := key (o := 0) (n := 8) (v := 1) (by decide) (by decide) (by decide)
   rwa [show addrOf topologyLabel + BitVec.ofNat 64 0 = addrOf topologyLabel from BitVec.add_zero _] at h
 
-private theorem cell_ne (hF : HostFacts G C) {q : BitVec 64} (h : InRange (scratchCell tbP (C scratchDtpoffLabel)) scratchCellBytes q) : q ≠ addrOf topologyLabel := by
+theorem cell_ne (hF : HostFacts G C) {q : BitVec 64} (h : InRange (scratchCell tbP (C scratchDtpoffLabel)) scratchCellBytes q) : q ≠ addrOf topologyLabel := by
   obtain ⟨-, h1⟩ := scratch_addr hF
   have := scratchC hF (.inl h)
   exact ne_of_high hF (by omega)
 
-private theorem readyO (hF : HostFacts G C) : PoolReady σC 1 0 0 (tbP + addrOf workerIdDtpoffLabel) (callC G C B S).sc (dO G C) := by
+theorem readyO (hF : HostFacts G C) : PoolReady σC 1 0 0 (tbP + addrOf workerIdDtpoffLabel) (callC G C B S).sc (dO G C) := by
   have h1 : ¬ 2 ≤ 1 := by decide
   obtain ⟨-, -, a1, a2, a3, a4, a5, a6, a7⟩ := readyC (B := B) (S := S) hF
   exact ⟨⟨topologyO hF, fun h ↦ absurd h h1, a1.of_agree fun i hi ↦ sameO (ne_of_high hF (by have := workerO hF (ProverAsm.Runtime.inRange_add hi); omega)),
     tlsScratch_congr a2 (fun _ ↦ keptO) fun _ _ q hq ↦ sameO (cell_ne hF hq), a3, a4, fun h ↦ absurd h h1, fun i hi ↦ keptO (a5 i hi),
     ProverX64V3Clmul.Runtime.NoPanic.of_agree a6 fun i hi ↦ sameO (ne_of_static hF dispatch_statics.2 (by decide +kernel) (ProverAsm.Runtime.inRange_add hi))⟩, a7, fun h ↦ absurd h h1, fun h ↦ absurd h h1⟩
 
-private theorem readC_ne (hF : HostFacts G C) {q : BitVec 64} (h : readC q) : q ≠ addrOf topologyLabel :=
+theorem readC_ne (hF : HostFacts G C) {q : BitVec 64} (h : readC q) : q ≠ addrOf topologyLabel :=
   ne_of_high hF (by unfold readC at h; omega)
 
 /-- **The fill's precondition holds there**, with the pool ready. -/
