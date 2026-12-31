@@ -1,7 +1,7 @@
 module
 
 public import ProverGlibc.Memmove.Choose
-public import ProverGlibc.Memmove.Steps
+public import ProverGlibc.Memmove.Common
 public meta import ProverGlibc.Memmove.Common
 public meta import ProverGlibc.Text.Memmove
 import ProverAsm.Heavy
@@ -37,7 +37,7 @@ vec_ops o203 := code 203 2
 variable [Host] {k : Nat} {m : MachineData}
 
 /-- The destination aligned. -/
-theorem movs_dst (hp : Placed code k) (he : Entry m) {st : MachineState} (h : At m k 195 (ρ8 m) V64 (fun _ ↦ False) st) (hf : FwdOk m) (h256 : 256 < (F m).n) :
+theorem movs_dst (hp : Placed code k) (he : Entry m) {st : MachineState} (h : At (F m) m k 195 (ρ8 m) V64 (fun _ ↦ False) st) (hf : FwdOk m) (h256 : 256 < (F m).n) :
     Eventually (step1 Host.exe) (Post m) st := by
   have hD := he.ok.wrapD
   obtain ⟨g8, g1, g2, g3, -⟩ := h.roles
@@ -69,19 +69,19 @@ theorem movs_dst (hp : Placed code k) (he : Entry m) {st : MachineState} (h : At
       simp only [Int.sub_eq_add_neg]
       role [e, g8, g3, BitVec.ofInt_neg]
   obtain ⟨-, r1, r2, r3, -⟩ := h2.roles
-  refine h2.movsb hp he (by decide +kernel) hf (fun _ h ↦ h) (a := a) (by omega) r2 r1 (r3.trans (BitVec.ofInt_natCast ..)) (ρ' := [(.r8, .dst 0)]) rfl fun st3 h3 ↦ ?_
-  refine h3.ops hp he o203.eq rfl ?_ fun st4 _ h4 ↦ ?_
+  refine h2.movsb hp he.ok rfl he.df (by decide +kernel) hf (fun _ h ↦ h) (a := a) (Nat.lt_of_le_of_lt (Nat.sub_le _ _) (reg m .rdx).isLt) (by omega) r2 r1 (r3.trans (BitVec.ofInt_natCast ..)) (ρ' := [(.r8, .dst 0)]) rfl fun st3 h3 ↦ ?_
+  refine h3.ops hp he.ok (.inl rfl) o203.eq rfl ?_ fun st4 _ h4 ↦ ?_
   · offs [o203, V64]
-  · refine h4.done hp he (by decide +kernel) fun j j0 j1 ↦ ?_
+  · refine h4.done hp he.toCall (by decide +kernel) fun j j0 j1 ↦ ?_
     offs [o203]
 
 /-- The state after the second vector's load. -/
 theorem held64 {st : MachineState} {i : Nat} {ops : List VOp} (hops : ops = [.load .W256 .mm1 ⟨.rsi, none, 32#64⟩]) (h : Big m k i st) (hp : Placed code k) (he : Entry m)
     (h64 : 64 < (F m).n) (h8 : st.data.regs.get64 .r8 = (F m).D) (he' : ((code.drop i).take 1).mapM vop = some ops)
-    (hR : ∀ st', st'.data.regs = st.data.regs → At m k (i + 1) (ρ8 m) V64 (fun _ ↦ False) st' → Eventually (step1 Host.exe) (Post m) st') : Eventually (step1 Host.exe) (Post m) st := by
+    (hR : ∀ st', st'.data.regs = st.data.regs → At (F m) m k (i + 1) (ρ8 m) V64 (fun _ ↦ False) st' → Eventually (step1 Host.exe) (Post m) st') : Eventually (step1 Host.exe) (Post m) st := by
   have hρ : (ρ8 m).Ok (F m) st.data.regs.get64 := ⟨h8.trans (BitVec.add_zero _).symm, h.roles⟩
   subst hops
-  refine At.ops (n := 1) (h.at.conv hρ (fun _ _ h ↦ h) fun _ ↦ Iff.rfl) hp he he' rfl ?_ fun st1 hr h1 ↦ hR st1 hr (h1.conv h1.roles (fun r x hr ↦ ?_) fun j ↦ Iff.rfl)
+  refine At.ops (n := 1) (h.at.conv hρ (fun _ _ h ↦ h) fun _ ↦ Iff.rfl) hp he.ok (.inl rfl) he' rfl ?_ fun st1 hr h1 ↦ hR st1 hr (h1.conv h1.roles (fun r x hr ↦ ?_) fun j ↦ Iff.rfl)
   · offs [ρ8, ρ0]
   · cases r <;> first | exact hr | cases hr
 
@@ -123,11 +123,11 @@ theorem movs1 (hp : Placed code k) (he : Entry m) {st : MachineState} (h : Big m
       rw [h2.1.regs _ _ rfl, ← BitVec.ofInt_natCast, Int.ofNat_sub (by omega)]
       simp only [Int.sub_eq_add_neg]
       role [e, g2, g3, BitVec.ofInt_neg]
-    have hA : At m k 176 [(.r8, .dst 0)] V64 (fun _ ↦ False) st2 := ⟨h2.2.2, h1.tr.walk rfl h2.1 (by decide) hq.df, ⟨(h2.1.regs .r8 _ rfl).trans g8, trivial⟩, hI⟩
-    refine hA.movsb hp he (by decide +kernel) hf (fun _ h ↦ h) (a := b) (by omega) r2 r1 r3 (ρ' := [(.r8, .dst 0)]) rfl fun st3 h3 ↦ ?_
-    refine h3.ops hp he o177.eq rfl ?_ fun st4 _ h4 ↦ ?_
+    have hA : At (F m) m k 176 [(.r8, .dst 0)] V64 (fun _ ↦ False) st2 := ⟨h2.2.2, h1.tr.walk rfl h2.1 (by decide) hq.df, ⟨(h2.1.regs .r8 _ rfl).trans g8, trivial⟩, hI⟩
+    refine hA.movsb hp he.ok rfl he.df (by decide +kernel) hf (fun _ h ↦ h) (a := b) (Nat.lt_of_le_of_lt (Nat.sub_le _ _) (reg m .rdx).isLt) (by omega) r2 r1 r3 (ρ' := [(.r8, .dst 0)]) rfl fun st3 h3 ↦ ?_
+    refine h3.ops hp he.ok (.inl rfl) o177.eq rfl ?_ fun st4 _ h4 ↦ ?_
     · offs [o177, V64]
-    · refine h4.done hp he (by decide +kernel) fun j j0 j1 ↦ ?_
+    · refine h4.done hp he.toCall (by decide +kernel) fun j j0 j1 ↦ ?_
       offs [o177]
 
 end

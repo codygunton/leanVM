@@ -1,7 +1,7 @@
 module
 
 public import ProverGlibc.Memmove.Choose
-public import ProverGlibc.Memmove.At
+public import ProverGlibc.Memmove.Common
 public meta import ProverGlibc.Memmove.Common
 public meta import ProverGlibc.Text.Memmove
 import ProverAsm.Heavy
@@ -57,13 +57,13 @@ theorem toNat_low (he : Entry m) (h256 : 256 < (F m).n) {o : Int} (h0 : -128 ≤
 
 /-- From the loop's head to the return. -/
 theorem bwd_loop (hp : Placed code k) (he : Entry m) (hf : BwdOk m) (h256 : 256 < (F m).n) {b : Int} (h0 : (F m).n - 32 ≤ b) (hb : b ≤ (F m).n) : ∀ (N : Nat) {p : Int} {st : MachineState},
-    p ≤ N → 0 ≤ p → p + 128 ≤ b → ((F m).D.toNat + p) % 32 = 0 → At m k 146 (ρb m p) (Vb m) (fun j ↦ p + 128 ≤ j ∧ j < b) st → 0 < N → Eventually (step1 Host.exe) (Post m) st
+    p ≤ N → 0 ≤ p → p + 128 ≤ b → ((F m).D.toNat + p) % 32 = 0 → At (F m) m k 146 (ρb m p) (Vb m) (fun j ↦ p + 128 ≤ j ∧ j < b) st → 0 < N → Eventually (step1 Host.exe) (Post m) st
   | 0, p, st, hN, h1, h2, h3, h, hN0 => by omega
   | N + 1, p, st, hN, h1, h2, h3, h, _ => by
     have hD := he.ok.wrapD
     have hS := he.ok.wrapS
     unfold BwdOk at hf
-    refine h.ops hp he o146.eq rfl ?_ fun st1 hr1 h' ↦ ?_
+    refine h.ops hp he.ok (.inl rfl) o146.eq rfl ?_ fun st1 hr1 h' ↦ ?_
     · offs [o146, ρb, Vb]
     refine At.walk (ρ' := [(.rcx, .dst p), (.rsi, .src (p + -128)), (.rdi, .dst 0), (.rdx, .num (F m).n)]) h' hp w150 (by decide) (fun g hg ↦ ?_) fun st2 h2' ↦ ?_
     · obtain ⟨g1, g2, g3, g4, -⟩ := h'.roles
@@ -73,7 +73,7 @@ theorem bwd_loop (hp : Placed code k) (he : Entry m) (hf : BwdOk m) (h256 : 256 
       · role [g2]
       · exact g3
       · exact g4
-    refine h2'.ops hp he o151.eq rfl ?_ fun st3 hr3 h3' ↦ ?_
+    refine h2'.ops hp he.ok (.inl rfl) o151.eq rfl ?_ fun st3 hr3 h3' ↦ ?_
     · offs [o146, o151, ρb, Vb]
     refine At.branch (ρ' := ρb m (p + -128)) h3' hp w155 (by decide) (fun g hg ↦ ?_) (fun hc st4 h4 ↦ ?_) fun hc st4 h4 ↦ ?_
     · obtain ⟨g1, g2, g3, g4, -⟩ := h3'.roles
@@ -94,16 +94,16 @@ theorem bwd_loop (hp : Placed code k) (he : Entry m) (hf : BwdOk m) (h256 : 256 
     · refine bwd_loop hp he hf h256 h0 hb N (p := p + -128) (by omega) (by omega) (by omega) (by omega) (h4.conv h4.roles (fun r x hr ↦ ?_) fun j ↦ ?_) (by omega)
       · cases r <;> first | exact hr | cases hr
       · offs [o146, o151, ρb]
-    · refine h4.ops hp he o158.eq rfl ?_ fun st5 _ h5 ↦ ?_
+    · refine h4.ops hp he.ok (.inl rfl) o158.eq rfl ?_ fun st5 _ h5 ↦ ?_
       · offs [o146, o151, o158, ρb, Vb]
-      · refine h5.done hp he (by decide +kernel) fun j j0 j1 ↦ ?_
+      · refine h5.done hp he.toCall (by decide +kernel) fun j j0 j1 ↦ ?_
         offs [o146, o151, o158, ρb]
 
 /-- **The backward block.** -/
 theorem bwd (hp : Placed code k) (he : Entry m) {st : MachineState} (h : Big m k 136 st) (hf : BwdOk m) (h256 : 256 < (F m).n) : Eventually (step1 Host.exe) (Post m) st := by
   have hD := he.ok.wrapD
   have hS := he.ok.wrapS
-  refine h.at.ops hp he o136.eq rfl ?_ fun st1 hr1 h1 ↦ ?_
+  refine h.at.ops hp he.ok (.inl rfl) o136.eq rfl ?_ fun st1 hr1 h1 ↦ ?_
   · offs [o136, ρ0, V0]
   refine At.walk (ρ' := (.rcx, .dst ((F m).n + -129)) :: ρ0 m) h1 hp w138 (by decide) (fun g hg ↦ ?_) fun st2 h2 ↦ ?_
   · obtain ⟨g1, g2, g3, -⟩ := h1.roles
@@ -113,7 +113,7 @@ theorem bwd (hp : Placed code k) (he : Entry m) {st : MachineState} (h : Big m k
     · exact g1
     · exact g2
     · exact g3
-  refine h2.ops hp he o139.eq rfl ?_ fun st3 hr3 h3 ↦ ?_
+  refine h2.ops hp he.ok (.inl rfl) o139.eq rfl ?_ fun st3 hr3 h3 ↦ ?_
   · offs [o136, o139, ρ0]
   -- the multiple of 32 at or below the last byte less 128
   have t := toNat_ofInt_add (o := (F m).n + -129) hD (by omega) (by omega)

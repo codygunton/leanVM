@@ -1,6 +1,6 @@
 module
 
-public import ProverGlibc.Memmove.Steps
+public import ProverGlibc.Memmove.Common
 public meta import ProverGlibc.Memmove.Common
 public meta import ProverGlibc.Text.Memmove
 import ProverAsm.Heavy
@@ -54,13 +54,13 @@ end
 variable [Host] {k : Nat} {m : MachineData}
 
 /-- Nothing copied yet, nothing held. -/
-abbrev Start (m : MachineData) (k i : Nat) (st : MachineState) : Prop := At m k i (ρ0 m) (fun _ ↦ none) (fun _ ↦ False) st
+abbrev Start (m : MachineData) (k i : Nat) (st : MachineState) : Prop := At (F m) m k i (ρ0 m) (fun _ ↦ none) (fun _ ↦ False) st
 
 /-- 16 to 31 bytes. -/
 theorem small_16 (hp : Placed code k) (he : Entry m) {st : MachineState} (h : Start m k 38 st) (h1 : 16 ≤ (F m).n) (h2 : (F m).n < 32) : Eventually (step1 Host.exe) (Post m) st := by
-  refine h.ops hp he o38.eq rfl ?_ fun st1 _ h' ↦ ?_
+  refine h.ops hp he.ok (.inl rfl) o38.eq rfl ?_ fun st1 _ h' ↦ ?_
   · offs [o38, ρ0]
-  · refine h'.done1 hp he (by decide +kernel) fun j j0 j1 ↦ ?_
+  · refine h'.done1 hp he.toCall (by decide +kernel) fun j j0 j1 ↦ ?_
     offs [o38, ρ0]
 
 omit [Host] in
@@ -82,34 +82,34 @@ theorem last_dst (m : MachineData) (c : BitVec 64) (o : Int) (ho : (F m).n + c.t
 
 /-- 8 to 15 bytes. -/
 theorem small_8 (hp : Placed code k) (he : Entry m) {st : MachineState} (h : Start m k 45 st) (h1 : 8 ≤ (F m).n) (h2 : (F m).n < 16) : Eventually (step1 Host.exe) (Post m) st := by
-  refine h.sload hp he (w := .W64) (r := .rcx) (o := (F m).n - 8) (by rfl) (last_adr m _ _ rfl).1 (by omega) (by show _ + ((8 : Nat) : Int) ≤ _; omega) (fun _ h ↦ h) rfl rfl fun st1 h1' g1 _ v1 ↦ ?_
-  refine h1'.sload hp he (w := .W64) (r := .rsi) (o := 0) (by rfl) (by rfl) (by omega) (by show _ + ((8 : Nat) : Int) ≤ _; omega) (fun _ h ↦ h) rfl
+  refine h.sload hp he.ok rfl (w := .W64) (r := .rcx) (o := (F m).n - 8) (by rfl) (last_adr m _ _ rfl).1 (by omega) (by show _ + ((8 : Nat) : Int) ≤ _; omega) (fun _ h ↦ h) rfl rfl fun st1 h1' g1 _ v1 ↦ ?_
+  refine h1'.sload hp he.ok rfl (w := .W64) (r := .rsi) (o := 0) (by rfl) (by rfl) (by omega) (by show _ + ((8 : Nat) : Int) ≤ _; omega) (fun _ h ↦ h) rfl
     (ρ' := [(.rdi, .dst 0), (.rdx, .num (F m).n)]) rfl fun st2 h2' g2 _ v2 ↦ ?_
   have v1 := HoldsR.congr v1 (g2 .rcx (by decide))
-  refine h2'.sstore hp he (w := .W64) (r := .rsi) (o := 0) (by rfl) (by rfl) (by omega) (by show _ + ((8 : Nat) : Int) ≤ _; omega) v2 fun st3 h3 g3 ↦ ?_
-  refine h3.sstore hp he (w := .W64) (r := .rcx) (o := (F m).n - 8) (by rfl) (last_dst m _ _ rfl) (by omega) (by show _ + ((8 : Nat) : Int) ≤ _; omega) (by rw [g3]; exact v1) fun st4 h4 _ ↦ ?_
-  refine h4.done1 hp he (by decide +kernel) fun j j0 j1 ↦ ?_
+  refine h2'.sstore hp he.ok (w := .W64) (r := .rsi) (o := 0) (by rfl) (by rfl) (by omega) (by show _ + ((8 : Nat) : Int) ≤ _; omega) v2 fun st3 h3 g3 ↦ ?_
+  refine h3.sstore hp he.ok (w := .W64) (r := .rcx) (o := (F m).n - 8) (by rfl) (last_dst m _ _ rfl) (by omega) (by show _ + ((8 : Nat) : Int) ≤ _; omega) (by rw [g3]; exact v1) fun st4 h4 _ ↦ ?_
+  refine h4.done1 hp he.toCall (by decide +kernel) fun j j0 j1 ↦ ?_
   simp only [Width.bytes]
   omega
 
 /-- 4 to 7 bytes. -/
 theorem small_4 (hp : Placed code k) (he : Entry m) {st : MachineState} (h : Start m k 32 st) (h1 : 4 ≤ (F m).n) (h2 : (F m).n < 8) : Eventually (step1 Host.exe) (Post m) st := by
-  refine h.sload hp he (w := .W32) (r := .rcx) (o := (F m).n - 4) (by rfl) (last_adr m _ _ rfl).1 (by omega) (by show _ + ((4 : Nat) : Int) ≤ _; omega) (fun _ h ↦ h) rfl rfl fun st1 h1' g1 _ v1 ↦ ?_
-  refine h1'.sload hp he (w := .W32) (r := .rsi) (o := 0) (by rfl) (by rfl) (by omega) (by show _ + ((4 : Nat) : Int) ≤ _; omega) (fun _ h ↦ h) rfl
+  refine h.sload hp he.ok rfl (w := .W32) (r := .rcx) (o := (F m).n - 4) (by rfl) (last_adr m _ _ rfl).1 (by omega) (by show _ + ((4 : Nat) : Int) ≤ _; omega) (fun _ h ↦ h) rfl rfl fun st1 h1' g1 _ v1 ↦ ?_
+  refine h1'.sload hp he.ok rfl (w := .W32) (r := .rsi) (o := 0) (by rfl) (by rfl) (by omega) (by show _ + ((4 : Nat) : Int) ≤ _; omega) (fun _ h ↦ h) rfl
     (ρ' := [(.rdi, .dst 0), (.rdx, .num (F m).n)]) rfl fun st2 h2' g2 _ v2 ↦ ?_
   have v1 := HoldsR.congr v1 (g2 .rcx (by decide))
-  refine h2'.sstore hp he (w := .W32) (r := .rcx) (o := (F m).n - 4) (by rfl) (last_dst m _ _ rfl) (by omega) (by show _ + ((4 : Nat) : Int) ≤ _; omega) v1 fun st3 h3 g3 ↦ ?_
-  refine h3.sstore hp he (w := .W32) (r := .rsi) (o := 0) (by rfl) (by rfl) (by omega) (by show _ + ((4 : Nat) : Int) ≤ _; omega) (by rw [g3]; exact v2) fun st4 h4 _ ↦ ?_
-  refine h4.done1 hp he (by decide +kernel) fun j j0 j1 ↦ ?_
+  refine h2'.sstore hp he.ok (w := .W32) (r := .rcx) (o := (F m).n - 4) (by rfl) (last_dst m _ _ rfl) (by omega) (by show _ + ((4 : Nat) : Int) ≤ _; omega) v1 fun st3 h3 g3 ↦ ?_
+  refine h3.sstore hp he.ok (w := .W32) (r := .rsi) (o := 0) (by rfl) (by rfl) (by omega) (by show _ + ((4 : Nat) : Int) ≤ _; omega) (by rw [g3]; exact v2) fun st4 h4 _ ↦ ?_
+  refine h4.done1 hp he.toCall (by decide +kernel) fun j j0 j1 ↦ ?_
   simp only [Width.bytes]
   omega
 
 /-- The last store of 1 to 3 bytes. -/
-theorem small_last (hp : Placed code k) (he : Entry m) {C : Int → Prop} {st : MachineState} (h : At m k 28 [(.rdi, .dst 0), (.rdx, .num (F m).n)] (fun _ ↦ none) C st) (h1 : 1 ≤ (F m).n)
+theorem small_last (hp : Placed code k) (he : Entry m) {C : Int → Prop} {st : MachineState} (h : At (F m) m k 28 [(.rdi, .dst 0), (.rdx, .num (F m).n)] (fun _ ↦ none) C st) (h1 : 1 ≤ (F m).n)
     (hv : HoldsR (F m) st.data.regs .rcx .W8 0) (hC : ∀ j : Int, 1 ≤ j → j < (F m).n → C j) : Eventually (step1 Host.exe) (Post m) st := by
-  refine h.sstore hp he (w := .W8) (r := .rcx) (o := 0) (by rfl) (by rfl) (by omega) (by show _ + ((1 : Nat) : Int) ≤ _; omega) hv fun st1 h1 _ ↦ ?_
-  refine h1.ops hp he o29.eq rfl ⟨trivial, trivial⟩ fun st2 _ h2 ↦ ?_
-  refine h2.done1 hp he (by decide +kernel) fun j j0 j1 ↦ ?_
+  refine h.sstore hp he.ok (w := .W8) (r := .rcx) (o := 0) (by rfl) (by rfl) (by omega) (by show _ + ((1 : Nat) : Int) ≤ _; omega) hv fun st1 h1 _ ↦ ?_
+  refine h1.ops hp he.ok (.inl rfl) o29.eq rfl ⟨trivial, trivial⟩ fun st2 _ h2 ↦ ?_
+  refine h2.done1 hp he.toCall (by decide +kernel) fun j j0 j1 ↦ ?_
   by_cases hj : j = 0
   · exact .inr (by simp only [Width.bytes]; omega)
   · exact .inl (hC j (by omega) j1)
@@ -117,7 +117,7 @@ theorem small_last (hp : Placed code k) (he : Entry m) {C : Int → Prop} {st : 
 /-- 1 to 3 bytes; the zero flag says whether it is 1. -/
 theorem small_1 (hp : Placed code k) (he : Entry m) {st : MachineState} (h : Start m k 23 st) (h1 : 1 ≤ (F m).n) (h2 : (F m).n < 4) (hz : st.data.status.zf = decide ((F m).n = 1)) :
     Eventually (step1 Host.exe) (Post m) st := by
-  refine h.sload hp he (w := .W8) (r := .rcx) (o := 0) (by rfl) (by rfl) (by omega) (by show _ + ((1 : Nat) : Int) ≤ _; omega) (fun _ h ↦ h) rfl rfl fun st1 h1' g1 s1 v1 ↦ ?_
+  refine h.sload hp he.ok rfl (w := .W8) (r := .rcx) (o := 0) (by rfl) (by rfl) (by omega) (by show _ + ((1 : Nat) : Int) ≤ _; omega) (fun _ h ↦ h) rfl rfl fun st1 h1' g1 s1 v1 ↦ ?_
   refine walk0 hp w24 (by decide) ⟨trivial, trivial, trivial⟩ h1'.pc ⟨fun st2 hh hq ↦ ?_, fun st2 hh hq ↦ ?_, trivial⟩
   all_goals
     have c1 := hh.2.1.1
@@ -126,15 +126,15 @@ theorem small_1 (hp : Placed code k) (he : Entry m) {st : MachineState} (h : Sta
     have ht := h1'.tr.walk rfl hh.1 (by decide) hq.df
     have hr : ∀ r, w24.S0.reg r = some (.reg r) → st2.data.regs.get64 r = st1.data.regs.get64 r := fun r hr ↦ hh.1.regs r _ hr
     have v1 := HoldsR.congr v1 (hr .rcx rfl)
-    have ha : At m k _ (ρ0 m) (fun _ ↦ none) (fun _ ↦ False) st2 :=
+    have ha : At (F m) m k _ (ρ0 m) (fun _ ↦ none) (fun _ ↦ False) st2 :=
       ⟨hh.2.2, ht, ⟨(hr .rdi rfl).trans h1'.roles.1, (hr .rsi rfl).trans h1'.roles.2.1, (hr .rdx rfl).trans h1'.roles.2.2.1, trivial⟩, h1'.inv.quiet hq⟩
   · have hn : (F m).n = 1 := by simpa using c1
     exact small_last hp he (ha.conv ⟨ha.roles.1, ha.roles.2.2.1, trivial⟩ (fun _ _ h ↦ h) fun _ ↦ Iff.rfl) h1 v1 fun j _ _ ↦ by omega
   · have hn : (F m).n ≠ 1 := by simpa using c1
-    refine ha.sload hp he (w := .W16) (r := .rsi) (o := (F m).n - 2) (by rfl) (last_adr m _ _ rfl).1 (by omega) (by show _ + ((2 : Nat) : Int) ≤ _; omega) (fun _ h ↦ h) rfl
+    refine ha.sload hp he.ok rfl (w := .W16) (r := .rsi) (o := (F m).n - 2) (by rfl) (last_adr m _ _ rfl).1 (by omega) (by show _ + ((2 : Nat) : Int) ≤ _; omega) (fun _ h ↦ h) rfl
       (ρ' := [(.rdi, .dst 0), (.rdx, .num (F m).n)]) rfl fun st3 h3 g3 _ v3 ↦ ?_
-    refine h3.sstore hp he (w := .W16) (r := .rsi) (o := (F m).n - 2) (by rfl) (last_dst m _ _ rfl) (by omega) (by show _ + ((2 : Nat) : Int) ≤ _; omega) v3 fun st4 h4 g4 ↦ ?_
-    refine h4.ops hp he o27.eq rfl ⟨trivial, trivial⟩ fun st5 g5 h5 ↦ ?_
+    refine h3.sstore hp he.ok (w := .W16) (r := .rsi) (o := (F m).n - 2) (by rfl) (last_dst m _ _ rfl) (by omega) (by show _ + ((2 : Nat) : Int) ≤ _; omega) v3 fun st4 h4 g4 ↦ ?_
+    refine h4.ops hp he.ok (.inl rfl) o27.eq rfl ⟨trivial, trivial⟩ fun st5 g5 h5 ↦ ?_
     refine small_last hp he h5 h1 ?_ fun j j0 j1 ↦ .inr (by simp only [Width.bytes]; omega)
     exact HoldsR.congr v1 (by rw [g5, g4]; exact g3 .rcx (by decide))
 
@@ -172,7 +172,7 @@ theorem small (hp : Placed code k) (he : Entry m) {st : MachineState} (h : Start
     rw [jl32 hdx' (by omega)] at c1
     simp only [decide_eq_true_eq, decide_eq_false_iff_not] at c1
     have hs := mk h'.1 (by decide) hq h'.2.2
-  · exact hs.done1 hp he (by decide +kernel) fun j j0 j1 ↦ by omega
+  · exact hs.done1 hp he.toCall (by decide +kernel) fun j j0 j1 ↦ by omega
   · refine small_1 hp he hs (by omega) (by omega) ?_
     rw [← je32 hdx' (by omega)]
     exact h'.1.flags.2.1 _ rfl

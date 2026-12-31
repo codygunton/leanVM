@@ -7,7 +7,7 @@ import ProverAsm.Heavy
 # Moves through the general registers, and `rep movsb`
 
 - `SOp`, `sop`: a load of a general register's low bytes, or a store of them, read from a directive; a load with zero extension counts as a load of the bytes it reads.
-- `HoldsR F g r w o`: the low `w` bytes of the register `r` are the source bytes at the offset `o`.
+- `HoldsR F g r w o`: the low `w` bytes of the register `r` are the bytes for the offset `o`.
 - `sload_all`, `sstore_all`: what one of them does.
 - `movsb_all`: `rep movsb` with the direction flag clear copies RCX bytes forward one at a time. It is right where the destination begins below the source, or the strings are apart.
 -/
@@ -35,9 +35,9 @@ def sop : Directive → Option SOp
 /-- The low bytes of a register, as a number of 512 bits. -/
 def lowz (g : Reg64s) (r : Reg64) (w : Width) : BitVec 512 := BitVec.setWidth 512 (show BitVec w.bits from g.get (.low r w))
 
-/-- The register's low `w` bytes are the source bytes at `o`. -/
+/-- The register's low `w` bytes are those for the offset `o`. -/
 def HoldsR (F : Frame) (g : Reg64s) (r : Reg64) (w : Width) (o : Int) : Prop :=
-  ∀ i < w.bytes, zb (lowz g r w) i = (F.d0.get? (F.S + BitVec.ofInt 64 o + BitVec.ofNat 64 i)).getD 0
+  ∀ i < w.bytes, zb (lowz g r w) i = F.byte (F.D + BitVec.ofInt 64 o + BitVec.ofNat 64 i)
 
 /-- What a scalar move keeps besides. -/
 structure SKept (m m' : MachineData) : Prop where
@@ -168,9 +168,9 @@ theorem sstore_all {o : Directive} {w : Width} {r : Reg64} {a : Adr} (ho : sop o
 
 end
 
-/-- **More bytes are copied**: `w` source bytes written at the offset `o`. -/
+/-- **More bytes are copied**: `w` right bytes written at the offset `o`. -/
 theorem OInv.write {F : Frame} {V : OHeld} {C : Int → Prop} {m m' : MachineData} (h : OInv F V C m) (hF : F.Ok) (hz : ∀ r, m'.zmms.get512 r = m.zmms.get512 r) {o : Int} {w : Nat}
-    {f : Nat → UInt8} (h0 : 0 ≤ o) (hn : o + w ≤ F.n) (hf : ∀ i < w, f i = (F.d0.get? (F.S + BitVec.ofInt 64 o + BitVec.ofNat 64 i)).getD 0)
+    {f : Nat → UInt8} (h0 : 0 ≤ o) (hn : o + w ≤ F.n) (hf : ∀ i < w, f i = F.byte (F.D + BitVec.ofInt 64 o + BitVec.ofNat 64 i))
     (hd : ∀ p, m'.dmem.get? p = if (p - (F.D + BitVec.ofInt 64 o)).toNat < w then some (f (p - (F.D + BitVec.ofInt 64 o)).toNat) else m.dmem.get? p) :
     OInv F V (fun j ↦ C j ∨ (o ≤ j ∧ j < o + w)) m' := by
   have hD := hF.wrapD
@@ -180,7 +180,7 @@ theorem OInv.write {F : Frame} {V : OHeld} {C : Int → Prop} {m m' : MachineDat
     split
     · next hi =>
       rw [hf _ hi]
-      congr 3
+      congr 2
       rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
       bv_omega
     · next hi =>
@@ -228,7 +228,7 @@ theorem step64 (m : MachineData) (r : Reg64) (n : Int) : m.stepString (address_s
   rw [get_low, low_W64]
   rfl
 
-theorem repeat_movsb {F : Frame} (hF : F.Ok) (hf : F.D.toNat < F.S.toNat ∨ F.S.toNat + F.n ≤ F.D.toNat) {V : OHeld} {a : Int} {post : MachineState → Prop} {next : MachineData → Effects} :
+theorem repeat_movsb {F : Frame} (hF : F.Ok) (hfill : F.fill = none) (hf : F.D.toNat < F.S.toNat ∨ F.S.toNat + F.n ≤ F.D.toNat) {V : OHeld} {a : Int} {post : MachineState → Prop} {next : MachineData → Effects} :
     ∀ (c : Nat) {q : Int} {m : MachineData}, 0 ≤ a → a ≤ q → q + c ≤ F.n → m.regs.get64 .rsi = F.S + BitVec.ofInt 64 q → m.regs.get64 .rdi = F.D + BitVec.ofInt 64 q →
       OInv F V (fun j ↦ a ≤ j ∧ j < q) m → (∀ m', MKept m m' → OInv F V (fun j ↦ a ≤ j ∧ j < q + c) m' → (next m').All post) →
       (@MachineData.repeatString ⟨.W64⟩ movsbStep c m next).All post
@@ -243,8 +243,8 @@ theorem repeat_movsb {F : Frame} (hF : F.Ok) (hf : F.D.toNat < F.S.toNat ∨ F.S
     rw [ptr64, hdi]
     refine store_all (w := .W8) (hI.inv.mapped (mapped_at hF.mapD (by omega) (by show q + ((1 : Nat) : Int) ≤ _; omega))) v fun d hd ↦ ?_
     rw [step64, step64, step64]
-    have hsrc : ∀ i < 1, zb (v.setWidth 512) i = (F.d0.get? (F.S + BitVec.ofInt 64 q + BitVec.ofNat 64 i)).getD 0 := fun i hi ↦ by
-      rw [hv i hi, hI.inv.same]
+    have hsrc : ∀ i < 1, zb (v.setWidth 512) i = F.byte (F.D + BitVec.ofInt 64 q + BitVec.ofNat 64 i) := fun i hi ↦ by
+      rw [BitVec.add_assoc, F.byte_src hfill, ← BitVec.add_assoc, hv i hi, hI.inv.same]
       rintro ⟨j, hj, e⟩
       obtain rfl : i = 0 := by omega
       have e := congrArg (fun x : BitVec 64 ↦ (x.toNat : Int)) e
@@ -252,7 +252,7 @@ theorem repeat_movsb {F : Frame} (hF : F.Ok) (hf : F.D.toNat < F.S.toNat ∨ F.S
       rw [toNat_ofInt_add hS (by omega) (by omega), toNat_ofInt_add hD (by omega) (by omega)] at e
       omega
     have hw := hI.write (m' := { m with dmem := d }) hF (fun _ ↦ rfl) (w := 1) (by omega) (by omega) hsrc hd
-    refine repeat_movsb hF hf c (q := q + 1) (a := a) h0 (by omega) (by omega) ?_ ?_
+    refine repeat_movsb hF hfill hf c (q := q + 1) (a := a) h0 (by omega) (by omega) ?_ ?_
       (OInv.conv (OInv.quiet hw (m' := _) ⟨rfl, fun _ ↦ rfl, rfl⟩) (fun _ _ h ↦ h) fun j ↦ by omega) fun m' hk hI' ↦ ?_
     · dsimp only
       rw [get64_set64_ne _ _ (by decide), get64_set64_ne _ _ (by decide), get64_set64_self, hsi, BitVec.ofInt_add, BitVec.add_assoc]
@@ -263,7 +263,7 @@ theorem repeat_movsb {F : Frame} (hF : F.Ok) (hf : F.D.toNat < F.S.toNat ∨ F.S
       rw [get64_set64_ne _ _ h3.symm, get64_set64_ne _ _ h2.symm, get64_set64_ne _ _ h1.symm]
 
 /-- **`rep movsb` copies forward.** -/
-theorem movsb_all [Kraken.Labels] {F : Frame} (hF : F.Ok) (hf : F.D.toNat < F.S.toNat ∨ F.S.toNat + F.n ≤ F.D.toNat) {V : OHeld} {a : Int} {m : MachineData} (hdf : m.df = false) (h0 : 0 ≤ a)
+theorem movsb_all [Kraken.Labels] {F : Frame} (hF : F.Ok) (hfill : F.fill = none) (hf : F.D.toNat < F.S.toNat ∨ F.S.toNat + F.n ≤ F.D.toNat) {V : OHeld} {a : Int} {m : MachineData} (hdf : m.df = false) (h0 : 0 ≤ a)
     (hn : a + (m.regs.get64 .rcx).toNat ≤ F.n) (hsi : m.regs.get64 .rsi = F.S + BitVec.ofInt 64 a) (hdi : m.regs.get64 .rdi = F.D + BitVec.ofInt 64 a) (hI : OInv F V (fun _ ↦ False) m)
     (p : Std.Rco Int64) (pc : Int64) {post : MachineState → Prop} (h : ∀ m', MKept m m' → OInv F V (fun j ↦ a ≤ j ∧ j < a + (m.regs.get64 .rcx).toNat) m' → post ⟨m', pc⟩) :
     (repMovsb.interp m p (fun s ↦ .done ⟨s, pc⟩) (fun a s ↦ .done ⟨s, a⟩)).All post := by
@@ -275,7 +275,7 @@ theorem movsb_all [Kraken.Labels] {F : Frame} (hF : F.Ok) (hf : F.D.toNat < F.S.
   show (if (((m.regs.get (Reg.low Reg64.rcx Width.W64)).toNat == 0 && Width.W64 == Width.W32) = true) then _ else
     @MachineData.repeatString ⟨.W64⟩ movsbStep (m.regs.get (Reg.low Reg64.rcx Width.W64)).toNat m _).All post
   rw [e, hc]
-  exact repeat_movsb hF hf _ (q := a) h0 (Int.le_refl _) hn hsi hdi (hI.conv (fun _ _ h ↦ h) fun j ↦ ⟨fun h ↦ absurd h (by omega), fun h ↦ h.elim⟩) fun m' hk hI' ↦ h m' hk hI'
+  exact repeat_movsb hF hfill hf _ (q := a) h0 (Int.le_refl _) hn hsi hdi (hI.conv (fun _ _ h ↦ h) fun j ↦ ⟨fun h ↦ absurd h (by omega), fun h ↦ h.elim⟩) fun m' hk hI' ↦ h m' hk hI'
 
 end
 

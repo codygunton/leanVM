@@ -88,10 +88,10 @@ theorem lt_sub (he : Entry m) : ((F m).D - (F m).S).toNat < (F m).n ↔ (F m).S.
 
 /-- The strings are the same: nothing is left to copy. -/
 theorem same_done (hp : Placed code k) (he : Entry m) {st : MachineState} (h : Big m k 129 st) (hD : (F m).D = (F m).S) : Eventually (step1 Host.exe) (Post m) st := by
-  refine finish (C := fun j ↦ 0 ≤ j ∧ j < (F m).n) (V := fun _ ↦ none) hp (by decide +kernel) he h.pc h.tr ⟨⟨fun _ _ _ h ↦ (nomatch h), ?_, fun p _ ↦ by rw [h.dmem]; rfl⟩, fun j h ↦ h⟩ fun j h0 h1 ↦ ⟨h0, h1⟩
+  refine finish (C := fun j ↦ 0 ≤ j ∧ j < (F m).n) (V := fun _ ↦ none) hp (by decide +kernel) he.toCall h.pc h.tr ⟨⟨fun _ _ _ ⟨_, h, _⟩ ↦ (nomatch h), ?_, fun p _ ↦ by rw [h.dmem]; rfl⟩, fun j h ↦ h⟩ fun j h0 h1 ↦ ⟨h0, h1⟩
   rintro p ⟨j, ⟨h0, h1⟩, rfl⟩
   obtain ⟨i, rfl⟩ := Int.eq_ofNat_of_zero_le h0
-  rw [h.dmem, hD, show (F m).S - (F m).S = 0#64 by bv_omega, BitVec.add_zero, BitVec.ofInt_natCast]
+  rw [h.dmem, (F m).byte_src rfl, hD, BitVec.ofInt_natCast]
   obtain ⟨b, hb⟩ := Option.isSome_iff_exists.mp (he.ok.mapS i (by omega))
   change m.dmem.get? ((F m).S + BitVec.ofNat 64 i) = _ at hb
   show m.dmem.get? ((F m).S + BitVec.ofNat 64 i) = some ((m.dmem.get? ((F m).S + BitVec.ofNat 64 i)).getD 0)

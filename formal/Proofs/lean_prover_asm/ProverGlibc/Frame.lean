@@ -25,12 +25,19 @@ open NativeRustcX64 NativeRustcX64.Sym
 
 @[expose] public section
 
-/-- A copy: its memory at the start, its destination, source and length. -/
+/-- A copy or a fill: its memory at the start, its destination, source and length, and the byte of a fill. A fill has no source. -/
 structure Frame where
   d0 : DataMem
   D : BitVec 64
   S : BitVec 64
   n : Nat
+  fill : Option UInt8 := none
+
+/-- The byte that the address `p` must get. -/
+def Frame.byte (F : Frame) (p : BitVec 64) : UInt8 :=
+  match F.fill with
+  | some b => b
+  | none => (F.d0.get? (p + (F.S - F.D))).getD 0
 
 /-- Both strings are mapped, and neither passes the end of the address space. -/
 structure Frame.Ok (F : Frame) : Prop where
@@ -79,6 +86,11 @@ def Adr.val (ρ : Roles) (a : Adr) : Option Val :=
 /-- What each vector register holds: the source bytes at an offset, and how many. -/
 abbrev OHeld := RegMm → Option (Int × Nat)
 
+/-- A load. A fill has none. -/
+def VOp.isLoad : VOp → Bool
+  | .load .. => true
+  | _ => false
+
 /-- What an operation asks, by offsets. -/
 def VOp.OGood (F : Frame) (ρ : Roles) (V : OHeld) (C : Int → Prop) : VOp → Prop
   | .load w _ a =>
@@ -113,15 +125,18 @@ def ocopiedAfter (ρ : Roles) : List VOp → (Int → Prop) → Int → Prop
   | [], C => C
   | o :: os, C => ocopiedAfter ρ os (o.ocopied ρ C)
 
-/-- The register file by addresses. -/
-def heldAt (F : Frame) (V : OHeld) : Held := fun r ↦ (V r).map fun p ↦ (F.D + BitVec.ofInt 64 p.1, p.2)
+/-- The register file by addresses. In a fill all bytes are the same, so a register that holds them serves each address. -/
+def heldAt (F : Frame) (V : OHeld) : Held := fun r A n ↦
+  ∃ p, V r = some p ∧ match F.fill with
+    | none => A = F.D + BitVec.ofInt 64 p.1 ∧ n = p.2
+    | some _ => n ≤ p.2
 
 /-- The copied bytes by addresses. -/
 def copiedAt (F : Frame) (C : Int → Prop) (p : BitVec 64) : Prop := ∃ j, C j ∧ p = F.D + BitVec.ofInt 64 j
 
 /-- **The invariant by offsets**: the bytes of the destination at the offsets `C` are copied, `r` holds the `w` source bytes at the offset `o` where `V r = some (o, w)`. -/
 structure OInv (F : Frame) (V : OHeld) (C : Int → Prop) (m : MachineData) : Prop where
-  inv : CInv F.d0 (F.S - F.D) (heldAt F V) (copiedAt F C) m
+  inv : CInv F.d0 F.byte (heldAt F V) (copiedAt F C) m
   bound : ∀ j, C j → 0 ≤ j ∧ j < F.n
 
 /-- Every vector register. -/
@@ -158,17 +173,25 @@ theorem OInv.quiet (h : OInv F V C m) (hq : Quiet m m') : OInv F V C m' :=
   ⟨⟨fun r A n hr i hi ↦ by rw [hq.zmms r]; exact h.inv.held r A n hr i hi, fun p hp ↦ by rw [hq.dmem]; exact h.inv.done p hp,
     fun p hp ↦ by rw [hq.dmem]; exact h.inv.same p hp⟩, h.bound⟩
 
+/-- In a copy, the byte for the offset `o` is the source's. -/
+theorem Frame.byte_src (h : F.fill = none) (x : BitVec 64) : F.byte (F.D + x) = (F.d0.get? (F.S + x)).getD 0 := by
+  unfold Frame.byte
+  rw [h]
+  dsimp only
+  congr 2
+  bv_omega
+
 /-- Nothing copied, nothing held. -/
 theorem OInv.start (F : Frame) (m : MachineData) (h : m.dmem = F.d0) : OInv F (fun _ ↦ none) (fun _ ↦ False) m :=
-  ⟨⟨fun _ _ _ h ↦ (nomatch h), fun _ ⟨_, h, _⟩ ↦ h.elim, fun _ _ ↦ by rw [h]⟩, fun _ h ↦ h.elim⟩
+  ⟨⟨fun _ _ _ ⟨_, h, _⟩ ↦ (nomatch h), fun _ ⟨_, h, _⟩ ↦ h.elim, fun _ _ ↦ by rw [h]⟩, fun _ h ↦ h.elim⟩
 
 /-- The invariant for another way to say the same. -/
 theorem OInv.conv {V' : OHeld} {C' : Int → Prop} (h : OInv F V C m) (hV : ∀ r p, V' r = some p → V r = some p) (hC : ∀ j, C' j ↔ C j) : OInv F V' C' m := by
   have e : C' = C := funext fun j ↦ propext (hC j)
   subst e
   refine ⟨⟨fun r A n hr ↦ ?_, h.inv.done, h.inv.same⟩, h.bound⟩
-  obtain ⟨p, hp, he⟩ := Option.map_eq_some_iff.mp hr
-  exact h.inv.held r A n (Option.map_eq_some_iff.mpr ⟨p, hV r p hp, he⟩)
+  obtain ⟨p, hp, he⟩ := hr
+  exact h.inv.held r A n ⟨p, hV r p hp, he⟩
 
 theorem toNat_ofInt_add {A : BitVec 64} {o : Int} {n : Nat} (hA : A.toNat + n ≤ 2 ^ 64) (h0 : 0 ≤ o) (hn : o < n) : ((A + BitVec.ofInt 64 o).toNat : Int) = A.toNat + o := by
   obtain ⟨k, rfl⟩ := Int.eq_ofNat_of_zero_le h0
@@ -217,8 +240,8 @@ theorem mapped_at {d : DataMem} {A : BitVec 64} {n w : Nat} {o : Int} (h : Mappe
   exact h _ (by omega)
 
 /-- One operation: what it asks and what it leaves, by offsets and by addresses. -/
-theorem VOp.OGood.good (hF : F.Ok) {g : Reg64 → BitVec 64} (hρ : ρ.Ok F g) (hC : ∀ j, C j → 0 ≤ j ∧ j < F.n) {o : VOp} (h : o.OGood F ρ V C) :
-    o.Good g F.d0 (heldAt F V) (copiedAt F C) ∧ o.held g (F.S - F.D) (heldAt F V) = heldAt F (o.oheld ρ V) ∧ o.copied g (copiedAt F C) = copiedAt F (o.ocopied ρ C) ∧
+theorem VOp.OGood.good (hF : F.Ok) {g : Reg64 → BitVec 64} (hρ : ρ.Ok F g) (hC : ∀ j, C j → 0 ≤ j ∧ j < F.n) {o : VOp} (hl : F.fill = none ∨ o.isLoad = false) (h : o.OGood F ρ V C) :
+    o.Good g F.d0 (F.S - F.D) F.byte (heldAt F V) (copiedAt F C) ∧ o.held g (F.S - F.D) (heldAt F V) = heldAt F (o.oheld ρ V) ∧ o.copied g (copiedAt F C) = copiedAt F (o.ocopied ρ C) ∧
       ∀ j, o.ocopied ρ C j → 0 ≤ j ∧ j < F.n := by
   cases o with
   | skip => exact ⟨trivial, rfl, rfl, hC⟩
@@ -230,7 +253,7 @@ theorem VOp.OGood.good (hF : F.Ok) {g : Reg64 → BitVec 64} (hρ : ρ.Ok F g) (
       obtain ⟨h0, hn, hd⟩ := h
       have hw := (width_bytes w).2.2
       have ha := Adr.at_eq hρ ho
-      refine ⟨⟨by rw [ha]; exact mapped_at hF.mapS h0 hn, fun i hi ⟨j, hj, he⟩ ↦ hd j hj ?_⟩, funext fun q ↦ ?_, rfl, hC⟩
+      refine ⟨⟨by rw [ha]; exact mapped_at hF.mapS h0 hn, fun i hi ⟨j, hj, he⟩ ↦ hd j hj ?_, fun i _ ↦ ?_⟩, funext fun q ↦ ?_, rfl, hC⟩
       · have hj' := hC j hj
         rw [ha] at he
         change F.S + BitVec.ofInt 64 o + BitVec.ofNat 64 i = _ at he
@@ -238,14 +261,22 @@ theorem VOp.OGood.good (hF : F.Ok) {g : Reg64 → BitVec 64} (hρ : ρ.Ok F g) (
         have he := congrArg (fun x : BitVec 64 ↦ (x.toNat : Int)) he
         rw [toNat_ofInt_add hF.wrapS (by omega) (by omega), toNat_ofInt_add hF.wrapD hj'.1 hj'.2] at he
         omega
-      · unfold VOp.held VOp.oheld heldAt
+      · unfold Frame.byte
+        rw [hl.resolve_right (by simp [VOp.isLoad])]
+        dsimp only
+        congr 2
+        bv_omega
+      · have hf : F.fill = none := hl.resolve_right (by simp [VOp.isLoad])
+        funext A n
+        apply propext
+        unfold VOp.held VOp.oheld heldAt
+        rw [hf]
         dsimp only
         rw [ho, ha]
-        split
-        · show some (F.S + BitVec.ofInt 64 o - (F.S - F.D), w.bytes) = some (F.D + BitVec.ofInt 64 o, w.bytes)
-          congr 2
-          bv_omega
-        · rfl
+        by_cases hq : r = q
+        · simp only [hq, ↓reduceIte, Option.some.injEq, exists_eq_left']
+          rw [show (Val.src o).val F - (F.S - F.D) = F.D + BitVec.ofInt 64 o by simp only [Val.val]; bv_omega]
+        · simp only [hq, ↓reduceIte]
     · exact h.elim
   | store w al a r =>
     unfold VOp.OGood at h
@@ -262,9 +293,10 @@ theorem VOp.OGood.good (hF : F.Ok) {g : Reg64 → BitVec 64} (hρ : ρ.Ok F g) (
         change ((F.D + BitVec.ofInt 64 o).toNat) % _ = 0
         rw [← this] at h'
         exact_mod_cast h'
-      · unfold heldAt
-        rw [hV, ha]
-        rfl
+      · refine ⟨_, hV, ?_⟩
+        split
+        · exact ⟨ha, rfl⟩
+        · exact Nat.le_refl _
       · unfold VOp.copied VOp.ocopied copiedAt Rng
         dsimp only
         rw [ho, ha]
@@ -288,13 +320,14 @@ theorem VOp.OGood.good (hF : F.Ok) {g : Reg64 → BitVec 64} (hρ : ρ.Ok F g) (
         · dsimp only at hj; omega
     · exact h.elim
 
-theorem OGoods.goods (hF : F.Ok) {g : Reg64 → BitVec 64} (hρ : ρ.Ok F g) : ∀ {ops : List VOp} {V : OHeld} {C : Int → Prop}, (∀ j, C j → 0 ≤ j ∧ j < F.n) →
-    OGoods F ρ ops V C → Goods g F.d0 (F.S - F.D) ops (heldAt F V) (copiedAt F C) ∧ heldAfter g (F.S - F.D) ops (heldAt F V) = heldAt F (oheldAfter ρ ops V) ∧
+theorem OGoods.goods (hF : F.Ok) {g : Reg64 → BitVec 64} (hρ : ρ.Ok F g) : ∀ {ops : List VOp} {V : OHeld} {C : Int → Prop}, (F.fill = none ∨ ops.all (fun o ↦ !o.isLoad) = true) →
+    (∀ j, C j → 0 ≤ j ∧ j < F.n) → OGoods F ρ ops V C → Goods g F.d0 (F.S - F.D) F.byte ops (heldAt F V) (copiedAt F C) ∧ heldAfter g (F.S - F.D) ops (heldAt F V) = heldAt F (oheldAfter ρ ops V) ∧
       copiedAfter g ops (copiedAt F C) = copiedAt F (ocopiedAfter ρ ops C) ∧ ∀ j, ocopiedAfter ρ ops C j → 0 ≤ j ∧ j < F.n
-  | [], _, _, hC, _ => ⟨trivial, rfl, rfl, hC⟩
-  | o :: os, V, C, hC, h => by
-    obtain ⟨h1, h2, h3, h4⟩ := VOp.OGood.good hF hρ hC h.1
-    have := OGoods.goods hF hρ h4 h.2
+  | [], _, _, _, hC, _ => ⟨trivial, rfl, rfl, hC⟩
+  | o :: os, V, C, hl, hC, h => by
+    simp only [List.all_cons, Bool.and_eq_true, Bool.not_eq_true'] at hl
+    obtain ⟨h1, h2, h3, h4⟩ := VOp.OGood.good hF hρ hC (hl.imp id And.left) h.1
+    have := OGoods.goods hF hρ (hl.imp id And.right) h4 h.2
     unfold Goods heldAfter copiedAfter
     rw [h2, h3]
     exact ⟨⟨h1, this.1⟩, this.2⟩
@@ -310,10 +343,10 @@ theorem length_mapM_some {α β : Type} {f : α → Option β} : ∀ {l : List �
 
 /-- **A run of vector moves by offsets.** -/
 theorem ops_then [Host] {code : List Directive} {k i n : Nat} (hp : Placed code k) {ops : List VOp} (hops : ((code.drop i).take n).mapM vop = some ops) (hn : ops.length = n)
-    (hF : F.Ok) (hρ : ρ.Ok F m.regs.get64) (h : OInv F V C m) (hg : OGoods F ρ ops V C) {R : @Post MachineState}
+    (hF : F.Ok) (hl : F.fill = none ∨ ops.all (fun o ↦ !o.isLoad) = true) (hρ : ρ.Ok F m.regs.get64) (h : OInv F V C m) (hg : OGoods F ρ ops V C) {R : @Post MachineState}
     (hR : ∀ m', SameRegs m m' → OInv F (oheldAfter ρ ops V) (ocopiedAfter ρ ops C) m' → Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + (i + n))⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + i)⟩ := by
-  obtain ⟨h1, h2, h3, h4⟩ := hg.goods hF hρ h.bound
+  obtain ⟨h1, h2, h3, h4⟩ := hg.goods hF hρ hl h.bound
   have hlen : ((code.drop i).take n).length = n := (length_mapM_some hops).symm.trans hn
   have hin : ((code.drop i).take n).IsInfixAt Host.prog (k + i) := by
     have : ((code.drop i).take n).IsInfixAt code i := List.take_prefix _ _

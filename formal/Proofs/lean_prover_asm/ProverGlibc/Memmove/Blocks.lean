@@ -51,7 +51,7 @@ theorem entry_big (hp : Placed code k) (he : Entry m) (hsmall : ∀ st : Machine
     have hn : 32 ≤ (F m).n := Nat.not_lt.mp hc
     obtain ⟨d, pc⟩ := st'
     obtain rfl : pc = _ := h'.2.2
-    refine ops_then (n := 1) hp o5.eq rfl he.ok (hρ h'.1) (OInv.start (F m) d hq.dmem) ?_ fun m' hs hI ↦ ?_
+    refine ops_then (n := 1) hp o5.eq rfl he.ok (.inl rfl) (hρ h'.1) (OInv.start (F m) d hq.dmem) ?_ fun m' hs hI ↦ ?_
     · offsets [o5, ρ0]
       omega
     · refine hbig _ ⟨rfl, (ht h'.1 hq).sameRegs hs, ?_, hI.conv ?_ fun j ↦ ?_, ?_, hn⟩
@@ -84,10 +84,10 @@ theorem big_6 (hp : Placed code k) (he : Entry m) {st : MachineState} (h : Big m
     have hn32 := h.n32
     obtain ⟨d, pc⟩ := st'
     obtain rfl : pc = _ := hb.pc
-    refine ops_then (n := 3) hp o8.eq rfl he.ok hb.roles hb.inv ?_ fun m' hs hI ↦ ?_
+    refine ops_then (n := 3) hp o8.eq rfl he.ok (.inl rfl) hb.roles hb.inv ?_ fun m' hs hI ↦ ?_
     · offsets [o8, ρ0, V0]
       omega
-    · refine finish hp (by decide +kernel) he rfl (hb.tr.sameRegs hs) hI fun j h0 h1 ↦ ?_
+    · refine finish hp (by decide +kernel) he.toCall rfl (hb.tr.sameRegs hs) hI fun j h0 h1 ↦ ?_
       offsets [o8, ρ0]
       omega
 
@@ -96,7 +96,7 @@ theorem big_65 (hp : Placed code k) (he : Entry m) {st : MachineState} (h : Big 
     Eventually (step1 Host.exe) (Post m) st := by
   obtain ⟨d, pc⟩ := st
   obtain rfl : pc = _ := h.pc
-  refine ops_then (n := 1) hp o65.eq rfl he.ok h.roles h.inv ?_ fun m1 hs hI ↦ ?_
+  refine ops_then (n := 1) hp o65.eq rfl he.ok (.inl rfl) h.roles h.inv ?_ fun m1 hs hI ↦ ?_
   · offsets [o65, ρ0]
     omega
   have hr1 : (ρ0 m).Ok (F m) m1.regs.get64 := by rw [hs.1]; exact h.roles
@@ -113,16 +113,16 @@ theorem big_65 (hp : Placed code k) (he : Entry m) {st : MachineState} (h : Big 
     have hI' := hI.quiet hq
     obtain ⟨d', pc⟩ := st'
     obtain rfl : pc = _ := h'.2.2
-  · refine ops_then (n := 6) hp o51.eq rfl he.ok hr hI' ?_ fun m' hs hI ↦ ?_
+  · refine ops_then (n := 6) hp o51.eq rfl he.ok (.inl rfl) hr hI' ?_ fun m' hs hI ↦ ?_
     · offsets [o65, o51, ρ0, V0]
       omega
-    · refine finish hp (by decide +kernel) he rfl (ht.sameRegs hs) hI fun j h0 h1 ↦ ?_
+    · refine finish hp (by decide +kernel) he.toCall rfl (ht.sameRegs hs) hI fun j h0 h1 ↦ ?_
       offsets [o65, o51, ρ0]
       omega
-  · refine ops_then (n := 14) hp o68.eq rfl he.ok hr hI' ?_ fun m' hs hI ↦ ?_
+  · refine ops_then (n := 14) hp o68.eq rfl he.ok (.inl rfl) hr hI' ?_ fun m' hs hI ↦ ?_
     · offsets [o65, o68, ρ0, V0]
       omega
-    · refine finish hp (by decide +kernel) he rfl (ht.sameRegs hs) hI fun j h0 h1 ↦ ?_
+    · refine finish hp (by decide +kernel) he.toCall rfl (ht.sameRegs hs) hI fun j h0 h1 ↦ ?_
       offsets [o65, o68, ρ0]
       omega
 

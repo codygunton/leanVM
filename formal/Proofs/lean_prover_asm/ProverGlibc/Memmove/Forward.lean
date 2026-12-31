@@ -1,7 +1,7 @@
 module
 
 public import ProverGlibc.Memmove.Choose
-public import ProverGlibc.Memmove.At
+public import ProverGlibc.Memmove.Common
 public meta import ProverGlibc.Memmove.Common
 public meta import ProverGlibc.Text.Memmove
 import ProverAsm.Heavy
@@ -45,13 +45,13 @@ variable [Host] {k : Nat} {m : MachineData}
 
 /-- From the loop's head to the return. -/
 theorem fwd_loop (hp : Placed code k) (he : Entry m) (hf : FwdOk m) (h256 : 256 < (F m).n) {a : Int} (h0 : 0 ≤ a) (ha : a ≤ 32) : ∀ (N : Nat) {p : Int} {st : MachineState},
-    (F m).n - p ≤ N → a ≤ p → p + 128 < (F m).n → ((F m).D.toNat + p) % 32 = 0 → At m k 111 (ρf m p) (Vf m) (fun j ↦ a ≤ j ∧ j < p) st → Eventually (step1 Host.exe) (Post m) st
+    (F m).n - p ≤ N → a ≤ p → p + 128 < (F m).n → ((F m).D.toNat + p) % 32 = 0 → At (F m) m k 111 (ρf m p) (Vf m) (fun j ↦ a ≤ j ∧ j < p) st → Eventually (step1 Host.exe) (Post m) st
   | 0, p, st, hN, h1, h2, h3, h => by omega
   | N + 1, p, st, hN, h1, h2, h3, h => by
     have hD := he.ok.wrapD
     have hS := he.ok.wrapS
     unfold FwdOk at hf
-    refine h.ops hp he o111.eq rfl ?_ fun st1 hr1 h' ↦ ?_
+    refine h.ops hp he.ok (.inl rfl) o111.eq rfl ?_ fun st1 hr1 h' ↦ ?_
     · offs [o111, ρf, Vf]
     refine At.walk (ρ' := [(.rdi, .dst p), (.rsi, .src (p + 128)), (.rdx, .dst ((F m).n + -128)), (.rcx, .dst 0)]) h' hp w115 (by decide) (fun g hg ↦ ?_) fun st2 h2' ↦ ?_
     · obtain ⟨g1, g2, g3, g4, -⟩ := h'.roles
@@ -61,7 +61,7 @@ theorem fwd_loop (hp : Placed code k) (he : Entry m) (hf : FwdOk m) (h256 : 256 
       · role [g2]
       · exact g3
       · exact g4
-    refine h2'.ops hp he o116.eq rfl ?_ fun st3 hr3 h3' ↦ ?_
+    refine h2'.ops hp he.ok (.inl rfl) o116.eq rfl ?_ fun st3 hr3 h3' ↦ ?_
     · offs [o111, o116, ρf, Vf]
     refine At.branch (ρ' := ρf m (p + 128)) h3' hp w120 (by decide) (fun g hg ↦ ?_) (fun hc st4 h4 ↦ ?_) fun hc st4 h4 ↦ ?_
     · obtain ⟨g1, g2, g3, g4, -⟩ := h3'.roles
@@ -85,16 +85,16 @@ theorem fwd_loop (hp : Placed code k) (he : Entry m) (hf : FwdOk m) (h256 : 256 
     · refine fwd_loop hp he hf h256 h0 ha N (p := p + 128) (by omega) (by omega) (by omega) (by omega) (h4.conv h4.roles (fun r x hr ↦ ?_) fun j ↦ ?_)
       · cases r <;> first | exact hr | cases hr
       · offs [o111, o116, ρf]
-    · refine h4.ops hp he o123.eq rfl ?_ fun st5 _ h5 ↦ ?_
+    · refine h4.ops hp he.ok (.inl rfl) o123.eq rfl ?_ fun st5 _ h5 ↦ ?_
       · offs [o111, o116, o123, ρf, Vf]
-      · refine h5.done hp he (by decide +kernel) fun j j0 j1 ↦ ?_
+      · refine h5.done hp he.toCall (by decide +kernel) fun j j0 j1 ↦ ?_
         offs [o111, o116, o123, ρf]
 
 /-- **The forward block.** -/
 theorem fwd (hp : Placed code k) (he : Entry m) {st : MachineState} (h : Big m k 99 st) (hf : FwdOk m) (h256 : 256 < (F m).n) : Eventually (step1 Host.exe) (Post m) st := by
   have hD := he.ok.wrapD
   have hS := he.ok.wrapS
-  refine h.at.ops hp he o99.eq rfl ?_ fun st1 hr1 h1 ↦ ?_
+  refine h.at.ops hp he.ok (.inl rfl) o99.eq rfl ?_ fun st1 hr1 h1 ↦ ?_
   · offs [o99, ρ0, V0]
   have hrdi : st1.data.regs.get64 .rdi = (F m).D := by rw [hr1]; exact h.rdi
   -- the first multiple of 32 above the destination
@@ -113,7 +113,7 @@ theorem fwd (hp : Placed code k) (he : Entry m) {st : MachineState} (h : Big m k
     · exact g2
     · exact g3
     · exact g1
-  refine h2.ops hp he o103.eq rfl ?_ fun st3 hr3 h3 ↦ ?_
+  refine h2.ops hp he.ok (.inl rfl) o103.eq rfl ?_ fun st3 hr3 h3 ↦ ?_
   · offs [o99, o103, ρ0]
   refine At.walk (ρ' := ρf m a) h3 hp w105 (by decide) (fun g hg ↦ ?_) fun st4 h4 ↦ ?_
   · obtain ⟨g1, g2, g3, g4, -⟩ := h3.roles

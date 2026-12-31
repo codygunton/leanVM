@@ -12,8 +12,8 @@ The symbolic executor asks that a region that is written is apart from all other
 a whole, with an invariant on what is copied so far.
 
 - `VOp`: a vector load, a vector store, or something with no effect (a prefetch, a fence, a label); `vop` reads one from a directive.
-- `CInv d0 δ V C m`: **the invariant.** `d0` is the memory at the start and `δ` the source's address less the destination's. The bytes of `C` hold their source bytes, all others are as in `d0`; and the
-  register `r` with `V r = some (A, n)` holds the `n` source bytes of the destination address `A`.
+- `CInv d0 f V C m`: **the invariant.** `d0` is the memory at the start and `f p` the byte that `p` must get. The bytes of `C` have it, all others are as in `d0`; and the
+  register `r` with `V r A n` holds the `n` bytes for the addresses from `A`. In a copy `f p` is the source byte `d0 (p + δ)`, where `δ` is the source's address less the destination's.
 - `VOp.Good`: what an operation asks: its bytes are mapped, a load reads no byte that is copied already, and a store writes the bytes that its register holds.
 - `vops_then`: a run of such operations keeps the invariant.
 -/
@@ -67,24 +67,25 @@ def zb (x : BitVec 512) (i : Nat) : UInt8 := UInt8.ofNat (x.toNat / 2 ^ (8 * i))
 /-- The address `p` is one of the `n` bytes from `A`. -/
 def Rng (A : BitVec 64) (n : Nat) (p : BitVec 64) : Prop := ∃ i < n, p = A + BitVec.ofNat 64 i
 
-/-- What each vector register holds: the source bytes of `n` destination bytes from an address. -/
-abbrev Held := RegMm → Option (BitVec 64 × Nat)
+/-- What each vector register holds: with `V r A n`, `r` holds the bytes for the `n` addresses from `A`. -/
+abbrev Held := RegMm → BitVec 64 → Nat → Prop
 
 /-- **The invariant of a copy.** -/
-structure CInv (d0 : DataMem) (δ : BitVec 64) (V : Held) (C : BitVec 64 → Prop) (m : MachineData) : Prop where
-  held : ∀ r A n, V r = some (A, n) → ∀ i < n, zb (m.zmms.get512 r) i = (d0.get? (A + BitVec.ofNat 64 i + δ)).getD 0
-  done : ∀ p, C p → m.dmem.get? p = some ((d0.get? (p + δ)).getD 0)
+structure CInv (d0 : DataMem) (f : BitVec 64 → UInt8) (V : Held) (C : BitVec 64 → Prop) (m : MachineData) : Prop where
+  held : ∀ r A n, V r A n → ∀ i < n, zb (m.zmms.get512 r) i = f (A + BitVec.ofNat 64 i)
+  done : ∀ p, C p → m.dmem.get? p = some (f p)
   same : ∀ p, ¬ C p → m.dmem.get? p = d0.get? p
 
 /-- What an operation asks, for the registers `g`. -/
-def VOp.Good (g : Reg64 → BitVec 64) (d0 : DataMem) (V : Held) (C : BitVec 64 → Prop) : VOp → Prop
-  | .load w _ a => Mapped d0 (a.at g) w.bytes ∧ ∀ i < w.bytes, ¬ C (a.at g + BitVec.ofNat 64 i)
-  | .store w al a r => Mapped d0 (a.at g) w.bytes ∧ (al = true → (a.at g).toNat % w.bytes = 0) ∧ V r = some (a.at g, w.bytes)
+def VOp.Good (g : Reg64 → BitVec 64) (d0 : DataMem) (δ : BitVec 64) (f : BitVec 64 → UInt8) (V : Held) (C : BitVec 64 → Prop) : VOp → Prop
+  | .load w _ a => Mapped d0 (a.at g) w.bytes ∧ (∀ i < w.bytes, ¬ C (a.at g + BitVec.ofNat 64 i)) ∧
+      ∀ i < w.bytes, f (a.at g - δ + BitVec.ofNat 64 i) = (d0.get? (a.at g + BitVec.ofNat 64 i)).getD 0
+  | .store w al a r => Mapped d0 (a.at g) w.bytes ∧ (al = true → (a.at g).toNat % w.bytes = 0) ∧ V r (a.at g) w.bytes
   | .skip => True
 
 /-- What the registers hold after it. -/
 def VOp.held (g : Reg64 → BitVec 64) (δ : BitVec 64) (V : Held) : VOp → Held
-  | .load w r a => fun q ↦ if r = q then some (a.at g - δ, w.bytes) else V q
+  | .load w r a => fun q A n ↦ if r = q then A = a.at g - δ ∧ n = w.bytes else V q A n
   | _ => V
 
 /-- What is copied after it. -/
@@ -96,9 +97,9 @@ def VOp.copied (g : Reg64 → BitVec 64) (C : BitVec 64 → Prop) : VOp → BitV
 def SameRegs (m m' : MachineData) : Prop := m'.regs = m.regs ∧ m'.status = m.status ∧ m'.df = m.df
 
 /-- What a run of operations asks. -/
-def Goods (g : Reg64 → BitVec 64) (d0 : DataMem) (δ : BitVec 64) : List VOp → Held → (BitVec 64 → Prop) → Prop
+def Goods (g : Reg64 → BitVec 64) (d0 : DataMem) (δ : BitVec 64) (f : BitVec 64 → UInt8) : List VOp → Held → (BitVec 64 → Prop) → Prop
   | [], _, _ => True
-  | o :: os, V, C => o.Good g d0 V C ∧ Goods g d0 δ os (o.held g δ V) (o.copied g C)
+  | o :: os, V, C => o.Good g d0 δ f V C ∧ Goods g d0 δ f os (o.held g δ V) (o.copied g C)
 
 /-- What the registers hold after a run. -/
 def heldAfter (g : Reg64 → BitVec 64) (δ : BitVec 64) : List VOp → Held → Held
@@ -186,15 +187,15 @@ theorem rng_iff {A p : BitVec 64} {n : Nat} (hn : n ≤ 2 ^ 64) : Rng A n p ↔ 
 
 /-! ## One operation -/
 
-variable {d0 : DataMem} {δ : BitVec 64} {V : Held} {C : BitVec 64 → Prop} {m : MachineData}
+variable {d0 : DataMem} {δ : BitVec 64} {f : BitVec 64 → UInt8} {V : Held} {C : BitVec 64 → Prop} {m : MachineData}
 
 /-- Mapped bytes stay mapped. -/
-theorem CInv.kept (h : CInv d0 δ V C m) : Kept d0 m.dmem := fun p hp ↦ by
+theorem CInv.kept (h : CInv d0 f V C m) : Kept d0 m.dmem := fun p hp ↦ by
   by_cases hc : C p
   · rw [h.done p hc]; rfl
   · rwa [h.same p hc]
 
-theorem CInv.mapped (h : CInv d0 δ V C m) {A : BitVec 64} {n : Nat} (hm : Mapped d0 A n) : Mapped m.dmem A n := fun i hi ↦ h.kept _ (hm i hi)
+theorem CInv.mapped (h : CInv d0 f V C m) {A : BitVec 64} {n : Nat} (hm : Mapped d0 A n) : Mapped m.dmem A n := fun i hi ↦ h.kept _ (hm i hi)
 
 section
 variable [Kraken.Labels]
@@ -237,12 +238,12 @@ theorem get512_setAvx (z : RegZmms) {w : AvxWidth} (r : AvxReg w) (v : BitVec w.
   cases r <;> exact get512_set512 _ _ _ _
 
 /-- **One operation keeps the invariant.** -/
-theorem vop_all {o : Directive} {v : VOp} (ho : vop o = some v) (h : CInv d0 δ V C m) (hg : v.Good m.regs.get64 d0 V C)
+theorem vop_all {o : Directive} {v : VOp} (ho : vop o = some v) (h : CInv d0 f V C m) (hg : v.Good m.regs.get64 d0 δ f V C)
     (p : Std.Rco Int64) (pc : Int64) {post : MachineState → Prop}
-    (hpost : ∀ m', SameRegs m m' → CInv d0 δ (v.held m.regs.get64 δ V) (v.copied m.regs.get64 C) m' → post ⟨m', pc⟩) :
+    (hpost : ∀ m', SameRegs m m' → CInv d0 f (v.held m.regs.get64 δ V) (v.copied m.regs.get64 C) m' → post ⟨m', pc⟩) :
     (o.interp m p (fun s ↦ .done ⟨s, pc⟩) (fun a s ↦ .done ⟨s, a⟩)).All post := by
-  have hload : ∀ {w : AvxWidth} {r : AvxReg w} {a : AddrExpr} {b : Adr}, adrOf a = some b → (VOp.load w r.base b).Good m.regs.get64 d0 V C →
-      (∀ m', SameRegs m m' → CInv d0 δ ((VOp.load w r.base b).held m.regs.get64 δ V) C m' → post ⟨m', pc⟩) →
+  have hload : ∀ {w : AvxWidth} {r : AvxReg w} {a : AddrExpr} {b : Adr}, adrOf a = some b → (VOp.load w r.base b).Good m.regs.get64 d0 δ f V C →
+      (∀ m', SameRegs m m' → CInv d0 f ((VOp.load w r.base b).held m.regs.get64 δ V) C m' → post ⟨m', pc⟩) →
       (m.loadAvx ((a.interp (address_size := ⟨.W64⟩) m.regs p).zeroExtend 64) w (fun x s ↦ .done ⟨s.setAvxReg r x, pc⟩)).All post := by
     intro w r a b hb hg hpost
     obtain ⟨hbits, hle, -⟩ := width_bytes w
@@ -257,15 +258,14 @@ theorem vop_all {o : Directive} {v : VOp} (ho : vop o = some v) (h : CInv d0 δ 
     dsimp only at hq
     split at hq
     · next e =>
-      cases hq
-      rw [ite_eq_left e, hv i hi, h.same _ (hg.2 i hi)]
-      congr 2
-      bv_omega
+      obtain ⟨rfl, rfl⟩ := hq
+      rw [ite_eq_left e, hv i hi, h.same _ (hg.2.1 i hi)]
+      exact (hg.2.2 i hi).symm
     · next e =>
       rw [ite_eq_right e]
       exact h.held q A n hq i hi
-  have hstore : ∀ {w : AvxWidth} {al : Bool} {r : AvxReg w} {a : AddrExpr} {b : Adr}, adrOf a = some b → (VOp.store w al b r.base).Good m.regs.get64 d0 V C →
-      (∀ m', SameRegs m m' → CInv d0 δ V ((VOp.store w al b r.base).copied m.regs.get64 C) m' → post ⟨m', pc⟩) →
+  have hstore : ∀ {w : AvxWidth} {al : Bool} {r : AvxReg w} {a : AddrExpr} {b : Adr}, adrOf a = some b → (VOp.store w al b r.base).Good m.regs.get64 d0 δ f V C →
+      (∀ m', SameRegs m m' → CInv d0 f V ((VOp.store w al b r.base).copied m.regs.get64 C) m' → post ⟨m', pc⟩) →
       (m.storeAvx ((a.interp (address_size := ⟨.W64⟩) m.regs p).zeroExtend 64) (m.zmms.get r) (fun s ↦ .done ⟨s, pc⟩) al).All post := by
     intro w al r a b hb hg hpost
     obtain ⟨hbits, hle, hpos⟩ := width_bytes w
@@ -324,8 +324,8 @@ end
 
 /-- **A run of vector moves keeps the invariant**, from the placed code to the directive after it. -/
 theorem vops_then [Host] {R : @Post MachineState} : ∀ {ds : List Directive} {ops : List VOp} {k : Nat} {V : Held} {C : BitVec 64 → Prop} {m : MachineData},
-    ds.IsInfixAt Host.prog k → ds.mapM vop = some ops → CInv d0 δ V C m → Goods m.regs.get64 d0 δ ops V C →
-    (∀ m', SameRegs m m' → CInv d0 δ (heldAfter m.regs.get64 δ ops V) (copiedAfter m.regs.get64 ops C) m' →
+    ds.IsInfixAt Host.prog k → ds.mapM vop = some ops → CInv d0 f V C m → Goods m.regs.get64 d0 δ f ops V C →
+    (∀ m', SameRegs m m' → CInv d0 f (heldAfter m.regs.get64 δ ops V) (copiedAfter m.regs.get64 ops C) m' →
       Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + ds.length)⟩) →
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf k⟩
   | [], ops, k, V, C, m, _, hv, h, _, hR => by
@@ -337,7 +337,7 @@ theorem vops_then [Host] {R : @Post MachineState} : ∀ {ds : List Directive} {o
     obtain ⟨os, hos, hv⟩ := Option.bind_eq_some_iff.mp hv
     cases hv
     refine Eventually.bind (Host.eventually_of_interp (post := fun s ↦ ∃ m', s = ⟨m', Host.addrOf (k + 1)⟩ ∧ SameRegs m m' ∧
-      CInv d0 δ (o.held m.regs.get64 δ V) (o.copied m.regs.get64 C) m') hp (vop_all ho h hg.1 _ _ fun m' hs hc ↦ ⟨m', rfl, hs, hc⟩)) ?_
+      CInv d0 f (o.held m.regs.get64 δ V) (o.copied m.regs.get64 C) m') hp (vop_all ho h hg.1 _ _ fun m' hs hc ↦ ⟨m', rfl, hs, hc⟩)) ?_
     rintro _ ⟨m1, rfl, hs, hc⟩
     refine vops_then hp.cons.2 hos hc (by rw [hs.1]; exact hg.2) fun m' hs' hc' ↦ ?_
     rw [hs.1] at hc'

@@ -12,17 +12,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TEXTS = {
     "Memmove": (["memmove", "memcpy"],
                 ["__x86_rep_movsb_threshold", "__x86_shared_non_temporal_threshold", "__x86_rep_movsb_stop_threshold", "__x86_string_control"],
-                "10e28c6a741785517ab867cf8ac3aae1cc973be73aafaed82ddb8760a33ee010"),
+                "b2a1c8b20da007a4066905d96ec0213754d8248c2495ba8b7c0b343df0454338"),
+    "Memset": (["memset"], ["__x86_rep_stosb_threshold", "__x86_memset_non_temporal_threshold"], "8e995364cb928ef5769548e83910cde569d62695fcb8c16dadf46e5a140d78d2"),
 }
-BYTES = {"Memmove": 1758}  # the function's length in `.eh_frame`, to find the candidates
+BYTES = {"Memmove": range(1700, 1820), "Memset": range(380, 410)}  # the function's length in `.eh_frame`, to find the candidates
 
 
-def run(*a):
-    return subprocess.run(a, capture_output=True, text=True, check=True).stdout
+def run(*a, ok=False):
+    return subprocess.run(a, capture_output=True, text=True, check=not ok).stdout
 
 
 def ranges(lib):
-    return sorted({(int(a, 16), int(b, 16)) for a, b in re.findall(r"pc=([0-9a-f]+)\.\.([0-9a-f]+)", run("readelf", "-W", "--debug-dump=frames", lib))})
+    return sorted({(int(a, 16), int(b, 16)) for a, b in re.findall(r"pc=([0-9a-f]+)\.\.([0-9a-f]+)", run("readelf", "-W", "--debug-dump=frames", lib, ok=True))})
 
 
 def text(lib, name, lo, hi):
@@ -33,11 +34,13 @@ def text(lib, name, lo, hi):
         m = re.match(r"\s+([0-9a-f]+):\s+(.*)", l)
         if m:
             ins.append((int(m[1], 16), re.sub(r"\s+", " ", re.sub(r"<.*?>", "", m[2]).strip())))
+    if endbr := ins[0][1] == "endbr64":
+        ins = ins[1:]
     jump = re.compile(r"(j\w+|call) ([0-9a-f]+)$")
     targets = {int(m[2], 16) for _, t in ins if (m := jump.match(t.split("#")[0].strip()))}
     pad = lambda t: re.match(r"(data16 |cs )*nop|xchg %ax,%ax", t) is not None
     label = lambda a: f".L{name}_{a - lo:x}"
-    named, out, i = {}, [f"{e}:" for e in entry], 0
+    named, out, i = {}, [f".L{name}_{e}:" for e in entry], 0
     while i < len(ins):
         a, t = ins[i]
         if pad(t):
@@ -47,7 +50,7 @@ def text(lib, name, lo, hi):
             end = ins[j][0] if j < len(ins) else hi
             if any(x in targets for x, _ in ins[i:j]):
                 raise ValueError("a branch into padding")
-            k = next(k for k in range(1, 13) if -(-a // 2**k) * 2**k == end)
+            k = next(k for k in range(4, 13) if -(-a // 2**k) * 2**k == end)
             out.append(f"  .align {2**k}, 0x90")
             i = j
             continue
@@ -62,11 +65,12 @@ def text(lib, name, lo, hi):
                 raise ValueError("an unknown data word")
             t = re.sub(r"-?0x[0-9a-f]+\(%rip\)", f"{w}(%rip)", t)
         t = re.sub(r"^rep movsb.*", "rep movsb", t)
+        t = re.sub(r"^rep stos %al.*", "rep stosb", t)
         out.append(f"  {t}")
         i += 1
     if len(named) != len(words):
         raise ValueError("a data word is missing")
-    return "\n".join(out) + "\n", named
+    return "\n".join(out) + "\n", named, endbr
 
 
 def main():
@@ -84,25 +88,25 @@ def main():
     for name, (_, _, pin) in TEXTS.items():
         found = []
         for lo, hi in rs:
-            if hi - lo != BYTES[name]:
+            if hi - lo not in BYTES[name]:
                 continue
             try:
-                t, named = text(a.lib, name, lo, hi)
+                t, named, endbr = text(a.lib, name, lo, hi)
             except (ValueError, StopIteration):
                 continue
             h = hashlib.sha256(t.encode()).hexdigest()
             if a.list:
                 print(name, hex(lo), hex(hi), h)
             if h == pin:
-                found.append((lo, t, named))
+                found.append((lo, hi, t, named, endbr))
         if a.list:
             continue
         if len(found) != 1:
             sys.exit(f"{a.lib}: {len(found)} functions have the pinned text of {name}")
         os.makedirs(a.out, exist_ok=True)
-        lo, t, named = found[0]
+        lo, hi, t, named, endbr = found[0]
         with open(os.path.join(a.out, f"{name}.lean"), "w") as f:
-            f.write(LEAN.format(name=name, text=t, addr=hex(lo), words=", ".join(f'("{w}", {hex(x)})' for x, w in named.items())))
+            f.write(LEAN.format(name=name, text=t, pre="".join(f"{e}:\n" for e in TEXTS[name][0]) + ("  endbr64\n" if endbr else ""), addr=hex(lo), size=hi - lo, words=", ".join(f'("{w}", {hex(x)})' for x, w in named.items())))
         print(f"{name}: {hex(lo)} of {a.lib} ({known.get(sha, sha)})")
 
 
@@ -117,12 +121,19 @@ open Kraken.X64.Parser
 
 namespace ProverGlibc.Text.{name}
 
-/-- The function's text. -/
+/-- What stands before the function's body: its names, and `endbr64` in a library built for indirect-branch tracking. -/
+@[expose] public def pre : Program := ⸨prog|
+{pre}⸩
+
+/-- The function's body: its text after `pre`. The local labels at its start take the names' place, so that it does not depend on `pre`. -/
 @[expose] public def code : Program := ⸨prog|
 {text}⸩
 
 /-- Its address in the file, and those of the data words. Only `check.lean` reads them. -/
 public def addr : Nat := {addr}
+
+/-- Its length in the file. -/
+public def size : Nat := {size}
 
 /-- The addresses of the data words. -/
 public def words : List (String × Nat) := [{words}]
