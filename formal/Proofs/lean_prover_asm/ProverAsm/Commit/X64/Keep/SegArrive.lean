@@ -387,7 +387,7 @@ theorem cXs_to_xaddN {Nd : BitVec 64 → Prop}
     refine (Absorb.cS_to_intoIn_any (rt' := noAlloc rt') (Rd := segRdN S m0 st np up ups first xs Nd)
       (Wr := segWrN S m0 Nd) hpa hfix h hC hS hbl hleaf hSl hb hHM (by omega) hSc
       (fun q hq ↦ .inr (.inr hq)) (fun q hq ↦ blockWr_segN h hsh hbk hNd hq) hA1).bindR fun s2 hs2 ↦ ?_
-    exact into_to_xaddN (rt' := noAlloc rt') hpq (Absorb.apre_rt h) hSc hb hHM hS0 hNd (fun _ h ↦ h) (fun _ h ↦ h) hs2
+    exact into_to_xaddN (rt' := noAlloc rt') hpq (Absorb.apre_rt h) hSc hb hfix hHM hS0 hNd (fun _ h ↦ h) (fun _ h ↦ h) hs2
   have h2 := eventually_callFrame h3
   refine (h2.of_imp fun _ _ hs ↦ step0In_alloc (ProverAsm.Keccak.X64.step0In_mono hRd hWr hs)).monoR
     fun s' ⟨hs', hso'⟩ ↦ ?_

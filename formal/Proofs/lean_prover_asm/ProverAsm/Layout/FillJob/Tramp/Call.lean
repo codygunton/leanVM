@@ -28,12 +28,12 @@ variable [Host] {O : Offs} {x : Ctx} {k : Nat}
 stack holds `memcpy`'s. -/
 theorem memcpy_specTr {S : Nat} (hb : x.rt.budget ≤ S) :
     SpecR x.tr (Kraken.Labels.label! "memcpy")
-      (fun m ↦ (MemcpyPre m ∧ StackOk m S ∧ m.df = false) ∧
+      (fun m ↦ (MemcpyPre m ∧ StackOk m S ∧ CallRule m) ∧
         (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q ∨ scratchRet m S q → x.Rd q) ∧
         ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m S q → x.Wr q)
       (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false) :=
   fun _ ⟨⟨h1, h2, h3⟩, h4, h5⟩ ↦
-    .step _ _ (.inr (.inl ⟨S, hb, rfl, h1, h2, h3, h4, h5, fun _ h ↦ h⟩)) fun _ h ↦ .done _ h
+    .step _ _ (.inr (.inl ⟨S, hb, rfl, h1, h2, ProverAsm.Runtime.DataRule.loose h3, h4, h5, fun _ h ↦ h⟩)) fun _ h ↦ .done _ h
 
 /-- `memcpy`'s scratch at a call lies in the outer stack. -/
 theorem Ok.calleeLow (hx : Ok O x) {m1 : MachineData} (hr : rspOf m1 = x.fr O) {a : BitVec 64}

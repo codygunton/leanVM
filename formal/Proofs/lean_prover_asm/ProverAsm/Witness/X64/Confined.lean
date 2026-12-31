@@ -52,19 +52,19 @@ theorem walk_thenRun {code : List Directive} {jt : List (Nat × Nat)} {cuts : Li
 /-- **A call of `memcpy`**, one step inside a segment that may read its source and write its destination and its
 stack. -/
 theorem memcpy_run {S : Nat} (hb : rt.budget ≤ S) {st : MachineState} (hpc : st.pc = Kraken.label! "memcpy")
-    (h : MemcpyPre st.data ∧ StackOk st.data S ∧ st.data.df = false)
+    (h : MemcpyPre st.data ∧ StackOk st.data S ∧ CallRule st.data)
     (hrd : ∀ q, InRange (reg st.data .rsi) (reg st.data .rdx).toNat q → Rd q)
     (hwr : ∀ q, InRange (reg st.data .rdi) (reg st.data .rdx).toNat q → Wr q)
     (hs : ∀ q, scratchRet st.data S q → Rd q ∧ Wr q) :
     Eventually (RunStepIn Host.exe rt.loose Rd Wr)
       (RetOf (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false) st.data) st :=
-  .step _ _ (.inr (.inl ⟨S, hb, hpc, h.1, h.2.1, h.2.2, fun q hq ↦ hq.elim (hrd q) fun h ↦ (hs q h).1,
+  .step _ _ (.inr (.inl ⟨S, hb, hpc, h.1, h.2.1, ProverAsm.Runtime.DataRule.loose h.2.2, fun q hq ↦ hq.elim (hrd q) fun h ↦ (hs q h).1,
     fun q hq ↦ hq.elim (hwr q) fun h ↦ (hs q (BarFix.toRet h)).2, fun _ h ↦ h⟩)) fun _ h ↦ .done _ h
 
 /-- `memcpy_run` at a walk's leaf that calls it. -/
 theorem memcpy_leaf {S k i : Nat} {env : Env} (hb : rt.budget ≤ S) {st : MachineState} (hpc : Stop.Ok env k st
     (.call "memcpy" i))
-    (h : MemcpyPre st.data ∧ StackOk st.data S ∧ st.data.df = false)
+    (h : MemcpyPre st.data ∧ StackOk st.data S ∧ CallRule st.data)
     (hrd : ∀ q, InRange (reg st.data .rsi) (reg st.data .rdx).toNat q → Rd q)
     (hwr : ∀ q, InRange (reg st.data .rdi) (reg st.data .rdx).toNat q → Wr q)
     (hs : ∀ q, scratchRet st.data S q → Rd q ∧ Wr q) {P : MachineState → Prop}

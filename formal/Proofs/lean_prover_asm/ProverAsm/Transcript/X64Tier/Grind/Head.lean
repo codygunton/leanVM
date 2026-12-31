@@ -396,7 +396,7 @@ theorem tls_call (hT : TlsGetAddrSpec c.rt c.S c.tb) (hplt : PltJmp "__tls_get_a
   refine At2.call (B := afterTls) (H' := NoH) (P' := Pt c) (hA.toRel (rel := rtRel c.R0)) hm hpc
     (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt hT hplt c.σ)
     ⟨hpre, by rw [hrdi1]; exact fun i hi => hk1 _ (he.tlsMapped i hi), by rw [hrdi1]; exact he.tlsNw,
-      hm.df.trans hdf⟩ rfl
+      ProverAsm.Runtime.CallRule.of_sub he.align hrsp1 (by decide) (hm.df.trans hdf)⟩ rfl
     (σ := σLane) (res := [(.rax, 31)]) (resM := []) (p := 3) (lim := [(0, 0, 672)]) (clim := [])
     (cp := []) (Rc := fun a => c.σ.own a ∨ scratch st1.data c.S a ∨ Unm st1.data a) hok
     (fun st2 hq => ?_) |>.mono fun st2 h => ⟨_, h⟩

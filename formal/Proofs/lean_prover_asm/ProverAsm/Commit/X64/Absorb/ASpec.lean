@@ -112,7 +112,7 @@ theorem absorb_loop (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
       (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs 0) g s0
         (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨ IntoComplete Sc lanes (fun s => ∃ g',
+    Eventually (step1 Host.exe) (fun s => AtStop s ∨ IntoComplete rt Sc lanes (fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
           (rtRel σ0.own)) s)
@@ -201,7 +201,7 @@ theorem cS_into (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     (hSc : Sc + fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨ IntoComplete Sc lanes (fun s => ∃ g',
+    Eventually (step1 Host.exe) (fun s => AtStop s ∨ IntoComplete rt Sc lanes (fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
           (rtRel σ0.own)) s)
@@ -223,7 +223,7 @@ theorem absorb_spec (hp : Placed code k) (hl0 : 0 < lanes) (hl : lanes ≤ 512) 
     (hcall : OnceCallSpec rt (So + Once.closureFrame)) (hcal : CallocSpec rt So)
     (hSo : OnceInit.initStack So + fsz ≤ S) (hleaf : LeafHashSpec rt Sl)
     (hSl : leafHashStack Sl + fsz ≤ S) (hhm : HashManySpec rt Sh) (hSh : hashManyStack Sh + fsz ≤ S)
-    (hmc : MemcpySpec rt Sm) (hSm : Sm + fsz ≤ S) (hcomp : CompleteSpec Sc lanes) (hSc : Sc + fsz ≤ S) :
+    (hmc : MemcpySpec rt Sm) (hSm : Sm + fsz ≤ S) (hcomp : CompleteSpec rt Sc lanes) (hSc : Sc + fsz ≤ S) :
     AbsorbSpec rt S lanes := by
   intro σ0 st np up ups fp done first xs m0 h0
   have hF := h0.2.2.2.2.2.1

@@ -95,7 +95,7 @@ variable [Host] {ka : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {st : Builde
 from the contracts of its callees. The run writes only the call's stack, the nodes and the counters. -/
 theorem cXs_to_ret {rt' : Runtime} {Sl Sh Sm Sc : Nat}
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
-    (hcomp : Complete.CompleteRuns Sc 4)
+    (hcomp : Complete.CompleteRuns rt Sc 4)
     (hleaf : LeafHashSpec rt' Sl) (hhm : HashManySpec rt' Sh) (hmc : MemcpySpec rt' Sm)
     (hfix : ∀ p b, rt'.Fixes p b → rt.Fixes p b)
     (h : AbsorbPreW rt S 4 σ0 st np up ups fp done first xs m0) (hC : Absorb.HashedOk st first xs)
@@ -342,7 +342,7 @@ callees. At the return the registers and the return address are the entry's, the
 after the block's other steps, and `LoneInv` holds. -/
 theorem sinkAt2_call {rt' : Runtime} {ka Sl Sh Sm Sy : Nat}
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
-    (hcomp : Complete.CompleteRuns Sy 4)
+    (hcomp : Complete.CompleteRuns rt Sy 4)
     (hleaf : LeafHashSpec rt Sl) (hhm : HashManySpec rt Sh) (hmc : MemcpySpec rt Sm)
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
     {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
@@ -517,7 +517,7 @@ theorem sink_call {Full : Prop} {rt' : Runtime} (hwk : Room.Weaker rt' rt) {kc k
     (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
-    (honce : OnceCallSpec rt' (Sc + Once.closureFrame)) (hcomp : Complete.CompleteRuns Sy 4)
+    (honce : OnceCallSpec rt' (Sc + Once.closureFrame)) (hcomp : Complete.CompleteRuns rt Sy 4)
     (hleaf : LeafHashSpec rt Sl) (hhm : HashManySpec rt Sh) (hmc : MemcpySpec rt Sm)
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
     {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
@@ -615,7 +615,7 @@ theorem sinkSpec_call {kc ka ki kf Sl Sh Sm Sy : Nat}
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
     (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kf)
-    (honce : OnceCallSpec rt (Sc + Once.closureFrame)) (hcal : CallocSpec rt Sc) (hcomp : Complete.CompleteRuns Sy 4)
+    (honce : OnceCallSpec rt (Sc + Once.closureFrame)) (hcal : CallocSpec rt Sc) (hcomp : Complete.CompleteRuns rt Sy 4)
     (hleaf : LeafHashSpec rt Sl) (hhm : HashManySpec rt Sh) (hmc : MemcpySpec rt Sm)
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
     {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)

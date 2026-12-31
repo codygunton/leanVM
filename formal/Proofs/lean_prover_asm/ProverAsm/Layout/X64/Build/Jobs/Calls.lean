@@ -44,21 +44,21 @@ theorem block_none {ds : List Directive} {K : Nat} {S' : SState} {x : Exit} (hk 
 /-- **A call of `memset`, one step** within `Rd` and `Wr`, which hold its destination and its stack. -/
 theorem memset_in {S : Nat} (hb : rt.budget ≤ S) :
     SpecR (RunStepIn Host.exe rt.loose Rd Wr) (Kraken.label! "memset")
-      (fun m ↦ MemsetPre m ∧ StackOk m S ∧ m.df = false ∧ (∀ q, scratchRet m S q → Rd q) ∧
+      (fun m ↦ MemsetPre m ∧ StackOk m S ∧ CallRule m ∧ (∀ q, scratchRet m S q → Rd q) ∧
         ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m S q → Wr q)
       (fun m m' ↦ UpToScratch S MemsetPost m m' ∧ m'.df = false) :=
   fun _ ⟨h1, h2, h3, h4, h5⟩ ↦
-    .step _ _ (.inr (.inr (.inr (.inl ⟨S, hb, rfl, h1, h2, h3, h4, h5, fun _ h ↦ h⟩)))) fun _ h ↦ .done _ h
+    .step _ _ (.inr (.inr (.inr (.inl ⟨S, hb, rfl, h1, h2, ProverAsm.Runtime.DataRule.loose h3, h4, h5, fun _ h ↦ h⟩)))) fun _ h ↦ .done _ h
 
 /-- **A call of `memcpy`, one step** within `Rd` and `Wr`, which hold its strings and its stack. -/
 theorem memcpy_in {S : Nat} (hb : rt.budget ≤ S) :
     SpecR (RunStepIn Host.exe rt.loose Rd Wr) (Kraken.label! "memcpy")
-      (fun m ↦ MemcpyPre m ∧ StackOk m S ∧ m.df = false ∧
+      (fun m ↦ MemcpyPre m ∧ StackOk m S ∧ CallRule m ∧
         (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q ∨ scratchRet m S q → Rd q) ∧
         ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m S q → Wr q)
       (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false) :=
   fun _ ⟨h1, h2, h3, h4, h5⟩ ↦
-    .step _ _ (.inr (.inl ⟨S, hb, rfl, h1, h2, h3, h4, h5, fun _ h ↦ h⟩)) fun _ h ↦ .done _ h
+    .step _ _ (.inr (.inl ⟨S, hb, rfl, h1, h2, ProverAsm.Runtime.DataRule.loose h3, h4, h5, fun _ h ↦ h⟩)) fun _ h ↦ .done _ h
 
 end
 

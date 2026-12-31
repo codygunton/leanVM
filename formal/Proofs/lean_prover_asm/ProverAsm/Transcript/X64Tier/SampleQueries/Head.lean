@@ -294,9 +294,10 @@ theorem edgeE (h : CallPre rt N σ sp pf os ph D m0) (hSm : Sm + frameSize ≤ N
     have hdf' : st'.data.df = false := by rw [hm.df, henv]; exact h.base.df
     have hrt : RtPre rt ((N - frameSize) + frameSize) σ m0 := by
       rw [Nat.sub_add_cancel hN]; exact h.base.rtPre
-    have hPc : RtPre rt Sm σ st'.data ∧ 0 < (reg st'.data .rdi).toNat ∧ st'.data.df = false :=
+    have hPc : RtPre rt Sm σ st'.data ∧ 0 < (reg st'.data .rdi).toNat ∧ CallRule st'.data :=
       ⟨SampleVec.RtPre.mono (ProverX64V3Clmul.Runtime.RtPre.of_push_rt (j := frameSize) hrt hrsp hk1 hso1)
-        (by omega), by rw [h8]; unfold nOf; omega, hdf'⟩
+        (by omega), by rw [h8]; unfold nOf; omega,
+        ProverAsm.Runtime.CallRule.of_sub h.base.rsp16 hrsp (by decide) hdf'⟩
     have hsc : ∀ a, scratch st'.data Sm a → OutQ N σ m0 a := fun a h' ↦
       .inr (NewVec.scratch_below hrsp hSm h.base.nums.hN h')
     subst henv

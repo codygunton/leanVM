@@ -25,7 +25,7 @@ variable [Host] {k : Nat} {c : Call} (he : Entry c) (hk : c.kind = .arith false)
 include he hk hS hp
 
 omit [Host] he hS hp in
-theorem offsOkF : OffsOk (O false) c := ⟨by rw [n_eq hk]; rfl, by decide, by rw [hk]; rfl, by rw [hk]; rfl⟩
+theorem offsOkF : OffsOk (O false) c := ⟨by rw [n_eq hk]; rfl, by decide, by rw [hk]; rfl, by rw [hk]; rfl, by decide⟩
 
 /-- **The prologue**: from the entry to the head, memory since the entry `MemAt`. -/
 theorem toHeadF (hrd : Off c (reg c.m0 .rdi)) : Eventually (step1 Host.exe) (fun st => ∃ g,

@@ -258,10 +258,10 @@ open ProverAsm.Commit.X64.Complete
 /-- **From the filled unit to the call's return or its next `lock xadd`.** From `AtNode` the machine gets to a stop, to
 `complete`'s return if the group is a whole level, or to the `lock xadd` of the group's climb. The nodes' bytes are any
 set `Nd` that holds the nodes of that climb. -/
-theorem atNode_runN [Host] {rt : Runtime} {Nd : BitVec 64 → Prop} {kq : Nat} {C : Complete.Call}
+theorem atNode_runN [Host] {Nd : BitVec 64 → Prop} {kq : Nat} {C : Complete.Call}
     {tr : MachineState → (MachineState → Prop) → Prop}
     (hlift : Complete.LiftN C Nd tr) (hk : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
-    (hHM : Complete.HashManyN rt C Nd tr) {st : MachineState} (h : AtNode kq C st)
+    (hHM : Complete.HashManyN C.rt C Nd tr) {st : MachineState} (h : AtNode kq C st)
     (hNg : C.n ≠ C.N >>> C.level → ∀ q, C.groupNd C.level C.first C.n (Builder.climbHeight 4 C.n) q → Nd q)
     (hNw : C.n = C.N >>> C.level → ∀ q, C.groupNd C.level 0 C.n (Nat.log2 C.n) q → Nd q) :
     Eventually tr (fun s ↦ AtStop s ∨ (C.Done s ∧ C.n = C.N >>> C.level) ∨
@@ -414,7 +414,7 @@ theorem sinkClimb_roundN {ka kq : Nat}
           s'.2 c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) = some .done)) st := by
   intro s'
   have hL := layout_of_pin h hS hps
-  obtain ⟨d0, x, C, hR, hxn, hG, hfl, ⟨e1, e2, e3, e4, e5⟩, hxC, hnode, d, σ', b, fp, done, m1, hsh, hT, h5, hA1,
+  obtain ⟨d0, x, C, hR, hxn, hG, hfl, ⟨e1, e2, e3, e4, e5, e6⟩, hxC, hnode, d, σ', b, fp, done, m1, hsh, hT, h5, hA1,
     hRet⟩ := sinkClimb_node (ka := ka) (kq := kq) h hS hRI hps hcx hfa hSc h3 hx
   -- the task has fuel
   obtain ⟨f, rfl⟩ : ∃ f, fuel = f + 1 := by
@@ -495,7 +495,7 @@ theorem sinkClimb_roundN {ka kq : Nat}
         omega
       have hq : C.groupNd lv F n (Nat.log2 n) q := by rw [hF0]; exact hq
       exact hxC.nodes hCN hCc hcL hin (Nat.le_of_eq (ite_eq_left hwh).symm) hq
-  have hrun0 := atNode_runN (Complete.lift_step0InN (rt := { rt with pre := pr }) hRc hWc) hpq (hHM'.toN hRc hWc hb')
+  have hrun0 := atNode_runN (Complete.lift_step0InN (rt := { rt with pre := pr }) hRc hWc) hpq (hHM'.toN (fun _ _ h ↦ by rw [e6]; exact h) hRc hWc hb')
     hnode hNg hNw
   have hrun : Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr) _ _ := hrun0.of_imp fun _ _ h' ↦ Or.inl h'
   refine hrun.monoR fun st₁ hs1 ↦ ?_

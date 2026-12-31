@@ -148,7 +148,7 @@ theorem sort4_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS' : S' +
     List.rel_of_pairwise_cons hpw (a' := (sp, _)) (by simp [rsMine])
   have ap_ssp : Apart (reg m0 .rdx) (8 * (reg m0 .rcx).toNat) sp (8 * sizes.length) :=
     List.rel_of_pairwise_cons (List.pairwise_cons.mp hpw).2 (a' := (sp, _)) (by simp [rsMine])
-  refine ⟨callee_rtPre hpre hS' hd hk hkeep hinv, by simp; omega, ?_, ?_, ?_, ?_, ?_, ?_, hdf⟩
+  refine ⟨callee_rtPre hpre hS' hd hk hkeep hinv, by simp; omega, ?_, ?_, ?_, ?_, ?_, ?_, (ProverAsm.Runtime.CallRule.sub hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hd (by decide) hdf)⟩
   · rw [hrdi]; exact UsizesAt.window hv (by decide) ho
   · rw [hrsi]
     intro i hi
@@ -205,7 +205,7 @@ theorem merge_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS' : S' +
       (List.pairwise_cons.mp (List.pairwise_cons.mp hpw).2).2 (a' := (c, 16)) (by simp)
     exact this
   refine ⟨callee_rtPre hpre hS' hd hk hkeep hinv, hsrc, hrsi, hl, h2, hls, hrs, hnd, hlt,
-    fun i hi => hk.getRt (hd1.2.1 i hi) (hd4 i hi), by rw [hrcx]; exact (clos_of hpre hkeep).2, ?_, hdf⟩
+    fun i hi => hk.getRt (hd1.2.1 i hi) (hd4 i hi), by rw [hrcx]; exact (clos_of hpre hkeep).2, ?_, (ProverAsm.Runtime.CallRule.sub hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hd (by decide) hdf)⟩
   rw [hrcx]
   refine callee_regions hpre hS' hd (fun x hx => ?_) ?_
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
