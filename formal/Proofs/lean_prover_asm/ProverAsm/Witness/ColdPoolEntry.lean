@@ -14,11 +14,10 @@ import ProverAsm.Heavy
 
 `PoolEntry` lists the premises of `coldPool_ends` but `ProcessorsFew`, `IdsLeft` and `AttrsTaken`. **`cold_pool_entry`**: they hold together, with no premise, on `ColdLib.host2`: two threads are detected, no pool is set up.
 
-**Open**: the other three. Each speaks of every state that a run of the setup can come to: `TOPOLOGY`'s threads, std's counter of the thread ids, and the results of the three `pthread_attr` functions. The contracts say what holds at the returns, not between.
-They are not shown here, nor refuted.
+The other three speak of every state that a run of the setup can come to. They are not shown on this host. `StopConditions` shows them on another host, for a run that stops at its first allocation.
 
-**`cold_topology_entry`**: the entry of `TOPOLOGY`'s setup (`ColdTopology`, a premise of `coldTopology_ends`), at a first call in a process, on the same host. **Open** for `coldTopology_ends`: `FewTopology`, which speaks of every state of a run as those three do, and
-`SetupLibc`. On this host the second is not there: `sched_getaffinity` stops, and so does `open64` but for one path. A model library with the kernel's functions that the setup calls is not written.
+**`cold_topology_entry`**: the entry of `TOPOLOGY`'s setup (`ColdTopology`, a premise of `coldTopology_ends`), at a first call in a process, on the same host. This host has no `SetupLibc`: `sched_getaffinity` stops, and so does `open64` but for
+one path. `StopTopology` has all premises on another host, again for a run that stops at its first allocation.
 -/
 
 namespace ProverAsm.Witness.ColdCall
