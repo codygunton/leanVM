@@ -33,8 +33,6 @@ The facts are in four groups. Beside each: where it is shown at the prover's own
 **What the text asks less than the frozen one**: the separate facts of the call of `execute_once` (`Entry` to `LoopRo`, the data at its arguments, `EnvLookupP`), which `OnceRun` gives as the code needs them; and that the entropy function returns.
 So neither of the two texts gives the other.
 
-**Open**: which list of ends the text has for the random bytes and for a run with no pool.
-
 **Not shown**: `SetupConditions` of a process or of a model host, `WorkerStartSpec StartRefused` in it too; a state that meets all premises of one clause.
 -/
 

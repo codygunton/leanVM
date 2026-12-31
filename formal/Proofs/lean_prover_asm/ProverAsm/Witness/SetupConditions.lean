@@ -16,7 +16,7 @@ A first call of the prover sets up `TOPOLOGY` and `POOL`. The trusted contracts 
 
 **`SetupConditions.ends`**: with them a setup that a run from `s0` calls stops only at an end with a name:
 
-- `TOPOLOGY`'s at a `TopoEnd`: a call of the setup's code for a failed allocation, for a kernel that gives no random bytes, or for a line of `/proc/self/cgroup` with an empty path;
+- `TOPOLOGY`'s at a `TopoEnd`: a call in the setup's code, std's inlined code too, for a failed allocation, for a kernel that gives no random bytes, or for a line of `/proc/self/cgroup` with an empty path, on which Rust's standard library panics;
 - `POOL`'s at a `PoolSetupEnd`: a failed allocation, a refused thread, or an end of a new thread's own start, in `W`.
 
 `namedSetupStop_of` gives these ends for a stop inside a setup.
