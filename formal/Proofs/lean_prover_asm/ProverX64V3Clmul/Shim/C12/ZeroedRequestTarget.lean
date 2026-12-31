@@ -21,7 +21,9 @@ open ProverX64V3Clmul.Runtime.ZeroedSite
 abbrev RequestAt [Host] (k i a : Nat) (m : MachineData) (st : MachineState) : Prop :=
   ZeroedCall k i m st ∧ zeroedWrapperRequestFirstAt st (reg st.data .rdi).toNat a
 
-/-- **C12.04: at each call of `__rust_alloc_zeroed` in the pinned prover the request is that of a valid layout.** The size is positive and a multiple of the alignment, the alignment is a power of two, their sum is at most `2 ^ 63`, and an alignment of at most the
+/-- **No example of a run of the WHIR function from its entry to directive `4636` (`WhirRun`), the seventh way, is shown.** `Examples.zeroedWrapperRequestAt_outer` shows the premises of the other six ways together, with `standard`'s contract.
+
+**C12.04: at each call of `__rust_alloc_zeroed` in the pinned prover the request is that of a valid layout.** The size is positive and a multiple of the alignment, the alignment is a power of two, their sum is at most `2 ^ 63`, and an alignment of at most the
 size is at most `16`. There are three calls and seven ways to them; each clause walks the pinned code from a directive before the call.
 
 A corrected text. Approved on 31 December 2026 by the project's coordinator, on delegation from Cody Gunton.
