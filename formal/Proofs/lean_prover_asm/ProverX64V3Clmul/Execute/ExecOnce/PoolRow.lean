@@ -246,7 +246,7 @@ theorem pool_row_program {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} (hmd
     -- The input, and the statement's executor halts, with the facts on its replay.
     (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : x.execution = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps)
     -- The state at the call, the program is the input's, and its run.
-    (I : ProgramCall rt T σ x program bl tb off H m) (hM : ProverX64V3Clmul.Shim.StartProgram x program) (hser : SerialRun x program m1 y es)
+    (I : ProgramCall ProverAsm.Model.End.Repr.shimShape rt T σ x program bl tb off H m) (hM : ProverX64V3Clmul.Shim.StartProgram x program) (hser : SerialRun x program m1 y es)
     -- `r` is one execution from `cpu::prove`'s entry.
     (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
     -- The ends of the two setups that are allowed, as in `pool_row`.
@@ -268,7 +268,7 @@ theorem pool_row_program_own
     -- The input, and the statement's executor halts, with the facts on its replay.
     (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : x.execution = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps)
     -- The state at the call, the program is the input's, and its run.
-    (I : ProgramCall rt T σ x program bl tb off H m) (hM : ProverX64V3Clmul.Shim.StartProgram x program) (hser : SerialRun x program m1 y es)
+    (I : ProgramCall ProverAsm.Model.End.Repr.shimShape rt T σ x program bl tb off H m) (hM : ProverX64V3Clmul.Shim.StartProgram x program) (hser : SerialRun x program m1 y es)
     -- `r` is one execution from `cpu::prove`'s entry.
     (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩) :
     PoolRow r Block .alloc (TopoOwn r rt tb) (PoolOwn r rt tb off) (PoolSet r rt tb off m.dmem) kp ke (progCtx kp rt T σ m) tb off H x Rp σ program bl m y es 0 :=

@@ -8,7 +8,8 @@ public import ProverX64V3Clmul.Runtime.Trace
 `Eventually.along_trace` goes from `Eventually` to each execution (`Trace`). Here is the way back:
 
 - **`eventually_of_traces`**: if each execution from `s` comes to a place with `P`, by states in `On` alone, then `Eventually` has `P` from `s`, for a step that may be made only from states in `On`;
-- **`eventually_iff_traces`**: with no such limit, both forms say the same.
+- **`eventually_iff_traces`**: with no such limit, both forms say the same;
+- `trace_exists`: from each state there is an execution.
 
 No premise is on the machine: not that a step is always possible, not that a state has finitely many next states, and no fairness. `Eventually` is inductive, and a state from which it fails has a next state from which it fails.
 
@@ -70,6 +71,18 @@ theorem eventually_of_traces (htc : ∀ st Q, On st → step1 Host.exe st Q → 
     | succ n ih => exact fun hn ↦ (hf (t n)).2 (ih (Nat.le_of_succ_le hn)) (hon n hn)
   exact bad j (Nat.le_refl j) (.done _ hj)
 
+/-- **From each state there is an execution.** -/
+theorem trace_exists (s : MachineState) : ∃ t, Trace t ∧ t 0 = s := by
+  classical
+  have next : ∀ st, ∃ st', ((∃ Q, step1 Host.exe st Q) ∧ StepTo Host.exe st st') ∨ ((¬ ∃ Q, step1 Host.exe st Q) ∧ st' = st) := fun st ↦ by
+    by_cases hq : ∃ Q, step1 Host.exe st Q
+    · obtain ⟨Q, hQ⟩ := id hq
+      obtain ⟨st', h⟩ := all_next hQ
+      exact ⟨st', .inl ⟨hq, h⟩⟩
+    · exact ⟨st, .inr ⟨hq, rfl⟩⟩
+  choose f hf using next
+  exact ⟨fun n ↦ Nat.rec s (fun _ st ↦ f st) n, fun n ↦ hf _, rfl⟩
+
 /-- **`Eventually P` is: each execution comes to `P`.** -/
 theorem eventually_iff_traces : Eventually (step1 Host.exe) P s ↔ ∀ t, Trace t → t 0 = s → ∃ j, P (t j) :=
   ⟨fun h _ ht h0 ↦ let ⟨j, _, hj⟩ := h.along_trace ht h0; ⟨j, hj⟩,
@@ -81,3 +94,4 @@ end ProverX64V3Clmul.DispKit
 
 #guard_axioms ProverX64V3Clmul.DispKit.eventually_of_traces
 #guard_axioms ProverX64V3Clmul.DispKit.eventually_iff_traces
+#guard_axioms ProverX64V3Clmul.DispKit.trace_exists
