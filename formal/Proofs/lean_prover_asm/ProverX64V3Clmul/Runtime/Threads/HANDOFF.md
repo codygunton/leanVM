@@ -26,7 +26,7 @@ The branch is `prover-fv/worker/a/a-threads`. The design page is `docs/ai/prover
 - `Drain/Steps.lean`: the segments in `Acc` = `step1Acc (Kd x job) (InRange (frame x) 88)`.
 - `Drain/Counter.lean`: `load20`, `load57`, `load93`, `xadd48`, `xadd84`, each one step from any memory.
 
-## Next: 1c part 3, the composition (`Drain/Run.lean`, not a module)
+## Done: 1c part 3, the composition (`Drain/Run.lean`, not a module): `drain_steps` (a run within `R` from the entry to `Done`, every host) and `drain_ends` (by `run_lift`); the plan it followed:
 
 1. **The rely**, a bundle `Rely x job R`:
    - `ag`: `R → Ag Kd Kd`;
