@@ -40,9 +40,6 @@ open ProverX64V3Clmul.DispKit (OrOff PoolOwn SetupsEnd TopoOwn Trace)
 open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.Shim (CpuProvePreGot ProgramOf Spelled startProgram_iff)
 
--- a witness in the imports has a concrete `Host`; this theorem is for every host
-set_option linter.concreteInstances false
-
 attribute [-instance] shimShape
 
 /-- **`ExecutorAtProgram`, with the places of the functions**: `prove_execution` at `cd`, `execute_with` at `kw`, `execute_once` at `k`, `segments::run` at `ks` and `walk::<Mem>` at `ke`, each with its code there. The facts on the replay are those of the halting execution `hex`. -/

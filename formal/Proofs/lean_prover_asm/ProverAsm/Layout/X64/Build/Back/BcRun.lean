@@ -178,7 +178,6 @@ variable [Host] {Q : BitVec 64 × BitVec 64} {rt₀ rt : Runtime} {S : Nat} {σ0
       {lf : Leaf} {R : MachineState → Prop}
     {stp : Bool}
 
-omit [Host] in
 /-- **The edge of a leaf of a walk of D5**, to any target there. -/
 theorem leaf5 (hlf : LeafIs A lim stp tgt5 lf) :
     ∀ t : Tgt, tgt5 t.e.B.i = some t → lf.stop = .at t.e.B.i → edgeT A lim t lf.S = true :=

@@ -27,6 +27,8 @@ open ProverAsm.Witness.Commit ProverAsm.Bus.X64.LayoutTables ProverAsm.Bus.X64.L
 open XmssAsm.Witness LeanVM.Parameters
 open ProverAsm.Statement.TranscriptTier (BlocksLive)
 
+attribute [local instance] ProverAsm.Witness.Commit.labels
+
 set_option maxRecDepth 100000
 
 /-- RSP at the entry. -/

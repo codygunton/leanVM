@@ -22,6 +22,8 @@ namespace ProverAsm.Witness.Leaves
 open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Bus.BalanceCallees ProverAsm.Model.Bus.Leaves ProverAsm.Witness.Commit XmssAsm.Witness
 
+attribute [local instance] ProverAsm.Witness.Commit.labels
+
 /-- The block: side `0` at offset `0`, height `2^4`, sixteen real rows, no terms, not `onto`. -/
 def lb : LeafBlock := ⟨0, 0, 4, 16, 0, #[], false⟩
 

@@ -35,9 +35,6 @@ open NativeRustc.ElfWitness (Sizes FlatSec)
 open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.Shim.StartK (RandomStateMasked startWrites)
 
--- a witness in the imports has a concrete `Host`; these theorems are for every host and for every layout
-set_option linter.concreteInstances false
-
 public section
 
 /-- **`LegalCall` without its image**, field by field. The caller gives `hyp`, `inputHole`, `inputMapped`, `apart` and `live`. The process gives the others: they speak of the runtime, of the
