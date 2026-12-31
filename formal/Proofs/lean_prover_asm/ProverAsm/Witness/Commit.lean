@@ -1004,10 +1004,25 @@ def sRl : MachineData :=
 /-- The one layer of `standard(1)` on two rows, one word each, from `0x20000`. -/
 def aRl : RunLayersArgs := ⟨1, 0x20000, zs 2, none, 1, 0, 0, 0, none⟩
 
+/-- `memcpy`'s GOT slot, the sixth of the runtime's at `40` (`gotAddr_dm`), holds its label, as every runtime slot
+does (`gotSlots_dm`); it is apart from the stack and from the buffer. -/
+theorem runLayers_got : GotAt sRl 0 [(aRl.bufPtr, 8 * aRl.buf.length)] ["memcpy"] := by
+  have hg : gotAddr "memcpy" = 40#64 := (gotAddr_dm "memcpy" (by decide)).trans (by decide +kernel)
+  have hv : (Kraken.label! "memcpy").toBitVec.toNat = 0x401000 := by decide
+  have hw : WordAt dm (gotAddr "memcpy") 8 (Kraken.label! "memcpy").toBitVec.toNat := by
+    rw [hg, hv, show (40#64 : BitVec 64) = BitVec.ofNat 64 (0 + 8 * 5) from rfl]
+    exact gotWords_of (hold 64 (by decide) : HoldsAt dm (BitVec.ofNat 64 0) (List.replicate 13 (w 0x401000)).flatten)
+      (by decide) (by decide +kernel) 5 (by decide)
+  refine ⟨fun l hl ↦ ?_, List.pairwise_singleton _ _⟩
+  obtain rfl := List.mem_singleton.mp hl
+  refine ⟨bytesAt_of_word hw, by rw [hg]; unfold NoWrap; decide, by rw [hg]; unfold Apart; decide, fun r hr ↦ ?_⟩
+  obtain rfl := List.mem_singleton.mp hr
+  rw [hg]; unfold Apart; decide
+
 /-- **`run_layers`' preconditions hold.** -/
 theorem runLayers_pre : RunLayersPre 0 aRl sRl := by
   refine ⟨rfl, by decide, stackOk0 sRl 22 (by decide) rfl rfl (by decide) (by decide), tablesAt_of sRl rfl _ _ (by decide),
-    by unfold ApartTables Apart; decide,
+    by unfold ApartTables Apart; decide, runLayers_got,
     ⟨nttEv, nttTb, nttAt_dm, ?_, ?_⟩, rfl,
     rfl, ⟨noWrap_of (by decide), hold 23 (by decide)⟩, by unfold OffStack NoWrap Apart; decide, rfl,
     by decide, rfl, rfl,
@@ -1016,7 +1031,8 @@ theorem runLayers_pre : RunLayersPre 0 aRl sRl := by
     (word 22 (by decide) (8 * 3) 8 (by decide)).trans (by decide),
     (word 22 (by decide) (8 * 4) 8 (by decide)).trans (by decide),
     (word 22 (by decide) (8 * 5) 8 (by decide)).trans (by decide),
-    mapped_at (hold 22 (by decide)) 8 48 (by decide), by decide, by decide, by decide, by decide⟩
+    mapped_at (hold 22 (by decide)) 8 48 (by decide), by unfold runLayersArgs NoWrap rspOf; decide,
+    by unfold runLayersArgs Apart; decide, by decide, by decide, by decide, by decide⟩
   all_goals
     rw [show reg sRl .rdi = nttP from rfl, show aRl.N = 1 from rfl, nttRegions_eq]
     simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
