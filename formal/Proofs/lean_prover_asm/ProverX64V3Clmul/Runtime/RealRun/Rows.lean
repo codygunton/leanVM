@@ -64,6 +64,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3Blocked
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C10
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C7
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C8
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.WorkerIds
 
 /-!
 # The rows of the real-run check
@@ -190,7 +191,8 @@ def rows : List Row := ([
   Rows.w3C808,
   Rows.w3C809,
   Rows.w3C810Column,
-  Rows.w3C810]).map Rows.Row.named
+  Rows.w3C810,
+  Rows.workerIdsRow]).map Rows.Row.named
 
 end
 

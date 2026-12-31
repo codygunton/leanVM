@@ -172,6 +172,20 @@ def startReadyB (R : Rec) (s : Stop) : Bool :=
     wordAtB s (addrOf startVtableLabel + 24#64) 8 (addrOf startCallLabel).toNat && wordAtB s (addrOf handleVtableLabel + 32#64) 8 (addrOf handleClosureLabel).toNat &&
     threadTlsIndexes.all fun l ↦ wordAtB s (addrOf l + 8#64) 8 0)
 
+/-- The text of the proposed `WorkerIdsSet` (`Statement/Runtime/Pool.lean` on the branch `a-workerids`), not yet on main:
+each started worker `i` holds `i` in its `WORKER_ID`. -/
+def WorkerIdsSetT (T : Nat) (wp : BitVec 64) (tbs : Nat → BitVec 64) (d : DataMem) : Prop :=
+  ∀ i, 0 < i → i < T → WordAt d (onceAddr wp i) 4 0 → WordAt d (tbs i + addrOf workerIdDtpoffLabel) 8 i
+
+/-- **`WorkerIdsSet`** at the stop. -/
+def workerIdsSetB (s : Stop) : Bool :=
+  fits s.dataRegions && (List.range s.threadCount).all fun i ↦ i == 0 || !s.started i || wordAtB s (s.tbs i + addrOf workerIdDtpoffLabel) 8 i
+
+/-- The workers' `WORKER_ID` words, for the values column. -/
+def Stop.workerIdsText (s : Stop) : String :=
+  s!"WORKER_ID by worker: {(List.range s.threadCount).map fun i ↦ wordVal s (s.tbs i + addrOf workerIdDtpoffLabel) 8}; \
+    started: {(List.range s.threadCount).map s.started}"
+
 /-- **`PoolReady`.** -/
 def poolReadyB (R : Rec) (s : Stop) : Bool :=
   let T := s.threadCount
@@ -261,6 +275,16 @@ theorem wordAt_iff (hf : fits s.dataRegions = true) {a : BitVec 64} {n v : Nat} 
 
 theorem started_of (hf : fits s.dataRegions = true) {i : Nat} (h : WordAt s.data.dmem (onceAddr s.workers i) 4 0) : s.started i = true := by
   rw [Stop.started, wordAt_iff hf h]; rfl
+
+/-- **The check of `WorkerIdsSet`.** -/
+theorem workerIdsSet_of (h : workerIdsSetB s = true) : WorkerIdsSetT s.threadCount s.workers s.tbs s.data.dmem := by
+  simp only [workerIdsSetB, Bool.and_eq_true, List.all_eq_true, List.mem_range, Bool.or_eq_true, beq_iff_eq,
+    Bool.not_eq_true'] at h
+  intro i h0 hi hw
+  rcases h.2 i hi with (h1 | h1) | h1
+  · omega
+  · rw [started_of h.1 hw] at h1; cases h1
+  · exact wordAt_of h1
 
 theorem threadOf_eq (hf : fits s.dataRegions = true) (i : Nat) : threadOf s.data.dmem s.workers i = s.threadRec i := by rw [threadOf, wordOf_data hf]; rfl
 

@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.LaneA
 public import ProverX64V3Clmul.Execute.ExecOnce.Disp
+public import ProverX64V3Clmul.Runtime.RealRun.Pool
 
 /-!
 # C12.10 and C12.13 on a record: a pooled site's dispatch head and its join, at `execute_once`'s site
@@ -50,6 +51,11 @@ def c1210 : Row where
     needs "AtHeadK.inv: HeadInv K c σ lines (frame, IN_TASK clear, POOL ready or uninit, TOPOLOGY's counts)"
       "headInvB: poolReadyB (POOL's words, workers' slots), wordAtB, σ from stop.live"]
 
+/-- **`WorkerIdsSet` at the stop `id`** (`workerIdsSet_of`), with the workers' numbers and starts in the ghosts column. -/
+def widPremise (id name : String) : Premise :=
+  { name, stops := [id], check := fun c ↦ c.at id fun s ↦ c.onHost fun h ↦ letI : Host := h
+      (verdictOf (workerIdsSetB s) s.workerIdsText, s!"T = {s.threadCount}; {s.workerIdsText}") }
+
 /-- **C12.13**, at `execute_once`'s site. -/
 def c1213 : Row where
   id := "C12.13"
@@ -68,6 +74,7 @@ def c1213 : Row where
     needs "DrainPre S T job cell 0 0 m, reg m .rdi = p (at drain)" "drainPreB, Stop.reg",
     needs "RtAt c.rt σ m.dmem, TlsScratch σ T tbs off lines m.dmem, scratchRet off the runtime" "the model's runtime ghost: σ from stop.live",
     needs "PoolThere, CounterRoom T job.tasks 0, JoinAt p m.dmem (at drain)" "wordAtB on POOL's words: counter 0, entry open",
+    widPremise "eo_drain" "+ PoolThere.vals: WorkerIdsSet T wp tbs m.dmem (at drain), each started worker's WORKER_ID its index",
     needs "WordAt m.dmem c.X.it 1 1 (IN_TASK set), the itO/lockO frame words" "wordAtB",
     needs "out apart from IN_TASK and from the pool" "apartB on out's choice",
     contract "QuietOpen Host.exe c.rt S T wp σ … o m J μ (the quiet window)",
