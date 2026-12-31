@@ -3,6 +3,7 @@ module
 public import ProverAsm.Keccak.X64.HashMany.Cover
 public meta import ProverAsm.Keccak.X64.HashMany.Prologue
 public import ProverAsm.Model.Keccak.Sponge.Many
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The head of `hash_many_from_state_uninit`'s groups
@@ -526,7 +527,7 @@ theorem prologue_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (M
       subst hq
       exact .inl ⟨rfl, hval, rfl⟩
   refine .done _ ⟨_, hA.next (B := frameC) hm hpc (σ := σf) (p := 9) (lim := [(0, 0, 48)])
-    frame_ok ?_ (fun q hq => by cases hq) ?_ ?_ ⟨hm.df.trans hdf0, hval⟩,
+    frame_ok ?_ (fun q hq => by cases hq) ?_ ?_ ⟨hm.df.trans (ProverAsm.Runtime.CallRule.df hdf0), hval⟩,
     (NoNew.refl m0).of_match hA.wf rfl hm⟩
   · intro r hr b sz h
     rcases hfr9 r b sz h with ⟨rfl, rfl, rfl⟩ | ⟨hr', -⟩
