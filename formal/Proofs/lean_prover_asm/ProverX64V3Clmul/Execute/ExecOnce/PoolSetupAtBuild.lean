@@ -55,7 +55,7 @@ theorem PoolStartAt.setup [Host] {r : Nat → MachineState} {b : ProverX64V3Clmu
   obtain rfl : (r z).data = m := by rw [F.state]
   have b1 := B.build
   have hS : execStack b = b.S - 3968 := rfl
-  have hB := ColdLibs.of_contracts (S := execStack b + 8) B.contracts B.df (by omega) B.worker
+  have hB := ColdLibsDf.of_contracts (S := execStack b + 8) B.contracts B.df (by omega) B.worker
   exact ⟨ex, Rp, hx, h1, pool_build_ends hr F.state (fun hu d ↦ poolInitIn_hole ((hN hu).pool (Nat.le_add_right _ 8) hB.pool (.of_spec hB.df hB.pool)) d) (fun _ h ↦ h.on) K F.entry hB F.powers F.rest hR hM⟩
 
 end
