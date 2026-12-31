@@ -142,7 +142,7 @@ private theorem from14 {E : Kept → MachineState → Prop} {F : Kept} (H : Writ
     rw [BitVec.add_assoc, show (16#64 + BitVec.ofInt 64 (-16) : BitVec 64) = 0#64 by decide, BitVec.add_zero]
   have hwl : ∀ i ∈ [0, 1], i < 2 := by decide
   have hwf := H.envS_wf hS h hsub hrs (vs := fun _ ↦ 0) (ret := (Host.addrOf (k + 0)).toBitVec)
-  refine H.walk (lo := 8) (ws := writerRegions a) (rs := rsR a x) (wl := [0, 1]) hS (by decide) h hp w14 hpc hsub hrs
+  refine H.walk (fl := [(0, 8)]) (ws := writerRegions a) (rs := rsR a x) (wl := [0, 1]) hS (by decide) h hp w14 hpc hsub hrs
     (fun _ ↦ 0) 0 rfl (fun i hi ↦ Nat.lt_succ_of_lt (hwl i hi)) (by decide +kernel) rfl ⟨hsp, h15.trans hT.symm, trivial⟩ trivial trivial
     (names hbx) (known H h l1 l2 l3 he hb) fun lf hlf st1 h1 hs hr ↦ ?_
   have hr' := hr (H.step_os hS (by decide) hs hsub fun i hi ↦ no_os H (hwl i hi))
@@ -256,7 +256,7 @@ theorem writeStr_through [Host] {rt : Runtime} {S S0 k ka ki : Nat} {σ : RtStat
     rw [BitVec.add_assoc, show (16#64 + BitVec.ofInt 64 (-16) : BitVec 64) = 0#64 by decide, BitVec.add_zero]
   have hwl : ∀ i ∈ [1], i < 2 := by decide
   rw [show Kraken.label! adapterWriteStr = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
-  refine H.walk (st := ⟨m, Host.addrOf (k + 0)⟩) (lo := 48) (ws := writerRegions a) (rs := WriteStr.rsR a x) (wl := [1]) hS' (by decide) h0 hp
+  refine H.walk (st := ⟨m, Host.addrOf (k + 0)⟩) (fl := [(0, 48)]) (ws := writerRegions a) (rs := WriteStr.rsR a x) (wl := [1]) hS' (by decide) h0 hp
     WriteStr.w0 rfl hsub hrs (fun _ ↦ 0) 14 rfl (fun i hi ↦ Nat.lt_succ_of_lt (hwl i hi)) (by decide +kernel) rfl ⟨by
       show rspOf m = rspOf m - 48#64 + 48#64
       rw [BitVec.sub_add_cancel], trivial⟩ trivial trivial
@@ -273,7 +273,7 @@ theorem writeStr_through [Host] {rt : Runtime} {S S0 k ka ki : Nat} {σ : RtStat
     · exact .inr (w1 24 .r14 (by decide) (by decide +kernel))
     · exact .inr (w1 32 .r15 (by decide) (by decide +kernel))
     · exact .inr (w1 40 .rbp (by decide) (by decide +kernel))
-    · exact .inl ⟨.head _, Nat.le_refl _, Nat.le_refl _⟩
+    · exact .inl ⟨.head _, above (Nat.le_refl _), Nat.le_refl _⟩
   have hsp : reg st1.data .rsp = base 48 m := (h1.1.regs .rsp _ rfl).trans (BitVec.add_zero _)
   have hS2 : 48 + (64 + S0) ≤ S := by omega
   have he : WordAt st1.data.dmem (a + 8#64) 8 0 := H.region_word hS' (by decide) h0 hsub hr' (r := (a + 8#64, 8)) (.head _) (fun i hi r' h ↦ by

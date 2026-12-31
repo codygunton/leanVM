@@ -142,9 +142,9 @@ include hS in
 /-- **The state at a leaf** that wrote the return address of a call at most. -/
 private theorem leaf {σ : RtState} {m m1 : MachineData} {rs : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64} {ret : BitVec 64} {S1 : SState}
     {wl : List Nat} (h : Lp rt S σ0 a m0 σ m) (hm : Match (envS 64 m0 wsR rs m vs ret) S1 m1)
-    (hr : Run rt σ σ (StepW 64 8 wsR wl m0) m m1) (hwl : ∀ i ∈ wl, i = 0) :
+    (hr : Run rt σ σ (StepW 64 [(0, 8)] wsR wl m0) m m1) (hwl : ∀ i ∈ wl, i = 0) :
     St 64 (svs m0) rt S σ0 a m0 σ m1 ∧ KeepW a m0.dmem m1.dmem :=
-  ⟨H.step hS (by decide) h.1 ws_sub hr (hm.df.trans h.1.df) fun q hq ↦ .inl ⟨hq, svs_lo q hq, svs_le q hq⟩,
+  ⟨H.step hS (by decide) h.1 ws_sub hr (hm.df.trans h.1.df) fun q hq ↦ .inl ⟨hq, above (svs_lo q hq), svs_le q hq⟩,
     h.2.1.trans (H.step_keep hS (by decide) h.1 ws_sub hr fun i hi ↦ by rw [hwl i hi]; rfl)⟩
 
 variable {E : Kept → MachineState → Prop} {F : Kept} (hp : NativeRustcX64.Placed code k)
@@ -156,7 +156,7 @@ private theorem enter (hbuf : TextAt σ0 S a m0 (reg m0 .rsi) (reg m0 .rdx).toNa
     (cont : ∀ st, st.pc = Host.addrOf (k + 20) → Lp rt S σ0 a m0 σ0 st.data → 0 < (reg st.data .r14).toNat →
       Eventually (step1 Host.exe) (E F) st) : Eventually (step1 Host.exe) (E F) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have h0 := H.start hS
-  refine H.walk (lo := 64) (ws := wsR) (rs := rsR) (wl := []) hS (by decide) (sv := [(64, (retOf m0).toBitVec)]) h0 hp w0 rfl ws_sub ?_
+  refine H.walk (fl := [(0, 64)]) (ws := wsR) (rs := rsR) (wl := []) hS (by decide) (sv := [(64, (retOf m0).toBitVec)]) h0 hp w0 rfl ws_sub ?_
     (fun _ ↦ 0) 0 rfl nofun (by decide +kernel) rfl ⟨by
       show rspOf m0 = rspOf m0 - 64#64 + 64#64
       rw [BitVec.sub_add_cancel], trivial⟩ ⟨rfl, rfl, rfl, trivial⟩ trivial trivial ?_ fun lf hlf st h hs hr ↦ ?_
@@ -192,7 +192,7 @@ private theorem enter (hbuf : TextAt σ0 S a m0 (reg m0 .rsi) (reg m0 .rdx).toNa
     · exact .inr (w1 40 .r14 (by decide) (by decide +kernel) h.1)
     · exact .inr (w1 48 .r15 (by decide) (by decide +kernel) h.1)
     · exact .inr (w1 56 .rbp (by decide) (by decide +kernel) h.1)
-    · exact .inl ⟨.head _, Nat.le_refl _, Nat.le_refl _⟩
+    · exact .inl ⟨.head _, above (Nat.le_refl _), Nat.le_refl _⟩
   · have h2 := h.2.1.1
     beta_reduce at h2
     rw [eq64, and64, decide_eq_false_iff_not] at h2
@@ -204,7 +204,7 @@ private theorem at17 {σ : RtState} {st : MachineState} (hpc : st.pc = Host.addr
     (cont : ∀ st', st'.pc = Host.addrOf (k + 20) → Lp rt S σ0 a m0 σ st'.data → 0 < (reg st'.data .r14).toNat →
       reg st'.data .r14 = reg st.data .r14 → (∀ p, σ.own p → st'.data.dmem.get? p = st.data.dmem.get? p) →
         Eventually (step1 Host.exe) (E F) st') : Eventually (step1 Host.exe) (E F) st := by
-  refine H.walk (lo := 8) (ws := wsR) (rs := rsR) (wl := []) hS (by decide) hL.1 hp w17 hpc ws_sub (reads H hz hL.1)
+  refine H.walk (fl := [(0, 8)]) (ws := wsR) (rs := rsR) (wl := []) hS (by decide) hL.1 hp w17 hpc ws_sub (reads H hz hL.1)
     (fun _ ↦ 0) 0 rfl nofun (by decide +kernel) rfl (body_regs hL) ⟨rfl, rfl, rfl, trivial⟩ trivial trivial
     (known H hL.1 (rs := [])) fun lf hlf st1 h hs hr ↦ ?_
   have hr' := hr (H.step_os hS (by decide) hs ws_sub nofun)
@@ -232,7 +232,7 @@ private theorem from46 {σ : RtState} {st : MachineState} (hpc : st.pc = Host.ad
     (cont : (reg st.data .r12).setWidth 32 = 4#32 → ∀ st', st'.pc = Host.addrOf (k + 17) → Lp rt S σ0 a m0 σ st'.data →
       reg st'.data .r14 = reg st.data .r14 → (∀ p, σ.own p → st'.data.dmem.get? p = st.data.dmem.get? p) →
         Eventually (step1 Host.exe) (E F) st') : Eventually (step1 Host.exe) (E F) st := by
-  refine H.walk (lo := 8) (ws := wsR) (rs := rsR) (wl := []) hS (by decide) hL.1 hp w46 hpc ws_sub (reads H hz hL.1)
+  refine H.walk (fl := [(0, 8)]) (ws := wsR) (rs := rsR) (wl := []) hS (by decide) hL.1 hp w46 hpc ws_sub (reads H hz hL.1)
     (fun _ ↦ 0) 0 rfl nofun (by decide +kernel) rfl (body_regs hL) ⟨rfl, rfl, rfl, trivial⟩ trivial trivial
     (known H hL.1 (rs := [])) fun lf hlf st1 h hs hr ↦ ?_
   have hr' := hr (H.step_os hS (by decide) hs ws_sub nofun)
@@ -270,7 +270,7 @@ private theorem from42 {σ : RtState} {st : MachineState} (hpc : st.pc = Host.ad
     WordAt.bytes (x := addrOf hrkOsTable + 16#64 + BitVec.ofInt 64 (-16)) (by
       rw [hT, show addrOf hrkOsFunctions + BitVec.ofNat 64 0 = addrOf hrkOsFunctions from BitVec.add_zero _]
       exact hos)
-  refine H.walk (lo := 8) (ws := wsR) (rs := rsR) (wl := []) hS (by decide) hL.1 hp w42 hpc ws_sub (reads H hz hL.1)
+  refine H.walk (fl := [(0, 8)]) (ws := wsR) (rs := rsR) (wl := []) hS (by decide) hL.1 hp w42 hpc ws_sub (reads H hz hL.1)
     (fun _ ↦ 0) 46 rfl nofun (by decide +kernel) rfl (body_regs hL) ⟨rfl, rfl, rfl, trivial⟩ trivial trivial
     ⟨g1, g2, g3, g4, trivial⟩ fun lf hlf st1 h hs hr ↦ ?_
   have hr' := hr (H.step_os hS (by decide) hs ws_sub nofun)
@@ -306,7 +306,7 @@ private theorem from38 {σ : RtState} {st : MachineState} (hpc : st.pc = Host.ad
   have hwf := H.envS_wf hS hL.1 ws_sub hrs (vs := fun _ ↦ 0) (ret := (Host.addrOf (k + 0)).toBitVec)
   obtain ⟨c1, c2, c3, -⟩ := body_regs hL (rs := rsR ++ [(e, 4)]) (vs := fun _ ↦ 0) (ret := (Host.addrOf (k + 0)).toBitVec)
   have hz0 : ∀ {p : BitVec 64}, p + BitVec.ofNat 64 0 = p := BitVec.add_zero _
-  refine H.walk (lo := 8) (ws := wsR) (rs := rsR ++ [(e, 4)]) (wl := [0]) hS (by decide) hL.1 hp w38 hpc ws_sub hrs
+  refine H.walk (fl := [(0, 8)]) (ws := wsR) (rs := rsR ++ [(e, 4)]) (wl := [0]) hS (by decide) hL.1 hp w38 hpc ws_sub hrs
     (fun _ ↦ 0) 0 rfl (fun i hi ↦ by rw [List.mem_singleton.mp hi]; exact Nat.zero_lt_one) (by decide +kernel) rfl ⟨c1, c2, c3, hax.trans (BitVec.add_zero _).symm, trivial⟩ ⟨rfl, rfl, rfl, trivial⟩ trivial trivial
     (known H hL.1 (rs := [(e, 4)])) fun lf hlf st1 h hs hr ↦ ?_
   have hos : WordAt st1.data.dmem (addrOf hrkOsFunctions) 8 (addrOf hrkOsTable).toNat := by
@@ -373,7 +373,7 @@ private theorem from25 (hS0 : 64 + S0 ≤ S) (herrno : ErrnoLocationSpec rt S0 e
         Eventually (step1 Host.exe) (E F) st')
     (more : ∀ st', st'.pc = Host.addrOf (k + 17) → Lp rt S σ0 a m0 σ st'.data → (reg st'.data .r14).toNat < (reg st.data .r14).toNat →
       Eventually (step1 Host.exe) (E F) st') : Eventually (step1 Host.exe) (E F) st := by
-  refine H.walk (lo := 8) (ws := wsR) (rs := rsR) (wl := []) hS (by decide) hL.1 hp w25 hpc ws_sub (reads H hz hL.1)
+  refine H.walk (fl := [(0, 8)]) (ws := wsR) (rs := rsR) (wl := []) hS (by decide) hL.1 hp w25 hpc ws_sub (reads H hz hL.1)
     (fun _ ↦ 0) 38 rfl nofun (by decide +kernel) rfl (body_regs hL) ⟨rfl, rfl, rfl, trivial⟩ trivial trivial
     (known H hL.1 (rs := [])) fun lf hlf st1 h hs hr ↦ ?_
   have hr' := hr (H.step_os hS (by decide) hs ws_sub nofun)
@@ -450,7 +450,7 @@ private theorem loop {Cm : Hrk.CallRel} {U : AskRel} {I : RtState → DataMem �
   intro nb
   induction nb using Nat.strongRecOn with | _ nb ihn =>
   intro σ F st hle hlen h0 hpc hL hI
-  refine H.walk (lo := 8) (ws := wsR) (rs := rsR) (wl := []) hS' (by decide) hL.1 hp w20 hpc ws_sub (reads H hz hL.1)
+  refine H.walk (fl := [(0, 8)]) (ws := wsR) (rs := rsR) (wl := []) hS' (by decide) hL.1 hp w20 hpc ws_sub (reads H hz hL.1)
     (fun _ ↦ 0) 25 rfl nofun (by decide +kernel) rfl (body_regs hL) ⟨rfl, rfl, rfl, trivial⟩ trivial trivial
     (known H hL.1 (rs := [])) fun lf hlf st1 h hs hr ↦ ?_
   have hr' := hr (H.step_os hS' (by decide) hs ws_sub nofun)

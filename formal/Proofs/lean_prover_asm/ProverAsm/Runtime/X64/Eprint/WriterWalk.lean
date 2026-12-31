@@ -7,8 +7,8 @@ public import ProverAsm.Runtime.X64.Hrk.Steps
 # Walks in the frame of a function that formats to `stderr`
 
 `St`: the function's state between its walks: the run so far, the direction flag, the words `sv` on the frame. `walk`: a walk from such a
-state, its regions the frame, the writer's regions `ws` that it may write and the regions `rs` that it reads; each leaf wrote the frame below
-`lo` and the regions `wl` of `ws` (`StepW`). `step` and `call`: the state after a walk and after a call.
+state, its regions the frame, the writer's regions `ws` that it may write and the regions `rs` that it reads; each leaf wrote the parts
+`fl` of the frame and the regions `wl` of `ws` (`StepW`). `step` and `call`: the state after a walk and after a call.
 -/
 
 namespace ProverAsm.Runtime.Eprint
@@ -40,9 +40,9 @@ def cutS (B nw : Nat) (szs : List Nat) (regs : List (Reg64 × Sym)) (labs : List
     (kn : List Write) : SState :=
   { init ((B + 8) :: szs) regs labs bds als with known := kn, roRegions := List.range' (nw + 1) (szs.length - nw) }
 
-/-- What a walk writes: the frame below `lo`, and the regions `wl` of `ws`. -/
-def StepW (B lo : Nat) (ws : List (BitVec 64 × Nat)) (wl : List Nat) (m0 : MachineData) (p : BitVec 64) : Prop :=
-  ((rspOf m0).toNat - B ≤ p.toNat ∧ p.toNat < (rspOf m0).toNat - B + lo) ∨ ∃ i ∈ wl, ∃ r, ws[i]? = some r ∧ InRange r.1 r.2 p
+/-- What a walk writes: the parts `fl` of the frame, and the regions `wl` of `ws`. -/
+def StepW (B : Nat) (fl : List (Nat × Nat)) (ws : List (BitVec 64 × Nat)) (wl : List Nat) (m0 : MachineData) (p : BitVec 64) : Prop :=
+  (∃ r ∈ fl, (rspOf m0).toNat - B + r.1 ≤ p.toNat ∧ p.toNat < (rspOf m0).toNat - B + r.2) ∨ ∃ i ∈ wl, ∃ r, ws[i]? = some r ∧ InRange r.1 r.2 p
 
 /-- The writer's error and the borrow flag are kept. -/
 def KeepW [Kraken.Labels] (a : BitVec 64) (d d' : DataMem) : Prop :=
@@ -50,7 +50,7 @@ def KeepW [Kraken.Labels] (a : BitVec 64) (d d' : DataMem) : Prop :=
     ∀ v, WordAt d (addrOf stderrLabel + 16#64) 8 v → WordAt d' (addrOf stderrLabel + 16#64) 8 v
 
 /-- The ranges of the walk's writes. -/
-def limS (lo : Nat) (wl : List Nat) : List (Nat × Nat × Nat) := (0, 0, lo) :: wl.map fun i ↦ (i + 1, 0, 8)
+def limS (fl : List (Nat × Nat)) (wl : List Nat) : List (Nat × Nat × Nat) := fl.map (0, ·) ++ wl.map fun i ↦ (i + 1, 0, 8)
 
 end
 
@@ -60,7 +60,7 @@ namespace WriterBase
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S Sf B lo : Nat} {σ0 σ σ' : RtState} {a : BitVec 64} {m0 m m1 : MachineData}
+variable [Kraken.Labels] {rt : Runtime} {S Sf B : Nat} {fl : List (Nat × Nat)} {σ0 σ σ' : RtState} {a : BitVec 64} {m0 m m1 : MachineData}
   {ws rs : List (BitVec 64 × Nat)} {wl : List Nat} {sv sv' : List (Nat × BitVec 64)}
 
 section
@@ -77,10 +77,11 @@ theorem start (hB : B ≤ S) : St B [(B, (retOf m0).toBitVec)] rt S σ0 a m0 σ0
   rw [← e0, addr_add]
   exact (H.stack (H.frame hB (by omega)).2).1
 
-theorem step_wr (hB : B ≤ S) (hlo : lo ≤ B) (hws : ws.Sublist (writerRegions a)) {p : BitVec 64} (h : StepW B lo ws wl m0 p) : WrF S a m0 p := by
+theorem step_wr (hB : B ≤ S) (hlo : ∀ r ∈ fl, r.2 ≤ B) (hws : ws.Sublist (writerRegions a)) {p : BitVec 64} (h : StepW B fl ws wl m0 p) : WrF S a m0 p := by
   have h1 := H.call.1.1.1
-  rcases h with h | ⟨i, -, r, h2, h3⟩
-  · exact .inl (H.scr_iff.mpr (by omega))
+  rcases h with ⟨r, hr, h⟩ | ⟨i, -, r, h2, h3⟩
+  · have := hlo r hr
+    exact .inl (H.scr_iff.mpr (by omega))
   · exact .inr ⟨r, hws.subset (List.mem_of_getElem? h2), h3⟩
 
 /-- **A walk's environment is well formed.** -/
@@ -90,13 +91,14 @@ theorem envS_wf (hB : B ≤ S) (h : St B sv rt S σ0 a m0 σ m) (hws : ws.Sublis
 
 /-- What a walk wrote. -/
 theorem step_same (hB : B ≤ S) (hws : ws.Sublist (writerRegions a)) (hwl : ∀ i ∈ wl, i < ws.length) {vs : Nat → BitVec 64} {ret p : BitVec 64}
-    (h : InLim (envS B m0 ws rs m vs ret) (limS lo wl) p) : StepW B lo ws wl m0 p := by
+    (h : InLim (envS B m0 ws rs m vs ret) (limS fl wl) p) : StepW B fl ws wl m0 p := by
   have hf := (H.frame hB (o := 0) (by omega)).1
   rw [show base B m0 + BitVec.ofNat 64 0 = base B m0 from BitVec.add_zero _] at hf
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
-  rcases List.mem_cons.mp hq with rfl | hq
-  · cases hb
-    refine .inl ?_
+  rcases List.mem_append.mp hq with hq | hq
+  · obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hq
+    cases hb
+    refine .inl ⟨r, hr, ?_⟩
     simp only at h1 h2
     omega
   · obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hq
@@ -115,13 +117,14 @@ theorem step_same (hB : B ≤ S) (hws : ws.Sublist (writerRegions a)) (hwl : ∀
     omega
 
 /-- **The state after a walk** that keeps `OS_FUNCTIONS`. -/
-theorem step (hB : B ≤ S) (hlo : lo ≤ B) (h : St B sv rt S σ0 a m0 σ m) (hws : ws.Sublist (writerRegions a))
-    (hr : Run rt σ σ (StepW B lo ws wl m0) m m1) (hd : m1.df = false) (hsv : ∀ q ∈ sv', (q ∈ sv ∧ lo ≤ q.1 ∧ q.1 ≤ B) ∨
+theorem step (hB : B ≤ S) (hlo : ∀ r ∈ fl, r.2 ≤ B) (h : St B sv rt S σ0 a m0 σ m) (hws : ws.Sublist (writerRegions a))
+    (hr : Run rt σ σ (StepW B fl ws wl m0) m m1) (hd : m1.df = false) (hsv : ∀ q ∈ sv', (q ∈ sv ∧ (∀ r ∈ fl, q.1 + 8 ≤ r.1 ∨ r.2 ≤ q.1) ∧ q.1 ≤ B) ∨
       WordAt m1.dmem (base B m0 + BitVec.ofNat 64 q.1) 8 q.2.toNat) : St B sv' rt S σ0 a m0 σ m1 := by
   refine ⟨h.run.trans (hr.mono fun p ↦ H.step_wr hB hlo hws), hd, fun q hq ↦ (hsv q hq).elim (fun ⟨h1, h2, h3⟩ ↦ ?_) id⟩
   refine H.word_frame hB h.run hr (o := q.1) (n := 8) (by omega) (fun p hp _ hs hw ↦ ?_) (h.saved q h1)
-  rcases hw with hw | ⟨i, -, r, h4, h5⟩
-  · omega
+  rcases hw with ⟨r, hr, hw⟩ | ⟨i, -, r, h4, h5⟩
+  · have := h2 r hr
+    omega
   · exact (H.region ⟨r, hws.subset (List.mem_of_getElem? h4), h5⟩).2.2.1 hs
 
 /-- **The state after a call**, RSP at the frame's base. -/
@@ -132,28 +135,29 @@ theorem called (hS : B + Sf ≤ S) (h : St B sv rt S σ0 a m0 σ m) (hsp : rspOf
   ⟨h.run.trans h7, hd, H.saved (by omega) h.run h6 hsv h.saved⟩
 
 /-- A word of a writer's region that a walk does not write. -/
-theorem region_word (hB : B ≤ S) (hlo : lo ≤ B) (h : St B sv rt S σ0 a m0 σ m) (hws : ws.Sublist (writerRegions a))
-    (hr : Run rt σ σ (StepW B lo ws wl m0) m m1) {r : BitVec 64 × Nat} (hrm : r ∈ writerRegions a)
+theorem region_word (hB : B ≤ S) (hlo : ∀ r ∈ fl, r.2 ≤ B) (h : St B sv rt S σ0 a m0 σ m) (hws : ws.Sublist (writerRegions a))
+    (hr : Run rt σ σ (StepW B fl ws wl m0) m m1) {r : BitVec 64 × Nat} (hrm : r ∈ writerRegions a)
     (hoff : ∀ i ∈ wl, ∀ r', ws[i]? = some r' → Apart r.1 r.2 r'.1 r'.2) {v : Nat} (hw : WordAt m.dmem r.1 r.2 v) :
     WordAt m1.dmem r.1 r.2 v := by
   have hn := (H.regions.bytes r hrm).2.1
   have hin : ∀ i < r.2, InRegions (writerRegions a) (r.1 + BitVec.ofNat 64 i) := fun i hi ↦ ⟨r, hrm, inRange_at hn hi⟩
   have hf := H.call.1.1.1
   refine hr.word hw (fun i hi ↦ h.run.not_own (H.region (hin i hi)).1 (H.region (hin i hi)).2.1) fun i hi hx ↦ ?_
-  rcases hx with hx | ⟨j, hj, r', h1, h2⟩
-  · exact (H.region (hin i hi)).2.2.1 (H.ret_iff.mpr (by omega))
+  rcases hx with ⟨q, hq, hx⟩ | ⟨j, hj, r', h1, h2⟩
+  · have := hlo q hq
+    exact (H.region (hin i hi)).2.2.1 (H.ret_iff.mpr (by omega))
   · exact not_inRange_of_apart hn (H.regions.bytes r' (hws.subset (List.mem_of_getElem? h1))).2.1 (hoff j hj r' h1) (inRange_at hn hi) h2
 
 /-- The writer's error and the borrow flag, after a walk that writes at most `OS_FUNCTIONS` of the writer's regions. -/
-theorem step_keep (hB : B ≤ S) (hlo : lo ≤ B) (h : St B sv rt S σ0 a m0 σ m) (hws : ws.Sublist (writerRegions a))
-    (hr : Run rt σ σ (StepW B lo ws wl m0) m m1) (ho : ∀ i ∈ wl, ws[i]? = some (addrOf hrkOsFunctions, 8)) : KeepW a m.dmem m1.dmem := by
+theorem step_keep (hB : B ≤ S) (hlo : ∀ r ∈ fl, r.2 ≤ B) (h : St B sv rt S σ0 a m0 σ m) (hws : ws.Sublist (writerRegions a))
+    (hr : Run rt σ σ (StepW B fl ws wl m0) m m1) (ho : ∀ i ∈ wl, ws[i]? = some (addrOf hrkOsFunctions, 8)) : KeepW a m.dmem m1.dmem := by
   have hx : ∀ i ∈ wl, ∀ r', ws[i]? = some r' → r' = (addrOf hrkOsFunctions, 8) := fun i hi r' h ↦ Option.some.inj (h.symm.trans (ho i hi))
   exact ⟨fun v ↦ H.region_word hB hlo h hws hr (r := (a + 8#64, 8)) (.head _) fun i hi r' h ↦ hx i hi r' h ▸ H.aparts.2.1,
     fun v ↦ H.region_word hB hlo h hws hr (r := (addrOf stderrLabel + 16#64, 8)) (.tail _ (.head _)) fun i hi r' h ↦ hx i hi r' h ▸ H.aparts.2.2⟩
 
 /-- A walk keeps the runtime's memory. -/
-theorem step_own (hB : B ≤ S) (hlo : lo ≤ B) (h : St B sv rt S σ0 a m0 σ m) (hws : ws.Sublist (writerRegions a))
-    (hs : SameOutside m.dmem m1.dmem (StepW B lo ws wl m0)) : ∀ p, σ.own p → m1.dmem.get? p = m.dmem.get? p := fun p hp ↦
+theorem step_own (hB : B ≤ S) (hlo : ∀ r ∈ fl, r.2 ≤ B) (h : St B sv rt S σ0 a m0 σ m) (hws : ws.Sublist (writerRegions a))
+    (hs : SameOutside m.dmem m1.dmem (StepW B fl ws wl m0)) : ∀ p, σ.own p → m1.dmem.get? p = m.dmem.get? p := fun p hp ↦
   hs p fun hw ↦ (H.not_own h.run (H.step_wr hB hlo hws hw)).1 hp
 
 /-- **The state after a call that writes the runtime's memory and its stack only.** -/
@@ -198,12 +202,13 @@ theorem called_quiet (hS : B + Sf ≤ S) (h : St B sv rt S σ0 a m0 σ m) (hsp :
     fun p hp ↦ hq.1 p fun hs ↦ (H.not_own h.run (hw p hs).2).1 hp, hk _ (.head _), hk _ (.tail _ (.head _))⟩
 
 /-- `OS_FUNCTIONS` after a walk that does not write it. -/
-theorem step_os (hB : B ≤ S) (hlo : lo ≤ B) {d d' : DataMem} (h : SameOutside d d' (StepW B lo ws wl m0)) (hws : ws.Sublist (writerRegions a))
+theorem step_os (hB : B ≤ S) (hlo : ∀ r ∈ fl, r.2 ≤ B) {d d' : DataMem} (h : SameOutside d d' (StepW B fl ws wl m0)) (hws : ws.Sublist (writerRegions a))
     (hoff : ∀ i ∈ wl, ∀ r, ws[i]? = some r → r ≠ (addrOf hrkOsFunctions, 8)) : OsStep d d' := by
   refine H.os_keep h fun p hp ho ↦ ?_
   have hf := H.call.1.1.1
-  rcases hp with hp | ⟨i, hi, r, h1, h2⟩
-  · exact H.stack_os (H.ret_iff.mpr (by omega)) ho
+  rcases hp with ⟨q, hq, hp⟩ | ⟨i, hi, r, h1, h2⟩
+  · have := hlo q hq
+    exact H.stack_os (H.ret_iff.mpr (by omega)) ho
   · have hr := hws.subset (List.mem_of_getElem? h1)
     simp only [writerRegions, List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl
@@ -232,6 +237,11 @@ theorem shr32 [Kraken.Labels] {env : Env} {a : Sym} : (Sym.bin .shr .W64 a (.lit
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
   rw [show shiftCount .W64 (BitVec.ofNat 64 32) = 32 by decide]
   rfl
+
+/-- A word above the part `[0, lo)` of the frame. -/
+theorem Wr.above {lo o : Nat} (h : lo ≤ o) : ∀ r ∈ [(0, lo)], o + 8 ≤ r.1 ∨ r.2 ≤ o := fun r hr ↦ .inr (by
+  rw [List.mem_singleton.mp hr]
+  exact h)
 
 /-- A word on the frame, loaded. -/
 theorem Wr.St.load [Kraken.Labels] {B S : Nat} {sv : List (Nat × BitVec 64)} {rt : Runtime} {σ0 σ : RtState} {a ret : BitVec 64}
@@ -263,14 +273,14 @@ private theorem regionsOk : ∀ l : List (BitVec 64 × Nat), RegionsOk (l.map (�
   | _ :: l => ⟨rfl, regionsOk l⟩
 
 /-- **A walk from a state between walks.** At each leaf, what it wrote: a `Run` if `OS_FUNCTIONS` is as `OsStep` says. -/
-theorem WriterBase.walk [Host] {rt : Runtime} {S B lo : Nat} {σ0 σ : RtState} {a : BitVec 64} {m0 : MachineData} {st : MachineState}
+theorem WriterBase.walk [Host] {rt : Runtime} {S B : Nat} {fl : List (Nat × Nat)} {σ0 σ : RtState} {a : BitVec 64} {m0 : MachineData} {st : MachineState}
     {ws rs : List (BitVec 64 × Nat)} {wl szs cuts : List Nat} {sv : List (Nat × BitVec 64)} {code : List Directive} {k i : Nat}
     {jt : List (Nat × Nat)} {lv : List Leaf} {regs : List (Reg64 × Sym)} {labs : List (Label × Nat)} {bds : List (Sym × Nat)}
-    {als : List (Sym × Nat × Int)} {kn : List Write} (H : WriterBase rt S σ0 a m0) (hB : B ≤ S) (hlo : lo ≤ B)
+    {als : List (Sym × Nat × Int)} {kn : List Write} (H : WriterBase rt S σ0 a m0) (hB : B ≤ S) (hlo : ∀ r ∈ fl, r.2 ≤ B)
     (h : St B sv rt S σ0 a m0 σ st.data) (hp : NativeRustcX64.Placed code k)
     (hw : run code jt cuts i (cutS B ws.length szs regs labs bds als kn) = some lv) (hpc : st.pc = Host.addrOf (k + i))
     (hws : ws.Sublist (writerRegions a)) (hrs : ∀ r ∈ rs, ReadAt S a m0 st.data r) (vs : Nat → BitVec 64) (j : Nat)
-    (hret : rets j lv = true) (hwl : ∀ i ∈ wl, i < ws.length) (hlim : lv.all (fun lf ↦ writesWithin lf.S (limS lo wl)) = true)
+    (hret : rets j lv = true) (hwl : ∀ i ∈ wl, i < ws.length) (hlim : lv.all (fun lf ↦ writesWithin lf.S (limS fl wl)) = true)
     (hszs : szs = (ws ++ rs).map (·.2))
     (hregs : AllOf (fun p ↦ st.data.regs.get64 p.1 = p.2.eval (envS B m0 ws rs st.data vs (Host.addrOf (k + j)).toBitVec)) regs)
     (hlabs : AllOf (fun p ↦ (envS B m0 ws rs st.data vs (Host.addrOf (k + j)).toBitVec).base p.2 = (Kraken.Labels.label! p.1).toBitVec) labs)
@@ -281,8 +291,8 @@ theorem WriterBase.walk [Host] {rt : Runtime} {S B lo : Nat} {σ0 σ : RtState} 
       BitVec.ofNat 64 (w.off + i)) = some (byteOf (w.v.eval (envS B m0 ws rs st.data vs (Host.addrOf (k + j)).toBitVec)) i)) kn)
     {R : MachineState → Prop}
     (cont : ∀ lf ∈ lv, ∀ st', lf.Holds (envS B m0 ws rs st.data vs (Host.addrOf (k + j)).toBitVec) k st' →
-      SameOutside st.data.dmem st'.data.dmem (StepW B lo ws wl m0) →
-      (OsStep st.data.dmem st'.data.dmem → Run rt σ σ (StepW B lo ws wl m0) st.data st'.data) → Eventually (step1 Host.exe) R st') :
+      SameOutside st.data.dmem st'.data.dmem (StepW B fl ws wl m0) →
+      (OsStep st.data.dmem st'.data.dmem → Run rt σ σ (StepW B fl ws wl m0) st.data st'.data) → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   subst hszs
   have hwf := H.envS_wf hB h hws hrs (vs := vs) (ret := (Host.addrOf (k + j)).toBitVec)
@@ -294,8 +304,8 @@ theorem WriterBase.walk [Host] {rt : Runtime} {S B lo : Nat} {σ0 σ : RtState} 
     exact { match_ofMachine_ro (m := st.data) (vars := vs) (ret := (Host.addrOf (k + j)).toBitVec) (ro := List.range' (ws.length + 1) rs.length)
       (regionsOk (((base B m0, B + 8) :: ws) ++ rs)) hregs hlabs hbds hals with
         known := fun w hw ↦ allOf_mem hkn w hw }
-  refine walk_run hp hw hwf (rets_ok hret rfl) hpc hm (limS lo wl) (fun lf hlf ↦ List.all_eq_true.mp hlim lf hlf) fun lf hlf st' h1 hk hs ↦ ?_
-  have hs' : SameOutside st.data.dmem st'.data.dmem (StepW B lo ws wl m0) := hs.mono fun p ↦ H.step_same hB hws hwl
+  refine walk_run hp hw hwf (rets_ok hret rfl) hpc hm (limS fl wl) (fun lf hlf ↦ List.all_eq_true.mp hlim lf hlf) fun lf hlf st' h1 hk hs ↦ ?_
+  have hs' : SameOutside st.data.dmem st'.data.dmem (StepW B fl ws wl m0) := hs.mono fun p ↦ H.step_same hB hws hwl
   have hwr := fun p ↦ H.step_wr (wl := wl) hB hlo hws (p := p)
   exact cont lf hlf st' h1 hs' fun ho ↦ Run.of_writes h.run.rtAt hk hs' (fun p hp ↦ (H.not_own h.run (hwr p hp)).1)
     (fun p hp ↦ (H.not_own h.run (hwr p hp)).2) (fun l hl i hi hx ↦ (H.wr (hwr _ hx)).2.2 l hl i hi rfl) ho
