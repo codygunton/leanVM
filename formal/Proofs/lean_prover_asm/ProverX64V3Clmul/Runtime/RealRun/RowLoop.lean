@@ -44,9 +44,23 @@ def weightsAtS (s : Stop) (wp : BitVec 64) (W8 : Nat) : List Weights8 :=
 def ksRowS (s : Stop) (tp : BitVec 64) (P h W8 : Nat) : List (Fin 8 → BitVec 64) :=
   (List.range W8).map fun c q ↦ word64S s (tp + BitVec.ofNat 64 (8 * (h * P + 8 * c + q.val)))
 
+/-- The three sums as a function, from their values. -/
+def ofTri (t : BitVec 256 × BitVec 256 × BitVec 256) : Fin 3 → BitVec 256 := ![t.1, t.2.1, t.2.2]
+
+/-- The three sums' values. -/
+def tri (a : Fin 3 → BitVec 256) : BitVec 256 × BitVec 256 × BitVec 256 := (a 0, a 1, a 2)
+
+/-- **The sums over the chunks `l`**, as `accN` and `dotBaseYmm` have them (`sums_eq`). These keep the sums as functions, and compiled code would compute all three sums of a chunk for each use of one,
+so their time would be exponential in the number of the chunks. Here each step computes the three values. -/
+def sums (l : List (Weights8 × (Fin 8 → BitVec 64))) : Fin 3 → BitVec 256 :=
+  ofTri (l.foldl (fun t wk ↦ tri (dotHalf (ofTri (tri (dotHalf (ofTri t) wk.1 wk.2 0))) wk.1 wk.2 1)) (0#256, 0#256, 0#256))
+
 /-- `rowVal` of the stop's memory. -/
 def rowValS (s : Stop) (X : RowCtx) (h : Nat) : E :=
-  (dotBaseYmm (weightsAtS s X.wp X.W8) (ksRowS s X.tp X.P h X.W8)).reduce.toE
+  (accUnreduced (sums ((weightsAtS s X.wp X.W8).zip (ksRowS s X.tp X.P h X.W8)))).reduce.toE
+
+/-- The sums of the row `h` after `c` chunks. -/
+def rowSums (s : Stop) (X : RowCtx) (h c : Nat) : Fin 3 → BitVec 256 := sums (((weightsAtS s X.wp X.W8).zip (ksRowS s X.tp X.P h X.W8)).take c)
 
 /-- `EAt` of the element `e`. -/
 def eAtEB (s : Stop) (a : BitVec 64) (e : E) : Bool :=
@@ -102,7 +116,7 @@ def dotAtB [Host] (s1 s : Stop) (k : Nat) : Bool :=
     decide (s.reg .r12 = X.tp + BitVec.ofNat 64 (8 * (h * X.P))) && decide (s.reg .r15 = BitVec.ofNat 64 ((X.R - h) * X.P)) &&
     decide (s.reg .r9 = X.wp + BitVec.ofNat 64 (192 * c + 160)) && decide (s.reg .r10 = BitVec.ofNat 64 (64 * c)) &&
     decide (h < X.R) && decide (c < X.W8) &&
-    accInB s.thread.zmms (accN (weightsAtS s1 X.wp X.W8) (ksRowS s1 X.tp X.P h X.W8) c) && rowsB s1 s X h
+    accInB s.thread.zmms (rowSums s1 X h c) && rowsB s1 s X h
 
 /-- `AtFold k X m1 h st` at the arrival `s` at directive 129; `h = rcx`. -/
 def atFoldB [Host] (s1 s : Stop) (k : Nat) : Bool :=
@@ -110,7 +124,7 @@ def atFoldB [Host] (s1 s : Stop) (k : Nat) : Bool :=
   pcB s (k + 129) && rowBaseB s1 s X && decide (s.reg .rcx = BitVec.ofNat 64 h) &&
     decide (s.reg .r12 = X.tp + BitVec.ofNat 64 (8 * (h * X.P))) && decide (s.reg .r15 = BitVec.ofNat 64 ((X.R - h) * X.P)) &&
     decide (h < X.R) &&
-    accInB s.thread.zmms (accN (weightsAtS s1 X.wp X.W8) (ksRowS s1 X.tp X.P h X.W8) X.W8) && rowsB s1 s X h
+    accInB s.thread.zmms (rowSums s1 X h X.W8) && rowsB s1 s X h
 
 /-- For the text of a failure: the conjuncts of `dotAtB` (`atFold = false`) or `atFoldB` that are false. -/
 def rowWhy [Host] (s1 s : Stop) (k : Nat) (dot : Bool) : String :=
@@ -118,7 +132,7 @@ def rowWhy [Host] (s1 s : Stop) (k : Nat) (dot : Bool) : String :=
   let ps : List (String × Bool) := [("pc", pcB s (k + (if dot then 92 else 129))), ("regs", [Reg64.rax, .rbx, .rdx, .rsi, .rdi, .rsp, .rbp, .r8, .r13, .r14].all (fun r ↦ decide (s.reg r = s1.reg r))),
     ("xmm0", decide (s.thread.zmms.get (AvxReg.xmm .mm0) = gSpill)), ("df", !s.df), ("kept", keptB s1 s), ("same", sameOutsideF s1 s [(X.buf, 24 * X.R)]),
     ("r12", decide (s.reg .r12 = X.tp + BitVec.ofNat 64 (8 * (h * X.P)))), ("r15", decide (s.reg .r15 = BitVec.ofNat 64 ((X.R - h) * X.P))),
-    ("lt", decide (h < X.R)), ("acc", accInB s.thread.zmms (accN (weightsAtS s1 X.wp X.W8) (ksRowS s1 X.tp X.P h X.W8) c)), ("rows", rowsB s1 s X h)]
+    ("lt", decide (h < X.R)), ("acc", accInB s.thread.zmms (rowSums s1 X h c)), ("rows", rowsB s1 s X h)]
   s!"h {h}, c {c}, R {X.R}, P {X.P}, W8 {X.W8}; false: " ++ ", ".intercalate ((ps.filter (!·.2)).map (·.1))
 
 end
@@ -137,9 +151,32 @@ theorem ksRow_data {s : Stop} (hf : fits s.dataRegions = true) (tp : BitVec 64) 
     ksRow s.data.dmem tp P h W8 = ksRowS s tp P h W8 := by
   simp only [ksRow, ksRowS, word64S_data hf]
 
+theorem ofTri_tri (a : Fin 3 → BitVec 256) : ofTri (tri a) = a := by
+  funext i
+  fin_cases i <;> rfl
+
+theorem sums_eq (l : List (Weights8 × (Fin 8 → BitVec 64))) :
+    sums l = l.foldl (fun acc wk ↦ dotHalf (dotHalf acc wk.1 wk.2 0) wk.1 wk.2 1) fun _ ↦ 0#256 := by
+  have h : ∀ (l : List (Weights8 × (Fin 8 → BitVec 64))) (t : BitVec 256 × BitVec 256 × BitVec 256),
+      ofTri (l.foldl (fun t wk ↦ tri (dotHalf (ofTri (tri (dotHalf (ofTri t) wk.1 wk.2 0))) wk.1 wk.2 1)) t) =
+        l.foldl (fun acc wk ↦ dotHalf (dotHalf acc wk.1 wk.2 0) wk.1 wk.2 1) (ofTri t) := by
+    intro l
+    induction l with
+    | nil => exact fun _ ↦ rfl
+    | cons x l ih =>
+      intro t
+      rw [List.foldl_cons, List.foldl_cons, ih, ofTri_tri, ofTri_tri]
+  have h0 : ofTri (0#256, 0#256, 0#256) = fun _ ↦ 0#256 := by
+    funext i
+    fin_cases i <;> rfl
+  rw [sums, h, h0]
+
+/-- `rowSums` is `accN` over the stop's memory. -/
+theorem rowSums_eq (s : Stop) (X : RowCtx) (h c : Nat) : rowSums s X h c = accN (weightsAtS s X.wp X.W8) (ksRowS s X.tp X.P h X.W8) c := sums_eq _
+
 theorem rowVal_data {s : Stop} (hf : fits s.dataRegions = true) (X : RowCtx) (h : Nat) :
     rowVal s.data.dmem X.wp X.tp X.P X.W8 h = rowValS s X h := by
-  simp only [rowVal, rowValS, weightsAt_data hf, ksRow_data hf]
+  simp only [rowVal, rowValS, dotBaseYmm, sums_eq, weightsAt_data hf, ksRow_data hf]
 
 theorem eAtE_of [Kraken.Labels] {s : Stop} {a : BitVec 64} {e : E} (h : eAtEB s a e = true) : EAt s.data.dmem a e := by
   simp only [eAtEB, Bool.and_eq_true] at h
@@ -259,6 +296,7 @@ theorem dotAt_of [Host] {s1 s : Stop} {k : Nat} (hf1 : fits s1.dataRegions = tru
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hpc, hb⟩, hrcx⟩, hr12⟩, hr15⟩, hr9⟩, hr10⟩, hlt⟩, hclt⟩, hacc⟩, hrows⟩ := h
   refine ⟨of_decide_eq_true hpc, rowBase_of hb, hrcx, hr12, hr15, hr9, hr10, hlt, hclt, ?_, rowsOf hf1 hrows⟩
   have := accIn_of hacc
+  rw [rowSums_eq] at this
   rw [weightsAt_data hf1, ksRow_data hf1]
   exact this
 
@@ -268,6 +306,7 @@ theorem atFold_of [Host] {s1 s : Stop} {k : Nat} (hf1 : fits s1.dataRegions = tr
   obtain ⟨⟨⟨⟨⟨⟨⟨hpc, hb⟩, hrcx⟩, hr12⟩, hr15⟩, hlt⟩, hacc⟩, hrows⟩ := h
   refine ⟨of_decide_eq_true hpc, rowBase_of hb, hrcx, hr12, hr15, hlt, ?_, rowsOf hf1 hrows⟩
   have := accIn_of hacc
+  rw [rowSums_eq] at this
   rw [weightsAt_data hf1, ksRow_data hf1]
   exact this
 

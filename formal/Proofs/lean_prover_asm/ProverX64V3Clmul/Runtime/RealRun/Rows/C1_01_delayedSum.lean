@@ -14,7 +14,9 @@ goes to `DotAt h (c + 1)` or `AtFold h`, and a state `AtFold h` to `AtL21 (h + 1
 
 - `m1`: the first arrival at directive 85 of `mle_eval` (`L21`, row 0): the loop's entry.
 - `dot`: the second arrival at directive 92 after `m1`, on the same thread: a `DotAt h c` state.
-- `fold`: the second arrival at directive 129 after `m1`, on the same thread: an `AtFold h` state.
+- `fold`: the first arrival at directive 129 after `m1`, on the same thread: `AtFold 0`.
+- `next`: the second one, `AtFold 1` if the call has two rows or more. **With one row (`R = 1`, as in the trace `plain`) it is an arrival of the next call of `mle_eval`**, whose `X` is another one, and the row does
+  not take it as a state of this loop.
 
 The variables:
 
@@ -43,13 +45,15 @@ def rowRegs (s : Stop) : String :=
 def rowC1_01_delayedSum : Row :=
   let code := ProverX64V3Clmul.Field.MultilinearMleEval.code
   let m1 := s!"{mleEvalLabel}@85"; let dot := s!"{mleEvalLabel}@92=<{m1}"; let fold := s!"{mleEvalLabel}@129=<{m1}"
+  let next := s!"{mleEvalLabel}@129:2=<{m1}"
   let pre := fun (k : String) ↦ atStop m1 k rowPreB rowRegs
   { id := "C1.01:delayedSum"
     thm := "Deployment.C1.Target.delayedSum"
     work := ["C1.01:delayedSum"]
     stops := [{ id := m1, sym := some mleEvalLabel, directive := some 85 },
       { id := dot, sym := some mleEvalLabel, directive := some 92, nth := 2, after := some m1, sameThread := true },
-      { id := fold, sym := some mleEvalLabel, directive := some 129, nth := 2, after := some m1, sameThread := true }]
+      { id := fold, sym := some mleEvalLabel, directive := some 129, after := some m1, sameThread := true },
+      { id := next, sym := some mleEvalLabel, directive := some 129, nth := 2, after := some m1, sameThread := true }]
     premises := [
       placedAt "c1:Placed" m1 code,
       pre "c1:RowPre",
@@ -59,10 +63,15 @@ def rowC1_01_delayedSum : Row :=
         | none => false) (fun h s1 s ↦ letI : Host := h; match placeOf code with | some k => rowWhy s1 s k true | none => "not placed"),
       placedAt "c2:Placed" m1 code,
       pre "c2:RowPre",
-      at2 "c2:AtFold" m1 fold (fun h s1 s ↦ letI : Host := h
-        match placeOf code with
-        | some k => fits s1.dataRegions && atFoldB s1 s k
-        | none => false) (fun h s1 s ↦ letI : Host := h; match placeOf code with | some k => rowWhy s1 s k false | none => "not placed")] }
+      { name := "c2:AtFold", stops := [m1, fold, next]
+        check := fun c ↦ c.at m1 fun s1 ↦ c.at fold fun s ↦ c.at next fun s' ↦ c.onHost fun h ↦ letI : Host := h
+          let ss := if 2 ≤ (rowCtxOf s1).R then [s, s'] else [s]
+          match placeOf code with
+          | some k =>
+            match ss.find? fun s ↦ !(fits s1.dataRegions && atFoldB s1 s k) with
+            | some s => (.fails (rowWhy s1 s k false), "")
+            | none => (.holds, s!"the rows {ss.map fun s ↦ (s.reg .rcx).toNat} of {(rowCtxOf s1).R}")
+          | none => (.fails "not placed", "") }] }
 
 end
 
