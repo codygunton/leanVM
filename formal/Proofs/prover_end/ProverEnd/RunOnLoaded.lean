@@ -2,6 +2,8 @@ module
 
 public import ProverEnd.CallOnFile
 public import ProverX64V3Clmul.Execute.ExecOnce.ProveRun
+public import ProverX64V3Clmul.Execute.ExecOnce.ProveRunOr
+public import ProverX64V3Clmul.Shim.StartK.RandomStateMasked
 import ProverX64V3Clmul.Execute.ExecOnce.ProveStacks
 
 /-!
@@ -16,7 +18,7 @@ import ProverX64V3Clmul.Execute.ExecOnce.ProveStacks
 which the statement's executor halts.
 
 **Open**, as for `prove_published_on_loaded`: no layout of the linked file is shown to pass `proverFileOk`, and `verifyX64Elf`, a part of it, refuses a layout whose GOT slots are in `X`; the code of `X` is not compared with the file; the run is at load base 0; the premises
-contradict each other if `X` has no code at `malloc`; and it is not known that `RandomStateSpec` can hold.
+contradict each other if `X` has no code at `malloc`; and it is not known that `RandomStateMasked` can hold.
 -/
 
 namespace ProverEnd
@@ -30,7 +32,7 @@ open ProverAsm.Model.Orch (Callees)
 open NativeRustc.ElfWitness (Sizes FlatSec)
 open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.DispKit (Steps)
-open ProverX64V3Clmul.Shim.StartK (RandomStateSpec startWrites startSpec_of_library)
+open ProverX64V3Clmul.Shim.StartK (RandomStateMasked startWrites startEnds_of_keys startEnds_of_keys_or)
 
 -- a witness in the imports has a concrete `Host`; these theorems are for every host and for every layout
 set_option linter.concreteInstances false
@@ -45,14 +47,15 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
 theorem prove_run_of_call (W : RunPlaces b.k cd k ks ke) (F : CallOnFile b x R tb cell off M t)
     (hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (hdk : DfKept) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (hSw : b.rt.budget + 51888 ≤ Sw)
-    (hrk : RandomStateSpec b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+    (hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
     (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
       RunOut .any AtStop AtStop AtStop LayoutCause C₀ b tb off cd (b.rt.budget + 5896) k ks ke M t x (replayFactsOf hex) (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ := by
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibrary_of_stacks hRC hdk hS hSw
   obtain ⟨_, _, _, _, _, E⟩ := F.secs
-  exact prove_run F.list F.more W.prove W.execution W.once W.segments W.walk F.link E F.exec F.objects B hge h1 h2 h3 F.legal F.apart hv hρ (startSpec_of_library F.list B F.tables hrk) hex
-    (replayFactsOf hex) (replayParts_of_execute hex _)
+  exact (prove_run_or (md := .any) (W := AtStop) (Et := AtStop) (Ep := AtStop) (E' := fun _ ↦ False) trivial (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ ↦ .wide) F.list F.more W.prove
+    W.execution W.once W.segments W.walk F.link E F.exec F.objects B hge h1 h2 h3 F.legal F.apart hv hρ (startEnds_of_keys_or F.list B F.tables hrk F.legal.image) hex (replayFactsOf hex)
+    (replayParts_of_execute hex _)).mono fun _ ⟨l, hs, h⟩ ↦ ⟨l, hs, h.resolve_right fun ⟨_, _, h⟩ ↦ h⟩
 
 end
 
@@ -74,8 +77,8 @@ theorem prove_run_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (
       -- The library's contracts and the stacks.
       (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (_hdk : DfKept) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
       (_hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (_hSw : b.rt.budget + 51888 ≤ Sw)
-      -- The random keys.
-      (_hrk : RandomStateSpec b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+      -- The random keys, for memory with the path's constant.
+      (_hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
       -- The input, and the statement's executor halts on it.
       (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex),
       Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
@@ -103,8 +106,8 @@ theorem prove_run_on_loaded_first {spec : X64ElfSpec} {lay : X64ElfLayout} {X : 
       -- The library's contracts and the stacks.
       (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (_hdk : DfKept) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
       (_hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (_hSw : b.rt.budget + 51888 ≤ Sw)
-      -- The random keys.
-      (_hrk : RandomStateSpec b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+      -- The random keys, for memory with the path's constant.
+      (_hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
       -- The input, and the statement's executor halts on it.
       (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex),
       Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧

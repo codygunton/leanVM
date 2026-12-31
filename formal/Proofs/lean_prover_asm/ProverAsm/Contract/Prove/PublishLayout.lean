@@ -17,11 +17,11 @@ The stretch's postcondition is `LayoutOfFragOk` at the runtime itself. No set is
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
+open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Layout ProverAsm.Contract.Bus.Callees
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Build.X64 (gPowBlocks GPowTablesAt)
 open ProverAsm.Model.End (HeapBlock fieldOf EntryTypes)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverX64V3Clmul.Shim.ProveExec (hF At69 LayoutPre headPre_of headRepr_run scratch_ret frame_in)
 open ProverAsm.Model.Orch (Execution Blocks)
 
@@ -39,7 +39,7 @@ variable [Host] {Block : Type} {rt : Runtime} {V : ExecVocab} {tb : BitVec 64} {
   {bl ebl kbl : List HeapBlock} {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks} {ρ : Nat} {σ σ1 : RtState} {H : BitVec 64 → Prop} {mx d m1 : MachineData}
 
 /-- **After `layout_of`'s stretch**: a byte of the caller's is as at the entry and not the runtime's. A new live block was the runtime's or not data memory. -/
-theorem ExecEntry.carry118 (E : ExecEntry rt V tb off (S + hF.P + 8) x program bl e ks ebl kbl ρ σ H mx) (hA : At69 mx d)
+theorem ExecEntry.carry118 [CallShape] (E : ExecEntry rt V tb off (S + hF.P + 8) x program bl e ks ebl kbl ρ σ H mx) (hA : At69 mx d)
     (hok : LayoutOfFragOkAt rt (S + 8) σ σ1 d m1) :
     (∀ q, (mx.dmem.get? q).isSome → ¬ σ.own q → ¬ scratchRet mx (S + hF.P + 8) q → m1.dmem.get? q = mx.dmem.get? q ∧ ¬ σ1.own q) ∧
       (∀ b ∈ σ1.live, b ∈ σ.live ∨ ∀ q, InRange b.1 b.2 q → σ.own q ∨ (mx.dmem.get? q).isNone) ∧ HoleUnmapped m1.dmem := by
@@ -88,7 +88,7 @@ theorem okAt_rt (hok : LayoutOfFragOkAt rt (S + 8) σ σ1 d m1) : RtAt rt σ1 m1
   exact ⟨h1, h3, h2⟩
 
 /-- **The shared memory's state at 118.** -/
-theorem ExecEntry.state118 (E : ExecEntry rt V tb off (S + hF.P + 8) x program bl e ks ebl kbl ρ σ H mx) (hA : At69 mx d)
+theorem ExecEntry.state118 [CallShape] (E : ExecEntry rt V tb off (S + hF.P + 8) x program bl e ks ebl kbl ρ σ H mx) (hA : At69 mx d)
     (hok : LayoutOfFragOkAt rt (S + 8) σ σ1 d m1) : V.Sh.At σ1 m1.dmem H := by
   obtain ⟨h1, h2, -⟩ := E.carry118 hA hok
   obtain ⟨g1, g2, g3⟩ := okAt_rt hok
@@ -98,7 +98,7 @@ theorem ExecEntry.state118 (E : ExecEntry rt V tb off (S + hF.P + 8) x program b
   exact (hn q hx).elim (ho q hq).2.1 (ProverAsm.Runtime.not_none_of_some (ho q hq).1)
 
 /-- **The live blocks at 118**: off the call's stack and off the image. One that is not of the shared memory at the entry has no byte of it. -/
-theorem ExecEntry.live118 (E : ExecEntry rt V tb off (S + hF.P + 8) x program bl e ks ebl kbl ρ σ H mx) (hA : At69 mx d)
+theorem ExecEntry.live118 [CallShape] (E : ExecEntry rt V tb off (S + hF.P + 8) x program bl e ks ebl kbl ρ σ H mx) (hA : At69 mx d)
     (hok : LayoutOfFragOkAt rt (S + 8) σ σ1 d m1) {b : HeapBlock} (hb : b ∈ σ1.live) {q : BitVec 64} (hq : InRange b.1 b.2 q) :
     ¬ scratchRet mx (S + hF.P + 8) q ∧ ¬ InRegions (imageRegions proveImage tb) q ∧ ((b ∈ σ.live → ¬ Meets H b) → ¬ H q) := by
   have hrt := E.pre.1.1
@@ -111,12 +111,12 @@ theorem ExecEntry.live118 (E : ExecEntry rt V tb off (S + hF.P + 8) x program bl
     exact hn (hrt.1.2.2 j hj) (hrt.2.2.2.1 _ hx)
 
 /-- **The caller's bytes at 118.** -/
-theorem ExecEntry.facts118 (E : ExecEntry rt V tb off (S + hF.P + 8) x program bl e ks ebl kbl ρ σ H mx) (hA : At69 mx d)
+theorem ExecEntry.facts118 [CallShape] (E : ExecEntry rt V tb off (S + hF.P + 8) x program bl e ks ebl kbl ρ σ H mx) (hA : At69 mx d)
     (hok : LayoutOfFragOkAt rt (S + 8) σ σ1 d m1) : ∃ bs, CallerFacts rt noHold (S + hF.P + 8) (S + 8) σ σ1 mx d m1 bl (ebl ++ kbl) bs :=
   callerFacts_of_ok hA hok (headRepr_run Block) E.pre E.layoutPre E.caller (fun _ _ _ _ ↦ id) (fun _ _ _ _ ↦ id) fun _ _ _ _ _ ↦ id
 
 /-- The stack of the build's fragment is the call's. -/
-theorem ExecEntry.stack118 (E : ExecEntry rt V tb off (S + hF.P + 8) x program bl e ks ebl kbl ρ σ H mx) (hA : At69 mx d) (hr : rspOf m1 = rspOf d) {q : BitVec 64}
+theorem ExecEntry.stack118 [CallShape] (E : ExecEntry rt V tb off (S + hF.P + 8) x program bl e ks ebl kbl ρ σ H mx) (hA : At69 mx d) (hr : rspOf m1 = rspOf d) {q : BitVec 64}
     (hq : InRange (rspOf m1 - BitVec.ofNat 64 (S + 8)) (S + 8 + 2888) q) : scratchRet mx (S + hF.P + 8) q := by
   obtain ⟨h0, h1, -⟩ := E.pre.1.1.1
   have hP : hF.P = 2936 := rfl
@@ -126,7 +126,7 @@ theorem ExecEntry.stack118 (E : ExecEntry rt V tb off (S + hF.P + 8) x program b
   exact callStack_below h0 h1 e1 (by omega) (by decide) hq
 
 /-- **The image at 118.** -/
-theorem ExecEntry.image118 (E : ExecEntry rt V tb off (S + hF.P + 8) x program bl e ks ebl kbl ρ σ H mx) (hA : At69 mx d)
+theorem ExecEntry.image118 [CallShape] (E : ExecEntry rt V tb off (S + hF.P + 8) x program bl e ks ebl kbl ρ σ H mx) (hA : At69 mx d)
     (hok : LayoutOfFragOkAt rt (S + 8) σ σ1 d m1) : ImageHere proveImage (S + 8) σ1 tb off m1 := by
   obtain ⟨h1, -, h3⟩ := E.carry118 hA hok
   have hr : rspOf m1 = rspOf d := by obtain ⟨-, ⟨h, -⟩, -⟩ := hok; exact h

@@ -30,6 +30,7 @@ the state:
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
 open ProverAsm.Contract.Layout (TablesBuilt)
@@ -41,7 +42,7 @@ open ProverAsm.Model.Orch (Callees)
 open ProverAsm.Statement.Build.X64 (gPowBlocks)
 open ProverX64V3Clmul.Hints (GPowHdr DlogTableAt TableMem)
 open ProverX64V3Clmul.DispKit (Runs RunsBy eventually_runsBy)
-open ProverX64V3Clmul.Shim.StartK (StartSpecAlloc keysCell startWrites)
+open ProverX64V3Clmul.Shim.StartK (keysCell startWrites)
 
 @[expose] public section
 
@@ -82,7 +83,7 @@ structure CallerInput [Host] (b : ProverX64V3Clmul.Shim.Ctx) (x : ProverAsm.Stat
 /-- **`cpu::prove`'s entry in Prove's call**, for any rate: the state `st` is that entry on a program that `start` made, with what the call has there (`AtProve`), the executor's image
 (`ExecLoaded`) and `TABLES` built, and `PublishStart` if the rate is one of the four. Prove checks only that the rate is a `u32` and the buffer is there (`ArgsOk`), so its run gets here also with
 another rate, such as `9`: `cpu::prove` refuses that one. -/
-def CallsCpuProve [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (st : MachineState) : Prop :=
+def CallsCpuProve [CallShape] [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (st : MachineState) : Prop :=
   st.pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧ ArgsOk b x ∧ ∃ σ program bl, AtProve b tb cell off Hm x σ program bl st.data ∧
     ExecLoaded (fun p ↦ callMine b.S st.data p ∨ HeldMem σ (Hm st.data.dmem) p) σ st.data tb off ∧ TablesBuilt st.data.dmem ∧
     (1 ≤ x.rho ∧ x.rho ≤ 4 → PublishStart b.rt tb off b.S x program bl x.rho σ (Hm st.data.dmem) st.data)
@@ -105,7 +106,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
   {m m' : MachineData}
 
 /-- With a good rate, it is the entry from which the published run goes on (`AtCpuProve`). -/
-theorem CallsCpuProve.published {Hm : DataMem → BitVec 64 → Prop} {st : MachineState} (h : CallsCpuProve b tb cell off Hm x st) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) : AtCpuProve b tb cell off Hm x st :=
+theorem CallsCpuProve.published [CallShape] {Hm : DataMem → BitVec 64 → Prop} {st : MachineState} (h : CallsCpuProve b tb cell off Hm x st) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) : AtCpuProve b tb cell off Hm x st :=
   let ⟨h0, _, σ, program, bl, h1, h2, h3, h4⟩ := h
   ⟨h0, σ, program, bl, h1, h4 hρ, h2, h3⟩
 
@@ -316,7 +317,7 @@ end
 theorem prove_after_error [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R M : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw So : Nat} {t : Option GPowHdr} {Block : Type}
     {C₀ : Callees (EntryTypes RunTrace Block)} (hl : ListPlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (B : ProveLibrary b.rt b.S Sw So tb cell off)
     (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (I : LegalCall b x R tb cell off M t) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
-    (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hlk : ExecLink) (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb) :
+    (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hlk : ExecLink) (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R) :
     Eventually (step1 Host.exe) (fun st ↦ RunsBy Host.exe (CallsCpuProve b tb cell off (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st ∧
       (CallsCpuProve b tb cell off (callMem tb M t) x st ∨ AllocAbort st ∨ (ReturnK C₀ b tb x st ∧
       ∃ σ t', RtAt b.rt σ st.data.dmem ∧ (∀ q, σ.own q → b.σ₀.own q ∨ (b.m0.dmem.get? q).isNone) ∧ KeptState σ tb off (withTables M st.data.dmem) t' st.data ∧
@@ -340,7 +341,7 @@ theorem prove_after_error [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.
   obtain ⟨-, -, c3⟩ := execCode_of_listPlaced hl
   obtain rfl := I.cellEq
   refine (prove_to_return (C := C₀) I.hyp (ObjectsAt.extra hxo) I.image I.hole I.ready I.safe I.mapped rfl I.inputHole I.apart hp
-    (fun m _ hm ↦ (hstart _ _ _ _ _ m hm).mono fun _ h ↦ h.imp_right fun h ↦ h.resolve_right id) hpath I.keys I.inputMapped I.live
+    hstart hpath I.keys I.inputMapped I.live
     hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1 fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh hf (by omega)).mono fun st h ↦
       h.imp ?_ (Or.imp_right ?_)
   · rintro ⟨hpc, hok, σ, program, bl, a1, a2, a3, a4, a5, a6, a7, a8⟩

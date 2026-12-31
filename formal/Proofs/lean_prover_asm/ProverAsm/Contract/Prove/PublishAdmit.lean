@@ -12,11 +12,11 @@ this is the physical part of the build's entry.
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Layout ProverAsm.Contract.Bus.Callees
 open ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Build.X64 (gPowBlocks gPowTablesLabel GPowTablesAt)
 open ProverAsm.Model.End (HeapBlock fieldOf EntryTypes)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Contract.Bus.LayoutDrop (layoutBlocks)
 open ProverX64V3Clmul.Shim.ProveExec (hF At69)
 open ProverAsm.Model.Orch (Execution Blocks)
@@ -47,7 +47,7 @@ variable [Host] {Block : Type} {rt : Runtime} {tb : BitVec 64} {off S : Nat} {x 
 
 omit [Host] in
 /-- The buffer of the program's instructions is one of the program's blocks. -/
-theorem prog_block {d : DataMem} {p : BitVec 64} (hprog : shimRepr.programAt d p program bl) (hn : ∀ b ∈ bl, NoWrap b.1 b.2)
+theorem prog_block [CallShape] {d : DataMem} {p : BitVec 64} (hprog : callRepr.programAt d p program bl) (hn : ∀ b ∈ bl, NoWrap b.1 b.2)
     (hpos : 0 < ProverAsm.Runtime.wordOf d (Statement.Commit.off p 16) 8) : ProverAsm.Contract.Layout.vecBlock d p 48 ∈ bl := by
   obtain ⟨⟨q, ⟨cp, hv0, -, hv2, hle, -⟩, -⟩, -⟩ := progAt_of_programAt hprog hn
   have w0 := (ProverAsm.Bus.X64.wordAt_of_usizeAt hv0).2
@@ -64,7 +64,7 @@ theorem prog_block {d : DataMem} {p : BitVec 64} (hprog : shimRepr.programAt d p
   exact List.mem_singleton_self _
 
 /-- **The regions at 118.** `hV`: the state of the shared memory there has the ready state. -/
-theorem ExecEntry.admit118 {V : ExecVocab} (E : ExecEntry rt V tb off (S + hF.P + 8) x program bl e ks ebl kbl ρ σ H mx) (hA : At69 mx d)
+theorem ExecEntry.admit118 [CallShape] {V : ExecVocab} (E : ExecEntry rt V tb off (S + hF.P + 8) x program bl e ks ebl kbl ρ σ H mx) (hA : At69 mx d)
     (hok : LayoutOfFragOkAt rt (S + 8) σ σ1 d m1) (hV : (readyVocab tb (tb + addrOf workerIdDtpoffLabel) off σs ms).Sh.At σ1 m1.dmem H)
     (F : CallerFacts rt noHold (S + hF.P + 8) (S + 8) σ σ1 mx d m1 bl (ebl ++ kbl) bs) (B : ArgBytes mx d m1 bl (ebl ++ kbl) bs a) :
     (∀ b ∈ dropBlocks a m1 ++ layoutBlocks a.layout m1.dmem (proveBuildLoc.layout m1) ++ (bl ++ gPowBlocks m1.dmem), b ∈ σ1.live) ∧

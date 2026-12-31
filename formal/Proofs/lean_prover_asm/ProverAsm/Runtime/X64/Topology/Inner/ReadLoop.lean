@@ -12,6 +12,9 @@ std's `default_read_to_end`, inlined. `Lp` is the state at the head of a round (
 the free bytes (`Rd`, `reads`). A read that fails with `EINTR` is repeated: `Retries` bounds these results. Each other
 round makes the `Vec` longer, of fewer than `2 ^ 63` bytes, so the rounds end (`rounds`). Nothing is assumed of
 the file.
+
+RCX is the end of the bytes that std knows to be initialized. It is at most the capacity (`Ini`): a growth and a probe
+set it to the length, and a read makes it no larger. So the bounds check of the slice up to it never fails.
 -/
 
 namespace ProverAsm.Runtime.Topo.Inner.ReadFs
@@ -28,7 +31,13 @@ open ProverAsm.Runtime.Topo.Read (osf la OwnSame)
 abbrev exL (P C N M : BitVec 64) : List (Nat × BitVec 64) := [(488, C), (496, P), (504, N), (472, M)]
 
 /-- And the result's address `A`, while R13 holds a size. -/
-abbrev exR (P C N M A : BitVec 64) : List (Nat × BitVec 64) := [(488, C), (496, P), (504, N), (472, M), (456, A)]
+abbrev exQ (P C N M A : BitVec 64) : List (Nat × BitVec 64) := [(488, C), (496, P), (504, N), (472, M), (456, A)]
+
+/-- And the end `X` of the initialized bytes, around a read. -/
+abbrev exR (P C N M A X : BitVec 64) : List (Nat × BitVec 64) := (448, X) :: exQ P C N M A
+
+/-- **The initialized bytes end in the `Vec`'s block.** -/
+def Ini (C : BitVec 64) (m : MachineData) : Prop := (reg m .rcx).toNat ≤ C.toNat
 
 /-- **The head of a round.** -/
 structure Lp [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (m0 : MachineData) (d : Nat)
@@ -40,20 +49,32 @@ structure Lp [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List 
   rbx : reg m .rbx = C
   r14 : reg m .r14 = N
 
-/-- **Before a read** of R13 bytes to the free ones. -/
-structure Rd [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (m0 : MachineData) (d : Nat)
+/-- **While the code bounds the size** of the next read: R13 is at most the free bytes. -/
+structure Rq [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (m0 : MachineData) (d : Nat)
     (σ : RtState) (P C N M : BitVec 64) (m : MachineData) : Prop where
-  st : St rt S 560 σ0 [] R (hd m0) m0 d σ (bufBlk P C.toNat) (exR P C N M (reg m0 .rdi)) [] m
+  st : St rt S 560 σ0 [] R (hd m0) m0 d σ (bufBlk P C.toNat) (exQ P C N M (reg m0 .rdi)) [] m
   hM : M ≠ 0#64
   rbx : reg m .rbx = C
   r14 : reg m .r14 = N
   pos : 0 < (reg m .r13).toNat
   room : N.toNat + (reg m .r13).toNat ≤ C.toNat
+  ini : Ini C m
+
+/-- **Before a read** of R13 bytes to the free ones. -/
+structure Rd [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (m0 : MachineData) (d : Nat)
+    (σ : RtState) (P C N M X : BitVec 64) (m : MachineData) : Prop where
+  st : St rt S 560 σ0 [] R (hd m0) m0 d σ (bufBlk P C.toNat) (exR P C N M (reg m0 .rdi) X) [] m
+  hM : M ≠ 0#64
+  rbx : reg m .rbx = C
+  r14 : reg m .r14 = N
+  pos : 0 < (reg m .r13).toNat
+  room : N.toNat + (reg m .r13).toNat ≤ C.toNat
+  ini : X.toNat ≤ C.toNat
 
 /-- **The rounds that make the `Vec` longer** than `n` bytes reach the function's end. -/
 def More [Host] (rt : Runtime) (S k : Nat) (σ0 : RtState) (R : List Blk) (m0 : MachineData) (n : Nat) : Prop :=
   ∀ σ P C N M (st : MachineState), n < N.toNat → Lp rt S σ0 R m0 8 σ P C N M st.data →
-    (st.pc = Host.addrOf (k + 216) ∨ st.pc = Host.addrOf (k + 226)) →
+    (st.pc = Host.addrOf (k + 216) ∧ Ini C st.data ∨ st.pc = Host.addrOf (k + 226)) →
       Eventually (step1 Host.exe) (Goal rt S σ0 m0) st
 
 end
@@ -62,7 +83,13 @@ public section
 
 section
 variable [Host] {rt : Runtime} {S k d n : Nat} {s : Stk} {σ0 σ σ' : RtState} {tb e : BitVec 64} {Rt : Retries rt}
-  {R : List Blk} {m0 m m1 : MachineData} {P C N M : BitVec 64} {st : MachineState}
+  {R : List Blk} {m0 m m1 : MachineData} {P C N M X : BitVec 64} {st : MachineState}
+
+omit [Host] in
+theorem Ini.of_reg (h : Ini C m) (h' : reg m1 .rcx = reg m .rcx) : Ini C m1 := by
+  unfold Ini
+  rw [h']
+  exact h
 
 /-- **A leaf that keeps the head's words and registers.** -/
 theorem Lp.leaf (h : Lp rt S σ0 R m0 8 σ P C N M m) {Xs Rs : List Blk} {ret : BitVec 64}
@@ -76,25 +103,25 @@ theorem Lp.leaf (h : Lp rt S σ0 R m0 8 σ P C N M m) {Xs Rs : List Blk} {ret : 
   exact ⟨hf.state d h1 h2, h.le, h.hM, (hk _ (by simp)).trans h.r13, (hk _ (by simp)).trans h.rbx,
     (hk _ (by simp)).trans h.r14⟩
 
-theorem Rd.leaf (h : Rd rt S σ0 R m0 8 σ P C N M m) {Xs Rs : List Blk} {ret : BitVec 64}
+theorem Rd.leaf (h : Rd rt S σ0 R m0 8 σ P C N M X m) {Xs Rs : List Blk} {ret : BitVec 64}
     {lim : List (Nat × Nat × Nat)} {lf : Leaf}
-    (hf : Lf rt S 560 σ0 [] R (hd m0) m0 σ (bufBlk P C.toNat) (exR P C N M (reg m0 .rdi)) []
+    (hf : Lf rt S 560 σ0 [] R (hd m0) m0 σ (bufBlk P C.toNat) (exR P C N M (reg m0 .rdi) X) []
       (wenv 560 m0 (hdr (hd m0) ++ Xs) Rs m ret) k lim m lf st) (h1 : lf.S.reg .rsp = some (.ptr 0 (d : Int)))
     (h2 : lf.S.reg .rbp = some (.ptr 0 ((560 - 8 : Nat) : Int))) (h3 : keepsAll [.r13, .rbx, .r14] lf.S = true) :
-    Rd rt S σ0 R m0 d σ P C N M st.data := by
+    Rd rt S σ0 R m0 d σ P C N M X st.data := by
   have hk : ∀ r ∈ [Reg64.r13, .rbx, .r14], reg st.data r = reg m r := fun r hr ↦
     hf.hm.regs r _ (of_decide_eq_true (List.all_eq_true.mp h3 r hr))
   have h13 := hk .r13 (by simp)
   exact ⟨hf.state d h1 h2, h.hM, (hk _ (by simp)).trans h.rbx, (hk _ (by simp)).trans h.r14, by rw [h13]; exact h.pos,
-    by rw [h13]; exact h.room⟩
+    by rw [h13]; exact h.room, h.ini⟩
 
 /-- A call that keeps the callee-saved registers. -/
-theorem Rd.back {d' : Nat} (h : Rd rt S σ0 R m0 d σ P C N M m)
+theorem Rd.back {d' : Nat} (h : Rd rt S σ0 R m0 d σ P C N M X m)
     (hs : ∀ r, calleeSaved r = true → reg m1 r = reg m r)
-    (h' : St rt S 560 σ0 [] R (hd m0) m0 d' σ' (bufBlk P C.toNat) (exR P C N M (reg m0 .rdi)) [] m1) :
-    Rd rt S σ0 R m0 d' σ' P C N M m1 :=
+    (h' : St rt S 560 σ0 [] R (hd m0) m0 d' σ' (bufBlk P C.toNat) (exR P C N M (reg m0 .rdi) X) [] m1) :
+    Rd rt S σ0 R m0 d' σ' P C N M X m1 :=
   ⟨h', h.hM, (hs .rbx rfl).trans h.rbx, (hs .r14 rfl).trans h.r14, by rw [hs .r13 rfl]; exact h.pos,
-    by rw [hs .r13 rfl]; exact h.room⟩
+    by rw [hs .r13 rfl]; exact h.room, h.ini⟩
 
 /-- `N` is a length. -/
 theorem Lp.lt (h : Lp rt S σ0 R m0 d σ P C N M m) : N.toNat ≤ C.toNat ∧ C.toNat < 2 ^ 63 :=
@@ -124,45 +151,47 @@ include hp c
 
 omit hp c in
 /-- A new size, and the next round. -/
-theorem next (h : Lp rt S σ0 R m0 8 σ P C N M st.data) (more : More rt S k σ0 R m0 n) (hn : n < N.toNat)
+theorem next (h : Lp rt S σ0 R m0 8 σ P C N M st.data) (hi : Ini C st.data) (more : More rt S k σ0 R m0 n) (hn : n < N.toNat)
     {ret : BitVec 64} {lf : Leaf} {st1 : MachineState}
     (hf : Lf rt S 560 σ0 [] R (hd m0) m0 σ (bufBlk P C.toNat) (exW P C N) [] (wenv 560 m0 (hdr (hd m0) ++ []) []
       st.data ret) k [(0, 472, 480)] st.data lf st1) (x : Sym)
     (hx : x.eval (wenv 560 m0 (hdr (hd m0) ++ []) [] st.data ret) ≠ 0#64)
     (h1 : lf.S.reg .rsp = some (.ptr 0 ((8 : Nat) : Int)))
-    (h2 : lf.S.reg .rbp = some (.ptr 0 ((560 - 8 : Nat) : Int))) (h3 : keepsAll [.r13, .rbx, .r14] lf.S = true)
+    (h2 : lf.S.reg .rbp = some (.ptr 0 ((560 - 8 : Nat) : Int))) (h3 : keepsAll [.r13, .rbx, .r14, .rcx] lf.S = true)
     (h4 : ((List.range 8).all fun i ↦ decide (findWrite 0 (472 + i) lf.S.mem = some (x, i))) = true)
     (hstop : lf.stop = .at 216) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st1 := by
-  have hk : ∀ r ∈ [Reg64.r13, .rbx, .r14], reg st1.data r = reg st.data r := fun r hr ↦
+  have hk : ∀ r ∈ [Reg64.r13, .rbx, .r14, .rcx], reg st1.data r = reg st.data r := fun r hr ↦
     hf.hm.regs r _ (of_decide_eq_true (List.all_eq_true.mp h3 r hr))
   have hpc := hf.pc
   rw [hstop] at hpc
   refine more σ P C N _ st1 hn ⟨((hf.state 8 h1 h2).fadd (hf.fw 472 x 8 (lt8 _) (by decide) h4)).sub (fun q hq ↦ ?_)
     fun _ h ↦ h, h.le, hx, (hk _ (by simp)).trans h.r13, (hk _ (by simp)).trans h.rbx, (hk _ (by simp)).trans h.r14⟩
-    (.inl hpc)
+    (.inl ⟨hpc, hi.of_reg (hk _ (by simp))⟩)
   simp only [exL, exW, List.mem_cons, List.not_mem_nil, or_false] at hq ⊢
   rcases hq with rfl | rfl | rfl | rfl <;> simp
 
-theorem at349 (h : Lp rt S σ0 R m0 8 σ P C N M st.data) (more : More rt S k σ0 R m0 n) (hn : n < N.toNat)
+theorem at349 (h : Lp rt S σ0 R m0 8 σ P C N M st.data) (hi : Ini C st.data) (more : More rt S k σ0 R m0 n) (hn : n < N.toNat)
     (hpc : st.pc = Host.addrOf (k + 349)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hv : ∀ {ret : BitVec 64}, (Sym.load 0 472 8).eval (wenv 560 m0 (hdr (hd m0) ++ []) [] st.data ret) ≠ 0#64 :=
     fun {ret} ↦ by rw [h.st.fl (o := 472) (x := M) (by simp)]; exact h.hM
   exact h.st.go0 (n := 1) c hp w349 hpc 0 (exW P C N) [] [(0, 472, 480)] (hr0 h.st)
-    ⟨fun st1 hf ↦ next h more hn hf (.bin .add .W64 (.load 0 472 8) (.load 0 472 8)) (twice hv hf.hc.1) rfl rfl
+    ⟨fun st1 hf ↦ next h hi more hn hf (.bin .add .W64 (.load 0 472 8) (.load 0 472 8)) (twice hv hf.hc.1) rfl rfl
         (by decide +kernel) (by decide +kernel) rfl,
-      fun st1 hf ↦ next h more hn hf (.lit 18446744073709551615) neg1_ne rfl rfl (by decide +kernel)
+      fun st1 hf ↦ next h hi more hn hf (.lit 18446744073709551615) neg1_ne rfl rfl (by decide +kernel)
         (by decide +kernel) rfl, trivial⟩
 
-theorem at346 (h : Lp rt S σ0 R m0 8 σ P C N M st.data) (more : More rt S k σ0 R m0 n) (hn : n < N.toNat)
+theorem at346 (h : Lp rt S σ0 R m0 8 σ P C N M st.data) (hi : Ini C st.data) (more : More rt S k σ0 R m0 n) (hn : n < N.toNat)
     (hpc : st.pc = Host.addrOf (k + 346)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st :=
   h.st.go0 (n := 1) c hp w346 hpc 0 (exL P C N M) [] [] (hr0 h.st)
-    ⟨fun st1 hf ↦ more σ P C N M st1 hn (h.leaf hf rfl rfl (by decide +kernel)) (.inl hf.pc),
-      fun st1 hf ↦ at349 hp c (h.leaf hf rfl rfl (by decide +kernel)) more hn hf.pc, trivial⟩
+    ⟨fun st1 hf ↦ more σ P C N M st1 hn (h.leaf hf rfl rfl (by decide +kernel))
+        (.inl ⟨hf.pc, hi.of_reg (hf.hm.regs .rcx _ rfl)⟩),
+      fun st1 hf ↦ at349 hp c (h.leaf hf rfl rfl (by decide +kernel)) (hi.of_reg (hf.hm.regs .rcx _ rfl)) more hn hf.pc,
+      trivial⟩
 
-theorem at356 (h : Lp rt S σ0 R m0 8 σ P C N M st.data) (more : More rt S k σ0 R m0 n) (hn : n < N.toNat)
+theorem at356 (h : Lp rt S σ0 R m0 8 σ P C N M st.data) (hi : Ini C st.data) (more : More rt S k σ0 R m0 n) (hn : n < N.toNat)
     (hpc : st.pc = Host.addrOf (k + 356)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   refine h.st.go0 (n := 1) c hp w356 hpc 0 (exW P C N) [] [(0, 472, 480)] (hr0 h.st) ⟨fun st1 hf ↦ ?_, trivial⟩
-  refine next h more hn hf (.ite (.cmp .eq .W8 (.load 0 464 1) (.lit 0)) (.lit 18446744073709551615)
+  refine next h hi more hn hf (.ite (.cmp .eq .W8 (.load 0 464 1) (.lit 0)) (.lit 18446744073709551615)
     (.load 0 472 8)) ?_ rfl rfl (by decide +kernel) (by decide +kernel) rfl
   cases hz : (SBool.cmp .eq .W8 (.load 0 464 1) (.lit 0)).eval (wenv 560 m0 (hdr (hd m0) ++ []) [] st.data
       (Host.addrOf (k + 0)).toBitVec)
@@ -172,7 +201,7 @@ theorem at356 (h : Lp rt S σ0 R m0 8 σ P C N M st.data) (more : More rt S k σ
     exact neg1_ne
 
 /-- **After a read** of RAX bytes. -/
-theorem at329 (D : Deps Rt S tb e s) (h : Rd rt S σ0 R m0 8 σ P C N M st.data)
+theorem at329 (D : Deps Rt S tb e s) (h : Rd rt S σ0 R m0 8 σ P C N M X st.data)
     (hc : (reg st.data .rax).toNat ≤ (reg st.data .r13).toNat) (more : More rt S k σ0 R m0 N.toNat)
     (hpc : st.pc = Host.addrOf (k + 329)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hroom := h.room
@@ -186,7 +215,7 @@ theorem at329 (D : Deps Rt S tb e s) (h : Rd rt S σ0 R m0 8 σ P C N M st.data)
   have h13 : (Sym.load 0 456 8).eval (wenv 560 m0 (hdr (hd m0) ++ []) [] st.data (Host.addrOf (k + 0)).toBitVec) =
       reg m0 .rdi := h.st.fl (o := 456) (by simp)
   have key : ∀ {lf : Leaf} {st1 : MachineState}, Lf rt S 560 σ0 [] R (hd m0) m0 σ (bufBlk P C.toNat)
-      [(488, C), (496, P), (472, M)] [] (wenv 560 m0 (hdr (hd m0) ++ []) [] st.data (Host.addrOf (k + 0)).toBitVec) k
+      [(488, C), (496, P), (472, M), (448, X)] [] (wenv 560 m0 (hdr (hd m0) ++ []) [] st.data (Host.addrOf (k + 0)).toBitVec) k
         [(0, 504, 512)] st.data lf st1 → lf.S.reg .rsp = some (.ptr 0 ((8 : Nat) : Int)) →
       lf.S.reg .rbp = some (.ptr 0 ((560 - 8 : Nat) : Int)) → lf.S.reg .r13 = some (.load 0 456 8) →
       lf.S.reg .rbx = some (.reg .rbx) → lf.S.reg .r14 = some (.bin .add .W64 (.reg .rax) (.reg .r14)) →
@@ -200,7 +229,18 @@ theorem at329 (D : Deps Rt S tb e s) (h : Rd rt S σ0 R m0 8 σ P C N M st.data)
         hf.hm.regs .r14 _ h5⟩
       simp only [exL, List.mem_cons, List.not_mem_nil, or_false] at hq ⊢
       rcases hq with rfl | rfl | rfl | rfl <;> simp
-  refine h.st.go0 (n := 1) c hp w329 hpc 0 [(488, C), (496, P), (472, M)] [] [(0, 504, 512)] (hr0 h.st)
+  -- The initialized bytes' end: the smaller of the old one and the end of the bytes that the read may fill.
+  have ini : ∀ {st1 : MachineState}, reg st1.data .rcx = (Sym.ite (.cmp .ult .W64 (.load 0 448 8) (.load 0 440 8))
+      (.load 0 448 8) (.load 0 440 8)).eval (wenv 560 m0 (hdr (hd m0) ++ []) [] st.data
+        (Host.addrOf (k + 0)).toBitVec) → Ini C st1.data := fun {st1} h1 ↦ by
+    have hX := h.ini
+    have h2 := HashSet.min_le (env := wenv 560 m0 (hdr (hd m0) ++ []) [] st.data (Host.addrOf (k + 0)).toBitVec)
+      (a := .load 0 448 8) (b := .load 0 440 8)
+    rw [h.st.fl (o := 448) (x := X) (by simp)] at h2
+    unfold Ini
+    rw [h1]
+    exact Nat.le_trans h2 hX
+  refine h.st.go0 (n := 1) c hp w329 hpc 0 [(488, C), (496, P), (472, M), (448, X)] [] [(0, 504, 512)] (hr0 h.st)
     ⟨fun st1 hf ↦ ?_, fun st1 hf ↦ ?_, fun st1 hf ↦ ?_, trivial⟩
   · -- The end of the file.
     have h1 := key hf rfl rfl rfl rfl rfl (by decide +kernel)
@@ -211,26 +251,28 @@ theorem at329 (D : Deps Rt S tb e s) (h : Rd rt S σ0 R m0 8 σ P C N M st.data)
       rfl
   all_goals
     have hne : (reg st.data .rax).toNat ≠ 0 := fun h0 ↦ ne64 hf.hc.2.1 (BitVec.eq_of_toNat_eq h0)
-  · exact at356 hp c (key hf rfl rfl rfl rfl rfl (by decide +kernel)) more (by rw [hN]; omega) hf.pc
-  · exact at346 hp c (key hf rfl rfl rfl rfl rfl (by decide +kernel)) more (by rw [hN]; omega) hf.pc
+  · exact at356 hp c (key hf rfl rfl rfl rfl rfl (by decide +kernel)) (ini (hf.hm.regs .rcx _ rfl)) more
+      (by rw [hN]; omega) hf.pc
+  · exact at346 hp c (key hf rfl rfl rfl rfl rfl (by decide +kernel)) (ini (hf.hm.regs .rcx _ rfl)) more
+      (by rw [hN]; omega) hf.pc
 
 /-! ## A read that fails -/
 
 /-- **After a failure**: read again if `errno` is `EINTR`, else the reads end with an error. -/
 theorem failed (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
-    (h : Rd rt S σ0 R m0 8 σ P C N M st.data) (h12 : reg st.data .r12 = P + BitVec.ofNat 64 N.toNat)
+    (h : Rd rt S σ0 R m0 8 σ P C N M X st.data) (h12 : reg st.data .r12 = P + BitVec.ofNat 64 N.toNat)
     (hax : reg st.data .rax = e) (hen : ErrnoOwned σ st.data.dmem e) (hpc : st.pc = Host.addrOf (k + 313))
-    (again : ∀ st', st'.pc = Host.addrOf (k + 304) → Rd rt S σ0 R m0 8 σ P C N M st'.data →
+    (again : ∀ st', st'.pc = Host.addrOf (k + 304) → Rd rt S σ0 R m0 8 σ P C N M X st'.data →
       reg st'.data .r12 = P + BitVec.ofNat 64 N.toNat → OwnSame σ st.data st'.data → Interrupted st.data.dmem e →
       Eventually (step1 Host.exe) (Goal rt S σ0 m0) st') : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   -- What follows once `OS_FUNCTIONS` is std's table.
-  have from318 : ∀ st', st'.pc = Host.addrOf (k + 318) → Rd rt S σ0 R m0 8 σ P C N M st'.data →
+  have from318 : ∀ st', st'.pc = Host.addrOf (k + 318) → Rd rt S σ0 R m0 8 σ P C N M X st'.data →
       reg st'.data .r12 = P + BitVec.ofNat 64 N.toNat → OwnSame σ st.data st'.data →
       WordAt st'.data.dmem osf 8 (la hrkOsTable).toNat →
       reg st'.data .r15 = ((BitVec.ofNat 64 (wordOf st.data.dmem e 4)).setWidth 32).signExtend 64 →
       Eventually (step1 Host.exe) (Goal rt S σ0 m0) st' := fun st1 hpc1 h1 h121 ho1 hosf h15 ↦ by
     obtain ⟨t1, t2⟩ := c.tab_rd h1.st.body
-    refine h1.st.go c hp w318 [] [(osf, 8), (la hrkOsTable, 24)] hpc1 322 (exR P C N M (reg m0 .rdi)) [] [(0, 0, 8)]
+    refine h1.st.go c hp w318 [] [(osf, 8), (la hrkOsTable, 24)] hpc1 322 (exR P C N M (reg m0 .rdi) X) [] [(0, 0, 8)]
       (hr0 h1.st) (fun _ h ↦ nomatch h) .nil (fun r hr ↦ ?_) ⟨rfl, rfl, trivial⟩ (fun w hw ↦ ?_) trivial trivial
       ⟨fun st2 hf ↦ ?_, trivial⟩
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -251,7 +293,7 @@ theorem failed (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Pro
     have ho3 : OwnSame σ st.data st3.data := (ho1.trans ho2).trans fun q _ ↦ by rw [g4]
     have h123 : reg st3.data .r12 = P + BitVec.ofNat 64 N.toNat :=
       ((g3 .r12 rfl).trans (hf.hm.regs .r12 _ rfl)).trans h121
-    refine h3.st.go0 (n := 1) c hp w322 g1 0 (exR P C N M (reg m0 .rdi)) [] [] (hr0 h3.st)
+    refine h3.st.go0 (n := 1) c hp w322 g1 0 (exR P C N M (reg m0 .rdi) X) [] [] (hr0 h3.st)
       ⟨fun st4 hf4 ↦ ?_, fun st4 hf4 ↦ ?_, trivial⟩
     · have hne := of_decide_eq_false (Read.zero8.symm.trans (not_true hf4.hc.1))
       have hin : Interrupted st.data.dmem e := by
@@ -283,7 +325,7 @@ theorem failed (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Pro
       (Host.addrOf (k + 0)).toBitVec) = ((BitVec.ofNat 64 (wordOf st.data.dmem e 4)).setWidth 32).signExtend 64 :=
     Read.errno_load (Env.base_eq (n := 4) rfl) hen.1
   have hosf := c.osf_rd h.st.body.kept
-  refine h.st.go c hp w313 [] [(osf, 8), (e, 4)] hpc 0 (exR P C N M (reg m0 .rdi)) [] [] (hr0 h.st)
+  refine h.st.go c hp w313 [] [(osf, 8), (e, 4)] hpc 0 (exR P C N M (reg m0 .rdi) X) [] [] (hr0 h.st)
     (fun _ h ↦ nomatch h) .nil (fun r hr ↦ ?_) ⟨rfl, trivial⟩ (fun _ h ↦ nomatch h)
     ⟨hax.trans (BitVec.add_zero _).symm, trivial⟩ trivial ⟨fun st1 hf ↦ ?_, fun st1 hf ↦ ?_, trivial⟩
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -294,7 +336,7 @@ theorem failed (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Pro
     have h1 := h.leaf hf (d := 8) rfl rfl (by decide +kernel)
     have ho1 := hf.own c h.st.body rfl fun _ h ↦ nomatch h
     have hosf1 := c.osf_rd h1.st.body.kept
-    refine h1.st.go c hp w325 [(osf, 8)] [] hf.pc 0 (exR P C N M (reg m0 .rdi)) [] [(2, 0, 8)] (hr0 h1.st)
+    refine h1.st.go c hp w325 [(osf, 8)] [] hf.pc 0 (exR P C N M (reg m0 .rdi) X) [] [(2, 0, 8)] (hr0 h1.st)
       (fun x hx ↦ ?_) (List.pairwise_singleton _ _) (fun _ h ↦ nomatch h) ⟨rfl, trivial⟩ (fun _ h ↦ nomatch h) trivial
       trivial ⟨fun st2 hf2 ↦ ?_, trivial⟩
     · rw [List.mem_singleton] at hx
@@ -320,14 +362,14 @@ theorem failed (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Pro
 /-- **The read**, by the results that std may still repeat. -/
 theorem reads (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (more : More rt S k σ0 R m0 N.toNat) : ∀ n σ (st : MachineState), Rt.Left σ st.data.dmem n →
-      Rd rt S σ0 R m0 8 σ P C N M st.data → reg st.data .r12 = P + BitVec.ofNat 64 N.toNat →
+      Rd rt S σ0 R m0 8 σ P C N M X st.data → reg st.data .r12 = P + BitVec.ofNat 64 N.toNat →
       st.pc = Host.addrOf (k + 304) → Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   intro n
   induction n using Nat.strongRecOn with
   | ind n ih =>
   intro σ st hn h h12 hpc
   refine h.st.goS (n := 1) (l := "read") c hp w304 (by unfold Slot; decide +kernel) rfl hpc 310
-    (exR P C N M (reg m0 .rdi)) [] [(0, 0, 8)] (hr0 h.st) ⟨fun st1 hf ↦ ?_, trivial⟩
+    (exR P C N M (reg m0 .rdi) X) [] [(0, 0, 8)] (hr0 h.st) ⟨fun st1 hf ↦ ?_, trivial⟩
   have hS := D.read.2
   have h1 := h.leaf hf (d := 0) rfl rfl (by decide +kernel)
   have hn1 := Rt.frame _ _ _ _ hn (hf.own c h.st.body rfl fun _ h ↦ nomatch h)
@@ -349,7 +391,7 @@ theorem reads (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Prov
     rw [addr_add]
     exact h1.st.buf_in (fun _ h ↦ h) (by omega)
   have h2 := h1.st.call c hS e2 g2 (L' := []) (by rw [List.append_nil]) [] [] (fun _ h ↦ h.elim)
-    (exR P C N M (reg m0 .rdi)) [] rfl rfl rfl (fun _ h ↦ h) fun _ h ↦ h
+    (exR P C N M (reg m0 .rdi) X) [] rfl rfl rfl (fun _ h ↦ h) fun _ h ↦ h
   rw [List.append_nil] at h2
   have h3 := h1.back e1.post.1.1 h2
   have h123 : reg st2.data .r12 = P + BitVec.ofNat 64 N.toNat :=
@@ -357,7 +399,7 @@ theorem reads (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Prov
   have h13 : reg st2.data .r13 = reg st1.data .r13 := e1.post.1.1 .r13 rfl
   have hneg : BitVec.ofNat 64 18446744073709551615 = -1#64 := Read.ofNat_neg1 (by decide)
   refine h3.st.goS (n := 1) (l := "__errno_location") c hp w310 (by unfold Slot; decide +kernel) rfl (g1.trans hf.pc.2)
-    313 (exR P C N M (reg m0 .rdi)) [] [(0, 0, 8)] (hr0 h3.st) ⟨fun st3 hf3 ↦ ?_, fun st3 hf3 ↦ ?_, trivial⟩
+    313 (exR P C N M (reg m0 .rdi) X) [] [(0, 0, 8)] (hr0 h3.st) ⟨fun st3 hf3 ↦ ?_, fun st3 hf3 ↦ ?_, trivial⟩
   · -- A count.
     have hne := of_decide_eq_false (eq64.symm.trans (not_true hf3.hc.1))
     have h4 := h3.leaf hf3 (d := 8) rfl rfl (by decide +kernel)
@@ -383,9 +425,9 @@ theorem reads (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Prov
 
 /-- The address and the size, at most `2 ^ 63 - 1`. -/
 theorem at296 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
-    (more : More rt S k σ0 R m0 N.toNat) (h : Rd rt S σ0 R m0 8 σ P C N M st.data)
+    (more : More rt S k σ0 R m0 N.toNat) (h : Rq rt S σ0 R m0 8 σ P C N M st.data)
     (hpc : st.pc = Host.addrOf (k + 296)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
-  refine h.st.go0 (n := 1) c hp w296 hpc 0 (exR P C N M (reg m0 .rdi)) [] [(0, 448, 456)] (hr0 h.st)
+  refine h.st.go0 (n := 1) c hp w296 hpc 0 (exQ P C N M (reg m0 .rdi)) [] [(0, 448, 456)] (hr0 h.st)
     ⟨fun st1 hf ↦ ?_, trivial⟩
   have h13 := hf.hm.regs .r13 (.ite (.not (.cmp .ult .W64 (.reg .r13) (.lit 9223372036854775807)))
     (.lit 9223372036854775807) (.reg .r13)) rfl
@@ -400,16 +442,17 @@ theorem at296 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Prov
     rw [h.st.fl (o := 496) (x := P) (by simp)]
     show reg st.data .r14 + P = _
     rw [h.r14, ofNat_self, BitVec.add_comm]
-  have h1 : Rd rt S σ0 R m0 8 σ P C N M st1.data := ⟨hf.state 8 rfl rfl, h.hM, (hf.hm.regs .rbx _ rfl).trans h.rbx,
-    (hf.hm.regs .r14 _ rfl).trans h.r14, p2', by omega⟩
+  have h1 : Rd rt S σ0 R m0 8 σ P C N M (reg st.data .rcx) st1.data :=
+    ⟨(hf.state 8 rfl rfl).fadd (hf.fw 448 (.reg .rcx) 8 (lt8 _) (by decide) (by decide +kernel)), h.hM,
+      (hf.hm.regs .rbx _ rfl).trans h.rbx, (hf.hm.regs .r14 _ rfl).trans h.r14, p2', by omega, h.ini⟩
   obtain ⟨n, hn⟩ := Rt.total _ _ h1.st.body.at_.1
   exact reads hp c D hi more n σ st1 hn h1 h12 hf.pc
 
 /-- The size, at most the next read's. -/
 theorem at290 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
-    (more : More rt S k σ0 R m0 N.toNat) (h : Rd rt S σ0 R m0 8 σ P C N M st.data)
+    (more : More rt S k σ0 R m0 N.toNat) (h : Rq rt S σ0 R m0 8 σ P C N M st.data)
     (hpc : st.pc = Host.addrOf (k + 290)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
-  refine h.st.go0 (n := 1) c hp w290 hpc 0 (exR P C N M (reg m0 .rdi)) [] [(0, 440, 448)] (hr0 h.st)
+  refine h.st.go0 (n := 1) c hp w290 hpc 0 (exQ P C N M (reg m0 .rdi)) [] [(0, 440, 448)] (hr0 h.st)
     ⟨fun st1 hf ↦ ?_, trivial⟩
   have h13 := hf.hm.regs .r13 (.ite (.not (.cmp .ult .W64 (.reg .r13) (.load 0 472 8))) (.load 0 472 8) (.reg .r13)) rfl
   obtain ⟨p1, p2⟩ := Read.pick (env := wenv 560 m0 (hdr (hd m0) ++ []) [] st.data (Host.addrOf (k + 0)).toBitVec)
@@ -420,11 +463,13 @@ theorem at290 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Prov
     rw [h.st.fl (o := 472) (x := M) (by simp)]
     exact Nat.pos_of_ne_zero fun h0 ↦ h.hM (BitVec.eq_of_toNat_eq h0))) (congrArg BitVec.toNat h13).symm
   exact at296 hp c D hi more ⟨hf.state 8 rfl rfl, h.hM, (hf.hm.regs .rbx _ rfl).trans h.rbx,
-    (hf.hm.regs .r14 _ rfl).trans h.r14, p2', by omega⟩ hf.pc
+    (hf.hm.regs .r14 _ rfl).trans h.r14, p2', by omega, h.ini.of_reg (hf.hm.regs .rcx _ rfl)⟩ hf.pc
 
-/-- **At least 32 bytes are free.** -/
+/-- **At least 32 bytes are free.** The slice up to the end of the initialized bytes is in the block, so its check
+passes. -/
 theorem at274 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
-    (more : More rt S k σ0 R m0 N.toNat) (h : Lp rt S σ0 R m0 8 σ P C N M st.data) (hfree : 32 ≤ C.toNat - N.toNat)
+    (more : More rt S k σ0 R m0 N.toNat) (h : Lp rt S σ0 R m0 8 σ P C N M st.data) (hin : Ini C st.data)
+    (hfree : 32 ≤ C.toNat - N.toNat)
     (hpc : st.pc = Host.addrOf (k + 274)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   obtain ⟨hle, hlt⟩ := h.lt
   have e1 : ((Sym.bin .add .W64 (.reg .r14) (.lit 32)).eval
@@ -437,46 +482,49 @@ theorem at274 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Prov
     rw [sub64]
     show (reg st.data .rbx - reg st.data .r14).toNat = _
     rw [h.rbx, h.r14, PerfCores.nsub hle]
+  have e3 : N.toNat + 32 < (reg st.data .rcx).toNat → ((Sym.bin .sub .W64 (.reg .rcx) (.reg .r14)).eval
+      (wenv 560 m0 (hdr (hd m0) ++ []) [] st.data (Host.addrOf (k + 0)).toBitVec)).toNat =
+        (reg st.data .rcx).toNat - N.toNat := fun h2 ↦ by
+    rw [sub64]
+    show (reg st.data .rcx - reg st.data .r14).toNat = _
+    rw [h.r14, PerfCores.nsub (by omega)]
   have mk : ∀ {lf : Leaf} {st1 : MachineState}, Lf rt S 560 σ0 [] R (hd m0) m0 σ (bufBlk P C.toNat) (exL P C N M) []
       (wenv 560 m0 (hdr (hd m0) ++ []) [] st.data (Host.addrOf (k + 0)).toBitVec) k [(0, 0, 8), (0, 440, 464)] st.data
         lf st1 → lf.S.reg .rsp = some (.ptr 0 ((8 : Nat) : Int)) →
       lf.S.reg .rbp = some (.ptr 0 ((560 - 8 : Nat) : Int)) → lf.S.reg .rbx = some (.reg .rbx) →
-      lf.S.reg .r14 = some (.reg .r14) →
+      lf.S.reg .r14 = some (.reg .r14) → lf.S.reg .rcx = some (.reg .rcx) →
       ((List.range 8).all fun i ↦ decide (findWrite 0 (456 + i) lf.S.mem = some (.reg .r13, i))) = true →
       0 < (reg st1.data .r13).toNat → N.toNat + (reg st1.data .r13).toNat ≤ C.toNat →
-      Rd rt S σ0 R m0 8 σ P C N M st1.data := fun {lf st1} hf h1 h2 h3 h4 h5 h6 h7 ↦ by
+      Rq rt S σ0 R m0 8 σ P C N M st1.data := fun {lf st1} hf h1 h2 h3 h4 h8 h5 h6 h7 ↦ by
     have w1 := hf.fw 456 (.reg .r13) 8 (lt8 _) (by decide) h5
     rw [show (Sym.reg .r13).eval (wenv 560 m0 (hdr (hd m0) ++ []) [] st.data (Host.addrOf (k + 0)).toBitVec) =
       reg m0 .rdi from h.r13] at w1
     refine ⟨((hf.state 8 h1 h2).fadd w1).sub (fun q hq ↦ ?_) fun _ h ↦ h, h.hM, (hf.hm.regs .rbx _ h3).trans h.rbx,
-      (hf.hm.regs .r14 _ h4).trans h.r14, h6, h7⟩
-    simp only [exR, exL, List.mem_cons, List.not_mem_nil, or_false] at hq ⊢
+      (hf.hm.regs .r14 _ h4).trans h.r14, h6, h7, hin.of_reg (hf.hm.regs .rcx _ h8)⟩
+    simp only [exQ, exL, List.mem_cons, List.not_mem_nil, or_false] at hq ⊢
     rcases hq with rfl | rfl | rfl | rfl | rfl <;> simp
   refine h.st.go0 (n := 1) c hp w274 hpc 0 (exL P C N M) [] [(0, 0, 8), (0, 440, 464)] (hr0 h.st)
     ⟨fun st1 hf ↦ ?_, fun st1 hf ↦ ?_, fun st1 hf ↦ ?_, trivial⟩
   · have h13 : (reg st1.data .r13).toNat = C.toNat - N.toNat :=
       (congrArg BitVec.toNat (hf.hm.regs .r13 (.bin .sub .W64 (.reg .rbx) (.reg .r14)) rfl)).trans e2
-    exact at290 hp c D hi more (mk hf rfl rfl rfl rfl (by decide +kernel) (by omega) (by omega)) hf.pc
-  · -- A slice's bound, which the code checks.
-    have h1 := hf.state 8 rfl rfl
-    exact h1.go0 (n := 1) c hp w466 hf.pc 471 [] [] [(0, 0, 8)] (hr0 h1) ⟨fun st2 hf2 ↦
-      .done _ (.inr ⟨"_RNvNtNtCskADBYZwJmSU_4core5slice5index16slice_index_fail", by decide +kernel, hf2.pc.1⟩),
-        trivial⟩
+    exact at290 hp c D hi more (mk hf rfl rfl rfl rfl rfl (by decide +kernel) (by omega) (by omega)) hf.pc
+  · -- The slice's bound check does not fail.
+    have h2 := ugt64 hf.hc.2.1
+    rw [e1] at h2
+    have h3 := HashSet.max_lt hf.hc.1
+    rw [e2, e3 h2] at h3
+    have hin' : (reg st.data .rcx).toNat ≤ C.toNat := hin
+    omega
   · have h2 := ugt64 hf.hc.2.1
     rw [e1] at h2
     have h3 := le_max hf.hc.1
     rw [e2] at h3
-    have e3 : ((Sym.bin .sub .W64 (.reg .rcx) (.reg .r14)).eval (wenv 560 m0 (hdr (hd m0) ++ []) [] st.data
-        (Host.addrOf (k + 0)).toBitVec)).toNat = (reg st.data .rcx).toNat - N.toNat := by
-      rw [sub64]
-      show (reg st.data .rcx - reg st.data .r14).toNat = _
-      have h2' : N.toNat + 32 < (reg st.data .rcx).toNat := h2
-      rw [h.r14, PerfCores.nsub (by omega)]
+    have e3 := e3 h2
     have h2' : N.toNat + 32 < (reg st.data .rcx).toNat := h2
     have h13 : (reg st1.data .r13).toNat = (reg st.data .rcx).toNat - N.toNat :=
       (congrArg BitVec.toNat (hf.hm.regs .r13 (.bin .sub .W64 (.reg .rcx) (.reg .r14)) rfl)).trans e3
     rw [e3] at h3
-    exact at296 hp c D hi more (mk hf rfl rfl rfl rfl (by decide +kernel) (by omega) (by omega)) hf.pc
+    exact at296 hp c D hi more (mk hf rfl rfl rfl rfl rfl (by decide +kernel) (by omega) (by omega)) hf.pc
 
 /-- **The new block**, of `X` bytes at `q`, is the `Vec`'s. -/
 theorem blocked (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
@@ -500,8 +548,12 @@ theorem blocked (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Pr
     show (reg st.data .r15 - reg st.data .r14).toNat = _
     rw [h15, h14, PerfCores.nsub (by omega)]
   refine at290 hp c D hi more ⟨((((hf.state 8 rfl rfl).fadd w1).fadd w2).fadd w3).sub (fun x hx ↦ ?_) fun _ h ↦ h, hM,
-    (hf.hm.regs .rbx _ rfl).trans h15, (hf.hm.regs .r14 _ rfl).trans h14, by omega, by omega⟩ hf.pc
-  simp only [exR, List.mem_cons, List.not_mem_nil, or_false] at hx ⊢
+    (hf.hm.regs .rbx _ rfl).trans h15, (hf.hm.regs .r14 _ rfl).trans h14, by omega, by omega, ?_⟩ hf.pc
+  swap
+  · unfold Ini
+    rw [show reg st1.data .rcx = reg st.data .r14 from hf.hm.regs .rcx _ rfl, h14]
+    omega
+  simp only [exQ, List.mem_cons, List.not_mem_nil, or_false] at hx ⊢
   rcases hx with rfl | rfl | rfl | rfl | rfl <;> simp
 
 /-- **The growth succeeded**: the word at `8` is `0`. -/
@@ -524,13 +576,13 @@ theorem grown (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Prov
 
 /-- **Fewer than 32 bytes free**: the `Vec` grows. AL says whether they are. -/
 theorem at245 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
-    (more : More rt S k σ0 R m0 N.toNat) (h : Lp rt S σ0 R m0 8 σ P C N M st.data)
+    (more : More rt S k σ0 R m0 N.toNat) (h : Lp rt S σ0 R m0 8 σ P C N M st.data) (hin : Ini C st.data)
     (hal : (reg st.data .rax).setWidth 8 = 0#8 → 32 ≤ C.toNat - N.toNat) (hpc : st.pc = Host.addrOf (k + 245)) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   obtain ⟨hle, hlt⟩ := h.lt
   refine h.st.go0 (n := 1) c hp w245 hpc 263 (exL P C N M) [] [(0, 0, 8), (0, 432, 440)] (hr0 h.st)
     ⟨fun st1 hf ↦ ?_, fun st1 hf ↦ ?_, fun st1 hf ↦ ?_, trivial⟩
-  · exact at274 hp c D hi more (h.leaf hf rfl rfl (by decide +kernel))
+  · exact at274 hp c D hi more (h.leaf hf rfl rfl (by decide +kernel)) (hin.of_reg (hf.hm.regs .rcx _ rfl))
       (hal (of_decide_eq_true (Read.zero8.symm.trans hf.hc.1))) hf.pc
   · have h1 := h.leaf hf (d := 8) rfl rfl (by decide +kernel)
     refine at410 hp c D (h1.st.sub (fun q hq ↦ ?_) fun _ h ↦ h) hle h1.r13 hf.pc
@@ -698,6 +750,11 @@ theorem at226 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Prov
     have g3 := le64 (al_zero g2)
     rw [sub64, hC', hN', PerfCores.nsub hle] at g3
     exact g3
+  have ini : ∀ {st3 : MachineState}, reg st3.data .rcx = (Sym.load 0 504 8).eval
+      (wenv 560 m0 (hdr (hd m0) ++ []) [] st2.data (Host.addrOf (k + 0)).toBitVec) → Ini C' st3.data := fun h1 ↦ by
+    unfold Ini
+    rw [h1, hN']
+    exact hle
   have more' : N.toNat < N'.toNat → More rt S k σ0 R m0 N'.toNat := fun g σ P C N M st hn ↦ more σ P C N M st (by omega)
   refine h3.go0 (n := 1) c hp w230 h2 0 (exL P' C' N' M) [] [] (hr0 h3) ⟨fun st3 hf3 ↦ ?_, fun st3 hf3 ↦ ?_,
     fun st3 hf3 ↦ ?_, fun st3 hf3 ↦ ?_, fun st3 hf3 ↦ ?_, trivial⟩
@@ -715,16 +772,18 @@ theorem at226 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Prov
     rw [show reg st3.data .r12 = 0#64 from hf3.hm.regs .r12 _ rfl]
     rfl
   · have hN := longer hf3.hc.2.2.1 hf3.hc.2.1
-    exact at245 hp c D hi (more' hN) (head hf3 rfl rfl rfl rfl rfl) (room (hf3.hm.regs .rax _ rfl)) hf3.pc
+    exact at245 hp c D hi (more' hN) (head hf3 rfl rfl rfl rfl rfl) (ini (hf3.hm.regs .rcx _ rfl))
+      (room (hf3.hm.regs .rax _ rfl)) hf3.pc
   · have hN := longer hf3.hc.2.2.2.1 hf3.hc.2.2.1
     exact more σ' P' C' N' M st3 hN (head hf3 rfl rfl rfl rfl rfl) (.inr hf3.pc)
   · have hN := longer hf3.hc.2.2.2.1 hf3.hc.2.2.1
-    exact at245 hp c D hi (more' hN) (head hf3 rfl rfl rfl rfl rfl) (room (hf3.hm.regs .rax _ rfl)) hf3.pc
+    exact at245 hp c D hi (more' hN) (head hf3 rfl rfl rfl rfl rfl) (ini (hf3.hm.regs .rcx _ rfl))
+      (room (hf3.hm.regs .rax _ rfl)) hf3.pc
 
 /-! ## The rounds -/
 
 theorem at216 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
-    (more : More rt S k σ0 R m0 N.toNat) (h : Lp rt S σ0 R m0 8 σ P C N M st.data)
+    (more : More rt S k σ0 R m0 N.toNat) (h : Lp rt S σ0 R m0 8 σ P C N M st.data) (hin : Ini C st.data)
     (hpc : st.pc = Host.addrOf (k + 216)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have room : ∀ {st1 : MachineState}, reg st1.data .rax = (Sym.bin .merge .W8 (.reg .rax) (.ite (.cmp .ult .W64
       (.bin .sub .W64 (.reg .rbx) (.reg .r14)) (.lit 32)) (.lit 1) (.lit 0))).eval
@@ -737,14 +796,16 @@ theorem at216 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Prov
         (Host.addrOf (k + 0)).toBitVec) = N from h.r14, PerfCores.nsub h.le] at g3
     exact g3
   exact h.st.go0 (n := 1) c hp w216 hpc 0 (exL P C N M) [] [] (hr0 h.st)
-    ⟨fun st1 hf ↦ at245 hp c D hi more (h.leaf hf rfl rfl (by decide +kernel)) (room (hf.hm.regs .rax _ rfl)) hf.pc,
-      fun st1 hf ↦ at245 hp c D hi more (h.leaf hf rfl rfl (by decide +kernel)) (room (hf.hm.regs .rax _ rfl)) hf.pc,
+    ⟨fun st1 hf ↦ at245 hp c D hi more (h.leaf hf rfl rfl (by decide +kernel)) (hin.of_reg (hf.hm.regs .rcx _ rfl))
+        (room (hf.hm.regs .rax _ rfl)) hf.pc,
+      fun st1 hf ↦ at245 hp c D hi more (h.leaf hf rfl rfl (by decide +kernel)) (hin.of_reg (hf.hm.regs .rcx _ rfl))
+        (room (hf.hm.regs .rax _ rfl)) hf.pc,
       fun st1 hf ↦ at226 hp c D hi more (h.leaf hf rfl rfl (by decide +kernel)) hf.pc, trivial⟩
 
 /-- **The rounds end**: each makes the `Vec` longer, and a block has fewer than `2 ^ 63` bytes. -/
 theorem rounds (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) :
     ∀ μ σ P C N M (st : MachineState), 2 ^ 63 - N.toNat = μ → Lp rt S σ0 R m0 8 σ P C N M st.data →
-      (st.pc = Host.addrOf (k + 216) ∨ st.pc = Host.addrOf (k + 226)) →
+      (st.pc = Host.addrOf (k + 216) ∧ Ini C st.data ∨ st.pc = Host.addrOf (k + 226)) →
         Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   intro μ
   induction μ using Nat.strongRecOn with
@@ -754,7 +815,7 @@ theorem rounds (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Pro
   have more : More rt S k σ0 R m0 N.toNat := fun σ' P' C' N' M' st' hn h' hpc' ↦ by
     have hl' := h'.lt
     exact ih (2 ^ 63 - N'.toNat) (by omega) σ' P' C' N' M' st' rfl h' hpc'
-  exact hpc.elim (at216 hp c D hi more h) (at226 hp c D hi more h)
+  exact hpc.elim (fun h1 ↦ at216 hp c D hi more h h1.2 h1.1) (at226 hp c D hi more h)
 
 end
 

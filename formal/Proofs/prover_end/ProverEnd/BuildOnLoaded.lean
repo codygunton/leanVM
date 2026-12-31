@@ -2,6 +2,7 @@ module
 
 public import ProverEnd.CallOnFile
 public import ProverX64V3Clmul.Execute.ExecOnce.ProveBuildEach
+public import ProverX64V3Clmul.Shim.StartK.RandomStateMasked
 import ProverX64V3Clmul.Execute.ExecOnce.ProveStacks
 import ProverAsm.Heavy
 
@@ -12,8 +13,8 @@ import ProverAsm.Heavy
 and to the packet at 2656 and at 2658, for one state of the pool and one witness, with each stop of the build after the cuts that it passed; or it is at no state at 118 with `BuildStart`, and Prove returned or it is at a listed state (`BuildOrEnd`). `prove_build_of_call`: the same with the
 call as one premise (`CallOnFile`).
 
-**The premises are those of `prove_run_on_loaded`**; `hmd` asks `eventsFit` for `md = .alloc` only. `DfKept` asks that each step of the machine keeps the direction flag: a library with one `std` does not meet it. The random keys: `RandomStateSpec` has no end for a refused request for
-random bytes, and it is not known that it can hold.
+**The premises are those of `prove_run_on_loaded`**; `hmd` asks `eventsFit` for `md = .alloc` only. `DfKept` asks that each step of the machine keeps the direction flag: a library with one `std` does not meet it. The random keys: `RandomStateMasked`, for memory with the
+path's constant, has no end for a refused request for random bytes, and it is not known that it can hold; `start`'s contract at Prove's call comes from it (`startEnds_of_keys`).
 
 **Not said**: what `prove_build_each` does not say, and that a file passes `proverFileOk`.
 -/
@@ -28,7 +29,7 @@ open ProverAsm.Model.Orch (Callees)
 open NativeRustc.ElfWitness (Sizes FlatSec)
 open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.DispKit (Trace)
-open ProverX64V3Clmul.Shim.StartK (RandomStateSpec startWrites startSpec_of_library)
+open ProverX64V3Clmul.Shim.StartK (RandomStateMasked startWrites startEnds_of_keys startEnds_of_keys_or)
 
 -- a witness in the imports has a concrete `Host`; these theorems are for every host and for every layout
 set_option linter.concreteInstances false
@@ -41,13 +42,13 @@ theorem prove_build_of_call [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAs
     (W : RunPlaces b.k cd k ks ke) (F : CallOnFile b x R tb cell off M t)
     (hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (hdk : DfKept) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (hSw : b.rt.budget + 51888 ≤ Sw)
-    (hrk : RandomStateSpec b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+    (hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
     (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex)
     {r : Nat → MachineState} (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) : BuildOrEnd md C₀ b tb off cd M t x (replayFactsOf hex) r := by
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibrary_of_stacks hRC hdk hS hSw
   obtain ⟨_, _, _, _, _, E⟩ := F.secs
-  exact prove_build_each hmd F.list F.more W.prove W.execution W.once W.segments W.walk F.link E F.exec F.objects B hge h1 h2 h3 F.legal F.apart hv hρ (startSpec_of_library F.list B F.tables hrk) hex
-    (replayFactsOf hex) (replayParts_of_execute hex _) hr h0
+  exact prove_build_each hmd F.list F.more W.prove W.execution W.once W.segments W.walk F.link E F.exec F.objects B hge h1 h2 h3 F.legal F.apart hv hρ
+    (startEnds_of_keys F.list B F.tables hrk F.legal.image) hex (replayFactsOf hex) (replayParts_of_execute hex _) hr h0
 
 /-- **One execution of Prove in a process that loaded a checked file**, for each call, first or later: the build from its start; or no state at 118 with `BuildStart`, and a return of Prove or a listed state (`BuildOrEnd`). -/
 theorem prove_build_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
@@ -69,8 +70,8 @@ theorem prove_build_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List
       -- The library's contracts and the stacks.
       (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (_hdk : DfKept) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
       (_hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (_hSw : b.rt.budget + 51888 ≤ Sw)
-      -- The random keys. There is no end for a refused request for random bytes.
-      (_hrk : RandomStateSpec b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+      -- The random keys, for memory with the path's constant. There is no end for a refused request for random bytes.
+      (_hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
       -- The input, and the statement's executor halts on it.
       (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex)
       -- `r` is one execution from the entry, which goes on as long as the machine can step.

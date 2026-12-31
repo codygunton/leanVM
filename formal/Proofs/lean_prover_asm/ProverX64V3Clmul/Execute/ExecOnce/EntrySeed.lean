@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Model.End.CallShape
 public import ProverX64V3Clmul.Execute.ExecOnce.SegCall1229
 public import ProverX64V3Clmul.Execute.ExecOnce.SrcCall
 public import ProverAsm.Model.End.Repr
@@ -23,12 +24,13 @@ of `c`'s entry alone. The witness's blocks are its elements' (`elemsBlocks`), or
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Statement (SliceAt)
 open ProverAsm.Statement.TranscriptTier (Region VecHdr VecHdrAt InRegions)
 open ProverAsm.Model.Execute
 open ProverAsm.Model.End
-open ProverAsm.Model.End.Repr (shimRepr restrict restrict_eq)
+open ProverAsm.Model.End.Repr (restrict restrict_eq)
 open ProverX64V3Clmul.Execute.WalkMem (lanesBytes)
 open LeanVM.Parameters (E)
 
@@ -40,7 +42,7 @@ private theorem off_add (a : BitVec 64) (o i : Nat) :
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
 /-- **The columns of a witness element are within their capacity**, the word at `24`. -/
-theorem shimRepr_cap {d : DataMem} {e : BitVec 64} {x : String × List (List E)} (h : shimRepr.witnessElem d e x) :
+theorem shimRepr_cap [CallShape] {d : DataMem} {e : BitVec 64} {x : String × List (List E)} (h : callRepr.witnessElem d e x) :
     ∃ cap, WordAt d (e + 24#64) 8 cap ∧ x.2.length ≤ cap := by
   have h : ProverAsm.Model.End.Repr.ElemAt (restrict d ((e, 48) :: elemBlocks d e)) e x := h
   obtain ⟨hm, -, hc⟩ := h
@@ -63,8 +65,8 @@ private theorem win_noWrap {a : BitVec 64} {n m o k : Nat} (h : NoWrap a n) (h1 
   omega
 
 /-- **The witness's array**: its names, its columns' addresses and numbers. -/
-theorem witOf_slice {c : Call} {w : List (String × List (List E))} (hnm : c.names = w.map (·.1))
-    (hw : SliceAt 48 8 shimRepr.witnessElem c.m0.dmem c.wit.toNat w) : WitOf c w (witWe c) := by
+theorem witOf_slice [CallShape] {c : Call} {w : List (String × List (List E))} (hnm : c.names = w.map (·.1))
+    (hw : SliceAt 48 8 callRepr.witnessElem c.m0.dmem c.wit.toNat w) : WitOf c w (witWe c) := by
   have col : ∀ i (hi : i < w.length), (witWe c i).1 ≠ 0 ∧ (witWe c i).2 = w[i].2.length := fun i hi ↦ by
     obtain ⟨a, h0, h1, h2, -⟩ := shimRepr_cols (elem_at hw hi)
     refine ⟨?_, h2.2⟩
@@ -103,8 +105,8 @@ private theorem noWrap_in {wb : List Region} {a : BitVec 64} {n : Nat} (hb : ∀
 open ProverX64V3Clmul.Shim.EntryImage in
 /-- **The witness's columns are in the blocks that hold the witness.** In the memory without a byte that is in none of the blocks, the witness is still there, so none of its
 words has that byte. -/
-theorem witSrc_in {c : Call} {w : List (String × List (List E))} {wb : List Region} (hb : ∀ b ∈ wb, b.1.toNat + b.2 < 2 ^ 64)
-    (hw : ProverX64V3Clmul.Shim.WitnessIn shimRepr c.m0.dmem c.wit.toNat w wb) : WitSrc wb c.m0.dmem w (witWe c) := by
+theorem witSrc_in [CallShape] {c : Call} {w : List (String × List (List E))} {wb : List Region} (hb : ∀ b ∈ wb, b.1.toNat + b.2 < 2 ^ 64)
+    (hw : ProverX64V3Clmul.Shim.WitnessIn callRepr c.m0.dmem c.wit.toNat w wb) : WitSrc wb c.m0.dmem w (witWe c) := by
   intro i hi j hj
   obtain ⟨a, -, h1, -, h3⟩ := shimRepr_cols (elem_at (hw _ fun _ _ _ _ ↦ rfl) hi)
   obtain ⟨v, hv, hq⟩ := h3 j hj
@@ -136,9 +138,9 @@ theorem witSrc_in {c : Call} {w : List (String × List (List E))} {wb : List Reg
   exact ⟨noWrap_in hb r1, v, hv, r1, noWrap_in hb r2, r2, hq⟩
 
 /-- **The witness's columns**, in the elements' blocks. -/
-theorem witSrc_seed {c : Call} {w : List (String × List (List E))}
+theorem witSrc_seed [CallShape] {c : Call} {w : List (String × List (List E))}
     (hnw : ∀ b ∈ elemsBlocks c.m0.dmem c.wit 0 c.n, NoWrap b.1 b.2) (hnm : c.names = w.map (·.1))
-    (hw : SliceAt 48 8 shimRepr.witnessElem c.m0.dmem c.wit.toNat w) :
+    (hw : SliceAt 48 8 callRepr.witnessElem c.m0.dmem c.wit.toNat w) :
     WitSrc (elemsBlocks c.m0.dmem c.wit 0 c.n) c.m0.dmem w (witWe c) := by
   have hn : c.n = w.length := by rw [show c.n = c.names.length from rfl, hnm, List.length_map]
   have f : ∀ {a : BitVec 64} {k v : Nat}, WordAt c.m0.dmem (a + BitVec.ofNat 64 (8 * k)) 8 v →
@@ -148,7 +150,7 @@ theorem witSrc_seed {c : Call} {w : List (String × List (List E))}
       ∀ j (hj : j < w[i].2.length), NoWrap (a + BitVec.ofNat 64 (24 * j)) 24 ∧
         ProverAsm.Model.End.VecIn (InRegions (elemsBlocks c.m0.dmem c.wit 0 c.n)) c.m0.dmem
           (a + BitVec.ofNat 64 (24 * j)) 24 (LanesAt c.m0.dmem) w[i].2[j] := fun i hi ↦ by
-    have he : shimRepr.witnessElem c.m0.dmem (c.entryAt i) w[i] := elem_at hw hi
+    have he : callRepr.witnessElem c.m0.dmem (c.entryAt i) w[i] := elem_at hw hi
     obtain ⟨a, -, h1, h2, h3⟩ := shimRepr_cols he
     obtain ⟨cap, hc, hle⟩ := shimRepr_cap he
     have mem : ∀ {b}, b ∈ elemBlocks c.m0.dmem (c.entryAt i) → b ∈ elemsBlocks c.m0.dmem c.wit 0 c.n := fun hb ↦
@@ -197,8 +199,8 @@ variable [Host] {c : Call} {p : ProverAsm.Model.Shim.Program} {pb : List Region}
 
 /-- **`EntrySeg` from the entry's own facts**: the program of the pinned layout, the witness's columns in the blocks `wb`, the caller's
 `Vec<Lanes>` of length `0` with the buffer `hk`. `hP` is the layout's (`ProgramLaws`). -/
-theorem entrySeg_seed {wb : List Region} {hk : VecHdr} (hP : ProgramLaws shimRepr) (he : Entry c) (hlv : EntryLive c) (hro : EntryRo c) (hlo : LoopRo c)
-    (hI : SegRunImage c.m0.dmem) (hq : EntryReadsOf c wb (hk.block lanesBytes)) (hprog : shimRepr.programAt c.m0.dmem c.prog p pb)
+theorem entrySeg_seed [CallShape] {wb : List Region} {hk : VecHdr} (hP : ProgramLaws callRepr) (he : Entry c) (hlv : EntryLive c) (hro : EntryRo c) (hlo : LoopRo c)
+    (hI : SegRunImage c.m0.dmem) (hq : EntryReadsOf c wb (hk.block lanesBytes)) (hprog : callRepr.programAt c.m0.dmem c.prog p pb)
     (h1 : WitSrc wb c.m0.dmem p.decoded.witness (witWe c)) (h2 : WitOf c p.decoded.witness (witWe c))
     (hbl : ∀ b ∈ hk.block lanesBytes, b ∈ c.σ.live) (hf : hk.ptr ≠ 0 ∧ hk.ptr.toNat % 8 = 0) (hvec : VecHdrAt c.m0.dmem c.vec hk 0) :
     ∃ ctrl N ops, HintMapAt (ProgIn c) c.m0.dmem c.prog p.decoded.hints ctrl N ∧

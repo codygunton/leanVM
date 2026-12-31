@@ -23,6 +23,7 @@ of length 0 is not read. `start` says it. Here a representation of the witness c
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Statement (Input SliceAt)
@@ -36,12 +37,12 @@ open LeanVM.Parameters (E)
 /-! ## The representation -/
 
 /-- **`shimRepr` for a witness whose own blocks are in `L`** and are data memory. -/
-@[expose] public def owned (L : List HeapBlock) : ProgramRepr where
-  progOf := shimRepr.progOf
-  progOf_frame := shimRepr.progOf_frame
-  witnessElem d e x := shimRepr.witnessElem d e x ∧ ∀ b ∈ elemBlocks d e, b ∈ L ∧ Mapped d b.1 b.2
+@[expose] public def owned [CallShape] (L : List HeapBlock) : ProgramRepr where
+  progOf := callRepr.progOf
+  progOf_frame := callRepr.progOf_frame
+  witnessElem d e x := callRepr.witnessElem d e x ∧ ∀ b ∈ elemBlocks d e, b ∈ L ∧ Mapped d b.1 b.2
   witnessElem_frame {d d' e x} h h48 hb := by
-    refine ⟨shimRepr.witnessElem_frame h.1 h48 hb, ?_⟩
+    refine ⟨callRepr.witnessElem_frame h.1 h48 hb, ?_⟩
     rw [elemBlocks_congr h.1 fun b hm i hi ↦ (List.mem_cons.mp hm).elim (fun e ↦ by subst e; exact h48 i hi) fun hm ↦ hb b hm i hi]
     exact fun b hm ↦ ⟨(h.2 b hm).1, fun i hi ↦ by rw [hb b hm i hi]; exact (h.2 b hm).2 i hi⟩
 
@@ -50,15 +51,15 @@ public section
 variable {d : DataMem} {p : BitVec 64} {ws : List (String × List (List E))} {wb L : List HeapBlock}
 
 /-- A slice of `owned L` is one of `shimRepr`, with the elements' own blocks in `L`. -/
-theorem slice_owned (h : SliceAt 48 8 (owned L).witnessElem d p.toNat ws) :
-    SliceAt 48 8 shimRepr.witnessElem d p.toNat ws ∧ ∀ b ∈ elemsBlocks d p 0 ws.length, b ∈ L := by
+theorem slice_owned [CallShape] (h : SliceAt 48 8 (owned L).witnessElem d p.toNat ws) :
+    SliceAt 48 8 callRepr.witnessElem d p.toNat ws ∧ ∀ b ∈ elemsBlocks d p 0 ws.length, b ∈ L := by
   refine ⟨⟨h.1, h.2.1, h.2.2.1, fun i hi ↦ (h.2.2.2 i hi).1⟩, fun b hb ↦ ?_⟩
   obtain ⟨i, hi, hb⟩ := List.mem_flatMap.mp hb
   exact ((elem_at h (by simpa using (List.mem_range'_1.mp hi).2)).2 b hb).1
 
 open ProverX64V3Clmul.Shim.EntryImage in
 /-- **Blocks that hold such a witness have each byte of its own blocks**: without one the witness is not there. -/
-theorem owned_in (hw : WitnessIn (owned L) d p.toNat ws wb) {b : HeapBlock} (hb : b ∈ elemsBlocks d p 0 ws.length) {j : Nat} (hj : j < b.2) :
+theorem owned_in [CallShape] (hw : WitnessIn (owned L) d p.toNat ws wb) {b : HeapBlock} (hb : b ∈ elemsBlocks d p 0 ws.length) {j : Nat} (hj : j < b.2) :
     InRegions wb (b.1 + BitVec.ofNat 64 j) := by
   refine Classical.byContradiction fun hn ↦ ?_
   obtain ⟨i, hi, hb⟩ := List.mem_flatMap.mp hb
@@ -119,17 +120,17 @@ variable [Kraken.Labels] {V : ExecVocab} {Z H O : BitVec 64 → Prop} {σ0 σ : 
   {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {seg : Bool}
 
 omit [Kraken.Labels] in
-theorem inputsOff_owned (h : InputsOff (owned L) H O S σ program bl m) : InputsOff shimRepr H O S σ program bl m := by
+theorem inputsOff_owned [CallShape] (h : InputsOff (owned L) H O S σ program bl m) : InputsOff callRepr H O S σ program bl m := by
   obtain ⟨h1, wb, hw, h2⟩ := h
   exact ⟨h1, wb, fun d' hd ↦ (slice_owned (hw d' hd)).1, h2⟩
 
-theorem cpuPre_owned (h : CpuProvePreGot (owned L) rt S σ x program bl ρ m) : CpuProvePreGot shimRepr rt S σ x program bl ρ m := by
+theorem cpuPre_owned [CallShape] (h : CpuProvePreGot (owned L) rt S σ x program bl ρ m) : CpuProvePreGot callRepr rt S σ x program bl ρ m := by
   obtain ⟨h1, h2, h3, h4, h5, h6, ⟨wb, hw, h7⟩, h8⟩ := h
   exact ⟨h1, h2, h3, h4, h5, (slice_owned h6).1, ⟨wb, fun d' hd ↦ (slice_owned (hw d' hd)).1, h7⟩, h8⟩
 
-/-- **The elements' own blocks at a call of `execute_once`** for `owned L`, `L` live: they are live, have no shared byte and are none of the lanes' buffer. It is a call for `shimRepr`. -/
-theorem _root_.ProverAsm.Contract.Prove.EntryImage.ExecuteOncePre.own (h : ExecuteOncePre V Z σ0 m0 (owned L) rt S σ H x program bl seg m) (hL : ∀ b ∈ L, b ∈ σ.live) :
-    ExecuteOncePre V Z σ0 m0 shimRepr rt S σ H x program bl seg m ∧
+/-- **The elements' own blocks at a call of `execute_once`** for `owned L`, `L` live: they are live, have no shared byte and are none of the lanes' buffer. It is a call for `callRepr`. -/
+theorem _root_.ProverAsm.Contract.Prove.EntryImage.ExecuteOncePre.own [CallShape] (h : ExecuteOncePre V Z σ0 m0 (owned L) rt S σ H x program bl seg m) (hL : ∀ b ∈ L, b ∈ σ.live) :
+    ExecuteOncePre V Z σ0 m0 callRepr rt S σ H x program bl seg m ∧
       ∀ b ∈ elemsBlocks m.dmem (reg m .rdx) 0 program.decoded.witness.length, b ∈ σ.live ∧ ¬ Meets H b ∧ b ∉ onceBuf m := by
   refine ⟨{ h with prog := h.prog, slice := (slice_owned h.slice).1, inputs := inputsOff_owned h.inputs }, fun b hb ↦ ?_⟩
   have hl := hL b ((slice_owned h.slice).2 b hb)
