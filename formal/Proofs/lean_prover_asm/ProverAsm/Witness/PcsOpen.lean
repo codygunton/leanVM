@@ -26,6 +26,8 @@ open ProverAsm.Witness.Commit (OffStackD vtHeads mapped_of mapped_at wordOf_at n
 open ProverAsm.Statement (TablesAt stackOf ApartTables tableRegions vtableRegions dispatchVtables tlsIndexRegions
   RodataSafe)
 
+attribute [local instance] ProverAsm.Witness.WhirPre.labelsW
+
 set_option maxRecDepth 100000
 
 /-- The arguments. -/

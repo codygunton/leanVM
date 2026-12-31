@@ -23,8 +23,6 @@ inspected clauses of the check on the file do not.
 **Not said:** that a file passes `stopsApart`; why a run came to the entry.
 -/
 
-set_option linter.concreteInstances false
-
 namespace ProverAsm.Runtime.X64
 
 open NativeRustc.ElfWitness NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm.Runtime

@@ -132,7 +132,7 @@ def labelAddr (l : Label) : Int64 :=
 
 /-- The GOT slot of the `j`-th of `runtimeSyms` at `0x1800 + 8 j` (`gotSegs`), holding `0x1800`, every
 runtime symbol's label. -/
-instance labels : Kraken.Labels := ⟨fun l ↦ some (if l ∈ gotLabels then Int64.ofNat (0x1800 + 8 * gotLabels.idxOf l) else labelAddr l)⟩
+@[instance_reducible, local instance] def labels : Kraken.Labels := ⟨fun l ↦ some (if l ∈ gotLabels then Int64.ofNat (0x1800 + 8 * gotLabels.idxOf l) else labelAddr l)⟩
 
 /-- The GOT's 13 words, each `0x1800`. -/
 def gotSegs : List (BitVec 64 × List UInt8) :=
