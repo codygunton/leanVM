@@ -24,6 +24,9 @@ import ProverAsm.Heavy
 
 `gaps_of_frozen`: the frozen text gives each gap. So no gap asks more than the frozen text, and if one of them is false, then the frozen text is false.
 `launchSeed_tabReads`, `launchSeed_planOff`, `launchSeed_counts`: facts that the launch itself has. So where such a fact is missing, the frozen clause says that an allocation always fails.
+
+The second and the third clause have the same premise on the environment, `SeedDispatchEnv c`, and both are proved under it. It writes `TOPOLOGY`, which it also reads, so main's `ReadsOff c` does not hold of it
+(`not_readsOff`). The frozen text does not ask `ReadsOff`: only `finish` needs it, and that is after the join. So this module does not use main's `LaunchClause`, which asks it.
 -/
 
 namespace Frozen.P06
