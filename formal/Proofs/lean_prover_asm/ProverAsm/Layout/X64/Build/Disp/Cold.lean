@@ -26,7 +26,7 @@ open NativeRustcX64 NativeRustcX64.Sym
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Statement.Build.X64 ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Layout.X64.Build.T
-open ProverAsm.Runtime.X64.DispSite (cold_site ColdEnd PoolUpAt keptRegs)
+open ProverAsm.Runtime.X64.DispSite (cold_site_call SetupNamed ColdEnd PoolUpAt keptRegs)
 open ProverX64V3Clmul.DispKit (initOk jmpOk onceS callS)
 open ProverX64V3Clmul.Prove.CpuProveExecution (code)
 
@@ -132,10 +132,8 @@ variable [Host] {rt : Runtime} {S Si off n k : Nat} {σ0 σ : RtState} {pool wp 
     Nat}
   {a : BuildArgs} {m0 : MachineData} {st : MachineState}
 
-/-- **The build's first dispatch**, from its test of `POOL`: to a stop inside the setup, or past the test with a pool.
-The memory at
-the test and the memory at the setup's call are two states of the run; `ColdEnd` relates them. -/
-theorem cold_pool {Gs : MachineState → Prop} (hp : Placed code k) {s back s' : Nat} (hok : coldOk s back s' = true)
+/-- **The build's first dispatch, with the setup's call and return named** (`SetupNamed`), from its test of `POOL` to the instruction after the test. The memory at the test and the memory at the setup's call are two states of the run; `ColdEnd` relates them. -/
+theorem cold_pool_call {Gs : MachineState → Prop} (hp : Placed code k) {s back s' : Nat} (hok : coldOk s back s' = true)
     (hup : PoolUpAt rt Si tb off
     (PlAt tb off) Gs)
     (hl : ImageLink proveImage tb) (hi : ImageOffFrame S tb m0) (hc : ColdAt proveImage rt σ0 tb off line m0)
@@ -145,8 +143,8 @@ theorem cold_pool {Gs : MachineState → Prop} (hp : Placed code k) {s back s' :
     (P : PastLAt (some n) rt S σ0 1 pool wp cell (coldScratch tb off line) a (tb + addrOf inTaskDtpoffLabel) m0
       (coldScratch tb off line).lines [] (fun _ ↦ False) σ st.data)
     (hpc : st.pc = Host.addrOf (k + s)) (hrsp : rspOf st.data = rspOf m0) (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (fun e ↦ Gs e ∨ (e.pc = Host.addrOf (k + s') ∧
-      ∃ m σ' p wp', ColdEnd rt Si σ tb off line n (rspOf m0) (PlAt tb off) st.data m e.data σ' p wp')) st := by
+    SetupNamed rt Si tb off n (PlAt tb off) Gs (fun o e ↦ ∃ (c b : MachineState) (σ' : RtState) (p wp' : BitVec 64), o = some (c, b, ⟨σ, line, σ', p, wp'⟩) ∧ e.pc = Host.addrOf (k + s') ∧ e.data.dmem = b.data.dmem ∧
+      ColdEnd rt Si σ tb off line n (rspOf m0) (PlAt tb off) st.data c.data e.data σ' p wp') st := by
   have hS8 : 8 ≤ S := by omega
   have Pa := P.toPast h
   have h1 := h.rtPre.1.1
@@ -175,7 +173,7 @@ theorem cold_pool {Gs : MachineState → Prop} (hp : Placed code k) {s back s' :
   · cases hok'
   rename_i lv lv' hw hw'
   obtain ⟨o1, o2⟩ := Bool.and_eq_true_iff.1 hok'
-  refine cold_site (N := 2888) hp hw o1 hw' o2 hup hn hlt hl hpc hrsp hdf hco P.rt.2.2.1.topo
+  refine cold_site_call (N := 2888) hp hw o1 hw' o2 hup hn hlt hl hpc hrsp hdf hco P.rt.2.2.1.topo
     (fun i hi ↦ (fb _ (inR _ hi)).1) nw (fun q hq ↦ (fb q hq).2) ?_ (by decide) h8 (fun m hr hd hk ↦ ?_) (fun b hb ↦ ?_)
     fun q hq ↦ ?_
   · refine ProverX64V3Clmul.Trace.apart_of_not_inRange (by decide) (by decide) fun i hlt hin ↦ ?_
@@ -191,10 +189,29 @@ theorem cold_pool {Gs : MachineState → Prop} (hp : Placed code k) {s back s' :
     exact h.scratchGPow ⟨_, List.mem_flatMap.2 ⟨0, List.mem_range.2 Nat.one_pos,
         List.mem_cons_of_mem _ List.mem_cons_self⟩, hq⟩
 
-end
+/-- **The build's first dispatch**, from its test of `POOL`: to a stop inside the setup, or past the test with a pool.
+The memory at
+the test and the memory at the setup's call are two states of the run; `ColdEnd` relates them. -/
+theorem cold_pool {Gs : MachineState → Prop} (hp : Placed code k) {s back s' : Nat} (hok : coldOk s back s' = true)
+    (hup : PoolUpAt rt Si tb off
+    (PlAt tb off) Gs)
+    (hl : ImageLink proveImage tb) (hi : ImageOffFrame S tb m0) (hc : ColdAt proveImage rt σ0 tb off line m0)
+    (h : BuildPreAt (some n) rt S σ0 1 pool wp cell tb (coldScratch tb off line) proveBuildLoc a m0) (hn : 2 ≤ n)
+        (hlt : n < 2 ^ 64)
+    (h8 : 8 ≤ Si) (hSi : Si + 8 ≤ S)
+    (P : PastLAt (some n) rt S σ0 1 pool wp cell (coldScratch tb off line) a (tb + addrOf inTaskDtpoffLabel) m0
+      (coldScratch tb off line).lines [] (fun _ ↦ False) σ st.data)
+    (hpc : st.pc = Host.addrOf (k + s)) (hrsp : rspOf st.data = rspOf m0) (hdf : st.data.df = false) :
+    Eventually (step1 Host.exe) (fun e ↦ Gs e ∨ (e.pc = Host.addrOf (k + s') ∧
+      ∃ m σ' p wp', ColdEnd rt Si σ tb off line n (rspOf m0) (PlAt tb off) st.data m e.data σ' p wp')) st :=
+  (cold_pool_call hp hok hup hl hi hc h hn hlt h8 hSi P hpc hrsp hdf).eventually (fun _ ⟨_, _, _, _, _, h, _⟩ ↦ nomatch h) (fun _ ↦ .inl)
+    fun _ _ _ _ _ ⟨_, _, σ', p, wp, _, h1, _, h2⟩ ↦ .inr ⟨h1, _, σ', p, wp, h2⟩
 
 end
 
+end
+
+#guard_axioms cold_pool_call
 #guard_axioms cold_pool
 #guard_axioms site2c_ok
 #guard_axioms site3c_ok

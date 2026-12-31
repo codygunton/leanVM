@@ -17,6 +17,7 @@ import ProverAsm.Heavy
 - `AtWith.pre`: `execute_with`'s precondition there, with `FromEntry` and `ExecuteCall`;
 - `AtWith.rest_back`: from a return with its postcondition the run comes to `prove_execution`'s call, and from *each* return of this call to `cpu::prove`'s return;
 - `AtWith.rest`: from a return with its postcondition the run goes on to where the premise on `prove_execution`'s call ends;
+- `AtWith.rest_back_known`: the same with a fact on the runtime's bytes at that call;
 - **`AtWith.rest_err`**: from a return with an error, which is directive 23, to `cpu::prove`'s return. It has what `execute_with` left (`hR`), as `rest_back` has.
 -/
 
@@ -307,20 +308,20 @@ theorem AtWith.pre (C : Callees (EntryTypes Trace Block)) (h : AtWith k m0 st1) 
     ExecuteWithPre PR rt Sc σ0 x program bl st1.data ∧ FromEntry σ0 m0 σ0 st1.data ∧ ExecuteCall S m0 st1.data :=
   (with_facts (C := C) (XR := noRepr _ _) (K := fun _ ↦ True) (Ex := fun _ _ _ _ _ ↦ True) (fun _ _ _ _ _ _ _ ↦ trivial) hS hpre hρ h).1
 
-/-- **From the return of `execute_with`** with the run `e` to `prove_execution`'s call, and from *each* return of this call with its postcondition to `cpu::prove`'s return. The premises are those of `cpu_prove_mid`.
-That return is at the runtime `rt'`, so it has what `execute_with` left (`hR`). -/
-theorem AtWith.rest_back {ι : Type} (h : AtWith k m0 st1) (hp : Placed code k) (hρ : 1 ≤ (reg m0 .r9).toNat ∧ (reg m0 .r9).toNat ≤ 4)
+/-- **`AtWith.rest_back` with a fact `K` on the runtime's bytes** (`hK`), which holds at the return of `execute_with` (`hKE`), and so at `prove_execution`'s call. Nothing is asked of it after that call. -/
+theorem AtWith.rest_back_known {ι : Type} (h : AtWith k m0 st1) (hp : Placed code k) (hρ : 1 ≤ (reg m0 .r9).toNat ∧ (reg m0 .r9).toNat ≤ 4)
     (hpre : CpuProvePreGot PR rt S σ0 x program bl (reg m0 .r9).toNat m0) {e : Execution (EntryTypes Trace Block)} {ks : Blocks}
     (hrun : C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks))
     {Ex : List HeapBlock → MachineData → MachineData → List HeapBlock → List HeapBlock → Prop}
     {XR' : ι → ExecRepr Trace Block}
     (hX : ∀ {d a e bl}, XR.execAt d a e bl → ∃ i, (XR' i).execAt d a e bl) (hL : ∀ i {d p n ks}, XR.lanesAt d p n ks → (XR' i).lanesAt d p n ks)
+    {K : DataMem → Prop} (hK : FromRuntime σ0 m0 K) (hKE : ∀ m d ebl kbl, Ex bl m d ebl kbl → K d.dmem)
     {rt' : Runtime} (hR : ∀ {σ m d ebl kbl}, rt.Inv σ d.dmem → Ex bl m d ebl kbl → rt'.Inv σ d.dmem)
     (hmc : MemcpySpec Sc) (hS' : Sc + frameSize ≤ S) (h1 : st2.pc = retOf st1.data) (h2 : rspOf st2.data = rspOf st1.data + 8#64)
     (h3 : ExecuteWithPostB (Ex bl st1.data st2.data) C XR rt Sc σ0 x program st1.data st2.data) :
     ∃ i ebl kbl, AtReturn k S m0 (Ex bl) ebl kbl st2 ∧ (XR' i).execAt st2.data.dmem (base m0 + BitVec.ofNat 64 384) e ebl ∧
       Eventually (step1 Host.exe) (fun q ↦ ∃ (σ : RtState) (m : MachineData), q = ⟨m, Kraken.label! proveExecutionLabel⟩ ∧
-        (ProveExecutionFreedPre PR (XR' i) rt' Sc σ x program bl e ks ebl kbl (reg m0 .r9).toNat m ∧ FromEntry σ0 m0 σ m ∧ ExecutionCall σ0 S m0 σ (ebl ++ kbl) m) ∧
+        (ProveExecutionFreedPre PR (XR' i) rt' Sc σ x program bl e ks ebl kbl (reg m0 .r9).toNat m ∧ FromEntry σ0 m0 σ m ∧ ExecutionCall σ0 S m0 σ (ebl ++ kbl) m ∧ K m.dmem) ∧
         (∀ u : MachineState, u.pc = retOf m → rspOf u.data = rspOf m + 8#64 → ProveExecutionFreedPost C rt' Sc σ x program e ks ebl kbl (reg m0 .r9).toNat m u.data →
           Eventually (step1 Host.exe) (Done C rt' S σ0 m0 x program) u)) st2 := by
   obtain ⟨g, h⟩ := (with_facts (K := fun _ ↦ True) (fun _ _ _ _ _ _ _ ↦ trivial) hS' hpre hρ h).2 st2 h1 h2 h3
@@ -344,23 +345,43 @@ theorem AtWith.rest_back {ι : Type} (h : AtWith k m0 st1) (hp : Placed code k) 
   refine ⟨i, ebl, kbl, ⟨h.pc, hrsp, p1, hr12, m, hc, hE⟩, t3, ?_⟩
   -- the steps after it, for these blocks
   have hB : At2 k m0 frameSize (Out σ0 S m0) NoH afterExec
-      (RunP (fun _ ↦ True) (fun a b ↦ a = ebl ∧ b = kbl) (XR' i) C rt' σ0 m0 x program 384) g st (rtRel σ0.own) :=
-    ⟨h.pc, h.fixed, h.wf, h.m, h.kept, h.frame, h.outer, h.born, p1, fun _ _ ↦ trivial, p2, p3, σ1,
+      (RunP K (fun a b ↦ a = ebl ∧ b = kbl) (XR' i) C rt' σ0 m0 x program 384) g st (rtRel σ0.own) :=
+    ⟨h.pc, h.fixed, h.wf, h.m, h.kept, h.frame, h.outer, h.born, p1, fun _ _ ↦ hKE _ _ _ _ hE, p2, p3, σ1,
       ⟨hR p4.1 hE, p4.2⟩, p5, ebl, kbl, ⟨rfl, rfl⟩, p6, q1, q2, hL i q3, q4, by rw [hro]; exact ⟨t1, t3⟩⟩
-  refine Eventually.bind (afterExec_step hp (fun _ _ _ h ↦ h) hmc hS' hpre hB) fun st1 ⟨g1, h1⟩ ↦ ?_
+  refine Eventually.bind (afterExec_step hp hK hmc hS' hpre hB) fun st1 ⟨g1, h1⟩ ↦ ?_
   refine Eventually.bind (afterCopy_step hp h1) fun st2 h2 ↦ ?_
   rcases h2 with ⟨g2, h2⟩ | ⟨g2, h2⟩
-  · refine (okRunFreed_step_back (walks_exe hp) (fun _ _ _ h ↦ h) hS' hpre h2).mono fun q ⟨σ, e', ks', ebl', kbl', m', hq, hr, hb, hm, hback⟩ ↦ ?_
+  · refine (okRunFreed_step_back (walks_exe hp) hK hS' hpre h2).mono fun q ⟨σ, e', ks', ebl', kbl', m', hq, hr, hb, hm, hback⟩ ↦ ?_
     obtain ⟨rfl, rfl⟩ := hb
     rw [hrun] at hr
     obtain ⟨he, rfl⟩ := Prod.ext_iff.1 hr
     cases he
-    refine ⟨σ, m', hq, ⟨hm.1, hm.2.1, hm.2.2.1⟩, fun u u1 u2 u3 ↦ ?_⟩
+    refine ⟨σ, m', hq, ⟨hm.1, hm.2.1, hm.2.2.1, hm.2.2.2.known⟩, fun u u1 u2 u3 ↦ ?_⟩
     obtain ⟨g3, h3⟩ := hback u u1 u2 u3
     exact tail_step_in_at (walks_exe hp) hpre (show frameSize ≤ S by omega) (.inl rfl) h3
   · obtain ⟨-, e', he⟩ := h2.p
     have : (.ok e : Except (EntryTypes Trace Block).ExecError _) = .error e' := (congrArg Prod.fst hrun).symm.trans he
     cases this
+
+/-- **From the return of `execute_with`** with the run `e` to `prove_execution`'s call, and from *each* return of this call with its postcondition to `cpu::prove`'s return. The premises are those of `cpu_prove_mid`.
+That return is at the runtime `rt'`, so it has what `execute_with` left (`hR`). -/
+theorem AtWith.rest_back {ι : Type} (h : AtWith k m0 st1) (hp : Placed code k) (hρ : 1 ≤ (reg m0 .r9).toNat ∧ (reg m0 .r9).toNat ≤ 4)
+    (hpre : CpuProvePreGot PR rt S σ0 x program bl (reg m0 .r9).toNat m0) {e : Execution (EntryTypes Trace Block)} {ks : Blocks}
+    (hrun : C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks))
+    {Ex : List HeapBlock → MachineData → MachineData → List HeapBlock → List HeapBlock → Prop}
+    {XR' : ι → ExecRepr Trace Block}
+    (hX : ∀ {d a e bl}, XR.execAt d a e bl → ∃ i, (XR' i).execAt d a e bl) (hL : ∀ i {d p n ks}, XR.lanesAt d p n ks → (XR' i).lanesAt d p n ks)
+    {rt' : Runtime} (hR : ∀ {σ m d ebl kbl}, rt.Inv σ d.dmem → Ex bl m d ebl kbl → rt'.Inv σ d.dmem)
+    (hmc : MemcpySpec Sc) (hS' : Sc + frameSize ≤ S) (h1 : st2.pc = retOf st1.data) (h2 : rspOf st2.data = rspOf st1.data + 8#64)
+    (h3 : ExecuteWithPostB (Ex bl st1.data st2.data) C XR rt Sc σ0 x program st1.data st2.data) :
+    ∃ i ebl kbl, AtReturn k S m0 (Ex bl) ebl kbl st2 ∧ (XR' i).execAt st2.data.dmem (base m0 + BitVec.ofNat 64 384) e ebl ∧
+      Eventually (step1 Host.exe) (fun q ↦ ∃ (σ : RtState) (m : MachineData), q = ⟨m, Kraken.label! proveExecutionLabel⟩ ∧
+        (ProveExecutionFreedPre PR (XR' i) rt' Sc σ x program bl e ks ebl kbl (reg m0 .r9).toNat m ∧ FromEntry σ0 m0 σ m ∧ ExecutionCall σ0 S m0 σ (ebl ++ kbl) m) ∧
+        (∀ u : MachineState, u.pc = retOf m → rspOf u.data = rspOf m + 8#64 → ProveExecutionFreedPost C rt' Sc σ x program e ks ebl kbl (reg m0 .r9).toNat m u.data →
+          Eventually (step1 Host.exe) (Done C rt' S σ0 m0 x program) u)) st2 :=
+  by
+  obtain ⟨i, ebl, kbl, a, b, hc⟩ := h.rest_back_known hp hρ hpre hrun hX hL (K := fun _ ↦ True) (fun _ _ _ h ↦ h) (fun _ _ _ _ _ ↦ trivial) hR hmc hS' h1 h2 h3
+  exact ⟨i, ebl, kbl, a, b, hc.mono fun _ ⟨σ, m, hq, ⟨g1, g2, g3, _⟩, g4⟩ ↦ ⟨σ, m, hq, ⟨g1, g2, g3⟩, g4⟩⟩
 
 /-- **From the return of `execute_with`** with the run `e` to `Stp'`, where the premise on `prove_execution`'s call ends (`hpe`). The premises are those of `cpu_prove_mid`. -/
 theorem AtWith.rest {ι : Type} (h : AtWith k m0 st1) (hp : Placed code k) (hρ : 1 ≤ (reg m0 .r9).toNat ∧ (reg m0 .r9).toNat ≤ 4)
@@ -408,3 +429,4 @@ end ProverX64V3Clmul.Shim.CpuProve
 #guard_axioms ProverX64V3Clmul.Shim.CpuProve.AtWith.pre
 #guard_axioms ProverX64V3Clmul.Shim.CpuProve.AtWith.rest
 #guard_axioms ProverX64V3Clmul.Shim.CpuProve.AtWith.rest_err
+#guard_axioms ProverX64V3Clmul.Shim.CpuProve.AtWith.rest_back_known

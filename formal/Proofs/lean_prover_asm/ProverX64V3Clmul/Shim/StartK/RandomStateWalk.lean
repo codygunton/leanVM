@@ -31,6 +31,7 @@ region.
 
 `LeafSpecIn` is the premise on the leaf, which may stop. `RandomState::new` returns with the thread's keys drawn (`KeysSet`), or that stop is the run's end
 (`randomState_specIn`). The leaf's entry state (`RandomInit`, `hrkWrites` mapped) is proved at the call.
+`randomState_cont` is the general form: the leaf with what follows its return (`LeafCont`), as a walk of one given execution needs it.
 -/
 
 namespace ProverX64V3Clmul.Shim.StartK.RandomNew
@@ -179,6 +180,13 @@ def LeafSpecOr [Host] (Stp : MachineState → Prop) (Pm : Prop) (rt : Runtime) (
       (Pm → ProverAsm.Runtime.Hrk.PathMaskAt m.dmem))
     (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (InRegions hrkWrites) m m' ∧ NoGift σ σ' m ∧ σ'.live = σ.live ∧
       HoleKept m m' ∧ RandomStatics m'.dmem) ∧ m'.df = false ∧ ProverAsm.Runtime.Hrk.OsStep m.dmem m'.dmem)
+
+/-- **`hashmap_random_keys` with what follows its return**, for the ends `Q`: from its entry the run comes to `Q`, if it does so from each return with `LeafSpecOr`'s postcondition. -/
+def LeafCont [Host] (Q : MachineState → Prop) (Pm : Prop) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ m, ((RtPre rt S σ m ∧ m.df = false ∧ RandomInit S σ m ∧ ∀ r ∈ hrkWrites, Mapped m.dmem r.1 r.2) ∧ (Pm → ProverAsm.Runtime.Hrk.PathMaskAt m.dmem)) →
+    (∀ r : MachineState, r.pc = retOf m → rspOf r.data = rspOf m + 8#64 → ((∃ σ', RtPost rt S σ σ' (InRegions hrkWrites) m r.data ∧ NoGift σ σ' m ∧ σ'.live = σ.live ∧
+      HoleKept m r.data ∧ RandomStatics r.data.dmem) ∧ r.data.df = false ∧ ProverAsm.Runtime.Hrk.OsStep m.dmem r.data.dmem) → Eventually (step1 Host.exe) Q r) →
+      Eventually (step1 Host.exe) Q ⟨m, Kraken.label! ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.entryLabel⟩
 
 /-- `RandomStateSpec`'s postcondition. -/
 def Post [Host] (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) (tb : BitVec 64) (σ : RtState)
@@ -871,15 +879,13 @@ theorem c2_step {k : Nat} (hp : Placed code k) (F : Pre rt S SM tb σ0 m0) (hS :
     exact .done _ (.inl (ret_done F hS hA hA.p.1 he hm hpc (lim := [(1, 0, 8)]) (by decide +kernel)
       (by decide) ⟨randomStatics_congr F.init.1 hW, fun _ ↦ ⟨hk, hW⟩⟩ ⟨hk, .inl (hW _ os_mem)⟩))
 
-/-- **`cX`**: the call of `hashmap_random_keys` (`LeafSpecIn`), then `c3`, or a stop of it. -/
-theorem cX_step {k Sh : Nat} (hp : Placed code k) {Stp : MachineState → Prop} {Pm : Prop}
-    (hhrk : LeafSpecOr Stp Pm rt Sh)
+/-- **`cX`**: the call of `hashmap_random_keys`, used with what follows its return, from `c3` on. -/
+theorem cX_cont {k Sh : Nat} (hp : Placed code k) {Q : MachineState → Prop} {Pm : Prop}
+    (hhrk : LeafCont Q Pm rt Sh)
     (hSh : Sh + 16 ≤ S) (F : Pre rt S SM tb σ0 m0)
     (hpm : Pm → ProverAsm.Runtime.Hrk.PathMaskAt m0.dmem) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 16 (KOut σ0 S tb m0) NoH cX (PX rt σ0 tb m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe)
-      (fun st' ↦ (∃ g', At2 k m0 16 (KOut σ0 S tb m0) NoH c3 (P3 rt σ0 tb m0) g' st' (rtRel σ0.own)) ∨
-        Stp st') st := by
+    (hA : At2 k m0 16 (KOut σ0 S tb m0) NoH cX (PX rt σ0 tb m0) g st (rtRel σ0.own))
+    (kK : ∀ g' st', At2 k m0 16 (KOut σ0 S tb m0) NoH c3 (P3 rt σ0 tb m0) g' st' (rtRel σ0.own) → Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
   have hS : 16 ≤ S := by omega
   have h17 := base17 hA
   have he := he1 (k := k) (d := st.data) (c := cX) (tb := tb) rfl h17
@@ -915,19 +921,22 @@ theorem cX_step {k Sh : Nat} (hp : Placed code k) {Stp : MachineState → Prop} 
       · unfold Unm at h
         rw [Option.isNone_iff_eq_none.mp h] at hmp
         cases hmp
-  refine Eventually.mono (At2.callS (Stp := Stp)
-    (Qc := fun m m' ↦ (∃ σ', RtPost rt Sh σ1' σ' (InRegions hrkWrites) m m' ∧ NoGift σ1' σ' m ∧ σ'.live = σ1'.live ∧
-      HoleKept m m' ∧ RandomStatics m'.dmem) ∧ m'.df = false ∧ ProverAsm.Runtime.Hrk.OsStep m.dmem m'.dmem) hA hm hpc (fun m h ↦ hhrk σ1' m h)
-    ⟨⟨rtpre_of_rtAt F.rt hSh hrsp hk1 hrt1, hdf1, hinit, fun r hr i hi ↦ by
+  have hs : st1 = ⟨st1.data, Kraken.label! ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.entryLabel⟩ := by
+    obtain ⟨_, _⟩ := st1
+    exact congrArg _ hpc.1
+  rw [hs]
+  refine hhrk σ1' st1.data ⟨⟨rtpre_of_rtAt F.rt hSh hrsp hk1 hrt1, hdf1, hinit, fun r hr i hi ↦ by
       rw [hkp1 _ (.inl ⟨r, List.mem_cons_of_mem _ hr, inRange_lt hi⟩)]
       exact (F.keys.2.2.2.1 r (List.mem_cons_of_mem _ hr)).1 i hi⟩, fun h i hi ↦
       (hkp1 _ (.inr ⟨((Kraken.label! ".LCPI1124_0").toBitVec, 16), by simp [hrkReads, hrkImageReads],
-        inRange_lt hi⟩)).trans (hpm h i hi)⟩ rfl (B := c3)
+        inRange_lt hi⟩)).trans (hpm h i hi)⟩ fun st2 hpc2 hsp2 hq ↦ kK _ st2 (At2.call_result
+    (Qc := fun m m' ↦ (∃ σ', RtPost rt Sh σ1' σ' (InRegions hrkWrites) m m' ∧ NoGift σ1' σ' m ∧ σ'.live = σ1'.live ∧
+      HoleKept m m' ∧ RandomStatics m'.dmem) ∧ m'.df = false ∧ ProverAsm.Runtime.Hrk.OsStep m.dmem m'.dmem) hA hm rfl (B := c3)
     (σ := [(21, .var 24)]) (res := [(.rax, 22), (.rdx, 23)]) (resM := []) (p := 1)
     (lim := [(0, 0, 16)]) (clim := []) (cp := [])
     (Rc := fun a ↦ σ1'.own a ∨ scratch st1.data Sh a ∨
       InRegions hrkWrites a ∨ (st1.data.dmem.get? a).isNone)
-    (by decide +kernel) ?_) fun st2 h ↦ h.imp_left fun h ↦ ⟨_, h⟩
+    (by decide +kernel) (hpc2.trans hpc.2) hsp2 hq ?_)
   intro st2 ⟨⟨σ', hpost, hng, hlive', hhole', hrs⟩, hdf2, hos⟩
   have hg21 : gC [(21, .var 24)] [(.rax, 22), (.rdx, 23)] [] (cX.envAt k g st.data) st2.data 21 =
       keysCell tb := h24
@@ -973,6 +982,17 @@ theorem cX_step {k Sh : Nat} (hp : Placed code k) {Stp : MachineState → Prop} 
     · exact absurd rfl hne
     · simp [Cut.regions_get, c3] at hb2
 
+/-- **`cX`**: the call of `hashmap_random_keys` (`LeafSpecIn`), then `c3`, or a stop of it. -/
+theorem cX_step {k Sh : Nat} (hp : Placed code k) {Stp : MachineState → Prop} {Pm : Prop}
+    (hhrk : LeafSpecOr Stp Pm rt Sh)
+    (hSh : Sh + 16 ≤ S) (F : Pre rt S SM tb σ0 m0)
+    (hpm : Pm → ProverAsm.Runtime.Hrk.PathMaskAt m0.dmem) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 16 (KOut σ0 S tb m0) NoH cX (PX rt σ0 tb m0) g st (rtRel σ0.own)) :
+    Eventually (step1 Host.exe)
+      (fun st' ↦ (∃ g', At2 k m0 16 (KOut σ0 S tb m0) NoH c3 (P3 rt σ0 tb m0) g' st' (rtRel σ0.own)) ∨
+        Stp st') st :=
+  cX_cont hp (fun σ m h k ↦ (hhrk σ m h).bind fun r h ↦ h.elim (fun h ↦ k r h.1 h.2.1 h.2.2) fun h ↦ .done _ (.inr h)) hSh F hpm hA fun g' _ h ↦ .done _ (.inl ⟨g', h⟩)
+
 /-- **`c3`**: the keys stored, the state byte `1`, the first counted up, and the return. -/
 theorem c3_step {k : Nat} (hp : Placed code k) (F : Pre rt S SM tb σ0 m0) (hS : 16 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
@@ -1014,15 +1034,14 @@ in `Stp`, any set of states. -/
     (fun m ↦ (m.df = false ∧ RtPre rt S σ m ∧ KeysPre SM tb σ m S) ∧
       (Pm → ProverAsm.Runtime.Hrk.PathMaskAt m.dmem)) (fun m m' ↦ Post rt S SM tb σ m m' ∧ KeysSet tb m.dmem m'.dmem)
 
-/-- **`RandomState::new`'s keys**, placed at `k`, given `__tls_get_addr`'s contract (and its procedure linkage table
-entry) and `hashmap_random_keys`'s with ends in `Stp`, each with 16 bytes less of stack: it returns as
-`RandomStateSpec` says, or the leaf ends in `Stp`. The leaf's entry state is proved here, at its call. -/
-public theorem randomState_specTo {k : Nat} {rt : Runtime} {S St Sh : Nat} {SM : BitVec 64 → Prop}
-    {tb : BitVec 64} {Stp : MachineState → Prop} {Pm : Prop} (hp : Placed code k) (htls : TlsGetAddrSpec rt St tb)
-    (hplt : PltJmp "__tls_get_addr") (hhrk : LeafSpecOr Stp Pm rt Sh) (hSt : St + 16 ≤ S)
-    (hSh : Sh + 16 ≤ S) : RandomStateSpecTo Stp Pm rt S SM tb := by
-  intro σ0 m0 ⟨⟨hdf, hrt, hkeys⟩, hpm⟩
-  have F : Pre rt S SM tb σ0 m0 := ⟨hdf, hrt, hkeys⟩
+/-- **`RandomState::new`'s keys, where `hashmap_random_keys` is used with what follows its return**, for the ends `Q`: if the run comes to `Q` from each return with `RandomStateSpec`'s postcondition, it comes to `Q` from the call. -/
+public theorem randomState_cont {k : Nat} {rt : Runtime} {S St Sh : Nat} {SM : BitVec 64 → Prop}
+    {tb : BitVec 64} {Q : MachineState → Prop} {Pm : Prop} (hp : Placed code k) (htls : TlsGetAddrSpec rt St tb)
+    (hplt : PltJmp "__tls_get_addr") (hhrk : LeafCont Q Pm rt Sh) (hSt : St + 16 ≤ S)
+    (hSh : Sh + 16 ≤ S) {σ0 : RtState} {m0 : MachineData} (hpre : m0.df = false ∧ RtPre rt S σ0 m0 ∧ KeysPre SM tb σ0 m0 S) (hpm : Pm → ProverAsm.Runtime.Hrk.PathMaskAt m0.dmem)
+    (kR : ∀ r : MachineState, r.pc = retOf m0 → rspOf r.data = rspOf m0 + 8#64 → Post rt S SM tb σ0 m0 r.data ∧ KeysSet tb m0.dmem r.data.dmem → Eventually (step1 Host.exe) Q r) :
+    Eventually (step1 Host.exe) Q ⟨m0, Kraken.label! ProverX64V3Clmul.Isa.RandomRandomState.entryLabel⟩ := by
+  have F : Pre rt S SM tb σ0 m0 := ⟨hpre.1, hpre.2.1, hpre.2.2⟩
   have hS : 16 ≤ S := by omega
   rw [show Kraken.label! ProverX64V3Clmul.Isa.RandomRandomState.entryLabel = Host.addrOf k
     from hp.label (j := 0) rfl]
@@ -1030,11 +1049,17 @@ public theorem randomState_specTo {k : Nat} {rt : Runtime} {S St Sh : Nat} {SM :
   refine Eventually.bind (c1_step hp F hS h) fun st ⟨_, h⟩ ↦ ?_
   refine Eventually.bind (c2_step hp F hS h) fun st h ↦ ?_
   rcases h with h | ⟨_, h⟩
-  · exact .done _ (.inl ⟨h.1, h.2.1, h.2.2⟩)
-  · refine Eventually.bind (cX_step hp hhrk hSh F hpm h) fun st h ↦ ?_
-    rcases h with ⟨_, h⟩ | h
-    · exact (c3_step hp F hS h).mono fun _ h ↦ .inl ⟨h.1, h.2.1, h.2.2⟩
-    · exact .done _ (.inr h)
+  · exact kR st h.1 h.2.1 h.2.2
+  · exact cX_cont hp hhrk hSh F hpm h fun _ _ h ↦ (c3_step hp F hS h).bind fun r h ↦ kR r h.1 h.2.1 h.2.2
+
+/-- **`RandomState::new`'s keys**, placed at `k`, given `__tls_get_addr`'s contract (and its procedure linkage table
+entry) and `hashmap_random_keys`'s with ends in `Stp`, each with 16 bytes less of stack: it returns as
+`RandomStateSpec` says, or the leaf ends in `Stp`. The leaf's entry state is proved here, at its call. -/
+public theorem randomState_specTo {k : Nat} {rt : Runtime} {S St Sh : Nat} {SM : BitVec 64 → Prop}
+    {tb : BitVec 64} {Stp : MachineState → Prop} {Pm : Prop} (hp : Placed code k) (htls : TlsGetAddrSpec rt St tb)
+    (hplt : PltJmp "__tls_get_addr") (hhrk : LeafSpecOr Stp Pm rt Sh) (hSt : St + 16 ≤ S)
+    (hSh : Sh + 16 ≤ S) : RandomStateSpecTo Stp Pm rt S SM tb := fun _ _ hm ↦
+  randomState_cont hp htls hplt (fun σ m h k ↦ (hhrk σ m h).bind fun r h ↦ h.elim (fun h ↦ k r h.1 h.2.1 h.2.2) fun h ↦ .done _ (.inr h)) hSt hSh hm.1 hm.2 fun _ h1 h2 h3 ↦ .done _ (.inl ⟨h1, h2, h3⟩)
 
 /-- **The same with stops**: a state of `Stp` that is at a stop entry. -/
 public theorem randomState_specIn {k : Nat} {rt : Runtime} {S St Sh : Nat} {SM : BitVec 64 → Prop}
@@ -1045,6 +1070,7 @@ public theorem randomState_specIn {k : Nat} {rt : Runtime} {S St Sh : Nat} {SM :
 
 end
 
+#guard_axioms randomState_cont
 #guard_axioms randomState_specTo
 #guard_axioms randomState_specIn
 
