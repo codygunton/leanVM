@@ -27,6 +27,7 @@ of `SHA256SUMS`. The same inputs give the same bytes.
 """
 
 import argparse
+import json
 import importlib.util
 import pathlib
 import re
@@ -152,6 +153,10 @@ def ingested():
     return prefix
 
 
+# The ingested functions that the hosts are not built from (`aside` of `ingest/inventory.json`): `<Dir>.<Fn>`.
+ASIDE = set(json.loads(NAMES.with_name("inventory.json").read_text())["aside"])
+
+
 def functions(asm, prefix):
     """The pinned functions: (symbol, Lean name, directory)."""
     rows = []
@@ -159,6 +164,8 @@ def functions(asm, prefix):
         if line.strip() and line[0] != "#":
             s, n, d, k = line.split()[:4]
             need(k == "1", f"{NAMES}: {n} is not ingested")
+            if f"{d}.{n}" in ASIDE:
+                continue
             need((CODE / d / f"{n}.lean").is_file(), f"{CODE / d / n}.lean: missing")
             need(s in prefix and s in asm.count, f"{n}: no ingestion or no code")
             need(len(prefix[s]) >= 3 and "_" not in prefix[s], f"{n}: the prefix {prefix[s]}")
@@ -873,7 +880,8 @@ end
 
 def lists_text(rows, mods):
     """`Lists.lean`: each function of the two lists of the statement is in the program."""
-    more = re.findall(r"ProverX64V3Clmul\.(\w+)\.(\w+)\.code", read(FILES / "FunctionsMore.lean"))
+    more = [(d, n) for d, n in re.findall(r"ProverX64V3Clmul\.(\w+)\.(\w+)\.code", read(FILES / "FunctionsMore.lean"))
+            if f"{d}.{n}" not in ASIDE]
     place = {(d, n): (name, k) for name, rs in mods for k, (_, n, d) in enumerate(rs)}
     names = [name for name, _ in mods]
     body = """/-- The functions of a list are placed, if their code is that of functions of the host. -/
@@ -912,7 +920,7 @@ theorem placed_of {A : List (String × Program)} {B : List Fn} (h : A.map (·.2)
     body += "  simp only [proverDirs, List.mem_cons, List.not_mem_nil, or_false] at hl\n  rcases hl with "
     body += " | ".join(["rfl"] * len(lists)) + "\n" + "".join(f"  · exact {x}_placed f h\n" for x in lists)
     body += "\n/-- **Each function of the second list is in the program.** -/\ntheorem more_placed : @MorePlaced host := by\n"
-    body += "  unfold MorePlaced proverFunctionsMore\n"
+    body += "  unfold MorePlaced proverFunctionsMain\n"
     for d, n in more:
         name, k = place[d, n]
         body += f"  refine List.forall_mem_cons.2 ⟨all_placed (f := Place.{name}.f{n})\n    (in_{name} (List.mem_of_getElem?\n"

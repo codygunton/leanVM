@@ -743,7 +743,8 @@ def more_modules(functions):
     defs.append("/-- The functions of `proverFunctionsMore` in the pinned assembly, in its order. -/\n"
                 "def parsedMore : List (Label × Program) := [\n  " + ",\n  ".join(row for row, _ in rows) + "]\n")
     checks.append("/-- **The functions of the statement's second list are those of the assembly.** -/\n"
-                  f"theorem parsedMore_eq : proverFunctionsMore = parsedMore :=\n    {chain([p for _, p in rows])}\n")
+                  f"theorem parsedMore_eq : proverFunctionsMore = parsedMore :=\n  Eq.trans (by unfold proverFunctionsMore proverFunctionsMain proverFunctionsAside; rfl)\n"
+                  f"    {chain([p for _, p in rows])}\n")
     out["FunctionsMore.lean"] = module("More functions of the pinned assembly",
                                        [f"{MODULE}.CodeMore{k}" for k in range(count)], "\n".join(defs), True)
     out["FunctionsMoreEq.lean"] = module(

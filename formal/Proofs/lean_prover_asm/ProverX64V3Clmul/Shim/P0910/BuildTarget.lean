@@ -23,10 +23,11 @@ open ProverAsm.Model.Orch (Callees)
 open NativeRustc.ElfWitness (Sizes FlatSec)
 open ProverX64V3Clmul ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.DispKit (Trace)
-open ProverX64V3Clmul.Shim.StartK (RandomStateMasked startWrites)
+open ProverAsm.Runtime.Hrk (HrkCallsOn PathMaskAt Seen)
 
 /-- **P.09: one execution of Prove comes to the build's start, and from there to the window at 1856**, or a stop of the build before the window
-with its claim (`CutOrStop`); or it is at no state at 118 with `BuildStart`, and Prove returned or it is at a listed state (`BuildOrEnd`). The text was corrected on 31
+with its claim (`CutOrStop`); or it is at no state at 118 with `BuildStart`, and Prove returned, or it is at a listed state, or `start` got no random
+bytes: they were refused, are asked again for ever, or a request has no answer (`BuildOrStartEnd`). The text was corrected on 31
 December 2026.
 
 **The reason.** The text that was fixed first (`drafts/wave0/Build.lean:354` for `P09`, `:470` for `P10 := BuildReturn true`,
@@ -39,9 +40,10 @@ clauses as hypotheses.
 **Where it is weaker than the first text.** It starts at the entry of the C shim `leanvm_prover_prove`, for one execution `r` from there, not
 at 118 for every state with `Entry`: it says nothing of a state at 118 that the execution does not reach with `BuildStart`. It has more
 premises: the legal call of the shim (`LegalCall`), the library's contracts and stacks (`ProveLibraryDf`, with `LibDf`, `GetenvDbgProfSpec`,
-`h1`–`h3`), the tables' label at a nonzero address (`hT0`), the random keys for memory with the path's constant (`RandomStateMasked`), the
-executor's read-only objects (`ExecOnlyAt`), the statement's executor halting with its replay's facts, and `md.Ok x.adv`. It has more ends: Prove's
-return before `cpu::prove`'s call (`EarlyBack`), its return with status 18 (`LateBack`), and the stops of `RunStop`. Two constants say less than
+`h1`–`h3`), the tables' label at a nonzero address (`hT0`), the contracts of the five functions for random bytes on the execution (`HrkCallsOn`), the
+path's constant at the entry (`PathMaskAt`), the executor's read-only objects (`ExecOnlyAt`), the statement's executor halting with its replay's
+facts, and `md.Ok x.adv`. It has more ends: Prove's return before `cpu::prove`'s call (`EarlyBack`), its return with status 18 (`LateBack`), the
+stops of `RunStop`, and the three ends of `start` without random bytes (`StartRefusedAt`, `StartEndlessAt`, `StartBlockedAt`). Two constants say less than
 at the frozen base `eb503720c489`: `TraceAt` (the bytecode counts' buffer a `Vec32At`, alignment 4) and `LinkOk` (tables of equal bytes may share
 an address).
 
@@ -74,13 +76,13 @@ def p09 [Host] : Prop :=
     (_h1 : b.rt.budget + 6128 ≤ Sc) (_h2 : Sc + SegRun.workerFrame ≤ Sw) (_h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (_I : LegalCall b x R tb cell off M t) (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
-    -- The random keys, for memory with the path's constant. There is no end for a refused request for random bytes.
-    (_hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
     -- The statement's executor halts, with the facts on its replay.
     (_hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (_hparts : ReplayParts x.prog x.input x.adv ex Rp.steps)
     -- `r` is one execution from the entry, which goes on as long as the machine can step.
-    {r : Nat → MachineState} (_hr : Trace r) (_h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩),
-    BuildOrEnd md C₀ b tb off cd M t x Rp r
+    {r : Nat → MachineState} (_hr : Trace r) (_h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
+    -- The five functions for random bytes: what holds if a call returns. Not that it returns, nor that it succeeds. `_hmask`: 16 bytes of a constant are as in the file.
+    {V : Seen} {e : BitVec 64} (_hL : HrkCallsOn r b.rt b.rt.budget e V) (_hmask : PathMaskAt b.m0.dmem),
+    BuildOrStartEnd md C₀ b tb off cd M t x Rp V e r
 
 theorem p09_eq [Host] : Deployment.P09.Target.p09 = ProverAsm.Wave0.Build.P09 := rfl
 
