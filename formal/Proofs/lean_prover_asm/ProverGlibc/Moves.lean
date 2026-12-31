@@ -11,7 +11,7 @@ import all Kraken.Mem
 The symbolic executor asks that a region that is written is apart from all others. In `memmove` the two strings may overlap. So a run of vector loads and stores is taken here as
 a whole, with an invariant on what is copied so far.
 
-- `VOp`: a vector load, a vector store, or an instruction with no effect (a prefetch, a fence); `vop` reads one from a directive.
+- `VOp`: a vector load, a vector store, or something with no effect (a prefetch, a fence, a label); `vop` reads one from a directive.
 - `CInv d0 δ V C m`: **the invariant.** `d0` is the memory at the start and `δ` the source's address less the destination's. The bytes of `C` hold their source bytes, all others are as in `d0`; and the
   register `r` with `V r = some (A, n)` holds the `n` source bytes of the destination address `A`.
 - `VOp.Good`: what an operation asks: its bytes are mapped, a load reads no byte that is copied already, and a store writes the bytes that its register holds.
@@ -58,6 +58,7 @@ def vop : Directive → Option VOp
   | .instr (.avx .W64 w (.vmovntdq (.mem a) (.avx r))) => (adrOf a).map (.store w true · r.base)
   | .instr (.regular .W64 _ (.prefetch _ _)) => some .skip
   | .instr (.regular .W64 _ (.fence _)) => some .skip
+  | .label _ => some .skip
   | _ => none
 
 /-- Byte `i` of a vector register. -/
@@ -307,6 +308,8 @@ theorem vop_all {o : Directive} {v : VOp} (ho : vop o = some v) (h : CInv d0 δ 
     exact hstore (al := true) hb hg hpost
   · obtain ⟨b, hb, rfl⟩ := Option.map_eq_some_iff.mp ho
     exact hstore (al := true) hb hg hpost
+  · cases ho
+    exact hpost m ⟨rfl, rfl, rfl⟩ h
   · cases ho
     exact hpost m ⟨rfl, rfl, rfl⟩ h
   · cases ho
