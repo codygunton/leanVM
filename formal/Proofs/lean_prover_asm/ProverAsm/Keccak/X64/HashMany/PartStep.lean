@@ -160,7 +160,7 @@ theorem writes_of_call {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
   exact hww
 
 /-- **A call of the partial word**, its walk's checks: its leaves refuted or at the call. -/
-theorem pw_call_step {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem pw_call_step {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run rt S m0 tr)
     (hp : Placed code k) (hpre : HashManyPre rt S m0) {A B : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {j r : Nat} (hj : j < 4)
     (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) {G : Nat} (hb : PwBase m0 g st.data G)
@@ -198,7 +198,7 @@ theorem pw_call_step {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (Ma
 
 /-- **After lane `w`'s load**: to the padding's head when the tail has no partial word, else
 through the first call. -/
-theorem p1_step {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem p1_step {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run rt S m0 tr)
     (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) p1C (P1P m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>
@@ -266,7 +266,7 @@ theorem p1_step {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (Machine
       (callOk2_of_callOkF hc) hargs (fun i _ => rfl) (fun h => absurd h (by decide)) hn) fun _ h => .inr h
 
 /-- **After call `j`** (1 to 3): to after call `j + 1`. -/
-theorem mc_step {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem mc_step {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run rt S m0 tr)
     (hp : Placed code k) (hpre : HashManyPre rt S m0)
     {j : Nat} (hj1 : 1 ≤ j) (hj : j < 4)
     (hA : At2 k m0 48 (Out S m0) (outH m0) (mcC j) (McP j m0) g st) (hn : NoNew m0 st.data) :
@@ -302,7 +302,7 @@ theorem mc_step {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (Machine
     rfl
 
 /-- **After the last call**: to the padding's head, the partial words XORed into the lanes. -/
-theorem mc4_step {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem mc4_step {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run rt S m0 tr)
     (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) (mcC 4) (McP 4 m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>
