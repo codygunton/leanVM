@@ -183,7 +183,7 @@ theorem prove_each_execution_on_loaded_first {spec : X64ElfSpec} {lay : X64ElfLa
       -- `e` is one execution from Prove's entry.
       (_ht : Trace e) (_h0 : e 0 = ⟨b.m0, Host.addrOf b.k⟩),
       ∃ kc, Placed ProverX64V3Clmul.Prove.CpuProve.code kc ∧
-        (PublicationEnds e Unit PagesOf (TopoOwn e b.rt tb) (PoolOwn e b.rt tb off) (LayoutStop e b.rt (execStack b) cd) kc cd b tb off R (OwnThread tb (tb + addrOf workerIdDtpoffLabel) off) none
+        (PublicationEnds e Unit PagesOf (TopoOwn e b.rt tb) (PoolOwn e b.rt tb off) (LayoutStop e b.rt (execStack b) cd) kc cd b tb off (InMem R b.m0.dmem) (OwnThread tb (tb + addrOf workerIdDtpoffLabel) off) none
           (PoolStartAt e b cd tb off x) x ∨ ∃ n, StartRefusedAt b V eno e n ∨ StartEndlessAt b eno e n ∨ StartBlockedAt b e n) := by
   let : Host := mkX64HostExt spec lay X hX
   obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
