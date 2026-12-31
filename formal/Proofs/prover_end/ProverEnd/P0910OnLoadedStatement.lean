@@ -2,12 +2,13 @@ module
 
 public import ProverEnd.CallOnFile
 public import ProverX64V3Clmul.Execute.ExecOnce.ProveBuildEach
+public import ProverX64V3Clmul.Shim.StartK.RandomStateMasked
 
 /-!
 # P.09 and P.10 in a process that loaded a checked file, the statements (form B)
 
 `P09OnLoaded` and `P10OnLoaded` are option B of `drafts/w0-land/p0910/DECISION.md` (appendix 2) for a loaded file, held for decision
-(`DECIDE.md`, question 4): the statement of `prove_build_on_loaded`. The code, the link and the image come from two checks on a layout and a
+(`DECIDE.md`, question 4): the statement of `prove_build_on_loaded_masked`. The code, the link and the image come from two checks on a layout and a
 file and from the loader's rule. **They are not the frozen `P09` and `P10`** (`drafts/wave0/Build.lean:354`, `:470`), which start at 118 of
 `prove_execution` for every state with `Entry`. One text gives both rows: P.09's part is the window at 1856 (the first place of `BuildPlaces`),
 P.10's the join at 2009, the packet at 2656 and, after the trace's drop, at 2658 (`PacketPlaces`), each or a stop of the build after the cuts
@@ -18,8 +19,9 @@ that it passed (`StopAt`).
   (`BytesLoaded`).
 - *Runtime:* the process at the call (`ProcessAt`), the library's contracts (`RuntimeContracts`), `DfKept` (a process with glibc 2.44 does not
   meet it), `getenv` of `DBG_PROF` (`GetenvDbgProfSpec`), the stacks `max (budget + 128448) (2 * budget + 9936) ≤ b.S` and
-  `budget + 51888 ≤ Sw`, and the random keys (`RandomStateSpec`), which have no end for a refused request for random bytes; it is not known that
-  this contract can hold.
+  `budget + 51888 ≤ Sw`, and the random keys for memory with the 16 bytes of the path's constant at `.LCPI1124_0` (`RandomStateMasked`, open: a
+  contract of the library that no proof discharges), which have no end for a refused request for random bytes. `RandomStateSpec`, which asks
+  the keys also from memory without those bytes, is not a premise: there the pinned code panics (`RandomStateFalse.not_randomStateSpec`).
 - *Earlier ends and the caller:* the rest of the call (`CallRest`), the memory of an earlier call off the executor's read-only objects (`hMx`),
   a valid input with rate 1 to 4, the statement's executor halts on it, and `md.Ok x.adv` (nothing for `md = .any`; `eventsFit` for
   `md = .alloc`).
@@ -45,12 +47,12 @@ open ProverAsm.Model.Orch (Callees)
 open NativeRustc.ElfWitness (Sizes FlatSec)
 open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.DispKit (Trace)
-open ProverX64V3Clmul.Shim.StartK (RandomStateSpec startWrites)
+open ProverX64V3Clmul.Shim.StartK (RandomStateMasked startWrites)
 open ProverEnd
 
 @[expose] public section
 
-/-- The text of `prove_build_on_loaded`, the one statement of `P09OnLoaded` and `P10OnLoaded`. -/
+/-- The text of `prove_build_on_loaded_masked`, the one statement of `P09OnLoaded` and `P10OnLoaded`. -/
 def BuildOnLoaded : Prop :=
   ∀ {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file.
@@ -71,8 +73,8 @@ def BuildOnLoaded : Prop :=
       -- The library's contracts and the stacks.
       (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (_hdk : DfKept) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
       (_hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (_hSw : b.rt.budget + 51888 ≤ Sw)
-      -- The random keys. There is no end for a refused request for random bytes.
-      (_hrk : RandomStateSpec b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+      -- The random keys, for memory with the path's constant. There is no end for a refused request for random bytes.
+      (_hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
       -- The input, and the statement's executor halts on it.
       (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex)
       -- `r` is one execution from the entry, which goes on as long as the machine can step.
