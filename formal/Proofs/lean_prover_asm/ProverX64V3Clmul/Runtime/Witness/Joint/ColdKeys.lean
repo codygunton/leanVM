@@ -43,7 +43,7 @@ theorem randomPlaced2 : RandomPlaced where
   openC := placed2 (f := Place.Runtime1.fFileOpenC)
     (in_Runtime1 (List.mem_of_getElem? (show Place.Runtime1.fns[11]? = some Place.Runtime1.fFileOpenC from rfl)))
   interrupted := placed2 (f := Place.Runtime1.fIsInterrupted)
-    (in_Runtime1 (List.mem_of_getElem? (show Place.Runtime1.fns[33]? = some Place.Runtime1.fIsInterrupted from rfl)))
+    (in_Runtime1 (List.mem_of_getElem? (show Place.Runtime1.fns[35]? = some Place.Runtime1.fIsInterrupted from rfl)))
   once := onceCall_in
 
 /-- The model library's `syscall` is placed on `host2`. -/
