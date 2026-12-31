@@ -1255,13 +1255,19 @@ theorem pool_run (hp : NativeRustcX64.Placed libc k) {tb : BitVec 64} {σ : RtSt
     omega
   · exact .inr (.inr ⟨h1, fun ⟨h4, h5, _⟩ => h3 ⟨fw (by decide) h4, h5, by omega⟩⟩)
 
-/-- **`POOL`'s setup meets its contract**, for the witness's runtime. -/
-theorem poolInit_spec (hp : NativeRustcX64.Placed libc k) {tb : BitVec 64} : PoolInitSpec (wrt B) S tb 0 := fun σ T m hpre =>
+/-- **`POOL`'s setup returns with its post, or is at the function for a failed allocation**, for the witness's runtime. -/
+theorem poolInit_alloc (hp : NativeRustcX64.Placed libc k) {tb : BitVec 64} (σ : RtState) (T : Nat) (m : MachineData) (hpre : PoolInitPre (wrt B) S tb σ T m) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ∃ σ' p wp, PoolPost (wrt B) S 0 σ T m st.data σ' p wp) ∨
+      st.pc = Kraken.label! handleAllocErrorLabel) ⟨m, Kraken.label! poolInitLabel⟩ :=
   (pool_run hp (T := T) (σ := σ) hpre).mono fun st h => by
     rcases h with ⟨rfl, h1, h2, h3⟩ | ⟨rfl, h1, h2, ⟨σ', p, wp, -, h3, -⟩, -⟩ | ⟨h, -⟩
     · exact .inl ⟨h1, h2, h3⟩
     · exact .inl ⟨h1, h2, σ', p, wp, h3⟩
-    · exact .inr (.alloc (.inl h))
+    · exact .inr h
+
+/-- **`POOL`'s setup meets its contract**, for the witness's runtime. -/
+theorem poolInit_spec (hp : NativeRustcX64.Placed libc k) {tb : BitVec 64} : PoolInitSpec (wrt B) S tb 0 := fun σ T m hpre =>
+  (poolInit_alloc hp σ T m hpre).mono fun _ h => h.imp_right fun h => .alloc (.inl h)
 
 /-- **With two performance workers and room in the heap, the setup returns.** -/
 theorem pool2_returns (hp : NativeRustcX64.Placed libc k) {tb : BitVec 64} {σ : RtState} {m : MachineData} {h : Nat} (hpre : PoolInitPre (wrt B) S tb σ 2 m)

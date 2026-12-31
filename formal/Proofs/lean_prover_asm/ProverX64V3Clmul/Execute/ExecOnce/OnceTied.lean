@@ -129,7 +129,7 @@ theorem once_tied_exact_on [CallShape] {Block : Type} {tb : BitVec 64} {off S0 S
     ExecuteOnceSharedIn (fun st ↦ (AllocAbort st ∨ SetupStopIn (rt.withBudget Sl) tb off s0 st ∨ SegStopOf (StopOrPool tb off s0) (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S s0 st) ∨
       ¬ Runs Host.exe s0 st) (publishVocab tb off σ0 m0 m0.dmem) (ProverAsm.Model.End.Repr.callRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
       (pagedReprExact Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 :=
-  once_ends_exact (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) hpl hps hkm hcode h hx hs loaded hsp hv hser hRC hdk henv h1 h2 h3 s0 fun _ ↦ .wide
+  once_ends_exact StopOrPool.of_stop StopOrPool.of_stop StopOrPool.of_pool hpl hps hkm hcode h hx hs loaded hsp hv hser hRC hdk henv h1 h2 h3 s0 fun _ ↦ .wide
 
 /-- **`once_tied_exact_on` for the C entry's program** (`shimRepr`). -/
 theorem once_tied_exact {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}

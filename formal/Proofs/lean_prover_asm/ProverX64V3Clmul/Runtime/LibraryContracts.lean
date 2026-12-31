@@ -16,13 +16,14 @@ import ProverAsm.Heavy
 The end theorems take `RuntimeContracts`. Two of its parts are about pinned code: `TopologyInitSpec` and `PoolInitSpec`, the setups of `TOPOLOGY`
 and `POOL` in a first call. Here both are proved, and the other parts are the C library's.
 
-- **`LibraryContracts`**: the contracts of the C library and the kernel, and three named premises that are not proved (below);
+- **`LibraryContracts`**: the contracts of the C library and the kernel, and two named premises that are not proved (below);
 - **`LibraryContracts.runtime`**: `RuntimeContracts` from it and the placed code;
-- **`LibraryContracts.prove`**: `ProveLibrary`, the form that the theorems from Prove's entry take.
+- **`LibraryContracts.libDf`**: `bcmp` and the two setups return with the direction flag clear;
+- **`LibraryContracts.prove`**: `ProveLibraryDf`, the form that the theorems from Prove's entry take.
 
 ## No circle
 
-`LibraryContracts` does not hold what it is used for. Its fields `library`, `kernel` and `threads` are contracts at labels of the C library, of `rustc`'s
+`LibraryContracts` does not hold what it is used for. Its fields `library`, `flag`, `kernel` and `threads` are contracts at labels of the C library, of `rustc`'s
 `memcpy` and `memset` and of the kernel's calls, and at `threadStartLabel`, where a new thread starts. No field is about `topologyInitLabel` or `poolInitLabel`, the
 entries of the two setups, or uses `TopologyInitSpec` or `PoolInitSpec`. The contract of `Once::call`, which both setups run in, is proved too
 (`onceCall_spec`). The field `drain` is about pinned code that runs after the setup.
@@ -35,15 +36,14 @@ The C library may refuse a thread. Then `POOL`'s setup is at an end of `PoolInit
 **Open**, by name:
 
 - `drain`: the pool's `drain` (`DrainSpec`);
-- `threads.worker`: the start of a new thread, up to its wait or std's report that its thread-local key was refused (`WorkerStartSpec StartRefused`);
-- `df`, in `kernel`: each function returns with the direction flag clear (`DfKept`).
+- `threads.worker`: the start of a new thread, up to its wait or std's report that its thread-local key was refused (`WorkerStartSpec StartRefused`).
 -/
 
 namespace ProverX64V3Clmul.DispKit
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Hrk ProverAsm.Runtime.Topo ProverAsm.Runtime.Spawn ProverAsm.Runtime.X64.PoolInit
 open ProverAsm.Contract.Prove.PlacedCode (ListPlaced fmtPlaced)
-open ProverAsm.Contract.Prove.EntryImage (ProveLibrary)
+open ProverAsm.Contract.Prove.EntryImage (ProveLibraryDf)
 open ProverAsm.Statement.X64 (proverDirs)
 
 @[expose] public section
@@ -62,11 +62,13 @@ structure LibraryShape (rt : Runtime) where
 /-- **The contracts of the C library and the kernel, and the premises on the threads**, for calls with `rt.budget` bytes of stack and workers with `Sw`. `tb`: the
 thread's block of thread-local storage; `off`: the `@DTPOFF` of the scratch.
 
-- `library`, `kernel`, `threads`: each function that the prover and the two setups call; `threads` has the start of a new thread too;
+- `library`, `flag`, `kernel`, `threads`: each function that the prover and the two setups call; `threads` has the start of a new thread too;
 - `drain`: a premise on pinned code, not proved;
 - `fits`, `low`, `room`, `worker`: the sizes. `topology`, `pool`: neither static is at the address `0`. -/
 structure LibraryContracts [Host] (rt : Runtime) (L : LibraryShape rt) (Sw : Nat) (tb : BitVec 64) (off : Nat) : Prop where
   library : LibraryAt rt L.stack tb
+  /-- `bcmp` returns with the direction flag clear. -/
+  flag : BcmpSpecDf L.stack
   kernel : SetupLibc L.retries L.mounts L.stack tb L.errno
   threads : SpawnExternal rt (L.stack + 400) L.stack off L.attrs L.keys Sw L.kept StartRefused
   drain : ∀ S, rt.budget ≤ S → S ≤ Sw → DrainSpec rt S (tb + addrOf workerIdDtpoffLabel) off
@@ -77,7 +79,7 @@ structure LibraryContracts [Host] (rt : Runtime) (L : LibraryShape rt) (Sw : Nat
   topology : addrOf topologyLabel ≠ 0
   pool : addrOf poolLabel ≠ 0
 
-/-- **The stacks of a call of Prove**, the bounds of `ProveLibrary`: `S` bytes below Prove's frame, `Sw` for a worker, `So` for `execute_once`. -/
+/-- **The stacks of a call of Prove**, the bounds of `ProveLibraryDf`: `S` bytes below Prove's frame, `Sw` for a worker, `So` for `execute_once`. -/
 structure ProveStacks (rt : Runtime) (S Sw So : Nat) : Prop where
   build : rt.budget + 128448 ≤ S
   layout : 2 * rt.budget + 9936 ≤ S
@@ -161,9 +163,10 @@ theorem setupPlaced_of_list (h : ListPlaced) : ∃ k, SetupPlaced k := by
 
 variable {rt : Runtime} {L : LibraryShape rt} {Sw off : Nat} {tb : BitVec 64}
 
-/-- **`TOPOLOGY`'s setup**, proved from the contracts of `sched_getaffinity`, `sysconf`, the file calls, the random bytes, the allocator and the memory functions. -/
-theorem LibraryContracts.topologySetup (C : LibraryContracts rt L Sw tb off) (h : ListPlaced) : TopologyInitSpec rt rt.budget tb :=
-  topology_init_all (setupCode_of_list h) C.kernel (by have := C.room; omega) C.topology
+/-- **`TOPOLOGY`'s setup**, proved from the contracts of `sched_getaffinity`, `sysconf`, the file calls, the random bytes, the allocator and the memory functions. It returns with
+the direction flag clear. -/
+theorem LibraryContracts.topologySetup (C : LibraryContracts rt L Sw tb off) (h : ListPlaced) : TopologyInitDfIn AtStop rt rt.budget tb := fun σ m hm ↦
+  (topology_init_ends (setupCode_of_list h) C.kernel (by have := C.room; omega) C.topology σ m hm).mono fun _ ↦ Or.imp_right fun h ↦ ⟨h.1, h.1⟩
 
 /-- **`POOL`'s setup**, proved from the contracts of the thread functions, the allocator and `memcpy`, and the premise `threads.worker` on a new thread's start: it returns with the pool ready, or it is at an end of
 `PoolInitEnd`. The direction flag is clear at the return. -/
@@ -180,12 +183,16 @@ theorem LibraryContracts.runtime (C : LibraryContracts rt L Sw tb off) (h : List
   obtain ⟨_, -, ⟨_, hp1⟩, -⟩ := setupPlaced_of_list h
   have A := C.library.up (S' := rt.budget) (by have := C.room; omega)
   exact ⟨⟨C.fits, rfl, A.memcpy, A.memmove, A.memset, A.bcmp, A.malloc, A.calloc, A.realloc, A.memalign, A.free, A.futexWake, A.tls, A.plt, A.log10, A.cxa,
-    C.topologySetup h, (C.poolSetup h).spec, C.drain _ (Nat.le_refl _) C.worker, OnceWalk.onceCall_spec hp1⟩, C.drain, fun _ ↦ OnceWalk.onceCall_spec hp1⟩
+    topology_init_all (setupCode_of_list h) C.kernel (by have := C.room; omega) C.topology, (C.poolSetup h).spec, C.drain _ (Nat.le_refl _) C.worker, OnceWalk.onceCall_spec hp1⟩, C.drain, fun _ ↦ OnceWalk.onceCall_spec hp1⟩
 
-/-- **The library as the theorems from Prove's entry take it**: `ProveLibrary`, with its bounds on the stacks. -/
+/-- **`bcmp` and the two setups return with the direction flag clear.** -/
+theorem LibraryContracts.libDf (C : LibraryContracts rt L Sw tb off) (h : ListPlaced) : LibDf rt rt.budget tb off :=
+  ⟨C.flag.up (by have := C.room; omega), C.topologySetup h, C.poolSetup h⟩
+
+/-- **The library as the theorems from Prove's entry take it**: `ProveLibraryDf`, with its bounds on the stacks. -/
 theorem LibraryContracts.prove {S So : Nat} (C : LibraryContracts rt L Sw tb off) (h : ListPlaced) (hS : ProveStacks rt S Sw So) :
-    ProveLibrary rt S Sw So tb (tb + addrOf workerIdDtpoffLabel) off :=
-  ⟨C.runtime h, C.kernel.df, hS.build, hS.layout, hS.once, hS.worker⟩
+    ProveLibraryDf rt S Sw So tb (tb + addrOf workerIdDtpoffLabel) off :=
+  ⟨C.runtime h, C.libDf h, hS.build, hS.layout, hS.once, hS.worker⟩
 
 end
 
@@ -194,4 +201,5 @@ end ProverX64V3Clmul.DispKit
 #guard_axioms ProverX64V3Clmul.DispKit.LibraryContracts.topologySetup
 #guard_axioms ProverX64V3Clmul.DispKit.LibraryContracts.poolSetup
 #guard_axioms ProverX64V3Clmul.DispKit.LibraryContracts.runtime
+#guard_axioms ProverX64V3Clmul.DispKit.LibraryContracts.libDf
 #guard_axioms ProverX64V3Clmul.DispKit.LibraryContracts.prove

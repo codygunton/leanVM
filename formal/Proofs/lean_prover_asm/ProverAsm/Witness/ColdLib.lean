@@ -20,6 +20,7 @@ It is a module apart from the contracts: `Place.All` has an instance of `Host`, 
 namespace ProverAsm.Witness.ColdLib
 
 open NativeRustcX64 NativeRustc.ElfWitness ProverAsm.Runtime ProverAsm.Runtime.LibcWitness ProverAsm.Runtime.LibcWitness.Threads
+open ProverAsm.Runtime.Spawn (keyFailLabel)
 open ProverAsm.Witness ProverAsm.Witness.Place ProverAsm.Witness.Place.All ProverAsm.Witness.Place.Rests ProverAsm.Witness.PlaceOwners
 open ProverAsm.Witness.PlaceHost ProverAsm.Witness.LibHost ProverAsm.Witness.CallLabels ProverAsm.Witness.SeqHost
 
