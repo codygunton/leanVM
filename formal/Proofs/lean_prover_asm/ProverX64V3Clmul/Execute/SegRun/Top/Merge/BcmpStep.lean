@@ -472,7 +472,7 @@ workers' lines off the function's blocks (`hlo`) and live (`hlines`): from `Merg
 theorem mergeHead_toSeeds [ObPin] (hp : Placed code c.k) (hL : Layout c)
     (hRA : RustAllocSpec c.rt (c.S + WalkMem.walkFrame))
     (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame))
-    (hbc : BcmpSpec (c.S + WalkMem.walkFrame)) (hdk : DfKept) {st : MachineState}
+    (hbc : BcmpSpecDf (c.S + WalkMem.walkFrame)) {st : MachineState}
     (hM : MergeHead c s t yp p n j es' bl own σ tb st)
     (hlo : LinesOffLv c.threads lines (bl ++ own))
     (hlines : ∀ i < c.threads, 0 < (lines i).2 → lineBlock (lines i) ∈ σ.live)
@@ -494,7 +494,7 @@ theorem mergeHead_toSeeds [ObPin] (hp : Placed code c.k) (hL : Layout c)
   have kC : StepsOk c p n j yp → ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cCmp (CmpBP c s t yp p n j es' bl own tb lines)
         g' st' c.rel → Eventually (step1 Host.exe) R st' := fun hst g' st' hg' h ↦
-    cmp_walk hp hL hbc hdk hg' h (kF g') fun st2 h2 ↦
+    cmp_walk hp hL hbc hg' h (kF g') fun st2 h2 ↦
       bcmp_walk hp hL hfree hg' hst h2 (kF g') fun st3 h3 ↦ kS it g' st3 hg' h3
   refine steps_walk hp hL hRA hg hA (fun st' h ↦ ?_) (fun hst st' h ↦ ?_) fun hst st2 h ↦ ?_
   · obtain ⟨σ1, ab, h⟩ := failAP_failA hL h

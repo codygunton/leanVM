@@ -73,7 +73,7 @@ theorem each_execution_from_program_on (shape : CallShape)
     (ht : Trace e) (h0 : e 0 = ⟨m, Host.addrOf k⟩) :
     ∃ n, Met e (@ProgramCallEnd shape _ Block (progCtx k rt T σ m) tb off cd (rt.budget + 5896) H x program bl) n := by
   let := shape
-  obtain ⟨_, B, h1, h2, h3⟩ := proveLibrary_of_stacks hRC hdk hT hSw
+  obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks hRC (.of_contracts hdk hRC) hT hSw
   exact program_call_trace hl hm hk hcd L E B hge h1 h2 h3 I ((startProgram_iff hv).2 ⟨hsp, hP⟩) hv ht h0 fun hx ↦ ⟨replayFactsOf hx, replayParts_of_execute hx _⟩
 
 /-- **The same for a program with function ranges and source lines.** -/

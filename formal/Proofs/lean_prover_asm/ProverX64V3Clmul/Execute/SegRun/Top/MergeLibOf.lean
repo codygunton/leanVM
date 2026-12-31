@@ -31,7 +31,7 @@ variable [Host] {rt : Runtime} {S0 S Sw off : Nat} {tb cell : BitVec 64}
 
 /-- **The functions that the merge calls.** -/
 theorem MergeLib.of_contracts (hR : RuntimeContracts rt S0 Sw tb cell off) (hS : S0 + 176 + argsFrame ≤ S)
-    (hp : MergePlaced) (hdk : DfKept) (hgrow : MemGrowHoleSpec rt S) (hlink : MemLinkHoleSpec rt S)
+    (hp : MergePlaced) (hdk : BcmpSpecDf S0) (hgrow : MemGrowHoleSpec rt S) (hlink : MemLinkHoleSpec rt S)
     (hconf : MemConflictHoleSpec rt S) (hspread : MemSpreadHoleSpec rt S) :
     MergeLib rt S := by
   obtain ⟨_, hra⟩ := hp.rustAlloc
@@ -56,7 +56,7 @@ theorem MergeLib.of_contracts (hR : RuntimeContracts rt S0 Sw tb cell off) (hS :
       free := hc.free.up (by omega)
       bcmp := hcmp.up (by omega)
       memcpy := hc.memcpy.up (by omega)
-      df := hdk
+      bcmpDf := hdk.up (by omega)
       args := Args.args_spec har hre
       grow := hgrow
       link := hlink

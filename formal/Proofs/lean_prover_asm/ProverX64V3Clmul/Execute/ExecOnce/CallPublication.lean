@@ -84,7 +84,7 @@ variable {x : Input} {tb : BitVec 64} {off Sw S Sc : Nat} {Block : Type} {Et Ep 
 theorem executor_any [CallShape] [H : Host] {rt : Runtime} {S0 T ko kx kg kh : Nat} (hf : ProverAsm.Model.Segments.eventsFit x.adv = true) (hkx : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code kx) (hpl : Placed ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code ko)
     (hps : Placed SegmentsRun.code kg) (hkm : Placed ExecuteMemMem.code kh) (hvar : ∃ k, Placed ProverX64V3Clmul.Runtime.EnvVarInner.code k) (hget : ∃ k, Placed ProverX64V3Clmul.Runtime.Getenv0.code k) (c1 : OnceCode) (c2 : ProverX64V3Clmul.Execute.SegRun.Top.SegRunPlaced) (c3 : ExtraPlaced)
     {σ : RtState} {H0 : BitVec 64 → Prop} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} (hs1 : PublishStart rt tb off S0 x program bl x.rho σ H0 m) (hld : ExecLoaded (fun q ↦ callMine S0 m q ∨ HeldMem σ H0 q) σ m tb off)
-    (hst : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : NativeRustcX64.DfKept) (hge : GetenvDbgProfSpec rt rt.budget)
+    (hst : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt rt.budget tb off) (hge : GetenvDbgProfSpec rt rt.budget)
     (h1 : rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (h4 : S + segRunFrame + frameSize + 672 ≤ T)
     (s0 : MachineState) (hN : PoolUninit m.dmem → SetupsEnd Et Ep rt tb off) {y : WalkState GPow} {es : List Emit} {m1 : ProverAsm.Model.Execute.Mem GPow} (hser : SerialRun x program m1 y es)
     {C : Callees (EntryTypes RunTrace Block)} (hC : ∀ p, OnceRuns C (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) x p) :
@@ -117,7 +117,7 @@ theorem callees_exe [CallShape]
     -- The linked file.
     (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) {r : Nat → MachineState} (s0 : MachineState)
     -- The call of `cpu::prove`.
@@ -148,7 +148,7 @@ theorem call_publication [CallShape]
     -- The linked file.
     (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution.
