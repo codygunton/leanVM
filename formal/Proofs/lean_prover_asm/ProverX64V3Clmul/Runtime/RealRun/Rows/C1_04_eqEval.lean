@@ -11,7 +11,7 @@ public import Bridge.ProverX64V3Clmul.Code.Field.MultilinearEqEval
 The variables:
 
 - `k : ℕ`: where the function is placed (the host's); the row prints it.
-- `r : List E`: the `rdx` elements of 24 bytes at `rsi` (`esOf`).
+- `r : List E`: the `rdx` elements of 24 bytes at `rsi` (`eqEsOf`).
 - `x : List E`: the `r8` elements of 24 bytes at `rcx`.
 
 What the theorem claims: the contract alone.
@@ -36,10 +36,10 @@ def rowC1_04_eqEval : Row :=
     premises := [
       placedPremise "Placed" ProverX64V3Clmul.Field.MultilinearEqEval.code,
       codeAt e e,
-      atStop e "pre.EqEvalPre.EsAt" (fun s ↦ esAtB s (s.reg .rsi) (s.reg .rdx).toNat) regs "r = the rdx elements at rsi",
+      atStop e "pre.EqEvalPre.EsAt" (fun s ↦ eqEsAtB s (s.reg .rsi) (s.reg .rdx).toNat) regs "r = the rdx elements at rsi",
       atStop e "pre.EqEvalPre.reg" (fun s ↦ decide (BitVec.ofNat 64 (s.reg .rdx).toNat = s.reg .rdx)) regs "r.length = rdx",
       atStop e "pre.EqEvalPre.lt" (fun s ↦ decide ((s.reg .rsi).toNat + 24 * (s.reg .rdx).toNat < 2 ^ 64)) regs,
-      atStop e "pre.EqEvalPre.EsAt#2" (fun s ↦ esAtB s (s.reg .rcx) (s.reg .r8).toNat) regs "x = the r8 elements at rcx",
+      atStop e "pre.EqEvalPre.EsAt#2" (fun s ↦ eqEsAtB s (s.reg .rcx) (s.reg .r8).toNat) regs "x = the r8 elements at rcx",
       atStop e "pre.EqEvalPre.reg#2" (fun s ↦ decide (BitVec.ofNat 64 (s.reg .r8).toNat = s.reg .r8)) regs "x.length = r8",
       atStop e "pre.EqEvalPre.lt#2" (fun s ↦ decide ((s.reg .rcx).toNat + 24 * (s.reg .r8).toNat < 2 ^ 64)) regs,
       atHost e "pre.EqEvalPre.WordAt" (fun h s ↦ letI : Host := h; wordAtB s (addrOf oneConst) 4 1) (fun _ _ ↦ "the word at oneConst"),

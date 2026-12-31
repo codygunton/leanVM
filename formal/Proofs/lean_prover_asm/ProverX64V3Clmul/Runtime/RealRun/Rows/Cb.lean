@@ -11,7 +11,7 @@ public import ProverX64V3Clmul.Field.Powers.Contract
 
 Each check has the lemma that its `true` gives the premise.
 
-- `f192Of s a`: the three words at `a` as an `F192`; `eAtB`, `esAtB` (`eAt_of`, `esAt_of`): `EAt` and `EsAt` of the elements `esOf s a n` that these words are.
+- `f192Of s a`: the three words at `a` as an `F192`; `eAtB`, `eqEsAtB` (`eAt_of`, `eqEsAt_of`): `EAt` and `EsAt` of the elements `eqEsOf s a n` that these words are.
 - `wordAtG` (`wordAtG_of`): `KeccakF.WordAt`, a `BitVec 64` word (as the Keccak and witness statements have it).
 -/
 
@@ -31,11 +31,11 @@ def eAtB (s : Stop) (a : BitVec 64) : Bool :=
     wordAtB s (a + 16#64) 8 (f192Of s a).c2.toNat
 
 /-- The `n` elements at `a`, 24 bytes each. -/
-def esOf (s : Stop) (a : BitVec 64) (n : Nat) : List LeanVM.Parameters.E :=
+def eqEsOf (s : Stop) (a : BitVec 64) (n : Nat) : List LeanVM.Parameters.E :=
   (List.range n).map fun i ↦ (f192Of s (a + BitVec.ofNat 64 (24 * i))).toE
 
 /-- `EsAt` of the `n` elements at `a`. -/
-def esAtB (s : Stop) (a : BitVec 64) (n : Nat) : Bool := allBelow (fun i ↦ eAtB s (a + BitVec.ofNat 64 (24 * i))) n
+def eqEsAtB (s : Stop) (a : BitVec 64) (n : Nat) : Bool := allBelow (fun i ↦ eAtB s (a + BitVec.ofNat 64 (24 * i))) n
 
 /-- `KeccakF.WordAt` at the stop: the 8 bytes of `w` at `a`. -/
 def wordAtG (s : Stop) (a w : BitVec 64) : Bool := bytesB s a ((List.range 8).map (Sym.byteOf w))
@@ -80,13 +80,13 @@ theorem eAt_of {s : Stop} {a : BitVec 64} (h : eAtB s a = true) : EAt s.data.dme
   rw [EAt, e]
   exact ⟨wordAt_of h.1.1, wordAt_of h.1.2, wordAt_of h.2⟩
 
-theorem esAt_of {s : Stop} {a : BitVec 64} {n : Nat} (h : esAtB s a n = true) : EsAt s.data.dmem a (esOf s a n) := by
+theorem eqEsAt_of {s : Stop} {a : BitVec 64} {n : Nat} (h : eqEsAtB s a n = true) : EsAt s.data.dmem a (eqEsOf s a n) := by
   intro i hi
-  have hn : i < n := by simpa [esOf] using hi
+  have hn : i < n := by simpa [eqEsOf] using hi
   have := eAt_of (allBelow_iff.mp h i hn)
-  simpa [esOf] using this
+  simpa [eqEsOf] using this
 
-theorem esOf_length (s : Stop) (a : BitVec 64) (n : Nat) : (esOf s a n).length = n := by simp [esOf]
+theorem eqEsOf_length (s : Stop) (a : BitVec 64) (n : Nat) : (eqEsOf s a n).length = n := by simp [eqEsOf]
 
 end
 
