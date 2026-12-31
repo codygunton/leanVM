@@ -1,0 +1,91 @@
+import ProverEnd.P0910OnLoaded
+import ProverAsm.Heavy
+
+/-!
+# P.09 and P.10 in a process that loaded a checked file: the corrected text against the landed one
+
+`Deployment.P09.Target.p09OnLoaded` is the text of both rows for a loaded file (form B), word for word the statement
+`ProverAsm.Wave0.Build.BuildOnLoaded` (`ProverEnd/P0910OnLoadedStatement.lean`) under its file's opens, so `ProverAsm.Wave0.Build.p09OnLoaded`
+proves it. `Deployment.P10.Target.p10OnLoaded` is the same text.
+-/
+
+namespace Deployment.P09.Target
+
+open ProverAsm.Wave0.Build
+open NativeRustcX64 NativeRustcX64.BinaryBridge LeanVM LeanVM.Semantics LeanVM.Prover
+open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement.Commit.X64
+open ProverAsm.Model.End (EntryTypes)
+open ProverAsm.Model.Orch (Callees)
+open NativeRustc.ElfWitness (Sizes FlatSec)
+open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
+open ProverX64V3Clmul.DispKit (Trace)
+open ProverX64V3Clmul.Shim.StartK (RandomStateMasked startWrites)
+open ProverEnd
+
+/-- **P.09 in a process that loaded a checked file**: the window at 1856, or a stop of the build after 118. The text was corrected on 31 December
+2026. It is `Deployment.P09.Target.p09` with the code, the link and the image from two checks on a layout and a file (`structuralOkExt`,
+`proverFileOk`) and the loader's rule (`BytesLoaded`) in place of the placed code and `LegalCall`'s image.
+
+**The reason.** The text that was fixed first (`drafts/wave0/Build.lean:354`, `Shim/P0910/Frozen.lean`) starts at 118 for every state with `Entry`
+and can not be proved from its premises (`P09Gaps`: the whole run's code, the stacks, the whole image `proveImageAll`, `BuildRest`; see
+`Deployment.P09.Target.p09`).
+
+**Where it is weaker than the first text.** One execution from the shim's entry, not every state at 118; more premises: the two checks and the
+loader's rule (that the real file passes them is not shown), `ProcessAt`, `CallRest`, `RuntimeContracts`, `DfKept`, `GetenvDbgProfSpec`, the stacks
+`max (budget + 128448) (2 * budget + 9936) ≤ b.S` and `budget + 51888 ≤ Sw`, `RandomStateMasked`, a valid input with rate 1 to 4 on which the
+statement's executor halts; more ends (`EarlyBack`, `LateBack`, `RunStop`); `TraceAt` and `LinkOk` say less.
+
+**Where it is stronger.** No placed code, link or image is a premise: they follow from the checks. `P09Gaps`' clauses and `Entry` are
+conclusions at 118; `PoolPlaces` says more. -/
+def p09OnLoaded : Prop :=
+  ∀ {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
+    -- Checks on the layout and the file.
+    (hX : lay.structuralOkExt spec X = true) (_hok : proverFileOk spec lay X bs = true),
+    letI : Host := mkX64HostExt spec lay X hX
+    ∃ kp cd k ks ke, RunPlaces kp cd k ks ke ∧ ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw : Nat} {M : BitVec 64 → Prop}
+      {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type}
+      {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog} {md : SegRun.Top.SegMode} {r : Nat → MachineState}
+      -- How much is said of a stop in `segments::run`: `.any` asks nothing, `.alloc` asks `eventsFit x.adv = true`.
+      (_hmd : md.Ok x.adv)
+      -- The call starts at Prove's place.
+      (_hk : b.k = kp)
+      -- The loader's rule.
+      (_hld : BytesLoaded bs b.m0.dmem)
+      -- The process and the call. `hMx`: the memory of an earlier call.
+      (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (_C : CallRest b x R tb cell off M t)
+      (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
+      -- The library's contracts and the stacks.
+      (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (_hdk : DfKept) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
+      (_hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (_hSw : b.rt.budget + 51888 ≤ Sw)
+      -- The random keys, for memory with the path's constant. There is no end for a refused request for random bytes.
+      (_hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+      -- The input, and the statement's executor halts on it.
+      (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex)
+      -- `r` is one execution from the entry, which goes on as long as the machine can step.
+      (_hr : Trace r) (_h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩), BuildOrEnd md C₀ b tb off cd M t x (replayFactsOf hex) r
+
+theorem p09OnLoaded_eq : Deployment.P09.Target.p09OnLoaded = ProverAsm.Wave0.Build.P09OnLoaded := rfl
+
+theorem p09OnLoaded_holds : Deployment.P09.Target.p09OnLoaded := ProverAsm.Wave0.Build.p09OnLoaded
+
+#guard_axioms p09OnLoaded_eq
+#guard_axioms p09OnLoaded_holds
+
+end Deployment.P09.Target
+
+namespace Deployment.P10.Target
+
+/-- **P.10 in a process that loaded a checked file**: from the window, the join at 2009 and the packet at 2656 and 2658, or a stop of the build
+after the cuts it passed. The text was corrected on 31 December 2026; it is P.09's (`Deployment.P09.Target.p09OnLoaded`), with the reason and the
+comparison given there. -/
+def p10OnLoaded : Prop := Deployment.P09.Target.p09OnLoaded
+
+theorem p10OnLoaded_eq : Deployment.P10.Target.p10OnLoaded = ProverAsm.Wave0.Build.P10OnLoaded := rfl
+
+theorem p10OnLoaded_holds : Deployment.P10.Target.p10OnLoaded := ProverAsm.Wave0.Build.p10OnLoaded
+
+#guard_axioms p10OnLoaded_eq
+#guard_axioms p10OnLoaded_holds
+
+end Deployment.P10.Target
