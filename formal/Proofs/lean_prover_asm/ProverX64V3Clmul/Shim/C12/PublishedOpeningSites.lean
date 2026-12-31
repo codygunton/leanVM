@@ -10,6 +10,15 @@ public import ProverX64V3Clmul.Trace.Append.Body.XOpenOk
 public import ProverX64V3Clmul.Mle.FillTab.PoolJoin
 public import ProverX64V3Clmul.Mle.EvalPar.PoolJoin
 public import ProverX64V3Clmul.Pool.FinishCall.PassPool
+public import ProverX64V3Clmul.KeccakGkr.StepSums.SiteOpen
+public import ProverX64V3Clmul.KeccakGkr.StepSums.SiteProve
+public import ProverX64V3Clmul.KeccakGkr.RowsSums.SiteKit
+public import ProverX64V3Clmul.Trace.Append.Body.DrowOpening
+public import ProverX64V3Clmul.Trace.Append.Body.SetOpening
+public import ProverX64V3Clmul.Trace.Append.Body.XSiteView
+public import ProverX64V3Clmul.Trace.Append.Body.XDispatch
+public import ProverX64V3Clmul.Trace.Append.Body.KecPooled
+public import ProverX64V3Clmul.Trace.Append.Body.MulPooled
 public import ProverAsm.Layout.FnSite.Run
 public import ProverAsm.Layout.X64.Build.D1Site
 public import ProverAsm.Transcript.X64Tier.Grind.DispatchProof
@@ -30,6 +39,9 @@ site's own theorem (`type_of%`, so the text is the theorem's), proved by that th
   site's window for every slot set (`opened`) and `drain`'s entry;
 - the four sites of `Trace/Append/Body` that state `QuietOpen` at their opening: `SET`, the `DROW` site, the `PSite`s
   and `XOR`;
+- the pooled tables of `Trace/Append/Body`, each its `Opening` (`QuietOpen`, `QuietWait`, the job's words in the `Pool`):
+  `drow_opening`, `set_opening`, `PSite.At.opening`, `xor_opening`, `kec_opening`, `AtMOpen.openJob`;
+- the three `KeccakGkr` sums sites, each `AtOpen.dispatchAt` (`DispatchAt`, with `opened : ∃ μ, QuietOpen …`);
 - the sites whose dispatch theorem proves the opening as a step: `ReplicateFn.pool_dispatch`, `FillTab.pool_path`,
   `EvalPar.pool_path`, `SiteG.pool_run`, `FnSite.disp_run`, `D1.d1_core`, `Grind.dispatch_spec_ns` and
   `DispSite.disp_run`.
@@ -54,7 +66,16 @@ def publishedDispatchOpeningSites : Prop :=
   (type_of% @ProverAsm.Layout.FnSite.disp_run) ∧
   (type_of% @ProverAsm.Layout.X64.Build.D1.d1_core) ∧
   (type_of% @ProverAsm.Transcript.X64Tier.Grind.dispatch_spec_ns) ∧
-  (type_of% @ProverAsm.Runtime.X64.DispSite.disp_run)
+  (type_of% @ProverAsm.Runtime.X64.DispSite.disp_run) ∧
+  (type_of% @ProverX64V3Clmul.KeccakGkr.StepSums.SiteOpen.AtOpen.dispatchAt) ∧
+  (type_of% @ProverX64V3Clmul.KeccakGkr.StepSums.SiteProve.AtOpen.dispatchAt) ∧
+  (type_of% @ProverX64V3Clmul.KeccakGkr.OpenSite.AtOpen.dispatchAt) ∧
+  (type_of% @ProverX64V3Clmul.Trace.Append.Body.drow_opening) ∧
+  (type_of% @ProverX64V3Clmul.Trace.Append.Body.set_opening) ∧
+  (type_of% @ProverX64V3Clmul.Trace.Append.Body.PSite.At.opening) ∧
+  (type_of% @ProverX64V3Clmul.Trace.Append.Body.xor_opening) ∧
+  (type_of% @ProverX64V3Clmul.Trace.Append.Body.kec_opening) ∧
+  (type_of% @ProverX64V3Clmul.Trace.Append.Body.AtMOpen.openJob)
 
 theorem publishedDispatchOpeningSites_holds : publishedDispatchOpeningSites :=
   ⟨@ProverX64V3Clmul.Ntt.RowsDisp.Opened.drainEntry,
@@ -70,7 +91,16 @@ theorem publishedDispatchOpeningSites_holds : publishedDispatchOpeningSites :=
    @ProverAsm.Layout.FnSite.disp_run,
    @ProverAsm.Layout.X64.Build.D1.d1_core,
    @ProverAsm.Transcript.X64Tier.Grind.dispatch_spec_ns,
-   @ProverAsm.Runtime.X64.DispSite.disp_run⟩
+   @ProverAsm.Runtime.X64.DispSite.disp_run,
+   @ProverX64V3Clmul.KeccakGkr.StepSums.SiteOpen.AtOpen.dispatchAt,
+   @ProverX64V3Clmul.KeccakGkr.StepSums.SiteProve.AtOpen.dispatchAt,
+   @ProverX64V3Clmul.KeccakGkr.OpenSite.AtOpen.dispatchAt,
+   @ProverX64V3Clmul.Trace.Append.Body.drow_opening,
+   @ProverX64V3Clmul.Trace.Append.Body.set_opening,
+   @ProverX64V3Clmul.Trace.Append.Body.PSite.At.opening,
+   @ProverX64V3Clmul.Trace.Append.Body.xor_opening,
+   @ProverX64V3Clmul.Trace.Append.Body.kec_opening,
+   @ProverX64V3Clmul.Trace.Append.Body.AtMOpen.openJob⟩
 
 end
 
