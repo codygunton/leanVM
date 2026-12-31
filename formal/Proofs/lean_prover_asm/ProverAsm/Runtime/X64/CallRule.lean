@@ -52,11 +52,12 @@ theorem DataRule.weaken {rt' : Runtime} (h : DataRule rt W m) (_hf : ∀ p b, rt
 /-- The rule for a callee that may write fewer bytes. -/
 theorem DataRule.mono (h : DataRule rt W0 m) (_hW : ∀ p, W p → W0 p) : DataRule rt W m := h
 
-/-- A runtime whose invariant gives that of another, for a state that owns no more, has the other's fixed bytes. -/
-theorem Runtime.Fixes.of_inv {rt' : Runtime} (h : ∀ σ d, rt'.Inv σ d → ∃ r, rt.Inv r d ∧ ∀ p, r.own p → σ.own p) {p : BitVec 64} {b : Option UInt8}
-    (hp : rt.Fixes p b) : rt'.Fixes p b := fun σ d hi ↦
-  let ⟨r, h1, h2⟩ := h σ d hi
-  ⟨h2 p (hp r d h1).1, (hp r d h1).2⟩
+/-- A runtime `rt'` has the fixed bytes of `rt` if each of its states has one of `rt` that owns no more and agrees on what it owns. -/
+theorem Runtime.Fixes.of_inv {rt' : Runtime} (h : ∀ σ d, rt'.Inv σ d → ∃ r d1, rt.Inv r d1 ∧ ∀ q, r.own q → σ.own q ∧ d.get? q = d1.get? q)
+    {p : BitVec 64} {b : Option UInt8} (hp : rt.Fixes p b) : rt'.Fixes p b := fun σ d hi ↦
+  let ⟨r, d1, h1, h2⟩ := h σ d hi
+  let ⟨h3, h4⟩ := hp r d1 h1
+  ⟨(h2 p h3).1, (h2 p h3).2.trans h4⟩
 
 end
 

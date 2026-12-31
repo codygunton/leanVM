@@ -373,7 +373,7 @@ theorem pool_run (h56 : 56 ≤ C.fsz) (hs : C.toSiteC.Ok) (hrb : C.regs = [(.rbp
       · exact .inr (.inr (.inr h)) }
 
 /-- **The inline path**: the thread runs all tasks itself, in one claim of the job. -/
-theorem lone_run {rt : Runtime} {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hmem : MemSpecs rt c.rt.budget)
+theorem lone_run {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hmem : MemSpecs c.rt c.rt.budget)
     (hD : FillClaimAt c.rt Sd c.kind Stp) {st : MachineState}
     (A : AtTest C c F y σc st) (hpc : st.pc = Host.addrOf (k + C.inl)) :
     Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ AtFin C k c F st) st := by
@@ -547,8 +547,8 @@ theorem fn_head {st : MachineState} (A : AtHead C k c F y σc st) :
   omega
 
 /-- **From `__tls_get_addr`'s return to the function's return**, with the pool ready. -/
-theorem fn_run {rt : Runtime} {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hso : StopsOk Stp)
-    (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt c.rt.budget) (hD : FillClaimAt c.rt Sd c.kind Stp)
+theorem fn_run {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hso : StopsOk Stp)
+    (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt c.rt.budget) (hD : FillClaimAt c.rt Sd c.kind Stp)
     (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off) (hw : c.cold = none) {st : MachineState} (A : AtHead C k c F y σc
     st) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ FillPost c st.data)

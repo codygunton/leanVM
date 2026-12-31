@@ -95,7 +95,8 @@ theorem keepCallees_placed (hP : CodePlaced commitCode) {R : Nat → Runtime} {F
     ⟨he.new, Merkle.new_specAt hpN (hpN.label (j := 0) rfl) le_rfl hR
       (ProverAsm.Keccak.X64.Scalar.keccakF_correct hpK) _⟩,
     ⟨by omega, Standard.standard_specAt hpS le_rfl (Nat.le_max_right _ _) hR.weak
-      (fun n a hn => (hR.malloc n a hn).up hi) _ (hmc.up hi) (hms.up hi)
+      (fun n a hn => (hR.malloc n a hn).up hi) _ (MemcpySpec.weak (hR.weak (Nat.le_add_left _ _)) (hmc.up hi))
+      (MemsetSpec.weak (hR.weak (Nat.le_add_left _ _)) (hms.up hi))
       (ProverX64V3Clmul.Field.Inv.inv_spec hpI hpG) ((hfree _).up (by omega)) _⟩,
     hr1, fun b _ => (hR.malloc _ a (winWords_pos h b)).of_weak
       (hR.weak (by unfold blockRoom; have := hwin b; omega))⟩

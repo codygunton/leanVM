@@ -317,7 +317,7 @@ theorem AtWith.rest_back_known {ι : Type} (h : AtWith k m0 st1) (hp : Placed co
     (hX : ∀ {d a e bl}, XR.execAt d a e bl → ∃ i, (XR' i).execAt d a e bl) (hL : ∀ i {d p n ks}, XR.lanesAt d p n ks → (XR' i).lanesAt d p n ks)
     {K : DataMem → Prop} (hK : FromRuntime σ0 m0 K) (hKE : ∀ m d ebl kbl, Ex bl m d ebl kbl → K d.dmem)
     {rt' : Runtime} (hR : ∀ {σ m d ebl kbl}, rt.Inv σ d.dmem → Ex bl m d ebl kbl → rt'.Inv σ d.dmem)
-    (hmc : MemcpySpec rt Sc) (hS' : Sc + frameSize ≤ S) (h1 : st2.pc = retOf st1.data) (h2 : rspOf st2.data = rspOf st1.data + 8#64)
+    (hmc : MemcpySpec rt' Sc) (hS' : Sc + frameSize ≤ S) (h1 : st2.pc = retOf st1.data) (h2 : rspOf st2.data = rspOf st1.data + 8#64)
     (h3 : ExecuteWithPostB (Ex bl st1.data st2.data) C XR rt Sc σ0 x program st1.data st2.data) :
     ∃ i ebl kbl, AtReturn k S m0 (Ex bl) ebl kbl st2 ∧ (XR' i).execAt st2.data.dmem (base m0 + BitVec.ofNat 64 384) e ebl ∧
       Eventually (step1 Host.exe) (fun q ↦ ∃ (σ : RtState) (m : MachineData), q = ⟨m, Kraken.label! proveExecutionLabel⟩ ∧
@@ -372,7 +372,7 @@ theorem AtWith.rest_back {ι : Type} (h : AtWith k m0 st1) (hp : Placed code k) 
     {XR' : ι → ExecRepr Trace Block}
     (hX : ∀ {d a e bl}, XR.execAt d a e bl → ∃ i, (XR' i).execAt d a e bl) (hL : ∀ i {d p n ks}, XR.lanesAt d p n ks → (XR' i).lanesAt d p n ks)
     {rt' : Runtime} (hR : ∀ {σ m d ebl kbl}, rt.Inv σ d.dmem → Ex bl m d ebl kbl → rt'.Inv σ d.dmem)
-    (hmc : MemcpySpec rt Sc) (hS' : Sc + frameSize ≤ S) (h1 : st2.pc = retOf st1.data) (h2 : rspOf st2.data = rspOf st1.data + 8#64)
+    (hmc : MemcpySpec rt' Sc) (hS' : Sc + frameSize ≤ S) (h1 : st2.pc = retOf st1.data) (h2 : rspOf st2.data = rspOf st1.data + 8#64)
     (h3 : ExecuteWithPostB (Ex bl st1.data st2.data) C XR rt Sc σ0 x program st1.data st2.data) :
     ∃ i ebl kbl, AtReturn k S m0 (Ex bl) ebl kbl st2 ∧ (XR' i).execAt st2.data.dmem (base m0 + BitVec.ofNat 64 384) e ebl ∧
       Eventually (step1 Host.exe) (fun q ↦ ∃ (σ : RtState) (m : MachineData), q = ⟨m, Kraken.label! proveExecutionLabel⟩ ∧
@@ -393,7 +393,7 @@ theorem AtWith.rest {ι : Type} (h : AtWith k m0 st1) (hp : Placed code k) (hρ 
     {rt' : Runtime} (hR : ∀ {σ m d ebl kbl}, rt.Inv σ d.dmem → Ex bl m d ebl kbl → rt'.Inv σ d.dmem)
     (hpe : ∀ i σ ebl kbl m, ProveExecutionFreedPre PR (XR' i) rt' Sc σ x program bl e ks ebl kbl (reg m0 .r9).toNat m ∧ FromEntry σ0 m0 σ m ∧ ExecutionCall σ0 S m0 σ (ebl ++ kbl) m →
       Eventually (step1 Host.exe) (Stp' i ebl kbl) ⟨m, Kraken.label! proveExecutionLabel⟩)
-    (hmc : MemcpySpec rt Sc) (hS' : Sc + frameSize ≤ S) (h1 : st2.pc = retOf st1.data) (h2 : rspOf st2.data = rspOf st1.data + 8#64)
+    (hmc : MemcpySpec rt' Sc) (hS' : Sc + frameSize ≤ S) (h1 : st2.pc = retOf st1.data) (h2 : rspOf st2.data = rspOf st1.data + 8#64)
     (h3 : ExecuteWithPostB (Ex bl st1.data st2.data) C XR rt Sc σ0 x program st1.data st2.data) :
     ∃ i ebl kbl, AtReturn k S m0 (Ex bl) ebl kbl st2 ∧ (XR' i).execAt st2.data.dmem (base m0 + BitVec.ofNat 64 384) e ebl ∧
       Eventually (step1 Host.exe) (Stp' i ebl kbl) st2 := by

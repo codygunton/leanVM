@@ -94,7 +94,7 @@ theorem window_unhole {cell : BitVec 64} {d0 : DataMem} {σw : RtState} {m' : Ma
 
 /-- **The library at a claim's budget, with the hole owned.** -/
 theorem loneLib_hole {d0 : DataMem} {t : BitVec 64} (L : LoneLib rt t) : LoneLib (holeRt rt d0) t :=
-  ⟨L.mem, L.plt, tls_get_addr_hole L.tls, cxa_thread_atexit_hole L.cxa, posix_memalign_hole L.memalign,
+  ⟨L.mem.of_inv fun _ d ⟨σ0, e, h1, _⟩ ↦ ⟨σ0, d, h1, fun q hq ↦ ⟨by rw [e]; exact .inl hq, rfl⟩⟩, L.plt, tls_get_addr_hole L.tls, cxa_thread_atexit_hole L.cxa, posix_memalign_hole L.memalign,
     malloc_hole L.malloc, calloc_hole L.calloc, free_hole L.free, realloc_hole L.realloc⟩
 
 /-- **118 to 2656 for a warm start, with the cuts at 1856, 2009 and 2624**, the hole left alone (`HoleKept`, in

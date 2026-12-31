@@ -75,13 +75,13 @@ theorem ColdClauseBy.clause {rt : Runtime} {S Si : Nat} {cell tb : BitVec 64} {o
   (h σ T pool wp sc a n Stp ho hst m he hK).eventually (fun _ h ↦ h.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3.post⟩) .inl) (fun _ h ↦ .inr (.inr h)) fun _ _ _ _ _ h ↦ h.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3.post⟩) .inl
 
 /-- **A fill's run in a process with no pool, with the setup's call and return named**, from its run to `__tls_get_addr`'s return. -/
-theorem cold_of_head_call {rt : Runtime} {C : FnC} {c : Call} (he : Entry c) {n : Nat} (K : ColdFill c n) {Sd : Nat} (hN : Fits C c Sd)
+theorem cold_of_head_call {C : FnC} {c : Call} (he : Entry c) {n : Nat} (K : ColdFill c n) {Sd : Nat} (hN : Fits C c Sd)
     {k : Nat} (hC : C.Ok)
     (hp : Placed C.code k) {cuts : List Nat} {back s' : Nat} (hW : SetupWalk C cuts back s') {Si : Nat}
     {Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop} {Gs : MachineState → Prop}
     (hup : PoolUpAt c.rt Si c.tb c.sc.off Pl Gs)
     (hPl : PlaceOk c.tb c.sc.off Pl) (hSi : C.fsz + Si ≤ c.S) (h8 : 8 ≤ Si) {Stp : MachineState → Prop}
-    (hst : FillStop c.a.trace c.a.prog Stp) (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt c.rt.budget)
+    (hst : FillStop c.a.trace c.a.prog Stp) (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt c.rt.budget)
     (hD : FillClaimS c.rt Sd c.kind) (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off)
     (hA : Eventually (step1 Host.exe) (fun st ↦ ∃ y σc, AtHead C k c (rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64) y σc
     st)
@@ -92,13 +92,13 @@ theorem cold_of_head_call {rt : Runtime} {C : FnC} {c : Call} (he : Entry c) {n 
     fun _ _ h ↦ h.imp_right (hle _)
 
 /-- **A fill's run in a process with no pool**, from its run to `__tls_get_addr`'s return. -/
-theorem cold_of_head {rt : Runtime} {C : FnC} {c : Call} (he : Entry c) {n : Nat} (K : ColdFill c n) {Sd : Nat} (hN : Fits C c Sd)
+theorem cold_of_head {C : FnC} {c : Call} (he : Entry c) {n : Nat} (K : ColdFill c n) {Sd : Nat} (hN : Fits C c Sd)
     {k : Nat} (hC : C.Ok)
     (hp : Placed C.code k) {cuts : List Nat} {back s' : Nat} (hW : SetupWalk C cuts back s') {Si : Nat}
     {Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop} {Gs : MachineState → Prop}
     (hup : PoolUpAt c.rt Si c.tb c.sc.off Pl Gs)
     (hPl : PlaceOk c.tb c.sc.off Pl) (hSi : C.fsz + Si ≤ c.S) (h8 : 8 ≤ Si) {Stp : MachineState → Prop}
-    (hst : FillStop c.a.trace c.a.prog Stp) (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt c.rt.budget)
+    (hst : FillStop c.a.trace c.a.prog Stp) (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt c.rt.budget)
     (hD : FillClaimS c.rt Sd c.kind) (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off)
     (hA : Eventually (step1 Host.exe) (fun st ↦ ∃ y σc, AtHead C k c (rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64) y σc
     st)

@@ -38,7 +38,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {st : Builder
 /-- **The contracts of `absorb`'s callees before `complete`** under the step relation `tr`: `LeafHasher::hash` with `Sl`
 bytes of stack for its own callees, `hash_many_from_state_uninit` with `Sh`, `memcpy` with `Sm`. Each is called within
 the block's sets, `blockRd` and `blockWr`. -/
-structure BlockCalls (tr : MachineState → (MachineState → Prop) → Prop) (S : Nat) (m0 : MachineData) (st : Builder)
+structure BlockCalls (rt : Runtime) (tr : MachineState → (MachineState → Prop) → Prop) (S : Nat) (m0 : MachineData) (st : Builder)
     (np : BitVec 64) (first : Nat) (xs : List K) (Sl Sh Sm : Nat) : Prop where
   leaf : SpecR tr (Kraken.label! leafHashSym)
     (fun m ↦ LeafHashPre rt Sl m ∧ (∀ q, LeafHash.leafHashRd Sl m q → blockRd S m0 st np first xs q) ∧
@@ -57,7 +57,7 @@ theorem BlockCalls.confined {rt' : Runtime} {Sl Sh Sm : Nat} (hbl : rt'.budget �
     (hleaf : LeafHash.LeafHashSpecIn Sl) (hbh : rt'.budget ≤ Sh) (hHM : HashManySpecIn Sh) (hbm : rt'.budget ≤ Sm)
     {Rd Wr : BitVec 64 → Prop} (hRd : ∀ q, blockRd S m0 st np first xs q → Rd q)
     (hWr : ∀ q, blockWr S m0 st np first xs q → Wr q) :
-    BlockCalls (step0In Host.exe rt' Rd Wr) S m0 st np first xs Sl Sh Sm where
+    BlockCalls rt' (step0In Host.exe rt' Rd Wr) S m0 st np first xs Sl Sh Sm where
   leaf m h := leafHash_specR hleaf hbl m ⟨h.1, fun q hq ↦ hRd q (h.2.1 q hq), fun q hq ↦ hWr q (h.2.2 q hq)⟩
   many m h := hHM.specR hbh m ⟨h.1, fun q hq ↦ hRd q (h.2.1 q hq), fun q hq ↦ hWr q (h.2.2 q hq)⟩
   copy m h := memcpy_specR hbm m
@@ -72,8 +72,8 @@ theorem liftO_confined {rt' : Runtime} {Rd Wr : BitVec 64 → Prop} (hRd : ∀ q
 /-- **From the claimed block to `complete`'s entry in an uncut tree**, under any step relation that takes `absorb`'s own
 steps and has its callees' contracts: the machine gets to `complete`'s entry, every return of `complete` in
 its contract at `cC`. `HashedOk` is the premise of `cS_into`. -/
-theorem cS_to_intoR {tr : MachineState → (MachineState → Prop) → Prop} (hL : LiftO S m0 tr) {Sl Sh Sm Sc : Nat}
-    (hB : BlockCalls tr S m0 st np first xs Sl Sh Sm) (hp : NativeRustcX64.Placed code k)
+theorem cS_to_intoR {rt' : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hL : LiftO S m0 tr) {Sl Sh Sm Sc : Nat}
+    (hB : BlockCalls rt' tr S m0 st np first xs Sl Sh Sm) (hp : NativeRustcX64.Placed code k)
     (h : AbsorbPreW rt S 4 σ0 st np up ups fp done first xs m0) (hC : HashedOk st first xs) (hcut : st.cut = 0)
     (hS : fsz ≤ S) (hSl : leafHashStack Sl + fsz ≤ S) (hSc : Sc + fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS

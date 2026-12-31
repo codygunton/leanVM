@@ -62,17 +62,17 @@ def bcmpGotReturn [Host] (S k : Nat) (m : MachineData) : Prop :=
 
 theorem memcpyGotReturn_eq [Host] : Deployment.C12.Target.memcpyGotReturn = ProverFVDraft.Runtime.memcpyGotReturn := rfl
 
-theorem memcpyGotReturn_holds [Host] (S k : Nat) (m : MachineData) : Deployment.C12.Target.memcpyGotReturn S k m :=
+theorem memcpyGotReturn_holds [Host] {rt : Runtime} (S k : Nat) (m : MachineData) : Deployment.C12.Target.memcpyGotReturn rt S k m :=
   ProverFVDraft.Runtime.memcpyGotReturn_holds S k m
 
 theorem memsetGotReturn_eq [Host] : Deployment.C12.Target.memsetGotReturn = ProverFVDraft.Runtime.memsetGotReturn := rfl
 
-theorem memsetGotReturn_holds [Host] (S k : Nat) (m : MachineData) : Deployment.C12.Target.memsetGotReturn S k m :=
+theorem memsetGotReturn_holds [Host] {rt : Runtime} (S k : Nat) (m : MachineData) : Deployment.C12.Target.memsetGotReturn rt S k m :=
   ProverFVDraft.Runtime.memsetGotReturn_holds S k m
 
 theorem memmoveGotReturn_eq [Host] : Deployment.C12.Target.memmoveGotReturn = ProverFVDraft.Runtime.memmoveGotReturn := rfl
 
-theorem memmoveGotReturn_holds [Host] (S k : Nat) (m : MachineData) : Deployment.C12.Target.memmoveGotReturn S k m :=
+theorem memmoveGotReturn_holds [Host] {rt : Runtime} (S k : Nat) (m : MachineData) : Deployment.C12.Target.memmoveGotReturn rt S k m :=
   ProverFVDraft.Runtime.memmoveGotReturn_holds S k m
 
 theorem bcmpGotReturn_eq [Host] : Deployment.C12.Target.bcmpGotReturn = ProverFVDraft.Runtime.bcmpGotReturn := rfl

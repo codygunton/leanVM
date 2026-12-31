@@ -129,7 +129,7 @@ accesses. -/
 theorem leafHash_specR {rt' : Runtime} {Rd Wr : BitVec 64 → Prop} {Sl : Nat} (h : LeafHash.LeafHashSpecIn Sl)
     (hb : rt'.budget ≤ Sl) :
     SpecR (step0In Host.exe rt' Rd Wr) (Kraken.label! leafHashSym)
-      (fun m ↦ LeafHashPre rt Sl m ∧ (∀ q, LeafHash.leafHashRd Sl m q → Rd q) ∧ ∀ q, LeafHash.leafHashWr Sl m q → Wr q)
+      (fun m ↦ LeafHashPre rt' Sl m ∧ (∀ q, LeafHash.leafHashRd Sl m q → Rd q) ∧ ∀ q, LeafHash.leafHashWr Sl m q → Wr q)
       (LeafHashPost Sl) :=
   fun m ⟨hpre, hRd, hWr⟩ ↦
     Eventually.of_imp (fun _ _ h ↦ ProverAsm.Keccak.X64.step0In_mono hRd hWr h) (h rt' hb m hpre)

@@ -186,7 +186,8 @@ theorem runLayers_field (hP : CodePlaced commitCode) (hC : Contracts rt S0 tb ce
   intro m ⟨h, hX⟩
   obtain ⟨ev, tb, hpre⟩ := livePre_of h hX
   -- the steps read the runtime's budget only: here the memory functions' stack
-  refine (quiet_run (rt := { rt with budget := S0 }) (.of_contracts hC hcmp) (hL a.N ev tb a { rt with budget := S0 }
+  refine (quiet_run (rt := { rt with budget := S0 })
+    ((MemSpecs.of_contracts hC hcmp).of_inv fun σ d h => ⟨σ, d, h, fun _ hq => ⟨hq, rfl⟩⟩) (hL a.N ev tb a { rt with budget := S0 }
     (fun _ => True) (fun _ => True) m hpre (fun _ _ => trivial) fun _ _ => trivial)).mono fun st h => ?_
   obtain ⟨hpc, hsp, hpost⟩ := h
   · obtain ⟨ho, hf, -, hN, hs⟩ := hpre.layers

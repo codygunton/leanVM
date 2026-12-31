@@ -330,10 +330,10 @@ theorem cold_test {F : BitVec 64} (hF : F = rspOf c.m0 - BitVec.ofNat 64 C.fsz +
     fun _ _ _ _ _ ⟨_, _, σ', p, wp, _, h1, me, _, h2⟩ ↦ .inr ⟨h1, σ', p, wp, _, me, h2⟩
 
 /-- **The whole run in a process with no pool, with the setup's call and return named**, from `__tls_get_addr`'s return. -/
-theorem cold_run_call {rt : Runtime} {F : BitVec 64} (hF : F = rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64) {y : FillEnv} {σc : RtState}
+theorem cold_run_call {F : BitVec 64} (hF : F = rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64) {y : FillEnv} {σc : RtState}
     {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hso : StopsOk Stp) (hbud : c.rt.budget ≤ Sd +
     drainFrame)
-    (hmem : MemSpecs rt c.rt.budget) (hD : FillClaimAt c.rt Sd c.kind Stp) (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off)
+    (hmem : MemSpecs c.rt c.rt.budget) (hD : FillClaimAt c.rt Sd c.kind Stp) (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off)
     {st : MachineState}
     (A : AtHead C k c F y σc st) :
     SetupNamed c.rt Si c.tb c.sc.off n Pl Gs (fun o st ↦ (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ ColdPostBy c n Si Pl o st.data) ∨ Stp st) st := by
@@ -366,10 +366,10 @@ theorem cold_run_call {rt : Runtime} {F : BitVec 64} (hF : F = rspOf c.m0 - BitV
   exact (fin_run he' hN' hC hp h4).mono fun _ h ↦ .inl ⟨h.1.trans hM.ret, h.2.1, .inr ⟨t, b, _, me, rfl, hme, hM, h.2.2⟩⟩
 
 /-- **The whole run in a process with no pool**, from `__tls_get_addr`'s return. -/
-theorem cold_run {rt : Runtime} {F : BitVec 64} (hF : F = rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64) {y : FillEnv} {σc : RtState}
+theorem cold_run {F : BitVec 64} (hF : F = rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64) {y : FillEnv} {σc : RtState}
     {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hso : StopsOk Stp) (hbud : c.rt.budget ≤ Sd +
     drainFrame)
-    (hmem : MemSpecs rt c.rt.budget) (hD : FillClaimAt c.rt Sd c.kind Stp) (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off)
+    (hmem : MemSpecs c.rt c.rt.budget) (hD : FillClaimAt c.rt Sd c.kind Stp) (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off)
     {st : MachineState}
     (A : AtHead C k c F y σc st) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ ColdPost c n Si Pl
