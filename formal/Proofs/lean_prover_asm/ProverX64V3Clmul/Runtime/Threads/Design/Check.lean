@@ -446,20 +446,13 @@ theorem lock_inc_whole [Kraken.Labels] (as : Width) (e : AddrExpr) (regs : Reg64
 /-- **So an unlocked `inc` passes the discipline only as a step on its thread's own bytes**: if every directive at
 the state's address is an unlocked `inc` of memory, `Access` holds only by its first case, which asks the step to
 read and write `Own` and `Ro` only (the counter, shared, is in neither). -/
-theorem inc_only_owned [Host] {Own Ro Oth : BitVec 64 → Prop} {st : MachineState}
+theorem inc_only_owned [Host] {Own Ro : BitVec 64 → Prop} {Sh : BitVec 64 × Nat → Prop} {st : MachineState}
     (hi : ∀ k i sz, Host.exe.program[k]? = some { directive := .instr i, size := sz } → Host.exe.addrOf k = st.pc →
       ∃ as e, i = .regular as .W64 (.inc (.mem e)))
-    (h : Access Own Ro Oth st) : step1In Host.exe (fun q ↦ Own q ∨ Ro q) Own st (fun _ ↦ True) := by
-  rcases h with h | ⟨a, -, -, ⟨k, i, sz, hk, -, hpc, hw⟩, -⟩
+    (h : Access Own Ro Sh st) : step1In Host.exe (fun q ↦ Own q ∨ Ro q) Own st (fun _ ↦ True) := by
+  rcases h with h | ⟨a, -, ⟨k, i, sz, hk, -, hpc, hw⟩, -⟩
   · exact h
   · obtain ⟨as, e, rfl⟩ := hi k i sz hk hpc
     exact absurd hw (inc_refused as e _ _ a.1 a.2)
-
-/-- **A silent store is buffered**: a byte the step writes is in its buffer entry with its value after the step,
-even when that value was already in memory (`movq $0` to the counter, `exited`, the entry). So its flush can land
-over another thread's later write, as on the machine. -/
-theorem silent_store_buffered {exe : Executable} {st : MachineState} {d' : DataMem} {q : BitVec 64}
-    (hw : Written exe st q) (_hsame : st.data.dmem.get? q = d'.get? q) : (entry exe st d').get? q = d'.get? q :=
-  entry_get hw
 
 end ProverAsm.Threads.X64Check

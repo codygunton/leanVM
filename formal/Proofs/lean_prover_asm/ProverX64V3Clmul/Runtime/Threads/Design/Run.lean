@@ -120,13 +120,19 @@ def Run.Fair {A : Arch L M} (r : Run A) : Prop :=
 
 /-- **What a theorem about the pool proves**, from the state `S0` (thread 0 is the dispatcher):
 
-- safety: in each reachable state each running thread can step, or is at a stop (`Stop`, which ends the process);
-- the end: in each fair run thread 0 reaches a state of `Q` (the end of the site's wait, with the job's post),
-  or some thread a stop, and on the way thread 0 is never at a place of `Avoid` (P.08's cuts of the prover's
-  own code). -/
-def Ends (A : Arch L M) (Stop : L → Prop) (S0 : Sys L M) (Q : Sys L M → Prop) (Avoid : L → Prop) : Prop :=
-  (∀ S, Reach A S0 S → ∀ i t, S.thr i = some t → t.mode = .run → (∃ S', Step A i S S') ∨ Stop t.st) ∧
-  ∀ r : Run A, r.s 0 = S0 → r.Fair → ∃ n, (Q (r.s n) ∨ ∃ i t, (r.s n).thr i = some t ∧ Stop t.st) ∧
-    ∀ k ≤ n, ∀ t, (r.s k).thr 0 = some t → ¬ Avoid t.st
+- safety: in each reachable state each running thread can step, or has ended the process: thread 0 at `Stop0`
+  (where its run fails), any thread at `Stop` (what ends the process; a caught panic is no such end);
+- the end: in each fair run thread 0 reaches `Out` for the FIRST time at some `n`, and `Q` holds there, or a thread
+  ends the process at `n`; up to `n` thread 0 is never at a place of `Avoid` (P.08's cuts of the prover's own code);
+- after the end: `Keep` holds in EVERY state from `n` on, up to the first one in `Open` (the next opening). -/
+def Ends (A : Arch L M) (Stop0 Stop : L → Prop) (S0 : Sys L M) (Out : L → Prop) (Q Keep Open : Sys L M → Prop)
+    (Avoid : L → Prop) : Prop :=
+  (∀ S, Reach A S0 S → ∀ i t, S.thr i = some t → t.mode = .run →
+    (∃ S', Step A i S S') ∨ (i = 0 ∧ Stop0 t.st) ∨ Stop t.st) ∧
+  ∀ r : Run A, r.s 0 = S0 → r.Fair → ∃ n,
+    (∀ k < n, ∀ t, (r.s k).thr 0 = some t → ¬ Out t.st) ∧ (∀ k ≤ n, ∀ t, (r.s k).thr 0 = some t → ¬ Avoid t.st) ∧
+    (((∃ t, (r.s n).thr 0 = some t ∧ Out t.st) ∧ Q (r.s n) ∧
+        ∀ k, n ≤ k → (∀ j, n ≤ j → j ≤ k → ¬ Open (r.s j)) → Keep (r.s k)) ∨
+      ∃ i t, (r.s n).thr i = some t ∧ ((i = 0 ∧ Stop0 t.st) ∨ Stop t.st))
 
 end ProverAsm.Threads

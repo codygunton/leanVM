@@ -5,16 +5,17 @@ import ProverX64V3Clmul.Runtime.Threads.Design.Run
 # The run relation on x86-64 (DESIGN DRAFT)
 
 Not trusted, not used (`Run.lean`). The machine of a thread (`arch`): at a place of the C library (`lib`) its
-step is the call, taken as one step of its contract at the thread's OWN thread pointer (`Call tb`); elsewhere it
-is Kraken's `step1` on the thread's registers and the shared memory. A futex wait is `syscall` with RDI `202`,
-RDX `FUTEX_WAIT_PRIVATE` or `FUTEX_WAIT_BITSET_PRIVATE` and no time limit (R8 `0`); a wake is RDX
-`FUTEX_WAKE(_PRIVATE)` of at least one.
+step is the call, taken as one step of its contract at the thread's OWN thread pointer (`Call tb`, with the call's
+footprint, which `Disciplined` reads too); elsewhere it is Kraken's `step1` on the thread's registers and the shared
+memory. A futex wait is `syscall` with RDI `202`, RDX `FUTEX_WAIT_PRIVATE` (128) or `FUTEX_WAIT_BITSET_PRIVATE`
+(137) and no time limit (R8 `0`); a wake is RDX `FUTEX_WAKE_PRIVATE` (129) of at least one. Shared (non-private)
+futex operations are not modeled: Linux keys them apart from private ones, and the pinned code uses none.
 
 **The defect that this fixes.** Kraken's `MachineData` has no FS base, and `TlsGetAddrSpec` gives one block `tb`
-for every state: a run of `step1` has no thread. The pinned file has no `%fs` operand: our code reaches
-thread-local storage only through `__tls_get_addr` (and the C library through its own calls). So the thread's
-`tb` enters only there, and `tls_own` checks that a thread's call returns ITS block. If Kraken gets an FS base,
-`Thr.tb` becomes that register.
+for every state: a run of `step1` has no thread. The pinned file has no `%fs` operand, and every one of its 75 calls
+of `__tls_get_addr` passes a `@TLSLD` index, which names the program's own module. So `Thr.tb` is the address of the
+THREAD'S BLOCK OF THAT MODULE (the `dtv` entry that `__tls_get_addr` adds the offset to), not the FS base, and the
+module id in the index is not read (`tls_own`). A thread's blocks being apart is `Spawn`'s to give.
 -/
 
 namespace ProverAsm.Threads.X64
@@ -27,25 +28,29 @@ def view (l : MachineState) (m : DataMem) : MachineState := ⟨{ l.data with dme
 /-- The low 32 bits of a register, as a number. -/
 def low32 (x : BitVec 64) : Nat := (x.setWidth 32).toNat
 
+/-- A call of the C library, one step of its contract, by the thread whose block is at `tb`: `CallFp tb Rd Wr st P`,
+every return reaches `P`, and the call reads only `Rd` and writes only `Wr` (as `RtCallIn`, `MemCallIn` do). -/
+abbrev CallFp : Type := BitVec 64 → (BitVec 64 → Prop) → (BitVec 64 → Prop) → MachineState → (MachineState → Prop) → Prop
+
 /-- **A thread of the prover's process on x86-64**, with the C library's places `lib`, its calls `Call` (at the
-caller's thread pointer) and `pthread_create`'s contract `Spawn`. -/
-def arch [Host] (lib : Int64 → Prop) (Call : BitVec 64 → MachineState → (MachineState → Prop) → Prop)
+caller's thread pointer, with any footprint) and `pthread_create`'s contract `Spawn`. -/
+def arch [Host] (lib : Int64 → Prop) (Call : CallFp)
     (Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop) :
     Arch MachineState DataMem where
-  step tb s P := (lib s.1.pc ∧ Call tb (view s.1 s.2) fun st ↦ P (st, st.data.dmem)) ∨
+  step tb s P := (lib s.1.pc ∧ Call tb (fun _ ↦ True) (fun _ ↦ True) (view s.1 s.2) fun st ↦ P (st, st.data.dmem)) ∨
     (¬ lib s.1.pc ∧ step1 Host.exe (view s.1 s.2) fun st ↦ P (st, st.data.dmem))
   wait l := if l.pc = Kraken.label! "syscall" ∧ reg l.data .rdi = 202#64 ∧
       (reg l.data .rdx = 128#64 ∨ reg l.data .rdx = 137#64) ∧ reg l.data .r8 = 0#64
     then some (reg l.data .rsi, low32 (reg l.data .rcx)) else none
-  wake l := if l.pc = Kraken.label! "syscall" ∧ reg l.data .rdi = 202#64 ∧
-      (reg l.data .rdx = 1#64 ∨ reg l.data .rdx = 129#64) ∧ 1 ≤ low32 (reg l.data .rcx)
+  wake l := if l.pc = Kraken.label! "syscall" ∧ reg l.data .rdi = 202#64 ∧ reg l.data .rdx = 129#64 ∧
+      1 ≤ low32 (reg l.data .rcx)
     then some (reg l.data .rsi) else none
   word m a := wordOf m a 4
   spawn tb s s' o := Spawn tb (view s.1 s.2) s'.1 o ∧ s'.2 = s'.1.data.dmem
 
 /-- `__tls_get_addr` as one step of a thread whose block is at `tb`: its contract (`TlsGetAddrSpec`), cut to the
 result. -/
-def TlsCall [Kraken.Labels] (tb : BitVec 64) (st : MachineState) (P : MachineState → Prop) : Prop :=
+def TlsCall [Kraken.Labels] : CallFp := fun tb _ _ st P ↦
   st.pc = Kraken.label! "__tls_get_addr@PLT" ∧
     ∀ st', RetOf (fun m m' ↦ reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8)) st.data st' →
       P st'
@@ -60,7 +65,7 @@ theorem tls_own [Host] {lib : Int64 → Prop} {Sp : BitVec 64 → MachineState �
       (.inl ⟨hl, hpc, fun _ hr ↦ hr.2.2⟩)
   · exact absurd hl hn
 
-/-- **Two threads with two blocks get two addresses** from the same call: the run has thread identity. -/
+/-- **Two threads with two blocks get two addresses** from the same call. -/
 theorem tls_two [Host] {lib : Int64 → Prop} {Sp : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop}
     {tb tb' : BitVec 64} {s s' s'' : MachineState × DataMem} (hl : lib s.1.pc) (ht : tb ≠ tb')
     (h : Moves (arch lib TlsCall Sp) tb s s') (h' : Moves (arch lib TlsCall Sp) tb' s s'') :
@@ -69,25 +74,16 @@ theorem tls_two [Host] {lib : Int64 → Prop} {Sp : BitVec 64 → MachineState �
   intro e
   exact ht (by simpa using congrArg (· - BitVec.ofNat 64 (wordOf s.2 (reg s.1.data .rdi + 8#64) 8)) e)
 
-/-- **The shape of the theorem that replaces `DrainSpec`**: from `S0` (thread 0 at the site's opening, the
-workers in their loop or not started yet), the pinned code keeps every running thread able to step or at a stop,
-and in each fair run thread 0 reaches `out` with `Post` of the memory, never at an address of `A` on the way
-(P.08's cuts). -/
-def DrainEnds [Host] (lib : Int64 → Prop) (Call : BitVec 64 → MachineState → (MachineState → Prop) → Prop)
-    (Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop)
-    (S0 : Sys MachineState DataMem) (out : Int64) (Post : DataMem → Prop) (A : List Int64) : Prop :=
-  Ends (arch lib Call Spawn) AtStop S0 (fun S ↦ ∃ t, S.thr 0 = some t ∧ t.st.pc = out ∧ Post S.mem)
-    (fun l ↦ l.pc ∈ A)
-
 /-! ## The discipline: which instruction may touch which byte
 
-ONE definition serves two purposes. Its first half (`Access`) is what makes `Step`'s "one instruction, one step"
-true of the machine: an instruction that touches a byte another thread may touch at that moment does so by ONE
-access that x86-64 performs whole (Intel SDM vol. 3A, 9.1.1 and 9.1.2: a locked read-modify-write, an `xchg` with
-memory, or one naturally aligned load or store of 1, 2, 4 or 8 bytes); every other instruction touches only bytes
-its thread owns or bytes nobody writes. An unlocked `inc` of the counter, a vector load of a shared word, `rep movs`
-or `memcpy` on one would be one step in `Step` and several on the machine: the discipline refuses them
-(`Check.lean`, `inc_refused`). Its second half (`flushed`) is Cohen and Schirmer's condition for `TsoToSc`. -/
+`Step` runs each instruction, and each call, as ONE step on shared memory. The machine does that only for a locked
+access, an `xchg` with memory, and one naturally aligned plain load or store of 1, 2, 4 or 8 bytes (Intel SDM vol.
+3A, 9.1.1 and 9.1.2). So `Disciplined` is a PROOF OBLIGATION on the program, over its runs in `Step`: an instruction
+touches its thread's own bytes and bytes that nobody writes at that time, plus at most ONE of the shared words, by
+one of those accesses; a call touches its thread's bytes, read-only bytes and the C library's own memory. An
+unlocked `inc` of the counter, a vector load of a shared word, `rep movs` or `memcpy` on one would be one step in
+`Step` and several on the machine: the discipline refuses them (`Check.lean`, `inc_only_owned`). It is also Cohen and
+Schirmer's condition (`flushed`), on which `TCB-runtime.md` rests the claim that the interleaving covers x86-TSO. -/
 
 /-- The instruction `i`, spanning `p`, accesses the `w` bytes at `a` by a LOCKED access: a `lock`-prefixed
 read-modify-write or an `xchg` with memory (atomic without a prefix). These also drain the store buffer. -/
@@ -127,17 +123,24 @@ def InstrAt (exe : Executable) (st : MachineState) (P : Instr → Std.Rco Int64 
 def FlushAt [Kraken.Labels] (exe : Executable) (st : MachineState) : Prop :=
   InstrAt exe st fun i p ↦ (∃ a w, Locked i st.data.regs p a w) ∨ MFence i
 
-/-- **The step at `st` touches memory as the discipline allows**, its thread owning `Own`, nobody writing `Ro`,
-the other threads owning `Oth`: it reads `Own` and `Ro` and writes `Own` only; or it accesses ONE naturally aligned
-word `a` of 1, 2, 4 or 8 bytes, which no other thread owns, by a locked access, one plain load or one plain store,
-and otherwise only `Own` and `Ro`, writing `a` only if nobody else may assume it unchanged (`¬ Ro`). -/
-def Access [Host] (Own Ro Oth : BitVec 64 → Prop) (st : MachineState) : Prop :=
+/-- **Ownership at a state**, a ghost that the proof chooses: `own S i` the bytes thread `i` owns at `S`; `ro S`
+the bytes that nobody writes at `S` (the inputs of an open dispatch, which thread 0 gives to "read by all" and takes
+back at the end); `sh S` the shared words: naturally aligned words of 1, 2, 4 or 8 bytes, pairwise apart, so that a
+word is reached at one size at a time. -/
+structure Owners where
+  own : Sys MachineState DataMem → Nat → BitVec 64 → Prop
+  ro : Sys MachineState DataMem → BitVec 64 → Prop
+  sh : Sys MachineState DataMem → BitVec 64 × Nat → Prop
+
+/-- **The step at `st` touches memory as the discipline allows**, its thread owning `Own`, nobody writing `Ro`, the
+shared words `Sh`, the C library's memory `Lib`: it reads `Own` and `Ro` and writes `Own` only; or it accesses ONE
+shared word `a` by a locked access, one plain load or one plain store, and otherwise only `Own` and `Ro`. -/
+def Access [Host] (Own Ro : BitVec 64 → Prop) (Sh : BitVec 64 × Nat → Prop) (st : MachineState) : Prop :=
   step1In Host.exe (fun q ↦ Own q ∨ Ro q) Own st (fun _ ↦ True) ∨
-  ∃ a : BitVec 64 × Nat, AlignedWords [a] ∧ (∀ q, InRange a.1 a.2 q → ¬ Oth q) ∧
+  ∃ a : BitVec 64 × Nat, Sh a ∧
     InstrAt Host.exe st (fun i p ↦ Locked i st.data.regs p a.1 a.2 ∨ PlainLoad i st.data.regs p a.1 a.2 ∨
       PlainStore i st.data.regs p a.1 a.2) ∧
-    step1In Host.exe (fun q ↦ Own q ∨ Ro q ∨ InRange a.1 a.2 q) (fun q ↦ Own q ∨ InRange a.1 a.2 q ∧ ¬ Ro q) st
-      (fun _ ↦ True)
+    step1In Host.exe (fun q ↦ Own q ∨ Ro q ∨ InRange a.1 a.2 q) (fun q ↦ Own q ∨ InRange a.1 a.2 q) st (fun _ ↦ True)
 
 /-- The step at `st` is a plain store to a word of which some byte is not `Own`. -/
 def StoreOut [Kraken.Labels] (exe : Executable) (Own : BitVec 64 → Prop) (st : MachineState) : Prop :=
@@ -147,19 +150,12 @@ def StoreOut [Kraken.Labels] (exe : Executable) (Own : BitVec 64 → Prop) (st :
 def LoadOut [Kraken.Labels] (exe : Executable) (Own Ro : BitVec 64 → Prop) (st : MachineState) : Prop :=
   InstrAt exe st fun i p ↦ ∃ a w, PlainLoad i st.data.regs p a w ∧ ∃ q, InRange a w q ∧ ¬ Own q ∧ ¬ Ro q
 
-/-- **Ownership**, a ghost that the proof chooses: `own S i` the bytes thread `i` owns at `S`, `ro` the bytes
-nobody writes, `lib` the C library's own memory (its calls are linearizable, `TCB-runtime.md`). -/
-structure Owners where
-  own : Sys MachineState DataMem → Nat → BitVec 64 → Prop
-  ro : BitVec 64 → Prop
-  lib : BitVec 64 → Prop
-
 section
-variable [Host] (lib : Int64 → Prop) (Call : BitVec 64 → MachineState → (MachineState → Prop) → Prop)
+variable [Host] (lib : Int64 → Prop) (Call : CallFp)
   (Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop)
 
-/-- **The SC runs, with each thread's "dirty" flag**: set by a plain store to a word that it does not own, cleared
-by a locked instruction or an `mfence` (Cohen and Schirmer's "has written an address it does not own since its last
+/-- **The runs, with each thread's "dirty" flag**: set by a plain store to a word that it does not own, cleared by a
+locked instruction or an `mfence` (Cohen and Schirmer's "has written an address it does not own since its last
 flush"). -/
 inductive DReach (S0 : Sys MachineState DataMem) (O : Owners) : Sys MachineState DataMem → (Nat → Prop) → Prop
   | init : DReach S0 O S0 fun _ ↦ False
@@ -167,124 +163,52 @@ inductive DReach (S0 : Sys MachineState DataMem) (O : Owners) : Sys MachineState
       DReach S0 O S' fun j ↦ (j ≠ i ∧ D j) ∨ (j = i ∧ ∃ t, S.thr i = some t ∧ ¬ FlushAt Host.exe t.st ∧
         (D i ∨ StoreOut Host.exe (O.own S i) t.st))
 
-/-- **The discipline**, over every SC run from `S0` (the proof obligation; `CallIn tb Rd Wr st` says that the call
-at `st` touches only `Rd` and `Wr`):
+/-- **The discipline**, over every run from `S0`, with the C library's own memory `Lib` (GIVEN, not chosen: malloc's
+arenas, the threads' `dtv`s; no instruction of ours reaches it):
 
-- `apart`: no byte has two owners, and no owned byte is `ro`;
-- `others`: a thread's step changes only its own ownership; `release`: it gives a byte up only at a step that
-  drains its store buffer;
+- `apart`: no byte has two owners; no owned byte is read-only, shared or the library's; no read-only byte is shared or
+  the library's; shared words are apart from each other and from the library's memory;
+- `others`: a thread's step changes only its own ownership; `release`: it gives a byte up only at a step that drains
+  its store buffer; `roIn`: a byte becomes read-only only from the stepping thread's own bytes, at such a step;
 - `access`: each instruction touches memory as `Access` allows (ATOMICITY);
-- `call`: a library call (a futex step included) touches only its thread's bytes, `ro` and the library's memory,
-  and its thread is not dirty there; the call's own atomicity is the library's and the kernel's, trusted;
-- `flushed`: no plain load of a byte that its thread neither owns nor finds `ro`, while it is dirty (Cohen and
+- `call`: a library call (a futex step included) reads its thread's bytes, read-only bytes and `Lib`, writes its
+  thread's bytes and `Lib` (`Call`'s own footprint), and its thread is not dirty there; so two calls on two threads
+  never share a written byte outside `Lib`, whose atomicity is the library's;
+- `flushed`: no plain load of a byte that its thread neither owns nor finds read-only while it is dirty (Cohen and
   Schirmer's condition). -/
-structure Disciplined (CallIn : BitVec 64 → (BitVec 64 → Prop) → (BitVec 64 → Prop) → MachineState → Prop)
-    (S0 : Sys MachineState DataMem) (O : Owners) : Prop where
-  apart : ∀ S D, DReach lib Call Spawn S0 O S D → ∀ i j q, O.own S i q → (j ≠ i → ¬ O.own S j q) ∧ ¬ O.ro q
+structure Disciplined (Lib : BitVec 64 → Prop) (S0 : Sys MachineState DataMem) (O : Owners) : Prop where
+  apart : ∀ S D, DReach lib Call Spawn S0 O S D →
+    (∀ i j q, O.own S i q → (j ≠ i → ¬ O.own S j q) ∧ ¬ O.ro S q ∧ ¬ Lib q ∧ ∀ a, O.sh S a → ¬ InRange a.1 a.2 q) ∧
+    (∀ q, O.ro S q → ¬ Lib q ∧ ∀ a, O.sh S a → ¬ InRange a.1 a.2 q) ∧
+    (∀ a, O.sh S a → AlignedWords [a] ∧ (∀ q, InRange a.1 a.2 q → ¬ Lib q) ∧
+      ∀ b, O.sh S b → b ≠ a → Apart a.1 a.2 b.1 b.2)
   others : ∀ S D S' i j, DReach lib Call Spawn S0 O S D → Step (arch lib Call Spawn) i S S' → j ≠ i →
     O.own S' j = O.own S j
   release : ∀ S D S' i t q, DReach lib Call Spawn S0 O S D → Step (arch lib Call Spawn) i S S' →
     S.thr i = some t → O.own S i q → ¬ O.own S' i q → FlushAt Host.exe t.st
+  roIn : ∀ S D S' i t q, DReach lib Call Spawn S0 O S D → Step (arch lib Call Spawn) i S S' →
+    S.thr i = some t → ¬ O.ro S q → O.ro S' q → O.own S i q ∧ FlushAt Host.exe t.st
   access : ∀ S D i t, DReach lib Call Spawn S0 O S D → S.thr i = some t → t.mode = .run → ¬ lib t.st.pc →
-    Access (O.own S i) O.ro (fun q ↦ ∃ j, j ≠ i ∧ O.own S j q) (view t.st S.mem)
+    Access (O.own S i) (O.ro S) (O.sh S) (view t.st S.mem)
   call : ∀ S D i t, DReach lib Call Spawn S0 O S D → S.thr i = some t → lib t.st.pc → ¬ D i ∧
-    CallIn t.tb (fun q ↦ O.own S i q ∨ O.ro q ∨ O.lib q) (fun q ↦ O.own S i q ∨ O.lib q) (view t.st S.mem)
+    Call t.tb (fun q ↦ O.own S i q ∨ O.ro S q ∨ Lib q) (fun q ↦ O.own S i q ∨ Lib q) (view t.st S.mem)
+      (fun _ ↦ True)
   flushed : ∀ S D i t, DReach lib Call Spawn S0 O S D → S.thr i = some t → D i →
-    ¬ LoadOut Host.exe (O.own S i) O.ro (view t.st S.mem)
+    ¬ LoadOut Host.exe (O.own S i) (O.ro S) (view t.st S.mem)
 
-/-! ## x86-TSO, and the premise `TsoToSc` -/
-
-/-- A thread's store buffer: the writes of its steps, oldest first, not yet in memory. -/
-abbrev Buf := List DataMem
-
-/-- The memory as thread `i` reads it: memory, then its own buffered writes over it (store forwarding). -/
-def overlay (d : DataMem) (b : Buf) : DataMem := b.foldl (fun m w ↦ m.union w) d
-
-/-- **The bytes that the step at `st` writes**: those that no run of it avoids writing (Kraken's write requests,
-`step1In`), whether their value changes or not. A store of the value already there is a write: it is buffered,
-and its flush can land over another thread's later write. -/
-def Written (exe : Executable) (st : MachineState) (q : BitVec 64) : Prop :=
-  ¬ step1In exe (fun _ ↦ True) (fun r ↦ r ≠ q) st (fun _ ↦ True)
-
-open Classical in
-/-- **A step's buffer entry**: the bytes it wrote (`Written`), with their values in the memory `d'` after it. -/
-noncomputable def entry (exe : Executable) (st : MachineState) (d' : DataMem) : DataMem :=
-  d'.filter fun q _ ↦ decide (Written exe st q)
-
-omit [Host] in
-/-- A written byte is in the entry, with its new value, changed or not. -/
-theorem entry_get {exe : Executable} {st : MachineState} {d' : DataMem} {q : BitVec 64} (h : Written exe st q) :
-    (entry exe st d').get? q = d'.get? q := by
-  unfold entry
-  simp [Std.ExtHashMap.get?_eq_getElem?, h]
-  cases d'[q]? <;> rfl
-
-/-- A state of the x86-TSO machine: the SC state and each thread's store buffer. -/
-structure TSys where
-  sys : Sys MachineState DataMem
-  buf : Nat → Buf
-
-/-- **One step of the x86-TSO machine** (Owens, Sarkar and Sewell's abstract machine, on our threads):
-
-- `sc`: a thread whose buffer is empty steps as in `Step` (a locked instruction or an `mfence` waits for this);
-- `buffered`: another instruction of a running thread reads memory through its own buffer and puts the bytes it
-  wrote (`entry`, changed or not) at the buffer's end; it unmaps nothing;
-- `flush`: the oldest buffer entry of a thread reaches memory.
-
-Two simplifications, TRUSTED with the machine. (1) A whole instruction's writes are one entry; on the machine a
-vector store or `rep movs` reaches memory in pieces. Under `Disciplined` such an instruction writes only bytes its
-thread owns, which no other thread reads, so the pieces are not seen. (2) A library call and a futex step run only
-on an empty buffer (`sc`); on the machine `memcpy`, `malloc` or `__tls_get_addr` start with the caller's writes
-still buffered. Under `Disciplined` the caller is not dirty there, so its buffer holds only writes to bytes it owns,
-which no other thread reads; and the library's own shared memory is reached by its locked instructions, which drain
-the buffer. So draining first changes no value that another thread reads. -/
-inductive TStep : TSys → TSys → Prop
-  | sc {T : TSys} {S'} (i : Nat) : T.buf i = [] → Step (arch lib Call Spawn) i T.sys S' → TStep T ⟨S', T.buf⟩
-  | buffered {T : TSys} {t l d'} (i : Nat) : T.sys.thr i = some t → t.mode = .run → ¬ lib t.st.pc →
-      ¬ FlushAt Host.exe (view t.st T.sys.mem) →
-      Moves (arch lib Call Spawn) t.tb (t.st, overlay T.sys.mem (T.buf i)) (l, d') →
-      (∀ q, ((overlay T.sys.mem (T.buf i)).get? q).isSome → (d'.get? q).isSome) →
-      TStep T ⟨T.sys.set i { t with st := l } T.sys.mem,
-        fun j ↦ if j = i then T.buf i ++ [entry Host.exe (view t.st (overlay T.sys.mem (T.buf i))) d'] else T.buf j⟩
-  | flush {T : TSys} {w b} (i : Nat) : T.buf i = w :: b →
-      TStep T ⟨{ T.sys with mem := T.sys.mem.union w }, fun j ↦ if j = i then b else T.buf j⟩
-
-inductive TReach (T0 : TSys) : TSys → Prop
-  | refl : TReach T0 T0
-  | tail {T T'} : TReach T0 T → TStep lib Call Spawn T T' → TReach T0 T'
-
-/-- **The premise `TsoToSc`** (trusted; Cohen and Schirmer, AFP `Store_Buffer_Reduction`, theorem
-`store_buffer_reduction`): if every SC run from `S0` keeps the discipline for some ownership, then each state of the
-x86-TSO machine from `S0` whose buffers are empty is a state of an SC run. What they proved is this for their own
-abstract machine of threads, memory, store buffers and ghost ownership; what WE carry over, and trust, is that
-`TStep` is x86-64 (on Kraken's instructions, with a whole instruction's writes as one buffer entry) and that
-`Disciplined` is their `safe` condition for those instructions. -/
-def TsoToSc (CallIn : BitVec 64 → (BitVec 64 → Prop) → (BitVec 64 → Prop) → MachineState → Prop)
-    (S0 : Sys MachineState DataMem) : Prop :=
-  ∀ O, Disciplined lib Call Spawn CallIn S0 O → ∀ T, TReach lib Call Spawn ⟨S0, fun _ ↦ []⟩ T →
-    (∀ i, T.buf i = []) → Reach (arch lib Call Spawn) S0 T.sys
-
-
-/-- **An infinite run of the x86-TSO machine**; it may stand still. -/
-structure TRun where
-  s : Nat → TSys
-  next : ∀ n, TStep lib Call Spawn (s n) (s (n + 1)) ∨ s (n + 1) = s n
-
-/-- **A fair run of the x86-TSO machine**: each thread that can move for ever moves again (as `Run.Fair`), and each
-thread's buffer, while not empty, flushes again: a buffered write reaches memory in finite time (FairFlush, a fact of
-the processor). -/
-def TRun.Fair (r : TRun lib Call Spawn) : Prop :=
-  (∀ i n, ∃ k, n ≤ k ∧ ((r.s (k + 1)).sys.thr i ≠ (r.s k).sys.thr i ∨ ¬ Enabled (arch lib Call Spawn) i (r.s k).sys)) ∧
-  ∀ i n, (r.s n).buf i ≠ [] → ∃ k, n ≤ k ∧ (r.s k).buf i ≠ [] ∧ (r.s (k + 1)).buf i = ((r.s k).buf i).tail
-
-/-- **The premise that carries an END from SC runs to the machine** (`TsoToScEnd`; OPEN, proved by nobody we cite):
-if every SC run keeps the discipline and every fair SC run from `S0` reaches `Q`, then every fair run of the x86-TSO
-machine reaches `Q` with its buffers empty. Cohen and Schirmer's theorem is about reachable states only (`TsoToSc`);
-this one needs `TRun.Fair`'s flushes. Until it is proved or accepted, `Ends` is proved of SC runs only. -/
-def TsoToScEnd (CallIn : BitVec 64 → (BitVec 64 → Prop) → (BitVec 64 → Prop) → MachineState → Prop)
-    (S0 : Sys MachineState DataMem) (Q : Sys MachineState DataMem → Prop) : Prop :=
-  ∀ O, Disciplined lib Call Spawn CallIn S0 O → (∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → r.Fair → ∃ n, Q (r.s n)) →
-    ∀ r : TRun lib Call Spawn, r.s 0 = ⟨S0, fun _ ↦ []⟩ → r.Fair → ∃ n, (∀ i, (r.s n).buf i = []) ∧ Q (r.s n).sys
+/-- **The theorem that replaces `DrainSpec`, its shape**: from `S0` (thread 0 at the site's opening, each worker not
+started, in its loop or asleep), with the C library's memory `Lib`, the run keeps the discipline for some ownership
+`O`, and `Ends` holds: each running thread can step or has ended the process (thread 0 at any stop entry, a worker
+only at an ABORT: a worker's caught panic is no end); thread 0 reaches `out` for the FIRST time with `Post` of the
+memory (which carries a caught panic's payload to the site), never at an address of `A` on the way (P.08's cuts);
+and from then on, up to the next opening (`Opens`), thread 0 owns the bytes `F` (the job's memory, this dispatch's
+counter words, the caller's frame), so by `Disciplined` no other thread touches them. That last clause is what
+`TCB-runtime.md`'s "Outside a dispatch" trusted. -/
+def DrainEnds (Lib : BitVec 64 → Prop) (S0 : Sys MachineState DataMem) (out : Int64) (Post : DataMem → Prop)
+    (F : BitVec 64 → Prop) (Opens : Sys MachineState DataMem → Prop) (A : List Int64) : Prop :=
+  ∃ O, Disciplined lib Call Spawn Lib S0 O ∧
+    Ends (arch lib Call Spawn) AtStop AbortStop S0 (fun l ↦ l.pc = out) (fun S ↦ Post S.mem)
+      (fun S ↦ ∀ q, F q → O.own S 0 q) Opens (fun l ↦ l.pc ∈ A)
 
 end
 
