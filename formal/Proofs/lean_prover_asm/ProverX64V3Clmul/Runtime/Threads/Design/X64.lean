@@ -67,7 +67,8 @@ structure Ent where
   fence : Bool
 
 /-- **`e` may reach memory before the older entry `a`** of an older step: one of them is a streaming store, and
-neither is a fence marker. -/
+neither is a fence marker. Their bytes may overlap: no manual sentence found orders a streaming and a plain store to
+one byte, so the model lets them land in either order (more behaviour than the machine may have). -/
 def Ent.Pass (a e : Ent) : Prop := a.fence = false ∧ e.fence = false ∧ (a.nt = true ∨ e.nt = true)
 
 /-- `sfence`'s marker. -/
@@ -115,10 +116,11 @@ def Changed (nt : Bool) (m m' : DataMem) (ws : List (Std.Rco Kraken.AddressBound
   (entriesOf nt ws m' ++ cs).foldl Ent.apply m = m' ∧
     ∀ e ∈ cs, ∃ a, e = ⟨[(a, m'.get? a)], nt, false⟩ ∧ (∀ sp ∈ ws, a ∉ addrs sp) ∧ m.get? a ≠ m'.get? a
 
-/-- **A library call's entries**: single bytes, each a streaming store or not, that turn `m` into `m'`, each a byte
-of the footprint `W` or one the call changed. -/
+/-- **A library call's entries**: single bytes at distinct addresses, each a streaming store or not, that turn `m`
+into `m'`, each a byte of the footprint `W` or one the call changed. Distinct, so each lands the byte's value at the
+call's end, whatever order they land in. -/
 def LibEntries (m m' : DataMem) (W : BitVec 64 → Prop) (es : List Ent) : Prop :=
-  es.foldl Ent.apply m = m' ∧
+  es.foldl Ent.apply m = m' ∧ (es.flatMap fun e ↦ e.bytes.map Prod.fst).Nodup ∧
     ∀ e ∈ es, ∃ a v f, e = ⟨[(a, v)], f, false⟩ ∧ (W a ∨ m.get? a ≠ m'.get? a)
 
 /-! ## Which instruction drains -/

@@ -1,5 +1,6 @@
 import ProverX64V3Clmul.Runtime.Threads.Design.Run
 import ProverX64V3Clmul.Runtime.Threads.Design.X64
+import ProverX64V3Clmul.Runtime.Threads.Spans
 
 /-!
 # Sanity checks of the run relation, on toy machines (DESIGN DRAFT)
@@ -705,5 +706,38 @@ theorem plain_lands_first [Host] {lib : Int64 → Prop} {Call : LibCalls}
   simp only [List.mem_singleton] at ha
   subst ha
   exact ⟨hnf, hpf, .inl hn⟩
+
+/-- **On `arch`, an `sfence` emits its marker**: every step at an `sfence` buffers `fenceEnt` first. -/
+theorem sfence_marker [Host] {lib : Int64 → Prop} {Call : LibCalls}
+    {Sp : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop} {tb : BitVec 64}
+    {s : MachineState × DataMem} {s' : MachineState × List Ent} (hl : ¬ lib s.1.pc) (hf : sfAt s.1.pc = true)
+    (h : Moves (arch lib Call Sp) tb s s') : s'.2.head? = some fenceEnt := by
+  obtain ⟨h1, h2⟩ := h
+  simp only [arch] at h1 h2
+  refine h2 (fun x ↦ x.2.head? = some fenceEnt) ?_
+  rcases h1 with ⟨hl', -⟩ | ⟨-, h1⟩
+  · exact absurd hl' hl
+  · exact .inr ⟨hl, stepS.mono (fun st _ ws _ cs _ ↦ by simp [hf]) h1⟩
+
+/-- **On `arch`, a streaming store's entries are marked streaming**: every entry with bytes of a step at a
+`vmovntdq` has `nt`. -/
+theorem nt_marked [Host] {lib : Int64 → Prop} {Call : LibCalls}
+    {Sp : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop} {tb : BitVec 64}
+    {s : MachineState × DataMem} {s' : MachineState × List Ent} (hl : ¬ lib s.1.pc) (hn : ntAt s.1.pc = true)
+    (h : Moves (arch lib Call Sp) tb s s') : ∀ e ∈ s'.2, e.bytes ≠ [] → e.nt = true := by
+  obtain ⟨h1, h2⟩ := h
+  simp only [arch] at h1 h2
+  refine h2 (fun x ↦ ∀ e ∈ x.2, e.bytes ≠ [] → e.nt = true) ?_
+  rcases h1 with ⟨hl', -⟩ | ⟨-, h1⟩
+  · exact absurd hl' hl
+  · refine .inr ⟨hl, stepS.mono (fun st _ ws _ cs hcs e he hb ↦ ?_) h1⟩
+    simp only [List.mem_append] at he
+    rcases he with (he | he) | he
+    · split at he
+      · simp only [List.mem_singleton] at he; subst he; exact absurd rfl hb
+      · cases he
+    · rw [entries_nt _ _ _ e he, hn]
+    · obtain ⟨a, rfl, -⟩ := hcs.2 e he
+      exact hn
 
 end ProverAsm.Threads.X64Check
