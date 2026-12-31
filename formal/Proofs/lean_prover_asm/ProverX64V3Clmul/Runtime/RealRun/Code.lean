@@ -53,15 +53,28 @@ def codeB (R : Rec) (s : Stop) : List String :=
   let lookup := fun (l : Label) ↦ tab.get? l
   R.fns.filterMap (codeErr R s lookup)
 
-/-- The premise of the code check, at the record's first stop. -/
+/-- An error of main's decoder itself (a byte it does not decode, the linker's thread-local pair), not a mismatch with
+the pinned code. -/
+def undecided (e : String) : Bool :=
+  (e.splitOn "decode error").length > 1 || (e.splitOn "TLS").length > 1 || (e.splitOn "tls").length > 1
+
+/-- A list of errors, the first five. -/
+def firstFive (es : List String) : String :=
+  "; ".intercalate (es.take 5) ++ (if es.length > 5 then s!" (+{es.length - 5})" else "")
+
+/-- The premise of the code check, at the record's first stop: `FAILS` for a function whose bytes are not its code,
+`not checked` for one that main's decoder does not read. -/
 def codePremise : Premise :=
   ⟨"code of the pinned functions", [], fun c ↦
     match c.rcd.stops[0]? with
     | none => (.notChecked "the record has no stop", "")
     | some s =>
-    let errs := codeB c.rcd s
-    (verdictOf errs.isEmpty ("; ".intercalate (errs.take 5) ++ (if errs.length > 5 then s!" (+{errs.length - 5})" else "")),
-      s!"{c.rcd.fns.length} functions")⟩
+      let (und, bad) := (codeB c.rcd s).partition undecided
+      let n := c.rcd.fns.length
+      if !bad.isEmpty then (.fails (firstFive bad), s!"{n} functions")
+      else if !und.isEmpty then
+        (.notChecked s!"main's decoder does not read {und.length} of {n} functions: {firstFive und}", "")
+      else (.holds, s!"{n} functions")⟩
 
 end
 

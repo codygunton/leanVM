@@ -45,6 +45,13 @@ def main (args : List String) : IO UInt32 := do
           IO.println line
           if (line.splitOn "\t")[3]? == some "FAILS" then failed := true
       return if failed then 1 else 0
+  | "--code" :: dir :: _ =>
+    let L ← load dir
+    match L.rcd.stops[0]? with
+    | none => IO.eprintln "no stop"; return 2
+    | some s => do
+      for e in codeB L.rcd s do IO.println e
+      return 0
   | _ =>
     IO.eprintln "usage: realrun --stops [--rows a,b] | realrun --check DIR [--rows a,b]"
     return 2
