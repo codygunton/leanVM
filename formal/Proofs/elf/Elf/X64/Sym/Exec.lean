@@ -900,6 +900,15 @@ def bswap (dst : Reg w) (S : SState) : Option (SState × Exit) :=
     fall S'
   | _ => none
 
+/-- `MOVBE dst, src` at 32 or 64 bits; the flags unchanged. -/
+def movbe (dst : Dst w) (src : Operand w) (S : SState) : Option (SState × Exit) :=
+  match w with
+  | .W32 | .W64 => do
+    let v ← S.readOp src
+    let S' ← S.writeDst dst (mkUn .bswap w v)
+    fall S'
+  | _ => none
+
 /-- `SHLX`/`SHRX`/`SARX dst, src, cnt`; the flags unchanged. -/
 def shiftX (op : BinOp) (dst : Reg w) (src : RegOrMem w) (cnt : Reg w) (S : SState) :
     Option (SState × Exit) := do
@@ -1092,12 +1101,15 @@ def stepOp : {w : Width} → Operation w → SState → Option (SState × Exit)
   | _, .shld dst src c, S => Step.shiftD .shld dst src c S
   | _, .shrd dst src c, S => Step.shiftD .shrd dst src c S
   | _, .bswap dst, S => Step.bswap dst S
+  | _, .movbe dst src, S => Step.movbe dst src S
   | w, .lock .inc a, S => Step.lockIncDec w true a S
   | w, .lock .dec a, S => Step.lockIncDec w false a S
   | _, .lock (.cmpxchg src) a, S => Step.lockCmpxchgEq src a S
   | _, .lock (.xadd src) a, S => Step.lockXadd src a S
   | _, .xchg (.mem a) src, S => Step.xchgMem a src S
   | _, .pause, S => fall S
+  | _, .endbr64, S => fall S
+  | _, .prefetch _ _, S => fall S
   | _, .fence _, S => fall S
   | _, .shlx dst src cnt, S => Step.shiftX .shl dst src cnt S
   | _, .shrx dst src cnt, S => Step.shiftX .shr dst src cnt S

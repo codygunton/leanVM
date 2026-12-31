@@ -532,6 +532,10 @@ private theorem operation_interp_frame [Kraken.Labels] [AddressSize] {d₀ d₂�
     dsimp only [Operation.interp] at h ⊢
     refine operand_frame src p hf (fun v m₁ d₂' hf1 h1 => ?_) h
     exact set_frame dst v p hf1 hnext h1
+  | movbe dst src =>
+    dsimp only [Operation.interp] at h ⊢
+    refine operand_frame src p hf (fun v m₁ d₂' hf1 h1 => ?_) h
+    exact set_frame dst _ p hf1 hnext h1
   | movsx dst src =>
     dsimp only [Operation.interp] at h ⊢
     refine regOrMem_frame src p hf (fun v m₁ d₂' hf1 h1 => ?_) h
@@ -969,7 +973,7 @@ private theorem operation_interp_frame [Kraken.Labels] [AddressSize] {d₀ d₂�
     refine hnext _ d₂ ?_ h
     exact hf
   | nop => exact hnext _ _ hf h
-  | pause | fence _ => exact hnext _ _ hf h
+  | pause | fence _ | endbr64 => exact hnext _ _ hf h
   | ud2 => simp only [Operation.interp, Kraken.Effects.All] at h
   | cbw =>
     dsimp only [Operation.interp, MachineData.setReg] at h ⊢
@@ -1742,6 +1746,10 @@ private theorem operation_preserves_zmms_df [Kraken.Labels] [AddressSize] {w : W
     dsimp only [Operation.interp] at h ⊢
     refine operand_preserves_zmms_df src p (fun v m₁ hz hd h1 => ?_) h
     exact set_preserves_zmms_df dst v p (fun m₂ hz2 hd2 => hnext m₂ (hz2.trans hz) (hd2.trans hd)) h1
+  | movbe dst src =>
+    dsimp only [Operation.interp] at h ⊢
+    refine operand_preserves_zmms_df src p (fun v m₁ hz hd h1 => ?_) h
+    exact set_preserves_zmms_df dst _ p (fun m₂ hz2 hd2 => hnext m₂ (hz2.trans hz) (hd2.trans hd)) h1
   | movsx dst src =>
     dsimp only [Operation.interp] at h ⊢
     refine regOrMem_preserves_zmms_df src p (fun v m₁ hz hd h1 => ?_) h
@@ -1992,7 +2000,7 @@ private theorem operation_preserves_zmms_df [Kraken.Labels] [AddressSize] {w : W
     exact load_preserves_zmms_df _ .W64 (fun _ _ hz hd h1 => hjmp _ _ hz hd h1) h
   | nop =>
     exact hnext _ rfl rfl h
-  | pause | fence _ => exact hnext _ rfl rfl h
+  | pause | fence _ | endbr64 => exact hnext _ rfl rfl h
   | ud2 => simp only [Operation.interp, Kraken.Effects.All] at h
   | cbw =>
     dsimp only [Operation.interp] at h ⊢

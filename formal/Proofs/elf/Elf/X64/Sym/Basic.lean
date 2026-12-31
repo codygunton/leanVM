@@ -72,6 +72,28 @@ def bswap64 {n : Nat} (a : BitVec n) : BitVec n :=
   (a.take 8 ++ a.extractLsb' 8 8 ++ a.extractLsb' 16 8 ++ a.extractLsb' 24 8
     ++ a.extractLsb' 32 8 ++ a.extractLsb' 40 8 ++ a.extractLsb' 48 8 ++ a.drop 56).setWidth n
 
+/-- Kraken's `movbe` swaps the bytes of 32 bits as `BSWAP` does. -/
+theorem byteSwap_W32 (x : BitVec 32) : x.byteSwap = bswap32 x := by
+  simp only [BitVec.byteSwap, List.range_succ, List.range_zero, List.nil_append]
+  refine BitVec.eq_of_getLsbD_eq fun i hi => ?_
+  iterate 32
+    rcases i with _ | i
+    · simp only [bswap32, BitVec.take, BitVec.drop, BitVec.getLsbD_setWidth, BitVec.getLsbD_append,
+        BitVec.getLsbD_extractLsb']
+      simp
+  omega
+
+/-- Kraken's `movbe` swaps the bytes of 64 bits as `BSWAP` does. -/
+theorem byteSwap_W64 (x : BitVec 64) : x.byteSwap = bswap64 x := by
+  simp only [BitVec.byteSwap, List.range_succ, List.range_zero, List.nil_append]
+  refine BitVec.eq_of_getLsbD_eq fun i hi => ?_
+  iterate 64
+    rcases i with _ | i
+    · simp only [bswap64, BitVec.take, BitVec.drop, BitVec.getLsbD_setWidth, BitVec.getLsbD_append,
+        BitVec.getLsbD_extractLsb']
+      simp
+  omega
+
 /-- Lane `j` of a vector: its 64 bits from bit `64 j`. -/
 def lane64 {n : Nat} (x : BitVec n) (j : Nat) : BitVec 64 := x.extractLsb' (64 * j) 64
 

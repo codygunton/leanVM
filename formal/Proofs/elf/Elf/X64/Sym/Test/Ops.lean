@@ -534,6 +534,23 @@ example : ((exec [aop (w := .W32) (.lock (.cmpxchg (.low .rbx .W32)) (at_ 24))]
 example : ((exec [aop (w := .W64) .pause] startAt).map (fun r => r.1.reg .rbx)) = some (some (.lit 7)) := by
   rfl
 
+/-- `endbr64` and a prefetch change nothing. -/
+example : ((exec [aop (w := .W64) .endbr64, aop (w := .W64) (.prefetch .t0 (at_ 8))] startAt).map
+    (fun r => r.1.reg .rbx)) = some (some (.lit 7)) := by
+  rfl
+
+/-- `movbe` writes its source with the bytes reversed, at 32 and 64 bits, and not at 16. -/
+example : ((exec [aop (w := .W64) (.movbe (.reg (.low .rax .W64)) (.regOrMem (.reg (.low .rbx .W64))))] startAt).map
+    (fun r => r.1.reg .rax)) = some (some (.lit 0x0700000000000000)) := by
+  decide +kernel
+
+example : ((exec [aop (w := .W32) (.movbe (.reg (.low .rax .W32)) (.regOrMem (.reg (.low .rbx .W32))))] startAt).map
+    (fun r => r.1.reg .rax)) = some (some (.lit 0x07000000)) := by
+  decide +kernel
+
+example : exec [aop (w := .W16) (.movbe (.reg (.low .rax .W16)) (.regOrMem (.reg (.low .rbx .W16))))] startAt = none := by
+  rfl
+
 /-! ## `BSR` -/
 
 def bsrDir (w : Width) : Directive :=

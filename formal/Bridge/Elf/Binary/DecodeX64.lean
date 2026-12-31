@@ -14,9 +14,11 @@ Decodes raw linked x86-64 machine-code bytes directly into Kraken's `Instr` AST
 - Covers every scalar general-purpose instruction used across `sphincs_verify`,
   `sphincs_verify_bool`, `sphincs_verify_checked`, `memcpy`, `memset`, `keccak_f`,
   `Hasher::update`, and `Hasher::finalize`, plus multi-byte alignment NOPs (`0x90`,
-  `0x66 0x90`, `0x0F 0x1F`, `0x66 [0x2E] 0x0F 0x1F`).
+  `0x66 0x90`, `0x0F 0x1F`, `0x66 [0x2E] 0x0F 0x1F`, `0x66 0x66 0x2E 0x0F 0x1F`).
 - Decodes further scalar forms: `lock`, `xchg` with memory, `div`, `ud2`, `pause`, `sfence`, `tzcnt`,
   `lzcnt`, `popcnt`, `bsr`, `bt` with an immediate, `movslq` and 16-bit forms.
+- Decodes the forms of the C library memory functions: `movbe` loads of 32 and 64 bits, `endbr64`,
+  `rep stos` and `prefetch`.
 - Decodes the VEX-encoded BMI1, BMI2, AVX, AVX2 and VPCLMULQDQ forms that `decodeVexBmi` and
   `decodeVexAvx` list.
 - Explicitly rejects every other VEX form, EVEX, legacy SSE, x87, address-size-override (`0x67`)
@@ -577,7 +579,8 @@ def mkShiftOp {w : Width} (sel : Nat) (dst : RegOrMem w) (cnt : ShiftCountExpr) 
   | _ => none
 
 /-- Decode a single x86-64 NOP instruction starting at `off`, returning its byte length if the
-bytes at `off` form a canonical NOP (`0x90`, `0x66 0x90`, `[0x66] [0x2E] 0x0F 0x1F /0`). -/
+bytes at `off` form a canonical NOP (`0x90`, `0x66 0x90`, `[0x66] [0x2E] 0x0F 0x1F /0`,
+`0x66 0x66 0x2E 0x0F 0x1F /0`). -/
 def tryDecodeNop (bs : ByteArray) (off : Nat) : Option Nat :=
   match readU8 bs off with
   | some 0x90 => some 1
@@ -591,6 +594,13 @@ def tryDecodeNop (bs : ByteArray) (off : Nat) : Option Nat :=
         | .ok m => if m.regField == 0 then some (m.nextOff - off) else none
         | .error _ => none
       | _, _ => none
+    | some 0x66 =>
+      match readU8 bs (off + 2), readU8 bs (off + 3), readU8 bs (off + 4) with
+      | some 0x2E, some 0x0F, some 0x1F =>
+        match decodeModRM .W32 {} bs (off + 5) with
+        | .ok m => if m.regField == 0 then some (m.nextOff - off) else none
+        | .error _ => none
+      | _, _, _ => none
     | some 0x0F =>
       match readU8 bs (off + 2) with
       | some 0x1F =>
@@ -622,7 +632,8 @@ def checkNopPadding (bs : ByteArray) (off targetLen : Nat) : Bool :=
 /-- The decoder of `decodeX64Instr`, without its check of a `ud2`'s form.
 Returns `(decodedInstr, byteLen)`. Rejects EVEX, legacy SSE, x87, `addr32` (`0x67`), unknown opcodes
 and the VEX forms `decodeVexBmi` and `decodeVexAvx` do not decode.
-The legacy prefixes it accepts are `0xF3` (the string moves, `pause`, `tzcnt`, `lzcnt`, `popcnt`),
+The legacy prefixes it accepts are `0xF3` (the string moves and stores, `pause`, `endbr64`, `tzcnt`, `lzcnt`,
+`popcnt`),
 `0xF0` (`lock` `cmpxchg`, `xadd`, `inc`, `dec` to memory) and `0x66` (the NOPs and the listed 16-bit
 forms). `F3 0F BC/BD/B8` decode as TZCNT/LZCNT/POPCNT. On a CPU without BMI1/LZCNT, the bytes
 `F3 0F BC` and `F3 0F BD` execute as BSF and BSR, with other results. The decoding is the
@@ -673,12 +684,18 @@ def decodeX64InstrCore (bs : ByteArray) (off pc : Nat) : Except String (Instr ×
   -- The byte after the opcode (`0` past the end), which only the prefixed forms read before decoding it
   let next := ((readU8 bs pos1).map (·.toNat)).getD 0
 
-  -- 0xF3: the `rep` string moves (MOVSB 0xA4, MOVSL/MOVSQ 0xA5), PAUSE (0x90), and TZCNT (0x0F 0xBC),
-  -- LZCNT (0x0F 0xBD) and POPCNT (0x0F 0xB8), these three also of 16 bits with 0x66 before 0xF3.
+  -- 0xF3: the `rep` string moves (MOVSB 0xA4, MOVSL/MOVSQ 0xA5) and stores (STOSB 0xAA, STOSL/STOSQ 0xAB),
+  -- PAUSE (0x90), ENDBR64 (0x0F 0x1E 0xFA), and TZCNT (0x0F 0xBC), LZCNT (0x0F 0xBD) and POPCNT (0x0F 0xB8),
+  -- these three also of 16 bits with 0x66 before 0xF3.
   if pF3 then
     if !p66 && (op == 0xA4 || op == 0xA5) then
       let w : Width := if op == 0xA4 then .W8 else if rex.w then .W64 else .W32
       return (.regular .W64 w (.movs true), pos1 - off)
+    if !p66 && (op == 0xAA || op == 0xAB) then
+      let w : Width := if op == 0xAA then .W8 else if rex.w then .W64 else .W32
+      return (.regular .W64 w (.stos true), pos1 - off)
+    if !p66 && !rex.present && op == 0x0F && next == 0x1E && readU8 bs (pos1 + 1) == some 0xFA then
+      return (.regular .W64 .W64 .endbr64, pos1 + 2 - off)
     if !p66 && !rex.present && op == 0x90 then
       return (.regular .W64 .W64 .pause, pos1 - off)
     if op == 0x0F && (next == 0xBC || next == 0xBD || next == 0xB8) then
@@ -829,6 +846,27 @@ def decodeX64InstrCore (bs : ByteArray) (off pc : Nat) : Except String (Instr ×
       let m ← decodeModRM srcW rex bs pos2
       let some dst := decodeReg opW rex.present m.regField | err "invalid movsx dst"
       return (.regular .W64 opW (.movsx (.reg dst) m.rm), m.nextOff - off)
+
+    -- MOVBE r32/r64, m (0x0F 0x38 0xF0), a load: the 0x66 prefix, which would make it a 16-bit load, is
+    -- rejected above
+    if op2 == 0x38 then
+      if readU8 bs pos2 != some 0xF0 then err "unsupported 0x0F 0x38 opcode"
+      let m ← decodeModRM opW rex bs (pos2 + 1)
+      let some dst := decodeReg opW rex.present m.regField | err "invalid movbe dst"
+      let .mem a := m.rm | err "register source in movbe"
+      return (.regular .W64 opW (.movbe (.reg dst) (.regOrMem (.mem a))), m.nextOff - off)
+
+    -- PREFETCHNTA, T0, T1, T2 (0x0F 0x18 /0 to /3), of a memory operand
+    if op2 == 0x18 then
+      let m ← decodeModRM .W64 rex bs pos2
+      let .mem a := m.rm | err "register operand in prefetch"
+      let hint ← match m.regField &&& 7 with
+        | 0 => pure PrefetchLevel.nta
+        | 1 => pure .t0
+        | 2 => pure .t1
+        | 3 => pure .t2
+        | sel => err s!"unsupported 0F 18 /{sel}"
+      return (.regular .W64 .W64 (.prefetch hint a), m.nextOff - off)
 
     -- BSWAP r32/r64 (0x0F 0xC8..0xCF)
     if 0xC8 ≤ op2 && op2 ≤ 0xCF then
@@ -1275,6 +1313,7 @@ def x64InstrMatches (expected decoded : Instr) (pc nextPc : Nat)
           if hu : u1 = u2 then
             rmMatches pc nextPc lookupLabel allowExt d1 d2 && rmMatches pc nextPc lookupLabel allowExt (hu ▸ s1) s2
           else false
+        | .movbe d1 s1, .movbe d2 s2 => rmMatches pc nextPc lookupLabel allowExt d1 d2 && opMatches pc nextPc lookupLabel allowExt s1 s2
         | .push s1, .push s2 => opMatches pc nextPc lookupLabel allowExt s1 s2
         | .pop d1, .pop d2 => rmMatches pc nextPc lookupLabel allowExt d1 d2
         | .setcc c1 d1, .setcc c2 d2 => c1 == c2 && rmMatches pc nextPc lookupLabel allowExt d1 d2
@@ -1343,6 +1382,7 @@ def x64InstrMatches (expected decoded : Instr) (pc nextPc : Nat)
             | none => allowExt lbl1
         | .jmp t1, .jmp t2 => targetMatches pc nextPc lookupLabel allowExt t1 t2
         | .call t1, .call t2 => targetMatches pc nextPc lookupLabel allowExt t1 t2
+        | .prefetch h1 a1, .prefetch h2 a2 => h1 == h2 && addrMatches pc nextPc lookupLabel allowExt a1 a2
         | .ret, .ret => true
         | .nop, .nop => true
         | _, _ => false

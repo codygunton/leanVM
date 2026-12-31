@@ -63,6 +63,7 @@ theorem stepOp_ok [Kraken.Labels] {env : Env} {w : Width} (op : Operation w) : O
   | shld dst src c => exact ok_shld dst src c
   | shrd dst src c => exact ok_shrd dst src c
   | bswap dst => exact ok_bswap dst
+  | movbe dst src => exact ok_movbe dst src
   | shlx dst src cnt => exact ok_shlx dst src cnt
   | shrx dst src cnt => exact ok_shrx dst src cnt
   | sarx dst src cnt => exact ok_sarx dst src cnt
@@ -92,6 +93,8 @@ theorem stepOp_ok [Kraken.Labels] {env : Env} {w : Width} (op : Operation w) : O
   | nop => exact ok_nop
   | fence k => exact ok_fence k
   | pause => exact ok_pause
+  | endbr64 => exact ok_endbr64
+  | prefetch hint a => exact ok_prefetch hint a
   | xchg dst src =>
     cases dst with
     | reg _ => intro _ _ _ _ _ _ _ h; cases h
