@@ -9,6 +9,8 @@ proof.
 - `realrun --stops [--rows a,b]`: the stops the rows need, one JSON object a line, each id once.
 - `realrun --check DIR [--rows a,b]`: one TSV line per premise (row id, trace, premise, verdict, reason or values, the
   chosen ghosts). Exit status 1 if a line `FAILS`, 2 if the record cannot be read.
+- `realrun --tls DIR`: the thread-local pairs that the linker relaxed, at the record's first stop: one TSV line each (the
+  function, the pair's byte offset in it, its address).
 -/
 
 open ProverX64V3Clmul.Runtime.RealRun
@@ -70,6 +72,16 @@ def main (args : List String) : IO UInt32 := do
         | .pairs n => IO.println s!"pairs {n} {f}"
         | .ok => pure ()
       return 0
+  | ["--tls", dir] =>
+    let L ← load dir
+    match L.rcd.stops[0]? with
+    | none => IO.eprintln "realrun: the record has no stop"; return 2
+    | some s =>
+      let fns := L.rcd.fns
+      for (sym, off) in tlsPairs L.rcd s do
+        let va := (fns.find? (·.1.1 == sym)).map (·.2.1) |>.getD 0
+        IO.println s!"{sym}\t{off}\t{L.rcd.base + va + off}"
+      return 0
   | _ =>
-    IO.eprintln "usage: realrun --stops [--rows a,b] | realrun --check DIR [--rows a,b]"
+    IO.eprintln "usage: realrun --stops [--rows a,b] | realrun --check DIR [--rows a,b] | realrun --tls DIR"
     return 2
