@@ -50,7 +50,7 @@ public section
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {tb : BitVec 64} {off Sw S Sc k ks ke : Nat} {Block : Type} {Et Ep : MachineState → Prop}
 
 /-- **From `cpu::prove`'s call at `m0`, all calls of `execute_once` for a run whose walk fails with `e`**, for some path or for each trace (`μ`), with all passes of `segments::run` and the states in them (`HeadsFullOf`). `TOPOLOGY` is set at `cpu::prove`'s return with the fault, and for `tp = false` nothing is asked of it at the entry. A stop says nothing of `TOPOLOGY`. -/
-theorem faultCalls_full {tp : Bool} {μ : ChainKind}
+theorem faultCalls_full [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} {μ : ChainKind}
     {km kp kw : Nat} {program : ProverAsm.Model.Shim.Program} {e : ExecError} {m1 : ProverAsm.Model.Execute.Mem GPow} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData}
     {Hm : DataMem → BitVec 64 → Prop} {C : List MachineState} {a0 : MachineState}
     -- The chain's first state, in a run from the call `b` of Prove; the stops are those of the runs from `b`.

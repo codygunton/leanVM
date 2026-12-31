@@ -402,6 +402,9 @@ structure IpAt [Host] {Loc : Type} (D : Disp) (x : IpArgs) (k ka kf kr N0 : Nat)
   room : ∀ w < D.T, D.S ≤ (D.stk w).toNat ∧ (D.stk w).toNat + 8 ≤ 2 ^ 64
   bad : ∀ q, D.Stacks q → ¬ Bad q
   got : ∀ q, P.J q → GotApart q 1
+  /-- The job's regions hold no byte of the runtime's GOT slots: `run_layers` reads `memcpy`'s slot and a task's
+  rows. -/
+  rsGot : ∀ q, InRegions x.rs q → GotApart q 1
 
 end
 

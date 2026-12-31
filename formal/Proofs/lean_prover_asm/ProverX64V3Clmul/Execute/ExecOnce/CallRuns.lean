@@ -46,7 +46,7 @@ open scoped List
 /-- **The executor's states in the execution `r` from its place `c`, `cpu::prove`'s entry with the state `m`**, on `program` in the blocks `bl` with the runtime at `σ` and the shared memory `H0`. `kp`, `k`, `ks`, `ke`: the places of
 `cpu::prove`, `execute_once`, `segments::run` and `walk::<Mem>`. The serial run of the program decides which of the two parts speaks. `tpr`: with `true`, the end of the whole chain also says that `TOPOLOGY` is set at
 `cpu::prove`'s return; with `false`, "no whole chain" says more. -/
-structure CallRuns [Host] (r : Nat → MachineState) (Block : Type) (Et Ef Ep : MachineState → Prop) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S kp k ks ke : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
+structure CallRuns [ProverAsm.Model.End.Repr.CallShape] [Host] (r : Nat → MachineState) (Block : Type) (Et Ef Ep : MachineState → Prop) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S kp k ks ke : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
     (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) (c : Nat) : Prop where
   /-- The run halts, with or without an unwritten read. -/
   halts : ∀ {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit}, SerialRun x program m1 y es → ∀ tpr : Bool,
@@ -70,7 +70,7 @@ theorem setupStop_on_run {q : MachineState} (hq : ∃ i, r i = q) (h : SetupStop
   exact h.imp (fun ⟨S, h1, h2, σ, h⟩ ↦ ⟨S, h1, h2, σ, h.1.on, h.2⟩) fun ⟨S, h1, h2, σ, T, h⟩ ↦ ⟨S, h1, h2, σ, T, h.1.on, h.2⟩
 
 /-- **The executor in one given execution from its call of `cpu::prove`**, for a valid input. `A`: the state at the call. -/
-theorem call_runs {tp : Bool} (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
+theorem call_runs [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The ends of the two setups on `r`, as far as this run can call them, for a run that halts and for one that fails. For `tp = true`, `TOPOLOGY` is set at the call.
     (hN : SetupsFrom tp m.dmem (OrOff Et r) (OrOff Ep r) b.rt tb off) (hNf : SetupsFrom tp m.dmem (OrOff Ef r) (OrOff Ep r) b.rt tb off) (hT : tp = true → TopologySet m.dmem)
     -- The placed code.

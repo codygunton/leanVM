@@ -33,12 +33,12 @@ public section
 variable [Host] {Block : Type} {b : ProverX64V3Clmul.Shim.Ctx} {tb : BitVec 64} {off Sw Sp So cd k k' : Nat} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input}
 
 /-- **`publish_to_entry_back` for an entry that may have `TOPOLOGY` set** (`hT`), from the contract of `execute_once` for such calls. For `tp = true` this is a premise on the state at the entry; no caller is shown to meet it. -/
-theorem publish_to_entry_back_from {tp : Bool} {tr tr' : MachineState → (MachineState → Prop) → Prop} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} (K : RunCode cd)
+theorem publish_to_entry_back_from [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} {tr tr' : MachineState → (MachineState → Prop) → Prop} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} (K : RunCode cd)
     (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k')
     {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} {Stp : MachineState → Prop}
     {e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks} (hN : ∀ {P}, N e P → e.mem.pages ≤ P)
     (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (h : PublishStart b.rt tb off b.S x program bl x.rho σ (Hm m.dmem) m) (hT : tp = true → ∃ T, TopologyAt T m.dmem)
-    (hone : ExecuteOnceSharedIn Stp ((publishVocab tb off σ m m.dmem).topoIf tp) (shimRepr.only (· = program)) (oneRun e ks) (pagedReprOf Block N) b.rt Sp x
+    (hone : ExecuteOnceSharedIn Stp ((publishVocab tb off σ m m.dmem).topoIf tp) (ProverAsm.Model.End.Repr.callRepr.only (· = program)) (oneRun e ks) (pagedReprOf Block N) b.rt Sp x
       (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m)
     (hW0 : WalksAt tr (fun env ↦ env.vars 9 = reg m .r9) ProverX64V3Clmul.Prove.CpuProve.code k (Sym.jumpTable ProverX64V3Clmul.Prove.CpuProve.code) ProverX64V3Clmul.Shim.CpuProve.cuts ProverX64V3Clmul.Shim.CpuProve.entry)
     (hcall : CallsIn tr (Kraken.label! ProverAsm.Contract.Prove.executeWithLabel) (Host.addrOf (k + 23)) Stp)
@@ -62,10 +62,10 @@ theorem publish_to_entry_back_from {tp : Bool} {tr tr' : MachineState → (Machi
   have hthr : ThreadsStep b.σ₀ σ b.m0 m := by
     obtain ⟨_, _, hv, -⟩ := vocab_iff.1 hsh.shared.1
     exact hv.thr
-  have hpre : ProverX64V3Clmul.Shim.CpuProvePreGot (shimRepr.only (· = program)) b.rt b.S σ x program bl x.rho m := by
+  have hpre : ProverX64V3Clmul.Shim.CpuProvePreGot (ProverAsm.Model.End.Repr.callRepr.only (· = program)) b.rt b.S σ x program bl x.rho m := by
     obtain ⟨g1, g2, g3, g4⟩ := h.pre
     exact ⟨g1, g2, ProverAsm.Model.End.programAt_only.2 ⟨g3, rfl⟩, g4⟩
-  have hin : InputsOff (shimRepr.only (· = program)) (Hm m.dmem) (fun _ ↦ False) b.S σ program bl m := by
+  have hin : InputsOff (ProverAsm.Model.End.Repr.callRepr.only (· = program)) (Hm m.dmem) (fun _ ↦ False) b.S σ program bl m := by
     obtain ⟨g1, wbl, g2, g3⟩ := h.inputs
     exact ⟨g1, wbl, g2, g3⟩
   refine Eventually.monoR (cpu_prove_shared_mid_back (Z := callMine b.S m) (Stp := Stp) (XR := pagedReprOf Block N) (XR' := pageReprOf Block N) (V := (publishVocab tb off σ m m.dmem).topoIf tp) (C := lateCallees e ks)
@@ -114,12 +114,12 @@ theorem publish_to_entry_back_from {tp : Bool} {tr tr' : MachineState → (Machi
 
 /-- **From `cpu::prove`'s entry `m` to 23, and from there to `prove_execution`'s entry**, for the run `e` that `execute_once` gives (`hone`), with or without an unconstrained read. `N`: the page counts of the contract, each at least `e`'s (`hN`). `tr`, `tr'`: the
 step relations before 23 and after it, with the function's walks and its calls. The last clause: from each return of `prove_execution` with an input error the machine comes to `cpu::prove`'s return with it. -/
-theorem publish_to_entry_back {tr tr' : MachineState → (MachineState → Prop) → Prop} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} (K : RunCode cd)
+theorem publish_to_entry_back [ProverAsm.Model.End.Repr.CallShape] {tr tr' : MachineState → (MachineState → Prop) → Prop} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} (K : RunCode cd)
     (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k')
     {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} {Stp : MachineState → Prop}
     {e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks} (hN : ∀ {P}, N e P → e.mem.pages ≤ P)
     (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (h : PublishStart b.rt tb off b.S x program bl x.rho σ (Hm m.dmem) m)
-    (hone : ExecuteOnceSharedIn Stp (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) (oneRun e ks) (pagedReprOf Block N) b.rt Sp x
+    (hone : ExecuteOnceSharedIn Stp (publishVocab tb off σ m m.dmem) (ProverAsm.Model.End.Repr.callRepr.only (· = program)) (oneRun e ks) (pagedReprOf Block N) b.rt Sp x
       (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m)
     (hW0 : WalksAt tr (fun env ↦ env.vars 9 = reg m .r9) ProverX64V3Clmul.Prove.CpuProve.code k (Sym.jumpTable ProverX64V3Clmul.Prove.CpuProve.code) ProverX64V3Clmul.Shim.CpuProve.cuts ProverX64V3Clmul.Shim.CpuProve.entry)
     (hcall : CallsIn tr (Kraken.label! ProverAsm.Contract.Prove.executeWithLabel) (Host.addrOf (k + 23)) Stp)
@@ -140,7 +140,7 @@ theorem publish_to_entry_back {tr tr' : MachineState → (MachineState → Prop)
   publish_to_entry_back_from (tp := false) K B hp hpw hN A h nofun hone hW0 hcall hW1 hW2 hW3 hcall' hmc hSo hpl hml hrl
 
 /-- **From `prove_execution`'s error exit `s` at 112 to its return with that error.** `d`: the state at 69 in the call from `mx`. `hu`: the run `e` has no unconstrained read. -/
-theorem execution_range_error {Bs : HeapBlock → Prop} {cell : BitVec 64} (K : RunCode cd) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock}
+theorem execution_range_error [ProverAsm.Model.End.Repr.CallShape] {Bs : HeapBlock → Prop} {cell : BitVec 64} (K : RunCode cd) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock}
     {m mx d : MachineData} {σ1 : RtState} {H : BitVec 64 → Prop} {e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks} {ebl kbl : List HeapBlock} {s : MachineState}
     (he : SharedEntry (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m (b.S - 1024) σ1 H x program bl e ks ebl kbl x.rho mx)
     (hkb : BlocksAt Bs m (b.S - 1024) σ1 H (ebl ++ kbl) mx) (hu : e.unconstrainedReads = []) (hA : At69 mx d) (hL : LayoutOfFragPre b.rt (execStack b + 8) σ1 proveLayoutOfLoc d)
@@ -190,7 +190,7 @@ theorem execution_range_error {Bs : HeapBlock → Prop} {cell : BitVec 64} (K : 
     left (rbl := []) k1 k2 (.inr ⟨hu, d, hA, hlt, rfl⟩) ⟨k4, rfl⟩ List.nodup_nil (fun _ hc ↦ absurd hc List.not_mem_nil) (fun hx ↦ absurd hu hx) k3
 
 /-- **At 69 the layout's stack is that of the run's counts**: `layout_of` reads the program's length, the memory's length and the six tables' row counts. -/
-theorem stack_at69 {rt : Runtime} {V : ExecVocab} {Sl : Nat} {program : ProverAsm.Model.Shim.Program} {bl ebl kbl : List HeapBlock} {e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks}
+theorem stack_at69 [ProverAsm.Model.End.Repr.CallShape] {rt : Runtime} {V : ExecVocab} {Sl : Nat} {program : ProverAsm.Model.Shim.Program} {bl ebl kbl : List HeapBlock} {e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks}
     {m d : MachineData} {σL : RtState} {HL : BitVec 64 → Prop} (h : AtLayoutCall rt V Sl program bl e ks ebl kbl m σL HL d) :
     proveLayoutOfLoc.layoutRs d = ProverAsm.Model.Layout.layoutOf program.decoded.prog.length.log2 e.mem.len.log2 (Vector.ofFn fun i : Fin 6 ↦ (ProverX64V3Clmul.Shim.ProveExec.rowCounts e.trace).getD i.val 0) := by
   have hrows : proveLayoutOfLoc.rows d = Vector.ofFn fun i : Fin 6 ↦ (ProverX64V3Clmul.Shim.ProveExec.rowCounts e.trace).getD i.val 0 :=
@@ -199,7 +199,7 @@ theorem stack_at69 {rt : Runtime} {V : ExecVocab} {Sl : Nat} {program : ProverAs
   rw [h.progLen, h.memLen, hrows]
 
 /-- **At 118 the stack is not too large**, for the counts at 69. -/
-theorem fits_of_start {rt : Runtime} {S ρ : Nat} {program : ProverAsm.Model.Shim.Program} {bl ebl kbl : List HeapBlock} {e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks}
+theorem fits_of_start [ProverAsm.Model.End.Repr.CallShape] {rt : Runtime} {S ρ : Nat} {program : ProverAsm.Model.Shim.Program} {bl ebl kbl : List HeapBlock} {e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks}
     {m d n : MachineData} {σ σL σB : RtState} {HL : BitVec 64 → Prop} {a : BuildArgs} (h : EntryImage.AtBuildStart rt tb off S program bl e ks ebl kbl ρ σ m σL d σB HL a n) :
     (proveLayoutOfLoc.layoutRs d).shape.mu ≤ LeanVM.Parameters.Whir.maxLogStack := by
   obtain ⟨_, -, -, -, -, -, -, -, -, -, hmu⟩ := h.layout

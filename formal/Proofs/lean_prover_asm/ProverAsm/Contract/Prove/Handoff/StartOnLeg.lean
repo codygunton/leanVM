@@ -29,7 +29,7 @@ open ProverX64V3Clmul.Shim.ProveExec (hF At69 headPre_of headRepr_run)
 
 /-- **The build's start `m1` at 118 in the call of `cpu::prove` from `m0`** (`σ0`, the shared memory `H0`), for one choice `a` of the build's arguments and the ready state's memory `M`: the state there (`AtBuildStart`); and what the run from `m0` keeps
 (`ReadyFrom`, `BuildFrom`, `BlocksFrom`), which the state after the build needs. -/
-public structure BuildStartFrom [Host] {Block : Type} (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (e : Execution (EntryTypes RunTrace Block)) (ks : Blocks)
+public structure BuildStartFrom [ProverAsm.Model.End.Repr.CallShape] [Host] {Block : Type} (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (e : Execution (EntryTypes RunTrace Block)) (ks : Blocks)
     (ebl kbl : List HeapBlock) (ρ : Nat) (σ0 : RtState) (H0 : BitVec 64 → Prop) (m0 : MachineData) (σL : RtState) (d : MachineData) (σB : RtState) (HL : BitVec 64 → Prop) (a : BuildArgs) (M : BitVec 64 → Prop) (m1 : MachineData) : Prop where
   args : EntryImage.AtBuildStart b.rt tb off (execStack b) program bl e ks ebl kbl ρ σ0 m0 σL d σB HL a m1
   memory : ∃ t, ReadyFrom (fun p ↦ callMine b.S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 σB tb off M m1 ∧ BuildFrom (fun p ↦ callMine b.S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 (execStack b + 8) σB tb M t a m1 ∧ BlocksFrom (OwnBlocks σ0 H0) m0 σB M a m1
@@ -48,7 +48,7 @@ variable {b : ProverX64V3Clmul.Shim.Ctx} {ke Sr : Nat} {Hm : DataMem → BitVec 
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr}
 
 /-- **From 69 to the build's start with the build's precondition, for any step relation** `tr` with the stretch's two walks and its one call. `tc`: the steps of `layout_of`'s contract. -/
-theorem entry_to_start_leg {tc tr : MachineState → (MachineState → Prop) → Prop} {Stp : MachineState → Prop} (hW : ProverAsm.Layout.X64.Frag.PowLens d → WalksAt tr (Layout.X64.Frag.LengthsIn d) ProverX64V3Clmul.Prove.CpuProveExecution.code ke Layout.X64.Frag.jt Layout.X64.Frag.cuts Layout.X64.Frag.c0) (hW' : Walks tr ProverX64V3Clmul.Prove.CpuProveExecution.code ke Layout.X64.Frag.jt Layout.X64.Frag.cuts Layout.X64.Frag.cL)
+theorem entry_to_start_leg [ProverAsm.Model.End.Repr.CallShape] {tc tr : MachineState → (MachineState → Prop) → Prop} {Stp : MachineState → Prop} (hW : ProverAsm.Layout.X64.Frag.PowLens d → WalksAt tr (Layout.X64.Frag.LengthsIn d) ProverX64V3Clmul.Prove.CpuProveExecution.code ke Layout.X64.Frag.jt Layout.X64.Frag.cuts Layout.X64.Frag.c0) (hW' : Walks tr ProverX64V3Clmul.Prove.CpuProveExecution.code ke Layout.X64.Frag.jt Layout.X64.Frag.cuts Layout.X64.Frag.cL)
     (hcall : CallsBy tc tr (Kraken.label! ProverAsm.Contract.Bus.Callees.layoutOfLabel) (Host.addrOf (ke + 104)) Stp)  (hpe : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hpath : addrOf hrkPathError ≠ 0)
     (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (hb : execStack b + hF.P + 8 = b.S - 1024) (h1024 : 1024 ≤ b.S) (hpow : e.mem.len = 2 ^ e.mem.len.log2)
     (hlen : program.decoded.prog.length = 2 ^ program.decoded.prog.length.log2) (ha : ExecutionArgs m mx)
