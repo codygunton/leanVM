@@ -142,6 +142,7 @@ def rows : List Row := ([
   Rows.w3C804,
   Rows.w3C804Fold,
   Rows.w3C805Root,
+  Rows.w3C805OldRo,
   Rows.w3C805,
   Rows.w3C808,
   Rows.w3C809,
