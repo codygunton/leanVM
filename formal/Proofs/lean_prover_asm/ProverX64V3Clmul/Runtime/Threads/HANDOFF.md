@@ -91,3 +91,16 @@ P.02's certificate is to prove it from the checked layout (`LibAddrs`). Every th
   - `stepAt_mem`: a `MemCallIn` step is a `StepAt` step within a rely that gives `Ag Rd Wr`.
   - `libCalls_exist`: a `LibCalls` with `MemCalls` and `TlsCalls` exists. Its `frame` and `agree` hold, and its reads at the TLS entry cover the `tls_index` word and the return slot.
   - `Atomic` also forbids other threads to read a library call's writes during its window.
+- **The bridge:** `eventually_runStepIn` (`Site/MemCall.lean`) turns a run under `RunStepIn` within `Rd`/`Wr` (the sequential claim proofs) into a run under `StepAt` within any rely giving `Ag Rd Wr` that survives equal writes in `Wr`. It covers `step1In` → `step1Acc` and `MemCallIn` → `stepAt_mem`.
+- **The site, `replicate`** (`Site/Replicate.lean`):
+  - `SiteJ` is `J`: `ReplInv`, `WORKER_ID`, the stack below the frame, the GOT words, and the job's bytes mapped.
+  - `relyR` is `drain`'s rely; `relyC v w` adds agreement on the tasks' regions of `[v, w)`.
+  - `ReplSite` is the layout.
+  - `claimPre`: `ClaimPre` and `GotSeen` from `Calls` and `SiteJ`.
+  - `repl_claim`: `Hyp.claim` from `repl_run`.
+  - `repl_hyp`: the whole `Hyp`.
+  - `repl_drain_ends`: `drain_ends` at the site.
+- **Left to the pool line:** the premises `hkeep` (others keep `relyR`) and `hkeepC` (others keep `relyC v w` after this thread's `XaddAt`). They follow from `PoolInv` with `XaddAt.apart`.
+- **Next on this line:**
+  - `drain_safe`, a prefix form for `ThreadPool2` on `Pool/Prefix.lean`'s `prefix_step`/`prefix_run`;
+  - then `StepAt`'s writes to avoid `F` (agree the `Quiet` change with the pool line first).

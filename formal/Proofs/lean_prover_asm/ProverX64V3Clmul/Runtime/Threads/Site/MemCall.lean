@@ -2,6 +2,7 @@ import ProverX64V3Clmul.Runtime.Threads.Lift
 import ProverX64V3Clmul.Runtime.Threads.LibApart
 import ProverAsm.Runtime.Bytes
 import ProverX64V3Clmul.Runtime.Common
+import Elf.X64.Sym.WalkIn
 
 /-!
 # A call of `memcpy`, `memmove`, `memset` or `bcmp` is a step within a rely (threads, a site)
@@ -293,6 +294,33 @@ theorem stepAt_mem {rt : Runtime} (hC : MemCalls rt Call) (hA : LibApart) (hlib 
     have h2 : st'.data.dmem.get? q = d.get? q := hso2 q (by rw [hwe]; exact fun h' ↦ hc (.inr h'))
     rw [h1, h2]
     exact hag q hq
+
+omit [Host] in
+/-- Every address, listed. -/
+theorem mem_allAddrs (q : BitVec 64) : q ∈ (List.range (2 ^ 64)).map (BitVec.ofNat 64) :=
+  List.mem_map.mpr ⟨q.toNat, List.mem_range.mpr q.isLt, by simp⟩
+
+/-- **A run of the sequential proofs is a run within `R`** (`step1In` to `step1Acc`, `MemCallIn` by
+`stepAt_mem`): each step of a run under `RunStepIn` within `Rd` and `Wr` is a step within any rely `R` that gives
+agreement on `Rd` and `Wr` and holds again after equal writes in `Wr`, none of whose bytes is in `F`; the library's
+places hold none of the program's code. `LibApart` is an OPEN premise, for P.02's certificate. -/
+theorem eventually_runStepIn {rt : Runtime} (hC : MemCalls rt Call) (hA : LibApart)
+    (hlibM : ∀ pc, MemPc pc → lib pc) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hsp : ∀ tb st st' o, Spawn tb st st' o → ¬ MemPc st.pc) {Rd Wr : BitVec 64 → Prop}
+    (hAg : ∀ d₁ d₂, R d₁ d₂ → Ag Rd Wr d₁ d₂)
+    (hW : ∀ d₁ d₂ e₁ e₂, R d₁ d₂ → SameOutside d₁ e₁ Wr → SameOutside d₂ e₂ Wr → Ag Rd Wr e₁ e₂ → R e₁ e₂)
+    (hF : ∀ q, F q → ¬ Wr q) {Q : MachineState → Prop} {s : MachineState}
+    (h : Eventually (RunStepIn Host.exe rt Rd Wr) Q s) : Eventually (StepAt lib Call Spawn tb F R) Q s := by
+  induction h with
+  | done s hq => exact .done s hq
+  | step s mid hs _ ih =>
+    rcases hs with hs | hs
+    · by_cases hl : lib s.pc
+      · unfold step1In Executable.step at hs
+        rw [hlib _ hl] at hs
+        exact ih s hs
+      · exact .step s mid (Lift.stepAt_of_acc hAg hW (fun q _ ↦ mem_allAddrs q) hF hl (step1Acc_iff.mpr hs)) ih
+    · exact .step s mid (stepAt_mem hC hA hlibM hsp hAg hW (fun q _ ↦ mem_allAddrs q) hF hs) ih
 
 end
 
