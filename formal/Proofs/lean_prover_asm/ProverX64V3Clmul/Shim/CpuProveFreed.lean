@@ -14,7 +14,7 @@ import ProverAsm.Heavy
 
 `ProveExecutionSpec`, a premise of `cpu_prove_spec` (`Shim/CpuProve.lean`), does not hold of the code: see
 `Contract/Prove/ExecutionFreed.lean`. **`cpu_prove_freed_spec`** proves the same `CpuProveSpec` from
-`ProveExecutionFreedSpec`. `okRunFreed_step` is the only step that changes: the call of `prove_execution`. The run's and
+`ProveExecutionFreedSpec`. `okRunFreed_step` is the only step that changes: the call of `prove_execution`. It follows from **`okRunFreed_step_back`**: the run comes to that call, and from each of its returns the walk goes on. The run's and
 the lanes' blocks were handed out since `cpu::prove`'s entry (`Owned`), so `cpu::prove`'s own contract stays as it is
 when `prove_execution` frees them or returns one of them.
 
@@ -118,18 +118,18 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ0 : RtState} {m0 : Mach
   {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {XR : ExecRepr Trace Block}
   {x : Input} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock}
 
-/-- **The call of `prove_execution`**: the run moved to `80(%rsp)`, the lanes' `Vec` to
-`376(%rsp)`, then `prove_execution`'s contract to `tail 67`.
-The blocks that it frees or hands on (`ProveExecutionFreedPost`) were handed out since `cpu::prove`'s entry, so they are
-new for `cpu::prove`'s caller. -/
-theorem okRunFreed_step_in {tr : MachineState → (MachineState → Prop) → Prop} {rt0 : Runtime} {K : DataMem → Prop} {B : List HeapBlock → List HeapBlock → Prop} {G : Prop}
-    {Stp : MachineState → Prop} (hW : Walks tr code k (jumpTable code) cuts okRun) (hK : FromRuntime σ0 m0 K)
-    (hpe : ProveExecutionFromIn tr K B S G Stp σ0 m0 PR C XR rt Sc x program bl (reg m0 .r9).toNat)
+/-- **The call of `prove_execution`, and what comes after its return.** From an `Execution` (directive 34) the run comes to this call, with the callee's precondition; and from *each* state `u` at its return, with
+RSP restored and the callee's postcondition, the walk is at the cut 67 with `FinP`. `tr`: the step relation before the call. -/
+theorem okRunFreed_step_back {tr : MachineState → (MachineState → Prop) → Prop} {rt0 : Runtime} {K : DataMem → Prop} {B : List HeapBlock → List HeapBlock → Prop}
+    (hW : Walks tr code k (jumpTable code) cuts okRun) (hK : FromRuntime σ0 m0 K)
     (hS : Sc + frameSize ≤ S) (hpre : CpuProvePreGot PR rt0 S σ0 x program bl (reg m0 .r9).toNat m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (Out σ0 S m0) NoH okRun (OkP K B XR C rt σ0 m0 x program) g st (rtRel σ0.own)) :
-    Eventually tr (fun st' ↦ (∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH (tail 67)
-      (fun g d ↦ FinP C rt σ0 m0 x program g d ∧ G) g' st' (rtRel σ0.own)) ∨ Stp st') st := by
+    Eventually tr (fun q ↦ ∃ (σ : RtState) (e : Execution (EntryTypes Trace Block)) (ks : Blocks) (ebl kbl : List HeapBlock) (m : MachineData), q = ⟨m, Kraken.label! proveExecutionLabel⟩ ∧
+      C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧ B ebl kbl ∧
+      (ProveExecutionFreedPre PR XR rt Sc σ x program bl e ks ebl kbl (reg m0 .r9).toNat m ∧ FromEntry σ0 m0 σ m ∧ ExecutionCall σ0 S m0 σ (ebl ++ kbl) m ∧ AtCall K m0 bl (ebl ++ kbl) m) ∧
+      ∀ u : MachineState, u.pc = retOf m → rspOf u.data = rspOf m + 8#64 → ProveExecutionFreedPost C rt Sc σ x program e ks ebl kbl (reg m0 .r9).toNat m u.data →
+        ∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH (tail 67) (FinP C rt σ0 m0 x program) g' u (rtRel σ0.own)) st := by
   have hS1 : frameSize ≤ S := by omega
   have hfs : frameSize = 1024 := rfl
   have hreg : (okRun.envAt k g st.data).regions = frameRs m0 := mk_regions hA
@@ -318,20 +318,16 @@ theorem okRunFreed_step_in {tr : MachineState → (MachineState → Prop) → Pr
     · exact .inl (scratch_out hpre.1 hS hrsp h)
     · exact (hgv a h).imp_left .inl
     · exact (hk01.isNoneRt h).imp_left .inl
-  refine Eventually.monoR (At2.callSR (Stp := Stp) (H' := NoH) hA hm hpc
-    (Pc := fun m ↦ ProveExecutionFreedPre PR XR rt Sc σ1 x program bl e (runOf C x program).2 ebl kbl
-      (reg m0 .r9).toNat m ∧ FromEntry σ0 m0 σ1 m ∧ ExecutionCall σ0 S m0 σ1 (ebl ++ kbl) m ∧
-        AtCall K m0 bl (ebl ++ kbl) m)
-    (Qc := fun m m' ↦ ProveExecutionFreedPost C rt Sc σ1 x program e (runOf C x program).2 ebl kbl
-      (reg m0 .r9).toNat m m' ∧ G)
-    (hpe σ1 e (runOf C x program).2 ebl kbl (Prod.ext he rfl) hB)
+  refine .done _ ⟨σ1, e, (runOf C x program).2, ebl, kbl, st1.data, congrArg (fun p ↦ (⟨st1.data, p⟩ : MachineState)) hpc.1, Prod.ext he rfl, hB,
     ⟨⟨hPre, hObj⟩, ⟨hk01.off, hfr1'⟩, ⟨hrsp, hrdi, hrdx, hrcx, hrsi, hr8, hr9, hkeep, hkl, fun b hb ↦ not_mem_owned hpre.1.2.2.1 hb hO⟩, hK _ _ hfr1 (hk e he),
-      fun b hb ↦ not_mem_owned hpre.1.2.2.1 (hpre.2.2.2.1 b hb) hO, hrsp, hrdi, hrsi, hr8, hrdx, hrcx⟩ rfl
-    (B := tail 67) (P' := fun g d ↦ FinP C rt σ0 m0 x program g d ∧ G) (σ := []) (res := []) (resM := []) (p := 4)
+      fun b hb ↦ not_mem_owned hpre.1.2.2.1 (hpre.2.2.2.1 b hb) hO, hrsp, hrdi, hrsi, hr8, hrdx, hrcx⟩,
+    fun u u1 u2 u3 ↦ ⟨_, At2.call_result (H' := NoH) hA hm
+    (Qc := fun m m' ↦ ProveExecutionFreedPost C rt Sc σ1 x program e (runOf C x program).2 ebl kbl (reg m0 .r9).toNat m m') rfl
+    (B := tail 67) (P' := FinP C rt σ0 m0 x program) (σ := []) (res := []) (resM := []) (p := 4)
     (lim := [(0, 0, frameSize)]) (clim := [(0, 88, 384), (0, 384, 408), (1, 0, 296)]) (cp := []) (Rc := Rc)
-    (by heavy_decide) ?_) fun st2 h ↦ h.elim (fun h ↦ .inl ⟨_, h⟩) .inr
+    (by heavy_decide) (u1.trans hpc.2) u2 u3 ?_⟩⟩
   intro st2 hq
-  obtain ⟨⟨σ', F, hpost, hF, hown', hdf2, -, hkl', rbl, hres, hnd, hrb, -⟩, hG⟩ := hq
+  obtain ⟨σ', F, hpost, hF, hown', hdf2, -, hkl', rbl, hres, hnd, hrb, -⟩ := hq
   have hsrc : ∀ a, Source σ1 st1.data (· ∈ F) a → σ0.own a ∨ Unm m0 a := fun a h ↦ by
     rcases h with h | h | ⟨b, hb, h⟩
     · exact hfr1' a h
@@ -350,7 +346,7 @@ theorem okRunFreed_step_in {tr : MachineState → (MachineState → Prop) → Pr
     (fun c hc ↦ by cases hc), fresh2_none (by decide : (tail 67).rs.length ≤ 4),
     (fun q hq ↦ by cases hq), (fun q hq ↦ by cases hq),
     fun a h ↦ .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) (by heavy_decide)
-      (h.elim id False.elim)), ⟨?_, hG⟩⟩
+      (h.elim id False.elim)), ?_⟩
   · -- the callee's writes
     rcases h with h | h | h | h
     · exact .inr (.inl (.inl h))
@@ -380,6 +376,24 @@ theorem okRunFreed_step_in {tr : MachineState → (MachineState → Prop) → Pr
     · refine hkl' b (hkl b hb) hpos fun h ↦ not_mem_owned hpre.1.2.2.1 hb hO (hF b h)
     · rw [proveBytes_ok ⟨hr1, hr4⟩ he]
       exact hres
+
+/-- **The call of `prove_execution`**: the run moved to `80(%rsp)`, the lanes' `Vec` to
+`376(%rsp)`, then `prove_execution`'s contract to `tail 67`.
+The blocks that it frees or hands on (`ProveExecutionFreedPost`) were handed out since `cpu::prove`'s entry, so they are
+new for `cpu::prove`'s caller. -/
+theorem okRunFreed_step_in {tr : MachineState → (MachineState → Prop) → Prop} {rt0 : Runtime} {K : DataMem → Prop} {B : List HeapBlock → List HeapBlock → Prop} {G : Prop}
+    {Stp : MachineState → Prop} (hW : Walks tr code k (jumpTable code) cuts okRun) (hK : FromRuntime σ0 m0 K)
+    (hpe : ProveExecutionFromIn tr K B S G Stp σ0 m0 PR C XR rt Sc x program bl (reg m0 .r9).toNat)
+    (hS : Sc + frameSize ≤ S) (hpre : CpuProvePreGot PR rt0 S σ0 x program bl (reg m0 .r9).toNat m0)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 frameSize (Out σ0 S m0) NoH okRun (OkP K B XR C rt σ0 m0 x program) g st (rtRel σ0.own)) :
+    Eventually tr (fun st' ↦ (∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH (tail 67)
+      (fun g d ↦ FinP C rt σ0 m0 x program g d ∧ G) g' st' (rtRel σ0.own)) ∨ Stp st') st := by
+  refine Eventually.bindR (okRunFreed_step_back hW hK hS hpre hA) fun q ⟨σ, e, ks, ebl, kbl, m, hq, hr, hb, hm, back⟩ ↦ ?_
+  subst hq
+  refine Eventually.monoR (hpe σ e ks ebl kbl hr hb m hm) fun u hu ↦ hu.imp_left fun ⟨u1, u2, u3, hG⟩ ↦ ?_
+  obtain ⟨g', h⟩ := back u u1 u2 u3
+  exact ⟨g', { h with p := ⟨h.p, hG⟩ }⟩
 
 /-- **The call of `prove_execution`** by the machine's steps. -/
 theorem okRunFreed_step_and {rt0 : Runtime} {K : DataMem → Prop} {B : List HeapBlock → List HeapBlock → Prop} {G : Prop}

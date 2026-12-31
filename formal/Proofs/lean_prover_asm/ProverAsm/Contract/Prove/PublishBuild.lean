@@ -85,16 +85,25 @@ public section
 variable [Host] {Block : Type} {rt : Runtime} {tb : BitVec 64} {off S So Sc Sl : Nat} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program}
   {bl ebl kbl : List HeapBlock} {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks} {ρ : Nat} {σ0 σ σ1 : RtState} {H0 H : BitVec 64 → Prop} {m0 mx d m1 : MachineData}
 
-/-- **The state at 118 from `prove_execution`'s entry**, for a run with no unwritten reads. -/
-theorem ExecEntry.buildStart (E : ExecEntry rt (publishVocab tb off σ0 m0 m0.dmem).topoed tb off (S + hF.P + 8) x program bl e ks ebl kbl ρ σ H mx)
-    (ha : ExecutionArgs m0 mx) (hA : At69 mx d) (hn : (ebl ++ kbl).Nodup) (hu : e.unconstrainedReads = []) (hok : LayoutOfFragOkAt rt (S + 8) σ σ1 d m1) :
-    ∃ a, AtBuildStart rt tb off S program bl e ks ebl kbl ρ σ0 m0 σ d σ1 H a m1 := by
+/-- The caller's facts without the bytes that are kept apart. -/
+theorem CallerFacts.free {Hx : HoldSet} {Sx S : Nat} {rbl bs : List HeapBlock} (F : CallerFacts rt Hx Sx S σ σ1 mx d m1 bl rbl bs) : CallerFacts rt noHold Sx S σ σ1 mx d m1 bl rbl bs :=
+  have key : ∀ {q}, CallerByte Hx Sx mx σ1 m1 q → CallerByte noHold Sx mx σ1 m1 q := fun h ↦ ⟨h.some, h.own, h.got, h.stack, id⟩
+  { F with
+    objs := fun o ho ↦ ⟨(F.objs o ho).1, fun q hq ↦ ((F.objs o ho).2 q hq).imp_left key⟩
+    blks := fun b hb q hq ↦ (F.blks b hb q hq).imp_left key
+    news := fun b hb ↦ ⟨(F.news b hb).1, (F.news b hb).2.1, (F.news b hb).2.2.1, fun q hq ↦ key ((F.news b hb).2.2.2 q hq)⟩ }
+
+/-- **The state at 118 for given arguments `a`**, read as `ArgBytes` says. -/
+theorem ExecEntry.buildStart_of {Hx : HoldSet} {bs : List HeapBlock} {a : BuildArgs} (E : ExecEntry rt (publishVocab tb off σ0 m0 m0.dmem).topoed tb off (S + hF.P + 8) x program bl e ks ebl kbl ρ σ H mx)
+    (ha : ExecutionArgs m0 mx) (hA : At69 mx d) (hn : (ebl ++ kbl).Nodup) (hok : LayoutOfFragOkAt rt (S + 8) σ σ1 d m1)
+    (F0 : CallerFacts rt Hx (S + hF.P + 8) (S + 8) σ σ1 mx d m1 bl (ebl ++ kbl) bs) (B : ArgBytes mx d m1 bl (ebl ++ kbl) bs a)
+    (hargs : ∃ g buf cap L inputs, a = argsOf e g program ks buf cap L inputs) :
+    AtBuildStart rt tb off S program bl e ks ebl kbl ρ σ0 m0 σ d σ1 H a m1 := by
   obtain ⟨⟨-, -, hprog, hex, hvec, hlive, -, -, hr9, -, -, hobj⟩, -⟩ := id E.pre
   rw [List.append_assoc] at hlive
-  obtain ⟨bs, F⟩ := E.facts118 hA hok
+  have F : CallerFacts rt noHold (S + hF.P + 8) (S + 8) σ σ1 mx d m1 bl (ebl ++ kbl) bs := F0.free
   obtain ⟨-, -, -, -, hregs, hslots, -⟩ := id hok
   obtain ⟨-, p118, x118, v118⟩ := run_at118 F hprog hex hvec
-  obtain ⟨g, buf, cap, inputs, B⟩ := argBytes_of_at118 F hu hprog hex hvec
   obtain ⟨-, hoff⟩ := layout_facts118 F B
   obtain ⟨hrt, hfrm, hlv⟩ := frame_facts118 F
   have hst := E.state118 hA hok
@@ -106,7 +115,7 @@ theorem ExecEntry.buildStart (E : ExecEntry rt (publishVocab tb off σ0 m0 m0.dm
   have mine : ∀ {q}, CallerByte noHold (S + hF.P + 8) mx σ1 m1 q →
       ¬ σ1.own q ∧ ¬ scratchRet m1 (S + 8) q ∧ (InRange (rspOf m1) 2888 q → InRange (proveBuildLoc.layout m1) 208 q) := fun hc ↦
     ⟨hc.own, fun hx ↦ hc.stack (E.stack118 hA F.rsp (Nat.lt_of_lt_of_le hx (by omega))), fun hx ↦ absurd (F.stack1 _ (.inr (rsp_frag hx))) hc.stack⟩
-  refine ⟨_, {
+  refine {
     layout := hok
     rsp := F.rsp
     df := F.layout.df
@@ -144,7 +153,11 @@ theorem ExecEntry.buildStart (E : ExecEntry rt (publishVocab tb off σ0 m0 m0.dm
     nodup := hn
     state := hst
     image := hI
-    args := ⟨g, buf, cap, inputs, rfl⟩
+    args := by
+      obtain ⟨g, buf, cap, L, inputs, e0⟩ := hargs
+      have hl := B.layout
+      rw [e0] at hl
+      exact ⟨g, buf, cap, inputs, e0.trans (by rw [show L = _ from hl])⟩
     at_ := B.at_
     layoutOff := hoff
     inputs := fun q hq ↦ ?_
@@ -158,7 +171,7 @@ theorem ExecEntry.buildStart (E : ExecEntry rt (publishVocab tb off σ0 m0 m0.dm
     seedWrap := k9
     seedImage := k10
     seedOff := k11
-    pool := hpool }⟩
+    pool := hpool }
   rcases (B.inputs q).1 hq with hx | hx | hx | ⟨b, hb, hx⟩ | hx | ⟨b, hb, hx⟩
   · exact mine ((F.objs (reg mx .rdx, 296) (by simp)).2 q hx).1
   · exact mine ((F.objs (reg mx .rcx, 24) (by simp)).2 q hx).1
@@ -183,8 +196,18 @@ theorem ExecEntry.buildStart (E : ExecEntry rt (publishVocab tb off σ0 m0 m0.dm
     omega
   · exact mine ((F.news b hb).2.2.2 q hx)
 
+/-- **The state at 118 from `prove_execution`'s entry**, for a run with no unwritten reads. -/
+theorem ExecEntry.buildStart (E : ExecEntry rt (publishVocab tb off σ0 m0 m0.dmem).topoed tb off (S + hF.P + 8) x program bl e ks ebl kbl ρ σ H mx)
+    (ha : ExecutionArgs m0 mx) (hA : At69 mx d) (hn : (ebl ++ kbl).Nodup) (hu : e.unconstrainedReads = []) (hok : LayoutOfFragOkAt rt (S + 8) σ σ1 d m1) :
+    ∃ a, AtBuildStart rt tb off S program bl e ks ebl kbl ρ σ0 m0 σ d σ1 H a m1 := by
+  obtain ⟨⟨-, -, hprog, hex, hvec, -⟩, -⟩ := id E.pre
+  obtain ⟨bs, F⟩ := E.facts118 hA hok
+  obtain ⟨g, buf, cap, inputs, B⟩ := argBytes_of_at118 F hu hprog hex hvec
+  exact ⟨_, E.buildStart_of ha hA hn hok F B ⟨g, buf, cap, _, inputs, rfl⟩⟩
+
 end
 
+#guard_axioms ExecEntry.buildStart_of
 #guard_axioms ExecEntry.buildStart
 
 end ProverAsm.Contract.Prove.EntryImage
