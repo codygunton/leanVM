@@ -343,6 +343,14 @@ theorem w_agree (rt : Runtime) (tb : BitVec 64) (st : MachineState) (P : Machine
       rw [hr.2.2.2]
       exact hag q hq
 
+theorem w_mono (rt : Runtime) (tb : BitVec 64) (st : MachineState) {P Q : MachineState → Prop}
+    (hPQ : ∀ s, P s → Q s) (h : wCall rt tb st P) : wCall rt tb st Q := by
+  by_cases hm : MemPc st.pc
+  · simp only [wCall, hm, ite_true] at h ⊢
+    exact memCallIn_mono hPQ h
+  · simp only [wCall, hm, ite_false] at h ⊢
+    exact ⟨h.1, fun st' hr ↦ hPQ _ (h.2 st' hr)⟩
+
 /-- **The library's calls exist**: under `LibApart`, some `LibCalls` is `MemCallIn` at the memory functions
 (`MemCalls`) and `TlsCall` at `__tls_get_addr` (`TlsCalls`), where it reads the `tls_index` word's offset and the
 return address. -/
@@ -351,7 +359,9 @@ theorem libCalls_exist (hA : LibApart) (rt : Runtime) :
       ∀ q, InRange (reg st.data .rdi + 8#64) 8 q ∨ InRange (rspOf st.data) 8 q → C.rd tb st q := by
   have htls : ∀ (st : MachineState), st.pc = Kraken.label! "__tls_get_addr@PLT" → ¬ MemPc st.pc :=
     fun st h hm ↦ hA.ne.2.2.2.2.2.2 _ hm h
-  refine ⟨⟨wCall rt, fun _ ↦ wRd rt, fun _ ↦ wWr rt, fun _ _ ↦ False, fun _ _ _ _ ↦ Iff.rfl, w_frame rt, w_agree rt⟩,
+  refine ⟨⟨wCall rt, fun _ ↦ wRd rt, fun _ ↦ wWr rt, fun _ _ ↦ False, fun _ _ _ _ ↦ Iff.rfl, fun _ ↦ True,
+    fun _ _ _ ↦ Iff.rfl, fun tb st _ h ↦ w_mono rt tb st (fun _ hs ↦ ⟨hs, fun _ ↦ trivial⟩) h,
+    fun tb st _ _ hPQ h ↦ w_mono rt tb st hPQ h, w_frame rt, w_agree rt⟩,
     fun tb st hm ↦ ⟨?_, ?_, fun P ↦ ?_⟩, fun tb st P h ↦ ?_, fun tb st h q hq ↦ ?_⟩
   · funext q; simp only [wRd, hm, ite_true]
   · funext q; simp only [wWr, hm, ite_true]
