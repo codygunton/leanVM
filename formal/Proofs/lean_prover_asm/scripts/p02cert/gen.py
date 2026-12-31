@@ -185,6 +185,7 @@ class Cert:
         c.first_part()
         c.library_part()
         c.sites_part()
+        c.wholes_part()
         if ROW8: c.code_all()
     def last(c): return f'lastOk S A {c.end[0]} {c.end[1]} ('+' + ('.join(str(c.at[n][4]) for n,_ in c.bl)+')'*len(c.bl)
     def whole(c):
@@ -634,9 +635,69 @@ theorem entry_calls {{bs : ByteArray}} (hb : bs = ProverAsm.Runtime.X64.img S.C.
 
 #guard_axioms entry_calls
 ''')
+    def wholes_part(c):
+        """The whole pinned tables: for each list of `rawLists`, the address and the place of the first piece of each table, tested by the kernel."""
+        X=c.X; NS='ProverAsm.P02CertSrc.'
+        first={}
+        for i,s in enumerate(X.ts): first.setdefault(s.names[0],i)
+        lists=[]
+        for k in range(100):
+            if f'R.{k}' not in c.L: break
+            rows=c.L[f'R.{k}']; lists.append((k,[(c.adr[r[0]],first[r[0]]) for r in rows],sum(int(r[1]) for r in rows)))
+        assert len(lists)==40,len(lists)
+        groups=[[]]; tot=0
+        for k,rs,b in sorted(lists,key=lambda x:-x[2]):
+            g=min(groups,key=lambda g:sum(x[2] for x in g)) if len(groups)>=6 else None
+            if g is None: groups.append([(k,rs,b)])
+            else: g.append((k,rs,b))
+        groups=[g for g in groups if g]
+        names=[]
+        for gi,g in enumerate(groups):
+            m=c.add(Mod(G+f'Whole{gi}',[G+'Look',G+'Code',G+'Trees',G+'Tables',NS+'WholeTab','ProverAsm.Witness.ImageSplit','ProverAsm.Heavy'],'Cert','the whole pinned tables of some lists of `rawLists`',' Wave.L '+NS.rstrip('.')))
+            for k,rs,b in sorted(g):
+                m.t.append(f'\ntheorem whole{k} : wholeList (fun l ↦ lk (labelKey l)) ts (rawLists.getD {k} []) {ls("("+N(a)+", "+N(i)+")" for a,i in rs)} = true := by\n  kernel_rfl\n')
+                names.append(k)
+        m=c.add(Mod(G+'Wholes',[G+f'Whole{gi}' for gi in range(len(groups))]+[G+'Parse',G+'Closed',G+'Names',NS+'WholeTab','ProverAsm.Heavy'],'Cert','**the whole pinned tables**',' Wave.L '+NS.rstrip('.')))
+        cases=' '.join(f'whole{k}' for k in sorted(names))
+        m.t.append(f'''
+theorem lists_ok : ∀ l ∈ rawLists, ∀ t ∈ l, ∃ a, WholeOf (fun l ↦ lk (labelKey l)) ts t a := by
+  intro l hl t ht
+  obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hl
+  have hk' : k < 40 := hk
+  have ht' : t ∈ rawLists.getD k [] := by
+    rw [List.getD_eq_getElem _ _ hk]
+    exact ht
+  clear ht hl
+  interval_cases k
+  exacts [{(","+chr(10)+"    ").join(", ".join(f"wholeList_ok whole{k} t ht'" for k in sorted(names)[i:i+4]) for i in range(0,len(names),4))}]
+
+/-- **Each pinned table is whole in the file**, at the address of its label: read-only, with all its bytes, off each relocation, aligned (`WholeTable`). -/
+theorem pinned_tables {{bs : ByteArray}} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n) :
+    ∃ f, NativeRustc.Binary.Elf64.parse bs = .ok f ∧ ∀ t ∈ ProverAsm.Statement.X64.proverRodata ++ ProverAsm.Statement.X64.proverRelroLocals,
+      ∃ a, WholeTable ProverAsm.Statement.tableAlign f (t, a) ∧ layoutAddr (specOf fs ts) (layOf fs ts) Xs t.1 = some a := by
+  subst hb
+  obtain ⟨f, hf, hN, hp, he⟩ := S.whole
+  have hT := hN.toFileTab
+  have hph : f.phdrs = S.ph := hp.trans S.ph_eq.symm
+  have hmach : f.ehdr.eMachine = EM_X86_64 := by
+    rw [he]
+    decide +kernel
+  have hstack : f.hasNonExecStack = true := by
+    unfold File.hasNonExecStack
+    rw [hp]
+    decide +kernel
+  have hok := (Cert.file hT hph).2.2 _ hf hmach hstack
+  obtain ⟨g, hg, hall⟩ := pinned_wholes (adr := fun l ↦ lk (labelKey l)) (hts := zip_tabs ts) hok lists_ok
+  obtain rfl : g = f := Except.ok.inj (hg.symm.trans hf)
+  refine ⟨g, hf, fun t ht ↦ ?_⟩
+  obtain ⟨a, h1, h2⟩ := hall t ht
+  exact ⟨a, h1, (Cert.address t.1).trans h2⟩
+
+#guard_axioms pinned_tables
+''')
     def end_mod(c):
         """The end statement: `LinkedFileFacts` for the bytes of the tree, from the parser's part and the certificate's."""
-        m=c.add(Mod(G+'End',[G+'Parse',G+'Closed',G+'CodeAll',G+'Names',G+'First','ProverAsm.P02CertSrc.LinkedFile','ProverAsm.Heavy'],'Cert','**the end statement of the certificate**',' Wave.L ProverAsm.P02CertSrc'))
+        m=c.add(Mod(G+'End',[G+'Parse',G+'Closed',G+'CodeAll',G+'Names',G+'First',G+'Wholes','ProverAsm.P02CertSrc.LinkedFile','ProverAsm.Heavy'],'Cert','**the end statement of the certificate**',' Wave.L ProverAsm.P02CertSrc'))
         m.t.append('''
 /-- **The linked file, by the kernel.** For the bytes `bs` of the tree `S.C` (the premise `hb`): the bridge\'s parser accepts them (the parser\'s part, proved from the literals), and the layout, the
 stop entries, the cut tables, the objects of both images and the code of every section are as `LinkedFileFacts` says.
@@ -659,7 +720,7 @@ theorem linked_file {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t 
   have uniq : ∀ g, NativeRustc.Binary.Elf64.parse (ProverAsm.Runtime.X64.img S.C.t S.C.n) = .ok g → g = f :=
     fun g hg ↦ Except.ok.inj (hg.symm.trans hf)
   have hfile := Cert.file hT hph
-  refine ⟨⟨f, hf, hmach, hstack⟩, fun g hg ↦ ?_, fun g hg ↦ ?_, Cert.layout, Cert.stops, Cert.linked, fun g hg ↦ ?_, Cert.first hN hf hph, hfile.2.2 _ hf hmach hstack, fun g hg ↦ ?_, fun g hg ↦ ?_⟩
+  refine ⟨⟨f, hf, hmach, hstack⟩, fun g hg ↦ ?_, fun g hg ↦ ?_, Cert.layout, Cert.stops, Cert.linked, fun g hg ↦ ?_, Cert.first hN hf hph, hfile.2.2 _ hf hmach hstack, fun g hg ↦ ?_, fun g hg ↦ ?_, fun g hg ↦ ?_⟩
   · obtain rfl := uniq g hg
     exact ⟨hN.dyn, hN.now, hN.loader⟩
   · obtain rfl := uniq g hg
@@ -667,6 +728,10 @@ theorem linked_file {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t 
     rfl
   · obtain rfl := uniq g hg
     exact Cert.names hN
+  · obtain rfl := uniq g hg
+    obtain ⟨g', hg', hw⟩ := pinned_tables rfl
+    obtain rfl := uniq g' hg'
+    exact hw
   · obtain rfl := uniq g hg
     exact ⟨hfile.1, hfile.2.1⟩
   · obtain rfl := uniq g hg
