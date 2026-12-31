@@ -21,6 +21,8 @@ namespace ProverAsm.Runtime.LibcWitness
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Mem ProverAsm.Runtime
 
+attribute [local instance] ProverAsm.Runtime.LibcWitness.host
+
 public section
 
 /-- A word among `n` bytes that did not change. -/

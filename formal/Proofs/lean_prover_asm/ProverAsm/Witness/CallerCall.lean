@@ -4,7 +4,9 @@ public import ProverAsm.Contract.Prove.ProveToOod
 public import ProverAsm.Contract.Prove.LayoutPlaced
 public import ProverAsm.Witness.CallerProgram
 public import ProverAsm.Witness.CallHost
+public import ProverAsm.Witness.ColdLib
 public import ProverAsm.Witness.LaterCall
+public import ProverAsm.Witness.Place.All
 public import ProverAsm.Model.Segments.EventsFit
 public import ProverX64V3Clmul.Execute.ExecOnce.FromProgram
 public import ProverX64V3Clmul.Execute.ExecOnce.SeedOwn
@@ -36,6 +38,8 @@ of the witness's blocks. So these premises do not exclude each other. The theore
   without code have a stub of `nop`s; `drain` is run by one thread. No contract for random bytes is here: these theorems do not ask for one. A fresh
   setup of `TOPOLOGY` can ask for random bytes (`hashmap_random_keys`, by reading); its contract allows a return or a stop entry. In this state that setup does not run.
 
+**`shimCall_witness`** is the same for the layout of the C entry's program (`shimShape`), with no function and no source line. `call_premises` is both, on `host2` by name.
+
 `programCallQ` is for each host with these addresses (`HostFacts`, `ThreadFacts`, `InWindows`) and the placed code.
 -/
 
@@ -45,7 +49,7 @@ open NativeRustcX64 NativeRustc.ElfWitness ProverAsm.Runtime ProverAsm.Runtime.L
 open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverX64V3Clmul.Execute.ExecOnce
 open ProverAsm.Contract.Prove.PlacedCode (ListPlaced MorePlaced)
 open ProverAsm.Model.End (HeapBlock fieldOf)
-open ProverAsm.Model.End.Repr (callerRepr callerShape)
+open ProverAsm.Model.End.Repr (CallShape callRepr callerRepr callerShape shimShape)
 open ProverAsm.Witness.EntryProve (HostFacts tbP cell_at)
 open ProverAsm.Witness.EntryLoaded (wInput nat_ofNat nat_add)
 open ProverAsm.Witness.WarmProve (ThreadFacts warmLocals cellW)
@@ -64,17 +68,17 @@ attribute [local instance] callerShape
 /-! ## The memory -/
 
 section
-variable [Kraken.Labels] [End] {G C : Label → Nat} {bp : Nat}
+variable [Kraken.Labels] [End] {ws : List Nat} {G C : Label → Nat} {bp : Nat}
 
 /-- **The byte at `p`**, the bump value `bp`: the bump word, the program's blocks, the caller's three objects (the result and the public input are `0`), and else that of `LaterCall`. -/
-noncomputable def byteQ (bp : Nat) (G C : Label → Nat) (p : BitVec 64) : UInt8 :=
+noncomputable def byteQ (ws : List Nat) (bp : Nat) (G C : Label → Nat) (p : BitVec 64) : UInt8 :=
   if 0x10000000 ≤ p.toNat ∧ p.toNat < 0x10000008 then UInt8.ofNat (bp / 256 ^ (p.toNat - 0x10000000))
   else if newHeap ≤ p.toNat ∧ p.toNat < newHeap + 368 then heapBytes.getD (p.toNat - newHeap) 0
-  else if progAt ≤ p.toNat ∧ p.toNat < progAt + 0x270 then progBytes.getD (p.toNat - progAt) 0
+  else if progAt ≤ p.toNat ∧ p.toNat < progAt + 0x270 then (progBytes ws).getD (p.toNat - progAt) 0
   else ((dL G C).get? p).getD 0
 
 /-- The data memory: every byte below `0x40001000`. -/
-noncomputable def dQ (bp : Nat) (G C : Label → Nat) : DataMem := writeBytes ∅ 0#64 (fun i ↦ byteQ bp G C (BitVec.ofNat 64 i)) 0x40001000
+noncomputable def dQ (ws : List Nat) (bp : Nat) (G C : Label → Nat) : DataMem := writeBytes ∅ 0#64 (fun i ↦ byteQ ws bp G C (BitVec.ofNat 64 i)) 0x40001000
 
 /-- **The state of the runtime**: it has handed out the program's six blocks. -/
 def σQ : RtState :=
@@ -82,9 +86,9 @@ def σQ : RtState :=
     (BitVec.ofNat 64 (0x101007E0 + 16)) 4) (BitVec.ofNat 64 (0x10100800 + 16)) 128) (BitVec.ofNat 64 (0x10100890 + 16)) 24
 
 /-- **The state at the call.** RDI: the result; RSI: the `Program`; RDX, RCX: no witness streams; R8: the public input; R9: the rate. -/
-noncomputable def mQ (G C : Label → Nat) : MachineData where
+noncomputable def mQ (ws : List Nat) (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x28000500, rsi := 0x28000400, rdx := 8, rcx := 0, r8 := 0x28000640, r9 := 1 }
-  dmem := dQ 0x101008C0 G C
+  dmem := dQ ws 0x101008C0 G C
 
 end
 
@@ -93,20 +97,20 @@ end
 public section
 
 section
-variable [Kraken.Labels] [End] {G C : Label → Nat} {bp : Nat}
+variable [Kraken.Labels] [End] {ws : List Nat} {G C : Label → Nat} {bp : Nat}
 
-theorem dQ_get (p : BitVec 64) : (dQ bp G C).get? p = if p.toNat < 0x40001000 then some (byteQ bp G C p) else none := by
+theorem dQ_get (p : BitVec 64) : (dQ ws bp G C).get? p = if p.toNat < 0x40001000 then some (byteQ ws bp G C p) else none := by
   rw [dQ, get?_writeBytes _ _ _ _ _ (by decide), BitVec.sub_zero, Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_empty, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
-theorem dQ_some {p : BitVec 64} (h : p.toNat < 0x40001000) : ((dQ bp G C).get? p).isSome := by
+theorem dQ_some {p : BitVec 64} (h : p.toNat < 0x40001000) : ((dQ ws bp G C).get? p).isSome := by
   rw [dQ_get, ite_eq_left h]
   rfl
 
-theorem dQ_mapped {A n : Nat} (h : A + n ≤ 0x40001000) : Mapped (dQ bp G C) (BitVec.ofNat 64 A) n := fun i hi ↦
+theorem dQ_mapped {A n : Nat} (h : A + n ≤ 0x40001000) : Mapped (dQ ws bp G C) (BitVec.ofNat 64 A) n := fun i hi ↦
   dQ_some (by rw [nat_add (by omega)]; omega)
 
 /-- What `LaterCall`'s memory has mapped. -/
-theorem dQ_of_some {p : BitVec 64} (h : ((dL G C).get? p).isSome) : ((dQ bp G C).get? p).isSome := dQ_some (by
+theorem dQ_of_some {p : BitVec 64} (h : ((dL G C).get? p).isSome) : ((dQ ws bp G C).get? p).isSome := dQ_some (by
   rw [dL_get] at h
   by_contra hc
   rw [ite_eq_right hc] at h
@@ -114,7 +118,7 @@ theorem dQ_of_some {p : BitVec 64} (h : ((dL G C).get? p).isSome) : ((dQ bp G C)
 
 /-- **Off the bump word, the blocks and the objects it is `LaterCall`'s memory.** -/
 theorem dQ_old {p : BitVec 64} (h1 : ¬ (0x10000000 ≤ p.toNat ∧ p.toNat < 0x10000008)) (h2 : ¬ (newHeap ≤ p.toNat ∧ p.toNat < newHeap + 368))
-    (h3 : ¬ (progAt ≤ p.toNat ∧ p.toNat < progAt + 0x270)) : (dQ bp G C).get? p = (dL G C).get? p := by
+    (h3 : ¬ (progAt ≤ p.toNat ∧ p.toNat < progAt + 0x270)) : (dQ ws bp G C).get? p = (dL G C).get? p := by
   rw [dQ_get, dL_get]
   by_cases h : p.toNat < 0x40001000
   · rw [ite_eq_left h, ite_eq_left h]
@@ -124,17 +128,17 @@ theorem dQ_old {p : BitVec 64} (h1 : ¬ (0x10000000 ≤ p.toNat ∧ p.toNat < 0x
   · rw [ite_eq_right h, ite_eq_right h]
 
 /-- Below the heap, and from the threads' blocks on. -/
-theorem dQ_far {p : BitVec 64} (h : p.toNat < 0x10000000 ∨ 0x30000000 ≤ p.toNat) : (dQ bp G C).get? p = (dL G C).get? p :=
+theorem dQ_far {p : BitVec 64} (h : p.toNat < 0x10000000 ∨ 0x30000000 ≤ p.toNat) : (dQ ws bp G C).get? p = (dL G C).get? p :=
   dQ_old (by omega) (by unfold newHeap; omega) (by unfold progAt; omega)
 
 /-- The bump value is in the bump word only. -/
-theorem dQ_bump {w : Nat} {p : BitVec 64} (h : ¬ (0x10000000 ≤ p.toNat ∧ p.toNat < 0x10000008)) : (dQ bp G C).get? p = (dQ w G C).get? p := by
+theorem dQ_bump {w : Nat} {p : BitVec 64} (h : ¬ (0x10000000 ≤ p.toNat ∧ p.toNat < 0x10000008)) : (dQ ws bp G C).get? p = (dQ ws w G C).get? p := by
   rw [dQ_get, dQ_get]
   unfold byteQ
   rw [ite_eq_right h, ite_eq_right h]
 
 /-- **The program's bytes are there.** -/
-theorem has_program : HasProgram (dQ bp G C) where
+theorem has_program : HasProgram ws (dQ ws bp G C) where
   heap i hi := by
     have e : (BitVec.ofNat 64 newHeap + BitVec.ofNat 64 i).toNat = newHeap + i := nat_add (by unfold newHeap; omega)
     rw [dQ_get, e, ite_eq_left (by unfold newHeap; omega)]
@@ -146,7 +150,7 @@ theorem has_program : HasProgram (dQ bp G C) where
     unfold byteQ
     rw [e, ite_eq_right (by unfold progAt; omega), ite_eq_right (by unfold progAt newHeap; omega), ite_eq_left (by omega), Nat.add_sub_cancel_left]
 
-theorem bumpQ (hv : bp < 2 ^ 64) : ProverAsm.Runtime.WordAt (dQ bp G C) bumpW 8 bp :=
+theorem bumpQ (hv : bp < 2 ^ 64) : ProverAsm.Runtime.WordAt (dQ ws bp G C) bumpW 8 bp :=
   wordAt_of_digits (Nat.lt_of_lt_of_le hv (by decide)) fun i hi ↦ by
     have e : (bumpW + BitVec.ofNat 64 i).toNat = 0x10000000 + i := nat_add (A := 0x10000000) (by omega)
     rw [dQ_get, e, ite_eq_left (by omega)]
@@ -156,7 +160,7 @@ theorem bumpQ (hv : bp < 2 ^ 64) : ProverAsm.Runtime.WordAt (dQ bp G C) bumpW 8 
 /-! ## The heap -/
 
 /-- The runtime's facts at the bump value `bp`. -/
-def HeapQ (G C : Label → Nat) (σ : RtState) (bp : Nat) : Prop := HeapInv σ (dQ bp G C) bp ∧ LiveApart σ (dQ bp G C) ∧ GotSlots σ (dQ bp G C)
+def HeapQ (ws : List Nat) (G C : Label → Nat) (σ : RtState) (bp : Nat) : Prop := HeapInv σ (dQ ws bp G C) bp ∧ LiveApart σ (dQ ws bp G C) ∧ GotSlots σ (dQ ws bp G C)
 
 omit [End] in
 theorem slot_low (hF : HostFacts G C) {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) :
@@ -165,7 +169,7 @@ theorem slot_low (hF : HostFacts G C) {l : Label} (hl : l ∈ runtimeSyms) {i : 
   rw [e, nat_add (by omega)]
   omega
 
-theorem heap0Q (hF : HostFacts G C) : HeapQ G C σL 0x10100750 := by
+theorem heap0Q (hF : HostFacts G C) : HeapQ ws G C σL 0x10100750 := by
   obtain ⟨hi, ⟨l1, l2, l3⟩, hg⟩ := heapL hF
   refine ⟨heapInv_above hi (bumpQ (by decide)) (fun p h1 h2 ↦ dQ_old (by omega) (by unfold newHeap; omega) (by unfold progAt; omega)) fun p _ h2 ↦ dQ_some (by
       have h3 : heapEnd = 0x20000000 := rfl
@@ -180,20 +184,20 @@ omit [Kraken.Labels] [End] in
 theorem heads_ok : ∀ e ∈ heads, newHeap ≤ e.1 ∧ e.1 + 16 ≤ newHeap + 368 ∧ 0 < e.2 ∧ e.1 + e.2 ≤ 0x1fffffe0 ∧
     ProverAsm.Model.End.Repr.bsWord heapBytes (e.1 + 8 - newHeap) 8 = e.2 := by decide +kernel
 
-theorem nextQ {σ : RtState} {h n h' : Nat} (H : HeapQ G C σ h) (hn : (h, n) ∈ heads) (hb : bumpNext h n = h') (h64 : h' < 2 ^ 64) :
-    HeapQ G C (grant σ (BitVec.ofNat 64 (h + 16)) n) h' := by
+theorem nextQ {σ : RtState} {h n h' : Nat} (H : HeapQ ws G C σ h) (hn : (h, n) ∈ heads) (hb : bumpNext h n = h') (h64 : h' < 2 ^ 64) :
+    HeapQ ws G C (grant σ (BitVec.ofNat 64 (h + 16)) n) h' := by
   subst hb
   obtain ⟨k1, k2, k3, k4, k5⟩ := heads_ok _ hn
   dsimp only at k1 k2 k3 k4 k5
-  have hsize : ProverAsm.Runtime.WordAt (dQ (bumpNext h n) G C) (BitVec.ofNat 64 (h + 8)) 8 n := by
-    have hr : ∀ i < 8, (dQ (bumpNext h n) G C).get? (BitVec.ofNat 64 (h + 8) + BitVec.ofNat 64 i) = some (heapBytes.getD (h + 8 - newHeap + i) 0) := fun i hi ↦ by
-      have := (has_program (bp := bumpNext h n) (G := G) (C := C)).heap (h + 8 - newHeap + i) (by omega)
+  have hsize : ProverAsm.Runtime.WordAt (dQ ws (bumpNext h n) G C) (BitVec.ofNat 64 (h + 8)) 8 n := by
+    have hr : ∀ i < 8, (dQ ws (bumpNext h n) G C).get? (BitVec.ofNat 64 (h + 8) + BitVec.ofNat 64 i) = some (heapBytes.getD (h + 8 - newHeap + i) 0) := fun i hi ↦ by
+      have := (has_program (ws := ws) (bp := bumpNext h n) (G := G) (C := C)).heap (h + 8 - newHeap + i) (by omega)
       rw [← heap_split, Nat.add_sub_cancel' (by omega)] at this
       exact this
     exact ⟨fun i hi ↦ by rw [hr i hi]; rfl, (word_eq hr).trans k5⟩
-  have A := HeapInv.alloc (m := { regs := {}, dmem := dQ h G C }) (d := dQ (bumpNext h n) G C) H.1 H.2.1 H.2.2 k3 k4 (bumpQ h64) hsize
+  have A := HeapInv.alloc (m := { regs := {}, dmem := dQ ws h G C }) (d := dQ ws (bumpNext h n) G C) H.1 H.2.1 H.2.2 k3 k4 (bumpQ h64) hsize
     (fun p h1 _ ↦ dQ_bump h1) fun p hp ↦ dQ_some (by
-      have hp : ((dQ h G C).get? p).isSome := hp
+      have hp : ((dQ ws h G C).get? p).isSome := hp
       rw [dQ_get] at hp
       by_contra hc
       rw [ite_eq_right hc] at hp
@@ -201,7 +205,7 @@ theorem nextQ {σ : RtState} {h n h' : Nat} (H : HeapQ G C σ h) (hn : (h, n) �
   exact ⟨A.2, A.1.apart, A.1.got⟩
 
 /-- **The runtime at the call.** -/
-theorem heapQ (hF : HostFacts G C) : HeapQ G C σQ 0x101008C0 :=
+theorem heapQ (hF : HostFacts G C) : HeapQ ws G C σQ 0x101008C0 :=
   nextQ (nextQ (nextQ (nextQ (nextQ (nextQ (heap0Q hF) (n := 48) (h' := 0x10100790) (by decide) (by decide) (by decide))
     (n := 1) (h' := 0x101007B0) (by decide) (by decide) (by decide)) (n := 32) (h' := 0x101007E0) (by decide) (by decide) (by decide))
     (n := 4) (h' := 0x10100800) (by decide) (by decide) (by decide)) (n := 128) (h' := 0x10100890) (by decide) (by decide) (by decide))
@@ -267,12 +271,12 @@ theorem live_atQ {b : HeapBlock} (hb : b ∈ σQ.live) {q : BitVec 64} (h : InRa
 
 /-! ## The stack and the caller's objects -/
 
-theorem stack_atQ {q : BitVec 64} (h : scratchRet (mQ G C) stackX q) : 0x3FFE0008 ≤ q.toNat ∧ q.toNat < 0x40000010 := stack_atL (G := G) (C := C) h
+theorem stack_atQ {q : BitVec 64} (h : scratchRet (mQ ws G C) stackX q) : 0x3FFE0008 ≤ q.toNat ∧ q.toNat < 0x40000010 := stack_atL (G := G) (C := C) h
 
 /-- The caller's three objects. -/
 abbrev objects (m : MachineData) : List (BitVec 64 × Nat) := [(reg m .rdi, 296), (reg m .rsi, 216), (reg m .r8, 48)]
 
-theorem object_at {o : BitVec 64 × Nat} (ho : o ∈ objects (mQ G C)) {q : BitVec 64} (h : InRange o.1 o.2 q) : 0x28000400 ≤ q.toNat ∧ q.toNat < 0x28000670 := by
+theorem object_at {o : BitVec 64 × Nat} (ho : o ∈ objects (mQ ws G C)) {q : BitVec 64} (h : InRange o.1 o.2 q) : 0x28000400 ≤ q.toNat ∧ q.toNat < 0x28000670 := by
   simp only [objects, List.mem_cons, List.not_mem_nil, or_false] at ho
   rcases ho with rfl | rfl | rfl
   · have := rgN (A := 0x28000500) (n := 296) h (by decide)
@@ -283,7 +287,7 @@ theorem object_at {o : BitVec 64 × Nat} (ho : o ∈ objects (mQ G C)) {q : BitV
     omega
 
 /-- The call's own bytes. -/
-theorem mine_at {q : BitVec 64} (h : callMine stackX (mQ G C) q) : (0x28000400 ≤ q.toNat ∧ q.toNat < 0x28000670) ∨ (0x3FFE0008 ≤ q.toNat ∧ q.toNat < 0x40000010) :=
+theorem mine_at {q : BitVec 64} (h : callMine stackX (mQ ws G C) q) : (0x28000400 ≤ q.toNat ∧ q.toNat < 0x28000670) ∨ (0x3FFE0008 ≤ q.toNat ∧ q.toNat < 0x40000010) :=
   h.elim (fun h ↦ .inr (stack_atQ h)) fun ⟨_, ho, h⟩ ↦ .inl (object_at ho h)
 
 omit [End] in
@@ -292,7 +296,7 @@ theorem got_objects (hF : HostFacts G C) {A n : Nat} (hA : 648 ≤ A) (hn : A + 
   have h2 := slot_low hF hl hi
   omega
 
-theorem rtQ (hF : HostFacts G C) (B : Nat) : RtPre (wrt B) stackX σQ (mQ G C) := by
+theorem rtQ (hF : HostFacts G C) (B : Nat) : RtPre (wrt B) stackX σQ (mQ ws G C) := by
   obtain ⟨⟨s1, s2, s3⟩, -, -, -, -, hgo⟩ := rtL hF
   refine ⟨⟨s1, s2, fun i hi ↦ dQ_of_some (s3 i hi)⟩, ⟨_, (heapQ hF).1⟩, (heapQ hF).2.1, fun p hp ho ↦ ?_, (heapQ hF).2.2, hgo⟩
   have h1 := stack_atQ hp
@@ -304,31 +308,45 @@ omit [Kraken.Labels] [End] in
 theorem slice_nil {α : Type} {elem : DataMem → BitVec 64 → α → Prop} {d : DataMem} : ProverAsm.Statement.SliceAt 48 8 elem d 8 [] :=
   ⟨by decide, by decide, (by decide : 8 + 48 * 0 ≤ 2 ^ 64), fun i h ↦ absurd h (Nat.not_lt_zero _)⟩
 
+/-- **The memory with the first words `ws` holds the program in the layout `L`**, in the blocks `bl`, some of the six. -/
+structure Shaped (L : CallShape) (ws : List Nat) (bl : List HeapBlock) : Prop where
+  head : HeadOk ws
+  prog : ∀ d, HasProgram ws d → (@callRepr L).programAt d (BitVec.ofNat 64 progAt) wProgram bl
+  sub : ∀ b ∈ bl, b ∈ callerBlocks
+
+omit [Kraken.Labels] [End] in
+theorem shaped_caller : Shaped callerShape progWords callerBlocks := ⟨headOk.1, fun _ ↦ caller_program, fun _ h ↦ h⟩
+
+omit [Kraken.Labels] [End] in
+theorem shaped_shim : Shaped shimShape shimWords shimBlocks := ⟨headOk.2, fun _ ↦ shim_program, by decide⟩
+
+variable {L : CallShape} {bl : List HeapBlock}
+
 /-- **`cpu::prove`'s precondition.** -/
-theorem preQ (hF : HostFacts G C) (B : Nat) :
-    ProverX64V3Clmul.Shim.CpuProvePreGot callerRepr (wrt B) stackX σQ wInput wProgram callerBlocks wInput.rho (mQ G C) := by
+theorem preQ (hP : Shaped L ws bl) (hF : HostFacts G C) (B : Nat) :
+    ProverX64V3Clmul.Shim.CpuProvePreGot (@callRepr L) (wrt B) stackX σQ wInput wProgram bl wInput.rho (mQ ws G C) := by
   have no_own : ∀ {q : BitVec 64}, 0x20000000 ≤ q.toNat → ¬ σQ.own q := fun h ho ↦ by
     have := (Two.own2 (own_sub (own_subQ ho))).1
     omega
-  refine ⟨rtQ hF B, rfl, caller_program has_program, fun b hb ↦ live_blocks hb, fun b hb i hi hs ↦ ?_, slice_nil,
+  refine ⟨rtQ hF B, rfl, hP.prog _ has_program, fun b hb ↦ live_blocks (hP.sub b hb), fun b hb i hi hs ↦ ?_, slice_nil,
     ⟨[], fun _ _ ↦ slice_nil, fun _ h ↦ absurd h List.not_mem_nil⟩, rfl, fun j hj ↦ ?_, rfl, fun o ho ↦ ?_,
     ⟨got_objects hF (A := 0x28000500) (by decide) (by decide), got_objects hF (A := 0x28000400) (by decide) (by decide)⟩, show (0x40000008#64).toNat % 16 = 8 by decide⟩
   · have h1 := stack_atQ hs
     have hn : b.2 < 2 ^ 64 := by
-      have := ((heapQ hF).2.1.2.2 b (live_blocks hb)).2.2.2.1
+      have := ((heapQ (ws := ws) hF).2.1.2.2 b (live_blocks (hP.sub b hb))).2.2.2.1
       omega
-    have h2 := block_at hb (inRange_add hi)
+    have h2 := block_at (hP.sub b hb) (inRange_add hi)
     omega
   · -- the public input is `0`
     have hz : ∀ j < 6, (ProverAsm.Statement.publicInputWords wInput.input).getD j 0 = 0 := by decide +kernel
     rw [hz j hj]
-    have h0 : ProverAsm.Runtime.WordAt (dQ 0x101008C0 G C) (BitVec.ofNat 64 0x28000640 + BitVec.ofNat 64 (8 * j)) 8 0 := EntryProve.zero_word fun i hi ↦ by
+    have h0 : ProverAsm.Runtime.WordAt (dQ ws 0x101008C0 G C) (BitVec.ofNat 64 0x28000640 + BitVec.ofNat 64 (8 * j)) 8 0 := EntryProve.zero_word fun i hi ↦ by
       have e : (BitVec.ofNat 64 0x28000640 + BitVec.ofNat 64 (8 * j) + BitVec.ofNat 64 i).toNat = 0x28000640 + (8 * j + i) := by
         rw [add_ofNat_add, nat_add (by omega)]
       rw [dQ_get, e, ite_eq_left (by omega)]
       unfold byteQ
       rw [e, ite_eq_right (by omega), ite_eq_right (by unfold newHeap; omega), ite_eq_left (by unfold progAt; omega), List.getD_eq_default _ _ (by
-        rw [prog_length]
+        rw [prog_length hP.head]
         unfold progAt
         omega)]
     exact h0.2
@@ -351,18 +369,18 @@ end
 attribute [local instance high] instLabelsOfHost
 
 section
-variable [Host] {G C : Label → Nat} [End]
+variable [Host] {ws : List Nat} {G C : Label → Nat} [End] {L : CallShape} {bl : List HeapBlock}
 
 /-! ## The image -/
 
 /-- **The image at the call.** -/
-theorem callImageQ (hF : HostFacts G C) (hX : InWindows) : CallImage entryImage σQ tbP (C scratchDtpoffLabel) stackX 0 (fun _ ↦ False) 0 0 (mQ G C) := by
+theorem callImageQ (hF : HostFacts G C) (hX : InWindows) : CallImage entryImage σQ tbP (C scratchDtpoffLabel) stackX 0 (fun _ ↦ False) 0 0 (mQ ws G C) := by
   have L := callImageL hF hX
   have H := imageL hF hX
-  have far : ∀ {r q}, r ∈ (entryImage.fixed ++ entryImage.writable) ++ entryImage.cells tbP → InRange r.1 r.2 q → (dQ 0x101008C0 G C).get? q = (dL G C).get? q := fun hr hq ↦
+  have far : ∀ {r q}, r ∈ (entryImage.fixed ++ entryImage.writable) ++ entryImage.cells tbP → InRange r.1 r.2 q → (dQ ws 0x101008C0 G C).get? q = (dL G C).get? q := fun hr hq ↦
     dQ_far (((H _ hr).2 _ hq).1.imp_right And.left)
-  have off : ∀ r ∈ (entryImage.fixed ++ entryImage.writable) ++ entryImage.cells tbP, Mapped (dQ 0x101008C0 G C) r.1 r.2 ∧
-      ∀ q, InRange r.1 r.2 q → OffRun σQ stackX 0 (fun _ ↦ False) 0 0 (mQ G C) q := fun r hr ↦ by
+  have off : ∀ r ∈ (entryImage.fixed ++ entryImage.writable) ++ entryImage.cells tbP, Mapped (dQ ws 0x101008C0 G C) r.1 r.2 ∧
+      ∀ q, InRange r.1 r.2 q → OffRun σQ stackX 0 (fun _ ↦ False) 0 0 (mQ ws G C) q := fun r hr ↦ by
     obtain ⟨h1, h2⟩ := H r hr
     refine ⟨fun i hi ↦ dQ_of_some (h1 i hi), fun q hq ↦ ?_⟩
     obtain ⟨k1, k2, k3⟩ := h2 q hq
@@ -371,12 +389,12 @@ theorem callImageQ (hF : HostFacts G C) (hX : InWindows) : CallImage entryImage 
       omega
     · rintro (hc | hc | hc | hc)
       · exact hc
-      · have := object_at (G := G) (C := C) (o := (0x28000400#64, 216)) (List.mem_cons_of_mem _ List.mem_cons_self) (Nat.lt_of_lt_of_le (show (q - 0x28000400#64).toNat < 32 from hc) (by decide : 32 ≤ 216))
+      · have := object_at (ws := ws) (G := G) (C := C) (o := (0x28000400#64, 216)) (List.mem_cons_of_mem _ List.mem_cons_self) (Nat.lt_of_lt_of_le (show (q - 0x28000400#64).toNat < 32 from hc) (by decide : 32 ≤ 216))
         omega
       · exact absurd hc (Nat.not_lt_zero _)
       · have := stack_atQ hc
         omega
-  have slot : ∀ {l v}, l ∈ EntryProve.slotLabels → ProverAsm.Runtime.WordAt (dL G C) (gotAddr l) 8 v → ProverAsm.Runtime.WordAt (dQ 0x101008C0 G C) (gotAddr l) 8 v := fun {l v} hl h ↦
+  have slot : ∀ {l v}, l ∈ EntryProve.slotLabels → ProverAsm.Runtime.WordAt (dL G C) (gotAddr l) 8 v → ProverAsm.Runtime.WordAt (dQ ws 0x101008C0 G C) (gotAddr l) 8 v := fun {l v} hl h ↦
     h.of_agree fun i hi ↦ dQ_far (.inl (by
       obtain ⟨e, h1, h2⟩ := hF.slot l hl
       rw [e, nat_add (by omega)]
@@ -402,9 +420,9 @@ theorem callImageQ (hF : HostFacts G C) (hX : InWindows) : CallImage entryImage 
       cellsApart := L.held.cellsApart } }
 
 /-- The precondition with the blocks of the witness's vectors named: none. -/
-theorem preOwnedQ (hF : HostFacts G C) (B : Nat) :
-    ProverX64V3Clmul.Shim.CpuProvePreGot (owned []) (wrt B) stackX σQ wInput wProgram callerBlocks wInput.rho (mQ G C) := by
-  obtain ⟨h1, h2, h3, h4, h5, -, -, h6⟩ := preQ hF B
+theorem preOwnedQ (hP : Shaped L ws bl) (hF : HostFacts G C) (B : Nat) :
+    ProverX64V3Clmul.Shim.CpuProvePreGot (@owned L []) (wrt B) stackX σQ wInput wProgram bl wInput.rho (mQ ws G C) := by
+  obtain ⟨h1, h2, h3, h4, h5, -, -, h6⟩ := preQ hP hF B
   exact ⟨h1, h2, h3, h4, h5, slice_nil, ⟨[], fun _ _ ↦ slice_nil, fun _ h ↦ absurd h List.not_mem_nil⟩, h6⟩
 
 /-! ## The shared memory -/
@@ -448,7 +466,7 @@ theorem blocks_off (hF : HostFacts G C) (hT : ThreadFacts C) (hX : InWindows) {b
 
 /-- **The shared state at the call**: that of `LaterCall`, after the caller has made its program. -/
 theorem sharedStateQ (hF : HostFacts G C) (hT : ThreadFacts C) (hX : InWindows) :
-    (readyVocab tbP (tbP + addrOf workerIdDtpoffLabel) (C scratchDtpoffLabel) σQ (mQ G C)).Sh.At σQ (mQ G C).dmem (sharedQ G C) := by
+    (readyVocab tbP (tbP + addrOf workerIdDtpoffLabel) (C scratchDtpoffLabel) σQ (mQ ws G C)).Sh.At σQ (mQ ws G C).dmem (sharedQ G C) := by
   have h0 : (readyVocab tbP cellW (C scratchDtpoffLabel) σL (mL G C)).Sh.At σL (mL G C).dmem (sharedQ G C) :=
     readyVocab_entry ((callImageL hF hX).of_sub proveAll_sub_entry) (ReadyCall.first (readyL hF hT) (mem_safeL hF hT) (dlogL hF)) (mem_safeL hF hT)
       (fun p hp ↦ dL_some (by have := mem_atL hF hT hp; omega)) (apartL hF) (heapL hF).2.2 rfl
@@ -467,7 +485,7 @@ theorem sharedStateQ (hF : HostFacts G C) (hT : ThreadFacts C) (hX : InWindows) 
 
 /-- **No byte that the image fixes is held.** -/
 theorem fixed_offQ (hF : HostFacts G C) (hT : ThreadFacts C) (hX : InWindows) {r : BitVec 64 × Nat} (hr : r ∈ entryImage.fixed) {q : BitVec 64} (hq : InRange r.1 r.2 q) :
-    ¬ callMine stackX (mQ G C) q ∧ ¬ HeldMem σQ (sharedQ G C) q := by
+    ¬ callMine stackX (mQ ws G C) q ∧ ¬ HeldMem σQ (sharedQ G C) q := by
   have L := callImageL hF hX
   have hlt := region_lt hF hX (List.mem_append_left _ hr) hq
   have wr : ¬ InRegions (proveImageAll.writable ++ proveImageAll.cells tbP) q := fun ⟨w, hw, h⟩ ↦ (List.mem_append.1 hw).elim
@@ -484,20 +502,20 @@ theorem fixed_offQ (hF : HostFacts G C) (hT : ThreadFacts C) (hX : InWindows) {r
   · have := live_atQ hb h
     omega
 
-theorem inputsOwnedQ (hF : HostFacts G C) (hT : ThreadFacts C) (hX : InWindows) :
-    InputsOff (owned []) (sharedQ G C) (fun _ ↦ False) stackX σQ wProgram callerBlocks (mQ G C) :=
-  ⟨fun _ hb ↦ blocks_off hF hT hX hb, [], fun _ _ ↦ slice_nil, fun _ h ↦ absurd h List.not_mem_nil⟩
+theorem inputsOwnedQ (hP : Shaped L ws bl) (hF : HostFacts G C) (hT : ThreadFacts C) (hX : InWindows) :
+    InputsOff (@owned L []) (sharedQ G C) (fun _ ↦ False) stackX σQ wProgram bl (mQ ws G C) :=
+  ⟨fun b hb ↦ blocks_off hF hT hX (hP.sub b hb), [], fun _ _ ↦ slice_nil, fun _ h ↦ absurd h List.not_mem_nil⟩
 
 /-- **`SharedCall`.** -/
-theorem sharedCallQ (hF : HostFacts G C) (hT : ThreadFacts C) (hX : InWindows) :
-    SharedCall callerRepr tbP (tbP + addrOf workerIdDtpoffLabel) (C scratchDtpoffLabel) σQ (mQ G C) (sharedQ G C) stackX σQ wProgram callerBlocks (mQ G C) where
+theorem sharedCallQ (hP : Shaped L ws bl) (hF : HostFacts G C) (hT : ThreadFacts C) (hX : InWindows) :
+    SharedCall (@callRepr L) tbP (tbP + addrOf workerIdDtpoffLabel) (C scratchDtpoffLabel) σQ (mQ ws G C) (sharedQ G C) stackX σQ wProgram bl (mQ ws G C) where
   shared := ⟨sharedStateQ hF hT hX, fun p hp ↦ by
     have h := held_atQ hF hT hX hp
     exact ⟨fun hs ↦ by have := stack_atQ hs; omega, fun o ho hx ↦ by have := object_at ho hx; omega⟩⟩
-  inputs := ⟨fun b hb ↦ blocks_off hF hT hX hb, [], fun _ _ ↦ slice_nil, fun _ h ↦ absurd h List.not_mem_nil⟩
+  inputs := ⟨fun b hb ↦ blocks_off hF hT hX (hP.sub b hb), [], fun _ _ ↦ slice_nil, fun _ h ↦ absurd h List.not_mem_nil⟩
   hole := fun p hp ↦ by
     have hp : 2 ^ 62 ≤ p.toNat := hp.1
-    show ((dQ 0x101008C0 G C).get? p).isNone = true
+    show ((dQ ws 0x101008C0 G C).get? p).isNone = true
     rw [dQ_get, ite_eq_right (by omega)]
     rfl
   image := (callImageQ hF hX).of_sub proveAll_sub_entry
@@ -511,28 +529,28 @@ theorem sharedCallQ (hF : HostFacts G C) (hT : ThreadFacts C) (hX : InWindows) :
 
 /-- A word of a static object is as in `LaterCall`. -/
 theorem static_wordQ (hF : HostFacts G C) {s : Label × Nat} (hs : s ∈ proveImageAll.statics) {i : Nat} (hi : i < s.2) :
-    (dQ 0x101008C0 G C).get? (addrOf s.1 + BitVec.ofNat 64 i) = (dL G C).get? (addrOf s.1 + BitVec.ofNat 64 i) := dQ_far (.inl (by
+    (dQ ws 0x101008C0 G C).get? (addrOf s.1 + BitVec.ofNat 64 i) = (dL G C).get? (addrOf s.1 + BitVec.ofNat 64 i) := dQ_far (.inl (by
   have h1 := WarmProve.static_rg hF hs (inRange_add hi)
   have h2 := WarmProve.static_at hF hs
   omega))
 
-/-- **`ProgramCall` at the state `mQ`**, for a program with a function range and a source line, on each host with these addresses and the placed code. -/
-theorem programCallQ (hF : HostFacts G C) (hT : ThreadFacts C) (hX : InWindows) (hl : ListPlaced) (B : Nat) :
-    @ProgramCall callerShape _ (wrt B) stackX σQ wInput wProgram callerBlocks tbP (C scratchDtpoffLabel) (sharedQ G C) (mQ G C) where
-  pre := preQ hF B
-  shared := sharedCallQ hF hT hX
+/-- **`ProgramCall` at the state `mQ`**, for the program in the layout `L`, on each host with these addresses and the placed code. -/
+theorem programCallQ (hP : Shaped L ws bl) (hF : HostFacts G C) (hT : ThreadFacts C) (hX : InWindows) (hl : ListPlaced) (B : Nat) :
+    @ProgramCall L _ (wrt B) stackX σQ wInput wProgram bl tbP (C scratchDtpoffLabel) (sharedQ G C) (mQ ws G C) where
+  pre := preQ hP hF B
+  shared := sharedCallQ hP hF hT hX
   apart := {
     res := .inl (by decide : (0x28000400#64).toNat + 216 ≤ (0x28000500#64).toNat)
     blocks := fun b hb q hq hx ↦ by
-      have h1 := block_at hb hq
-      have h2 := object_at (G := G) (C := C) (o := (0x28000400#64, 216)) (List.mem_cons_of_mem _ List.mem_cons_self) hx
+      have h1 := block_at (hP.sub b hb) hq
+      have h2 := object_at (ws := ws) (G := G) (C := C) (o := (0x28000400#64, 216)) (List.mem_cons_of_mem _ List.mem_cons_self) hx
       omega
     pub := .inr (by decide : (0x28000400#64).toNat + 216 ≤ (0x28000640#64).toNat)
     pubRes := .inr (by decide : (0x28000500#64).toNat + 296 ≤ (0x28000640#64).toNat)
     pubGot := got_objects hF (A := 0x28000640) (by decide) (by decide) }
   loaded := by
     refine .of_callImage (((callImageQ hF hX).of_sub (prove_sub_all.trans proveAll_sub_entry)).exec
-      (ObjectsAt.of_callImage (callImageQ hF hX) (prove_sub_all.trans proveAll_sub_entry) execOnly_sub_entry)) (fun q hq hz ↦ ?_) (sharedCallQ hF hT hX).hole (exec_link hF)
+      (ObjectsAt.of_callImage (callImageQ hF hX) (prove_sub_all.trans proveAll_sub_entry) execOnly_sub_entry)) (fun q hq hz ↦ ?_) (sharedCallQ hP hF hT hX).hole (exec_link hF)
       (execCode_of_listPlaced hl).2.2
     obtain ⟨r, hr, hin⟩ := hq
     have hr : r ∈ proveImage.fixed ∨ r ∈ execOnly.readOnly := by
@@ -543,12 +561,12 @@ theorem programCallQ (hF : HostFacts G C) (hT : ThreadFacts C) (hX : InWindows) 
     obtain ⟨h1, h2⟩ := fixed_offQ hF hT hX hr hin
     exact hz.elim h1 h2
   tables := by
-    refine ((gPow_once (bp := 0x10100750) hF).of_agree (d' := (mQ G C).dmem) fun i hi ↦ ?_).2
+    refine ((gPow_once (bp := 0x10100750) hF).of_agree (d' := (mQ ws G C).dmem) fun i hi ↦ ?_).2
     rw [show (48#64 : BitVec 64) = BitVec.ofNat 64 48 from rfl, ProverAsm.Runtime.add_ofNat_add]
     exact static_wordQ hF (s := (gPowTablesLabel, 56)) (by decide +kernel) (by omega)
 
 /-- **The pool is set up there, with two threads.** -/
-theorem poolQ (hF : HostFacts G C) (hT : ThreadFacts C) : TopologyAt 2 (mQ G C).dmem ∧ ¬ PoolUninit (mQ G C).dmem := by
+theorem poolQ (hF : HostFacts G C) (hT : ThreadFacts C) : TopologyAt 2 (mQ ws G C).dmem ∧ ¬ PoolUninit (mQ ws G C).dmem := by
   have T : TopologyAt 2 (dL G C) := ProverX64V3Clmul.Runtime.TopologyAt.of_agree (WarmProve.topology_at hF) fun i hi ↦
     dL_static hF (s := (topologyLabel, 24)) (by decide +kernel) (by decide +kernel) (ProverAsm.Runtime.inRange_add (Nat.lt_of_lt_of_le hi (by decide)))
   refine ⟨ProverX64V3Clmul.Runtime.TopologyAt.of_agree T fun i hi ↦ static_wordQ hF (s := (topologyLabel, 24)) (by decide +kernel) (Nat.lt_of_lt_of_le hi (by decide)), fun h ↦ ?_⟩
@@ -562,10 +580,10 @@ end
 
 /-! ## One host with all premises -/
 
-/-- **The premises of the theorems for a Rust caller** (package `prover_end`: `each_execution_from_caller`, `warm_execution_from_caller`, `publication_own_caller`,
+/-- **The premises of the theorems from a call of `cpu::prove` whose `Program` has the layout `L`** (for a Rust caller, package `prover_end`: `each_execution_from_caller`, `warm_execution_from_caller`, `publication_own_caller`,
 `executor_at_caller`), but the execution: the placed code, the linked file, the library and the stacks, the state at the call, and the input. The first asks the fields up to `valid`.
 `Lw`: the blocks that the witness's vectors own. -/
-structure CallerPremises [Host] (rt : Runtime) (T Sw k cd : Nat) (σ : RtState) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock)
+structure CallPremises (L : CallShape) [Host] (rt : Runtime) (T Sw k cd : Nat) (σ : RtState) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock)
     (tb : BitVec 64) (off : Nat) (H : BitVec 64 → Prop) (m : MachineData) (Lw : List HeapBlock) : Prop where
   list : ListPlaced
   more : MorePlaced
@@ -578,7 +596,7 @@ structure CallerPremises [Host] (rt : Runtime) (T Sw k cd : Nat) (σ : RtState) 
   getenv : GetenvDbgProfSpec rt rt.budget
   stack : max (rt.budget + 128448) (2 * rt.budget + 9936) ≤ T
   worker : rt.budget + 51888 ≤ Sw
-  call : @ProgramCall callerShape _ rt T σ x program bl tb off H m
+  call : @ProgramCall L _ rt T σ x program bl tb off H m
   ofInput : ProverX64V3Clmul.Shim.ProgramOf x program
   spelled : ProverX64V3Clmul.Shim.Spelled x
   valid : ProverAsm.Statement.ValidInput x
@@ -586,31 +604,43 @@ structure CallerPremises [Host] (rt : Runtime) (T Sw k cd : Nat) (σ : RtState) 
   halts : ∃ ex, LeanVM.Prover.Exec.execute x.prog x.input x.adv = .ok ex
   reads : ProverAsm.Model.Segments.eventsFit x.adv = true
   warm : ¬ PoolUninit m.dmem
-  preOwned : ProverX64V3Clmul.Shim.CpuProvePreGot (@owned callerShape Lw) rt T σ x program bl x.rho m
-  inputsOwned : InputsOff (@owned callerShape Lw) H (fun _ ↦ False) T σ program bl m
+  preOwned : ProverX64V3Clmul.Shim.CpuProvePreGot (@owned L Lw) rt T σ x program bl x.rho m
+  inputsOwned : InputsOff (@owned L Lw) H (fun _ ↦ False) T σ program bl m
   blocksLive : ∀ c ∈ Lw, c ∈ σ.live
+
+/-- **For a Rust caller.** -/
+abbrev CallerPremises [Host] (rt : Runtime) (T Sw k cd : Nat) (σ : RtState) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock)
+    (tb : BitVec 64) (off : Nat) (H : BitVec 64 → Prop) (m : MachineData) (Lw : List HeapBlock) : Prop := CallPremises callerShape rt T Sw k cd σ x program bl tb off H m Lw
+
+/-- **The program is one that the C entry's `start` can make of the input.** -/
+theorem CallPremises.made {L : CallShape} [Host] {rt : Runtime} {T Sw k cd : Nat} {σ : RtState} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock}
+    {tb : BitVec 64} {off : Nat} {H : BitVec 64 → Prop} {m : MachineData} {Lw : List HeapBlock} (P : CallPremises L rt T Sw k cd σ x program bl tb off H m Lw) :
+    ProverX64V3Clmul.Shim.StartProgram x program := (ProverX64V3Clmul.Shim.startProgram_iff P.valid).2 ⟨P.spelled, P.ofInput⟩
 
 open ProverAsm.Witness.PlaceCells in
 private theorem warm_in2 : (∀ c ∈ warmLocals, (c.1, startOf Place.All.cellsAt c.1) ∈ Place.All.cellsAt ∧ startOf Place.All.cellsAt c.1 + c.2 ≤ 152) ∧
     ∀ a ∈ warmLocals, ∀ b ∈ warmLocals, a ≠ b → startOf Place.All.cellsAt a.1 + a.2 ≤ startOf Place.All.cellsAt b.1 ∨ startOf Place.All.cellsAt b.1 + b.2 ≤ startOf Place.All.cellsAt a.1 := by
   constructor <;> decide +kernel
 
-open ProverAsm.Witness.ColdLib ProverAsm.Witness.CallHost ProverAsm.Witness.PlaceCells in
-/-- **All premises of the theorem on a Rust caller's call hold together**, with no premise: for a program with a function range and a source line, that is the input's; the pool set up
-with two threads; the statement's executor halts on the input. What this does not show is in the module's text. -/
-theorem programCall_witness : ∃ (_ : Host) (rt : Runtime) (T Sw k cd : Nat) (σ : RtState) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program)
-    (bl : List HeapBlock) (tb : BitVec 64) (off : Nat) (H : BitVec 64 → Prop) (m : MachineData) (Lw : List HeapBlock), CallerPremises rt T Sw k cd σ x program bl tb off H m Lw ∧
-      TopologyAt 2 m.dmem := by
-  let _ : Host := host2
-  obtain ⟨_⟩ := WarmProve.end_exists
+section
+open ProverAsm.Witness.ColdLib ProverAsm.Witness.CallHost ProverAsm.Witness.PlaceCells
+
+attribute [local instance high] host2
+attribute [local instance high] instLabelsOfHost
+
+/-- **The premises hold on `ColdLib.host2`**, for each layout `L` in which the memory with the first words `ws` holds the program: the pool set up with two threads, and 1312 bytes for the
+runtime. -/
+theorem call_premises [End] {L : CallShape} {ws : List Nat} {bl : List HeapBlock} (hP : Shaped L ws bl) : ∃ k cd Sw : Nat,
+    CallPremises L (wrt 1312) stackX Sw k cd σQ wInput wProgram bl tbP (startOf Place.All.cellsAt scratchDtpoffLabel) (sharedQ Place.All.slotOf (startOf Place.All.cellsAt))
+      (mQ ws Place.All.slotOf (startOf Place.All.cellsAt)) [] ∧ TopologyAt 2 (mQ ws Place.All.slotOf (startOf Place.All.cellsAt)).dmem := by
   obtain ⟨_, _, B, Sw, -, hB, hSw, -, hR, -⟩ := cold_holds (Sl := 0) (lib := 0) (by decide) (startOf Place.All.cellsAt scratchDtpoffLabel)
+  obtain rfl : B = 1312 := hB
   have hX : InWindows := fun l hl ↦ windows2 l hl
   have hT : ThreadFacts (startOf Place.All.cellsAt) := ⟨fun l hl ↦ ⟨cells2 (warm_in2.1 l hl).1, (warm_in2.1 l hl).2⟩, warm_in2.2⟩
   obtain ⟨k, hk⟩ := proveFns2 (ProverX64V3Clmul.Prove.CpuProve.entryLabel, _) (List.mem_of_getElem? (i := 0) rfl)
   obtain ⟨cd, hcd⟩ := execution2
-  obtain ⟨p1, p2⟩ := poolQ hostFacts2 hT
-  exact ⟨host2, wrt B, stackX, Sw, k, cd, σQ, wInput, wProgram, callerBlocks, tbP, startOf Place.All.cellsAt scratchDtpoffLabel, sharedQ Place.All.slotOf (startOf Place.All.cellsAt),
-    mQ Place.All.slotOf (startOf Place.All.cellsAt), [], {
+  obtain ⟨p1, p2⟩ := poolQ (ws := ws) hostFacts2 hT
+  exact ⟨k, cd, Sw, {
       list := list2
       more := more2
       prove := hk
@@ -620,11 +650,9 @@ theorem programCall_witness : ∃ (_ : Host) (rt : Runtime) (T Sw k cd : Nat) (�
       runtime := hR
       df := dfKept2
       getenv := getenv2 _ _
-      stack := by
-        show max (B + 128448) (2 * B + 9936) ≤ 0x20000
-        omega
+      stack := by decide
       worker := hSw
-      call := programCallQ hostFacts2 hT hX list2 B
+      call := programCallQ hP hostFacts2 hT hX list2 1312
       ofInput := program_of
       spelled := spelled
       valid := CallInput.valid_input
@@ -632,9 +660,29 @@ theorem programCall_witness : ∃ (_ : Host) (rt : Runtime) (T Sw k cd : Nat) (�
       halts := CallInput.executes
       reads := by decide
       warm := p2
-      preOwned := preOwnedQ hostFacts2 B
-      inputsOwned := inputsOwnedQ hostFacts2 hT hX
+      preOwned := preOwnedQ hP hostFacts2 1312
+      inputsOwned := inputsOwnedQ hP hostFacts2 hT hX
       blocksLive := fun _ h ↦ absurd h List.not_mem_nil }, p1⟩
+
+/-- **All premises of the theorem on a Rust caller's call hold together**, with no premise: for a program with a function range and a source line, that is the input's; the pool set up
+with two threads; the statement's executor halts on the input. What this does not show is in the module's text. -/
+theorem programCall_witness : ∃ (_ : Host) (rt : Runtime) (T Sw k cd : Nat) (σ : RtState) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program)
+    (bl : List HeapBlock) (tb : BitVec 64) (off : Nat) (H : BitVec 64 → Prop) (m : MachineData) (Lw : List HeapBlock), CallerPremises rt T Sw k cd σ x program bl tb off H m Lw ∧
+      TopologyAt 2 m.dmem := by
+  obtain ⟨_⟩ := WarmProve.end_exists
+  obtain ⟨k, cd, Sw, h⟩ := call_premises shaped_caller
+  exact ⟨host2, _, _, Sw, k, cd, _, _, _, _, _, _, _, _, _, h⟩
+
+/-- **The same premises hold together at the C entry's call of `cpu::prove`** (`shimShape`): the program has no function and no source line. The state is not shown to be one that a run of the
+C entry reaches. -/
+theorem shimCall_witness : ∃ (_ : Host) (rt : Runtime) (T Sw k cd : Nat) (σ : RtState) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program)
+    (bl : List HeapBlock) (tb : BitVec 64) (off : Nat) (H : BitVec 64 → Prop) (m : MachineData) (Lw : List HeapBlock), CallPremises shimShape rt T Sw k cd σ x program bl tb off H m Lw ∧
+      TopologyAt 2 m.dmem := by
+  obtain ⟨_⟩ := WarmProve.end_exists
+  obtain ⟨k, cd, Sw, h⟩ := call_premises shaped_shim
+  exact ⟨host2, _, _, Sw, k, cd, _, _, _, _, _, _, _, _, _, h⟩
+
+end
 
 end
 
@@ -642,5 +690,6 @@ end
 #guard_axioms heapQ
 #guard_axioms programCallQ
 #guard_axioms programCall_witness
+#guard_axioms shimCall_witness
 
 end ProverAsm.Witness.CallerCall

@@ -27,6 +27,8 @@ namespace ProverX64V3Clmul.DropGlue.VecVec.Witness
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.LibcWitness ProverAsm.Model.End
 open ProverX64V3Clmul.Shim.Drop (Within)
 
+attribute [local instance] ProverAsm.Runtime.LibcWitness.host
+
 @[expose] public section
 
 /-- The value. -/

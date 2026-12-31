@@ -36,10 +36,7 @@ open ProverAsm.Model.End (EntryTypes)
 open ProverAsm.Model.Orch (Callees)
 open NativeRustc.ElfWitness (Sizes FlatSec)
 open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
-open ProverX64V3Clmul.Shim.StartK (RandomStateSpec RandomStateMasked startWrites)
-
--- a witness in the imports has a concrete `Host`; these theorems are for every host and for every layout
-set_option linter.concreteInstances false
+open ProverX64V3Clmul.Shim.StartK (RandomStateMasked startWrites)
 
 public section
 
@@ -81,36 +78,6 @@ theorem prove_published_on_file {spec : X64ElfSpec} {lay : X64ElfLayout} {X : Li
       (_hheld : ∀ r ∈ execOnly.readOnly,
         Mapped b.m0.dmem r.1 r.2 ∧ ∀ q, InRange r.1 r.2 q → OffRun b.σ₀ (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0 q)
       (_hcells : ∀ r ∈ execOnly.readOnly, ∀ c ∈ proveImage.cells tb, ∀ q, InRange r.1 r.2 q → ¬ InRange c.1 c.2 q)
-      -- The library, the stacks and the entropy.
-      (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (_hdk : DfKept) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
-      (_hrk : RandomStateSpec b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
-      (_hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (_hSw : b.rt.budget + 51888 ≤ Sw)
-      -- The state at the call, with the input.
-      (_I : LinkOk proveImageAll → LegalCall b x R tb cell off M t) (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
-      (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
-      -- The statement's executor halts.
-      (hex : Exec.execute x.prog x.input x.adv = .ok ex),
-      Eventually (step1 Host.exe) (PublishedEnd C₀ b tb cell off cd (b.rt.budget + 5896) (callMem tb M t) x (replayFactsOf hex)) ⟨b.m0, Host.addrOf b.k⟩ := by
-  let : Host := mkX64HostExt spec lay X hX
-  intro b x R tb cell off Sw cd M t Block C₀ ex hp hcd hfile hheld hcells hRC hdk hge hrk hS hSw I hMx hv hρ hex
-  obtain ⟨hl, hm, F, sp, sq, sv, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11⟩ := ProverAsm.Runtime.X64.proverLayout_facts hX hlay
-  exact prove_published_of_execute hl hm hp hcd (buildRunLink_of_facts F) ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11⟩ (execLink_of_facts F)
-    (execOnlyAt_of_facts F hfile hheld hcells) F.tables hRC hdk hge hrk hS hSw (I F.link) hMx hv hρ hex
-
-/-- **`prove_published_on_file` with the random keys for memory with the path's constant** (`RandomStateMasked`). `RandomStateSpec` asks the keys also of memory without it, where the
-pinned code panics (`RandomStateFalse.not_randomStateSpec`). -/
-theorem prove_published_on_file_masked {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} (hX : lay.structuralOkExt spec X = true)
-    (hlay : ProverAsm.Runtime.X64.proverLayoutOk spec lay X = true) :
-    letI : Host := mkX64HostExt spec lay X hX
-    ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw cd : Nat} {M : BitVec 64 → Prop}
-      {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog}
-      -- The two places of code that the run names.
-      (_hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (_hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
-      -- The process has the executor's own read-only objects.
-      (_hfile : FileAt execOnly b.m0.dmem)
-      (_hheld : ∀ r ∈ execOnly.readOnly,
-        Mapped b.m0.dmem r.1 r.2 ∧ ∀ q, InRange r.1 r.2 q → OffRun b.σ₀ (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0 q)
-      (_hcells : ∀ r ∈ execOnly.readOnly, ∀ c ∈ proveImage.cells tb, ∀ q, InRange r.1 r.2 q → ¬ InRange c.1 c.2 q)
       -- The library, the stacks and the entropy, for memory with the path's constant.
       (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (_hdk : DfKept) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
       (_hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
@@ -124,12 +91,11 @@ theorem prove_published_on_file_masked {spec : X64ElfSpec} {lay : X64ElfLayout} 
   let : Host := mkX64HostExt spec lay X hX
   intro b x R tb cell off Sw cd M t Block C₀ ex hp hcd hfile hheld hcells hRC hdk hge hrk hS hSw I hMx hv hρ hex
   obtain ⟨hl, hm, F, sp, sq, sv, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11⟩ := ProverAsm.Runtime.X64.proverLayout_facts hX hlay
-  exact prove_published_of_execute_masked hl hm hp hcd (buildRunLink_of_facts F) ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11⟩ (execLink_of_facts F)
+  exact prove_published_of_execute hl hm hp hcd (buildRunLink_of_facts F) ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11⟩ (execLink_of_facts F)
     (execOnlyAt_of_facts F hfile hheld hcells) F.tables hRC hdk hge hrk hS hSw (I F.link) hMx hv hρ hex
 
 end
 
 #guard_axioms prove_published_on_file
-#guard_axioms prove_published_on_file_masked
 
 end ProverEnd

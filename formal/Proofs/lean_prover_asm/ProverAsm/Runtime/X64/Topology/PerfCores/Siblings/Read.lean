@@ -468,11 +468,11 @@ theorem e2411_run (hp : NativeRustcX64.Placed code k) (htr : TrimSpec trimParall
 
 /-- **The allocation's failure**, from `2596`. -/
 theorem e2596_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) {σ : RtState} {ctrl : BitVec 64}
-    {t : SetTab} {Lx : List Blk} (h : Hs rt S σ0 tb R m0 8 σ ctrl t Lx [] st.data)
+    {t : SetTab} {Lx : List Blk} (h : Hs rt S σ0 tb R m0 8 σ ctrl t Lx [] st.data) (h12 : reg st.data .r12 = 1#64)
     (hpc : st.pc = Host.addrOf (k + 2596)) : Eventually (step1 Host.exe) TopoStop st :=
   h.step (j := 2601) (ex' := []) hp w2596 he hS [] hpc (by decide +kernel) rfl ⟨rfl, trivial⟩ (fun _ h ↦ nomatch h)
     trivial (fun _ h ↦ nomatch h) trivial trivial [(0, 0, 8)] (by decide +kernel) rfl (fun _ h ↦ h) (os := []) rfl
-    (by decide +kernel) ⟨fun st1 h1 ↦ .done _ ⟨_, by simp [topoStops], h1.pc.1⟩, trivial⟩
+    (by decide +kernel) ⟨fun st1 h1 ↦ .done _ (.of_call .siblings hp h1.pc (one_ne ((h1.hm.regs .rdi (.reg .r12) rfl).trans h12))), trivial⟩
 
 /-- **The key's block and its copy**, from `2420`: `n` bytes of the file's string. -/
 theorem e2420_run (hp : NativeRustcX64.Placed code k) (hal : RustAllocSpec rt S') (hmc : MemcpySpec S') (he : Ent rt S σ0 tb m0)
@@ -490,7 +490,16 @@ theorem e2420_run (hp : NativeRustcX64.Placed code k) (hal : RustAllocSpec rt S'
     ⟨rfl, trivial⟩ (fun _ h ↦ nomatch h) trivial (fun _ h ↦ nomatch h) trivial trivial [(0, 0, 8), (0, 744, 752)]
     (by decide +kernel) rfl (fun _ h ↦ h) (os := [16, 248, 152, 200, 56, 64, 104]) rfl (by decide +kernel)
     ⟨fun st1 h1 ↦ ?_, fun st1 h1 ↦ ?_, fun st1 h1 ↦ ?_, trivial⟩
-  · exact (e2596_run hp he hS1 ((hH.leaf he h1 8 rfl).sub (ex' := []) fun _ h ↦ nomatch h) h1.pc).mono fun _ ↦ .inr
+  · -- The length is that of a block.
+    have h2 := h1.hc.1
+    simp only [SBool.eval, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.and_self] at h2
+    have h3 : (reg st.data .rdx).msb = true := h2
+    rw [BitVec.msb_eq_decide] at h3
+    have h4 := of_decide_eq_true h3
+    have h5 := (hH.cr.body.at_.2.1.2.2 (p', c'.toNat) (hH.cr.body.mem_live (List.mem_append_right _ (List.mem_append_right _
+      (List.mem_append_left _ (by rw [bufBlk, ite_eq_right (by omega)]; exact List.mem_singleton_self _)))))).2.2.2.1
+    simp only at h5
+    omega
   · -- An empty key.
     have h0 : reg st.data .rdx = 0 := zero64 h1.hc.1
     have hs1 := (hH.leaf he h1 8 rfl).add (leaf_word h1 (o := 744) (.reg .r12) (by decide +kernel) hk.r12 (by decide))
@@ -524,7 +533,8 @@ theorem e2420_run (hp : NativeRustcX64.Placed code k) (hal : RustAllocSpec rt S'
         exact slot_known hs2.cr.body.at_ hlm) trivial trivial [(0, 0, 8), (0, 48, 56)] (by decide +kernel) rfl
       (fun _ h ↦ h) (os := [744, 16, 248, 152, 200, 56, 64, 104]) rfl (by decide +kernel)
       ⟨fun st3 h3 ↦ ?_, fun st3 h3 ↦ ?_, trivial⟩
-    · exact (e2596_run hp he hS1 ((hs2.leaf he h3 8 rfl).sub (ex' := []) fun _ h ↦ nomatch h) h3.pc).mono
+    · exact (e2596_run hp he hS1 ((hs2.leaf he h3 8 rfl).sub (ex' := []) fun _ h ↦ nomatch h)
+        ((h3.hm.regs .r12 _ rfl).trans ((hcs .r12 rfl).trans (h1.hm.regs .r12 (.lit 1) rfl))) h3.pc).mono
         fun _ ↦ .inr
     · have hax0 : reg st2.data .rax ≠ 0 := ne64 h3.hc.1
       rw [ite_eq_right hax0] at hs2 h3

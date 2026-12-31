@@ -257,10 +257,6 @@ end
 section
 variable [Host] {rt : Runtime} {S S0 : Nat} {σ0 σ : RtState} {m0 : MachineData} {k : Nat}
 
-/-- A stop entry. -/
-theorem stop_goal {st : MachineState} {l : Label} (hl : l ∈ topoStops) (h : st.pc = Kraken.label! l) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := .done _ (.inr ⟨l, hl, h⟩)
-
 /-- **From `memcpy`'s return**: the length, and the function's return. -/
 theorem back22 (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ0 m0) (hS : 48 + S0 ≤ S) {p : BitVec 64}
     (hn : (reg m0 .rdx).toNat ≠ 0) {st : MachineState}
@@ -368,7 +364,7 @@ theorem back14 (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec S0) (he : 
       (fun lf hlf ↦ ?_) fun lf hlf st2 h _ _ ↦ ?_ <;> rw [List.mem_singleton] at hlf <;> subst hlf
     · exact rfl
     · decide +kernel
-    · exact stop_goal (l := "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error") (by simp [topoStops]) h.2.2.1
+    · exact .done _ (.inr (.of_call .toVec hp h.2.2 (one_ne (h.1.regs .rdi (.lit 1) rfl))))
   -- `memcpy`.
   rw [List.mem_singleton] at hlf
   subst hlf

@@ -229,7 +229,7 @@ def vtC : List (Label × Label) :=
 /-- `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, the read-only tables from `0x80000` (`commitLabelTab`), the
 vtables `vtC` from `0x90000`, `64` bytes apart, the rest at `0`; the GOT slot of the `j`-th of `runtimeSyms` at
 `8 j`. -/
-instance labels : Kraken.Labels where
+@[instance_reducible, local instance] def labels : Kraken.Labels where
   label? l := some <| if l ∈ gotLabels then Int64.ofNat (8 * gotLabels.idxOf l)
     else if l ∈ vtC.map (·.1) then Int64.ofNat (0x90000 + 0x40 * (vtC.map (·.1)).idxOf l)
     else if l ∈ runtimeSyms then 0x401000

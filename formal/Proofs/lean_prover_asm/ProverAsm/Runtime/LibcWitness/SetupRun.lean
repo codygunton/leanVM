@@ -18,6 +18,8 @@ namespace ProverAsm.Runtime.LibcWitness.SetupRun
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Mem ProverAsm.Runtime
 
+attribute [local instance] ProverAsm.Runtime.LibcWitness.host
+
 /-- Byte `k` of a function's address. -/
 def lw (l : Label) (k : Nat) : UInt8 := UInt8.ofNat ((Kraken.label! l).toBitVec.toNat / 256 ^ k)
 

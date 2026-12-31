@@ -25,7 +25,6 @@ open ProverAsm.Model.End.Repr (callerShape)
 open ProverAsm.Witness.CallerCall
 open ProverX64V3Clmul.DispKit (Met PoolOwn TopoOwn Trace trace_exists)
 attribute [-instance] ProverAsm.Model.End.Repr.shimShape
-set_option linter.concreteInstances false
 
 public section
 
