@@ -1,0 +1,115 @@
+module
+
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.LaneA
+public import Bridge.ProverX64V3Clmul.Code.Prove.LeanvmProverProve
+public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
+public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteExecuteOnce
+public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsRun
+public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteMem
+public import ProverX64V3Clmul.Shim.Contracts
+
+/-!
+# P.05 and P.09/P.10 (form B) on a record: one call of Prove
+
+`pool_at_run_masked` (P.05, `Execute/ExecOnce/RowsMasked.lean`) and `BuildEach` (P.09 and P.10, form B: the statement of
+`prove_build_each`, `Shim/P0910/BuildStatement.lean`) take the same premises at Prove's call; `BuildEach` adds the placements of
+`execute_once`, `segments::run` and `execute`'s memory walk, `md.Ok x.adv`, and the execution `r` itself.
+
+**One stop**: `call`, the entry of `leanvm_prover_prove` (directive 0), the arrival of the call to check (the first, or a later one
+with `nth`: a later call is the one with a pool and with `M`, `t` from the earlier calls). `r` (BuildEach) is the record's run
+from there: a record has stops, not each step, so `Trace r` and `r 0 = ⟨b.m0, …⟩` are what the record is of, not checked.
+
+**Ghosts**, of the context `b : Shim.Ctx` and the call:
+- `b.k`, `cd`, `k`, `ks`, `ke`: the placements on the record's host. `b.m0`: the state at `call`.
+- `b.S`: the callees' stack, chosen as the mapped bytes below the frame (`RSP - frameSize` down to the thread's stack mapping's
+  `lo`, as much as `StackOk` needs); `S`, `Sc`, `Sw`: the model's stacks, chosen; `b.rt`, `b.σ₀`: the model's runtime, `σ₀`'s live
+  blocks from `stop.live` when the record traces the heap.
+- `b.buf`, `b.cap`: the output's buffer, read from the output's struct at RSI. `x`: the input, decoded from RDI's 192 bytes
+  (program, public input, advice, rate); `R`: the input's areas (its vectors' buffers).
+- `tb`: the thread's `fs_base`; `cell = tb + dtpoff(WORKER_ID)`; `off = dtpoff(SCRATCH)` (`image.json`'s `dtpoff`).
+- `M`, `t`: what earlier calls left: at the first call `M = ∅`, `t = none` (or `TABLES`' header if built); at a later call the
+  pool's and the tables' memory, read from `POOL`'s and `TABLES`' words.
+- `ex`, `Rp`: the statement's executor's run of `x` (computed from `x`, not from the record).
+-/
+
+namespace ProverX64V3Clmul.Runtime.RealRun.Rows
+
+open NativeRustcX64
+
+@[expose] public section
+
+def proveSym : String := "leanvm_prover_prove"
+
+/-- **The callees' stack `b.S`, chosen**: every byte of the thread's stack mapping below the frame (`RSP - frameSize` down to the
+mapping's `lo`), 8 kept back for the return address of the deepest call. -/
+def calleeStack (s : Stop) : Nat :=
+  (s.thread.r "rsp").toNat - ProverX64V3Clmul.Shim.frameSize - s.thread.stackLo - 8
+
+/-- The premises that the two share, at the stop `call`. -/
+def proveCallPremises : List Premise := [
+  placedP "Placed Prove.LeanvmProverProve.code b.k" ProverX64V3Clmul.Prove.LeanvmProverProve.code,
+  placedP "Placed Prove.CpuProveExecution.code cd" ProverX64V3Clmul.Prove.CpuProveExecution.code,
+  needs "ListPlaced, MorePlaced (each listed function placed)" "placedB over proverFunctions ++ proverFunctionsMore (one premise per function)",
+  needs "BuildRunLink (BuildLink, hrkPathError's address ≠ 0)" "the host's labels (Rec.image.labels/objects)",
+  needs "LayoutSecs szs secs sp sq sv (the layout tables' sections)" "the host's tables (Rec.image.tables)",
+  needs "ExecLink" "the host's labels",
+  needs "ExecOnlyAt b.σ₀ tb (frameSize + b.S) 1 R b.buf b.cap b.m0 (the executor's read-only objects at the entry)"
+    "bytesB on each read-only object (tables, vtables) with the host's labels",
+  needs "addrOf gPowTablesLabel ≠ 0" "the host's labels",
+  contract "ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off (RuntimeContracts, DfKept, stacks)",
+  contract "GetenvDbgProfSpec b.rt b.rt.budget",
+  model "b.rt.budget + 6128 ≤ Sc, Sc + workerFrame ≤ Sw, Sc + workerFrame + drainFrame + 232 ≤ S + walkFrame"
+    "the model's stacks: chosen",
+  -- LegalCall b x R tb cell off M t, by its fields
+  needs "LegalCall.hyp: EntryHyp b x R: InputAt R m0 rdi x" "inputAtB (decode x from RDI's 192 bytes)",
+  needs "EntryHyp: OutputAt m0 rsi b.buf b.cap 1" "outputAtB (wordAtB on the output's struct)",
+  ⟨"EntryHyp: StackOk m0 (frameSize + b.S)", ["call"], fun c ↦ c.at "call" fun s ↦
+    let n := calleeStack s
+    (verdictOf (stackB s (ProverX64V3Clmul.Shim.frameSize + n)) s!"rsp = {(s.thread.r "rsp").toNat}, stack lo = {s.thread.stackLo}",
+      s!"b.S = {n}")⟩,
+  ⟨"EntryHyp: RSP ≡ 8 mod 16", ["call"], fun c ↦ c.at "call" fun s ↦
+    (verdictOf ((s.thread.r "rsp").toNat % 16 == 8) s!"rsp = {(s.thread.r "rsp").toNat}", "")⟩,
+  ⟨"EntryHyp: DF clear", ["call"], fun c ↦ c.at "call" fun s ↦ (verdictOf (dfB s) "DF set", "")⟩,
+  needs "EntryHyp: JumpTableAt m0 b.k, HintsJtAt m0" "bytesB on the jump tables with the host's labels",
+  needs "EntryHyp: the objects (stack, input, output, jump table, buffer) do not wrap and are apart" "noWrapB, apartB on b.objs (Stop.reg)",
+  model "EntryHyp: the objects not the runtime's (notOwn), GotSlots σ₀, rt: RtPre b.rt b.S σ₀ m0"
+    "σ₀ is the model's runtime: chosen from stop.live",
+  needs "EntryHyp: the objects and the hints' jump table apart from the GOT slots (GotApart)" "gotApartB on the host's GOT slots",
+  needs "EntryHyp: the input's areas off the output, buffer, stack" "apartB on R's regions",
+  needs "EntryHyp: GotOffStack m0 b.S, StartStatics" "the host's GOT slots and statics' labels",
+  needs "LegalCall.image: CallImage proveImageAll σ₀ tb off … (LinkOk, FileAt, LoaderAt, HeldApart)"
+    "the image's checks: fileAtB (the tables' bytes), loaderAtB (GOT slots bound: slotBoundB), linkOkB",
+  needs "LegalCall.hole: HoleUnmapped m0.dmem" "holeB",
+  needs "LegalCall.ready: ReadyCall σ₀ tb cell off M t (TOPOLOGY, POOL, the scratch lines, TABLES, the dlog table)"
+    "readyB on the statics' words (wordAtB), the threads' SCRATCH; at the first call: POOL uninit",
+  model "LegalCall.safe: MemSafe proveImageAll σ₀ M; mapped M; keys off M" "M is chosen from the earlier calls",
+  needs "LegalCall.cellEq: cell = tb + dtpoff(WORKER_ID)" "Rec.image.dtpoff and fs_base",
+  needs "LegalCall: inputHole, inputMapped (the input's areas mapped, off the hole)" "mappedAtB on R's regions",
+  needs "LegalCall.apart: the held memory off the call's bytes; live: the stack off the live blocks" "apartB; stop.live",
+  model "hMx: M off execOnly.readOnly" "M is chosen",
+  needs "ValidInput x, 1 ≤ x.rho ≤ 4" "decide on the decoded x (inputAtB)",
+  contract "RandomStateMasked b.rt (b.S - fsz) (startWrites tb) tb (the random keys)",
+  needs "Exec.execute x.prog x.input x.adv = .ok ex; ReplayFacts, ReplayParts of it" "the statement's executor on the decoded x (compiled)"]
+
+/-- **P.05**, `pool_at_run_masked`. -/
+def p05 : Row where
+  id := "P.05:pool_at_run_masked"
+  thm := "ProverX64V3Clmul.Execute.ExecOnce.pool_at_run_masked"
+  stops := [{ id := "call", sym := some proveSym, directive := some 0 }]
+  premises := proveCallPremises
+
+/-- **P.09/P.10** (form B), `BuildEach`. -/
+def p0910 : Row where
+  id := "P.09/P.10:BuildEach"
+  thm := "ProverAsm.Wave0.Build.BuildEach (prove_build_each)"
+  stops := [{ id := "call", sym := some proveSym, directive := some 0 }]
+  premises := proveCallPremises ++ [
+    placedP "Placed Execute.ExecuteExecuteOnce.code k" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code,
+    placedP "Placed Execute.SegmentsRun.code ks" ProverX64V3Clmul.Execute.SegmentsRun.code,
+    placedP "Placed Execute.ExecuteMem.code ke" ProverX64V3Clmul.Execute.ExecuteMem.code,
+    needs "md.Ok x.adv (for md = .alloc: eventsFit x.adv)" "decide eventsFit on the decoded advice",
+    model "Trace r, r 0 = ⟨b.m0, addrOf b.k⟩" "the record is of one run from call: its stops, not each step"]
+
+end
+
+end ProverX64V3Clmul.Runtime.RealRun.Rows
