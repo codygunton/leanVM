@@ -174,7 +174,8 @@ open ProverX64V3Clmul.DispKit (Runs SetupConditions PoolSetupEnd) in
 /-- **`NoPoolMet` is all that the clause asks**: with it the clause gives the run; and with the conditions of the two setups, for the runs from a state `s0` that comes to this start, the named ends. -/
 theorem NoPoolMet.run {Si : Nat} (h : NoPoolMet rt Sbuild Si k tb off σ a m) (hc : P05BuildNoPool rt tb off) :
     ∃ n, 2 ≤ n ∧ TopologyAt n m.dmem ∧ NoPoolRun AtStop rt Sbuild Si k tb off a n m ∧
-      ∀ s0 kl W, SetupConditions rt tb off kl W s0 → Runs Host.exe s0 ⟨m, Host.addrOf (k + 118)⟩ → NoPoolRun (PoolSetupEnd kl W s0) rt Sbuild Si k tb off a n m := by
+      ∀ s0 kl, SetupConditions rt tb off kl ProverAsm.Runtime.Spawn.StartRefused s0 → Runs Host.exe s0 ⟨m, Host.addrOf (k + 118)⟩ →
+        NoPoolRun (PoolSetupEnd kl ProverAsm.Runtime.Spawn.StartRefused s0) rt Sbuild Si k tb off a n m := by
   obtain ⟨K, ⟨Sr, Sd, S2, Sm, B⟩, hSi, ⟨x, pi, κ, img, steps, hold, F⟩, hp, R, hu, n, h2, ht⟩ := h
   exact ⟨n, h2, ht, hc k Sbuild Sr Sd S2 Sm Si K B hSi σ x pi κ img steps hold a m F hp R hu n h2 ht⟩
 
