@@ -838,9 +838,10 @@ theorem step_upto {R' : DataMem → DataMem → Prop} (htr : ∀ a b c, R' a b �
     intro m t hn hq ht htb hr hat hk
     rcases ih m t hn hq ht htb hr hat (hk.mono (Nat.le_refl _) (by omega)) with ⟨hte, hate, hqe⟩ | ⟨m', h1, h2, rest⟩
     · by_cases hIS : Lift.IS r i (m + e)
-      · obtain ⟨l, hl, hview, ⟨m₁, hm₁, hag₁, heq₁⟩, hkp⟩ := (Lift.can_step hsys hsp hte htb hr hate hs).2 _ hIS.2
-        exact .inr ⟨m + e, by omega, by omega, hIS, hqe.next fun _ ↦ hview ▸ hkp, hte, hate, l, m₁, hl, hview, hm₁,
-          hag₁, heq₁⟩
+      · obtain ⟨l, hl, hview, ⟨m₁, hm₁, hag₁, heq₁⟩, hkp, hbuf⟩ :=
+          (Lift.can_step_buf hsys hsp hte htb hr hate hs).2 _ hIS.2
+        exact .inr ⟨m + e, by omega, by omega, hIS, hqe.next fun _ ↦ ⟨hview ▸ hkp, hbuf⟩, hte, hate, l, m₁, hl,
+          hview, hm₁, hag₁, heq₁⟩
       · refine .inl ⟨(Lift.not_step_keeps r hIS).2 t hte hr, hate.move htr (hk _ (by omega) (by omega) hIS hqe), ?_⟩
         exact hqe.next fun h ↦ absurd h hIS
     · exact .inr ⟨m', h1, by omega, rest⟩

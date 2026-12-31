@@ -59,9 +59,9 @@ theorem prefix_step {s : MachineState} {mid : MachineState → Prop} (hs : StepA
     intro n t hn hq ht htb hr hat hk
     rcases ih n t hn hq ht htb hr hat (hk.mono (Nat.le_refl _) (by omega)) with ⟨hte, hate, hqe⟩ | ⟨m, h1, h2, rest⟩
     · by_cases hIS : IS r i (n + e)
-      · obtain ⟨l, hl, hview, ⟨m₁, hm₁, hag₁, heq₁⟩, hkp⟩ :=
-          (can_step hsys hsp hte htb hr hate hs).2 _ hIS.2
-        exact .inr ⟨n + e, by omega, by omega, hqe.next fun _ ↦ hview ▸ hkp, l, m₁, hl, hview, hm₁, hag₁, heq₁⟩
+      · obtain ⟨l, hl, hview, ⟨m₁, hm₁, hag₁, heq₁⟩, hkp, hbuf⟩ :=
+          (can_step_buf hsys hsp hte htb hr hate hs).2 _ hIS.2
+        exact .inr ⟨n + e, by omega, by omega, hqe.next fun _ ↦ ⟨hview ▸ hkp, hbuf⟩, l, m₁, hl, hview, hm₁, hag₁, heq₁⟩
       · refine .inl ⟨(not_step_keeps r hIS).2 t hte hr, hate.move htr (hk _ (by omega) (by omega) hIS hqe), ?_⟩
         exact hqe.next fun h ↦ absurd h hIS
     · exact .inr ⟨m, h1, by omega, rest⟩
