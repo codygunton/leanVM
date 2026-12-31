@@ -26,7 +26,6 @@ open ProverX64V3Clmul.Trace (apart_of_not_inRange)
 public section
 
 /- The labels here are the variable's or the host's. -/
-attribute [-instance] ProverAsm.Runtime.Witness.labels
 
 section
 variable [Kraken.Labels] {L : Nat}

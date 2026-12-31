@@ -76,13 +76,14 @@ def withKeccakModels (C : Callees (ModelTypes Program Trace Block))
 /-- **`cpu::build`'s Keccak data** (owners: lane A, `cpu::build`, for all but `size`; the
 executor's model for `size`): the `KECCAK` table has `steps` rows; the run read one lane state
 per step; the reduction's data are `keccak::shape` of the steps; the witness's `q_keccak` window
-is the column `Blocks::place` wrote, and the specification's `qkeccak` column. -/
+has `Blocks::place`'s words in the `50` slots of `64` that `write_committed` writes, and is the specification's `qkeccak`
+column. -/
 structure KeccakBuildEnds {T : Types} (C : Callees T) (w : Orch.Witness T) (blocks : Blocks)
     (W : LeanVM.Prover.Witness) (steps : Nat) : Prop where
   steps_eq : steps = W.rows.getD opKeccak 0
   size : blocks.lanes.length = steps
   reduction : w.keccakReduction = ⟨shape steps, steps⟩
-  column : qKeccakOf w = (Blocks.place C blocks steps).1
+  column : ∀ i < 50 * 2 ^ (shape steps).nLog, (qKeccakOf w).getD i 0 = (Blocks.place C blocks steps).1.getD i 0
   qKeccak : qKeccakOf w = W.cols.getD qkeccak #[]
 
 /-! ## The callees' ends -/
@@ -122,11 +123,6 @@ theorem keccakWitnessEnds_of (C : Callees (ModelTypes Program Trace Block))
   size := by simp [h.size]
   written := by
     obtain ⟨-, hn⟩ := packLog_spec steps
-    have hcol : W.cols.getD qkeccak #[] = writeCommittedCol (shape steps) blocks.lanes committed
-        len freshW := by
-      rw [← h.qKeccak]
-      exact h.column
-    rw [hcol]
     refine ⟨committed, len, freshW, fun i hi ↦ ?_⟩
     have h64 : 2 ^ (packLog steps + 4 + 6) = 2 ^ (packLog steps + 4) * 64 := by
       rw [Nat.pow_add]
@@ -136,7 +132,11 @@ theorem keccakWitnessEnds_of (C : Callees (ModelTypes Program Trace Block))
     have hsh : toGkrShape (shape steps) = ⟨packLog steps + 4, 12⟩ := by
       show (⟨(shape steps).nLog, 12⟩ : ProverAsm.Model.KeccakGkr.Witness.Shape) = _
       rw [hn]
-    rw [writeCommittedCol_getD hlt, hsh]
+    have hcol : (W.cols.getD qkeccak #[]).getD i 0 =
+        (writeCommittedCol (shape steps) blocks.lanes committed len freshW).getD i 0 := by
+      rw [← h.qKeccak]
+      exact h.column i (by rw [hn]; exact hi)
+    rw [hcol, writeCommittedCol_getD hlt, hsh]
 
 /-! ## The end theorem -/
 

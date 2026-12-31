@@ -4,6 +4,7 @@ public import ProverAsm.Runtime.X64.Topology.KeptOff
 public import ProverAsm.Heavy
 public meta import ProverAsm.Heavy
 public import ProverAsm.Runtime.X64.Topology.HashSet.Kit
+public import ProverAsm.Runtime.X64.Topology.HashSet.Values
 public import ProverAsm.Runtime.X64.Topology.Read.FinishGrowWalks
 public import ProverAsm.Runtime.X64.Topology.Str.Kit
 import all Kraken.X64.Semantics
@@ -79,7 +80,8 @@ abbrev envG [Host] (k j : Nat) (m0 m : MachineData) : Env := wenv 80 m0 (Ws m0) 
 def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ',
     (WordAt st.data.dmem (reg m0 .rdi) 8 1 ∧
-      Eff rt S σ0 σ' (InRange (reg m0 .rdi) 24) (Take m0) (Take m0) m0 st.data) ∨
+      Eff rt S σ0 σ' (InRange (reg m0 .rdi) 24) (Take m0) (Take m0) m0 st.data ∧
+      ∃ a : BitVec 64, WordAt st.data.dmem (reg m0 .rdi + 8#64) 8 a.toNat ∧ (a = 0 → 2 ^ 63 ≤ (reg m0 .rcx).toNat)) ∨
     ∃ q, WordAt st.data.dmem (reg m0 .rdi) 8 0 ∧ WordAt st.data.dmem (reg m0 .rdi + 8#64) 8 q.toNat ∧
       WordAt st.data.dmem (reg m0 .rdi + 16#64) 8 (reg m0 .rcx).toNat ∧
       Eff rt S σ0 σ' (InRange (reg m0 .rdi) 24) (Take m0) [(q, (reg m0 .rcx).toNat)] m0 st.data ∧
@@ -189,14 +191,15 @@ theorem out_word {S1 : SState} {m1 : MachineData} {j : Nat} (hm : Match (envG k 
     (Nat.lt_of_lt_of_eq (BitVec.isLt _) (by decide))
   rwa [hv] at this
 
-/-- **The failure return** after a call: the buffer's block is still there. -/
+/-- **The failure return** after a call: the buffer's block is still there, and the alignment is `1`. -/
 theorem ret_fail (he : Entry rt S σ0 R m0) (hS : 80 ≤ S) {st st' : MachineState}
-    (hM : Mid rt S σ0 R m0 σ (Take m0) ex st.data) {lf : Leaf} (h : lf.Holds (envG k 0 m0 st.data) k st')
+    (hM : Mid rt S σ0 R m0 σ (Take m0) [(16, 1#64)] st.data) {lf : Leaf} (h : lf.Holds (envG k 0 m0 st.data) k st')
     (hk : Kept st.data.dmem st'.data.dmem)
     (hs : SameOutside st.data.dmem st'.data.dmem (InLim (envG k 0 m0 st.data) [(1, 0, 24)]))
     (h1 : lf.stop = .ret (.load 0 80 8)) (h2 : lf.S.reg .rsp = some (.ptr 0 ((80 + 8 : Nat) : Int)))
     (h3 : poppedOk pu lf.S = true)
-    (h4 : ((List.range 8).all fun i ↦ findWrite 1 (0 + i) lf.S.mem == some (.reg .r13, i)) = true) :
+    (h4 : ((List.range 8).all fun i ↦ findWrite 1 (0 + i) lf.S.mem == some (.reg .r13, i)) = true)
+    (h5 : ((List.range 8).all fun i ↦ findWrite 1 (8 + i) lf.S.mem == some (.load 0 16 8, i)) = true) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st' := by
   obtain ⟨hm, -, hpc⟩ := h
   rw [h1] at hpc
@@ -204,7 +207,9 @@ theorem ret_fail (he : Entry rt S σ0 R m0) (hS : 80 ≤ S) {st st' : MachineSta
   have hB := body_leaf (b := 0) he hS hM.body hk hs rfl (by decide)
   have w0 := out_word hm 0 (x := 1#64) (by decide) h4 hM.r13
   rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at w0
-  exact .done _ ⟨g1, g2, σ, .inl ⟨w0, hB.eff he.live (List.Perm.refl _) (fun _ h ↦ h) g3 g4⟩⟩
+  exact .done _ ⟨g1, g2, σ, .inl ⟨w0, hB.eff he.live (List.Perm.refl _) (fun _ h ↦ h) g3 g4, 1#64,
+    out_word hm 8 (by decide) h5 (hM.frame.load (List.mem_append_left _ (List.mem_singleton_self _))),
+    fun h ↦ absurd h (by decide)⟩⟩
 
 /-- **The return with a new block** `q` that holds the old bytes. -/
 theorem ret_ok (he : Entry rt S σ0 R m0) (hS : 80 ≤ S) {st st' : MachineState} {q : BitVec 64}
@@ -354,7 +359,7 @@ theorem callR (hp : NativeRustcX64.Placed code k) (hre : ReallocSpec rt S0) (he 
     have h0 : reg st2.data .rax = 0 := and64.symm.trans (of_eq (of_not_f h.2.1.1))
     rw [ite_eq_left h0, ← ht] at hM2
     exact ret_fail he hS' hM2 h hk hs rfl (by decide +kernel) (by decide +kernel)
-      (by decide +kernel)
+      (by decide +kernel) (by decide +kernel)
 
 /-- **The call of `malloc`** and what follows it: the buffer had no block. -/
 theorem callM (hp : NativeRustcX64.Placed code k) (hma : MallocSpec rt S0) (he : Entry rt S σ0 R m0) (hS : 80 + S0 ≤ S)
@@ -384,7 +389,7 @@ theorem callM (hp : NativeRustcX64.Placed code k) (hma : MallocSpec rt S0) (he :
   · have h0 : reg st2.data .rax = 0 := and64.symm.trans (of_eq h.2.1.1)
     rw [ite_eq_left h0] at hM2
     exact ret_fail he hS' (by rw [ht]; exact hM2) h hk hs rfl (by decide +kernel) (by decide +kernel)
-      (by decide +kernel)
+      (by decide +kernel) (by decide +kernel)
   · have h0 : reg st2.data .rax ≠ 0 := fun h0 ↦ of_ne h.2.1.1 (and64.trans h0)
     rw [ite_eq_right h0] at hM2
     refine ret_ok he hS' hM2 rfl (fun i hi ↦ ?_) h hk hs rfl (by decide +kernel) (by decide +kernel)
@@ -392,6 +397,30 @@ theorem callM (hp : NativeRustcX64.Placed code k) (hma : MallocSpec rt S0) (he :
       (by decide +kernel) (by decide +kernel)
     simp only [NativeRustcX64.bytesOf, List.length_map, List.length_range, hc] at hi
     exact absurd hi (Nat.not_lt_zero i)
+
+omit [Host] in
+/-- **The size's check** fails only for `2 ^ 63` bytes or more. -/
+theorem size_big [Kraken.Labels] {env : Env} {x y n : Sym} (h : (SBool.cmp .eq .W8 (.bin .or .W8 (.bin .merge .W8 x
+    (.ite (.and (.not (.cmp .ult .W64 (.bin .mul .W64 (.lit 1) n) (.lit 9223372036854775807)))
+      (.not (.cmp .eq .W64 (.bin .mul .W64 (.lit 1) n) (.lit 9223372036854775807)))) (.lit 1) (.lit 0)))
+    (.bin .merge .W8 y (.ite (.cmp .mulC .W64 (.lit 1) n) (.lit 1) (.lit 0)))) (.lit 0)).eval env = false) :
+    2 ^ 63 ≤ (n.eval env).toNat := by
+  rw [HashSet.or_flags, Bool.and_eq_false_iff, Bool.not_eq_false', Bool.not_eq_false'] at h
+  have h1 : (Sym.bin .mul .W64 (.lit 1) n).eval env = n.eval env := by
+    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
+    exact BitVec.one_mul _
+  rcases h with h | h
+  · have h2 := HashSet.max_lt h
+    rw [h1, show ((Sym.lit 9223372036854775807).eval env).toNat = 2 ^ 63 - 1 by
+      show (BitVec.ofNat 64 9223372036854775807).toNat = _; decide] at h2
+    omega
+  · -- One times a word does not overflow.
+    refine absurd h ?_
+    rw [SBool.eval, CmpOp.apply]
+    have h2 : (BinOp.apply .mul .W64 ((Sym.lit 1).eval env) (n.eval env)) = n.eval env := h1
+    simp only [BinOp.apply, low_W64, ext_W64] at h2
+    simp only [low_W64, h2]
+    simp [Sym.eval, BitVec.unsigned]
 
 /-- **The entry.** -/
 theorem from0 (hp : NativeRustcX64.Placed code k) (hma : MallocSpec rt S0) (hre : ReallocSpec rt S0) (he : Entry rt S σ0 R m0)
@@ -429,14 +458,15 @@ theorem from0 (hp : NativeRustcX64.Placed code k) (hma : MallocSpec rt S0) (hre 
       (pre _ st h.1 hk hs (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
         (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)) h.2.2
   · -- The size overflows: a failure.
-    obtain ⟨hm, -, hpc⟩ := h
+    obtain ⟨hm, hc, hpc⟩ := h
     have hB := body_leaf (b := 80) he hS' hB0 hk hs rfl (by decide)
+    have w8 := out_word hm 8 (v := .lit 0) (x := 0#64) (by decide) (by decide +kernel) rfl
     have w0 := out_word hm 0 (v := .lit 1) (x := 1#64) (by decide) (by decide +kernel) rfl
     rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at w0
     have hr := (ret_word he.pre.1).2
     rw [show rspOf m0 = fr 80 m0 + BitVec.ofNat 64 80 from (BitVec.sub_add_cancel _ _).symm] at hr
     refine .done _ ⟨?_, ?_, σ0, .inl ⟨w0, hB.eff he.live (List.Perm.refl _) (fun _ h ↦ h) (regs_saved hm)
-      (hm.df.trans he.ok.1.2.1)⟩⟩
+      (hm.df.trans he.ok.1.2.1), 0#64, w8, fun _ ↦ size_big hc.1⟩⟩
     · refine (show st.pc = Int64.ofBitVec _ from hpc).trans ?_
       rw [show (Sym.load 0 80 8).eval (envG k 0 m0 m0) = _ from load_word rfl hr, ofNat_self]
       exact Int64.ofBitVec_toBitVec _

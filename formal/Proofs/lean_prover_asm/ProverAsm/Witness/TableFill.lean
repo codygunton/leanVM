@@ -36,6 +36,8 @@ open ProverAsm.Witness.Commit (Ent storeAll holdsAt_storeAll mapped_of mapped_at
 open ProverAsm.Witness.LayoutBuild (usz_ws wordAt_ws toNat_off trace0 addr_gpt gpowList gptWs)
 open ProverAsm.Contract.Commit (length_flatMap_toBytes)
 
+attribute [local instance high] ProverAsm.Witness.LayoutBuild.labelsB
+
 set_option maxRecDepth 100000
 
 /-! ## Blocks of a fixed length -/

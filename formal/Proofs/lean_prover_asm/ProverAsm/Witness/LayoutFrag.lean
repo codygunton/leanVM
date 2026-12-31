@@ -27,6 +27,8 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contrac
 open ProverAsm.Witness.Commit (Ent storeAll LayOk holdsAt_storeAll mapped_of mapped_at noWrap_of
   regionsApart_of regions_of rt w z gotSlots_at gotWords_of gotAddr_dm gotApart_at wordOf_at)
 
+attribute [local instance] ProverAsm.Witness.Commit.labels
+
 set_option maxRecDepth 100000
 
 /-- The runtime owns nothing and has handed out no block. -/

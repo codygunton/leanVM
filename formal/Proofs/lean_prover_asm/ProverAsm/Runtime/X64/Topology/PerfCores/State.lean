@@ -66,7 +66,7 @@ def missOk (ks : List Nat) (lim : List (Nat × Nat × Nat)) : Bool :=
   ks.all fun o ↦ decide (o ≤ fsz) && lim.all fun q ↦ q.1 != 0 || decide (q.2.2 ≤ o) || decide (o + 8 ≤ q.2.1)
 
 /-- What `perf_cores` reaches: its return, or a stop. -/
-def Goal [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (m0 : MachineData)
+def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (m0 : MachineData)
     (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ', Eff rt S σ0 σ' (CoreWrites tb m0) [] [] m0 st.data ∧
     1 ≤ (reg st.data .rax).toNat ∧ (reg st.data .rax).toNat < 2 ^ 64 ∧

@@ -40,9 +40,6 @@ open ProverX64V3Clmul.DispKit (Met Trace)
 open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.Shim (ProgramOf Spelled startProgram_iff)
 
--- a witness in the imports has a concrete `Host`; this theorem is for every host
-set_option linter.concreteInstances false
-
 attribute [-instance] shimShape
 
 public section

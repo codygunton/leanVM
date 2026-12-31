@@ -150,7 +150,6 @@ theorem tgt4_plain {i : Nat} {t : Tgt} (h : tgt4 i = some t) : stopSites.contain
   unfold tgt4 at h
   split at h <;> cases h <;> decide
 
-omit [Host] in
 /-- **The edge of a leaf of a walk of D4**, to any target there. -/
 theorem leaf4 (hlf : LeafIs A lim stp tgt4 lf) :
     ∀ t : Tgt, tgt4 t.e.B.i = some t → lf.stop = .at t.e.B.i → edgeT A lim t lf.S = true :=

@@ -27,6 +27,8 @@ open NativeRustcX64 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHas
   ProverAsm.Statement.Commit.X64 ProverAsm.Model.Merkle ProverAsm.Contract.Commit
   ProverAsm.Contract.Commit.Merkle ProverAsm.Witness.Commit
 
+attribute [local instance] ProverAsm.Witness.Commit.labels
+
 /-- The witness's stack is below the hole. -/
 theorem sTr_off_hole : ∀ q, scratchRet sTr 0 q → ¬ InHole q := fun q hq hh ↦ by
   have hs : (rspOf sTr - BitVec.ofNat 64 0).toNat + (0 + 8) ≤ 2 ^ 62 := by decide +kernel
