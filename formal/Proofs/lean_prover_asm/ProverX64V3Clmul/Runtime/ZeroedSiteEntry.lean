@@ -54,13 +54,13 @@ def whirStack (S : Nat) (m : MachineData) (q : BitVec 64) : Prop := scratchRet m
 def whirRo [Kraken.Labels] (q : BitVec 64) : Prop :=
   (∃ l ∈ runtimeSyms, ∃ i < 8, q = gotAddr l + BitVec.ofNat 64 i) ∨ ∃ r ∈ tableRegions standardTables, ∃ i < r.2, q = r.1 + BitVec.ofNat 64 i
 
-/-- **The function's entry**: the System V ABI's direction flag and RSP, the runtime's state with the stack of the function and of `standard`, and `standard`'s tables at their labels, off the stack and not the runtime's. -/
+/-- **The function's entry**: the System V ABI's direction flag and RSP, the runtime's state with the stack of the function and of `standard`, and `standard`'s tables at their labels, off the stack and not the runtime's. Two tables may share bytes (`RegionsRo`). -/
 structure WhirEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop where
   df : m.df = false
   align : (rspOf m).toNat % 16 = 8
   rt : RtPre rt (7824 + S) σ m
   tables : TablesAt m (7824 + S) standardTables
-  regions : Regions σ m (7824 + S) (tableRegions standardTables)
+  regions : RegionsRo σ m (7824 + S) [] (tableRegions standardTables)
 
 /-- **The function's own run** from the place `p` to the place `n` of the execution `t`, `m` the entry's state: own steps that do not write the runtime's memory or `whirRo`, and calls that return with `CallOk`. -/
 abbrev WhirRun [Host] (rt : Runtime) (S k : Nat) (m : MachineData) (t : Nat → MachineState) (p : Nat) (σ₀ : RtState) (n : Nat) (σ : RtState) : Prop :=
@@ -139,7 +139,7 @@ private theorem ro_off_stack (he : WhirEntry rt S σ₀ m) {q : BitVec 64} (h : 
   rcases h with ⟨l, hl, i, hi, rfl⟩ | ⟨r, hr, i, hi, rfl⟩
   · exact he.rt.2.2.2.2.2 l hl i hi
   · rw [mem_stack he.rt.1]
-    obtain ⟨hnw, hap⟩ := ((he.regions.1 r hr).1)
+    obtain ⟨hnw, hap⟩ := ((he.regions.2.1 r hr).1)
     have h1 := he.rt.1.1
     have h2 := he.rt.1.2.1
     have hlo : (rspOf m - BitVec.ofNat 64 (7824 + S)).toNat = (rspOf m).toNat - (7824 + S) := by
@@ -156,7 +156,7 @@ private theorem WhirEntry.runAt (he : WhirEntry rt S σ₀ m) : RunAt rt S σ₀
   ro q hq := ⟨by
     rcases hq with ⟨l, hl, i, hi, rfl⟩ | ⟨r, hr, i, hi, rfl⟩
     · exact (he.rt.2.2.2.2.1.1 l hl).2.2 i hi
-    · exact (he.regions.1 r hr).2.1 i hi, rfl⟩
+    · exact (he.regions.2.1 r hr).2.1 i hi, rfl⟩
   rt := ⟨he.rt.2.1, he.rt.2.2.1, he.rt.2.2.2.2.1⟩
 
 /-- `whirRo` is mapped at the entry. -/
@@ -202,26 +202,26 @@ private theorem RunAt.standardPre (he : WhirEntry rt S σ₀ m) (h : RunAt rt S 
     rw [mem_stack he.rt.1, toNat_add_ofNat _ _ (by omega), hdin]
     omega
   refine ⟨hdf, by omega, ⟨⟨by omega, by omega, fun x hx ↦ ?_⟩, h.rt.1, h.rt.2.1, fun q hq ↦ (h.stack q (hsub q hq)).2, h.rt.2.2,
-    fun l hl i hi hq ↦ he.rt.2.2.2.2.2 l hl i hi (hsub _ hq)⟩, fun x hx ↦ (h.stack _ (hres x hx)).1, fun t ht ↦ ?_, ⟨fun r hr ↦ ?_, ?_⟩, rfl, h1, h63⟩
+    fun l hl i hi hq ↦ he.rt.2.2.2.2.2 l hl i hi (hsub _ hq)⟩, fun x hx ↦ (h.stack _ (hres x hx)).1, fun t ht ↦ ?_, ⟨⟨fun r hr ↦ ?_, List.pairwise_singleton _ _⟩, fun r hr ↦ ?_, fun r hr r' hr' ↦ ?_⟩, rfl, h1, h63⟩
   · refine (h.stack _ ?_).1
     rw [hbase, mem_stack he.rt.1, toNat_add_ofNat _ _ (by omega), hlo]
     omega
   · obtain ⟨⟨h2, h3⟩, h4, h5, h6⟩ := he.tables t ht
     have hro : ∀ x < t.2.length, whirRo ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 x) := fun x hx ↦ .inr ⟨_, List.mem_map_of_mem ht, x, hx, rfl⟩
     exact ⟨⟨fun x hx ↦ ((h.ro _ (hro x hx)).2).trans (h2 x hx), h3⟩, fun x hx ↦ by rw [(h.ro _ (hro x hx)).2]; exact h4 x hx, hoff _ _ ⟨h5, h6⟩⟩
-  · rcases List.mem_cons.1 hr with rfl | hr
-    · refine ⟨⟨?_, ?_⟩, fun x hx ↦ (h.stack _ (hres x hx)).2, fun l hl i hi hq ↦ he.rt.2.2.2.2.2 l hl i hi ?_⟩
-      · show (reg m' .rdi).toNat + 48 ≤ 2 ^ 64
-        omega
-      · unfold Apart
-        rw [hbase, hlo, hdin]
-        omega
-      · obtain ⟨x, hx, e⟩ := InRange.offset hq
-        rw [← e]
-        exact hres x hx
-    · exact ⟨hoff _ _ (he.regions.1 r hr).1, fun x hx ↦ (h.ro _ (.inr ⟨r, hr, x, hx, rfl⟩)).1, (he.regions.1 r hr).2.2⟩
-  · refine List.pairwise_cons.2 ⟨fun r hr ↦ ?_, he.regions.2⟩
-    have h2 := (he.regions.1 r hr).1.2
+  · obtain rfl := List.mem_singleton.1 hr
+    refine ⟨⟨?_, ?_⟩, fun x hx ↦ (h.stack _ (hres x hx)).2, fun l hl i hi hq ↦ he.rt.2.2.2.2.2 l hl i hi ?_⟩
+    · show (reg m' .rdi).toNat + 48 ≤ 2 ^ 64
+      omega
+    · unfold Apart
+      rw [hbase, hlo, hdin]
+      omega
+    · obtain ⟨x, hx, e⟩ := InRange.offset hq
+      rw [← e]
+      exact hres x hx
+  · exact ⟨hoff _ _ (he.regions.2.1 r hr).1, fun x hx ↦ (h.ro _ (.inr ⟨r, hr, x, hx, rfl⟩)).1, (he.regions.2.1 r hr).2.2⟩
+  · obtain rfl := List.mem_singleton.1 hr'
+    have h2 := (he.regions.2.1 r hr).1.2
     unfold Apart nttBytes at *
     rw [hlo] at h2
     rw [hdin]
@@ -259,26 +259,26 @@ private theorem RunAt.standardPre_at (he : WhirEntry rt S σ₀ m) (h : RunAt rt
     rw [mem_stack he.rt.1, toNat_add_ofNat _ _ (by omega), hdin]
     omega
   refine ⟨hdf, by omega, ⟨⟨by omega, by omega, fun x hx ↦ ?_⟩, h.rt.1, h.rt.2.1, fun q hq ↦ (h.stack q (hsub q hq)).2, h.rt.2.2,
-    fun l hl i hi hq ↦ he.rt.2.2.2.2.2 l hl i hi (hsub _ hq)⟩, fun x hx ↦ (h.stack _ (hres x hx)).1, fun t ht ↦ ?_, ⟨fun r hr ↦ ?_, ?_⟩, rfl, h1, h63⟩
+    fun l hl i hi hq ↦ he.rt.2.2.2.2.2 l hl i hi (hsub _ hq)⟩, fun x hx ↦ (h.stack _ (hres x hx)).1, fun t ht ↦ ?_, ⟨⟨fun r hr ↦ ?_, List.pairwise_singleton _ _⟩, fun r hr ↦ ?_, fun r hr r' hr' ↦ ?_⟩, rfl, h1, h63⟩
   · refine (h.stack _ ?_).1
     rw [hbase, mem_stack he.rt.1, toNat_add_ofNat _ _ (by omega), hlo]
     omega
   · obtain ⟨⟨h2, h3⟩, h4, h5, h6⟩ := he.tables t ht
     have hro : ∀ x < t.2.length, whirRo ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 x) := fun x hx ↦ .inr ⟨_, List.mem_map_of_mem ht, x, hx, rfl⟩
     exact ⟨⟨fun x hx ↦ ((h.ro _ (hro x hx)).2).trans (h2 x hx), h3⟩, fun x hx ↦ by rw [(h.ro _ (hro x hx)).2]; exact h4 x hx, hoff _ _ ⟨h5, h6⟩⟩
-  · rcases List.mem_cons.1 hr with rfl | hr
-    · refine ⟨⟨?_, ?_⟩, fun x hx ↦ (h.stack _ (hres x hx)).2, fun l hl i hi hq ↦ he.rt.2.2.2.2.2 l hl i hi ?_⟩
-      · show (reg m' .rdi).toNat + 48 ≤ 2 ^ 64
-        omega
-      · unfold Apart
-        rw [hbase, hlo, hdin]
-        omega
-      · obtain ⟨x, hx, e⟩ := InRange.offset hq
-        rw [← e]
-        exact hres x hx
-    · exact ⟨hoff _ _ (he.regions.1 r hr).1, fun x hx ↦ (h.ro _ (.inr ⟨r, hr, x, hx, rfl⟩)).1, (he.regions.1 r hr).2.2⟩
-  · refine List.pairwise_cons.2 ⟨fun r hr ↦ ?_, he.regions.2⟩
-    have h2 := (he.regions.1 r hr).1.2
+  · obtain rfl := List.mem_singleton.1 hr
+    refine ⟨⟨?_, ?_⟩, fun x hx ↦ (h.stack _ (hres x hx)).2, fun l hl i hi hq ↦ he.rt.2.2.2.2.2 l hl i hi ?_⟩
+    · show (reg m' .rdi).toNat + 48 ≤ 2 ^ 64
+      omega
+    · unfold Apart
+      rw [hbase, hlo, hdin]
+      omega
+    · obtain ⟨x, hx, e⟩ := InRange.offset hq
+      rw [← e]
+      exact hres x hx
+  · exact ⟨hoff _ _ (he.regions.2.1 r hr).1, fun x hx ↦ (h.ro _ (.inr ⟨r, hr, x, hx, rfl⟩)).1, (he.regions.2.1 r hr).2.2⟩
+  · obtain rfl := List.mem_singleton.1 hr'
+    have h2 := (he.regions.2.1 r hr).1.2
     unfold Apart nttBytes at *
     rw [hlo] at h2
     rw [hdin]

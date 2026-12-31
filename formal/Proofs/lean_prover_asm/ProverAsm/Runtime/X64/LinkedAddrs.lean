@@ -329,7 +329,7 @@ theorem span_off (hX : lay.structuralOkExt spec X = true) {r r' : Rg} (h : Span 
   rw [e, e']
   omega
 
-/-- **Regions of different labels are pairwise apart.** The conclusion is the shape of `CommitLink`. -/
+/-- **Regions of different labels are pairwise apart.** -/
 theorem regions_pairwise (hX : lay.structuralOkExt spec X = true) {L : List (Label × Nat)}
     (hs : ∀ p ∈ L, Span spec lay X p.1 p.2) (hn : (L.map Prod.fst).Nodup) :
     letI : Host := mkX64HostExt spec lay X hX

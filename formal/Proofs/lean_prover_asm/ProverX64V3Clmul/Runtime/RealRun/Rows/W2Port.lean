@@ -16,7 +16,7 @@ stop `e`, the key `k`, and the register `rg` that holds the object.
 - `claimOnceK`, `onceErrnoK`, `errnoNotOwnedK`: the `Once` word and the claim vtable.
 - `fsAtK`, `noGroundK`, `scalarK`, `proverStateK`, `rcFsDisjointK`: the sponge at a register, its `ground`, the scalar's three words, the
   `ProverState`, and the disjointness of the stack, the round constants, the sponge and one buffer.
-- `regionsK`: `Regions σ m S rs` by `regionsB`; `gotAtK`: `GotAt`.
+- `regionsK`: `Regions σ m S rs` by `regionsB`; `regionsRoK`: `RegionsRo σ m S rs ts` by `regionsRoAtB`; `gotAtK`: `GotAt`.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -90,6 +90,10 @@ def scalarK (e k : String) (rg : Stop → BitVec 64) : Premise :=
 def regionsK (e k : String) (S : Nat) (rs : Host → Stop → List (BitVec 64 × Nat)) : Premise :=
   { name := k, stops := [e]
     check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ letI : Host := h; (verdictOf (regionsB c.rcd s S (rs h s)) (argsText s), s!"S = {S}") }
+
+def regionsRoK (e k : String) (S : Nat) (rs ts : Host → Stop → List (BitVec 64 × Nat)) : Premise :=
+  { name := k, stops := [e]
+    check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ letI : Host := h; (verdictOf (regionsRoAtB c.rcd s S (rs h s) (ts h s)) (argsText s), s!"S = {S}") }
 
 def gotAtK (e k : String) (S : Nat) (rs : Stop → List (BitVec 64 × Nat)) (syms : List String) : Premise :=
   { name := k, stops := [e]

@@ -157,7 +157,7 @@ theorem new_call {rt' : Runtime} (hw : Weaker rt rt') {F : Prop}
   -- the round constants, as at the start and off the callee's stack
   have hrcR := roK_rs (m0 := m0) (msg := msg) (r := (ProverAsm.Statement.TranscriptTier.rcAddr,
     ProverAsm.Statement.TranscriptTier.rcSize)) (List.mem_append_right _ (List.mem_singleton_self _))
-  have hrcReg := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _ hrcR
+  have hrcReg := h.regionEntry hrcR
   have hrcl : ProverAsm.Statement.Keccak.rcBytes.length = 192 := by
     rfl
   have hrc1 : BytesAt st1.data.dmem ProverAsm.Statement.TranscriptTier.rcAddr
@@ -188,9 +188,7 @@ theorem new_call {rt' : Runtime} (hw : Weaker rt rt') {F : Prop}
         (ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.Keccak.rcBytes.length)]
       rw [hrcl]
       refine regions_slot h hSr (fun _ h => .inl h) hrsp (List.mem_map.mpr ⟨(1344, 328), by decide, rfl⟩)
-        (by decide) (by decide) (List.singleton_sublist.mpr (List.mem_append_right _ (List.mem_singleton_self _)))
-        (fun r hr => ?_) fun r hr => by rw [List.mem_singleton.mp hr]; exact Nat.succ_pos _
-      rw [List.mem_singleton.mp hr]
+        (by decide) (by decide) (List.mem_append_right _ (List.mem_singleton_self _)) ?_ (Nat.succ_pos _)
       exact fun i hi => by rw [h.2.2.2.2.2.2.2.2.2.1 i (by rw [hrcl]; exact hi)]; rfl
     · exact (leavesS_eval (env := c0.envAt k (startG m0) m0) h22 h25 hL hN) ▸ congrArg BitVec.toNat (hregs _ _ rsi)
     · rw [show reg st1.data .rdx = _ from hregs _ _ rdx]
