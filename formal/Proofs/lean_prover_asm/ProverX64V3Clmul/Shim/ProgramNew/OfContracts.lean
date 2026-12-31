@@ -14,7 +14,7 @@ import ProverAsm.Heavy
 `program_new_to_of_contracts`: `program_new_to_all` with the C library's functions,
 `__rust_alloc`, `TABLES`' initializer (at `Program::new`'s and at `g_pow`'s calls,
 `gpow_init_to_of_contracts`) and the compiled program's drop glue (`compiledDrop_spec`) from
-`AllocLibrary rt S0`, a part of the runtime's contracts, `keccak_hash` from its code and `keccak_f`'s (`keccakHash_spec`), and
+`RuntimeContracts rt S0 Sw tb cell off`, `keccak_hash` from its code and `keccak_f`'s (`keccakHash_spec`), and
 lazy `drift::sort` from its code, `quicksort`'s and `median3_rec`'s (`Drift.lazy_spec`). `program_new_spec_of_contracts`: `ProgramNewSpec` from it. With
 `TABLES` not at address `0`, `ProgramNewTo.alloc` leaves only failed allocations as its stops.
 -/
@@ -26,8 +26,8 @@ open ProverAsm.Layout.X64.GPowInit (GPowInitTo)
 
 public section
 
-variable [Host] {rt : Runtime} {S0 S Sc Sd Sg : Nat}
-    {k kg kc ku kf kd km ks kq ka kI kC kF kr kG kD kh kp : Nat}
+variable [Host] {rt : Runtime} {S0 Sw S Sc Sd Sg : Nat}
+    {tb cell : BitVec 64} {off : Nat} {k kg kc ku kf kd km ks kq ka kI kC kF kr kG kD kh kp : Nat}
     (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code k)
     (hpg : Placed ProverX64V3Clmul.Isa.ProgramGPow.code kg)
     (hpc : Placed ProverX64V3Clmul.Verifier.FieldClmul.code kc)
@@ -46,7 +46,7 @@ variable [Host] {rt : Runtime} {S0 S Sc Sd Sg : Nat}
     (hpD : Placed ProverX64V3Clmul.Isa.IsaCompiledProgramCompiledProgram.code kD)
     (hph : Placed ProverX64V3Clmul.Isa.HashKeccakHash.code kh)
     (hpp : Placed ProverX64V3Clmul.Verifier.HashKeccakF.code kp)
-    (h : AllocLibrary rt S0)
+    (h : RuntimeContracts rt S0 Sw tb cell off)
     (hS : Sc + fsz ≤ S) (hSd : Sd + fsz ≤ S) (hSg : Sg + GPow.fsz ≤ Sc) (hSi : S0 + 512 ≤ Sg)
     (hSs : S0 + 144 + driftsortBcFrames ≤ Sd) (hSk : 1008 ≤ Sc)
 
@@ -67,7 +67,8 @@ theorem program_new_to_of_contracts : ProgramNewTo rt S := by
       have ho : onceFrame = 112 := rfl
       omega
     rwa [he] at hi
-  obtain ⟨hcpy, hmove, -, hmal, hcal, hre, hpm, hfree, -⟩ := h
+  obtain ⟨hc, -⟩ := h
+  obtain ⟨-, -, hcpy, hmove, -, -, hmal, hcal, hre, hpm, hfree, -⟩ := hc
   have hra : RustAllocSpec rt Sc :=
     ProverAsm.Runtime.X64.RustAlloc.rust_alloc_spec hpa (hmal.up h0) hpm (by omega)
   have hfs : GPow.fsz = 16 := rfl
