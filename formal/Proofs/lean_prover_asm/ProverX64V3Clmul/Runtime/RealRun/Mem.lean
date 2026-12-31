@@ -53,9 +53,15 @@ noncomputable def toMem : List Region → DataMem
 /-- No region wraps around the address space. -/
 def fits (rs : List Region) : Bool := rs.all fun g ↦ decide (g.base + g.size ≤ 2 ^ 64)
 
-/-- **The check of `Mapped d a n`**, byte by byte. -/
+/-- **The check of `Mapped d a n`**: one region holds all, or else byte by byte. -/
 def mappedB (rs : List Region) (a : BitVec 64) (n : Nat) : Bool :=
-  (List.range n).all fun i ↦ (byteAt rs (a + BitVec.ofNat 64 i).toNat).isSome
+  (decide (a.toNat + n ≤ 2 ^ 64) && rs.any fun g ↦ decide (g.base ≤ a.toNat) && decide (a.toNat + n ≤ g.base + g.size)) ||
+    (List.range n).all fun i ↦ (byteAt rs (a + BitVec.ofNat 64 i).toNat).isSome
+
+/-- The bytes `bs` are at `a + i` and on. -/
+def bytesFrom (rs : List Region) (a : BitVec 64) : Nat → List UInt8 → Bool
+  | _, [] => true
+  | i, b :: bs => byteAt rs (a + BitVec.ofNat 64 i).toNat == some b && bytesFrom rs a (i + 1) bs
 
 end
 
@@ -90,11 +96,39 @@ theorem toMem_get? : ∀ {rs : List Region}, fits rs = true → ∀ a : BitVec 6
     rw [toMem, insertN_get? g _ a _ h.1, byteAt, toMem_get? (by simpa [fits] using h.2) a]
     simp only [Region.has, Region.byte, Bool.and_eq_true, decide_eq_true_eq]
 
+theorem byteAt_isSome {rs : List Region} {a : Nat} {g : Region} (hg : g ∈ rs) (ha : g.has a = true) :
+    (byteAt rs a).isSome := by
+  induction rs with
+  | nil => cases hg
+  | cons g' gs ih =>
+    rw [byteAt]
+    split
+    · rfl
+    · rcases List.mem_cons.mp hg with rfl | hg
+      · contradiction
+      · exact ih hg
+
 /-- **`mappedB` gives `Mapped`.** -/
 theorem mapped_of {rs : List Region} (hf : fits rs = true) {a : BitVec 64} {n : Nat} (h : mappedB rs a n = true) :
     Mapped (toMem rs) a n := fun i hi ↦ by
   rw [toMem_get? hf]
-  exact (List.all_eq_true.mp h) i (List.mem_range.mpr hi)
+  rw [mappedB, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true] at h
+  rcases h with ⟨hw, g, hg, h⟩ | h
+  · rw [Bool.and_eq_true, decide_eq_true_eq, decide_eq_true_eq] at h
+    refine byteAt_isSome hg ?_
+    have := a.isLt
+    rw [Region.has, Bool.and_eq_true, decide_eq_true_eq, decide_eq_true_eq, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := i) (by omega), Nat.mod_eq_of_lt (by omega)]
+    omega
+  · exact (List.all_eq_true.mp h) i (List.mem_range.mpr hi)
+
+theorem bytesFrom_of {rs : List Region} {a : BitVec 64} : ∀ {bs : List UInt8} {k : Nat}, bytesFrom rs a k bs = true →
+    ∀ i (hi : i < bs.length), byteAt rs (a + BitVec.ofNat 64 (k + i)).toNat = some bs[i]
+  | [], _, _, _, hi => absurd hi (Nat.not_lt_zero _)
+  | b :: bs, k, h, i, hi => by
+    rw [bytesFrom, Bool.and_eq_true, beq_iff_eq] at h
+    cases i with
+    | zero => exact h.1
+    | succ i => simpa only [Nat.add_assoc, Nat.add_comm 1, List.getElem_cons_succ] using bytesFrom_of h.2 i (Nat.lt_of_succ_lt_succ hi)
 
 end
 
