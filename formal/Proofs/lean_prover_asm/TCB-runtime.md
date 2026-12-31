@@ -182,7 +182,6 @@ The contracts above say what a call returns. They do not say through which addre
 | `LibraryPassesNoExit` | While the C library runs, it passes none of the exits. In Lean: the library and the loader have their contracts also at the host with data in place of the code at the exits, where no step can start there. It includes the functions that make a thread, and that `DBG_PROF` and `RUST_MIN_STACK` are not set | Trusted. No library is shown to meet it |
 | `ThreadsPassNoExit` | The same for `drain`, for the start of a new thread, and for std's code after a refused thread | Trusted until this code has a proof. It is in the pinned file, so a proof is possible |
 
-
 ## Other threads of the caller's process
 
 The end statements follow the calling thread and the pool's workers. They take the program's statics to change only by their code between the call and the return. The caller's process may have other threads that use the same copy of std, and Lean does not model what those do. The table says what they may do and what must still end. Nothing here is proved, and no Lean statement links a run beside such threads to the modeled run. These rows are notes on trust, not guarantees.

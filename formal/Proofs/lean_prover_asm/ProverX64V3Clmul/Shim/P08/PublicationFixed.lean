@@ -20,7 +20,7 @@ import ProverX64V3Clmul.Shim.P08.PublicationFirst
 - *named ends*: a stop inside a setup is a `TopoEnd` or a `PoolSetupEnd`, under the conditions `SetupSystem` on the system, which are asked only where the pool is not set up at the call. A stop in `layout_of` is a failed allocation. The fixed form allows any stop entry at both;
 - *weaker words*: the buffer of the instructions' counts is at a multiple of 4. The fixed form says 8, and the allocator is asked for 4 only.
 
-**Not said**: that the page more leaves the bytes of the proof as they are; that a call which meets all premises exists (`first_premises_example`: the facts of the call hold together but for one, for a small program on a model host); that a release meets one of the two premises or `DfKept`.
+**Not said**: that the page more leaves the bytes of the proof as they are; that a call which meets all premises exists (`first_premises_example` in `ProverAsm/Witness/PublicationExample.lean`: the facts of the call hold together but for one, for a small program on a model host); that a release meets one of the two premises or `DfKept`.
 -/
 
 namespace Frozen.P08
