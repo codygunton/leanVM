@@ -312,7 +312,7 @@ theorem cut : ts.all (cutK S.C) = true :=
   {wrap('TabP.cut_of '+' '.join(f'TabP.cut{k}_{a}_ok' for k,a in cuts))}
 
 /-- **The file**: for each parsed file that the literals stand for (`FileTab`), with the program headers `S.ph`, the objects of both images are at the layout's
-addresses, and the checker accepts the cut tables. That a file has these premises is the parser's part (`w1l-parsefast`), which is not here. -/
+addresses, and the checker accepts the cut tables. That a file has these premises is the parser's part, which is not here. -/
 theorem file {{f : File}} (h : FileTab f S.C) (hp : f.phdrs = S.ph) :
     imageOk f (layoutAddr (specOf fs ts) (layOf fs ts) Xs) proveImageAll = true ∧
       imageOk f (layoutAddr (specOf fs ts) (layOf fs ts) Xs) execOnly = true ∧
