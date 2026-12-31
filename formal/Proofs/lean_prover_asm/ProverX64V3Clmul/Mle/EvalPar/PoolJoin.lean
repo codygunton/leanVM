@@ -281,18 +281,44 @@ theorem drain_pre (hb0 : Base rt S Sc σ X lines m0) (he : Ent rt S Sc σ X line
   exact ⟨hDP, hinv1, allReady_true _ _ _ _, heapPre_nil, hrt1, htls1,
     fun q hq ↦ h.offRt he hj hb0 (hq.imp_right hscD), fun q hq ↦ h.stack_not_J he hj hb0 hrspm hTd hq⟩
 
-/-- **The pool's path**: from `POOL`'s test with two rows and two threads, to the tail's end. `E` and `hro` are facts of the entry
-(`MleEvalParPre.entryOk`, `.ro_free`). -/
-theorem pool_path (hp : Placed code k) (hfree : FreeSpec rt Sc) {Sd : Nat}
-    (hd : ProverX64V3Clmul.Pool.MleEvalPar.MleDrain rt Sd X.cell X.off) (hbud : rt.budget ≤ Sd)
-    (hSd : Sd + drainFrame ≤ Sc)
+/-- **The pool path's call of `drain`**, at the store that opens the dispatch (`st0`) with `m` the sequential view of the call:
+the facts that `drain`'s contract asks of the call (`disp`, `inv`, `cellR`, `ids`; with `site` and `since` the job's own facts,
+`AtGo.jobOk`) and what the path after the wait uses of the call's memory. -/
+structure PoolCall (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat)
+    (m0 : MachineData) (table : List K) (pt : List E) (σc : RtState) (linesc : Nat → BitVec 64 × Nat) (p hi sl : BitVec 64)
+    (dz : DataMem) (Sd : Nat) (st0 : MachineState) (m : MachineData) : Prop where
+  rsp : rspOf m = fb m0
+  rdi : reg m .rdi = X.p
+  r13 : reg m .r13 = X.p
+  mem : PubMem S m0 X dz (mleY m0 pt table.length p hi sl X.T).data (mleY m0 pt table.length p hi sl X.T).rows m.dmem
+  since : CallSince X.T X.p X.wp [] σ lines m0.dmem σc linesc m.dmem
+  agree : ∀ q, X.Shared linesc dz q → ¬ PoolMem X.p X.wp X.T dz q → q ≠ X.it → m.dmem.get? q = dz.get? q
+  scr : ∀ {q : BitVec 64}, scratchRet m (Sd + drainFrame) q → scratchRet m0 S q
+  inv : MleInv (mleY m0 pt table.length p hi sl X.T) m.dmem
+  site : SiteOn m0 m S Sd X.p (waitCtx X.p m).Slot (fun _ ↦ False)
+  entry : WordAt m.dmem (X.p + BitVec.ofNat 64 poolEntry) 8 0
+  live : ∀ b ∈ σ.live, (∀ i < X.T, b ≠ lineBlock (lines i)) → b ∉ ([] : List (BitVec 64 × Nat)) → b ∈ σc.live
+  words : ∀ {o v : Nat}, 560 ≤ o ∧ o + 8 ≤ poolBytes → WordAt dz (X.p + BitVec.ofNat 64 o) 8 v →
+    ∀ {d'' : DataMem}, PubMem S m0 X dz (mleY m0 pt table.length p hi sl X.T).data (mleY m0 pt table.length p hi sl X.T).rows d'' →
+      WordAt d'' (X.p + BitVec.ofNat 64 o) 8 v
+  cellR : ∀ i < 8, ¬ (mleY m0 pt table.length p hi sl X.T).Slots (X.cell + BitVec.ofNat 64 i) ∧
+    ¬ MleR (mleY m0 pt table.length p hi sl X.T) (X.cell + BitVec.ofNat 64 i)
+  ids : ∀ w < (mleY m0 pt table.length p hi sl X.T).T, NoWrap (X.tbs w + addrOf workerIdDtpoffLabel) 8
+  disp : ∃ J, DispatchAt rt Sd (mleY m0 pt table.length p hi sl X.T).T X.tbs X.off
+    (mleJob (mleY m0 pt table.length p hi sl X.T) (addrOf vtLabel)) X.cell σc linesc X.wp st0 m (waitCtx X.p m).Slot
+    (fun _ ↦ False) (Host.addrOf (k + 280)) J (Quiet.Inv (waitCtx X.p m) (k + 262) waitTable) (fun _ ↦ False)
+
+/-- **From `POOL`'s test to the pool path's call of `drain`**: the lock and the job's words (`pool_lock`), then the facts of
+the call (`PoolCall`) at the store that opens the dispatch. -/
+theorem pool_dispatch (hp : Placed code k) {Sd : Nat} (hbud : rt.budget ≤ Sd) (hSd : Sd + drainFrame ≤ Sc)
     (hb0 : Base rt S Sc σ X lines m0) (he : Ent rt S Sc σ X lines m0 table pt) (hj : EntJ S σ X lines m0)
     (E : EntryOk rt S σ X.T X.p X.wp X.cell ⟨X.tbs, X.off, lines⟩ [] (addrOf mleEvalVtableLabel) m0)
     (hro : ∀ q, InRange (addrOf mleConst) 16 q ∨ InRange (addrOf mleTlsIndex) 16 q →
       ¬ PoolBytes σ X.T X.p X.wp X.cell X.tbs m0.dmem q)
     {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {p hi sl : BitVec 64} {dz : DataMem} {st : MachineState}
     (hT : 2 ≤ X.T) (h : AtGo 220 k rt S σ X lines m0 σc linesc pt table.length p hi sl dz st) :
-    Eventually (step1 Host.exe) (TailGoal rt S σ X lines table pt m0) st := by
+    Eventually (step1 Host.exe)
+      (fun st0 ↦ ∃ m, PoolCall k rt S σ X lines m0 table pt σc linesc p hi sl dz Sd st0 m) st := by
   obtain ⟨hS, h1, h2, h5, -⟩ := hb0.geo
   unfold stackNeed at hS
   have hFnw := hb0.fb_noWrap
@@ -489,6 +515,72 @@ theorem pool_path (hp : Placed code k) (hfree : FreeSpec rt Sc) {Sd : Nat}
     stops := ⟨fun _ h ↦ h.elim, .inl fun _ h ↦ h.elim⟩
     slots := fun _ _ q hq ↦ hq.elim (fun h ↦ (hKS q h).elim) False.elim
     pool := fun _ _ ↦ barFix_of_since (sc := ⟨X.tbs, X.off, lines⟩) hT E hL hSO }
+  exact .done _ ⟨m, hrspm, hrdi, hr13m, hM1, hL, hag1, hscD, hinv1, hSO, hentry1, hlive, hwo, hcellR, hids, _, hDA⟩
+
+/-- **The pool's path**: from `POOL`'s test with two rows and two threads, to the tail's end. `E` and `hro` are facts of the entry
+(`MleEvalParPre.entryOk`, `.ro_free`). -/
+theorem pool_path (hp : Placed code k) (hfree : FreeSpec rt Sc) {Sd : Nat}
+    (hd : ProverX64V3Clmul.Pool.MleEvalPar.MleDrain rt Sd X.cell X.off) (hbud : rt.budget ≤ Sd)
+    (hSd : Sd + drainFrame ≤ Sc)
+    (hb0 : Base rt S Sc σ X lines m0) (he : Ent rt S Sc σ X lines m0 table pt) (hj : EntJ S σ X lines m0)
+    (E : EntryOk rt S σ X.T X.p X.wp X.cell ⟨X.tbs, X.off, lines⟩ [] (addrOf mleEvalVtableLabel) m0)
+    (hro : ∀ q, InRange (addrOf mleConst) 16 q ∨ InRange (addrOf mleTlsIndex) 16 q →
+      ¬ PoolBytes σ X.T X.p X.wp X.cell X.tbs m0.dmem q)
+    {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {p hi sl : BitVec 64} {dz : DataMem} {st : MachineState}
+    (hT : 2 ≤ X.T) (h : AtGo 220 k rt S σ X lines m0 σc linesc pt table.length p hi sl dz st) :
+    Eventually (step1 Host.exe) (TailGoal rt S σ X lines table pt m0) st := by
+  obtain ⟨hS, h1, h2, h5, -⟩ := hb0.geo
+  unfold stackNeed at hS
+  have hFnw := hb0.fb_noWrap
+  have hfbW : (fb m0).toNat + 312 ≤ 2 ^ 64 := hFnw
+  have hTd : Sd + drainFrame + 304 ≤ S := by omega
+  have hmid := h.mid
+  have hdisp := hmid.disp
+  have hpp := hdisp.pool hT
+  have hpz := hpp.pool
+  have hpnw := (PoolAt.bytes hpz).2
+  have hanw := (PoolAt.array hpz).2
+  set y := mleY m0 pt table.length p hi sl X.T with hy
+  have hok : MleOk y := h.mleOk he
+  have hsr : ∀ {q : BitVec 64}, scratch m0 S q → scratchRet m0 S q := fun hq ↦
+    FillTab.scratchRet_of_scratch hq
+  have hitS : ∀ {ls : Nat → BitVec 64 × Nat} {d : DataMem}, X.Shared ls d X.it :=
+    .inr (.inl (.inr (.inl (FillTab.inRange_self _))))
+  have hPMs : ∀ {q : BitVec 64}, PoolMem X.p X.wp X.T dz q → X.Shared linesc dz q := fun hq ↦
+    .inl (.inl ⟨hT, .inl hq⟩)
+  have hPp : ∀ {q : BitVec 64}, InRange X.p poolBytes q → PoolMem X.p X.wp X.T dz q := fun hq ↦ ⟨hT, .inl hq⟩
+  have hAp : ∀ {q : BitVec 64}, InRange X.wp (workerBytes * X.T) q → PoolMem X.p X.wp X.T dz q := fun hq ↦ ⟨hT, .inr (.inl hq)⟩
+  have hanp : ∀ {q : BitVec 64}, InRange X.wp (workerBytes * X.T) q → ¬ InRange X.p poolBytes q := fun hq ↦
+    not_inRange_of_apart hpp.workers hpnw hanw hq
+  have hnscD : ∀ q, scratchRet m0 S q → ¬ X.Shared linesc dz q := fun q hq ↦ (hmid.stack hb0 hq).2.2.1
+  have hStat : ∀ {q : BitVec 64}, Statics q → X.Shared linesc dz q ∧ ¬ PoolMem X.p X.wp X.T dz q ∧
+      q ≠ X.it := fun {q} hq ↦
+    ⟨.inr (.inl (.inl hq)), fun hm ↦ hpp.not_statics hm hq, fun he ↦ hdisp.pub.itStatics (he ▸ hq)⟩
+  have hgpcS : ∀ i < 8, Statics (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) := fun i hi ↦
+    .inr (.inr (FillTab.inRange_add_of_lt hi))
+  -- To `drain`'s call (`pool_dispatch`).
+  refine Eventually.bind (pool_dispatch hp hbud hSd hb0 he hj E hro hT h) fun st0 ⟨m, P⟩ ↦ ?_
+  obtain ⟨_, hDA⟩ := P.disp
+  set M1 := m.dmem with hM1d
+  have hrspm := P.rsp
+  have hrdi := P.rdi
+  have hr13m := P.r13
+  have hM1 := P.mem
+  have hkd1 : Kept dz M1 := hM1.kept
+  have hL := P.since
+  have hag1 := P.agree
+  have hscD : ∀ {q : BitVec 64}, scratchRet m (Sd + drainFrame) q → scratchRet m0 S q := P.scr
+  have hinv1 := P.inv
+  have hSO := P.site
+  have hentry1 := P.entry
+  have hlive := P.live
+  have hwo := @P.words
+  have hcellR := P.cellR
+  have hids := P.ids
+  have hwp := (PoolAt.workers hpz).1
+  have hwl := (PoolAt.workers hpz).2
+  have hcell : ∀ i < 8, ¬ y.Slots (X.cell + BitVec.ofNat 64 i) ∧ ¬ y.Reads (X.cell + BitVec.ofNat 64 i) := fun i hi ↦
+    ⟨(hcellR i hi).1, fun hr ↦ (hcellR i hi).2 (.inl hr)⟩
   refine Eventually.bind (hd _ _ _ _ _ _ _ _ _ _ _ _ _ _
     (Nat.div_pos (Nat.le_of_dvd (Nat.pos_of_ne_zero he.len_ne) (Nat.dvd_of_mod_eq_zero he.dvd)) (Nat.two_pow_pos _))
     hDA hinv1 hcellR
