@@ -320,15 +320,52 @@ def unEnv [Kraken.Labels] (K : DispSite) (c : DispCtx) (p : BitVec 64) (d : Mach
   { Env.ofMachine d [(c.base, K.fsz), (c.X.it, 1), (p, poolBytes), (addrOf globalPanicCountLabel, 8)]
     with roRegions := [3] }
 
-/-- **The locks' release**: from the release's head (`un`) with the `Pool` at `p` (the dispatch
-lock taken, the panic lock free and not poisoned, no payload, no panic), `IN_TASK`'s address in
-the frame word `itO` (no `itRegs`) or in the registers `itRegs`, with `lk` the lock's in the frame
-word `lockO`, and in the registers `lockRegs`, to the dispatch's end: `IN_TASK` cleared, the locks
-released, the payload's word `0`, `outRegs` the named values. -/
-theorem unlock_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)}
+omit [Host] in
+/-- The release's environment's regions. -/
+theorem unEnv_regions [Kraken.Labels] (K : DispSite) (c : DispCtx) (p : BitVec 64) (d : MachineData) :
+    (unEnv K c p d).regions = [(c.base, K.fsz), (c.X.it, 1), (p, poolBytes), (addrOf globalPanicCountLabel, 8)] := by
+  unfold unEnv; rfl
+
+omit [Host] in
+/-- The release's environment's read-only region: `GLOBAL_PANIC_COUNT`'s. -/
+theorem unEnv_roRegions [Kraken.Labels] (K : DispSite) (c : DispCtx) (p : BitVec 64) (d : MachineData) :
+    (unEnv K c p d).roRegions = [3] := by
+  unfold unEnv; rfl
+
+omit [Host] in
+/-- **The release's environment in another state**: well formed when its regions stay mapped. -/
+theorem unEnv_wfRo [Kraken.Labels] {K : DispSite} {c : DispCtx} {p : BitVec 64} {d d' : MachineData}
+    (h : (unEnv K c p d).WFRo)
+    (hm : ∀ q, InRange c.base K.fsz q ∨ q = c.X.it ∨ InRange p poolBytes q ∨ InRange (addrOf globalPanicCountLabel) 8 q →
+      (d.dmem.get? q).isSome → (d'.dmem.get? q).isSome) : (unEnv K c p d').WFRo := by
+  refine ⟨h.noWrap, fun r b n hr i hi ↦ hm _ ?_ (h.mapped r b n hr i hi), h.disjointOf⟩
+  have hin : InRange b n (b + BitVec.ofNat 64 i) := by
+    unfold InRange
+    rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+    exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi
+  rw [unEnv_regions] at hr
+  rcases r with _ | _ | _ | _ | r <;> simp only [List.getElem?_cons_zero, List.getElem?_cons_succ,
+    List.getElem?_nil, Option.some.injEq, Prod.mk.injEq, reduceCtorEq] at hr
+  · obtain ⟨rfl, rfl⟩ := hr
+    exact .inl hin
+  · obtain ⟨rfl, rfl⟩ := hr
+    obtain rfl : i = 0 := by omega
+    exact .inr (.inl (BitVec.add_zero _))
+  · obtain ⟨rfl, rfl⟩ := hr
+    exact .inr (.inr (.inl hin))
+  · obtain ⟨rfl, rfl⟩ := hr
+    exact .inr (.inr (.inr hin))
+
+/-- **The locks' release**, for any fact `P` that the release's leaves give at the dispatch's end:
+from the release's head (`un`) with the `Pool` at `p` (the dispatch lock taken, the panic lock free
+and not poisoned, no payload, no panic), `IN_TASK`'s address in the frame word `itO` (no `itRegs`)
+or in the registers `itRegs`, with `lk` the lock's in the frame word `lockO`, and in the registers
+`lockRegs`, to the dispatch's end: `IN_TASK` cleared, the locks released, the payload's word `0`,
+and `P`. -/
+theorem unlock_gen (P : MachineState → Prop) (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)}
     {cuts : List Nat} {pR : Reg64} {kr : List Reg64} {un lockO : Nat} {lk : Bool} {lvU : List Leaf}
     (hU : run code jt cuts un (unS K.fsz K.itO lockO pR K.itRegs lk K.lockRegs) = some lvU)
-    (okU : leavesOk (unlockGood K kr) unlockBad lvU = true) {d0 : MachineData} {st : MachineState}
+    (okU : leavesOk (unlockGood K kr) unlockBad lvU = true) {st : MachineState}
     (hwf : (unEnv K c p st.data).WFRo) (hpc : st.pc = Host.addrOf (k + un))
     (hrsp : reg st.data .rsp = c.base + 16#64) (hpR : reg st.data pR = p)
     (hitW : K.itRegs = [] → WordAt st.data.dmem (c.base + BitVec.ofNat 64 K.itO) 8 c.X.it.toNat)
@@ -341,15 +378,10 @@ theorem unlock_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)
     (hpp : WordAt st.data.dmem (p + BitVec.ofNat 64 (poolPanicLock + 4)) 1 0)
     (hpay : WordAt st.data.dmem (p + BitVec.ofNat 64 poolPanicPayload) 8 0)
     (hnp : NoPanic st.data.dmem)
-    (hkn : ∀ x v, knDrain K kr x v = true → reg st.data x = v.eval c d0)
-    (hsl : ∀ s ∈ K.slots, s.2.1 = 8 →
-      WordAt st.data.dmem (c.base + BitVec.ofNat 64 s.1) 8 (s.2.2.eval c d0).toNat)
-    (hfr : ∀ o, frameFree K o 8 = true → ∀ i < 8,
-      st.data.dmem.get? (c.base + BitVec.ofNat 64 (o + i)) =
-        d0.dmem.get? (c.base + BitVec.ofNat 64 (o + i))) :
+    (hP : ∀ (S : SState) (stop : Stop) (st' : MachineState), endOk K (knDrain K kr) K.slots [2] S stop = true →
+      Match (unEnv K c p st.data) S st'.data → stop.Ok (unEnv K c p st.data) k st' → P st') :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + K.done) ∧
-      rspOf st'.data = c.base + 16#64 ∧ st'.data.df = st.data.df ∧
-      (∀ r ∈ K.outRegs, reg st'.data r.1 = r.2.eval c d0) ∧
+      rspOf st'.data = c.base + 16#64 ∧ st'.data.df = st.data.df ∧ P st' ∧
       Kept st.data.dmem st'.data.dmem ∧ st'.data.dmem.get? c.X.it = some 0 ∧
       (∀ q, q ≠ c.X.it → ¬ InRange p poolBytes q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
       (∀ i < poolBytes, ¬ ((536 ≤ i ∧ i < 540) ∨ (544 ≤ i ∧ i < 548) ∨ (552 ≤ i ∧ i < 560)) →
@@ -434,9 +466,8 @@ theorem unlock_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)
   obtain ⟨hend, hpw⟩ := hg
   simp only [poolW, Bool.and_eq_true] at hpw
   obtain ⟨⟨⟨hko, w536⟩, w544⟩, w552⟩ := hpw
-  have hbase0 : env.base 0 = c.base := Env.base_eq hb0
-  obtain ⟨e1, e2, e3, e4, e5⟩ := end_leaf (K := K) (d0 := d0) hwf hb0 hb1 (kn := knDrain K kr)
-    hkn hsl hfr hend hm' hpc'
+  obtain ⟨e1, e2, e3, e4⟩ := end_leaf_core hwf hb1 hb0 hend hm' hpc'
+  have e5 := hP _ _ st' hend hm' hpc'
   have hw0 : ∀ {o m : Nat}, o + m ≤ poolBytes → m ≤ 8 → wroteAt 2 o m (.lit 0) lf.S.mem = true →
       WordAt st'.data.dmem (p + BitVec.ofNat 64 o) m 0 := fun ho hm hw ↦
     wordAt_of_bytesAt' (x := BitVec.ofNat 64 0) (hm'.bytesAt_write hb2 ho (wroteAt_get hw))
@@ -451,6 +482,46 @@ theorem unlock_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)
     simp only [List.mem_cons, List.not_mem_nil, or_false]
     rintro ab (rfl | rfl | rfl) <;> simp only <;> omega)] at this
   exact this
+
+/-- **The locks' release**: from the release's head (`un`) with the `Pool` at `p` (the dispatch
+lock taken, the panic lock free and not poisoned, no payload, no panic), `IN_TASK`'s address in
+the frame word `itO` (no `itRegs`) or in the registers `itRegs`, with `lk` the lock's in the frame
+word `lockO`, and in the registers `lockRegs`, to the dispatch's end: `IN_TASK` cleared, the locks
+released, the payload's word `0`, `outRegs` the named values. -/
+theorem unlock_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)}
+    {cuts : List Nat} {pR : Reg64} {kr : List Reg64} {un lockO : Nat} {lk : Bool} {lvU : List Leaf}
+    (hU : run code jt cuts un (unS K.fsz K.itO lockO pR K.itRegs lk K.lockRegs) = some lvU)
+    (okU : leavesOk (unlockGood K kr) unlockBad lvU = true) {d0 : MachineData} {st : MachineState}
+    (hwf : (unEnv K c p st.data).WFRo) (hpc : st.pc = Host.addrOf (k + un))
+    (hrsp : reg st.data .rsp = c.base + 16#64) (hpR : reg st.data pR = p)
+    (hitW : K.itRegs = [] → WordAt st.data.dmem (c.base + BitVec.ofNat 64 K.itO) 8 c.X.it.toNat)
+    (hitR : ∀ r ∈ K.itRegs, reg st.data r = c.X.it)
+    (hlockW : lk = true → WordAt st.data.dmem (c.base + BitVec.ofNat 64 lockO) 8
+      (p + BitVec.ofNat 64 poolDispatchLock).toNat)
+    (hlockR : ∀ r ∈ K.lockRegs, reg st.data r = p + BitVec.ofNat 64 poolDispatchLock)
+    (hl : WordAt st.data.dmem (p + BitVec.ofNat 64 poolDispatchLock) 4 1)
+    (hpl : WordAt st.data.dmem (p + BitVec.ofNat 64 poolPanicLock) 4 0)
+    (hpp : WordAt st.data.dmem (p + BitVec.ofNat 64 (poolPanicLock + 4)) 1 0)
+    (hpay : WordAt st.data.dmem (p + BitVec.ofNat 64 poolPanicPayload) 8 0)
+    (hnp : NoPanic st.data.dmem)
+    (hkn : ∀ x v, knDrain K kr x v = true → reg st.data x = v.eval c d0)
+    (hsl : ∀ s ∈ K.slots, s.2.1 = 8 →
+      WordAt st.data.dmem (c.base + BitVec.ofNat 64 s.1) 8 (s.2.2.eval c d0).toNat)
+    (hfr : ∀ o, frameFree K o 8 = true → ∀ i < 8,
+      st.data.dmem.get? (c.base + BitVec.ofNat 64 (o + i)) =
+        d0.dmem.get? (c.base + BitVec.ofNat 64 (o + i))) :
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + K.done) ∧
+      rspOf st'.data = c.base + 16#64 ∧ st'.data.df = st.data.df ∧
+      (∀ r ∈ K.outRegs, reg st'.data r.1 = r.2.eval c d0) ∧
+      Kept st.data.dmem st'.data.dmem ∧ st'.data.dmem.get? c.X.it = some 0 ∧
+      (∀ q, q ≠ c.X.it → ¬ InRange p poolBytes q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
+      (∀ i < poolBytes, ¬ ((536 ≤ i ∧ i < 540) ∨ (544 ≤ i ∧ i < 548) ∨ (552 ≤ i ∧ i < 560)) →
+        st'.data.dmem.get? (p + BitVec.ofNat 64 i) = st.data.dmem.get? (p + BitVec.ofNat 64 i)) ∧
+      WordAt st'.data.dmem (p + BitVec.ofNat 64 poolDispatchLock) 4 0 ∧
+      WordAt st'.data.dmem (p + BitVec.ofNat 64 poolPanicLock) 4 0 ∧
+      WordAt st'.data.dmem (p + BitVec.ofNat 64 poolPanicPayload) 8 0) st :=
+  unlock_gen _ hp hU okU hwf hpc hrsp hpR hitW hitR hlockW hlockR hl hpl hpp hpay hnp
+    fun _ _ _ hend hm hpc' ↦ (end_leaf hwf rfl rfl hkn hsl hfr hend hm hpc').2.2.2.2
 
 /-- **The join**: from `drain`'s return (`st`, after `AtDrain`'s `md` under `drain`'s frame), through
 `entry`'s read, the `CLOSED` loop and the locks' release, to the dispatch's end: `IN_TASK` cleared,

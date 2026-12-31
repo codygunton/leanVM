@@ -22,11 +22,11 @@ blocks are off this set
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Layout
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Build.X64 (GPowTablesAt)
 open ProverAsm.Model.End (HeapBlock fieldOf)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverX64V3Clmul.Shim.ProveExec (hF At69 HeadRepr HeadPre headPre_of rsp_num)
 open LeanVM LeanVM.Prover
 
@@ -46,19 +46,19 @@ variable [Host] {Trace Block : Type} {XR : ExecRepr Trace Block} {rt : Runtime} 
 
 /-- **`SharedEntry` with the entry itself as the start**: it names the start only to say that a pool that was set up
 there still is. -/
-theorem SharedEntry.rebase (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S σ H x program bl e ks ebl kbl ρ mx) :
+theorem SharedEntry.rebase [CallShape] (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S σ H x program bl e ks ebl kbl ρ mx) :
     SharedEntry XR rt tb cell off σ mx Z σ0 m0 S σ H x program bl e ks ebl kbl ρ mx := by
   obtain ⟨h1, ⟨⟨H₁, H₂, ⟨a, b, c, -⟩, h2⟩, h3⟩, h4⟩ := h
   exact ⟨h1, ⟨⟨H₁, H₂, ⟨a, b, c, rfl, fun hu ↦ ⟨⟨rfl, rfl⟩, hu⟩⟩, h2⟩, h3⟩, h4⟩
 
 /-- **The warm state at `prove_execution`'s entry**, for a pool that is set up there (`hp`): by an earlier call, or by a
 dispatch of `execute_with`. -/
-theorem warmBase_entry (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S σ H x program bl e ks ebl kbl ρ mx)
+theorem warmBase_entry [CallShape] (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S σ H x program bl e ks ebl kbl ρ mx)
     (himg : CallImage proveImageAll σ0 tb off n unit R buf cap m0) (hZ : ∀ q, Z q → ¬ InRegions proveImageAll.fixed q)
     (hu : HoleUnmapped m0.dmem)
     (hp : ¬ PoolUninit mx.dmem) :
     ∃ T pool wp sc, WarmBase σ mx tb off S 0 (fun _ ↦ False) 0 0 T pool wp cell sc ∧ GPowTablesAt σ mx.dmem ∧
-      ProveExecutionHeldPre (warmHold σ tb T pool wp sc mx.dmem) shimRepr XR rt S σ x program bl e ks ebl kbl ρ mx ∧
+      ProveExecutionHeldPre (warmHold σ tb T pool wp sc mx.dmem) callRepr XR rt S σ x program bl e ks ebl kbl ρ mx ∧
       (2 ≤ T → PoolPlaces σ T pool wp cell sc mx.dmem) :=
   warmBase_shared h.rebase himg hZ hu hp
 
@@ -153,8 +153,8 @@ theorem At118At.exec (h1 : At118At cold rt HS me (S + 8) σ T pool wp cell tb sc
 
 /-- **What the build reads is in one of the caller's objects**: the execution, the lanes' `Vec`, the program or a block
 of the program. -/
-theorem At118At.reads_in (h1 : At118At cold rt HS me (S + 8) σ T pool wp cell tb sc mx d σ1 m1) (hX : HeadRepr XR)
-    (h : ProveExecutionHeldPre HS shimRepr XR rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
+theorem At118At.reads_in [CallShape] (h1 : At118At cold rt HS me (S + 8) σ T pool wp cell tb sc mx d σ1 m1) (hX : HeadRepr XR)
+    (h : ProveExecutionHeldPre HS callRepr XR rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (hq : InRegions (buildReads proveBuildLoc m1) q) :
     ∃ o ∈ ([(reg mx .rdx, 296), (reg mx .rcx, 24), (reg mx .rsi, 216)] : List (BitVec 64 × Nat)) ++ bl,
       InRange o.1 o.2 q := by
@@ -213,8 +213,8 @@ theorem At118At.reads_in (h1 : At118At cold rt HS me (S + 8) σ T pool wp cell t
     exact ⟨_, List.mem_append_right _ hb, Nat.lt_of_lt_of_le hx (Nat.mul_le_mul_left _ hle)⟩
 
 /-- **What the build reads is off the set that the call holds.** -/
-theorem At118At.reads_off (h1 : At118At cold rt HS me (S + 8) σ T pool wp cell tb sc mx d σ1 m1) (hX : HeadRepr XR)
-    (h : ProveExecutionHeldPre HS shimRepr XR rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
+theorem At118At.reads_off [CallShape] (h1 : At118At cold rt HS me (S + 8) σ T pool wp cell tb sc mx d σ1 m1) (hX : HeadRepr XR)
+    (h : ProveExecutionHeldPre HS callRepr XR rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (hq : InRegions (buildReads proveBuildLoc m1) q) :
     ¬ HS.F q := by
   obtain ⟨o, ho, hx⟩ := h1.reads_in hX h hq
@@ -266,10 +266,10 @@ theorem WarmBaseAt.tls_fixed (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf
     ∀ i < T, ∀ q, TlsByte sc i q → ¬ InRegions proveImageAll.fixed q := W.cells
 
 /-- **The record of worker 0's thread, if it has one, is off what the build reads.** -/
-theorem At118At.thread_off (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc)
+theorem At118At.thread_off [CallShape] (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc)
     (h1 : At118At none rt (warmHold σ₀ tb T pool wp sc m₀.dmem) m₀ (S + 8) σ T pool wp cell tb sc mx d σ1 m1)
     (hX : HeadRepr XR)
-    (h : ProveExecutionHeldPre (warmHold σ₀ tb T pool wp sc m₀.dmem) shimRepr XR rt (S + hF.P + 8) σ x program bl e ks
+    (h : ProveExecutionHeldPre (warmHold σ₀ tb T pool wp sc m₀.dmem) callRepr XR rt (S + hF.P + 8) σ x program bl e ks
     ebl kbl ρ mx) (h2 : 2 ≤ T)
     (h0 : ProverAsm.Runtime.WordAt m1.dmem (onceAddr wp 0) 4 0) :
     RegionsApart [(threadOf m1.dmem wp 0, threadBytes)] (buildReads proveBuildLoc m1) := by

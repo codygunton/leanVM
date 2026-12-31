@@ -194,6 +194,34 @@ public section
 
 variable [Host] {c : DispCtx} {K : DispSite} {k : Nat} {d0 : MachineData}
 
+/-- **A leaf at the dispatch's end, but for the registers**: from a state whose first two regions are the frame and
+`IN_TASK`, a leaf that passes `endOk` is at `done` with RSP region `0`'s `16`, `IN_TASK` `0`, and memory off `IN_TASK`
+and the regions `wr` unchanged. -/
+theorem end_leaf_core {env : Env} (hwf : env.WFRo) (hb1 : env.regions[1]? = some (c.X.it, 1))
+    (hb0 : env.regions[0]? = some (c.base, K.fsz)) {kn : Reg64 → DVal → Bool} {sl : List (Nat × Nat × DVal)}
+    {wr : List Nat} {S : SState} {stop : Stop} (hok : endOk K kn sl wr S stop = true)
+    {st : MachineState} (hm : Match env S st.data) (hpc : stop.Ok env k st) :
+    st.pc = Host.addrOf (k + K.done) ∧ rspOf st.data = c.base + 16#64 ∧
+      st.data.dmem.get? c.X.it = some 0 ∧
+      (∀ q, q ≠ c.X.it → (∀ r ∈ wr, ∀ b sz, env.regions[r]? = some (b, sz) → ¬ InRange b sz q) →
+        st.data.dmem.get? q = env.mem0.get? q) := by
+  simp only [endOk, Bool.and_eq_true, decide_eq_true_eq] at hok
+  obtain ⟨⟨⟨⟨⟨hstop, hrsp⟩, hit⟩, hwi⟩, -⟩, -⟩ := hok
+  subst hstop
+  have hbase0 : env.base 0 = c.base := Env.base_eq hb0
+  refine ⟨hpc, (hm.regs .rsp _ hrsp).trans (by
+      show env.base 0 + BitVec.ofInt 64 16 = c.base + 16#64
+      rw [hbase0]; rfl), ?_, fun q hq hw ↦ ?_⟩
+  · have := hm.bytesAt_write hb1 (o := 0) (n := 1) (by decide) (wroteAt_get hit) 0 (by simp)
+    simp only [BitVec.add_zero] at this
+    rw [this, List.getElem_map, List.getElem_range]
+    show some (Sym.byteOf (BitVec.ofNat 64 0) 0) = some 0
+    decide
+  · refine get?_of_unwritten hm hwf hwi fun r hr b sz hb hin ↦ ?_
+    rcases List.mem_cons.mp hr with rfl | hr
+    · rw [hb1] at hb; cases hb; exact hq (ProverX64V3Clmul.Runtime.eq_of_inRange_one hin)
+    · exact hw r hr b sz hb hin
+
 /-- **A leaf at the dispatch's end**: from a state whose first two regions are the frame
 and `IN_TASK`, a leaf that passes `endOk` is at `done` with RSP region `0`'s `16`, `IN_TASK` `0`,
 the frame and memory off `IN_TASK` and the regions `wr` unchanged, `outRegs` the named values. -/
@@ -211,22 +239,11 @@ theorem end_leaf {env : Env} (hwf : env.WFRo)
       (∀ q, q ≠ c.X.it → (∀ r ∈ wr, ∀ b sz, env.regions[r]? = some (b, sz) → ¬ InRange b sz q) →
         st.data.dmem.get? q = env.mem0.get? q) ∧
       ∀ r ∈ K.outRegs, reg st.data r.1 = r.2.eval c d0 := by
+  obtain ⟨e1, e2, e3, e4⟩ := end_leaf_core hwf hb1 hb0 hok hm hpc
   simp only [endOk, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hok
-  obtain ⟨⟨⟨⟨⟨hstop, hrsp⟩, hit⟩, hwi⟩, hw0⟩, hout⟩ := hok
-  subst hstop
+  obtain ⟨-, hout⟩ := hok
   have hbase0 : env.base 0 = c.base := Env.base_eq hb0
-  refine ⟨hpc, (hm.regs .rsp _ hrsp).trans (by
-      show env.base 0 + BitVec.ofInt 64 16 = c.base + 16#64
-      rw [hbase0]; rfl), ?_, fun q hq hw ↦ ?_, fun r hr ↦ ?_⟩
-  · have := hm.bytesAt_write hb1 (o := 0) (n := 1) (by decide) (wroteAt_get hit) 0 (by simp)
-    simp only [BitVec.add_zero] at this
-    rw [this, List.getElem_map, List.getElem_range]
-    show some (Sym.byteOf (BitVec.ofNat 64 0) 0) = some 0
-    decide
-  · refine get?_of_unwritten hm hwf hwi fun r hr b sz hb hin ↦ ?_
-    rcases List.mem_cons.mp hr with rfl | hr
-    · rw [hb1] at hb; cases hb; exact hq (ProverX64V3Clmul.Runtime.eq_of_inRange_one hin)
-    · exact hw r hr b sz hb hin
+  refine ⟨e1, e2, e3, e4, fun r hr ↦ ?_⟩
   · have := hout r hr
     cases hs : S.reg r.1 with
     | none => rw [hs] at this; cases this

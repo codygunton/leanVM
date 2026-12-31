@@ -20,11 +20,11 @@ Nothing here is on the state after the stretch.
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Layout ProverAsm.Contract.Bus.Callees
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Build.X64 (gPowBlocks GPowTablesAt)
 open ProverAsm.Model.End (HeapBlock fieldOf EntryTypes)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverX64V3Clmul.Shim.ProveExec (hF At69 LayoutPre headPre_of headRepr_run scratch_ret frame_in)
 open ProverAsm.Model.Orch (Execution Blocks)
 
@@ -36,10 +36,10 @@ def publishVocab [Kraken.Labels] (tb : BitVec 64) (off : Nat) (σs : RtState) (m
 
 /-- **`prove_execution`'s entry** at `mx` in the run of `cpu::prove`, with `S` bytes of stack: the runtime at `σ`, the shared memory `H`, the run `e` and the lanes `ks` in the
 blocks `ebl` and `kbl`, the program's blocks `bl`. -/
-structure ExecEntry [Kraken.Labels] {Block : Type} (rt : Runtime) (V : ExecVocab) (tb : BitVec 64) (off S : Nat) (x : ProverAsm.Statement.Input)
+structure ExecEntry [CallShape] [Kraken.Labels] {Block : Type} (rt : Runtime) (V : ExecVocab) (tb : BitVec 64) (off S : Nat) (x : ProverAsm.Statement.Input)
     (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (e : Execution (EntryTypes RunTrace Block)) (ks : Blocks) (ebl kbl : List HeapBlock) (ρ : Nat)
     (σ : RtState) (H : BitVec 64 → Prop) (mx : MachineData) : Prop where
-  pre : ProveExecutionFreedPre shimRepr (runRepr Block) rt S σ x program bl e ks ebl kbl ρ mx
+  pre : ProveExecutionFreedPre callRepr (runRepr Block) rt S σ x program bl e ks ebl kbl ρ mx
   shared : SharedAt V S σ H [(reg mx .rdi, 296), (reg mx .rsi, 216), (reg mx .rdx, 296), (reg mx .rcx, 24), (reg mx .r8, 48)] mx
   apart : ∀ b ∈ bl ++ (ebl ++ kbl), ¬ Meets H b
   image : ImageHere proveImage S σ tb off mx
@@ -85,7 +85,7 @@ variable [Host] {Block : Type} {rt : Runtime} {V : ExecVocab} {tb : BitVec 64} {
   {bl ebl kbl : List HeapBlock} {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks} {ρ : Nat} {σ σ1 : RtState} {H : BitVec 64 → Prop} {mx d m1 : MachineData}
 
 /-- The entry with less stack. -/
-theorem ExecEntry.mono (E : ExecEntry rt V tb off S x program bl e ks ebl kbl ρ σ H mx) (h : S' ≤ S) : ExecEntry rt V tb off S' x program bl e ks ebl kbl ρ σ H mx := by
+theorem ExecEntry.mono [CallShape] (E : ExecEntry rt V tb off S x program bl e ks ebl kbl ρ σ H mx) (h : S' ≤ S) : ExecEntry rt V tb off S' x program bl e ks ebl kbl ρ σ H mx := by
   obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩, h13⟩ := id E.pre
   have hs : ∀ {q}, scratchRet mx S' q → scratchRet mx S q := fun hq ↦ ProverX64V3Clmul.Runtime.scratchRet_mono h1.1 h hq
   exact { E with
@@ -96,7 +96,7 @@ theorem ExecEntry.mono (E : ExecEntry rt V tb off S x program bl e ks ebl kbl ρ
     stack := fun b hb q hq hx ↦ E.stack b hb q hq (hs hx) }
 
 /-- **`LayoutPre`** at the entry. -/
-theorem ExecEntry.layoutPre (E : ExecEntry rt V tb off (S + hF.P + 8) x program bl e ks ebl kbl ρ σ H mx) : LayoutPre (S + hF.P + 8) σ mx := by
+theorem ExecEntry.layoutPre [CallShape] (E : ExecEntry rt V tb off (S + hF.P + 8) x program bl e ks ebl kbl ρ σ H mx) : LayoutPre (S + hF.P + 8) σ mx := by
   obtain ⟨⟨hrt, -, hprog, hex, -, hlive, -, -, -, -, -, hobj⟩, -⟩ := id E.pre
   obtain ⟨p1, p2, p3⟩ := hobj (reg mx .rsi, 216) (by simp)
   obtain ⟨-, r2, -⟩ := hobj (reg mx .rdi, 296) (by simp)
@@ -140,19 +140,19 @@ theorem ExecEntry.layoutPre (E : ExecEntry rt V tb off (S + hF.P + 8) x program 
     rowsLe := hsz.2 }
 
 /-- A byte that is not on the call's stack is as at the entry, at 69. -/
-theorem ExecEntry.same69 (E : ExecEntry rt V tb off (S + hF.P + 8) x program bl e ks ebl kbl ρ σ H mx) (hA : At69 mx d) {q : BitVec 64}
+theorem ExecEntry.same69 [CallShape] (E : ExecEntry rt V tb off (S + hF.P + 8) x program bl e ks ebl kbl ρ σ H mx) (hA : At69 mx d) {q : BitVec 64}
     (hs : ¬ scratchRet mx (S + hF.P + 8) q) : d.dmem.get? q = mx.dmem.get? q := by
   obtain ⟨_, _, hh, -, -⟩ := headPre_of (headRepr_run Block) E.pre
   exact hA.same q fun hx ↦ hs (scratch_ret (frame_in hh.run hx))
 
 /-- **`layout_of`'s stretch starts from the state at 69.** -/
-theorem ExecEntry.at69 (E : ExecEntry rt V tb off (S + hF.P + 8) x program bl e ks ebl kbl ρ σ H mx) (hA : At69 mx d) :
+theorem ExecEntry.at69 [CallShape] (E : ExecEntry rt V tb off (S + hF.P + 8) x program bl e ks ebl kbl ρ σ H mx) (hA : At69 mx d) :
     LayoutOfFragPre rt (S + 8) σ proveLayoutOfLoc d := by
   obtain ⟨_, _, hh, -, -⟩ := headPre_of (headRepr_run Block) E.pre
   exact hA.layoutPre hh E.layoutPre
 
 /-- **The shared memory's state at 69.** -/
-theorem ExecEntry.state69 (E : ExecEntry rt V tb off (S + hF.P + 8) x program bl e ks ebl kbl ρ σ H mx) (hA : At69 mx d) : V.Sh.At σ d.dmem H :=
+theorem ExecEntry.state69 [CallShape] (E : ExecEntry rt V tb off (S + hF.P + 8) x program bl e ks ebl kbl ρ σ H mx) (hA : At69 mx d) : V.Sh.At σ d.dmem H :=
   V.Sh.step E.shared.1 ⟨rfl, rfl⟩ (E.at69 hA).2.2.2.1.2.2.1 (fun p hp ↦ E.same69 hA (E.shared.2 p (.inl hp)).1) (fun p hp ↦ (V.Sh.off E.shared.1 p hp).2.1)
     (fun _ hb _ ↦ hb) fun _ hb ↦ .inl hb
 
