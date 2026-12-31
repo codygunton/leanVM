@@ -16,6 +16,7 @@ public import ProverAsm.P02CertSrc.NoAlias
 public import ProverAsm.P02CertSrc.Entries
 public import ProverAsm.P02CertSrc.TargetImage
 public import ProverAsm.P02CertSrc.Statics
+public import ProverAsm.P02CertSrc.Coverage
 public import ProverAsm.P02CertSrc.LinkedPlacesImg
 public import Bridge.ProverAsm.StatementX64.FunctionsMore
 public import Bridge.ProverAsm.StatementX64.Rodata
@@ -43,6 +44,7 @@ For the bytes `bs`:
 - `places`: `LinkedPlacesOf`, the four fields of the frozen `LinkedPlaces` on main's images (jump tables near, relocated tables placed, jump tables apart, statics off 0), in the host of the layout;
 - `targets`: `imageOk` for `targetImage` (`TargetImage.lean`, from the held `P02M`): the 88 pointers, the 16 jump distances and the 3,016 plain bytes of the held relocated tables that no list of `proveImageAll` or `execOnly` has (for example `WHIR_QUERIES`, which `pcs::open` reads: its first pointer must lead to the counts 223, 56, 30). `ProverAsm.P02Cert.RefusedTargets` refuses each pointer (addend raised), each jump distance (one byte) and each plain table (one byte) changed once, and `WHIR_QUERIES` led to 112, 45, 27;
 - `statics`: `staticsOk` (held `P02M`; the old checker\'s `x64StaticExtCheck`, `x64DataAlignCheck` and first bytes): each static of `proveImageAll` is off 0 in a writable segment off `PT_GNU_RELRO` and the dynamic section, the first bytes of the listed statics (`staticBytes`), the words the loader fills with an address (`staticWords`), the two symbols they name, and the guard key at a multiple of 8. `ProverAsm.P02Cert.Statics` refuses one changed first byte of each static with file bytes and one raised address word of each listed word;
+- `covered`: every item of the held relocated tables, statics and tables that only a word names (`heldTables`, 175 tables) is reached by a test of `images`, `targets` or `statics` (`untiedNamed`), except those in `notTied` (none); and every function section has code (`hasCode`). Rodata is covered by `wholes`, which is for every table of the pinned lists. `ProverAsm.P02Cert.Coverage` refuses the held tables with the tests of `targetImage` taken away, with the statics' taken away, and with one plain byte of each table changed;
 - `header`: the first `PT_LOAD` maps the ELF header at the address 0 (`headerAtZero`), and every function is at a multiple of 16;
 - `images`: each object of the two images (`proveImageAll`, `execOnly`) is in the file at the layout's address (`imageOk`);
 - `code`: each section with an instruction is in the file: its range can be executed and not written, no relocation touches it, and main's `matchX64Program` accepts the bytes of each stretch
@@ -95,6 +97,7 @@ structure LinkedFileFacts (bs : ByteArray) (fs : List FnAt) (ts : List TabAt) (X
   statics : ∀ f, NativeRustc.Binary.Elf64.parse bs = .ok f → staticsOk f (layoutAddr (specOf fs ts) (layOf fs ts) Xs) = true
   targets : ∀ f, NativeRustc.Binary.Elf64.parse bs = .ok f → imageOk f (layoutAddr (specOf fs ts) (layOf fs ts) Xs) targetImage = true
   header : ∀ f, NativeRustc.Binary.Elf64.parse bs = .ok f → headerAtZero f = true ∧ ∀ a ∈ (layOf fs ts).codeAddrs, a % 16 = 0
+  covered : untiedNamed = notTied ∧ (fs.map fnSec).all hasCode = true
 
 end
 
