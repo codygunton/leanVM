@@ -22,9 +22,9 @@ Not trusted, not used (`Run.lean`). The machine of a thread (`arch`):
   is a streaming store (`pass`), so a later plain store can become visible before an older streaming one: weakly
   ordered, SDM vol. 3A, 9.2.2. `sfence` appends a marker entry (`fence`) that nothing passes and that passes
   nothing; it does not hold the thread back, so later loads run early. `mfence` and locked instructions drain the
-  whole buffer, streaming stores included: Intel SDM vol. 3A, 9.2.2; AMD64 APM vol. 1 and 2, "Locked Instructions" (a
-  locked instruction or `xchg` completes after all previous reads and writes and before subsequent ones); AMD's Zen 5
-  optimization guide (a lock closes write combining).
+  whole buffer, streaming stores included: Intel SDM vol. 3A, 8.2.2; AMD64 APM vol. 2, 7.1.3 ("Locked
+  Instructions"). By APM vol. 2, 7.1.2 write-combining writes may pass other writes, so a job's `sfence` after its
+  streaming stores stays the job's obligation; on `drain`'s exit path (directive 104) no lock follows the last job.
 - **A library call** (`lib`) is one step of its contract at the thread's OWN thread pointer (`Call tb`), from its
   view: it may start with the thread's own writes still buffered. Its writes are buffered as one group, one entry per
   byte, by ANY list of bytes that turns the view into the call's end and touches only its footprint `wr` and the
