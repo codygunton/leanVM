@@ -72,23 +72,30 @@ theorem LibDf.of_contracts {Sw : Nat} {cell : BitVec 64} (hk : DfKept) (h : Runt
 section
 variable {E Stp : MachineState → Prop} {S' b : Nat}
 
-/-- `POOL`'s contract with named ends, with more stack. -/
-theorem PoolInitIn.up (h : PoolInitIn E rt S tb off) (hle : S ≤ S') : PoolInitIn E rt S' tb off :=
-  fun σ T m hm ↦ (h σ T m <| by
-    obtain ⟨a, tl, ti, wi, t, lt, u, np, sp, ov, mp, nw, ns, ga, st, er, r⟩ := hm
-    exact ⟨RtPre.down hle a, tl, ti, wi, t, lt, u, np, PoolInitSep.down a.1 hle sp, OnceVtable.down a.1 hle ov, mp, nw,
-      fun p hp ↦ ⟨fun hs ↦ (ns p hp).1 (scratch_mono a.1 hle hs), (ns p hp).2⟩, ga,
-      fun hT ↦ let ⟨x, y, z, sr, si, sl, im, wi⟩ := st hT
-        ⟨x, y, z, StaticsReady.down a.1 hle sr, SpawnHooksIndex.down a.1 hle si, PoolSlots.down a.1 hle sl, PoolImage.down a.1 hle im,
-          WorkerImage.down a.1 hle wi⟩, OnceErrnoSlot.down a.1 hle er, r⟩).mono
-    fun _ h ↦ h.imp_left fun ⟨h1, h2, ⟨σ', p, wp, a, tl, b, c, d, al, cl, su, e, f, g, r⟩, hdf⟩ ↦
-      ⟨h1, h2, ⟨σ', p, wp, RtPost.up hm.1.1 hle a, tl, b, c, d, al, cl, su,
+/-- The setup's precondition, with less stack. -/
+theorem _root_.ProverAsm.Runtime.PoolInitPre.down {σ : RtState} {T : Nat} {m : MachineData} (hle : S ≤ S') (hm : PoolInitPre rt S' σ T tb off m) : PoolInitPre rt S σ T tb off m := by
+  obtain ⟨a, tl, ti, wi, t, lt, u, np, sp, ov, mp, nw, ns, ga, st, er, r⟩ := hm
+  exact ⟨RtPre.down hle a, tl, ti, wi, t, lt, u, np, PoolInitSep.down a.1 hle sp, OnceVtable.down a.1 hle ov, mp, nw,
+    fun p hp ↦ ⟨fun hs ↦ (ns p hp).1 (scratch_mono a.1 hle hs), (ns p hp).2⟩, ga,
+    fun hT ↦ let ⟨x, y, z, sr, si, sl, im, wi⟩ := st hT
+      ⟨x, y, z, StaticsReady.down a.1 hle sr, SpawnHooksIndex.down a.1 hle si, PoolSlots.down a.1 hle sl, PoolImage.down a.1 hle im,
+        WorkerImage.down a.1 hle wi⟩, OnceErrnoSlot.down a.1 hle er, r⟩
+
+/-- The setup's return, with more stack. -/
+theorem _root_.ProverAsm.Runtime.PoolInitPost.up {σ : RtState} {T : Nat} {m m' : MachineData} (hle : S ≤ S') (hm : PoolInitPre rt S' σ T tb off m)
+    (h : ∃ σ' p wp, PoolInitPost rt S off σ T m m' σ' p wp) : ∃ σ' p wp, PoolInitPost rt S' off σ T m m' σ' p wp := by
+  obtain ⟨σ', p, wp, a, tl, b, c, d, al, cl, su, e, f, g, r⟩ := h
+  exact ⟨σ', p, wp, RtPost.up hm.1.1 hle a, tl, b, c, d, al, cl, su,
         fun q hq ↦ let ⟨x, y, _⟩ := e q hq; ⟨x, y, not_scratchRet_of_fresh hm.1 x⟩, f,
         fun i h1 h2 ↦ let ⟨sa, hc, hw, hl⟩ := g i h1 h2
           ⟨sa, fun q hr ↦ let ⟨x, y, _, z, w⟩ := hc q hr
             ⟨x, y, not_scratchRet_of_fresh hm.1 x, z, w⟩,
             fun q hr ↦ let ⟨x, mp, y, _, z, w⟩ := hw q hr
-            ⟨x, mp, y, not_scratchRet_of_fresh hm.1 x, z, w⟩, hl⟩, r⟩, hdf⟩
+            ⟨x, mp, y, not_scratchRet_of_fresh hm.1 x, z, w⟩, hl⟩, r⟩
+
+/-- `POOL`'s contract with named ends, with more stack. -/
+theorem PoolInitIn.up (h : PoolInitIn E rt S tb off) (hle : S ≤ S') : PoolInitIn E rt S' tb off :=
+  fun σ T m hm ↦ (h σ T m (hm.down hle)).mono fun _ h ↦ h.imp_left fun ⟨h1, h2, h3, hdf⟩ ↦ ⟨h1, h2, PoolInitPost.up hle hm h3, hdf⟩
 
 /-- **`TOPOLOGY`'s contract with the flag, with more stack.** -/
 theorem _root_.ProverAsm.Runtime.Topo.TopologyInitDfIn.up (h : Topo.TopologyInitDfIn Stp rt S tb) (hle : S ≤ S') : Topo.TopologyInitDfIn Stp rt S' tb :=
