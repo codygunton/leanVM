@@ -49,10 +49,15 @@ private theorem within_inv {Rd Wr : BitVec 64 → Prop} {d0 : DataMem} (h : Even
   | step s mid hs _ ih =>
     exact fun h0 ↦ .step _ _ ⟨h0, (step1Acc_frame hs).all⟩ fun s' h' ↦ ih s' h'.1 fun p hp ↦ (h'.2 p hp).trans (h0 p hp)
 
+/-- **Each state of a run that writes only `Wr` up to a state with `P`** has the other bytes of the start, or it comes after such a state, which has them. -/
+theorem runs_past {Rd Wr : BitVec 64 → Prop} (h : Eventually (step1Acc Rd Wr Host.exe) P s) (hr : Runs Host.exe s st) :
+    SameOutside s.data.dmem st.data.dmem Wr ∨ ∃ p, (P p ∧ SameOutside s.data.dmem p.data.dmem Wr) ∧ Runs Host.exe p st :=
+  each_state (within_inv (d0 := s.data.dmem) h fun _ _ ↦ rfl) hr
+
 /-- **Each state of a run that writes only `Wr`** has the other bytes of the start, where the run ends in a state that it does not leave. -/
 theorem runs_within {Rd Wr : BitVec 64 → Prop} (h : Eventually (step1Acc Rd Wr Host.exe) P s) (hP : ∀ p, P p → step1 Host.exe p (· = p)) (hr : Runs Host.exe s st) :
     SameOutside s.data.dmem st.data.dmem Wr := by
-  rcases each_state (within_inv (d0 := s.data.dmem) h fun _ _ ↦ rfl) hr with h | ⟨p, ⟨hp, h⟩, hr⟩
+  rcases runs_past h hr with h | ⟨p, ⟨hp, h⟩, hr⟩
   · exact h
   · rw [runs_fixed hr (hP p hp)]
     exact h
