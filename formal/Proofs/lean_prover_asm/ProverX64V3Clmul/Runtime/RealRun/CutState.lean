@@ -37,7 +37,7 @@ def freedOf (s0 s : Stop) : List (BitVec 64 × Nat) := (goneOf (s0.liveBV.getD [
 /-- `LooseF` for each byte of the region: it is in no data region but the runtime's at `s0`, and off the threads' variables and the live blocks but the workers' lines and `fr`. -/
 def looseB (R : Rec) (s0 : Stop) (fr : List (BitVec 64 × Nat)) (r : BitVec 64 × Nat) : Bool :=
   let taken := lineRanges s0 ++ fr
-  runtimeOrFreshB R s0 r && regionsApartB [r] ((s0.liveBV.getD []).filter fun b ↦ !(apartB r.1 r.2 b.1 b.2 || taken.contains b)) && regionsApartB [r] s0.tlsRanges
+  runtimeOrFreshB R s0 r && regionsApartB [r] ((s0.liveBV.getD []).filter fun b ↦ !(noWrapB b.1 b.2 && apartB r.1 r.2 b.1 b.2 || taken.contains b)) && regionsApartB [r] s0.tlsRanges
 
 /-- Where the memory may differ (`PastLAt.same`), but the runtime's and what is unmapped. -/
 def cutFree (R : Rec) (s0 : Stop) (S : Nat) (fr : List (BitVec 64 × Nat)) : List (BitVec 64 × Nat) :=
@@ -52,8 +52,8 @@ def pastParts (R : Rec) (s0 s : Stop) (S : Nat) (taken : List (BitVec 64 × Nat)
   let live0 := s0.liveBV.getD []; let live := s.liveBV.getD []; let own0 := s0.ownRanges R; let fr := freedOf s0 s; let T := s0.threadCount; let free := cutFree R s0 S fr
   [("rt: RtAt", fun _ ↦ rtPreB R s 8), ("rt: PoolReady", fun _ ↦ poolReadyB R s && s.startedB),
     ("rt: the pool is at its place", fun _ ↦ decide (s.threadCount = T ∧ s.pool = s0.pool ∧ s.workers = s0.workers ∧ s.workerIdCell = s0.workerIdCell)),
-    ("rt: the pool's memory is the start's", fun _ ↦ (poolRanges s).all (poolRanges s0).contains), ("rt: the threads are the same", fun _ ↦ s.threads.map (·.fsBase) == s0.threads.map (·.fsBase) &&
-      (List.range s0.threads.length).all fun i ↦ s.started i == s0.started i && (!s.started i || s.threadRec i == s0.threadRec i)),
+    ("rt: the threads are the same", fun _ ↦ s.threads.map (·.fsBase) == s0.threads.map (·.fsBase) &&
+      (List.range T).all fun i ↦ s.started i == s0.started i && (!s.started i || (s.threadRec i == s0.threadRec i && wordAtB s0 (onceAddr s0.workers i) 4 0))),
     ("live, sub: a freed block is one that the build takes", fun _ ↦ fr.all taken.contains), ("own: the runtime's regions", fun _ ↦ (s.ownRanges R).all (runtimeOrFreshB R s0)),
     ("own: the threads' variables", fun _ ↦ s0.tlsRanges.all s.tlsRanges.contains), ("lines", fun _ ↦ (lineRanges s).all fun r ↦ r.2 == 0 || looseB R s0 fr r),
     ("new", fun _ ↦ (goneOf live live0).all (looseB R s0 fr)), ("hole", fun _ ↦ fits s.dataRegions && holeB s),
