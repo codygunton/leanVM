@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """gen.py [--check] [--elf FILE] [--out DIR]: the certificate of the linked prover as plain Lean text in the folder OUT; `--check` compares instead of writing.
 
-Python computes the literals: **`objdump`, `readelf` and Lean's own parser (`ParseData.lean`) only propose them; the kernel checks each against the file's tree and trusts none of these tools.** From the file (elf.py), `objdump`/`readelf` and the pinned assembly (../data.py), and the names in the statement's lists
-(the lists of the statement, which `Lists.lean` prints). Two Lean programs of this folder print what Lean computes (`Lists.lean`, `ParseData.lean`); nothing here has trust: the kernel tests each literal. Forms in the text:
+Python computes the literals: **`objdump`, `readelf` and Lean's own parser (`cli/P02CertParseData.lean`) only propose them; the kernel checks each against the file's tree and trusts none of these tools.** From the file (elf.py), `objdump`/`readelf` and the pinned assembly (../data.py), and the names in the statement's lists
+(the lists of the statement, which `cli/P02CertLists.lean` prints). Two Lean programs of this folder print what Lean computes (`cli/P02CertLists.lean`, `cli/P02CertParseData.lean`); nothing here has trust: the kernel tests each literal. Forms in the text:
 - a number is a raw literal `(nat_lit n)` and a constructor has its own name: `.node 5 …` with numerals takes twice the time;
 - a list of small numbers or of bytes is one hexadecimal number, `hexL` or `hexB` (HexList.lean);
 - a closed equation is `by kernel_rfl`, a test is `by decide +kernel`."""
@@ -463,7 +463,7 @@ theorem file {{f : File}} (h : FileTab f S.C) (hp : f.phdrs = S.ph) :
         m.t.append('\n/-- The first byte of a `Once` word changed (it must be 3, `Complete`): the first values are refused. -/\n'+wrap(f'theorem once_byte : valuesK (staticWordK (flipC S.C {N(po)}) S.ph lk proveImageAll) (cellWordK (flipC S.C {N(po)}) S.ph lk {k} proveImageAll) proveImageAll = false := by')+'\n  decide +kernel\n')
         m.t.append('\n#guard_axioms table_byte\n#guard_axioms image_byte\n#guard_axioms row_address\n#guard_axioms block_place\n#guard_axioms segments_twice\n#guard_axioms name_address\n#guard_axioms name_good\n#guard_axioms once_byte\n')
     def parse_part(c):
-        """The parser's part: what the bridge's parser reads of the file (`ParseData.lean`), as literals, and the kernel's test that the parser accepts the tree and returns them."""
+        """The parser's part: what the bridge's parser reads of the file (`cli/P02CertParseData.lean`), as literals, and the kernel's test that the parser accepts the tree and returns them."""
         rows={}
         for l in c.parse_text.splitlines():
             k,*xs=l.split(' '); rows.setdefault(k,[]).append([int(x) for x in xs])
@@ -893,14 +893,14 @@ def pinned(elfp,asm,repo):
 
 def lean_run(name,pkg,*args):
     """What a Lean program of this folder prints (its imports must be built)."""
-    r=subprocess.run(['lake','env','lean','--run',H+'/'+name,*args],cwd=pkg,capture_output=True,text=True)
+    r=subprocess.run(['lake','env','lean','--run',name,*args],cwd=pkg,capture_output=True,text=True)
     if r.returncode: raise SystemExit(f'gen.py: {name} failed:\n'+r.stdout+r.stderr)
     return r.stdout
 
 def make(elfp,asm,repo,pkg):
     pinned(elfp,asm,repo)
-    lines,un,facts=data.lines(elfp,asm,repo); L=layout.lists(lean_run('Lists.lean',pkg)); f=elf.File(open(elfp,'rb').read())
-    X=layout.Layout(*layout.sections(lines,un,L,repo,asm),L); c=Cert(f,X,L); c.parse_text=lean_run('ParseData.lean',pkg,elfp); c.parse_tls=[int(x) for x in [l for l in c.parse_text.splitlines() if l.startswith('tls ')][0].split()[1:]][1]; c.names=layout.re.findall(r'"([^"]+)"',layout.re.search(r'def stopEntries.*?\]\n',open(repo+'/formal/Bridge/ProverAsm/Statement/Runtime/Basic.lean').read(),layout.re.S)[0]); c.all(); return c
+    lines,un,facts=data.lines(elfp,asm,repo); L=layout.lists(lean_run('cli/P02CertLists.lean',pkg)); f=elf.File(open(elfp,'rb').read())
+    X=layout.Layout(*layout.sections(lines,un,L,repo,asm),L); c=Cert(f,X,L); c.parse_text=lean_run('cli/P02CertParseData.lean',pkg,elfp); c.parse_tls=[int(x) for x in [l for l in c.parse_text.splitlines() if l.startswith('tls ')][0].split()[1:]][1]; c.names=layout.re.findall(r'"([^"]+)"',layout.re.search(r'def stopEntries.*?\]\n',open(repo+'/formal/Bridge/ProverAsm/Statement/Runtime/Basic.lean').read(),layout.re.S)[0]); c.all(); return c
 
 if __name__=='__main__':
     import argparse
