@@ -15,6 +15,7 @@ The walk's runtime owns the shared memory (`plainRt rt Sh'`). At 244 the proof t
 
 - `real_of_walk`: the real runtime at a point of the walk; `realAt_of_walk`: with the image, `RealAt`;
 - `EoDone`: what the dispatch leaves of the events' and the table's blocks, for the walk past 381;
+- **`dispatch_381_of`**: the dispatch for a shared memory with `PoolOf W`;
 - **`dispatch_381`**, **`planDispatchP`**: the interface `PlanDispatchP` of the parts' loop, and `TOPOLOGY` at 381.
 -/
 
@@ -27,6 +28,7 @@ open ProverAsm.Statement.Commit.X64 (InRegions)
 open ProverAsm.Statement.TranscriptTier (Region)
 open ProverAsm.Model.End (HeapBlock)
 open ProverAsm.Model.Execute (RHint numberTask)
+open ProverX64V3Clmul.DispKit (PoolEndsOf)
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
 open ProverX64V3Clmul.Execute.ExecOnce.Disp (eoK)
 
@@ -167,14 +169,14 @@ section
 variable [Host] {rt : Runtime} {k : Nat} {c : Call} {nc : Nat} {hs : List (Nat × List RHint)} {ctrl : BitVec 64} {N : Nat} {tb cell : BitVec 64} {off Sd St Sp : Nat}
   {σs σe : RtState} {ms : MachineData} {R : BitVec 64 → Prop} {Sh' : Shared} {g : Nat → BitVec 64} {st : MachineState}
 
-/-- **`dispatch_381` for the stops of a call in the memory `w`** (`StartStopsAt`; `hw`: in each state of the dispatch, a `TOPOLOGY` that is not set was not set in `w`). -/
-theorem dispatch_381_at (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) (hl : EoLabRo c) (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) (hdk : DfKept)
-    {Stp Cs : MachineState → Prop} {w : DataMem} (hset : StartStopsAt ProverX64V3Clmul.Runtime.AllocAbort Stp rt tb off ms w) (hw : ∀ r Hq d, Sh'.At r d Hq → TopoCold d → TopoCold w) (hcs : ∀ st, Cs st → Stp st) (hSt : rt.budget ≤ St ∧ St + 8 ≤ c.S) (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hpool : PoolInitSpec rt Sp tb off) (hf : c.fr.rt = plainRt rt Sh') (hI : EoImage c tb off σe)
+/-- **`dispatch_381_at` for a shared memory with `PoolOf W`** (`hp0`: it says so at each state): it holds at 381 too, if a new pool is in `W` (`hW`). `hlink`: the link takes only steps to a memory with `PoolOf W`. -/
+theorem dispatch_381_of (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) (hl : EoLabRo c) (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) (hdk : DfKept)
+    {Stp Cs : MachineState → Prop} {w : DataMem} {W : BitVec 64 → Prop} (hW : PoolUninit ms.dmem → PoolEndsOf W Stp rt tb off) (hp0 : ∀ r Hq d, Sh'.At r d Hq → PoolOf W d) (hset : StartStopsAt ProverX64V3Clmul.Runtime.AllocAbort Stp rt tb off ms w) (hw : ∀ r Hq d, Sh'.At r d Hq → TopoCold d → TopoCold w) (hcs : ∀ st, Cs st → Stp st) (hSt : rt.budget ≤ St ∧ St + 8 ≤ c.S) (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hpool : PoolInitSpec rt Sp tb off) (hf : c.fr.rt = plainRt rt Sh') (hI : EoImage c tb off σe)
     (hR : ReadsOff c R) (hRm : ∀ q, R q → (c.m0.dmem.get? q).isSome) (hRg : ∀ q, R q → GotApart q 1) (hM : HintMapAt R c.m0.dmem c.prog hs ctrl N)
     (hcnt : (hs.flatMap (·.2)).length < 2 ^ 32) (hro : EoPlanRo c) (hvt : EoVt c) (hSd : Sd + drainFrame ≤ c.S) (hbud : rt.budget ≤ Sd + drainFrame) (hst : StopsOk Cs)
     (hd : DrainSpecMachine rt Sd cell off) (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFn rt Sd tb' Cs)
     (hlink : ∀ r Hq L d, c.fr.RtNow (plainView r Hq) L d → c.fr.Keeps d → Sh'.At r d.dmem Hq →
-      HeldLink Sh' (readyVocab tb cell off σs ms) rt (InRegions (proveImage.writable ++ proveImage.cells tb)) r d Hq)
+      HeldLinkOf (PoolOf W) Sh' (readyVocab tb cell off σs ms) rt (InRegions (proveImage.writable ++ proveImage.cells tb)) r d Hq)
     (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ bl E ph, PlanParts R c nc hs (EoMem R c nc hs ctrl N (postG g) E ph) (fun _ ↦ False) bl (postG g) E
       (EoDone c nc hs ctrl N (postG g) E) ph ∧ PlanDone k c nc hs (EoMem R c nc hs ctrl N (postG g) E ph) (fun _ ↦ False) bl (postG g) st' ∧
@@ -201,7 +203,7 @@ theorem dispatch_381_at (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc 
     rwa [show q + BitVec.ofNat 64 0 = q from BitVec.add_zero q] at this
   have R0 : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem := realAt_of_walk he hI hrt hk hrt0 hs' hsV hHq hX fixed_same
   have hrt' : c.fr.RtNow (plainView r Hq) (eoBlks g hs bl) st.data := hrt
-  refine (plan_381_start_at hp' he he2 hvn hdk hset (hw _ _ _ hs') hcs hSt hSp htopo hpool hA R0 hHq hrt' hk (.of_map hR hM hcnt) hM (.of_map hRg hM) hro hvt hSd hbud hst hd hL hcl).mono fun s1 h1 ↦ h1.imp_right fun D ↦ ?_
+  refine (plan_381_start_of hW hp' he he2 hvn hdk hset (hw _ _ _ hs') hcs hSt hSp htopo hpool hA R0 hHq hrt' hk (.of_map hR hM hcnt) hM (.of_map hRg hM) hro hvt hSd hbud hst hd hL hcl).mono fun s1 h1 ↦ h1.imp_right fun ⟨D, go⟩ ↦ ?_
   obtain ⟨r1, H1, d1, T, Fd, Nm, r2, H2, bs, ph, E, hNm, J⟩ := D.done
   have hwH : ∀ q, (eoPlan c g hs.length).Slots 0 (eoPlan c g hs.length).tasks q → c.fr.Heapish q ∧ ¬ Hq q := fun q hq ↦ by
     have hin := slot_in hq
@@ -211,8 +213,8 @@ theorem dispatch_381_at (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc 
     exact hrt'.heapish hb i hi
   have hla := hrt0.2.1
   have hl0 := fdOf_live hsV
-  obtain ⟨Hq', hback⟩ := moved_back he hf hrt' hk hrt0 hsV hP.df hsub hstep (fun q hq ↦ (hwH q hq).2) E J
-  obtain ⟨W, mv⟩ := moved_mv hla hsV E J
+  obtain ⟨Hq', hback⟩ := moved_back_of (go (hp0 _ _ _ hs')) he hf hrt' hk hrt0 hsV hP.df hsub hstep (fun q hq ↦ (hwH q hq).2) E J
+  obtain ⟨_, mv⟩ := moved_mv hla hsV E J
   -- what the dispatch may take was heap at the entry
   have src : ∀ {q}, Source r st.data (FdOf (readyVocab tb cell off σs ms) r st.data H) q → c.fr.Heapish q := fun {q} hq ↦ by
     rcases hq with hq | hq | ⟨b, hb, hin⟩
@@ -394,6 +396,21 @@ theorem dispatch_381_at (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc 
     exact ⟨_, h1, by omega⟩
   · exact topoIs_at J.topo E.topo
 
+/-- **`dispatch_381` for the stops of a call in the memory `w`** (`StartStopsAt`; `hw`: in each state of the dispatch, a `TOPOLOGY` that is not set was not set in `w`). -/
+theorem dispatch_381_at (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) (hl : EoLabRo c) (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) (hdk : DfKept)
+    {Stp Cs : MachineState → Prop} {w : DataMem} (hset : StartStopsAt ProverX64V3Clmul.Runtime.AllocAbort Stp rt tb off ms w) (hw : ∀ r Hq d, Sh'.At r d Hq → TopoCold d → TopoCold w) (hcs : ∀ st, Cs st → Stp st) (hSt : rt.budget ≤ St ∧ St + 8 ≤ c.S) (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hpool : PoolInitSpec rt Sp tb off) (hf : c.fr.rt = plainRt rt Sh') (hI : EoImage c tb off σe)
+    (hR : ReadsOff c R) (hRm : ∀ q, R q → (c.m0.dmem.get? q).isSome) (hRg : ∀ q, R q → GotApart q 1) (hM : HintMapAt R c.m0.dmem c.prog hs ctrl N)
+    (hcnt : (hs.flatMap (·.2)).length < 2 ^ 32) (hro : EoPlanRo c) (hvt : EoVt c) (hSd : Sd + drainFrame ≤ c.S) (hbud : rt.budget ≤ Sd + drainFrame) (hst : StopsOk Cs)
+    (hd : DrainSpecMachine rt Sd cell off) (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFn rt Sd tb' Cs)
+    (hlink : ∀ r Hq L d, c.fr.RtNow (plainView r Hq) L d → c.fr.Keeps d → Sh'.At r d.dmem Hq →
+      HeldLink Sh' (readyVocab tb cell off σs ms) rt (InRegions (proveImage.writable ++ proveImage.cells tb)) r d Hq)
+    (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ bl E ph, PlanParts R c nc hs (EoMem R c nc hs ctrl N (postG g) E ph) (fun _ ↦ False) bl (postG g) E
+      (EoDone c nc hs ctrl N (postG g) E) ph ∧ PlanDone k c nc hs (EoMem R c nc hs ctrl N (postG g) E ph) (fun _ ↦ False) bl (postG g) st' ∧
+        ∃ T < 2 ^ 64, TopologyAt T st'.data.dmem) st :=
+  dispatch_381_of (W := fun _ ↦ True) hp' he he2 hl hvn hdk (fun hu ↦ ⟨fun hS hs hc ↦ ((hset.pool hu).run hS hs hc).of_true⟩) (fun _ _ _ _ _ _ _ ↦ trivial) hset hw hcs hSt hSp htopo hpool hf hI hR hRm hRg hM hcnt hro hvt hSd hbud hst hd hL hcl
+    (fun r Hq L d h1 h2 h3 ↦ (hlink r Hq L d h1 h2 h3).of) hA
+
 /-- **`Plan::new`'s dispatch in the walk**: a stop, or 381 with the parts, and `TOPOLOGY` detected. `hlink`: the walk's shared memory at 244 holds the ready state and takes its steps. -/
 theorem dispatch_381 (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) (hl : EoLabRo c) (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) (hdk : DfKept)
     {Stp Cs : MachineState → Prop} (hset : StartStops ProverX64V3Clmul.Runtime.AllocAbort Stp rt tb off ms) (hcs : ∀ st, Cs st → Stp st) (hSt : rt.budget ≤ St ∧ St + 8 ≤ c.S) (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hpool : PoolInitSpec rt Sp tb off) (hf : c.fr.rt = plainRt rt Sh') (hI : EoImage c tb off σe)
@@ -423,6 +440,7 @@ theorem planDispatchP (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs
 
 end
 
+#guard_axioms dispatch_381_of
 #guard_axioms dispatch_381
 #guard_axioms planDispatchP
 

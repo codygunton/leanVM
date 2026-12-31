@@ -167,7 +167,8 @@ theorem lone_done {m0 : MachineData} (he : Entry c) (R : RealAt rt c tb off (rea
       perm := hperm
       parts := fun t ht ↦ ?_
       same := fun q h1 h2 h3 h4 h5 ↦ ?_
-      topo := fun q hq ↦ same q ((hm q).2 (.inl (.inr (.inl ⟨(topologyLabel, 24), by decide +kernel, hq⟩)))) }
+      topo := fun q hq ↦ same q ((hm q).2 (.inl (.inr (.inl ⟨(topologyLabel, 24), by decide +kernel, hq⟩))))
+      pool := fun q hq ↦ same q ((hm q).2 (.inl (.inr (.inl ⟨(poolLabel, 16), by decide +kernel, hq⟩)))) }
   · by_cases hl : b ∈ r1.live
     · by_cases hx : Meets H1 b
       · exact .inr (.inr hx)

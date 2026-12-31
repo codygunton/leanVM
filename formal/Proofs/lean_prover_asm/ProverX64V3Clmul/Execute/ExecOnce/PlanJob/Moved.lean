@@ -8,7 +8,7 @@ import ProverAsm.Heavy
 # `execute_once` (x86-64): `Plan::new`'s dispatch as one step of the shared memory (244 to 381)
 
 - `Moved.step`: the setups and the job together are one `SharedStep` from 244, with the shared memory's own names of what may be written and freed;
-- `HeldLink`: what the walk's shared memory `Sh'` owes for such a step: it holds the state of `V`, and takes a step of `V`;
+- `HeldLinkOf Q`, `HeldLink`: what the walk's shared memory `Sh'` owes for such a step (to a memory with `Q`): it holds the state of `V`, and takes a step of `V`;
 - **`Moved.back`**: the walk's runtime after the dispatch (`rtNow_back`), the parts' blocks among the function's.
 -/
 
@@ -29,8 +29,14 @@ def FdOf [Kraken.Labels] (V : ExecVocab) (r : RtState) (d : MachineData) (H : Bi
 def WrOf (c : Call) (Wr : BitVec 64 → Prop) (q : BitVec 64) : Prop := OnStk c q ∨ Wr q
 
 /-- **The walk's shared memory `Sh'` at a dispatch**, where it holds the bytes `Hq`: a state of `V` with some bytes `H`, each held byte of it in `Hq`; the image's bytes `X` are
-of `Hq` and in no live block; and after a step of `V` that writes none of `Hq` beside what `V` names, `Sh'` holds again with bytes `Hq'`: the held bytes of `V` and old ones that the
+of `Hq` and in no live block; and after a step of `V` to a memory with `Q` that writes none of `Hq` beside what `V` names, `Sh'` holds again with bytes `Hq'`: the held bytes of `V` and old ones that the
 step could not take. -/
+def HeldLinkOf [Kraken.Labels] (Q : DataMem → Prop) (Sh' : Shared) (V : ExecVocab) (rt : Runtime) (X : BitVec 64 → Prop) (r : RtState) (d : MachineData) (Hq : BitVec 64 → Prop) : Prop :=
+  (∀ q, X q → Hq q ∧ ∀ b ∈ r.live, ¬ InRange b.1 b.2 q) ∧ ∃ H, V.Sh.At r d.dmem H ∧ (∀ q, HeldMem r H q → Hq q) ∧ ∀ r' d' H' W, Q d'.dmem → (∀ p, W p → ¬ Hq p) →
+    SharedStep V rt 0 r r' H H' W (fun b ↦ b ∈ ([] : List HeapBlock) ∨ V.frees r d.dmem H b) d d' → ∃ Hq', Sh'.At r' d'.dmem Hq' ∧ (∀ q, HeldMem r' H' q → Hq' q) ∧
+      (∀ q, Hq' q → HeldMem r' H' q ∨ Hq q ∧ ¬ Source r d (FdOf V r d H) q) ∧ ∀ q, Hq q → HeldMem r H q ∨ Hq' q
+
+/-- **`HeldLinkOf` for a step to each memory.** -/
 def HeldLink [Kraken.Labels] (Sh' : Shared) (V : ExecVocab) (rt : Runtime) (X : BitVec 64 → Prop) (r : RtState) (d : MachineData) (Hq : BitVec 64 → Prop) : Prop :=
   (∀ q, X q → Hq q ∧ ∀ b ∈ r.live, ¬ InRange b.1 b.2 q) ∧ ∃ H, V.Sh.At r d.dmem H ∧ (∀ q, HeldMem r H q → Hq q) ∧ ∀ r' d' H' W, (∀ p, W p → ¬ Hq p) →
     SharedStep V rt 0 r r' H H' W (fun b ↦ b ∈ ([] : List HeapBlock) ∨ V.frees r d.dmem H b) d d' → ∃ Hq', Sh'.At r' d'.dmem Hq' ∧ (∀ q, HeldMem r' H' q → Hq' q) ∧
@@ -43,6 +49,9 @@ public section
 section
 variable [Kraken.Labels] {rt : Runtime} {c : Call} {tb : BitVec 64} {off T : Nat} {V : ExecVocab} {r r1 r2 : RtState} {H H1 H2 : BitVec 64 → Prop} {d0 d1 m : MachineData}
   {Fd : HeapBlock → Prop} {Wr Nm : BitVec 64 → Prop} {tasks : Nat} {slot : Nat → BitVec 64} {part : Nat → List (String × Nat) × List Nat × Bool} {bs : List Region} {ph : Nat → PartHdr}
+
+theorem HeldLink.of {Q : DataMem → Prop} {Sh' : Shared} {X Hq : BitVec 64 → Prop} (h : HeldLink Sh' V rt X r d0 Hq) : HeldLinkOf Q Sh' V rt X r d0 Hq :=
+  ⟨h.1, h.2.imp fun _ h ↦ ⟨h.1, h.2.1, fun r' d' H' W _ ↦ h.2.2 r' d' H' W⟩⟩
 
 /-- A block that the job may free is one of `V` at 244, or is of memory that the setups took. -/
 theorem fd_back (E : Entered rt c tb off V r H d0 r1 H1 d1 T) (J : JobDone rt c V Fd Wr Nm tasks slot part r1 H1 d1 r2 H2 bs ph m) :
@@ -110,10 +119,10 @@ theorem moved_step (hla : LiveApart r d0.dmem) (hs : V.Sh.At r d0.dmem H) (hdf :
         · exact (E.names.nextF b hx).imp .inr fun hx i hi ↦ wide (src0 (hx i hi))
         · exact .inr fun i hi ↦ wide (src_back E J (hx i hi)) }
 
-/-- **The walk's runtime after the dispatch.** -/
-theorem moved_back {Sh' : Shared} {Hq : BitVec 64 → Prop} {L : List Region} (he : Entry c) (hf : c.fr.rt = plainRt rt Sh') (hrt : c.fr.RtNow (plainView r Hq) L d0)
+/-- **The walk's runtime after the dispatch**, for a memory with `Q` after it. -/
+theorem moved_back_of {Sh' : Shared} {Hq : BitVec 64 → Prop} {L : List Region} {Q : DataMem → Prop} (hQ : Q m.dmem) (he : Entry c) (hf : c.fr.rt = plainRt rt Sh') (hrt : c.fr.RtNow (plainView r Hq) L d0)
     (hk : c.fr.Keeps d0) (hrt0 : RtAt rt r d0.dmem) (hs : V.Sh.At r d0.dmem H) (hdf : d0.df = false) (hsub : ∀ q, HeldMem r H q → Hq q)
-    (hstep : ∀ r' d' H' W, (∀ p, W p → ¬ Hq p) → SharedStep V rt 0 r r' H H' W (fun b ↦ b ∈ ([] : List HeapBlock) ∨ V.frees r d0.dmem H b) d0 d' →
+    (hstep : ∀ r' d' H' W, Q d'.dmem → (∀ p, W p → ¬ Hq p) → SharedStep V rt 0 r r' H H' W (fun b ↦ b ∈ ([] : List HeapBlock) ∨ V.frees r d0.dmem H b) d0 d' →
       ∃ Hq', Sh'.At r' d'.dmem Hq' ∧ (∀ q, HeldMem r' H' q → Hq' q) ∧ (∀ q, Hq' q → HeldMem r' H' q ∨ Hq q ∧ ¬ Source r d0 (FdOf V r d0 H) q) ∧ ∀ q, Hq q → HeldMem r H q ∨ Hq' q)
     (hW : ∀ q, Wr q → ¬ Hq q) (E : Entered rt c tb off V r H d0 r1 H1 d1 T)
     (J : JobDone rt c V Fd Wr Nm tasks slot part r1 H1 d1 r2 H2 bs ph m) : ∃ Hq', c.fr.RtNow (plainView r2 Hq') (L ++ bs) m := by
@@ -123,7 +132,7 @@ theorem moved_back {Sh' : Shared} {Hq : BitVec 64 → Prop} {L : List Region} (h
   have hl := fdOf_live hs
   obtain ⟨W, mv⟩ := moved_mv hla hs E J
   have heap : ∀ q, Hq q → ¬ OnStk c q := fun q hq hx ↦ he.ok.not_scratchRet_of_heapish (hrt.own q (.inr (.inl (.inl hq)))) hx
-  obtain ⟨Hq', s1, s2, s3, s4⟩ := hstep r2 _ H2 (WrOf c Wr) (fun p hp hx ↦ hp.elim (heap p hx) fun hp ↦ hW p hp hx) (moved_step hla hs hdf E J)
+  obtain ⟨Hq', s1, s2, s3, s4⟩ := hstep r2 { d0 with dmem := m.dmem } H2 (WrOf c Wr) hQ (fun p hp hx ↦ hp.elim (heap p hx) fun hp ↦ hW p hp hx) (moved_step hla hs hdf E J)
   -- a block of the job's that had a shared byte was freed
   have freed : ∀ b ∈ bs, b ∈ r1.live → Meets H1 b → Fd b := fun b hb h1 ⟨q, hq, hin⟩ ↦ by
     refine Classical.byContradiction fun hn ↦ (J.new b hb).2.1 ⟨q, J.up q hq fun b' hb' hx ↦ hn ?_, hin⟩
@@ -167,6 +176,15 @@ theorem moved_back {Sh' : Shared} {Hq : BitVec 64 → Prop} {L : List Region} (h
           rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
           exact absurd this (source_not_live hla h0 (fun _ hf ↦ hf.elim) id hin)
       · exact .inl h0
+
+/-- **The walk's runtime after the dispatch.** -/
+theorem moved_back {Sh' : Shared} {Hq : BitVec 64 → Prop} {L : List Region} (he : Entry c) (hf : c.fr.rt = plainRt rt Sh') (hrt : c.fr.RtNow (plainView r Hq) L d0)
+    (hk : c.fr.Keeps d0) (hrt0 : RtAt rt r d0.dmem) (hs : V.Sh.At r d0.dmem H) (hdf : d0.df = false) (hsub : ∀ q, HeldMem r H q → Hq q)
+    (hstep : ∀ r' d' H' W, (∀ p, W p → ¬ Hq p) → SharedStep V rt 0 r r' H H' W (fun b ↦ b ∈ ([] : List HeapBlock) ∨ V.frees r d0.dmem H b) d0 d' →
+      ∃ Hq', Sh'.At r' d'.dmem Hq' ∧ (∀ q, HeldMem r' H' q → Hq' q) ∧ (∀ q, Hq' q → HeldMem r' H' q ∨ Hq q ∧ ¬ Source r d0 (FdOf V r d0 H) q) ∧ ∀ q, Hq q → HeldMem r H q ∨ Hq' q)
+    (hW : ∀ q, Wr q → ¬ Hq q) (E : Entered rt c tb off V r H d0 r1 H1 d1 T)
+    (J : JobDone rt c V Fd Wr Nm tasks slot part r1 H1 d1 r2 H2 bs ph m) : ∃ Hq', c.fr.RtNow (plainView r2 Hq') (L ++ bs) m :=
+  moved_back_of (Q := fun _ ↦ True) trivial he hf hrt hk hrt0 hs hdf hsub (fun r' d' H' W _ ↦ hstep r' d' H' W) hW E J
 
 end
 
