@@ -27,7 +27,7 @@ import ProverAsm.Heavy
 **The premises that stay**, in groups:
 
 - the linked file and its image: `ListPlaced`, `MorePlaced`, the places of the code, `BuildRunLink`, `ExecLink`, `ExecOnlyAt`, `PathMaskAt`, `TABLES` not at the address 0;
-- the library and the stacks: `ProveLibrary`, and the bounds `h1` to `h3`; `HrkCallsOn`, on the calls of `r` that ask for random bytes; `GetenvDbgProfSpec`: `DBG_PROF` is not set, an approved limit;
+- the library and the stacks: `ProveLibraryDf`, and the bounds `h1` to `h3`; `HrkCallsOn`, on the calls of `r` that ask for random bytes; `GetenvDbgProfSpec`: `DBG_PROF` is not set, an approved limit;
 - the call: `LegalCall`, a valid input, a rate from 1 to 4, a statement whose executor halts; for the events `eventsFit`, an approved limit;
 - only for a process with no pool: `SetupConditions` at Prove's entry.
 
@@ -97,14 +97,14 @@ variable [Host] {fns : List (Kraken.Label × List Directive)} {rt : Runtime} {st
 
 /-- **The first clause gives its conclusion at this place.** -/
 theorem StartMeets.goes {x : Input} {V : Seen} {e : BitVec 64} {r : Nat → MachineState} {i : Nat} (h : StartMeets rt startStack L tls x V e r i) (hRC : RuntimeContracts rt L Sw tls cell off) (hG : GetenvDbgProfSpec rt L)
-    (hF : SeedLinked fns) (hdk : DfKept) (hS : SeedStacks startStack L Sw) :
+    (hF : SeedLinked fns) (hdk : ProverX64V3Clmul.DispKit.LibDf rt L tls off) (hS : SeedStacks startStack L Sw) :
     ∃ σ j, i ≤ j ∧ ((r j).pc = retOf (r i).data ∧ rspOf (r j).data = rspOf (r i).data + 8#64 ∧ StartPostTables rt startStack σ x (r i).data (r j).data ∨ AllocationAbort (r j) ∨ RandomBytesEnd r V e i j) := by
   obtain ⟨⟨k, hk, hpc⟩, ht, hL, ⟨σ, R, buf, cap, h1, h2⟩, h3⟩ := h
   exact ⟨σ, (p06_seedFixed hRC hG hF hdk hS).1 k hk r i V e ht hL σ x R buf cap (r i).data (by rw [← hpc]) h1 h2 h3⟩
 
 /-- **The second clause gives its conclusion at this state**: the interpreter's call, of which the first facts stand here, or an end with a name. -/
 theorem OnceMeets.goes {x : Input} {p : ProverAsm.Model.Shim.Program} {c : ExecOnce.Call} {seg : Bool} {w : RunStart} {st : MachineState} (h : OnceMeets rt L tls cell off kl x p c seg w st) (hRC : RuntimeContracts rt L Sw tls cell off)
-    (hG : GetenvDbgProfSpec rt L) (hF : SeedLinked fns) (hdk : DfKept) (hS : SeedStacks startStack L Sw) :
+    (hG : GetenvDbgProfSpec rt L) (hF : SeedLinked fns) (hdk : ProverX64V3Clmul.DispKit.LibDf rt L tls off) (hS : SeedStacks startStack L Sw) :
     Eventually (step1 Host.exe) (fun st' ↦ AllocationAbort st' ∨ (PoolUninit w.m0.dmem ∧ NamedSetupStop rt tls off kl StartRefused st st') ∨
       SegRun.Top.SeedCall c st'.data ∧ NoWrap (reg st'.data .rsi) 48 ∧ WalkMem.InsMatch (planOf p) x.prog) st := by
   obtain ⟨d, pc⟩ := st
@@ -132,7 +132,7 @@ theorem start_at_prove (hl : ListPlaced) (hp : Placed ProverX64V3Clmul.Prove.Lea
 
 /-- **One execution of the prover from its entry comes to a call of `execute_once`** (`OwnOnce`); or in the place of it to a `BeforeOnce`. -/
 theorem own_at_prove (Block : Type) {So : Nat} (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
-    (L : BuildRunLink) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
+    (L : BuildRunLink) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
     (hL : HrkCallsOn r b.rt b.rt.budget eno V) (hmask : PathMaskAt b.m0.dmem) (hT0 : addrOf gPowTablesLabel ≠ 0) :
     ∃ n, AtOwnOnce b tb off So (callMem tb M t) x (r n) ∨ BeforeOnce Block b tb off M x V eno r n := by
@@ -142,13 +142,13 @@ theorem own_at_prove (Block : Type) {So : Nat} (hl : ListPlaced) (hm : MorePlace
   have b1 := B.build
   have b2 := B.once
   have hlib := contracts_up B.contracts.1 (show b.rt.budget ≤ b.S - 1024 by omega)
-  refine entry_on_start (G := fun n ↦ AtOwnOnce b tb off So (callMem tb M t) x (r n) ∨ BeforeOnce Block b tb off M x V eno r n) hp L I hr h0 (startOnTrace_calls hl B.toDf hT0 hr hL I.image hmask)
+  refine entry_on_start (G := fun n ↦ AtOwnOnce b tb off So (callMem tb M t) x (r n) ∨ BeforeOnce Block b tb off M x V eno r n) hp L I hr h0 (startOnTrace_calls hl B hT0 hr hL I.image hmask)
     (fun k h ↦ .inr (.inr (.inr h))) (fun k h ↦ .inr (.inr (.inl h))) fun r1 hr1 hruns ↦ ?_
   have done : ∀ {st : MachineState}, (AtOwnOnce b tb off So (callMem tb M t) x st ∨ EarlyBack (Block := Block) noRun b tb off M x st ∨ AllocAbort st) →
       Later r 0 (fun n ↦ AtOwnOnce b tb off So (callMem tb M t) x (r n) ∨ BeforeOnce Block b tb off M x V eno r n) st := fun h i _ hi ↦ by
     subst hi
     exact ⟨i, Nat.le_refl _, h.imp_right (.imp_right .inl)⟩
-  refine ((ProverX64V3Clmul.DispKit.eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (call_of_started_owned (C₀ := noRun (Block := Block)) hl hp hlk hxo B.toDf I hMx hr1))).bind fun st ⟨h, hr2⟩ ↦ ?_
+  refine ((ProverX64V3Clmul.DispKit.eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (call_of_started_owned (C₀ := noRun (Block := Block)) hl hp hlk hxo B I hMx hr1))).bind fun st ⟨h, hr2⟩ ↦ ?_
   rcases h with h | ⟨hpc, σ0, program, bl0, C, htab, Lw, hpre, hin, hLw⟩
   · exact .done _ (done (.inr h))
   obtain ⟨m0, pc⟩ := st
@@ -169,7 +169,7 @@ theorem seed_at_prove (Block : Type)
     (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke) (L : BuildRunLink) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     (hmask : PathMaskAt b.m0.dmem) (hT0 : addrOf gPowTablesLabel ≠ 0)
     -- The library and the stacks. `hge`: an approved limit.
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The call.
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex)
@@ -177,7 +177,7 @@ theorem seed_at_prove (Block : Type)
     (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) (hL : HrkCallsOn r b.rt b.rt.budget eno V)
     -- Only for a process with no pool.
     (hC : PoolUninit b.m0.dmem → SetupConditions b.rt tb off kl StartRefused ⟨b.m0, Host.addrOf b.k⟩) :
-    (RuntimeContracts b.rt b.rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off ∧ GetenvDbgProfSpec b.rt b.rt.budget ∧ SeedLinked pinnedFns ∧ DfKept ∧ SeedStacks b.S b.rt.budget Sw) ∧
+    (RuntimeContracts b.rt b.rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off ∧ GetenvDbgProfSpec b.rt b.rt.budget ∧ SeedLinked pinnedFns ∧ ProverX64V3Clmul.DispKit.LibDf b.rt b.rt.budget tb off ∧ SeedStacks b.S b.rt.budget Sw) ∧
       (∃ i, StartMeets b.rt b.S b.rt.budget tb x V eno r i) ∧
       ∃ n, (∃ p c seg w, OnceMeets b.rt b.rt.budget tb (tb + addrOf workerIdDtpoffLabel) off kl x p c seg w (r n)) ∨ BeforeOnce Block b tb off M x V eno r n := by
   obtain ⟨hst, hroom⟩ := seedStacks_of_library B h1 h2 h3
@@ -200,7 +200,7 @@ theorem events_at_prove (Block : Type)
     (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke) (L : BuildRunLink) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     (hmask : PathMaskAt b.m0.dmem) (hT0 : addrOf gPowTablesLabel ≠ 0)
     -- The library and the stacks. `hge`: an approved limit.
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The call.
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex)

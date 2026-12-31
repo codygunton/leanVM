@@ -387,7 +387,7 @@ theorem next_line (hp : NativeRustcX64.Placed code k) (h : Mid rt S σ0 tb R m0 
   (at680 hp h hsi hpc).mono fun _ h1 ↦ h1.elim (fun h1 ↦ .inl (.inl h1)) fun h1 ↦ .inr ⟨q, h.hp, h1⟩
 
 /-- **The key's comparison**, from `820`. -/
-theorem at820 (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hb : BcmpSpec S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem at820 (hp : NativeRustcX64.Placed code k) (hb : BcmpSpecDf S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : Cut rt S σ0 tb R m0 B cnt cap n p q c st.data) (hsi : reg st.data .rsi = B)
     (hpc : st.pc = Host.addrOf (k + 820)) :
     Eventually (step1 Host.exe) (LineEnd rt S k σ0 tb R m0 B cnt cap n p) st := by
@@ -426,7 +426,7 @@ theorem at820 (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hb : BcmpSpec 
   have rdk : Rd s1.data.dmem (Kraken.label! keyLabel).toBitVec 18 := he.own_rd hC1.body.kept (by decide +kernel)
   have rdb : Rd s1.data.dmem (B + BitVec.ofNat 64 p) 18 :=
     (hC1.blkRd (buf_mem (by omega))).sub (by omega) (by omega)
-  refine Eventually.bind (hC1.bcmp (n := 18) hdf hb he hS h1.pc (h1.hm.regs .rdi _ rfl)
+  refine Eventually.bind (hC1.bcmp (n := 18) hb he hS h1.pc (h1.hm.regs .rdi _ rfl)
     ((h1.hm.regs .rsi _ rfl).trans h.r13) (congrArg BitVec.toNat (h1.hm.regs .rdx _ rfl)) rdk rdb st_keep)
     fun s2 ⟨⟨g1, σ2, hC2⟩, g2, g3, g4⟩ ↦ ?_
   have ha2 : Agr B n s1.data.dmem s2.data.dmem := h.mid.ln.same g3
@@ -477,7 +477,7 @@ theorem at820 (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hb : BcmpSpec 
     rwa [show p + c - (p + 18) = c - 18 by omega] at h5
 
 /-- **The lines of the status**, from `684`. -/
-theorem lines_run (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hb : BcmpSpec S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem lines_run (hp : NativeRustcX64.Placed code k) (hb : BcmpSpecDf S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : Top rt S σ0 tb R m0 B cnt cap n p st.data) (hpc : st.pc = Host.addrOf (k + 684)) :
     Eventually (step1 Host.exe) (fun st' ↦ NoKey rt S k σ0 tb R m0 B cnt cap st' ∨
       Found rt S k σ0 tb R m0 B cnt cap st') st := by
@@ -492,7 +492,7 @@ theorem lines_run (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hb : BcmpS
   rcases h1 with h1 | ⟨g1, q, g2, g3, g4, g5⟩
   · exact .done _ (.inl (.inl h1))
   refine Eventually.bind (at800 hp g2 g3 g4 g5 g1) fun s2 ⟨g6, g7, c, g8⟩ ↦ ?_
-  exact (at820 hp hdf hb he hS g8 g7 g6).mono fun _ h2 ↦ fin h2
+  exact (at820 hp hb he hS g8 g7 g6).mono fun _ h2 ↦ fin h2
 
 end
 

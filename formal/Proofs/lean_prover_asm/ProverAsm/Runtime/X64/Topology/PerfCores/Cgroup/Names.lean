@@ -77,7 +77,7 @@ theorem e376_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (
       fun st1 h ↦ .done _ ⟨.inr h.pc, ⟨σ, h.cr 8 rfl⟩, hle, hr.leaf h.hm (by decide +kernel)⟩, trivial⟩
 
 /-- **The last name**, of `n - x` bytes: `364` or `386`, by where the scan left its registers. -/
-theorem last_run (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hbc : BcmpSpec S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem last_run (hp : NativeRustcX64.Placed code k) (hbc : BcmpSpecDf S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hF : Fs rt S σ0 tb R m0 N (fieldW a kk c) cap p c q len st.data) {o1 n x : Nat} (hle : o1 + n ≤ cap.toNat)
     (h13 : (reg st.data .r13).toNat = n) (hx : x ≤ n)
     (hf : CgComma.Fin k (p + BitVec.ofNat 64 o1) (BitVec.ofNat 64 x) st) :
@@ -96,7 +96,7 @@ theorem last_run (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hbc : BcmpS
       Eventually (step1 Host.exe) (Named' rt S k σ0 tb R m0 N (fieldW a kk c) cap p c q len) st1 :=
     fun {ret lf st1} h h1 h2 h3 h4 h5 h6 h7 ↦ by
       have hC1 := h.cr 0 h1
-      refine Eventually.bind (hC1.bcmpAny he hdf hbc hS h2 (by rw [h4, h6]; exact hC1.bufRd buf_mem (by omega)) (by
+      refine Eventually.bind (hC1.bcmpAny he hbc hS h2 (by rw [h4, h6]; exact hC1.bufRd buf_mem (by omega)) (by
         rw [h5, h6]; exact he.own_rd hC1.body.kept (by simp [topoImageOwn, cpuL]))
         (fieldW_ok (ys := []) (ks := []) rfl (by decide +kernel))) fun st2 ⟨⟨g1, σ', hC2⟩, g2⟩ ↦ ?_
       exact e376_run hp he hS1 ⟨⟨σ', hC2⟩, hle', (hr.leaf h.hm h3).sav g2⟩ g1
@@ -137,7 +137,7 @@ theorem last_run (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hbc : BcmpS
     · exact .done _ ⟨.inr h.pc, ⟨σ, h.cr 8 rfl⟩, hle', hr.leaf h.hm (by decide +kernel)⟩
 
 /-- **The names**, from directive `254`: the next one starts at R14. -/
-theorem e254_run (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hbc : BcmpSpec S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e254_run (hp : NativeRustcX64.Placed code k) (hbc : BcmpSpecDf S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hF : Fs rt S σ0 tb R m0 N (fieldW a kk c) cap p c q len st.data) {o1 n : Nat} (hle : o1 + n ≤ cap.toNat)
     (h9 : reg st.data .r9 = p + BitVec.ofNat 64 o1) (h13 : (reg st.data .r13).toNat = n)
     (h14 : (reg st.data .r14).toNat ≤ n) (hpc : st.pc = Host.addrOf (k + 254)) :
@@ -170,7 +170,7 @@ theorem e254_run (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hbc : BcmpS
   have e132 : (reg s2.data .r13).toNat = n := (congrArg BitVec.toNat (hk.regs .r13 (by decide))).trans e13
   rcases h2 with ⟨hpc2, ⟨h92, hdi2⟩, y, hy1, hy2, h8, h142⟩ | hf
   swap
-  · exact (last_run hp hdf hbc he hS hF2 hle e132 h14 (hx ▸ hf)).mono fun _ h ↦ .inl h
+  · exact (last_run hp hbc he hS hF2 hle e132 h14 (hx ▸ hf)).mono fun _ h ↦ .inl h
   -- A comma at `y`.
   obtain ⟨⟨σ2, hC2⟩, -, hr2⟩ := hF2
   have next : ∀ {s3 : MachineState}, Fs rt S σ0 tb R m0 N (fieldW a kk c) cap p c q len s3.data →
@@ -207,7 +207,7 @@ theorem e254_run (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hbc : BcmpS
     have hC4 := hC3.addW (o := 200) (x := p + BitVec.ofNat 64 o1) (h3.word (by decide) (v := .reg .r9)
         (by decide +kernel)
       h92)
-    refine Eventually.bind (hC4.bcmpAny he hdf hbc hS h3.pc (by rw [edi3, edx]; exact hC3.bufRd buf_mem (by omega)) (by
+    refine Eventually.bind (hC4.bcmpAny he hbc hS h3.pc (by rw [edi3, edx]; exact hC3.bufRd buf_mem (by omega)) (by
       rw [esi, edx]; exact he.own_rd hC3.body.kept (by simp [topoImageOwn, cpuL]))
       (fieldW_ok (ys := [(200, p + BitVec.ofNat 64 o1)]) (ks := [200]) rfl (by decide +kernel)))
       fun s5 ⟨⟨g1, σ5, hC5⟩, g2⟩ ↦ ?_
@@ -229,7 +229,7 @@ theorem e254_run (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hbc : BcmpS
       omega
 
 /-- **The controllers**, from directive `241`: `n` bytes at `o1` in the buffer; the path's `kk` bytes at `a`. -/
-theorem names_run (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hbc : BcmpSpec S') (hu : Utf8TagSpec S') (h24 : 24 ≤ S')
+theorem names_run (hp : NativeRustcX64.Placed code k) (hbc : BcmpSpecDf S') (hu : Utf8TagSpec S') (h24 : 24 ≤ S')
     (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S) (hF : Fs rt S σ0 tb R m0 N [(48, c)] cap p c q len st.data)
     {o1 n : Nat} (hsi : reg st.data .rsi = p + BitVec.ofNat 64 o1) (hdx : (reg st.data .rdx).toNat = n)
     (hle : o1 + n ≤ cap.toNat) (hcx : reg st.data .rcx = a) (h13 : reg st.data .r13 = kk)
@@ -271,7 +271,7 @@ theorem names_run (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hbc : Bcmp
       have hn : n < 2 ^ 64 := hdx ▸ (reg st.data .rdx).isLt
       have e13 : (reg st3.data .r13).toNat = n := (congrArg BitVec.toNat ((h3.hm.regs .r13 _ rfl).trans
         (load_word (congrArg (· + BitVec.ofNat 64 344) hb0) h16))).trans (nlit hn)
-      refine e254_run hp hdf hbc he hS ⟨⟨σ2, h3.cr 8 rfl⟩, hle', hr2.leaf h3.hm (by decide +kernel)⟩ hle e9 e13 ?_ h3.pc
+      refine e254_run hp hbc he hS ⟨⟨σ2, h3.cr 8 rfl⟩, hle', hr2.leaf h3.hm (by decide +kernel)⟩ hle e9 e13 ?_ h3.pc
       rw [show reg st3.data .r14 = _ from h3.hm.regs .r14 _ rfl]
       exact Nat.zero_le _
 

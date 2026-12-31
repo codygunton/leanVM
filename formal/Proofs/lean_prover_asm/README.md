@@ -288,3 +288,9 @@ proves from the literals; the layout; the stop entries; the cut tables by main's
 `SecCode.relaxed_refines` (`P02CertSrc/PairRefines.lean`) is main's `relaxed_refines` at each of the 67 thread-local places. The generator runs `cli/P02CertLists.lean` and `cli/P02CertParseData.lean`
 (`lake env lean --run`), whose imports must be built first (`lake build ProverAsm.P02CertSrc.ParseFast ProverAsm.Contract.Prove.ImageListsAll ProverX64V3Clmul.Execute.ExecOnce.ImageFrom
 ProverAsm.Runtime.X64.LinkedChecks`); `objdump`, `readelf` and Lean's parser only propose literals, and the kernel checks each one.
+
+## The loaded process, P.03 (not a default target)
+
+`ProverAsm/P03/` says that a process at the first instruction of an entry has loaded the linked test file (`Deployment.P03.Target.p03`). `scripts/p03record/build.sh` writes the P.02 certificate and `ProverAsm/P03Rec/Recording.lean` (both ignored by Git)
+from the file and from one record of a process, and builds the theorem `Deployment.P03.Target.p03_holds`; with `--generate-only` it only writes. It refuses another file or record by the sha256 and never starts the prover. `scripts/p03record/record.py` made the record;
+that the process was as the record says is the premise `ProverAsm.P03.Shows`, which nothing proves. `scripts/p03record/test.py` tries the recorder on a small program.

@@ -46,7 +46,11 @@ at the frozen base `eb503720c489`: `TraceAt` (the bytecode counts' buffer a `Vec
 an address).
 
 **Where it is stronger.** The clauses of `P09Gaps` and `P10Gaps` are conclusions at 118 (`BuildStart`), not premises, and `Entry` is a
-conclusion too. `PoolPlaces` says more (`words : WordsOff`), at 118, 2656 and 2658. -/
+conclusion too. `PoolPlaces` says more (`words : WordsOff`), at 118, 2656 and 2658.
+
+**Limit:** as stated, a run that reaches an allocation exit at any point after directive 118, even after a later cut, meets this theorem's stop
+arm, so the theorem does not give the claims at 1856, 2009 and 2656 (and, for P.10, at 2658) for a run that fails an allocation later, for
+example in WHIR; a stronger form, which ties each stop to the cuts before it, is being proved. -/
 def p09 [Host] : Prop :=
   ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw S Sc cd k ks ke : Nat}
     {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)}
@@ -86,7 +90,11 @@ namespace Deployment.P10.Target
 
 /-- **P.10: from the window, the join at 2009, the packet at 2656 and, after the trace's drop, at 2658**, or a stop of the build after the cuts
 it passed. The text was corrected on 31 December 2026; it is P.09's (`Deployment.P09.Target.p09`), one statement for both rows, with the reason
-and the comparison given there. -/
+and the comparison given there.
+
+**Limit:** as stated, a run that reaches an allocation exit at any point after directive 118, even after a later cut, meets this theorem's stop
+arm, so the theorem does not give the claims at 1856, 2009 and 2656 (and, for P.10, at 2658) for a run that fails an allocation later, for
+example in WHIR; a stronger form, which ties each stop to the cuts before it, is being proved. -/
 def p10 [Host] : Prop := Deployment.P09.Target.p09
 
 theorem p10_eq [Host] : Deployment.P10.Target.p10 = ProverAsm.Wave0.Build.P10 := rfl

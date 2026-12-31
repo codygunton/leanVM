@@ -30,9 +30,13 @@ def disjointB (rs : List (BitVec 64 × Nat)) : Bool :=
 def offStackRangeB (s : Stop) (S : Nat) (a : BitVec 64) (n : Nat) : Bool :=
   noWrapB a n && apartB a n (s.reg .rsp - BitVec.ofNat 64 S) (S + 8)
 
-/-- No byte of the `n` from `a` is the chosen runtime's. -/
+/-- The `n` bytes from `a` are inside one of the regions. -/
+def insideB (a : BitVec 64) (n : Nat) (rs : List (BitVec 64 × Nat)) : Bool :=
+  rs.any fun b ↦ decide (b.1.toNat ≤ a.toNat ∧ a.toNat + n ≤ b.1.toNat + b.2 ∧ b.1.toNat + b.2 ≤ 2 ^ 64)
+
+/-- No byte of the `n` from `a` is the chosen runtime's: they are off its regions, or inside a live block. -/
 def notOwnedB (R : Rec) (s : Stop) (a : BitVec 64) (n : Nat) : Bool :=
-  decide (n < 2 ^ 64) && regionsApartB [(a, n)] (s.ownRanges R)
+  decide (n < 2 ^ 64) && (regionsApartB [(a, n)] (s.ownRanges R) || insideB a n (s.liveBV.getD []))
 
 /-- `GotApart a n`. -/
 def gotApartB [Kraken.Labels] (a : BitVec 64) (n : Nat) : Bool := regionsApartB [(a, n)] runtimeGotRanges
@@ -58,11 +62,24 @@ theorem offStackRange_of {s : Stop} {S : Nat} {a : BitVec 64} {n : Nat} (h : off
   simp only [offStackRangeB, Bool.and_eq_true] at h
   exact ⟨noWrap_of h.1, by rw [Stop.rsp_data]; exact apart_of h.2⟩
 
+theorem inside_of {a : BitVec 64} {n : Nat} {rs : List (BitVec 64 × Nat)} (h : insideB a n rs = true) {p : BitVec 64} (hp : InRange a n p) :
+    InRegions rs p := by
+  simp only [insideB, List.any_eq_true, decide_eq_true_eq] at h
+  obtain ⟨b, hb, h1, h2, h3⟩ := h
+  have e := inRange_toNat (a := a) (n := n) (show _ ≤ _ by omega) hp
+  refine ⟨b, hb, ?_⟩
+  unfold InRange
+  rw [BitVec.toNat_sub]
+  have := p.isLt
+  have := b.1.isLt
+  omega
+
 theorem notOwned_of {R : Rec} {s : Stop} {a : BitVec 64} {n : Nat} (h : notOwnedB R s a n = true) :
     ∀ i < n, ¬ (s.σ R).own (a + BitVec.ofNat 64 i) := by
   simp only [notOwnedB, Bool.and_eq_true, decide_eq_true_eq] at h
   intro i hi ho
-  exact regionsApart_of h.2 _ ⟨_, List.mem_singleton_self _, inRange_add h.1 hi⟩ ho.1
+  rw [Bool.or_eq_true] at h
+  exact h.2.elim (fun h' ↦ regionsApart_of h' _ ⟨_, List.mem_singleton_self _, inRange_add h.1 hi⟩ ho.1) fun h' ↦ ho.2 (inside_of h' (inRange_add h.1 hi))
 
 theorem gotApart_of [Kraken.Labels] {a : BitVec 64} {n : Nat} (h : gotApartB a n = true) : GotApart a n := by
   intro l hl i hi hin
