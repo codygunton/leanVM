@@ -53,19 +53,22 @@ The branch is `prover-fv/worker/a/a-threads`. The design page is `docs/ai/prover
    - The first range goes head → `load20` → `load_run` → `first_run` → `xadd48` → `claim_run`; then `leave_run` at 96.
 7. **Then `run_lift`:** thread `i` reaches `drain`'s return with `Done` (callee-saved, `J`, `Kd` outside `[0, 80)` as at the entry) in every fair run where the other moves keep `R`.
 
-Afterwards: the Frame/ReadFrame fold (one parametric simulation of `Elf/X64/Frame.lean` and `Threads/ReadFrame.lean`).
+## Done after 1c
 
-## Next, in the coordinator's order (replaces earlier orders)
+- **The fold** (`e40b25dd57`, `build all` green): `Elf/X64/Frame.lean` proves the two-memory simulation once, `step1Acc_sim`, for any `Rel` with `MemSim Rd Wr Rel` (loads of checked bytes read the same, stores keep `Rel`). `step1_frame_dmem` is its instance for `MemFrame` with every access allowed (`AllAcc.of_all`, `Sym/Access.lean`), `step1Acc_agree` (`ReadFrame.lean`, now 73 lines) for `Ag`, `Block.lean`'s `interp_cont` for `Eq`. Main lands 1a-1c from this commit.
+- **D1 and D3** of the review's sixth read (`9a8c258b22`):
+  - D1: `run_lift` and `drain_ends` ask `hkeep` only from the entry `n` and while thread `i`'s own steps have kept a byte set `F` (`Lift.Quiet`). `F` is what the thread writes only after `drain` returns: a worker's `lock incq 384`, thread 0's job words at the next opening. `StepAt` keeps `F`; `Hyp` gains `fFr`, `fCtr` (`F` apart from the frame and the counter); claims keep `F` by their `StepAt`.
+  - D3: `StepAt lib Call Spawn tb F R` has a library branch: a call by `LibCalls` (not the `syscall`, no `Spawn`), which returns (a leaf), lists its writes, and guarantees every post its ends within `R` meet. `can_step` builds its move (`Spans.libEntries_of`).
+- **Step 2, first part:** `Pool/Balance.lean`: the pool's words, worker phases, `joinedAny` (a `Finset` count), `Balance` (joins of the entry word = `exited` + joined workers, per JOIN), kept by a join, an exit and every other move; `site_quiet`.
 
-`Kd` narrower than Pool[136,640) is accepted: `entry` and `exited` belong to the other threads while `drain` runs, and the site's wait states them from the pool's invariant.
+## Next, in the coordinator's order
 
-1. **The Frame/ReadFrame fold.**
-   - Make `Elf/X64/Frame.lean` and `Threads/ReadFrame.lean` one parametric simulation, then rebuild everything once.
-   - Tell Main when it builds with all, and give the commit. Main then lands steps 1a–1c as SUPPORT at once.
-2. **Step 2: the worker's loop**, with the pool's invariant. The draft is `docs/ai/prover-fv/drafts/live/THREADS-step2.lean.txt` (on Lucy); joins are counted per join.
-3. **One real site end to end.**
-   - Take the smallest site whose claims are already proved.
-   - Discharge `Hyp.claim` of `drain_ends` (`Drain/Run.lean`) once, for real, from a job's proof. This shows early whether the premise has the form the job proofs give.
-4. **Only then the general `DrainEnds`:** `Atomic`, `Keep`, safety.
+1. **Step 2, the rest** (draft `THREADS-step2.lean.txt` on Lucy):
+   - the worker's loop is ingested: `ProverX64V3Clmul.Pool.Closure0Closure1Closure12.code` (`__rust_begin_short_backtrace` of `pool::{closure#0}::{closure#1}`, asm lines 233734-234067); its placement is in `Execute/SegRun/Top/WorkerCode.lean`;
+   - `phaseW` as a table of its directives (spin, marked, parking, joining, joined = inside `drain`'s call, other); walks of its segments as in `Drain/Walks.lean`, each segment confined (`Acc`-like) except the pool's word accesses (`lock cmpxchgq` 256, `lock incq` 384, `xchgb` parked), which are single steps from any view as `Drain/Counter.lean`;
+   - `worker_keeps` by phase with `balance_join`/`balance_exit`/`balance_same`; `OpeningShape` and `all_openings` (one `decide +kernel`) and `opening_keeps`; then `PoolInv` over `Reach`.
+   - From `PoolInv`, a worker's `drain_ends` premise: `F` = its `exited` word bytes; `hkeep` in the window from `balance` (no close completes while it is joined) and `job` (the words fixed from opening to the wait).
+2. **One real site end to end**, with D2: make the claim's rely depend on its range, `R v w` (no other thread writes the footprint of tasks `[v, w)`), discharged by the `lock xadd` tiling; then discharge `Hyp.claim` once from a real job proof (the smallest site whose claims are proved).
+3. **Only then the general `DrainEnds`:** `Atomic`, `Keep`, safety.
 
-Where to start: `Hyp`, `Rely`, `Inv`, `Back`, `loop`, `drain_steps` and `drain_ends` in `Drain/Run.lean`, and `run_lift` in `Lift.lean`.
+Where to start: `Pool/Balance.lean`; `Hyp`, `Rely`, `drain_ends` in `Drain/Run.lean`; `StepAt`, `Quiet`, `run_lift` in `Lift.lean`.
