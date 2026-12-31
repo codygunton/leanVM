@@ -31,7 +31,7 @@ import ProverAsm.Heavy
 - the call: `LegalCall`, a valid input, a rate from 1 to 4, a statement whose executor halts; for the events `eventsFit`, an approved limit;
 - only for a process with no pool: `SetupConditions` at Prove's entry.
 
-No theorem gives `SetupConditions` for a process.
+It speaks of the setups that the runs from there call. No theorem gives it for a process.
 -/
 
 namespace Frozen.P06
