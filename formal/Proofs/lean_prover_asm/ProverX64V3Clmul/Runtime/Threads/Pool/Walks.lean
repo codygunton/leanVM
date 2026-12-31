@@ -23,6 +23,7 @@ The leaves:
   count, to the generation's load (63);
 - `spin64`: after that load, to the entry word's load (195: the generation moved), back to the load (63), or to the
   parking (69, after 4096 rounds);
+- `spin66`: from the spin's count check (66), where the parking path comes back, to the load (63) or the parking;
 - `seen192`: after the load at 191, to the spin's head (the generation as remembered) or to the entry word's load;
 - `try196`: after the entry word's load, to the join (201), or, the entry word closed, to the load at 191;
 - `after202`: after the join, on a failure back to the join or to 191, on a success to `drain`'s entry, its return
@@ -48,6 +49,7 @@ set_option Elab.async false
 
 sym_walk spin55 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets wCuts 55 tW
 sym_walk spin64 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets wCuts 64 tW
+sym_walk spin66 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets wCuts 66 tW
 sym_walk seen192 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets wCuts 192 tW
 sym_walk try196 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets wCuts 196 tW
 sym_walk after202 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets wCuts 202 tW
