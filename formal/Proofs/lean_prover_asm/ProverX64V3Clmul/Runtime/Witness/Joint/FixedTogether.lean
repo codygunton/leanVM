@@ -17,7 +17,9 @@ The host is `ColdLib.host2`: all pinned functions of the package, `drain` and th
 - **`fill_together`**: **all premises of the clause on the fills hold together** on this host, at one state: the call of `SET`'s fill with one thread.
 - **`fill_returns`**: so the clause says something there: from this state the fill returns, or it is at a stop.
 
-**Not shown**: a state at the build's start on this host, for the clause on the build and for the one with no pool; a fill with a pool of two threads or more; `SetupConditions`.
+The clause on the build: `build_together` (`BuildPool.lean`), on the same host.
+
+**Not shown**: a state for the clause on a build with no pool; a fill with a pool of two threads or more; `SetupConditions`.
 -/
 
 namespace ProverAsm.Witness.ColdFill
