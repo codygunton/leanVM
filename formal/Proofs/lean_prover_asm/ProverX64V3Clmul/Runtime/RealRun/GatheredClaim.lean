@@ -163,12 +163,20 @@ def claimPreParts (s : Stop) : Parts :=
 
 /-! ## From the entry to the loop's head -/
 
+/-- The first region that the `n` bytes from `a` meet, if it has them all. -/
+def wholeOf (rs : List Region) (a n : Nat) : Option Region :=
+  match rs.find? fun g ↦ decide (g.base < a + n) && decide (a < g.base + g.size) with
+  | some g => if g.base ≤ a ∧ a + n ≤ g.base + g.size then some g else none
+  | none => none
+
+/-- The `n` bytes from `a` are data memory at both stops, and the same, but where `free` holds of the offset. -/
+def sameOffBy (free : Nat → Bool) (s0 s : Stop) (a : BitVec 64) (n : Nat) : Bool :=
+  fits s0.dataRegions && fits s.dataRegions && match wholeOf s0.dataRegions a.toNat n, wholeOf s.dataRegions a.toNat n with
+  | some g0, some g => let i0 := a.toNat - g0.base; let i := a.toNat - g.base; allBelow (fun j ↦ g0.get (i0 + j) == g.get (i + j) || free j) n
+  | _, _ => allBelow (fun j ↦ (let b := byteAt s0.dataRegions (a + BitVec.ofNat 64 j).toNat; b.isSome && byteAt s.dataRegions (a + BitVec.ofNat 64 j).toNat == b) || free j) n
+
 /-- The `n` bytes from `a` are data memory at both stops, and the same. -/
-def sameBytesB (s0 s : Stop) (a : BitVec 64) (n : Nat) : Bool :=
-  let has := fun (g : Region) ↦ decide (g.base ≤ a.toNat) && decide (a.toNat + n ≤ g.base + g.size)
-  match s0.dataRegions.find? has, s.dataRegions.find? has with
-  | some g0, some g => let i0 := a.toNat - g0.base; let i := a.toNat - g.base; allBelow (fun j ↦ g0.get (i0 + j) == g.get (i + j)) n
-  | _, _ => allBelow (fun j ↦ let b := byteAt s0.dataRegions (a + BitVec.ofNat 64 j).toNat; b.isSome && byteAt s.dataRegions (a + BitVec.ofNat 64 j).toNat == b) n
+def sameBytesB (s0 s : Stop) (a : BitVec 64) (n : Nat) : Bool := sameOffBy (fun _ ↦ false) s0 s a n
 
 /-- The rows of the window that the claim owns, as regions (`GJob.W`). -/
 def claimRows (y : GJob) (c : Claim) : List (BitVec 64 × Nat) :=
@@ -193,11 +201,9 @@ def loopWordsOf (s0 : Stop) (y : GJob) (cell : BitVec 64) (line : BitVec 64 × N
   (56, line.1) :: (72, line.1 + BitVec.ofNat 64 (8 * y.group)) :: (80, BitVec.ofNat 64 y.group) :: (104, BitVec.ofNat 64 y.rest) :: (376, BitVec.ofNat 64 (y.gp.numNtts / 8)) :: (392, y.pass + 32#64) ::
     (416, BitVec.ofNat 64 (y.group / 8)) :: (424, BitVec.ofNat 64 (y.rest / 8)) :: (432, 0#64) :: (440, 0#64) :: bodyWordsOf s0 y cell
 
-/-- The frame's words at `s`: which ones are not there. -/
-def frameBad (s0 s : Stop) (ws : List (Nat × BitVec 64)) : List (Nat × BitVec 64) := ws.filter fun w ↦ !wordAtB s (frOf s0 w.1) 8 w.2.toNat
-
-/-- The closure's return address. -/
-def retB (s0 s : Stop) : Bool := sameBytesB s0 s (s0.reg .rsp) 8
+/-- The words `ws` of the frame, each a part, and the closure's return address. -/
+def framePartsOf (s0 s : Stop) (ws : List (Nat × BitVec 64)) : Parts :=
+  ws.map (fun w ↦ (s!"the word at {w.1} is {wordVal s (frOf s0 w.1) 8}, not {w.2.toNat}", fun _ ↦ wordAtB s (frOf s0 w.1) 8 w.2.toNat)) ++ [("the return address", fun _ ↦ sameBytesB s0 s (s0.reg .rsp) 8)]
 
 /-- The arriving worker's `SCRATCH` cell. -/
 def claimCell (s0 : Stop) : BitVec 64 := scratchCell (s0.tbs (claimOf s0).worker) scratchOff

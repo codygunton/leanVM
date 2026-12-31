@@ -53,10 +53,6 @@ def atLoop (key : String) (parts : Host → Rec → Stop → Stop → Parts) : P
       | [] => (.holds, g)
       | bad => (.fails (", ".intercalate (bad.map (·.1))), g) }
 
-/-- The words of the frame, each a part. -/
-def framePartsOf (s0 s : Stop) (ws : List (Nat × BitVec 64)) : Parts :=
-  ws.map (fun w ↦ (s!"the word at {w.1} is {wordVal s (frOf s0 w.1) 8}, not {w.2.toNat}", fun _ ↦ wordAtB s (frOf s0 w.1) 8 w.2.toNat)) ++ [("the return address", fun _ ↦ retB s0 s)]
-
 /-- **C4.05.** -/
 def c405 : Row where
   id := "C4.05"
@@ -119,7 +115,7 @@ def c405 : Row where
     atLoop "AtOctet.r15" fun h _ s0 s ↦ letI : Host := h; [("R15", fun _ ↦ decide (s.reg .r15 = (gjobOf s0).pass))],
     atLoop "AtOctet.r12" fun h _ s0 s ↦ letI : Host := h; [("R12", fun _ ↦ decide (s.reg .r12 = (gjobOf s0).ntt))],
     atLoop "AtOctet.loop" fun h _ s0 s ↦ letI : Host := h; let y := gjobOf s0
-      framePartsOf s0 s (loopWordsOf s0 y (claimCell s0) (claimLine s0 s)) ++ [("the stream byte", fun _ ↦ wordAtB s (frOf s0 23) 1 (if y.stream then 1 else 0))],
+      framePartsOf s0 s (loopWordsOf s0 y (claimCell s0) (claimLine s0 s)) ++ [("the stream byte", fun _ ↦ bytesB s (frOf s0 23) [if y.stream then 1 else 0])],
     atLoop "AtOctet.byte" fun _ _ s0 s ↦ [("the word at 240", fun _ ↦ wordAtB s (frOf s0 240) 8 0)],
     atLoop "AtOctet.scr" fun h _ s0 s ↦ letI : Host := h; [("scratchFB", fun _ ↦ scratchFB s (claimCell s0) (claimLine s0 s) (2 ^ 64 - 1) (claimLen s0 s))],
     atLoop "tok" fun h _ s0 s ↦ letI : Host := h; [("chosen", fun _ ↦ decide (tokOf s0 s (claimOf s0).worker = lineTok (claimLine s0 s)))],

@@ -45,11 +45,7 @@ def cutFree (R : Rec) (s0 : Stop) (S : Nat) (fr : List (BitVec 64 × Nat)) : Lis
   [(rsp - BitVec.ofNat 64 S, S), (rsp - 8#64, 2888 + 8), (s0.tbs 0 + addrOf inTaskDtpoffLabel, 1), powTablesRange] ++ poolLateRanges R s0 ++ cellRanges s0 s0.threadCount ++ lineRanges s0 ++ fr
 
 /-- The bytes of the region are data memory at `s` and as at `s0`, but in the regions `free`. -/
-def sameOffB (s0 s : Stop) (free : List (BitVec 64 × Nat)) (a : BitVec 64) (n : Nat) : Bool :=
-  let has := fun (g : Region) ↦ decide (g.base ≤ a.toNat) && decide (a.toNat + n ≤ g.base + g.size)
-  match s0.dataRegions.find? has, s.dataRegions.find? has with
-  | some g0, some g => let i0 := a.toNat - g0.base; let i := a.toNat - g.base; allBelow (fun j ↦ g0.get (i0 + j) == g.get (i + j) || inRegionsB free (a.toNat + j)) n
-  | _, _ => allBelow (fun j ↦ (let b := byteAt s0.dataRegions (a + BitVec.ofNat 64 j).toNat; b.isSome && byteAt s.dataRegions (a + BitVec.ofNat 64 j).toNat == b) || inRegionsB free (a.toNat + j)) n
+def sameOffB (s0 s : Stop) (free : List (BitVec 64 × Nat)) (a : BitVec 64) (n : Nat) : Bool := sameOffBy (fun j ↦ inRegionsB free (a.toNat + j)) s0 s a n
 
 /-- **`PastLAt none rt S σ0 T pool wp cell sc a it m0 l fr Ex σ d`**, by its fields; `taken`: `a.taken`. -/
 def pastParts (R : Rec) (s0 s : Stop) (S : Nat) (taken : List (BitVec 64 × Nat)) : Parts :=
