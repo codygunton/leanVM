@@ -9,12 +9,14 @@ import ProverAsm.Heavy
 
 **`p05_fixed_at_prove`**: for one given execution `r` of Prove from its C entry, with a valid input: `Frozen.P05.P05Fixed` holds, and where `r` comes to the build's start at 118, its place `z`,
 
-- **the clause on the build applies there** (`BuildMet`): the code, the contracts, the stacks and the state meet each of its premises; or there is no pool at 118 and two threads or more are detected;
+- **the clause on the build applies there** (`BuildMet`): the code, the contracts, the stacks and the state meet each of its premises; or, with no pool at 118 and two threads or more, **the clause for a build with no pool applies** (`NoPoolMet`);
 - **the clause on the fills applies at each call of a fill with a pool** (`FillsMet`), for each of the six tables and each run from there.
 
 The premises are those of `p05_prove`. They have the functions of the pinned prover (`ListPlaced`, `MorePlaced`) and the library with the prover's stacks (`ProveLibrary`, which has `DfKept`).
 
-**Not said**: with no pool at 118 and two threads or more the clause on the build does not apply, and a call of a fill before the pool is set up is not one of the clause. `p05_prove` has the build and the fills there too.
+The condition on the setups' ends in the clause with no pool is `SetupsEnd Et Ep`. For `AtStop` it holds (`SetupsEnd.wide`); for shorter lists the caller has to give it (`NoPoolMet.run`).
+
+**Not said**: that `r` reaches the build's start. It can end before, as `p05_prove` says.
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
@@ -37,7 +39,7 @@ open ProverAsm.Runtime.Hrk (HrkCallsOn PathMaskAt)
 /-- **The two clauses of `P05Fixed` at the place `z` of `r`, the build's start at 118**, with the runtime state `σ` and the arguments `a`. -/
 def ClausesAt [Host] (r : Nat → MachineState) (rt : Runtime) (Sw S ke : Nat) (tb : BitVec 64) (off z : Nat) (σ : RtState) (a : BuildArgs) : Prop :=
   (r z).pc = Host.addrOf (ke + 118) ∧
-    (Frozen.P05.BuildMet rt Sw S ke tb (tb + addrOf workerIdDtpoffLabel) off σ (onFoot a (r z).data) (r z).data ∨ PoolUninit (r z).data.dmem ∧ ∃ T, 2 ≤ T ∧ TopologyAt T (r z).data.dmem) ∧
+    (Frozen.P05.BuildMet rt Sw S ke tb (tb + addrOf workerIdDtpoffLabel) off σ (onFoot a (r z).data) (r z).data ∨ Frozen.P05.NoPoolMet rt S (rt.budget + 8) ke tb off σ a (r z).data) ∧
     Frozen.P05.FillsMet rt Sw S (rt.budget + 8) ke tb off a (r z).data
 
 end
@@ -76,7 +78,7 @@ theorem p05_fixed_at_prove {b : ProverX64V3Clmul.Shim.Ctx} {R : BitVec 64 → Pr
   obtain ⟨_, _, m, -, H, -⟩ := h.1
   have hz := H.build.start.state
   rw [ClausesAt, hz]
-  exact ⟨rfl, Frozen.P05.buildMet_of_start hl hke B.contracts B.df B.worker (by omega) H.build.start, Frozen.P05.fillsMet_of_start hl B.contracts B.df B.worker (by omega) H.build.fills⟩
+  exact ⟨rfl, Frozen.P05.buildMet_of_start hl hke B.contracts B.df B.worker (by omega) H.build.start (runCode hl hm hke), Frozen.P05.fillsMet_of_start hl B.contracts B.df B.worker (by omega) H.build.fills⟩
 
 end
 

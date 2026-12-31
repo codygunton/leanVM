@@ -1,12 +1,14 @@
 module
 
+public import ProverAsm.Contract.Prove.BuildCallsAt118
+public import ProverX64V3Clmul.Runtime.SetupStopIn
+public import ProverX64V3Clmul.Shim.PoolEntry.EntryFrozen
 public import ProverX64V3Clmul.Shim.PoolEntry.FrozenOf
 import ProverX64V3Clmul.Shim.PoolEntry.Build
-import ProverX64V3Clmul.Shim.PoolEntry.EntryPairwise
+import ProverX64V3Clmul.Runtime.SetupNarrow
 import ProverX64V3Clmul.Shim.PoolEntry.Fill
 import ProverX64V3Clmul.Shim.PoolEntry.FillPart
 import ProverX64V3Clmul.Shim.PoolEntry.FillInTask
-import ProverAsm.Contract.Prove.ProgressAt118
 import ProverAsm.Contract.Prove.ProgressTaus
 import ProverAsm.Contract.Prove.ProgressLibs
 import ProverAsm.Contract.Prove.WarmBuild
@@ -20,12 +22,16 @@ import ProverAsm.Heavy
 /-!
 # P.05 with the facts that its frozen words lack (x86-64)
 
-`P05Fixed` is the frozen `P05` with changes in two of its twelve clauses. **`p05_fixed`** proves it, with no premise. The changes:
+`P05Fixed` is the frozen `P05` with changes in two of its twelve clauses, with a weaker condition on the linked file in four others, and with one more clause. **`p05_fixed`** proves it, with no premise. The changes:
 
 - **the return of a table's fill** (`P05TableFillReturnFixed`): the state at the call is the entry that the proof of the fill starts from (`Entry`), in place of `TableFillPre`. The frozen `TableFillPre` lets a window hold
   the caller's `IN_TASK` byte. New premises: the stack of a claim (`ClaimStack`), and the placed code of `keccak_f`;
 - **the build's progress** (`P05BuildProgressFixed`): the state at 118 has `BuildPreHeld` in place of the frozen `BuildPre`, and the exponent of each table's height is below 64 (`TausFit`). New premises: four relations
-  between the stacks, and the placed code of the functions that the build runs and `BuildBodies` does not name (`BuildBodiesMore`). Dropped: the premises that the proof does not use.
+  between the stacks, and the placed code of the functions that the build runs and `BuildBodies` does not name (`BuildBodiesMore`). Dropped: the premises that the proof does not use.;
+- **the build with no pool** (`P05BuildNoPool`), new: a build that starts with no pool and two threads or more. `BuildPreHeld` is false there. The clause says what the build does to the pool, and what each call of a table's
+  fill gets, before and after the setup. The setups' ends are a condition: `SetupsEnd Et Ep`, for any lists of ends that the two setups have;
+- **the linked file** in `P05Dispatch`, `P05BuildEntry`, `P05BuildColdSetup` and `P05FreshPlacement`: today's `ImageLink`, in place of the frozen one, which asks that the read-only objects are pairwise apart. A linker that merges
+  equal constants can make that false. These four clauses are else the frozen ones, and each gives the frozen one (`coldProgress`, `buildEntry`, `buildColdSetup`, `freshPlacement`).
 
 **`BuildPreHeld` asks less than the frozen `BuildPre`**: the buffer of `bytecode_count` is at a multiple of 4, not of 8, and the read-only data can share bytes with each other. `BuildPre.today` and `BuildPre.held` give it.
 
@@ -33,7 +39,7 @@ import ProverAsm.Heavy
 `MemoryImageJobSpec`, `BytecodeCountersJobSpec`).
 
 **The relation to the frozen words.** Neither text is shown to give the other. The new clauses speak of fewer states where the frozen precondition lacks `Entry` or `TausFit`, and of more states and hosts for the rest. The
-other ten clauses are the frozen ones.
+other six clauses are the frozen ones.
 
 **It applies at the prover's own calls**: `p05_fixed_at_prove` (`ProverX64V3Clmul/Execute/ExecOnce/FixedAtProve.lean`).
 -/
@@ -110,13 +116,38 @@ def P05BuildProgressFixed [Host] (rt : Runtime) (S Sw Sbuild : Nat) (tb cell : B
           PoolPlacement σ' T p wp cell { sc with lines := lines } m'.dmem ∧
           WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0)
 
-/-- The joined returns: the frozen `P05JoinedReturn` over the two clauses above. -/
+open ProverAsm.Contract.Prove.EntryImage (ColdLibs ColdEndStopOf BuildRest) in
+open ProverAsm.Contract.Prove.Handoff (ProgramPowersAt PoolCutOf) in
+open ProverAsm.Layout.X64.Build.S4 (ColdCall WarmCall) in
+open ProverX64V3Clmul.DispKit (SetupsEnd) in
+/-- **The build with no pool at 118**, where two threads or more are detected: the first dispatch sets the pool up. `Et` and `Ep` are any lists of ends that the setups of `TOPOLOGY` and of `POOL` have (`SetupsEnd`); for `AtStop` this
+is no condition (`SetupsEnd.wide`). From the start of the build:
+
+- the run comes to 2656 with a pool that is ready and placed, and `IN_TASK` clear; or to a failed allocation; or to an end in `Ep` inside the setup of `POOL` that this run calls, before it returns (`PoolCutOf`);
+- for each of the six tables the run comes to the call of its fill, or to such a stop. At the call there is no pool yet (`ColdCall`: the fill returns with no pool still, or with the one that it set up), or there is the pool that
+  the build set up before (`WarmCall`: the return of `P05TableFillReturnFixed`). -/
+def P05BuildNoPool [Host] (rt : Runtime) (tb : BitVec 64) (off : Nat) : Prop :=
+  ∀ Et Ep, SetupsEnd Et Ep rt tb off →
+  ∀ k Sbuild Sr Sd S2 Sm Si, ProverAsm.Contract.Prove.PlacedCode.RunCode k → ColdLibs rt Sbuild Sr Sd S2 Sm Si tb off → rt.budget ≤ Si →
+  ∀ σ x pi κ (img : LeanVM.Semantics.MemoryImage κ) (steps : Array LeanVM.Prover.Step) hold a (m : MachineData),
+    ProverAsm.Contract.Prove.Handoff.Entry rt Sbuild σ tb off x pi img steps hold a m → ProgramPowersAt σ m.dmem → BuildRest Sbuild σ tb off a m →
+    PoolUninit m.dmem → ∀ n, 2 ≤ n → TopologyAt n m.dmem →
+    let start : MachineState := ⟨m, Host.addrOf (k + 118)⟩
+    let cell := tb + addrOf workerIdDtpoffLabel
+    let rt' := ProverX64V3Clmul.Runtime.holeRt rt m.dmem
+    let Stp := ColdEndStopOf Ep rt' Si tb off start
+    Eventually (step1 Host.exe) (PoolCutOf Ep rt k tb off m) start ∧
+    ∀ t < 6, Eventually (step1 Host.exe) (fun s ↦ (ColdCall Stp rt' (Sbuild - 8) Si cell tb off (k + 2113) a t n s ∨
+      WarmCall Stp rt' (Sbuild - 8) cell tb off (k + 2113) a t s) ∨ Stp s) start
+
+/-- The joined returns: the frozen `P05JoinedReturn` over the two changed clauses, and the build with no pool. -/
 def P05JoinedReturnFixed [Host] (rt : Runtime) (S Sw : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
   P05AppendReturn rt S Sw tb cell off ∧
   (∀ Sf Sd, P05TableFillReturnFixed rt S Sw Sf Sd cell tb off) ∧
-  (∀ Sbuild, S + 8 ≤ Sbuild → P05BuildProgressFixed rt S Sw Sbuild tb cell off)
+  (∀ Sbuild, S + 8 ≤ Sbuild → P05BuildProgressFixed rt S Sw Sbuild tb cell off) ∧
+  P05BuildNoPool rt tb off
 
-/-- **P.05 with the changes**: the frozen `P05` over `P05JoinedReturnFixed`. What is new, and why the prover's own call meets it. `p05_fixed_at_prove` has all of it together, for one given execution of Prove.
+/-- **P.05 with the changes**: the frozen `P05` over `P05JoinedReturnFixed`, with today's `ImageLink`. What is new, and why the prover's own call meets it. `p05_fixed_at_prove` has all of it together, for one given execution of Prove.
 
 In `P05TableFillReturnFixed`:
 
@@ -132,15 +163,22 @@ In `P05BuildProgressFixed`:
 - `BuildBodiesMore`, the other functions that the build runs are placed: they are functions of the pinned prover. `code_at_prover`;
 - kept from the frozen text, the bounds on the stacks and the contracts of `__rust_alloc`, of `reserve`, of `block_lanes_into`, of `n_committed_columns` and of the library: `premises_at_prover`.
 
-**Not covered**: a build that starts with no pool and two threads or more has no `BuildPreHeld`, and a call of a fill before the pool is set up has no `Entry` with a pool. The two clauses say nothing of them. -/
+In `P05BuildNoPool`, a clause of its own:
+
+- `RunCode`, the placed code: `runCode`; `ColdLibs`, the library and the stacks, with `DfKept`: `ColdLibs.of_contracts`; `Entry`, `ProgramPowersAt` and `BuildRest`, the state at 118: `ProgressStart`. `noPoolMet_of_start`;
+- `SetupsEnd`, the ends of the two setups: for `AtStop` it holds (`SetupsEnd.wide`). For shorter lists it is a condition of the call.
+
+`ImageLink`, in four clauses: the state at 118 has it (`Entry.link`). Two tables of equal bytes of one group may be at one address.
+
+**Not covered**: that a run does not go on for ever inside a setup is in the contracts of the setups (`PoolInitSpec`), not shown here. Which ends a setup has is not said here. -/
 def P05Fixed [Host] (rt : Runtime) (S Sw : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
   S ≤ Sw → cell = tb + addrOf workerIdDtpoffLabel → ScratchDtpoff off →
   RuntimeContracts rt S Sw tb cell off →
   P05Setup rt S tb off ∧ P05Wait rt S Sw cell off ∧ P05HoleWait rt S Sw cell off ∧
-  P05ClaimLib rt tb cell off ∧ P05Dispatch rt S tb cell off ∧
-  (∀ Sbuild, P05BuildEntry rt Sbuild tb off) ∧
-  (∀ Si, S ≤ Si → P05BuildColdSetup rt Si tb off) ∧
-  P05FreshPlacement rt S tb off ∧ P05PreservePlacement rt cell ∧
+  P05ClaimLib rt tb cell off ∧ Wave0.Runtime.P05Dispatch rt S tb cell off ∧
+  (∀ Sbuild, P05BuildEntryFrozen rt Sbuild tb off) ∧
+  (∀ Si, S ≤ Si → P05BuildColdSetupFrozen rt Si tb off) ∧
+  P05FreshPlacementFrozen rt S tb off ∧ P05PreservePlacement rt cell ∧
   P05JoinedReturnFixed rt S Sw tb cell off
 
 end
@@ -239,10 +277,36 @@ theorem p05_buildProgress_fixed : P05BuildProgressFixed rt S Sw Sbuild tb cell o
   have h := ProverAsm.Layout.X64.Build.Back.placed_of_build hpre.1 ⟨hP.scratch, hP.starts, hP.tables, hP.buffers⟩ hd hso
   exact ⟨σ', lines, hd, ⟨h.scratch, h.starts, h.tables, h.buffers⟩, hit⟩
 
+/-! ## The build with no pool -/
+
+open ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff in
+/-- **The build with no pool at 118**, for any lists of ends that the two setups have. -/
+theorem p05_buildNoPool : P05BuildNoPool rt tb off := by
+  intro Et Ep hN k Sbuild Sr Sd S2 Sm Si K B hSi σ x pi κ img steps hold a m F hpow R hu n h2 ht start cell rt' Stp
+  have hE := hN.hole B.df hSi B.pool
+  have cold : ∀ {T : Nat} {p wp : BitVec 64} {sc : Scratches}, PoolReady σ T p wp cell sc m.dmem → False := fun {T p wp sc} h ↦ by
+    obtain rfl : T = n := ProverX64V3Clmul.Shim.PoolEntry.topologyAt_unique h.1.1 ht
+    exact ready_not_uninit h h2 hu
+  refine ⟨?_, fun t h6 ↦ ?_⟩
+  · rcases progress_run_ends (fun _ ↦ hE) K F B hpow R with ⟨_, _, _, _, -, -, h, -⟩ | ⟨-, -, h⟩
+    · obtain ⟨⟨-, -, -, -, h, -⟩, -⟩ := h
+      exact (cold h).elim
+    · exact h
+  · have h8 : 8 ≤ Sbuild := by have := B.si; omega
+    obtain ⟨kt, kj, kR, kL, kn, kc, km, kr, kf, kb, kl, hcb, hcs⟩ := K.build
+    obtain ⟨ka, hka⟩ := K.alloc
+    rcases F.dispatch with ⟨T, line, hT, ht', hc, ho⟩ | ⟨_, _, _, _, -, -, -, h, -⟩
+    · obtain rfl : T = n := ProverX64V3Clmul.Shim.PoolEntry.topologyAt_unique ht' ht
+      have W := F.coldStart h8 hpow R.link ht hc ho (R.window.warm_reads F) (R.window.tables_reads F) (R.window.layout_taken F) R.image
+      have h := (coldCx_env_ends hE (Si := Si) W F.args.lanesHeld F.spanBound F.link (R.window.image_reads F hc.once ht h2) F.imageOffFrame hc hT B hcb K.fills hcs).calls (coldCx_fills_ends hE B K.fills) h6
+        (coldCx_head B F.dispatcher hka hcs)
+      exact (untie (.refl _) (h.mono fun _ ↦ Or.symm)).mono fun _ ⟨hx, hr⟩ ↦ hx.symm.imp_left (Or.imp (coldCall_untie hr) (warmCall_untie hr))
+    · exact (cold h).elim
+
 /-- **P.05 with the changes holds**, for every runtime, stack and thread base. -/
 theorem p05_fixed : P05Fixed rt S Sw tb cell off := fun a b c d ↦ by
   obtain ⟨h1, h2, h3, h4, h5, -, -, -, h9, h10⟩ := p05Rest a b c d
-  exact ⟨h1, h2, h3, h4, fun hb ↦ ⟨coldProgress, (h5 hb).2⟩, fun _ ↦ buildEntry, fun _ _ ↦ buildColdSetup, freshPlacement, h9, h10, fun _ _ ↦ p05_tableFillReturn_fixed, fun _ _ ↦ p05_buildProgress_fixed⟩
+  exact ⟨h1, h2, h3, h4, h5, fun _ ↦ p05_buildEntry_frozen, fun _ _ ↦ p05_buildColdSetup_frozen, p05_freshPlacement_frozen rt S tb off, h9, h10, fun _ _ ↦ p05_tableFillReturn_fixed, fun _ _ ↦ p05_buildProgress_fixed, p05_buildNoPool⟩
 
 end
 
@@ -250,4 +314,5 @@ end Frozen.P05
 
 #guard_axioms Frozen.P05.p05_tableFillReturn_fixed
 #guard_axioms Frozen.P05.p05_buildProgress_fixed
+#guard_axioms Frozen.P05.p05_buildNoPool
 #guard_axioms Frozen.P05.p05_fixed
