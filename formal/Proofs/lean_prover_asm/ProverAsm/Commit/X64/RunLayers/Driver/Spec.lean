@@ -28,16 +28,6 @@ set_option Elab.async false
 
 public section
 
-/-- A runtime with the budget `B` and no state of its own: `quiet_run` reads only its budget. -/
-def budgetRt (B : Nat) : Runtime where
-  budget := B
-  current := 0
-  pre _ := True
-  Inv _ _ := False
-  inv_frame _ _ _ h _ := h
-  inv_rec _ _ h := h.elim
-  inv_tls _ _ _ h := h.elim
-
 /-- **`run_layers` meets its contract**, its code, its closures' and `twiddle`'s placed, given the contracts of the C
 library's memory functions with `Sm` bytes of stack, `Sm + 1824 ≤ S` (the radix-8 closure's 1600 bytes and the
 driver's 224). -/
@@ -54,7 +44,8 @@ theorem run_layers_spec_memSpecs [Host] {rt : Runtime} {k kO kQ kL kT S : Nat}
   rw [Nat.add_assoc]
   intro a m h
   obtain ⟨ev, tb, hpre⟩ := livePre_of h (layersMore_of h)
-  refine (quiet_run (rt := budgetRt Sm) hM (hL a.N ev tb a (budgetRt Sm) (fun _ => True) (fun _ => True) m hpre
+  refine (quiet_run (rt := { rt with budget := Sm })
+    (MemSpecs.of_inv (rt := rt) (S := Sm) (fun σ d h => ⟨σ, d, h, fun _ hq => ⟨hq, rfl⟩⟩) hM) (hL a.N ev tb a { rt with budget := Sm } (fun _ => True) (fun _ => True) m hpre
     (fun _ _ => trivial) fun _ _ => trivial)).mono fun st h => ?_
   obtain ⟨hpc, hsp, hpost⟩ := h
   obtain ⟨ho, hf, -, hN, hs⟩ := hpre.layers

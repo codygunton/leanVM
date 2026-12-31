@@ -41,8 +41,8 @@ example : ∃ k, Placed ProverX64V3Clmul.Keccak.Keccak256KeccakF.code k ∧ Kecc
 
 /-- **C2.03 and C2.03 (confined) on the joint host**: `hash_many_from_state_uninit` and `keccak_f` are placed, `memcpy`
 meets its contract at every stack `S`, so `hash_many_from_state_uninit` meets its contract and its confined one. -/
-example {rt : Runtime} (S : Nat) : ∃ k kf, Placed ProverX64V3Clmul.Keccak.LanesHashManyFromStateUninit.code k ∧
-    Placed ProverX64V3Clmul.Keccak.Keccak256KeccakF.code kf ∧ MemcpySpec rt S ∧ HashManySpec rt S ∧
+example (S : Nat) : ∃ k kf, Placed ProverX64V3Clmul.Keccak.LanesHashManyFromStateUninit.code k ∧
+    Placed ProverX64V3Clmul.Keccak.Keccak256KeccakF.code kf ∧ MemcpySpec (wrt S) S ∧ HashManySpec (wrt S) S ∧
     ProverAsm.Keccak.X64.HashManySpecIn S := by
   obtain ⟨k, hk⟩ := placedS_Keccak_LanesHashManyFromStateUninit
   obtain ⟨kf, hf⟩ := placedS_Keccak_Keccak256KeccakF
@@ -53,15 +53,15 @@ example {rt : Runtime} (S : Nat) : ∃ k kf, Placed ProverX64V3Clmul.Keccak.Lane
 /-- **C2.04 and C2.04 (normal) on the joint host**: `LeafHasher::hash`, `hash_many_from_state_uninit` and `keccak_f`
 are placed and `memset`, `memcpy` meet their contracts at `S`, so `LeafHasher::hash` meets its confined contract and its
 contract. -/
-example {rt : Runtime} (S : Nat) : ∃ k km kf, Placed ProverX64V3Clmul.Commit.LeafHasherHash.code k ∧
+example (S : Nat) : ∃ k km kf, Placed ProverX64V3Clmul.Commit.LeafHasherHash.code k ∧
     Placed ProverX64V3Clmul.Keccak.LanesHashManyFromStateUninit.code km ∧
-    Placed ProverX64V3Clmul.Keccak.Keccak256KeccakF.code kf ∧ LeafHashCallees rt S ∧
-    ProverAsm.Commit.X64.LeafHash.LeafHashSpecIn S ∧ LeafHashSpec rt S := by
+    Placed ProverX64V3Clmul.Keccak.Keccak256KeccakF.code kf ∧ LeafHashCallees (wrt S) S ∧
+    ProverAsm.Commit.X64.LeafHash.LeafHashSpecIn S ∧ LeafHashSpec (wrt S) S := by
   obtain ⟨k, hk⟩ := placedS_Commit_LeafHasherHash
   obtain ⟨km, hm⟩ := placedS_Keccak_LanesHashManyFromStateUninit
   obtain ⟨kf, hf⟩ := placedS_Keccak_Keccak256KeccakF
   obtain ⟨⟨-, -, hmc, -, hms, -⟩, -⟩ := stand_contracts (Nat.le_refl S) 0
-  have hc : LeafHashCallees rt S := ⟨ProverAsm.Keccak.X64.HashMany.hash_many_spec_placed hm hf hmc, hms, hmc⟩
+  have hc : LeafHashCallees (wrt S) S := ⟨ProverAsm.Keccak.X64.HashMany.hash_many_spec_placed hm hf hmc, hms, hmc⟩
   exact ⟨k, km, kf, hk, hm, hf, hc, ProverAsm.Commit.X64.LeafHash.leaf_hash_specIn_placed hk hm hf,
     ProverAsm.Commit.X64.LeafHash.leaf_hash_correct hk hc⟩
 

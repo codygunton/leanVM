@@ -40,8 +40,8 @@ theorem ExecPremises.onceClosed (E : ExecPremises k ks ke km Sw σ x program bl 
     (fun st h ↦ joinStop_ok.1 st h) cold_atStop ProverX64V3Clmul.Pool.FinishCall.atStop_ok
 
 /-- **From the call of `cpu::prove` to that of `execute_once`**, with its precondition. -/
-theorem to_once_call {rt : Runtime} (P : CallPremises shimShape (wrt 1312) T Sw kp cd σ x program bl tb off H m Lw) (E : ExecPremises k ks ke km Sw σ x program bl tb off T H m m1 y es)
-    (hmc : ∀ S, MemcpySpec rt S) :
+theorem to_once_call (P : CallPremises shimShape (wrt 1312) T Sw kp cd σ x program bl tb off H m Lw) (E : ExecPremises k ks ke km Sw σ x program bl tb off T H m m1 y es)
+    (hmc : ∀ S, MemcpySpec (wrt 1312) S) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! executeOnceLabel ∧
       ExecuteOncePre (publishVocab tb off σ m m.dmem) (fun q ↦ callMine T m q ∨ HeldMem σ H q) σ m (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) ((wrt 1312).withBudget 1312)
         (8000 + segRunFrame + frameSize) σ H x program bl true st.data) ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ := by
@@ -55,13 +55,13 @@ theorem to_once_call {rt : Runtime} (P : CallPremises shimShape (wrt 1312) T Sw 
 end
 
 /-- `memcpy` meets its contract on `host2` at each stack. -/
-theorem memcpy2 {rt : Runtime} (S : Nat) : @MemcpySpec ProverAsm.Witness.ColdLib.host2 rt S := by
+theorem memcpy2 (S : Nat) : @MemcpySpec ProverAsm.Witness.ColdLib.host2 (wrt 1312) S := by
   let _ : Host := ProverAsm.Witness.ColdLib.host2
   obtain ⟨_, hp⟩ := ProverAsm.Witness.ColdLib.cold_placed
   obtain ⟨_, _, h1, h2⟩ := hp.libc
   obtain ⟨_, h3⟩ := hp.memcpy
   obtain ⟨_, h4⟩ := hp.memset
-  exact (cContracts (B := 0) (S := S) h1 h2 h3 h4).memcpy
+  exact (cContracts (B := 1312) (S := S) h1 h2 h3 h4).memcpy
 
 /-- **P.08 (`once_closed`, `once_in`): a reached state meets their precondition.** The execution `t` starts at `cpu::prove`'s call; at `j` it is at `execute_once`'s call. From there the run
 returns with the postcondition or comes to a stop entry (`once_closed`). -/

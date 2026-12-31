@@ -231,7 +231,8 @@ theorem fillsMet_of_start {Si : Nat} (h : ListPlaced) (hrc : RuntimeContracts rt
   have hm := (ProverAsm.Contract.Prove.EntryImage.loneLib_of_contracts hrc.1 (ProverX64V3Clmul.DispKit.LibDf.of_contracts hdk hrc).bcmp).mem
   rcases H with H | ⟨h1, n, h2, h3, H⟩
   · exact .inl fun t ht ↦ (H t ht).mono fun _ ↦ Or.imp_left (fillMet_of_call h hrc hm hSw (by omega))
-  · exact .inr ⟨h1, n, h2, h3, fun t ht ↦ (H t ht).mono fun _ ↦ Or.imp_left (Or.imp_right (fillMet_of_call h (contracts_owned _ hrc) hm hSw (show rt.budget + 124480 ≤ S - 8 by omega)))⟩
+  · exact .inr ⟨h1, n, h2, h3, fun t ht ↦ (H t ht).mono fun _ ↦ Or.imp_left (Or.imp_right (fillMet_of_call h (contracts_owned _ hrc)
+      (hm.of_inv fun _ d ⟨σ0, e, h1, _⟩ ↦ ⟨σ0, d, h1, fun q hq ↦ ⟨by rw [e]; exact .inl hq, rfl⟩⟩) hSw (show rt.budget + 124480 ≤ S - 8 by omega)))⟩
 
 end
 

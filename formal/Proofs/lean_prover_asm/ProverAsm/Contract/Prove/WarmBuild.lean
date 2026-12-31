@@ -86,7 +86,8 @@ theorem WarmStart.build (F : WarmStart rt S σ tb tlsOff prog img steps a T pool
     b1 b2 b3 b4 b5 b6 b7
     (ProverX64V3Clmul.Runtime.free_hole hfree) (ProverX64V3Clmul.Runtime.calloc_hole hcal) hcpy
     (ProverX64V3Clmul.Runtime.tls_get_addr_hole htls) hplt
-    hmem (by rw [F.offEq]; exact ProverX64V3Clmul.Runtime.drainSpec_hole hd)
+    (hmem.of_inv fun _ d ⟨σ0, e, h1, _⟩ ↦ ⟨σ0, d, h1, fun q hq ↦ ⟨by rw [e]; exact .inl hq, rfl⟩⟩)
+    (by rw [F.offEq]; exact ProverX64V3Clmul.Runtime.drainSpec_hole hd)
 
 end
 
