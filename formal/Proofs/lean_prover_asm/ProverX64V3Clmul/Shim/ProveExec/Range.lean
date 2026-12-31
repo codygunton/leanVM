@@ -1,6 +1,7 @@
 module
 
 import ProverX64V3Clmul.Runtime.DfRun
+import ProverX64V3Clmul.Runtime.BodyStep
 public import ProverX64V3Clmul.Shim.ProveExec.Ret
 
 /-!
@@ -97,7 +98,7 @@ theorem range_ret {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2
           ∀ q, InRange (reg m .rdi) 32 q → st'.data.dmem.get? q = st.data.dmem.get? q) st2 := by
     intro st2 hd hsp hdf h14 h15 hpc
     rw [← hd]
-    exact tail_ret hp hp2 hS hfree h
+    exact tail_ret (hp.take 69) hp2 hS hfree h
       { rsp := hsp, df := hdf, words := by rw [hd]; exact hA.words, slotE := by rw [hd]; exact hA.slotE
         slotU := by rw [hd]; exact hA.slotU, r14 := h14, r15 := h15, pc := hpc }
       (hf.congr hd) hW hl ho fun q hq hn ↦ by rw [hd]; exact hh q hq hn

@@ -15,7 +15,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtim
 open ProverX64V3Clmul.KeccakGkr ProverAsm.Statement.Commit
 open ProverX64V3Clmul.Shim.Drop
 open ProverX64V3Clmul.Shim.Drop.Hints (ups ups_succ ups_zero ups_prefix)
-open ProverX64V3Clmul.Shim.Drop.Trace (sl sl_in sl_len addr_eq Runs Same tF tObj ra cpOf ncOf runAll RowsOk facts1
+open ProverX64V3Clmul.Shim.Drop.Trace (sl sl_len addr_eq Runs Same tF tObj ra cpOf ncOf runAll RowsOk facts1
   code1 kept_of_same walk_spec)
 
 public section
@@ -88,7 +88,7 @@ variable (V : Pre hF rt S σ (objsOf ea v) (a.all B m0.dmem ea) m0) (P : Pushed 
 
 include V P H in
 /-- `56` to the return: the trace's blocks, then the end. -/
-theorem trace_step (hp : Placed pe k) (hp2 : Placed code1.code k2) (hS : Sf + 48 ≤ S)
+theorem trace_step (hp : Placed (pe.take 69) k) (hp2 : Placed code1.code k2) (hS : Sf + 48 ≤ S)
     (hfree : FreeSpec rt Sf) (I : HI rt S σ a B ea m0 mp (a.lane ++ ups a.pg a.np ++ a.buf ++ a.urFreed) st)
     (h14 : st.data.regs.get64 .r14 = ea) (hpc : st.pc = Host.addrOf (k + 56)) :
     Eventually (step1 Host.exe) (Done hF rt S σ (a.all B m0.dmem ea) m0) st := by
@@ -113,7 +113,7 @@ theorem trace_step (hp : Placed pe k) (hp2 : Placed code1.code k2) (hS : Sf + 48
     (X := fun m ↦ reg m .rdi = off ea 56 ∧ RowsOk B m.dmem (off ea 56) ∧
       runAll B m.dmem (off ea 56) = runAll B m0.dmem (off ea 56))
     (fun σc ↦ traceDrop_callee hp2 hfree (by omega) _ _ σc)
-    (fun o ho ↦ ?_) (List.pairwise_singleton _ _) (sl_in hp (by omega) (by decide)) hx2 (I1.n_wf V P _) rfl
+    (fun o ho ↦ ?_) (List.pairwise_singleton _ _) (head_in hp (by omega) (by decide)) hx2 (I1.n_wf V P _) rfl
     (I1.match_n _) rfl rfl hret2.1 hret2.2.1 hret2.2.2 hpc1 (r := []) hall (fun m hm hso ↦ ?_)
     fun st3 T3 hpc3 _ _ ↦ ?_
   · rw [List.mem_singleton] at ho
@@ -156,12 +156,12 @@ theorem trace_step (hp : Placed pe k) (hp2 : Placed code1.code k2) (hS : Sf + 48
       | exact .inl ⟨2920, .tail _ (.tail _ (.tail _ List.mem_cons_self))⟩
       | exact .inl ⟨2928, .tail _ (.tail _ (.tail _ (.tail _ List.mem_cons_self)))⟩
       | exact .inl ⟨2936, .tail _ (.tail _ (.tail _ (.tail _ (.tail _ List.mem_cons_self))))⟩
-  exact ret_done V P T3 (rest := []) (sl_in hp (by omega) (by decide)) hx4 hwf hm hmem4 hrsp4 hsv4 hcov hpc3
+  exact ret_done V P T3 (rest := []) (head_in hp (by omega) (by decide)) hx4 hwf hm hmem4 hrsp4 hsv4 hcov hpc3
 
 include V P H in
 /-- **The end that the error exits share**: from `25`, the lanes' `Vec` in RCX with some capacity, or from `28` with
 none, the execution in R14 and the number of unconstrained reads in R15, the code gives `a.all` back and returns. -/
-theorem free_run (hp : Placed pe k) (hp2 : Placed code1.code k2) (hS : Sf + 48 ≤ S)
+theorem free_run (hp : Placed (pe.take 69) k) (hp2 : Placed code1.code k2) (hS : Sf + 48 ≤ S)
     (hfree : FreeSpec rt Sf) (hd : st.data = mp) (hdf : mp.df = false) (h14 : mp.regs.get64 .r14 = ea)
     (h15 : mp.regs.get64 .r15 = BitVec.ofNat 64 a.urLen)
     (hpc : (a.lanesCap ≠ 0 ∧ mp.regs.get64 .rcx = v ∧ st.pc = Host.addrOf (k + 25)) ∨
