@@ -191,6 +191,7 @@ class Cert:
         c.statics_part()
         c.coverage_part()
         c.places_apart_part()
+        c.places_old_part()
         if ROW8: c.code_all()
     def last(c): return f'lastOk S A {c.end[0]} {c.end[1]} ('+' + ('.join(str(c.at[n][4]) for n,_ in c.bl)+')'*len(c.bl)
     def whole(c):
@@ -915,9 +916,24 @@ theorem places_apart_moved : placesApartK (match placesW with | .node k i a l r 
 #guard_axioms places_apart_ok
 #guard_axioms places_apart_moved
 ''')
+    def places_old_part(c):
+        """`LinkedPlaces` of the frozen text (patch 1r4) on the held `proverRelro`, `proverData`, with the old `tableAlign`, in numbers."""
+        NS='ProverAsm.P02CertSrc.'
+        m=c.add(Mod(G+'PlacesOld',[G+'Look',NS+'PlacesOld','ProverAsm.Witness.ImageSplit','ProverAsm.Heavy'],'Cert','**LinkedPlaces of the frozen text, in numbers**',' Wave.L '+NS.rstrip('.')))
+        m.t.append('''
+theorem places_old_ok : placesNatK (fun l ↦ lk (labelKey l)) pinnedRelro pinnedData = true := by
+  decide +kernel
+
+/-- Control: with main\'s alignment (1) in place of the old one the test would pass trivially; the old one (8) is refused for an address one too large. -/
+theorem places_old_moved : placesNatK (fun l ↦ (lk (labelKey l)).map (· + 1)) pinnedRelro pinnedData = false := by
+  decide +kernel
+
+#guard_axioms places_old_ok
+#guard_axioms places_old_moved
+''')
     def end_mod(c):
         """The end statement: `LinkedFileFacts` for the bytes of the tree, from the parser's part and the certificate's."""
-        m=c.add(Mod(G+'End',[G+'Parse',G+'Closed',G+'CodeAll',G+'Names',G+'First',G+'Wholes',G+'Places',G+'Statics',G+'Coverage',G+'PlacesApart','ProverAsm.P02CertSrc.LinkedFile','ProverAsm.Heavy'],'Cert','**the end statement of the certificate**',' Wave.L ProverAsm.P02CertSrc'))
+        m=c.add(Mod(G+'End',[G+'Parse',G+'Closed',G+'CodeAll',G+'Names',G+'First',G+'Wholes',G+'Places',G+'Statics',G+'Coverage',G+'PlacesApart',G+'PlacesOld','ProverAsm.P02CertSrc.LinkedFile','ProverAsm.Heavy'],'Cert','**the end statement of the certificate**',' Wave.L ProverAsm.P02CertSrc'))
         m.t.append('''
 /-- **The linked file, by the kernel.** For the bytes `bs` of the tree `S.C` (the premise `hb`): the bridge\'s parser accepts them (the parser\'s part, proved from the literals), and the layout, the
 stop entries, the cut tables, the objects of both images and the code of every section are as `LinkedFileFacts` says.
@@ -946,6 +962,8 @@ theorem linked_file {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t 
     decide +kernel
   refine ⟨⟨f, hf, hmach, hstack⟩, fun g hg ↦ ?_, fun g hg ↦ ?_, Cert.layout, Cert.stops, Cert.linked, fun g hg ↦ ?_, Cert.first hN hf hph, hfile.2.2.2 _ hf hmach hstack, fun g hg ↦ ?_, fun g hg ↦ ?_, fun g hg ↦ ?_, fun g hg ↦ ?_, Wave.L.functions_ok, pinned_entries, linked_places, hint, fun g hg ↦ ?_, fun g hg ↦ ?_, fun g hg ↦ ?_, ⟨coverage, code_covered⟩, (by
     have := placesApart_of places_apart_ok
+    rwa [show (fun l ↦ lk (labelKey l)) = layoutAddr (specOf fs ts) (layOf fs ts) Xs from funext fun l ↦ (Cert.address l).symm] at this), (by
+    have := placesNat_of_tests places_old_ok
     rwa [show (fun l ↦ lk (labelKey l)) = layoutAddr (specOf fs ts) (layOf fs ts) Xs from funext fun l ↦ (Cert.address l).symm] at this)⟩
   · obtain rfl := uniq g hg
     exact ⟨hN.dyn, hN.now, hN.loader⟩
