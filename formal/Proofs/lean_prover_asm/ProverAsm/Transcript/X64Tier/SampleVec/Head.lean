@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Transcript.X64Tier.SampleVec.Post
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `sample_vec` before its loop
@@ -391,9 +392,9 @@ theorem edgeP {rt0 : Runtime} {Full : Prop} (hi0 : rt0.Inv σ m0.dmem) (h : Call
         (lim0_frame (by rw [hreg]; rfl) hA.fixed.base)
     have hrt : RtPre rt0 ((N - frameSize) + frameSize) σ m0 := by
       rw [Nat.sub_add_cancel hN]; exact ⟨(Pre.rtPre h).1, hi0, (Pre.rtPre h).2.2⟩
-    have hPc : RtPre rt0 Sm σ st'.data ∧ (reg st'.data .rdi).toNat = 24 * nOf m0 ∧ st'.data.df = false :=
+    have hPc : RtPre rt0 Sm σ st'.data ∧ (reg st'.data .rdi).toNat = 24 * nOf m0 ∧ ProverAsm.Runtime.CallRule st'.data :=
       ⟨RtPre.mono (ProverX64V3Clmul.Runtime.RtPre.of_push_rt (j := frameSize) hrt hrsp hk1 hso1)
-        (by omega), h24, by rw [hm.df]; exact hdf⟩
+        (by omega), h24, ProverAsm.Runtime.CallRule.of_sub (Pre.rsp16 h) hrsp (by decide) (by rw [hm.df]; exact hdf)⟩
     have hsc : ∀ a, scratch st'.data Sm a → Out N σ m0 a := fun a h' ↦
       .inr (scratch_below hrsp hSm (Pre.nums h).hN h')
     refine Eventually.mono (At2.call hA hm hpc (hmal hn0 σ) hPc rfl (σ := []) (res := [(.rax, 21)])
