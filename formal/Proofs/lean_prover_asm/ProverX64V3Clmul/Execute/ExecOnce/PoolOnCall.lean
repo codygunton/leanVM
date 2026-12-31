@@ -21,7 +21,7 @@ import ProverAsm.Heavy
 **A stop entry can be any one**: also an overflow in `segments::run`, for hints above the limit (`eventsFit` is no premise).
 
 **Not said**
-- **For an input on which the executor fails: that `t'` is at no fill and not at 118 before its end.** By reading of the code Prove returns from the executor's error with no build; no theorem says it. The contracts do not say which addresses a call passes.
+- **For an input on which the executor fails: that `t'` is at no fill and not at 118 before its end.** The contracts of the library do not say which addresses a call passes. `fail_no_build` (`FaultNoBuild.lean`) says it, with a premise on the library's own steps.
 - That `t'` was not at 118 before an end at `k`, where the facts of `BuildAt` are not known.
 - The six fills as places of `t'` in their order: `SixFills` is for each run.
 - That `t'` exists, or that a request for random bytes returns: the premise on these requests (`HrkCallsOn`) says only what holds if one returns.

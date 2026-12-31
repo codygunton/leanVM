@@ -162,7 +162,7 @@ theorem end_from_entry {mx : MachineData} {σ1 : RtState} {H1 : BitVec 64 → Pr
   rcases hrd with ⟨hne, hU, hfails⟩ | ⟨hread, ex, hx⟩
   · -- an unwritten read
     have hu : (serialExec (Block := Block) program y es).unconstrainedReads ≠ [] := fun h ↦ hne (Array.toList_eq_nil_iff.1 h)
-    obtain ⟨z, hqz, hz⟩ := (execution_unwritten K B he hkb hu).along_trace hr hq
+    obtain ⟨z, hqz, hz⟩ := (execution_unwritten K.head B he hkb hu).along_trace hr hq
     obtain ⟨f, hzf, hf⟩ := (hafter _ hz).along_trace hr rfl
     exact .inl ⟨f, .unwritten ⟨hne, hU⟩ hfails ⟨hqz, hzf⟩ hq hz hf trivial⟩
   have hu : (serialExec (Block := Block) program y es).unconstrainedReads = [] := Array.toList_eq_nil_iff.2 hread
