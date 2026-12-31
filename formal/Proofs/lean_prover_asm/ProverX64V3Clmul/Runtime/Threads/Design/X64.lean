@@ -11,16 +11,26 @@ Not trusted, not used (`Run.lean`). The machine of a thread (`arch`):
   off what changed: every byte of a write span is an entry, with its value after the step, CHANGED OR NOT (a silent
   store is buffered and can land over another thread's later write). A naturally aligned span of 1, 2, 4 or 8 bytes is
   one entry and reaches memory whole (Intel SDM vol. 3A, 9.1.1); any other span (a vector store, a string store, a
-  store that is not aligned) is one entry per byte, so it reaches memory in pieces, in order (`entriesOf`).
+  store that is not aligned) is one entry per byte, so it reaches memory in pieces (`entriesOf`). Bytes the
+  step changed outside its spans, of which Kraken's semantics has none, are buffered after them (`Changed`).
+- **One instruction's entries are one group**: they land in any order among themselves (`Flush.pass`), as the
+  pieces of `rep movs` and of stores wider than 8 bytes may (SDM vol. 3A, 9.2.4).
 - **Draining steps** (`direct`): a locked instruction, `xchg` with memory, `mfence`, and the `syscall` (the futex
   and `clone` reach memory by locked instructions or full barriers in the kernel) are taken only on an empty buffer
-  and write memory at once. `sfence` waits until no streaming store is buffered (`ready`).
-- **Streaming stores** (`vmovntdq`): their entries are marked `nt` and may reach memory before older entries
-  (`Flush.nt`): weakly ordered, as SDM vol. 3A, 9.2.2 says. `sfence`, `mfence` and locked instructions order them.
+  and write memory at once.
+- **Streaming stores** (`vmovntdq`): their entries are marked `nt`. An entry may land before an older one when either
+  is a streaming store (`pass`), so a later plain store can become visible before an older streaming one: weakly
+  ordered, SDM vol. 3A, 9.2.2. `sfence` appends a marker entry (`fence`) that nothing passes and that passes
+  nothing; it does not hold the thread back, so later loads run early. `mfence` and locked instructions drain the
+  whole buffer. That locked instructions order streaming stores is Intel's (SDM 9.2.2); AMD's manual does not say so
+  for every processor, so on AMD this rests on the pinned code's `sfence` after its streaming stores
+  (`formal/LIMITATIONS.md`).
 - **A library call** (`lib`) is one step of its contract at the thread's OWN thread pointer (`Call tb`), from its
-  view: it may start with the thread's own writes still buffered. Its writes are buffered too, one entry per byte, by
-  ANY list of bytes that turns the view into the call's end and touches only its footprint `wr` and the bytes it
-  changed (`LibEntries`); a call that drains is the case where they reach memory at once, which flushes can give.
+  view: it may start with the thread's own writes still buffered. Its writes are buffered as one group, one entry per
+  byte, by ANY list of bytes that turns the view into the call's end and touches only its footprint `wr` and the
+  bytes it changed, each marked streaming or not (`LibEntries`: glibc's large `memcpy`, `memmove` and `memset` store
+  by streaming stores, which may pass the caller's older stores); a call that drains is the case where they reach
+  memory at once, which flushes can give.
 - A futex wait is `syscall` with RDI `202`, RDX `FUTEX_WAIT_PRIVATE` (128) or `FUTEX_WAIT_BITSET_PRIVATE` (137) and
   no time limit (R8 `0`); a wake is RDX `FUTEX_WAKE_PRIVATE` (129) of at least one. Shared (non-private) futex
   operations are not modeled: Linux keys them apart from private ones, and the pinned code uses none.
@@ -50,10 +60,18 @@ def low32 (x : BitVec 64) : Nat := (x.setWidth 32).toNat
 /-! ## Entries -/
 
 /-- **A buffer's entry**: bytes and their values (`none`: the byte is no longer data memory), reaching memory
-together; `nt` marks a streaming store's. -/
+together; `nt` marks a streaming store's, `fence` an `sfence`'s marker (no bytes). -/
 structure Ent where
   bytes : List (BitVec 64 × Option UInt8)
   nt : Bool
+  fence : Bool
+
+/-- **`e` may reach memory before the older entry `a`** of an older step: one of them is a streaming store, and
+neither is a fence marker. -/
+def Ent.Pass (a e : Ent) : Prop := a.fence = false ∧ e.fence = false ∧ (a.nt = true ∨ e.nt = true)
+
+/-- `sfence`'s marker. -/
+def fenceEnt : Ent := ⟨[], false, true⟩
 
 /-- An entry reaching memory. -/
 def Ent.apply (m : DataMem) (e : Ent) : DataMem :=
@@ -71,8 +89,8 @@ def Whole (sp : Std.Rco Kraken.AddressBound) : Bool :=
 /-- **The entries of a step** that wrote the spans `ws` and ended with the memory `m`: each span's bytes with their
 values in `m`, changed or not; one entry for a whole span, one per byte for any other. -/
 def entriesOf (nt : Bool) (ws : List (Std.Rco Kraken.AddressBound)) (m : DataMem) : List Ent :=
-  ws.flatMap fun sp ↦ if Whole sp then [⟨(addrs sp).map fun a ↦ (a, m.get? a), nt⟩]
-    else (addrs sp).map fun a ↦ ⟨[(a, m.get? a)], nt⟩
+  ws.flatMap fun sp ↦ if Whole sp then [⟨(addrs sp).map fun a ↦ (a, m.get? a), nt, false⟩]
+    else (addrs sp).map fun a ↦ ⟨[(a, m.get? a)], nt, false⟩
 
 /-- **An effect tree's ends, with the spans it read and wrote on the way** (`Effects.All`, which forgets them). -/
 def AllS (post : MachineState → List (Std.Rco Kraken.AddressBound) → List (Std.Rco Kraken.AddressBound) → Prop) :
@@ -89,11 +107,19 @@ def stepS (exe : Executable) (s : MachineState)
     (post : MachineState → List (Std.Rco Kraken.AddressBound) → List (Std.Rco Kraken.AddressBound) → Prop) : Prop :=
   AllS post (Executable.step exe s .done) [] []
 
-/-- **A library call's entries**: single bytes, false streaming marks, that turn `m` into `m'`, each a byte of the
-footprint `W` or one the call changed. -/
+/-- **The bytes a step changed outside its write spans** (`cs`), one entry each, with which the spans' entries turn
+the memory `m` it saw into the memory `m'` it ended with. On Kraken's semantics there are none (`cs = []`): a step
+changes only bytes it asked write access for. The model does not rest on that; it buffers them too. Such a list
+always exists, as both memories are finite maps, so no step of the machine is lost. -/
+def Changed (nt : Bool) (m m' : DataMem) (ws : List (Std.Rco Kraken.AddressBound)) (cs : List Ent) : Prop :=
+  (entriesOf nt ws m' ++ cs).foldl Ent.apply m = m' ∧
+    ∀ e ∈ cs, ∃ a, e = ⟨[(a, m'.get? a)], nt, false⟩ ∧ (∀ sp ∈ ws, a ∉ addrs sp) ∧ m.get? a ≠ m'.get? a
+
+/-- **A library call's entries**: single bytes, each a streaming store or not, that turn `m` into `m'`, each a byte
+of the footprint `W` or one the call changed. -/
 def LibEntries (m m' : DataMem) (W : BitVec 64 → Prop) (es : List Ent) : Prop :=
   es.foldl Ent.apply m = m' ∧
-    ∀ e ∈ es, ∃ a v, e = ⟨[(a, v)], false⟩ ∧ (W a ∨ m.get? a ≠ m'.get? a)
+    ∀ e ∈ es, ∃ a v f, e = ⟨[(a, v)], f, false⟩ ∧ (W a ∨ m.get? a ≠ m'.get? a)
 
 /-! ## Which instruction drains -/
 
@@ -132,6 +158,18 @@ def InstrAt (exe : Executable) (st : MachineState) (P : Instr → Std.Rco Int64 
 def FlushAt [Kraken.Labels] (exe : Executable) (st : MachineState) : Prop :=
   InstrAt exe st fun i p ↦ (∃ a w, Locked i st.data.regs p a w) ∨ MFence i
 
+open Classical in
+/-- The instruction at the address `pc` is a streaming store. -/
+noncomputable def ntAt [Host] (pc : Int64) : Bool :=
+  decide (∃ k i sz, Host.exe.program[k]? = some { directive := .instr i, size := sz } ∧ Host.exe.addrOf k = pc ∧
+    NtStore i)
+
+open Classical in
+/-- The instruction at the address `pc` is an `sfence`. -/
+noncomputable def sfAt [Host] (pc : Int64) : Bool :=
+  decide (∃ k i sz, Host.exe.program[k]? = some { directive := .instr i, size := sz } ∧ Host.exe.addrOf k = pc ∧
+    SFence i)
+
 /-! ## The machine -/
 
 /-- **The C library, as the thread model takes it** (trusted): `call tb st P`, a call at `st` by the thread whose
@@ -157,12 +195,13 @@ noncomputable def arch [Host] (lib : Int64 → Prop) (Call : LibCalls)
     (Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop) :
     Arch MachineState DataMem Ent where
   apply := Ent.apply
-  nt := Ent.nt
+  pass := Ent.Pass
   step tb s P := (lib s.1.pc ∧ Call.call tb (view s.1 s.2) fun st ↦
       ∀ es, LibEntries s.2 st.data.dmem (Call.wr tb (view s.1 s.2)) es → P (st, es)) ∨
     (¬ lib s.1.pc ∧ stepS Host.exe (view s.1 s.2) fun st _ ws ↦
-      P (st, entriesOf (decide (InstrAt Host.exe s.1 fun i _ ↦ NtStore i)) ws st.data.dmem))
-  ready l b := InstrAt Host.exe l (fun i _ ↦ SFence i) → ∀ e ∈ b, e.nt = false
+      ∀ cs, Changed (ntAt s.1.pc) s.2 st.data.dmem ws cs →
+        P (st, (if sfAt s.1.pc then [fenceEnt] else []) ++ entriesOf (ntAt s.1.pc) ws st.data.dmem ++ cs))
+  ready _ _ := True
   direct l := FlushAt Host.exe l ∨ l.pc = Kraken.label! "syscall"
   wait l := if l.pc = Kraken.label! "syscall" ∧ reg l.data .rdi = 202#64 ∧
       (reg l.data .rdx = 128#64 ∨ reg l.data .rdx = 137#64) ∧ reg l.data .r8 = 0#64
@@ -271,7 +310,7 @@ a late worker may read what an idle pool reads, and reading changes nothing for 
 def Keep (L : PoolLayout) (S : Sys MachineState DataMem Ent) : Prop :=
   let F := fun q ↦ ¬ PoolIdle L S.mem q ∧ ¬ L.statics q ∧ ¬ Call.mem q
   ∀ j t, j ≠ 0 → S.thr j = some t → WritesOff lib Call t.tb t.st (S.view (arch lib Call Spawn) j) F ∧
-    ∀ e ∈ S.buf j, ∀ x ∈ e.bytes, ¬ F x.1
+    ∀ e ∈ (S.buf j).flatten, ∀ x ∈ e.bytes, ¬ F x.1
 
 /-- **The theorem that replaces `DrainSpec`, its shape**: from `S0` (thread 0 at the site's opening, each worker not
 started, in its loop or asleep), with the pool at `L`, every run meets `Atomic`, and `Ends` holds: each running thread
@@ -285,6 +324,20 @@ def DrainEnds (L : PoolLayout) (S0 : Sys MachineState DataMem Ent) (out : Int64)
   (∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → Atomic lib Call Spawn r) ∧
     Ends (arch lib Call Spawn) AbortStop AbortStop S0 (fun l ↦ l.pc = out)
       (fun S ↦ Post (S.view (arch lib Call Spawn) 0)) (Keep lib Call Spawn L) (Opens L) (fun l ↦ l.pc ∈ A)
+
+/-- **Checked on `arch` itself**: a later plain store may land before an older streaming store (M1)... -/
+theorem plain_passes_nt (b b' : List (BitVec 64 × Option UInt8)) :
+    (arch lib Call Spawn).pass ⟨b, true, false⟩ ⟨b', false, false⟩ :=
+  ⟨rfl, rfl, .inl rfl⟩
+
+/-- ... but no entry passes an `sfence`'s marker, and the marker passes nothing (M2). -/
+theorem fence_holds (e : Ent) : ¬ (arch lib Call Spawn).pass fenceEnt e ∧ ¬ (arch lib Call Spawn).pass e fenceEnt :=
+  ⟨fun h ↦ absurd h.1 (by decide), fun h ↦ absurd h.2.1 (by decide)⟩
+
+/-- Two plain stores of two steps keep their order. -/
+theorem plain_keeps (b b' : List (BitVec 64 × Option UInt8)) :
+    ¬ (arch lib Call Spawn).pass ⟨b, false, false⟩ ⟨b', false, false⟩ :=
+  fun h ↦ by rcases h.2.2 with h | h <;> cases h
 
 omit [Host] in
 /-- `Opens` is no trivial choice: with `Pool::entry` closed, a state is not at an opening, so `Keep` must hold there. -/

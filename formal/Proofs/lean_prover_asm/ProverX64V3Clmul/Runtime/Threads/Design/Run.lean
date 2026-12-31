@@ -6,16 +6,18 @@ Not trusted, not used: no proof rests on this file until the coordinator and Cod
 whose one-thread step is given (`Arch`); `X64.lean` gives the x86-64 instance. The store buffers are IN the model:
 everything is proved over it, and nothing rests on a reduction to sequential consistency.
 
-- A state (`Sys`) is the memory, the threads, and each thread's store buffer, a list of entries, oldest first. A
+- A state (`Sys`) is the memory, the threads, and each thread's store buffer: the entries of its steps, a group per
+  step, oldest first. A
   thread has its own registers (`Thr.st`), its own thread pointer `tb` (the base of its block of thread-local
   storage) and its mode: running, asleep in a futex wait on a word, or woken from it.
 - A thread reads memory through its buffer (`Sys.view`: memory with the entries applied in order, the newest last).
-  Its step (`Arch.step`) runs on its view and gives the entries it wrote. A plain step appends them to the buffer
-  (`Step.exec`); a draining step (`Arch.direct`: on x86 a locked instruction, `xchg` with memory, `mfence`, the
-  `syscall`) is taken only on an EMPTY buffer and writes memory at once (`Step.execD`). `Arch.ready` holds a step
-  back for other reasons (on x86 `sfence`, until no streaming store is buffered).
-- `Flush`: the buffer's oldest entry reaches memory (`head`), or any entry that `Arch.nt` marks (a streaming store,
-  weakly ordered) does (`nt`).
+  Its step (`Arch.step`) runs on its view and gives the entries it wrote. A plain step appends them to the buffer as
+  one group (`Step.exec`); a draining step (`Arch.direct`: on x86 a locked instruction, `xchg` with memory, `mfence`,
+  the `syscall`) is taken only on an EMPTY buffer and writes memory at once (`Step.execD`). `Arch.ready` can hold a
+  step back (unused on x86).
+- `Flush`: an entry reaches memory. The oldest one does (`head`); so does any other entry `e` of a group `g` when
+  every entry of every OLDER group lets it pass (`Arch.pass a e`: on x86 when one of them is a streaming store and
+  neither is a fence marker). The entries of one group land in any order among themselves.
 - The futex is the only blocking call (`Arch.wait`, `Arch.wake`), taken on an empty buffer. A wait compares and
   sleeps in one step; a wake of a word on which a thread sleeps wakes at least one of them; a sleeper may wake at any
   time. `pthread_create` adds a thread (`Arch.spawn`), on an empty buffer, its own buffer empty.
@@ -41,15 +43,16 @@ structure Thr (L : Type) where
   mode : Mode
 
 /-- **A state of the process**: the memory, the threads by number (`none`: no such thread yet), and each thread's
-store buffer, oldest entry first. -/
+store buffer: a group of entries per step, oldest first. -/
 structure Sys (L M B : Type) where
   mem : M
   thr : Nat → Option (Thr L)
-  buf : Nat → List B
+  buf : Nat → List (List B)
 
 /-- **What a machine gives the process**:
 
-- `apply m e`: the entry `e` reaching the memory `m`; `nt e`: `e` may reach memory before older entries;
+- `apply m e`: the entry `e` reaching the memory `m`; `pass a e`: `e` may reach memory before the older entry `a`
+  of an older step;
 - `step tb s P`: the step of a thread whose thread pointer is `tb`, from its state and the memory it sees, in
   Kraken's style (omnisemantics): it is defined and every successor, a state and the entries the step wrote in
   order, meets `P`;
@@ -61,9 +64,9 @@ structure Sys (L M B : Type) where
 - `spawn tb s s' o`: a call of `pthread_create` returns at `s'`, having made the thread `o` (`none`: it failed). -/
 structure Arch (L M B : Type) where
   apply : M → B → M
-  nt : B → Bool
+  pass : B → B → Prop
   step : BitVec 64 → L × M → (L × List B → Prop) → Prop
-  ready : L → List B → Prop
+  ready : L → List (List B) → Prop
   direct : L → Prop
   wait : L → Option (BitVec 64 × Nat)
   wake : L → Option (BitVec 64)
@@ -76,14 +79,14 @@ variable {L M B : Type}
 def Arch.view (A : Arch L M B) (m : M) (es : List B) : M := es.foldl A.apply m
 
 /-- **Thread `i`'s view**: the memory as it reads it, through its buffer. -/
-def Sys.view (A : Arch L M B) (S : Sys L M B) (i : Nat) : M := A.view S.mem (S.buf i)
+def Sys.view (A : Arch L M B) (S : Sys L M B) (i : Nat) : M := A.view S.mem (S.buf i).flatten
 
 /-- **`s'` is a successor of `s`**: the step is defined there, and `s'` meets every guarantee that it gives. -/
 def Moves (A : Arch L M B) (tb : BitVec 64) (s : L × M) (s' : L × List B) : Prop :=
   A.step tb s (fun _ ↦ True) ∧ ∀ P, A.step tb s P → P s'
 
 /-- Thread `i` is `t`, the memory `m`, its buffer `b`; the other threads and buffers are as they were. -/
-def Sys.set (S : Sys L M B) (i : Nat) (t : Thr L) (m : M) (b : List B) : Sys L M B :=
+def Sys.set (S : Sys L M B) (i : Nat) (t : Thr L) (m : M) (b : List (List B)) : Sys L M B :=
   ⟨m, fun j ↦ if j = i then some t else S.thr j, fun j ↦ if j = i then b else S.buf j⟩
 
 /-- Thread `j` sleeps on the word at `a`. -/
@@ -103,7 +106,7 @@ def Sys.Asleep (S : Sys L M B) (a : BitVec 64) (j : Nat) : Prop :=
 inductive Step (A : Arch L M B) (i : Nat) : Sys L M B → Sys L M B → Prop
   | exec {S t l es} : S.thr i = some t → t.mode = .run → A.wake t.st = none → A.wait t.st = none →
       A.ready t.st (S.buf i) → ¬ A.direct t.st → Moves A t.tb (t.st, S.view A i) (l, es) →
-      Step A i S (S.set i { t with st := l } S.mem (S.buf i ++ es))
+      Step A i S (S.set i { t with st := l } S.mem (if es.isEmpty then S.buf i else S.buf i ++ [es]))
   | execD {S t l es m} : S.thr i = some t → t.mode = .run → A.wake t.st = none →
       (∀ a v, A.wait t.st = some (a, v) → A.word S.mem a ≠ v) → S.buf i = [] → A.direct t.st →
       Moves A t.tb (t.st, S.mem) (l, es) → A.view S.mem es = m → Step A i S (S.set i { t with st := l } m [])
@@ -123,17 +126,21 @@ inductive Step (A : Arch L M B) (i : Nat) : Sys L M B → Sys L M B → Prop
       Step A i S ⟨m, fun k ↦ if k = i then some { t with st := l } else if k = j then o else S.thr k,
         fun k ↦ if k = j then [] else S.buf k⟩
 
-/-- **Thread `i`'s oldest entry reaches memory.** -/
+/-- **Thread `i`'s oldest entry reaches memory** (an empty oldest group goes). -/
 def Sys.pop (A : Arch L M B) (S : Sys L M B) (i : Nat) : Sys L M B :=
   match S.buf i with
   | [] => S
-  | e :: rest => ⟨A.apply S.mem e, S.thr, fun j ↦ if j = i then rest else S.buf j⟩
+  | [] :: rest => ⟨S.mem, S.thr, fun j ↦ if j = i then rest else S.buf j⟩
+  | [e] :: rest => ⟨A.apply S.mem e, S.thr, fun j ↦ if j = i then rest else S.buf j⟩
+  | (e :: g) :: rest => ⟨A.apply S.mem e, S.thr, fun j ↦ if j = i then g :: rest else S.buf j⟩
 
-/-- **An entry of thread `i`'s buffer reaches memory**: the oldest (`head`), or any streaming store (`nt`). -/
+/-- **An entry of thread `i`'s buffer reaches memory**: the oldest (`head`), or the entry `j` of the group `k` when
+every entry of every older group lets it pass (`pass`); the entries of one group pass each other. -/
 inductive Flush (A : Arch L M B) (i : Nat) : Sys L M B → Sys L M B → Prop
   | head {S} : S.buf i ≠ [] → Flush A i S (S.pop A i)
-  | nt {S e} (k : Nat) : (S.buf i)[k]? = some e → A.nt e = true →
-      Flush A i S ⟨A.apply S.mem e, S.thr, fun j ↦ if j = i then (S.buf i).eraseIdx k else S.buf j⟩
+  | pass {S g e} (k j : Nat) : (S.buf i)[k]? = some g → g[j]? = some e →
+      (∀ k' < k, ∀ g', (S.buf i)[k']? = some g' → ∀ a ∈ g', A.pass a e) →
+      Flush A i S ⟨A.apply S.mem e, S.thr, fun j' ↦ if j' = i then (S.buf i).set k (g.eraseIdx j) else S.buf j'⟩
 
 /-- **`S'` is reachable from `S`**, by steps and flushes of any threads. -/
 inductive Reach (A : Arch L M B) : Sys L M B → Sys L M B → Prop
@@ -159,7 +166,8 @@ structure Run (A : Arch L M B) where
 - `threads` (weak fairness, the kernel's scheduler): from each moment on, each thread steps again or is, at some
   moment, unable to step;
 - `drains` (the processor drains its store buffers): from each moment at which a thread's buffer is not empty, its
-  oldest entry reaches memory at some later moment. So each entry does, in finite time. -/
+  oldest entry reaches memory (or its empty oldest group goes) at some later moment. So each entry does, in finite
+  time. -/
 structure Run.Fair {A : Arch L M B} (r : Run A) : Prop where
   threads : ∀ i n, ∃ k, n ≤ k ∧ ((r.who k = i ∧ Step A i (r.s k) (r.s (k + 1))) ∨ ¬ Enabled A i (r.s k))
   drains : ∀ i n, (r.s n).buf i ≠ [] → ∃ k, n ≤ k ∧ (r.s k).buf i ≠ [] ∧ r.s (k + 1) = (r.s k).pop A i

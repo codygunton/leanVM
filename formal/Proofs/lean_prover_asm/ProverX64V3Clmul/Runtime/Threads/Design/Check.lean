@@ -51,7 +51,7 @@ abbrev E := Mem → Mem
 def toy (prog : Loc × Mem → Option (Loc × Mem)) (wait : Loc → Option (BitVec 64 × Nat))
     (wake : Loc → Option (BitVec 64)) : Arch Loc Mem E where
   apply m e := e m
-  nt _ := false
+  pass _ _ := False
   step _ s P := ∃ s', prog s = some s' ∧ P (s'.1, [fun _ ↦ s'.2])
   ready _ _ := True
   direct _ := True
@@ -96,7 +96,7 @@ theorem sc_buf {S S' : Sys Loc Mem E} {i : Nat} (hs : Step (toy p w k) i S S') (
 /-- Nothing flushes from empty buffers. -/
 theorem no_flush {L M B : Type} {A : Arch L M B} {S S' : Sys L M B} {i : Nat} (hb : ∀ j, S.buf j = []) :
     ¬ Flush A i S S' := by
-  rintro (h | ⟨_, h, -⟩)
+  rintro (h | ⟨_, _, h, -, -⟩)
   · exact h (hb i)
   · rw [hb i] at h; simp at h
 
@@ -495,7 +495,7 @@ abbrev W := BitVec 64 × Nat
 steps at `fence` drain. -/
 def tso (prog : Loc × Mem → Option (Loc × List W)) (fence : Loc → Prop) : Arch Loc Mem W where
   apply m e := upd m e.1 e.2
-  nt _ := false
+  pass _ _ := False
   step _ s P := ∃ s', prog s = some s' ∧ P s'
   ready _ _ := True
   direct := fence
@@ -518,7 +518,7 @@ theorem moves_iff {tb : BitVec 64} {s : Loc × Mem} {s' : Loc × List W} : Moves
 /-- A plain step: its words join the buffer. -/
 theorem exec_buf {S : Sys Loc Mem W} {i : Nat} {t : Thr Loc} {l : Loc} {es : List W} (ht : S.thr i = some t)
     (hr : t.mode = .run) (hf : ¬ f t.st) (hp : p (t.st, S.view (tso p f) i) = some (l, es)) :
-    Step (tso p f) i S (S.set i { t with st := l } S.mem (S.buf i ++ es)) :=
+    Step (tso p f) i S (S.set i { t with st := l } S.mem (if es.isEmpty then S.buf i else S.buf i ++ [es])) :=
   .exec ht hr rfl rfl trivial hf (moves_iff.2 hp)
 
 /-- A draining step, on an empty buffer: its words reach memory. -/
@@ -690,5 +690,20 @@ theorem entries_bytes (nt : Bool) (ws : List (Std.Rco Kraken.AddressBound)) (m m
   | cons sp ws ih =>
     simp only [List.flatMap_cons, List.map_append, ih]
     split <;> simp [List.map_map, Function.comp_def]
+
+/-- **On `arch`, a later plain store lands before an older streaming store** (SDM vol. 3A, 9.2.2): with a streaming
+store's group and then a plain store's in thread `i`'s buffer, the plain store reaches memory first. -/
+theorem plain_lands_first [Host] {lib : Int64 → Prop} {Call : LibCalls}
+    {Sp : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop}
+    {S : Sys MachineState DataMem Ent} {i : Nat} {n p : Ent} (hn : n.nt = true) (hnf : n.fence = false)
+    (hpf : p.fence = false) (hb : S.buf i = [[n], [p]]) :
+    ∃ S', Flush (arch lib Call Sp) i S S' ∧ S'.mem = Ent.apply S.mem p ∧ S'.buf i = [[n], []] := by
+  refine ⟨_, Flush.pass 1 0 (g := [p]) (by rw [hb]; rfl) rfl fun k' hk g' hg a ha ↦ ?_, rfl, by simp [hb]⟩
+  obtain rfl : k' = 0 := by omega
+  rw [hb] at hg
+  cases hg
+  simp only [List.mem_singleton] at ha
+  subst ha
+  exact ⟨hnf, hpf, .inl hn⟩
 
 end ProverAsm.Threads.X64Check
