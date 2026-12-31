@@ -29,6 +29,7 @@ what is known of the run.
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
+open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Model.End
 open ProverAsm.Statement.Commit (off)
 open ProverAsm.Contract.Prove ProverAsm.Contract.Layout
@@ -287,8 +288,8 @@ variable [Host] {Trace Block : Type} {XR : ExecRepr Trace Block} {rt : Runtime} 
   {ρ : Nat} {K : DataMem → Prop}
 
 /-- **The two calls**, from `cpu::prove`'s precondition and `prove_execution`'s entry in its walk (`AtExecution`). -/
-theorem SharedEntry.pair (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 Sc σ H x program bl e ks ebl kbl ρ mx)
-    (hpre : CpuProvePreGot ProverAsm.Model.End.Repr.shimRepr rt S σ0 x program bl ρ m0)
+theorem SharedEntry.pair [CallShape] (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 Sc σ H x program bl e ks ebl kbl ρ mx)
+    (hpre : CpuProvePreGot ProverAsm.Model.End.Repr.callRepr rt S σ0 x program bl ρ m0)
     (hc : AtCall K m0 bl (ebl ++ kbl) mx) (hS : Sc + 1024 ≤ S) (hr : 2944 ≤ Sc) :
     CallPair rt K S Sc σ0 σ m0 mx bl (ebl ++ kbl) where
   rt0 := hpre.1
@@ -302,8 +303,8 @@ theorem SharedEntry.pair (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 Sc �
 
 /-- **What `prove_execution`'s code asks of its caller**, at its call in `cpu::prove`'s walk: `LayoutPre`, `LateCaller`,
 `BuildCaller`, and its stack off the live blocks. `C`: what `cpu::prove`'s caller gives; `hz`: the run's sizes. -/
-theorem SharedEntry.caller (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 Sc σ H x program bl e ks ebl kbl ρ mx)
-    (hpre : CpuProvePreGot ProverAsm.Model.End.Repr.shimRepr rt S σ0 x program bl ρ m0)
+theorem SharedEntry.caller [CallShape] (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 Sc σ H x program bl e ks ebl kbl ρ mx)
+    (hpre : CpuProvePreGot ProverAsm.Model.End.Repr.callRepr rt S σ0 x program bl ρ m0)
     (hc : AtCall K m0 bl (ebl ++ kbl) mx) (hS : Sc + 1024 ≤ S) (hr : 2944 ≤ Sc) (C : CallerPlaces S σ0 m0)
     (hz : RunSizes mx) : LayoutPre Sc σ mx ∧ LateCaller σ mx ∧ BuildCaller bl (ebl ++ kbl) mx ∧
       ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → ¬ scratchRet mx Sc q := by
@@ -351,7 +352,7 @@ theorem callerPlaces_of (he : EntryBase b x R) (hs : AtSlots b m) (hl : OffFrame
       exact ProverX64V3Clmul.Shim.stack_of_frame he (by decide) h)⟩ }
 
 /-- **`TOPOLOGY` at `prove_execution`'s entry** is detected with a number of threads below `2 ^ 64`. -/
-theorem SharedEntry.topology {Trace Block : Type} {XR : ExecRepr Trace Block} {rt : Runtime} {Z : BitVec 64 → Prop}
+theorem SharedEntry.topology [CallShape] {Trace Block : Type} {XR : ExecRepr Trace Block} {rt : Runtime} {Z : BitVec 64 → Prop}
     {σ0 σs : RtState} {m0 mx ms : MachineData} {H : BitVec 64 → Prop} {S : Nat} {tb cell : BitVec 64} {off : Nat}
     {program : ProverAsm.Model.Shim.Program} {bl ebl kbl : List HeapBlock}
     {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes Trace Block)} {ks : ProverAsm.Model.Orch.Blocks}

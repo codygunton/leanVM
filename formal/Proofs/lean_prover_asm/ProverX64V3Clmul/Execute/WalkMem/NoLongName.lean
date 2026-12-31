@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 `ExecError::new` puts the name of a function of the program and a source line into the error's text. Only a long name makes the text too long.
 
 - **`NoLongName d p`**: the program at `p` has no long name: no `2 ^ 59` consecutive bytes are all bytes that its sites occupy. A program without functions and lines is a case (`BareAt.noLongName`);
-- `Framed B`: a fact `B` of the program at an address reads only the sites; `ProgramIs B d ma`: it holds for the program of the `Mem` at `ma`. `Bare` is `ProgramIs BareAt`.
+- `Framed B`: a fact `B` of the program at an address reads only the sites; `ProgramIs B d ma`: it holds for the program of the `Mem` at `ma`. `Bare` is `ProgramIs SitesShort`.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem

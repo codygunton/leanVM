@@ -8,7 +8,7 @@ import ProverAsm.Heavy
 /-!
 # When the merge of `segments::run` has no capacity overflow (x86-64)
 
-`BareMerge c`: the program of the call `c` has no names, and `Mem::conflict` and `Mem::spread` stop for such a program only at a failed allocation. The merge's theorems stop at a capacity
+`BareMerge c`: the functions and the lines of the program of the call `c` have few bytes, and `Mem::conflict` and `Mem::spread` stop for such a program only at a failed allocation. The merge's theorems stop at a capacity
 overflow only where this is false. So they need only the contracts for each program (`EvCallees`), and who has the stronger two gets the narrow stop.
 -/
 
@@ -20,9 +20,9 @@ open ProverX64V3Clmul.Runtime (SpecOrFail FailStop)
 
 @[expose] public section
 
-/-- **The program of `c` has no names, and the two callees that print them have the narrow contracts.** -/
+/-- **The functions and the lines of the program of `c` have few bytes, and the two callees that print them have the narrow contracts.** -/
 def BareMerge [Host] (c : Ctx) : Prop :=
-  BareKit c.K ∧ MemConflictBareHoleSpec c.rt (c.S + walkFrame) ∧ MemSpreadBareHoleSpec c.rt (c.S + walkFrame)
+  ShortKit c.K ∧ MemConflictBareHoleSpec c.rt (c.S + walkFrame) ∧ MemSpreadBareHoleSpec c.rt (c.S + walkFrame)
 
 end
 

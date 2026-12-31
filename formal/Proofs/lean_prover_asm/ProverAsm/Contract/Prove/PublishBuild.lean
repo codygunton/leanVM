@@ -15,11 +15,11 @@ import ProverAsm.Heavy
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Layout ProverAsm.Contract.Bus.Callees
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Build.X64 (gPowBlocks)
 open ProverAsm.Model.End (HeapBlock EntryTypes)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Contract.Bus.LayoutDrop (layoutBlocks)
 open ProverX64V3Clmul.Shim.ProveExec (hF At69 headRepr_run)
 open ProverAsm.Model.Orch (Execution Blocks)
@@ -35,7 +35,7 @@ open ProverAsm.Model.Orch (Execution Blocks)
 - `args` to `inputs`: `a` is the build's argument for this run, in each memory with the same input bytes, off the runtime's memory and the build's stack;
 - `owned` to `seedOff`: what the build reads, drops and leaves alone is live and apart;
 - `pool`: the pool before its first use or between two dispatches, off all these regions. -/
-structure AtBuildStart [Host] {Block : Type} (rt : Runtime) (tb : BitVec 64) (tlsOff S : Nat) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock)
+structure AtBuildStart [CallShape] [Host] {Block : Type} (rt : Runtime) (tb : BitVec 64) (tlsOff S : Nat) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock)
     (e : Execution (EntryTypes RunTrace Block)) (ks : Blocks) (ebl kbl : List HeapBlock) (ρ : Nat) (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData)
     (σ1 : RtState) (H : BitVec 64 → Prop) (a : BuildArgs) (m1 : MachineData) : Prop where
   layout : LayoutOfFragOkAt rt (S + 8) σ σ1 d m1
@@ -49,7 +49,7 @@ structure AtBuildStart [Host] {Block : Type} (rt : Runtime) (tb : BitVec 64) (tl
   rate : (reg m1 .r13).toNat = ρ
   slot : WordAt m1.dmem (frameAt m1 472) 8 (reg m0 .r8).toNat
   same : ∀ q, InRange (reg m0 .rsi) 216 q ∨ InRange (reg m0 .r8) 48 q → m1.dmem.get? q = m0.dmem.get? q
-  prog : shimRepr.programAt m1.dmem (reg m0 .rsi) program bl
+  prog : callRepr.programAt m1.dmem (reg m0 .rsi) program bl
   exec : (runRepr Block).execAt m1.dmem (proveBuildLoc.exec m1) e ebl
   lanes : (runRepr Block).vecAt m1.dmem (proveBuildLoc.blocks m1) ks kbl
   wrap : NoWrap (proveBuildLoc.exec m1) 296 ∧ NoWrap (proveBuildLoc.blocks m1) 24
@@ -94,7 +94,7 @@ theorem CallerFacts.free {Hx : HoldSet} {Sx S : Nat} {rbl bs : List HeapBlock} (
     news := fun b hb ↦ ⟨(F.news b hb).1, (F.news b hb).2.1, (F.news b hb).2.2.1, fun q hq ↦ key ((F.news b hb).2.2.2 q hq)⟩ }
 
 /-- **The state at 118 for given arguments `a`**, read as `ArgBytes` says. -/
-theorem ExecEntry.buildStart_of {Hx : HoldSet} {bs : List HeapBlock} {a : BuildArgs} (E : ExecEntry rt (publishVocab tb off σ0 m0 m0.dmem).topoed tb off (S + hF.P + 8) x program bl e ks ebl kbl ρ σ H mx)
+theorem ExecEntry.buildStart_of [CallShape] {Hx : HoldSet} {bs : List HeapBlock} {a : BuildArgs} (E : ExecEntry rt (publishVocab tb off σ0 m0 m0.dmem).topoed tb off (S + hF.P + 8) x program bl e ks ebl kbl ρ σ H mx)
     (ha : ExecutionArgs m0 mx) (hA : At69 mx d) (hn : (ebl ++ kbl).Nodup) (hok : LayoutOfFragOkAt rt (S + 8) σ σ1 d m1)
     (F0 : CallerFacts rt Hx (S + hF.P + 8) (S + 8) σ σ1 mx d m1 bl (ebl ++ kbl) bs) (B : ArgBytes mx d m1 bl (ebl ++ kbl) bs a)
     (hargs : ∃ g buf cap L inputs, a = argsOf e g program ks buf cap L inputs) :
@@ -197,7 +197,7 @@ theorem ExecEntry.buildStart_of {Hx : HoldSet} {bs : List HeapBlock} {a : BuildA
   · exact mine ((F.news b hb).2.2.2 q hx)
 
 /-- **The state at 118 from `prove_execution`'s entry**, for a run with no unwritten reads. -/
-theorem ExecEntry.buildStart (E : ExecEntry rt (publishVocab tb off σ0 m0 m0.dmem).topoed tb off (S + hF.P + 8) x program bl e ks ebl kbl ρ σ H mx)
+theorem ExecEntry.buildStart [CallShape] (E : ExecEntry rt (publishVocab tb off σ0 m0 m0.dmem).topoed tb off (S + hF.P + 8) x program bl e ks ebl kbl ρ σ H mx)
     (ha : ExecutionArgs m0 mx) (hA : At69 mx d) (hn : (ebl ++ kbl).Nodup) (hu : e.unconstrainedReads = []) (hok : LayoutOfFragOkAt rt (S + 8) σ σ1 d m1) :
     ∃ a, AtBuildStart rt tb off S program bl e ks ebl kbl ρ σ0 m0 σ d σ1 H a m1 := by
   obtain ⟨⟨-, -, hprog, hex, hvec, -⟩, -⟩ := id E.pre

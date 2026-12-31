@@ -32,6 +32,8 @@ import ProverAsm.Heavy
 
 In the place of a state from 2 to 5 there may be a stop of `Stop`. `F`: how the next state after the named ones is read (`LegRead`): `namedLeg` in `runCalls_in`; `RunCallsIn.first`: `firstLeg`, so a stop is the first one after the state that is named before it.
 
+**The program is the C entry's** (`shimShape`): nothing is said here of one with function ranges and source lines.
+
 The run may have read a cell that no one wrote. The state at the call is a premise (`AtProve`); no caller is shown to meet it. What comes after 23 is in `CallEnds`. **Not said**: that a named state is the first at its address; that this 23 and the one of `CallEnds` are one place.
 -/
 
