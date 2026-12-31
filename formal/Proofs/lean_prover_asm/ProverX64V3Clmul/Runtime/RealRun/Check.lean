@@ -57,7 +57,7 @@ structure Ctx where
   host : Option Host
   stop : String → Option Stop
 
-/-- **A premise**: its text as the theorem has it, the stops it reads, and its check, which answers with the ghosts that it
+/-- **A premise**: its key (`cli/Premises.lean`), or several with ` & ` between them, or `+ ` and a text for a check that is no premise of the theorem; the stops it reads, and its check, which answers with the ghosts that it
 chose (empty when none). -/
 structure Premise where
   name : String
@@ -70,9 +70,17 @@ structure Row where
   thm : String
   stops : List StopReq
   premises : List Premise
+  /-- The catalog's work IDs that the row is for; empty: `id`. -/
+  work : List String := []
 
 /-- A premise that a run cannot decide (a contract over all states, a fact of no state). -/
 def Premise.notChecked (name reason : String) : Premise := ⟨name, [], fun _ ↦ (.notChecked reason, "")⟩
+
+/-- A premise that nobody has looked at yet: `run.py complete` reports it as an error. -/
+def Premise.todo (name : String) : Premise := .notChecked name "TODO"
+
+/-- The host is missing: the reason that `Ctx.onHost` gives. -/
+def noHost : String := "the layout fails structuralOkExt: no host"
 
 /-- The check at a stop, `not reached` when the run missed it. -/
 def Ctx.at (c : Ctx) (id : String) (k : Stop → Verdict × String) : Verdict × String :=
@@ -84,7 +92,7 @@ def Ctx.at (c : Ctx) (id : String) (k : Stop → Verdict × String) : Verdict ×
 def Ctx.onHost (c : Ctx) (k : Host → Verdict × String) : Verdict × String :=
   match c.host with
   | some h => k h
-  | none => (.notChecked "the layout fails structuralOkExt: no host", "")
+  | none => (.notChecked noHost, "")
 
 /-- A `Bool` as a verdict, with the values to print when it fails. -/
 def verdictOf (b : Bool) (values : String) : Verdict := if b then .holds else .fails values
@@ -100,8 +108,18 @@ def Row.lines (r : Row) (trace : String) (c : Ctx) : List String :=
       | .holds => ("holds", "")
       | .fails vs => ("FAILS", vs)
       | .notChecked why => ("not checked", why)
-      | .notReached ids => ("not reached", ", ".intercalate ids)
+      | .notReached ids => (if ids.all c.rcd.missed.contains then "not reached" else "not recorded", ", ".intercalate ids)
     "\t".intercalate ([r.id, trace, p.name, word, why, ghosts].map tsvField)
+
+/-- The reason of a premise that no run decides: what its check answers with no record at all. -/
+def Premise.openReason (p : Premise) : Option String :=
+  match (p.check { rcd := default, host := none, stop := fun _ ↦ none }).1 with
+  | .notChecked why => if why == noHost then none else some why
+  | _ => none
+
+/-- What `run.py complete` compares with the theorem: one TSV line per premise: row id, theorem, work IDs, the number of stops, the premise, and the reason if no run decides it. -/
+def Row.keys (r : Row) : List String :=
+  r.premises.map fun p ↦ "\t".intercalate ([r.id, r.thm, ",".intercalate (if r.work.isEmpty then [r.id] else r.work), toString r.stops.length, p.name, (p.openReason).getD ""].map tsvField)
 
 /-- A stop request as the recorder reads it: one JSON object. -/
 def StopReq.json (q : StopReq) : String :=

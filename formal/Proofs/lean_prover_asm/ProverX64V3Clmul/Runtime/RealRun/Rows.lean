@@ -1,78 +1,79 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Load
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.GotMem
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.GotAlloc
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.KeccakF
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.DfKept
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.TableFill
-public import ProverX64V3Clmul.Runtime.RealRun.Code
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.P05P0910
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.Host
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1210
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1C8
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C202
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C206Run
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C3
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C306
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C405
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1210
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.C206Run
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1C8
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.C3
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C4C5
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.Plain
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.COnce
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.DfKept
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.GotAlloc
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.GotMem
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.KeccakF
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.P05P0910
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.Plain
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.TableFill
 
 /-!
 # The rows of the real-run check
 
-`rows`: one line for each file of `Rows/`. `realrun --stops` prints the stops they need; `realrun --check DIR` checks them
-on a record.
-
-`hostRow`: the record's host itself: the layout passes `structuralOkExt`, the image's functions are pinned ones, and their
-bytes in the record's first stop decode to the pinned code (`codeB`).
+Written by `scripts/realrun/run.py index` from the files in `Rows/`: each `def NAME : Row`.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun
 
 @[expose] public section
 
-/-- The record's host: the layout passes `structuralOkExt`, each function of the image is pinned. -/
-def hostRow : Row where
-  id := "host"
-  thm := "Rec.host"
-  stops := []
-  premises := [
-    ⟨"structuralOkExt", [], fun c ↦ (verdictOf c.host.isSome "the layout fails structuralOkExt", "")⟩,
-    ⟨"pinned functions", [], fun c ↦
-      (verdictOf c.rcd.unknownFns.isEmpty (", ".intercalate c.rcd.unknownFns), s!"{c.rcd.fns.length} functions")⟩,
-    codePremise]
-
 /-- **The rows.** -/
 def rows : List Row := [
-  hostRow,
-  Rows.keccakFRow,
-  Rows.memcpyRow,
-  Rows.memsetRow,
-  Rows.mallocRow,
-  Rows.windowRow,
-  Rows.dfKeptRow,
-  Rows.p05,
-  Rows.p0910,
-  Rows.c202,
-  Rows.c306,
-  Rows.c405,
+  Rows.hostRow,
+  Rows.c1212,
+  Rows.c1216,
+  Rows.c1217entropy,
   Rows.c1210,
   Rows.c1213,
+  Rows.c108,
+  Rows.c803,
+  Rows.c203,
+  Rows.c203Confined,
+  Rows.c204,
+  Rows.c204Normal,
+  Rows.c206,
+  Rows.c207Absorb,
+  Rows.c202,
   Rows.c206Run,
+  Rows.c301,
+  Rows.c303,
+  Rows.c304,
+  Rows.c305,
+  Rows.c308,
+  Rows.c306,
+  Rows.c405,
+  Rows.c401,
+  Rows.c402,
+  Rows.c502,
+  Rows.c503,
+  Rows.c503Complete,
+  Rows.c505Finish,
+  Rows.c1214,
+  Rows.c1214state,
+  Rows.dfKeptRow,
+  Rows.mallocRow,
+  Rows.memcpyRow,
+  Rows.memsetRow,
+  Rows.keccakFRow,
+  Rows.p05,
+  Rows.p0910,
   Rows.c205,
-  Rows.c1217log10] ++
-  Rows.c12Calls ++
-  -- Lane A's plain rows, at the record's stop ids (`Row.global`). C2.01 is `Rows.keccakFRow`.
-  [Rows.c108, Rows.c803,
-   Rows.c203, Rows.c203Confined, Rows.c204, Rows.c204Normal, Rows.c206, Rows.c207Absorb,
-   Rows.c301, Rows.c303, Rows.c304, Rows.c305, Rows.c308,
-   Rows.c401, Rows.c402, Rows.c502, Rows.c503, Rows.c503Complete, Rows.c505Finish,
-   Rows.c1212, Rows.c1216, Rows.c1217entropy].map Rows.Row.global ++
-  -- Lane B's P and C12 rows (`Rows/PKit.lean`)
-  [Rows.c1214, Rows.c1214state].map Rows.Row.global
+  Rows.c1217log10,
+  Rows.windowRow]
 
 end
 

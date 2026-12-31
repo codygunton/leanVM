@@ -30,34 +30,34 @@ theorem q_all {q : Nat} (hq : q < 30) : QChk (qG q) [] q .G ∧ TqChk (qT q) (qR
   interval_cases q
   · exact ⟨hq_G0, hq_T0, prodA, prodA_ok, hq_R0⟩
   · exact ⟨hq_G1, hq_T1, prodA, prodA_ok, hq_R1⟩
-  · exact ⟨hq_G2, hq_T2, prodA, prodA_ok, hq_R2⟩
-  · exact ⟨hq_G3, hq_T3, prodA, prodA_ok, hq_R3⟩
-  · exact ⟨hq_G4, hq_T4, prodA, prodA_ok, hq_R4⟩
-  · exact ⟨hq_G5, hq_T5, prodA, prodA_ok, hq_R5⟩
-  · exact ⟨hq_G6, hq_T6, prodA, prodA_ok, hq_R6⟩
-  · exact ⟨hq_G7, hq_T7, prodA, prodA_ok, hq_R7⟩
-  · exact ⟨hq_G8, hq_T8, prodA, prodA_ok, hq_R8⟩
-  · exact ⟨hq_G9, hq_T9, prodA, prodA_ok, hq_R9⟩
+  · exact ⟨hq_G2, hq_T2, prodA1, prodA1_ok, hq_R2⟩
+  · exact ⟨hq_G3, hq_T3, prodA1, prodA1_ok, hq_R3⟩
+  · exact ⟨hq_G4, hq_T4, prodA2, prodA2_ok, hq_R4⟩
+  · exact ⟨hq_G5, hq_T5, prodA2, prodA2_ok, hq_R5⟩
+  · exact ⟨hq_G6, hq_T6, prodA3, prodA3_ok, hq_R6⟩
+  · exact ⟨hq_G7, hq_T7, prodA3, prodA3_ok, hq_R7⟩
+  · exact ⟨hq_G8, hq_T8, prodA4, prodA4_ok, hq_R8⟩
+  · exact ⟨hq_G9, hq_T9, prodA4, prodA4_ok, hq_R9⟩
   · exact ⟨hq_G10, hq_T10, prodB, prodB_ok, hq_R10⟩
   · exact ⟨hq_G11, hq_T11, prodB, prodB_ok, hq_R11⟩
-  · exact ⟨hq_G12, hq_T12, prodB, prodB_ok, hq_R12⟩
-  · exact ⟨hq_G13, hq_T13, prodB, prodB_ok, hq_R13⟩
-  · exact ⟨hq_G14, hq_T14, prodB, prodB_ok, hq_R14⟩
-  · exact ⟨hq_G15, hq_T15, prodB, prodB_ok, hq_R15⟩
-  · exact ⟨hq_G16, hq_T16, prodB, prodB_ok, hq_R16⟩
-  · exact ⟨hq_G17, hq_T17, prodB, prodB_ok, hq_R17⟩
-  · exact ⟨hq_G18, hq_T18, prodB, prodB_ok, hq_R18⟩
-  · exact ⟨hq_G19, hq_T19, prodB, prodB_ok, hq_R19⟩
+  · exact ⟨hq_G12, hq_T12, prodB1, prodB1_ok, hq_R12⟩
+  · exact ⟨hq_G13, hq_T13, prodB1, prodB1_ok, hq_R13⟩
+  · exact ⟨hq_G14, hq_T14, prodB2, prodB2_ok, hq_R14⟩
+  · exact ⟨hq_G15, hq_T15, prodB2, prodB2_ok, hq_R15⟩
+  · exact ⟨hq_G16, hq_T16, prodB3, prodB3_ok, hq_R16⟩
+  · exact ⟨hq_G17, hq_T17, prodB3, prodB3_ok, hq_R17⟩
+  · exact ⟨hq_G18, hq_T18, prodB4, prodB4_ok, hq_R18⟩
+  · exact ⟨hq_G19, hq_T19, prodB4, prodB4_ok, hq_R19⟩
   · exact ⟨hq_G20, hq_T20, prodC, prodC_ok, hq_R20⟩
   · exact ⟨hq_G21, hq_T21, prodC, prodC_ok, hq_R21⟩
-  · exact ⟨hq_G22, hq_T22, prodC, prodC_ok, hq_R22⟩
-  · exact ⟨hq_G23, hq_T23, prodC, prodC_ok, hq_R23⟩
-  · exact ⟨hq_G24, hq_T24, prodC, prodC_ok, hq_R24⟩
-  · exact ⟨hq_G25, hq_T25, prodC, prodC_ok, hq_R25⟩
-  · exact ⟨hq_G26, hq_T26, prodC, prodC_ok, hq_R26⟩
-  · exact ⟨hq_G27, hq_T27, prodC, prodC_ok, hq_R27⟩
-  · exact ⟨hq_G28, hq_T28, prodC, prodC_ok, hq_R28⟩
-  · exact ⟨hq_G29, hq_T29, prodC, prodC_ok, hq_R29⟩
+  · exact ⟨hq_G22, hq_T22, prodC1, prodC1_ok, hq_R22⟩
+  · exact ⟨hq_G23, hq_T23, prodC1, prodC1_ok, hq_R23⟩
+  · exact ⟨hq_G24, hq_T24, prodC2, prodC2_ok, hq_R24⟩
+  · exact ⟨hq_G25, hq_T25, prodC2, prodC2_ok, hq_R25⟩
+  · exact ⟨hq_G26, hq_T26, prodC3, prodC3_ok, hq_R26⟩
+  · exact ⟨hq_G27, hq_T27, prodC3, prodC3_ok, hq_R27⟩
+  · exact ⟨hq_G28, hq_T28, prodC4, prodC4_ok, hq_R28⟩
+  · exact ⟨hq_G29, hq_T29, prodC4, prodC4_ok, hq_R29⟩
 
 /-- The stores' cuts. -/
 @[expose] def sC (i : Nat) : Cut2 :=
