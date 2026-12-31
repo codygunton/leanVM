@@ -183,8 +183,6 @@ theorem setupCodeS : Topo.SetupCode where
 
 /-! ## The functions for a thread's attributes -/
 
-theorem threads_in {F : List Directive} {j : Nat} (h : F.IsInfixAt Threads.threadsCode j) : ∃ k, Placed F k := libS_part (infix_right (infix_right (infix_right (infix_left (infix_left h)))))
-
 theorem attrInit_in : ∃ k, Placed Threads.attrInitCode k := threads_in (infix_left (infix_left (self_infix _)))
 theorem attrStack_in : ∃ k, Placed Threads.attrStackCode k := threads_in (infix_left (infix_right (self_infix _)))
 theorem attrDestroy_in : ∃ k, Placed Threads.attrDestroyCode k := threads_in (infix_right (infix_left (infix_left (self_infix _))))
