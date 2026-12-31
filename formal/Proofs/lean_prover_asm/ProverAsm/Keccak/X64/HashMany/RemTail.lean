@@ -131,7 +131,7 @@ theorem zeroW_mem {q : Nat} (hq : q < 17) : (⟨9, 1280 + 8 * q, 8, .lit 0⟩ : 
 section
 variable [Kraken.Labels] {S : Nat} {m0 : MachineData}
 
-theorem inputL_length {rt : Runtime} (hpre : HashManyPre rt S m0) {l : Nat} (hl : l < outLenN m0 / 32) :
+theorem inputL_length {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {l : Nat} (hl : l < outLenN m0 / 32) :
     (input (dataB m0) (lenN m0) l).length = lenN m0 := by
   obtain ⟨-, -, -, -, -, hdl, -⟩ := hpre
   have hL : l * lenN m0 + lenN m0 ≤ (reg m0 .rsi).toNat := by
@@ -142,7 +142,7 @@ theorem inputL_length {rt : Runtime} (hpre : HashManyPre rt S m0) {l : Nat} (hl 
     List.length_range]
   omega
 
-theorem tailB_length {rt : Runtime} (hpre : HashManyPre rt S m0) {l : Nat} (hl : l < outLenN m0 / 32) :
+theorem tailB_length {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {l : Nat} (hl : l < outLenN m0 / 32) :
     (tailB m0 l).length = lenN m0 % 136 := by
   rw [tailB, List.length_drop, inputL_length hpre hl]
   unfold blkN
@@ -206,7 +206,7 @@ variable [Host] {k S : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st st' :
 
 /-- **A byte of the inputs** at a leaf from a cut of the frame and the return address's slot, the
 walk writing there: the entry's. -/
-theorem data_kept {rt : Runtime} (hpre : HashManyPre rt S m0) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+theorem data_kept {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) (hArs : A.rs = pwRs)
     (hAd : A.dirty = [(0, 0, 48), (9, 0, 3136), (10, 0, 8)]) (h40 : g 40 = alignedBase m0)
     (h64 : g 64 = alignedBase m0 - BitVec.ofNat 64 8) {S' : SState}
@@ -238,7 +238,7 @@ theorem data_kept {rt : Runtime} (hpre : HashManyPre rt S m0) {A : Cut2} {P : (N
     At2.get_outside hpre hA hwin (by rw [ea]; omega) hout (hmap _ hx)]
 
 /-- **From the tail's head to the call**: the frame's bytes at `1280` zeroed. -/
-theorem tm_spec {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem tm_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
     (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) tC (TP m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>
@@ -271,7 +271,7 @@ theorem tm_spec {rt : Runtime} {tr : MachineState → (MachineState → Prop) �
     fun q hq => (hg (100 + q) (by omega) (by omega)).trans (hl q hq)⟩
 
 /-- **The call of `memcpy`**: the input's tail into the frame's bytes at `1280`. -/
-theorem cp_spec {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem cp_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
     (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) tM (TMP m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>
@@ -462,7 +462,7 @@ theorem cp_spec {rt : Runtime} {tr : MachineState → (MachineState → Prop) �
       exact hz.trans (by simp [Sym.eval, byteOf])
 
 /-- **The padding**: from `mC` to `pC`, the frame's bytes at `1280` the padded block's. -/
-theorem mp_spec {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem mp_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
     (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) mC (MCP m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>

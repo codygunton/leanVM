@@ -399,7 +399,7 @@ theorem twC_bounds (c : Nat) : ∀ q ∈ frameC.bounds, q ∈ (twC c).S.bounds :
 section
 variable [Host] {k S : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st st' : MachineState}
 
-theorem len_facts {rt : Runtime} (hpre : HashManyPre rt S m0) {G : Nat} (hG : G < outLenN m0 / 128) :
+theorem len_facts {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {G : Nat} (hG : G < outLenN m0 / 128) :
     4 * lenN m0 < 2 ^ 64 ∧ blkN m0 + 8 * wordsN m0 ≤ lenN m0 := by
   have := pre_arith hpre hG
   have := (reg m0 .rsi).isLt
@@ -409,7 +409,7 @@ theorem len_facts {rt : Runtime} (hpre : HashManyPre rt S m0) {G : Nat} (hG : G 
 
 /-- **From the tail's head**: to word 0 of the tail's loop, or to the partial word's head when the
 tail has no whole word. -/
-theorem tail_spec {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem tail_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
     (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) tailC (TailP m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>
@@ -582,7 +582,7 @@ theorem tw_atoms {c : Nat} (hA : At2 k m0 48 (Out S m0) (outH m0) (twC c) (TwP c
   cases h
 
 /-- A word's lane at a leaf: the input's word XORed into the lane. -/
-theorem word_lane {rt : Runtime} {c : Nat} (hpre : HashManyPre rt S m0)
+theorem word_lane {rt : ProverAsm.Runtime.Runtime} {c : Nat} (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) (twC c) (TwP c m0) g st) {G : Nat}
     (hG : G < outLenN m0 / 128) (hcw : c < wordsN m0) (hwl : blkN m0 + 8 * wordsN m0 ≤ lenN m0)
     (h6x : ∀ j < 4, g (60 + j) = reg m0 .rdi +
@@ -603,7 +603,7 @@ theorem word_lane {rt : Runtime} {c : Nat} (hpre : HashManyPre rt S m0)
 
 /-- **A word of the tail's loop**, given its walk's closed checks: to the next word, or to the
 partial word's head after the last. -/
-theorem word_step {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem word_step {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
     {c : Nat} (hp : Placed code k) (hpre : HashManyPre rt S m0) {lv : List Leaf}
     (hw : walkC c = some lv) (hok : iterOk c lv = true)
     (hA : At2 k m0 48 (Out S m0) (outH m0) (twC c) (TwP c m0) g st) (hn : NoNew m0 st.data) :

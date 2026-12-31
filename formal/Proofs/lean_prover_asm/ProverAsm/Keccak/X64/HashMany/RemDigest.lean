@@ -202,7 +202,7 @@ theorem pad_word {A : Cut2} (hArs : A.rs = pwRs) (h40 : g 40 = alignedBase m0)
   rw [← key]
 
 /-- **To the last call**: the padded block XORed into the lanes. -/
-theorem pf_spec {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem pf_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
     (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) pC (PCP m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>
@@ -241,7 +241,7 @@ theorem pf_spec {rt : Runtime} {tr : MachineState → (MachineState → Prop) �
     exact hl q hq
 
 /-- **The last call**: `keccak_f` on the lanes. -/
-theorem fd_spec {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem fd_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
     (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) fP (FPP m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>
@@ -272,7 +272,7 @@ theorem fd_spec {rt : Runtime} {tr : MachineState → (MachineState → Prop) �
   omega
 
 /-- **To the digest's store**: the input's 32 bytes of `out` a new region. -/
-theorem do_spec {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem do_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
     (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) dC (DCP m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>
@@ -356,7 +356,7 @@ theorem do_spec {rt : Runtime} {tr : MachineState → (MachineState → Prop) �
     exact hl q (by omega)
 
 /-- **After the store**: the next input's head while one is left, else the return. -/
-theorem oi_spec {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem oi_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
     (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) oC (OCP m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' => Done S m0 st' ∨

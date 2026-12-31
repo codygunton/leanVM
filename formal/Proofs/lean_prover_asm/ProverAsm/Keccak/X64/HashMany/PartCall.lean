@@ -193,7 +193,7 @@ theorem ofNat_add_ofNat {a : BitVec 64} {x y z : Nat} (h : x + y = z) :
 variable {S : Nat} {m0 : MachineData}
 
 /-- A byte of the entry's stack is data memory. -/
-theorem stack_byte {rt : Runtime} (hpre : HashManyPre rt S m0) {a : BitVec 64}
+theorem stack_byte {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {a : BitVec 64}
     (h1 : (rspOf m0).toNat - hashManyStack S ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) :
     (m0.dmem.get? a).isSome := by
   obtain ⟨-, ⟨hnR, -, hmap⟩, -⟩ := hpre
@@ -208,7 +208,7 @@ theorem stack_byte {rt : Runtime} (hpre : HashManyPre rt S m0) {a : BitVec 64}
 
 /-- `memcpy`'s scratch stack below the return address's slot under the aligned frame: in the
 callees' stack. -/
-theorem scratch_bounds {rt : Runtime} (hpre : HashManyPre rt S m0) {d : MachineData}
+theorem scratch_bounds {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {d : MachineData}
     (ersp : rspOf d = alignedBase m0 - BitVec.ofNat 64 8) {a : BitVec 64}
     (h : ProverAsm.Runtime.scratch d S a) :
     (alignedBase m0).toNat - 8 - S ≤ a.toNat ∧ a.toNat < (alignedBase m0).toNat - 8 := by
@@ -222,7 +222,7 @@ theorem scratch_bounds {rt : Runtime} (hpre : HashManyPre rt S m0) {d : MachineD
 
 /-- **A callee's stack** of up to `max keccakFStack S` bytes below the return address's slot under the
 aligned frame: data memory, in the entry's stack. -/
-theorem stack_ok {rt : Runtime} (hpre : HashManyPre rt S m0) {d : MachineData} (hk : Kept m0.dmem d.dmem)
+theorem stack_ok {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {d : MachineData} (hk : Kept m0.dmem d.dmem)
     (ersp : rspOf d = alignedBase m0 - BitVec.ofNat 64 8) {T : Nat} (hT : T ≤ max keccakFStack S) :
     StackOk d T := by
   obtain ⟨hnR, hR8, hb1, hb2⟩ := stack_nums hpre
@@ -237,7 +237,7 @@ theorem stack_ok {rt : Runtime} (hpre : HashManyPre rt S m0) {d : MachineData} (
 /-- **The partial word copied**: the frame's word at `1280` after `memcpy` (`dm` its result, `d2`
 the same above the scratch stack) is partial word `j`: its first `part` bytes the input's, read in
 `d1`, the rest zero in `d1`. -/
-theorem pw_word {rt : Runtime} (hpre : HashManyPre rt S m0) {G j : Nat} {d1 dm d2 : DataMem}
+theorem pw_word {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {G j : Nat} {d1 dm d2 : DataMem}
     (hin : ∀ o < lenN m0, d1.get? (reg m0 .rdi + BitVec.ofNat 64 (4 * lenN m0 * G + j * lenN m0 + o)) =
       some ((inputJ m0 G j).getD o 0))
     (hbytes : BytesAt dm (alignedBase m0 + BitVec.ofNat 64 1280)
@@ -284,7 +284,7 @@ section
 variable [Host] {k S : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st st' : MachineState}
 
 /-- Byte `o` of input `l`, as the entry has it. -/
-theorem inputL_byte {rt : Runtime} (hpre : HashManyPre rt S m0) {l o : Nat} (hl : l < outLenN m0 / 32)
+theorem inputL_byte {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {l o : Nat} (hl : l < outLenN m0 / 32)
     (ho : o < lenN m0) :
     m0.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 (l * lenN m0 + o)) =
       some ((input (dataB m0) (lenN m0) l).getD o 0) := by
@@ -302,7 +302,7 @@ theorem inputL_byte {rt : Runtime} (hpre : HashManyPre rt S m0) {l o : Nat} (hl 
     List.getElem?_range hidx, Option.map_some, Option.getD_some, hy]
 
 /-- Byte `o` of input `j` of group `G`, as the entry has it. -/
-theorem input_byte {rt : Runtime} (hpre : HashManyPre rt S m0) {G j o : Nat} (hG : G < outLenN m0 / 128) (hj : j < 4)
+theorem input_byte {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {G j o : Nat} (hG : G < outLenN m0 / 128) (hj : j < 4)
     (ho : o < lenN m0) :
     m0.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 (4 * lenN m0 * G + j * lenN m0 + o)) =
       some ((inputJ m0 G j).getD o 0) := by
@@ -310,7 +310,7 @@ theorem input_byte {rt : Runtime} (hpre : HashManyPre rt S m0) {G j o : Nat} (hG
   rwa [Nat.add_mul, Nat.mul_assoc, Nat.mul_comm G, ← Nat.mul_assoc] at h
 
 /-- Group `G`'s base, `rdi + 4 len G`. -/
-theorem grp_eval {rt : Runtime} (hpre : HashManyPre rt S m0) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+theorem grp_eval {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) {G : Nat} (hG : G < outLenN m0 / 128)
     (hGA : GroupAt m0 g G) :
     grpS.eval (A.envAt k g st.data) = reg m0 .rdi + BitVec.ofNat 64 (4 * lenN m0 * G) := by
@@ -338,7 +338,7 @@ theorem grp_eval {rt : Runtime} (hpre : HashManyPre rt S m0) {A : Cut2} {P : (Na
 
 /-- **`memcpy`'s precondition** into the frame's bytes at `1280`: `n ≤ 136` bytes of the inputs from
 offset `o`; RSP the return address's slot below the frame. -/
-theorem cpy_pre {rt : Runtime} (hpre : HashManyPre rt S m0) {o n : Nat} (hn : n ≤ 136)
+theorem cpy_pre {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {o n : Nat} (hn : n ≤ 136)
     (ho : o + n ≤ (reg m0 .rsi).toNat) {d : MachineData} (hk : Kept m0.dmem d.dmem)
     (erdi : reg d .rdi = alignedBase m0 + BitVec.ofNat 64 1280)
     (ersp : rspOf d = alignedBase m0 - BitVec.ofNat 64 8) (erdx : (reg d .rdx).toNat = n)
@@ -395,7 +395,7 @@ theorem cpy_pre {rt : Runtime} (hpre : HashManyPre rt S m0) {o n : Nat} (hn : n 
 
 /-- **`memcpy`'s precondition** at call `j`: the frame's word at `1280`, the source, the bytes left;
 RSP the return address's slot below the frame. -/
-theorem pw_pre {rt : Runtime} (hpre : HashManyPre rt S m0) {G j : Nat} (hG : G < outLenN m0 / 128) (hj : j < 4)
+theorem pw_pre {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {G j : Nat} (hG : G < outLenN m0 / 128) (hj : j < 4)
     {d : MachineData} (hk : Kept m0.dmem d.dmem)
     (erdi : reg d .rdi = alignedBase m0 + BitVec.ofNat 64 1280)
     (ersp : rspOf d = alignedBase m0 - BitVec.ofNat 64 8) (erdx : (reg d .rdx).toNat = partN m0)
@@ -475,7 +475,7 @@ theorem next_pw {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Pro
 
 /-- **Input `j`'s byte `o` at a leaf** of the partial word, its writes in the frame and the return
 address's slot: the entry's. -/
-theorem input_kept {rt : Runtime} (hpre : HashManyPre rt S m0) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+theorem input_kept {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) {G j o : Nat} (hG : G < outLenN m0 / 128)
     (hj : j < 4) (ho : o < lenN m0) (hArs : A.rs = pwRs)
     (hAd : A.dirty = [(0, 0, 48), (9, 0, 3136), (10, 0, 8)]) (h40 : g 40 = alignedBase m0)
@@ -550,7 +550,7 @@ theorem input_kept {rt : Runtime} (hpre : HashManyPre rt S m0) {A : Cut2} {P : (
 
 /-- A callee's stack, below the return address's slot under the aligned frame, is apart from the
 regions of a cut over the partial word's regions. -/
-theorem scratch_apart {rt : Runtime} (hpre : HashManyPre rt S m0) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+theorem scratch_apart {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) (hArs : A.rs = pwRs)
     (hlab : A.labels = frameC.labels) (h40 : g 40 = alignedBase m0)
     (h64 : g 64 = alignedBase m0 - BitVec.ofNat 64 8) {R : BitVec 64 → Prop}
@@ -604,7 +604,7 @@ theorem scratch_apart {rt : Runtime} (hpre : HashManyPre rt S m0) {A : Cut2} {P 
 word at `1280`, zeroed): after it, at `B` with the partial word `j` at ghost `80 + j`. `σ` keeps
 the ghosts but `84` to `87`; before the last call it gives `84` to `86` the first three partial
 words. -/
-theorem pw_call {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem pw_call {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
     (hpre : HashManyPre rt S m0) {A B : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {j r : Nat} (hj : j < 4)
     (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) {G : Nat} (hb : PwBase m0 g st.data G)

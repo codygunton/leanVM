@@ -208,7 +208,7 @@ section
 variable [Kraken.Labels] {S : Nat} {m0 : MachineData}
 
 /-- The aligned frame is apart from `out`. -/
-theorem frame_not_out {rt : Runtime} (hpre : HashManyPre rt S m0) {E : Env}
+theorem frame_not_out {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {E : Env}
     (h9 : E.regions[9]? = some (alignedBase m0, 3136)) {i : Nat} (hi : i < outLenN m0) :
     ¬InLim E [(9, 0, 3136)] (reg m0 .r8 + BitVec.ofNat 64 i) := by
   rintro ⟨q, hq, b, sz, hb, h1, h2⟩
@@ -237,7 +237,7 @@ section
 variable [Host] {k S : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st st' : MachineState}
 
 /-- The facts of `HashManyPre` the loop's arithmetic uses: `dataLen = n * len`, the groups' bound. -/
-theorem pre_arith {rt : Runtime} (hpre : HashManyPre rt S m0) {G : Nat} (hG : G < outLenN m0 / 128) :
+theorem pre_arith {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {G : Nat} (hG : G < outLenN m0 / 128) :
     4 * lenN m0 * G + 4 * lenN m0 ≤ (reg m0 .rsi).toNat := by
   obtain ⟨-, -, -, h32, -, hdl, -⟩ := hpre
   have h4 : 4 * (G + 1) ≤ (reg m0 .r9).toNat / 32 := by unfold outLenN at hG; omega
@@ -249,7 +249,7 @@ theorem pre_arith {rt : Runtime} (hpre : HashManyPre rt S m0) {G : Nat} (hG : G 
   omega
 
 /-- A block of an input: data memory, not wrapping, apart from the stack. -/
-theorem block_buf {rt : Runtime} (hpre : HashManyPre rt S m0) {G : Nat} (hG : G < outLenN m0 / 128) {o : Nat}
+theorem block_buf {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {G : Nat} (hG : G < outLenN m0 / 128) {o : Nat}
     (ho : o + 136 ≤ 4 * lenN m0 * G + 4 * lenN m0) :
     BufAt m0 (hashManyStack S) (reg m0 .rdi + BitVec.ofNat 64 o) 136 := by
   have ha := pre_arith hpre hG
@@ -263,7 +263,7 @@ theorem block_buf {rt : Runtime} (hpre : HashManyPre rt S m0) {G : Nat} (hG : G 
 
 /-- **A cut of a block's four slices** (`blockRs`, read-only regions 10 to 13): its regions within
 `hash_many`'s accesses. -/
-theorem block_in {rt : Runtime} {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
+theorem block_in {rt : ProverAsm.Runtime.Runtime} {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 Out H c P g st) (hrs : c.rs = blockRs) (hlab : c.labels = frameC.labels)
     (hro : c.ro = blockC.ro) (h40 : g 40 = alignedBase m0) {G b : Nat} (hG : G < outLenN m0 / 128)
@@ -305,7 +305,7 @@ theorem apart_sub {a w b : BitVec 64} {n W m : Nat} (h : Apart a n w W) (h1 : w.
   unfold Apart at *; omega
 
 /-- **From a group's head to its first block**, `len ≥ 136`. -/
-theorem group_block {rt : Runtime} (hpre : HashManyPre rt S m0)
+theorem group_block {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) groupC (GroupP m0) g st)
     (hm : Match (groupC.envAt k g st.data) wGroup.S2 st'.data)
     (hpc : st'.pc = Host.addrOf (k + blockC.i)) (hlen : 136 ≤ lenN m0) :

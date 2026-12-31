@@ -280,7 +280,7 @@ theorem next_word (hA : At2 k m0 48 (Out S m0) (outH m0) tlC (TlP m0) g st) {d :
 /-- **What the loop and the block after it write**, and `tlC`'s dirty ranges, at a cut with the
 frame: the cut's dirty ranges, `out` (the group's 128 bytes) or outer memory (the return
 address's slot below the frame). -/
-theorem cov_next {rt : Runtime} (hpre : HashManyPre rt S m0) (hA : At2 k m0 48 (Out S m0) (outH m0) tlC (TlP m0) g st)
+theorem cov_next {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) (hA : At2 k m0 48 (Out S m0) (outH m0) tlC (TlP m0) g st)
     {C : Cut2} {g' : Nat → BitVec 64}
     (hreg : ∀ r < 10, (C.regions g')[r]? = (tlC.regions g)[r]?)
     (hd0 : (0, 0, 48) ∈ C.dirty) (hd9 : (9, 0, 3136) ∈ C.dirty) {G : Nat}
@@ -318,7 +318,7 @@ theorem cov_next {rt : Runtime} (hpre : HashManyPre rt S m0) (hA : At2 k m0 48 (
 
 /-- **After the last block**: from `tlC`, the loop and the block after it, then the next group's
 head (`groupC`, group `G + 1`) while bytes of `out` are left, else the remainder's (`remC`). -/
-theorem tl_next {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem tl_next {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
     (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) tlC (TlP m0) g st) (hnn : NoNew m0 st.data) :
     Eventually tr (fun st' =>

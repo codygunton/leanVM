@@ -215,7 +215,7 @@ section
 variable [Host] {k S : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st st' : MachineState}
 
 /-- A byte apart from `out`. -/
-theorem not_outH {rt : Runtime} (hpre : HashManyPre rt S m0) {a : BitVec 64}
+theorem not_outH {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {a : BitVec 64}
     (h : a.toNat < (reg m0 .r8).toNat ∨ (reg m0 .r8).toNat + outLenN m0 ≤ a.toNat) : ¬outH m0 g a := by
   obtain ⟨-, -, -, -, -, -, -, -, ⟨-, honw, -⟩, -⟩ := hpre
   unfold NoWrap at honw
@@ -227,7 +227,7 @@ theorem not_outH {rt : Runtime} (hpre : HashManyPre rt S m0) {a : BitVec 64}
 
 /-- **A byte outside the entry's stack**, apart from `out` and data memory at the entry, is the
 entry's, at a cut whose dirty ranges lie in the entry's stack. -/
-theorem At2.get_outside {rt : Runtime} (hpre : HashManyPre rt S m0) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+theorem At2.get_outside {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st)
     (hd : ∀ a, InLim (A.envAt k g st.data) A.dirty a →
       (rspOf m0).toNat - hashManyStack S ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat)
@@ -246,7 +246,7 @@ theorem At2.get_outside {rt : Runtime} (hpre : HashManyPre rt S m0) {A : Cut2} {
 
 /-- The dirty ranges of a cut of the frame and the return address's slot lie in the entry's
 stack. -/
-theorem pw_window {rt : Runtime} (hpre : HashManyPre rt S m0) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+theorem pw_window {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) (hArs : ∀ r < 11, A.rs[r]? = pwRs[r]?)
     (hAd : A.dirty = [(0, 0, 48), (9, 0, 3136), (10, 0, 8)]) (h40 : g 40 = alignedBase m0)
     (h64 : g 64 = alignedBase m0 - BitVec.ofNat 64 8) (a : BitVec 64)
@@ -287,7 +287,7 @@ theorem pw_window {rt : Runtime} (hpre : HashManyPre rt S m0) {A : Cut2} {P : (N
 /-- **A call of `keccak_f`** on the frame's lanes (offset `1472`), at a cut of the frame and the
 return address's slot: after it, at `B`, the lanes' ghosts (`100` to `124`) those of
 `keccakF1600 s`, the memory outside the frame and the callee's stack as before. -/
-theorem kf_call {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem kf_call {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
     (hpre : HashManyPre rt S m0) {A B : Cut2}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {r : Nat}
     (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) (hArs : A.rs = pwRs)
@@ -512,7 +512,7 @@ theorem kf_call {rt : Runtime} {tr : MachineState → (MachineState → Prop) �
 
 
 /-- `out` is apart from the entry's stack. -/
-theorem out_apart {rt : Runtime} (hpre : HashManyPre rt S m0) {j : Nat} (hj : j < outLenN m0) :
+theorem out_apart {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {j : Nat} (hj : j < outLenN m0) :
     (reg m0 .r8 + BitVec.ofNat 64 j).toNat < (rspOf m0).toNat - hashManyStack S ∨
       (rspOf m0).toNat + 8 ≤ (reg m0 .r8 + BitVec.ofNat 64 j).toNat := by
   obtain ⟨-, ⟨hnR, -, -⟩, -, -, -, -, -, -, ⟨-, honw, hoap⟩, -⟩ := hpre
@@ -539,7 +539,7 @@ theorem lanes_bytes {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop
 
 /-- **A leaf at a cut of the frame**, from a cut of the frame and the return address's slot, which
 is outer memory. -/
-theorem pw_frame {rt : Runtime} (hpre : HashManyPre rt S m0) {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop}
+theorem pw_frame {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop}
     {S' : SState} (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st)
     (hm : Match (A.envAt k g st.data) S' st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)} (hok : edgeOk2 σ A B 10 S' lim = true)
@@ -603,7 +603,7 @@ theorem pw_frame {rt : Runtime} (hpre : HashManyPre rt S m0) {A B : Cut2} {P P' 
 
 /-- **A leaf at a cut of the frame and the return address's slot**, from a cut of the frame: the
 slot, below the aligned frame (ghost 64), is the new region 10. -/
-theorem to_pw {rt : Runtime} (hpre : HashManyPre rt S m0) {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop}
+theorem to_pw {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop}
     {S' : SState} (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) (h40 : g 40 = alignedBase m0)
     (hm : Match (A.envAt k g st.data) S' st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     {σ : List (Nat × Sym)} (hok : edgeOk2 σ A B 10 S' [(9, 0, 3136)] = true)
@@ -673,7 +673,7 @@ theorem to_pw {rt : Runtime} (hpre : HashManyPre rt S m0) {A B : Cut2} {P P' : (
 /-! ## The loop's steps -/
 
 /-- **From the loop's head to its call**: block `b`'s words XORed into the lanes. -/
-theorem bk_spec {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem bk_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
     (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) bC (BP m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>
@@ -721,7 +721,7 @@ theorem bk_spec {rt : Runtime} {tr : MachineState → (MachineState → Prop) �
     exact hl q hq
 
 /-- **The loop's call**: `keccak_f` on the lanes, to after it. -/
-theorem kp_spec {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem kp_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
     (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) kP (KPP m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>
@@ -755,7 +755,7 @@ theorem kp_spec {rt : Runtime} {tr : MachineState → (MachineState → Prop) �
   omega
 
 /-- **After the loop's call**: to the next block's head while one is left, else to the tail's. -/
-theorem kc_spec {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem kc_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
     (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) kC (KCP m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>

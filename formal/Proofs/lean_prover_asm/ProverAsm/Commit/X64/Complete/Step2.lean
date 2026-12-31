@@ -228,7 +228,7 @@ theorem c5_stepN {rt : Runtime} {Nd : BitVec 64 → Prop} {tr : MachineState →
     simp only [Sym.eval, hv]
     rw [shl5_toNat (by rw [shr_toNat _ (by decide), h28]; simp; omega), shr_toNat _ (by decide), h28]
     rfl
-  have hpre := hp.call_pre hN hst hF1 hk1 hdf1 hrsp (j := L + t) (f := 0) (by omega) hj1 hmev hm0 hfm'
+  have hpre := hp.call_pre (rt := rt) hN hst hF1 hk1 hdf1 hrsp (j := L + t) (f := 0) (by omega) hj1 hmev hm0 hfm'
     hrdi hrsi hrdx hrcx hr8 hr9
   have hacc := hp.call_accN (Nd := Nd) hrsp (j := L + t) (f := 0) (m := n >>> t)
     (fun q hq => hNd q ⟨t, by omega, by rw [Nat.zero_shiftRight]; exact hq⟩)
