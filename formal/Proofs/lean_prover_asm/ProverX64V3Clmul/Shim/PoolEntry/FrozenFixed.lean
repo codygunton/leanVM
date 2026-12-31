@@ -175,7 +175,7 @@ In `P05BuildProgressFixed`:
 In `P05BuildNoPool`, a clause of its own:
 
 - `RunCode`, the placed code: `runCode`; `ColdLibs`, the library and the stacks, with `DfKept`: `ColdLibs.of_contracts`; `Entry`, `ProgramPowersAt` and `BuildRest`, the state at 118: `ProgressStart`. `noPoolMet_of_start`;
-- `SetupConditions`, only for the named ends: conditions on the system and on the library in the run from the call of the prover. Not shown for a process, and with them that a new thread's start ends only at `StartRefused`. Without them the setup can stop at any stop entry.
+- `SetupConditions`, only for the named ends: conditions on the library, and on the system at each setup that the run from the call of the prover makes. Not shown for a process, and with them that a new thread's start ends only at `StartRefused`. Without them the setup can stop at any stop entry.
 
 `ImageLink`, in four clauses: the state at 118 has it (`Entry.link`). Two tables of equal bytes of one group may be at one address.
 

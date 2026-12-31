@@ -28,14 +28,14 @@ The facts are in four groups. Beside each: where it is shown at the prover's own
 - `start` has three ends more (`RandomBytesEnd`): the system refuses the random bytes, a request is asked again for ever, or a request has no answer. So the text does not ask that a request returns or succeeds. It asks what each function does if it returns (`HrkCallsOn`). The clause is about one execution `r` of the machine, as two of these ends are
   no states.
 - A call of `execute_once` from a run with no pool may set the pool up, and this can stop too. The text says so for that run only: the stop is inside a setup that the call makes and that did not return, at an end with a name (`NamedSetupStop`). This takes
-  `SetupConditions`: few processors, thread ids left, a small memory, and the code and the library of the two setups. A new thread's own start ends in `StartRefused`.
+  `SetupConditions`: at each setup that the call can make, few processors, thread ids left and a small memory; and the code and the library of the two setups. A new thread's own start ends in `StartRefused`.
 
 **What the text asks less than the frozen one**: the separate facts of the call of `execute_once` (`Entry` to `LoopRo`, the data at its arguments, `EnvLookupP`), which `OnceRun` gives as the code needs them; and that the entropy function returns.
 So neither of the two texts gives the other.
 
 **Open**: which list of ends the text has for the random bytes and for a run with no pool.
 
-**Not shown**: `SetupConditions` of a process or of a model host, `WorkerStartSpec StartRefused` in it too; a state that meets all premises of one clause.
+**Not shown**: `SetupConditions` of a process, or of a model host for the runs from a call of `execute_once` (`StopConditions` has it for the runs from the entry of each setup, which stop early); a state that meets all premises of one clause.
 -/
 
 namespace Frozen.P06
